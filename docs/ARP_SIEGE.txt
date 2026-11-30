@@ -188,3 +188,20 @@ doors, the names: docs\ARP_CONTENT.txt, section 10), sprites\h9_claim_ring.spr (
 answer the doors and the hiring (apollo-rp\H9-arpsiege.patch); the eight jobs are in h9_tsrp_hive.sql and pay.ini; tsrp_roambots
 1.6 has the server command the alarm raises the citizens with; the banner's two colours are drawn by H9's client (include\h9_vgui_lines.inc;
 docs\H9_VGUI.txt, 4b). apollo-rp\ORIGIN.txt items 54 and 55 say what changed.
+
+13. KNOWN LIMITS, AND WHAT COMES LATER
+--------------------------------------
+- The shipped arp.cfg sets the consoles, the holders' doors and names, the "Held by:" line, the hand-over and the alarm to 1, so the
+  consoles stand and the "Held by:" line shows even while no siege runs. Each has its own 0.
+- The ring sprite, the console model and the siren are loaded on every roleplay map that runs ARP_Siege, even with their switches at
+  0 (a few more files to download, nothing drawn or played).
+- Each claim is a database write. If the database takes longer than 120 seconds to answer, the claim is given up and the town stays
+  as it was; an answer that comes after that is not read until the next map start.
+- The claimant is read back from the newest row of arp_h9_holderlog. If that row fails to be written, the next map names the
+  previous claimant.
+- On MySQL, ARP_Siege makes its two tables with a connection that waits: while the database cannot be reached, the server may
+  stall once a minute until it can.
+- The official presets do not list the siege's four plugins (nor ARP_Inventory, ARP_PropertyTax, ARP_PayScale, ARP_H9Ctx or
+  ARP_PropClip): presets\plugins.<Mode>.ini stops at ARP_H9Menu.
+- Later phases on the same branch: the Ministry's armed guards that search players for contraband (drugs other than cigarettes),
+  with the RepuHeavy models and the MSR assault loadout. Nothing of them is in Phase 1.
