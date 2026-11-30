@@ -22,3 +22,4 @@ rally mode's driving, cameras and car menu - behaviour studied from hl rally by 
 h9_car's driving model - method studied from diffusion's func_car by aynekko (no code taken)
 EntMod4 - now valve employee Drunken_F00l
 shovemod source - Styles
+goldsrc asset toolkit (tools\goldsrc_toolkit) - Aurora
