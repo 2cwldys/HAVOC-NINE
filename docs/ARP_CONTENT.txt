@@ -1305,7 +1305,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
    (0 east, 90 north) and its name, 32 characters at most, which its plaque shows). A town with no claim line has no console. A claim line with too few values, or whose spot is not three
    numbers, is ignored with one log line, and so is a second claim line of the same town. A line longer than 254 characters is skipped (a comment without a word, any other line with one
    log line); the line after it is read as usual. THE THREE CONSOLES OF h9_tsrp_hive: Alexandria (-1950 -96 -3324) 41, in the hall behind al_armorygate; Paradise City
-   (-2436 -800 -920) 270, in the hall behind pc_mdfacgate; Xenon City (130 800 1052) 226, in the front hall behind xe_xenoncpgate.
+   (-2436 -800 -920) 270, in the hall behind pc_mdfacgate; Xenon City (-100 780 1052) 311, in the front hall behind xe_xenoncpgate, by the Licensing Clerk, facing the gate.
    ARP_SiegeDoors reads, in the same siege.ini: [town <key>]  zone "<the HUD zone of the town, zones.ini's name>"  (the "Held by:" line is shown to a player in that zone; an NPC's town is
    the zones.ini box that holds it); [faction msr|ins|pro]  name "<the Held by: name>"  affiliation "<the plaque's Affiliation: word>"  who "<the Restricted: word of a cop door>"  headwho
    "<the same at the leadership room>"  head "<the letters that open the leadership room, "" for none>"; [doors]  shut "<property internal name or door targetname>"  (repeatable: the holder

@@ -56,7 +56,7 @@ shell, with an invisible body that E reaches from 100 units when the player can 
    Ed's Steak House is on the same street. The console is in the big hall behind the gate, near its west wall, facing the gate.
  * PARADISE CITY (-2436 -800 -920, facing 270): the Ministry of Defense Facility, across the street from the second bank kiosk
    (the one with the rotating BANK sign). The console is in the middle of the hall behind the gate (pc_mdfacgate).
- * XENON CITY (130 800 1052, facing 226): the Civil Protection post at the north end of the concourse, the lowest stop of the main
+ * XENON CITY (-100 780 1052, facing 311): the Civil Protection post at the north end of the concourse, the lowest stop of the main
    elevator. The console is in the front hall behind the CP gate (xe_xenoncpgate), near the Licensing Clerk.
 Known limit: a player who comes through the Paradise portal lands where no walking route reaches Xenon's concourse. He has to
 come round through Alexandria's portal to reach the Civil Protection post. The roaming citizens have no waypoint in the three halls.
