@@ -109,6 +109,8 @@
      arp_employ <user> <job>              offers him the job, which he accepts or refuses in a menu.      arp_fire <user>   fires him.
                                           arp_employ is refused ("You have no access to this command.") to anybody who has neither z, nor the job-admin right, nor the job's own letters; the host of a listen
                                           server is not exempt from it, as he is from arp_setjob.
+                                          When that test says no, ARP_Commands asks the forward ARP_H9_JobRight (the offered job, or the fired player's job): ARP_SiegeDoors answers it, and with
+                                          arp_h9_holder_hire 1 it lets the claimant of a town the Proletarians hold offer and take the eight Labor Protection jobs (docs\ARP_SIEGE.txt).
      arp_setaccess <user> <letters>       sets his own rights (z = ARP admin); his job's letters are not touched.
      arp_setjobright <job> <letters>      sets a job's rights.
      arp_addjob <name> <salary> <letters>  adds a job (salary is paid every minute);  arp_deletejob <name>   deletes one.
@@ -120,6 +122,10 @@
                                            this is for a property it never saw sold). 0 forgets it.   arp_h9_tax_dump   prints the tax's switches, clock, last toll and database.
      arp_h9_tax_towns                      the towns of this map (the hive's three cities, or the whole map), each with the faction that runs it and what its treasury holds (arp_h9_tax_treasury 1).
      arp_h9_pay_dump                       what each job pays: the percent, the way the plugin pays, the map's pay.ini, and for each job its row, its pay.ini line, what it is paid and what the core says.
+     arp_h9_siege_start <town|all> [minutes]   puts a town (al, pc or xe on h9_tsrp_hive) or every town in siege now; with minutes (1 to 1440) it ends by itself. The server's console always may;
+                                               an ARP admin in the game needs arp_h9_siege_cmd 1.      arp_h9_siege_end <town|all>   ends it and takes the town out of arp_h9_siege.
+     arp_h9_siege_status                       each town's holder, claimant and siege, then the cvar, team play and the database.
+     arp_h9_siege_hand <town> <msr|ins|pro> [player]   gives the town to a faction, the player (name or #userid) as its claimant; needs arp_h9_town_hand 1; ends the town's siege.
    Guns and other
      arp_addgun <weapon id> <ammo> <extra> <save 0/1>   puts a gun on the wall where you look (1 keeps it for the map).
      arp_config             opens the ARP admin menu: add the first ARP admin, change the database connection, run the map's SQL file.
@@ -161,8 +167,22 @@
                 range), arp_message_log 0, arp_ooc_hudtitle.
    Jail         arp_jail_mode 1 (0 off, 1 leave the cell and be free, 2 a cop must free you), arp_jail_reconnect 1, arp_jail_death 1, arp_jail_distance.
    Shops        arp_ammofill_cost 50 (ammunition refill at a gun shop), arp_profit_fraction 0.25 (a property's share of what it sells).
+   Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer the entry post of the Middle Sea Republic or the Insurrection and release its members), arp_h9_recruit_wait 300 (seconds before a player may join or leave again).
    Pay          arp_h9_pay_percent 100 (every salary is paid at this percent, whole numbers rounded half up; 100 is stock; a salary is paid every payday, 60 seconds at arp_performance 100; the map's pay.ini,
                 configs\arp\maps\<map>\pay.ini, gives the jobs it lists another salary than their rows, with a line  "Citizen" 12 ; docs\APOLLO_RP.txt 8).
+   Sieges       arp_h9_siege "0" (the towns in siege by key: "pc", "al xe" or "all"; read every second; a claim, an end, a timer or a hand-over takes the town out of it; the map's siege.ini
+                names the towns), arp_h9_siege_cmd 0 (1: an ARP admin in the game may start, end and hand over sieges; the server's console always may), arp_h9_town_hand 1 (arp_h9_siege_hand
+                and other plugins' events may give a town to a faction).
+   Siege claim  arp_h9_claim 1 (the claim console of each town of siege.ini: hold E on it to claim a town in siege for your faction), arp_h9_claim_secs 30 (the seconds of the hold, 5 to
+                600).
+   Siege doors  arp_h9_siege_doors 1 (a siege opens its town's cop doors to everyone), arp_h9_siege_doors_scope 0 (1: every town's while any siege runs), arp_h9_siege_doors_close 1 (the
+                doors a siege left open are shut when it ends), arp_h9_holder_doors 1 (the cop doors follow the town's holder and its claimant), arp_h9_holder_names 1 (plaques and the two
+                Xenon clerks name the holder), arp_h9_holder_hud 1 (the "Held by:" HUD line), arp_h9_holder_hire 1 (the claimant of a Proletarian town hires the jobs of arp_h9_cops_pro),
+                arp_h9_cops_pro "o" (the Proletarians' cop letters).
+   Siege alarm  arp_h9_siege_alarm 1 (the siege mode's siren and a banner while a town is in siege), arp_h9_siege_alarm_vol 0.3, arp_h9_siege_alarm_every 20 (seconds between
+                pops of the banner), arp_h9_siege_alarm_msg "SIEGE ENABLED|{town}", arp_h9_siege_alarm_scope 0 (1: only players inside a town in siege hear it),
+                arp_h9_siege_alarm_rgb "0 170 255" and arp_h9_siege_alarm_town_rgb "255 255 255" (the banner's colours), arp_h9_siege_bots 1 (the roam citizens rise as insurgents
+                for the siege).
    Needs        arp_hunger_enabled 1, arp_thirst_enabled 1, arp_h9_thirst_keep 1 (thirst is kept in the database, as hunger is, and comes back when a character joins again; 0 starts every join at 0).
    H9 additions (each has a stock "off"; docs\APOLLO_RP.txt has the table): arp_h9_vgui 1 (ARP's menus as H9 panels), arp_h9_itemhover 1, arp_h9_itemicon 1 (a picture floats over a dropped pack: arp_h9_itemicon_max 64 at a time, arp_h9_itemicon_scale 0.6, 1.0 being 32 units across),
                 arp_h9_itemglow 1 (a dropped pack glows for arp_h9_itemglow_time 12 seconds, as far as arp_h9_itemglow_radius 200 units, in arp_h9_itemglow_color 180 60 255, a purple),

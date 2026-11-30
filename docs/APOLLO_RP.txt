@@ -3,7 +3,7 @@ APOLLO RP ON HAVOC 9 -- what it is, what a player sees, what it needs
 
 Apollo RP (ARP) is a roleplay plugin set for AMX Mod X: a wallet, a bank, jobs with salaries, items, shops, jails and
 a HUD. H9 carries it whole in apollo-rp\ (apollo-rp\ORIGIN.txt says where it came from and lists every change H9 made
-to it, items 1 to 50), builds eighteen of its plugins for The Specialists and lists them in plugins.ini, ARP_Core first.
+to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and lists them in plugins.ini, ARP_Core first.
 
 
 1. WHERE IT RUNS
@@ -140,6 +140,8 @@ to it, items 1 to 50), builds eighteen of its plugins for The Specialists and li
   * No names over players (arp_h9_hidenames, 1 by default; ts_matchmode): TS draws the name of the player the crosshair is on, red for anyone there
     being no sides on a roleplay map. An H9 game leaves those names out while Apollo RP is in use (the H9Look message, docs\H9_VGUI.txt 4j), so a
     player is known only by what Apollo RP says of him; 0 keeps TS's names. cl_h9_aimplaque 0 draws them regardless.
+    The same message asks the game to leave out the small green dot TS draws over each teammate's head while team play is on (arp_h9_hideteamdots, 1 by default;
+    0 keeps TS's dots), because the teams follow the jobs there and every player of one job would wear one.
   * Welcome lines in chat when a player is in game, and the chat commands (/menu, /items, /911 and the rest).
   * MENUS, once there is something to show. A menu is built from content: /items lists what a character carries (as the inventory window for a game that has it, section 9),
     /menu lists the entries plugins add to it (ARP_H9Menu adds Inventory, My money and job, Jobs on this map and Commands), a shop, the bank, an ATM, the doctor, the gun shop and the phone are
@@ -204,8 +206,8 @@ to it, items 1 to 50), builds eighteen of its plugins for The Specialists and li
 
   1. Start on h9_tsrp_hive with the live database backed up. The AMX Mod X log has no ARP error and no "stand-down" line
      for the map; amx_plugins lists the eighteen ARP plugins running.
-  1a. The same log has one line "[ARP] map SQL: 390 statements, 0 errors, jobs now 40, properties now 131, doors now 224" for the
-     start (the file's 40 jobs, 130 properties and 220 doors, and the jail's property and four doors the database has already; the same line at every later start
+  1a. The same log has one line "[ARP] map SQL: 394 statements, 0 errors, jobs now 40, properties now 131, doors now 228" for the
+     start (the file's 40 jobs, 130 properties and 224 doors, and the jail's property and four doors the database has already; the same line at every later start
      of the map: nothing is added twice), and arp_joblist lists 40 jobs, Unemployed first, in the order of the map's .sql file. h9_tsrp_newbyzantium the same,
      its jobs table made by the start, with 149 statements, properties now 30 and doors now 93.
   2. Join: within a few seconds the HUD is at the top left (title, wallet, bank, payday, salary, job) and two ARP
@@ -244,12 +246,13 @@ to it, items 1 to 50), builds eighteen of its plugins for The Specialists and li
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 50
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 55
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
                               H9-arpneeds.patch, H9-arpthirst.patch, H9-arpitemhover.patch, H9-arpinventory.patch, H9-arpitemicon.patch, H9-arpweapons.patch, H9-arpplaque.patch,
-                              H9-arpitemworld.patch, H9-arpcuff.patch, H9-arpowner.patch, H9-arpiconfix.patch, H9-arpteams.patch, H9-arpteamnotice.patch, H9-arpitemglow.patch, H9-arppay.patch, H9-arpzones.patch, H9-arpthirstkeep.patch, H9-arpctx.patch
+                              H9-arpitemworld.patch, H9-arpcuff.patch, H9-arpowner.patch, H9-arpiconfix.patch, H9-arpteams.patch, H9-arpteamnotice.patch, H9-arpitemglow.patch, H9-arppay.patch, H9-arpzones.patch, H9-arpthirstkeep.patch, H9-arpctx.patch, H9-arprecruit.patch,
+                              H9-arpsiege.patch
                               the changes as diffs against the files before each (the first against upstream)
   docs\ARP_CONTENT.txt        the setting, the jobs, the items and the NPCs of H9's maps (section 8: jobs by map)
   docs\H9_VGUI.txt, 1e        the panels
@@ -263,7 +266,8 @@ to it, items 1 to 50), builds eighteen of its plugins for The Specialists and li
   docs\ARP_COMMANDS.txt      every ARP command and what it does: chat, police, property, admin, database, and the switches of arp.cfg
   docs\ARP_ITEMS.txt         every item: its number (arp_itemlist), what using it does, which shop sells it, from the plugins' sources and the shops' npcs.ini
   docs\ARP_H9_ADDITIONS.txt  everything H9 added to Apollo RP in one list: what it is, what you see, its switch, where the detail is; one table of every H9 cvar
-  docs\ARP_SIEGE.txt         how the siege and town control work: from the admin's command to the claim, the doors, the jobs, the siren and the bots (designed, being built)
+  docs\ARP_SIEGE.txt         how the siege and town control work: from the admin's command to the claim, the doors, the jobs, the siren and the bots
+  docs\ARP_SIEGE_CHECKS.txt  what to look at in a game (the siege)
   COMMANDS.txt                cl_h9_arpvgui, arp_account_wait and ARP's console commands
   configs\arp\                arp.cfg, arp.ini and maps\<map>\ (the map's own files)
   tools\gen_prices.py         the prices of the hive's properties from one number, and the figures of the docs that follow from them
@@ -467,18 +471,48 @@ to it, items 1 to 50), builds eighteen of its plugins for The Specialists and li
     the look-at line over players (stock ARP)        arp_hover_message (1)                  no line over a player
     jobs of a map's own (18)                         the map's arp.ini (a file)             without it the jobs are shared by every map
     H9's NPCs, jobs and ranks for its two maps (19)  the map's folder (files)               without the folder the map has none
+    the eight Labor Protection jobs of the hive,     the map's .sql and pay.ini (files)     without the block a new database has 40 jobs; a database that
+    the Proletarians' security (53)                                                         has them keeps them (INSERT OR IGNORE removes nothing)
     ARP_H9Menu: H9's entries in /menu                the plugin in plugins.ini              not listed: /menu is empty, as stock
+    recruiting offices (NPC type recruiter): join   arp_h9_recruit (1), arp_h9_recruit_wait   0: an office says it is not hiring; a player
+    the Republic or the Insurrection, or leave it (51) (300)                               joins by an employment offer only
     what a job is paid: a percent for every          arp_h9_pay_percent (100), the map's   100 and no pay.ini: stock, every job is paid
     salary, a line of pay.ini for a job (49)         pay.ini (a file)                      what its row says; not listed in plugins.ini:
                                                                                            the same
     the Zones plugin's two faults mended (47)        arp_h9_zonefix (1; the zones are read  0: ARP_Zones as stock ships it: a zones.ini of several zones gives its first, and
                                                      from the file's line at the map load)  no player fires a trigger_multiple (the hive's Tartec front doors and the bank's
                                                                                             glass doors stay shut)
+    ARP_Siege: the sieges of a map's towns, which    arp_h9_siege ("0"), arp_h9_siege_cmd   "0": no town in siege; the holders, the claimants
+    town is in siege, who holds it and who claimed   (0), arp_h9_town_hand (1); the map's   and their log stay as they are. Not listed in
+    it (52)                                          siege.ini (a file)                     plugins.ini: no sieges, and ARP_SiegeClaim,
+                                                                                            ARP_SiegeDoors and ARP_SiegeAlarm idle
+    ARP_SiegeClaim: the claim console of each town   arp_h9_claim (1),                      0: no console, prop, ring, hold or bar (all gone
+    (siege.ini's claim lines): hold E on it under    arp_h9_claim_secs (30); siege.ini      within a second); nothing is written anywhere.
+    an orange bar to claim a town in siege (52)                                             Not listed in plugins.ini: the same (a town then
+                                                                                            changes hands by arp_h9_siege_hand only)
+    ARP_SiegeDoors: who passes the cop doors in a    arp_h9_siege_doors (1),                0 each: the doors, the plaques, the HUD and the
+    siege and under each holder, the plaques, the    arp_h9_siege_doors_scope (0),          hiring are stock ARP's; the clerks get their own
+    two Xenon clerks and the "Held by:" HUD line     arp_h9_siege_doors_close (1),          names back. Nothing is written to a character or
+    name the holder, the claimant of a Proletarian   arp_h9_holder_doors (1),               the database. Not listed in plugins.ini: the
+    town hires (53)                                  arp_h9_holder_names (1),               cores' two questions get no answer (stock)
+                                                     arp_h9_holder_hud (1),
+                                                     arp_h9_holder_hire (1),
+                                                     arp_h9_cops_pro ("o"); siege.ini
+    ARP_SiegeAlarm: the siege mode's siren and a     arp_h9_siege_alarm (1),                arp_h9_siege_alarm 0: no siren, no banner, no
+    banner while a town is in siege; the roam        arp_h9_siege_alarm_vol (0.3),          task (a running one stops within a second).
+    citizens risen as insurgents for that time       arp_h9_siege_alarm_every (20),         arp_h9_siege_bots 0: the citizens are never
+    (52)                                             arp_h9_siege_alarm_msg,                raised by a siege. Not in plugins.ini: both.
+                                                     arp_h9_siege_alarm_scope (0),
+                                                     arp_h9_siege_alarm_rgb,
+                                                     arp_h9_siege_alarm_town_rgb,
+                                                     arp_h9_siege_bots (1)
 
   What has no switch, because it is what makes Apollo RP run on H9XASH and The Specialists or a mistake mended: roleplay maps only (1), the maps' tables (2),
   the SQL driver (3), 128 slots (4, 10), TS ammunition and weapon numbers (5, 6, 7), jobs and bots (8, 9, 17), the jails (11), the HUD's channels (12),
   H9's two maps' own files (13), SQL quoting (16), the trie lists and the saves (22, 23), the OOC ping (24), and in this inventory work the drop order, the
   refusal to use an item the player no longer has (30).
+  The two forwards of the siege, ARP_H9_DoorAsk in ARP_Core (a door's use key and plaque) and ARP_H9_JobRight in ARP_Commands (arp_employ and arp_fire), have no switch either: nothing
+  answers them but ARP_SiegeDoors, and with it out of plugins.ini, paused or with its cvars at 0 the door test, the plaques and the two commands are stock ARP (item 55).
 
 11. THE PROPERTY TAX
 --------------------

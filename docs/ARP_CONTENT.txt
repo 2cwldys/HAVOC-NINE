@@ -11,12 +11,15 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------
 
   Per map, in apollo-rp\base\addons\amxmodx\configs\arp\maps\<map>\:
-    <map>.sql   the jobs (40 rows of INSERT OR IGNORE INTO arp_jobs) and the properties and doors (section 9). ARP runs it by itself at every start of the map (section 2).
-    npcs.ini    the NPCs: ARP_NPCs reads it when the map loads (hive: 24 NPCs, New Byzantium: 32).
+    <map>.sql   the jobs (40 rows of INSERT OR IGNORE INTO arp_jobs; the hive's 48) and the properties and doors (section 9). ARP runs it by itself at every start of the map (section 2).
+    npcs.ini    the NPCs: ARP_NPCs reads it when the map loads (hive: 29 NPCs, New Byzantium: 32).
+    rob.ini     (the hive: 11 profiles) the robberies: ARP_RobMod reads it when the map loads; a shop whose npcs.ini block has a robprofile line naming a profile gets a "* Rob" row in its menu.
     zones.ini   the zones: ARP_Zones reads it when the map loads, and the HUD's Location line names the zone the player stands in (hive: Alexandria, Paradise City, Xenon City; New Byzantium: New Byzantium; section 7).
     arp.ini     (already there) arp_table_jobs "arp_jobs_<map>": the jobs are the map's own, in their own table.
     pay.ini     what a job is paid in place of what its row says: ARP_PayScale reads it when the map loads (section 3). It says "Unemployed" 0 and lists every other job as a comment.
-    propclip.ini  (the hive only) the invisible solid boxes that ARP_PropClip puts on the four bookshelves and bookcases the map left walk-through (docs\APOLLO_RP.txt, section 12).
+    propclip.ini  (the hive only) the invisible solid boxes that ARP_PropClip puts on the four bookshelves and bookcases and the ATM machine of Alexandria's lower level that the map left walk-through (docs\APOLLO_RP.txt, section 12).
+    siege.ini   (the hive only) the siege's towns, their claim consoles, the factions' words, the cop doors a siege keeps shut and the holders' names: ARP_Siege,
+                ARP_SiegeClaim and ARP_SiegeDoors read it when the map loads (section 10; docs\ARP_SIEGE.txt).
 
   The items themselves are not content: ARP's plugins register all 95 of them in code (section 5). What the content
   decides is which NPC sells which item for how much, and which jobs there are.
@@ -29,7 +32,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   reads the jobs, properties and doors, so the rows are there in the same map load, with no admin step and no reload. The file is
   configs\arp\maps\<map>\<map>.sql of the map that is loading. Its statements run in the file's order (so the jobs come in that
   order, JOBID 1 on in arp_joblist), each on the map's own table: the file says arp_jobs and the statement runs on arp_jobs_<map>.
-  The log has one line for each start: [ARP] map SQL: N statements, 0 errors, jobs now 40, properties now P, doors now D (the hive: 390, 131 and 224 on a database that has
+  The log has one line for each start: [ARP] map SQL: N statements, 0 errors, jobs now 40 (the hive: 48), properties now P, doors now D (the hive: 400, 131 and 228 on a database that has
   the jail's property and its four doors; New Byzantium: 149, 30 and 93). A
   statement SQLite refuses is counted and logged (line L failed: ...) and the others still run. Players are told nothing.
 
@@ -80,7 +83,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   Salary is paid every 60 seconds into the BANK: ARP_Core's loop ShowHud runs once a second (every 2 - arp_performance / 100 seconds, a second at the shipped 100) and pays on its 60th pass,
   so a salary of 10 is 10 a minute and 600 an hour. The "$/hr" of the HUD and /menu, the "$/h" of the employ offer and the "m" of "Payday: 12m" (the passes left) are upstream's wording for
   that. New characters start with $500 in the wallet (arp_startmoney; the HUD's Credits line) and Unemployed pays 0, so that a character has to take a job to be paid. JOBID is the row order,
-  which is the order the file inserts: lowest rank first.
+  which is the order the file inserts: lowest rank first. Jobs 1 to 40 are in both maps' files; jobs 41 to 48, the Proletarians' security, are in
+  h9_tsrp_hive.sql alone (New Byzantium's file stops at the Liberator).
 
   JOBID  name              salary  access  tier                  hired by a job right of
   -----  ----------------  ------  ------  --------------------  -----------------------
@@ -124,10 +128,22 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   38     Strategist            90  im      High command          m
   39     Hetman               100  im      High command          m
   40     Liberator            130  in      Head of the Insurrection  (an admin only)
+  41     Security Associate    20  op      Junior                p
+  42     Patrol Officer        25  op      Junior                p
+  43     Senior Officer        30  op      Junior                p
+  44     Shift Supervisor      45  oq      Supervisor            q
+  45     Site Supervisor       50  oq      Supervisor            q
+  46     Security Manager      70  or      Command               r
+  47     Regional Director     80  or      Command               r
+  48     Chief of Protection   90  or      Command               r
 
   Jobs 27 to 40 are the Insurrection's, in the maps' .sql files after the Administrator, so the jobs above keep their numbers on a database that has them already. They
   mirror the Ministry's ladder: junior ranks, NCOs, officers, high command and a head that only an admin can give. The Insurrection has no medical branch and no police
   powers: its ranks carry the faction letter i and one tier letter, and a, b and g are the Ministry's.
+
+  Jobs 41 to 48 are the Proletarians' security, Consolidated Labor Protection ("Labor Protection" on a plaque), in h9_tsrp_hive.sql only, after the Liberator, so the jobs above keep
+  their numbers. They guard the doors of a town the Proletarians hold, the town of the player who claimed it in a siege (docs\ARP_SIEGE.txt). There is no head job: the claimant leads.
+  They are cop roles for the doors only, with no police powers (cuffs, the jail and /com are the letter a's), and taking one moves nobody: a holder stays on the Proletarians' team.
 
   Access letters (configs\arp\arp.cfg names the first three and i; the others are this content's own):
     a  police     arp_police_access. Cuffs, the jail menu and panels, the door breakers (Steel Axe, Door C2), /com; a cop cannot be tazered or cuffed.
@@ -139,6 +155,10 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
                   (arp_teamplay 1) and shows as Insurgency on the look-at plaque. No job right holds it.
     j k l m       the Insurrection's hiring tiers, as c d e f are the Ministry's: j the junior ranks, k the NCOs, l the officers, m the high command.
     n             the Liberator's own, as g is the Lord Minister's: no job right holds it, so only an admin can offer the job (section 4).
+    o             the Proletarians' security (Labor Protection, jobs 41 to 48 of the hive). No job right holds it (a right of o would offer every one of the eight). None of o, p, q, r
+                  is the police, medical or insurgent letter, so a holder stays on the Proletarians' team: never put one of them into arp_police_access, arp_medical_access or
+                  arp_h9_insurgent_access (the holders would change team).
+    p q r         Labor Protection's hiring tiers: p the junior ranks, q the supervisors, r the command.
   The M- ranks are the Medical Division: b and no a, the same salary as the rank beside them. From Captain up the division is not
   named (the museum: medical designations are dropped around Captain), so Captain to Lord Minister hold both a and b.
   No rank holds z. A rank is a role in the roleplay and never an ARP admin; administration is the Administrator job (26), which an
@@ -179,6 +199,13 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Tribune, Strategist                         jkl     and Colonel, Marshal
     Hetman                                      jklm    and Tribune, Strategist, Hetman
     Liberator                                   jklm    the same as a Hetman; the Liberator and the Administrator are an admin's to give
+  Labor Protection (the hive) hires from below the same way. Give these job rights, and never o (it would offer every one of the eight):
+    Shift Supervisor, Site Supervisor           p       can offer and take Security Associate to Senior Officer
+    Security Manager, Regional Director         pq      and Shift Supervisor, Site Supervisor
+    Chief of Protection                         pqr     and Security Manager, Regional Director, Chief of Protection
+  The first Labor Protection job of a server is an admin's to give: nobody holds a town for the Proletarians yet. With arp_h9_holder_hire 1, the claimant of a town the Proletarians
+  hold offers and takes all eight with no job right while he is on their team (ARP_SiegeDoors; nothing is written to his character). The eight names are unique and none is inside
+  another job's name or has one inside it (checked by script against the .sql: 0 problems), so arp_employ <player> "Patrol Officer" offers that job.
   A right works on a job when they share a letter, and the two ladders share none: no Ministry right (c, cd, cde, cdef) can offer or take an Insurrection job, and no
   Insurrection right (j to jklm) a Ministry job, the Lord Minister or the Administrator. Checked by script against the maps' .sql files: the names are unique and none of the
   fourteen is inside another job's name or has another inside it, so every name finds its own job, and no property of either map carries a letter from i to n.
@@ -286,14 +313,12 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   Every spot was proved against the map (section 8). Origin is a standing player's origin (36 over the floor); "facing" is the way the
   NPC looks, which npcs.ini writes as the facing plus 180.
 
-  h9_tsrp_hive: 24 NPCs, each in a shop, bar, hall, post or kiosk of the three cities (the last column says which)
+  h9_tsrp_hive: 29 NPCs, each in a shop, bar, hall, post or kiosk of the three cities (the last column says which)
     name                             type     model                        origin            facing   place
 
-    Paradise City -- the plaza hall (floor -306, the first team's spawns): a noodle bar, a convenience store and the BANK kiosk
+    Paradise City -- the plaza hall (floor -306, the first team's spawns): a noodle bar, a convenience store and the BANK kiosk (its Bank Terminal)
     Pawn Prawn Cantina               shop     prole_fem                    -795 1900 -259    0        Pawn Prawn noodle bar, behind the bar counter
     Snack Archive General Store      shop     proletarian_healthy          -362 790 -270     270      Snack Archive, at the end of the checkout counter
-    Paradise Bank Teller             bank     agent                        -60 1862 -270     180      BANK kiosk, south side
-    ATM Droid                        atm      msrdroid_bot                 -72 2044 -270     180      BANK kiosk, north side
     Bank Terminal                    bank     Invisible                    -136 1962 -270    180      BANK kiosk, west side, before its screen (invisible)
 
     Paradise City -- the shops north and east of the plaza, the clinic hall and the back alley
@@ -329,6 +354,17 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Alexandria -- Midgar, off the arrival hall (floor -2360)
     Midgar Lab Medical Officer       doctor   ins_medic_fem                -744 -548 -2324   315      Midgar lab chamber, west end
 
+    Alexandria -- the lower level (floor -3384)
+    ATM Terminal                     atm      Invisible                    -1953 800 -3348   0        before the ATM machine on the west wall (invisible; the machine is solid through propclip.ini)
+
+    Recruiting offices (type recruiter, switch arp_h9_recruit; the Middle Sea Republic offers Cadet, the Insurrection Recruit; none for the Proletarians)
+    MSR Recruiting Officer           recruit  RepuTengu                    -1696 200 -3324   90       Alexandria, public side of the detention facility's north gate
+    MSR Recruiting Officer           recruit  RepuTengu                    -2434 -1110 -920  270      Paradise City, outside the gate of the Ministry of Defense Facility
+    MSR Recruiting Officer           recruit  RepuTengu                    -170 580 1052     270      Xenon City, lobby platform before the Civil Protection gate
+    Insurrection Recruiter           recruit  ins_prole_helm               -1260 1850 -2724  90       Alexandria, in the street by the Golgotha hideout door
+    Insurrection Recruiter           recruit  ins_prole_helm               -100 1567 -270    180      Paradise City, the plaza by the Org Headquarters door
+    Insurrection Recruiter           recruit  ins_prole_helm               560 -1397 590     180      Xenon City, below the concourse by the gang hideout door
+
     The places, read from the map (the work folder's BUILDINGS.txt has the evidence for each, its shots the pictures): Pawn Prawn is a noodle bar (a counter with five stools and plates
     before it, a back door named pc_noodles1, "restuarlasar" in the entity names); the BANK kiosk is the map's own bank sign over a terminal; Snack Archive, Amoeba Music, Gear Guys,
     Guns n Stuff, Xenon City Gear, the Green Dragon, Uncle Pikkys, the K-Line Super Store and the Cafe Fortress are signed shops and restaurants (a front door, where there is one, starts open; the back
@@ -360,8 +396,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     The map has two floating BANK signs: func_rotating {PC_BANK, #894 over the plaza's kiosk and #893 over the one in the south west (floor -984); its other five func_rotating are four fans and a starfish, and Xenon City and Alexandria
     have no BANK sign. Each sign hangs 93 to 94 over the floor above a hexagonal kiosk (a plinth 36 high with a screen column on it, the screen facing west on the plaza's kiosk and south on the other), so nothing can stand beneath it: a Bank
     Terminal stands on the floor before the screen, 4 units from the plinth, with the invisible model (a box 32 by 32 by 72 that the use key and the crosshair find, with nothing drawn). A player who looks at the screen has it in front of
-    the screen (309 of 309 standing cells in a 90 degree cone before each screen aim at it through the box), the plaque says BANK TERMINAL and ROLE BANK, and use opens the teller's menu. The plaza kiosk has its Paradise Bank Teller
-    (126 units from the terminal) and an ATM Droid (104) as well.
+    the screen (309 of 309 standing cells in a 90 degree cone before each screen aim at it through the box), the plaque says BANK TERMINAL and ROLE BANK, and use opens the teller's menu. The plaza kiosk had a Paradise Bank
+    Teller and an ATM Droid beside it as well; the owner had them taken out on 2026-11-13: the Bank Terminal is the plaza's bank.
 
     PROFIT, the property lines. A shop or a gun shop whose block has a line  property "<internal name>"  adds a quarter of every sale (arp_profit_fraction) to that property's profit: its owner takes it with /profit,
     and with arp_h9_tax_treasury 1 it goes to the town's treasury when the server takes the property back (docs\APOLLO_RP.txt, 11); a bank, an ATM and a doctor credit nothing. The look-at plaque of an NPC
@@ -459,7 +495,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   How a map's NPCs behave, from ARP_NPCs: a bank NPC's NAME must hold the word bank (the chat commands find a banker by it); an NPC whose
   model file is missing is dropped silently and its sell lines go to the next NPC; the limit is 50 NPCs, 49 items each; a line over 126
-  characters is cut in two. None of the NPCs here is a robbery target (no rob line, no rob.ini).
+  characters is cut in two. ROBBERIES. A shop is a robbery target when its block has a line  robprofile "<name>"  and the map's rob.ini has a profile [<name>]. On the hive eleven shops have one
+  (the cantinas, stores, the two ammunition counters and the supermarket; not the gun shops' dealers, the Black Market, the police quartermaster or the clinics): the shop's menu then starts with
+  "* Rob". A robbery needs 3 players and 1 police officer (access letter a) on the server, is refused to the police themselves, takes 10 to 20 credits a second up to 300 to 800, sounds the
+  alarm and flashes red lights, ends when the robber is cuffed, killed, leaves the 200 units round the shop or has taken it all, and has a clock of 120 seconds for the whole map between two
+  robberies. Every number is a line of the profile in rob.ini; delete the profile or the robprofile line and that shop is safe. Before 2026-11-13 the hive had no rob.ini, so no shop showed "* Rob".
 
 
 7. CHANGING IT
@@ -568,7 +608,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
       run through the same checks again on the rebuilt map: 21 of 21 (the XCCP pair's customer cells join the walked network with xe_xenoncpgate open, which is the point; with it shut the hall is a closed room).
     * The two plugin changes compile (ARP_Core with its 14 baseline warnings, ARP_Commands with none).
     * The hive's file with the prices times 3, the Org Headquarters, the MSR Gate, the one Midgar Office, the Paradise Bar, the rectangular pods and the open ways through as state property (2026-11-12): loaded as the core loads it into the emptied property and door tables of a copy of the live
-      database (the jail's rows put back): 390 statements (40 jobs, 130 properties, 220 doors), 0 errors, 131 properties and 224 doors with the jail's; every door name is a func_door or func_door_rotating of the compiled map
+      database (the jail's rows put back): 394 statements (40 jobs, 130 properties, 224 doors), 0 errors, 131 properties and 228 doors with the jail's; every door name is a func_door or func_door_rotating of the compiled map
       (224 entities), no name is in two properties, every property has a door, and the 276 door names of the map are 220 bound, the jails' 4 and the 52 below with their reasons (tools\check_docs_vs_sql.py compares the .sql, the
       tier table, the counts, the door table, the descriptions, the list below and price_migration.txt, every price included; tools\gen_prices.py writes them from one multiplier). price_migration.txt (136 lines), run on a
       copy of the live database before the new .sql loads and after it, gives the rows a fresh load gives; a second run changes nothing; a property that has an owner is left as it is. The Paradise Bar's door, the Org
@@ -602,7 +642,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   section 2) names the property of the door a player looks at: the external name as its heading, OWNER (the owner's name, with his job while he is in
   the game; STATE PROPERTY when there is no owner and no price; FOR SALE and the price when there is a price), AFFILIATION, STATUS (SEALED when the
   property is locked, OPEN when not) and a RESTRICTED line when the player may not use the door. Both maps' .sql files carry the rows (section 2 says
-  how they are loaded): the hive 130 properties with 220 door names, New Byzantium 30 with 93.
+  how they are loaded): the hive 130 properties with 224 door names, New Byzantium 30 with 93.
 
   THE FIELDS (the order VALUES takes them in arp_property): internalname (a slug, h9_<city>_<thing>), externalname (at most 32 characters, what the plaque shows),
   ownername and ownerauth (both empty: no owner), price (0: not for sale), locked (0 or 1), access (letters), profit (0; the NPCs of npcs.ini that name this property
@@ -636,6 +676,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   which a trigger of their own opens. ARP's lock cannot take the use key from the game's own handling of a door that has the use-only flag
   (spawnflags 256: every named door of New Byzantium and the Midgar Office's two car doors); the plaque says what ARP holds.
 
+  A PLUGIN MAY ANSWER FOR A DOOR. ARP_Core asks the forward ARP_H9_DoorAsk (include\ApolloRP_H9Siege.inc) at the end of the use key's test, only for a locked property whose user has
+  no key and does not own it (1 or 2: he passes; 3: refused; anything else: the access letters decide), and at the plaque for its heading, affiliation, status and Restricted words.
+  arp_employ and arp_fire ask the forward ARP_H9_JobRight when their own test said no. ARP_SiegeDoors is the only plugin that answers them (docs\ARP_SIEGE.txt); without it every
+  door and both commands are as described above.
+
   PRICES are one geometric scale, the scale of the first file (round(1200 * 2^tier), to two significant figures) times 3, to two significant figures again (PRICE_MULTIPLIER in tools\gen_prices.py),
   tier 0 to 5: 3,600  7,200  14,000  29,000  57,000  110,000. Every tier is twice the one before, within the rounding. The base, 3,600, is 6 hours of a Citizen's pay (docs\ARP_CONTENT.txt, section
   3: a Citizen 10 a minute, paid every 60 seconds, so 600 an hour; a Merchant's hour is 1,200) and is what the smallest property costs. The dearest, 110,000, is 12.2 hours of a Lord Minister's pay
@@ -653,7 +698,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
                  by the flood fill of the room analysis) 1, the middle step
   The floor area is the closed rooms behind a property's doors (the room analysis of the plaque work, 16 x 16 unit cells; the work folder's rooms_complexes.json), in thousands of square units.
 
-  property                  kind       area   doors  tier  price   (was: the price before the x3 scale, new: a property the file did not have before it, * priced by hand: the owner's number for the Cult Gate, twice the scale for the rectangular pods)
+  property                  kind       area   doors  tier  price   (was: the price before the x3 scale, new: a property the file did not have before it, * priced by hand: the owner's number for the Cult Gate and for the Midgar Lab, twice the scale for the rectangular pods)
   ------------------------  ---------  -----  -----  ----  ------  ------
   h9_pc_storage1            stall          -      1     0    3600  1200
   h9_pc_storage2            stall          -      1     0    3600  1200
@@ -683,7 +728,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   h9_al_cosmos              residence    19k      1     1    7200  2400
   h9_al_cult_gate           workroom     47k      1     1  15000*  2400
   h9_al_klines_safe         workroom     38k      1     1    7200  2400
-  h9_al_midgar_lab          workroom     36k      2     1    7200  2400
+  h9_al_midgar_lab          workroom     36k      2     1  57000*  2400
   h9_al_routing_office      workroom     49k      1     1    7200  2400
   h9_pc_bar_paradise        business      4k      1     2   14000  2400
   h9_pc_eden_news_back      workroom    106k      1     2   14000  4800
@@ -760,21 +805,22 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   h9_al_catacombs           business    305k      2     5  110000  38000
   h9_al_midgar_office       workroom    800k      7     5  110000  9600
 
-  104 of the 130 properties are for sale until somebody has one: tier 0 14, tier 1 16, tier 2 36, tier 3 21, tier 4 7, tier 5 10 (the 6 rectangular pods count in tier 0 and the Cult Gate in tier 1,
-  the tiers their kinds give them, but the owner priced them by hand: 7,200 each and 15,000, marked * in the table). The other 26 are state property, which nobody can buy: no owner, price 0. 19 are
-  sealed to a letter: the guard posts and the Lord Minister's throne room (the Ministry's and Civil Protection's posts, armouries, barracks, control room, cells and detention blocks), the Ministry
-  of Defense's own buildings of Xenon City and Alexandria (the cyber lab, the data center, generator station 5, the lab control room, the Aurora laboratories, map room and annex) and the MSR gate; 7
-  stand open to everyone, so that no owner's lock can ever shut them (Paradise Bank, Tartec, Underground Public Gate, Underground Commercial Gate, Xenon Elevator, Xenon Level Doors and Maintenance
-  Core Controls: the ways through that a whole city uses). A shop front stays open to anyone until it is bought, and a property sealed to the Medical Division keeps that letter after a sale. INSERT
-  OR IGNORE does not change a row a database already has, so a hive database that loaded an earlier file takes the new prices, headings, names and doors from price_migration.txt beside the .sql
-  file: 136 lines, which an ARP admin runs in the order given, one at a time in the console, before the map restarts with the new file (the loader makes the new rows at that start). The first lines
-  rename Paradise Flat 4 (now the Paradise Bar) and Paradise Flat 4A (now Paradise Flat 4), move the Midgar kiosk's and the Shores cells' doors to the Midgar Office and delete the two properties
-  that emptied, and give the six pods their new headings; the others set one price each, for the properties that are for sale and for those that became state property (0):
+  104 of the 130 properties are for sale until somebody has one: tier 0 14, tier 1 16, tier 2 36, tier 3 21, tier 4 7, tier 5 10 (the 6 rectangular pods count in tier 0 and the Cult Gate and the
+  Midgar Lab in tier 1, the tiers their kinds give them, but the owner priced them by hand: 7,200 each, 15,000 and 57,000, marked * in the table). The other 26 are state property, which nobody can
+  buy: no owner, price 0. 19 are sealed to a letter: the guard posts and the Lord Minister's throne room (the Ministry's and Civil Protection's posts, armouries, barracks, control room, cells and
+  detention blocks), the Ministry of Defense's own buildings of Xenon City and Alexandria (the cyber lab, the data center, generator station 5, the lab control room, the Aurora laboratories, map
+  room and annex) and the MSR gate; 7 stand open to everyone, so that no owner's lock can ever shut them (Paradise Bank, Tartec, Underground Public Gate, Underground Commercial Gate, Xenon Elevator,
+  Xenon Level Doors and Maintenance Core Controls: the ways through that a whole city uses). A shop front stays open to anyone until it is bought, and a property sealed to the Medical Division keeps
+  that letter after a sale. INSERT OR IGNORE does not change a row a database already has, so a hive database that loaded an earlier file takes the new prices, headings, names and doors from
+  price_migration.txt beside the .sql file: 136 lines, which an ARP admin runs in the order given, one at a time in the console, before the map restarts with the new file (the loader makes the new
+  rows at that start). The first lines rename Paradise Flat 4 (now the Paradise Bar) and Paradise Flat 4A (now Paradise Flat 4), move the Midgar kiosk's and the Shores cells' doors to the Midgar
+  Office and delete the two properties that emptied, and give the six pods their new headings; the others set one price each, for the properties that are for sale and for those that became state
+  property (0):
     arp_query UPDATE arp_property_h9_tsrp_hive SET price=<price> WHERE internalname='<internal>' AND ownerauth=''
   A property with an owner keeps what its owner set: it is not renamed, deleted or repriced (a Midgar Office that has an owner still receives the doors of an unowned kiosk and unowned cells), and an
   admin settles the rest by hand. The prices apply at the next map start.
 
-  h9_tsrp_hive: 130 properties, 220 door names (224 entities; the jails' four wall panels, al_jail1act to 4act, are h9_jail's and are not in the file)
+  h9_tsrp_hive: 130 properties, 224 door names (228 entities; the jails' four wall panels, al_jail1act to 4act, are h9_jail's and are not in the file)
   104 are for sale until somebody has one: 11 stand open to anyone until then (the public fronts of the shops and the clinic's gate), 3 are sealed to the Medical Division and keyholders (its letter
   keeps opening the doors after a sale), and 90 are homes and businesses sealed until bought.
   The other 26 are state property: 19 sealed to the Ministry's guards (the police letter a, or the Lord Minister's g) and 7 open to everyone.
@@ -811,8 +857,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   h9_xe_lux_a               Xenon Luxury Apartment A       xe_lux_apt_a, xe_lux_apt_abath                                              110000  yes     -
   h9_al_cafe_fortress       Cafe Fortress (H&C Coffee)     al_cafe.fortress, al_cafefortress                                           110000  no      -
   h9_al_kline               K-Line Super Store             al_klinedoor                                                                 29000  yes     -
-  h9_al_midgar_lab          Midgar Lab                     al_midgar.lab.gate.one, al_labentbutton                                       7200  yes     b
-  h9_al_detention           Ministry Detention Facility    al_prisongate, al_armorygate                                                     -  yes     a
+  h9_al_midgar_lab          Midgar Lab                     al_midgar.lab.gate.one, al_labentbutton                                      57000  yes     b
+  h9_al_detention           Ministry Detention Facility    al_prisongate, al_armorygate, al_cell1d, al_cell2d, al_cell3d, al_cell4d         -  yes     a
   h9_al_throne_room         Throne Room                    al_throneroom, al_thronegate                                                     -  yes     g
   h9_al_steakhouse          Ed's Steak House               al_edssteak, al_steakexit                                                    29000  yes     -
   h9_al_golgotha1           Golgotha Apartment 1           al_golgoapartment1                                                           29000  yes     -
@@ -953,7 +999,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     h9_al_kline: the south door of the supermarket (the open side is the park).
     h9_al_midgar_lab: the lab gate (the console al_labentbutton opens it; Midgar Lab Medical Officer inside); also the console itself,
     al_labentbutton, a use-only door brush whose target is al_midgar.lab.gate.one.
-    h9_al_detention: the prison gate and the armoury gate of the detention block (the cells' wall panels are h9_jail).
+    h9_al_detention: the prison gate, the armoury gate and the four glass doors of the cells (al_cell1d to al_cell4d, the doors in the cages; the
+    cages themselves, al_cell1 to al_cell4, and the cells' wall panels are the jail's, h9_jail).
     h9_al_throne_room: the throne room: the Lord Minister's own letter g.
     h9_al_steakhouse: the steak house of the lower level, entrance and exit: a place to run.
     h9_al_golgotha1: an apartment of the Golgotha block.
@@ -1077,11 +1124,12 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     h9_al_core_controls: the core kill switch console, a door that moves nowhere and fires the maintenance core's first gate; open state property
     that nobody can buy, so the use key works it.
 
-  NOT IN ANY PROPERTY. The hive has 276 door names; 220 are bound above, the jails' four wall panels are h9_jail's, and the other 52 are left out. Each is a real named door of the map,
+  NOT IN ANY PROPERTY. The hive has 276 door names; 224 are bound above, the jails' four wall panels are h9_jail's, and the other 48 are left out. Each is a real named door of the map,
   and arp_adddoor can bind one to a property by hand. A door a button, a manager or a switch of the map opens needs no property (nothing in this file shuts it either); a door with none of those
   and no use flag is shut to everyone and to the bots' walk until a property or a flag gives it a way open; every such door of Xenon and Alexandria but the vent below is in a property above.
-    JAIL DOORS (8): the cage doors of the four cells, al_cell1 to 4 and al_cell1d to 4d, which ARP_JailMod drives (jailmod.ini); the jails' four wall panels, al_jail1act to 4act, are h9_jail's.
-      (al_cell1, al_cell2, al_cell3, al_cell4, al_cell1d, al_cell2d, al_cell3d, al_cell4d)
+    JAIL DOORS (4): the cages of the four cells, al_cell1 to 4, which ARP_JailMod drives (jailmod.ini); the jails' four wall panels, al_jail1act to 4act, are h9_jail's. The glass doors in the cages,
+    al_cell1d to 4d, are bound to h9_al_detention above, so that police open them with the use key.
+      (al_cell1, al_cell2, al_cell3, al_cell4)
     TWO NAMES TWO BUILDINGS WEAR (2): pc_edenoffice1 (the back office of the first Gear Guys, and a door of the south west Gear Guys compound, 6,000 units apart) and pc_skytechgate2
     (SkyTech, and a door east of the Romagna hall). A door row binds by name, so it would take both doors; neither is bound.
       (pc_edenoffice1, pc_skytechgate2)
@@ -1243,3 +1291,33 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   stay shut for everyone else; that the Midgar Office's car doors open to any use key as section 9 says; that the Org Headquarters' three doors and its lift (pc_1orghq1elevator, not bound) work as the map's wiring says;
   that the Paradise Bar's door, the only pc_resident door that starts open, is a bar in the game (no sign names it); that a Citizen's pay can carry the property tax of the dearer tiers (section 9 gives the numbers).
 
+10. THE SIEGE: siege.ini, THE COP DOORS AND THE CLAIM CONSOLES (h9_tsrp_hive)
+------------------------------------------------------------------------------
+
+  configs\arp\maps\h9_tsrp_hive\siege.ini is the siege's own data (docs\ARP_SIEGE.txt): a line that starts with ; is a comment, every value is in double
+  quotes. Each siege plugin reads the sections and keys that are its own and passes over the others.
+   ARP_Siege reads, in configs\arp\maps\<map>\siege.ini (else configs\arp\siege.ini): [town <key>] (the key: a letter, then letters, digits and underscores, at most 7 characters; at most 8 towns)
+   with  name "<town name>",  prefix "<the start of the internal names of the town's properties>"  and  property "<internal name>"  (repeatable, at most 8: a property of the town whose name has
+   no such prefix); [faction msr], [faction ins] and [faction pro] with  name "<short name>"  and  full "<name in a sentence>"  (a faction the file does not name is called by its team name).
+   The town of a property is the first town whose prefix starts its internal name, else the first town that names it in a property line. Every other section and key is another plugin's and is
+   ignored; a key nobody knows, a key without its value, a line that does not start with a key and a line with a quote in the wrong place are said once in the AMX Mod X log and skipped.
+   ARP_SiegeClaim reads, in the same siege.ini: [town <key>]  claim "<x y z>" <angle> "<name>"  (one to a town: the console's standing origin, the floor + 36, the way its front looks
+   (0 east, 90 north) and its name, 32 characters at most, which its plaque shows). A town with no claim line has no console. A claim line with too few values, or whose spot is not three
+   numbers, is ignored with one log line, and so is a second claim line of the same town. A line longer than 254 characters is skipped (a comment without a word, any other line with one
+   log line); the line after it is read as usual. THE THREE CONSOLES OF h9_tsrp_hive: Alexandria (-1950 -96 -3324) 41, in the hall behind al_armorygate; Paradise City
+   (-2436 -800 -920) 270, in the hall behind pc_mdfacgate; Xenon City (130 800 1052) 226, in the front hall behind xe_xenoncpgate.
+   ARP_SiegeDoors reads, in the same siege.ini: [town <key>]  zone "<the HUD zone of the town, zones.ini's name>"  (the "Held by:" line is shown to a player in that zone; an NPC's town is
+   the zones.ini box that holds it); [faction msr|ins|pro]  name "<the Held by: name>"  affiliation "<the plaque's Affiliation: word>"  who "<the Restricted: word of a cop door>"  headwho
+   "<the same at the leadership room>"  head "<the letters that open the leadership room, "" for none>"; [doors]  shut "<property internal name or door targetname>"  (repeatable: the holder
+   governs it, a siege does not open it) and  never "<...>"  (repeatable: not governed at all); [names]  property "<internal name>" "<the Ministry's heading>" "<the Insurrection's>"
+   "<the Proletarians'>"  and  npc "<the NPC's npcs.ini name>" "<msr>" "<ins>" "<pro>"  (each cell 32 characters at most; the Ministry's cell must be the .sql's or npcs.ini's own name, and the
+   log says so once at the map start when it is not). A name of [doors] or [names] that matches nothing on the map is said once in the log. A line longer than 254 characters is skipped
+   (a comment without a word, any other line with one log line); the line after it is read as usual.
+   THE COP DOORS OF h9_tsrp_hive (19 cop properties: al 6, pc 4, xe 9; 47 door entities): 35 that a siege opens (Paradise 7, Xenon 19, Alexandria 9;
+   Paradise's 7 are pc_mdfacgate, pc_msrmdoffice1, pc_mdarmorydoor, the MSR gate's halves pc_MSRGATEUP and pc_MSRGATEDOWN and its two key panels
+   pc_MSRGATEKEY, which move both halves 3 s after a use), 9 that a siege keeps shut
+   (pc_mdcell1 to 4, xe_cp_prison2 to 5 and pc_mdelescreen1: the shut lines) and the throne room's 3 (al_thronegate, two turning doors, and al_throneroom: letter g, the head's room, never
+   opened by a siege); h9_jail's four wall panels (al_jail1act to 4act, made by ARP_JailMod) are a never line.
+   WHO HIRES THE EIGHT LABOR PROTECTION JOBS (o p q r): an administrator; a player with the job right p (Security Associate to Senior Officer), pq or pqr (arp_setjobright); and, with
+   arp_h9_holder_hire 1, the claimant of a town the Proletarians hold while he is on team 3 (every job that holds a letter of arp_h9_cops_pro; no job right is written to him). The
+   claimant of a Ministry or Insurrection capture hires nothing by this rule.
