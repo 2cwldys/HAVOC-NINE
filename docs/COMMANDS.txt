@@ -1853,6 +1853,15 @@
                                    default; empty: anyone)
      Start the insurgency, or end it. Everyone is told in chat.
 
+ tsrp_roambots_insurgency_set <1|0> [who]  (server command: the server console,
+                                   rcon, or a plugin's server_cmd)
+     The insurgency on (a number above 0) or off, the same switch as
+     .insurgency and .civilians, with the same lines in the log and in chat,
+     but no admin flag and no tsrp_roambots_commands; who is the name the log
+     gives ("the server" when none). Apollo RP's siege (ARP_SiegeAlarm) sends
+     it with "siege". "already" and "no citizens run on this map" are one
+     line in the server console.
+
  amx_roambots                      (server console, or an admin)
      What the citizens are doing: the cvars, how many models, names, spots and
      murmurs the plugin has, every counter (ticks, postthink calls, joins
@@ -1902,7 +1911,7 @@
 
  FILES. build.bat builds ARP_Core, ARP_Commands, ARP_Config, ARP_HUD,
  ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_NPCs, ARP_RobMod, ARP_TalkArea,
- ARP_Zones, ARP_TS, ARP_H9Menu, ARP_Inventory, ARP_PropertyTax, ARP_PayScale, ARP_PropClip and ARP_H9Ctx, lists them in plugins.ini with ARP_Core first, and
+ ARP_Zones, ARP_TS, ARP_H9Menu, ARP_Inventory, ARP_PropertyTax, ARP_PayScale, ARP_PropClip, ARP_H9Ctx, ARP_Siege, ARP_SiegeClaim, ARP_SiegeDoors and ARP_SiegeAlarm, lists them in plugins.ini with ARP_Core first, and
  installs configs\arp\ (arp.ini, arp.cfg, the maps' folders), models\arp and
  sound\arp. Edit them in apollo-rp\ in TSM: build.bat copies them over the
  game's. "build.bat apollo" builds Apollo RP alone.
@@ -2269,6 +2278,109 @@
        The arrangement of a player (his number or a part of his name): "DUMP" and "C <cell>:<item>:<count>" lines, then a "DB" line (persist, whether he has a key, whether the
        database holds what his cells are, whether a read is on its way, and the writes, reads and laid-over arrangements since the map began), a "SEARCH" line (the player he
        is searching and the player searching him, or 0); and whether his cells agree with his items ("CHECK id=N OK", or what is wrong). The tests use them.
+ ITS SIEGES. ARP_Siege (docs\APOLLO_RP.txt, section 10) keeps the sieges of a roleplay map's towns: which town is in siege, which faction holds it (1 the Middle Sea Republic, 2 the Insurrection,
+ 3 the Proletarians) and who claimed it. The towns are the [town <key>] sections of the map's configs\arp\maps\<map>\siege.ini (else configs\arp\siege.ini; h9_tsrp_hive: al Alexandria, pc Paradise
+ City, xe Xenon City). A map with no siege.ini has no sieges, and there are none while team play is off (arp_teamplay 0). A siege is opened by an administrator only (arp_h9_siege,
+ arp_h9_siege_start) and ends when the town is claimed (the claim console of ARP_SiegeClaim), by arp_h9_siege_end, by its timer, when arp_h9_siege no longer names it, by a hand-over
+ (arp_h9_siege_hand) or at the map change; a claim, an end, a timer and a hand-over take the town out of arp_h9_siege. The holder and the claimant are kept in the database: the faction column of
+ arp_h9_treasury (one row for each map and town; its balance is ARP_PropertyTax's and is never touched here) and the append-only log arp_h9_holderlog (one row for each change: how 'claim', 'admin'
+ or 'event', the claimant's character key and name). Both are made with CREATE TABLE IF NOT EXISTS, and only while arp_h9_siege, arp_h9_claim, arp_h9_town_hand, arp_h9_holder_doors,
+ arp_h9_holder_names or arp_h9_holder_hud is on. A change is written to the database first and takes effect when the database says so. Nothing of a siege itself is saved.
+   arp_h9_siege "<towns>"  (cvar, plugin default "0"; configs\arp\arp.cfg ships "0")
+       The towns in siege, by key, split at spaces, commas and semicolons, in any case: "0", "none" or nothing names no town, "1", "all" and "*" every town of siege.ini; a word that is no town is
+       said once in the AMX Mod X log and ignored. Read once a second: a town named enters siege within a second, a town no longer named is called off. When a siege ends by a claim, an
+       administrator, a timer or a hand-over, the plugin writes the cvar again without that town ("0" for none), unless an administrator typed a new text in the same second (his word wins).
+       arp.cfg's line, run at every map start, is what ends every siege at a map change. Not announced to players (no FCVAR_SERVER).
+   arp_h9_siege_cmd  (cvar, plugin default 0; configs\arp\arp.cfg ships 0)
+       1: an ARP admin in the game (arp_admin_access) may run arp_h9_siege_start, arp_h9_siege_end and arp_h9_siege_hand. 0: only the server's console and rcon may (they always may).
+       arp_h9_siege_status needs only the ARP admin's letter.
+   arp_h9_town_hand  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: arp_h9_siege_hand and the native ARP_H9_TownHand (an event of another plugin) may give a town to a faction. 0: both answer "hand-over is off" and no holder changes. Not stopped by
+       arp_h9_siege "0": a hand-over is an administrator's own act.
+   arp_h9_siege_start <town|all> [minutes]  (console command: the server's, or an ARP admin's with arp_h9_siege_cmd 1)
+       Puts the town (or every town) into arp_h9_siege and in siege at once. With minutes (1 to 1440) the siege ends by itself after that many minutes; without, it lasts until a claim, an end or
+       the map change. A town already in siege only gets the new timer. A key that is no town prints the usage line with the map's keys.
+   arp_h9_siege_end <town|all>  (console command: the server's, or an ARP admin's with arp_h9_siege_cmd 1)
+       Ends the siege of the town (or of every town) and takes it out of arp_h9_siege. A town not in siege: "<Town> is not in siege.".
+   arp_h9_siege_status  (console command: the server's, or an ARP admin's)
+       One line for each town (key, name, holder msr, ins or pro, the claimant's name and key or "-", "IN SIEGE for N s" with the minutes left of a timer, or "closed"), then the text of
+       arp_h9_siege, whether team play runs, whether the database can be written and how many log rows the map has.
+   arp_h9_siege_hand <town> <msr|ins|pro> [player]  (console command: the server's, or an ARP admin's with arp_h9_siege_cmd 1; needs arp_h9_town_hand 1)
+       Gives the town to the faction, with the player (a part of his name or #userid) as its claimant when one is named, and ends the town's siege if it is in one; works with arp_h9_siege "0".
+       The same faction with no player is refused ("<Town> is held by <msr|ins|pro> already"); the same faction with a player changes only the claimant. Each change is one row of
+       arp_h9_holderlog (how 'admin').
+ ITS CLAIM CONSOLES. ARP_SiegeClaim (docs\APOLLO_RP.txt, section 10) stands the claim console of each town at the claim line of the town's [town] section of the map's siege.ini
+ (h9_tsrp_hive: the three Ministry detention halls): an invisible ARP NPC that the use key (E) reaches from 100 units, the Uplink mode's device (models\tsm_uplink.mdl) on the floor under a
+ glow shell, and an orange ring on the floor (sprites\h9_claim_ring.spr). While the town is in siege (ARP_Siege) the shell is orange and the ring shows; else the shell is grey and the ring
+ is hidden. A player whose faction does not hold the town holds E on it for arp_h9_claim_secs seconds under an orange bar ("CLAIMING <TOWN>"); at 25, 50 and 75 per cent the players of
+ the town's holder and everyone within 600 units of the console read "The console of <Town> is being claimed (50 per cent)."; letting go of E, death, a step away, a wall between, cuffs or
+ jail, a job of another team or the end of the siege interrupt it ("Claim interrupted."), and the next press starts again from nothing. When the bar is full ARP_Siege takes the claim.
+ Without ARP_Siege it says so once in the AMX Mod X log and makes nothing.
+   arp_h9_claim  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: the consoles stand (made within a second). 0: every console, prop and ring is removed and every hold ends within a second; the plugin wrote nothing anywhere.
+   arp_h9_claim_secs  (cvar, plugin default 30; configs\arp\arp.cfg ships 30)
+       The seconds E is held on a console to claim its town, 5 to 600 (a value outside counts as the nearer end); read when a hold begins.
+ ITS SIEGE DOORS. ARP_SiegeDoors (docs\APOLLO_RP.txt, section 10) answers the two questions ARP_Core and ARP_Commands ask (include\ApolloRP_H9Siege.inc): may this player pass this door
+ of a property, and may this player offer or take back this job. A COP PROPERTY is a state property (price 0, no owner) that is locked and sealed to a cop letter (arp_police_access,
+ arp_h9_insurgent_access, arp_h9_cops_pro) or to a head letter (siege.ini's head of a faction: g, n); h9_tsrp_hive has 19 (al 6, pc 4, xe 9), with 47 doors: 35 that a siege opens (Paradise 7, with the MSR gate's two key panels; Xenon 19; Alexandria 9), 9 that it
+ keeps shut (the cells and the Paradise lift screen, siege.ini's [doors] shut lines) and the throne room's 3 (the leadership room, which a siege never opens); h9_jail's four wall panels are
+ never governed (a [doors] never line). Its town, holder, claimant and siege come from ARP_Siege; without ARP_Siege it says so once in the AMX Mod X log and answers nothing (stock ARP).
+ It writes nothing to a character or the database and never fires a map entity but a door in the close-up pass. Each switch below is read once a second.
+   arp_h9_siege_doors  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: while a town is in siege, the doors of its cop properties that a siege opens stand open to everyone who presses E, and their plaques say "Status: Unlocked" with no
+       Restricted line. The cells, the lift screen and the throne room keep the holder's rule. 0: a siege opens no door (the console, the alarm and the bots still run).
+   arp_h9_siege_doors_scope  (cvar, plugin default 0; configs\arp\arp.cfg ships 0)
+       0: a siege opens the doors of its own town. 1: a siege of any town opens those doors in every town, for as long as any siege runs.
+   arp_h9_siege_doors_close  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: when a siege ends, the doors of that town that the siege opened and that still stand open are used once to shut them (at once, then 3 s and 6 s later; a door still moving, or
+       with a living player within 32 units of it, waits for the next run; a turning door is left as it is); the claimant uses them when he is in the game, else any player; with nobody in the
+       game they stay open. With arp_h9_siege_doors_scope 1 this runs for every town when the last siege ends. 0: the doors stay as the siege left them until somebody uses them.
+   arp_h9_holder_doors  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: the doors of a town's cop properties follow the faction that holds the town. Under the Insurrection or the Proletarians the holder's cop letters (arp_h9_insurgent_access,
+       arp_h9_cops_pro) open them, the holder's head letters (siege.ini's head: n for the Insurrection, none for the Proletarians) open the throne room, and the Ministry's letters (a, g) open
+       nothing there. The town's claimant opens the cop doors while he is on the holder's team (a Proletarian claimant the throne room too); nothing is written to his character. Under the
+       Ministry ARP's own test decides, as before, and a claimant on the Ministry's team opens the cop doors. An owner or a keyholder passes whatever the holder. 0: the doors follow the .sql
+       (the Ministry's letters) whoever holds the town.
+   arp_h9_holder_names  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: under a holder other than the Ministry the plaque of a cop property shows the holder's words (siege.ini): the heading of the properties of [names], "Affiliation: <affiliation>" and
+       "Restricted: <who> only" (<headwho> at the throne room), and the two Xenon clerks of the [names] npc rows carry the holder's names. Under the Ministry the .sql's words stand.
+       0: the .sql's words; the clerks get their own names back within a second.
+   arp_h9_holder_hud  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: a player in a town reads "Held by: <the holder's name>" under the Location line of the HUD ("Ministry of Defense", "Insurgent Headquarters", "Labor Protection"), with " (siege)"
+       while the town is in siege. 0: no line.
+   arp_h9_holder_hire  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: the claimant of a town the Proletarians hold may offer (arp_employ) and take back (arp_fire) every job that holds a letter of arp_h9_cops_pro (the eight Labor Protection jobs of
+       h9_tsrp_hive) while he is on team 3, without a job right; asked only after ARP's own test said no. 0: only administrators and job rights (p, pq, pqr) hire them.
+   arp_h9_cops_pro "<letters>"  (cvar, plugin default "o"; configs\arp\arp.cfg ships "o")
+       The Proletarians' cop letters: they open the cop doors of a town the Proletarians hold (arp_h9_holder_doors) and name the jobs its claimant may hire (arp_h9_holder_hire). Never put
+       one of them into arp_police_access, arp_medical_access or arp_h9_insurgent_access (the holders of those jobs would change team).
+ ITS SIEGE ALARM. ARP_SiegeAlarm (docs\APOLLO_RP.txt, section 10) plays the siege mode's own siren (sound\bloblarm.wav, as ts_matchmode's siege alarm plays it: each human's game
+ plays it as its own sound, client_cmd playvol) for as long as any town is in siege (ARP_Siege), one loop for the whole server whatever the number of towns, its beat the wav's own
+ length less 0.05 s (6.7266 s), measured from the file's header when the map starts (a wav that cannot be measured: no siren, a text-only beat every 2.0 s). Its banner pops at the first
+ beat and then every arp_h9_siege_alarm_every seconds: a game that draws H9 panels gets one notice (slot siege.alarm) with the rows of arp_h9_siege_alarm_msg in
+ arp_h9_siege_alarm_rgb and one row for each town in siege, its name in capitals, in arp_h9_siege_alarm_town_rgb; any other game a centre print of the same rows. When the last town
+ leaves siege (or arp_h9_siege_alarm is 0) the siren stops within a second, and each player who heard it gets one stopsound. While arp_h9_siege_bots is 1 the roam citizens rise as
+ insurgents for the same time (tsrp_roambots_insurgency_set 1 siege) and are put down after (... 0 siege); an insurgency typed by an admin before the siege is left on, and an
+ admin's .civilians during a siege wins until the next siege. Without ARP_Siege it says so once in the AMX Mod X log and does nothing.
+   arp_h9_siege_alarm  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: the siren and the banner while a town is in siege. 0: none; a running alarm stops within a second (one stopsound to each who heard it).
+   arp_h9_siege_alarm_vol  (cvar, plugin default 0.3; configs\arp\arp.cfg ships 0.3)
+       The siren's volume, 0.0 to 1.0, read at each beat.
+   arp_h9_siege_alarm_every  (cvar, plugin default 20; configs\arp\arp.cfg ships 20)
+       Seconds between two pops of the banner (it stays 5 s and fades over 1.5 s); 0: it pops at every beat and stays the beat plus 0.4 s. Read at each beat.
+   arp_h9_siege_alarm_msg  (cvar, plugin default "SIEGE ENABLED|{town}"; configs\arp\arp.cfg ships the same)
+       The banner: a row at each "|"; a row holding {town} is given once for each town in siege, with the town's name in capitals in place of {town}. Every "%" is taken out.
+       Empty: no banner (the siren runs on). Read at each pop.
+   arp_h9_siege_alarm_scope  (cvar, plugin default 0; configs\arp\arp.cfg ships 0)
+       0: every human hears the siren wherever he stands. 1: only the players whose zone (the HUD's Location, zones.ini) is a town in siege. The banner goes to everyone. Read
+       at each beat.
+   arp_h9_siege_alarm_rgb  (cvar, plugin default "0 170 255"; configs\arp\arp.cfg ships the same)
+       "r g b": the colour of the banner's rows of the message (blue), and of every row on a game that reads no row colours. Read at each pop.
+   arp_h9_siege_alarm_town_rgb  (cvar, plugin default "255 255 255"; configs\arp\arp.cfg ships the same)
+       "r g b": the colour of the banner's {town} rows (white). Read at each pop.
+   arp_h9_siege_bots  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: the roam citizens rise as insurgents while a town is in siege and are put down when none is (only what the siege raised). Needs team play (arp_teamplay_on 1) and
+       citizens out (tsrp_roambots_active 1), else one log line and nothing. 0: never; an insurgency the siege raised is put down within a second.
 
 
 ===============================================================================

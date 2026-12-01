@@ -94,6 +94,9 @@
  * nothing). .civilians puts the insurgents down the same way, one at a time, leaving nothing on
  * the ground, and they come back as citizens. A mapconfig can start its map in an insurgency
  * (tsrp_roambots_insurgency 1) or switch both commands off (tsrp_roambots_commands 0).
+ * The same switch is thrown, without an admin to test, by the server command tsrp_roambots_insurgency_set
+ * <1|0> [who] (rcon, or a plugin's server_cmd): Apollo RP's siege calls it while a siege lasts, and leaves a
+ * hand-typed .civilians the last word.
  *
  * TEAMS. With Apollo RP's team play running -- arp_teamplay 1 and TS running its list of three teams, the server
  * cvar arp_teamplay_on, which ARP_TS sets -- a citizen is on the Proletarians' team (team 3) and, while an
@@ -176,6 +179,7 @@
  * amx_roamhostile (the same): which citizen is hostile to which player, and when it ends.
  * .insurgency and .civilians (chat, an admin with tsrp_roambots_admin_flag): INSURGENCY, above.
  * tsrp_roambots_unstick <entity index> (server command, sent by RCBot): GETTING STUCK, above.
+ * tsrp_roambots_insurgency_set <1|0> [who] (server command): INSURGENCY, above.
  *
  * ASCII only, braces on every block, no backslash escapes in strings.
  */
@@ -189,7 +193,7 @@
 #pragma dynamic 16384
 
 #define PLUGIN  "TSRP Roaming Citizens"
-#define VERSION "1.5"
+#define VERSION "1.6"
 #define AUTHOR  "h9"
 
 // Player-slot arrays are indexed 1..MAX_PLAYERS (AMX Mod X's own limit); the server's real slot count,
@@ -538,6 +542,8 @@ public plugin_init()
 	register_concmd("amx_roamhostile", "cmd_hostile", ADMIN_CFG, "- roaming citizens: which is hostile to which player");
 	// RCBot's, for a citizen that has got nowhere (rcbot-patch CHANGE 8): GETTING STUCK, above.
 	register_srvcmd("tsrp_roambots_unstick", "cmd_unstick");
+	// Apollo RP's siege, or rcon: the insurgency on or off without an admin (INSURGENCY, above).
+	register_srvcmd("tsrp_roambots_insurgency_set", "cmd_insurgency_set");
 
 	if (!g_rp_map)
 	{
@@ -2631,36 +2637,83 @@ cmd_insurgency(id, bool:rise)
 	}
 	new name[32];
 	get_user_name(id, name, charsmax(name));
+	if (insurgency_set(rise, name))
+	{
+		return;
+	}
 	if (rise)
 	{
-		if (insurgency())
-		{
-			client_print(id, print_chat, "[CITY] The citizens are insurgents already. .civilians ends it.");
-			return;
-		}
+		client_print(id, print_chat, "[CITY] The citizens are insurgents already. .civilians ends it.");
+	}
+	else
+	{
+		client_print(id, print_chat, "[CITY] The citizens are civilians already.");
+	}
+}
+
+/// The insurgency on (rise) or off, by whom the log names: every citizen's team field at once, then the pace; the log line and the
+/// line to every player. False, and nothing changed, when it is so already.
+bool:insurgency_set(bool:rise, const by[])
+{
+	if (rise == insurgency())
+	{
+		return false;
+	}
+	if (rise)
+	{
 		set_pcvar_num(g_cv_insurgency, 1);
 		teams_sync_now();
 		new n = insurgency_due();
 		pace_insurgency();
 		log_amx("[ROAMBOTS] %s started an insurgency on %s: %d citizens take up arms, one every %.2f seconds.",
-			name, g_mapname, n, pace_step());
+			by, g_mapname, n, pace_step());
 		client_print(0, print_chat, "[CITY] Insurgency! The citizens are taking up arms.");
 	}
 	else
 	{
-		if (!insurgency())
-		{
-			client_print(id, print_chat, "[CITY] The citizens are civilians already.");
-			return;
-		}
 		set_pcvar_num(g_cv_insurgency, 0);
 		teams_sync_now();
 		new n = insurgency_due();
 		pace_insurgency();
 		log_amx("[ROAMBOTS] %s ended the insurgency on %s: %d insurgents put down, one every %.2f seconds, to come back as citizens.",
-			name, g_mapname, n, pace_step());
+			by, g_mapname, n, pace_step());
 		client_print(0, print_chat, "[CITY] The insurgency is over: the citizens lay down their arms.");
 	}
+	return true;
+}
+
+/*
+ * tsrp_roambots_insurgency_set <1|0> [who] (server command): the insurgency on (a number above 0) or off, as .insurgency and
+ * .civilians switch it, without their admin flag and tsrp_roambots_commands; who is the name the log gives ("the server" when
+ * none). Apollo RP's siege sends it with "siege".
+ */
+public cmd_insurgency_set()
+{
+	if (!g_rp_map || !g_active)
+	{
+		server_print("[ROAMBOTS] no citizens run on this map: the insurgency is not changed.");
+		return PLUGIN_HANDLED;
+	}
+	new arg[8], by[32];
+	read_argv(1, arg, charsmax(arg));
+	read_argv(2, by, charsmax(by));
+	if (!by[0])
+	{
+		copy(by, charsmax(by), "the server");
+	}
+	new bool:rise = str_to_num(arg) > 0;
+	if (!insurgency_set(rise, by))
+	{
+		if (rise)
+		{
+			server_print("[ROAMBOTS] the citizens are insurgents already.");
+		}
+		else
+		{
+			server_print("[ROAMBOTS] the citizens are civilians already.");
+		}
+	}
+	return PLUGIN_HANDLED;
 }
 
 /*

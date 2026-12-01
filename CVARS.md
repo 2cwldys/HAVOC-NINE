@@ -299,7 +299,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_presence
 
-`src/h9_presence.sma`. Config: `h9_presence.cfg`. 14 cvars.
+`src/h9_presence.sma`. 14 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -311,7 +311,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_presence_key` | (empty) | a hand-made key; never shown |
 | `h9_presence_names` | `0` | 1: havoc9.org names on H9 maps (needs h9_presence_challenge 1) |
 | `h9_presence_server` | (empty) | a hand-made key's server: its public IPv4:port, as havoc9.org lists it |
-| `h9_presence_url` | `https://game.havoc9.org/api/presence/report` | Where reports go; without its /report, also where the server enrolls and where h9_community's calls go. |
+| `h9_presence_url` | `https://game.havoc9.org/api/presence/report` | (no description yet) |
 | `h9_preset` | (empty) | the game-mode preset this server runs (Assault, Siege, TeamElimination): havoc9.org judges its files against that mode's list and the shared one. |
 | `h9_public` | `0` | 1: this Create Game announces itself to the H9 server list every 15 seconds, so it is listed (in everyone's Internet tab) and, on havoc9.org, public: its |
 | `h9_require_account` | `0` | 1: havoc9.org accounts only. |
@@ -371,7 +371,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_advertise
 
-`src/ts_advertise.sma`. Config: `ts_advertise.cfg`. 7 cvars.
+`src/ts_advertise.sma`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -380,7 +380,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_ad_cooldown` | `1800` | seconds between adverts, for the whole server |
 | `tsm_ad_flag` | (empty) | an admin flag needed to advertise; empty, anyone |
 | `tsm_ad_minplayers` | `1` | players needed on before an advert goes |
-| `tsm_ad_role` | `1559132404424380436` | The Discord role to ping, by id. |
+| `tsm_ad_role` | `1559132404424380436` | (no description yet) |
 | `tsm_ad_token` | (empty) | the Discord bot's token; never shown |
 
 #### ts_assault
@@ -976,11 +976,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_NPCs
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 2 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 4 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_ammofill_cost` | `50` | How much it costs to refill ammo at the gun shop |
+| `arp_h9_recruit` | `0` | The recruiting offices (NPCs of type recruiter in a map's npcs.ini; the hive has one for the Middle Sea Republic and one for the Insurrection in each city, none for the Proletarians). |
+| `arp_h9_recruit_wait` | `0` | Seconds before a player may join or leave at an office again (stops hopping between factions to scout them). |
 | `arp_profit_fraction` | `0.25` | How much money of an item sold goes to profit |
 
 #### ARP_PayScale
@@ -1015,6 +1017,55 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_tax_minutes` | `15` | 15 live, at each toll |
 | `arp_h9_tax_percent` | `1.0` | 0.10 live, at each toll |
 | `arp_h9_tax_treasury` | `0` | 1 live, at each eviction |
+
+#### ARP_Siege
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Siege.sma`. Config: `arp.cfg`. 3 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_siege` | `0` | (cvar, plugin default "0"; configs\arp\arp.cfg ships "0") |
+| `arp_h9_siege_cmd` | `0` | 1: an ARP admin in the game (arp_admin_access) may run arp_h9_siege_start, arp_h9_siege_end and arp_h9_siege_hand. |
+| `arp_h9_town_hand` | `0` | 1: arp_h9_siege_hand (an administrator) and the native ARP_H9_TownHand (an event of another plugin) may give a town to a faction, with or without a claimant; 0: both answer "hand-over is off". |
+
+#### ARP_SiegeAlarm
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeAlarm.sma`. Config: `arp.cfg`. 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_siege_alarm` | `0` | The siege's alarm (ARP_SiegeAlarm; docs\APOLLO_RP.txt, section 10): the siege mode's siren (sound\bloblarm.wav) for as long as any town is in siege, and a banner. |
+| `arp_h9_siege_alarm_every` | `20` | Seconds between two pops of the banner (it stays 5 s and fades); 0: it pops at every beat. |
+| `arp_h9_siege_alarm_msg` | `SIEGE ENABLED|{town}` | the banner's rows ({town}: one row for each town in siege) |
+| `arp_h9_siege_alarm_rgb` | `0 170 255` | the colour of the banner's message rows (blue) |
+| `arp_h9_siege_alarm_scope` | `0` | 0: every player hears the siren; 1: only the players inside a town in siege. |
+| `arp_h9_siege_alarm_town_rgb` | `255 255 255` | the colour of its town rows (white) |
+| `arp_h9_siege_alarm_vol` | `0.3` | The siren's volume, 0.0 to 1.0. |
+| `arp_h9_siege_bots` | `0` | 1: the roam citizens (tsrp_roambots) rise as insurgents while a town is in siege and are put down after; needs team play and citizens out. |
+
+#### ARP_SiegeClaim
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeClaim.sma`. Config: `arp.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_claim` | `0` | The claim console of each town (ARP_SiegeClaim; docs\APOLLO_RP.txt, section 10): at the claim line of each [town] of the map's siege.ini, an invisible NPC, the Uplink device under a glow shell and an orange ring; a player whose ... |
+| `arp_h9_claim_secs` | `30` | The seconds E is held on a claim console to claim its town, 5 to 600, read when a hold begins. |
+
+#### ARP_SiegeDoors
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeDoors.sma`. Config: `arp.cfg`. 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_cops_pro` | `o` | (cvar, plugin default "o"; configs\arp\arp.cfg ships "o") |
+| `arp_h9_holder_doors` | `0` | 1: the cop doors follow the faction that holds the town (its cop letters, its head letters, the town's claimant); under the Ministry ARP's own test decides. |
+| `arp_h9_holder_hire` | `0` | 1: the claimant of a town the Proletarians hold may offer and take back the jobs of arp_h9_cops_pro while he is on team 3. |
+| `arp_h9_holder_hud` | `0` | 1: "Held by: &lt;faction&gt;" (and " (siege)") on the HUD under the Location line. |
+| `arp_h9_holder_names` | `0` | 1: the plaques of the cop properties and the two Xenon clerks name the faction that holds the town (siege.ini's [faction] and [names]). |
+| `arp_h9_siege_doors` | `0` | The doors of the towns' cop properties in a siege and under each holder (ARP_SiegeDoors; docs\APOLLO_RP.txt, section 10). |
+| `arp_h9_siege_doors_close` | `0` | 1: when a siege ends, the doors of the town it left open are shut (used once, at once and 3 s and 6 s later). |
+| `arp_h9_siege_doors_scope` | `0` | 0: a siege opens the doors of its own town; 1: a siege of any town opens them in every town. |
 
 #### ARP_TalkArea
 

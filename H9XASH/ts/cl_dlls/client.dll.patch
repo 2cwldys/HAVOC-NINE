@@ -13,7 +13,7 @@ Deployed file : client.dll
 Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45; and the build of 2026-11-30, target client alone: the siege banner's line colours, item 46; and the build of 2026-11-30 at night, target client alone: rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire, item 47; and the builds of 2026-12-01, target client alone: your own legs and lower body in first person (cl_h9_body), and the first-person hands, sleeves and kick legs baked from each player model's own texture on a worker thread, item 48)
 Size          : 1562112 bytes
-SHA256        : ACFF3774B4D989F31E2D3035ACAC7CC7B1EFE807986C25ECB6EC1580E1CC72EA
+SHA256        : 0594C7DBE9CC3C8423CE0295A97F016A7C479E6D374667FD99C59E2E66A15B8B
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -789,6 +789,15 @@ What the source build contains, beyond the stock client
     file: they change at the next start, everything else at once, with a line in the console. The main menu is the engine's and stays. The
     client.dll this replaced is kept as client.dll.bak_precustomvgui in reTS\binaries\ts\cl_dlls\.
 
+46. A colour for each line of a notice (2026-11-30): the ARP siege's banner, "SIEGE ENABLED" in blue and each town in white
+
+    h9_notice_lines.h (tested by tests\test_noticelines.cpp), h9_vgui.cpp and vgui_H9Panel.cpp. The H9Vgui NOTICE and STATUS messages may
+    carry, after their text, a count n (at most 8) and n colours of three bytes: line i of the notice is drawn in colour i, the lines past n
+    in the notice's own colour, and a colour of 0 0 0 means the notice's own text colour. A count above 8 or a message cut short gives no
+    line colours. The colours are drawn as sent whatever h9_customvgui says. H9V_PROTOCOL stays 10: an older client stops reading at the
+    text, so it shows the same banner with every line in the first colour. Apollo RP's ARP_SiegeAlarm sends it (include\h9_vgui_lines.inc,
+    docs\H9_VGUI.txt 4b, docs\ARP_SIEGE.txt). The client.dll this replaced is kept as client.dll.bak_presiege in reTS\binaries\ts\cl_dlls\.
+
 47. Rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire (2026-11-30)
 
     h9_watersounds.cpp/.h, hooked in ev_ts.cpp (EV_TSBulletHit, TS_FireCore), ts_particles.cpp (TSP_Explosion),
@@ -1231,5 +1240,5 @@ crouch kick is told by the event's view animation index, which the client alread
 Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h, ev_ts.cpp (the call passes the index), and the solver's
 test, tests/body_retarget_test.cpp. Built from source, so this entry's hash supersedes the earlier ones.
 
-The build in this folder (the first-person body with round 7's crouch sweep, the hands of item 48 baked on a worker thread):
-client.dll MD5 : 4069c89a5136e9c33e6ca4541fa0e8fc
+The build in this folder (main's siege notice lines, item 46, merged with the first-person body and the baked hands, item 48):
+client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1

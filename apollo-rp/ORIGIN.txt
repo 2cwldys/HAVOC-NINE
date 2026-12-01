@@ -24,11 +24,11 @@ H9's changes (H9.patch, H9-menus.patch and H9-arpfix.patch, beside this file, ar
 H9.patch is the diff against the commit above as of 2026-11-03 (items 1 to 13); H9-menus.patch (item 14, 2026-11-08) and
 H9-arpfix.patch (items 15 to 17, 2026-11-09) hold the later changes, each a diff against the files as they stood before it;
 H9-arpcontent.patch (the two plugin changes of item 19, 2026-11-09), H9-arphud.patch (item 21), H9-arpaudit.patch (items 22 and 23, 2026-11-09), H9-arpevents.patch (item 22, 2026-11-09), H9-arpjobs.patch (item 25, 2026-11-10) and H9-arpneeds.patch (item 26, 2026-11-10), H9-arpthirst.patch (item 27), H9-arpitemhover.patch (item 28), H9-arpinventory.patch (items 29 to 33, 35 and 36, 2026-11-10), H9-arpitemicon.patch (item 28's picture, 2026-11-10), H9-arpweapons.patch (item 34, 2026-11-10), H9-arpplaque.patch (item 41, 2026-11-11; its NPC plaque as item 47 left it, 2026-11-12), H9-arpzones.patch (item 47's Zones plugin, 2026-11-12), H9-arpitemworld.patch (item 28's picture in the world and its look-at branch, 2026-11-11), H9-arpcuff.patch (item 39's lighting, 2026-11-11), H9-arpowner.patch (item 42's owner keys, 2026-11-11), H9-arpiconfix.patch (items 28 and 39: the pictures unlit,
-room in the entity table, 2026-11-11), H9-arpteams.patch (item 43, 2026-11-11), H9-arpteamnotice.patch (item 43, 2026-11-12), H9-arpitemglow.patch (item 28's glow, 2026-11-12), H9-arppay.patch (item 49, 2026-11-13) and H9-arpthirstkeep.patch (item 27's kept thirst, 2026-11-12) come after
+room in the entity table, 2026-11-11), H9-arpteams.patch (item 43, 2026-11-11), H9-arpteamnotice.patch (item 43, 2026-11-12), H9-arpitemglow.patch (item 28's glow, 2026-11-12), H9-arppay.patch (item 49, 2026-11-13), H9-arpthirstkeep.patch (item 27's kept thirst, 2026-11-12) and H9-arpsiege.patch (item 55, 2026-11-26) come after
 (item 20 is a default in arp.cfg and ARP_Core.sma, in no patch).
 In base\addons\amxmodx\scripting, only in the set H9 builds for The Specialists: ARP_Core,
 ARP_Commands, ARP_Config, ARP_HUD, ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_NPCs, ARP_RobMod,
-ARP_TalkArea, ARP_Zones, ARP_TS, ARP_H9Menu (H9's own, in no patch), ARP_Inventory (items 31, 32), ARP_PropertyTax (item 42, H9's own, in no patch), ARP_PayScale (item 49, H9's own, in no patch), ARP_PropClip (item 48, H9's own, in no patch) and ARP_H9Ctx (item 50, H9's own, in no patch). ARP_CS, ARP_TFC, ARP_BCompat and extra\ are not built. And two
+ARP_TalkArea, ARP_Zones, ARP_TS, ARP_H9Menu (H9's own, in no patch), ARP_Inventory (items 31, 32), ARP_PropertyTax (item 42, H9's own, in no patch), ARP_PayScale (item 49, H9's own, in no patch), ARP_PropClip (item 48, H9's own, in no patch), ARP_H9Ctx (item 50, H9's own, in no patch), ARP_Siege, ARP_SiegeClaim and ARP_SiegeAlarm (item 54, H9's own, in no patch) and ARP_SiegeDoors (item 55, H9's own, in no patch). ARP_CS, ARP_TFC, ARP_BCompat and extra\ are not built. And two
 folders of H9's own maps under base\addons\amxmodx\configs\arp\maps (item 13).
 
 1. Roleplay maps only (ARP_Core, plugin_precache). On a map whose name is not a roleplay one -- rp_
@@ -666,7 +666,88 @@ doors, properties, NPCs or zones until one is made; H9's two have theirs (item 1
    again: numargs() in the two stock functions, Params in the two natives. Not formatting an already-formatted string is independently right, because a per
    cent sign in a player's own text is text and not a format specifier.
    H9-arpfix.patch is NOT regenerated for this: no stock Apollo RP tree is in this repository to diff against, so the patch files carry what they carried
-   before. The change is in apollo-rpase and in this log, which is what a rebuild from this repository uses.
+   before. The change is in apollo-rp\base and in this log, which is what a rebuild from this repository uses.
+53. Recruiting offices (ARP_NPCs.sma: the NPC type recruiter, its handler RecruiterHandle, menu RecruiterMenuHandle and the npcs.ini line hirejob, carried by H9-arprecruit.patch; configs\arp\arp.cfg;
+   configs\arp\maps\h9_tsrp_hive\npcs.ini; COMMANDS.txt; docs\ARP_CONTENT.txt, 6; docs\ARP_H9_ADDITIONS.txt, 1.11; docs\ARP_COMMANDS.txt; docs\APOLLO_RP.txt, 10). THE OWNER'S WORDS (2026-11-13): no
+   recruiter for the Proletarians, because people start as one; recruiters for the Middle Sea Republic and for the Insurrection, which also release a member back to a Proletarian. WHAT IT IS: an NPC of type
+   recruiter whose block says  hirejob "<job>"  (Cadet for the Republic, Recruit for the Insurrection). With arp_h9_recruit 1 its menu offers Join, which sets the job from a job that has no faction letter
+   (a player who serves the other faction is told to leave it first, at its own office), and Leave, which sets Unemployed for a member of the office's faction. The faction of an office is read from the
+   access letters of its job by the rule of ARP_Core's H9_TeamOfAccess (the police letter, the medical letter or g: the Republic; a letter of arp_h9_insurgent_access: the Insurrection), copied into the
+   plugin as RecruitTeamOf so that it needs no native of the core. A player's team follows his job (ARP_TS), so joining and leaving move him between the teams at once. arp_h9_recruit_wait seconds must
+   pass between two choices of one player. Going back is arp_h9_recruit 0 (the offices say they are not hiring), or deleting the type recruiter blocks of the map's npcs.ini. The six offices of the hive are
+   data (positions found with the hull test of the NPC work: free standing spot, 36 over the floor, off the doors); move one by editing its origin.
+54. The siege of a town (new plugins ARP_Siege.sma, ARP_SiegeClaim.sma and ARP_SiegeAlarm.sma, H9's own, in no patch; the new include\ApolloRP_H9Siege.inc;
+   configs\arp\maps\h9_tsrp_hive\siege.ini (new); sprites\h9_claim_ring.spr and export-map\h9_tsrp_hive\claim_ring.mjs (new); tsrp_roambots.sma 1.6 (the TSM root);
+   include\h9_vgui_lines.inc (new) and the notice's line colours of reTS\cl_dll (client.dll); configs\arp\arp.cfg; build.bat; COMMANDS.txt; docs\ARP_SIEGE.txt;
+   docs\ARP_SIEGE_CHECKS.txt (new); docs\APOLLO_RP.txt, 10; docs\ARP_COMMANDS.txt; docs\ARP_CONTENT.txt, 10; docs\H9_VGUI.txt, 4b and 4h). THE OWNER'S WORDS
+   (2026-11-13): "Just remember that sieges are started by admin with admin convar."; "Yes. It would toggle the siege off after completion."; "We could make the
+   siege toggle automatically also turn the tsrp bot into insurgents that ignore insurgent players but attack all else. When the siege is over they return back to
+   civilians."; "Probably them pressing E on it and drawing a load bar like it does for siege objectives. It just have an orange glow instead of the blue, red, or
+   yellow from the 3 teams. (msr, insurgent, proles) with an orange sprite."; "I am providing cvars with everything, so its my hopes when a feature is not liked it
+   can just be disabled". The banner (2026-11-25 and 11-26): "SIEGE ENABLED" on one row in blue and each town in siege on a row of its own in white, in one box.
+   ARP_Siege (new plugin ARP_Siege.sma, H9's own, in no patch; its include include\ApolloRP_H9Siege.inc, which ARP_SiegeClaim, ARP_SiegeDoors and ARP_SiegeAlarm compile against; the data file
+   configs\arp\maps\h9_tsrp_hive\siege.ini). WHAT IT IS: the state of the sieges of a roleplay map's towns. The towns are the [town <key>] sections of the map's siege.ini (a name, the prefix of the
+   internal names of the town's properties and property lines for those without it: h9_jail belongs to Alexandria, the rule of ARP_PropertyTax's towns), the factions' words its [faction] sections.
+   The string cvar arp_h9_siege names the towns in siege and is read once a second; arp_h9_siege_start, arp_h9_siege_end, arp_h9_siege_status and arp_h9_siege_hand are the administrator's
+   commands (arp_h9_siege_cmd 1 lets an ARP admin in the game run the three that act; the server's console always may). A siege ends in one fixed order (the town is latched shut, the cvar loses
+   it, the forward ARP_H9_SiegeChanged reaches the other plugins in plugins.ini order, the notice, one log line) when the town is claimed (the native ARP_H9_SiegeClaim, which ARP_SiegeClaim calls),
+   by an administrator, a timer, the cvar, a hand-over (arp_h9_town_hand) or the map change. The holder of a town is the faction column of ARP_PropertyTax's table arp_h9_treasury (one row for each
+   map and town; the balance is never touched) and every change is a row of the new append-only table arp_h9_holderlog; the claimant is the one of the town's newest row. A change is written
+   first (the row made if it has none, the faction set, the log row) and memory, the forward ARP_H9_TownChanged and the end of the siege follow when the database says so. Both tables are made only
+   while one of arp_h9_siege, arp_h9_claim, arp_h9_town_hand, arp_h9_holder_doors, arp_h9_holder_names and arp_h9_holder_hud is on. No other ARP plugin's file is changed by it. HOW TO GO BACK:
+   arp_h9_siege "0" (nothing in siege; holders and log kept), or ARP_Siege out of plugins.ini (the other three siege plugins then idle); what it wrote is the faction column of arp_h9_treasury
+   (set it back to 'msr') and the table arp_h9_holderlog (drop it).
+   ARP_SiegeClaim (new plugin ARP_SiegeClaim.sma, H9's own, in no patch; it compiles against include\ApolloRP_H9Siege.inc and reads siege.ini's [town] claim lines; the sprite
+   sprites\h9_claim_ring.spr is new, drawn by export-map\h9_tsrp_hive\claim_ring.mjs with SMAK). WHAT IT IS: the claim console of each town: an ARP NPC with the bank terminals' invisible
+   model (ARP_RegisterNpc; the core makes such an NPC SOLID_NOT and reaches it with E from 100 units, in sight; its handler is ClaimUse), the Uplink mode's device models\tsm_uplink.mdl
+   standing on the floor (not solid) under a glow shell, and the ring sprite laid flat (additive, a radius of 96 units). It follows ARP_H9_SiegeOn once a second and the forward
+   ARP_H9_SiegeChanged at once: an orange shell (255 140 0) and the ring shown while the town is in siege, a grey one (80 80 80) and the ring at renderamt 0 out of it. E asks
+   ARP_H9_SiegeMayClaim (a refusal is one [ARP] line); a cuffed or jailed player is refused. The hold is a task every tenth of a second that needs E held, life, no cuffs, 100 units and sight
+   (the core's own test), the same team and the siege, shown by h9vgui_notice_bar in the slot siege.claim; at 25, 50 and 75 per cent one line goes to the town holder's players and to every
+   player within 600 units; when it is full ARP_H9_SiegeClaim is called once. Without ARP_Siege it idles with one log line. HOW TO GO BACK: arp_h9_claim 0 (every entity, hold and bar gone
+   within a second), or ARP_SiegeClaim out of plugins.ini; it wrote nothing anywhere.
+   ARP_SiegeAlarm (new plugin ARP_SiegeAlarm.sma, H9's own, in no patch; it compiles against include\ApolloRP_H9Siege.inc and asks ARP_Siege's natives ARP_H9_SiegeAny,
+   ARP_H9_SiegeNames, ARP_H9_TownCount, ARP_H9_TownKey, ARP_H9_SiegeOn and ARP_H9_TownName; it reads no file but the wav's header). WHAT IT IS: the siege mode's siren and banner for
+   as long as any town is in siege, decided in one place at ARP_H9_SiegeChanged and again every second: sound\bloblarm.wav played on each human's game with client_cmd playvol,
+   one loop task for the server whose beat is the wav's measured length less 0.05 s, one stopsound to each player who heard it when it stops; the banner in the notice slot
+   siege.alarm through the stock h9vgui_notice_lines of the new include\h9_vgui_lines.inc (built on include\h9_vgui.inc, which is unchanged: a notice whose lines
+   carry colours of their own), a centre print
+   for a game that draws no panels. THE ROAM CITIZENS: while a town is in siege it raises them with tsrp_roambots' new server command tsrp_roambots_insurgency_set 1 siege and
+   puts them down after with ... 0 siege, only when the siege raised them; at a map's end it sets tsrp_roambots_insurgency back to 0 if the siege raised it. tsrp_roambots.sma
+   (H9's own plugin of the TSM root) goes from 1.5 to 1.6: the server command tsrp_roambots_insurgency_set <1|0> [who], which shares one function (insurgency_set) with
+   .insurgency and .civilians; the chat commands give the same lines in the same order as before. THE CLIENT (reTS\cl_dll, in client.dll): a NOTICE or a STATUS may carry, after
+   its text, a byte n and n colours (r, g, b) for its first n lines (h9_notice_lines.h, read in h9_vgui.cpp, drawn in vgui_H9Panel.cpp); a game without it stops at the text and
+   draws every line in the notice's colour, so H9V_PROTOCOL stays 10. HOW TO GO BACK: arp_h9_siege_alarm 0 and arp_h9_siege_bots 0 (the alarm stops and what the siege raised
+   is put down within a second), or ARP_SiegeAlarm out of plugins.ini; it writes nothing anywhere. tsrp_roambots 1.5 is the 1.6 without the server command.
+55. The siege's hooks in the core and the Proletarian security jobs (ARP_Core.sma and ARP_Commands.sma, carried by H9-arpsiege.patch; configs\arp\maps\h9_tsrp_hive\h9_tsrp_hive.sql;
+   configs\arp\maps\h9_tsrp_hive\pay.ini). THE OWNER'S WORDS (2026-11-13): "The claimant, and whoever has proletarian "cop" roles. It's just the added logic of whoever's in charge of a
+   town (faction wise) where their cop roles matter."; "Something corporate cop sounding"; "being arp_employ and offered a job also adds you to that faction automatically, skipping the
+   recruiter npc". THE HOOKS: ARP_Core makes one forward, ARP_H9_DoorAsk(id, property, door, what, text[], len) (include\ApolloRP_H9Siege.inc; the property 1-based, as the property
+   natives take it; the door the func_door entity). The use key's pass test in client_PreThink asks it last, only for a locked property whose user has no key and does not own it
+   (H9_DoorLetters): 1 or 2 opens the door, 3 refuses it, any other answer leaves the stock test of the access letters. The plaque asks it for the heading (what 2), the
+   affiliation (what 3), the status (what 1: 2 makes it "Status: Unlocked" with no Restricted line) and whom the property is restricted to (what 4), on the panel (H9_PlaqueDoor,
+   H9_PlaqueOwner) and in the text plaque of GetMsg, which has no Restricted line; words are taken only from an answer of 1 that writes some (H9_DoorWord), and are cut to the row.
+   ARP_Commands makes one forward, ARP_H9_JobRight(id, jobid), and arp_employ (the offered job) and arp_fire (the fired player's job) ask it only after their own test said no
+   (H9_JobRight): 1 gives the right. Neither plugin answers its own forward: ARP_SiegeDoors does. With no plugin answering (not in plugins.ini, paused, or its cvars at 0) the door
+   test, the plaques, arp_employ and arp_fire are stock ARP byte for byte, so the hooks have no switch of their own. THE JOBS: eight jobs of Consolidated Labor Protection ("Labor
+   Protection" on a plaque) after the Liberator, so that every job above keeps its number: Security Associate 20, Patrol Officer 25, Senior Officer 30 (op); Shift Supervisor 45,
+   Site Supervisor 50 (oq); Security Manager 70, Regional Director 80, Chief of Protection 90 (or). They are INSERT OR IGNORE like every row of the file, so a database that has the 40
+   jobs gets the eight as 41 to 48 and keeps the rest; pay.ini lists them as comments with the salaries of their rows. o is the faction letter and p, q, r the tiers; none is the
+   police, medical or insurgent letter, so a holder stays on the Proletarians' team, with no police powers, and taking the job moves nobody. A job right of p, pq or pqr offers and
+   takes the ranks below it; never o. Going back: ARP_SiegeDoors out of plugins.ini makes the hooks idle; the jobs go with the block taken out of the .sql and the eight rows deleted
+   (arp_deletejob, highest first); left in, they open nothing while the Proletarians hold no town.
+   ARP_SiegeDoors (new plugin ARP_SiegeDoors.sma, H9's own, in no patch; it compiles against include\ApolloRP_H9Siege.inc and reads siege.ini's [town] zone, [faction] name, affiliation,
+   who, headwho and head, [doors] and [names]). WHAT IT IS: the answers to the two forwards the siege adds to the cores (H9-arpsiege.patch): ARP_H9_DoorAsk, asked by ARP_Core at a property
+   door's pass test and plaque, and ARP_H9_JobRight, asked by ARP_Commands at arp_employ and arp_fire after their own test said no. At the map start and once a second it derives the cop
+   properties from the property table (state property, locked, sealed to a cop or head letter) and classes their doors by entity: opened by a siege, kept shut by it ([doors] shut), the
+   leadership room (a head letter and no cop letter) and never governed ([doors] never); the log says "[SIEGE] cop properties: al 6, pc 4, xe 9". The answer to a pass is made from memory
+   (arrays, ARP_H9_TeamOf and ARP_GetUserAccess): 2 for a door a siege opens while its town is in siege (arp_h9_siege_doors), then under arp_h9_holder_doors the claimant on the holder's
+   team, the holder's cop or head letters, 3 for anybody else under a holder that is not the Ministry, and no answer under the Ministry (ARP's own test). The plaque's heading, affiliation and
+   Restricted words follow a holder that is not the Ministry (arp_h9_holder_names), as do the two Xenon clerks' names (the NPC's noise1, put back by the Ministry, the switch and the map's end);
+   arp_h9_holder_hud adds "Held by: <name>"; arp_h9_siege_doors_close shuts the doors a siege left open (force_use, as the core uses a door); arp_h9_holder_hire lets the claimant of a
+   Proletarian town hire the jobs of arp_h9_cops_pro. Without ARP_Siege it idles with one log line. HOW TO GO BACK: its eight switches at 0, or ARP_SiegeDoors out of plugins.ini: the cores'
+   questions then get no answer and the doors, plaques and hiring are stock ARP's; it wrote nothing anywhere.
+   before. The change is in apollo-rp\base and in this log, which is what a rebuild from this repository uses.
 
 56. Solid NPCs off the floor, and automatic prop boxes (ARP_Core.sma; ARP_PropClip.sma, H9's own, in no patch; configs\arp\arp.cfg; configs\arp\maps\h9_tsrp_hive\npcs.ini).
    ARP_Core sets an NPC's solid type before its size: setting the size links the NPC into the world's collision lists, and an NPC linked while still SOLID_NOT stayed
