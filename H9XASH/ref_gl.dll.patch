@@ -985,6 +985,37 @@ Lines of the previous diff that this build replaced, kept here:
 +		r = l->halo * ( 1.0f + dist / 1500.0f );
 Diff sha256 ae0a92fed07fb5deb89d425c5ccf4995b8813c9fb9bb315b2f5f011b762e6f60, the diff below.
 
+Generated Mon 11/30/2026 23:58:52.47, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++	"	vec3 add = ((spec + dspec + espec) * (uMatA.z * uGlobal.y) + env + base.rgb * kd * (direct * 0.3 + emis * 0.3 + irr * (bounce * 0.2) + gi)) * cfac;\n"
++	"		add += (keep - 1.0) * base.rgb * lm;\n"
++	if( !NR_BuildSurfaceProgram( &nr.surf, "surface", NULL ) || !NR_BuildSurfaceProgram( &nr.model, "model", "#define NR_MODEL 1\n" ))
++		|| !NR_BuildFx( &nr.fx_ao, "ambient occlusion", nr_ao_fs ) || !NR_BuildFx( &nr.fx_comp, "composite", nr_comp_fs ) || !NR_BuildFx( &nr.fx_copy, "copy", nr_copy_fs ))
++			nr_surface_program_t surf = nr.surf, model = nr.model;
++	NR_DrawList( nr.numframesurfs, false, false );
++		NR_Blur( &nr.ao[0], &nr.ao[1], 1.0f );
++		NR_Blur( &nr.bloom[0], &nr.bloom[1], 1.0f );
++		NR_Blur( &nr.bloom[0], &nr.bloom[1], 2.5f );
+Diff sha256 bbb698df1f37279d33b8340ca050a03fd3858eb4ec94080cd008f83d8c3508a2, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -3793,10 +3824,10 @@ index 1e4d23e9..4c3bdfcb 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..2199ca31
+index 00000000..ddc226bd
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,5995 @@
+@@ -0,0 +1,6288 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -3896,6 +3927,7 @@ index 00000000..2199ca31
 +CVAR_DEFINE_AUTO( h9_nr_glow, "0.3", FCVAR_ARCHIVE, "h9_newrenderer: a faint halo at real light fixtures (texture lights, not signs, screens or neon), drawn over them only, no light on walls or floors (0 off, up to 2)" );
 +CVAR_DEFINE_AUTO( h9_nr_post_look, "1", FCVAR_ARCHIVE, "h9_newrenderer: the look of the colour pass (1 mcs1v's: its tone curve, grade and vignette, or the map's own env_postfx_controller; 0 the h9_nr_post_* values)" );
 +CVAR_DEFINE_AUTO( h9_nr_gi, "1", FCVAR_ARCHIVE, "h9_newrenderer: indirect light, the room's light bounced off what is round a surface, from the reflection probes (0 off, 1 normal, up to 3)" );
++CVAR_DEFINE_AUTO( h9_nr_shade_scale, "0", FCVAR_ARCHIVE, "h9_newrenderer: the resolution the lighting is worked out at (0 automatic: about 1280 x 720 worth of pixels, full above none; 0.25 to 1 that fraction of the screen, 1 full)" );
 +CVAR_DEFINE_AUTO( h9_nr_emitters, "1", FCVAR_ARCHIVE, "h9_newrenderer: light from what glows, signs, neon, screens and light panels, onto what is near it (0 off, 1 normal, up to 3)" );
 +CVAR_DEFINE_AUTO( h9_nr_debug, "0", 0, "h9_newrenderer: show what the pass gives each face (0 off, 1 reflection strength, 2 lamp light gain, 3 material class); a face the pass does not draw keeps its texture" );
 +CVAR_DEFINE_AUTO( h9_nr_ao_radius, "24", FCVAR_ARCHIVE, "h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96)" );
@@ -3945,6 +3977,7 @@ index 00000000..2199ca31
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_glow );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post_look );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_gi );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shade_scale );
 +}
 +
 +qboolean nr_world_collect;
@@ -4247,6 +4280,13 @@ index 00000000..2199ca31
 +	qboolean programs;      // both programs linked
 +	nr_surface_program_t surf;
 +	nr_surface_program_t model;  // the same shading for studio models (NR_MODEL)
++	nr_surface_program_t split;  // the world's shading at the shading resolution (NR_SPLIT)
++	nr_fx_program_t fx_up;       // its upsample
++	qboolean splitpass;          // the world's pass draws into the shading targets
++	GLuint shade_fbo, shade_tex[2], shade_depth; // the shading resolution's targets
++	int shade_w, shade_h;
++	GLuint up_fbo, up_depth;     // a copy of the scene's depth at full size for the upsample
++	int up_w, up_h;
 +	nr_surface_program_t *cur;   // the one the pass functions set
 +	nr_fx_program_t fx_bright;  // bright parts of the scene, a quarter of its size
 +	nr_fx_program_t fx_blur;    // a separable blur
@@ -4771,12 +4811,14 @@ index 00000000..2199ca31
 +	"		keep *= cfac;\n"
 +	"	}\n"
 +	"#endif\n"
-+	"	vec3 add = ((spec + dspec + espec) * (uMatA.z * uGlobal.y) + env + base.rgb * kd * (direct * 0.3 + emis * 0.3 + irr * (bounce * 0.2) + gi)) * cfac;\n"
++	"	vec3 nonalb = ((spec + dspec + espec) * (uMatA.z * uGlobal.y) + env) * cfac;\n"
++	"	vec3 albx = kd * (direct * 0.3 + emis * 0.3 + irr * (bounce * 0.2) + gi) * cfac;\n"
 +	"	if (keep > 1.0)\n"
 +	"	{\n"
-+	"		add += (keep - 1.0) * base.rgb * lm;\n"
++	"		albx += (keep - 1.0) * lm;\n"
 +	"		keep = 1.0;\n"
 +	"	}\n"
++	"	vec3 add = nonalb + base.rgb * albx;\n"
 +	"	if (uMode.x > 0.5)\n"
 +	"	{\n"
 +	"		keep = 1.0;\n"
@@ -4794,6 +4836,7 @@ index 00000000..2199ca31
 +	"	add = max(add, vec3(-1.0));\n"
 +	"	if (!(dot(add, vec3(1.0)) < 1.0e6))\n"   // a NaN or an overflow is dropped, not spread by the bloom
 +	"		add = vec3(0.0);\n"
++	"#ifndef NR_SPLIT\n"
 +	"	gl_FragColor = vec4(add * fogv, clamp(1.0 - fogv * (1.0 - keep), 0.0, 4.0));\n"
 +	"	if (uDebug.x > 2.5)\n"
 +	"		gl_FragColor = vec4(uDebug.yzw * (0.4 + 0.6 * clamp(lum(lm) * 2.0, 0.0, 1.0)), 0.0);\n"
@@ -4801,6 +4844,61 @@ index 00000000..2199ca31
 +	"		gl_FragColor = vec4(vec3(clamp(lum(direct + emis * 0.5) / max(lum(lm), 0.01) * 0.5, 0.0, 1.0)), 0.0);\n"
 +	"	else if (uDebug.x > 0.5)\n"
 +	"		gl_FragColor = vec4(vec3(clamp((uMode.z > 0.5 ? fe : 0.0) * 2.0, 0.0, 1.0)), uMode.z > 0.5 ? 0.0 : 0.0) + vec4(uMode.z > 0.5 ? 0.0 : 0.6, 0.0, 0.0, 0.0);\n"
++	"#else\n"
++	// the scene under this pixel is about texture x lightmap: the texture-scaled light becomes a ratio to the
++	// lightmap, multiplied with the keep factor; what does not scale with the texture is added
++	"	{\n"
++	"		vec3 A = nonalb * fogv;\n"
++	"		vec3 M = vec3(1.0 - fogv * (1.0 - keep)) + fogv * albx / max(lm, vec3(0.06));\n"
++	"		if (!(dot(A, vec3(1.0)) < 1.0e6)) A = vec3(0.0);\n"
++	"		if (!(dot(M, vec3(1.0)) < 1.0e6)) M = vec3(1.0);\n"
++	"		gl_FragData[0] = vec4(max(A, vec3(-1.0)), 1.0);\n"
++	"		gl_FragData[1] = vec4(clamp(M, 0.0, 4.0), 1.0);\n"
++	"	}\n"
++	"#endif\n"
++	"}\n";
++
++// the shading resolution's two targets onto the full-size scene: four taps, each kept only where its depth is the
++// pixel's own (an edge takes only what lies on its own side); uP.x 1 the multiplier, 0 what is added
++static const char nr_up_fs[] =
++	"#version 110\n"
++	"uniform sampler2D uTex;\n"   // added (a: has a value)
++	"uniform sampler2D uScene;\n" // multiplier
++	"uniform sampler2D uAOTex;\n" // the shading resolution's depth
++	"uniform sampler2D uBloom;\n" // the full-size depth
++	"uniform vec2 uSrcInv;\n"
++	"uniform vec2 uDstInv;\n"
++	"uniform vec4 uProj;\n"
++	"uniform vec4 uP;\n"
++	"float linz(float d)\n"
++	"{\n"
++	"	float z = d * 2.0 - 1.0;\n"
++	"	return 2.0 * uProj.z * uProj.w / (uProj.w + uProj.z - z * (uProj.w - uProj.z));\n"
++	"}\n"
++	"void main()\n"
++	"{\n"
++	"	vec2 uv = gl_FragCoord.xy * uDstInv;\n"
++	"	float df = linz(texture2D(uBloom, uv).r);\n"
++	"	vec2 p = uv / uSrcInv - 0.5;\n"
++	"	vec2 f = fract(p);\n"
++	"	vec2 b = (floor(p) + 0.5) * uSrcInv;\n"
++	"	vec3 sa = vec3(0.0), sm = vec3(0.0);\n"
++	"	float sw = 0.0;\n"
++	"	for (int k = 0; k < 4; k++)\n"
++	"	{\n"
++	"		vec2 o = vec2(float(k == 1 || k == 3), float(k >= 2));\n"
++	"		vec2 t = b + o * uSrcInv;\n"
++	"		float bw = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);\n"
++	"		vec4 a = texture2D(uTex, t);\n"
++	"		float dl = linz(texture2D(uAOTex, t).r);\n"
++	"		float w = (bw + 0.001) * a.a * (abs(dl - df) < df * 0.03 + 2.0 ? 1.0 : 0.0);\n"
++	"		sa += a.rgb * w;\n"
++	"		sm += texture2D(uScene, t).rgb * w;\n"
++	"		sw += w;\n"
++	"	}\n"
++	"	vec3 A = sw > 1.0e-4 ? sa / sw : vec3(0.0);\n"
++	"	vec3 M = sw > 1.0e-4 ? sm / sw : vec3(1.0);\n"
++	"	gl_FragColor = vec4(uP.x > 0.5 ? M : A, 1.0);\n"
 +	"}\n";
 +
 +static const char nr_post_vs[] =
@@ -5124,6 +5222,10 @@ index 00000000..2199ca31
 +		pglDeleteObjectARB( nr.surf.program );
 +	if( nr.model.program )
 +		pglDeleteObjectARB( nr.model.program );
++	if( nr.split.program )
++		pglDeleteObjectARB( nr.split.program );
++	memset( &nr.split, 0, sizeof( nr.split ));
++	NR_FreeFx( &nr.fx_up );
 +
 +	memset( &nr.surf, 0, sizeof( nr.surf ));
 +	memset( &nr.model, 0, sizeof( nr.model ));
@@ -5219,14 +5321,15 @@ index 00000000..2199ca31
 +static qboolean NR_BuildPrograms( void )
 +{
 +
-+	if( !NR_BuildSurfaceProgram( &nr.surf, "surface", NULL ) || !NR_BuildSurfaceProgram( &nr.model, "model", "#define NR_MODEL 1\n" ))
++	if( !NR_BuildSurfaceProgram( &nr.surf, "surface", NULL ) || !NR_BuildSurfaceProgram( &nr.model, "model", "#define NR_MODEL 1\n" )
++		|| !NR_BuildSurfaceProgram( &nr.split, "surface split", "#define NR_SPLIT 1\n" ))
 +	{
 +		NR_FreePrograms();
 +		return false;
 +	}
 +
 +	if( !NR_BuildFx( &nr.fx_bright, "bloom", nr_bright_fs ) || !NR_BuildFx( &nr.fx_blur, "blur", nr_blur_fs )
-+		|| !NR_BuildFx( &nr.fx_ao, "ambient occlusion", nr_ao_fs ) || !NR_BuildFx( &nr.fx_comp, "composite", nr_comp_fs ) || !NR_BuildFx( &nr.fx_copy, "copy", nr_copy_fs ))
++		|| !NR_BuildFx( &nr.fx_ao, "ambient occlusion", nr_ao_fs ) || !NR_BuildFx( &nr.fx_comp, "composite", nr_comp_fs ) || !NR_BuildFx( &nr.fx_copy, "copy", nr_copy_fs ) || !NR_BuildFx( &nr.fx_up, "upsample", nr_up_fs ))
 +	{
 +		NR_FreePrograms();
 +		return false;
@@ -7806,13 +7909,16 @@ index 00000000..2199ca31
 +		if( nr.tex || nr.ldr.fbo || nr.numprobes )
 +		{
 +			qboolean programs = nr.programs;
-+			nr_surface_program_t surf = nr.surf, model = nr.model;
++			nr_surface_program_t surf = nr.surf, model = nr.model, split = nr.split;
++			nr_fx_program_t up = nr.fx_up;
 +			nr_fx_program_t fx[5] = { nr.fx_bright, nr.fx_blur, nr.fx_ao, nr.fx_comp, nr.fx_copy };
 +
 +			// the programs stay compiled for the next switch on
 +			nr.programs = false;
 +			memset( &nr.surf, 0, sizeof( nr.surf ));
 +			memset( &nr.model, 0, sizeof( nr.model ));
++			memset( &nr.split, 0, sizeof( nr.split ));
++			memset( &nr.fx_up, 0, sizeof( nr.fx_up ));
 +			memset( &nr.fx_bright, 0, sizeof( nr.fx_bright ));
 +			memset( &nr.fx_blur, 0, sizeof( nr.fx_blur ));
 +			memset( &nr.fx_ao, 0, sizeof( nr.fx_ao ));
@@ -7822,6 +7928,8 @@ index 00000000..2199ca31
 +			nr.programs = programs;
 +			nr.surf = surf;
 +			nr.model = model;
++			nr.split = split;
++			nr.fx_up = up;
 +			nr.fx_bright = fx[0]; nr.fx_blur = fx[1]; nr.fx_ao = fx[2]; nr.fx_comp = fx[3]; nr.fx_copy = fx[4];
 +		}
 +		nr.failed = false;
@@ -8637,6 +8745,14 @@ index 00000000..2199ca31
 +	pglDepthMask( GL_FALSE );
 +	pglDisable( GL_ALPHA_TEST );
 +	pglDepthFunc( glass ? GL_LEQUAL : GL_EQUAL );
++
++	// into the shading targets: each face writes its own values and depth, the nearest wins
++	if( nr.splitpass )
++	{
++		pglDisable( GL_BLEND );
++		pglDepthMask( GL_TRUE );
++		pglDepthFunc( GL_LESS );
++	}
 +}
 +
 +static void NR_EndPass( void )
@@ -9121,6 +9237,197 @@ index 00000000..2199ca31
 +	}
 +}
 +
++/*
++================
++the shading resolution (h9_nr_shade_scale)
++================
++*/
++#define NR_SHADE_BUDGET ( 1280.0f * 720.0f )
++#ifndef GL_UNSIGNED_INT_24_8
++#define GL_UNSIGNED_INT_24_8 0x84FA
++#endif
++#ifndef GL_VIEWPORT
++#define GL_VIEWPORT 0x0BA2
++#endif
++
++static GLint nrsh_prevfbo, nrsh_viewport[4];
++
++static float NR_ShadeScale( int w, int h )
++{
++	float s;
++
++	if( h9_nr_shade_scale.value > 0.0f )
++		s = bound( 0.25f, h9_nr_shade_scale.value, 1.0f );
++	else s = bound( 0.25f, sqrtf( NR_SHADE_BUDGET / Q_max( 1.0f, (float)w * h )), 1.0f );
++	return s;
++}
++
++static void NR_FreeShade( void )
++{
++	if( nr.shade_fbo ) pglDeleteFramebuffers( 1, &nr.shade_fbo );
++	if( nr.shade_tex[0] ) pglDeleteTextures( 2, nr.shade_tex );
++	if( nr.shade_depth ) pglDeleteTextures( 1, &nr.shade_depth );
++	if( nr.up_fbo ) pglDeleteFramebuffers( 1, &nr.up_fbo );
++	if( nr.up_depth ) pglDeleteTextures( 1, &nr.up_depth );
++	nr.shade_fbo = nr.shade_tex[0] = nr.shade_tex[1] = nr.shade_depth = 0;
++	nr.up_fbo = nr.up_depth = 0;
++	nr.shade_w = nr.shade_h = nr.up_w = nr.up_h = 0;
++}
++
++static GLuint NR_ShadeTexture( int w, int h, qboolean depth )
++{
++	GLuint t = 0;
++
++	pglGenTextures( 1, &t );
++	pglBindTexture( GL_TEXTURE_2D, t );
++	if( depth )
++		pglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, w, h, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL );
++	else pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA16F_ARB, w, h, 0, GL_RGBA, GL_FLOAT, NULL );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	if( depth )
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE_ARB, GL_NONE );
++	glState.currentTextures[glState.activeTMU] = -1;
++	return t;
++}
++
++// the targets for this scene size; false keeps the full-resolution pass
++static qboolean NR_ShadeTargets( int sw, int sh, int fw, int fh )
++{
++	if( nr.shade_fbo && nr.shade_w == sw && nr.shade_h == sh && nr.up_w == fw && nr.up_h == fh )
++		return true;
++
++	NR_FreeShade();
++	if( !GL_Support( GL_ARB_TEXTURE_FLOAT_EXT ) || !pglDrawBuffersARB )
++		return false;
++
++	nr.shade_tex[0] = NR_ShadeTexture( sw, sh, false );
++	nr.shade_tex[1] = NR_ShadeTexture( sw, sh, false );
++	nr.shade_depth = NR_ShadeTexture( sw, sh, true );
++	pglGenFramebuffers( 1, &nr.shade_fbo );
++	pglBindFramebuffer( GL_FRAMEBUFFER, nr.shade_fbo );
++	pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, nr.shade_tex[0], 0 );
++	pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + 1, GL_TEXTURE_2D, nr.shade_tex[1], 0 );
++	pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, nr.shade_depth, 0 );
++	if( pglCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
++	{
++		NR_FreeShade();
++		return false;
++	}
++
++	nr.up_depth = NR_ShadeTexture( fw, fh, true );
++	pglGenFramebuffers( 1, &nr.up_fbo );
++	pglBindFramebuffer( GL_FRAMEBUFFER, nr.up_fbo );
++	pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, nr.up_depth, 0 );
++	pglDrawBuffer( GL_NONE );
++	pglReadBuffer( GL_NONE );
++	if( pglCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
++	{
++		NR_FreeShade();
++		return false;
++	}
++
++	nr.shade_w = sw;
++	nr.shade_h = sh;
++	nr.up_w = fw;
++	nr.up_h = fh;
++	return true;
++}
++
++// the main view's world pass into the shading targets, when the screen is above the budget
++static qboolean NR_ShadeBegin( void )
++{
++	int fw, fh, sw, sh;
++	float scale;
++	static const GLenum bufs[2] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT0 + 1 };
++
++	if( nr.capturing || FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ) || tr.draw_stack_pos != 0 || !nr.split.program || !nr.fx_up.program
++		|| !GL_RenderTargetsActive( ) || h9_nr_debug.value > 0.0f )
++		return false;
++
++	pglGetIntegerv( GL_FRAMEBUFFER_BINDING, &nrsh_prevfbo );
++	pglGetIntegerv( GL_VIEWPORT, nrsh_viewport );
++	if( !nrsh_prevfbo )
++		return false;
++
++	fw = nrsh_viewport[0] + nrsh_viewport[2];
++	fh = nrsh_viewport[1] + nrsh_viewport[3];
++	scale = NR_ShadeScale( nrsh_viewport[2], nrsh_viewport[3] );
++	if( scale >= 0.999f )
++		return false;
++
++	sw = Q_max( 16, (int)( fw * scale ));
++	sh = Q_max( 16, (int)( fh * scale ));
++	if( !NR_ShadeTargets( sw, sh, fw, fh ))
++	{
++		pglBindFramebuffer( GL_FRAMEBUFFER, nrsh_prevfbo );
++		return false;
++	}
++
++	pglBindFramebuffer( GL_FRAMEBUFFER, nr.shade_fbo );
++	pglDrawBuffersARB( 2, bufs );
++	pglViewport( (int)( nrsh_viewport[0] * scale ), (int)( nrsh_viewport[1] * scale ), (int)( nrsh_viewport[2] * scale ), (int)( nrsh_viewport[3] * scale ));
++	pglDisable( GL_SCISSOR_TEST );
++	pglClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
++	pglDepthMask( GL_TRUE );
++	pglClear( GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT );
++	pglClearColor( 0.5f, 0.5f, 0.5f, 1.0f );
++	return true;
++}
++
++// back to the scene: its depth copied, the two targets put on it
++static void NR_ShadeEnd( void )
++{
++	pglBindFramebuffer( GL_READ_FRAMEBUFFER, nrsh_prevfbo );
++	pglBindFramebuffer( GL_DRAW_FRAMEBUFFER, nr.up_fbo );
++	pglBlitFramebuffer( 0, 0, nr.up_w, nr.up_h, 0, 0, nr.up_w, nr.up_h, GL_DEPTH_BUFFER_BIT, GL_NEAREST );
++	pglBindFramebuffer( GL_FRAMEBUFFER, nrsh_prevfbo );
++	pglDrawBuffer( GL_COLOR_ATTACHMENT0 );
++	pglViewport( nrsh_viewport[0], nrsh_viewport[1], nrsh_viewport[2], nrsh_viewport[3] );
++
++	pglUseProgramObjectARB( nr.fx_up.program );
++	pglUniform1iARB( nr.fx_up.uTex, 0 );
++	pglUniform1iARB( nr.fx_up.uScene, 1 );
++	pglUniform1iARB( nr.fx_up.uAOTex, 2 );
++	pglUniform1iARB( nr.fx_up.uBloom, 3 );
++	pglUniform2fARB( nr.fx_up.uSrcInv, 1.0f / nr.shade_w, 1.0f / nr.shade_h );
++	pglUniform2fARB( nr.fx_up.uDstInv, 1.0f / nr.up_w, 1.0f / nr.up_h );
++	pglUniform4fARB( nr.fx_up.uProj, 0.0f, 0.0f, 4.0f, Q_max( 256.0f, RI.farClip ));
++	for( int u = 0; u < 4; u++ )
++	{
++		GLuint t[4] = { nr.shade_tex[0], nr.shade_tex[1], nr.shade_depth, nr.up_depth };
++
++		GL_SelectTexture( u );
++		pglBindTexture( GL_TEXTURE_2D, t[u] );
++		glState.currentTextures[u] = -1;
++	}
++	GL_SelectTexture( XASH_TEXTURE0 );
++
++	pglDisable( GL_DEPTH_TEST );
++	pglDepthMask( GL_FALSE );
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE );
++	GL_Cull( 0 );
++	pglEnable( GL_BLEND );
++
++	// the scene times the multiplier, then what is added
++	pglBlendFunc( GL_ZERO, GL_SRC_COLOR );
++	pglUniform4fARB( nr.fx_up.uP, 1.0f, 0.0f, 0.0f, 0.0f );
++	NR_Quad();
++	pglBlendFunc( GL_ONE, GL_ONE );
++	pglUniform4fARB( nr.fx_up.uP, 0.0f, 0.0f, 0.0f, 0.0f );
++	NR_Quad();
++
++	pglDisable( GL_BLEND );
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
++	pglEnable( GL_DEPTH_TEST );
++	pglDepthMask( GL_TRUE );
++	pglDepthFunc( GL_LEQUAL );
++	GL_Cull( GL_FRONT );
++	pglUseProgramObjectARB( 0 );
++}
++
 +void R_NewRenderDrawWorld( void )
 +{
 +	matrix4x4 identity;
@@ -9138,10 +9445,24 @@ index 00000000..2199ca31
 +	Matrix4x4_LoadIdentity( identity );
 +	nr.cur = &nr.surf;
 +	Matrix4x4_Copy( nr.curvp, RI.worldviewProjectionMatrix );
-+	pglUseProgramObjectARB( nr.cur->program );
-+	NR_SetObjectMatrix( identity );
 +
-+	NR_DrawList( nr.numframesurfs, false, false );
++	if( NR_ShadeBegin( ))
++	{
++		nr.cur = &nr.split;
++		pglUseProgramObjectARB( nr.cur->program );
++		NR_SetObjectMatrix( identity );
++		nr.splitpass = true;
++		NR_DrawList( nr.numframesurfs, false, false );
++		nr.splitpass = false;
++		NR_ShadeEnd();
++		nr.cur = &nr.surf;
++	}
++	else
++	{
++		pglUseProgramObjectARB( nr.cur->program );
++		NR_SetObjectMatrix( identity );
++		NR_DrawList( nr.numframesurfs, false, false );
++	}
 +	nr.numframesurfs = 0;
 +
 +	NR_DrawHalos();
@@ -9296,8 +9617,11 @@ index 00000000..2199ca31
 +	return true;
 +}
 +
++static void NR_FreeShade( void );
++
 +static void NR_FreeComposite( void )
 +{
++	NR_FreeShade();
 +	NR_FreeTarget( &nr.ldr );
 +	NR_FreeTarget( &nr.bloom[0] );
 +	NR_FreeTarget( &nr.bloom[1] );
@@ -9464,7 +9788,7 @@ index 00000000..2199ca31
 +		pglUniform4fvARB( nr.fx_ao.uProj, 1, nr.proj );
 +		pglUniform4fARB( nr.fx_ao.uAO, bound( 4.0f, h9_nr_ao_radius.value, 96.0f ), 0.0f, 0.15f, 0.0f );
 +		NR_Quad();
-+		NR_Blur( &nr.ao[0], &nr.ao[1], 1.0f );
++		NR_Blur( &nr.ao[0], &nr.ao[1], 1.0f * scene->height / 720.0f );
 +	}
 +
 +	if( bloom > 0.0f )
@@ -9472,8 +9796,8 @@ index 00000000..2199ca31
 +		NR_FxPass( &nr.fx_bright, scene->texnum, scene->width, scene->height, &nr.bloom[0] );
 +		pglUniform4fARB( nr.fx_bright.uP, 0.8f, 0.25f, bloom, 0.0f );
 +		NR_Quad();
-+		NR_Blur( &nr.bloom[0], &nr.bloom[1], 1.0f );
-+		NR_Blur( &nr.bloom[0], &nr.bloom[1], 2.5f );
++		NR_Blur( &nr.bloom[0], &nr.bloom[1], 1.0f * scene->height / 720.0f );
++		NR_Blur( &nr.bloom[0], &nr.bloom[1], 2.5f * scene->height / 720.0f );
 +	}
 +
 +	// the finished picture at the scene's size

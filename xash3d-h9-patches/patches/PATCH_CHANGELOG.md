@@ -2371,3 +2371,15 @@ Round R5:
 - World and brush faces in one static vertex buffer; a texture's faces sorted by lightmap page, probe and light set and
   drawn in runs of the same state.
 - No shadow-map lookup for a lamp behind the face; no reflected ray where it could add less than 1/250.
+
+### 2026-12-01 -- engine-h9-newrenderer.patch: shading resolution follows the window (h9_nr_shade_scale)
+
+Round R6 (shading follows the screen):
+- h9_nr_shade_scale (archived, default 0 = automatic): above about 1280 x 720 worth of pixels, the world's lighting
+  pass runs at a shading resolution scaled to that budget (at most down to a quarter), into two targets: what the
+  light adds (highlights, reflections) and what it multiplies the drawn scene by (the keep factor plus the light
+  that scales with the texture, as a ratio to the lightmap). A depth-aware 4-tap upsample puts both onto the full-size
+  scene, so textures stay sharp; the sky and the HUD are not touched (alpha untouched, no value where the sky is).
+  0.25 to 1 forces that fraction, 1 = full resolution as before. Brush entities, models and debug views stay at full
+  resolution.
+- Bloom and occlusion blur sizes follow the screen's height (they were fixed in texels of their targets).
