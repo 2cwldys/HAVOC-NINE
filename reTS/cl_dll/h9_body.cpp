@@ -6,11 +6,15 @@ cl_h9_body (1; 0 = TS's own first person)
   lower chest, with the head, the neck, the arms and the upper chest folded away (the view model shows the hands, the
   gun and the punches as before). It is the local player's model drawn by the same code that draws every player
   (StudioDrawPlayer), so it plays TS's own sequences untouched: the gait third person shows while standing, walking,
-  running, crouching, strafing or backpedalling, every kick, dive, roll and stunt. The view model's own kick legs
-  (v_melee's body) are left out of its draw while the body shows, so there is never a second pair of legs.
-  The body faces the view's yaw and is posed looking level, so a kick goes out in front of the eyes, the way the view
-  model's kick did, and looking down does not tilt or bend it. Any part of it that comes within 10 units of the eye is
-  folded away for that frame, so nothing passes through the camera.
+  running, crouching, strafing or backpedalling, dives, rolls, slides, wheels, wall jumps and jumps. The body faces
+  the view's yaw and is posed looking level, so looking down does not tilt or bend it.
+  A kick of any kind is TS's own first-person kick: for the whole kick the body is not drawn and the view model's own
+  kick legs (v_melee's) draw exactly as TS draws them (with a gun out TS draws no legs, and neither does this). The rest
+  of the time those view-model legs are left out of its draw, so there is never a second pair of legs. A kick is told
+  by state, never by a sequence's name (H9Body_KickFrame): the local player's kick event, the view model's legs in
+  front of the eyes, or the body's legs played by a sequence whose shape is a kick; it lasts the whole kick and three
+  frames more. While the legs come from a sequence (a dive, a roll, a jump) any part of the body within 10 units of the
+  eye is folded away for that frame, so nothing passes through the camera.
   Shown only while the server's custom hands are on (h9_customhands, ts_matchmode: the view model lies under
   models/matchmode/); with TS's own view models nothing changes. Not shown: dead, spectating, in third person (the
   model is drawn whole then), from a camera, at intermission, in a rally car.
@@ -69,6 +73,15 @@ static int s_viewEntity = 0;    // the entity the view was from last frame, 0 be
 
 static const float kCutHold = 2.5f; // a folded spine bone unfolds once this far under the cut
 static const float kNear = 10.0f;   // what comes this close to the eye is folded
+
+static const int kKickHold = 3;        // frames a kick stays on after its last sign
+static const float kKickBridge = 0.4f; // seconds the kick event alone holds (until the server's cleared gait arrives)
+static const float kKickLongest = 1.5f; // seconds the kick event holds at most, its gait cleared
+static const float kKickReach = 1.0f;  // a kicking foot: this many leg lengths out from the hips and over the other foot
+static float s_kickEvent = -1.0f;      // client time of the local player's last kick event, -1 none
+static int s_kickFrame = -1;           // the frame H9Body_KickFrame decided for
+static int s_kickQuiet = 0;            // frames since the last sign of a kick
+static bool s_kick = false;
 
 void H9Body_Init()
 {
@@ -135,7 +148,10 @@ void H9Body_CreateEntities()
 
 	s_active = Decide(local);
 	if (!s_active)
+	{
+		s_kick = false;
 		return;
+	}
 
 	s_body = *local;
 	s_body.player = 0;
@@ -275,6 +291,7 @@ static void BuildSkeleton(const studiohdr_t* hdr, H9BodySkeleton& sk)
 	strncpy(sk.name, hdr->name, sizeof(sk.name) - 1);
 	sk.shoulder = -1;
 	sk.foldFrom = -1;
+	sk.pelvis = -1;
 
 	for (i = 0; i < n; i++)
 	{
@@ -341,6 +358,35 @@ static void BuildSkeleton(const studiohdr_t* hdr, H9BodySkeleton& sk)
 		for (i = 0; i < count; i++)
 			sk.spine[i] = chain[count - 1 - i];
 		sk.hasUpper = true;
+
+		// the hips and the feet: the bone the spine stands on, and the ends of its other children's chains
+		sk.pelvis = parent[sk.spine[0]];
+		if (sk.pelvis >= 0)
+		{
+			for (j = sk.pelvis + 1; j < n && sk.numFeet < 4; j++)
+			{
+				if (parent[j] != sk.pelvis || j == sk.spine[0])
+					continue;
+				int tip = j;
+				while (kids[tip] == 1)
+				{
+					int next = -1;
+					for (int k = tip + 1; k < n; k++)
+						if (parent[k] == tip)
+						{
+							next = k;
+							break;
+						}
+					if (next < 0)
+						break;
+					tip = next;
+				}
+				sk.feet[sk.numFeet++] = (short)tip;
+			}
+			for (i = 0; i < sk.numFeet; i++)
+				if (world[sk.pelvis][2][3] - world[sk.feet[i]][2][3] > sk.legLength)
+					sk.legLength = world[sk.pelvis][2][3] - world[sk.feet[i]][2][3];
+		}
 	}
 	else if (height > 1.0f)
 	{
@@ -470,7 +516,7 @@ static float Dist2(const float* a, const float* b)
 	return x * x + y * y + z * z;
 }
 
-void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye)
+void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye, bool nearFold)
 {
 	H9BodySkeleton* sk = H9Body_Skeleton(studiohdr);
 	if (sk == nullptr)
@@ -514,9 +560,9 @@ void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light
 	for (i = 0; i < n; i++)
 	{
 		const float at[3] = {bones[i][0][3], bones[i][1][3], bones[i][2][3]};
-		nearEye[i] = Dist2(at, eye) < near2 ? 1 : 0;
+		nearEye[i] = (nearFold && Dist2(at, eye) < near2) ? 1 : 0;
 	}
-	for (i = 0; i < n; i++)
+	for (i = 0; i < n && nearFold; i++)
 	{
 		const int p = pbones[i].parent;
 		if (p < 0 || p >= i)
@@ -558,5 +604,186 @@ void H9Body_HideViewLegs(void* studiohdr, bool hide)
 	{
 		mstudiomesh_t* mesh = (mstudiomesh_t*)(base + sk->legMesh[i]);
 		mesh->triindex = hide ? sk->legMeshEmpty[i] : sk->legMeshTri[i];
+	}
+}
+
+/*
+====================
+Kicks
+
+KickScore reads a sequence of a player model whose legs it plays (the gait cleared) frame by frame: the pose of every
+bone as StudioSetupBones builds it (each bone's default value plus its animation, no controllers), then the feet
+against the hips. A kick has a frame where one foot stands at the hips' height or over (within a seventh of a leg
+under them), out to the side of them by a leg's length (the rest pose's hips over its feet) or more and over the other
+foot by as much: one leg swung out while the other stands. On the shipped player models (144 with these sequences)
+it takes circfront, latback, circback (the jump kick a player with a gun out lands), circkicklow, circspin, backkick,
+airkick and airkick2 at 1.03 leg lengths and more, and none of the dives, rolls, slides, wheels, wall jumps or jumps
+(0.98 at the most, a wheel). circkick, sidekick and duckkick stay under it (0.84 to 0.95); they are bare-handed
+moves, told by the kick event and the view model's legs.
+====================
+*/
+static float AnimValue(const mstudiobone_t* pbone, const mstudioanim_t* panim, int j, int frame)
+{
+	float value = pbone->value[j];
+	if (panim->offset[j] == 0)
+		return value;
+
+	const mstudioanimvalue_t* pv = (const mstudioanimvalue_t*)((const byte*)panim + panim->offset[j]);
+	int k = frame;
+	while (pv->num.total <= k)
+	{
+		if (pv->num.total == 0)
+			return value;
+		k -= pv->num.total;
+		pv += pv->num.valid + 1;
+	}
+	const int raw = (pv->num.valid > k) ? pv[k + 1].value : pv[pv->num.valid].value;
+	return value + raw * pbone->scale[j];
+}
+
+static bool KickScore(const studiohdr_t* hdr, const H9BodySkeleton& sk, int seq)
+{
+	if (sk.pelvis < 0 || sk.numFeet < 2 || sk.legLength < 1.0f)
+		return false;
+	const float reach = kKickReach * sk.legLength;
+
+	const mstudioseqdesc_t* pseq = (const mstudioseqdesc_t*)((const byte*)hdr + hdr->seqindex) + seq;
+	if (pseq->seqgroup != 0)
+		return false; // in a sequence file of its own: told by the other signs
+	const mstudioanim_t* panim = (const mstudioanim_t*)((const byte*)hdr + pseq->animindex); // as StudioGetAnim, group 0
+	const mstudiobone_t* pbones = (const mstudiobone_t*)((const byte*)hdr + hdr->boneindex);
+	const int n = hdr->numbones;
+	static float world[H9BODY_MAXBONES][3][4];
+
+	for (int frame = 0; frame < pseq->numframes; frame++)
+	{
+		for (int i = 0; i < n; i++)
+		{
+			float angles[3], pos[3];
+			vec4_t q;
+			float local[3][4];
+			for (int j = 0; j < 3; j++)
+			{
+				pos[j] = AnimValue(&pbones[i], &panim[i], j, frame);
+				angles[j] = AnimValue(&pbones[i], &panim[i], j + 3, frame);
+			}
+			if (i == pseq->motionbone)
+			{
+				if (pseq->motiontype & STUDIO_X)
+					pos[0] = 0.0f;
+				if (pseq->motiontype & STUDIO_Y)
+					pos[1] = 0.0f;
+				if (pseq->motiontype & STUDIO_Z)
+					pos[2] = 0.0f;
+			}
+			AngleQuaternion(angles, q);
+			QuaternionMatrix(q, local);
+			local[0][3] = pos[0];
+			local[1][3] = pos[1];
+			local[2][3] = pos[2];
+			const int p = pbones[i].parent;
+			if (p >= 0 && p < i)
+				ConcatTransforms(world[p], local, world[i]);
+			else
+				MatrixCopy(local, world[i]);
+		}
+
+		const float hx = world[sk.pelvis][0][3], hy = world[sk.pelvis][1][3], hz = world[sk.pelvis][2][3];
+		for (int a = 0; a < sk.numFeet; a++)
+		{
+			const int up = sk.feet[a];
+			const float h = world[up][2][3] - hz;
+			if (h < -0.14f * sk.legLength)
+				continue;
+			const float dx = world[up][0][3] - hx, dy = world[up][1][3] - hy;
+			if (dx * dx + dy * dy < reach * reach)
+				continue;
+			for (int b = 0; b < sk.numFeet; b++)
+				if (b != a && world[up][2][3] - world[sk.feet[b]][2][3] >= reach)
+					return true;
+		}
+	}
+	return false;
+}
+
+static bool SequenceKicks(const void* studiohdr, int sequence)
+{
+	const studiohdr_t* hdr = (const studiohdr_t*)studiohdr;
+	H9BodySkeleton* sk = H9Body_Skeleton(studiohdr);
+	if (sk == nullptr || sequence < 0 || sequence >= hdr->numseq || sequence >= H9BODY_MAXSEQ)
+		return false;
+	if (sk->seqKick[sequence] == 0)
+		sk->seqKick[sequence] = KickScore(hdr, *sk, sequence) ? 2 : 1;
+	return sk->seqKick[sequence] == 2;
+}
+
+void H9Body_NoteKickEvent(int move)
+{
+	if (move >= 2)
+		s_kickEvent = gEngfuncs.GetClientTime();
+}
+
+bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int gaitsequence)
+{
+	if (framecount == s_kickFrame)
+		return s_kick;
+	s_kickFrame = framecount;
+
+	const bool cleared = gaitsequence == 0;
+	bool sign = false;
+
+	if (s_kickEvent >= 0.0f)
+	{
+		const float since = gEngfuncs.GetClientTime() - s_kickEvent;
+		if (since < 0.0f || since >= kKickLongest || (since >= kKickBridge && !cleared))
+			s_kickEvent = -1.0f; // a new map's clock, or the kick it began is over
+		else
+			sign = true;
+	}
+	if (cleared && SequenceKicks(studiohdr, sequence))
+		sign = true;
+
+	if (sign)
+	{
+		s_kick = true;
+		s_kickQuiet = 0;
+	}
+	else if (s_kick && ++s_kickQuiet >= kKickHold)
+		s_kick = false;
+	return s_kick;
+}
+
+bool H9Body_Kicking()
+{
+	return s_kick;
+}
+
+bool H9Body_HidesFollower(int aiment)
+{
+	return s_active && s_kick && aiment == s_body.index;
+}
+
+void H9Body_NoteViewModel(const void* studiohdr, float (*bones)[3][4], int framecount, const float* org,
+	const float* forward, const float* right, const float* up)
+{
+	const H9BodySkeleton* sk = H9Body_Skeleton(studiohdr);
+	if (sk == nullptr || !sk->hasVLegs)
+		return;
+
+	for (int i = 0; i < sk->numbones; i++)
+	{
+		if (sk->vlegs[i] == 0)
+			continue;
+		const float d[3] = {bones[i][0][3] - org[0], bones[i][1][3] - org[1], bones[i][2][3] - org[2]};
+		const float f = d[0] * forward[0] + d[1] * forward[1] + d[2] * forward[2];
+		const float r = d[0] * right[0] + d[1] * right[1] + d[2] * right[2];
+		const float u = d[0] * up[0] + d[1] * up[1] + d[2] * up[2];
+		// in front of the eyes, within 45 degrees up or down and about 56 to the side
+		if (f > 1.0f && fabsf(u) < f && fabsf(r) < 1.5f * f)
+		{
+			s_kick = true;
+			s_kickQuiet = 0;
+			return;
+		}
 	}
 }

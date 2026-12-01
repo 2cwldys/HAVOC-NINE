@@ -1088,3 +1088,30 @@ Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp. Built from 
 supersedes the earlier ones.
 
 client.dll MD5 : 9ebaac469eaf5499c0422d27a17840ee
+
+First-person body, round 3: every kick is TS's own first-person kick (2026-12-01)
+-------------------------------------------------------------
+
+A kick of any kind is now drawn exactly as stock TS draws it in first person. For the whole kick the first-person
+body (cl_h9_body) is not drawn, and the view model's own kick legs (v_melee's) draw untouched; with a gun out TS draws
+no legs, and neither does this. The rest of the time the body shows as before (standing, walking, running, crouching,
+dives, rolls, slides, wheels, wall jumps, jumps) and v_melee's legs stay out of its draw, so there is never a second
+pair of legs.
+
+Why the kicks were not seen: the body's own third-person kick has the leg in front of the eyes for only 3 to 13 of its
+31 frames (backkick never), so it read as "a brief look". Round 2's fold of anything within 10 units of the eye then
+removed the kicking calf and foot in exactly those frames.
+
+A kick is told by state, never by a sequence's name; it starts at the first of:
+- the local player's own close-combat event with a kick move (TS's move 2 or 3, EV_TSCloseCombat, at the press);
+- the view model's leg bones coming in front of the eyes;
+- the body's legs played by its sequence (gait cleared) with a sequence whose shape is a kick (a foot a leg's length
+  out from the hips and as far over the other foot). This catches the jump kick a player with a gun out lands.
+It lasts while any of them holds (the kick event as long as the gait it clears stays cleared, at most 1.5 s), plus
+three frames. Models following the player are hidden with the body. The fold near the eye now applies only while a
+sequence drives the legs (dives, rolls, jumps).
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp, ev_ts.cpp. Built from source, so this entry's
+hash supersedes the earlier ones.
+
+client.dll MD5 : 852e41af6c45c99f8f0415a844a5951a

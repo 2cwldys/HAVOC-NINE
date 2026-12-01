@@ -1189,9 +1189,13 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	alight_t lighting;
 	Vector dir;
 
-	// H9: the first-person body, a copy of the local player's entity without the player flag (h9_body.cpp)
+	// H9: the first-person body, a copy of the local player's entity without the player flag (h9_body.cpp); what
+	// follows the local player is left out while the body is not drawn for a kick
 	if (H9Body_IsBody(IEngineStudio.GetCurrentEntity()))
 		return StudioDrawBody(flags);
+	if (IEngineStudio.GetCurrentEntity()->curstate.movetype == MOVETYPE_FOLLOW &&
+		H9Body_HidesFollower(IEngineStudio.GetCurrentEntity()->curstate.aiment))
+		return false;
 
 	m_pCurrentEntity = IEngineStudio.GetCurrentEntity();
 	IEngineStudio.GetTimes(&m_nFrameCount, &m_clTime, &m_clOldTime);
@@ -1292,6 +1296,9 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	{
 		StudioSetupBones();
 	}
+	// H9: the view model's own legs (v_melee's kick) in front of the eyes are a kick (h9_body.cpp)
+	if (m_pCurrentEntity == gEngfuncs.GetViewModel())
+		H9Body_NoteViewModel(m_pStudioHeader, *m_pbonetransform, m_nFrameCount, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
 	StudioSaveBones();
 
 	// TS: attachments computed every draw (see StudioDrawPlayer note).
@@ -1325,8 +1332,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
 
 		// H9: while the first-person body shows, the view model's own kick legs (v_melee's body) are left out of its
-		// draw: the body's legs kick (h9_body.cpp)
-		const bool h9HideLegs = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Body_Active();
+		// draw; for a kick the body is not drawn and they draw as TS draws them (h9_body.cpp)
+		const bool h9HideLegs = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Body_Active() && !H9Body_Kicking();
 		if (h9HideLegs)
 			H9Body_HideViewLegs(m_pStudioHeader, true);
 		StudioRenderModel();
@@ -1680,7 +1687,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	// H9 first-person body: the head, the neck, the arms, the spine over the cut and whatever comes near the eye fold
 	// away, found by the skeleton's shape (h9_body.cpp, cl_h9_body_cut)
 	if (m_bH9Body)
-		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin);
+		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, pplayer->gaitsequence == 0);
 	StudioSaveBones();
 	m_pPlayerInfo->renderframe = m_nFrameCount;
 
@@ -1780,9 +1787,11 @@ StudioDrawBody
 
 H9: the local player's first-person body (h9_body.cpp). The engine hands its copy of his entity to StudioDrawModel
 (the player flag is cleared on it so that the engine draws it in first person); it is drawn here as the player he is,
-with his player state, by StudioDrawPlayer: the same sequences, gait and blends third person shows. No studio events
-(the view model has his first-person ones). What the draw latched for the sequence blend (its start, the previous
-sequence and frame) is given back to his entity, as drawing him in third person would have written it there.
+with his player state, by StudioDrawPlayer: the same sequences, gait and blends third person shows. Through a kick
+(H9Body_KickFrame) it is set up without being drawn, so its gait keeps stepping, and the view model's own kick legs
+draw. No studio events (the view model has his first-person ones). What the draw latched for the sequence blend (its
+start, the previous sequence and frame) is given back to his entity, as drawing him in third person would have
+written it there.
 ====================
 */
 bool CStudioModelRenderer::StudioDrawBody(int flags)
@@ -1795,8 +1804,15 @@ bool CStudioModelRenderer::StudioDrawBody(int flags)
 	if (pplayer == NULL)
 		return false;
 
+	int framecount;
+	double now, before;
+	IEngineStudio.GetTimes(&framecount, &now, &before);
+	model_t* model = IEngineStudio.SetupPlayerModel(body->index - 1);
+	const void* header = model != NULL ? IEngineStudio.Mod_Extradata(model) : NULL;
+	const bool kick = H9Body_KickFrame(framecount, header, body->curstate.sequence, pplayer->gaitsequence);
+
 	m_bH9Body = true;
-	const bool drawn = StudioDrawPlayer(flags & ~STUDIO_EVENTS, pplayer);
+	const bool drawn = StudioDrawPlayer(flags & ~(STUDIO_EVENTS | (kick ? STUDIO_RENDER : 0)), pplayer);
 	m_bH9Body = false;
 
 	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
@@ -1806,7 +1822,7 @@ bool CStudioModelRenderer::StudioDrawBody(int flags)
 		local->latched.sequencetime = body->latched.sequencetime;
 		local->latched.prevframe = body->latched.prevframe;
 	}
-	return drawn;
+	return !kick && drawn;
 }
 
 /*

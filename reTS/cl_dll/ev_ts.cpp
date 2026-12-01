@@ -42,6 +42,7 @@
 #include "ts_bullets.h"     // the client bullet simulation (realbullet / slow motion)
 #include "ts_attachments.h" // TS_AttachPlayerWasAdded — the third-person gun smoke gate
 #include "h9_watersounds.h" // H9: splashes, the blast in water, the whizzes, the crack of incoming fire
+#include "h9_body.h" // H9: H9Body_NoteKickEvent (the first-person body, cl_h9_body)
 
 #include <string.h>
 #include <math.h>
@@ -780,6 +781,9 @@ void EV_TSCloseCombat(event_args_t* args)
 			? wi->animBlock[animIdx] : 0;
 		TS_EvWeaponAnim(anim, 0);
 	}
+	// H9: the local player's own kick (moves 2 and 3) is drawn as TS's first-person kick, his body hidden (h9_body.cpp)
+	if (EV_IsLocal(idx))
+		H9Body_NoteKickEvent(move);
 
 	if (move == 0)
 	{
