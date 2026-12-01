@@ -1156,3 +1156,38 @@ client.dll MD5 : 852e41af6c45c99f8f0415a844a5951a
     cl_dll\tests\handsgen_test.cpp (target handsgen_test) runs the rules on the model files on disk.
 
     client.dll MD5 : caaf66f76fccf24dfc7904c86a1158fd
+
+First-person body, round 4: the kick is v_melee's, on the player's own legs (2026-12-01)
+-------------------------------------------------------------
+
+A kick with v_melee as the view model now shows the player model's own legs, with their own mesh and texture,
+moving as v_melee's first-person kick moves. Round 3 hid the body and drew v_melee's kick legs, which wear v_melee's
+picture and not the player model's.
+
+For the whole kick (the kick state of round 3: the local kick event, v_melee's legs in front of the eyes, or a kicking
+sequence) the body's hips and legs are posed from v_melee's legs as of the view model's last draw, kept in the view's
+space (forward, left, up from the eyes) and put back on the current view, so they stay with the camera as the view
+model does:
+- the hips go where v_melee's hips are, turned as they are (its hip axis, the direction up to its body bone);
+- each leg reaches for v_melee's foot with the player model's own bone lengths: the hip joint on the player's hips,
+  the knee on the side v_melee's knee is, the reach scaled by the ratio of the two legs' lengths so a leg v_melee holds
+  straight is straight on the player;
+- each bone's rotation is made from where it points and which way the knee bends, taken against the same frame in the
+  player's rest pose, so the bone keeps its own twist; the foot keeps v_melee's ankle (how it has turned from its idle
+  pose against the calf);
+- the bones under the hips that are not a leg (the belly, the toes) follow them with their own local transforms.
+The pose is blended in and out over three frames. The view model's own leg mesh is left out of its draw while the body
+shows, so only the player's legs are seen. The spine is cut 22 units under the eyes during a kick (the hips are under
+them).
+
+It is found by the skeleton's shape, no names: v_melee's legs are the fork whose two chains hang three bones down, the
+left one told from the right in its idle pose; the player's are the two chains of three bones under the bone the spine
+stands on, the left one the larger y of the rest pose. All 148 player models have them (chains of 3, 4 and 6 bones,
+Italian and English bones alike). A model whose legs are not within half to twice v_melee's length is left as it was.
+With a gun out (a view model without legs) a kick still hides the body, as in round 3. Outside kicks nothing changes.
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h (the solver, plain arithmetic), StudioModelRenderer.cpp;
+the solver's test is cl_dll/tests/body_retarget_test.cpp. Built from source, so this entry's hash supersedes the
+earlier ones.
+
+client.dll MD5 : c16c1f58eb68958ada885cf2fc035d8c

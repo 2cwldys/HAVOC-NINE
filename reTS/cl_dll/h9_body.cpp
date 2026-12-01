@@ -8,13 +8,16 @@ cl_h9_body (1; 0 = TS's own first person)
   (StudioDrawPlayer), so it plays TS's own sequences untouched: the gait third person shows while standing, walking,
   running, crouching, strafing or backpedalling, dives, rolls, slides, wheels, wall jumps and jumps. The body faces
   the view's yaw and is posed looking level, so looking down does not tilt or bend it.
-  A kick of any kind is TS's own first-person kick: for the whole kick the body is not drawn and the view model's own
-  kick legs (v_melee's) draw exactly as TS draws them (with a gun out TS draws no legs, and neither does this). The rest
-  of the time those view-model legs are left out of its draw, so there is never a second pair of legs. A kick is told
-  by state, never by a sequence's name (H9Body_KickFrame): the local player's kick event, the view model's legs in
-  front of the eyes, or the body's legs played by a sequence whose shape is a kick; it lasts the whole kick and three
-  frames more. While the legs come from a sequence (a dive, a roll, a jump) any part of the body within 10 units of the
-  eye is folded away for that frame, so nothing passes through the camera.
+  A kick of any kind is TS's own first-person kick: v_melee's kick, with the legs of the player's own model. For the
+  whole kick the body's hips and legs are posed from the view model's kick legs (H9Rt_Solve, h9_body_retarget.h: the
+  hips where its hips are, each leg reaching for its foot with the player's own bone lengths, the knee on its side, the
+  foot as its ankle is turned) and the view model's own leg mesh is left out of its draw, so only the player's real
+  legs, mesh and texture, move as the first-person kick does. The pose comes in and goes out over three frames. With a
+  gun out TS draws no kick legs, so the body is not drawn for such a kick. A kick is told by state, never by a
+  sequence's name (H9Body_KickFrame): the local player's kick event, the view model's legs in front of the eyes, or
+  the body's legs played by a sequence whose shape is a kick; it lasts the whole kick and three frames more. While the
+  legs come from a sequence (a dive, a roll, a jump) any part of the body within 10 units of the eye is folded away
+  for that frame, so nothing passes through the camera.
   Shown only while the server's custom hands are on (h9_customhands, ts_matchmode: the view model lies under
   models/matchmode/); with TS's own view models nothing changes. Not shown: dead, spectating, in third person (the
   model is drawn whole then), from a camera, at intermission, in a rally car.
@@ -54,6 +57,7 @@ skeleton's shape, never from the bones' names (they differ: "Bip01 Head" and "Bi
 #include "Exports.h" // CL_IsThirdPerson
 
 #include "h9_body.h"
+#include "h9_body_retarget.h"
 #include "h9_rallycar.h"
 
 #include <string.h>
@@ -82,6 +86,14 @@ static float s_kickEvent = -1.0f;      // client time of the local player's last
 static int s_kickFrame = -1;           // the frame H9Body_KickFrame decided for
 static int s_kickQuiet = 0;            // frames since the last sign of a kick
 static bool s_kick = false;
+static float s_rw = 0.0f;              // how far the legs are posed from the view model's kick: 0 not, 1 wholly
+static const float kRtStep = 1.0f / 3.0f; // per frame: the pose comes in and goes out over three frames
+static const float kRtCut = 22.0f;     // the spine's cut under the eyes while the legs follow the kick: the hips are under them
+
+// the view model's legs, in the view's space, as of its last draw (H9Body_NoteViewModel)
+static H9RtVm s_vm;
+static bool s_vmValid = false;
+static int s_vmFrame = -1000;
 
 void H9Body_Init()
 {
@@ -150,6 +162,7 @@ void H9Body_CreateEntities()
 	if (!s_active)
 	{
 		s_kick = false;
+		s_rw = 0.0f;
 		return;
 	}
 
@@ -230,6 +243,72 @@ gives every bone a height. Rules that read the parts from the shape:
 static const int kSkelCache = 32;
 static H9BodySkeleton s_skel[kSkelCache];
 static int s_skelNext = 0;
+
+// a bone's animated value: its default plus the sequence's value at a frame
+static float AnimValue(const mstudiobone_t* pbone, const mstudioanim_t* panim, int j, int frame)
+{
+	float value = pbone->value[j];
+	if (panim->offset[j] == 0)
+		return value;
+
+	const mstudioanimvalue_t* pv = (const mstudioanimvalue_t*)((const byte*)panim + panim->offset[j]);
+	int k = frame;
+	while (pv->num.total <= k)
+	{
+		if (pv->num.total == 0)
+			return value;
+		k -= pv->num.total;
+		pv += pv->num.valid + 1;
+	}
+	const int raw = (pv->num.valid > k) ? pv[k + 1].value : pv[pv->num.valid].value;
+	return value + raw * pbone->scale[j];
+}
+
+// every bone's world transform (the model's own space) in a sequence's frame, the way StudioSetupBones builds it for
+// the first blend, with no controllers; false for a sequence in a file of its own
+static bool PoseWorld(const studiohdr_t* hdr, int seq, int frame, float (*world)[3][4])
+{
+	if (seq < 0 || seq >= hdr->numseq)
+		return false;
+	const mstudioseqdesc_t* pseq = (const mstudioseqdesc_t*)((const byte*)hdr + hdr->seqindex) + seq;
+	if (pseq->seqgroup != 0)
+		return false;
+	const mstudioanim_t* panim = (const mstudioanim_t*)((const byte*)hdr + pseq->animindex); // as StudioGetAnim, group 0
+	const mstudiobone_t* pbones = (const mstudiobone_t*)((const byte*)hdr + hdr->boneindex);
+	const int n = hdr->numbones;
+
+	for (int i = 0; i < n; i++)
+	{
+		float angles[3], pos[3];
+		vec4_t q;
+		float local[3][4];
+		for (int j = 0; j < 3; j++)
+		{
+			pos[j] = AnimValue(&pbones[i], &panim[i], j, frame);
+			angles[j] = AnimValue(&pbones[i], &panim[i], j + 3, frame);
+		}
+		if (i == pseq->motionbone)
+		{
+			if (pseq->motiontype & STUDIO_X)
+				pos[0] = 0.0f;
+			if (pseq->motiontype & STUDIO_Y)
+				pos[1] = 0.0f;
+			if (pseq->motiontype & STUDIO_Z)
+				pos[2] = 0.0f;
+		}
+		AngleQuaternion(angles, q);
+		QuaternionMatrix(q, local);
+		local[0][3] = pos[0];
+		local[1][3] = pos[1];
+		local[2][3] = pos[2];
+		const int p = pbones[i].parent;
+		if (p >= 0 && p < i)
+			ConcatTransforms(world[p], local, world[i]);
+		else
+			MatrixCopy(local, world[i]);
+	}
+	return true;
+}
 
 // the view model's meshes that hang on the legs' bones alone
 static void FindLegMeshes(const studiohdr_t* hdr, H9BodySkeleton& sk)
@@ -316,8 +395,11 @@ static void BuildSkeleton(const studiohdr_t* hdr, H9BodySkeleton& sk)
 	}
 
 	for (i = 0; i < n; i++)
+	{
 		if (parent[i] >= 0)
 			kids[parent[i]]++;
+		MatrixCopy(world[i], sk.restW[i]);
+	}
 	for (i = n - 1; i >= 0; i--)
 		if (parent[i] >= 0 && depth[parent[i]] < depth[i] + 1)
 			depth[parent[i]] = depth[i] + 1;
@@ -386,6 +468,49 @@ static void BuildSkeleton(const studiohdr_t* hdr, H9BodySkeleton& sk)
 			for (i = 0; i < sk.numFeet; i++)
 				if (world[sk.pelvis][2][3] - world[sk.feet[i]][2][3] > sk.legLength)
 					sk.legLength = world[sk.pelvis][2][3] - world[sk.feet[i]][2][3];
+
+			// the legs: the first three bones of the two chains under the hips that are not the spine, the left one
+			// (the larger y of the rest pose) first
+			int found = 0;
+			short chains[4][3];
+			for (j = sk.pelvis + 1; j < n; j++)
+			{
+				if (parent[j] != sk.pelvis || j == sk.spine[0] || found >= 4)
+					continue;
+				int ch[3], len = 1, tip = j;
+				ch[0] = j;
+				while (kids[tip] == 1 && len < 3)
+				{
+					int next = -1;
+					for (int k = tip + 1; k < n; k++)
+						if (parent[k] == tip)
+						{
+							next = k;
+							break;
+						}
+					if (next < 0)
+						break;
+					tip = next;
+					ch[len++] = next;
+				}
+				if (len == 3)
+				{
+					chains[found][0] = (short)ch[0];
+					chains[found][1] = (short)ch[1];
+					chains[found][2] = (short)ch[2];
+					found++;
+				}
+			}
+			if (found == 2)
+			{
+				const int left = world[chains[0][0]][1][3] >= world[chains[1][0]][1][3] ? 0 : 1;
+				for (j = 0; j < 3; j++)
+				{
+					sk.plLeg[0][j] = chains[left][j];
+					sk.plLeg[1][j] = chains[1 - left][j];
+				}
+				sk.plLegsOk = true;
+			}
 		}
 	}
 	else if (height > 1.0f)
@@ -446,9 +571,63 @@ static void BuildSkeleton(const studiohdr_t* hdr, H9BodySkeleton& sk)
 			if (sub[i] != 0)
 				sk.vlegs[i] = 1;
 		}
+		int body = -1;
 		for (int a = parent[f]; a >= 0 && parent[a] >= 0 && kids[a] == 1; a = parent[a])
+		{
 			sk.vlegs[a] = 1;
+			body = a;
+		}
 		sk.hasVLegs = true;
+
+		// the legs to follow: the first three bones of the two chains, the left one first in the idle pose (the
+		// first sequence's first frame: the legs hang under the body), and what the idle pose says of the ankles
+		short chains[2][3];
+		int found = 0;
+		for (j = f + 1; j < n && found < 2; j++)
+		{
+			if (parent[j] != f)
+				continue;
+			int len = 1, tip = j;
+			chains[found][0] = (short)j;
+			while (kids[tip] == 1 && len < 3)
+			{
+				int next = -1;
+				for (int k = tip + 1; k < n; k++)
+					if (parent[k] == tip)
+					{
+						next = k;
+						break;
+					}
+				if (next < 0)
+					break;
+				tip = next;
+				chains[found][len++] = (short)next;
+			}
+			if (len == 3)
+				found++;
+		}
+		static float idle[H9BODY_MAXBONES][3][4];
+		if (found == 2 && PoseWorld(hdr, 0, 0, idle))
+		{
+			const int left = idle[chains[0][0]][1][3] >= idle[chains[1][0]][1][3] ? 0 : 1;
+			for (int L = 0; L < 2; L++)
+				for (j = 0; j < 3; j++)
+					sk.vmLeg[L][j] = chains[L == 0 ? left : 1 - left][j];
+			for (int L = 0; L < 2; L++)
+			{
+				const int knee = sk.vmLeg[L][1], ankle = sk.vmLeg[L][2];
+				for (int r = 0; r < 3; r++)
+				{
+					sk.vmIdleKnee[L][r] = idle[knee][r][3];
+					sk.vmIdleAnkle[L][r] = idle[ankle][r][3];
+					for (int c = 0; c < 3; c++)
+						sk.vmIdleFoot[L][r][c] = idle[ankle][r][c];
+				}
+			}
+			sk.vmFork = f;
+			sk.vmBody = body;
+			sk.vmReady = true;
+		}
 	}
 
 	if (sk.hasVLegs)
@@ -516,7 +695,8 @@ static float Dist2(const float* a, const float* b)
 	return x * x + y * y + z * z;
 }
 
-void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye, bool nearFold)
+void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye, bool nearFold,
+	bool follow)
 {
 	H9BodySkeleton* sk = H9Body_Skeleton(studiohdr);
 	if (sk == nullptr)
@@ -535,7 +715,7 @@ void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light
 	int cutRoot = -1;
 	if (sk->shoulder >= 0)
 	{
-		float cut = s_cvCut != nullptr ? s_cvCut->value : 14.0f;
+		float cut = follow ? kRtCut : (s_cvCut != nullptr ? s_cvCut->value : 14.0f);
 		if (cut < 0.0f)
 			cut = 0.0f;
 		if (cut > 64.0f)
@@ -622,25 +802,6 @@ airkick and airkick2 at 1.03 leg lengths and more, and none of the dives, rolls,
 moves, told by the kick event and the view model's legs.
 ====================
 */
-static float AnimValue(const mstudiobone_t* pbone, const mstudioanim_t* panim, int j, int frame)
-{
-	float value = pbone->value[j];
-	if (panim->offset[j] == 0)
-		return value;
-
-	const mstudioanimvalue_t* pv = (const mstudioanimvalue_t*)((const byte*)panim + panim->offset[j]);
-	int k = frame;
-	while (pv->num.total <= k)
-	{
-		if (pv->num.total == 0)
-			return value;
-		k -= pv->num.total;
-		pv += pv->num.valid + 1;
-	}
-	const int raw = (pv->num.valid > k) ? pv[k + 1].value : pv[pv->num.valid].value;
-	return value + raw * pbone->scale[j];
-}
-
 static bool KickScore(const studiohdr_t* hdr, const H9BodySkeleton& sk, int seq)
 {
 	if (sk.pelvis < 0 || sk.numFeet < 2 || sk.legLength < 1.0f)
@@ -648,45 +809,12 @@ static bool KickScore(const studiohdr_t* hdr, const H9BodySkeleton& sk, int seq)
 	const float reach = kKickReach * sk.legLength;
 
 	const mstudioseqdesc_t* pseq = (const mstudioseqdesc_t*)((const byte*)hdr + hdr->seqindex) + seq;
-	if (pseq->seqgroup != 0)
-		return false; // in a sequence file of its own: told by the other signs
-	const mstudioanim_t* panim = (const mstudioanim_t*)((const byte*)hdr + pseq->animindex); // as StudioGetAnim, group 0
-	const mstudiobone_t* pbones = (const mstudiobone_t*)((const byte*)hdr + hdr->boneindex);
-	const int n = hdr->numbones;
 	static float world[H9BODY_MAXBONES][3][4];
 
 	for (int frame = 0; frame < pseq->numframes; frame++)
 	{
-		for (int i = 0; i < n; i++)
-		{
-			float angles[3], pos[3];
-			vec4_t q;
-			float local[3][4];
-			for (int j = 0; j < 3; j++)
-			{
-				pos[j] = AnimValue(&pbones[i], &panim[i], j, frame);
-				angles[j] = AnimValue(&pbones[i], &panim[i], j + 3, frame);
-			}
-			if (i == pseq->motionbone)
-			{
-				if (pseq->motiontype & STUDIO_X)
-					pos[0] = 0.0f;
-				if (pseq->motiontype & STUDIO_Y)
-					pos[1] = 0.0f;
-				if (pseq->motiontype & STUDIO_Z)
-					pos[2] = 0.0f;
-			}
-			AngleQuaternion(angles, q);
-			QuaternionMatrix(q, local);
-			local[0][3] = pos[0];
-			local[1][3] = pos[1];
-			local[2][3] = pos[2];
-			const int p = pbones[i].parent;
-			if (p >= 0 && p < i)
-				ConcatTransforms(world[p], local, world[i]);
-			else
-				MatrixCopy(local, world[i]);
-		}
+		if (!PoseWorld(hdr, seq, frame, world)) // in a sequence file of its own: told by the other signs
+			return false;
 
 		const float hx = world[sk.pelvis][0][3], hy = world[sk.pelvis][1][3], hz = world[sk.pelvis][2][3];
 		for (int a = 0; a < sk.numFeet; a++)
@@ -723,10 +851,28 @@ void H9Body_NoteKickEvent(int move)
 		s_kickEvent = gEngfuncs.GetClientTime();
 }
 
+// the player's legs against the view model's, as of its last draw: far from alike in length, the model is left alone
+static bool LegsAlike(const H9BodySkeleton* sk)
+{
+	float plLeg = 0.0f, vmLeg = 0.0f;
+	for (int L = 0; L < 2; L++)
+	{
+		H9V3 p[3];
+		for (int k = 0; k < 3; k++)
+		{
+			const int b = sk->plLeg[L][k];
+			p[k] = H9v(sk->restW[b][0][3], sk->restW[b][1][3], sk->restW[b][2][3]);
+		}
+		plLeg += H9len(H9sub(p[1], p[0])) + H9len(H9sub(p[2], p[1]));
+		vmLeg += H9len(H9sub(s_vm.pos[L][1], s_vm.pos[L][0])) + H9len(H9sub(s_vm.pos[L][2], s_vm.pos[L][1]));
+	}
+	return vmLeg > 1.0f && plLeg >= 0.5f * vmLeg && plLeg <= 2.0f * vmLeg;
+}
+
 bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int gaitsequence)
 {
 	if (framecount == s_kickFrame)
-		return s_kick;
+		return s_kick && s_rw <= 0.0f;
 	s_kickFrame = framecount;
 
 	const bool cleared = gaitsequence == 0;
@@ -750,17 +896,34 @@ bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int g
 	}
 	else if (s_kick && ++s_kickQuiet >= kKickHold)
 		s_kick = false;
-	return s_kick;
+
+	// the legs follow the view model's kick while one is on and the view model has legs to follow; the pose comes in
+	// and goes out over three frames
+	const H9BodySkeleton* sk = H9Body_Skeleton(studiohdr);
+	const bool follow = sk != nullptr && sk->plLegsOk && s_vmValid && framecount - s_vmFrame <= 2 && LegsAlike(sk);
+	if (s_kick && follow)
+	{
+		s_rw += kRtStep;
+		if (s_rw > 1.0f)
+			s_rw = 1.0f;
+	}
+	else if (s_rw > 0.0f)
+	{
+		s_rw = follow ? s_rw - kRtStep : 0.0f;
+		if (s_rw < 0.0f)
+			s_rw = 0.0f;
+	}
+	return s_kick && s_rw <= 0.0f;
 }
 
-bool H9Body_Kicking()
+bool H9Body_HidesViewLegs()
 {
-	return s_kick;
+	return s_active && (!s_kick || s_rw > 0.0f);
 }
 
 bool H9Body_HidesFollower(int aiment)
 {
-	return s_active && s_kick && aiment == s_body.index;
+	return s_active && s_kick && s_rw <= 0.0f && aiment == s_body.index;
 }
 
 void H9Body_NoteViewModel(const void* studiohdr, float (*bones)[3][4], int framecount, const float* org,
@@ -770,6 +933,7 @@ void H9Body_NoteViewModel(const void* studiohdr, float (*bones)[3][4], int frame
 	if (sk == nullptr || !sk->hasVLegs)
 		return;
 
+	// the legs in front of the eyes are a kick
 	for (int i = 0; i < sk->numbones; i++)
 	{
 		if (sk->vlegs[i] == 0)
@@ -783,7 +947,170 @@ void H9Body_NoteViewModel(const void* studiohdr, float (*bones)[3][4], int frame
 		{
 			s_kick = true;
 			s_kickQuiet = 0;
-			return;
+			break;
 		}
 	}
+
+	// the legs in the view's space, for the body's to follow (x forward, y left, z up, the eyes the origin)
+	if (!sk->vmReady)
+		return;
+	const H9V3 F = H9v(forward[0], forward[1], forward[2]), Lf = H9v(-right[0], -right[1], -right[2]), U = H9v(up[0], up[1], up[2]);
+	const H9V3 O = H9v(org[0], org[1], org[2]);
+	const H9V3 axes[3] = {F, Lf, U};
+	#define H9_VS(b) H9v(H9dot(H9sub(H9v(bones[b][0][3], bones[b][1][3], bones[b][2][3]), O), F), \
+		H9dot(H9sub(H9v(bones[b][0][3], bones[b][1][3], bones[b][2][3]), O), Lf), \
+		H9dot(H9sub(H9v(bones[b][0][3], bones[b][1][3], bones[b][2][3]), O), U))
+	s_vm.fork = H9_VS(sk->vmFork);
+	s_vm.hasBody = sk->vmBody >= 0;
+	if (s_vm.hasBody)
+		s_vm.body = H9_VS(sk->vmBody);
+	for (int L = 0; L < 2; L++)
+	{
+		for (int k = 0; k < 3; k++)
+			s_vm.pos[L][k] = H9_VS(sk->vmLeg[L][k]);
+		const int foot = sk->vmLeg[L][2];
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 3; c++)
+				s_vm.foot[L].m[r][c] = H9dot(axes[r], H9v(bones[foot][0][c], bones[foot][1][c], bones[foot][2][c]));
+		s_vm.idleKnee[L] = H9v(sk->vmIdleKnee[L][0], sk->vmIdleKnee[L][1], sk->vmIdleKnee[L][2]);
+		s_vm.idleAnkle[L] = H9v(sk->vmIdleAnkle[L][0], sk->vmIdleAnkle[L][1], sk->vmIdleAnkle[L][2]);
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 3; c++)
+				s_vm.idleFoot[L].m[r][c] = sk->vmIdleFoot[L][r][c];
+	}
+	#undef H9_VS
+	s_vmValid = true;
+	s_vmFrame = framecount;
+}
+
+// a rotation to a quaternion (x, y, z, w) and back, for the blend
+static void M3Quat(const H9M3& m, vec4_t q)
+{
+	const float tr = m.m[0][0] + m.m[1][1] + m.m[2][2];
+	if (tr > 0.0f)
+	{
+		const float s = sqrtf(tr + 1.0f) * 2.0f;
+		q[3] = 0.25f * s;
+		q[0] = (m.m[2][1] - m.m[1][2]) / s;
+		q[1] = (m.m[0][2] - m.m[2][0]) / s;
+		q[2] = (m.m[1][0] - m.m[0][1]) / s;
+	}
+	else if (m.m[0][0] > m.m[1][1] && m.m[0][0] > m.m[2][2])
+	{
+		const float s = sqrtf(1.0f + m.m[0][0] - m.m[1][1] - m.m[2][2]) * 2.0f;
+		q[3] = (m.m[2][1] - m.m[1][2]) / s;
+		q[0] = 0.25f * s;
+		q[1] = (m.m[0][1] + m.m[1][0]) / s;
+		q[2] = (m.m[0][2] + m.m[2][0]) / s;
+	}
+	else if (m.m[1][1] > m.m[2][2])
+	{
+		const float s = sqrtf(1.0f + m.m[1][1] - m.m[0][0] - m.m[2][2]) * 2.0f;
+		q[3] = (m.m[0][2] - m.m[2][0]) / s;
+		q[0] = (m.m[0][1] + m.m[1][0]) / s;
+		q[1] = 0.25f * s;
+		q[2] = (m.m[1][2] + m.m[2][1]) / s;
+	}
+	else
+	{
+		const float s = sqrtf(1.0f + m.m[2][2] - m.m[0][0] - m.m[1][1]) * 2.0f;
+		q[3] = (m.m[1][0] - m.m[0][1]) / s;
+		q[0] = (m.m[0][2] + m.m[2][0]) / s;
+		q[1] = (m.m[1][2] + m.m[2][1]) / s;
+		q[2] = 0.25f * s;
+	}
+}
+
+bool H9Body_Retarget(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* org,
+	const float* forward, const float* right, const float* up)
+{
+	if (s_rw <= 0.0f || !s_vmValid || s_kickFrame - s_vmFrame > 2)
+		return false;
+	const H9BodySkeleton* sk = H9Body_Skeleton(studiohdr);
+	if (sk == nullptr || !sk->plLegsOk || sk->pelvis < 0 || sk->numSpine < 1)
+		return false;
+
+	if (!LegsAlike(sk))
+		return false;
+	const studiohdr_t* hdr = (const studiohdr_t*)studiohdr;
+	const mstudiobone_t* pbones = (const mstudiobone_t*)((const byte*)hdr + hdr->boneindex);
+	const int n = sk->numbones;
+
+	static H9RtPlayer pl;
+	static H9M3 curR[H9RT_MAXBONES], outR[H9RT_MAXBONES];
+	static H9V3 curP[H9RT_MAXBONES], outP[H9RT_MAXBONES];
+	static bool done[H9RT_MAXBONES];
+
+	pl.n = n;
+	pl.pelvis = sk->pelvis;
+	pl.spine0 = sk->spine[0];
+	for (int L = 0; L < 2; L++)
+		for (int k = 0; k < 3; k++)
+			pl.leg[L][k] = sk->plLeg[L][k];
+
+	const H9V3 F = H9v(forward[0], forward[1], forward[2]), Lf = H9v(-right[0], -right[1], -right[2]), U = H9v(up[0], up[1], up[2]);
+	const H9V3 O = H9v(org[0], org[1], org[2]);
+	const H9V3 axes[3] = {F, Lf, U};
+
+	for (int i = 0; i < n; i++)
+	{
+		pl.parent[i] = (pbones[i].parent >= 0 && pbones[i].parent < i) ? pbones[i].parent : -1;
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 3; c++)
+			{
+				pl.restR[i].m[r][c] = sk->restW[i][r][c];
+				curR[i].m[r][c] = H9dot(axes[r], H9v(bones[i][0][c], bones[i][1][c], bones[i][2][c]));
+			}
+		pl.restP[i] = H9v(sk->restW[i][0][3], sk->restW[i][1][3], sk->restW[i][2][3]);
+		const H9V3 d = H9sub(H9v(bones[i][0][3], bones[i][1][3], bones[i][2][3]), O);
+		curP[i] = H9v(H9dot(d, F), H9dot(d, Lf), H9dot(d, U));
+	}
+
+	H9Rt_Solve(pl, s_vm, curR, curP, outR, outP, done);
+
+	for (int i = 0; i < n; i++)
+	{
+		if (!done[i])
+			continue;
+		// back to the world: the view's axes as columns
+		float m[3][4];
+		for (int r = 0; r < 3; r++)
+		{
+			const float ax[3] = {F.x, F.y, F.z}, al[3] = {Lf.x, Lf.y, Lf.z}, au[3] = {U.x, U.y, U.z};
+			for (int c = 0; c < 3; c++)
+				m[r][c] = ax[r] * outR[i].m[0][c] + al[r] * outR[i].m[1][c] + au[r] * outR[i].m[2][c];
+			m[r][3] = org[r] + ax[r] * outP[i].x + al[r] * outP[i].y + au[r] * outP[i].z;
+		}
+		if (s_rw < 1.0f)
+		{
+			// the blend with the pose the body is in: the rotation along the shortest way, the position straight
+			H9M3 was;
+			for (int r = 0; r < 3; r++)
+				for (int c = 0; c < 3; c++)
+					was.m[r][c] = bones[i][r][c];
+			H9M3 now;
+			for (int r = 0; r < 3; r++)
+				for (int c = 0; c < 3; c++)
+					now.m[r][c] = m[r][c];
+			vec4_t q0, q1, q;
+			M3Quat(was, q0);
+			M3Quat(now, q1);
+			float dotq = q0[0] * q1[0] + q0[1] * q1[1] + q0[2] * q1[2] + q0[3] * q1[3];
+			if (dotq < 0.0f)
+				for (int k = 0; k < 4; k++)
+					q1[k] = -q1[k];
+			QuaternionSlerp(q0, q1, s_rw, q);
+			float blended[3][4];
+			QuaternionMatrix(q, blended);
+			for (int r = 0; r < 3; r++)
+			{
+				for (int c = 0; c < 3; c++)
+					m[r][c] = blended[r][c];
+				m[r][3] = bones[i][r][3] + (m[r][3] - bones[i][r][3]) * s_rw;
+			}
+		}
+		MatrixCopy(m, bones[i]);
+		MatrixCopy(m, light[i]);
+	}
+	return true;
 }

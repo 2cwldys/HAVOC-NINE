@@ -1332,9 +1332,9 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
 
-		// H9: while the first-person body shows, the view model's own kick legs (v_melee's body) are left out of its
-		// draw; for a kick the body is not drawn and they draw as TS draws them (h9_body.cpp)
-		const bool h9HideLegs = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Body_Active() && !H9Body_Kicking();
+		// H9: while the first-person body shows, or its legs follow a kick, the view model's own kick legs (v_melee's
+		// body) are left out of its draw: the body's legs are the ones seen (h9_body.cpp)
+		const bool h9HideLegs = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Body_HidesViewLegs();
 		if (h9HideLegs)
 			H9Body_HideViewLegs(m_pStudioHeader, true);
 		// H9: the view model's arms (and v_melee's kick legs) in the local player's own model's colours (h9_hands.cpp)
@@ -1691,10 +1691,15 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 	m_pPlayerInfo = IEngineStudio.PlayerInfo(m_nPlayerIndex);
 	StudioSetupBones();
-	// H9 first-person body: the head, the neck, the arms, the spine over the cut and whatever comes near the eye fold
+	// H9 first-person body: through a kick the hips and legs are posed from the view model's kick legs; the head, the
+	// neck, the arms, the spine over the cut and, while a sequence plays the legs, whatever comes near the eye fold
 	// away, found by the skeleton's shape (h9_body.cpp, cl_h9_body_cut)
 	if (m_bH9Body)
-		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, pplayer->gaitsequence == 0);
+	{
+		const bool h9Follow = H9Body_Retarget(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
+		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, pplayer->gaitsequence == 0 && !h9Follow,
+			h9Follow);
+	}
 	StudioSaveBones();
 	m_pPlayerInfo->renderframe = m_nFrameCount;
 
@@ -1795,8 +1800,8 @@ StudioDrawBody
 H9: the local player's first-person body (h9_body.cpp). The engine hands its copy of his entity to StudioDrawModel
 (the player flag is cleared on it so that the engine draws it in first person); it is drawn here as the player he is,
 with his player state, by StudioDrawPlayer: the same sequences, gait and blends third person shows. Through a kick
-(H9Body_KickFrame) it is set up without being drawn, so its gait keeps stepping, and the view model's own kick legs
-draw. No studio events (the view model has his first-person ones). What the draw latched for the sequence blend (its
+(H9Body_KickFrame) its legs follow the view model's kick legs, or with none to follow it is set up without being
+drawn, so its gait keeps stepping. No studio events (the view model has his first-person ones). What the draw latched for the sequence blend (its
 start, the previous sequence and frame) is given back to his entity, as drawing him in third person would have
 written it there.
 ====================
