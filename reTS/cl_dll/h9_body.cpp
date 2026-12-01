@@ -74,15 +74,9 @@ static Vector s_origin;         // the predicted origin, before the push back
 static bool s_active = false;   // this frame's answer (H9Body_Active)
 static bool s_customHands = false; // the last view model seen lay under models/matchmode/
 static int s_viewEntity = 0;    // the entity the view was from last frame, 0 before the first
-static float s_viewHeight = 28.0f; // the eyes' height over the origin (VEC_VIEW 28 standing, VEC_DUCK_VIEW 16 crouched)
-static bool s_onGround = true;
-static const float kStandEye = 28.0f;  // the game's standing view height
-static const float kCrouchEye = 20.0f; // under this the eyes are a crouch's
 
 static const float kCutHold = 2.5f; // a folded spine bone unfolds once this far under the cut
 static const float kNear = 10.0f;   // what comes this close to the eye is folded
-static const float kLowerClear = 10.0f; // a crouch kick's hips and legs stand this far from the eyes
-static const float kLowerMax = 14.0f;   // the most the body is lowered for it
 
 static const int kKickHold = 3;        // frames a kick stays on after its last sign
 static const float kKickBridge = 0.4f; // seconds the kick event alone holds (until the server's cleared gait arrives)
@@ -108,17 +102,9 @@ void H9Body_Init()
 	s_cvCut = CVAR_CREATE("cl_h9_body_cut", "14", FCVAR_ARCHIVE);       // H9: how far under the eyes the first-person body's spine is cut, in units
 }
 
-void H9Body_NoteView(int viewentity, float viewheight, int onground)
+void H9Body_NoteView(int viewentity)
 {
 	s_viewEntity = viewentity;
-	s_viewHeight = viewheight;
-	s_onGround = onground != -1;
-}
-
-// crouched on the ground: a kick is the body's own then
-static bool CrouchedOnGround()
-{
-	return s_onGround && s_viewHeight < kCrouchEye;
 }
 
 static bool StartsWith(const char* s, const char* prefix)
@@ -718,8 +704,8 @@ static float Dist2(const float* a, const float* b)
 	return x * x + y * y + z * z;
 }
 
-void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye,
-	float nearRadius, bool follow)
+void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye, bool nearFold,
+	bool follow)
 {
 	H9BodySkeleton* sk = H9Body_Skeleton(studiohdr);
 	if (sk == nullptr)
@@ -758,10 +744,8 @@ void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light
 		cutRoot = sk->spine[k];
 	}
 
-	// near the eye: a bone whose joint, a child's joint or (from 10 units up) the middle between them lies within
-	// nearRadius of it
-	const bool nearFold = nearRadius > 0.0f;
-	const float near2 = nearRadius * nearRadius;
+	// near the eye: a bone whose joint, a child's joint or the middle between them lies within kNear of it
+	const float near2 = kNear * kNear;
 	for (i = 0; i < n; i++)
 	{
 		const float at[3] = {bones[i][0][3], bones[i][1][3], bones[i][2][3]};
@@ -774,7 +758,7 @@ void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light
 			continue;
 		const float at[3] = {bones[i][0][3], bones[i][1][3], bones[i][2][3]};
 		const float mid[3] = {(at[0] + bones[p][0][3]) * 0.5f, (at[1] + bones[p][1][3]) * 0.5f, (at[2] + bones[p][2][3]) * 0.5f};
-		if (Dist2(at, eye) < near2 || (nearRadius >= kNear && Dist2(mid, eye) < near2))
+		if (Dist2(at, eye) < near2 || Dist2(mid, eye) < near2)
 			nearEye[p] = 1;
 	}
 
@@ -797,44 +781,6 @@ void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light
 			mark[i] = 0;
 	}
 	Collapse(n, mark, anchor, bones, light);
-}
-
-bool H9Body_LowerFromEyes(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye)
-{
-	if (!CrouchedOnGround())
-		return false;
-	const H9BodySkeleton* sk = H9Body_Skeleton(studiohdr);
-	if (sk == nullptr || !sk->plLegsOk || sk->pelvis < 0)
-		return false;
-
-	int joints[7], count = 0;
-	joints[count++] = sk->pelvis;
-	for (int L = 0; L < 2; L++)
-		for (int k = 0; k < 3; k++)
-			joints[count++] = sk->plLeg[L][k];
-
-	float drop = 0.0f;
-	for (; drop < kLowerMax; drop += 1.0f)
-	{
-		float nearest = 1e9f;
-		for (int k = 0; k < count; k++)
-		{
-			const float at[3] = {bones[joints[k]][0][3], bones[joints[k]][1][3], bones[joints[k]][2][3] - drop};
-			const float d2 = Dist2(at, eye);
-			if (d2 < nearest)
-				nearest = d2;
-		}
-		if (nearest >= kLowerClear * kLowerClear)
-			break;
-	}
-	if (drop <= 0.0f)
-		return false;
-	for (int i = 0; i < sk->numbones; i++)
-	{
-		bones[i][2][3] -= drop;
-		light[i][2][3] -= drop;
-	}
-	return true;
 }
 
 void H9Body_HideViewLegs(void* studiohdr, bool hide)
@@ -959,8 +905,6 @@ bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int g
 	}
 	else if (s_kick && ++s_kickQuiet >= kKickHold)
 		s_kick = false;
-	if (CrouchedOnGround())
-		s_kick = false; // v_melee has no crouch kick: the body plays the server's own
 
 	// the legs follow the view model's kick while one is on and the view model has legs to follow; the pose comes in
 	// and goes out over three frames
@@ -1008,7 +952,7 @@ void H9Body_NoteViewModel(const void* studiohdr, float (*bones)[3][4], int frame
 		const float r = d[0] * right[0] + d[1] * right[1] + d[2] * right[2];
 		const float u = d[0] * up[0] + d[1] * up[1] + d[2] * up[2];
 		// in front of the eyes, within 45 degrees up or down and about 56 to the side
-		if (f > 1.0f && fabsf(u) < f && fabsf(r) < 1.5f * f && !CrouchedOnGround())
+		if (f > 1.0f && fabsf(u) < f && fabsf(r) < 1.5f * f)
 		{
 			s_kick = true;
 			s_kickQuiet = 0;
@@ -1133,11 +1077,6 @@ bool H9Body_Retarget(const void* studiohdr, float (*bones)[3][4], float (*light)
 	}
 
 	H9Rt_Solve(pl, s_vm, curR, curP, outR, outP, done);
-	float lift = kStandEye - s_viewHeight;
-	if (lift < 0.0f)
-		lift = 0.0f;
-	if (lift > kStandEye - 12.0f)
-		lift = kStandEye - 12.0f;
 
 	for (int i = 0; i < n; i++)
 	{
@@ -1152,9 +1091,6 @@ bool H9Body_Retarget(const void* studiohdr, float (*bones)[3][4], float (*light)
 				m[r][c] = ax[r] * outR[i].m[0][c] + al[r] * outR[i].m[1][c] + au[r] * outR[i].m[2][c];
 			m[r][3] = org[r] + ax[r] * outP[i].x + al[r] * outP[i].y + au[r] * outP[i].z;
 		}
-		// the view model hangs from the eyes: lowered eyes (an airborne side kick's 16) would lower the hips with them, so
-		// the legs are lifted by how far under the standing height they are
-		m[2][3] += lift;
 		if (s_rw < 1.0f)
 		{
 			// the blend with the pose the body is in: the rotation along the shortest way, the position straight

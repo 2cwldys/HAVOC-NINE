@@ -1697,9 +1697,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	if (m_bH9Body)
 	{
 		const bool h9Follow = H9Body_Retarget(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
-		const bool h9Seq = pplayer->gaitsequence == 0 && !h9Follow;
-		const bool h9Lowered = h9Seq && H9Body_LowerFromEyes(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin);
-		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, !h9Seq ? 0.0f : (h9Lowered ? 6.0f : 10.0f),
+		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, pplayer->gaitsequence == 0 && !h9Follow,
 			h9Follow);
 	}
 	StudioSaveBones();
