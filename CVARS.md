@@ -39,6 +39,54 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `con_shownotify` | `0` | draw console notify lines over the game | `engine-h9-consoleoverlay.patch` |
 | `h9_autoconfig` | `1` | H9: exec mapconfigs/&lt;mapname&gt;.cfg once the map and its plugins are up | `engine-h9-autoconfig.patch` |
 | `h9_chatraise` | `16` | raise the chat input line by this many pixels, clear of the HUD in the lower left | `engine-h9-chatinput.patch` |
+| `h9_newrenderer` | `0` | HAVOC 9's own renderer: per-pixel lighting, materials, reflections and colour (0 the old renderer, 1 the new) | `engine-h9-newrenderer.patch` |
+| `h9_nr_ao` | `1` | h9_newrenderer: screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to 2) | `engine-h9-newrenderer.patch` |
+| `h9_nr_ao_radius` | `24` | h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96) | `engine-h9-newrenderer.patch` |
+| `h9_nr_bloom` | `1` | h9_newrenderer: a soft glow round bright light and lamps (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_bounce` | `1` | h9_newrenderer: light colour bouncing onto nearby surfaces, from the probes (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_brushents` | `1` | h9_newrenderer: the new lighting on brush entities, doors, glass (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_bump` | `1` | h9_newrenderer: relief from each texture's own pixels (0 flat, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_debug` | `0` | h9_newrenderer: show what the pass gives each face (0 off, 1 reflection strength, 2 lamp light gain, 3 material class); a face the pass does not draw keeps its texture | `engine-h9-newrenderer.patch` |
+| `h9_nr_dlights` | `1` | h9_newrenderer: highlights from dynamic lights, the flashlight and muzzle flashes (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_emitters` | `1` | h9_newrenderer: light from what glows, signs, neon, screens and light panels, onto what is near it (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_exposure` | `1` | h9_newrenderer: exposure of the scene (0.25 to 4, 1 as the map was lit) | `engine-h9-newrenderer.patch` |
+| `h9_nr_gi` | `1` | h9_newrenderer: indirect light, the room's light bounced off what is round a surface, from the reflection probes (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_glow` | `0.3` | h9_newrenderer: a faint halo at real light fixtures (texture lights, not signs, screens or neon), drawn over them only, no light on walls or floors (0 off, up to 2) | `engine-h9-newrenderer.patch` |
+| `h9_nr_hdr` | `1` | h9_newrenderer: draw the scene in half floats, so bright light does not clip (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_lighting` | `2.2` | h9_newrenderer: per-pixel light from the map's lamps on every surface, a pool in each lamp's colour (0 off, 2.2 normal, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_materials` | `1` | h9_newrenderer: materials from sound/materials.txt and texture names (0 every texture is concrete) | `engine-h9-newrenderer.patch` |
+| `h9_nr_playermodels` | `1` | h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before); reserved for the model phase | `engine-h9-newrenderer.patch` |
+| `h9_nr_post` | `1` | h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_accent` | `164 123 22` | h9_newrenderer colour pass: the accent colour, red green blue 0 to 255 | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_accent_scale` | `0` | h9_newrenderer colour pass: how far colours unlike the accent go grey (0 none to 1) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_blue` | `1` | h9_newrenderer colour pass: blue level (0 to 3, 1 none) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_brightness` | `0` | h9_newrenderer colour pass: brightness added (-1 to 1, 0 none) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_contrast` | `1.04` | h9_newrenderer colour pass: contrast (0 to 3, 1 none) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_grain` | `0` | h9_newrenderer colour pass: film grain (0 none to 1) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_green` | `1` | h9_newrenderer colour pass: green level (0 to 3, 1 none) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_look` | `1` | h9_newrenderer: the look of the colour pass (1 mcs1v's: its tone curve, grade and vignette, or the map's own env_postfx_controller; 0 the h9_nr_post_* values) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_red` | `1` | h9_newrenderer colour pass: red level (0 to 3, 1 none) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_saturation` | `1` | h9_newrenderer colour pass: saturation (0 grey to 3, 1 none) | `engine-h9-newrenderer.patch` |
+| `h9_nr_post_vignette` | `0.22` | h9_newrenderer colour pass: how much the corners darken (0 none to 1) | `engine-h9-newrenderer.patch` |
+| `h9_nr_probe_size` | `128` | h9_newrenderer: a probe cubemap's face size (32 to 512) | `engine-h9-newrenderer.patch` |
+| `h9_nr_probes` | `64` | h9_newrenderer: most reflection probes a map gets (0 none, up to 128) | `engine-h9-newrenderer.patch` |
+| `h9_nr_puddles` | `0` | h9_newrenderer: shallow reflective puddles on outdoor floors that ripple when walked through (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_reflect_base` | `0.82` | h9_newrenderer: every world and brush surface reflects as the glossy floors do; below 1 rough surfaces reflect a little weaker and softer (0 each material its own, 0.82 default, 1 as strong as the floors, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_reflections` | `1` | h9_newrenderer: cubemap reflections on metal, glass and tile (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_shade_scale` | `0` | h9_newrenderer: the resolution the lighting is worked out at (0 automatic: about 1280 x 720 worth of pixels, full above none; 0.25 to 1 that fraction of the screen, 1 full) | `engine-h9-newrenderer.patch` |
+| `h9_nr_shadow_budget` | `8` | h9_nr_shadows: lamps whose shadow map is drawn again in one frame (new lamps first, then lamps with a model in reach; 1 to 256) | `engine-h9-newrenderer.patch` |
+| `h9_nr_shadow_max` | `0` | h9_nr_shadows: how many lamps cast shadows at most (0 every lamp the view can see) | `engine-h9-newrenderer.patch` |
+| `h9_nr_shadow_res` | `4096` | h9_nr_shadows: the shadow atlas's size (2048, 4096 or 8192; bigger holds more lamps at full size) | `engine-h9-newrenderer.patch` |
+| `h9_nr_shadow_self` | `1` | h9_nr_shadows: your own player casts a shadow in first person too (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_shadows` | `1` | h9_newrenderer: shadow maps for the strongest lamps near the view, cast by the world and by players and models (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_specular` | `1` | h9_newrenderer: highlights from the map's lights (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
+| `h9_nr_ssr` | `1` | h9_newrenderer: screen-space reflections of what is on screen, over the probes (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_tonemap` | `1` | h9_newrenderer: roll bright light off softly instead of clipping it to white (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_viewmodel` | `1` | h9_newrenderer: metal and lighting on the view model (0 drawn as before); reserved for the model phase | `engine-h9-newrenderer.patch` |
+| `h9_nr_water` | `1` | h9_newrenderer: water that reflects, shows what lies under it and ripples where someone moves through it (0 drawn as before, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_water_reflect` | `2` | h9_newrenderer: water reflections (0 none, 1 the reflection probes only, 2 a mirror of the scene on the main water plane in view) | `engine-h9-newrenderer.patch` |
+| `h9_nr_water_refract` | `1` | h9_newrenderer: see through water to what lies under it, tinted with depth (0 the water's texture as before, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_water_ripples` | `1` | h9_newrenderer: rings on water where players, NPCs and objects move, land or are hit (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_radio_buffer` | `4` | H9: internet radio, the seconds of audio it holds (2 to 15) | `engine-h9-radio.patch` |
 | `h9_radio_debug` | `0` | H9: internet radio, each step of the connection in the console | `engine-h9-radio.patch` |
 | `h9_radio_lan` | `0` | H9: 1 lets internet radio play a station on a loopback or private address (a server cannot set it) | `engine-h9-radio.patch` |
@@ -96,6 +144,9 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
+| `cl_h9_muzzlecrack` | `1` | H9: the crack of fire aimed at you (0 off) | client library |
+| `cl_h9_muzzlecrack_dist` | `768` | H9: the crack fades to nothing at this distance | client library |
+| `cl_h9_nearmiss` | `1` | H9: incoming rounds whizz on their path, higher than TS's (0 TS's own) | client library |
 | `cl_h9_racefx` | `1` | the master switch of the race effects (1): skid marks, tyre spray, shadow and lights; 0 draws none of them | client library |
 | `cl_h9_racefx_debug` | `0` | 1: once a second the console says what the effects see (cars, marks, sprites); for finding why an effect is missing (0; not saved) | client library |
 | `cl_h9_racefx_lights` | `1` | the brake lights and headlights of the cars (1) | client library |
@@ -141,6 +192,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_vgui_r` | `138` | the red part (0 to 255) of the colour of H9's panels; 138 66 196 is the default purple | client library |
 | `cl_h9_vgui_scale` | `1` | the panels' size (1; the panels are a quarter smaller than they were before 2026-11-05, and 1.33 is that size again) | client library |
 | `cl_h9_vgui_top` | `0` | how far down panels may start, from the top of the screen: 0 for 1.5% of the height (16 px at 1080); TS's own notices stand beneath the panels at the top (0) | client library |
+| `cl_h9_watersounds` | `1` | H9: splashes, the blast in water, the whizz under water (0 off) | client library |
+| `cl_h9_watertrails` | `1` | H9: bubbles along the part of a round's path under water (0 off) | client library |
 | `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, and any it adds later) are in play. | server library |
 | `h9_laserrifle` | `1` | the same for the laser rifle (weapon 40) | server library |
@@ -937,11 +990,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_PropClip
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_PropClip.sma`. Config: `arp.cfg`. 1 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_PropClip.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_propclip` | `0` | 1 live, once a second |
+| `arp_h9_propclip_auto` | (empty) | Props with no line of their own (ARP_PropClip, docs\APOLLO_RP.txt, section 12): every ts_model prop whose model name holds one of these words (; between words, any case) gets a solid box the size of its model on any map, with no ... |
 
 #### ARP_PropertyTax
 
