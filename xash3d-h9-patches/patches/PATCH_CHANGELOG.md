@@ -2356,3 +2356,18 @@ Round R4 (load time, cost):
   every texture back and filtering it again. Over 1536 entries, those the current map does not use are freed.
 - h9_newrenderer 0 frees the world data, targets and probes but keeps the compiled programs.
 - The surface pass draws each face from its own vertex array in one call instead of vertex by vertex.
+
+### 2026-11-30 -- engine-h9-newrenderer.patch: shadows from up to 8 lights, glow on real light fixtures, relief maps built over the first frames
+
+Round R5:
+- Shadows: eight shadow-mapped lamps instead of four (texture units 6 to 13); every one darkens its share of the
+  lightmap on every face it reaches, whatever the face's own light list holds.
+- Glow fixtures in their own list (no light added): faces of textures named in lights.rad and the map's .rad (as qrad
+  reads them), ~ / info_texlights textures, textures whose names hold light, lite, lamp, fluor or bulb (never sign,
+  neon, screen, monitor, logo, exit, ...), and light entities mounted on a surface. Count logged per map
+  (developer 2): h9_tsrp_hive 2295, h9_te_neuropolis 459.
+- Relief/gloss maps of textures that cannot glow are built after the load, one a frame, textures already drawn first,
+  their relief eased in over half a second; the session cache stays.
+- World and brush faces in one static vertex buffer; a texture's faces sorted by lightmap page, probe and light set and
+  drawn in runs of the same state.
+- No shadow-map lookup for a lamp behind the face; no reflected ray where it could add less than 1/250.
