@@ -903,6 +903,34 @@ Lines of the previous diff that this build replaced, kept here:
  		if( GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
 Diff sha256 ac435df7d81c35aab99f8be327eae4c7ebe4544b7b54d38cd67765a441bcc0b0, the diff below.
 
+Generated Mon 11/30/2026 22:20:53.23, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++			if( nr.tex[i].normalmap )
++			NR_BuildTextureData( &nr.tex[i], i );
++		if( nr.programs || nr.tex || nr.ldr.fbo || nr.numprobes )
++			pglMultiTexCoord2f( GL_TEXTURE0_ARB, v[3], v[4] );
++			pglMultiTexCoord2f( GL_TEXTURE0_ARB + 1, v[5], v[6] );
++			pglVertex3fv( v );
+Diff sha256 478f3cb78887696e0b2a611d636413c6bf9505d9ef366659c80c7fb20ef8e965, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -3711,10 +3739,10 @@ index 1e4d23e9..4c3bdfcb 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..114e8659
+index 00000000..5b2b33e9
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,5320 @@
+@@ -0,0 +1,5465 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -4106,7 +4134,24 @@ index 00000000..114e8659
 +	vec3_t emit;     // the colour of its brightest parts, what it throws when it glows
 +	msurface_t *chain;
 +	texture_t *chain_tex;
++	qboolean cached; // normalmap belongs to the session cache (nrtc), not to this map
 +} nr_texture_t;
++
++// the session's relief textures, by texture name and size; kept across maps and h9_newrenderer switches
++#define NR_TEXCACHE_MAX  4096
++#define NR_TEXCACHE_KEEP 1536 // more than this: what the map just built does not use is let go
++typedef struct
++{
++	char name[64];
++	int width, height;
++	int normalmap;
++	char glname[64]; // the normal map's own texture name, to see it is still the same texture
++	vec3_t average, emit;
++	int used;
++} nr_texcache_t;
++
++static nr_texcache_t *nrtc;
++static int nrtc_num, nrtc_serial;
 +
 +typedef struct
 +{
@@ -7007,6 +7052,91 @@ index 00000000..114e8659
 +building and freeing a map's data
 +================
 +*/
++// the cached relief of a texture, else built and cached
++static void NR_TextureDataCached( nr_texture_t *nt, int slot )
++{
++	texture_t *t = nt->texture;
++	gl_texture_t *glt = t->gl_texturenum ? R_GetTexture( t->gl_texturenum ) : NULL;
++	int w = glt ? glt->width : 0, h = glt ? glt->height : 0;
++	nr_texcache_t *e;
++
++	if( !nrtc )
++		nrtc = Mem_Calloc( r_temppool, sizeof( *nrtc ) * NR_TEXCACHE_MAX );
++
++	for( int i = 0; i < nrtc_num; i++ )
++	{
++		e = &nrtc[i];
++		if( e->width != w || e->height != h || Q_stricmp( e->name, t->name ))
++			continue;
++
++		if( e->normalmap )
++		{
++			gl_texture_t *n = R_GetTexture( e->normalmap );
++			if( !n || !n->texnum || Q_strcmp( n->name, e->glname ))
++				break; // the texture went away: build it again below
++		}
++
++		nt->normalmap = e->normalmap;
++		VectorCopy( e->average, nt->average );
++		VectorCopy( e->emit, nt->emit );
++		nt->cached = true;
++		e->used = nrtc_serial;
++		return;
++	}
++
++	NR_BuildTextureData( nt, slot );
++
++	if( nrtc_num >= NR_TEXCACHE_MAX )
++		return;
++
++	e = &nrtc[nrtc_num++];
++	memset( e, 0, sizeof( *e ));
++	Q_strncpy( e->name, t->name, sizeof( e->name ));
++	e->width = w;
++	e->height = h;
++	e->normalmap = nt->normalmap;
++	if( nt->normalmap )
++		Q_strncpy( e->glname, R_GetTexture( nt->normalmap )->name, sizeof( e->glname ));
++	VectorCopy( nt->average, e->average );
++	VectorCopy( nt->emit, e->emit );
++	e->used = nrtc_serial;
++	nt->cached = true;
++}
++
++// over the limit: the entries this map does not use go
++static void NR_TexCacheTrim( void )
++{
++	int n = 0;
++
++	if( nrtc_num <= NR_TEXCACHE_KEEP )
++		return;
++
++	for( int i = 0; i < nrtc_num; i++ )
++	{
++		if( nrtc[i].used != nrtc_serial )
++		{
++			if( nrtc[i].normalmap )
++				GL_FreeTexture( nrtc[i].normalmap );
++			continue;
++		}
++		nrtc[n++] = nrtc[i];
++	}
++	nrtc_num = n;
++}
++
++static void NR_TexCacheFree( void )
++{
++	for( int i = 0; i < nrtc_num; i++ )
++	{
++		if( nrtc[i].normalmap )
++			GL_FreeTexture( nrtc[i].normalmap );
++	}
++	if( nrtc )
++		Mem_Free( nrtc );
++	nrtc = NULL;
++	nrtc_num = 0;
++}
++
 +static void NR_FreeWorld( void )
 +{
 +	NR_FreeProbeTextures();
@@ -7015,7 +7145,7 @@ index 00000000..114e8659
 +	{
 +		for( int i = 0; i < nr.numtex; i++ )
 +		{
-+			if( nr.tex[i].normalmap )
++			if( nr.tex[i].normalmap && !nr.tex[i].cached )
 +				GL_FreeTexture( nr.tex[i].normalmap );
 +		}
 +		Mem_Free( nr.tex );
@@ -7053,6 +7183,7 @@ index 00000000..114e8659
 +	int size, maxprobes;
 +
 +	NR_FreeWorld();
++	nrtc_serial++;
 +
 +	nr.world = WORLDMODEL;
 +	Q_strncpy( nr.worldname, WORLDMODEL->name, sizeof( nr.worldname ));
@@ -7085,12 +7216,13 @@ index 00000000..114e8659
 +		nr.tex[i].floormat = NR_FloorMaterial( nr.tex[i].mat, t->name );
 +
 +		if( i != tr.skytexturenum && Q_strnicmp( t->name, "sky", 3 ))
-+			NR_BuildTextureData( &nr.tex[i], i );
++			NR_TextureDataCached( &nr.tex[i], i );
 +
 +		NR_HashTexture( i );
 +	}
 +
 +	NR_FreeTarget( &nr.scratch );
++	NR_TexCacheTrim();
 +	double t_tex = gEngfuncs.pfnTime();
 +	nr.surfs = Mem_Calloc( r_temppool, sizeof( nr_surface_t ) * Q_max( 1, nr.numsurfaces ));
 +	nr.framesurfs = Mem_Calloc( r_temppool, sizeof( msurface_t * ) * Q_max( 1, nr.numsurfaces ));
@@ -7173,8 +7305,27 @@ index 00000000..114e8659
 +{
 +	if( h9_newrenderer.value < 1.0f )
 +	{
-+		if( nr.programs || nr.tex || nr.ldr.fbo || nr.numprobes )
++		if( nr.tex || nr.ldr.fbo || nr.numprobes )
++		{
++			qboolean programs = nr.programs;
++			nr_surface_program_t surf = nr.surf, model = nr.model;
++			nr_fx_program_t fx[5] = { nr.fx_bright, nr.fx_blur, nr.fx_ao, nr.fx_comp, nr.fx_copy };
++
++			// the programs stay compiled for the next switch on
++			nr.programs = false;
++			memset( &nr.surf, 0, sizeof( nr.surf ));
++			memset( &nr.model, 0, sizeof( nr.model ));
++			memset( &nr.fx_bright, 0, sizeof( nr.fx_bright ));
++			memset( &nr.fx_blur, 0, sizeof( nr.fx_blur ));
++			memset( &nr.fx_ao, 0, sizeof( nr.fx_ao ));
++			memset( &nr.fx_comp, 0, sizeof( nr.fx_comp ));
++			memset( &nr.fx_copy, 0, sizeof( nr.fx_copy ));
 +			NR_FreeAll();
++			nr.programs = programs;
++			nr.surf = surf;
++			nr.model = model;
++			nr.fx_bright = fx[0]; nr.fx_blur = fx[1]; nr.fx_ao = fx[2]; nr.fx_comp = fx[3]; nr.fx_copy = fx[4];
++		}
 +		nr.failed = false;
 +	}
 +}
@@ -8129,15 +8280,34 @@ index 00000000..114e8659
 +	{
 +		float *v = p->verts[0];
 +
-+		pglBegin( GL_POLYGON );
-+		for( int i = 0; i < p->numverts; i++, v += VERTEXSIZE )
-+		{
-+			pglMultiTexCoord2f( GL_TEXTURE0_ARB, v[3], v[4] );
-+			pglMultiTexCoord2f( GL_TEXTURE0_ARB + 1, v[5], v[6] );
-+			pglVertex3fv( v );
-+		}
-+		pglEnd();
++		pglClientActiveTextureARB( GL_TEXTURE0_ARB );
++		pglTexCoordPointer( 2, GL_FLOAT, VERTEXSIZE * sizeof( float ), v + 3 );
++		pglClientActiveTextureARB( GL_TEXTURE0_ARB + 1 );
++		pglTexCoordPointer( 2, GL_FLOAT, VERTEXSIZE * sizeof( float ), v + 5 );
++		pglVertexPointer( 3, GL_FLOAT, VERTEXSIZE * sizeof( float ), v );
++		pglDrawArrays( GL_POLYGON, 0, p->numverts );
 +	}
++}
++
++// the arrays NR_DrawSurface points at, for one list
++static void NR_ArraysBegin( void )
++{
++	if( GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT ))
++		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++	pglEnableClientState( GL_VERTEX_ARRAY );
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB );
++	pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB + 1 );
++	pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++}
++
++static void NR_ArraysEnd( void )
++{
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB + 1 );
++	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB );
++	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglDisableClientState( GL_VERTEX_ARRAY );
 +}
 +
 +// the collected faces, grouped by texture
@@ -8168,6 +8338,7 @@ index 00000000..114e8659
 +	}
 +
 +	NR_BeginPass( glass, alphatest, haslightmap );
++	NR_ArraysBegin();
 +
 +	for( int i = 0; i < nr.numtex; i++ )
 +	{
@@ -8223,6 +8394,7 @@ index 00000000..114e8659
 +		nt->chain = NULL;
 +	}
 +
++	NR_ArraysEnd();
 +	NR_EndPass();
 +}
 +
@@ -8986,6 +9158,7 @@ index 00000000..114e8659
 +void R_NewRenderShutdown( void )
 +{
 +	NR_FreeAll();
++	NR_TexCacheFree();
 +	memset( &nr, 0, sizeof( nr ));
 +	gEngfuncs.Cmd_RemoveCommand( "h9_nr_info" );
 +}

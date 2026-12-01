@@ -2347,3 +2347,12 @@ Measured (deliver/shots/fps.txt, 1280x720, MSAA 4, HDR, no HD pack; frame time w
 3.09 -> 3.56 ms and 5.57 -> 6.33 ms, ts_bikini 2.14 -> 2.45 and 3.24 -> 3.48, alexandria 2.08 -> 2.29 and 1.96 -> 2.65
 (the one view over 15 percent: about 0.7 ms of fixed cost at 500 fps). Live switching of every water cvar,
 h9_newrenderer, h9_nr_debug 4/6, MSAA and HDR: clean on two maps with the delivered DLL.
+
+### 2026-11-30 -- engine-h9-newrenderer.patch: map setup and switching on reuse the relief maps and shaders
+
+Round R4 (load time, cost):
+- The relief/gloss textures are kept for the session, keyed by texture name and size (verified still alive before
+  reuse): a second load of a map, a map sharing textures and h9_newrenderer 0 -> 1 reuse them instead of reading
+  every texture back and filtering it again. Over 1536 entries, those the current map does not use are freed.
+- h9_newrenderer 0 frees the world data, targets and probes but keeps the compiled programs.
+- The surface pass draws each face from its own vertex array in one call instead of vertex by vertex.
