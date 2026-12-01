@@ -1215,5 +1215,33 @@ cl_righthand flip is not used by this client), the view model's own side, the kn
 Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h, tests/body_retarget_test.cpp. Built from source, so
 this entry's hash supersedes the earlier ones.
 
-The build in this folder (the first-person body with round 5's leg retarget, the hands of item 48 baked on a worker thread):
-client.dll MD5 : 274a837d56cf36e532d5de8d5385ef23
+First-person body, round 6: the crouch kick is the body's own (2026-12-01)
+-------------------------------------------------------------
+
+v_melee has no crouch kick: its sequences are idle, draw, punch_left, punch_right, block_low, kick, sidekick,
+uppercut, spinkick, backkick and punch_right2. TS's duck kick sends view animation 6 of the kung-fu block, which is
+v_melee's plain "kick"; the ground combo plays the same one. So a kick while crouched looked like a standing kick.
+The player model does have a duckkick of its own, and the server sends it.
+
+While crouched on the ground (the view height under 20, TS's crouch eye being 16, and a ground entity) a kick is no
+longer a retargeted kick: the body shows the sequence the server sends, its own duckkick, with v_melee's leg mesh
+still left out, the cut and the push back as for any sequence that plays the legs. That kick raises the hips to the
+eyes' height (the hips rise 15 units in a hull whose eyes are 16 up), so the body is put lower, by up to 14 units,
+until its hips and legs stand 10 units from the eyes (what sinks under the floor is hidden by it), and what still
+comes within 6 units of the eyes is folded. Without that the near-eye fold took the whole body in the middle of the
+kick.
+
+The retargeted kicks hang the hips from the eyes: lowered eyes would lower them with it (an airborne side kick's view
+is 16, so its legs sat 12 units low). The legs are now lifted by how far the eyes are under the standing height 28,
+at most 16.
+
+The crouched stance (crouch_idle) stands its mesh on the floor within a unit: the crouched origin is 18 over the floor
+and the eyes 16 over the origin; the crouch sequences place the feet 16 under the origin.
+
+View.cpp passes V_CalcRefdef's view height and ground entity to the body (H9Body_NoteView).
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp, view.cpp. Built from source, so this entry's
+hash supersedes the earlier ones.
+
+The build in this folder (the first-person body with round 6's crouch kick, the hands of item 48 baked on a worker thread):
+client.dll MD5 : 470f820d8702656785c8a2d620cf67fa

@@ -5,8 +5,9 @@ struct cl_entity_s;
 
 void H9Body_Init(); // from CHud::Init: cl_h9_body, cl_h9_body_back, cl_h9_body_cut
 
-// V_CalcRefdef: the entity the view is from this frame (a camera's when the server set one)
-void H9Body_NoteView(int viewentity);
+// V_CalcRefdef: the entity the view is from this frame (a camera's when the server set one), the eyes' height over the
+// origin and the ground entity (-1 in the air)
+void H9Body_NoteView(int viewentity, float viewheight, int onground);
 
 // HUD_CreateEntities: decides whether the body is added this frame and, when it is, adds it to the frame
 void H9Body_CreateEntities();
@@ -22,6 +23,10 @@ bool H9Body_IsBody(const struct cl_entity_s* ent);
 // EV_TSCloseCombat, the local player's own close-combat event: move 2 and 3 are the kicks (a punch is 1, a block 0)
 void H9Body_NoteKickEvent(int move);
 
+// A kick while crouched on the ground is not one of these: v_melee has no crouch kick (the server's duck kick plays its
+// plain "kick"), so the body shows its own, the sequence the server sends, with the cut, the push back and the fold
+// near the eyes of any sequence that plays the legs.
+//
 // Whether a kick is on, for the whole kick: the body's hips and legs follow the view model's kick legs (v_melee's), the
 // view model's own leg mesh left out of its draw (H9Body_Retarget); with no legs on the view model to follow (a gun
 // out) the body is not drawn. A kick starts with any of: the local player's kick event (the client's prediction, at the
@@ -111,12 +116,18 @@ H9BodySkeleton* H9Body_Skeleton(const void* studiohdr);
 
 // The bone matrices just set up for the body (bones and light: the renderer's two transforms), folded: the head, the
 // neck, the arms and every spine bone standing above eye[2] - cl_h9_body_cut, gathered to one point at the top of
-// what is kept below it; with nearFold (the body's legs played by its sequence: a dive, a roll, a jump) also any part
-// that comes within 10 units of the eye; with follow (the legs follow a kick: the hips are under the eyes) the cut is 22
-// units under them. The triangles on folded bones have no area left and draw nothing; attachments and followers on
-// them go with them.
-void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye, bool nearFold,
-	bool follow);
+// what is kept below it; with a nearRadius over 0 (the body's legs played by its sequence: a dive, a roll, a jump, a
+// crouch kick) also any joint that comes within that many units of the eye (and, from 10 up, any bone whose middle
+// does); with follow (the legs follow a kick: the hips are under the eyes) the cut is 22 units under them. The
+// triangles on folded bones have no area left and draw nothing; attachments and followers on them go with them.
+void H9Body_FoldUpper(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye,
+	float nearRadius, bool follow);
+
+// A crouch kick plays the legs from the body's own sequence, and that kick raises the hips to the eyes' height: the
+// whole body is put lower, by up to 14 units, until its hips and legs stand 10 units from the eyes (what sinks under
+// the floor is hidden by it); the caller then folds what is still within 6 units. Only while crouched on the ground;
+// true when it lowered the body.
+bool H9Body_LowerFromEyes(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float* eye);
 
 // The body's hips and legs posed from the view model's legs as of their last draw (H9Rt_Solve), blended with the pose
 // they are in by how far the kick has come in; org and the axes are the view's. False, with the bones as they were,
