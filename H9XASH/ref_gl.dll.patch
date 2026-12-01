@@ -1338,6 +1338,29 @@ Lines of the previous diff that this build replaced, kept here:
 -		return;
 Diff sha256 6724263f3411e6b37ac0cb0319aab651fa1fbeda8e6e57fb94c3c3d63b973c16, the diff below.
 
+Generated Tue 12/01/2026  4:22:08.07, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++	"	vec3 N = normalize(vN);\n"
+Diff sha256 4e484dd1dc1b9ac5836676e26e7eaa58cf3f15afd0398807784667a4e2fb2aeb, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -4159,10 +4182,10 @@ index 1e4d23e9..c80ca9be 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..ca65dd22
+index 00000000..684987ad
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,6634 @@
+@@ -0,0 +1,6645 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -4935,7 +4958,16 @@ index 00000000..ca65dd22
 +	"#else\n"
 +	"	vec4 nm = texture2D(uNorm, vTc);\n"
 +	"#endif\n"
-+	"	vec3 N = normalize(vN);\n"
++	"	vec3 N;\n"
++	"	{\n"
++	"		float nl0 = length(vN);\n"
++	"		vec3 nf = cross(dFdx(vPos), dFdy(vPos));\n"
++	"		float fl = length(nf);\n"
++	"		nf = fl > 1.0e-8 ? nf / fl : vec3(0.0, 0.0, 1.0);\n"
++	"		if (dot(nf, uEye - vPos) < 0.0) nf = -nf;\n"
++	"		vec3 ni = nl0 > 1.0e-6 ? vN / nl0 : nf;\n"
++	"		N = normalize(mix(nf, ni, smoothstep(0.05, 0.3, nl0)) + nf * 1.0e-3);\n"
++	"	}\n"
 +	"	vec3 S = vS - N * dot(N, vS);\n"
 +	"	vec3 T = vT - N * dot(N, vT);\n"
 +	"	S = S / max(length(S), 1.0e-4);\n"
@@ -5202,6 +5234,8 @@ index 00000000..ca65dd22
 +	"		fogv = clamp((uFog.w - vdist) / max(uFog.w - uFog.z, 1.0), 0.0, 1.0);\n"
 +	"\n"
 +	"	add = max(add, vec3(-1.0));\n"
++	"	if (!(keep >= -1.0e6 && keep <= 1.0e6))\n"   // a NaN keep factor would blacken what lies under the pass
++	"		keep = 1.0;\n"
 +	"	if (!(dot(add, vec3(1.0)) < 1.0e6))\n"   // a NaN or an overflow is dropped, not spread by the bloom
 +	"		add = vec3(0.0);\n"
 +	"#ifndef NR_SPLIT\n"

@@ -2320,10 +2320,10 @@ index b3bcba4a..c80ca9be 100644
  extern convar_t	gl_wireframe;
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..ca65dd22
+index 00000000..684987ad
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,6634 @@
+@@ -0,0 +1,6645 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -3096,7 +3096,16 @@ index 00000000..ca65dd22
 +	"#else\n"
 +	"	vec4 nm = texture2D(uNorm, vTc);\n"
 +	"#endif\n"
-+	"	vec3 N = normalize(vN);\n"
++	"	vec3 N;\n"
++	"	{\n"
++	"		float nl0 = length(vN);\n"
++	"		vec3 nf = cross(dFdx(vPos), dFdy(vPos));\n"
++	"		float fl = length(nf);\n"
++	"		nf = fl > 1.0e-8 ? nf / fl : vec3(0.0, 0.0, 1.0);\n"
++	"		if (dot(nf, uEye - vPos) < 0.0) nf = -nf;\n"
++	"		vec3 ni = nl0 > 1.0e-6 ? vN / nl0 : nf;\n"
++	"		N = normalize(mix(nf, ni, smoothstep(0.05, 0.3, nl0)) + nf * 1.0e-3);\n"
++	"	}\n"
 +	"	vec3 S = vS - N * dot(N, vS);\n"
 +	"	vec3 T = vT - N * dot(N, vT);\n"
 +	"	S = S / max(length(S), 1.0e-4);\n"
@@ -3363,6 +3372,8 @@ index 00000000..ca65dd22
 +	"		fogv = clamp((uFog.w - vdist) / max(uFog.w - uFog.z, 1.0), 0.0, 1.0);\n"
 +	"\n"
 +	"	add = max(add, vec3(-1.0));\n"
++	"	if (!(keep >= -1.0e6 && keep <= 1.0e6))\n"   // a NaN keep factor would blacken what lies under the pass
++	"		keep = 1.0;\n"
 +	"	if (!(dot(add, vec3(1.0)) < 1.0e6))\n"   // a NaN or an overflow is dropped, not spread by the bloom
 +	"		add = vec3(0.0);\n"
 +	"#ifndef NR_SPLIT\n"

@@ -2434,3 +2434,12 @@ the same, only the three files above gain hunks. The new file gl_newrender.c's i
 Checked: `git apply --check` forward on the base (the master tree with the previous patch reversed), and the applied
 result identical to the scratch tree; ref_gl.dll built from it with the master tree's own compile commands, no new
 warnings.
+
+### 2026-12-01 -- engine-h9-newrenderer.patch: no black patches on models whose vertex normals oppose (the proletarian waists)
+
+Round R8 (black waists on player models):
+- Some player models (proletarian, proletarian_healthy, ins_proletarian, ins_prole_helm; merc less) have triangles
+  whose vertex normals point opposite ways (Bip01 Bacino / Bip01 Dorso3, the waist). Across such a triangle the
+  interpolated normal passes through zero; normalize() gave NaN, the keep factor went NaN and the pixel came out black.
+  The normal now eases to the screen-space face normal (facing the eye) where the interpolated one collapses, and a
+  NaN keep factor is replaced by 1, as a NaN added light already was by 0.
