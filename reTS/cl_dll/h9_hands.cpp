@@ -1,29 +1,28 @@
 /*
-h9_hands.cpp -- H9: the generated first-person hands, sleeves and kick legs, in each player model's own colours
+h9_hands.cpp -- H9: the generated first-person hands, sleeves and kick legs, baked from each player model's own texture
 
-h9_customhands 1 (ts_matchmode, the server's): every player but a Mech is sent the default set's view models
+h9_customhands 1 (ts_matchmode, the server's): every player but a Mech and a droid is sent the default set's view models
 (models/matchmode/default/), and the physics key h9hg is 1 on him. While both hold, the client draws the view model with its
-arms picture recoloured from the local player's own player model: the hand and the fingers in the colours of the model's
-hands (its skin, or its gloves), the sleeve in the colours of its upper arms and forearms; v_melee's kicking legs in the
-colours of its legs (pants) and feet (boots). No list of weapons: every view model's arms picture, and the body picture of
-any with kicking legs, is found by the bones its triangles hang on, and the player model's hands, arms, legs and feet by
-its skeleton's shape (h9_handsgen.cpp has the rules). A Mech keeps the side set the server sends him (h9hg is not 1 on him).
+arms picture filled with the texels of the local player's own player model: its skin, gloves, sleeve fabric and cuffs on the
+hands and forearms, and on v_melee's kicking legs the texels of its legs and feet. No list of weapons: every view model's arms
+picture, and the body picture of any with kicking legs, is found by the bones its triangles hang on, and the player model's
+hands, forearms and legs by its skeleton's shape (h9_handsgen.cpp has the rules). A Mech and a droid keep the set the server
+sends them (h9hg is not 1 on them).
 
-THE FILES. The recoloured picture of each kind (the arms of each size, the body) is made once for a player model and saved
-in the model's own folder, beside the .mdl it was made from (models/player/<model>/, in the game folder, or in the
-downloads or addon folder the model was found in), so deleting or replacing the model takes it along:
-    <model>_h9hands<w>x<h>_<length>-<model crc>-<picture crc>.bmp      (the arms, e.g. agent_h9hands256x256_...)
-    <model>_h9legs<w>x<h>_<length>-<model crc>-<picture crc>.bmp       (v_melee's body)
-<length> is the .mdl's size, <model crc> a CRC-32 of the .mdl, its T.mdl when it has one, and the rules' version, <picture
-crc> one of the view picture recoloured. A new .mdl gives a new name: the file is made again and the files of that model
-and kind with another <length>-<model crc> are deleted. The file is 8-bit, the whole view picture twice, one copy above
-the other (the hand's colours over the sleeve's, the pants' over the boots'); each view model takes from it the texels its
-own triangles label, so one file serves every view model with that picture. A model that is not in a folder on disk (in
-an archive) is recoloured in memory only. It is all made on the player's own machine: nothing is downloaded or sent.
+THE FILES. The baked picture of a view model is made once for a player model and saved in the model's own folder, beside the
+.mdl it was made from (models/player/<model>/, in the game folder, or in the downloads, addon or hd folder the model was found
+in), so deleting or replacing the model takes it along:
+    <model>_h9hands_<view model>_<w>x<h>_<length>-<model crc>-<view crc>.bmp     (the arms, e.g. agent_h9hands_v_ak47_256x256_...)
+    <model>_h9legs_<view model>_<w>x<h>_<length>-<model crc>-<view crc>.bmp      (v_melee's kicking body)
+<length> is the player .mdl's size, <model crc> a CRC-32 of it, its T.mdl when it has one, and the rules' version, <view crc>
+one of the view model's file. A new .mdl (or view model, or version of the rules) gives a new name: the picture is baked again
+and the files of that model, view model and kind with another name are deleted. The file is the whole view picture, 8-bit with
+a palette of its own. A model that is not in a folder on disk (in an archive) is baked in memory only. It is all made on the
+player's own machine: nothing is downloaded or sent.
 
-THE TEXTURE. The engine's render interface (HUD_GetRenderInterface, Xash3D's) makes the recoloured picture a texture of
-its own, once for each view model and player model; for the view model's draw its texture slot points at it, and right
-after at the model's own texture again. Without the render interface nothing changes.
+THE TEXTURE. The engine's render interface (HUD_GetRenderInterface, Xash3D's) makes the baked picture a texture of its own,
+once for each view model and player model; for the view model's draw its texture slot points at it, and right after at the
+model's own texture again. Without the render interface nothing changes.
 */
 
 #include "hud.h"
@@ -99,6 +98,7 @@ struct ViewEntry
 {
 	model_t* model;
 	std::string name;
+	std::string base;         // the file's name without its folder and extension
 	int length;
 	bool has[2];
 	h9hg::Picture pic[2];
@@ -107,23 +107,13 @@ struct ViewEntry
 	bool failed[2];           // the picture could not be made for the current player model
 };
 
-// a generated picture of the current player model
-struct Generated
-{
-	int kind, width, height;
-	unsigned int crc; // of the view picture it was made from
-	bool ok;
-	h9hg::Layers layers;
-};
-
 struct Player
 {
-	std::string name;   // the model's name, its folder under models/player
-	bool ok;
-	h9hg::PlayerColours colours;
-	std::string folder; // the folder on disk the .mdl is in, "" none (the files are not saved)
-	std::string key;    // <length>-<model crc>
-	std::vector<Generated> generated;
+	std::string name;                // the model's name, its folder under models/player
+	h9hg::PlayerSurface* surface;    // its surface to take from, NULL none
+	std::string folder;              // the folder on disk the .mdl is in, "" none (the files are not saved)
+	std::string key;                 // <length>-<model crc>
+	Player() : surface(nullptr) {}
 };
 
 std::vector<ViewEntry> s_views;
@@ -275,15 +265,15 @@ void FreeTextures()
 		FreeTextures(v);
 }
 
-// The player model's colours, read once for each model he wears; and where its files go.
+// The player model's surface, read once for each model he wears; and where its files go.
 void TakePlayer(const std::string& name)
 {
 	if (name == s_player.name)
 		return;
 	FreeTextures();
+	h9hg::FreePlayerSurface(s_player.surface);
 	s_player = Player();
 	s_player.name = name;
-	s_player.ok = false;
 
 	const std::string rel = "models/player/" + name + "/" + name;
 	int len = 0, tlen = 0;
@@ -293,7 +283,7 @@ void TakePlayer(const std::string& name)
 	byte* tdata = gEngfuncs.COM_LoadFile((rel + "T.mdl").c_str(), 5, &tlen);
 
 	const h9hg::Model m{data, len, tdata, tdata != nullptr ? tlen : 0};
-	s_player.ok = h9hg::PlayerColoursOf(m, s_player.colours);
+	s_player.surface = h9hg::PlayerSurfaceOf(m);
 
 	unsigned int crc = h9hg::Crc32(0, data, len);
 	if (tdata != nullptr)
@@ -336,6 +326,10 @@ ViewEntry* TakeView(model_t* model, const studiohdr_t* hdr)
 	ViewEntry v;
 	v.model = model;
 	v.name = model->name;
+	v.base = model->name;
+	v.base = v.base.substr(v.base.find_last_of("/\\") == std::string::npos ? 0 : v.base.find_last_of("/\\") + 1);
+	if (v.base.size() > 4)
+		v.base.resize(v.base.size() - 4);
 	v.length = hdr->length;
 	v.has[0] = v.has[1] = false;
 	v.tex[0] = v.tex[1] = 0;
@@ -362,52 +356,88 @@ ViewEntry* TakeView(model_t* model, const studiohdr_t* hdr)
 	return &s_views.back();
 }
 
-// The generated picture of this kind for this view picture: from its file, or made (and saved).
-const Generated* Generate(int kind, const h9hg::Picture& pic)
+// the view model's file (and its T.mdl) read, for the bake; freed by FreeView
+struct ViewFile
 {
-	for (const Generated& g : s_player.generated)
-		if (g.kind == kind && g.width == pic.width && g.height == pic.height && g.crc == pic.crc)
-			return g.ok ? &g : nullptr;
+	byte* data;
+	int len;
+	byte* tdata;
+	int tlen;
+};
 
-	Generated g;
-	g.kind = kind;
-	g.width = pic.width;
-	g.height = pic.height;
-	g.crc = pic.crc;
-	g.ok = false;
+bool ReadView(const ViewEntry& v, ViewFile& f)
+{
+	f.len = f.tlen = 0;
+	f.tdata = nullptr;
+	f.data = gEngfuncs.COM_LoadFile(v.name.c_str(), 5, &f.len);
+	if (f.data == nullptr)
+		return false;
+	int numtextures = -1;
+	if (f.len >= 184)
+		memcpy(&numtextures, f.data + 180, 4);
+	if (numtextures == 0 && v.name.size() > 4)
+		f.tdata = gEngfuncs.COM_LoadFile((v.name.substr(0, v.name.size() - 4) + "T.mdl").c_str(), 5, &f.tlen);
+	return true;
+}
 
-	char head[160], file[256];
-	snprintf(head, sizeof(head), "%s_h9%s%dx%d_", s_player.name.c_str(), kind == h9hg::kArms ? "hands" : "legs", pic.width, pic.height);
-	snprintf(file, sizeof(file), "%s%s-%08x.bmp", head, s_player.key.c_str(), pic.crc);
+void FreeView(ViewFile& f)
+{
+	if (f.data != nullptr)
+		gEngfuncs.COM_FreeFile(f.data);
+	if (f.tdata != nullptr)
+		gEngfuncs.COM_FreeFile(f.tdata);
+	f.data = f.tdata = nullptr;
+}
+
+// The baked picture of this kind of this view model for the current player model: from its file, or made (and saved).
+bool Baked(ViewEntry& v, int kind, h9hg::Bake& bake)
+{
+	const h9hg::Picture& pic = v.pic[kind];
+	ViewFile file;
+	if (!ReadView(v, file))
+		return false;
+	unsigned int crc = h9hg::Crc32(0, file.data, file.len);
+	if (file.tdata != nullptr)
+		crc = h9hg::Crc32(crc, file.tdata, file.tlen);
+
+	char head[200], name[320];
+	snprintf(head, sizeof(head), "%s_h9%s_%s_%dx%d_", s_player.name.c_str(), kind == h9hg::kArms ? "hands" : "legs", v.base.c_str(), pic.width,
+		pic.height);
+	snprintf(name, sizeof(name), "%s%s-%08x.bmp", head, s_player.key.c_str(), crc);
 
 	std::vector<unsigned char> bytes;
-	if (!s_player.folder.empty() && ReadDisk(s_player.folder + "/" + file, bytes) &&
-		h9hg::DecodeBmp(bytes.data(), bytes.size(), pic.width, pic.height, g.layers))
-		g.ok = true;
-	if (!g.ok && s_player.ok)
+	bool ok = !s_player.folder.empty() && ReadDisk(s_player.folder + "/" + name, bytes) &&
+		h9hg::DecodeBmp(bytes.data(), bytes.size(), pic.width, pic.height, bake);
+	if (!ok && s_player.surface != nullptr)
 	{
-		h9hg::MakeLayers(pic, kind, s_player.colours, g.layers);
-		g.ok = true;
-		if (!s_player.folder.empty())
+		const h9hg::Model m{file.data, file.len, file.tdata, file.tdata != nullptr ? file.tlen : 0};
+		ok = h9hg::BakeView(*s_player.surface, m, kind, bake);
+		if (ok && !s_player.folder.empty())
 		{
-			h9hg::EncodeBmp(g.layers, bytes);
-			if (WriteDisk(s_player.folder + "/" + file, bytes))
+			h9hg::EncodeBmp(bake, bytes);
+			if (WriteDisk(s_player.folder + "/" + name, bytes))
 			{
-				// the files of this model and kind made from another .mdl
-				const std::string prefix = head, mine = std::string(head) + s_player.key + "-";
+				// the files of this model, view model and kind that are not this one, and the recoloured pictures an earlier version
+				// kept for the model (<model>_h9hands256x256_..., a size right after the kind)
+				const std::string prefix = head, mine = name;
+				const std::string older = s_player.name + (kind == h9hg::kArms ? "_h9hands" : "_h9legs");
 				for (const std::string& n : FilesIn(s_player.folder))
-					if (n.size() > prefix.size() + 4 && n.compare(0, prefix.size(), prefix) == 0 && n.compare(n.size() - 4, 4, ".bmp") == 0 &&
-						n.compare(0, mine.size(), mine) != 0)
+				{
+					if (n.size() <= 4 || n.compare(n.size() - 4, 4, ".bmp") != 0 || n == mine)
+						continue;
+					const bool same = n.size() > prefix.size() + 4 && n.compare(0, prefix.size(), prefix) == 0;
+					const bool legacy = n.size() > older.size() && n.compare(0, older.size(), older) == 0 && n[older.size()] >= '0' && n[older.size()] <= '9';
+					if (same || legacy)
 						remove((s_player.folder + "/" + n).c_str());
+				}
 			}
 		}
 	}
-	s_player.generated.push_back(g);
-	const Generated& back = s_player.generated.back();
-	return back.ok ? &back : nullptr;
+	FreeView(file);
+	return ok;
 }
 
-// the texture of this view model's picture in the current player model's colours, 0 none
+// the texture of this view model's picture in the current player model's texels, 0 none
 int TextureFor(ViewEntry& v, int kind)
 {
 	if (v.tex[kind] > 0)
@@ -421,14 +451,14 @@ int TextureFor(ViewEntry& v, int kind)
 		return 0;
 
 	const h9hg::Picture& pic = v.pic[kind];
-	const Generated* g = Generate(kind, pic);
-	if (g == nullptr)
+	h9hg::Bake bake;
+	if (!Baked(v, kind, bake))
 	{
 		v.failed[kind] = true;
 		return 0;
 	}
 	std::vector<unsigned char> rgba((size_t)pic.width * pic.height * 4);
-	h9hg::Compose(pic, kind, g->layers, rgba.data());
+	h9hg::ToRgba(pic, bake, rgba.data());
 	char name[256];
 	snprintf(name, sizeof(name), "#h9hands/%s/%s/%d", s_player.name.c_str(), v.name.c_str(), kind);
 	int flags = 0;

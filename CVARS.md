@@ -452,7 +452,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `amx_tsm_forcedoor` | `0` | 1 lets an admin's tsm_opendoor work |
 | `arp_h9_hidenames` | `1` | on a roleplay map (Apollo RP in use) an H9 game draws none of the names TS puts over the player the crosshair is on (red for anyone there, there being no sides); 0: TS's names as before. |
 | `arp_h9_hideteamdots` | `1` | (no description yet) |
-| `h9_customhands` | `1` | custom first-person hands and kicking legs: 1 the generated hands: every player's hands, sleeves and kick pants and boots in the colours of the player model he wears, |
+| `h9_customhands` | `1` | custom first-person hands and kicking legs: 1 the generated hands: every player's hands, sleeves and kick pants and boots made from the texture of the player |
 | `h9_fog_b` | `0` | (no description yet) |
 | `h9_fog_density` | `0` | (no description yet) |
 | `h9_fog_g` | `0` | (no description yet) |

@@ -3679,12 +3679,14 @@
                                       prole_bfem
  h9_customhands            1          custom first-person hands and kicking legs:
                                       1 the generated hands: every player's
-                                      hands, sleeves and kick pants and boots in
-                                      the colours of the player model he wears,
-                                      made by H9's client from the model itself
-                                      and saved beside it (models/player/
-                                      <model>/<model>_h9hands*.bmp, _h9legs*);
-                                      a Mech keeps his side's set and minigun;
+                                      hands, sleeves and kick pants and boots
+                                      made from the texture of the player
+                                      model he wears (its skin, gloves, sleeve
+                                      fabric and legs), by H9's client, and
+                                      saved beside the model (models/player/
+                                      <model>/<model>_h9hands_*.bmp,
+                                      _h9legs_*.bmp); a Mech keeps his side's
+                                      set and minigun, a droid his droid set;
                                       2 the hand-made sets: a black glove and
                                       sleeve, by side in a
                                       match (MSR a blue cuff, the Insurgents

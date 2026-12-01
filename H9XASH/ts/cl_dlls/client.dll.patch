@@ -1116,46 +1116,38 @@ hash supersedes the earlier ones.
 
 client.dll MD5 : 852e41af6c45c99f8f0415a844a5951a
 
-48. The generated first-person hands, sleeves and kick legs, in each player model's own colours (2026-12-01)
+48. The first-person hands, sleeves and kick legs baked from each player model's own texture (2026-12-01)
 
     h9_hands.cpp/.h (the engine side), h9_handsgen.cpp/.h (the rules, no engine), hooked in StudioModelRenderer.cpp
     (StudioDrawModel: around the view model's StudioRenderModel) and Exports.h (HUD_GetRenderInterface, Xash3D's render
-    interface, which the engine finds by name; the client uses its texture calls only and gives no render callbacks).
-    With h9_customhands 1 (ts_matchmode, the server's) every player but a Mech is sent the default set's view models
-    (models/matchmode/default/) and the physics key h9hg "1". While both hold, the view model is drawn with its arms
-    picture recoloured from the local player's own player model: the hand and the fingers in the colours of the model's
-    hands (skin or gloves), the sleeve in the colours of its upper arms and forearms, and v_melee's kicking legs in the
-    colours of its legs (pants) and its feet (boots). A Mech (h9hg "0") and h9_customhands 2 and 0 draw as before.
-    No weapon list and no bone names: the view model's arms picture is the texture whose triangles hang on its arms
-    (90% of their vertices on a hand or its arm, 3% or more on the arm, 30% or more on the hand), a hand being a bone
-    with two or more finger chains under a single-child bone; the kicking body picture is the texture on h9_body's
-    view-model legs. A texel of an arm is skin past the wrist (the hand bone's joint) and sleeve before it, measured
-    across the triangle in the rest pose. On the player model the neck (h9_body's rule) gives the arms (on each arm's
-    main path the two longest consecutive bones are the upper arm and the forearm, the bone after them the hand) and
-    the pelvis under the spine gives the legs. Its sampled texels: the hand from 0.5 units past the wrist, the sleeve
-    from 1.5 units before it, the boots under 12% of the leg's height, the pants between 30% and 90%; a triangle facing
-    along the limb (a fist's end, a sleeve's opening, a sole) is not sampled.
-    The colour transfer keeps the default set's shading and detail: a texel's brightness against its region's
-    (z = (l - mean) / spread) becomes the player's mean brightness plus z times the player's spread (held between 0.5
-    and 1.5 times the default picture's, and under 0.45 x the mean + 6); its colour is the player's base colour (2/3
-    the dominant tone, the fullest cell of a 16-level colour grid with its neighbours, 1/3 the mean) at that
-    brightness. A region with fewer than 24 sampled texels keeps the default colours.
-    The recoloured picture is saved in the player model's own folder (models/player/<model>/, in ts, ts_downloads,
-    ts_addon or ts_hd, wherever the .mdl the engine read is), 8-bit BMP, the whole picture twice (skin over sleeve,
-    pants over boots), one file for each picture of each size:
-        <model>_h9hands<w>x<h>_<mdl size>-<crc of .mdl + T.mdl + rules version>-<crc of the view picture>.bmp
-        <model>_h9legs<w>x<h>_<...same...>.bmp
-    A changed .mdl gives a new name: the file is made again and the model's older files of that kind and size (another
-    <mdl size>-<crc>) are deleted. A model inside an archive is recoloured in memory only. Made on the player's own
-    machine; nothing is downloaded or sent. Each view model takes from the file the texels its own triangles label,
-    and gets a texture of its own (GL_CreateTexture, "#h9hands/<model>/<view model>/<kind>"), made once and remade
-    after a renderer restart; the view model's texture slot points at it for the draw and back at its own right after.
-    Without the engine's render interface nothing changes.
-    The first-person body (cl_h9_body) still shows with the generated hands: its gate, a view model under
-    models/matchmode/, holds.
-    cl_dll\tests\handsgen_test.cpp (target handsgen_test) runs the rules on the model files on disk.
+    interface, found by name; only its texture calls are used and no render callbacks are given).
+    With h9_customhands 1 (ts_matchmode, the server's) every player but a Mech and a droid is sent the default set's view
+    models (models/matchmode/default/) and the physics key h9hg "1". While both hold, the view model is drawn with its arms
+    picture, and v_melee its kicking body picture, filled with the texels of the local player's own player model.
+    Correspondence by shape, in each model's own normalised frame, never by bone or texture names:
+      Player model: h9_body's neck; its limbs are the arms (of three or more, the one reaching highest is the head); on an
+      arm's main path the two longest consecutive bones are the upper arm and the forearm, the bone after them the hand
+      (everything under it); the bone the spine stands on is the pelvis and its other children's subtrees the legs. The surface
+      is every texel of every triangle all of whose vertices hang on the hand, on the forearm, or on a leg, with its position in
+      the rest pose and its colour (additive textures and a masked texture's transparent index give none).
+      View model: a hand is a bone with two or more finger chains under a single-child bone and not under another hand; the
+      single-child bone over it is the forearm; the legs are h9_body's view-model legs; the arms picture is the texture on
+      arms, the body picture the one on the legs. A texel of an arm triangle is hand past the wrist and forearm before it; a
+      texel of a body triangle is pants or boots by its nearest vertex's bone (the body over the hips stays as it is).
+      Frames: a hand's origin is the wrist, its axes the hand's direction, the thin direction of its vertices (the back of the
+      hand facing away from the body on a player model, toward the eye on a view model) and the rest, each divided by the
+      hand's extent along it; a forearm's the elbow, its length and its radius; legs' the hips, the vertical, the way the feet
+      point and across, divided by the legs' length. A view model's two hands take the player's hands by side of the midline.
 
-    client.dll MD5 : caaf66f76fccf24dfc7904c86a1158fd
+      The player's surface is first averaged in cells, so a lookup smooths over a patch of the surface: a texel takes the
+      Gaussian-weighted mean of the nearest 24 cells in its part's frame (the forearm's axis shrunk by 3 and the legs' by 2, so the
+      smoothing reaches that much further along the part: no stretch streaks; the hand's thin direction shrunk so the back and the
+      palm of a two-tone glove blend). The hand's cells are the texels past the wrist, the forearm's those before it, mixed over
+      a band at the wrist. The view picture's own shading (its brightness with the thin dark lines of its glove taken out,
+      divided by its mean, held to 0.6..1.15, at 0.6 strength) is multiplied back on the hands and forearms. The texels no
+      triangle covers take the final colour of the nearest covered one (no rim in the filtering and the mipmaps).
+
+    client.dll MD5 : 2f9ff3da449076252effb45d2621e849
 
 First-person body, round 4: the kick is v_melee's, on the player's own legs (2026-12-01)
 -------------------------------------------------------------
@@ -1191,3 +1183,6 @@ the solver's test is cl_dll/tests/body_retarget_test.cpp. Built from source, so 
 earlier ones.
 
 client.dll MD5 : c16c1f58eb68958ada885cf2fc035d8c
+
+The build in this folder (the first-person body to its kicks' retarget, and the hands of item 48 baked by rules version 3):
+client.dll MD5 : 2f9ff3da449076252effb45d2621e849
