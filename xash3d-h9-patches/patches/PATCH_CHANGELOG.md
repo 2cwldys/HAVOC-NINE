@@ -107,6 +107,7 @@ about the first kind:
 | 59 | `engine-h9-userinfo-client.patch` | `client/cl_main.c` (`CL_H9PacketUserinfo`, `CL_H9SendLateUserinfo`, the two connect packets, `CL_SendCommand`), `client/client.h` (`cls.userinfo`), `common/common.h` (`H9_MAX_USERINFO`), `client/cl_presence.c`, `client/cl_travel.c`, `common/cvar.c`, `client/dll_int/cl_gameui.c` (`UI_UpdateUserinfo`), `common/infostring.c` (`Info_SetValueForStarKey`: `>=`) | the client keeps `H9_MAX_USERINFO` (512) of its own userinfo, where the 255 of before refused keys one by one (h9_clientid, even `_h9rel`); a connect packet gets the keys a server needs first and what else fits in 255, the rest goes with `setinfo` once connected |
 | 59a | `engine-h9-menubgvideo.patch` | `client/avi/avi_ffmpeg.c/.h`, `client/client.h`, `client/dll_int/cl_gameui.c`, `common/common.h`, `menu_int.h` | the native (non-browser) FFmpeg menu background video: `CIN_MENUBG`, the extended menu API v2 and its four `ui_extendedfuncs_t` pointers, the `menubg_*` gameui fields, the forced AVI demuxer and the `AVI_REWIND` loop-by-reopen that works around an FFmpeg `avio_seek` crash on long menu sessions, and the `UI_*MenuBgVideo` wiring. **Applies last** -- it edits lines #59 adds, so it is generated from the fully patched tree. Its mainui half is #49a |
 | 60 | `engine-h9-hdsky.patch` | `client/dll_int/ref_common.c` (`R_SetupSky`) | with texture replacement on, a whole sky set under `materials/gfx/env` is used before the game's own `gfx/env` one; a missing or half set falls back to the game's |
+| 61 | `engine-h9-newrenderer.patch` | `ref/gl` (10 files; new `gl_newrender.c`, `gl_h9water.c`) | HAVOC 9's own renderer behind `h9_newrenderer` (0 = the old renderer, the default): per-pixel light from the map's lights, rev4's reflections on every surface (`h9_nr_reflect_base`), cube shadow maps (`h9_nr_shadows`), interactive water with planar reflection, refraction and player ripples (`h9_nr_water*`), the mcs1v post look (`h9_nr_post_look`), indirect light (`h9_nr_gi`), a halo on light fixtures (`h9_nr_glow`); the sky is left untouched. Applied last, after engine-h9-hdsky.patch. Not for the web client. |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2215,3 +2216,230 @@ game's own `gfx/env` set, then the default sky. With replacement off the new lin
 
 Cut from the patched tree against its own copy of the file; forward-checks on the file without the change and reverse-checks in place. Applied last, after engine-h9-radio.patch; its name is at the end of the
 xash.dll :dllpatch line (8,133 of 8,191 characters). Needs the next engine build (xash.dll).
+
+### 2026-11-30 -- engine-h9-chatinput.patch: the say: line no longer covers the last chat line
+
+`Con_ChatInputPosition` (`client/console.c`) put the say: line under the chat lines the game drew this frame and then raised it by `h9_chatraise` pixels (16), so while chat was on screen the line was drawn over the last chat line. The raise now applies only where no chat lines are on screen (the HL SDK's chat-area position, which is the one that clipped into TS's team box and health box); under the chat lines the say: line sits where they end.
+Folded into the patch that owns the function; no patch name added. Reverse-checks in place. Needs the next engine build (xash.dll).
+
+### 2026-11-30 -- engine-h9-newrenderer.patch (new): HAVOC 9's own renderer behind h9_newrenderer
+
+Applied last, after engine-h9-hdsky.patch; reverse-checks in place. ref_gl.dll only. The two engineers' notes follow as written.
+
+## engine-h9-newrenderer, revision R (2026-11-30)
+
+Base: revision 4 (the build in lead\rev4_reference.png, source gl_newrender_testbuild_v4.c with the rev5 hook files,
+which rev5 did not change). The step B/C lighting (deferred G-buffer, glow gains, lightmap ring, gain fields, relief
+tweaks) is not in this revision. Kept from step B: only the freeze fix R_ClearWorldChains in gl_rsurf.c (every walk
+through the world starts with empty texture and sky chains).
+
+Reflections, h9_nr_reflect_base (archived, default 1; 0 = revision 4 exactly; up to 3):
+- revision 4's own reflection term (box-projected probe, SSR over it, Schlick Fresnel, lightmap occlusion) now runs on
+  every world and brush surface. A material that revision 4 made rough or weak is read and weighed as its glossy
+  floors are (roughness 0.18, strength 0.9), so the SSR cut-off at roughness 0.65 no longer leaves surfaces out.
+- the diffuse the reflection takes away stays the material's own: the extra reflection only adds.
+- every surface gets a probe in sight (the probe placement no longer skips the weakest materials).
+- where the reflected ray hits, four halvings find the crossing (no stepped, blocky reflections on flat surfaces).
+- a rough surface reads its probe no sharper than 0.6 of its own roughness (a sharper read showed the probe's
+  texels as blocks on plaster ceilings).
+
+Water: step W's water merged as it was delivered (D:\temp\wf\water\deliver\water.patch: ref/gl/gl_h9water.c and
+its hooks). Two hooks moved to revision 4's places: the declarations follow R_NewRenderStudioMeshEnd in gl_local.h,
+and R_H9WaterDraw runs after the solid entities in R_DrawEntitiesOnList (revision 4 has no R_NewRenderDrawSolid).
+The water's look is unchanged.
+
+Shadows, h9_nr_shadows (archived, default 1; 0 off):
+- the four strongest lamps near the view get a cube shadow map (512 x 512 per face). A texel keeps the distance to
+  the nearest caster in 16 bits, once for the world and the models together and once for the world alone.
+- casters: the world's own faces in the lamp's reach (in a vertex buffer while the lamp keeps its slot) and the
+  models' triangles of the frame before (viewmodel and additive meshes left out). A lamp's map is drawn again only
+  when a model is in its reach or the lamp is new.
+- the pass: a lamp's highlights and pools follow both shadows; a model's shadow (which the lightmap does not have)
+  also takes the lamp's share out of the lightmap, up to 85 %. The rest of the lamps keep the lightmap's baked shadows.
+- taken from PrimeXT (branch deoroot/primext-hive-remaster-review, read with git show only): the omni shadow map
+  approach of H9XASH/ts/glsl/shadow_omni.h (ShadowOmni, a distance cube per light read along the light-to-point
+  direction with a small PCF kernel across it) and reTS/cl_dll/primext/client/render/gl_shadowmap.cpp (a map per
+  light near the view, drawn each frame). Copyright (C) 2015 Uncle Mike, GPL-3.0-or-later. The GLSL here is written
+  for this renderer (GLSL 1.10, RGBA8 distance packing instead of samplerCubeShadow).
+
+Glow, h9_nr_glow (archived, default 0.3; 0 off, up to 2):
+- a faint round halo facing the view at every real light fixture: a texture light (~ name or info_texlights) that
+  is not on an additive or glowing brush entity and whose name does not read as a sign, screen, neon, logo or
+  poster. Drawn after the world's pass, added to the colour only, depth-tested, no depth written, faded by distance
+  and by how much the fixture faces the view. No light on walls or floors; the bloom is as it was.
+
+Screen-size patterns: the ambient occlusion's per-pixel rotation used a sin hash that turns into regular stripes at
+large pixel coordinates; it uses interleaved gradient noise now. The reflected ray's confidence fell in 20 steps with
+the march index (bands that slid across walls as the view moved); it now fades smoothly with the hit distance.
+
+Sky: the new renderer leaves the sky alone. R_DrawSkyBox (gl_warp.c) writes alpha 0 in the main view's scene; the
+composite passes those pixels through untouched (no occlusion, exposure, bloom, glow, tone curve, grade or vignette)
+and the bloom/glow bright pass leaves them out. Probes and the water's mirror still see the sky. The water's mirror
+draws before the main view, which clears and rebuilds its own sky chain and sky box bounds after it.
+
+Rig (D:\temp\wf\newrender\run_game.ps1): the test game starts without taking the focus or the mouse
+(SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN=1, -noenginemouse, m_ignore 1 in the cfg) and logs a cursor/focus check.
+
+Round R3:
+- Colour pass, h9_nr_post_look (archived, default 1; 0 = the h9_nr_post_* values as before): MGS5 tone curve (as
+  PrimeXT's tonemap_fp.glsl, ncuxonaT, GPL-3.0+), contrast 1.07, saturation 1.08, cool shadows / warm light split
+  tone, vignette 0.3, bloom 0.4 instead of 0.3. A map with an env_postfx_controller (PrimeXT, SNMetamorph/Uncle Mike,
+  GPL-3.0+; keys brightness, saturation, contrast, red/green/blue_level, vignette_scale, film_grain_scale,
+  color_accent_scale, rendercolor) gets its own values from the entity lump, on the same tone curve. Film grain uses
+  a hash that stays noise at any screen size. The sky stays untouched.
+- Indirect light, h9_nr_gi (archived, default 1): the face's probe read round the geometric normal at its lowest mip
+  (the room's light), strongest where the lightmap is dark, times 1 + 0.6 x the surface's brightness (a second
+  bounce), on world, brush entities and models.
+- Water mirror cheaper: no new-renderer pass inside the mirror's view (world, brush entities, models drawn by the old
+  path there; SSR in it read the main view's frame anyway), and the mirror a third of the view instead of a half.
+- Shadows: lamps chosen by what they give the models in reach (texture lights included), a lamp in a slot counts x1.5
+  (no flipping); every shadow-mapped lamp darkens its share of the lightmap on every face in reach, not only faces
+  whose own light list holds it; texture lights' shadows take their share too; a soft contact shadow under each
+  model on what it stands on.
+- Reflections a tad less wet: h9_nr_reflect_base default 0.82 (was 1; rough non-metals reflect a little weaker and
+  softer), the floors' sharpness boost no longer applies to metals, metals 10 % rougher, SSR hits read with a 5-tap
+  cross sized by roughness and hit distance, softer screen-edge fade.
+
+### engine-h9-newrenderer: water (step W) -- reflections, refraction and Unreal-style ripples on every map
+
+New file `ref/gl/gl_h9water.c` and small hooks in `gl_local.h`, `gl_opengl.c`, `gl_rmain.c`, `gl_rsurf.c`,
+`gl_studio.c`, `gl_decals.c` (listed one by one in HOOKS.txt). With `h9_newrenderer 1` every water face of every map
+(`SURF_DRAWTURB`: the world's and every brush entity's, clear additive pools included; `!fog` volumes not) is drawn
+by the new water, with no data from the map, with HD textures or without. Under water, and for faces seen from
+below, water is drawn exactly as before.
+
+- **Its colour**: the map's own water texture with the engine's warp, moved by the ripples; its smallest mip is the tint.
+- **Refraction** (`h9_nr_water_refract`): what lies under the water, from a copy of the scene and its depth, bent by
+  the surface's slope, tinted, and hidden by the water's own colour with depth (half every 40 units); at least 40
+  percent of the map's texture always shows. A bent sample that lands on something in front of the water is not used;
+  where nothing lies behind the water the body is opaque. Clear additive pools keep their additive look over it.
+- **Reflection** (`h9_nr_water_reflect`): 2 = a planar mirror on the main water plane in view: the scene drawn again
+  from under the plane at half resolution by the old path (world, brush entities, models; no view model, no model
+  events), clipped at the plane by an oblique near plane so nothing under the water is reflected, drawn again
+  about 20 times a second (30 percent wider than the view) and read through its own view-projection in between; 1 = the nearest
+  reflection probe of the new renderer, parallax-corrected in its box; 0 = none. Fresnel (Schlick, water's F0).
+- **Ripples** (`h9_nr_water_ripples`): a height field simulated on the GPU each frame (damped wave equation, 60 steps a
+  second, 512 x 512 texels of 2 units round the camera, moved with it). Drops where the local player, other players,
+  NPCs and moving models stand in or cross water (a wake behind whoever wades, stronger when fast; a slow ring when
+  standing; a splash when landing), where a bullet's or grenade's decal lands under water, and where an explosion's
+  light flashes at the surface. The rings spread, cross and fade; still water is flat but for four faint swells. The
+  slope bends the reflection, the refraction and the texture, shades the water and gives the crests a highlight.
+- **Puddles** (`h9_nr_puddles`, default 0): outdoor floors (upward, under the sky, named as ground: concrete, asphalt,
+  stone, tile, dirt...) get shallow reflective puddles from a domain-warped noise field in world units, darker wet
+  ground round them, and ripples where someone walks through them.
+
+Cvars, all archived: `h9_nr_water` 1 (0 = the old water exactly), `h9_nr_water_ripples` 1, `h9_nr_water_reflect` 2,
+`h9_nr_water_refract` 1, `h9_nr_puddles` 0.
+
+Taken from Deoroot's branch `primext-hive-remaster-review` (c34e769e; commit 9410b6b0, the PrimeXT renderer's
+`glsl/forward/scene_bmodel_fp.glsl` and `glsl/cubemap.h`, GPL-3.0-or-later, Uncle Mike / SNMetamorph with Deoroot's H9
+changes), re-written in GLSL 1.10 for ref_gl: the water body's thickness tint and opaque void, the refraction offset
+smaller than the mirror's and smaller at grazing angles, Schlick with water's F0, the probe ray folded up
+(`waterRay.z = abs()`), the box-parallax correction that falls back to the plain ray outside the probe's box
+(`CubemapBoxParallaxCorrected`, H9 change), and the texture's last mip as the water's colour. Methods, not code:
+the swells follow `tools/primext-data/src/gen_water_normals.py` (H9's own work: travelling waves with deep-water
+dispersion), the puddle field follows `tools/primext-data/src/make-puddles.mjs` (H9's own: value noise with a domain
+warp). Nothing marked NONE / no licence in PRIMEXT-SOURCES.md was used. The water normal maps (gfx/water) are not
+needed: the waves are evaluated in the shader. The ripple simulation, the drops, the mirror pass and the puddles'
+placement are new.
+
+Measured (deliver/shots/fps.txt, 1280x720, MSAA 4, HDR, no HD pack; frame time water off -> reflect 2): drainage
+3.09 -> 3.56 ms and 5.57 -> 6.33 ms, ts_bikini 2.14 -> 2.45 and 3.24 -> 3.48, alexandria 2.08 -> 2.29 and 1.96 -> 2.65
+(the one view over 15 percent: about 0.7 ms of fixed cost at 500 fps). Live switching of every water cvar,
+h9_newrenderer, h9_nr_debug 4/6, MSAA and HDR: clean on two maps with the delivered DLL.
+
+### 2026-11-30 -- engine-h9-newrenderer.patch: map setup and switching on reuse the relief maps and shaders
+
+Round R4 (load time, cost):
+- The relief/gloss textures are kept for the session, keyed by texture name and size (verified still alive before
+  reuse): a second load of a map, a map sharing textures and h9_newrenderer 0 -> 1 reuse them instead of reading
+  every texture back and filtering it again. Over 1536 entries, those the current map does not use are freed.
+- h9_newrenderer 0 frees the world data, targets and probes but keeps the compiled programs.
+- The surface pass draws each face from its own vertex array in one call instead of vertex by vertex.
+
+### 2026-11-30 -- engine-h9-newrenderer.patch: shadows from up to 8 lights, glow on real light fixtures, relief maps built over the first frames
+
+Round R5:
+- Shadows: eight shadow-mapped lamps instead of four (texture units 6 to 13); every one darkens its share of the
+  lightmap on every face it reaches, whatever the face's own light list holds.
+- Glow fixtures in their own list (no light added): faces of textures named in lights.rad and the map's .rad (as qrad
+  reads them), ~ / info_texlights textures, textures whose names hold light, lite, lamp, fluor or bulb (never sign,
+  neon, screen, monitor, logo, exit, ...), and light entities mounted on a surface. Count logged per map
+  (developer 2): h9_tsrp_hive 2295, h9_te_neuropolis 459.
+- Relief/gloss maps of textures that cannot glow are built after the load, one a frame, textures already drawn first,
+  their relief eased in over half a second; the session cache stays.
+- World and brush faces in one static vertex buffer; a texture's faces sorted by lightmap page, probe and light set and
+  drawn in runs of the same state.
+- No shadow-map lookup for a lamp behind the face; no reflected ray where it could add less than 1/250.
+
+### 2026-12-01 -- engine-h9-newrenderer.patch: shading resolution follows the window (h9_nr_shade_scale)
+
+Round R6 (shading follows the screen):
+- h9_nr_shade_scale (archived, default 0 = automatic): above about 1280 x 720 worth of pixels, the world's lighting
+  pass runs at a shading resolution scaled to that budget (at most down to a quarter), into two targets: what the
+  light adds (highlights, reflections) and what it multiplies the drawn scene by (the keep factor plus the light
+  that scales with the texture, as a ratio to the lightmap). A depth-aware 4-tap upsample puts both onto the full-size
+  scene, so textures stay sharp; the sky and the HUD are not touched (alpha untouched, no value where the sky is).
+  0.25 to 1 forces that fraction, 1 = full resolution as before. Brush entities, models and debug views stay at full
+  resolution.
+- Bloom and occlusion blur sizes follow the screen's height (they were fixed in texels of their targets).
+
+### 2026-12-01 -- engine-h9-newrenderer.patch: every visible lamp casts shadows (shadow atlas, h9_nr_shadow_*), the first-person self shadow
+
+Round R7 (every visible lamp casts):
+- Shadow lamps: every non-sun lamp whose leaf is in the frame's PVS and whose reach meets the view's cone; no fixed
+  count (h9_nr_shadow_max 0 = all, N = cap, most important first).
+- One shadow atlas (h9_nr_shadow_res: 2048, 4096 default, 8192) on texture unit 6 instead of eight cube maps: a
+  quarter of it holds slots of six 512-texel faces, a quarter 256, half 128 (4096: 2 / 10 / 80 lamp slots). A lamp
+  asks for 512 when its reach is large on the screen, 256 middling, 128 small; when the atlas is full the least
+  important lamps get smaller tiles, then lose theirs to more important ones.
+- Cost: a lamp's map is drawn when it gets its tiles and again only while a model is in its reach (otherwise the
+  world-only map is kept), h9_nr_shadow_budget lamps a frame (default 8): lamps without a map first, then lamps with a
+  model in reach by importance and waiting time. World casters come from the world's vertex buffer, no per-lamp copy.
+- Shading: each face reads at most 8 shadow lamps whose reach meets its box (found through a per-frame grid of the
+  lamps' reach, strongest first); every one darkens its share of the lightmap on that face whatever the face's own
+  light list holds. Brush entities included (their boxes moved by their origin).
+- Fix: the new pass left GL's client texture unit at 0 while glState.activeTMU named another, so the engine's
+  GL_SelectTexture skipped the switch and the old path's texture coordinate arrays (decals, fullbright/neon pixels,
+  r_vbo) went to the wrong unit. The client unit follows glState.activeTMU again after every array set-up. The
+  scissor box and test are put back after the shadow atlas and the shading pass.
+- Steady shadows: a lamp within 64 units of a more important shadow lamp is the same light (a lamp entity and the
+  light texture of its fixture) and casts no second shadow; the redraw budget keeps the lamps it drew last frame; a
+  lamp whose map was not redrawn this frame shows the world's shadow only, never a model's shadow from an older frame.
+- h9_nr_shadow_self (archived, default 1): in first person the local player's studio model is set up once more after
+  the solid entities for the shadow casters only (no colour, no depth, an empty scissor box), so it casts a cube and a
+  contact shadow and counts in the lamps' choice; not when dead, spectating, in a camera view or in third person.
+- Cvar descriptions: h9_nr_shadows names every lamp the view can see; h9_nr_viewmodel and h9_nr_playermodels
+  no longer say they are reserved (both switch the models' new lighting).
+
+### 2026-12-01 -- engine-h9-newrenderer.patch: the first-person body (cl_h9_body) casts no shadow and stays out of the mirror
+
+For client.dll's first-person body (cl_h9_body, reTS cl_dll/h9_body.cpp). The client adds, in first person, a copy of
+the local player's entity with his index and the player flag cleared; the engine keeps it (CL_AddVisibleEntity skips
+only the entity that is the local player's index AND has the player flag), and the renderer hands it to the client's
+StudioDrawModel, which draws it as his legs and lower body. No engine (xash.dll) change.
+- gl_local.h: RP_H9BODY( e ), the local player's index without the player flag: how ref_gl knows the body copy.
+  R_NewRenderCapturing( ) declared.
+- gl_newrender.c: R_NewRenderShadowCaster returns at once for the body copy, so it adds no triangles to the shadow
+  maps and no box to the contact shadows or the lamps' choice; the local player's shadow still comes from his whole
+  model, head and all (R_StudioDrawLocalShadow, unchanged). R_NewRenderCapturing( ) answers whether a probe's cube
+  map is being captured (a stub returning false in the OpenGL ES / WebGL build).
+- gl_studio.c: R_DrawStudioModel draws nothing for the body copy in an RF_DRAW_CUBEMAP pass (the water's mirror, cube
+  map builds) or a probe capture, nor for a MOVETYPE_FOLLOW model whose parent is the body copy in those passes. The
+  main view draws it as any other model, in both renderers (h9_newrenderer 0 and 1).
+Generated as before: the scratch tree's ref/gl with the previous engine-h9-newrenderer.patch reversed as the base,
+`git -c core.abbrev=8 diff` with xash3d-fwgs's .gitattributes (diff=cpp); the previous patch's hunks are byte for byte
+the same, only the three files above gain hunks. The new file gl_newrender.c's index line now names its real blob
+(990de553; the previous patch said 3307ce31, from before the cvar-text change).
+Checked: `git apply --check` forward on the base (the master tree with the previous patch reversed), and the applied
+result identical to the scratch tree; ref_gl.dll built from it with the master tree's own compile commands, no new
+warnings.
+
+### 2026-12-01 -- engine-h9-newrenderer.patch: no black patches on models whose vertex normals oppose (the proletarian waists)
+
+Round R8 (black waists on player models):
+- Some player models (proletarian, proletarian_healthy, ins_proletarian, ins_prole_helm; merc less) have triangles
+  whose vertex normals point opposite ways (Bip01 Bacino / Bip01 Dorso3, the waist). Across such a triangle the
+  interpolated normal passes through zero; normalize() gave NaN, the keep factor went NaN and the pixel came out black.
+  The normal now eases to the screen-space face normal (facing the eye) where the interpolated one collapses, and a
+  NaN keep factor is replaced by 1, as a NaN added light already was by 0.

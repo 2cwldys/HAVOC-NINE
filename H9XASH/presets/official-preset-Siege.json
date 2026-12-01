@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "79b2e25d196563f98c7a184c8968f90b31355f24a985492f26ba0a5c9eb870e9",
+      "sha256": "9bcbe1f613837a2d3e8a04b2b96e92d24402ad4324dcfd634e35b9ac2f6b126d",
       "note": "build 1.70"
     },
     {
@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "caff61ca1ccf9eb4b2633a86d031fdaf2356380c74dcb500d33deb24248f4605",
+      "sha256": "e13d5d070426b1a8fc82a5a5aaba0c5bcd721d73c572091d1a4a54b835e41413",
       "note": "build 1.70"
     },
     {

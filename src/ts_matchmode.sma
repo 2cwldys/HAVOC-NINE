@@ -417,7 +417,24 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
  * The custom hands. The game's own models/v_*.mdl are left exactly as they ship, so
  * h9_customhands 0 is TS's own hands; the custom ones are separate copies under
  * models/matchmode/<set>/ that ts_matchmode points the client's viewmodel at while
- * h9_customhands is on. There are eight sets, made by modelling/team-hands.mjs: msr for
+ * h9_customhands is on.
+ *
+ * h9_customhands 1, the generated hands (the default). Every player but a Mech and a droid is sent the
+ * default set (models/matchmode/default/) on every map, and the physics key h9hg (TSM_HG_KEY)
+ * is 1 on him. H9's client (reTS cl_dll/h9_hands.cpp) then fills that set's arms picture, and
+ * v_melee's kicking legs, with the texels of the player model he wears (its skin, gloves, sleeve
+ * fabric, cuffs and legs, found by the shape of its skeleton) and keeps the result in a file
+ * beside the model (models/player/<model>/). No set is picked by side or by proletarian model,
+ * and the proletarian sets are not precached. A Mech (wears_mech) and a droid (a model that
+ * droid_hand_set or, on a roleplay map, rp_note_hands calls for a droid set) keep what the
+ * hand-made sets give them, and h9hg is not 1 on them: the Mech his side's set (the default set
+ * where there are no sides) and the minigun built into his arm for the M60, a droid his droid
+ * set (his side's set where his droid's is missing, and the default set where that is not
+ * precached either). For them the msr and insurgent copies of the Mech's own view models
+ * (mech_hand_file: the minigun, the rocket pod and the kung fu viewmodel) are precached where a
+ * Mech can wear them, and the droid sets where h9_customhands 2 precaches them.
+ *
+ * h9_customhands 2, the hand-made sets. There are eight sets, made by modelling/team-hands.mjs: msr for
  * side 1 (the Middle Sea Republic, a blue cuff), insurgent for side 2 (a green cuff), and
  * default, with no stripe at all, for normal TS play (the match mode off) and for a player
  * on neither side; msrdroid and insdroid, metal arms and (in the kicks) metal legs, worn
@@ -449,6 +466,8 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
 #define TSM_HAND_PROLE      5
 #define TSM_HAND_PROLEHEALTHY 6
 #define TSM_HAND_PROLEFEM   7
+// The physics key that tells H9's client a player's hands are generated (h9_customhands 1, not a Mech and not a droid): "1", or "0".
+#define TSM_HG_KEY          "h9hg"
 // The class perks (TSM_PERK_*) are in include\tsm_api.inc, which mode plugins share.
 
 // The regeneration tick's task id. A server-wide task, so it needs an id that cannot
@@ -777,7 +796,7 @@ new g_cv_reloadout;
 new g_cv_loadout;
 new g_cv_spawnmode;
 new g_cv_officerspawn;             // tsm_officerspawn: waves spawn beside the side's Officer
-new g_cv_customhands;              // h9_customhands: custom first-person hands (1 on: by side in a match, the default set elsewhere; 0 the game's own)
+new g_cv_customhands;              // h9_customhands: custom first-person hands (1 the generated hands, a Mech and a droid keep their sets; 2 the hand-made sets; 0 the game's own)
 new g_cv_solo;
 new g_cv_dbglog, g_cv_logging;
 new g_cv_verbosity;             // tsm_verbosity: 0 keeps every "[MATCH]" chat line off (match_chat)
@@ -844,6 +863,11 @@ new bool:g_was_music;   // the ambient queue was wanted as watch_enabled() last 
 new g_rp_hand[MAXPL];
 new g_rp_droid[MAXPL];
 new Float:g_rp_hand_at[MAXPL];
+// The generated hands (h9_customhands 1): whether the player wears a Mech or a droid, which keep a hand-made set of their own, read
+// again every half second (g_hg_at), and the value of his physics key TSM_HG_KEY last sent (0 none yet, 1 "1", 2 "0").
+new bool:g_hg_own[MAXPL];
+new Float:g_hg_at[MAXPL];
+new g_hg_key[MAXPL];
 
 // Ambient music queue. One track at a time, for each player who has not turned it
 // off. The lengths are the files' own durations, so the next track is armed to start
@@ -4675,7 +4699,11 @@ new const g_hand_sets[TSM_HAND_SETS][] =
 };
 
 /*
- * Precaches the custom hand sets and fills g_hand_swap: msr, insurgent and default on a map that
+ * Precaches the custom hand sets and fills g_hand_swap. h9_customhands 1 (the generated hands): the default set; where
+ * h9_customhands 2 would precache the msr and insurgent sets (a map that plays the match, a roleplay map), their copies of the
+ * Mech's own view models (mech_hand_file); the droid sets under the conditions of 2 below; no proletarian set. h9_customhands 2,
+ * as follows.
+ * Msr, insurgent and default on a map that
  * plays the match mode (g_map_h9), only the default on any other; none when h9_customhands is 0.
  * A roleplay map (tsm_rp_hands 1) gets the msr, insurgent and default sets and the msr droid's, and with
  * tsm_rp_hands_droid 1 the insurgent droid's: the droid models there wear the set of their type. It gets
@@ -4703,10 +4731,13 @@ new const g_hand_sets[TSM_HAND_SETS][] =
  */
 precache_hands()
 {
-	if (!get_pcvar_num(g_cv_customhands))
+	new mode = get_pcvar_num(g_cv_customhands);
+	if (!mode)
 	{
 		return;
 	}
+	// the generated hands: the default set, the msr and insurgent copies of the Mech's own view models, the droid sets
+	new bool:made = (mode != 2);
 
 	new missing[TSM_HAND_SETS], found[TSM_HAND_SETS];
 	new stockpath[64], path[96], base, idx;
@@ -4768,6 +4799,13 @@ precache_hands()
 				continue;
 			}
 
+			// the generated hands: besides the default set the droid sets and a Mech's side sets, for his own view models
+			if (made && set != TSM_HAND_DEFAULT && set != TSM_HAND_MSRDROID && set != TSM_HAND_INSDROID
+				&& ((set != TSM_HAND_MSR && set != TSM_HAND_INSURGENT) || !mech_hand_file(i)))
+			{
+				continue;
+			}
+
 			// a droid set only for a side that can be handed a droid, or where the droids of a roleplay map are; the Mech's view models have no
 			// droid copies
 			if ((set == TSM_HAND_MSRDROID || set == TSM_HAND_INSDROID)
@@ -4813,9 +4851,16 @@ precache_hands()
 		log_amx("[TSM] matchmode hands: %d prole, %d prolehealthy and %d prolefem models missing; those weapons give a proletarian the default hands.",
 			missing[TSM_HAND_PROLE], missing[TSM_HAND_PROLEHEALTHY], missing[TSM_HAND_PROLEFEM]);
 	}
-	tlog("[TSM] matchmode hands: %d msr + %d insurgent + %d default + %d msr droid + %d insurgent droid + %d prole + %d prolehealthy + %d prolefem models precached.",
-		found[TSM_HAND_MSR], found[TSM_HAND_INSURGENT], found[TSM_HAND_DEFAULT], found[TSM_HAND_MSRDROID], found[TSM_HAND_INSDROID],
+	tlog("[TSM] matchmode hands (h9_customhands %d): %d msr + %d insurgent + %d default + %d msr droid + %d insurgent droid + %d prole + %d prolehealthy + %d prolefem models precached.",
+		mode, found[TSM_HAND_MSR], found[TSM_HAND_INSURGENT], found[TSM_HAND_DEFAULT], found[TSM_HAND_MSRDROID], found[TSM_HAND_INSDROID],
 		found[TSM_HAND_PROLE], found[TSM_HAND_PROLEHEALTHY], found[TSM_HAND_PROLEFEM]);
+}
+
+/// Whether g_hand_files[i] is one of the view models a Mech holds: his minigun and rocket pod (h9/v_mech*) and the kung fu
+/// viewmodel. Under h9_customhands 1 only these have the msr and insurgent copies precached.
+bool:mech_hand_file(i)
+{
+	return equal(g_hand_files[i], "h9/v_mech", 9) || equal(g_hand_files[i], "v_melee.mdl");
 }
 
 /*
@@ -5269,11 +5314,13 @@ public plugin_precache()
 	g_cv_logging = register_cvar("tsm_logging", "0");
 
 	/*
-	 * The custom hands are ON by default. The cvar is registered here, not in
+	 * The custom hands are ON by default: 1 the generated hands (every player but a Mech and a droid the default set, drawn by H9's
+	 * client with the texels of his own player model; a Mech his side's set and his minigun, a droid his droid set), 2 the hand-made sets (by
+	 * side, by droid model, by proletarian model), 0 the game's own. The cvar is registered here, not in
 	 * plugin_init, because precache_hands() reads it: a server that sets
 	 * "h9_customhands 0" in its server.cfg precaches no hand models at all, and one that
-	 * switches it off later gets the game's own hands at once; switching it on later
-	 * needs a map change for the models.
+	 * switches it off later gets the game's own hands at once; switching it on later, or
+	 * between 1 and 2, needs a map change for the models.
 	 */
 	g_cv_customhands = register_cvar("h9_customhands", "1");
 
@@ -21980,7 +22027,13 @@ rp_note_hands(id)
 /*
  * The custom hands, written into the clientdata the server is about to send.
  *
- * CD_ViewModel is the model index the client draws in first person. The game DLL
+ * h9_customhands 1, the generated hands: every player but a Mech and a droid gets the default set's copy and the physics key
+ * TSM_HG_KEY "1", which tells H9's client to fill it with the texels of his own player model; whether he wears a Mech or a
+ * droid (wears_own_hands) is read every half second, and the key is sent only when it changes ("0" for them, and with the hands
+ * off). They go on as under 2 below, and a weapon of theirs whose copy of the set they would wear is not precached shows the
+ * default set.
+ *
+ * h9_customhands 2, the hand-made sets. CD_ViewModel is the model index the client draws in first person. The game DLL
  * fills it from the weapon's stock viewmodel; while h9_customhands is on this swaps in
  * a custom copy. In a live match each side has its own: the MSR's hands (a blue cuff)
  * for side 1, the Insurgents' (a green cuff) for side 2. Anywhere else -- normal TS
@@ -21997,7 +22050,21 @@ rp_note_hands(id)
  */
 public fw_updateclientdata_post(id, sendweapons, cd_handle)
 {
-	if (!get_pcvar_num(g_cv_customhands))
+	new mode = get_pcvar_num(g_cv_customhands);
+	new bool:made = false;
+	if (mode != 0 && mode != 2)
+	{
+		new Float:at = get_gametime();
+		if (at >= g_hg_at[id] || at + 1.0 < g_hg_at[id])
+		{
+			g_hg_at[id] = at + 0.5;
+			g_hg_own[id] = wears_own_hands(id);
+		}
+		made = !g_hg_own[id];
+	}
+	hg_key(id, made);
+
+	if (!mode)
 	{
 		return FMRES_IGNORED;
 	}
@@ -22005,6 +22072,16 @@ public fw_updateclientdata_post(id, sendweapons, cd_handle)
 	new idx = get_cd(cd_handle, CD_ViewModel);
 	if (idx <= 0 || idx >= TSM_HAND_INDEX)
 	{
+		return FMRES_IGNORED;
+	}
+
+	if (made)
+	{
+		new mine = g_hand_swap[TSM_HAND_DEFAULT][idx];
+		if (mine > 0 && mine != idx)
+		{
+			set_cd(cd_handle, CD_ViewModel, mine);
+		}
 		return FMRES_IGNORED;
 	}
 
@@ -22060,7 +22137,7 @@ public fw_updateclientdata_post(id, sendweapons, cd_handle)
 	{
 		want = g_hand_swap[set][idx];
 	}
-	if (want <= 0 && set >= TSM_HAND_PROLE)
+	if (want <= 0 && (set >= TSM_HAND_PROLE || mode != 2))
 	{
 		want = g_hand_swap[TSM_HAND_DEFAULT][idx];
 	}
@@ -22070,6 +22147,37 @@ public fw_updateclientdata_post(id, sendweapons, cd_handle)
 	}
 
 	return FMRES_IGNORED;
+}
+
+/// Whether the player wears a model whose hands the hand-made sets give: a Mech, or a droid (the droid set droid_hand_set names on a
+/// map with sides, on a roleplay map any model droid_kind knows).
+bool:wears_own_hands(id)
+{
+	if (wears_mech(id) || droid_hand_set(id) >= 0)
+	{
+		return true;
+	}
+	if (g_map_rp && !get_pcvar_num(g_cv_enabled) && get_pcvar_num(g_cv_rp_hands))
+	{
+		new mdl[48];
+		mdl[0] = 0;
+		get_user_info(id, "model", mdl, charsmax(mdl));
+		return droid_kind(mdl) != 0;
+	}
+	return false;
+}
+
+/// The generated hands' physics key on a player (TSM_HG_KEY): "1" while his hands are generated, "0" otherwise; set only when
+/// it changes, and never on a bot, which has no client to read it.
+hg_key(id, bool:on)
+{
+	new want = on ? 1 : 2;
+	if (g_hg_key[id] == want || is_user_bot(id))
+	{
+		return;
+	}
+	g_hg_key[id] = want;
+	engfunc(EngFunc_SetPhysicsKeyValue, id, TSM_HG_KEY, on ? "1" : "0");
 }
 
 /// 1 while the engine has room for another effect entity: a bullet is made only while more than 64 places are free of its limit,
@@ -30197,6 +30305,9 @@ player_left(id)
 	g_rp_hand[id] = 0;
 	g_rp_droid[id] = 0;
 	g_rp_hand_at[id] = 0.0;
+	g_hg_own[id] = false;
+	g_hg_at[id] = 0.0;
+	g_hg_key[id] = 0;
 	g_locked_out[id] = false;
 	g_spectator[id] = false;
 	remove_task(id + 1000);

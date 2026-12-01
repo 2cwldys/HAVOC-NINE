@@ -1,0 +1,41 @@
+GoldSrc / Half-Life asset toolkit - source & download links
+============================================================
+
+COMPILERS / TOOLS  (sources; prebuilt linux-x86_64 binaries are in ./bin/)
+-------------------------------------------------------------------------
+SDHLT  (map compiler: CSG/BSP/VIS/RAD)
+    https://github.com/seedee/SDHLT
+    Linux build: src/sdhlt/  ->  make   (run `ulimit -s unlimited` first)
+    Produces sdHLCSG sdHLBSP sdHLVIS sdHLRAD.
+
+newbspguy  (BSP viewer/editor; has a headless `screenshot` subcommand)
+    https://github.com/UnrealKaraulov/newbspguy
+    CMake build. After building: cp -r resources/* <build_dir>/  (fonts/shaders).
+    Headless deps: libgl1-mesa-dev libxrandr-dev libxinerama-dev libxcursor-dev
+                   libxi-dev libxext-dev libglu1-mesa-dev libglew-dev libxxf86vm-dev
+
+Xash3D-FWGS  (open-source Half-Life engine reimplementation)
+    https://github.com/FWGS/xash3d-fwgs
+    Prebuilt linux engine (used by run_xash.sh):
+    https://github.com/FWGS/xash3d-fwgs/releases/download/continuous/xash3d-fwgs-linux-amd64.tar.gz
+
+hlsdk-portable  (Half-Life game logic -> hl.so + client.so; OPEN SOURCE)
+    https://github.com/FWGS/hlsdk-portable
+    Build 64-bit DLLs:  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -D64BIT=ON
+                        make -C build         (see scripts/build_gamedll.sh)
+
+HLAM - Half-Life Asset Manager  (model viewer/compiler)
+    https://github.com/SamVanheer/HalfLifeAssetManager
+    Debian/Ubuntu .deb (installs /usr/bin/hlam):
+    https://github.com/SamVanheer/HalfLifeAssetManager/releases
+    (file e.g. halflifeassetmanager_3.0.0_amd64.deb)
+
+NOTES
+-----
+* The prebuilt binaries in ./bin/ were built on Ubuntu 24.04 x86_64.
+* No Valve/Half-Life game data is included or required to run a map in the engine:
+  base assets (palette/conchars) come from scripts/gen_base_assets.py, the network
+  schema from scripts/gen_delta.py, and the HUD sprite list the client DLL insists on
+  (sprites/hud.txt + a sprite sheet) from scripts/gen_hud_sprites.py.
+  Other retail files (player.mdl, weapon models, sounds, other sprites) are optional;
+  without them the engine only prints non-fatal "Could not load ..." warnings.

@@ -20,6 +20,8 @@
 
 #include "StudioModelRenderer.h"
 #include "ts_gunanchor.h"
+#include "h9_body.h" // H9: the first-person body (cl_h9_body)
+#include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 
 Vector g_tsPlayerGunAtt[65][4];
 float g_tsPlayerGunAttTime[65];
@@ -880,7 +882,7 @@ void CStudioModelRenderer::StudioSetupBones()
 	// blend can't engage (GoldSrc's 100fps server cap means the original always latches).
 	// Re-latch client-side when the engine missed it. Presentation only — no wire/behavior
 	// change; the mod-DLL side is decompile-verified byte-equivalent to the original.
-	if (m_pCurrentEntity->player)
+	if (m_pCurrentEntity->player || m_bH9Body)
 	{
 		static int s_lastSeq[64];
 		static bool s_init;
@@ -1188,6 +1190,14 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	alight_t lighting;
 	Vector dir;
 
+	// H9: the first-person body, a copy of the local player's entity without the player flag (h9_body.cpp); what
+	// follows the local player is left out while the body is not drawn for a kick
+	if (H9Body_IsBody(IEngineStudio.GetCurrentEntity()))
+		return StudioDrawBody(flags);
+	if (IEngineStudio.GetCurrentEntity()->curstate.movetype == MOVETYPE_FOLLOW &&
+		H9Body_HidesFollower(IEngineStudio.GetCurrentEntity()->curstate.aiment))
+		return false;
+
 	m_pCurrentEntity = IEngineStudio.GetCurrentEntity();
 	IEngineStudio.GetTimes(&m_nFrameCount, &m_clTime, &m_clOldTime);
 	IEngineStudio.GetViewInfo(m_vRenderOrigin, m_vUp, m_vRight, m_vNormal);
@@ -1287,6 +1297,9 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	{
 		StudioSetupBones();
 	}
+	// H9: the view model's own legs (v_melee's kick) in front of the eyes are a kick (h9_body.cpp)
+	if (m_pCurrentEntity == gEngfuncs.GetViewModel())
+		H9Body_NoteViewModel(m_pStudioHeader, *m_pbonetransform, m_nFrameCount, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
 	StudioSaveBones();
 
 	// TS: attachments computed every draw (see StudioDrawPlayer note).
@@ -1319,7 +1332,20 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
 
+		// H9: while the first-person body shows, or its legs follow a kick, the view model's own kick legs (v_melee's
+		// body) are left out of its draw: the body's legs are the ones seen (h9_body.cpp)
+		const bool h9HideLegs = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Body_HidesViewLegs();
+		if (h9HideLegs)
+			H9Body_HideViewLegs(m_pStudioHeader, true);
+		// H9: the view model's arms (and v_melee's kick legs) in the local player's own model's colours (h9_hands.cpp)
+		const bool h9Hands = m_pCurrentEntity == gEngfuncs.GetViewModel();
+		if (h9Hands)
+			H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
 		StudioRenderModel();
+		if (h9Hands)
+			H9Hands_End(m_pStudioHeader);
+		if (h9HideLegs)
+			H9Body_HideViewLegs(m_pStudioHeader, false);
 
 		// H9 rally mode: the interior's windscreen overlay, drawn again over the view model, added, on the same bones (HL Rally's rally_chrome,
 		// StudioModelRenderer.cpp:2585-2627). Only for the interior the weapon's slot holds in a car.
@@ -1450,6 +1476,9 @@ void CStudioModelRenderer::StudioProcessGait(entity_state_t* pplayer)
 		dt = 0;
 	else if (dt > 1.0)
 		dt = 1;
+	// H9: a player drawn twice in a frame (the first-person body and its shadow pass, a mirror) steps once
+	if (m_pPlayerInfo->renderframe == m_nFrameCount)
+		dt = 0;
 
 	StudioEstimateGait(pplayer);
 
@@ -1590,6 +1619,16 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	IEngineStudio.StudioSetHeader(m_pStudioHeader);
 	IEngineStudio.SetRenderModel(m_pRenderModel);
 
+	// H9 first-person body: the gait is worked out from the predicted origin, the model is drawn pushed back from the
+	// eyes (cl_h9_body_back), facing the view's yaw (so a kick goes out in front of the eyes) and looking level (so
+	// looking down neither tilts it nor bends its spine under the eyes)
+	if (m_bH9Body)
+	{
+		VectorCopy(H9Body_Origin(), m_pCurrentEntity->origin);
+		m_pCurrentEntity->angles[PITCH] = 0;
+		m_pCurrentEntity->angles[YAW] = H9Body_Yaw();
+	}
+
 	if (0 != pplayer->gaitsequence)
 	{
 		Vector orig_angles;
@@ -1602,6 +1641,8 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		m_pPlayerInfo->gaitsequence = pplayer->gaitsequence;
 		m_pPlayerInfo = NULL;
 
+		if (m_bH9Body)
+			H9Body_PushBack(m_pCurrentEntity->origin);
 		StudioSetUpTransform(false);
 		VectorCopy(orig_angles, m_pCurrentEntity->angles);
 	}
@@ -1619,6 +1660,14 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		m_pPlayerInfo = IEngineStudio.PlayerInfo(m_nPlayerIndex);
 		m_pPlayerInfo->gaitsequence = 0;
 
+		if (m_bH9Body)
+		{
+			// a kick or a stunt plays the legs from the sequence: the gait waits where he stands and faces, so it takes
+			// up again from there with no jump
+			VectorCopy(m_pCurrentEntity->origin, m_pPlayerInfo->prevgaitorigin);
+			m_pPlayerInfo->gaityaw = m_pCurrentEntity->angles[YAW];
+			H9Body_PushBack(m_pCurrentEntity->origin);
+		}
 		StudioSetUpTransform(false);
 	}
 
@@ -1626,7 +1675,12 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	{
 		// see if the bounding box lets us trivially reject, also sets
 		if (0 == IEngineStudio.StudioCheckBBox())
+		{
+			// H9: the body out of view has still stepped the gait this frame; the self-shadow pass does not again
+			if (m_bH9Body)
+				IEngineStudio.PlayerInfo(m_nPlayerIndex)->renderframe = m_nFrameCount;
 			return false;
+		}
 
 		(*m_pModelsDrawn)++;
 		(*m_pStudioModelCount)++; // render data cache cookie
@@ -1637,6 +1691,15 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 	m_pPlayerInfo = IEngineStudio.PlayerInfo(m_nPlayerIndex);
 	StudioSetupBones();
+	// H9 first-person body: through a kick the hips and legs are posed from the view model's kick legs; the head, the
+	// neck, the arms, the spine over the cut and, while a sequence plays the legs, whatever comes near the eye fold
+	// away, found by the skeleton's shape (h9_body.cpp, cl_h9_body_cut)
+	if (m_bH9Body)
+	{
+		const bool h9Follow = H9Body_Retarget(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
+		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, pplayer->gaitsequence == 0 && !h9Follow,
+			h9Follow);
+	}
 	StudioSaveBones();
 	m_pPlayerInfo->renderframe = m_nFrameCount;
 
@@ -1647,7 +1710,8 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	// belongs to the engine (xash resets/owns it — writing it did NOT survive to event time:
 	// the pelvis bug); the muzzle flare / brass / magazines / laser read the cache instead.
 	StudioCalcAttachments();
-	if (m_pCurrentEntity->index > 0 && m_pCurrentEntity->index <= 64)
+	// (the first-person body's attachments stay its own: the gun anchors are the view model's in first person)
+	if (!m_bH9Body && m_pCurrentEntity->index > 0 && m_pCurrentEntity->index <= 64)
 	{
 		for (int a = 0; a < 4; a++)
 			g_tsPlayerGunAtt[m_pCurrentEntity->index][a] = m_pCurrentEntity->attachment[a];
@@ -1703,7 +1767,8 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		StudioRenderModel();
 		m_pPlayerInfo = NULL;
 
-		if (0 != pplayer->weaponmodel)
+		// (the first-person body holds no weapon model: the view model is the gun, the arms are folded away)
+		if (0 != pplayer->weaponmodel && !m_bH9Body)
 		{
 			cl_entity_t saveent = *m_pCurrentEntity;
 
@@ -1726,6 +1791,50 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	}
 
 	return true;
+}
+
+/*
+====================
+StudioDrawBody
+
+H9: the local player's first-person body (h9_body.cpp). The engine hands its copy of his entity to StudioDrawModel
+(the player flag is cleared on it so that the engine draws it in first person); it is drawn here as the player he is,
+with his player state, by StudioDrawPlayer: the same sequences, gait and blends third person shows. Through a kick
+(H9Body_KickFrame) its legs follow the view model's kick legs, or with none to follow it is set up without being
+drawn, so its gait keeps stepping. No studio events (the view model has his first-person ones). What the draw latched for the sequence blend (its
+start, the previous sequence and frame) is given back to his entity, as drawing him in third person would have
+written it there.
+====================
+*/
+bool CStudioModelRenderer::StudioDrawBody(int flags)
+{
+	cl_entity_t* body = IEngineStudio.GetCurrentEntity();
+	if (body->index < 1 || body->index > gEngfuncs.GetMaxClients())
+		return false;
+
+	entity_state_t* pplayer = IEngineStudio.GetPlayerState(body->index - 1);
+	if (pplayer == NULL)
+		return false;
+
+	int framecount;
+	double now, before;
+	IEngineStudio.GetTimes(&framecount, &now, &before);
+	model_t* model = IEngineStudio.SetupPlayerModel(body->index - 1);
+	const void* header = model != NULL ? IEngineStudio.Mod_Extradata(model) : NULL;
+	const bool kick = H9Body_KickFrame(framecount, header, body->curstate.sequence, pplayer->gaitsequence);
+
+	m_bH9Body = true;
+	const bool drawn = StudioDrawPlayer(flags & ~(STUDIO_EVENTS | (kick ? STUDIO_RENDER : 0)), pplayer);
+	m_bH9Body = false;
+
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (local != NULL && local->index == body->index)
+	{
+		local->latched.prevsequence = body->latched.prevsequence;
+		local->latched.sequencetime = body->latched.sequencetime;
+		local->latched.prevframe = body->latched.prevframe;
+	}
+	return !kick && drawn;
 }
 
 /*
@@ -2000,7 +2109,8 @@ void CStudioModelRenderer::StudioRenderFinal_Hardware()
 
 			IEngineStudio.GL_SetRenderMode(rendermode);
 			IEngineStudio.StudioDrawPoints();
-			IEngineStudio.GL_StudioDrawShadow();
+			if (!m_bH9Body) // the first-person body casts no shadow of its own (r_shadows)
+				IEngineStudio.GL_StudioDrawShadow();
 		}
 	}
 

@@ -11,9 +11,9 @@ client it was applied to.
 
 Deployed file : client.dll
 Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
-                (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45; and the build of 2026-11-30, target client alone: the siege banner's line colours, item 46)
-Size          : 1390592 bytes
-SHA256        : 5548B1B8035C80DC952E5D9E28ED5746F7AD4C85128661542740408D28B6D900
+                (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45; and the build of 2026-11-30, target client alone: the siege banner's line colours, item 46; and the build of 2026-11-30 at night, target client alone: rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire, item 47; and the builds of 2026-12-01, target client alone: your own legs and lower body in first person (cl_h9_body), and the first-person hands, sleeves and kick legs baked from each player model's own texture on a worker thread, item 48)
+Size          : 1562112 bytes
+SHA256        : 0594C7DBE9CC3C8423CE0295A97F016A7C479E6D374667FD99C59E2E66A15B8B
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -798,6 +798,36 @@ What the source build contains, beyond the stock client
     text, so it shows the same banner with every line in the first colour. Apollo RP's ARP_SiegeAlarm sends it (include\h9_vgui_lines.inc,
     docs\H9_VGUI.txt 4b, docs\ARP_SIEGE.txt). The client.dll this replaced is kept as client.dll.bak_presiege in reTS\binaries\ts\cl_dlls\.
 
+47. Rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire (2026-11-30)
+
+    h9_watersounds.cpp/.h, hooked in ev_ts.cpp (EV_TSBulletHit, TS_FireCore), ts_particles.cpp (TSP_Explosion),
+    cdll_int.cpp (HUD_Frame) and hud.cpp (the cvars). Client side only: every shot the client sees, the local player's
+    and everyone else's, through the fire events it already handles.
+    cl_h9_watersounds 1: a round whose path crosses into water splashes there (player/pl_slosh1..4, pitched up,
+      volume 0.45..0.55); a grenade's blast in water or within 96 units above it gives a big splash
+      (player/pl_wade1..4 pitched down) and a muffled boom (h9/water/boom_under.wav) at the surface; with the view
+      under water, a round of someone else's that passes within 48 units whizzes dull and muffled
+      (h9/water/whizz_under1..3.wav) on its path. The engine's own under-water DSP is left as it is and applies to
+      these too. 0: nothing of this plays.
+    cl_h9_nearmiss 1: a round of someone else's that passes within 64 units in the air whizzes on its path where it
+      passes closest (TS's weapons/whizz1..5.wav at pitch 125..140, panned), in place of TS's own whizz (which plays
+      the same files at the listener, within 75 units): never both. 0: TS's own whizz as before.
+    cl_h9_muzzlecrack 1, cl_h9_muzzlecrack_dist 768: a shot aimed within 20 degrees of the listener from closer than
+      the distance cracks at the shooter (h9/crack/crack1..3.wav), at volume 0.5 x (1 - distance / the distance)^2:
+      nothing at the distance. The crack's files peak at -8 dBFS (loudest 50 ms -27..-29 dBFS); the guns' fire
+      sounds peak at 0 dBFS (loudest 50 ms -0.9..-1.5 dBFS), so even at its loudest the crack is under a fifth of
+      the gun's amplitude. The guns' sounds are not changed.
+    cl_h9_watertrails 1: the part of a round's path under water gets the engine's bubble trail (R_BubbleTrail,
+      sprites/bubble.spr, as HL's UTIL_BubbleTrail): a bubble every 16 units, at most 24 a round and 160 a second,
+      rising to the surface; a grenade the client sees moving under water leaves one every 0.1 s. The game's server
+      already sends its own bubble trail (TE_BUBBLETRAIL, UTIL_BubbleTrail in TS_FireBullets) for a shot that starts
+      or ends in water by its own test, along the whole path from the gun: with both on, bubbles of both show.
+    Rate limits: a shooter's splashes every 0.09 s at most and 14 a second in all; the whizzes every 0.1 s; a shooter's
+    crack every 0.06 s (an akimbo pair's two barrels make one). Each sound and trail prints a developer line
+    "H9SND <splash|blast_splash|whizz_under|nearmiss|crack|trail> ...".
+    The new sounds are H9's own, made by tools/gensounds.py from noise and sines (no source material); they ship in
+    ts\sound\h9\water\ and ts\sound\h9\crack\.
+
 Building and deploying
 ----------------------
 
@@ -1004,3 +1034,211 @@ Built from source rather than applied as a binary patch, so this entry's hash be
 the Patched line earlier in this file.
 
 client.dll MD5 : a8fdbfbbc69347deeae451f3725ad5b4
+
+Your own legs and lower body in first person, cl_h9_body (2026-12-01)
+-------------------------------------------------------------
+
+Looking down in first person shows the player's own model from the belly down: legs, hips and belly. The head, the
+neck and both arms are folded away (the view model already shows the hands and the gun). It is drawn by the same
+StudioDrawPlayer that draws every player, with his player state, so it plays exactly what third person shows: the
+sequence and gait the server sends, walking and running stepping with the predicted movement, every kick (circkick,
+sidekick, backkick, airkick, airkick2, duckkick), dives, rolls and stunts as the body's own.
+
+Shown only while the server's custom hands are on (h9_customhands in ts_matchmode: the view model the client gets lies
+under models/matchmode/) and cl_h9_body is 1. While it shows, the view model's own kicking body and legs (v_melee's,
+in TS's copy and in every custom hand set) are folded away, so the legs seen are the player model's alone and never
+two sets. With h9_customhands 0 on the server, or cl_h9_body 0, first person is TS's own, v_melee's kick legs
+included. Not shown when dead, spectating, in third person, from a camera, at intermission or in a rally car.
+
+Cvars (archived, client): cl_h9_body 1 (0 = TS's own first person); cl_h9_body_back 16, how far behind the eyes
+along the view's yaw the body stands (0 to 64), so that looking straight down shows the feet and not the inside of
+the chest.
+
+How: HUD_CreateEntities adds a copy of the local player's entity (CL_CreateVisibleEntity) with his index and the
+player flag cleared, which the engine keeps in first person; StudioDrawModel hands it to StudioDrawPlayer. The gait
+is worked out from the predicted origin and advances once a frame however often the player is drawn (the body, the
+renderer's self-shadow pass, a mirror). Head, neck and arms are found by the skeleton's shape, never by bone names
+(English "Bip01 Head" or Italian "Bip01 Testa"): the highest bone with three or more children, two of them limbs (the
+neck: head and two clavicles), and everything under it; every shipped player model resolves to its neck. The view
+model's legs likewise: a bone whose two children run down single chains ending 24 units or more below it. The body
+holds no p_ weapon model, fires no studio events, casts no r_shadows shadow and writes none of the gun anchors. The
+renderer side (no shadow casting, nothing in the mirror) is in engine-h9-newrenderer.patch.
+
+Source: reTS cl_dll/h9_body.cpp and h9_body.h (new), StudioModelRenderer.cpp/.h, entity.cpp, view.cpp, hud.cpp,
+CMakeLists.txt. Built from source, so this entry's hash supersedes the Patched lines earlier in this file.
+
+client.dll MD5 : 7c9b78cc73222b1f984dfb9149b8b58c
+
+First-person body, round 2: the body's own legs kick, from the lower chest down (2026-12-01)
+-------------------------------------------------------------
+
+The first-person body (cl_h9_body) now plays all of TS's own sequences, untouched: the gait while standing, walking,
+running, crouching, strafing and backpedalling, and every kick (circkick, sidekick, backkick, airkick, airkick2,
+duckkick), dive, roll and stunt, as third person shows them. The view model's arms, hands, gun and punches draw as
+before. Its own kick legs (v_melee's body) are left out of its draw while the body shows: the mesh every vertex of
+which hangs on the view model's leg bones (found by the skeleton's shape: a bone whose two children run down single
+chains ending 24 units or more below it) is drawn with an empty triangle list, so nothing of it draws. Before, its
+bones were folded to a point beside the eye, which left the few stray outlines seen in kicks.
+
+The body faces the view's yaw and is posed looking level. A kick goes out in front of the eyes, the way the view
+model's kick did. Before, the body was tilted by the aim pitch during kicks and stunts (up to 30 degrees looking down)
+and turned to the lagging server yaw. Together with the kick's own arc, which passes through where the eye is,
+that made the leg fly across the screen. Any part of the body that comes within 10 units of the eye is folded away
+for that frame. After a kick or stunt the gait takes up again where the player stands and faces, with no jump.
+
+The spine is cut cl_h9_body_cut (new, archived, default 14) units under the eyes, per frame: every spine bone standing
+above that line, with everything above it, folds onto its joint, so the neck, the shoulders and the upper chest never
+come under the eyes. Standing, the lower chest and belly show; running, the belly. A folded bone stays folded until
+it is 2.5 units under the line, so the cut does not flicker with the stride. Looking down past 45 degrees the body
+stands up to 6 units further back than cl_h9_body_back (22 looking straight down), so the top of what is kept stays
+out of the view's lower edge.
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp. Built from source, so this entry's hash
+supersedes the earlier ones.
+
+client.dll MD5 : 9ebaac469eaf5499c0422d27a17840ee
+
+First-person body, round 3: every kick is TS's own first-person kick (2026-12-01)
+-------------------------------------------------------------
+
+A kick of any kind is now drawn exactly as stock TS draws it in first person. For the whole kick the first-person
+body (cl_h9_body) is not drawn, and the view model's own kick legs (v_melee's) draw untouched; with a gun out TS draws
+no legs, and neither does this. The rest of the time the body shows as before (standing, walking, running, crouching,
+dives, rolls, slides, wheels, wall jumps, jumps) and v_melee's legs stay out of its draw, so there is never a second
+pair of legs.
+
+Why the kicks were not seen: the body's own third-person kick has the leg in front of the eyes for only 3 to 13 of its
+31 frames (backkick never), so it read as "a brief look". Round 2's fold of anything within 10 units of the eye then
+removed the kicking calf and foot in exactly those frames.
+
+A kick is told by state, never by a sequence's name; it starts at the first of:
+- the local player's own close-combat event with a kick move (TS's move 2 or 3, EV_TSCloseCombat, at the press);
+- the view model's leg bones coming in front of the eyes;
+- the body's legs played by its sequence (gait cleared) with a sequence whose shape is a kick (a foot a leg's length
+  out from the hips and as far over the other foot). This catches the jump kick a player with a gun out lands.
+It lasts while any of them holds (the kick event as long as the gait it clears stays cleared, at most 1.5 s), plus
+three frames. Models following the player are hidden with the body. The fold near the eye now applies only while a
+sequence drives the legs (dives, rolls, jumps).
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp, ev_ts.cpp. Built from source, so this entry's
+hash supersedes the earlier ones.
+
+client.dll MD5 : 852e41af6c45c99f8f0415a844a5951a
+
+48. The first-person hands, sleeves and kick legs baked from each player model's own texture (2026-12-01)
+
+    h9_hands.cpp/.h (the engine side), h9_handsgen.cpp/.h (the rules, no engine), hooked in StudioModelRenderer.cpp
+    (StudioDrawModel: around the view model's StudioRenderModel) and Exports.h (HUD_GetRenderInterface, Xash3D's render
+    interface, found by name; only its texture calls are used and no render callbacks are given).
+    With h9_customhands 1 (ts_matchmode, the server's) every player but a Mech and a droid is sent the default set's view
+    models (models/matchmode/default/) and the physics key h9hg "1". While both hold, the view model is drawn with its arms
+    picture, and v_melee its kicking body picture, filled with the texels of the local player's own player model.
+    Correspondence by shape, in each model's own normalised frame, never by bone or texture names:
+      Player model: h9_body's neck; its limbs are the arms (of three or more, the one reaching highest is the head); on an
+      arm's main path the two longest consecutive bones are the upper arm and the forearm, the bone after them the hand
+      (everything under it); the bone the spine stands on is the pelvis and its other children's subtrees the legs. The surface
+      is every texel of every triangle all of whose vertices hang on the hand, on the forearm, or on a leg, with its position in
+      the rest pose and its colour (additive textures and a masked texture's transparent index give none).
+      View model: a hand is a bone with two or more finger chains under a single-child bone and not under another hand; the
+      single-child bone over it is the forearm; the legs are h9_body's view-model legs; the arms picture is the texture on
+      arms, the body picture the one on the legs. A texel of an arm triangle is hand past the wrist and forearm before it; a
+      texel of a body triangle is pants or boots by its nearest vertex's bone (the body over the hips stays as it is).
+      Frames: a hand's origin is the wrist, its axes the hand's direction, the thin direction of its vertices (the back of the
+      hand facing away from the body on a player model, toward the eye on a view model) and the rest, each divided by the
+      hand's extent along it; a forearm's the elbow, its length and its radius; legs' the hips, the vertical, the way the feet
+      point and across, divided by the legs' length. A view model's two hands take the player's hands by side of the midline.
+
+      The player's surface is first averaged in cells, so a lookup smooths over a patch of the surface: a texel takes the
+      Gaussian-weighted mean of the nearest 24 cells in its part's frame (the forearm's axis shrunk by 3 and the legs' by 2, so the
+      smoothing reaches that much further along the part: no stretch streaks; the hand's thin direction shrunk so the back and the
+      palm of a two-tone glove blend). The hand's cells are the texels past the wrist, the forearm's those before it, mixed over
+      a band at the wrist. The view picture's own shading (its brightness with the thin dark lines of its glove taken out,
+      divided by its mean, held to 0.6..1.15, at 0.6 strength) is multiplied back on the hands and forearms. The texels no
+      triangle covers take the final colour of the nearest covered one (no rim in the filtering and the mipmaps).
+
+    client.dll MD5 : 2f9ff3da449076252effb45d2621e849
+
+First-person body, round 4: the kick is v_melee's, on the player's own legs (2026-12-01)
+-------------------------------------------------------------
+
+A kick with v_melee as the view model now shows the player model's own legs, with their own mesh and texture,
+moving as v_melee's first-person kick moves. Round 3 hid the body and drew v_melee's kick legs, which wear v_melee's
+picture and not the player model's.
+
+For the whole kick (the kick state of round 3: the local kick event, v_melee's legs in front of the eyes, or a kicking
+sequence) the body's hips and legs are posed from v_melee's legs as of the view model's last draw, kept in the view's
+space (forward, left, up from the eyes) and put back on the current view, so they stay with the camera as the view
+model does:
+- the hips go where v_melee's hips are, turned as they are (its hip axis, the direction up to its body bone);
+- each leg reaches for v_melee's foot with the player model's own bone lengths: the hip joint on the player's hips,
+  the knee on the side v_melee's knee is, the reach scaled by the ratio of the two legs' lengths so a leg v_melee holds
+  straight is straight on the player;
+- each bone's rotation is made from where it points and which way the knee bends, taken against the same frame in the
+  player's rest pose, so the bone keeps its own twist; the foot keeps v_melee's ankle (how it has turned from its idle
+  pose against the calf);
+- the bones under the hips that are not a leg (the belly, the toes) follow them with their own local transforms.
+The pose is blended in and out over three frames. The view model's own leg mesh is left out of its draw while the body
+shows, so only the player's legs are seen. The spine is cut 22 units under the eyes during a kick (the hips are under
+them).
+
+It is found by the skeleton's shape, no names: v_melee's legs are the fork whose two chains hang three bones down, the
+left one told from the right in its idle pose; the player's are the two chains of three bones under the bone the spine
+stands on, the left one the larger y of the rest pose. All 148 player models have them (chains of 3, 4 and 6 bones,
+Italian and English bones alike). A model whose legs are not within half to twice v_melee's length is left as it was.
+With a gun out (a view model without legs) a kick still hides the body, as in round 3. Outside kicks nothing changes.
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h (the solver, plain arithmetic), StudioModelRenderer.cpp;
+the solver's test is cl_dll/tests/body_retarget_test.cpp. Built from source, so this entry's hash supersedes the
+earlier ones.
+
+client.dll MD5 : c16c1f58eb68958ada885cf2fc035d8c
+
+Item 48, the bake off the drawing thread (2026-12-01):
+    The bake runs on a worker thread (h9_handsbake.cpp): the model files are read through the C runtime, the player model analysed
+    once and shared by its weapons' bakes (the last four kept), the pictures baked and saved there; the drawing thread only asks,
+    and makes the GL texture of a finished picture, one a frame, with the previous model's picture (or the default set's) drawn
+    until it lands. Order: the held weapon, v_melee, any other weapon at its first draw; a change of player model calls off the
+    work in flight. A model change costs the drawing thread about 2 ms in all, where it was 0.4 s to 2.5 s.
+    CMakeLists.txt links Threads::Threads to client.
+
+First-person body, round 5: the kick legs' twist and sides (2026-12-01)
+-------------------------------------------------------------
+
+Fix to round 4's retarget of the player's legs onto v_melee's kick.
+
+The player models' bind pose (each bone's default value) is turned a quarter from the way the models animate: in the
+bind pose the two thighs stand apart along x and the body faces -y; in every animation the body faces x and the thighs
+stand apart along y. Round 4 built each leg bone's rotation against a bind-pose frame that took the knee's hinge along
+y, so every thigh, calf and foot came out turned a quarter about its own axis: knees and feet to the side. The joint
+positions were right, so a drawing of the joints did not show it; the mesh did. The hinge is now the bind pose's own
+left axis (left thigh minus right thigh).
+
+Which leg is the left one was also decided in the bind pose, where the two thighs stand level in y, so on a model it
+came out by float rounding and could pair the player's right leg with v_melee's left. It is now told in the animated
+stance (the first sequence's first frame, a standing pose on all 148 player models): the left leg is the one at the
+larger y, as v_melee's left leg is in its idle pose.
+
+Checked and unchanged: the view's axes (forward, left = minus right, up; right-handed, no mirroring: the engine's
+cl_righthand flip is not used by this client), the view model's own side, the knee side.
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h, tests/body_retarget_test.cpp. Built from source, so
+this entry's hash supersedes the earlier ones.
+
+First-person body, round 7: the crouch kick sweeps (2026-12-01)
+-------------------------------------------------------------
+
+Round 5's kick, unchanged in every respect (the hips' place under the eyes, the push back, the cut, standing kicks,
+walking and running), with one addition: TS's crouch kick, the kick whose close-combat event carries view animation
+6 (CTSGun::CCombatAttack, branch B1: the only move that sends 6), sweeps. The legs are not reached for v_melee's
+feet then: they keep the pose of the body's own duckkick, as the server plays it, against the pelvis, and the pelvis
+is put where round 5 puts it (where v_melee's kick has its hips, turned as they are). So the hips are at the same place
+on screen as in a standing kick and the legs sweep low in front. v_melee's leg mesh stays out of the draw as before.
+
+Nothing about the view height, the body's origin or the near-eye handling is changed, and view.cpp is not touched: the
+crouch kick is told by the event's view animation index, which the client already gets for its own kick.
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h, ev_ts.cpp (the call passes the index), and the solver's
+test, tests/body_retarget_test.cpp. Built from source, so this entry's hash supersedes the earlier ones.
+
+The build in this folder (main's siege notice lines, item 46, merged with the first-person body and the baked hands, item 48):
+client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1

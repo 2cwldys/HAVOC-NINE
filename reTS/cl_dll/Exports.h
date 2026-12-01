@@ -25,6 +25,9 @@ extern "C"
 	void DLLEXPORT HUD_DirectorMessage( int iSize, void *pbuf ); // xash by-name alias -> HUD_DirectorEvent
 	void DLLEXPORT HUD_ChatInputPosition( int *x, int *y );
 
+	// From h9_hands (Xash3D's render interface: the texture calls of the generated hands)
+	int DLLEXPORT HUD_GetRenderInterface( int version, struct render_api_s *renderfuncs, struct render_interface_s *callback );
+
 	// From demo
 	void DLLEXPORT Demo_ReadBuffer( int size, unsigned char *buffer );
 

@@ -93,9 +93,9 @@ index f4cb680..d8a01dc 100644
 +the game has one; when it leaves the position as it was (GoldSrc clients have none,
 +and the HL SDK's own moves it only while spectating) the line goes under the chat
 +lines the game drew this frame, at their left edge, or with none on screen where
-+the HL SDK's chat area ends, just above the HUD. Either way the line is raised by
-+h9_chatraise pixels: TS's team box and health box stand in the lower left and the line
-+clipped into them
++the HL SDK's chat area ends, just above the HUD, raised there by h9_chatraise pixels:
++TS's team box and health box stand in the lower left and the line clipped into them.
++Under the chat lines it is not raised, or it would cover the last of them
 +================
 +*/
 +static void Con_ChatInputPosition( int *x, int *y )
@@ -112,9 +112,9 @@ index f4cb680..d8a01dc 100644
 +	{
 +		*x = 10;
 +		*y = refState.height - 60 - Con_GetFont( con_fontsize.value )->charHeight;
++		*y -= (int)Q_max( 0.0f, h9_chatraise.value );
 +	}
 +
-+	*y -= (int)Q_max( 0.0f, h9_chatraise.value );
 +	if( *y < 0 )
 +		*y = 0;
 +}

@@ -1619,8 +1619,11 @@ static void TSP_BlastLight(const Vector& at)
 // 70 out, 25..30 fps) and gun_smoke_add.spr puffs (scale x 48, size mag x 0.7, 54 out, 2..10 fps),
 // both raised by half their size, barely falling (0.01), bright 0.3, growing at 0.1, drag 3.3; the
 // light 32 units up; one scintille_metal.spr flash of size mag x 2 growing at 2 and fading at 0.05.
+void H9Snd_Explosion(const float* origin); // H9 (h9_watersounds.cpp): in or near water, a big splash and a muffled boom
+
 void TSP_Explosion(const Vector& origin, int mag)
 {
+	H9Snd_Explosion(origin);
 	static const char* const s_boom[5] = {"explo/explode.wav", "explo/explode1.wav", "explo/explode2.wav",
 		"explo/explode3.wav", "explo/explode4.wav"};
 	const int k = gEngfuncs.pfnRandomLong(0, 4);

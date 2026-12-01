@@ -1,0 +1,370 @@
+/*
+h9_hands.cpp -- H9: the generated first-person hands, sleeves and kick legs, baked from each player model's own texture
+
+h9_customhands 1 (ts_matchmode, the server's): every player but a Mech and a droid is sent the default set's view models
+(models/matchmode/default/), and the physics key h9hg is 1 on him. While both hold, the client draws the view model with its
+arms picture filled with the texels of the local player's own player model: its skin, gloves, sleeve fabric and cuffs on the
+hands and forearms, and on v_melee's kicking legs the texels of its legs and feet. No list of weapons: every view model's arms
+picture, and the body picture of any with kicking legs, is found by the bones its triangles hang on, and the player model's
+hands, forearms and legs by its skeleton's shape (h9_handsgen.cpp has the rules). A Mech and a droid keep the set the server
+sends them (h9hg is not 1 on them).
+
+NOTHING OF THE BAKE RUNS ON THE DRAWING THREAD. h9_handsbake.cpp has a worker thread that reads the model files, analyses the
+player model, bakes the pictures and keeps them in files; this file only asks it (a mutex held for a moment) and takes the
+finished pictures back, one a frame, to make the textures (the engine's GL calls are the main thread's). Until a view model's
+picture for the current player model has landed it is drawn with what it had: the picture of the player model before, or the
+default set's own. A new player model calls off the work in flight for the one before; the held weapon is baked first, v_melee
+(the kicks) next, any other weapon when it is first drawn.
+
+THE FILES (made by the worker; the folder, the names and when they are made again are in h9_handsbake.cpp): the baked picture of
+a view model for a player model, in the player model's own folder, models/player/<model>/<model>_h9hands_<view>_<w>x<h>_... .
+
+THE TEXTURE. The engine's render interface (HUD_GetRenderInterface, Xash3D's) makes the baked picture a texture of its own,
+once for each view model and player model; for the view model's draw its texture slot points at it, and right after at the
+model's own texture again. Without the render interface, or without a worker thread, nothing changes.
+*/
+
+#include "hud.h"
+#include "cl_util.h"
+#include "com_model.h"
+#include "studio.h"
+#include "cl_entity.h"
+#include "Exports.h"
+
+#include "h9_hands.h"
+#include "h9_handsgen.h"
+#include "h9_handsbake.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <string>
+#include <vector>
+
+// Xash3D's render interface (render_api.h, CL_RENDER_INTERFACE_VERSION 37): the table the engine hands the client, in its
+// order. Only the texture calls are used.
+struct render_api_s
+{
+	void* RenderGetParm;
+	void* GetDetailScaleForTexture;
+	void* GetExtraParmsForTexture;
+	void* GetLightStyle;
+	void* GetDynamicLight;
+	void* GetEntityLight;
+	void* LightToTexGamma;
+	void* GetFrameTime;
+	void* R_SetCurrentEntity;
+	void* R_SetCurrentModel;
+	void* R_FatPVS;
+	void* R_StoreEfrags;
+	int (*GL_FindTexture)(const char* name);
+	const char* (*GL_TextureName)(unsigned int texnum);
+	void* GL_TextureData;
+	void* GL_LoadTexture;
+	int (*GL_CreateTexture)(const char* name, int width, int height, const void* buffer, int flags);
+	void* GL_LoadTextureArray;
+	void* GL_CreateTextureArray;
+	void (*GL_FreeTexture)(unsigned int texnum);
+	// the rest of the table (decals, video, GL state, files, memory) is not used
+};
+struct render_interface_s;
+
+static const int kRenderInterfaceVersion = 37;
+static const int TF_NOMIPMAP = 1 << 12;
+static const int TF_HAS_ALPHA = 1 << 16;
+
+static render_api_s* s_api = nullptr;
+
+extern "C" int DLLEXPORT HUD_GetRenderInterface(int version, struct render_api_s* renderfuncs, struct render_interface_s* callback)
+{
+	(void)callback; // no render callbacks: the engine renders as before
+	if (version != kRenderInterfaceVersion || renderfuncs == nullptr)
+		return 0;
+	s_api = renderfuncs;
+	return 1;
+}
+
+namespace
+{
+const char kKey[] = "h9hg"; // the physics key ts_matchmode sets to 1 while this player's hands are generated
+
+// a view model: what the worker found in it, the texture of each picture on the screen now, and for which player model it
+// was asked
+struct ViewEntry
+{
+	std::string name;
+	bool infoAsked, infoReady;
+	h9hg::ViewInfo info;
+	int tex[2];                // the texture drawn now (the current player model's, or the one before's), 0 none
+	std::string texName[2];
+	std::string asked[2];      // the player model its picture was asked for
+	std::string failedFor[2];  // and the one it could not be made for
+	ViewEntry() : infoAsked(false), infoReady(false)
+	{
+		memset(&info, 0, sizeof(info));
+		tex[0] = tex[1] = 0;
+	}
+};
+
+std::vector<ViewEntry> s_views;
+std::string s_player;   // the player model the bakes are for
+std::string s_meleeFor; // the player model v_melee was queued for
+bool s_started = false;
+
+struct Swap
+{
+	int slot;
+	int index;
+};
+Swap s_swap[2];
+int s_swaps = 0;
+
+h9hg::Baker& Bk()
+{
+	static h9hg::Baker baker;
+	if (!s_started)
+	{
+		s_started = true;
+		const std::string game = gEngfuncs.pfnGetGameDirectory();
+		std::vector<std::string> roots;
+		roots.push_back(game);
+		roots.push_back(game + "_downloads");
+		roots.push_back(game + "_addon");
+		roots.push_back(game + "_hd");
+		baker.SetRoots(roots);
+	}
+	return baker;
+}
+
+bool StartsWith(const char* s, const char* prefix)
+{
+	for (; *prefix != '\0'; s++, prefix++)
+	{
+		char a = *s;
+		if (a == '\\')
+			a = '/';
+		if (a >= 'A' && a <= 'Z')
+			a = (char)(a - 'A' + 'a');
+		if (a != *prefix)
+			return false;
+	}
+	return true;
+}
+
+// the local player's model name: the userinfo model the renderer draws him with (in a game of one, the entity's own model
+// when it lies under models/player/)
+std::string LocalModel()
+{
+	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+	if (local == nullptr)
+		return std::string();
+	if (gEngfuncs.GetMaxClients() <= 1 && local->model != nullptr && StartsWith(local->model->name, "models/player/"))
+	{
+		const char* at = local->model->name + strlen("models/player/");
+		const char* end = strchr(at, '/');
+		if (end != nullptr && end > at)
+			return std::string(at, end - at);
+	}
+	hud_player_info_t info;
+	memset(&info, 0, sizeof(info));
+	gEngfuncs.pfnGetPlayerInfo(local->index, &info);
+	if (info.model == nullptr || info.model[0] == '\0' || strchr(info.model, '/') != nullptr || strchr(info.model, '\\') != nullptr ||
+		strstr(info.model, "..") != nullptr)
+		return std::string();
+	return std::string(info.model);
+}
+
+ViewEntry* FindView(const std::string& name)
+{
+	for (ViewEntry& v : s_views)
+		if (v.name == name)
+			return &v;
+	s_views.push_back(ViewEntry());
+	s_views.back().name = name;
+	return &s_views.back();
+}
+
+// the kung fu viewmodel beside a view model: in the same set's folder (models/matchmode/<set>/v_melee.mdl), "" when it is not one
+std::string MeleeOf(const char* viewName)
+{
+	const std::string name = viewName;
+	const std::string root = "models/matchmode/";
+	if (name.compare(0, root.size(), root) != 0)
+		return std::string();
+	const size_t slash = name.find('/', root.size());
+	return slash == std::string::npos ? std::string() : name.substr(0, slash + 1) + "v_melee.mdl";
+}
+
+// a view model's texture made for a player model, freed (the texture is ours only while it still has our name)
+void FreeTexture(ViewEntry& v, int kind)
+{
+	if (v.tex[kind] > 0 && s_api != nullptr && s_api->GL_FreeTexture != nullptr && s_api->GL_TextureName != nullptr)
+	{
+		const char* name = s_api->GL_TextureName(v.tex[kind]);
+		if (name != nullptr && v.texName[kind] == name)
+			s_api->GL_FreeTexture(v.tex[kind]);
+	}
+	v.tex[kind] = 0;
+	v.texName[kind].clear();
+}
+
+// A baked picture lands: the texture is made (the one main-thread cost of it) and takes the place of the one before it.
+void Land(const h9hg::BakeResult& r)
+{
+	if (r.player != s_player)
+		return;
+	ViewEntry* v = FindView(r.view);
+	v->asked[r.kind] = s_player;
+	if (!r.ok)
+	{
+		v->failedFor[r.kind] = s_player;
+		return;
+	}
+	char name[256];
+	snprintf(name, sizeof(name), "#h9hands/%s/%s/%d", r.player.c_str(), r.view.c_str(), r.kind);
+	int flags = 0;
+	h9hg::ViewInfo info;
+	if (Bk().GetView(r.view, info))
+	{
+		if ((info.flags[r.kind] & STUDIO_NF_NOMIPS) != 0)
+			flags |= TF_NOMIPMAP;
+		if ((info.flags[r.kind] & STUDIO_NF_MASKED) != 0)
+			flags |= TF_HAS_ALPHA;
+	}
+	const int tex = s_api->GL_CreateTexture(name, r.width, r.height, r.rgba.data(), flags);
+	if (tex <= 0)
+	{
+		v->failedFor[r.kind] = s_player;
+		return;
+	}
+	FreeTexture(*v, r.kind);
+	v->tex[r.kind] = tex;
+	v->texName[r.kind] = name;
+}
+
+// Once a frame: a file the worker wants through the engine (one), and a finished picture (one).
+void Tick()
+{
+	static double lastTime = -1.0;
+	const double now = gEngfuncs.GetClientTime();
+	if (now == lastTime)
+		return;
+	lastTime = now;
+
+	h9hg::Baker& b = Bk();
+	std::string path;
+	if (b.PopFileWanted(path))
+	{
+		int len = 0;
+		byte* data = gEngfuncs.COM_LoadFile(path.c_str(), 5, &len);
+		b.ProvideFile(path, data, data != nullptr ? (size_t)len : 0);
+		if (data != nullptr)
+			gEngfuncs.COM_FreeFile(data);
+	}
+	h9hg::BakeResult r;
+	if (b.PopResult(r))
+		Land(r);
+}
+} // namespace
+
+void H9Hands_Begin(struct model_s* model, void* studiohdr)
+{
+	s_swaps = 0;
+	studiohdr_t* hdr = (studiohdr_t*)studiohdr;
+	if (s_api == nullptr || s_api->GL_CreateTexture == nullptr || model == nullptr || hdr == nullptr)
+		return;
+	if (!StartsWith(model->name, "models/matchmode/"))
+		return;
+	const char* key = gEngfuncs.PhysInfo_ValueForKey(kKey);
+	if (key == nullptr || strcmp(key, "1") != 0)
+		return;
+	const std::string player = LocalModel();
+	if (player.empty())
+		return;
+	h9hg::Baker& b = Bk();
+	if (!b.Usable())
+		return;
+
+	// a new player model: the work for the one before is called off, and what each view model has stays on the screen until the new
+	// picture lands
+	if (player != s_player)
+	{
+		s_player = player;
+		s_meleeFor.clear();
+		for (ViewEntry& e : s_views)
+			e.asked[0].clear(), e.asked[1].clear();
+		b.ChangePlayer(player);
+	}
+	Tick();
+
+	ViewEntry* v = FindView(model->name);
+	if (!v->infoAsked)
+	{
+		b.WantView(v->name);
+		v->infoAsked = true;
+	}
+	if (!v->infoReady)
+	{
+		if (!b.GetView(v->name, v->info))
+			return;
+		v->infoReady = true;
+	}
+
+	// the held weapon's pictures first, v_melee's (the kicks) next; any other weapon waits for its first draw
+	for (int kind = 0; kind < 2; kind++)
+		if (v->info.has[kind] && v->asked[kind] != s_player && v->failedFor[kind] != s_player)
+		{
+			b.Request(v->name, kind, 0);
+			v->asked[kind] = s_player;
+		}
+	if (s_meleeFor != s_player)
+	{
+		s_meleeFor = s_player;
+		const std::string melee = MeleeOf(model->name);
+		if (!melee.empty() && melee != v->name)
+		{
+			b.WantView(melee);
+			b.Request(melee, h9hg::kBody, 1);
+			b.Request(melee, h9hg::kArms, 1);
+			ViewEntry* m = FindView(melee);
+			m->asked[0] = m->asked[1] = s_player;
+			v = FindView(model->name);
+		}
+	}
+
+	mstudiotexture_t* ptexture = (mstudiotexture_t*)((byte*)hdr + hdr->textureindex);
+	for (int kind = 0; kind < 2; kind++)
+	{
+		if (!v->info.has[kind] || v->tex[kind] <= 0)
+			continue;
+		if (s_api->GL_TextureName != nullptr)
+		{
+			const char* name = s_api->GL_TextureName(v->tex[kind]);
+			if (name == nullptr || v->texName[kind] != name)
+			{
+				// the renderer started again: the picture is asked for again (it is in its file)
+				v->tex[kind] = 0;
+				v->asked[kind].clear();
+				continue;
+			}
+		}
+		const int slot = v->info.slot[kind];
+		if (slot >= hdr->numtextures || ptexture[slot].width != v->info.width[kind] || ptexture[slot].height != v->info.height[kind])
+			continue;
+		s_swap[s_swaps].slot = slot;
+		s_swap[s_swaps].index = ptexture[slot].index;
+		s_swaps++;
+		ptexture[slot].index = v->tex[kind];
+	}
+}
+
+void H9Hands_End(void* studiohdr)
+{
+	studiohdr_t* hdr = (studiohdr_t*)studiohdr;
+	if (hdr != nullptr && s_swaps > 0)
+	{
+		mstudiotexture_t* ptexture = (mstudiotexture_t*)((byte*)hdr + hdr->textureindex);
+		for (int i = 0; i < s_swaps; i++)
+			ptexture[s_swap[i].slot].index = s_swap[i].index;
+	}
+	s_swaps = 0;
+}

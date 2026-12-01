@@ -18,6 +18,7 @@
 #include "h9_chatbubble.h" // H9ChatBubble_HideEntity, H9ChatBubble_NoteEntity (the typing sprite over a player writing)
 #include "h9_racefx.h" // H9RaceFx_NoteEntity (a race car this frame, for its marks, spray and lights)
 #include "h9_rallycar.h" // H9RallyCar_AddEntity (rally mode: a player that is a car, its tilt and wheels)
+#include "h9_body.h" // H9Body_CreateEntities, H9Body_IsBody (the first-person body, cl_h9_body)
 
 #include "particleman.h"
 extern IParticleMan* g_pParticleMan;
@@ -37,6 +38,10 @@ HUD_AddEntity
 int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* modelname)
 {
 	//	RecClAddEntity(type, ent, modelname);
+
+	// H9: the first-person body is a copy of the local player's entity, which came through here already this frame
+	if (H9Body_IsBody(ent))
+		return 1;
 
 	// H9: the typing sprite ts_floatchat puts over a player writing, hidden while cl_h9_chatbubble_typing is 0; where the ones that
 	// show are is noted for the box over its owner's words.
@@ -388,6 +393,9 @@ void DLLEXPORT HUD_CreateEntities()
 
 	// Add in any game specific objects
 	Game_AddObjects();
+
+	// H9: your own legs and lower body in first person (h9_body.cpp, cl_h9_body)
+	H9Body_CreateEntities();
 
 	// TS slow-motion ghost trails — the original calls its blur spawner from here
 	// (HUD_CreateEntities export @0x1bce0 → FUN_10034e80 → FUN_10029780).

@@ -23,7 +23,12 @@
 // arp_h9_propclip 0 (the plugin's own default; arp.cfg ships 1) is stock Apollo RP: the file is not read and no entity is made. The switch is looked at every second, so that arp.cfg,
 // which the server runs after plugin_init, is seen, and so that a change needs no restart: 1 reads the file and makes the boxes, 0 removes them. A box is made not solid and
 // becomes solid on the first look when no player's hull is in it, so a player standing there is never trapped. The boxes are removed at the end of the map and when the plugin is
-// paused. A map with no propclip.ini of its own (no fallback to configs\arp\propclip.ini) has none.
+// paused. A map with no propclip.ini of its own (no fallback to configs\arp\propclip.ini) has none from a file.
+//
+// arp_h9_propclip_auto (the plugin's own default "": none; arp.cfg ships "bench;atm") gives a box, on any map and with no line, to every ts_model prop whose model name holds one
+// of its words (; between words, any case): the box of the model's first sequence (the compiler writes it even where the header's box is 0), turned by the prop's angles, made
+// and armed like a line's box. A prop that a propclip.ini line already covers (same model, origin within PC_SAME units) keeps the line's box. The props are noted at plugin_init,
+// with the models, before h9_staticprops can free them.
 
 #define PC_MAX      128         // boxes one file may hold
 #define PC_MODELS   128         // different models of the map's props that are noted
@@ -33,6 +38,9 @@
 #define PC_GRACE    2.0         // units added to a player's hull when a box is tested for someone standing in it
 #define PC_LINE     255
 #define PC_LIMIT    16384.0     // the largest coordinate a box may have
+#define PC_PROPS    512         // ts_model props of the map that are noted for arp_h9_propclip_auto
+#define PC_SAME     4.0         // a line's box and a prop this close are the same prop
+#define PC_SEQBOX   96          // the offset of bbmin in a studio sequence description (bbmax follows)
 
 new g_Cvar
 new bool:g_Built                // the file has been read for this switch-on
@@ -47,6 +55,14 @@ new Float:g_Ang[PC_MAX][3]
 new g_Model[PC_MAX][64]
 new g_Used[PC_MODELS][64]       // the models the map's ts_model props use, as they were at plugin_init
 new g_UsedNum
+new g_CvarAuto
+new g_PropNum                   // the ts_model props noted at plugin_init
+new g_PropModel[PC_PROPS]       // the index in g_Used of each prop's model
+new Float:g_PropOrg[PC_PROPS][3]
+new Float:g_PropAng[PC_PROPS][3]
+new g_BoxState[PC_MODELS]       // per model in g_Used: 0 not read yet, 1 has a sequence box, -1 has none
+new Float:g_BoxLo[PC_MODELS][3]
+new Float:g_BoxHi[PC_MODELS][3]
 
 public ARP_Init()
 	ARP_RegisterPlugin("PropClip",ARP_VERSION,"H9","Puts an invisible solid box on props that have no collision of their own (propclip.ini)")
@@ -57,6 +73,7 @@ public ARP_Error(const Reason[])
 public plugin_init()
 {
 	g_Cvar = register_cvar("arp_h9_propclip","0")
+	g_CvarAuto = register_cvar("arp_h9_propclip_auto","")
 
 	PcNoteModels()
 
@@ -90,12 +107,13 @@ public PcBeat()
 		PcArm()
 }
 
-// the distinct models of the map's ts_model props: a box line may name only one of them, which is precached and loaded
+// the distinct models of the map's ts_model props: a box line may name only one of them, which is precached and loaded; and each prop, its model, origin and angles
 PcNoteModels()
 {
 	new Ent,Model[64],Count
 
 	g_UsedNum = 0
+	g_PropNum = 0
 
 	while((Ent = engfunc(EngFunc_FindEntityByString,Ent,"classname","ts_model")) > 0)
 	{
@@ -107,8 +125,21 @@ PcNoteModels()
 			if(equali(g_Used[Count],Model))
 				break
 
-		if(Count == g_UsedNum && g_UsedNum < PC_MODELS)
+		if(Count == g_UsedNum)
+		{
+			if(g_UsedNum >= PC_MODELS)
+				continue
+
 			copy(g_Used[g_UsedNum++],63,Model)
+		}
+
+		if(g_PropNum < PC_PROPS)
+		{
+			g_PropModel[g_PropNum] = Count
+			pev(Ent,pev_origin,g_PropOrg[g_PropNum])
+			pev(Ent,pev_angles,g_PropAng[g_PropNum])
+			g_PropNum++
+		}
 	}
 }
 
@@ -123,14 +154,23 @@ bool:PcModelUsed(const Model[])
 
 // ---------------------------------------------------------------------------------------------------------------------- the file
 
-// reads propclip.ini of this map and makes a box, not yet solid, for each good line
+// makes a box, not yet solid, for each good line of this map's propclip.ini, then for each prop that arp_h9_propclip_auto names
 PcBuild()
 {
 	g_Built = true
 	g_Num = 0
 
-	new MapName[33],Dir[128],Path[192]
+	new MapName[33]
 	get_mapname(MapName,charsmax(MapName))
+
+	PcReadFile(MapName)
+	PcAuto(MapName)
+}
+
+// reads propclip.ini of this map and makes a box for each good line
+PcReadFile(const MapName[])
+{
+	new Dir[128],Path[192]
 	get_configsdir(Dir,charsmax(Dir))
 	format(Path,charsmax(Path),"%s/arp/maps/%s/propclip.ini",Dir,MapName)
 
@@ -241,6 +281,184 @@ bool:PcVec(const Text[],Float:Vec[3])
 
 bool:PcNumber(const Text[])
 	return (Text[0] >= '0' && Text[0] <= '9') || ((Text[0] == '-' || Text[0] == '+' || Text[0] == '.') && Text[1] != 0)
+
+// ---------------------------------------------------------------------------------------------------------------------- the props named by arp_h9_propclip_auto
+
+PcAuto(const MapName[])
+{
+	new Words[128]
+	get_pcvar_string(g_CvarAuto,Words,charsmax(Words))
+	trim(Words)
+
+	if(!Words[0])
+		return
+
+	new Made,Skipped,Float:Lo[3],Float:Hi[3]
+
+	for(new Prop;Prop < g_PropNum;Prop++)
+	{
+		new Idx = g_PropModel[Prop]
+
+		if(!PcWordIn(g_Used[Idx],Words) || PcCovered(g_Used[Idx],g_PropOrg[Prop]))
+			continue
+
+		if(g_Num >= PC_MAX || !PcModelBox(Idx,Lo,Hi))
+		{
+			Skipped++
+
+			continue
+		}
+
+		PcTurnedBox(Lo,Hi,g_PropOrg[Prop],g_PropAng[Prop],g_Min[g_Num],g_Max[g_Num])
+
+		if(floatabs(g_Min[g_Num][0]) > PC_LIMIT || floatabs(g_Min[g_Num][1]) > PC_LIMIT || floatabs(g_Min[g_Num][2]) > PC_LIMIT
+		|| floatabs(g_Max[g_Num][0]) > PC_LIMIT || floatabs(g_Max[g_Num][1]) > PC_LIMIT || floatabs(g_Max[g_Num][2]) > PC_LIMIT)
+		{
+			Skipped++
+
+			continue
+		}
+
+		for(new Axis;Axis < 3;Axis++)
+		{
+			g_Org[g_Num][Axis] = g_PropOrg[Prop][Axis]
+			g_Ang[g_Num][Axis] = g_PropAng[Prop][Axis]
+		}
+
+		copy(g_Model[g_Num],63,g_Used[Idx])
+		g_Line[g_Num] = 0
+
+		g_Ent[g_Num] = PcMake(g_Num)
+		if(!g_Ent[g_Num])
+		{
+			Skipped++
+
+			continue
+		}
+
+		g_Done[g_Num] = false
+		g_Num++
+		Made++
+	}
+
+	log_amx("[PROPCLIP] %s: %d box%s made for the props arp_h9_propclip_auto names (%s), %d left out.",MapName,Made,Made == 1 ? "" : "es",Words,Skipped)
+}
+
+// one of the words (; between them) is part of the model's name, in any case
+bool:PcWordIn(const Model[],const Words[])
+{
+	new Rest[128],Tail[128],Word[48]
+	copy(Rest,charsmax(Rest),Words)
+
+	while(Rest[0])
+	{
+		strtok(Rest,Word,charsmax(Word),Tail,charsmax(Tail),';')
+		copy(Rest,charsmax(Rest),Tail)
+		trim(Word)
+
+		if(Word[0] && containi(Model,Word) != -1)
+			return true
+	}
+
+	return false
+}
+
+// a box from a propclip.ini line already stands on this prop
+bool:PcCovered(const Model[],const Float:Org[3])
+{
+	for(new Index;Index < g_Num;Index++)
+		if(equali(g_Model[Index],Model) && get_distance_f(g_Org[Index],Org) < PC_SAME)
+			return true
+
+	return false
+}
+
+// the box of the model's first sequence, read once per model from the .mdl file
+bool:PcModelBox(Idx,Float:Lo[3],Float:Hi[3])
+{
+	if(!g_BoxState[Idx])
+	{
+		g_BoxState[Idx] = -1
+
+		new File = fopen(g_Used[Idx],"rb",true)
+		if(File)
+		{
+			new Id,NumSeq,SeqIndex,Value,bool:Good = true
+
+			Good = fread(File,Id,BLOCK_INT) == 1 && Id == 0x54534449
+			if(Good)
+			{
+				fseek(File,164,SEEK_SET)
+				Good = fread(File,NumSeq,BLOCK_INT) == 1 && fread(File,SeqIndex,BLOCK_INT) == 1 && NumSeq > 0 && SeqIndex > 0
+			}
+
+			if(Good)
+			{
+				fseek(File,SeqIndex + PC_SEQBOX,SEEK_SET)
+
+				for(new Axis;Axis < 3 && Good;Axis++)
+				{
+					Good = fread(File,Value,BLOCK_INT) == 1
+					g_BoxLo[Idx][Axis] = Float:Value
+				}
+
+				for(new Axis;Axis < 3 && Good;Axis++)
+				{
+					Good = fread(File,Value,BLOCK_INT) == 1
+					g_BoxHi[Idx][Axis] = Float:Value
+				}
+			}
+
+			fclose(File)
+
+			if(Good && g_BoxHi[Idx][0] - g_BoxLo[Idx][0] >= 1.0 && g_BoxHi[Idx][1] - g_BoxLo[Idx][1] >= 1.0 && g_BoxHi[Idx][2] - g_BoxLo[Idx][2] >= 1.0
+			&& floatabs(g_BoxLo[Idx][0]) < PC_LIMIT && floatabs(g_BoxLo[Idx][1]) < PC_LIMIT && floatabs(g_BoxLo[Idx][2]) < PC_LIMIT
+			&& floatabs(g_BoxHi[Idx][0]) < PC_LIMIT && floatabs(g_BoxHi[Idx][1]) < PC_LIMIT && floatabs(g_BoxHi[Idx][2]) < PC_LIMIT)
+				g_BoxState[Idx] = 1
+		}
+
+		if(g_BoxState[Idx] < 0)
+			log_amx("[PROPCLIP] %s: no box in its first sequence: its props get none from arp_h9_propclip_auto.",g_Used[Idx])
+	}
+
+	if(g_BoxState[Idx] < 0)
+		return false
+
+	for(new Axis;Axis < 3;Axis++)
+	{
+		Lo[Axis] = g_BoxLo[Idx][Axis]
+		Hi[Axis] = g_BoxHi[Idx][Axis]
+	}
+
+	return true
+}
+
+// the world box around the model's box turned by the prop's angles (forward, left and up are the model's x, y and z) and moved to its origin
+PcTurnedBox(const Float:Lo[3],const Float:Hi[3],const Float:Org[3],const Float:Ang[3],Float:Min[3],Float:Max[3])
+{
+	new Float:F[3],Float:R[3],Float:U[3],Float:X,Float:Y,Float:Z,Float:P
+
+	angle_vector(Ang,ANGLEVECTOR_FORWARD,F)
+	angle_vector(Ang,ANGLEVECTOR_RIGHT,R)
+	angle_vector(Ang,ANGLEVECTOR_UP,U)
+
+	for(new Corner;Corner < 8;Corner++)
+	{
+		X = (Corner & 1) ? Hi[0] : Lo[0]
+		Y = (Corner & 2) ? Hi[1] : Lo[1]
+		Z = (Corner & 4) ? Hi[2] : Lo[2]
+
+		for(new Axis;Axis < 3;Axis++)
+		{
+			P = Org[Axis] + F[Axis] * X - R[Axis] * Y + U[Axis] * Z
+
+			if(!Corner || P < Min[Axis])
+				Min[Axis] = P
+			if(!Corner || P > Max[Axis])
+				Max[Axis] = P
+		}
+	}
+}
 
 // ---------------------------------------------------------------------------------------------------------------------- the boxes
 
