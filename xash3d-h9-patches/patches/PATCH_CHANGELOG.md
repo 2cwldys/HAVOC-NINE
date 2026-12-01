@@ -2215,3 +2215,10 @@ game's own `gfx/env` set, then the default sky. With replacement off the new lin
 
 Cut from the patched tree against its own copy of the file; forward-checks on the file without the change and reverse-checks in place. Applied last, after engine-h9-radio.patch; its name is at the end of the
 xash.dll :dllpatch line (8,133 of 8,191 characters). Needs the next engine build (xash.dll).
+
+### 2026-11-30 -- engine-h9-chatinput.patch: the say: line no longer covers the last chat line
+
+`Con_ChatInputPosition` (`client/console.c`) put the say: line under the chat lines the game drew this frame and then raised it by `h9_chatraise` pixels (16), so while chat was on screen the line was drawn over the last chat line. The raise now applies only where no chat lines are on screen (the HL SDK's chat-area position, which is the one that clipped into TS's team box and health box); under the chat lines the say: line sits where they end.
+Folded into the patch that owns the function; no patch name added. Reverse-checks in place. Needs the next engine build (xash.dll).
+
+
