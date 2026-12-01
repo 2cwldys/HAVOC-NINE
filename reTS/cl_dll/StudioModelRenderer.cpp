@@ -1292,9 +1292,6 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	{
 		StudioSetupBones();
 	}
-	// H9: while the first-person body shows, the view model's own kicking legs fold away (v_melee's body, h9_body.cpp)
-	if (m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Body_Active())
-		H9Body_CollapseViewLegs(m_pStudioHeader, *m_pbonetransform, *m_plighttransform);
 	StudioSaveBones();
 
 	// TS: attachments computed every draw (see StudioDrawPlayer note).
@@ -1327,7 +1324,14 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
 
+		// H9: while the first-person body shows, the view model's own kick legs (v_melee's body) are left out of its
+		// draw: the body's legs kick (h9_body.cpp)
+		const bool h9HideLegs = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Body_Active();
+		if (h9HideLegs)
+			H9Body_HideViewLegs(m_pStudioHeader, true);
 		StudioRenderModel();
+		if (h9HideLegs)
+			H9Body_HideViewLegs(m_pStudioHeader, false);
 
 		// H9 rally mode: the interior's windscreen overlay, drawn again over the view model, added, on the same bones (HL Rally's rally_chrome,
 		// StudioModelRenderer.cpp:2585-2627). Only for the interior the weapon's slot holds in a car.
@@ -1602,9 +1606,14 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	IEngineStudio.SetRenderModel(m_pRenderModel);
 
 	// H9 first-person body: the gait is worked out from the predicted origin, the model is drawn pushed back from the
-	// eyes (cl_h9_body_back)
+	// eyes (cl_h9_body_back), facing the view's yaw (so a kick goes out in front of the eyes) and looking level (so
+	// looking down neither tilts it nor bends its spine under the eyes)
 	if (m_bH9Body)
+	{
 		VectorCopy(H9Body_Origin(), m_pCurrentEntity->origin);
+		m_pCurrentEntity->angles[PITCH] = 0;
+		m_pCurrentEntity->angles[YAW] = H9Body_Yaw();
+	}
 
 	if (0 != pplayer->gaitsequence)
 	{
@@ -1638,7 +1647,13 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		m_pPlayerInfo->gaitsequence = 0;
 
 		if (m_bH9Body)
+		{
+			// a kick or a stunt plays the legs from the sequence: the gait waits where he stands and faces, so it takes
+			// up again from there with no jump
+			VectorCopy(m_pCurrentEntity->origin, m_pPlayerInfo->prevgaitorigin);
+			m_pPlayerInfo->gaityaw = m_pCurrentEntity->angles[YAW];
 			H9Body_PushBack(m_pCurrentEntity->origin);
+		}
 		StudioSetUpTransform(false);
 	}
 
@@ -1662,9 +1677,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 	m_pPlayerInfo = IEngineStudio.PlayerInfo(m_nPlayerIndex);
 	StudioSetupBones();
-	// H9 first-person body: the head, the neck and the arms fold away, found by the skeleton's shape (h9_body.cpp)
+	// H9 first-person body: the head, the neck, the arms, the spine over the cut and whatever comes near the eye fold
+	// away, found by the skeleton's shape (h9_body.cpp, cl_h9_body_cut)
 	if (m_bH9Body)
-		H9Body_CollapseUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform);
+		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin);
 	StudioSaveBones();
 	m_pPlayerInfo->renderframe = m_nFrameCount;
 
@@ -1764,9 +1780,9 @@ StudioDrawBody
 
 H9: the local player's first-person body (h9_body.cpp). The engine hands its copy of his entity to StudioDrawModel
 (the player flag is cleared on it so that the engine draws it in first person); it is drawn here as the player he is,
-with his player state, by StudioDrawPlayer: the same sequence, gait and blending third person shows. No studio events
-(the view model has his first-person ones). What the draw latched (the sequence blend's start, the frame) is given back
-to his entity, as drawing him in third person would have written it there.
+with his player state, by StudioDrawPlayer: the same sequences, gait and blends third person shows. No studio events
+(the view model has his first-person ones). What the draw latched for the sequence blend (its start, the previous
+sequence and frame) is given back to his entity, as drawing him in third person would have written it there.
 ====================
 */
 bool CStudioModelRenderer::StudioDrawBody(int flags)
@@ -1785,7 +1801,11 @@ bool CStudioModelRenderer::StudioDrawBody(int flags)
 
 	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
 	if (local != NULL && local->index == body->index)
-		local->latched = body->latched;
+	{
+		local->latched.prevsequence = body->latched.prevsequence;
+		local->latched.sequencetime = body->latched.sequencetime;
+		local->latched.prevframe = body->latched.prevframe;
+	}
 	return drawn;
 }
 

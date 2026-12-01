@@ -1059,3 +1059,32 @@ Source: reTS cl_dll/h9_body.cpp and h9_body.h (new), StudioModelRenderer.cpp/.h,
 CMakeLists.txt. Built from source, so this entry's hash supersedes the Patched lines earlier in this file.
 
 client.dll MD5 : 7c9b78cc73222b1f984dfb9149b8b58c
+
+First-person body, round 2: the body's own legs kick, from the lower chest down (2026-12-01)
+-------------------------------------------------------------
+
+The first-person body (cl_h9_body) now plays all of TS's own sequences, untouched: the gait while standing, walking,
+running, crouching, strafing and backpedalling, and every kick (circkick, sidekick, backkick, airkick, airkick2,
+duckkick), dive, roll and stunt, as third person shows them. The view model's arms, hands, gun and punches draw as
+before. Its own kick legs (v_melee's body) are left out of its draw while the body shows: the mesh every vertex of
+which hangs on the view model's leg bones (found by the skeleton's shape: a bone whose two children run down single
+chains ending 24 units or more below it) is drawn with an empty triangle list, so nothing of it draws. Before, its
+bones were folded to a point beside the eye, which left the few stray outlines seen in kicks.
+
+The body faces the view's yaw and is posed looking level. A kick goes out in front of the eyes, the way the view
+model's kick did. Before, the body was tilted by the aim pitch during kicks and stunts (up to 30 degrees looking down)
+and turned to the lagging server yaw. Together with the kick's own arc, which passes through where the eye is,
+that made the leg fly across the screen. Any part of the body that comes within 10 units of the eye is folded away
+for that frame. After a kick or stunt the gait takes up again where the player stands and faces, with no jump.
+
+The spine is cut cl_h9_body_cut (new, archived, default 14) units under the eyes, per frame: every spine bone standing
+above that line, with everything above it, folds onto its joint, so the neck, the shoulders and the upper chest never
+come under the eyes. Standing, the lower chest and belly show; running, the belly. A folded bone stays folded until
+it is 2.5 units under the line, so the cut does not flicker with the stride. Looking down past 45 degrees the body
+stands up to 6 units further back than cl_h9_body_back (22 looking straight down), so the top of what is kept stays
+out of the view's lower edge.
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp. Built from source, so this entry's hash
+supersedes the earlier ones.
+
+client.dll MD5 : 9ebaac469eaf5499c0422d27a17840ee
