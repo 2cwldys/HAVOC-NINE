@@ -9,20 +9,19 @@ picture, and the body picture of any with kicking legs, is found by the bones it
 hands, forearms and legs by its skeleton's shape (h9_handsgen.cpp has the rules). A Mech and a droid keep the set the server
 sends them (h9hg is not 1 on them).
 
-THE FILES. The baked picture of a view model is made once for a player model and saved in the model's own folder, beside the
-.mdl it was made from (models/player/<model>/, in the game folder, or in the downloads, addon or hd folder the model was found
-in), so deleting or replacing the model takes it along:
-    <model>_h9hands_<view model>_<w>x<h>_<length>-<model crc>-<view crc>.bmp     (the arms, e.g. agent_h9hands_v_ak47_256x256_...)
-    <model>_h9legs_<view model>_<w>x<h>_<length>-<model crc>-<view crc>.bmp      (v_melee's kicking body)
-<length> is the player .mdl's size, <model crc> a CRC-32 of it, its T.mdl when it has one, and the rules' version, <view crc>
-one of the view model's file. A new .mdl (or view model, or version of the rules) gives a new name: the picture is baked again
-and the files of that model, view model and kind with another name are deleted. The file is the whole view picture, 8-bit with
-a palette of its own. A model that is not in a folder on disk (in an archive) is baked in memory only. It is all made on the
-player's own machine: nothing is downloaded or sent.
+NOTHING OF THE BAKE RUNS ON THE DRAWING THREAD. h9_handsbake.cpp has a worker thread that reads the model files, analyses the
+player model, bakes the pictures and keeps them in files; this file only asks it (a mutex held for a moment) and takes the
+finished pictures back, one a frame, to make the textures (the engine's GL calls are the main thread's). Until a view model's
+picture for the current player model has landed it is drawn with what it had: the picture of the player model before, or the
+default set's own. A new player model calls off the work in flight for the one before; the held weapon is baked first, v_melee
+(the kicks) next, any other weapon when it is first drawn.
+
+THE FILES (made by the worker; the folder, the names and when they are made again are in h9_handsbake.cpp): the baked picture of
+a view model for a player model, in the player model's own folder, models/player/<model>/<model>_h9hands_<view>_<w>x<h>_... .
 
 THE TEXTURE. The engine's render interface (HUD_GetRenderInterface, Xash3D's) makes the baked picture a texture of its own,
 once for each view model and player model; for the view model's draw its texture slot points at it, and right after at the
-model's own texture again. Without the render interface nothing changes.
+model's own texture again. Without the render interface, or without a worker thread, nothing changes.
 */
 
 #include "hud.h"
@@ -34,17 +33,12 @@ model's own texture again. Without the render interface nothing changes.
 
 #include "h9_hands.h"
 #include "h9_handsgen.h"
+#include "h9_handsbake.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <string>
 #include <vector>
-
-#ifdef _WIN32
-#include <io.h>
-#else
-#include <dirent.h>
-#endif
 
 // Xash3D's render interface (render_api.h, CL_RENDER_INTERFACE_VERSION 37): the table the engine hands the client, in its
 // order. Only the texture calls are used.
@@ -93,31 +87,28 @@ namespace
 {
 const char kKey[] = "h9hg"; // the physics key ts_matchmode sets to 1 while this player's hands are generated
 
-// a view model and what it has: its arms picture and its kicking body picture (h9hg::kArms, kBody)
+// a view model: what the worker found in it, the texture of each picture on the screen now, and for which player model it
+// was asked
 struct ViewEntry
 {
-	model_t* model;
 	std::string name;
-	std::string base;         // the file's name without its folder and extension
-	int length;
-	bool has[2];
-	h9hg::Picture pic[2];
-	int tex[2];               // the texture made for the current player model, 0 none
+	bool infoAsked, infoReady;
+	h9hg::ViewInfo info;
+	int tex[2];                // the texture drawn now (the current player model's, or the one before's), 0 none
 	std::string texName[2];
-	bool failed[2];           // the picture could not be made for the current player model
-};
-
-struct Player
-{
-	std::string name;                // the model's name, its folder under models/player
-	h9hg::PlayerSurface* surface;    // its surface to take from, NULL none
-	std::string folder;              // the folder on disk the .mdl is in, "" none (the files are not saved)
-	std::string key;                 // <length>-<model crc>
-	Player() : surface(nullptr) {}
+	std::string asked[2];      // the player model its picture was asked for
+	std::string failedFor[2];  // and the one it could not be made for
+	ViewEntry() : infoAsked(false), infoReady(false)
+	{
+		memset(&info, 0, sizeof(info));
+		tex[0] = tex[1] = 0;
+	}
 };
 
 std::vector<ViewEntry> s_views;
-Player s_player;
+std::string s_player;   // the player model the bakes are for
+std::string s_meleeFor; // the player model v_melee was queued for
+bool s_started = false;
 
 struct Swap
 {
@@ -126,6 +117,23 @@ struct Swap
 };
 Swap s_swap[2];
 int s_swaps = 0;
+
+h9hg::Baker& Bk()
+{
+	static h9hg::Baker baker;
+	if (!s_started)
+	{
+		s_started = true;
+		const std::string game = gEngfuncs.pfnGetGameDirectory();
+		std::vector<std::string> roots;
+		roots.push_back(game);
+		roots.push_back(game + "_downloads");
+		roots.push_back(game + "_addon");
+		roots.push_back(game + "_hd");
+		baker.SetRoots(roots);
+	}
+	return baker;
+}
 
 bool StartsWith(const char* s, const char* prefix)
 {
@@ -165,315 +173,96 @@ std::string LocalModel()
 	return std::string(info.model);
 }
 
-long DiskSize(const std::string& path)
-{
-	FILE* f = fopen(path.c_str(), "rb");
-	if (f == nullptr)
-		return -1;
-	fseek(f, 0, SEEK_END);
-	const long len = ftell(f);
-	fclose(f);
-	return len;
-}
-
-bool ReadDisk(const std::string& path, std::vector<unsigned char>& out)
-{
-	FILE* f = fopen(path.c_str(), "rb");
-	if (f == nullptr)
-		return false;
-	fseek(f, 0, SEEK_END);
-	const long len = ftell(f);
-	fseek(f, 0, SEEK_SET);
-	bool ok = len > 0;
-	if (ok)
-	{
-		out.resize(len);
-		ok = fread(out.data(), 1, len, f) == (size_t)len;
-	}
-	fclose(f);
-	return ok;
-}
-
-bool WriteDisk(const std::string& path, const std::vector<unsigned char>& data)
-{
-	const std::string part = path + ".part";
-	FILE* f = fopen(part.c_str(), "wb");
-	if (f == nullptr)
-		return false;
-	const bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
-	if (fclose(f) != 0 || !ok)
-	{
-		remove(part.c_str());
-		return false;
-	}
-	remove(path.c_str());
-	if (rename(part.c_str(), path.c_str()) != 0)
-	{
-		remove(part.c_str());
-		return false;
-	}
-	return true;
-}
-
-// the names of the files in a folder
-std::vector<std::string> FilesIn(const std::string& folder)
-{
-	std::vector<std::string> names;
-#ifdef _WIN32
-	struct _finddata_t fd;
-	const intptr_t h = _findfirst((folder + "/*").c_str(), &fd);
-	if (h != -1)
-	{
-		do
-			if ((fd.attrib & _A_SUBDIR) == 0)
-				names.push_back(fd.name);
-		while (_findnext(h, &fd) == 0);
-		_findclose(h);
-	}
-#else
-	DIR* d = opendir(folder.c_str());
-	if (d != nullptr)
-	{
-		for (struct dirent* e; (e = readdir(d)) != nullptr;)
-			names.push_back(e->d_name);
-		closedir(d);
-	}
-#endif
-	return names;
-}
-
-// a view model's textures made for the current player model, freed (the texture is the one made only while its name is ours)
-void FreeTextures(ViewEntry& v)
-{
-	for (int k = 0; k < 2; k++)
-	{
-		if (v.tex[k] > 0 && s_api != nullptr && s_api->GL_FreeTexture != nullptr && s_api->GL_TextureName != nullptr)
-		{
-			const char* name = s_api->GL_TextureName(v.tex[k]);
-			if (name != nullptr && v.texName[k] == name)
-				s_api->GL_FreeTexture(v.tex[k]);
-		}
-		v.tex[k] = 0;
-		v.texName[k].clear();
-		v.failed[k] = false;
-	}
-}
-
-void FreeTextures()
+ViewEntry* FindView(const std::string& name)
 {
 	for (ViewEntry& v : s_views)
-		FreeTextures(v);
-}
-
-// The player model's surface, read once for each model he wears; and where its files go.
-void TakePlayer(const std::string& name)
-{
-	if (name == s_player.name)
-		return;
-	FreeTextures();
-	h9hg::FreePlayerSurface(s_player.surface);
-	s_player = Player();
-	s_player.name = name;
-
-	const std::string rel = "models/player/" + name + "/" + name;
-	int len = 0, tlen = 0;
-	byte* data = gEngfuncs.COM_LoadFile((rel + ".mdl").c_str(), 5, &len);
-	if (data == nullptr)
-		return;
-	byte* tdata = gEngfuncs.COM_LoadFile((rel + "T.mdl").c_str(), 5, &tlen);
-
-	const h9hg::Model m{data, len, tdata, tdata != nullptr ? tlen : 0};
-	s_player.surface = h9hg::PlayerSurfaceOf(m);
-
-	unsigned int crc = h9hg::Crc32(0, data, len);
-	if (tdata != nullptr)
-		crc = h9hg::Crc32(crc, tdata, tlen);
-	const unsigned int version = h9hg::kVersion;
-	crc = h9hg::Crc32(crc, &version, sizeof(version));
-	char key[48];
-	snprintf(key, sizeof(key), "%d-%08x", len, crc);
-	s_player.key = key;
-
-	// the folder on disk the engine read it from: the first of the game's folders that has a .mdl of that size
-	const std::string game = gEngfuncs.pfnGetGameDirectory();
-	const std::string roots[] = {game, game + "_downloads", game + "_addon", game + "_hd"};
-	for (const std::string& root : roots)
-		if (DiskSize(root + "/" + rel + ".mdl") == len)
-		{
-			s_player.folder = root + "/models/player/" + name;
-			break;
-		}
-
-	gEngfuncs.COM_FreeFile(data);
-	if (tdata != nullptr)
-		gEngfuncs.COM_FreeFile(tdata);
-}
-
-ViewEntry* TakeView(model_t* model, const studiohdr_t* hdr)
-{
-	for (ViewEntry& v : s_views)
-		if (v.model == model && v.length == hdr->length && v.name == model->name)
+		if (v.name == name)
 			return &v;
-	for (size_t i = 0; i < s_views.size(); i++)
-		if (s_views[i].model == model)
-		{
-			// the same model_t holds another model now (a new map)
-			FreeTextures(s_views[i]);
-			s_views.erase(s_views.begin() + i);
-			break;
-		}
-
-	ViewEntry v;
-	v.model = model;
-	v.name = model->name;
-	v.base = model->name;
-	v.base = v.base.substr(v.base.find_last_of("/\\") == std::string::npos ? 0 : v.base.find_last_of("/\\") + 1);
-	if (v.base.size() > 4)
-		v.base.resize(v.base.size() - 4);
-	v.length = hdr->length;
-	v.has[0] = v.has[1] = false;
-	v.tex[0] = v.tex[1] = 0;
-	v.failed[0] = v.failed[1] = false;
-	int len = 0, tlen = 0;
-	byte* data = gEngfuncs.COM_LoadFile(model->name, 5, &len);
-	if (data != nullptr)
-	{
-		// a model whose textures lie in <name>T.mdl
-		byte* tdata = nullptr;
-		int numtextures = -1;
-		if (len >= 184)
-			memcpy(&numtextures, data + 180, 4);
-		if (numtextures == 0 && strlen(model->name) > 4)
-			tdata = gEngfuncs.COM_LoadFile((std::string(model->name, strlen(model->name) - 4) + "T.mdl").c_str(), 5, &tlen);
-		const h9hg::Model m{data, len, tdata, tdata != nullptr ? tlen : 0};
-		for (int k = 0; k < 2; k++)
-			v.has[k] = h9hg::ViewPicture(m, k, v.pic[k]);
-		gEngfuncs.COM_FreeFile(data);
-		if (tdata != nullptr)
-			gEngfuncs.COM_FreeFile(tdata);
-	}
-	s_views.push_back(v);
+	s_views.push_back(ViewEntry());
+	s_views.back().name = name;
 	return &s_views.back();
 }
 
-// the view model's file (and its T.mdl) read, for the bake; freed by FreeView
-struct ViewFile
+// the kung fu viewmodel beside a view model: in the same set's folder (models/matchmode/<set>/v_melee.mdl), "" when it is not one
+std::string MeleeOf(const char* viewName)
 {
-	byte* data;
-	int len;
-	byte* tdata;
-	int tlen;
-};
-
-bool ReadView(const ViewEntry& v, ViewFile& f)
-{
-	f.len = f.tlen = 0;
-	f.tdata = nullptr;
-	f.data = gEngfuncs.COM_LoadFile(v.name.c_str(), 5, &f.len);
-	if (f.data == nullptr)
-		return false;
-	int numtextures = -1;
-	if (f.len >= 184)
-		memcpy(&numtextures, f.data + 180, 4);
-	if (numtextures == 0 && v.name.size() > 4)
-		f.tdata = gEngfuncs.COM_LoadFile((v.name.substr(0, v.name.size() - 4) + "T.mdl").c_str(), 5, &f.tlen);
-	return true;
+	const std::string name = viewName;
+	const std::string root = "models/matchmode/";
+	if (name.compare(0, root.size(), root) != 0)
+		return std::string();
+	const size_t slash = name.find('/', root.size());
+	return slash == std::string::npos ? std::string() : name.substr(0, slash + 1) + "v_melee.mdl";
 }
 
-void FreeView(ViewFile& f)
+// a view model's texture made for a player model, freed (the texture is ours only while it still has our name)
+void FreeTexture(ViewEntry& v, int kind)
 {
-	if (f.data != nullptr)
-		gEngfuncs.COM_FreeFile(f.data);
-	if (f.tdata != nullptr)
-		gEngfuncs.COM_FreeFile(f.tdata);
-	f.data = f.tdata = nullptr;
-}
-
-// The baked picture of this kind of this view model for the current player model: from its file, or made (and saved).
-bool Baked(ViewEntry& v, int kind, h9hg::Bake& bake)
-{
-	const h9hg::Picture& pic = v.pic[kind];
-	ViewFile file;
-	if (!ReadView(v, file))
-		return false;
-	unsigned int crc = h9hg::Crc32(0, file.data, file.len);
-	if (file.tdata != nullptr)
-		crc = h9hg::Crc32(crc, file.tdata, file.tlen);
-
-	char head[200], name[320];
-	snprintf(head, sizeof(head), "%s_h9%s_%s_%dx%d_", s_player.name.c_str(), kind == h9hg::kArms ? "hands" : "legs", v.base.c_str(), pic.width,
-		pic.height);
-	snprintf(name, sizeof(name), "%s%s-%08x.bmp", head, s_player.key.c_str(), crc);
-
-	std::vector<unsigned char> bytes;
-	bool ok = !s_player.folder.empty() && ReadDisk(s_player.folder + "/" + name, bytes) &&
-		h9hg::DecodeBmp(bytes.data(), bytes.size(), pic.width, pic.height, bake);
-	if (!ok && s_player.surface != nullptr)
+	if (v.tex[kind] > 0 && s_api != nullptr && s_api->GL_FreeTexture != nullptr && s_api->GL_TextureName != nullptr)
 	{
-		const h9hg::Model m{file.data, file.len, file.tdata, file.tdata != nullptr ? file.tlen : 0};
-		ok = h9hg::BakeView(*s_player.surface, m, kind, bake);
-		if (ok && !s_player.folder.empty())
-		{
-			h9hg::EncodeBmp(bake, bytes);
-			if (WriteDisk(s_player.folder + "/" + name, bytes))
-			{
-				// the files of this model, view model and kind that are not this one, and the recoloured pictures an earlier version
-				// kept for the model (<model>_h9hands256x256_..., a size right after the kind)
-				const std::string prefix = head, mine = name;
-				const std::string older = s_player.name + (kind == h9hg::kArms ? "_h9hands" : "_h9legs");
-				for (const std::string& n : FilesIn(s_player.folder))
-				{
-					if (n.size() <= 4 || n.compare(n.size() - 4, 4, ".bmp") != 0 || n == mine)
-						continue;
-					const bool same = n.size() > prefix.size() + 4 && n.compare(0, prefix.size(), prefix) == 0;
-					const bool legacy = n.size() > older.size() && n.compare(0, older.size(), older) == 0 && n[older.size()] >= '0' && n[older.size()] <= '9';
-					if (same || legacy)
-						remove((s_player.folder + "/" + n).c_str());
-				}
-			}
-		}
-	}
-	FreeView(file);
-	return ok;
-}
-
-// the texture of this view model's picture in the current player model's texels, 0 none
-int TextureFor(ViewEntry& v, int kind)
-{
-	if (v.tex[kind] > 0)
-	{
-		const char* name = s_api->GL_TextureName != nullptr ? s_api->GL_TextureName(v.tex[kind]) : nullptr;
+		const char* name = s_api->GL_TextureName(v.tex[kind]);
 		if (name != nullptr && v.texName[kind] == name)
-			return v.tex[kind];
-		v.tex[kind] = 0; // the renderer started again: made anew
+			s_api->GL_FreeTexture(v.tex[kind]);
 	}
-	if (v.failed[kind])
-		return 0;
+	v.tex[kind] = 0;
+	v.texName[kind].clear();
+}
 
-	const h9hg::Picture& pic = v.pic[kind];
-	h9hg::Bake bake;
-	if (!Baked(v, kind, bake))
+// A baked picture lands: the texture is made (the one main-thread cost of it) and takes the place of the one before it.
+void Land(const h9hg::BakeResult& r)
+{
+	if (r.player != s_player)
+		return;
+	ViewEntry* v = FindView(r.view);
+	v->asked[r.kind] = s_player;
+	if (!r.ok)
 	{
-		v.failed[kind] = true;
-		return 0;
+		v->failedFor[r.kind] = s_player;
+		return;
 	}
-	std::vector<unsigned char> rgba((size_t)pic.width * pic.height * 4);
-	h9hg::ToRgba(pic, bake, rgba.data());
 	char name[256];
-	snprintf(name, sizeof(name), "#h9hands/%s/%s/%d", s_player.name.c_str(), v.name.c_str(), kind);
+	snprintf(name, sizeof(name), "#h9hands/%s/%s/%d", r.player.c_str(), r.view.c_str(), r.kind);
 	int flags = 0;
-	if ((pic.flags & STUDIO_NF_NOMIPS) != 0)
-		flags |= TF_NOMIPMAP;
-	if ((pic.flags & STUDIO_NF_MASKED) != 0)
-		flags |= TF_HAS_ALPHA;
-	v.tex[kind] = s_api->GL_CreateTexture(name, pic.width, pic.height, rgba.data(), flags);
-	v.texName[kind] = name;
-	if (v.tex[kind] <= 0)
+	h9hg::ViewInfo info;
+	if (Bk().GetView(r.view, info))
 	{
-		v.tex[kind] = 0;
-		v.failed[kind] = true;
+		if ((info.flags[r.kind] & STUDIO_NF_NOMIPS) != 0)
+			flags |= TF_NOMIPMAP;
+		if ((info.flags[r.kind] & STUDIO_NF_MASKED) != 0)
+			flags |= TF_HAS_ALPHA;
 	}
-	return v.tex[kind];
+	const int tex = s_api->GL_CreateTexture(name, r.width, r.height, r.rgba.data(), flags);
+	if (tex <= 0)
+	{
+		v->failedFor[r.kind] = s_player;
+		return;
+	}
+	FreeTexture(*v, r.kind);
+	v->tex[r.kind] = tex;
+	v->texName[r.kind] = name;
+}
+
+// Once a frame: a file the worker wants through the engine (one), and a finished picture (one).
+void Tick()
+{
+	static double lastTime = -1.0;
+	const double now = gEngfuncs.GetClientTime();
+	if (now == lastTime)
+		return;
+	lastTime = now;
+
+	h9hg::Baker& b = Bk();
+	std::string path;
+	if (b.PopFileWanted(path))
+	{
+		int len = 0;
+		byte* data = gEngfuncs.COM_LoadFile(path.c_str(), 5, &len);
+		b.ProvideFile(path, data, data != nullptr ? (size_t)len : 0);
+		if (data != nullptr)
+			gEngfuncs.COM_FreeFile(data);
+	}
+	h9hg::BakeResult r;
+	if (b.PopResult(r))
+		Land(r);
 }
 } // namespace
 
@@ -491,24 +280,80 @@ void H9Hands_Begin(struct model_s* model, void* studiohdr)
 	const std::string player = LocalModel();
 	if (player.empty())
 		return;
+	h9hg::Baker& b = Bk();
+	if (!b.Usable())
+		return;
 
-	TakePlayer(player);
-	ViewEntry* v = TakeView(model, hdr);
+	// a new player model: the work for the one before is called off, and what each view model has stays on the screen until the new
+	// picture lands
+	if (player != s_player)
+	{
+		s_player = player;
+		s_meleeFor.clear();
+		for (ViewEntry& e : s_views)
+			e.asked[0].clear(), e.asked[1].clear();
+		b.ChangePlayer(player);
+	}
+	Tick();
+
+	ViewEntry* v = FindView(model->name);
+	if (!v->infoAsked)
+	{
+		b.WantView(v->name);
+		v->infoAsked = true;
+	}
+	if (!v->infoReady)
+	{
+		if (!b.GetView(v->name, v->info))
+			return;
+		v->infoReady = true;
+	}
+
+	// the held weapon's pictures first, v_melee's (the kicks) next; any other weapon waits for its first draw
+	for (int kind = 0; kind < 2; kind++)
+		if (v->info.has[kind] && v->asked[kind] != s_player && v->failedFor[kind] != s_player)
+		{
+			b.Request(v->name, kind, 0);
+			v->asked[kind] = s_player;
+		}
+	if (s_meleeFor != s_player)
+	{
+		s_meleeFor = s_player;
+		const std::string melee = MeleeOf(model->name);
+		if (!melee.empty() && melee != v->name)
+		{
+			b.WantView(melee);
+			b.Request(melee, h9hg::kBody, 1);
+			b.Request(melee, h9hg::kArms, 1);
+			ViewEntry* m = FindView(melee);
+			m->asked[0] = m->asked[1] = s_player;
+			v = FindView(model->name);
+		}
+	}
+
 	mstudiotexture_t* ptexture = (mstudiotexture_t*)((byte*)hdr + hdr->textureindex);
 	for (int kind = 0; kind < 2; kind++)
 	{
-		if (!v->has[kind])
+		if (!v->info.has[kind] || v->tex[kind] <= 0)
 			continue;
-		const h9hg::Picture& pic = v->pic[kind];
-		if (pic.slot >= hdr->numtextures || ptexture[pic.slot].width != pic.width || ptexture[pic.slot].height != pic.height)
+		if (s_api->GL_TextureName != nullptr)
+		{
+			const char* name = s_api->GL_TextureName(v->tex[kind]);
+			if (name == nullptr || v->texName[kind] != name)
+			{
+				// the renderer started again: the picture is asked for again (it is in its file)
+				v->tex[kind] = 0;
+				v->asked[kind].clear();
+				continue;
+			}
+		}
+		const int slot = v->info.slot[kind];
+		if (slot >= hdr->numtextures || ptexture[slot].width != v->info.width[kind] || ptexture[slot].height != v->info.height[kind])
 			continue;
-		const int tex = TextureFor(*v, kind);
-		if (tex <= 0)
-			continue;
-		s_swap[s_swaps].slot = pic.slot;
-		s_swap[s_swaps].index = ptexture[pic.slot].index;
+		s_swap[s_swaps].slot = slot;
+		s_swap[s_swaps].index = ptexture[slot].index;
 		s_swaps++;
-		ptexture[pic.slot].index = tex;
+		ptexture[slot].index = v->tex[kind];
 	}
 }
 

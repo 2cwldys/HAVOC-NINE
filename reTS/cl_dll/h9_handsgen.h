@@ -4,6 +4,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <atomic>
 #include <vector>
 
 namespace h9hg
@@ -45,12 +46,21 @@ struct Bake
 	unsigned char palette[768];
 };
 
+// Work that can be called off: the generation number it was started for, and a pointer to the one that is current. The rules look
+// at it now and then and give up (NULL, false) when the current one has moved on. A NULL Cancel is never called off.
+struct Cancel
+{
+	const std::atomic<unsigned>* current;
+	unsigned mine;
+	bool Is() const { return current != nullptr && current->load() != mine; }
+};
+
 // A player model's surface for the bake: the colours of its hand, forearm and leg texels, each with where it lies on the model in
 // a frame found from the skeleton's shape (see h9_handsgen.cpp).
 struct PlayerSurface;
 
 // NULL when the model has no neck (it is not a biped) or no hand, forearm or leg surface to take from.
-PlayerSurface* PlayerSurfaceOf(const Model& player);
+PlayerSurface* PlayerSurfaceOf(const Model& player, const Cancel* cancel = nullptr);
 void FreePlayerSurface(PlayerSurface* surface);
 
 // A view model's arms picture (kArms) or kicking body picture (kBody), found by the bones its triangles hang on. False when it
@@ -60,7 +70,7 @@ bool ViewPicture(const Model& view, int kind, Picture& out);
 // The view picture of this view model with the texels of its hands and forearms (kArms) or legs and feet (kBody) taken from the
 // player's own texture, every texel of the picture filled. False when the view model has no such picture or the player no such
 // surface.
-bool BakeView(const PlayerSurface& player, const Model& view, int kind, Bake& out);
+bool BakeView(const PlayerSurface& player, const Model& view, int kind, Bake& out, const Cancel* cancel = nullptr);
 
 // The baked picture as RGBA, width x height x 4 bytes (a masked texture's transparent index has alpha 0).
 void ToRgba(const Picture& pic, const Bake& bake, unsigned char* rgba);

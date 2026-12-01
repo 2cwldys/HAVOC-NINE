@@ -1184,5 +1184,36 @@ earlier ones.
 
 client.dll MD5 : c16c1f58eb68958ada885cf2fc035d8c
 
-The build in this folder (the first-person body to its kicks' retarget, and the hands of item 48 baked by rules version 3):
-client.dll MD5 : 2f9ff3da449076252effb45d2621e849
+Item 48, the bake off the drawing thread (2026-12-01):
+    The bake runs on a worker thread (h9_handsbake.cpp): the model files are read through the C runtime, the player model analysed
+    once and shared by its weapons' bakes (the last four kept), the pictures baked and saved there; the drawing thread only asks,
+    and makes the GL texture of a finished picture, one a frame, with the previous model's picture (or the default set's) drawn
+    until it lands. Order: the held weapon, v_melee, any other weapon at its first draw; a change of player model calls off the
+    work in flight. A model change costs the drawing thread about 2 ms in all, where it was 0.4 s to 2.5 s.
+    CMakeLists.txt links Threads::Threads to client.
+
+First-person body, round 5: the kick legs' twist and sides (2026-12-01)
+-------------------------------------------------------------
+
+Fix to round 4's retarget of the player's legs onto v_melee's kick.
+
+The player models' bind pose (each bone's default value) is turned a quarter from the way the models animate: in the
+bind pose the two thighs stand apart along x and the body faces -y; in every animation the body faces x and the thighs
+stand apart along y. Round 4 built each leg bone's rotation against a bind-pose frame that took the knee's hinge along
+y, so every thigh, calf and foot came out turned a quarter about its own axis: knees and feet to the side. The joint
+positions were right, so a drawing of the joints did not show it; the mesh did. The hinge is now the bind pose's own
+left axis (left thigh minus right thigh).
+
+Which leg is the left one was also decided in the bind pose, where the two thighs stand level in y, so on a model it
+came out by float rounding and could pair the player's right leg with v_melee's left. It is now told in the animated
+stance (the first sequence's first frame, a standing pose on all 148 player models): the left leg is the one at the
+larger y, as v_melee's left leg is in its idle pose.
+
+Checked and unchanged: the view's axes (forward, left = minus right, up; right-handed, no mirroring: the engine's
+cl_righthand flip is not used by this client), the view model's own side, the knee side.
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h, tests/body_retarget_test.cpp. Built from source, so
+this entry's hash supersedes the earlier ones.
+
+The build in this folder (the first-person body with round 5's leg retarget, the hands of item 48 baked on a worker thread):
+client.dll MD5 : 274a837d56cf36e532d5de8d5385ef23

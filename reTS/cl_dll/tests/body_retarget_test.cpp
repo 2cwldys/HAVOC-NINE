@@ -4,7 +4,8 @@
 //   - the hips stand where the view model's do;
 //   - each foot ends within the legs' reach of the view model's foot (the reach: l1 + l2);
 //   - every rotation it writes is a rotation (orthonormal, determinant 1);
-//   - the bone lengths of the player's legs are kept.
+//   - the bone lengths of the player's legs are kept;
+//   - the player's left leg reaches for the view model's left foot (the same side of the hips axis).
 //   body_retarget_test <input dump> <output file>
 #include "../h9_body_retarget.h"
 
@@ -79,6 +80,7 @@ int main(int argc, char** argv)
 
 	H9RtPlayer pl;
 	H9RtVm vm;
+	pl.restLeft = rdv(in);
 	pl.n = (int)rd(in);
 	pl.pelvis = (int)rd(in);
 	pl.spine0 = (int)rd(in);
@@ -139,6 +141,8 @@ int main(int argc, char** argv)
 			CHECK(fabsf(H9len(H9sub(outP[b2], outP[b1])) - l2) < 0.05f);
 			// the foot is within the reach of the view model's foot: the player's legs are longer by their ratio at most
 			CHECK(H9len(H9sub(outP[b2], vm.pos[L][2])) < 25.0f);
+			// the side: this foot is nearer its own view model foot than the other leg's
+			CHECK(H9len(H9sub(outP[b2], vm.pos[L][2])) <= H9len(H9sub(outP[b2], vm.pos[1 - L][2])) + 1.0f);
 		}
 		fprintf(out, "\n");
 		for (int i = 0; i < pl.n; i++)

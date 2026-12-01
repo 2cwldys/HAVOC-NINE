@@ -8,11 +8,16 @@
 // (<model>_<view>_<kind><w>x<h>.bmp) and the same as 24-bit (<model>_<view>_<kind>_rgb.bmp), and the time the bake took.
 //   cmake --build <dir> --target handsgen_test --config Release
 //   handsgen_test <game folder> [<output folder> [<name>=<number> ... <player model> ...]]
+// With async=1 it also times what the worker thread (h9_handsbake.cpp) costs the main thread over a change of player model: the
+// time of the calls the game's thread makes (a QueryPerformanceCounter around each), against the same work done on that thread.
 // A <name>=<number> changes one of the rules' numbers (Tuning in h9_handsgen.h: handCell, handK, handSigma, foreCell, foreK, foreSigma,
 // foreAxis, legCell, legK, legSigma, legAxis, ao, aoLow, aoHigh, blend, handThin), and tag=<text> ends the file names with _<text>, to compare settings.
 #include "../h9_handsgen.h"
+#include "../h9_handsbake.h"
 
+#include <algorithm>
 #include <chrono>
+#include <thread>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,8 +26,13 @@
 
 #ifdef _WIN32
 #include <io.h>
+#include <direct.h>
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 #else
 #include <dirent.h>
+#include <sys/stat.h>
 #endif
 
 using namespace h9hg;
@@ -39,7 +49,7 @@ static int g_failed = 0, g_checked = 0;
 		} \
 	} while (0)
 
-static bool ReadFile(const std::string& path, std::vector<unsigned char>& out)
+static bool ReadWhole(const std::string& path, std::vector<unsigned char>& out)
 {
 	FILE* f = fopen(path.c_str(), "rb");
 	if (f == nullptr)
@@ -53,7 +63,7 @@ static bool ReadFile(const std::string& path, std::vector<unsigned char>& out)
 	return ok;
 }
 
-static void WriteFile(const std::string& path, const std::vector<unsigned char>& data)
+static void WriteWhole(const std::string& path, const std::vector<unsigned char>& data)
 {
 	FILE* f = fopen(path.c_str(), "wb");
 	if (f == nullptr)
@@ -85,7 +95,7 @@ static void WriteRgb(const std::string& path, int w, int h, const unsigned char*
 			o[1] = c[1];
 			o[2] = c[0];
 		}
-	WriteFile(path, out);
+	WriteWhole(path, out);
 }
 
 static std::vector<std::string> ViewModels(const std::string& dir)
@@ -117,6 +127,141 @@ static std::vector<std::string> ViewModels(const std::string& dir)
 	return names;
 }
 
+// milliseconds, from the performance counter
+static double NowMs()
+{
+#ifdef _WIN32
+	LARGE_INTEGER f, c;
+	QueryPerformanceFrequency(&f);
+	QueryPerformanceCounter(&c);
+	return 1000.0 * (double)c.QuadPart / (double)f.QuadPart;
+#else
+	return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+#endif
+}
+
+// One change of player model, the way the game's thread sees it: what the thread pays for the calls the game makes, a frame being
+// 2 ms here, until the held weapon's, v_melee's two pictures have landed. `quick` follows another change at once.
+static void ChangeAsync(Baker& baker, const std::string& name, bool quick, double* wall)
+{
+	const char* ak = "models/matchmode/default/v_ak47.mdl";
+	const char* melee = "models/matchmode/default/v_melee.mdl";
+	double t = NowMs();
+	const double start = t;
+	baker.ChangePlayer(name);
+	const double tChange = NowMs() - t;
+	t = NowMs();
+	baker.WantView(ak);
+	baker.Request(ak, kArms, 0);
+	baker.WantView(melee);
+	baker.Request(melee, kBody, 1);
+	baker.Request(melee, kArms, 1);
+	const double tAsk = NowMs() - t;
+	if (quick)
+		return;
+
+	double worst = 0.0, total = 0.0, texture = 0.0;
+	int polls = 0, got = 0;
+	while (got < 3 && NowMs() - start < 120000.0)
+	{
+		t = NowMs();
+		std::string wanted;
+		baker.PopFileWanted(wanted);
+		BakeResult r;
+		const bool landed = baker.PopResult(r);
+		if (landed)
+		{
+			// the texture's upload stands in as a copy of the picture (the engine's call is not here)
+			std::vector<unsigned char> copy(r.rgba);
+			got++;
+			texture = std::max(texture, NowMs() - t);
+		}
+		const double dt = NowMs() - t;
+		worst = std::max(worst, dt);
+		total += dt;
+		polls++;
+		std::this_thread::sleep_for(std::chrono::milliseconds(2));
+	}
+	*wall = NowMs() - start;
+	printf("  %-22s main thread: ChangePlayer %.3f ms, requests %.3f ms, %d polls worst %.3f ms (a landing picture's copy %.3f ms), all %.3f ms; "
+		"worker until all three are in: %.0f ms\n", name.c_str(), tChange, tAsk, polls, worst, texture, tChange + tAsk + total, *wall);
+}
+
+static void RunAsync(const std::string& game, const std::string& outDir, const std::vector<std::string>& players)
+{
+	const std::string saved = (outDir.empty() ? std::string(".") : outDir) + "/saved" + std::to_string((long long)NowMs());
+#ifdef _WIN32
+	_mkdir(saved.c_str());
+#else
+	mkdir(saved.c_str(), 0777);
+#endif
+	Baker baker;
+	baker.SetRoots(std::vector<std::string>(1, game));
+	baker.SetFilesFolder(saved);
+	CHECK(baker.Usable());
+	printf("model change, bakes made (nothing in %s yet):\n", saved.c_str());
+	double wall = 0.0;
+	for (const std::string& n : players)
+		ChangeAsync(baker, n, false, &wall);
+	printf("the same models again, the pictures read from their files:\n");
+	for (const std::string& n : players)
+		ChangeAsync(baker, n, false, &wall);
+
+	// the same work on the game's thread, as it was: the player model's surface and the held weapon's arms picture
+	printf("the same change with all of it on the game's thread (surface + v_ak47 arms bake, no files):\n");
+	for (const std::string& n : players)
+	{
+		const std::string base = game + "/models/player/" + n + "/" + n;
+		std::vector<unsigned char> data, tdata, vdata;
+		const double t0 = NowMs();
+		const bool hasT = ReadWhole(base + "T.mdl", tdata) || ReadWhole(base + "t.mdl", tdata);
+		CHECK(ReadWhole(base + ".mdl", data));
+		CHECK(ReadWhole(game + "/models/matchmode/default/v_ak47.mdl", vdata));
+		const Model m{data.data(), (int)data.size(), hasT ? tdata.data() : nullptr, hasT ? (int)tdata.size() : 0};
+		const Model vm{vdata.data(), (int)vdata.size(), nullptr, 0};
+		PlayerSurface* surface = PlayerSurfaceOf(m);
+		Bake bake;
+		Picture pic;
+		const bool ok = surface != nullptr && ViewPicture(vm, kArms, pic) && BakeView(*surface, vm, kArms, bake);
+		std::vector<unsigned char> rgba((size_t)pic.width * pic.height * 4);
+		if (ok)
+			ToRgba(pic, bake, rgba.data());
+		printf("  %-22s main thread: %.1f ms\n", n.c_str(), NowMs() - t0);
+		FreePlayerSurface(surface);
+	}
+
+	// models changed one after another before any bake finished: the work in flight is called off and only the last model's pictures
+	// come
+	if (players.size() >= 3)
+	{
+		const std::string saved2 = saved + "b";
+#ifdef _WIN32
+		_mkdir(saved2.c_str());
+#else
+		mkdir(saved2.c_str(), 0777);
+#endif
+		Baker fresh;
+		fresh.SetRoots(std::vector<std::string>(1, game));
+		fresh.SetFilesFolder(saved2);
+		printf("three changes in a row on a fresh worker, nothing baked yet (%s, %s, then %s):\n", players[0].c_str(), players[1].c_str(), players[2].c_str());
+		ChangeAsync(fresh, players[0], true, &wall);
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		ChangeAsync(fresh, players[1], true, &wall);
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		const double started = NowMs();
+		ChangeAsync(fresh, players[2], false, &wall);
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		BakeResult r;
+		int stale = 0;
+		while (fresh.PopResult(r))
+			if (r.player != players[2])
+				stale++;
+		(void)started;
+		CHECK(stale == 0);
+		printf("  pictures of an earlier model that came: %d\n", stale);
+	}
+}
+
 int main(int argc, char** argv)
 {
 	if (argc < 2)
@@ -127,6 +272,7 @@ int main(int argc, char** argv)
 	const std::string game = argv[1];
 	const std::string outDir = argc > 2 ? argv[2] : "";
 	std::string tag;
+	bool async = false;
 	std::vector<std::string> players;
 	for (int a = 3; a < argc; a++)
 	{
@@ -142,6 +288,8 @@ int main(int argc, char** argv)
 		Tuning& t = TuningRef();
 		if (key == "tag")
 			tag = "_" + arg.substr(eq + 1);
+		else if (key == "async")
+			async = value != 0.0;
 		else if (key == "handCell")
 			t.handCell = value;
 		else if (key == "foreCell")
@@ -185,7 +333,7 @@ int main(int argc, char** argv)
 		for (const std::string& n : ViewModels(dir))
 		{
 			std::vector<unsigned char> data;
-			CHECK(ReadFile(dir + n, data));
+			CHECK(ReadWhole(dir + n, data));
 			const Model m{data.data(), (int)data.size(), nullptr, 0};
 			Picture arms, body;
 			const bool hasArms = ViewPicture(m, kArms, arms), hasBody = ViewPicture(m, kBody, body);
@@ -198,12 +346,19 @@ int main(int argc, char** argv)
 	CHECK(views >= 42);
 	printf("%d view models\n", views);
 
+	if (async)
+	{
+		RunAsync(game, outDir, players);
+		printf("%d checks, %d failed\n", g_checked, g_failed);
+		return g_failed == 0 ? 0 : 1;
+	}
+
 	for (const std::string& name : players)
 	{
 		const std::string base = game + "/models/player/" + name + "/" + name;
 		std::vector<unsigned char> data, tdata;
-		CHECK(ReadFile(base + ".mdl", data));
-		const bool hasT = ReadFile(base + "T.mdl", tdata) || ReadFile(base + "t.mdl", tdata);
+		CHECK(ReadWhole(base + ".mdl", data));
+		const bool hasT = ReadWhole(base + "T.mdl", tdata) || ReadWhole(base + "t.mdl", tdata);
 		const Model m{data.data(), (int)data.size(), hasT ? tdata.data() : nullptr, hasT ? (int)tdata.size() : 0};
 		const auto t0 = std::chrono::steady_clock::now();
 		PlayerSurface* surface = PlayerSurfaceOf(m);
@@ -223,7 +378,7 @@ int main(int argc, char** argv)
 		for (const Case& c : {Case{"v_ak47", kArms}, Case{"v_melee", kArms}, Case{"v_melee", kBody}})
 		{
 			std::vector<unsigned char> vdata;
-			CHECK(ReadFile(game + "/models/matchmode/default/" + c.view + ".mdl", vdata));
+			CHECK(ReadWhole(game + "/models/matchmode/default/" + c.view + ".mdl", vdata));
 			const Model vm{vdata.data(), (int)vdata.size(), nullptr, 0};
 			Picture pic;
 			CHECK(ViewPicture(vm, c.kind, pic));
@@ -243,7 +398,7 @@ int main(int argc, char** argv)
 				std::vector<unsigned char> rgba((size_t)pic.width * pic.height * 4);
 				ToRgba(pic, back, rgba.data());
 				const std::string stem = outDir + "/" + name + "_" + c.view + "_" + (c.kind == kArms ? "hands" : "legs");
-				WriteFile(stem + std::to_string(pic.width) + "x" + std::to_string(pic.height) + tag + ".bmp", bmp);
+				WriteWhole(stem + std::to_string(pic.width) + "x" + std::to_string(pic.height) + tag + ".bmp", bmp);
 				WriteRgb(stem + "_rgb" + tag + ".bmp", pic.width, pic.height, rgba.data());
 			}
 		}

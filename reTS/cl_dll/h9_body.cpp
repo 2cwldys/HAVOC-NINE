@@ -501,15 +501,24 @@ static void BuildSkeleton(const studiohdr_t* hdr, H9BodySkeleton& sk)
 					found++;
 				}
 			}
-			if (found == 2)
+			// the left leg is the one at the larger y in the animated stance (a model animates facing x, y its left);
+			// the bind pose cannot tell: its two thighs stand level in y
+			static float stance[H9BODY_MAXBONES][3][4];
+			if (found == 2 && PoseWorld(hdr, 0, 0, stance))
 			{
-				const int left = world[chains[0][0]][1][3] >= world[chains[1][0]][1][3] ? 0 : 1;
+				const int left = stance[chains[0][0]][1][3] >= stance[chains[1][0]][1][3] ? 0 : 1;
 				for (j = 0; j < 3; j++)
 				{
 					sk.plLeg[0][j] = chains[left][j];
 					sk.plLeg[1][j] = chains[1 - left][j];
 				}
-				sk.plLegsOk = true;
+				const H9V3 lt = H9v(world[sk.plLeg[0][0]][0][3], world[sk.plLeg[0][0]][1][3], world[sk.plLeg[0][0]][2][3]);
+				const H9V3 rt = H9v(world[sk.plLeg[1][0]][0][3], world[sk.plLeg[1][0]][1][3], world[sk.plLeg[1][0]][2][3]);
+				const H9V3 rl = H9unit(H9sub(lt, rt));
+				sk.plRestLeft[0] = rl.x;
+				sk.plRestLeft[1] = rl.y;
+				sk.plRestLeft[2] = rl.z;
+				sk.plLegsOk = H9len(H9sub(lt, rt)) > 1.0f;
 			}
 		}
 	}
@@ -1042,6 +1051,7 @@ bool H9Body_Retarget(const void* studiohdr, float (*bones)[3][4], float (*light)
 	static bool done[H9RT_MAXBONES];
 
 	pl.n = n;
+	pl.restLeft = H9v(sk->plRestLeft[0], sk->plRestLeft[1], sk->plRestLeft[2]);
 	pl.pelvis = sk->pelvis;
 	pl.spine0 = sk->spine[0];
 	for (int L = 0; L < 2; L++)

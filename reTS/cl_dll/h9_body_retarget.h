@@ -125,9 +125,11 @@ struct H9RtVm
 };
 
 // the player model: bones with their parents (a parent has a lower index), the rest pose's world transforms (its own
-// space: x forward, y left, z up), the hips (pelvis), the first bone of the spine, and the legs left then right
+// space: the pose is turned a quarter from the way the model animates, so its left is not y), the hips (pelvis), the
+// first bone of the spine, and the legs left then right; restLeft is the rest pose's left (left thigh minus right)
 struct H9RtPlayer
 {
+	H9V3 restLeft;
 	int n;
 	int parent[H9RT_MAXBONES];
 	H9M3 restR[H9RT_MAXBONES];
@@ -208,7 +210,7 @@ static inline void H9Rt_Solve(const H9RtPlayer& pl, const H9RtVm& vm, const H9M3
 
 		const H9V3 pr1 = H9unit(H9sub(pl.restP[b1], pl.restP[b0]));
 		const H9V3 pr2 = H9unit(H9sub(pl.restP[b2], pl.restP[b1]));
-		const H9M3 Cr1 = H9frame(pr1, LEFT), Cr2 = H9frame(pr2, LEFT);
+		const H9M3 Cr1 = H9frame(pr1, pl.restLeft), Cr2 = H9frame(pr2, pl.restLeft);
 		const H9M3 Ct1 = H9frame(d1, h), Ct2 = H9frame(d2, h);
 		legR[b0] = H9mulMM(H9mulMT(Ct1, Cr1), pl.restR[b0]);
 		legR[b1] = H9mulMM(H9mulMT(Ct2, Cr2), pl.restR[b1]);

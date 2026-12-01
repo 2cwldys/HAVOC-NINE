@@ -196,6 +196,7 @@ target_sources(client PRIVATE
 	h9_watersounds.cpp
 	h9_body.cpp
 	h9_handsgen.cpp
+	h9_handsbake.cpp
 	h9_hands.cpp
 	h9_tts.cpp
 	h9_tts_kokoro.cpp
@@ -335,6 +336,7 @@ target_sources(client PRIVATE
 	h9_watersounds.h
 	h9_body.h
 	h9_handsgen.h
+	h9_handsbake.h
 	h9_hands.h
 	h9_tts.h
 	h9_tts_catalogue.h
@@ -479,7 +481,14 @@ add_executable(rallysteer_test EXCLUDE_FROM_ALL
 add_executable(handsgen_test EXCLUDE_FROM_ALL
 	tests/handsgen_test.cpp
 	h9_handsgen.cpp
-	h9_handsgen.h)
+	h9_handsgen.h
+	h9_handsbake.cpp
+	h9_handsbake.h)
+find_package(Threads)
+if(Threads_FOUND)
+	target_link_libraries(handsgen_test PRIVATE Threads::Threads)
+	target_link_libraries(client PRIVATE Threads::Threads)
+endif()
 
 # The per-gamemode key layouts' logic alone: key names against keydefs.h, bind-line parsing, press, repeat and release, held keys, the shipped files.
 #   cmake --build <dir> --target keymap_test --config Release, then run keymap_test

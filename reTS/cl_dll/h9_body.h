@@ -55,8 +55,9 @@ void H9Body_PushBack(float* origin);
 //  spine     the bones from the one over the hips up to the neck: the neck's ancestors with one child each, bottom
 //            first, the neck last. The upper body is folded from the lowest of them over the cut (H9Body_FoldUpper).
 //  pelvis    the bone the spine stands on; feet: the ends of its other children's chains (the legs).
-//  plLeg     the legs: the first three bones of the two chains under the hips that are not the spine, left then right;
-//            restW the rest pose's world transforms.
+//  plLeg     the legs: the first three bones of the two chains under the hips that are not the spine, left then right
+//            (told in the animated stance, the first sequence's first frame: the bind pose is turned a quarter from it
+//            and its two thighs stand level); plRestLeft the bind pose's left axis; restW its world transforms.
 //  seqKick   per sequence, 0 not read yet, 1 not a kick, 2 a kick (H9Body_KickFrame).
 //  upper[i]  the height rule's fold where the shape rule found no neck: the bones above 70% of the model's height and
 //            everything under them, each on the nearest kept bone above it (upperAnchor).
@@ -87,6 +88,7 @@ struct H9BodySkeleton
 	float legLength; // the rest pose's hips over its lowest foot
 	bool plLegsOk;
 	short plLeg[2][3];
+	float plRestLeft[3];
 	float restW[H9BODY_MAXBONES][3][4];
 	bool hasUpper;
 	bool hasVLegs;

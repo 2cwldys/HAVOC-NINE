@@ -1362,10 +1362,10 @@ struct PlayerSurface
 	Cloud legs;
 };
 
-PlayerSurface* PlayerSurfaceOf(const Model& model)
+PlayerSurface* PlayerSurfaceOf(const Model& model, const Cancel* cancel)
 {
 	Mdl m;
-	if (!m.Load(model))
+	if (!m.Load(model) || (cancel != nullptr && cancel->Is()))
 		return nullptr;
 	std::vector<ArmSpec> specs;
 	int pelvis = -1;
@@ -1408,6 +1408,11 @@ PlayerSurface* PlayerSurfaceOf(const Model& model)
 	// the surface: every texel of the triangles that lie on a hand, a forearm or a leg
 	for (const Mesh& mesh : m.meshes)
 	{
+		if (cancel != nullptr && cancel->Is())
+		{
+			delete s;
+			return nullptr;
+		}
 		if (mesh.slot < 0 || mesh.slot >= (int)m.tex.size() || m.tex[mesh.slot].width <= 0 || (m.tex[mesh.slot].flags & 0x0020) != 0)
 			continue;
 		const Tex& tex = m.tex[mesh.slot];
@@ -1488,10 +1493,10 @@ bool ViewPicture(const Model& model, int kind, Picture& out)
 	return true;
 }
 
-bool BakeView(const PlayerSurface& player, const Model& model, int kind, Bake& out)
+bool BakeView(const PlayerSurface& player, const Model& model, int kind, Bake& out, const Cancel* cancel)
 {
 	Mdl m;
-	if (!m.Load(model))
+	if (!m.Load(model) || (cancel != nullptr && cancel->Is()))
 		return false;
 	Rig rig(m.numbones);
 	ViewRig(m, rig);
@@ -1556,6 +1561,8 @@ bool BakeView(const PlayerSurface& player, const Model& model, int kind, Bake& o
 	{
 		if (mesh.slot != slot)
 			continue;
+		if (cancel != nullptr && cancel->Is())
+			return false;
 		for (const Tri& tri : mesh.tris)
 		{
 			int arm = -1;
@@ -1597,6 +1604,8 @@ bool BakeView(const PlayerSurface& player, const Model& model, int kind, Bake& o
 	bool baked = false;
 	for (size_t i = 0; i < area; i++)
 	{
+		if ((i & 1023) == 0 && cancel != nullptr && cancel->Is())
+			return false;
 		const unsigned char* own = pal + px[i] * 3;
 		rgb[i * 3] = own[0];
 		rgb[i * 3 + 1] = own[1];
@@ -1635,6 +1644,8 @@ bool BakeView(const PlayerSurface& player, const Model& model, int kind, Bake& o
 		return false;
 
 	// the view picture's own shading back on the hands and the forearms: the fingers' definition, the arm's roundness
+	if (cancel != nullptr && cancel->Is())
+		return false;
 	if (kind == kArms && g_tuning.ao > 0.0)
 	{
 		std::vector<double> L(area);
