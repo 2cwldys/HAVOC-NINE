@@ -299,7 +299,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_presence
 
-`src/h9_presence.sma`. 14 cvars.
+`src/h9_presence.sma`. Config: `h9_presence.cfg`. 14 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -311,7 +311,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_presence_key` | (empty) | a hand-made key; never shown |
 | `h9_presence_names` | `0` | 1: havoc9.org names on H9 maps (needs h9_presence_challenge 1) |
 | `h9_presence_server` | (empty) | a hand-made key's server: its public IPv4:port, as havoc9.org lists it |
-| `h9_presence_url` | `https://game.havoc9.org/api/presence/report` | (no description yet) |
+| `h9_presence_url` | `https://game.havoc9.org/api/presence/report` | Where reports go; without its /report, also where the server enrolls and where h9_community's calls go. |
 | `h9_preset` | (empty) | the game-mode preset this server runs (Assault, Siege, TeamElimination): havoc9.org judges its files against that mode's list and the shared one. |
 | `h9_public` | `0` | 1: this Create Game announces itself to the H9 server list every 15 seconds, so it is listed (in everyone's Internet tab) and, on havoc9.org, public: its |
 | `h9_require_account` | `0` | 1: havoc9.org accounts only. |
@@ -371,7 +371,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_advertise
 
-`src/ts_advertise.sma`. 7 cvars.
+`src/ts_advertise.sma`. Config: `ts_advertise.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -380,7 +380,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_ad_cooldown` | `1800` | seconds between adverts, for the whole server |
 | `tsm_ad_flag` | (empty) | an admin flag needed to advertise; empty, anyone |
 | `tsm_ad_minplayers` | `1` | players needed on before an advert goes |
-| `tsm_ad_role` | `1559132404424380436` | (no description yet) |
+| `tsm_ad_role` | `1559132404424380436` | The Discord role to ping, by id. |
 | `tsm_ad_token` | (empty) | the Discord bot's token; never shown |
 
 #### ts_assault
