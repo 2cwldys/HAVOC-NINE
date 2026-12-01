@@ -1289,6 +1289,31 @@ Lines of the previous diff that this build replaced, kept here:
 +	qboolean nr_model = R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
 Diff sha256 d751e7c3f19b851581e822c78e566531f47b3d4f9f199d75b6944cece42e9e09, the diff below.
 
+Generated Tue 12/01/2026  2:15:56.92, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++CVAR_DEFINE_AUTO( h9_nr_viewmodel, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on the view model (0 drawn as before); reserved for the model phase" );
++CVAR_DEFINE_AUTO( h9_nr_playermodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before); reserved for the model phase" );
++CVAR_DEFINE_AUTO( h9_nr_shadows, "1", FCVAR_ARCHIVE, "h9_newrenderer: shadow maps for the strongest lamps near the view, cast by the world and by players and models (0 off, 1 on)" );
+Diff sha256 974c9498114d579d7b8caf19f0a51fa75a6f21000adf60d23944d51cdae802fd, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -4099,7 +4124,7 @@ index 1e4d23e9..351cbf50 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..3307ce31
+index 00000000..990de553
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
 @@ -0,0 +1,6617 @@
@@ -4176,8 +4201,8 @@ index 00000000..3307ce31
 +CVAR_DEFINE_AUTO( h9_nr_brushents, "1", FCVAR_ARCHIVE, "h9_newrenderer: the new lighting on brush entities, doors, glass (0 off, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
-+CVAR_DEFINE_AUTO( h9_nr_viewmodel, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on the view model (0 drawn as before); reserved for the model phase" );
-+CVAR_DEFINE_AUTO( h9_nr_playermodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before); reserved for the model phase" );
++CVAR_DEFINE_AUTO( h9_nr_viewmodel, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on the view model (0 drawn as before)" );
++CVAR_DEFINE_AUTO( h9_nr_playermodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before)" );
 +CVAR_DEFINE_AUTO( h9_nr_post, "1", FCVAR_ARCHIVE, "h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_post_brightness, "0", FCVAR_ARCHIVE, "h9_newrenderer colour pass: brightness added (-1 to 1, 0 none)" );
 +CVAR_DEFINE_AUTO( h9_nr_post_contrast, "1.04", FCVAR_ARCHIVE, "h9_newrenderer colour pass: contrast (0 to 3, 1 none)" );
@@ -4198,7 +4223,7 @@ index 00000000..3307ce31
 +CVAR_DEFINE_AUTO( h9_nr_ao, "1", FCVAR_ARCHIVE, "h9_newrenderer: screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to 2)" );
 +CVAR_DEFINE_AUTO( h9_nr_ssr, "1", FCVAR_ARCHIVE, "h9_newrenderer: screen-space reflections of what is on screen, over the probes (0 off, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_reflect_base, "0.82", FCVAR_ARCHIVE, "h9_newrenderer: every world and brush surface reflects as the glossy floors do; below 1 rough surfaces reflect a little weaker and softer (0 each material its own, 0.82 default, 1 as strong as the floors, up to 3)" );
-+CVAR_DEFINE_AUTO( h9_nr_shadows, "1", FCVAR_ARCHIVE, "h9_newrenderer: shadow maps for the strongest lamps near the view, cast by the world and by players and models (0 off, 1 on)" );
++CVAR_DEFINE_AUTO( h9_nr_shadows, "1", FCVAR_ARCHIVE, "h9_newrenderer: shadow maps for every lamp the view can see, cast by the world and by players and models (0 off, 1 on; h9_nr_shadow_max caps them)" );
 +CVAR_DEFINE_AUTO( h9_nr_glow, "0.3", FCVAR_ARCHIVE, "h9_newrenderer: a faint halo at real light fixtures (texture lights, not signs, screens or neon), drawn over them only, no light on walls or floors (0 off, up to 2)" );
 +CVAR_DEFINE_AUTO( h9_nr_post_look, "1", FCVAR_ARCHIVE, "h9_newrenderer: the look of the colour pass (1 mcs1v's: its tone curve, grade and vignette, or the map's own env_postfx_controller; 0 the h9_nr_post_* values)" );
 +CVAR_DEFINE_AUTO( h9_nr_gi, "1", FCVAR_ARCHIVE, "h9_newrenderer: indirect light, the room's light bounced off what is round a surface, from the reflection probes (0 off, 1 normal, up to 3)" );

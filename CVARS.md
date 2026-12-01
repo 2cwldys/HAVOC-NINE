@@ -55,7 +55,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_hdr` | `1` | h9_newrenderer: draw the scene in half floats, so bright light does not clip (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_lighting` | `2.2` | h9_newrenderer: per-pixel light from the map's lamps on every surface, a pool in each lamp's colour (0 off, 2.2 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_materials` | `1` | h9_newrenderer: materials from sound/materials.txt and texture names (0 every texture is concrete) | `engine-h9-newrenderer.patch` |
-| `h9_nr_playermodels` | `1` | h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before); reserved for the model phase | `engine-h9-newrenderer.patch` |
+| `h9_nr_playermodels` | `1` | h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post` | `1` | h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post_accent` | `164 123 22` | h9_newrenderer colour pass: the accent colour, red green blue 0 to 255 | `engine-h9-newrenderer.patch` |
 | `h9_nr_post_accent_scale` | `0` | h9_newrenderer colour pass: how far colours unlike the accent go grey (0 none to 1) | `engine-h9-newrenderer.patch` |
@@ -78,11 +78,11 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_shadow_max` | `0` | h9_nr_shadows: how many lamps cast shadows at most (0 every lamp the view can see) | `engine-h9-newrenderer.patch` |
 | `h9_nr_shadow_res` | `4096` | h9_nr_shadows: the shadow atlas's size (2048, 4096 or 8192; bigger holds more lamps at full size) | `engine-h9-newrenderer.patch` |
 | `h9_nr_shadow_self` | `1` | h9_nr_shadows: your own player casts a shadow in first person too (0 off, 1 on) | `engine-h9-newrenderer.patch` |
-| `h9_nr_shadows` | `1` | h9_newrenderer: shadow maps for the strongest lamps near the view, cast by the world and by players and models (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_shadows` | `1` | h9_newrenderer: shadow maps for every lamp the view can see, cast by the world and by players and models (0 off, 1 on; h9_nr_shadow_max caps them) | `engine-h9-newrenderer.patch` |
 | `h9_nr_specular` | `1` | h9_newrenderer: highlights from the map's lights (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ssr` | `1` | h9_newrenderer: screen-space reflections of what is on screen, over the probes (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_tonemap` | `1` | h9_newrenderer: roll bright light off softly instead of clipping it to white (0 off, 1 on) | `engine-h9-newrenderer.patch` |
-| `h9_nr_viewmodel` | `1` | h9_newrenderer: metal and lighting on the view model (0 drawn as before); reserved for the model phase | `engine-h9-newrenderer.patch` |
+| `h9_nr_viewmodel` | `1` | h9_newrenderer: metal and lighting on the view model (0 drawn as before) | `engine-h9-newrenderer.patch` |
 | `h9_nr_water` | `1` | h9_newrenderer: water that reflects, shows what lies under it and ripples where someone moves through it (0 drawn as before, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_water_reflect` | `2` | h9_newrenderer: water reflections (0 none, 1 the reflection probes only, 2 a mirror of the scene on the main water plane in view) | `engine-h9-newrenderer.patch` |
 | `h9_nr_water_refract` | `1` | h9_newrenderer: see through water to what lies under it, tinted with depth (0 the water's texture as before, 1 on) | `engine-h9-newrenderer.patch` |

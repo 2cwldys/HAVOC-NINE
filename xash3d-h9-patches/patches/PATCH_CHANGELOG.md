@@ -2409,3 +2409,5 @@ Round R7 (every visible lamp casts):
 - h9_nr_shadow_self (archived, default 1): in first person the local player's studio model is set up once more after
   the solid entities for the shadow casters only (no colour, no depth, an empty scissor box), so it casts a cube and a
   contact shadow and counts in the lamps' choice; not when dead, spectating, in a camera view or in third person.
+- Cvar descriptions: h9_nr_shadows names every lamp the view can see; h9_nr_viewmodel and h9_nr_playermodels
+  no longer say they are reserved (both switch the models' new lighting).
