@@ -46,7 +46,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Commands.amxx",
-      "sha256": "0c74817b4922ee9f5fb0473e3ab5384d3c1f443d7b97c795395bcf936cddb13b",
+      "sha256": "68c9274d53dda432944a8e5520079a961f1e3c134f944462a16a0a36c6502771",
       "note": "build 1.70"
     },
     {
@@ -58,7 +58,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "bde00f341d5fd5b2bd8c7787c5795e041a913302c95271c897e871e44d0b58d8",
+      "sha256": "79b2e25d196563f98c7a184c8968f90b31355f24a985492f26ba0a5c9eb870e9",
       "note": "build 1.70"
     },
     {
@@ -298,7 +298,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "64ad2c5e6c04bffb10e762383ed64576b9144507ed51dc513d2c6272f4733ca8",
+      "sha256": "beffa85f279f383198a0bc9934f80a79e88bfaf1c674cf34c09b5d7731b1515b",
       "note": "build 1.70"
     },
     {

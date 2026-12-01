@@ -67,6 +67,25 @@ INSERT OR IGNORE INTO arp_jobs VALUES ('Strategist',90,'im');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Hetman',100,'im');
 -- Insurrection: the head. No job right holds n, so only an admin can offer this job
 INSERT OR IGNORE INTO arp_jobs VALUES ('Liberator',130,'in');
+-- The Proletarians' security, Consolidated Labor Protection (on a plaque, Labor Protection): it guards the doors of a town the Proletarians hold, the town of the player who
+-- claimed it in a siege. These jobs come after the Liberator, so that every job above keeps its number. Every job holds o (the faction letter, as i is the Insurrection's) and
+-- one tier letter of its own: p the junior ranks, q the supervisors, r the command. None of o to r is the police letter, the medical letter, g, z or a letter of
+-- arp_h9_insurgent_access, so every holder stays on team 3, the Proletarians: taking one of these jobs puts nobody on another team, and the ranks have no police powers (those are
+-- the letter a's). Never put o, p, q or r into arp_police_access, arp_medical_access or arp_h9_insurgent_access (configs\arp\arp.cfg): the holders would change team.
+-- There is no head job: the leader of a Proletarian town is the player who claimed it. A job right of p, pq or pqr (arp_setjobright) offers and takes the ranks below it as the
+-- Ministry's c, cd, cde and cdef do; never give o as a job right, it offers every job here at once. With arp_h9_holder_hire on, the claimant of a town the Proletarians hold
+-- offers and takes these jobs with no job right (ARP_SiegeDoors).
+-- Proletarian security: junior ranks
+INSERT OR IGNORE INTO arp_jobs VALUES ('Security Associate',20,'op');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Patrol Officer',25,'op');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Senior Officer',30,'op');
+-- Proletarian security: supervisors
+INSERT OR IGNORE INTO arp_jobs VALUES ('Shift Supervisor',45,'oq');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Site Supervisor',50,'oq');
+-- Proletarian security: the command
+INSERT OR IGNORE INTO arp_jobs VALUES ('Security Manager',70,'or');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Regional Director',80,'or');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Chief of Protection',90,'or');
 
 -- Optional, the Medical Division above the Ensign (the museum's list stops at M-Ensign). Remove the leading "-- " to use a line.
 -- INSERT OR IGNORE INTO arp_jobs VALUES ('M-Sergeant 1',45,'bd');

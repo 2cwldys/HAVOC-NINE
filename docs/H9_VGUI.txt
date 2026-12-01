@@ -822,10 +822,19 @@ a hint dim; a game without it draws the lines as the plain notice they read as (
               2 flash, 3 bar), byte anchor, short y (offset), byte r, g,
               b, byte hold and byte fade (tenths of a second), short value
               (0-1000 for a bar, else -1), string text ("^n" breaks lines,
-              160 bytes at most)
+              160 bytes at most); then, optionally, the colours of its
+              lines: byte n (0 to 8), then n times byte r, g, b. Line i of
+              the text is drawn in colour i, the lines past n in the
+              notice's own colour (h9vgui_notice_lines; a line colour of
+              0 0 0 is the panels' text colour, as for the notice's own).
+              A count above 8 or colours cut short are read as none. A game
+              that reads no line colours stops at the text: the bytes after
+              it are dropped and it draws every line in r, g, b, so the
+              colours need no protocol number.
   21  STATUS  string slot, byte style (as NOTICE), byte r, g, b, short
               clock (seconds, -1 none), string text, its {t} and {s}
-              the clock. Protocol 2. An empty text clears the slot.
+              the clock; then, optionally, the colours of its lines, as
+              NOTICE. Protocol 2. An empty text clears the slot.
   22  MARK    byte slot (1-32; 0 takes every mark down), byte owner (0
               nobody, 1 and 2 a side, 3 takes the slot's mark down), byte
               state (0 quiet, 1 being taken, 2 contested), byte side taking
@@ -1061,6 +1070,14 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
        show_hudmessage it replaces, with the same text, colour, place and
        channel. id 0 goes to every player, each the right way.
    h9vgui_notice_bar(id, const slot[], const text[], permille, r, g, b, ...)
+   h9vgui_notice_lines(id, const slot[], style, const text[], Float:hold,
+                 Float:fade, r, g, b, const line_rgb[][3], n, ...)
+       include\h9_vgui_lines.inc, built on this file (only Apollo RP's
+       ARP_SiegeAlarm includes it, so h9_vgui.inc and every plugin built
+       on it stay as they are): a NOTICE whose first n lines (at most
+       H9VGUI_LINE_COLOURS, 8) are drawn in line_rgb[i] and the rest in
+       r, g, b (4b, NOTICE); any other game the hudmessage of
+       h9vgui_notice in r, g, b.
    h9vgui_alert(id, const slot[], style, const text[], r, g, b,
                 Float:y, Float:hold, Float:fade)
        For what was a set_hudmessage and a show_hudmessage pair: call
@@ -1229,6 +1246,10 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                    OBJECTIVE n                    hold begins and not again
                                                   for 3 s of the same
                                                   planter; 3 s and a fade
+   siege.claim     CLAIMING <TOWN> over a bar     the claimant only; y 0.47,
+                   that fills across              orange 255 140 0, sent each
+                   arp_h9_claim_secs (Apollo      tenth; hold 0.25 s, so it goes
+                   RP's ARP_SiegeClaim)           when the hold ends
    tsm.fuse        GET CLEAR -- OBJECTIVE n       everyone, a STATUS in
                    BLOWS IN {s} (the planter's    orange: the client counts
                    side) or SATCHEL SET ON        it down; it goes at the
@@ -1238,6 +1259,15 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                    an objective not yet takeable,
                    Charge not set, The satchel is
                    already planted, Breached.
+   siege.alarm     SIEGE ENABLED and a row for    every human; near the top,
+                   each town in siege (Apollo     the rows of the message in
+                   RP's ARP_SiegeAlarm,           arp_h9_siege_alarm_rgb, the
+                   arp_h9_siege_alarm_msg)        town rows in
+                                                  arp_h9_siege_alarm_town_rgb;
+                                                  pops every
+                                                  arp_h9_siege_alarm_every
+                                                  seconds (20), stays 5 s and
+                                                  fades; 0 keeps it up
    tsm.objective   tsm_obj_msg_1 and _2, one      each side in its own
                    second into a round            colour; y 0.43, 5 s
    tsm.live        LIVE                           everyone; 1.5 s
@@ -1321,6 +1351,9 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                    (his name, his class, his health and armour, and that he carries an objective; task_hover_info, tsm_hover_plaque).
                    Set in a live round while tsm_hover_info and tsm_hover_plaque are 1.
      flags bit 1   no name at all: a roleplay map, where Apollo RP says who anyone is (arp_h9_hidenames, g_map_rp).
+     flags bit 2   no green dot over a teammate: TS draws a 4 x 4 dot over each teammate's head while team play is on
+                   (CHudTSStatus::DrawTeamDots); a roleplay map's teams follow the jobs, so every nearby player of the same job
+                   would wear one (arp_h9_hideteamdots, g_map_rp). The client's H9Look_HideTeamDots; the same 15 seconds.
  The client keeps the word for 15 seconds and forgets it at a new map; cl_h9_aimplaque 0 draws TS's names always and shows no "aim" notice.
  A game that has no H9 VGUI gets the teammate's readout as the green text it always was, and TS's names.
  Check, in a game with the new client.dll and server: in a live round aim at a teammate (a bot will do): a purple plaque with his name, class,

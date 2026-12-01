@@ -971,7 +971,11 @@ void CH9NoticePanel::paint()
 		const int ty = y + (m_iLineTall - fontTall) / 2;
 		if (!m_pArt)
 			Text(m_pFont, x + 1, ty + 1, m_szLines[i], 0, 0, 0); // a shadow, for text over the world
-		Text(m_pFont, x, ty, m_szLines[i], r, g, b);
+		// The line's own colour when the notice carries one (h9_notice_lines.h), with 0 0 0 the text colour as for the notice's
+		int lr = r, lg = g, lb = b;
+		if (h9noticelines::Colour(m_Def.lines, i, lr, lg, lb) && lr == 0 && lg == 0 && lb == 0)
+			H9TextColour(lr, lg, lb);
+		Text(m_pFont, x, ty, m_szLines[i], lr, lg, lb);
 		y += m_iLineTall;
 	}
 	if (bar)

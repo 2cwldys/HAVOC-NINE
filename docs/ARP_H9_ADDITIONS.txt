@@ -542,9 +542,9 @@ AN ADMIN'S CONSOLE (the server's console, rcon, or a player who holds the ARP ad
 10. WHAT IS NOT BUILT YET
 -------------------------
 
-  The siege and town control. They are designed and not built. Today the faction that runs a town (msr or ins in the
-  table arp_h9_treasury) changes only by an SQL statement, and nothing spends a treasury. docs\ARP_SIEGE.txt is the
-  description.
+  The siege and town control are built (Phase 1: ARP_Siege, ARP_SiegeDoors, ARP_SiegeClaim, ARP_SiegeAlarm; docs\ARP_SIEGE.txt),
+  and nothing spends a treasury yet. The Ministry's armed guards that search players for contraband come in a later phase
+  (docs\ARP_SIEGE.txt, 13).
 
 
 11. WHAT NO GAME HAS SHOWN YET
@@ -585,7 +585,7 @@ plugins with H9's changes. apollo-rp\ORIGIN.txt and the H9-*.patch files beside 
 
   docs\APOLLO_RP.txt          what a player sees, jobs and pay, the inventory, the tax, the solid props. Section 10
                               is the table of what each switch gives when it is off.
-  apollo-rp\ORIGIN.txt        every change H9 made to Apollo RP (items 1 to 50) and the .patch files beside it
+  apollo-rp\ORIGIN.txt        every change H9 made to Apollo RP (items 1 to 55) and the .patch files beside it
   docs\ARP_COMMANDS.txt       every ARP command, and the switches of arp.cfg
   docs\ARP_ADMINS.txt         giving a player ARP admin; giving yourself money, items and a job to test with
   docs\ARP_CONTENT.txt        the jobs, items, shops, NPCs, zones and properties of the two maps

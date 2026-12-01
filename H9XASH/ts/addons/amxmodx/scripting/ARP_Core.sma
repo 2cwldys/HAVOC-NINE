@@ -313,6 +313,10 @@ new g_H9FwdRoom
 new g_H9FwdUse
 new g_H9FwdNote
 
+// H9: the forward ARP_SiegeDoors implements when it is loaded (include\ApolloRP_H9Siege.inc): a property door's pass test and its plaque ask it (H9_DoorAsk, H9_DoorWord);
+// with none loaded it answers 0 and the door is stock ARP's
+new g_H9FwdDoor
+
 new TravTrie:g_ClassArray
 
 new g_PropertyArray
@@ -366,6 +370,7 @@ public plugin_init()
 	g_H9FwdRoom = CreateMultiForward("ARP_InvOnRoom",ET_STOP2,FP_CELL,FP_CELL,FP_CELL)
 	g_H9FwdUse = CreateMultiForward("ARP_InvOnUse",ET_IGNORE,FP_CELL,FP_CELL,FP_CELL)
 	g_H9FwdNote = CreateMultiForward("ARP_InvOnNote",ET_STOP2,FP_CELL,FP_CELL,FP_STRING)
+	g_H9FwdDoor = CreateMultiForward("ARP_H9_DoorAsk",ET_STOP2,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_ARRAY,FP_CELL)
 	
 	register_menucmd(register_menuid(g_ItemsMenu),g_Keys,"ItemsHandle")
 	register_menucmd(register_menuid(g_ItemsOptions),g_Keys,"ItemsOptions")
@@ -2872,7 +2877,7 @@ public client_PreThink(id)
 				ArpKey(id,Authid,35)
 				array_get_string(CurArray,3,EntAuthid,35)
 				
-				if(!array_get_int(CurArray,5) || H9_HasKey(CurArray,id) || equali(Authid,EntAuthid) || array_get_int(CurArray,6) & g_Access[id])
+				if(!array_get_int(CurArray,5) || H9_HasKey(CurArray,id) || equali(Authid,EntAuthid) || H9_DoorLetters(id,Property,Index,CurArray))
 				{
 					Data[0] = id
 					Data[1] = Index
@@ -3203,7 +3208,8 @@ H9_OwnerRank(const OwnerAuth[],Rank[],Len)
 
 // The owner and the affiliation of a property, as plaque lines: Owner: <name> (<job>), "For sale: $N" for an owner who has put it up, Owner: For sale, $N for none, or
 // Owner: State property for none and no price; then Affiliation: from its access letters.
-H9_PlaqueOwner(CurArray)
+// Property and Door are the property and the door looked at: ARP_SiegeDoors (when loaded) may give the affiliation's words (H9_DoorWord).
+H9_PlaqueOwner(CurArray,Property,Door)
 {
 	static OwnerName[40],OwnerAuth[36],Rank[33],Affil[96]
 	array_get_string(CurArray,2,OwnerName,39)
@@ -3228,18 +3234,24 @@ H9_PlaqueOwner(CurArray)
 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Owner: State property")
 
 	H9_Affiliation(array_get_int(CurArray,6),Affil,95)
+	H9_DoorWord(Property,Door,3,Affil,95)
 	H9_PlaqueAdd(HUDK_PLAQUE_TAG,"Affiliation: %s",Affil)
 }
 
 // A property door: the establishment, owner, affiliation, status, and the Restricted line when the property is locked and the viewer has neither a key, the property
 // nor the access letters (the test the use key makes, client_PreThink), and the buy hint when it has a price.
-H9_PlaqueDoor(id,Property)
+// Door is the door looked at: ARP_SiegeDoors (when loaded) may give the words of the rows and stand the property open (H9_DoorAsk, H9_DoorWord).
+H9_PlaqueDoor(id,Property,Door)
 {
 	static Name[64],OwnerAuth[36],Key[36],Who[96]
 	new CurArray = array_get_int(g_PropertyArray,Property)
 	array_get_string(CurArray,1,Name,63)
+	H9_DoorWord(Property,Door,2,Name,63)
 	array_get_string(CurArray,3,OwnerAuth,35)
 	new Price = array_get_int(CurArray,4),Locked = array_get_int(CurArray,5),Access = array_get_int(CurArray,6)
+	new Pass = Locked ? H9_DoorAsk(id,Property,Door,1) : 0
+	if(Pass == 2)
+		Locked = 0
 
 	g_PlaqueNum = 0
 	if(Name[0])
@@ -3247,7 +3259,7 @@ H9_PlaqueDoor(id,Property)
 	else
 		H9_PlaqueAdd(HUDK_PLAQUE,"Property")
 
-	H9_PlaqueOwner(CurArray)
+	H9_PlaqueOwner(CurArray,Property,Door)
 
 	if(Locked)
 		H9_PlaqueAdd(HUDK_PLAQUE_SEALED,"Status: Locked")
@@ -3257,9 +3269,10 @@ H9_PlaqueDoor(id,Property)
 	if(Locked)
 	{
 		ArpKey(id,Key,35)
-		if(!H9_HasKey(CurArray,id) && !equali(Key,OwnerAuth) && !(Access & g_Access[id]))
+		if(!H9_HasKey(CurArray,id) && !equali(Key,OwnerAuth) && !(Pass == 1 || Pass == 2 || (Pass != 3 && (Access & g_Access[id]))))
 		{
 			H9_AccessWho(Access,Who,95)
+			H9_DoorWord(Property,Door,4,Who,95)
 			H9_PlaqueAdd(HUDK_PLAQUE_WARN,"Restricted: %s only",Who)
 		}
 	}
@@ -3751,7 +3764,7 @@ GetMsg(id,Index)
 
 		if(Panel)
 		{
-			H9_PlaqueDoor(id,Property)
+			H9_PlaqueDoor(id,Property,Index)
 			H9_PlaqueSend(id)
 
 			g_PlaqueKey[id] = Index
@@ -3763,6 +3776,7 @@ GetMsg(id,Index)
 
 			new CurArray = array_get_int(g_PropertyArray,Property)
 			array_get_string(CurArray,1,Name,32)
+			H9_DoorWord(Property,Index,2,Name,32)
 			array_get_string(CurArray,2,Ownername,32)
 			new Price = array_get_int(CurArray,4)
 
@@ -3773,10 +3787,11 @@ GetMsg(id,Index)
 			if(Plaque)
 			{
 				H9_Affiliation(array_get_int(CurArray,6),Affil,95)
+				H9_DoorWord(Property,Index,3,Affil,95)
 				formatex(AffilLine,111,"^nAffiliation: %s",Affil)
 			}
 
-			UTIL_ARP_ClientPrint(id,"%s%s%s%s^nStatus: %s",Name[0] ? Name : "",Ownername[0] ? Message : "", Price ? Purchase : "",AffilLine,array_get_int(CurArray,5) ? "Locked" : "Unlocked")
+			UTIL_ARP_ClientPrint(id,"%s%s%s%s^nStatus: %s",Name[0] ? Name : "",Ownername[0] ? Message : "", Price ? Purchase : "",AffilLine,array_get_int(CurArray,5) && H9_DoorAsk(id,Property,Index,1) != 2 ? "Locked" : "Unlocked")
 		}
 	}
 	else if(get_pcvar_num(p_HoverMessage) && equali(Classname,"player"))
@@ -8263,6 +8278,52 @@ H9_Note(id,Level,const Text[])
 		return
 
 	client_print(id,print_chat,"[ARP] %s",Text)
+}
+
+// H9: what ARP_SiegeDoors (when loaded) answers about a door of a property (the forward ARP_H9_DoorAsk; the property is passed 1-based, as the property natives take it).
+// What 1 is the pass test of player id: 1 he passes, 2 the property stands open to everyone, 3 his letters do not open it. 0 is no answer, and so is any other answer.
+H9_DoorAsk(id,Property,Door,What)
+{
+	if(g_H9FwdDoor <= 0)
+		return 0
+
+	new Return,Dummy[1]
+	if(!ExecuteForward(g_H9FwdDoor,Return,id,Property + 1,Door,What,PrepareArray(Dummy,1,0),1) || Return < 1 || Return > 3)
+		return 0
+
+	return Return
+}
+
+// H9: the words of a plaque row of a door as ARP_SiegeDoors (when loaded) writes them: what 2 the heading, 3 the affiliation, 4 whom the property is restricted to. They are
+// asked into a buffer of Len + 1 cells and copied to Out only when the answer is 1 and the words are not empty, so that no answer leaves the row's own text. 1 when Out was written.
+H9_DoorWord(Property,Door,What,Out[],Len)
+{
+	if(g_H9FwdDoor <= 0 || Len < 1 || Len > 96)
+		return 0
+
+	new Return,Words[97]
+	if(!ExecuteForward(g_H9FwdDoor,Return,0,Property + 1,Door,What,PrepareArray(Words,Len + 1,1),Len + 1) || Return != 1 || !Words[0])
+		return 0
+
+	Words[Len] = 0
+	copy(Out,Len,Words)
+
+	return 1
+}
+
+// H9: the last clause of a door's pass test (client_PreThink), reached only for a locked property whose user has no key and does not own it: ARP_SiegeDoors' answer
+// when it gives one, else the stock test of the property's access letters against the player's
+H9_DoorLetters(id,Property,Door,CurArray)
+{
+	switch(H9_DoorAsk(id,Property,Door,1))
+	{
+		case 1,2:
+			return 1
+		case 3:
+			return 0
+	}
+
+	return array_get_int(CurArray,6) & g_Access[id]
 }
 
 UTIL_ARP_GetItemName(ItemId,ItemName[],Len)

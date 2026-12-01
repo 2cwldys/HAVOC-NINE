@@ -14,6 +14,9 @@ new g_Employer[MAX_PLAYERS + 1]
 new g_JobID[MAX_PLAYERS + 1]
 new g_Amount[MAX_PLAYERS + 1]
 
+// H9: the forward ARP_SiegeDoors implements when it is loaded (include\ApolloRP_H9Siege.inc): arp_employ and arp_fire ask it when the stock test says no (H9_JobRight)
+new g_H9FwdJob
+
 public plugin_precache()
 {
 	arpvgui_precache()
@@ -58,6 +61,8 @@ public plugin_init()
 	
 	register_menucmd(register_menuid(g_EmployMenu),MENU_KEY_1|MENU_KEY_2,"EmployHandle")
 	register_menucmd(register_menuid(g_FineMenu),MENU_KEY_1|MENU_KEY_2,"FineHandle")
+	
+	g_H9FwdJob = CreateMultiForward("ARP_H9_JobRight",ET_STOP2,FP_CELL,FP_CELL)
 }
 
 public ARP_Init()
@@ -76,6 +81,20 @@ H9_JobNamed(JobId,const Name[])
 	return equali(JobName,Name)
 }
 
+// H9: whether a plugin gives player id the right to offer or take back job JobId although neither his job rights nor his admin letters do (the forward
+// ARP_H9_JobRight, which ARP_SiegeDoors answers when it is loaded): 1 only when it answers 1
+H9_JobRight(id,JobId)
+{
+	if(g_H9FwdJob <= 0 || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return 0
+	
+	new Return
+	if(!ExecuteForward(g_H9FwdJob,Return,id,JobId))
+		return 0
+	
+	return Return == 1
+}
+
 public CmdFire(id,level,cid)
 {
 	if(read_argc() != 2)
@@ -90,7 +109,7 @@ public CmdFire(id,level,cid)
 	
 	new JobID = ARP_GetUserJobId(Target)
 	
-	if(!ARP_JobAccess(id,JobID) && !ARP_IsJobAdmin(id) && !ARP_IsAdmin(id))
+	if(!ARP_JobAccess(id,JobID) && !ARP_IsJobAdmin(id) && !ARP_IsAdmin(id) && !H9_JobRight(id,JobID))
 	{
 		client_print(id,print_chat,"You have no access to this command.")
 		return PLUGIN_HANDLED
@@ -1376,7 +1395,7 @@ public CmdEmploy(id,level,cid)
 		return PLUGIN_HANDLED
 	}
 	
-	if(!ARP_JobAccess(id,JobID) && !ARP_IsJobAdmin(id) && !ARP_IsAdmin(id))
+	if(!ARP_JobAccess(id,JobID) && !ARP_IsJobAdmin(id) && !ARP_IsAdmin(id) && !H9_JobRight(id,JobID))
 	{
 		client_print(id,print_chat,"You have no access to this command.")
 		return PLUGIN_HANDLED

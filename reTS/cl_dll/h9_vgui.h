@@ -127,6 +127,8 @@ struct H9MenuDef
 	float stamp; // when it was last defined, for reuse of the oldest slot
 };
 
+#include "h9_notice_lines.h" // a notice's lines may carry colours of their own
+
 struct H9NoticeDef
 {
 	bool used;
@@ -142,6 +144,7 @@ struct H9NoticeDef
 	float shown; // when this slot began to show: the notice comes up from then; one that replaces a showing notice keeps it
 	bool status; // a STATUS: stays until its slot is replaced or cleared, stacks first
 	int clock;   // a status's clock in seconds at start, -1 for none
+	H9LineColours lines; // the colours of its first lines, after the text of its message; count 0 for none
 };
 
 struct H9CtrlDef

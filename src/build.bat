@@ -116,6 +116,13 @@ if exist "%SRC%include\h9_vgui.inc" (
     if errorlevel 1 (echo [FAIL] could not sync include\h9_vgui.inc) else (echo   synced include\h9_vgui.inc)
     if exist "%SRC%AMXMODX\plugins\include" copy /y "%SRC%include\h9_vgui.inc" "%SRC%AMXMODX\plugins\include\h9_vgui.inc" >nul
 )
+REM The notice whose lines carry colours of their own (include\h9_vgui_lines.inc, built on h9_vgui.inc): only Apollo RP's
+REM ARP_SiegeAlarm includes it, so h9_vgui.inc and every plugin built on it stay as they are. Refreshed on every build like h9_vgui.inc.
+if exist "%SRC%include\h9_vgui_lines.inc" (
+    copy /y "%SRC%include\h9_vgui_lines.inc" "%SCRIPTING%\include\h9_vgui_lines.inc" >nul
+    if errorlevel 1 (echo [FAIL] could not sync include\h9_vgui_lines.inc) else (echo   synced include\h9_vgui_lines.inc)
+    if exist "%SRC%AMXMODX\plugins\include" copy /y "%SRC%include\h9_vgui_lines.inc" "%SRC%AMXMODX\plugins\include\h9_vgui_lines.inc" >nul
+)
 REM The marks include (include\h9_marks.inc): the objectives of Assault, Capture the Uplink and Capture the Flag drawn through
 REM the walls, shared by those plugins. Refreshed on every build like h9_vgui.inc, which it is built on.
 if exist "%SRC%include\h9_marks.inc" (
@@ -338,7 +345,7 @@ REM they stay loaded and do nothing there. Its configs (configs\arp\), models\ar
 REM sound\arp come along. Upstream's own plugins-arp.ini and modules.ini are not
 REM installed. Built by a plain build.bat, by "build.bat all" and by "build.bat apollo".
 set "ARP_SRC=%SRC%apollo-rp\base"
-set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip"
+set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm"
 set "BUILD_ARP="
 if "%~1"=="" set "BUILD_ARP=1"
 for %%a in (%*) do (

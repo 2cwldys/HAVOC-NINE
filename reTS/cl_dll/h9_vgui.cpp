@@ -380,6 +380,8 @@ void OpNotice()
 	ReadText(n.text, sizeof(n.text), true);
 	if (!READ_OK())
 		return;
+	// After the text, the colours of its lines when the server sends them; a message that ends at the text has none.
+	h9noticelines::Read(n.lines, READ_BYTE, READ_OK);
 	n.clock = -1;
 	StoreNotice(slot, n);
 }
@@ -401,6 +403,7 @@ void OpStatus()
 	ReadText(n.text, sizeof(n.text), true);
 	if (!READ_OK())
 		return;
+	h9noticelines::Read(n.lines, READ_BYTE, READ_OK);
 	n.status = true;
 	n.anchor = H9V_T;
 	n.y = -1;
