@@ -783,7 +783,7 @@ void EV_TSCloseCombat(event_args_t* args)
 	}
 	// H9: the local player's own kick (moves 2 and 3) is drawn as TS's first-person kick, his body hidden (h9_body.cpp)
 	if (EV_IsLocal(idx))
-		H9Body_NoteKickEvent(move);
+		H9Body_NoteKickEvent(move, animIdx);
 
 	if (move == 0)
 	{

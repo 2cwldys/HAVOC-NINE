@@ -19,8 +19,11 @@ bool H9Body_Active();
 // the entity H9Body_CreateEntities added: a copy of the local player's, drawn by the client as his body
 bool H9Body_IsBody(const struct cl_entity_s* ent);
 
-// EV_TSCloseCombat, the local player's own close-combat event: move 2 and 3 are the kicks (a punch is 1, a block 0)
-void H9Body_NoteKickEvent(int move);
+// EV_TSCloseCombat, the local player's own close-combat event: move 2 and 3 are the kicks (a punch is 1, a block 0);
+// anim is the view animation index the server sends with it: 6 is TS's crouch kick (CTSGun::CCombatAttack, B1), the
+// only move that sends it. A crouch kick sweeps: the legs keep the pose of the body's own duckkick against hips put
+// where the view model's kick puts them, instead of reaching for v_melee's feet (H9Rt_Solve).
+void H9Body_NoteKickEvent(int move, int anim);
 
 // Whether a kick is on, for the whole kick: the body's hips and legs follow the view model's kick legs (v_melee's), the
 // view model's own leg mesh left out of its draw (H9Body_Retarget); with no legs on the view model to follow (a gun

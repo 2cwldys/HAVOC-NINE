@@ -12,8 +12,10 @@ cl_h9_body (1; 0 = TS's own first person)
   whole kick the body's hips and legs are posed from the view model's kick legs (H9Rt_Solve, h9_body_retarget.h: the
   hips where its hips are, each leg reaching for its foot with the player's own bone lengths, the knee on its side, the
   foot as its ankle is turned) and the view model's own leg mesh is left out of its draw, so only the player's real
-  legs, mesh and texture, move as the first-person kick does. The pose comes in and goes out over three frames. With a
-  gun out TS draws no kick legs, so the body is not drawn for such a kick. A kick is told by state, never by a
+  legs, mesh and texture, move as the first-person kick does; a crouch kick (TS's own, the kick event's view
+  animation 6) sweeps instead: the legs keep the pose of the body's own duckkick against the same hips. The pose
+  comes in and goes out over three frames. With a gun out TS draws no kick legs, so the body is not drawn for such
+  a kick. A kick is told by state, never by a
   sequence's name (H9Body_KickFrame): the local player's kick event, the view model's legs in front of the eyes, or
   the body's legs played by a sequence whose shape is a kick; it lasts the whole kick and three frames more. While the
   legs come from a sequence (a dive, a roll, a jump) any part of the body within 10 units of the eye is folded away
@@ -86,6 +88,7 @@ static float s_kickEvent = -1.0f;      // client time of the local player's last
 static int s_kickFrame = -1;           // the frame H9Body_KickFrame decided for
 static int s_kickQuiet = 0;            // frames since the last sign of a kick
 static bool s_kick = false;
+static bool s_duckKick = false;        // the kick on is TS's crouch kick (the event's view animation 6): the legs sweep
 static float s_rw = 0.0f;              // how far the legs are posed from the view model's kick: 0 not, 1 wholly
 static const float kRtStep = 1.0f / 3.0f; // per frame: the pose comes in and goes out over three frames
 static const float kRtCut = 22.0f;     // the spine's cut under the eyes while the legs follow the kick: the hips are under them
@@ -854,10 +857,13 @@ static bool SequenceKicks(const void* studiohdr, int sequence)
 	return sk->seqKick[sequence] == 2;
 }
 
-void H9Body_NoteKickEvent(int move)
+void H9Body_NoteKickEvent(int move, int anim)
 {
 	if (move >= 2)
+	{
 		s_kickEvent = gEngfuncs.GetClientTime();
+		s_duckKick = anim == 6;
+	}
 }
 
 // the player's legs against the view model's, as of its last draw: far from alike in length, the model is left alone
@@ -905,6 +911,8 @@ bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int g
 	}
 	else if (s_kick && ++s_kickQuiet >= kKickHold)
 		s_kick = false;
+	if (!s_kick)
+		s_duckKick = false;
 
 	// the legs follow the view model's kick while one is on and the view model has legs to follow; the pose comes in
 	// and goes out over three frames
@@ -1076,7 +1084,7 @@ bool H9Body_Retarget(const void* studiohdr, float (*bones)[3][4], float (*light)
 		curP[i] = H9v(H9dot(d, F), H9dot(d, Lf), H9dot(d, U));
 	}
 
-	H9Rt_Solve(pl, s_vm, curR, curP, outR, outP, done);
+	H9Rt_Solve(pl, s_vm, curR, curP, outR, outP, done, s_duckKick);
 
 	for (int i = 0; i < n; i++)
 	{

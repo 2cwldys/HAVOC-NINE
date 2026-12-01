@@ -139,9 +139,10 @@ struct H9RtPlayer
 };
 
 // curR/curP: the pose the body is in now, in the view's space; outR/outP: every bone under the hips set (done[i]); the
-// others are left as they were
+// others are left as they were. With sweep the legs are not reached for the view model's feet: they keep the pose
+// the body is in (its own sequence's, a crouch kick's) against the hips, which are put as above.
 static inline void H9Rt_Solve(const H9RtPlayer& pl, const H9RtVm& vm, const H9M3* curR, const H9V3* curP, H9M3* outR,
-	H9V3* outP, bool* done)
+	H9V3* outP, bool* done, bool sweep)
 {
 	const H9V3 LEFT = H9v(0, 1, 0);
 	H9M3 locR[H9RT_MAXBONES];
@@ -181,6 +182,8 @@ static inline void H9Rt_Solve(const H9RtPlayer& pl, const H9RtVm& vm, const H9M3
 	// the legs
 	for (int L = 0; L < 2; L++)
 	{
+		if (sweep)
+			break;
 		const int b0 = pl.leg[L][0], b1 = pl.leg[L][1], b2 = pl.leg[L][2];
 		const H9V3 T = vm.pos[L][0], K = vm.pos[L][1], A = vm.pos[L][2];
 		const H9V3 hip = H9add(vm.fork, H9mulMV(pelvisR, locP[b0]));

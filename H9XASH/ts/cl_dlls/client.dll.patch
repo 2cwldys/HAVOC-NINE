@@ -1215,5 +1215,21 @@ cl_righthand flip is not used by this client), the view model's own side, the kn
 Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h, tests/body_retarget_test.cpp. Built from source, so
 this entry's hash supersedes the earlier ones.
 
-The build in this folder (the first-person body with round 5's leg retarget, the hands of item 48 baked on a worker thread):
-client.dll MD5 : 274a837d56cf36e532d5de8d5385ef23
+First-person body, round 7: the crouch kick sweeps (2026-12-01)
+-------------------------------------------------------------
+
+Round 5's kick, unchanged in every respect (the hips' place under the eyes, the push back, the cut, standing kicks,
+walking and running), with one addition: TS's crouch kick, the kick whose close-combat event carries view animation
+6 (CTSGun::CCombatAttack, branch B1: the only move that sends 6), sweeps. The legs are not reached for v_melee's
+feet then: they keep the pose of the body's own duckkick, as the server plays it, against the pelvis, and the pelvis
+is put where round 5 puts it (where v_melee's kick has its hips, turned as they are). So the hips are at the same place
+on screen as in a standing kick and the legs sweep low in front. v_melee's leg mesh stays out of the draw as before.
+
+Nothing about the view height, the body's origin or the near-eye handling is changed, and view.cpp is not touched: the
+crouch kick is told by the event's view animation index, which the client already gets for its own kick.
+
+Source: reTS cl_dll/h9_body.cpp, h9_body.h, h9_body_retarget.h, ev_ts.cpp (the call passes the index), and the solver's
+test, tests/body_retarget_test.cpp. Built from source, so this entry's hash supersedes the earlier ones.
+
+The build in this folder (the first-person body with round 7's crouch sweep, the hands of item 48 baked on a worker thread):
+client.dll MD5 : 4069c89a5136e9c33e6ca4541fa0e8fc

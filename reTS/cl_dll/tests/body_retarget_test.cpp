@@ -122,7 +122,7 @@ int main(int argc, char** argv)
 			outR[i] = curR[i];
 			outP[i] = curP[i];
 		}
-		H9Rt_Solve(pl, vm, curR, curP, outR, outP, done);
+		H9Rt_Solve(pl, vm, curR, curP, outR, outP, done, false);
 
 		CHECK(done[pl.pelvis]);
 		CHECK(H9len(H9sub(outP[pl.pelvis], vm.fork)) < 1e-4f);
@@ -144,6 +144,31 @@ int main(int argc, char** argv)
 			// the side: this foot is nearer its own view model foot than the other leg's
 			CHECK(H9len(H9sub(outP[b2], vm.pos[L][2])) <= H9len(H9sub(outP[b2], vm.pos[1 - L][2])) + 1.0f);
 		}
+		// a sweep: the hips as above, every other bone under them as the pose the body is in has it against them
+		H9M3 swR[H9RT_MAXBONES];
+		H9V3 swP[H9RT_MAXBONES];
+		bool swDone[H9RT_MAXBONES];
+		for (int i = 0; i < pl.n; i++)
+		{
+			swR[i] = curR[i];
+			swP[i] = curP[i];
+		}
+		H9Rt_Solve(pl, vm, curR, curP, swR, swP, swDone, true);
+		CHECK(swDone[pl.pelvis]);
+		CHECK(H9len(H9sub(swP[pl.pelvis], outP[pl.pelvis])) < 1e-5f);
+		for (int i = 0; i < pl.n; i++)
+		{
+			const int p = pl.parent[i];
+			if (!swDone[i] || p < 0 || !swDone[p])
+				continue;
+			const H9M3 a = H9mulTM(swR[p], swR[i]), b = H9mulTM(curR[p], curR[i]);
+			for (int r = 0; r < 3; r++)
+				for (int c = 0; c < 3; c++)
+					CHECK(fabsf(a.m[r][c] - b.m[r][c]) < 1e-3f);
+			const H9V3 la = H9mulTV(swR[p], H9sub(swP[i], swP[p])), lb = H9mulTV(curR[p], H9sub(curP[i], curP[p]));
+			CHECK(H9len(H9sub(la, lb)) < 1e-3f);
+		}
+
 		fprintf(out, "\n");
 		for (int i = 0; i < pl.n; i++)
 		{
