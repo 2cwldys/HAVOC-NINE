@@ -2383,3 +2383,29 @@ Round R6 (shading follows the screen):
   0.25 to 1 forces that fraction, 1 = full resolution as before. Brush entities, models and debug views stay at full
   resolution.
 - Bloom and occlusion blur sizes follow the screen's height (they were fixed in texels of their targets).
+
+### 2026-12-01 -- engine-h9-newrenderer.patch: every visible lamp casts shadows (shadow atlas, h9_nr_shadow_*), the first-person self shadow
+
+Round R7 (every visible lamp casts):
+- Shadow lamps: every non-sun lamp whose leaf is in the frame's PVS and whose reach meets the view's cone; no fixed
+  count (h9_nr_shadow_max 0 = all, N = cap, most important first).
+- One shadow atlas (h9_nr_shadow_res: 2048, 4096 default, 8192) on texture unit 6 instead of eight cube maps: a
+  quarter of it holds slots of six 512-texel faces, a quarter 256, half 128 (4096: 2 / 10 / 80 lamp slots). A lamp
+  asks for 512 when its reach is large on the screen, 256 middling, 128 small; when the atlas is full the least
+  important lamps get smaller tiles, then lose theirs to more important ones.
+- Cost: a lamp's map is drawn when it gets its tiles and again only while a model is in its reach (otherwise the
+  world-only map is kept), h9_nr_shadow_budget lamps a frame (default 8): lamps without a map first, then lamps with a
+  model in reach by importance and waiting time. World casters come from the world's vertex buffer, no per-lamp copy.
+- Shading: each face reads at most 8 shadow lamps whose reach meets its box (found through a per-frame grid of the
+  lamps' reach, strongest first); every one darkens its share of the lightmap on that face whatever the face's own
+  light list holds. Brush entities included (their boxes moved by their origin).
+- Fix: the new pass left GL's client texture unit at 0 while glState.activeTMU named another, so the engine's
+  GL_SelectTexture skipped the switch and the old path's texture coordinate arrays (decals, fullbright/neon pixels,
+  r_vbo) went to the wrong unit. The client unit follows glState.activeTMU again after every array set-up. The
+  scissor box and test are put back after the shadow atlas and the shading pass.
+- Steady shadows: a lamp within 64 units of a more important shadow lamp is the same light (a lamp entity and the
+  light texture of its fixture) and casts no second shadow; the redraw budget keeps the lamps it drew last frame; a
+  lamp whose map was not redrawn this frame shows the world's shadow only, never a model's shadow from an older frame.
+- h9_nr_shadow_self (archived, default 1): in first person the local player's studio model is set up once more after
+  the solid entities for the shadow casters only (no colour, no depth, an empty scissor box), so it casts a cube and a
+  contact shadow and counts in the lamps' choice; not when dead, spectating, in a camera view or in third person.

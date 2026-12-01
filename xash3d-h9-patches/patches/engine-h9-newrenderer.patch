@@ -2229,7 +2229,7 @@ index 00000000..13520266
 +	w.mainview = w.mirroring = w.mir_valid = false;
 +}
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index b3bcba4a..4c3bdfcb 100644
+index b3bcba4a..351cbf50 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -179,6 +179,7 @@ typedef enum
@@ -2248,7 +2248,7 @@ index b3bcba4a..4c3bdfcb 100644
  } gl_rendertargets_t;
  
  typedef struct
-@@ -382,6 +384,48 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -382,6 +384,50 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
  qboolean GL_UpscaleBlit( const gl_rendertarget_t *scene, const gl_rendertarget_t *screen );
  void GL_UpscaleShutdown( void );
  
@@ -2279,6 +2279,8 @@ index b3bcba4a..4c3bdfcb 100644
 +qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname );
 +void R_NewRenderStudioMeshEnd( void );
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
++qboolean R_NewRenderWantSelfShadow( void );
++void R_StudioDrawLocalShadow( void );
 +qboolean R_NewRenderSkyMask( void );
 +
 +//
@@ -2297,7 +2299,7 @@ index b3bcba4a..4c3bdfcb 100644
  //
  // gl_draw.c
  //
-@@ -794,6 +838,7 @@ extern convar_t	gl_lightmap_nearest;
+@@ -794,6 +840,7 @@ extern convar_t	gl_lightmap_nearest;
  extern convar_t	gl_fbo_nearest;
  extern convar_t	h9_upscale;
  extern convar_t	h9_upscale_sharp;
@@ -2307,10 +2309,10 @@ index b3bcba4a..4c3bdfcb 100644
  extern convar_t	gl_wireframe;
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..ddc226bd
+index 00000000..3307ce31
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,6288 @@
+@@ -0,0 +1,6617 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -2411,6 +2413,10 @@ index 00000000..ddc226bd
 +CVAR_DEFINE_AUTO( h9_nr_post_look, "1", FCVAR_ARCHIVE, "h9_newrenderer: the look of the colour pass (1 mcs1v's: its tone curve, grade and vignette, or the map's own env_postfx_controller; 0 the h9_nr_post_* values)" );
 +CVAR_DEFINE_AUTO( h9_nr_gi, "1", FCVAR_ARCHIVE, "h9_newrenderer: indirect light, the room's light bounced off what is round a surface, from the reflection probes (0 off, 1 normal, up to 3)" );
 +CVAR_DEFINE_AUTO( h9_nr_shade_scale, "0", FCVAR_ARCHIVE, "h9_newrenderer: the resolution the lighting is worked out at (0 automatic: about 1280 x 720 worth of pixels, full above none; 0.25 to 1 that fraction of the screen, 1 full)" );
++CVAR_DEFINE_AUTO( h9_nr_shadow_max, "0", FCVAR_ARCHIVE, "h9_nr_shadows: how many lamps cast shadows at most (0 every lamp the view can see)" );
++CVAR_DEFINE_AUTO( h9_nr_shadow_budget, "8", FCVAR_ARCHIVE, "h9_nr_shadows: lamps whose shadow map is drawn again in one frame (new lamps first, then lamps with a model in reach; 1 to 256)" );
++CVAR_DEFINE_AUTO( h9_nr_shadow_res, "4096", FCVAR_ARCHIVE, "h9_nr_shadows: the shadow atlas's size (2048, 4096 or 8192; bigger holds more lamps at full size)" );
++CVAR_DEFINE_AUTO( h9_nr_shadow_self, "1", FCVAR_ARCHIVE, "h9_nr_shadows: your own player casts a shadow in first person too (0 off, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_emitters, "1", FCVAR_ARCHIVE, "h9_newrenderer: light from what glows, signs, neon, screens and light panels, onto what is near it (0 off, 1 normal, up to 3)" );
 +CVAR_DEFINE_AUTO( h9_nr_debug, "0", 0, "h9_newrenderer: show what the pass gives each face (0 off, 1 reflection strength, 2 lamp light gain, 3 material class); a face the pass does not draw keeps its texture" );
 +CVAR_DEFINE_AUTO( h9_nr_ao_radius, "24", FCVAR_ARCHIVE, "h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96)" );
@@ -2461,6 +2467,10 @@ index 00000000..ddc226bd
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post_look );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_gi );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shade_scale );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_max );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_budget );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_res );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_self );
 +}
 +
 +qboolean nr_world_collect;
@@ -2747,7 +2757,7 @@ index 00000000..ddc226bd
 +	GLint uLightPos, uLightCol, uDlPos, uDlCol;
 +	GLint uProbePos, uBoxMin, uBoxMax, uFog, uDebug;
 +	GLint uAmb, uEmit, uPrevDepth, uPrevColor, uPrevVP, uSSR, uRefBase;
-+	GLint uLightShadow, uShadowParm, uShadow[8], uContact, uShadowL, uShadowI, uShadowI2;
++	GLint uLightShadow, uShadowParm, uShadowAtlas, uContact, uShadowL, uShadowI, uShadowI2, uShadowT;
 +} nr_surface_program_t;
 +
 +// the composite's passes: each asks for the uniforms it has, the rest stay -1 and are ignored
@@ -2899,12 +2909,13 @@ index 00000000..ddc226bd
 +	"uniform mat4 uPrevVP;\n"
 +	"uniform vec4 uSSR;\n"       // x on, y near, z far of the frame before
 +	"uniform vec4 uRefBase;\n"   // x h9_nr_reflect_base, y indirect light (h9_nr_gi)
-+	"uniform vec4 uLightShadow;\n" // per lamp of uLightPos: its shadow map (0 to 7), -1 none
-+	"uniform vec4 uShadowParm;\n"  // x the maps' size, y how much a model's shadow takes from the lamp's share, z 2 / size, w contact shadows
++	"uniform vec4 uLightShadow;\n" // per lamp of uLightPos: its place in the face's shadow lamps (0 to 7), -1 none
++	"uniform vec4 uShadowParm;\n"  // y how much a model's shadow takes from the lamp's share, w contact shadows
 +	"uniform vec4 uContact[8];\n"  // the models of the frame before: xy the middle, z the feet, w the radius (0 none)
 +	"uniform vec4 uShadowL[8];\n"  // the shadow-mapped lamps: xyz origin, w range (0 none)
 +	"uniform vec4 uShadowI;\n"     // their brightness (lamps 0 to 3), as the face lights' uLightCol.a
 +	"uniform vec4 uShadowI2;\n"    // lamps 4 to 7
++	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
 +	"varying vec2 vTc;\n"
 +	"varying vec2 vLm;\n"
 +	"varying vec3 vPos;\n"
@@ -2933,24 +2944,44 @@ index 00000000..ddc226bd
 +	"}\n"
 +	"\n"
 +	"#ifndef NR_MODEL\n"
-+	"uniform samplerCube uShadow0;\n"
-+	"uniform samplerCube uShadow1;\n"
-+	"uniform samplerCube uShadow2;\n"
-+	"uniform samplerCube uShadow3;\n"
-+	"uniform samplerCube uShadow4;\n"
-+	"uniform samplerCube uShadow5;\n"
-+	"uniform samplerCube uShadow6;\n"
-+	"uniform samplerCube uShadow7;\n"
-+	"vec4 shadowTex(float slot, vec3 d)\n"
++	"uniform sampler2D uShadowAtlas;\n"
++	"vec4 shadowTile(float slot)\n"
 +	"{\n"
-+	"	if (slot < 0.5) return textureCube(uShadow0, d);\n"
-+	"	if (slot < 1.5) return textureCube(uShadow1, d);\n"
-+	"	if (slot < 2.5) return textureCube(uShadow2, d);\n"
-+	"	if (slot < 3.5) return textureCube(uShadow3, d);\n"
-+	"	if (slot < 4.5) return textureCube(uShadow4, d);\n"
-+	"	if (slot < 5.5) return textureCube(uShadow5, d);\n"
-+	"	if (slot < 6.5) return textureCube(uShadow6, d);\n"
-+	"	return textureCube(uShadow7, d);\n"
++	"	if (slot < 0.5) return uShadowT[0];\n"
++	"	if (slot < 1.5) return uShadowT[1];\n"
++	"	if (slot < 2.5) return uShadowT[2];\n"
++	"	if (slot < 3.5) return uShadowT[3];\n"
++	"	if (slot < 4.5) return uShadowT[4];\n"
++	"	if (slot < 5.5) return uShadowT[5];\n"
++	"	if (slot < 6.5) return uShadowT[6];\n"
++	"	return uShadowT[7];\n"
++	"}\n"
++	"\n"
++	// a direction from the lamp to its cube face (GL's layout: +x -x +y -y +z -z, three across and two down in the
++	// slot) and the texel there
++	"vec4 shadowTex(vec4 t, vec3 d)\n"
++	"{\n"
++	"	vec3 a = abs(d);\n"
++	"	float face;\n"
++	"	vec2 uv;\n"
++	"	if (a.x >= a.y && a.x >= a.z)\n"
++	"	{\n"
++	"		face = d.x > 0.0 ? 0.0 : 1.0;\n"
++	"		uv = vec2(d.x > 0.0 ? -d.z : d.z, -d.y) / a.x;\n"
++	"	}\n"
++	"	else if (a.y >= a.z)\n"
++	"	{\n"
++	"		face = d.y > 0.0 ? 2.0 : 3.0;\n"
++	"		uv = vec2(d.x, d.y > 0.0 ? d.z : -d.z) / a.y;\n"
++	"	}\n"
++	"	else\n"
++	"	{\n"
++	"		face = d.z > 0.0 ? 4.0 : 5.0;\n"
++	"		uv = vec2(d.z > 0.0 ? d.x : -d.x, -d.y) / a.z;\n"
++	"	}\n"
++	"	uv = clamp(uv * 0.5 + 0.5, 0.5 / t.w, 1.0 - 0.5 / t.w);\n"
++	"	vec2 cell = vec2(mod(face, 3.0), floor(face / 3.0));\n"
++	"	return texture2D(uShadowAtlas, t.xy + (cell + uv) * t.z);\n"
 +	"}\n"
 +	"\n"
 +	// a lamp's cube shadow map read along the direction from the lamp, a 2x2 kernel across it (PrimeXT's ShadowOmni,
@@ -2958,7 +2989,11 @@ index 00000000..ddc226bd
 +	"vec2 shadowAt(float slot, vec4 lp, vec3 P, vec3 N)\n"
 +	"{\n"
 +	"	if (slot < -0.5 || lp.w < 1.0) return vec2(1.0);\n"
-+	"	float texel = length(P - lp.xyz) * uShadowParm.z;\n"
++	"	vec4 tile = shadowTile(slot);\n"
++	"	bool fresh = tile.w > 0.0;\n"
++	"	tile.w = abs(tile.w);\n"
++	"	if (tile.w < 1.0) return vec2(1.0);\n"
++	"	float texel = length(P - lp.xyz) * 2.0 / tile.w;\n"
 +	"	vec3 D = P + N * (texel * 1.5 + 0.5) - lp.xyz;\n"
 +	"	float dl = length(D);\n"
 +	"	float df = dl / lp.w;\n"
@@ -2970,11 +3005,11 @@ index 00000000..ddc226bd
 +	"	vec2 lit = vec2(0.0);\n"
 +	"	for (int k = 0; k < 4; k++)\n"
 +	"	{\n"
-+	"		vec4 sm = shadowTex(slot, D + t1 * ((k == 1 || k == 3) ? 1.0 : -1.0) + t2 * ((k >= 2) ? 1.0 : -1.0));\n"
++	"		vec4 sm = shadowTex(tile, D + t1 * ((k == 1 || k == 3) ? 1.0 : -1.0) + t2 * ((k >= 2) ? 1.0 : -1.0));\n"
 +	"		lit.x += step(df - bias, sm.r + sm.g / 255.0);\n"
 +	"		lit.y += step(df - bias, sm.b + sm.a / 255.0);\n"
 +	"	}\n"
-+	"	return lit * 0.25;\n"
++	"	return (fresh ? lit : lit.yy) * 0.25;\n"
 +	"}\n"
 +	"#endif\n"
 +	"\n"
@@ -3789,14 +3824,8 @@ index 00000000..ddc226bd
 +	sp->uContact = pglGetUniformLocationARB( p, "uContact" );
 +	sp->uShadowL = pglGetUniformLocationARB( p, "uShadowL" );
 +	sp->uShadowI = pglGetUniformLocationARB( p, "uShadowI" );
-+	sp->uShadow[0] = pglGetUniformLocationARB( p, "uShadow0" );
-+	sp->uShadow[1] = pglGetUniformLocationARB( p, "uShadow1" );
-+	sp->uShadow[2] = pglGetUniformLocationARB( p, "uShadow2" );
-+	sp->uShadow[3] = pglGetUniformLocationARB( p, "uShadow3" );
-+	sp->uShadow[4] = pglGetUniformLocationARB( p, "uShadow4" );
-+	sp->uShadow[5] = pglGetUniformLocationARB( p, "uShadow5" );
-+	sp->uShadow[6] = pglGetUniformLocationARB( p, "uShadow6" );
-+	sp->uShadow[7] = pglGetUniformLocationARB( p, "uShadow7" );
++	sp->uShadowAtlas = pglGetUniformLocationARB( p, "uShadowAtlas" );
++	sp->uShadowT = pglGetUniformLocationARB( p, "uShadowT" );
 +	sp->uShadowI2 = pglGetUniformLocationARB( p, "uShadowI2" );
 +	return true;
 +}
@@ -6529,51 +6558,95 @@ index 00000000..ddc226bd
 +================
 +shadows (h9_nr_shadows)
 +
-+The strongest lamps near the view get a cube shadow map each frame. A texel keeps the distance from the lamp to the
-+nearest caster, 16 bits in red and green for the world and the models together and in blue and alpha for the world
-+alone, so the pass can tell a model's shadow (the lightmap has none) from the world's (baked in the lightmap already):
-+the lamp's highlights and pools follow both, and a model's shadow also takes the lamp's share out of the lightmap.
-+The cube faces look as GL's cube map layout wants, so the pass reads a map with the direction from the lamp.
-+Casters: the world's faces near the lamp (kept while the lamp keeps its slot) and the models' triangles of the frame
-+before (the frame draws its models after this, so they are a frame late). After PrimeXT's omni shadow maps
++Every lamp the view can see (its leaf in the frame's PVS, its reach in the view's cone) gets a cube shadow map: its
++six faces are tiles of one atlas texture, 512, 256 or 128 texels a face by how large the lamp's reach is on the
++screen. A texel keeps the distance from the lamp to the nearest caster, 16 bits in red and green for the world and
++the models together and in blue and alpha for the world alone, so the pass can tell a model's shadow (the lightmap
++has none) from the world's (baked already). A lamp's map is drawn when it gets its tiles and again only while a
++model is in its reach, the most important first, h9_nr_shadow_budget lamps a frame. When the atlas is full the least
++important lamps go to smaller tiles, then lose theirs. Casters: the world's faces in the lamp's reach (from the
++world's vertex buffer) and the models' triangles of the frame before. After PrimeXT's omni shadow maps
 +(shadow_omni.h, gl_shadowmap.cpp; Uncle Mike, GPL-3.0+): a distance cube per light, read with a small PCF kernel.
 +================
 +*/
 +#ifndef GL_COLOR_CLEAR_VALUE
 +#define GL_COLOR_CLEAR_VALUE 0x0C22
 +#endif
-+#define NR_SHADOW_MAPS       8
-+#define NR_SHADOW_SIZE       512
-+#define NR_SHADOW_UNIT       6     // the maps sit on texture units 6 to 9
-+#define NR_SHADOW_WORLD_TRIS 49152
++#define NR_SHADOW_UNIT       6     // the atlas sits on texture unit 6
 +#define NR_SHADOW_MODEL_TRIS 65536
++#define NR_SHADOW_CLASSES    3     // face sizes 512, 256 and 128
++#define NR_SHADOW_MAXSLOTS   1024
++#define NR_SHADOW_MAXLAMPS   1024
++#define NR_FACE_SHADOWS      8     // shadow lamps one face reads
++#define NR_SHGRID_CELL       256.0f
++#define NR_SHGRID_HASH       4096
++#define NR_SHGRID_MAX        65536
 +
 +typedef struct
 +{
-+	qboolean used;   // holds the world's triangles for light
-+	qboolean ready;  // drawn this frame
-+	int light;       // index into nr.lights
-+	int numtris;
-+	GLuint cube;
-+	GLuint vbo;      // the world's triangles
-+	qboolean valid;  // the cube holds this lamp's world alone (no model was in reach when it was drawn)
-+} nr_shadowslot_t;
++	short x, y;      // the slot's corner in the atlas (texels): three faces across, two down
++	short cls;
++	int light;       // the lamp holding it (index into nr.lights), -1 free
++} nr_shslot_t;
++
++typedef struct
++{
++	int slot;        // its atlas slot, -1 none
++	qboolean ready;  // its map is drawn in that slot
++	qboolean valid;  // drawn with no model in reach: holds while none comes
++	int lastdraw;    // the frame it was last drawn
++} nr_shstate_t;
++
++typedef struct
++{
++	int light;
++	float importance;
++	int want;        // the class its size on the screen asks for
++	qboolean needmodels;
++	float prio;
++} nr_shlamp_t;
 +
 +static struct
 +{
-+	nr_shadowslot_t slot[NR_SHADOW_MAPS];
-+	GLuint fbo, depth;
++	GLuint atlas, fbo, depth;
++	int size;
++	nr_shslot_t slots[NR_SHADOW_MAXSLOTS];
++	int numslots;
 +	GLhandleARB program;
 +	GLint uVP, uLightS;
 +	qboolean failed;
 +	int nummtris;
-+	GLuint mvbo;     // the models' triangles, every frame
++	GLuint mvbo;
 +	model_t *world;
 +	int serial;
++	int frame;
++	nr_shstate_t *st;      // per light
++	mleaf_t **leaf;        // per light
++	int numst;
++	unsigned int *idx;     // one lamp's world triangles, into the world's vertex buffer
++	int maxidx;
++	int drawn;             // maps drawn this frame
 +} nrsh;
 +
-+static float nrsh_world[NR_SHADOW_MAPS][NR_SHADOW_WORLD_TRIS * 9];
++static nr_shlamp_t nrshl[NR_SHADOW_MAXLAMPS];
++static int nrshl_num;
 +static float nrsh_model[NR_SHADOW_MODEL_TRIS * 9];
++
++// the frame's shadow lamps by space: which lamps reach a cell
++static struct
++{
++	int head[NR_SHGRID_HASH];
++	int next[NR_SHGRID_MAX];
++	short lamp[NR_SHGRID_MAX];
++	int key[NR_SHGRID_MAX];
++	int num;
++	int stamp[NR_SHADOW_MAXLAMPS];
++	int stampid;
++} nrgridsh;
++
++// the face being drawn: its shadow lamps (indices into nrshl), uploaded when they change
++static int nrsh_face_set[NR_FACE_SHADOWS], nrsh_face_n = -1, nrsh_face_lights[NR_SURF_LIGHTS];
++static vec3_t nr_faceoffset; // a brush entity's origin: its faces' boxes are in its own space
 +
 +static const char nr_shadow_vs[] =
 +	"#version 110\n"
@@ -6596,42 +6669,92 @@ index 00000000..ddc226bd
 +	"	gl_FragColor = vec4(hi / 255.0, x - hi, hi / 255.0, x - hi);\n"
 +	"}\n";
 +
++static int NR_ShadowAtlasSize( void )
++{
++	int want = h9_nr_shadow_res.value < 3000.0f ? 2048 : h9_nr_shadow_res.value < 6000.0f ? 4096 : 8192;
++	GLint max = 0;
++
++	pglGetIntegerv( GL_MAX_TEXTURE_SIZE, &max );
++	while( max > 0 && want > max && want > 2048 )
++		want >>= 1;
++	return want;
++}
++
++static void NR_ShadowFreeState( void )
++{
++	if( nrsh.st ) Mem_Free( nrsh.st );
++	if( nrsh.leaf ) Mem_Free( nrsh.leaf );
++	nrsh.st = NULL;
++	nrsh.leaf = NULL;
++	nrsh.numst = 0;
++	nrshl_num = 0;
++	for( int i = 0; i < nrsh.numslots; i++ )
++		nrsh.slots[i].light = -1;
++}
++
 +static void NR_FreeShadows( void )
 +{
-+	for( int i = 0; i < NR_SHADOW_MAPS; i++ )
-+	{
-+		if( nrsh.slot[i].cube )
-+			pglDeleteTextures( 1, &nrsh.slot[i].cube );
-+		if( nrsh.slot[i].vbo )
-+			pglDeleteBuffersARB( 1, &nrsh.slot[i].vbo );
-+	}
-+
++	NR_ShadowFreeState();
++	if( nrsh.atlas )
++		pglDeleteTextures( 1, &nrsh.atlas );
 +	if( nrsh.mvbo )
 +		pglDeleteBuffersARB( 1, &nrsh.mvbo );
-+
 +	if( nrsh.fbo )
 +		pglDeleteFramebuffers( 1, &nrsh.fbo );
 +	if( nrsh.depth )
 +		pglDeleteRenderbuffers( 1, &nrsh.depth );
 +	if( nrsh.program )
 +		pglDeleteObjectARB( nrsh.program );
++	if( nrsh.idx )
++		Mem_Free( nrsh.idx );
 +
 +	memset( &nrsh, 0, sizeof( nrsh ));
++	nrsh_face_n = -1;
++}
++
++// the atlas's slots: a quarter of it for 512 faces, a quarter for 256, half for 128; a slot is 3 x 2 faces
++static void NR_ShadowLayout( int size )
++{
++	static const float band[NR_SHADOW_CLASSES][2] = { { 0.0f, 0.25f }, { 0.25f, 0.5f }, { 0.5f, 1.0f } };
++
++	nrsh.numslots = 0;
++	for( int c = 0; c < NR_SHADOW_CLASSES; c++ )
++	{
++		int face = 512 >> c;
++		int y0 = (int)( size * band[c][0] ), y1 = (int)( size * band[c][1] );
++
++		for( int y = y0; y + face * 2 <= y1; y += face * 2 )
++		{
++			for( int x = 0; x + face * 3 <= size && nrsh.numslots < NR_SHADOW_MAXSLOTS; x += face * 3 )
++			{
++				nr_shslot_t *s = &nrsh.slots[nrsh.numslots++];
++
++				s->x = x;
++				s->y = y;
++				s->cls = c;
++				s->light = -1;
++			}
++		}
++	}
 +}
 +
 +static qboolean NR_ShadowInit( void )
 +{
 +	qboolean failed = nr.failed;
++	int size = NR_ShadowAtlasSize();
 +
 +	if( nrsh.failed )
 +		return false;
 +
-+	if( nrsh.program )
++	if( nrsh.program && nrsh.size == size )
 +		return true;
 +
-+	if( GL_MaxTextureUnits() < NR_SHADOW_UNIT + NR_SHADOW_MAPS )
++	if( nrsh.program )
++		NR_FreeShadows(); // h9_nr_shadow_res changed: everything again
++
++	if( GL_MaxTextureUnits() < NR_SHADOW_UNIT + 1 || !GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT ))
 +	{
-+		gEngfuncs.Con_Printf( S_WARN "h9_nr_shadows: fewer than %d texture units, no shadow maps\n", NR_SHADOW_UNIT + NR_SHADOW_MAPS );
++		gEngfuncs.Con_Printf( S_WARN "h9_nr_shadows: this driver lacks texture units or vertex buffers, no shadow maps\n" );
 +		nrsh.failed = true;
 +		return false;
 +	}
@@ -6648,88 +6771,39 @@ index 00000000..ddc226bd
 +	nrsh.uVP = pglGetUniformLocationARB( nrsh.program, "uVP" );
 +	nrsh.uLightS = pglGetUniformLocationARB( nrsh.program, "uLightS" );
 +
++	pglGenTextures( 1, &nrsh.atlas );
++	pglBindTexture( GL_TEXTURE_2D, nrsh.atlas );
++	pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	glState.currentTextures[glState.activeTMU] = -1;
++
 +	pglGenRenderbuffers( 1, &nrsh.depth );
 +	pglBindRenderbuffer( GL_RENDERBUFFER, nrsh.depth );
-+	pglRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, NR_SHADOW_SIZE, NR_SHADOW_SIZE );
++	pglRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, size, size );
 +	pglBindRenderbuffer( GL_RENDERBUFFER, 0 );
-+	pglGenFramebuffers( 1, &nrsh.fbo );
 +
-+	if( !GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT ))
++	pglGenFramebuffers( 1, &nrsh.fbo );
++	pglBindFramebuffer( GL_FRAMEBUFFER, nrsh.fbo );
++	pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, nrsh.atlas, 0 );
++	pglFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, nrsh.depth );
++	if( pglCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
 +	{
-+		gEngfuncs.Con_Printf( S_WARN "h9_nr_shadows: no vertex buffer objects, no shadow maps\n" );
++		pglBindFramebuffer( GL_FRAMEBUFFER, GL_RenderTargetsActive() ? tr.targets.screen.fbo : 0 );
++		gEngfuncs.Con_Printf( S_WARN "h9_nr_shadows: the shadow atlas's render target is not complete, no shadow maps\n" );
++		NR_FreeShadows();
 +		nrsh.failed = true;
 +		return false;
 +	}
++	pglBindFramebuffer( GL_FRAMEBUFFER, GL_RenderTargetsActive() ? tr.targets.screen.fbo : 0 );
 +
 +	pglGenBuffersARB( 1, &nrsh.mvbo );
-+
-+	for( int i = 0; i < NR_SHADOW_MAPS; i++ )
-+	{
-+		pglGenBuffersARB( 1, &nrsh.slot[i].vbo );
-+		pglGenTextures( 1, &nrsh.slot[i].cube );
-+		pglBindTexture( GL_TEXTURE_CUBE_MAP_ARB, nrsh.slot[i].cube );
-+		for( int f = 0; f < 6; f++ )
-+			pglTexImage2D( GL_TEXTURE_CUBE_MAP_POSITIVE_X_ARB + f, 0, GL_RGBA8, NR_SHADOW_SIZE, NR_SHADOW_SIZE, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
-+		pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
-+		pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-+		pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
-+		pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
-+		pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARB, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE );
-+		pglBindTexture( GL_TEXTURE_CUBE_MAP_ARB, 0 );
-+	}
-+
-+	if( !nrsh.fbo || !nrsh.depth )
-+	{
-+		gEngfuncs.Con_Printf( S_WARN "h9_nr_shadows: no render target for the shadow maps\n" );
-+		nrsh.failed = true;
-+		return false;
-+	}
-+
++	nrsh.size = size;
++	NR_ShadowLayout( size );
++	gEngfuncs.Con_Reportf( "h9_nr_shadows: atlas %d x %d, %d lamp slots\n", size, size, nrsh.numslots );
 +	return true;
-+}
-+
-+// the world's own faces (no brush entities, no sky, water or see-through textures) that reach into the lamp's range
-+static int NR_ShadowWorldTris( float *out, const vec3_t org, float range )
-+{
-+	model_t *w = WORLDMODEL;
-+	int n = 0;
-+
-+	for( int i = 0; i < w->nummodelsurfaces && n < NR_SHADOW_WORLD_TRIS; i++ )
-+	{
-+		msurface_t *surf = &w->surfaces[w->firstmodelsurface + i];
-+		glpoly2_t *poly = surf->polys;
-+		float d2 = 0.0f;
-+
-+		if( !poly || !surf->info || FBitSet( surf->flags, SURF_DRAWSKY|SURF_DRAWTURB ))
-+			continue;
-+
-+		if( surf->texinfo && surf->texinfo->texture && surf->texinfo->texture->name[0] == '{' )
-+			continue;
-+
-+		for( int j = 0; j < 3; j++ )
-+		{
-+			float v = 0.0f;
-+
-+			if( org[j] < surf->info->mins[j] )
-+				v = surf->info->mins[j] - org[j];
-+			else if( org[j] > surf->info->maxs[j] )
-+				v = org[j] - surf->info->maxs[j];
-+			d2 += v * v;
-+		}
-+
-+		if( d2 > range * range )
-+			continue;
-+
-+		for( int k = 2; k < poly->numverts && n < NR_SHADOW_WORLD_TRIS; k++, n++ )
-+		{
-+			VectorCopy( poly->verts[0], out );
-+			VectorCopy( poly->verts[k - 1], out + 3 );
-+			VectorCopy( poly->verts[k], out + 6 );
-+			out += 9;
-+		}
-+	}
-+
-+	return n;
 +}
 +
 +// a cube face's view and projection, row-major: GL's cube map layout (+x -x +y -y +z -z, up -y -y +z -z -y -y)
@@ -6754,284 +6828,550 @@ index 00000000..ddc226bd
 +	m[12] = f[0]; m[13] = f[1]; m[14] = f[2]; m[15] = -DotProduct( f, org );
 +}
 +
-+static void NR_RenderShadows( const ref_viewpass_t *rvp )
++static float NR_BoxDist2( const vec3_t p, const vec3_t mins, const vec3_t maxs )
 +{
-+	int pick[NR_SHADOW_MAPS], slotfor[NR_SHADOW_MAPS];
-+	float score[NR_SHADOW_MAPS];
-+	qboolean taken[NR_SHADOW_MAPS];
-+	int numpick = 0, numready = 0, numdraw = 0;
-+	qboolean needmodels[NR_SHADOW_MAPS];
-+	vec3_t mmins, mmaxs;
-+	float clearcol[4];
-+	qboolean scissor, depthtest;
-+	GLenum cull;
++	float d2 = 0.0f;
 +
-+	for( int i = 0; i < NR_SHADOW_MAPS; i++ )
++	for( int j = 0; j < 3; j++ )
 +	{
-+		nrsh.slot[i].ready = false;
-+		taken[i] = false;
++		if( p[j] < mins[j] )
++			d2 += ( mins[j] - p[j] ) * ( mins[j] - p[j] );
++		else if( p[j] > maxs[j] )
++			d2 += ( p[j] - maxs[j] ) * ( p[j] - maxs[j] );
 +	}
++	return d2;
++}
 +
-+	memcpy( nrcast_last, nrcast, sizeof( nrcast ));
-+	nrcast_last_num = nrcast_num;
-+	nrcast_num = 0;
++static int NR_ShGridKey( int x, int y, int z )
++{
++	return ( x & 1023 ) | (( y & 1023 ) << 10 ) | (( z & 1023 ) << 20 );
++}
 +
-+	if( h9_nr_shadows.value <= 0.0f || !NR_Ready() || nr.capturing || tr.draw_stack_pos != 0 || !NR_ShadowInit( ))
++// the frame's lamps into the cells their reach touches
++static void NR_ShGridBuild( void )
++{
++	memset( nrgridsh.head, -1, sizeof( nrgridsh.head ));
++	nrgridsh.num = 0;
++
++	for( int k = 0; k < nrshl_num; k++ )
 +	{
-+		nrsh.nummtris = 0;
-+		return;
-+	}
++		const nr_light_t *l = &nr.lights[nrshl[k].light];
++		float r = Q_max( l->range, 64.0f );
++		int lo[3], hi[3];
 +
-+	if( nrsh.world != WORLDMODEL || nrsh.serial != nr.buildserial )
++		if( nrsh.st[nrshl[k].light].slot < 0 || !nrsh.st[nrshl[k].light].ready )
++			continue;
++
++		for( int j = 0; j < 3; j++ )
++		{
++			lo[j] = (int)floorf(( l->origin[j] - r ) / NR_SHGRID_CELL );
++			hi[j] = (int)floorf(( l->origin[j] + r ) / NR_SHGRID_CELL );
++		}
++
++		for( int x = lo[0]; x <= hi[0]; x++ )
++		for( int y = lo[1]; y <= hi[1]; y++ )
++		for( int z = lo[2]; z <= hi[2]; z++ )
++		{
++			int key = NR_ShGridKey( x, y, z ), h;
++
++			if( nrgridsh.num >= NR_SHGRID_MAX )
++				return;
++			h = (unsigned int)( key * 2654435761u ) % NR_SHGRID_HASH;
++			nrgridsh.key[nrgridsh.num] = key;
++			nrgridsh.lamp[nrgridsh.num] = k;
++			nrgridsh.next[nrgridsh.num] = nrgridsh.head[h];
++			nrgridsh.head[h] = nrgridsh.num++;
++		}
++	}
++}
++
++static void NR_ShadowReset( void )
++{
++	NR_ShadowFreeState();
++	nrsh.numst = nr.numlights;
++	nrsh.st = Mem_Calloc( r_temppool, sizeof( *nrsh.st ) * Q_max( 1, nrsh.numst ));
++	nrsh.leaf = Mem_Calloc( r_temppool, sizeof( *nrsh.leaf ) * Q_max( 1, nrsh.numst ));
++	for( int i = 0; i < nrsh.numst; i++ )
 +	{
-+		for( int i = 0; i < NR_SHADOW_MAPS; i++ )
-+			nrsh.slot[i].used = false;
-+		nrsh.world = WORLDMODEL;
-+		nrsh.serial = nr.buildserial;
++		nrsh.st[i].slot = -1;
++		if( nr.lights[i].type != NR_LIGHT_SUN )
++			nrsh.leaf[i] = gEngfuncs.Mod_PointInLeaf( nr.lights[i].origin, WORLDMODEL->nodes, WORLDMODEL );
 +	}
++	nrsh.world = WORLDMODEL;
++	nrsh.serial = nr.buildserial;
++	nrsh_face_n = -1;
++}
 +
-+	// the strongest lamps near the view
-+	for( int i = 0; i < nr.numlights; i++ )
++static int NR_ShlampOrder( const void *a, const void *b )
++{
++	float ia = ((const nr_shlamp_t *)a)->importance, ib = ((const nr_shlamp_t *)b)->importance;
++	return ( ia < ib ) ? 1 : ( ia > ib ) ? -1 : 0;
++}
++
++// the lamps the view can see, most important first
++static void NR_ShadowPickLamps( const ref_viewpass_t *rvp )
++{
++	vec3_t fwd, right, up;
++	float tx = tanf( DEG2RAD( rvp->fov_x ) * 0.5f ), ty = tanf( DEG2RAD( rvp->fov_y ) * 0.5f );
++	float half = atanf( sqrtf( tx * tx + ty * ty ));
++	int max = (int)h9_nr_shadow_max.value;
++
++	AngleVectors( rvp->viewangles, fwd, right, up );
++	nrshl_num = 0;
++
++	for( int i = 0; i < nr.numlights && nrshl_num < NR_SHADOW_MAXLAMPS; i++ )
 +	{
 +		const nr_light_t *l = &nr.lights[i];
-+		float d, sc;
-+		int j;
++		float range = Q_max( l->range, 64.0f ), dist, sc;
++		nr_shlamp_t *s;
++		vec3_t d;
 +
 +		if( l->type == NR_LIGHT_SUN || l->intensity <= 0.0f )
 +			continue;
 +
-+		d = VectorDistance( l->origin, rvp->vieworigin );
-+		if( d > Q_max( l->range, 64.0f ) + 1024.0f )
++		// in the frame's PVS (the leaves the last frame marked) and its reach in the view's cone
++		if( !nrsh.leaf[i] || nrsh.leaf[i]->visframe != tr.visframecount )
 +			continue;
 +
-+		sc = 0.25f * l->intensity / ( d * d + 16384.0f );
++		VectorSubtract( l->origin, rvp->vieworigin, d );
++		dist = VectorLength( d );
++		if( dist > range )
++		{
++			float a = acosf( bound( -1.0f, DotProduct( d, fwd ) / dist, 1.0f ));
++			if( a - asinf( Q_min( range / dist, 1.0f )) > half )
++				continue;
++		}
++
++		s = &nrshl[nrshl_num++];
++		s->light = i;
++		s->needmodels = false;
 +		for( int c = 0; c < nrcast_last_num; c++ )
 +		{
-+			vec3_t mid;
-+			float dc;
-+
-+			VectorAverage( nrcast_last[c].mins, nrcast_last[c].maxs, mid );
-+			dc = VectorDistance( l->origin, mid );
-+			if( dc < Q_max( l->range, 64.0f ))
-+				sc = Q_max( sc, l->intensity / ( dc * dc + 4096.0f ));
-+		}
-+		for( int k = 0; k < NR_SHADOW_MAPS; k++ )
-+		{
-+			if( nrsh.slot[k].used && nrsh.slot[k].light == i )
-+				sc *= 1.5f;
-+		}
-+		for( j = 0; j < numpick && score[j] >= sc; j++ );
-+		if( j >= NR_SHADOW_MAPS )
-+			continue;
-+
-+		for( int k = Q_min( numpick, NR_SHADOW_MAPS - 1 ); k > j; k-- )
-+		{
-+			score[k] = score[k - 1];
-+			pick[k] = pick[k - 1];
-+		}
-+		score[j] = sc;
-+		pick[j] = i;
-+		if( numpick < NR_SHADOW_MAPS )
-+			numpick++;
-+	}
-+
-+	// a lamp keeps its slot and its world triangles; a new one takes a free slot
-+	for( int p = 0; p < numpick; p++ )
-+	{
-+		slotfor[p] = -1;
-+		for( int i = 0; i < NR_SHADOW_MAPS; i++ )
-+		{
-+			if( nrsh.slot[i].used && nrsh.slot[i].light == pick[p] && !taken[i] )
++			if( NR_BoxDist2( l->origin, nrcast_last[c].mins, nrcast_last[c].maxs ) < range * range )
 +			{
-+				slotfor[p] = i;
-+				taken[i] = true;
++				s->needmodels = true;
 +				break;
 +			}
 +		}
++
++		sc = l->intensity / ( dist * dist + 65536.0f );
++		s->importance = sc * ( s->needmodels ? 4.0f : 1.0f );
++		sc = range / Q_max( dist, 1.0f );
++		s->want = sc > 1.2f ? 0 : sc > 0.4f ? 1 : 2;
 +	}
 +
-+	for( int p = 0; p < numpick; p++ )
++	qsort( nrshl, nrshl_num, sizeof( nrshl[0] ), NR_ShlampOrder );
++
++	// one light, one shadow: a lamp within 64 units of a more important one is that light again
 +	{
-+		if( slotfor[p] >= 0 )
++		int n = 0;
++
++		for( int k = 0; k < nrshl_num; k++ )
++		{
++			const float *o = nr.lights[nrshl[k].light].origin;
++			qboolean dup = false;
++
++			for( int j = 0; j < n && !dup; j++ )
++				dup = VectorDistance( o, nr.lights[nrshl[j].light].origin ) < 64.0f;
++			if( !dup )
++				nrshl[n++] = nrshl[k];
++		}
++		nrshl_num = n;
++	}
++
++	if( max > 0 && nrshl_num > max )
++		nrshl_num = max;
++}
++
++static int NR_ShadowFreeSlot( int cls )
++{
++	for( int i = 0; i < nrsh.numslots; i++ )
++	{
++		if( nrsh.slots[i].cls == cls && nrsh.slots[i].light < 0 )
++			return i;
++	}
++	return -1;
++}
++
++static void NR_ShadowTakeSlot( int light, int slot )
++{
++	if( nrsh.st[light].slot >= 0 )
++		nrsh.slots[nrsh.st[light].slot].light = -1;
++	nrsh.st[light].slot = slot;
++	nrsh.st[light].ready = false;
++	nrsh.st[light].valid = false;
++	if( slot >= 0 )
++		nrsh.slots[slot].light = light;
++}
++
++// slots: lamps no longer seen let theirs go; in order of importance each keeps or gets the best it can, taking a
++// slot from a less important lamp when none is free
++static void NR_ShadowAllocate( void )
++{
++	static byte seen[65536 / 8];
++	int confirmed = 0;
++
++	memset( seen, 0, sizeof( seen ));
++	for( int k = 0; k < nrshl_num; k++ )
++		if( nrshl[k].light < 65536 )
++			seen[nrshl[k].light >> 3] |= 1 << ( nrshl[k].light & 7 );
++
++	for( int i = 0; i < nrsh.numslots; i++ )
++	{
++		int l = nrsh.slots[i].light;
++
++		if( l >= 0 && ( l >= 65536 || !( seen[l >> 3] & ( 1 << ( l & 7 )))))
++			NR_ShadowTakeSlot( l, -1 ), nrsh.slots[i].light = -1;
++	}
++
++	for( int k = 0; k < nrshl_num; k++, confirmed = k )
++	{
++		int light = nrshl[k].light, cur = nrsh.st[light].slot, got = -1;
++
++		// a bigger tile when one is free
++		if( cur >= 0 && nrsh.slots[cur].cls <= nrshl[k].want )
 +			continue;
 +
-+		for( int i = 0; i < NR_SHADOW_MAPS; i++ )
++		for( int c = nrshl[k].want; c < NR_SHADOW_CLASSES && got < 0; c++ )
 +		{
-+			const nr_light_t *l = &nr.lights[pick[p]];
++			if( cur >= 0 && nrsh.slots[cur].cls <= c )
++				break; // what it has is as good as what is free
++			got = NR_ShadowFreeSlot( c );
++		}
 +
-+			if( taken[i] )
++		if( got >= 0 )
++		{
++			NR_ShadowTakeSlot( light, got );
++			continue;
++		}
++
++		if( cur >= 0 )
++			continue;
++
++		// none free: the least important lamp after this one gives its slot
++		for( int j = nrshl_num - 1; j > k; j-- )
++		{
++			int other = nrshl[j].light, os = nrsh.st[other].slot;
++
++			if( os < 0 )
 +				continue;
-+
-+			taken[i] = true;
-+			slotfor[p] = i;
-+			nrsh.slot[i].used = true;
-+			nrsh.slot[i].valid = false;
-+			nrsh.slot[i].light = pick[p];
-+			nrsh.slot[i].numtris = NR_ShadowWorldTris( nrsh_world[i], l->origin, Q_max( l->range, 64.0f ));
-+			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsh.slot[i].vbo );
-+			pglBufferDataARB( GL_ARRAY_BUFFER_ARB, Q_max( nrsh.slot[i].numtris, 1 ) * 9 * sizeof( float ), nrsh_world[i], GL_STATIC_DRAW_ARB );
-+			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++			NR_ShadowTakeSlot( other, -1 );
++			NR_ShadowTakeSlot( light, os );
 +			break;
 +		}
 +	}
++	(void)confirmed;
++}
 +
-+	if( !numpick )
-+	{
-+		nrsh.nummtris = 0;
-+		return;
-+	}
++// one lamp's map: the world's faces in its reach and the models of the frame before, six faces in its slot
++static void NR_ShadowDrawLamp( int light, qboolean models )
++{
++	const nr_light_t *l = &nr.lights[light];
++	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
++	float range = Q_max( l->range, 64.0f );
++	int face = 512 >> slot->cls, n = 0;
++	model_t *w = WORLDMODEL;
++	float m[16];
 +
-+	// the models' box: a lamp whose reach it misses keeps the cube it has
-+	if( nrsh.nummtris )
++	if( nrvb.vbo && nrsh.idx )
 +	{
-+		VectorSet( mmins, 99999.0f, 99999.0f, 99999.0f );
-+		VectorSet( mmaxs, -99999.0f, -99999.0f, -99999.0f );
-+		for( int i = 0; i < nrsh.nummtris * 3; i++ )
++		for( int i = 0; i < w->nummodelsurfaces; i++ )
 +		{
-+			const float *v = &nrsh_model[i * 3];
++			int s = w->firstmodelsurface + i;
++			msurface_t *surf = &w->surfaces[s];
++			const nr_surface_t *ns = &nr.surfs[s];
 +
-+			for( int j = 0; j < 3; j++ )
++			if( ns->vfirst < 0 || !surf->info || FBitSet( surf->flags, SURF_DRAWSKY|SURF_DRAWTURB ))
++				continue;
++			if( surf->texinfo && surf->texinfo->texture && surf->texinfo->texture->name[0] == '{' )
++				continue;
++			if( NR_BoxDist2( l->origin, surf->info->mins, surf->info->maxs ) > range * range )
++				continue;
++			if( n + ( ns->vcount - 2 ) * 3 > nrsh.maxidx )
++				break;
++
++			for( int k = 2; k < ns->vcount; k++ )
 +			{
-+				mmins[j] = Q_min( mmins[j], v[j] );
-+				mmaxs[j] = Q_max( mmaxs[j], v[j] );
++				nrsh.idx[n++] = ns->vfirst;
++				nrsh.idx[n++] = ns->vfirst + k - 1;
++				nrsh.idx[n++] = ns->vfirst + k;
 +			}
 +		}
 +	}
 +
-+	for( int p = 0; p < numpick; p++ )
-+	{
-+		nr_shadowslot_t *sl = &nrsh.slot[slotfor[p]];
-+		const nr_light_t *l = &nr.lights[sl->light];
-+		float range = Q_max( l->range, 64.0f ), d2 = 0.0f;
++	pglUniform4fARB( nrsh.uLightS, l->origin[0], l->origin[1], l->origin[2], 1.0f / range );
 +
-+		needmodels[p] = false;
++	for( int f = 0; f < 6; f++ )
++	{
++		int x = slot->x + ( f % 3 ) * face, y = slot->y + ( f / 3 ) * face;
++
++		pglViewport( x, y, face, face );
++		pglScissor( x, y, face, face );
++		pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
++		pglClear( GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT );
++		NR_ShadowFaceMatrix( f, l->origin, range, m );
++		pglUniformMatrix4fvARB( nrsh.uVP, 1, GL_TRUE, m );
++
++		if( n )
++		{
++			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrvb.vbo );
++			pglVertexPointer( 3, GL_FLOAT, NR_VB_FLOATS * sizeof( float ), NULL );
++			pglDrawElements( GL_TRIANGLES, n, GL_UNSIGNED_INT, nrsh.idx );
++		}
++
++		// the models write only the red and green half: blue and alpha keep the world alone
++		if( models )
++		{
++			pglColorMask( GL_TRUE, GL_TRUE, GL_FALSE, GL_FALSE );
++			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsh.mvbo );
++			pglVertexPointer( 3, GL_FLOAT, 0, NULL );
++			pglDrawArrays( GL_TRIANGLES, 0, nrsh.nummtris * 3 );
++		}
++	}
++
++	nrsh.st[light].ready = true;
++	nrsh.st[light].valid = !models;
++	nrsh.st[light].lastdraw = nrsh.frame;
++	nrsh.drawn++;
++}
++
++static int NR_ShlampPrio( const void *a, const void *b )
++{
++	float ia = ((const nr_shlamp_t *)a)->prio, ib = ((const nr_shlamp_t *)b)->prio;
++	return ( ia < ib ) ? 1 : ( ia > ib ) ? -1 : 0;
++}
++
++static void NR_RenderShadows( const ref_viewpass_t *rvp )
++{
++	static nr_shlamp_t todo[NR_SHADOW_MAXLAMPS];
++	int numtodo = 0, budget;
++	float clearcol[4];
++	qboolean scissor, depthtest;
++	GLint scissorbox[4];
++	GLenum cull;
++
++	nrsh.frame++;
++	nrsh.drawn = 0;
++	memcpy( nrcast_last, nrcast, sizeof( nrcast ));
++	nrcast_last_num = nrcast_num;
++	nrcast_num = 0;
++	nrsh_face_n = -1;
++
++	if( h9_nr_shadows.value <= 0.0f || !NR_Ready() || nr.capturing || tr.draw_stack_pos != 0 || !NR_ShadowInit( ))
++	{
++		nrsh.nummtris = 0;
++		nrshl_num = 0;
++		return;
++	}
++
++	if( nrsh.world != WORLDMODEL || nrsh.serial != nr.buildserial || nrsh.numst != nr.numlights )
++		NR_ShadowReset();
++
++	if( !nrsh.idx && nrvb.maxidx > 0 )
++	{
++		nrsh.maxidx = nrvb.maxidx;
++		nrsh.idx = Mem_Malloc( r_temppool, sizeof( unsigned int ) * nrsh.maxidx );
++	}
++
++	NR_ShadowPickLamps( rvp );
++	NR_ShadowAllocate();
++
++	// what to draw: lamps without a map first, then lamps with a model in reach, the longest waiting of equal worth
++	for( int k = 0; k < nrshl_num; k++ )
++	{
++		const nr_shstate_t *st = &nrsh.st[nrshl[k].light];
++
++		if( st->slot < 0 )
++			continue;
++		if( st->ready && st->valid && !nrshl[k].needmodels )
++			continue;
++
++		todo[numtodo] = nrshl[k];
++		todo[numtodo].prio = !st->ready ? 1.0e6f + nrshl[k].importance
++			: nrshl[k].importance * ( st->lastdraw == nrsh.frame - 1 ? 1.5f : 1.0f );
++		numtodo++;
++	}
++
++	budget = bound( 1, (int)h9_nr_shadow_budget.value, 256 );
++	if( numtodo )
++	{
++		qsort( todo, numtodo, sizeof( todo[0] ), NR_ShlampPrio );
++		numtodo = Q_min( numtodo, budget );
++
++		pglGetFloatv( GL_COLOR_CLEAR_VALUE, clearcol );
++		pglGetIntegerv( GL_SCISSOR_BOX, scissorbox );
++		scissor = pglIsEnabled( GL_SCISSOR_TEST );
++		depthtest = pglIsEnabled( GL_DEPTH_TEST );
++		cull = glState.faceCull;
++
++		pglEnable( GL_SCISSOR_TEST );
++		pglDisable( GL_BLEND );
++		pglDisable( GL_ALPHA_TEST );
++		pglDisable( GL_POLYGON_OFFSET_FILL );
++		pglEnable( GL_DEPTH_TEST );
++		pglDepthFunc( GL_LEQUAL );
++		pglDepthMask( GL_TRUE );
++		GL_Cull( 0 );
++
 +		if( nrsh.nummtris )
 +		{
-+			for( int j = 0; j < 3; j++ )
-+			{
-+				float v = 0.0f;
-+
-+				if( l->origin[j] < mmins[j] )
-+					v = mmins[j] - l->origin[j];
-+				else if( l->origin[j] > mmaxs[j] )
-+					v = l->origin[j] - mmaxs[j];
-+				d2 += v * v;
-+			}
-+			needmodels[p] = d2 < range * range;
++			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsh.mvbo );
++			pglBufferDataARB( GL_ARRAY_BUFFER_ARB, nrsh.nummtris * 9 * sizeof( float ), nrsh_model, GL_STREAM_DRAW_ARB );
 +		}
 +
-+		if( !needmodels[p] && sl->valid )
-+		{
-+			sl->ready = true;
-+			numready++;
-+		}
-+		else numdraw++;
++		pglUseProgramObjectARB( nrsh.program );
++		pglEnableClientState( GL_VERTEX_ARRAY );
++		pglBindFramebuffer( GL_FRAMEBUFFER, nrsh.fbo );
++		pglClearColor( 1.0f, 1.0f, 1.0f, 1.0f );
++
++		for( int k = 0; k < numtodo; k++ )
++			NR_ShadowDrawLamp( todo[k].light, todo[k].needmodels && nrsh.nummtris > 0 );
++
++		pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
++		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++		pglDisableClientState( GL_VERTEX_ARRAY );
++		pglUseProgramObjectARB( 0 );
++		pglClearColor( clearcol[0], clearcol[1], clearcol[2], clearcol[3] );
++		pglBindFramebuffer( GL_FRAMEBUFFER, GL_RenderTargetsActive() ? tr.targets.screen.fbo : 0 );
++		pglScissor( scissorbox[0], scissorbox[1], scissorbox[2], scissorbox[3] );
++		if( !scissor )
++			pglDisable( GL_SCISSOR_TEST );
++		if( !depthtest )
++			pglDisable( GL_DEPTH_TEST );
++		GL_Cull( cull );
 +	}
 +
-+	if( !numdraw )
-+	{
-+		nrsh.nummtris = 0;
-+		return;
-+	}
-+
-+	pglGetFloatv( GL_COLOR_CLEAR_VALUE, clearcol );
-+	scissor = pglIsEnabled( GL_SCISSOR_TEST );
-+	depthtest = pglIsEnabled( GL_DEPTH_TEST );
-+	cull = glState.faceCull;
-+
-+	pglDisable( GL_SCISSOR_TEST );
-+	pglDisable( GL_BLEND );
-+	pglDisable( GL_ALPHA_TEST );
-+	pglDisable( GL_POLYGON_OFFSET_FILL );
-+	pglEnable( GL_DEPTH_TEST );
-+	pglDepthFunc( GL_LEQUAL );
-+	pglDepthMask( GL_TRUE );
-+	GL_Cull( 0 );
-+
-+	if( nrsh.nummtris )
-+	{
-+		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsh.mvbo );
-+		pglBufferDataARB( GL_ARRAY_BUFFER_ARB, nrsh.nummtris * 9 * sizeof( float ), nrsh_model, GL_STREAM_DRAW_ARB );
-+	}
-+
-+	pglUseProgramObjectARB( nrsh.program );
-+	pglEnableClientState( GL_VERTEX_ARRAY );
-+	pglBindFramebuffer( GL_FRAMEBUFFER, nrsh.fbo );
-+	pglFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, nrsh.depth );
-+	pglViewport( 0, 0, NR_SHADOW_SIZE, NR_SHADOW_SIZE );
-+	pglClearColor( 1.0f, 1.0f, 1.0f, 1.0f );
-+
-+	for( int p = 0; p < numpick && !nrsh.failed; p++ )
-+	{
-+		nr_shadowslot_t *sl = &nrsh.slot[slotfor[p]];
-+		const nr_light_t *l = &nr.lights[sl->light];
-+		float range = Q_max( l->range, 64.0f );
-+		float m[16];
-+
-+		if( sl->ready )
-+			continue; // kept from an earlier frame
-+
-+		pglUniform4fARB( nrsh.uLightS, l->origin[0], l->origin[1], l->origin[2], 1.0f / range );
-+
-+		for( int f = 0; f < 6; f++ )
-+		{
-+			pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X_ARB + f, sl->cube, 0 );
-+			if( f == 0 && pglCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
-+			{
-+				gEngfuncs.Con_Printf( S_WARN "h9_nr_shadows: the shadow map's render target is not complete, no shadow maps\n" );
-+				nrsh.failed = true;
-+				break;
-+			}
-+
-+			pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
-+			pglClear( GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT );
-+			NR_ShadowFaceMatrix( f, l->origin, range, m );
-+			pglUniformMatrix4fvARB( nrsh.uVP, 1, GL_TRUE, m );
-+
-+			if( sl->numtris )
-+			{
-+				pglBindBufferARB( GL_ARRAY_BUFFER_ARB, sl->vbo );
-+				pglVertexPointer( 3, GL_FLOAT, 0, NULL );
-+				pglDrawArrays( GL_TRIANGLES, 0, sl->numtris * 3 );
-+			}
-+
-+			// the models write only the red and green half: blue and alpha keep the world alone
-+			if( needmodels[p] )
-+			{
-+				pglColorMask( GL_TRUE, GL_TRUE, GL_FALSE, GL_FALSE );
-+				pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsh.mvbo );
-+				pglVertexPointer( 3, GL_FLOAT, 0, NULL );
-+				pglDrawArrays( GL_TRIANGLES, 0, nrsh.nummtris * 3 );
-+			}
-+		}
-+
-+		if( !nrsh.failed )
-+		{
-+			sl->ready = true;
-+			sl->valid = !needmodels[p];
-+			numready++;
-+		}
-+	}
-+
-+	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
-+	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
-+	pglDisableClientState( GL_VERTEX_ARRAY );
-+	pglUseProgramObjectARB( 0 );
-+	pglClearColor( clearcol[0], clearcol[1], clearcol[2], clearcol[3] );
-+	pglBindFramebuffer( GL_FRAMEBUFFER, GL_RenderTargetsActive() ? tr.targets.screen.fbo : 0 );
-+	if( scissor )
-+		pglEnable( GL_SCISSOR_TEST );
-+	if( !depthtest )
-+		pglDisable( GL_DEPTH_TEST );
-+	GL_Cull( cull );
-+
-+	if( !numready )
-+	{
-+		for( int i = 0; i < NR_SHADOW_MAPS; i++ )
-+			nrsh.slot[i].ready = false;
-+	}
-+
++	NR_ShGridBuild();
 +	nrsh.nummtris = 0;
++}
++
++// the face's shadow lamps (those whose reach meets its box, the strongest NR_FACE_SHADOWS), uploaded when they or
++// the face's own lights change; uLightShadow tells which of its own lights has a map, and where in the list
++static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns )
++{
++	int set[NR_FACE_SHADOWS], n = 0;
++	float score[NR_FACE_SHADOWS];
++	vec3_t mins, maxs;
++	qboolean same;
++
++	if( nrshl_num && surf->info )
++	{
++		int lo[3], hi[3];
++
++		VectorAdd( surf->info->mins, nr_faceoffset, mins );
++		VectorAdd( surf->info->maxs, nr_faceoffset, maxs );
++		for( int j = 0; j < 3; j++ )
++		{
++			lo[j] = (int)floorf( mins[j] / NR_SHGRID_CELL );
++			hi[j] = (int)floorf( maxs[j] / NR_SHGRID_CELL );
++			hi[j] = Q_min( hi[j], lo[j] + 3 );
++		}
++
++		nrgridsh.stampid++;
++		for( int x = lo[0]; x <= hi[0]; x++ )
++		for( int y = lo[1]; y <= hi[1]; y++ )
++		for( int z = lo[2]; z <= hi[2]; z++ )
++		{
++			int key = NR_ShGridKey( x, y, z );
++			int h = (unsigned int)( key * 2654435761u ) % NR_SHGRID_HASH;
++
++			for( int e = nrgridsh.head[h]; e >= 0; e = nrgridsh.next[e] )
++			{
++				int k = nrgridsh.lamp[e], j;
++				const nr_light_t *l;
++				float d2, r, sc;
++
++				if( nrgridsh.key[e] != key || nrgridsh.stamp[k] == nrgridsh.stampid )
++					continue;
++				nrgridsh.stamp[k] = nrgridsh.stampid;
++
++				l = &nr.lights[nrshl[k].light];
++				r = Q_max( l->range, 64.0f );
++				d2 = NR_BoxDist2( l->origin, mins, maxs );
++				if( d2 >= r * r )
++					continue;
++
++				sc = l->intensity / ( d2 + 4096.0f );
++				for( j = n; j > 0 && score[j - 1] < sc; j-- )
++				{
++					if( j < NR_FACE_SHADOWS )
++					{
++						score[j] = score[j - 1];
++						set[j] = set[j - 1];
++					}
++				}
++				if( j < NR_FACE_SHADOWS )
++				{
++					score[j] = sc;
++					set[j] = k;
++					if( n < NR_FACE_SHADOWS )
++						n++;
++				}
++			}
++		}
++	}
++
++	same = n == nrsh_face_n;
++	for( int i = 0; same && i < n; i++ )
++		same = set[i] == nrsh_face_set[i];
++	for( int i = 0; same && i < NR_SURF_LIGHTS; i++ )
++		same = ns->light[i] == nrsh_face_lights[i];
++	if( same )
++		return;
++
++	NR_FlushRun();
++	{
++		float sl[NR_FACE_SHADOWS][4], st[NR_FACE_SHADOWS][4], si[NR_FACE_SHADOWS], ls[NR_SURF_LIGHTS];
++
++		memset( sl, 0, sizeof( sl ));
++		memset( st, 0, sizeof( st ));
++		memset( si, 0, sizeof( si ));
++		for( int i = 0; i < n; i++ )
++		{
++			const nr_light_t *l = &nr.lights[nrshl[set[i]].light];
++			const nr_shslot_t *slot = &nrsh.slots[nrsh.st[nrshl[set[i]].light].slot];
++			float face = (float)( 512 >> slot->cls );
++
++			sl[i][0] = l->origin[0]; sl[i][1] = l->origin[1]; sl[i][2] = l->origin[2];
++			sl[i][3] = Q_max( l->range, 64.0f );
++			si[i] = l->intensity;
++			st[i][0] = slot->x / (float)nrsh.size;
++			st[i][1] = slot->y / (float)nrsh.size;
++			st[i][2] = face / nrsh.size;
++			st[i][3] = ( nrshl[set[i]].needmodels && nrsh.st[nrshl[set[i]].light].lastdraw != nrsh.frame ) ? -face : face;
++		}
++		for( int i = 0; i < NR_SURF_LIGHTS; i++ )
++		{
++			ls[i] = -1.0f;
++			for( int k = 0; k < n && ns->light[i] >= 0; k++ )
++			{
++				if( nrshl[set[k]].light == ns->light[i] )
++					ls[i] = (float)k;
++			}
++			nrsh_face_lights[i] = ns->light[i];
++		}
++		pglUniform4fvARB( nr.cur->uShadowL, NR_FACE_SHADOWS, &sl[0][0] );
++		pglUniform4fvARB( nr.cur->uShadowT, NR_FACE_SHADOWS, &st[0][0] );
++		pglUniform4fARB( nr.cur->uShadowI, si[0], si[1], si[2], si[3] );
++		pglUniform4fARB( nr.cur->uShadowI2, si[4], si[5], si[6], si[7] );
++		pglUniform4fARB( nr.cur->uLightShadow, ls[0], ls[1], ls[2], ls[3] );
++	}
++
++	nrsh_face_n = n;
++	memcpy( nrsh_face_set, set, sizeof( set ));
++}
++
++/*
++================
++R_NewRenderWantSelfShadow
++
++gl_studio.c: whether the first-person player's model is set up for the shadow casters this frame
++================
++*/
++qboolean R_NewRenderWantSelfShadow( void )
++{
++	return h9_nr_shadow_self.value > 0.0f && h9_nr_shadows.value > 0.0f && NR_On() && nrsh.program && !nr.capturing
++		&& !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ) && tr.draw_stack_pos == 0;
 +}
 +
 +/*
@@ -7167,29 +7507,12 @@ index 00000000..ddc226bd
 +	pglUniform1iARB( nr.cur->uPrevDepth, 4 );
 +	pglUniform1iARB( nr.cur->uPrevColor, 5 );
 +
-+	float sl[NR_SHADOW_MAPS][4], si[NR_SHADOW_MAPS];
-+
-+	memset( sl, 0, sizeof( sl ));
-+	memset( si, 0, sizeof( si ));
-+	for( int i = 0; i < NR_SHADOW_MAPS; i++ )
-+	{
-+		pglUniform1iARB( nr.cur->uShadow[i], NR_SHADOW_UNIT + i );
-+		if( nrsh.slot[i].ready && nrsh.slot[i].light >= 0 && nrsh.slot[i].light < nr.numlights )
-+		{
-+			const nr_light_t *l = &nr.lights[nrsh.slot[i].light];
-+
-+			sl[i][0] = l->origin[0]; sl[i][1] = l->origin[1]; sl[i][2] = l->origin[2];
-+			sl[i][3] = Q_max( l->range, 64.0f );
-+			si[i] = l->intensity;
-+		}
-+		pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHADOW_UNIT + i );
-+		pglBindTexture( GL_TEXTURE_CUBE_MAP_ARB, nrsh.slot[i].ready ? nrsh.slot[i].cube : 0 );
-+	}
++	pglUniform1iARB( nr.cur->uShadowAtlas, NR_SHADOW_UNIT );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHADOW_UNIT );
++	pglBindTexture( GL_TEXTURE_2D, nrsh.atlas );
 +	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
-+	pglUniform4fvARB( nr.cur->uShadowL, NR_SHADOW_MAPS, &sl[0][0] );
-+	pglUniform4fARB( nr.cur->uShadowI, si[0], si[1], si[2], si[3] );
-+	pglUniform4fARB( nr.cur->uShadowI2, si[4], si[5], si[6], si[7] );
-+	pglUniform4fARB( nr.cur->uShadowParm, (float)NR_SHADOW_SIZE, bound( 0.0f, h9_nr_shadows.value, 1.0f ) * 0.85f, 2.0f / NR_SHADOW_SIZE,
++	nrsh_face_n = -1;
++	pglUniform4fARB( nr.cur->uShadowParm, 0.0f, bound( 0.0f, h9_nr_shadows.value, 1.0f ) * 0.85f, 0.0f,
 +		bound( 0.0f, h9_nr_shadows.value, 1.0f ));
 +	{
 +		float cv[8][4];
@@ -7293,20 +7616,6 @@ index 00000000..ddc226bd
 +	pglUniform4fvARB( nr.cur->uLightPos, NR_SURF_LIGHTS, &pos[0][0] );
 +	pglUniform4fvARB( nr.cur->uLightCol, NR_SURF_LIGHTS, &col[0][0] );
 +
-+	{
-+		float slot[NR_SURF_LIGHTS];
-+
-+		for( int i = 0; i < NR_SURF_LIGHTS; i++ )
-+		{
-+			slot[i] = -1.0f;
-+			for( int k = 0; i < count && index[i] >= 0 && k < NR_SHADOW_MAPS; k++ )
-+			{
-+				if( nrsh.slot[k].ready && nrsh.slot[k].light == index[i] )
-+					slot[i] = (float)k;
-+			}
-+		}
-+		pglUniform4fARB( nr.cur->uLightShadow, slot[0], slot[1], slot[2], slot[3] );
-+	}
 +}
 +
 +// the probe a face or a model reflects; the uMode.z switch with it
@@ -7347,6 +7656,9 @@ index 00000000..ddc226bd
 +		cur_light[1] = lightkey;
 +		cur_light[2] = ns->light[3];
 +	}
++
++	// the shadow lamps whose reach meets it
++	NR_SetFaceShadows( surf, ns );
 +
 +	// the probe it reflects
 +	if( ns->probe != *cur_probe )
@@ -7410,6 +7722,15 @@ index 00000000..ddc226bd
 +}
 +
 +// the arrays NR_DrawSurface points at, for one list
++// GL_SelectTexture switches the active and the client texture unit together and skips both when glState.activeTMU
++// already names the unit: after setting arrays on other client units, the client unit must be glState's again, or the
++// old path's texture coordinates (decals, fullbright and lightmap passes) land on the wrong unit
++static void NR_ClientUnitBack( void )
++{
++	if( glState.activeTMU >= 0 && glState.activeTMU < glConfig.max_texture_coords )
++		pglClientActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
 +static void NR_ArraysBegin( void )
 +{
 +	const GLsizei stride = NR_VB_FLOATS * sizeof( float );
@@ -7433,7 +7754,7 @@ index 00000000..ddc226bd
 +		pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
 +		pglTexCoordPointer( comps[u], GL_FLOAT, stride, (void *)( offs[u] * sizeof( float )));
 +	}
-+	pglClientActiveTextureARB( GL_TEXTURE0_ARB );
++	NR_ClientUnitBack();
 +}
 +
 +static void NR_ArraysEnd( void )
@@ -7448,6 +7769,7 @@ index 00000000..ddc226bd
 +		pglClientActiveTextureARB( GL_TEXTURE0_ARB + u );
 +		pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
 +	}
++	NR_ClientUnitBack();
 +	pglDisableClientState( GL_NORMAL_ARRAY );
 +	pglDisableClientState( GL_VERTEX_ARRAY );
 +	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
@@ -7734,6 +8056,7 @@ index 00000000..ddc226bd
 +#endif
 +
 +static GLint nrsh_prevfbo, nrsh_viewport[4];
++static qboolean nrsh_scissor;
 +
 +static float NR_ShadeScale( int w, int h )
 +{
@@ -7852,6 +8175,7 @@ index 00000000..ddc226bd
 +	pglBindFramebuffer( GL_FRAMEBUFFER, nr.shade_fbo );
 +	pglDrawBuffersARB( 2, bufs );
 +	pglViewport( (int)( nrsh_viewport[0] * scale ), (int)( nrsh_viewport[1] * scale ), (int)( nrsh_viewport[2] * scale ), (int)( nrsh_viewport[3] * scale ));
++	nrsh_scissor = pglIsEnabled( GL_SCISSOR_TEST );
 +	pglDisable( GL_SCISSOR_TEST );
 +	pglClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
 +	pglDepthMask( GL_TRUE );
@@ -7909,6 +8233,8 @@ index 00000000..ddc226bd
 +	pglDepthFunc( GL_LEQUAL );
 +	GL_Cull( GL_FRONT );
 +	pglUseProgramObjectARB( 0 );
++	if( nrsh_scissor )
++		pglEnable( GL_SCISSOR_TEST );
 +}
 +
 +void R_NewRenderDrawWorld( void )
@@ -7927,6 +8253,7 @@ index 00000000..ddc226bd
 +
 +	Matrix4x4_LoadIdentity( identity );
 +	nr.cur = &nr.surf;
++	VectorClear( nr_faceoffset );
 +	Matrix4x4_Copy( nr.curvp, RI.worldviewProjectionMatrix );
 +
 +	if( NR_ShadeBegin( ))
@@ -7983,6 +8310,9 @@ index 00000000..ddc226bd
 +	nr.cur = &nr.surf;
 +	pglUseProgramObjectARB( nr.cur->program );
 +	NR_SetObjectMatrix( RI.objectMatrix );
++	if( VectorIsNull( e->angles ))
++		VectorCopy( e->origin, nr_faceoffset );
++	else VectorClear( nr_faceoffset );
 +
 +	// the old path's detail pass turns polygon offset off behind the stack's back: the bmodel offset it drew with, again
 +	if( gl_polyoffset_bmodels.value )
@@ -8572,6 +8902,7 @@ index 00000000..ddc226bd
 +}
 +void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp ) { (void)rvp; }
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts ) { (void)ptricmds; (void)verts; }
++qboolean R_NewRenderWantSelfShadow( void ) { return false; }
 +qboolean R_NewRenderBindCaptureTarget( void ) { return false; }
 +void R_NewRenderWorldBegin( void ) { nr_world_collect = false; }
 +void R_NewRenderAddSurface( msurface_t *surf, texture_t *t ) { (void)surf; (void)t; }
@@ -8630,7 +8961,7 @@ index b62b3149..a8d51bd5 100644
  	GL_UpscaleShutdown();
  	R_ShutdownImages();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 7ed6ade9..0e53ff00 100644
+index 7ed6ade9..da1ad5e6 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -553,6 +553,7 @@ void R_SetupGL( qboolean set_gl_state )
@@ -8653,17 +8984,20 @@ index 7ed6ade9..0e53ff00 100644
  		pglViewport( RI.rvp.viewport[0], RI.rvp.viewport[1], RI.rvp.viewport[2], RI.rvp.viewport[3] );
  	}
  
-@@ -871,6 +873,9 @@ static void R_DrawEntitiesOnList( void )
+@@ -871,6 +873,12 @@ static void R_DrawEntitiesOnList( void )
  		}
  	}
  
++	// h9_nr_shadows: the first-person player casts a shadow, its model set up for the casters only (gl_studio.c)
++	R_StudioDrawLocalShadow();
++
 +	// h9_nr_water: the water faces kept so far, over what lies under and behind them (gl_h9water.c)
 +	R_H9WaterDraw();
 +
  	GL_CheckForErrors();
  
  	// quake-specific feature
-@@ -1094,6 +1099,7 @@ void R_BeginFrame( qboolean clearScene )
+@@ -1094,6 +1102,7 @@ void R_BeginFrame( qboolean clearScene )
  	}
  
  	R_CheckCvars();
@@ -8671,7 +9005,7 @@ index 7ed6ade9..0e53ff00 100644
  
  	R_Set2DMode( true );
  
-@@ -1132,6 +1138,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
+@@ -1132,6 +1141,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
  	if( r_norefresh->value )
  		return;
  
@@ -8802,10 +9136,19 @@ index fa0091d7..d1217ffc 100644
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 6cf9c841..a2b76dff 100644
+index 6cf9c841..64af9ab0 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
-@@ -1977,6 +1977,47 @@ R_StudioDrawPoints
+@@ -166,6 +166,8 @@ R_StudioSetupTimings
+ init current time for a given model
+ ================
+ */
++static qboolean nr_casters_only; // R_StudioDrawLocalShadow: the meshes feed the shadow casters only
++
+ static void R_StudioSetupTimings( void )
+ {
+ 	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+@@ -1977,6 +1979,47 @@ R_StudioDrawPoints
  
  ===============
  */
@@ -8853,12 +9196,12 @@ index 6cf9c841..a2b76dff 100644
  static void R_StudioDrawPoints( void )
  {
  	float		shellscale = 0.0f;
-@@ -2086,6 +2127,21 @@ static void R_StudioDrawPoints( void )
+@@ -2086,6 +2129,21 @@ static void R_StudioDrawPoints( void )
  	// NOTE: rewind normals at start
  	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
  
 +	// H9: h9_newrenderer lights and reflects this model too (gl_newrender.c): its normals in world space
-+	qboolean nr_model = R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
++	qboolean nr_model = !nr_casters_only && R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
 +	if( nr_model )
 +	{
 +		byte *pnb = (byte *)m_pStudioHeader + m_pSubModel->norminfoindex;
@@ -8875,7 +9218,22 @@ index 6cf9c841..a2b76dff 100644
  	// backface culling for left-handed weapons
  	//
  	// there is a bug in GoldSrc that sets backface culling to GL_FRONT
-@@ -2147,6 +2203,14 @@ static void R_StudioDrawPoints( void )
+@@ -2116,6 +2174,14 @@ static void R_StudioDrawPoints( void )
+ 
+ 		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
+ 
++		// H9: the first-person player's shadow pass: its triangles go to the casters, nothing is drawn
++		if( nr_casters_only )
++		{
++			if( !FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
++				R_NewRenderShadowCaster( ptricmds, g_studio.verts );
++			continue;
++		}
++
+ 		float s = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width;
+ 		float t = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height;
+ 
+@@ -2147,6 +2213,14 @@ static void R_StudioDrawPoints( void )
  			g_flow_t = t;
  		}
  		R_StudioSubmitMesh( ptricmds, pstudionorms, s, t, shellscale, 0 );
@@ -8890,8 +9248,58 @@ index 6cf9c841..a2b76dff 100644
  		// msr-web, bloom: what is drawn additively goes a second time into the target that is blurred over the scene
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ) && GL_GlowBegin( ))
  		{
-@@ -3358,14 +3422,21 @@ R_DrawStudioModel
+@@ -3356,16 +3430,71 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+ R_DrawStudioModel
+ =================
  */
++/*
++================
++R_StudioDrawLocalShadow
++
++H9: in first person the engine never adds your own player to the frame, so it casts no shadow; with h9_nr_shadows and
++h9_nr_shadow_self its studio model is set up once more after the solid entities for the shadow casters only (no
++colour, no depth, an empty scissor box). Not when dead, spectating, in a camera's view or in third person (then it
++is drawn as usual and casts anyway).
++================
++*/
++void R_StudioDrawLocalShadow( void )
++{
++	cl_entity_t *e;
++	GLint box[4];
++	qboolean scissor;
++
++	if( !R_NewRenderWantSelfShadow( ) || ENGINE_GET_PARM( PARM_THIRDPERSON ) || !CL_IsViewEntityLocalPlayer( )
++		|| ENGINE_GET_PARM( PARM_LOCAL_HEALTH ) <= 0 )
++		return;
++
++	e = CL_GetEntityByIndex( gp_cl->playernum + 1 );
++	if( !e || !e->player || !e->model || e->model->type != mod_studio || e->curstate.iuser1 != 0
++		|| FBitSet( e->curstate.effects, EF_NODRAW ))
++		return;
++
++	pglGetIntegerv( GL_SCISSOR_BOX, box );
++	scissor = pglIsEnabled( GL_SCISSOR_TEST );
++	pglEnable( GL_SCISSOR_TEST );
++	pglScissor( 0, 0, 0, 0 );
++	pglColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
++	pglDepthMask( GL_FALSE );
++
++	RI.currententity = e;
++	RI.currentmodel = e->model;
++	nr_casters_only = true;
++	R_StudioSetupTimings();
++	R_StudioDrawModelInternal( e, STUDIO_RENDER );
++	nr_casters_only = false;
++	RI.currententity = NULL;
++	RI.currentmodel = NULL;
++
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
++	pglDepthMask( GL_TRUE );
++	pglScissor( box[0], box[1], box[2], box[3] );
++	if( !scissor )
++		pglDisable( GL_SCISSOR_TEST );
++}
++
  void R_DrawStudioModel( cl_entity_t *e )
  {
 +	int events = STUDIO_EVENTS;
@@ -8914,7 +9322,7 @@ index 6cf9c841..a2b76dff 100644
  	}
  	else if( e->curstate.movetype == MOVETYPE_FOLLOW )
  	{
-@@ -3387,12 +3458,12 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3387,12 +3516,12 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  
