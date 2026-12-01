@@ -2229,10 +2229,20 @@ index 00000000..13520266
 +	w.mainview = w.mirroring = w.mir_valid = false;
 +}
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index b3bcba4a..351cbf50 100644
+index b3bcba4a..c80ca9be 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
-@@ -179,6 +179,7 @@ typedef enum
+@@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
+ #define R_ModelOpaque( rm )	( rm == kRenderNormal )
+ #define R_StaticEntity( ent )	( VectorIsNull( ent->origin ) && VectorIsNull( ent->angles ))
+ #define RP_LOCALCLIENT( e )	((e) != NULL && (e)->index == ( gp_cl->playernum + 1 ) && e->player )
++// H9: the client's first-person body (cl_h9_body, client.dll h9_body.cpp): a copy of the local player's entity with his
++// index and the player flag cleared, which the engine adds in first person and the client draws as his legs and body
++#define RP_H9BODY( e )	((e) != NULL && (e)->index == ( gp_cl->playernum + 1 ) && !(e)->player )
+ 
+ #define CL_IsViewEntityLocalPlayer() ( gp_cl->viewentity == ( gp_cl->playernum + 1 ))
+ 
+@@ -179,6 +182,7 @@ typedef enum
  {
  	RT_COLOR_TEXTURE = BIT( 0 ), // otherwise a color renderbuffer
  	RT_DEPTH         = BIT( 1 ), // depth, plus stencil when the context has it
@@ -2240,7 +2250,7 @@ index b3bcba4a..351cbf50 100644
  } rt_flags_t;
  
  // viewmodel is drawn into this fraction of the depth range so it never clips into walls
-@@ -206,6 +207,7 @@ typedef struct
+@@ -206,6 +210,7 @@ typedef struct
  	gl_rendertarget_t blur[2];
  	qboolean glowDrawn;
  	qboolean failed;
@@ -2248,7 +2258,7 @@ index b3bcba4a..351cbf50 100644
  } gl_rendertargets_t;
  
  typedef struct
-@@ -382,6 +384,50 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -382,6 +387,51 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
  qboolean GL_UpscaleBlit( const gl_rendertarget_t *scene, const gl_rendertarget_t *screen );
  void GL_UpscaleShutdown( void );
  
@@ -2280,6 +2290,7 @@ index b3bcba4a..351cbf50 100644
 +void R_NewRenderStudioMeshEnd( void );
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
 +qboolean R_NewRenderWantSelfShadow( void );
++qboolean R_NewRenderCapturing( void );
 +void R_StudioDrawLocalShadow( void );
 +qboolean R_NewRenderSkyMask( void );
 +
@@ -2299,7 +2310,7 @@ index b3bcba4a..351cbf50 100644
  //
  // gl_draw.c
  //
-@@ -794,6 +840,7 @@ extern convar_t	gl_lightmap_nearest;
+@@ -794,6 +844,7 @@ extern convar_t	gl_lightmap_nearest;
  extern convar_t	gl_fbo_nearest;
  extern convar_t	h9_upscale;
  extern convar_t	h9_upscale_sharp;
@@ -2309,10 +2320,10 @@ index b3bcba4a..351cbf50 100644
  extern convar_t	gl_wireframe;
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..3307ce31
+index 00000000..ca65dd22
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,6617 @@
+@@ -0,0 +1,6634 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -7376,6 +7387,18 @@ index 00000000..3307ce31
 +
 +/*
 +================
++R_NewRenderCapturing
++
++gl_studio.c: whether a probe's cube map is being captured
++================
++*/
++qboolean R_NewRenderCapturing( void )
++{
++	return nr.capturing;
++}
++
++/*
++================
 +R_NewRenderShadowCaster
 +
 +gl_studio.c, a mesh just drawn in the main view: its triangles cast shadows in the next frame's shadow maps
@@ -7389,6 +7412,10 @@ index 00000000..3307ce31
 +		return;
 +
 +	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ) || !RI.currententity || RI.currententity == tr.viewent )
++		return;
++
++	// the first-person body casts nothing: the local player's whole model does (R_StudioDrawLocalShadow)
++	if( RP_H9BODY( RI.currententity ))
 +		return;
 +
 +	if( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow )
@@ -8903,6 +8930,7 @@ index 00000000..3307ce31
 +void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp ) { (void)rvp; }
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts ) { (void)ptricmds; (void)verts; }
 +qboolean R_NewRenderWantSelfShadow( void ) { return false; }
++qboolean R_NewRenderCapturing( void ) { return false; }
 +qboolean R_NewRenderBindCaptureTarget( void ) { return false; }
 +void R_NewRenderWorldBegin( void ) { nr_world_collect = false; }
 +void R_NewRenderAddSurface( msurface_t *surf, texture_t *t ) { (void)surf; (void)t; }
@@ -9136,7 +9164,7 @@ index fa0091d7..d1217ffc 100644
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 6cf9c841..64af9ab0 100644
+index 6cf9c841..2b6409c7 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -9248,7 +9276,7 @@ index 6cf9c841..64af9ab0 100644
  		// msr-web, bloom: what is drawn additively goes a second time into the target that is blurred over the scene
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ) && GL_GlowBegin( ))
  		{
-@@ -3356,16 +3430,71 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3356,16 +3430,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  R_DrawStudioModel
  =================
  */
@@ -9302,17 +9330,22 @@ index 6cf9c841..64af9ab0 100644
 +
  void R_DrawStudioModel( cl_entity_t *e )
  {
+-	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
 +	int events = STUDIO_EVENTS;
++	// the first-person body is drawn in the view only: never in the water's mirror or a probe's capture
++	const qboolean nobody = FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ) || R_NewRenderCapturing( );
 +
++	if( nobody && RP_H9BODY( e ))
+ 		return;
+ 
 +	// h9_nr_water's mirror draws the models, with no events
- 	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
--		return;
++	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
 +	{
 +		if( !R_H9WaterMirrorPass( ))
 +			return;
 +		events = 0;
 +	}
- 
++
  	R_StudioSetupTimings();
  
  	if( e->player )
@@ -9322,7 +9355,18 @@ index 6cf9c841..64af9ab0 100644
  	}
  	else if( e->curstate.movetype == MOVETYPE_FOLLOW )
  	{
-@@ -3387,12 +3516,12 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3379,6 +3513,10 @@ void R_DrawStudioModel( cl_entity_t *e )
+ 		if( !parent )
+ 			parent = R_FindParentEntity( e, tr.draw_list->trans_entities, tr.draw_list->num_trans_entities );
+ 
++		// what follows the first-person body is left out with it
++		if( parent && nobody && RP_H9BODY( parent ))
++			return;
++
+ 		if( parent )
+ 		{
+ 			RI.currententity = parent;
+@@ -3387,12 +3525,12 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  

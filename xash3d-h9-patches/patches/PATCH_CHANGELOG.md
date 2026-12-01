@@ -2411,3 +2411,26 @@ Round R7 (every visible lamp casts):
   contact shadow and counts in the lamps' choice; not when dead, spectating, in a camera view or in third person.
 - Cvar descriptions: h9_nr_shadows names every lamp the view can see; h9_nr_viewmodel and h9_nr_playermodels
   no longer say they are reserved (both switch the models' new lighting).
+
+### 2026-12-01 -- engine-h9-newrenderer.patch: the first-person body (cl_h9_body) casts no shadow and stays out of the mirror
+
+For client.dll's first-person body (cl_h9_body, reTS cl_dll/h9_body.cpp). The client adds, in first person, a copy of
+the local player's entity with his index and the player flag cleared; the engine keeps it (CL_AddVisibleEntity skips
+only the entity that is the local player's index AND has the player flag), and the renderer hands it to the client's
+StudioDrawModel, which draws it as his legs and lower body. No engine (xash.dll) change.
+- gl_local.h: RP_H9BODY( e ), the local player's index without the player flag: how ref_gl knows the body copy.
+  R_NewRenderCapturing( ) declared.
+- gl_newrender.c: R_NewRenderShadowCaster returns at once for the body copy, so it adds no triangles to the shadow
+  maps and no box to the contact shadows or the lamps' choice; the local player's shadow still comes from his whole
+  model, head and all (R_StudioDrawLocalShadow, unchanged). R_NewRenderCapturing( ) answers whether a probe's cube
+  map is being captured (a stub returning false in the OpenGL ES / WebGL build).
+- gl_studio.c: R_DrawStudioModel draws nothing for the body copy in an RF_DRAW_CUBEMAP pass (the water's mirror, cube
+  map builds) or a probe capture, nor for a MOVETYPE_FOLLOW model whose parent is the body copy in those passes. The
+  main view draws it as any other model, in both renderers (h9_newrenderer 0 and 1).
+Generated as before: the scratch tree's ref/gl with the previous engine-h9-newrenderer.patch reversed as the base,
+`git -c core.abbrev=8 diff` with xash3d-fwgs's .gitattributes (diff=cpp); the previous patch's hunks are byte for byte
+the same, only the three files above gain hunks. The new file gl_newrender.c's index line now names its real blob
+(990de553; the previous patch said 3307ce31, from before the cvar-text change).
+Checked: `git apply --check` forward on the base (the master tree with the previous patch reversed), and the applied
+result identical to the scratch tree; ref_gl.dll built from it with the master tree's own compile commands, no new
+warnings.

@@ -1314,6 +1314,30 @@ Lines of the previous diff that this build replaced, kept here:
 +CVAR_DEFINE_AUTO( h9_nr_shadows, "1", FCVAR_ARCHIVE, "h9_newrenderer: shadow maps for the strongest lamps near the view, cast by the world and by players and models (0 off, 1 on)" );
 Diff sha256 974c9498114d579d7b8caf19f0a51fa75a6f21000adf60d23944d51cdae802fd, the diff below.
 
+Generated Tue 12/01/2026  3:17:02.25, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
+ 	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
+-		return;
+Diff sha256 6724263f3411e6b37ac0cb0319aab651fa1fbeda8e6e57fb94c3c3d63b973c16, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -3999,10 +4023,20 @@ index fb0af14f..9b7b2530 100644
  		return true;
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 1e4d23e9..351cbf50 100644
+index 1e4d23e9..c80ca9be 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
-@@ -179,6 +179,7 @@ typedef enum
+@@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
+ #define R_ModelOpaque( rm )	( rm == kRenderNormal )
+ #define R_StaticEntity( ent )	( VectorIsNull( ent->origin ) && VectorIsNull( ent->angles ))
+ #define RP_LOCALCLIENT( e )	((e) != NULL && (e)->index == ( gp_cl->playernum + 1 ) && e->player )
++// H9: the client's first-person body (cl_h9_body, client.dll h9_body.cpp): a copy of the local player's entity with his
++// index and the player flag cleared, which the engine adds in first person and the client draws as his legs and body
++#define RP_H9BODY( e )	((e) != NULL && (e)->index == ( gp_cl->playernum + 1 ) && !(e)->player )
+ 
+ #define CL_IsViewEntityLocalPlayer() ( gp_cl->viewentity == ( gp_cl->playernum + 1 ))
+ 
+@@ -179,6 +182,7 @@ typedef enum
  {
  	RT_COLOR_TEXTURE = BIT( 0 ), // otherwise a color renderbuffer
  	RT_DEPTH         = BIT( 1 ), // depth, plus stencil when the context has it
@@ -4010,7 +4044,7 @@ index 1e4d23e9..351cbf50 100644
  } rt_flags_t;
  
  // viewmodel is drawn into this fraction of the depth range so it never clips into walls
-@@ -200,7 +201,13 @@ typedef struct
+@@ -200,7 +204,13 @@ typedef struct
  	gl_rendertarget_t msaa;   // 3D passes when multisampling, resolved into scene
  	gl_rendertarget_t scene;  // 3D passes, sized by r_scene_scale
  	gl_rendertarget_t screen; // 2D pass, sized like the window
@@ -4024,7 +4058,7 @@ index 1e4d23e9..351cbf50 100644
  } gl_rendertargets_t;
  
  typedef struct
-@@ -353,7 +360,11 @@ void GL_BindSceneTarget( void );
+@@ -353,7 +363,11 @@ void GL_BindSceneTarget( void );
  void GL_BindScreenTarget( void );
  void GL_BindWindowTarget( void );
  void GL_PresentScreenTarget( void );
@@ -4036,7 +4070,7 @@ index 1e4d23e9..351cbf50 100644
  static inline void GL_CheckRenderTargets( void ) { }
  static inline void GL_FreeRenderTargets( void ) { }
  static inline void GL_BindSceneTarget( void ) { }
-@@ -367,6 +378,56 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -367,6 +381,57 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
  }
  #endif // !XASH_GLES || !XASH_GL_STATIC
  
@@ -4074,6 +4108,7 @@ index 1e4d23e9..351cbf50 100644
 +void R_NewRenderStudioMeshEnd( void );
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
 +qboolean R_NewRenderWantSelfShadow( void );
++qboolean R_NewRenderCapturing( void );
 +void R_StudioDrawLocalShadow( void );
 +qboolean R_NewRenderSkyMask( void );
 +
@@ -4093,7 +4128,7 @@ index 1e4d23e9..351cbf50 100644
  //
  // gl_draw.c
  //
-@@ -419,6 +480,7 @@ void R_FindViewLeaf( void );
+@@ -419,6 +484,7 @@ void R_FindViewLeaf( void );
  void R_PushScene( void );
  void R_PopScene( void );
  void R_DrawFog( void );
@@ -4101,7 +4136,7 @@ index 1e4d23e9..351cbf50 100644
  int CL_FxBlend( cl_entity_t *e );
  
  //
-@@ -776,6 +838,9 @@ extern convar_t	gl_texture_lodbias;
+@@ -776,6 +842,9 @@ extern convar_t	gl_texture_lodbias;
  extern convar_t	gl_texture_nearest;
  extern convar_t	gl_lightmap_nearest;
  extern convar_t	gl_fbo_nearest;
@@ -4111,7 +4146,7 @@ index 1e4d23e9..351cbf50 100644
  extern convar_t	gl_keeptjunctions;
  extern convar_t	gl_round_down;
  extern convar_t	gl_wireframe;
-@@ -811,6 +876,10 @@ extern convar_t r_ripple_updatetime;
+@@ -811,6 +880,10 @@ extern convar_t r_ripple_updatetime;
  extern convar_t r_ripple_spawntime;
  extern convar_t r_large_lightmaps;
  extern convar_t r_scene_scale;
@@ -4124,10 +4159,10 @@ index 1e4d23e9..351cbf50 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..990de553
+index 00000000..ca65dd22
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,6617 @@
+@@ -0,0 +1,6634 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -9191,6 +9226,18 @@ index 00000000..990de553
 +
 +/*
 +================
++R_NewRenderCapturing
++
++gl_studio.c: whether a probe's cube map is being captured
++================
++*/
++qboolean R_NewRenderCapturing( void )
++{
++	return nr.capturing;
++}
++
++/*
++================
 +R_NewRenderShadowCaster
 +
 +gl_studio.c, a mesh just drawn in the main view: its triangles cast shadows in the next frame's shadow maps
@@ -9204,6 +9251,10 @@ index 00000000..990de553
 +		return;
 +
 +	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ) || !RI.currententity || RI.currententity == tr.viewent )
++		return;
++
++	// the first-person body casts nothing: the local player's whole model does (R_StudioDrawLocalShadow)
++	if( RP_H9BODY( RI.currententity ))
 +		return;
 +
 +	if( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow )
@@ -10718,6 +10769,7 @@ index 00000000..990de553
 +void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp ) { (void)rvp; }
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts ) { (void)ptricmds; (void)verts; }
 +qboolean R_NewRenderWantSelfShadow( void ) { return false; }
++qboolean R_NewRenderCapturing( void ) { return false; }
 +qboolean R_NewRenderBindCaptureTarget( void ) { return false; }
 +void R_NewRenderWorldBegin( void ) { nr_world_collect = false; }
 +void R_NewRenderAddSurface( msurface_t *surf, texture_t *t ) { (void)surf; (void)t; }
@@ -11150,7 +11202,7 @@ index 18dea062..d1217ffc 100644
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..64af9ab0 100644
+index 39873fb4..2b6409c7 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -11411,7 +11463,7 @@ index 39873fb4..64af9ab0 100644
  }
  
  /*
-@@ -3242,16 +3430,71 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3242,16 +3430,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  R_DrawStudioModel
  =================
  */
@@ -11465,17 +11517,22 @@ index 39873fb4..64af9ab0 100644
 +
  void R_DrawStudioModel( cl_entity_t *e )
  {
+-	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
 +	int events = STUDIO_EVENTS;
++	// the first-person body is drawn in the view only: never in the water's mirror or a probe's capture
++	const qboolean nobody = FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ) || R_NewRenderCapturing( );
 +
++	if( nobody && RP_H9BODY( e ))
+ 		return;
+ 
 +	// h9_nr_water's mirror draws the models, with no events
- 	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
--		return;
++	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
 +	{
 +		if( !R_H9WaterMirrorPass( ))
 +			return;
 +		events = 0;
 +	}
- 
++
  	R_StudioSetupTimings();
  
  	if( e->player )
@@ -11485,7 +11542,18 @@ index 39873fb4..64af9ab0 100644
  	}
  	else if( e->curstate.movetype == MOVETYPE_FOLLOW )
  	{
-@@ -3273,12 +3516,12 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3265,6 +3513,10 @@ void R_DrawStudioModel( cl_entity_t *e )
+ 		if( !parent )
+ 			parent = R_FindParentEntity( e, tr.draw_list->trans_entities, tr.draw_list->num_trans_entities );
+ 
++		// what follows the first-person body is left out with it
++		if( parent && nobody && RP_H9BODY( parent ))
++			return;
++
+ 		if( parent )
+ 		{
+ 			RI.currententity = parent;
+@@ -3273,12 +3525,12 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  

@@ -138,6 +138,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_arphud_shrink` | `1` | the first panel in a smaller size while TS's weapon select (the five columns at the top left) is open (1), its own size again when the select shuts; 0 leaves it as it is all the | client library |
 | `cl_h9_arpinv` | `1` | Apollo RP's inventory, the exchange of goods and the search of a handcuffed player as windows you click and drag (1); 0 keeps the text inventory, and the game tells servers so | client library |
 | `cl_h9_arpvgui` | `1` | Apollo RP's menus as panels (1); 0: its text menus, the other panels as they are. | client library |
+| `cl_h9_body` | `1` | H9: your own legs and lower body in first person, with the server's custom hands (0 TS's own) | client library |
+| `cl_h9_body_back` | `16` | H9: how far behind the eyes the first-person body stands, in units | client library |
 | `cl_h9_buyauto` | `1` | the equipment menu comes up by itself when the server opens a buy window (1), in the freeze of a round under tsm_loadoutrework 1; 0: only the buy key (bind one to "buy") | client library |
 | `cl_h9_ctxmenu` | `1` | the menu of the use key (E) on a player (1): a list of what you can do to him, with a cursor, in place of the exchange offer; greyed rows say why they cannot be chosen. | client library |
 | `cl_h9_keys_rally` | `rally` | the key layout used while driving a rally car (rally): the file h9/keys/&lt;name&gt;.txt of the game folder, whose keys run its commands in place of the player's own binds and are never written to the config; rally.txt and ... | client library |
