@@ -11,9 +11,9 @@ client it was applied to.
 
 Deployed file : client.dll
 Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
-                (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45)
-Size          : 1390080 bytes
-SHA256        : C2E5EE617AC36204F3ED97479A94AF7AE9869224BAC57BAE2554B4E138DDC8C5
+                (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45; and the build of 2026-11-30, target client alone: the siege banner's line colours, item 46; and the build of 2026-11-30 at night, target client alone: rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire, item 47)
+Size          : 1396736 bytes
+SHA256        : 7C8BAC3D0EBE02AB5E74FD274DDDC6EA3F3E12CE252B9F1F85CC2BD59850184E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -788,6 +788,36 @@ What the source build contains, beyond the stock client
     and the scoreboard are made once with the viewport, which Xash makes before it runs config.cfg, so the value saved there is read from the
     file: they change at the next start, everything else at once, with a line in the console. The main menu is the engine's and stays. The
     client.dll this replaced is kept as client.dll.bak_precustomvgui in reTS\binaries\ts\cl_dlls\.
+
+47. Rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire (2026-11-30)
+
+    h9_watersounds.cpp/.h, hooked in ev_ts.cpp (EV_TSBulletHit, TS_FireCore), ts_particles.cpp (TSP_Explosion),
+    cdll_int.cpp (HUD_Frame) and hud.cpp (the cvars). Client side only: every shot the client sees, the local player's
+    and everyone else's, through the fire events it already handles.
+    cl_h9_watersounds 1: a round whose path crosses into water splashes there (player/pl_slosh1..4, pitched up,
+      volume 0.45..0.55); a grenade's blast in water or within 96 units above it gives a big splash
+      (player/pl_wade1..4 pitched down) and a muffled boom (h9/water/boom_under.wav) at the surface; with the view
+      under water, a round of someone else's that passes within 48 units whizzes dull and muffled
+      (h9/water/whizz_under1..3.wav) on its path. The engine's own under-water DSP is left as it is and applies to
+      these too. 0: nothing of this plays.
+    cl_h9_nearmiss 1: a round of someone else's that passes within 64 units in the air whizzes on its path where it
+      passes closest (TS's weapons/whizz1..5.wav at pitch 125..140, panned), in place of TS's own whizz (which plays
+      the same files at the listener, within 75 units): never both. 0: TS's own whizz as before.
+    cl_h9_muzzlecrack 1, cl_h9_muzzlecrack_dist 768: a shot aimed within 20 degrees of the listener from closer than
+      the distance cracks at the shooter (h9/crack/crack1..3.wav), at volume 0.5 x (1 - distance / the distance)^2:
+      nothing at the distance. The crack's files peak at -8 dBFS (loudest 50 ms -27..-29 dBFS); the guns' fire
+      sounds peak at 0 dBFS (loudest 50 ms -0.9..-1.5 dBFS), so even at its loudest the crack is under a fifth of
+      the gun's amplitude. The guns' sounds are not changed.
+    cl_h9_watertrails 1: the part of a round's path under water gets the engine's bubble trail (R_BubbleTrail,
+      sprites/bubble.spr, as HL's UTIL_BubbleTrail): a bubble every 16 units, at most 24 a round and 160 a second,
+      rising to the surface; a grenade the client sees moving under water leaves one every 0.1 s. The game's server
+      already sends its own bubble trail (TE_BUBBLETRAIL, UTIL_BubbleTrail in TS_FireBullets) for a shot that starts
+      or ends in water by its own test, along the whole path from the gun: with both on, bubbles of both show.
+    Rate limits: a shooter's splashes every 0.09 s at most and 14 a second in all; the whizzes every 0.1 s; a shooter's
+    crack every 0.06 s (an akimbo pair's two barrels make one). Each sound and trail prints a developer line
+    "H9SND <splash|blast_splash|whizz_under|nearmiss|crack|trail> ...".
+    The new sounds are H9's own, made by tools/gensounds.py from noise and sines (no source material); they ship in
+    ts\sound\h9\water\ and ts\sound\h9\crack\.
 
 Building and deploying
 ----------------------

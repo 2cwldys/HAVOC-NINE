@@ -41,6 +41,7 @@
 #include "ts_particles.h"   // TS_ImpactEffect — the byte-ported per-surface impact dispatcher
 #include "ts_bullets.h"     // the client bullet simulation (realbullet / slow motion)
 #include "ts_attachments.h" // TS_AttachPlayerWasAdded — the third-person gun smoke gate
+#include "h9_watersounds.h" // H9: splashes, the blast in water, the whizzes, the crack of incoming fire
 
 #include <string.h>
 #include <math.h>
@@ -265,6 +266,7 @@ static bool TS_MuzzlePos(int idx, int weaponType, int side, float* pos)
 void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, int mode, int caliber)
 {
 	const bool energy = (caliber == TS_CALIBER_PLASMA); // a bolt of the laser rifle
+	H9Snd_BulletHit(idx, src, tr.endpos); // H9: a splash where the round's path enters water (cl_h9_watersounds)
 	{
 		// Classify the hit surface. Brush (world/breakable) -> texture material char; anything else
 		// (player/monster bbox) -> flesh.
@@ -436,8 +438,12 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 	const Vector mid = (src + hit) * 0.5f;
 	const Vector half = mid - hit;
 
+	// H9 (h9_watersounds.cpp): the crack of fire aimed at the local player, the whizz under water, and the near-miss whizz
+	// on the round's path, which takes the place of TS's own below (cl_h9_nearmiss 0: TS's, as before)
+	const bool h9Whizzed = (mode != 2) && H9Snd_ShotPath(idx, src, hit, dir);
+
 	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
-	if (local && idx != local->index && (src - hit).Length() > 200.0f &&
+	if (!h9Whizzed && local && idx != local->index && (src - hit).Length() > 200.0f &&
 		(mid - v_origin).Length() < half.Length() - 100.0f)
 	{
 		const float a = (v_origin - src).Length();

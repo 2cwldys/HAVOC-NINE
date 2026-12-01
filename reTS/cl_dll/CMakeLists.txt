@@ -193,6 +193,7 @@ target_sources(client PRIVATE
 	h9_rallyhud.cpp
 	h9_carmenu.cpp
 	h9_chatbubble.cpp
+	h9_watersounds.cpp
 	h9_tts.cpp
 	h9_tts_kokoro.cpp
 	h9_tts_kokoro_link.cpp
@@ -328,6 +329,7 @@ target_sources(client PRIVATE
 	h9_carmenu_calc.h
 	h9_rallyhud_draw.h
 	h9_chatbubble.h
+	h9_watersounds.h
 	h9_tts.h
 	h9_tts_catalogue.h
 	h9_tts_chains.h

@@ -363,6 +363,10 @@ void CHud::Init()
 	CVAR_CREATE("hud_classautokill", "1", FCVAR_ARCHIVE); // controls whether or not to suicide immediately on TF class switch; client-side only, so not in the userinfo
 	CVAR_CREATE("hud_takesshots", "0", FCVAR_ARCHIVE);
 	CVAR_CREATE("cl_h9_scoreboard_scroll", "1", FCVAR_ARCHIVE); // H9: a scoreboard column too long for the board scrolls (vgui_ScorePanel.cpp, H9 SCROLL)
+	{
+		extern void H9Snd_Init();
+		H9Snd_Init(); // H9: cl_h9_watersounds, cl_h9_nearmiss, cl_h9_muzzlecrack (h9_watersounds.cpp)
+	}
 	CVAR_CREATE("cl_h9_linkicons", "1", FCVAR_ARCHIVE); // H9: the scoreboard's link icons (vgui_ScorePanel.cpp)					   // controls whether or not to automatically take screenshots at the end of a round
 
 
