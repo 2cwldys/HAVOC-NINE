@@ -1025,3 +1025,37 @@ Built from source rather than applied as a binary patch, so this entry's hash be
 the Patched line earlier in this file.
 
 client.dll MD5 : a8fdbfbbc69347deeae451f3725ad5b4
+
+Your own legs and lower body in first person, cl_h9_body (2026-12-01)
+-------------------------------------------------------------
+
+Looking down in first person shows the player's own model from the belly down: legs, hips and belly. The head, the
+neck and both arms are folded away (the view model already shows the hands and the gun). It is drawn by the same
+StudioDrawPlayer that draws every player, with his player state, so it plays exactly what third person shows: the
+sequence and gait the server sends, walking and running stepping with the predicted movement, every kick (circkick,
+sidekick, backkick, airkick, airkick2, duckkick), dives, rolls and stunts as the body's own.
+
+Shown only while the server's custom hands are on (h9_customhands in ts_matchmode: the view model the client gets lies
+under models/matchmode/) and cl_h9_body is 1. While it shows, the view model's own kicking body and legs (v_melee's,
+in TS's copy and in every custom hand set) are folded away, so the legs seen are the player model's alone and never
+two sets. With h9_customhands 0 on the server, or cl_h9_body 0, first person is TS's own, v_melee's kick legs
+included. Not shown when dead, spectating, in third person, from a camera, at intermission or in a rally car.
+
+Cvars (archived, client): cl_h9_body 1 (0 = TS's own first person); cl_h9_body_back 16, how far behind the eyes
+along the view's yaw the body stands (0 to 64), so that looking straight down shows the feet and not the inside of
+the chest.
+
+How: HUD_CreateEntities adds a copy of the local player's entity (CL_CreateVisibleEntity) with his index and the
+player flag cleared, which the engine keeps in first person; StudioDrawModel hands it to StudioDrawPlayer. The gait
+is worked out from the predicted origin and advances once a frame however often the player is drawn (the body, the
+renderer's self-shadow pass, a mirror). Head, neck and arms are found by the skeleton's shape, never by bone names
+(English "Bip01 Head" or Italian "Bip01 Testa"): the highest bone with three or more children, two of them limbs (the
+neck: head and two clavicles), and everything under it; every shipped player model resolves to its neck. The view
+model's legs likewise: a bone whose two children run down single chains ending 24 units or more below it. The body
+holds no p_ weapon model, fires no studio events, casts no r_shadows shadow and writes none of the gun anchors. The
+renderer side (no shadow casting, nothing in the mirror) is in engine-h9-newrenderer.patch.
+
+Source: reTS cl_dll/h9_body.cpp and h9_body.h (new), StudioModelRenderer.cpp/.h, entity.cpp, view.cpp, hud.cpp,
+CMakeLists.txt. Built from source, so this entry's hash supersedes the Patched lines earlier in this file.
+
+client.dll MD5 : 7c9b78cc73222b1f984dfb9149b8b58c

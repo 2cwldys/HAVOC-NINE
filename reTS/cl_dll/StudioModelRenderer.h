@@ -34,6 +34,10 @@ public:
 	// H9 rally: the local car's suspension offsets for the bones of the car being drawn (set by StudioDrawCar, read by StudioSetupBones)
 	bool m_carShockOn = false;
 	float m_carShock[4] = {0, 0, 0, 0};
+	// H9: the local player's first-person body (h9_body.h, cl_h9_body): the copy of his entity is drawn by StudioDrawBody
+	// with StudioDrawPlayer, m_bH9Body set for the length of that draw
+	bool StudioDrawBody(int flags);
+	bool m_bH9Body = false;
 
 public:
 	// Local interfaces

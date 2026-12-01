@@ -2093,6 +2093,12 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 	// spectator cameras read it), not only the spectator one
 	v_frametime = pparams->frametime;
 
+	// H9: the first-person body is not shown from a camera's view (h9_body.cpp)
+	{
+		extern void H9Body_NoteView(int viewentity);
+		H9Body_NoteView(pparams->viewentity);
+	}
+
 	//	RecClCalcRefdef(pparams);
 
 	// intermission / finale rendering
