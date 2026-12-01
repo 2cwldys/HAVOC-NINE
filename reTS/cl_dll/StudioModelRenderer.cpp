@@ -21,6 +21,7 @@
 #include "StudioModelRenderer.h"
 #include "ts_gunanchor.h"
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
+#include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 
 Vector g_tsPlayerGunAtt[65][4];
 float g_tsPlayerGunAttTime[65];
@@ -1336,7 +1337,13 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		const bool h9HideLegs = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Body_Active() && !H9Body_Kicking();
 		if (h9HideLegs)
 			H9Body_HideViewLegs(m_pStudioHeader, true);
+		// H9: the view model's arms (and v_melee's kick legs) in the local player's own model's colours (h9_hands.cpp)
+		const bool h9Hands = m_pCurrentEntity == gEngfuncs.GetViewModel();
+		if (h9Hands)
+			H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
 		StudioRenderModel();
+		if (h9Hands)
+			H9Hands_End(m_pStudioHeader);
 		if (h9HideLegs)
 			H9Body_HideViewLegs(m_pStudioHeader, false);
 

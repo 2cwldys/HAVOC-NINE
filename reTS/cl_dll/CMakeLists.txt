@@ -195,6 +195,8 @@ target_sources(client PRIVATE
 	h9_chatbubble.cpp
 	h9_watersounds.cpp
 	h9_body.cpp
+	h9_handsgen.cpp
+	h9_hands.cpp
 	h9_tts.cpp
 	h9_tts_kokoro.cpp
 	h9_tts_kokoro_link.cpp
@@ -332,6 +334,8 @@ target_sources(client PRIVATE
 	h9_chatbubble.h
 	h9_watersounds.h
 	h9_body.h
+	h9_handsgen.h
+	h9_hands.h
 	h9_tts.h
 	h9_tts_catalogue.h
 	h9_tts_chains.h
@@ -468,6 +472,14 @@ add_executable(rallycam_test EXCLUDE_FROM_ALL
 add_executable(rallysteer_test EXCLUDE_FROM_ALL
 	tests/rallysteer_test.cpp
 	h9_rallysteer_calc.h)
+
+# The generated first-person hands' rules alone, on the model files as they are on disk: the view pictures of every default-set
+# view model, a player model's colours, the generated picture's BMP both ways; given a folder it writes the pictures there.
+#   cmake --build <dir> --target handsgen_test --config Release, then run handsgen_test <game folder> [<folder> [<player model> ...]]
+add_executable(handsgen_test EXCLUDE_FROM_ALL
+	tests/handsgen_test.cpp
+	h9_handsgen.cpp
+	h9_handsgen.h)
 
 # The per-gamemode key layouts' logic alone: key names against keydefs.h, bind-line parsing, press, repeat and release, held keys, the shipped files.
 #   cmake --build <dir> --target keymap_test --config Release, then run keymap_test

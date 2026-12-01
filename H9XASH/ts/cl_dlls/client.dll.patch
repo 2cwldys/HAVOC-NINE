@@ -1115,3 +1115,44 @@ Source: reTS cl_dll/h9_body.cpp, h9_body.h, StudioModelRenderer.cpp, ev_ts.cpp. 
 hash supersedes the earlier ones.
 
 client.dll MD5 : 852e41af6c45c99f8f0415a844a5951a
+
+48. The generated first-person hands, sleeves and kick legs, in each player model's own colours (2026-12-01)
+
+    h9_hands.cpp/.h (the engine side), h9_handsgen.cpp/.h (the rules, no engine), hooked in StudioModelRenderer.cpp
+    (StudioDrawModel: around the view model's StudioRenderModel) and Exports.h (HUD_GetRenderInterface, Xash3D's render
+    interface, which the engine finds by name; the client uses its texture calls only and gives no render callbacks).
+    With h9_customhands 1 (ts_matchmode, the server's) every player but a Mech is sent the default set's view models
+    (models/matchmode/default/) and the physics key h9hg "1". While both hold, the view model is drawn with its arms
+    picture recoloured from the local player's own player model: the hand and the fingers in the colours of the model's
+    hands (skin or gloves), the sleeve in the colours of its upper arms and forearms, and v_melee's kicking legs in the
+    colours of its legs (pants) and its feet (boots). A Mech (h9hg "0") and h9_customhands 2 and 0 draw as before.
+    No weapon list and no bone names: the view model's arms picture is the texture whose triangles hang on its arms
+    (90% of their vertices on a hand or its arm, 3% or more on the arm, 30% or more on the hand), a hand being a bone
+    with two or more finger chains under a single-child bone; the kicking body picture is the texture on h9_body's
+    view-model legs. A texel of an arm is skin past the wrist (the hand bone's joint) and sleeve before it, measured
+    across the triangle in the rest pose. On the player model the neck (h9_body's rule) gives the arms (on each arm's
+    main path the two longest consecutive bones are the upper arm and the forearm, the bone after them the hand) and
+    the pelvis under the spine gives the legs. Its sampled texels: the hand from 0.5 units past the wrist, the sleeve
+    from 1.5 units before it, the boots under 12% of the leg's height, the pants between 30% and 90%; a triangle facing
+    along the limb (a fist's end, a sleeve's opening, a sole) is not sampled.
+    The colour transfer keeps the default set's shading and detail: a texel's brightness against its region's
+    (z = (l - mean) / spread) becomes the player's mean brightness plus z times the player's spread (held between 0.5
+    and 1.5 times the default picture's, and under 0.45 x the mean + 6); its colour is the player's base colour (2/3
+    the dominant tone, the fullest cell of a 16-level colour grid with its neighbours, 1/3 the mean) at that
+    brightness. A region with fewer than 24 sampled texels keeps the default colours.
+    The recoloured picture is saved in the player model's own folder (models/player/<model>/, in ts, ts_downloads,
+    ts_addon or ts_hd, wherever the .mdl the engine read is), 8-bit BMP, the whole picture twice (skin over sleeve,
+    pants over boots), one file for each picture of each size:
+        <model>_h9hands<w>x<h>_<mdl size>-<crc of .mdl + T.mdl + rules version>-<crc of the view picture>.bmp
+        <model>_h9legs<w>x<h>_<...same...>.bmp
+    A changed .mdl gives a new name: the file is made again and the model's older files of that kind and size (another
+    <mdl size>-<crc>) are deleted. A model inside an archive is recoloured in memory only. Made on the player's own
+    machine; nothing is downloaded or sent. Each view model takes from the file the texels its own triangles label,
+    and gets a texture of its own (GL_CreateTexture, "#h9hands/<model>/<view model>/<kind>"), made once and remade
+    after a renderer restart; the view model's texture slot points at it for the draw and back at its own right after.
+    Without the engine's render interface nothing changes.
+    The first-person body (cl_h9_body) still shows with the generated hands: its gate, a view model under
+    models/matchmode/, holds.
+    cl_dll\tests\handsgen_test.cpp (target handsgen_test) runs the rules on the model files on disk.
+
+    client.dll MD5 : caaf66f76fccf24dfc7904c86a1158fd

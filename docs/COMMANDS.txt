@@ -2484,7 +2484,7 @@
      machine that is hit clangs on every damaging hit, to its wearer on his own
      client too. No count, no report and no Officer's announcement: those are
      the match's;
-   - the hands by the model a player wears (tsm_rp_hands): a name with repu or
+   - with h9_customhands 2, the hands by the model a player wears (tsm_rp_hands): a name with repu or
      rh_ in it (tsm_rp_hands_msr) gets the msr hands, one with xccp or ins_ in
      it (tsm_rp_hands_ins) the insurgent hands, a droid the metal arms of its
      type (the insurgent droid, insdroid_bot, the tan ones, any other droid the
@@ -3678,7 +3678,15 @@
  tsm_rp_hands_prolefem     prole_     the same for the dark glove of prole_fem and
                                       prole_bfem
  h9_customhands            1          custom first-person hands and kicking legs:
-                                      1 a black glove and sleeve, by side in a
+                                      1 the generated hands: every player's
+                                      hands, sleeves and kick pants and boots in
+                                      the colours of the player model he wears,
+                                      made by H9's client from the model itself
+                                      and saved beside it (models/player/
+                                      <model>/<model>_h9hands*.bmp, _h9legs*);
+                                      a Mech keeps his side's set and minigun;
+                                      2 the hand-made sets: a black glove and
+                                      sleeve, by side in a
                                       match (MSR a blue cuff, the Insurgents
                                       green) and with no stripe in normal TS and
                                       for a player on neither side; the kung fu
