@@ -17,9 +17,10 @@
 // base), not solid, under a glow shell. THE RING lies flat 2 units over the floor: sprites\h9_claim_ring.spr, additive, scaled to a radius of 96 units. A town with no `claim` line has
 // no console.
 //
-// TWO LOOKS of the same entities, set at once by the forward ARP_H9_SiegeChanged and checked again every second (ARP_H9_SiegeOn): the town is in siege, the shell is orange (255 140 0) and
-// the ring shows (renderamt 255; it plays its own frames on the player's clock, which costs no traffic); it is not, the shell is grey (80 80 80) and the ring is hidden (renderamt 0: never an
-// effects flag, which reaches the client in 8 bits). Nothing is made or removed when a town goes in or out of siege.
+// TWO LOOKS of the same entities, set at once by the forward ARP_H9_SiegeChanged and checked again every second (ARP_H9_SiegeOn): the town is in siege, the device shows under an orange
+// shell (255 140 0) and the ring shows (renderamt 255; it plays its own frames on the player's clock, which costs no traffic); it is not, the device and the ring are hidden (rendermode
+// kRenderTransTexture with renderamt 0, and renderamt 0: never an effects flag, which reaches the client in 8 bits). Nothing is made or removed when a town goes in or out of siege; the
+// body stays, invisible as always, so a press still answers "<Town> is not under siege."
 //
 // THE HOLD. A press on the body asks ARP_H9_SiegeMayClaim; a refusal is one [ARP] line to the player and no hold (a closed town: "<Town> is not under siege."). A player who is
 // cuffed or jailed (ARP_JailMod's H9_Restrained) is refused too. Else a task looks every tenth of a second, and the hold goes on while ALL of these hold: arp_h9_claim is on, the town
@@ -474,7 +475,7 @@ claim_make_ring(const Float:Floor[3])
 	return Ent
 }
 
-// the look of console c: 1 in siege (orange shell, the ring shown), 0 not (grey shell, the ring hidden)
+// the look of console c: 1 in siege (the device under an orange shell, the ring shown), 0 not (the device and the ring hidden)
 claim_look(c,on)
 {
 	if(g_Look[c] == on)
@@ -483,7 +484,12 @@ claim_look(c,on)
 	g_Look[c] = on
 
 	if(claim_is(g_Prop[c],g_PropClass))
-		set_rendering(g_Prop[c],kRenderFxGlowShell,on ? 255 : 80,on ? 140 : 80,on ? 0 : 80,kRenderNormal,16)
+	{
+		if(on)
+			set_rendering(g_Prop[c],kRenderFxGlowShell,255,140,0,kRenderNormal,16)
+		else
+			set_rendering(g_Prop[c],kRenderFxNone,0,0,0,kRenderTransTexture,0)
+	}
 
 	if(claim_is(g_Ring[c],g_RingClass))
 		entity_set_float(g_Ring[c],EV_FL_renderamt,on ? 255.0 : 0.0)

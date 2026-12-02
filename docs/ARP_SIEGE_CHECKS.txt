@@ -12,7 +12,7 @@ A. BEFORE ANY SIEGE (arp_h9_siege "0", every town held by the Ministry)
   2. The HUD shows "Held by: Ministry of Defense" under the Location line in each of the three towns, and nothing outside a town.
      Look at how wide the panel draws it. Wrong: no line, or a cut one.
   3. The three consoles stand in the detention halls (Alexandria behind al_armorygate, Paradise behind pc_mdfacgate, Xenon in
-     the front hall behind xe_xenoncpgate): the Uplink device, grey, with no ring. E on one says "[ARP] Paradise City is not under
+     the front hall behind xe_xenoncpgate): nothing to see (the device and its ring show only while the town is in siege). E on one says "[ARP] Paradise City is not under
      siege.". Its plaque says "Paradise Command Console" and "Press use (default e) to use". Wrong: a console missing or orange.
   4. The console against its hall: the device 30 units high, its front toward the gate (yaw 41, 270, 226), E reaching it from where
      a player stands to look at it, and a player walking through it and its prop (an invisible NPC is not solid).
@@ -59,7 +59,7 @@ D. THE CLAIM
  19. Interrupts: let go of E, step back two steps, take a job of another side, be cuffed: "[ARP] Claim interrupted." once, and the
      next press starts from nothing.
  20. When the bar is full everyone reads "The Insurrection now holds Paradise City, claimed by <name>." and the claimant alone
-     "You hold the keys of Paradise City's doors for as long as you are its claimant."; the console turns grey; arp_h9_siege no
+     "You hold the keys of Paradise City's doors for as long as you are its claimant."; the console disappears; arp_h9_siege no
      longer names pc. A player named with a "%" claims the same way and the line shows his name without it (no client fault).
  21. The siren stops at once (when no other town is in siege) and the citizens lay down their arms one by one and come back as
      citizens. Wrong: a siren that goes on, insurgents left after the last siege.

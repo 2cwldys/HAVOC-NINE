@@ -45,7 +45,7 @@ of its switches needs them.
     Paradise City's doors for as long as you are its claimant.". That ENDS the siege: the siren stops (when no other town is in
     siege), the insurgent citizens lay down their arms one by one, the doors the siege left open shut again within about 6 seconds
     (one that a player stands in waits until he steps away), and the doors now answer to the new holder's cop jobs, its leaders and
-    the claimant, not the old holder's. The console turns grey.
+    the claimant, not the old holder's. The console disappears until the town's next siege.
 A siege also ends when the admin types  arp_h9_siege_end pc , takes the town out of arp_h9_siege (arp_h9_siege "0" ends them
 all: "The siege of Paradise City has been called off."), when its minutes run out ("... has run out of time."), at a hand-over,
 or at the map change. A siege is never saved. The holder is.
