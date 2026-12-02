@@ -223,6 +223,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `mp_joinmidrace` | `1` | a player who picks a car while a race runs joins it from lap 0 (1); 0: he waits for the next race. | server library |
 | `mp_racelaps` | `0` | the laps of a race: 0 (the default) takes the map's own (race_rules laps); 1 or more overrides it | server library |
 | `mp_racewarmup` | `10` | the wait before each countdown, once a player is in (10) | server library |
+| `mp_teamchange_spectate` | `1` | (no description yet) | server library |
+| `mp_teammodels_force` | `1` | (no description yet) | server library |
 
 ## Part 3: the plugins
 
@@ -807,7 +809,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### tsrp_roambots
 
-`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 32 cvars.
+`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 38 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -824,11 +826,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_factions` | (empty) | set by the plugin, not by hand: each faction's bot as "slot:hostile:towns" (RCBot reads it) |
 | `tsrp_roambots_god` | `0` | 1: citizens cannot be hurt |
 | `tsrp_roambots_ins_count` | `0` | bots of the Insurrection, the same [cfg 3] |
+| `tsrp_roambots_ins_models` | `XCCPRurik:m;XCCPRurik_scuffed:m;XCCPsgts:m;XCCPsgts_helmet_off:m;XCCPSoldier-wartorn:m;ins_proletarian:m;ins_prole_helm:m;ins_prole_fem:f;ins_prole_bfem:f` | Their faces while Apollo RP does not force the factions' models (arp_h9_forcemodel 0), as tsrp_roambots_models: ";" between, each with its gender. |
 | `tsrp_roambots_insurgency` | `0` | 1: the citizens are insurgents; set by .insurgency and .civilians, or by a mapconfig (RCBot reads it) |
 | `tsrp_roambots_insurgent_drop` | `1` | what a dying insurgent leaves on the ground: 1 the gun in its hands, 0 nothing |
+| `tsrp_roambots_insurgent_models` | `proletarian_healthy:ins_prole_helm;proletarian:ins_proletarian;prole_fem:ins_prole_fem;prole_bfem:ins_prole_bfem` | "civilian:insurgent" pairs of faces, ";" between them. |
 | `tsrp_roambots_insurgent_team` | `0` | 0: insurgents are set on every player who is not a bot; with team play on every player and every bot that is not on their own team; a team number: only |
+| `tsrp_roambots_insurgent_weapons` | `13:3,22:2` | The insurgents' weapons: "TS weapon id:spare magazines", "," between them, as the match mode's class lines (13 the AK47, 22 the Glock 20; a grenade's or a knife's figure is how many). |
 | `tsrp_roambots_join_pace` | `0.5` | seconds between one new citizen's changes and the next, for all the bots together: a bot that joins gets its name when its turn comes, its face a step |
+| `tsrp_roambots_models` | `proletarian_healthy:m;proletarian:m;prole_fem:f;prole_bfem:f` | The faces they wear, ";" between model names (ts\models\player\&lt;name&gt;\&lt;name&gt;.mdl), each with its gender after a colon: ":f" a woman, ":m" a man; a model without one is neither. |
 | `tsrp_roambots_msr_count` | `0` | bots of the Middle Sea Republic always out while team play runs, before the citizens in the same slots [cfg 3] |
+| `tsrp_roambots_msr_models` | `RepuTengu:m;reputengu_dust:m;reputengu_soot:m;reputengu_mud:m;repuheavy_pack:m;RepuHeavyM:m;repuheavy_fem:f;repuheavy_fem_pack:f` | Their faces while Apollo RP does not force the factions' models (arp_h9_forcemodel 0), as tsrp_roambots_models: ";" between, each with its gender. |
+| `tsrp_roambots_msr_weapons` | `5:3,22:2` | the Republic's bots' weapons, as tsrp_roambots_insurgent_weapons (M4A1, Glock 20), which the Insurrection's bots carry |
 | `tsrp_roambots_names` | (empty) | names for a face with no gender; empty: the plugin's own 16 |
 | `tsrp_roambots_names_f` | (empty) | women's names, ";" between; empty: the plugin's own 40 |
 | `tsrp_roambots_names_m` | (empty) | men's names; empty: the plugin's own 40 |

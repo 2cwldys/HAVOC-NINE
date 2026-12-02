@@ -2332,6 +2332,15 @@
  salary to pay (the native ARP_H9SetJobSalary, in memory: no row of the database is ever changed), so the HUD, /menu, the employment offer and arp_joblist say the number that is paid; with a core that
  has no such native it pays by the ARP_Salary forward alone and those four say the row. ARP_HungerMod's and ARP_JailMod's stop of a payday is as it was. H9's two maps ship a pay.ini that says
  "Unemployed" 0 (and lists every other job as a comment), and their .sql files make that row 0 as well.
+   arp_h9_recruit  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: the recruiting offices of a map (NPCs of type recruiter in its npcs.ini, each with a line  hirejob "<job>") work: the menu offers Join (the office's entry post, to a player whose job has
+       no faction letter); a member leaves his faction with its job (arp_fire by a superior, an admin's arp_setjob). The faction is the one the job's access letters give (the police, medical or g letter: the Middle Sea
+       Republic; a letter of arp_h9_insurgent_access: the Insurrection), and a player's team follows his job. 0: an office says "This office is not hiring." and does nothing. Read at every use.
+       The hive has seven offices: one for each faction in each city, inside its building (the MSR's behind the locked Ministry gates, the Insurrection's
+       inside the hideouts, which are properties for sale), and a second Insurrection office in the Paradise vents; none for the Proletarians
+       (docs\ARP_CONTENT.txt, 6).
+   arp_h9_recruit_wait  (cvar, plugin default 0; configs\arp\arp.cfg ships 300)
+       Seconds a player must wait after joining at an office before he may join at one again. 0: no pause. Read at every use.
    arp_h9_pay_percent  (cvar, plugin default 100; configs\arp\arp.cfg ships 100)
        The percent every salary is paid at, 0 to 1000 (a salary of a pay.ini line too): 100 pays it as it is, 50 half, 200 double, 0 nothing; a salary of 0 stays 0. Whole numbers, rounded half up, never a float and
        never past 32 bits (a salary counts up to 100000000). Read all the time: the HUD, /menu and arp_joblist follow it within a few seconds, and a payday that comes before they do is paid at the new percent.

@@ -181,8 +181,8 @@ def engine_cvars():
 # ---- 2. the module --------------------------------------------------------------------------------------------
 def module_cvars():
     rows = {}
-    # h9_* names, and the race mode's mp_* ones (TS's own mp_* cvars are not ours and are not listed)
-    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|mp_race[^"]*|mp_joinmidrace)"\s*,\s*"([^"]*)"')
+    # h9_* names, the race mode's mp_* ones and reTS's two team switches (TS's own mp_* cvars are not ours and are not listed)
+    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate)"\s*,\s*"([^"]*)"')
     for path in tracked("reTS/dlls/*.cpp", "reTS/dlls/*.h"):
         source = text_of(path)
         for m in server.finditer(source):
@@ -232,6 +232,8 @@ def module_cvars():
 # a default in quotes, or the name of a #define of the same file that gives it in quotes (DEFINE_TEXT)
 REGISTER = re.compile(r'(?:register_cvar|create_cvar)\s*\(\s*"([^"]+)"\s*,\s*(?:"([^"]*)"|([A-Za-z_]\w*))')
 DEFINE_TEXT = re.compile(r'^[ \t]*#define[ \t]+([A-Za-z_]\w*)[ \t]+"([^"]*)"', re.M)
+# a default kept in a constant ("new const RB_DEFAULT_MODELS[] = "...""), as tsrp_roambots keeps its long lists
+CONST_TEXT = re.compile(r'^[ \t]*new[ \t]+const[ \t]+([A-Za-z_]\w*)\[\][ \t]*=[ \t]*"([^"]*)"', re.M)
 STOCK = {"admin", "adminchat", "admincmd", "adminhelp", "adminslots", "adminvote", "antiflood", "cmdmenu", "imessage", "mapchooser", "mapsmenu",
          "menufront", "multilingual", "nextmap", "pausecfg", "plmenu", "pluginmenu", "scrollmsg", "statscfg", "telemenu", "timeleft"}
 
@@ -257,7 +259,8 @@ def plugin_cvars():
         source = text_of(path)
         title = re.search(r'#define\s+PLUGIN\s+"([^"]+)"', source)
         found = {}
-        defines = dict(DEFINE_TEXT.findall(source))
+        defines = dict(CONST_TEXT.findall(source))
+        defines.update(DEFINE_TEXT.findall(source))
         for m in REGISTER.finditer(source):
             if m.group(2) is not None:
                 found.setdefault(m.group(1), m.group(2))
