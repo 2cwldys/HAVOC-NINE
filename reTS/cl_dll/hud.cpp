@@ -371,6 +371,10 @@ void CHud::Init()
 		extern void H9Body_Init();
 		H9Body_Init(); // H9: cl_h9_body, cl_h9_body_back, your own legs and lower body in first person (h9_body.cpp)
 	}
+	{
+		extern void H9OwnWeapons_Init();
+		H9OwnWeapons_Init(); // H9: cl_h9_ownweapons, your own weapon models over the server's custom hands copies (h9_ownweapons.cpp)
+	}
 	CVAR_CREATE("cl_h9_linkicons", "1", FCVAR_ARCHIVE); // H9: the scoreboard's link icons (vgui_ScorePanel.cpp)					   // controls whether or not to automatically take screenshots at the end of a round
 
 

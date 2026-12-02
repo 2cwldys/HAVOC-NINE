@@ -198,6 +198,7 @@ target_sources(client PRIVATE
 	h9_handsgen.cpp
 	h9_handsbake.cpp
 	h9_hands.cpp
+	h9_ownweapons.cpp
 	h9_tts.cpp
 	h9_tts_kokoro.cpp
 	h9_tts_kokoro_link.cpp

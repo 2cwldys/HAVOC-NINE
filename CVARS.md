@@ -150,6 +150,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_muzzlecrack` | `1` | H9: the crack of fire aimed at you (0 off) | client library |
 | `cl_h9_muzzlecrack_dist` | `768` | H9: the crack fades to nothing at this distance | client library |
 | `cl_h9_nearmiss` | `1` | H9: incoming rounds whizz on their path, higher than TS's (0 TS's own) | client library |
+| `cl_h9_ownweapons` | `1` | your own weapon models: with a server's custom hands on (h9_customhands), a models\v_*.mdl of your own that is not the stock file is drawn in place of the server's hands copy (1, saved); | client library |
 | `cl_h9_racefx` | `1` | the master switch of the race effects (1): skid marks, tyre spray, shadow and lights; 0 draws none of them | client library |
 | `cl_h9_racefx_debug` | `0` | 1: once a second the console says what the effects see (cars, marks, sprites); for finding why an effect is missing (0; not saved) | client library |
 | `cl_h9_racefx_lights` | `1` | the brake lights and headlights of the cars (1) | client library |

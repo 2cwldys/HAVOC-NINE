@@ -22,6 +22,7 @@
 #include "ts_gunanchor.h"
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
+#include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
 
 Vector g_tsPlayerGunAtt[65][4];
 float g_tsPlayerGunAttTime[65];
@@ -1270,6 +1271,9 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	}
 
 	m_pRenderModel = m_pCurrentEntity->model;
+	// H9: the player's own weapon model over the server's custom hands copy, when his file is not the stock one (h9_ownweapons.cpp)
+	if (m_pCurrentEntity == gEngfuncs.GetViewModel())
+		m_pRenderModel = H9OwnWeapons_ViewModel(m_pRenderModel);
 	m_pStudioHeader = (studiohdr_t*)IEngineStudio.Mod_Extradata(m_pRenderModel);
 	IEngineStudio.StudioSetHeader(m_pStudioHeader);
 	IEngineStudio.SetRenderModel(m_pRenderModel);

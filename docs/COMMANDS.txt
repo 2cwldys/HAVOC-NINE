@@ -2953,6 +2953,11 @@
                                  tempdecal.wad sprays as it is
  ts_richpresence 0|1             the Discord card (docs\RICH_PRESENCE.txt)
  cl_h9_cloakfix 0|1              show a server-side cloak on your own model (1)
+ cl_h9_ownweapons 0|1            your own weapon models: with a server's custom
+                                 hands on (h9_customhands), a models\v_*.mdl of
+                                 your own that is not the stock file is drawn
+                                 in place of the server's hands copy (1, saved);
+                                 0: the server's copies
  cl_h9_userid                    this install's regenerable client id, read
                                  from user_id.ini, where the engine keeps it
                                  protected; read-only, never in config.cfg
