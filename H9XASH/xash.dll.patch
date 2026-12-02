@@ -5893,6 +5893,95 @@ Lines of the previous diff that this build replaced, kept here:
 +	*y -= (int)Q_max( 0.0f, h9_chatraise.value );
 Diff sha256 c1e038aaac6a3b44c57d3a2c6bcc9ae7e51e2324cab92d3d12332f4a97ebdc4a, the diff below.
 
+Generated Tue 12/01/2026 22:04:48.72, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/net_buffer.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Lines of the previous diff that this build replaced, kept here:
++ts_ map among them, is used whole. The map's own name still goes in the card's title and state;
++this is the asset key alone.
++	if( !map || !map[0] || Q_strnicmp( map, "h9_", 3 ))
++		return map;
++	for( p = map + 3; *p; p++ )
++		if( *p == '_' )
++			return p[1] ? p + 1 : map;
++	return map;
+Diff sha256 113e9bc70b564acf564c38765439ef7e11ba32f94cda33e9b48fd39f658f6855, the diff below.
+
 diff --git a/common/port.h b/common/port.h
 index 61c764d9..da646545 100644
 --- a/common/port.h
@@ -13829,10 +13918,10 @@ index 00000000..c019dcaa
 +#endif // CL_MOTD_H
 diff --git a/engine/client/cl_presence.c b/engine/client/cl_presence.c
 new file mode 100644
-index 00000000..afc81c4f
+index 00000000..718e5606
 --- /dev/null
 +++ b/engine/client/cl_presence.c
-@@ -0,0 +1,761 @@
+@@ -0,0 +1,786 @@
 +/*
 +cl_presence.c - Discord Rich Presence, sent by the engine itself
 +
@@ -14251,24 +14340,49 @@ index 00000000..afc81c4f
 +The art asset the card's large image names. The application holds one picture per PLACE, not one
 +per mode: h9_<mode>_<base> is cut down to <base>, so a single "wasteland" asset serves the six
 +wasteland maps and a single "drainage" the five of drainage. A name of any other shape, a stock
-+ts_ map among them, is used whole. The map's own name still goes in the card's title and state;
-+this is the asset key alone.
++ts_ map among them, is used whole. A key the application has no picture for would leave Discord
++showing the application's own icon, the large helmet, so such a map gets the main menu's picture
++(H9P_MENU_KEY). The map's own name still goes in the card's title and state; this is the asset key
++alone.
 +=================
 +*/
++
++// the places the application has a picture for (its art assets); a new place's picture is
++// uploaded to the application under its key and the key added here
++static const char *h9p_place_keys[] =
++{
++	"drainage", "hive", "lift", "meridian", "neuropolis", "newbyzantium", "wasteland"
++};
++
 +static const char *H9P_ImageKey( const char *map )
 +{
++	const char	*key = map;
 +	const char	*p;
++	size_t		i;
 +
-+	if( !map || !map[0] || Q_strnicmp( map, "h9_", 3 ))
-+		return map;
++	if( !map || !map[0] )
++		return H9P_MENU_KEY;
 +
 +	// the mode is the run from h9_ to the next underscore; the base map is what follows it
-+	for( p = map + 3; *p; p++ )
++	if( !Q_strnicmp( map, "h9_", 3 ))
 +	{
-+		if( *p == '_' )
-+			return p[1] ? p + 1 : map;
++		for( p = map + 3; *p; p++ )
++		{
++			if( *p == '_' )
++			{
++				if( p[1] )
++					key = p + 1;
++				break;
++			}
++		}
 +	}
-+	return map;
++
++	for( i = 0; i < ARRAYSIZE( h9p_place_keys ); i++ )
++	{
++		if( !Q_stricmp( key, h9p_place_keys[i] ))
++			return h9p_place_keys[i];
++	}
++	return H9P_MENU_KEY;
 +}
 +
 +static void H9P_Activity( char *out, size_t size )

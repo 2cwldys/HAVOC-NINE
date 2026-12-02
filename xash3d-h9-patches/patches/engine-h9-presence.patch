@@ -87,10 +87,10 @@ index 1d8bbcc9..fa1cc5c1 100644
 +IDI_ICON1	ICON    DISCARDABLE		"havoc9.ico"
 diff --git a/engine/client/cl_presence.c b/engine/client/cl_presence.c
 new file mode 100644
-index 00000000..afc81c4f
+index 00000000..718e5606
 --- /dev/null
 +++ b/engine/client/cl_presence.c
-@@ -0,0 +1,761 @@
+@@ -0,0 +1,786 @@
 +/*
 +cl_presence.c - Discord Rich Presence, sent by the engine itself
 +
@@ -509,24 +509,49 @@ index 00000000..afc81c4f
 +The art asset the card's large image names. The application holds one picture per PLACE, not one
 +per mode: h9_<mode>_<base> is cut down to <base>, so a single "wasteland" asset serves the six
 +wasteland maps and a single "drainage" the five of drainage. A name of any other shape, a stock
-+ts_ map among them, is used whole. The map's own name still goes in the card's title and state;
-+this is the asset key alone.
++ts_ map among them, is used whole. A key the application has no picture for would leave Discord
++showing the application's own icon, the large helmet, so such a map gets the main menu's picture
++(H9P_MENU_KEY). The map's own name still goes in the card's title and state; this is the asset key
++alone.
 +=================
 +*/
++
++// the places the application has a picture for (its art assets); a new place's picture is
++// uploaded to the application under its key and the key added here
++static const char *h9p_place_keys[] =
++{
++	"drainage", "hive", "lift", "meridian", "neuropolis", "newbyzantium", "wasteland"
++};
++
 +static const char *H9P_ImageKey( const char *map )
 +{
++	const char	*key = map;
 +	const char	*p;
++	size_t		i;
 +
-+	if( !map || !map[0] || Q_strnicmp( map, "h9_", 3 ))
-+		return map;
++	if( !map || !map[0] )
++		return H9P_MENU_KEY;
 +
 +	// the mode is the run from h9_ to the next underscore; the base map is what follows it
-+	for( p = map + 3; *p; p++ )
++	if( !Q_strnicmp( map, "h9_", 3 ))
 +	{
-+		if( *p == '_' )
-+			return p[1] ? p + 1 : map;
++		for( p = map + 3; *p; p++ )
++		{
++			if( *p == '_' )
++			{
++				if( p[1] )
++					key = p + 1;
++				break;
++			}
++		}
 +	}
-+	return map;
++
++	for( i = 0; i < ARRAYSIZE( h9p_place_keys ); i++ )
++	{
++		if( !Q_stricmp( key, h9p_place_keys[i] ))
++			return h9p_place_keys[i];
++	}
++	return H9P_MENU_KEY;
 +}
 +
 +static void H9P_Activity( char *out, size_t size )

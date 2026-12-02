@@ -144,24 +144,30 @@
 
  Art assets go up in the portal, under Rich Presence, Art Assets:
         presence\h9helmet.png             key  h9helmet             small picture
-        presence\maps\<map>.png           key  the map's name        large picture
+        presence\maps\<map>.png           key  the map's place       large picture
         presence\menucard.png             key  h9_menu             large picture, main menu
- Section 5 says where the map pictures go. Each map needs its own upload before its card
- shows its picture.
+ Section 5 says where the map pictures go and how the game picks one.
 
  5. MAP ICONS
  ------------
- The large picture is the map the server is on. The game sends the map's name as the
- picture key, and Discord shows the uploaded picture with that key. The game never reads
- the picture files. They are only the source for the upload.
+ The large picture is the PLACE the server is on. The game cuts an H9 map's name
+ h9_<mode>_<place> down to the place (h9_te_neuropolis and h9_siege_neuropolis are both
+ "neuropolis"); any other name is the place whole. It sends that key only when the
+ application has a picture for it: the engine keeps the list of uploaded places
+ (h9p_place_keys in engine\client\cl_presence.c: drainage, hive, lift, meridian, neuropolis,
+ newbyzantium, wasteland, as the application's asset list read on 2026-12-01). Any other
+ map, a stock ts_ map or a server's own map included, gets the main menu's picture
+ (h9_menu). The game never reads the picture files. They are only the source for the upload.
 
    Where:   presence\maps\ in the TSM folder. The next export copies it to
             export\presence\maps\.
    Name:    the map's name, lowercase, exactly as its .bsp file is named, without the
             .bsp. h9_te_neuropolis.bsp takes presence\maps\h9_te_neuropolis.png.
    Size:    the same shape and size as presence\maps\h9_te_neuropolis.png, 1024 x 560.
-   Upload:  in the portal, under Rich Presence, Art Assets, with the same name as its
-            key. Each map is uploaded once.
+   Upload:  in the portal, under Rich Presence, Art Assets, with the place as its key
+            (neuropolis, hive). Then add the key to h9p_place_keys in
+            engine\client\cl_presence.c (engine-h9-presence.patch) and build the engine
+            (xash.bat engine): until then the card shows the main menu's picture.
 
  The maps the game ships are the .bsp files in ts\maps. Each needs its own picture:
 
@@ -171,8 +177,8 @@
    xenoncity_final.bsp              presence\maps\xenoncity_final.png
    h9_te_meridian.bsp               presence\maps\h9_te_meridian.png
 
- A map with no upload still shows its name and counts. Discord then fills the large slot with the
- application icon, so the helmet appears twice: once there, once as the small picture.
+ A map with no picture still shows its name and counts, with the main menu's picture as its
+ large picture (never the application's own icon, the big helmet).
 
  6. WHAT THE CARD NEEDS
  ----------------------

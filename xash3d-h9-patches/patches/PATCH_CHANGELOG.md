@@ -2443,3 +2443,13 @@ Round R8 (black waists on player models):
   interpolated normal passes through zero; normalize() gave NaN, the keep factor went NaN and the pixel came out black.
   The normal now eases to the screen-space face normal (facing the eye) where the interpolated one collapses, and a
   NaN keep factor is replaced by 1, as a NaN added light already was by 0.
+
+### 2026-12-01 -- engine-h9-presence.patch: a map with no picture in the Discord application shows the main menu's picture
+
+The owner's report: on a map the application has no art for (FiskCity_EXPANDED6b2), the Discord card's large image was the
+application's own icon, the big helmet. H9P_ImageKey (engine/client/cl_presence.c) now checks the place key against the
+application's art assets (h9p_place_keys: drainage, hive, lift, meridian, neuropolis, newbyzantium, wasteland, read from the
+application's public asset list on 2026-12-01) and names H9P_MENU_KEY (h9_menu, the main-menu card's picture) for any other
+map, a stock ts_ map included. A new place's picture is uploaded to the application and its key added to the list.
+Generated as before for a file the patch creates: the new-file section made again from the edited file (index line its
+real blob, 718e5606); the patch's other sections are untouched. Checked: `git apply -R --check` in place in the master tree.
