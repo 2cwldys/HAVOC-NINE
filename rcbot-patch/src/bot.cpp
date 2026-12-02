@@ -112,6 +112,7 @@ namespace
 	constexpr float ROAM_MOVED_AWAY = 256.0f;        // farther than this in one frame is a teleport
 	constexpr float ROAM_FISTS_AGAIN = 2.0f;         // how often a citizen fighting back asks for its fists
 	constexpr float ROAM_DEFEND_TIME = 30.0f;        // how long it fights its attacker without being hurt again
+	constexpr int ROAM_TOWNS = 8;                    // the most towns tsrp_roambots_town_boxes lists (CHANGE 15)
 
 	struct RoamSettings
 	{
@@ -124,9 +125,114 @@ namespace
 		float fWalk = ROAM_WALK_SPEED;
 		int iPause = 0;
 		float fNextRead = 0.0f;
+
+		// Faction roamers (CHANGE 15), by edict index: the teams each is hostile to, bit (team - 1), -1 for a citizen; the towns
+		// it keeps to, bit (town), 0 for anywhere. The towns' boxes, in the order of their bits.
+		int iFactionHostile[MAX_PLAYERS + 1] = {};
+		int iFactionTowns[MAX_PLAYERS + 1] = {};
+		int iTowns = 0;
+		Vector vTownMin[ROAM_TOWNS];
+		Vector vTownMax[ROAM_TOWNS];
 	};
 
 	RoamSettings g_Roam;
+
+	// FACTION ROAMERS (CHANGE 15). tsrp_roambots.sma runs, beside its citizens, bots of the Middle Sea Republic and of the
+	// Insurrection, and says what each may fight and where it keeps to in two cvars it sets, read here once a second:
+	//   tsrp_roambots_factions     "<edict index>:<hostile>:<towns>" for each faction roamer, a space between: hostile is the
+	//                              teams it is hostile to, bit (team - 1) (1 the Middle Sea Republic, 2 the Insurrection, 4 the
+	//                              Proletarians); towns the towns of tsrp_roambots_town_boxes it keeps to, bit (town), 0 anywhere
+	//   tsrp_roambots_town_boxes   "x1 y1 z1 x2 y2 z2" for each town, ";" between, two corners of its box
+	// A bot that is not listed is a citizen, and CHANGE 8 and 14's rules are its own. Without the plugin both cvars read "".
+	void RoamReadFactions(RoamSettings& roam)
+	{
+		for (int i = 0; i <= MAX_PLAYERS; i++)
+		{
+			roam.iFactionHostile[i] = -1;
+			roam.iFactionTowns[i] = 0;
+		}
+
+		roam.iTowns = 0;
+
+		if (!roam.bOn)
+			return;
+
+		const char* szBoxes = CVAR_GET_STRING("tsrp_roambots_town_boxes");
+
+		while (szBoxes != nullptr && *szBoxes != 0 && roam.iTowns < ROAM_TOWNS)
+		{
+			float f[6];
+			const char* p = szBoxes;
+			int n = 0;
+
+			for (; n < 6; n++)
+			{
+				char* pEnd = nullptr;
+				f[n] = static_cast<float>(std::strtod(p, &pEnd));
+				if (pEnd == p)
+					break;
+				p = pEnd;
+			}
+
+			if (n < 6)
+				break;
+
+			roam.vTownMin[roam.iTowns] = Vector(std::min(f[0], f[3]), std::min(f[1], f[4]), std::min(f[2], f[5]));
+			roam.vTownMax[roam.iTowns] = Vector(std::max(f[0], f[3]), std::max(f[1], f[4]), std::max(f[2], f[5]));
+			roam.iTowns++;
+
+			szBoxes = std::strchr(p, ';');
+			if (szBoxes != nullptr)
+				szBoxes++;
+		}
+
+		const char* szFactions = CVAR_GET_STRING("tsrp_roambots_factions");
+		const char* p = szFactions != nullptr ? szFactions : "";
+
+		while (*p != 0)
+		{
+			char* pEnd = nullptr;
+			const long iSlot = std::strtol(p, &pEnd, 10);
+			if (pEnd == p || *pEnd != ':')
+				break;
+			p = pEnd + 1;
+
+			const long iHostile = std::strtol(p, &pEnd, 10);
+			if (pEnd == p || *pEnd != ':')
+				break;
+			p = pEnd + 1;
+
+			const long iTownBits = std::strtol(p, &pEnd, 10);
+			if (pEnd == p)
+				break;
+			p = pEnd;
+
+			if (iSlot >= 1 && iSlot <= MAX_PLAYERS && iHostile >= 0)
+			{
+				roam.iFactionHostile[iSlot] = static_cast<int>(iHostile);
+				roam.iFactionTowns[iSlot] = static_cast<int>(iTownBits);
+			}
+
+			while (*p == ' ')
+				p++;
+		}
+	}
+
+	// Whether a point lies in one of the towns of the bits (tsrp_roambots_town_boxes).
+	bool RoamInTowns(const RoamSettings& roam, const Vector& v, const int iTownBits)
+	{
+		for (int t = 0; t < roam.iTowns; t++)
+		{
+			if (!(iTownBits & (1 << t)))
+				continue;
+
+			if (v.x >= roam.vTownMin[t].x && v.x <= roam.vTownMax[t].x && v.y >= roam.vTownMin[t].y && v.y <= roam.vTownMax[t].y &&
+				v.z >= roam.vTownMin[t].z && v.z <= roam.vTownMax[t].z)
+				return true;
+		}
+
+		return false;
+	}
 
 	const RoamSettings& RoamNow()
 	{
@@ -148,6 +254,8 @@ namespace
 
 			const int iPause = static_cast<int>(CVAR_GET_FLOAT("tsrp_roambots_pause"));
 			g_Roam.iPause = std::min(std::max(iPause, 0), 100);
+
+			RoamReadFactions(g_Roam);
 		}
 
 		return g_Roam;
@@ -4787,6 +4895,13 @@ void CBot::Think()
 // THE PLUGIN'S HOLD. While two citizens stop to talk, the plugin holds them with FL_FROZEN and
 // turns them to face each other: a roamer with FL_FROZEN stands, presses nothing and leaves its
 // view as the plugin set it (RoamThink).
+//
+// FACTIONS (CHANGE 15). A roamer tsrp_roambots_factions lists is a bot of a faction, the Middle Sea
+// Republic's or the Insurrection's, armed by the plugin. Its enemies are the players and bots of the
+// teams the plugin gives it, whatever the insurgency is, and its attacker, unless he is of its own team:
+// it never fights one of its own team. It fights with its weapons, never with its hands, and reloads.
+// Its goals are waypoints inside the towns the plugin gives it (RoamGoalIn), so it walks back to them
+// when it stands outside; with none, or no waypoint it may use in them, it goes anywhere.
 
 bool CBot::IsRoamer() const
 {
@@ -4818,13 +4933,30 @@ void CBot::RoamLookForNewTasks()
 		AddTask(CBotTask(BOT_TASK_WAIT, iSchedule, nullptr, 0, 2.0f));
 }
 
-// A random waypoint for a roamer to walk to, or -1 when the map has none it may use.
+// A random waypoint for a roamer to walk to, or -1 when the map has none it may use: for a faction
+// roamer one inside its towns, anywhere when they hold none it may use (CHANGE 15).
 int CBot::RoamGoal()
+{
+	const int iTowns = RoamFactionTowns();
+	const int iGoal = RoamGoalIn(iTowns);
+
+	if (iGoal == -1 && iTowns != 0)
+		return RoamGoalIn(0);
+
+	return iGoal;
+}
+
+// A random waypoint 512 to 3072 units away, any distance when 64 tries find none; with towns (bits of
+// tsrp_roambots_town_boxes) only one inside them, looked for through every waypoint when the tries find
+// none there. -1 for none.
+int CBot::RoamGoalIn(const int iTowns)
 {
 	extern int num_waypoints;
 
 	if (num_waypoints < 1)
 		return -1;
+
+	const RoamSettings& roam = RoamNow();
 
 	const int iNotGoal = W_FL_DELETED | W_FL_LADDER | W_FL_LIFT | W_FL_JUMP | W_FL_CROUCH | W_FL_TELEPORT |
 		W_FL_UNREACHABLE | W_FL_AIMING | W_FL_WAIT_FOR_LIFT | W_FL_FLY | W_FL_HUMAN_TOWER | W_FL_OPENS_LATER;
@@ -4839,6 +4971,8 @@ int CBot::RoamGoal()
 			continue;
 		if (iWpt == m_iCurrentWaypointIndex || m_FailedGoals.IsMember(iWpt))
 			continue;
+		if (iTowns != 0 && !RoamInTowns(roam, waypoints[iWpt].origin, iTowns))
+			continue;
 
 		const float fDistance = (waypoints[iWpt].origin - pev->origin).Length();
 
@@ -4847,6 +4981,24 @@ int CBot::RoamGoal()
 
 		if (iAnyDistance == -1)
 			iAnyDistance = iWpt;
+	}
+
+	if (iAnyDistance == -1 && iTowns != 0)
+	{
+		// a town of few waypoints among many: every one, from a random start
+		const int iStart = RANDOM_LONG(0, num_waypoints - 1);
+
+		for (int k = 0; k < num_waypoints; k++)
+		{
+			const int iWpt = (iStart + k) % num_waypoints;
+
+			if (waypoints[iWpt].flags & iNotGoal)
+				continue;
+			if (iWpt == m_iCurrentWaypointIndex || m_FailedGoals.IsMember(iWpt))
+				continue;
+			if (RoamInTowns(roam, waypoints[iWpt].origin, iTowns))
+				return iWpt;
+		}
 	}
 
 	return iAnyDistance;
@@ -4891,8 +5043,8 @@ bool CBot::RoamThink()
 		fNow - m_fRoamHurtTime > roam.fDefendTime))
 		m_pRoamAttacker = nullptr;
 
-	// fighting its attacker back with its hands: TS wields them on "weapon_0"
-	if (!roam.bHostile && m_pEnemy != nullptr && m_pEnemy == m_pRoamAttacker && !RoamHoldsMelee() &&
+	// fighting its attacker back with its hands: TS wields them on "weapon_0" (a faction roamer or an insurgent fights armed)
+	if (!RoamFightsArmed() && m_pEnemy != nullptr && m_pEnemy == m_pRoamAttacker && !RoamHoldsMelee() &&
 		m_fRoamNextFists <= fNow)
 	{
 		m_fRoamNextFists = fNow + ROAM_FISTS_AGAIN;
@@ -5007,6 +5159,10 @@ void CBot::RoamNoteAttacker(edict_t* pInflictor)
 		!(pAttacker->v.flags & FL_CLIENT) || (pAttacker->v.flags & FL_FAKECLIENT))
 		return;
 
+	// a faction roamer takes no one of its own team for an attacker (CHANGE 15)
+	if (RoamFactionHostile() >= 0 && pev->team > 0 && pAttacker->v.team == pev->team)
+		return;
+
 	if (pAttacker != m_pRoamAttacker && m_pEnemy == nullptr)
 		AddPriorityTask(CBotTask(BOT_TASK_FACE_EDICT, 0, pAttacker, 0, 1.0f));
 
@@ -5036,6 +5192,22 @@ bool CBot::RoamIsEnemy(edict_t* pEntity) const
 
 	if (pEntity->v.takedamage == DAMAGE_NO || (pEntity->v.effects & EF_NODRAW) || !EntityIsAlive(pEntity))
 		return false;
+
+	// A faction roamer (CHANGE 15) never fights one of its own team, its attacker included; its enemies are its attacker and
+	// the players and bots of the teams the plugin gives it, whatever the insurgency is. A client no team is set on yet is
+	// nobody's enemy.
+	const int iFactionHostile = RoamFactionHostile();
+
+	if (iFactionHostile >= 0)
+	{
+		if (pEntity->v.team <= 0 || (pev->team > 0 && pEntity->v.team == pev->team))
+			return false;
+
+		if (pEntity == RoamAttacker())
+			return true;
+
+		return pEntity->v.team <= 30 && (iFactionHostile & (1 << (pEntity->v.team - 1))) != 0;
+	}
 
 	if (pEntity == RoamAttacker())
 		return true;
@@ -5067,10 +5239,41 @@ bool CBot::RoamIsEnemy(edict_t* pEntity) const
 	return roam.iHostileTeam <= 0 || pEntity->v.team == roam.iHostileTeam;
 }
 
-// Whether a roamer has a fight to look for: an attacker, or players to hunt as an insurgent.
+// Whether a roamer has a fight to look for: an attacker, players to hunt as an insurgent, or, for a
+// faction roamer, a team it is hostile to (CHANGE 15).
 bool CBot::RoamWantsFight() const
 {
-	return RoamAttacker() != nullptr || RoamNow().bHostile;
+	if (RoamAttacker() != nullptr)
+		return true;
+
+	const int iFactionHostile = RoamFactionHostile();
+
+	return iFactionHostile >= 0 ? iFactionHostile != 0 : RoamNow().bHostile;
+}
+
+// The teams a faction roamer is hostile to, bit (team - 1), from tsrp_roambots_factions; -1 for a citizen (CHANGE 15).
+int CBot::RoamFactionHostile() const
+{
+	const RoamSettings& roam = RoamNow();
+	const int iSlot = ENTINDEX(m_pEdict);
+
+	return (iSlot >= 1 && iSlot <= MAX_PLAYERS) ? roam.iFactionHostile[iSlot] : -1;
+}
+
+// The towns a faction roamer keeps to, bits of tsrp_roambots_town_boxes; 0 for anywhere, and for a citizen (CHANGE 15).
+int CBot::RoamFactionTowns() const
+{
+	const RoamSettings& roam = RoamNow();
+	const int iSlot = ENTINDEX(m_pEdict);
+
+	return (iSlot >= 1 && iSlot <= MAX_PLAYERS && roam.iFactionHostile[iSlot] >= 0) ? roam.iFactionTowns[iSlot] : 0;
+}
+
+// Whether a roamer fights with its weapons: a faction roamer always, a citizen as an insurgent; any other
+// citizen fights its attacker with its hands.
+bool CBot::RoamFightsArmed() const
+{
+	return RoamFactionHostile() >= 0 || RoamNow().bHostile;
 }
 
 // Whether a roamer holds a hand weapon: its fists (kung fu, 36 here), a knife or the katana. What
@@ -10962,7 +11165,7 @@ void CBot::RunPlayerMove()
 
 			if (!bFighting)
 				iNever |= IN_ATTACK | IN_ATTACK2;
-			if (!roam.bHostile)
+			if (!RoamFightsArmed())
 				iNever |= IN_RELOAD;
 
 			pev->button &= ~iNever;
@@ -17164,7 +17367,7 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 					weap_id = static_cast<float>(iweapid) / 37.0f;
 
 					// a citizen fighting its attacker back fights with its hands, whatever it carries (CHANGE 8)
-					if (!m_pCurrentWeapon || (IsRoamer() && !RoamNow().bHostile) || (m_pCurrentWeapon->GetID() == 34 || m_pCurrentWeapon->GetID() == 35 || m_pCurrentWeapon->GetID() == 36 || m_pCurrentWeapon->GetID() == 25))
+					if (!m_pCurrentWeapon || (IsRoamer() && !RoamFightsArmed()) || (m_pCurrentWeapon->GetID() == 34 || m_pCurrentWeapon->GetID() == 35 || m_pCurrentWeapon->GetID() == 36 || m_pCurrentWeapon->GetID() == 25))
 					{
 						/*	if ( fEnemyDist < 100 )
 							{

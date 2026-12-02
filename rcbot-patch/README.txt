@@ -40,6 +40,10 @@ with this install -- with additive changes:
      (RoamIsEnemy compares team fields: tsrp_roambots puts every citizen on the Insurrection team, 2,
      while an insurgency lasts, and Apollo RP's ARP_TS puts a player on the team of his job); its
      attacker stays an enemy whatever team he is on (see CHANGE 14)
+ 13. Faction roamers: tsrp_roambots's bots of the Middle Sea Republic and of the Insurrection, listed with
+     the teams each is hostile to and the towns it keeps to in tsrp_roambots_factions, fight those teams
+     whatever the insurgency is, never their own team (not even an attacker of it), fight armed, and walk
+     to goals inside their towns (tsrp_roambots_town_boxes); a bot not listed is a citizen (see CHANGE 15)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -788,6 +792,48 @@ Not touched: the stock attack code, CHANGE 8's attacker (RoamNoteAttacker, RoamA
 
 
 ===============================================================================
+CHANGE 15: FACTION ROAMERS (rcbot-ts-roam-factions.patch)
+===============================================================================
+
+    RoamSettings, RoamReadFactions, RoamInTowns -- bot.cpp (CHANGE 8's settings, read once a second)
+    CBot::RoamFactionHostile, RoamFactionTowns, RoamFightsArmed, RoamGoalIn -- bot.cpp, bot.h
+    CBot::RoamIsEnemy, RoamNoteAttacker, RoamWantsFight, RoamGoal, RoamThink -- bot.cpp
+    the roamer's buttons in RunPlayerMove and its hand-to-hand choice in the TS fight code -- bot.cpp
+
+tsrp_roambots.sma (1.7) runs, beside its citizens, bots of Apollo RP's factions: the Middle Sea Republic's (team 1) and the
+Insurrection's (team 2), armed by the plugin. CHANGE 14 had one rule for every roamer, the insurgents'; the factions' bots need
+one each, and that rule changes with the sieges of Apollo RP, which only the plugin can ask about. So the plugin decides and
+RCBot applies, from two cvars it sets, read with the other roam settings once a second:
+
+    tsrp_roambots_factions     "<edict index>:<hostile>:<towns>" for each faction roamer, a space between. hostile is
+                               the teams it is hostile to, bit (team - 1): 1 the Middle Sea Republic, 2 the Insurrection,
+                               4 the Proletarians. towns is the towns it keeps to, bit t for the t-th box below; 0 anywhere
+    tsrp_roambots_town_boxes   "x1 y1 z1 x2 y2 z2" for each town, ";" between: two corners of its box (the plugin
+                               takes them from Apollo RP's siege.ini and zones.ini)
+
+The plugin's rule (its header, HOSTILITY OF THE FACTIONS): a Republic's bot is hostile to team 2, and to team 3 too while any
+town is in siege; an Insurrection's bot to team 1, and team 3 in a siege; the towns are those its faction holds.
+
+A roamer the list names:
+  - RoamIsEnemy: a client of its own team is never an enemy, its attacker included, nor one with no team yet; its attacker of
+    another team is; any other client is when its team's bit is in hostile, whatever tsrp_roambots_insurgency and
+    tsrp_roambots_insurgent_team say. It comes ahead of CHANGE 14's test, which the citizens keep.
+  - RoamNoteAttacker: a player of its own team who hurts it (friendly fire is on in team play) does not become its attacker.
+  - RoamWantsFight: it looks for a fight while hostile is not 0 (it is never 0 in the plugin's rule), or while it has an attacker.
+  - RoamFightsArmed (true for it, and for a citizen in an insurgency): it fights with the weapon in its hands -- RoamThink does
+    not ask for its fists, the TS fight code does not move it in to punch -- and it may reload, as an insurgent may.
+  - RoamGoal: a goal inside its towns (RoamGoalIn): the 64 random tries take only waypoints inside the boxes of its bits, and
+    when none is found that way every waypoint is looked through from a random start; a roamer that stands outside them
+    therefore walks back. With towns 0, or no waypoint it may use inside them, any goal, as before. Nothing holds it inside:
+    the path to a goal may cross another town or a portal.
+A bot that is not listed is a citizen: CHANGE 8 and 14 are its rules, unchanged. Without the plugin both cvars read "", nobody
+is listed, and nothing here changes how any bot plays.
+
+Not touched: CHANGE 14's test for the citizens, the attacker's memory (RoamAttacker, defend_time), the walk, the pause, the
+progress check and the unstick request, every other cvar.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -806,12 +852,13 @@ REBUILDING
     git apply rcbot-ts-briefcase.patch
     git apply rcbot-ts-mech.patch
     git apply rcbot-ts-roam-teams.patch
+    git apply rcbot-ts-roam-factions.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twelve together give, file for file, the source in src\;
+In this order. The thirteen together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all twelve, CHANGE 14 and CHANGE 13 included.
+all thirteen, CHANGE 15, CHANGE 14 and CHANGE 13 included.
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

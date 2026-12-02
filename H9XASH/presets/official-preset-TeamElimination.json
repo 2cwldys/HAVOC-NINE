@@ -299,7 +299,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "1ee3f38769ec689f430f80a20cf3f150568de6bb428358784482836aadb2e62f",
+      "sha256": "6a226c0867f953b3675aa1b9b9500041e1c0b16627c769937274d6e1514a97f5",
       "note": "build 1.70"
     },
     {
@@ -335,7 +335,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "03c4a17a081a2666ae4f300c58de4ba235a1501918c1998ca8090d381e24eda7",
+      "sha256": "11305ac0903c78bf55fa5dd6367f4207dfd5f534073d8c9bce3610b9d8d87ecc",
       "note": "build 1.70"
     },
     {

@@ -3184,6 +3184,12 @@ public:
 	bool RoamIsEnemy(edict_t* pEntity) const;
 	bool RoamWantsFight() const;
 	bool RoamHoldsMelee() const;
+	// Faction roamers (rcbot-patch CHANGE 15, bot.cpp): the teams a roamer of a faction is hostile to (-1: a citizen), the towns it
+	// keeps to (0: anywhere), whether it fights with its weapons, and a goal inside towns.
+	int RoamFactionHostile() const;
+	int RoamFactionTowns() const;
+	bool RoamFightsArmed() const;
+	int RoamGoalIn(int iTowns);
 
 	// A roamer's own state, set again at each spawn (SpawnInit) and kept by RoamThink.
 	bool m_bRoamStarted;        // RoamThink has seen this life

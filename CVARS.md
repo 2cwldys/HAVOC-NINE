@@ -806,7 +806,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### tsrp_roambots
 
-`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 27 cvars.
+`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 32 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -820,20 +820,25 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_debug` | `0` | 1: log placements, refused pickups and dropped weapons |
 | `tsrp_roambots_defend` | `1` | 1: a citizen someone hurts fights that one back, with its hands, until he dies or leaves (RCBot reads it) |
 | `tsrp_roambots_defend_time` | `30` | seconds it goes on without being hurt again before it lets him be (RCBot reads it) |
+| `tsrp_roambots_factions` | (empty) | set by the plugin, not by hand: each faction's bot as "slot:hostile:towns" (RCBot reads it) |
 | `tsrp_roambots_god` | `0` | 1: citizens cannot be hurt |
+| `tsrp_roambots_ins_count` | `0` | bots of the Insurrection, the same [cfg 3] |
 | `tsrp_roambots_insurgency` | `0` | 1: the citizens are insurgents; set by .insurgency and .civilians, or by a mapconfig (RCBot reads it) |
 | `tsrp_roambots_insurgent_drop` | `1` | what a dying insurgent leaves on the ground: 1 the gun in its hands, 0 nothing |
 | `tsrp_roambots_insurgent_team` | `0` | 0: insurgents are set on every player who is not a bot; with team play on every player and every bot that is not on their own team; a team number: only |
 | `tsrp_roambots_join_pace` | `0.5` | seconds between one new citizen's changes and the next, for all the bots together: a bot that joins gets its name when its turn comes, its face a step |
+| `tsrp_roambots_msr_count` | `0` | bots of the Middle Sea Republic always out while team play runs, before the citizens in the same slots [cfg 3] |
 | `tsrp_roambots_names` | (empty) | names for a face with no gender; empty: the plugin's own 16 |
 | `tsrp_roambots_names_f` | (empty) | women's names, ";" between; empty: the plugin's own 40 |
 | `tsrp_roambots_names_m` | (empty) | men's names; empty: the plugin's own 40 |
 | `tsrp_roambots_pace` | `1.0` | seconds between one citizen's taking up arms (.insurgency) or standing down (.civilians) and the next's, at least 0.1 (0.25 was the fixed step before): |
+| `tsrp_roambots_patrol` | `1` | 1: a faction's bot keeps to the towns its faction holds (siege.ini, zones.ini); 0: anywhere |
 | `tsrp_roambots_pause` | `40` | percent chance of a pause before each walk (RCBot reads it) |
 | `tsrp_roambots_reserve` | `2` | slots always kept free for real players (at least 1) |
 | `tsrp_roambots_speed` | `120` | the walk, units a second (RCBot reads it) |
 | `tsrp_roambots_talk` | `40` | percent chance that two citizens who meet stop to talk; 0: never |
 | `tsrp_roambots_talk_range` | `150` | how close two citizens are when they stop to talk (units) |
+| `tsrp_roambots_town_boxes` | (empty) | set by the plugin, not by hand: the towns' boxes, "x1 y1 z1 x2 y2 z2", ";" between (RCBot reads it) |
 | `tsrp_roambots_use` | `1` | 1: +use (E) on a citizen gets a murmur from it, and it faces you a moment |
 | `tsrp_roambots_use_cooldown` | `8` | seconds before that citizen, or that player, has another |
 | `tsrp_roambots_weapons` | `0` | 0: unarmed, and nothing picked up; 1: armed by RCBot as usual; it fights only with its hands [h9_tsrp_newbyzantium 0] |

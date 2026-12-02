@@ -31,6 +31,7 @@ of its switches needs them.
     same rows as a centre print every 20 seconds.
  3. The roaming citizens (the TSRP bots) take up arms as insurgents, one every tsrp_roambots_pace seconds (1.0): red, AK47 and
     Glock. They leave insurgent players alone and shoot everybody else. An admin's .civilians puts them down until the next siege.
+    The bots of the Middle Sea Republic and of the Insurrection (section 14) turn on both other factions, the Proletarians too.
  4. The Ministry's and the Civil Protection's doors of that town (section 4) open to anybody who presses E. Walking into a door
     does not open it. The plaque of such a door says "Status: Unlocked" and has no Restricted line.
  5. In the Ministry's detention area of that town the console wakes up: it glows orange and an orange ring lies on the floor
@@ -109,6 +110,7 @@ written is told "<name> has taken it.". A bot cannot claim or defend a console: 
  * Nothing is written to the claimant's character: no job, no right, no team. He is the claimant until the next change of the town.
 An admin can also hand a town to a side without a siege: arp_h9_siege_hand <town> <msr|ins|pro> [player], when
 arp_h9_town_hand is 1. Handing a town back to msr puts back the Ministry's words, the clerks' own names and the stock doors.
+ * The bots of the faction that took the town patrol it from then on, and the old holder's leave it (section 14).
 
 7. THE PROLETARIAN COP JOBS
 ---------------------------
@@ -214,7 +216,7 @@ hostile players), ARP_ForceModel.sma (the factions' models), ARP_ClaimantRank.sm
 (their natives and forwards), configs\arp\maps\h9_tsrp_hive\siege.ini (the towns, the console spots, the factions' words, the shut
 doors, the names: docs\ARP_CONTENT.txt, section 10), sprites\h9_claim_ring.spr (the ring). Two hooks in ARP_Core and ARP_Commands
 answer the doors and the hiring (apollo-rp\H9-arpsiege.patch); the eight jobs are in h9_tsrp_hive.sql and pay.ini; tsrp_roambots
-1.6 has the server command the alarm raises the citizens with; the banner's two colours are drawn by H9's client (include\h9_vgui_lines.inc;
+1.6 has the server command the alarm raises the citizens with, and 1.7 the factions' bots (section 14); the banner's two colours are drawn by H9's client (include\h9_vgui_lines.inc;
 docs\H9_VGUI.txt, 4b). apollo-rp\ORIGIN.txt items 54, 55 and 57 to 62 say what changed.
 
 13. KNOWN LIMITS, AND WHAT COMES LATER
@@ -233,3 +235,24 @@ docs\H9_VGUI.txt, 4b). apollo-rp\ORIGIN.txt items 54, 55 and 57 to 62 say what c
   ARP_PropClip): presets\plugins.<Mode>.ini stops at ARP_H9Menu.
 - Later phases on the same branch: the Ministry's armed guards that search players for contraband (drugs other than cigarettes),
   with the RepuHeavy models and the MSR assault loadout. Nothing of them is in Phase 1.
+
+14. THE FACTIONS' BOTS
+----------------------
+Besides the roaming citizens, tsrp_roambots (1.7) keeps a few armed bots of the Middle Sea Republic (team 1, RepuTengu faces, M4A1 and
+Glock 20) and of the Insurrection (team 2, XCCP and insurgent faces, AK47 and Glock 20) in the city while team play runs:
+tsrp_roambots_msr_count and tsrp_roambots_ins_count, 0 each in the plugin, 3 each in configs\tsrp_roambots.cfg. They take their slots
+before the citizens, from the same room (tsrp_roambots_reserve slots stay free for players), and with arp_h9_forcemodel 1 they wear the
+factions' forced models as the players do. They need the rcbot_mm.dll of rcbot-patch CHANGE 15.
+ * Whom they fight. A Republic's bot is always hostile to the Insurrection (its players, its bots and the insurgent citizens) and
+   friendly to the Proletarians, players and citizens, unless one hurts it: then that one, for that life. An Insurrection's bot is
+   always hostile to the Republic and friendly to the Proletarians the same way. While any town is in siege each turns on both other
+   factions, as ARP_FactionMarks marks them; when no town is, they go back. Neither ever fights its own team.
+ * Where they go. Each faction's bots keep to the towns their faction holds (ARP_H9_TownHolder): with a new server the Republic's patrol
+   all three, and the Insurrection's, which hold nothing, roam the whole city. Once a claim gives a town to the Insurrection its bots
+   keep to that town (and to any other it holds), and the Republic's keep to what the Republic still holds. A town is the box of its
+   zone in zones.ini (siege.ini's zone line names it). A bot is put in one of its faction's towns (any town while its faction holds
+   none) each time it is back on its feet, at one of RCBot's waypoints there, out of the players' sight where it can; RCBot then sends it only to places inside them, so one
+   that a portal or a long path took out walks back. They cannot be fenced in. tsrp_roambots_patrol 0: they go anywhere.
+ * A bot cannot press E: the factions' bots never claim a console and never stop a claim, they only fight around it.
+amx_roambots shows the factions' bots, the towns with their holders, and what RCBot is told. COMMANDS.txt (ROAMING CITIZENS) has the
+cvars.

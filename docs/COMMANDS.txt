@@ -2,7 +2,7 @@
  TS MATCH MODE -- COMMAND REFERENCE
  Plugins: ts_matchmode.amxx 1.59   ts_uplink.amxx 1.0   ts_survival.amxx 1.0
           ts_mechwarrior.amxx 1.0   ts_assault.amxx 1.0   ts_ctf.amxx 1.0
-          h9_presence.amxx 1.11   h9_motd.amxx 1.0   tsrp_roambots.amxx 1.4
+          h9_presence.amxx 1.11   h9_motd.amxx 1.0   tsrp_roambots.amxx 1.7
           h9_community.amxx 1.1   ts_rtv.amxx 1.0-h9.2   h9_compete.amxx 1.2
           ts_floatchat.amxx 1.0   h9_rank.amxx 1.0   h9_link.amxx 1.0
           h9_msgstats.amxx 1.0   h9_staticprops.amxx 1.0   h9_p2p.amxx 1.0
@@ -1568,7 +1568,7 @@
  citizen on team 2 while an insurgency lasts (team 3 otherwise) and ARP_TS
  puts a player on the team of his job (2 for an insurgent's). So the
  insurgents set on the Proletarians and the Middle Sea Republic's players, and
- on a bot of the Republic's team (the guards a later job adds), and leave
+ on a bot of the Republic's team (FACTION ROAMERS, below), and leave
  the Insurrection's players and the other insurgents alone; a client no
  team is set on yet (a player ARP has not placed) is nobody's enemy until
  it is. With none in use the roamer's team reads 0 and nothing changes:
@@ -1576,8 +1576,24 @@
  narrows the hunt to one team's players and bots (0: no narrowing). Its
  attacker stays an enemy whatever team he is on, so a citizen that a
  Proletarian player hurts (friendly fire is on in team play) still fights
- back. RoamIsEnemy is the one test of an enemy a roamer makes; a guard's
- own rule goes in it ahead of the insurgents'.
+ back. RoamIsEnemy is the one test of an enemy a roamer makes; a faction
+ roamer's own rule comes in it ahead of the insurgents'.
+
+ FACTION ROAMERS (rcbot-patch CHANGE 15, rcbot-ts-roam-factions.patch).
+ tsrp_roambots.amxx runs, beside its citizens, bots of the Middle Sea
+ Republic and of the Insurrection, and tells RCBot about each in the cvar
+ tsrp_roambots_factions: "<slot>:<hostile>:<towns>", a space between, where
+ hostile is the teams it is hostile to (1 the Republic, 2 the Insurrection,
+ 4 the Proletarians, added up) and towns the towns it keeps to, bits of the
+ boxes of tsrp_roambots_town_boxes ("x1 y1 z1 x2 y2 z2", ";" between). The
+ plugin sets both; RCBot reads them once a second. A faction roamer's enemies
+ are the players and bots of those teams, whatever the insurgency is, and
+ its attacker unless he is on its own team: it never fights its own team.
+ It fights with its weapons, never its hands, and reloads. Its goals are
+ waypoints inside its towns (anywhere when they have none it may use), so
+ one that stands outside walks back; RCBot cannot hold it inside, a path or
+ a portal may take it out, and its next goal brings it back. A bot that is
+ not listed is a citizen, and ROAM MODE and ROAM TEAMS are its rules.
 
  POWERUPS (rcbot-patch CHANGE 10, rcbot-ts-powerups.patch). A bot walks to a
  powerup it can see, and sets off the one it carries when it sights an
@@ -1810,7 +1826,7 @@
  "civilian:insurgent" pairs), the weapons of tsrp_roambots_insurgent_weapons
  ("id:magazines" as the class lines), and RCBot sets them on the players --
  every player who is not a bot, or, with tsrp_roambots_insurgent_team set,
- only that team's (1 is the Middle Sea Republic's: its players and guards,
+ only that team's (1 is the Middle Sea Republic's: its players and bots,
  never the Proletarians); with Apollo RP's team play running (TEAM PLAY,
  below), every player and every bot that is not on the Insurrection team,
  and never one that is.
@@ -1841,12 +1857,56 @@
  server.cfg) and RCBot respawns it, so each comes back as after a death:
  in another district, with the new team's face and weapons, and with
  nothing of its old arms on the ground. Without team play none of this
- runs. Every bot the plugin runs has a faction (g_faction[]): a citizen, or
- a guard (the Middle Sea Republic's, team 1), which .insurgency and
- .civilians leave alone. No bot is a guard yet: new_faction() decides what
- a new bot is, and rb_team_of() says each kind's team. An insurgent citizen
- already takes a guard for an enemy (a bot of another team); what a guard
- itself fights is for RoamIsEnemy to say, in rcbot-patch.
+ runs. Every bot the plugin runs has a faction (g_faction[]): a citizen, a
+ bot of the Middle Sea Republic (team 1) or a bot of the Insurrection (team
+ 2); .insurgency and .civilians act on the citizens only. new_faction()
+ decides what a new bot is, and rb_team_of() says each kind's team.
+
+ THE FACTIONS' BOTS. While team play runs, tsrp_roambots_msr_count bots of
+ the Middle Sea Republic and tsrp_roambots_ins_count of the Insurrection are
+ always out besides the citizens (the plugin's default 0 and 0: none;
+ configs\tsrp_roambots.cfg ships 3 and 3). They take slots from the same
+ room the citizens use (the server's slots less real players and
+ tsrp_roambots_reserve): the factions first, a slot each in turn, then the
+ citizens in what is left, so when people join the citizens leave first.
+ Each wears a face of its faction's list (tsrp_roambots_msr_models,
+ tsrp_roambots_ins_models; with Apollo RP's arp_h9_forcemodel 1, one of
+ arp_h9_models_msr or arp_h9_models_ins), a name from the citizens' lists for
+ that face's gender, and at every life its faction's weapons, the first in
+ hand: tsrp_roambots_msr_weapons for the Republic's (the M4A1 and the Glock
+ 20), tsrp_roambots_insurgent_weapons for the Insurrection's. They pick up
+ weapons and ammunition, can always be hurt (tsrp_roambots_god is for
+ citizens), do not talk or answer +use, and of what one throws down as it
+ dies only the gun in its hands stays (tsrp_roambots_insurgent_drop 0:
+ nothing). Without team play there are none; those out leave one a second.
+ They need the RCBot of rcbot-patch CHANGE 15 (FACTION ROAMERS, above);
+ an older rcbot_mm.dll takes them for plain citizens.
+
+ WHOM THEY FIGHT. A bot of the Middle Sea Republic is always hostile to the
+ Insurrection (team 2: its players, its bots and the citizens raised as
+ insurgents) and friendly to the Proletarians, players and citizens, unless
+ one of them hurts it: that one is its enemy for that life, as a citizen's
+ attacker is. A bot of the Insurrection is always hostile to the Republic
+ (team 1) and, the same way, friendly to the Proletarians unless attacked.
+ While any town is in siege (Apollo RP's ARP_Siege) each faction's bot is
+ hostile to both other factions, as ARP_FactionMarks marks them. Neither
+ ever fights one of its own team, not even one who hurt it. The citizens
+ keep their own rules (INSURGENCY, above).
+
+ PATROL. A faction's bot keeps to the towns its faction holds (ARP_Siege:
+ the Republic holds every town until a siege is won; the Insurrection holds
+ none until it takes one, and its bots roam the whole city until then). The
+ towns are the [town] sections of the map's siege.ini, each the box of its
+ zone in zones.ini (configs\arp\maps\<map>\). Each time it is back on its
+ feet, and when it is stuck, it is put in the held town with the fewest of
+ its faction (any town while its faction holds none), at one of RCBot's own
+ waypoints there (rcbot\waypoints\ts\<map>.rcw), out of every real
+ player's sight where it can; RCBot then sends
+ it only to waypoints inside its faction's towns. RCBot cannot hold it in:
+ a path or a portal may take it out for a while, and its next goal brings it
+ back. tsrp_roambots_patrol 0: they go anywhere and are placed as citizens
+ are. No siege.ini: no towns, they go anywhere; no ARP_Siege: the Republic
+ holds every town and no siege is ever on.
 
  .insurgency  /  .civilians        (chat, roleplay maps; an admin with the
                                    flags of tsrp_roambots_admin_flag, "h" by
@@ -1873,8 +1933,13 @@
      (on or off, the moves between teams and those that did not take), and
      each citizen: name, model, alive, district, where and how fast, its
      faction, its team field and TS's team, and whether it is an insurgent,
-     talking or facing a player. On a map that is not a roleplay map it
-     says it does nothing there.
+     talking or facing a player; then the factions' bots (how many of each
+     there are and are wanted, the citizens', those not taken on yet), the
+     patrol switch, whether a town is in siege and whether ARP_Siege is
+     loaded, faction bots armed, placed in a town and not placed, each town
+     (its key, zone, box, holder and how many waypoints it has for a
+     placement) and what tsrp_roambots_factions holds. On a map that is not
+     a roleplay map it says it does nothing there.
 
  amx_roamhostile                   (server console, or an admin)
      Which citizen is hostile to which player, as the plugin records it
@@ -4629,6 +4694,27 @@
                                       on that team's players (and bots), 1
                                       the Middle Sea Republic's (RCBot reads
                                       it)
+ tsrp_roambots_msr_count   0          bots of the Middle Sea Republic always
+                                      out while team play runs, before the
+                                      citizens in the same slots [cfg 3]
+ tsrp_roambots_ins_count   0          bots of the Insurrection, the same
+                                      [cfg 3]
+ tsrp_roambots_msr_models  RepuTengu:m;reputengu_dust:m;reputengu_soot:m;reputengu_mud:m;repuheavy_pack:m;RepuHeavyM:m;repuheavy_fem:f;repuheavy_fem_pack:f
+                                      the Republic's bots' faces, as
+                                      tsrp_roambots_models (with
+                                      arp_h9_forcemodel 1: arp_h9_models_msr)
+ tsrp_roambots_ins_models  XCCPRurik:m;XCCPRurik_scuffed:m;XCCPsgts:m;XCCPsgts_helmet_off:m;XCCPSoldier-wartorn:m;ins_proletarian:m;ins_prole_helm:m;ins_prole_fem:f;ins_prole_bfem:f
+                                      the Insurrection's bots' faces (with
+                                      arp_h9_forcemodel 1: arp_h9_models_ins);
+                                      not tsrp_roambots_insurgent_models, the
+                                      citizens' insurgent pairs
+ tsrp_roambots_msr_weapons 5:3,22:2   the Republic's bots' weapons, as
+                                      tsrp_roambots_insurgent_weapons (M4A1,
+                                      Glock 20), which the Insurrection's bots
+                                      carry
+ tsrp_roambots_patrol      1          1: a faction's bot keeps to the towns
+                                      its faction holds (siege.ini, zones.ini);
+                                      0: anywhere
  tsrp_roambots_insurgent_drop  1      what a dying insurgent leaves on the
                                       ground: 1 the gun in its hands, 0
                                       nothing
@@ -4657,6 +4743,12 @@
                                       player, has another
  tsrp_roambots_active      0          set by the plugin, not by hand: 1 while
                                       citizens run (RCBot reads it)
+ tsrp_roambots_factions    (empty)    set by the plugin, not by hand: each
+                                      faction's bot as "slot:hostile:towns"
+                                      (RCBot reads it)
+ tsrp_roambots_town_boxes  (empty)    set by the plugin, not by hand: the
+                                      towns' boxes, "x1 y1 z1 x2 y2 z2", ";"
+                                      between (RCBot reads it)
 
  ROCK THE VOTE  (ts_rtv.amxx, configs\ts_rtv.cfg)
 
