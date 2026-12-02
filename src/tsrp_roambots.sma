@@ -437,7 +437,7 @@ new bool:g_join_wait[RB_SLOTS];
 new Float:g_change_at = -1.0;
 // Apollo RP's forced models (model_now): arp_h9_forcemodel and its three lists, each list as last parsed.
 #define RB_FORCE_TEAMS 3
-#define RB_FORCE_MODELS 48
+#define RB_FORCE_MODELS 64
 #define RB_FORCE_LEN 1024
 new g_cv_force;
 new g_cv_force_list[RB_FORCE_TEAMS + 1];

@@ -476,7 +476,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     ARP_H9Menu: H9's entries in /menu                the plugin in plugins.ini              not listed: /menu is empty, as stock
     recruiting offices (NPC type recruiter): a       arp_h9_recruit (1), arp_h9_recruit_wait   0: an office says it is not hiring; a player
     Proletarian joins the Republic or the            (300)                                 joins by an employment offer only
-    Insurrection (51)
+    Insurrection, a member leaves it (51)
     what a job is paid: a percent for every          arp_h9_pay_percent (100), the map's   100 and no pay.ini: stock, every job is paid
     salary, a line of pay.ini for a job (49)         pay.ini (a file)                      what its row says; not listed in plugins.ini:
                                                                                            the same

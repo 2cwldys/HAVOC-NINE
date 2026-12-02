@@ -135,9 +135,9 @@ The Proletarians have eight cop jobs, "Consolidated Labor Protection" (plaques s
 8. JOINING AND LEAVING A SIDE
 -----------------------------
 Everybody starts as a Proletarian, and there is no Proletarian recruiter. The Ministry's and the Insurrection's recruiting offices
-(arp_h9_recruit) take a Proletarian in; an accepted arp_employ offer of a Ministry or Insurrection job puts the player on that
-side at once, because a player's team follows his job. Losing the job (arp_fire, an admin's arp_setjob, /unemploy) takes him back
-to Proletarian.
+(arp_h9_recruit) take a Proletarian in and let a member leave; an accepted arp_employ offer of a Ministry or Insurrection job puts
+the player on that side at once, because a player's team follows his job. Leaving at the office, or losing the job (arp_fire, an
+admin's arp_setjob, /unemploy), takes him back to Proletarian.
 
 Enemies are marked (ARP_FactionMarks, arp_h9_marks): a red reticle over the head of a player of a hostile faction, seen only by his
 enemies and hidden by walls as he is. The Middle Sea Republic and the Insurrection are hostile to each other always; while any town

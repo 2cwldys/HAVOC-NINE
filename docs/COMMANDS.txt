@@ -2334,13 +2334,14 @@
  "Unemployed" 0 (and lists every other job as a comment), and their .sql files make that row 0 as well.
    arp_h9_recruit  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: the recruiting offices of a map (NPCs of type recruiter in its npcs.ini, each with a line  hirejob "<job>") work: the menu offers Join (the office's entry post, to a player whose job has
-       no faction letter); a member leaves his faction with its job (arp_fire by a superior, an admin's arp_setjob). The faction is the one the job's access letters give (the police, medical or g letter: the Middle Sea
+       no faction letter) and Leave the faction (back to Unemployed, for a member of that office's faction); an admin's arp_setjob and arp_fire, and losing
+       the job, still take anyone out. The faction is the one the job's access letters give (the police, medical or g letter: the Middle Sea
        Republic; a letter of arp_h9_insurgent_access: the Insurrection), and a player's team follows his job. 0: an office says "This office is not hiring." and does nothing. Read at every use.
        The hive has seven offices: one for each faction in each city, inside its building (the MSR's behind the locked Ministry gates, the Insurrection's
        inside the hideouts, which are properties for sale), and a second Insurrection office in the Paradise vents; none for the Proletarians
        (docs\ARP_CONTENT.txt, 6).
    arp_h9_recruit_wait  (cvar, plugin default 0; configs\arp\arp.cfg ships 300)
-       Seconds a player must wait after joining at an office before he may join at one again. 0: no pause. Read at every use.
+       Seconds a player must wait after joining or leaving at an office before he may do either again. 0: no pause. Read at every use.
    arp_h9_pay_percent  (cvar, plugin default 100; configs\arp\arp.cfg ships 100)
        The percent every salary is paid at, 0 to 1000 (a salary of a pay.ini line too): 100 pays it as it is, 50 half, 200 double, 0 nothing; a salary of 0 stays 0. Whole numbers, rounded half up, never a float and
        never past 32 bits (a salary counts up to 100000000). Read all the time: the HUD, /menu and arp_joblist follow it within a few seconds, and a payday that comes before they do is paid at the new percent.
@@ -2480,9 +2481,10 @@
        and once a second. Bots are left to tsrp_roambots, which follows the same switch and lists: an insurgent citizen wears one of the Insurrection's list (a woman's
        face a model whose name holds fem), a Proletarian its own pick when the list holds it, each back on its own pick when the force ends. 0: everyone's own model. Read live.
    arp_h9_models_msr, arp_h9_models_ins, arp_h9_models_pro  (cvars; configs\arp\arp.cfg ships the plugin's defaults)
-       Each faction's models, folder names of models\player split by ";". Defaults: the side models of ts_matchmode.cfg's classes 1 to 8 (the Mech and the droids left
-       out) for the Middle Sea Republic and the Insurrection; proletarian, proletarian_healthy, proletarian_dirty, prole_fem, prole_bfem for the Proletarians. A name
-       that is not installed is left out (the log says so once). Read live.
+       Each faction's models, folder names of models\player split by ";". Defaults: every side model of ts_matchmode.cfg's classes 1 to 8 with all their variants
+       (_dust, _soot, _mud and the rest; the Mech and the droids left out) for the Middle Sea Republic and the Insurrection, the Insurrection's with its other installed
+       ins_ and XCCPsgts models; proletarian, proletarian_healthy, proletarian_dirty, prole_fem, prole_bfem for the Proletarians. Any model in a player's faction's list is
+       his to wear; only one outside it is replaced. A name that is not installed is left out (the log says so once). Read live.
    arp_h9_claimant_job  (cvar, plugin default ""; configs\arp\arp.cfg ships "Chief of Protection")
        ARP_ClaimantRank: the job the claimant of a town the Proletarians hold is given as soon as he is in the game after his claim (or an administrator's hand-over naming
        him), once a claim, with the letters of arp_h9_claimant_right added to his job right. When the Proletarians lose the town (another side's claim, a hand-over) or it

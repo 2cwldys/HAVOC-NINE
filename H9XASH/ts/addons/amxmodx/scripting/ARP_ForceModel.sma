@@ -7,8 +7,9 @@
 // replace it.
 //
 // THE LISTS: arp_h9_models_msr, arp_h9_models_ins and arp_h9_models_pro, model names (the folders of models\player) split by ";". The Middle Sea Republic's and the
-// Insurrection's defaults are the side models of the match modes' classes (ts_matchmode.cfg tsm_class1 to 8, the Mech and the droids left out); the Proletarians' are the
-// proletarian models the roaming citizens wear. A name that is not installed is left out of a list (the log says so once).
+// Insurrection's defaults are every side model of the match modes' classes (ts_matchmode.cfg tsm_class1 to 8, each with all its variants, the Mech and the droids left
+// out), the Insurrection's with its other installed ins_ and XCCPsgts models; the Proletarians' are the proletarian models the roaming citizens wear. A name that is not
+// installed is left out of a list (the log says so once). Any model of his faction's list is the player's to wear: only a model outside it is replaced.
 //
 // THE RULE, while arp_h9_forcemodel is 1 and Apollo RP's team play runs (arp_teamplay_on): a player's faction is his team field (pev team, written by ARP_TS from his job).
 // A model in his faction's list is kept, whatever he picks. Any other is replaced by his own model when that one is in the list, else by one of the list picked at random,
@@ -21,7 +22,7 @@
 
 #define FMOD_TASK 73611
 #define FMOD_LIST 1024
-#define FMOD_MODELS 48
+#define FMOD_MODELS 64
 #define FMOD_NAME 32
 
 new p_Force
@@ -39,8 +40,8 @@ new g_Count[ARP_H9_TEAMS + 1]
 public plugin_init()
 {
 	p_Force = register_cvar("arp_h9_forcemodel","0")
-	p_List[ARP_H9_TEAM_MSR] = register_cvar("arp_h9_models_msr","RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_pack;repuheavy_fem_pack;repuheavy_blooded;repuheavy_soot_blood;repuheavy_recon;RepuHeavyGld;RepuHeavyM;RepuHeavyW;HeavyTengu;repughillie")
-	p_List[ARP_H9_TEAM_INSURRECTION] = register_cvar("arp_h9_models_ins","XCCPRurik;XCCPRurik_battle-worn;XCCPRurik_scuffed;XCCPRurik_wrecked;XCCPsgts;XCCPsgts_helmet_off;XCCPsgg;XCCPSoldier-wartorn;XCCPmutant;ins_proletarian;ins_prole_helm;ins_prole_fem;ins_prole_bfem;ins_medic;ins_medic_belt;ins_medic_fem;ins_medic_bfem")
+	p_List[ARP_H9_TEAM_MSR] = register_cvar("arp_h9_models_msr","repuheavy_pack;repuheavy_fem_pack;repuheavy_soot_blood;repuheavy_blooded;RepuHeavyGld;RepuHeavyGld_dust;RepuHeavyGld_soot;RepuHeavyGld_mud;RepuHeavyGld_blooded;RepuHeavyGld_stripped;RepuHeavyGld_sootbld;RepuHeavyGld_smashed;repughillie;repughillie_dust;repughillie_soot;repughillie_mud;repughillie_blooded;repughillie_stripped;repughillie_soot_blood;repughillie_smashed;HeavyTengu;RepuHeavyW;RepuHeavyW_dust;RepuHeavyW_soot;RepuHeavyW_mud;RepuHeavyW_blooded;RepuHeavyW_stripped;RepuHeavyW_soot_blood;RepuHeavyW_smashed;RepuHeavyM;RepuHeavyM_dust;RepuHeavyM_soot;RepuHeavyM_mud;RepuHeavyM_blooded;RepuHeavyM_stripped;RepuHeavyM_soot_blood;RepuHeavyM_smashed;RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_recon")
+	p_List[ARP_H9_TEAM_INSURRECTION] = register_cvar("arp_h9_models_ins","XCCPSoldier-wartorn;XCCPmutant;XCCPsgts_helmet_off;ins_proletarian;ins_prole_helm;XCCPsgts;XCCPsgg;ins_medic_belt;ins_medic_fem;XCCPRurik;XCCPRurik_battle-worn;XCCPRurik_scuffed;XCCPRurik_wrecked;ins_prole_fem;ins_prole_bfem;ins_medic;ins_medic_bfem;XCCPsgts_arctic;XCCPsgts_desert;XCCPsgts_mask_only;XCCPsgts_woodland;XCCPsgts_wrecked")
 	p_List[ARP_H9_TEAM_PROLETARIAN] = register_cvar("arp_h9_models_pro","proletarian;proletarian_healthy;proletarian_dirty;prole_fem;prole_bfem")
 
 	register_forward(FM_ClientUserInfoChanged,"fmod_UserInfo",1)

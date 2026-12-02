@@ -94,7 +94,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "7def8c2e6986a6669edbd33f692d6768c85d427d017e411ae945a515ab383570",
+      "sha256": "fcb903fa46b7233887c3e1272fd6b8dba5628ce443ace68dfa927f4ca74786a8",
       "note": "build 1.70"
     },
     {
@@ -298,7 +298,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "6a226c0867f953b3675aa1b9b9500041e1c0b16627c769937274d6e1514a97f5",
+      "sha256": "0b2fdabfc664488ff43866e625f37d3b9ccd38d27848eafa028496b425474039",
       "note": "build 1.70"
     },
     {
