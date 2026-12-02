@@ -1,6 +1,28 @@
 --- a/apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma
 +++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma
-@@ -644,6 +644,8 @@
+@@ -609,8 +609,10 @@
+ // jointeam and changeteam (the command that opens TS's team panel) are refused for as long as the teams run.
+ //
+ // A move to another team costs the player a respawn, TS's own rule for a team change: it takes him out of play for respawntime (5 seconds in server.cfg) and he presses
+-// fire to come back, with the hands TS gives at a spawn. A join costs nothing, since a joining player is out of play already: TS gives him the team with the fewest players
+-// and this plugin moves him to the team of his job as soon as his character is loaded.
++// fire to come back, with the hands TS gives at a spawn. With arp_h9_team_inplay 1 a living player is moved in play instead: the game library's mp_teamchange_spectate
++// (H9's reTS mp.dll) is set to 0 for that one jointeam and put back at once, so he keeps his life, his place and his weapons, and only his team changes. A game library
++// without that cvar keeps TS's rule. A join costs nothing, since a joining player is out of play already: TS gives him the team with the fewest players and this plugin
++// moves him to the team of his job as soon as his character is loaded.
+ //
+ // mp_defaultteam stays 0, TS's own value. With any other value TS puts every player back on the first team at every spawn (CBasePlayer::Spawn asks SetDefaultPlayerTeam, which
+ // then answers team_names[0]), so no team but the first would hold; with 0 it keeps the team that the last jointeam wrote into his userinfo.
+@@ -627,6 +629,8 @@
+ 
+ new p_Teamplay			// arp_teamplay (ARP_Core)
+ new p_TeamplayOn		// arp_teamplay_on: set here, read by ARP_Core and tsrp_roambots
++new p_TeamInPlay		// arp_h9_team_inplay: a living player's move keeps him in play
++new p_TeamSpectate		// the game library's mp_teamchange_spectate, 0 when it has none
+ new g_TeamFwd			// ARP_H9_TeamChanged
+ new g_TeamTs[MAX_PLAYERS + 1]	// the team TS reports for each player (TeamInfo): ARP_H9_TEAM_*, 0 until it has
+ new g_TeamPut[MAX_PLAYERS + 1]	// the team ARP last put him on, what ARP_H9_TeamChanged was last told: 0 until it has
+@@ -644,6 +648,8 @@
  new Float:g_TeamFirst		// when the first player was found in the game
  new g_TeamCorrected		// the settings TeamEnsure has had to put back, one bit each, logged once
  new bool:g_TeamWrote		// a team field of an entity was written, so the switch's going off has something to take back
@@ -9,7 +31,17 @@
  new const g_TeamSettings[4][] = {"mp_friendlyfire","mp_defaultteam","mp_teammodels_force","mp_teamlist"}
  
  TeamInit()
-@@ -692,18 +694,25 @@
+@@ -655,6 +661,9 @@
+ 
+ 	g_TeamFwd = CreateMultiForward("ARP_H9_TeamChanged",ET_IGNORE,FP_CELL,FP_CELL,FP_CELL)
+ 
++	p_TeamInPlay = register_cvar("arp_h9_team_inplay","0")
++	p_TeamSpectate = get_cvar_pointer("mp_teamchange_spectate")
++
+ 	// TS tells every client the team of every player with this message, whenever one changes (InitHUD, ChangePlayerTeam): the one reading of a player's team that is
+ 	// right on every platform
+ 	new Msg = get_user_msgid("TeamInfo")
+@@ -692,18 +701,25 @@
  }
  
  // arp_teamplay asked for in the server's files (arp.cfg and the map's mapconfig, which the server runs only after this): the settings TS reads as it goes are written now,
@@ -38,7 +70,7 @@
  bool:TeamLive()
  	return TeamAsked() && p_TeamplayOn && get_pcvar_num(p_TeamplayOn) != 0
  
-@@ -886,7 +895,7 @@
+@@ -886,7 +902,7 @@
  
  public TeamTick()
  {
@@ -47,7 +79,7 @@
  	{
  		// the switch is off: ARP touches no team, and takes back what it wrote to the entities
  		if(g_TeamWrote)
-@@ -905,6 +914,14 @@
+@@ -905,6 +921,14 @@
  		return
  	}
  
@@ -62,7 +94,7 @@
  	if(!g_TeamMsgNames || !g_TeamMsgSay)
  		TeamHook()
  
-@@ -924,6 +941,26 @@
+@@ -924,6 +948,26 @@
  		TeamPlace(Players[Count])
  }
  
@@ -89,7 +121,7 @@
  // Whether TS runs ARP's teams, from what it has told: a TeamNames message with ARP's list says it does; one with another list (the match mode's) says it runs a list that is
  // not ARP's, and none at all, a while after the first player is in the game, says it runs no team rules
  TeamJudge()
-@@ -958,7 +995,7 @@
+@@ -958,7 +1002,7 @@
  	if(get_gametime() - g_TeamFirst > TEAM_JUDGE_SECS)
  	{
  		g_TeamVerdict = -1
@@ -98,7 +130,52 @@
  	}
  }
  
-@@ -1049,6 +1086,9 @@
+@@ -980,7 +1024,7 @@
+ 			return
+ 
+ 		g_TeamTryAt[id] = get_gametime() + TEAM_RETRY_SECS
+-		TeamMove(id,Want)
++		new bool:InPlay = TeamMove(id,Want,Alive != 0)
+ 
+ 		// the command runs in the game at once, and TS's TeamInfo comes back before it returns
+ 		if(g_TeamTs[id] != Want)
+@@ -991,7 +1035,7 @@
+ 			return
+ 		}
+ 
+-		Cost = Alive
++		Cost = Alive && !InPlay
+ 	}
+ 
+ 	g_TeamTries[id] = 0
+@@ -1011,12 +1055,24 @@
+ 	}
+ }
+ 
+-// jointeam, run for the player in the game as he would run it: TS's TeamInfo comes with it
+-TeamMove(id,Team)
++// jointeam, run for the player in the game as he would run it: TS's TeamInfo comes with it. A living player is moved in play while arp_h9_team_inplay is 1 and the game
++// library has mp_teamchange_spectate: 0 for this one command, then its value again. True when he was moved in play.
++bool:TeamMove(id,Team,bool:Alive = false)
+ {
+ 	new Index[4]
+ 	num_to_str(Team,Index,3)
++
++	if(!Alive || !p_TeamSpectate || !get_pcvar_num(p_TeamInPlay))
++	{
++		engclient_cmd(id,"jointeam",Index)
++		return false
++	}
++
++	new Was = get_pcvar_num(p_TeamSpectate)
++	set_pcvar_num(p_TeamSpectate,0)
+ 	engclient_cmd(id,"jointeam",Index)
++	set_pcvar_num(p_TeamSpectate,Was)
++	return true
+ }
+ 
+ // A player is told his team when ARP has put him on it, the first time after he joins and whenever it changes (TS's own line at a join names the team it gave him by the count of
+@@ -1049,6 +1105,9 @@
  	get_cvar_string("mp_teamlist",List,127)
  	console_print(id,"[ARP] TS: mp_teamplay %d, mp_friendlyfire %d, mp_defaultteam %d, mp_teammodels_force %d, mp_teamlist ^"%s^".",get_cvar_num("mp_teamplay"),get_cvar_num("mp_friendlyfire"),get_cvar_num("mp_defaultteam"),get_cvar_num("mp_teammodels_force"),List)
  

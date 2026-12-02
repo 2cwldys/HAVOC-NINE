@@ -18,10 +18,12 @@
 // arp_h9_siege_alarm 0), each player who heard it gets one stopsound, and nobody else does. A player who comes in during a siege hears it from the next beat.
 //
 // THE BANNER: arp_h9_siege_alarm_msg with a row at each "|" and, in place of a row holding {town}, one row for each town in siege (siege.ini's order) with the town's name in capitals
-// in place of {town}. It pops at the first beat and then on the first beat after arp_h9_siege_alarm_every seconds (0: every beat), to every human: an H9 game gets it in the notice slot
-// "siege.alarm", one banner box, the rows of the message in arp_h9_siege_alarm_rgb and the {town} rows in arp_h9_siege_alarm_town_rgb (a game that does not read the colours of the
-// rows draws them all in the first), held 5.0 s and faded over 1.5 s (with every 0: the beat plus 0.4 s, faded over 1.0 s); any other game a centre print of the same rows. Every "%"
-// is taken out of the text first. An empty message shows no banner, and the siren runs on. A banner is not called back when the siege ends: it fades by itself.
+// in place of {town}; a town whose siege has a time limit (arp_h9_siege_start with minutes) has its time left after its name, " - m:ss". An H9 game that draws a status (protocol 2
+// or later) gets it as the status "siege.alarm": one banner box under the top band that STAYS for as long as a town is in siege, the rows of the message in arp_h9_siege_alarm_rgb and
+// the {town} rows in arp_h9_siege_alarm_town_rgb, sent again whenever its text changes (the time left, once a second) and to a player who comes in during a siege, and cleared when the
+// last town leaves siege. Any other game gets it as before: it pops at the first beat and then on the first beat after arp_h9_siege_alarm_every seconds (0: every beat), an older H9
+// game in the notice slot "siege.alarm" held 5.0 s and faded over 1.5 s (with every 0: the beat plus 0.4 s, faded over 1.0 s), any other game a centre print of the same rows. Every
+// "%" is taken out of the text first. An empty message shows no banner, and the siren runs on.
 //
 // THE CITIZENS: while arp_h9_siege_bots is not 0, a town is in siege, Apollo RP's team play runs (arp_teamplay_on) and tsrp_roambots has citizens out (tsrp_roambots_active), the
 // citizens are raised as insurgents with tsrp_roambots' server command tsrp_roambots_insurgency_set 1 siege, and put down with ... 0 siege when that stops. Only an insurgency the
@@ -60,6 +62,7 @@ new bool:g_AlarmOn
 new bool:g_PopDue                               // the next beat pops the banner
 new Float:g_PopAt                               // when it last popped
 new g_Heard[MAX_PLAYERS + 1]                    // the player has been sent the siren since the alarm started
+new g_StatusSent[MAX_PLAYERS + 1][192]          // the banner's text as the player's status was last sent, empty when he has none
 
 new bool:g_BotsMine                             // the siege raised the citizens
 new bool:g_BotsHold                             // an admin put them down during this siege: not raised again until the next
@@ -176,13 +179,19 @@ public plugin_end()
 public client_putinserver(id)
 {
 	if(id >= 1 && id <= MAX_PLAYERS)
+	{
 		g_Heard[id] = 0
+		g_StatusSent[id][0] = 0
+	}
 }
 
 public client_disconnected(id)
 {
 	if(id >= 1 && id <= MAX_PLAYERS)
+	{
 		g_Heard[id] = 0
+		g_StatusSent[id][0] = 0
+	}
 }
 
 public ARP_H9_SiegeChanged(const town[],on,const why[])
@@ -197,6 +206,9 @@ public alarm_Tick()
 {
 	alarm_sync()
 	bots_sync()
+
+	if(g_AlarmOn)
+		alarm_status()
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the alarm
@@ -292,6 +304,7 @@ alarm_start()
 		set_task(SA_TEXT_BEAT,"alarm_Beat",SA_TASK_BEAT,_,_,"b")
 
 	alarm_draw()
+	alarm_status()
 
 	new names[192]
 	ARP_H9_SiegeNames(names,charsmax(names))
@@ -308,6 +321,7 @@ alarm_stop()
 
 	remove_task(SA_TASK_BEAT)
 	g_AlarmOn = false
+	alarm_status_clear()
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
@@ -357,6 +371,29 @@ alarm_towns(names[][SA_NAME],most)
 
 		if(ARP_H9_TownName(key,names[n],SA_NAME - 1))
 			n++
+	}
+
+	return n
+}
+
+// the same towns with their time left: " - m:ss" after a name whose siege has a time limit (the banner's rows)
+alarm_towns_timed(names[][SA_NAME],most)
+{
+	new n,key[16],left,count = ARP_H9_TownCount()
+
+	for(new i;i < count && n < most;i++)
+	{
+		if(!ARP_H9_TownKey(i,key,charsmax(key)) || !ARP_H9_SiegeOn(key))
+			continue
+
+		if(!ARP_H9_TownName(key,names[n],SA_NAME - 1))
+			continue
+
+		left = ARP_H9_SiegeLeft(key)
+		if(left > 0)
+			format(names[n],SA_NAME - 1,"%s - %d:%02d",names[n],left / 60,left % 60)
+
+		n++
 	}
 
 	return n
@@ -422,7 +459,7 @@ alarm_no_percent(s[])
 // message r g b, the {town} rows tr tg tb. Returns the number of rows (SA_ROWS at most).
 alarm_text(const msg[],text[],len,rgb[][3],r,g,b,tr,tg,tb)
 {
-	new towns[SA_ROWS][SA_NAME],n = alarm_towns(towns,SA_ROWS),src[192],row[192],line[192],rows,at,i
+	new towns[SA_ROWS][SA_NAME],n = alarm_towns_timed(towns,SA_ROWS),src[192],row[192],line[192],rows,at,i
 
 	for(new t;t < n;t++)
 	{
@@ -519,10 +556,63 @@ alarm_draw()
 		if(!is_user_connected(id) || is_user_bot(id))
 			continue
 
+		// a game that draws a status keeps the banner there (alarm_status)
+		if(h9vgui_protocol(id) >= H9VGUI_STATUS_PROTOCOL)
+			continue
+
 		if(h9vgui_supported(id))
 			h9vgui_notice_lines(id,"siege.alarm",H9V_NOTICE_BANNER,text,hold,fade,r,g,b,rgb,rows)
 		else
 			client_print(id,print_center,"%s",text)
+	}
+}
+
+// the banner as a status, to every game that draws one, when its text is not what that game was last sent
+alarm_status()
+{
+	new msg[192]
+	get_pcvar_string(p_Msg,msg,charsmax(msg))
+
+	new text[192],rgb[SA_ROWS][3],rows,r,g,b,tr,tg,tb
+
+	if(msg[0])
+	{
+		alarm_rgb(p_Rgb,r,g,b)
+		alarm_rgb(p_TownRgb,tr,tg,tb)
+		rows = alarm_text(msg,text,charsmax(text),rgb,r,g,b,tr,tg,tb)
+	}
+
+	if(!rows)
+	{
+		alarm_status_clear()
+		return
+	}
+
+	for(new id = 1;id <= g_Max;id++)
+	{
+		if(!is_user_connected(id) || is_user_bot(id) || h9vgui_protocol(id) < H9VGUI_STATUS_PROTOCOL)
+			continue
+
+		if(equal(text,g_StatusSent[id]))
+			continue
+
+		if(h9vgui_status_lines(id,"siege.alarm",H9V_NOTICE_BANNER,text,r,g,b,rgb,rows))
+			copy(g_StatusSent[id],charsmax(g_StatusSent[]),text)
+	}
+}
+
+// the banner's status taken off every game that has it
+alarm_status_clear()
+{
+	for(new id = 1;id <= g_Max;id++)
+	{
+		if(!g_StatusSent[id][0])
+			continue
+
+		g_StatusSent[id][0] = 0
+
+		if(is_user_connected(id))
+			h9vgui_status(id,"siege.alarm","",0,0,0)
 	}
 }
 

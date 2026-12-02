@@ -358,12 +358,13 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     ATM Terminal                     atm      Invisible                    -1953 800 -3348   0        before the ATM machine on the west wall (invisible; the machine is solid through propclip.ini)
 
     Recruiting offices (type recruiter, switch arp_h9_recruit; the Middle Sea Republic offers Cadet, the Insurrection Recruit; none for the Proletarians)
-    MSR Recruiting Officer           recruit  RepuTengu                    -1696 200 -3324   90       Alexandria, public side of the detention facility's north gate
-    MSR Recruiting Officer           recruit  RepuTengu                    -2434 -1110 -920  270      Paradise City, outside the gate of the Ministry of Defense Facility
-    MSR Recruiting Officer           recruit  RepuTengu                    -170 580 1052     270      Xenon City, lobby platform before the Civil Protection gate
-    Insurrection Recruiter           recruit  ins_prole_helm               -1260 1850 -2724  90       Alexandria, in the street by the Golgotha hideout door
-    Insurrection Recruiter           recruit  ins_prole_helm               -100 1567 -270    180      Paradise City, the plaza by the Org Headquarters door
-    Insurrection Recruiter           recruit  ins_prole_helm               560 -1397 590     180      Xenon City, below the concourse by the gang hideout door
+    MSR Recruiting Officer           recruit  RepuTengu                    -1560 30 -3324    180      Alexandria, Detention Facility hall behind the north gate (al_armorygate), east side
+    MSR Recruiting Officer           recruit  RepuTengu                    -1990 -500 -920   180      Paradise City, Ministry of Defense Facility office, behind pc_mdfacgate and pc_msrmdoffice1
+    MSR Recruiting Officer           recruit  RepuTengu                    220 760 1052      180      Xenon City, Civil Protection post front hall behind the CP gate, east end
+    Insurrection Recruiter           recruit  ins_prole_helm               -1336 1852 -2724  0        Alexandria, Golgotha Hideout first room behind al_golgohideout, west end
+    Insurrection Recruiter           recruit  ins_prole_helm               160 1596 -270     180      Paradise City, Org Headquarters ground floor lobby behind pc_orghqroma1
+    Insurrection Recruiter           recruit  ins_prole_helm               -1625 360 607     0        Xenon City underground, Underground Hideout behind xe_ug_hideout, west wall
+    Insurrection Recruiter           recruit  ins_prole_helm               -1900 630 -1063   270      Paradise City vents, duct room under the manhole beneath the west atrium's north walkway
 
     The places, read from the map (the work folder's BUILDINGS.txt has the evidence for each, its shots the pictures): Pawn Prawn is a noodle bar (a counter with five stools and plates
     before it, a back door named pc_noodles1, "restuarlasar" in the entity names); the BANK kiosk is the map's own bank sign over a terminal; Snack Archive, Amoeba Music, Gear Guys,

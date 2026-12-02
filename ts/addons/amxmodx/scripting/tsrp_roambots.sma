@@ -238,10 +238,12 @@
 #define RB_PACE_DEFAULT "1.0"
 #define RB_PACE_LEAST 0.1
 
-// A new bot is taken on as a citizen one at a time, tsrp_roambots_join_pace seconds apart: its face and name when its turn comes, its
-// team a step after that (still before its first spawn: TS holds a joining bot back for its respawn time). Each is a userinfo change
-// every client is told of, and a bot's connection is one too, so a bot's changes, and two bots', never land in the same frame. 0 takes
-// a new bot on at once, face, name and team together, as before this cvar.
+// The citizens' changes that every client is told of -- a new bot's name, its face (the model key) and its team (a jointeam, which
+// respawns it) -- go one at a time, tsrp_roambots_join_pace seconds apart, for all the bots together (task_join): a new bot's name when its
+// turn comes, its face a step later, its team a step after that (still before its first spawn: TS holds a joining bot back for its
+// respawn time), and the next bot's after it, as ts_matchmode's bot flow places its bots. A bot's connection is one too, and the
+// insurgency's moves (tsrp_roambots_pace) wait a beat when a change of this plugin has taken the frame, so no two land in one frame.
+// 0 takes a new bot on at once, face, name and team together, and writes every face and team at the once-a-second tick.
 #define RB_JOIN_PACE_DEFAULT "0.5"
 
 // A player's +use reaches a citizen this far from his eyes; the citizen faces him for RB_HEED_TIME.
@@ -341,6 +343,17 @@ new g_cv_defend, g_cv_talk, g_cv_talk_range, g_cv_insurgency, g_cv_ins_models, g
 	g_cv_ins_drop, g_cv_pace, g_cv_join_pace;
 // A bot waiting its turn to be taken on as a citizen (tsrp_roambots_join_pace, task_join).
 new bool:g_join_wait[RB_SLOTS];
+// The game time of the last name, face or team change this plugin made: one a frame (change_taken).
+new Float:g_change_at = -1.0;
+// Apollo RP's forced models (model_now): arp_h9_forcemodel and its three lists, each list as last parsed.
+#define RB_FORCE_TEAMS 3
+#define RB_FORCE_MODELS 48
+#define RB_FORCE_LEN 1024
+new g_cv_force;
+new g_cv_force_list[RB_FORCE_TEAMS + 1];
+new g_force_from[RB_FORCE_TEAMS + 1][RB_FORCE_LEN];
+new g_force_models[RB_FORCE_TEAMS + 1][RB_FORCE_MODELS][RB_NAME_LEN];
+new g_force_count[RB_FORCE_TEAMS + 1];
 
 // Hostility (HOSTILITY ENDS WITH THE LIFE, above): when a player last hurt a citizen in this life of
 // both (0.0: he has not), a citizen's health at its last frame (0.0: not alive), what is known of
@@ -913,15 +926,40 @@ join_later(id)
 		return;
 	}
 	g_join_wait[id] = true;
-	if (!task_exists(RB_TASK_JOIN))
+	flow_start();
+}
+
+/// The flow of changes (task_join) armed, when it is not running and tsrp_roambots_join_pace is above 0.
+flow_start()
+{
+	new Float:step = join_step();
+	if (step > 0.0 && !task_exists(RB_TASK_JOIN))
 	{
 		set_task(step, "task_join", RB_TASK_JOIN, "", 0, "b");
 	}
 }
 
-/// One waiting bot taken on as a citizen a step; the task ends when no bot waits. A bot that left, or citizens that stopped, waits no more.
+/// Whether a name, face or team change of this plugin has been made in this frame already.
+bool:change_taken()
+{
+	return g_change_at == get_gametime();
+}
+
+/// A name, face or team change made now: the frame is taken.
+change_made()
+{
+	g_change_at = get_gametime();
+}
+
+/// One change a step, for every bot together: a waiting bot taken on (its name), else a citizen's face, else a citizen's team. The task ends
+/// when none is due; the once-a-second tick arms it again when one is (look_after). A bot that left, or citizens that stopped, waits no more.
 public task_join()
 {
+	if (change_taken())
+	{
+		// the insurgency's pace took this frame: the next step
+		return;
+	}
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
 		if (!g_join_wait[id])
@@ -933,6 +971,24 @@ public task_join()
 		{
 			adopt(id);
 			return;
+		}
+	}
+	if (g_active)
+	{
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			if (g_citizen[id] && is_user_connected(id) && model_due(id))
+			{
+				write_model(id);
+				return;
+			}
+		}
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			if (g_citizen[id] && is_user_connected(id) && team_upkeep(id, true))
+			{
+				return;
+			}
 		}
 	}
 	remove_task(RB_TASK_JOIN);
@@ -1133,20 +1189,132 @@ pick_model(id, bool:same_gender, bool:store = true)
  */
 write_model(id)
 {
-	if (!g_model_pick[id][0])
+	if (!model_due(id))
 	{
 		return;
+	}
+	new now[RB_NAME_LEN];
+	model_now(id, now, charsmax(now));
+	new buf = engfunc(EngFunc_GetInfoKeyBuffer, id);
+	engfunc(EngFunc_SetClientKeyValue, id, buf, "model", now);
+	change_made();
+	g_n_model_writes++;
+}
+
+/// Whether a bot's model key differs from the model it should wear now (model_now).
+bool:model_due(id)
+{
+	new now[RB_NAME_LEN];
+	if (!model_now(id, now, charsmax(now)))
+	{
+		return false;
 	}
 	new buf = engfunc(EngFunc_GetInfoKeyBuffer, id);
 	new live[RB_NAME_LEN];
 	live[0] = 0;
 	engfunc(EngFunc_InfoKeyValue, buf, "model", live, charsmax(live));
-	if (equali(live, g_model_pick[id]))
+	return !equali(live, now);
+}
+
+/*
+ * The model a citizen wears now: its own pick, or, while Apollo RP forces the factions' models (arp_h9_forcemodel, ARP_ForceModel) and team play runs, one of the
+ * list of the team it is on: a bot of the Middle Sea Republic or of the Insurrection one of that list, the same one each time for a slot (a woman's face takes a model
+ * whose name holds "fem" and a man's one without, when the list has such), a Proletarian its own pick when the list holds it, else one of the list. It is back on its own
+ * pick as soon as the force ends or it is a citizen again. Returns the length written, 0 for none.
+ */
+model_now(id, out[], len)
+{
+	out[0] = 0;
+	if (!g_model_pick[id][0])
 	{
-		return;
+		return 0;
 	}
-	engfunc(EngFunc_SetClientKeyValue, id, buf, "model", g_model_pick[id]);
-	g_n_model_writes++;
+	copy(out, len, g_model_pick[id]);
+	if (!teams_on())
+	{
+		return strlen(out);
+	}
+	if (!g_cv_force)
+	{
+		g_cv_force = get_cvar_pointer("arp_h9_forcemodel");
+	}
+	if (!g_cv_force || get_pcvar_num(g_cv_force) <= 0)
+	{
+		return strlen(out);
+	}
+	new team = rb_team_of(id);
+	new n = force_list(team);
+	if (n <= 0)
+	{
+		return strlen(out);
+	}
+	if (team == RB_TEAM_PROLETARIAN)
+	{
+		for (new i = 0; i < n; i++)
+		{
+			if (equali(g_force_models[team][i], g_model_pick[id]))
+			{
+				return strlen(out);
+			}
+		}
+	}
+	// the list's models that fit the face, or all of them when none does
+	new fits[RB_FORCE_MODELS], f = 0;
+	for (new i = 0; i < n; i++)
+	{
+		new fem = containi(g_force_models[team][i], "fem") != -1;
+		if ((g_gender[id] == RB_FEMALE && fem) || (g_gender[id] == RB_MALE && !fem) || g_gender[id] == RB_NEUTRAL)
+		{
+			fits[f++] = i;
+		}
+	}
+	new at = f > 0 ? fits[(id * 7 + team) % f] : (id * 7 + team) % n;
+	copy(out, len, g_force_models[team][at]);
+	return strlen(out);
+}
+
+/// A team's list of forced models (arp_h9_models_msr, _ins, _pro: ARP_ForceModel's), parsed again only when its cvar changed; the number of installed models in it.
+force_list(team)
+{
+	if (team < 1 || team > RB_FORCE_TEAMS)
+	{
+		return 0;
+	}
+	if (!g_cv_force_list[team])
+	{
+		g_cv_force_list[team] = get_cvar_pointer(team == RB_TEAM_MSR ? "arp_h9_models_msr" : (team == RB_TEAM_INSURRECTION ? "arp_h9_models_ins" : "arp_h9_models_pro"));
+		if (!g_cv_force_list[team])
+		{
+			return 0;
+		}
+	}
+	new now[RB_FORCE_LEN];
+	get_pcvar_string(g_cv_force_list[team], now, charsmax(now));
+	if (equal(now, g_force_from[team]))
+	{
+		return g_force_count[team];
+	}
+	copy(g_force_from[team], charsmax(g_force_from[]), now);
+	g_force_count[team] = 0;
+	new piece[RB_NAME_LEN], rest[RB_FORCE_LEN], carry[RB_FORCE_LEN], path[96];
+	copy(rest, charsmax(rest), now);
+	while (rest[0] && g_force_count[team] < RB_FORCE_MODELS)
+	{
+		strtok(rest, piece, charsmax(piece), carry, charsmax(carry), ';', 1);
+		copy(rest, charsmax(rest), carry);
+		trim(piece);
+		if (!piece[0])
+		{
+			continue;
+		}
+		formatex(path, charsmax(path), "models/player/%s/%s.mdl", piece, piece);
+		if (!file_exists(path))
+		{
+			continue;
+		}
+		copy(g_force_models[team][g_force_count[team]++], RB_NAME_LEN - 1, piece);
+	}
+	return g_force_count[team];
 }
 
 /*
@@ -1185,6 +1353,7 @@ give_name(id)
 			g_name_used[g][i] = true;
 			new buf = engfunc(EngFunc_GetInfoKeyBuffer, id);
 			engfunc(EngFunc_SetClientKeyValue, id, buf, "name", g_names[g][i]);
+			change_made();
 			return;
 		}
 	}
@@ -1329,8 +1498,19 @@ look_after()
 		{
 			continue;
 		}
-		write_model(id);
-		team_upkeep(id);
+		if (join_step() > 0.0)
+		{
+			// the flow writes faces and moves teams, one a step: only the team field here (no client is told of it)
+			if (model_due(id) || team_upkeep(id, false))
+			{
+				flow_start();
+			}
+		}
+		else
+		{
+			write_model(id);
+			team_upkeep(id, true);
+		}
 
 		if (!unarmed || !is_user_alive(id) || g_insurgent[id])
 		{
@@ -2136,6 +2316,11 @@ pace_insurgency()
  */
 public task_pace()
 {
+	if (change_taken())
+	{
+		// the flow of new bots took this frame: the next beat
+		return;
+	}
 	new bool:rise = insurgency();
 	for (new id = 1; g_active && id <= g_maxplayers; id++)
 	{
@@ -2321,12 +2506,12 @@ team_field(id)
 	return want;
 }
 
-/// A bot's team, once a second: its team field kept on the team of its faction and its team in TS moved to that team. A bot that has just
+/// A bot's team: its team field kept on the team of its faction and, with move, its team in TS moved to that team. A bot that has just
 /// joined is out of play (TS holds it in spectate until its respawn time is up) on whatever team TS gave it by the count of players, and is
 /// moved at no cost. A living citizen that is on the team of the citizens or of the insurgents is moved by the insurgency's pace (rise_up,
 /// stand_down); a living bot on any other team spawned before it was seen, and is moved now at the cost of its respawn. With team play
-/// off, a team field this plugin wrote is taken back.
-team_upkeep(id)
+/// off, a team field this plugin wrote is taken back. True when a move is due now (and, with move, was asked).
+bool:team_upkeep(id, bool:move)
 {
 	if (!teams_on())
 	{
@@ -2335,26 +2520,34 @@ team_upkeep(id)
 			set_pev(id, pev_team, 0);
 			g_team_wrote[id] = false;
 		}
-		return;
+		return false;
 	}
 	new want = team_field(id);
 	if (!want || !g_ts_team[id] || g_ts_team[id] == want)
 	{
-		return;
+		return false;
 	}
 	if (is_user_alive(id))
 	{
 		if (is_citizen(id) && (g_ts_team[id] == RB_TEAM_INSURRECTION || g_ts_team[id] == RB_TEAM_PROLETARIAN))
 		{
-			return;
+			return false;
 		}
 	}
 	else if (pev(id, pev_iuser1) == 0)
 	{
 		// a body TS still holds
-		return;
+		return false;
 	}
-	move_bot(id, want);
+	if (!move_due(id))
+	{
+		return false;
+	}
+	if (move)
+	{
+		move_bot(id, want);
+	}
+	return true;
 }
 
 /// Every citizen's team field set at once (.insurgency, .civilians): RCBot reads it at every look at a player, so no citizen is ever set on
@@ -2395,6 +2588,7 @@ bool:move_bot(id, team)
 	new idx[4];
 	num_to_str(team, idx, charsmax(idx));
 	engclient_cmd(id, "jointeam", idx);
+	change_made();
 	if (g_ts_team[id] != team)
 	{
 		g_n_team_failed++;

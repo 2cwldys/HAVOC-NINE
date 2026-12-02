@@ -1283,15 +1283,13 @@ Recruiter(id,Ent)
 		return
 	}
 
-	new JobName[33],Faction[40],Line[96]
+	// one short line: the menu panel cuts a line at about 30 characters
+	new JobName[33],Line[96]
 	ARP_GetJobName(Results[0],JobName,32)
-	RecruitFactionName(RecruitTeamOf(ARP_GetJobAccess(Results[0])),Faction,39)
 
 	new Menu = menu_create("ARP Recruiting","RecruiterMenuHandle")
-	format(Line,95,"Join %s as %s (%d credits a minute)",Faction,JobName,ARP_GetJobSalary(Results[0]))
+	format(Line,95,"Join as %s (%d/min)",JobName,ARP_GetJobSalary(Results[0]))
 	menu_additem(Menu,Line,"1")
-	format(Line,95,"Leave %s and become unemployed",Faction)
-	menu_additem(Menu,Line,"2")
 
 	arpvgui_menu_display(id,Menu,"arpnpc.recruit","ARP Recruiting","RecruiterMenuHandle")
 }
@@ -1330,45 +1328,22 @@ public RecruiterMenuHandle(id,Menu,Item)
 	get_user_name(id,Name,32)
 	get_user_authid(id,Authid,35)
 
-	if(Item == 0)
+	// an office only takes a Proletarian in: a member leaves his faction when he loses its job (arp_fire, an admin's arp_setjob)
+	if(MyJob == Job)
+		client_print(id,print_chat,"[ARP] You are %s of %s already.",JobName,Faction)
+	else if(MyTeam == NpcTeam)
+		client_print(id,print_chat,"[ARP] You serve %s already. Your superiors give you your rank.",Faction)
+	else if(MyTeam != 3)
 	{
-		if(MyJob == Job)
-			client_print(id,print_chat,"[ARP] You are %s of %s already.",JobName,Faction)
-		else if(MyTeam == NpcTeam)
-			client_print(id,print_chat,"[ARP] You serve %s already. Your superiors give you your rank.",Faction)
-		else if(MyTeam != 3)
-		{
-			RecruitFactionName(MyTeam,Other,39)
-			client_print(id,print_chat,"[ARP] You serve %s. Leave that service first, at its own recruiting office.",Other)
-		}
-		else
-		{
-			ARP_SetUserJobId(id,Job)
-			client_print(id,print_chat,"[ARP] You have joined %s as %s.",Faction,JobName)
-			ARP_Log("Recruit: ^"%s<%d><%s><>^" joins %s as %s",Name,get_user_userid(id),Authid,Faction,JobName)
-			g_RecruitAt[id] = Now + get_pcvar_float(p_RecruitWait)
-		}
+		RecruitFactionName(MyTeam,Other,39)
+		client_print(id,print_chat,"[ARP] You serve %s. Only a Proletarian may join here.",Other)
 	}
 	else
 	{
-		if(MyTeam == 3)
-			client_print(id,print_chat,"[ARP] You are not in any faction.")
-		else if(MyTeam != NpcTeam)
-			client_print(id,print_chat,"[ARP] You do not serve here.")
-		else
-		{
-			new Unemployed[1]
-			if(!ARP_FindJobId("Unemployed",Unemployed,1))
-			{
-				client_print(id,print_chat,"[ARP] There has been an internal error. Please inform the administrator of this problem.")
-				return
-			}
-
-			ARP_SetUserJobId(id,Unemployed[0])
-			client_print(id,print_chat,"[ARP] You have left %s and are now unemployed.",Faction)
-			ARP_Log("Recruit: ^"%s<%d><%s><>^" leaves %s",Name,get_user_userid(id),Authid,Faction)
-			g_RecruitAt[id] = Now + get_pcvar_float(p_RecruitWait)
-		}
+		ARP_SetUserJobId(id,Job)
+		client_print(id,print_chat,"[ARP] You have joined %s as %s.",Faction,JobName)
+		ARP_Log("Recruit: ^"%s<%d><%s><>^" joins %s as %s",Name,get_user_userid(id),Authid,Faction,JobName)
+		g_RecruitAt[id] = Now + get_pcvar_float(p_RecruitWait)
 	}
 }
 

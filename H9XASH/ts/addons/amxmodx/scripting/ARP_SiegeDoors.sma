@@ -27,7 +27,7 @@
 //
 // THE WORDS (what 2, 3 and 4), behind arp_h9_holder_names and only while a faction other than the Ministry holds the town: the heading of the properties of siege.ini's [names], the
 // "Affiliation:" word of every cop property and the "Restricted:" word (a door's, or the head's for a leadership room). The two Xenon clerks' names (the [names] npc rows) follow the holder and
-// are put back by the Ministry, by arp_h9_holder_names 0, by ARP_Error and at the end of the map. arp_h9_holder_hud adds "Held by: <name>" (and " (siege)") to the Location line's HUD.
+// are put back by the Ministry, by arp_h9_holder_names 0, by ARP_Error and at the end of the map. arp_h9_holder_hud adds "Held by: <name>" (and " (sieged)") to the Location line's HUD.
 //
 // THE CLOSE-UP PASS (arp_h9_siege_doors_close). A toggle door that someone opened during a siege stays open when it ends. When a siege ends, every OPEN door of that town that stands open at rest
 // is used once (force_use, the call the core makes for a use key), at once and again 3 s and 6 s later; a door still moving, or with a living player near it, is left to the next run. With
@@ -1396,7 +1396,7 @@ public sd_EventHud(const name[],const data[],len)
 			continue
 
 		if(g_FacName[g_Holder[t]][0])
-			ARP_AddHudItem(id,HUD_PRIM,0,"Held by: %s%s",g_FacName[g_Holder[t]],g_Siege[t] ? " (siege)" : "")
+			ARP_AddHudItem(id,HUD_PRIM,0,"Held by: %s%s",g_FacName[g_Holder[t]],g_Siege[t] ? " (sieged)" : "")
 
 		return
 	}

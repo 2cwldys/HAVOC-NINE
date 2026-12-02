@@ -18,6 +18,8 @@
 native ARP_H9_SiegeOn(const town[]);
 // how many towns are in siege now
 native ARP_H9_SiegeAny();
+// the seconds left of the town's timed siege (arp_h9_siege_start with minutes), rounded up; 0 when it is not in siege or its siege has no time limit
+native ARP_H9_SiegeLeft(const town[]);
 // writes the names of the towns in siege joined with " / " ("Alexandria / Xenon City") and returns how many towns that is
 native ARP_H9_SiegeNames(out[], len);
 // the number of towns of siege.ini; the key of town number index (0-based, siege.ini order); the display name of a town. The two writers return the length written, 0 for no such town

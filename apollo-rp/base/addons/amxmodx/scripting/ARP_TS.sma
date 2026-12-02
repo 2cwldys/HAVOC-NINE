@@ -609,8 +609,10 @@ public _Ammo(id,ItemId)
 // jointeam and changeteam (the command that opens TS's team panel) are refused for as long as the teams run.
 //
 // A move to another team costs the player a respawn, TS's own rule for a team change: it takes him out of play for respawntime (5 seconds in server.cfg) and he presses
-// fire to come back, with the hands TS gives at a spawn. A join costs nothing, since a joining player is out of play already: TS gives him the team with the fewest players
-// and this plugin moves him to the team of his job as soon as his character is loaded.
+// fire to come back, with the hands TS gives at a spawn. With arp_h9_team_inplay 1 a living player is moved in play instead: the game library's mp_teamchange_spectate
+// (H9's reTS mp.dll) is set to 0 for that one jointeam and put back at once, so he keeps his life, his place and his weapons, and only his team changes. A game library
+// without that cvar keeps TS's rule. A join costs nothing, since a joining player is out of play already: TS gives him the team with the fewest players and this plugin
+// moves him to the team of his job as soon as his character is loaded.
 //
 // mp_defaultteam stays 0, TS's own value. With any other value TS puts every player back on the first team at every spawn (CBasePlayer::Spawn asks SetDefaultPlayerTeam, which
 // then answers team_names[0]), so no team but the first would hold; with 0 it keeps the team that the last jointeam wrote into his userinfo.
@@ -627,6 +629,8 @@ public _Ammo(id,ItemId)
 
 new p_Teamplay			// arp_teamplay (ARP_Core)
 new p_TeamplayOn		// arp_teamplay_on: set here, read by ARP_Core and tsrp_roambots
+new p_TeamInPlay		// arp_h9_team_inplay: a living player's move keeps him in play
+new p_TeamSpectate		// the game library's mp_teamchange_spectate, 0 when it has none
 new g_TeamFwd			// ARP_H9_TeamChanged
 new g_TeamTs[MAX_PLAYERS + 1]	// the team TS reports for each player (TeamInfo): ARP_H9_TEAM_*, 0 until it has
 new g_TeamPut[MAX_PLAYERS + 1]	// the team ARP last put him on, what ARP_H9_TeamChanged was last told: 0 until it has
@@ -656,6 +660,9 @@ TeamInit()
 		return
 
 	g_TeamFwd = CreateMultiForward("ARP_H9_TeamChanged",ET_IGNORE,FP_CELL,FP_CELL,FP_CELL)
+
+	p_TeamInPlay = register_cvar("arp_h9_team_inplay","0")
+	p_TeamSpectate = get_cvar_pointer("mp_teamchange_spectate")
 
 	// TS tells every client the team of every player with this message, whenever one changes (InitHUD, ChangePlayerTeam): the one reading of a player's team that is
 	// right on every platform
@@ -1017,7 +1024,7 @@ TeamPlace(id)
 			return
 
 		g_TeamTryAt[id] = get_gametime() + TEAM_RETRY_SECS
-		TeamMove(id,Want)
+		new bool:InPlay = TeamMove(id,Want,Alive != 0)
 
 		// the command runs in the game at once, and TS's TeamInfo comes back before it returns
 		if(g_TeamTs[id] != Want)
@@ -1028,7 +1035,7 @@ TeamPlace(id)
 			return
 		}
 
-		Cost = Alive
+		Cost = Alive && !InPlay
 	}
 
 	g_TeamTries[id] = 0
@@ -1048,12 +1055,24 @@ TeamPlace(id)
 	}
 }
 
-// jointeam, run for the player in the game as he would run it: TS's TeamInfo comes with it
-TeamMove(id,Team)
+// jointeam, run for the player in the game as he would run it: TS's TeamInfo comes with it. A living player is moved in play while arp_h9_team_inplay is 1 and the game
+// library has mp_teamchange_spectate: 0 for this one command, then its value again. True when he was moved in play.
+bool:TeamMove(id,Team,bool:Alive = false)
 {
 	new Index[4]
 	num_to_str(Team,Index,3)
+
+	if(!Alive || !p_TeamSpectate || !get_pcvar_num(p_TeamInPlay))
+	{
+		engclient_cmd(id,"jointeam",Index)
+		return false
+	}
+
+	new Was = get_pcvar_num(p_TeamSpectate)
+	set_pcvar_num(p_TeamSpectate,0)
 	engclient_cmd(id,"jointeam",Index)
+	set_pcvar_num(p_TeamSpectate,Was)
+	return true
 }
 
 // A player is told his team when ARP has put him on it, the first time after he joins and whenever it changes (TS's own line at a join names the team it gave him by the count of

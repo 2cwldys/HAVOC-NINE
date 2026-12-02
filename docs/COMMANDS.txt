@@ -2059,7 +2059,7 @@
        medical letter (arp_medical_access) or g is the Middle Sea Republic's, a job with a letter of arp_h9_insurgent_access the Insurrection's, any other job, Unemployed and an admin with z alone the Proletarians'. TS gives every
        joiner the team with the fewest players (mp_defaultteam stays 0, TS's own: any other value puts a player back on the first team at every spawn, so no other team would hold) and ARP_TS moves him by his job
        once it is loaded and whenever it changes (arp_setjob, arp_employ accepted, arp_fire, a deleted job). A move costs what a team change always costs in TS: the player is out of play for its respawn time (5 seconds
-       in server.cfg) and presses fire to come back, with the hands TS gives at a spawn; a join costs nothing. A player cannot move himself: jointeam and changeteam are refused, and TS's own join line ("* assigned to team
+       in server.cfg) and presses fire to come back, with the hands TS gives at a spawn, unless arp_h9_team_inplay is 1 (below); a join costs nothing. A player cannot move himself: jointeam and changeteam are refused, and TS's own join line ("* assigned to team
        X", which names the team it gave him by the count) is left out. TS writes no player model
        (mp_teammodels_force 0): each keeps the one he chose. The citizens of tsrp_roambots are Proletarians, and Insurrection while an insurgency lasts. ARP_H9_TeamOf(id), ARP_H9_TeamName(team,name,len) and the forward
        ARP_H9_TeamChanged(id,oldteam,newteam) (include\ApolloRP_H9Teams.inc) give a plugin a player's team and tell it when ARP has placed him.
@@ -2069,6 +2069,12 @@
        mapconfigs\<map>.cfg (that map only; its line wins), and change the map. On a map that does not run team rules,
        on a game that is not The Specialists, or with mp_teamplay 0 in the map's mapconfig, it does nothing and the log says so once. A TS that keeps only 15 characters of a team name (TS 3.0 on Steam, the GoldSrc package's
        reTS) cuts Middle Sea Republic and reports a list that is not ARP's: the teams stay off and the log says which list TS reported; H9XASH's reTS keeps 31. 0: stock ARP, which never touches a team. docs\APOLLO_RP.txt, 2 and 10.
+   arp_h9_team_inplay  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: a living player whose job moves him to another team stays in play: ARP_TS sets the game library's mp_teamchange_spectate to 0 for that one jointeam and puts it back at once,
+       so only his team changes and he keeps his life, his place and his weapons. A game library without mp_teamchange_spectate keeps TS's rule. 0: TS's own rule. Read at each move.
+   mp_teamchange_spectate  (server cvar of H9's reTS mp.dll, default 1)
+       1: a team change without a kill (a jointeam) puts the player in spectate behind a 5-second respawn gate, as TS 3.0 does. 0: he stays in play; his team, the team key, the
+       scoreboard and the team messages change as before. Read at each team change, so a plugin sets it around one jointeam (ARP_TS does, under arp_h9_team_inplay). reTS\reference\DEVIATIONS.md.
    arp_teamplay_on  (cvar, set by ARP_TS, never by hand)
        1 while arp_teamplay is 1 and TS has reported ARP's team list on this map (its TeamNames message with the three names in order: a team's name alone cannot say it, the Middle Sea Republic is the first team of the
        match mode's list too); 0 until then, and on every map afresh. ARP_Core (ARP_H9_TeamOf, the plaque), ARP_TS and tsrp_roambots read it. A map that is not on team rules, or whose team list is not ARP's, leaves it 0
@@ -2346,7 +2352,7 @@
        "Restricted: <who> only" (<headwho> at the throne room), and the two Xenon clerks of the [names] npc rows carry the holder's names. Under the Ministry the .sql's words stand.
        0: the .sql's words; the clerks get their own names back within a second.
    arp_h9_holder_hud  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
-       1: a player in a town reads "Held by: <the holder's name>" under the Location line of the HUD ("Ministry of Defense", "Insurgent Headquarters", "Labor Protection"), with " (siege)"
+       1: a player in a town reads "Held by: <the holder's name>" under the Location line of the HUD ("Ministry of Defense", "Insurgent Headquarters", "Labor Protection"), with " (sieged)"
        while the town is in siege. 0: no line.
    arp_h9_holder_hire  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: the claimant of a town the Proletarians hold may offer (arp_employ) and take back (arp_fire) every job that holds a letter of arp_h9_cops_pro (the eight Labor Protection jobs of
@@ -2356,9 +2362,11 @@
        one of them into arp_police_access, arp_medical_access or arp_h9_insurgent_access (the holders of those jobs would change team).
  ITS SIEGE ALARM. ARP_SiegeAlarm (docs\APOLLO_RP.txt, section 10) plays the siege mode's own siren (sound\bloblarm.wav, as ts_matchmode's siege alarm plays it: each human's game
  plays it as its own sound, client_cmd playvol) for as long as any town is in siege (ARP_Siege), one loop for the whole server whatever the number of towns, its beat the wav's own
- length less 0.05 s (6.7266 s), measured from the file's header when the map starts (a wav that cannot be measured: no siren, a text-only beat every 2.0 s). Its banner pops at the first
- beat and then every arp_h9_siege_alarm_every seconds: a game that draws H9 panels gets one notice (slot siege.alarm) with the rows of arp_h9_siege_alarm_msg in
- arp_h9_siege_alarm_rgb and one row for each town in siege, its name in capitals, in arp_h9_siege_alarm_town_rgb; any other game a centre print of the same rows. When the last town
+ length less 0.05 s (6.7266 s), measured from the file's header when the map starts (a wav that cannot be measured: no siren, a text-only beat every 2.0 s). Its banner: the rows of
+ arp_h9_siege_alarm_msg in arp_h9_siege_alarm_rgb and one row for each town in siege, its name in capitals, in arp_h9_siege_alarm_town_rgb, with " - m:ss" after a town whose siege
+ was started with minutes (its own time left). An H9 game that draws a status gets it as the status siege.alarm, which stays on the screen while any town is in siege, is sent again
+ when its text changes (once a second while a timed siege runs) and is cleared when the last town leaves siege; an older H9 game gets it as a notice that pops at the first beat and
+ then every arp_h9_siege_alarm_every seconds, any other game as a centre print at the same times. When the last town
  leaves siege (or arp_h9_siege_alarm is 0) the siren stops within a second, and each player who heard it gets one stopsound. While arp_h9_siege_bots is 1 the roam citizens rise as
  insurgents for the same time (tsrp_roambots_insurgency_set 1 siege) and are put down after (... 0 siege); an insurgency typed by an admin before the siege is left on, and an
  admin's .civilians during a siege wins until the next siege. Without ARP_Siege it says so once in the AMX Mod X log and does nothing.
@@ -2367,7 +2375,8 @@
    arp_h9_siege_alarm_vol  (cvar, plugin default 0.3; configs\arp\arp.cfg ships 0.3)
        The siren's volume, 0.0 to 1.0, read at each beat.
    arp_h9_siege_alarm_every  (cvar, plugin default 20; configs\arp\arp.cfg ships 20)
-       Seconds between two pops of the banner (it stays 5 s and fades over 1.5 s); 0: it pops at every beat and stays the beat plus 0.4 s. Read at each beat.
+       Seconds between two pops of the banner on a game that draws no status (it stays 5 s and fades over 1.5 s); 0: it pops at every beat and stays the beat plus 0.4 s. A game that
+       draws a status keeps the banner on the screen instead. Read at each beat.
    arp_h9_siege_alarm_msg  (cvar, plugin default "SIEGE ENABLED|{town}"; configs\arp\arp.cfg ships the same)
        The banner: a row at each "|"; a row holding {town} is given once for each town in siege, with the town's name in capitals in place of {town}. Every "%" is taken out.
        Empty: no banner (the siren runs on). Read at each pop.
@@ -2381,6 +2390,32 @@
    arp_h9_siege_bots  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: the roam citizens rise as insurgents while a town is in siege and are put down when none is (only what the siege raised). Needs team play (arp_teamplay_on 1) and
        citizens out (tsrp_roambots_active 1), else one log line and nothing. 0: never; an insurgency the siege raised is put down within a second.
+   arp_h9_marks  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: ARP_FactionMarks puts a red reticle (sprites\tsm_obj_mark.spr, the siege objective's attack mark) over the head of a player of a hostile faction, sent only to
+       his enemies and drawn with the depth test (a wall hides it). A faction is the player's team field while Apollo RP's team play runs (ARP_TS writes the team of his job,
+       tsrp_roambots each citizen's): the Middle Sea Republic and the Insurrection are hostile always, and while any town is in siege every faction is hostile to the other
+       two. 0: no marks. Read live.
+   arp_h9_marks_height  (cvar, plugin default 52; configs\arp\arp.cfg ships 52)
+       The mark's height over a player's origin (his hull's centre), in units: 52 is about 88 over his feet. Read live.
+   arp_h9_marks_scale  (cvar, plugin default 0.25; configs\arp\arp.cfg ships 0.25)
+       The mark's size, 0.05 to 2.0. Read live.
+   arp_h9_forcemodel  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: ARP_ForceModel keeps each faction's players (their team field while Apollo RP's team play runs) in a model of that faction's list: a model in the list is
+       kept, any other is replaced by the player's own model when the list has it, else by one of the list at random, and the model he had is remembered as his own. When he
+       changes faction or the force ends, a model it wrote goes back to his own; a model he sets himself becomes his own. Checked at a userinfo change, at ARP_TS's move
+       and once a second. Bots are left to tsrp_roambots, which follows the same switch and lists: an insurgent citizen wears one of the Insurrection's list (a woman's
+       face a model whose name holds fem), a Proletarian its own pick when the list holds it, each back on its own pick when the force ends. 0: everyone's own model. Read live.
+   arp_h9_models_msr, arp_h9_models_ins, arp_h9_models_pro  (cvars; configs\arp\arp.cfg ships the plugin's defaults)
+       Each faction's models, folder names of models\player split by ";". Defaults: the side models of ts_matchmode.cfg's classes 1 to 8 (the Mech and the droids left
+       out) for the Middle Sea Republic and the Insurrection; proletarian, proletarian_healthy, proletarian_dirty, prole_fem, prole_bfem for the Proletarians. A name
+       that is not installed is left out (the log says so once). Read live.
+   arp_h9_claimant_job  (cvar, plugin default ""; configs\arp\arp.cfg ships "Chief of Protection")
+       ARP_ClaimantRank: the job the claimant of a town the Proletarians hold is given as soon as he is in the game after his claim (or an administrator's hand-over naming
+       him), once a claim, with the letters of arp_h9_claimant_right added to his job right. When the Proletarians lose the town (another side's claim, a hand-over) or it
+       gets another claimant, and he is the claimant of no other Proletarian town, a job that is still this one becomes Unemployed and those letters are taken away: on his
+       character when he is in the game, else in the users table (jobname, jobright), which he finds at his next join. "": nobody is given a job. Read when used.
+   arp_h9_claimant_right  (cvar, plugin default ""; configs\arp\arp.cfg ships "pqr")
+       The hiring letters the claimant holds with that job: pqr hires and promotes all eight Labor Protection jobs. "": none.
 
 
 ===============================================================================
@@ -4598,11 +4633,13 @@
                                       ground: 1 the gun in its hands, 0
                                       nothing
  tsrp_roambots_join_pace   0.5        seconds between one new citizen's
-                                      userinfo changes and the next: a bot
-                                      that joins gets its face and name when
-                                      its turn comes, one bot a step, and its
-                                      team a step later, before its first
-                                      spawn; 0 does it all at once [cfg 0.5]
+                                      changes and the next, for all the bots
+                                      together: a bot that joins gets its name
+                                      when its turn comes, its face a step
+                                      later and its team a step after that,
+                                      before its first spawn; one change a
+                                      step, never two in a frame; 0 does a new
+                                      bot's all at once [cfg 0.5]
  tsrp_roambots_pace        1.0        seconds between one citizen's taking up
                                       arms (.insurgency) or standing down
                                       (.civilians) and the next's, at least

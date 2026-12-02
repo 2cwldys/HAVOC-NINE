@@ -101,7 +101,20 @@ CONTENTS
               is known by what the plaque says of him.
      Switch   arp_h9_hidenames (plugin 1, ts_matchmode.cfg 1, not arp.cfg; 0 = the game's names; live within a
               second). A player: cl_h9_aimplaque 0 draws them regardless.
+     Also     the small green dot TS draws over each teammate's head while team play is on (Apollo RP's teams follow
+              the jobs, so it is on): left out the same way. Switch arp_h9_hideteamdots (plugin 1, ts_matchmode.cfg 1;
+              0 = TS's dots; live within a second; cl_h9_aimplaque 0 draws them regardless). Needs the new client.dll.
 
+
+1.11 RECRUITING OFFICES  [docs\ARP_CONTENT.txt 6; ARP_NPCs]
+     What     NPCs of type recruiter: on the hive one for the Middle Sea Republic and one for the Insurrection in each city, and a second Insurrection office in the Paradise
+              vents; none for the Proletarians (everyone starts as one). Each stands inside: an MSR office behind its town's locked Ministry
+              gate, an Insurrection office inside a hideout (a property for sale: the Insurrection gains property, it holds none at the start) or
+              in the vents, so a recruit is brought in.
+     You see  press E at an office: a menu to Join (the faction's entry post, Cadet or Recruit), for a Proletarian. Your team follows your job at once. A member leaves his
+              faction with its job: arp_fire by a superior, an admin's arp_setjob, or /unemploy. An employment offer (arp_employ) joins a faction without an office, as before.
+     Switch   arp_h9_recruit (plugin 0, arp.cfg 1; 0 = an office says it is not hiring; live) and arp_h9_recruit_wait (plugin 0, arp.cfg 300 seconds between two joins of one player).
+              The post of an office is the line  hirejob "<job>"  of its npcs.ini block.
 
 2. MONEY AND PROPERTY
 ---------------------
@@ -164,6 +177,14 @@ CONTENTS
      Admin    arp_h9_pay_dump lists each job's row, its pay.ini line, what it is paid, and what ARP_Core (the main
               plugin) says it is paid.
 
+
+2.8  ROBBING A SHOP ON THE HIVE  [docs\ARP_CONTENT.txt 6, rob.ini]
+     What     eleven of the hive's shops can be robbed: the cantinas, the stores, the two ammunition counters and the supermarket.
+     You see  the shop's menu starts with "* Rob". It needs 3 players and 1 police officer on the server; the police cannot rob; the robber
+              takes 10 to 20 credits a second up to 300 to 800; the alarm sounds and red lights flash; it ends when he is cuffed, killed,
+              leaves the shop or has taken it all; 120 seconds must pass between two robberies (one clock for the map).
+     Switch   the data: a profile in the map's rob.ini and a robprofile line in the shop's npcs.ini block. Delete either and that shop is safe.
+              Before 2026-11-13 the hive had neither, so no shop showed "* Rob". Every number is a line of the profile.
 
 3. NEEDS
 --------
@@ -330,7 +351,7 @@ hive's (h9_tsrp_hive) unless a line says New Byzantium (h9_tsrp_newbyzantium).
               rights. A new character starts with 500 in the wallet and no job pay (Unemployed pays 0).
 
 6.2  THE NPCS, THE NEW ONES, AND THE NPC PLAQUE  [docs\ARP_CONTENT.txt 5 to 7; ORIGIN 19, 47]
-     What     the hive has 24 NPCs and New Byzantium 32: shops, bank tellers, ATM droids, doctors, a gun shop,
+     What     the hive has 29 NPCs and New Byzantium 32: shops, bank tellers, ATM droids, doctors, a gun shop,
               ammunition and licence counters, and the Ministry's quartermaster. Look at one and press the use key.
      You see  two were added later. Cafe Avalon Cantina is a Cantina shop in the bay of the wood counter at the west
               end of the hall under the plaza's east side. Two Bank Terminals are invisible NPCs that stand before
@@ -338,7 +359,7 @@ hive's (h9_tsrp_hive) unless a line says New Byzantium (h9_tsrp_newbyzantium).
               and /withdraw and /deposit work while you face one. An NPC's plaque never shows an owner.
 
 6.3  THE PROPERTIES AND THEIR DOORS  [docs\ARP_CONTENT.txt 9; ORIGIN 41, 46]
-     What     130 properties with 220 door names (New Byzantium: 30 with 93). A property is a whole building: every
+     What     130 properties with 224 door names (New Byzantium: 30 with 93). A property is a whole building: every
               named door of it shows one plaque and shares one lock.
      You see  104 are for sale, in six price tiers. 26 are state property that nobody can buy: 19 sealed to the
               Ministry's police letter a (or to g), and 7 open to everyone.
@@ -373,8 +394,8 @@ hive's (h9_tsrp_hive) unless a line says New Byzantium (h9_tsrp_newbyzantium).
 6.6  A MAP'S SQL FILE RUNS BY ITSELF  [docs\ARP_CONTENT.txt 2; ORIGIN 25]
      What     configs\arp\maps\<map>\<map>.sql (the jobs, properties and doors) is run at every start of the map.
      You see  one log line for each start: "[ARP] map SQL: N statements, E errors, jobs now J, properties now P,
-              doors now D". The hive's reads 390 statements, 0 errors, jobs now 40, properties now 131 and doors now
-              224 (the jail's rows included). Nothing is added twice, and a row an admin changed keeps the change.
+              doors now D". The hive's reads 394 statements, 0 errors, jobs now 40, properties now 131 and doors now
+              228 (the jail's rows included). Nothing is added twice, and a row an admin changed keeps the change.
      Switch   arp_mapsql_autoload (plugin 1, arp.cfg 1; 0 = an admin loads the file by hand with arp_config; map
               change). Only a file in which every line is INSERT OR IGNORE is run by itself.
 
@@ -457,6 +478,7 @@ put it in arp.cfg.
   arp_h9_itemglow_color     "180 60 255"           "180 60 255"           live
   arp_h9_toast              1                      1                      live
   arp_h9_hidenames          1                      (none)                 live, within a second
+  arp_h9_hideteamdots       1                      (none)                 live, within a second
 
   MONEY AND PROPERTY
   arp_h9_credits            1                      1                      live
@@ -470,6 +492,8 @@ put it in arp.cfg.
   arp_h9_tax_evict_debt     0                      0                      live, at each toll
   arp_h9_tax_treasury       0                      1                      live, at each eviction
   arp_h9_pay_percent        100                    100                    live
+  arp_h9_recruit            0                      1                      live, at each use
+  arp_h9_recruit_wait       0                      300                    live, at each use
 
   NEEDS
   arp_hunger_enabled        1                      1                      live
@@ -508,7 +532,7 @@ put it in arp.cfg.
   arp_mapsql_autoload       1                      1                      map change
   arp_account_wait          30                     30                     live, at each join
 
-  arp_h9_hidenames is the match mode plugin's, so its line is in ts_matchmode.cfg, which ships 1.
+  arp_h9_hidenames and arp_h9_hideteamdots are the match mode plugin's, so their lines are in ts_matchmode.cfg, which ships 1.
   arp_teamplay_on is set by ARP_TS to say whether team play runs. It is not a setting: never set it.
   Stock cvars that H9 did not change are not here (arp_goddoors, arp_profit_fraction and the rest of arp.cfg).
 

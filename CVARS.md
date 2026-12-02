@@ -451,7 +451,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `amx_tsm_forcedoor` | `0` | 1 lets an admin's tsm_opendoor work |
 | `arp_h9_hidenames` | `1` | on a roleplay map (Apollo RP in use) an H9 game draws none of the names TS puts over the player the crosshair is on (red for anyone there, there being no sides); 0: TS's names as before. |
-| `arp_h9_hideteamdots` | `1` | (no description yet) |
+| `arp_h9_hideteamdots` | `1` | (none) live, within a second |
 | `h9_customhands` | `1` | custom first-person hands and kicking legs: 1 the generated hands: every player's hands, sleeves and kick pants and boots made from the texture of the player |
 | `h9_fog_b` | `0` | (no description yet) |
 | `h9_fog_density` | `0` | (no description yet) |
@@ -824,7 +824,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_insurgency` | `0` | 1: the citizens are insurgents; set by .insurgency and .civilians, or by a mapconfig (RCBot reads it) |
 | `tsrp_roambots_insurgent_drop` | `1` | what a dying insurgent leaves on the ground: 1 the gun in its hands, 0 nothing |
 | `tsrp_roambots_insurgent_team` | `0` | 0: insurgents are set on every player who is not a bot; with team play on every player and every bot that is not on their own team; a team number: only |
-| `tsrp_roambots_join_pace` | `0.5` | seconds between one new citizen's userinfo changes and the next: a bot that joins gets its face and name when its turn comes, one bot a step, and its |
+| `tsrp_roambots_join_pace` | `0.5` | seconds between one new citizen's changes and the next, for all the bots together: a bot that joins gets its name when its turn comes, its face a step |
 | `tsrp_roambots_names` | (empty) | names for a face with no gender; empty: the plugin's own 16 |
 | `tsrp_roambots_names_f` | (empty) | women's names, ";" between; empty: the plugin's own 40 |
 | `tsrp_roambots_names_m` | (empty) | men's names; empty: the plugin's own 40 |
@@ -839,6 +839,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_weapons` | `0` | 0: unarmed, and nothing picked up; 1: armed by RCBot as usual; it fights only with its hands [h9_tsrp_newbyzantium 0] |
 
 ### Apollo RP
+
+#### ARP_ClaimantRank
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_ClaimantRank.sma`. Config: `arp.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_claimant_job` | (empty) | The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank; docs\ARP_SIEGE.txt, section 7): he holds this job and these hiring letters for as long as they hold a town he claimed, and becomes ... |
+| `arp_h9_claimant_right` | (empty) | The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank; docs\ARP_SIEGE.txt, section 7): he holds this job and these hiring letters for as long as they hold a town he claimed, and becomes ... |
 
 #### ARP_Config
 
@@ -901,6 +910,27 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_respawn_time` | `2` | (no description yet) |
+
+#### ARP_FactionMarks
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_FactionMarks.sma`. Config: `arp.cfg`. 3 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_marks` | `0` | A red mark over the head of a player of a hostile faction, seen only by his enemies (ARP_FactionMarks; docs\ARP_SIEGE.txt, section 9): the Middle Sea Republic and the Insurrection mark each other always, and every faction marks ... |
+| `arp_h9_marks_height` | `52` | The mark's height over a player's origin (his hull's centre), in units, and its size. |
+| `arp_h9_marks_scale` | `0.25` | The mark's height over a player's origin (his hull's centre), in units, and its size. |
+
+#### ARP_ForceModel
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_ForceModel.sma`. Config: `arp.cfg`. 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_forcemodel` | `0` | (no description yet) |
+| `arp_h9_models_ins` | `XCCPRurik;XCCPRurik_battle-worn;XCCPRurik_scuffed;XCCPRurik_wrecked;XCCPsgts;XCCPsgts_helmet_off;XCCPsgg;XCCPSoldier-wartorn;XCCPmutant;ins_proletarian;ins_prole_helm;ins_prole_fem;ins_prole_bfem;ins_medic;ins_medic_belt;ins_medic_fem;ins_medic_bfem` | The lists, model names (the folders of models\player) split by ";": the match modes' side models for the Middle Sea Republic and the Insurrection (the Mech and the droids left out), the citizens' models for the Proletarians. |
+| `arp_h9_models_msr` | `RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_pack;repuheavy_fem_pack;repuheavy_blooded;repuheavy_soot_blood;repuheavy_recon;RepuHeavyGld;RepuHeavyM;RepuHeavyW;HeavyTengu;repughillie` | The lists, model names (the folders of models\player) split by ";": the match modes' side models for the Middle Sea Republic and the Insurrection (the Mech and the droids left out), the citizens' models for the Proletarians. |
+| `arp_h9_models_pro` | `proletarian;proletarian_healthy;proletarian_dirty;prole_fem;prole_bfem` | The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank; docs\ARP_SIEGE.txt, section 7): he holds this job and these hiring letters for as long as they hold a town he claimed, and becomes ... |
 
 #### ARP_H9Ctx
 
@@ -981,8 +1011,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_ammofill_cost` | `50` | How much it costs to refill ammo at the gun shop |
-| `arp_h9_recruit` | `0` | The recruiting offices (NPCs of type recruiter in a map's npcs.ini; the hive has one for the Middle Sea Republic and one for the Insurrection in each city, none for the Proletarians). |
-| `arp_h9_recruit_wait` | `0` | Seconds before a player may join or leave at an office again (stops hopping between factions to scout them). |
+| `arp_h9_recruit` | `0` | 1 live, at each use |
+| `arp_h9_recruit_wait` | `0` | 300 live, at each use |
 | `arp_profit_fraction` | `0.25` | How much money of an item sold goes to profit |
 
 #### ARP_PayScale
@@ -1035,7 +1065,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_siege_alarm` | `0` | The siege's alarm (ARP_SiegeAlarm; docs\APOLLO_RP.txt, section 10): the siege mode's siren (sound\bloblarm.wav) for as long as any town is in siege, and a banner. |
-| `arp_h9_siege_alarm_every` | `20` | Seconds between two pops of the banner (it stays 5 s and fades); 0: it pops at every beat. |
+| `arp_h9_siege_alarm_every` | `20` | Seconds between two pops of the banner on a game that draws no status (it stays 5 s and fades); 0: it pops at every beat. |
 | `arp_h9_siege_alarm_msg` | `SIEGE ENABLED|{town}` | the banner's rows ({town}: one row for each town in siege) |
 | `arp_h9_siege_alarm_rgb` | `0 170 255` | the colour of the banner's message rows (blue) |
 | `arp_h9_siege_alarm_scope` | `0` | 0: every player hears the siren; 1: only the players inside a town in siege. |
@@ -1086,6 +1116,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_printconsole` | `1` | Whether or not messages should be printed to the console (OOC and IC) |
 | `arp_printmode` | `1` | Print mode 0 - no standard chat 1 - normal print mode, i.e. 'Hawk: this is a sample message' 2 - extra print mode, i.e. 'Hawk says, "This is a sample message."' |
 | `arp_voice` | `1` | Voice talkarea Limits voice chat to the same range as normal speech |
+
+#### ARP_TS
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma`. Config: `arp.cfg`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_team_inplay` | `0` | a living player's move keeps him in play |
 
 #### ARP_Zones
 

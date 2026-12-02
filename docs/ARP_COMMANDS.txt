@@ -167,7 +167,7 @@
                 range), arp_message_log 0, arp_ooc_hudtitle.
    Jail         arp_jail_mode 1 (0 off, 1 leave the cell and be free, 2 a cop must free you), arp_jail_reconnect 1, arp_jail_death 1, arp_jail_distance.
    Shops        arp_ammofill_cost 50 (ammunition refill at a gun shop), arp_profit_fraction 0.25 (a property's share of what it sells).
-   Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer the entry post of the Middle Sea Republic or the Insurrection and release its members), arp_h9_recruit_wait 300 (seconds before a player may join or leave again).
+   Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer a Proletarian the entry post of the Middle Sea Republic or the Insurrection; a member leaves with the job), arp_h9_recruit_wait 300 (seconds before a player may join again).
    Pay          arp_h9_pay_percent 100 (every salary is paid at this percent, whole numbers rounded half up; 100 is stock; a salary is paid every payday, 60 seconds at arp_performance 100; the map's pay.ini,
                 configs\arp\maps\<map>\pay.ini, gives the jobs it lists another salary than their rows, with a line  "Citizen" 12 ; docs\APOLLO_RP.txt 8).
    Sieges       arp_h9_siege "0" (the towns in siege by key: "pc", "al xe" or "all"; read every second; a claim, an end, a timer or a hand-over takes the town out of it; the map's siege.ini

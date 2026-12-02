@@ -24,8 +24,11 @@ of its switches needs them.
  2. Within a second the town is in siege. Everyone reads "The siege of Paradise City has begun. The doors of the Ministry of
     Defense stand open to everyone until the town is claimed." (a popup over the crosshair for an H9 player whose popups are on,
     else a chat line that starts [ARP]). The siege mode's siren (sound\bloblarm.wav) loops for everybody for as long as any town
-    is in siege, and one banner box shows every 20 seconds for 5 seconds: "SIEGE ENABLED" in blue, and under it each town in siege
-    on a row of its own in white ("PARADISE CITY"). A game that draws no H9 panels gets the same rows as a centre print.
+    is in siege, and one banner box stays under the top of the screen for as long as a town is in siege: "SIEGE ENABLED" in blue,
+    and under it each town in siege on a row of its own in white ("PARADISE CITY"), with the time its siege has left when it was
+    started with minutes ("PARADISE CITY - 29:41", counting down; each town its own, and a town leaves the box when its siege ends
+    while the others go on). An older H9 game gets the box every 20 seconds for 5 seconds, and a game that draws no H9 panels the
+    same rows as a centre print every 20 seconds.
  3. The roaming citizens (the TSRP bots) take up arms as insurgents, one every tsrp_roambots_pace seconds (1.0): red, AK47 and
     Glock. They leave insurgent players alone and shoot everybody else. An admin's .civilians puts them down until the next siege.
  4. The Ministry's and the Civil Protection's doors of that town (section 4) open to anybody who presses E. Walking into a door
@@ -99,7 +102,7 @@ written is told "<name> has taken it.". A bot cannot claim or defend a console: 
      Ministry (msr)  the .sql's own words           the .sql's own words     the .sql's own words       Ministry of Defense
      Insurrection    Insurgent Headquarters         Affiliation: Insurgency  Restricted: Insurgency only  Insurgent Headquarters
      Proletarians    Labor Protection Office        Affiliation: Proletarian Restricted: Labor Protection only  Labor Protection
-   " (siege)" follows the Held by line while the town is in siege. Under the Proletarians the Xenon clerks are the "Labor
+   " (sieged)" follows the Held by line while the town is in siege. Under the Proletarians the Xenon clerks are the "Labor
    Protection Quartermaster" and the "Labor Protection Licensing Clerk" (the Insurrection's: "Insurgent ..."); they sell the same.
  * The doors answer to the new holder's cop jobs and leaders, and to the claimant while he stays on the holder's side. The old
    holder's cop jobs do not open them. An owner or a keyholder of a property passes whoever holds the town.
@@ -120,14 +123,30 @@ The Proletarians have eight cop jobs, "Consolidated Labor Protection" (plaques s
  * Who hires them, with arp_employ: an admin; anybody given a "p", "pq" or "pqr" job right with arp_setjobright; and the claimant
    of a town the Proletarians hold, while he is on the Proletarians' team (arp_h9_holder_hire). The claimant of a Ministry or
    Insurrection capture hires nothing by this rule.
+ * The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank): he is made Chief of Protection
+   (arp_h9_claimant_job) with the hiring letters pqr (arp_h9_claimant_right), so he hires and promotes the whole ladder, as soon as
+   he is in the game after his claim. When the Proletarians lose the town (and he claimed no other of theirs) a job still Chief of
+   Protection becomes Unemployed and the letters are taken away, on his saved character when he is away.
  * The jobs come with the map's .sql at the first start after the update (SQLite, arp_mapsql_autoload 1). On a MySQL server the
    file is run by hand (arp_config, entry 3), as every line of it is.
 
 8. JOINING AND LEAVING A SIDE
 -----------------------------
 Everybody starts as a Proletarian, and there is no Proletarian recruiter. The Ministry's and the Insurrection's recruiting offices
-(arp_h9_recruit) take a Proletarian in and let a member go back; an accepted arp_employ offer of a Ministry or Insurrection job
-puts the player on that side at once, because a player's team follows his job. /unemploy takes him back to Proletarian.
+(arp_h9_recruit) take a Proletarian in; an accepted arp_employ offer of a Ministry or Insurrection job puts the player on that
+side at once, because a player's team follows his job. Losing the job (arp_fire, an admin's arp_setjob, /unemploy) takes him back
+to Proletarian.
+
+Enemies are marked (ARP_FactionMarks, arp_h9_marks): a red reticle over the head of a player of a hostile faction, seen only by his
+enemies and hidden by walls as he is. The Middle Sea Republic and the Insurrection are hostile to each other always; while any town
+is in siege every faction is hostile to the other two, the roaming citizens included (their team is their faction).
+
+Each faction wears its own models (ARP_ForceModel, arp_h9_forcemodel): a player's model must be one of his faction's list
+(arp_h9_models_msr, _ins, _pro; by default the match modes' side models and the citizens' models). A model in the list is kept;
+any other is replaced, by his own model when the list has it, and he gets his own model back when he changes faction or the force
+is turned off. A recruit (arp_h9_team_inplay 1) keeps playing: he is not taken out of play, only his team and his model change.
+The roaming citizens follow the lists too: an insurgent wears one of the Insurrection's models, and its own again when it stands
+down.
 
 9. THE COMMANDS AND THE SWITCHES
 --------------------------------
@@ -152,12 +171,20 @@ Each feature has its own cvar. The plugin's own default is the stock off; the se
   arp_h9_cops_pro                 "o" / "o"   the Proletarians' cop letters
   arp_h9_siege_alarm              0 / 1       the siren and the banner
   arp_h9_siege_alarm_vol          0.3 / 0.3   the siren's volume, 0.0 to 1.0
-  arp_h9_siege_alarm_every        20 / 20     seconds between two pops of the banner (0: every beat)
+  arp_h9_siege_alarm_every        20 / 20     seconds between two pops of the banner on a game that draws no status (0: every beat)
   arp_h9_siege_alarm_msg          "SIEGE ENABLED|{town}"   the banner's rows ({town}: one row for each town in siege)
   arp_h9_siege_alarm_scope        0 / 0       1: only the players inside a town in siege hear the siren
   arp_h9_siege_alarm_rgb          "0 170 255"     the colour of the banner's message rows (blue)
   arp_h9_siege_alarm_town_rgb     "255 255 255"   the colour of its town rows (white)
   arp_h9_siege_bots               0 / 1       the citizens rise as insurgents during a siege (needs team play and the TSRP bots out)
+  arp_h9_marks                    0 / 1       the red mark over hostile players (section 8; needs team play)
+  arp_h9_marks_height             52 / 52     the mark's height over a player's origin, in units
+  arp_h9_marks_scale              0.25 / 0.25 the mark's size
+  arp_h9_forcemodel               0 / 1       each faction wears a model of its list (section 8; needs team play)
+  arp_h9_models_msr, _ins, _pro   lists       the models each faction may wear, split by ";"
+  arp_h9_team_inplay              0 / 1       a living player moved to another team by his job stays in play
+  arp_h9_claimant_job             "" / "Chief of Protection"   the job the claimant of a Proletarian town holds (section 7)
+  arp_h9_claimant_right           "" / "pqr"  the hiring letters he holds with it
 Off is clean for each: nothing half-running, and what a feature saved (the holders, the log) is kept, so switching it on again
 loses nothing. With ARP_Siege out of plugins.ini there are no sieges and the other three siege plugins idle; with one of the
 others out the rest still runs, and without ARP_SiegeClaim a town changes hands by arp_h9_siege_hand only.
@@ -182,12 +209,13 @@ docs\ARP_SIEGE_CHECKS.txt lists what to look at, in the order a tester meets it.
 -------------------------
 ARP_Siege.sma (the towns, the switch, the holders and their log, the claim, the end, the commands), ARP_SiegeClaim.sma (the
 consoles, the hold and the bar), ARP_SiegeDoors.sma (the doors rule, the plaque words, the clerks' names, the "Held by:" line, the
-close-up of the doors and the hiring right), ARP_SiegeAlarm.sma (the siren, the banner and the citizens), include\ApolloRP_H9Siege.inc
+close-up of the doors and the hiring right), ARP_SiegeAlarm.sma (the siren, the banner and the citizens), ARP_FactionMarks.sma (the marks over
+hostile players), ARP_ForceModel.sma (the factions' models), ARP_ClaimantRank.sma (the Proletarian claimant's rank), include\ApolloRP_H9Siege.inc
 (their natives and forwards), configs\arp\maps\h9_tsrp_hive\siege.ini (the towns, the console spots, the factions' words, the shut
 doors, the names: docs\ARP_CONTENT.txt, section 10), sprites\h9_claim_ring.spr (the ring). Two hooks in ARP_Core and ARP_Commands
 answer the doors and the hiring (apollo-rp\H9-arpsiege.patch); the eight jobs are in h9_tsrp_hive.sql and pay.ini; tsrp_roambots
 1.6 has the server command the alarm raises the citizens with; the banner's two colours are drawn by H9's client (include\h9_vgui_lines.inc;
-docs\H9_VGUI.txt, 4b). apollo-rp\ORIGIN.txt items 54 and 55 say what changed.
+docs\H9_VGUI.txt, 4b). apollo-rp\ORIGIN.txt items 54, 55 and 57 to 62 say what changed.
 
 13. KNOWN LIMITS, AND WHAT COMES LATER
 --------------------------------------

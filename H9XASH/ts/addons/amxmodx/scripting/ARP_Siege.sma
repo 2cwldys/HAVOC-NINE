@@ -155,6 +155,7 @@ public plugin_natives()
 {
 	register_native("ARP_H9_SiegeOn","_ARP_H9_SiegeOn")
 	register_native("ARP_H9_SiegeAny","_ARP_H9_SiegeAny")
+	register_native("ARP_H9_SiegeLeft","_ARP_H9_SiegeLeft")
 	register_native("ARP_H9_SiegeNames","_ARP_H9_SiegeNames")
 	register_native("ARP_H9_TownCount","_ARP_H9_TownCount")
 	register_native("ARP_H9_TownKey","_ARP_H9_TownKey")
@@ -1773,6 +1774,26 @@ stock siege_native_args(plugin,found,expected)
 }
 
 // 1 while the town is in siege, else 0 (an unknown key too)
+public _ARP_H9_SiegeLeft(Plugin,Params)
+{
+	if(Params != 1)
+	{
+		siege_native_args(Plugin,Params,1)
+
+		return 0
+	}
+
+	new town[16],t
+
+	get_string(1,town,15)
+	t = siege_find(town)
+
+	if(t < 0 || !g_Open[t] || siege_idle() || g_Until[t] <= 0.0)
+		return 0
+
+	return max(0,floatround(g_Until[t] - get_gametime(),floatround_ceil))
+}
+
 public _ARP_H9_SiegeOn(Plugin,Params)
 {
 	if(Params != 1)

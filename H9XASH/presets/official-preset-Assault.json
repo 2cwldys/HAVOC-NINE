@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "894b711cf8ed4cf180916087e2de1aeef08ae2c54a282ee8e4f2b063e4e09948",
+      "sha256": "7def8c2e6986a6669edbd33f692d6768c85d427d017e411ae945a515ab383570",
       "note": "build 1.70"
     },
     {
@@ -113,7 +113,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "5231c86b38bfad8dbf338cb011e2984c86fcd4a02da50779bc7fe4de3f2a6706",
+      "sha256": "8ed18ab28bb7fd9c854fca5fac854a0406b22bdf530cb163c4723367c2edbf87",
       "note": "build 1.70"
     },
     {
@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "e13d5d070426b1a8fc82a5a5aaba0c5bcd721d73c572091d1a4a54b835e41413",
+      "sha256": "bda30430b8b716ecc9a4b8d69438b8943afff20d7a5806ad8e71c11d9b9a6660",
       "note": "build 1.70"
     },
     {
@@ -299,7 +299,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "beffa85f279f383198a0bc9934f80a79e88bfaf1c674cf34c09b5d7731b1515b",
+      "sha256": "1ee3f38769ec689f430f80a20cf3f150568de6bb428358784482836aadb2e62f",
       "note": "build 1.70"
     },
     {
