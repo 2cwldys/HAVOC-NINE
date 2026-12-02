@@ -44,6 +44,9 @@ cvar_t teammodels = {"mp_teammodels", "", FCVAR_SERVER}; // the team model lists
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): how much the server forces player models.
 // 0 off (a plugin or the player owns the model key), 1 TS 3.0's own forcing, 2 own team's list only.
 cvar_t teammodels_force = {"mp_teammodels_force", "1", FCVAR_SERVER};
+// reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 a team change without a kill puts the player in spectate behind a
+// 5 s respawn gate, as TS 3.0 does; 0 leaves him in play (a plugin that moves a living player sets it around its jointeam).
+cvar_t teamchange_spectate = {"mp_teamchange_spectate", "1", FCVAR_SERVER};
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): present and 1 when this game library has the PPSh-41 (weapon
 // 39), so a plugin can give a library without it another gun.
 cvar_t h9_ppsh41 = {"h9_ppsh41", "1", FCVAR_SERVER};
@@ -293,6 +296,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&teamlist);
 	CVAR_REGISTER(&teammodels);
 	CVAR_REGISTER(&teammodels_force);
+	CVAR_REGISTER(&teamchange_spectate);
 	CVAR_REGISTER(&h9_ppsh41);
 	CVAR_REGISTER(&h9_laserrifle);
 	CVAR_REGISTER(&h9_customweapons);

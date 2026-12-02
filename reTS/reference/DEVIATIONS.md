@@ -32,6 +32,18 @@ Code: `dlls/game.cpp` (the cvar), `dlls/teamplay_gamerules.cpp` (the teamplay ga
 `ChangePlayerTeam`), `dlls/multiplay_gamerules.cpp` (the multiplayer check, for `0`).
 Requested by a server operator running model plugins under teamplay, 2026-10-15.
 
+### mp_teamchange_spectate (server cvar, default 1)
+
+TS 3.0's `ChangePlayerTeam` sends a player whose team changes without a kill (a `jointeam`, a rebalance)
+to spectate behind a forced 5-second respawn gate (the region of 0xe4b3c), so a living player who changes
+team loses his life, his weapons and his place. `1` is that behaviour. `0` leaves him in play: his team
+name, the `team` key, the scoreboard and the TeamInfo and TeamNames messages change as before, and
+`mp_teammodels_force` decides the model as before, but he is not put in spectate. Read at each team
+change, so a plugin can set it to `0` around one `jointeam` it runs for a living player and back again.
+
+Code: `dlls/game.cpp` (the cvar), `dlls/teamplay_gamerules.cpp` (`ChangePlayerTeam`). Asked for by H9's
+roleplay maps (2026-12-01), where a player's team follows his job and a recruit is to keep playing.
+
 ### PPSh-41 (weapon 39) and caliber 14
 
 The roster has one weapon TS 3.0 does not: `TSW_PPSH41` (39), a submachine gun with a 71-round drum

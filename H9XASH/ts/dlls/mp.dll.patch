@@ -16,15 +16,15 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 2026-11-02 are target hl alone (changes 7 and 8; the client is built
                 apart, its own client.dll.patch); the build of 2026-11-03 is both
                 (change 9); the build of 2026-11-04 is target hl alone (change 10); the build of 2026-11-05 is both (change 11);
-                the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20)
-Size          : 1118208 bytes
-SHA256        : 3445A4E43DEDD4382E479286A74A37A4D014D48616F1DA9E20F51E08CD5DE7E3
+                the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20); the build of 2026-12-01 is target hl alone (change 21)
+Size          : 1119232 bytes
+SHA256        : 5969C7648824BF7040D96BCB2643F7AD2386746F024742A40473F41D066F509D
 client.dll    : 1395712 bytes (its own client.dll.patch)
 SHA256        : 1EB267EE86A143B60C21DDB15D86627F706C8E80D11B3C2B2E8C14A551A009C6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
-                (2026-11-09) and change 17 (2026-11-10) and change 20 (2026-11-14)
+                (2026-11-09) and change 17 (2026-11-10) and change 20 (2026-11-14) and change 21 (2026-12-01)
 
 Both DLLs are also in reTS\binaries\ts\ (the staging folder xash.bat's assemble step and
 export.bat's GoldSrc block copy from), in H9XASH\ts\, export\H9XASH\ts\, and the GoldSrc
@@ -344,6 +344,13 @@ What the source build contains, beyond the release DLL
    pm_shared\h9_rally.cpp, h9_rally.h, h9_rally_shop.h, h9_rallylog.h, h9_rallymodel.h; tests dlls\tests\race_test.cpp and rally_test.cpp (and car_test.cpp). Hooks: client.cpp, player.cpp,
    observer.cpp, cbase.cpp, game.cpp, UserMessages.cpp, TS_gamerulesclass.cpp, pm_shared.cpp, CMakeLists.txt. A map without race_rules is not touched. Described in reTS\reference\DEVIATIONS.md;
    the cvars and commands in COMMANDS.txt (RACE AND RALLY MODE). The build of 2026-11-14 is both targets (client.dll item 43). The Linux ts_i386.so is not rebuilt in this change.
+21. A team change may leave the player in play (mp_teamchange_spectate)
+
+   TS 3.0's ChangePlayerTeam sends a player whose team changes without a kill (a jointeam) to spectate behind a forced 5-second respawn gate. The new server cvar
+   mp_teamchange_spectate (dlls\game.cpp, default 1) keeps that; 0 leaves him in play: his team, the team key, the scoreboard and the TeamInfo and TeamNames messages
+   change as before, and mp_teammodels_force decides the model as before. Read at each team change (dlls\teamplay_gamerules.cpp), so a plugin sets it to 0 around one
+   jointeam it runs for a living player: Apollo RP's ARP_TS does, for a player whose job moves him to another team (a recruit keeps playing). Described in
+   reTS\reference\DEVIATIONS.md and COMMANDS.txt. Target hl alone; the client is not touched. The Linux ts_i386.so is not rebuilt in this change.
 
 Building and deploying
 ----------------------

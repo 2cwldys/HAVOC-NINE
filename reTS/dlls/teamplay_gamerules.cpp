@@ -375,8 +375,9 @@ void CHalfLifeTeamplay::ChangePlayerTeam(CBasePlayer* pPlayer, const char* pTeam
 	MESSAGE_END();
 
 	// TS DELTA C: a NO-KILL team change (join/rebalance) sends the player to spectate with a
-	// forced 5s respawn gate (@0xe4b3c region).
-	if (!bKill && 0 == g_theOneMode)
+	// forced 5s respawn gate (@0xe4b3c region). reTS addition (reference/DEVIATIONS.md):
+	// mp_teamchange_spectate 0 leaves him in play.
+	if (!bKill && 0 == g_theOneMode && teamchange_spectate.value != 0)
 	{
 		pPlayer->StartObserver(pPlayer->pev->origin, pPlayer->pev->v_angle);
 		SetPlayerRespawnTime(pPlayer, 5, true);
