@@ -41,6 +41,23 @@ sweeps it; if one is ever listed here while a run is stuck, Stop-Process -Name v
 - D:\Downloads\TSM is the master tree (build.bat, export.bat, release-prepare.mjs live there). D:\GIT Storage\ts_h9_team_elimination is the git copy
   that the ZIPs, the web client and the site are made from.
 
+0b. EVERY SHIP: THE LATEST PACKAGES AND THE LATEST UPDATER, EVERYWHERE (the owner, 2026-12-03)
+-----------------------------------------------------------------------------------------------
+The owner: "When we go to increase version and drop a new update on all fronts, and on the game server & VPS, please ensure the packages are latest
+including the H9XASH updater on the site in the downloads/ section, and within the client itself." A ship is not done until all of these hold:
+- THE UPDATER IS BUILT FROM ITS CURRENT SOURCE. Before the run: if tools\updater has a commit newer than H9XASH\H9XASH-Updater.exe
+  (git log -1 -- tools/updater versus git log -1 -- H9XASH/H9XASH-Updater.exe), build it (tools\updater\build.ps1; Linux: build-linux.sh)
+  and put dist\H9XASH-Updater.exe into H9XASH\ before the stage, so the client package and the manifest carry it.
+- THE CLIENT CARRIES IT: H9XASH\H9XASH-Updater.exe equals dist\H9XASH-Updater.exe (same SHA-256), and https://havoc9.org/files/manifest.json lists
+  H9XASH-Updater.exe with that SHA-256, so every player's own updater is replaced by the next update.
+- THE SITE OFFERS IT: https://havoc9.org/downloads/files/H9XASH-Updater-<build>.exe exists for the new build and its SHA-256 is the same file; the
+  downloads page links that build's updater and ZIPs, not an older build's. A player who downloads the updater today gets today's.
+- THE PACKAGES ARE THE NEW BUILD: H9XASH-<build>.zip, H9XASH-linux-<build>.zip and H9XASH-linux-server-<build>.zip on the site, and the web client, all
+  of <build>; the Linux, web and ZIP parity pass (the last of a batch) has run on this batch, not an earlier one.
+- THE GAME SERVER IS THE NEW BUILD: .\ship.ps1 -UpdateServer (update-game.ps1 -Apply on the host), and verify-release.ps1 has no WARN for the game
+  server folder.
+Say in the ship report, for each of the five, the value checked (the build, the hash) and where it was read.
+
 1. THE ORDER (what ran for 1.63; ~45 minutes of machine time)
 -------------------------------------------------------------
  a. Engine changed?  xash.bat engine. Every rebuilt xash.dll / ref_gl.dll / h9webview.dll needs its .dll.patch note (history block, size, SHA-256).
