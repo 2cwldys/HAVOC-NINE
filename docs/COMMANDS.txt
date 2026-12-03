@@ -2485,7 +2485,7 @@
        (_dust, _soot, _mud and the rest; the Mech and the droids left out) for the Middle Sea Republic and the Insurrection, the Insurrection's with its other installed
        ins_ and XCCPsgts models; proletarian, proletarian_healthy, proletarian_dirty, prole_fem, prole_bfem for the Proletarians. Any model in a player's faction's list is
        his to wear; only one outside it is replaced. A name that is not installed is left out (the log says so once). Read live.
-   arp_h9_bot_jobs  (cvar, plugin default ""; configs\arp\arp.cfg ships "Cadet;Recruit;Laborer")
+   arp_h9_bot_jobs  (cvar, plugin default ""; configs\arp\arp.cfg ships "Soldier;Insurgent;Laborer")
        Bots have no job of their own, so their plaque says Unemployed. While Apollo RP's team play runs, a bot's plaque names the job this gives its team: three
        names split by ";" for the Middle Sea Republic, the Insurrection and the Proletarians. Display only: no job, access letter, pay or team changes. "" (or an
        empty name): Unemployed. Read at each plaque.
