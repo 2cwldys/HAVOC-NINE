@@ -16,9 +16,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 2026-11-02 are target hl alone (changes 7 and 8; the client is built
                 apart, its own client.dll.patch); the build of 2026-11-03 is both
                 (change 9); the build of 2026-11-04 is target hl alone (change 10); the build of 2026-11-05 is both (change 11);
-                the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20); the build of 2026-12-01 is target hl alone (change 21)
+                the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20); the build of 2026-12-01 is target hl alone (change 21); the build of 2026-12-03 is both (change 22)
 Size          : 1119232 bytes
-SHA256        : 5969C7648824BF7040D96BCB2643F7AD2386746F024742A40473F41D066F509D
+SHA256        : A0E0B49A47620EC1B54E82E6942B582E45C16616E6145C0F5714A7AE354251CB
 client.dll    : 1395712 bytes (its own client.dll.patch)
 SHA256        : 1EB267EE86A143B60C21DDB15D86627F706C8E80D11B3C2B2E8C14A551A009C6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -351,6 +351,8 @@ What the source build contains, beyond the release DLL
    change as before, and mp_teammodels_force decides the model as before. Read at each team change (dlls\teamplay_gamerules.cpp), so a plugin sets it to 0 around one
    jointeam it runs for a living player: Apollo RP's ARP_TS does, for a player whose job moves him to another team (a recruit keeps playing). Described in
    reTS\reference\DEVIATIONS.md and COMMANDS.txt. Target hl alone; the client is not touched. The Linux ts_i386.so is not rebuilt in this change.
+
+22. Standing up from a duck where the standing and ducking hulls disagree (2026-12-03). The report: in front of the Alexandria MSR steps on h9_tsrp_hive, after a stunt the player stays crouched until +jump. The map's standing hull rests an origin at floor + 36.034 there, its ducking hull at floor + 18: PM_UnDuck's standing test 18 above the ducked origin was solid by 0.003 units, forever. On the ground PM_UnDuck now tries up to 1 unit higher in 1/32 steps (pm_shared\pm_shared.cpp, in both the server and the client's prediction; reTS\reference\DEVIATIONS.md). The Linux ts_i386.so is not rebuilt in this change.
 
 Building and deploying
 ----------------------

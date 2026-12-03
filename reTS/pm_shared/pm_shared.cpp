@@ -2131,6 +2131,23 @@ void PM_UnDuck()
 
 		// Oh, no, changing hulls stuck us into something, try unsticking downward first.
 		trace = pmove->PM_PlayerTrace(newOrigin, newOrigin, PM_NORMAL, -1);
+		if (0 != trace.startsolid && pmove->onground != -1)
+		{
+			// reTS addition (reference/DEVIATIONS.md): a map's standing and ducking clip hulls can disagree about a floor by a
+			// few hundredths of a unit, and then a player resting ducked on it (as a stunt leaves him) can never stand: lift him
+			// up to one unit to the first height the standing hull accepts.
+			for (float up = 0.03125f; up <= 1.0f; up += 0.03125f)
+			{
+				Vector raised = newOrigin;
+				raised[2] += up;
+				trace = pmove->PM_PlayerTrace(raised, raised, PM_NORMAL, -1);
+				if (0 == trace.startsolid)
+				{
+					newOrigin = raised;
+					break;
+				}
+			}
+		}
 		if (0 != trace.startsolid)
 		{
 			// See if we are stuck?  If so, stay ducked with the duck hull until we have a clear spot

@@ -32,6 +32,16 @@ Code: `dlls/game.cpp` (the cvar), `dlls/teamplay_gamerules.cpp` (the teamplay ga
 `ChangePlayerTeam`), `dlls/multiplay_gamerules.cpp` (the multiplayer check, for `0`).
 Requested by a server operator running model plugins under teamplay, 2026-10-15.
 
+### Standing up from a duck on a floor the hulls disagree about
+
+TS 3.0's `PM_UnDuck` tests the standing hull exactly 18 units above the ducked origin and stays ducked when that
+spot is solid. On a map whose standing and ducking clip hulls put a floor a few hundredths of a unit apart (seen
+on h9_tsrp_hive's Alexandria detention level: 18.034 instead of 18), a player who comes to rest ducked there, as
+a stunt leaves him, could never stand until a jump lifted him. reTS, on the ground only, then tries up to 1 unit
+higher in 1/32 steps and stands at the first free height. A really low ceiling still keeps him ducked.
+
+Code: `pm_shared/pm_shared.cpp` (`PM_UnDuck`), so both the server and the client's prediction. 2026-12-03.
+
 ### mp_teamchange_spectate (server cvar, default 1)
 
 TS 3.0's `ChangePlayerTeam` sends a player whose team changes without a kill (a `jointeam`, a rebalance)
