@@ -41,7 +41,7 @@ sweeps it; if one is ever listed here while a run is stuck, Stop-Process -Name v
 - D:\Downloads\TSM is the master tree (build.bat, export.bat, release-prepare.mjs live there). D:\GIT Storage\ts_h9_team_elimination is the git copy
   that the ZIPs, the web client and the site are made from.
 
-0b. EVERY SHIP: THE LATEST PACKAGES AND THE LATEST UPDATER, EVERYWHERE (the owner, 2026-12-03)
+0c. EVERY SHIP: THE LATEST PACKAGES AND THE LATEST UPDATER, EVERYWHERE (the owner, 2026-12-03)
 -----------------------------------------------------------------------------------------------
 The owner: "When we go to increase version and drop a new update on all fronts, and on the game server & VPS, please ensure the packages are latest
 including the H9XASH updater on the site in the downloads/ section, and within the client itself." A ship is not done until all of these hold:
