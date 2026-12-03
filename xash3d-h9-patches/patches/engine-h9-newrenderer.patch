@@ -9240,7 +9240,7 @@ index 6cf9c841..2b6409c7 100644
  	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
  
 +	// H9: h9_newrenderer lights and reflects this model too (gl_newrender.c): its normals in world space
-+	qboolean nr_model = !nr_casters_only && R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
++	qboolean nr_model = !nr_casters_only && RI.currententity->curstate.renderfx != kRenderFxGlowShell && R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
 +	if( nr_model )
 +	{
 +		byte *pnb = (byte *)m_pStudioHeader + m_pSubModel->norminfoindex;

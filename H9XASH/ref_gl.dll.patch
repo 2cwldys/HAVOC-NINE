@@ -1361,6 +1361,29 @@ Lines of the previous diff that this build replaced, kept here:
 +	"	vec3 N = normalize(vN);\n"
 Diff sha256 4e484dd1dc1b9ac5836676e26e7eaa58cf3f15afd0398807784667a4e2fb2aeb, the diff below.
 
+Generated Thu 12/03/2026 13:23:38.03, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++	qboolean nr_model = !nr_casters_only && R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
+Diff sha256 bfb9fe75cb82b32a206a5782ddad1d3a44ade4d586ace3e64b900f2dc0b67dde, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -11236,7 +11259,7 @@ index 18dea062..d1217ffc 100644
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..2b6409c7 100644
+index 39873fb4..5f841309 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -11353,7 +11376,7 @@ index 39873fb4..2b6409c7 100644
  	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
  
 +	// H9: h9_newrenderer lights and reflects this model too (gl_newrender.c): its normals in world space
-+	qboolean nr_model = !nr_casters_only && R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
++	qboolean nr_model = !nr_casters_only && RI.currententity->curstate.renderfx != kRenderFxGlowShell && R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
 +	if( nr_model )
 +	{
 +		byte *pnb = (byte *)m_pStudioHeader + m_pSubModel->norminfoindex;

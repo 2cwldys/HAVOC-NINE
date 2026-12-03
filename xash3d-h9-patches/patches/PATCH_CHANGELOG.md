@@ -2453,3 +2453,12 @@ application's public asset list on 2026-12-01) and names H9P_MENU_KEY (h9_menu, 
 map, a stock ts_ map included. A new place's picture is uploaded to the application and its key added to the list.
 Generated as before for a file the patch creates: the new-file section made again from the edited file (index line its
 real blob, 718e5606); the patch's other sections are untouched. Checked: `git apply -R --check` in place in the master tree.
+
+### 2026-12-03 -- engine-h9-newrenderer.patch: a glow shell is drawn as the old path draws it
+
+The owner: "The renderer also conflicts with glow shells on players". kRenderFxGlowShell is drawn by R_StudioRenderModel as two
+passes of the model: the model itself (renderfx set to none for it), then the shell (renderfx put back, the chrome sprite bound,
+every face forced to STUDIO_NF_CHROME, additive). R_StudioDrawPoints started the new renderer's model pass in both, so the
+shell's pass was drawn by the model program with the model's own textures and lighting instead of the additive chrome. gl_studio.c:
+the pass starts only when the entity's renderfx is not kRenderFxGlowShell, which is the shell's pass alone; the model's own pass
+keeps the new renderer. One line, the hunk's line count unchanged; edited in the patch and in the tree, `git apply -R --check` in place.
