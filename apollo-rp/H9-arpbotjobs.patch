@@ -1,0 +1,73 @@
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma
+@@ -155,6 +155,7 @@
+ new p_H9Plaque	// H9: arp_h9_plaque, 1 says what a property door, an NPC and a player is when it is looked at (GetMsg, H9_Plaque*), 0 is stock ARP's text
+ new p_H9Teamplay	// H9: arp_teamplay, 1 asks for team play on a roleplay map: TS's team rules, three teams, a player's team from his job (H9_TeamsPrecache, ARP_TS)
+ new p_H9TeamplayOn	// H9: arp_teamplay_on, set by ARP_TS: 1 while TS reports ARP's three teams on this map (H9_TeamsLive)
++new p_H9BotJobs		// H9: arp_h9_bot_jobs, "Republic;Insurrection;Proletarians": the job a bot's plaque names by its team (H9_BotJob)
+ new bool:g_H9TeamsAsked	// H9: arp_teamplay was 1 in the server's files when this map loaded, so the game's half of it was set up (H9_TeamsPrecache)
+ // H9: the one table of the teams' names, by team number (include\ApolloRP_H9Teams.inc): the map's mp_teamlist, ARP_H9_TeamName and so TS's scoreboard spell them so, and nothing
+ // else in the source holds a team's name: renaming a team is its line here. The order is the numbering, and the client colours a team by its number (1 blue, 2 red, 3 yellow).
+@@ -1127,6 +1128,7 @@
+ 	// roleplay test, so that it exists on every map and game.cfg never meets an unknown command (a map that does not ask for team play leaves it a no-op).
+ 	p_H9Teamplay = register_cvar("arp_teamplay","0")
+ 	p_H9TeamplayOn = register_cvar("arp_teamplay_on","0",FCVAR_SPONLY)
++	p_H9BotJobs = register_cvar("arp_h9_bot_jobs","")
+ 	set_pcvar_num(p_H9TeamplayOn,0)
+ 	register_srvcmd("h9_arp_teams","H9_TeamsHook")
+ 	
+@@ -3136,6 +3138,38 @@
+ 		H9_TeamAffiliation(Team,Out,Len)
+ }
+ 
++// H9: a bot has no job of its own (it is never loaded or saved), so its plaque names the job arp_h9_bot_jobs gives its team: the three names, split by ";", for the Middle
++// Sea Republic, the Insurrection and the Proletarians. Display only: no job, access letter, pay or team changes. Out is left as it is (Unemployed) when the cvar is empty,
++// team play does not run, the bot is on no team or its team's name is empty.
++H9_BotJob(Index,Out[],Len)
++{
++	if(!is_user_bot(Index) || !H9_TeamsLive())
++		return
++
++	new Team = H9_PlayerTeam(Index)
++	if(Team == ARP_H9_TEAM_NONE)
++		return
++
++	new List[128],Rest[128],Piece[33],Carry[128]
++	get_pcvar_string(p_H9BotJobs,List,127)
++	copy(Rest,127,List)
++
++	for(new T = ARP_H9_TEAM_FIRST;T <= ARP_H9_TEAMS && Rest[0];T++)
++	{
++		strtok(Rest,Piece,32,Carry,127,';',1)
++		copy(Rest,127,Carry)
++		trim(Piece)
++
++		if(T == Team)
++		{
++			if(Piece[0])
++				copy(Out,Len,Piece)
++
++			return
++		}
++	}
++}
++
+ // The affiliation of the player another one looks at: the letters of his job say it; a bot has no job, so while team play runs its team field does (a citizen is of the
+ // Proletarians, which the plaque calls Proletarian, an insurgent of tsrp_roambots of the Insurrection, which it calls Insurgency).
+ H9_AffiliationOfPlayer(Index,Out[],Len)
+@@ -3319,6 +3353,7 @@
+ 	JobName[0] = 0
+ 	if(UTIL_ARP_ValidJobId(g_JobId[Index]))
+ 		array_get_string(array_get_int(g_JobsArray,g_JobId[Index]),1,JobName,32)
++	H9_BotJob(Index,JobName,32)
+ 
+ 	g_PlaqueNum = 0
+ 	H9_PlaqueAdd(HUDK_PLAQUE,"%s",Name)
+@@ -3815,6 +3850,7 @@
+ 			JobName[0] = 0
+ 			if(UTIL_ARP_ValidJobId(g_JobId[Index]))   // H9: never the job array of a job that is not there
+ 				array_get_string(array_get_int(g_JobsArray,g_JobId[Index]),1,JobName,32)
++			H9_BotJob(Index,JobName,32)
+ 
+ 			AffilLine[0] = 0
+ 			if(Plaque)

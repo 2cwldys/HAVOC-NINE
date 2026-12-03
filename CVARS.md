@@ -873,7 +873,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 39 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 40 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -889,6 +889,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_gamename` | (empty) | (no description yet) |
 | `arp_goddoors` | `1` | (no description yet) |
 | `arp_godwindows` | `0` | God windows: 1 makes EVERY func_breakable unbreakable (manhole covers, vents, glass, crates); doors are protected by arp_goddoors |
+| `arp_h9_bot_jobs` | (empty) | The job a bot's plaque names by its team (bots have no job of their own): the Middle Sea Republic's, the Insurrection's, the Proletarians', split by ";". |
 | `arp_h9_itemglow` | `1` | 0 no pulse is sent and the beat stops at its next turn. |
 | `arp_h9_itemglow_color` | `180 60 255` | (no description yet) |
 | `arp_h9_itemglow_radius` | `200` | (no description yet) |
