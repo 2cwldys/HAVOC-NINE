@@ -47,6 +47,26 @@ SOURCE   drop in a folder or some images. png, bmp, tga and jpg. Duplicates are 
          not assumed, and the Run tab log says what was found ("ring ft-lf-bk-rt joined") or that
          the pictures did not say and the faces were done one at a time.
 
+GAME     "Add map, WAD or list..." takes the game's own files, as many at once as you like:
+           a map (.bsp, GoldSrc's version 30 or BSP2)   every texture it draws: its own, and the ones it takes from
+                                                        the WADs (the WADs its worldspawn names, then every WAD in
+                                                        the game folder)
+           a map's .res                                 the map beside it (its .bsp), else every WAD the list names
+           a WAD (.wad)                                 every texture in it; decals.wad as decals
+           a list of texture names (.txt or .lst)       one name a line, found in the game folder's WADs
+         The tool textures a map never draws (clip, origin, sky, aaatrigger ...) are left out, and a texture used
+         by several maps, or under several names, is one job with several places to go. The pixels are read
+         exactly as the engine reads them and as the texture pack (tools\texpack) does: a '{' texture is a cutout,
+         a decals.wad decal a gradient; the same texture hashes the same here and in the pack.
+
+         "Game folder..." is the mod folder (ts) the WADs are found in and where "Save into game..." writes; it is
+         found from the first map you add (the folder above maps\) when you have not set it.
+
+         "a map's textures for that map only" (the default) puts a map's textures where the engine looks for that
+         map first: materials\maps\<map>.bsp\<name>. "for every map" puts them in materials\common\<name>, which
+         every map uses when it has no copy of its own; pick it when the textures are shared and the same
+         everywhere. A WAD's textures and a list's go to materials\common, decals to materials\decals.
+
 RUN      Fidelity, from 0 to 1, is how much of the model's result to keep against a plain Lanczos
          enlargement. 1.00 is the model alone. Lower it when the model invents: this is the knob
          that fixed the RepuHeavy armour, whose woven mesh came back as invented diagonal ribbing
@@ -74,6 +94,13 @@ RUN      Fidelity, from 0 to 1, is how much of the model's result to keep agains
          A sky face is always saved as a 24-bit RLE TGA named as the engine asks (<set>rt.tga ...),
          whatever Format says: the engine looks for a sky as dds, tga or bmp and never as png. The
          game reads it from gfx\env, and from materials\gfx\env first when the HD textures are on.
+
+SAVE     "Save into game..." asks for the mod folder (ts) and writes every result where the engine reads it:
+         <ts>\materials\<place>.png (or .tga, the Format), each texture to each place it was found for, a loose
+         picture to materials\common\<its name>, a sky face to materials\gfx\env. That folder is the HD pack: play
+         with host_allow_materials 2, or hand ts\materials to the release (docs\HD_TEXTURES.txt). A '*' name is
+         written with '!' in its place, as the engine and the pack name it. "Save all as TGA..." still saves
+         everything into one folder of your choosing, as before.
 
 REVIEW   the point of the whole program. Every result at 1:1 against the original and against a
          Lanczos control, sorted worst first by DRIFT -- shrink the result back to its original
@@ -117,10 +144,8 @@ pack's manifest keys on the model's own hash for exactly this reason.
 
 WHAT IT CANNOT READ YET
 -----------------------
-Plain image files only. It does not read .wad, .bsp, .mdl or .spr; tools\texpack does, through
-SMAK, which is Node. Porting the WAD3 and BSP miptex readers to Python would be small, and the
-model and sprite readers would not be. The window says so plainly rather than skipping a file it
-cannot open in silence.
+Models (.mdl) and sprites (.spr): tools\texpack reads them, through SMAK, which is Node. Pictures, maps,
+.res files, WADs and texture lists it reads itself (core\goldsrc.py).
 
 
 ANTIVIRUS

@@ -8,6 +8,10 @@ gigabytes deep.
 
 A skybox is six pictures that meet along the edges of a cube, so it is upscaled as a set (core/skybox.py)
 and each face then appears in the review like any other picture.
+
+The game's own files come in too (core/goldsrc.py): a map (.bsp), its .res, a WAD, or a list of texture names. Each texture
+then knows where the engine looks for its replacement, and "Save into game..." writes every result there, under the mod's
+materials folder, ready to play or to pack.
 """
 from __future__ import annotations
 
@@ -27,15 +31,16 @@ from ui import theme
 from ui.banner import Banner, asset
 from core import images as im
 from core import skybox as sk
+from core import goldsrc as gs
 from engine.runner import Upscaler, faithfulness
 
 TITLE = "H9 UPSCALER"
 
 
 class Item:
-    __slots__ = ("path", "key", "src", "out", "state", "drift", "control", "w", "h", "sky", "blend")
+    __slots__ = ("path", "key", "src", "out", "state", "drift", "control", "w", "h", "sky", "blend", "dests")
 
-    def __init__(self, path, src, key, sky=None):
+    def __init__(self, path, src, key, sky=None, dests=None):
         self.path = path
         self.src = src            # RGBA uint8
         self.key = key            # sha256 of the pixels
@@ -46,6 +51,7 @@ class Item:
         self.h, self.w = src.shape[:2]
         self.sky = sky            # (SkySet, face suffix) for one face of a skybox, else None
         self.blend = None         # the model share a sky face ended up with
+        self.dests = list(dests or [])   # where the game reads it, under materials/ and without the extension
 
     @property
     def name(self):
@@ -71,6 +77,7 @@ class App(ttk.Frame):
         self.stopping = threading.Event()
         self.upscaler = None
         self._previews = []       # keep PhotoImage alive
+        self.game_dir = None      # the mod folder (ts) the game's files came from, where "Save into game..." writes
 
         self._build()
         self.after(80, self._drain)
@@ -118,6 +125,17 @@ class App(ttk.Frame):
         ttk.Button(row, text="Clear", command=self.clear).pack(side="left", padx=6)
         ttk.Label(row, text="png, bmp, tga, jpg. A skybox is six faces: rt bk lf ft up dn.",
                   style="Muted.TLabel").pack(side="right")
+
+        game = ttk.Frame(t)
+        game.pack(fill="x", pady=(0, 10))
+        ttk.Button(game, text="Add map, WAD or list...", command=self.add_game_files).pack(side="left")
+        ttk.Button(game, text="Game folder...", command=self.pick_game_dir).pack(side="left", padx=6)
+        self.per_map = tk.BooleanVar(value=True)
+        ttk.Radiobutton(game, text="a map's textures for that map only", value=True,
+                        variable=self.per_map).pack(side="left", padx=(6, 0))
+        ttk.Radiobutton(game, text="for every map", value=False, variable=self.per_map).pack(side="left", padx=6)
+        self.game_lbl = ttk.Label(game, text="game folder: found from the first map", style="Muted.TLabel")
+        self.game_lbl.pack(side="right")
 
         cols = ("size", "state")
         self.src_tree = ttk.Treeview(t, columns=cols, show="tree headings", height=14)
@@ -206,6 +224,8 @@ class App(ttk.Frame):
                            "back. Lanczos scores about 2; much higher means invented detail.",
                   style="Muted.TLabel").pack(side="left")
         ttk.Button(top, text="Save all as TGA...", command=self.save_all).pack(side="right")
+        ttk.Button(top, text="Save into game...", style="Accent.TButton",
+                   command=self.save_into_game).pack(side="right", padx=6)
 
         split = ttk.Frame(t)
         split.pack(fill="both", expand=True)
@@ -287,6 +307,49 @@ class App(ttk.Frame):
         self.status.configure(
             text="%d texture(s) ready%s" % (len(self.items),
                                             ", %d skipped as duplicates or unreadable" % skipped if skipped else ""))
+
+    def pick_game_dir(self):
+        d = filedialog.askdirectory(title="The mod folder (ts): the one that holds maps, models and the WADs")
+        if d:
+            self.game_dir = Path(d)
+            self.game_lbl.configure(text="game folder: %s" % self.game_dir)
+
+    def add_game_files(self):
+        fs = filedialog.askopenfilenames(
+            title="Maps, .res files, WADs or texture lists",
+            filetypes=[("Game files", "*.bsp *.res *.wad *.txt *.lst"), ("Maps", "*.bsp"), ("Map resource lists", "*.res"),
+                       ("WADs", "*.wad"), ("Texture lists", "*.txt *.lst"), ("All", "*.*")])
+        if not fs:
+            return
+        if self.game_dir is None:
+            self.game_dir = gs.game_folder_of(fs[0])
+            if self.game_dir:
+                self.game_lbl.configure(text="game folder: %s" % self.game_dir)
+        loader = gs.Loader(self.game_dir, per_map=bool(self.per_map.get()))
+        added = merged = 0
+        for f in fs:
+            try:
+                textures = loader.load(f)
+            except Exception as e:
+                loader.notes.append("%s: %s" % (Path(f).name, e))
+                continue
+            for tex in textures:
+                key = im.pixel_key(tex.rgba)
+                old = self.by_id.get(key)
+                if old is not None:
+                    for d in tex.dest:
+                        if d not in old.dests:
+                            old.dests.append(d)
+                    merged += 1
+                    continue
+                it = Item(Path(tex.name), tex.rgba, key, dests=tex.dest)
+                self.items.append(it)
+                self.by_id[key] = it
+                self.src_tree.insert("", "end", iid=key, text="%s   (%s)" % (tex.name, tex.source),
+                                     values=("%dx%d" % (it.w, it.h), "waiting"), tags=("muted",))
+                added += 1
+        note = "; ".join(loader.notes)
+        self.status.configure(text="%d texture(s) added, %d already in the list%s" % (added, merged, ("; " + note) if note else ""))
 
     def add_skyboxes(self):
         d = filedialog.askdirectory(title="Folder with skybox sets (six faces each: rt bk lf ft up dn)")
@@ -547,6 +610,38 @@ class App(ttk.Frame):
                 im.save_tga(target, it.out)
         self.status.configure(
             text="Saved %d file(s) to %s%s" % (len(done), out, (" (%d sky faces as TGA)" % len(skies)) if skies else ""))
+
+
+    def save_into_game(self):
+        """Every result where the engine reads it: <mod>/materials/<place>.<png|tga>. A texture from a map, a WAD or a list goes to
+        each place it was found for; a loose picture to materials/common under its own name; a sky face to materials/gfx/env."""
+        done = [i for i in self.items if i.state == "done"]
+        if not done:
+            self.status.configure(text="Nothing done yet.")
+            return
+        d = filedialog.askdirectory(title="The mod folder (ts) to write materials into",
+                                    initialdir=str(self.game_dir) if self.game_dir else None)
+        if not d:
+            return
+        mod = Path(d)
+        if mod.name.lower() == "materials":
+            mod = mod.parent
+        root = mod / "materials"
+        fmt = self.out_format.get()
+        written = 0
+        for it in done:
+            if it.sky:
+                sk.save_tga_rgb(root / "gfx" / "env" / it.name, it.out[:, :, :3])
+                written += 1
+                continue
+            for place in (it.dests or ["common/" + it.path.stem]):
+                target = root / (place + "." + fmt)
+                if fmt == "png":
+                    im.save_png(target, it.out)
+                else:
+                    im.save_tga(target, it.out)
+                written += 1
+        self.status.configure(text="Wrote %d file(s) under %s: the game reads them with host_allow_materials 2" % (written, root))
 
 
 def _own_the_taskbar_button():
