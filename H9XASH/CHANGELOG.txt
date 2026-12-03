@@ -1,0 +1,498 @@
+HAVOC 9 -- changes by build
+
+Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
+
+Not yet released (after build 1.70)
+-----------------------------------
+  2026-12-03  be4539bf  ORIGIN 67 and 68: the right date
+  2026-12-03  427dbb32  Movement: a player can stand up where the map's standing and ducking hulls disagree (Alexandria MSR floor)
+  2026-12-03  0fe50140  Bot plaque jobs: Soldier for the Republic's bots, Insurgent for the Insurrection's, Laborer for the citizens
+  2026-12-03  ec76d9e7  A bot's plaque names its team's job (arp_h9_bot_jobs: Cadet, Recruit, Laborer)
+  2026-12-03  3611a104  New renderer: a glow shell is drawn as the old path draws it
+  2026-12-03  ec7a4420  H9 Upscaler: import maps (.bsp v30/BSP2), .res files, WADs and texture lists, and save straight into the game's materials folder
+  2026-12-03  3e6a4c08  SHIP_A_VERSION: the new rule is section 0c
+  2026-12-03  06f508be  SHIP_A_VERSION: every ship carries the latest packages and the latest updater, on the site, the game server and in the client
+  2026-12-02  d1b3ce2f  Siege claim console shows only while its town is in siege
+  2026-12-02  e1e5bb23  Recruiters offer Leave again; faction model lists hold every model the match modes give each side
+  2026-12-02  5032dfeb  CVARS.md complete: the index reads constant-held defaults and reTS's two team switches; the recruiting offices in docs/COMMANDS.txt
+  2026-12-02  f013cc6c  Client: a player's own weapon models over the server's custom hands copies (cl_h9_ownweapons, 1)
+  2026-12-02  8d585597  Faction roambots: Middle Sea Republic and Insurrection bots that patrol their faction's towns (tsrp_roambots 1.7, RCBot CHANGE 15)
+  2026-12-01  062e09b3  Apollo RP siege batch: faction marks, forced models, claimant rank, in-play team moves, siege banner, recruiters, bot pacing
+  2026-12-01  74665871  reTS mp.dll: mp_teamchange_spectate (default 1, TS's rule) lets a plugin keep a player in play on a team change
+  2026-12-01  8eeeb068  Discord card: a map with no picture of its own shows the main menu's picture, not the application icon
+  2026-12-01  831789a4  README: h9_newrenderer among the switches that give TS 3.0 as it ships; CVARS.md regenerated from the full tree
+  2026-12-01  20937632  Fix CI: ORIGIN.txt item 56 (solid NPCs, automatic prop boxes); client.dll.patch records the built client; presets hold ARP_Core's and ts_matchmode's hashes
+  2026-12-01  780a933f  gitleaks: Apollo RP's ARP_H9_* native names are not keys (generic-api-key read ARP_H9_TownKey as one)
+  2026-12-01  2f29969b  gitleaks: Apollo RP's ARP_H9_* native names are not keys (generic-api-key read ARP_H9_TownKey as one)
+  2026-12-01  6e73ad29  Client: a crouched kick sweeps with the body's own duckkick, placed where the standing kick's legs are
+  2026-12-01  c0b2d234  Revert "Client: a crouched kick shows the body's own duckkick; the kick retarget follows the eye height"
+  2026-12-01  6e1b9766  Client: a crouched kick shows the body's own duckkick; the kick retarget follows the eye height
+  2026-12-01  cb312540  Client: hands baked on a worker thread (no stall on a model change); the kick retarget's leg twist and left/right fixed
+  2026-12-01  8b72d8d9  Generated hands: baked from the player model's own texture, not recoloured; droids keep their droid set like the Mech
+  2026-12-01  28709f6e  Client: in a kick the first-person body's own legs follow v_melee's kick
+  2026-12-01  ef2d2652  Generated first-person hands, sleeves and kick legs from each player's own model (h9_customhands 1); the hand-made sets move to 2; the Mech keeps his
+  2026-12-01  817bc253  New renderer: no black patches on models whose vertex normals oppose (the proletarian waists)
+  2026-12-01  dc7ef12d  Client: the first-person body hides for every kick, and the original kick legs show
+  2026-12-01  410c34b1  Client: the first-person body's legs do the kicks; v_melee's kick legs never draw with it; the chest cut follows the eyes
+  2026-12-01  0b75e103  New renderer: the first-person body casts no shadow and stays out of the mirror; CVARS.md lists cl_h9_body
+  2026-12-01  0bac0ee9  Client: your own legs and lower body in first person (cl_h9_body), with the server's custom hands
+  2026-12-01  35eb4f2b  New renderer: h9_nr_shadows names every visible lamp; the view and player model switches are not reserved
+  2026-12-01  7d5987ca  CVARS.md: the new renderer's h9_nr_* cvars, the client's water and near-miss sounds, arp_h9_propclip_auto
+  2026-12-01  ae8bd791  New renderer: every visible lamp casts shadows (shadow atlas), and the player's own shadow in first person
+  2026-12-01  c0a4366c  Apollo RP: the K-Line cash machine is solid and an ATM; station_art joins the automatic prop boxes
+  2026-11-30  7a891462  New renderer: the shading resolution follows the window (h9_nr_shade_scale)
+  2026-11-30  0643d3c8  New renderer: shadows from up to 8 lights, glow on real light fixtures, faster first load
+  2026-11-30  e94f1919  New renderer: map setup and switching on reuse the relief maps and shaders
+  2026-11-30  65504a1a  New renderer: engine-h9-newrenderer.patch in the chain, ref_gl.dll built with it
+  2026-11-30  60c6c8b8  Client: water splashes, bubble trails, near-miss whizz and muzzle crack
+  2026-11-30  e0cc4165  Engine: the say: line no longer covers the last chat line
+  2026-11-30  b0e0b0c0  Apollo RP: NPCs are solid even off the floor; benches and ATMs get a box on any map
+  2026-11-30  66f85559  GoldSrc asset toolkit in tools/goldsrc_toolkit, credited to Aurora
+  2026-11-30  7534d6e1  Hive NPCs: the deployed npcs.ini follows the master (no old teller or ATM droid by the bank)
+  2026-11-30  8c0d8eb9  Siege: Xenon City's claim console out of the cell doorway
+  2026-11-30  c5775d3c  Docs: the siege's known limits; ARP_H9_ADDITIONS says it is built
+  2026-11-30  e851e310  Build: H9XASH keeps its own Metamod plugins.ini
+  2026-11-30  09b4690b  ARP siege, phase 1: towns go under siege, are claimed and change hands
+  2026-11-30  df1cdc49  Client: a colour for each line of a notice (the siege banner)
+  2026-11-30  f87321ae  Apollo RP: the recruiting offices and the invisible teller, as TSM builds them
+  2026-11-27  2d8720d8  Bump SMAK from `a2b3c37` to `2c57410`
+  2026-11-25  44b87a55  Roleplay bots: a userinfo stagger for joining citizens (tsrp_roambots_join_pace)
+  2026-11-25  7c5f9052  nopowerup 1 on roleplay maps and while Apollo RP runs
+  2026-11-25  186163ed  h9_customvgui 0: H9's panels in TS 3.0's HUD grey-blue with white text
+  2026-11-25  029fc1eb  h9_customvgui: H9's purple, or The Specialists 3.0's own colours
+  2026-11-25  cd05ea09  Bump ES from `3285cdc` to `8a88033`
+  2026-11-23  87170691  Allow colored text, H9 Themed in the H9XASH-Updater
+  2026-11-23  4d424f03  update-game keeps the game server's name
+  2026-11-23  bf766c02  verify-release checks that every file the manifests name is on the host
+
+Build 1.70 (2026-11-23)
+-----------------------
+  2026-11-23  57d03fb0  Build 1.70
+  2026-11-23  ca6f4db9  Engine and web client rebuilt for 1.70
+  2026-11-23  f97eda2a  HD textures doc: the skies
+  2026-11-23  efdd2e45  HD skies: skies.py makes each set 4x, and the upscaler window takes a skybox folder
+  2026-11-23  8331790e  A sky set in the HD pack is used before the game's own
+  2026-11-23  ab7e5354  The Docker image and the Pterodactyl egg say build 1.69
+  2026-11-22  4b8e80dd  Web client rebuilt for build 1.69
+  2026-11-22  2efbb3f8  Engine notes and h9webview.dll rebuilt for build 1.69
+
+Build 1.69 (2026-11-22)
+-----------------------
+  2026-11-22  e08f5b9c  Build 1.69
+  2026-11-22  f1264f0e  A game on the server's release is no longer refused as out of date
+  2026-11-20  0a1f1c3e  Update .gitignore
+  2026-11-20  efc7c6e0  Playtest data: the bots' learned data
+  2026-11-20  09afb0df  The overlay's server.cfg turns h9_customweapons on, as H9XASH's does
+  2026-11-20  41a75c6f  A Mech's thruster and landing dust in every mode that plays the Mech
+  2026-11-20  6ecfe733  The radio and the next ambient track always replace the one playing
+  2026-11-20  1e336d6c  networking.ini says MSR-XASH, as the TSM copy does
+  2026-11-20  3385aab6  Playtest data: RCBot visibility for h9_te_wasteland and h9_up_lift, and the bots' learned data
+  2026-11-20  ebb0136f  Links on the drawn MOTD page that open a new window reach the confirm box
+  2026-11-20  418136d3  The splash MOTD is drawn inside the game's own frame
+  2026-11-20  6fa75a45  Internet radio in the engine, and the certificate its station needs
+  2026-11-20  687381c7  Plugin copies catch up with src, h9_radio ships and is on by default
+  2026-11-19  f72ac123  Keep the MOTD browser's cache folder out of git
+  2026-11-19  7b46c304  Ping the changelog role with the release post, and announce a missed release by hand
+  2026-11-19  149538d0  Deliveries: stop only the service a delivery changes (NOT REVIEWED)
+  2026-11-19  d334ee3e  A server left unnamed in Create Game is called Havoc 9 Server, not "empty"
+  2026-11-19  36069fc9  The text MOTD welcomes players to HAVOC 9, not The Specialists
+  2026-11-19  8d2c30a1  Write the patch notes out of the commits that made each release
+  2026-11-19  0ce8b4a6  Patch notes on the downloads page, kept from the admin panel
+  2026-11-19  e69ff648  Write down that work gets tested where it can be
+  2026-11-19  2852391c  Tell a container operator when their image is behind
+  2026-11-19  c7ecd0db  A welcome splash for people already in the game, and the way to help if they want to
+  2026-11-19  9624f46f  Let everything that reads h9_clientid accept a short form as well
+  2026-11-19  e8c1b1a2  Maintenance mode: close the whole site, without locking out who can reopen it
+  2026-11-19  c6b3eec7  Make a delivery do its work once, and stop it leaving the site down
+  2026-11-19  cde253cf  Remember the downloads' hashes instead of re-reading 4 GB every deploy
+  2026-11-19  8b28f04e  Say one thing in the release embed and stop
+  2026-11-19  97cd25a8  Announce a release from the bot that already follows the build
+  2026-11-19  c30d44a3  Size the host's own space check against the delivery too, not a flat 20 GB
+  2026-11-19  df3fbf9d  Announce a release in Discord from the host, once the install has actually worked
+  2026-11-19  eb3a4871  Internet radio on the music channel, owned together with the ambient rotation
+  2026-11-19  15657c1a  Give the host ten minutes of silence before ssh gives up
+  2026-11-19  662a66ae  Size the host space check against the delivery, not a flat figure
+  2026-11-19  58cc1a8a  The browser build leaves the HD textures out, and refuses to be built if they come back
+  2026-11-19  1145bf95  Docker: the version and the Pterodactyl egg at 1.68
+  2026-11-19  cc052a1f  The official presets name the EntMod and HookMod Metamod plugins
+  2026-11-19  3a01c61c  Record the Apollo RP vformat fix in ORIGIN.txt
+  2026-11-19  a543c01f  Ask the host for room before sending a delivery, not after
+  2026-11-19  eaa4dff2  The host sweeps old deliveries and checks for room before it writes
+  2026-11-19  9063915e  Overlay: the release gate at 1.68 and the HD texture fetcher
+
+Build 1.68 (2026-11-19)
+-----------------------
+  2026-11-19  29fd0af4  Build 1.68: the join screen, the Apollo RP vformat fix, and the Mech Warrior effects
+  2026-11-19  ff6d9dfc  The updater ships with the client, runs from the game folder, and goes in the Dockerfile and the egg
+  2026-11-19  6a70b04a  Remove what the licence rename and the submodule replaced
+  2026-11-19  eee9f187  Mech Warrior: dust where a Mech lands, thrusters while it stunts, and the rocket from the right arm
+  2026-11-19  4fe8025c  Licensing and docs: the SDK licence, b2executable, and the local agent scripts
+  2026-11-19  e7077f4f  Apollo RP: vformat read an argument that was never passed, on every ARP_ClientPrint
+  2026-11-19  fa0073cf  Engine: the join screen was complete and invisible, because three lines took the menu back down
+  2026-11-19  154152b8  ship.ps1: wait on the build process, never on its output
+  2026-11-19  20605cad  The host waits for a received file's handle instead of failing on it
+  2026-11-19  883a9d2b  Record the bat2exe submodule in .gitmodules
+  2026-11-19  b9a71b54  Deliver a fix into the build that is already published: four packaging files
+  2026-11-19  fe165046  Local agent tooling, the Play HAVOC 9 launcher, and the Half-Life SDK licence beside the game
+  2026-11-18  20e9b727  Ship H9XASH-Updater.exe inside the Windows ZIP
+  2026-11-18  5ab8a6e9  PATCH_CHANGELOG: record that engine-h9-userinfo-client.patch only moved
+  2026-11-18  cc88b340  Record engine-h9-png.patch, and ship the HD texture fetcher with the game
+  2026-11-18  53026d3e  verify-release reads the bot's own log; a site-only delivery
+  2026-11-18  e4a0c1ed  Engine patches: the join screen names the map, the Discord card names the place
+  2026-11-18  aea55505  Map pictures are named for the place, not for the mode
+  2026-11-18  111a089e  Mech Warrior: a thruster while a Mech stunts, and dust where it lands
+  2026-11-18  097a574e  Mech rocket launcher: its own viewmodel sequences
+  2026-11-18  dfa673db  h9_cacerts.ps1: never write a shorter certificate list
+  2026-11-18  7d4c98c3  Bump SMAK from `774d078` to `a2b3c37`
+  2026-11-18  b12e71fc  Upscaler GUI: choose PNG or TGA on export
+  2026-11-18  2c13898d  Deploy: re-send a dropped archive instead of the whole delivery
+  2026-11-18  e00d87ad  HD texture export only .ini
+  2026-11-18  05162fa7  HD textures: restore the transparency the extract was throwing away
+  2026-11-18  2c61b185  Stop a pull recursing into the engine's own submodules
+  2026-11-18  837a2124  Bump SMAK from `02c3370` to `774d078`
+  2026-11-18  561cc435  Run the Linux dedicated server in a container, and on a game panel
+  2026-11-18  d88a6da1  Fix two player models that cannot load on a case-sensitive filesystem
+  2026-11-18  7ee218c3  texpack: close the file system races CodeQL found
+  2026-11-18  9fe4bb5d  Add H9 Upscaler, a self-contained texture upscaler with a window
+  2026-11-18  8e170e83  HD textures: publish, deliver and download them
+  2026-11-18  470b5ddc  Add voidtools/ES as a submodule
+  2026-11-18  9f6552f3  Add sdhlt as a submodule, and let Dependabot offer it
+  2026-11-18  7007369a  HD textures: the upscaling tools, the pack layout, and the client fetcher
+  2026-11-18  9d301426  Add hyperframes as a submodule, with its licence
+  2026-11-17  6ea6c607  Update dependabot.yml
+  2026-11-17  eadf3ae1  Patch chain: tools\h9chain, a harness for correcting the chain
+  2026-11-17  20103921  Lint: drop README.txt from the public-docs set
+  2026-11-17  7618c969  Bump SMAK from `142ddb4` to `02c3370`
+  2026-11-17  9514f1db  Update entmod and hookmod in official presets
+  2026-11-17  175fdff1  README: EntMod in the game mode list, the engine submodule in building
+  2026-11-17  2234536c  Server list bot: lowercase Discord status
+
+Build 1.66 (2026-11-17)
+-----------------------
+  2026-11-17  ca6bdebb  Build 1.66
+  2026-11-17  18d999d8  Engine patches: fold spraywad into spraypicker, add the menu background video
+  2026-11-17  4fe45409  ship.ps1: stop hanging on vctip, stream node output, add ship-status.ps1
+  2026-11-17  3eee3cda  Engine: xash3d-fwgs as a pristine upstream submodule
+  2026-11-17  b7cfbf1d  Stripper2: Windows build via MSBuild (Metamod-R DLLEXPORT fix)
+  2026-11-17  b8bcc3ea  EntMod: block the underlying weapon while the entity mover is equipped
+  2026-11-16  d90e7247  Stripper2: README on the Metamod-R port; gitignore dist build artifacts
+  2026-11-16  fd543a62  Fix CI: presets include EntMod/HookMod; ORIGIN.txt notes the invisible-banker fix
+  2026-11-16  730f8b01  Stripper2: port to Metamod-R so it builds (Linux verified)
+  2026-11-16  9136e413  Stripper2: build scripts (Win + Linux), license entry, C++98 scope fix
+  2026-11-16  9e5c9166  EntMod4/HookMod: patch-chain notes in EntMod4/patches/ (history + size + SHA256)
+  2026-11-16  5e0741c8  Map listing update
+  2026-11-16  4a505826  Keep DF_admins.txt out of shipped packages
+  2026-11-16  32817bd5  EntMod: enable sv_cheats while the tools are live; weapon_entmover toggles off
+  2026-11-16  467751ea  Add Stripper2 plugin and source (GPLv2 OR newer)
+  2026-11-16  f58734b7  Add StripperCS2 as a submodule (Source2ZE/StripperCS2, master branch), mirroring the SMAK setup
+  2026-11-16  d5087055  Full entmod commands list
+  2026-11-16  c41c9f0b  gitignore AMXX Precacher Redux runtime output (configs/precache/)
+  2026-11-16  b71a901a  EntMod: register commands with the engine so they show and run; entmod shows state
+  2026-11-16  377bdf02  EntMod: clearer DF_admins example
+  2026-11-16  bd586b93  EntMod/HookMod: activate on 'entmap' in the map name + log the gate decision
+  2026-11-16  e5baa0ee  ShoveMod: custom sound, ARP use-key menu entry, 128-slot fix
+  2026-11-16  afb8b5f3  Ranked: a server de-ranks while the EntMod tools are active
+  2026-11-16  6ae3e174  EntMod + HookMod: recover full source from the shipped DLLs, build Win + Linux, wire into H9XASH
+  2026-11-16  255ed5d5  h9_tsrp_hive: one Gear Guys property, bank/MSR inner doors, pass-through bankers
+  2026-11-16  01a72fff  First-time setup of the Visual C++ runtime for the bots; ssh private keys are ignored by git
+  2026-11-16  747ed08c  Delivery: a release writes lists, not ZIPs; the host zips from what it kept; ship.ps1, verify-release.ps1, update-game.ps1; host packages are never public
+  2026-11-16  cd29c421  Engine and web client builds for 1.65
+  2026-11-14  2c7d3b42  Add shovemod source, ready for H9 modifications
+  2026-11-14  167c620c  Add missing precache.amxx
+  2026-11-14  98cf13a8  Add src/.keep files for eventual decompile work
+  2026-11-14  55f77af8  Adds HookMod & uChmViewer as a submodule
+  2026-11-14  81ff626c  Add EntMod4 to Repo (Not Client Yet)
+
+Build 1.65 (2026-11-16)
+-----------------------
+  2026-11-16  0c3a2d79  The join gate's release is the build (1.65): the same versioning, written by every bump, and read back out of the compiled plugin
+  2026-11-16  44a9586c  Engine: the client keeps 512 characters of userinfo, four fixes from the review of 1.64, and the patch chain verifies again
+  2026-11-15  fa4416b1  The web client's startup intro plays once and ends; only the menu's video loops
+  2026-11-15  cd67e97d  A server that proves its address goes live at once: the official preset decides, not an admin's click
+  2026-11-15  40cab998  Trim string that triggered secret scan
+  2026-11-15  695d6581  Add documentation for SSH VPS shipping
+  2026-11-15  94b3fb4b  Docs: shipping a version, the whole run in order
+  2026-11-15  5640cdc8  Release 1.63
+  2026-11-15  37d4713c  Deploy: the host's own scripts are refreshed first, and the receiver takes updater files from the store
+  2026-11-15  39806d78  Web client rebuilt from the 1.63 engine and client; its stager leaves out the PC's own certificate list
+  2026-11-15  263913d9  Client 1.63: the race and rally client with the menu arrow and no team dots on a roleplay map
+  2026-11-15  97e1c977  Engine: the say line is raised clear of the HUD, h9_upscale is on by default, the engine rebuilt
+  2026-11-15  e23ecb3f  The listenserver.cfg overlay keeps h9_customweapons 1
+  2026-11-15  79edabc7  The Combat Engineer's turret draws its shots as the Mech's M60 does
+  2026-11-15  40ee9ccc  h9_public: a Create Game that sets it announces itself to the H9 server list
+  2026-11-15  4290ed23  Updater: the certificate lists are loaded once, and only for https
+  2026-11-15  4cc37435  A Create Game that announced itself to the H9 server list is public: its players show under it
+  2026-11-15  2f04c939  Create Game keeps the name typed in the menu
+  2026-11-15  1d978f3d  Official plugin list: a release builds it, sends it, and the host imports it
+  2026-11-15  d03c4727  delta.py: the store and a laid-out folder hold copies, never hard links
+  2026-11-15  b1c5d721  Servers page: the servers that announce themselves to the list are on it, and it keeps up
+  2026-11-15  3e7f2e99  Server list: a server that does not answer is off the list at once, and a closing one says so
+  2026-11-15  0a35974b  Latest web & script improvements
+  2026-11-15  f37454a4  Release 1.62
+  2026-11-15  e885584d  CI: actions pinned to commits, and CODEOWNERS
+  2026-11-15  36ae701d  Server list bot: names the H9XASH build it serves, and keeps running without access to its guild
+  2026-11-15  abd5d28b  h9_presence 1.13: says why h9web cannot be reached instead of failing silently
+  2026-11-15  735b915b  Certificates: the game trusts what the PC trusts, and Mozilla's list of 2026-11-05
+  2026-11-15  f1434b97  deploy-vps.ps1 and packaging.ini: one command builds a release and delivers it to the host
+  2026-11-15  69425c8c  Windows host: Cloudflare addresses, the site gate, locked code, and start, stop, restore and check scripts
+  2026-11-15  f604649e  h9web backups: only a real checkout counts as one
+  2026-11-15  7c465b3b  havoc9.org: privacy notice and self-hosted fonts, a link preview card, downloads grey out when missing
+  2026-11-14  1ea3bc32  Update gitignore for sensitive keys
+  2026-11-14  1525d5dc  README: the race and rally mode in the table of modes
+  2026-11-14  9d68bf71  rc_rally01: the car's collision floor rebuilt (a pit in hull 1 on the start straight)
+  2026-11-14  4033262a  Race and rally mode: reTS game and client code, the rally cars and interior, rc_rally01, sounds
+  2026-11-14  8110c4d2  Rally cars drawn with their brand's model (volkra, amberline, kestrel), generic fallback
+  2026-11-14  316f22aa  Rally sounds: our own files under sound/h9/rally/ (engine, whine, voc_*), made with SMAK; HL Rally's names and per-model engines dropped
+  2026-11-14  9c130104  Rally spectators follow HL Rally: TV camera on the followed car, chase-free observer, attack/attack2 to change player
+  2026-11-14  485cd630  Rally TV camera (HL Rally's CAM_TV_Mode: nearest info_camera, aim, distance FOV, in the c cycle) and ground probes stop on other cars
+  2026-11-14  f15c3a39  Rally car: the body's chrome overlay, HL Rally's rally_chrome pass for the car (added, bones merged, ambient 24), models/h9/rc_rally_xs_chrome.mdl
+  2026-11-14  b336388c  Rally put-back as HL Rally's kill: exact respawn of the last checkpoint passed (the line before the first), counter back one only when the grid stands in; rally log cvars default 0
+  2026-11-14  48c84c56  Rally client: ground probes aimed along the physics' tilt (HL Rally's AngleVectors(pmove->vuser1)), not the drawn tilt
+  2026-11-14  9f53f18f  Rally logs: every server pmove command of every car to rallylog/srv_<map>_<time>.txt (h9_rally_log, default 1) and the client's input model per frame to rallylog/cl_*.txt (cl_h9_rally_log), CSV with headers, buffered, 50 MB cap
+  2026-11-14  fe558291  Rally pmove as HL Rally's own: BSP hull 1 on rally maps (rhull), horizontal friction/pull axes, int half length, air acceleration, flat body in the air, unquantised tilt, HL Rally's body-check order
+  2026-11-14  010e6c18  Remove the patch proposal folders from the repo root
+  2026-11-14  72cf835c  H9WEB_ADMIN.txt: closing the download area and the web client
+  2026-11-14  f32c625d  Site: pages grey out a closed part, the admin panel has a SITE tab, and nginx gates the parts
+  2026-11-14  75538569  h9web: the download area and the web client can be closed
+  2026-11-14  c76674c0  Buy menu: a respawn gives the mouse back
+  2026-11-14  4aac7912  VGUI: a map change keeps the menu definitions, and a player new to a map gets them again
+  2026-11-14  3fc1890e  Match mode: the Officer's kung fu is given again after a late arm and after a loadout hand-over
+  2026-11-14  b38315ce  CTF: a flag keeps its own side's colour while it is carried
+  2026-11-14  93cdfe05  Rally car menu: the showroom camera is set for a spectator's refdef too (the car stood at world origin out of sight), black room and floor pool of light as HL Rally, tempent persists
+  2026-11-14  4b734ef8  Rally: the client's prediction gets no tilt from the server and starts flat (HL Rally sends vuser1 to nobody); a car no longer tips further each frame by a bank
+  2026-11-14  78665c9a  Rally shop contract: buy replaces its class's part with no refund, as HL Rally
+  2026-11-14  545d8d32  Rally: the car menu and shop on the client (main menu, car menu, Customise, showroom, camera at info_vgui_start, selectcar key)
+  2026-11-14  4f485480  Rally: the server side of car selection, money and the shop (changecar, spectate, selectcar, buy; per-player class, parts in physinfo rh/rt)
+  2026-11-14  7b06a03f  Rally: the car menu and shop's shared data and client/server contract (h9_rally_shop.h)
+  2026-11-14  2d7d9acd  Keymaps: only while the local player drives (alive, not spectating); dead or joining, FIRE must reach TS's respawn
+  2026-11-14  b187b036  Rally: a car takes no damage, does no jump or TS stunt (the handbrake's double tap set stunt bits that cut the throttle), and kill is HL Rally's put-back in a rally race
+  2026-11-14  742c92c7  Rally keymaps: i holds +h9_camdistance (HL Rally's +camdistance), now that it exists
+  2026-11-14  82cd2dda  Per-gamemode key layouts: h9/keys/<name>.txt keymaps run in rally mode instead of the player's binds (rally, rally_wasd), binds never written
+  2026-11-14  6fcc073b  Rally: +h9_camdistance/-h9_camdistance (HL Rally's +camdistance: the mouse moves the chase distance 20..2500 and does not steer); the time clock shows the whole allowance before the green light (HL Rally's TimeExtension); H9RStat carries the limit's length
+  2026-11-14  a4ed1783  Rally: no results table in the rally HUD (HL Rally has none); the countdown's numerals take HL Rally's exchanged angles outside the chase view; skid marks' width across the direction of travel (HL Rally's is the world's X: not kept, the owner's word)
+  2026-11-14  980324d4  Rally: HUD and effects branches merged; HL Rally's 3.6 s countdown in rally mode, headlights on impulse 100 (H9RLight), the exhaust's attachment told to the flame
+  2026-11-14  10671084  Rally: the local car's suspension bones moved by code (HL Rally's SHOCK-* bones, (fraction - 0.5) * 4 along z), looked up by name
+  2026-11-14  097e3f4a  Rally: the throttle as HL Rally's (the client works out the forward move from its gearbox, pmove reads it signed), the manual gearbox, the finish freeze, the tilt in vuser4, the slip on tilted axes, the wheels' turn rate and the suspension offsets
+  2026-11-14  a8913986  Rally HUD parity with HL Rally: its layout in pixels (speed, gear, lap, checkpoint counter, place, three clocks, time left, radar), the dials, needle and map as optional sprites, the countdown's 3D numerals; our notes, wrong way, lamps and gauge removed in rally mode
+  2026-11-14  f4fc483f  Rally effects: HL Rally's own skid marks, dust, shadow, lamps, headlights and flame for rally cars
+  2026-11-14  81f281e1  Patch notes check: an engine patch changed alone is a notice, a changed binary without its note still fails
+  2026-11-14  eee09efc  Patch notes: skip for the h9_upscale default
+  2026-11-14  37bed9ea  Wasteland: h9_ctf_wasteland, Capture the Flag
+  2026-11-14  cf1b73c6  Wasteland: h9_as_wasteland, Assault
+  2026-11-14  487756a1  Wasteland: h9_mw_wasteland, Mech Warrior
+  2026-11-14  234b5321  Wasteland: h9_ws_wasteland, Wave Survival
+  2026-11-14  29aeb98e  Wasteland: h9_up_wasteland, Capture the Uplink
+  2026-11-14  f50b1ab9  Wasteland: h9_te_wasteland, Team Elimination
+  2026-11-14  b03d7771  Wasteland: the h9waste sky and the map previews
+  2026-11-14  0ea11832  Wasteland: the generator, its sky and its RCBot waypoints
+  2026-11-14  4b24b9b4  README.md: map previews, the stock game, accounts and career XP, presets, Steam and networking.ini, the master server
+  2026-11-14  df59727f  CLAUDE.md: every cvar is listed in CVARS.md, in parity with COMMANDS.txt and its config
+  2026-11-14  f0ed0568  CVARS.md: the cvar index of the engine, the module and the plugins, and tools/gen_cvar_index.py that writes it
+  2026-11-14  7cecceda  Engine: h9_upscale defaults to 1
+  2026-11-14  7aa2ceb9  p2p h9rv test: the second hand-written signer uses the keyed body MAC
+  2026-11-14  1c7aac0f  VPS setup and package: blacklisted.ini is made, kept on a redeploy and never packaged
+  2026-11-14  220b0fb6  Server list: blacklisted.ini keeps servers off the list
+  2026-11-14  97097520  LICENSE.md and THIRD_PARTY_LICENSES: Emscripten and emsdk, the web client's toolchain
+  2026-11-14  1168a513  SECURITY.md: the modified-binaries note says us instead of me
+  2026-11-14  073ac5ba  CODE_OF_CONDUCT.md: the master server code of conduct
+  2026-11-14  2845d9ba  Bump actions/upload-artifact from 4 to 7
+  2026-11-14  1209e4b7  Bump actions/setup-node from 4 to 7
+  2026-11-14  7bf0e759  Bump actions/checkout from 4 to 7
+  2026-11-14  71b5919e  Rally: the wall-hit sound wired to the movement's crash amount (HL Rally's CL_CrashAmount), after merging the view and sound branches
+  2026-11-14  fcc2982e  README.md replaces README.txt: the Havoc Nine artwork, the same notices and build steps
+  2026-11-14  a666b070  Rally client parity with HL Rally: the views (chase pivot 10 and no height easing, zoom 70/100/35, bonnet, side, interior as the default and per map, the c-key cycle), the interior view model with wheel/speedo/tacho controllers and chrome overlay, the rear-view mirror as a second view pass, the body's terrain probes, noise, filters, air drift and steering/wheel rules
+  2026-11-14  97ba39c4  Rally: the server precaches the interior view model (models/h9/rally_interior.mdl, and its chrome overlay) when the files are on disk and sets the car's viewmodel to it
+  2026-11-14  a068e96e  Rally steering parity with HL Rally: the wheel's two recentring tests unclamped (I6), the heading by the new delta (I10), the slide against the yaw with this frame's input (I11, yaw part), no brake multiplier while starting in reverse (I12)
+  2026-11-14  0d68b2e9  Rally sounds as HL Rally plays them: the engine, whine, squeal, backfire and race voices on the client, every frame
+  2026-11-14  eb781fe6  CLAUDE.md: what comes in from another project is checked against the GPLv3 and recorded in LICENSE.md
+  2026-11-14  a0aa9b6a  P2P relay: the havoc9.org site address is H9RV_SITE_URL, read by the launchers from relay.site.ini
+  2026-11-14  13ccceee  P2P helper: the command file and the log are read through one open descriptor
+  2026-11-14  bc752ee1  Rally: the car's server box is HL Rally's (-5 -5 -1) to (5 5 1); the client's car detection takes it (and still the old box)
+  2026-11-14  ff50eb37  Rally race: HL Rally's movement settings while a rally map runs, the finish brakes then coasts, the put-back is HL Rally's k
+  2026-11-14  ae7bf40c  Rally movement parity: the car's per-command order, Euler friction, own FlyMove and Crash as HL Rally's
+  2026-11-13  a0458bc7  Licensing: the explainer is LICENSE.md, so that GitHub shows it in its license tile
+  2026-11-13  ed984d83  Licensing: LICENSING.md, the licenses in the folders they cover, the third-party licenses gathered
+  2026-11-13  82c5676b  Secret scan: the heartbeat test is restored, and gitleaks knows two documented false positives
+  2026-11-13  974f54cc  P2P: the signature of a host request covers the body with a keyed MAC, and the header is read into a Map
+  2026-11-13  a0164832  CodeQL: file races, biased random, header properties, anchored URL patterns, checked addresses and paths
+  2026-11-13  4d38640f  CodeQL: scan configuration, SMAK follows the newest deoroot/SMAK, CI for the submodule
+  2026-11-13  9f62b835  SMAK becomes a git submodule of deoroot/SMAK (1.0.1, pinned at 142ddb4)
+  2026-11-13  670b4c13  Rally: mouse steering brought to HL Rally's shipped sensitivity whatever the player aims with; the chase distance cvar renamed cl_h9_rallycam_dist (the owner's config had the old default 70 archived)
+  2026-11-13  db65422d  Rally mode client: HL Rally's steering (heading kept apart from the view, filtered by slip, time-based), chase camera along the velocity, FOV 90, HUD speed |v|/3, body roll/dive/squat and the driver's wheel on the front wheels
+  2026-11-13  1730d9a1  Rally mode: ground classified as HL Rally does, held by FL_FROZEN only, no water handling, body check before the move, kerb retry as theirs, HL Rally's gearbox for the engine sound, gauge dead band, h9_rally_debug
+  2026-11-13  6c6fac64  Comment out the secret workflow error
+  2026-11-13  91b49c10  Rally mode: a car inside a solid sliver is lifted out (up to its height) instead of standing still for ever
+  2026-11-13  e71a11a8  Rally mode sounds: the player-car has the h9_car's engine loop (six gears), skids by surface, landing, wall, splash, starter, horn, pops; precached for every map
+  2026-11-13  526fee0e  SMAK 1.0.1 (deoroot/SMAK, its commit 142ddb4): the clone replaces the older copy
+  2026-11-13  0b34a94f  Rally car: drawn for the local player too (the predicted player state has no box; the entity's own state and the local mode are asked)
+  2026-11-13  1a38e6e8  Race effects: the debug line's format string on one line
+  2026-11-13  d081e476  Race effects: cl_h9_racefx_debug prints once a second what the effects see (the owner saw no marks in game)
+  2026-11-13  d22891d4  Rally mode client: players that are cars drawn as the rally car, chase and driver cameras, car HUD
+  2026-11-13  db552883  Rally mode: the held car's handbrake by its real name
+  2026-11-13  fa1d6397  Rally mode: a held car stands on its handbrake and a slope does not roll it off the grid
+  2026-11-13  97edb5ef  Race: rally vehicle mode, the racer is the player (race_rules vehicle, cvar h9_rally forces it)
+  2026-11-13  be439d79  Rally mode: HL Rally's own handling numbers
+  2026-11-13  8353ea16  Rally mode: the player is the car, moved by pmove on both sides
+  2026-11-13  a9a1211d  Race effects: the driver's camera (the car's model, fully transparent) is not a car
+  2026-11-13  bb9f9d42  Race effects on the client: tyre marks on the ground, spray puffs, blob shadow, brake lights, snow and rain; the arithmetic tested with no engine
+  2026-11-13  55312a58  h9_car: its own sounds (sound/h9/race/): revs-driven engine loop, skid loops by surface, backfire, horn on +attack2, landing, wall hits, splash, starter; each used only when on disk, stock sounds stand in; every loop stopped in StopSounds
+  2026-11-13  eae798df  Race HUD: compact, four small corners with no panels and nothing in the centre (the owner: the first one covered the screen)
+  2026-11-13  b99dfb48  h9_car: slip, surface, airborne, braking and handbrake in the two blending bytes, for every client's effects
+  2026-11-13  4c890684  Race: snow and ice surfaces; race_rules "autojoin" seats players in a free grid car in a map with no lobby
+  2026-11-13  80c2896d  h9_car: "carscale", a small car in a full-size world (body, wheels and camera shrink; handling keeps the full-size wheelbase)
+  2026-11-13  c3121228  Race HUD: fixes from the review. The messages take the client's clock itself, not the last frame drawn (a minimised game took a wrong offset); they are read with the HUD switched off too; the TS HUD is back 0.7 s after leaving the car, not 1.5; the car's slide goes in fuser4, since the sound code lowers an entity's pitch by its fuser1 (the engine note dropped in every slide)
+  2026-11-13  8c3f033f  Race HUD in the client. A game that has it says so in its userinfo (_h9race, from cl_h9_racehud) and the race sends it six user messages in place of the text: the status five times a second (lap, place, speed, slip, the clocks' starts on the server's clock), the state when it changes, a note for a split, a lap, the finish and out of time, the lap's line and checkpoints once, every racer's place on the map four times a second, and the results. Any other game keeps the text HUD as it was, and a server without the race hears nothing
+  2026-11-13  9d17886b  In-game command list regenerated from COMMANDS.txt: h9_upscale, the P2P commands, the plugin count
+  2026-11-13  86c03b85  Compiled plugin h9_p2p, plugins.ini and the export stamp of the build that has it
+  2026-11-13  e87952f1  Docs: the testflow of the build of 2026-11-13
+  2026-11-13  90fb1d36  P2P: the plugin h9_p2p, the launchers and the guide (game side)
+  2026-11-13  91f0bdc3  P2P: hosting the relay from the repository: h9web module, website list, VPS packages
+  2026-11-13  8b2f3917  P2P: the relay and the helper (p2p/): join a listen game without a forwarded port
+  2026-11-13  9bbf83c5  Engine: h9_upscale, AMD FSR 1 for the 3D scene in ref_gl (off by default)
+  2026-11-13  991837b6  Docs: everything H9 added to Apollo RP in one list, and how the siege will work
+  2026-11-13  deabd619  Docs: eighteen ARP plugins, no GIVE TO in the inventory window, the cuffs rule in full
+  2026-11-13  acb5e60b  Hive: the Paradise Bank's glass doors are open state property (nobody can buy or lock them)
+  2026-11-13  82b7a490  Race: fixes from the review before the first test. A driver who quits lets go of his car. A car whose race is over brakes to a stop as a ghost the others drive through, and its driver stays in until the results (so he is in them). In a race +use must be held a second to get out. No picking a buggy while a race is ending. A newcomer restarts the warm-up. The way to the next checkpoint is measured along the waypoint line, not straight (the wrong-way watch fired on the right road, places swapped in hairpins). Speed in the status. Warnings for a map with no grid cars or no race_pick
+  2026-11-13  e0b53227  Race and car joined: a player becomes a buggy by choosing it in the lobby (race_pick), is held on the grid through the countdown, comes back after his last checkpoint with R, and is a player in the lobby again when the results are over or he gets out. A racer is a player at the wheel of a grid car (key slot); an empty grid car is not on the track. Nobody is hurt in a race map
+  2026-11-13  4da49164  h9_car: rally handling. Its speed is two numbers, along the nose and across it, so it slides: the tyres pull the path round to the nose with what the surface under the wheels gives, and a corner that asks for more leaves it drifting wide, nose in, losing speed
+  2026-11-13  1b4c90f9  race_gantry's default model is models/h9/rc_gantry.mdl, where the map's props are
+  2026-11-13  16122549  Race mode: race_rules and its entities (race.cpp), the bookkeeping apart (race_book.cpp) with its test
+  2026-11-13  e28fef29  In-game command list regenerated from COMMANDS.txt: the batch's cvars and commands
+  2026-11-13  ac278f94  Client: client.dll with the context menu of the use key (build of 2026-11-13 11:20)
+  2026-11-13  ac04b8d6  Compiled plugins, plugins.ini and the official preset hashes (build 1.61)
+  2026-11-13  c37c2c77  Export mirrors: plugin sources and Apollo RP configs in src/ and the game folders
+  2026-11-13  78faa27f  Docs and switches of the batch: arp.cfg, ORIGIN.txt, the reference files, the documentation checker and build.bat
+  2026-11-13  41768f48  Drainage: the trains are silent and their rumble and shake keep time with them (the five drainage maps)
+  2026-11-13  17870459  Mech: the M60's bullets leave a trail that fades out behind them (sprites\h9_bullet_trail.spr)
+  2026-11-13  1ecde026  Apollo RP: the item catalogue (docs\ARP_ITEMS.txt), written from the plugins' sources and the shops' npcs.ini
+  2026-11-13  506e2727  Apollo RP: solid props (ARP_PropClip, arp_h9_propclip), four bookshelves and bookcases of the hive
+  2026-11-13  6ef8d8dd  Apollo RP: the use key on a player opens a menu with a cursor (ARP_H9Ctx, arp_h9_ctxmenu)
+  2026-11-13  e6285fd7  Apollo RP: a character's thirst is kept in the database, as hunger is (arp_h9_thirst_keep)
+  2026-11-13  ad8b3771  Apollo RP: what a job is paid is a percent of its row and a line of the map's pay.ini (ARP_PayScale, arp_h9_pay_percent); Unemployed pays 0
+  2026-11-13  11c8807a  Apollo RP: Cafe Avalon's salesman, two bank terminals, an NPC plaque with no owner row, the hive's zones, and the zones plugin's two faults repaired (arp_h9_zonefix)
+  2026-11-13  79eb338a  Apollo RP teams: ARP_TS says so once when arp_teamplay is switched on after the map has loaded (H9-arpteamnotice.patch)
+  2026-11-13  d020a98f  Hive: every price three times the old scale, the Org Headquarters, the MSR Gate and the Midgar Office as properties, the cities' ways through as state property
+  2026-11-13  83e8bd89  Apollo RP: the profit of a property the server takes back goes to the treasury of its town (arp_h9_tax_treasury)
+  2026-11-13  281fcf00  Loadout rework: a weapon on tsm_lr_deny is bought only by a class whose own kit carries it
+  2026-11-12  fcde214c  h9_car: Diffusion's last two guards. Pushed into a wall it keeps a crawl of 25, so it slides along instead of sticking; R held a second puts it back at its last safe place (four wheels down, touching nothing, for a whole second), level and at rest
+  2026-11-12  3cc9a89c  h9_car: a crawl under 20 counts as standing still when W or S choose between braking and driving off, letting go under 20 stops it, and only a slope past 3 degrees pulls. A floor read at -0.001 degrees put a hair of speed back each frame, which S braked to 0 forever
+  2026-11-12  58d1401d  h9_car: step on the server's clock only. PostThink runs at the client's timebase (Xash SV_RunCmd), so a dt taken across the two clocks came out 0 for seconds and W did nothing; the PostThink call now only keeps a +use press. The report is two lines (the console cut it) and shows dt
+  2026-11-12  f0248da7  h9_car: a trace that starts in something, or meets a face the car moves away from, does not stop it; the report keeps the last real stop (which trace, on what)
+  2026-11-12  35b06412  h9_car: bumper rays at heights over the leading axle's ground and wheel traces from each wheel's last ground (it climbs ramps); a hull that starts in something is ignored; more steering at speed; the report names what it hits
+  2026-11-12  6dd1ec87  h9_car: the driver is not FL_FROZEN (Xash zeroes a frozen player's buttons); held in the car each frame instead
+  2026-11-12  0ea4237f  h9_car: drives from its driver's PostThink as well as its think; developer 1 reports buttons, speed and traces; how to drive, on entering
+  2026-11-12  f20b7918  h9_car: +use read by the car (TS's PlayerUse never runs while m_pTank is set); the car owns its driver so its traces pass through him
+  2026-11-12  cdba9483  h9_car: front wheels on controllers 0 and 1, the roll as sequence 0 played at the wheels' turns, track 88
+  2026-11-12  5adf522f  In-game command list regenerated from COMMANDS.txt: the pack glow, the tax by hand, the Mech's bullets
+  2026-11-12  6a64fb95  Compiled plugins and the official preset hashes after the tax, glow and Mech changes (build 1.61)
+  2026-11-12  a3caec92  Export mirrors: plugin sources and Apollo RP configs in src/ and the game folders
+  2026-11-12  eb6be5cf  Mech: the M60's flash and bullets follow the game library's fire event, a bright bullet line, the launcher's flash from its rocket
+  2026-11-12  fcc842e3  Apollo RP: the property tax is paid by hand, automatic payment is an opt-in, the server takes back unpaid properties
+  2026-11-12  58f772b5  Apollo RP: a dropped pack glows purple for a few seconds (arp_h9_itemglow)
+  2026-11-12  38394359  Hive: the guard posts and the Throne Room belong to the guards (state property, not for sale)
+  2026-11-12  0cb35634  reTS: h9_car, a car a player drives (arcade model: speed, bicycle steering, bumper and wheel traces; controls through m_pTank)
+  2026-11-11  412273f7  Compiled ts_matchmode and the official preset hashes after the default change
+  2026-11-11  c9b5567d  Late joiners and class changes: on in every mode by default
+  2026-11-11  ee133632  Docs: late joiners and class changes, the Mech launcher and its bullets, the loadout rework, lives wording
+  2026-11-11  957f96e7  In-game command list regenerated from COMMANDS.txt
+  2026-11-11  b8668018  Release tooling: the stage script prepares the release itself (build number, preset hashes), databases stay out of every package
+  2026-11-11  988eb854  Engine: the frame buffer holds 48 KB (engine-h9-framesize), xash.dll and h9webview.dll rebuilt
+  2026-11-11  51d0deee  Game libraries rebuilt: client.dll, mp.dll, rcbot_mm.dll and their notes
+  2026-11-11  9ab28111  Compiled plugins and the official preset hashes (build 1.61)
+  2026-11-11  a115c19f  Server configs and presets: late joiners and class changes, roleplay teams, proletarian hands
+  2026-11-11  f7f6a1e4  Build and export scripts: ARP_PropertyTax in the ARP set
+  2026-11-11  685321a7  Export mirrors: plugin sources in src/ and the game folders
+  2026-11-11  ddddac32  Match mode plugins: late joiners and class changes, the Mech's M60 bullets, the proletarian hands, lives wording
+  2026-11-11  0b685649  reTS libraries: the Mech launcher's own reserve and fire modes, Mech no-drop, inventory tile names, the plaque word
+  2026-11-11  868a62d7  Text to speech: a player who never chose a voice is given one of their own, once
+  2026-11-11  48a80af8  Roleplay teams: the roaming citizens and RCBot's CHANGE 14
+  2026-11-11  37d29fe7  Proletarian hands: the prole, prolehealthy and prolefem viewmodel sets and the scripts that make them
+  2026-11-11  43347bcd  Apollo RP item pictures: the baking script runs from the repo
+  2026-11-11  14e050c2  Apollo RP: roleplay teams, the property tax, every hive property for sale, item pictures, the Proletarian plaque word
+  2026-11-11  5910ac98  Hive map: Alexandria's ladders put back, the underground blast doors and the armory vent made usable
+  2026-11-11  28714f76  Web client rebuilt
+  2026-11-11  5159f6af  Export mirrors: plugin sources in src/ and the game folders
+  2026-11-11  db81df58  In-game command list regenerated from COMMANDS.txt
+  2026-11-11  9e776d23  Compiled plugins and the official preset hashes
+  2026-11-11  2b2aa27f  Game libraries rebuilt: client.dll, mp.dll, rcbot_mm.dll and their notes
+  2026-11-11  596b0e77  Docs: command reference brought up to date with the loadout, roleplay, Mech, text to speech and Apollo RP changes
+  2026-11-11  ba85bd73  Project notes: the web client, the Linux build and the ZIPs come last, once
+  2026-11-11  456f7b13  Server configs and presets: loadout, hand-off, roleplay and Mech bot settings documented, value lines commented
+  2026-11-11  70464882  Build and export scripts: ARP_Inventory in the ARP set, stock sounds ship as .original
+  2026-11-11  3965dcb1  Kokoro data: model, voices, line pack and helper in ts/h9tts, the model and the pack through Git LFS
+  2026-11-11  25f9fdd9  Text to speech: Kokoro neural voice, global lines and a mixer that cuts nobody off (plugin, client, tools, docs)
+  2026-11-11  8b36078c  reTS client library: Apollo RP windows and panels, credit sign, plaque, colour theme
+  2026-11-11  8fc1c6e9  Apollo RP item pictures and the handcuff symbol: art sources and sprites
+  2026-11-11  b96590cc  Apollo RP map data: NPCs in their buildings, properties and door names for the hive and New Byzantium
+  2026-11-11  68d352b0  Apollo RP: inventory, trade and search, restraints, needs, toasts and plaque, audit fixes (server)
+  2026-11-11  489dc33a  Float chat: red /me actions, a longer range, boxes that linger instead of blinking
+  2026-11-11  08b7e906  RCBot: Mech bots alternate the M60 and the rocket launcher (CHANGE 13)
+  2026-11-11  b25288f3  Mech minigun: belt-fed view model, world model, start and fire sounds, and the client event
+  2026-11-11  2947c82a  reTS game library: the Mech launcher fires a salvo of four, with a bigger blast and settings sent to clients
+  2026-11-11  18e66fcb  reTS client library: the loadout rework's buy window and the Mech launcher's readouts
+  2026-11-11  50469e92  Match mode plugins: loadout rework v2 and its buy window, Mech gear, hand-off, roleplay hands and sounds
+  2026-11-08  20119824  Bump github/codeql-action from 3 to 4
+  2026-11-08  9b992ce4  Bump gitleaks/gitleaks-action from 2 to 3
+  2026-11-08  b99c0c73  Bump actions/setup-node from 4 to 7
+  2026-11-08  0bbd525e  Bump actions/checkout from 4 to 7
+
+Build 2026.11.10 (2026-11-11)
+-----------------------------
+  2026-11-11  fe721b2f  Release 2026.11.10 (build 1.60)
+  2026-11-09  98d24d70  Command reference: H9 cvars and commands that were not written down
+  2026-11-09  371b109b  Linux sync check: H9XASH-linux against H9XASH and its sources, with the layout documented
+  2026-11-09  caf9f914  Web client rebuilt
+  2026-11-09  34bfe109  Export mirrors: plugin sources in src/ and the game folders
+  2026-11-09  6f830099  In-game command list regenerated from COMMANDS.txt
+  2026-11-09  8bc6fe7d  Compiled plugins and the official preset hashes
+  2026-11-09  74a2163d  Game libraries rebuilt: client.dll, mp.dll, rcbot_mm.dll and their notes
+  2026-11-09  f9ae391e  Engine binaries rebuilt: xash.dll, ref_gl.dll, h9webview.dll and their notes
+  2026-11-09  fb68f88b  Server configs and presets: documented cvars, value lines left commented so server.cfg wins
+  2026-11-09  fc717913  Docs: command reference and mode notes brought up to date
+  2026-11-09  96575531  reTS game library: Mech rocket launcher (weapon 41), Mech drop and pickup marks, weapon info
+  2026-11-09  3d6450ac  reTS client library: Mech launcher, buy menu and weapon bar, input, H9 panels wiring
+  2026-11-09  731eb15c  Match mode plugins: loadout rework, Mech rules, Wave Survival, bots, admin commands, droid hands, first freeze
+  2026-11-09  c1c4c21d  Music: Prophecy Theme and Rachel's Song in the ambient queue and the main menu
+  2026-11-09  dd31756b  Female player models: repair see-through forearms and hands
+  2026-11-09  77c1db67  First-person hands, kung fu body and legs per side, and droid sets, gated by h9_customhands
+  2026-11-09  13e90175  Mech weapons drawn as the arm built into the Mech model (no hands), per side
+  2026-11-09  d80d19b8  Mech rocket launcher, weapon 41 (issue #9): game library, models, sprites
+  2026-11-09  f626a105  Loadout rework (issue #5): design document and DLL proposals
+  2026-11-09  03730cc9  RCBot waypoints: new maps, packed visibility removed, waypoint tools
+  2026-11-09  cd76fc90  Datagram overflow tooling: message statistics and static props, engine proposals
+  2026-11-09  0b15cf59  Roleplay roam bots: proposals to forget a respawned attacker
+  2026-11-09  04aa81d2  Bots play objectives and TS's briefcase game (rcbot CHANGES 11 and 12) with the plugin publishers
+  2026-11-09  110a5c19  Apollo RP HUD as H9 panels (client) and the cl_h9_arpvgui switch
+  2026-11-09  dbd2c205  Apollo RP: compatibility fixes, per-account ids, H9 VGUI menus, content for the roleplay maps
+  2026-11-09  fc5c0dbe  Float chat and chat bubbles: words over the speaker's head, typing sprite, own-line choice
+  2026-11-09  6889485f  Text to speech: spoken chat, voices by model, gas-mask muffle, stereo pan (server plugin, client, docs)
+  2026-11-09  f6c9d58d  VPS package scripts and templates
+
+Build 2026.11.09 (2026-11-09)
+-----------------------------
+  2026-11-09  3758f4ac  Release 2026.11.09 (build 1.59)
+  2026-11-09  95f5eb77  Security hardening: h9web presence and communities, server-list heartbeat limits, plugin fixes
+  2026-11-09  f1102e8b  Engine: glow sprite fix
+  2026-11-09  011dc1b6  Engine: startup intro video and the menu-music fix that goes with it
+  2026-11-09  b9b969cd  Native Linux i386 server build (WSL2), packaging, and the engine stub it needs
+  2026-11-09  360ac14b  Third-party license: AmxxEasyHttp (MIT) beside every copy of its files
+  2026-11-09  4823a89e  Build and export scripts: skip unchanged plugins, preset hashes, mirror check
+  2026-11-09  7d7672ef  Project checks: status, preset hashes, patch notes, release, mirror; CI workflows
+  2026-11-09  90dc5bd5  Repository hygiene: stop tracking runtime data, ignore build and personal files, project rules
+  2026-11-08  1b4c3d35  Workflow fix
+  2026-11-08  8ee40508  Freeze countdown adjustments in par with VGUI
+  2026-11-08  9fc71f21  Some missing exports from previous commits
+  2026-11-08  fd59e363  Fix formatting in README.txt
+  2026-11-08  c671d61e  Update attribution
+  2026-11-08  6d3acafb  Live gate, spawn protection, scoreboard class column, transporters, wave display; security hardening and Netlify-ready packaging
+  2026-11-07  eac9ed99  Through-wall zone icons are now toggleable, officerspawn fixes
+  2026-11-07  9596c856  Sudden death now shows own sides sprite color, sudden death VGUI implements
+  2026-11-07  059b0cd0  Missing siege meridian rcbot visibility & waypoints
+  2026-11-06  66fcf046  Custom viewmodel hands for weapons
+  2026-11-06  9321f934  Roundtime adjustments
+  2026-11-06  e3e14676  Add ability for reinforcement waves to appear near the officer
+  2026-11-06  9e11949f  Meridian valve replacement texture fixes
+
+Build 2026.11.05 (2026-11-05)
+-----------------------------
+  2026-11-05  5aece48a  Adds webclient fixes and parity scripts, assault and CTF gamemodes, website refinements, TSX edits, and Laser Rifle (ID 40).
