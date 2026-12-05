@@ -125,6 +125,13 @@ public plugin_init()
 	register_clcmd( "say",      "cmd_say" );
 	register_clcmd( "say_team", "cmd_say" );
 
+	// The dotted form is what players type on Apollo RP maps: ARP_TalkArea speaks every line it
+	// does not own, so a plain "say" hook never sees a line that starts with a slash there. A
+	// command registered by its own words is looked up before that, the way ts_matchmode's
+	// ".class" and ".team" are.
+	register_clcmd( "say .radio",      "cmd_say" );
+	register_clcmd( "say_team .radio", "cmd_say" );
+
 	register_concmd( "h9_radio_reload", "cmd_reload", ADMIN_CFG, "reload the station list" );
 
 	g_maxplayers = get_maxplayers();
@@ -294,10 +301,11 @@ public cmd_say( id )
 	remove_quotes( said );
 	trim( said );
 
-	if( !equali( said, "/radio", 6 ))
+	// ".radio" is the command; "/radio" still works wherever nothing else takes the line
+	if(( said[0] != '.' && said[0] != '/' ) || !equali( said[1], "radio", 5 ))
 		return PLUGIN_CONTINUE;
 
-	// "/radiostuff" is not our command
+	// ".radiostuff" is not our command
 	if( said[6] && said[6] != ' ' )
 		return PLUGIN_CONTINUE;
 
@@ -354,7 +362,7 @@ public cmd_say( id )
 		return PLUGIN_HANDLED;
 	}
 
-	// /radio url <url> -- affects only the player who typed it
+	// .radio url <url> -- affects only the player who typed it
 	if( equali( arg, "url ", 4 ))
 	{
 		new url[MAX_URL];
@@ -385,7 +393,7 @@ public cmd_say( id )
 
 	if( idx == -1 )
 	{
-		client_print( id, print_chat, "[H9] No station called '%s'. Say /radio list", arg );
+		client_print( id, print_chat, "[H9] No station called '%s'. Say .radio list", arg );
 		return PLUGIN_HANDLED;
 	}
 
@@ -395,8 +403,8 @@ public cmd_say( id )
 
 show_help( id )
 {
-	client_print( id, print_chat, "[H9] /radio on  /radio off  /radio list  /radio <name>" );
-	client_print( id, print_chat, "[H9] /radio ambient returns to the server's music." );
+	client_print( id, print_chat, "[H9] .radio on  .radio off  .radio list  .radio <name>" );
+	client_print( id, print_chat, "[H9] .radio ambient returns to the server's music." );
 
 	if( g_source[id] == SRC_RADIO )
 	{
@@ -472,7 +480,7 @@ tune_station( id, idx, bool:announce )
 	client_cmd( id, "mp3 play %s", g_station_url[idx] );
 
 	if( announce )
-		client_print( id, print_chat, "[H9] Radio: %s. Say /radio off to stop.", g_station_name[idx] );
+		client_print( id, print_chat, "[H9] Radio: %s. Say .radio off to stop.", g_station_name[idx] );
 }
 
 tune_url( id, const url[] )

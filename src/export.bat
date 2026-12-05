@@ -102,6 +102,7 @@ copy /y "%~dp0h9_staticprops.sma" "%EX%\src\"               >nul && echo   src\h
 copy /y "%~dp0h9_p2p.sma"         "%EX%\src\"                 >nul && echo   src\h9_p2p.sma
 copy /y "%~dp0h9_tts.sma"        "%EX%\src\"                 >nul && echo   src\h9_tts.sma
 copy /y "%~dp0h9_radio.sma"      "%EX%\src\"                 >nul && echo   src\h9_radio.sma
+copy /y "%~dp0h9_fallbackmodel.sma" "%EX%\src\"            >nul && echo   src\h9_fallbackmodel.sma
 copy /y "%~dp0ts_floatchat.sma"  "%EX%\src\"                 >nul && echo   src\ts_floatchat.sma
 if not exist "%EX%\src\include" mkdir "%EX%\src\include" >nul 2>&1
 copy /y "%~dp0include\tsm_api.inc" "%EX%\src\include\"       >nul && echo   src\include\tsm_api.inc
@@ -259,6 +260,7 @@ copy /y "%~dp0h9_community.cfg" "%EX%\ts\addons\amxmodx\configs\" >nul && echo  
 copy /y "%~dp0h9_community.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
 copy /y "%~dp0h9_motd.cfg" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\h9_motd.cfg
 copy /y "%~dp0h9_radio.cfg" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\h9_radio.cfg
+copy /y "%~dp0h9_fallbackmodel.cfg" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\h9_fallbackmodel.cfg
 copy /y "%~dp0h9_motd.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
 copy /y "%~dp0tsrp_roambots.cfg" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\tsrp_roambots.cfg
 copy /y "%~dp0tsrp_roambots.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
