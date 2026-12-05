@@ -2,7 +2,8 @@
 
 It makes a playermodel from a made-up Meshy-style character (core/synth.py) on the bundled donor, reads the written file back and checks it,
 builds the same model a second way with the bundled studiomdl and checks the two agree on all 171 sequences, installs into a scratch game
-folder, and opens the window once (hidden) to prove tkinter and the viewer came along.
+folder, paints a model made through the MCP server from pictures of the character (texture_from_pictures, through the H9 BMP Generator
+when it is found) and checks it against those pictures, and opens the window once (hidden) to prove tkinter and the viewer came along.
 ASCII only.
 """
 from __future__ import annotations
@@ -14,6 +15,29 @@ import time
 from pathlib import Path
 
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+
+
+def _ortho(pos, uv, faces, tex, side: str, w: int = 600, h: int = 800, bg=(70, 120, 190)):
+    """The test character drawn from the front or the back without perspective or light, its picture's colours on a flat backdrop:
+    what an image generator's picture of it would show. uv in picture pixels."""
+    import numpy as np
+
+    from core import render as R
+    P = np.asarray(pos, dtype=np.float64)
+    sgn = 1.0 if side == "front" else -1.0
+    x, d, z = sgn * P[:, 0], sgn * P[:, 1], P[:, 2]
+    k = 0.85 * h / max(float(z.max() - z.min()), 1e-6)
+    sx = (x - 0.5 * (x.max() + x.min())) * k + 0.5 * w
+    sy = (z.max() - z) * k + 0.075 * h
+    F = np.asarray(faces)
+    tri, bary, _ = R.rasterize(sx[F], sy[F], (d - d.min() + 1000.0)[F], w, h, False)
+    out = np.empty((h, w, 3))
+    out[:] = bg
+    m = tri >= 0
+    uvp = np.einsum("pk,pkc->pc", bary[m].astype(np.float64), np.asarray(uv, dtype=np.float64)[F][tri[m]])
+    th, tw = tex.shape[:2]
+    out[m] = tex[np.clip(uvp[:, 1].astype(np.int64), 0, th - 1), np.clip(uvp[:, 0].astype(np.int64), 0, tw - 1)]
+    return out.astype(np.uint8)
 
 
 def run(say=print, window: bool = True) -> bool:
@@ -40,6 +64,7 @@ def run(say=print, window: bool = True) -> bool:
     tmp = Path(tempfile.mkdtemp(prefix="h9pm-selftest-"))
     try:
         pos, uv, faces, img = synth.make_character(0.8, 512)
+        char_img = img
         glb = tmp / "character.glb"
         synth.write_glb(str(glb), pos, uv, faces, img)
         import numpy as np
@@ -130,6 +155,46 @@ def run(say=print, window: bool = True) -> bool:
         result(bool(img) and base64.b64decode(img[0]["data"])[:4] == b"\x89PNG", "a picture comes back through the protocol" + (
             "" if img else ": " + json.dumps(ans[4])[:400] + " / make: " + json.dumps(ans[3])[:400]))
         result(ans[5]["result"].get("isError") is True, "a wrong request is an error result, not a crash")
+
+        # texture from pictures: the test character drawn from the front and the back (as an image generator's pictures of it
+        # would be), painted onto the model made through the MCP server above, checked against those pictures, self-repaired
+        from PIL import Image
+
+        from core import pictures as PI
+        if PI.bmpgen_command() is None:
+            say("note  the H9 BMP Generator was not found (H9BMPGEN or tools\\bmp_generator): texture from pictures not tested")
+        else:
+            tex = np.asarray(char_img.convert("RGB"))
+            sides = {}
+            for side in ("front", "back"):
+                p = tmp / ("picture_%s.png" % side)
+                Image.fromarray(_ortho(pos, uv, faces, tex, side)).save(p)
+                sides[side] = str(p)
+            before = sess.sc.stage.tex_pixels.copy()
+            msgs = [{"method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+                    {"method": "tools/call", "params": {"name": "texture_from_pictures", "arguments": sides}}]
+            wire = "".join(json.dumps({"jsonrpc": "2.0", "id": i + 1, **m}) + "\n" for i, m in enumerate(msgs)).encode()
+            out = io.BytesIO()
+            t0 = time.time()
+            PR.serve(M.tools(sess), {"name": "t", "version": "0"}, "", io.BytesIO(wire), out, lambda m: None)
+            took = time.time() - t0
+            ans = [json.loads(x) for x in out.getvalue().decode().splitlines()]
+            res = ans[-1].get("result") or {}
+            text = " ".join(c.get("text", "") for c in res.get("content", []) if c.get("type") == "text")
+            qa = sess.sc.stage.qa or {}
+            nums = [qa[p][k] for p in ("head", "body") for k in ("colour", "bad", "silhouette")] if "head" in qa else []
+            good_nums = len(nums) == 6 and all(np.isfinite(v) and v >= 0 for v in nums) and qa.get("against") == "pictures"
+            result(not res.get("isError") and good_nums and "look against the pictures" in text,
+                   "texture from pictures through the MCP server in %.0f s: %s" % (took, PI.summary(qa) if good_nums else text[-600:]))
+            for line in text.splitlines():
+                if line.startswith(("fit ", "kept", "self-repair", "  bmpgen: self-repair")):
+                    say("      " + line)
+            changed = float((sess.sc.stage.tex_pixels != before).mean()) if sess.sc.stage.tex_pixels.shape == before.shape else 1.0
+            back = Mdl(sess.sc.stage.mdl_bytes)
+            same_tex = np.array_equal(back.textures[0].rgb(), sess.sc.stage.tex_palette[sess.sc.stage.tex_pixels])
+            result(changed > 0.05 and same_tex, "the painted picture is in the written model (%.0f%% of its texels changed)" % (100 * changed))
+            for ok, msg in V.check_file(sess.sc.stage.mdl_bytes, sess.sc.stage.out_donor or sess.sc.stage.donor, len(sess.sc.stage.mesh.tris)):
+                result(ok, "painted from pictures: " + msg)
 
         if window:
             try:

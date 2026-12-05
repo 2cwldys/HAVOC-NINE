@@ -5,6 +5,9 @@ A window that turns a Meshy model into a finished Specialists 3.0 playermodel. P
 look at the result in the built in viewer playing the game's own animations, check it, save it, install it. Nothing else to
 install: the donor model, the viewer and the compiler are inside.
 
+Made from an image generator's pictures? It can paint the picture from those pictures instead (TEXTURE FROM PICTURES below;
+docs\CHARACTER_FROM_PICTURES.txt is the whole flow, with the H9 BMP Generator and both MCP servers).
+
 It follows the seven steps of the hand made workflow: a donor skeleton, align and cut the arms off the torso, one bone per
 vertex skinning, an 8 bit picture, the model file, a check over every pose, and the copy into models\player\<name>\.
 
@@ -86,6 +89,25 @@ The comparison on the SAVE tab shows the two builds agree to 0.02 units on verti
 Use either; A is the exact one, B is the one any modelling tool can open and edit.
 
 
+TEXTURE FROM PICTURES
+---------------------
+When the mesh was made from an image generator's pictures of the character, the playermodel's picture can be painted from those
+pictures instead of baked from the mesh's own (which an image-to-3D service makes blurrier): give make a sheet made by the H9 BMP
+Generator (h9bmpgen sheet) or the pictures by side,
+
+    h9pm make hero.glb --name hero --out D:\models --sheet D:\work\hero_sheet.json
+    h9pm make hero.glb --name hero --out D:\models --front front.png --back back.png
+
+or, through the MCP server, call texture_from_pictures after make. The model is made as usual; then the H9 BMP Generator
+(tools\bmp_generator, run as its own program without a window; H9BMPGEN names it when it is elsewhere) poses the made model like
+the first picture, fits it to every picture (with its own self-repair of the fit: the next best poses, the bend, head landmarks)
+and paints the picture; the model is written again with it. The look check then compares the made model with the PICTURES (drawn
+at each picture's fit, compared inside the picture's cut-out: colour off, bad %, shape off, for the head and the body), and the
+self-repair tries more picture for the faces that look wrong and a bigger share for the head, painting again from the kept fits,
+each kept only when the score falls by 1% or more; a picture painted by hand is never painted over. What no picture sees keeps the
+mesh's own picture. Without a sheet or pictures nothing of this runs. Not seen in a game yet.
+
+
 AI AND SCRIPTS
 --------------
 h9pm mcp starts a Model Context Protocol server on stdin and stdout (JSON-RPC, one message a line; nothing to install) that lets an AI
@@ -110,7 +132,8 @@ FILES
 -----
     h9playermodel.py       entry point (window, --check, --selftest, --licenses)
     h9pm.py, CLI.txt       the command line and its manual
-    core\                  the pipeline: meshy_io, fbx_io, fbx_scene, decimate, align, skin, texture, mdl_read, mdl_write, verify, export, export_smd, render
+    core\                  the pipeline: meshy_io, fbx_io, fbx_scene, decimate, align, skin, texture, mdl_read, mdl_write, verify, export, export_smd, render;
+                           pictures (texture from pictures, through the H9 BMP Generator)
     ui\                    the window, the viewer, the H9 theme and banner (the same as tools\upscaler_gui)
     model\gordon.mdl       the donor
     bin\studiomdl.exe      the Valve SDK compiler (build\build-studiomdl.cmd rebuilds it)

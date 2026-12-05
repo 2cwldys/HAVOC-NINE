@@ -80,6 +80,7 @@ class Stage:
     anim_edits: list = field(default_factory=list)
     out_donor: Mdl = None               # the donor the file was written from: fitted, with the joints and animations as edited
     qa: dict = None                     # the latest look check (core/qa.py)
+    pictures: dict = None               # texture from pictures (core/pictures.py): the bmp generator's options, work folder, fit state
     mesh: W.NewMesh = None
     mdl_bytes: bytes = None
     notes: list = field(default_factory=list)

@@ -21,6 +21,9 @@ The fixes, in the order they are tried:
   6. The shape (option, Options.repair_shape, slow): when the head's outline is off, the mesh is cut down again with more of the
      budget on the head, and with sharp edges held; the better of the two is kept if it beats what there is.
 After the fixes the skin and the file are made again from what was kept.
+
+A model whose picture was painted from pictures of the character (core/pictures.py) is checked against those pictures instead, and
+its fixes paint it again from them (core/pictures.run_repair).
 ASCII only.
 """
 from __future__ import annotations
@@ -72,9 +75,10 @@ def _quiet(msg):
 
 
 class _Run:
-    def __init__(self, st, opt, log):
+    def __init__(self, st, opt, log, check_fn=None):
         self.st, self.opt, self.log = st, opt, log
-        self.best = st.qa if st.qa is not None else check(st)
+        self.check = check_fn or check
+        self.best = st.qa if st.qa is not None else self.check(st)
         self.kept = []
 
     def attempt(self, name, fn):
@@ -89,7 +93,7 @@ class _Run:
             return False
         if ok is False:
             return False
-        r = check(trial)
+        r = self.check(trial)
         gain = (self.best["score"] - r["score"]) / max(self.best["score"], 1e-9)
         took = time.time() - t0
         if gain >= MIN_GAIN:
@@ -112,8 +116,12 @@ def _retexture(opt, **kw):
 
 def run(st, opt, log=print):
     """Checks the made model and keeps every fix that makes it look more like the original. The stage is updated in place (its model
-    file too, when anything was kept). Returns the list of fixes kept."""
+    file too, when anything was kept). Returns the list of fixes kept. A model painted from pictures (core/pictures.py) is checked
+    against the pictures and repaired there, by the same rules."""
     from core import build as B
+    if getattr(st, "pictures", None):
+        from core import pictures as PI
+        return PI.run_repair(st, opt, log)
     if st.src is None or st.dec is None or st.tex_rgb is None:
         return []
     t0 = time.time()

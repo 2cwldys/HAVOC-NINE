@@ -167,6 +167,22 @@ class Session:
         self._adopt()
         return self._summary()
 
+    def texture_from_pictures(self, sheet=None, front=None, back=None, left=None, right=None, angle=None, repair: bool = True) -> dict:
+        """Paints the made model's picture from pictures of the character through the H9 BMP Generator (core/pictures.py), then
+        the look check against the pictures and (repair) the self-repair. Its files go to <work>\\_pictures\\<name>."""
+        from core import pictures as PI
+        st = self.sc.stage
+        if st.mdl_bytes is None:
+            raise ValueError("make the model first (the make tool)")
+        work = os.path.join(self.work, "_pictures", self.name)
+        n0 = len(self.log_lines)
+        kept = PI.start(st, self.opt, PI.source_from(sheet, front, back, left, right, angle), work, self.log, bool(repair))
+        PI.cleanup(st)
+        self._adopt()
+        rep = (st.pictures or {}).get("report") or {}
+        return {"look": PI.numbers(st.qa), "summary": PI.summary(st.qa), "kept": kept, "pose": rep.get("pose"),
+                "fits": rep.get("pictures"), "fit_repair": rep.get("repair"), "log": self.log_lines[n0:]}
+
     def _summary(self) -> dict:
         st = self.sc.stage
         P = st.params
