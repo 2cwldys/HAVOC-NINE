@@ -6,6 +6,7 @@ follows the hand, and a sharp one is drawn when it stops.
     left drag    orbit             wheel    zoom
     right drag   pan               double click    reset the view
 Each pane has its own camera: dragging one moves only that one, unless "link" is on.
+With an editor's tool set (set_tool), the left button belongs to the tool, the right button orbits and the middle button pans.
 ASCII only.
 """
 from __future__ import annotations
@@ -36,6 +37,7 @@ class Scene:
     label: str = ""
     sublabel: str = ""
     bounds: np.ndarray | None = None                 # points used to frame the camera
+    surface_lines: list = field(default_factory=list)   # (segments (n, 2, 3), colour): lines on the surface, drawn where not hidden
 
 
 class Viewer(tk.Frame):
@@ -56,6 +58,7 @@ class Viewer(tk.Frame):
         self._after = None
         self._size = (0, 0)
         self.auto_spin = False
+        self.tool = None            # an editor's tool: press / drag / release (pane, x, y, event), x and y within the pane
         # drawing happens on its own thread: the window only ever shows the newest finished picture
         self._todo = None
         self._todo_lock = threading.Lock()
@@ -116,10 +119,32 @@ class Viewer(tk.Frame):
             self.cams[k] = R.Camera(h.yaw, h.pitch, h.dist, h.target, h.fov)
         self.redraw()
 
+    # ---- tools ----------------------------------------------------------------------------------------------------
+    def set_tool(self, tool):
+        self.tool = tool
+        self.canvas.configure(cursor="crosshair" if tool is not None else "fleur")
+
+    def pane_size(self):
+        n = max(1, len(self.scenes))
+        return max(40, self._size[0] // n), max(40, self._size[1])
+
+    def local(self, e):
+        """(pane, x, y) of an event, x and y within the pane."""
+        i = self._pane_at(e.x)
+        return i, e.x - i * self.pane_size()[0], e.y
+
     # ---- mouse --------------------------------------------------------------------------------------------------
     def _press(self, e, kind):
         self._pane = self._pane_at(e.x)
+        if self.tool is not None:
+            if kind == "orbit":
+                kind = "tool"
+            elif getattr(e, "num", 0) == 3:
+                kind = "orbit"
         self._drag = (kind, e.x, e.y)
+        if kind == "tool":
+            self.tool.press(*self.local(e), e)
+            return
         self._fast = True
 
     def _motion(self, e):
@@ -128,6 +153,9 @@ class Viewer(tk.Frame):
         kind, x0, y0 = self._drag
         dx, dy = e.x - x0, e.y - y0
         self._drag = (kind, e.x, e.y)
+        if kind == "tool":
+            self.tool.drag(*self.local(e), e)
+            return
         for i in self._targets(self._pane):
             if i >= len(self.cams):
                 continue
@@ -143,8 +171,12 @@ class Viewer(tk.Frame):
         self.redraw()
 
     def _release(self, e):
+        was = self._drag
         self._drag = None
         self._fast = False
+        if was is not None and was[0] == "tool" and self.tool is not None:
+            self.tool.release(*self.local(e), e)
+            return
         self.redraw()
 
     def _wheel(self, e):
@@ -209,6 +241,8 @@ class Viewer(tk.Frame):
         tiles = []
         for sc, cam in zip(scenes, cams):
             img = R.render(sc.layers, cam, rw, rh, sc.textures, sc.mode, sc.wire)
+            for segs, col in sc.surface_lines:
+                img = R.draw_lines_seen(img, cam, segs, sc.layers, col)
             if sc.lines:
                 img = R.draw_lines(img, cam, sc.lines, sc.line_color)
             if sc.points:

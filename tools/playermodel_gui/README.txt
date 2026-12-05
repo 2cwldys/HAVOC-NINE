@@ -1,7 +1,7 @@
 H9 PLAYERMODEL MAKER
 ====================
 
-A window that turns a Meshy model into a finished Specialists 3.0 playermodel. Pick a .glb (or .obj and its picture), press MAKE,
+A window that turns a Meshy model into a finished Specialists 3.0 playermodel. Pick a .glb (or an .obj or .fbx and its picture), press MAKE,
 look at the result in the built in viewer playing the game's own animations, check it, save it, install it. Nothing else to
 install: the donor model, the viewer and the compiler are inside.
 
@@ -39,7 +39,7 @@ shows one. Result is the finished file read back from its bytes, so what you see
 modes, Wireframe, Skeleton, Hitboxes, a stretch map (how far each edge is pulled in the current pose) and a donor ghost are above
 the viewer. Under it: Play, a list of all 171 sequences, a frame slider and a speed.
 
-1 SOURCE   the model (a Meshy .glb, .gltf, or an .obj with its picture), the donor (Action Gordon is built in; any other
+1 SOURCE   the model (a Meshy .glb, .gltf, .fbx, or an .obj with its picture), the donor (Action Gordon is built in; any other
            .mdl with the same bone layout can be picked), the name, the triangle budget and the picture size.
            MAKE THE PLAYERMODEL runs everything on a worker thread, so the window keeps moving.
 2 FIT      the measured landmarks (armpit height, clavicle, hip cone, ankle) as sliders. Change what looks wrong in the
@@ -110,7 +110,7 @@ FILES
 -----
     h9playermodel.py       entry point (window, --check, --selftest, --licenses)
     h9pm.py, CLI.txt       the command line and its manual
-    core\                  the pipeline: meshy_io, decimate, align, skin, texture, mdl_read, mdl_write, verify, export, export_smd, render
+    core\                  the pipeline: meshy_io, fbx_io, fbx_scene, decimate, align, skin, texture, mdl_read, mdl_write, verify, export, export_smd, render
     ui\                    the window, the viewer, the H9 theme and banner (the same as tools\upscaler_gui)
     model\gordon.mdl       the donor
     bin\studiomdl.exe      the Valve SDK compiler (build\build-studiomdl.cmd rebuilds it)

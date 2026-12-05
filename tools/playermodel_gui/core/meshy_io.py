@@ -1,4 +1,5 @@
-"""Reads what Meshy hands out: a .glb (or .gltf) with its base colour picture inside, or an .obj with its .mtl and picture.
+"""Reads what Meshy hands out: a .glb (or .gltf) with its base colour picture inside, an .obj with its .mtl and picture, or an .fbx
+(core.fbx_scene, a reader of its own: binary or text FBX, the picture from the file or beside it).
 
 No library: the glTF container is a JSON chunk and a binary chunk, and an OBJ is text. Only the geometry and the base colour
 picture are read; Meshy's PBR maps (normal, metallic, roughness) mean nothing to a GoldSrc model and are ignored.
@@ -306,8 +307,11 @@ def load(path: str, texture_path: str | None = None) -> SourceMesh:
         m = load_gltf(path)
     elif ext == ".obj":
         m = load_obj(path)
+    elif ext == ".fbx":
+        from .fbx_scene import load_fbx  # fbx_scene imports this module, so the import waits until it is needed
+        m = load_fbx(path)
     else:
-        raise ValueError("%s: expected .glb, .gltf or .obj" % path)
+        raise ValueError("%s: expected .glb, .gltf, .obj or .fbx" % path)
     if texture_path:
         m.texture = flatten_alpha(Image.open(texture_path))
     return m

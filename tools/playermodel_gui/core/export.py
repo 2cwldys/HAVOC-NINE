@@ -61,13 +61,15 @@ def save_all(st, donor, out_dir, name, path_b=False, sources=True, log=print):
         if B is None:
             log("note: SMD/QC export is not in this build")
         else:
-            B.write_sources(st, donor, out, name, log)
+            # the sources carry the skeleton and the animations the file was written with (fitted, as edited by hand)
+            used = getattr(st, "out_donor", None) or donor
+            B.write_sources(st, used, out, name, log)
             if path_b:
                 dst = B.compile_b(out, name, log)
                 if dst is not None:
                     from core import verify as V
                     from core.mdl_read import Mdl
-                    for ok, msg in V.compare_builds(Mdl(st.mdl_bytes), Mdl.load(str(dst)), donor):
+                    for ok, msg in V.compare_builds(Mdl(st.mdl_bytes), Mdl.load(str(dst)), used):
                         log(("agree: " if ok else "DIFFERENT: ") + msg)
     return out
 

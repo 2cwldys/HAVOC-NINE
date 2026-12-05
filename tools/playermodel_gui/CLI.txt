@@ -31,8 +31,8 @@ MAKE
     h9pm make hero.glb --name hero --out D:\models
     h9pm make soldier.obj --texture soldier_basecolor.png --name soldier --triangles 3000 --path-b --install "D:\Games\Half-Life\ts"
 
-  <model>            a .glb, .gltf or .obj. The picture is found inside a .glb, or beside an .obj (its .mtl names it);
-                     give one with --texture when it is not.
+  <model>            a .glb, .gltf, .obj or .fbx (binary or text). The picture is found inside a .glb, beside an .obj (its .mtl names it),
+                     or inside or beside an .fbx; give one with --texture when it is not.
   --name NAME        the model name, letters digits - and _ (default: the model's file name). The files are NAME.mdl and NAME.bmp.
   --out DIR          writes DIR\NAME\ (default: the current folder).
   --donor FILE       a donor .mdl instead of the built in Action Gordon. It needs the same kind of skeleton: a pelvis, a spine to a

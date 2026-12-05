@@ -42,10 +42,21 @@ def run(say=print, window: bool = True) -> bool:
         pos, uv, faces, img = synth.make_character(0.8, 512)
         glb = tmp / "character.glb"
         synth.write_glb(str(glb), pos, uv, faces, img)
+        import numpy as np
+        from core import meshy_io
+        fbx = tmp / "character.fbx"
+        synth.write_fbx(str(fbx), pos, uv, faces, img)
+        ref, fm = meshy_io.load(str(glb)), meshy_io.load(str(fbx))
+        same = (len(fm.faces) == len(ref.faces) and np.allclose(np.ptp(fm.pos, axis=0), np.ptp(ref.pos, axis=0), atol=0.02)
+                and np.allclose(fm.pos.min(axis=0), ref.pos.min(axis=0), atol=0.02) and fm.texture is not None
+                and fm.texture.size == ref.texture.size)
+        result(same, "reads .fbx like the .glb: %d triangles, %.1f tall, picture %s" % (len(fm.faces), np.ptp(fm.pos[:, 2]),
+                                                                                       "found" if fm.texture is not None else "MISSING"))
         t0 = time.time()
         st = B.make(str(glb), donor, B.Options(name="selftest", target_tris=2400), None, lambda m: say("      " + m))
         result(st.mdl_bytes is not None, "made a playermodel in %.1f s" % (time.time() - t0))
-        for ok, msg in V.check_file(st.mdl_bytes, donor, len(st.mesh.tris)):
+        written_on = st.out_donor or st.donor      # with keep_shape the donor skeleton is fitted to the model first
+        for ok, msg in V.check_file(st.mdl_bytes, written_on, len(st.mesh.tris)):
             result(ok, msg)
         rep, rep_d = V.stretch_report(Mdl(st.mdl_bytes), seqs=range(0, 171, 6)), V.stretch_report(donor, seqs=range(0, 171, 6))
         result(rep["worst"] < rep_d["worst"], "stretch worst %.1f units, the donor itself %.1f" % (rep["worst"], rep_d["worst"]))
@@ -59,7 +70,7 @@ def run(say=print, window: bool = True) -> bool:
         if have_b:
             result("selftest_studiomdl.mdl" in names, "studiomdl built its copy")
             if "selftest_studiomdl.mdl" in names:
-                for ok, msg in V.compare_builds(Mdl(st.mdl_bytes), Mdl.load(str(Path(out) / "selftest_studiomdl.mdl")), donor):
+                for ok, msg in V.compare_builds(Mdl(st.mdl_bytes), Mdl.load(str(Path(out) / "selftest_studiomdl.mdl")), written_on):
                     result(ok, "both builds agree: " + msg)
 
         game = tmp / "game" / "ts"
@@ -87,10 +98,13 @@ def run(say=print, window: bool = True) -> bool:
         same = np.abs(borrowed.pose(2, 0) - donor.pose(2, 0)).max()
         result(moved > 0.5 and same < 0.01, "the borrowed sequence moved (%.1f units) and the others did not (%.4f)" % (moved, same))
         st2 = B.make(str(glb), borrowed, B.Options(name="stance", target_tris=1200), None, lambda m: None)
-        for ok, msg in V.check_file(st2.mdl_bytes, borrowed, len(st2.mesh.tris)):
+        written2 = st2.out_donor or st2.donor
+        for ok, msg in V.check_file(st2.mdl_bytes, written2, len(st2.mesh.tris)):
             result(ok, "with a borrowed stance: " + msg)
         back = Mdl(st2.mdl_bytes)
-        result(np.abs(back.pose(1, 0) - borrowed.pose(1, 0)).max() < 1e-3, "the written model plays the borrowed stance")
+        turn = np.abs(written2.raw_animation(1)[..., 3:] - borrowed.raw_animation(1)[..., 3:]).max()
+        result(turn < 1e-3 and np.abs(back.pose(1, 0) - written2.pose(1, 0)).max() < 1e-3,
+               "the written model plays the borrowed stance (turns off by %.5f)" % turn)
 
         # the MCP server: initialize, the tool list, and a load, make and render through the protocol, all in memory
         import base64
@@ -113,7 +127,8 @@ def run(say=print, window: bool = True) -> bool:
         names = [t["name"] for t in ans[1]["result"]["tools"]]
         result(len(ans) == len(msgs) and {"load", "make", "render", "check", "save"} <= set(names), "the MCP server answers and lists %d tools" % len(names))
         img = [c for c in ans[4]["result"]["content"] if c["type"] == "image"]
-        result(bool(img) and base64.b64decode(img[0]["data"])[:4] == b"\x89PNG", "a picture comes back through the protocol")
+        result(bool(img) and base64.b64decode(img[0]["data"])[:4] == b"\x89PNG", "a picture comes back through the protocol" + (
+            "" if img else ": " + json.dumps(ans[4])[:400] + " / make: " + json.dumps(ans[3])[:400]))
         result(ans[5]["result"].get("isError") is True, "a wrong request is an error result, not a crash")
 
         if window:

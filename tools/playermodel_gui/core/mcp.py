@@ -21,7 +21,7 @@ INSTRUCTIONS = ("Makes Specialists 3.0 playermodels from a 3D mesh (GLB, OBJ) by
 GUIDE = {
     "workflow": ("1. donor (optional): the bundled Action Gordon is the default. Pick another .mdl, or borrow another model's idle stance "
                  "(stance=path, scope body or arms).\n"
-                 "2. load: the mesh (.glb .gltf .obj) and, when it has no picture inside, its base colour picture as texture.\n"
+                 "2. load: the mesh (.glb .gltf .obj .fbx) and, when it has no picture inside, its base colour picture as texture.\n"
                  "3. make: decimates, fits, skins one bone per vertex, builds the .mdl. triangles about 3600 is typical (the engine limit makes "
                  "the tool lower it itself).\n"
                  "4. render view=compare shows the donor beside the result; view=aligned shows the mesh on the donor's skeleton, skin colours "
@@ -127,7 +127,7 @@ def tools(session: Session) -> list:
                         "(resets the made model): stance borrows another player model's idle.",
                obj({"path": {"type": "string"}, "stance": {"type": "string"}, "scope": {"type": "string", "enum": ["body", "arms"]},
                     "which": {"type": "string"}, "reset": {"type": "boolean"}, "match": {"type": "string"}}), donor),
-        P.Tool("load", "Load the 3D mesh (.glb .gltf .obj). texture is its base colour picture when the file has none inside.",
+        P.Tool("load", "Load the 3D mesh (.glb .gltf .obj .fbx). texture is its base colour picture when the file has none inside.",
                obj({"model": {"type": "string"}, "texture": {"type": "string"}, "name": {"type": "string"}}, ["model"]), load),
         P.Tool("make", "Fit the loaded mesh to the donor and build the playermodel (takes a while for big meshes). params are fit values.",
                obj({"triangles": {"type": "integer"}, "picture": {"type": "integer", "description": "texture size, default 512"},

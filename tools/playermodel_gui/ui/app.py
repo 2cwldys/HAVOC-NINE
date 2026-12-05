@@ -22,9 +22,11 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 import numpy as np
+from PIL import Image, ImageTk
 
 from core import build as B
 from core import decimate as D
+from core import procjob as PJ
 from core import export as X
 from core import render as R
 from core import skin as S
@@ -35,6 +37,8 @@ from ui import theme
 from ui.banner import Banner, asset
 from ui.scrollframe import ScrollFrame
 from ui.viewer import Scene, Viewer
+from core import jobs as _jobs  # noqa: F401  (imported here so the built program carries it for the job process)
+from ui import editors as ED
 
 TITLE = "H9 PLAYERMODEL MAKER"
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
@@ -78,7 +82,8 @@ def heat(v):
 class App:
     def __init__(self, root: tk.Tk):
         self.root = root
-        root.title("H9 Playermodel Maker")
+        self.app_title = "H9 Playermodel Maker"
+        root.title(self.app_title)
         root.geometry("1480x900")
         root.minsize(1100, 700)
         theme.apply(root)
@@ -91,6 +96,7 @@ class App:
         self.q: queue.Queue = queue.Queue()
         self.busy = False
         self.cancel_flag = False
+        self.proc = None
         # data
         self.donor: Mdl | None = None
         self.donor_raw: Mdl | None = None   # the donor as loaded, before any borrowed stance
@@ -113,6 +119,12 @@ class App:
         self.v_tris = tk.IntVar(value=3600)
         self.v_texsize = tk.StringVar(value="512")
         self.v_dither = tk.BooleanVar(value=False)
+        self.v_crease = tk.BooleanVar(value=False)
+        self.v_crease_deg = tk.StringVar(value="55")
+        self.v_repair = tk.BooleanVar(value=True)
+        self.v_upscale = tk.BooleanVar(value=False)
+        self.v_heal = tk.BooleanVar(value=False)
+        self.v_reshape = tk.BooleanVar(value=False)
         self.v_tab = tk.StringVar(value="donor")
         self.v_mode = tk.StringVar(value="Textured")
         self.v_wire = tk.BooleanVar(value=False)
@@ -120,6 +132,7 @@ class App:
         self.v_hit = tk.BooleanVar(value=False)
         self.v_stretch = tk.BooleanVar(value=False)
         self.v_ghost = tk.BooleanVar(value=False)
+        self.v_sharp = tk.BooleanVar(value=False)
         self.v_seq = tk.StringVar()
         self.v_frame = tk.DoubleVar(value=0.0)
         self.v_speed = tk.StringVar(value="1x")
@@ -157,6 +170,7 @@ class App:
         self._tab_source()
         self._tab_fit()
         self._tab_check()
+        self._tab_edit()
         self._tab_save()
         logf = ttk.Frame(left)
         logf.pack(fill="x", pady=(6, 0))
@@ -179,7 +193,7 @@ class App:
         cb.pack(side="left")
         cb.bind("<<ComboboxSelected>>", lambda e: self.refresh())
         for var, text in ((self.v_wire, "Wireframe"), (self.v_skel, "Skeleton"), (self.v_hit, "Hitboxes"),
-                          (self.v_stretch, "Stretch map"), (self.v_ghost, "Donor ghost")):
+                          (self.v_stretch, "Stretch map"), (self.v_ghost, "Donor ghost"), (self.v_sharp, "Sharp edges")):
             ttk.Checkbutton(bar2, text=text, variable=var, command=self.refresh).pack(side="left", padx=6)
         ttk.Button(bar2, text="Reset view", command=lambda: self.viewer.reset_view()).pack(side="right")
         ttk.Button(bar2, text="View defaults", command=self.reset_view_options).pack(side="right", padx=6)
@@ -225,7 +239,7 @@ class App:
         self._section(t, "MODEL IN")
         self._row(t, "Model", self.v_src, self.pick_src)
         self._row(t, "Picture", self.v_tex, self.pick_tex)
-        ttk.Label(t, text="A .glb, .gltf or .obj with its picture inside or beside it. Ask Meshy for an A-pose: arms down and a little out.",
+        ttk.Label(t, text="A .glb, .gltf, .obj or .fbx with its picture inside or beside it. Ask Meshy for an A-pose: arms down and a little out.",
                   style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=4)
         self._section(t, "DONOR")
         self._row(t, "Donor", self.v_donor, self.pick_donor)
@@ -262,6 +276,15 @@ class App:
         ttk.Combobox(f, textvariable=self.v_texsize, values=["128", "256", "512"], state="readonly", width=6).pack(side="left")
         ttk.Checkbutton(f, text="dither", variable=self.v_dither).pack(side="left", padx=10)
         ttk.Button(f, text="Defaults", width=9, command=self.reset_output).pack(side="right")
+        f = ttk.Frame(t)
+        f.pack(fill="x", pady=2)
+        ttk.Label(f, text="Edges", width=9).pack(side="left")
+        ttk.Checkbutton(f, text="hold sharp edges over", variable=self.v_crease).pack(side="left")
+        ttk.Combobox(f, textvariable=self.v_crease_deg, values=["35", "45", "55", "65", "75"], state="readonly", width=4).pack(side="left", padx=4)
+        ttk.Label(f, text="degrees", style="Muted.TLabel").pack(side="left")
+        ttk.Label(t, text="Sharp edges: where the surface turns more than that across an edge (a cap's peak, a collar, a boot sole), the "
+                          "cut-down mesh is held to the original's edge. Off by default: on the test model it cost more shape than it kept. "
+                          "The viewer's Sharp edges switch shows which edges count.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=(2, 0))
         self.btn_make = ttk.Button(t, text="MAKE THE PLAYERMODEL", style="Accent.TButton", command=self.make)
         self.btn_make.pack(fill="x", pady=(14, 4))
         ttk.Label(t, text="Cuts the model to the triangle budget, fits it to the donor's skeleton, skins it, writes the .mdl and checks it. "
@@ -311,6 +334,30 @@ class App:
 
     def _tab_check(self):
         t = self._page("3  CHECK")
+        self._section(t, "LOOK CHECK  (the made model against the original)")
+        f = ttk.Frame(t)
+        f.pack(fill="x")
+        ttk.Button(f, text="Run the look check", command=self.look_check).pack(side="left")
+        ttk.Button(f, text="Show the six views", command=self.show_look).pack(side="left", padx=6)
+        self.look_text = tk.Text(t, height=6, bg=theme.SURFACE, fg=theme.TEXT, font=theme.MONO, bd=0, wrap="word",
+                                 highlightthickness=1, highlightbackground=theme.LINE)
+        self.look_text.pack(fill="x", pady=6)
+        self.look_text.tag_configure("good", foreground=theme.GOOD)
+        self.look_text.tag_configure("bad", foreground=theme.BAD)
+        self.look_text.tag_configure("muted", foreground=theme.MUTED)
+        ttk.Label(t, text="Both drawn from six sides, unlit, and compared pixel by pixel; the head and the body apart. Colour off: the "
+                          "mean difference (0 to 255). Bad: pixels off by more than 90. Shape off: pixels only one of the two covers "
+                          "(a lost cap peak, a hole).", style="Muted.TLabel", wraplength=360).pack(anchor="w")
+        self._section(t, "SELF-REPAIR")
+        ttk.Checkbutton(t, text="Repair by itself after making", variable=self.v_repair).pack(anchor="w", pady=1)
+        ttk.Checkbutton(t, text="Make the picture bigger when it is too small (upscale)", variable=self.v_upscale).pack(anchor="w", pady=1)
+        ttk.Checkbutton(t, text="Texture repair model: fill texels still wrong from around them", variable=self.v_heal).pack(anchor="w", pady=1)
+        ttk.Checkbutton(t, text="Repair the shape too (slow: cuts the mesh again)", variable=self.v_reshape).pack(anchor="w", pady=1)
+        ttk.Button(t, text="Repair now", command=self.repair_now).pack(anchor="w", pady=(4, 2))
+        ttk.Label(t, text="Every fix is tried, scored with the look check and kept only if the model got closer to the original; "
+                          "anything that makes it worse is thrown out. What you changed by hand in the editors is never redone. "
+                          "Upscaling uses the H9 Upscaler's AI model when tools/upscaler_gui is installed beside this tool (all on "
+                          "this computer), otherwise a plain enlargement.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=(2, 4))
         self._section(t, "FAST CHECK")
         ttk.Button(t, text="Run the fast check", command=self.fast_check).pack(anchor="w")
         self.check_text = tk.Text(t, height=11, bg=theme.SURFACE, fg=theme.TEXT, font=theme.MONO, bd=0, wrap="word",
@@ -333,13 +380,157 @@ class App:
         ttk.Combobox(f, textvariable=self.v_sweep, state="readonly", width=20,
                      values=["Quick", "Thorough", "Everything (hours)"]).pack(side="left")
         ttk.Button(f, text="Start", command=self.sweep).pack(side="left", padx=6)
-        ttk.Button(f, text="Stop", command=lambda: setattr(self, "cancel_flag", True)).pack(side="left")
+        ttk.Button(f, text="Stop", command=self.stop_job).pack(side="left")
         ttk.Label(t, text="Renders poses of the finished model from several sides and counts see-through pixels: holes in the surface, "
                           "not gaps between the legs. Quick: about 700 poses, 6 sides. Thorough: about 1,600 poses, 12 sides. "
                           "Everything: all 6,113 poses, 18 sides.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=6)
 
+    def _tab_edit(self):
+        t = self._page("4  EDIT")
+        self._section(t, "BY HAND")
+        for text, kind in (("Paint the picture ...", "paint"), ("Edit the mesh ...", "mesh"), ("Bones and skinning ...", "bones"),
+                           ("Animations ...", "anim")):
+            ttk.Button(t, text=text, command=lambda k=kind: self.open_editor(k)).pack(fill="x", pady=2)
+        ttk.Label(t, text="Each opens its own window. Nothing changes until its Apply button; then the model is written again. What you "
+                          "change by hand is kept through a refit and the self-repair never redoes it. Making the model again from the "
+                          "SOURCE tab starts over without them.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=4)
+        self._section(t, "CHANGED BY HAND")
+        self.lbl_edits = ttk.Label(t, text="nothing", style="Muted.TLabel", wraplength=360)
+        self.lbl_edits.pack(anchor="w")
+        ttk.Button(t, text="Drop every change made by hand", command=self.drop_edits).pack(anchor="w", pady=6)
+
+    def edits_text(self):
+        st = self.stage
+        out = []
+        if "texture" in st.edits:
+            out.append("the picture is painted")
+        if st.mesh_delta is not None:
+            moved = int((np.abs(st.mesh_delta).max(axis=1) > 1e-6).sum())
+            out.append("%d mesh points moved" % moved)
+        if st.face_keep is not None:
+            out.append("%d faces deleted" % int((~st.face_keep).sum()))
+        if st.bone_moves:
+            out.append("%d joints moved" % len(st.bone_moves))
+        if st.skin_override:
+            out.append("%d points painted to another bone" % len(st.skin_override))
+        if st.anim_edits:
+            out.append("%d animation edits" % len(st.anim_edits))
+        return "; ".join(out) or "nothing"
+
+    def open_editor(self, kind):
+        st = self.stage
+        if st.mdl_bytes is None or st.skinned is None:
+            messagebox.showinfo("Edit", "Make the model first.")
+            return
+        if self.busy:
+            messagebox.showinfo("Edit", "Wait for the job that is running.")
+            return
+        cls = {"paint": ED.PaintEditor, "mesh": ED.MeshEditor, "bones": ED.BoneEditor, "anim": ED.AnimEditor}[kind]
+        try:
+            cls(self, self.edit_data(kind))
+        except Exception as e:  # noqa: BLE001
+            messagebox.showerror("Edit", "The editor could not open:\n%s" % e)
+            print(traceback.format_exc(), file=sys.stderr)
+
+    def edit_data(self, kind):
+        st = self.stage
+        p, u, f = st.dec
+        if kind == "paint":
+            pic = st.baked if st.baked is not None else st.tex_rgb
+            return {"picture": pic, "baked": st.baked_auto if st.baked_auto is not None else pic, "pos": st.aligned, "uv": u, "faces": f}
+        if kind == "mesh":
+            has = st.mesh_delta is not None and len(st.mesh_delta) == len(st.aligned)
+            return {"pos": st.aligned, "base": st.aligned - st.mesh_delta if has else st.aligned, "faces": f, "uv": u, "tex": st.tex_rgb,
+                    "keep": st.face_keep}
+        if kind == "bones":
+            sk = st.skinned
+            return {"donor": st.donor, "moves": dict(st.bone_moves), "pos": sk.pos, "faces": sk.faces, "bone": sk.bone,
+                    "override": list(st.skin_override)}
+        return {"model": self.res, "donor": st.donor, "edits": list(st.anim_edits)}
+
+    def edit_apply(self, kind, payload):
+        st = self.stage
+        if self.busy:
+            messagebox.showinfo("Edit", "Wait for the job that is running, then press Apply again.")
+            return
+        opt = self.fit_options(self.options())
+
+        def done(st2):
+            self.stage = st2
+            self.adopt_result()
+            self.lbl_edits.config(text=self.edits_text())
+            self.status.set("Written again with your changes.")
+            self.refresh()
+
+        if kind == "paint":
+            st.baked = np.asarray(payload["picture"], dtype=np.uint8)
+            st.edits.add("texture")
+            self.run_proc("rewrite", (st, opt, ("palette",)), done)
+        elif kind == "mesh":
+            has = st.mesh_delta is not None and len(st.mesh_delta) == len(st.aligned)
+            base = st.aligned - st.mesh_delta if has else st.aligned
+            st.mesh_delta = np.asarray(payload["pos"], dtype=np.float64) - base
+            st.aligned = np.asarray(payload["pos"], dtype=np.float64)
+            keep = np.asarray(payload["keep"], dtype=bool)
+            st.face_keep = None if keep.all() else keep
+            st.edits.add("mesh")
+            self.run_proc("rewrite", (st, opt, ("skin",)), done)
+        elif kind == "bones":
+            st.bone_moves = dict(payload["moves"])
+            merged = {tuple(np.round(np.asarray(o[:3], dtype=np.float64), 4)): tuple(o) for o in st.skin_override}
+            for o in payload["override"]:
+                merged[tuple(np.round(np.asarray(o[:3], dtype=np.float64), 4))] = tuple(o)
+            st.skin_override = list(merged.values())
+            st.edits.add("bones")
+            params = {k: float(getattr(st.params, k)) for k in ("z_apex", "clav_z", "head_z", "crotch_z", "hip_cone_deg", "ankle_mix",
+                                                                  "ankle_off", "arm_turn") if hasattr(st.params, k)}
+            self.run_proc("refit", (st, opt, params), done)
+        elif kind == "anim":
+            st.anim_edits = [dict(e) for e in payload["edits"]]
+            if st.anim_edits:
+                st.edits.add("animation")
+            else:
+                st.edits.discard("animation")
+            self.run_proc("rewrite", (st, opt, ()), done)
+        self.status.set("Writing the model again with your changes ...")
+
+    def drop_edits(self):
+        st = self.stage
+        if not st.edits and st.mesh_delta is None and not st.bone_moves and not st.anim_edits and not st.skin_override:
+            return
+        if not messagebox.askyesno("Drop", "Drop every change made by hand (%s)?" % self.edits_text()):
+            return
+        painted = "texture" in st.edits
+        st.edits = set()
+        st.mesh_delta = None
+        st.face_keep = None
+        st.bone_moves = {}
+        st.skin_override = []
+        st.anim_edits = []
+        if painted and st.baked_auto is not None:
+            st.baked = st.baked_auto
+        opt = self.fit_options(self.options())
+        params = {k: float(getattr(st.params, k)) for k in ("z_apex", "clav_z", "head_z", "crotch_z", "hip_cone_deg", "ankle_mix",
+                                                              "ankle_off", "arm_turn") if hasattr(st.params, k)}
+
+        def done(st2):
+            self.stage = st2
+            if painted:
+                self.run_proc("rewrite", (st2, opt, ("palette",)), finish)
+                return
+            finish(st2)
+
+        def finish(st3):
+            self.stage = st3
+            self.adopt_result()
+            self.lbl_edits.config(text=self.edits_text())
+            self.status.set("Every change made by hand was dropped.")
+            self.refresh()
+
+        self.run_proc("refit", (st, opt, params), done)
+
     def _tab_save(self):
-        t = self._page("4  SAVE")
+        t = self._page("5  SAVE")
         self._section(t, "SAVE")
         self._row(t, "Folder", self.v_out, self.pick_out)
         ttk.Checkbutton(t, text="Also build with studiomdl (a second check)", variable=self.v_pathb).pack(anchor="w", pady=2)
@@ -382,6 +573,31 @@ class App:
 
         threading.Thread(target=work, daemon=True).start()
 
+    def stop_job(self):
+        """Stops what is running: a sweep at its next pose, a job process at once."""
+        self.cancel_flag = True
+        p = self.proc
+        if p is not None and p.is_alive():
+            p.terminate()
+
+    def run_proc(self, name, args, done=None):
+        """A heavy job (core/jobs.py) in a separate process: the window keeps drawing and answering the mouse whatever it does. Its log
+        lines, its answer and its errors come back through the same queue as run_job's."""
+        if self.busy:
+            return
+        self.set_busy(True)
+        self.cancel_flag = False
+
+        def on_message(m):
+            if m[0] == "log":
+                self.q.put(("log", m[1]))
+            elif m[0] == "done":
+                self.q.put(("done", done, m[1]))
+            else:
+                self.q.put(("error", m[1], m[2] if len(m) > 2 else ""))
+
+        self.proc = PJ.start("core.jobs", name, args, on_message)
+
     def _poll(self):
         try:
             while True:
@@ -410,7 +626,7 @@ class App:
 
     # ---- picking files ---------------------------------------------------------------------------------------------
     def pick_src(self):
-        p = filedialog.askopenfilename(title="Meshy model", filetypes=[("Meshy models", "*.glb *.gltf *.obj"), ("All files", "*.*")])
+        p = filedialog.askopenfilename(title="Meshy model", filetypes=[("Meshy models", "*.glb *.gltf *.obj *.fbx"), ("All files", "*.*")])
         if p:
             self.v_src.set(p)
             if self.v_name.get() in ("", "player"):
@@ -509,13 +725,6 @@ class App:
             return
         tp = self.v_tex.get() or None
 
-        def job():
-            st = B.Stage()
-            B.stage_load(st, src, self.donor, tp, self.qlog)
-            s = st.src
-            p, u, f = D.quick_reduce(s.pos, s.uv, s.faces, 14000)
-            return st, (p, u, f, np.asarray(s.texture))
-
         def done(r):
             self.stage, self.src_preview = r
             self.res = None
@@ -523,12 +732,15 @@ class App:
             self.v_tab.set("all")
             self.refresh(frame=True)
 
-        self.run_job(job, done)
+        self.status.set("Loading %s ..." % Path(src).name)
+        self.run_proc("load_source", (src, self.donor, tp), done)
 
     # ---- making ----------------------------------------------------------------------------------------------------
     def options(self) -> B.Options:
         o = B.Options(name=self.v_name.get() or "player", target_tris=int(self.v_tris.get()), texture_size=int(self.v_texsize.get()),
-                      dither=bool(self.v_dither.get()))
+                      dither=bool(self.v_dither.get()), crease=10.0 if self.v_crease.get() else 0.0,
+                      crease_deg=float(self.v_crease_deg.get() or 55), auto_repair=bool(self.v_repair.get()),
+                      upscale=bool(self.v_upscale.get()), repair_model=bool(self.v_heal.get()), repair_shape=bool(self.v_reshape.get()))
         return o
 
     def fit_options(self, o: B.Options):
@@ -543,18 +755,16 @@ class App:
         if not self.v_src.get():
             self.pick_src()
             return
+        st0 = self.stage
+        if st0.edits or st0.bone_moves or st0.anim_edits or st0.mesh_delta is not None:
+            if not messagebox.askyesno("Make again", "Making again starts from the original and drops what you changed by hand (%s). "
+                                                     "Go ahead?" % self.edits_text()):
+                return
         opt = self.options()
         self.progress.configure(maximum=1, value=0)
         tp = self.v_tex.get() or None
         src = self.v_src.get()
         self.log("---- making %s" % opt.name)
-
-        def job():
-            st = B.Stage()
-            B.make(src, self.donor, opt, tp, self.qlog, st)
-            s = st.src
-            p, u, f = D.quick_reduce(s.pos, s.uv, s.faces, 14000)
-            return st, (p, u, f, np.asarray(s.texture))
 
         def done(r):
             self.stage, self.src_preview = r
@@ -563,9 +773,12 @@ class App:
             self.status.set("Made. Orbit it, play the animations, then CHECK.")
             self.v_tab.set("compare")
             self.refresh(frame=True)
+            if self.stage.qa is not None:
+                self.show_qa(self.stage.qa)
             self.fast_check()
 
-        self.run_job(job, done)
+        self.status.set("Making %s ..." % opt.name)
+        self.run_proc("make", (src, self.donor, opt, tp), done)
 
     def apply_fit(self):
         st = self.stage
@@ -573,22 +786,18 @@ class App:
             messagebox.showinfo("Fit", "Make the model first.")
             return
         opt = self.fit_options(self.options())
+        params = {k: float(self.fit_vars[k][0].get())
+                  for k in ("z_apex", "clav_z", "head_z", "crotch_z", "hip_cone_deg", "ankle_mix", "ankle_off", "arm_turn")}
 
-        def job():
-            B.stage_align(st, opt, self.qlog)
-            for k in ("z_apex", "clav_z", "head_z", "crotch_z", "hip_cone_deg", "ankle_mix", "ankle_off", "arm_turn"):
-                setattr(st.params, k, float(self.fit_vars[k][0].get()))
-            B.stage_skin(st, opt, self.qlog)
-            B.stage_write(st, opt, self.qlog)
-            return st
-
-        def done(_):
+        def done(st2):
+            self.stage = st2
             self.adopt_result()
             self.status.set("Refitted.")
             self.refresh()
             self.fast_check()
 
-        self.run_job(job, done)
+        self.status.set("Refitting ...")
+        self.run_proc("refit", (st, opt, params), done)
 
     def reset_fit(self, sync_only=False):
         """Every fit slider back to what was measured from the model; Size and Turn (not measured) and every slider before a model is
@@ -607,11 +816,13 @@ class App:
         self.lbl_tris.config(text="3600")
         self.v_texsize.set("512")
         self.v_dither.set(False)
+        self.v_crease.set(False)
+        self.v_crease_deg.set("55")
 
     def reset_view_options(self):
         """The viewer's mode, toggles, playback speed and camera back to their defaults."""
         self.v_mode.set("Textured")
-        for v in (self.v_wire, self.v_skel, self.v_hit, self.v_stretch, self.v_ghost, self.v_link):
+        for v in (self.v_wire, self.v_skel, self.v_hit, self.v_stretch, self.v_ghost, self.v_link, self.v_sharp):
             v.set(False)
         self.viewer.link = False
         self.v_speed.set("1x")
@@ -750,7 +961,20 @@ class App:
             gl.tex = None
         rest = self.donor.rest_world()
         sc.lines = self.skeleton_lines(self.donor, rest) + (self.hitbox_lines(self.donor, rest) if self.v_hit.get() else [])
+        self.add_sharp(sc, st.aligned, f)
         return sc
+
+    def add_sharp(self, sc, pos, faces):
+        """The sharp edges (core/decimate.crease_edges at the chosen angle) drawn on the scene, when the switch is on."""
+        if not self.v_sharp.get():
+            return
+        try:
+            deg = float(self.v_crease_deg.get() or 55)
+        except ValueError:
+            deg = 55.0
+        segs = D.crease_edges(pos, faces, deg)
+        sc.surface_lines.append((segs, (255, 226, 40)))
+        sc.sublabel = (sc.sublabel + "   " if sc.sublabel else "") + "%d sharp edges over %g degrees" % (len(segs), deg)
 
     def scene_skin(self):
         st = self.stage
@@ -798,6 +1022,9 @@ class App:
             ly.vcol = heat(per[vid] / 12.0).reshape(-1, 3, 3)
             sub += "   stretch map: red = 12 units or more"
         sc = Scene([ly], self.res_tex, self.mode(), self.v_wire.get(), bounds=wv, label=label, sublabel=sub)
+        if self.v_sharp.get():
+            P = ly.pos.reshape(-1, 3)
+            self.add_sharp(sc, P, np.arange(len(P)).reshape(-1, 3))
         if self.v_skel.get():
             sc.lines += self.skeleton_lines(m, bw)
         if self.v_hit.get():
@@ -826,15 +1053,7 @@ class App:
         if st.mdl_bytes is None:
             messagebox.showinfo("Check", "Make the model first.")
             return
-        data, donor, tris = st.mdl_bytes, self.donor, len(st.mesh.tris)
-
-        def job():
-            checks = V.check_file(data, donor, tris)
-            m = Mdl(data)
-            rep = V.stretch_report(m)
-            rep_d = V.stretch_report(donor)
-            holes = V.hole_report(m, V.sample_poses(m, stride=32)[:20], ppu=4.0)
-            return checks, rep, rep_d, holes
+        data, donor, tris = st.mdl_bytes, (st.out_donor if st.out_donor is not None else self.donor), len(st.mesh.tris)
 
         def done(r):
             checks, rep, rep_d, holes = r
@@ -853,7 +1072,76 @@ class App:
             self.last_check = r
             self.status.set("Checked: worst stretch %.1f units (the donor's own is %.1f)." % (rep["worst"], rep_d["worst"]))
 
-        self.run_job(job, done)
+        self.run_proc("check", (data, donor, tris), done)
+
+    def look_check(self):
+        st = self.stage
+        if st.dec is None or st.tex_rgb is None:
+            messagebox.showinfo("Look check", "Make the model first.")
+            return
+
+        def done(r):
+            self.last_look = r
+            self.show_qa(r)
+            self.status.set("Look check done. 'Show the six views' shows where it differs.")
+
+        self.status.set("Drawing the original and the made model from six sides ...")
+        self.run_proc("look", (st,), done)
+
+    def show_qa(self, r):
+        t = self.look_text
+        t.delete("1.0", "end")
+        for part in ("head", "body"):
+            x = r[part]
+            ok = x["bad"] < 0.06 and x["silhouette"] < 0.04
+            t.insert("end", "%-5s colour off %4.1f   bad %4.1f%%   shape off %4.1f%%\n" % (part, x["colour"], 100 * x["bad"], 100 * x["silhouette"]),
+                     "good" if ok else "bad")
+        if r.get("worst"):
+            (yaw, pitch), part, bad = r["worst"]
+            t.insert("end", "worst view: from %d degrees, the %s, %.1f%% bad\n" % (yaw, part, 100 * bad), "muted")
+        if "score" in r:
+            t.insert("end", "score %.4f (lower is closer to the original)\n" % r["score"], "muted")
+        wrong = int(((r["face_bad"] > 0.08) & (r["face_px"] >= 12)).sum()) if "face_bad" in r else 0
+        t.insert("end", "%d faces look wrong somewhere\n" % wrong, "muted")
+
+    def show_look(self):
+        r = getattr(self, "last_look", None)
+        if not r or "images" not in r:
+            self.look_check()
+            return
+        rows = [np.concatenate(trip, axis=1) for trip in r["images"]]
+        sheet = np.concatenate(rows, axis=0)
+        win = tk.Toplevel(self.root)
+        win.title("Look check: original | made | where they differ (red: colour, blue: shape)")
+        win.configure(bg=theme.BG)
+        h = max(300, self.root.winfo_screenheight() - 160)
+        k = min(1.0, h / sheet.shape[0])
+        im = Image.fromarray(sheet)
+        if k < 1.0:
+            im = im.resize((int(sheet.shape[1] * k), int(sheet.shape[0] * k)), Image.LANCZOS)
+        ph = ImageTk.PhotoImage(im)
+        lab = tk.Label(win, image=ph, bg=theme.BG)
+        lab.image = ph
+        lab.pack()
+
+    def repair_now(self):
+        st = self.stage
+        if st.mdl_bytes is None:
+            messagebox.showinfo("Self-repair", "Make the model first.")
+            return
+        opt = self.fit_options(self.options())
+        self.log("---- self-repair")
+
+        def done(st2):
+            self.stage = st2
+            self.adopt_result()
+            self.refresh()
+            if st2.qa is not None:
+                self.show_qa(st2.qa)
+            self.status.set("Self-repair finished; the log says what was kept.")
+
+        self.status.set("Repairing ...")
+        self.run_proc("repair", (st, opt), done)
 
     def jump_pose(self, e):
         sel = self.tree.selection()

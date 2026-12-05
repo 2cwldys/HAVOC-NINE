@@ -1,6 +1,6 @@
 """The command line: the same pipeline as the window, for scripts and for machines with no display.
 
-    h9pm make <model.glb|.obj> --name NAME --out DIR [options]
+    h9pm make <model.glb|.obj|.fbx> --name NAME --out DIR [options]
     h9pm check <file.mdl> [--donor DONOR.mdl]
     h9pm sweep <file.mdl> [--preset quick|thorough|everything]
     h9pm info  <file.mdl>
@@ -75,7 +75,7 @@ def cmd_make(a) -> int:
     say("made in %.1f s" % (time.time() - t0))
 
     good = True
-    for ok, msg in V.check_file(st.mdl_bytes, donor, len(st.mesh.tris)):
+    for ok, msg in V.check_file(st.mdl_bytes, st.out_donor or st.donor or donor, len(st.mesh.tris)):
         good &= bool(ok)
         say(("ok    " if ok else "FAIL  ") + msg)
     rep = V.stretch_report(Mdl(st.mdl_bytes))
@@ -160,7 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     m = sub.add_parser("make", help="a Meshy model in, a playermodel out")
-    m.add_argument("model", help=".glb, .gltf or .obj")
+    m.add_argument("model", help=".glb, .gltf, .obj or .fbx")
     m.add_argument("--texture", help="the base colour picture, when it is not inside the model or beside the .obj")
     m.add_argument("--name", help="model name (default: the file name)")
     m.add_argument("--out", default=".", help="folder to write <name>/ into (default: here)")

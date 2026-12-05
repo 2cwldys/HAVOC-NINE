@@ -43,7 +43,7 @@ def _scenes_class():
         pass
 
     for n in ("scene_donor", "scene_input", "scene_aligned", "scene_skin", "scene_result", "stand_range", "skeleton_lines",
-              "hitbox_lines", "mode", "seq_index"):
+              "hitbox_lines", "mode", "seq_index", "add_sharp"):
         setattr(Scenes, n, getattr(App, n))
     return Scenes
 
@@ -63,6 +63,7 @@ class Session:
         s = self.sc = _scenes_class()()
         s.v_wire, s.v_skel, s.v_hit, s.v_ghost, s.v_stretch = _Var(False), _Var(False), _Var(False), _Var(True), _Var(False)
         s.v_bone, s.v_frame, s.v_seq, s.v_mode = _Var("(all)"), _Var(0.0), _Var("1"), _Var("Textured")
+        s.v_sharp, s.v_crease_deg = _Var(False), _Var("55")
         s.stage = B.Stage()
         s.res = s.res_geom = s.res_tex = s.src_preview = None
         self.log_lines: list = []
@@ -255,7 +256,7 @@ class Session:
         if st.mdl_bytes is None:
             raise ValueError("make the model first")
         m = Mdl(st.mdl_bytes)
-        res = [{"ok": bool(ok), "text": msg} for ok, msg in V.check_file(st.mdl_bytes, s.donor, len(st.mesh.tris))]
+        res = [{"ok": bool(ok), "text": msg} for ok, msg in V.check_file(st.mdl_bytes, st.out_donor or st.donor or s.donor, len(st.mesh.tris))]
         rep, rep_d = V.stretch_report(m), V.stretch_report(s.donor)
         out = {"checks": res, "all_ok": all(r["ok"] for r in res),
                "stretch": {"poses": rep["poses"], "worst": round(float(rep["worst"]), 1), "p99": round(float(rep["p99"]), 1),
