@@ -75,6 +75,14 @@ THE WINDOW
 4 CHECK    BUILD AND CHECK NOW writes the models in memory, reads each file back from its bytes and checks it: the donor's bones,
            hitboxes and every animation byte for byte, the engine's limits, every bone, vertex, normal and picture reference, the arms
            intact, the weapon's size and place against the donor's.  The Result view draws the file itself.
+           LOOK CHECK AND SELF-REPAIR: each build is drawn from six sides next to the weapon as it came in (every triangle, full
+           colour) and compared pixel by pixel (colour off, bad pixels, shape off). With "Repair by itself" on (the default) the
+           build is made again with more triangles, a bigger picture or dithering, and a change is kept only when the weapon looks
+           closer to the original; the log says what was kept. "Make a small source picture bigger" lets it upscale a source picture
+           smaller than the model's (the H9 Upscaler beside this tool, all on this computer, else a plain enlargement). "Show the six
+           views" opens the comparison pictures.
+           BY HAND: "Paint the picture" opens the paint editor (brush, eraser back to the picture as loaded, pick colour, fill,
+           heal, clone, blur; on the flat picture or on the weapon in 3D). Apply makes it the weapon's picture for every model.
 5 SAVE     which of v_ p_ w_ to make, the triangle budget and picture size of each, dithering and brightness, the folder, and
            install into a game folder (ts\models\<folder>).
 
@@ -124,7 +132,10 @@ FILES
     h9weaponmodel.py       entry point (window, --check, --selftest, --licenses)
     h9wm.py, CLI.txt       the command line and its manual
     core\                  the pipeline: importers (fbx_io, fbx_scene, meshy_io), decimate, donor, weapon, build, mdl_parts, mdl_read,
-                           verify, export, job, render, texture, synth, selftest, cli
-    ui\                    the window, the viewer, the preview, the H9 theme and banner (the same as tools\upscaler_gui)
+                           verify, export, job, render, texture, synth, selftest, cli; jobs and procjob (the window's jobs in their
+                           own process), qa and repair (the look check and the self-repair), upscale, inpaint, bake, edits, stance
+                           (shared with the playermodel tool's editors)
+    ui\                    the window, the viewer, the preview, the H9 theme and banner (the same as tools\upscaler_gui); editors and
+                           edit_viewer (the paint editor and its viewer, from the playermodel tool)
     model\                 the donors: v_ p_ w_ of mk23, ak47, katana; model\players\gordon.mdl
     build\                 the PyInstaller spec

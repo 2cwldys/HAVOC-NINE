@@ -61,6 +61,8 @@ class Job:
     player: str | None = None                           # a player .mdl that carries the p_ weapon while it is placed
     hands: dict | None = None                           # the saved form of a hand pose, see core/handpose.from_named
     player_pose: tuple | None = None                    # (sequence, frame) of that player; None = the aim pose for the donor's kind
+    repair: bool = True                                 # the self-repair after each build (core/repair.py)
+    upscale: bool = False                               # the repair may make a small source picture bigger
 
 
 def donors_for(family: str, folder: str | None = None) -> dict:
@@ -103,7 +105,11 @@ def run(job: Job, log=print, progress=None, weapon: Weapon | None = None):
         o = Options(kind=k, name=job.name, target=job.targets.get(k, 0), texsize=job.texsizes.get(k, 0), dither=job.dither,
                     brightness=job.brightness, assign=job.assign.get(k, {}), events=job.events.get(k, {}))
         log("%s_%s on %s: building" % (k, job.name, d.name))
-        r = build_variant(d, w, fit, pl, o)
+        if job.repair:
+            from . import repair
+            r, o, q, kept = repair.run(w, d, fit, pl, o, log, job.upscale)
+        else:
+            r = build_variant(d, w, fit, pl, o)
         for n in r.notes:
             log("  note: " + n)
         results[k] = r

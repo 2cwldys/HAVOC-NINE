@@ -27,6 +27,8 @@ import numpy as np
 from core import export as X
 from core import handpose as H
 from core import job as J
+from core import jobs as _jobs  # noqa: F401  (imported here so the built program carries it for the job process)
+from core import procjob as PJ
 from core import render as R
 from core import verify as V
 from core.build import Options, build_variant
@@ -50,7 +52,9 @@ MODES = (("orbit", "Orbit"), ("grip", "Grip"), ("move", "Move"), ("rotate", "Tur
 class App:
     def __init__(self, root: tk.Tk):
         self.root = root
-        root.title("H9 Weapon Model Maker")
+        self.app_title = "H9 Weapon Model Maker"
+        root.title(self.app_title)
+        self.tex_loaded = None              # the weapon's picture as it was loaded, before any painting (the paint editor's eraser)
         root.geometry("1500x920")
         root.minsize(1150, 720)
         theme.apply(root)
@@ -116,6 +120,9 @@ class App:
         self.v_texsize = {k: tk.StringVar(value=str(TEXSIZE[k])) for k in "vpw"}
         self.v_dither = tk.BooleanVar(value=False)
         self.v_bright = tk.DoubleVar(value=1.0)
+        self.v_repair = tk.BooleanVar(value=True)
+        self.v_upscale = tk.BooleanVar(value=False)
+        self.looks: dict = {}
         self.v_out = tk.StringVar(value=str(Path.home() / "H9 weapons"))
         self.v_game = tk.StringVar()
         self.v_sub = tk.StringVar(value="h9")
@@ -606,6 +613,107 @@ class App:
         self.txt_check.tag_configure("warn", foreground=theme.WARN)
         self.txt_check.tag_configure("fail", foreground=theme.BAD)
         self.txt_check.tag_configure("info", foreground=theme.MUTED)
+        self._section(t, "LOOK CHECK AND SELF-REPAIR")
+        ttk.Checkbutton(t, text="Repair by itself after building", variable=self.v_repair).pack(anchor="w", pady=1)
+        ttk.Checkbutton(t, text="Make a small source picture bigger (upscale)", variable=self.v_upscale).pack(anchor="w", pady=1)
+        ttk.Button(t, text="Show the six views of the model shown", command=self.show_look).pack(anchor="w", pady=4)
+        self._section(t, "BY HAND")
+        f = ttk.Frame(t)
+        f.pack(fill="x")
+        ttk.Button(f, text="Paint the picture ...", command=self.open_paint).pack(side="left")
+        ttk.Button(f, text="Back to the picture as loaded", command=self.drop_paint).pack(side="left", padx=6)
+        ttk.Label(t, text="The paint editor opens in its own window: brush, eraser (back to the picture as loaded), pick colour, fill, "
+                          "heal, clone and blur, on the flat picture or on the weapon in 3D. Apply makes it the weapon's picture for "
+                          "every model; build again to see it. The self-repair never paints over it.", style="Muted.TLabel",
+                  wraplength=360).pack(anchor="w", pady=(2, 4))
+        ttk.Label(t, text="The look check draws the weapon as it came in and as it was built, from six sides, unlit, and compares them "
+                          "pixel by pixel. Colour off: the mean difference (0 to 255). Bad: pixels off by more than 90. Shape off: pixels "
+                          "only one of the two covers. The self-repair builds again with more triangles, a bigger picture or dithering "
+                          "and keeps a change only when the weapon looks closer to the original; the log says what was kept. Upscaling "
+                          "uses the H9 Upscaler's AI model when tools/upscaler_gui is beside this tool (all on this computer), "
+                          "otherwise a plain enlargement.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=(2, 4))
+
+    def show_look(self):
+        k = self.k
+        if k not in self.results or self.weapon is None:
+            messagebox.showinfo("Look check", "Build the %s_ model first." % k)
+            return
+
+        def done(r):
+            from PIL import Image, ImageTk
+            rows = [np.concatenate(trip, axis=1) for trip in r["images"]]
+            sheet = np.concatenate(rows, axis=0)
+            win = tk.Toplevel(self.root)
+            win.title("%s_ look check: original | built | where they differ (red: colour, blue: shape)" % k)
+            win.configure(bg=theme.BG)
+            h = max(300, self.root.winfo_screenheight() - 160)
+            s = min(1.0, h / sheet.shape[0])
+            im = Image.fromarray(sheet)
+            if s < 1.0:
+                im = im.resize((int(sheet.shape[1] * s), int(sheet.shape[0] * s)), Image.LANCZOS)
+            ph = ImageTk.PhotoImage(im)
+            lab = tk.Label(win, image=ph, bg=theme.BG)
+            lab.image = ph
+            lab.pack()
+            self.status.set("Look check of %s_: %s" % (k, self.look_line(r)))
+
+        d = self.build_donor(k)
+        self.run_proc("drawing the look check", "look", (self.weapon, d, self.weapon.fit(d), self.pl[k], self.results[k]), done)
+
+    PAINT_MAX = 1024
+
+    def _paint_size(self, img):
+        s = min(1.0, self.PAINT_MAX / max(img.width, img.height))
+        return (max(16, int(img.width * s)), max(16, int(img.height * s)))
+
+    def open_paint(self):
+        if self.weapon is None:
+            messagebox.showinfo("Paint", "Load a weapon first.")
+            return
+        if self.busy:
+            messagebox.showinfo("Paint", "Wait for the job that is running.")
+            return
+        from ui import editors as ED
+        try:
+            ED.PaintEditor(self, self.edit_data("paint"))
+        except Exception as e:  # noqa: BLE001
+            messagebox.showerror("Paint", "The editor could not open:\n%s" % e)
+            print(traceback.format_exc(), file=sys.stderr)
+
+    def edit_data(self, kind):
+        from PIL import Image
+        img = self.weapon.src.texture.convert("RGB")
+        size = self._paint_size(img)
+        base = (self.tex_loaded or img).convert("RGB").resize(size, Image.LANCZOS)
+        v = self.wview
+        return {"picture": np.asarray(img.resize(size, Image.LANCZOS)), "baked": np.asarray(base), "pos": v.pos, "uv": v.uv,
+                "faces": v.faces}
+
+    def edit_apply(self, kind, payload):
+        from PIL import Image
+        self.set_picture(Image.fromarray(np.asarray(payload["picture"], dtype=np.uint8)))
+        self.status.set("The painted picture is the weapon's now: build again to see it in the models.")
+
+    def drop_paint(self):
+        if self.weapon is None or self.tex_loaded is None or self.weapon.src.texture is self.tex_loaded:
+            return
+        if not messagebox.askyesno("Paint", "Put back the picture as it was loaded and drop the painting?"):
+            return
+        self.set_picture(self.tex_loaded)
+        self.status.set("The picture is back as it was loaded: build again to see it in the models.")
+
+    def set_picture(self, img):
+        from ui.preview import tex_array
+        self.weapon.src.texture = img
+        self.wview.tex = tex_array(img)
+        self.results, self.checks, self.looks = {}, {}, {}
+        self.show_checks()
+        self.refresh()
+
+    @staticmethod
+    def look_line(q):
+        b = q["body"]
+        return "colour off %.1f, bad %.1f%%, shape off %.1f%%" % (b["colour"], 100 * b["bad"], 100 * b["silhouette"])
 
     def _tab_save(self):
         t = self._page("5  SAVE")
@@ -787,7 +895,7 @@ class App:
         if not path or not os.path.isfile(path):
             messagebox.showinfo("Weapon", "Pick a weapon mesh file first.")
             return
-        self.run_async("loading the weapon", lambda: self._load_weapon(path, self.v_tex.get().strip() or None, self.v_name.get().strip() or "weapon"), self._weapon_loaded)
+        self.run_proc("loading the weapon", "load", (path, self.v_tex.get().strip() or None, self.v_name.get().strip() or "weapon"), self._weapon_loaded)
 
     def _load_weapon(self, path, tex, name):
         w = Weapon(path, tex, name)
@@ -796,6 +904,7 @@ class App:
 
     def _weapon_loaded(self, res):
         self.weapon, self.wview = res
+        self.tex_loaded = self.weapon.src.texture
         self.results, self.checks = {}, {}
         w = self.weapon
         self.lbl_weapon.config(text="%d triangles, %d vertices, picture %dx%d, %.1f long.  Barrel found along %s, top along %s.%s" % (
@@ -1339,6 +1448,24 @@ class App:
 
         threading.Thread(target=work, daemon=True).start()
 
+    def run_proc(self, what, name, args, done):
+        """A heavy job (core/jobs.py) in a separate process: the window keeps drawing and answering the mouse whatever it does."""
+        if self.busy:
+            return
+        self.busy = True
+        self.progress.start(12)
+        self.status.set(what + "...")
+
+        def on_message(m):
+            if m[0] == "log":
+                self.q.put(("log", m[1], None))
+            elif m[0] == "done":
+                self.q.put(("done", done, m[1]))
+            else:
+                self.q.put(("error", what, "%s\n%s" % (m[1], m[2] if len(m) > 2 else "")))
+
+        self.proc = PJ.start("core.jobs", name, args, on_message)
+
     def _poll(self):
         try:
             while True:
@@ -1368,6 +1495,8 @@ class App:
                      bool(self.v_dither.get()), float(self.v_bright.get()), {k: dict(self.assign[k]) for k in variants}, {}, self.v_family.get())
         if self.hand_base is not None and not self.hand_edit().empty():
             job.hands = H.to_named(self.hand_base, self.hand_edit())
+        job.repair = bool(self.v_repair.get())
+        job.upscale = bool(self.v_upscale.get())
         return job
 
     def build(self, then=None):
@@ -1380,27 +1509,17 @@ class App:
             messagebox.showinfo("Build", str(e))
             return
         w = self.weapon
-        donors = {k: self.build_donor(k) for k in self.donors}
+        donors = {k: self.build_donor(k) for k in job.variants}
         hand_orig, hand_delta = self.hand_base, self.hand_edit()
-        p_ref = self.p_ref
-
-        def work():
-            res, chk = {}, {}
-            for k in job.variants:
-                d = donors[k]
-                fit = w.fit(d)
-                o = Options(kind=k, name=job.name, target=job.targets.get(k, 0), texsize=job.texsizes.get(k, 0), dither=job.dither,
-                            brightness=job.brightness, assign=job.assign.get(k, {}))
-                self.q.put(("log", "building %s_%s ..." % (k, job.name), None))
-                r = build_variant(d, w, fit, job.placements[k], o)
-                res[k] = r
-                chk[k] = V.check(r.data, d, r)
-                if k == "v" and not hand_delta.empty():
-                    chk[k] += [("ok" if good else "fail", text) for good, text in H.check(hand_orig, hand_delta, Mdl(r.data))]
-            return res, chk, job
 
         def done(out):
-            res, chk, job = out
+            res, chk, job, looks = out
+            self.looks.update(looks)
+            for k in res:          # what the self-repair settled on
+                if job.targets.get(k) and int(job.targets[k]) != int(self.v_tris[k].get()):
+                    self.v_tris[k].set(int(job.targets[k]))
+                if job.texsizes.get(k) and str(job.texsizes[k]) != self.v_texsize[k].get():
+                    self.v_texsize[k].set(str(job.texsizes[k]))
             self.results.update(res)
             self.checks.update(chk)
             self.show_checks()
@@ -1412,7 +1531,7 @@ class App:
             if then:
                 then(res, job)
 
-        self.run_async("building", work, done)
+        self.run_proc("building", "build", (donors, w, job, hand_orig, hand_delta), done)
 
     def show_checks(self):
         t = self.txt_check
@@ -1426,6 +1545,9 @@ class App:
                 r.stats["texture"][1], r.stats["bytes"]), "info")
             for n in r.notes:
                 t.insert("end", "  note: %s\n" % n, "warn")
+            if k in self.looks:
+                q = self.looks[k]
+                t.insert("end", "  look  %s\n" % self.look_line(q), "ok" if q["body"]["bad"] < 0.06 and q["body"]["silhouette"] < 0.04 else "warn")
             for lv, text in self.checks[k]:
                 t.insert("end", "  %-5s %s\n" % (lv, text), lv)
             t.insert("end", "\n")
