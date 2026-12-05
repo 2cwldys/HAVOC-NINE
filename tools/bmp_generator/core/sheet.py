@@ -39,6 +39,7 @@ from core import output as OUT
 WORK = 1024                 # the backdrop and the figures are found on a copy this big at most
 SPECK = 0.0015              # a piece smaller than this share of the picture is noise
 FLAT_EDGE = 4.0             # a backdrop whose edge is this smooth (roughness, 95th percentile) is flat, an image generator's
+ROUGH_ALWAYS = 0.6          # on a flat backdrop, a pixel this close to its colour (share of the tolerance) is backdrop however rough
 JOIN = 0.02                 # a piece this close (share of the picture's height) to a figure belongs to it
 ANGLE = {"front": 0.0, "front-left": 45.0, "left": 90.0, "back-left": 135.0, "back": 180.0, "back-right": 225.0, "right": 270.0,
          "front-right": 315.0}
@@ -83,7 +84,7 @@ def _bg_mask(work: np.ndarray, log=print):
         bd.tol = float(np.clip(2.5 * noise + 4.0, 6.0, 70.0))
     d = bd.distance(work.reshape(-1, 3), ((xx + 0.5) / w).reshape(-1), ((yy + 0.5) / h).reshape(-1)).reshape(h, w)
     flat_lim = edge_rough * 1.6 + 1.0
-    cand = (d < bd.tol) & (rough <= flat_lim) if flat else (d < bd.tol)
+    cand = (d < bd.tol) & ((rough <= flat_lim) | (d < ROUGH_ALWAYS * bd.tol)) if flat else (d < bd.tol)
     lab, n = I.label(cand, 4)
     bg = np.zeros((h, w), dtype=bool)
     if n:
@@ -114,8 +115,10 @@ def find(rgb: np.ndarray, alpha: np.ndarray | None = None, source: str = "", log
         d, tol, bd = None, None, None
     else:
         bg, d, tol, bd = _bg_mask(work, log)
-        # a closing (grow then shrink by 2) joins a figure that a dark seam split
-        fg = I.erode(I.dilate(~bg, 2), 2) | ~bg
+        # a closing (grow then shrink by 2) joins a figure that a dark seam split; it only groups the pieces: each figure is cut
+        # with the unclosed mask, so the backdrop it bridged stays out
+        fg_raw = ~bg
+        fg = I.erode(I.dilate(fg_raw, 2), 2) | fg_raw
     lab, n = I.label(fg, 8)
     if n == 0:
         log("sheet: no figure found on %s" % (source or "the picture"))
@@ -154,7 +157,10 @@ def find(rgb: np.ndarray, alpha: np.ndarray | None = None, source: str = "", log
     out = []
     for f in figs:
         m = np.isin(lab, f["ids"])
-        m = I.fill_holes(m)
+        if alpha is None:
+            m = I.fill_holes(m) & ~bg
+        else:
+            m = I.fill_holes(m)
         if alpha is not None:
             am = alpha * (I.resize(m.astype(np.float32), W, H, smooth=False) > 0.5) if k < 1.0 else alpha * m
         else:
@@ -169,17 +175,40 @@ def find(rgb: np.ndarray, alpha: np.ndarray | None = None, source: str = "", log
         a = am[y0:y1, x0:x1].astype(np.float32)
         c = rgb[y0:y1, x0:x1].astype(np.float64)
         if bd is not None:
-            # the backdrop's colour out of the soft edge: c = a * figure + (1 - a) * backdrop
-            yy, xx = np.mgrid[y0:y1, x0:x1]
-            back = _back_colour(bd, c.reshape(-1, 3), ((xx + 0.5) / W).reshape(-1), ((yy + 0.5) / H).reshape(-1)).reshape(c.shape)
-            edge = (a > 0.05) & (a < 0.95)
-            aa = np.maximum(a[..., None], 0.05)
-            c = np.where(edge[..., None], np.clip((c - (1 - aa) * back) / aa, 0, 255), c)
+            a, c = _edge_matte(a, c, bd, x0, y0, W, H)
         a[a < 0.05] = 0.0
         out.append(Figure(c.astype(np.uint8), a, (x0, y0, x1 - x0, y1 - y0), source))
     out = reading_order(out)
     log("sheet: %d figure%s on %s" % (len(out), "" if len(out) == 1 else "s", source or "the picture"))
     return out
+
+
+def _edge_matte(a: np.ndarray, c: np.ndarray, bd, x0: int, y0: int, W: int, H: int):
+    """The figure's outline matted properly: in a band of a few pixels round it, each pixel's colour is taken as a blend of the
+    figure's colour there (the nearest colour well inside the outline) and the backdrop's, c = a * F + (1 - a) * B, and its
+    alpha is where c falls between the two (the projection of c - B on F - B). The backdrop's colour is then taken out of it.
+    A ring of backdrop-coloured pixels round the figure (a dark backdrop's shadow line) so gets alpha 0, not a black outline;
+    where figure and backdrop are too alike to tell (closer than 10 apart) the alpha is left as it was. (a, c) for the crop."""
+    h, w = a.shape
+    inside = I.erode(a > 0.5, 3)
+    band = I.dilate(a > 0.5, 2) & ~inside
+    if not inside.any() or not band.any():
+        return a, c
+    yy, xx = np.mgrid[y0:y0 + h, x0:x0 + w]
+    B = _back_colour(bd, c.reshape(-1, 3), ((xx + 0.5) / W).reshape(-1), ((yy + 0.5) / H).reshape(-1)).reshape(c.shape)
+    F = I.push_pull(c * inside[..., None], inside.astype(np.float64))
+    FB = F - B
+    den = (FB * FB).sum(2)
+    est = np.clip(((c - B) * FB).sum(2) / np.maximum(den, 1e-6), 0.0, 1.0)
+    tell = band & (den > 100.0)
+    a2 = a.astype(np.float64).copy()
+    a2[tell] = est[tell]
+    a2[inside] = np.maximum(a2[inside], a[inside])
+    aa = np.maximum(a2[..., None], 0.05)
+    clean = np.clip((c - (1.0 - aa) * B) / aa, 0, 255)
+    edge = band & (a2 > 0.05) & (a2 < 0.98)
+    c2 = np.where(edge[..., None], clean, c)
+    return a2.astype(np.float32), c2
 
 
 def _back_colour(bd, rgb, x, y):
