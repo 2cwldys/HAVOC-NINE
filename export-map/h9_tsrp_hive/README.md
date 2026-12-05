@@ -16,6 +16,10 @@ map model; the kit itself is only read.
   against the city's original, for `texlights.mjs`'s `SCALES`.
 - `waypoints.mjs` — RCBot's waypoints for the three cities and the six portals, into `out/h9_tsrp_hive.rcw`
   (more than stock RCBot's 1024: the map needs the patched RCBot).
+- `..\roamspots.mjs h9_tsrp_hive` — where the roaming citizens appear (`tsrp_roamspots_h9_tsrp_hive.cfg`, read by
+  `tsrp_roambots.sma`): waypoints on open floor, out of the player spawn rooms, named by town. Without it citizens
+  use the map's player spawn entities and crowd the small Xenon room. It reads this folder's waypoints and map, and the
+  map's `siege.ini` and `zones.ini`; run it after `waypoints.mjs`, and with `deploy` to copy the cfg. It works the same for any new map.
 
 ## The stack
 
