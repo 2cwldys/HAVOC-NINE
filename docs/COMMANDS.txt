@@ -131,11 +131,12 @@
        Heavy             200hp and noticeably slower, with the red laser MG42
                          (the M60 where it is not in play), one frag grenade,
                          and recovers 10hp every 15 seconds on his own.
-                         The MG42 fires only mounted: lie down (dive and land
-                         in the slide) or stand at a crate or ledge and right
-                         click to set the bipod down. Mounted, he cannot move
-                         and turns only 45 degrees each way; moving, jumping,
-                         getting up or losing the cover folds it again.
+                         The MG42 is steady only mounted: lie down (dive and
+                         land in the slide) or stand at a crate or ledge and
+                         right click to set the bipod down. Unmounted it fires,
+                         but wildly. Mounted, he cannot move and turns only 45
+                         degrees each way; moving, jumping, getting up or
+                         losing the cover folds it again.
 
                          THAT RECOVERY STOPS THE MOMENT HE IS HIT and does not
                          start again until 15 seconds after the last hit --

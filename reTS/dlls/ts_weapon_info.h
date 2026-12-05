@@ -66,7 +66,7 @@ enum tsweapon_t
 	TSW_PPSH41 = 39,       // H9 addition, not in the original roster (0..37): the PPSh-41 submachine gun
 	TSW_LASERRIFLE = 40,   // H9 addition: the laser rifle, an energy weapon (plasma cells: no casings, no bullets)
 	TSW_MECHROCKET = 41,   // H9 addition: the Mech's shoulder-fired rocket launcher (a rocket entity, not bullets; not in the buy menus)
-	TSW_MG42 = 42,         // H9 addition: the red laser MG42, an energy machine gun that fires only mounted (bipod, red energy cells)
+	TSW_MG42 = 42,         // H9 addition: the red laser MG42, an energy machine gun, steady only mounted (bipod, red energy cells)
 	TSW_COUNT = 43
 };
 
@@ -79,8 +79,9 @@ enum tsweapon_t
 inline bool TS_IsEnergyWeapon(int t) { return t == TSW_LASERRIFLE || t == TSW_MG42; }
 inline bool TS_IsEnergyCaliber(int c) { return c == TS_CALIBER_PLASMA || c == TS_CALIBER_REDCELL; }
 // The MG42's mount. It is the weapon's hold stance (CTSGun::m_bHoldPosition: right click deploys the bipod), taken only when
-// the player lies down (the slide after a dive, landed and still) or rests the gun on cover in front of the view, and the
-// gun fires only so mounted (a bot fires it unmounted). The server's verdict rides the player's iuser3, sent to the owner
+// the player lies down (the slide after a dive, landed and still) or rests the gun on cover in front of the view. Mounted,
+// its spread and view kick are MG42_MOUNTED_SCALE of the M60's; a player who fires it unmounted gets MG42_UNMOUNTED_SPREAD
+// and MG42_UNMOUNTED_KICK times them (a bot fires it unmounted with the M60's own). The server's verdict rides the player's iuser3, sent to the owner
 // in his client data: MG42_IU3_CANMOUNT while he could mount it now, MG42_IU3_MOUNTED while it is mounted (pm_shared
 // holds him still then). The two bits are the only use of a living player's iuser3.
 #define MG42_IU3_CANMOUNT 8
@@ -88,7 +89,9 @@ inline bool TS_IsEnergyCaliber(int c) { return c == TS_CALIBER_PLASMA || c == TS
 #define MG42_IU3_BITS (MG42_IU3_CANMOUNT | MG42_IU3_MOUNTED)
 #define MG42_TURN_LIMIT 45.0f   // degrees the view may turn each side of where the gun was mounted
 #define MG42_DEPLOY_TIME 0.67f  // seconds the bipod's deploy and undeploy sequences take (20 frames at 30 fps)
-#define MG42_MOUNTED_SCALE 0.1f // spread and view kick while mounted
+#define MG42_MOUNTED_SCALE 0.1f   // spread and view kick while mounted
+#define MG42_UNMOUNTED_SPREAD 5.0f // spread of a player's unmounted shot, times the M60's
+#define MG42_UNMOUNTED_KICK 2.5f   // view kick of a player's unmounted shot, times the M60's
 // The reload event (events/reload.sc, EV_TSReload) carries the bipod too: its phase (fparam1) says unfold or fold, for the
 // sound to everyone but the shooter and the view model to an in-eye spectator.
 #define MG42_EVENT_UNFOLD 20

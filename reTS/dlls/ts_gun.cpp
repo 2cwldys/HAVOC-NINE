@@ -1001,6 +1001,9 @@ void CTSGun::MG42Mount(bool bMount, bool bForceAnim)
 #ifndef CLIENT_DLL
 	const char *model = (bMount && wi->pszPlayerModelMounted) ? wi->pszPlayerModelMounted : wi->pszPlayerModel;
 	pl->weaponmodel = MAKE_STRING(model);
+	// the player model raises or lowers the gun as the bipod unfolds or folds: TS's draw gesture (draw_<grip>), seen in
+	// third person and by everyone else
+	m_pPlayer->m_TSAnim.Animate(m_pPlayer, TSA_DRAW);
 #endif
 	PLAYBACK_EVENT_FULL(FEV_NOTHOST, m_pPlayer->edict(), m_usReload, 0.0, g_vecZero, g_vecZero,
 		(float)(bMount ? MG42_EVENT_UNFOLD : MG42_EVENT_FOLD), 0.0, TSW_MG42, m_items[TSW_MG42].attach, 0, 0);
@@ -1148,16 +1151,6 @@ void CTSGun::Fire()
 		return;
 	}
 	const s_weapon_info *wi = m_pActiveInfo;
-	// the MG42 fires only mounted (a bot's is fired as it is held): else the dry click and the hint
-	if (m_weaponType == TSW_MG42 && !m_bHoldPosition && !(m_pPlayer->pev->flags & FL_FAKECLIENT))
-	{
-		EmptySound();
-#ifndef CLIENT_DLL
-		if ((m_pPlayer->m_afButtonPressed & IN_ATTACK) != 0)
-			ClientPrint(m_pPlayer->pev, HUD_PRINTCENTER, "Mount it to fire: go prone or rest it on cover, then right click");
-#endif
-		return;
-	}
 	const bool pumpRackStep = (m_fInSpecialReload != 0 && m_fireMode == TSFM_PUMP &&
 		wi->iFireType == TSFT_PUMP);
 	if (!InfiniteClips(m_pPlayer) && m_iClip < 1 && !pumpRackStep)
@@ -1209,9 +1202,10 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 		ScaleSpread(flSpread, 5.0f * wi->flRecoil, sfSilenced);
 	else if (wi->bUsesSpread)
 		ScaleSpread(flSpread, wi->flRecoil, sfSilenced);
-	// the MG42 on its bipod: a tenth of the spread and of the kick
-	const float mountScale = MG42Mounted() ? MG42_MOUNTED_SCALE : 1.0f;
-	flSpread *= mountScale;
+	// the MG42: on its bipod a tenth of the spread and of the kick; a player's unmounted shot far wilder (a bot's is the M60's)
+	const bool mg42Loose = m_weaponType == TSW_MG42 && !m_bHoldPosition && !(m_pPlayer->pev->flags & FL_FAKECLIENT);
+	const float mountScale = MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_KICK : 1.0f;
+	flSpread *= MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_SPREAD : 1.0f;
 
 	m_iClip--;
 	// @0x824a4 StandardFire: a single that HAS an akimbo variant mirrors its shot into the parked akimbo —
@@ -2000,7 +1994,7 @@ void CTSGun::AlternateAttack()
 	if (!wi || wi->iColdCockDamage <= 0)
 		return;
 	if (MG42Mounted())
-		return; // on its bipod the MG42 cannot bash
+		MG42Mount(false, true); // the MG42 on its bipod folds it, then bashes as the M60 does
 	ColdCock();
 }
 

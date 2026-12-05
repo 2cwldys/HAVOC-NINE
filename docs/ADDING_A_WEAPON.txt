@@ -1,0 +1,191 @@
+ADDING A WEAPON -- the one process for every weapon H9 adds to The Specialists
+=============================================================================
+
+H9's weapons so far: the PPSh-41 (39), the laser rifle (40), the Mech's rocket launcher (41) and the red laser MG42
+(42). Each one touches the same places, in every layer of the game. This file lists them in the order to do them,
+with the files and the names in each, and the traps the MG42 found. The folders of the last two (laserrifle\,
+mg42\, each with a README and build\ scripts) are the worked examples.
+
+    python tools\weapon_tables_check.py      after the id or a caliber changes, and before any build: every table
+                                              and bound that goes by weapon id or by caliber must know them all
+                                              (exit 1 names the file and line of each one that does not)
+
+
+1. THE ID, AND A CALIBER IF IT HAS ITS OWN AMMUNITION
+-----------------------------------------------------
+
+  reTS\dlls\ts_weapon_info.h
+      enum tsweapon_t: TSW_<NAME> = the next id, TSW_COUNT one more. TS_IsCustomWeapon is the id range from 39, so a
+      new id is behind h9_customweapons at once (section 9).
+      A caliber of its own: TS_CALIBER_<NAME>, TS_NUM_CALIBERS one more. Everything sized by it follows, but these
+      were once written as literals and must be checked by hand: global_ammo_info, Set_ammo_count's mode0/1/2 (one
+      more value each, the carry at every ammocount mode), compile_ammo_info's set_ammo row (price, kind, rounds a
+      buy, pierce decay, range unit, speed unit, the name of at most 15 letters the ammo HUD shows),
+      get_ammo_info's clamp, CBasePlayer::m_armamentAmmo (player.h), CTSAmmoPack::m_ammo (ts_worldgun.h),
+      TS_AMMO_CALIBERS (ts_groundammo.h), BuyAmmo's fill and AddAmmoToArmament (ts_buy.cpp), the client's buy menu
+      s_caliber, m_ammoRounds and m_ammoUnits and its three ammo loops (cl_dll\ts_buymenu.*).
+  An energy weapon: TS_IsEnergyWeapon(t) and TS_IsEnergyCaliber(c) in ts_weapon_info.h (section 4).
+
+
+2. THE WEAPON'S ROW
+-------------------
+
+  reTS\dlls\ts_weapon_info.cpp, compile_weapons_info, after the last H9 row:
+      s_weapon_info &x = g_weaponInfo[TSW_<NAME>]; x = g_weaponInfo[<donor>];   the donor's row whole (its models
+      are the donor's models with another gun, so its animation blocks, gunbash and sequences come with it)
+      then the weapon's own: pszName, pszViewModel / pszPlayerModel / pszWorldModel (models/h9/), pszPlayerModelSil
+      nullptr, pszFireSound, pszAltSound, pszShellModel and iShellSetback, iClip, flFireRate, iFireModes, iCaliber,
+      slotCost (what slows its carrier: the speed is the free slots', GetSpeedBySlots), iPrice, zoom and
+      attachments, iAkimboType -1, iSingleType itself; a stance of its own: iHoldChange, iHoldRechange,
+      iHoldFireAnim, iHoldReloadAnim, iIdleAnimHold and animBlockHold[29] (sequence numbers of its v_ model); then
+      SetSpartaWeapon(TSW_<NAME>, spread, view kick, recoil, damage). The tables before it (kCaliber, kSlotCost ...)
+      stop at 37 on purpose: an H9 row is set whole in its own block.
+  reTS\dlls\game.cpp   a presence cvar, h9_<name> 1 (FCVAR_SERVER), registered with the others: plugins test it.
+
+
+3. THE GAME LIBRARY'S OTHER TABLES (dlls\, shared with the client where it says so)
+-----------------------------------------------------------------------------------
+
+  ts_gun.cpp          g_iWeaponPriority (the auto-select order; kung fu stays last; a weapon a class spawns with
+                      high enough that the class spawns holding it), s_drawSeq (its draw sequence)
+  ts_gun.cpp          anything special to it in CTSGun (the MG42's mount: MG42CanMount, MG42Mount, MG42Frame;
+                      StandardFire's spread and kick; AlternateAttack); code keyed on a donor's id by number (the
+                      M60's x5 spread on the move is keyed on TSW_M60) does not follow a copy of its row
+  ts_weapons.cpp      PrecacheAllTSWeapons takes the row's models and fire sound; precache here its sprites, and
+  TS_util.cpp         its other sounds (hits, a reload's, a stance's)
+  client.cpp          the client data, if the weapon's state must reach the owner's prediction (the MG42's iuser3)
+  pm_shared\          if it changes movement (the MG42 mounted holds the player still)
+  ts_animation.cpp    a new stance needs its third-person poses chosen here, or the player model shows the plain
+                      idle (the MG42 mounted: the aim pose at cover, the lying pose prone)
+
+
+4. THE CLIENT (reTS\cl_dll)
+---------------------------
+
+  ev_ts.cpp           s_fireSound and s_fireSilSound (one entry per id), the muzzle flash, the reload event's own
+                      phases if it has some (the MG42's bipod: 20 and 21)
+  ts_bullets.cpp/.h   an energy weapon: a style in s_plasmaStyles (tint, lights, the four sprites, the hit sound),
+                      TSPlasma_StyleOf(caliber)
+  ts_buymenu.cpp/.h   s_weapons (its row: name, price, slots, picture), s_roster (its category), s_weaponCaliber,
+                      m_hIcon / m_rcIcon sizes, and section 1's caliber tables
+  ts_weaponbar.cpp    s_weaponColumn, s_weaponRow (a free row of its column), s_spriteName
+  h9_ownweapons.cpp   the v_ model's size and FNV-1a 64 (every time the v_ model changes)
+  view.cpp            V_FindWeaponByWeaponModel: every p_ model it shows (a mounted p_ model too)
+  hl\hl_weapons.cpp, input.cpp   if its state must be predicted or the view held (the MG42's mount, its turn limit)
+  The static_asserts in ts_buymenu.cpp and ts_weaponbar.cpp stop the build when a table is short.
+
+
+5. TSX (AMXMODX\modules\ts\tsx) AND THE INCLUDES
+------------------------------------------------
+
+  CMisc.h        TSWEAPON_<NAME>, TSWEAPON_KUNGFU_STATS = TSW_COUNT (kung fu's own stats slot, after the game's ids),
+                 TSMAX_WEAPONS = TSW_COUNT + 1 + the custom slots. The custom weapon slots move up by one for each new
+                 id: rank data TSX keeps by slot moves with them (say so in the release notes).
+  Utils.cpp      weaponData: a row for the new id before kung fu's stats row
+  NBase.cpp      TSWEAPON_COUNT, weaponCaliber (its caliber), weaponUnitSlots
+  moduleconfig.cpp   the fire event's weapon filter takes the id
+  rets_api.h     two copies (reTS\dlls and the module), always the same file
+  AMXMODX\plugins\include\tsconst.inc and its copy H9XASH\ts\addons\amxmodx\scripting\include\tsconst.inc: TSW_<NAME>
+                 in the enum, TSMAX_WEAPONS as the module's, the list of give ids; AMXMODX\H9-SOURCE.txt an item.
+  Build the module (D:\temp\slots128-work\build_amxx.ps1 -Only tsx, under the lock) and put it in the Steam install
+  as well as H9XASH: build.bat copies the Steam install's addons over H9XASH.
+
+
+6. THE PLUGINS
+--------------
+
+  ts_matchmode.sma    g_has_<name> = cvar_exists("h9_<name>"); custom_standin (the stock gun in its place) and
+                      custom_present; the class-line test (the ids past 36 it accepts); TSM_LR_PRICE / SLOTS / SUPPORT /
+                      NAME (one entry per id) and lr_price / lr_slots / lr_support's top id; top_weapon_id and the
+                      pre[] of the ammo top-ups; is_gun_id; a class that carries it (tsm_classN, the default and
+                      ts_matchmode.cfg and the three H9XASH\presets); a machine gun the "M60-first" arm and
+                      lr_class_ok; the team hands (TSM_HANDS, g_hand_files, the presence test beside the others);
+                      the Mech's energy-weapon bonus (mech_laser_factor) if it is one
+  tsrp_roambots, ts_mechwarrior, ts_survival, ts_assault, ts_uplink, ts_ctf: no id tables today (the checker scans them)
+  RCBot (rcbot-patch\src)   bots choose no weapon in TS: they fire what they hold. A weapon that must be used in a way
+                      of its own (the Mech launcher) needs bot code; a plain gun needs none.
+
+
+7. APOLLO RP (apollo-rp\base\addons\amxmodx\scripting, ORIGIN.txt an item)
+-------------------------------------------------------------------------
+
+  include\ApolloRP_TS.inc   TS_MAX_WEAPONS = TSW_COUNT
+  ARP_TS.sma          TSWeaponNames (its item name and "class; licence; ammunition"), g_GunStats (attachments),
+                      g_WeaponAmmo, g_AmmoTypes; GiveWeapon's h9_customweapons test covers ids from 39
+  ARP_NPCs.sma        MAX_WEAPONS and g_WeaponAmmo
+  configs\arp\maps\<map>\npcs.ini   the shops' sell lines (a Prohibited gun: the Black Market), copied to H9XASH
+  The inventory picture: modelling\arpicons\weapons_h9.json (its world model, flip/roll/lean, the spellings), then
+      node modelling\arpicons\bake_final.mjs modelling\arpicons\weapons_h9.json modelling\arpicons\baked_h9 32
+      python modelling\arpicons\make_arpicons.py [--install]
+      python reTS\cl_dll\tests\check_arpicons.py
+  Docs: docs\ARP_CONTENT.txt, ARP_H9_ADDITIONS.txt, APOLLO_RP.txt, ARP_INVENTORY_WINDOW.txt (the item counts too),
+  ARP_ITEMS.txt by tools\gen_items.py --doc.
+
+
+8. THE ASSETS
+-------------
+
+  A folder of its own in the TSM root (laserrifle\, mg42\): README.txt and build\ with every script that makes the
+  files from their sources, deterministic (two runs give the same bytes). With SMAK (smak\): smak check --engine xash
+  on every model, smak strip --view first --screen 16:9 of its sequences, smak motion. Its v_ (on the donor's
+  arms), p_, w_ models (models\h9\), the sprites (the muzzle flash, an energy weapon's four, sprites\weapons\<name>.spr
+  for the buy menu and the weapon bar), the sounds (sound\h9\<name>\; a fire sound stored 4x slow as TS plays them).
+  Ship into xash3d-h9-patches\overlay\ts and H9XASH\ts; the team hands copies: node modelling\team-hands.mjs --only
+  v_<name>; the HD texture pass if it is to have an HD picture (docs\HD_TEXTURES.txt). Credits: creds_attribution.txt
+  and an _ATTRIBUTION.txt beside the models for a model from elsewhere, its licence checked first (CLAUDE.md).
+
+
+9. THE h9_customweapons GATE
+----------------------------
+
+  Every weapon H9 adds is behind h9_customweapons (0 is TS 3.0's own roster): TS_IsCustomWeapon covers its id, the
+  buy menu leaves it out, PickUpWeapon refuses it, ARP gives the item back, and ts_matchmode gives its classes the
+  stand-in (custom_standin). Test the game with h9_customweapons 0 too.
+
+
+10. DOCS, CONFIGS, PARITY
+-------------------------
+
+  COMMANDS.txt (the presence cvar, a class that carries it), then make_commands_cfg.ps1 (ts\commands.cfg, both
+  copies); CVARS.md by python tools\gen_cvar_index.py (in the git copy); reTS\reference\DEVIATIONS.md (a section:
+  what it is, what it breaks); docs\WEAPON_DAMAGES.txt (its row and a paragraph); ts_matchmode.cfg's id list (the
+  root copy, H9XASH's and the three presets).
+
+
+11. BUILDS, ONE AT A TIME UNDER D:\temp\HEAVY-JOB.lock
+------------------------------------------------------
+
+  reTS mp.dll and client.dll (cmake --build reTS\build-win32 --config Release --target hl client), into H9XASH\ts and
+  reTS\binaries\ts, each with a new entry in its .patch notes (an entry, never the notes replaced); TSX (section 5);
+  build.bat (the plugins, ARP among them). Take the lock in the step that starts the job, only remove a lock you
+  wrote yourself, and never start beside a lock someone else holds. Parity (Linux, web client, ZIPs) once, at the end.
+
+
+12. THE GAME TEST
+-----------------
+
+  Buy it (h9_customweapons 1), and with 0 see it gone and the stand-in given; fire it (sound, effects, damage per hit
+  in amx_tsm_debug); buy ammo for it (its caliber's reserve fills); reload it; drop it and pick it up; the class that
+  carries it spawns holding it; a bot fires it; another player sees the p_ model, the shots and the third-person
+  poses; the ARP item from the shop and from arp_createitems, its inventory picture; a stance of its own both ways,
+  in first and third person.
+
+
+13. TRAPS THE MG42 FOUND
+------------------------
+
+  - Calibers bounded by a literal 16. A new caliber 16 was refused by the buy menu's ammo loops and by BuyAmmo's
+    fill, so a bought MG42 came with no ammunition. Write every caliber bound with TS_NUM_CALIBERS; the checker finds
+    the literal ones.
+  - The TSX slot clash. TSX keeps kung fu's own stats in the slot after the game's ids and the custom weapons after
+    it: a new game id lands on kung fu's slot until CMisc.h moves it. The Mech launcher's id 41 sat in that clash
+    until the MG42.
+  - FEV_NOTHOST sounds in third person. An event sent FEV_NOTHOST does not reach the shooter's own client, and a
+    view model's sequence sound plays only in first person: in third person the shooter heard nothing. Play the
+    sound for the local player too when CL_IsThirdPerson.
+  - A source model held backwards. The owner's MG42 p_ files held the gun turned round; the MG42's p_turn.py turns
+    them after the build. Look at every p_ and w_ model in a player's hand and on the ground before shipping.
+  - Player-model poses for a new stance. A stance the game has no poses for shows the plain standing idle in third
+    person: choose the poses in ts_animation.cpp and see it from outside, and from the shooter's own third person.
+  - An unconditional cleanup after a failed step. A build line that removed the heavy-job lock after its own lock
+    step had failed removed someone else's lock: gate the job and the cleanup on the lock having been taken.

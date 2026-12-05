@@ -237,7 +237,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   licence asked (PPSh-41 $4,500, Laser Rifle $8,000, Red Laser MG42 $9,500: above the dearest gun of an arms dealer, the Steyr AUG at $3,300,
   and under the Restricted License's $10,000), and an admin can give one (arp_createitems "<player>" "Laser Rifle" 1). They are weapons of
   H9's reTS and exist only while the server's h9_customweapons is 1: with 0, using the item gives it back and says so, and such a server
-  should drop the three sell lines. The MG42 fires only mounted (lying down, or rested on cover, and a right click).
+  should drop the three sell lines. The MG42 is steady only mounted (lying down, or rested on cover, and a right click); unmounted it fires wildly.
 
   What each shop role sells (price in $). The same role sells the same list on both maps.
 

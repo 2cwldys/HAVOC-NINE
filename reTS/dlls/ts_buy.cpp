@@ -201,7 +201,7 @@ bool CBasePlayer::BuyAmmo(int caliber)
 	bool any = false;
 	auto fill = [&](int cal)
 	{
-		if (cal <= 0 || cal >= 16)
+		if (cal <= 0 || cal >= TS_NUM_CALIBERS)
 			return;
 		const s_ammo_info *ai = get_ammo_info(cal);
 		while (pGun->AddAmmo(cal, ai->iRoundsPerMag))

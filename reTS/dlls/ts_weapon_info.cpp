@@ -1105,14 +1105,16 @@ void compile_weapons_info()
         PutMechRocketSetting(TS_SETT_MR_CLIP + k, g_mechRocketSetting[k]);
   }
 
-  // Red laser MG42 (H9 addition, table index TSW_MG42). An energy machine gun that fires only mounted: lying down, or rested on
-  // cover (CTSGun::MG42CanMount). The row starts as the M60E3's, whole: its models are the M60 models with an MG42 on them, so
-  // the normal anim block, the gunbash, the draw, fire and reload sequences, the rate (0.109 s), the 100-round belt, the
-  // slot cost, the price and the reload time are the M60's. What is the MG42's own is set below: name, models (the p_ model
+  // Red laser MG42 (H9 addition, table index TSW_MG42). An energy machine gun that is steady only mounted: lying down, or rested
+  // on cover (CTSGun::MG42CanMount). The row starts as the M60E3's, whole: its models are the M60 models with an MG42 on them, so
+  // the normal anim block, the gunbash, the draw and fire sequences, the rate (0.109 s), the 100-round belt, the slot cost,
+  // the price and the reload time are the M60's (the reload sequence keeps its number and length and is the MG42's own). What is the MG42's own is set below: name, models (the p_ model
   // with the bipod down while mounted), sound, no shell, caliber (red energy cells, 16), and the hold stance, which is the
   // mount: right click deploys the bipod (v_mg42.mdl sequence 6), right click again or moving folds it (7); mounted, the
-  // idle, the fire and the reload are 8, 9 and 10, and there is no gunbash. The combat feel is the M60's (Sparta) with a
-  // quarter more damage, 33 x 1.25; mounted, the spread and the view kick are a tenth (CTSGun::StandardFire).
+  // idle, the fire and the reload are 8, 9 and 10, and a gunbash folds it first (the bash is the M60's, 50, its stock strike
+  // sequence 5, bipod folded). The combat feel is the M60's (Sparta) with a
+  // quarter more damage, 33 x 1.25; mounted, the spread and the view kick are a tenth, a player's unmounted shot has five times
+  // the spread and two and a half times the kick (CTSGun::StandardFire).
   {
     s_weapon_info &g = g_weaponInfo[TSW_MG42];
     g = g_weaponInfo[TSW_M60];
@@ -1147,7 +1149,7 @@ void compile_weapons_info()
       -1, -1, -1, -1,              // [15..18] melee swings
       -1, -1, -1,                  // [19..21] grenade
       -1, -1, -1, -1, -1, -1,      // [22..27] akimbo barrels
-      -1,                          // [28] coldcock: none while mounted
+      -1,                          // [28] coldcock: a bash folds the bipod first, so the normal block's plays
     };
     for (int k = 0; k < 29; k++)
       g.animBlockHold[k] = kMountedBlock[k];

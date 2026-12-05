@@ -75,8 +75,10 @@ this is the stock table.
   The red laser MG42 (id 42) is an energy machine gun that fires the laser rifle's plasma in red: the M60E3's
   row with a quarter more damage, 41.25 (lands as 41), 550 rounds a minute, a 100-round belt of red energy
   cells (caliber 16, bought and carried as the M60's 5.56), full auto, and a bolt stops at the first thing it
-  hits. It fires only mounted on its bipod (right click lying down or at cover); mounted, its spread and view
-  kick are a tenth of the M60's. A bot fires it as it is held. It gunbashes for 50 like the M60, unmounted.
+  hits. Mounted on its bipod (right click lying down or at cover) its spread and view kick are a tenth of the
+  M60's; fired unmounted, five times the M60's spread and two and a half times its kick (a bot's are the M60's
+  own). It gunbashes for 50 like the M60, mounted too (the bash folds the bipod first). It weighs what the M60
+  does, 70 of the 81 slots, so it slows its carrier as much.
 
   The Mech's rocket launcher (id 41) is no gun of the table: a shoulder-fired rocket launcher that only the Mech
   class carries (tsm_class9), in no buy menu and never dropped (the Mech's M60 neither, by any route: tsm_mech_nodrop

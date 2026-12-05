@@ -69,8 +69,8 @@ private:
 	int m_spent = 0;           // obj+0x414 (weapons+attachments+auto-ammo, the displayed Total)
 	int m_slotsUsed = 0;       // obj+0x418
 	bool m_useNewConfig = true; // obj+0x2f08
-	int m_ammoRounds[16] = {}; // obj+0x14 : auto-bought rounds per caliber (for the preview)
-	int m_ammoUnits[16] = {};  // obj+0x18 : units bought per caliber (emitted as `tka cal_units`)
+	int m_ammoRounds[17] = {}; // H9: one per caliber, TS_NUM_CALIBERS (17: caliber 16 is the MG42's red energy cells); obj+0x14 : auto-bought rounds per caliber (for the preview)
+	int m_ammoUnits[17] = {};  // H9: one per caliber, as m_ammoRounds; obj+0x18 : units bought per caliber (emitted as `tka cal_units`)
 	Slot m_saved[SAVE_SLOTS][MAX_SLOTS]; // obj+0x41c.. : the 9 save/load config slots
 	bool m_savedFull[SAVE_SLOTS] = {};
 	int m_savedSpent[SAVE_SLOTS] = {};   // each saved config's Total (client.dll's +0x400 of each 0x408 block)

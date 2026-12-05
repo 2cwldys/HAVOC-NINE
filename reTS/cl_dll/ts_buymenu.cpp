@@ -406,6 +406,8 @@ void CHudTSBuyMenu::Recount()
 	m_slotsUsed = 0;
 	memset(m_ammoRounds, 0, sizeof(m_ammoRounds));
 	memset(m_ammoUnits, 0, sizeof(m_ammoUnits));
+	static_assert(sizeof(m_ammoUnits) / sizeof(m_ammoUnits[0]) == TS_NUM_CALIBERS && sizeof(m_ammoRounds) / sizeof(m_ammoRounds[0]) == TS_NUM_CALIBERS,
+	              "the buy menu keeps ammo for every caliber");
 	for (const auto& s : m_slots)
 	{
 		if (!s.used)
@@ -429,7 +431,7 @@ void CHudTSBuyMenu::Recount()
 			if (!s.used || s.accessory)
 				continue;
 			int cal = WeaponCaliber(s.weaponId);
-			if (cal <= 0 || cal >= 16)
+			if (cal <= 0 || cal >= TS_NUM_CALIBERS)
 				continue;
 			const TSCaliber& ci = s_caliber[cal];
 			if (ci.maxRounds <= 0 || m_ammoRounds[cal] >= ci.maxRounds || remaining < ci.cost)
@@ -657,7 +659,7 @@ void CHudTSBuyMenu::Apply()
 	// the auto-bought ammo: one `tka <caliber>_<units>` batch (FUN_10039400's tka loop).
 	char tka[256] = "tka";
 	bool anyAmmo = false;
-	for (int cal = 1; cal < 16; cal++)
+	for (int cal = 1; cal < TS_NUM_CALIBERS; cal++)
 	{
 		if (m_ammoUnits[cal] <= 0)
 			continue;
@@ -1055,7 +1057,7 @@ void CHudTSBuyMenu::DrawLoadoutPreview()
 			int iconX = x;
 			int cal = WeaponCaliber(s.weaponId);
 			int lead = isAkimboIcon ? 0
-					   : (cal > 0 && cal < 16 && m_ammoRounds[cal] > 0) ? m_ammoRounds[cal]
+					   : (cal > 0 && cal < TS_NUM_CALIBERS && m_ammoRounds[cal] > 0) ? m_ammoRounds[cal]
 					   : (s.count > 1 ? s.count : 0);
 			if (lead > 0)
 			{

@@ -987,7 +987,9 @@ void EV_TSReload(event_args_t* args)
 	{
 		if (TS_InEyeSpectating(idx) && !EV_IsLocal(idx))
 			TS_EvWeaponAnim(phase == MG42_EVENT_UNFOLD ? wi->iHoldChange : wi->iHoldRechange, GetBodyByItems(weaponType, attach));
-		else if (!localish)
+		// everyone else hears it, and so does the shooter in third person: there his view model is not drawn, so its
+		// sequence's sound event (what he hears in first person) never plays
+		else if (!localish || (EV_IsLocal(idx) && 0 != CL_IsThirdPerson()))
 			gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, 0 /*CHAN_AUTO*/,
 				phase == MG42_EVENT_UNFOLD ? "h9/mg42/unfold.wav" : "h9/mg42/fold.wav", VOL_NORM, 0.8f, 0, TS_MeleeSoundPitch());
 		return;

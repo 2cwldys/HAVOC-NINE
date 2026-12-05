@@ -182,10 +182,12 @@ knows it since the MG42 below: kung fu's own stats slot is 43).
 
 ### Red laser MG42 (weapon 42), its mount, and caliber 16 (red energy cells)
 
-A fourth weapon TS 3.0 does not have: `TSW_MG42` (42), an energy machine gun that fires only mounted (`dlls/ts_weapon_info.cpp`,
+A fourth weapon TS 3.0 does not have: `TSW_MG42` (42), an energy machine gun that is steady only mounted (`dlls/ts_weapon_info.cpp`,
 after the Mech launcher; `TSW_COUNT` is 43). Its row is the M60E3's taken whole, so its normal animation block, gunbash
-(50), draw, fire and reload sequences, rate (0.109 s), 100-round belt, slot cost (70), price (8000) and reload time (3.0 s)
-are the M60's (`models/h9/{v,p,w}_mg42.mdl` are the owner's MG42 on TS's M60 models, `mg42/` in the TSM folder makes
+(50), draw and fire sequences, rate (0.109 s), 100-round belt, slot cost (70), price (8000) and reload time (3.0 s)
+are the M60's (its reload sequences, 4 and 10, keep the M60's number and length but are the MG42's own: the drum off, the
+feed cover up, a red energy cell seated, the cover shut, a drum on; the slot cost of 70 is what slows the player carrying either, by the game's free-slot speed, `GetSpeedBySlots`;
+`models/h9/{v,p,w}_mg42.mdl` are the owner's MG42 on TS's M60 models, `mg42/` in the TSM folder makes
 them); then its own name "Red Laser MG42", models, the p_ model with the bipod down while mounted
 (`pszPlayerModelMounted`, a new field: `models/h9/p_mg42_mounted.mdl`), sound (`h9/mg42/fire.wav`), no shell, caliber
 16 and the M60's Sparta values with a quarter more damage, 41.25. The ammo table grows to 17: caliber 16, "Red Energy
@@ -197,10 +199,12 @@ The mount is the weapon's hold stance (`m_bHoldPosition`), its sequences the bip
 cover (open 32 units in front of the eyes, a top 10 to 36 units under them 26 units out that is not his own floor),
 else a centre hint; right click again, a movement key or jump folds it (7 "undeploy"), and the server folds it itself
 when he gets up or the cover is gone (`CTSGun::MG42CanMount`, `MG42Mount`, `MG42Frame` in `dlls/ts_gun.cpp`, the frame
-from `ItemPostFrame`). Mounted, idle, fire and reload are 8, 9 and 10, there is no gunbash, the spread and view kick are
+from `ItemPostFrame`). Mounted, idle, fire and reload are 8, 9 and 10, a gunbash (+alt2) folds the bipod and then bashes as
+the M60 does (50, its stock strike), the spread and view kick are
 a tenth, `pm_shared` zeroes his move, and the client keeps the view within 45 degrees of the yaw it was mounted at
-(`input.cpp`, `TS_MG42ClampYaw`; the server folds a view turned past 55). Unmounted, a player's shot is the dry click with
-a hint; a bot (FL_FAKECLIENT) fires it as it is held. Deploy and undeploy hold both triggers for 0.67 s, swap the p_
+(`input.cpp`, `TS_MG42ClampYaw`; the server folds a view turned past 55). Unmounted it fires too, but a player's shot has
+5 times the M60's spread and 2.5 times its view kick (`MG42_UNMOUNTED_SPREAD`, `MG42_UNMOUNTED_KICK`, in the code the server
+and the client's prediction share); a bot (FL_FAKECLIENT) fires it unmounted with the M60's own. Deploy and undeploy hold both triggers for 0.67 s, swap the p_
 model and send the reload event with phase 20 or 21, which plays the unfold or fold sound to every other player (the
 shooter hears the view model's own sequence event). The server's verdict rides the living player's `iuser3`
 (`MG42_IU3_CANMOUNT` 8, `MG42_IU3_MOUNTED` 16): `UpdateClientData` sends `cd->iuser3`, the prediction reads it into its

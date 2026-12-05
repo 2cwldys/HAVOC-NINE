@@ -76,7 +76,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_laserrifle.mdl", 1322104, 0x80117BE6D0EBF617ULL},
 	{"h9/v_mechminigun.mdl", 451472, 0x8C65DB0DFE8E08FFULL},
 	{"h9/v_mechrocket.mdl", 343452, 0x75C56F6F77FED1B9ULL},
-	{"h9/v_mg42.mdl", 622340, 0x2DA0BBF9A3CF0729ULL},
+	{"h9/v_mg42.mdl", 779032, 0xFEC6BBA375165403ULL},
 };
 
 struct H9OwnSlot
