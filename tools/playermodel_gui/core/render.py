@@ -8,6 +8,8 @@ ASCII only.
 from __future__ import annotations
 
 import math
+import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
@@ -61,6 +63,7 @@ class Camera:
 
 
 _CLASSES = (4, 8, 16, 32, 64, 128, 256, 512)
+_POOL = ThreadPoolExecutor(max_workers=max(2, min(4, (os.cpu_count() or 2))))
 
 
 def _setup(sx, sy, depth, width, height):
@@ -77,8 +80,8 @@ def _setup(sx, sy, depth, width, height):
     miny = np.maximum(miny, 0)
     maxx = np.minimum(maxx, width - 1)
     maxy = np.minimum(maxy, height - 1)
-    size = np.maximum(maxx - minx, maxy - miny) + 1
-    ok &= size > 0
+    size = (maxx - minx + 1, maxy - miny + 1)
+    ok &= (size[0] > 0) & (size[1] > 0)
     return x0, x1, x2, y0, y1, y2, area, ok, minx, miny, maxx, maxy, size
 
 
@@ -86,14 +89,20 @@ def _frags(sx, sy, depth, width, height, select):
     """Yields (triangle ids, pixel indices, w0, w1, w2) of the fragments of the selected triangles, in size classes."""
     x0, x1, x2, y0, y1, y2, area, ok, minx, miny, maxx, maxy, size = _setup(sx, sy, depth, width, height)
     ok = ok & select(area)
-    lo = 0
-    for cls in _CLASSES:
-        sel = np.nonzero(ok & (size > lo) & (size <= cls))[0]
-        lo = cls
-        if len(sel) == 0:
-            continue
-        per = max(1, 3_000_000 // (cls * cls))
-        gx, gy = np.meshgrid(np.arange(cls), np.arange(cls), indexing="xy")
+    sw, sh = size
+    classes = []
+    lo_w = 0
+    for cw in _CLASSES:
+        lo_h = 0
+        for ch in _CLASSES:
+            sel = np.nonzero(ok & (sw > lo_w) & (sw <= cw) & (sh > lo_h) & (sh <= ch))[0]
+            lo_h = ch
+            if len(sel):
+                classes.append((cw, ch, sel))
+        lo_w = cw
+    for cw, ch, sel in classes:
+        per = max(1, 3_000_000 // (cw * ch))
+        gx, gy = np.meshgrid(np.arange(cw), np.arange(ch), indexing="xy")
         gx, gy = gx.ravel(), gy.ravel()
         for c0 in range(0, len(sel), per):
             ids = sel[c0:c0 + per]
@@ -194,11 +203,14 @@ def render(layers, cam: Camera, width: int, height: int, textures=None, mode: st
     img[:] = np.array(bg, dtype=np.float32)
     ldir = np.array(light, dtype=np.float64)
     ldir /= np.linalg.norm(ldir)
+    work = []
     for ly in layers:
         if len(ly.pos) == 0:
             continue
         sx, sy, z = cam.project(ly.pos, width, height)
-        tri, bary, _ = rasterize(sx, sy, z, width, height, cull=ly.cull)
+        work.append((ly, _POOL.submit(rasterize, sx, sy, z, width, height, ly.cull)))
+    for ly, fut in work:
+        tri, bary, _ = fut.result()
         m = tri >= 0
         if not m.any():
             continue

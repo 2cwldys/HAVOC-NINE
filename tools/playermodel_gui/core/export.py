@@ -19,7 +19,7 @@ from core import texture as T
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 
 
-def _credits(donor_label: str, name: str) -> str:
+def _credits(donor_label: str, name: str, stance: str = "") -> str:
     return (
         "%s\n%s\n\n"
         "Made with H9 Playermodel Maker.\n"
@@ -27,7 +27,12 @@ def _credits(donor_label: str, name: str) -> str:
         "The donor's author, Morfeo, asks that his model is not reproduced or modified without his permission.\n"
         "Get that permission before you share this model.\n"
         "The mesh and the picture come from the model you gave the program; their terms are the terms of its source (for Meshy output, your plan's).\n"
-        % (name, "=" * len(name), donor_label))
+        % (name, "=" * len(name), donor_label)) + (("\n" + stance + "\n") if stance else "")
+
+
+def _stance_line(donor) -> str:
+    from core import stance as ST
+    return ST.credit_line(donor)
 
 
 def _donor_label(donor) -> str:
@@ -44,7 +49,7 @@ def save_all(st, donor, out_dir, name, path_b=False, sources=True, log=print):
     log("wrote %s.mdl (%d bytes)" % (name, len(st.mdl_bytes)))
     bmp = T.bmp_bytes(st.tex_pixels, st.tex_palette)
     (out / (name + ".bmp")).write_bytes(bmp)
-    (out / "credits.txt").write_text(_credits(_donor_label(donor), name), encoding="ascii")
+    (out / "credits.txt").write_text(_credits(_donor_label(donor), name, _stance_line(donor)), encoding="ascii")
     gt = HERE / "model" / "gordon.txt"
     if gt.exists():
         shutil.copyfile(gt, out / "donor_readme.txt")

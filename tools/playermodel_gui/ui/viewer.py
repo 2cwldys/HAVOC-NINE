@@ -51,6 +51,8 @@ class Viewer(tk.Frame):
         self._photo = None
         self._drag = None
         self._fast = False
+        self.playing = False        # while an animation plays the picture is drawn smaller and stretched, so it keeps up
+        self.play_scale = 0.7
         self._after = None
         self._size = (0, 0)
         self.auto_spin = False
@@ -177,7 +179,7 @@ class Viewer(tk.Frame):
             self.canvas.delete("all")
             return
         cams = [R.Camera(c.yaw, c.pitch, c.dist, c.target, c.fov) for c in self.cams]
-        job = (list(self.scenes), cams, w, h, 0.5 if self._fast else 1.0)
+        job = (list(self.scenes), cams, w, h, 0.5 if self._fast else (self.play_scale if self.playing else 1.0))
         with self._todo_lock:
             self._todo = job
         self._wake.set()
@@ -215,7 +217,7 @@ class Viewer(tk.Frame):
         row = np.concatenate(tiles, axis=1) if n > 1 else tiles[0]
         im = Image.fromarray(row)
         if scale != 1.0:
-            im = im.resize((tw * n, h), Image.NEAREST)
+            im = im.resize((tw * n, h), Image.NEAREST if scale <= 0.5 else Image.BILINEAR)
         d = ImageDraw.Draw(im)
         for i, sc in enumerate(scenes):
             if sc.label:

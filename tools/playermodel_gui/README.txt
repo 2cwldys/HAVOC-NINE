@@ -60,6 +60,14 @@ A T-pose is not supported (the arms would need re-posing). The mesh may have 100
 budget (3,600 by default; the engine takes 2,048 vertices and 20,000 triangles per model). It is turned and scaled to the
 donor's height. Textures are made 8 bit with 256 colours (optionally dithered), at most 512 by 512.
 
+STANDING ANIMATION (optional): the donor's standing animation is whatever the donor was made with. To use another playermodel's instead,
+say RepuHeavy's hands-down stance, pick that .mdl in the STANDING ANIMATION box on the SOURCE tab (or --stance on the command line). The idle
+sequences are copied over bone by bone, by name; the rest of the animations stay the donor's. Whole body copies the whole pose,
+Arms only keeps the donor's back and legs (a sequence that holds the weapon leans the body too, so Arms only can leave the hands
+somewhere else). The model still plays them as the game would; the preview and the checks use the borrowed stance. The other
+player's author's terms apply to what you borrowed (credits.txt says so). Which of these sequences the game plays standing about
+depends on the weapon and the game; the tool changes the sequences, not the game's choice.
+
 What it cannot do: change the pose of the model, add fingers that are not there (hands follow the hand bone as one piece), or
 make a model that will not stretch at all. With one bone per vertex a triangle that joins two bones is pulled when they move;
 the CHECK tab shows the worst edge and the 99th percentile next to the donor's own numbers. A kick or a roll will show some.
@@ -76,6 +84,14 @@ studiomdl drops bones no vertex uses, so the compiled file has fewer bones (22 i
 bone only used by an attachment or controller by giving it a point sized triangle. It also crops the picture to the used part.
 The comparison on the SAVE tab shows the two builds agree to 0.02 units on vertices and 0.02 on every bone in every frame.
 Use either; A is the exact one, B is the one any modelling tool can open and edit.
+
+
+AI AND SCRIPTS
+--------------
+h9pm mcp starts a Model Context Protocol server on stdin and stdout (JSON-RPC, one message a line; nothing to install) that lets an AI
+client such as Claude load a Meshy model, choose a donor and stance, make the playermodel, tune the fit, look at pictures (the donor
+beside the result, the skinning, a stretch map, four views of one pose) and save it, with the code the window runs. CLI.txt lists the
+tools and how to start it. There is no tool that runs code; it writes only to the folder it is started with.
 
 
 LICENSES

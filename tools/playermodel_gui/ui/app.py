@@ -28,10 +28,12 @@ from core import decimate as D
 from core import export as X
 from core import render as R
 from core import skin as S
+from core import stance as ST
 from core import verify as V
 from core.mdl_read import Mdl
 from ui import theme
 from ui.banner import Banner, asset
+from ui.scrollframe import ScrollFrame
 from ui.viewer import Scene, Viewer
 
 TITLE = "H9 PLAYERMODEL MAKER"
@@ -91,6 +93,7 @@ class App:
         self.cancel_flag = False
         # data
         self.donor: Mdl | None = None
+        self.donor_raw: Mdl | None = None   # the donor as loaded, before any borrowed stance
         self.donor_geom = None
         self.donor_tex = []
         self.stage = B.Stage()
@@ -104,6 +107,9 @@ class App:
         self.v_tex = tk.StringVar()
         self.v_name = tk.StringVar(value="player")
         self.v_donor = tk.StringVar()
+        self.v_stance = tk.StringVar()
+        self.v_stance_scope = tk.StringVar(value="Whole body")
+        self.v_stance_seqs = tk.StringVar(value="Standing only")
         self.v_tris = tk.IntVar(value=3600)
         self.v_texsize = tk.StringVar(value="512")
         self.v_dither = tk.BooleanVar(value=False)
@@ -128,6 +134,7 @@ class App:
         self.last_tick = time.time()
         self.status = tk.StringVar(value="Pick a Meshy model on the SOURCE tab.")
         self._build()
+        theme.autowrap(self.root)
         self.load_donor(bundled_donor())
         root.after(80, self._poll)
         root.after(40, self._tick)
@@ -175,6 +182,7 @@ class App:
                           (self.v_stretch, "Stretch map"), (self.v_ghost, "Donor ghost")):
             ttk.Checkbutton(bar2, text=text, variable=var, command=self.refresh).pack(side="left", padx=6)
         ttk.Button(bar2, text="Reset view", command=lambda: self.viewer.reset_view()).pack(side="right")
+        ttk.Button(bar2, text="View defaults", command=self.reset_view_options).pack(side="right", padx=6)
         self.v_link = tk.BooleanVar(value=False)
         ttk.Checkbutton(bar2, text="Link views", variable=self.v_link,
                         command=lambda: setattr(self.viewer, "link", bool(self.v_link.get()))).pack(side="right", padx=8)
@@ -194,6 +202,12 @@ class App:
         sp = ttk.Combobox(an, textvariable=self.v_speed, values=["0.25x", "0.5x", "1x", "2x"], state="readonly", width=6)
         sp.pack(side="left", padx=(6, 0))
 
+    def _page(self, title):
+        """A tab that scrolls when it is taller than the window; returns the frame to fill."""
+        sf = ScrollFrame(self.nb)
+        self.nb.add(sf, text=title)
+        return sf.inner
+
     def _section(self, parent, title):
         ttk.Label(parent, text=title, style="Head.TLabel").pack(anchor="w", pady=(10, 2))
 
@@ -207,16 +221,30 @@ class App:
         return f
 
     def _tab_source(self):
-        t = ttk.Frame(self.nb, padding=10)
-        self.nb.add(t, text="1  SOURCE")
-        self._section(t, "MESHY MODEL")
+        t = self._page("1  SOURCE")
+        self._section(t, "MODEL IN")
         self._row(t, "Model", self.v_src, self.pick_src)
         self._row(t, "Picture", self.v_tex, self.pick_tex)
-        ttk.Label(t, text="A .glb, .gltf or .obj. The picture is found inside a .glb, or beside an .obj; give one here if it is not.\n"
-                          "Ask Meshy for an A-pose: arms down and a little out.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=4)
+        ttk.Label(t, text="A .glb, .gltf or .obj with its picture inside or beside it. Ask Meshy for an A-pose: arms down and a little out.",
+                  style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=4)
         self._section(t, "DONOR")
         self._row(t, "Donor", self.v_donor, self.pick_donor)
-        ttk.Label(t, text="The skeleton, hitboxes and the 171 animations come from the donor. Built in: Action Gordon by Morfeo.",
+        ttk.Label(t, text="The skeleton, hitboxes and 171 animations come from the donor. Built in: Action Gordon by Morfeo.",
+                  style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=4)
+        self._section(t, "STANDING ANIMATION  (optional)")
+        self._row(t, "From", self.v_stance, self.pick_stance)
+        f = ttk.Frame(t)
+        f.pack(fill="x", pady=2)
+        ttk.Label(f, text="Take", width=9).pack(side="left")
+        cb = ttk.Combobox(f, textvariable=self.v_stance_seqs, values=["Standing only", "All animations"], state="readonly", width=15)
+        cb.pack(side="left")
+        cb.bind("<<ComboboxSelected>>", lambda e: self.refresh_stance())
+        cb = ttk.Combobox(f, textvariable=self.v_stance_scope, values=["Whole body", "Arms only"], state="readonly", width=11)
+        cb.pack(side="left", padx=6)
+        cb.bind("<<ComboboxSelected>>", lambda e: self.refresh_stance())
+        ttk.Button(f, text="Reset", width=6, command=self.clear_stance).pack(side="left")
+        ttk.Label(t, text="Use the standing animation of another playermodel .mdl, for example RepuHeavy's hands-down stance, instead of "
+                          "the donor's. Whole body copies the full pose; Arms only keeps the donor's back and legs.",
                   style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=4)
         self._section(t, "OUTPUT")
         self._row(t, "Name", self.v_name)
@@ -233,19 +261,19 @@ class App:
         ttk.Label(f, text="Picture", width=9).pack(side="left")
         ttk.Combobox(f, textvariable=self.v_texsize, values=["128", "256", "512"], state="readonly", width=6).pack(side="left")
         ttk.Checkbutton(f, text="dither", variable=self.v_dither).pack(side="left", padx=10)
+        ttk.Button(f, text="Defaults", width=9, command=self.reset_output).pack(side="right")
         self.btn_make = ttk.Button(t, text="MAKE THE PLAYERMODEL", style="Accent.TButton", command=self.make)
         self.btn_make.pack(fill="x", pady=(14, 4))
-        ttk.Label(t, text="Reads the model, cuts it to the triangle budget, fits it onto the donor's skeleton, skins it, writes the .mdl,\n"
-                          "and checks it. The viewer shows each stage.", style="Muted.TLabel", wraplength=360).pack(anchor="w")
+        ttk.Label(t, text="Cuts the model to the triangle budget, fits it to the donor's skeleton, skins it, writes the .mdl and checks it. "
+                          "The viewer shows each stage.", style="Muted.TLabel", wraplength=360).pack(anchor="w")
 
     def _tab_fit(self):
-        t = ttk.Frame(self.nb, padding=10)
-        self.nb.add(t, text="2  FIT")
+        t = self._page("2  FIT")
         self._section(t, "FIT ON THE DONOR")
         specs = [("scale", "Size", 0.8, 1.2, 1.0), ("turn", "Turn (x90)", 0, 3, 0)]
         self._fit_slider(t, "scale_mul", "Size", 0.8, 1.25, 1.0, 0.01)
         self._fit_slider(t, "turn", "Turn x90", 0, 3, 0, 1)
-        self._section(t, "WHERE THE BONES BEND  (heights in the donor's units, he is 73 tall)")
+        self._section(t, "JOINT HEIGHTS  (donor units, he is 73 tall)")
         self._fit_slider(t, "z_apex", "Armpit", 40, 66, 55.9, 0.1)
         self._fit_slider(t, "clav_z", "Shoulder", 50, 70, 59.9, 0.1)
         self._fit_slider(t, "head_z", "Neck cut", 56, 70, 64.3, 0.1)
@@ -262,8 +290,8 @@ class App:
         self.bone_box = ttk.Combobox(t, textvariable=self.v_bone, state="readonly", values=["(all)"])
         self.bone_box.pack(fill="x")
         self.bone_box.bind("<<ComboboxSelected>>", lambda e: (self.v_tab.set("skin"), self.refresh()))
-        ttk.Label(t, text="The measured values come from the model's own front view. Change what looks wrong in the Skinning view\n"
-                          "and press Apply: it refits and reskins in a second or two.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=8)
+        ttk.Label(t, text="The values are measured from the model. Fix what looks wrong in the Skinning view, then press Apply "
+                          "(a second or two).", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=8)
 
     def _fit_slider(self, parent, key, label, lo, hi, default, step):
         f = ttk.Frame(parent)
@@ -282,8 +310,7 @@ class App:
         self.fit_vars[key] = (var, lab, default, step)
 
     def _tab_check(self):
-        t = ttk.Frame(self.nb, padding=10)
-        self.nb.add(t, text="3  CHECK")
+        t = self._page("3  CHECK")
         self._section(t, "FAST CHECK")
         ttk.Button(t, text="Run the fast check", command=self.fast_check).pack(anchor="w")
         self.check_text = tk.Text(t, height=11, bg=theme.SURFACE, fg=theme.TEXT, font=theme.MONO, bd=0, wrap="word",
@@ -292,7 +319,7 @@ class App:
         self.check_text.tag_configure("good", foreground=theme.GOOD)
         self.check_text.tag_configure("bad", foreground=theme.BAD)
         self.check_text.tag_configure("muted", foreground=theme.MUTED)
-        self._section(t, "WORST POSES  (double click to look at one)")
+        self._section(t, "WORST POSES  (double-click to view)")
         cols = ("seq", "stretch", "frame")
         self.tree = ttk.Treeview(t, columns=cols, show="headings", height=7)
         for c, w in (("seq", 190), ("stretch", 70), ("frame", 60)):
@@ -303,29 +330,30 @@ class App:
         self._section(t, "POSE SWEEP")
         f = ttk.Frame(t)
         f.pack(fill="x")
-        ttk.Combobox(f, textvariable=self.v_sweep, state="readonly", width=28,
+        ttk.Combobox(f, textvariable=self.v_sweep, state="readonly", width=20,
                      values=["Quick", "Thorough", "Everything (hours)"]).pack(side="left")
         ttk.Button(f, text="Start", command=self.sweep).pack(side="left", padx=6)
         ttk.Button(f, text="Stop", command=lambda: setattr(self, "cancel_flag", True)).pack(side="left")
-        ttk.Label(t, text="Renders poses of the finished model from several sides and counts see-through pixels, a hole in the surface\n"
-                          "as opposed to a real gap between the legs.\nQuick: about 700 poses, 6 sides.  Thorough: about 1,600 poses, 12 sides.\n"
-                          "Everything: all 6,113 poses, 18 sides, 10 pixels a unit.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=6)
+        ttk.Label(t, text="Renders poses of the finished model from several sides and counts see-through pixels: holes in the surface, "
+                          "not gaps between the legs. Quick: about 700 poses, 6 sides. Thorough: about 1,600 poses, 12 sides. "
+                          "Everything: all 6,113 poses, 18 sides.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=6)
 
     def _tab_save(self):
-        t = ttk.Frame(self.nb, padding=10)
-        self.nb.add(t, text="4  SAVE")
+        t = self._page("4  SAVE")
         self._section(t, "SAVE")
         self._row(t, "Folder", self.v_out, self.pick_out)
-        ttk.Checkbutton(t, text="Also compile with the bundled studiomdl (a second, independent build)", variable=self.v_pathb).pack(anchor="w", pady=2)
+        ttk.Checkbutton(t, text="Also build with studiomdl (a second check)", variable=self.v_pathb).pack(anchor="w", pady=2)
         ttk.Checkbutton(t, text="Keep the sources: SMD, QC, BMP", variable=self.v_sources).pack(anchor="w", pady=2)
+        ttk.Button(t, text="Defaults", width=9, command=self.reset_save).pack(anchor="w", pady=2)
         ttk.Button(t, text="Save the playermodel", style="Accent.TButton", command=self.save).pack(fill="x", pady=8)
         self._section(t, "INSTALL IN THE GAME")
         self._row(t, "Game", self.v_game, self.pick_game)
         ttk.Button(t, text="Install into models\\player\\<name>\\", command=self.install).pack(fill="x", pady=4)
-        ttk.Label(t, text="Pick the game's ts folder (the one that holds models). Other players only see the model if they have the same\n"
-                          "file.\n\nThe donor (Action Gordon, by Morfeo) asks that it not be reproduced or modified without his permission, and the\n"
-                          "model made here carries its skeleton and animations. See THIRD_PARTY_LICENSES.txt.",
-                  style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=8)
+        ttk.Label(t, text="Pick the game's ts folder. Other players only see the model if they have the same file.",
+                  style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=(8, 2))
+        ttk.Label(t, text="Action Gordon (by Morfeo) may not be reproduced or modified without his permission, and the model made here "
+                          "carries its skeleton and animations. See THIRD_PARTY_LICENSES.txt.",
+                  style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=(2, 8))
 
     # ---- helpers -------------------------------------------------------------------------------------------------
     def log(self, text):
@@ -401,6 +429,38 @@ class App:
         if p:
             self.load_donor(Path(p))
 
+    def pick_stance(self):
+        p = filedialog.askopenfilename(title="Player model to borrow the stance from", filetypes=[("Studio models", "*.mdl")])
+        if p:
+            self.v_stance.set(p)
+            self.refresh_stance()
+
+    def clear_stance(self):
+        self.v_stance.set("")
+        self.refresh_stance()
+
+    def refresh_stance(self):
+        """The donor with the chosen stance borrowed into it (or the plain donor when none is chosen)."""
+        if self.donor_raw is None:
+            return
+        path = self.v_stance.get().strip()
+        try:
+            if path:
+                scope = "arms" if self.v_stance_scope.get().startswith("Arms") else "body"
+                which = "all" if self.v_stance_seqs.get().startswith("All") else "idle"
+                self.root.config(cursor="watch")
+                self.root.update_idletasks()
+                self.donor = ST.borrow(self.donor_raw, path, which, scope, self.log)
+            else:
+                self.donor = self.donor_raw
+        except Exception as e:  # noqa: BLE001
+            self.donor = self.donor_raw
+            self.v_stance.set("")
+            messagebox.showerror("Stance", "The stance could not be borrowed:\n%s" % e)
+        finally:
+            self.root.config(cursor="")
+        self._donor_changed()
+
     def pick_out(self):
         p = filedialog.askdirectory(title="Folder to save into")
         if p:
@@ -416,7 +476,7 @@ class App:
         try:
             if path is None:
                 raise ValueError("the built-in donor is missing: pick a donor .mdl")
-            self.donor = B.load_donor(str(path))
+            self.donor_raw = self.donor = B.load_donor(str(path))
             self.donor_geom = self.donor.geometry()
             self.donor_tex = [t.rgb() for t in self.donor.textures]
             from core import skeleton as SK
@@ -426,6 +486,12 @@ class App:
             messagebox.showerror("Donor", "This donor cannot be used:\n%s" % e)
             return
         self.v_donor.set("built in: Action Gordon" if str(path).endswith("gordon.mdl") and HERE in Path(path).parents else str(path))
+        if self.v_stance.get().strip():
+            self.refresh_stance()
+            return
+        self._donor_changed()
+
+    def _donor_changed(self):
         labels = ["%d  %s  (%d frames)" % (i, s["label"], s["numframes"]) for i, s in enumerate(self.donor.sequences)]
         self.seq_box.configure(values=labels)
         start = 1 if len(labels) > 1 else 0
@@ -525,16 +591,39 @@ class App:
         self.run_job(job, done)
 
     def reset_fit(self, sync_only=False):
+        """Every fit slider back to what was measured from the model; Size and Turn (not measured) and every slider before a model is
+        made go back to their own defaults."""
         st = self.stage
-        if st.params is None:
-            return
         for k, (var, lab, dflt, step) in self.fit_vars.items():
-            if hasattr(st.params, k):
-                var.set(float(getattr(st.params, k)))
-                x = float(getattr(st.params, k))
-                lab.config(text=("%d" % x) if step >= 1 else ("%.2f" % x if step < 0.1 else "%.1f" % x))
-        if not sync_only:
+            x = float(getattr(st.params, k)) if st.params is not None and hasattr(st.params, k) else float(dflt)
+            var.set(x)
+            lab.config(text=("%d" % x) if step >= 1 else ("%.2f" % x if step < 0.1 else "%.1f" % x))
+        if not sync_only and st.params is not None:
             self.apply_fit()
+
+    def reset_output(self):
+        """Triangles, picture size and dither back to their defaults (the name stays)."""
+        self.v_tris.set(3600)
+        self.lbl_tris.config(text="3600")
+        self.v_texsize.set("512")
+        self.v_dither.set(False)
+
+    def reset_view_options(self):
+        """The viewer's mode, toggles, playback speed and camera back to their defaults."""
+        self.v_mode.set("Textured")
+        for v in (self.v_wire, self.v_skel, self.v_hit, self.v_stretch, self.v_ghost, self.v_link):
+            v.set(False)
+        self.viewer.link = False
+        self.v_speed.set("1x")
+        self.viewer.reset_view()
+        self.refresh()
+
+    def reset_save(self):
+        """The save folder, the game folder and the two save options back to their defaults."""
+        self.v_out.set(str(Path.home() / "H9 playermodels"))
+        self.v_game.set("")
+        self.v_pathb.set(True)
+        self.v_sources.set(True)
 
     def adopt_result(self):
         st = self.stage
@@ -566,8 +655,11 @@ class App:
 
     def toggle_play(self):
         self.playing = not self.playing
+        self.viewer.playing = self.playing
         self.btn_play.config(text="Pause" if self.playing else "Play")
         self.last_tick = time.time()
+        if not self.playing:
+            self.refresh()
 
     def _tick(self):
         if self.playing and self.donor is not None and self.v_tab.get() in ("donor", "result", "compare", "all"):

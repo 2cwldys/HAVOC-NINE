@@ -67,6 +67,55 @@ def run(say=print, window: bool = True) -> bool:
         d = X.install(st, game, "selftest")
         result((d / "selftest.mdl").is_file() and (d / "selftest.bmp").is_file(), "installed into %s" % d)
 
+        # a borrowed stance: a source model whose standard_idle has the right upper arm turned a little more
+        import struct
+
+        import numpy as np
+
+        from core import stance as ST
+        a = donor.raw_animation(1).copy()
+        arm = donor.bone_index("Bip01 DX Braccio superiore")
+        a[:, :, arm, 4] += 0.2
+        block = ST._encode_sequence(np.array([x.value for x in donor.bones]), np.array([x.scale for x in donor.bones]), a)
+        raw = bytearray(donor.data)
+        struct.pack_into("<i", raw, donor.h["seqindex"] + ST.SEQ_SIZE * 1 + 124, len(raw))
+        source = Mdl(bytes(raw) + block)
+        borrowed = ST.apply(donor, source, ["standard_idle"], "arms", lambda m: say("      " + m))
+        for ok, msg in ST.check(donor, source, borrowed):
+            result(ok, msg)
+        moved = np.abs(borrowed.pose(1, 0) - donor.pose(1, 0)).max()
+        same = np.abs(borrowed.pose(2, 0) - donor.pose(2, 0)).max()
+        result(moved > 0.5 and same < 0.01, "the borrowed sequence moved (%.1f units) and the others did not (%.4f)" % (moved, same))
+        st2 = B.make(str(glb), borrowed, B.Options(name="stance", target_tris=1200), None, lambda m: None)
+        for ok, msg in V.check_file(st2.mdl_bytes, borrowed, len(st2.mesh.tris)):
+            result(ok, "with a borrowed stance: " + msg)
+        back = Mdl(st2.mdl_bytes)
+        result(np.abs(back.pose(1, 0) - borrowed.pose(1, 0)).max() < 1e-3, "the written model plays the borrowed stance")
+
+        # the MCP server: initialize, the tool list, and a load, make and render through the protocol, all in memory
+        import base64
+        import io
+        import json
+
+        from core import mcp as M
+        from core import mcp_protocol as PR
+        from core.session import Session
+        sess = Session(os.path.join(str(tmp), "mcp"))
+        msgs = [{"method": "initialize", "params": {"protocolVersion": "2025-06-18"}}, {"method": "tools/list"},
+                {"method": "tools/call", "params": {"name": "load", "arguments": {"model": str(glb), "name": "viaai"}}},
+                {"method": "tools/call", "params": {"name": "make", "arguments": {"triangles": 1200}}},
+                {"method": "tools/call", "params": {"name": "render", "arguments": {"view": "compare", "size": [300, 200]}}},
+                {"method": "tools/call", "params": {"name": "render", "arguments": {"view": "nonsense"}}}]
+        wire = "".join(json.dumps({"jsonrpc": "2.0", "id": i + 1, **m}) + "\n" for i, m in enumerate(msgs)).encode()
+        out = io.BytesIO()
+        PR.serve(M.tools(sess), {"name": "t", "version": "0"}, "", io.BytesIO(wire), out, lambda m: None)
+        ans = [json.loads(x) for x in out.getvalue().decode().splitlines()]
+        names = [t["name"] for t in ans[1]["result"]["tools"]]
+        result(len(ans) == len(msgs) and {"load", "make", "render", "check", "save"} <= set(names), "the MCP server answers and lists %d tools" % len(names))
+        img = [c for c in ans[4]["result"]["content"] if c["type"] == "image"]
+        result(bool(img) and base64.b64decode(img[0]["data"])[:4] == b"\x89PNG", "a picture comes back through the protocol")
+        result(ans[5]["result"].get("isError") is True, "a wrong request is an error result, not a crash")
+
         if window:
             try:
                 import tkinter as tk

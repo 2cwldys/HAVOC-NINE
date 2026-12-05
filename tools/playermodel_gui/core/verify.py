@@ -11,6 +11,8 @@ ASCII only.
 """
 from __future__ import annotations
 
+import struct
+
 import numpy as np
 
 from core import render as R
@@ -33,9 +35,18 @@ def check_file(data: bytes, donor: Mdl, expect_tris: int | None = None, expect_p
     if expect_tris is not None:
         out.append((g.triangle_count() == expect_tris, "triangle count %d, meant %d" % (g.triangle_count(), expect_tris)))
     pre = donor.h["bodypartindex"]
-    same_head = data[244:pre] == donor.data[244:pre]
-    out.append((same_head, "bones, hitboxes, sequences and animations are the donor's, byte for byte" if same_head
-                else "the donor's bones, hitboxes or animations changed"))
+    a, b = bytearray(data[244:pre]), bytearray(donor.data[244:pre])
+    extra = getattr(donor, "extra", None)
+    for p in (extra["fields"] if extra else ()):          # a borrowed stance moves these pointers; they are checked by stance.check
+        a[p - 244:p - 240] = b"\x00\x00\x00\x00"
+        b[p - 244:p - 240] = b"\x00\x00\x00\x00"
+    same_head = a == b
+    out.append((same_head, "bones, hitboxes, sequences and animations are the donor's, byte for byte" + (" (apart from the borrowed stance)" if extra else "")
+                if same_head else "the donor's bones, hitboxes or animations changed"))
+    if extra and same_head:
+        # the borrowed animation block must have arrived intact at its new place
+        moved = all(struct.unpack_from("<i", data, p)[0] >= len(data) - len(extra["blob"]) for p in extra["fields"])
+        out.append((moved and data[len(data) - len(extra["blob"]):] == extra["blob"], "the borrowed stance's animation data is in the file, unchanged"))
     out.append((m.h["numseq"] == donor.h["numseq"], "%d sequences" % m.h["numseq"]))
     out.append((len(g.verts) <= W.MAX_VERTS, "%d vertices (the engine takes %d)" % (len(g.verts), W.MAX_VERTS)))
     out.append((g.triangle_count() <= W.MAX_TRIS, "%d triangles (the engine takes %d)" % (g.triangle_count(), W.MAX_TRIS)))

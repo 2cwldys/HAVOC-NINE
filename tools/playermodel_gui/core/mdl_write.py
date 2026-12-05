@@ -202,6 +202,15 @@ def write_mdl(donor: Mdl, mesh: NewMesh, texture: NewTexture, strips: bool = Tru
     out += np.ascontiguousarray(texture.palette, dtype=np.uint8).tobytes()
     assert len(out) == total, (len(out), total)
 
+    # a borrowed stance (core/stance.py): its animation block goes last and the sequence table is moved to point at it
+    extra = getattr(donor, "extra", None)
+    if extra:
+        out += b"\x00" * ((-len(out)) % 4)
+        delta = len(out) - extra["base"]
+        out += extra["blob"]
+        for p in extra["fields"]:
+            struct.pack_into("<i", out, p, struct.unpack_from("<i", out, p)[0] + delta)
+
     # header: the fields that moved
     h["numtextures"] = 1
     h["textureindex"] = tex_off

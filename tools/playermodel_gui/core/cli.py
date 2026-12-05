@@ -22,14 +22,19 @@ HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 VERSION = "0.1"
 
 
-def _donor(path):
+def _donor(path, a=None, say=print):
     from core import build as B
     if path:
-        return B.load_donor(path)
-    p = HERE / "model" / "gordon.mdl"
-    if not p.is_file():
-        raise SystemExit("no bundled donor at %s; give one with --donor" % p)
-    return B.load_donor(str(p))
+        d = B.load_donor(path)
+    else:
+        p = HERE / "model" / "gordon.mdl"
+        if not p.is_file():
+            raise SystemExit("no bundled donor at %s; give one with --donor" % p)
+        d = B.load_donor(str(p))
+    if a is not None and getattr(a, "stance", None):
+        from core import stance as ST
+        d = ST.borrow(d, a.stance, ST.parse_which(a.stance_seqs), a.stance_scope, say)
+    return d
 
 
 def _say(quiet):
@@ -52,7 +57,7 @@ def cmd_make(a) -> int:
     if not name.replace("_", "").replace("-", "").isalnum():
         print("the name %r should be letters, digits, - and _ only" % name, file=sys.stderr)
         return 2
-    donor = _donor(a.donor)
+    donor = _donor(a.donor, a, say)
     params = {}
     for kv in a.set or []:
         if "=" not in kv:
@@ -94,7 +99,7 @@ def cmd_make(a) -> int:
 def cmd_check(a) -> int:
     from core import verify as V
     from core.mdl_read import Mdl
-    donor = _donor(a.donor)
+    donor = _donor(a.donor, a)
     data = Path(a.file).read_bytes()
     good = True
     for ok, msg in V.check_file(data, donor):
@@ -167,6 +172,10 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--scale", type=float, default=1.0, help="multiply the fitted size (default 1)")
     m.add_argument("--no-warp", action="store_true", help="do not stretch the model to the donor's joint heights")
     m.add_argument("--set", action="append", metavar="NAME=VALUE", help="a fit value, e.g. --set z_apex=58.6 (repeatable)")
+    m.add_argument("--stance", metavar="PLAYER.mdl", help="use the standing animation (or other sequences) of this playermodel, e.g. RepuHeavy.mdl")
+    m.add_argument("--stance-scope", choices=("body", "arms"), default="body",
+                    help="body: every shared bone, the sequence takes the source's timing (default); arms: only shoulders, arms and hands")
+    m.add_argument("--stance-seqs", default="idle", help="which sequences: idle (default), all, or names or numbers separated by commas")
     m.add_argument("--path-b", action="store_true", help="also build it with studiomdl and compare the two")
     m.add_argument("--sources", action="store_true", help="keep the SMD and QC sources")
     m.add_argument("--install", metavar="GAME_TS_DIR", help="also copy into <dir>/models/player/<name>/")
@@ -177,6 +186,10 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("check", help="check a finished playermodel against its donor")
     c.add_argument("file")
     c.add_argument("--donor")
+    c.add_argument("--stance", metavar="PLAYER.mdl", help="use the standing animation (or other sequences) of this playermodel, e.g. RepuHeavy.mdl")
+    c.add_argument("--stance-scope", choices=("body", "arms"), default="body",
+                    help="body: every shared bone, the sequence takes the source's timing (default); arms: only shoulders, arms and hands")
+    c.add_argument("--stance-seqs", default="idle", help="which sequences: idle (default), all, or names or numbers separated by commas")
     c.set_defaults(fn=cmd_check)
 
     s = sub.add_parser("sweep", help="count see-through pixels over many poses and sides")
@@ -196,6 +209,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "mcp":
+        from core.mcp import main as mcp_main
+        return mcp_main(argv[1:])
     ap = build_parser()
     a = ap.parse_args(argv)
     if a.cmd == "version":

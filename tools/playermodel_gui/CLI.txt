@@ -38,6 +38,16 @@ MAKE
   --donor FILE       a donor .mdl instead of the built in Action Gordon. It needs the same kind of skeleton: a pelvis, a spine to a
                      neck and a head, two arms of clavicle, upper arm, forearm and hand, two legs of thigh, calf and foot. The
                      program reads which bone is which from the hitboxes, and says so if it cannot.
+  --stance FILE      use another playermodel's standing animation: take the idle sequences from that .mdl (RepuHeavy, say) and put them into the
+                     donor. Both models need the Specialists bone names. Fingers the other model lacks keep the donor's pose.
+  --stance-scope S   body (default): every bone both models share, and the sequence takes the other model's timing, so the pose
+                     is exactly theirs; arms: only the shoulders, arms and hands, the back and legs stay the donor's.
+  --stance-seqs W    which sequences: idle (default; every sequence with idle in its name), all, or names or numbers separated by
+                     commas (standard_idle,13). A sequence the other model does not have, or that has a different number of blends,
+                     is left alone and said so.
+                     The rest of the donor's animations are not touched; where the borrowed poses need a wider range than the donor's
+                     own animations did, the other sequences are re-encoded with it (the same motion, to about a ten thousandth).
+                     credits.txt says whose animation was borrowed. check takes the same three options.
   --triangles N      triangle budget, default 3600. The engine takes 2,048 vertices per model; if the result has more, the budget
                      is lowered and the job repeated.
   --picture N        picture side, 16 to 512, a multiple of 8 (default 512). The picture is cut to 256 colours.
@@ -106,3 +116,16 @@ longer, most of it the decimation.
 ENVIRONMENT
 -----------
 H9PM_TRACE=1    on a failure, show the full Python traceback instead of one line.
+
+
+AN AI CLIENT (MCP)
+------------------
+    h9pm mcp --work D:\models [--game D:\Games	s]
+
+A Model Context Protocol server on stdin and stdout, for an AI client (Claude Code, Claude Desktop and others). Add it as a stdio server,
+for example in .mcp.json:  {"mcpServers": {"h9pm": {"command": "h9pm", "args": ["mcp", "--work", "D:\\models"]}}}
+--work   where `save` writes (made when missing). The server writes nowhere else.
+--game   lets `save` install into the game (install=true). Without it the server never touches the game.
+Tools: guide, donor (the bones and animations; path / stance to change the donor), load, make, refit, render, sheet, check, save.
+The pictures come back as images: view input, donor, aligned, skin, result, compare or all; any animation and frame; stretch=true for the
+stretch map; sheet is four views of one pose. There is no tool that runs code, and paths are only read, never written.
