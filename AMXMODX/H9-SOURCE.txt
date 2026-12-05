@@ -76,6 +76,12 @@ H9's changes
                              slot moves from 40 to 41, TSMAX_WEAPONS is 42 + the custom weapons (the first custom
                              weapon id is 42 now); on TS 3.0's own library the ammo natives refuse a weapon past 37.
      plugins\include\tsconst.inc   TSW_LASERRIFLE = 40
+10. TSX knows the Mech rocket launcher (41) and the red laser MG42 (42) of H9's reTS (2026-12-05), the same way:
+     modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
+                             weaponData has them at 41 and 42, the ammo tables caliber 8 and 16 (red energy cells);
+                             kung fu's own stats slot moves from 41 to 43, TSMAX_WEAPONS is 44 + the custom weapons
+                             (the first custom weapon id is 44 now); a shot of 39 to 42 counts for its own weapon.
+     plugins\include\tsconst.inc   TSW_MECHROCKET = 41, TSW_MG42 = 42, TSMAX_WEAPONS 49 (it said 45)
 
 TSX and reTS
 ------------

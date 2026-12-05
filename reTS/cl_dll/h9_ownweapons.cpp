@@ -5,7 +5,7 @@ With h9_customhands 1 or 2 (ts_matchmode, the server's) the server does not send
 (models/v_m4.mdl): it sends a copy fitted with H9's hands, models/matchmode/<set>/v_m4.mdl, the stock model with other arms. A
 player who has put a weapon model of his own in models/ (a new gun, not a new skin) would never see it. While cl_h9_ownweapons
 is 1 (the default) the client draws his models/<file> in place of such a copy whenever that file is not the stock one: not the
-size and FNV-1a 64 of the file H9 ships (TS 3.0's own, and H9's four weapons under models/h9/; the table below). A stock file
+size and FNV-1a 64 of the file H9 ships (TS 3.0's own, and H9's weapons under models/h9/; the table below). A stock file
 keeps the custom hands copy, and with it the generated hands (h9_hands.cpp acts only on models under models/matchmode/). The
 server already has every models/<file> precached (ts_matchmode precaches the stock file of each copy it sends, to know its
 index), so the engine has it loaded, from the player's own disk. Each copy is looked at once a map: its file is read once, on
@@ -76,6 +76,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_laserrifle.mdl", 1322104, 0x80117BE6D0EBF617ULL},
 	{"h9/v_mechminigun.mdl", 451472, 0x8C65DB0DFE8E08FFULL},
 	{"h9/v_mechrocket.mdl", 343452, 0x75C56F6F77FED1B9ULL},
+	{"h9/v_mg42.mdl", 622340, 0x2DA0BBF9A3CF0729ULL},
 };
 
 struct H9OwnSlot

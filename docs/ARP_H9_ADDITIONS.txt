@@ -272,15 +272,15 @@ CONTENTS
               panels are the doors of one locked property, h9_jail, that only police use.
      Switch   none. The map's jailmod.ini is data. A map with no jailmod.ini has no jails, and the plugin still runs.
 
-4.8  THE PPSH-41 AND THE LASER RIFLE AS ITEMS  [docs\ARP_CONTENT.txt 5; ORIGIN 34]
-     What     H9's two own guns are items in ARP.
-     You see  the Black Market sells the PPSh-41 (4,500) and the Laser Rifle (8,000), with no licence asked. An
-              admin can give them. Using the item gives the gun at once.
+4.8  THE PPSH-41, THE LASER RIFLE AND THE RED LASER MG42 AS ITEMS  [docs\ARP_CONTENT.txt 5; ORIGIN 34, 69]
+     What     H9's own guns are items in ARP.
+     You see  the Black Market sells the PPSh-41 (4,500), the Laser Rifle (8,000) and the Red Laser MG42 (9,500),
+              with no licence asked. An admin can give them. Using the item gives the gun at once.
      Switch   h9_customweapons (the game's own cvar). With 0 the game cannot make them: the item gives itself back
               and says so.
 
 4.9  THE ITEM CATALOGUE  [docs\ARP_ITEMS.txt 12]
-     What     a list of every item, 95 of them (92 with arp_h9_restraints 0): its number, what using it does and
+     What     a list of every item, 96 of them (93 with arp_h9_restraints 0): its number, what using it does and
               which shop sells it for how much.
      You see  arp_itemlist in your console (pages of 30: arp_itemlist 30, 60, 90). An admin gives an item with
               arp_createitems "<player>" "<item>" <n>.

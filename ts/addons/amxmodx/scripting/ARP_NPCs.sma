@@ -41,8 +41,9 @@ enum SELLING
 	LICENSE
 }
 
-// H9: H9's TSX numbers 0 to 40 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39 and laser rifle 40
-#define MAX_WEAPONS 41
+// H9: H9's TSX numbers 0 to 42 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
+// launcher 41 and red laser MG42 42
+#define MAX_WEAPONS 43
 new g_WeaponAmmo[MAX_WEAPONS] =
 {
 	0,//"kung_fu" (H9: 0 in H9's TSX)
@@ -86,7 +87,9 @@ new g_WeaponAmmo[MAX_WEAPONS] =
 	210,//"askorpion" (H9: 37, the akimbo Skorpions, as the Skorpion here)
 	0,//"tknife" (H9: 38)
 	213,//"ppsh41" (H9: 39, 7.62 x 25mm: three 71-round drums)
-	90//"laserrifle" (H9: 40, a copy of the M4A1's row)
+	90,//"laserrifle" (H9: 40, a copy of the M4A1's row)
+	0,//"mechrocket" (H9: 41, sold by no shop)
+	90//"mg42" (H9: 42, a copy of the M60E3's row)
 }
 
 // the max possible in any given area is 44 assuming

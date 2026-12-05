@@ -113,7 +113,7 @@ static void PowerUpTouch(edict_t *pPowerUpEdict, edict_t *pPlayerEdict)
 		pPowerUp->WaitTouch(pPlayer);
 }
 
-// orig weapon_tsgun + 0xd4, int[16] per caliber
+// orig weapon_tsgun + 0xd4, one int per caliber (TS_NUM_CALIBERS)
 static int *AmmoReserve(edict_t *pEdict, int caliber)
 {
 	CBasePlayer *pPlayer = RetsPlayer(pEdict);

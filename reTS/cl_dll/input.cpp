@@ -735,6 +735,8 @@ if active == 1 then we are 1) not playing back demos ( where our commands are ig
 2 ) we have finished signing on to server
 ================
 */
+bool TS_MG42ClampYaw(float* yaw); // hl/hl_weapons.cpp
+
 void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 {
 	//	RecClCL_CreateMove(frametime, cmd, active);
@@ -914,6 +916,10 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 
 	gEngfuncs.GetViewAngles((float*)viewangles);
 	// Set current view angles.
+
+	// H9: the MG42 on its bipod turns only so far each side of where it was mounted (hl_weapons.cpp)
+	if (g_iAlive && TS_MG42ClampYaw(&viewangles[YAW]))
+		gEngfuncs.SetViewAngles((float*)viewangles);
 
 	if (g_iAlive)
 	{

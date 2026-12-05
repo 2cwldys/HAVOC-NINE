@@ -17,8 +17,8 @@ struct s_weapon_info;
 bool TSBullets_RealBullet();
 
 // FUN_10035c20: queue a round fired by entity `owner` from `src` along `dir`. Full (256): dropped.
-// A plasma round (caliber TS_CALIBER_PLASMA) is drawn from `visualStart` (the muzzle) when one is given, while it
-// is simulated from `src`.
+// A plasma round (an energy caliber: TS_CALIBER_PLASMA or TS_CALIBER_REDCELL) is drawn from `visualStart` (the muzzle)
+// when one is given, while it is simulated from `src`.
 void TSBullets_Fire(int owner, const float* src, const float* dir, float damage, int caliber, int mode,
 	const float* visualStart = nullptr);
 
@@ -30,11 +30,15 @@ void TSBullets_Reset();
 
 // ev_ts.cpp: the impact, sound and decal of a trace that hit (client.dll FUN_10044bf0 +
 // FUN_10001180). The caller has the PM states pushed.
-// `caliber` is the caliber of the round that hit: a plasma bolt leaves a scorch and a green glow, not a bullet hole.
+// `caliber` is the caliber of the round that hit: a plasma bolt leaves a scorch and a glow of its colour, not a bullet hole.
 void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, int mode, int caliber = 0);
 
-// The laser rifle's plasma (ts_bullets.cpp). A shot from `from` to where it lands, `to`: a green bolt that runs along it
-// and a trail that fades; a faint green light where it was fired from; a green flash and light where it landed.
-void TSPlasma_Bolt(const float* from, const float* to);
-void TSPlasma_MuzzleLight(int shooter, const float* pos);
-void TSPlasma_Impact(const float* pos);
+// The plasma of the energy weapons (ts_bullets.cpp), in a style for each: 0 the laser rifle's green, 1 the MG42's red.
+// A shot from `from` to where it lands, `to`: a bolt that runs along it and a trail that fades; a faint light where it
+// was fired from; a flash and light where it landed. The style comes with the shot's caliber (TSPlasma_StyleOf).
+int TSPlasma_StyleOf(int caliber);           // 0 for plasma cells, 1 for red energy cells, -1 for any other caliber
+const char* TSPlasma_MuzzleSprite(int style); // the muzzle flash sprite
+const char* TSPlasma_HitSound(int style);     // the landing sound, a format with %d for 1 to 3
+void TSPlasma_Bolt(const float* from, const float* to, int style);
+void TSPlasma_MuzzleLight(int shooter, const float* pos, int style);
+void TSPlasma_Impact(const float* pos, int style);

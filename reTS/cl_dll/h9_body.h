@@ -40,6 +40,10 @@ bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int g
 // whether the view model's own leg mesh is left out of its draw: the body shows, with no kick on or its legs following one
 bool H9Body_HidesViewLegs();
 
+// the entity flag the renderer reads on the body: drawn in front of the world (the view model's depth range) while its
+// legs follow a kick and cl_h9_body_front is 1 (ref_gl gl_studio.c R_DrawStudioModel; the engine's common/const.h)
+#define H9_EFLAG_BODYFRONT 0x80
+
 // a model following the local player (MOVETYPE_FOLLOW, aiment) is left out while the body is not drawn for a kick
 bool H9Body_HidesFollower(int aiment);
 

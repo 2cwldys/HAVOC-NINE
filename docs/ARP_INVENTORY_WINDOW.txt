@@ -209,9 +209,10 @@ build ships with the game: install them with the client.dll of 2026-11-10 (18:25
 SPR_DrawHoles; an older client centres frames as if they were 64 x 64 and draws them additively. A model of an item's own, when there is
 one, takes the place of its drawing: render it the same way and list it in weapons_final.json.
 
-H9's own weapons, the PPSh-41 and the laser rifle, are rendered from their world models (H9XASH\ts\models\h9\w_ppsh41.mdl and w_laserrifle.mdl; weapons_h9.json,
-baked_h9\) and come last in the sheet (frames 92 and 93), so no earlier frame moved. Their names are "PPSh-41" and "Laser Rifle", and the
-spellings PPSH-41, PPSh41, PPSH41, LASER RIFLE, Laser rifle and LaserRifle give the same frames. Apollo RP's ARP_TS registers both weapons as items of
+H9's own weapons, the PPSh-41, the laser rifle and the red laser MG42, are rendered from their world models (H9XASH\ts\models\h9\w_ppsh41.mdl,
+w_laserrifle.mdl and w_mg42.mdl; weapons_h9.json, baked_h9\) and come after the drawings of ICONS (frames 92, 93 and 94; the MG42's moved the drawings
+of LATER on by one, which nothing reads by number). Their names are "PPSh-41", "Laser Rifle" and "Red Laser MG42", and the spellings PPSH-41, PPSh41,
+PPSH41, LASER RIFLE, Laser rifle, LaserRifle, RED LASER MG42, Red laser MG42, RedLaserMG42 and MG42 give the same frames. Apollo RP's ARP_TS registers both weapons as items of
 those names (apollo-rp\ORIGIN.txt, 34), so a tile shows one as soon as a player has it; on a server whose h9_customweapons is 0 using the item gives it back.
 
 The window's colours are H9's purple, or the colour the player gave the panels (cl_h9_vgui_r, _g, _b: docs\H9_VGUI.txt 4k); its warning, money and
@@ -295,7 +296,7 @@ h9_arpinv_model.h by a small C++ program, agreed after every message (25 seeds: 
      in the chat, the log has a "took N from the wallet of" line. With nothing in his wallet the buttons are dead. arp_h9_search_money 0 on the server: no row. A client that
      says 8 has no row either.
  17. The pictures, and the header (the client.dll of 2026-11-11 after the VidInit fix). Join a roleplay map and type cl_h9_arpinv_state in the console: the line "pictures:" says
-     the sheet is a sprite with 95 frames of 32 x 32 and the list names 101 items, read once or more. cl_h9_arpinv_test: a window of tiles shows pictures, the last tile (No Such
+     the sheet is a sprite with 96 frames of 32 x 32 and the list names 106 items, read once or more. cl_h9_arpinv_test: a window of tiles shows pictures, the last tile (No Such
      Item) a monogram, and its header says CREDITS with the credit sign. Open the real window (i): every tile of an item with a picture shows it (the Flashlight too), the name is
      under it, and the header says CREDITS <sign> and BANK <sign>. Set arp_h9_credits 0 on the server and rejoin: the same window says WALLET $ and BANK $, and the HUD's line says Wallet.
      cl_h9_arpinv_state Flashlight says frame 88. On a screen under 700 pixels high (800 x 600) the tiles hold the picture alone.

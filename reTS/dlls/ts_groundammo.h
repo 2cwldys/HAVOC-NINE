@@ -7,7 +7,8 @@
 #ifndef TS_GROUNDAMMO_H
 #define TS_GROUNDAMMO_H
 
-#define TS_AMMO_CALIBERS 16
+#include "ts_weapon_info.h" // TS_NUM_CALIBERS
+#define TS_AMMO_CALIBERS TS_NUM_CALIBERS
 
 class CTSGroundAmmo : public CBaseEntity
 {
@@ -27,7 +28,7 @@ public:
 	virtual int CanUsedTroughWalls() { return 0; }            // TS virtual, false here
 
 	int respawntime = 0;                  // +0xa8 wduration (0 unless the map sets it)
-	int m_ammo[TS_AMMO_CALIBERS] = {0};   // +0x68 per-caliber ROUNDS (magsN -> idx N, calibers 0..15)
+	int m_ammo[TS_AMMO_CALIBERS] = {0};   // +0x68 per-caliber ROUNDS (magsN -> idx N, every caliber)
 	bool m_bPlaced = false;               // +0x64 settled flag
 };
 

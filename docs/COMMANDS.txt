@@ -128,8 +128,14 @@
        Marksman          Barrett M82 and a Glock 20. On MSR they wear the
                          repughillie suit; an Insurrectionist marksman falls
                          back to that side's Assault model.
-       Heavy             200hp and noticeably slower, with one frag grenade, and
-                         recovers 10hp every 15 seconds on his own.
+       Heavy             200hp and noticeably slower, with the red laser MG42
+                         (the M60 where it is not in play), one frag grenade,
+                         and recovers 10hp every 15 seconds on his own.
+                         The MG42 fires only mounted: lie down (dive and land
+                         in the slide) or stand at a crate or ledge and right
+                         click to set the bipod down. Mounted, he cannot move
+                         and turns only 45 degrees each way; moving, jumping,
+                         getting up or losing the cover folds it again.
 
                          THAT RECOVERY STOPS THE MOMENT HE IS HIT and does not
                          start again until 15 seconds after the last hit --
@@ -685,9 +691,7 @@
      so a value set in server.cfg or on the launch line stays: remove the // in
      ts_matchmode.cfg to force one on every map load. The server's name
      (hostname) is no longer set by server.cfg: +hostname on the launch line
-     stays, and a server with no name is called Havoc 9 Server. A name left
-     blank in Create Game counts as no name: the engine turns a blank
-     hostname into the word "empty", and that is treated the same.
+     stays, and a server with no name is called HAVOC 9 TEAM ELIMINATION.
 
  tsm_fogtest
      Toggles the sudden-death fog on or off, for looking at it without
@@ -1425,7 +1429,7 @@
  is handed its kit and the buy menu is refused (NO ECONOMY, above). With 1:
 
  WHO. Every class except the Mech and the Heavy: a class with the Mech perk, the
- regeneration perk (the Heavy) or the M60 in its kit is left as it is and keeps
+ regeneration perk (the Heavy) or the M60 or the MG42 in its kit is left as it is and keeps
  its fixed kit. Bots are left as they are too: they take the class kit.
 
  NO CLASS KIT. A player the rework covers is never handed the class kit: he holds
@@ -2263,8 +2267,8 @@
        Nothing is sent. <user> and <target> are a number from 1 to the slots or a part of a name.
  ITS PROP COLLISION. ARP_PropClip (docs\APOLLO_RP.txt, section 12) puts an invisible solid box on each prop of a roleplay map that has no collision of its own. A ts_model, the studio-model prop of a
  Specialists map (a bookshelf, a couch), is spawned with a box of size 0, and the engine leaves a solid with no size out of a player's movement, so players and bots walk through it. The boxes are the
- lines of configs\arp\maps\<map>\propclip.ini, one prop to a line; they stop players and bots, and most bullets, and are not drawn. h9_tsrp_hive has four, the two bookshelves of the Lord Minister's throne
- room and two bookcases; a map with no propclip.ini of its own has none. tools\propclip_tool.py makes the lines from the map and the props' models; the file's own header says how to add a prop.
+ lines of configs\arp\maps\<map>\propclip.ini, one prop to a line; they stop players and bots, and most bullets, and are not drawn. h9_tsrp_hive has five, the two bookshelves of the Lord Minister's throne
+ room, two bookcases and the ATM machine of Alexandria's lower level; a map with no propclip.ini of its own has none. tools\propclip_tool.py makes the lines from the map and the props' models; the file's own header says how to add a prop.
    arp_h9_propclip  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: the plugin reads the map's propclip.ini and makes a box for each good line. A box is not solid until no player's hull is in it, so nobody is trapped. A line that is not a box line, has a
        bad number or names a model that no prop of the map uses is left out, and the log says which. 0: stock Apollo RP: the file is not read, no entity is made, and boxes that exist are removed.
@@ -2856,8 +2860,8 @@
  any mode. TS holds only 120 spare rounds of the M60's caliber (at the default
  ammocount), so a Mech is armed with those and the rest of the multiple waits
  in its ammo bay, loaded into the reserve as the Mech uses it up ("Ammo bay:
- +100 rounds" on its screen). The laser rifle does tsm_mech_laser_mult times
- its damage to a Mech, before the Mech's armour.
+ +100 rounds" on its screen). The laser rifle and the red laser MG42 do
+ tsm_mech_laser_mult times their damage to a Mech, before the Mech's armour.
 
  A Mech's second weapon is the rocket launcher (weapon 41 of the game
  library, behind h9_mechrocket and h9_customweapons): one pull of the trigger
@@ -3253,6 +3257,8 @@
  h9_upscale 0|1                  the 3D scene drawn to the window by AMD's
                                  FSR 1 (an edge adaptive upsampling, then a
                                  sharpening) in place of the plain blit (0).
+                                 On by default (an opengl.cfg that holds a
+                                 saved 0 keeps it).
                                  For a weak PC or laptop: r_scene_scale 0.67
                                  to 0.77 and h9_upscale 1: the scene costs
                                  about half the pixels and comes out sharper
@@ -3269,6 +3275,12 @@
  h9_upscale_sharp 0 to 1         how strongly h9_upscale sharpens (0.84): 0
                                  none, 1 the strongest; 0.84 is AMD's own
                                  recommended value. Live; saved in opengl.cfg
+ h9_chatraise <pixels>           how far the chat line (the say: line, opened
+                                 with the chat key) is raised, clear of the
+                                 team box and the health box in the lower
+                                 left: 16 by default; 0 puts it where the
+                                 chat lines end. Live; saved with the config.
+                                 The engine's (engine-h9-chatraise.patch)
  tsm_show_zones 0|1              the marks drawn on the world, through the
                                  walls, where the point is (1); 0 draws none
                                  there, and the row of marks under the top
@@ -3415,98 +3427,6 @@
 
 
 ===============================================================================
- RACE AND RALLY MODE  (reTS's game library and H9's client.dll)
-===============================================================================
-
- Race maps (race_rules, race_checkpoint) and rally mode, where the player is the
- car. The server's cvars are set in server.cfg or a map's own config; the
- client's are the player's, typed in the console and saved with config.cfg
- unless said otherwise.
-
- SERVER
-
- h9_rally 0..10                  rally mode for every player on the map: 0 is off (the default), 1 to
-                                 10 turns it on and the player drives as that car class (1 rally, 2
-                                 sprint, 3 heavy); a map with race_rules and "vehicle" "rally" turns it
-                                 on by itself as class 1. While it is on, the server's movement
-                                 settings are HL Rally's (sv_friction, sv_accelerate, sv_gravity,
-                                 sv_stepsize), put back when it goes off
- h9_rally_debug 0|1              1: each rally player's movement prints one line every half second to
-                                 the server console (0)
- h9_rally_log 0|1                1: every rally car's movement command is written as a CSV line to
-                                 rallylog/srv_<map>_<date-time>.txt in the game folder (0)
- mp_racelaps <n>                 the laps of a race: 0 (the default) takes the map's own (race_rules
-                                 laps); 1 or more overrides it
- mp_racewarmup <seconds>         the wait before each countdown, once a player is in (10)
- mp_joinmidrace 0|1              a player who picks a car while a race runs joins it from lap 0 (1);
-                                 0: he waits for the next race. HL Rally's cvar of the same name;
-                                 saved
-
- SERVER COMMANDS A PLAYER TYPES  (only on a rally race map; elsewhere TS's own commands)
-
- changecar <class>               change to the car of that class: the money stays, the parts bought
-                                 are lost; an unknown class is ignored
- spectate                        become an observer, out of the next race as well
- selectcar                       leave the race that is running for the car menu, and sit out the
-                                 rest of it; ignored when no race runs
- buy <part>                      buy a part for the car with the race money (the car menu's rows)
-
- CLIENT
-
- cl_h9_racehud 0|1               the race HUD (lap, place, times, the results board) drawn by this
-                                 game (1); 0 gives the server's text lines instead. The game tells the
-                                 server in _h9race
- _h9race                         1 while this game draws the race HUD, else 0; set by the game from
-                                 cl_h9_racehud, never typed (userinfo)
- cl_h9_racefx 0|1                the master switch of the race effects (1): skid marks, tyre spray,
-                                 shadow and lights; 0 draws none of them
- cl_h9_racefx_marks 0|1          the skid marks the cars leave (1), HL Rally's rally_skid
- cl_h9_racefx_spray 0|1          the dust and spray the wheels throw up (1)
- cl_h9_racefx_shadow 0|1         the shadow under a car (1)
- cl_h9_racefx_lights 0|1         the brake lights and headlights of the cars (1)
- cl_h9_racefx_debug 0|1          1: once a second the console says what the effects see (cars, marks,
-                                 sprites); for finding why an effect is missing (0; not saved)
- cl_h9_raceweather 0|1|2         snow or rain drawn over the map outside rally mode: 0 none (the
-                                 default), 1 snow, 2 rain; a map's config sets it, not saved
- cl_h9_rallyfx_skidtime <sec>    how long a rally car's skid mark stays on the ground (45), HL Rally's
-                                 rally_skidmarktime
- cl_h9_rallyfx_shadowdiv <n>     the subdivisions of a rally car's shadow (4), HL Rally's
-                                 rally_shadows; a value under 1 draws no shadow
- cl_h9_rallysnd_3dchannels <n>   how many other cars at most have their engine heard from where they
-                                 are (4), HL Rally's rally_sound_3dchannels
- cl_h9_rallyview 0..4            the camera on a rally car: 0 chase, 1 TV, 2 bonnet, 3 side, 4 interior
-                                 (the default is 4; a new map sets it back to 4); not saved. The
-                                 interior falls back to the chase camera where there is no interior
-                                 model
- cl_h9_rallycam_dist <units>     how far behind the car the chase camera is (40), HL Rally's
-                                 cam_wishdist
- cl_h9_rallycam_pivot <units>    the height above the car's origin the chase camera pivots on (10)
- cl_h9_rallycam_pitch <degrees>  how far down the chase camera looks, on top of the slope of the
-                                 car's velocity (15)
- cl_h9_rallycam_fov <degrees>    the field of view while driving (90); 0 leaves the player's own
- cl_h9_rally_mouse <scale>       the mouse's steering is multiplied by this (1.0)
- cl_h9_rally_rearview 0|1        the mirror in the interior view (1), HL Rally's rally_rearview
- cl_h9_rally_chrome 0|1          the windscreen's overlay in the interior view (1), HL Rally's
-                                 rally_chrome
- cl_h9_rally_manual 0|1          the driver shifts the gears himself with h9_gearup and h9_geardown
-                                 (0), HL Rally's rally_manual
- cl_h9_rally_log 0|1             1: the input model's frames (keys, throttle, steering) are written to
-                                 rallylog/cl_<map>_<date-time>.txt in the game folder (0)
- cl_h9_keys_rally <name>         the key layout used while driving a rally car (rally): the file
-                                 h9/keys/<name>.txt of the game folder, whose keys run its commands in
-                                 place of the player's own binds and are never written to the config;
-                                 rally.txt and rally_wasd.txt ship with the game, "" turns it off
- h9_gearup                       one gear up while cl_h9_rally_manual is 1
- h9_geardown                     one gear down while cl_h9_rally_manual is 1
- h9_rallycam                     the next camera: chase, bonnet, side, TV, interior (HL Rally's
-                                 changeview)
- h9_rallycam_zoom                the chase camera's distance in turn 70, 100, 35 and round (HL Rally's
-                                 changedistance)
- +h9_camdistance                 held: the mouse moves the chase camera in and out and does not steer;
- -h9_camdistance                 released: it steers again (HL Rally's +camdistance)
-
-
-===============================================================================
  WHEN SOMETHING IS WRONG -- WHAT TO RUN FIRST
 ===============================================================================
 
@@ -3589,12 +3509,12 @@
 
  h9_customweapons          1          1: the weapons H9 adds to TS (the PPSh-41,
                                       the laser rifle, the Mech's rocket
-                                      launcher, and any it adds
-                                      later) are in play. 0: TS 3.0's own
+                                      launcher, the red laser MG42, and any it
+                                      adds later) are in play. 0: TS 3.0's own
                                       roster only: they cannot be bought or
                                       picked up, the buy menu leaves them out,
                                       and the match mode gives its classes the
-                                      UMP and the M4A1 in their place. The buy
+                                      UMP, the M4A1 and the M60 in their place. The buy
                                       menu follows a change at once; the
                                       loadouts, at the next arming.
  h9_ppsh41                 1          present and 1 when the game library has the
@@ -3602,6 +3522,7 @@
                                       library without it another gun. Server,
                                       set by the library
  h9_laserrifle             1          the same for the laser rifle (weapon 40)
+ h9_mg42                   1          the same for the red laser MG42 (weapon 42)
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it
@@ -3969,6 +3890,12 @@
                                       the crosshair is on (red for anyone there, there
                                       being no sides); 0: TS's names as before. Read
                                       within a second [cfg 1]
+ arp_h9_hideteamdots       1          on a roleplay map (Apollo RP in use, where the
+                                      teams follow the jobs) an H9 game leaves out the
+                                      small green dot TS draws over each teammate's
+                                      head; 0: TS's dots as before. Read within a
+                                      second; a player's cl_h9_aimplaque 0 draws them
+                                      regardless [cfg 1]
  tsm_listen_guard          1          a game with maxplayers 1 is single-player, where
                                       the fire click of "Press Fire To Play"
                                       restarts the map in a loop: 1 refuses the
@@ -4203,9 +4130,9 @@
                                       and loads into the reserve as it is used up;
                                       .ammo and an Engineer's resupply fill the bay
                                       once the reserve is full. 1.0 or less: no bay
- tsm_mech_laser_mult       1.15       what the laser rifle's damage to a Mech is
-                                      multiplied by, before the Mech's armour; 1.0
-                                      off
+ tsm_mech_laser_mult       1.15       what the laser rifle's and the red laser
+                                      MG42's damage to a Mech is multiplied by,
+                                      before the Mech's armour; 1.0 off
 
  -- siege
  tsm_obj_team              2          the side that attacks the objectives

@@ -66,6 +66,7 @@ static const char* const s_fireSound[] = {
 	/*38*/ nullptr, /*39*/ "h9/ppsh41/fire.wav",
 	/*40*/ "h9/laserrifle/fire.wav",
 	/*41*/ nullptr, // the Mech rocket launcher: its launch sound is the server's (CTSGun::MechRocketFire)
+	/*42*/ "h9/mg42/fire.wav",
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -90,6 +91,7 @@ static const char* const s_fireSilSound[] = {
 	/*38*/ nullptr, /*39*/ nullptr,
 	/*40*/ nullptr,
 	/*41*/ nullptr,
+	/*42*/ nullptr,
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small
@@ -176,12 +178,13 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 	// SILENCED (a dimmer flash) and gun_muzzle2.spr when not (brighter). (Replaces the old per-grip
 	// ts_muzzleflash1h/6 selection.) Resolve the model index each shot — a cached index goes stale after
 	// a map change (model indices are reassigned per map). EV_FindModelIndex is a cheap by-name lookup.
-	// The laser rifle's flash is its own: a green energy flash, not a powder flash.
+	// An energy weapon's flash is its own: the laser rifle's green energy flash, the MG42's red one, not a powder flash.
 	const bool energy = TS_IsEnergyWeapon(weaponType);
+	const int style = energy ? TSPlasma_StyleOf(get_weapon_info((tsweapon_t)weaponType)->iCaliber) : -1;
 	// The Mech rocket launcher's flash is its own large sprite; a server without that file has the ordinary muzzle sprite.
 	const bool rocket = TS_IsRocketWeapon(weaponType);
 	const int rocketSpr = rocket ? gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/h9_rocket_flash.spr") : 0;
-	const int spr = (rocketSpr > 0) ? rocketSpr : gEngfuncs.pEventAPI->EV_FindModelIndex(energy ? "sprites/laserrifle_muzzle.spr"
+	const int spr = (rocketSpr > 0) ? rocketSpr : gEngfuncs.pEventAPI->EV_FindModelIndex(energy ? TSPlasma_MuzzleSprite(style)
 		: silenced ? "sprites/gun_muzzle.spr" : "sprites/gun_muzzle2.spr");
 
 	// Local player in FIRST person -> the viewmodel's attachments. In THIRD person the viewmodel
@@ -266,7 +269,8 @@ static bool TS_MuzzlePos(int idx, int weaponType, int side, float* pos)
 // the points EV_TraceTexture probes between.
 void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, int mode, int caliber)
 {
-	const bool energy = (caliber == TS_CALIBER_PLASMA); // a bolt of the laser rifle
+	const int style = TSPlasma_StyleOf(caliber); // a bolt of the laser rifle (green) or the MG42 (red), else -1
+	const bool energy = style >= 0;
 	H9Snd_BulletHit(idx, src, tr.endpos); // H9: a splash where the round's path enters water (cl_h9_watersounds)
 	{
 		// Classify the hit surface. Brush (world/breakable) -> texture material char; anything else
@@ -338,7 +342,7 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 
 		TS_ImpactEffect(pos, tr.plane.normal, mode, chType);
 		if (energy)
-			TSPlasma_Impact(pos); // the green glow, on a wall and on a player alike
+			TSPlasma_Impact(pos, style); // the plasma's glow, on a wall and on a player alike
 
 		// Bullet ric impact sound — played CLIENT-side here (positional, predicted), NOT server-side:
 		// the old server path used EMIT_AMBIENT_SOUND on the WORLD entity, which the engine spawns as a
@@ -353,7 +357,7 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 			const int pitch = 100 + (int)(300.0f * g_flClientSlow);
 			char ric[32];
 			if (energy)
-				sprintf(ric, "h9/laserrifle/hit%d.wav", gEngfuncs.pfnRandomLong(1, 3)); // the plasma's own, no ricochet
+				sprintf(ric, TSPlasma_HitSound(style), gEngfuncs.pfnRandomLong(1, 3)); // the plasma's own, no ricochet
 			else
 				sprintf(ric, "debris/ric%d.wav", gEngfuncs.pfnRandomLong(1, 5));
 			// Entity 0 (the WORLD), so the sound is spatialised AT the impact `pos` and attenuates with
@@ -382,7 +386,7 @@ static float TS_SharedRandomFloat(unsigned int seed, float low, float high)
 
 extern Vector v_origin; // cl_dll/view.cpp: the refdef view origin (client.dll 0x10190b28)
 
-static float s_plasmaMuzzle[3];   // the laser rifle's muzzle for this shot (a bolt is drawn from it)
+static float s_plasmaMuzzle[3];   // an energy weapon's muzzle for this shot (a bolt is drawn from it)
 static bool s_havePlasmaMuzzle;
 static float s_flCoreDamage;  // 0x1018a164: what is left of the last pellet that hit, for the pierce
 static Vector s_vecCoreDir;   // 0x1018a1a8: the last pellet's direction
@@ -488,7 +492,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		if (real)
 		{
 			TSBullets_Fire(idx, src, s_vecCoreDir, damage, caliber, mode,
-				(caliber == TS_CALIBER_PLASMA && s_havePlasmaMuzzle) ? s_plasmaMuzzle : nullptr);
+				(TS_IsEnergyCaliber(caliber) && s_havePlasmaMuzzle) ? s_plasmaMuzzle : nullptr);
 			continue;
 		}
 		ev->EV_SetUpPlayerPrediction(0, 1);
@@ -496,12 +500,13 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		ev->EV_SetSolidPlayers(idx - 1);
 		ev->EV_SetTraceHull(2);
 		ev->EV_PlayerTrace((float*)&src, end, PM_STUDIO_BOX, -1, &tr);
-		if (caliber == TS_CALIBER_PLASMA)
+		if (TS_IsEnergyCaliber(caliber))
 		{
-			// the laser rifle's shot at normal speed: the bolt runs from the muzzle to where it lands (4096 out when
+			// an energy weapon's shot at normal speed: the bolt runs from the muzzle to where it lands (4096 out when
 			// it lands nowhere), and its trail fades behind it
 			const Vector bolt = (tr.fraction != 1.0f) ? Vector(tr.endpos) : src + s_vecCoreDir * 4096.0f;
-			TSPlasma_Bolt(s_havePlasmaMuzzle ? s_plasmaMuzzle : (const float*)&src, (const float*)&bolt);
+			TSPlasma_Bolt(s_havePlasmaMuzzle ? s_plasmaMuzzle : (const float*)&src, (const float*)&bolt,
+				TSPlasma_StyleOf(caliber));
 		}
 		if (tr.fraction != 1.0f)
 		{
@@ -976,6 +981,18 @@ void EV_TSReload(event_args_t* args)
 	const s_weapon_info* wi = get_weapon_info((tsweapon_t)weaponType);
 	const bool localish = EV_IsLocal(idx) || TS_InEyeSpectating(idx);
 
+	// the MG42's bipod (CTSGun::MG42Mount): an in-eye spectator sees the deploy or undeploy (whose own event plays the sound
+	// for him, as for the shooter); everyone else hears it unfold or fold
+	if (weaponType == TSW_MG42 && (phase == MG42_EVENT_UNFOLD || phase == MG42_EVENT_FOLD))
+	{
+		if (TS_InEyeSpectating(idx) && !EV_IsLocal(idx))
+			TS_EvWeaponAnim(phase == MG42_EVENT_UNFOLD ? wi->iHoldChange : wi->iHoldRechange, GetBodyByItems(weaponType, attach));
+		else if (!localish)
+			gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, 0 /*CHAN_AUTO*/,
+				phase == MG42_EVENT_UNFOLD ? "h9/mg42/unfold.wav" : "h9/mg42/fold.wav", VOL_NORM, 0.8f, 0, TS_MeleeSoundPitch());
+		return;
+	}
+
 	if (localish) // viewmodel anim FIRST (no 3rd-person gate in the original)
 		TS_EvWeaponAnim(TS_BlockAnim(wi, phase == 0 ? 1 : phase),
 			GetBodyByItems(weaponType, attach));
@@ -1000,7 +1017,7 @@ void EV_TSReload(event_args_t* args)
 	// The laser rifle's energy cell going out and in: its own sound over the reload sounds the model's animation
 	// (the M4A1's) and the world's reload already make, heard by the shooter too. It runs 2.7 s, its release at
 	// 0.47 s, its latch at 1.36 s as the animation's clip out and clip in.
-	if (TS_IsEnergyWeapon(weaponType))
+	if (weaponType == TSW_LASERRIFLE)
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, 0 /*CHAN_AUTO*/, "h9/laserrifle/reload.wav", 0.9f, 0.8f, 0,
 			TS_MeleeSoundPitch());
 
@@ -1165,7 +1182,7 @@ void EV_TSFire(event_args_t* args)
 	// engine-side R_MuzzleFlash doubles from the models' embedded 5001-family events are
 	// suppressed in HUD_StudioEvent instead; see entity.cpp).
 	EV_TSMuzzleFlare(idx, weaponType, barrelSide, silenced);
-	// The laser rifle fires plasma: a faint green light where it was fired from (everyone sees it, and it lights a
+	// An energy weapon fires plasma: a faint light of its colour where it was fired from (everyone sees it, and it lights a
 	// dark room), no brass and no gun smoke, and the bolt of the fire core below is drawn from its muzzle.
 	const bool energy = TS_IsEnergyWeapon(weaponType);
 	const bool rocket = TS_IsRocketWeapon(weaponType); // a rocket, the server's: no brass and no bullet for this weapon
@@ -1177,7 +1194,7 @@ void EV_TSFire(event_args_t* args)
 		{
 			VectorCopy(muzzle, s_plasmaMuzzle);
 			s_havePlasmaMuzzle = true;
-			TSPlasma_MuzzleLight(idx, muzzle);
+			TSPlasma_MuzzleLight(idx, muzzle, TSPlasma_StyleOf(wiClass->iCaliber));
 		}
 	}
 	// (the both-barrels shot is a SEPARATE event — events/firelinked.sc → EV_TSFireLinked)

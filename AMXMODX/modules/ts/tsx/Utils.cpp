@@ -59,6 +59,8 @@ weapon_t weaponData[] = {
 	{ 1,"Throwing Knife","throwing_knife",2 }, // 38, not a game id 
 	{ 0,"PPSh-41","ppsh-41",1 }, // 39, H9's reTS weapon: TSWEAPON_PPSH41
 	{ 0,"Laser Rifle","laser_rifle",1 }, // 40, H9's reTS weapon: TSWEAPON_LASERRIFLE
+	{ 0,"Mech Rocket","mech_rocket",1 }, // 41, H9's reTS weapon: TSWEAPON_MECHROCKET
+	{ 0,"Red Laser MG42","red_laser_mg42",1 }, // 42, H9's reTS weapon: TSWEAPON_MG42
 	{ 1,"Kung Fu","kung_fu",2 }, // TSWEAPON_KUNGFU_STATS: kung fu's own stats, slot 0 holds every weapon's 
 };
 

@@ -81,6 +81,9 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
 	{0,0},
 	// H9: 39 the PPSh-41 and 40 the laser rifle (H9's reTS): no attachments, so the item gives the gun at once
 	{0,0},
+	{0,0},
+	// H9: 41 the Mech rocket launcher (no item) and 42 the red laser MG42 (no attachments)
+	{0,0},
 	{0,0}
 }
 
@@ -127,7 +130,9 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
 	300,//"askorpion" (H9: 37, the akimbo Skorpions, as the Skorpion)
 	0,//"tknife" (H9: 38)
 	213,//"ppsh41" (H9: 39, 7.62 x 25mm: three 71-round drums)
-	90//"laserrifle" (H9: 40, a copy of the M4A1's row)
+	90,//"laserrifle" (H9: 40, a copy of the M4A1's row)
+	0,//"mechrocket" (H9: 41, no item)
+	90//"mg42" (H9: 42, red energy cells: a copy of the M60E3's row)
 }
 
 new g_AmmoTypes[TS_MAX_WEAPONS] =
@@ -173,7 +178,9 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	12,//"askorpion" (H9: 37, .32 ACP as the Skorpion)
 	0,//"tknife" (H9: 38)
 	0,//"ppsh41" (H9: 39, 7.62 x 25mm: no ARP ammo item is this one)
-	0//"laserrifle" (H9: 40, plasma cells: no ARP ammo item either)
+	0,//"laserrifle" (H9: 40, plasma cells: no ARP ammo item either)
+	0,//"mechrocket" (H9: 41, no item)
+	0//"mg42" (H9: 42, red energy cells: no ARP ammo item either)
 }
 
 new Handle:g_SqlHandle
@@ -277,7 +284,9 @@ public ARP_RegisterItems()
 		{"",""},
 		{"",""},
 		{"PPSh-41","Sub-machine Gun; Prohibited; 7.62 x 25mm"},
-		{"Laser Rifle","Rifle; Prohibited; Plasma cell"}
+		{"Laser Rifle","Rifle; Prohibited; Plasma cell"},
+		{"",""},
+		{"Red Laser MG42","Machine-gun; Prohibited; Red energy cell"}
 	}
 	
 	for(new Count;Count < TS_MAX_WEAPONS;Count++)
@@ -542,7 +551,7 @@ public AttachMenuHandle(id,Key)
 
 GiveWeapon(id)
 {
-	// H9: the PPSh-41 and the laser rifle are weapons of H9's reTS, there only while the server's h9_customweapons is 1. Without them the gun cannot be
+	// H9: the PPSh-41, the laser rifle and the red laser MG42 are weapons of H9's reTS, there only while the server's h9_customweapons is 1. Without them the gun cannot be
 	// made. The core takes the item as this handler returns (neither has an attachment menu, so GiveWeapon runs inside it), so it is put back here, as
 	// _Ammo does for a round that fits no weapon, and the player is told.
 	if(g_Cell[id] >= 39 && !(cvar_exists("h9_customweapons") && get_cvar_num("h9_customweapons")))

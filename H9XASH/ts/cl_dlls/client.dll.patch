@@ -1262,3 +1262,8 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 50. Standing up from a duck where the standing and ducking hulls disagree (2026-12-03). The report: in front of the Alexandria MSR steps on h9_tsrp_hive, after a stunt the player stays crouched until +jump. The map's standing hull rests an origin at floor + 36.034 there, its ducking hull at floor + 18: PM_UnDuck's standing test 18 above the ducked origin was solid by 0.003 units, forever. On the ground PM_UnDuck now tries up to 1 unit higher in 1/32 steps (pm_shared\pm_shared.cpp, in both the server and the client's prediction; reTS\reference\DEVIATIONS.md). The Linux ts_i386.so is not rebuilt in this change.
 
     client.dll MD5 : 1e657253c0e9e629e1f0ca1e5bc14166
+
+51. The red laser MG42, weapon 42 (2026-12-05). The client half of mp.dll item 23: the shared weapon table and the prediction of its mount (the server's verdict and the mounted stance carried from command to command, cl_dll\hl\hl_weapons.cpp), the 45-degree turn limit (input.cpp CL_CreateMove), the plasma in two styles, the laser rifle's green and the MG42's red (ts_bullets.cpp: the tint, the lights and the sprites mg42_trail/bolt/hit/muzzle by the round's caliber, 16), the fire sound, the bipod's sound to other players (EV_TSReload phases 20 and 21), the buy menu (Special Purpose, the sprite weapons\mg42.spr, caliber 16), the weapon bar (column 4, row 14), the spectator's lookup of p_mg42_mounted and h9\v_mg42.mdl in the stock table of cl_h9_ownweapons. The Linux client.so is not rebuilt in this change.
+
+    client.dll MD5 : 9b31440fb9a42a584eec14defd49822a
+

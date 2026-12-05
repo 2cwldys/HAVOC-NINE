@@ -83,8 +83,8 @@ private:
 
 	// preview sprites (the bought-weapon icons in the header, FUN_10036af0) — same files the
 	// weapon-select bar loads (sprites/weapons/<name>.spr).
-	HSPRITE m_hIcon[42]; // one for each weapon id, as the weapon bar's cells (TSW_COUNT; VidInit checks it)
-	Rect m_rcIcon[42];
+	HSPRITE m_hIcon[43]; // one for each weapon id, as the weapon bar's cells (TSW_COUNT; VidInit checks it)
+	Rect m_rcIcon[43];
 
 	// helpers
 	int  TeamCount() const;

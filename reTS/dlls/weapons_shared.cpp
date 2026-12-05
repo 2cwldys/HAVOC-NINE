@@ -208,6 +208,10 @@ void CBasePlayerWeapon::ItemPostFrame()
 		gun->m_fInReload = false; // item+0xc
 	}
 
+	// the MG42's mount: the server's verdict, and the fold when its rest is lost or the player moves
+	if (gun->m_weaponType == TSW_MG42)
+		gun->MG42Frame();
+
 	// 2. DISPATCH.
 	bool idleDirect = false;
 	if ((m_pPlayer->pev->button & IN_ATTACK2) != 0 &&

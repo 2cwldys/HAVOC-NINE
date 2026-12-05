@@ -464,7 +464,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     hunger (stock ARP) as a needs panel (26)         arp_hunger_enabled (1)                 no hunger
     thirst (27)                                      arp_thirst_enabled (1)                 no thirst
     thirst kept in the database (27)                 arp_h9_thirst_keep (1)                 0: thirst is in memory alone, a player who joins starts at 0, and its table is never made
-    the PPSh-41 and the Laser Rifle as items (34)    h9_customweapons (1, the game's own)   using one gives it back and says so: TS 3.0's own guns; the Black Market sells them (4500, 8000)
+    H9's guns as items (34, 69)                     h9_customweapons (1, the game's own)   using one gives it back and says so: TS 3.0's own guns; the Black Market sells them (4500, 8000, 9500)
     a map's SQL file run at its start (25)           arp_mapsql_autoload (1)                the file is run by hand with arp_config
     a character that follows its account across      arp_account_wait (30)                  0: the authid alone, as before
     a server address change (15)

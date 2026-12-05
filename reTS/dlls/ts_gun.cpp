@@ -207,9 +207,10 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // GetBetterWeapon walks after a drop (highest priority first). Last entry (kung-fu, 0)
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
-	18, 32, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19,
+	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19,
 	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 34, 25, 35, 24, 29, 41, 38, 0,
 };
+// [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
 CTSGun *GetPlayerTSGun(CBasePlayer *pPlayer)
@@ -306,6 +307,9 @@ void CTSGun::Reset()
 	m_iClip = 0;
 	m_fireMode = TSFM_SEMI;
 	m_bHoldPosition = false;
+	m_flMG42MountTime = -1;
+	if (m_pPlayer)
+		m_pPlayer->pev->iuser3 &= ~MG42_IU3_BITS;
 
 	// combo / melee state
 	m_comboStep = 0;
@@ -589,7 +593,8 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1};
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1};
+// [42] mg42 draw = v_mg42.mdl seq 1 "draw" (the M60's).
 // [41] mechrocket draw = v_mechrocket.mdl seq 1 "draw". That model has six sequences of its own
 // (0 idle, 1 draw, 2 shoot, 3 shoot2, 4 reload, 5 stock), so the M4A1's 2 drew the launcher by
 // playing its shoot. Its anim block is set with the rest in compile_weapons_info.
@@ -616,6 +621,7 @@ void CTSGun::Holster()
 void CTSGun::HolsterWeapon()
 {
 	SyncActiveToItem(); // park the live clip/fire-mode (the original mutates the item in place)
+	m_pPlayer->pev->iuser3 &= ~MG42_IU3_BITS; // the MG42's mount goes with it (LoadActiveFromItem clears the stance)
 	m_pPlayer->pev->viewmodel = 0;
 	m_pPlayer->pev->weaponmodel = 0;
 #ifndef CLIENT_DLL
@@ -899,6 +905,23 @@ void CTSGun::SecondaryAttack()
 				Zoom(wi->zoomFov2);
 #endif
 		}
+		else if (m_weaponType == TSW_MG42)
+		{
+			// the MG42's bipod: deployed only where it can rest (lying down, or on cover), folded at any time; the
+			// deploy and undeploy hold both triggers for their length (MG42Mount)
+			if (m_bHoldPosition)
+				MG42Mount(false, false);
+			else if (MG42CanMount())
+				MG42Mount(true, false);
+			else
+			{
+#ifndef CLIENT_DLL
+				ClientPrint(m_pPlayer->pev, HUD_PRINTCENTER, "Go prone or rest it on cover to mount it");
+#endif
+				m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.5f;
+			}
+			return;
+		}
 		else if (wi->iHoldChange >= 0)
 		{
 			// hold-position stance toggle (wi+0x28c != -1): play the change/rechange transition and
@@ -915,6 +938,100 @@ void CTSGun::SecondaryAttack()
 	// barrel — but the barrel is picked from the HELD button INSIDE AkimboFire (item+0x24), NOT
 	// preset here (the original @0x717a8 just Fire()s the akimbo, leaving item+0x24 to AkimboFire).
 	Fire();
+}
+
+// ---- The red laser MG42's mount (TSW_MG42) ------------------------------------------------------------------------------
+// The mount is the weapon's hold stance with the bipod down (m_bHoldPosition). The server decides where it can be mounted
+// and tells the owner's client through his iuser3 (MG42_IU3_CANMOUNT, MG42_IU3_MOUNTED; ts_weapon_info.h): the client's
+// copy of this code (the prediction) reads that verdict instead of tracing, so the two agree. While it is mounted
+// pm_shared holds the player still and the client keeps the view within MG42_TURN_LIMIT of where it was mounted.
+
+// Lying down (the slide a dive lands in, come to rest), or the gun rested on cover: open in front of the eyes, with a
+// top that is not the floor 10 to 36 units under them just beyond.
+bool CTSGun::MG42CanMount()
+{
+	entvars_t *pl = m_pPlayer->pev;
+#ifdef CLIENT_DLL
+	return (pl->iuser3 & MG42_IU3_CANMOUNT) != 0;
+#else
+	if (pl->waterlevel >= 2 || (pl->flags & FL_ONGROUND) == 0)
+		return false;
+	if ((pl->iuser4 & TSSTUNT_SLIDE) != 0 && pl->velocity.Length2D() < 60.0f)
+		return true;
+	const Vector eye = pl->origin + pl->view_ofs;
+	const float yaw = pl->v_angle.y * (float)(M_PI / 180.0);
+	const Vector fwd(cosf(yaw), sinf(yaw), 0.0f);
+	TraceResult tr;
+	UTIL_TraceLine(eye, eye + fwd * 32.0f, ignore_monsters, ENT(pl), &tr);
+	if (tr.flFraction < 1.0f || tr.fStartSolid)
+		return false;
+	const Vector over = eye + fwd * 26.0f;
+	UTIL_TraceLine(over, over - Vector(0, 0, 40), ignore_monsters, ENT(pl), &tr);
+	if (tr.flFraction >= 1.0f || tr.fStartSolid || tr.vecPlaneNormal.z <= 0.7f)
+		return false;
+	const float drop = 40.0f * tr.flFraction;
+	return drop >= 10.0f && drop <= 36.0f && tr.vecEndPos.z > pl->absmin.z + 12.0f;
+#endif
+}
+
+// Deploy (true) or fold (false) the bipod: the stance, the view model's deploy or undeploy (which carries the sound for the
+// shooter), the p_ model, both triggers held for the sequence's length, and the reload event's bipod phase, which plays the
+// sound for everyone else. `bForceAnim`: the server folds it on its own (the rest was lost), so the owner's client, which
+// did not predict that, is sent the undeploy too.
+void CTSGun::MG42Mount(bool bMount, bool bForceAnim)
+{
+	const s_weapon_info *wi = get_weapon_info(TSW_MG42);
+	entvars_t *pl = m_pPlayer->pev;
+	m_bHoldPosition = bMount;
+	m_items[TSW_MG42].holdPosition = bMount;
+	if (bMount)
+	{
+		m_flMG42Yaw = pl->v_angle.y;
+		m_flMG42MountTime = gpGlobals->time;
+		pl->iuser3 |= MG42_IU3_MOUNTED;
+	}
+	else
+		pl->iuser3 &= ~MG42_IU3_MOUNTED;
+	m_ForceSendAnimations = bForceAnim;
+	SendWeaponAnim(bMount ? wi->iHoldChange : wi->iHoldRechange, pev->body);
+	m_ForceSendAnimations = false;
+	m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + MG42_DEPLOY_TIME;
+	m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + MG42_DEPLOY_TIME;
+	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + MG42_DEPLOY_TIME;
+#ifndef CLIENT_DLL
+	const char *model = (bMount && wi->pszPlayerModelMounted) ? wi->pszPlayerModelMounted : wi->pszPlayerModel;
+	pl->weaponmodel = MAKE_STRING(model);
+#endif
+	PLAYBACK_EVENT_FULL(FEV_NOTHOST, m_pPlayer->edict(), m_usReload, 0.0, g_vecZero, g_vecZero,
+		(float)(bMount ? MG42_EVENT_UNFOLD : MG42_EVENT_FOLD), 0.0, TSW_MG42, m_items[TSW_MG42].attach, 0, 0);
+}
+
+// Every frame the MG42 is wielded (ItemPostFrame, before its buttons): the server writes its verdict into iuser3; a
+// mounted gun is folded when the player moves or jumps, when its rest is lost (he got up, or the cover is gone), or (on
+// the server) when the view has been turned well past the limit the client holds it in.
+void CTSGun::MG42Frame()
+{
+	entvars_t *pl = m_pPlayer->pev;
+	const bool can = MG42CanMount();
+#ifndef CLIENT_DLL
+	pl->iuser3 = (pl->iuser3 & ~MG42_IU3_BITS) | (can ? MG42_IU3_CANMOUNT : 0) | (m_bHoldPosition ? MG42_IU3_MOUNTED : 0);
+#endif
+	if (!m_bHoldPosition || m_flNextSecondaryAttack > UTIL_WeaponTimeBase())
+		return;
+	if ((pl->button & (IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT | IN_JUMP)) != 0)
+	{
+		MG42Mount(false, false);
+		return;
+	}
+#ifndef CLIENT_DLL
+	float turn = pl->v_angle.y - m_flMG42Yaw;
+	while (turn > 180.0f)
+		turn -= 360.0f;
+	while (turn < -180.0f)
+		turn += 360.0f;
+	if (!can || fabsf(turn) > MG42_TURN_LIMIT + 10.0f)
+		MG42Mount(false, true);
+#endif
 }
 
 // @ PrimaryAttack__6CTSGun -> Fire -> {Standard,Shotgun,Knife,Katana,Grenade,Akimbo}Fire.
@@ -1031,6 +1148,16 @@ void CTSGun::Fire()
 		return;
 	}
 	const s_weapon_info *wi = m_pActiveInfo;
+	// the MG42 fires only mounted (a bot's is fired as it is held): else the dry click and the hint
+	if (m_weaponType == TSW_MG42 && !m_bHoldPosition && !(m_pPlayer->pev->flags & FL_FAKECLIENT))
+	{
+		EmptySound();
+#ifndef CLIENT_DLL
+		if ((m_pPlayer->m_afButtonPressed & IN_ATTACK) != 0)
+			ClientPrint(m_pPlayer->pev, HUD_PRINTCENTER, "Mount it to fire: go prone or rest it on cover, then right click");
+#endif
+		return;
+	}
 	const bool pumpRackStep = (m_fInSpecialReload != 0 && m_fireMode == TSFM_PUMP &&
 		wi->iFireType == TSFT_PUMP);
 	if (!InfiniteClips(m_pPlayer) && m_iClip < 1 && !pumpRackStep)
@@ -1082,6 +1209,9 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 		ScaleSpread(flSpread, 5.0f * wi->flRecoil, sfSilenced);
 	else if (wi->bUsesSpread)
 		ScaleSpread(flSpread, wi->flRecoil, sfSilenced);
+	// the MG42 on its bipod: a tenth of the spread and of the kick
+	const float mountScale = MG42Mounted() ? MG42_MOUNTED_SCALE : 1.0f;
+	flSpread *= mountScale;
 
 	m_iClip--;
 	// @0x824a4 StandardFire: a single that HAS an akimbo variant mirrors its shot into the parked akimbo —
@@ -1117,7 +1247,7 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	// auto/semi mode bit (iFireModes & 3) and is not in semi mode, so the dual-mode benelli/spas (mask 0xa)
 	// get 0.35x in pump mode (full in semi), while the pump-only mossberg (mask 0x8) keeps the full kick.
 	// The server's VKickback below punches bots only; a player's kick is the client's (CLIENT_DLL below).
-	float flViewKick = wi->flViewKick;
+	float flViewKick = wi->flViewKick * mountScale;
 	if (wi->iFireType == TSFT_PUMP && (wi->iFireModes & 3) != 0 && m_fireMode != TSFM_SEMI)
 		flViewKick *= 0.35f;
 	// fparam1 = fparam2 = the spread (StandardFire @0x728cd and ShotgunFire @0x72405 push the same value
@@ -1134,7 +1264,7 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	if (wi->iFireType == TSFT_PUMP)
 		TS_AddViewRecoil(flViewKick, wi->iFireType, false, DoubleFireRate(m_pPlayer), gpGlobals->time);
 	else
-		TS_AddViewRecoil(wi->flViewKick, wi->iFireType, sfSilenced, DoubleFireRate(m_pPlayer), gpGlobals->time);
+		TS_AddViewRecoil(wi->flViewKick * mountScale, wi->iFireType, sfSilenced, DoubleFireRate(m_pPlayer), gpGlobals->time);
 #endif
 
 	Vector vecSrc = m_pPlayer->GetGunPosition();
@@ -1869,6 +1999,8 @@ void CTSGun::AlternateAttack()
 	const s_weapon_info *wi = get_weapon_info((tsweapon_t)m_weaponType);
 	if (!wi || wi->iColdCockDamage <= 0)
 		return;
+	if (MG42Mounted())
+		return; // on its bipod the MG42 cannot bash
 	ColdCock();
 }
 

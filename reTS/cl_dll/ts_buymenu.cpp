@@ -90,6 +90,7 @@ static const TSWeapon s_weapons[] = {
 	{37, "Akimbo Skorpions", 1100, 15, 1, false, 0x0, -1, 5, "skorpion_akimbo"},
 	{39, "PPSh-41", 2000, 35, 1, false, 0x0, -1, 3, "ppsh41"},
 	{40, "Laser Rifle", 5200, 40, 1, false, 0x0, -1, 4, "laserrifle"},
+	{42, "Red Laser MG42", 8000, 70, 1, false, 0x0, -1, 4, "mg42"},
 };
 static const TSWeapon* WeaponInfo(int id)
 {
@@ -101,9 +102,9 @@ static const TSWeapon* WeaponInfo(int id)
 
 // Per-weapon ammo caliber (weapon_info byte +0x08), read from the live weapon table. 0 = melee/no
 // ammo. reference/MENUS.md. Indexed by tsweapon_t id.
-static const signed char s_weaponCaliber[42] = {
+static const signed char s_weaponCaliber[43] = {
 	/*0*/ 0, 1, 1, 1, 3, 4, 1, 1, 1, 2, 2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
-	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, -1, 7, 11, 4, 3, 0, 0, 13, 12, 0, 14, 15, 13};
+	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, -1, 7, 11, 4, 3, 0, 0, 13, 12, 0, 14, 15, 13, 16};
 static int WeaponCaliber(int id) { return (id >= 0 && id < TSW_COUNT) ? s_weaponCaliber[id] : 0; }
 static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT, "the buy menu's caliber table must hold every weapon id");
 
@@ -112,7 +113,7 @@ static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT,
 // FUN_10039380 fills a weapon's caliber pool 1 unit at a time up to max; FUN_100392b0 distributes the
 // post-weapon budget across calibers. Caliber 0 = melee (no ammo).
 struct TSCaliber { int cost, maxRounds, unit; };
-static const TSCaliber s_caliber[16] = {
+static const TSCaliber s_caliber[TS_NUM_CALIBERS] = {
 	{0, 0, 0},      // 0 (melee)
 	{50, 210, 30},  // 1  9mm
 	{60, 175, 12},  // 2  .45
@@ -128,7 +129,8 @@ static const TSCaliber s_caliber[16] = {
 	{30, 300, 20},  // 12 .32
 	{150, 35, 5},   // 13 .45-70
 	{150, 213, 71}, // 14 7.62x25 (the PPSh-41's): a drum a buy, three carried
-	{120, 140, 35}};  // 15 plasma cell (the laser rifle's): a pack of 35 a buy, four carried
+	{120, 140, 35},   // 15 plasma cell (the laser rifle's): a pack of 35 a buy, four carried
+	{80, 120, 30}};   // 16 red energy cell (the MG42's): as the M60E3's 5.56
 
 // The REAL roster (obj+0x2d6c, FUN_10036200) — Beretta 92F (#5) + Contender G2 (#10) in Handguns.
 #define TS_CATS 5
@@ -138,7 +140,7 @@ static const int s_roster[TS_CATS][TS_ROWS] = {
 	{3, 6, 7, 17, 19, 23, 39, -1, -1, -1, -1, -1}, // 1 SMGs
 	{5, 13, 15, 27, 18, 40, -1, -1, -1, -1, -1, -1}, // 2 Rifles
 	{4, 11, 20, 26, 33, -1, -1, -1, -1, -1, -1, -1}, // 3 Shotguns
-	{24, 25, 32, 34, 35, -1, -1, -1, -1, -1, -1, -1}, // 4 Special Purpose
+	{24, 25, 32, 42, 34, 35, -1, -1, -1, -1, -1, -1}, // 4 Special Purpose
 };
 // The category names, titles.txt tokens (FUN_10036200 copies them to obj+0x2e5c).
 static const char* const s_catName[TS_CATS] = {"#Buy_Handguns", "#Buy_SMGs", "#Buy_Rifles", "#Buy_Shotguns",

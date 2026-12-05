@@ -2036,6 +2036,8 @@ void UpdateClientData(const edict_t* ent, int sendweapons, struct clientdata_s* 
 
 	cd->iuser1 = pev->iuser1;
 	cd->iuser2 = pev->iuser2;
+	// H9: the MG42's mount bits (ts_weapon_info.h MG42_IU3_*), for the owner's prediction and his pmove
+	cd->iuser3 = pev->iuser3;
 	// The stunt flags, sent whether or not the client predicts weapons (0xa0406). TS_pm_shared reads
 	// pmove->iuser4 for every stunt (prone, slide, dive, wall jump, stop, stand up).
 	cd->iuser4 = pev->iuser4;

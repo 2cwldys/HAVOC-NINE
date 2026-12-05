@@ -354,6 +354,10 @@ What the source build contains, beyond the release DLL
 
 22. Standing up from a duck where the standing and ducking hulls disagree (2026-12-03). The report: in front of the Alexandria MSR steps on h9_tsrp_hive, after a stunt the player stays crouched until +jump. The map's standing hull rests an origin at floor + 36.034 there, its ducking hull at floor + 18: PM_UnDuck's standing test 18 above the ducked origin was solid by 0.003 units, forever. On the ground PM_UnDuck now tries up to 1 unit higher in 1/32 steps (pm_shared\pm_shared.cpp, in both the server and the client's prediction; reTS\reference\DEVIATIONS.md). The Linux ts_i386.so is not rebuilt in this change.
 
+23. The red laser MG42, weapon 42, and caliber 16 (2026-12-05). A new weapon row (dlls\ts_weapon_info.cpp: the M60E3's taken whole, then its own name, models h9\v_mg42, p_mg42, p_mg42_mounted and w_mg42, fire sound h9\mg42\fire.wav, no shell, caliber 16 "Red Energy Cell" (the ammo table grows to 17), and the M60's Sparta values with damage 41.25, 33 x 1.25); TSW_COUNT is 43. It is an energy weapon (no brass, the plasma in red) and fires only mounted: its hold stance is the bipod (right click deploys it lying down or at cover, else a hint; CTSGun::MG42CanMount, MG42Mount, MG42Frame in dlls\ts_gun.cpp), the shot is a dry click unmounted for a player (a bot fires it as held), mounted the spread and kick are a tenth, pm_shared holds the player still and the client keeps the view within 45 degrees; moving, jumping, getting up or losing the cover folds it. The server's verdict rides the player's iuser3 (now sent in the client data). New cvar h9_mg42 (1, presence). Sprites mg42_* and the bipod sounds precached. Described in reTS\reference\DEVIATIONS.md. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : b759beac71c2c160f40c7154bfb1cfd5
+
 Building and deploying
 ----------------------
 
