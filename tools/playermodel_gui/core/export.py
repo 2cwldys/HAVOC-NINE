@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from pathlib import Path
 
 from core import texture as T
 
-HERE = Path(__file__).resolve().parent.parent
+HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 
 
 def _credits(donor_label: str, name: str) -> str:
@@ -57,7 +58,12 @@ def save_all(st, donor, out_dir, name, path_b=False, sources=True, log=print):
         else:
             B.write_sources(st, donor, out, name, log)
             if path_b:
-                B.compile_b(out, name, log)
+                dst = B.compile_b(out, name, log)
+                if dst is not None:
+                    from core import verify as V
+                    from core.mdl_read import Mdl
+                    for ok, msg in V.compare_builds(Mdl(st.mdl_bytes), Mdl.load(str(dst)), donor):
+                        log(("agree: " if ok else "DIFFERENT: ") + msg)
     return out
 
 

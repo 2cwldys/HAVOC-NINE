@@ -1,0 +1,108 @@
+H9PM -- THE COMMAND LINE
+========================
+
+The window's whole job, without the window: for scripts, for a batch of models, for a machine with no display.
+
+    h9pm.exe  <command> ...                 in the built folder (a console program)
+    py -3 h9pm.py  <command> ...            from the source
+    run.cmd / run.sh start the WINDOW; the command line is always h9pm.
+
+    h9pm --help            the commands
+    h9pm make --help       every option of make
+
+Exit codes:  0 it worked and every check passed
+             1 the job failed, or a check failed (a message says which)
+             2 the command line was wrong (nothing was done)
+
+
+COMMANDS
+--------
+make <model>     A Meshy model in, a playermodel out. Everything the window's MAKE and SAVE do.
+check <file>     Check a finished playermodel against its donor.
+sweep <file>     Count see-through pixels over many poses and sides.
+info <file>      What is in a .mdl: bones, hitboxes, sequences, triangles, pictures.
+selftest         Make and check a model from a built in test character, both builds, comparing them. What build.cmd runs.
+licenses         Print THIRD_PARTY_LICENSES.txt.
+version          Print the version.
+
+
+MAKE
+----
+    h9pm make hero.glb --name hero --out D:\models
+    h9pm make soldier.obj --texture soldier_basecolor.png --name soldier --triangles 3000 --path-b --install "D:\Games\Half-Life\ts"
+
+  <model>            a .glb, .gltf or .obj. The picture is found inside a .glb, or beside an .obj (its .mtl names it);
+                     give one with --texture when it is not.
+  --name NAME        the model name, letters digits - and _ (default: the model's file name). The files are NAME.mdl and NAME.bmp.
+  --out DIR          writes DIR\NAME\ (default: the current folder).
+  --donor FILE       a donor .mdl instead of the built in Action Gordon. It needs the same kind of skeleton: a pelvis, a spine to a
+                     neck and a head, two arms of clavicle, upper arm, forearm and hand, two legs of thigh, calf and foot. The
+                     program reads which bone is which from the hitboxes, and says so if it cannot.
+  --triangles N      triangle budget, default 3600. The engine takes 2,048 vertices per model; if the result has more, the budget
+                     is lowered and the job repeated.
+  --picture N        picture side, 16 to 512, a multiple of 8 (default 512). The picture is cut to 256 colours.
+  --dither           dither the 256 colour picture (less banding, more noise).
+  --turn N           0 to 3 quarter turns about the vertical axis; the default finds which way the model faces.
+  --scale X          multiply the fitted size by X (default 1: the model is made as tall as the donor).
+  --no-warp          do not stretch the model so its hips, knees and shoulders meet the donor's joints.
+  --set NAME=VALUE   a fit value, repeatable. The names are the sliders of the FIT tab:
+                       z_apex        armpit height (donor units)          clav_z      shoulder height
+                       head_z        neck cut: the head bone is above it  crotch_z    where the legs split
+                       hip_cone_deg  how wide the hip cone is             ankle_mix, ankle_off   foot blend
+                       arm_turn      0 to 1, how far the arms are turned to the donor's angle
+                       smooth_rounds, gap
+                     Example: --set z_apex=58.6 --set clav_z=58
+  --path-b           also build the model with the bundled studiomdl from SMD and QC sources, and compare the two builds
+                     (triangles, vertex positions, all 171 sequences, hitboxes, attachments, controllers).
+  --sources          keep NAME\src\ (the SMD, QC, picture and every animation SMD). Implied by --path-b.
+  --install DIR      also copy into DIR\models\player\NAME\ (DIR is the game's ts folder, the one that holds models).
+  --no-save          make and check, write nothing.
+  --quiet            only the results.
+
+What it prints: each step (read, decimate, fit, skin, write), then the file checks (ok / FAIL), the stretch over all 6,113
+poses of the donor's animations, where it saved, and, with --path-b, whether the two builds agree.
+
+Written to NAME\:
+    NAME.mdl               the playermodel, written directly from the donor (path A)
+    NAME.bmp               the 8 bit picture
+    credits.txt            who made the donor and what to ask before sharing
+    donor_readme.txt       the donor's own readme
+    NAME_studiomdl.mdl     with --path-b: the studiomdl build
+    src\                   with --sources or --path-b: NAME.qc, NAME_ref.smd, NAME.bmp, anims\*.smd, studiomdl.log
+
+
+CHECK
+-----
+    h9pm check hero.mdl [--donor FILE]
+
+Reads the file back and checks it: triangle and vertex limits, the picture, that the donor's bones, hitboxes, sequences and
+animations are unchanged byte for byte, and the stretch over every pose (worst and 99th percentile) next to the donor's own mesh
+measured the same way. Fails if the worst stretch is not better than the donor's. Lists the five worst sequences.
+
+SWEEP
+-----
+    h9pm sweep hero.mdl --preset quick|thorough|everything
+
+Renders poses from several sides and counts pixels where a back face shows with no front face in front of it: a hole in the
+surface, as opposed to a real gap between the legs. quick is about 700 poses from 6 sides at 4 pixels a unit (minutes);
+thorough about 1,600 from 12 sides at 6; everything is every frame of every sequence from 18 sides at 10 pixels a unit (hours).
+It reports a count, not a pass or fail: a few hundred pixels in the worst view is normal at the crotch.
+
+INFO
+----
+    h9pm info hero.mdl [--sequences]
+
+
+A SCRIPTED BATCH
+----------------
+    for %f in (D:\meshy\*.glb) do h9pm make "%f" --out D:\models --path-b --quiet || echo failed: %f
+
+    for f in meshy/*.glb; do ./h9pm make "$f" --out models --quiet || echo "failed: $f"; done
+
+Several runs at once are fine; each writes its own folder. A model of 50,000 triangles takes about ten seconds; a very large one takes
+longer, most of it the decimation.
+
+
+ENVIRONMENT
+-----------
+H9PM_TRACE=1    on a failure, show the full Python traceback instead of one line.

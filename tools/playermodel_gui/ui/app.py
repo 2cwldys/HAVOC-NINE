@@ -175,6 +175,9 @@ class App:
                           (self.v_stretch, "Stretch map"), (self.v_ghost, "Donor ghost")):
             ttk.Checkbutton(bar2, text=text, variable=var, command=self.refresh).pack(side="left", padx=6)
         ttk.Button(bar2, text="Reset view", command=lambda: self.viewer.reset_view()).pack(side="right")
+        self.v_link = tk.BooleanVar(value=False)
+        ttk.Checkbutton(bar2, text="Link views", variable=self.v_link,
+                        command=lambda: setattr(self.viewer, "link", bool(self.v_link.get()))).pack(side="right", padx=8)
         self.viewer = Viewer(right)
         self.viewer.pack(fill="both", expand=True)
         an = ttk.Frame(right)
@@ -305,7 +308,7 @@ class App:
         ttk.Button(f, text="Start", command=self.sweep).pack(side="left", padx=6)
         ttk.Button(f, text="Stop", command=lambda: setattr(self, "cancel_flag", True)).pack(side="left")
         ttk.Label(t, text="Renders poses of the finished model from several sides and counts see-through pixels, a hole in the surface\n"
-                          "as opposed to a real gap between the legs.\nQuick: about 400 poses, 6 sides.  Thorough: about 1,500 poses, 12 sides.\n"
+                          "as opposed to a real gap between the legs.\nQuick: about 700 poses, 6 sides.  Thorough: about 1,600 poses, 12 sides.\n"
                           "Everything: all 6,113 poses, 18 sides, 10 pixels a unit.", style="Muted.TLabel", wraplength=360).pack(anchor="w", pady=6)
 
     def _tab_save(self):

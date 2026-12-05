@@ -125,3 +125,49 @@ def sample_poses(mdl: Mdl, stride: int = 8, per_seq_min: int = 2):
         fr = sorted(set([0, nf // 2, nf - 1] + list(range(0, nf, stride))))
         out += [(si, f) for f in fr]
     return out
+
+
+def compare_builds(a: Mdl, b: Mdl, donor: Mdl) -> list:
+    """Path A (written straight from the donor) against path B (compiled by studiomdl). List of (ok, message)."""
+    out = []
+    ga, gb = a.geometry(), b.geometry()
+    extra = gb.triangle_count() - ga.triangle_count()
+    out.append((0 <= extra <= 8, "triangles: %d direct, %d compiled (%d anchor triangles for hand and spine bones)"
+                % (ga.triangle_count(), gb.triangle_count(), extra)))
+    wa, _ = a.world_vertices(ga, a.rest_world())
+    wb, _ = b.world_vertices(gb, b.rest_world())
+    d = np.zeros(len(wb))
+    for i in range(0, len(wb), 256):
+        blk = wb[i:i + 256]
+        d[i:i + 256] = np.sqrt(((blk[:, None, :] - wa[None, :, :]) ** 2).sum(axis=2)).min(axis=1)
+    near = np.sort(d)[:max(1, len(d) - 2 * max(extra, 1) - 4)]
+    out.append((float(near.max()) < 0.05, "vertex positions agree to %.3f units" % float(near.max())))
+    name_b = {x.name: i for i, x in enumerate(b.bones)}
+    worst, where, missing = 0.0, "", 0
+    lm_ok = fps_ok = True
+    for si, s in enumerate(donor.sequences):
+        if s["seqgroup"] != 0 or si >= len(b.sequences):
+            continue
+        sb = b.sequences[si]
+        lm_ok &= bool(np.allclose(s["linearmovement"], sb["linearmovement"], atol=0.01))
+        fps_ok &= abs(s["fps"] - sb["fps"]) < 1e-3 and s["flags"] == sb["flags"]
+        pa, qa = donor.animation(si)
+        pb, qb = b.animation(si)
+        if pa.shape[:2] != pb.shape[:2]:
+            missing += 1
+            continue
+        for bl in range(pa.shape[0]):
+            wd = donor.compose(pa[bl], qa[bl])
+            wc = b.compose(pb[bl], qb[bl])
+            for bi, bone in enumerate(donor.bones):
+                if bone.name in name_b:
+                    e = float(np.abs(wd[:, bi, :, 3] - wc[:, name_b[bone.name], :, 3]).max())
+                    if e > worst:
+                        worst, where = e, "%s / %s" % (s["label"], bone.name)
+    out.append((worst < 0.1 and not missing, "animations: %d sequences, worst bone position difference %.3f units%s%s"
+                % (len(donor.sequences), worst, " (" + where + ")" if worst >= 0.05 else "", ", %d with a different length" % missing if missing else "")))
+    out.append((lm_ok and fps_ok, "speeds, looping and straight line motion of every sequence match the donor"))
+    out.append((len(b.hitboxes) <= len(donor.hitboxes) and len(b.attachments) == len(donor.attachments) and len(b.controllers) == len(donor.controllers),
+                "%d hitboxes, %d attachments, %d bone controllers, %d bones (the donor has %d)"
+                % (len(b.hitboxes), len(b.attachments), len(b.controllers), b.nbones, donor.nbones)))
+    return out

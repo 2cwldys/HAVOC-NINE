@@ -5,6 +5,7 @@ follows the hand, and a sharp one is drawn when it stops.
 
     left drag    orbit             wheel    zoom
     right drag   pan               double click    reset the view
+Each pane has its own camera: dragging one moves only that one, unless "link" is on.
 ASCII only.
 """
 from __future__ import annotations
@@ -43,8 +44,10 @@ class Viewer(tk.Frame):
         self.canvas = tk.Canvas(self, bg=theme.BG, highlightthickness=0, bd=0, cursor="fleur")
         self.canvas.pack(fill="both", expand=True)
         self.scenes: list[Scene] = []
-        self.cam = R.Camera(yaw=25.0, pitch=8.0, dist=170.0, target=(0.0, 0.0, 36.0), fov=30.0)
-        self._home = None
+        self.cams: list = []                                 # one camera per pane
+        self._home: list = []
+        self.link = False
+        self._pane = 0
         self._photo = None
         self._drag = None
         self._fast = False
@@ -70,14 +73,14 @@ class Viewer(tk.Frame):
         self.canvas.bind("<ButtonRelease-3>", self._release)
         self.canvas.bind("<ButtonRelease-2>", self._release)
         self.canvas.bind("<MouseWheel>", self._wheel)
-        self.canvas.bind("<Button-4>", lambda e: self._zoom(0.9))
-        self.canvas.bind("<Button-5>", lambda e: self._zoom(1.1))
-        self.canvas.bind("<Double-Button-1>", lambda e: self.reset_view())
+        self.canvas.bind("<Button-4>", lambda e: self._zoom(0.9, e))
+        self.canvas.bind("<Button-5>", lambda e: self._zoom(1.1, e))
+        self.canvas.bind("<Double-Button-1>", lambda e: self.reset_view(e))
 
     # ---- scenes -------------------------------------------------------------------------------------------------
     def set_scenes(self, scenes, frame: bool = False):
         self.scenes = list(scenes)
-        if frame or self._home is None:
+        if frame or len(self.cams) != len(self.scenes):
             self.frame_scenes()
         self.redraw()
 
@@ -86,21 +89,34 @@ class Viewer(tk.Frame):
         if not pts:
             return
         p = np.concatenate(pts)
-        cam = R.fit_camera(p, self.cam.yaw, self.cam.pitch, self.cam.fov, margin=1.18)
+        yaw, pitch, fov = 25.0, 8.0, 30.0
+        if self.cams:
+            yaw, pitch, fov = self.cams[0].yaw, self.cams[0].pitch, self.cams[0].fov
+        cam = R.fit_camera(p, yaw, pitch, fov, margin=1.18)
         # a character is tall and thin: frame the height, not the diagonal
         h = float(p[:, 2].max() - p[:, 2].min())
-        cam.dist = max(h, 20.0) * 1.35 / math.tan(math.radians(self.cam.fov) * 0.5) * 0.5 * (1.1 if len(self.scenes) == 1 else 1.0)
-        self.cam = cam
-        self._home = R.Camera(cam.yaw, cam.pitch, cam.dist, cam.target, cam.fov)
+        cam.dist = max(h, 20.0) * 1.35 / math.tan(math.radians(fov) * 0.5) * 0.5 * (1.1 if len(self.scenes) == 1 else 1.0)
+        self.cams = [R.Camera(cam.yaw, cam.pitch, cam.dist, cam.target, cam.fov) for _ in self.scenes]
+        self._home = [R.Camera(c.yaw, c.pitch, c.dist, c.target, c.fov) for c in self.cams]
 
-    def reset_view(self):
-        if self._home is not None:
-            h = self._home
-            self.cam = R.Camera(h.yaw, h.pitch, h.dist, h.target, h.fov)
-            self.redraw()
+    def _pane_at(self, x) -> int:
+        n = max(1, len(self.scenes))
+        return max(0, min(n - 1, int(x * n / max(1, self._size[0]))))
+
+    def _targets(self, pane):
+        return list(range(len(self.cams))) if self.link else [pane]
+
+    def reset_view(self, e=None):
+        if not self._home:
+            return
+        for k in (self._targets(self._pane_at(e.x)) if e is not None else range(len(self.cams))):
+            h = self._home[k]
+            self.cams[k] = R.Camera(h.yaw, h.pitch, h.dist, h.target, h.fov)
+        self.redraw()
 
     # ---- mouse --------------------------------------------------------------------------------------------------
     def _press(self, e, kind):
+        self._pane = self._pane_at(e.x)
         self._drag = (kind, e.x, e.y)
         self._fast = True
 
@@ -110,14 +126,18 @@ class Viewer(tk.Frame):
         kind, x0, y0 = self._drag
         dx, dy = e.x - x0, e.y - y0
         self._drag = (kind, e.x, e.y)
-        if kind == "orbit":
-            self.cam.yaw -= dx * 0.5
-            self.cam.pitch = max(-85.0, min(85.0, self.cam.pitch + dy * 0.4))
-        else:
-            eye, f, r, u = self.cam.basis()
-            k = self.cam.dist * math.tan(math.radians(self.cam.fov) * 0.5) * 2.0 / max(1, self._size[1])
-            t = np.array(self.cam.target) - r * dx * k + u * dy * k
-            self.cam.target = tuple(float(v) for v in t)
+        for i in self._targets(self._pane):
+            if i >= len(self.cams):
+                continue
+            cam = self.cams[i]
+            if kind == "orbit":
+                cam.yaw -= dx * 0.5
+                cam.pitch = max(-85.0, min(85.0, cam.pitch + dy * 0.4))
+            else:
+                eye, f, r, u = cam.basis()
+                k = cam.dist * math.tan(math.radians(cam.fov) * 0.5) * 2.0 / max(1, self._size[1])
+                t = np.array(cam.target) - r * dx * k + u * dy * k
+                cam.target = tuple(float(v) for v in t)
         self.redraw()
 
     def _release(self, e):
@@ -126,10 +146,13 @@ class Viewer(tk.Frame):
         self.redraw()
 
     def _wheel(self, e):
-        self._zoom(0.9 if e.delta > 0 else 1.1)
+        self._zoom(0.9 if e.delta > 0 else 1.1, e)
 
-    def _zoom(self, k):
-        self.cam.dist = max(10.0, min(900.0, self.cam.dist * k))
+    def _zoom(self, k, e=None):
+        pane = self._pane_at(e.x) if e is not None else 0
+        for i in self._targets(pane):
+            if i < len(self.cams):
+                self.cams[i].dist = max(10.0, min(900.0, self.cams[i].dist * k))
         self._fast = True
         self.redraw()
         if self._after:
@@ -153,8 +176,8 @@ class Viewer(tk.Frame):
                 self._todo = None
             self.canvas.delete("all")
             return
-        cam = R.Camera(self.cam.yaw, self.cam.pitch, self.cam.dist, self.cam.target, self.cam.fov)
-        job = (list(self.scenes), cam, w, h, 0.5 if self._fast else 1.0)
+        cams = [R.Camera(c.yaw, c.pitch, c.dist, c.target, c.fov) for c in self.cams]
+        job = (list(self.scenes), cams, w, h, 0.5 if self._fast else 1.0)
         with self._todo_lock:
             self._todo = job
         self._wake.set()
@@ -177,12 +200,12 @@ class Viewer(tk.Frame):
             except Exception:  # noqa: BLE001  a bad frame is skipped, the next one is tried
                 pass
 
-    def _draw(self, scenes, cam, w, h, scale):
+    def _draw(self, scenes, cams, w, h, scale):
         n = len(scenes)
         tw = max(40, w // n)
         rw, rh = max(20, int(tw * scale)), max(20, int(h * scale))
         tiles = []
-        for sc in scenes:
+        for sc, cam in zip(scenes, cams):
             img = R.render(sc.layers, cam, rw, rh, sc.textures, sc.mode, sc.wire)
             if sc.lines:
                 img = R.draw_lines(img, cam, sc.lines, sc.line_color)

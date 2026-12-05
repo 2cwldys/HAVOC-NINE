@@ -137,9 +137,12 @@ class Mdl:
         self.bones = self._bones()
         self.hitboxes = self._hitboxes()
         self.sequences = self._sequences()
+        self.controllers = self._controllers()
+        self.attachments = self._attachments()
         self.textures = self._textures()
         self.skin = self._skin()
         self._anim_cache: dict = {}
+        self._raw_cache: dict = {}
         self._rest = None
 
     @classmethod
@@ -180,10 +183,41 @@ class Mdl:
             flags, activity, actweight, numevents, eventindex, numframes = struct.unpack_from("<6i", d, o + 36)
             numblends, animindex = struct.unpack_from("<2i", d, o + 120)
             seqgroup = struct.unpack_from("<i", d, o + 156)[0]
-            out.append({"label": cstr(d[o:o + 32]), "fps": fps, "flags": flags, "activity": activity,
+            numpivots = struct.unpack_from("<i", d, o + 60)[0]
+            motiontype, motionbone = struct.unpack_from("<2i", d, o + 68)
+            events = []
+            for k in range(numevents):
+                eo = eventindex + 76 * k
+                fr, ev, ty = struct.unpack_from("<3i", d, eo)
+                events.append({"frame": fr, "event": ev, "type": ty, "options": cstr(d[eo + 12:eo + 76])})
+            out.append({"label": cstr(d[o:o + 32]), "fps": fps, "flags": flags, "activity": activity, "actweight": actweight,
                         "numframes": numframes, "numblends": max(1, numblends), "animindex": animindex,
                         "seqgroup": seqgroup, "bbmin": np.array(struct.unpack_from("<3f", d, o + 96)),
-                        "bbmax": np.array(struct.unpack_from("<3f", d, o + 108))})
+                        "bbmax": np.array(struct.unpack_from("<3f", d, o + 108)),
+                        "motiontype": motiontype, "motionbone": motionbone, "numpivots": numpivots,
+                        "linearmovement": np.array(struct.unpack_from("<3f", d, o + 76)),
+                        "blendtype": struct.unpack_from("<2i", d, o + 128), "blendstart": struct.unpack_from("<2f", d, o + 136),
+                        "blendend": struct.unpack_from("<2f", d, o + 144),
+                        "entrynode": struct.unpack_from("<i", d, o + 160)[0], "exitnode": struct.unpack_from("<i", d, o + 164)[0],
+                        "nodeflags": struct.unpack_from("<i", d, o + 168)[0], "events": events})
+        return out
+
+    def _controllers(self):
+        d, h = self.data, self.h
+        out = []
+        for i in range(h["numbonecontrollers"]):
+            o = h["bonecontrollerindex"] + 24 * i
+            bone, ty, start, end, rest, index = struct.unpack_from("<2i2f2i", d, o)
+            out.append({"bone": bone, "type": ty, "start": start, "end": end, "rest": rest, "index": index})
+        return out
+
+    def _attachments(self):
+        d, h = self.data, self.h
+        out = []
+        for i in range(h["numattachments"]):
+            o = h["attachmentindex"] + 88 * i
+            ty, bone = struct.unpack_from("<2i", d, o + 32)
+            out.append({"name": cstr(d[o:o + 32]), "type": ty, "bone": bone, "org": np.array(struct.unpack_from("<3f", d, o + 40))})
         return out
 
     def _textures(self):
@@ -277,6 +311,7 @@ class Mdl:
         nf, nb, nbl = s["numframes"], self.nbones, s["numblends"]
         pos = np.zeros((nbl, nf, nb, 3))
         quat = np.zeros((nbl, nf, nb, 4))
+        rawall = np.zeros((nbl, nf, nb, 6))
         for bl in range(nbl):
             for i, b in enumerate(self.bones):
                 anim_off = s["animindex"] + (bl * nb + i) * 12
@@ -285,10 +320,17 @@ class Mdl:
                     raw = self._channel(anim_off, j, nf)
                     if raw is not None:
                         v[:, j] += raw * b.scale[j]
+                rawall[bl, :, i] = v
                 pos[bl, :, i] = v[:, :3]
                 quat[bl, :, i] = euler_to_quat(v[:, 3:])
         self._anim_cache[seq] = (pos, quat)
+        self._raw_cache[seq] = rawall
         return pos, quat
+
+    def raw_animation(self, seq: int):
+        """(blends, frames, nb, 6): x y z and the rotation as euler angles in radians, as the file keeps them."""
+        self.animation(seq)
+        return self._raw_cache[seq]
 
     def pose(self, seq: int, frame: float = 0.0, blend: float = 0.0) -> np.ndarray:
         """World matrices (nb, 3, 4) of one sequence at a (fractional) frame and a blend in 0..1."""

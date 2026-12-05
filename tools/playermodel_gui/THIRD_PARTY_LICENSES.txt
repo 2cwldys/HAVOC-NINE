@@ -1,0 +1,60 @@
+H9 PLAYERMODEL MAKER -- THIRD PARTY LICENSES
+============================================
+
+Everything that ships inside the built program, what it is, and the terms it comes under. The full license texts are in the
+licenses folder beside the program (licenses\VERSIONS.txt is written at build time and lists the exact versions and the license
+each one declares). `H9PlayermodelMaker.exe --licenses` prints this file.
+
+
+1. Code that runs the program
+-----------------------------
+Python and tkinter     Python Software Foundation License Version 2. Free to use and redistribute, including inside a built
+                       program, if the license text and copyright notice come with it.        licenses\Python-PSF-LICENSE.txt
+numpy                  BSD 3-Clause (the build carries the license file numpy ships, which also lists the few bundled
+                       components under 0BSD, MIT, Zlib and CC0).                              licenses\numpy-LICENSE.txt
+Pillow                 MIT-CMU (also known as the HPND license): free use, copying and redistribution with the notice.
+                                                                                               licenses\Pillow-LICENSE.txt
+PyInstaller            GPL 2 or later WITH A SPECIAL EXCEPTION: programs built with PyInstaller may be distributed under any
+                       license, including this one, because the exception covers its bootloader. PyInstaller itself is not
+                       distributed in the built folder; only its bootloader is, under that exception.
+                                                                                               licenses\PyInstaller-COPYING.txt
+
+
+2. studiomdl (path B)
+---------------------
+bin\studiomdl.exe is the Half-Life 1 SDK's studiomdl, compiled from the unmodified source in reTS\utils\studiomdl by
+build\build-studiomdl.cmd. Valve's license for the SDK says:
+
+  * you may copy, modify and distribute the SDK and your changes, in source and object form, but ONLY FOR FREE;
+  * any distribution must include the LICENSE file (licenses\Valve-HL1-SDK-LICENSE.txt) and the copyright notice
+    "Half Life 1 SDK Copyright(c) Valve Corp." with the disclaimer of warranties and limitation of liability it contains.
+
+So this program, with studiomdl inside, must be given away free. It may not be sold. bin\studiomdl.exe.patch records how the
+program was built and that it is not modified.
+
+
+3. The donor model
+------------------
+model\gordon.mdl is "Action Gordon" by Morfeo (specialists@halflifeitalia.com), skin by Morfeo, coat by John_Matrix, part of the
+skin by Omega. Its readme (model\gordon.txt, licenses\Morfeo-Action-Gordon-readme.txt) says:
+
+  "Don't reproduce or modify the model without permission, don't use it in a total conversion/mod without permission, and don't
+   use it for anything other than playing Half Life and having fun."
+
+The program builds a new playermodel on that model's skeleton, hitboxes and animations (the new model carries the donor's
+animation data unchanged), and it contains a copy of the donor itself. THAT IS NOT COVERED BY THE TERMS ABOVE UNLESS MORFEO HAS
+AGREED. Until he has, this build is for the project's own use and must not be published. The donor picker lets anyone use their
+own donor .mdl; removing model\gordon.mdl leaves a program that works with one.
+
+Every model the program saves carries credits.txt, which says the donor's author asked for permission before sharing.
+
+
+4. Pictures
+-----------
+h9.ico, h9bg.jpg, h9bg_dark.jpg and the window styling are this project's own (the same art the other H9 tools use).
+
+
+5. What you put in
+------------------
+A Meshy model (or any GLB, GLTF or OBJ) is read and turned into a new model. Its terms are the terms of wherever you got it:
+for Meshy output that depends on the plan the model was made on. The program does not check and does not grant anything.

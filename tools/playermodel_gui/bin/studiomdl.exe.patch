@@ -1,0 +1,8 @@
+studiomdl.exe -- not modified
+
+Built from reTS/utils/studiomdl (the Valve Half-Life 1 SDK studiomdl, unmodified) together with reTS/utils/common
+(cmdlib, mathlib, scriplib, lbmlib), by build/build-studiomdl.cmd:
+  Microsoft Visual C++ x86, /O2 /std:c++17 /MT (static runtime), console program.
+
+The only reason for the build is that Valve ships no current binary. Source and license: reTS/LICENSE (Half Life 1 SDK LICENSE),
+which also travels with every build in licenses/Valve-HL1-SDK-LICENSE.txt.
