@@ -121,7 +121,7 @@ class App:
     def _build(self):
         r = self.root
         self.banner = Banner(r, asset("h9bg.jpg"), TITLE)
-        self.banner.set_sub("pictures of a character in, the texture for his model out")
+        self.banner.set_sub("pictures of a character in, its texture sheet out (or the texture of a model)")
         self.banner.pack(fill="x")
         body = ttk.Frame(r)
         body.pack(fill="both", expand=True, padx=10, pady=(4, 8))
@@ -132,6 +132,7 @@ class App:
         right.pack(side="left", fill="both", expand=True)
         self.nb = ttk.Notebook(left)
         self.nb.pack(fill="both", expand=True)
+        self._tab_sheet()
         self._tab_model()
         self._tab_pictures()
         self._tab_fit()
@@ -153,8 +154,8 @@ class App:
         ttk.Label(left, textvariable=self.status, style="Muted.TLabel", wraplength=390).pack(fill="x", pady=(4, 0))
         bar = ttk.Frame(right)
         bar.pack(fill="x", pady=(0, 4))
-        for key, text in (("model", "Model 3D"), ("picture", "Picture and matte"), ("fit", "Fit"), ("compare", "Result | picture"),
-                          ("texture", "Flat texture")):
+        for key, text in (("sheet", "Sheet"), ("model", "Model 3D"), ("picture", "Picture and matte"), ("fit", "Fit"),
+                          ("compare", "Result | picture"), ("texture", "Flat texture")):
             ttk.Radiobutton(bar, text=text, value=key, variable=self.view, command=self.refresh).pack(side="left", padx=4)
         ttk.Button(bar, text="Reset view", command=self.reset_views).pack(side="right")
         self.stage = ttk.Frame(right)
@@ -182,6 +183,80 @@ class App:
 
     def _note(self, parent, text):
         ttk.Label(parent, text=text, style="Muted.TLabel", wraplength=370).pack(anchor="w", pady=4)
+
+    def _tab_sheet(self):
+        t = self._page("SHEET")
+        self.sheet_pics = []
+        self.sheet_img = None
+        self.v_sh_out = tk.StringVar(value=str(Path.home() / "H9 bmp sheets"))
+        self.v_sh_name = tk.StringVar(value="")
+        self.v_sh_size = tk.StringVar(value="512")
+        self.v_sh_views = tk.StringVar(value="")
+        self.v_sh_masked = tk.BooleanVar(value=False)
+        self.v_sh_dither = tk.BooleanVar(value=False)
+        self._section(t, "PICTURES OF THE CHARACTER")
+        self._note(t, "Pictures from an image generator: one picture with the character from several sides, or several pictures. "
+                      "Any pose or style; a flat background colour is taken away, specks and the background's halo with it.")
+        self.lst_sheet = tk.Listbox(t, height=5, bg=theme.SURFACE, fg=theme.TEXT, highlightthickness=1, highlightbackground=theme.LINE,
+                                    selectbackground=theme.ACCENT, bd=0)
+        self.lst_sheet.pack(fill="x")
+        f = ttk.Frame(t)
+        f.pack(fill="x", pady=4)
+        ttk.Button(f, text="Add pictures ...", command=self.sheet_add).pack(side="left")
+        ttk.Button(f, text="Clear", command=self.sheet_clear).pack(side="left", padx=6)
+        self._section(t, "THE SHEET")
+        f = ttk.Frame(t)
+        f.pack(fill="x", pady=2)
+        ttk.Label(f, text="Size", width=9).pack(side="left")
+        ttk.Combobox(f, textvariable=self.v_sh_size, values=["128", "256", "512", "1024"], state="readonly", width=6).pack(side="left")
+        ttk.Checkbutton(f, text="transparent around", variable=self.v_sh_masked).pack(side="left", padx=8)
+        ttk.Checkbutton(f, text="dither", variable=self.v_sh_dither).pack(side="left")
+        self._row(t, "Views", self.v_sh_views)
+        self._note(t, "Left empty, each figure's side is guessed (front, left, back, right). To say it yourself, list them left to "
+                      "right over all pictures: front,left,back.")
+        self._row(t, "Name", self.v_sh_name)
+        self._row(t, "Folder", self.v_sh_out, browse=lambda: self._pick_dir(self.v_sh_out))
+        ttk.Button(t, text="MAKE THE SHEET", style="Accent.TButton", command=self.sheet_make).pack(fill="x", pady=6)
+        self.lbl_sheet = ttk.Label(t, text="", style="Muted.TLabel", wraplength=370, justify="left")
+        self.lbl_sheet.pack(anchor="w")
+        self._note(t, "Written: NAME_sheet.bmp (8 bit, 256 colours, for a model), NAME_sheet.png and NAME_sheet.json (where each view "
+                      "sits). To paint a model with the views instead, use the MODEL tab, or the command line: "
+                      "make --model X.mdl --sheet NAME_sheet.json.")
+
+    def _pick_dir(self, var):
+        d = filedialog.askdirectory(initialdir=var.get() or str(Path.home()))
+        if d:
+            var.set(d)
+
+    def sheet_add(self):
+        ps = filedialog.askopenfilenames(title="Pictures of the character",
+                                         filetypes=[("Pictures", "*.png *.jpg *.jpeg *.webp *.bmp *.tga"), ("All files", "*.*")])
+        for p in ps:
+            self.sheet_pics.append(p)
+            self.lst_sheet.insert("end", os.path.basename(p))
+        if ps and not self.v_sh_name.get():
+            self.v_sh_name.set(os.path.splitext(os.path.basename(ps[0]))[0])
+
+    def sheet_clear(self):
+        self.sheet_pics = []
+        self.lst_sheet.delete(0, "end")
+
+    def sheet_make(self):
+        if not self.sheet_pics:
+            messagebox.showinfo("Sheet", "Add the pictures first.")
+            return
+        views = [v.strip() for v in self.v_sh_views.get().split(",") if v.strip()] or None
+
+        def done(r):
+            self.sheet_img = np.asarray(Image.open(r["files"]["png"]).convert("RGBA"))
+            lay = r["layout"]
+            self.lbl_sheet.config(text="Views: %s\n%s" % (", ".join(r["labels"]), r["files"]["bmp"]))
+            self.status.set("Sheet made: %d views, %dx%d." % (len(lay["views"]), lay["size"][0], lay["size"][1]))
+            self.view.set("sheet")
+            self.refresh()
+
+        self.run_proc("sheet", (list(self.sheet_pics), self.v_sh_out.get(), self.v_sh_name.get() or "character", int(self.v_sh_size.get()),
+                                views, bool(self.v_sh_masked.get()), bool(self.v_sh_dither.get())), done, "Making the sheet ...")
 
     def _tab_model(self):
         t = self._page("1 MODEL")
@@ -794,7 +869,7 @@ class App:
     # ---- what the right side shows ------------------------------------------------------------------------------------------------
     def _tab_changed(self, e=None):
         i = self.nb.index(self.nb.select())
-        want = ["model", "picture", "fit", "compare", "compare"][i]
+        want = ["sheet", "model", "picture", "fit", "compare", "compare"][i]
         if want == "compare" and self.result is None:
             want = "model"
         self.view.set(want)
@@ -836,6 +911,18 @@ class App:
 
     def refresh(self, frame=False):
         mode = self.view.get()
+        if mode == "sheet":
+            self._layout([self.pa])
+            if self.sheet_img is None:
+                self.pa.clear("Add pictures on the SHEET tab and make the sheet")
+                return
+            a = self.sheet_img[:, :, 3:4].astype(np.float32) / 255.0
+            yy, xx = np.indices(a.shape[:2])
+            chk = np.where(((yy // 16 + xx // 16) % 2) == 0, 60.0, 90.0)[:, :, None]
+            img = self.sheet_img[:, :, :3] * a + chk * (1 - a)
+            self.pa.points = []
+            self.pa.set_image(np.clip(img, 0, 255).astype(np.uint8), 1.0, label="SHEET", sublabel="checks: transparent around the views")
+            return
         self.pa.brush = float(self.v_brush_r.get()) if (mode == "picture" and self.v_brush.get() != "off") else 0.0
         if mode == "model":
             self._layout([self.viewer])

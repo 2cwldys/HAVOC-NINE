@@ -94,6 +94,12 @@ def main() -> int:
     if argv and argv[0] == "make":
         from core import cli
         return cli.main(argv[1:])
+    if argv and argv[0] == "sheet":
+        from core import cli
+        return cli.sheet_main(argv[1:])
+    if argv and argv[0] == "mcp":
+        from core import mcp
+        return mcp.main(argv[1:])
     import argparse
     ap = argparse.ArgumentParser(description="H9 BMP Generator", epilog="h9bmpgen.py make --help: the command line job")
     ap.add_argument("--check", action="store_true", help="report what is present and exit")

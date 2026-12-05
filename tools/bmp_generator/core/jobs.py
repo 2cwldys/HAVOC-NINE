@@ -15,6 +15,12 @@ from core import generate as G  # noqa: E402
 from core import matte as MT  # noqa: E402
 
 
+def sheet(paths, out, name, size, views, masked, dither, log=print):
+    """Pictures of a character to its texture sheet (core/sheet.py); returns {files, layout, labels}."""
+    from core import sheet as SH
+    return SH.run(paths, out, name, size, views, masked, dither, True, log)
+
+
 def load_model(path, pose, facing, size, picture, log=print):
     from core import model as MD
     sub = MD.load(path, pose=pose, facing=facing, size=size, picture=picture or None, log=log)

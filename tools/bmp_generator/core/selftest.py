@@ -111,6 +111,24 @@ def run(say=print, window: bool = True, work: str | None = None, keep: bool = Fa
                    "%s fit: scale %.3f (true %.3f), roll %.2f (true %.2f), worst point %.2f px from where it belongs"
                    % (side, f.s, s, f.theta, th, err))
         _compare(sub, r["result"], known, say, result, "mdl")
+
+        # the sheet: the two pictures side by side in one JPEG (a turnaround as an image generator lays it out), made into a
+        # texture sheet, then the model painted from the sheet's views
+        from core import sheet as SH
+        both = np.concatenate([np.asarray(Image.open(pics[0][0]).convert("RGB")), np.asarray(Image.open(pics[1][0]).convert("RGB"))], axis=1)
+        turn = os.path.join(tmp, "turnaround.jpg")
+        Image.fromarray(both).save(turn, quality=88)
+        sh = SH.run([turn], os.path.join(tmp, "sheet"), "turn", 512, None, False, False, True, quiet)
+        labels = sh["labels"]
+        bm = Image.open(sh["files"]["bmp"])
+        result(len(labels) == 2 and bm.mode == "P" and bm.size[0] == 512 and bm.size[1] % 8 == 0 and os.path.isfile(sh["files"]["json"]),
+               "sheet: %d figures found on one JPEG (%s), an 8 bit %dx%d .bmp and its layout" % (len(labels), ", ".join(labels), *bm.size))
+        turn_png = os.path.join(tmp, "turnaround.png")
+        Image.fromarray(both).save(turn_png)
+        sh2 = SH.run([turn_png], os.path.join(tmp, "sheet_named"), "turn", 512, ["front", "back"], False, False, False, quiet)
+        sp = [((lab, rgb, al), ang) for ang, rgb, al, lab in SH.pictures_from_sheet(sh2["files"]["json"])]
+        r3 = cli.make(mdl, sp, None, even_light=False, log=quiet)
+        _compare(sub, r3["result"], known, say, result, "from the sheet")
         names = sorted(os.path.basename(p) for p in r["written"])
         result({"test_tex0.bmp", "test_tex1.bmp", "test_tex0.png", "test_bmpgen.mdl"} <= set(names), "wrote " + ", ".join(names[:6]) + " ...")
         im = Image.open(os.path.join(out, "test_tex0.bmp"))

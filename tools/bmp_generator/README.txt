@@ -1,9 +1,14 @@
 H9 BMP GENERATOR
 ================
 
-Give it a model and one or more pictures of that character (a screenshot, a render, concept art, a photo), and it makes the texture
-that model needs to look like the pictures: an 8 bit, 256 colour .bmp laid out on the model's own UVs, the GoldSrc way. Use it on a
-GoldSrc .mdl, or make the picture for a Meshy mesh and feed the .png to the playermodel maker's Picture box.
+Its main job: give it the pictures an image generator made of a character (any pose or art style, usually on one flat background
+colour, often the same character from several sides in one picture), and it cuts the character off the background (specks and the
+background's halo too) and makes the character's texture sheet: an 8 bit, 256 colour .bmp a GoldSrc model can wear, a full colour
+.png, and a .json saying where each view (front, side, back) sits.
+
+It can also paint a model with the pictures: give it a model (a GoldSrc .mdl, or a mesh) and the pictures or a sheet, and it makes
+the texture that model needs to look like them, laid out on the model's own UVs. And an AI can drive both through its MCP server,
+with the H9 Playermodel Maker's own MCP server beside it: the mesh made there, the textures from the pictures here.
 
 It works offline and needs no AI service: numpy and Pillow do everything. A local matting model can help with photos (MATTING below),
 but it is optional and never downloaded.
@@ -19,13 +24,39 @@ RUNNING IT
     py -3 h9bmpgen.py --selftest    render a model with a known texture from the front and the back, make that texture again from
                                     the pictures, compare, exit (0 = passed). --no-window skips opening the window, --work DIR
                                     and --keep keep its pictures and results, --model X.mdl also tests a real model.
-    py -3 h9bmpgen.py make ...      the whole job without the window. CLI.txt is the manual.
+    py -3 h9bmpgen.py sheet ...     the main job: pictures of a character to its texture sheet. CLI.txt is the manual.
+    py -3 h9bmpgen.py make ...      a model painted with pictures or with a sheet's views.
+    py -3 h9bmpgen.py mcp           the MCP server (stdio) for an AI: sheet, project, look, guide.
 
 The built folder needs no Python: H9BmpGenerator.exe is the window, h9bmpgen.exe the same program for the console.
 
 
-HOW IT WORKS
-------------
+THE SHEET (the main job)
+------------------------
+1  BACKGROUND  The backdrop is read from the picture's edge (a few flat colours and a smooth gradient). Every region of that colour
+               touching the edge is background, and so is a large gap of it between an arm and the body.
+2  FIGURES     What is left is split into figures: pieces standing apart. A small piece next to a figure (a strand of hair, a
+               weapon) joins it; specks too small to be anything, and figures far smaller than the others (a stray prop), go.
+3  EDGES       The outline is soft, and the backdrop's colour is taken back out of the edge pixels, so no halo of it stays.
+4  SIDES       Each figure's side is guessed: a figure much narrower than the widest is a profile (left when the head sits
+               to the picture's left of the shoulders); the heads with the most detail (a face) look at the viewer, the others
+               away; in each group the widest is straight on (front, back) and a narrower one a three quarter view (front-left,
+               front-right, back-left, back-right), turned the way the sheet's profile is. The figures are read row by row, left
+               to right. It is a guess: say the sides yourself with --views front,front-right,right,back,back-right (in that
+               reading order) when it is wrong.
+5  SHEET       The views are scaled to one height, stand on one line, in the order of their angle (front, front-left, left,
+               back-left, back, back-right, right, front-right), in one row or more: SIZE wide (64 to 1024; 512 is the most a
+               GoldSrc model takes) and as tall as the rows, a multiple of 8. The empty part is filled with the nearest figure
+               colours, so a smaller mip level never pulls in a hard edge; --masked keeps it transparent instead (palette index
+               255, a { texture).
+6  SAVE        NAME_sheet.bmp, NAME_sheet.png (with transparency), NAME_sheet.json and NAME_check\figure_<n>_<side>.png.
+
+PAINTING A MODEL (with pictures or a sheet)
+-------------------------------------------
+The steps below. A sheet's views are pictures of known sides: make --model X.mdl --sheet NAME_sheet.json. A picture from an image
+generator stands in its own pose, so the model is posed to meet it first: the rest pose and the first frame of the standing animations
+are each fitted to the first picture's outline and the closest is used (--pose match, the default).
+
 1  MATTE     Which pixels are the character. The picture's own alpha when it has one; else the local model (MATTING); else the
              built in method: the backdrop colours are read from the picture's edge (plus a smooth gradient), everything close to
              them and joined to the edge is background, the largest remaining region is the character, its small holes are filled

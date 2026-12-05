@@ -16,7 +16,37 @@ Exit codes:  0 it worked (for --selftest: every check passed)
              2 the command line was wrong (nothing was done)
 
 
-MAKE
+SHEET (the main job)
+-----
+    h9bmpgen sheet turnaround.png --out D:\textures
+    h9bmpgen sheet front.png side.png back.png --out D:\textures --name hero --views front,left,back --size 512
+
+  PICTURE ...         one picture with the character from several sides, or several pictures (png, jpg, webp, bmp, tga).
+  --out DIR           where the files go (made when missing).
+  --name NAME         the start of the file names (default: the first picture's name).
+  --size N            the sheet's width: 64, 128, 256, 512 (default) or 1024 (a GoldSrc model takes 512 at most); its height
+                      is what the rows need, a multiple of 8.
+  --views LIST        each figure's side in reading order (rows top to bottom, left to right) over all the pictures: front,
+                      front-left, left, back-left, back, back-right, right, front-right (default: guessed).
+  --masked            keep the empty part transparent: palette index 255, the file named {NAME_sheet.bmp.
+  --dither            dither the 256 colour picture.
+  --no-check-pictures do not write the NAME_check folder.
+
+Written to DIR: NAME_sheet.bmp (8 bit, 256 colours), NAME_sheet.png (full colour, transparent around the views), NAME_sheet.json
+({"size": [w, h], "views": [{"label", "box": [x, y, w, h], "angle", "source", "source_box", "scale"}]}), NAME_check\figure_<n>_<side>.png.
+
+
+MCP (an AI drives it)
+---
+    h9bmpgen mcp [--work DIR]        stdio; files go to DIR (default "H9 bmp sheets" in the home folder)
+
+  sheet     pictures -> the sheet (answers with the picture and where each view sits)
+  project   a model + a sheet's .json (or pictures by side) -> the model's textures
+  look      a picture these tools wrote
+  guide     how they fit together, with the H9 Playermodel Maker's MCP server (h9pm) beside it
+
+
+MAKE (paint a model)
 ----
     h9bmpgen make --model gordon.mdl --front front.png --back back.png --out D:\textures
     h9bmpgen make --model hero.glb --front a.jpg --left side.jpg --angle 135=b.jpg --out D:\textures --size 512 --fill mirror
@@ -28,6 +58,7 @@ MAKE
   --right PIC         his right side.
   --angle DEG=PIC     any other side: degrees around him, 0 front, 90 his left, 180 back, 270 his right (45=pic.png is a
                       front-left three quarter view).
+  --sheet JSON        the views of a sheet made by `sheet`, each at its side. Repeatable, and mixes with the pictures above.
   --out DIR           where the files go (made when missing).
   --name NAME         the start of the file names (default: the model's file name).
   --size N            a mesh's texture size, 16 to 1024 (default 512). An .mdl keeps the sizes of its own textures.
@@ -40,8 +71,9 @@ MAKE
   --no-even-light     keep the pictures' own light and shade (by default slow changes of light inside each colour region
                       are evened out, because the game lights the model itself).
   --no-bend           fit with scale, offset and roll only, without the smooth bend that lines the limbs up.
-  --pose P            an .mdl's pose: auto (default: the rest pose or the first sequence's frame 0, whichever stands
-                      straighter), rest, or seq:N:FRAME.
+  --pose P            an .mdl's pose: match (default: the rest pose or a standing animation's first frame, whichever outline
+                      is the most like the first picture's), auto (the rest pose or the first sequence's frame 0, whichever
+                      stands straighter), rest, or seq:N:FRAME.
   --facing F          the way the character faces in the file: auto (default), -y, +x, +y, -x.
   --no-mdl-copy       for an .mdl, do not write NAME_bmpgen.mdl.
   --no-check-pictures do not write the NAME_check folder.
