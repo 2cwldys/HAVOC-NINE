@@ -358,6 +358,10 @@ What the source build contains, beyond the release DLL
 
     mp.dll MD5 : b759beac71c2c160f40c7154bfb1cfd5
 
+24. The red laser MG42, the owner's test (2026-12-05, after item 23, which it changes): it fires unmounted too, a player's unmounted shot with 5 times the M60's spread and 2.5 times its view kick (MG42_UNMOUNTED_SPREAD, MG42_UNMOUNTED_KICK in ts_weapon_info.h; a bot's unmounted shot keeps the M60's own; mounted stays a tenth), so the dry click and its hint are gone; the gunbash (+alt2) works mounted too, folding the bipod first (CTSGun::AlternateAttack); mounting and folding play TS's draw gesture on the player model (CTSAnimation TSA_DRAW, in CTSGun::MG42Mount); the reload's five step sounds h9\mg42\drum_off, cover_open, cell_in, cover_shut and drum_on.wav are precached (TS_util.cpp); the third-person pose while mounted is the aim pose at cover and the lying pose prone, held for as long as it is mounted (ts_animation.cpp, the idle branch, by the MG42_IU3_MOUNTED bit); BuyAmmo filled no caliber past 15 (ts_buy.cpp), so a bought MG42 came without red cells: it goes to TS_NUM_CALIBERS. The slowdown of a player who carries it is the M60's: the same slot cost, 70. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : bea9aff3aa3e6aef3fb7160fd27daa84
+
 Building and deploying
 ----------------------
 

@@ -1265,5 +1265,10 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
 51. The red laser MG42, weapon 42 (2026-12-05). The client half of mp.dll item 23: the shared weapon table and the prediction of its mount (the server's verdict and the mounted stance carried from command to command, cl_dll\hl\hl_weapons.cpp), the 45-degree turn limit (input.cpp CL_CreateMove), the plasma in two styles, the laser rifle's green and the MG42's red (ts_bullets.cpp: the tint, the lights and the sprites mg42_trail/bolt/hit/muzzle by the round's caliber, 16), the fire sound, the bipod's sound to other players (EV_TSReload phases 20 and 21), the buy menu (Special Purpose, the sprite weapons\mg42.spr, caliber 16), the weapon bar (column 4, row 14), the spectator's lookup of p_mg42_mounted and h9\v_mg42.mdl in the stock table of cl_h9_ownweapons. The Linux client.so is not rebuilt in this change.
 
-    client.dll MD5 : 9b31440fb9a42a584eec14defd49822a
+    client.dll MD5 : d533a07c115c00f6d45dc04df2b6b03c
+
+
+52. The red laser MG42, the owner's test (2026-12-05, after item 51): the prediction's half of mp.dll item 24 (the unmounted shot's spread and kick, the gunbash folding the bipod); the shooter in third person hears the bipod fold and unfold (EV_TSReload's bipod phases, as other players do: his view model's sequence event plays only in first person); h9\v_mg42.mdl's size and FNV-1a 64 in the cl_h9_ownweapons table follow the model with its own reload; the buy menu queued no ammo of caliber 16 (its ammo loops and arrays stopped at 15: now TS_NUM_CALIBERS, m_ammoRounds/m_ammoUnits 17). The Linux client.so is not rebuilt in this change.
+
+    client.dll MD5 : 62bc080133cafeae1da39719f39ecec1
 
