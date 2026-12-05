@@ -184,6 +184,7 @@ Each feature has its own cvar. The plugin's own default is the stock off; the se
   arp_h9_marks_scale              0.25 / 0.25 the mark's size
   arp_h9_forcemodel               0 / 1       each faction wears a model of its list (section 8; needs team play)
   arp_h9_models_msr, _ins, _pro   lists       the models each faction may wear, split by ";"
+  arp_h9_pro_anymodel             0 / 0       1: a Proletarian wears any model he picks, custom ones too (the lists still hold the other two factions)
   arp_h9_team_inplay              0 / 1       a living player moved to another team by his job stays in play
   arp_h9_claimant_job             "" / "Chief of Protection"   the job the claimant of a Proletarian town holds (section 7)
   arp_h9_claimant_right           "" / "pqr"  the hiring letters he holds with it

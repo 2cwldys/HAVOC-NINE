@@ -18,14 +18,16 @@
 // (ARP_H9_TeamChanged) and once a second. TS writes no model on Apollo RP's teams (mp_teammodels_force 0), so nothing fights it. Bots are left to their own plugin:
 // tsrp_roambots reads the same switch and lists for its citizens.
 //
-// Its cvars: arp_h9_forcemodel 0 (stock Apollo RP: models are the players' own; arp.cfg ships 1), the three lists. All read live.
+// Its cvars: arp_h9_forcemodel 0 (stock Apollo RP: models are the players' own; arp.cfg ships 1), the three lists, and arp_h9_pro_anymodel 0 (1: a Proletarian
+// is left alone and wears any model he picks, custom ones too; the Proletarians' list is then only what the roaming citizens draw from). All read live.
 
 #define FMOD_TASK 73611
-#define FMOD_LIST 1024
-#define FMOD_MODELS 64
+#define FMOD_LIST 2048
+#define FMOD_MODELS 128
 #define FMOD_NAME 32
 
 new p_Force
+new p_ProAny
 new p_List[ARP_H9_TEAMS + 1]
 new p_TeamsOn
 
@@ -40,9 +42,10 @@ new g_Count[ARP_H9_TEAMS + 1]
 public plugin_init()
 {
 	p_Force = register_cvar("arp_h9_forcemodel","0")
-	p_List[ARP_H9_TEAM_MSR] = register_cvar("arp_h9_models_msr","repuheavy_pack;repuheavy_fem_pack;repuheavy_soot_blood;repuheavy_blooded;RepuHeavyGld;RepuHeavyGld_dust;RepuHeavyGld_soot;RepuHeavyGld_mud;RepuHeavyGld_blooded;RepuHeavyGld_stripped;RepuHeavyGld_sootbld;RepuHeavyGld_smashed;repughillie;repughillie_dust;repughillie_soot;repughillie_mud;repughillie_blooded;repughillie_stripped;repughillie_soot_blood;repughillie_smashed;HeavyTengu;RepuHeavyW;RepuHeavyW_dust;RepuHeavyW_soot;RepuHeavyW_mud;RepuHeavyW_blooded;RepuHeavyW_stripped;RepuHeavyW_soot_blood;RepuHeavyW_smashed;RepuHeavyM;RepuHeavyM_dust;RepuHeavyM_soot;RepuHeavyM_mud;RepuHeavyM_blooded;RepuHeavyM_stripped;RepuHeavyM_soot_blood;RepuHeavyM_smashed;RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_recon")
+	p_List[ARP_H9_TEAM_MSR] = register_cvar("arp_h9_models_msr","repuheavy_pack;repuheavy_fem_pack;repuheavy_soot_blood;repuheavy_blooded;RepuHeavyGld;RepuHeavyGld_dust;RepuHeavyGld_soot;RepuHeavyGld_mud;RepuHeavyGld_blooded;RepuHeavyGld_stripped;RepuHeavyGld_sootbld;RepuHeavyGld_smashed;repughillie;repughillie_dust;repughillie_soot;repughillie_mud;repughillie_blooded;repughillie_stripped;repughillie_soot_blood;repughillie_smashed;HeavyTengu;RepuHeavyW;RepuHeavyW_dust;RepuHeavyW_soot;RepuHeavyW_mud;RepuHeavyW_blooded;RepuHeavyW_stripped;RepuHeavyW_soot_blood;RepuHeavyW_smashed;RepuHeavyM;RepuHeavyM_dust;RepuHeavyM_soot;RepuHeavyM_mud;RepuHeavyM_blooded;RepuHeavyM_stripped;RepuHeavyM_soot_blood;RepuHeavyM_smashed;RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_recon;reputengu_dust;reputengu_soot;reputengu_mud;reputengu_blooded;reputengu_soot_blood;reputengu_smashed;reputengu_stripped;RepuTenguCH;RepuTenguG;RepuTenguMR;RepuTenguO;RepuTenguP;RepuTenguR;RepuTenguW;RepuTenguW2;RepuTenguY")
 	p_List[ARP_H9_TEAM_INSURRECTION] = register_cvar("arp_h9_models_ins","XCCPSoldier-wartorn;XCCPmutant;XCCPsgts_helmet_off;ins_proletarian;ins_prole_helm;XCCPsgts;XCCPsgg;ins_medic_belt;ins_medic_fem;XCCPRurik;XCCPRurik_battle-worn;XCCPRurik_scuffed;XCCPRurik_wrecked;ins_prole_fem;ins_prole_bfem;ins_medic;ins_medic_bfem;XCCPsgts_arctic;XCCPsgts_desert;XCCPsgts_mask_only;XCCPsgts_woodland;XCCPsgts_wrecked")
 	p_List[ARP_H9_TEAM_PROLETARIAN] = register_cvar("arp_h9_models_pro","proletarian;proletarian_healthy;proletarian_dirty;prole_fem;prole_bfem")
+	p_ProAny = register_cvar("arp_h9_pro_anymodel","0")
 
 	register_forward(FM_ClientUserInfoChanged,"fmod_UserInfo",1)
 	set_task(1.0,"fmod_Tick",FMOD_TASK,_,_,"b")
@@ -127,6 +130,8 @@ bool:fmod_on()
 	return p_TeamsOn && get_pcvar_num(p_TeamsOn) > 0
 }
 
+forward bool:fmod_in(team,const model[])
+
 // a faction's list, parsed again only when its cvar changed; returns how many models it holds
 fmod_list(team)
 {
@@ -158,6 +163,9 @@ fmod_list(team)
 			continue
 		}
 
+		if(fmod_in(team,piece))
+			continue
+
 		copy(g_Models[team][g_Count[team]++],FMOD_NAME - 1,piece)
 	}
 
@@ -188,7 +196,7 @@ fmod_apply(id)
 	new live[FMOD_NAME],team = pev(id,pev_team)
 	get_user_info(id,"model",live,FMOD_NAME - 1)
 
-	if(!fmod_on() || team < ARP_H9_TEAM_FIRST || team > ARP_H9_TEAMS || !fmod_list(team))
+	if(!fmod_on() || team < ARP_H9_TEAM_FIRST || team > ARP_H9_TEAMS || !fmod_list(team) || (team == ARP_H9_TEAM_PROLETARIAN && get_pcvar_num(p_ProAny)))
 	{
 		// no force: a model this plugin wrote goes back to his own
 		if(g_Forced[id][0])
