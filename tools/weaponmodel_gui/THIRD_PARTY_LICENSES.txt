@@ -1,0 +1,58 @@
+H9 WEAPON MODEL MAKER -- THIRD PARTY LICENSES
+=============================================
+
+Everything that ships inside the built program, what it is, and the terms it comes under. The full license texts are in the
+licenses folder beside the program (licenses\VERSIONS.txt is written at build time and lists the exact versions and the license
+each one declares). `H9WeaponModelMaker.exe --licenses` prints this file.
+
+
+1. Code that runs the program
+-----------------------------
+Python and tkinter     Python Software Foundation License Version 2. Free to use and redistribute, including inside a built
+                       program, if the license text and copyright notice come with it.        licenses\Python-PSF-LICENSE.txt
+numpy                  BSD 3-Clause (the build carries the license file numpy ships, which also lists the few bundled
+                       components under 0BSD, MIT, Zlib and CC0).                              licenses\numpy-LICENSE.txt
+Pillow                 MIT-CMU (also known as the HPND license): free use, copying and redistribution with the notice.
+                                                                                               licenses\Pillow-LICENSE.txt
+PyInstaller            GPL 2 or later WITH A SPECIAL EXCEPTION: programs built with PyInstaller may be distributed under any
+                       license, including this one, because the exception covers its bootloader. PyInstaller itself is not
+                       distributed in the built folder; only its bootloader is, under that exception.
+                                                                                               licenses\PyInstaller-COPYING.txt
+
+The file readers (glTF/GLB, OBJ, FBX, STL, PLY, COLLADA) and the model writer are this project's own code, written from the public
+format descriptions; no library and no Autodesk SDK is used.
+
+
+2. The donor weapon models
+--------------------------
+model\v_*.mdl, p_*.mdl and w_*.mdl for mk23, ak47 and katana are The Specialists 3.0's own weapon models, copied from the game.
+They belong to the Specialists team and the artists named in the game's credits. The program builds every new weapon on one of
+them (the new model carries the donor's bones, hitboxes, animations and events unchanged and, for a v_ model, its arms), and it
+contains a copy of the donors. THAT IS NOT COVERED BY ANY LICENSE GRANTED HERE. Until the Specialists team has agreed, this
+build is for the project's own use and must not be published. The window and h9wm accept any donor .mdl, and removing the stock
+files from model\ leaves a program that works with donors of your own.
+
+
+3. The player model that shows the p_ weapon
+--------------------------------------------
+model\players\gordon.mdl is "Action Gordon" by Morfeo (specialists@halflifeitalia.com), skin by Morfeo, coat by John_Matrix, part of
+the skin by Omega. Its readme (licenses\Morfeo-Action-Gordon-readme.txt) says:
+
+  "Don't reproduce or modify the model without permission, don't use it in a total conversion/mod without permission, and don't
+   use it for anything other than playing Half Life and having fun."
+
+The program only draws it, to show a p_ weapon in a player's hand; it is never changed and never written out. It is a copy
+inside the program all the same: not for publication until Morfeo has agreed. Pick another player model in the window, or remove
+model\players, to get a program that carries nothing of his.
+
+
+4. Pictures
+-----------
+h9.ico, h9bg.jpg, h9bg_dark.jpg and the window styling are this project's own (the same art the other H9 tools use).
+
+
+5. What you put in
+------------------
+A mesh and its picture, in any of the formats above, are read and turned into new models. Their terms are the terms of wherever
+you got them. The program does not check and does not grant anything. Every set of models it saves carries credits.txt: put the
+mesh author's name and license there, and keep them.

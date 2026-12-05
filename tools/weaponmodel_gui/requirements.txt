@@ -1,0 +1,8 @@
+# H9 Weapon Model Maker's dependencies. setup.cmd and setup.sh install these into a virtual environment
+# beside this file; nothing is installed into the system Python. tkinter comes with Python itself.
+#
+# That is all: the viewer is drawn by the program itself (numpy), there is no OpenGL, no scipy, no mesh library and no Blender.
+# The built program carries them, so a machine without Python needs nothing.
+
+numpy>=1.24
+Pillow>=10.0

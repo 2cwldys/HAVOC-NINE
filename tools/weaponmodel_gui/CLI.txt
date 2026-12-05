@@ -1,0 +1,96 @@
+H9WM -- THE COMMAND LINE
+========================
+
+The whole job without the window. h9wm.exe sits beside H9WeaponModelMaker.exe in the built folder; from source it is
+    py -3 h9wm.py <command> ...
+
+    h9wm make WEAPON [options]        build v_ p_ w_ from a mesh
+    h9wm info FILE                    describe a mesh file, or a donor .mdl (its weapon bone, length, muzzle, pictures)
+    h9wm check MDL --donor DONOR      check a built model against its donor
+    h9wm families                     list the donor families (bundled and the game's stock weapons)
+    h9wm selftest                     the program's own test (exit 0 = all passed)
+    h9wm licenses                     print the third party licenses
+    h9wm version
+
+Exit codes: 0 all good, 1 a check failed, 2 bad arguments or a file that cannot be read.
+
+
+MAKE
+----
+    h9wm make ppsh.fbx --name ppsh --family ak47 --out D:\models
+
+WEAPON is a .glb .gltf .obj .fbx .stl .ply or .dae, or a GoldSrc .mdl (a stock v_, p_ or w_ weapon: its triangles and pictures are taken
+in the first pose, the arms of a v_ model left out). Files named v_ppsh.mdl, p_ppsh.mdl, w_ppsh.mdl, their pictures, credits.txt and
+ppsh.h9wm.json (the placement) are written to D:\models\ppsh\.
+
+Donors (give --family, or the three paths, or both: a path wins):
+    --family NAME         a donor family (h9wm families): mk23, ak47, katana, m60, uzi_akimbo ...
+    --donor-dir DIR       look for the families in DIR (files v_<x>.mdl, p_<x>.mdl, w_<x>.mdl) instead of the bundled ones
+    --donor-v/-p/-w PATH  a donor .mdl for that model
+    --variants vpw        which to build (default all three); v only: --variants v
+
+Picture and size:
+    --texture FILE        use this picture instead of the one in the mesh file
+    --tris v=2400,p=1000,w=1200      triangle budgets (the program lowers them if the engine has no room)
+    --texsize v=512,p=256,w=256      picture sizes (64 128 256 512)
+    --dither              dither the 256 colour picture
+    --brightness 0.8      darken (below 1) or lighten the picture; 0.8 takes the wash out of bright steel
+
+Placement (the automatic fit first, then these on top). In the donor's world: X forward, Y left, Z up, in model units:
+    --flip-barrel         the weapon the other way round (muzzle at the other end)
+    --flip-up             upside down
+    --roll N              N quarter turns about the barrel
+    --rot X,Y,Z           extra turn in degrees about world X, Y and Z (through the weapon's middle)
+    --off X,Y,Z           extra move: 1,0,-0.5
+    --scale S             extra scale on top of the fit
+    --place WHO:KEY=VAL   for one model only: v:off=1,0,0   p:rot=0,0,5   all:scale=1.1
+                          keys: flip_barrel flip_up roll scale rot off muzzle   (repeat the option as often as needed)
+    --project FILE        start from the placements in a <name>.h9wm.json (from an earlier make or from the window);
+                          the options above are applied on top
+
+The p_ weapon is carried by a player's hand in the game, so it is placed against a player pose (the window does this with the
+built in Action Gordon). The command line does the same when given a player:
+    --player FILE         a player .mdl (the bones must carry the Specialists names); without it the p_ donor's own pose is used
+    --player-pose S[:F]   the player's sequence S (and frame F) to place against; default aim_onehanded for a short weapon, aim_twohanded for a long one, katana_idle / knife_idle for those donors
+The window records its player and pose in the .h9wm.json, so --project redoes the same p_ placement.
+
+Hands (the v_ arms; names come from h9wm info on the v_ donor, angles are degrees, then units):
+    --hand BONE:RX,RY,RZ[,X,Y,Z]              turn and move a bone in every animation:  --hand Bone16:25,0,0
+    --hand-anim ANIM:BONE:RX,RY,RZ[,X,Y,Z]    the same in one animation (its name, or #number):  --hand-anim reload:Bone17:0,20,0
+    --hand-key ANIM@FRAME:BONE:RX,RY,RZ[,X,Y,Z]   a keyframe on one frame, blended between keys:  --hand-key shootb1@0:Bone12:0,0,20
+The layers add up. The pose is written into the animation data of the v_ file and read back by the check. The window saves it in the
+.h9wm.json (options.hands) and --project redoes it.
+
+Pieces and events:
+    --assign v:3=36       put piece 3 of the v_ model on donor bone 36 (h9wm info on the donor lists the bones and which are weapon bones)
+    --event v:3.0=sound/h9/fire.wav   change the option text of event 0 of sequence 3 (sounds and effects the donor plays)
+
+Output:
+    --out DIR             where the <name> folder is made (default the current folder)
+    --install GAME        copy the models to GAME\ts\models\<subfolder> (GAME is the ts folder or the one that holds it)
+    --subfolder h9        the folder under models (default h9)
+
+Every build is read back from its bytes and checked; a line per model says OK, WARN or FAIL and prints each warning.
+
+
+AN AI CLIENT (MCP)
+------------------
+    h9wm mcp --work D:\models [--library D:\Games	s\models]... [--game D:\Games	s]
+
+A Model Context Protocol server on stdin and stdout, for an AI client (Claude Code, Claude Desktop and others): add it as a stdio server,
+for example  {"mcpServers": {"h9wm": {"command": "h9wm", "args": ["mcp", "--work", "D:\\models"]}}}
+--work     where `save` writes (made when missing). The server writes nowhere else.
+--library  a folder of v_, p_ and w_ models to use as donors (the game's ts\models); may be repeated. The built-in set is always there.
+--game     lets `save` install into the game (install=true). Without it the server never touches the game.
+Tools: guide, donors, donor_info, load, donor, place, hands, render, sheet, check, save. The pictures come back as images; there is no
+tool that runs code.
+
+
+EXAMPLES
+--------
+    h9wm make rifle.glb --name rifle --family ak47 --out D:\models --brightness 0.85
+    h9wm make sword.obj --name blade --family katana --variants vw --flip-up
+    h9wm make pistol.fbx --name pistol --family mk23 --place v:off=0,0,-0.5 --place p:rot=0,0,10 --install D:\Games\ts
+    h9wm make rifle.stl --donor-v D:\mine\v_ak47.mdl --donor-p D:\mine\p_ak47.mdl --name rifle --variants vp
+    h9wm info D:\models\ppsh\v_ppsh.mdl
+    h9wm check D:\models\ppsh\v_ppsh.mdl --donor model\v_ak47.mdl
