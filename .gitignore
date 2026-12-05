@@ -305,3 +305,6 @@ tools/du.exe.stackdump
 /tools/playermodel_gui/.venv/
 /tools/weaponmodel_gui/.venv/
 /tools/bmp_generator/.venv/
+
+# Side files that come with downloaded player models (one beside each file, named .<file>.dcm): not part of the model.
+**/models/player/**/.*.dcm
