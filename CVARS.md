@@ -254,6 +254,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_compete_ladder` | `auto` | auto: a ts_matchmode match on h9_ and tsm_ maps, deathmatch (kills only) on h9_dm_, h9_tdm_, h9_ctb_ and ctb_ maps, off on Wave Survival, roleplay and stock |
 | `h9_compete_notice` | `1` | the join lines: that the server is rated, and the player's rating to everyone when they show it |
 
+#### h9_fallbackmodel
+
+`src/h9_fallbackmodel.sma`. Config: `h9_fallbackmodel.cfg`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `h9_fallbackmodel` | (empty) | a model folder under models\player (such as seal) drawn for a player whose own model the viewer does not have, in place of the game's Gordon. |
+
 #### h9_link
 
 `src/h9_link.sma`. 2 cvars.
@@ -327,10 +335,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `h9_radio` | `0` | 1: players tune a station with /radio (the list is h9_radio_stations.ini), and this plugin plays the ambient rotation, under the same rule ts_matchmode uses (the match mode on, or a roleplay map with tsm_music_rp). |
-| `h9_radio_ambient` | `1` | (no description yet) |
-| `h9_radio_default` | (empty) | (no description yet) |
-| `h9_radio_volume` | `0.8` | (no description yet) |
+| `h9_radio` | `0` | 1: players tune stations with .radio and the plugin plays the ambient rotation. |
+| `h9_radio_ambient` | `1` | 1: the plugin drives the ambient rotation (needs h9_radio 1). |
+| `h9_radio_default` | (empty) | the station tuned for a joining player |
+| `h9_radio_volume` | `0.8` | MP3volume set on the client |
 
 #### h9_rank
 
@@ -938,14 +946,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_ForceModel
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_ForceModel.sma`. Config: `arp.cfg`. 4 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_ForceModel.sma`. Config: `arp.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_forcemodel` | `0` | (no description yet) |
 | `arp_h9_models_ins` | `XCCPSoldier-wartorn;XCCPmutant;XCCPsgts_helmet_off;ins_proletarian;ins_prole_helm;XCCPsgts;XCCPsgg;ins_medic_belt;ins_medic_fem;XCCPRurik;XCCPRurik_battle-worn;XCCPRurik_scuffed;XCCPRurik_wrecked;ins_prole_fem;ins_prole_bfem;ins_medic;ins_medic_bfem;XCCPsgts_arctic;XCCPsgts_desert;XCCPsgts_mask_only;XCCPsgts_woodland;XCCPsgts_wrecked` | The lists, model names (the folders of models\player) split by ";": every side model of the match modes' classes, with all their variants, for the Middle Sea Republic and the Insurrection (the Mech and the droids left out), the ... |
-| `arp_h9_models_msr` | `repuheavy_pack;repuheavy_fem_pack;repuheavy_soot_blood;repuheavy_blooded;RepuHeavyGld;RepuHeavyGld_dust;RepuHeavyGld_soot;RepuHeavyGld_mud;RepuHeavyGld_blooded;RepuHeavyGld_stripped;RepuHeavyGld_sootbld;RepuHeavyGld_smashed;repughillie;repughillie_dust;repughillie_soot;repughillie_mud;repughillie_blooded;repughillie_stripped;repughillie_soot_blood;repughillie_smashed;HeavyTengu;RepuHeavyW;RepuHeavyW_dust;RepuHeavyW_soot;RepuHeavyW_mud;RepuHeavyW_blooded;RepuHeavyW_stripped;RepuHeavyW_soot_blood;RepuHeavyW_smashed;RepuHeavyM;RepuHeavyM_dust;RepuHeavyM_soot;RepuHeavyM_mud;RepuHeavyM_blooded;RepuHeavyM_stripped;RepuHeavyM_soot_blood;RepuHeavyM_smashed;RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_recon` | The lists, model names (the folders of models\player) split by ";": every side model of the match modes' classes, with all their variants, for the Middle Sea Republic and the Insurrection (the Mech and the droids left out), the ... |
+| `arp_h9_models_msr` | `repuheavy_pack;repuheavy_fem_pack;repuheavy_soot_blood;repuheavy_blooded;RepuHeavyGld;RepuHeavyGld_dust;RepuHeavyGld_soot;RepuHeavyGld_mud;RepuHeavyGld_blooded;RepuHeavyGld_stripped;RepuHeavyGld_sootbld;RepuHeavyGld_smashed;repughillie;repughillie_dust;repughillie_soot;repughillie_mud;repughillie_blooded;repughillie_stripped;repughillie_soot_blood;repughillie_smashed;HeavyTengu;RepuHeavyW;RepuHeavyW_dust;RepuHeavyW_soot;RepuHeavyW_mud;RepuHeavyW_blooded;RepuHeavyW_stripped;RepuHeavyW_soot_blood;RepuHeavyW_smashed;RepuHeavyM;RepuHeavyM_dust;RepuHeavyM_soot;RepuHeavyM_mud;RepuHeavyM_blooded;RepuHeavyM_stripped;RepuHeavyM_soot_blood;RepuHeavyM_smashed;RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_recon;reputengu_dust;reputengu_soot;reputengu_mud;reputengu_blooded;reputengu_soot_blood;reputengu_smashed;reputengu_stripped;RepuTenguCH;RepuTenguG;RepuTenguMR;RepuTenguO;RepuTenguP;RepuTenguR;RepuTenguW;RepuTenguW2;RepuTenguY` | The lists, model names (the folders of models\player) split by ";": every side model of the match modes' classes, with all their variants, for the Middle Sea Republic and the Insurrection (the Mech and the droids left out), the ... |
 | `arp_h9_models_pro` | `proletarian;proletarian_healthy;proletarian_dirty;prole_fem;prole_bfem` | The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank; docs\ARP_SIEGE.txt, section 7): he holds this job and these hiring letters for as long as they hold a town he claimed, and becomes ... |
+| `arp_h9_pro_anymodel` | `0` | 1: a Proletarian is not held to the list above: any model he picks stays, custom models included (a model this plugin wrote for him goes back to his own). |
 
 #### ARP_H9Ctx
 

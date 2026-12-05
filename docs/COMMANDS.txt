@@ -5,7 +5,8 @@
           h9_presence.amxx 1.11   h9_motd.amxx 1.0   tsrp_roambots.amxx 1.7
           h9_community.amxx 1.1   ts_rtv.amxx 1.0-h9.2   h9_compete.amxx 1.2
           ts_floatchat.amxx 1.0   h9_rank.amxx 1.0   h9_link.amxx 1.0
-          h9_msgstats.amxx 1.0   h9_staticprops.amxx 1.0   h9_p2p.amxx 1.0
+          h9_msgstats.amxx 1.0   h9_staticprops.amxx 1.0   h9_p2p.amxx 1.0   h9_radio.amxx 0.1
+          h9_fallbackmodel.amxx 0.1
           Apollo RP (ARP_*.amxx, apollo-rp\ORIGIN.txt)
 ===============================================================================
 
@@ -434,6 +435,14 @@
      do), else the havoc9.org account of that name. A bot, or a player not
      signed in to a havoc9.org account here, has no rank; no switch on an
      account hides a rank. docs\H9_COMPETITIVE.txt.
+
+ .radio [on | off | list | ambient | <station> | url <address>]   (also /radio)
+     The server's music channel (h9_radio.amxx, needs h9_radio 1): .radio list
+     shows the stations of configs\h9_radio_stations.ini, .radio <station> tunes
+     one, .radio url <address> plays an http or https mp3 stream for you alone,
+     .radio ambient returns to the server's own music, .radio off stops it, and
+     .radio alone prints the help. It is the dotted form that works on Apollo
+     RP maps, where a line starting with a slash belongs to the roleplay chat.
 
  .relay <text>
      Says <text> to the whole community this server is in: every one of its
@@ -2485,6 +2494,11 @@
        (_dust, _soot, _mud and the rest; the Mech and the droids left out) for the Middle Sea Republic and the Insurrection, the Insurrection's with its other installed
        ins_ and XCCPsgts models; proletarian, proletarian_healthy, proletarian_dirty, prole_fem, prole_bfem for the Proletarians. Any model in a player's faction's list is
        his to wear; only one outside it is replaced. A name that is not installed is left out (the log says so once). Read live.
+       The MSR list holds every reputengu variant installed: RepuTengu and its _dust, _soot, _mud, _blooded, _soot_blood, _smashed and _stripped skins in either
+       letter case (a name that differs from an earlier one only by case counts once), and RepuTenguCH, G, MR, O, P, R, W, W2 and Y.
+   arp_h9_pro_anymodel  (cvar, plugin default 0; configs\arp\arp.cfg ships 0)
+       1: a Proletarian is not held to arp_h9_models_pro: any model he picks stays, custom models included, and a model ARP_ForceModel wrote for him goes back to his
+       own. The roaming citizens still draw from the list, and the other two factions are held to theirs. 0: the list holds the Proletarians too. Read live.
    arp_h9_bot_jobs  (cvar, plugin default ""; configs\arp\arp.cfg ships "Soldier;Insurgent;Laborer")
        Bots have no job of their own, so their plaque says Unemployed. While Apollo RP's team play runs, a bot's plaque names the job this gives its team: three
        names split by ";" for the Middle Sea Republic, the Insurrection and the Proletarians. Display only: no job, access letter, pay or team changes. "" (or an
@@ -4577,6 +4591,25 @@
  h9_rank_command           1          .rank answers; 0 leaves .rank alone
  h9_rank_cooldown          5          seconds between two .rank from one
                                       player (1 to 60)
+
+ RADIO  (h9_radio.amxx, configs\h9_radio.cfg)
+ h9_radio                  0          1: players tune stations with .radio and the
+                                      plugin plays the ambient rotation. 0: it does
+                                      nothing (ts_matchmode plays the rotation).
+                                      configs\h9_radio.cfg ships 1
+ h9_radio_ambient          1          1: the plugin drives the ambient rotation
+                                      (needs h9_radio 1). 0: ts_matchmode does
+ h9_radio_default          (empty)    the station tuned for a joining player
+ h9_radio_volume           0.8        MP3volume set on the client
+
+ FALLBACK MODEL  (h9_fallbackmodel.amxx, configs\h9_fallbackmodel.cfg)
+ h9_fallbackmodel          (empty)    a model folder under models\player (such as
+                                      seal) drawn for a player whose own model the
+                                      viewer does not have, in place of the game's
+                                      Gordon. Empty: the game's own fallback. Read
+                                      from the cfg file at map start (the model is
+                                      precached then); a name not installed is
+                                      logged and ignored
 
  P2P JOIN  (h9_p2p.amxx, configs\h9_p2p.cfg from h9_p2p.cfg.example; none of
  these is in the server's rules, and the host token is in p2p.ini, never in a cvar)
