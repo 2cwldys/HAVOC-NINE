@@ -2,6 +2,7 @@
 
     py -3 h9bmpgen.py                    the window
     py -3 h9bmpgen.py make --model M --front A.png [--back B.png] ... --out DIR      the whole job without the window (CLI.txt)
+    py -3 h9bmpgen.py look --model M --state FILE      a model compared with the pictures of a make --state file
     py -3 h9bmpgen.py --check            say what it found and exit
     py -3 h9bmpgen.py --selftest [--no-window] [--work DIR] [--keep] [--model M.mdl]
                                          render a model with a known texture from the front and the back, make its texture again
@@ -97,6 +98,9 @@ def main() -> int:
     if argv and argv[0] == "sheet":
         from core import cli
         return cli.sheet_main(argv[1:])
+    if argv and argv[0] == "look":
+        from core import cli
+        return cli.look_main(argv[1:])
     if argv and argv[0] == "mcp":
         from core import mcp
         return mcp.main(argv[1:])

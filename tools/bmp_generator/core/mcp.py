@@ -26,19 +26,24 @@ INSTRUCTIONS = (
     "Texture sheets for GoldSrc character models from pictures. Call `sheet` with the pictures an image generator made of a character "
     "(one picture with several views side by side, or several pictures; a flat background is removed). It answers with the sheet and "
     "a .json saying where each view sits. To texture a model, call `project` with the model and that .json. To make a NEW model from "
-    "the character, make the mesh with the H9 Playermodel Maker's MCP server (h9pm: load, make, save) and then `project` this sheet "
-    "onto the .mdl it saved.")
+    "the character, make the mesh with the H9 Playermodel Maker's MCP server (h9pm: load, make, then texture_from_pictures with this "
+    "sheet's .json, then save): it paints the model from the pictures through this program and checks it against them.")
 
 GUIDE = {
     "sheet": "sheet(pictures=[paths], name, size=512, views='front,left,back' optional, masked=false). The views are guessed from each "
              "figure's shape when not given: the narrow figures are side views (left when the head leans to the picture's left), "
              "the one with the most detail in the head is the front. Say views when the guess is wrong.",
-    "project": "project(model=path, sheet=path of NAME_sheet.json, out optional). The model is posed to match the first view "
-               "(the rest pose or a standing animation), fitted to each view, and its textures repainted; texels no view sees are "
-               "filled from the model's own picture. Writes NAME_<texture>.bmp per texture and an .mdl copy with them in place.",
-    "with the playermodel maker": "h9pm (tools\\playermodel_gui, `h9playermodel.py mcp`) makes a playermodel from a 3D mesh. Make the "
-                                  "mesh elsewhere (an image-to-3D service) from the same pictures, build the model with h9pm, then "
-                                  "`project` the sheet onto the .mdl h9pm saved: the textures then come from the pictures.",
+    "project": "project(model=path, sheet=path of NAME_sheet.json, out optional, repair=true). The model is posed to match the "
+               "first view (the rest pose or a standing animation), fitted to each view, the fits self-repaired (the next best poses, "
+               "the bend off, head landmarks: each kept only when the outlines meet better by 1% or more), and its textures "
+               "repainted; texels no view sees are filled from the model's own picture. Writes NAME_<texture>.bmp per texture and an "
+               ".mdl copy with them in place. The answer ends with the look against the pictures (colour off, bad %, shape off for "
+               "the head and the body) and what the self-repair kept.",
+    "with the playermodel maker": "h9pm (tools\\playermodel_gui, `h9pm.py mcp`) makes a playermodel from a 3D mesh. Make the "
+                                  "mesh elsewhere (an image-to-3D service) from the same pictures, then in h9pm: load, make, "
+                                  "texture_from_pictures(sheet=the .json from `sheet`), save. h9pm runs this program to paint the "
+                                  "model from the pictures, checks the made model against them and self-repairs. "
+                                  "docs\\CHARACTER_FROM_PICTURES.txt is the whole flow.",
 }
 
 
@@ -85,8 +90,11 @@ def tools(work: str) -> list:
         if not pics:
             raise ValueError("give `sheet` (a NAME_sheet.json) or pictures as front/back/left/right")
         r = cli.make(a["model"], pics, out, int(a.get("size", 512)), a.get("fill", "auto"), True, True, a.get("pose", "match"), "auto", True,
-                     True, False, a.get("name"), None, lines.append)
-        return P.text("\n".join(lines) + "\nwrote %d files to %s" % (len(r["written"]), out))
+                     True, False, a.get("name"), None, lines.append, repair=bool(a.get("repair", True)))
+        rp = r["repair"]
+        tail = ["self-repair: %s (fit score %.4f, was %.4f)" % ("kept " + ", ".join(rp["kept"]) if rp["kept"] else "nothing kept",
+                                                                rp["score"], rp["score_before"])] if rp else ["self-repair: off"]
+        return P.text("\n".join(lines + tail) + "\nwrote %d files to %s" % (len(r["written"]), out))
 
     def look(a):
         p = a["path"]
@@ -108,7 +116,9 @@ def tools(work: str) -> list:
                {"type": "object", "required": ["model"], "properties": {
                    "model": S, "sheet": S, "front": S, "back": S, "left": S, "right": S, "out": S, "name": S,
                    "size": {"type": "integer"}, "fill": {"type": "string", "enum": ["auto", "own", "surface", "mirror"]},
-                   "pose": {"type": "string", "description": "match (default), auto, rest or seq:N:FRAME"}}}, project),
+                   "pose": {"type": "string", "description": "match (default), auto, rest or seq:N:FRAME"},
+                   "repair": {"type": "boolean", "description": "the self-repair of the fit: other poses, the bend, head landmarks "
+                                                                "(default true)"}}}, project),
         P.Tool("look", "A picture written by these tools (a sheet, a check picture), to look at.",
                {"type": "object", "required": ["path"], "properties": {"path": S, "size": {"type": "integer"}}}, look),
     ]

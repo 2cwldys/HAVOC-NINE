@@ -11,6 +11,8 @@ The window's whole job without the window: for scripts and for a machine with no
     h9bmpgen --check            what was found (numpy, Pillow, tkinter, onnxruntime, a matting model)
     h9bmpgen --selftest         render a model with a known texture, make the texture again from those pictures, compare
 
+From an image generator's pictures to a finished playermodel with both tools: docs\CHARACTER_FROM_PICTURES.txt.
+
 Exit codes:  0 it worked (for --selftest: every check passed)
              1 the job failed, or a check failed (a message says which)
              2 the command line was wrong (nothing was done)
@@ -41,7 +43,8 @@ MCP (an AI drives it)
     h9bmpgen mcp [--work DIR]        stdio; files go to DIR (default "H9 bmp sheets" in the home folder)
 
   sheet     pictures -> the sheet (answers with the picture and where each view sits)
-  project   a model + a sheet's .json (or pictures by side) -> the model's textures
+  project   a model + a sheet's .json (or pictures by side) -> the model's textures; repair=false turns the fit's self-repair
+            off. Answers with the log: every self-repair try and whether it was kept, and the look against the pictures
   look      a picture these tools wrote
   guide     how they fit together, with the H9 Playermodel Maker's MCP server (h9pm) beside it
 
@@ -78,6 +81,18 @@ MAKE (paint a model)
   --no-mdl-copy       for an .mdl, do not write NAME_bmpgen.mdl.
   --no-check-pictures do not write the NAME_check folder.
   --dither            dither the 256 colour picture.
+  --no-repair         no self-repair of the fit. By default, after every picture is fitted, the next best poses of the pose
+                      match, the bend off, and head landmarks (the top of the head, the chin and the head's edges at the
+                      temples, found on both outlines and paired) are tried; each is kept only when the score, per picture
+                      (1 - outline overlap) + 2 x (1 - the overlap in the head band, the top 16% of the figure), falls by 1% or
+                      more. The textures are made once, from the fits kept.
+  --state FILE        write the pictures, their mattes, the fits and the pose to FILE (this program's own format), for --reuse
+                      and for `look`.
+  --reuse FILE        take the pictures, mattes, fits and pose from a --state file instead of matting and fitting again: the
+                      textures of the same model shape with another texture layout, in seconds. Give no pictures with it.
+  --report FILE.json  write what was done as JSON: the pose, each picture's fit, the self-repair (scores, tries, kept), the look
+                      against the pictures, and per texture its files and its seen, mirrored and filled shares.
+  --look-maps FILE.npz  the look's per texel counts: px_N (pixels compared) and bad_N (bad ones) per texture N.
   --quiet             print only the last line.
 
 Written to DIR:
@@ -91,8 +106,20 @@ Written to DIR:
 No input file is ever written over: a save whose output path is one of the input files stops before writing anything.
 
 What it prints: the model (triangles, textures, pose, facing), which matting was used, per picture the matte and the fit (pixels
-per unit, roll, overlap of the outlines before and after the bend), and per texture the share of its texels that were seen,
-mirrored and filled.
+per unit, roll, overlap of the outlines before and after the bend), each self-repair try ("self-repair: head landmarks (top,
+temples, chin) -- better, kept (score 0.0427 to 0.0403 ...)"), per texture the share of its texels that were seen, mirrored and
+filled, and last the look against the pictures: the textured model drawn at each fit and compared with the picture inside its
+matte, "head colour off 4.4, 0.8% bad, 0.8% shape off; body ..." (colour off: mean difference 0..255 per channel; bad: share of
+pixels more than 90 off, summed over red, green and blue; shape off: share of the pixels only one of the two covers).
+
+
+LOOK (a model against the pictures)
+----
+    h9bmpgen look --model hero.mdl --state D:\work\hero.fits [--report look.json] [--maps look.npz]
+
+The model, with its own textures, compared with the pictures of a make --state file, each at its kept fit, the same numbers as at
+the end of make. The model must have the shape the state was made for (its texture and its layout may differ): the H9 Playermodel
+Maker uses it to check a model it painted from pictures after each change.
 
 
 ENVIRONMENT

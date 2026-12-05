@@ -91,8 +91,9 @@ def plan(sub, result, out_dir: str, name: str, mdl_copy: bool):
 
 
 def save(sub, result, out_dir: str, name: str | None = None, inputs=(), mdl_copy: bool = True, dither: bool = False,
-         check=None, log=print):
-    """Writes the files; returns the list of paths written. check: [(Picture, evened rgb)] to also write check pictures."""
+         check=None, log=print, eight_out: dict | None = None):
+    """Writes the files; returns the list of paths written. check: [(Picture, evened rgb)] to also write check pictures.
+    eight_out: a dict that gets {slot: (indices, palette)}, the 8 bit textures as written."""
     name = safe_name(name or sub.name)
     os.makedirs(out_dir, exist_ok=True)
     paths = plan(sub, result, out_dir, name, mdl_copy)
@@ -116,6 +117,8 @@ def save(sub, result, out_dir: str, name: str | None = None, inputs=(), mdl_copy
             f.write(bmp_bytes(idx, pal))
         Image.fromarray(t.rgb).save(paths[("png", t.slot)])
         written += [paths[("bmp", t.slot)], paths[("png", t.slot)]]
+    if eight_out is not None:
+        eight_out.update(eight)
     if "mdl" in paths:
         written += write_mdl_copy(sub, eight, paths["mdl"], paths.get("tmdl"), log)
     if check:

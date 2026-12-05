@@ -30,6 +30,7 @@ from PIL import Image
 
 MEAN_MAX = 8.0
 P90_MAX = 22.0
+HEAD_BIGGER = 1.15       # the self-repair test: the pictures' head this much bigger than the model's
 
 
 def _sha(p):
@@ -158,6 +159,57 @@ def run(say=print, window: bool = True, work: str | None = None, keep: bool = Fa
         except ValueError:
             refused = True
         result(refused and not os.path.exists(trap), "an output path equal to an input path is refused")
+
+        # the self-repair: pictures of the character with its head 15% bigger than the model's; fitted with and without it
+        from dataclasses import replace
+        head = sub.tex == 1
+        Pb = sub.pos.astype(np.float64).copy()
+        neck = np.array([0.0, 0.0, float(Pb[head][:, :, 2].min())])
+        Pb[head] = neck + (Pb[head] - neck) * HEAD_BIGGER
+        big = replace(sub, pos=Pb.astype(np.float32))
+        pics_big = []
+        for side, (a, s, th, tx, ty) in truth.items():
+            rgb, _ = TM.render_unlit(big, known, a, s, th, tx, ty, 640, 640, seed=11)
+            p = os.path.join(tmp, "bighead_%s.png" % side)
+            Image.fromarray(rgb).save(p)
+            pics_big.append((p, side))
+        HP, HPt = sub.pos[head].reshape(-1, 3).astype(np.float64), Pb[head].reshape(-1, 3)
+
+        def head_error(res):
+            """The mean distance, in picture pixels, from where the fit puts the model's head to where the picture has it."""
+            d = []
+            for (path, side), pic in zip(pics_big, res["pictures"]):
+                a, s, th, tx, ty = truth[side]
+                X, Y = pic.fit.forward(HP)
+                Xt, Yt = F.Fit(a, s, th, tx, ty).forward(HPt, with_warp=False)
+                d.append(np.sqrt((X - Xt) ** 2 + (Y - Yt) ** 2))
+            return float(np.concatenate(d).mean())
+        t0 = time.time()
+        r_off = cli.make(mdl, pics_big, None, even_light=False, repair=False, log=lambda m: None)
+        t_off = time.time() - t0
+        t0 = time.time()
+        r_on = cli.make(mdl, pics_big, None, even_light=False, repair=True, log=quiet)
+        t_on = time.time() - t0
+        s_off, s_on = r_off["fit_score"]["score"], r_on["fit_score"]["score"]
+        e_off, e_on = head_error(r_off), head_error(r_on)
+        result(s_on <= s_off * (1 - 0.01) and e_on < e_off and r_on["repair"]["kept"],
+               "the head %d%% bigger than the model's: the fit scores %.4f without the self-repair, %.4f with it (kept: %s); the head sits "
+               "%.2f px from where the picture has it without, %.2f px with (%.0f s without, %.0f s with)"
+               % (round(100 * (HEAD_BIGGER - 1)), s_off, s_on, ", ".join(r_on["repair"]["kept"]) or "nothing", e_off, e_on, t_off, t_on))
+        lk = r_on["look"]
+        result(lk is not None and 0.0 <= lk["score"] < 1.0 and len(lk["views"]) == 2,
+               "the look against the pictures: head colour off %.1f, %.1f%% bad, %.1f%% shape off; body colour off %.1f, %.1f%% bad, "
+               "%.1f%% shape off" % (lk["head"]["colour"], 100 * lk["head"]["bad"], 100 * lk["head"]["silhouette"], lk["body"]["colour"],
+                                     100 * lk["body"]["bad"], 100 * lk["body"]["silhouette"]))
+        # a fit state: written once, then the textures made again from it without matting or fitting, and the look command
+        state = os.path.join(tmp, "big.fits")
+        cli.save_state(state, mdl, r_on["subject"], r_on["pictures"], False, r_on["pose"])
+        t0 = time.time()
+        r_re = cli.make(mdl, [], None, even_light=False, reuse=state, log=lambda m: None)
+        same = all(np.array_equal(a.rgb, b.rgb) for a, b in zip(r_on["result"].textures, r_re["result"].textures))
+        lk2 = cli.look(mdl, state, lambda m: None)
+        result(same and abs(lk2["head"]["silhouette"] - lk["head"]["silhouette"]) < 1e-6,
+               "make --reuse gives the same textures from the fit state (%.1f s), and look the same shape numbers" % (time.time() - t0))
 
         # the mirror: only the front picture, mirror fill
         r2 = cli.make(mdl, [pics[0]], None, even_light=False, fill="mirror", log=lambda m: None)

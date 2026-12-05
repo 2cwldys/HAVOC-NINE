@@ -10,6 +10,8 @@ It can also paint a model with the pictures: give it a model (a GoldSrc .mdl, or
 the texture that model needs to look like them, laid out on the model's own UVs. And an AI can drive both through its MCP server,
 with the H9 Playermodel Maker's own MCP server beside it: the mesh made there, the textures from the pictures here.
 
+From an image generator's pictures to a finished playermodel, with both tools and their MCP servers: docs\CHARACTER_FROM_PICTURES.txt.
+
 It works offline and needs no AI service: numpy and Pillow do everything. A local matting model can help with photos (MATTING below),
 but it is optional and never downloaded.
 
@@ -26,6 +28,7 @@ RUNNING IT
                                     and --keep keep its pictures and results, --model X.mdl also tests a real model.
     py -3 h9bmpgen.py sheet ...     the main job: pictures of a character to its texture sheet. CLI.txt is the manual.
     py -3 h9bmpgen.py make ...      a model painted with pictures or with a sheet's views.
+    py -3 h9bmpgen.py look ...      a model compared with the pictures a make --state file holds (CLI.txt).
     py -3 h9bmpgen.py mcp           the MCP server (stdio) for an AI: sheet, project, look, guide.
 
 The built folder needs no Python: H9BmpGenerator.exe is the window, h9bmpgen.exe the same program for the console.
@@ -66,6 +69,12 @@ are each fitted to the first picture's outline and the closest is used (--pose m
              small roll (up to 12 degrees) are searched coarse to fine for the biggest overlap. Then a smooth bend (a thin plate
              spline through matched points of the two outlines) lines up limbs when the proportions differ a little. Landmark
              pairs (a point on the picture, the same point on the model) pull the bend hard.
+   REPAIR    On the command line and through the MCP server (not in the window), the fits are then self-repaired: the score is,
+             per picture, (1 - the outline overlap) + 2 x (1 - the overlap in the head band, the top 16% of the figure), lower is
+             better; the next best poses of the pose match, the bend off, and head landmarks (the top of the head, the chin and
+             the head's edges at the temples, found on both outlines and paired, as heads differ most) are tried in turn, each
+             kept only when the score falls by 1% or more (core/repair.py). The textures are made once, from what was kept.
+             --no-repair turns it off.
 3  PROJECT   Every texel of the texture is a point on the model (texels shared by mirrored UVs are several points). A point counts
              for a picture when nothing is in front of it from that side and its normal faces the camera (cos above 0.15); its
              colour is read where the fit puts it, with the weight cos squared times the matte. All pictures blend by weight.
@@ -81,6 +90,9 @@ are each fitted to the first picture's outline and the closest is used (--pose m
              NAME_<texture>.png (full colour), and for an .mdl a copy NAME_bmpgen.mdl with the new textures in their slots (same
              width and height, the palette replaced) to look at in a model viewer. Check pictures go to NAME_check\. The input
              files are never written over.
+8  LOOK      The textured model (its 8 bit textures as written) is drawn at each picture's fit and compared with the picture
+             inside its matte: colour off, the share of bad pixels and shape off, for the head band and the body (core/look.py);
+             the log's last lines. h9bmpgen look does the same for any later version of the model from a make --state file.
 
 
 THE WINDOW
@@ -137,8 +149,8 @@ LIMITS
 FILES
 -----
     h9bmpgen.py      entry point (window, make, --check, --selftest)
-    core\            model (loading, pose, facing), matte, fit, light, project, fill, generate, output, cli, jobs, selftest,
-                     testmodel; copied from tools\playermodel_gui: mdl_read, meshy_io, fbx_io, fbx_scene, render, texture,
+    core\            model (loading, pose, facing), matte, fit, repair (the fit's self-repair), light, project, fill, generate,
+                     look (the look against the pictures), output, cli, jobs, selftest, testmodel; copied from tools\playermodel_gui: mdl_read, meshy_io, fbx_io, fbx_scene, render, texture,
                      procjob, decimate, synth
     ui\              the window (app, imagepanel) and, from tools\playermodel_gui, the viewer, the H9 theme, banner, scroll frame
     build\           the PyInstaller spec
