@@ -2320,10 +2320,10 @@ index b3bcba4a..c80ca9be 100644
  extern convar_t	gl_wireframe;
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..684987ad
+index 00000000..3ac45038
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,6645 @@
+@@ -0,0 +1,7053 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -2562,6 +2562,7 @@ index 00000000..684987ad
 +	NR_MAT_GUNMETAL,
 +	NR_MAT_PLASTIC,
 +	NR_MAT_FLOOR,     // a hard, smooth floor: tile, polished stone, a floor the map's names call so
++	NR_MAT_VISOR,     // a helmet visor or goggle lens: a tinted, coated, glossy dome
 +	NR_MAT_COUNT
 +};
 +
@@ -2598,6 +2599,7 @@ index 00000000..684987ad
 +	{ "gunmetal",  0.04f,  0.3f,  1.0f,  0.9f,  1.0f,  0.3f,  { 0.42f, 0.43f, 0.45f }, 0.3f  },
 +	{ "plastic",   0.045f, 0.45f, 0.0f,  0.25f, 0.7f,  0.4f,  { 1.0f, 1.0f, 1.0f },    0.0f  },
 +	{ "floor",     0.045f, 0.18f, 0.0f,  0.9f,  1.0f,  0.4f,  { 1.0f, 1.0f, 1.0f },    0.0f  },
++	{ "visor",     0.10f,  0.04f, 0.2f,  2.0f,  1.6f,  0.05f, { 0.75f, 0.88f, 1.0f },  0.5f  },
 +};
 +
 +typedef struct
@@ -2651,7 +2653,9 @@ index 00000000..684987ad
 +	{ "gun", NR_MAT_GUNMETAL }, { "slide", NR_MAT_GUNMETAL }, { "bolt", NR_MAT_GUNMETAL }, { "scope", NR_MAT_GUNMETAL },
 +	{ "receiver", NR_MAT_GUNMETAL }, { "silencer", NR_MAT_GUNMETAL }, { "muzzle", NR_MAT_GUNMETAL }, { "mag", NR_MAT_GUNMETAL },
 +	{ "pistol", NR_MAT_GUNMETAL }, { "rifle", NR_MAT_GUNMETAL }, { "shotgun", NR_MAT_GUNMETAL }, { "trigger", NR_MAT_GUNMETAL },
-+	{ "glass", NR_MAT_GLASS }, { "lens", NR_MAT_GLASS }, { "visor", NR_MAT_GLASS }, { "plastic", NR_MAT_PLASTIC },
++	{ "glass", NR_MAT_GLASS }, { "lens", NR_MAT_GLASS }, { "visor", NR_MAT_VISOR }, { "goggle", NR_MAT_VISOR },
++	{ "001a6ac6", NR_MAT_VISOR }, // the stock Specialists visor (hash-named), on every Repu and Tengu player model
++	{ "plastic", NR_MAT_PLASTIC },
 +	{ "grip", NR_MAT_PLASTIC }, { "stock", NR_MAT_WOOD }, { "wood", NR_MAT_WOOD }, { "leather", NR_MAT_CLOTH },
 +	{ "cloth", NR_MAT_CLOTH }, { "shirt", NR_MAT_CLOTH }, { "pants", NR_MAT_CLOTH }, { "jacket", NR_MAT_CLOTH },
 +	{ "vest", NR_MAT_CLOTH }, { "skin", NR_MAT_SKIN }, { "face", NR_MAT_SKIN }, { "hand", NR_MAT_SKIN },
@@ -2712,6 +2716,7 @@ index 00000000..684987ad
 +{
 +	unsigned short probe;
 +	short light[NR_SURF_LIGHTS]; // -1 unused
++	int group;                   // the coplanar run of faces it shares lamps and probe with, -1 none
 +	int vfirst;                  // its first vertex in nrvb, -1 drawn vertex by vertex (more than one polygon)
 +	int vcount;
 +} nr_surface_t;
@@ -3020,7 +3025,7 @@ index 00000000..684987ad
 +	"		lit.x += step(df - bias, sm.r + sm.g / 255.0);\n"
 +	"		lit.y += step(df - bias, sm.b + sm.a / 255.0);\n"
 +	"	}\n"
-+	"	return (fresh ? lit : lit.yy) * 0.25;\n"
++	"	return mix((fresh ? lit : lit.yy) * 0.25, vec2(1.0), smoothstep(0.6, 0.995, df));\n"
 +	"}\n"
 +	"#endif\n"
 +	"\n"
@@ -5171,6 +5176,265 @@ index 00000000..684987ad
 +	Mem_Free( fill );
 +}
 +
++/*
++================
++surface groups
++
++Faces of one plane that touch (a floor made of several brushes, a wall in panels) are one group, up to NR_GROUP_MAX
++units across: the group, not the face, picks the lamps that light it, the lamps that cast on it and the probe it
++reflects, so a seam between two brushes of one floor is not a change of lamps or of reflection. A face of a brush
++entity is on its own.
++================
++*/
++#define NR_GROUP_MAX 768.0f
++
++typedef struct
++{
++	vec3_t mins, maxs;
++	int first, num;               // its faces, in nrgroup_members
++	short light[NR_SURF_LIGHTS];
++	unsigned short probe;
++	qboolean lit, probed;
++	int shframe, shn;             // the frame its shadow lamps were picked in, how many
++	int shset[8];                 // (indices into nrshl; NR_FACE_SHADOWS)
++} nr_group_t;
++
++static nr_group_t *nrgroups;
++static int nrgroup_num;
++static int *nrgroup_members;
++
++static float *nrgs_n;   // per surface: oriented normal and distance, for the sort
++static float *nrgs_d;
++
++static int NR_GroupQ( float v )
++{
++	return (int)floorf( v * 1000.0f + 0.5f );
++}
++
++static int NR_GroupCompare( const void *a, const void *b )
++{
++	int ia = *(const int *)a, ib = *(const int *)b, k;
++
++	for( k = 0; k < 3; k++ )
++	{
++		int qa = NR_GroupQ( nrgs_n[ia * 3 + k] ), qb = NR_GroupQ( nrgs_n[ib * 3 + k] );
++		if( qa != qb )
++			return qa < qb ? -1 : 1;
++	}
++	{
++		int da = (int)floorf( nrgs_d[ia] * 2.0f + 0.5f ), db = (int)floorf( nrgs_d[ib] * 2.0f + 0.5f );
++		if( da != db )
++			return da < db ? -1 : 1;
++	}
++	{
++		float xa = WORLDMODEL->surfaces[ia].info->mins[0], xb = WORLDMODEL->surfaces[ib].info->mins[0];
++		if( xa != xb )
++			return xa < xb ? -1 : 1;
++	}
++	return ia - ib;
++}
++
++static int NR_GroupFind( int *parent, int x )
++{
++	while( parent[x] != x )
++	{
++		parent[x] = parent[parent[x]];
++		x = parent[x];
++	}
++	return x;
++}
++
++static void NR_FreeSurfaceGroups( void )
++{
++	if( nrgroups ) Mem_Free( nrgroups );
++	if( nrgroup_members ) Mem_Free( nrgroup_members );
++	nrgroups = NULL;
++	nrgroup_members = NULL;
++	nrgroup_num = 0;
++}
++
++static void NR_BuildSurfaceGroups( void )
++{
++	int total = WORLDMODEL->numsurfaces, num = 0, ngroups = 0;
++	int *order, *parent, *root_of, *cnt;
++	vec3_t *rmin, *rmax;
++
++	NR_FreeSurfaceGroups();
++	for( int i = 0; i < total; i++ )
++		nr.surfs[i].group = -1;
++
++	order = Mem_Calloc( r_temppool, sizeof( int ) * Q_max( 1, total ));
++	parent = Mem_Calloc( r_temppool, sizeof( int ) * Q_max( 1, total ));
++	root_of = Mem_Calloc( r_temppool, sizeof( int ) * Q_max( 1, total ));
++	rmin = Mem_Calloc( r_temppool, sizeof( vec3_t ) * Q_max( 1, total ));
++	rmax = Mem_Calloc( r_temppool, sizeof( vec3_t ) * Q_max( 1, total ));
++	nrgs_n = Mem_Calloc( r_temppool, sizeof( float ) * 3 * Q_max( 1, total ));
++	nrgs_d = Mem_Calloc( r_temppool, sizeof( float ) * Q_max( 1, total ));
++
++	for( int i = 0; i < total; i++ )
++	{
++		const msurface_t *surf = &WORLDMODEL->surfaces[i];
++		float sign = 1.0f;
++
++		parent[i] = i;
++		root_of[i] = -1;
++		if( i < WORLDMODEL->firstmodelsurface || i >= WORLDMODEL->firstmodelsurface + WORLDMODEL->nummodelsurfaces )
++			continue;
++		if( !surf->info || !surf->plane || FBitSet( surf->flags, SURF_DRAWSKY|SURF_DRAWTURB ))
++			continue;
++
++		if( FBitSet( surf->flags, SURF_PLANEBACK ))
++			sign = -1.0f;
++		for( int k = 0; k < 3; k++ )
++			nrgs_n[i * 3 + k] = surf->plane->normal[k] * sign;
++		nrgs_d[i] = surf->plane->dist * sign;
++		VectorCopy( surf->info->mins, rmin[i] );
++		VectorCopy( surf->info->maxs, rmax[i] );
++		order[num++] = i;
++	}
++
++	qsort( order, num, sizeof( int ), NR_GroupCompare );
++
++	// the faces of one plane, sorted by their low x: those that touch are joined while the whole stays small
++	for( int a = 0; a < num; a++ )
++	{
++		int i = order[a];
++
++		for( int b = a + 1; b < num; b++ )
++		{
++			int j = order[b], ri, rj;
++			const msurface_t *si = &WORLDMODEL->surfaces[i], *sj = &WORLDMODEL->surfaces[j];
++			vec3_t mn, mx;
++			qboolean touch = true, small = true;
++
++			if( NR_GroupQ( nrgs_n[i * 3] ) != NR_GroupQ( nrgs_n[j * 3] ) || NR_GroupQ( nrgs_n[i * 3 + 1] ) != NR_GroupQ( nrgs_n[j * 3 + 1] )
++				|| NR_GroupQ( nrgs_n[i * 3 + 2] ) != NR_GroupQ( nrgs_n[j * 3 + 2] )
++				|| (int)floorf( nrgs_d[i] * 2.0f + 0.5f ) != (int)floorf( nrgs_d[j] * 2.0f + 0.5f ))
++				break;
++
++			if( sj->info->mins[0] > si->info->maxs[0] + 4.0f )
++				break;
++
++			for( int k = 0; k < 3; k++ )
++			{
++				if( sj->info->mins[k] > si->info->maxs[k] + 4.0f || sj->info->maxs[k] < si->info->mins[k] - 4.0f )
++					touch = false;
++			}
++			if( !touch )
++				continue;
++
++			ri = NR_GroupFind( parent, i );
++			rj = NR_GroupFind( parent, j );
++			if( ri == rj )
++				continue;
++
++			for( int k = 0; k < 3; k++ )
++			{
++				mn[k] = Q_min( rmin[ri][k], rmin[rj][k] );
++				mx[k] = Q_max( rmax[ri][k], rmax[rj][k] );
++				if( mx[k] - mn[k] > NR_GROUP_MAX )
++					small = false;
++			}
++			if( !small )
++				continue;
++
++			parent[rj] = ri;
++			VectorCopy( mn, rmin[ri] );
++			VectorCopy( mx, rmax[ri] );
++		}
++	}
++
++	cnt = Mem_Calloc( r_temppool, sizeof( int ) * Q_max( 1, total ));
++	for( int a = 0; a < num; a++ )
++	{
++		int r = NR_GroupFind( parent, order[a] );
++
++		if( root_of[r] < 0 )
++			root_of[r] = ngroups++;
++		cnt[root_of[r]]++;
++	}
++
++	nrgroups = Mem_Calloc( r_temppool, sizeof( nr_group_t ) * Q_max( 1, ngroups ));
++	nrgroup_members = Mem_Calloc( r_temppool, sizeof( int ) * Q_max( 1, num ));
++	nrgroup_num = ngroups;
++
++	{
++		int at = 0;
++
++		for( int g = 0; g < ngroups; g++ )
++		{
++			nrgroups[g].first = at;
++			at += cnt[g];
++			nrgroups[g].num = 0;
++			for( int k = 0; k < NR_SURF_LIGHTS; k++ )
++				nrgroups[g].light[k] = -1;
++		}
++	}
++
++	for( int a = 0; a < num; a++ )
++	{
++		int i = order[a], g = root_of[NR_GroupFind( parent, i )];
++		nr_group_t *grp = &nrgroups[g];
++		const msurface_t *surf = &WORLDMODEL->surfaces[i];
++
++		if( !grp->num )
++		{
++			VectorCopy( surf->info->mins, grp->mins );
++			VectorCopy( surf->info->maxs, grp->maxs );
++		}
++		else
++		{
++			for( int k = 0; k < 3; k++ )
++			{
++				grp->mins[k] = Q_min( grp->mins[k], surf->info->mins[k] );
++				grp->maxs[k] = Q_max( grp->maxs[k], surf->info->maxs[k] );
++			}
++		}
++		nrgroup_members[grp->first + grp->num++] = i;
++		nr.surfs[i].group = g;
++	}
++
++	gEngfuncs.Con_Reportf( "h9_newrenderer: %d faces of the world in %d groups of coplanar faces\n", num, ngroups );
++
++	Mem_Free( order );
++	Mem_Free( parent );
++	Mem_Free( root_of );
++	Mem_Free( rmin );
++	Mem_Free( rmax );
++	Mem_Free( cnt );
++	Mem_Free( nrgs_n );
++	Mem_Free( nrgs_d );
++	nrgs_n = nrgs_d = NULL;
++}
++
++// the sample points of a face: its middle and four across it, pulled a little in from the corners
++static int NR_FacePoints( const msurface_t *surf, const vec3_t normal, vec3_t *pts, int numpts, int max )
++{
++	vec3_t center;
++
++	VectorCopy( surf->info->origin, center );
++	if( numpts < max )
++	{
++		VectorMA( center, 2.0f, normal, pts[numpts] );
++		numpts++;
++	}
++	if( surf->polys && surf->polys->numverts >= 3 )
++	{
++		const glpoly2_t *poly = surf->polys;
++
++		for( int k = 0; k < 4 && numpts < max; k++ )
++		{
++			const float *v = poly->verts[( k * poly->numverts ) / 4];
++			vec3_t q;
++
++			VectorLerp( v, 0.3f, center, q );
++			VectorMA( q, 2.0f, normal, pts[numpts] );
++			numpts++;
++		}
++	}
++	return numpts;
++}
++
 +static void NR_AssignSurfaceLights( void )
 +{
 +	NR_BuildLightGrid();
@@ -5179,11 +5443,12 @@ index 00000000..684987ad
 +	{
 +		msurface_t *surf = &WORLDMODEL->surfaces[i];
 +		nr_surface_t *ns = &nr.surfs[i];
-+		vec3_t normal, center, pts[5];
++		vec3_t normal, center, pts[40];
 +		float score[8];
 +		int cand[8];
 +		int numcand = 0, numpts = 0, found = 0;
 +		float radius;
++		nr_group_t *grp = ns->group >= 0 ? &nrgroups[ns->group] : NULL;
 +
 +		for( int j = 0; j < NR_SURF_LIGHTS; j++ )
 +			ns->light[j] = -1;
@@ -5191,30 +5456,43 @@ index 00000000..684987ad
 +		if( !surf->info || !surf->plane || FBitSet( surf->flags, SURF_DRAWSKY|SURF_DRAWTURB ))
 +			continue;
 +
++		// the group's lamps are those of every face in it
++		if( grp && grp->lit )
++		{
++			for( int j = 0; j < NR_SURF_LIGHTS; j++ )
++				ns->light[j] = grp->light[j];
++			continue;
++		}
++
 +		VectorCopy( surf->plane->normal, normal );
 +		if( FBitSet( surf->flags, SURF_PLANEBACK ))
 +			VectorNegate( normal, normal );
 +
-+		VectorCopy( surf->info->origin, center );
-+		radius = 0.5f * VectorDistance( surf->info->mins, surf->info->maxs );
-+
-+		// the centre and four points across the face, pulled a little in from its corners: a floor half in a
-+		// lamp's sight is lit by it as the wall beside it is
-+		VectorMA( center, 2.0f, normal, pts[numpts] );
-+		numpts++;
-+		if( surf->polys && surf->polys->numverts >= 3 )
++		if( grp )
 +		{
-+			glpoly2_t *poly = surf->polys;
++			// the group's middle, on its plane, and its half diagonal
++			float off;
 +
-+			for( int k = 0; k < 4; k++ )
++			VectorAdd( grp->mins, grp->maxs, center );
++			VectorScale( center, 0.5f, center );
++			off = DotProduct( center, normal ) - ( FBitSet( surf->flags, SURF_PLANEBACK ) ? -surf->plane->dist : surf->plane->dist );
++			VectorMA( center, -off, normal, center );
++			radius = 0.5f * VectorDistance( grp->mins, grp->maxs );
++
++			// up to eight of its faces, evenly spread, give the sample points: a floor half in a lamp's sight is lit
++			// by it as the wall beside it is
 +			{
-+				const float *v = poly->verts[( k * poly->numverts ) / 4];
-+				vec3_t q;
++				int step = Q_max( 1, ( grp->num + 7 ) / 8 );
 +
-+				VectorLerp( v, 0.3f, center, q );
-+				VectorMA( q, 2.0f, normal, pts[numpts] );
-+				numpts++;
++				for( int m = 0; m < grp->num; m += step )
++					numpts = NR_FacePoints( &WORLDMODEL->surfaces[nrgroup_members[grp->first + m]], normal, pts, numpts, 40 );
 +			}
++		}
++		else
++		{
++			VectorCopy( surf->info->origin, center );
++			radius = 0.5f * VectorDistance( surf->info->mins, surf->info->maxs );
++			numpts = NR_FacePoints( surf, normal, pts, 0, 40 );
 +		}
 +
 +		// a small face looks at its own cell's lamps and the suns; a large one at every lamp
@@ -5265,6 +5543,20 @@ index 00000000..684987ad
 +					ns->light[found++] = cand[c];
 +					break;
 +				}
++			}
++		}
++
++		if( grp )
++		{
++			for( int j = 0; j < NR_SURF_LIGHTS; j++ )
++				grp->light[j] = ns->light[j];
++			grp->lit = true;
++			for( int m = 0; m < grp->num; m++ )
++			{
++				nr_surface_t *os = &nr.surfs[nrgroup_members[grp->first + m]];
++
++				for( int j = 0; j < NR_SURF_LIGHTS; j++ )
++					os->light[j] = grp->light[j];
 +			}
 +		}
 +	}
@@ -5519,6 +5811,38 @@ index 00000000..684987ad
 +		VectorCopy( surf->plane->normal, normal );
 +		if( FBitSet( surf->flags, SURF_PLANEBACK ))
 +			VectorNegate( normal, normal );
++
++		if( nr.surfs[i].group >= 0 )
++		{
++			nr_group_t *grp = &nrgroups[nr.surfs[i].group];
++
++			// the group's one probe: the one for its face nearest the group's middle
++			if( !grp->probed )
++			{
++				vec3_t mid;
++				float best = 1e30f;
++				int bf = i;
++
++				VectorAdd( grp->mins, grp->maxs, mid );
++				VectorScale( mid, 0.5f, mid );
++				for( int m = 0; m < grp->num; m++ )
++				{
++					const msurface_t *ms = &WORLDMODEL->surfaces[nrgroup_members[grp->first + m]];
++					float d = VectorDistance( ms->info->origin, mid );
++
++					if( d < best )
++					{
++						best = d;
++						bf = nrgroup_members[grp->first + m];
++					}
++				}
++				VectorMA( WORLDMODEL->surfaces[bf].info->origin, 2.0f, normal, point );
++				grp->probe = NR_FindProbe( point, true );
++				grp->probed = true;
++			}
++			nr.surfs[i].probe = grp->probe;
++			continue;
++		}
 +
 +		VectorMA( surf->info->origin, 2.0f, normal, point );
 +		nr.surfs[i].probe = NR_FindProbe( point, true );
@@ -6289,6 +6613,7 @@ index 00000000..684987ad
 +
 +	if( nr.texhash ) Mem_Free( nr.texhash );
 +	if( nr.lights ) Mem_Free( nr.lights );
++	NR_FreeSurfaceGroups();
 +	if( nr.surfs ) Mem_Free( nr.surfs );
 +	if( nr.framesurfs ) Mem_Free( nr.framesurfs );
 +	if( nr.frametexs ) Mem_Free( nr.frametexs );
@@ -6366,6 +6691,7 @@ index 00000000..684987ad
 +	nr.lights = Mem_Calloc( r_temppool, sizeof( nr_light_t ) * NR_MAX_LIGHTS );
 +	NR_ParseLights();
 +	NR_AddEmitters();
++	NR_BuildSurfaceGroups();
 +	NR_AssignSurfaceLights();
 +	double t_lights = gEngfuncs.pfnTime();
 +
@@ -6600,6 +6926,7 @@ index 00000000..684987ad
 +#define NR_SHADOW_MAXSLOTS   1024
 +#define NR_SHADOW_MAXLAMPS   1024
 +#define NR_FACE_SHADOWS      8     // shadow lamps one face reads
++typedef char nr_group_shadows_size[( NR_FACE_SHADOWS == 8 ) ? 1 : -1];
 +#define NR_SHGRID_CELL       256.0f
 +#define NR_SHGRID_HASH       4096
 +#define NR_SHGRID_MAX        65536
@@ -6644,6 +6971,7 @@ index 00000000..684987ad
 +	int frame;
 +	nr_shstate_t *st;      // per light
 +	mleaf_t **leaf;        // per light
++	int *kof;              // per light: its place in the frame's shadow lamps (a dropped twin: its kept twin's), -1 none
 +	int numst;
 +	unsigned int *idx;     // one lamp's world triangles, into the world's vertex buffer
 +	int maxidx;
@@ -6706,8 +7034,10 @@ index 00000000..684987ad
 +{
 +	if( nrsh.st ) Mem_Free( nrsh.st );
 +	if( nrsh.leaf ) Mem_Free( nrsh.leaf );
++	if( nrsh.kof ) Mem_Free( nrsh.kof );
 +	nrsh.st = NULL;
 +	nrsh.leaf = NULL;
++	nrsh.kof = NULL;
 +	nrsh.numst = 0;
 +	nrshl_num = 0;
 +	for( int i = 0; i < nrsh.numslots; i++ )
@@ -6913,8 +7243,10 @@ index 00000000..684987ad
 +	nrsh.numst = nr.numlights;
 +	nrsh.st = Mem_Calloc( r_temppool, sizeof( *nrsh.st ) * Q_max( 1, nrsh.numst ));
 +	nrsh.leaf = Mem_Calloc( r_temppool, sizeof( *nrsh.leaf ) * Q_max( 1, nrsh.numst ));
++	nrsh.kof = Mem_Calloc( r_temppool, sizeof( *nrsh.kof ) * Q_max( 1, nrsh.numst ));
 +	for( int i = 0; i < nrsh.numst; i++ )
 +	{
++		nrsh.kof[i] = -1;
 +		nrsh.st[i].slot = -1;
 +		if( nr.lights[i].type != NR_LIGHT_SUN )
 +			nrsh.leaf[i] = gEngfuncs.Mod_PointInLeaf( nr.lights[i].origin, WORLDMODEL->nodes, WORLDMODEL );
@@ -6984,25 +7316,48 @@ index 00000000..684987ad
 +
 +	qsort( nrshl, nrshl_num, sizeof( nrshl[0] ), NR_ShlampOrder );
 +
-+	// one light, one shadow: a lamp within 64 units of a more important one is that light again
++	// one light, one shadow: a lamp within 64 units of a more important one is that light again, and a face that
++	// has the twin among its lights reads the kept lamp's shadow
++	if( nrsh.kof )
++		memset( nrsh.kof, 0xff, sizeof( int ) * nrsh.numst );
 +	{
 +		int n = 0;
 +
 +		for( int k = 0; k < nrshl_num; k++ )
 +		{
 +			const float *o = nr.lights[nrshl[k].light].origin;
-+			qboolean dup = false;
++			int twin = -1;
 +
-+			for( int j = 0; j < n && !dup; j++ )
-+				dup = VectorDistance( o, nr.lights[nrshl[j].light].origin ) < 64.0f;
-+			if( !dup )
-+				nrshl[n++] = nrshl[k];
++			for( int j = 0; j < n && twin < 0; j++ )
++			{
++				if( VectorDistance( o, nr.lights[nrshl[j].light].origin ) < 64.0f )
++					twin = j;
++			}
++			if( twin < 0 )
++			{
++				nrshl[n] = nrshl[k];
++				if( nrsh.kof && nrshl[k].light < nrsh.numst )
++					nrsh.kof[nrshl[k].light] = n;
++				n++;
++			}
++			else if( nrsh.kof && nrshl[k].light < nrsh.numst )
++				nrsh.kof[nrshl[k].light] = twin;
 +		}
 +		nrshl_num = n;
 +	}
 +
 +	if( max > 0 && nrshl_num > max )
++	{
 +		nrshl_num = max;
++		if( nrsh.kof )
++		{
++			for( int i = 0; i < nrsh.numst; i++ )
++			{
++				if( nrsh.kof[i] >= max )
++					nrsh.kof[i] = -1;
++			}
++		}
++	}
 +}
 +
 +static int NR_ShadowFreeSlot( int cls )
@@ -7274,14 +7629,31 @@ index 00000000..684987ad
 +	int set[NR_FACE_SHADOWS], n = 0;
 +	float score[NR_FACE_SHADOWS];
 +	vec3_t mins, maxs;
-+	qboolean same;
++	qboolean same, cached = false;
++	nr_group_t *grp = ( ns->group >= 0 && nrgroups ) ? &nrgroups[ns->group] : NULL;
 +
-+	if( nrshl_num && surf->info )
++	// the faces of a group share one pick, made once a frame
++	if( grp && grp->shframe == nrsh.frame + 1 )
++	{
++		n = grp->shn;
++		memcpy( set, grp->shset, sizeof( int ) * n );
++		cached = true;
++	}
++
++	if( !cached && nrshl_num && surf->info )
 +	{
 +		int lo[3], hi[3];
 +
-+		VectorAdd( surf->info->mins, nr_faceoffset, mins );
-+		VectorAdd( surf->info->maxs, nr_faceoffset, maxs );
++		if( ns->group >= 0 && nrgroups )
++		{
++			VectorCopy( nrgroups[ns->group].mins, mins );
++			VectorCopy( nrgroups[ns->group].maxs, maxs );
++		}
++		else
++		{
++			VectorAdd( surf->info->mins, nr_faceoffset, mins );
++			VectorAdd( surf->info->maxs, nr_faceoffset, maxs );
++		}
 +		for( int j = 0; j < 3; j++ )
 +		{
 +			lo[j] = (int)floorf( mins[j] / NR_SHGRID_CELL );
@@ -7290,6 +7662,25 @@ index 00000000..684987ad
 +		}
 +
 +		nrgridsh.stampid++;
++
++		// the face's own lights first: each has its map, or its kept twin's
++		for( int i = 0; i < NR_SURF_LIGHTS && nrsh.kof; i++ )
++		{
++			int l = ns->light[i], k;
++
++			if( l < 0 || l >= nrsh.numst )
++				continue;
++			k = nrsh.kof[l];
++			if( k < 0 || nrgridsh.stamp[k] == nrgridsh.stampid || n >= NR_FACE_SHADOWS )
++				continue;
++			if( nrsh.st[nrshl[k].light].slot < 0 || !nrsh.st[nrshl[k].light].ready )
++				continue; // no map yet: the same as a lamp the grid does not hold
++			nrgridsh.stamp[k] = nrgridsh.stampid;
++			set[n] = k;
++			score[n] = 1.0e30f - (float)i;
++			n++;
++		}
++
 +		for( int x = lo[0]; x <= hi[0]; x++ )
 +		for( int y = lo[1]; y <= hi[1]; y++ )
 +		for( int z = lo[2]; z <= hi[2]; z++ )
@@ -7333,6 +7724,13 @@ index 00000000..684987ad
 +		}
 +	}
 +
++	if( grp && !cached )
++	{
++		grp->shframe = nrsh.frame + 1;
++		grp->shn = n;
++		memcpy( grp->shset, set, sizeof( int ) * n );
++	}
++
 +	same = n == nrsh_face_n;
 +	for( int i = 0; same && i < n; i++ )
 +		same = set[i] == nrsh_face_set[i];
@@ -7365,9 +7763,9 @@ index 00000000..684987ad
 +		for( int i = 0; i < NR_SURF_LIGHTS; i++ )
 +		{
 +			ls[i] = -1.0f;
-+			for( int k = 0; k < n && ns->light[i] >= 0; k++ )
++			for( int k = 0; k < n && ns->light[i] >= 0 && ns->light[i] < nrsh.numst; k++ )
 +			{
-+				if( nrshl[set[k]].light == ns->light[i] )
++				if( set[k] == nrsh.kof[ns->light[i]] )
 +					ls[i] = (float)k;
 +			}
 +			nrsh_face_lights[i] = ns->light[i];
@@ -8774,15 +9172,25 @@ index 00000000..684987ad
 +{
 +	matrix4x4 identity;
 +	int mat = R_NewRenderStudioMaterial( texname, flags );
++	qboolean glass = false;
 +
 +	if( FBitSet( flags, STUDIO_NF_ADDITIVE ))
-+		return false;
++	{
++		char lower[64];
++
++		// an additive visor or lens keeps its glow; the glass pass adds only the highlights and the reflection on top
++		NR_LowerCopy( lower, texname, sizeof( lower ));
++		if( FBitSet( flags, STUDIO_NF_CHROME ) || NR_FindWord( nr_studio_words, ARRAYSIZE( nr_studio_words ), lower, -1 ) != NR_MAT_VISOR )
++			return false;
++		mat = NR_MAT_VISOR;
++		glass = true;
++	}
 +
 +	if( mat == NR_MAT_LIGHT )
 +		mat = NR_MAT_PLASTIC;
 +
 +	nr.cur = &nr.model;
-+	NR_BeginPass( false, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
++	NR_BeginPass( glass, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
 +	Matrix4x4_LoadIdentity( identity );
 +	NR_SetObjectMatrix( identity );
 +	GL_Bind( XASH_TEXTURE2, tr.grayTexture );
