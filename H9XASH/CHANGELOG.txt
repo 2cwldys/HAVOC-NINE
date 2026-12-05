@@ -4,6 +4,7 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Not yet released (after build 1.70)
 -----------------------------------
+  2026-12-03  c4c5a3d3  Auto changelog generation js script
   2026-12-03  be4539bf  ORIGIN 67 and 68: the right date
   2026-12-03  427dbb32  Movement: a player can stand up where the map's standing and ducking hulls disagree (Alexandria MSR floor)
   2026-12-03  0fe50140  Bot plaque jobs: Soldier for the Republic's bots, Insurgent for the Insurrection's, Laborer for the citizens

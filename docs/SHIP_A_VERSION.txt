@@ -56,6 +56,7 @@ including the H9XASH updater on the site in the downloads/ section, and within t
   of <build>; the Linux, web and ZIP parity pass (the last of a batch) has run on this batch, not an earlier one.
 - THE GAME SERVER IS THE NEW BUILD: .\ship.ps1 -UpdateServer (update-game.ps1 -Apply on the host), and verify-release.ps1 has no WARN for the game
   server folder.
+- THE CHANGELOG SHIPS: stage-h9xash.ps1 writes H9XASH\CHANGELOG.txt from git (tools\changelog.mjs) after the build is settled, so every package and the manifest carry it; its top section is the build being shipped. Commit it with the release commit.
 Say in the ship report, for each of the five, the value checked (the build, the hash) and where it was read.
 
 1. THE ORDER (what ran for 1.63; ~45 minutes of machine time)

@@ -676,6 +676,18 @@ if (-not $NoPrepare) {
     }
 }
 
+# ---- the changelog: H9XASH\CHANGELOG.txt written from git, after the build is settled, so it ships in every package (tools\changelog.mjs) --------
+
+if (-not $DryRun) {
+    $changelogJs = Join-Path $Here 'tools\changelog.mjs'
+    if ((Test-Path -LiteralPath $changelogJs) -and (Get-Command node -ErrorAction SilentlyContinue) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        & node $changelogJs --out (Join-Path $Source 'CHANGELOG.txt')
+        if ($LASTEXITCODE -ne 0) { Write-Host '  [WARN] the changelog was not written (tools\changelog.mjs stopped); the package carries the last one' -ForegroundColor Yellow }
+    } else {
+        Write-Host '  [WARN] no changelog written: needs tools\changelog.mjs, node and git in this copy; the package carries the last one' -ForegroundColor Yellow
+    }
+}
+
 $build = 'local'
 $versionFile = Join-Path $Root 'VERSION.txt'
 if (Test-Path -LiteralPath $versionFile) {
