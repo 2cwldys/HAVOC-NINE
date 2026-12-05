@@ -1,0 +1,68 @@
+H9BMPGEN -- THE COMMAND LINE
+============================
+
+The window's whole job without the window: for scripts and for a machine with no display.
+
+    h9bmpgen.exe make ...                   in the built folder (a console program)
+    py -3 h9bmpgen.py make ...              from the source
+    run.cmd / run.sh start the WINDOW.
+
+    h9bmpgen make --help        every option
+    h9bmpgen --check            what was found (numpy, Pillow, tkinter, onnxruntime, a matting model)
+    h9bmpgen --selftest         render a model with a known texture, make the texture again from those pictures, compare
+
+Exit codes:  0 it worked (for --selftest: every check passed)
+             1 the job failed, or a check failed (a message says which)
+             2 the command line was wrong (nothing was done)
+
+
+MAKE
+----
+    h9bmpgen make --model gordon.mdl --front front.png --back back.png --out D:\textures
+    h9bmpgen make --model hero.glb --front a.jpg --left side.jpg --angle 135=b.jpg --out D:\textures --size 512 --fill mirror
+
+  --model FILE        a GoldSrc .mdl (each texture is made at its own size), or a .glb, .gltf, .obj or .fbx with UVs.
+  --front PIC         a picture of the front. Repeatable, like the other sides.
+  --back PIC          the back.
+  --left PIC          his left side (his nose points to the left of the picture).
+  --right PIC         his right side.
+  --angle DEG=PIC     any other side: degrees around him, 0 front, 90 his left, 180 back, 270 his right (45=pic.png is a
+                      front-left three quarter view).
+  --out DIR           where the files go (made when missing).
+  --name NAME         the start of the file names (default: the model's file name).
+  --size N            a mesh's texture size, 16 to 1024 (default 512). An .mdl keeps the sizes of its own textures.
+  --texture PIC       a mesh's own picture when it is not inside or beside the file.
+  --fill MODE         the texels no picture sees:
+                        own      the model's own texture there, its colours shifted toward what the pictures show nearby
+                        surface  the seen colours spread across the model (nearest by distance in 3D, blended)
+                        mirror   the other side (x to -x) where that was seen; the rest as auto
+                        auto     own when the model has a picture of its own (every .mdl), else surface (default)
+  --no-even-light     keep the pictures' own light and shade (by default slow changes of light inside each colour region
+                      are evened out, because the game lights the model itself).
+  --no-bend           fit with scale, offset and roll only, without the smooth bend that lines the limbs up.
+  --pose P            an .mdl's pose: auto (default: the rest pose or the first sequence's frame 0, whichever stands
+                      straighter), rest, or seq:N:FRAME.
+  --facing F          the way the character faces in the file: auto (default), -y, +x, +y, -x.
+  --no-mdl-copy       for an .mdl, do not write NAME_bmpgen.mdl.
+  --no-check-pictures do not write the NAME_check folder.
+  --dither            dither the 256 colour picture.
+  --quiet             print only the last line.
+
+Written to DIR:
+    NAME_<texture>.bmp     8 bit, 256 colours, per texture of an .mdl (NAME_texture.bmp for a mesh)
+    NAME_<texture>.png     the same in full colour; the playermodel maker's Picture box takes it
+    NAME_bmpgen.mdl        an .mdl copy with the new textures in their slots (and NAME_bmpgenT.mdl when the textures
+                           live in a T file)
+    NAME_check\            matte_<n>_<side>.png (the matte), fit_<n>_<side>.png (the fitted model over the picture: orange
+                           the model, purple the matte), seen_<texture>.png (green seen, blue mirrored, red filled)
+
+No input file is ever written over: a save whose output path is one of the input files stops before writing anything.
+
+What it prints: the model (triangles, textures, pose, facing), which matting was used, per picture the matte and the fit (pixels
+per unit, roll, overlap of the outlines before and after the bend), and per texture the share of its texels that were seen,
+mirrored and filled.
+
+
+ENVIRONMENT
+-----------
+H9BMPGEN_TRACE=1    on a failure, show the full Python traceback instead of one line.

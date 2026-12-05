@@ -1,0 +1,11 @@
+# H9 BMP Generator's dependencies. setup.cmd and setup.sh install these into a virtual environment beside this file;
+# nothing is installed into the system Python. tkinter comes with Python itself.
+#
+# That is all: matting, fitting, projecting and the viewer are the program's own numpy code. No scipy, no OpenCV, no torch.
+#
+# Optional, NOT installed by setup: onnxruntime (or onnxruntime-directml on Windows). With it installed AND a matting model
+# file in model\ (README.txt, MATTING), that model cuts the character out of pictures that have no alpha channel. Without
+# either, the built in matting is used. The program never downloads anything.
+
+numpy>=1.24
+Pillow>=10.0
