@@ -39,3 +39,7 @@
 [submodule "bat2exe"]
 	path = bat2exe
 	url = https://github.com/julianollivieira/b2executable.git
+[submodule "nodemod-goldsrc"]
+	path = nodemod-goldsrc
+	url = https://github.com/nodemod/nodemod-goldsrc
+	ignore = dirty
