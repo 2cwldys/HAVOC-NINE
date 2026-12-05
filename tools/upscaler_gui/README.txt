@@ -20,6 +20,7 @@ RUNNING IT
     py -3 h9upscale.py --check      say what it found and exit
     py -3 h9upscale.py --selftest   upscale one picture and a small skybox, check the result, then exit
     py -3 test_skybox.py            check the skybox code on its own, with no model (exit 0 = passed)
+    py -3 h9upscale.py upscale ...  the command line (info, upscale, compare), and `mcp` for an AI client: CLI.txt
 
 --check only proves the imports resolved. --selftest is what proves a BUILT copy works: it runs a
 small picture with a hard edge, a gradient and a transparent corner through the real model, then
@@ -106,6 +107,14 @@ REVIEW   the point of the whole program. Every result at 1:1 against the origina
          Lanczos control, sorted worst first by DRIFT -- shrink the result back to its original
          size and measure how far it moved. Lanczos scores about 2. Much higher means the model
          put something there that was never in the source. Look before you save.
+
+
+THE COMMAND LINE AND AN AI CLIENT
+---------------------------------
+Everything the window does can be done without it: h9upscale.py info, upscale and compare take pictures, folders, maps, WADs, .res
+files, lists and skybox folders and write PNG or TGA, to a folder or into the game's materials folder. h9upscale.py mcp starts a Model
+Context Protocol server (JSON-RPC on stdin and stdout) that lets an AI client such as Claude add textures, upscale a few, look at a
+source | Lanczos | model picture, change the fidelity and save. CLI.txt has the options and the tool list. There is no tool that runs code.
 
 
 THE MODEL IS NOT IN GIT

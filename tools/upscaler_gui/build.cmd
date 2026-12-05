@@ -53,6 +53,15 @@ if errorlevel 1 (
 	exit /b 1
 )
 
+echo --- and the command line program
+"%OUT%\H9Upscaler\h9upscale.exe" --selftest
+if errorlevel 1 (
+	echo.
+	echo   h9upscale failed its own test. Do not ship it.
+	pause
+	exit /b 1
+)
+
 echo.
 echo   Built: %OUT%\H9Upscaler
 echo   That folder is the whole program. Zip it to pass it on.

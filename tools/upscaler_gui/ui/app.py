@@ -80,6 +80,7 @@ class App(ttk.Frame):
         self.game_dir = None      # the mod folder (ts) the game's files came from, where "Save into game..." writes
 
         self._build()
+        theme.autowrap(self)
         self.after(80, self._drain)
 
     # ---------------------------------------------------------------- layout
@@ -199,6 +200,8 @@ class App(ttk.Frame):
                              "Lanczos. 0 turns it off. Sky faces are saved as 24-bit TGA, which is what the engine reads.",
                   style="Muted.TLabel").grid(row=5, column=2, sticky="w", pady=(10, 0))
 
+        ttk.Button(opts, text="Reset to defaults", command=self.reset_run).grid(row=6, column=0, columnspan=2, sticky="w", pady=(12, 0))
+
         run = ttk.Frame(t)
         run.pack(fill="x", pady=(0, 10))
         self.go = ttk.Button(run, text="Upscale", style="Accent.TButton", command=self.start)
@@ -266,6 +269,15 @@ class App(ttk.Frame):
         self._bd_photo = ImageTk.PhotoImage(big.crop((0, 0, w, h)))
         self.canvas.create_image(0, 0, image=self._bd_photo, anchor="nw", tags="bd")
         self.canvas.tag_lower("bd")
+
+    def reset_run(self):
+        """Fidelity, scale, tile, format and the sky limit back to their defaults."""
+        self.blend.set(1.0)
+        self.scale_to.set(4)
+        self.tile.set(256)
+        self.out_format.set("png")
+        self.sky_limit.set(sk_default_limit())
+        self._blend_text()
 
     def _blend_text(self):
         v = self.blend.get()

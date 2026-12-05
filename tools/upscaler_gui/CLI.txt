@@ -1,0 +1,84 @@
+H9 UPSCALER -- COMMAND LINE AND AI SERVER
+=========================================
+
+The window's work without the window. Same code (engine\runner.py, core\goldsrc.py, core\skybox.py), same results.
+
+    py -3 h9upscale.py info     PATH...                          what the files hold; needs no model
+    py -3 h9upscale.py upscale  PATH... --out DIR | --into-game TS   upscale and write
+    py -3 h9upscale.py compare  PATH --match NAME --out FILE.png     one texture, source | Lanczos | model, side by side
+    py -3 h9upscale.py mcp      [--work DIR] [--game TS]             the MCP server for an AI client
+
+In the built folder it is H9Upscaler.exe in place of py -3 h9upscale.py. No arguments opens the window; --check and --selftest work as
+before. Exit status: 0 done, 1 something failed, 2 wrong use. Progress goes to stderr (-q silences it); results go to stdout.
+
+
+WHAT PATH CAN BE
+----------------
+    a picture (png bmp tga jpg gif)       one texture
+    a folder                              its pictures (-r: the folders below it too)
+    a map .bsp                            every texture it draws: its own and the ones it takes from the WADs
+    a map's .res                          the map beside it, else every WAD the list names
+    a .wad                                every texture in it (decals.wad as decals)
+    a .txt or .lst                        texture names, one a line, found in the game folder's WADs
+    --sky DIR                             a folder of skybox sets: six faces <set>rt bk lf ft up dn (repeat for several folders)
+
+Duplicates (the same pixels under another name) are one job. The WADs are found in the game folder: --game TS, or the folder above maps\
+of the first map given.
+
+Choosing:
+    --match NAME      only this: an id from info, a name, a glob (wall*) or a sky set name; repeat for several
+    --max N           at most N textures
+
+
+UPSCALE
+-------
+    h9upscale.py upscale D:\Games\ts\maps\ctb_deadheat.bsp --match dm_* --scale 2 --fidelity 0.5 --out D:\hd
+    h9upscale.py upscale --sky D:\Games\ts\gfx\env --match xt_medibeach --into-game D:\Games\ts
+
+    --fidelity F      0..1. 1 is the model alone; lower mixes toward a plain Lanczos enlargement and invents less. Weaves, grates
+                      and dithered metal want 0.25 to 0.5; painted and photographic textures are fine at 1 (default 1)
+    --scale 2|3|4     size. The model is a 4x one; 2 and 3 come down from its result, which beats resizing the source (default 4)
+    --max-drift D     sky faces: a face the model would move further than D from its source is mixed back toward Lanczos; 0 = off
+                      (default 6.5)
+    --tile N          how much goes to the card at once: 128 to 512 (default 256). Lower if video memory is tight
+    --model F         a different .onnx model
+    --out DIR         write here, named after the sources. A sky face is always a 24-bit TGA named as the engine asks
+    --into-game TS    (TS may be any folder, such as an empty one named ts to copy over the game's)
+                      write under TS\materials where the engine reads them: a map's textures to materials\maps\<map>.bsp\<name> (or
+                      materials\common with --common), a WAD's and a list's to materials\common, decals to materials\decals, sky
+                      faces to materials\gfx\env. Play with host_allow_materials 2
+    --common          a map's textures go to materials\common for every map, not for that map only
+    --format png|tga  the same pixels either way (default png)
+    --compare DIR     also write a source | Lanczos | model picture of every texture to DIR
+
+It prints how long it took, which provider ran it (DmlExecutionProvider is the GPU), the texture the model changed most and, for a sky,
+whether the four sides were found in order and joined. DRIFT is how far a result moves from its source when shrunk back; a plain
+Lanczos scores about 2, and above about 8 the model is inventing structure: lower --fidelity and compare again.
+
+COMPARE
+    h9upscale.py compare D:\Games\ts\maps\ctb_deadheat.bsp --match mp_garagedoor3a --out D:\look\door.png [--crop 96 --x 40 --y 40 --zoom 2]
+The same patch of the source (nearest), a Lanczos enlargement and the model's result, at the same size. --crop is the patch size in
+source pixels, --x and --y its corner (default the centre), --zoom blows each panel up (default: about 384 pixels a panel).
+
+INFO
+    h9upscale.py info D:\Games\ts\specialists.wad --match a*
+An id, the name, the size and where each goes in the game, and how many textures there are.
+
+
+AN AI CLIENT (MCP)
+------------------
+    h9upscale.py mcp --work D:\hd [--game D:\Games\ts] [--model F] [--tile N]
+
+A Model Context Protocol server on stdin and stdout (JSON-RPC, one message a line; nothing to install) for an AI client such as Claude
+Code or Claude Desktop. Add it as a stdio server, for example in .mcp.json:
+    {"mcpServers": {"h9upscale": {"command": "H9Upscaler.exe", "args": ["mcp", "--work", "D:\\hd"]}}}
+--work   where `save` writes, under a folder name inside it (made when missing). The server writes nowhere else.
+--game   the mod folder: the WADs are found in it and `save` may write under its materials folder (into_game=true). Without it the
+         server never touches the game.
+`save` has three ways out: folder=NAME (flat files in <work>/NAME), ts_folder=NAME (a tree <work>/NAME/materials/... in the layout the
+engine reads, to copy over the game's ts folder and play at once with host_allow_materials 2) and into_game=true (that tree straight
+into --game).
+Tools: guide, add, add_sky, list, upscale, compare, save. add takes pictures, folders, maps, .res, WADs and lists; upscale takes a
+selection, fidelity, scale and max_drift; compare returns the source | Lanczos | model picture as an image, so the client can judge a
+fidelity setting on a few textures before it runs a whole map. There is no tool that runs code and no tool that reads anything but the
+paths it is given.

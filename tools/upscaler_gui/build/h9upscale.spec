@@ -65,8 +65,24 @@ exe = EXE(
     icon=str(ICON) if ICON.is_file() else None,
 )
 
+# the same program as a console exe beside the window: the command line (info, upscale, compare) and the MCP server need stdin
+# and stdout, which a windowed exe does not have
+exe_cli = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="h9upscale",
+    debug=False,
+    strip=False,
+    upx=False,
+    console=True,
+    icon=str(ICON) if ICON.is_file() else None,
+)
+
 coll = COLLECT(
     exe,
+    exe_cli,
     a.binaries,
     a.datas,
     strip=False,

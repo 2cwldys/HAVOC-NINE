@@ -3,6 +3,7 @@
     py -3 h9upscale.py                 the window
     py -3 h9upscale.py --model <.onnx> a different model
     py -3 h9upscale.py --check         say what it found and exit, for a build check
+    py -3 h9upscale.py upscale ...     the command line (info, upscale, compare); mcp is the AI server. CLI.txt
 
 It needs the model beside it as model\\4xLSDIRplus.onnx, or wherever --model points. The model is
 not in git: it is 64 MB and belongs to the build, not the source. tools/upscaler_gui/README.txt
@@ -33,6 +34,13 @@ def default_model() -> Path:
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] in ("info", "upscale", "compare", "mcp"):
+        # the command line and the MCP server (core/cli.py, core/mcp.py); everything else below is the window and its checks
+        if sys.argv[1] == "mcp":
+            from core.mcp import main as mcp_main
+            return mcp_main(sys.argv[2:], default_model)
+        from core.cli import main as cli_main
+        return cli_main(sys.argv[1:], default_model)
     ap = argparse.ArgumentParser(description="H9 Upscaler")
     ap.add_argument("--model", default=None)
     ap.add_argument("--check", action="store_true",
@@ -119,7 +127,36 @@ def main() -> int:
               % ("-".join(sky.ring), "joined" if sky.ring_joined else "NOT joined", len(sky.faces), side * s,
                  time.time() - t1, "OK" if sky_ok else "FAILED"))
 
-        good = ok and hard and drift < 40 and sky_ok
+        # the command line and the MCP server: a picture added and upscaled through the session, and the protocol answering
+        import io
+        import json
+        import tempfile
+
+        from core import mcp as M
+        from core import mcp_protocol as PR
+        from core.session import Session
+        from PIL import Image
+
+        tmp = tempfile.mkdtemp(prefix="h9up-selftest-")
+        Image.fromarray(a[:, :, :3]).save(tmp + "/t.png")
+        sess = Session(model, tile=128)
+        msgs = [{"method": "initialize", "params": {"protocolVersion": "2025-06-18"}}, {"method": "tools/list"},
+                {"method": "tools/call", "params": {"name": "add", "arguments": {"paths": [tmp + "/t.png"]}}},
+                {"method": "tools/call", "params": {"name": "upscale", "arguments": {"scale": 2}}},
+                {"method": "tools/call", "params": {"name": "compare", "arguments": {"select": "t.png"}}},
+                {"method": "tools/call", "params": {"name": "upscale", "arguments": {"fidelity": 5}}}]
+        wire = "".join(json.dumps({"jsonrpc": "2.0", "id": i + 1, **m}) + "\n" for i, m in enumerate(msgs)).encode()
+        out = io.BytesIO()
+        PR.serve(M.tools(sess, tmp, None), {"name": "t", "version": "0"}, "", io.BytesIO(wire), out, lambda m: None)
+        ans = [json.loads(x) for x in out.getvalue().decode().splitlines()]
+        names = {t["name"] for t in ans[1]["result"]["tools"]}
+        pic = [c for c in ans[4]["result"]["content"] if c["type"] == "image"]
+        mcp_ok = (len(ans) == len(msgs) and {"add", "upscale", "compare", "save"} <= names and bool(pic)
+                  and ans[5]["result"].get("isError") is True)
+        print("mcp        : %d tools, add, upscale and a picture through the protocol, a bad value is an error -> %s"
+              % (len(names), "OK" if mcp_ok else "FAILED"))
+
+        good = ok and hard and drift < 40 and sky_ok and mcp_ok
         print("result     :", "OK" if good else "FAILED")
         return 0 if good else 1
 

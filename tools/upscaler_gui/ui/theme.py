@@ -14,6 +14,7 @@ focused.
 """
 from __future__ import annotations
 
+import re
 import tkinter as tk
 from tkinter import ttk
 
@@ -135,3 +136,60 @@ def tag_colours(tree: ttk.Treeview) -> None:
     tree.tag_configure("warn", foreground=WARN)
     tree.tag_configure("bad", foreground=BAD)
     tree.tag_configure("muted", foreground=MUTED)
+
+
+_SENTENCE = re.compile(r"(?<=[a-z0-9)])(?<!e\.g)(?<!i\.e)\. (?=[A-Z(])")
+
+
+def tidy_text(text: str) -> str:
+    """A long blurb with a line break after each sentence (not inside numbers, e.g. or i.e.)."""
+    return _SENTENCE.sub(".\n", text)
+
+
+def autowrap(root, min_len: int = 40) -> None:
+    """Every long label in the window wraps to the width it really has and keeps doing so when the window is resized; a blurb of
+    several sentences gets a line break after each sentence. Call it once, after the window is built."""
+    seen = set()
+
+    def walk(w):
+        for c in w.winfo_children():
+            yield c
+            yield from walk(c)
+
+    for lab in list(walk(root)):
+        if not isinstance(lab, ttk.Label) or str(lab) in seen:
+            continue
+        seen.add(str(lab))
+        try:
+            textvar = str(lab.cget("textvariable"))
+            txt = str(lab.cget("text"))
+            wrapped = int(float(str(lab.cget("wraplength")) or 0)) > 0
+        except tk.TclError:
+            continue
+        if not (wrapped or textvar or len(txt) >= min_len):
+            continue
+        if txt and not textvar and len(txt) >= min_len:
+            lab.configure(text=tidy_text(txt))
+        parent = lab.nametowidget(lab.winfo_parent())
+
+        def fit(e=None, lab=lab, parent=parent):
+            try:
+                width = parent.winfo_width()
+                if width < 80:
+                    return
+                mgr = lab.winfo_manager()
+                if mgr == "grid":
+                    room = width - lab.winfo_x() - 16
+                elif mgr == "pack" and lab.pack_info().get("side") in ("left", "right"):
+                    others = sum(c.winfo_reqwidth() + 12 for c in parent.winfo_children() if c is not lab and c.winfo_manager())
+                    room = width - others - 16
+                else:
+                    room = width - 16
+                room = max(140, int(room))
+                if abs(int(float(str(lab.cget("wraplength")) or 0)) - room) > 6:
+                    lab.configure(wraplength=room)
+            except tk.TclError:
+                pass
+
+        parent.bind("<Configure>", fit, add="+")
+        lab.after_idle(fit)
