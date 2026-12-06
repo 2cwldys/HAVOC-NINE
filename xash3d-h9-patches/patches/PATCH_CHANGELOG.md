@@ -2462,3 +2462,22 @@ every face forced to STUDIO_NF_CHROME, additive). R_StudioDrawPoints started the
 shell's pass was drawn by the model program with the model's own textures and lighting instead of the additive chrome. gl_studio.c:
 the pass starts only when the entity's renderfx is not kRenderFxGlowShell, which is the shell's pass alone; the model's own pass
 keeps the new renderer. One line, the hunk's line count unchanged; edited in the patch and in the tree, `git apply -R --check` in place.
+
+### 2026-12-06 -- engine-h9-menubgvideo.patch: AVI_CloseVideo no longer calls FFmpeg that is not loaded (the crash on quit)
+
+A dedicated server crashed on every quit: `Crash: address 00000000`, from `Host_Shutdown` -> `CL_Shutdown` ->
+`SCR_FreeCinematic` -> `AVI_CloseVideo( CIN_LOGO )`. This patch had taken out `AVI_CloseVideo`'s `if( Avi->active )` guard
+so that `AVI_OpenVideo`'s failure paths could free what they had allocated, on the grounds that the FFmpeg frees are
+NULL-safe. They are, on their arguments; but with `--enable-ffmpeg-dlopen` each one is called through a function pointer
+(`pswr_free`, `pavcodec_free_context`, ...) that is NULL when FFmpeg was never loaded (a dedicated server never loads it, a
+client without the 11 FFmpeg DLLs fails to) and NULL again after `AVI_Shutdown` (Sys_FreeLibrary clears the exports). So the
+same call to address 0 waited for any client without FFmpeg on quit, on leaving the menu (`UI_SetActiveMenu` closes
+CIN_LOGO) and in `UI_PrecacheMenuBgVideo`'s failure path. `AVI_CloseVideo` now returns at once, after clearing the state,
+when `avi_initialized` is false (FFmpeg absent, failed to load or validate, or already shut down; `cached_audio` would point
+into the freed pool then, so it is not freed either), and each FFmpeg free is also skipped when its own pointer is NULL
+(`AVI_FREE_IF_LOADED`, a plain call when FFmpeg is linked rather than dlopened). With FFmpeg loaded nothing changes: the
+failure paths and the AVI_REWIND close-and-reopen loop of the menu background video work as before. Generated as the diff
+from the tree after `engine-h9-userinfo-client.patch` to the edited tree; only the `AVI_CloseVideo` hunk and the line
+offsets of the two hunks after it changed. Checked: the whole chain (68 patches, `xash.bat` order) applied to pristine
+`e8d773ea` by plain `git apply`, 0 rejects, and this patch reverse-checks in place in the result.
+Then, the same day: `avi_ffmpeg.h` gets `F( av_find_input_format );` in its typeof list as well. The patch had declared `pav_find_input_format` only in the list used without typeof, so wherever `XASH_HAVE_TYPEOF` is 1 (MSVC 19.51 / VS 2026 18.1 and newer, gcc, clang) `avi_ffmpeg.c` failed with C4013 'pav_find_input_format undefined'; the shipped DLL was linked by MSVC 14.50, which takes the other list. Regenerated the same way; the chain checked again (68 of 68 by plain `git apply` on pristine `e8d773ea`, this patch reverse-checks in place), and the engine compiled with MSVC 14.51.
