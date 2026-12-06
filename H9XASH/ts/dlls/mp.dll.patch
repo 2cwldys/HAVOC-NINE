@@ -16,9 +16,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 2026-11-02 are target hl alone (changes 7 and 8; the client is built
                 apart, its own client.dll.patch); the build of 2026-11-03 is both
                 (change 9); the build of 2026-11-04 is target hl alone (change 10); the build of 2026-11-05 is both (change 11);
-                the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20); the build of 2026-12-01 is target hl alone (change 21); the build of 2026-12-03 is both (change 22)
-Size          : 1119232 bytes
-SHA256        : A0E0B49A47620EC1B54E82E6942B582E45C16616E6145C0F5714A7AE354251CB
+                the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20); the build of 2026-12-01 is target hl alone (change 21); the build of 2026-12-03 is both (change 22); the builds of 2026-12-05 are both (changes 23 and 24)
+Size          : 1123328 bytes
+SHA256        : 7B9464DA3FF736BDACAEAD3F808888F2BF3A77E938C9BBC1475A0BFF00460EDF
 client.dll    : 1395712 bytes (its own client.dll.patch)
 SHA256        : 1EB267EE86A143B60C21DDB15D86627F706C8E80D11B3C2B2E8C14A551A009C6
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),

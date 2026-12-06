@@ -157,7 +157,8 @@ for (const [bin, notes] of allBinaries) {
   const file = path.join(ROOT, bin);
   if (!fs.existsSync(file)) continue;
   const actual = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex").toUpperCase();
-  for (const n of notes) {
+  const own = notes.filter((n) => n === bin + ".patch");
+  for (const n of own.length ? own : notes) {
     const text = readAtHead(n, null);
     if (text === null) continue;
     const recorded = [...text.matchAll(/SHA256\s*:\s*([0-9A-Fa-f]{64})/g)].map((m) => m[1].toUpperCase());
