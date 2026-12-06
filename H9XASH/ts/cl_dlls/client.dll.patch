@@ -1287,3 +1287,6 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
     client.dll MD5 : 0e2f5cde52564de356a9f50bc0b7f4bc
 
+56. Your own chat line over your own head (2026-12-05, after item 55): cl_h9_chatbubble_own (now 1 by default) shows the player's own line in a box over his own head, drawn exactly as every other speaker's box is (the same Show over his located head: art, text, pointer, fade, the lift over the typing sprite), seen while his view is in third person; the box near the top of the screen is gone. The switch still asks the server for his own line (userinfo _h9chatbubble 1s). Nothing else changed. The Linux client.so is not rebuilt in this change.
+
+    client.dll MD5 : 6ee90038f01682fba0167255baf88df2
