@@ -7,11 +7,12 @@
 // <function> is the name after "Class::" (ScriptCmd_Quest, CMSMonster::Speak also works). <function>=<code> gives the
 // fallback's body ("TradeItem=return NULL;"); without it a bool returns true, an msstring "0", a void nothing.
 import { readFileSync, writeFileSync } from "node:fs";
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // a name from the command line is matched as plain text
 const [file, why, ...names] = process.argv.slice(2);
 const L = readFileSync(file, "latin1").split("\n");
 for (const spec of names) {
   const [name, given] = spec.split(/=(.*)/s);
-  const bare = name.replace(/^\w+::/, ""), cls = name.includes("::") ? name.split("::")[0] : "\\w+";
+  const bare = esc(name.replace(/^\w+::/, "")), cls = name.includes("::") ? esc(name.split("::")[0]) : "\\w+";
   // the first definition by this name whose body is not fenced yet (overloads are fenced one after another)
   const re = new RegExp(`^[\\w<>:\\*&\\s]*\\b${cls}\\s*::\\s*${bare}\\s*\\(`);
   const openOf = (s) => L.findIndex((l, i) => i >= s && /^\{\s*(\/\/.*)?$/.test(l));

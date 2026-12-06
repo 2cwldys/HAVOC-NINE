@@ -6,10 +6,11 @@
 //   }
 //   node tools/unfence.mjs <file> <function> ...      (the name after "Class::", as fence.mjs takes it)
 import { readFileSync, writeFileSync } from "node:fs";
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // a name from the command line is matched as plain text
 const [file, ...names] = process.argv.slice(2);
 const L = readFileSync(file, "latin1").split("\n");
 for (const name of names) {
-  const bare = name.replace(/^\w+::/, ""), cls = name.includes("::") ? name.split("::")[0] : "\\w+";
+  const bare = esc(name.replace(/^\w+::/, "")), cls = name.includes("::") ? esc(name.split("::")[0]) : "\\w+";
   const re = new RegExp(`^[\\w<>:\\*&\\s]*\\b${cls}\\s*::\\s*${bare}\\s*\\(`);
   const start = L.findIndex((l) => re.test(l));
   if (start < 0) { console.log(`not found: ${name}`); continue; }

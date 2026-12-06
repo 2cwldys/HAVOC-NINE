@@ -9,7 +9,7 @@
 // Files: ours first (msscript/sounds/replacements: our own files in the place of Half-Life's), then Classic's msc folder
 // (HL_DIR/msc, MSRevive/assets, GPLv3). Nothing is copied from Half-Life's valve folder: a file HAVOC 9 already has (its
 // own valve folder, H9XASH/valve, or ts) is left to the game, and the rest are made by sounds/make_replacements.mjs.
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, readdirSync, rmSync, constants } from "node:fs";
 import { join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -159,8 +159,12 @@ licences.push(["msscript/scripts", "README-scripts-classic.txt", join(ROOT, "scr
 for (const [dir, name, from] of licences) {
   const rel = dir.split("\\").join("/") + "/" + name;
   const ours = rel.startsWith("addons/msscript/") || rel.startsWith("msscript/"); // msscript's own folders, not listed
-  if (!ours && existsSync(join(ts, rel)) && !added.has(rel)) continue; // the game's own file of that name is left alone
-  put(from, join(ts, rel));
+  // The game's own file of that name is left alone. The copy itself refuses to overwrite it, so nothing can change
+  // between a check and the copy.
+  const to = join(ts, rel);
+  mkdirSync(dirname(to), { recursive: true });
+  try { copyFileSync(from, to, ours || added.has(rel) ? 0 : constants.COPYFILE_EXCL); }
+  catch (e) { if (e.code === "EEXIST") continue; throw e; }
   if (!ours) added.add(rel);
 }
 writeFileSync(manifest, [...added].sort().join("\n") + "\n", "latin1");
