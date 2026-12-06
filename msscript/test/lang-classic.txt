@@ -1,0 +1,72 @@
+LANG start ï¿½Pentï¿½P(1,790526024)
+LANG r1a apple
+LANG r1b nosuchword_xyz
+LANG r1c apple
+LANG r1d lt_word
+LANG r1e lt_word
+LANG r2 c1_from_t1 c2_from_base
+LANG r3a multi_base
+LANG r3a multi_t1_first
+LANG r3a multi_t1_second
+LANG r3b ovr_t1_override
+LANG r3b ovr_t1_after
+LANG r4a start
+LANG r4a true_goes_on
+LANG r4b in_block
+LANG r4b after_block
+LANG r5a sameline_true
+LANG r5a after
+LANG r5b nextline_true
+LANG r5b after
+LANG r5c after
+LANG r5c block_true
+LANG r5c else_sameline
+LANG r5c else_nextline
+LANG r5c end
+LANG r5d 1 begin
+LANG r5d 1 is_one
+LANG r5d 1 after_chain
+LANG r5e 1 is_one
+LANG r5e 1 after_chain_no_else
+LANG r5d 2 begin
+LANG r5d 2 is_two
+LANG r5d 2 after_chain
+LANG r5e 2 is_two
+LANG r5e 2 after_chain_no_else
+LANG r5d 3 begin
+LANG r5d 3 is_else
+LANG r5d 3 after_chain
+LANG r5e 3 after_chain_no_else
+LANG r6a one
+LANG r6a two
+LANG r6a three
+LANG r6a after_stray_event_runs
+LANG r6c one
+LANG r6c two
+LANG r6b calling_swallowed_alone
+LANG r6b calling_open
+LANG r6b open_start
+LANG r6b swallowed_line
+LANG r6b open_returned
+LANG r6c after_stray2_event
+LANG r8b start
+LANG r8b end
+LANG r8c lt_case v_one
+LANG r8d after
+LANG r8d true_if_next_line
+LANG r8e name_is Language Test
+LANG r9a params banana1
+LANG r9b self_count 1.00
+LANG r9c inner
+LANG r10 fx_activated
+LANG r11 nextline_a
+LANG r11 nextline_b
+LANG r_end_of_run
+LANG r9a params PARAM1
+LANG r10 t1_callevent_lt_fx_only
+LANG r10 fx_heard_callexternal
+LANG r10 t1_heard_game_damaged
+LANG r10 fx_heard_game_damaged
+LANG r7 count_after_12s 0
+LANG r7 count_after_func 1.00
+LANG done

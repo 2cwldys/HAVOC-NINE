@@ -1,0 +1,95 @@
+// HAVOC 9 adventure: the titles a character's skills earn it (registertitle; the engine picks the best one whose skills
+// are the character's highest and at least TITLE_MINSKILL: src/character/playertitles_classic.cpp). Classic's
+// titles.script, which this one replaces, with the titles of skills a TS player cannot train left out (Archery, Spell
+// Casting, Parry) and the gun skills' added. Pole Arms is shown as Other Melee.
+{
+	setvarg SK_SWORD swordsmanship
+	setvarg SK_MARTIAL martialarts
+	setvarg SK_SMARMS smallarms
+	setvarg SK_AXE axehandling
+	setvarg SK_BLUNT bluntarms
+	setvarg SK_POLEARMS polearms
+	setvarg SK_SIDEARMS sidearms
+	setvarg SK_PRIMARIES primaries
+	setvarg SK_SPECIALS specials
+	setvarg SK_HEAVY heavy
+	setvarg SK_ENERGY energy
+
+	setvar SK_LVL1_MIN 4
+	setvar SK_LVL2_MIN 10
+
+	registertitle Adventurer
+
+	// One skill above the rest
+	setvar TITLE_MINSKILL SK_LVL1_MIN
+	registertitle Swordsman SK_SWORD
+	registertitle "Martial Artist" SK_MARTIAL
+	registertitle Rogue SK_SMARMS
+	registertitle Barbarian SK_AXE
+	registertitle Basher SK_BLUNT
+	registertitle Lineman SK_POLEARMS
+	registertitle Gunslinger SK_SIDEARMS
+	registertitle Rifleman SK_PRIMARIES
+	registertitle Breacher SK_SPECIALS
+	registertitle Gunner SK_HEAVY
+	registertitle Technician SK_ENERGY
+
+	setvar TITLE_MINSKILL SK_LVL2_MIN
+	registertitle "Sword Master" SK_SWORD
+	registertitle Kickboxer SK_MARTIAL
+	registertitle Thief SK_SMARMS
+	registertitle Titan SK_AXE
+	registertitle Basher SK_BLUNT
+	registertitle Pikeman SK_POLEARMS
+	registertitle Pistolero SK_SIDEARMS
+	registertitle Sharpshooter SK_PRIMARIES
+	registertitle "Shock Trooper" SK_SPECIALS
+	registertitle Juggernaut SK_HEAVY
+	registertitle "Plasma Adept" SK_ENERGY
+
+	// Two skills, together the highest
+	setvar TITLE_MINSKILL SK_LVL1_MIN
+	// melee with melee, as Classic's
+	registertitle Assassin SK_SWORD;SK_MARTIAL
+	registertitle Blademaster SK_SWORD;SK_SMARMS
+	registertitle Knight SK_SWORD;SK_AXE
+	registertitle Cavalier SK_SWORD;SK_BLUNT
+	registertitle "Line Defender" SK_SWORD;SK_POLEARMS
+	registertitle Mercenary SK_MARTIAL;SK_SMARMS
+	registertitle Punisher SK_MARTIAL;SK_AXE
+	registertitle Mercenary SK_MARTIAL;SK_BLUNT
+	registertitle Monk SK_MARTIAL;SK_POLEARMS
+	registertitle Thrasher SK_SMARMS;SK_AXE
+	registertitle Thug SK_SMARMS;SK_BLUNT
+	registertitle "Shadow Hand" SK_SMARMS;SK_POLEARMS
+	registertitle Berserker SK_AXE;SK_BLUNT
+	registertitle Reaper SK_AXE;SK_POLEARMS
+	registertitle Titan SK_BLUNT;SK_POLEARMS
+	// guns with guns
+	registertitle Soldier SK_SIDEARMS;SK_PRIMARIES
+	registertitle Raider SK_SIDEARMS;SK_SPECIALS
+	registertitle Outlaw SK_SIDEARMS;SK_HEAVY
+	registertitle Duelist SK_SIDEARMS;SK_ENERGY
+	registertitle Assaulter SK_PRIMARIES;SK_SPECIALS
+	registertitle "Heavy Infantry" SK_PRIMARIES;SK_HEAVY
+	registertitle Lancer SK_PRIMARIES;SK_ENERGY
+	registertitle Demolisher SK_SPECIALS;SK_HEAVY
+	registertitle Arcbreaker SK_SPECIALS;SK_ENERGY
+	registertitle Siegebreaker SK_HEAVY;SK_ENERGY
+	// a gun with a melee skill
+	registertitle Gunfighter SK_SIDEARMS;SK_MARTIAL
+	registertitle Operative SK_SIDEARMS;SK_SMARMS
+	registertitle Duelist SK_SIDEARMS;SK_SWORD
+	registertitle Commando SK_PRIMARIES;SK_MARTIAL
+	registertitle Vanguard SK_PRIMARIES;SK_SWORD
+	registertitle Ranger SK_PRIMARIES;SK_SMARMS
+	registertitle Marauder SK_PRIMARIES;SK_AXE
+	registertitle Enforcer SK_PRIMARIES;SK_BLUNT
+	registertitle Reaver SK_SPECIALS;SK_SWORD
+	registertitle Brawler SK_SPECIALS;SK_MARTIAL
+	registertitle Bruiser SK_HEAVY;SK_BLUNT
+	registertitle Warlord SK_HEAVY;SK_AXE
+	registertitle Ironfist SK_HEAVY;SK_MARTIAL
+	registertitle "Arc Knight" SK_ENERGY;SK_SWORD
+	registertitle "Storm Monk" SK_ENERGY;SK_MARTIAL
+}

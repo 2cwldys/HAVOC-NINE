@@ -1,0 +1,6 @@
+// HAVOC 9 adventure: Primary Ammo, the rounds a gun naming it (GUN_AMMO) is fed from. Read by msscript, not run
+{ game_spawn
+   name some|Primary Ammo
+   desc Rounds for sidearms and primary weapons.
+   groupable 500
+}

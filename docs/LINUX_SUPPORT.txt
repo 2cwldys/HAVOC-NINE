@@ -70,6 +70,17 @@
    ref_gl.dll, where Wine hands the shaders to the host's OpenGL driver; a native client would carry it in libref_gl.so, which builds for
    Linux i386 and x86-64 with no warning and whose shaders run on Mesa's llvmpipe (checked there with a test harness, not in a game). The web
    client's renderer compiles it out and keeps the cvars.
+   msscript's client side (Master Sword Classic's systems in an adventure map: docs\COMMANDS.txt, msscript\README.md) is reTS's cl_dll\ms: the
+   character screen, the ability meters, a strike boss's health bar, the shield bar, the event log at the bottom left (the server's MSLog lines:
+   the blows dealt and taken, pickups, objectives; the chat moves up over it in saytext.cpp) and the weapon slots (keys 1 to 4 are the
+   character's four slots, read by ts_weaponbar.cpp). Each is a user message the client asks for with a userinfo key (MSChar _mschar, MSAbil
+   _msabil, MSBoss _msboss, MSShield _msshield, MSLog _mslog, MSSlots _msslots), so a server never sends one to an older client; all are
+   plain engine-API code in cl_dll with their rules in *_calc.h headers that have no platform file and their own tests (eventlog_test and the
+   others in cl_dll\CMakeLists.txt). The Wine package's client.dll has them, the web client once it is rebuilt, and a native client would build
+   them with the rest of cl_dll. The plugin itself (msscript_mm.dll, built by msscript\build.mjs) is Windows only for now: no Linux .so has been
+   built, and tsgame.cpp hooks TS's member functions as the Windows ts.dll lays them out (__thiscall, its vtable slots), which a Linux build
+   would have to find again in ts_i386.so. A Linux server runs no adventure until then; its other plugins are not affected. Its line in
+   Metamod's plugins.ini is win32 only: linux\build-linux.sh's assemble gives it no linux line.
    Known oddity: at load AMX Mod X logs "Unable to load library engine (gameconf
    common.games)" five times. It finds an engine function by opening the engine's file as
    a library; xashds is a program (a PIE executable), which glibc will not dlopen and which

@@ -1,0 +1,51 @@
+// HAVOC 9 adventure: the Excavator's rocket (monsters/boss_mech: its phase 2 and 3 volleys). A projectile thrown by
+// tossprojectile (msscript/src/monsters/projectile.cpp), on Classic's arrow base as the cannon ball is: it flies
+// almost straight (gravity 0.05) and bursts where it lands, on a player, the ground or cover, hurting everyone within
+// PROJ_AOE_RANGE (the damage tossprojectile gives, less towards the edge). The boss names it by its path, so it lives
+// with the boss's scripts and not under items/.
+{
+	const MODEL_WORLD rpgrocket.mdl		// Half-Life's rocket
+	const PROJ_DAMAGE 34
+	const PROJ_DAMAGE_TYPE blunt
+	const PROJ_AOE_RANGE 170
+	const PROJ_AOE_FALLOFF 0.6			// damage x (1 - distance / range) ^ this: 34 at the middle, about 14 at 130 units
+	const PROJ_STICK_DURATION 0
+	const PROJ_COLLIDEHITBOX 0			// it bursts on a monster's box too (a drone in the way)
+	const PROJ_MOTIONBLUR 0
+	const PROJ_ANIM_IDLE none
+	const ARROW_SOLIDIFY_ON_WALL 0
+	const SOUND_HITWALL1 weapons/explode3.wav
+	const SOUND_HITWALL2 weapons/explode4.wav
+	const SOUND_FLY weapons/rocket1.wav
+	const FX_SCRIPT monsters/boss_mech_cl
+	const SHAKE_AMP 4					// a small shake for whoever is near the blast
+	const SHAKE_RADIUS 350
+
+	precache MODEL_WORLD
+	precache SOUND_HITWALL1
+	precache SOUND_HITWALL2
+	precache SOUND_FLY
+}
+
+#include items/proj_arrow_base
+
+{ arrow_spawn
+	name a|Rocket
+	desc The Excavator's rocket
+	weight 0.1
+	size 1
+	value 0
+	gravity 0.05
+	groupable 25
+}
+
+{ game_tossprojectile
+	playsound 1 6 SOUND_FLY
+}
+
+{ projectile_landed
+	playrandomsound 2 10 SOUND_HITWALL1 SOUND_HITWALL2
+	clientevent new all FX_SCRIPT boom $get(ent_me,origin)
+	effect screenshake $get(ent_me,origin) SHAKE_AMP 60 0.6 SHAKE_RADIUS
+	deleteme
+}

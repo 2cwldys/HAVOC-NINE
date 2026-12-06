@@ -1,0 +1,54 @@
+//HAVOC 9 (msscript): the script every TS player has. Ours, a new name; meant to be replaced or grown.
+//The plugin precaches it at map start and adds it to a player when they join.
+//  h9_levelup [<level>]     Master Sword's level-up: the sound, the message, the light and the flares
+//                           (the flares are Classic's own client script, player/player_conartist).
+//  game_learnskill           the same when a skill rises, as Classic does
+#scope server
+{
+	const SOUND_LEVELUP1 magic/converted_EnchP01.wav
+	const LEVELUP_FX player/player_conartist
+
+	//As Classic's player_main: the first player in makes the Game Master (scripts/game_master)
+	if ( !$get(GAME_MASTER,exists) ) createnpc game_master $vec(20000,-10000,-20000)
+}
+
+{ game_precache
+	precache SOUND_LEVELUP1
+	precache xflare1.spr
+}
+
+{ h9_levelup
+	local TITLE_STRING $get(ent_me,name)
+	stradd TITLE_STRING " has gained a level!"
+	local MESSAGE_STRING "Level "
+	stradd MESSAGE_STRING PARAM1
+	if ( PARAM1 isnot 'PARAM1' ) infomsg all TITLE_STRING MESSAGE_STRING
+	else infomsg all TITLE_STRING ""
+
+	playsound 0 10 SOUND_LEVELUP1
+
+	clientevent new all LEVELUP_FX levelup $get(ent_me,index)
+}
+
+//A skill rises (the engine's game_learnskill: PARAM1 the skill, PARAM2 the part of it, PARAM3 its new value), as
+//Classic's player_main answers it: the message to all, the sound and the flares. PARAM1 is the name the sheet shows
+//(src/core/stats.cpp): Sidearms, Primaries, Specials, Heavy Weapons, Energy Weapons, Martial Arts, Swordsmanship,
+//Small Arms, Blunt Arms, Axe Handling, Other Melee
+{ game_learnskill
+	if !$get(ent_me,isbot)
+
+	local TITLE_STRING $get(ent_me,name)
+	stradd TITLE_STRING " has gained a level!"
+	local MESSAGE_STRING "has gained experience in "
+	stradd MESSAGE_STRING PARAM1
+	if ( PARAM1 startswith 'Spell' )
+	{
+		stradd MESSAGE_STRING " "
+		stradd MESSAGE_STRING PARAM2
+	}
+	infomsg all TITLE_STRING MESSAGE_STRING
+
+	playsound 0 10 SOUND_LEVELUP1
+
+	clientevent new all LEVELUP_FX levelup $get(ent_me,index)
+}

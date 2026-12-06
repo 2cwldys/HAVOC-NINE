@@ -300,3 +300,6 @@ tools/du.exe.stackdump
 # Generated first-person hands and kick legs, made by the client beside each player model (h9_customhands 1)
 **/models/player/*/*_h9hands*.bmp
 **/models/player/*/*_h9legs*.bmp
+
+# The SMAK forge's working output when it is run from the repository's root (plans, captures): not source.
+/out/

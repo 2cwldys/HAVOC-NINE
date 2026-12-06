@@ -1,0 +1,556 @@
+
+{
+	setvard DAMAGED_FIRST_TIME 0
+
+	const NPC_ADJ_TIERS "0;500;1000;2000;3000;5000"
+	const NPC_ADJ_DMG_MUTLI_TOKENS "1.0;2.0;3.0;3.5;4.0;5.0;"
+	const NPC_ADJ_HP_MUTLI_TOKENS "1.0;2.0;3.0;3.5;4.0;5.0;"
+}
+
+{ game_damaged
+	if ( DAMAGED_FIRST_TIME equals 0 )
+	{
+		setvard DAMAGED_FIRST_TIME 1
+
+		getplayers PLAYER_LIST
+        local NUM_PLAYERS $get_token_amt(PLAYER_LIST)
+        calleventloop NUM_PLAYERS get_total_level
+
+        local AVG_LEVEL TOTAL_PLAYER_LEVEL
+		divide AVG_LEVEL NUM_PLAYERS
+        setvard POW_WOW 1
+        setvard POW_BASE 1.09
+        calleventloop AVG_LEVEL pow
+        local EXP_SCALE POW_WOW
+
+		if ( EXP_SCALE > 1 )
+		{
+			local EXP $get(ent_me,xp)
+			multiply EXP EXP_SCALE
+			skilllevel $int(EXP)
+		}
+	}
+}
+
+{ get_total_level
+	local CUR_IDX = game.script.iteration
+	local CUR_PLAYER $get_token(PLAYER_LIST,CUR_IDX)
+
+	local PLAYER_LEVEL 0
+	add PLAYER_LEVEL $get(CUR_PLAYER,skill.swordsmanship)
+	add PLAYER_LEVEL $get(CUR_PLAYER,skill.martialarts)
+	add PLAYER_LEVEL $get(CUR_PLAYER,skill.smallarms)
+	add PLAYER_LEVEL $get(CUR_PLAYER,skill.axehandling)
+	add PLAYER_LEVEL $get(CUR_PLAYER,skill.bluntarms)
+	add PLAYER_LEVEL $get(CUR_PLAYER,skill.archery)
+	add PLAYER_LEVEL $get(CUR_PLAYER,skill.spellcasting)
+	add PLAYER_LEVEL $get(CUR_PLAYER,skill.polearms)
+	divide PLAYER_LEVEL 8
+	add TOTAL_PLAYER_LEVEL PLAYER_LEVEL
+}
+
+{ pow
+	multiply POW_WOW POW_BASE
+}
+
+{ game_postspawn
+
+
+	local L_IN_DMGMULTI PARAM2
+	local L_IN_HPMULTI PARAM3
+
+
+	setvard NEW_NAME PARAM1
+	if ( NEW_NAME isnot 'default' )
+	{
+		name NEW_NAME
+		setvard NPC_CUSTOM_NAME 1
+		setvard NPC_CUSTOM_NAME_STRING NEW_NAME
+	}
+
+	if ( NPC_DMG_MULTI equals 'NPC_DMG_MULTI' ) setvard NPC_DMG_MULTI 1
+	if ( L_IN_DMGMULTI > 1 )
+	{
+		setvard NPC_DMG_MULTI L_IN_DMGMULTI
+		if ( NPC_DMG_MULTI_ADD > 0 ) add NPC_DMG_MULTI NPC_DMG_MULTI_ADD
+		dmgmulti NPC_DMG_MULTI
+		local CREAT_ADJ 1
+	}
+
+	setvard NPC_HP_MULTI 1
+	if ( L_IN_HPMULTI > 1 )
+	{
+		setvard NPC_HP_MULTI L_IN_HPMULTI
+		if ( NPC_HP_MULTI_ADD > 0 ) add NPC_HP_MULTI NPC_HP_MULTI_ADD
+		local CREAT_ADJ 1
+	}
+
+	if ( CREAT_ADJ ) dbg Adjusted: $get(ent_me,name) dmgmulti NPC_DMG_MULTI hpmulti NPC_HP_MULTI
+
+	if ( PARAM4 isnot 'none' )
+	{
+		setvard NPC_DO_EVENTS PARAM4
+		callevent 0.01 npcatk_setup_addparams
+	}
+}
+
+{ game_dynamically_created
+	if ( G_MAP_ADDPARAMS isnot 0 )
+	{
+		callevent npcatk_setup_addparams
+	}
+}
+
+{ npcatk_setup_addparams
+
+
+	
+	if ( G_MAP_ADDPARAMS isnot 0 )
+	{
+		if NPC_DO_EVENTS !contains no_global
+		if !I_R_PET
+		local L_NPC_DO_EVENTS G_MAP_ADDPARAMS
+		stradd L_NPC_DO_EVENTS NPC_DO_EVENTS
+		setvard NPC_DO_EVENTS L_NPC_DO_EVENTS
+	
+	}
+
+	setvard NPC_EVENT_COUNTER 0
+	callevent npcatk_do_events
+}
+
+{ npcatk_do_events
+	local L_N_EVENTS $get_token_amt(NPC_DO_EVENTS)
+	subtract L_N_EVENTS 1
+
+
+
+	local L_EVENT_NAME $get_token(NPC_DO_EVENTS,NPC_EVENT_COUNTER)
+	local L_NEXT_EVENT_IDX $math(add,NPC_EVENT_COUNTER,1)
+	if ( L_NEXT_EVENT_IDX <= L_N_EVENTS )	
+	{
+		local L_NEXT_EVENT $get_token(NPC_DO_EVENTS,L_NEXT_EVENT_IDX)
+		
+		if !$func(npcatk_do_events_isnum,L_EVENT_NAME)
+	
+		callevent L_EVENT_NAME L_NEXT_EVENT
+	}
+	else
+	{
+		if !$func(npcatk_do_events_isnum,L_EVENT_NAME)
+	
+		callevent L_EVENT_NAME
+	}
+
+	if ( NPC_EVENT_COUNTER < L_N_EVENTS )
+	{
+		add NPC_EVENT_COUNTER 1
+		callevent 0.01 npcatk_do_events
+	}
+	else
+	{
+		if ( NPC_USES_HANDLE_EVENTS ) callevent npcatk_handle_postevents 
+	}
+}
+
+{ npcatk_do_events_isnum
+	
+	
+	local L_FIRST_CHAR $left(PARAM1,1)
+	local L_IS_NUM 0
+	local L_NUMCHARS '0123456789.,)($'
+	if ( $search_string(L_NUMCHARS,L_FIRST_CHAR) > -1 )
+	{
+	
+		local L_IS_NUM 1
+	}
+	return L_IS_NUM
+}
+
+
+
+{ npc_post_spawn 
+	if !I_R_PET
+
+	if ( NPC_SELF_ADJUST ) callevent npcatk_self_adjust
+
+	callevent npcatk_set_skill 
+
+
+
+	setvard NPC_MAXHP game.monster.maxhp
+	if ( NPC_HP_MULTI > 0 )
+	{
+		multiply NPC_MAXHP NPC_HP_MULTI
+		hp NPC_MAXHP
+	}
+
+	if ( BASE_FRAMERATE equals 'BASE_FRAMERATE' ) setvard BASE_FRAMERATE 1.0
+	if ( BASE_MOVESPEED equals 'BASE_MOVESPEED' ) setvard BASE_MOVESPEED 1.0
+
+	if ( NPC_CUSTOM_NAME )
+	{
+		if ( $get(ent_me,name) contains NPC_CUSTOM_NAME_STRING ) local GOT_NAME 1
+		if ( !GOT_NAME )
+		{
+			name NPC_CUSTOM_NAME_STRING
+		
+		}
+	}
+
+	if ( NPC_ADJ_LEVEL > 0 )
+	{
+		if ( NPC_ADJ_LEVEL == 1 ) local ADD_STR " II"
+		if ( NPC_ADJ_LEVEL == 2 ) local ADD_STR " III"
+		if ( NPC_ADJ_LEVEL == 3 ) local ADD_STR " IV"
+		if ( NPC_ADJ_LEVEL == 4 ) local ADD_STR " V"
+		if ( NPC_ADJ_LEVEL == 5 ) local ADD_STR " VI"
+		local L_NEW_NAME $get(ent_me,name.prefix)
+		stradd L_NEW_NAME "|"
+		stradd L_NEW_NAME $get(ent_me,name)
+		stradd L_NEW_NAME ADD_STR
+		name L_NEW_NAME
+	}
+}
+
+{ npcatk_self_adjust
+	local L_TOTAL_HP game.players.totalhp
+
+	setvard NPC_ADJ_LEVEL 0
+	if ( L_TOTAL_HP > $get_token(NPC_ADJ_TIERS,1) ) setvard NPC_ADJ_LEVEL 1
+	if ( L_TOTAL_HP > $get_token(NPC_ADJ_TIERS,2) ) setvard NPC_ADJ_LEVEL 2
+	if ( L_TOTAL_HP > $get_token(NPC_ADJ_TIERS,3) ) setvard NPC_ADJ_LEVEL 3
+	if ( L_TOTAL_HP > $get_token(NPC_ADJ_TIERS,4) ) setvard NPC_ADJ_LEVEL 4
+	if ( L_TOTAL_HP > $get_token(NPC_ADJ_TIERS,5) ) setvard NPC_ADJ_LEVEL 5
+
+	if ( NPC_ADJ_DOWN > 0 )
+	{
+		subtract NPC_ADJ_LEVEL NPC_ADJ_DOWN
+		if ( NPC_ADJ_LEVEL < 0 ) setvard NPC_ADJ_LEVEL 0
+	}
+
+	local ADD_NPC_HP_MULTI $get_token(NPC_ADJ_HP_MUTLI_TOKENS,NPC_ADJ_LEVEL)
+	if ( NPC_HP_MULTI == 1 ) subtract ADD_NPC_HP_MULTI 1
+	add NPC_HP_MULTI ADD_NPC_HP_MULTI
+	
+
+	local ADD_NPC_DMG_MULTI $get_token(NPC_ADJ_DMG_MUTLI_TOKENS,NPC_ADJ_LEVEL)
+	if ( NPC_DMG_MULTI == 1 ) subtract ADD_NPC_DMG_MULTI 1
+	add NPC_DMG_MULTI ADD_NPC_DMG_MULTI
+	
+
+	dmgmulti NPC_DMG_MULTI 
+
+	local ORG_EXP NPC_GIVE_EXP
+	if ( NPC_ADJ_EXPS isnot 'NPC_ADJ_EXPS' ) setvard NPC_GIVE_EXP $get_token(NPC_ADJ_EXPS,NPC_ADJ_LEVEL)
+	if ( NPC_GIVE_EXP == 0 )
+	{
+		if ( ORG_EXP > 0 ) setvard NPC_GIVE_EXP ORG_EXP
+	}
+
+
+}
+
+{ game_death
+
+	if ( NPC_SELF_ADJUST )
+	{
+		if !NPC_NO_COUNT
+		if !NPC_SELF_ADJUST_NOAVG
+		add G_SADJ_DEATHS 1
+		local F_NPC_ADJ_LEVEL NPC_ADJ_LEVEL
+		add F_NPC_ADJ_LEVEL 1
+		if ( NPC_ADJ_DOWN > 0 )
+		{
+			add F_NPC_ADJ_LEVEL 1
+			add F_NPC_ADJ_LEVEL NPC_ADJ_DOWN
+		}
+
+		add G_SADJ_LEVELS F_NPC_ADJ_LEVEL
+
+	
+		if ( G_DEVELOPER_MODE )
+		{
+			local TOTAL_KILLS G_SADJ_DEATHS
+			local TOTAL_LEVELS G_SADJ_LEVELS
+			local AVG_LEVELS TOTAL_LEVELS
+			divide AVG_LEVELS TOTAL_KILLS
+			local OUT_TITLE "+"
+			stradd OUT_TITLE F_NPC_ADJ_LEVEL
+			local OUT_MSG "Average="
+			stradd OUT_MSG AVG_LEVELS
+			infomsg all OUT_TITLE OUT_MSG
+		}
+	}
+
+	
+	if ( G_TRACK_HP > 0 )
+	{
+		if !NPC_SELF_ADJUST_NOAVG
+		if !I_R_PET
+		add G_TRACK_HP game.players.totalhp
+		add G_TRACK_KILLS 1
+	}
+
+	if G_TRACK_DEATHS > 0
+	if !AM_SUMMONED
+	if !I_R_PET
+	if !NPC_NO_COUNT
+	if ( $get(ent_me,scriptname) contains summon ) local EXIT_SUB 1
+	if ( $get(ent_me,scriptname) contains companion ) local EXIT_SUB 1
+	if !EXIT_SUB
+	add G_TRACK_DEATHS 1
+	if ( G_TRACK_DEATHS >= G_TRACK_DEATHS_TRIGGER )
+	{
+		if G_TRACK_DEATHS_EVENT isnot none
+		callexternal GAME_MASTER G_TRACK_DEATHS_EVENT
+		setvarg G_TRACK_DEATHS_EVENT none 
+	}
+}
+
+
+{ npcatk_set_skill
+	if game.serverside
+
+	if ( NPC_BASE_EXP isnot 'NPC_BASE_EXP' ) setvard NPC_GIVE_EXP NPC_BASE_EXP 
+	if ( NPC_GIVE_EXP equals 'NPC_GIVE_EXP' ) setvard NPC_GIVE_EXP $get(ent_me,xp)
+	if ( NPC_EXP_MULTI isnot 'NPC_EXP_MULTI' ) multiply NPC_GIVE_EXP NPC_EXP_MULTI 
+	
+	if ( $get(ent_me,xp) == 0 )
+	{
+	
+		skilllevel NPC_GIVE_EXP
+	}
+	else
+	{
+	
+		setvard NPC_GIVE_EXP $get(ent_me,xp)
+	}
+	
+	if NPC_GIVE_EXP > 0 
+
+
+	setvard NPC_ALL_XP_ADJ 1
+
+	
+	if ( NPC_DMG_MULTI >= NPC_HP_MULTI )
+	{
+		local L_ADJ_RATIO NPC_HP_MULTI
+		divide L_ADJ_RATIO NPC_DMG_MULTI
+	}
+	else
+	{
+		local L_ADJ_RATIO NPC_DMG_MULTI
+		divide ADJ_RATIO NPC_HP_MULTI
+	}
+	if ( L_ADJ_RATIO < 0.25 ) local L_OVER_ADJUST 1
+	if ( $lcase(game.map.name) equals undercliffs ) local L_OVER_ADJUST 0 
+	if ( L_OVER_ADJUST )
+	{
+		local MSG_TITLE "MAP ERROR: "
+		stradd MSG_TITLE $get(ent_me,name)
+		infomsg all MSG_TITLE "HP/DMG multipliers cannot be more than 4x one another, or XP will not be adjusted"
+	}
+	
+
+	if ( !L_OVER_ADJUST )
+	{
+		if ( NPC_DMG_MULTI > 1 )
+		{
+			
+			local L_ADJ NPC_DMG_MULTI
+			if ( L_ADJ > 5 ) local L_ADJ 5
+			subtract L_ADJ 1
+			multiply L_ADJ 0.5
+			add L_ADJ 1
+			local L_DEBUG "dmgmulti:"
+			stradd L_DEBUG NPC_DMG_MULTI
+		
+			add NPC_ALL_XP_ADJ L_ADJ
+		}
+
+		if ( NPC_HP_MULTI > 1 )
+		{
+			
+			local L_ADJ NPC_HP_MULTI
+			if ( L_ADJ > 5 ) local L_ADJ 5
+			subtract L_ADJ 1
+			multiply L_ADJ 0.5
+			add L_ADJ 1
+			local L_DEBUG "hpmulti:"
+			stradd L_DEBUG NPC_HP_MULTI
+		
+			add NPC_ALL_XP_ADJ L_ADJ
+		}
+	}
+
+	
+	if ( NPC_ADJ_FLAGS isnot 'NPC_ADJ_FLAGS' )
+	{
+		if ( NPC_ADJ_FLAGS contains telehunt )
+		{
+			local L_ADJ 0
+			if ( NPC_TELEHUNT_FREQ > 30 ) add L_ADJ 1.5
+			else if ( NPC_TELEHUNT_FREQ >= 20 ) add L_ADJ 2.0
+			else if ( EXT_DEMON_BLOOD_RATIO >= 10 ) add L_ADJ 2.25
+			else if ( NPC_TELEHUNT_FREQ >= 6 ) add L_ADJ 2.5
+			else if ( NPC_TELEHUNT_FREQ >= 0 ) add L_ADJ 3.0
+		
+			add NPC_ALL_XP_ADJ L_ADJ
+		}
+		local L_ADJ 0
+		if ( NPC_ADJ_FLAGS contains speed_x2 ) add L_ADJ 1.5
+		if ( NPC_ADJ_FLAGS contains speed_x3 ) add L_ADJ 1.75
+		if ( NPC_ADJ_FLAGS contains speed_x4 ) add L_ADJ 2.0
+		if ( L_ADJ > 0 )
+		{
+		
+		}
+		add NPC_ALL_XP_ADJ L_ADJ
+		if ( NPC_ADJ_FLAGS contains demon_blood )
+		{
+			local L_ADJ 0
+			if EXT_DEMON_BLOOD_RATIO > 1
+			local L_MAX_SCALE 5
+			local L_IN_SCALE EXT_DEMON_BLOOD_RATIO
+			if ( L_IN_SCALE > 5 ) local L_IN_SCALE 5
+			divide L_IN_SCALE L_MAX_SCALE
+			local L_DEBUG "demon_blood:"
+			stradd L_DEBUG EXT_DEMON_BLOOD_RATIO
+		
+			add L_ADJ $ratio(L_IN_SCALE,1.1,2.0)
+			add NPC_ALL_XP_ADJ L_ADJ
+		}
+		if ( NPC_ADJ_FLAGS contains mspeed )
+		{
+			if ( NPC_MOVE_SPEED_ADJ > 1 )
+			{
+				local L_ADJ 0
+				local L_TO_ADD 0.25
+				local L_TIMES_TO_ADD NPC_MOVE_SPEED_ADJ
+				multiply L_TO_ADD L_TIMES_TO_ADD
+				capvar L_TO_ADD 0.25 2
+				add L_TO_ADD 1
+			
+				add L_ADJ L_TO_ADD
+				add NPC_ALL_XP_ADJ L_ADJ
+			}
+			if ( NPC_MOVE_SPEED_ADJ < 1 )
+			{
+				
+.				
+
+				
+				local L_ADJ 0
+				if ( NPC_MOVE_SPEED_ADJ >= 0.75 ) subtract L_ADJ 0.25
+				else if ( NPC_MOVE_SPEED_ADJ >= 0.5 ) subtract L_ADJ 0.5
+				else if ( NPC_MOVE_SPEED_ADJ >= 0.25 ) subtract L_ADJ 0.75
+				else if ( NPC_MOVE_SPEED_ADJ < 0.25 ) subtract L_ADJ 0.9
+			
+				add NPC_ALL_XP_ADJ L_ADJ
+			}
+		}
+	}
+
+	
+	if ( NPC_DOT_POISON )
+	{
+		local L_TOTAL_MULTI_TO_ADD 0.25
+		multiply L_TOTAL_MULTI_TO_ADD NPC_DOT_POISON_RATIO
+		add L_TOTAL_MULTI_TO_ADD 1
+	
+		add NPC_ALL_XP_ADJ L_TOTAL_MULTI_TO_ADD
+	}
+	if ( NPC_DOT_FIRE )
+	{
+		local L_TOTAL_MULTI_TO_ADD 0.25
+		multiply L_TOTAL_MULTI_TO_ADD NPC_DOT_FIRE_RATIO
+		add L_TOTAL_MULTI_TO_ADD 1
+	
+		add NPC_ALL_XP_ADJ L_TOTAL_MULTI_TO_ADD
+	}
+	if ( NPC_DOT_COLD )
+	{
+		local L_TOTAL_MULTI_TO_ADD 0.25
+		multiply L_TOTAL_MULTI_TO_ADD NPC_DOT_COLD_RATIO
+		add L_TOTAL_MULTI_TO_ADD 1
+	
+		add NPC_ALL_XP_ADJ L_TOTAL_MULTI_TO_ADD
+	}
+	if ( NPC_DOT_LIGHTNING )
+	{
+		local L_TOTAL_MULTI_TO_ADD 0.25
+		multiply L_TOTAL_MULTI_TO_ADD NPC_DOT_LIGHTNING_RATIO
+		add L_TOTAL_MULTI_TO_ADD 1
+	
+		add NPC_ALL_XP_ADJ L_TOTAL_MULTI_TO_ADD
+	}
+
+	if ( NPC_BONUS_XP_RATIO isnot 'NPC_BONUS_XP_RATIO' ) add NPC_ALL_XP_ADJ NPC_BONUS_XP_RATO 
+
+	if ( !NO_EXP_MULTI ) expadj NPC_ALL_XP_ADJ noscale "apply external adjustments"
+
+	
+	if ( NPC_EXP_REDUCT isnot 'NPC_EXP_REDUCT' ) expadj NPC_EXP_REDUCT noscale 'NPC_EXP_REDUCT'
+
+	if ( G_EXP_MULTI isnot 'G_EXP_MULTI' )
+	{
+		if G_EXP_MULTI != 1
+		expadj G_EXP_MULTI noscale "global xp multi"
+	}
+	
+	if ( NO_EXP_MULTI )
+	{
+	
+		skilllevel NPC_ORIG_EXP 
+		if ( NPC_EXP_REDUCT isnot 'NPC_EXP_REDUCT' ) expadj NPC_EXP_REDUCT noscale 'NPC_EXP_REDUCT+NO_EXP_MULTI'
+	}
+
+
+
+	
+	
+	if ( 10 equals 10 )
+	{
+		expadj 4.0 noscale "FN"
+
+		local L_N_PLAYER_ADJ game.playersnb.noafk
+		local L_DEBUG "FN+Players>1:"
+		add L_DEBUG L_N_PLAYER_ADJ
+		if ( DROP_GOLD_AMT isnot 'DROP_GOLD_AMT' ) multiply DROP_GOLD_AMT 5        
+
+		if ( NPC_IS_BOSS )
+		{
+			expadj 8.0 noscale "FNBoss" 
+		}
+
+		if ( L_N_PLAYER_ADJ > 9 )
+		subtract L_N_PLAYER_ADJ 1
+		multiply L_N_PLAYER_ADJ 0.5
+		add L_N_PLAYER_ADJ 1
+		expadj L_N_PLAYER_ADJ noscale L_DEBUG
+	}
+
+	
+
+	setvard NPC_GIVE_EXP $get(ent_me,xp)
+	setvard NPC_EXP_FINAL NPC_GIVE_EXP
+
+	
+	if ( 10 equals 10 )
+	{
+		if NPC_GIVE_EXP isnot 0
+		if NPC_ORIG_EXP isnot 'NPC_ORIG_EXP'
+		local L_TOTAL_XP_ADJ NPC_GIVE_EXP
+		divide L_TOTAL_XP_ADJ NPC_ORIG_EXP
+		if ( DROP_GOLD_AMT isnot 'DROP_GOLD_AMT' ) multiply DROP_GOLD_AMT L_TOTAL_XP_ADJ
+	}
+
+}
+
+
+{ game_dynamically_created
+	if PARAM1 equals events
+	setvard NPC_DO_EVENTS PARAM2
+	callevent 0.01 npcatk_setup_addparams 
+}

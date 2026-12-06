@@ -11,7 +11,7 @@ folders it covers, and the license texts of other people's work are gathered in 
 
 | Part | License | Where the license text is |
 |---|---|---|
-| **The gamemode plugin code** (the game modes and everything H9 wrote around them) | **GPLv3** | `LICENSE-GPLV3.txt` in the plugin folders: `src/`, `AMXMODX/plugins/`, `H9XASH/ts/addons/amxmodx/scripting/`; and in the folders of the code that serves the plugins: `h9web/`, `p2p/`, `serverlist-bot/`, `tools/`, `agents/` |
+| **The gamemode plugin code** (the game modes and everything H9 wrote around them) | **GPLv3** | `LICENSE-GPLV3.txt` in the plugin folders: `src/`, `AMXMODX/plugins/`, `H9XASH/ts/addons/amxmodx/scripting/`; and in the folders of the code that serves the plugins: `h9web/`, `p2p/`, `serverlist-bot/`, `tools/`, `agents/`; and the adventure mode's Metamod plugin, `msscript/` (see [the adventure mode](#the-adventure-mode-msscript-and-retscl_dllms) below) |
 | **The mod code** (the game and client libraries of the mod) | **Half-Life SDK license**: free of charge only, and the license text goes with every distribution. **Not GPLv3.** | [reTS/LICENSE](reTS/LICENSE), and a copy beside the built libraries in `H9XASH/ts/dlls/` and `H9XASH/ts/cl_dlls/` |
 | **MIT and Apache-2.0 components** (permissive licenses) | **MIT** or **Apache License 2.0**, each as its author gave it. Both may be included in a GPLv3 project (Apache 2.0 is compatible with the GPLv3, not with the GPLv2), so they sit beside the GPLv3 code without a conflict | beside each component, listed below |
 | **Other people's work** | each keeps its own license | beside it, and gathered in [THIRD_PARTY_LICENSES/](THIRD_PARTY_LICENSES/) (the list is below) |
@@ -54,6 +54,29 @@ other. The project therefore keeps them as two separate bodies of code.
   neither tree until the license of that file is settled.
 - The compiled plugins (`.amxx`) are GPLv3 and their source is in this repository. The compiled mod libraries
   (`mp.dll`, `client.dll`) are under the Half-Life SDK license and are free of charge only.
+
+## The adventure mode: msscript/ and reTS/cl_dll/ms/
+
+The adventure mode (adv_ maps: classes, rolled gear, shields, strikes) is two bodies of code kept apart in the same way
+as above, plus scripts and models from Master Sword Classic. Its credits are in [msscript/CREDITS.md](msscript/CREDITS.md).
+
+| Part | Where | License | Where the license text is |
+|---|---|---|---|
+| **msscript**, the Metamod plugin that runs Master Sword Classic's script engine and systems in TS | `msscript/` (`src/`, `tools/`, `test/`, `maps/`, `models/*.mjs`, `icons/`, `sounds/`) | **GPLv3**. Its interpreter, character, monster and helper code is copied from Master Sword Classic's source as published by BerntA ([BerntA/MasterSwordClassic](https://github.com/BerntA/MasterSwordClassic), GPLv3) and every change is fenced and marked; the rest is H9's own. It is built against Metamod-R's headers (GPLv3). It sits on the plugin side and is never linked into `reTS/` | `msscript/LICENSE-GPLV3.txt`; Classic's text in `THIRD_PARTY_LICENSES/MasterSwordClassic-BerntA-GPLv3.txt` |
+| Half-Life SDK files inside msscript | `msscript/include/sdk/`, and the Valve-headed files Classic's tree carries (`msscript/src/compat/` headers such as `cbase.h` and `util.h`; `msscript/src/monsters/animating.cpp`, `animation.cpp`, `combat.cpp`, `soundent.cpp`) | **Half-Life SDK license**, as their Valve headers say. They came with Classic's GPLv3 tree, as Metamod-R and AMX Mod X carry the engine headers. **Open question for the maintainers**: the four `.cpp` files are more than interface headers (see "How the separation is kept") | `THIRD_PARTY_LICENSES/MasterSwordRebirth-HalfLife1SDK-LICENSE.txt` (the same SDK text), `reTS/LICENSE` |
+| **Master Sword Classic's scripts, unchanged** (the bases, effects, projectiles and starting items that ours include or name) | `msscript/scripts-classic/`, a folder of their own so that it can be dropped as a whole | **No license yet.** Copied byte for byte from the scripts Classic installs, published by MSRevive as [MSCScripts](https://github.com/MSRevive/MSCScripts), which carries no license file. MSRevive has been asked for one. They are included at the H9 maintainers' discretion until MSRevive answers, and will be removed or relicensed as MSRevive decides. Without them, `MSSCRIPT_SCRIPT_DIRS` can point the tools at a checkout of Classic's scripts | none yet; `msscript/scripts-classic/README.txt`, [msscript/CREDITS.md](msscript/CREDITS.md) |
+| **The adventure's scripts** (monsters, items, the player, chests) | `msscript/scripts/` | H9's own scripts are GPLv3. The Master Sword scripts edited for HAVOC 9 among them are copies of MSCScripts' and carry **the same pending question**: included at the H9 maintainers' discretion until MSRevive answers | `msscript/LICENSE-GPLV3.txt` for H9's own; [msscript/CREDITS.md](msscript/CREDITS.md) |
+| **The adventure's monster models** (mutant, crawler drone, flying drone, spider mech, the boss mech) | `msscript/models/monsters/` | **GPLv3**: re-skins of Master Sword Classic's models ([MSRevive/assets](https://github.com/MSRevive/assets), GPLv3), repainted with SMAK | `msscript/models/monsters/LICENSE-MSRevive-assets-GPLv3.txt`, `THIRD_PARTY_LICENSES/MSRevive-assets-GPLv3.txt`, `msscript/models/NOTICE.txt` |
+| **The robot grunt** and **the item models** (baton, machete, combat knife) | `msscript/models/monsters/robot_grunt.mjs`, its input `msscript/models/monsters/robot_grunt_src/msrdroid_bot.mdl` (our robot mesh and paint on merc's skeleton and animations, `ORIGIN.txt` beside it) and its built model; `msscript/models/built/msscript/` | Our meshes and paint (GPLv3) on The Specialists' skeletons and animations: the robot on the "merc" player model's (Morfeo and Omega), the items on TS's `v_katana`, `v_sealknife`, `p_katana`, `p_sealknife`. **Open question**: merc's readme asks that the model is not modified or used in another mod without permission, and none is on file | `msscript/models/monsters/merc.txt`, `THIRD_PARTY_LICENSES/TheSpecialists-merc-model-README.txt`, `msscript/models/NOTICE.txt` |
+| msscript's own sounds and item pictures | `msscript/sounds/` (synthesized by `make_sounds.mjs`), `msscript/icons/` (rendered by `make_icons.mjs` from the items' ground models) | GPLv3 (H9's own; the pictures show the models above and Classic's GPLv3 item models) | `msscript/LICENSE-GPLV3.txt` |
+| msscript's stand-ins for Half-Life's files | `msscript/sounds/replacements/` (made by `msscript/sounds/make_replacements.mjs`) | GPLv3, H9's own: synthesized from nothing under the names of the Half-Life sounds and the sprite (`xflare1.spr`) that Classic's scripts name and H9's valve folder lacks. Only each original's length, rate and looping were read, as numbers. No file of Valve's is shipped | `msscript/LICENSE-GPLV3.txt` |
+| **The adventure's client code** (character screen, shield bar, weapon slots, event log, ability meters, boss bar) | `reTS/cl_dll/ms/`, and hook lines in `reTS/cl_dll/` and `reTS/dlls/subs.cpp` | **Half-Life SDK license**, as the rest of `reTS/`. H9's own code, except the character screen, which is ported from Master Sword Rebirth's client ([MSRevive/MasterSwordRebirth](https://github.com/MSRevive/MasterSwordRebirth), Half-Life SDK license). No GPLv3 code, from msscript or from BerntA's tree, is in it | `reTS/LICENSE`; `THIRD_PARTY_LICENSES/MasterSwordRebirth-HalfLife1SDK-LICENSE.txt` |
+| adv_mars and the test maps' sources | `msscript/maps/` | GPLv3 (H9's own sheets and build scripts, run with SMAK's forge). The compiled map uses TS's and H9's WAD textures, which keep their makers' terms | `msscript/LICENSE-GPLV3.txt` |
+
+The music of a strike is chosen by name from `sound/music/` (the map's `ms_music` key and the `music` keys of its arenas,
+bosses and holds); the adventure adds no music file. Five tracks there are The Specialists' own (`itsadream`, `ihateher`,
+`fivefingers`, `deadinsects`, `twoplustwo`). The others were added to H9 earlier and have no license on file; adv_mars uses
+five of them (`rachels_song`, `clubbedtodeath_ii`, `supression`, `grammaton_cleric`, `equilibrium`).
 
 ## MIT and Apache 2.0: permissive licenses the GPLv3 can contain
 
@@ -118,6 +141,10 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 | `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the website's three typefaces (`havoc9.org/assets/fonts/`), served from the site | SIL Open Font License 1.1 |
 | `Asset-PPSh-41-ATTRIBUTION.txt` | PPSh-41 weapon models (zillious) | Creative Commons, attribution |
 | `Asset-LaserRifle-ATTRIBUTION.txt` | laser rifle weapon models (Jett Spaulding) | Creative Commons, attribution |
+| `MasterSwordClassic-BerntA-GPLv3.txt` | Master Sword Classic's source as published by BerntA, from which msscript's code is copied (`msscript/`) | GPLv3 |
+| `MSRevive-assets-GPLv3.txt` | Master Sword Classic's models, sprites and sounds (MSRevive/assets): the re-skinned monsters in `msscript/models/monsters/`, and the files `msscript/tools/package.mjs` installs | GPLv3 |
+| `MasterSwordRebirth-HalfLife1SDK-LICENSE.txt` | Master Sword Rebirth's client (MSRevive/MasterSwordRebirth), from which the character screen in `reTS/cl_dll/ms/` is ported | Half-Life 1 SDK license |
+| `TheSpecialists-merc-model-README.txt` | The Specialists' "merc" player model (Morfeo, Omega), whose skeleton and animations the robot grunt uses (`msscript/models/monsters/`) | the model's own readme: no reuse or modification without permission (an open question, see above) |
 
 ## Everything else
 
@@ -147,6 +174,9 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 - **Apollo RP** (`apollo-rp/`) is by the Apollo RP Team. Its repository had no license file when copied, and it ships
   here with its authors' agreement ([apollo-rp/ORIGIN.txt](apollo-rp/ORIGIN.txt)). Only what H9 added to it is H9's
   own work, under the GPLv3.
+- **Master Sword Classic** (the game, its scripts, models and sounds) is MSRevive's: its source as BerntA published it and
+  its assets are GPLv3, its scripts have no license yet, and Master Sword Rebirth's client is under the Half-Life SDK
+  license. What the adventure mode takes from each is in the section above and in [msscript/CREDITS.md](msscript/CREDITS.md).
 - **Models, sounds and pictures** keep the terms of their makers (some are Creative Commons with attribution, see
   the `*_ATTRIBUTION.txt` files). **The Specialists 3.0** and its assets belong to their makers, and everything from
   Valve to Valve. Credits are in [creds_attribution.txt](creds_attribution.txt); the non-commercial notice is

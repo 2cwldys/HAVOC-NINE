@@ -232,7 +232,10 @@ try {
         Push-Location $EngineCopy
         try {
             if (-not (Test-Path -LiteralPath (Join-Path $EngineOut 'c4che\_cache.py'))) {
-                Run $Python @('waf', 'configure', '--emscripten', '-T', 'release', '-o', 'build-web')
+                # waf's compiler list on win32 starts with msvc, which runs em++ as cl.exe ("em++ /nologo /help")
+                # when Visual Studio 2026 is installed and stops the configure; emcc and em++ are clang, so ask for clang
+                Run $Python @('waf', 'configure', '--emscripten', '-T', 'release', '-o', 'build-web',
+                    '--check-c-compiler=clang', '--check-cxx-compiler=clang++')
             }
             Run $Python @('waf', 'build', "-j$Jobs")
         } finally { Pop-Location }

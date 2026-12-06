@@ -1,0 +1,298 @@
+
+// HAVOC 9 adventure: the SPIDER MECH, the mini-boss of the Mars outpost's tunnels: an armoured mining spider that spits
+// (a real projectile, E1) and leaps onto a player. Classic's spider script (fast-combat edit, E first pass) with a new
+// model: msscript/models/monsters/spider_mech.mdl, a re-skin of the spider's model (same bones and animations),
+// drawn 1.7 times larger. The script id stays monsters/spider. Classic's numbers are in the comments: "was X".
+{
+   const SOUND_PAIN monsters/spider/spiderhiss.wav
+   const SND_STRUCK1 body/flesh1.wav
+   const SND_STRUCK2 body/flesh2.wav
+   const SND_STRUCK3 body/flesh3.wav
+   const SND_STRUCK4 SOUND_PAIN
+   const SND_STRUCK5 SOUND_PAIN
+   const SOUND_IDLE1 monsters/spider/spideridle.wav
+   const SOUND_DEATH monsters/spider/spiderdie.wav
+
+   precache SOUND_IDLE1
+
+   setvar ANIM_IDLE 	idle
+   setvar ANIM_WALK 	walk
+   setvar ANIM_RUN 	run
+   setvard ANIM_ATTACK 	attack
+   const ANIM_DODGE 	dodge
+   setvard ANIM_DEATH 	die
+
+   // HAVOC 9 fast combat (E, first pass); Classic's values are in "was". The player is 100 HP here.
+   setvard MOVE_RANGE 	32
+   setvard ATTACK_RANGE 	100		// was 80
+   const ATTACK_DAMAGE_LOW  7.0		// was 2.0 (first pass 4.0): a mech's bite
+   const ATTACK_DAMAGE_HIGH 11.0		// was 3.0 (first pass 6.0)
+   const ATTACK_ACCURACY 70%		// was 60%
+	const FIN_EXP 120			// was 12 (first pass 24): a mini-boss
+   setvard NPC_GIVE_EXP 	FIN_EXP
+
+   const SPIDER_IDLE_VOL   	2
+   const SPIDER_IDLE_DELAY 	3.6
+   const SPIDER_VOLUME  	10
+   const SPIDER_LATCHATTACK 	1
+
+   setvard HUNT_AGRO 1		
+   setvard RETALIATE_CHANCE 100%	// was 75%
+   setvard CAN_FLEE 0		
+
+	const SPIDER_MODEL msscript/monsters/spider_mech.mdl
+
+   setvard BASE_FRAMERATE 1.4		// the spider's animation speed (the bite resets to this; the death animation uses it too)
+   const SPIDER_FR 1.4
+   // the run animation moves it 86 units/s: 1.4 x 1.7 = 2.4, about 205 units/s running
+   const SPIDER_MS 1.7
+   setvard HEAR_RANGE_MAX 2500		// was 1024
+   setvard NPC_SIGHT_RANGE 2000		// sees players this far: Classic's Look stops at 1024 (msmonsterserver.cpp MSSightRange)
+   setvard HEAR_RANGE_PLAYER 2000	// was 800
+   setvard CAN_FLINCH 1			// was never: hits stagger it (and a latched spider falls off, below)
+   setvard FLINCH_CHANCE 30
+   setvard FLINCH_DELAY 1.5		// was 5.0
+   setvard FLINCH_DMG_REQ 8
+   setvard FLINCH_ANIM dodge		// the animation it already has for a hop aside
+
+   // The spit: a ranged attack on its own cooldown, from sight range, while it runs in
+   const SPIT_RANGE 700			// farthest it spits
+   const SPIT_MINRANGE 170		// nearer than this it bites or leaps instead
+   const SPIT_FREQ 2.6			// seconds between spits (first pass 3.5)
+   const SPIT_DAMAGE_LOW 9			// first pass 5: a glob that can be dodged hurts more than a hit that cannot
+   const SPIT_DAMAGE_HIGH 14
+   const SPIT_ACCURACY 80%
+   const SPIT_SPEED 650
+   const SPIT_OFS (0,48,32)
+   const SPIT_PROJ proj_poison		// Classic's glob (items/proj_poison: weapons/projectiles.mdl, poison.spr, effects/effect_poison)
+   // 0: the spit lands at once as a straight hit (dodamage over SPIT_RANGE, with sight); 1: a real glob through
+   // tossprojectile, as Classic's spitting spider (the plugin makes it since E1, 2026-12-06: monsters/projectile.cpp)
+   setvard SPIT_USE_PROJ 1
+   const SOUND_SPIT monsters/spider/spiderhiss2.wav
+   precache SOUND_SPIT
+}
+
+#include monsters/spider_base
+#include monsters/fast_flinch
+
+{
+   eventname npc_spawn
+
+   hp 450				// was 30 (first pass 70): about 15 rifle rounds, a mini-boss
+   
+   width 56				// the body is drawn 1.7 times larger (scale, below)
+   height 64
+   scale 1.7
+   hearingsensitivity 7			// was 3
+   name the|Spider Mech
+   setvard NPC_GIVE_EXP 120		// was 16 (first pass 24): a mini-boss
+   setmodel SPIDER_MODEL
+
+   setstat awareness 20
+   setstat parry 50 0 0
+}
+
+
+   
+{  [override] game_parry
+   
+   if !SPIDER_LATCHING
+   playanim critical ANIM_DODGE
+}
+
+
+
+   
+   
+
+{
+   const SPIDER_LATCH_ATKDMG	7		// was 5
+   const SPIDER_LATCH_ATKDUR	4		
+   const SPIDER_LATCH_ATKCHANCE	40		// was 20 (percent, rolled every SPIDER_LATCH_FREQ)
+   const SPIDER_LATCH_FREQ	2.5		// was 4
+   const SPIDER_LATCH_MAXRANGE	350		// was 200
+
+   const ANIM_LATCH_ATTACK 	jumpmiss
+   const ANIM_LATCH_HIT 	jumphit
+   const ANIM_LATCH_ON	 	hitbite
+   const ANIM_LATCH_OFF	 	falloff
+   const SOUND_LATCH_HISS 	monsters/spider/spiderhiss2.wav
+   const SOUND_LATCH_JUMP 	monsters/spider/spiderjump.wav
+   const SOUND_LATCH_PLYR 	monsters/spider/spiderlatch.wav
+   const SOUND_LATCH_MNTR 	SND_STRUCK1
+
+
+   precachefile effects/effect_spiderlatch
+}
+
+{  
+   repeatdelay SPIDER_LATCH_FREQ
+
+	if SPIDER_LATCHATTACK
+   	if IS_HUNTING
+   	if !IS_ATTACKING
+	if $get(ent_me,alive)
+   	if $rand(0,99) < SPIDER_LATCH_ATKCHANCE
+	if !SPIDER_LATCHING
+   	if $get(HUNT_LASTTARGET,dist) < SPIDER_LATCH_MAXRANGE
+	if $get(ent_me,onground)
+	if $get(HUNT_LASTTARGET,onground)
+
+   	playanim critical ANIM_LATCH_ATTACK 
+	playsound game.sound.voice game.sound.maxvol SOUND_LATCH_HISS
+	setmovedest none
+	setanim.framerate .8
+	setvard SPIDER_LATCHING 1
+   	setvard SPIDER_LATCH_TARGET HUNT_LASTTARGET
+   	setvard CAN_ATTACK 0
+   	setvard CAN_HUNT 0
+   	setvard CAN_HEAR 0
+	setvard CAN_RETALIATE 0
+	roam 0
+}
+{  frame_jump
+        setvelocity ent_me $relvel(0,520,120)	// was 320 forward: the leap keeps up with a running player
+	gravity .9
+	setanim.framerate .5
+	movespeed 0
+	playsound game.sound.voice 5 SOUND_LATCH_JUMP
+	callevent 0.001 spider_latch_checkhitground
+}
+{  spider_latch_checkhitground
+		
+	if SPIDER_LATCHING
+	if !SPIDER_LATCHED
+
+   	if( $get(SPIDER_LATCH_TARGET,dist) < 70 ) callevent spider_latch_hit
+	else
+	{
+        	if( game.monster.onground )
+		{
+        		setvelocity ent_me (0,0,0)
+			setanim.framerate SPIDER_FR	// was 1
+			callevent 0.2 spider_latch_resetmovement
+		}
+		else callevent 0.001 spider_latch_checkhitground
+	}
+}
+{  spider_latch_hit
+
+	setvard SPIDER_LATCHED 1
+   	playanim break
+   	setidleanim ANIM_LATCH_ON
+	setorigin ent_me $get(SPIDER_LATCH_TARGET,origin)
+   	setfollow SPIDER_LATCH_TARGET align_bottom
+	setangle face.pitch 0
+	applyeffect SPIDER_LATCH_TARGET effects/effect_spiderlatch SPIDER_LATCH_ATKDUR SPIDER_LATCH_ATKDMG $get(ent_me,id)
+	if( $get(SPIDER_LATCH_TARGET,isplayer) ) playsound game.sound.body game.sound.maxvol SOUND_LATCH_PLYR
+	else 				       playsound game.sound.body game.sound.maxvol SOUND_LATCH_MNTR
+	setbbox (-40,-40,0) (40,40,128)
+   	callevent spider_latch_think
+   	callevent SPIDER_LATCH_ATKDUR spider_latch_drop
+}
+{  spider_latch_think
+
+   	if SPIDER_LATCHED
+   	if( !$get(SPIDER_LATCH_TARGET,alive) ) callevent spider_latch_drop
+	else callevent 0.01 spider_latch_think
+}
+{  spider_latch_drop
+
+   	if SPIDER_LATCHING
+	setvard SPIDER_LATCHED 0
+   	setfollow none
+	gravity 1
+	movespeed SPIDER_MS	// was -1
+	setbbox (0,0,0) (0,0,0)
+   	playanim critical ANIM_LATCH_OFF
+	playsound game.sound.body 0
+}
+{  spider_latch_resetmovement
+	roam 1
+	movespeed SPIDER_MS	// was 1
+	setanim.framerate SPIDER_FR
+	gravity 1
+  	setidleanim ANIM_IDLE
+   	setvard CAN_ATTACK 1
+   	setvard CAN_HUNT 1
+   	setvard CAN_HEAR 1
+	setvard CAN_RETALIATE 1
+	setvard SPIDER_LATCHING 0
+	setvard SPIDER_LATCHED 0
+}
+{  frame_falloffend
+  	setidleanim ANIM_IDLE
+	callevent 0.2 spider_latch_resetmovement
+	playanim critical ANIM_IDLE
+	setbbox npcsize
+}
+
+{  npc_struck		
+
+   	if SPIDER_LATCHED
+   	callevent spider_latch_drop
+}
+
+{  npc_death		
+
+   	if SPIDER_LATCHED
+    	setfollow none
+	callevent spider_latch_resetmovement
+}
+
+// The attack animation's event is frame_bite1 (spider_base's own handler does the melee bite, which cannot land from
+// SPIT_MINRANGE out, so the two never both hurt). A pending spit goes out here.
+{ frame_bite1
+	setanim.framerate BASE_FRAMERATE
+	if SPIT_PENDING
+	setvard SPIT_PENDING 0
+	playsound game.sound.voice game.sound.maxvol SOUND_SPIT
+	local L_DMG $randf(SPIT_DAMAGE_LOW,SPIT_DAMAGE_HIGH)
+	if ( SPIT_USE_PROJ )
+	{
+		tossprojectile HUNT_LASTTARGET SPIT_SPEED L_DMG 2 SPIT_PROJ SPIT_OFS
+	}
+	else
+	{
+		if $cansee(HUNT_LASTTARGET,SPIT_RANGE)
+		dodamage HUNT_LASTTARGET SPIT_RANGE L_DMG SPIT_ACCURACY poison
+	}
+}
+
+// One second after the spawn: speed, thinking rate and view (see SPIDER_FR / SPIDER_MS)
+{ npc_post_spawn
+	setanim.framerate SPIDER_FR
+	movespeed SPIDER_MS
+	setvard CYCLE_TIME_IDLE 0.4		// was 2.8 s between looks while idle
+	setvard CYCLE_TIME CYCLE_TIME_IDLE
+	fov 300				// was the default cone
+	setvard NPC_DELAYING_FLINCH 0
+	setvard SPIT_READY 1
+	// A heavier machine: Shock still hurts it more, Thermal less, poison not at all. Bullets do their full damage
+	takedmg pierce 1.0
+	takedmg lightning 1.25
+	takedmg fire 0.75
+	takedmg poison 0.0
+	takedmg cold 1.0
+}
+
+// THE SPIT. While it runs in and sees a player between SPIT_MINRANGE and SPIT_RANGE it stops for the attack animation
+// and spits, once every SPIT_FREQ seconds. npc_targetsighted comes every think while the target is in sight.
+{ npc_targetsighted
+	if SPIT_READY
+	if !SPIDER_LATCHING
+	if !SPIDER_LATCHED
+	if $get(ent_me,alive)
+	local L_RANGE $get(PARAM1,range)
+	if L_RANGE > SPIT_MINRANGE
+	if L_RANGE < SPIT_RANGE
+	if $cansee(PARAM1,SPIT_RANGE)
+	setvard SPIT_READY 0
+	setvard SPIT_PENDING 1
+	callevent SPIT_FREQ spit_ready
+	playanim once ANIM_ATTACK
+}
+{ spit_ready
+	setvard SPIT_READY 1
+}
+

@@ -1,0 +1,33 @@
+//Leather Vest, as lab/wardrobe/plan.mjs has it: the ranger's laced jerkin as its look (REDRESS), approved by
+//the user in the local game on 2026-10-10. Its numbers are the game's.
+//The look is two submodels of armor/p_armorvest_new.mdl (the man's, NEW_ARMOR_OFS, and the woman's,
+//ARMOR_BODY_HUMAN_FEMALE), written by tools/models/armour.mjs. Its type is platemail so that the body's arms
+//and legs are hidden, the look bringing its own; BARMOR_KIND keeps it leather for Armour Training.
+{
+  const ARMOR_BODY_HUMAN_FEMALE 43
+  const BARMOR_KIND leather
+  const ARMOR_MODEL      	armor/p_armorvest.mdl
+  const ARMOR_BODY		5
+  const ARMOR_TEXT		"You work your way into some leather armor."
+  const BARMOR_TYPE		platemail
+  const BARMOR_PROTECTION	12%
+  const BARMOR_PROTECTION_AREA	chest
+  const BARMOR_REPLACE_BODYPARTS chest
+
+	const NEW_ARMOR_OFS 42
+}
+
+#include items/armor_base
+
+{  game_spawn
+
+   name 	a|Leather Vest
+   desc 	Leather armor, provides minimal protection
+   weight 	12
+   size 	30
+   wearable     1 chest;arms
+   value	85
+   
+   sethudsprite trade 155
+}
+

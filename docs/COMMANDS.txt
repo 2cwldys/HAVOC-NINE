@@ -820,6 +820,172 @@
      you, and the point and entity under your crosshair -- classname,
      targetname and target.
 
+ msscript_ammo [status|test|drop <player|all> <class> [n]|fight <x> <y> <z>]
+     Server console, msscript's ammo economy on an adventure (adv_) map
+     (msscript\src\plugin\ammo.cpp; its numbers are the table at the top
+     of that file). status, the default: the ammo pickups lying and how long
+     each has left, and each player's guns with their class (primary,
+     special, heavy), clip, reserve and cap. test: the drop odds and the
+     refill maths checked, PASS or FAIL a line (it needs no map). drop: n
+     pickups of a class (primary, special or heavy) in front of a player.
+     fight: a boss phase's pickups around the players near a point.
+
+ msscript_strike [status|start [name]|fire <name>|clear|kill|reset|test]
+     Server console, msscript's strike on an adventure (adv_) map
+     (msscript\src\plugin\strike.cpp: arenas, waves, bosses, the end chest,
+     and the encounters info_ms_spawn, info_ms_monster, info_ms_objective,
+     info_ms_hold and info_ms_cache). status, the default: each one's state,
+     its monsters and kills, the doors, and how many named entities the
+     strike watches for the map's fires. start: a waiting arena or boss (all
+     of them without a name) as if a player came in. fire: a name fired as a
+     map's trigger fires it, the game's entities of that name and the
+     strike's own (and a "when fired" checkpoint). clear: the monsters the
+     strike spawned or placed die; kill: the bosses die. reset: the whole
+     strike back to its start (the map's own doors, lamps and triggers stay
+     as they are). test: the encounters' rules checked, PASS or
+     FAIL a line (it needs no map). status also shows the objective line
+     (below) and how many times it was sent, the empty-server reset's
+     state, and the strike's music: the track playing and why (exploring,
+     an arena, a boss, a hold, the quiet after a fight, the strike
+     complete), the map's exploring track, and the track each player was
+     last sent (test checks the track's choice by the strike's state). The
+     music is the map's (worldspawn ms_music, and a music key on an arena,
+     a boss or a hold): an mp3 of sound/music looped with the client's mp3
+     command for every human in the strike; a player whose userinfo has
+     tsm_music 0 (the tsm_music command) gets none. The empty-server
+     reset (no player in the strike for 15 seconds)
+     reloads the map (changelevel to itself) when the strike or the map's
+     buttons fired the map's entities, a player was in the strike since the
+     map started, and no human is connected at all; a server of bots never
+     reloads.
+
+ objective   (also ms_objective; /objective or !objective in chat)
+     Player command on an adventure (adv_) map, msscript
+     (msscript\src\plugin\strike.cpp): the running objectives, the same
+     words as the objective line, to your console and the centre of your
+     screen, and the line on your HUD again. The line itself is HUD text at
+     the top left (channels 5 and 6, in turn): the running info_ms_objective
+     entities' messages, a count ("1 of 2 done") for one that needs more than
+     one fire, sent when it changes, a second after a join or a spawn (a
+     respawn at a checkpoint too), and every 30 seconds; gone when no
+     objective runs.
+
+ msscript_shield [status|test|break <player|all>|fill <player|all>]
+     Server console, msscript's player shield on an adventure (adv_) map
+     (msscript\src\plugin\shield.cpp; its numbers are the table at the top
+     of msscript\src\character\shieldcore.cpp). status, the default: each
+     player's shield, its most, whether it is broken or coming back, its
+     delay and rate, and their health. test: the shield's rules checked on
+     a clock of their own, PASS or FAIL a line (it needs no map). break:
+     empties a player's shield (the health untouched), as a blow would.
+     fill: fills it.
+
+ msscript_element [status|test|hit <player> <monster> <how> [<damage>]]
+     Server console, msscript's damage elements on an adventure (adv_) map
+     (msscript\src\plugin\elements.cpp). A weapon's element is its item
+     script's GUN_ELEMENT (a melee item's: msscript\src\plugin\itemmodels.cpp)
+     and every hit, ability blast and perk burst it deals is of that kind
+     (Classic's names: pierce Ballistic, lightning Shock, fire Thermal, cold
+     Cryo), which each monster's takedmg weighs. status, the default: each
+     weapon's element and description, and each living monster's takedmg.
+     test: the owner's tables checked, PASS or FAIL a line (the weapons need
+     no map; the monsters are those alive on it). hit: a test, TS's hit of
+     that kind (bullet, blast, slash or club; 100 damage by default) from
+     a player's index on a monster's entity index, dealt as the weapon the
+     player holds deals it; the log's "hit by" line shows its type.
+
+ msscript_crit [status|test|on|off]
+     Server console, msscript's critical hits on an adventure (adv_) map
+     (msscript\src\plugin\equip.cpp; the numbers are the table at the top of
+     msscript\src\plugin\hitmath.h, msr-web's design). A player's own gun
+     bullet, melee blow or kung fu blow on a monster can crit: 2% plus 0.1%
+     a level of the skill the hit trains, plus 0.25% for each roll that did
+     not crit (cleared by a crit), for 1.5 times the damage before the
+     monster's takedmg weighs the element. A melee or kung fu roll covers
+     that skill's blows for 0.25 s, a bullet's one shot (a shotgun's pellets
+     crit together). The hit log says how many hits were critical, and the
+     attacker alone hears sound\msscript\crit.wav. status, the default: on
+     or off, and each player's chance with the weapon in hand and the
+     build-up. test: the numbers checked with no map, PASS or FAIL a line
+     (the guns' and melee's skill factors, the level's penalty, the chance
+     by skill, the build-up, the window, the multiplier and the hit log's
+     sentences; node msscript\test\hitmath.mjs runs the same checks in the
+     harness). off: no hit crits until on (to measure the rest).
+
+ msscript_probe
+     Server console, a test tool (msscript\src\plugin\monprobe.cpp): each
+     live monster's place, state, enemy, sequence and body (its submodels),
+     then each player's place and health.
+
+ msscript_tp <player index> <x> <y> <z>
+     Server console, a test tool (msscript\src\plugin\monprobe.cpp): moves a
+     player (a bot in a dedicated test) to a point and stops them.
+
+ msscript_probe_bots <0|1>   (cvar, default 0)
+     Server cvar, a test tool (msscript\src\plugin\monprobe.cpp): at 1 bots
+     count as the strike's players, so a dedicated test with bots wakes the
+     placed monsters and the strike is not reset as empty. Leave it at 0 in
+     play.
+
+ msscript_difficulty <multiplier>   (cvar, default 1.0)
+     Server cvar, how hard msscript's adventure (adv_ maps only) is
+     (msscript\src\plugin\difficulty.cpp; its numbers are the table at the
+     top of that file). It multiplies the table's enemy numbers: at 1.0 a
+     monster's blow on a player does 2.5 times its script's damage (armour,
+     class and barrier cuts still apply after it), a monster takes 1.5 times
+     the hits to bring down, and a strike wave brings 1.5 times the
+     monsters. Each player past the first adds 0.4 to the health multiplier
+     (not for a boss that scales itself for the players) and 0.25 to the
+     count's. 2.0 doubles each multiplier; it is held between 0.1 and 5.0.
+     Takes effect at once (a wave's count when the wave starts).
+
+ msscript_difficulty_show [<players>]
+     Server console: the multipliers msscript_difficulty gives now, for that
+     many players (default: the players with a character loaded), and the
+     health item each kind of monster drops (fodder, tough, boss) and how
+     often.
+
+ msscript_mode <auto|adventure|rp|survival|off>   (cvar, default auto)
+     Server cvar, which of msscript's modes a map plays
+     (msscript\src\host\world.cpp). auto, the default: by the map's name,
+     adv_ maps the adventure, Apollo RP's roleplay maps (rp_, tsrp_, or _rp_
+     or _tsrp_ in the name) rp, any other map none. A mode's name plays that
+     mode on every map; off turns msscript off on every map. It is read once
+     as a map starts, before the map's precache: set it in server.cfg, on
+     the launch line or in a game mode's config, not in the map's own
+     config (mapconfigs\<map>.cfg runs too late for that map).
+
+ ms_dynamicnpc <scripts>   (cvar, default empty)
+     Server cvar, Classic's: the monster scripts precached as a map msscript
+     plays starts, separated by ";" (monsters/skeleton;monsters/bat). Only a
+     monster precached then can be spawned later. Empty, the default: the
+     five the adventure uses (monsters/skeleton, giantrat, spider, bat,
+     zombie: msscript\src\host\world.cpp). Nothing is precached on a map
+     msscript does not play.
+
+ ms_fake_hp <health>   (cvar, default 0)
+ ms_fake_players <count>   (cvar, default 0)
+     Server cvars, Classic's test tools (msscript\src\host\util_classic.cpp):
+     above 0, the players' total health and their count that Classic's
+     scripts scale monsters and chests by (and game.players) are these
+     numbers in place of the real ones. Only while ms_central_enabled is 0.
+     Leave both at 0 in play.
+
+ ms_debug_mem <seconds>   (cvar, default 0)
+     Server cvar, a test tool: above 0, msscript's memory manager prints its
+     count of allocations to the console every that many seconds
+     (msscript\src\core\global.cpp).
+
+ ms_version, ms_central_enabled, ms_dev_mode, ms_pklevel, ms_fxlimit,
+ ms_serverchar, ms_hp_limit, ms_devlog, ms_allowdev   (cvars)
+     Classic's server cvars, registered with Classic's values so that its
+     scripts and code find them (msscript\src\host\host.cpp). ms_version
+     (NOV2015a) is the version the scripts check themselves against
+     (game.revision): do not change it. ms_central_enabled (0) is Classic's
+     central server, which msscript has none of: leave it at 0. msscript's
+     code reads none of the others (a player-killing rule is the scripts'
+     own, setpvp); a script may still read any of them.
+
 ===============================================================================
  COMMANDS THIS PLUGIN INTERCEPTS
 ===============================================================================
@@ -3374,6 +3540,40 @@
                                  Apollo RP's inventory and exchange windows; 7
                                  the credit sign; 8 the search window
                                  (docs\H9_VGUI.txt)
+ _msboss                         1 while this game draws msscript's boss bar
+                                 (the user message MSBoss: a strike boss's
+                                 name and health at the top of the HUD on an
+                                 adventure map), set by the game, sent to
+                                 servers; 0: the server sends none
+                                 (reTS\cl_dll\ms\bossbar.cpp)
+ _mslog                          1 while this game draws msscript's event
+                                 log (the user message MSLog: the lines of
+                                 an adventure map, the blows dealt and
+                                 taken, pickups, skills and the strike's
+                                 objectives, in TS's strips at the bottom
+                                 left above the health box; the chat moves
+                                 up over it), set by the game, sent to
+                                 servers; 0: the server sends none, and says
+                                 the same lines as chat and in the middle of
+                                 the screen as before
+                                 (reTS\cl_dll\ms\eventlog.cpp)
+ _msshield                      1 while this game draws msscript's shield
+                                 bar (the user message MSShield: the
+                                 player's shield over the health on an
+                                 adventure map, just above TS's health box),
+                                 set by the game, sent to servers; 0: the
+                                 server sends none, and says "Your shield is
+                                 down" in the middle of the screen instead
+                                 (reTS\cl_dll\ms\shieldbar.cpp)
+ _msslots                        1 while this game puts an adventure
+                                 character's slots under the weapon keys
+                                 (the user message MSSlots: the TS weapon
+                                 each slot is held as; keys 1 to 4 are then
+                                 primary, special, heavy and melee on an
+                                 adventure map), set by the game, sent to
+                                 servers; 0: the server sends none, and the
+                                 weapon bar keeps TS's own columns
+                                 (reTS\cl_dll\ms\weaponslots.cpp)
  cl_h9_buyauto 0|1               the equipment menu comes up by itself when
                                  the server opens a buy window (1), in the
                                  freeze of a round under tsm_loadoutrework 1;

@@ -1,0 +1,14 @@
+//Language tests (standby: the local game only): the base tests/lang/t1 includes, for rules 2 and 3 of
+//docs/SCRIPT-LANGUAGE.md. Ours, a new name.
+{
+	const LT_C1 c1_from_base
+	const LT_C2 c2_from_base
+}
+
+{ test_multi
+	consolemsg LT_P LANG r3a multi_base
+}
+
+{ test_ovr
+	consolemsg LT_P LANG r3b FAIL_ovr_base_ran
+}

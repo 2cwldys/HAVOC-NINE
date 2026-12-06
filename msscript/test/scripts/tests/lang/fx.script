@@ -1,0 +1,20 @@
+//Language tests (standby: the local game only): an effect put on tests/lang/t1 with applyeffect, for rule
+//10 of docs/SCRIPT-LANGUAGE.md: does it hear the engine's game_damaged on its target, and a callevent of
+//the target's script? Ours, a new name.
+#scope server
+{ game_activate
+	setvard FX_P PARAM1
+	consolemsg FX_P LANG r10 fx_activated
+}
+
+{ game_damaged
+	consolemsg FX_P LANG r10 fx_heard_game_damaged
+}
+
+{ lt_fx_only
+	consolemsg FX_P LANG r10 FAIL_fx_heard_callevent
+}
+
+{ lt_ext
+	consolemsg FX_P LANG r10 fx_heard_callexternal
+}

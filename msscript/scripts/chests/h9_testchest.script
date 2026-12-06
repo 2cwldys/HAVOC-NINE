@@ -1,0 +1,102 @@
+//HAVOC 9 adventure (msscript): adv_test's supply chest. Ours, after Classic's chests/base_treasurechest_new: each player who
+//opens it is given their own roll of loot (a store by player), from the adventure's items: a gun now and then, ammo, a
+//drink, sometimes armour or a melee weapon, and gold. The plugin shows the store in H9's search window (src/plugin/chests.cpp).
+//The rolls are kept LOOT_RESTOCK seconds, then each player rolls again.
+//Placed with msscript_monster chests/h9_testchest on an info_target.
+#scope server
+{
+	const ANIM_IDLE idle
+	const ANIM_CLOSE close
+	const ANIM_OPEN open
+	const LOOT_RESTOCK 120.0
+
+	const LOOT_GUNS gun_beretta;gun_ak47;gun_m3;gun_laserrifle;gun_m60
+	const LOOT_DRINKS health_apple;health_lpotion;health_mpotion;health_spotion
+	const LOOT_MELEE swords_shortsword;smallarms_knife;blunt_club
+}
+
+{ game_spawn
+	name a|Supply Chest
+	hp 1
+	invincible 2
+	width 20
+	height 30
+	setmodel misc/treasure.mdl
+	setidleanim ANIM_IDLE
+	nopush 1
+	gold 0
+
+	setvard PLAYING_DEAD 1
+	setvard IMMUNE_PUSH 1
+	callevent new_stock
+
+	//The harness has no use key: its player opens the chest a second in
+	if ( game.map.name equals harness ) callevent 1.0 harness_use
+}
+
+{ new_stock
+	setvard STORENAME_PREFIX $randf(-10000.00,10000.00)
+	setvard CHEST_STOCKED ''
+	callevent LOOT_RESTOCK new_stock
+}
+
+{ game_playerused
+	if $get(PARAM1,isalive)
+
+	setvard CHEST_USER PARAM1
+	setvard STORENAME STORENAME_PREFIX
+	stradd STORENAME _
+	stradd STORENAME $get(PARAM1,index)
+
+	if ( $get_find_token(CHEST_STOCKED,STORENAME) == -1 )
+	{
+		token.add CHEST_STOCKED STORENAME
+		createstore STORENAME
+		callevent chest_additems
+	}
+	offerstore STORENAME CHEST_USER inv trade
+}
+
+{ chest_additems
+	//Gold, always: Classic's gold pouches (the plugin turns them into the window's gold)
+	addstoreitem STORENAME gold_pouch_5 $rand(1,5)
+
+	//A gun, one roll in three
+	if ( $rand(1,100) <= 35 )
+	{
+		local L_GUN $get_token(LOOT_GUNS,$rand(0,4))
+		addstoreitem STORENAME L_GUN 1 0
+	}
+
+	//Ammo for the special and heavy slots (primary-slot guns never run dry): special more often than heavy
+	if ( $rand(1,100) <= 70 ) addstoreitem STORENAME ammo_special $rand(8,20) 0
+	if ( $rand(1,100) <= 25 ) addstoreitem STORENAME ammo_heavy $rand(50,150) 0
+
+	//A drink or two
+	local L_DRINK $get_token(LOOT_DRINKS,$rand(0,3))
+	addstoreitem STORENAME L_DRINK $rand(1,2) 0
+
+	//Armour and a melee weapon, now and then
+	if ( $rand(1,100) <= 20 ) addstoreitem STORENAME armor_leather 1 0
+	if ( $rand(1,100) <= 25 )
+	{
+		local L_MELEE $get_token(LOOT_MELEE,$rand(0,2))
+		addstoreitem STORENAME L_MELEE 1 0
+	}
+}
+
+{ trade_success
+	playrandomsound 2 10 items/creak.wav
+	playanim hold ANIM_OPEN
+}
+
+{ trade_done
+	playanim once ANIM_CLOSE
+	setidleanim ANIM_IDLE
+}
+
+{ harness_use
+	getplayersnb L_PLAYERS
+	local L_FIRST $get_token(L_PLAYERS,0)
+	callevent game_playerused L_FIRST
+}

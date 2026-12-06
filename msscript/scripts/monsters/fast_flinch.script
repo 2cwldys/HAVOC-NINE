@@ -1,0 +1,19 @@
+// HAVOC 9 adventure: flinch for fast combat, shared by the five monsters (included after the base).
+// Classic's npcatk_resetflinch sets NPC_DELAYING_FLINCH to 1 when FLINCH_DELAY ends (the wrong way round: the first
+// flinch switched flinching off for good); here the delay's end clears it. The monster's script sets CAN_FLINCH,
+// FLINCH_CHANCE (percent), FLINCH_DELAY (seconds), FLINCH_DMG_REQ (damage over which a hit can flinch), FLINCH_ANIM.
+// Used by the old AI (base_npc_attack: skeleton, giant rat, spider, bat). The zombie's AI (base_npc_attack_new) has its own.
+{ [override] npcatk_resetflinch
+   setvard NPC_DELAYING_FLINCH 0
+}
+{ [override] npcatk_checkflinch
+	if !SUSPEND_AI
+	if !PLAYING_DEAD
+	if CAN_FLINCH
+	if !NPC_DELAYING_FLINCH
+	if $rand(0,99) < FLINCH_CHANCE
+	setvard NPC_DELAYING_FLINCH 1
+	playanim critical FLINCH_ANIM
+	callevent FLINCH_DELAY npcatk_resetflinch
+	callevent npc_flinch
+}

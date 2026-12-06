@@ -16,6 +16,7 @@ change the note leaves the binary unexplained.
        AMXMODX\amxmodx              -> amxmodx_mm.dll.patch;  AMXMODX\modules\<m> -> that module's <m>_amxx.dll.patch
        metamod-r                    -> metamod.dll.patch
        xash3d-h9-patches\webview    -> h9webview.dll.patch
+       msscript\src, include, build.mjs -> ts\addons\msscript\msscript_mm.dll.patch
        apollo-rp ...\scripting      -> apollo-rp\H9-arpfix.patch, H9-menus.patch or ORIGIN.txt
   2. an engine patch changed (xash3d-h9-patches\patches\*.patch). The paths its diff touches say which binary it lands in, the same
      lists xash.bat's :dllpatch calls hold: ref\gl is ref_gl.dll, filesystem is filesystem_stdio.dll, 3rdparty\mainui is menu.dll,

@@ -1,0 +1,92 @@
+// Builds msscript with clang-cl and lld-link for 32-bit Windows (the MSVC ABI, as Metamod and H9's own plugins).
+//   node build.mjs harness         build/msharness.exe: the interpreter with no game, for the language tests
+//   node build.mjs plugin          build/msscript_mm.dll: the Metamod plugin
+//   node build.mjs check <file>    compile one source file only, every error listed
+//   --clean                        rebuild everything
+// Needs LLVM (clang-cl, lld-link; LLVM_BIN overrides), Visual Studio's x86 C++ libraries and the Windows SDK.
+import { readdirSync, existsSync, mkdirSync, statSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve, dirname, basename } from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import os from "node:os";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const OUT = join(HERE, "build");
+const LLVM = process.env.LLVM_BIN ?? "C:/Program Files/LLVM/bin";
+const newest = (dir) => readdirSync(dir).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
+
+// Visual Studio's C++ runtime and the Windows SDK, newest found
+const vsRoots = ["C:/Program Files/Microsoft Visual Studio", "C:/Program Files (x86)/Microsoft Visual Studio"];
+let MSVC = process.env.MSVC_DIR;
+for (const r of vsRoots) {
+  if (MSVC || !existsSync(r)) continue;
+  for (const ver of readdirSync(r)) for (const ed of existsSync(join(r, ver)) ? readdirSync(join(r, ver)) : []) {
+    const t = join(r, ver, ed, "VC/Tools/MSVC");
+    if (!MSVC && existsSync(t)) { const v = join(t, newest(t)); if (existsSync(join(v, "lib/x86"))) MSVC = v; }
+  }
+}
+const KITS = "C:/Program Files (x86)/Windows Kits/10";
+const SDKV = newest(join(KITS, "Lib"));
+if (!MSVC) throw new Error("no Visual Studio C++ tools with x86 libraries found (set MSVC_DIR)");
+
+const sysInc = [join(MSVC, "include"), ...["ucrt", "um", "shared"].map((d) => join(KITS, "Include", SDKV, d))];
+const libDirs = [join(MSVC, "lib/x86"), ...["ucrt", "um"].map((d) => join(KITS, "Lib", SDKV, d, "x86"))];
+
+const inc = ["src/compat", "src/monsters", "src/compat/Stats", "src/core", "src/host", "include/sdk", "include/metamod"].map((d) => join(HERE, d));
+const defs = ["VALVE_DLL", "MSSCRIPT", "_CRT_SECURE_NO_WARNINGS", "_WIN32", "WIN32", "NDEBUG", "NOMINMAX_OFF"];
+const flags = ["--target=i686-pc-windows-msvc", "/c", "/nologo", "/O2", "/Oy-", "/Zi", "/EHsc", "/MT", "/GR", "/std:c++14",
+  "/Zc:forScope-", "-fms-compatibility", "-fms-extensions", "-fdelayed-template-parsing", "-Wno-everything",
+  "-ferror-limit=0", "-Werror=dangling", "-Werror=return-stack-address", "-Werror=dangling-gsl",
+  ...sysInc.flatMap((d) => ["/imsvc", d]), ...inc.map((d) => "/I" + d), ...defs.map((d) => "/D" + d),
+  "/FIprelude.h"];
+
+const src = (d) => existsSync(join(HERE, d)) ? readdirSync(join(HERE, d)).filter((f) => /\.(cpp|c)$/.test(f)).map((f) => join(HERE, d, f)) : [];
+const targets = {
+  harness: { files: [...src("src/core"), ...src("src/monsters"), ...src("src/character"), ...src("src/host"), ...src("src/harness")], out: "msharness.exe", link: [] },
+  plugin: { files: [...src("src/core"), ...src("src/monsters"), ...src("src/character"), ...src("src/host"), ...src("src/plugin")], out: "msscript_mm.dll", link: ["/DLL"] },
+};
+
+const run = (exe, args) => new Promise((ok) => {
+  const p = spawn(join(LLVM, exe), args, { cwd: HERE }); let text = "";
+  p.stdout.on("data", (d) => (text += d)); p.stderr.on("data", (d) => (text += d));
+  p.on("close", (code) => ok({ code, text }));
+});
+
+const [what, arg] = process.argv.slice(2);
+if (process.argv.includes("--clean")) rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+
+if (what === "pp") { const r = await run("clang-cl.exe", [...flags.filter((f) => f !== "/c"), "/E", resolve(arg)]); process.stdout.write(r.text); process.exit(0); }
+if (what === "check") {
+  const r = await run("clang-cl.exe", [...flags, "/Zs", resolve(arg)]);
+  const errors = r.text.split("\n").filter((l) => / error: /.test(l));
+  console.log(r.text.split("\n").filter((l) => / error: /.test(l) || / note: /.test(l)).join("\n"));
+  console.log(`${errors.length} errors`);
+  process.exit(r.code ? 1 : 0);
+}
+
+const t = targets[what];
+if (!t) { console.log("usage: node build.mjs harness|plugin|check <file> [--clean]"); process.exit(2); }
+const objDir = join(OUT, "obj-" + what); mkdirSync(objDir, { recursive: true });
+// A header changed: every object is older than it, so all are rebuilt
+const hdrs = inc.flatMap((d) => readdirSync(d).filter((f) => /.h$/i.test(f)).map((f) => statSync(join(d, f)).mtimeMs));
+const newestHeader = Math.max(0, ...hdrs);
+let next = 0, failed = [];
+const objOf = (f) => join(objDir, basename(dirname(f)) + "_" + basename(f) + ".obj");
+const one = async () => {
+  for (;;) {
+    const f = t.files[next++]; if (!f) return;
+    const o = objOf(f);
+    if (existsSync(o) && statSync(o).mtimeMs > Math.max(statSync(f).mtimeMs, newestHeader)) continue;
+    const r = await run("clang-cl.exe", [...flags, "/Fo" + o, f]);
+    if (r.code) { failed.push(f); console.log(`FAIL ${basename(f)}\n` + r.text.split("\n").filter((l) => / error: /.test(l)).slice(0, 15).join("\n")); }
+    else process.stdout.write(".");
+  }
+};
+await Promise.all(Array.from({ length: Math.max(2, os.cpus().length - 2) }, one));
+console.log("");
+if (failed.length) { console.log(`${failed.length} of ${t.files.length} files failed`); process.exit(1); }
+const r = await run("lld-link.exe", ["/NOLOGO", "/ERRORLIMIT:0", "/MACHINE:X86", "/DEBUG", "/OUT:" + join(OUT, t.out), ...t.link,
+  ...libDirs.map((d) => "/LIBPATH:" + d), ...t.files.map(objOf), "libcmt.lib", "libucrt.lib", "libvcruntime.lib", "kernel32.lib", "user32.lib"]);
+if (r.code) { console.log(r.text.split("\n").slice(0, 60).join("\n")); process.exit(1); }
+console.log(`built ${join("build", t.out)}`);

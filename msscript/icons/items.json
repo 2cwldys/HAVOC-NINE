@@ -1,0 +1,29 @@
+{
+  "about": "The items msscript's sheet (sprites/ms_icons.spr) has a picture of, in frame order. make_icons.mjs reads each item's script for its name and its world model (MODEL_WORLD, MODEL_BODY_OFS, as src/character/inventory.cpp reads them), and src/plugin/itemmodels.cpp's table for HAVOC 9's own name and ground model of a Classic item (both win: the window names the picture by the kind's name). ground names a ground model by hand (under models/). The ground model is drawn from groundView, else yaw 30 pitch 15, for a thing that stands. model and body override the script. lie diagonal lays a long thing from the lower left to the upper right (flip: the other end up; roll and lean turn it); without lie the thing is seen as it stands, from view's yaw and pitch.",
+  "items": [
+    { "script": "swords_shortsword", "lie": "diagonal" },
+    { "script": "smallarms_knife", "lie": "diagonal" },
+    { "script": "blunt_club", "lie": "diagonal" },
+    { "script": "armor_leather", "groundView": { "yaw": 20, "pitch": 30 } },
+    { "script": "gun_beretta", "lie": "diagonal", "flip": true },
+    { "script": "gun_ak47", "lie": "diagonal" },
+    { "script": "gun_m3", "lie": "diagonal" },
+    { "script": "gun_laserrifle", "lie": "diagonal", "flip": true, "roll": 180, "lean": 20 },
+    { "script": "gun_m60", "lie": "diagonal" },
+    { "script": "gun_mp5sd", "lie": "diagonal" },
+    { "script": "gun_ump45", "lie": "diagonal" },
+    { "script": "gun_m82", "lie": "diagonal" },
+    { "script": "gun_mechrocket", "groundView": { "yaw": 30, "pitch": 20 } },
+    { "script": "health_apple", "groundView": { "yaw": 30, "pitch": 40 } },
+    { "script": "health_spotion", "groundView": { "yaw": 30, "pitch": 30 } },
+    { "script": "health_mpotion", "lie": "diagonal" },
+    { "script": "health_lpotion", "groundView": { "yaw": 30, "pitch": 30 } },
+    { "script": "drink_ale", "groundView": { "yaw": 30, "pitch": 15 } },
+    { "script": "drink_mead", "groundView": { "yaw": 30, "pitch": 15 } },
+    { "script": "mana_faura", "groundView": { "yaw": 30, "pitch": 20 } },
+    { "script": "item_lockpick", "groundView": { "yaw": 30, "pitch": 35 } },
+    { "script": "ammo_primary", "model": "ammopack.mdl", "body": 0, "view": { "yaw": 30, "pitch": 25 } },
+    { "script": "ammo_special", "model": "ammopack.mdl", "body": 0, "view": { "yaw": 30, "pitch": 25 } },
+    { "script": "ammo_heavy", "model": "ammopack.mdl", "body": 0, "view": { "yaw": 30, "pitch": 25 } }
+  ]
+}

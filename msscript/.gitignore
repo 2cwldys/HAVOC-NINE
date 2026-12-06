@@ -1,0 +1,12 @@
+# Build outputs: the objects, the harness, the plugin and its .pdb, the test maps, the model previews (node build.mjs ...).
+# The plugin that ships is copied into H9XASH/ts/addons/msscript by tools/package.mjs.
+/build/
+# What the harness and the plugin write while they run from here: characters (save/) and the plugin's own folder
+/msscript/
+/save/
+# A machine's own folders (paths.mjs reads it; never committed)
+/paths.local.json
+# Temporary files of the tools and editors
+*.tmp
+*.ztmp
+*.log

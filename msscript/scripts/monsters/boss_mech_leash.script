@@ -1,0 +1,62 @@
+// HAVOC 9 adventure: the Excavator's leash on its drones (monsters/boss_mech, phase 3). A hidden helper the boss makes
+// with its first drones: createnpc monsters/boss_mech_leash <origin> <boss id>. The boss tells it each drone it calls
+// (leash_add <id>) and, while it lives, beats five times a second (leash_beat). When the beats stop for LEASH_GRACE
+// seconds (the strike removes the boss when a wipe resets the fight, and a removal fires no script event; or it died)
+// the leash removes every drone still standing and then itself. The beat is the test rather than the boss's id, which
+// the harness keeps answering after a removal. When the boss dies it kills its drones by itself (boss_mech's
+// game_death); the leash only sweeps up.
+#scope server
+{
+	const LEASH_GRACE 1.5
+}
+
+{ game_spawn
+	name Leash
+	hp 1
+	invisible 1
+	invincible 1
+	blind 1
+	race beloved
+	width 1
+	height 1
+	gravity 0
+	setsolid none
+	setvard PLAYING_DEAD 1			// the base AI's targeting skips it (base_npc_attack_new's npcatk_settarget)
+	setvard LEASH_LIST ''
+	setvard LEASH_LAST_BEAT game.time
+}
+
+{ game_dynamically_created
+	setvard LEASH_BOSS PARAM1
+	setvard LEASH_LAST_BEAT game.time
+	callevent 1.0 leash_check
+}
+
+{ leash_add
+	token.add LEASH_LIST PARAM1
+}
+
+{ leash_beat
+	setvard LEASH_LAST_BEAT game.time
+}
+
+{ leash_check
+	local L_QUIET game.time
+	subtract L_QUIET LEASH_LAST_BEAT
+	if ( L_QUIET < LEASH_GRACE )
+	{
+		callevent 0.5 leash_check
+	}
+	else
+	{
+		dbg boss_mech_leash: the boss is gone, removing its drones
+		if ( LEASH_LIST isnot '' ) calleventloop $get_token_amt(LEASH_LIST) leash_remove_one
+		deleteme
+	}
+}
+
+{ leash_remove_one
+	local L_ID $get_token(LEASH_LIST,game.script.iteration)
+	if $get(L_ID,exists)
+	deleteent L_ID
+}

@@ -1,0 +1,163 @@
+// HAVOC 9 adventure: the ROBOT GRUNT, a security robot of the Mars outpost. It is Classic's skeleton warrior script
+// (fast-combat edit, E first pass) with a new model and a gun: msscript/models/monsters/robot_grunt.mdl (RG: our own
+// robot on TS's player skeleton, holding a submachine gun in the right hand as a TS player does; its animations are
+// made from TS's and named as Classic's skeleton's, so the names below and in skeleton_base stay). Classic's numbers
+// are in the comments: "was X". The script id stays monsters/skeleton so that the maps keep working.
+{
+
+   // Health for guns: a TS rifle round does about 20-40 and the robot takes pierce whole (npc_post_spawn, below, over
+   // skeleton_base's 0.5), so 90 HP is 3-4 rounds (was 40 at pierce 0.5: 3-4 rounds of 20 but 1 hit of a heavy weapon).
+   const SKEL_HP		90
+   const ATTACK_HITCHANCE 	75%		// was 70%
+   // The player is 100 HP here (TS), not Classic's low-level 25-50 with 1-3 damage hits; a blow with the gun must matter
+   const ATTACK_DAMAGE_LOW 	4.0		// was 0.9 (first pass 6.0): a blow with the gun, not its main attack
+   const ATTACK_DAMAGE_HIGH 	7.0		// was 2.7 (first pass 11.0)
+   setvard NPC_GIVE_EXP 		22		// was 16: up with the health
+
+   // Gold up with the health (was 0-1 of 1-3)
+   setvard DROP_GOLD 		$rand(0,1)
+   setvard DROP_GOLD_MIN		2
+   setvard DROP_GOLD_MAX		6
+
+   const SKEL_RESPAWN_CHANCE	0%		// was 50%: a robot does not get up again
+   const SKEL_RESPAWN_LIVES	1
+
+   // Notice from far, from every side (the engine's own sight reach is 1024 in Look(), see report): was 1024 / 800
+   setvard HEAR_RANGE_MAX	2500
+   setvard NPC_SIGHT_RANGE 2000		// sees players this far: Classic's Look stops at 1024 (msmonsterserver.cpp MSSightRange)
+   setvard HEAR_RANGE_PLAYER	2000
+
+   // React to hits: Classic's skeleton never flinched (CAN_FLINCH 0)
+   setvard CAN_FLINCH		1
+   setvard FLINCH_CHANCE		35		// percent per hit over FLINCH_DMG_REQ
+   setvard FLINCH_DELAY		1.5		// was 5.0; so a burst staggers it but does not hold it forever
+   setvard FLINCH_DMG_REQ	8		// was 10% of max HP (now 9): any rifle round counts
+   setvard FLINCH_ANIM		llflinch	// 1.07 s stagger in the model (RG: the torso knocked back, the gun kept up)
+
+   // THE GUN. From sight range, while it runs in, it stops for the attack animation (RG: two of TS's two-handed
+   // shots, whose two blow events, frames 2 and 23, are two shots) and fires a burst at the player, once every SHOT_FREQ seconds. Nearer than
+   // ATTACK_HITRANGE the same animation is the old melee blow (skeleton_base's attack_1), so the two never both hurt.
+   const SHOT_RANGE		1100		// farthest it fires
+   const SHOT_MINRANGE		160		// nearer than this it uses the gun as a club
+   const SHOT_STANDOFF		500		// it stops this far from the player and shoots (Classic's skeleton walked up to melee reach); it closes in again when the player is out of its sight
+   const SHOT_FREQ		2.2		// seconds between bursts
+   const SHOT_DAMAGE_LOW		5		// per round, two rounds a burst
+   const SHOT_DAMAGE_HIGH	8
+   const SHOT_ACCURACY		55%
+   setvard NPC_GUN_PIERCE	1		// its pierce (the rounds) is told ballistic in the hit lines; the club blow is slash (msworld.cpp MSGunWord)
+   const SPRITE_TRACER		laserbeam.spr
+   const SOUND_SHOT		weapons/mp5k/mp5k-fire.wav
+   precache SPRITE_TRACER
+   precache SOUND_SHOT
+
+   const SOUND_ROBOT_HIT1	debris/metal1.wav
+   const SOUND_ROBOT_HIT2	debris/metal2.wav
+   const SOUND_ROBOT_HIT3	debris/metal3.wav
+   const SOUND_ROBOT_DIE		buttons/spark5.wav
+   precache SOUND_ROBOT_HIT1
+   precache SOUND_ROBOT_HIT2
+   precache SOUND_ROBOT_HIT3
+   precache SOUND_ROBOT_DIE
+
+   // Our model (RG): one submodel in each body part (the robot's three and the gun), so setmodelbody has nothing to pick
+   // and this script sets none: skeleton_base's (skel_setup_body by Classic's skeleton names, go_greek) are ignored, as
+   // a submodel the part lacks is. skeleton_base sets SKEL_MODEL and then calls skeleton_spawn, below, which sets ours.
+   const ROBOT_MODEL		msscript/monsters/robot_grunt.mdl
+   precache ROBOT_MODEL
+}
+
+
+{ game_spawn
+
+	local L_MAP_NAME game.map.name
+	if L_MAP_NAME equals thornlands
+
+	setvard SLEEPER 1
+}
+
+
+#include monsters/skeleton_base
+#include monsters/fast_flinch
+
+{
+   eventname skeleton_spawn
+
+   name a|Robot Grunt
+   setmodel ROBOT_MODEL
+   roam 1
+   hearingsensitivity 8				// was 3 (sounds heard at volume x this)
+}
+
+// One second after the spawn, when skeleton_base has set its own attributes (npc_post_spawn runs after
+// skeleton_attribs), the fast-combat changes go on top.
+{ npc_post_spawn
+
+	if !SLEEPER
+
+	// Speed: distance per second is groundspeed x framerate x movespeed. RG: the walk is TS's run, slowed in the
+	// model to 123 units/s so that at framerate 1.5 it goes 185 units/s (as before: 54 x 1.5 x 2.3) with its feet
+	// on the ground; movespeed is 1 (was 2.3 for the skeleton's 54 units/s walk). The attack and flinch
+	// animations run 1.5 times faster too (attack1 1.4 s -> 0.93 s).
+	setanim.framerate 1.5
+	movespeed 1.0
+
+	// Notice sooner: it thought every 2.8 s while idle (so a player could walk up to 2.8 s in view); 0.4 s now.
+	setvard CYCLE_TIME_IDLE 0.4
+	setvard CYCLE_TIME CYCLE_TIME_IDLE
+	fov 300							// was the default cone
+	hearingsensitivity 8
+
+	// skeleton_base's skeleton_attribs gave it Classic's bone table (pierce 0.5, slash 0.7, blunt 1.2, fire 1.5, cold
+	// 0.25): a robot's goes on top. Bullets do their full damage, Shock shorts it, Thermal is slow to hurt it, poison
+	// does nothing
+	takedmg pierce 1.0
+	takedmg slash 1.0
+	takedmg blunt 1.0
+	takedmg lightning 1.5
+	takedmg fire 0.75
+	takedmg poison 0.0
+	takedmg cold 1.0
+
+	setvard MOVE_RANGE SHOT_STANDOFF
+	setvard NPC_DELAYING_FLINCH 0
+	setvard SHOT_READY 1
+}
+
+// THE BURST. npc_targetsighted comes every think while the target is in sight.
+{ npc_targetsighted
+	if SHOT_READY
+	if !SLEEPER
+	if $get(ent_me,alive)
+	local L_RANGE $get(PARAM1,range)
+	if L_RANGE > SHOT_MINRANGE
+	if L_RANGE < SHOT_RANGE
+	if $cansee(PARAM1,SHOT_RANGE)
+	setvard SHOT_READY 0
+	setvard SHOTS_LEFT 2
+	callevent SHOT_FREQ shot_ready
+	playanim once ANIM_ATTACK
+}
+{ shot_ready
+	setvard SHOT_READY 1
+}
+
+// Each blow event of the attack animation is a round, when the target is farther than the melee reach
+{ attack_1
+	if SHOTS_LEFT > 0
+	if $get(ent_me,alive)
+	if $get(HUNT_LASTTARGET,range) > ATTACK_HITRANGE
+	add SHOTS_LEFT -1
+	playsound game.sound.weapon game.sound.maxvol SOUND_SHOT
+	effect glow ent_me (255,210,120) 40 0.1 0.05
+	effect beam point SPRITE_TRACER 3 $relpos(4,23,55) $get(HUNT_LASTTARGET,origin) (255,225,130) 255 0 0.1	// RG: from the muzzle (was (0,36,40))
+	if $cansee(HUNT_LASTTARGET,SHOT_RANGE)
+	dodamage HUNT_LASTTARGET SHOT_RANGE $randf(SHOT_DAMAGE_LOW,SHOT_DAMAGE_HIGH) SHOT_ACCURACY pierce
+}
+
+// Metal for flesh: its own sounds when it is struck and when it falls (skeleton_base plays Classic's bone sounds too)
+{ npc_struck
+	playrandomsound 2 8 SOUND_ROBOT_HIT1 SOUND_ROBOT_HIT2 SOUND_ROBOT_HIT3
+}
+{ npc_death
+	playsound game.sound.body 8 SOUND_ROBOT_DIE
+}

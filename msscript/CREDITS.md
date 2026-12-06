@@ -1,0 +1,77 @@
+# msscript: credits
+
+The adventure mode stands on other people's work. This is who made what it uses, and under which terms. LICENSE.md at
+the repository's root has the same in its table ("The adventure mode"), and the H9-wide credits are in
+`creds_attribution.txt`.
+
+## Master Sword Classic
+
+- **Master Sword**, the Half-Life mod, by the Master Sword team, and **Master Sword Classic**, kept alive by
+  **MSRevive** ([github.com/MSRevive](https://github.com/MSRevive)). The script language, the monsters, the items, the
+  stats and the skills that msscript runs are theirs.
+- **Master Sword Classic's source**, as published by **BerntA**
+  ([BerntA/MasterSwordClassic](https://github.com/BerntA/MasterSwordClassic), GPLv3). msscript's interpreter
+  (`src/core/`), its character code (`src/character/*_classic.cpp`, `mscharacter.cpp`, `sv_character.cpp`), its monster
+  code (`src/monsters/`) and the helpers in `src/host/` are copied from it; every change is fenced and marked
+  `// msscript:`. Its license text: `../THIRD_PARTY_LICENSES/MasterSwordClassic-BerntA-GPLv3.txt`. That tree also carries
+  Valve's Half-Life SDK files with their own headers (see LICENSE.md).
+- **Master Sword Rebirth's client** (MSRevive, [MSRevive/MasterSwordRebirth](https://github.com/MSRevive/MasterSwordRebirth),
+  Half-Life SDK license). The character screen in `reTS/cl_dll/ms/ms_charsel*` is ported from its
+  `vgui_choosecharacter.cpp`. Its license text: `../THIRD_PARTY_LICENSES/MasterSwordRebirth-HalfLife1SDK-LICENSE.txt`.
+- **Master Sword Classic's models, sprites and sounds** (MSRevive, [MSRevive/assets](https://github.com/MSRevive/assets),
+  GPLv3). Five of the adventure's monsters are re-skins of its models (`models/NOTICE.txt`), and `tools/package.mjs`
+  installs the files the scripts ask for from a Master Sword Classic install. Its license text:
+  `../THIRD_PARTY_LICENSES/MSRevive-assets-GPLv3.txt`.
+
+## Master Sword's scripts: license pending
+
+The monster, item and player scripts the adventure runs are Master Sword Classic's scripts
+([MSRevive/MSCScripts](https://github.com/MSRevive/MSCScripts)), edited for HAVOC 9's faster fights and its classes, plus
+scripts of H9's own written in the same language (the level-up, the strike's boss, the class guns, the chests). Ours and
+our edits are in `scripts/`; Classic's unchanged originals that ours include are in `scripts-classic/`, a folder of their
+own so that they can be dropped as a whole (`scripts-classic/README.txt`).
+
+MSCScripts has no license file. MSRevive has been asked to add one. Until they answer, the scripts are included at the
+H9 maintainers' discretion, credited to MSRevive and the Master Sword team, and they will be removed or relicensed as
+MSRevive decides. H9 claims no rights over them.
+
+## The Specialists
+
+- **The Specialists 3.0** by Filippo "Morfeo" De Luca, Lorenzo "John_Matrix" Pasini and the TS team. The adventure runs
+  in their game, and uses their sounds (the robot grunt's gunfire, among others) and the five TS tracks in
+  `sound/music/` (`itsadream`, `ihateher`, `fivefingers`, `deadinsects`, `twoplustwo`) by name, without copying them.
+- **The "merc" player model** by **Morfeo** (model) and **Omega** (skin mapping and skin). The robot grunt
+  (`models/monsters/robot_grunt.mjs`, its input model in `models/monsters/robot_grunt_src/`) is our own mesh and paint on merc's skeleton, with animations made from merc's.
+  Its readme (`models/monsters/merc.txt`) says: "Don't reproduce or modify the model without permission, don't use it in
+  a total conversion/mod without permission, and don't use it for anything other than playing Half Life and having fun."
+  No such permission is on file. This is an open question for the H9 maintainers.
+- The item models' first-person arms and animations are TS's `v_katana` and `v_sealknife`, and their third-person rigs TS's
+  `p_katana` and `p_sealknife`; only the weapons' meshes and pictures are ours. The same open question applies.
+
+## Music
+
+A strike plays tracks from `sound/music/` by name; the adventure adds no music file. adv_mars uses `rachels_song`,
+`clubbedtodeath_ii`, `supression`, `grammaton_cleric` and `equilibrium`. These were added to H9 before the adventure
+mode and have no license on file in the repository. A map maker can point `ms_music` and the `music` keys at any
+other track.
+
+## Tools and engine
+
+- **SMAK**, the Studio Maker Asset Kit (deoroot and stevenlafl, MIT; the `SMAK` submodule). The monster and item models,
+  the item pictures and adv_mars (through SMAK's forge) are built with it.
+- **Metamod-R** (GPLv3): msscript is a Metamod plugin, built against its headers (`include/metamod/`).
+- **The Half-Life SDK** (Valve): the engine headers in `include/sdk/`.
+- **VHLT/SDHLT** map compilers compile adv_mars.
+- **Xash3D FWGS** runs it all. The crash on quit that the adventure exposed was fixed in H9's own engine patch
+  (`xash3d-h9-patches`).
+
+## Study only
+
+Sven Co-op's maps were studied for their layout and pacing (`design/coop-maps-study.md`). Nothing from Sven Co-op or
+from Half-Life's campaign was copied into this folder.
+
+## H9's own
+
+Everything else in `msscript/` and `reTS/cl_dll/ms/` is H9's work: the adventure's plugin code, its classes, rolled
+gear, shields, abilities, strikes, ammo and death rules, its maps' sheets, its synthesized shield sounds
+(`sounds/make_sounds.mjs`) and its synthesized stand-ins for Half-Life's sounds and sprite (`sounds/make_replacements.mjs`), its item pictures (`icons/`) and the client's HUD.

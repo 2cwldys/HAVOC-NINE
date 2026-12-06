@@ -1,0 +1,75 @@
+// HAVOC 9 adventure: the Excavator's effects (monsters/boss_mech and its rocket). A client script, which msscript runs
+// on the server and draws with what every client knows (msscript/src/host/clientscripts.cpp): dynamic lights and
+// short-lived sprites. Started as: clientevent new all monsters/boss_mech_cl <kind> <...>
+//   warn <entity index> <seconds>   a red light pulsing on the mech while it winds up a big attack
+//   guns <entity index> <seconds>   the guns' flashes while it sweeps
+//   boom <origin>                   a rocket's burst, or the mech's end: a fireball and a light
+//   dust <origin>                   the stomp: a low orange light at its feet
+#scope client
+{
+	const SPR_BOOM zerogxplode.spr
+	precache SPR_BOOM
+}
+
+{ client_activate
+	setvard FX_KIND PARAM1
+	setvard FX_A PARAM2
+	setvard FX_B PARAM3
+	setvard FX_END game.time
+	add FX_END 3.0
+	if ( FX_KIND equals warn ) callevent fx_warn_start
+	if ( FX_KIND equals guns ) callevent fx_guns_start
+	if ( FX_KIND equals boom ) callevent fx_boom
+	if ( FX_KIND equals dust ) callevent fx_dust
+	callevent 3.0 fx_remove
+}
+
+{ fx_remove
+	removescript
+}
+
+{ fx_warn_start
+	setvard FX_END game.time
+	add FX_END FX_B
+	callevent fx_warn_loop
+}
+{ fx_warn_loop
+	if game.time < FX_END
+	if $getcl(FX_A,exists)
+	local L_AT $getcl(FX_A,origin)
+	vectoradd L_AT (0,0,190)
+	cleffect light new L_AT 220 (255,30,20) 0.2
+	callevent 0.25 fx_warn_loop
+}
+
+{ fx_guns_start
+	setvard FX_END game.time
+	add FX_END FX_B
+	callevent fx_guns_loop
+}
+{ fx_guns_loop
+	if game.time < FX_END
+	if $getcl(FX_A,exists)
+	local L_AT $getcl(FX_A,origin)
+	vectoradd L_AT (0,0,110)
+	cleffect light new L_AT 260 (255,200,90) 0.1
+	callevent 0.1 fx_guns_loop
+}
+
+{ fx_boom
+	cleffect tempent sprite SPR_BOOM FX_A fx_boom_setup
+	cleffect light new FX_A 380 (255,150,60) 0.5
+}
+{ fx_boom_setup
+	cleffect tempent set_current_prop death_delay 0.9
+	cleffect tempent set_current_prop framerate 18
+	cleffect tempent set_current_prop scale 2.2
+	cleffect tempent set_current_prop rendermode add
+	cleffect tempent set_current_prop renderamt 255
+}
+
+{ fx_dust
+	local L_AT FX_A
+	vectoradd L_AT (0,0,16)
+	cleffect light new L_AT 300 (200,110,60) 0.4
+}
