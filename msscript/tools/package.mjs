@@ -95,7 +95,9 @@ while (todo.length) {
 // The game's own files are never replaced (TS has its own sprites/blood.spr, say); what this adds is listed in
 // msscript/installed.txt, so that it can be taken out again exactly
 const manifest = join(ts, "msscript/installed.txt");
-const added = new Set(existsSync(manifest) ? readFileSync(manifest, "latin1").split(/\r?\n/).filter(Boolean) : []);
+// Read straight away (a missing list is an empty one), so nothing can change between a check and the read.
+const readList = () => { try { return readFileSync(manifest, "latin1"); } catch (e) { if (e.code === "ENOENT") return ""; throw e; } };
+const added = new Set(readList().split(/\r?\n/).filter(Boolean));
 let kept = 0;
 let byGame = 0;
 for (const rel of new Set(FILES)) {
