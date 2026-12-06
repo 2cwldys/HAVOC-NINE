@@ -1,0 +1,128 @@
+// ---- MS event log: the engine's part ------------------------------------------------------------------------------------------------
+// eventlog.h is the outline; the message, the lines, their fading and colours, and the panel's place are eventlog_calc.h. Here: the
+// hook, the userinfo key, and the drawing with FillRGBA and the HUD font (TSHud_DrawString) as TS draws its weapon box.
+
+#include "hud.h"
+#include "cl_util.h"
+#include "ts_hud.h"
+#include "ms_charsel.h"
+#include "vgui_TeamFortressViewport.h"
+#include "eventlog.h"
+#include "eventlog_calc.h"
+
+#include <stdio.h>
+#include <string.h>
+
+namespace
+{
+using namespace mslog;
+
+Log s_log;
+bool s_bInited = false;
+int s_top = 0; // the panel's top as last drawn; 0 before any draw (then the screen's height is said)
+float s_topAt = -1000;
+
+float Now()
+{
+	return gEngfuncs.GetClientTime();
+}
+
+int Width(const char* text)
+{
+	return TSHud_StringWidth(text);
+}
+
+int __MsgFunc_MSLog(const char* pszName, int iSize, void* pbuf)
+{
+	(void)pszName;
+	const unsigned char* buf = (const unsigned char*)pbuf;
+	if (Decode(buf, iSize, Now(), s_log, TextRoom(ScreenWidth), Width) && iSize > 2 && buf[0] == OP_LINE)
+	{
+		char line[MSG_MAX + 16];
+		snprintf(line, sizeof(line), "%s\n", (const char*)buf + 2);
+		ConsolePrint(line); // the console keeps them, as it keeps the chat
+	}
+	return 1;
+}
+
+class CHudMSEventLog : public CHudBase
+{
+public:
+	bool Init() override
+	{
+		m_iFlags |= HUD_ACTIVE;
+		return true;
+	}
+	bool VidInit() override
+	{
+		s_log.Clear();
+		s_top = 0;
+		return true;
+	}
+	bool Draw(float flTime) override
+	{
+		(void)flTime;
+		s_top = 0;
+		const float now = Now();
+		const int first = FirstShown(s_log, now);
+		const int n = s_log.count - first;
+		if (n <= 0 || gHUD.m_iIntermission || (gHUD.m_iHideHUDDisplay & HIDEHUD_ALL) || MSCharSel_IsUp())
+			return true;
+		if (gViewPort && !gViewPort->AllowedToPrintText())
+			return true;
+		int widest = 0;
+		for (int i = first; i < s_log.count; i++)
+		{
+			const int w = Width(s_log.lines[i].text);
+			if (w > widest)
+				widest = w;
+		}
+		int hr, hg, hb;
+		TSHud_Color(hr, hg, hb);
+		const mslog::Box panel = mslog::Panel(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, n, widest);
+		for (int i = 0; i < n; i++)
+		{
+			const Line& l = s_log.lines[first + i];
+			const float s = Strength(l, now);
+			const mslog::Box b = mslog::Strip(panel, i);
+			const int a = StripAlpha(l.kind, i == n - 1, s);
+			if (a > 0)
+				FillRGBA(b.x, b.y, b.w, b.h, hr, hg, hb, a);
+			const mslog::Colour c = mslog::Faded(mslog::KindColour(l.kind, hr, hg, hb), s);
+			if (c.r > 0 || c.g > 0 || c.b > 0)
+				TSHud_DrawString(b.x + TEXT_X, b.y, b.x + b.w - 1, l.text, c.r, c.g, c.b);
+		}
+		s_top = panel.y;
+		s_topAt = now;
+		return true;
+	}
+};
+CHudMSEventLog s_Hud;
+} // namespace
+
+void MSEventLog_Init()
+{
+	if (s_bInited)
+		return;
+	s_bInited = true;
+	char want[8];
+	snprintf(want, sizeof(want), "%d", PROTOCOL);
+	CVAR_CREATE("_mslog", want, FCVAR_USERINFO); // the protocol of msscript's event log this game reads (MSLog); 0: the server sends none
+	gEngfuncs.pfnHookUserMsg("MSLog", __MsgFunc_MSLog);
+	s_log.Clear();
+	s_Hud.Init();
+	gHUD.AddHudElem(&s_Hud);
+}
+
+void MSEventLog_VidInit()
+{
+	s_Hud.VidInit();
+}
+
+int MSEventLog_Top()
+{
+	// drawn in this frame or the last (the chat may be drawn before the log in a frame)
+	if (s_top > 0 && Now() - s_topAt < 0.25f)
+		return s_top;
+	return ScreenHeight;
+}

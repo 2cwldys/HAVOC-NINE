@@ -28,6 +28,7 @@
 #include "h9_rallycar.h" // H9RallySteer_*: rally mode's mouse
 #include "h9_arpinv.h" // H9 ARP inventory: its window takes the mouse buttons while the cursor is up
 #include "h9_arpctx.h" // H9 ARP context menu: it takes them before the inventory window
+#include "ms/ms_charsel.h" // H9 adventure: the character screen takes them while it is up
 
 #include "PlatformHeaders.h"
 
@@ -507,6 +508,8 @@ void DLLEXPORT IN_MouseEvent(int mstate)
 			H9ArpCtx_HandleMouse(mstate);
 		else if (H9ArpInv_IsUp() && !TS_VGUIMenuUp())
 			H9ArpInv_HandleMouse(mstate);
+		else if (MSCharSel_IsUp() && !TS_VGUIMenuUp())
+			MSCharSel_HandleMouse(mstate); // H9 adventure: the character screen (ms/ms_charsel.cpp)
 
 		// Keep the edge-detect state in sync while the cursor is up. Otherwise mouse_oldbuttonstate stays
 		// frozen, and once the cursor goes the next IN_MouseEvent compares the live button to that stale

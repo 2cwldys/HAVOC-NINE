@@ -31,6 +31,39 @@ static void LoadIcons()
 	fclose(f);
 }
 
+// msscript's own sheet (msscript/icons/ms_icons.spr and .txt, or MSICONS_DIR): its names, and its frames as the engine draws them with SPR_DrawHoles
+// (a palette of 256, index 255 a hole). tools/render_arpinv.py draws only H9's atlas, so a frame of this sheet is written as a fill a pixel.
+static std::vector<std::pair<std::string, int>> g_msIcons;
+static std::vector<unsigned char> g_msSheet;
+static void LoadMsIcons()
+{
+	const char* env = getenv("MSICONS_DIR");
+	const std::string dir = env ? env : "../../../msscript/icons";
+	FILE* f = fopen((dir + "/ms_icons.txt").c_str(), "rb");
+	if (f)
+	{
+		char line[160];
+		while (fgets(line, sizeof(line), f))
+		{
+			char* bar = strchr(line, '|');
+			if (!bar || line[0] == '#')
+				continue;
+			*bar = 0;
+			g_msIcons.push_back(std::make_pair(std::string(line), atoi(bar + 1)));
+		}
+		fclose(f);
+	}
+	FILE* s = fopen((dir + "/ms_icons.spr").c_str(), "rb");
+	if (s)
+	{
+		unsigned char buf[4096];
+		size_t got;
+		while ((got = fread(buf, 1, sizeof(buf), s)) > 0)
+			g_msSheet.insert(g_msSheet.end(), buf, buf + got);
+		fclose(s);
+	}
+}
+
 // The HUD font of the game, the engine's creditsfont (valve/gfx.wad, lump CREDITSFONT: 19 pixels high, a width for each character): the scenes that say
 // "real font" measure and cut text with it, so that what fits in the picture is what fits in the game. Without the file the font is 8 pixels wide and 12 high.
 static int g_fontW[256];
@@ -91,8 +124,54 @@ struct Recorder : InvCanvas
 				return g_icons[i].second;
 		return -1;
 	}
+	// A frame of msscript's sheet: the header (40 bytes), the palette's count and 768 bytes, then each frame's 4-byte type, 16-byte header (left, up,
+	// width, height) and its pixels. Returns its side (0: no such frame) and where its pixels start.
+	static int MsFrame(int n, size_t* pixels)
+	{
+		size_t at = 42 + 768;
+		for (int f = 0; at + 20 <= g_msSheet.size(); f++)
+		{
+			const unsigned char* h = &g_msSheet[at + 4];
+			const int w = h[8] | (h[9] << 8), hh = h[12] | (h[13] << 8);
+			if (f == n)
+			{
+				if (at + 20 + (size_t)w * hh > g_msSheet.size() || w != hh)
+					return 0;
+				if (pixels)
+					*pixels = at + 20;
+				return w;
+			}
+			at += 20 + (size_t)w * hh;
+		}
+		return 0;
+	}
+	int MsIconSide(int frame) override { return MsFrame(frame, nullptr); }
+	int MsIconFrame(const char* name) override
+	{
+		for (size_t i = 0; i < g_msIcons.size(); i++)
+			if (g_msIcons[i].first == name)
+				return g_msIcons[i].second;
+		return -1;
+	}
 	void Icon(int frame, int x, int y) override
 	{
+		if (frame >= MS_FRAME0)
+		{
+			// a frame of msscript's sheet (its frames are of several sizes: MsFrame walks them)
+			const size_t pal = 42;
+			size_t at = 0;
+			const int side = MsFrame(frame - MS_FRAME0, &at);
+			if (side <= 0)
+				return;
+			for (int py = 0; py < side; py++)
+				for (int px = 0; px < side; px++)
+				{
+					const int ix = g_msSheet[at + py * side + px];
+					if (ix != 255)
+						Fill(x + px, y + py, 1, 1, g_msSheet[pal + ix * 3], g_msSheet[pal + ix * 3 + 1], g_msSheet[pal + ix * 3 + 2], 255);
+				}
+			return;
+		}
 		char b2[64];
 		snprintf(b2, sizeof(b2), "[\"i\",%d,%d,%d],\n", frame, x, y);
 		out += b2;
@@ -298,6 +377,8 @@ int main(int argc, char** argv)
 {
 	const char* dir = argc > 1 ? argv[1] : ".";
 	LoadIcons();
+	LoadMsIcons();
+	printf("msscript's sheet: %d names, %d bytes\n", (int)g_msIcons.size(), (int)g_msSheet.size());
 	const bool font = LoadGameFont();
 	printf("the game's HUD font: %s\n", font ? "read (creditsfont)" : "not found, the scenes with it use 8 x 12");
 	g_nearPlayers = NearHook;
@@ -490,6 +571,99 @@ int main(int argc, char** argv)
 		Scene(dir, "31_inventory_800x600_credits_real_font", 800, 600, md, ui, 6.0f, true);
 		OpenTrade(md, 20.0f);
 		Scene(dir, "32_exchange_1920x1080_real_font", 1920, 1080, md, ui, 25.0f, true);
+	}
+	// 33 to 36. An adventure map (msscript's MSInv beside H9Inv): rolled gear's tier on its tile's border and in the panel with its rating, stats and perks,
+	// the markers of what is wielded and worn, the class, level and power in the title, and msscript's own pictures where H9's sheet has none
+	{
+		Model md;
+		{
+			Msg m;
+			m.Byte(INV_OPEN).Byte(4).Short(32).Long(1340).Long(0).Str("Deoroot").Str("Novice"); // credits, as msscript's server opens it
+			md.OnInv(m.b.data(), (int)m.b.size(), 1.0f);
+		}
+		struct It
+		{
+			int id;
+			const char* name;
+			int tier; // 0 plain, 1 Worn .. 5 Singular
+			const char* pic;
+			int n, marks;
+		};
+		// the names msscript's server gives (HAVOC 9's own for Classic's items: msscript/src/plugin/itemmodels.cpp)
+		const It items[] = {{961, "Fine AK47 (equipped)", 3, "AK47", 1, 1}, {1001, "Combat Machete (equipped)", 0, "Combat Machete", 1, 1},
+			{963, "Prized Light Plate Carrier (equipped)", 4, "Light Plate Carrier", 1, 2}, {964, "Singular Laser Rifle", 5, "Laser Rifle", 1, 0},
+			{965, "Worn Combat Knife", 1, "Combat Knife", 1, 0}, {966, "Sound Beretta 92F", 2, "Beretta 92F", 1, 0}, {7, "Ration Bar", 0, "Ration Bar", 4, 0},
+			{8, "Trauma Kit", 0, "Trauma Kit", 2, 0}, {9, "Can of Beer", 0, "Can of Beer", 1, 0}, {10, "Bypass Tool", 0, "Bypass Tool", 3, 0},
+			{11, "Shock Baton", 0, "Shock Baton", 1, 0}, {12, "Field Medkit", 0, "Field Medkit", 2, 0}, {13, "Heavy Ammo", 0, "Heavy Ammo", 60, 0},
+			{14, "Stim Injector", 0, "Stim Injector", 5, 0}, {15, "Thermal Shield Cell", 0, "Thermal Shield Cell", 1, 0}, {16, "Canteen of Rotgut", 0, "Canteen of Rotgut", 1, 0}};
+		const int count = (int)(sizeof(items) / sizeof(items[0]));
+		{
+			Msg m;
+			m.Byte(INV_CATALOG).Byte(count);
+			for (int i = 0; i < count; i++)
+				m.Short(items[i].id).Short(items[i].tier ? 1 : 20).Byte(0).Str(items[i].name);
+			md.OnInv(m.b.data(), (int)m.b.size(), 1.0f);
+		}
+		{
+			Msg m;
+			m.Byte(MS_TIERS).Byte(5);
+			const int c[5][3] = {{160, 160, 160}, {60, 220, 60}, {60, 120, 255}, {170, 60, 230}, {255, 200, 40}};
+			const char* n[5] = {"Worn", "Sound", "Fine", "Prized", "Singular"};
+			for (int i = 0; i < 5; i++)
+				m.Byte(c[i][0]).Byte(c[i][1]).Byte(c[i][2]).Str(n[i]);
+			md.OnMs(m.b.data(), (int)m.b.size(), 1.0f);
+			Msg h;
+			h.Byte(MS_HEAD).Byte(3).Short(87).Byte(0).Str("Heavy");
+			md.OnMs(h.b.data(), (int)h.b.size(), 1.0f);
+			Msg k;
+			k.Byte(MS_KINDS).Byte(count);
+			for (int i = 0; i < count; i++)
+				k.Short(items[i].id).Byte(items[i].tier).Str(items[i].pic);
+			md.OnMs(k.b.data(), (int)k.b.size(), 1.0f);
+		}
+		{
+			Msg s;
+			s.Byte(INV_SLOTS).Short(0).Byte(count);
+			for (int i = 0; i < count; i++)
+				s.Short(items[i].id).Short(items[i].n);
+			md.OnInv(s.b.data(), (int)s.b.size(), 1.0f);
+			Msg mk;
+			mk.Byte(MS_MARKS).Short(0).Byte(count);
+			for (int i = 0; i < count; i++)
+				mk.Byte(items[i].marks);
+			md.OnMs(mk.b.data(), (int)mk.b.size(), 1.0f);
+		}
+		{
+			Msg d;
+			d.Byte(MS_DETAIL).Short(961).Byte(3).Short(132).Byte(1).Str("+7% damage");
+			md.OnMs(d.b.data(), (int)d.b.size(), 2.0f);
+			Msg p;
+			p.Byte(MS_PERK).Short(961).Byte(0).Str("Opening Shot").Str("+80% on the first hit after 3 s");
+			md.OnMs(p.b.data(), (int)p.b.size(), 2.0f);
+			Msg q;
+			q.Byte(INV_DESC).Short(961).Str("The Kalashnikov rifle, as reliable as it is loud.");
+			md.OnInv(q.b.data(), (int)q.b.size(), 2.0f);
+			Msg v;
+			v.Byte(MS_DETAIL).Short(963).Byte(4).Short(178).Byte(2).Str("+11% protection").Str("+1.4 health a second, unhurt");
+			md.OnMs(v.b.data(), (int)v.b.size(), 2.0f);
+			Msg w;
+			w.Byte(MS_PERK).Short(963).Byte(0).Str("Last Stand").Str("-30% damage taken below 25% health");
+			md.OnMs(w.b.data(), (int)w.b.size(), 2.0f);
+			Msg x;
+			x.Byte(MS_PERK).Short(963).Byte(1).Str("Fortune").Str("+50% credits from kills");
+			md.OnMs(x.b.data(), (int)x.b.size(), 2.0f);
+			Msg y;
+			y.Byte(INV_DESC).Short(963).Str("A vest of nylon webbing with pouches. It gives little protection.");
+			md.OnInv(y.b.data(), (int)y.b.size(), 2.0f);
+		}
+		Ui ui;
+		ui.selected = 0;
+		ui.hover = 3;
+		Scene(dir, "33_adventure_1920x1080_real_font", 1920, 1080, md, ui, 3.0f, true);
+		Scene(dir, "34_adventure_1280x720", 1280, 720, md, ui, 3.0f);
+		ui.selected = 2;
+		Scene(dir, "35_adventure_armour_1920x1080_real_font", 1920, 1080, md, ui, 3.0f, true);
+		Scene(dir, "36_adventure_640x480", 640, 480, md, ui, 3.0f);
 	}
 	return 0;
 }

@@ -1,0 +1,6 @@
+//HAVOC 9 (msscript): the global script, run once per map before anything else (Classic's global.script sets up
+//its items, titles and HUD here; TS has no items or HUD of Classic's). Ours, a new name; meant to be grown.
+//Races are Classic's own: monsters use them to know friend from foe.
+#include races
+//Titles: Classic's, with the gun skills' added and the untrainable ones left out (ours: scripts/titles.script)
+#include titles

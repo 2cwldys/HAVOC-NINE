@@ -1,0 +1,28 @@
+msscript/models -- where each model comes from and under which terms
+=====================================================================
+
+Every model here is built by a script in this folder with SMAK (the Studio Maker Asset Kit, MIT, the SMAK
+submodule; THIRD_PARTY_LICENSES/SMAK-MIT.txt). The scripts and our own meshes and paint are H9's work under the
+GPLv3 (msscript/LICENSE-GPLV3.txt). What each built model also carries from another game:
+
+Monsters (monsters/, built into monsters/built/msscript/monsters/ and monsters/boss_mech/)
+
+  mutant, crawler_drone, flying_drone, spider_mech, boss_mech
+      Re-skins of Master Sword Classic's monster models (MSRevive/assets: zombie_medium, giant_rat, bat, spider,
+      guardian). Their skeletons, animations and events are kept; every picture is painted again and the old
+      bytes are cleared. MSRevive/assets is under the GPLv3: monsters/LICENSE-MSRevive-assets-GPLv3.txt, and
+      THIRD_PARTY_LICENSES/MSRevive-assets-GPLv3.txt.
+
+  robot_grunt
+      Our own robot (meshes and paint), built on The Specialists' player skeleton and with animations made from
+      the TS "merc" player model's animations. The merc model is by Morfeo (model) and Omega (skin), The
+      Specialists team; its readme is monsters/merc.txt. That readme asks that the model is not reproduced,
+      modified or used in another mod without permission. No such permission is on file: this is an open
+      question for the H9 maintainers and the TS authors (see LICENSE.md).
+
+Items (built/msscript/: v_, p_ and w_ models)
+
+  The baton, machete and combat knife are our own meshes and paint. Their first-person models keep The
+  Specialists' arms, skeleton and animations (v_katana, v_sealknife) and their third-person ones TS's p_katana
+  and p_sealknife rigs. The Specialists' models carry no licence text; they belong to their makers, as the rest
+  of TS's assets in this repository do, and the same open question applies. The ground models (w_) are our own.

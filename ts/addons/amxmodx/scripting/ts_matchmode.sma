@@ -3181,9 +3181,17 @@ shipped_weapons()
 	server_exec();
 }
 
+/// An adventure map by its name: adv_ at the start. The msscript plugin plays its adventure there (weaponrestriction 1: fists, and the
+/// character's own gear), so the match mode leaves the weapon rules alone. rp_ and tsrp_ maps are not listed: Apollo RP's towns play on
+/// TS's own rules there, as before.
+bool:adventure_map(const name[])
+{
+	return equali(name, "adv_", 4) != 0;
+}
+
 public task_shipped_weapons()
 {
-	if (!g_map_h9)
+	if (!g_map_h9 && !adventure_map(g_mapname))
 	{
 		shipped_weapons();
 	}
@@ -7390,9 +7398,17 @@ public plugin_cfg()
 		set_cvar_num("cashforwin", 10000);
 		set_cvar_num("cashforlose", 1200);
 		set_cvar_num("nopowerup", 0);
-		shipped_weapons();
-		set_task(3.0, "task_shipped_weapons", TSM_TASK_SHIPPED);
-		log_amx("[TSM] %s is not an H9 map: tsm_enabled 0, tsm_bots %d, and TS's own cash, powerups and weapon rules (weaponrestriction 0).", g_mapname, here_bots);
+		if (adventure_map(g_mapname))
+		{
+			// The adventure (msscript) sets the weapon rules of its map: no weaponrestriction 0 here, now or 3 s later.
+			log_amx("[TSM] %s is an adventure map: tsm_enabled 0, tsm_bots %d, TS's own cash and powerups, and the weapon rules left to the adventure.", g_mapname, here_bots);
+		}
+		else
+		{
+			shipped_weapons();
+			set_task(3.0, "task_shipped_weapons", TSM_TASK_SHIPPED);
+			log_amx("[TSM] %s is not an H9 map: tsm_enabled 0, tsm_bots %d, and TS's own cash, powerups and weapon rules (weaponrestriction 0).", g_mapname, here_bots);
+		}
 	}
 
 	// Apollo RP's towns keep powerups off: a roleplay map (g_map_rp), or any map while Apollo RP runs (ARP_Core's arp_version, which

@@ -1,0 +1,19 @@
+// HAVOC 9 adventure: Beretta 92F, held as TS's own weapon 2. msscript reads this script (src/character/inventory.cpp), it
+// does not run it: TS_WEAPON the TS weapon id, GUN_AMMO the ammo item it is fed from, GUN_CLASS its kind of gun
+// and the skill its hits train (sidearm Sidearms, primary Primaries, special Specials, heavy Heavy Weapons, energy
+// Energy Weapons); GUN_STAT, when set, names another skill instead. GUN_ELEMENT is the kind of damage its hits deal,
+// Classic's name that monsters' takedmg weighs (pierce Ballistic, lightning Shock, fire Thermal, cold Cryo)
+const TS_WEAPON 2
+const GUN_CLASS sidearm
+const GUN_ELEMENT pierce
+// no GUN_AMMO: a primary-slot gun never runs dry (src/plugin/equip.cpp)
+const MODEL_WORLD w_berettas.mdl
+// Rolled gear (msscript src/character/rolls.h): a copy dropped by a monster or taken from a chest is rolled. ROLL_STATS
+// (damage by default), ROLL_PERKS (the weapon perks by default) and ROLL_BASE may narrow it; ROLL_EXOTIC is a Singular
+// copy: its first perk
+const ROLL_EXOTIC opening_shot
+
+{ game_spawn
+   name a|Beretta 92F
+   desc A sidearm. Fifteen rounds, light and quick.
+}

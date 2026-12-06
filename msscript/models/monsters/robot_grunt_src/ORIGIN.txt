@@ -1,0 +1,17 @@
+msrdroid_bot.mdl -- the robot grunt's input (robot_grunt.mjs reads it; RG_DROID overrides the path)
+
+What it is: the robot of the owner's figures research, experiment E1g, MSR livery, as built on 2026-10-20.
+Made by figures/lab/e1g-ts.mjs in the owner's msr-web repository (the builder as committed there in 73826c5), run as
+    node figures/lab/e1g-ts.mjs --livery msr
+which wrote build/figures/ts/models/player/msrdroid_bot/msrdroid_bot.mdl; this file is that output, unchanged
+(MD5 08c5d142b80ba96693bd0e96fdb2b0fe, 1233196 bytes). The builder is not vendored: it is about 800 lines over the
+figures kits of that repository (mech4, hardsuit, bake with a Blender bake step, robotlab, cull, kitbash) and SMAK.
+
+Its parts:
+  - the robot's meshes, paint and livery: our own (SMAK's workshop and the figures kits, baked pixel paint).
+  - the skeleton, hit boxes, attachments and animations: The Specialists' player model merc.mdl (40 bones,
+    171 animations), kept as they were. TS's merc.txt does not permit reuse or modification without permission:
+    the owner decides before a public release (design/fork-tasks.md, RG).
+
+robot_grunt.mjs keeps the bones, hit boxes and attachments, makes 11 monster sequences from the merc's animations,
+recolours the paint, puts our own gun on the right hand and writes built/msscript/monsters/robot_grunt.mdl.

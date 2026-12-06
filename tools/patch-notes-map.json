@@ -107,6 +107,13 @@
       "notes": ["H9XASH/ts/addons/metamod/dlls/metamod.dll.patch", "metamod-r/h9-slots128.patch"]
     },
     {
+      "name": "msscript, the adventure mode (msscript_mm.dll)",
+      "sources": ["msscript/src/**", "msscript/include/**", "msscript/build.mjs"],
+      "ignore": ["**/*.md", "**/*.txt"],
+      "binaries": ["H9XASH/ts/addons/msscript/msscript_mm.dll"],
+      "notes": ["H9XASH/ts/addons/msscript/msscript_mm.dll.patch"]
+    },
+    {
       "name": "The web page of the engine (h9webview.dll)",
       "sources": ["xash3d-h9-patches/webview/**"],
       "binaries": ["H9XASH/h9webview.dll"],

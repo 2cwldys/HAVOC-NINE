@@ -1,0 +1,100 @@
+//HAVOC 9 (msscript): the Game Master, the hidden helper monsters and effects call by GAME_MASTER. Ours, in place
+//of Classic's game_master (3,400 lines: quests, map lists, chests, votes, none for TS), under the same name so
+//that Classic's monster scripts find it as they create it (base_monster_shared: createnpc game_master ...).
+//The events below are Classic's, copied; the ones a TS server has no use for answer and do nothing.
+#scope server
+
+{ game_spawn
+	name The Game Master
+	hp 1
+	invisible 1
+	invincible 1
+	blind 1
+	race hated
+	width 32
+	height 32
+	gravity 0
+
+	setvard PLAYING_DEAD 1
+	setvarg GAME_MASTER $get(ent_me,id)
+	add G_NGAME_MASTERS 1
+	if ( G_NGAME_MASTERS > 1 ) errormessage Multiple Game Masters! $get(ent_creationowner,name)
+	name_unique game_master
+}
+
+//Damage from no one in particular: effects (poison, burning) use the Game Master as the attacker
+{ [server] send_damage
+	dodamage PARAM1 PARAM2 PARAM3 PARAM4 PARAM5 PARAM6 PARAM7
+}
+
+//A corpse fading out: gm_fade <target> [rendermode] [from amount]
+{ [server] gm_fade
+	if ( PARAM2 startswith PARAM )
+	{
+		local REND_MODE 5
+	}
+	else
+	{
+		local REND_MODE PARAM2
+	}
+
+	if ( $get(FD_LOOP_TARG,exists) ) setprop FD_LOOP_TARG renderamt 0
+
+	if ( PARAM3 startswith PARAM )
+	{
+		setvard FD_LOOP_AMT 255
+	}
+	else
+	{
+		setvard FD_LOOP_AMT PARAM3
+	}
+
+	setvard FD_LOOP_TARG PARAM1
+	setprop FD_LOOP_TARG rendermode REND_MODE
+
+	callevent gm_fade_loop
+}
+
+{ [server] gm_fade_loop
+	subtract FD_LOOP_AMT 5
+	if ( FD_LOOP_AMT >= 0 ) setprop FD_LOOP_TARG renderamt FD_LOOP_AMT
+	if FD_LOOP_AMT > 0
+	callevent 0.1 gm_fade_loop
+}
+
+{ [server] gm_fade_in
+	if ( $get(FD_LOOP_TARG,exists) ) setprop FD_LOOP_TARG renderamt 255
+
+	setvard FD_LOOP_AMT 0
+	setvard FD_LOOP_TARG PARAM1
+	setprop FD_LOOP_TARG rendermode PARAM2
+	callevent gm_fade_in_loop
+}
+
+{ [server] gm_fade_in_loop
+	add FD_LOOP_AMT 5
+	if ( FD_LOOP_AMT <= 255 )
+	{
+		setprop FD_LOOP_TARG renderamt FD_LOOP_AMT
+		callevent 0.1 gm_fade_in_loop
+	}
+	if ( FD_LOOP_AMT >= 255 )
+	{
+		callexternal FD_LOOP_TARG fade_in_done
+	}
+}
+
+{ gm_say
+	infomsg all "The Game Master Says..." PARAM1
+}
+
+//No gold in TS (Classic spews bags of it from a dead monster)
+{ [server] gold_spew
+}
+
+//No critical NPCs or April Fools' spawns in TS
+{ [server] gm_crit_npc_died
+}
+
+{ [server] gm_april_fools_spawn_add
+}

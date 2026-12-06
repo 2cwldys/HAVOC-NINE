@@ -1,0 +1,765 @@
+// msscript: items lying in the world and what a map places, on an adventure map.
+//
+// An item on the ground is a TS info_target the plugin keeps (classname msscript_item): the item's own world model
+// from its script (MODEL_WORLD, MODEL_BODY_OFS), falling as a dropped thing falls, picked up with USE while looking at it. A
+// player drops one from the inventory window (h9inv drop); a map places them, and monsters, with keys on any
+// entity, an info_target best:
+//   msscript_item <item script>      an item lies here (swords_shortsword, armor_leather, health_apple...)
+//   msscript_count <n>               that many (default 1)
+//   msscript_monster <monster script> a monster stands here (monsters/zombie...), facing the entity's angles
+//   msscript_respawn <seconds>       it comes back that long after it was taken or killed (default: never)
+// A model can only be precached while the map loads: an item a map places brings its own; one dropped later lies
+// as the models precached then show it, or as a bag (misc/p_misc.mdl).
+#include "inc_weapondefs.h"
+#include "logfile.h"
+#include "Global.h"
+#include "../character/inventory.h"
+#include "../character/rolls.h"
+#include "in_buttons.h"
+#include "itemmodels.h" // our own ground models for some items
+#undef DLLEXPORT
+#define DLLEXPORT __declspec(dllexport)
+#include <meta_api.h>
+#include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
+
+CBaseEntity *MSHost_Entity(int idx);
+void *MSHost_Private(edict_t *pent);
+void MSEquip_Leaving(CBasePlayer *pPlayer, int Cell, int Count);
+void MSEquip_OnKill(CBasePlayer *pPlayer, CMSMonster *pMonster);
+void MSAbility_OnKill(CBasePlayer *pPlayer); // abilities.cpp: a kill charges the super
+bool MSAmmo_MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker); // ammo.cpp: adv_ maps' ammo drops
+const char *MSDifficulty_HealthDrop(CMSMonster *pMonster, int &Count);	// difficulty.cpp: a kill's health item
+int MSStrike_BossKind(void *pMonster);									// strike.cpp: 1 the final boss, 0 a mini-boss, -1 neither
+const char *MSRoll_PickDropKind();										// rolls.cpp: a kind of gear by the drop table's weights
+void MSChests_MapStart();
+void MSChests_Think();
+bool MSChests_Use(CBasePlayer *pPlayer, const Vector &Eyes);
+extern DLL_GLOBAL bool g_fInPrecache;
+
+#define FALLBACK_MODEL "models/misc/p_misc.mdl"
+#define MAX_PICKUPS 256
+#define MAX_SPOTS 128
+
+struct pickup_t
+{
+	edict_t *pEdict;
+	void *pPrivate; // the TS object it was given, to tell a freed and reused edict from ours
+	msstring Kind;
+	int Count;
+	unsigned Roll; // a rolled copy's (rolls.h; Count 1), 0: plain
+	float NoPickupUntil; // for its dropper, a moment after the drop
+	int Dropper;
+	int Spot; // the map's spot it lies on, or -1
+	float NextSay;
+};
+static pickup_t s_Pickups[MAX_PICKUPS];
+
+// What the map placed: where, what, and when it comes back
+struct spot_t
+{
+	Vector Origin, Angles;
+	msstring Item, Monster;
+	int Count;
+	float Respawn;
+	unsigned Roll; // msscript_roll: this roll each time; else msscript_rolled: a new roll of that tier (RolledTier >= 0)
+	int RolledTier;
+	bool Taken;		 // its item or monster is gone
+	float ComeBack;	 // when it comes back
+	edict_t *pEdict; // the monster's
+	void *pMonster;
+};
+static spot_t s_Spots[MAX_SPOTS];
+static int s_nSpots;
+
+// The keys as the map's entities give them, by entity, until each entity spawns
+struct mark_t
+{
+	msstring Item, Monster;
+	int Count;
+	float Respawn;
+	unsigned Roll;
+	int RolledTier;
+	bool Any;
+};
+static mark_t s_Marks[MSHOST_MAX_ENTS];
+static bool s_Loading; // between the world's spawn and the server's activation: models can be precached
+static msstringlist s_Precached;
+static float s_NextThink;
+
+extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
+static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker);
+static int s_BeamSprite;
+static const char *ModelOf(const msitemkind_t *pKind, int &Body);
+
+void MSPickups_MapStart()
+{
+	for (int i = 0; i < MAX_PICKUPS; i++)
+		s_Pickups[i].pEdict = NULL;
+	for (int i = 0; i < MSHOST_MAX_ENTS; i++)
+		s_Marks[i].Any = false;
+	s_nSpots = 0;
+	s_Precached.clearitems();
+	s_Loading = true;
+	s_NextThink = 0;
+	MSChests_MapStart(); // H9Search and the stores (chests.cpp)
+	g_pfnMSMonsterDied = MonsterDied; // a kill's ammo (below)
+	if (MSHost_Adventure())
+	{
+		PRECACHE_MODEL(FALLBACK_MODEL);
+		s_Precached.add(FALLBACK_MODEL);
+		MSItemModels_Precache(); // itemmodels.cpp: every model of ours, ground ones included
+		// Rolled gear (rolls.h): the high tiers' beam, each tier's sound
+		s_BeamSprite = PRECACHE_MODEL("sprites/laserbeam.spr");
+		for (int t = 0; t < MSTIERS; t++)
+			PRECACHE_SOUND((char *)g_MSTiers[t].Sound);
+		for (int i = 0; i < MSRoll_DropKinds(); i++) // what kills drop lies as its own model, not as a bag
+			if (const msitemkind_t *pKind = MSItem_Kind(MSRoll_DropKind(i)))
+			{
+				int Body;
+				ModelOf(pKind, Body);
+			}
+	}
+}
+
+// What a rolled copy looks like on the ground (rolls.cpp's table): a glow shell in its tier's colour; the light and the
+// beam are sent each second (MSPickups_Think)
+static void Dress(pickup_t *p)
+{
+	int Tier = MSRoll_Tier(p->Roll);
+	edict_t *pEdict = p->pEdict;
+	if (Tier < 0 || !pEdict)
+		return;
+	const mstier_t &T = g_MSTiers[Tier];
+	if (T.Shell > 0)
+	{
+		pEdict->v.renderfx = kRenderFxGlowShell;
+		pEdict->v.rendermode = kRenderNormal;
+		pEdict->v.rendercolor = Vector((float)T.R, (float)T.G, (float)T.B);
+		pEdict->v.renderamt = (float)T.Shell;
+	}
+}
+static void Shine(pickup_t *p)
+{
+	int Tier = MSRoll_Tier(p->Roll);
+	if (Tier < 0 || !p->pEdict)
+		return;
+	const mstier_t &T = g_MSTiers[Tier];
+	Vector Where = p->pEdict->v.origin + Vector(0, 0, 8);
+	if (T.Light > 0)
+	{
+		MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, Where);
+		WRITE_BYTE(TE_DLIGHT);
+		WRITE_COORD(Where.x);
+		WRITE_COORD(Where.y);
+		WRITE_COORD(Where.z);
+		WRITE_BYTE(T.Light); // radius, tens of units
+		WRITE_BYTE(T.R);
+		WRITE_BYTE(T.G);
+		WRITE_BYTE(T.B);
+		WRITE_BYTE(12); // life: a little over the second until the next
+		WRITE_BYTE(0);	// no decay
+		MESSAGE_END();
+	}
+	if (T.Beam > 0 && s_BeamSprite > 0)
+	{
+		MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, Where);
+		WRITE_BYTE(TE_BEAMPOINTS);
+		WRITE_COORD(Where.x);
+		WRITE_COORD(Where.y);
+		WRITE_COORD(Where.z - 6);
+		WRITE_COORD(Where.x);
+		WRITE_COORD(Where.y);
+		WRITE_COORD(Where.z + 120);
+		WRITE_SHORT(s_BeamSprite);
+		WRITE_BYTE(0);	// first frame
+		WRITE_BYTE(10); // frame rate
+		WRITE_BYTE(11); // life, tenths
+		WRITE_BYTE(T.Beam); // width
+		WRITE_BYTE(0);	// noise
+		WRITE_BYTE(T.R);
+		WRITE_BYTE(T.G);
+		WRITE_BYTE(T.B);
+		WRITE_BYTE(150); // brightness
+		WRITE_BYTE(0);	 // scroll
+		MESSAGE_END();
+	}
+}
+
+static const char *ModelOf(const msitemkind_t *pKind, int &Body)
+{
+	msitemkind_t *k = const_cast<msitemkind_t *>(pKind);
+	Body = 0;
+	if (const char *pszOwn = MSItemModels_World(k->Script.c_str())) // itemmodels.cpp (precached at the map's start)
+		return pszOwn;
+	if (!k->WorldModel.len())
+		return FALLBACK_MODEL;
+	msstring Path = msstring("models/") + k->WorldModel;
+	for (int i = 0; i < s_Precached.size(); i++)
+		if (s_Precached[i] == Path)
+		{
+			Body = k->WorldBody;
+			return s_Precached[i].c_str();
+		}
+	if (!s_Loading)
+		return FALLBACK_MODEL;
+	s_Precached.add(Path);
+	PRECACHE_MODEL((char *)STRING(ALLOC_STRING(Path.c_str())));
+	Body = k->WorldBody;
+	return s_Precached[s_Precached.size() - 1].c_str();
+}
+
+static pickup_t *NewPickup(const char *pszKind, int Count, const Vector &Origin, const Vector &Velocity, unsigned Roll = 0)
+{
+	const msitemkind_t *pKind = MSItem_Kind(pszKind);
+	if (!pKind || Count < 1)
+		return NULL;
+	pickup_t *p = NULL;
+	for (int i = 0; i < MAX_PICKUPS && !p; i++)
+		if (!s_Pickups[i].pEdict)
+			p = &s_Pickups[i];
+	if (!p)
+		return NULL;
+	edict_t *pEdict = CREATE_NAMED_ENTITY(ALLOC_STRING("info_target"));
+	if (FNullEnt(pEdict))
+		return NULL;
+	int Body;
+	const char *pszModel = ModelOf(pKind, Body);
+	pEdict->v.classname = ALLOC_STRING("msscript_item");
+	SET_MODEL(pEdict, STRING(ALLOC_STRING(pszModel)));
+	pEdict->v.body = Body;
+	pEdict->v.solid = SOLID_TRIGGER;
+	pEdict->v.movetype = MOVETYPE_TOSS;
+	pEdict->v.takedamage = DAMAGE_NO;
+	pEdict->v.angles = Vector(0, RANDOM_FLOAT(0, 360), 0);
+	pEdict->v.velocity = Velocity;
+	SET_SIZE(pEdict, Vector(-8, -8, 0), Vector(8, 8, 8));
+	SET_ORIGIN(pEdict, Origin);
+	p->pEdict = pEdict;
+	p->pPrivate = pEdict->pvPrivateData;
+	p->Kind = pKind->Script;
+	p->Count = Roll ? 1 : Count;
+	p->Roll = Roll;
+	p->NoPickupUntil = 0;
+	p->Dropper = 0;
+	p->Spot = -1;
+	p->NextSay = 0;
+	Dress(p);
+	return p;
+}
+
+static bool Gone(pickup_t &p) { return !p.pEdict || p.pEdict->free || p.pEdict->pvPrivateData != p.pPrivate || (p.pEdict->v.flags & FL_KILLME); }
+
+// A rolled piece of gear of this kind thrown up from a body, rated near the player's power level
+static void DropRolled(CMSMonster *pMonster, const char *pszDrop, CBasePlayer *pFor, const Vector &Velocity)
+{
+	const msitemkind_t *pKind = pszDrop ? MSItem_Kind(pszDrop) : NULL;
+	unsigned Roll = pKind ? MSRoll_New(pKind, MSRoll_Power(pFor)) : 0;
+	if (Roll && NewPickup(pszDrop, 1, pMonster->pev->origin + Vector(0, 0, 16), Velocity, Roll))
+		ALERT(at_console, "msscript: %s drops a %s (rating %d) for %s\n", pMonster->DisplayName(), MSRoll_Name(pKind, Roll).c_str(),
+			  MSRoll_Rating(pKind, Roll), STRING(pFor->pev->netname));
+}
+
+// A strike boss's gear (strike.cpp's info_ms_boss), on an adventure map, where an ordinary kill drops none: a mini-boss
+// (final 0) one rolled piece for its killer; the final boss one for each player in the adventure, each rated by that
+// player's power, thrown around the body
+static void BossDrops(CMSMonster *pMonster, CBasePlayer *pKiller)
+{
+	int Boss = MSStrike_BossKind(pMonster);
+	if (Boss == 0)
+		DropRolled(pMonster, MSRoll_PickDropKind(), pKiller, Vector(RANDOM_FLOAT(-50, 50), RANDOM_FLOAT(-50, 50), 180));
+	if (Boss != 1)
+		return;
+	int n = 0;
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	{
+		CBaseEntity *pEnt = MSHost_Entity(idx);
+		CBasePlayer *pPlayer = pEnt && pEnt->IsPlayer() ? (CBasePlayer *)pEnt : NULL;
+		if (!pPlayer || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT) || pPlayer->m_CharacterState != CHARSTATE_LOADED)
+			continue;
+		float Yaw = (n++ * 77.0f) * (M_PI / 180.0f); // spread round the body, so the drops do not lie on one another
+		DropRolled(pMonster, MSRoll_PickDropKind(), pPlayer, Vector(cos(Yaw) * 110, sin(Yaw) * 110, 200));
+	}
+}
+
+// A monster a player killed: the killer's perks and super, a strike boss's gear, a health item now and then (difficulty.cpp),
+// and ammo for the special and heavy slots (ammo.cpp on an adv_ map; else the item drops at the end: special one kill in
+// four, heavy one in ten). Off an adv_ map a kill still drops rolled gear now and then (rolls.cpp's MSRoll_PickDrop)
+extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
+static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
+{
+	if (!MSHost_Adventure() || !pMonster || !pevAttacker || !(pevAttacker->flags & FL_CLIENT))
+		return;
+	// The killer's rolled gear's perks (equip.cpp), then on an adv_ map a strike boss's gear; elsewhere now and then a
+	// rolled piece of gear (rolls.cpp's drop table), rated near the killer's power level
+	CBaseEntity *pKiller = pevAttacker->pContainingEntity ? (CBaseEntity *)MSHost_Private(pevAttacker->pContainingEntity) : NULL;
+	bool Adventure = MSHost_Mode() == MSMODE_ADVENTURE; // an adv_ map: a kill drops no gear (below)
+	if (pKiller && pKiller->IsPlayer())
+	{
+		CBasePlayer *pPlayer = (CBasePlayer *)pKiller;
+		MSEquip_OnKill(pPlayer, pMonster);
+		MSAbility_OnKill(pPlayer);
+		if (Adventure)
+			BossDrops(pMonster, pPlayer);
+		else if (const char *pszDrop = MSRoll_PickDrop())
+			DropRolled(pMonster, pszDrop, pPlayer, Vector(RANDOM_FLOAT(-50, 50), RANDOM_FLOAT(-50, 50), 180));
+	}
+	if (Adventure) // a health item now and then (difficulty.cpp's table, by the monster's kind)
+	{
+		int Count = 0;
+		const char *pszHealth = MSDifficulty_HealthDrop(pMonster, Count);
+		for (int i = 0; pszHealth && i < Count; i++)
+			NewPickup(pszHealth, 1, pMonster->pev->origin + Vector(0, 0, 16), Vector(RANDOM_FLOAT(-70, 70), RANDOM_FLOAT(-70, 70), 170));
+		if (pszHealth && Count > 0)
+			ALERT(at_console, "msscript: %s drops %d %s\n", pMonster->DisplayName(), Count, pszHealth);
+	}
+	if (MSAmmo_MonsterDied(pMonster, pevAttacker)) // an adv_ map's ammo is ammo.cpp's; the drop below stays on the others
+		return;
+	struct
+	{
+		const char *Kind;
+		int Chance, Least, Most;
+	} Drops[] = {{"ammo_special", 25, 6, 12}, {"ammo_heavy", 10, 30, 60}};
+	for (int i = 0; i < 2; i++)
+		if (RANDOM_LONG(1, 100) <= Drops[i].Chance)
+			NewPickup(Drops[i].Kind, RANDOM_LONG(Drops[i].Least, Drops[i].Most), pMonster->pev->origin + Vector(0, 0, 16),
+					  Vector(RANDOM_FLOAT(-60, 60), RANDOM_FLOAT(-60, 60), 160));
+}
+
+// A spot's item or monster, now
+static void Fill(int iSpot)
+{
+	spot_t &s = s_Spots[iSpot];
+	s.Taken = false;
+	s.ComeBack = 0;
+	if (s.Item.len())
+	{
+		// a rolled spot: the roll it names, or a new one of its tier each time
+		unsigned Roll = s.Roll ? s.Roll : s.RolledTier >= 0 ? MSRoll_New(MSItem_Kind(s.Item), (g_MSTiers[s.RolledTier].RatingLo + g_MSTiers[s.RolledTier].RatingHi) / 2, s.RolledTier) : 0;
+		pickup_t *p = NewPickup(s.Item, s.Count, s.Origin, g_vecZero, Roll);
+		if (p)
+			p->Spot = iSpot;
+		else
+			s.Taken = true;
+	}
+	else if (s.Monster.len())
+	{
+		CMSMonster *pMonster = MSHost_SpawnMonster(s.Monster, s.Origin, s.Angles);
+		s.pMonster = pMonster;
+		s.pEdict = pMonster ? pMonster->edict() : NULL;
+		if (!pMonster)
+			s.Taken = true;
+	}
+}
+
+// The map's keys (Metamod's KeyValue, before the game's): ours are kept, and the game never sees them
+bool MSPickups_KeyValue(edict_t *pEdict, KeyValueData *pkvd)
+{
+	if (!pkvd || !pkvd->szKeyName || strnicmp(pkvd->szKeyName, "msscript_", 9))
+		return false;
+	int idx = ENTINDEX(pEdict);
+	if (idx <= 0 || idx >= MSHOST_MAX_ENTS)
+		return false;
+	mark_t &m = s_Marks[idx];
+	if (!m.Any)
+	{
+		m.Item = m.Monster = "";
+		m.Count = 1;
+		m.Respawn = 0;
+		m.Roll = 0;
+		m.RolledTier = -1;
+		m.Any = true;
+	}
+	const char *k = pkvd->szKeyName + 9, *v = pkvd->szValue ? pkvd->szValue : "";
+	if (!stricmp(k, "item"))
+		m.Item = v;
+	else if (!stricmp(k, "count"))
+		m.Count = max(1, atoi(v));
+	else if (!stricmp(k, "monster"))
+		m.Monster = v;
+	else if (!stricmp(k, "respawn"))
+		m.Respawn = max(0.0f, (float)atof(v));
+	else if (!stricmp(k, "roll")) // rolled gear (rolls.h): this exact roll, as a number
+		m.Roll = MSRoll_Tier((unsigned)strtoul(v, NULL, 0)) >= 0 ? (unsigned)strtoul(v, NULL, 0) : 0;
+	else if (!stricmp(k, "rolled")) // a new roll of this tier each time: 0..4 or its name (worn, sound, fine, prized, singular)
+	{
+		m.RolledTier = isdigit((unsigned char)v[0]) ? atoi(v) : -1;
+		for (int t = 0; t < MSTIERS && m.RolledTier < 0; t++)
+			if (!stricmp(v, g_MSTiers[t].Name))
+				m.RolledTier = t;
+		if (m.RolledTier >= MSTIERS)
+			m.RolledTier = -1;
+	}
+	pkvd->fHandled = TRUE;
+	return true;
+}
+
+// An entity spawns (Metamod's Spawn, before the game's): one with our keys becomes a spot. Its monster is precached
+// now, while the engine takes precaches, and comes at the server's activation with the items
+void MSPickups_Spawn(edict_t *pEdict)
+{
+	int idx = ENTINDEX(pEdict);
+	if (idx <= 0 || idx >= MSHOST_MAX_ENTS || !s_Marks[idx].Any)
+		return;
+	mark_t &m = s_Marks[idx];
+	m.Any = false;
+	if (!MSHost_Adventure() || s_nSpots >= MAX_SPOTS || (!m.Item.len() && !m.Monster.len()))
+		return;
+	if (m.Item.len() && !MSItem_Kind(m.Item))
+	{
+		ALERT(at_console, "msscript: the map places %s, which is no item script\n", m.Item.c_str());
+		return;
+	}
+	spot_t &s = s_Spots[s_nSpots++];
+	s.Origin = pEdict->v.origin;
+	s.Angles = pEdict->v.angles;
+	s.Item = m.Item;
+	s.Monster = m.Item.len() ? msstring("") : m.Monster;
+	s.Count = m.Count;
+	s.Respawn = m.Respawn;
+	bool Rolls = MSRoll_Rollable(MSItem_Kind(m.Item));
+	s.Roll = Rolls ? m.Roll : 0;
+	s.RolledTier = Rolls && !m.Roll ? m.RolledTier : -1;
+	s.Taken = true;
+	s.ComeBack = 0;
+	s.pEdict = NULL;
+	s.pMonster = NULL;
+	if (s.Item.len())
+	{
+		int Body;
+		ModelOf(MSItem_Kind(s.Item), Body); // its model, precached
+	}
+	else
+	{
+		g_fInPrecache = true; // as the map's start precaches each monster (world.cpp)
+		MSHost_SpawnMonster(s.Monster, g_vecZero, g_vecZero);
+		g_fInPrecache = false;
+	}
+}
+
+// The server is up: no more precaching; what the map placed appears
+void MSPickups_Activate()
+{
+	s_Loading = false;
+	if (!MSHost_Adventure())
+		return;
+	int Items = 0, Monsters = 0;
+	for (int i = 0; i < s_nSpots; i++)
+	{
+		Fill(i);
+		if (!s_Spots[i].Taken)
+			(s_Spots[i].Item.len() ? Items : Monsters)++;
+	}
+	if (s_nSpots)
+		ALERT(at_console, "msscript: the map's %d spots: %d items and %d monsters there\n", s_nSpots, Items, Monsters);
+}
+
+static const char *NameOf(const msitemkind_t *pKind) { return const_cast<msitemkind_t *>(pKind)->Name.c_str(); }
+
+// A player who can take things: alive, and one of ours
+static CBasePlayer *Taker(edict_t *pEdict)
+{
+	int idx = ENTINDEX(pEdict);
+	CBaseEntity *pEnt = idx >= 1 && idx <= gpGlobals->maxClients ? MSHost_Entity(idx) : NULL;
+	if (!pEnt || !pEnt->IsPlayer() || pEdict->v.deadflag != DEAD_NO || pEdict->v.health <= 0)
+		return NULL;
+	if (((CBasePlayer *)pEnt)->m_CharacterState != CHARSTATE_LOADED)
+	{
+		// No character chosen yet: nothing taken would be kept (character.cpp), so nothing is taken
+		static float s_NextSay[33];
+		if (idx <= 32 && gpGlobals->time >= s_NextSay[idx])
+		{
+			s_NextSay[idx] = gpGlobals->time + 3.0f;
+			MSEventLog_Notice(pEdict, MSLOG_UNABLE, "Choose a character before picking things up");
+		}
+		return NULL;
+	}
+	return (CBasePlayer *)pEnt;
+}
+
+// A rolled copy taken (from the ground here, from a chest in chests.cpp): its name in its tier's colour with its rating,
+// and its tier's sound (rolls.cpp's table)
+void MSPickups_AnnounceRolled(CBasePlayer *pPlayer, const msitemkind_t *pKind, unsigned Roll)
+{
+	int Tier = MSRoll_Tier(Roll);
+	if (Tier < 0 || !pKind)
+		return;
+	const mstier_t &T = g_MSTiers[Tier];
+	msstring Text = msstring("You pick up the ") + MSRoll_Name(pKind, Roll) + UTIL_VarArgs(" (%d)", MSRoll_Rating(pKind, Roll));
+	hudtextparms_t htp;
+	memset(&htp, 0, sizeof(htp));
+	htp.x = -1;
+	htp.y = 0.62f;
+	htp.channel = 4;
+	htp.r1 = T.R, htp.g1 = T.G, htp.b1 = T.B, htp.a1 = 255;
+	htp.fadeinTime = 0.05f;
+	htp.fadeoutTime = 0.8f;
+	htp.holdTime = Tier >= MSTIER_PRIZED ? 4.0f : 2.5f;
+	UTIL_HudMessage(pPlayer, htp, Text.c_str());
+	if (MSEventLog_Supported(pPlayer->edict())) // the event log keeps it too (the tier's flash above stays for every game)
+		MSEventLog_Send(pPlayer->edict(), Tier >= MSTIER_PRIZED ? MSLOG_BLUE : MSLOG_NORMAL, Text.c_str());
+	CLIENT_PRINTF(pPlayer->edict(), print_console, (Text + ". " + MSRoll_Desc(pKind, Roll) + "\n").c_str());
+	EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_ITEM, T.Sound, 1.0f, ATTN_NORM, 0, PITCH_NORM);
+	ALERT(at_console, "msscript: %s takes a %s (rating %d, roll 0x%08x)\n", STRING(pPlayer->pev->netname), MSRoll_Name(pKind, Roll).c_str(), MSRoll_Rating(pKind, Roll), Roll);
+}
+
+// As much of an item as the character can carry
+static void Take(pickup_t *p, CBasePlayer *pPlayer)
+{
+	edict_t *pEdict = pPlayer->edict();
+	const msitemkind_t *pKind = MSItem_Kind(p->Kind);
+	if (p->Roll)
+	{
+		if (!pKind || MSInv_GiveRolled(pPlayer, p->Kind, p->Roll) < 0)
+		{
+			MSEventLog_Notice(pEdict, MSLOG_UNABLE, "You cannot carry any more");
+			return;
+		}
+		MSPickups_AnnounceRolled(pPlayer, pKind, p->Roll);
+		p->Count = 0;
+	}
+	else
+	{
+	int Got = pKind && pPlayer->m_Inventory.size() ? MSInv_Give(pPlayer, p->Kind, p->Count) : 0;
+	if (!Got)
+	{
+		MSEventLog_Notice(pEdict, MSLOG_UNABLE, "You cannot carry any more");
+		return;
+	}
+	p->Count -= Got;
+	MSEventLog_Notice(pEdict, MSLOG_NORMAL, Got > 1 ? UTIL_VarArgs("You pick up %d %s", Got, NameOf(pKind)) : UTIL_VarArgs("You pick up the %s", NameOf(pKind)));
+	EMIT_SOUND_DYN2(pEdict, CHAN_ITEM, "items/9mmclip1.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM);
+	}
+	if (p->Count <= 0)
+	{
+		if (p->Spot >= 0 && p->Spot < s_nSpots)
+			s_Spots[p->Spot].Taken = true;
+		p->pEdict->v.flags |= FL_KILLME;
+		p->pEdict = NULL;
+	}
+}
+
+// A player touches an item: nothing is taken (as in Classic, an inventory would fill with whatever was walked
+// over), only said how to take it, now and then
+static float s_NextHint[33];
+bool MSPickups_Touch(edict_t *pTouched, edict_t *pOther)
+{
+	pickup_t *p = NULL;
+	for (int i = 0; i < MAX_PICKUPS && !p; i++)
+		if (s_Pickups[i].pEdict == pTouched && !Gone(s_Pickups[i]))
+			p = &s_Pickups[i];
+	if (!p)
+		return false;
+	int idx = ENTINDEX(pOther);
+	if (!Taker(pOther) || idx > 32 || gpGlobals->time < s_NextHint[idx])
+		return true;
+	s_NextHint[idx] = gpGlobals->time + 3.0f;
+	const msitemkind_t *pKind = MSItem_Kind(p->Kind);
+	if (pKind)
+		CLIENT_PRINTF(pOther, print_center, p->Count > 1 ? UTIL_VarArgs("%d %s: USE to pick up\n", p->Count, NameOf(pKind)) : UTIL_VarArgs("%s: USE to pick up\n", MSRoll_Name(pKind, p->Roll).c_str()));
+	return true;
+}
+
+// USE on a dead monster takes its gold, as Classic's player gathers a corpse's (CBasePlayer's item gathering,
+// player.cpp: "You pick up 12 gold coins from a Zombie"): the nearest body looked at, within reach, with gold
+static void LootBody(CBasePlayer *pPlayer, const Vector &Eyes)
+{
+	CMSMonster *pBest = NULL;
+	float BestScore = 0;
+	for (int i = gpGlobals->maxClients + 1; i < MSHOST_MAX_ENTS && i < gpGlobals->maxEntities; i++)
+	{
+		CBaseEntity *pEnt = MSHost_Entity(i);
+		if (!pEnt || !pEnt->IsMSMonster() || pEnt->IsPlayer())
+			continue;
+		CMSMonster *pMonster = (CMSMonster *)pEnt;
+		if ((int)pMonster->m_Gold <= 0 || !pMonster->IsLootable(pPlayer))
+			continue;
+		Vector To = pMonster->Center() - Eyes;
+		float Dist = To.Length();
+		if (Dist > 128)
+			continue;
+		float Facing = Dist > 1 ? DotProduct(To / Dist, gpGlobals->v_forward) : 1;
+		if (Facing < 0.7f)
+			continue;
+		float Score = Facing - Dist / 1000;
+		if (!pBest || Score > BestScore)
+			pBest = pMonster, BestScore = Score;
+	}
+	if (!pBest)
+		return;
+	int Gold = pBest->m_Gold;
+	pPlayer->GiveGold(Gold, false);
+	pBest->m_Gold = 0;
+	MSEventLog_Notice(pPlayer->edict(), MSLOG_NORMAL, UTIL_VarArgs("You pick up %d credits from %s", Gold, pBest->DisplayName()));
+	EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_ITEM, "items/9mmclip1.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM);
+}
+
+// Every frame: a player who presses USE takes the item looked at, within reach (Classic's pickup), or the one
+// at their feet; else uses the chest looked at (chests.cpp); else takes a body's gold
+static bool s_UseWasDown[33];
+void MSPickups_Frame()
+{
+	if (!MSHost_Adventure() || s_Loading)
+		return;
+	MSChests_Think();
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	{
+		edict_t *pEdict = INDEXENT(idx);
+		bool Down = pEdict && !pEdict->free && (pEdict->v.button & IN_USE);
+		bool Pressed = Down && !s_UseWasDown[idx];
+		s_UseWasDown[idx] = Down;
+		CBasePlayer *pPlayer = Pressed ? Taker(pEdict) : NULL;
+		if (!pPlayer)
+			continue;
+		UTIL_MakeVectors(pEdict->v.v_angle);
+		Vector Eyes = pEdict->v.origin + pEdict->v.view_ofs;
+		pickup_t *pBest = NULL;
+		float BestScore = 0;
+		for (int i = 0; i < MAX_PICKUPS; i++)
+		{
+			pickup_t &p = s_Pickups[i];
+			if (!p.pEdict || Gone(p) || (idx == p.Dropper && gpGlobals->time < p.NoPickupUntil))
+				continue;
+			Vector To = p.pEdict->v.origin + Vector(0, 0, 4) - Eyes;
+			float Dist = To.Length();
+			if (Dist > 112)
+				continue;
+			float Facing = Dist > 1 ? DotProduct(To / Dist, gpGlobals->v_forward) : 1;
+			bool AtFeet = (p.pEdict->v.origin - pEdict->v.origin).Make2D().Length() < 40;
+			if (Facing < 0.85f && !AtFeet)
+				continue;
+			TraceResult tr; // nothing solid between: not through a wall or the table
+			UTIL_TraceLine(Eyes, p.pEdict->v.origin + Vector(0, 0, 4), ignore_monsters, pEdict, &tr);
+			if (tr.flFraction < 1 && tr.pHit != p.pEdict)
+				continue;
+			float Score = Facing - Dist / 1000;
+			if (!pBest || Score > BestScore)
+				pBest = &p, BestScore = Score;
+		}
+		if (pBest)
+			Take(pBest, pPlayer);
+		else if (!MSChests_Use(pPlayer, Eyes))
+			LootBody(pPlayer, Eyes);
+	}
+}
+
+// strike.cpp's supply cache: items lying here (a health item that did not fit in the inventory)
+bool MSPickups_Place(const char *pszKind, int Count, const Vector &Origin)
+{
+	return NewPickup(pszKind, Count, Origin, Vector(0, 0, 120)) != NULL;
+}
+
+// "h9inv drop <cell> <count>": the items fall in front of the player
+bool MSPickups_Drop(CBasePlayer *pPlayer, int Cell, int Count, msstring &Why)
+{
+	if (Cell < 0 || Cell >= pPlayer->m_Inventory.size() || pPlayer->m_Inventory[Cell].Count < 1)
+	{
+		Why = "There is nothing there.";
+		return false;
+	}
+	if (pPlayer->pev->deadflag != DEAD_NO || pPlayer->pev->health <= 0)
+	{
+		Why = "Not while dead.";
+		return false;
+	}
+	CBasePlayer::invcell_t &c = pPlayer->m_Inventory[Cell];
+	Count = max(1, min(Count, c.Count));
+	UTIL_MakeVectors(Vector(0, pPlayer->pev->v_angle.y, 0));
+	Vector Origin = pPlayer->pev->origin + gpGlobals->v_forward * 24 + Vector(0, 0, 16);
+	pickup_t *p = NewPickup(c.Kind, Count, Origin, gpGlobals->v_forward * 160 + Vector(0, 0, 80), c.Roll); // a rolled copy keeps its roll
+	if (!p)
+	{
+		Why = "There is no room for it here.";
+		return false;
+	}
+	p->Dropper = pPlayer->entindex();
+	p->NoPickupUntil = gpGlobals->time + 1.5f;
+	MSEquip_Leaving(pPlayer, Cell, Count);
+	MSInv_TakeCell(pPlayer, Cell, Count);
+	return true;
+}
+
+// Once a second: a taken spot comes back when its time is up; a killed monster's spot starts its wait
+void MSPickups_Think()
+{
+	if (!MSHost_Adventure() || s_Loading || gpGlobals->time < s_NextThink)
+		return;
+	s_NextThink = gpGlobals->time + 1.0f;
+	for (int i = 0; i < MAX_PICKUPS; i++)
+		if (s_Pickups[i].pEdict && Gone(s_Pickups[i]))
+		{
+			if (s_Pickups[i].Spot >= 0)
+				s_Spots[s_Pickups[i].Spot].Taken = true;
+			s_Pickups[i].pEdict = NULL;
+		}
+		else if (s_Pickups[i].pEdict && s_Pickups[i].Roll)
+			Shine(&s_Pickups[i]); // a rolled copy's light and beam, for the next second
+	for (int i = 0; i < s_nSpots; i++)
+	{
+		spot_t &s = s_Spots[i];
+		if (s.Monster.len() && !s.Taken)
+		{
+			CBaseEntity *pNow = s.pEdict && !s.pEdict->free ? (CBaseEntity *)MSHost_Private(s.pEdict) : NULL;
+			if (!pNow || (void *)pNow != s.pMonster || !pNow->IsAlive())
+				s.Taken = true, s.pEdict = NULL, s.pMonster = NULL;
+		}
+		if (!s.Taken || s.Respawn <= 0)
+			continue;
+		if (!s.ComeBack)
+			s.ComeBack = gpGlobals->time + s.Respawn;
+		else if (gpGlobals->time >= s.ComeBack)
+			Fill(i);
+	}
+}
+
+// msscript_loot <player index|all> [<tier: 0..4 or worn, sound, fine, prized, singular>] [<item script>]: a rolled copy
+// falls in front of the player, as a kill's drop (rolls.h): the tier rolled by the player's power when none is named, the
+// item one of the drop table's when none is named. For trying the tiers' looks on the ground
+void MSPickups_CmdLoot() // registered by plugin.cpp
+{
+	if (CMD_ARGC() < 2)
+	{
+		SERVER_PRINT("usage: msscript_loot <player index|all> [<tier 0-4 or name>] [<item script>]\n");
+		return;
+	}
+	if (!MSHost_Adventure() || s_Loading)
+	{
+		SERVER_PRINT("msscript_loot: no adventure on this map\n");
+		return;
+	}
+	int Tier = -1;
+	if (CMD_ARGC() >= 3)
+	{
+		const char *v = CMD_ARGV(2);
+		Tier = isdigit((unsigned char)v[0]) ? atoi(v) : -1;
+		for (int t = 0; t < MSTIERS && Tier < 0; t++)
+			if (!stricmp(v, g_MSTiers[t].Name))
+				Tier = t;
+		if (Tier >= MSTIERS)
+			Tier = -1;
+	}
+	const char *pszItem = CMD_ARGC() >= 4 ? CMD_ARGV(3) : NULL;
+	bool All = !stricmp(CMD_ARGV(1), "all");
+	int One = atoi(CMD_ARGV(1));
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	{
+		if (!All && idx != One)
+			continue;
+		CBaseEntity *pEnt = MSHost_Entity(idx);
+		if (!pEnt || !pEnt->IsPlayer())
+			continue;
+		CBasePlayer *pPlayer = (CBasePlayer *)pEnt;
+		const char *pszKind = pszItem ? pszItem : MSRoll_DropKind(RANDOM_LONG(0, 63) % max(1, MSRoll_DropKinds()));
+		const msitemkind_t *pKind = pszKind ? MSItem_Kind(pszKind) : NULL;
+		unsigned Roll = MSRoll_New(pKind, MSRoll_Power(pPlayer), Tier);
+		if (!Roll)
+		{
+			SERVER_PRINT(UTIL_VarArgs("msscript_loot: %s is no item that rolls (a weapon or armour that does not stack)\n", pszKind ? pszKind : "?"));
+			return;
+		}
+		UTIL_MakeVectors(Vector(0, pPlayer->pev->v_angle.y, 0));
+		Vector Origin = pPlayer->pev->origin + gpGlobals->v_forward * 64 + Vector(0, 0, 16);
+		if (NewPickup(pszKind, 1, Origin, gpGlobals->v_forward * 60 + Vector(0, 0, 100), Roll))
+			SERVER_PRINT(UTIL_VarArgs("msscript: a %s (rating %d, roll 0x%08x) for %s: %s\n", MSRoll_Name(pKind, Roll).c_str(), MSRoll_Rating(pKind, Roll), Roll,
+				STRING(pPlayer->pev->netname), MSRoll_Desc(pKind, Roll).c_str()));
+	}
+}

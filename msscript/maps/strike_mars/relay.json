@@ -1,0 +1,5507 @@
+{
+ "place": "adv_mars",
+ "layer": 0,
+ "name": "Mars relay station strike",
+ "note": "GoldSrc units (profile goldsrc). Written by msscript/maps/strike_mars/relay.mjs (adv_mars v2); edit that script, not this file.",
+ "profile": "goldsrc",
+ "entrance": "pad",
+ "exits": [],
+ "door": {
+  "width": 128,
+  "height": 128
+ },
+ "eye": 64,
+ "light": {
+  "ambient": 0.081,
+  "sky": 0.12,
+  "dark": [
+   0,
+   100
+  ],
+  "fill": {
+   "spacing": 256
+  },
+  "brightness": {
+   "warm": 0.85,
+   "alarm": 1.2
+  },
+  "note": "each zone its colour: cold airlock and lab, sodium ring and gantries, an alarm-red porch and red beacons on the core shaft, warm lower works; side rooms dim, the way on lit"
+ },
+ "materials": {
+  "mars_rock": {
+   "pattern": "rubble",
+   "inks": [
+    "#8a4a2e",
+    "#5a2e1c",
+    "#a0603a",
+    "#6e3a24"
+   ],
+   "grid": 3,
+   "joint": 0.03,
+   "noise": 0.2,
+   "tone": 0.16
+  },
+  "mars_dust": {
+   "pattern": "earth",
+   "inks": [
+    "#9a5a36",
+    "#b87448",
+    "#7a4428"
+   ],
+   "noise": 0.22,
+   "pebbles": 40
+  },
+  "tunnel_rock": {
+   "pattern": "rubble",
+   "inks": [
+    "#7a4a34",
+    "#4a2a1e",
+    "#8a5a40",
+    "#5e3a28"
+   ],
+   "grid": 4,
+   "joint": 0.04,
+   "noise": 0.2,
+   "tone": 0.14
+  },
+  "tunnel_roof": {
+   "pattern": "rubble",
+   "inks": [
+    "#7a4a34",
+    "#4a2a1e",
+    "#8a5a40",
+    "#5e3a28"
+   ],
+   "grid": 4,
+   "joint": 0.04,
+   "noise": 0.2,
+   "tone": 0.14
+  },
+  "concrete": {
+   "pattern": "coursed",
+   "inks": [
+    "#8a8a84",
+    "#5e5e5a",
+    "#7a7a74"
+   ],
+   "course": 32,
+   "piece": 64,
+   "variation": 0,
+   "joint": 1,
+   "noise": 0.1,
+   "tone": 0.06
+  },
+  "concrete_floor": {
+   "pattern": "coursed",
+   "inks": [
+    "#6e6e6a",
+    "#4e4e4a",
+    "#626260"
+   ],
+   "course": 64,
+   "piece": 64,
+   "variation": 0,
+   "joint": 1,
+   "noise": 0.12,
+   "tone": 0.05
+  },
+  "hazard_wall": {
+   "pattern": "coursed",
+   "inks": [
+    "#7e7e7a",
+    "#c8a020",
+    "#5a5a56"
+   ],
+   "course": 32,
+   "piece": 64,
+   "variation": 0,
+   "joint": 1,
+   "noise": 0.08,
+   "tone": 0.05
+  },
+  "metal_wall": {
+   "pattern": "coursed",
+   "inks": [
+    "#4e5458",
+    "#2e3236",
+    "#5e6468"
+   ],
+   "course": 32,
+   "piece": 32,
+   "variation": 0,
+   "joint": 1,
+   "noise": 0.06,
+   "tone": 0.08
+  },
+  "stair_side": {
+   "pattern": "coursed",
+   "inks": [
+    "#4e5458",
+    "#2e3236",
+    "#5e6468"
+   ],
+   "course": 32,
+   "piece": 32,
+   "variation": 0,
+   "joint": 1,
+   "noise": 0.06,
+   "tone": 0.08
+  },
+  "metal_ceiling": {
+   "pattern": "coursed",
+   "inks": [
+    "#6a6e70",
+    "#45484a",
+    "#7a7e80"
+   ],
+   "course": 16,
+   "piece": 64,
+   "variation": 0,
+   "joint": 1,
+   "noise": 0.05,
+   "tone": 0.04
+  },
+  "floor_plate": {
+   "pattern": "coursed",
+   "inks": [
+    "#7a7e80",
+    "#4a4e50",
+    "#8a8e90"
+   ],
+   "course": 8,
+   "piece": 8,
+   "variation": 0.5,
+   "joint": 1,
+   "noise": 0.06,
+   "tone": 0.03
+  },
+  "grating": {
+   "pattern": "coursed",
+   "inks": [
+    "#6a5a44",
+    "#3a3028",
+    "#7a6a50"
+   ],
+   "course": 4,
+   "piece": 4,
+   "variation": 0.5,
+   "joint": 1,
+   "noise": 0.08,
+   "tone": 0.04
+  },
+  "hazard": {
+   "pattern": "boards",
+   "inks": [
+    "#c8a020",
+    "#202020",
+    "#d8b030"
+   ],
+   "course": 8,
+   "length": [
+    8,
+    16
+   ],
+   "grain": 0,
+   "noise": 0.04,
+   "tone": 0.2
+  },
+  "pipes": {
+   "pattern": "boards",
+   "inks": [
+    "#7a5a3a",
+    "#3a2a1e",
+    "#8a6a46"
+   ],
+   "course": 6,
+   "length": [
+    64,
+    64
+   ],
+   "grain": 0.05,
+   "noise": 0.08,
+   "tone": 0.1
+  },
+  "machine": {
+   "pattern": "coursed",
+   "inks": [
+    "#9a9e9a",
+    "#5a5e5a",
+    "#3a8a5a"
+   ],
+   "course": 16,
+   "piece": 24,
+   "variation": 0.3,
+   "joint": 1,
+   "noise": 0.06,
+   "tone": 0.1
+  },
+  "crate": {
+   "pattern": "boards",
+   "inks": [
+    "#5a6a4a",
+    "#2e3626",
+    "#6a7a56"
+   ],
+   "course": 16,
+   "length": [
+    32,
+    32
+   ],
+   "grain": 0.05,
+   "noise": 0.06,
+   "tone": 0.1
+  },
+  "tank": {
+   "pattern": "plaster",
+   "inks": [
+    "#8a5030",
+    "#6a3a22",
+    "#9a6040"
+   ],
+   "noise": 0.12,
+   "stains": 0.5,
+   "flaking": 0.6
+  },
+  "pad": {
+   "pattern": "coursed",
+   "inks": [
+    "#9a9690",
+    "#6a6660",
+    "#8a8680"
+   ],
+   "course": 64,
+   "piece": 64,
+   "variation": 0,
+   "joint": 1,
+   "noise": 0.08,
+   "tone": 0.06
+  },
+  "gate": {
+   "pattern": "coursed",
+   "inks": [
+    "#5a6470",
+    "#c8a020",
+    "#3a4048"
+   ],
+   "course": 8,
+   "piece": 128,
+   "variation": 0,
+   "joint": 1,
+   "noise": 0.05,
+   "tone": 0.05
+  }
+ },
+ "rooms": [
+  {
+   "id": "pad",
+   "name": "Landing pad",
+   "type": "outdoor",
+   "box": [
+    -320,
+    1040,
+    656,
+    1520
+   ],
+   "y0": 0,
+   "height": 448,
+   "sky": true,
+   "mat": {
+    "wall": "mars_rock",
+    "floor": "pad"
+   },
+   "shapes": [
+    {
+     "shape": "rocks",
+     "sides": [
+      "w",
+      "s",
+      "e"
+     ],
+     "depth": 112,
+     "spacing": 176,
+     "reach": 0.7
+    },
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        -176,
+        1104,
+        -160,
+        1360
+       ],
+       "y0": 0,
+       "height": 4,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        160,
+        1104,
+        176,
+        1360
+       ],
+       "y0": 0,
+       "height": 4,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        -220,
+        1360,
+        -172,
+        1408
+       ],
+       "y0": 0,
+       "height": 48,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        -220,
+        1360,
+        -172,
+        1408
+       ],
+       "y0": 48,
+       "height": 48,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        -172,
+        1360,
+        -124,
+        1408
+       ],
+       "y0": 0,
+       "height": 48,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        168,
+        1344,
+        232,
+        1408
+       ],
+       "y0": 0,
+       "height": 96,
+       "mat": "tank"
+      },
+      {
+       "box": [
+        -80,
+        1040,
+        80,
+        1056
+       ],
+       "y0": 144,
+       "height": 304,
+       "mat": "mars_rock"
+      }
+     ]
+    }
+   ],
+   "purpose": "where the drop ship set the team down",
+   "state": "dust over the pad, the beacon dark",
+   "play": "the start, CP0; the airlock is north"
+  },
+  {
+   "id": "airlock",
+   "name": "Airlock",
+   "type": "room",
+   "box": [
+    -72,
+    592,
+    72,
+    1040
+   ],
+   "y0": 0,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "cold",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "ceiling",
+     "n": 2,
+     "radius": 5
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "n",
+     "at": 0.5,
+     "y": 112
+    }
+   ],
+   "purpose": "the pressure lock into the station",
+   "state": "both doors jammed open",
+   "play": "E1: crawler drones at the inner end"
+  },
+  {
+   "id": "ring_s",
+   "name": "Ring, south",
+   "type": "room",
+   "box": [
+    -592,
+    448,
+    592,
+    592
+   ],
+   "y0": 0,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "wall",
+     "side": "s",
+     "span": 0.9,
+     "n": 2,
+     "radius": 5,
+     "y": 120
+    }
+   ],
+   "purpose": "the ring's south side",
+   "state": "alarm lights dead",
+   "play": "two ways round; O1 starts here; E6 comes here"
+  },
+  {
+   "id": "ring_w",
+   "name": "Ring, west",
+   "type": "room",
+   "box": [
+    -592,
+    -448,
+    -448,
+    448
+   ],
+   "y0": 0,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "wall",
+     "side": "w",
+     "span": 0.9,
+     "n": 2,
+     "radius": 5,
+     "y": 120
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "e",
+     "at": 0.143,
+     "y": 112,
+     "length": 40
+    }
+   ],
+   "purpose": "the west side of the ring",
+   "state": "robots on guard",
+   "play": "E2; the west breaker and the armoury open off it"
+  },
+  {
+   "id": "ring_e",
+   "name": "Ring, east",
+   "type": "room",
+   "box": [
+    448,
+    -448,
+    592,
+    448
+   ],
+   "y0": 0,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "wall",
+     "side": "e",
+     "span": 0.9,
+     "n": 2,
+     "radius": 5,
+     "y": 120
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "w",
+     "at": 0.857,
+     "y": 112,
+     "length": 40
+    }
+   ],
+   "purpose": "the east side of the ring",
+   "state": "the barracks door stands open",
+   "play": "E4 wakes; the east breaker; the core's east door"
+  },
+  {
+   "id": "ring_nw",
+   "name": "Ring, north-west",
+   "type": "room",
+   "box": [
+    -592,
+    -592,
+    -160,
+    -448
+   ],
+   "y0": 0,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "the ring's north-west run",
+   "state": "empty",
+   "play": "E5a comes from here"
+  },
+  {
+   "id": "ring_ne",
+   "name": "Ring, north-east",
+   "type": "room",
+   "box": [
+    160,
+    -592,
+    592,
+    -448
+   ],
+   "y0": 0,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "the ring's north-east run",
+   "state": "empty",
+   "play": "E3 comes round this corner"
+  },
+  {
+   "id": "lobby",
+   "name": "Lift lobby",
+   "type": "room",
+   "box": [
+    -160,
+    -752,
+    160,
+    -448
+   ],
+   "y0": 0,
+   "height": 192,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 1.3,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "console",
+     "place": "wall",
+     "side": "w",
+     "at": 0.5,
+     "width": 96,
+     "depth": 28,
+     "height": 40
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "n",
+     "at": 0.5,
+     "y": 160
+    }
+   ],
+   "purpose": "the lobby over the stair to the lower works",
+   "state": "the stair gate is locked down",
+   "play": "CP1 after A1; the way down"
+  },
+  {
+   "id": "breaker_w",
+   "name": "West breaker room",
+   "type": "room",
+   "box": [
+    -848,
+    -448,
+    -592,
+    -192
+   ],
+   "y0": 0,
+   "height": 192,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 1.3,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "console",
+     "place": "wall",
+     "side": "w",
+     "at": 0.667,
+     "width": 96,
+     "length": 96,
+     "depth": 28,
+     "height": 40
+    },
+    {
+     "shape": "kit",
+     "type": "tank",
+     "place": "corner",
+     "corner": "nw",
+     "radius": 28,
+     "height": 112
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "w",
+     "at": 0.667,
+     "y": 150,
+     "length": 40
+    }
+   ],
+   "purpose": "a breaker for the core's power",
+   "state": "tripped",
+   "play": "a button on the west wall: O1, E5a"
+  },
+  {
+   "id": "breaker_e",
+   "name": "East breaker room",
+   "type": "room",
+   "box": [
+    592,
+    192,
+    848,
+    448
+   ],
+   "y0": 0,
+   "height": 192,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 1.3,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "console",
+     "place": "wall",
+     "side": "e",
+     "at": 0.4,
+     "width": 96,
+     "length": 96,
+     "depth": 28,
+     "height": 40
+    },
+    {
+     "shape": "kit",
+     "type": "tank",
+     "place": "corner",
+     "corner": "se",
+     "radius": 28,
+     "height": 112
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "e",
+     "at": 0.4,
+     "y": 150,
+     "length": 40
+    }
+   ],
+   "purpose": "the second breaker",
+   "state": "tripped",
+   "play": "a button on the east wall: O1, E5b"
+  },
+  {
+   "id": "armoury",
+   "name": "Armoury",
+   "type": "room",
+   "box": [
+    -912,
+    192,
+    -592,
+    448
+   ],
+   "y0": 0,
+   "height": 192,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "crates",
+     "place": "corner",
+     "corner": "sw",
+     "n": 3,
+     "size": 48
+    },
+    {
+     "shape": "kit",
+     "type": "crates",
+     "place": "corner",
+     "corner": "nw",
+     "n": 2,
+     "size": 48
+    }
+   ],
+   "purpose": "the guards' armoury",
+   "state": "racks half emptied",
+   "play": "cache C1"
+  },
+  {
+   "id": "barracks",
+   "name": "Barracks",
+   "type": "room",
+   "box": [
+    592,
+    -448,
+    912,
+    -128
+   ],
+   "y0": 0,
+   "height": 192,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 0.5,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        640,
+        -432,
+        864,
+        -384
+       ],
+       "y0": 0,
+       "height": 40,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        640,
+        -192,
+        864,
+        -144
+       ],
+       "y0": 0,
+       "height": 40,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        800,
+        -320,
+        864,
+        -256
+       ],
+       "y0": 0,
+       "height": 72,
+       "mat": "metal_wall"
+      }
+     ]
+    }
+   ],
+   "purpose": "the guards' bunks",
+   "state": "three robots stand in the dark",
+   "play": "E4: they come when the team passes"
+  },
+  {
+   "id": "porch",
+   "name": "Core porch",
+   "type": "room",
+   "box": [
+    -160,
+    320,
+    160,
+    448
+   ],
+   "y0": 0,
+   "height": 160,
+   "covering": "indoors: a flat ceiling",
+   "mood": "alarm",
+   "brightness": 0.8,
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "the double door into the core hall",
+   "state": "the outer door is held shut until the power is back",
+   "play": "the arena locks its inner door"
+  },
+  {
+   "id": "core",
+   "name": "Core hall",
+   "type": "room",
+   "box": [
+    -448,
+    -448,
+    448,
+    320
+   ],
+   "y0": 0,
+   "height": 384,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 0.95,
+   "mat": {
+    "wall": "concrete",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        -128,
+        -192,
+        128,
+        64
+       ],
+       "y0": 0,
+       "height": 384,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        -144,
+        -208,
+        144,
+        80
+       ],
+       "y0": 0,
+       "height": 8,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        -320,
+        -80,
+        -288,
+        112
+       ],
+       "y0": 0,
+       "height": 64,
+       "mat": "concrete"
+      },
+      {
+       "box": [
+        288,
+        -80,
+        320,
+        112
+       ],
+       "y0": 0,
+       "height": 64,
+       "mat": "concrete"
+      },
+      {
+       "box": [
+        -96,
+        176,
+        96,
+        208
+       ],
+       "y0": 0,
+       "height": 64,
+       "mat": "concrete"
+      },
+      {
+       "box": [
+        -368,
+        192,
+        -304,
+        256
+       ],
+       "y0": 0,
+       "height": 64,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        -368,
+        192,
+        -304,
+        256
+       ],
+       "y0": 64,
+       "height": 64,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        304,
+        192,
+        368,
+        256
+       ],
+       "y0": 0,
+       "height": 64,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        -368,
+        -288,
+        -304,
+        -224
+       ],
+       "y0": 0,
+       "height": 64,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        304,
+        -288,
+        368,
+        -224
+       ],
+       "y0": 0,
+       "height": 64,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        304,
+        -288,
+        368,
+        -224
+       ],
+       "y0": 64,
+       "height": 64,
+       "mat": "crate"
+      }
+     ]
+    },
+    {
+     "shape": "kit",
+     "type": "catwalk",
+     "place": "wall",
+     "side": "n",
+     "at": 0.5,
+     "span": 0.85,
+     "y": 192,
+     "width": 96,
+     "stair": "start",
+     "spacing": 128,
+     "mat": {
+      "tread": "grating",
+      "rail": "stair_side"
+     }
+    },
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "wall",
+     "side": "s",
+     "span": 0.8,
+     "n": 2,
+     "radius": 6,
+     "y": 300
+    }
+   ],
+   "purpose": "the station's core: the relay's power plant",
+   "state": "the shaft hums red; robots gather when the power comes on",
+   "play": "A1, three waves; its exits open north (the stair) and east (back to the ring)"
+  },
+  {
+   "id": "stair_down",
+   "name": "Stair down",
+   "type": "stair",
+   "box": [
+    -72,
+    -1200,
+    72,
+    -752
+   ],
+   "y0": -256,
+   "height": 416,
+   "climb": {
+    "from": "n",
+    "to": "s",
+    "rise": 256
+   },
+   "covering": "indoors",
+   "mood": "warm",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling",
+    "tread": "grating"
+   },
+   "purpose": "down to the lower works",
+   "state": "empty",
+   "play": "the way on after A1"
+  },
+  {
+   "id": "landing",
+   "name": "Works landing",
+   "type": "room",
+   "box": [
+    -432,
+    -1392,
+    432,
+    -1200
+   ],
+   "y0": -256,
+   "height": 160,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.8,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "crates",
+     "place": "corner",
+     "corner": "nw",
+     "n": 2,
+     "size": 48
+    },
+    {
+     "shape": "kit",
+     "type": "tank",
+     "place": "corner",
+     "corner": "ne",
+     "radius": 32,
+     "height": 112
+    }
+   ],
+   "purpose": "the foot of the stair",
+   "state": "two changed miners",
+   "play": "E7; O2 ends here; a cache after A1; two tunnels south"
+  },
+  {
+   "id": "tunnel_a1",
+   "name": "Service tunnel A, north",
+   "type": "room",
+   "box": [
+    -432,
+    -1200,
+    -288,
+    -320
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "wall",
+     "side": "w",
+     "span": 0.95,
+     "n": 2,
+     "radius": 5,
+     "y": 112
+    }
+   ],
+   "purpose": "a service tunnel",
+   "state": "dim amber",
+   "play": "from the landing south"
+  },
+  {
+   "id": "j_a1",
+   "name": "Junction A1",
+   "type": "room",
+   "box": [
+    -560,
+    -320,
+    -288,
+    -176
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "w",
+     "at": 0.5,
+     "y": 112
+    }
+   ],
+   "purpose": "where cross-passage 1 meets the tunnel",
+   "state": "a lamp",
+   "play": "the jog"
+  },
+  {
+   "id": "tunnel_a2",
+   "name": "Service tunnel A, middle",
+   "type": "room",
+   "box": [
+    -560,
+    -176,
+    -416,
+    208
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "wall",
+     "side": "w",
+     "span": 0.95,
+     "n": 2,
+     "radius": 5,
+     "y": 112
+    }
+   ],
+   "purpose": "a service tunnel",
+   "state": "dim amber",
+   "play": "E8's crawlers come up it"
+  },
+  {
+   "id": "j_a2",
+   "name": "Junction A2",
+   "type": "room",
+   "box": [
+    -560,
+    208,
+    -288,
+    352
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "w",
+     "at": 0.5,
+     "y": 112
+    }
+   ],
+   "purpose": "where cross-passage 2 meets the tunnel",
+   "state": "a lamp",
+   "play": "the jog"
+  },
+  {
+   "id": "tunnel_a3",
+   "name": "Service tunnel A, south",
+   "type": "room",
+   "box": [
+    -432,
+    352,
+    -288,
+    592
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "purpose": "a service tunnel",
+   "state": "dim amber",
+   "play": "to the south passage"
+  },
+  {
+   "id": "tunnel_b1",
+   "name": "Service tunnel B, north",
+   "type": "room",
+   "box": [
+    288,
+    -1200,
+    432,
+    -320
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "wall",
+     "side": "e",
+     "span": 0.95,
+     "n": 2,
+     "radius": 5,
+     "y": 112
+    }
+   ],
+   "purpose": "a service tunnel",
+   "state": "dim amber",
+   "play": "from the landing south"
+  },
+  {
+   "id": "j_b1",
+   "name": "Junction B1",
+   "type": "room",
+   "box": [
+    288,
+    -320,
+    560,
+    -176
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "e",
+     "at": 0.5,
+     "y": 112
+    }
+   ],
+   "purpose": "where cross-passage 1 meets the tunnel",
+   "state": "a lamp",
+   "play": "the jog"
+  },
+  {
+   "id": "tunnel_b2",
+   "name": "Service tunnel B, middle",
+   "type": "room",
+   "box": [
+    416,
+    -176,
+    560,
+    208
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "pipes",
+     "place": "wall",
+     "side": "e",
+     "span": 0.95,
+     "n": 2,
+     "radius": 5,
+     "y": 112
+    }
+   ],
+   "purpose": "a service tunnel",
+   "state": "dim amber",
+   "play": "the sump opens east"
+  },
+  {
+   "id": "j_b2",
+   "name": "Junction B2",
+   "type": "room",
+   "box": [
+    288,
+    208,
+    560,
+    352
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "e",
+     "at": 0.5,
+     "y": 112
+    }
+   ],
+   "purpose": "where cross-passage 2 meets the tunnel",
+   "state": "a lamp",
+   "play": "the jog"
+  },
+  {
+   "id": "tunnel_b3",
+   "name": "Service tunnel B, south",
+   "type": "room",
+   "box": [
+    288,
+    352,
+    432,
+    592
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "purpose": "a service tunnel",
+   "state": "dim amber",
+   "play": "to the south passage"
+  },
+  {
+   "id": "cross_1",
+   "name": "Cross-passage 1",
+   "type": "room",
+   "box": [
+    -288,
+    -320,
+    288,
+    -176
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        -48,
+        -304,
+        48,
+        -256
+       ],
+       "y0": -256,
+       "height": 48,
+       "mat": "crate"
+      }
+     ]
+    }
+   ],
+   "purpose": "joins the tunnels",
+   "state": "two robots",
+   "play": "E10"
+  },
+  {
+   "id": "cross_2",
+   "name": "Cross-passage 2",
+   "type": "room",
+   "box": [
+    -288,
+    208,
+    288,
+    352
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.6,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "purpose": "joins the tunnels again",
+   "state": "mutants lie in the dark",
+   "play": "E9"
+  },
+  {
+   "id": "south_pass",
+   "name": "South passage",
+   "type": "room",
+   "box": [
+    -432,
+    592,
+    432,
+    736
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "s",
+     "at": 0.5,
+     "y": 112
+    }
+   ],
+   "purpose": "the tunnels meet before the pump room",
+   "state": "lit",
+   "play": "cp_works"
+  },
+  {
+   "id": "pump",
+   "name": "Pump room",
+   "type": "room",
+   "box": [
+    -256,
+    736,
+    256,
+    1120
+   ],
+   "y0": -256,
+   "height": 192,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 1.1,
+   "mat": {
+    "wall": "concrete",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "tank",
+     "place": "corner",
+     "corner": "sw",
+     "radius": 40,
+     "height": 144
+    },
+    {
+     "shape": "kit",
+     "type": "tank",
+     "place": "corner",
+     "corner": "nw",
+     "radius": 40,
+     "height": 144
+    },
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        -48,
+        864,
+        48,
+        992
+       ],
+       "y0": -256,
+       "height": 96,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        96,
+        1040,
+        208,
+        1088
+       ],
+       "y0": -256,
+       "height": 48,
+       "mat": "crate"
+      }
+     ]
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "e",
+     "at": 0.55,
+     "y": 160
+    }
+   ],
+   "purpose": "the pumps that keep the works dry",
+   "state": "the gate east is shut",
+   "play": "the button opens the gate east and brings E11"
+  },
+  {
+   "id": "store",
+   "name": "Hidden store",
+   "type": "room",
+   "box": [
+    -512,
+    800,
+    -256,
+    1056
+   ],
+   "y0": -256,
+   "height": 128,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.4,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "crates",
+     "place": "corner",
+     "corner": "sw",
+     "n": 3,
+     "size": 48
+    }
+   ],
+   "purpose": "a miner's stash",
+   "state": "behind a false panel",
+   "play": "the secret: a cache"
+  },
+  {
+   "id": "sump",
+   "name": "Sump",
+   "type": "room",
+   "box": [
+    560,
+    -96,
+    880,
+    208
+   ],
+   "y0": -256,
+   "height": 160,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.35,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "shapes": [
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        688,
+        -80,
+        864,
+        32
+       ],
+       "y0": -256,
+       "height": 16,
+       "mat": "tank"
+      }
+     ]
+    }
+   ],
+   "purpose": "the flooded sump",
+   "state": "four mutants in the dark",
+   "play": "E12; cache C2 at the back"
+  },
+  {
+   "id": "service_w",
+   "name": "Service run",
+   "type": "room",
+   "box": [
+    256,
+    880,
+    672,
+    1024
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "out of the pump room",
+   "state": "pipes along it",
+   "play": "the way east"
+  },
+  {
+   "id": "valve",
+   "name": "Valve room",
+   "type": "room",
+   "box": [
+    672,
+    816,
+    928,
+    1088
+   ],
+   "y0": -256,
+   "height": 192,
+   "covering": "indoors: a flat ceiling",
+   "mood": "warm",
+   "brightness": 0.7,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "tank",
+     "place": "wall",
+     "side": "n",
+     "at": 0.7,
+     "radius": 40,
+     "height": 144
+    },
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        832,
+        1016,
+        896,
+        1080
+       ],
+       "y0": -256,
+       "height": 96,
+       "mat": "machine"
+      }
+     ]
+    }
+   ],
+   "purpose": "the valves between the works and the lab",
+   "state": "robots come from here",
+   "play": "E11's robots"
+  },
+  {
+   "id": "service_e",
+   "name": "Lab run",
+   "type": "room",
+   "box": [
+    928,
+    880,
+    1104,
+    1024
+   ],
+   "y0": -256,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "cold",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "e",
+     "at": 0.5,
+     "y": 112
+    }
+   ],
+   "purpose": "into the lab",
+   "state": "cold light ahead",
+   "play": "the way on"
+  },
+  {
+   "id": "lab",
+   "name": "Laboratory",
+   "type": "room",
+   "box": [
+    1104,
+    528,
+    1744,
+    1040
+   ],
+   "y0": -256,
+   "height": 336,
+   "covering": "indoors: a flat ceiling",
+   "mood": "cold",
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        1112,
+        536,
+        1488,
+        632
+       ],
+       "y0": -80,
+       "height": 16,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1112,
+        616,
+        1488,
+        632
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1200,
+        616,
+        1216,
+        632
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        1344,
+        616,
+        1360,
+        632
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        1472,
+        616,
+        1488,
+        632
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        1664,
+        536,
+        1680,
+        632
+       ],
+       "y0": -256,
+       "height": 16,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1664,
+        536,
+        1680,
+        544
+       ],
+       "y0": -240,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1664,
+        624,
+        1680,
+        632
+       ],
+       "y0": -240,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1648,
+        536,
+        1664,
+        632
+       ],
+       "y0": -256,
+       "height": 32,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1648,
+        536,
+        1664,
+        544
+       ],
+       "y0": -224,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1648,
+        624,
+        1664,
+        632
+       ],
+       "y0": -224,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1632,
+        536,
+        1648,
+        632
+       ],
+       "y0": -256,
+       "height": 48,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1632,
+        536,
+        1648,
+        544
+       ],
+       "y0": -208,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1632,
+        624,
+        1648,
+        632
+       ],
+       "y0": -208,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1616,
+        536,
+        1632,
+        632
+       ],
+       "y0": -256,
+       "height": 64,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1616,
+        536,
+        1632,
+        544
+       ],
+       "y0": -192,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1616,
+        624,
+        1632,
+        632
+       ],
+       "y0": -192,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1600,
+        536,
+        1616,
+        632
+       ],
+       "y0": -256,
+       "height": 80,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1600,
+        536,
+        1616,
+        544
+       ],
+       "y0": -176,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1600,
+        624,
+        1616,
+        632
+       ],
+       "y0": -176,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1584,
+        536,
+        1600,
+        632
+       ],
+       "y0": -256,
+       "height": 96,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1584,
+        536,
+        1600,
+        544
+       ],
+       "y0": -160,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1584,
+        624,
+        1600,
+        632
+       ],
+       "y0": -160,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1568,
+        536,
+        1584,
+        632
+       ],
+       "y0": -256,
+       "height": 112,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1568,
+        536,
+        1584,
+        544
+       ],
+       "y0": -144,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1568,
+        624,
+        1584,
+        632
+       ],
+       "y0": -144,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1552,
+        536,
+        1568,
+        632
+       ],
+       "y0": -256,
+       "height": 128,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1552,
+        536,
+        1568,
+        544
+       ],
+       "y0": -128,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1552,
+        624,
+        1568,
+        632
+       ],
+       "y0": -128,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1536,
+        536,
+        1552,
+        632
+       ],
+       "y0": -256,
+       "height": 144,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1536,
+        536,
+        1552,
+        544
+       ],
+       "y0": -112,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1536,
+        624,
+        1552,
+        632
+       ],
+       "y0": -112,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1520,
+        536,
+        1536,
+        632
+       ],
+       "y0": -256,
+       "height": 160,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1520,
+        536,
+        1536,
+        544
+       ],
+       "y0": -96,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1520,
+        624,
+        1536,
+        632
+       ],
+       "y0": -96,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1504,
+        536,
+        1520,
+        632
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1504,
+        536,
+        1520,
+        544
+       ],
+       "y0": -80,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1504,
+        624,
+        1520,
+        632
+       ],
+       "y0": -80,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1488,
+        536,
+        1504,
+        632
+       ],
+       "y0": -256,
+       "height": 192,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1488,
+        536,
+        1504,
+        544
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1488,
+        624,
+        1504,
+        632
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      }
+     ]
+    },
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        1232,
+        752,
+        1488,
+        800
+       ],
+       "y0": -256,
+       "height": 40,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        1360,
+        880,
+        1616,
+        928
+       ],
+       "y0": -256,
+       "height": 40,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        1232,
+        960,
+        1264,
+        1024
+       ],
+       "y0": -256,
+       "height": 88,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        1520,
+        672,
+        1552,
+        784
+       ],
+       "y0": -256,
+       "height": 88,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        1616,
+        960,
+        1696,
+        1024
+       ],
+       "y0": -256,
+       "height": 72,
+       "mat": "crate"
+      }
+     ]
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "e",
+     "at": 0.25,
+     "y": 256
+    }
+   ],
+   "purpose": "the research lab",
+   "state": "benches overturned, the cistern door open",
+   "play": "E13, E14; CP2 before the cistern; a catwalk above"
+  },
+  {
+   "id": "cistern",
+   "name": "Cistern",
+   "type": "room",
+   "box": [
+    1744,
+    144,
+    2512,
+    784
+   ],
+   "y0": -256,
+   "height": 320,
+   "covering": "indoors: a flat ceiling",
+   "mood": "cold",
+   "brightness": 0.85,
+   "mat": {
+    "wall": "concrete",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        1904,
+        240,
+        2032,
+        368
+       ],
+       "y0": -256,
+       "height": 320,
+       "mat": "concrete"
+      },
+      {
+       "box": [
+        2224,
+        240,
+        2352,
+        368
+       ],
+       "y0": -256,
+       "height": 320,
+       "mat": "concrete"
+      },
+      {
+       "box": [
+        1904,
+        560,
+        2032,
+        688
+       ],
+       "y0": -256,
+       "height": 320,
+       "mat": "concrete"
+      },
+      {
+       "box": [
+        2224,
+        560,
+        2352,
+        688
+       ],
+       "y0": -256,
+       "height": 320,
+       "mat": "concrete"
+      },
+      {
+       "box": [
+        2096,
+        656,
+        2160,
+        720
+       ],
+       "y0": -256,
+       "height": 64,
+       "mat": "tank"
+      }
+     ]
+    }
+   ],
+   "purpose": "the water cistern",
+   "state": "the spider mech nests here",
+   "play": "B1; its death opens the stair up"
+  },
+  {
+   "id": "stair_foot",
+   "name": "Stair foot",
+   "type": "room",
+   "box": [
+    1664,
+    384,
+    1744,
+    528
+   ],
+   "y0": -240,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "cold",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "the foot of the stair up",
+   "state": "the cistern's gate",
+   "play": "a step before the treads"
+  },
+  {
+   "id": "stair_up",
+   "name": "Stair up",
+   "type": "stair",
+   "box": [
+    1360,
+    384,
+    1664,
+    528
+   ],
+   "y0": -256,
+   "height": 336,
+   "climb": {
+    "from": "e",
+    "to": "w",
+    "rise": 192
+   },
+   "covering": "indoors",
+   "mood": "cold",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling",
+    "tread": "grating"
+   },
+   "purpose": "up to the gantries",
+   "state": "windows over the lab",
+   "play": "the way on after B1"
+  },
+  {
+   "id": "stair_top",
+   "name": "Stair head",
+   "type": "room",
+   "box": [
+    1104,
+    384,
+    1360,
+    528
+   ],
+   "y0": -64,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "the head of the stair",
+   "state": "a door onto the lab's catwalk",
+   "play": "CP3 after B1; E15"
+  },
+  {
+   "id": "gantry_s",
+   "name": "South gantry",
+   "type": "room",
+   "box": [
+    1104,
+    112,
+    1248,
+    384
+   ],
+   "y0": -64,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "the gantry north",
+   "state": "grating",
+   "play": "E16's trigger"
+  },
+  {
+   "id": "relay",
+   "name": "Relay room",
+   "type": "room",
+   "box": [
+    1104,
+    -256,
+    1424,
+    112
+   ],
+   "y0": -64,
+   "height": 224,
+   "covering": "indoors: a flat ceiling",
+   "mood": "cold",
+   "brightness": 0.9,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "console",
+     "place": "wall",
+     "side": "e",
+     "at": 0.5,
+     "width": 128,
+     "depth": 28,
+     "height": 40
+    },
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        1232,
+        -32,
+        1296,
+        32
+       ],
+       "y0": -64,
+       "height": 128,
+       "mat": "machine"
+      }
+     ]
+    }
+   ],
+   "purpose": "the station's relay",
+   "state": "the dish's console dark; the pit below its window",
+   "play": "E16; the pit seen first"
+  },
+  {
+   "id": "gantry_n",
+   "name": "North gantry",
+   "type": "room",
+   "box": [
+    960,
+    -912,
+    1104,
+    -96
+   ],
+   "y0": -64,
+   "height": 144,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "mat": {
+    "wall": "hazard_wall",
+    "floor": "concrete_floor",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "the gantry to the control room",
+   "state": "the pit's wall on its east side",
+   "play": "the way on"
+  },
+  {
+   "id": "control",
+   "name": "Control room",
+   "type": "room",
+   "box": [
+    592,
+    -1296,
+    1104,
+    -912
+   ],
+   "y0": -64,
+   "height": 256,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 1.2,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "shapes": [
+    {
+     "shape": "kit",
+     "type": "console",
+     "place": "wall",
+     "side": "w",
+     "at": 0.6,
+     "width": 160,
+     "depth": 28,
+     "height": 40
+    },
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        752,
+        -1168,
+        816,
+        -1104
+       ],
+       "y0": -64,
+       "height": 72,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        880,
+        -1056,
+        944,
+        -992
+       ],
+       "y0": -64,
+       "height": 72,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        968,
+        -1240,
+        1016,
+        -1192
+       ],
+       "y0": -64,
+       "height": 48,
+       "mat": "crate"
+      },
+      {
+       "box": [
+        968,
+        -1240,
+        1016,
+        -1192
+       ],
+       "y0": -16,
+       "height": 48,
+       "mat": "crate"
+      }
+     ]
+    },
+    {
+     "shape": "kit",
+     "type": "lamp",
+     "place": "wall",
+     "side": "e",
+     "at": 0.5,
+     "y": 224
+    }
+   ],
+   "purpose": "the pit's control room",
+   "state": "the gate console waits",
+   "play": "H1, the hold; CP4 after it"
+  },
+  {
+   "id": "ctrl_n",
+   "name": "Control store",
+   "type": "room",
+   "box": [
+    720,
+    -1488,
+    976,
+    -1296
+   ],
+   "y0": -64,
+   "height": 160,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 0.3,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "a store off the control room",
+   "state": "dark",
+   "play": "H1's robots come from here"
+  },
+  {
+   "id": "ctrl_w",
+   "name": "Cable duct",
+   "type": "room",
+   "box": [
+    448,
+    -1232,
+    592,
+    -976
+   ],
+   "y0": -64,
+   "height": 160,
+   "covering": "indoors: a flat ceiling",
+   "mood": "sodium",
+   "brightness": 0.3,
+   "mat": {
+    "wall": "metal_wall",
+    "floor": "floor_plate",
+    "ceiling": "metal_ceiling"
+   },
+   "purpose": "a cable duct",
+   "state": "dark",
+   "play": "H1's crawlers come from here"
+  },
+  {
+   "id": "pit",
+   "name": "Excavation pit",
+   "type": "room",
+   "box": [
+    1104,
+    -1792,
+    2384,
+    -256
+   ],
+   "y0": -256,
+   "height": 544,
+   "sky": true,
+   "mat": {
+    "wall": "mars_rock",
+    "floor": "mars_dust"
+   },
+   "shapes": [
+    {
+     "shape": "blocks",
+     "boxes": [
+      {
+       "box": [
+        1104,
+        -1792,
+        1232,
+        -256
+       ],
+       "y0": -80,
+       "height": 16,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2256,
+        -1792,
+        2384,
+        -256
+       ],
+       "y0": -80,
+       "height": 16,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1232,
+        -1792,
+        1248,
+        -512
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1232,
+        -384,
+        1248,
+        -256
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2240,
+        -1792,
+        2256,
+        -1664
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2240,
+        -1536,
+        2256,
+        -256
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1512,
+        -512,
+        1536,
+        -384
+       ],
+       "y0": -256,
+       "height": 16,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1512,
+        -512,
+        1536,
+        -504
+       ],
+       "y0": -240,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1512,
+        -392,
+        1536,
+        -384
+       ],
+       "y0": -240,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1488,
+        -512,
+        1512,
+        -384
+       ],
+       "y0": -256,
+       "height": 32,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1488,
+        -512,
+        1512,
+        -504
+       ],
+       "y0": -224,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1488,
+        -392,
+        1512,
+        -384
+       ],
+       "y0": -224,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1464,
+        -512,
+        1488,
+        -384
+       ],
+       "y0": -256,
+       "height": 48,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1464,
+        -512,
+        1488,
+        -504
+       ],
+       "y0": -208,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1464,
+        -392,
+        1488,
+        -384
+       ],
+       "y0": -208,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1440,
+        -512,
+        1464,
+        -384
+       ],
+       "y0": -256,
+       "height": 64,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1440,
+        -512,
+        1464,
+        -504
+       ],
+       "y0": -192,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1440,
+        -392,
+        1464,
+        -384
+       ],
+       "y0": -192,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1416,
+        -512,
+        1440,
+        -384
+       ],
+       "y0": -256,
+       "height": 80,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1416,
+        -512,
+        1440,
+        -504
+       ],
+       "y0": -176,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1416,
+        -392,
+        1440,
+        -384
+       ],
+       "y0": -176,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1392,
+        -512,
+        1416,
+        -384
+       ],
+       "y0": -256,
+       "height": 96,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1392,
+        -512,
+        1416,
+        -504
+       ],
+       "y0": -160,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1392,
+        -392,
+        1416,
+        -384
+       ],
+       "y0": -160,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1368,
+        -512,
+        1392,
+        -384
+       ],
+       "y0": -256,
+       "height": 112,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1368,
+        -512,
+        1392,
+        -504
+       ],
+       "y0": -144,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1368,
+        -392,
+        1392,
+        -384
+       ],
+       "y0": -144,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1344,
+        -512,
+        1368,
+        -384
+       ],
+       "y0": -256,
+       "height": 128,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1344,
+        -512,
+        1368,
+        -504
+       ],
+       "y0": -128,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1344,
+        -392,
+        1368,
+        -384
+       ],
+       "y0": -128,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1320,
+        -512,
+        1344,
+        -384
+       ],
+       "y0": -256,
+       "height": 144,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1320,
+        -512,
+        1344,
+        -504
+       ],
+       "y0": -112,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1320,
+        -392,
+        1344,
+        -384
+       ],
+       "y0": -112,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1296,
+        -512,
+        1320,
+        -384
+       ],
+       "y0": -256,
+       "height": 160,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1296,
+        -512,
+        1320,
+        -504
+       ],
+       "y0": -96,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1296,
+        -392,
+        1320,
+        -384
+       ],
+       "y0": -96,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1272,
+        -512,
+        1296,
+        -384
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1272,
+        -512,
+        1296,
+        -504
+       ],
+       "y0": -80,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1272,
+        -392,
+        1296,
+        -384
+       ],
+       "y0": -80,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1248,
+        -512,
+        1272,
+        -384
+       ],
+       "y0": -256,
+       "height": 192,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1248,
+        -512,
+        1272,
+        -504
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1248,
+        -392,
+        1272,
+        -384
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1952,
+        -1664,
+        1976,
+        -1536
+       ],
+       "y0": -256,
+       "height": 16,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1952,
+        -1664,
+        1976,
+        -1656
+       ],
+       "y0": -240,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1952,
+        -1544,
+        1976,
+        -1536
+       ],
+       "y0": -240,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1976,
+        -1664,
+        2000,
+        -1536
+       ],
+       "y0": -256,
+       "height": 32,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        1976,
+        -1664,
+        2000,
+        -1656
+       ],
+       "y0": -224,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1976,
+        -1544,
+        2000,
+        -1536
+       ],
+       "y0": -224,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2000,
+        -1664,
+        2024,
+        -1536
+       ],
+       "y0": -256,
+       "height": 48,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2000,
+        -1664,
+        2024,
+        -1656
+       ],
+       "y0": -208,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2000,
+        -1544,
+        2024,
+        -1536
+       ],
+       "y0": -208,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2024,
+        -1664,
+        2048,
+        -1536
+       ],
+       "y0": -256,
+       "height": 64,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2024,
+        -1664,
+        2048,
+        -1656
+       ],
+       "y0": -192,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2024,
+        -1544,
+        2048,
+        -1536
+       ],
+       "y0": -192,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2048,
+        -1664,
+        2072,
+        -1536
+       ],
+       "y0": -256,
+       "height": 80,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2048,
+        -1664,
+        2072,
+        -1656
+       ],
+       "y0": -176,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2048,
+        -1544,
+        2072,
+        -1536
+       ],
+       "y0": -176,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2072,
+        -1664,
+        2096,
+        -1536
+       ],
+       "y0": -256,
+       "height": 96,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2072,
+        -1664,
+        2096,
+        -1656
+       ],
+       "y0": -160,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2072,
+        -1544,
+        2096,
+        -1536
+       ],
+       "y0": -160,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2096,
+        -1664,
+        2120,
+        -1536
+       ],
+       "y0": -256,
+       "height": 112,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2096,
+        -1664,
+        2120,
+        -1656
+       ],
+       "y0": -144,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2096,
+        -1544,
+        2120,
+        -1536
+       ],
+       "y0": -144,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2120,
+        -1664,
+        2144,
+        -1536
+       ],
+       "y0": -256,
+       "height": 128,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2120,
+        -1664,
+        2144,
+        -1656
+       ],
+       "y0": -128,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2120,
+        -1544,
+        2144,
+        -1536
+       ],
+       "y0": -128,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2144,
+        -1664,
+        2168,
+        -1536
+       ],
+       "y0": -256,
+       "height": 144,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2144,
+        -1664,
+        2168,
+        -1656
+       ],
+       "y0": -112,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2144,
+        -1544,
+        2168,
+        -1536
+       ],
+       "y0": -112,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2168,
+        -1664,
+        2192,
+        -1536
+       ],
+       "y0": -256,
+       "height": 160,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2168,
+        -1664,
+        2192,
+        -1656
+       ],
+       "y0": -96,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2168,
+        -1544,
+        2192,
+        -1536
+       ],
+       "y0": -96,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2192,
+        -1664,
+        2216,
+        -1536
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2192,
+        -1664,
+        2216,
+        -1656
+       ],
+       "y0": -80,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2192,
+        -1544,
+        2216,
+        -1536
+       ],
+       "y0": -80,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2216,
+        -1664,
+        2240,
+        -1536
+       ],
+       "y0": -256,
+       "height": 192,
+       "mat": "grating",
+       "walkable": true
+      },
+      {
+       "box": [
+        2216,
+        -1664,
+        2240,
+        -1656
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        2216,
+        -1544,
+        2240,
+        -1536
+       ],
+       "y0": -64,
+       "height": 40,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1216,
+        -1680,
+        1232,
+        -1648
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        2256,
+        -1680,
+        2272,
+        -1648
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        1216,
+        -1168,
+        1232,
+        -1136
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        2256,
+        -1168,
+        2272,
+        -1136
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        1216,
+        -656,
+        1232,
+        -624
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        2256,
+        -656,
+        2272,
+        -624
+       ],
+       "y0": -256,
+       "height": 176,
+       "mat": "metal_wall"
+      },
+      {
+       "box": [
+        1440,
+        -1376,
+        1632,
+        -1184
+       ],
+       "y0": -256,
+       "height": 160,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        1856,
+        -1376,
+        2048,
+        -1184
+       ],
+       "y0": -256,
+       "height": 160,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        1440,
+        -864,
+        1632,
+        -672
+       ],
+       "y0": -256,
+       "height": 160,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        1856,
+        -864,
+        2048,
+        -672
+       ],
+       "y0": -256,
+       "height": 160,
+       "mat": "machine"
+      },
+      {
+       "box": [
+        1504,
+        -1712,
+        1984,
+        -1696
+       ],
+       "y0": -256,
+       "height": 2,
+       "mat": "hazard"
+      },
+      {
+       "box": [
+        1104,
+        -912,
+        1120,
+        -264
+       ],
+       "y0": 80,
+       "height": 208,
+       "mat": "mars_rock"
+      },
+      {
+       "box": [
+        1104,
+        -1312,
+        1120,
+        -912
+       ],
+       "y0": 192,
+       "height": 96,
+       "mat": "mars_rock"
+      },
+      {
+       "box": [
+        1120,
+        -272,
+        1440,
+        -256
+       ],
+       "y0": 160,
+       "height": 128,
+       "mat": "mars_rock"
+      },
+      {
+       "box": [
+        1800,
+        -272,
+        1960,
+        -256
+       ],
+       "y0": -16,
+       "height": 304,
+       "mat": "mars_rock"
+      }
+     ]
+    }
+   ],
+   "purpose": "the excavation pit, open to the sky",
+   "state": "the Excavator waits at its north end",
+   "play": "B2; charge lanes between the blocks; the gantries to shoot from; the chest at the centre"
+  },
+  {
+   "id": "pit_s",
+   "name": "Pit drain",
+   "type": "room",
+   "box": [
+    1808,
+    -256,
+    1952,
+    144
+   ],
+   "y0": -256,
+   "height": 240,
+   "covering": "indoors: a flat ceiling",
+   "mood": "cold",
+   "brightness": 0.5,
+   "mat": {
+    "wall": "tunnel_rock",
+    "floor": "mars_dust",
+    "ceiling": "tunnel_roof"
+   },
+   "purpose": "the drain from the pit to the cistern",
+   "state": "shut until the Excavator falls",
+   "play": "the way back"
+  }
+ ],
+ "doors": [
+  {
+   "a": "pad",
+   "b": "airlock",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "airlock",
+   "b": "ring_s",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "ring_s",
+   "b": "ring_w",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "ring_s",
+   "b": "ring_e",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "ring_w",
+   "b": "ring_nw",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "ring_e",
+   "b": "ring_ne",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "ring_nw",
+   "b": "lobby",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "ring_ne",
+   "b": "lobby",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "ring_w",
+   "b": "breaker_w",
+   "width": 112,
+   "height": 128
+  },
+  {
+   "a": "ring_w",
+   "b": "armoury",
+   "width": 112,
+   "height": 128
+  },
+  {
+   "a": "ring_e",
+   "b": "barracks",
+   "width": 112,
+   "height": 128
+  },
+  {
+   "a": "ring_e",
+   "b": "breaker_e",
+   "width": 112,
+   "height": 128
+  },
+  {
+   "a": "ring_s",
+   "b": "porch",
+   "width": 144,
+   "height": 128,
+   "type": "gate",
+   "name": "core_open"
+  },
+  {
+   "a": "porch",
+   "b": "core",
+   "width": 144,
+   "height": 128,
+   "type": "gate",
+   "name": "core_lock",
+   "starts_open": true
+  },
+  {
+   "a": "core",
+   "b": "lobby",
+   "width": 128,
+   "height": 128,
+   "type": "gate",
+   "name": "core_n"
+  },
+  {
+   "a": "core",
+   "b": "ring_e",
+   "width": 112,
+   "height": 128,
+   "type": "gate",
+   "name": "core_e",
+   "at": 0.3
+  },
+  {
+   "a": "lobby",
+   "b": "stair_down",
+   "width": 128,
+   "height": 128,
+   "type": "gate",
+   "name": "works_gate",
+   "y": 0
+  },
+  {
+   "a": "stair_down",
+   "b": "landing",
+   "width": 128,
+   "height": 128,
+   "y": -256
+  },
+  {
+   "a": "landing",
+   "b": "tunnel_a1",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "tunnel_a1",
+   "b": "j_a1",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "j_a1",
+   "b": "tunnel_a2",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "tunnel_a2",
+   "b": "j_a2",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "j_a2",
+   "b": "tunnel_a3",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "tunnel_a3",
+   "b": "south_pass",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "landing",
+   "b": "tunnel_b1",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "tunnel_b1",
+   "b": "j_b1",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "j_b1",
+   "b": "tunnel_b2",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "tunnel_b2",
+   "b": "j_b2",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "j_b2",
+   "b": "tunnel_b3",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "tunnel_b3",
+   "b": "south_pass",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "j_a1",
+   "b": "cross_1",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "cross_1",
+   "b": "j_b1",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "j_a2",
+   "b": "cross_2",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "cross_2",
+   "b": "j_b2",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "south_pass",
+   "b": "pump",
+   "width": 144,
+   "height": 128
+  },
+  {
+   "a": "pump",
+   "b": "store",
+   "width": 64,
+   "height": 96,
+   "type": "secret"
+  },
+  {
+   "a": "tunnel_b2",
+   "b": "sump",
+   "width": 112,
+   "height": 128
+  },
+  {
+   "a": "pump",
+   "b": "service_w",
+   "width": 128,
+   "height": 128,
+   "type": "gate",
+   "name": "pump_out"
+  },
+  {
+   "a": "service_w",
+   "b": "valve",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "valve",
+   "b": "service_e",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "service_e",
+   "b": "lab",
+   "width": 128,
+   "height": 128
+  },
+  {
+   "a": "lab",
+   "b": "cistern",
+   "width": 144,
+   "height": 160,
+   "at": 0.5
+  },
+  {
+   "a": "cistern",
+   "b": "stair_foot",
+   "width": 112,
+   "height": 144,
+   "type": "gate",
+   "name": "cistern_out",
+   "y": -240
+  },
+  {
+   "a": "stair_foot",
+   "b": "stair_up",
+   "width": 112,
+   "height": 144,
+   "y": -240
+  },
+  {
+   "a": "stair_up",
+   "b": "stair_top",
+   "width": 128,
+   "height": 128,
+   "y": -64
+  },
+  {
+   "a": "stair_up",
+   "b": "lab",
+   "width": 128,
+   "height": 64,
+   "type": "window",
+   "y": -128,
+   "at": 0.55
+  },
+  {
+   "a": "stair_top",
+   "b": "lab",
+   "width": 96,
+   "height": 128,
+   "y": -64,
+   "at": 0.45
+  },
+  {
+   "a": "stair_top",
+   "b": "gantry_s",
+   "width": 128,
+   "height": 128,
+   "y": -64
+  },
+  {
+   "a": "gantry_s",
+   "b": "relay",
+   "width": 128,
+   "height": 128,
+   "y": -64
+  },
+  {
+   "a": "relay",
+   "b": "pit",
+   "width": 160,
+   "height": 80,
+   "type": "window",
+   "y": -16,
+   "at": 0.8
+  },
+  {
+   "a": "relay",
+   "b": "gantry_n",
+   "width": 112,
+   "height": 128,
+   "y": -64
+  },
+  {
+   "a": "gantry_n",
+   "b": "pit",
+   "width": 192,
+   "height": 64,
+   "type": "window",
+   "y": -8,
+   "at": 0.55
+  },
+  {
+   "a": "gantry_n",
+   "b": "control",
+   "width": 128,
+   "height": 128,
+   "type": "gate",
+   "name": "ctrl_in",
+   "starts_open": true,
+   "y": -64
+  },
+  {
+   "a": "control",
+   "b": "ctrl_n",
+   "width": 112,
+   "height": 128,
+   "y": -64
+  },
+  {
+   "a": "control",
+   "b": "ctrl_w",
+   "width": 112,
+   "height": 128,
+   "y": -64
+  },
+  {
+   "a": "control",
+   "b": "pit",
+   "width": 128,
+   "height": 224,
+   "type": "gate",
+   "name": "pit_open",
+   "y": -64
+  },
+  {
+   "a": "pit",
+   "b": "pit_s",
+   "width": 128,
+   "height": 224,
+   "type": "gate",
+   "name": "pit_back",
+   "y": -256
+  },
+  {
+   "a": "pit_s",
+   "b": "cistern",
+   "width": 128,
+   "height": 224,
+   "y": -256
+  }
+ ],
+ "path": [
+  "pad",
+  "airlock",
+  "ring_s",
+  "ring_w",
+  "breaker_w",
+  "ring_w",
+  "ring_nw",
+  "lobby",
+  "ring_ne",
+  "ring_e",
+  "breaker_e",
+  "ring_e",
+  "ring_s",
+  "porch",
+  "core",
+  "lobby",
+  "stair_down",
+  "landing",
+  "tunnel_a1",
+  "j_a1",
+  "tunnel_a2",
+  "j_a2",
+  "cross_2",
+  "j_b2",
+  "tunnel_b3",
+  "south_pass",
+  "pump",
+  "service_w",
+  "valve",
+  "service_e",
+  "lab",
+  "cistern",
+  "stair_foot",
+  "stair_up",
+  "stair_top",
+  "gantry_s",
+  "relay",
+  "gantry_n",
+  "control",
+  "pit"
+ ],
+ "loops": [
+  [
+   "ring_s",
+   "ring_w",
+   "ring_nw",
+   "lobby",
+   "ring_ne",
+   "ring_e",
+   "ring_s"
+  ],
+  [
+   "tunnel_a2",
+   "j_a1",
+   "cross_1",
+   "j_b1",
+   "tunnel_b2",
+   "j_b2",
+   "cross_2",
+   "j_a2",
+   "tunnel_a2"
+  ],
+  [
+   "lab",
+   "cistern",
+   "stair_foot",
+   "stair_up",
+   "stair_top",
+   "lab"
+  ]
+ ],
+ "figures": [
+  {
+   "faction": "player",
+   "room": "pad",
+   "x": 0,
+   "z": 1400,
+   "heading": 0,
+   "pose": "standing",
+   "note": "the landing"
+  }
+ ],
+ "goldsrc": {
+  "sky_box": false,
+  "sky": "rally01",
+  "sun": {
+   "color": [
+    255,
+    206,
+    168
+   ],
+   "brightness": 220,
+   "pitch": -58,
+   "yaw": 35
+  },
+  "starts": 4,
+  "bodies": {
+   "monsters/skeleton": [
+    32,
+    72
+   ],
+   "monsters/zombie": [
+    34,
+    88
+   ],
+   "monsters/giantrat": [
+    32,
+    28
+   ],
+   "monsters/bat": [
+    16,
+    16
+   ],
+   "monsters/spider": [
+    80,
+    128
+   ],
+   "monsters/boss_mech": [
+    72,
+    200
+   ]
+  },
+  "materials": {
+   "mars_rock": {
+    "name": "canyon_bryce2",
+    "wad": "specialists.wad",
+    "scale": 2
+   },
+   "mars_dust": {
+    "name": "redground",
+    "wad": "specialists.wad"
+   },
+   "tunnel_rock": {
+    "name": "rocks3",
+    "wad": "specialists.wad"
+   },
+   "tunnel_roof": {
+    "name": "rocks3",
+    "wad": "specialists.wad",
+    "size": 0
+   },
+   "concrete": {
+    "name": "crete36",
+    "wad": "specialists.wad"
+   },
+   "concrete_floor": {
+    "name": "crete33",
+    "wad": "specialists.wad"
+   },
+   "hazard_wall": {
+    "name": "h_concrete4",
+    "wad": "specialists.wad"
+   },
+   "metal_wall": {
+    "name": "bin",
+    "wad": "specialists.wad"
+   },
+   "metal_ceiling": {
+    "name": "metal2",
+    "wad": "specialists.wad"
+   },
+   "stair_side": {
+    "name": "bin",
+    "wad": "specialists.wad",
+    "size": 0
+   },
+   "floor_plate": {
+    "name": "mr_floorplate",
+    "wad": "meridian.wad"
+   },
+   "grating": {
+    "name": "boiler1b",
+    "wad": "specialists.wad",
+    "size": 0
+   },
+   "hazard": {
+    "name": "stripes2",
+    "wad": "h9_meridian.wad",
+    "scale": 0.625,
+    "size": 0
+   },
+   "pipes": {
+    "name": "pipes1a",
+    "wad": "specialists.wad"
+   },
+   "machine": {
+    "name": "comp3c",
+    "wad": "specialists.wad"
+   },
+   "crate": {
+    "name": "crate02",
+    "wad": "h9_meridian.wad"
+   },
+   "tank": {
+    "name": "metal_rusty5ccc",
+    "wad": "specialists.wad"
+   },
+   "pad": {
+    "name": "crete28",
+    "wad": "specialists.wad"
+   },
+   "*gate": {
+    "name": "door005",
+    "wad": "specialists.wad",
+    "scale": 2
+   }
+  },
+  "targets": {
+   "width": [
+    200,
+    260
+   ],
+   "corridor_width": [
+    112,
+    160
+   ],
+   "headroom": [
+    128,
+    176
+   ],
+   "corridor_headroom": [
+    128,
+    176
+   ],
+   "sight": [
+    600,
+    800
+   ],
+   "corridors": [
+    30,
+    100
+   ]
+  },
+  "checkpoints": [
+   {
+    "room": "pad",
+    "x": 0,
+    "z": 1360,
+    "radius": 144,
+    "id": "cp_pad",
+    "toward": "airlock"
+   },
+   {
+    "room": "lobby",
+    "x": 0,
+    "z": -640,
+    "radius": 112,
+    "id": "a1_done",
+    "when": "fired",
+    "toward": "stair_down"
+   },
+   {
+    "room": "south_pass",
+    "x": 0,
+    "z": 664,
+    "radius": 112,
+    "id": "cp_works",
+    "toward": "pump"
+   },
+   {
+    "room": "lab",
+    "x": 1632,
+    "z": 720,
+    "radius": 112,
+    "id": "cp_lab",
+    "toward": "cistern"
+   },
+   {
+    "room": "stair_top",
+    "x": 1232,
+    "z": 456,
+    "radius": 96,
+    "id": "b1_done",
+    "when": "fired",
+    "toward": "gantry_s"
+   },
+   {
+    "room": "control",
+    "x": 1008,
+    "z": -1040,
+    "radius": 288,
+    "id": "hold_ctrl",
+    "when": "fired",
+    "heading": 270
+   },
+   {
+    "room": "control",
+    "x": 800,
+    "z": -1000,
+    "radius": 112,
+    "id": "pit_open",
+    "when": "fired",
+    "toward": "pit"
+   }
+  ],
+  "arenas": [
+   {
+    "room": "core",
+    "name": "arena_core",
+    "inset": 64,
+    "doors": [
+     "core_lock"
+    ],
+    "exits": [
+     "core_n",
+     "core_e",
+     "works_gate"
+    ],
+    "target": "o_core",
+    "wave_gap": 4,
+    "message": "The core hall seals. Robots on every side"
+   }
+  ],
+  "waves": [
+   {
+    "arena": "arena_core",
+    "wave": 1,
+    "monster": "monsters/skeleton",
+    "count": 3,
+    "x": -224,
+    "z": -288,
+    "spread": 48,
+    "heading": 180
+   },
+   {
+    "arena": "arena_core",
+    "wave": 1,
+    "monster": "monsters/giantrat",
+    "count": 3,
+    "x": 224,
+    "z": -288,
+    "spread": 48,
+    "heading": 180
+   },
+   {
+    "arena": "arena_core",
+    "wave": 2,
+    "monster": "monsters/bat",
+    "count": 4,
+    "x": 0,
+    "z": -288,
+    "spread": 48,
+    "heading": 180,
+    "delay": 1
+   },
+   {
+    "arena": "arena_core",
+    "wave": 2,
+    "monster": "monsters/skeleton",
+    "count": 2,
+    "x": -384,
+    "z": 0,
+    "spread": 48,
+    "heading": 90
+   },
+   {
+    "arena": "arena_core",
+    "wave": 3,
+    "monster": "monsters/zombie",
+    "count": 2,
+    "x": 384,
+    "z": 0,
+    "spread": 48,
+    "heading": 270
+   },
+   {
+    "arena": "arena_core",
+    "wave": 3,
+    "monster": "monsters/skeleton",
+    "count": 3,
+    "x": 0,
+    "z": 264,
+    "spread": 48,
+    "heading": 0,
+    "delay": 2
+   }
+  ],
+  "bosses": [
+   {
+    "room": "cistern",
+    "name": "boss_spider",
+    "monster": "monsters/spider",
+    "title": "Spider mech",
+    "x": 2128,
+    "z": 464,
+    "radius": 520,
+    "height": 256,
+    "exits": [
+     "cistern_out"
+    ],
+    "target": "o_works",
+    "final": 0,
+    "heading": 270
+   },
+   {
+    "room": "pit",
+    "name": "boss_pit",
+    "monster": "monsters/boss_mech",
+    "title": "Excavator",
+    "x": 1744,
+    "z": -1536,
+    "radius": 960,
+    "height": 560,
+    "when": "fired",
+    "exits": [
+     "pit_back"
+    ],
+    "final": 1,
+    "heading": 180,
+    "target": "b2_done",
+    "chest": {
+     "x": 1744,
+     "z": -1024,
+     "heading": 180
+    }
+   }
+  ],
+  "triggers": [
+   {
+    "room": "ring_s",
+    "box": [
+     448,
+     448,
+     592,
+     592
+    ],
+    "target": "ring_ne_sp",
+    "height": 128
+   },
+   {
+    "room": "ring_e",
+    "box": [
+     448,
+     -48,
+     592,
+     16
+    ],
+    "target": "barracks_wake",
+    "height": 128
+   },
+   {
+    "room": "ring_ne",
+    "box": [
+     368,
+     -592,
+     432,
+     -448
+    ],
+    "target": "barracks_wake",
+    "height": 128
+   },
+   {
+    "room": "landing",
+    "box": [
+     -128,
+     -1392,
+     128,
+     -1216
+    ],
+    "target": "a1_done",
+    "height": 128
+   },
+   {
+    "room": "tunnel_a1",
+    "box": [
+     -432,
+     -720,
+     -288,
+     -656
+    ],
+    "target": "tunnel_a_sp",
+    "height": 128
+   },
+   {
+    "room": "lab",
+    "box": [
+     1120,
+     864,
+     1184,
+     1040
+    ],
+    "target": "lab_sp",
+    "height": 128
+   },
+   {
+    "room": "lab",
+    "box": [
+     1504,
+     528,
+     1568,
+     1040
+    ],
+    "target": "lab_c",
+    "height": 96
+   },
+   {
+    "room": "gantry_s",
+    "box": [
+     1104,
+     112,
+     1248,
+     176
+    ],
+    "target": "relay_sp",
+    "height": 128
+   },
+   {
+    "room": "control",
+    "box": [
+     592,
+     -976,
+     1104,
+     -912
+    ],
+    "target": "b1_done",
+    "height": 128
+   },
+   {
+    "room": "pit",
+    "box": [
+     1264,
+     -1792,
+     2240,
+     -256
+    ],
+    "target": "boss_pit",
+    "height": 544
+   },
+   {
+    "room": "ring_s",
+    "box": [
+     -96,
+     448,
+     96,
+     528
+    ],
+    "target": "hint_power_porch",
+    "height": 128,
+    "name": "hint_power",
+    "once": false,
+    "wait": 15,
+    "delay": 3
+   },
+   {
+    "room": "lobby",
+    "target": "hint_power_lobby",
+    "height": 192,
+    "name": "hint_power",
+    "once": false,
+    "wait": 15
+   },
+   {
+    "room": "pump",
+    "box": [
+     96,
+     752,
+     240,
+     1104
+    ],
+    "target": "hint_pump_text",
+    "height": 192,
+    "name": "hint_pump",
+    "once": false,
+    "wait": 15
+   }
+  ],
+  "buttons": [
+   {
+    "room": "breaker_w",
+    "side": "w",
+    "at": 0.656,
+    "y": 84,
+    "size": 24,
+    "target": "brk_w"
+   },
+   {
+    "room": "breaker_e",
+    "side": "e",
+    "at": 0.406,
+    "y": 84,
+    "size": 24,
+    "target": "brk_e"
+   },
+   {
+    "room": "pump",
+    "side": "e",
+    "at": 0.25,
+    "y": 56,
+    "size": 24,
+    "target": "pump_out"
+   },
+   {
+    "room": "control",
+    "side": "w",
+    "at": 0.3,
+    "y": 56,
+    "size": 24,
+    "target": "hold_ctrl"
+   }
+  ],
+  "objectives": [
+   {
+    "name": "power",
+    "room": "ring_s",
+    "x": 0,
+    "z": 520,
+    "when": "enter",
+    "radius": 200,
+    "height": 128,
+    "need": 2,
+    "step": 1,
+    "message": "Restore power to the core hall. Throw the breakers in the west and east wings",
+    "done": "Power is back and the core hall door is open",
+    "target": "core_open"
+   },
+   {
+    "name": "brk_w",
+    "room": "breaker_w",
+    "when": "start",
+    "need": 1,
+    "done": "The west breaker is on",
+    "target": "power"
+   },
+   {
+    "name": "brk_e",
+    "room": "breaker_e",
+    "when": "start",
+    "need": 1,
+    "done": "The east breaker is on",
+    "target": "power"
+   },
+   {
+    "name": "o_core",
+    "room": "core",
+    "x": 0,
+    "z": 128,
+    "when": "fired",
+    "need": 1,
+    "step": 2,
+    "message": "The core hall door is open. Go in and clear the hall",
+    "done": "The core hall is clear",
+    "target": "o_core_next"
+   },
+   {
+    "name": "a1_done",
+    "room": "lobby",
+    "x": 0,
+    "z": -560,
+    "when": "fired",
+    "need": 1,
+    "step": 3,
+    "message": "The stair gate is open. Go down to the lower works",
+    "done": "You are in the lower works",
+    "target": "a1_done_next"
+   },
+   {
+    "name": "o_works",
+    "room": "landing",
+    "x": 0,
+    "z": -1300,
+    "when": "fired",
+    "need": 1,
+    "step": 4,
+    "message": "Take the tunnels south to the pump room. Then go east through the lab to the cistern",
+    "done": "The cistern is clear",
+    "target": "o_works_next"
+   },
+   {
+    "name": "b1_done",
+    "room": "stair_top",
+    "when": "fired",
+    "need": 1,
+    "step": 5,
+    "message": "The spider mech is down. Climb to the control room and open the pit gate",
+    "done": "You are in the control room",
+    "target": "b1_done_next"
+   },
+   {
+    "name": "o_hold",
+    "room": "control",
+    "x": 848,
+    "z": -1040,
+    "when": "fired",
+    "need": 1,
+    "step": 6,
+    "message": "Use the gate console. Hold the room until the pit gate opens",
+    "done": "The pit gate is open",
+    "target": "o_hold_next"
+   },
+   {
+    "name": "o4",
+    "room": "pit",
+    "x": 1300,
+    "z": -1104,
+    "when": "enter",
+    "radius": 320,
+    "height": 256,
+    "step": 7,
+    "message": "Stop the Excavator",
+    "done": "The Excavator is down"
+   }
+  ],
+  "holds": [
+   {
+    "name": "hold_ctrl",
+    "room": "control",
+    "x": 848,
+    "z": -1104,
+    "radius": 288,
+    "height": 192,
+    "seconds": 60,
+    "doors": "ctrl_in",
+    "message": "The pit gate is cycling. Hold the control room for a minute",
+    "target": "o_hold"
+   }
+  ],
+  "placed": [
+   {
+    "room": "airlock",
+    "x": -24,
+    "z": 656,
+    "monster": "monsters/giantrat",
+    "wake": "sight",
+    "heading": 180
+   },
+   {
+    "room": "airlock",
+    "x": 24,
+    "z": 688,
+    "monster": "monsters/giantrat",
+    "wake": "sight",
+    "heading": 180
+   },
+   {
+    "room": "airlock",
+    "x": 0,
+    "z": 720,
+    "monster": "monsters/giantrat",
+    "wake": "sight",
+    "heading": 180
+   },
+   {
+    "room": "ring_w",
+    "x": -520,
+    "z": 40,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 180
+   },
+   {
+    "room": "ring_w",
+    "x": -520,
+    "z": -120,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 180
+   },
+   {
+    "room": "barracks",
+    "x": 832,
+    "z": -352,
+    "monster": "monsters/skeleton",
+    "name": "barracks_wake",
+    "wake": "fired",
+    "heading": 270
+   },
+   {
+    "room": "barracks",
+    "x": 832,
+    "z": -224,
+    "monster": "monsters/skeleton",
+    "name": "barracks_wake",
+    "wake": "fired",
+    "heading": 270
+   },
+   {
+    "room": "barracks",
+    "x": 704,
+    "z": -288,
+    "monster": "monsters/skeleton",
+    "name": "barracks_wake",
+    "wake": "fired",
+    "heading": 270
+   },
+   {
+    "room": "landing",
+    "x": -320,
+    "z": -1296,
+    "monster": "monsters/zombie",
+    "wake": "sight",
+    "heading": 90
+   },
+   {
+    "room": "landing",
+    "x": 320,
+    "z": -1296,
+    "monster": "monsters/zombie",
+    "wake": "sight",
+    "heading": 270
+   },
+   {
+    "room": "cross_2",
+    "x": 224,
+    "z": 280,
+    "monster": "monsters/zombie",
+    "name": "cross2_m",
+    "wake": "fired",
+    "when": "enter",
+    "radius": 288,
+    "height": 128,
+    "heading": 270
+   },
+   {
+    "room": "cross_2",
+    "x": 160,
+    "z": 248,
+    "monster": "monsters/zombie",
+    "name": "cross2_m",
+    "wake": "fired",
+    "when": "enter",
+    "radius": 288,
+    "height": 128,
+    "heading": 270
+   },
+   {
+    "room": "j_b2",
+    "x": 480,
+    "z": 312,
+    "monster": "monsters/zombie",
+    "name": "cross2_m",
+    "wake": "fired",
+    "when": "enter",
+    "radius": 288,
+    "height": 128,
+    "heading": 0
+   },
+   {
+    "room": "cross_1",
+    "x": -160,
+    "z": -232,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 90
+   },
+   {
+    "room": "cross_1",
+    "x": 160,
+    "z": -264,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 270
+   },
+   {
+    "room": "sump",
+    "x": 688,
+    "z": 112,
+    "monster": "monsters/zombie",
+    "wake": "sight",
+    "heading": 270
+   },
+   {
+    "room": "sump",
+    "x": 768,
+    "z": 48,
+    "monster": "monsters/zombie",
+    "wake": "sight",
+    "heading": 270
+   },
+   {
+    "room": "sump",
+    "x": 816,
+    "z": 160,
+    "monster": "monsters/zombie",
+    "wake": "sight",
+    "heading": 270
+   },
+   {
+    "room": "sump",
+    "x": 656,
+    "z": -48,
+    "monster": "monsters/zombie",
+    "wake": "sight",
+    "heading": 270
+   },
+   {
+    "room": "stair_top",
+    "x": 1152,
+    "z": 424,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 90
+   },
+   {
+    "room": "stair_top",
+    "x": 1168,
+    "z": 488,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 90
+   },
+   {
+    "room": "pit",
+    "x": 1744,
+    "z": -400,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 0
+   },
+   {
+    "room": "pit",
+    "x": 1520,
+    "z": -560,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 0
+   },
+   {
+    "room": "pit",
+    "x": 2000,
+    "z": -520,
+    "monster": "monsters/skeleton",
+    "wake": "sight",
+    "heading": 0
+   }
+  ],
+  "spawns": [
+   {
+    "name": "ring_ne_sp",
+    "room": "ring_ne",
+    "x": 520,
+    "z": -520,
+    "monster": "monsters/giantrat",
+    "count": 3,
+    "spread": 40,
+    "hidden": 1,
+    "heading": 180
+   },
+   {
+    "name": "brk_w",
+    "room": "ring_nw",
+    "x": -224,
+    "z": -520,
+    "monster": "monsters/skeleton",
+    "count": 3,
+    "spread": 40,
+    "hidden": 1,
+    "maxlive": 3,
+    "heading": 270
+   },
+   {
+    "name": "brk_e",
+    "room": "ring_s",
+    "x": 160,
+    "z": 520,
+    "monster": "monsters/skeleton",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "heading": 90
+   },
+   {
+    "name": "brk_e",
+    "room": "ring_e",
+    "x": 520,
+    "z": -32,
+    "monster": "monsters/giantrat",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "heading": 180
+   },
+   {
+    "name": "core_open",
+    "room": "ring_s",
+    "x": -448,
+    "z": 520,
+    "monster": "monsters/giantrat",
+    "count": 4,
+    "spread": 40,
+    "hidden": 1,
+    "maxlive": 2,
+    "total": 4,
+    "interval": 2,
+    "heading": 90
+   },
+   {
+    "name": "tunnel_a_sp",
+    "room": "south_pass",
+    "x": -360,
+    "z": 664,
+    "monster": "monsters/giantrat",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "maxlive": 2,
+    "total": 4,
+    "interval": 3,
+    "heading": 0
+   },
+   {
+    "name": "pump_out",
+    "room": "valve",
+    "x": 800,
+    "z": 976,
+    "monster": "monsters/skeleton",
+    "count": 3,
+    "spread": 40,
+    "hidden": 1,
+    "maxlive": 3,
+    "heading": 270
+   },
+   {
+    "name": "pump_out",
+    "room": "south_pass",
+    "x": 360,
+    "z": 664,
+    "monster": "monsters/giantrat",
+    "count": 3,
+    "spread": 40,
+    "hidden": 1,
+    "delay": 3,
+    "heading": 270
+   },
+   {
+    "name": "lab_sp",
+    "room": "lab",
+    "x": 1680,
+    "z": 704,
+    "monster": "monsters/skeleton",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "heading": 270
+   },
+   {
+    "name": "lab_sp",
+    "room": "lab",
+    "x": 1440,
+    "z": 960,
+    "monster": "monsters/bat",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "delay": 2,
+    "heading": 270
+   },
+   {
+    "name": "lab_c",
+    "room": "cistern",
+    "x": 1808,
+    "z": 720,
+    "monster": "monsters/giantrat",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "maxlive": 2,
+    "total": 4,
+    "interval": 2,
+    "heading": 270
+   },
+   {
+    "name": "relay_sp",
+    "room": "relay",
+    "x": 1296,
+    "z": -192,
+    "monster": "monsters/bat",
+    "count": 3,
+    "spread": 40,
+    "hidden": 1,
+    "heading": 180
+   },
+   {
+    "name": "relay_sp",
+    "room": "gantry_n",
+    "x": 1032,
+    "z": -800,
+    "monster": "monsters/skeleton",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "heading": 180
+   },
+   {
+    "name": "hold_ctrl",
+    "room": "ctrl_n",
+    "x": 848,
+    "z": -1424,
+    "monster": "monsters/skeleton",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "maxlive": 4,
+    "total": 10,
+    "interval": 3,
+    "until": "hold_ctrl",
+    "heading": 180
+   },
+   {
+    "name": "hold_ctrl",
+    "room": "ctrl_w",
+    "x": 520,
+    "z": -1104,
+    "monster": "monsters/giantrat",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "maxlive": 3,
+    "total": 8,
+    "interval": 4,
+    "until": "hold_ctrl",
+    "heading": 90
+   },
+   {
+    "name": "hold_ctrl",
+    "room": "ctrl_n",
+    "x": 848,
+    "z": -1360,
+    "monster": "monsters/bat",
+    "count": 2,
+    "spread": 40,
+    "hidden": 1,
+    "delay": 30,
+    "until": "hold_ctrl",
+    "heading": 180
+   }
+  ],
+  "caches": [
+   {
+    "name": "c1",
+    "room": "armoury",
+    "x": -864,
+    "z": 320,
+    "toward": "ring_w",
+    "health": 1,
+    "ammo": 1
+   },
+   {
+    "name": "a1_done",
+    "room": "landing",
+    "x": 0,
+    "z": -1352,
+    "toward": "landing",
+    "when": "fired",
+    "health": 1,
+    "ammo": 1
+   },
+   {
+    "name": "c2",
+    "room": "sump",
+    "x": 840,
+    "z": 176,
+    "toward": "tunnel_b2",
+    "health": 2,
+    "ammo": 1
+   },
+   {
+    "name": "c_secret",
+    "room": "store",
+    "x": -464,
+    "z": 928,
+    "toward": "pump",
+    "health": 2,
+    "ammo": 1
+   },
+   {
+    "name": "c_lab",
+    "room": "lab",
+    "x": 1704,
+    "z": 848,
+    "toward": "cistern",
+    "health": 1,
+    "ammo": 1
+   },
+   {
+    "name": "pit_open",
+    "room": "pit",
+    "x": 1296,
+    "z": -320,
+    "heading": 0,
+    "when": "fired",
+    "health": 2,
+    "ammo": 1
+   },
+   {
+    "name": "pit_open",
+    "room": "pit",
+    "x": 2192,
+    "z": -320,
+    "heading": 0,
+    "when": "fired",
+    "health": 2,
+    "ammo": 1
+   }
+  ],
+  "models": [
+   {
+    "model": "models/h9/rally01/rally01_dish1.mdl",
+    "x": 396,
+    "z": 1200,
+    "heading": 90,
+    "clip": "auto"
+   }
+  ]
+ }
+}

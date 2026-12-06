@@ -286,10 +286,12 @@ step_assemble() {
 	tr -d '\r' < "$G/liblist.gam" | sed 's|^gamedll_linux.*|gamedll_linux "addons/metamod/dlls/metamod.so"|' > "$OUT/ts/liblist.gam"
 	grep -q 'metamod.so' "$OUT/ts/liblist.gam" || die "ts/liblist.gam has no gamedll_linux line to point at Metamod"
 
-	# Metamod's plugin list: H9's, with a linux line beside each win32 one
+	# Metamod's plugin list: H9's, with a linux line beside each win32 one. msscript (the adventure mode) is Windows
+	# only for now (docs/LINUX_SUPPORT.txt): its win32 line is kept and gets no linux line
 	local P="$SRC/H9XASH/ts/addons/metamod/plugins.ini"
 	[ -f "$P" ] || die "no $P"
 	tr -d '\r' < "$P" | awk '
+		/^win32[ \t].*msscript_mm\.dll/ { print; next }
 		/^win32[ \t]/ { print; l=$0; sub(/^win32/, "linux", l); gsub(/\\/, "/", l)
 			sub(/amxmodx_bl_mm\.dll/, "amxmodx_bl_mm_i386.so", l); sub(/amxmodx_mm\.dll/, "amxmodx_mm_i386.so", l); sub(/\.dll/, ".so", l); print l; next }
 		{ print }' > "$OUT/ts/addons/metamod/plugins.ini"

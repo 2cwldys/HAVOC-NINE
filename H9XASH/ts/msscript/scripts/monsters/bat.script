@@ -1,0 +1,128 @@
+
+// HAVOC 9 adventure: the FLYING DRONE, a patrol drone of the Mars outpost: fast, hard to hit, hit and run. Classic's
+// bat script (fast-combat edit, E first pass) with a new model: msscript/models/monsters/flying_drone.mdl, a re-skin
+// of the bat's model (same bones and animations: hang, fly, bite, die). The script id stays monsters/bat.
+// Classic's numbers are in the comments: "was X".
+{
+   setvar ANIM_WALK IdleFlyNormal
+   setvar ANIM_RUN ANIM_WALK
+   setvard ANIM_ATTACK bite
+   setvar ANIM_IDLE_HANG IdleHang
+   setvar ANIM_IDLE_FLY IdleFlyNormal
+   setvard ANIM_DEATH IdleFlyNormal	
+
+   const SOUND_STRUCK1 weapons/cbar_hitbod1.wav
+   const SOUND_STRUCK2 weapons/cbar_hitbod2.wav
+   const SOUND_STRUCK3 weapons/cbar_hitbod3.wav
+   const SOUND_PAIN buttons/spark1.wav		// sparks and metal for the bat's squeaks
+   const SOUND_IDLE ambience/alienflyby1.wav
+   const SOUND_DEATH buttons/spark5.wav
+
+   // HAVOC 9 fast combat (E, first pass); Classic's values are in "was". The player is 100 HP here.
+   setvard MOVE_RANGE 30
+   setvard ATTACK_RANGE 80			// was 65
+   setvard ATTACK_HITRANGE 120			// was 100
+   setvard ATTACK_HITCHANCE 70%			// was 60%
+	if ( $lcase(game.map.name) equals catacombs ) setvard ATTACK_HITCHANCE 85%	// was 80%
+   const ATTACK_DAMAGE 6			// was 1 (first pass 5): a zap as it rams
+   setvard NPC_GIVE_EXP 10			// was 5: up with the health
+   // Flight: it flew at 100 units/s (200 boosted), set in bat_base (our copy). A TS player jogs ~250
+   const BAT_FLY_SPEED 320			// was 100
+   const BAT_BOOST_SPEED 420		// was 200
+   setvard HEAR_RANGE_MAX 2500			// was 1024
+   setvard NPC_SIGHT_RANGE 2000		// sees players this far: Classic's Look stops at 1024 (msmonsterserver.cpp MSSightRange)
+   setvard HEAR_RANGE_PLAYER 2000		// was 800
+
+   setvard CAN_FLEE 1		  
+   const FLEE_HEALTH 0		  
+   const FLEE_CHANCE 100%	  
+
+   precache SOUND_IDLE		
+}
+
+
+#include monsters/bat_base
+
+{  bat_spawn
+
+   	name a|Flying Drone
+	if ( game.serverside )
+	{
+		
+		
+		local L_MAP_NAME $lcase(game.map.name)
+		if ( L_MAP_NAME equals edanasewers ) local MY_HP 20	// was 8
+		if ( L_MAP_NAME isnot edanasewers ) local MY_HP 40	// was 20: two rifle rounds, fast and hard to hit
+		if ( L_MAP_NAME equals nightmare_edana ) setmonsterclip 0
+	  	hp MY_HP
+	}
+
+  	width 16
+  	height 16
+   	hearingsensitivity 8			// was 3.5
+   	volume 5
+	setvelocity ent_me $relvel(0,0,0)
+   	setmodel msscript/monsters/flying_drone.mdl
+}
+
+{  game_postspawn
+	setbbox animsize
+}
+
+// HAVOC 9 (MN): no hanging. Classic's bat hung from a ceiling (IdleHang, CAN_HUNT 0) and woke only to a sound or a
+// blow (bat_base's npc_heardenemy, npc_targetsighted from npcatk_target); the strike sets every monster on the floor,
+// so a drone sat there in its hang pose until a shot was heard near it. It takes off as it comes (the strike lifts it
+// to hover: strike.cpp's Settle), and its own hunt (HUNT_AGRO, sight) finds the players. bat_base's bat_hang runs
+// first, then this.
+{  bat_hang
+	callevent basebat_drop_down
+}
+   
+{  bat_drop_down			
+
+   	setvard CAN_HUNT 1
+   	setvard BAT_STATUS BAT_FLYING
+   	setidleanim ANIM_IDLE_FLY
+}
+
+{  bite1				
+
+	if $get(NPCATK_TARGET,range) < ATTACK_HITRANGE
+   	dodamage NPCATK_TARGET direct ATTACK_DAMAGE ATTACK_HITCHANCE ent_me pierce
+}
+
+
+   
+{  npc_struck				
+   
+   	playrandomsound 0 10 SOUND_PAIN SOUND_STRUCK2 SOUND_PAIN
+}
+
+// React to hits (the bat has no flinch animation): a shot knocks it back and it loses its heading for a moment
+{  npc_struck
+	if $get(ent_me,alive)
+	if !BAT_STAGGERED
+	if $rand(0,99) < 40
+	setvard BAT_STAGGERED 1
+	callevent 1.0 bat_stagger_end
+	callevent npcatk_suspend_ai 0.35
+	setvelocity ent_me $relvel(0,-180,30)
+}
+{  bat_stagger_end
+	setvard BAT_STAGGERED 0
+}
+
+// One second after the spawn: animation speed, thinking rate and view
+{  npc_post_spawn
+	setanim.framerate 1.5			// the bite animation is 1.5 s long, 1.0 s now
+	setvard CYCLE_TIME_IDLE 0.4		// was 2.8 s between looks while idle
+	setvard CYCLE_TIME CYCLE_TIME_IDLE
+	fov 300					// was the default cone
+	// A drone: Shock shorts it, Thermal is slow to hurt it, poison does nothing. Bullets do their full damage
+	takedmg pierce 1.0
+	takedmg lightning 1.5
+	takedmg fire 0.75
+	takedmg poison 0.0
+	takedmg cold 1.0
+}
+

@@ -2499,3 +2499,30 @@ it as a map. A call that does not ask for a refresh keeps an existing `maps.lst`
 No earlier patch touches `con_utils.c` (the dev tree's file equals upstream `e8d773ea`'s), so the patch is a plain diff
 against it. Applied last, after engine-h9-newrenderer.patch. xash.dll only. The web client and the Linux build follow at
 the next parity step.
+
+### 2026-12-06 -- engine-h9-menubgvideo.patch: AVI_CloseVideo no longer calls FFmpeg that is not loaded (the crash on quit)
+
+A dedicated server crashed on every quit: `Crash: address 00000000`, from `Host_Shutdown` -> `CL_Shutdown` ->
+`SCR_FreeCinematic` -> `AVI_CloseVideo( CIN_LOGO )`. This patch had taken out `AVI_CloseVideo`'s `if( Avi->active )` guard
+so that `AVI_OpenVideo`'s failure paths could free what they had allocated, on the grounds that the FFmpeg frees are
+NULL-safe. They are, on their arguments; but with `--enable-ffmpeg-dlopen` each one is called through a function pointer
+(`pswr_free`, `pavcodec_free_context`, ...) that is NULL when FFmpeg was never loaded (a dedicated server never loads it, a
+client without the 11 FFmpeg DLLs fails to) and NULL again after `AVI_Shutdown` (Sys_FreeLibrary clears the exports). So the
+same call to address 0 waited for any client without FFmpeg on quit, on leaving the menu (`UI_SetActiveMenu` closes
+CIN_LOGO) and in `UI_PrecacheMenuBgVideo`'s failure path. `AVI_CloseVideo` now returns at once, after clearing the state,
+when `avi_initialized` is false (FFmpeg absent, failed to load or validate, or already shut down; `cached_audio` would point
+into the freed pool then, so it is not freed either), and each FFmpeg free is also skipped when its own pointer is NULL
+(`AVI_FREE_IF_LOADED`, a plain call when FFmpeg is linked rather than dlopened). With FFmpeg loaded nothing changes: the
+failure paths and the AVI_REWIND close-and-reopen loop of the menu background video work as before. Generated as the diff
+from the tree after `engine-h9-userinfo-client.patch` to the edited tree; only the `AVI_CloseVideo` hunk and the line
+offsets of the two hunks after it changed. Checked: the whole chain (68 patches, `xash.bat` order) applied to pristine
+`e8d773ea` by plain `git apply`, 0 rejects, and this patch reverse-checks in place in the result.
+Then, the same day: `avi_ffmpeg.h` gets `F( av_find_input_format );` in its typeof list as well. The patch had declared `pav_find_input_format` only in the list used without typeof, so wherever `XASH_HAVE_TYPEOF` is 1 (MSVC 19.51 / VS 2026 18.1 and newer, gcc, clang) `avi_ffmpeg.c` failed with C4013 'pav_find_input_format undefined'; the shipped DLL was linked by MSVC 14.50, which takes the other list. Regenerated the same way; the chain checked again (68 of 68 by plain `git apply` on pristine `e8d773ea`, this patch reverse-checks in place), and the engine compiled with MSVC 14.51.
+
+### 2026-12-06 -- no patch changed: the chain checked again after the merge with upstream H9
+
+The merge of upstream's 2026-12-05 work (engine-h9-newrenderer.patch's EFLAG_H9_BODYFRONT and the new engine-h9-maptitles.patch,
+above) into the branch with the engine-h9-menubgvideo.patch fix of the same day changed no .patch file (each was changed
+on one side only). Checked: the whole chain, 69 links in `xash.bat` order, applied to a fresh clone of pristine `e8d773ea` by plain
+`git apply`, 0 rejects; xash.dll built from that tree and its note written by `xash.bat`'s own `:dllpatch` routine. The ref_gl.dll
+and filesystem_stdio.dll upstream shipped match that tree's diffs for `ref/gl` and `filesystem` exactly, so only xash.dll was rebuilt.

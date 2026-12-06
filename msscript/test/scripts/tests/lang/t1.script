@@ -1,0 +1,303 @@
+//Language tests (standby: the local game only): a monster that does nothing but run the rules of
+//docs/SCRIPT-LANGUAGE.md and say on the console what it found, each line "LANG <rule> <what>". Ours, a new
+//name. A word FAIL_... printed means the engine did not do as the document says.
+//  trial spawn tests/lang/t1 96        then wait for "LANG done"
+#scope server
+{
+	const LT_C1 c1_from_t1
+}
+
+#include tests/lang/base1
+
+{ game_spawn
+	setmodel monsters/rat.mdl
+	hp 100000
+	width 32
+	height 32
+	name a|Language Test
+	roam 0
+	fly 1
+	race beloved
+	invincible 0
+	setvard LT_P $get_token($get_tsphere(player,8192),0)
+	setvard LT_R7 0
+	setvard LT_SELF 0
+	callevent 0.5 lt_run
+	callevent 12 lt_late
+}
+
+{ lt_run
+	consolemsg LT_P LANG start LT_P
+
+	//1. every word looked up when the command runs
+	setvard lt_word apple
+	consolemsg LT_P LANG r1a lt_word
+	consolemsg LT_P LANG r1b nosuchword_xyz
+	local L_REF 'lt_word'
+	consolemsg LT_P LANG r1c L_REF
+	setvard LT_REF2 'lt_word'
+	consolemsg LT_P LANG r1d LT_REF2
+	consolemsg LT_P LANG r1e 'lt_word'
+	saytext r1f lt_word
+
+	//2. constants: the first const of a name wins
+	consolemsg LT_P LANG r2 LT_C1 LT_C2
+
+	//3. every event of one name runs; [override] replaces
+	callevent test_multi
+	callevent test_ovr
+
+	//4. the old if
+	callevent test_oldif
+	callevent test_oldif2
+
+	//5. if() and else
+	callevent test_newif
+	callevent test_chain 1
+	callevent test_chain 2
+	callevent test_chain 3
+
+	//6. braces
+	callevent test_stray
+	callevent test_after_stray
+	callevent test_stray2
+	consolemsg LT_P LANG r6b calling_swallowed_alone
+	callevent test_swallowed
+	consolemsg LT_P LANG r6b calling_open
+	callevent test_open
+	consolemsg LT_P LANG r6b open_returned
+	callevent test_after_stray2
+
+	//8. case
+	callevent Test_Case
+	callevent test_dropped
+	callevent test_vcase
+	callevent test_ifdrop
+	Name a|Capital Name
+	consolemsg LT_P LANG r8e name_is $get(ent_me,name)
+
+	//9. callevent
+	callevent 0.3 lt_params apple1
+	callevent lt_params banana1
+	callevent test_self
+	consolemsg LT_P LANG r9b self_count LT_SELF
+	callevent test_exit
+
+	//10. effects
+	applyeffect ent_me tests/lang/fx LT_P
+	callevent 1 test_fx
+
+	//11. if( a > 1)
+	callevent test_glued
+
+	consolemsg LT_P LANG r_end_of_run
+}
+
+{ test_multi
+	consolemsg LT_P LANG r3a multi_t1_first
+}
+
+{ test_multi
+	consolemsg LT_P LANG r3a multi_t1_second
+}
+
+{ [override] test_ovr
+	consolemsg LT_P LANG r3b ovr_t1_override
+}
+
+{ test_ovr
+	consolemsg LT_P LANG r3b ovr_t1_after
+}
+
+{ test_oldif
+	consolemsg LT_P LANG r4a start
+	if lt_word equals apple
+	consolemsg LT_P LANG r4a true_goes_on
+	if lt_word equals pear
+	consolemsg LT_P LANG r4a FAIL_after_false
+}
+
+{ test_oldif2
+	if ( 1 )
+	{
+		consolemsg LT_P LANG r4b in_block
+		if lt_word equals pear
+		consolemsg LT_P LANG r4b FAIL_in_block_after_false
+	}
+	consolemsg LT_P LANG r4b after_block
+}
+
+{ test_newif
+	if ( 1 ) consolemsg LT_P LANG r5a sameline_true
+	if ( 0 ) consolemsg LT_P LANG r5a FAIL_sameline_false
+	consolemsg LT_P LANG r5a after
+	if ( 1 )
+	consolemsg LT_P LANG r5b nextline_true
+	if ( 0 )
+	consolemsg LT_P LANG r5b FAIL_nextline_false
+	consolemsg LT_P LANG r5b after
+	if ( 0 )
+	{
+		consolemsg LT_P LANG r5c FAIL_block_false
+		consolemsg LT_P LANG r5c FAIL_block_false2
+	}
+	consolemsg LT_P LANG r5c after
+	if ( 1 )
+	{
+		consolemsg LT_P LANG r5c block_true
+	}
+	else consolemsg LT_P LANG r5c FAIL_else_sameline
+	if ( 0 ) consolemsg LT_P LANG r5c FAIL_x
+	else consolemsg LT_P LANG r5c else_sameline
+	if ( 0 ) consolemsg LT_P LANG r5c FAIL_y
+	else
+	consolemsg LT_P LANG r5c else_nextline
+	consolemsg LT_P LANG r5c end
+}
+
+{ test_chain
+	consolemsg LT_P LANG r5d PARAM1 begin
+	if ( PARAM1 == 1 )
+	{
+		consolemsg LT_P LANG r5d PARAM1 is_one
+	}
+	else if ( PARAM1 == 2 )
+	{
+		consolemsg LT_P LANG r5d PARAM1 is_two
+	}
+	else
+	{
+		consolemsg LT_P LANG r5d PARAM1 is_else
+	}
+	consolemsg LT_P LANG r5d PARAM1 after_chain
+	if ( PARAM1 == 1 )
+	{
+		consolemsg LT_P LANG r5e PARAM1 is_one
+	}
+	else if ( PARAM1 == 2 )
+	{
+		consolemsg LT_P LANG r5e PARAM1 is_two
+	}
+	consolemsg LT_P LANG r5e PARAM1 after_chain_no_else
+}
+
+{ test_stray
+	if ( 1 )
+	{
+		consolemsg LT_P LANG r6a one
+		{
+		consolemsg LT_P LANG r6a two
+	}
+	consolemsg LT_P LANG r6a three
+}
+
+{ test_after_stray
+	consolemsg LT_P LANG r6a after_stray_event_runs
+}
+
+{ test_stray2
+	consolemsg LT_P LANG r6c one
+	{
+	consolemsg LT_P LANG r6c two
+}
+
+{ test_after_stray2
+	consolemsg LT_P LANG r6c after_stray2_event
+}
+
+{ test_case
+	consolemsg LT_P LANG r8a FAIL_Test_Case_ran_test_case
+}
+
+{ test_dropped
+	consolemsg LT_P LANG r8b start
+	Callevent test_dropped_target
+	Consolemsg LT_P LANG r8b FAIL_capital_command_ran
+	consolemsg LT_P LANG r8b end
+}
+
+{ test_dropped_target
+	consolemsg LT_P LANG r8b FAIL_capital_callevent_ran
+}
+
+{ test_vcase
+	setvard lt_Case v_one
+	consolemsg LT_P LANG r8c lt_case lt_Case
+}
+
+{ test_ifdrop
+	if ( 0 )
+	Callevent test_dropped_target
+	consolemsg LT_P LANG r8d FAIL_false_if_did_not_take_next_line
+	consolemsg LT_P LANG r8d after
+	if ( 1 )
+	Callevent test_dropped_target
+	consolemsg LT_P LANG r8d true_if_next_line
+}
+
+{ lt_params
+	consolemsg LT_P LANG r9a params PARAM1
+}
+
+{ test_self
+	add LT_SELF 1
+	if ( LT_SELF < 3 ) callevent test_self
+}
+
+{ test_exit
+	if ( 1 )
+	{
+		if ( 1 )
+		{
+			consolemsg LT_P LANG r9c inner
+			exitevent
+			consolemsg LT_P LANG r9c FAIL_after_exit_inner
+		}
+		consolemsg LT_P LANG r9c FAIL_after_exit_middle
+	}
+	consolemsg LT_P LANG r9c FAIL_after_exit_outer
+}
+
+{ test_fx
+	callevent lt_fx_only
+	callexternal ent_me lt_ext
+	dodamage ent_me direct 1 100 ent_me
+	callevent 1 lt_fx_damage2
+}
+
+{ lt_fx_damage2
+	dodamage ent_me direct 1 100 GAME_MASTER target
+}
+
+{ game_damaged
+	consolemsg LT_P LANG r10 t1_heard_game_damaged
+}
+
+{ lt_fx_only
+	consolemsg LT_P LANG r10 t1_callevent_lt_fx_only
+}
+
+{ test_glued
+	if ( 0 > 1) consolemsg LT_P LANG r11 FAIL_glued_false_ran
+	consolemsg LT_P LANG r11 nextline_a
+	if ( 1 > 0) consolemsg LT_P LANG r11 glued_true_sameline_ran
+	consolemsg LT_P LANG r11 nextline_b
+}
+
+{ repeatdelay 5.0
+	add LT_R7 1
+}
+
+{ lt_late
+	consolemsg LT_P LANG r7 count_after_12s LT_R7
+	local L_F $func('5.0')
+	consolemsg LT_P LANG r7 count_after_func LT_R7
+	consolemsg LT_P LANG done
+}
+
+{ test_open
+	consolemsg LT_P LANG r6b open_start
+
+{ test_swallowed
+	consolemsg LT_P LANG r6b swallowed_line
+}

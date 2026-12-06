@@ -30,6 +30,7 @@
 #include "demo_api.h"
 #include "h9_buywindow.h" // H9BuyWindow_KeepsMenu
 #include "../dlls/ts_weapon_info.h" // get_weapon_info: names, clip sizes, carry caps
+#include "ms/weaponslots.h" // H9 adventure: keys 1 to 4 are the character's four slots (MSSlots, _msslots)
 
 #include <stdio.h>
 
@@ -82,6 +83,15 @@ static const char* const s_spriteName[] = {
 	"mg42",
 };
 static const int TSW_COUNT_LOCAL = sizeof(s_weaponColumn) / sizeof(s_weaponColumn[0]);
+// A weapon's column and row on the bar: TS's, unless an adventure map's server said which slot holds it (ms/weaponslots.cpp)
+static int ColumnOf(int t)
+{
+	return MSSlots_Column(t, s_weaponColumn[t]);
+}
+static int RowOf(int t)
+{
+	return MSSlots_Row(t, s_weaponRow[t]);
+}
 // every table above is indexed by weapon id: a weapon the tables do not reach has no cell, no picture and no row, and
 // does not stay on the weapon bar
 static_assert(sizeof(s_weaponColumn) / sizeof(s_weaponColumn[0]) >= TSW_COUNT && sizeof(s_weaponRow) / sizeof(s_weaponRow[0]) >= TSW_COUNT &&
@@ -105,6 +115,7 @@ bool CHudTSWeaponBar::Init()
 	HOOK_MESSAGE(ClipInfo); // 1 byte: the ACTIVE weapon's clip cell (original client hooks it)
 	HOOK_MESSAGE(Wires); // 3 bytes: the nearby-bomb wire ROLE codes (0 = away from any bomb)
 	TSHud_RegisterCvars();
+	MSSlots_Init();
 	gHUD.AddHudElem(this);
 	m_iFlags |= HUD_ACTIVE; // always active so Think() runs (FIRE-commit); Draw() self-gates on m_selecting
 	return true;
@@ -164,6 +175,7 @@ void CHudTSWeaponBar::Think()
 
 bool CHudTSWeaponBar::VidInit()
 {
+	MSSlots_VidInit(); // a new map: TS's columns until the server sends the slots
 	// Load each weapon's HUD icon (the original loads sprites/weapons/<name>.spr).
 	char path[64];
 	for (int t = 0; t < TSW_COUNT_LOCAL && t < TSW_COUNT; t++)
@@ -250,7 +262,7 @@ int CHudTSWeaponBar::FindOwned(int from, bool fNext, int colOnly) const
 			continue;
 		for (int t = 0; t < TSW_COUNT_LOCAL && t < TSW_COUNT; t++)
 		{
-			if (m_iClip[t] < 0 || s_weaponColumn[t] != col)
+			if (m_iClip[t] < 0 || ColumnOf(t) != col)
 				continue;
 			// Mouse-scroll (colOnly<0) SKIPS kung-fu (type 0) and a single weapon whose akimbo variant
 			// is owned — for smooth weapon cycling (FUN_1004f500: the `0 < type` gate + the akimbo-owned
@@ -283,7 +295,7 @@ int CHudTSWeaponBar::CellType(int row, int col) const
 		return -1;
 	for (int t = 0; t < TSW_COUNT_LOCAL && t < TSW_COUNT; t++)
 	{
-		if (m_iClip[t] >= 0 && s_weaponRow[t] == row && s_weaponColumn[t] == col)
+		if (m_iClip[t] >= 0 && RowOf(t) == row && ColumnOf(t) == col)
 			return t;
 	}
 	return -1;
@@ -295,8 +307,8 @@ void CHudTSWeaponBar::SetCursor(int t)
 	m_selType = t;
 	if (t >= 0 && t < TSW_COUNT_LOCAL)
 	{
-		m_selRow = s_weaponRow[t];
-		m_selCol = s_weaponColumn[t];
+		m_selRow = RowOf(t);
+		m_selCol = ColumnOf(t);
 	}
 }
 
@@ -334,6 +346,8 @@ void CHudTSWeaponBar::Step(bool fNext)
 // - slots 1..5 with hud_fastswitch on send "weapon_<type>" for the column's next owned row after the
 //   cursor's (rows 0..16, wrapping), at once, and close the select; the cursor's column stays;
 // - slots 6..9 do nothing.
+// On an adventure map whose server sends MSSlots, columns 1..4 are the character's primary, special, heavy and melee
+// slots (ColumnOf), so the keys pick them; kung fu is the melee key's with no melee weapon.
 void CHudTSWeaponBar::SelectSlot(int slot)
 {
 	if (gHUD.m_TSBuyMenu.IsUp())

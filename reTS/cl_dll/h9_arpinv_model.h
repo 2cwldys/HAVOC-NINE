@@ -35,6 +35,45 @@ enum
 	INV_RESERVE = 8
 };
 
+// MSInv ops: msscript's addition on an adventure map (docs\ARP_INVENTORY.txt, section 5, "MSInv"). A server sends it only to a game that says
+// _msinv 1 in its userinfo; Apollo RP's never does, so on a roleplay map none of it is ever set and the window is as it was.
+enum
+{
+	MS_TIERS = 1,  // byte n; n of { byte r, g, b; string name }
+	MS_HEAD = 2,   // byte level; short power; byte class (255 none); string class name
+	MS_KINDS = 3,  // byte n; n of { short item; byte tier (0 plain); string picture }
+	MS_MARKS = 4,  // short first; byte count; count of { byte flags }
+	MS_DETAIL = 5, // short item; byte tier; short rating; byte n; n of { string stat }
+	MS_PERK = 6    // short item; byte index; string name; string text
+};
+const int MS_PROTOCOL = 1;   // the userinfo key _msinv: the MSInv this client reads
+const int MS_TIERS_MAX = 8;  // tiers the client keeps
+const int MS_TIER_LEN = 16;  // a tier's name, 15 characters
+const int MS_STATS = 3;      // stat lines of a rolled item
+const int MS_STAT_LEN = 44;  // a stat line, 43 characters
+const int MS_PERKS = 2;      // perks of a rolled item
+const int MARK_WIELDED = 1;  // a cell's markers: in a weapon slot
+const int MARK_WORN = 2;     // the armour worn
+
+struct MsTier
+{
+	char name[MS_TIER_LEN];
+	int r, g, b;
+};
+
+// What msscript's server has said beside H9Inv on this map.
+struct MsState
+{
+	bool active;  // an MSInv message has been read since the map started: the pictures of msscript's own sheet are looked in too
+	int tiers;
+	MsTier tier[MS_TIERS_MAX];
+	bool head;    // the title's words came
+	int level;
+	int power;
+	int cls;      // the class's number, -1 none
+	char className[NAME_LEN];
+};
+
 // H9Trade ops
 enum
 {
@@ -180,6 +219,24 @@ struct Kind
 	char name[NAME_LEN];
 	char desc[DESC_LEN];
 	bool haveDesc;
+	// MSInv's (none of it on a roleplay map)
+	int tier;                // 0 plain, else a tier of MsState::tier, from 1
+	char icon[NAME_LEN];     // the name the picture is found by ("AK47" for "Fine AK47 (equipped)"), "" the kind's name
+	bool haveDetail;         // the roll's parts came (with the description): Model::Detail has them
+};
+
+// A rolled item's parts (MSInv DETAIL and PERK), kept for the last MS_DETAILS items asked about: the model is a value the tests copy, and the parts of
+// every kind would make it too large for a stack.
+const int MS_DETAILS = 16;
+struct MsDetail
+{
+	int id; // the kind's, 0 free
+	int rating;
+	int nstats;
+	char stats[MS_STATS][MS_STAT_LEN];
+	int nperks;
+	char perkName[MS_PERKS][NAME_LEN];
+	char perkText[MS_PERKS][DESC_LEN];
 };
 
 struct Cell
@@ -187,6 +244,7 @@ struct Cell
 	int kind;     // 0 empty
 	int n;
 	int reserved; // held by an open exchange
+	int marks;    // MARK_WIELDED, MARK_WORN (MSInv)
 };
 
 struct Offer
@@ -248,6 +306,9 @@ struct Model
 	Kind kinds[MAX_KINDS];
 	Trade trade;
 	Search search;
+	MsState ms;
+	MsDetail msDetails[MS_DETAILS];
+	int msDetailNext;
 
 	char note[NOTE_LEN];
 	int noteLevel;
@@ -256,6 +317,7 @@ struct Model
 	// what a test or the command can say of the messages read
 	int msgsInv, msgsTrade, msgsSearch, msgsBad;
 	int lastOpInv, lastOpTrade, lastOpSearch;
+	int msgsMs, lastOpMs;
 
 	Model() { Clear(); }
 
@@ -293,11 +355,16 @@ struct Model
 		memset(kinds, 0, sizeof(kinds));
 		ClearTrade();
 		ClearSearch();
+		memset(&ms, 0, sizeof(ms));
+		ms.cls = -1;
+		memset(msDetails, 0, sizeof(msDetails));
+		msDetailNext = 0;
 		note[0] = 0;
 		noteLevel = 0;
 		noteUntil = 0.0f;
 		msgsInv = msgsTrade = msgsSearch = msgsBad = 0;
 		lastOpInv = lastOpTrade = lastOpSearch = 0;
+		msgsMs = lastOpMs = 0;
 	}
 
 	Kind* FindKind(int id)
@@ -327,6 +394,13 @@ struct Model
 				k = &kinds[0]; // the table is full: the oldest slot goes
 			memset(k, 0, sizeof(*k));
 		}
+		else if (0 != strncmp(k->name, nm, NAME_LEN - 1))
+		{
+			// the number names another thing now (msscript names a rolled cell's entry by the copy in it): what was told of the last is not this one's
+			k->haveDesc = false;
+			k->desc[0] = 0;
+			k->haveDetail = false;
+		}
 		k->used = true;
 		k->id = id;
 		k->stackMax = ClampInt(stackMax, 1, MAX_COUNT);
@@ -339,6 +413,225 @@ struct Model
 	{
 		const Kind* k = FindKind(id);
 		return k ? k->name : "ITEM";
+	}
+
+	// The tier of a kind (MSInv), nullptr for a plain one or one whose tier the server has not described.
+	const MsTier* TierOf(int id) const
+	{
+		const Kind* k = FindKind(id);
+		return (k && k->tier > 0 && k->tier <= ms.tiers) ? &ms.tier[k->tier - 1] : nullptr;
+	}
+
+	// The parts of a rolled item, nullptr when they have not come (or have been let go for others since).
+	const MsDetail* Detail(int id) const
+	{
+		const Kind* k = FindKind(id);
+		if (!k || !k->haveDetail)
+			return nullptr;
+		for (int i = 0; i < MS_DETAILS; i++)
+			if (msDetails[i].id == id)
+				return &msDetails[i];
+		return nullptr;
+	}
+
+	// The place for a kind's parts: its own, else the oldest; the kind that had that one asks again when it is next selected.
+	MsDetail* DetailSlot(int id)
+	{
+		for (int i = 0; i < MS_DETAILS; i++)
+			if (msDetails[i].id == id)
+				return &msDetails[i];
+		MsDetail* d = &msDetails[msDetailNext];
+		msDetailNext = (msDetailNext + 1) % MS_DETAILS;
+		Kind* old = d->id ? FindKind(d->id) : nullptr;
+		if (old)
+		{
+			old->haveDetail = false;
+			old->haveDesc = false;
+		}
+		memset(d, 0, sizeof(*d));
+		d->id = id;
+		return d;
+	}
+
+	// The name an item's picture is found by: the one MSInv gave, else its name.
+	const char* PictureName(int id) const
+	{
+		const Kind* k = FindKind(id);
+		return (k && k->icon[0]) ? k->icon : KindName(id);
+	}
+
+	// An item's name on a tile that carries a marker: msscript names an equipped item "<name> (equipped)", which the marker says already.
+	void ShownName(int id, int marks, char* out, int size) const
+	{
+		snprintf(out, size, "%s", KindName(id));
+		const char* tail = " (equipped)";
+		const int n = (int)strlen(out), t = (int)strlen(tail);
+		if (marks && n > t && 0 == strcmp(out + n - t, tail))
+			out[n - t] = 0;
+	}
+
+	// The name on a tile: ShownName less the tier's word before it ("Sound Beretta 92F" is "Beretta 92F"), the tile's border showing the tier and the
+	// panel keeping the whole name. A name that does not start with the tier's word stays whole.
+	void TileName(int id, int marks, char* out, int size) const
+	{
+		ShownName(id, marks, out, size);
+		const MsTier* t = TierOf(id);
+		if (!t || !t->name[0])
+			return;
+		const int n = (int)strlen(t->name);
+		if (0 == strncmp(out, t->name, n) && out[n] == ' ' && out[n + 1])
+			memmove(out, out + n + 1, strlen(out + n + 1) + 1);
+	}
+
+	// MSInv. A message is checked as H9Inv's are; one that is not whole changes nothing it had not read before it broke off.
+	void OnMs(const void* buf, int size, float now)
+	{
+		(void)now;
+		Reader r(buf, size);
+		const int op = r.Byte();
+		if (!r.ok)
+		{
+			msgsBad++;
+			return;
+		}
+		msgsMs++;
+		lastOpMs = op;
+		ms.active = true;
+		switch (op)
+		{
+		case MS_TIERS:
+		{
+			const int count = r.Byte();
+			MsTier t[MS_TIERS_MAX];
+			int n = 0;
+			for (int k = 0; k < count && r.ok; k++)
+			{
+				MsTier one;
+				one.r = r.Byte();
+				one.g = r.Byte();
+				one.b = r.Byte();
+				r.String(one.name, sizeof(one.name));
+				if (r.ok && n < MS_TIERS_MAX)
+					t[n++] = one;
+			}
+			if (!r.ok)
+			{
+				msgsBad++;
+				return;
+			}
+			memcpy(ms.tier, t, sizeof(t));
+			ms.tiers = n;
+			return;
+		}
+		case MS_HEAD:
+		{
+			const int level = r.Byte();
+			const int power = r.Short();
+			const int cls = r.Byte();
+			char nm[NAME_LEN];
+			r.String(nm, sizeof(nm));
+			if (!r.ok)
+			{
+				msgsBad++;
+				return;
+			}
+			ms.head = true;
+			ms.level = level;
+			ms.power = power < 0 ? 0 : power;
+			ms.cls = cls == 255 ? -1 : cls;
+			memcpy(ms.className, nm, sizeof(ms.className));
+			return;
+		}
+		case MS_KINDS:
+		{
+			const int count = r.Byte();
+			for (int k = 0; k < count && r.ok; k++)
+			{
+				const int id = r.Short();
+				const int tier = r.Byte();
+				char pic[NAME_LEN];
+				r.String(pic, sizeof(pic));
+				Kind* kd = r.ok ? FindKind(id) : nullptr;
+				if (!kd)
+					continue;
+				if (kd->tier != tier)
+					kd->haveDetail = false;
+				kd->tier = ClampInt(tier, 0, MS_TIERS_MAX);
+				memcpy(kd->icon, pic, sizeof(kd->icon));
+			}
+			if (!r.ok)
+				msgsBad++;
+			return;
+		}
+		case MS_MARKS:
+		{
+			const int first = r.Short();
+			const int count = r.Byte();
+			for (int k = 0; k < count && r.ok; k++)
+			{
+				const int m = r.Byte();
+				const int at = first + k;
+				if (r.ok && at >= 0 && at < MAX_CELLS)
+					cells[at].marks = cells[at].kind ? (m & (MARK_WIELDED | MARK_WORN)) : 0;
+			}
+			if (!r.ok)
+				msgsBad++;
+			return;
+		}
+		case MS_DETAIL:
+		{
+			const int id = r.Short();
+			const int tier = r.Byte();
+			const int rating = r.Short();
+			const int count = r.Byte();
+			char st[MS_STATS][MS_STAT_LEN];
+			int n = 0;
+			for (int k = 0; k < count && r.ok; k++)
+			{
+				char line[MS_STAT_LEN];
+				r.String(line, sizeof(line));
+				if (r.ok && n < MS_STATS)
+					memcpy(st[n++], line, sizeof(line));
+			}
+			Kind* kd = FindKind(id);
+			if (!r.ok || !kd)
+			{
+				if (!r.ok)
+					msgsBad++;
+				return;
+			}
+			kd->tier = ClampInt(tier, 0, MS_TIERS_MAX);
+			MsDetail* d = DetailSlot(id);
+			d->rating = rating < 0 ? 0 : rating;
+			d->nstats = n;
+			memcpy(d->stats, st, sizeof(st));
+			d->nperks = 0; // the PERKs follow
+			kd->haveDetail = true;
+			return;
+		}
+		case MS_PERK:
+		{
+			const int id = r.Short();
+			const int idx = r.Byte();
+			char nm[NAME_LEN], text[DESC_LEN];
+			r.String(nm, sizeof(nm));
+			r.String(text, sizeof(text));
+			MsDetail* d = (r.ok && Detail(id)) ? DetailSlot(id) : nullptr; // the DETAIL comes first
+			if (!r.ok || !d || idx < 0 || idx >= MS_PERKS)
+			{
+				msgsBad++;
+				return;
+			}
+			memcpy(d->perkName[idx], nm, sizeof(nm));
+			memcpy(d->perkText[idx], text, sizeof(text));
+			if (d->nperks < idx + 1)
+				d->nperks = idx + 1;
+			return;
+		}
+		default:
+			msgsBad++;
+			return;
+		}
 	}
 
 	int Used() const // cells that hold something
@@ -441,7 +734,10 @@ struct Model
 				cells[at].kind = (kind > 0 && n > 0) ? kind : 0;
 				cells[at].n = (kind > 0 && n > 0) ? ClampInt(n, 1, MAX_COUNT) : 0;
 				if (cells[at].kind == 0)
+				{
 					cells[at].reserved = 0;
+					cells[at].marks = 0;
+				}
 			}
 			if (!r.ok)
 				msgsBad++;

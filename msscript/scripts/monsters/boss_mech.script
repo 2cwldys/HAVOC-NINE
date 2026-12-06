@@ -1,0 +1,874 @@
+// HAVOC 9 adventure: THE EXCAVATOR, the Mars strike's boss (msscript/design/strike-mars.md, task BO). A heavy work
+// mech of the Middle Sea Republic's mining outpost, armed: a rotary gun on each forearm and a rocket pod on the right
+// shoulder. Model: msscript/monsters/boss_mech.mdl, a re-skin of Classic's Iron Guardian (MSRevive assets, GPLv3) under hard
+// shells of our own, made by HAVOC-NINE/msscript/models/monsters/boss_mech/build.mjs; its animations are the guardian's, plus
+// "aim" (15).
+// Built on Classic's base_monster_new (the same AI as the mutant); the boss's own attacks run from boss_think below,
+// so the base only walks it to range and keeps its target (NPC_NO_ATTACK).
+//
+// THE FIGHT, by its health (all the numbers are the constants below):
+//   Phase 1 (100% to 66%): gun sweeps (a spin-up sound and a 0.9 s pause, then 18 rounds sweeping 60 degrees across
+//     the target over 1.8 s; a round hurts whoever stands inside the sweep's 9-degree beam in the open) and a stomp
+//     when a player comes within 260 units (a hiss, 0.95 s, then a blow, a push and a screen shake to everyone that
+//     close).
+//   Phase 2 (66% to 33%): the rocket pod opens. Rocket volleys (a warning sound and a 1.3 s pause with the arms
+//     spread, then 3 rockets 0.4 s apart, real projectiles with 170 units of blast) and a charge (a roar and a 1.2 s
+//     pause, then a run at the player's place at about 340 units a second for up to 2.5 s; it hurts and throws
+//     whoever it passes, and stops dazed for 2 s when it runs into cover; both shake the screen). Each rocket's blast
+//     gives a small shake.
+//   Phase 3 (under 33%): it calls drones (a siren and a 1.5 s pause, then 2 flying drones and 2 crawler drones near
+//     it, 6 alive at most, every 22 s) and everything comes 35% sooner; 5 rockets a volley.
+//   Health: 9000 for one player (or the info_ms_boss health key), 75% more for each other player within 3000 units
+//   when it first sees one
+//   (2 players 15750, 3: 22500, 4: 29250). Bullets do their full damage (takedmg all 1.0).
+//
+// FOR THE STRIKE SYSTEMS (task ST, msscript/src/plugin/strike.cpp), as ST built it:
+//   - The map's info_ms_boss spawns this script through the plugin; ST counts the boss dead once it is no longer
+//     alive. The bar reads pev->health against the highest of the starting health and MaxHP(); "hp" sets both, at the
+//     spawn (9000) and again when it scales at the first sight. An info_ms_boss health key overrides the spawn's.
+//   - NPC_BOSS_PHASE (1, 2 or 3), a script variable of the monster: the bar shows "Phase N".
+//   - The drones: ST does not track them. On its death the boss kills them (game_death); when ST removes it without a
+//     death (a wipe resets the fight), monsters/boss_mech_leash removes them within a second.
+//   - Also kept, for anyone who wants them: NPC_IS_BOSS 1, BOSS_ACTIVE, BOSS_PHASE, BOSS_DEAD; the globals
+//     G_STRIKE_BOSS (its id), G_STRIKE_BOSS_ACTIVE, G_STRIKE_BOSS_PHASE, G_STRIKE_BOSS_DEAD, G_STRIKE_BOSS_ORIGIN; and
+//     callexternal all ext_strike_boss_active <id>, ext_strike_boss_phase <id> <phase>, ext_strike_boss_died <id> <origin>.
+{
+	const BOSS_NAME "the|Excavator"
+	const MONSTER_MODEL msscript/monsters/boss_mech.mdl
+
+	setvar ANIM_IDLE idle
+	setvar ANIM_WALK walk
+	setvard ANIM_RUN run
+	setvard ANIM_DEATH die
+	setvard ANIM_ATTACK stomp
+	const ANIM_AIM aim				// the end of "draw" held: the right gun arm forward (added by build.mjs)
+	const ANIM_RAISE draw			// the gun arm raised (the guardian's sword draw)
+	const ANIM_STOMP stomp
+	const ANIM_ROAR rawr			// arms spread: the rocket volley's, the charge's and the drones' warning
+	const ANIM_DAZED recharge		// arms up, stunned after running into cover
+
+	// HEALTH: 9000 for one, +75% for each other player near at the first sight
+	const BOSS_HP_SOLO 9000
+	const BOSS_HP_PER_PLAYER 0.75
+	const BOSS_SCALE_RANGE 3000
+	const BOSS_MAX_PLAYERS 4
+	const PHASE2_RATIO 0.66
+	const PHASE3_RATIO 0.33
+
+	// Between two attacks (phase 3 multiplies every wait by BOSS_FAST)
+	const BOSS_GAP 1.4
+	const BOSS_FAST 0.65
+
+	// THE GUN SWEEP
+	const SWEEP_FREQ 4.5			// seconds between sweeps
+	const SWEEP_WINDUP 0.9			// the spin-up: sound, arm raised, a red light; then the rounds
+	const SWEEP_SHOTS 18
+	const SWEEP_INTERVAL 0.1
+	const SWEEP_ARC 60				// degrees swept, centred on the target as the sweep starts
+	const SWEEP_BEAM 9				// a round hits whoever is within this many degrees of where the guns point
+	const SWEEP_RANGE 2200
+	const SWEEP_DMG_LOW 5
+	const SWEEP_DMG_HIGH 8			// standing still in the open costs about 6 rounds: 30-50
+
+	// THE STOMP
+	const STOMP_FREQ 6.0
+	const STOMP_RANGE 260			// a player this near makes it stomp, and is hit by it
+	const STOMP_WINDUP 0.95			// the stomp animation's blow (frame 14 of 30 at 15 a second)
+	const STOMP_DMG 30
+	const STOMP_PUSH 650
+	const SHAKE_STOMP_AMP 10			// the ground shakes (effect screenshake: amplitude 0-16, felt within the radius)
+	const SHAKE_STOMP_RADIUS 700
+
+	// THE ROCKETS (phase 2): real projectiles, monsters/boss_mech_rocket
+	const ROCKET_FREQ 10.0
+	const ROCKET_WINDUP 1.3
+	const ROCKET_COUNT 3
+	const ROCKET_COUNT_P3 5
+	const ROCKET_GAP 0.4
+	const ROCKET_SPEED 950
+	const ROCKET_DMG 34				// at the blast's middle; its edge (170 units) does less (the rocket script)
+	const ROCKET_SPREAD 3			// degrees
+	const ROCKET_RANGE 2600
+	const ROCKET_MINRANGE 300		// nearer than this it stomps or sweeps: a blast at its own feet would hit it and its drones
+	const ROCKET_SCRIPT monsters/boss_mech_rocket
+	const ROCKET_OFS (38,8,199)		// the pod's tube mouths: right, forward, up from its feet (the pod is on its right pauldron)
+
+	// THE CHARGE (phase 2)
+	const CHARGE_FREQ 14.0
+	const CHARGE_WINDUP 1.2
+	const CHARGE_TIME 2.5
+	const CHARGE_MOVESPEED 2.2		// the run animation's 168 units/s x the base framerate 0.92 x this: about 340
+	const CHARGE_MINRANGE 320
+	const CHARGE_MAXRANGE 1400
+	const CHARGE_HITRANGE 150
+	const CHARGE_DMG 28
+	const CHARGE_PUSH 800
+	const CHARGE_DAZE 2.0			// stopped by cover: dazed this long (the players' window)
+	const SHAKE_CHARGE_AMP 12		// the shake when it rams a player or runs into cover
+	const SHAKE_CHARGE_RADIUS 700
+
+	// THE DRONES (phase 3): EN's monsters, by their script ids
+	const DRONE_FLYER monsters/bat
+	const DRONE_CRAWLER monsters/giantrat
+	const DRONE_FREQ 22.0
+	const DRONE_WINDUP 1.5
+	const DRONE_MAX 6
+	const LEASH_SCRIPT monsters/boss_mech_leash	// removes the drones when the boss is removed without dying (a wipe reset)
+
+	// Walking: the walk animation moves it 56 units/s at 5 frames a second; framerate x movespeed 0.92 x 1.9 = about 98
+	const BOSS_FRAMERATE 0.92
+	const BOSS_MOVESPEED 1.9
+
+	const SND_SPINUP turret/tu_spinup.wav
+	const SND_GUN turret/tu_fire1.wav
+	const SND_SPINDOWN turret/tu_spindown.wav
+	const SND_HISS ambience/steamburst1.wav
+	const SND_STOMP weapons/mortarhit.wav
+	const SND_WARN ambience/warn2.wav
+	const SND_ROCKET weapons/rocketfire1.wav
+	const SND_ROAR monsters/guardian/rawr.wav
+	const SND_SIREN ambience/siren.wav
+	const SND_STEP1 monsters/guardian/step1.wav
+	const SND_STEP2 monsters/guardian/step2.wav
+	const SND_JOINT1 monsters/guardian/joint_move1.wav
+	const SND_JOINT2 monsters/guardian/joint_move2.wav
+	const SND_STRUCK1 monsters/guardian/struck1.wav
+	const SND_STRUCK2 monsters/guardian/struck2.wav
+	const SND_PAIN1 monsters/guardian/pain1.wav
+	const SND_PAIN2 monsters/guardian/pain2.wav
+	const SND_PAIN3 monsters/guardian/pain3.wav
+	const SND_DEATH monsters/guardian/death.wav
+	const SND_BOOM weapons/explode3.wav
+
+	const FX_SCRIPT monsters/boss_mech_cl
+	const SPR_BOOM zerogxplode.spr		// the effects script's fireball, precached here at the map's start
+	const NPC_BOSS_REGEN_RATE 0		// Classic's boss heals 10% when it kills a player (base_monster_shared): not here
+
+	precache MONSTER_MODEL
+	precache SND_SPINUP
+	precache SND_GUN
+	precache SND_SPINDOWN
+	precache SND_HISS
+	precache SND_STOMP
+	precache SND_WARN
+	precache SND_ROCKET
+	precache SND_ROAR
+	precache SND_SIREN
+	precache SND_STEP1
+	precache SND_STEP2
+	precache SND_JOINT1
+	precache SND_JOINT2
+	precache SND_STRUCK1
+	precache SND_STRUCK2
+	precache SND_PAIN1
+	precache SND_PAIN2
+	precache SND_PAIN3
+	precache SND_DEATH
+	precache SND_BOOM
+	precache SPR_BOOM
+
+	setvard NPC_IS_BOSS 1
+	setvard BOSS_PHASE 1
+	setvard NPC_BOSS_PHASE 1			// the strike's boss bar shows "Phase N" from this (task ST)
+	setvard BOSS_ACTIVE 0
+	setvard BOSS_DEAD 0
+	setvard NPC_GIVE_EXP 300			// Classic multiplies a boss's by 48 (base_monster_shared: x4, x8 as a boss, x1.5): 14400
+	setvard CAN_FLEE 0
+	setvard CAN_FLINCH 0
+	setvard IMMUNE_STUN 100%
+	setvard IMMUNE_VAMPIRE 1
+	setvard NPC_NO_ATTACK 1			// the base never swings: boss_think does the attacks
+	setvard ATTACK_MOVERANGE 420	// it walks until a target is this near, then stands and shoots (the base calls it ranged)
+	setvard ATTACK_RANGE STOMP_RANGE
+	setvard ATTACK_HITRANGE 320
+	setvard HEAR_RANGE_MAX 3000
+	setvard HEAR_RANGE_PLAYER 3000
+	setvard NPC_SIGHT_RANGE 3000
+	setvard NPC_GUN_PIERCE 1			// its pierce is the guns' rounds: the hit lines call it ballistic, as the guns' tooltips do (msworld.cpp MSGunWord)
+	setvard CHASE_RANGE 6000
+	setvard RETALIATE_CHANCE 100%
+	setvard AS_CUSTOM_UNSTUCK 1		// stuck on cover: npc_stuck below steps aside (base_anti_stuck)
+}
+
+{ game_precache
+	precachefile DRONE_FLYER
+	precachefile DRONE_CRAWLER
+	precachefile FX_SCRIPT
+	precachefile LEASH_SCRIPT
+	precachefile ROCKET_SCRIPT
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	name BOSS_NAME
+	setmodel MONSTER_MODEL
+	hp BOSS_HP_SOLO
+	width 72
+	height 200
+	setbbox npcsize
+	race undead						// the drones' race (vermin) is its ally, the players its enemy
+	blood none
+	roam 0							// it holds the pit until it sees someone
+	fov 360
+	hearingsensitivity 10
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	gold $rand(150,250)
+
+	takedmg all 1.0
+	takedmg poison 0.0
+	takedmg lightning 1.25
+	takedmg fire 0.75				// Thermal: an armoured work machine, slow to heat
+
+	setvard BOSS_NEXT_ACTION 0
+	setvard NEXT_SWEEP 0
+	setvard NEXT_STOMP 0
+	setvard NEXT_ROCKETS 0
+	setvard NEXT_CHARGE 0
+	setvard NEXT_DRONES 0
+	setvard DRONE_LIST ''
+	setvard LEASH_ID unset
+	setvarg G_STRIKE_BOSS $get(ent_me,id)
+	setvarg G_STRIKE_BOSS_ACTIVE 0
+	setvarg G_STRIKE_BOSS_PHASE 1
+	setvarg G_STRIKE_BOSS_DEAD 0
+	callevent 1.0 boss_think
+}
+
+{ npc_post_spawn
+	setanim.framerate BOSS_FRAMERATE
+	movespeed BOSS_MOVESPEED
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Waking: the first player it sees starts the fight; its health is set for the players near then
+{ npc_targetsighted
+	if !BOSS_ACTIVE
+	if !BOSS_DEAD
+	setvard BOSS_ACTIVE 1
+	callevent boss_scale
+	setvarg G_STRIKE_BOSS_ACTIVE 1
+	callexternal all ext_strike_boss_active $get(ent_me,id)
+	messageall y "The excavator is armed. Bring it down."
+	callevent boss_busy 2.4
+	setmovedest PARAM1 9999
+	playanim critical ANIM_ROAR
+	setanim.framerate 1.0
+	playsound 2 10 SND_ROAR
+	callevent 2.2 attack_done
+}
+
+{ boss_scale
+	local L_NEAR $get_tsphere(player,BOSS_SCALE_RANGE)
+	local L_COUNT 1
+	if ( L_NEAR isnot none ) local L_COUNT $get_token_amt(L_NEAR)
+	if ( L_COUNT < 1 ) local L_COUNT 1
+	if ( L_COUNT > BOSS_MAX_PLAYERS ) local L_COUNT BOSS_MAX_PLAYERS
+	local L_HP L_COUNT
+	subtract L_HP 1
+	multiply L_HP BOSS_HP_PER_PLAYER
+	add L_HP 1
+	multiply L_HP $get(ent_me,maxhp)		// the spawn's health: BOSS_HP_SOLO, or the info_ms_boss health key
+	hp L_HP
+	setvard BOSS_PLAYERS L_COUNT
+	dbg boss_mech: scaled for L_COUNT players, hp L_HP
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// The brain: five times a second, the phase, then an attack when none is running and the last one's wait is over
+{ boss_think
+	callevent 0.2 boss_think
+	if $get(ent_me,isalive)
+	if ( LEASH_ID isnot unset ) callexternal LEASH_ID leash_beat
+	if ( NPCATK_TARGET equals unset ) callevent boss_find_player
+	if BOSS_ACTIVE
+	callevent boss_check_phase
+	if !BOSS_BUSY
+	if game.time > BOSS_NEXT_ACTION
+	if NPCATK_TARGET isnot unset
+	if $get(NPCATK_TARGET,isalive)
+	callevent boss_pick_attack
+}
+
+// The base's eyes ($cansee(enemy)) look in a cone and take the nearest thing they see, which can be the hidden Game
+// Master; a player behind it or beside it would wake nothing. So: the nearest living player in sight of its chest
+{ boss_find_player
+	setvard FIND_LIST $get_tsphere(player,NPC_SIGHT_RANGE)
+	setvard FIND_BEST none
+	setvard FIND_DIST 99999
+	if FIND_LIST isnot none
+	calleventloop $get_token_amt(FIND_LIST) boss_find_one
+	if FIND_BEST isnot none
+	callevent npcatk_settarget FIND_BEST boss_find_player
+}
+{ boss_find_one
+	local L_ID $get_token(FIND_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	local L_DIST $get(L_ID,range)
+	if L_DIST < FIND_DIST
+	local L_CHEST $get(ent_me,origin)
+	vectoradd L_CHEST (0,0,150)
+	local L_EYES $get(L_ID,origin)
+	vectoradd L_EYES (0,0,28)
+	local L_TRACE $get_traceline(L_CHEST,L_EYES,worldonly)
+	if $dist(L_TRACE,L_EYES) < 8
+	setvard FIND_BEST L_ID
+	setvard FIND_DIST L_DIST
+}
+
+{ boss_check_phase
+	local L_RATIO $get(ent_me,hp)
+	divide L_RATIO $get(ent_me,maxhp)
+	if ( BOSS_PHASE == 2 )
+	{
+		if ( L_RATIO <= PHASE3_RATIO ) callevent boss_enter_phase 3
+	}
+	if ( BOSS_PHASE == 1 )
+	{
+		if ( L_RATIO <= PHASE2_RATIO ) callevent boss_enter_phase 2
+	}
+}
+
+{ boss_enter_phase
+	setvard BOSS_PHASE PARAM1
+	setvard NPC_BOSS_PHASE PARAM1
+	setvarg G_STRIKE_BOSS_PHASE PARAM1
+	callexternal all ext_strike_boss_phase $get(ent_me,id) PARAM1
+	local L_NOW game.time
+	if ( PARAM1 == 2 )
+	{
+		messageall y "Its rocket pod is open. Find cover."
+		setvard NEXT_ROCKETS L_NOW
+		add NEXT_ROCKETS 1.0
+		setvard NEXT_CHARGE L_NOW
+		add NEXT_CHARGE 7.0
+	}
+	if ( PARAM1 == 3 )
+	{
+		messageall r "It is calling its drones."
+		setvard NEXT_DRONES L_NOW
+		setvard NEXT_ROCKETS L_NOW
+		add NEXT_ROCKETS 4.0
+	}
+	dbg boss_mech: phase PARAM1 at hp $get(ent_me,hp) of $get(ent_me,maxhp)
+}
+
+// The wait after an attack, shorter in phase 3
+{ boss_wait
+	local L_WAIT PARAM1
+	if ( BOSS_PHASE >= 3 ) multiply L_WAIT BOSS_FAST
+	local L_AT game.time
+	add L_AT L_WAIT
+	return L_AT
+}
+
+{ boss_pick_attack
+	local L_NOW game.time
+	local L_RANGE $get(NPCATK_TARGET,range)
+	local L_SEES $cansee(NPCATK_TARGET)
+	setvard BOSS_PICK none
+
+	if ( L_RANGE < STOMP_RANGE )
+	{
+		if ( L_NOW > NEXT_STOMP ) setvard BOSS_PICK stomp
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( BOSS_PHASE >= 3 )
+		{
+			if ( L_NOW > NEXT_DRONES ) setvard BOSS_PICK drones
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( BOSS_PHASE >= 2 )
+		{
+			if ( L_NOW > NEXT_ROCKETS )
+			{
+				if ( L_RANGE < ROCKET_RANGE )
+				{
+					if ( L_RANGE > ROCKET_MINRANGE ) setvard BOSS_PICK rockets
+				}
+			}
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( BOSS_PHASE >= 2 )
+		{
+			if ( L_NOW > NEXT_CHARGE )
+			{
+				if ( L_SEES )
+				{
+					if ( L_RANGE > CHARGE_MINRANGE )
+					{
+						if ( L_RANGE < CHARGE_MAXRANGE ) setvard BOSS_PICK charge
+					}
+				}
+			}
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( L_NOW > NEXT_SWEEP )
+		{
+			if ( L_SEES )
+			{
+				if ( L_RANGE < SWEEP_RANGE ) setvard BOSS_PICK sweep
+			}
+		}
+	}
+	if BOSS_PICK isnot none
+	dbg boss_mech: phase BOSS_PHASE picks BOSS_PICK at range L_RANGE
+	if ( BOSS_PICK equals stomp ) callevent do_stomp
+	if ( BOSS_PICK equals drones ) callevent do_drones
+	if ( BOSS_PICK equals rockets ) callevent do_rockets
+	if ( BOSS_PICK equals charge ) callevent do_charge
+	if ( BOSS_PICK equals sweep ) callevent do_sweep
+}
+
+// Busy: no other attack, no walking, no anti-stuck count while it lasts (base_anti_stuck's AS_ATTACKING)
+{ boss_busy
+	setvard BOSS_BUSY 1
+	setvard NPC_NO_MOVE 1
+	setvard AS_ATTACKING game.time
+	add AS_ATTACKING PARAM1
+	setvard BOSS_BUSY_UNTIL game.time
+	add BOSS_BUSY_UNTIL PARAM1
+	add BOSS_BUSY_UNTIL 3.0			// a safety: attack_done comes by itself if an attack's chain is cut
+}
+
+{ attack_done
+	setvard BOSS_BUSY 0
+	setvard NPC_NO_MOVE 0
+	setvard SWEEPING 0
+	setvard CHARGING 0
+	setvard DOING_STOMP 0
+	playanim break
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	setanim.framerate BOSS_FRAMERATE
+	movespeed BOSS_MOVESPEED
+	setvard BOSS_NEXT_ACTION $func(boss_wait,BOSS_GAP)
+	if NPCATK_TARGET isnot unset
+	setmovedest NPCATK_TARGET ATTACK_MOVERANGE
+}
+
+{
+	repeatdelay 1.0
+	if BOSS_BUSY
+	if game.time > BOSS_BUSY_UNTIL
+	dbg boss_mech: an attack did not finish, freed
+	callevent attack_done
+}
+
+// The red warning light on the mech, for a telegraph (the client effects script, run on the server)
+{ boss_warn_light
+	clientevent new all FX_SCRIPT warn $get(ent_me,index) PARAM1
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE GUN SWEEP: spin-up and the arm raised, then the rounds sweep across the target from one side to the other
+{ do_sweep
+	setvard NEXT_SWEEP $func(boss_wait,SWEEP_FREQ)
+	local L_TIME SWEEP_SHOTS
+	multiply L_TIME SWEEP_INTERVAL
+	add L_TIME SWEEP_WINDUP
+	callevent boss_busy L_TIME
+	setvard SWEEP_TARGET NPCATK_TARGET
+	setmovedest SWEEP_TARGET 9999
+	playanim critical ANIM_RAISE
+	setanim.framerate 2.0
+	playsound 1 10 SND_SPINUP
+	callevent boss_warn_light SWEEP_WINDUP
+	callevent SWEEP_WINDUP sweep_start
+}
+
+{ sweep_start
+	if $get(ent_me,isalive)
+	if BOSS_BUSY
+	setidleanim ANIM_AIM
+	playanim critical ANIM_AIM
+	setanim.framerate 1.0
+	setmovedest none
+	local L_HALF SWEEP_ARC
+	multiply L_HALF 0.5
+	setvard SWEEP_YAW $angles($get(ent_me,origin),$get(SWEEP_TARGET,origin))
+	setvard SWEEP_DIR 1
+	if ( $rand(0,1) == 1 ) setvard SWEEP_DIR -1
+	setvard SWEEP_STEP SWEEP_ARC
+	divide SWEEP_STEP SWEEP_SHOTS
+	multiply SWEEP_STEP SWEEP_DIR
+	local L_BACK L_HALF
+	multiply L_BACK SWEEP_DIR
+	subtract SWEEP_YAW L_BACK
+	setvard SWEEP_N 0
+	setvard SWEEPING 1
+	clientevent new all FX_SCRIPT guns $get(ent_me,index) 1.8
+	callevent sweep_shot
+}
+
+{ sweep_shot
+	if SWEEPING
+	if $get(ent_me,isalive)
+	setangle face.yaw SWEEP_YAW
+	local L_ODD SWEEP_N
+	mod L_ODD 2
+	if ( L_ODD == 0 ) playsound 1 10 SND_GUN
+	setvard SWEEP_LIST $get_tsphere(player,SWEEP_RANGE)
+	if ( SWEEP_LIST isnot none ) calleventloop $get_token_amt(SWEEP_LIST) sweep_hit_one
+	add SWEEP_YAW SWEEP_STEP
+	add SWEEP_N 1
+	if ( SWEEP_N < SWEEP_SHOTS ) callevent SWEEP_INTERVAL sweep_shot
+	else callevent sweep_end
+}
+
+// One player, one round: inside the beam and in the open (no wall between the guns and them)
+{ sweep_hit_one
+	local L_ID $get_token(SWEEP_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	local L_ME $get(ent_me,origin)
+	local L_THEM $get(L_ID,origin)
+	local L_DIFF $angles(L_ME,L_THEM)
+	subtract L_DIFF SWEEP_YAW
+	if ( L_DIFF > 180 ) subtract L_DIFF 360
+	if ( L_DIFF < -180 ) add L_DIFF 360
+	if ( L_DIFF < 0 ) multiply L_DIFF -1
+	if L_DIFF < SWEEP_BEAM
+	local L_GUNS L_ME
+	vectoradd L_GUNS (0,0,120)
+	local L_AIM L_THEM
+	vectoradd L_AIM (0,0,20)
+	local L_TRACE $get_traceline(L_GUNS,L_AIM,worldonly)
+	if $dist(L_TRACE,L_AIM) < 16
+	dodamage L_ID direct $randf(SWEEP_DMG_LOW,SWEEP_DMG_HIGH) 100% ent_me pierce
+}
+
+{ sweep_end
+	setvard SWEEPING 0
+	playsound 1 10 SND_SPINDOWN
+	setidleanim ANIM_IDLE
+	callevent 0.4 attack_done
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE STOMP: a hiss and the foot raised, then a blow to everyone near and a push away from it
+{ do_stomp
+	setvard NEXT_STOMP $func(boss_wait,STOMP_FREQ)
+	callevent boss_busy 2.2
+	setvard DOING_STOMP 1
+	setmovedest NPCATK_TARGET 9999
+	playanim critical ANIM_STOMP
+	setanim.framerate 1.0
+	playsound 2 10 SND_HISS
+	callevent boss_warn_light STOMP_WINDUP
+	callevent STOMP_WINDUP stomp_hit
+}
+
+{ stomp_hit
+	if DOING_STOMP
+	if $get(ent_me,isalive)
+	playsound 0 10 SND_STOMP
+	clientevent new all FX_SCRIPT dust $get(ent_me,origin)
+	effect screenshake $get(ent_me,origin) SHAKE_STOMP_AMP 90 1.0 SHAKE_STOMP_RADIUS
+	setvard STOMP_LIST $get_tsphere(player,STOMP_RANGE)
+	if ( STOMP_LIST isnot none ) calleventloop $get_token_amt(STOMP_LIST) stomp_hit_one
+	callevent 1.0 attack_done
+}
+
+{ stomp_hit_one
+	local L_ID $get_token(STOMP_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct STOMP_DMG 100% ent_me blunt
+	local L_YAW $angles($get(ent_me,origin),$get(L_ID,origin))
+	addvelocity L_ID $relvel($vec(0,L_YAW,0),$vec(0,STOMP_PUSH,260))
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE ROCKETS: a warning and the arms spread, then a volley, each rocket at a player in turn
+{ do_rockets
+	setvard NEXT_ROCKETS $func(boss_wait,ROCKET_FREQ)
+	setvard ROCKETS_LEFT ROCKET_COUNT
+	if ( BOSS_PHASE >= 3 ) setvard ROCKETS_LEFT ROCKET_COUNT_P3
+	local L_TIME ROCKETS_LEFT
+	multiply L_TIME ROCKET_GAP
+	add L_TIME ROCKET_WINDUP
+	callevent boss_busy L_TIME
+	setmovedest NPCATK_TARGET 9999
+	playanim critical ANIM_ROAR
+	setanim.framerate 1.0
+	playsound 2 10 SND_WARN
+	callevent boss_warn_light ROCKET_WINDUP
+	setvard ROCKET_N 0
+	callevent ROCKET_WINDUP rocket_fire
+}
+
+{ rocket_fire
+	if $get(ent_me,isalive)
+	if BOSS_BUSY
+	local L_TARGET NPCATK_TARGET
+	local L_LIST $get_tsphere(player,ROCKET_RANGE)
+	if ( L_LIST isnot none )
+	{
+		local L_PICK ROCKET_N
+		mod L_PICK $get_token_amt(L_LIST)
+		local L_TARGET $get_token(L_LIST,$int(L_PICK))
+	}
+	if ( $get(L_TARGET,isalive) )
+	{
+		setmovedest L_TARGET 9999
+		tossprojectile L_TARGET ROCKET_SPEED ROCKET_DMG ROCKET_SPREAD ROCKET_SCRIPT ROCKET_OFS
+		playsound 1 10 SND_ROCKET
+	}
+	add ROCKET_N 1
+	subtract ROCKETS_LEFT 1
+	if ( ROCKETS_LEFT > 0 ) callevent ROCKET_GAP rocket_fire
+	else callevent 0.6 attack_done
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE CHARGE: a roar, then a run at where the player stood; it stops at the place, after CHARGE_TIME, or dazed at cover
+{ do_charge
+	setvard NEXT_CHARGE $func(boss_wait,CHARGE_FREQ)
+	local L_TIME CHARGE_WINDUP
+	add L_TIME CHARGE_TIME
+	add L_TIME CHARGE_DAZE
+	callevent boss_busy L_TIME
+	setvard CHARGE_TARGET NPCATK_TARGET
+	setmovedest CHARGE_TARGET 9999
+	playanim critical ANIM_ROAR
+	setanim.framerate 1.0
+	playsound 2 10 SND_ROAR
+	callevent boss_warn_light CHARGE_WINDUP
+	callevent CHARGE_WINDUP charge_go
+}
+
+{ charge_go
+	if $get(ent_me,isalive)
+	if BOSS_BUSY
+	// the place: where the player stands now, and a little past it
+	local L_ME $get(ent_me,origin)
+	local L_YAW $angles(L_ME,$get(CHARGE_TARGET,origin))
+	local L_DIST $dist(L_ME,$get(CHARGE_TARGET,origin))
+	add L_DIST 120
+	setvard CHARGE_POINT L_ME
+	vectoradd CHARGE_POINT $relpos($vec(0,L_YAW,0),$vec(0,L_DIST,0))
+	setvard CHARGE_HIT ''
+	setvard CHARGE_END game.time
+	add CHARGE_END CHARGE_TIME
+	setvard CHARGE_LASTPOS L_ME
+	setvard CHARGE_STILL 0
+	setvard CHARGING 1
+	playanim break
+	setmoveanim ANIM_RUN
+	setidleanim ANIM_RUN
+	setanim.framerate BOSS_FRAMERATE
+	movespeed CHARGE_MOVESPEED
+	setmovedest CHARGE_POINT 40
+	callevent 0.1 charge_tick
+}
+
+{ charge_tick
+	if CHARGING
+	if $get(ent_me,isalive)
+	local L_ME $get(ent_me,origin)
+	setvard CHARGE_LIST $get_tsphere(player,CHARGE_HITRANGE)
+	if ( CHARGE_LIST isnot none ) calleventloop $get_token_amt(CHARGE_LIST) charge_hit_one
+	// stopped by something: it has hardly moved for three ticks
+	if ( $dist(L_ME,CHARGE_LASTPOS) < 8 ) add CHARGE_STILL 1
+	else setvard CHARGE_STILL 0
+	setvard CHARGE_LASTPOS L_ME
+	if ( CHARGE_STILL >= 3 )
+	{
+		callevent charge_stop dazed
+		exitevent
+	}
+	if ( $dist(L_ME,CHARGE_POINT) < 64 )
+	{
+		callevent charge_stop arrived
+		exitevent
+	}
+	if ( game.time > CHARGE_END )
+	{
+		callevent charge_stop time
+		exitevent
+	}
+	callevent 0.1 charge_tick
+}
+
+{ charge_hit_one
+	local L_ID $get_token(CHARGE_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	if $get_find_token(CHARGE_HIT,L_ID) == -1
+	token.add CHARGE_HIT L_ID
+	dodamage L_ID direct CHARGE_DMG 100% ent_me blunt
+	local L_YAW $angles($get(ent_me,origin),$get(L_ID,origin))
+	addvelocity L_ID $relvel($vec(0,L_YAW,0),$vec(0,CHARGE_PUSH,300))
+	playsound 0 10 SND_STOMP
+	effect screenshake $get(ent_me,origin) SHAKE_CHARGE_AMP 100 1.0 SHAKE_CHARGE_RADIUS
+}
+
+{ charge_stop
+	setvard CHARGING 0
+	movespeed BOSS_MOVESPEED
+	setmoveanim ANIM_WALK
+	setidleanim ANIM_IDLE
+	setmovedest none
+	dbg boss_mech: the charge ends PARAM1
+	if ( PARAM1 equals dazed )
+	{
+		playanim critical ANIM_DAZED
+		setidleanim ANIM_DAZED
+		setanim.framerate 1.0
+		playsound 2 10 SND_STOMP
+		effect screenshake $get(ent_me,origin) SHAKE_CHARGE_AMP 100 1.2 SHAKE_CHARGE_RADIUS
+		playsound 0 10 SND_PAIN1
+		callevent CHARGE_DAZE attack_done
+	}
+	else
+	{
+		playanim break
+		callevent 0.6 attack_done
+	}
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE DRONES: a siren and the arms spread, then two flying and two crawling drones round it, DRONE_MAX alive at most
+{ do_drones
+	setvard NEXT_DRONES game.time
+	add NEXT_DRONES DRONE_FREQ
+	callevent boss_busy 2.6
+	setmovedest NPCATK_TARGET 9999
+	playanim critical ANIM_ROAR
+	setanim.framerate 1.0
+	playsound 2 10 SND_SIREN
+	callevent boss_warn_light DRONE_WINDUP
+	callevent DRONE_WINDUP drones_spawn
+}
+
+{ drones_spawn
+	if $get(ent_me,isalive)
+	// the living ones still listed
+	setvard DRONES_ALIVE 0
+	setvard DRONE_KEEP ''
+	if ( DRONE_LIST isnot '' ) calleventloop $get_token_amt(DRONE_LIST) drone_count_one
+	setvard DRONE_LIST DRONE_KEEP
+	setvard DRONE_SLOT 0
+	calleventloop 4 drone_spawn_one
+	callevent 1.0 attack_done
+}
+
+{ drone_count_one
+	local L_ID $get_token(DRONE_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	add DRONES_ALIVE 1
+	token.add DRONE_KEEP L_ID
+}
+
+// The four places: front left, front right, back left, back right of it; a flyer high, a crawler on the ground. A place
+// behind a wall from the mech's chest is skipped
+{ drone_spawn_one
+	if DRONES_ALIVE < DRONE_MAX
+	local L_K game.script.iteration
+	local L_YAW game.monster.angles.yaw
+	add L_YAW 45
+	local L_TURN L_K
+	multiply L_TURN 90
+	add L_YAW L_TURN
+	local L_ME $get(ent_me,origin)
+	local L_POS L_ME
+	vectoradd L_POS $relpos($vec(0,L_YAW,0),$vec(0,170,0))
+	local L_SCRIPT DRONE_CRAWLER
+	local L_UP 24
+	local L_ODD L_K
+	mod L_ODD 2
+	if ( L_ODD == 0 )
+	{
+		local L_SCRIPT DRONE_FLYER
+		local L_UP 140
+	}
+	vectoradd L_POS z L_UP
+	local L_CHEST L_ME
+	vectoradd L_CHEST (0,0,120)
+	local L_TRACE $get_traceline(L_CHEST,L_POS,worldonly)
+	if $dist(L_TRACE,L_POS) < 8
+	createnpc L_SCRIPT L_POS
+	local L_DRONE $get(ent_lastcreated,id)
+	token.add DRONE_LIST L_DRONE
+	add DRONES_ALIVE 1
+	if ( LEASH_ID equals unset )
+	{
+		createnpc LEASH_SCRIPT L_ME $get(ent_me,id)
+		setvard LEASH_ID $get(ent_lastcreated,id)
+	}
+	callexternal LEASH_ID leash_add L_DRONE
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Stuck on cover while it walks to a player it cannot see (base_anti_stuck, AS_CUSTOM_UNSTUCK): a step to one side,
+// and a rocket volley at once in phase 2 and after, so the cover does not hold it
+{ npc_stuck
+	if !BOSS_BUSY
+	local L_SIDE 90
+	if ( $rand(0,1) == 1 ) local L_SIDE -90
+	local L_YAW game.monster.angles.yaw
+	add L_YAW L_SIDE
+	local L_POS $get(ent_me,origin)
+	vectoradd L_POS $relpos($vec(0,L_YAW,0),$vec(0,220,0))
+	setmovedest L_POS 32
+	dbg boss_mech: stuck, stepping aside
+	if BOSS_PHASE >= 2
+	setvard NEXT_ROCKETS 0
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Death: the drones go down with it; the strike systems are told where it fell
+{ game_death
+	setvard BOSS_DEAD 1
+	setvard BOSS_BUSY 1
+	setvard SWEEPING 0
+	setvard CHARGING 0
+	setvarg G_STRIKE_BOSS_DEAD 1
+	setvarg G_STRIKE_BOSS_ORIGIN $get(ent_me,origin)
+	callexternal all ext_strike_boss_died $get(ent_me,id) $get(ent_me,origin)
+	messageall y "The excavator is down."
+	playsound 2 10 SND_DEATH
+	playsound 1 10 SND_BOOM
+	clientevent new all FX_SCRIPT boom $get(ent_me,origin)
+	if ( DRONE_LIST isnot '' ) calleventloop $get_token_amt(DRONE_LIST) drone_kill_one
+}
+
+{ drone_kill_one
+	local L_ID $get_token(DRONE_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct 9999 100% ent_me generic
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Sounds: its steps (the model's own events), and the hits it takes
+{ frame_step1_start
+	playsound 0 8 SND_JOINT1
+}
+{ frame_step2_start
+	playsound 0 8 SND_JOINT2
+}
+{ frame_step1_land
+	playsound 0 10 SND_STEP1
+}
+{ frame_step2_land
+	playsound 0 10 SND_STEP2
+}
+
+{ game_struck
+	if ( game.time > NEXT_STRUCK_SOUND )
+	{
+		setvard NEXT_STRUCK_SOUND game.time
+		add NEXT_STRUCK_SOUND 0.4
+		playrandomsound 0 8 SND_STRUCK1 SND_STRUCK2
+	}
+	if game.time > NEXT_PAIN_SOUND
+	setvard NEXT_PAIN_SOUND game.time
+	add NEXT_PAIN_SOUND $randf(4,8)
+	playrandomsound 2 10 SND_PAIN1 SND_PAIN2 SND_PAIN3
+}

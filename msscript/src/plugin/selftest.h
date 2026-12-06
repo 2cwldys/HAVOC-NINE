@@ -1,0 +1,111 @@
+// msscript: checks of the hit's numbers (hitmath.h: the skill's factors, the level's penalty, critical hits) and of the hit
+// log's sentences (hitline.h), with no engine. Run by the harness (msharness --selftest; test/hitmath.mjs) and by the
+// plugin's msscript_crit test on a server. Check is called once a check, with its verdict and what it checked.
+#pragma once
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "hitmath.h"
+#include "hitline.h"
+
+static inline bool MSSelfTest_Near(float a, float b) { return fabs(a - b) < 0.0005f; }
+
+static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
+{
+	char What[256];
+#define MSST_NUM(got, want, text)                                                                                       \
+	do                                                                                                                  \
+	{                                                                                                                   \
+		float g_ = (float)(got), w_ = (float)(want);                                                                    \
+		snprintf(What, sizeof(What), "%s: %.4f (want %.4f)", text, g_, w_);                                             \
+		Check(MSSelfTest_Near(g_, w_), What);                                                                           \
+	} while (0)
+
+	// The skill's part
+	MSST_NUM(MSHit_GunSkillFactor(0), 1.0f, "a gun at Power 0");
+	MSST_NUM(MSHit_GunSkillFactor(50), 1.25f, "a gun at Power 50");
+	MSST_NUM(MSHit_GunSkillFactor(100), 1.5f, "a gun at Power 100");
+	MSST_NUM(MSHit_GunSkillFactor(250), 1.5f, "a gun above the most Power stays at the most");
+	MSST_NUM(MSHit_GunSkillFactor(-5), 1.0f, "a gun under Power 0 stays at the least");
+	MSST_NUM(MSHit_MeleeSkillFactor(0), 0.8f, "a melee blow at Power 0");
+	MSST_NUM(MSHit_MeleeSkillFactor(100), 1.5f, "a melee blow at Power 100");
+	MSST_NUM(MSHit_LevelFactor(2, 3), 0.6f, "under the item's level");
+	MSST_NUM(MSHit_LevelFactor(3, 3), 1.0f, "at the item's level");
+	MSST_NUM(MSHit_LevelFactor(0, 0), 1.0f, "an item with no level");
+	MSST_NUM(20 * MSHit_GunSkillFactor(100) * MSHit_LevelFactor(0, 5), 18.0f, "a 20 bullet, Power 100, under the gun's level");
+
+	// The chance by the skill's level, and the build-up
+	MSST_NUM(MSCrit_Chance(0, 0), 2.0f, "crit chance at skill 0");
+	MSST_NUM(MSCrit_Chance(10, 0), 3.0f, "crit chance at skill 10");
+	MSST_NUM(MSCrit_Chance(100, 0), 12.0f, "crit chance at skill 100");
+	MSST_NUM(MSCrit_Chance(0, 0.5f), 2.5f, "crit chance at skill 0 after two rolls that did not crit");
+
+	mscrit_t C;
+	memset(&C, 0, sizeof(C));
+	Check(!MSCrit_Roll(C, 10.0f, 7, true, 0, 99.0f), "a roll of 99 at 2% does not crit");
+	Check(!MSCrit_Landed(C), "a settled roll that did not crit tells nothing");
+	MSST_NUM(C.Built, CRIT_WEAPON_BUILD, "a failed roll builds the chance up");
+	Check(!MSCrit_Landed(C), "a roll settles once");
+	MSST_NUM(C.Built, CRIT_WEAPON_BUILD, "a roll builds up once, however many of its hits land");
+	MSCrit_Roll(C, 11.0f, 7, true, 0, 99.0f);
+	MSCrit_Landed(C);
+	MSST_NUM(C.Built, 2 * CRIT_WEAPON_BUILD, "two failed rolls build up twice");
+	MSCrit_Roll(C, 12.0f, 7, true, 0, 99.0f); // a roll whose hits never get through: as if never made
+	MSCrit_Roll(C, 13.0f, 7, true, 0, 99.0f);
+	MSCrit_Landed(C);
+	MSST_NUM(C.Built, 3 * CRIT_WEAPON_BUILD, "a roll that no hit settled builds nothing");
+	Check(MSCrit_Roll(C, 14.0f, 7, true, 0, 2.6f), "the built chance (2.75%) takes a roll of 2.6");
+	Check(MSCrit_Landed(C), "a settled crit is told");
+	MSST_NUM(C.Built, 0, "a crit clears the build-up");
+	Check(!MSCrit_Roll(C, 15.0f, 7, true, 0, 2.6f), "after the crit, 2.6 is over the 2% again");
+
+	// The window: a melee blow's roll covers its skill's blows for CRIT_WINDOW, a bullet's one shot
+	memset(&C, 0, sizeof(C));
+	Check(MSCrit_Roll(C, 20.0f, 1, false, 0, 0.0f), "a melee blow crits on a roll of 0");
+	Check(MSCrit_Roll(C, 20.2f, 1, false, 0, 99.0f), "a blow of that skill 0.2 s later shares the crit");
+	Check(!MSCrit_Roll(C, 20.0f + CRIT_WINDOW + 0.01f, 1, false, 0, 99.0f), "a blow after the window rolls again");
+	Check(MSCrit_Roll(C, 30.0f, 2, true, 0, 0.0f), "a shotgun's first pellet crits");
+	Check(MSCrit_Roll(C, 30.0f, 2, true, 0, 99.0f), "its other pellets in the same frame crit with it");
+	Check(!MSCrit_Roll(C, 30.1f, 2, true, 0, 99.0f), "an automatic gun's next round, 0.1 s on, rolls its own");
+	Check(MSCrit_Roll(C, 30.11f, 3, false, 0, 0.0f), "a blow of another skill inside the window rolls its own");
+	Check(!MSCrit_Roll(C, 29.0f, 3, false, 0, 99.0f), "time going back (a new map) rolls again");
+
+	// The multiplier, before the monster's takedmg weighs the element
+	MSST_NUM(20 * CRIT_WEAPON_MULT, 30.0f, "a crit of 20");
+	MSST_NUM(20 * CRIT_WEAPON_MULT * 1.5f, 45.0f, "a crit Shock hit of 20 on a Robot Grunt (lightning 1.5)");
+
+	// The hit log's sentences
+	struct line_t
+	{
+		const char *Name;
+		int Hits, Misses, Crits;
+		float Damage;
+		const char *Word, *Want;
+	};
+	static const line_t Lines[] = {
+		{"a Robot Grunt", 1, 0, 0, 6.8f, "ballistic", "You hit the Robot Grunt for 6.8 ballistic damage."},
+		{"a Robot Grunt", 1, 0, 1, 12, "ballistic", "You critically hit the Robot Grunt for 12 ballistic damage."},
+		{"a Robot Grunt", 6, 0, 0, 41, "shock", "You hit the Robot Grunt 6 times for 41 shock damage."},
+		{"a Robot Grunt", 6, 0, 2, 41, "ballistic", "You hit the Robot Grunt 6 times for 41 ballistic damage, 2 of them critical."},
+		{"a Robot Grunt", 3, 0, 1, 33, "ballistic", "You hit the Robot Grunt 3 times for 33 ballistic damage, one of them critical."},
+		{"a Robot Grunt", 2, 0, 2, 30, "ballistic", "You hit the Robot Grunt twice for 30 ballistic damage, both of them critical."},
+		{"a Robot Grunt", 8, 0, 8, 120, "ballistic", "You hit the Robot Grunt 8 times for 120 ballistic damage, all of them critical."},
+		{"a Robot Grunt", 4, 2, 1, 27, "ballistic", "You hit the Robot Grunt 4 times for 27 ballistic damage, one of them critical, and miss twice."},
+		{"a Robot Grunt", 4, 2, 0, 27, "ballistic", "You hit the Robot Grunt 4 times for 27 ballistic damage and miss twice."},
+		{"a Robot Grunt", 1, 1, 1, 15, "ballistic", "You critically hit the Robot Grunt for 15 ballistic damage and miss once."},
+		{"an Excavator", 1, 0, 1, 52, "", "You critically hit the Excavator for 52 damage."},
+		{"Grimjaw", 2, 0, 1, 40, "slash", "You hit Grimjaw twice for 40 slash damage, one of them critical."},
+		{"a Robot Grunt", 0, 3, 0, 0, "", "You miss the Robot Grunt 3 times."},
+		{"a Robot Grunt", 0, 1, 0, 0, "", "You miss the Robot Grunt."},
+	};
+	for (int i = 0; i < (int)(sizeof(Lines) / sizeof(Lines[0])); i++)
+	{
+		const line_t &L = Lines[i];
+		char Got[200];
+		MSHitLine(L.Name, L.Hits, L.Misses, L.Crits, L.Damage, L.Word, Got, sizeof(Got));
+		snprintf(What, sizeof(What), "hit line \"%s\"%s%s", Got, strcmp(Got, L.Want) ? " want " : "", strcmp(Got, L.Want) ? L.Want : "");
+		Check(!strcmp(Got, L.Want), What);
+	}
+#undef MSST_NUM
+}

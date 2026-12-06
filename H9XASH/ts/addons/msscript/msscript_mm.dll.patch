@@ -1,0 +1,48 @@
+H9XASH msscript_mm.dll -- the adventure mode's Metamod plugin, built from source
+==============================================================================
+
+What this is
+------------
+
+ts\addons\msscript\msscript_mm.dll is msscript: a Metamod plugin that runs Master Sword Classic's script engine and
+its systems inside The Specialists (msscript\README.md). It is built from msscript\src in this repository. Its
+interpreter, character and monster code is copied from Master Sword Classic's source as BerntA published it
+(BerntA/MasterSwordClassic, GPLv3; THIRD_PARTY_LICENSES\MasterSwordClassic-BerntA-GPLv3.txt), and every change to
+those copies is fenced in the source as `#ifndef MSSCRIPT // msscript: <why>` ... `#else` ... `#endif`, so the files
+still read line for line against Classic's. The rest (src\plugin, src\host, src\character, src\compat) is H9's.
+The whole plugin is under the GPLv3 (LICENSE-GPLV3.txt beside it).
+
+Deployed file : msscript_mm.dll
+Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-windows-msvc /O2 /MT /std:c++14, lld-link
+                /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
+Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
+                sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
+Size          : 2113024 bytes
+SHA256        : 1DB20B5437F15375E343B2DDE6BF3D7BA05F7E5109B67F508677BC75AB14428A
+Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
+                no linux line
+
+What it does
+------------
+
+On adv_ maps (msscript_mode auto, the default) it runs the adventure: a character screen, the Heavy, Recon and
+Engineer classes with their guns, shields, grenades, abilities and supers, monsters running Classic's scripts, strikes
+with waves, a boss and a chest of rolled gear, ammo drops, gun skill and critical hits,
+music, and the event log. On rp_ and tsrp_ maps it gives
+the character, class and abilities on TS's own rules; on any other map it loads and does nothing. TS itself is not
+changed. The client side is reTS's cl_dll\ms (client.dll.patch, item 57); each of its messages is sent only to a
+client that set the matching userinfo key. Commands and cvars: docs\COMMANDS.txt.
+
+History
+-------
+
+1. First build in H9XASH (2026-12-06). Tests: msscript\test\lang.mjs (Classic's language test), test\elements.mjs,
+   msscript_strike test 43/43 on a dedicated server on adv_mars.
+
+    msscript_mm.dll MD5 : 3fa543bde9924580eb482a445e6160c7
+
+2. Built again on 2026-12-06 after the merge with upstream H9; msscript\src did not change. The new DLL differs from
+   the one committed before it only in its link time stamps (4 bytes). Tests: test\lang.mjs 72 of 72 lines,
+   test\elements.mjs 40 of 40, test\hitmath.mjs 50 of 50.
+
+    msscript_mm.dll MD5 : 2d17cbd4e3bb2ced34fd4efab67f94fc

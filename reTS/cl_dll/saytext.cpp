@@ -27,6 +27,7 @@
 
 #include "vgui_TeamFortressViewport.h"
 #include "h9_racehud.h" // H9: H9RaceHud_ChatLeft
+#include "ms/eventlog.h" // H9 adventure: MSEventLog_Top, the chat above the event log
 
 extern float* GetClientColor(int clientIndex);
 
@@ -107,6 +108,16 @@ bool CHudSayText::Draw(float flTime)
 
 	if (gViewPort && !gViewPort->AllowedToPrintText())
 		return true;
+
+	// H9 adventure: msscript's event log stands at the bottom left (ms/eventlog.cpp); while it shows, the chat's lines move up over it
+	{
+		int filled = 0;
+		while (filled < MAX_LINES && '\0' != *g_szLineBuffer[filled])
+			filled++;
+		const int over = Y_START + filled * line_height - (MSEventLog_Top() - 4);
+		if (over > 0)
+			y -= over;
+	}
 
 	// make sure the scrolltime is within reasonable bounds,  to guard against the clock being reset
 	flScrollTime = V_min(flScrollTime, flTime + m_HUD_saytext_time->value);

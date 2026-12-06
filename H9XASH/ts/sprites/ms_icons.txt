@@ -1,0 +1,25 @@
+# msscript's item pictures for H9's inventory window: made by msscript/icons/make_icons.mjs; an item that is not here is H9's picture or a monogram.
+Combat Machete|0
+Combat Knife|3
+Shock Baton|6
+Light Plate Carrier|9
+Beretta 92F|12
+AK47|15
+Benelli M3|18
+Laser Rifle|21
+M60E3|24
+MP5SD|27
+UMP45|30
+Barrett M82|33
+Mech Rocket|36
+Ration Bar|39
+Trauma Kit|42
+Stim Injector|45
+Field Medkit|48
+Canteen of Rotgut|51
+Can of Beer|54
+Thermal Shield Cell|57
+Bypass Tool|60
+Primary Ammo|63
+Special Ammo|66
+Heavy Ammo|69

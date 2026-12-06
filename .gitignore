@@ -301,6 +301,9 @@ tools/du.exe.stackdump
 **/models/player/*/*_h9hands*.bmp
 **/models/player/*/*_h9legs*.bmp
 
+# The SMAK forge's working output when it is run from the repository's root (plans, captures): not source.
+/out/
+
 # The model makers' own virtual environments (made by their setup scripts).
 /tools/playermodel_gui/.venv/
 /tools/weaponmodel_gui/.venv/

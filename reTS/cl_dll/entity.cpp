@@ -19,6 +19,7 @@
 #include "h9_racefx.h" // H9RaceFx_NoteEntity (a race car this frame, for its marks, spray and lights)
 #include "h9_rallycar.h" // H9RallyCar_AddEntity (rally mode: a player that is a car, its tilt and wheels)
 #include "h9_body.h" // H9Body_CreateEntities, H9Body_IsBody (the first-person body, cl_h9_body)
+#include "ms/ms_charsel.h" // MSCharSel_CreateEntities (the character screen's figures)
 
 #include "particleman.h"
 extern IParticleMan* g_pParticleMan;
@@ -396,6 +397,9 @@ void DLLEXPORT HUD_CreateEntities()
 
 	// H9: your own legs and lower body in first person (h9_body.cpp, cl_h9_body)
 	H9Body_CreateEntities();
+
+	// H9 adventure: the character screen's figures in front of the view (ms/ms_charsel.cpp)
+	MSCharSel_CreateEntities();
 
 	// TS slow-motion ghost trails — the original calls its blur spawner from here
 	// (HUD_CreateEntities export @0x1bce0 → FUN_10034e80 → FUN_10029780).

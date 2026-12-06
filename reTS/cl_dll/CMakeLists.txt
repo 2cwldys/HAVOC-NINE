@@ -194,6 +194,13 @@ target_sources(client PRIVATE
 	h9_carmenu.cpp
 	h9_chatbubble.cpp
 	h9_watersounds.cpp
+	ms/ms_charsel.cpp
+	ms/ms_charsel_figure.cpp
+	ms/abilityhud.cpp
+	ms/bossbar.cpp
+	ms/shieldbar.cpp
+	ms/eventlog.cpp
+	ms/weaponslots.cpp
 	h9_body.cpp
 	h9_gestures.cpp
 	h9_handsgen.cpp
@@ -353,6 +360,18 @@ target_sources(client PRIVATE
 	h9_tts_proto.h
 	h9_tts_sha256.h
 	h9_vgui.h
+	ms/ms_charsel.h
+	ms/ms_charsel_calc.h
+	ms/abilityhud.h
+	ms/abilityhud_calc.h
+	ms/bossbar.h
+	ms/bossbar_calc.h
+	ms/shieldbar.h
+	ms/shieldbar_calc.h
+	ms/eventlog.h
+	ms/eventlog_calc.h
+	ms/weaponslots.h
+	ms/weaponslots_calc.h
 	health.h
 	hud.h
 	hud_spectator.h
@@ -512,3 +531,45 @@ add_executable(carmenu_test EXCLUDE_FROM_ALL
 add_executable(rallysnd_test EXCLUDE_FROM_ALL
 	tests/rallysnd_test.cpp
 	h9_rallysnd_calc.h)
+
+# The MS character screen's rules alone (ms/ms_charsel_calc.h): the layout at several sizes and what the mouse hits, a figure's place and size in
+# front of the view against the field of view, the name box's typing and cleaning, the commands to the server, the wrapping of a class's lines.
+#   cmake --build <dir> --target ms_charsel_test --config Release, then run ms_charsel_test
+add_executable(ms_charsel_test EXCLUDE_FROM_ALL
+	ms/ms_charsel_test.cpp
+	ms/ms_charsel_calc.h)
+
+# The MS ability meters' rules alone (ms/abilityhud_calc.h): the MSAbil message read from its bytes, what each meter shows as the clock runs,
+# where the three stand at several screen sizes clear of TS's own boxes, and the default binds read against a player's configs.
+#   cmake --build <dir> --target abilityhud_test --config Release, then run abilityhud_test
+add_executable(abilityhud_test EXCLUDE_FROM_ALL
+	ms/abilityhud_test.cpp
+	ms/abilityhud_calc.h)
+
+# The MS boss bar's rules alone (ms/bossbar_calc.h): the MSBoss message read from its bytes (and refused when bad), the trail of the
+# health just lost, the percent shown, and where the bar stands at several screen sizes.
+#   cmake --build <dir> --target bossbar_test --config Release, then run bossbar_test
+add_executable(bossbar_test EXCLUDE_FROM_ALL
+	ms/bossbar_test.cpp
+	ms/bossbar_calc.h)
+
+# The MS shield bar's rules alone (ms/shieldbar_calc.h): the MSShield message read from its bytes (and refused when bad), the recharge
+# run on the client's clock, the break, hit and recharge flashes and their colours, and where the bar stands at several screen sizes.
+#   cmake --build <dir> --target shieldbar_test --config Release, then run shieldbar_test
+add_executable(shieldbar_test EXCLUDE_FROM_ALL
+	ms/shieldbar_test.cpp
+	ms/shieldbar_calc.h)
+
+# The MS event log's rules alone (ms/eventlog_calc.h): the MSLog message read from its bytes (and refused when bad), a line cut to the
+# panel's width at its spaces, the lines kept, their fading and colours, and where the panel stands at several screen sizes.
+#   cmake --build <dir> --target eventlog_test --config Release, then run eventlog_test
+add_executable(eventlog_test EXCLUDE_FROM_ALL
+	ms/eventlog_test.cpp
+	ms/eventlog_calc.h)
+
+# The MS weapon slots' rules alone (ms/weaponslots_calc.h): the MSSlots message read from its bytes (and refused when bad), each
+# slot's weapon in its own column (keys 1 to 4), kung fu under the melee key or aside, and TS's columns without the message.
+#   cmake --build <dir> --target weaponslots_test --config Release, then run weaponslots_test
+add_executable(weaponslots_test EXCLUDE_FROM_ALL
+	ms/weaponslots_test.cpp
+	ms/weaponslots_calc.h)
