@@ -204,6 +204,19 @@ never told anything.
   The layouts are those of the design's contract (DESIGN.md 3.3); nothing was added to them. H9Inv keeps flowing while an exchange is open: its RESERVE
   says which cells the exchange holds (section 2), its SLOTS and MONEY follow what changes.
 
+MSInv, the adventure's additions (msscript/src/plugin/invwindow.cpp; client: reTS/cl_dll/h9_arpinv_model.h). Sent only to a game whose userinfo says
+_msinv 1 (the H9 client sets it in H9ArpInv_Init); Apollo RP never sends it, so on a roleplay map the window is as above. The client looks in
+msscript's picture sheet (sprites/ms_icons.spr and .txt) only after an MSInv message has come on the map. The first byte is the op; a message
+stays under 188 bytes.
+  1 TIERS     byte 1; byte n; n times {byte r; byte g; byte b; string name}.  The tiers of rolled gear, sent when the window opens.
+  2 HEAD      byte 2; byte level; short power; byte class (255: none); string class name.  For the title; sent on open and when one changes.
+  3 KINDS     byte 3; byte n; n times {short item; byte tier (0 plain, 1 Worn ... 5 Singular); string picture name}.  After each CATALOG, for its items.
+  4 MARKS     byte 4; short first cell; byte count; count times byte flags (1 wielded, in any weapon slot; 2 worn).  After each SLOTS, and when
+              what is equipped changes elsewhere.
+  5 DETAIL    byte 5; short item; byte tier; short rating; byte n; n times string stat ("+7% damage").  The answer to h9inv info for a rolled item,
+              before its DESC.
+  6 PERK      byte 6; short item; byte index; string name; string what it does.  One for each perk of the item, after its DETAIL.
+
 Checking from the server console: arp_h9_inv_dump <player> (the arrangement: "DUMP ..." and "C <cell>:<item>:<count> ..." lines) and arp_h9_inv_check
 <player> ("CHECK id=N OK", or what is wrong), where <player> is his number or a part of his name; the console, or an ARP admin (arp_admin_access).
 

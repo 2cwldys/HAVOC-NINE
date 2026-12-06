@@ -72,6 +72,42 @@ LINK_ENTITY_TO_CLASS(info_player_team3, CBaseDMStart);
 LINK_ENTITY_TO_CLASS(info_player_team4, CBaseDMStart);
 LINK_ENTITY_TO_CLASS(info_player_start, CPointEntity);
 LINK_ENTITY_TO_CLASS(info_landmark, CPointEntity);
+// The adventure mode's character-selection spot (the msscript plugin reads its origin and angles from the map): a plain
+// point, so the engine keeps it instead of logging "No spawn function"
+LINK_ENTITY_TO_CLASS(info_ms_charselect, CPointEntity);
+
+// An adventure-mode point that the map's own entities can fire. The msscript plugin reads these entities from the map
+// text and cannot see a Use, so each Use is counted here: iuser4 goes up by one and fuser4 holds the time. The plugin
+// compares the count every frame. A trigger, a button, a door's or a breakable's target or a multi_manager can so
+// start one of the plugin's encounters.
+class CMSSignal : public CPointEntity
+{
+public:
+	void Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE useType, float value) override
+	{
+		pev->iuser4++;
+		pev->fuser4 = gpGlobals->time;
+	}
+};
+
+// The adventure mode checkpoints (msscript reads them from the map the same way; a checkpoint with "when fired" waits
+// for a Use)
+LINK_ENTITY_TO_CLASS(info_ms_checkpoint, CMSSignal);
+// The adventure mode's strike entities (msscript's strike.cpp reads them from the map the same way): an arena as a point or
+// as a brush volume (kept as a plain point too: its model is never set, so it is neither drawn nor solid), a wave's spot,
+// the boss's spot and the end chest's spot. Those a map can fire are signals
+LINK_ENTITY_TO_CLASS(info_ms_arena, CMSSignal);
+LINK_ENTITY_TO_CLASS(func_ms_arena, CMSSignal);
+LINK_ENTITY_TO_CLASS(info_ms_wave, CPointEntity);
+LINK_ENTITY_TO_CLASS(info_ms_boss, CMSSignal);
+LINK_ENTITY_TO_CLASS(info_ms_strike_chest, CPointEntity);
+// The encounters: a spawn, a placed monster, an objective, a timed hold (a point or a volume) and a supply cache
+LINK_ENTITY_TO_CLASS(info_ms_spawn, CMSSignal);
+LINK_ENTITY_TO_CLASS(info_ms_monster, CMSSignal);
+LINK_ENTITY_TO_CLASS(info_ms_objective, CMSSignal);
+LINK_ENTITY_TO_CLASS(info_ms_hold, CMSSignal);
+LINK_ENTITY_TO_CLASS(func_ms_hold, CMSSignal);
+LINK_ENTITY_TO_CLASS(info_ms_cache, CMSSignal);
 
 bool CBaseDMStart::KeyValue(KeyValueData* pkvd)
 {

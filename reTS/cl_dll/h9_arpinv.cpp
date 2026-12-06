@@ -59,24 +59,38 @@ int s_iIconsBytes = -1;  // the size of the list's file, -1 when it could not be
 int s_iIconFrames = 0;   // the frames the engine says the sheet has
 int s_iIconsRead = 0;    // times the list and the sheet have been asked for since the game started: a map's start, a restart of the video
 
-// Reads the list and the sheet. A name whose frame is not one of the sheet's is not kept (its tile is a monogram), and a list with no sheet gives no
-// picture at all.
+// msscript's own sheet, for the items of an adventure map (msscript/icons in the repository makes it): the same form as H9's, looked in only when the
+// server speaks MSInv and H9's sheet has no frame for the name. H9's sheet is never changed for it.
+const char* const MS_ICONS_SHEET = "sprites/ms_icons.spr";
+const char* const MS_ICONS_LIST = "sprites/ms_icons.txt";
+HSPRITE s_hMsIcons = 0;
+IconList s_msIcons;
+int s_iMsIconFrames = 0;
+cvar_t* s_cvMsInfo; // _msinv: the userinfo key that says this client reads MSInv (MS_PROTOCOL)
+
+// Reads one list and its sheet. A name whose frame is not one of the sheet's is not kept (its tile is a monogram), and a list with no sheet gives no
+// picture at all. Returns the size of the list's file, -1 when it could not be read.
+int LoadSheet(const char* list, const char* sheet, HSPRITE& h, IconList& names, int& frames)
+{
+	h = 0;
+	frames = 0;
+	names.Clear();
+	int len = 0;
+	byte* data = gEngfuncs.COM_LoadFile((char*)list, 5, &len);
+	if (!data)
+		return -1;
+	h = SPR_Load(sheet);
+	frames = h ? SPR_Frames(h) : 0;
+	names.Parse((const char*)data, frames > 0 ? frames : -1);
+	gEngfuncs.COM_FreeFile(data);
+	return len;
+}
+
 void LoadIcons()
 {
 	s_iIconsRead++;
-	s_hIcons = 0;
-	s_iIconFrames = 0;
-	s_iIconsBytes = -1;
-	s_icons.Clear();
-	int len = 0;
-	byte* data = gEngfuncs.COM_LoadFile((char*)ICONS_LIST, 5, &len);
-	if (!data)
-		return;
-	s_iIconsBytes = len;
-	s_hIcons = SPR_Load(ICONS_SHEET);
-	s_iIconFrames = s_hIcons ? SPR_Frames(s_hIcons) : 0;
-	s_icons.Parse((const char*)data, s_iIconFrames > 0 ? s_iIconFrames : -1);
-	gEngfuncs.COM_FreeFile(data);
+	s_iIconsBytes = LoadSheet(ICONS_LIST, ICONS_SHEET, s_hIcons, s_icons, s_iIconFrames);
+	LoadSheet(MS_ICONS_LIST, MS_ICONS_SHEET, s_hMsIcons, s_msIcons, s_iMsIconFrames);
 }
 
 // ---- the canvas: this client's own drawing -------------------------------------------------------------------------------------
@@ -104,11 +118,28 @@ struct EngineCanvas : InvCanvas
 	int Width() override { return ScreenWidth; }
 	int Height() override { return ScreenHeight; }
 	int IconFrame(const char* name) override { return s_hIcons == 0 ? -1 : s_icons.Find(name); }
+	int MsIconFrame(const char* name) override { return s_hMsIcons == 0 ? -1 : s_msIcons.Find(name); }
+	int MsIconSide(int frame) override { return (s_hMsIcons == 0 || frame < 0 || frame >= s_iMsIconFrames) ? 0 : SPR_Width(s_hMsIcons, frame); }
 	void Icon(int frame, int x, int y) override
 	{
+		if (frame >= MS_FRAME0)
+		{
+			SPR_Set(s_hMsIcons, 255, 255, 255);
+			SPR_DrawHoles(frame - MS_FRAME0, x, y, nullptr);
+			return;
+		}
 		SPR_Set(s_hIcons, 255, 255, 255);
 		SPR_DrawHoles(frame, x, y, nullptr); // index 255 is transparent
 	}
+	// a tier's colour is the tier's whatever colour the player gives the panels
+	void FillExact(int x, int y, int w, int h, int r, int g, int b, int a) override
+	{
+		if (gEngfuncs.pfnFillRGBABlend)
+			gEngfuncs.pfnFillRGBABlend(x, y, w, h, r, g, b, a);
+		else
+			FillRGBA(x, y, w, h, r, g, b, a);
+	}
+	void TextExact(int x, int y, int maxX, const char* s, int r, int g, int b) override { TSHud_DrawString(x, y, maxX, s, r, g, b); }
 };
 EngineCanvas s_Canvas;
 
@@ -225,6 +256,15 @@ int __MsgFunc_H9Inv(const char* pszName, int iSize, void* pbuf)
 		s_ui.Reset();
 		UpdateCursor();
 	}
+	return 1;
+}
+
+// MSInv: msscript's server on an adventure map, to a game that says _msinv (h9_arpinv_model.h, OnMs)
+int __MsgFunc_MSInv(const char* pszName, int iSize, void* pbuf)
+{
+	if (!MessageAllowed(iSize) || !H9ArpInv_Wanted())
+		return 1;
+	s_md.OnMs(pbuf, iSize, gHUD.m_flTime);
 	return 1;
 }
 
@@ -539,6 +579,17 @@ void CmdState()
 		snprintf(asked + used, sizeof(asked) - used, "%s%s", used ? " " : "", gEngfuncs.Cmd_Argv(i));
 	}
 	PrintPictures(asked);
+	// msscript's addition (MSInv), on an adventure map
+	gEngfuncs.Con_Printf("  MSInv: _msinv %s; %d message(s) read%s, last op %d; %d tier(s); msscript's sheet %s: %d frame(s), %d name(s)\n",
+		(s_cvMsInfo && s_cvMsInfo->string) ? s_cvMsInfo->string : "?", s_md.msgsMs, s_md.ms.active ? " (msscript's server)" : "", s_md.lastOpMs, s_md.ms.tiers,
+		s_hMsIcons ? "loaded" : "NOT loaded", s_iMsIconFrames, s_msIcons.count);
+	if (s_md.ms.head)
+		gEngfuncs.Con_Printf("  the character: %s, level %d, power %d\n", s_md.ms.className[0] ? s_md.ms.className : "(no class)", s_md.ms.level, s_md.ms.power);
+	if (asked[0] && s_hMsIcons)
+	{
+		const int f = s_msIcons.Find(asked);
+		gEngfuncs.Con_Printf("  \"%s\" in msscript's sheet: %s%d\n", asked, f >= 0 ? "frame " : "none ", f);
+	}
 	if (s_md.msgsInv == 0)
 		gEngfuncs.Con_Printf("  no H9Inv message has been read on this map (the server has no inventory window: arp_h9_inv_window or arp_h9_vgui is 0, or this is not a roleplay map)\n");
 	else
@@ -595,9 +646,13 @@ void H9ArpInv_Init()
 		return;
 	s_bInited = true;
 	s_cvWant = CVAR_CREATE("cl_h9_arpinv", "1", FCVAR_ARCHIVE);
+	char ms[8];
+	snprintf(ms, sizeof(ms), "%d", MS_PROTOCOL);
+	s_cvMsInfo = CVAR_CREATE("_msinv", ms, FCVAR_USERINFO); // msscript's server sends MSInv only to a game that says this
 	g_textW = MeasureHook;
 	g_nearPlayers = NearPlayers;
 	gEngfuncs.pfnHookUserMsg("H9Inv", __MsgFunc_H9Inv);
+	gEngfuncs.pfnHookUserMsg("MSInv", __MsgFunc_MSInv);
 	gEngfuncs.pfnHookUserMsg("H9Trade", __MsgFunc_H9Trade);
 	gEngfuncs.pfnHookUserMsg("H9Search", __MsgFunc_H9Search);
 	gEngfuncs.pfnAddCommand("cl_h9_inventory", CmdToggle);

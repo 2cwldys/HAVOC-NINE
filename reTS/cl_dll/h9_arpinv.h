@@ -11,7 +11,9 @@
 #pragma once
 
 // From CHud::Init: hooks H9Inv and H9Trade, registers cl_h9_arpinv, cl_h9_inventory, cl_h9_arpinv_state and cl_h9_arpinv_test, and adds the HUD element
-// that draws the window.
+// that draws the window. Also hooks MSInv and registers the userinfo key _msinv (1): msscript's additions on an adventure map (rolled gear's tier, its
+// rating, stats and perks, the worn and wielded markers, the character in the title, and msscript's own sheet of pictures, sprites/ms_icons.spr), which
+// its server sends only to a game that says _msinv. Apollo RP's server never sends MSInv, so a roleplay map's window is as it was.
 void H9ArpInv_Init();
 
 // From CHud::VidInit, by name: a map starts or the video restarts. The window and the catalog of the last map are forgotten and the item pictures

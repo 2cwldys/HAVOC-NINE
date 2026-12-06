@@ -20,10 +20,21 @@ struct InvCanvas
 	virtual int Width() = 0;
 	virtual int Height() = 0;
 	virtual int IconFrame(const char* name) { (void)name; return -1; } // the frame of an item's picture, -1 for none
-	virtual void Icon(int frame, int x, int y) { (void)frame; (void)x; (void)y; } // an ICON_PX square picture
+	// an ICON_PX square picture: a frame of H9's sheet, or MS_FRAME0 and more a frame of msscript's (MsIconFrame)
+	virtual void Icon(int frame, int x, int y) { (void)frame; (void)x; (void)y; }
+	// msscript's own sheet (sprites/ms_icons.spr and .txt), looked in only on a map whose server speaks MSInv and only when H9's has no frame for
+	// the name: the frame there, -1 for none
+	virtual int MsIconFrame(const char* name) { (void)name; return -1; }
+	// the side of a frame of msscript's sheet in pixels, 0 for a frame it has not
+	virtual int MsIconSide(int frame) { (void)frame; return 0; }
+	// A colour drawn as it is, not moved to the colour the player gives H9's panels: a tier's colour means the tier whatever the panels' colour.
+	virtual void FillExact(int x, int y, int w, int h, int r, int g, int b, int a) { Fill(x, y, w, h, r, g, b, a); }
+	virtual void TextExact(int x, int y, int maxX, const char* s, int r, int g, int b) { Text(x, y, maxX, s, r, g, b); }
 };
 
 const int ICON_PX = 32; // the side of a picture of sprites/h9_arpicons.spr (modelling/arpicons/make_arpicons.py)
+const int MS_FRAME0 = 4096; // Icon's frames from here are msscript's sheet's (frame - MS_FRAME0)
+const int MS_SIZES = 3;     // the sizes of each picture in msscript's sheet, largest first
 
 // What a tile leaves for its picture: the tile less a margin of 5, and less the lines of the font for the name when the tile has some (nameLines of them,
 // and 4 more under the picture). A picture is drawn when that holds it (a little under its size: it is centred and may touch the margin).
@@ -249,7 +260,87 @@ struct InvPainter
 	// ---- items
 	// A tile: the item's picture or monogram, its count, its name. reserved is the count a cell's open exchange holds. A name the server sent with the item (the
 	// other player's offer: a kind this player's catalog may not hold) is the tile's name, else the catalog's.
-	void DrawTile(const IRect& r, int kindId, int n, int reserved, bool selected, bool hot, bool showName, const char* sentName = nullptr)
+	// ---- msscript's additions (MSInv): a tier's colour, drawn as it is
+	void FillTier(const IRect& r, const MsTier& t, int a)
+	{
+		if (r.w > 0 && r.h > 0)
+			cv.FillExact(r.x, r.y, r.w, r.h, t.r, t.g, t.b, a);
+	}
+	void FrameTier(const IRect& r, const MsTier& t, int a, int th)
+	{
+		cv.FillExact(r.x, r.y, r.w, th, t.r, t.g, t.b, a);
+		cv.FillExact(r.x, r.B() - th, r.w, th, t.r, t.g, t.b, a);
+		cv.FillExact(r.x, r.y, th, r.h, t.r, t.g, t.b, a);
+		cv.FillExact(r.R() - th, r.y, th, r.h, t.r, t.g, t.b, a);
+	}
+	void TxtTier(int x, int y, const char* s, const MsTier& t, int maxX = 0) { cv.TextExact(x, y, maxX > 0 ? maxX : cv.Width(), s, t.r, t.g, t.b); }
+
+	// The frame of an item's picture: H9's sheet by the tile's name (as it always was), then by the name MSInv gave its picture, then, on a map whose
+	// server speaks MSInv, msscript's own sheet by that name (MS_FRAME0 and more). -1: a monogram.
+	// On an adventure map (MSInv) msscript's sheet comes first: its pictures are drawn from the models the items lie as in the game, at the larger
+	// sizes, and an item may share its name with one of H9's (msscript's Combat Knife is not TS's). H9's sheet is looked in after, and always elsewhere.
+	int PictureFrame(int kindId, const char* name, bool sent)
+	{
+		const char* pic = sent ? name : md.PictureName(kindId);
+		if (md.ms.active)
+		{
+			const int own = cv.MsIconFrame(pic);
+			if (own >= 0)
+				return MS_FRAME0 + own;
+		}
+		int frame = cv.IconFrame(name);
+		if (frame < 0 && pic != name && strcmp(pic, name) != 0)
+			frame = cv.IconFrame(pic);
+		return frame;
+	}
+
+	// msscript's sheet holds each picture MS_SIZES times, largest first (64, 48 and 32 pixels: msscript/icons/make_icons.mjs), the list naming the first.
+	// The picture a tile shows is the largest that fits over one line of the name (the whole name is in the panel of the selected item), or alone when
+	// the tile has no line to spare; frame -1: none fits, a monogram.
+	struct MsPick
+	{
+		int frame, side, lines;
+	};
+	MsPick MsPicture(const IRect& r, int ch, int first, bool showName)
+	{
+		for (int lines = showName ? 1 : 0; lines >= 0; lines--)
+		{
+			const IRect a = PictureArea(r, ch, lines);
+			for (int v = 0; v < MS_SIZES; v++)
+			{
+				const int s = cv.MsIconSide(first + v);
+				if (s > 0 && a.w >= s - 4 && a.h >= s - 8)
+				{
+					MsPick p = {first + v, s, lines};
+					return p;
+				}
+			}
+		}
+		MsPick none = {-1, 0, 0};
+		return none;
+	}
+
+	// A marker on a tile: what is wielded or worn, in the tile's top left corner (the count is in its top right), never over the picture: the word when
+	// the corner has room for it beside the picture, else its letter ("E" equipped, "W" worn; the panel of the selected item says the word).
+	void DrawMarks(const IRect& r, int marks, int countW, int picture)
+	{
+		if (!marks)
+			return;
+		const char* wielded[2] = {"WIELDED", "E"};
+		const char* worn[2] = {"WORN", "W"};
+		int room = r.w - 8 - (countW ? countW + 6 : 0);
+		if (picture > 0 && room > (r.w - picture) / 2 - 3)
+			room = (r.w - picture) / 2 - 3;
+		const char* word = (marks & MARK_WORN) ? FitText(worn, 2, room - 4) : FitText(wielded, 2, room - 4);
+		const int ch = cv.CharH();
+		const int w = cv.TextW(word) + 4;
+		const IRect box(r.x + 2, r.y + 2, w, ch + 2);
+		FillBox(box, DARK, 230);
+		FrameBox(box, OKC, 200);
+		Txt(box.x + 2, box.y + 1, word, OKC, box.R());
+	}
+
+	void DrawTile(const IRect& r, int kindId, int n, int reserved, bool selected, bool hot, bool showName, const char* sentName = nullptr, int marks = 0)
 	{
 		FillBox(r, DARK, 235);
 		if (kindId == 0)
@@ -259,25 +350,50 @@ struct InvPainter
 		}
 		const Col* pal[8] = {&LIT, &OKC, &WARN, &RAIL, &BAD, &DET, &TXT, &LIT};
 		const Col hue = *pal[(kindId * 7 + 3) % 8];
-		const char* name = sentName && sentName[0] ? sentName : md.KindName(kindId);
+		const bool sent = sentName && sentName[0];
+		char shown[NAME_LEN];
+		md.TileName(kindId, marks, shown, sizeof(shown));
+		const char* name = sent ? sentName : shown;
+		const MsTier* tier = sent ? nullptr : md.TierOf(kindId);
+		if (tier)
+			FillTier(IRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4), *tier, 26); // a breath of the tier's colour behind the picture
 
 		const int ch = cv.CharH();
-		const int frame = cv.IconFrame(name);
-		const int layout = frame >= 0 ? PictureLayout(r, ch, showName) : PIC_NONE;
-		const bool nameShown = showName && layout != PIC_ALONE;
+		int frame = PictureFrame(kindId, name, sent);
+		int layout = frame >= 0 ? PictureLayout(r, ch, showName) : PIC_NONE;
 		// the name has every line the tile can spare under the picture (NameLines), and one at least when the tile has a monogram: the name is then the only
 		// thing that says what the tile holds
-		int nameLines = 0;
-		if (nameShown)
+		int nameLines = -1;
+		int side = ICON_PX;
+		if (frame >= MS_FRAME0)
 		{
-			nameLines = NameLines(r, ch);
-			if (nameLines < 1)
-				nameLines = 1;
+			// msscript's sheet holds each picture at several sizes: the largest the tile holds over one line of the name (MsPicture)
+			const MsPick pick = MsPicture(r, ch, frame - MS_FRAME0, showName);
+			if (pick.frame < 0)
+				layout = PIC_NONE;
+			else
+			{
+				frame = MS_FRAME0 + pick.frame;
+				side = pick.side;
+				nameLines = pick.lines;
+				layout = pick.lines > 0 ? PIC_WITH_NAME : PIC_ALONE;
+			}
+		}
+		const bool nameShown = showName && layout != PIC_ALONE;
+		if (nameLines < 0)
+		{
+			nameLines = 0;
+			if (nameShown)
+			{
+				nameLines = NameLines(r, ch);
+				if (nameLines < 1)
+					nameLines = 1;
+			}
 		}
 		const IRect icon = PictureArea(r, ch, nameLines);
 		if (layout != PIC_NONE)
 		{
-			cv.Icon(frame, icon.x + (icon.w - ICON_PX) / 2, icon.y + (icon.h - ICON_PX) / 2);
+			cv.Icon(frame, icon.x + (icon.w - side) / 2, icon.y + (icon.h - side) / 2);
 		}
 		else
 		{
@@ -302,11 +418,13 @@ struct InvPainter
 				Txt(x, top + i * ch, nl[i], DET, r.R() - 3);
 			}
 		}
+		int countW = 0;
 		if (n > 1)
 		{
 			char cnt[12];
 			snprintf(cnt, sizeof(cnt), "x%d", n);
 			const int w = cv.TextW(cnt);
+			countW = w;
 			FillBox(IRect(r.R() - w - 5, r.y + 2, w + 4, ch + 2), DARK, 230);
 			Txt(r.R() - w - 3, r.y + 3, cnt, TXT);
 		}
@@ -315,7 +433,20 @@ struct InvPainter
 			FillBox(r, DARK, 140);
 			Txt(r.x + 4, r.y + 4, "HELD", WARN, r.R() - 2);
 		}
-		if (selected)
+		else
+		{
+			DrawMarks(r, marks, countW, layout != PIC_NONE ? side : 0);
+		}
+		if (tier)
+		{
+			// a rolled item's border is its tier's colour; the selection and the hover stand just outside it, in the gap between the tiles
+			FrameTier(r, *tier, 255, 2);
+			if (selected)
+				FrameBox(IRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4), LIT, 255, 2);
+			else if (hot)
+				FrameBox(IRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2), LIT, 200);
+		}
+		else if (selected)
 			FrameBox(r, LIT, 255, 2);
 		else if (hot)
 			FrameBox(r, LIT, 200);
@@ -334,6 +465,85 @@ struct InvPainter
 		FillBox(xBtn, RAIL, 40);
 		FrameBox(xBtn, LIT, 220);
 		TxtCentre(xBtn, "X", TXT);
+	}
+
+	// The panel of the selected item on an adventure (MSInv), for an item that is rolled or equipped: its name in its tier's colour, what is in hand and
+	// whether it is wielded or worn, the tier and the rating, the stats, the perks with what each does, and then its own description in what room is left
+	// above the buttons. Every line stops at the buttons.
+	void DrawRolledInfo(const Cell& sel, const Kind* k, int ix, int iy)
+	{
+		const InvMetrics& m = L.m;
+		const int ch = m.ch;
+		const int right = L.info.R() - 8;
+		const int bottom = L.act[0].y - 4;
+		const int roomW = L.info.w - m.pad * 2;
+		const MsTier* tier = md.TierOf(sel.kind);
+		const MsDetail* d = md.Detail(sel.kind);
+		int y = iy + ch + 6;
+		auto fits = [&](int h) { return y + h <= bottom; };
+
+		char shown[NAME_LEN];
+		md.ShownName(sel.kind, sel.marks, shown, sizeof(shown));
+		if (fits(ch))
+		{
+			if (tier)
+			{
+				TxtTier(ix, y, shown, *tier, right);
+				TxtTier(ix + 1, y, shown, *tier, right + 1);
+			}
+			else
+				TxtBold(ix, y, shown, TXT, right);
+		}
+		y += ch + 4;
+
+		char line[96];
+		snprintf(line, sizeof(line), "IN HAND: %d", sel.n);
+		if (fits(ch))
+		{
+			Txt(ix, y, line, DET, right);
+			if (sel.marks)
+				Txt(ix + cv.TextW(line) + 12, y, (sel.marks & MARK_WORN) ? "WORN" : "WIELDED", OKC, right);
+		}
+		y += ch + 4;
+
+		if (tier && fits(ch))
+		{
+			char word[MS_TIER_LEN];
+			int i = 0;
+			for (; tier->name[i] && i < MS_TIER_LEN - 1; i++)
+				word[i] = (char)toupper((unsigned char)tier->name[i]);
+			word[i] = 0;
+			TxtTier(ix, y, word, *tier, right);
+			TxtTier(ix + 1, y, word, *tier, right + 1);
+			if (d)
+			{
+				snprintf(line, sizeof(line), "RATING %d", d->rating);
+				Txt(ix + cv.TextW(word) + 14, y, line, DET, right);
+			}
+			y += ch + 4;
+		}
+		if (d)
+		{
+			for (int s = 0; s < d->nstats && fits(ch); s++, y += ch)
+				Txt(ix, y, d->stats[s], OKC, right);
+			y += 4;
+			for (int p = 0; p < d->nperks && p < MS_PERKS && fits(ch); p++)
+			{
+				TxtBold(ix, y, d->perkName[p], LIT, right);
+				y += ch;
+				char lines[2][100];
+				const int nl = Wrap(d->perkText[p], roomW, lines, 2);
+				for (int i = 0; i < nl && fits(ch); i++, y += ch)
+					Txt(ix, y, lines[i], DET, right + 2);
+				y += 3;
+			}
+		}
+		const char* desc = (k && k->haveDesc) ? k->desc : "...";
+		char lines[6][100];
+		const int room = (bottom - y) / ch;
+		const int nl = Wrap(desc, roomW, lines, room < 0 ? 0 : (room > 6 ? 6 : room));
+		for (int i = 0; i < nl; i++, y += ch)
+			Txt(ix, y, lines[i], TXT, L.info.R() - 6);
 	}
 
 	void DrawInventory()
@@ -362,6 +572,29 @@ struct InvPainter
 		snprintf(r2, sizeof(r2), "%s %s  BANK %s", money, wal, bank);
 		snprintf(r3, sizeof(r3), "%s %s", money, wal);
 		const char* ropts[4] = {md.job[0] ? r0 : r1, r1, r2, r3};
+		// on an adventure (MSInv): the character's class, level and power in the job's place, and the money as the header words it (credits, as msscript's
+		// server says) without the bank, which an adventure has not
+		char m0[160], m1[120], m2[64], m3[48], purse[48];
+		if (md.ms.head)
+		{
+			char amount[32];
+			FormatMoney(amount, sizeof(amount), md.wallet, md.credits);
+			snprintf(purse, sizeof(purse), "%s %s", money, amount);
+			const char* digits = purse;
+			char head[96];
+			if (md.ms.className[0])
+				snprintf(head, sizeof(head), "%s, level %d, power %d", md.ms.className, md.ms.level, md.ms.power);
+			else
+				snprintf(head, sizeof(head), "Level %d, power %d", md.ms.level, md.ms.power);
+			snprintf(m0, sizeof(m0), "%s  |  %s  |  %s", md.name, head, digits);
+			snprintf(m1, sizeof(m1), "%s  |  %s", head, digits);
+			snprintf(m2, sizeof(m2), "%s", head);
+			snprintf(m3, sizeof(m3), "%s", digits);
+			ropts[0] = m0;
+			ropts[1] = m1;
+			ropts[2] = m2;
+			ropts[3] = m3;
+		}
 		const int titleEnd = L.win.x + m.pad + cv.TextW("INVENTORY") + 14 + cv.TextW(count) + 16;
 		DrawTitle(L.win, L.xBtn, "INVENTORY", FitText(ropts, 4, L.xBtn.x - 12 - titleEnd));
 		Txt(L.win.x + m.pad + cv.TextW("INVENTORY") + 14, L.win.y + 11, count, full ? WARN : DET);
@@ -373,7 +606,7 @@ struct InvPainter
 			const IRect r = L.CellRect(i);
 			const Cell& c = md.cells[i];
 			const bool lifted = dragging && ui.dragCell == i;
-			DrawTile(r, lifted ? 0 : c.kind, c.n, c.reserved, i == ui.selected, i == ui.hover && !lifted, true);
+			DrawTile(r, lifted ? 0 : c.kind, c.n, c.reserved, i == ui.selected, i == ui.hover && !lifted, true, nullptr, c.marks);
 			if (lifted)
 				FrameBox(r, LIT, 120);
 		}
@@ -390,7 +623,12 @@ struct InvPainter
 			const Cell* sel = (ui.selected >= 0 && ui.selected < MAX_CELLS && md.cells[ui.selected].kind != 0) ? &md.cells[ui.selected] : nullptr;
 			const int ix = L.info.x + m.pad, iy = L.info.y + 8;
 			Txt(ix, iy, "SELECTED", LIT);
-			if (sel)
+			const Kind* sk = sel ? md.FindKind(sel->kind) : nullptr;
+			if (sel && (sel->marks || (sk && (sk->tier > 0 || sk->haveDetail))))
+			{
+				DrawRolledInfo(*sel, sk, ix, iy);
+			}
+			else if (sel)
 			{
 				const Kind* k = md.FindKind(sel->kind);
 				TxtBold(ix, iy + m.ch + 6, md.KindName(sel->kind), TXT, L.info.R() - 8);
@@ -693,7 +931,7 @@ struct InvPainter
 			n = md.trade.mine[ui.dragOffer].n;
 		}
 		if (kind != 0)
-			DrawTile(IRect(ui.mx - m.tile / 2, ui.my - m.tile / 2, m.tile, m.tile), kind, n, 0, true, false, true);
+			DrawTile(IRect(ui.mx - m.tile / 2, ui.my - m.tile / 2, m.tile, m.tile), kind, n, 0, true, false, true, nullptr, (ui.dragOffer < 0 && c) ? c->marks : 0);
 	}
 
 	void DrawInvite()

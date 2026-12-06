@@ -38,6 +38,8 @@ public:
 	// with StudioDrawPlayer, m_bH9Body set for the length of that draw
 	bool StudioDrawBody(int flags);
 	bool m_bH9Body = false;
+	// H9 adventure: a figure of the character screen, in front of the view (ms/ms_charsel_figure.cpp)
+	bool StudioDrawMSFigure(int flags);
 
 public:
 	// Local interfaces

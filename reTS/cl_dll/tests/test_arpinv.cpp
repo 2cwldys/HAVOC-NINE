@@ -2178,6 +2178,347 @@ static void TestNamesFit()
 	}
 }
 
+// ---- MSInv: msscript's addition on an adventure map (docs\ARP_INVENTORY.txt, section 5, "MSInv")
+
+// A canvas that keeps what the painter drew in a tier's colour, the pictures it was asked for and from which sheet.
+struct MsCanvas : CountCanvas
+{
+	std::vector<std::string> h9Names, msNames; // the names looked up in each sheet
+	std::vector<int> frames;                   // Icon's frames
+	int exactFills = 0, exactTexts = 0;
+	int exactR = -1, exactG = -1, exactB = -1;
+	std::vector<std::string> exactWords;
+	bool h9Has = false; // H9's sheet has a frame for "Lockpick" only
+	MsCanvas(int W, int H) : CountCanvas(W, H, 19, false) {}
+	int IconFrame(const char* name) override
+	{
+		h9Names.push_back(name);
+		if (h9Has && 0 == strcmp(name, "AK47"))
+			return 88;
+		return (h9Has && 0 == strcmp(name, "Lockpick")) ? 89 : -1;
+	}
+	int MsIconFrame(const char* name) override
+	{
+		msNames.push_back(name);
+		return 0 == strcmp(name, "AK47") ? 3 : (0 == strcmp(name, "Short Sword") ? 9 : -1);
+	}
+	// each picture three times, 64, 48 and 32 pixels, from its named frame (as msscript/icons/make_icons.mjs makes the sheet)
+	int MsIconSide(int frame) override
+	{
+		if (frame < 0 || frame >= 12 || small)
+			return frame >= 0 && frame < 12 && frame % 3 == 2 ? 32 : 0;
+		return 64 - 16 * (frame % 3);
+	}
+	bool small = false; // a sheet with only the 32 pixel frames
+	void Icon(int frame, int, int) override
+	{
+		icons++;
+		frames.push_back(frame);
+	}
+	void FillExact(int, int, int, int, int r, int g, int b, int) override
+	{
+		exactFills++;
+		exactR = r, exactG = g, exactB = b;
+	}
+	void TextExact(int, int, int, const char* s, int, int, int) override
+	{
+		exactTexts++;
+		exactWords.push_back(s);
+		texts.push_back(s);
+	}
+	bool HasFrame(int f) const
+	{
+		for (int x : frames)
+			if (x == f)
+				return true;
+		return false;
+	}
+};
+
+static const int AK = 961, SWORD = 1001, APPLE = 5;
+
+static void MsTiers(Model& md)
+{
+	Msg m;
+	m.Byte(MS_TIERS).Byte(5);
+	const int c[5][3] = {{160, 160, 160}, {60, 220, 60}, {60, 120, 255}, {170, 60, 230}, {255, 200, 40}};
+	const char* n[5] = {"Worn", "Sound", "Fine", "Prized", "Singular"};
+	for (int i = 0; i < 5; i++)
+		m.Byte(c[i][0]).Byte(c[i][1]).Byte(c[i][2]).Str(n[i]);
+	md.OnMs(m.data(), m.size(), 1.0f);
+}
+
+// An adventure's window: a Fine AK47 in cell 1 (a rolled copy's own number), a Short Sword wielded in cell 0 (its "(equipped)" entry), an Apple in cell 2
+static Model Adventure()
+{
+	Model md;
+	Open(md, 32, 4, "Deoroot", "Novice", 500, 0); // msscript's server words its money as credits, as H9 does (flags 4)
+	Catalog(md, {{SWORD, "Short Sword (equipped)"}, {AK, "Fine AK47"}, {APPLE, "Apple"}});
+	MsTiers(md);
+	{
+		Msg m;
+		m.Byte(MS_HEAD).Byte(3).Short(87).Byte(0).Str("Heavy");
+		md.OnMs(m.data(), m.size(), 1.0f);
+	}
+	{
+		Msg m;
+		m.Byte(MS_KINDS).Byte(3).Short(SWORD).Byte(0).Str("Short Sword").Short(AK).Byte(3).Str("AK47").Short(APPLE).Byte(0).Str("Apple");
+		md.OnMs(m.data(), m.size(), 1.0f);
+	}
+	Slots(md, 0, {{SWORD, 1}, {AK, 1}, {APPLE, 3}});
+	{
+		Msg m;
+		m.Byte(MS_MARKS).Short(0).Byte(4).Byte(1).Byte(0).Byte(0).Byte(2); // cell 3 is empty: its marker is not kept
+		md.OnMs(m.data(), m.size(), 1.0f);
+	}
+	return md;
+}
+
+static void MsDetailOf(Model& md, int id, int rating)
+{
+	Msg d;
+	d.Byte(MS_DETAIL).Short(id).Byte(3).Short(rating).Byte(2).Str("+7% damage").Str("+1.2 health a second, unhurt");
+	md.OnMs(d.data(), d.size(), 2.0f);
+	Msg p;
+	p.Byte(MS_PERK).Short(id).Byte(0).Str("Opening Shot").Str("+80% on the first hit after 3 s");
+	md.OnMs(p.data(), p.size(), 2.0f);
+	Msg q;
+	q.Byte(MS_PERK).Short(id).Byte(1).Str("Bloodrush").Str("+20% for 4 s after a kill");
+	md.OnMs(q.data(), q.size(), 2.0f);
+	Msg s;
+	s.Byte(INV_DESC).Short(id).Str("A rifle of the old wars, loud and sure.");
+	md.OnInv(s.data(), s.size(), 2.0f);
+}
+
+static void TestMsWire()
+{
+	Model md = Adventure();
+	CHECK(md.ms.active && md.msgsBad == 0);
+	CHECK(md.ms.tiers == 5);
+	CHECK_STR(md.ms.tier[2].name, "Fine");
+	CHECK(md.ms.tier[2].r == 60 && md.ms.tier[2].g == 120 && md.ms.tier[2].b == 255);
+	CHECK(md.ms.head && md.ms.level == 3 && md.ms.power == 87 && md.ms.cls == 0);
+	CHECK_STR(md.ms.className, "Heavy");
+	CHECK(md.TierOf(AK) == &md.ms.tier[2]);
+	CHECK(md.TierOf(SWORD) == nullptr && md.TierOf(APPLE) == nullptr);
+	CHECK_STR(md.PictureName(AK), "AK47");
+	CHECK_STR(md.PictureName(SWORD), "Short Sword");
+	CHECK(md.cells[0].marks == MARK_WIELDED && md.cells[1].marks == 0 && md.cells[3].marks == 0);
+	char shown[NAME_LEN];
+	md.ShownName(SWORD, md.cells[0].marks, shown, sizeof(shown));
+	CHECK_STR(shown, "Short Sword");
+	md.ShownName(SWORD, 0, shown, sizeof(shown)); // no marker: the name as the server gave it
+	CHECK_STR(shown, "Short Sword (equipped)");
+	md.TileName(AK, 0, shown, sizeof(shown)); // a tile: the tier's word goes
+	CHECK_STR(shown, "AK47");
+	md.TileName(SWORD, md.cells[0].marks, shown, sizeof(shown)); // plain: as ShownName
+	CHECK_STR(shown, "Short Sword");
+	md.TileName(APPLE, 0, shown, sizeof(shown));
+	CHECK_STR(shown, "Apple");
+
+	// the parts of the rolled one
+	CHECK(md.Detail(AK) == nullptr);
+	MsDetailOf(md, AK, 132);
+	const MsDetail* d = md.Detail(AK);
+	CHECK(d && d->rating == 132 && d->nstats == 2 && d->nperks == 2);
+	if (d)
+	{
+		CHECK_STR(d->stats[0], "+7% damage");
+		CHECK_STR(d->perkName[1], "Bloodrush");
+		CHECK_STR(d->perkText[0], "+80% on the first hit after 3 s");
+	}
+	CHECK(md.FindKind(AK)->haveDesc);
+
+	// another copy in that cell: the CATALOG names the number afresh, and what was told of the last copy goes
+	Catalog(md, {{AK, "Prized AK47"}});
+	CHECK(!md.FindKind(AK)->haveDesc && md.Detail(AK) == nullptr);
+	CHECK(md.msgsBad == 0);
+
+	// a PERK with no DETAIL before it, cut messages, an op that is not one: refused, nothing changed
+	const int bad = md.msgsBad;
+	{
+		Msg p;
+		p.Byte(MS_PERK).Short(APPLE).Byte(0).Str("X").Str("Y");
+		md.OnMs(p.data(), p.size(), 3.0f);
+		Msg h;
+		h.Byte(MS_HEAD).Byte(9).Short(5); // cut short
+		md.OnMs(h.data(), h.size(), 3.0f);
+		Msg t;
+		t.Byte(MS_TIERS).Byte(3).Byte(1).Byte(2); // cut short
+		md.OnMs(t.data(), t.size(), 3.0f);
+		Msg o;
+		o.Byte(77);
+		md.OnMs(o.data(), o.size(), 3.0f);
+		md.OnMs(nullptr, 0, 3.0f);
+	}
+	CHECK(md.msgsBad == bad + 5);
+	CHECK(md.ms.level == 3 && md.ms.tiers == 5 && md.Detail(APPLE) == nullptr);
+
+	// a marker past the cells the client keeps, and a tier past those it keeps
+	{
+		Msg m;
+		m.Byte(MS_MARKS).Short(MAX_CELLS - 1).Byte(3).Byte(3).Byte(3).Byte(3);
+		md.OnMs(m.data(), m.size(), 3.0f);
+		Msg k;
+		k.Byte(MS_KINDS).Byte(1).Short(APPLE).Byte(200).Str("Apple");
+		md.OnMs(k.data(), k.size(), 3.0f);
+		CHECK(md.FindKind(APPLE)->tier == MS_TIERS_MAX && md.TierOf(APPLE) == nullptr); // a tier the server did not describe: plain to look at
+	}
+
+	// the details kept are the last MS_DETAILS asked about; one let go is asked for again
+	Model many = Adventure();
+	for (int i = 0; i < MS_DETAILS + 1; i++)
+	{
+		char nm[16];
+		snprintf(nm, sizeof(nm), "Item %d", i);
+		Catalog(many, {{100 + i, nm}});
+		MsDetailOf(many, 100 + i, 90 + i);
+	}
+	CHECK(many.Detail(100) == nullptr && !many.FindKind(100)->haveDesc);
+	CHECK(many.Detail(101) != nullptr && many.Detail(100 + MS_DETAILS) != nullptr && many.Detail(100 + MS_DETAILS)->rating == 90 + MS_DETAILS);
+
+	// a new map: everything of MSInv goes
+	md.Clear();
+	CHECK(!md.ms.active && md.ms.tiers == 0 && !md.ms.head && md.ms.cls == -1);
+}
+
+static void TestMsDrawing()
+{
+	// Apollo RP's window: no MSInv, so nothing is drawn in a tier's colour and msscript's sheet is never looked in
+	{
+		Model md = Stocked();
+		Ui ui;
+		ui.selected = 0;
+		MsCanvas cv(1920, 1080);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.exactFills == 0 && cv.exactTexts == 0 && cv.msNames.empty());
+		CHECK(!cv.Has("WIELDED") && !cv.Has("WORN") && !cv.Has("GOLD") && !cv.Has("power"));
+		CHECK(cv.Has("CADET") && cv.Has("CREDITS"));
+	}
+	// the adventure's window
+	{
+		Model md = Adventure();
+		MsDetailOf(md, AK, 132);
+		Ui ui;
+		ui.selected = 1;
+		MsCanvas cv(1920, 1080);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		// the title: the class, level and power in the job's place, the money as credits with H9's credit sign
+		CHECK(cv.Has("Heavy, level 3, power 87"));
+		CHECK(cv.Has("CREDITS \xA2 500"));
+		CHECK(!cv.Has("GOLD"));
+		CHECK(!cv.Has("BANK") && !cv.Has("Novice"));
+		// the Fine AK47's border and the panel's words in the tier's colour, as the tier's (never moved by the panels' colour)
+		CHECK(cv.exactFills >= 5);
+		bool fine = false;
+		for (const std::string& w : cv.exactWords)
+			if (w == "FINE")
+				fine = true;
+		CHECK(fine);
+		CHECK(cv.Has("RATING 132") && cv.Has("+7% damage") && cv.Has("+1.2 health a second, unhurt"));
+		CHECK(cv.Has("Opening Shot") && cv.Has("Bloodrush"));
+		CHECK(cv.Has("+80% on the first hit")); // wrapped to the panel
+		CHECK(cv.Has("A rifle of the old wars"));
+		// the sword wielded: a marker, and its name without "(equipped)"
+		// its tile has a picture, so the marker is the letter beside it, never over it
+		bool letter = false;
+		for (const std::string& t : cv.texts)
+			if (t == "E")
+				letter = true;
+		CHECK(letter);
+		CHECK(!cv.Has("(equipped)"));
+		// the rolled AK47's tile names it without its tier's word (the border is the tier), the panel by its whole name
+		bool tileAk = false, panelAk = false;
+		for (const std::string& t : cv.texts)
+		{
+			if (t == "AK47")
+				tileAk = true;
+			if (t.find("Fine AK47") != std::string::npos)
+				panelAk = true;
+		}
+		CHECK(tileAk && panelAk);
+		// the pictures: H9's sheet has none of these, so msscript's is looked in by the names MSInv gave
+		// at the size the tile holds: on a large screen a picture larger than H9's 32 pixels
+		CHECK(cv.HasFrame(MS_FRAME0 + 3) || cv.HasFrame(MS_FRAME0 + 4));
+		CHECK(cv.HasFrame(MS_FRAME0 + 9) || cv.HasFrame(MS_FRAME0 + 10));
+		CHECK(!cv.HasFrame(MS_FRAME0 + 5) && !cv.HasFrame(MS_FRAME0 + 11));
+		bool akByPicture = false;
+		for (const std::string& n : cv.msNames)
+			if (n == "AK47")
+				akByPicture = true;
+		CHECK(akByPicture);
+	}
+	// a sheet with the small frames only, and a small screen: the picture that fits, never one larger than the tile
+	{
+		Model md = Adventure();
+		Ui ui;
+		MsCanvas cv(1920, 1080);
+		cv.small = true;
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.HasFrame(MS_FRAME0 + 5) && cv.HasFrame(MS_FRAME0 + 11));
+		CHECK(!cv.HasFrame(MS_FRAME0 + 3) && !cv.HasFrame(MS_FRAME0 + 4));
+		MsCanvas sm(640, 480);
+		InvPainter q(sm, md, ui, 6.0f);
+		q.DrawAll();
+		CHECK(!sm.HasFrame(MS_FRAME0 + 3) && !sm.HasFrame(MS_FRAME0 + 9)); // a 640 x 480 tile holds no 64 pixel picture
+	}
+	// on an adventure map msscript's sheet comes first (its AK47, though H9's has one by that name), H9's for a name it has not (the Lockpick)
+	{
+		Model md = Adventure();
+		Catalog(md, {{9, "Lockpick"}});
+		Slots(md, 4, {{9, 1}});
+		Ui ui;
+		MsCanvas cv(1920, 1080);
+		cv.h9Has = true;
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.HasFrame(89));
+		CHECK(!cv.HasFrame(88));
+		CHECK(cv.HasFrame(MS_FRAME0 + 3) || cv.HasFrame(MS_FRAME0 + 4));
+		bool h9Ak = false;
+		for (const std::string& n : cv.h9Names)
+			if (n == "AK47" || n == "Fine AK47" || n == "AK47 (equipped)")
+				h9Ak = true;
+		CHECK(!h9Ak); // msscript's had it: H9's never asked
+	}
+	// Apollo RP's window with H9's sheet: H9's pictures only, msscript's never asked
+	{
+		Model md = Stocked();
+		Ui ui;
+		MsCanvas cv(1920, 1080);
+		cv.h9Has = true;
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.msNames.empty());
+		for (int f : cv.frames)
+			CHECK(f < MS_FRAME0);
+	}
+	// the worn armour, the panel of an equipped plain item, and the small screens still draw it (the words that fit)
+	{
+		Model md = Adventure();
+		Msg m;
+		m.Byte(MS_MARKS).Short(0).Byte(3).Byte(1).Byte(0).Byte(2);
+		md.OnMs(m.data(), m.size(), 3.0f);
+		Ui ui;
+		ui.selected = 0;
+		const int screens[3][2] = {{1920, 1080}, {1280, 720}, {640, 480}};
+		for (int s = 0; s < 3; s++)
+		{
+			MsCanvas cv(screens[s][0], screens[s][1]);
+			InvPainter p(cv, md, ui, 6.0f);
+			p.DrawAll();
+			CHECK(cv.Has("WORN") || cv.Has("ARM") || cv.Has("A"));
+			if (s == 0)
+			{
+				CHECK(cv.Has("WORN") && cv.Has("IN HAND: 1"));
+			}
+		}
+	}
+}
+
 // CHud::VidInit calls its members by name and does not walk the list of HUD elements. A check of the source: CHud::VidInit calls H9ArpInv_VidInit, which calls the
 // element's VidInit, which reads the pictures.
 static void TestVidInitBridge()
@@ -2193,7 +2534,11 @@ static void TestVidInitBridge()
 	}
 	const size_t start = hud.find("void CHud::VidInit()");
 	CHECK(start != std::string::npos);
-	const size_t end = start == std::string::npos ? start : hud.find("\n}\n", start);
+	// the body ends at the first closing brace alone on its line, with the checkout's line ends either way (LF or CRLF)
+	size_t end = start == std::string::npos ? start : hud.find("\n}\n", start);
+	const size_t endCrlf = start == std::string::npos ? start : hud.find("\n}\r\n", start);
+	if (endCrlf != std::string::npos && (end == std::string::npos || endCrlf < end))
+		end = endCrlf;
 	const std::string body = start == std::string::npos || end == std::string::npos ? std::string() : hud.substr(start, end - start);
 	CHECK(body.find("H9ArpInv_VidInit();") != std::string::npos);
 	CHECK(hdr.find("void H9ArpInv_VidInit();") != std::string::npos);
@@ -2232,6 +2577,8 @@ int main()
 	TestSearchClicks();
 	TestWindowDrag();
 	TestSearchMoney();
+	TestMsWire();
+	TestMsDrawing();
 	printf("%d checks, %d failed\n", g_checks, g_fails);
 	return g_fails ? 1 : 0;
 }

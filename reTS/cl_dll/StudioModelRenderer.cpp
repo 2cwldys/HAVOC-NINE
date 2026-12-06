@@ -38,6 +38,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 }
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
+#include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
 
 extern cvar_t* tfc_newmodels;
 
@@ -1195,6 +1196,9 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	// follows the local player is left out while the body is not drawn for a kick
 	if (H9Body_IsBody(IEngineStudio.GetCurrentEntity()))
 		return StudioDrawBody(flags);
+	// H9 adventure: a figure of the character screen (ms/ms_charsel_figure.cpp)
+	if (MSCharSel_IsFigure(IEngineStudio.GetCurrentEntity()))
+		return StudioDrawMSFigure(flags);
 	if (IEngineStudio.GetCurrentEntity()->curstate.movetype == MOVETYPE_FOLLOW &&
 		H9Body_HidesFollower(IEngineStudio.GetCurrentEntity()->curstate.aiment))
 		return false;
