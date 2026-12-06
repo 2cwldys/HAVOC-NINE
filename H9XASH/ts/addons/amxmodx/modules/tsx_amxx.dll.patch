@@ -42,15 +42,21 @@ H9's changes in it
           The laser rifle of H9's reTS, weapon 40, the same way: its name and stats slot (weaponData), the
           ammo tables (caliber 15) and a shot's weapon. Kung fu's own stats slot moves again, from 40 to 41,
           and TSMAX_WEAPONS grows by one, so the custom weapons start at 42 now.
+  modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
+          The Mech rocket launcher (41, caliber 8) and the red laser MG42 (42, caliber 16, red energy cells)
+          of H9's reTS, the same way: their names and stats slots (weaponData), the ammo tables and a shot's
+          weapon (41 to 42 too). Kung fu's own stats slot moves from 41 to 43 and TSMAX_WEAPONS grows by two,
+          so the custom weapons start at 44 now (tsconst.inc TSMAX_WEAPONS 49). Rank data kept by slot for the
+          custom weapons and kung fu's stats moves with them.
 
 Deployed file : tsx_amxx.dll
 Size          : 496128 bytes
-SHA256        : 9DFC15BBC6CBCFCC95586F4E0ED139D02FFFED58911788FF9581F18662160701
-Built         : 2026-11-05 (the laser rifle; 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
+SHA256        : FD2815C7397E5ED5D463A1F704F42E98CC184F791B3F8F0AF1AB1D1BE4706769
+Built         : 2026-12-05 (the Mech launcher and the MG42; 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
                 alliedmodders/metamod-hl1 (18a10db6), with the project fixes H9-SOURCE.txt lists.
-Checked       : before shipping, on reTS through loadtest64-plugins.ps1 -Tsx h9 -Check: the
+Checked       : the build of 2026-11-05 before shipping (this one is not run: no test server in the MG42 work), on reTS through loadtest64-plugins.ps1 -Tsx h9 -Check: the
                 natives H9's plugins call, set and read back on live players (TSXCHECK lines).
 
 Against the build it replaces

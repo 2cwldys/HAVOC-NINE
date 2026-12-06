@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import struct
 
 import numpy as np
@@ -226,3 +227,66 @@ def write_glb(path: str, pos, uv, faces, image: Image.Image) -> None:
         f.write(b"glTF" + struct.pack("<II", 2, total))
         f.write(struct.pack("<II", len(jb), 0x4E4F534A) + jb)
         f.write(struct.pack("<II", len(binb), 0x004E4942) + binb)
+
+
+def _fbx_prop(v):
+    if isinstance(v, bool):
+        return b"C" + struct.pack("<B", int(v))
+    if isinstance(v, int):
+        return b"I" + struct.pack("<i", v) if -2 ** 31 <= v < 2 ** 31 else b"L" + struct.pack("<q", v)
+    if isinstance(v, float):
+        return b"D" + struct.pack("<d", v)
+    if isinstance(v, str):
+        b = v.encode("latin-1")
+        return b"S" + struct.pack("<I", len(b)) + b
+    if isinstance(v, np.ndarray):
+        code = "d" if v.dtype.kind == "f" else "i"
+        raw = v.astype("<f8" if code == "d" else "<i4").tobytes()
+        return code.encode() + struct.pack("<3I", len(v), 0, len(raw)) + raw
+    raise TypeError(type(v))
+
+
+def _fbx_node(name, props=(), kids=(), at=0):
+    pb = b"".join(_fbx_prop(p) for p in props)
+    nb = name.encode("latin-1")
+    head = 13 + len(nb)
+    body = b""
+    pos = at + head + len(pb)
+    for k in kids:
+        body += _fbx_node(k[0], k[1], k[2], pos + len(body))
+    if kids:
+        body += b"\x00" * 13
+    end = at + head + len(pb) + len(body)
+    return struct.pack("<3IB", end, len(props), len(pb), len(nb)) + nb + pb + body
+
+
+def write_fbx(path: str, pos, uv, faces, image: Image.Image) -> None:
+    """A minimal binary .fbx (version 7400) like a Meshy export: Y up, one mesh of triangles, UVs by polygon vertex, and the picture
+    saved beside it under the same name, which is where the reader looks for it."""
+    p = np.empty_like(pos)
+    p[:, 0] = pos[:, 0]
+    p[:, 1] = pos[:, 2]
+    p[:, 2] = -pos[:, 1]
+    uvn = np.stack([uv[:, 0] / image.width, 1.0 - uv[:, 1] / image.height], axis=1)
+    pvi = faces.astype(np.int64).copy()
+    pvi[:, 2] = ~pvi[:, 2]
+    geom = ("Geometry", (1001, "Geometry::x\x00\x01Geometry", "Mesh"), [
+        ("Vertices", (p.reshape(-1),), []),
+        ("PolygonVertexIndex", (pvi.reshape(-1),), []),
+        ("LayerElementUV", (0,), [("MappingInformationType", ("ByPolygonVertex",), []),
+                                  ("ReferenceInformationType", ("IndexToDirect",), []),
+                                  ("UV", (uvn.reshape(-1),), []), ("UVIndex", (faces.astype(np.int64).reshape(-1),), [])]),
+    ])
+    model = ("Model", (1002, "Model::x\x00\x01Model", "Mesh"), [
+        ("Properties70", (), [("P", ("Lcl Translation", "Lcl Translation", "", "A", 0.0, 0.0, 0.0), []),
+                             ("P", ("Lcl Scaling", "Lcl Scaling", "", "A", 1.0, 1.0, 1.0), [])])])
+    gset = ("GlobalSettings", (), [("Properties70", (), [("P", ("UpAxis", "int", "Integer", "", 1), [])])])
+    objs = ("Objects", (), [geom, model])
+    conns = ("Connections", (), [("C", ("OO", 1001, 1002), []), ("C", ("OO", 1002, 0), [])])
+    data = b"Kaydara FBX Binary  \x00\x1a\x00" + struct.pack("<I", 7400)
+    for nd in (gset, objs, conns):
+        data += _fbx_node(nd[0], nd[1], nd[2], len(data))
+    data += b"\x00" * 13
+    with open(path, "wb") as f:
+        f.write(data)
+    image.save(os.path.splitext(path)[0] + ".png")

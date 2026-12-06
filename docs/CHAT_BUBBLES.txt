@@ -22,8 +22,9 @@
      ("..." over a player writing) is the same for everyone.
    * A box never overlaps the typing sprite: while a speaker's sprite shows, his
      box rests over it (section 3). A player's own line is his own choice: it
-     is sent to him when his client asks (cl_h9_chatbubble_own 1) or the server
-     makes it everyone's (fc_self 1); by default nobody sees his own line.
+     is sent to him when his client asks (cl_h9_chatbubble_own 1, the default)
+     or the server makes it everyone's (fc_self 1). It is a box over his own
+     head, as anyone's, seen while his view is in third person.
    * Each part has its own switch: the server's h9_floatchat_* cvars and the
      player's cl_h9_chatbubble_* cvars (section 6). cl_h9_chatbubble_list
      prints every client switch and its value.
@@ -77,9 +78,9 @@
  held there. The hudmessage path has no team test: it shows a team line to
  everyone in sight.
 
- THE OWN LINE. A player cannot see his own head in first person, so his own
- line is the one box that is not over a head: it sits near the top of his
- screen (section 3). It is sent to him
+ THE OWN LINE. A player's own line is a box over his own head, as anyone's
+ is, so he sees it while his view is in third person (in first person his
+ head is not in the view). It is sent to him
    when fc_self is 1   whatever his game asks, to every player: as H9Say to a
                        game that draws the words, as the hudmessage to one that
                        cannot (it has no way to ask)
@@ -363,9 +364,10 @@
    cl_h9_chatbubble_hold 0     seconds a line stays (1 to 30); 0: the server's
    cl_h9_chatbubble_scale 1    text size, 0.5 to 2: 0.55, 0.7, 0.9 (normal), 1.4
    cl_h9_chatbubble_team 1     1 shows lines said in team chat
-   cl_h9_chatbubble_own 0      1 asks the server for your own line, shown near the
-                               top of the screen; the server's fc_self 1 sends it
-                               to everyone. Needs cl_h9_chatbubble 1.
+   cl_h9_chatbubble_own 1      1 shows your own line in a box over your own head,
+                               as other players' are (seen in third person), and
+                               asks the server for it; the server's fc_self 1
+                               sends it to everyone. Needs cl_h9_chatbubble 1.
    cl_h9_chatbubble_typing 1   0 hides the server's typing bubble sprite (the
                                client leaves it out of the frame by its model)
    cl_h9_chatbubble_list       prints these and their values
@@ -454,11 +456,11 @@
       while it shows: his box rises over the "..." sprite, never through it, and
       falls when he sends or cancels. Sending a line takes the sprite down as the
       words appear. cl_h9_chatbubble_typing 0: no sprite, no lift.
-  12. The own line: cl_h9_chatbubble_list shows cl_h9_chatbubble_own 0 and
-      _h9chatbubble 1. Say something: no box near the top of your screen.
-      cl_h9_chatbubble_own 1: the list shows _h9chatbubble 1s within 2 seconds;
-      say something: a box near the top. Flick the cvar 0 1 0 1 quickly: the
-      list ends on 1s. A server with fc_self 1 sends you your line whatever you
+  12. The own line: cl_h9_chatbubble_own 0: cl_h9_chatbubble_list shows
+      _h9chatbubble 1; go to third person and say something: no box over your
+      head. cl_h9_chatbubble_own 1: the list shows _h9chatbubble 1s within 2
+      seconds; say something in third person: a box over your own head. Flick
+      the cvar 0 1 0 1 quickly: the list ends on 1s. A server with fc_self 1 sends you your line whatever you
       set; with a game of cl_h9_chatbubble 0 and fc_self 1 you get the hudmessage.
 
 

@@ -115,7 +115,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 | **Master server** | The server list the Internet tab reads, with an optional Discord bot that manages it: `serverlist-bot/`. [How to run it](#running-the-master-server) |
 | **Web client** | The game in a browser, built from the same source: `build-webclient.cmd`. |
 | **Website** | The source of the havoc9.org site (`havoc9.org/`, with its backend in `h9web/`): pages for the server list, downloads, the browser client, the ladder, the forum and the credits. Kept here for parity with the game and for the archive, so that it can outlive the current attempt to revive The Specialists and carry new content of its own. |
-| **Tools** | Map, model and release tooling in `export-map/`, `modelling/` and `tools/`. |
+| **Tools** | Map, model and release tooling in `export-map/`, `modelling/` and `tools/`. A playermodel from an image generator's pictures of a character: [docs/CHARACTER_FROM_PICTURES.txt](docs/CHARACTER_FROM_PICTURES.txt) |
 
 ## Accounts, player IDs and career XP
 

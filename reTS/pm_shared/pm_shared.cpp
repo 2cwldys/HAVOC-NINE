@@ -2196,8 +2196,8 @@ void PM_Duck()
 	if (pmove->iuser4 & TSPM_STUNT_MASK)
 		return;
 
-	// Prevent ducking if the iuser3 variable is set
-	if (0 != pmove->iuser3 || 0 != pmove->dead)
+	// Prevent ducking if the iuser3 variable is set (a living player's MG42 bits do not count)
+	if (0 != (pmove->iuser3 & ~TSPM_MG42_BITS) || 0 != pmove->dead)
 	{
 		// Try to unduck
 		if ((pmove->flags & FL_DUCKING) != 0)
@@ -3053,6 +3053,15 @@ void PM_CheckParamters()
 		  (pmove->cmd.sidemove * pmove->cmd.sidemove) +
 		  (pmove->cmd.upmove * pmove->cmd.upmove);
 	spd = sqrt(spd);
+
+	// H9: the MG42 on its bipod holds the player still (moving folds it: dlls/ts_gun.cpp CTSGun::MG42Frame)
+	if ((pmove->iuser3 & TSPM_MG42_MOUNTED) != 0 && 0 == pmove->dead && 0 == pmove->spectator)
+	{
+		pmove->cmd.forwardmove = 0;
+		pmove->cmd.sidemove = 0;
+		pmove->cmd.upmove = 0;
+		spd = 0;
+	}
 
 	maxspeed = pmove->clientmaxspeed; //atof( pmove->PM_Info_ValueForKey( pmove->physinfo, "maxspd" ) );
 	if (maxspeed != 0.0)

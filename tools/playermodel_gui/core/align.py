@@ -5,7 +5,9 @@ at the knee bone, the armpit at the armpit. The mesh is first turned to face the
 centred on him, then stretched up and down between a few landmarks measured from its front silhouette (crotch, armpit, neck, top).
 
 The front silhouette is a picture of the mesh seen from the front, drawn by the program's own renderer. Its rows tell where the legs
-part (the crotch), where the arms part from the body (the armpit), and where the neck is narrowest.
+part (the crotch), where the arms part from the body (the armpit). The neck is the thinnest cross-section (front width times
+side depth) between the shoulders and the head: by width alone a high collar or a wide cap makes the lower face look like
+the neck, and the jaw ends up on the neck bone.
 ASCII only.
 """
 from __future__ import annotations
@@ -39,6 +41,14 @@ def front_silhouette(pos: np.ndarray, faces: np.ndarray, lo_z: float, hi_z: floa
     sil = R.silhouette(pos[faces], cam, w, h, cull=False)
     # in this camera, column c is x = mid_x + (c + 0.5 - w/2)/PPU and row r is z = z_c - (r + 0.5 - h/2)/PPU
     return sil, (mid_x - (w / 2.0) / PPU, (lo_z + hi_z) * 0.5 + (h / 2.0) / PPU)
+
+
+def side_silhouette(pos: np.ndarray, faces: np.ndarray, lo_z: float, hi_z: float, mid_x: float, mid_y: float, half_w: float = 30.0):
+    """The same picture seen from the side; rows match front_silhouette's for the same lo_z and hi_z."""
+    w = int(2 * half_w * PPU)
+    h = int((hi_z - lo_z) * PPU) + 2
+    cam = R.Camera(yaw=90.0, pitch=0.0, dist=200.0, target=(mid_x, mid_y, (lo_z + hi_z) * 0.5), fov=0.0, ortho_scale=PPU)
+    return R.silhouette(pos[faces], cam, w, h, cull=False)
 
 
 def runs(row: np.ndarray):
@@ -115,18 +125,25 @@ def landmarks(pos: np.ndarray, faces: np.ndarray, mid_x: float | None = None) ->
     lm.apex = apex
     if apex is None:
         lm.notes.append("no gap between an arm and the body: the armpit height is taken from the donor's proportions")
-    # neck: narrowest width of the central run between the shoulders and the top of the head
-    best = None
+    # neck: the thinnest cross-section (front width times side depth) between the shoulders and the top of the head
+    upper = pos[:, 2] > ground + 0.78 * H
+    mid_y = float(np.median(pos[upper, 1])) if upper.any() else float(np.median(pos[:, 1]))
+    side = side_silhouette(pos, faces, ground - 1.0, top + 1.0, mid_x, mid_y)
+    rows = []
     z = ground + 0.93 * H
     while z > ground + 0.78 * H:
-        r = rr(z)
-        mr = [(a, b) for a, b in r if a - 0.05 <= mid_x <= b + 0.05]
-        if mr:
-            wdt = mr[0][1] - mr[0][0]
-            if best is None or wdt < best[0] - 0.05:
-                best = (wdt, z)
+        mr = [(a, b) for a, b in rr(z) if a - 0.05 <= mid_x <= b + 0.05]
+        r = int(round((org[1] - z) * PPU - 0.5))
+        sr = _clean(runs(side[r]), int(0.45 * PPU), int(0.5 * PPU)) if 0 <= r < side.shape[0] else []
+        if mr and sr:
+            depth = max(b - a for a, b in sr) / PPU
+            rows.append(((mr[0][1] - mr[0][0]) * depth, z))
         z -= 1.0 / PPU
-    lm.neck = best[1] if best else None
+    if rows:
+        least = min(a for a, _ in rows)
+        zl = max(z for a, z in rows if a == least)
+        # of the rows about as thin, the lowest close by: the chin stays above the cut
+        lm.neck = min(z for a, z in rows if a <= least * 1.03 and zl - z <= 1.5)
     return lm
 
 

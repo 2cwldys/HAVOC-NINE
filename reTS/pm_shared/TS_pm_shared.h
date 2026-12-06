@@ -27,6 +27,11 @@
                                   // exactly 0x4|0x8|0x20|0x10|0x10000|0x20000|0xc00; NOT the walljump/
                                   // wallclimb LAUNCH bits 0x1000/0x8000 — ours wrongly added 0xC000)
 
+// The MG42's mount bits in pmove->iuser3 (mirror dlls/ts_weapon_info.h MG42_IU3_*): the server sets them on a living
+// player (his iuser3 is otherwise unused) and sends them in his client data. Mounted, he is held still.
+#define TSPM_MG42_MOUNTED 16
+#define TSPM_MG42_BITS    24
+
 // The TS stunt prediction entry point — called from PM_PlayerMove before PM_Duck
 // on BOTH the server and the client predictor.
 void TSHandle();

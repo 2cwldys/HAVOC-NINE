@@ -450,10 +450,10 @@ def parse_npcs(path, items, mode):
         elif containi(buf, "type"):
             w = amx_parse(buf)
             cur["seen"].add("type")
-            if len(w) > 1 and w[1] in ("shop", "bank", "doctor", "gunshop", "atm"):
+            if len(w) > 1 and w[1] in ("shop", "bank", "doctor", "gunshop", "atm", "recruiter"):
                 cur["type"] = w[1]
             else:
-                problems.append("%s:%d: the type %r is none of the five: ARP_NPCs keeps the type of the block before" % (where, lineno, w[1] if len(w) > 1 else ""))
+                problems.append("%s:%d: the type %r is none of the six: ARP_NPCs keeps the type of the block before" % (where, lineno, w[1] if len(w) > 1 else ""))
         elif containi(buf, "model"):
             w = amx_parse(buf)
             cur["model"] = w[1] if len(w) > 1 else ""
@@ -500,12 +500,14 @@ def parse_npcs(path, items, mode):
 # The shop roles of docs\ARP_CONTENT.txt, section 5 ("the same role sells the same list on both maps"), and the NPC names of the two maps that stand for each. A role is
 # a stock list: every NPC of a role must hold the same one (the generator says so when one does not), and an NPC with no role here stops the generator.
 ROLE_ORDER = ["General Store", "Cantina", "Tech Counter", "Black Market", "Ministry Quartermaster", "Ministry Licensing Clerk", "Pharmacy", "Hardware Counter",
-              "Luxury Goods", "Ammunition Counter", "Medical Officer", "Licensed Arms Dealer", "Bank Teller", "ATM Droid"]
+              "Luxury Goods", "Ammunition Counter", "Medical Officer", "Licensed Arms Dealer", "Bank Teller", "ATM Droid",
+              "MSR Recruiting Office", "Insurrection Recruiting Office"]
 ROLE_OF = {
     # h9_tsrp_hive
     "Pawn Prawn Cantina": "Cantina", "Uncle Pikkys Pizzeria": "Cantina", "Green Dragon Cantina": "Cantina", "H&C Coffee Cantina": "Cantina", "Cafe Avalon Cantina": "Cantina",
     "Snack Archive General Store": "General Store", "Xenon City Gear General Store": "General Store", "K-Line Super Store": "General Store",
     "Amoeba Music Tech Counter": "Tech Counter", "Black Market": "Black Market",
+    "MSR Recruiting Officer": "MSR Recruiting Office", "Insurrection Recruiter": "Insurrection Recruiting Office",
     "XCCP Quartermaster": "Ministry Quartermaster", "XCCP Licensing Clerk": "Ministry Licensing Clerk",
     "Gear Guys Arms Dealer": "Licensed Arms Dealer", "Guns n Stuff Arms Dealer": "Licensed Arms Dealer",
     "Gear Guys Ammunition Counter": "Ammunition Counter", "Guns n Stuff Ammunition Counter": "Ammunition Counter",
@@ -519,7 +521,7 @@ ROLE_OF = {
     "Ammunition Counter": "Ammunition Counter", "Licensed Arms Dealer": "Licensed Arms Dealer",
     "Infirmary Medical Officer": "Medical Officer", "Medical Officer": "Medical Officer", "Street Medic": "Medical Officer", "Heights Medical Officer": "Medical Officer",
     "Exchange Bank Teller": "Bank Teller", "Bank Teller": "Bank Teller",
-    "ATM Droid": "ATM Droid",
+    "ATM Droid": "ATM Droid", "ATM Terminal": "ATM Droid",
 }
 GUN_MENU = {0: "Permitted", 1: "Restricted", 2: "Licenses"}
 GUN_MENU_NEEDS = {0: "Permitted License", 1: "Restricted License", 2: None}
@@ -1046,7 +1048,7 @@ def section_shops(cat):
         r = cat["shops"].get(role)
         if not r:
             continue
-        kind = {"shop": "shop", "bank": "bank", "doctor": "doctor", "gunshop": "gunshop", "atm": "atm"}[r["type"]]
+        kind = {"shop": "shop", "bank": "bank", "doctor": "doctor", "gunshop": "gunshop", "atm": "atm", "recruiter": "recruiter"}[r["type"]]
         head = "%s (%s)" % (role, kind)
         out.append("  " + head)
         for mp in MAPS:
@@ -1059,6 +1061,8 @@ def section_shops(cat):
             out.extend(entries(r["bank"], 4))
         if r["type"] == "atm":
             out.append("    needs an ATM Card in /items; withdraws or deposits 10, 20, 50, 100, 250, 500 or 1000")
+        if r["type"] == "recruiter":
+            out.append("    sells nothing: its menu joins the faction (the job in its hirejob line) or leaves it (arp_h9_recruit)")
         if r["sells"]:
             out.extend(entries([(n, p) for n, p in r["sells"]], 4))
         if r["type"] == "gunshop":

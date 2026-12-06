@@ -142,11 +142,12 @@ static void Sparta()
 // provenance comments). Recovered column-complete from compile_ammo_info @0x6f51c
 // (analysis_ff_gun.md; the old kAmmoMax table was the +0x20 RANGE column mislabeled as
 // the reserve cap, and kBulletSpeedUnit was in compile-WRITE order — both fixed here).
-// Caliber 14 (7.62 x 25mm, the PPSh-41's) and 15 (plasma cells, the laser rifle's) are H9's; the original has 13.
+// Caliber 14 (7.62 x 25mm, the PPSh-41's), 15 (plasma cells, the laser rifle's) and 16 (red energy cells, the
+// MG42's) are H9's; the original has 13.
 // Calibers: 1 9x19, 2 .45Acp, 3 SHELLS, 4 5.56, 5 .50AE, 6 7.62x39, 7 5.7x28, 8 50BMG,
 // 9 10mm, 10 .22LR, 11 .454, 12 .32Acp, 13 7.62x51 (M60 belt — NOT .45LC).
 //============================================================================
-s_ammo_info global_ammo_info[16];
+s_ammo_info global_ammo_info[TS_NUM_CALIBERS];
 static bool g_ammoInfoCompiled = false;
 
 // the LUT for range-damage falloff (compile_range_damage @0x6f1f4): m[i] =
@@ -173,10 +174,11 @@ static void set_ammo(int cal, float f0, int price, int kind, int mag,
 // client (the SrvSett id-2 handler calls it so purchase/ammo bookkeeping matches).
 void Set_ammo_count(int mode)
 {
-	static const int mode0[15] = {210, 175, 60, 120, 70, 90, 160, 30, 90, 150, 50, 300, 35, 213, 140};
-	static const int mode1[15] = {90, 50, 32, 60, 21, 60, 40, 10, 30, 34, 15, 100, 15, 142, 70};
-	static const int mode2[15] = {30, 25, 16, 30, 7, 30, 20, 5, 15, 17, 5, 40, 5, 71, 35};
-	for (int cal = 1; cal <= 15; cal++)
+	// caliber 16, the MG42's red energy cells, carries what caliber 4 (the M60E3's 5.56) does
+	static const int mode0[TS_NUM_CALIBERS - 1] = {210, 175, 60, 120, 70, 90, 160, 30, 90, 150, 50, 300, 35, 213, 140, 120};
+	static const int mode1[TS_NUM_CALIBERS - 1] = {90, 50, 32, 60, 21, 60, 40, 10, 30, 34, 15, 100, 15, 142, 70, 60};
+	static const int mode2[TS_NUM_CALIBERS - 1] = {30, 25, 16, 30, 7, 30, 20, 5, 15, 17, 5, 40, 5, 71, 35, 30};
+	for (int cal = 1; cal < TS_NUM_CALIBERS; cal++)
 	{
 		int v;
 		switch (mode)
@@ -197,7 +199,7 @@ void Set_ammo_count(int mode)
 void compile_ammo_info(void)
 {
 	memset(global_ammo_info, 0, sizeof(global_ammo_info));
-	for (int i = 0; i < 16; i++)
+	for (int i = 0; i < TS_NUM_CALIBERS; i++)
 		global_ammo_info[i].flMult = 1.0f; // +0x1c — 1.0 for ALL entries
 	set_ammo(1, 0.4f, 50, 1, 30, 0.2f, 80, 330, "9 x 19mm");
 	set_ammo(5, 0.3f, 70, 1, 10, 0.5f, 90, 480, ".50AE");
@@ -216,6 +218,9 @@ void compile_ammo_info(void)
 	// the laser rifle's: a buy is one 35-cell pack; a bolt is stopped by the first surface it meets (pierce decay
 	// 0) and flies at 700 x 40 units a second, slower than a rifle's round so that a bolt can be seen
 	set_ammo(15, 0.4f, 120, 2, 35, 0.0f, 150, 700, "Plasma Cell");
+	// the MG42's: bought as caliber 4 (the M60E3's 5.56) is, and a bolt is stopped by the first surface it meets and flies
+	// as the laser rifle's does
+	set_ammo(16, 0.3f, 80, 2, 30, 0.0f, 150, 700, "Red Energy Cell");
 	Set_ammo_count(0);
 	g_ammoInfoCompiled = true;
 }
@@ -225,7 +230,7 @@ s_ammo_info *get_ammo_info(int cal)
 {
 	if (!g_ammoInfoCompiled)
 		compile_ammo_info();
-	return ((unsigned)cal < 16) ? &global_ammo_info[cal] : &global_ammo_info[0];
+	return ((unsigned)cal < TS_NUM_CALIBERS) ? &global_ammo_info[cal] : &global_ammo_info[0];
 }
 
 // @0x6f1f4 compile_range_damage — fill the falloff LUT (called once from compile_weapons_info).
@@ -1098,6 +1103,57 @@ void compile_weapons_info()
     for (int k = 0; k < TS_SETT_MR_COUNT; k++)
       if (g_mechRocketSetting[k] != 0)
         PutMechRocketSetting(TS_SETT_MR_CLIP + k, g_mechRocketSetting[k]);
+  }
+
+  // Red laser MG42 (H9 addition, table index TSW_MG42). An energy machine gun that is steady only mounted: lying down, or rested
+  // on cover (CTSGun::MG42CanMount). The row starts as the M60E3's, whole: its models are the M60 models with an MG42 on them, so
+  // the normal anim block, the gunbash, the draw and fire sequences, the rate (0.109 s), the 100-round belt, the slot cost,
+  // the price and the reload time are the M60's (the reload sequence keeps its number and length and is the MG42's own). What is the MG42's own is set below: name, models (the p_ model
+  // with the bipod down while mounted), sound, no shell, caliber (red energy cells, 16), and the hold stance, which is the
+  // mount: right click deploys the bipod (v_mg42.mdl sequence 6), right click again or moving folds it (7); mounted, the
+  // idle, the fire and the reload are 8, 9 and 10, and a gunbash folds it first (the bash is the M60's, 50, its stock strike
+  // sequence 5, bipod folded). The combat feel is the M60's (Sparta) with a
+  // quarter more damage, 33 x 1.25; mounted, the spread and the view kick are a tenth, a player's unmounted shot has five times
+  // the spread and two and a half times the kick (CTSGun::StandardFire).
+  {
+    s_weapon_info &g = g_weaponInfo[TSW_MG42];
+    g = g_weaponInfo[TSW_M60];
+    g.pszName = "Red Laser MG42";
+    g.pszViewModel = "models/h9/v_mg42.mdl";
+    g.pszPlayerModel = "models/h9/p_mg42.mdl";
+    g.pszPlayerModelMounted = "models/h9/p_mg42_mounted.mdl";
+    g.pszPlayerModelSil = nullptr;
+    g.pszWorldModel = "models/h9/w_mg42.mdl";
+    g.pszFireSound = "h9/mg42/fire.wav";
+    g.pszAltSound = nullptr;
+    g.pszShellModel = nullptr;
+    g.iShellSetback = 0;
+    g.iCaliber = TS_CALIBER_REDCELL;
+    g.attachSupported = 0;
+    g.attachBuiltin = 0;
+    g.iAkimboType = -1;
+    g.iSingleType = TSW_MG42;
+    g.iHoldChange = 6;      // "deploy"
+    g.iHoldRechange = 7;    // "undeploy"
+    g.iHoldFireAnim = 9;    // "shoot_mounted"
+    g.iHoldReloadAnim = 10; // "reload_mounted"
+    g.iIdleAnimHold = 8;    // "idle_mounted"
+    g.iColdCockAnimHold = -1;
+    static const short kMountedBlock[29] = {
+      8,   // [0] idle_mounted
+      10,  // [1] reload_mounted
+      1,   // [2] draw (a deploy unmounts it first: never drawn mounted)
+      9, 9, 9, 9, // [3..6] shoot_mounted
+      8,   // [7] empty idle
+      -1, -1, -1, -1, -1, -1, -1,  // [8..14] pump reload family
+      -1, -1, -1, -1,              // [15..18] melee swings
+      -1, -1, -1,                  // [19..21] grenade
+      -1, -1, -1, -1, -1, -1,      // [22..27] akimbo barrels
+      -1,                          // [28] coldcock: a bash folds the bipod first, so the normal block's plays
+    };
+    for (int k = 0; k < 29; k++)
+      g.animBlockHold[k] = kMountedBlock[k];
+    SetSpartaWeapon(TSW_MG42, 0.015f, 1.5f, 0.005f, 41.25f); // the M60's, damage 33 x 1.25
   }
 
   // the original chains the ammo table + the falloff LUT off the weapon-table build:

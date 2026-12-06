@@ -121,8 +121,11 @@ void TSPrecache(void)
 	for (unsigned i = 0; i < sizeof(fixed2) / sizeof(fixed2[0]); i++)
 		PRECACHE_SOUND((char *)fixed2[i]);
 	// the laser rifle's plasma hit sounds, which the client plays where a bullet would ricochet (EV_TSBulletHit), and its
-	// energy cell reload sound (EV_TSReload)
-	static const char *const energy[] = {"h9/laserrifle/hit1.wav", "h9/laserrifle/hit2.wav", "h9/laserrifle/hit3.wav", "h9/laserrifle/reload.wav"};
+	// energy cell reload sound (EV_TSReload); the MG42's hit sounds, its bipod's unfold and fold (the view model's
+	// events for the shooter, EV_TSReload's bipod phases for everyone else) and its reload's steps (the view model's events)
+	static const char *const energy[] = {"h9/laserrifle/hit1.wav", "h9/laserrifle/hit2.wav", "h9/laserrifle/hit3.wav", "h9/laserrifle/reload.wav",
+		"h9/mg42/hit1.wav", "h9/mg42/hit2.wav", "h9/mg42/hit3.wav", "h9/mg42/unfold.wav", "h9/mg42/fold.wav",
+		"h9/mg42/drum_off.wav", "h9/mg42/cover_open.wav", "h9/mg42/cell_in.wav", "h9/mg42/cover_shut.wav", "h9/mg42/drum_on.wav"};
 	for (unsigned i = 0; i < sizeof(energy) / sizeof(energy[0]); i++)
 		PRECACHE_SOUND((char *)energy[i]);
 	PRECACHE_MODEL("models/generic_clip.mdl");

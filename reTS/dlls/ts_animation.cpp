@@ -773,6 +773,15 @@ void CTSAnimation::Animate(CBasePlayer *pPlayer, int activity)
 		const bool lastPose = m_iLastActivity == TSA_FIRE || m_iLastActivity == TSA_FIRE_SLIDEL ||
 			m_iLastActivity == TSA_FIRE_SLIDER || m_iLastActivity == TSA_RELOAD || m_iLastActivity == TSA_DRAW;
 		const bool holdPose = pPlayer->m_fSequenceFinished == 0 && (lastPose || m_flAimTimer >= 0.01f);
+		// H9: the MG42 on its bipod (ts_weapon_info.h MG42_IU3_MOUNTED, the server's bit, the prediction's copy on the
+		// client): lying down, the lying pose (slide_<dir>_<grip>, TSA_SLIDE) for as long as it is mounted, so a shot's
+		// slide_*_shoot goes back to lying and not to the standing idle; at cover, the aim pose, never the idle
+		const bool mg42Mounted = (pev->iuser3 & MG42_IU3_MOUNTED) != 0;
+		if (onground && !kungfu && mg42Mounted && (pev->iuser4 & 0x20) && !holdPose && pPlayer->m_szAnimOverride[0] == 0)
+		{
+			Animate(pPlayer, TSA_SLIDE);
+			return;
+		}
 		if (onground && pPlayer->m_szAnimOverride[0] != 0)
 		{
 			// (1) a dedicated melee idle (knife_idle/katana_idle) the weapon set on deploy.
@@ -785,8 +794,9 @@ void CTSAnimation::Animate(CBasePlayer *pPlayer, int activity)
 		}
 		else if (onground && !kungfu)
 		{
-			// (4) aim_ vs idle_ by (m_flAimTimer recently-raised OR fov zoomed) — state, not the button.
-			const bool aiming = (m_flAimTimer >= 0.01f || pev->fov != 0);
+			// (4) aim_ vs idle_ by (m_flAimTimer recently-raised OR fov zoomed) — state, not the button. H9: the MG42
+			// on its bipod at cover is always aimed.
+			const bool aiming = (m_flAimTimer >= 0.01f || pev->fov != 0 || mg42Mounted);
 			if (ducking)
 				strcpy(name, aiming ? "crouch_aim_" : "duck_idle_");
 			else

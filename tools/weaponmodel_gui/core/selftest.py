@@ -104,6 +104,38 @@ def run(log=print) -> int:
         b = w.muzzle_world(fit, Placement(flip_barrel=True))
         c = w.muzzle_world(fit, Placement(off=(3.0, 0, 0)))
         step("flip and move change the muzzle", np.linalg.norm(a - b) > 1.0 and abs(np.linalg.norm(c - a) - 3.0) < 1e-6)
+    # the look check and the self-repair: a model cut far down must come back closer to the original
+    if fams:
+        from . import repair as RP
+        fam = sorted(fams)[0]
+        k = "w" if "w" in fams[fam] else sorted(fams[fam])[0]
+        d = Donor(fams[fam][k])
+        fit = w.fit(d)
+        try:
+            lines = []
+            r0 = build_variant(d, w, fit, Placement(), Options(kind=k, name="selftest", target=24, texsize=16))
+            q0 = RP.look(w, d, fit, Placement(), r0)
+            r1, o1, q1, kept = RP.run(w, d, fit, Placement(), Options(kind=k, name="selftest", target=24, texsize=16), lines.append)
+            step("look check and self-repair", q1["score"] < q0["score"] and bool(kept) and verify.verdict(verify.check(r1.data, d, r1)) != "FAIL",
+                 "score %.3f to %.3f, kept: %s" % (q0["score"], q1["score"], ", ".join(kept) or "nothing"))
+        except Exception as e:
+            step("look check and self-repair", False, str(e))
+    # the job process: the window's load and build run in a separate process
+    if fams:
+        import threading
+
+        from . import procjob as PJ
+        box, ev = {}, threading.Event()
+
+        def on(m):
+            if m[0] != "log":
+                box["m"] = m
+                ev.set()
+
+        PJ.start("core.jobs", "load", (obj, None, "proc"), on)
+        ev.wait(300)
+        m = box.get("m", ("error", "no answer", ""))
+        step("a job in its own process", m[0] == "done" and len(m[1][1].faces) > 0, m[1] if m[0] != "done" else "")
     # command line
     if fams:
         from . import cli

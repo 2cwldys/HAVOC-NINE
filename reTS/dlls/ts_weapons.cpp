@@ -23,6 +23,7 @@ void PrecacheAllTSWeapons()
 		if (wi->pszViewModel)   PRECACHE_MODEL((char *)wi->pszViewModel);
 		if (wi->pszPlayerModel) PRECACHE_MODEL((char *)wi->pszPlayerModel);
 		if (wi->pszPlayerModelSil) PRECACHE_MODEL((char *)wi->pszPlayerModelSil);
+		if (wi->pszPlayerModelMounted) PRECACHE_MODEL((char *)wi->pszPlayerModelMounted);
 		if (wi->pszWorldModel)  PRECACHE_MODEL((char *)wi->pszWorldModel);
 		if (wi->pszFireSound)   PRECACHE_SOUND((char *)wi->pszFireSound);
 	}
@@ -68,6 +69,11 @@ void PrecacheAllTSWeapons()
 	PRECACHE_MODEL("sprites/laserrifle_trail.spr");
 	PRECACHE_MODEL("sprites/laserrifle_bolt.spr");
 	PRECACHE_MODEL("sprites/laserrifle_hit.spr");
+	// the red laser MG42's, the same in red, for the same reasons
+	PRECACHE_MODEL("sprites/mg42_muzzle.spr");
+	PRECACHE_MODEL("sprites/mg42_trail.spr");
+	PRECACHE_MODEL("sprites/mg42_bolt.spr");
+	PRECACHE_MODEL("sprites/mg42_hit.spr");
 
 	// Bullet-impact smoke puffs (client EV_TSBulletImpact): gun_smoke for metal/concrete/glass,
 	// wood_smoke for wood/dirt. The texture/flesh impact SOUND + decal + blood are server-side.

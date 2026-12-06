@@ -21,7 +21,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     siege.ini   (the hive only) the siege's towns, their claim consoles, the factions' words, the cop doors a siege keeps shut and the holders' names: ARP_Siege,
                 ARP_SiegeClaim and ARP_SiegeDoors read it when the map loads (section 10; docs\ARP_SIEGE.txt).
 
-  The items themselves are not content: ARP's plugins register all 95 of them in code (section 5). What the content
+  The items themselves are not content: ARP's plugins register all 96 of them in code (section 5). What the content
   decides is which NPC sells which item for how much, and which jobs there are.
 
 
@@ -221,22 +221,23 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 95, all registered in code, none by this content:
+  what using it does. There are 96, all registered in code, none by this content:
     33    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope)
     8     ARP_HungerMod (food)
     1     ARP_JailMod (Cuffs)
     7     ARP_TalkArea (phones, subscriptions, bugs)
-    46    ARP_TS (33 guns, two of them H9's own, and 13 ammunition kinds)
+    47    ARP_TS (34 guns, three of them H9's own, and 13 ammunition kinds)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 92 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 93 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
   Restricted a Restricted License, Prohibited cannot be bought at a gun shop (AK-47, Barrett M82A1, M61 Grenade, M60E3, sawed-off, Contender).
-  H9's own PPSh-41 and Laser Rifle are items too, Prohibited, so no arms dealer sells them: the Black Market does, with no licence asked
-  (PPSh-41 $4,500, Laser Rifle $8,000: above the dearest gun of an arms dealer, the Steyr AUG at $3,300, and under the Restricted License's
-  $10,000), and an admin can give one (arp_createitems "<player>" "Laser Rifle" 1). They are weapons of H9's reTS and exist only while the
-  server's h9_customweapons is 1: with 0, using the item gives it back and says so, and such a server should drop the two sell lines.
+  H9's own PPSh-41, Laser Rifle and Red Laser MG42 are items too, Prohibited, so no arms dealer sells them: the Black Market does, with no
+  licence asked (PPSh-41 $4,500, Laser Rifle $8,000, Red Laser MG42 $9,500: above the dearest gun of an arms dealer, the Steyr AUG at $3,300,
+  and under the Restricted License's $10,000), and an admin can give one (arp_createitems "<player>" "Laser Rifle" 1). They are weapons of
+  H9's reTS and exist only while the server's h9_customweapons is 1: with 0, using the item gives it back and says so, and such a server
+  should drop the three sell lines. The MG42 is steady only mounted (lying down, or rested on cover, and a right click); unmounted it fires wildly.
 
   What each shop role sells (price in $). The same role sells the same list on both maps.
 
@@ -254,7 +255,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   Black Market (shop)
     Flashbang 200, Tazer 500, Lockpick 1000, Electric Lockpick 2500, Chlorofoam 400, Tape 50, Rope 100, Bug
-    800, Spray Can 50, Permitted License 2000, Restricted License 10000, PPSh-41 4500, Laser Rifle 8000
+    800, Spray Can 50, Permitted License 2000, Restricted License 10000, PPSh-41 4500, Laser Rifle 8000, Red Laser MG42 9500
 
   Ministry Quartermaster (shop)
     Cuffs 150, Tazer 400, Flashlight 30, Flashbang 150, Rope 80, Steel Axe 300, Door C2 800, First Aid Kit

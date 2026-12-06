@@ -94,10 +94,15 @@ Spray Can|90
 Steel Axe|91
 PPSh-41|92
 Laser Rifle|93
-Cuffs|94
+Red Laser MG42|94
+Cuffs|95
 PPSH-41|92
 PPSh41|92
 PPSH41|92
 LASER RIFLE|93
 Laser rifle|93
 LaserRifle|93
+RED LASER MG42|94
+Red laser MG42|94
+RedLaserMG42|94
+MG42|94

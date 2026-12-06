@@ -203,7 +203,19 @@ const inZone = (origin) =>
     origin[0] > box.min[0] - ZONE_CLEAR && origin[0] < box.max[0] + ZONE_CLEAR &&
     origin[1] > box.min[1] - ZONE_CLEAR && origin[1] < box.max[1] + ZONE_CLEAR &&
     origin[2] - FEET > box.min[2] - STEP * 2 && origin[2] - FEET < box.max[2]);
-const kept = made.waypoints.map((waypoint, index) => ({ ...waypoint, index })).filter((waypoint) => !inZone(waypoint.origin));
+// Water deep enough to swim in is not a floor: SMAK's walk crosses the sea bed of Alexandria's harbour (a pit 96 under
+// the quay) and lays waypoints on it, with paths that drop in from the quay and none that climb out, so a citizen sent
+// there is stuck against the wall. Shallow water (a fountain, a pool a body wades) stays.
+const DEEP = 48;
+const inDeepWater = (origin) => {
+  const floor = origin[2] - FEET;
+  for (const [from, to, matter] of space.cut(origin[0], origin[1]))
+    if (matter === "liquid" && from <= floor + 1 && to - floor >= DEEP) return true;
+  return false;
+};
+const kept = made.waypoints
+  .map((waypoint, index) => ({ ...waypoint, index }))
+  .filter((waypoint) => !inZone(waypoint.origin) && !inDeepWater(waypoint.origin));
 const renumber = new Map(kept.map((waypoint, index) => [waypoint.index, index]));
 const waypoints = kept.map((waypoint) => ({
   origin: waypoint.origin,
@@ -288,6 +300,7 @@ if (unreachedZones().length) {
       const bottom = floorAt(b);
       if (bottom === null) continue;
       const landing = [b[0], b[1], bottom + FEET];
+      if (inDeepWater(landing)) continue; // a fall into the sea is not a way on
       const reach = pathReach(spawnStarts);
       if (reach.has(nearest(landing).index) && nearest(landing).far <= CELL) continue; // already reached
       // walk off an edge the route stands on, or jump from where it came from when it is in the air there
@@ -392,7 +405,7 @@ writeFileSync(rcw, bytes);
 
 const kinds = {};
 for (const waypoint of waypoints) kinds[waypoint.kind] = (kinds[waypoint.kind] ?? 0) + 1;
-console.log(`\n  ${waypoints.length} waypoints (${removed.waypoints} taken out of the zones, ${removed.paths} paths through them dropped):`);
+console.log(`\n  ${waypoints.length} waypoints (${removed.waypoints} taken out of the zones and deep water, ${removed.paths} paths through them dropped):`);
 for (const [city] of CITIES) console.log(`     ${city.padEnd(14)} ${waypoints.filter((waypoint) => cityOf(waypoint.origin[2]) === city).length}`);
 console.log(`     kinds: ${Object.entries(kinds).map(([kind, count]) => `${kind} ${count}`).join(", ")}`);
 console.log(`     paths: ${waypoints.reduce((sum, waypoint) => sum + waypoint.paths.length, 0)}`);

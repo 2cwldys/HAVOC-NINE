@@ -1,0 +1,127 @@
+H9BMPGEN -- THE COMMAND LINE
+============================
+
+The window's whole job without the window: for scripts and for a machine with no display.
+
+    h9bmpgen.exe make ...                   in the built folder (a console program)
+    py -3 h9bmpgen.py make ...              from the source
+    run.cmd / run.sh start the WINDOW.
+
+    h9bmpgen make --help        every option
+    h9bmpgen --check            what was found (numpy, Pillow, tkinter, onnxruntime, a matting model)
+    h9bmpgen --selftest         render a model with a known texture, make the texture again from those pictures, compare
+
+From an image generator's pictures to a finished playermodel with both tools: docs\CHARACTER_FROM_PICTURES.txt.
+
+Exit codes:  0 it worked (for --selftest: every check passed)
+             1 the job failed, or a check failed (a message says which)
+             2 the command line was wrong (nothing was done)
+
+
+SHEET (the main job)
+-----
+    h9bmpgen sheet turnaround.png --out D:\textures
+    h9bmpgen sheet front.png side.png back.png --out D:\textures --name hero --views front,left,back --size 512
+
+  PICTURE ...         one picture with the character from several sides, or several pictures (png, jpg, webp, bmp, tga).
+  --out DIR           where the files go (made when missing).
+  --name NAME         the start of the file names (default: the first picture's name).
+  --size N            the sheet's width: 64, 128, 256, 512 (default) or 1024 (a GoldSrc model takes 512 at most); its height
+                      is what the rows need, a multiple of 8.
+  --views LIST        each figure's side in reading order (rows top to bottom, left to right) over all the pictures: front,
+                      front-left, left, back-left, back, back-right, right, front-right (default: guessed).
+  --masked            keep the empty part transparent: palette index 255, the file named {NAME_sheet.bmp.
+  --dither            dither the 256 colour picture.
+  --no-check-pictures do not write the NAME_check folder.
+
+Written to DIR: NAME_sheet.bmp (8 bit, 256 colours), NAME_sheet.png (full colour, transparent around the views), NAME_sheet.json
+({"size": [w, h], "views": [{"label", "box": [x, y, w, h], "angle", "source", "source_box", "scale"}]}), NAME_check\figure_<n>_<side>.png.
+
+
+MCP (an AI drives it)
+---
+    h9bmpgen mcp [--work DIR]        stdio; files go to DIR (default "H9 bmp sheets" in the home folder)
+
+  sheet     pictures -> the sheet (answers with the picture and where each view sits)
+  project   a model + a sheet's .json (or pictures by side) -> the model's textures; repair=false turns the fit's self-repair
+            off. Answers with the log: every self-repair try and whether it was kept, and the look against the pictures
+  look      a picture these tools wrote
+  guide     how they fit together, with the H9 Playermodel Maker's MCP server (h9pm) beside it
+
+
+MAKE (paint a model)
+----
+    h9bmpgen make --model gordon.mdl --front front.png --back back.png --out D:\textures
+    h9bmpgen make --model hero.glb --front a.jpg --left side.jpg --angle 135=b.jpg --out D:\textures --size 512 --fill mirror
+
+  --model FILE        a GoldSrc .mdl (each texture is made at its own size), or a .glb, .gltf, .obj or .fbx with UVs.
+  --front PIC         a picture of the front. Repeatable, like the other sides.
+  --back PIC          the back.
+  --left PIC          his left side (his nose points to the left of the picture).
+  --right PIC         his right side.
+  --angle DEG=PIC     any other side: degrees around him, 0 front, 90 his left, 180 back, 270 his right (45=pic.png is a
+                      front-left three quarter view).
+  --sheet JSON        the views of a sheet made by `sheet`, each at its side. Repeatable, and mixes with the pictures above.
+  --out DIR           where the files go (made when missing).
+  --name NAME         the start of the file names (default: the model's file name).
+  --size N            a mesh's texture size, 16 to 1024 (default 512). An .mdl keeps the sizes of its own textures.
+  --texture PIC       a mesh's own picture when it is not inside or beside the file.
+  --fill MODE         the texels no picture sees:
+                        own      the model's own texture there, its colours shifted toward what the pictures show nearby
+                        surface  the seen colours spread across the model (nearest by distance in 3D, blended)
+                        mirror   the other side (x to -x) where that was seen; the rest as auto
+                        auto     own when the model has a picture of its own (every .mdl), else surface (default)
+  --no-even-light     keep the pictures' own light and shade (by default slow changes of light inside each colour region
+                      are evened out, because the game lights the model itself).
+  --no-bend           fit with scale, offset and roll only, without the smooth bend that lines the limbs up.
+  --pose P            an .mdl's pose: match (default: the rest pose or a standing animation's first frame, whichever outline
+                      is the most like the first picture's), auto (the rest pose or the first sequence's frame 0, whichever
+                      stands straighter), rest, or seq:N:FRAME.
+  --facing F          the way the character faces in the file: auto (default), -y, +x, +y, -x.
+  --no-mdl-copy       for an .mdl, do not write NAME_bmpgen.mdl.
+  --no-check-pictures do not write the NAME_check folder.
+  --dither            dither the 256 colour picture.
+  --no-repair         no self-repair of the fit. By default, after every picture is fitted, the next best poses of the pose
+                      match, the bend off, and head landmarks (the top of the head, the chin and the head's edges at the
+                      temples, found on both outlines and paired) are tried; each is kept only when the score, per picture
+                      (1 - outline overlap) + 2 x (1 - the overlap in the head band, the top 16% of the figure), falls by 1% or
+                      more. The textures are made once, from the fits kept.
+  --state FILE        write the pictures, their mattes, the fits and the pose to FILE (this program's own format), for --reuse
+                      and for `look`.
+  --reuse FILE        take the pictures, mattes, fits and pose from a --state file instead of matting and fitting again: the
+                      textures of the same model shape with another texture layout, in seconds. Give no pictures with it.
+  --report FILE.json  write what was done as JSON: the pose, each picture's fit, the self-repair (scores, tries, kept), the look
+                      against the pictures, and per texture its files and its seen, mirrored and filled shares.
+  --look-maps FILE.npz  the look's per texel counts: px_N (pixels compared) and bad_N (bad ones) per texture N.
+  --quiet             print only the last line.
+
+Written to DIR:
+    NAME_<texture>.bmp     8 bit, 256 colours, per texture of an .mdl (NAME_texture.bmp for a mesh)
+    NAME_<texture>.png     the same in full colour; the playermodel maker's Picture box takes it
+    NAME_bmpgen.mdl        an .mdl copy with the new textures in their slots (and NAME_bmpgenT.mdl when the textures
+                           live in a T file)
+    NAME_check\            matte_<n>_<side>.png (the matte), fit_<n>_<side>.png (the fitted model over the picture: orange
+                           the model, purple the matte), seen_<texture>.png (green seen, blue mirrored, red filled)
+
+No input file is ever written over: a save whose output path is one of the input files stops before writing anything.
+
+What it prints: the model (triangles, textures, pose, facing), which matting was used, per picture the matte and the fit (pixels
+per unit, roll, overlap of the outlines before and after the bend), each self-repair try ("self-repair: head landmarks (top,
+temples, chin) -- better, kept (score 0.0427 to 0.0403 ...)"), per texture the share of its texels that were seen, mirrored and
+filled, and last the look against the pictures: the textured model drawn at each fit and compared with the picture inside its
+matte, "head colour off 4.4, 0.8% bad, 0.8% shape off; body ..." (colour off: mean difference 0..255 per channel; bad: share of
+pixels more than 90 off, summed over red, green and blue; shape off: share of the pixels only one of the two covers).
+
+
+LOOK (a model against the pictures)
+----
+    h9bmpgen look --model hero.mdl --state D:\work\hero.fits [--report look.json] [--maps look.npz]
+
+The model, with its own textures, compared with the pictures of a make --state file, each at its kept fit, the same numbers as at
+the end of make. The model must have the shape the state was made for (its texture and its layout may differ): the H9 Playermodel
+Maker uses it to check a model it painted from pictures after each change.
+
+
+ENVIRONMENT
+-----------
+H9BMPGEN_TRACE=1    on a failure, show the full Python traceback instead of one line.

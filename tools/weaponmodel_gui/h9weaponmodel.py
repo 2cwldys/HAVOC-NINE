@@ -19,6 +19,8 @@ def _log_target():
 
 
 def main():
+    import multiprocessing
+    multiprocessing.freeze_support()   # the built program starts its job processes from its own exe
     args = sys.argv[1:]
     if "--selftest" in args or "--check" in args or "--licenses" in args:
         f = _log_target()

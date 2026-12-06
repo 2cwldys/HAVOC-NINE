@@ -303,3 +303,11 @@ tools/du.exe.stackdump
 
 # The SMAK forge's working output when it is run from the repository's root (plans, captures): not source.
 /out/
+
+# The model makers' own virtual environments (made by their setup scripts).
+/tools/playermodel_gui/.venv/
+/tools/weaponmodel_gui/.venv/
+/tools/bmp_generator/.venv/
+
+# Side files that come with downloaded player models (one beside each file, named .<file>.dcm): not part of the model.
+**/models/player/**/.*.dcm

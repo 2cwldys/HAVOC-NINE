@@ -141,9 +141,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_body` | `1` | H9: your own legs and lower body in first person, with the server's custom hands (0 TS's own) | client library |
 | `cl_h9_body_back` | `16` | H9: how far behind the eyes the first-person body stands, in units | client library |
 | `cl_h9_body_cut` | `14` | H9: how far under the eyes the first-person body's spine is cut, in units | client library |
+| `cl_h9_body_front` | `1` | H9: kick legs drawn in front of walls and players, as the view model is (0 in the world) | client library |
 | `cl_h9_buyauto` | `1` | the equipment menu comes up by itself when the server opens a buy window (1), in the freeze of a round under tsm_loadoutrework 1; 0: only the buy key (bind one to "buy") | client library |
 | `cl_h9_ctxmenu` | `1` | the menu of the use key (E) on a player (1): a list of what you can do to him, with a cursor, in place of the exchange offer; greyed rows say why they cannot be chosen. | client library |
-| `cl_h9_keys_rally` | `rally` | the key layout used while driving a rally car (rally): the file h9/keys/&lt;name&gt;.txt of the game folder, whose keys run its commands in place of the player's own binds and are never written to the config; rally.txt and ... | client library |
+| `cl_h9_keys_rally` | `rally` | (no description yet) | client library |
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
@@ -151,27 +152,27 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_muzzlecrack_dist` | `768` | H9: the crack fades to nothing at this distance | client library |
 | `cl_h9_nearmiss` | `1` | H9: incoming rounds whizz on their path, higher than TS's (0 TS's own) | client library |
 | `cl_h9_ownweapons` | `1` | your own weapon models: with a server's custom hands on (h9_customhands), a models\v_*.mdl of your own that is not the stock file is drawn in place of the server's hands copy (1, saved); | client library |
-| `cl_h9_racefx` | `1` | the master switch of the race effects (1): skid marks, tyre spray, shadow and lights; 0 draws none of them | client library |
-| `cl_h9_racefx_debug` | `0` | 1: once a second the console says what the effects see (cars, marks, sprites); for finding why an effect is missing (0; not saved) | client library |
-| `cl_h9_racefx_lights` | `1` | the brake lights and headlights of the cars (1) | client library |
-| `cl_h9_racefx_marks` | `1` | the skid marks the cars leave (1), HL Rally's rally_skid | client library |
-| `cl_h9_racefx_shadow` | `1` | the shadow under a car (1) | client library |
-| `cl_h9_racefx_spray` | `1` | the dust and spray the wheels throw up (1) | client library |
-| `cl_h9_racehud` | `1` | the race HUD (lap, place, times, the results board) drawn by this game (1); 0 gives the server's text lines instead. | client library |
-| `cl_h9_raceweather` | `0` | snow or rain drawn over the map outside rally mode: 0 none (the default), 1 snow, 2 rain; a map's config sets it, not saved | client library |
-| `cl_h9_rally_chrome` | `1` | the windscreen's overlay in the interior view (1), HL Rally's rally_chrome | client library |
-| `cl_h9_rally_log` | `0` | 1: the input model's frames (keys, throttle, steering) are written to rallylog/cl_&lt;map&gt;_&lt;date-time&gt;.txt in the game folder (0) | client library |
-| `cl_h9_rally_manual` | `0` | the driver shifts the gears himself with h9_gearup and h9_geardown (0), HL Rally's rally_manual | client library |
-| `cl_h9_rally_mouse` | `1.0` | the mouse's steering is multiplied by this (1.0) | client library |
-| `cl_h9_rally_rearview` | `1` | the mirror in the interior view (1), HL Rally's rally_rearview | client library |
-| `cl_h9_rallycam_dist` | `40` | how far behind the car the chase camera is (40), HL Rally's cam_wishdist | client library |
-| `cl_h9_rallycam_fov` | `90` | the field of view while driving (90); 0 leaves the player's own | client library |
-| `cl_h9_rallycam_pitch` | `15` | how far down the chase camera looks, on top of the slope of the car's velocity (15) | client library |
-| `cl_h9_rallycam_pivot` | `10` | the height above the car's origin the chase camera pivots on (10) | client library |
-| `cl_h9_rallyfx_shadowdiv` | `4` | the subdivisions of a rally car's shadow (4), HL Rally's rally_shadows; a value under 1 draws no shadow | client library |
-| `cl_h9_rallyfx_skidtime` | `45` | how long a rally car's skid mark stays on the ground (45), HL Rally's rally_skidmarktime | client library |
-| `cl_h9_rallysnd_3dchannels` | `4` | how many other cars at most have their engine heard from where they are (4), HL Rally's rally_sound_3dchannels | client library |
-| `cl_h9_rallyview` | `4` | the camera on a rally car: 0 chase, 1 TV, 2 bonnet, 3 side, 4 interior (the default is 4; a new map sets it back to 4); not saved. | client library |
+| `cl_h9_racefx` | `1` | (no description yet) | client library |
+| `cl_h9_racefx_debug` | `0` | 1: once a second, what the effects see (cars this frame, marks kept, the dark sprite, a car's bytes) | client library |
+| `cl_h9_racefx_lights` | `1` | (no description yet) | client library |
+| `cl_h9_racefx_marks` | `1` | (no description yet) | client library |
+| `cl_h9_racefx_shadow` | `1` | (no description yet) | client library |
+| `cl_h9_racefx_spray` | `1` | (no description yet) | client library |
+| `cl_h9_racehud` | `1` | cvar_t* s_cvInfo; // _h9race: the userinfo key the server reads | client library |
+| `cl_h9_raceweather` | `0` | 0 none, 1 snow, 2 rain; a map's config sets it, it is not kept | client library |
+| `cl_h9_rally_chrome` | `1` | HL Rally's rally_chrome: the windscreen's overlay in the interior view | client library |
+| `cl_h9_rally_log` | `0` | 0 (the default): no log; 1 (the command `cl_h9_rally_log 1`): the input model's frames to rallylog/cl_&lt;map&gt;_&lt;date-time&gt;.txt | client library |
+| `cl_h9_rally_manual` | `0` | HL Rally's rally_manual: the gearbox is the driver's (h9_gearup, h9_geardown) | client library |
+| `cl_h9_rally_mouse` | `1.0` | scales the mouse's steering | client library |
+| `cl_h9_rally_rearview` | `1` | HL Rally's rally_rearview: the mirror, in the interior view | client library |
+| `cl_h9_rallycam_dist` | `40` | HL Rally's cam_wishdist | client library |
+| `cl_h9_rallycam_fov` | `90` | in a car; 0 leaves the player's own | client library |
+| `cl_h9_rallycam_pitch` | `15` | degrees down, on top of the velocity's slope | client library |
+| `cl_h9_rallycam_pivot` | `10` | the chase camera's pivot above the car's origin (26 - 16 in HL Rally) | client library |
+| `cl_h9_rallyfx_shadowdiv` | `4` | HL Rally's rally_shadows: the shadow's subdivisions | client library |
+| `cl_h9_rallyfx_skidtime` | `45` | HL Rally's rally_skidmarktime, as its config and manual have it | client library |
+| `cl_h9_rallysnd_3dchannels` | `4` | (HL Rally's rally_sound_3dchannels, 4); cl_h9_racefx_marks (the marks' switch, HL Rally's rally_skid) | client library |
+| `cl_h9_rallyview` | `4` | 0 chase, 2 bonnet, 3 side, 4 interior; a new map sets it to 4 (HL Rally: chase) | client library |
 | `cl_h9_scoreboard_scroll` | `1` | a scoreboard column too long for the board even at its shortest rows scrolls (1): the mouse wheel, or PgUp/PgDn, while the board is held open -- the column under the pointer, | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
 | `cl_h9_tts` | `1` | spoken chat (1): when a server has h9_texttospeech 1, what players near you say is read out by your own voices (Windows SAPI; the browser's in the web client). | client library |
@@ -199,7 +200,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_watersounds` | `1` | H9: splashes, the blast in water, the whizz under water (0 off) | client library |
 | `cl_h9_watertrails` | `1` | H9: bubbles along the part of a round's path under water (0 off) | client library |
 | `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
-| `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, and any it adds later) are in play. | server library |
+| `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
 | `h9_laserrifle` | `1` | the same for the laser rifle (weapon 40) | server library |
 | `h9_mechrocket` | `1` | present and 1 when the game library has the Mech rocket launcher (weapon 41), so a plugin can give a library without it another gun. | server library |
 | `h9_mechrocket_clip` | `4` | rockets in a clip (1 to 30): one salvo | server library |
@@ -216,13 +217,14 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_mechrocket_speed` | `1100` | speed of the rocket, in units a second | server library |
 | `h9_mechrocket_spread` | `2.5` | degrees the rockets after the first may stray from the aim (0 to 15); the first goes straight, so a salvo of one is exact | server library |
 | `h9_mechrocket_stagger` | `0.12` | seconds between two rockets of a salvo (0.03 to 1). | server library |
+| `h9_mg42` | `1` | the same for the red laser MG42 (weapon 42) | server library |
 | `h9_ppsh41` | `1` | present and 1 when the game library has the PPSh-41 (weapon 39), so a plugin can give a library without it another gun. | server library |
-| `h9_rally` | `0` | rally mode for every player on the map: 0 is off (the default), 1 to 10 turns it on and the player drives as that car class (1 rally, 2 sprint, 3 heavy); a map with race_rules and "vehicle" "rally" turns it on by itself as class ... | server library |
-| `h9_rally_debug` | `0` | 1: each rally player's movement prints one line every half second to the server console (0) | server library |
-| `h9_rally_log` | `0` | 1: every rally car's movement command is written as a CSV line to rallylog/srv_&lt;map&gt;_&lt;date-time&gt;.txt in the game folder (0) | server library |
-| `mp_joinmidrace` | `1` | a player who picks a car while a race runs joins it from lap 0 (1); 0: he waits for the next race. | server library |
-| `mp_racelaps` | `0` | the laps of a race: 0 (the default) takes the map's own (race_rules laps); 1 or more overrides it | server library |
-| `mp_racewarmup` | `10` | the wait before each countdown, once a player is in (10) | server library |
+| `h9_rally` | `0` | (no description yet) | server library |
+| `h9_rally_debug` | `0` | (no description yet) | server library |
+| `h9_rally_log` | `0` | (no description yet) | server library |
+| `mp_joinmidrace` | `1` | (no description yet) | server library |
+| `mp_racelaps` | `0` | (no description yet) | server library |
+| `mp_racewarmup` | `10` | (no description yet) | server library |
 | `mp_teamchange_spectate` | `1` | (no description yet) | server library |
 | `mp_teammodels_force` | `1` | (no description yet) | server library |
 
@@ -462,7 +464,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `amx_tsm_forcedoor` | `0` | 1 lets an admin's tsm_opendoor work |
 | `arp_h9_hidenames` | `1` | on a roleplay map (Apollo RP in use) an H9 game draws none of the names TS puts over the player the crosshair is on (red for anyone there, there being no sides); 0: TS's names as before. |
-| `arp_h9_hideteamdots` | `1` | (none) live, within a second |
+| `arp_h9_hideteamdots` | `1` | on a roleplay map (Apollo RP in use, where the teams follow the jobs) an H9 game leaves out the small green dot TS draws over each teammate's head; 0: TS's dots as before. |
 | `h9_customhands` | `1` | custom first-person hands and kicking legs: 1 the generated hands: every player's hands, sleeves and kick pants and boots made from the texture of the player |
 | `h9_fog_b` | `0` | (no description yet) |
 | `h9_fog_density` | `0` | (no description yet) |
@@ -506,7 +508,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_class1` | `Assault;5:3,22:2;13:3,22:2;repuheavy|XCCPSoldier-wartorn,XCCPmutant;100;0;0` | Class 3's model side for the insurgents is left BLANK on purpose: a blank side falls back to that side's Assault model, so insurgent marksmen are dressed as assaults rather than as nothing. |
 | `tsm_class2` | `Combat Engineer;23:3,22:2;39:3,22:2;scda_Spy02|XCCPsgts;100;0;1` | Class 3's model side for the insurgents is left BLANK on purpose: a blank side falls back to that side's Assault model, so insurgent marksmen are dressed as assaults rather than as nothing. |
 | `tsm_class3` | `Marksman;18:2,22:2;18:2,22:2;;85;0;0` | Class 3's model side for the insurgents is left BLANK on purpose: a blank side falls back to that side's Assault model, so insurgent marksmen are dressed as assaults rather than as nothing. |
-| `tsm_class4` | `Heavy;32:2,22:2;32:2,22:2;repuheavyw|XCCPsgg;125;50;0;0.75` | Class 3's model side for the insurgents is left BLANK on purpose: a blank side falls back to that side's Assault model, so insurgent marksmen are dressed as assaults rather than as nothing. |
+| `tsm_class4` | `Heavy;42:2,22:2;42:2,22:2;repuheavyw|XCCPsgg;125;50;0;0.75` | Class 3's model side for the insurgents is left BLANK on purpose: a blank side falls back to that side's Assault model, so insurgent marksmen are dressed as assaults rather than as nothing. |
 | `tsm_class5` | `Breacher;4:4,22:2;4:4,22:2;;110;0;2` | Class 3's model side for the insurgents is left BLANK on purpose: a blank side falls back to that side's Assault model, so insurgent marksmen are dressed as assaults rather than as nothing. |
 | `tsm_class6` | `Medic;22:4;22:4;repuheavym|ins_medic_belt;100;0;3` | Class 3's model side for the insurgents is left BLANK on purpose: a blank side falls back to that side's Assault model, so insurgent marksmen are dressed as assaults rather than as nothing. |
 | `tsm_class7` | `Officer;40:3,1:4,34:0;40:3,1:4,34:0;reputengu|;100;0;4` | Class 3's model side for the insurgents is left BLANK on purpose: a blank side falls back to that side's Assault model, so insurgent marksmen are dressed as assaults rather than as nothing. |
@@ -589,7 +591,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_mech_ammo_mult` | `2.0` | the Mech's spare rounds as a multiple of what it is armed with (the M60's 120, TS's cap for its caliber): the rest waits in an ammo bay and loads into the reserve as it is used up; |
 | `tsm_mech_flash` | `1` | a large muzzle flash at the Mech's barrels on every shot |
 | `tsm_mech_flash_scale` | `0.3` | its size, as a sprite scale (0.3 is about 40 units across) |
-| `tsm_mech_laser_mult` | `1.15` | what the laser rifle's damage to a Mech is multiplied by, before the Mech's armour; 1.0 off |
+| `tsm_mech_laser_mult` | `1.15` | what the laser rifle's and the red laser MG42's damage to a Mech is multiplied by, before the Mech's armour; 1.0 off |
 | `tsm_mech_nodrop` | `1` | on it lets a Mech go of no weapon (no disarm, no drop, no death scatter), and while tsm_loadoutrework is on |
 | `tsm_mech_nopickup` | `1` | 1: a Mech takes no weapon from the floor, neither one another player dropped nor one lying on the map: the use key does nothing while one is within reach (he is told) and |
 | `tsm_mech_rocket_boom` | `1` | (no description yet) |

@@ -27,6 +27,9 @@ cl_h9_body_back (16)
   how far behind the eyes, along the view's yaw, the body stands: far enough that looking straight down shows the
   feet and not the inside of the chest. Looking down past 45 degrees it stands up to 6 units further back (22 looking
   straight down), so the top of what is kept never comes into the lower edge of the view.
+cl_h9_body_front (1)
+  while the legs follow a kick they are drawn as the view model is, in front of the world: a kick into a wall or a player
+  keeps the foot on the screen instead of sinking into it. 0 draws them in the world like the rest of the body.
 cl_h9_body_cut (14)
   the spine is cut this far under the eyes: every spine bone standing above that height in this frame's pose is folded
   with all above it onto its joint, so the neck, the shoulders and the upper chest never come under the eyes (the run's
@@ -70,6 +73,7 @@ extern bool TS_PlayerSpectating(int idx);
 static cvar_t* s_cvBody = nullptr;
 static cvar_t* s_cvBack = nullptr;
 static cvar_t* s_cvCut = nullptr;
+static cvar_t* s_cvFront = nullptr;
 
 static cl_entity_t s_body;      // the copy added to the frame; the renderer keeps a pointer to it until the frame is drawn
 static Vector s_origin;         // the predicted origin, before the push back
@@ -103,6 +107,7 @@ void H9Body_Init()
 	s_cvBody = CVAR_CREATE("cl_h9_body", "1", FCVAR_ARCHIVE);           // H9: your own legs and lower body in first person, with the server's custom hands (0 TS's own)
 	s_cvBack = CVAR_CREATE("cl_h9_body_back", "16", FCVAR_ARCHIVE);     // H9: how far behind the eyes the first-person body stands, in units
 	s_cvCut = CVAR_CREATE("cl_h9_body_cut", "14", FCVAR_ARCHIVE);       // H9: how far under the eyes the first-person body's spine is cut, in units
+	s_cvFront = CVAR_CREATE("cl_h9_body_front", "1", FCVAR_ARCHIVE);    // H9: kick legs drawn in front of walls and players, as the view model is (0 in the world)
 }
 
 void H9Body_NoteView(int viewentity)
@@ -171,6 +176,11 @@ void H9Body_CreateEntities()
 
 	s_body = *local;
 	s_body.player = 0;
+	// a kick's legs stay on the screen in front of a wall or a player, as the view model's do (the kick decided last frame)
+	if (s_kick && s_rw > 0.0f && s_cvFront && s_cvFront->value != 0.0f)
+		s_body.curstate.eflags |= H9_EFLAG_BODYFRONT;
+	else
+		s_body.curstate.eflags &= ~H9_EFLAG_BODYFRONT;
 	// the lights a player's effects make are his own entity's (the flashlight and the rest): none twice
 	s_body.curstate.effects &= ~(EF_BRIGHTFIELD | EF_MUZZLEFLASH | EF_BRIGHTLIGHT | EF_DIMLIGHT | EF_LIGHT);
 	VectorCopy(local->origin, s_origin);

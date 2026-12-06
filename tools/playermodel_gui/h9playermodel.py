@@ -121,4 +121,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()   # the built program starts its job processes from its own exe
     sys.exit(main())

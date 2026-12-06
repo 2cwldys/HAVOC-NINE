@@ -14,6 +14,8 @@ ppsh-41 weapon models (view, player and world) - based on "ppsh-41" by zillious,
 ppsh-41 firing sound - darkest hour: europe '44-'45 team (the free red orchestra mod)
 laser rifle weapon models (view, player and world) - based on "sci-fi marksman rifle (updated textures)" by jett spaulding, skfb.ly/ozONJ, sketchfab.com/3d-models/sci-fi-marksman-rifle-updated-textures-909c08e41bb3491bac9110d9cf1d48e4 (licence: cc by 4.0, creativecommons.org/licenses/by/4.0, see laserrifle_ATTRIBUTION.txt)
 laser rifle sounds and sprites - made for havoc 9 team elimination mode
+red laser mg42 weapon models (view, player and world) - englishbob's mg42 (made on the m60), re-textured and given its bipod, mounted and energy-cell reload animations for havoc 9
+hf_officer and hf_cyberofficer player models - englishbob
 kokoro text to speech model and voices (ts\h9tts) - hexgrad, kokoro-82m (apache 2.0), 8-bit onnx build from onnx-community/Kokoro-82M-v1.0-ONNX
 text to speech phoneme dictionaries and algorithm - misaki by hexgrad (apache 2.0), pronunciations partly derived from CMUdict (carnegie mellon university)
 onnx runtime - microsoft (mit)

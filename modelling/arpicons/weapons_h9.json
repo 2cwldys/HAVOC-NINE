@@ -21,5 +21,17 @@
   ],
   "roll": 180,
   "lean": 20
+ },
+ {
+  "name": "Red Laser MG42",
+  "model": "@repo/H9XASH/ts/models/h9/w_mg42.mdl",
+  "flip": true,
+  "aliases": [
+   "RED LASER MG42",
+   "Red laser MG42",
+   "RedLaserMG42",
+   "MG42"
+  ],
+  "roll": 0
  }
 ]

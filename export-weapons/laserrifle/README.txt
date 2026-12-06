@@ -61,6 +61,10 @@ THE PLASMA
   line; a round the client bullet simulation flies (slow motion, or realbullet) is stepped every frame and its trail is
   carried to the impact. The scope overlay of the weapon's zoom is blue (cl_dll\ts_scope.cpp).
 
+ADDING ANOTHER WEAPON
+  docs\ADDING_A_WEAPON.txt is the process every H9 weapon follows, in order, with the files and names in each;
+  python tools\weapon_tables_check.py checks that every table and bound that goes by weapon id or by caliber knows them all.
+
 TURNING IT OFF
   h9_customweapons 0 (a server cvar, 1 by default; H9XASH\ts\server.cfg and listenserver.cfg set it) is TS 3.0's own
   roster: the laser rifle, the PPSh-41 and any weapon H9 adds later cannot be bought or picked up, the buy menu leaves

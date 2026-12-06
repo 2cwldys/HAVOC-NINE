@@ -108,6 +108,7 @@ about the first kind:
 | 59a | `engine-h9-menubgvideo.patch` | `client/avi/avi_ffmpeg.c/.h`, `client/client.h`, `client/dll_int/cl_gameui.c`, `common/common.h`, `menu_int.h` | the native (non-browser) FFmpeg menu background video: `CIN_MENUBG`, the extended menu API v2 and its four `ui_extendedfuncs_t` pointers, the `menubg_*` gameui fields, the forced AVI demuxer and the `AVI_REWIND` loop-by-reopen that works around an FFmpeg `avio_seek` crash on long menu sessions, and the `UI_*MenuBgVideo` wiring. **Applies last** -- it edits lines #59 adds, so it is generated from the fully patched tree. Its mainui half is #49a |
 | 60 | `engine-h9-hdsky.patch` | `client/dll_int/ref_common.c` (`R_SetupSky`) | with texture replacement on, a whole sky set under `materials/gfx/env` is used before the game's own `gfx/env` one; a missing or half set falls back to the game's |
 | 61 | `engine-h9-newrenderer.patch` | `ref/gl` (10 files; new `gl_newrender.c`, `gl_h9water.c`) | HAVOC 9's own renderer behind `h9_newrenderer` (0 = the old renderer, the default): per-pixel light from the map's lights, rev4's reflections on every surface (`h9_nr_reflect_base`), cube shadow maps (`h9_nr_shadows`), interactive water with planar reflection, refraction and player ripples (`h9_nr_water*`), the mcs1v post look (`h9_nr_post_look`), indirect light (`h9_nr_gi`), a halo on light fixtures (`h9_nr_glow`); the sky is left untouched. Applied last, after engine-h9-hdsky.patch. Not for the web client. |
+| 62 | `engine-h9-maptitles.patch` | `common/con_utils.c` (`Cmd_CheckMapsList_R`) | the titles in the `maps.lst` the engine writes (Create Game's map list): every `ts_` map is "The Specialists 3.0"; any other map whose worldspawn has no `message` gets the title `<gamedir>/maptitles.txt` gives it, else one made from its file name (a known mode prefix named after " -- ", version words at the end dropped, words capitalised); the file it writes starts with the line `// H9 maps.lst 1`, and a `maps.lst` without it is written again once |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2463,6 +2464,42 @@ shell's pass was drawn by the model program with the model's own textures and li
 the pass starts only when the entity's renderfx is not kRenderFxGlowShell, which is the shell's pass alone; the model's own pass
 keeps the new renderer. One line, the hunk's line count unchanged; edited in the patch and in the tree, `git apply -R --check` in place.
 
+### 2026-12-05 -- engine-h9-newrenderer.patch: the first-person body's kick legs drawn in front of the world (EFLAG_H9_BODYFRONT)
+
+The client's first-person body (cl_dll `h9_body.cpp`, `cl_h9_body_front`) sets `EFLAG_H9_BODYFRONT` (0x80, new in `common/const.h`) on the
+body while its legs follow a kick, and `R_DrawStudioModel` (`ref/gl/gl_studio.c`) draws such a body of the local player (`RP_H9BODY`) with the
+view model's depth range (`VIEWMODEL_DEPTH_RANGE`), so the kicking legs are not cut by a wall or a player in front of them. Two hunks,
+folded into `engine-h9-newrenderer.patch` rather than wired as a tail patch of their own: the `gl_studio.c` hunk sits between lines this
+patch owns at the end of `R_DrawStudioModel`, so as a separate tail patch (tried first, `engine-h9-bodyfront.patch`, never wired) it made
+this patch's reverse check fail on a tree that already holds both, and `xash.bat` would have stopped there (2026-11-16 above). Made with
+`tools\chain.cmd`: `tree 68 --post --worktree` of the chain's end, the two files taken from the dev tree (which differed from the
+chain's end by exactly these hunks), `regen 68 --from` it; the proof: every link still applies plain, no link becomes shadowed or
+undetectable, the residual for the dev tree goes from 2 paths to 0. The patch's text changes by those two hunks, the `index` line of
+`gl_studio.c`, a stale `index` line of the new `gl_newrender.c` (its content unchanged) and one hunk header's function label. Needs
+the next engine build (`ref_gl.dll`) and `webclient-sync` (the browser build carries the same renderer).
+
+### 2026-12-05 -- engine-h9-maptitles.patch (new): titles in the maps.lst the engine writes
+
+`Cmd_CheckMapsList_R` (`engine/common/con_utils.c`), which writes `maps.lst` for the menu's Create Game map list, now titles
+the maps itself. Every map whose name starts with `ts_` (any case) is "The Specialists 3.0", whatever its worldspawn says.
+Any other map whose worldspawn has no `message` (upstream wrote "No Title") gets the title `maptitles.txt` in the game folder
+gives it (lines `mapname "title"`, `//` comments; shipped in `overlay\ts\maptitles.txt`), else one made from the file name:
+a known prefix becomes the mode after " -- " (`h9_te_` Team Elimination, `h9_siege_` Siege, `h9_up_` Capture the Uplink,
+`h9_ws_` Wave Survival, `h9_mw_` Mech Warrior, `h9_as_` Assault, `h9_ctf_` Capture the Flag, `h9_ctb_`, `ctb_` and `ctf_`
+Capture the Briefcase, `h9_tdm_` Team Deathmatch, `h9_dm_` Deathmatch, `h9_tsrp_`, `tsrp_` and `rp_` Roleplay, `rc_`
+Rally, the prefixes of `docs\GAME_MODES.txt`; any other `h9_` is dropped with no mode), version words at the end are
+dropped (`_b<digits>`, `_v<digit>...`, `_rc<digits>`, `_final`, `_beta`, `_alpha`, `_fix`), underscores become spaces and
+each word is capitalised: `h9_te_bullet` is "Bullet -- Team Elimination". A map with a title of its own keeps it.
+
+The file it writes starts with `// H9 maps.lst 1`. The menu's parser (`COM_ParseFile`) skips a `//` line, so nothing reads
+it as a map. A call that does not ask for a refresh keeps an existing `maps.lst` only when it starts with that line, so a
+`maps.lst` an older engine wrote is written again once. The menu itself asks for a refresh every time it opens Create Game
+(`CMenuMapListModel::Update`). `maps.lst` is a game temp file and is never committed.
+
+No earlier patch touches `con_utils.c` (the dev tree's file equals upstream `e8d773ea`'s), so the patch is a plain diff
+against it. Applied last, after engine-h9-newrenderer.patch. xash.dll only. The web client and the Linux build follow at
+the next parity step.
+
 ### 2026-12-06 -- engine-h9-menubgvideo.patch: AVI_CloseVideo no longer calls FFmpeg that is not loaded (the crash on quit)
 
 A dedicated server crashed on every quit: `Crash: address 00000000`, from `Host_Shutdown` -> `CL_Shutdown` ->
@@ -2481,3 +2518,11 @@ from the tree after `engine-h9-userinfo-client.patch` to the edited tree; only t
 offsets of the two hunks after it changed. Checked: the whole chain (68 patches, `xash.bat` order) applied to pristine
 `e8d773ea` by plain `git apply`, 0 rejects, and this patch reverse-checks in place in the result.
 Then, the same day: `avi_ffmpeg.h` gets `F( av_find_input_format );` in its typeof list as well. The patch had declared `pav_find_input_format` only in the list used without typeof, so wherever `XASH_HAVE_TYPEOF` is 1 (MSVC 19.51 / VS 2026 18.1 and newer, gcc, clang) `avi_ffmpeg.c` failed with C4013 'pav_find_input_format undefined'; the shipped DLL was linked by MSVC 14.50, which takes the other list. Regenerated the same way; the chain checked again (68 of 68 by plain `git apply` on pristine `e8d773ea`, this patch reverse-checks in place), and the engine compiled with MSVC 14.51.
+
+### 2026-12-06 -- no patch changed: the chain checked again after the merge with upstream H9
+
+The merge of upstream's 2026-12-05 work (engine-h9-newrenderer.patch's EFLAG_H9_BODYFRONT and the new engine-h9-maptitles.patch,
+above) into the branch with the engine-h9-menubgvideo.patch fix of the same day changed no .patch file (each was changed
+on one side only). Checked: the whole chain, 69 links in `xash.bat` order, applied to a fresh clone of pristine `e8d773ea` by plain
+`git apply`, 0 rejects; xash.dll built from that tree and its note written by `xash.bat`'s own `:dllpatch` routine. The ref_gl.dll
+and filesystem_stdio.dll upstream shipped match that tree's diffs for `ref/gl` and `filesystem` exactly, so only xash.dll was rebuilt.

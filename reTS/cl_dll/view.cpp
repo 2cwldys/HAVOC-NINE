@@ -1823,7 +1823,8 @@ static int V_FindWeaponByWeaponModel(int weaponindex)
 	{
 		const s_weapon_info* wi = get_weapon_info((tsweapon_t)t);
 		if ((wi->pszPlayerModel && strncmp(m->name, wi->pszPlayerModel, len) == 0) ||
-			(wi->pszPlayerModelSil && strncmp(m->name, wi->pszPlayerModelSil, len) == 0))
+			(wi->pszPlayerModelSil && strncmp(m->name, wi->pszPlayerModelSil, len) == 0) ||
+			(wi->pszPlayerModelMounted && strncmp(m->name, wi->pszPlayerModelMounted, len) == 0))
 			return t;
 	}
 	return -1;

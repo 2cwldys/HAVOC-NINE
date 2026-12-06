@@ -36,6 +36,7 @@ engine-h9-png.patch
 engine-h9-png.patch, engine-h9-radio.patch
 engine-h9-png.patch, engine-h9-radio.patch, engine-h9-motdclip.patch
 engine-h9-png.patch, engine-h9-radio.patch, engine-h9-hdsky.patch
+engine-h9-png.patch, engine-h9-radio.patch, engine-h9-hdsky.patch, engine-h9-maptitles.patch
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -5982,6 +5983,169 @@ Lines of the previous diff that this build replaced, kept here:
 +	return map;
 Diff sha256 113e9bc70b564acf564c38765439ef7e11ba32f94cda33e9b48fd39f658f6855, the diff below.
 
+Generated Sat 12/05/2026 19:06:59.31, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/net_buffer.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 394293276619601b164444e4c5d82360f30e450942850267046c536131da2860, the diff below.
+
+Generated Sat 12/05/2026 19:10:31.18, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/net_buffer.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 49f51a3b0bb0f69c0c80037864f677f9fba7a349c0be2143f02f1b758f8a2a81, the diff below.
+
 Generated dom 06/12/2026 17:25:12.02, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
  M common/port.h
@@ -6082,6 +6246,120 @@ Lines of the previous diff that this build replaced, kept here:
 +	pavformat_close_input( &Avi->fmt_ctx );
 Diff sha256 2802c72df10759344d05c19819828f396e7a1f9e7a4587506e0d0fbdda224e32, the diff below.
 
+Generated dom 06/12/2026 18:11:11.22, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/port.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_frame.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_steam.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/net_buffer.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/posix/lib_posix.c
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+ M engine/studio.h
+ M engine/wscript
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/msr_webauth.h
+?? engine/platform/emscripten/
+ M include/build.h
+ M include/buildenums.h
+ M include/library_suffix.h
+ M src/library_suffix.c
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+Lines of the previous diff that this build replaced, kept here:
++	// Unconditional now (no more `if( Avi->active )` guard): every FFmpeg free below is
++	// documented NULL-safe, so this is safe to call on a partially-populated Avi too --
++	// needed so AVI_OpenVideo can route every failure path through here to avoid leaking
++	// whatever was already allocated before the step that failed.
++	pswr_free( &Avi->swr_ctx );
++	pavcodec_free_context( &Avi->audio_ctx );
++	pav_frame_free( &Avi->aframe );
++	pav_free( Avi->dst );
++	psws_freeContext( Avi->sws_ctx );
++	pavcodec_free_context( &Avi->video_ctx );
++	pav_frame_free( &Avi->vframe );
++	pav_frame_free( &Avi->vframe_copy );
++	pav_packet_free( &Avi->pkt );
++	pavformat_close_input( &Avi->fmt_ctx );
+Diff sha256 607e234c830b717b29f078c8201b0dd133f0da3410b45fff401aed559cd5f418, the diff below.
+
+diff --git a/common/const.h b/common/const.h
+index f6189d03..68b2fcc5 100644
+--- a/common/const.h
++++ b/common/const.h
+@@ -123,6 +123,7 @@
+ 
+ // entity flags
+ #define EFLAG_SLERP			1	// do studio interpolation of this entity
++#define EFLAG_H9_BODYFRONT		0x80	// H9: the first-person body drawn in front of the world, as the view model is (cl_dll h9_body.cpp)
+ 
+ //
+ // temp entity events
 diff --git a/common/port.h b/common/port.h
 index 61c764d9..da646545 100644
 --- a/common/port.h
@@ -18201,6 +18479,238 @@ index 8d471f11..ed5ec123 100644
  #define MAX_SERVERINFO_STRING 512  // server handles too many settings. expand to 1024?
  #define MAX_PRINT_MSG         8192 // how many symbols can handle single call of Con_Printf or Con_DPrintf
  #define MAX_TOKEN             2048 // parse token length
+diff --git a/engine/common/con_utils.c b/engine/common/con_utils.c
+index 4766a7cd..e4a54cff 100644
+--- a/engine/common/con_utils.c
++++ b/engine/common/con_utils.c
+@@ -847,13 +847,170 @@ static qboolean Cmd_GetCDList( const char *s, char *completedname, int length, q
+ 	return true;
+ }
+ 
++// H9: the first line of every maps.lst this engine writes. A maps.lst without it (an older engine's, with no title for
++// an untitled map) is written again once. The menu's parser (COM_ParseFile) skips it as a comment.
++#define H9_MAPSLST_MARK "// H9 maps.lst 1\n"
++
++typedef struct
++{
++	const char *prefix;
++	const char *mode; // NULL: the prefix is dropped and no mode is named
++} h9_mapprefix_t;
++
++// the map name prefixes of docs\GAME_MODES.txt, a longer one before a shorter one it starts with
++static const h9_mapprefix_t h9_mapprefixes[] =
++{
++	{ "h9_tsrp_", "Roleplay" },
++	{ "h9_te_", "Team Elimination" },
++	{ "h9_siege_", "Siege" },
++	{ "h9_up_", "Capture the Uplink" },
++	{ "h9_ws_", "Wave Survival" },
++	{ "h9_mw_", "Mech Warrior" },
++	{ "h9_as_", "Assault" },
++	{ "h9_ctf_", "Capture the Flag" },
++	{ "h9_ctb_", "Capture the Briefcase" },
++	{ "h9_tdm_", "Team Deathmatch" },
++	{ "h9_dm_", "Deathmatch" },
++	{ "h9_", NULL },
++	{ "ctb_", "Capture the Briefcase" },
++	{ "ctf_", "Capture the Briefcase" },
++	{ "tsrp_", "Roleplay" },
++	{ "rp_", "Roleplay" },
++	{ "rc_", "Rally" },
++};
++
++// a version word at the end of a map name: b<digits>, v<digit><letters or digits>, rc<digits>, final, beta, alpha, fix
++static qboolean H9_MapVersionWord( const char *s )
++{
++	size_t len = Q_strlen( s ), i;
++
++	if( !Q_stricmp( s, "final" ) || !Q_stricmp( s, "beta" ) || !Q_stricmp( s, "alpha" ) || !Q_stricmp( s, "fix" ))
++		return true;
++
++	if( len >= 3 && !Q_strnicmp( s, "rc", 2 ))
++	{
++		for( i = 2; i < len; i++ )
++			if( !isdigit( (unsigned char)s[i] ))
++				return false;
++		return true;
++	}
++
++	if( len >= 2 && ( s[0] == 'b' || s[0] == 'B' ))
++	{
++		for( i = 1; i < len; i++ )
++			if( !isdigit( (unsigned char)s[i] ))
++				return false;
++		return true;
++	}
++
++	if( len >= 2 && ( s[0] == 'v' || s[0] == 'V' ) && isdigit( (unsigned char)s[1] ))
++	{
++		for( i = 2; i < len; i++ )
++			if( !isalnum( (unsigned char)s[i] ))
++				return false;
++		return true;
++	}
++
++	return false;
++}
++
++// a title made from the map's file name: a known prefix named as the mode after " -- ", the version words at the end
++// dropped, underscores to spaces, each word capitalised (h9_te_bullet_b2: "Bullet -- Team Elimination")
++static void H9_MapTitleFromName( const char *mapname, char *out, size_t size )
++{
++	const char *mode = NULL, *s = mapname;
++	string base;
++	size_t i, o = 0;
++	qboolean wordstart = true;
++
++	for( i = 0; i < ARRAYSIZE( h9_mapprefixes ); i++ )
++	{
++		size_t n = Q_strlen( h9_mapprefixes[i].prefix );
++
++		if( !Q_strnicmp( mapname, h9_mapprefixes[i].prefix, n ) && mapname[n] )
++		{
++			s = mapname + n;
++			mode = h9_mapprefixes[i].mode;
++			break;
++		}
++	}
++
++	Q_strncpy( base, s, sizeof( base ));
++	for( ;; )
++	{
++		char *us = Q_strrchr( base, '_' );
++
++		if( !us || us == base || !H9_MapVersionWord( us + 1 ))
++			break;
++		*us = 0;
++	}
++
++	for( i = 0; base[i] && o + 1 < size; i++ )
++	{
++		if( base[i] == '_' )
++		{
++			if( o > 0 && out[o - 1] != ' ' )
++				out[o++] = ' ';
++			wordstart = true;
++			continue;
++		}
++		out[o++] = wordstart ? Q_toupper( base[i] ) : base[i];
++		wordstart = false;
++	}
++	while( o > 0 && out[o - 1] == ' ' )
++		o--;
++	out[o] = 0;
++
++	if( !o )
++		Q_strncpy( out, mapname, size );
++
++	if( mode )
++	{
++		Q_strncat( out, " -- ", size );
++		Q_strncat( out, mode, size );
++	}
++}
++
++// the title maptitles.txt gives the map (lines: mapname "title"), if it lists it
++static qboolean H9_MapTitleListed( char *list, const char *mapname, char *out, size_t size )
++{
++	char token[MAX_TOKEN];
++	char *p = list;
++
++	while(( p = COM_ParseFile( p, token, sizeof( token ))) != NULL )
++	{
++		qboolean match = !Q_stricmp( token, mapname );
++
++		if(( p = COM_ParseFile( p, token, sizeof( token ))) == NULL )
++			break;
++
++		if( match )
++		{
++			Q_strncpy( out, token, size );
++			return true;
++		}
++	}
++	return false;
++}
++
+ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+ {
+ 	string mpfilter;
+ 	string result;
+ 
+ 	if( FS_FileSize( "maps.lst", onlyingamedir ) > 0 && !fRefresh )
+-		return true; // exist
++	{
++		// H9: a maps.lst this engine wrote stands; any other is written again, with the titles
++		fs_offset_t oldlen = 0;
++		byte *old = FS_LoadFile( "maps.lst", &oldlen, onlyingamedir );
++		const size_t marklen = sizeof( H9_MAPSLST_MARK ) - 1;
++		const qboolean marked = old && oldlen >= (fs_offset_t)marklen && !Q_strncmp( (const char *)old, H9_MAPSLST_MARK, marklen );
++
++		if( old )
++			Mem_Free( old );
++		if( marked )
++			return true; // exist
++	}
+ 
+ 	// setup mpfilter
+ 	Q_snprintf( mpfilter, sizeof( mpfilter ), "maps/%s", GI->mp_filter );
+@@ -869,9 +1026,12 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+ 		return false;
+ 	}
+ 
+-	size_t buffersize = t->numfilenames * 2 * sizeof( result );
++	size_t buffersize = t->numfilenames * 2 * sizeof( result ) + sizeof( H9_MAPSLST_MARK );
+ 	char *buffer = Mem_Calloc( host.mempool, buffersize );
+ 	qboolean use_filter = !COM_StringEmpty( GI->mp_filter );
++	char *titles = (char *)FS_LoadFile( "maptitles.txt", NULL, false );
++
++	Q_strncpy( buffer, H9_MAPSLST_MARK, buffersize );
+ 
+ 	for( int i = 0; i < t->numfilenames; i++ )
+ 	{
+@@ -891,6 +1051,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+ 		if( f )
+ 		{
+ 			qboolean    have_spawnpoints = false;
++			qboolean    titled = false;
+ 			dlump_t     entities;
+ 			byte        buf[MAX_SYSPATH] = { 0 };
+ 
+@@ -947,6 +1108,7 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+ 					{
+ 						// get the message contents
+ 						pfile = COM_ParseFile( pfile, message, sizeof( message ));
++						titled = !COM_StringEmpty( message );
+ 					}
+ 					else if( !Q_strcmp( token, "classname" ))
+ 					{
+@@ -969,6 +1131,13 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+ 
+ 			if( have_spawnpoints )
+ 			{
++				// H9: every ts_ map is The Specialists 3.0's; a map with no title of its own gets the one maptitles.txt
++				// gives it, else one made from its file name
++				if( !Q_strnicmp( mapname, "ts_", 3 ))
++					Q_strncpy( message, "The Specialists 3.0", sizeof( message ));
++				else if( !titled && ( !titles || !H9_MapTitleListed( titles, mapname, message, sizeof( message ))))
++					H9_MapTitleFromName( mapname, message, sizeof( message ));
++
+ 				// format: mapname "maptitle"\n
+ 				Q_snprintf( result, sizeof( result ), "%s \"%s\"\n", mapname, message );
+ 				Q_strncat( buffer, result, buffersize ); // add new string
+@@ -977,9 +1146,10 @@ static qboolean Cmd_CheckMapsList_R( qboolean fRefresh, qboolean onlyingamedir )
+ 	}
+ 
+ 	if( t ) Mem_Free( t ); // free search result
++	if( titles ) Mem_Free( titles );
+ 	int size = Q_strlen( buffer );
+ 
+-	if( !size )
++	if( size <= (int)( sizeof( H9_MAPSLST_MARK ) - 1 ))
+ 	{
+ 		if( buffer ) Mem_Free( buffer );
+ 
 diff --git a/engine/common/cvar.c b/engine/common/cvar.c
 index 0084a31f..332c9e87 100644
 --- a/engine/common/cvar.c

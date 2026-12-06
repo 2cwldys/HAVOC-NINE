@@ -202,6 +202,7 @@ target_sources(client PRIVATE
 	ms/eventlog.cpp
 	ms/weaponslots.cpp
 	h9_body.cpp
+	h9_gestures.cpp
 	h9_handsgen.cpp
 	h9_handsbake.cpp
 	h9_hands.cpp

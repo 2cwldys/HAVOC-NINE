@@ -104,6 +104,23 @@ bool TS_LocalHoldPosition()
 		return g_iTSDemoHold != 0;
 	return g_TSGun.m_bHoldPosition;
 }
+
+// The MG42's turn limit (input.cpp CL_CreateMove): while it is mounted the view's yaw is kept within MG42_TURN_LIMIT degrees
+// of the yaw it was mounted at. True when the yaw was moved back.
+bool TS_MG42ClampYaw(float* yaw)
+{
+	if (0 != gEngfuncs.pDemoAPI->IsPlayingback() || g_TSGun.m_weaponType != TSW_MG42 || !g_TSGun.m_bHoldPosition)
+		return false;
+	float turn = *yaw - g_TSGun.m_flMG42Yaw;
+	while (turn > 180.0f)
+		turn -= 360.0f;
+	while (turn < -180.0f)
+		turn += 360.0f;
+	if (fabsf(turn) <= MG42_TURN_LIMIT)
+		return false;
+	*yaw = g_TSGun.m_flMG42Yaw + (turn > 0.0f ? MG42_TURN_LIMIT : -MG42_TURN_LIMIT);
+	return true;
+}
 // NB: the stock HL weapon prediction placeholders (g_Glock/g_Crowbar/g_Python/g_Mp5/g_Crossbow/
 // g_Shotgun/g_Rpg/g_Gauss/g_Egon/g_HGun/g_HandGren/g_Satchel/g_Tripmine/g_Snark) were removed —
 // the original never defines these concrete stock weapon classes (all absent from the binaries);
@@ -725,6 +742,19 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 						Demo_WriteBuffer(TYPE_HOLD, sizeof(hold), (unsigned char*)&hold);
 					s_iLastHold = hold & 0xff;
 				}
+				// the MG42: a mount the server made that this client did not predict (its verdict came late) is centred on
+				// the view's yaw as it is now
+				{
+					static bool s_bMG42Mounted = false;
+					const bool mounted = (wt == TSW_MG42 && it.holdPosition);
+					if (g_runfuncs)
+					{
+						const bool predicted = g_TSGun.m_flMG42MountTime >= 0.0f && gpGlobals->time - g_TSGun.m_flMG42MountTime < 1.0f;
+						if (mounted && !s_bMG42Mounted && !predicted)
+							g_TSGun.m_flMG42Yaw = cmd->viewangles[1]; // the yaw
+						s_bMG42Mounted = mounted;
+					}
+				}
 				g_TSGun.m_bHoldPosition = it.holdPosition;            // seed the PREDICTED base (the active-pointer
 				                                                      //   reseed above ran off the stale item) so SecondaryAttack
 				                                                      //   toggles from the server truth -> no stance blink
@@ -771,6 +801,8 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 
 	player.pev->velocity = from->client.velocity;
 	player.pev->flags = from->client.flags;
+	// H9: the MG42's mount bits, the server's verdict (ts_weapon_info.h MG42_IU3_*), which its prediction reads
+	player.pev->iuser3 = from->client.iuser3;
 
 	player.pev->deadflag = from->client.deadflag;
 	player.pev->waterlevel = from->client.waterlevel;
@@ -973,6 +1005,12 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 				to->client.vuser4[2] = (float)(g_TSGun.m_fInReload ? 1 : 0); // RELOAD flag (cd+0x1d8)
 				to->client.ammo_nails = (float)it.leftClip;                  // akimbo LEFT barrel (cd+0x70)
 				to->client.vuser1[2] = (float)it.active;
+				// the MG42's mount goes on from one predicted command to the next, as the server's client data carries it
+				if (wt == TSW_MG42)
+				{
+					to->client.vuser2[2] = g_TSGun.m_bHoldPosition ? 1.0f : 0.0f;
+					to->client.iuser3 = player.pev->iuser3;
+				}
 			}
 		}
 

@@ -49,7 +49,7 @@ int CBasePlayer::GiveCash(int amount)
 // @ ResetArmament — clear the pending loadout (the .so zeroes 0x70 ints from +0x554).
 void CBasePlayer::ResetArmament()
 {
-	for (int i = 0; i < 16; i++)
+	for (int i = 0; i < TS_NUM_CALIBERS; i++)
 		m_armamentAmmo[i] = 0;
 	for (int i = 0; i < 32; i++)
 		m_armament[i] = s_armament_item();
@@ -152,7 +152,7 @@ void CBasePlayer::AddItem(int itemBits)
 // @ AddAmmoToArmament — queue ammo (rounds) for a caliber into the loadout.
 void CBasePlayer::AddAmmoToArmament(int caliber, int rounds)
 {
-	if (caliber >= 0 && caliber < 16)
+	if (caliber >= 0 && caliber < TS_NUM_CALIBERS)
 		m_armamentAmmo[caliber] = rounds;
 }
 
@@ -201,7 +201,7 @@ bool CBasePlayer::BuyAmmo(int caliber)
 	bool any = false;
 	auto fill = [&](int cal)
 	{
-		if (cal <= 0 || cal >= 16)
+		if (cal <= 0 || cal >= TS_NUM_CALIBERS)
 			return;
 		const s_ammo_info *ai = get_ammo_info(cal);
 		while (pGun->AddAmmo(cal, ai->iRoundsPerMag))
@@ -266,7 +266,7 @@ void CBasePlayer::BuyArmament()
 				BuyWeapon(m_armament[i].type, m_armament[i].count & 0xF);
 		}
 	}
-	for (int cal = 1; cal < 16; cal++)
+	for (int cal = 1; cal < TS_NUM_CALIBERS; cal++)
 	{
 		if (m_armamentAmmo[cal] > 0)
 			BuyAmmo(cal); // @0x840e3 — per queued caliber; fills to the cap in free mode

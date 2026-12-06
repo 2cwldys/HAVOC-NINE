@@ -75,7 +75,7 @@ typedef struct rets_interface_s
 	float (*GetLungeForce)(struct edict_s *player);
 	void (*SetLungeForce)(struct edict_s *player, float value);
 
-	int (*GetAmmoReserve)(struct edict_s *player, int caliber); // the player's weapon_tsgun, 0..15
+	int (*GetAmmoReserve)(struct edict_s *player, int caliber); // the player's weapon_tsgun, 0..16 (TS_NUM_CALIBERS - 1)
 	void (*SetAmmoReserve)(struct edict_s *player, int caliber, int rounds);
 
 	// The original's s_weapon_status[weapon] (weapon_tsgun + 0x114, weapon 0..37). The grenade and

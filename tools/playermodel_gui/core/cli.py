@@ -1,6 +1,6 @@
 """The command line: the same pipeline as the window, for scripts and for machines with no display.
 
-    h9pm make <model.glb|.obj> --name NAME --out DIR [options]
+    h9pm make <model.glb|.obj|.fbx> --name NAME --out DIR [options]
     h9pm check <file.mdl> [--donor DONOR.mdl]
     h9pm sweep <file.mdl> [--preset quick|thorough|everything]
     h9pm info  <file.mdl>
@@ -68,14 +68,41 @@ def cmd_make(a) -> int:
             print("unknown fit value %r; known: %s" % (k, ", ".join(S.SkinParams.__dataclass_fields__)), file=sys.stderr)
             return 2
         params[k] = type(getattr(S.SkinParams(), k))(float(v))
+    source = None
+    if a.sheet or a.front or a.back or a.left or a.right or a.angle:
+        from core import pictures as PI
+        source = PI.source_from(a.sheet, a.front, a.back, a.left, a.right, a.angle)
+        try:
+            PI.source_args(source)
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 2
+        if PI.bmpgen_command() is None:
+            print("texture from pictures needs the H9 BMP Generator: set H9BMPGEN to its h9bmpgen.py or h9bmpgen.exe", file=sys.stderr)
+            return 2
     opt = B.Options(name=name, target_tris=a.triangles, texture_size=a.picture, dither=a.dither, turn=a.turn,
-                    scale_mul=a.scale, warp=not a.no_warp, params=params)
+                    scale_mul=a.scale, warp=not a.no_warp, params=params, auto_repair=not a.no_repair)
     t0 = time.time()
-    st = B.make(str(src), donor, opt, a.texture, say)
+    # with pictures the mesh's own bake is only the start (and what no picture sees): its self-repair would be undone by the painting
+    st = B.make(str(src), donor, B.Options(**{**opt.__dict__, "auto_repair": opt.auto_repair and source is None}), a.texture, say)
     say("made in %.1f s" % (time.time() - t0))
+    if source is not None:
+        import shutil
+        import tempfile
+
+        from core import pictures as PI
+        work = tempfile.mkdtemp(prefix="h9pm-pictures-")
+        try:
+            t1 = time.time()
+            PI.start(st, opt, source, work, say, repair=opt.auto_repair)
+            say("painted from the pictures in %.1f s" % (time.time() - t1))
+            if a.quiet:
+                print(PI.summary(st.qa))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
 
     good = True
-    for ok, msg in V.check_file(st.mdl_bytes, donor, len(st.mesh.tris)):
+    for ok, msg in V.check_file(st.mdl_bytes, st.out_donor or st.donor or donor, len(st.mesh.tris)):
         good &= bool(ok)
         say(("ok    " if ok else "FAIL  ") + msg)
     rep = V.stretch_report(Mdl(st.mdl_bytes))
@@ -160,7 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     m = sub.add_parser("make", help="a Meshy model in, a playermodel out")
-    m.add_argument("model", help=".glb, .gltf or .obj")
+    m.add_argument("model", help=".glb, .gltf, .obj or .fbx")
     m.add_argument("--texture", help="the base colour picture, when it is not inside the model or beside the .obj")
     m.add_argument("--name", help="model name (default: the file name)")
     m.add_argument("--out", default=".", help="folder to write <name>/ into (default: here)")
@@ -179,6 +206,15 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--path-b", action="store_true", help="also build it with studiomdl and compare the two")
     m.add_argument("--sources", action="store_true", help="keep the SMD and QC sources")
     m.add_argument("--install", metavar="GAME_TS_DIR", help="also copy into <dir>/models/player/<name>/")
+    m.add_argument("--sheet", action="append", metavar="NAME_sheet.json",
+                   help="texture from pictures: paint the picture from the views of a sheet made by h9bmpgen sheet (repeatable)")
+    m.add_argument("--front", action="append", metavar="PIC", help="texture from pictures: a picture of the front (repeatable)")
+    m.add_argument("--back", action="append", metavar="PIC", help="texture from pictures: a picture of the back")
+    m.add_argument("--left", action="append", metavar="PIC", help="texture from pictures: his left side (his nose to the picture's left)")
+    m.add_argument("--right", action="append", metavar="PIC", help="texture from pictures: his right side")
+    m.add_argument("--angle", action="append", metavar="DEG=PIC",
+                   help="texture from pictures: any other side, degrees around him (0 front, 90 his left, 180 back, 270 his right)")
+    m.add_argument("--no-repair", action="store_true", help="no look check and self-repair after making (nor of the fit to the pictures)")
     m.add_argument("--no-save", action="store_true", help="make and check, write nothing")
     m.add_argument("--quiet", action="store_true")
     m.set_defaults(fn=cmd_make)

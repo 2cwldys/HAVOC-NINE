@@ -49,7 +49,7 @@ public:
 };
 
 // CTSAmmoPack (@0xa1334..) — a dropped consumable pack: per-caliber rounds + an armor value.
-// Base is CBaseEntity (NOT CTSPhysicObject — its ammo[16] reuses the 0x64 byte range, no slow-mo).
+// Base is CBaseEntity (NOT CTSPhysicObject — its ammo[] reuses the 0x64 byte range, no slow-mo).
 class CTSAmmoPack : public CBaseEntity
 {
 public:
@@ -60,7 +60,7 @@ public:
 	void OnGround();                                     // @0xa1610
 	void EXPORT WaitTouch(CBaseEntity *pOther);          // @0xa16c0
 
-	// @0x91334 CreateAmmoPack — spawn a pack carrying `counts[16]` rounds (none for NULL), owned by
+	// @0x91334 CreateAmmoPack — spawn a pack carrying `counts[TS_NUM_CALIBERS]` rounds (none for NULL), owned by
 	// pOwner. `armor` is not used: a pack carries no armor. The caller places and tosses it.
 	static CTSAmmoPack *CreateAmmoPack(CBaseEntity *pOwner, const int *counts, int armor);
 

@@ -18,6 +18,7 @@
 #include "pm_materials.h"
 #include "ts_animation.h" // TS 3rd-person body/gait (CTSAnimation m_TSAnim member)
 #include "ts_stunt.h"     // TS stunt/acrobatics (CTSStunt m_TSStunt member)
+#include "ts_weapon_info.h" // TS_NUM_CALIBERS (m_armamentAmmo)
 
 // TS join/spectate flow wire constants (cont.65) — shared client/server contract.
 // gmsgSpectator byte 1 (state); the client CHudSpectate draws accordingly.
@@ -479,7 +480,7 @@ public:
 	// selector the client menu drives; cash is tracked (cash-for-win/lose) but never charged.
 	int m_iCash = 0;                  // 0x540 — player cash (clamped 0..30000)
 	int m_iGrenadeBuys = 0;           // 0x714 — M61 grenades bought this life (cap 2)
-	int m_armamentAmmo[16] = {};      // 0x554 — pending per-caliber ammo loadout (rounds)
+	int m_armamentAmmo[TS_NUM_CALIBERS] = {}; // 0x554 — pending per-caliber ammo loadout (rounds)
 	// An armament entry is {type, count, isItem}. BuyArmament routes isItem==false ->
 	// BuyWeapon (a weapon type) and isItem==true -> AddItem (an item bitmask: kevlar/
 	// grenade/attachments), matching the original BuyArmament @0x83f10.

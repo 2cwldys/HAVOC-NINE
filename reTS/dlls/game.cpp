@@ -52,6 +52,8 @@ cvar_t teamchange_spectate = {"mp_teamchange_spectate", "1", FCVAR_SERVER};
 cvar_t h9_ppsh41 = {"h9_ppsh41", "1", FCVAR_SERVER};
 // Likewise for the laser rifle (weapon 40).
 cvar_t h9_laserrifle = {"h9_laserrifle", "1", FCVAR_SERVER};
+// Likewise for the red laser MG42 (weapon 42).
+cvar_t h9_mg42 = {"h9_mg42", "1", FCVAR_SERVER};
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
@@ -299,6 +301,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&teamchange_spectate);
 	CVAR_REGISTER(&h9_ppsh41);
 	CVAR_REGISTER(&h9_laserrifle);
+	CVAR_REGISTER(&h9_mg42);
 	CVAR_REGISTER(&h9_customweapons);
 	CVAR_REGISTER(&h9_mechrocket);
 	CVAR_REGISTER(&h9_mechrocket_damage);

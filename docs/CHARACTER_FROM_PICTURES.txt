@@ -1,0 +1,358 @@
+===============================================================================
+ CHARACTER FROM PICTURES: A PLAYERMODEL FROM AN IMAGE GENERATOR'S PICTURES
+===============================================================================
+
+ Who this is for: whoever makes a Specialists 3.0 playermodel from pictures of
+ a character that an image generator made, by hand on the command line, or
+ through an AI client that drives the two tools' MCP servers. Section 6 is a
+ short recipe for an AI that has little usage to spend.
+
+ The short version
+   * Two tools, both offline, numpy and Pillow only, in tools\:
+       H9 BMP Generator    tools\bmp_generator   (h9bmpgen)  pictures -> a
+                           texture sheet; paints a model from pictures
+       H9 Playermodel Maker tools\playermodel_gui (h9pm)    a 3D mesh -> a
+                           playermodel (.mdl) on a donor skeleton
+   * The flow: AI pictures -> h9bmpgen sheet -> a mesh from an image-to-3D
+     service (made elsewhere, from the same pictures) -> h9pm make with the
+     sheet -> the texture is painted from the PICTURES, not from the mesh's
+     own picture -> the look check against the pictures and the self-repair
+     -> install.
+   * One command does the last four steps:
+       h9pm make hero.glb --name hero --sheet hero_sheet.json --install <ts>
+   * Each tool checks its own work and repairs what it can, by itself: a try
+     is kept only when its score gets better by 1% or more, so a repair never
+     leaves a model worse than it found it.
+   * Nothing made this way has been seen in a game yet. Say so when you
+     report a model made with it.
+
+
+ 1. WHAT YOU NEED
+ ----------------
+
+   * The pictures. One picture with the character from several sides (a
+     "turnaround" or "character sheet": front, side, back next to each
+     other), or several pictures. A flat or softly graded backdrop that
+     differs from the character. The whole figure, standing, arms down and a
+     little out (an A-pose: the pose the playermodel maker needs from the
+     mesh too), no strong perspective (a long lens, or "orthographic").
+   * A 3D mesh of the same character, made from the same pictures by an
+     image-to-3D service (Meshy and the like): a .glb (or .gltf, .obj, .fbx)
+     with its base colour picture, standing in an A-pose, facing the camera.
+     This step is not done by these tools.
+   * Python 3.10 or newer with numpy and Pillow: setup.cmd in each tool's
+     folder makes its .venv (setup.sh on Linux). Or the built folders
+     (H9BmpGenerator\h9bmpgen.exe, H9PlayermodelMaker\h9pm.exe): no Python.
+   * The commands below are written as h9bmpgen and h9pm. From the source:
+       tools\bmp_generator\.venv\Scripts\python.exe tools\bmp_generator\h9bmpgen.py
+       tools\playermodel_gui\.venv\Scripts\python.exe tools\playermodel_gui\h9pm.py
+     (py -3 works as well when numpy and Pillow are installed for it).
+
+
+ 2. THE FLOW, STEP BY STEP
+ -------------------------
+
+ 2a. The pictures
+
+   Ask the image generator for the character standing in an A-pose, the
+   whole figure, from the front and the back at least (the sides help the
+   flanks), on one plain backdrop colour, without perspective. Light from the
+   front, no hard cast shadows (the game lights the model itself; soft light
+   is evened out, hard shadows stay).
+
+ 2b. The texture sheet (h9bmpgen sheet)
+
+     h9bmpgen sheet turnaround.png --out D:\h9work --name hero
+     h9bmpgen sheet front.png side.png back.png --out D:\h9work --name hero --views front,left,back
+
+   It cuts each figure off the backdrop and guesses its side (front, back,
+   left, right, or a three quarter view). The guess is only a guess: read the
+   last line it prints, "saved ...hero_sheet.bmp (views: front, left, back)",
+   and the pictures in D:\h9work\hero_check\. When a
+   side is wrong, run it again with --views, the sides in reading order (rows
+   top to bottom, each row left to right, over all the pictures):
+   front, front-left, left, back-left, back, back-right, right, front-right.
+   "left" is HIS left: in his left side view his nose points to the
+   picture's left.
+
+   Written: hero_sheet.bmp (8 bit, 256 colours), hero_sheet.png,
+   hero_sheet.json (where each view sits and its side), hero_check\.
+   The .json is what the next steps take.
+
+ 2c. The mesh (elsewhere)
+
+   Give the image-to-3D service the front picture (or the sheet) and get a
+   .glb with its base colour picture. A-pose; one mesh. Its picture does not
+   matter much here: the texture is painted from the pictures, and the
+   mesh's own picture only fills what no picture sees (the top of the head,
+   the soles, under the arms).
+
+ 2d. The playermodel, painted from the pictures (h9pm make)
+
+     h9pm make hero.glb --name hero --out D:\h9work\models --sheet D:\h9work\hero_sheet.json
+     h9pm make hero.glb --name hero --out D:\h9work\models --front f.png --back b.png --left l.png
+     h9pm make hero.glb --name hero --out D:\h9work\models --angle 135=b3q.png --front f.png
+
+   Without --sheet, --front, --back, --left, --right or --angle, make does
+   what it always did (the picture baked from the mesh's own picture). With
+   any of them:
+
+     1  the mesh is cut down, fitted to the donor skeleton, skinned and
+        written as usual;
+     2  the made .mdl is given to the H9 BMP Generator (run as its own
+        program, no window): it poses the model like the first picture (the
+        rest pose or a standing animation, whichever outline is the most like
+        it), fits the model's outline to every picture (scale, place, roll,
+        then a smooth bend), repairs the fit itself (2e), and paints the
+        model's texture from the pictures;
+     3  that texture goes into the model, which is written again;
+     4  the look check against the pictures and the self-repair (2f).
+
+   It prints each step; the lines that matter start "bmpgen: self-repair",
+   "look against the pictures" and "self-repair:". --no-repair turns off both
+   self-repairs. CLI.txt (tools\playermodel_gui) has every option.
+
+ 2e. The fit's self-repair (in the BMP generator)
+
+   The score of a fit, per picture, lower is better:
+       (1 - overlap of the model's outline with the picture's cut-out)
+     + 2 x (1 - the same overlap in the head band, the top 16% of the figure)
+   averaged over the pictures. Tried in order, each kept only when the score
+   falls by 1% or more:
+     * the next best poses of the pose match (the best three in all);
+     * the bend the other way (off when it is on; never on when it was
+       turned off by hand, h9bmpgen make --no-bend);
+     * head landmarks: the top of the head, the chin (where the head narrows
+       to the neck) and the head's left and right edge at the temples, found
+       on both outlines and paired, so the bend pulls the model's head onto
+       the picture's. Heads differ between a picture and a mesh more than
+       anything else. First all four, then without the chin.
+   The textures are made once, from the fits it kept. The log says what was
+   tried, its score and whether it was kept.
+
+ 2f. The look check against the pictures and the playermodel's self-repair
+
+   The made model is drawn where each picture's fit puts it, with its own
+   (8 bit) texture and no light, laid over the picture and compared inside
+   the picture's cut-out:
+       colour off   the mean difference of colour, 0..255 per channel, over
+                    the pixels both cover
+       bad          the share of those pixels that differ a lot (more than 90
+                    summed over red, green and blue): smears, wrong patches
+       shape off    the share of the pixels either covers that only one
+                    covers: the mesh's shape against the picture's outline
+   each for the head (the top 16% of the figure) and the body apart. One
+   score: 2 x (head bad + 3 x head shape off) + body bad + 3 x body shape off,
+   the same form as the mesh look check (core\qa.py).
+
+   The self-repair then tries, each on a copy, each kept only when that score
+   falls by 1% or more:
+     * more texels for the faces that look wrong, laid out again and painted
+       again from the kept fits (only when at least 0.5% of the faces, and
+       at least 3, look wrong: each try takes a minute or more);
+     * a bigger share of the texture for the head, when the head looks worse
+       than the body and at least 2% of its pixels are bad, painted again;
+     * with Options.repair_model (the window's "Texture repair model"): the
+       texels of faces still wrong filled from the texture around them;
+     * with Options.repair_shape (slow): the mesh cut down again with more of
+       the budget on the head, then fitted and painted afresh.
+   It never paints over a picture painted by hand, and never lays out again a
+   mesh edited by hand (the window's editors): it says so and leaves them.
+
+   Reading the numbers: a colour off of a few units and a bad share of a few
+   percent is a good match. A high shape off is the MESH against the
+   picture (the image-to-3D service made another shape, the picture's
+   backdrop was cut wrongly, or the pose differs): the texture cannot fix it.
+   A high bad share with a low shape off is the texture: look at the result
+   (2g) and at the BMP generator's check pictures.
+
+ 2g. Look, save, install
+
+     h9pm make ... --install "D:\Games\Half-Life\ts"       copies the model into
+                                                         ts\models\player\hero\
+   The window (run.cmd in tools\playermodel_gui) opens a saved .mdl in its
+   viewer; the MCP server's render and sheet tools show it to an AI.
+
+ 2h. Painting a model you already have (no new mesh)
+
+     h9bmpgen make --model hero.mdl --sheet hero_sheet.json --out D:\h9work\painted
+
+   paints any .mdl (or a mesh with UVs) from the pictures, with the fit's
+   self-repair (2e) and the look against the pictures at the end; it writes
+   hero_<texture>.bmp per texture and hero_bmpgen.mdl, a copy of the model
+   with them in place. --report FILE.json writes what it did as JSON;
+   --state FILE keeps the fits, and h9bmpgen look --model X.mdl --state FILE
+   checks any later version of the same model against the pictures again.
+
+
+ 3. THE MCP SERVERS (an AI client drives the tools)
+ --------------------------------------------------
+
+   Both are stdio servers (JSON-RPC, one message a line); nothing to install
+   beyond the tools. Neither has a tool that runs code. Paths are read from
+   anywhere the client names; files are written only to the work folder.
+
+   Register both. Claude Code, from a console:
+
+     claude mcp add h9bmpgen -- "<repo>\tools\bmp_generator\.venv\Scripts\python.exe" "<repo>\tools\bmp_generator\h9bmpgen.py" mcp --work D:\h9work
+     claude mcp add h9pm -- "<repo>\tools\playermodel_gui\.venv\Scripts\python.exe" "<repo>\tools\playermodel_gui\h9pm.py" mcp --work D:\h9work\models --game "D:\Games\Half-Life\ts"
+
+   Or a .mcp.json (Claude Code, the project's folder) or the client's own
+   settings file (Claude Desktop: claude_desktop_config.json), the same
+   commands:
+
+     {"mcpServers": {
+       "h9bmpgen": {"command": "<repo>\\tools\\bmp_generator\\.venv\\Scripts\\python.exe",
+                    "args": ["<repo>\\tools\\bmp_generator\\h9bmpgen.py", "mcp", "--work", "D:\\h9work"]},
+       "h9pm":     {"command": "<repo>\\tools\\playermodel_gui\\.venv\\Scripts\\python.exe",
+                    "args": ["<repo>\\tools\\playermodel_gui\\h9pm.py", "mcp", "--work", "D:\\h9work\\models",
+                             "--game", "D:\\Games\\Half-Life\\ts"]}}}
+
+   With the built folders the command is the exe itself:
+   "H9BmpGenerator\\h9bmpgen.exe" with ["mcp", "--work", ...] and
+   "H9PlayermodelMaker\\h9pm.exe" with ["mcp", "--work", ...]. Leave --game
+   out and h9pm never touches the game. h9pm finds the BMP generator itself
+   (tools\bmp_generator beside it, or a built H9BmpGenerator folder beside
+   its own); set the environment variable H9BMPGEN to h9bmpgen.py or
+   h9bmpgen.exe when it is somewhere else.
+
+   h9bmpgen's tools
+     guide     how the tools fit together (topic: sheet, project, with the
+               playermodel maker)
+     sheet     pictures=[paths], name, size=512, views="front,left,back"
+               (optional), masked, dither. Answers: its log, "views: front
+               at [x, y, w, h]; ..." and the files, and the sheet itself as a
+               picture.
+     project   model=path, sheet=NAME_sheet.json (or front/back/left/right
+               pictures), out, name, size, fill, pose, repair=true. Answers:
+               the log (pose, each fit's overlap, every self-repair try and
+               whether it was kept, seen/filled shares per texture), the look
+               against the pictures, "self-repair: kept ..." and the number
+               of files written.
+     look      path: a picture these tools wrote (a sheet, a check picture).
+
+   h9pm's tools
+     guide     topics: workflow, fit, views, stance, pictures, limits
+     donor     the donor's bones and animations; path/stance to change it
+     load      model=path (.glb .gltf .obj .fbx), texture (its base colour
+               picture when the file has none), name
+     make      triangles=3600, picture=512, ... Answers: triangles,
+               vertices, the fit values, the last log lines.
+     texture_from_pictures   sheet=NAME_sheet.json (or front, back, left,
+               right, angle="135=pic.png"; each a path or a list),
+               repair=true. Answers: the pose and self-repair lines of the
+               fit, each picture's fit, "look against the pictures: head
+               colour off ..., body ..." with one line per picture, and
+               "kept by the self-repair: ...".
+     refit     fit values, scale, turn (keeps the painted texture)
+     render    a picture of the model (view=result, compare, ...)
+     sheet     four views of one pose in one picture
+     check     the engine limits, the skin stretch, see-through holes
+     save      path_b, sources, install (install needs --game)
+
+
+ 4. WHAT A GOOD RUN PRINTS
+ -------------------------
+
+   From the self tests (made-up characters, pictures drawn from them):
+
+     bmpgen self-test, pictures whose head is 15% bigger than the model's:
+       the fit scores 0.0427 without the self-repair, 0.0403 with it (kept:
+       head landmarks (top, temples, chin)); the head sits 1.71 px from where
+       the picture has it without, 0.59 px with
+       look against the pictures: head colour off 4.4, 0.8% bad, 0.8% shape
+       off; body colour off 2.8, 0.8% bad, 1.1% shape off
+
+     h9pm self-test, the test character drawn from the front and the back,
+     its mesh made into a playermodel (1,200 triangles) and painted from the
+     two pictures (about a minute; the self-repair found nothing to keep):
+       look against the pictures: head colour off 1.6, 0.2% bad, 1.0% shape
+       off; body colour off 2.7, 0.1% bad, 10.6% shape off
+     The body's 10.6% shape off is the made playermodel standing in the
+     donor's pose against the mesh's own A-pose in the pictures, not the
+     texture.
+
+   Real pictures and a real image-to-3D mesh give larger numbers: the mesh is
+   never the picture's exact shape. Compare makes of the same character with
+   each other rather than with these.
+
+
+ 5. LIMITS
+ ---------
+
+   * Dark clothes on a dark backdrop (or a backdrop of the character's own
+     colour) cut out badly: the character and the backdrop must differ. Ask
+     for a light, plain backdrop; or fix the cut-out in the BMP generator's
+     window (Keep and Remove brushes); or put a matting model in its model\
+     folder (tools\bmp_generator\README.txt, MATTING).
+   * Unusual poses do not fit. The model is posed only in its rest pose or a
+     standing animation's first frame, and the fit is a similarity and a
+     smooth bend: an arm raised in the picture and down on the model cannot
+     be bent across. Ask for the same A-pose as the mesh.
+   * The sides are guessed (2b). A wrong side paints the back onto the front:
+     check the views line and use --views.
+   * Perspective: the fit is orthographic; a wide angle picture fits only
+     roughly.
+   * What no picture sees is filled from the mesh's own picture (or spread
+     from what was seen). Give the back and a side for the flanks.
+   * Light: slow changes of light are evened out; hard cast shadows and
+     highlights stay in the texture.
+   * The head band is the top 16% of the figure: a tall hat or hair counts
+     as head.
+   * One playermodel texture, at most 512 x 512, 256 colours.
+   * Not seen in a game yet.
+
+
+ 6. AN AI DOING THIS END TO END (the fewest calls)
+ -------------------------------------------------
+
+   With a shell (two commands; read only the lines named):
+
+     1  h9bmpgen sheet <pictures> --out W --name NAME
+          read "(views: ...)" in the last line. If a side is wrong, run it again once with
+          --views in reading order. Do not open the pictures unless the
+          views look wrong.
+     2  (the mesh: made by the image-to-3D service from the same pictures;
+          ask the person for the .glb)
+     3  h9pm make NAME.glb --name NAME --out W\models --sheet W\NAME_sheet.json --install <ts>
+          read "look against the pictures" (the last one, after the
+          self-repair), "self-repair:" and the "ok"/"FAIL" lines. Report
+          those numbers, say it was not seen in a game, and stop.
+
+   With the MCP servers only (five calls):
+
+     1  h9bmpgen sheet(pictures=[...], name=NAME)      check the views line
+     2  h9pm load(model=NAME.glb, name=NAME)
+     3  h9pm make()
+     4  h9pm texture_from_pictures(sheet=<the .json path from 1>)
+     5  h9pm save(install=true)                        (needs --game)
+
+   Skip guide, render and check unless something looks wrong. Look (one
+   render view=result, or h9bmpgen look at a check picture) only when:
+     * shape off is well above 10% (about 10% is normal for the body: the
+       playermodel stands in the donor's pose): the mesh or the cut-out is
+       wrong, not the texture; say so, and do not retry the texture;
+     * bad is above about 20% with a small shape off: the sides are likely
+       wrong (redo step 1 with views=) or the pose differs;
+     * a FAIL line appears in make or check.
+   Do not run the same step again hoping for a different result: every step
+   is deterministic, and the self-repairs already tried what they know.
+
+
+ 7. WHERE THINGS ARE
+ -------------------
+
+   tools\bmp_generator      README.txt, CLI.txt; core\sheet.py (the sheet),
+                            core\fit.py (the fit and bend), core\repair.py
+                            (the fit's self-repair), core\look.py (the look
+                            against the pictures), core\cli.py (make, look),
+                            core\mcp.py
+   tools\playermodel_gui    README.txt, CLI.txt; core\pictures.py (texture
+                            from pictures: runs the BMP generator, the look
+                            check against the pictures, its self-repair),
+                            core\repair.py and core\qa.py (the mesh's look
+                            check and self-repair), core\mcp.py,
+                            core\session.py
+   Self tests               h9bmpgen --selftest --no-window and
+                            h9playermodel.py --selftest --no-window both test
+                            these parts.

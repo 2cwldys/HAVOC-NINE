@@ -67,7 +67,7 @@ bool TSBullets_RealBullet()
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Plasma: what the laser rifle fires instead of a bullet (H9 addition).
+// Plasma: what the laser rifle and the red laser MG42 fire instead of a bullet (H9 addition).
 //
 // The laser rifle is an energy weapon. A shot of it has none of a bullet's presentation: no brass, no pellet
 // sprite, no white streak, no bullet hole, no ricochet. It draws a green bolt, a bright head that runs from the
@@ -75,7 +75,8 @@ bool TSBullets_RealBullet()
 // scale (the shot is the turret's slow motion trail, in the one colour, and not only in slow motion). A round the
 // bullet simulation holds (slow motion, or realbullet) is drawn the same way as it flies, and its trail is
 // carried on to the place it landed. A shot also lights the place it was fired from, and the place it lands, with
-// a faint green light, so that it shows in the dark.
+// a faint green light, so that it shows in the dark. The MG42's plasma is the same in red: every shot, piece and
+// flash carries its style (TSPlasmaStyle), which comes with the round's caliber.
 //
 // Everything here is drawn with the triangle API in the transparent pass, last in TSBullets_Update. The engine
 // draws an additive triangle with GL fog off, so a map's fog does not thin a bolt. A bolt keeps a width on the
@@ -93,12 +94,44 @@ static const float PLASMA_SEGMENT = 0.40f;  // seconds a trail piece of a flying
 static const float PLASMA_LAND = 0.10f;     // seconds the head of an instant shot stays at its end, going out
 static const float PLASMA_FLASH = 0.26f;    // seconds an impact flash lasts
 
-// the colour of the plasma: green, with a little blue in it
-static const float PLASMA_R = 0.16f, PLASMA_G = 1.0f, PLASMA_B = 0.50f;
+// The styles: the laser rifle's plasma, green with a little blue in it, and the MG42's, red. The tint multiplies the
+// sprites (whose palettes carry the colour too); the lights are the muzzle's and the landing's.
+struct TSPlasmaStyle
+{
+	float r, g, b;
+	unsigned char muzzle[3], land[3];
+	const char *trail, *head, *hit, *flash, *sound;
+};
+#define TSPLASMA_STYLES 2
+static const TSPlasmaStyle s_plasmaStyles[TSPLASMA_STYLES] = {
+	{0.16f, 1.0f, 0.50f, {12, 110, 48}, {16, 125, 54}, "sprites/laserrifle_trail.spr", "sprites/laserrifle_bolt.spr",
+		"sprites/laserrifle_hit.spr", "sprites/laserrifle_muzzle.spr", "h9/laserrifle/hit%d.wav"},
+	{1.0f, 0.24f, 0.18f, {120, 12, 8}, {130, 16, 10}, "sprites/mg42_trail.spr", "sprites/mg42_bolt.spr",
+		"sprites/mg42_hit.spr", "sprites/mg42_muzzle.spr", "h9/mg42/hit%d.wav"},
+};
+static int PlasmaStyleIndex(int style)
+{
+	return (style >= 0 && style < TSPLASMA_STYLES) ? style : 0;
+}
+int TSPlasma_StyleOf(int caliber)
+{
+	return caliber == TS_CALIBER_PLASMA ? 0 : caliber == TS_CALIBER_REDCELL ? 1 : -1;
+}
+const char* TSPlasma_MuzzleSprite(int style)
+{
+	return s_plasmaStyles[PlasmaStyleIndex(style)].flash;
+}
+const char* TSPlasma_HitSound(int style)
+{
+	return s_plasmaStyles[PlasmaStyleIndex(style)].sound;
+}
+// the style being drawn (TSPlasma_Draw sets it before each style's pass): the ribbons and quads take their tint from it
+static const TSPlasmaStyle* s_drawStyle = &s_plasmaStyles[0];
 
 struct TSPlasmaBeam
 {
 	bool used;
+	int style;
 	bool run;      // an instant shot, its head still running (else a trail piece that only fades)
 	Vector a, b;   // the shot's two ends
 	float born;
@@ -110,6 +143,7 @@ struct TSPlasmaBeam
 struct TSPlasmaFlash
 {
 	bool used;
+	int style;
 	Vector pos;
 	float born;
 };
@@ -123,7 +157,7 @@ static const TSPlasmaLayer s_plasmaLayers[2] = {{3.4f, 3.0f, 9.0f, 0.55f}, {1.1f
 
 static TSPlasmaBeam s_plasmaBeams[TSPLASMA_BEAMS];
 static TSPlasmaFlash s_plasmaFlashes[TSPLASMA_FLASHES];
-static bool s_plasmaMissing[4]; // trail, head, flash: a sprite that could not be loaded is not asked for again
+static bool s_plasmaMissing[TSPLASMA_STYLES][3]; // trail, head, flash of each style: a sprite that could not be loaded is not asked for again
 
 static void TSPlasma_Reset()
 {
@@ -145,8 +179,8 @@ static TSPlasmaBeam* PlasmaBeamSlot()
 	return oldest;
 }
 
-// A shot of the laser rifle from `a` to where it lands, `b`: the head runs along it, the trail follows.
-void TSPlasma_Bolt(const float* a, const float* b)
+// A shot of an energy weapon from `a` to where it lands, `b`: the head runs along it, the trail follows.
+void TSPlasma_Bolt(const float* a, const float* b, int style)
 {
 	const Vector va(a[0], a[1], a[2]), vb(b[0], b[1], b[2]);
 	const float len = (vb - va).Length();
@@ -154,6 +188,7 @@ void TSPlasma_Bolt(const float* a, const float* b)
 		return;
 	TSPlasmaBeam* s = PlasmaBeamSlot();
 	s->used = true;
+	s->style = PlasmaStyleIndex(style);
 	s->run = true;
 	s->a = va;
 	s->b = vb;
@@ -164,13 +199,14 @@ void TSPlasma_Bolt(const float* a, const float* b)
 }
 
 // One piece of the trail of a flying round, from where the last piece ended: it only fades.
-static void TSPlasma_Piece(const Vector& a, const Vector& b)
+static void TSPlasma_Piece(const Vector& a, const Vector& b, int style)
 {
 	const float len = (b - a).Length();
 	if (len < 0.5f)
 		return;
 	TSPlasmaBeam* s = PlasmaBeamSlot();
 	s->used = true;
+	s->style = PlasmaStyleIndex(style);
 	s->run = false;
 	s->a = a;
 	s->b = b;
@@ -180,10 +216,11 @@ static void TSPlasma_Piece(const Vector& a, const Vector& b)
 	s->fade = PLASMA_SEGMENT;
 }
 
-// A faint green light where a shot was fired from: one light for each shooter, so that a burst keeps
+// A faint light of the plasma's colour where a shot was fired from: one light for each shooter, so that a burst keeps
 // renewing the same one, for a tenth of a second.
-void TSPlasma_MuzzleLight(int shooter, const float* pos)
+void TSPlasma_MuzzleLight(int shooter, const float* pos, int style)
 {
+	const TSPlasmaStyle& st = s_plasmaStyles[PlasmaStyleIndex(style)];
 	dlight_t* dl = gEngfuncs.pEfxAPI->CL_AllocDlight(5000 + shooter);
 	if (dl == nullptr)
 		return;
@@ -191,16 +228,17 @@ void TSPlasma_MuzzleLight(int shooter, const float* pos)
 	dl->origin[1] = pos[1];
 	dl->origin[2] = pos[2];
 	dl->radius = 165.0f;
-	dl->color.r = 12;
-	dl->color.g = 110;
-	dl->color.b = 48;
+	dl->color.r = st.muzzle[0];
+	dl->color.g = st.muzzle[1];
+	dl->color.b = st.muzzle[2];
 	dl->die = gEngfuncs.GetClientTime() + 0.10f;
 	dl->decay = 700.0f;
 }
 
-// Where a shot landed: a flash of green light on the surface, and a faint light there.
-void TSPlasma_Impact(const float* pos)
+// Where a shot landed: a flash of the plasma's light on the surface, and a faint light there.
+void TSPlasma_Impact(const float* pos, int style)
 {
+	const TSPlasmaStyle& st = s_plasmaStyles[PlasmaStyleIndex(style)];
 	TSPlasmaFlash* s = &s_plasmaFlashes[0];
 	for (int i = 0; i < TSPLASMA_FLASHES; i++)
 	{
@@ -208,6 +246,7 @@ void TSPlasma_Impact(const float* pos)
 		if (s_plasmaFlashes[i].born < s->born) s = &s_plasmaFlashes[i];
 	}
 	s->used = true;
+	s->style = PlasmaStyleIndex(style);
 	s->pos = Vector(pos[0], pos[1], pos[2]);
 	s->born = gEngfuncs.GetClientTime();
 
@@ -218,23 +257,25 @@ void TSPlasma_Impact(const float* pos)
 		dl->origin[1] = pos[1];
 		dl->origin[2] = pos[2];
 		dl->radius = 85.0f;
-		dl->color.r = 16;
-		dl->color.g = 125;
-		dl->color.b = 54;
+		dl->color.r = st.land[0];
+		dl->color.g = st.land[1];
+		dl->color.b = st.land[2];
 		dl->die = gEngfuncs.GetClientTime() + 0.12f;
 		dl->decay = 600.0f;
 	}
 }
 
-// Binds one of the plasma sprites (frame 0); false when it is not there. `slot` indexes s_plasmaMissing.
-static bool PlasmaBind(const char* name, int slot)
+// Binds one of a style's plasma sprites (frame 0); false when it is not there. `slot`: 0 trail, 1 head, 2 flash.
+static bool PlasmaBind(int style, int slot)
 {
-	if (s_plasmaMissing[slot])
+	const TSPlasmaStyle& st = s_plasmaStyles[style];
+	const char* name = slot == 0 ? st.trail : slot == 1 ? st.head : st.hit;
+	if (s_plasmaMissing[style][slot])
 		return false;
 	const int idx = TSParticles_Sprite(name, kRenderTransAdd);
 	if (idx < 0)
 	{
-		s_plasmaMissing[slot] = true;
+		s_plasmaMissing[style][slot] = true;
 		return false;
 	}
 	model_t* model = (model_t*)gEngfuncs.GetSpritePointer(TSParticles_SpriteHandle(idx));
@@ -291,7 +332,7 @@ static void PlasmaRibbon(triangleapi_t* tri, const Vector& p0, const Vector& p1,
 	const float in[4] = {i1, i1, i0, i0};
 	for (int k = 0; k < 4; k++)
 	{
-		tri->Color4f(PLASMA_R * in[k], PLASMA_G * in[k], PLASMA_B * in[k], 1.0f);
+		tri->Color4f(s_drawStyle->r * in[k], s_drawStyle->g * in[k], s_drawStyle->b * in[k], 1.0f);
 		tri->TexCoord2f(u[k], v[k]);
 		tri->Vertex3fv((float*)&c[k]);
 	}
@@ -321,17 +362,19 @@ static void PlasmaQuad(triangleapi_t* tri, const Vector& pos, float size, float 
 	static const float s_s[4] = {0, 1, 1, 0}, s_t[4] = {0, 0, 1, 1};
 	for (int k = 0; k < 4; k++)
 	{
-		tri->Color4f(PLASMA_R * i, PLASMA_G * i, PLASMA_B * i, 1.0f);
+		tri->Color4f(s_drawStyle->r * i, s_drawStyle->g * i, s_drawStyle->b * i, 1.0f);
 		tri->TexCoord2f(s_s[k], s_t[k]);
 		tri->Vertex3fv((float*)&c[k]);
 	}
 }
 
 // A view-facing head of a bolt (also drawn for a flying round by TSB_Draw): the glow, and a smaller bright core.
-static void PlasmaHead(const Vector& pos, const Vector& right, const Vector& up, float alpha)
+static void PlasmaHead(const Vector& pos, const Vector& right, const Vector& up, float alpha, int style)
 {
-	if (!PlasmaBind("sprites/laserrifle_bolt.spr", 1))
+	style = PlasmaStyleIndex(style);
+	if (!PlasmaBind(style, 1))
 		return;
+	s_drawStyle = &s_plasmaStyles[style];
 	const float pixel = PlasmaPixel();
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	tri->RenderMode(kRenderTransAdd);
@@ -352,8 +395,8 @@ static void TSPlasma_Draw()
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	const float pixel = PlasmaPixel();
 
-	// the trails: a wide soft glow and a narrow bright core, brightest at the head
-	bool any = false;
+	// the trails: a wide soft glow and a narrow bright core, brightest at the head; each style in a pass of its own
+	bool anyOf[TSPLASMA_STYLES] = {};
 	for (int i = 0; i < TSPLASMA_BEAMS; i++)
 	{
 		TSPlasmaBeam* s = &s_plasmaBeams[i];
@@ -366,10 +409,13 @@ static void TSPlasma_Draw()
 			s->used = false;
 			continue;
 		}
-		any = true;
+		anyOf[s->style] = true;
 	}
-	if (any && PlasmaBind("sprites/laserrifle_trail.spr", 0))
+	for (int style = 0; style < TSPLASMA_STYLES; style++)
 	{
+		if (!anyOf[style] || !PlasmaBind(style, 0))
+			continue;
+		s_drawStyle = &s_plasmaStyles[style];
 		tri->RenderMode(kRenderTransAdd);
 		tri->CullFace(TRI_NONE);
 		for (int layer = 0; layer < 2; layer++)
@@ -379,7 +425,7 @@ static void TSPlasma_Draw()
 			for (int i = 0; i < TSPLASMA_BEAMS; i++)
 			{
 				TSPlasmaBeam* s = &s_plasmaBeams[i];
-				if (!s->used)
+				if (!s->used || s->style != style)
 					continue;
 				const float age = now - s->born;
 				if (s->run)
@@ -426,32 +472,36 @@ static void TSPlasma_Draw()
 		const float run = PLASMA_SPEED * age;
 		if (run < s->len)
 		{
-			PlasmaHead(s->a + dir * run, right, up, 1.0f);
+			PlasmaHead(s->a + dir * run, right, up, 1.0f, s->style);
 			continue;
 		}
 		const float landed = (run - s->len) / PLASMA_SPEED; // seconds since it arrived
 		if (landed < PLASMA_LAND)
-			PlasmaHead(s->b - dir * 2.0f, right, up, 1.0f - landed / PLASMA_LAND);
+			PlasmaHead(s->b - dir * 2.0f, right, up, 1.0f - landed / PLASMA_LAND, s->style);
 	}
 
 	// the impact flashes: a star of light that swells and goes out
-	any = false;
+	bool flashOf[TSPLASMA_STYLES] = {};
 	for (int i = 0; i < TSPLASMA_FLASHES; i++)
 	{
 		TSPlasmaFlash* f = &s_plasmaFlashes[i];
 		if (f->used && now - f->born > PLASMA_FLASH)
 			f->used = false;
-		any = any || f->used;
+		if (f->used)
+			flashOf[f->style] = true;
 	}
-	if (any && PlasmaBind("sprites/laserrifle_hit.spr", 2))
+	for (int style = 0; style < TSPLASMA_STYLES; style++)
 	{
+		if (!flashOf[style] || !PlasmaBind(style, 2))
+			continue;
+		s_drawStyle = &s_plasmaStyles[style];
 		tri->RenderMode(kRenderTransAdd);
 		tri->CullFace(TRI_NONE);
 		tri->Begin(TRI_QUADS);
 		for (int i = 0; i < TSPLASMA_FLASHES; i++)
 		{
 			TSPlasmaFlash* f = &s_plasmaFlashes[i];
-			if (!f->used)
+			if (!f->used || f->style != style)
 				continue;
 			const float t = (now - f->born) / PLASMA_FLASH;
 			PlasmaQuad(tri, f->pos, PlasmaWidth(f->pos, 5.0f + 11.0f * t, 5.0f, 40.0f, pixel), (1.0f - t) * (1.0f - t),
@@ -565,8 +615,8 @@ static void TSB_Step(TSClientBullet* b, pmtrace_t* tr)
 
 	if (done)
 	{
-		if (b->caliber == TS_CALIBER_PLASMA)
-			TSPlasma_Piece(b->trailPos, b->pos); // the trail goes on to where the round landed
+		if (TS_IsEnergyCaliber(b->caliber))
+			TSPlasma_Piece(b->trailPos, b->pos, TSPlasma_StyleOf(b->caliber)); // the trail goes on to where the round landed
 		memset(b, 0, sizeof(*b));
 	}
 }
@@ -608,21 +658,22 @@ static void TSB_Quad(triangleapi_t* tri, Vector a, Vector b, Vector c, Vector d)
 // time (0x10035a66).
 static void TSB_Draw(TSClientBullet* b, int sprite, const Vector& fwd, const Vector& right, const Vector& up)
 {
-	// The laser rifle's round: a green bolt and its trail, not a pellet sprite and a white streak. It is drawn at
-	// every time scale and wherever it is, and its trail is not held back by cl_wavedetail: a piece is laid each
+	// An energy weapon's round: a bolt of its colour and its trail, not a pellet sprite and a white streak. It is drawn
+	// at every time scale and wherever it is, and its trail is not held back by cl_wavedetail: a piece is laid each
 	// frame from where the last one ended to the head, and the step that lands the round carries the trail on to
 	// the impact.
-	if (b->caliber == TS_CALIBER_PLASMA)
+	if (TS_IsEnergyCaliber(b->caliber))
 	{
+		const int style = TSPlasma_StyleOf(b->caliber);
 		const Vector toHead = v_origin - b->drawPos;
 		float glow = DotProduct(toHead, toHead);
 		glow = (glow < 10.0f) ? glow * 0.1f : 1.0f;
-		PlasmaHead(b->drawPos, right, up, glow);
+		PlasmaHead(b->drawPos, right, up, glow, style);
 		const float plasmaMult = GetBulletVelocityMult(g_flClientSlow, g_bBulletTime ? 1 : 0);
 		b->drawPos = b->drawPos + b->dir * ((float)get_ammo_info(b->caliber)->iSpeedUnit * 40.0f * plasmaMult * v_frametime);
 		if ((b->drawPos - b->trailPos).Length() >= 3.0f)
 		{
-			TSPlasma_Piece(b->trailPos, b->drawPos);
+			TSPlasma_Piece(b->trailPos, b->drawPos, style);
 			b->trailPos = b->drawPos;
 		}
 		return;
@@ -715,11 +766,11 @@ void TSBullets_Update()
 		{
 			const float now = gEngfuncs.GetClientTime();
 			b->nextStep = now;
-			if (g_iTSRealBullet >= 0 && g_iTSRealBullet < 2 && b->caliber != TS_CALIBER_PLASMA)
+			if (g_iTSRealBullet >= 0 && g_iTSRealBullet < 2 && !TS_IsEnergyCaliber(b->caliber))
 				b->nextStep = 0.1f / (float)(g_iTSRealBullet + 1) + now;
 			TSB_Step(b, &tr);
 		}
-		if (g_flClientSlow < 0.99f || b->caliber == TS_CALIBER_PLASMA)
+		if (g_flClientSlow < 0.99f || TS_IsEnergyCaliber(b->caliber))
 			TSB_Draw(b, sprite, fwd, right, up);
 		s_count++;
 	}

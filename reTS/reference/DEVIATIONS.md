@@ -178,7 +178,50 @@ overwrite the prediction every frame.
 
 What it breaks, against the original and plugins built for it: the original client has no id 41 (see the PPSh-41) and
 drops the `SrvSett` ids above 3 (harmless); `s_weapon_info` has two more fields; `CTSGun::m_items` has one more element; a plugin or module that sizes a table by the weapon count must know 41 (H9's TSX
-keeps kung fu's own stats slot at 41 and must move it to 42).
+knows it since the MG42 below: kung fu's own stats slot is 43).
+
+### Red laser MG42 (weapon 42), its mount, and caliber 16 (red energy cells)
+
+A fourth weapon TS 3.0 does not have: `TSW_MG42` (42), an energy machine gun that is steady only mounted (`dlls/ts_weapon_info.cpp`,
+after the Mech launcher; `TSW_COUNT` is 43). Its row is the M60E3's taken whole, so its normal animation block, gunbash
+(50), draw and fire sequences, rate (0.109 s), 100-round belt, slot cost (70), price (8000) and reload time (3.0 s)
+are the M60's (its reload sequences, 4 and 10, keep the M60's number and length but are the MG42's own: the drum off, the
+feed cover up, a red energy cell seated, the cover shut, a drum on; the slot cost of 70 is what slows the player carrying either, by the game's free-slot speed, `GetSpeedBySlots`;
+`models/h9/{v,p,w}_mg42.mdl` are the owner's MG42 on TS's M60 models, `mg42/` in the TSM folder makes
+them); then its own name "Red Laser MG42", models, the p_ model with the bipod down while mounted
+(`pszPlayerModelMounted`, a new field: `models/h9/p_mg42_mounted.mdl`), sound (`h9/mg42/fire.wav`), no shell, caliber
+16 and the M60's Sparta values with a quarter more damage, 41.25. The ammo table grows to 17: caliber 16, "Red Energy
+Cell", bought and carried as the M60's 5.56 (30 a buy, 120 carried), a pierce decay of 0 and the plasma's speed. The
+server registers a read-only `h9_mg42` cvar (1).
+
+The mount is the weapon's hold stance (`m_bHoldPosition`), its sequences the bipod's: right click deploys it
+(`v_mg42.mdl` 6 "deploy") when the player lies down (the slide a dive lands in, landed and still) or rests the gun on
+cover (open 32 units in front of the eyes, a top 10 to 36 units under them 26 units out that is not his own floor),
+else a centre hint; right click again, a movement key or jump folds it (7 "undeploy"), and the server folds it itself
+when he gets up or the cover is gone (`CTSGun::MG42CanMount`, `MG42Mount`, `MG42Frame` in `dlls/ts_gun.cpp`, the frame
+from `ItemPostFrame`). Mounted, idle, fire and reload are 8, 9 and 10, a gunbash (+alt2) folds the bipod and then bashes as
+the M60 does (50, its stock strike), the spread and view kick are
+a tenth, `pm_shared` zeroes his move, and the client keeps the view within 45 degrees of the yaw it was mounted at
+(`input.cpp`, `TS_MG42ClampYaw`; the server folds a view turned past 55). Unmounted it fires too, but a player's shot has
+5 times the M60's spread and 2.5 times its view kick (`MG42_UNMOUNTED_SPREAD`, `MG42_UNMOUNTED_KICK`, in the code the server
+and the client's prediction share); a bot (FL_FAKECLIENT) fires it unmounted with the M60's own. Deploy and undeploy hold both triggers for 0.67 s, swap the p_
+model and send the reload event with phase 20 or 21, which plays the unfold or fold sound to every other player (the
+shooter hears the view model's own sequence event). The server's verdict rides the living player's `iuser3`
+(`MG42_IU3_CANMOUNT` 8, `MG42_IU3_MOUNTED` 16): `UpdateClientData` sends `cd->iuser3`, the prediction reads it into its
+player, the predicted stance and bits go on from command to command in `to->client`, and `PM_Duck`'s iuser3 test ignores
+the two bits.
+
+It is an energy weapon: the client draws the laser rifle's plasma for a round of caliber 16 in red
+(`cl_dll/ts_bullets.cpp`: a style for each energy caliber, its tint, lights and sprites `sprites/mg42_{muzzle,trail,bolt,hit}.spr`;
+hit sounds `h9/mg42/hit1..3.wav`), no brass and no smoke. In the buy menu it is in Special Purpose beside the M60
+(`sprites/weapons/mg42.spr`), on the weapon bar in column 4, row 14. ts_matchmode's Heavy carries it (`tsm_class4`), with
+the M60 where it is not in play.
+
+What it breaks, against the original and plugins built for it: the original client has no id 42; `s_weapon_info` has
+another field and `CTSGun::m_items` one more element; the ammo arrays (`CTSGun::m_ammoReserve`,
+`CBasePlayer::m_armamentAmmo`, the packs' and the ground ammo's) have 17 calibers. H9's TSX knows 41 and 42 (kung fu's own
+stats slot is 43, the custom weapons 44 to 48, `tsconst.inc`'s TSMAX_WEAPONS 49): rank data kept by slot for kung fu and
+the custom weapons moves with it.
 
 ### A marked Mech lets go of no weapon (server)
 
@@ -189,7 +232,7 @@ no dropped weapon for him), and with `tsm_mech_nodrop` on (1 by default, a cvar 
 41), so that a melee hit does nothing to him and his death throws none of his weapons. The CTF briefcase (`drop_0`) and the flag dropped bare-handed are
 no weapons and still go. The plugin refuses the drop key and the weapon bar's drop for his M60 and launcher on its own too.
 
-### h9_customweapons (the PPSh-41 and the laser rifle, on or off)
+### h9_customweapons (the PPSh-41, the laser rifle, the Mech launcher and the MG42, on or off)
 
 A server cvar TS 3.0 does not have, `h9_customweapons` (`dlls/game.cpp`, FCVAR_SERVER, default 1). 1 plays the weapons H9
 adds to TS 3.0's roster (id 39 on: today the PPSh-41 and the laser rifle; `TS_IsCustomWeapon` is the id range, so a

@@ -18,7 +18,7 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
 Size          : 2113024 bytes
-SHA256        : 2344495623419CCBDACF0C860E34639C37716BCA8BB59062041C9B28986442FB
+SHA256        : 1DB20B5437F15375E343B2DDE6BF3D7BA05F7E5109B67F508677BC75AB14428A
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -30,7 +30,7 @@ Engineer classes with their guns, shields, grenades, abilities and supers, monst
 with waves, a boss and a chest of rolled gear, ammo drops, gun skill and critical hits,
 music, and the event log. On rp_ and tsrp_ maps it gives
 the character, class and abilities on TS's own rules; on any other map it loads and does nothing. TS itself is not
-changed. The client side is reTS's cl_dll\ms (client.dll.patch, item 51); each of its messages is sent only to a
+changed. The client side is reTS's cl_dll\ms (client.dll.patch, item 57); each of its messages is sent only to a
 client that set the matching userinfo key. Commands and cvars: docs\COMMANDS.txt.
 
 History
@@ -40,3 +40,9 @@ History
    msscript_strike test 43/43 on a dedicated server on adv_mars.
 
     msscript_mm.dll MD5 : 3fa543bde9924580eb482a445e6160c7
+
+2. Built again on 2026-12-06 after the merge with upstream H9; msscript\src did not change. The new DLL differs from
+   the one committed before it only in its link time stamps (4 bytes). Tests: test\lang.mjs 72 of 72 lines,
+   test\elements.mjs 40 of 40, test\hitmath.mjs 50 of 50.
+
+    msscript_mm.dll MD5 : 2d17cbd4e3bb2ced34fd4efab67f94fc

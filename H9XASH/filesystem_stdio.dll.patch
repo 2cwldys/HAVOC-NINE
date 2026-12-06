@@ -5,6 +5,12 @@ The filesystem. The webassembly patch's one change here is emscripten-only.
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
 
+Rebuilt 2026-12-05 by the engine build of the map titles (engine-h9-maptitles.patch, which changes
+xash.dll alone): the filesystem's source is the same as before (the diff below did not change), so
+this binary differs from the one before it only as any rebuild does.
+Size          : 743424 bytes
+SHA256        : 2227E2E66D2EDFB0DFD4BEA12E99E27066A2ED523DF3A9452EA480F3498C7500
+
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, from the working tree.
 Working tree status for these paths. Anything listed is not committed, and is in the diff:
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

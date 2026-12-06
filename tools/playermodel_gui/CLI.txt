@@ -31,8 +31,8 @@ MAKE
     h9pm make hero.glb --name hero --out D:\models
     h9pm make soldier.obj --texture soldier_basecolor.png --name soldier --triangles 3000 --path-b --install "D:\Games\Half-Life\ts"
 
-  <model>            a .glb, .gltf or .obj. The picture is found inside a .glb, or beside an .obj (its .mtl names it);
-                     give one with --texture when it is not.
+  <model>            a .glb, .gltf, .obj or .fbx (binary or text). The picture is found inside a .glb, beside an .obj (its .mtl names it),
+                     or inside or beside an .fbx; give one with --texture when it is not.
   --name NAME        the model name, letters digits - and _ (default: the model's file name). The files are NAME.mdl and NAME.bmp.
   --out DIR          writes DIR\NAME\ (default: the current folder).
   --donor FILE       a donor .mdl instead of the built in Action Gordon. It needs the same kind of skeleton: a pelvis, a spine to a
@@ -66,6 +66,17 @@ MAKE
                      (triangles, vertex positions, all 171 sequences, hitboxes, attachments, controllers).
   --sources          keep NAME\src\ (the SMD, QC, picture and every animation SMD). Implied by --path-b.
   --install DIR      also copy into DIR\models\player\NAME\ (DIR is the game's ts folder, the one that holds models).
+  --sheet JSON       texture from pictures: paint the picture from the views of a sheet made by `h9bmpgen sheet` (repeatable)
+                     instead of baking it from the mesh's own picture. docs\CHARACTER_FROM_PICTURES.txt is the whole flow.
+  --front PIC        texture from pictures: a picture of the front (repeatable, like the next four).
+  --back PIC         ... of the back.
+  --left PIC         ... of his left side (his nose points to the left of the picture).
+  --right PIC        ... of his right side.
+  --angle DEG=PIC    ... of any other side: degrees around him, 0 front, 90 his left, 180 back, 270 his right.
+                     With any of these the made model goes to the H9 BMP Generator (tools\bmp_generator beside this tool, or the
+                     program H9BMPGEN names), which fits it to the pictures and paints it; then the look check against the
+                     pictures and the self-repair run on it (it prints "look against the pictures: ..." and "self-repair: ...").
+  --no-repair        no look check and self-repair after making (and, with pictures, none of the fit either).
   --no-save          make and check, write nothing.
   --quiet            only the results.
 
@@ -126,6 +137,9 @@ A Model Context Protocol server on stdin and stdout, for an AI client (Claude Co
 for example in .mcp.json:  {"mcpServers": {"h9pm": {"command": "h9pm", "args": ["mcp", "--work", "D:\\models"]}}}
 --work   where `save` writes (made when missing). The server writes nowhere else.
 --game   lets `save` install into the game (install=true). Without it the server never touches the game.
-Tools: guide, donor (the bones and animations; path / stance to change the donor), load, make, refit, render, sheet, check, save.
+Tools: guide, donor (the bones and animations; path / stance to change the donor), load, make, texture_from_pictures (after make: the
+picture painted from pictures of the character, a sheet or pictures by side, then checked against them and self-repaired; the
+answer is the look against the pictures), refit, render, sheet, check, save. docs\CHARACTER_FROM_PICTURES.txt shows how to register
+it with the H9 BMP Generator's server beside it.
 The pictures come back as images: view input, donor, aligned, skin, result, compare or all; any animation and frame; stretch=true for the
 stretch map; sheet is four views of one pose. There is no tool that runs code, and paths are only read, never written.

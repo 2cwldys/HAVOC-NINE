@@ -114,6 +114,11 @@ public:
 	void MechRocketFire(const s_weapon_info *wi); // the Mech rocket launcher (TSW_MECHROCKET): a pull launches a salvo, this is its first rocket
 	void MechRocketShot(const s_weapon_info *wi, bool bFollow); // one rocket of the salvo (bFollow: not the pull's first)
 	void MechRocketSalvoStep();                  // WeaponIdle's part of a salvo: the next rocket, once the stagger has run out
+	// The red laser MG42 (TSW_MG42): its mount is the hold stance (m_bHoldPosition), see ts_weapon_info.h MG42_IU3_*.
+	bool MG42CanMount();                         // lying down, or the gun rested on cover in front of the view
+	void MG42Mount(bool bMount, bool bForceAnim); // deploy (true) or fold (false) the bipod: anim, models, sound, timers
+	void MG42Frame();                            // every frame it is wielded: the server's verdict, and the fold when it is lost
+	bool MG42Mounted() const { return m_weaponType == TSW_MG42 && m_bHoldPosition; }
 	void KnifeFire();                            // @KnifeFire__6CTSGun @0x74044 — knife slash AND throw (item+0x24)
 	void CCombatAttack();                    // @CCombatAttack — kung-fu contextual punch/kick (reads IN_ATTACK/IN_ATTACK2)
 	void CCombatBlock();                     // @CCombatBlock — RELOAD melee block (all melee): "hooah" + stamina
@@ -169,6 +174,8 @@ public:
 	int m_lastType = TSW_MELEE; // previously-wielded type (for the `lastinv` toggle, player+0xa1c)
 	int m_fireMode = TSFM_SEMI; // ACTIVE fire-mode (= m_arsenalMode[m_active])
 	bool m_bHoldPosition = false; // ACTIVE weapon's hold-position stance (= m_pActiveItem+0x2c); see SecondaryAttack
+	float m_flMG42Yaw = 0;        // the view's yaw when the MG42 was mounted: the middle of its turn limit
+	float m_flMG42MountTime = -1; // when it was mounted (the client's own clock on the client)
 	// item+0x8 burstOrPhase — ONE per-item slot in the original serving three machines by context:
 	// burst rounds-left (WeaponIdle's burst continuation), the pump-reload phase (ShotgunReload
 	// 0 open / 1 insert / 2 close), and the grenade cook phase (GrenadeFire/GrenadeIdle). Cleared

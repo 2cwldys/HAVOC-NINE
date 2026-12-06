@@ -262,6 +262,29 @@ def draw_lines(arr: np.ndarray, cam: Camera, segs, color=(255, 83, 20), width: i
     return np.asarray(im)
 
 
+def draw_lines_seen(arr: np.ndarray, cam: Camera, segs, layers, color=(255, 230, 40), width: int = 2) -> np.ndarray:
+    """draw_lines for segments that lie on the drawn surface (sharp edges, seams): only those not hidden behind it, by the depth of
+    `layers` at the segment's middle."""
+    segs = np.asarray(segs, dtype=np.float64).reshape(-1, 2, 3)
+    if not len(segs) or not layers:
+        return arr
+    h, w = arr.shape[:2]
+    z_all = np.full((h, w), np.inf)
+    for ly in layers:
+        sx, sy, z = cam.project(ly.pos.reshape(-1, 3), w, h)
+        _, _, zb = rasterize(sx.reshape(-1, 3), sy.reshape(-1, 3), z.reshape(-1, 3), w, h, ly.cull)
+        z_all = np.minimum(z_all, zb)
+    mid = segs.mean(axis=1)
+    mx, my, mz = cam.project(mid, w, h)
+    xi, yi = np.clip(mx.astype(np.int64), 0, w - 1), np.clip(my.astype(np.int64), 0, h - 1)
+    near = np.full(len(mid), np.inf)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            near = np.minimum(near, z_all[np.clip(yi + dy, 0, h - 1), np.clip(xi + dx, 0, w - 1)])
+    seen = (mz > 0.1) & (mz <= near + np.maximum(0.6, 0.01 * mz))
+    return draw_lines(arr, cam, segs[seen], color, width)
+
+
 def draw_points(arr: np.ndarray, cam: Camera, pts, color=(92, 255, 168), r: int = 3, labels=None) -> np.ndarray:
     im = Image.fromarray(arr)
     d = ImageDraw.Draw(im)

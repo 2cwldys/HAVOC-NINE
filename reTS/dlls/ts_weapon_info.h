@@ -66,17 +66,39 @@ enum tsweapon_t
 	TSW_PPSH41 = 39,       // H9 addition, not in the original roster (0..37): the PPSh-41 submachine gun
 	TSW_LASERRIFLE = 40,   // H9 addition: the laser rifle, an energy weapon (plasma cells: no casings, no bullets)
 	TSW_MECHROCKET = 41,   // H9 addition: the Mech's shoulder-fired rocket launcher (a rocket entity, not bullets; not in the buy menus)
-	TSW_COUNT = 42
+	TSW_MG42 = 42,         // H9 addition: the red laser MG42, an energy machine gun, steady only mounted (bipod, red energy cells)
+	TSW_COUNT = 43
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
 // place of a bullet's. The shot's caliber (TS_CALIBER_PLASMA, 15) is what tells the client's fire core and its
 // bullet simulation, which see a caliber and not a weapon.
 #define TS_CALIBER_PLASMA 15
-inline bool TS_IsEnergyWeapon(int t) { return t == TSW_LASERRIFLE; }
+// The red laser MG42 fires the same plasma in red, from its own reserve: the red energy cell, caliber 16.
+#define TS_CALIBER_REDCELL 16
+inline bool TS_IsEnergyWeapon(int t) { return t == TSW_LASERRIFLE || t == TSW_MG42; }
+inline bool TS_IsEnergyCaliber(int c) { return c == TS_CALIBER_PLASMA || c == TS_CALIBER_REDCELL; }
+// The MG42's mount. It is the weapon's hold stance (CTSGun::m_bHoldPosition: right click deploys the bipod), taken only when
+// the player lies down (the slide after a dive, landed and still) or rests the gun on cover in front of the view. Mounted,
+// its spread and view kick are MG42_MOUNTED_SCALE of the M60's; a player who fires it unmounted gets MG42_UNMOUNTED_SPREAD
+// and MG42_UNMOUNTED_KICK times them (a bot fires it unmounted with the M60's own). The server's verdict rides the player's iuser3, sent to the owner
+// in his client data: MG42_IU3_CANMOUNT while he could mount it now, MG42_IU3_MOUNTED while it is mounted (pm_shared
+// holds him still then). The two bits are the only use of a living player's iuser3.
+#define MG42_IU3_CANMOUNT 8
+#define MG42_IU3_MOUNTED 16
+#define MG42_IU3_BITS (MG42_IU3_CANMOUNT | MG42_IU3_MOUNTED)
+#define MG42_TURN_LIMIT 45.0f   // degrees the view may turn each side of where the gun was mounted
+#define MG42_DEPLOY_TIME 0.67f  // seconds the bipod's deploy and undeploy sequences take (20 frames at 30 fps)
+#define MG42_MOUNTED_SCALE 0.1f   // spread and view kick while mounted
+#define MG42_UNMOUNTED_SPREAD 5.0f // spread of a player's unmounted shot, times the M60's
+#define MG42_UNMOUNTED_KICK 2.5f   // view kick of a player's unmounted shot, times the M60's
+// The reload event (events/reload.sc, EV_TSReload) carries the bipod too: its phase (fparam1) says unfold or fold, for the
+// sound to everyone but the shooter and the view model to an in-eye spectator.
+#define MG42_EVENT_UNFOLD 20
+#define MG42_EVENT_FOLD 21
 // The Mech rocket launcher fires a rocket entity, not bullets: the client draws no brass, bullet trace or impact for it,
 // and a large muzzle flash; the launch sound and the blast are the server's. Its reserve is the Barrett's caliber
-// (8, 50BMG): all sixteen calibers of the ammo table are taken, and this one is the Mech's alone, for the M60E3's belt is
+// (8, 50BMG): every caliber of the ammo table is taken, and this one is the Mech's alone, for the M60E3's belt is
 // caliber 13 and a reserve the two shared would hand the launcher the whole belt.
 #define TS_CALIBER_MECHROCKET 8
 inline bool TS_IsRocketWeapon(int t) { return t == TSW_MECHROCKET; }
@@ -109,6 +131,7 @@ struct s_weapon_info
 	const char *pszName;        // display name        "Beretta 92F"
 	const char *pszViewModel;   // models/v_*.mdl
 	const char *pszPlayerModel;    // models/p_*.mdl
+	const char *pszPlayerModelMounted; // the p_ model while the weapon is mounted (the MG42's bipod down), nullptr for every other
 	const char *pszPlayerModelSil; // +0x1b2 — the silenced p_ variant (Deploy picks it iff attach&1)
 	const char *pszWorldModel;  // models/w_*.mdl
 	const char *pszAnimExt;     // DefaultDeploy anim ext: onehanded/twohanded/akimbo
@@ -266,9 +289,9 @@ struct s_weapon_info
 
 // Per-caliber ammo: the 16 calibers, the mag/magazine size, and the max reserve (rounds),
 // from compile_ammo_info (@0x6f51c). Indices match the weapon iCaliber + the FGD ts_groundammo
-// magsN keyvalues (magN -> caliber N). Caliber 14 (7.62 x 25mm, the PPSh-41's) and 15 (plasma cells, the
-// laser rifle's) are H9's.
-#define TS_NUM_CALIBERS 16
+// magsN keyvalues (magN -> caliber N). Caliber 14 (7.62 x 25mm, the PPSh-41's), 15 (plasma cells, the
+// laser rifle's) and 16 (red energy cells, the MG42's) are H9's.
+#define TS_NUM_CALIBERS 17
 // s_ammo_info — the per-caliber ammo table (original 0x38-byte struct; offsets are
 // provenance). Built by compile_ammo_info (chained from compile_weapons_info).
 struct s_ammo_info
@@ -285,7 +308,7 @@ struct s_ammo_info
 	int   iSpeedUnit;    // +0x24 — slow-mo bullet flight speed unit (x40)
 	char  szName[16];    // +0x28 — caliber display name
 };
-extern s_ammo_info global_ammo_info[16];
+extern s_ammo_info global_ammo_info[TS_NUM_CALIBERS];
 void compile_ammo_info(void);            // @0x6f51c
 s_ammo_info *get_ammo_info(int cal);     // @0x6f1c4 — out-of-range/0 -> the zero entry
 void Set_ammo_count(int mode);           // @0x6f2cc — the ammocount-mode max-carry column (SHARED)
