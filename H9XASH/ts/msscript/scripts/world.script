@@ -1,0 +1,4 @@
+//HAVOC 9 (msscript): the map's script ("world"), with the map's own script if one exists in
+//msscript/scripts/<map>.script. Classic's sv_world (weather, votes, map lists, its version check) is not for TS.
+//Ours, a new name; meant to be grown.
+#include [casual] $currentmapscript

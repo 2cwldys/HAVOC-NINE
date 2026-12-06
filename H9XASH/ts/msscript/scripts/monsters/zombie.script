@@ -1,0 +1,240 @@
+
+// HAVOC 9 adventure: the MUTANT, a miner of the Mars outpost that the deep shafts changed: slow, tough, hits hard in
+// melee. Classic's zombie script (fast-combat edit, E first pass) with a new model: msscript/models/monsters/mutant.mdl,
+// a re-skin of the medium zombie's model (same bones and animations; heavier body, painted again). The script id stays
+// monsters/zombie. Classic's numbers are in the comments: "was X".
+{
+	const ZOMBIE_NAME "a|Mutant"
+
+	setvar ANIM_WALK walk
+	setvar ANIM_RUN walk
+	const ANIM_SWIPE attack1
+	const ANIM_DISEASE attack2
+	setvard ANIM_ATTACK ANIM_SWIPE
+	setvard ANIM_DEATH diesimple
+	setvar ANIM_IDLE idle1
+	setvard ANIM_DEATH1 diesimple
+	setvard ANIM_DEATH2 diebackward
+	setvard ANIM_DEATH3 dieheadshot
+	setvard ANIM_DEATH4 dieheadshot2
+	setvard ANIM_DEATH5 dieforward
+	setvard ANIM_DEATH diesimple
+
+	setvard ANIM_FLINCH llflinch
+	// HAVOC 9 fast combat (E, first pass); Classic's values are in "was". The player is 100 HP here.
+	setvard CAN_FLINCH 1
+	setvard FLINCH_CHANCE 12			// was 30: the mutant shrugs most rounds off
+	setvard FLINCH_DELAY 3.0			// was 5.0
+	setvard FLINCH_DAMAGE_THRESHOLD 30		// was 10% of max HP (40): only a heavy round or a burst of them staggers it
+	setvard HEAR_RANGE_MAX 2500			// was 1024
+	setvard NPC_SIGHT_RANGE 2000		// sees players this far: Classic's Look stops at 1024 (msmonsterserver.cpp MSSightRange)
+	setvard HEAR_RANGE_PLAYER 2000			// was 800
+	
+	const SOUND_IDLE1 monsters/zombie1/zo_idle1.wav
+	const SOUND_IDLE2 monsters/zombie1/zo_idle2.wav
+	const SOUND_IDLE3 monsters/zombie1/zo_idle3.wav
+	const SOUND_IDLE4 monsters/zombie1/zo_idle4.wav
+	const SOUND_PAIN1 monsters/zombie1/zo_pain1.wav
+	const SOUND_PAIN2 monsters/zombie1/zo_pain2.wav
+	const SOUND_PAIN3 monsters/zombie1/zo_pain3.wav
+	const SOUND_STRUCK1 weapons/cbar_hitbod1.wav
+	const SOUND_STRUCK2 weapons/cbar_hitbod2.wav
+	const SOUND_STRUCK3 weapons/cbar_hitbod3.wav
+	const SOUND_WARCRY1 monsters/zombie1/zo_alert10.wav
+	const SOUND_WARCRY2 monsters/zombie1/zo_alert20.wav
+	const SOUND_WARCRY3 monsters/zombie1/zo_alert30.wav
+	const SOUND_RAGE1 monsters/zombie1/zo_attack1.wav
+	const SOUND_RAGE2 monsters/zombie1/zo_attack2.wav
+	const SOUND_DEATH monsters/zombie1/hitground.wav
+	const SOUND_MISS1 zombie/claw_miss1.wav
+	const SOUND_MISS2 zombie/claw_miss2.wav
+	const SOUND_HIT1 zombie/claw_strike1.wav
+	const SOUND_HIT2 zombie/claw_strike2.wav
+	precache SOUND_DEATH 
+
+	const ATTACK_DAMAGE $randf(14,22)			// was 13-25 (first pass 9-16): it is slower now (a blow every ~2.2 s), so each one hurts: about 8 damage/s
+	setvard ATTACK_RANGE 100
+	setvard ATTACK_HITRANGE 130
+	const ATTACK_HITCHANCE 70
+	setvard ATTACK_MOVERANGE 50
+
+	// The plague: Classic's 3-6 a second for 20-25 seconds was 90-150 damage, a death sentence at 100 HP
+	const DISEASE_FREQ 12.0				// was 10.0
+	const DISEASE_DMG $randf(1.5,2.5)		// was 3-6
+	const DISEASE_DUR $rand(6,9)			// was 20-25
+
+	setvard NPC_GIVE_EXP 140				// was 60 (first pass 100): up with the health
+
+	const MONSTER_MODEL msscript/monsters/mutant.mdl
+	precache MONSTER_MODEL 
+}
+
+#include monsters/base_monster_new
+#include monsters/base_turn_undead
+
+{ npc_spawn
+
+	name ZOMBIE_NAME
+	setmodel MONSTER_MODEL
+	local MAX_HP $rand(650,800)			// was 100-400 (first pass 350-500): about 28 rifle rounds, a long fight for one
+	hp MAX_HP
+	width 34						// was 25: the body is heavier
+	height 88
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	race undead
+	hearingsensitivity 12				// was 7
+	fov 300						// was the default cone
+
+	if ( !ME_NO_WANDER ) roam 1
+	if ( ME_NO_WANDER ) roam 0
+
+	gold $rand(15,40)				// was 5-15
+
+	// takedmg: in npc_post_spawn, after base_npc's undead default (poison 0) has been set
+
+	callevent 1.0 idle_sounds
+
+	
+	local PICK_DEATH $rand(1,5)
+	if ( PICK_DEATH == 1 ) setvard ANIM_DEATH ANIM_DEATH1
+	if ( PICK_DEATH == 2 ) setvard ANIM_DEATH ANIM_DEATH2
+	if ( PICK_DEATH == 3 ) setvard ANIM_DEATH ANIM_DEATH3
+	if ( PICK_DEATH == 4 ) setvard ANIM_DEATH ANIM_DEATH4
+	if ( PICK_DEATH == 5 ) setvard ANIM_DEATH ANIM_DEATH5
+
+	catchspeech debug_props debug
+}
+
+{ debug_props
+
+	saytext My Atkrange ATTACK_RANGE vs. MIN_ATTACK_RANGE against game.monster.height
+}
+
+{ npc_selectattack
+
+
+	
+	if !DISEASE_DELAY
+	setvard DISEASE_DELAY 1
+	callevent DISEASE_FREQ reset_disease_delay
+	setvard ANIM_ATTACK ANIM_DISEASE
+}
+
+{ reset_disease_delay
+	setvard DISEASE_DELAY 0
+}
+
+{ npcatk_targetvalidate
+
+	if !DID_WARCRY
+	setvard DID_WARCRY 1
+	setvard DISEASE_DELAY 1
+	callevent DISEASE_FREQ reset_disease_delay
+	playrandomsound 2 10 SOUND_WARCRY1 SOUND_WARCRY2 SOUND_WARCRY3
+}
+
+{ attack_1
+	
+	setvard I_ATTACKING 1
+	callevent npcatk_dodamage NPCATK_TARGET ATTACK_HITRANGE ATTACK_DAMAGE ATTACK_HITCHANCE blunt
+}
+
+{ attack_2
+	
+	setvard I_ATTACKING 1
+	callevent npcatk_dodamage NPCATK_TARGET ATTACK_HITRANGE ATTACK_DAMAGE ATTACK_HITCHANCE blunt
+	setvard I_DISEASE 1
+	setvard ANIM_ATTACK ANIM_SWIPE
+}
+
+{ game_dodamage 
+
+	if I_ATTACKING
+	setvard I_ATTACKING 0
+	if ( PARAM1 ) playrandomsound 0 10 SOUND_HIT1 SOUND_HIT2
+	if ( !PARAM1 ) playrandomsound 0 10 SOUND_MISS1 SOUND_MISS2
+
+	if I_DISEASE
+	setvard I_DISEASE 0
+	if PARAM1
+	applyeffect PARAM2 effects/effect_disease DISEASE_DUR $get(ent_me,id) DISEASE_DMG 1
+}
+
+{ idle_sounds
+
+	if ( NPCATK_TARGET equals unset ) playrandomsound 2 10 SOUND_IDLE1 SOUND_IDLE2 SOUND_IDLE3 SOUND_IDLE4
+
+	if ( NPCATK_TARGET isnot unset ) playrandomsound 2 5 SOUND_RAGE1 SOUND_RAGE2
+
+	local NEXT_SOUND $randf(4,15)
+
+	callevent NEXT_SOUND idle_sounds
+}
+
+{ walk_step1
+	playsound 0 10 common/npc_step1.wav
+}
+{ walk_step2
+	playsound 0 10 common/npc_step3.wav
+}
+{ walk_step3
+	playsound 0 10 common/npc_step2.wav
+}
+{ walk_step4
+	playsound 0 10 common/npc_step4.wav
+}
+{ walk_step5
+	playsound 0 10 common/npc_step1.wav
+}
+{ walk_step6
+	playsound 0 10 common/npc_step3.wav
+}
+
+{ cycle_up
+	if ( ME_NO_WANDER ) roam 1
+}
+
+{ cycle_down
+	setvard DID_WARCRY 0
+}
+
+{ game_struck
+	playrandomsound 2 10 SOUND_STRUCK1 SOUND_STRUCK2 SOUND_STRUCK3
+	if ( !PAIN_DELAY ) callevent 0.1 pain_sound
+}
+
+{ pain_sound
+
+	setvard PAIN_DELAY 1
+	local $randf(5,10) NEXT_PAIN
+	playrandomsound 2 10 SOUND_PAIN1 SOUND_PAIN2 SOUND_PAIN3
+	callevent NEXT_PAIN pain_delay_reset
+}
+
+{ pain_delay_reset
+	setvard PAIN_DELAY 0
+}
+
+
+{ npc_flinch
+	playrandomsound 2 10 SOUND_PAIN1 SOUND_PAIN2 SOUND_PAIN3
+}
+
+// One second after the spawn: speed. The walk animation moves it 45 units/s (it runs with the same one);
+// distance per second is groundspeed x framerate x movespeed: 1.5 x 1.1 = 1.65, about 74 units/s (first pass 105).
+// Slow on purpose (the heavy one, it can be kited and outflanked), but not a stroll. The swipe (3.6 s) runs in 2.4 s.
+{ npc_post_spawn
+	setanim.framerate 1.5
+	movespeed 1.1
+
+	// Mutated flesh: Thermal burns it badly, poison only half takes, bullets sink into thick tissue. Set here, a second
+	// after the spawn, because base_npc makes every undead immune to poison (its race stays undead for its allies)
+	takedmg fire 1.5
+	takedmg lightning 1.0
+	takedmg pierce 0.8
+	takedmg poison 0.5
+	takedmg cold 1.0
+	takedmg blunt 1.0
+	takedmg slash 1.25
+}

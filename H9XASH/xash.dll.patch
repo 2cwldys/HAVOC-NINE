@@ -5982,6 +5982,106 @@ Lines of the previous diff that this build replaced, kept here:
 +	return map;
 Diff sha256 113e9bc70b564acf564c38765439ef7e11ba32f94cda33e9b48fd39f658f6855, the diff below.
 
+Generated dom 06/12/2026 17:25:12.02, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/port.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_frame.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_steam.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/net_buffer.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/posix/lib_posix.c
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+ M engine/studio.h
+ M engine/wscript
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/msr_webauth.h
+?? engine/platform/emscripten/
+ M include/build.h
+ M include/buildenums.h
+ M include/library_suffix.h
+ M src/library_suffix.c
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+Lines of the previous diff that this build replaced, kept here:
++	// Unconditional now (no more `if( Avi->active )` guard): every FFmpeg free below is
++	// documented NULL-safe, so this is safe to call on a partially-populated Avi too --
++	// needed so AVI_OpenVideo can route every failure path through here to avoid leaking
++	// whatever was already allocated before the step that failed.
++	pswr_free( &Avi->swr_ctx );
++	pavcodec_free_context( &Avi->audio_ctx );
++	pav_frame_free( &Avi->aframe );
++	pav_free( Avi->dst );
++	psws_freeContext( Avi->sws_ctx );
++	pavcodec_free_context( &Avi->video_ctx );
++	pav_frame_free( &Avi->vframe );
++	pav_frame_free( &Avi->vframe_copy );
++	pav_packet_free( &Avi->pkt );
++	pavformat_close_input( &Avi->fmt_ctx );
+Diff sha256 2802c72df10759344d05c19819828f396e7a1f9e7a4587506e0d0fbdda224e32, the diff below.
+
 diff --git a/common/port.h b/common/port.h
 index 61c764d9..da646545 100644
 --- a/common/port.h
@@ -6015,7 +6115,7 @@ index 9b982640..bed4c69e 100644
  // platform-specific alignment for types, to not break ABI
  #if XASH_PSP
 diff --git a/engine/client/avi/avi_ffmpeg.c b/engine/client/avi/avi_ffmpeg.c
-index 70f4b2f5..e326a0fb 100644
+index 70f4b2f5..46eddf83 100644
 --- a/engine/client/avi/avi_ffmpeg.c
 +++ b/engine/client/avi/avi_ffmpeg.c
 @@ -18,6 +18,7 @@ GNU General Public License for more details.
@@ -6215,49 +6315,76 @@ index 70f4b2f5..e326a0fb 100644
  			return;
  		}
  	}
-@@ -573,25 +633,26 @@ void AVI_OpenVideo( movie_state_t *Avi, const char *filename, qboolean load_audi
+@@ -571,31 +631,54 @@ void AVI_OpenVideo( movie_state_t *Avi, const char *filename, qboolean load_audi
+ 	Avi->active = true;
+ }
  
++#if XASH_FFMPEG_DLOPEN
++// With dlopen every FFmpeg function below is a pointer that is NULL until its library
++// loads, and NULL again once AVI_Shutdown unloads it (Sys_FreeLibrary clears the exports).
++#define AVI_FREE_IF_LOADED( fn, arg ) do { if( fn ) fn( arg ); } while( 0 )
++#else
++#define AVI_FREE_IF_LOADED( fn, arg ) fn( arg )
++#endif
++
  void AVI_CloseVideo( movie_state_t *Avi )
  {
 -	if( Avi->active )
--	{
++	// No FFmpeg: a dedicated server never loads it, a client without its DLLs fails to,
++	// and after AVI_Shutdown it is unloaded again (SCR_FreeCinematic closes the slots and
++	// then shuts down; UI_PrecacheMenuBgVideo closes CIN_MENUBG on any failure). Nothing
++	// can have been allocated then, and cached_audio would point into the freed pool, so
++	// only clear the state. Calling the frees here jumped to address 0 on quit.
++	if( !avi_initialized )
+ 	{
 -		if( Avi->cached_audio )
 -			Mem_Free( Avi->cached_audio );
-+	// Unconditional now (no more `if( Avi->active )` guard): every FFmpeg free below is
-+	// documented NULL-safe, so this is safe to call on a partially-populated Avi too --
-+	// needed so AVI_OpenVideo can route every failure path through here to avoid leaking
-+	// whatever was already allocated before the step that failed.
-+	if( Avi->cached_audio )
-+		Mem_Free( Avi->cached_audio );
++		memset( Avi, 0, sizeof( *Avi ));
++		return;
++	}
  
 -		pswr_free( &Avi->swr_ctx );
 -		pavcodec_free_context( &Avi->audio_ctx );
 -		pav_frame_free( &Avi->aframe );
-+	pswr_free( &Avi->swr_ctx );
-+	pavcodec_free_context( &Avi->audio_ctx );
-+	pav_frame_free( &Avi->aframe );
++	// Unconditional otherwise (no more `if( Avi->active )` guard): the FFmpeg frees below
++	// are NULL-safe on their arguments, so this is safe to call on a partially-populated Avi
++	// too -- needed so AVI_OpenVideo can route every failure path through here to avoid
++	// leaking whatever was already allocated before the step that failed. Each free is
++	// also skipped when its own function pointer is NULL (a partially loaded FFmpeg).
++	if( Avi->cached_audio )
++		Mem_Free( Avi->cached_audio );
  
 -		pav_free( Avi->dst );
 -		psws_freeContext( Avi->sws_ctx );
 -		pavcodec_free_context( &Avi->video_ctx );
 -		pav_frame_free( &Avi->vframe );
 -		pav_frame_free( &Avi->vframe_copy );
-+	pav_free( Avi->dst );
-+	psws_freeContext( Avi->sws_ctx );
-+	pavcodec_free_context( &Avi->video_ctx );
-+	pav_frame_free( &Avi->vframe );
-+	pav_frame_free( &Avi->vframe_copy );
++	AVI_FREE_IF_LOADED( pswr_free, &Avi->swr_ctx );
++	AVI_FREE_IF_LOADED( pavcodec_free_context, &Avi->audio_ctx );
++	AVI_FREE_IF_LOADED( pav_frame_free, &Avi->aframe );
  
 -		pav_packet_free( &Avi->pkt );
-+	pav_packet_free( &Avi->pkt );
++	AVI_FREE_IF_LOADED( pav_free, Avi->dst );
++	AVI_FREE_IF_LOADED( psws_freeContext, Avi->sws_ctx );
++	AVI_FREE_IF_LOADED( pavcodec_free_context, &Avi->video_ctx );
++	AVI_FREE_IF_LOADED( pav_frame_free, &Avi->vframe );
++	AVI_FREE_IF_LOADED( pav_frame_free, &Avi->vframe_copy );
  
 -		pavformat_close_input( &Avi->fmt_ctx );
 -	}
-+	pavformat_close_input( &Avi->fmt_ctx );
++	AVI_FREE_IF_LOADED( pav_packet_free, &Avi->pkt );
++
++	AVI_FREE_IF_LOADED( pavformat_close_input, &Avi->fmt_ctx );
  
  	memset( Avi, 0, sizeof( *Avi ));
  }
-@@ -621,6 +682,7 @@ static const dllfunc_t libavformat_funcs[] =
+ 
++#undef AVI_FREE_IF_LOADED
++
+ #if XASH_FFMPEG_DLOPEN
+ #define F( x ) #x, (void **)&p##x
+ static const dllfunc_t libavutil_funcs[] =
+@@ -621,6 +704,7 @@ static const dllfunc_t libavformat_funcs[] =
  	{ F( avformat_close_input ) },
  	{ F( avformat_find_stream_info ) },
  	{ F( avformat_open_input ) },
@@ -6265,7 +6392,7 @@ index 70f4b2f5..e326a0fb 100644
  };
  
  static const dllfunc_t libavcodec_funcs[] =
-@@ -817,6 +879,237 @@ static qboolean AVI_ValidateFFmpegVersion( void )
+@@ -817,6 +901,237 @@ static qboolean AVI_ValidateFFmpegVersion( void )
  	}
  
  	return true;
@@ -6503,7 +6630,7 @@ index 70f4b2f5..e326a0fb 100644
  }
  #else
  struct movie_state_s
-@@ -880,7 +1173,7 @@ static void AVI_UnloadFFmpeg( void )
+@@ -880,7 +1195,7 @@ static void AVI_UnloadFFmpeg( void )
  }
  #endif // XASH_AVI == AVI_NULL
  
@@ -6513,10 +6640,18 @@ index 70f4b2f5..e326a0fb 100644
  {
  	return &avi[num];
 diff --git a/engine/client/avi/avi_ffmpeg.h b/engine/client/avi/avi_ffmpeg.h
-index c62effb5..f5aca6f1 100644
+index c62effb5..476d9fdf 100644
 --- a/engine/client/avi/avi_ffmpeg.h
 +++ b/engine/client/avi/avi_ffmpeg.h
-@@ -143,6 +143,7 @@ int               (*pav_seek_frame)( AVFormatContext *s, int stream_index, int64
+@@ -60,6 +60,7 @@ F( av_seek_frame );
+ F( avformat_close_input );
+ F( avformat_find_stream_info );
+ F( avformat_open_input );
++F( av_find_input_format );
+ 
+ // libavcodec
+ F( avcodec_version );
+@@ -143,6 +144,7 @@ int               (*pav_seek_frame)( AVFormatContext *s, int stream_index, int64
  void              (*pavformat_close_input)(AVFormatContext **s);
  int               (*pavformat_find_stream_info)(AVFormatContext *ic, AVDictionary **options);
  int               (*pavformat_open_input)(AVFormatContext **ps, const char *url, const AVInputFormat *fmt, AVDictionary **options);
@@ -6524,7 +6659,7 @@ index c62effb5..f5aca6f1 100644
  
  // libavcodec
  unsigned          (*pavcodec_version)( void );
-@@ -201,6 +202,7 @@ int               (*psws_scale)( struct SwsContext *c, const uint8_t *const srcS
+@@ -201,6 +203,7 @@ int               (*psws_scale)( struct SwsContext *c, const uint8_t *const srcS
  #define pavformat_close_input avformat_close_input
  #define pavformat_find_stream_info avformat_find_stream_info
  #define pavformat_open_input avformat_open_input

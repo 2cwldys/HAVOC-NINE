@@ -36,6 +36,7 @@
 		1 : "Yes, clear previous levels"
 	]
 	mapteams(string) : "Map Team List"
+	ms_music(string) : "Strike exploring music (msscript)" : : "Adventure maps: an mp3 in sound/music, looped for every player in the strike outside its fights (an arena, a boss or a hold with a music key of its own); it stops when the strike is complete"
 	defaultteam(choices) : "Default Team" : 0 = 
 	[
 		0 : "Fewest Players"
@@ -1783,6 +1784,186 @@
 @PointClass base(PlayerClass, Sequence, Target) studio("models/player.mdl") = info_player_start : "Player 1 start" []
 
 @PointClass base(Targetname) size(-4 -4 -4, 4 4 4) color(200 100 50) = info_target : "Beam Target" []
+@PointClass size(-8 -8 -8, 8 8 8) color(120 200 255) base(PlayerClass) = info_ms_charselect : "Adventure character select view (msscript): where a player who has not chosen a character is held, looking along the angles" []
+@PointClass size(-8 -8 -8, 8 8 8) color(120 255 160) base(PlayerClass, Targetname) = info_ms_checkpoint : "Adventure checkpoint (msscript): a player who reaches it respawns here after a death, facing the angles" 
+[
+	radius(integer) : "Radius" : 96 : "How near a player has to come for the checkpoint to count as reached"
+	when(choices) : "Counts" : "always" : "Fired: it counts only after it is fired (an arena's target, a trigger); a strike reset makes it wait again" =
+	[
+		"always" : "Always"
+		"fired" : "Once fired"
+	]
+]
+@SolidClass base(Targetname, Target) = func_ms_arena : "Adventure strike arena (msscript), a volume: when a living player enters it, its doors close and its waves (info_ms_wave) come; when the last wave is cleared its doors and exits open and its target fires"
+[
+	doors(string) : "Doors" : : "Target names of func_door (with its Toggle flag) or func_wall_toggle entities, closed while the fight runs (spaces between names)"
+	exits(string) : "Exits" : : "The same, closed until the arena is cleared"
+	wavegap(integer) : "Seconds between waves" : 4
+	message(string) : "Message when it locks" : : "Default: The doors lock"
+	when(choices) : "Starts" : "enter" : "Enter: when a living player comes in, or when fired. Fired: only when fired (a button can start the lockdown)" =
+	[
+		"enter" : "A living player comes in"
+		"fired" : "Only when fired"
+	]
+	music(string) : "Music" : : "Its fight's track, from the lock until it is cleared (then quiet for 4 s, then the exploring track) or it resets: an mp3 in sound/music (rachels_song.mp3), looped for every player in the strike; empty: the exploring track plays on"
+]
+@PointClass size(-16 -16 -16, 16 16 16) color(255 120 60) base(Targetname, Target) = info_ms_arena : "Adventure strike arena (msscript), a point and a radius: as func_ms_arena"
+[
+	radius(integer) : "Radius" : 384 : "How far it reaches, flat"
+	height(integer) : "Height" : 192 : "How far above or below it still counts"
+	doors(string) : "Doors" : : "Target names of func_door (with its Toggle flag) or func_wall_toggle entities, closed while the fight runs (spaces between names)"
+	exits(string) : "Exits" : : "The same, closed until the arena is cleared"
+	wavegap(integer) : "Seconds between waves" : 4
+	message(string) : "Message when it locks" : : "Default: The doors lock"
+	when(choices) : "Starts" : "enter" : "Enter: when a living player comes in, or when fired. Fired: only when fired (a button can start the lockdown)" =
+	[
+		"enter" : "A living player comes in"
+		"fired" : "Only when fired"
+	]
+	music(string) : "Music" : : "Its fight's track, from the lock until it is cleared (then quiet for 4 s, then the exploring track) or it resets: an mp3 in sound/music (rachels_song.mp3), looped for every player in the strike; empty: the exploring track plays on"
+]
+@PointClass size(-16 -16 0, 16 16 72) color(255 80 80) base(Angles) = info_ms_wave : "Adventure strike wave spot (msscript): monsters of one wave of an arena appear here"
+[
+	arena(target_destination) : "Arena" : : "The arena's name (required)"
+	wave(integer) : "Wave" : 1 : "Which wave, 1 first; the arena has as many waves as its highest number"
+	monster(string) : "Monster script" : "monsters/skeleton" : "Required"
+	count(integer) : "How many" : 1
+	delay(string) : "Delay" : "0" : "Seconds after the wave starts"
+	spread(integer) : "Spread" : 48 : "How far apart they stand around the spot"
+]
+@PointClass size(-32 -32 0, 32 32 96) color(255 40 40) base(Targetname, Target, Angles) = info_ms_boss : "Adventure strike boss (msscript): when a living player enters its radius the boss appears here, its health bar on the HUD; its target fires when it dies"
+[
+	monster(string) : "Monster script" : "monsters/boss_mech" : "Required"
+	name(string) : "Name on the bar" : : "Default: the script's name"
+	radius(integer) : "Radius" : 640 : "How far its arena reaches, flat"
+	height(integer) : "Height" : 256
+	doors(string) : "Doors" : : "Closed while the boss is alive (as an arena's)"
+	exits(string) : "Exits" : : "Closed until the boss dies"
+	health(integer) : "Health" : 0 : "Over its script's; 0 keeps the script's"
+	music(string) : "Music" : : "The boss's track, from its coming until it dies or resets; a final boss's death stops the music: an mp3 in sound/music (rachels_song.mp3), looped for every player in the strike; empty: the exploring track plays on"
+	when(choices) : "Starts" : "enter" : "Enter: when a living player comes in, or when fired. Fired: only when fired (a button can start the lockdown)" =
+	[
+		"enter" : "A living player comes in"
+		"fired" : "Only when fired"
+	]
+	final(choices) : "Final boss" : 1 : "Its death completes the strike" =
+	[
+		1 : "Yes"
+		0 : "No, a mini-boss"
+	]
+]
+@PointClass size(-16 -16 0, 16 16 32) color(255 215 0) base(Angles) = info_ms_strike_chest : "Adventure strike end chest (msscript): appears here when its boss dies; one roll in it for each player in the strike"
+[
+	boss(target_destination) : "Boss" : : "The info_ms_boss's name; empty for any boss"
+]
+@PointClass size(-16 -16 0, 16 16 72) color(255 140 40) base(Targetname, Target, Angles) = info_ms_spawn : "Adventure encounter spawn (msscript): monsters that come when it starts, as a monstermaker; its target fires when all of them are dead"
+[
+	when(choices) : "Starts" : "fired" : "What starts it besides a fire by its name (a trigger, a button or a door that targets it, or a strike entity's target)" =
+	[
+		"enter" : "A living player within radius and height"
+		"fired" : "Only when fired"
+		"start" : "The first player in the strike"
+		"seen" : "A player looking at it with a clear line, within radius"
+	]
+	radius(integer) : "Radius" : 256 : "The reach of enter (seen: 1536)"
+	height(integer) : "Height" : 128
+	monster(string) : "Monster script" : "monsters/skeleton" : "Required"
+	count(integer) : "First burst" : 1 : "How many come at once at first"
+	maxlive(integer) : "Alive at most" : : "At most this many alive at once; it refills (default: the first burst)"
+	interval(string) : "Refill seconds" : "2" : "Seconds between refills"
+	total(integer) : "Total" : : "How many in all before it stops (default: the first burst)"
+	delay(string) : "Delay" : "0" : "Seconds from its start to the first burst"
+	spread(integer) : "Spread" : 48 : "How far round the spot they come"
+	until(target_destination) : "Until" : : "Stops early when the msscript entity of this name is done (a hold, an objective), or when this name is fired"
+	hidden(choices) : "Out of sight" : 1 : "A monster comes only at a spot no living player can see" =
+	[
+		1 : "Yes"
+		0 : "No, anywhere"
+	]
+]
+@PointClass size(-16 -16 0, 16 16 72) color(255 100 100) base(Targetname, Target, Angles) = info_ms_monster : "Adventure placed monster (msscript): the strike owns it, a strike reset brings it back; its target fires when it dies. Do not give it msscript_monster"
+[
+	monster(string) : "Monster script" : "monsters/skeleton" : "Required"
+	wake(choices) : "Wake" : "sight" : "Sight: it comes when a player is within 1500 units and its own AI does the rest. Fired: it comes only when fired (or by Starts)" =
+	[
+		"sight" : "Sight"
+		"fired" : "Fired"
+	]
+	when(choices) : "Starts" : "fired" : "What starts it besides a fire by its name (a trigger, a button or a door that targets it, or a strike entity's target)" =
+	[
+		"enter" : "A living player within radius and height"
+		"fired" : "Only when fired"
+		"start" : "The first player in the strike"
+		"seen" : "A player looking at it with a clear line, within radius"
+	]
+	radius(integer) : "Radius" : 256 : "The reach of enter (seen: 1536), with wake fired"
+	height(integer) : "Height" : 128
+]
+@PointClass size(-8 -8 -8, 8 8 8) color(255 255 120) base(Targetname, Target) = info_ms_objective : "Adventure objective (msscript): a line for every player and a counter of fires (an AND gate); its target fires when it completes"
+[
+	when(choices) : "Starts" : "start" : "What starts it besides a fire by its name (a trigger, a button or a door that targets it, or a strike entity's target)" =
+	[
+		"enter" : "A living player within radius and height"
+		"fired" : "Only when fired"
+		"start" : "The first player in the strike"
+		"seen" : "A player looking at it with a clear line, within radius"
+	]
+	radius(integer) : "Radius" : 256 : "The reach of enter (seen: 1536)"
+	height(integer) : "Height" : 128
+	message(string) : "Line when it starts"
+	need(integer) : "Fires needed" : 1 : "How many fires complete it; 2 is the two-switch door. Give the buttons wait -1"
+	done(string) : "Line when it completes" : : "Default: Objective complete"
+	step(integer) : "Step" : 0 : "Its number, for a later HUD list"
+]
+@PointClass size(-16 -16 -16, 16 16 16) color(255 200 60) base(Targetname, Target) = info_ms_hold : "Adventure timed defence (msscript), a point and a radius: hold the position for the seconds; it fails when nobody living stays inside; its target fires when it is held"
+[
+	when(choices) : "Starts" : "fired" : "What starts it besides a fire by its name (a trigger, a button or a door that targets it, or a strike entity's target)" =
+	[
+		"enter" : "A living player within radius and height"
+		"fired" : "Only when fired"
+		"start" : "The first player in the strike"
+		"seen" : "A player looking at it with a clear line, within radius"
+	]
+	radius(integer) : "Radius" : 384 : "How far the position reaches, flat"
+	height(integer) : "Height" : 192
+	seconds(integer) : "Seconds" : 60
+	doors(string) : "Doors" : : "Closed while it runs (spaces between names)"
+	message(string) : "Line when it starts" : : "Default: Hold this position for N seconds"
+	music(string) : "Music" : : "Its track while it runs (then quiet for 4 s when it is held, then the exploring track): an mp3 in sound/music (rachels_song.mp3), looped for every player in the strike; empty: the exploring track plays on"
+]
+@SolidClass base(Targetname, Target) = func_ms_hold : "Adventure timed defence (msscript), a volume: as info_ms_hold"
+[
+	when(choices) : "Starts" : "fired" : "What starts it besides a fire by its name (a trigger, a button or a door that targets it, or a strike entity's target)" =
+	[
+		"enter" : "A living player within radius and height"
+		"fired" : "Only when fired"
+		"start" : "The first player in the strike"
+		"seen" : "A player looking at it with a clear line, within radius"
+	]
+	seconds(integer) : "Seconds" : 60
+	doors(string) : "Doors" : : "Closed while it runs (spaces between names)"
+	message(string) : "Line when it starts" : : "Default: Hold this position for N seconds"
+	music(string) : "Music" : : "Its track while it runs (then quiet for 4 s when it is held, then the exploring track): an mp3 in sound/music (rachels_song.mp3), looped for every player in the strike; empty: the exploring track plays on"
+]
+@PointClass size(-16 -16 0, 16 16 32) color(80 220 120) base(Targetname, Target, Angles) = info_ms_cache : "Adventure supply cache (msscript): opened with USE, it gives health and ammo; its target fires when it is first opened"
+[
+	when(choices) : "Starts" : "start" : "What starts it besides a fire by its name (a trigger, a button or a door that targets it, or a strike entity's target)" =
+	[
+		"enter" : "A living player within radius and height"
+		"fired" : "Only when fired"
+		"start" : "The first player in the strike"
+		"seen" : "A player looking at it with a clear line, within radius"
+	]
+	radius(integer) : "Radius" : 256 : "The reach of enter (seen: 1536)"
+	height(integer) : "Height" : 128
+	health(string) : "Health" : "1" : "An item script (health_lpotion...), or how many Field Medkits; 0 none"
+	ammo(choices) : "Ammo" : 1 : "Each gun of the classes the ammo economy gives gets a pickup's share" =
+	[
+		1 : "Yes"
+		0 : "No"
+	]
+	uses(string) : "Uses" : "player" : "player: once for each character; or a number of uses in all"
+]
 @PointClass size(-8 -8 0, 8 8 16) base(PlayerClass, Targetname) = info_teleport_destination : "Teleport destination" []
 
 //
