@@ -16,8 +16,9 @@
 // art comes in three widths, so a session makes a handful of the panels' art bitmaps (each is kept for the life of the client).
 //
 // While the server's typing sprite (the "..." over a player writing) shows over a speaker, his box rests over the top of that
-// sprite and not over his head, so the two never overlap (TypingSpriteTop). The player's own line is a box near the top of the
-// screen; the game asks the server for it in the value of the userinfo key _h9chatbubble (InfoValue, cl_h9_chatbubble_own).
+// sprite and not over his head, so the two never overlap (TypingSpriteTop). The player's own line is a box over his own head, as
+// everyone else's is, seen while the view is in third person (cl_h9_chatbubble_own); the game asks the server for it in the value
+// of the userinfo key _h9chatbubble (InfoValue).
 //
 // Everything platform-specific is behind the engine's own API, so the web client compiles this file as it is.
 
@@ -45,6 +46,7 @@
 
 extern Vector TS_AimEye();                // ts_reticle.cpp: the eye the aim trace uses
 extern bool TS_PlayerSpectating(int idx); // ts_spectate.cpp: a player the Spectator table marks spectating
+extern "C" int CL_IsThirdPerson();       // in_camera.cpp: the view is from behind the player
 
 namespace
 {
@@ -90,7 +92,7 @@ cvar_t* s_cvLines;     // cl_h9_chatbubble_lines: most lines of words in a box
 cvar_t* s_cvHold;      // cl_h9_chatbubble_hold: seconds a line stays, 0 is the server's say
 cvar_t* s_cvScale;     // cl_h9_chatbubble_scale: the text's size
 cvar_t* s_cvTeam;      // cl_h9_chatbubble_team: lines said in team chat
-cvar_t* s_cvOwn;       // cl_h9_chatbubble_own: 1 asks the server for your own line, shown near the top of the screen
+cvar_t* s_cvOwn;       // cl_h9_chatbubble_own: 1 shows your own line over your own head (in third person) and asks the server for it
 cvar_t* s_cvTyping;    // cl_h9_chatbubble_typing: the server's typing sprite over a player writing
 cvar_t* s_cvInfo;      // _h9chatbubble: the userinfo key the server reads: 0 this game does not draw the words, 1 it does, 1s it does and asks for its own line
 
@@ -116,7 +118,7 @@ const Switch s_Switches[] = {
 	{&s_cvHold, "cl_h9_chatbubble_hold", "0", "seconds a line stays (1 to 30); 0 is the server's"},
 	{&s_cvScale, "cl_h9_chatbubble_scale", "1", "text size, 0.5 to 2: steps at 0.55, 0.7, 0.9 (normal) and 1.4 (large)"},
 	{&s_cvTeam, "cl_h9_chatbubble_team", "1", "1 shows lines said in team chat"},
-	{&s_cvOwn, "cl_h9_chatbubble_own", "0", "1 asks the server for your own line, shown near the top of the screen (the server's fc_self 1 sends it to everyone); needs cl_h9_chatbubble 1"},
+	{&s_cvOwn, "cl_h9_chatbubble_own", "1", "1 shows your own line in a box over your own head, as other players' are (seen in third person); needs cl_h9_chatbubble 1"},
 	{&s_cvTyping, "cl_h9_chatbubble_typing", "1", "1 shows the server's typing bubble over a player writing, 0 hides it"},
 };
 
@@ -1032,7 +1034,8 @@ int Compose(float now)
 	const float userRange = s_cvRange ? s_cvRange->value : 0.0f;
 
 	Cand cand[MAX_CAND];
-	int n = 0, own = 0;
+	int n = 0, self = 0;
+	Probe selfProbe;
 	for (int slot = 1; slot <= MAX_PLAYERS; slot++)
 	{
 		SpokenLine& line = s_Lines[slot];
@@ -1053,11 +1056,12 @@ int Compose(float now)
 			s_Linger[slot].valid = false;
 			continue;
 		}
-		// His own line is shown whenever the server sent it: it sends it to a player who asked (cl_h9_chatbubble_own) or to everyone
-		// (fc_self 1), and a line that was not sent never gets here.
+		// His own line: a box over his own head, as anyone's, while the view is in third person (in first person his head is not
+		// in the view). The server sends it to a player who asked (cl_h9_chatbubble_own) or to everyone (fc_self 1).
 		if (slot == local)
 		{
-			own = slot;
+			if (On(s_cvOwn) && 0 != CL_IsThirdPerson() && Locate(slot, line.stand, line.duck, lp, eye, selfProbe))
+				self = slot;
 			continue;
 		}
 
@@ -1113,9 +1117,9 @@ int Compose(float now)
 	memset(s_bShownNext, 0, sizeof(s_bShownNext));
 	Rc placed[MAX_SHOWN];
 	int shown = 0;
-	if (own)
+	if (self)
 	{
-		if (Show(shown, own, nullptr, st, now, placed))
+		if (Show(shown, self, &selfProbe, st, now, placed))
 			shown++;
 	}
 

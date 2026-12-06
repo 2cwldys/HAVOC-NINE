@@ -4775,8 +4775,10 @@
  fc_y_tweak                1.0        the hudmessage words' height on a screen
                                       that is not 4:3
  fc_self                   0          1: every player is sent his own words
-                                      too, centred near the top of his screen,
-                                      whatever his game asks; 0: only a player
+                                      too (an H9 game draws them over his own
+                                      head, another gets them centred near the
+                                      top of his screen), whatever his game
+                                      asks; 0: only a player
                                       whose game asks for them is (an H9 client
                                       with cl_h9_chatbubble_own 1). His own
                                       bubble sits over his head as anyone's
@@ -4881,7 +4883,7 @@
  the first character only, so it reads 1s as 1; a missing key, or a value that
  does not start with 1, is a game that cannot draw the words. The own line is
  sent to a game that asks for it and to every game with fc_self 1; the client
- shows an own line it is sent, in a box near the top of its screen.
+ shows an own line it is sent in a box over the player's own head (third person).
 
  Saved client cvars (the client's console or userconfig.cfg); the console
  command cl_h9_chatbubble_list prints them with their values:
@@ -4915,11 +4917,12 @@
  cl_h9_chatbubble_scale       1       text size, 0.5 to 2 (steps at 0.55, 0.7,
                                       0.9 and 1.4)
  cl_h9_chatbubble_team        1       1: show lines said in team chat
- cl_h9_chatbubble_own         0       1: ask the server for your own line,
-                                      shown near the top of the screen (your
-                                      userinfo _h9chatbubble then reads 1s);
-                                      the server's fc_self 1 sends it to
-                                      everyone. Needs cl_h9_chatbubble 1
+ cl_h9_chatbubble_own         1       1: your own line in a box over your own
+                                      head, as other players' are (seen in
+                                      third person; your userinfo
+                                      _h9chatbubble then reads 1s, which asks
+                                      the server for it). Needs
+                                      cl_h9_chatbubble 1
  cl_h9_chatbubble_typing      1       0: hide the typing bubble sprite over a
                                       player writing
  cl_h9_chatbubble_list                prints these and their values
