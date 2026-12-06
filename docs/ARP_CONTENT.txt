@@ -226,7 +226,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     8     ARP_HungerMod (food)
     1     ARP_JailMod (Cuffs)
     7     ARP_TalkArea (phones, subscriptions, bugs)
-    46    ARP_TS (33 guns, two of them H9's own, and 13 ammunition kinds)
+    47    ARP_TS (34 guns, three of them H9's own, and 13 ammunition kinds)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
   Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 93 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).

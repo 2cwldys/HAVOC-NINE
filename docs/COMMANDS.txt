@@ -3120,6 +3120,15 @@
                                  out of view. 0 draws none
  cl_h9_marks_strip 0|1           the row of those marks under the top notices
                                  (1)
+ cl_h9_gestures 0|1              the arm moves players' models show with the
+                                 red laser MG42 (1): on a reload the left hand
+                                 goes down to the drum and back, then up to
+                                 the cover and back; when the bipod unfolds or
+                                 folds it goes forward under the barrel and
+                                 back. Seen on other players, and on yourself
+                                 in third person, over any pose, the lying
+                                 mount included. 0: the model's own pose only.
+                                 Saved. H9's client.dll
  cl_h9_show_reinforce 0|1        the line that counts down this side's next
                                  respawn wave (1); 0 hides it, whatever the
                                  server's tsm_show_reinforce says

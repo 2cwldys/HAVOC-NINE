@@ -2320,7 +2320,7 @@ index b3bcba4a..c80ca9be 100644
  extern convar_t	gl_wireframe;
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..3ac45038
+index 00000000..d72782bd
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
 @@ -0,0 +1,7053 @@
@@ -9509,7 +9509,7 @@ index fa0091d7..d1217ffc 100644
  	if( gl_polyoffset_bmodels.value )
  		GL_PopPolygonOffset();
  
-@@ -3600,6 +3619,10 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
+@@ -3600,6 +3619,10 @@ loc0:
  		if( R_CullSurface( surf, &RI.frustum, clipflags ))
  			continue;
  
@@ -9583,7 +9583,7 @@ index fa0091d7..d1217ffc 100644
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 6cf9c841..2b6409c7 100644
+index 6cf9c841..90f6e4d8 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -9785,7 +9785,7 @@ index 6cf9c841..2b6409c7 100644
  		if( parent )
  		{
  			RI.currententity = parent;
-@@ -3387,12 +3525,12 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3387,12 +3525,20 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  
@@ -9796,7 +9796,15 @@ index 6cf9c841..2b6409c7 100644
  	else
  	{
 -		R_StudioDrawModelInternal( e, STUDIO_RENDER|STUDIO_EVENTS );
++		// H9: the first-person body's kick legs stay in front of walls and players, as the view model does: the client
++		// sets EFLAG_H9_BODYFRONT on the body while its legs follow a kick (cl_dll h9_body.cpp, cl_h9_body_front)
++		const qboolean front = RP_H9BODY( e ) && FBitSet( e->curstate.eflags, EFLAG_H9_BODYFRONT );
++
++		if( front )
++			pglDepthRange( gldepthmin, gldepthmin + VIEWMODEL_DEPTH_RANGE * ( gldepthmax - gldepthmin ));
 +		R_StudioDrawModelInternal( e, STUDIO_RENDER|events );
++		if( front )
++			pglDepthRange( gldepthmin, gldepthmax );
  	}
  }
  
@@ -9843,3 +9851,16 @@ index a80b878d..0258e94d 100644
  	if( !RI.fogSkybox )
  		R_AllowFog( true );
  
+
+diff --git a/common/const.h b/common/const.h
+index f6189d03..68b2fcc5 100644
+--- a/common/const.h
++++ b/common/const.h
+@@ -123,6 +123,7 @@
+ 
+ // entity flags
+ #define EFLAG_SLERP			1	// do studio interpolation of this entity
++#define EFLAG_H9_BODYFRONT		0x80	// H9: the first-person body drawn in front of the world, as the view model is (cl_dll h9_body.cpp)
+ 
+ //
+ // temp entity events

@@ -372,6 +372,10 @@ void CHud::Init()
 		H9Body_Init(); // H9: cl_h9_body, cl_h9_body_back, your own legs and lower body in first person (h9_body.cpp)
 	}
 	{
+		extern void H9Gestures_Init();
+		H9Gestures_Init(); // H9: cl_h9_gestures, the MG42's arm gestures on players' models (h9_gestures.cpp)
+	}
+	{
 		extern void H9OwnWeapons_Init();
 		H9OwnWeapons_Init(); // H9: cl_h9_ownweapons, your own weapon models over the server's custom hands copies (h9_ownweapons.cpp)
 	}

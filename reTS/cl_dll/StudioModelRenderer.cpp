@@ -21,6 +21,7 @@
 #include "StudioModelRenderer.h"
 #include "ts_gunanchor.h"
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
+#include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
 
@@ -1704,6 +1705,9 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, pplayer->gaitsequence == 0 && !h9Follow,
 			h9Follow);
 	}
+	// H9: an arm gesture on (the MG42's reload or bipod, h9_gestures.cpp, cl_h9_gestures) added on top of the pose
+	else
+		H9Gestures_Apply(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
 	StudioSaveBones();
 	m_pPlayerInfo->renderframe = m_nFrameCount;
 

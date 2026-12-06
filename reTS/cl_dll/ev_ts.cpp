@@ -43,6 +43,7 @@
 #include "ts_attachments.h" // TS_AttachPlayerWasAdded — the third-person gun smoke gate
 #include "h9_watersounds.h" // H9: splashes, the blast in water, the whizzes, the crack of incoming fire
 #include "h9_body.h" // H9: H9Body_NoteKickEvent (the first-person body, cl_h9_body)
+#include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
 
 #include <string.h>
 #include <math.h>
@@ -985,6 +986,7 @@ void EV_TSReload(event_args_t* args)
 	// for him, as for the shooter); everyone else hears it unfold or fold
 	if (weaponType == TSW_MG42 && (phase == MG42_EVENT_UNFOLD || phase == MG42_EVENT_FOLD))
 	{
+		H9Gestures_Note(idx, H9GESTURE_MG42_FOLD, MG42_DEPLOY_TIME);
 		if (TS_InEyeSpectating(idx) && !EV_IsLocal(idx))
 			TS_EvWeaponAnim(phase == MG42_EVENT_UNFOLD ? wi->iHoldChange : wi->iHoldRechange, GetBodyByItems(weaponType, attach));
 		// everyone else hears it, and so does the shooter in third person: there his view model is not drawn, so its
@@ -1015,6 +1017,10 @@ void EV_TSReload(event_args_t* args)
 	}
 	if (phase != 0)
 		return;
+
+	// the MG42's reload: the left arm to the drum and the cover on the player's model (h9_gestures.cpp)
+	if (weaponType == TSW_MG42)
+		H9Gestures_Note(idx, H9GESTURE_MG42_RELOAD, wi->flReloadTime > 0.0f ? wi->flReloadTime : 3.0f);
 
 	// The laser rifle's energy cell going out and in: its own sound over the reload sounds the model's animation
 	// (the M4A1's) and the world's reload already make, heard by the shooter too. It runs 2.7 s, its release at

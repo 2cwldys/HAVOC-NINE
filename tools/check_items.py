@@ -195,7 +195,11 @@ mm = re.search(r"with 0 there are (\d+)", sec5)
 check(mm is not None and int(mm.group(1)) == cat["total_r0"], "content: it says %d items with arp_h9_restraints 0" % cat["total_r0"], mm.group(1) if mm else "no such sentence")
 nguns = sum(1 for it in items if it.get("gun"))
 nammo = sum(1 for it in items if it.get("ammo"))
-check(re.search(r"%d\s+ARP_TS \(%d guns, two of them H9's own, and %d ammunition kinds\)" % (cat["counts"]["ARP_TS"], nguns, nammo), sec5) is not None, "content: ARP_TS is %d guns (two of them H9's own) and %d ammunition kinds" % (nguns, nammo))
+# H9's own guns are the weapon ids from 39 (TSW_PPSH41) on
+nh9 = sum(1 for it in items if it.get("gun") and it["gun"]["weapon"] >= 39)
+H9_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
+h9w = H9_WORDS.get(nh9, str(nh9))
+check(re.search(r"%d\s+ARP_TS \(%d guns, %s of them H9's own, and %d ammunition kinds\)" % (cat["counts"]["ARP_TS"], nguns, h9w, nammo), sec5) is not None, "content: ARP_TS is %d guns (%s of them H9's own) and %d ammunition kinds" % (nguns, h9w, nammo))
 
 
 def resolve(text):
@@ -259,7 +263,7 @@ def roles_of_doc(lines):
         sub.append(ln)
     roles, i = {}, 0
     while i < len(sub):
-        mh = re.match(r"^  (\S.*?) \((shop|doctor|gunshop|bank|atm)\)$", sub[i])
+        mh = re.match(r"^  (\S.*?) \((shop|doctor|gunshop|bank|atm|recruiter)\)$", sub[i])
         if not mh:
             i += 1
             continue
@@ -286,7 +290,7 @@ def roles_of_doc(lines):
             roles[role] = dict(kind=kind, guns={k: entries_of(v) for k, v in menus.items()})
         elif kind == "bank":
             roles[role] = dict(kind=kind, sells=entries_of(" ".join(b for b in block if not b.strip().startswith("Withdraw"))))
-        elif kind == "atm":
+        elif kind in ("atm", "recruiter"):
             roles[role] = dict(kind=kind)
         i = j
     return roles

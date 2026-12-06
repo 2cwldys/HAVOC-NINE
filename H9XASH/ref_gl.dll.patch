@@ -1479,6 +1479,27 @@ Lines of the previous diff that this build replaced, kept here:
 +	NR_BeginPass( false, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
 Diff sha256 de02a2c8fecfb4aedf52c3a34a3399a70c16140e46944456699c980a84b2b216, the diff below.
 
+Generated Sat 12/05/2026 19:07:12.49, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Diff sha256 4e77228c041809b5e20a473a042d8225b7609b6729cca3a2af9c1c1ac54bf9bc, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -11762,7 +11783,7 @@ index 18dea062..d1217ffc 100644
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..5f841309 100644
+index 39873fb4..90f6e4d8 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -12113,7 +12134,7 @@ index 39873fb4..5f841309 100644
  		if( parent )
  		{
  			RI.currententity = parent;
-@@ -3273,12 +3525,12 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3273,12 +3525,20 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  
@@ -12124,7 +12145,15 @@ index 39873fb4..5f841309 100644
  	else
  	{
 -		R_StudioDrawModelInternal( e, STUDIO_RENDER|STUDIO_EVENTS );
++		// H9: the first-person body's kick legs stay in front of walls and players, as the view model does: the client
++		// sets EFLAG_H9_BODYFRONT on the body while its legs follow a kick (cl_dll h9_body.cpp, cl_h9_body_front)
++		const qboolean front = RP_H9BODY( e ) && FBitSet( e->curstate.eflags, EFLAG_H9_BODYFRONT );
++
++		if( front )
++			pglDepthRange( gldepthmin, gldepthmin + VIEWMODEL_DEPTH_RANGE * ( gldepthmax - gldepthmin ));
 +		R_StudioDrawModelInternal( e, STUDIO_RENDER|events );
++		if( front )
++			pglDepthRange( gldepthmin, gldepthmax );
  	}
  }
  

@@ -1,4 +1,4 @@
-// Renders the weapons of Apollo RP's inventory to the pictures of its icon sheet: SMAK's software renderer (smak/src/icon.mjs), the
+// Renders the weapons of Apollo RP's inventory to the pictures of its icon sheet: SMAK's software renderer (smak/make/icon.mjs), the
 // long thing laid on the diagonal, 8 times the picture's size and reduced, the ground transparent.
 //   node bake_final.mjs <manifest.json> <out folder> [picture size = 32]
 // A manifest entry: {"name", "model", "flip" (the heavy end down: pistols), "roll", "lean"}. "model" is a file of TS 3.0's models folder
@@ -10,8 +10,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const { iconPicture, reducedPicture } = await import(pathToFileURL(resolve(ROOT, "smak/src/icon.mjs")).href);
-const { png } = await import(pathToFileURL(resolve(ROOT, "smak/src/image.mjs")).href);
+const { iconPicture, reducedPicture } = await import(pathToFileURL(resolve(ROOT, "smak/make/icon.mjs")).href);
+const { png } = await import(pathToFileURL(resolve(ROOT, "smak/core/image.mjs")).href);
 
 const MODELS = (process.env.H9_TS_MODELS || "D:/SteamLibrary/steamapps/common/Half-Life/ts/models").replace(/\\/g, "/").replace(/\/+$/, "") + "/";
 const items = JSON.parse(readFileSync(process.argv[2], "utf8"));

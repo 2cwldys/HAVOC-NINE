@@ -1,0 +1,10 @@
+// mapname "title": the title the engine writes into maps.lst for a map whose worldspawn gives none
+// (engine-h9-maptitles.patch). A map not listed here gets a title made from its file name.
+alexandria_msr_b5 "Alexandria MSR"
+ctb_deadheat "Dead Heat -- Capture the Briefcase"
+paradisecity_revival_final "Paradise City Revival"
+rc_rally01 "Rally Course 01 -- Rally"
+the_betterthanbest_entmap "Better Than Best (EntMod map)"
+the_betterthanbest_entmap2 "Better Than Best 2 (EntMod map)"
+xenoncity_final "Xenon City"
+new_chicago_v1d "New Chicago"
