@@ -875,6 +875,37 @@
      respawn at a checkpoint too), and every 30 seconds; gone when no
      objective runs.
 
+ ms_ability grenade|class|super
+     Player command on an adventure (adv_) map, msscript
+     (msscript\src\plugin\abilities.cpp): uses the character's grenade, its
+     class's ability or its super, once its meter is ready; a refusal says
+     why. Default keys J, L and N: the first time an adventure map shows the
+     ability meters, H9's client.dll binds each of those keys that no
+     config.cfg, userconfig.cfg or autoexec.cfg uses, and never changes a key
+     the player bound (cl_ms_abilitybinds). In the Controls menu, under
+     ADVENTURE.
+
+ ts_character   (also ms_character; /character or !character in chat)
+     Player command on an adventure (adv_) map, msscript
+     (msscript\src\plugin\charwindow.cpp): opens or closes the character
+     screen (choose one of three characters, make or delete one). It opens on
+     its own after a join while the player has no character. With a number
+     it presses that key of the screen, which is how a game without H9 VGUI
+     chooses. No default key; in the Controls menu, under ADVENTURE.
+
+ ts_stats   (also ms_stats; /stats or !stats in chat)
+     Player command on an adventure (adv_) map, msscript
+     (msscript\src\plugin\statsheet.cpp): opens or closes the character
+     sheet (name, title, gold, stats and skills; keys 1 to 9 show a skill's
+     sub-skills, 0 the next skills, ESC closes it). A game without H9 VGUI
+     gets it as text. No default key (bind p ts_stats, Classic's key, which
+     the stock config leaves free); in the Controls menu, under ADVENTURE.
+
+ ms_charsel load|new|class|delete|close ...
+     Sent by H9's client.dll, not typed: the character screen's answers
+     (reTS\cl_dll\ms\ms_charsel.cpp to msscript\src\plugin\charwindow.cpp).
+     The server checks each one against its own state.
+
  msscript_shield [status|test|break <player|all>|fill <player|all>]
      Server console, msscript's player shield on an adventure (adv_) map
      (msscript\src\plugin\shield.cpp; its numbers are the table at the top
@@ -3379,6 +3410,12 @@
                                  config binds i). The cursor is the player's
                                  until the window is closed: its X, ESC, or
                                  this key again
+ cl_ms_abilitybinds 0|1          1 once H9's client.dll has given the ability
+                                 keys their defaults (J, L, N for ms_ability
+                                 grenade, class, super) where no config uses
+                                 them; set 0 to have it done again at the next
+                                 adventure map. A key the player bound is never
+                                 changed. Saved
  cl_h9_trade_accept              answer an exchange offered to you (E at the
  cl_h9_trade_decline             one who offered accepts as well); bind them
                                  if the mouse is not at hand
