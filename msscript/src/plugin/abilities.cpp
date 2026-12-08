@@ -1,5 +1,7 @@
 // msscript: abilities, on adventure maps only and only for a player whose loaded character has a class. Three of them:
-//  - the grenade, every class's, on a cooldown: thrown in the TS M61's model, it bounces and goes off after its fuse with
+//  - the grenade, on a cooldown. Where the character's items are Apollo RP's (gearshare.cpp) every character has it, with a
+//    class or without one, on adventure and on roleplay maps, and each throw takes an "M61 Grenade" out of the inventory; on
+//    a roleplay map it hurts players as well. Elsewhere it is every class's and costs nothing. It is thrown in the TS M61's model, it bounces and goes off after its fuse with
 //    TS's own explosion (its TSFrags message: the client's fireball, debris and boom) and a screen shake, and hurts monsters
 //    only (TS's own grenade, CM61Grenade, hurts everyone in 1024 units, the thrower too, so it is not reused), with
 //    Thermal damage (Classic's fire, which their takedmg weighs: MSHost_TypedDamage in tsgame.cpp);
@@ -23,6 +25,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
+#include "gearshare.h"
 
 CBaseEntity *MSHost_Entity(int idx);
 void MSShield_Heal(CBasePlayer *pPlayer, float Amount); // shield.h
@@ -71,6 +74,8 @@ static const float s_ClassCooldown[MSCLASSES] = {25.0f, 18.0f, 30.0f}; // Heavy,
 
 // The HUD's message (the client's abilityhud_calc.h reads it)
 #define AB_PROTOCOL 1 // _msabil at least this: the client reads MSAbil
+#define AB_PROTOCOL_CARRIED 2 // and this: the grenade alone, of a character without a class, and the count carried
+#define AB_NO_CLASS 255 // the class byte of such a character: the other two meters are empty
 enum
 {
 	AB_MSG_SHOW = 1, // byte class, then three meters (grenade, class ability, super), each: byte flags, short tenths left
@@ -83,6 +88,7 @@ enum
 	AB_FLAG_READY = 1,	 // can be used now
 	AB_FLAG_ACTIVE = 2,	 // its effect is running
 	AB_FLAG_BLOCKED = 4, // the player cannot use anything now (dead)
+	AB_FLAG_COUNTED = 8, // the grenade: the charge byte is how many are carried (0 to 100)
 };
 #define AB_RESEND 5.0f // seconds between sends when nothing changed
 
@@ -113,7 +119,7 @@ struct abstate_t
 	int SentSig;	// what was last sent
 	float NextSend; // and when it is due again anyway
 };
-static abstate_t s_St[33];
+static abstate_t s_St[MAXPLAYERS + 1];
 
 struct grenade_t
 {
@@ -166,7 +172,7 @@ static const char *s_SprRingName = "sprites/laserbeam.spr";
 //
 static CBasePlayer *AbPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -190,7 +196,7 @@ static int ClassOf(CBasePlayer *pPlayer)
 static abstate_t *State(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer ? pPlayer->entindex() : 0;
-	if (idx < 1 || idx > 32)
+	if (idx < 1 || idx > MAXPLAYERS)
 		return NULL;
 	abstate_t &St = s_St[idx];
 	int Class = ClassOf(pPlayer);
@@ -361,6 +367,27 @@ static int Blast(CBasePlayer *pBy, const Vector &At, float Damage, float Inner, 
 	return Hit;
 }
 
+// A roleplay map: a grenade hurts the players near as well, the thrower too, as far as TS's rules let him
+static void BlastPlayers(edict_t *pGrenade, CBasePlayer *pBy, const Vector &At)
+{
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		edict_t *pEdict = INDEXENT(i);
+		if (!pEdict || pEdict->free || !FBitSet(pEdict->v.flags, FL_CLIENT) || pEdict->v.deadflag != DEAD_NO || pEdict->v.health <= 0 || !pEdict->v.takedamage || pEdict->v.iuser1)
+			continue;
+		Vector Middle = pEdict->v.origin;
+		float Dist = (Middle - At).Length();
+		if (Dist >= AB_GRENADE_RADIUS)
+			continue;
+		TraceResult tr;
+		UTIL_TraceLine(At, Middle, ignore_monsters, pGrenade, &tr);
+		if (tr.flFraction < 1.0f && !tr.fStartSolid)
+			continue; // a wall between
+		float Part = Dist <= AB_GRENADE_INNER ? 1.0f : 1.0f - (Dist - AB_GRENADE_INNER) / (AB_GRENADE_RADIUS - AB_GRENADE_INNER);
+		MSHost_PlayerHurt(pEdict, &pGrenade->v, pBy ? pBy->pev : &INDEXENT(0)->v, AB_GRENADE_DAMAGE * Part, DMG_BLAST);
+	}
+}
+
 //
 // The grenade
 //
@@ -439,6 +466,8 @@ static void GrenadesThink()
 		TSBoom(At);
 		Shake(At, 8.0f, 1.0f, AB_GRENADE_RADIUS * 2);
 		int Hit = pBy ? Blast(pBy, At, AB_GRENADE_DAMAGE, AB_GRENADE_INNER, AB_GRENADE_RADIUS, 0.0f, 0, 0, true, "fire") : 0;
+		if (MSHost_Mode() == MSMODE_RP)
+			BlastPlayers(g.pEdict, pBy, At);
 		ALERT(at_console, "msscript: %s's grenade went off, %d monster(s) hit\n", pBy ? STRING(pBy->pev->netname) : "?", Hit);
 		pev->flags |= FL_KILLME;
 		g.pEdict = NULL;
@@ -577,7 +606,7 @@ static void StationsThink()
 		s.NextTick = gpGlobals->time + 1.0f;
 		Vector At = s.pEdict->v.origin;
 		Ring(At + Vector(0, 0, 4), AB_STATION_RADIUS, 60, 255, 90, 8);
-		for (int p = 1; p <= gpGlobals->maxClients && p <= 32; p++)
+		for (int p = 1; p <= gpGlobals->maxClients && p <= MAXPLAYERS; p++)
 		{
 			CBasePlayer *pPlayer = AbPlayer(p);
 			if (pPlayer && Alive(pPlayer) && (pPlayer->pev->origin - At).Length() <= AB_STATION_RADIUS)
@@ -616,7 +645,7 @@ static void Pulse(CBasePlayer *pPlayer)
 	Light(At, 40, 60, 255, 90, 6, 60);
 	Sound(pPlayer->edict(), CHAN_STATIC, s_SndHeal);
 	int Healed = 0;
-	for (int p = 1; p <= gpGlobals->maxClients && p <= 32; p++)
+	for (int p = 1; p <= gpGlobals->maxClients && p <= MAXPLAYERS; p++)
 	{
 		CBasePlayer *pOther = AbPlayer(p);
 		if (!pOther || !Alive(pOther) || (pOther->pev->origin - At).Length() > AB_PULSE_RADIUS)
@@ -699,6 +728,46 @@ static const char *s_SuperName[MSCLASSES] = {"Shockwave", "Precise shot", "Pulse
 
 static void Say(edict_t *pEdict, const char *pszText) { MSEventLog_Notice(pEdict, MSLOG_NORMAL, pszText); }
 
+// One of the grenades carried is thrown. Take: it leaves the inventory here, else the caller sees to that
+#define AB_GRENADE_ITEM "M61 Grenade"
+bool MSAbility_ThrowCarried(CBasePlayer *pPlayer, bool Take, msstring &Said)
+{
+	abstate_t *St = MSHost_Adventure() ? State(pPlayer) : NULL;
+	if (!St || !Alive(pPlayer))
+	{
+		Said = "Not now.";
+		return false;
+	}
+	if (MSGear_Bound(pPlayer))
+	{
+		Said = "Your hands are not free.";
+		return false;
+	}
+	float Wait = Left(St->Ready[AB_GRENADE]);
+	if (Wait > 0)
+	{
+		Said = UTIL_VarArgs("Grenade is ready in %d s", (int)ceil(Wait));
+		return false;
+	}
+	int idx = pPlayer->entindex();
+	if (MSGear_Grenades(pPlayer) < 1 || (Take && MSGear_Ask(UTIL_VarArgs("arp_h9_gear_take %d \"%s\" 1", idx, AB_GRENADE_ITEM)) < 1))
+	{
+		Said = "You have no grenades.";
+		return false;
+	}
+	if (!Throw(pPlayer))
+	{
+		if (Take)
+			MSGear_Ask(UTIL_VarArgs("arp_h9_gear_give %d \"%s\" 1 1", idx, AB_GRENADE_ITEM));
+		Said = "Too many grenades in the air";
+		return false;
+	}
+	St->Ready[AB_GRENADE] = gpGlobals->time + AB_GRENADE_COOLDOWN;
+	St->NextSend = 0;
+	ALERT(at_console, "msscript: %s threw a grenade, %d left\n", STRING(pPlayer->pev->netname), MSGear_Grenades(pPlayer));
+	return true;
+}
+
 static void UseAbility(CBasePlayer *pPlayer, const char *pszWhich)
 {
 	edict_t *pEdict = pPlayer->edict();
@@ -713,6 +782,13 @@ static void UseAbility(CBasePlayer *pPlayer, const char *pszWhich)
 		Say(pEdict, "Abilities work on adventure maps only");
 		return;
 	}
+	if (Which == AB_GRENADE && pPlayer->m_GearLinked)
+	{
+		msstring Said;
+		if (!MSAbility_ThrowCarried(pPlayer, true, Said))
+			Say(pEdict, Said.c_str());
+		return;
+	}
 	int Class = ClassOf(pPlayer);
 	abstate_t *St = State(pPlayer);
 	if (Class < 0 || !St)
@@ -723,6 +799,11 @@ static void UseAbility(CBasePlayer *pPlayer, const char *pszWhich)
 	if (!Alive(pPlayer))
 	{
 		Say(pEdict, "You are dead");
+		return;
+	}
+	if (MSGear_Bound(pPlayer))
+	{
+		Say(pEdict, "Your hands are not free");
 		return;
 	}
 	float Now = gpGlobals->time;
@@ -815,13 +896,13 @@ bool MSAbility_Command(edict_t *pEdict)
 //
 // The HUD
 //
-static bool HudSupported(edict_t *pEdict)
+static int HudProtocol(edict_t *pEdict)
 {
 	if (s_MsgAbil <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
-		return false;
+		return 0;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
 	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msabil") : "";
-	return psz && atoi(psz) >= AB_PROTOCOL;
+	return psz ? atoi(psz) : 0;
 }
 
 static int Tenths(float Seconds) { return (int)min(30000.0f, max(0.0f, Seconds * 10 + 0.5f)); }
@@ -829,10 +910,13 @@ static int Tenths(float Seconds) { return (int)min(30000.0f, max(0.0f, Seconds *
 static void Hud(CBasePlayer *pPlayer, abstate_t &St)
 {
 	edict_t *pEdict = pPlayer->edict();
-	if (!HudSupported(pEdict))
+	int Protocol = HudProtocol(pEdict);
+	if (Protocol < AB_PROTOCOL)
 		return;
 	int Class = St.Class;
-	if (Class < 0)
+	bool Counted = pPlayer->m_GearLinked;
+	int Carried = Counted ? min(100, MSGear_Grenades(pPlayer)) : 0;
+	if (Class < 0 && (Protocol < AB_PROTOCOL_CARRIED || (Carried < 1 && Left(St.Ready[AB_GRENADE]) <= 0)))
 	{
 		if (St.Shown)
 		{
@@ -848,6 +932,11 @@ static void Hud(CBasePlayer *pPlayer, abstate_t &St)
 	int Flags[AB_METERS], LeftT[AB_METERS], Total[AB_METERS], Charge[AB_METERS], Active[AB_METERS];
 	for (int m = 0; m < AB_METERS; m++)
 	{
+		if (Class < 0 && m != AB_GRENADE)
+		{
+			Flags[m] = LeftT[m] = Total[m] = Charge[m] = Active[m] = 0;
+			continue;
+		}
 		float Cooldown = m == AB_GRENADE ? AB_GRENADE_COOLDOWN : m == AB_CLASS ? s_ClassCooldown[Class] : 0;
 		float Wait = m < AB_SUPER ? Left(St.Ready[m]) : 0;
 		float Running = 0;
@@ -860,11 +949,13 @@ static void Hud(CBasePlayer *pPlayer, abstate_t &St)
 		if (m == AB_SUPER && Class == MSCLASS_RECON)
 			Running = Left(St.PreciseUntil);
 		int Pct = m == AB_SUPER ? (int)(St.Charge * 100 / AB_SUPER_FULL) : 0;
-		bool Ready = m == AB_SUPER ? St.Charge >= AB_SUPER_FULL : Wait <= 0;
+		bool Ready = m == AB_SUPER ? St.Charge >= AB_SUPER_FULL : Wait <= 0 && (m != AB_GRENADE || !Counted || Carried > 0);
 		Flags[m] = (Ready ? AB_FLAG_READY : 0) | (Running > 0 ? AB_FLAG_ACTIVE : 0) | (Living ? 0 : AB_FLAG_BLOCKED);
 		LeftT[m] = Tenths(Wait);
 		Total[m] = Tenths(Cooldown);
 		Charge[m] = Pct;
+		if (m == AB_GRENADE && Counted)
+			Flags[m] |= AB_FLAG_COUNTED, Charge[m] = Carried;
 		Active[m] = Tenths(Running);
 	}
 	// what changes the picture beyond the client's own clock: the flags, the charge, a cooldown or effect begun
@@ -876,7 +967,7 @@ static void Hud(CBasePlayer *pPlayer, abstate_t &St)
 		return;
 	MESSAGE_BEGIN(MSG_ONE, s_MsgAbil, NULL, pEdict);
 	WRITE_BYTE(AB_MSG_SHOW);
-	WRITE_BYTE(Class);
+	WRITE_BYTE(Class < 0 ? AB_NO_CLASS : Class);
 	for (int m = 0; m < AB_METERS; m++)
 	{
 		WRITE_BYTE(Flags[m]);
@@ -925,7 +1016,7 @@ void MSAbility_Think()
 	GrenadesThink();
 	StationsThink();
 	MarksThink(false);
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = AbPlayer(idx);
 		if (!pPlayer)
@@ -974,7 +1065,7 @@ void MSAbility_Think()
 void MSAbility_MapEnd()
 {
 	MarksThink(true);
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		abstate_t &St = s_St[idx];
 		edict_t *pEdict = INDEXENT(idx);
@@ -991,7 +1082,7 @@ void MSAbility_MapEnd()
 void MSAbility_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx < 1 || idx > 32)
+	if (idx < 1 || idx > MAXPLAYERS)
 		return;
 	for (int i = 0; i < AB_STATIONS; i++)
 		if (s_Stations[i].pEdict && s_Stations[i].Owner == idx)
@@ -1003,26 +1094,32 @@ void MSAbility_Left(edict_t *pEdict)
 	memset(&s_St[idx], 0, sizeof(abstate_t));
 }
 
-// msscript_ability <player index|all> charge <percent>|ready: for tests, a super charged and the cooldowns ended
+// msscript_ability <player index|all> charge <percent>|ready|use <grenade|class|super>: for tests, a super charged, the cooldowns ended, an
+// ability used as the player's key does
 static void Cmd_Ability()
 {
 	if (CMD_ARGC() < 3)
 	{
-		SERVER_PRINT("usage: msscript_ability <player index|all> charge <percent>|ready\n");
+		SERVER_PRINT("usage: msscript_ability <player index|all> charge <percent>|ready|use <grenade|class|super>\n");
 		return;
 	}
+	// a throw runs other commands, after which the arguments are theirs
 	bool All = !stricmp(CMD_ARGV(1), "all");
-	for (int i = 1; i <= gpGlobals->maxClients && i <= 32; i++)
+	int One = atoi(CMD_ARGV(1));
+	msstring What = CMD_ARGV(2), Arg = CMD_ARGC() >= 4 ? CMD_ARGV(3) : "";
+	for (int i = 1; i <= gpGlobals->maxClients && i <= MAXPLAYERS; i++)
 	{
-		if (!All && atoi(CMD_ARGV(1)) != i)
+		if (!All && One != i)
 			continue;
 		CBasePlayer *pPlayer = AbPlayer(i);
 		abstate_t *St = pPlayer ? State(pPlayer) : NULL;
-		if (!St || St->Class < 0)
+		if (!St || (St->Class < 0 && !pPlayer->m_GearLinked))
 			continue;
-		if (!stricmp(CMD_ARGV(2), "charge"))
-			St->Charge = AB_SUPER_FULL * max(0.0f, min(1.0f, (float)atof(CMD_ARGC() >= 4 ? CMD_ARGV(3) : "100") / 100.0f));
-		else if (!stricmp(CMD_ARGV(2), "ready"))
+		if (!stricmp(What.c_str(), "charge"))
+			St->Charge = AB_SUPER_FULL * max(0.0f, min(1.0f, (float)atof(Arg.len() ? Arg.c_str() : "100") / 100.0f));
+		else if (!stricmp(What.c_str(), "use"))
+			UseAbility(pPlayer, Arg.c_str());
+		else if (!stricmp(What.c_str(), "ready"))
 			St->Ready[AB_GRENADE] = St->Ready[AB_CLASS] = 0, St->Charge = AB_SUPER_FULL;
 		St->NextSend = 0;
 		SERVER_PRINT(UTIL_VarArgs("msscript: %s's super %.0f%%, grenade in %.0f s, class ability in %.0f s\n", STRING(pPlayer->pev->netname),

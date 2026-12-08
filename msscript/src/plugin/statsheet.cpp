@@ -70,7 +70,7 @@ struct sheet_t
 	float CmdTime;
 	int CmdCount;
 };
-static sheet_t s_Sheet[33];
+static sheet_t s_Sheet[MAXPLAYERS + 1];
 static int s_Msg = 0;
 static int s_Skills[SHEET_SKILLS]; // the shown skills, in the sheet's order (statdefs.h numbers less SKILL_FIRSTSKILL)
 static int s_SkillCount = 0;
@@ -90,16 +90,17 @@ void MSSheet_MapStart()
 
 static CBasePlayer *SheetPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
 }
 
 // Whether this player's game draws H9 VGUI, as h9vgui_supported(): _h9vgui in the userinfo, not a bot, h9_vgui not 0
+bool MSProbe_Bots(); // monprobe.cpp: a test, where a bot that says _h9vgui is sent the windows
 bool MSSheet_Supported(edict_t *pEdict)
 {
-	if (s_Msg <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
+	if (s_Msg <= 0 || !pEdict || (FBitSet(pEdict->v.flags, FL_FAKECLIENT) && !MSProbe_Bots()))
 		return false;
 	cvar_t *pSwitch = CVAR_GET_POINTER("h9_vgui"); // registered by the first AMX Mod X plugin that speaks it
 	if (pSwitch && !pSwitch->value)
@@ -114,6 +115,24 @@ void MSVgui_Begin(edict_t *pEdict, int Op, const char *pszId)
 	MESSAGE_BEGIN(MSG_ONE, s_Msg, NULL, pEdict);
 	WRITE_BYTE(Op);
 	WRITE_STRING(pszId);
+}
+bool MSVgui_NoticeBar(edict_t *pEdict, const char *pszSlot, const char *pszText, int Permille, float Hold, int y, int Colour)
+{
+	if (!MSSheet_Supported(pEdict))
+		return false;
+	MSVgui_Begin(pEdict, 20, pszSlot); // H9V_OP_NOTICE
+	WRITE_BYTE(3);					   // H9V_NOTICE_BAR
+	WRITE_BYTE(y >= 380 ? 4 : 1);	   // H9V_C, H9V_T
+	WRITE_SHORT(y);
+	WRITE_BYTE((Colour >> 16) & 255);
+	WRITE_BYTE((Colour >> 8) & 255);
+	WRITE_BYTE(Colour & 255);
+	WRITE_BYTE(max(0, min((int)(Hold * 10), 250)));
+	WRITE_BYTE(2); // tenths of a second it fades
+	WRITE_SHORT(max(0, min(Permille, 1000)));
+	WRITE_STRING(pszText);
+	MESSAGE_END();
+	return true;
 }
 static void Begin(edict_t *pEdict, int Op, const char *pszId) { MSVgui_Begin(pEdict, Op, pszId); }
 
@@ -318,7 +337,7 @@ static void Refresh(CBasePlayer *pPlayer, sheet_t &Sheet)
 bool MSSheet_Toggle(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer->entindex();
-	if (idx < 1 || idx > 32 || !MSSheet_Supported(pPlayer->edict()))
+	if (idx < 1 || idx > MAXPLAYERS || !MSSheet_Supported(pPlayer->edict()))
 		return false;
 	sheet_t &Sheet = s_Sheet[idx];
 	if (Sheet.Open)
@@ -336,7 +355,7 @@ bool MSSheet_Toggle(CBasePlayer *pPlayer)
 void MSSheet_Close(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer->entindex();
-	if (idx < 1 || idx > 32 || !s_Sheet[idx].Open)
+	if (idx < 1 || idx > MAXPLAYERS || !s_Sheet[idx].Open)
 		return;
 	Begin(pPlayer->edict(), H9V_OP_CLOSE, SHEET_ID);
 	MESSAGE_END();
@@ -384,7 +403,7 @@ bool MSSheet_Command(edict_t *pEdict)
 // Every frame: an open sheet follows the character (experience as it comes) once a second
 void MSSheet_Think()
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		sheet_t &Sheet = s_Sheet[idx];
 		if (!Sheet.Open || gpGlobals->time < Sheet.NextRefresh)
@@ -402,6 +421,6 @@ void MSSheet_Think()
 void MSSheet_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 		memset(&s_Sheet[idx], 0, sizeof(sheet_t));
 }
