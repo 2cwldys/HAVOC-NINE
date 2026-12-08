@@ -79,6 +79,20 @@ native ARP_DropPack(id,itemid,num)
 // An item's name, its description and whether using it uses it up (the remove flag of ARP_RegisterItem)
 native ARP_GetItemInfo(itemid,name[],namelen,desc[],desclen,&disposable)
 
+// Gear: an item of the adventure's (ApolloRP_H9Gear.inc, in ARP_Inventory). It is known and saved by a key, "<script>#<roll>"; its name is only what players see,
+// and ARP_FindItemId does not find it. A plugin that keeps items in books of its own writes ARP_GetItemKey and finds them again with ARP_ItemByKey.
+//   ARP_RegisterGear: the new item's number; old is a gear item nobody has any more, which becomes the new one, or 0.
+//   ARP_GetItemKey:   what an item is saved by: the key of gear (returns 1), the name of any other item (returns 0).
+//   ARP_ItemByKey:    the item of exactly that key or name, -1 when there is none. Gear not in the table yet is asked for (ARP_H9_GearMake).
+native ARP_RegisterGear(const key[],const name[],const picture[],const handler[],const desc[],old)
+native ARP_GetItemKey(itemid,key[],len)
+native ARP_ItemByKey(const key[])
+//   ARP_GetItemPicture: the name its picture goes by: the item's own, for gear that of its kind.
+native ARP_GetItemPicture(itemid,picture[],len)
+
+// H9: an item of that key is wanted: registers it and returns its number, 0 when there is no such gear
+forward ARP_H9_GearMake(const key[])
+
 // How many of qty of an item the player's inventory has room for: all of it when no inventory is loaded or its cells are not limited
 native ARP_InvRoom(id,itemid,qty)
 
@@ -90,10 +104,15 @@ native ARP_SaveUser(id)
 //   ARP_InvOnRoom:  how many of qty fit, plus one.
 //   ARP_InvOnUse:   an item's use begins (begin 1) and ends (0): its handler runs between the two, and the item is used up before the end.
 //   ARP_InvOnNote:  a line for the player about his items; returns 1 when it has shown it (the core prints it as chat when it has not).
+//   ARP_InvOnDeath: the player died; his wallet is emptied after it (arp_wallet_death).
 forward ARP_InvOnCount(id,itemid,oldnum,newnum)
 forward ARP_InvOnRoom(id,itemid,qty)
 forward ARP_InvOnUse(id,itemid,begin)
 forward ARP_InvOnNote(id,level,const text[])
+forward ARP_InvOnDeath(id)
+
+// H9: the player's count of an item has changed from old to num, for whatever reason
+forward ARP_H9_ItemCount(id,itemid,old,num)
 
 // called when you can register items
 forward ARP_RegisterItems()

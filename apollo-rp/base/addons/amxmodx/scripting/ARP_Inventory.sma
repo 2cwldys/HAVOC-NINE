@@ -3,7 +3,12 @@
 #include <fakemeta>
 #include <engine>
 #include <ApolloRP>
+#include <ApolloRP_H9Teams>
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Box>
+#include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Wanted>
 
 // H9: ARP_Inventory -- a player's items arranged in cells, and the window and the exchange of goods that draw them.
 //
@@ -19,20 +24,23 @@
 // drives them with the client command h9inv; every other player keeps the text menu, and the cell rules (a limit of cells, a stack limit) apply to all of them.
 // The exchange of goods between two players is the user message H9Trade and "h9inv x ...", the search of a handcuffed player (a game that says _h9vgui 8) the user message
 // H9Search and "h9inv s ...". The rules, the switches and the protocol are written down in docs\ARP_INVENTORY.txt (docs\APOLLO_RP.txt, section 9, is the short form):
-// arp_h9_vgui, arp_h9_inv_window, arp_h9_inv_slots, arp_h9_inv_stack, arp_h9_inv_persist, arp_h9_credits, arp_h9_trade_range, arp_h9_trade_timeout, arp_h9_search and
-// arp_h9_search_range switch it.
+// arp_h9_vgui, arp_h9_inv_window, arp_h9_inv_slots, arp_h9_inv_stack, arp_h9_inv_persist, arp_h9_credits, arp_h9_trade_range, arp_h9_trade_timeout, arp_h9_search,
+// arp_h9_search_range, arp_h9_deathloot and arp_h9_deathloot_time switch it.
 
-#pragma dynamic 8192
+#pragma dynamic 24576
 
 #define INV_MAX_CELLS    256     // the cells one player can have: an inventory without a limit grows to here
 #define INV_MIN_SLOTS    8
 #define INV_MAX_SLOTS    96
 #define INV_GRID_MIN     32      // the least grid of an inventory without a limit
-#define INV_MAX_KINDS    255     // the kinds of item the arrangement and the catalog cover (ARP registers about ninety)
+#define INV_BOXES        256     // the containers in the world at a time (the bodies of the dead, the holds, crates and lockers of other plugins): their cells stand behind the players' in the same arrays
+#define INV_HOLDERS      (MAX_PLAYERS + INV_BOXES)
+#define INV_MAX_KINDS    2047    // the kinds of item the arrangement and the catalog cover (ARP registers about ninety, one for each ship's deed and one for each rolled piece of gear)
 #define INV_MAX_STACK    999
 #define INV_MSG_MAX      188     // bytes of one user message (include\h9_vgui.inc, H9VGUI_MSG_MAX)
 #define INV_SLOTS_CHUNK  40      // cells in one SLOTS message
 #define INV_NAME_LEN     33
+#define INV_KEY_LEN      129
 #define INV_GIVE_RANGE   200.0   // units: how far a player may give an item from
 #define INV_SHOW_RANGE   150.0   // and show one from
 
@@ -58,6 +66,9 @@ new p_Persist
 new p_Search
 new p_SearchRange
 new p_SearchMoney
+new p_DeathLoot
+new p_DeathTime
+new p_WalletDeath
 
 new g_MsgInv
 new g_MsgTrade
@@ -65,8 +76,8 @@ new g_MsgSearch
 
 // the cells of each player: the kind in each (0: empty) and the count; g_Res is the count an open exchange holds of a cell (0: free)
 new g_On[MAX_PLAYERS + 1]                       // 1: his character is loaded and the cells are his arrangement
-new g_CK[MAX_PLAYERS + 1][INV_MAX_CELLS]
-new g_CN[MAX_PLAYERS + 1][INV_MAX_CELLS]
+new g_CK[INV_HOLDERS + 1][INV_MAX_CELLS]
+new g_CN[INV_HOLDERS + 1][INV_MAX_CELLS]
 new g_Res[MAX_PLAYERS + 1][INV_MAX_CELLS]
 new g_Over[MAX_PLAYERS + 1]                     // 1: a cell holds more than the stack limit (a limit lowered, or more than the grid can hold)
 new g_Lost[MAX_PLAYERS + 1]                     // items a packing could not place in any cell (only when more than INV_MAX_CELLS cells would be needed)
@@ -121,8 +132,10 @@ new g_Self[MAX_PLAYERS + 1]                     // this plugin is changing his c
 #define SR_FAR           4       // he went too far from the other
 #define SR_GONE          5       // he died, was handcuffed or lost his window
 #define SR_OFF           6       // the map is changing, or a switch was turned off
+#define SR_BODY          7       // the body is gone
+#define SR_THING         8       // the container is gone (a ship that left)
 
-new g_SrTarget[MAX_PLAYERS + 1]                 // the player this player is searching (0: nobody)
+new g_SrTarget[MAX_PLAYERS + 1]                 // the player this player is searching (0: nobody; above MAX_PLAYERS: a container, MAX_PLAYERS + 1 + its number)
 new g_SrBy[MAX_PLAYERS + 1]                     // the player who is searching this player (0: nobody)
 new g_SrPending[MAX_PLAYERS + 1]                // the header and the snapshot of the search window are due
 new g_SrShown[MAX_PLAYERS + 1]                  // what the searcher's game was told of the other's grid: its length, its flags, and each cell
@@ -194,6 +207,34 @@ new g_ZeroRes[INV_MAX_CELLS]
 new g_StackOf[INV_MAX_KINDS + 1]
 
 // the last values of the cvars the one second pass looks at
+new g_Quest[INV_MAX_KINDS + 1]                  // 1: inventory.ini marks the kind as a quest item
+new g_QuestKind[MAX_PLAYERS + 1]                // a drop of this quest item, asked for once more before g_QuestUntil, destroys it
+new Float:g_QuestUntil[MAX_PLAYERS + 1]
+
+// the containers in the world (their part is below): number b has its cells in g_CK and g_CN at MAX_PLAYERS + 1 + b
+#define BX_CLASS         "arp_h9_box"            // its entity, which ARP_Core finds for the use key: pev_iuser1 is the holder, pev_noise what the look-at line calls it
+#define BX_MODEL         "models/arp/w_backpack.mdl"
+#define BX_ORPHAN        2.0     // seconds without a body to lie in after which it is shown as a pack
+#define BX_GLOWFX        40      // the render effect that tells an H9 client to light the container, in its render colour (cl_dll/entity.cpp); other games draw it as it is
+#define BX_DEADFX        17      // kRenderFxDeadPlayer: the body TS leaves (classname deadcorpse), with the player's number in its render colour
+
+new p_BoxGlow
+new g_GlowNow                                   // arp_h9_boxglow and its colour as they were last read
+new g_BxOn[INV_BOXES]
+new g_BxEnt[INV_BOXES]
+new g_BxOwner[INV_BOXES]                        // the player whose body it is, while he is in the game
+new g_BxBody[INV_BOXES]                         // the body's entity, once TS has left it
+new g_BxCells[INV_BOXES]                        // the length of the grid the window shows
+new g_BxMoney[INV_BOXES]
+new g_BxPack[INV_BOXES]                         // 1: there is no body, and it is shown as a pack
+new g_BxName[INV_BOXES][INV_NAME_LEN]
+new g_BxKeep[INV_BOXES]                         // 1: another plugin's (ApolloRP_H9Box.inc): it stays, things go in as well, and that plugin is asked before every move
+new g_BxKey[INV_BOXES][INV_KEY_LEN]             // and its name in that plugin's books, the same after every restart
+new g_BxFwdAsk
+new g_BxFwdMenu
+new Float:g_BxUntil[INV_BOXES]
+new Float:g_BxSeen[INV_BOXES]                   // when there last was a body to lie in
+
 new g_LastSlots = -1
 new g_LastStack = -1
 
@@ -212,6 +253,15 @@ new Float:g_DbFailUntil                         // after a query failed nothing 
 new g_DbWrites                                  // how many writes, reads and laid-over arrangements since the map began (arp_h9_inv_dump says)
 new g_DbReads
 new g_DbApplied
+
+// a bot's body on a roleplay map has something on it
+new p_BotLoot
+new p_BotLootMin
+new p_BotLootMax
+new p_BotLootItem
+new p_BotLootItems
+
+#include <ApolloRP_H9Gear>
 
 // ---------------------------------------------------------------------------------------------------------------------- cvars and the limits
 
@@ -551,16 +601,13 @@ stock inv_item_name(kind,out[],len)
 // OPEN: byte op, byte flags, short cells shown, long wallet, long bank, string name, string job
 inv_send_open(id)
 {
-	new raw[33],name[INV_NAME_LEN],job[INV_NAME_LEN]
+	new raw[64],name[INV_NAME_LEN],job[INV_NAME_LEN]
 	get_user_name(id,raw,32)
 	inv_clean(raw,name,INV_NAME_LEN)
 
-	new JobId = ARP_GetUserJobId(id)
-	if(ARP_ValidJobId(JobId))
-	{
-		ARP_GetJobName(JobId,raw,32)
+	ARP_H9_JobShown(id,raw,charsmax(raw))
+	if(raw[0])
 		inv_clean(raw,job,INV_NAME_LEN)
-	}
 
 	inv_begin(id)
 	write_byte(INV_OP_OPEN)
@@ -614,6 +661,8 @@ inv_send_catalog(id,const kinds[],n)
 			g_CatSent[id][kinds[k]] = 1
 		}
 		message_end()
+
+		gear_send_kinds(id,kinds,first,fit)
 	}
 
 	return n
@@ -635,6 +684,8 @@ inv_send_slots(id,first,count)
 		g_SN[id][c] = g_CN[id][c]
 	}
 	message_end()
+
+	g_GearMarkSend[id] = 1
 }
 
 // MONEY: byte op, long wallet, long bank
@@ -826,6 +877,8 @@ inv_flush(id,maxmsgs = 6)
 		// the catalog is told again, so the cells of the player he is searching are sent again with it
 		if(g_SrTarget[id])
 			g_SrPending[id] = 1
+
+		gear_opened(id)
 	}
 
 	// the cells that differ from what he was sent, a run at a time
@@ -890,6 +943,9 @@ inv_flush(id,maxmsgs = 6)
 		sent++
 	}
 
+	if(!more && g_GearMarkSend[id])
+		gear_send_marks(id)
+
 	// the reserve of an open exchange
 	if(!more && sent < maxmsgs)
 	{
@@ -952,6 +1008,7 @@ stock inv_set_over(id)
 // forgets everything about a player's arrangement and his window
 stock inv_reset(id)
 {
+	gear_unlink(id)
 	sr_reset(id)
 
 	g_On[id] = 0
@@ -1145,7 +1202,7 @@ stock inv_added(id,kind,qty)
 
 	if(over > 0)
 	{
-		if(!slots)
+		if(!slots || g_GearForce)
 		{
 			inv_fat(g_CK[id],g_CN[id],kind,over)
 			placed += over
@@ -1508,7 +1565,7 @@ stock inv_op_give(id,cell,n,target)
 	if(rc == ARP_ITEM_FULL)
 	{
 		new name[33],text[96]
-		get_user_name(target,name,32)
+		h9_seen_name(target,name,32)
 		formatex(text,95,"%s's inventory is full.",name)
 
 		return inv_deny(id,text)
@@ -1537,8 +1594,8 @@ stock inv_op_show(id,cell,target)
 		return inv_say_result(id,rc)
 
 	new me[33],they[33],item[33],desc[64],disposable,text[192]
-	get_user_name(id,me,32)
-	get_user_name(target,they,32)
+	h9_seen_name(id,me,32)
+	h9_seen_name(target,they,32)
 	ARP_GetItemInfo(kind,item,32,desc,63,disposable)
 
 	new upme[33],upitem[33]
@@ -1566,10 +1623,24 @@ stock inv_op_info(id,kind)
 	if(kind < 1 || kind > INV_MAX_KINDS || !ARP_ValidItemId(kind))
 		return inv_deny(id,"There is no such item.")
 
+	if(gear_kind(kind))
+	{
+		gear_info(id,kind)
+
+		return 0
+	}
+
 	new name[33],desc[64],disposable
 	ARP_GetItemInfo(kind,name,32,desc,63,disposable)
 
-	inv_send_desc(id,kind,desc[0] ? desc : "No description.")
+	if(inv_quest(kind))
+	{
+		new text[96]
+		formatex(text,95,"Quest item. %s",desc)
+		inv_send_desc(id,kind,text)
+	}
+	else
+		inv_send_desc(id,kind,desc[0] ? desc : "No description.")
 
 	return 0
 }
@@ -1593,7 +1664,7 @@ stock tr_begin(id)
 stock tr_name(id,out[],len)
 {
 	new raw[33]
-	get_user_name(id,raw,32)
+	h9_seen_name(id,raw,32)
 	inv_clean(raw,out,len)
 }
 
@@ -1982,6 +2053,8 @@ stock tr_accept(id)
 	tr_name(a,name,INV_NAME_LEN)
 	tr_send_open(id,name)
 
+	gear_other(a)
+	gear_other(id)
 	inv_kick(a)
 	inv_kick(id)
 
@@ -2131,6 +2204,9 @@ stock tr_op_offer(id,cell,n,idx)
 
 	if(cell < 0 || cell >= shown || !g_CK[id][cell])
 		return inv_deny(id,"That cell is empty.")
+
+	if(inv_quest(g_CK[id][cell]))
+		return inv_deny(id,"That is a quest item: it stays with you.")
 
 	if(n < 1)
 		return inv_deny(id,"That is not a count.")
@@ -2377,8 +2453,8 @@ stock tr_execute(a,b)
 
 	// 4. the swap: nothing from here on can fail. The copies become the cells, the counts follow the cells, the money moves, both are saved.
 	new la[47],lb[47],na[33],nb[33]
-	get_user_name(a,na,32)
-	get_user_name(b,nb,32)
+	h9_seen_name(a,na,32)
+	h9_seen_name(b,nb,32)
 	strtoupper(na)
 	strtoupper(nb)
 
@@ -2477,7 +2553,7 @@ stock tr_op_seal(id)
 	if(fail_b)
 	{
 		new name[33],text[96]
-		get_user_name(p,name,32)
+		h9_seen_name(p,name,32)
 		formatex(text,95,"%s's inventory is full.",name)
 
 		return inv_deny(id,text)
@@ -2663,7 +2739,7 @@ stock inv_db_text(id,out[],len)
 		if(!g_CK[id][c] || g_CN[id][c] < 1 || !ARP_ValidItemId(g_CK[id][c]))
 			continue
 
-		ARP_GetItemName(g_CK[id][c],raw,32)
+		ARP_GetItemKey(g_CK[id][c],raw,32)
 
 		if(!raw[0] || contain(raw,"|") != -1)
 			continue
@@ -2909,8 +2985,8 @@ stock inv_db_apply(id,const text[])
 				copy(name,INV_NAME_LEN - 1,text[p + 1])
 				name[min(e - p - 1,INV_NAME_LEN - 1)] = 0
 
-				new k = inv_find_kind(name)
-				if(k && c >= 0 && c < INV_MAX_CELLS && n > 0)
+				new k = max(0,ARP_ItemByKey(name))
+				if(k > 0 && k <= INV_MAX_KINDS && c >= 0 && c < INV_MAX_CELLS && n > 0)
 				{
 					cell[np] = c
 					kind[np] = k
@@ -3005,24 +3081,42 @@ stock inv_db_apply(id,const text[])
 // 4 NOTE); the commands are "h9inv s take <cell> <n>" and "h9inv s close". arp_h9_search switches it (0: the use key on a handcuffed player does what it did: "That player cannot
 // make an exchange now."). docs\ARP_INVENTORY.txt, section 9, has the rules and the layouts.
 
-// the searcher's game draws the search window, and the feature is on
+// the searcher's game draws the search window, and the feature is on (arp_h9_search is for the search of a player: a container has its own switch)
 stock bool:sr_window(id)
-	return get_pcvar_num(p_Search) && inv_window(id) && g_MsgSearch > 0 && h9vgui_protocol(id) >= H9VGUI_SEARCH_PROTOCOL ? true : false
+	return (g_SrTarget[id] > MAX_PLAYERS || get_pcvar_num(p_Search)) && bx_window(id) ? true : false
+
+// the game draws the search window
+stock bool:bx_window(id)
+	return inv_window(id) && g_MsgSearch > 0 && h9vgui_protocol(id) >= H9VGUI_SEARCH_PROTOCOL ? true : false
+
+// what the window is told of the holder t, a player or a container: the length of the grid, the flags (bit 0 over capacity, bit 1 a body, bit 3 "h9inv s all" is known) and the money
+stock sr_shown(t)
+	return t > MAX_PLAYERS ? g_BxCells[t - MAX_PLAYERS - 1] : inv_shown(t)
+
+stock sr_flags(t)
+	return 8 | (t > MAX_PLAYERS ? (g_BxKeep[t - MAX_PLAYERS - 1] ? 6 : 2) : (inv_flags(t) & 1))
+
+stock sr_wallet(t)
+	return max(t > MAX_PLAYERS ? g_BxMoney[t - MAX_PLAYERS - 1] : ARP_GetUserWallet(t),0)
 
 stock sr_begin(id)
 	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgSearch,Float:{0.0,0.0,0.0},id)
 
-// OPEN: byte op, byte flags (bit 0 over capacity), short cells, string name
+// OPEN: byte op, byte flags (bit 0 over capacity, bit 1 a body, bit 2 a container that things go into as well, bit 3 "h9inv s all" is known), short cells, string name
 stock sr_send_open(s,t)
 {
 	new raw[33],name[INV_NAME_LEN]
-	get_user_name(t,raw,32)
+	if(t > MAX_PLAYERS)
+		copy(raw,32,g_BxName[t - MAX_PLAYERS - 1])
+	else
+		get_user_name(t,raw,32)
+
 	inv_clean(raw,name,INV_NAME_LEN)
 
 	sr_begin(s)
 	write_byte(SR_OP_OPEN)
-	write_byte(inv_flags(t) & 1)
-	write_short(inv_shown(t))
+	write_byte(sr_flags(t))
+	write_short(sr_shown(t))
 	write_string(name)
 	message_end()
 }
@@ -3084,7 +3178,7 @@ stock sr_deny(s,const text[])
 
 // the searcher's game reads the money op, and the switch is on
 stock bool:sr_money_window(s)
-	return get_pcvar_num(p_SearchMoney) && sr_window(s) && h9vgui_protocol(s) >= H9VGUI_SEARCHMONEY_PROTOCOL ? true : false
+	return (g_SrTarget[s] <= MAX_PLAYERS || !g_BxKeep[g_SrTarget[s] - MAX_PLAYERS - 1]) && (g_SrTarget[s] > MAX_PLAYERS || get_pcvar_num(p_SearchMoney)) && sr_window(s) && h9vgui_protocol(s) >= H9VGUI_SEARCHMONEY_PROTOCOL ? true : false
 
 // MONEY: byte op, long wallet: what the player searched has in his wallet (never the bank), so that the window can offer to take some of it
 stock sr_send_money(s,wallet)
@@ -3104,7 +3198,7 @@ stock sr_money_sync(s)
 	if(!t || g_SrPending[s] || !sr_money_window(s))
 		return
 
-	new wallet = max(ARP_GetUserWallet(t),0)
+	new wallet = sr_wallet(t)
 	if(wallet == g_SrMoney[s])
 		return
 
@@ -3126,7 +3220,7 @@ stock sr_flush(s)
 	if(!t || !sr_window(s))
 		return
 
-	new shown = inv_shown(t),flags = inv_flags(t) & 1,bool:more,bool:fresh
+	new shown = sr_shown(t),flags = sr_flags(t),bool:more,bool:fresh
 
 	if(g_SrPending[s] || shown != g_SrShown[s] || flags != g_SrFlags[s])
 	{
@@ -3205,7 +3299,7 @@ stock sr_flush(s)
 
 	// a player with nothing on him: the window opens all the same, and says so
 	if(fresh && !more && !inv_used(g_CK[t]))
-		sr_note(s,0,"He has nothing on him.")
+		sr_note(s,0,t > MAX_PLAYERS ? "There are no items here." : "He has nothing on him.")
 
 	if(!more)
 		sr_money_sync(s)
@@ -3225,7 +3319,7 @@ stock sr_end(s,reason)
 	g_SrPending[s] = 0
 	g_SrMoney[s] = -1
 
-	if(g_SrBy[t] == s)
+	if(t <= MAX_PLAYERS && g_SrBy[t] == s)
 		g_SrBy[t] = 0
 
 	if(reason >= 0)
@@ -3235,6 +3329,9 @@ stock sr_end(s,reason)
 // the first thing that stops a search, as the reason to close it with; -1 when it may go on
 stock sr_check(s,t)
 {
+	if(t > MAX_PLAYERS)
+		return bx_check(s,t)
+
 	if(!get_pcvar_num(p_Search))
 		return SR_OFF
 
@@ -3386,12 +3483,13 @@ stock sr_use(id,target)
 	if(g_SrTarget[id])
 		sr_end(id,-1)
 
+	gear_other(id)
 	g_SrTarget[id] = target
 	g_SrBy[target] = id
 	g_SrPending[id] = 1
 
 	new name[33]
-	get_user_name(id,name,32)
+	h9_seen_name(id,name,32)
 	client_print(target,print_chat,"[ARP] %s is searching you.",name)
 
 	// his own window first (it is opened for him if it is not open), then the other's cells
@@ -3419,14 +3517,20 @@ stock sr_take(s,cell,n)
 		return 1
 	}
 
-	if(cell < 0 || cell >= inv_shown(t) || !g_CK[t][cell])
+	if(cell < 0 || cell >= sr_shown(t) || !g_CK[t][cell])
 		return sr_deny(s,"That cell is empty.")
 
 	if(n < 1)
 		return sr_deny(s,"That is not a number.")
 
+	if(t > MAX_PLAYERS)
+		return bx_take(s,t,cell,n)
+
 	if(n > g_CN[t][cell])
 		return sr_deny(s,"He does not have that many.")
+
+	if(inv_quest(g_CK[t][cell]))
+		return sr_deny(s,"That is a quest item: it stays with him.")
 
 	new kind = g_CK[t][cell],take = n
 	if(inv_slots())
@@ -3458,6 +3562,7 @@ stock sr_take(s,cell,n)
 
 	log_amx("[ARP] search on %s: %s<%s> took %d %s from %s<%s>",map,sname,sauth,take,item,tname,tauth)
 	ARP_Log("Search on %s: ^"%s<%s>^" took %d ^"%s^" from ^"%s<%s>^"",map,sname,sauth,take,item,tname,tauth)
+	h9_crime(s,t,H9_CRIME_TAKE)
 
 	client_print(t,print_chat,"[ARP] %s took %d %s from you.",sname,take,item)
 
@@ -3497,6 +3602,9 @@ stock sr_take_money(s,n)
 	if(n < 1)
 		return sr_deny(s,"That is not a number.")
 
+	if(t > MAX_PLAYERS)
+		return bx_take_money(s,t,n)
+
 	new have = ARP_GetUserWallet(t)
 	if(have < 1)
 	{
@@ -3519,6 +3627,7 @@ stock sr_take_money(s,n)
 
 	log_amx("[ARP] search on %s: %s<%s> took %d from the wallet of %s<%s>",map,sname,sauth,take,tname,tauth)
 	ARP_Log("Search on %s: ^"%s<%s>^" took %d from the wallet of ^"%s<%s>^"",map,sname,sauth,take,tname,tauth)
+	h9_crime(s,t,H9_CRIME_TAKE)
 
 	new money[48]
 	inv_money(t,take,money,47)
@@ -3536,6 +3645,68 @@ stock sr_take_money(s,n)
 	inv_kick(t)
 
 	return 0
+}
+
+// h9inv s all: everything he sees there that fits, the money of a body or a can with it. Of a player in handcuffs the items alone: his wallet has its own buttons
+stock sr_take_all(s)
+{
+	new t = g_SrTarget[s],why = sr_check(s,t)
+	if(why >= 0)
+	{
+		sr_end(s,why)
+
+		return 1
+	}
+
+	new took,left,money,had = sr_count(t)
+	if(t > MAX_PLAYERS)
+	{
+		money = bx_move_money(s,t,g_BxMoney[t - MAX_PLAYERS - 1])
+		for(new c;c < sr_shown(t);c++)
+			if(g_CK[t][c])
+				took += bx_move(s,t,c,g_CN[t][c])
+	}
+	else
+	{
+		for(new c;c < sr_shown(t) && g_SrTarget[s] == t;c++)
+			if(g_CK[t][c] && !inv_quest(g_CK[t][c]) && (!inv_slots() || inv_room(g_CK[s],g_CN[s],g_Res[s],g_CK[t][c],inv_cap()) > 0))
+				sr_take(s,c,g_CN[t][c])
+		took = had - sr_count(t)
+	}
+
+	left = had - took
+	if(!took && !money)
+		return sr_deny(s,left ? "Your inventory is full." : "There is nothing here.")
+
+	new text[121],at
+	if(took)
+		at = formatex(text,120,"You took %d item%s",took,took == 1 ? "" : "s")
+	if(money)
+	{
+		new sum[48]
+		inv_money(s,money,sum,47,true)
+		at += formatex(text[at],120 - at,"%s%s",took ? " and " : "You took ",sum)
+		sr_money_sync(s)
+	}
+	formatex(text[at],120 - at,left ? ". The rest does not fit." : ".")
+
+	sr_note(s,0,text)
+	if(t > MAX_PLAYERS)
+		bx_kick(t)
+	inv_kick(s)
+
+	return 0
+}
+
+// what may be taken of the holder: quest items stay with him
+stock sr_count(t)
+{
+	new n
+	for(new c;c < sr_shown(t);c++)
+		if(g_CK[t][c] && (t > MAX_PLAYERS || !inv_quest(g_CK[t][c])))
+			n += g_CN[t][c]
+
+	return n
 }
 
 // h9inv s <sub> ...
@@ -3566,6 +3737,21 @@ stock sr_command(id,const sub[],const a2[],const a3[])
 		return sr_take(id,c,n)
 	}
 
+	if(equal(sub,"all"))
+		return g_SrTarget[id] ? sr_take_all(id) : inv_deny(id,"Nothing is open.")
+
+	if(equal(sub,"put"))
+	{
+		new c = inv_arg(a2),n = inv_arg(a3)
+		if(!g_SrTarget[id])
+			return inv_deny(id,"Nothing is open.")
+
+		if(c < 0 || n < 0)
+			return sr_deny(id,"That is not a number.")
+
+		return sr_put(id,c,n)
+	}
+
 	if(equal(sub,"money"))
 	{
 		new n = inv_arg(a2)
@@ -3581,10 +3767,1031 @@ stock sr_command(id,const sub[],const a2[],const a3[])
 	return 1
 }
 
+// ---------------------------------------------------------------------------------------------------------------------- the bodies of the dead
+//
+// arp_h9_deathloot 1: what a player carries when he dies, and the wallet that arp_wallet_death empties, goes into a container that lies in his body. Quest items stay with him. Anyone
+// who presses the use key on the body has its cells beside his own in the search window (H9Search with bit 1 of OPEN's flags) and takes what he wants of them, several people at a
+// time; a game without the window takes all that fits at once. After arp_h9_deathloot_time seconds the body is gone, with what nobody took.
+//
+// The items are in one place only: the player's count goes down and the container's goes up in one function (ARP_InvOnDeath), and a take does the opposite. The dead player is saved at
+// once, so a server that stops does not give him back what others took. Until TS has left its body (classname deadcorpse, after the death camera) the container follows the player
+// himself; a player who leaves before that, or whose body TS does not draw, leaves a pack.
+
+stock bx_holder(b)
+	return MAX_PLAYERS + 1 + b
+
+// the container's cells, money and name, and who looks into it, are forgotten, and its entity goes
+stock bx_free(b,reason)
+{
+	new h = bx_holder(b)
+
+	for(new s = 1;s <= MAX_PLAYERS;s++)
+		if(g_SrTarget[s] == h)
+			sr_end(s,reason)
+
+	if(g_BxEnt[b] && pev_valid(g_BxEnt[b]))
+		engfunc(EngFunc_RemoveEntity,g_BxEnt[b])
+
+	for(new c;c < INV_MAX_CELLS;c++)
+	{
+		g_CK[h][c] = 0
+		g_CN[h][c] = 0
+	}
+
+	g_BxOn[b] = 0
+	g_BxEnt[b] = 0
+	g_BxOwner[b] = 0
+	g_BxBody[b] = 0
+	g_BxMoney[b] = 0
+	g_BxPack[b] = 0
+	g_BxKeep[b] = 0
+	g_BxKey[b][0] = 0
+	g_BxName[b][0] = 0
+}
+
+// the entity is put at the feet of the body (a player or a deadcorpse), where the eye looks for it
+stock bx_follow(b,ent)
+{
+	new Float:at[3],Float:mins[3]
+	pev(ent,pev_origin,at)
+	pev(ent,pev_mins,mins)
+	at[2] += mins[2] + 10.0
+	engfunc(EngFunc_SetOrigin,g_BxEnt[b],at)
+
+	g_BxSeen[b] = get_gametime()
+}
+
+// the body TS left of the player, which no other container lies in and which is where this one is: 0 when there is none (yet)
+stock bx_find_body(b)
+{
+	new ent,Float:colour[3],Float:at[3],Float:here[3]
+	pev(g_BxEnt[b],pev_origin,here)
+
+	while((ent = engfunc(EngFunc_FindEntityByString,ent,"classname","deadcorpse")) > 0)
+	{
+		pev(ent,pev_rendercolor,colour)
+		if(pev(ent,pev_renderfx) != BX_DEADFX || floatround(colour[0]) != g_BxOwner[b])
+			continue
+
+		pev(ent,pev_origin,at)
+		if(get_distance_f(at,here) > 200.0)
+			continue
+
+		new taken
+		for(new o;o < INV_BOXES;o++)
+			if(g_BxOn[o] && g_BxBody[o] == ent)
+				taken = 1
+
+		if(!taken)
+			return ent
+	}
+
+	return 0
+}
+
+// every pass: the containers whose time is over go, the others follow their body
+stock bx_tick()
+{
+	new Float:now = get_gametime()
+
+	for(new b;b < INV_BOXES;b++)
+	{
+		if(!g_BxOn[b] || g_BxKeep[b])
+			continue
+
+		if(now >= g_BxUntil[b] || !pev_valid(g_BxEnt[b]))
+		{
+			bx_log_gone(b)
+			bx_free(b,SR_BODY)
+
+			continue
+		}
+
+		if(g_BxPack[b])
+			continue
+
+		if(g_BxBody[b])
+		{
+			new name[16]
+			if(pev_valid(g_BxBody[b]))
+				pev(g_BxBody[b],pev_classname,name,15)
+
+			if(equal(name,"deadcorpse"))
+			{
+				bx_follow(b,g_BxBody[b])
+
+				continue
+			}
+
+			g_BxBody[b] = 0
+			g_BxOwner[b] = 0
+		}
+
+		new id = g_BxOwner[b]
+		if(id)
+		{
+			new body = bx_find_body(b)
+			if(body)
+			{
+				// the body's own time (reTS dlls\ts_deadcorpse.cpp): it stays as long as what is in it
+				g_BxBody[b] = body
+				set_pev(body,pev_fuser1,g_BxUntil[b])
+				bx_follow(b,body)
+
+				continue
+			}
+
+			// he still lies there himself (the death camera)
+			if(is_user_connected(id) && !is_user_alive(id) && !pev(id,pev_iuser1))
+			{
+				bx_follow(b,id)
+
+				continue
+			}
+		}
+
+		if(now - g_BxSeen[b] < BX_ORPHAN && id)
+			continue
+
+		g_BxOwner[b] = 0
+		g_BxPack[b] = 1
+
+		if(file_exists(BX_MODEL))
+		{
+			engfunc(EngFunc_SetModel,g_BxEnt[b],BX_MODEL)
+			engfunc(EngFunc_SetSize,g_BxEnt[b],Float:{-2.5,-2.5,-2.5},Float:{2.5,2.5,2.5})
+			engfunc(EngFunc_DropToFloor,g_BxEnt[b])
+		}
+	}
+}
+
+// a player leaves the game: a body TS has just left of him is found first, and after this his number may be somebody else's
+stock bx_left(id)
+{
+	bx_tick()
+
+	for(new b;b < INV_BOXES;b++)
+		if(g_BxOn[b] && g_BxOwner[b] == id && !g_BxBody[b])
+			g_BxOwner[b] = 0
+}
+
+stock bx_log_gone(b)
+{
+	new h = bx_holder(b),items
+	for(new c;c < INV_MAX_CELLS;c++)
+		items += g_CN[h][c]
+
+	if(items || g_BxMoney[b])
+		ARP_Log("Death: ^"%s^" is gone, with %d item(s) and %d that nobody took",g_BxName[b],items,g_BxMoney[b])
+}
+
+// a container that is free, or -1
+stock bx_empty()
+{
+	for(new b;b < INV_BOXES;b++)
+		if(!g_BxOn[b])
+			return b
+
+	return -1
+}
+
+// full rows: the window has six in a row
+stock bx_rows(b)
+	g_BxCells[b] = clamp(((inv_last(g_CK[bx_holder(b)]) + 5) / 6) * 6,12,INV_MAX_CELLS - INV_MAX_CELLS % 6)
+
+// container b is the body of this player, with nothing in it yet. Returns 0 when it cannot be made.
+stock bx_body(b,id)
+{
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+	if(!pev_valid(ent))
+		return 0
+
+	new h = bx_holder(b),name[33]
+	get_user_name(id,name,32)
+
+	g_BxOn[b] = 1
+	g_BxEnt[b] = ent
+	g_BxOwner[b] = id
+	g_BxBody[b] = 0
+	g_BxPack[b] = 0
+	g_BxMoney[b] = 0
+	g_BxUntil[b] = get_gametime() + floatclamp(get_pcvar_float(p_DeathTime),10.0,3600.0)
+	formatex(g_BxName[b],INV_NAME_LEN - 1,"Body of %s",name)
+
+	set_pev(ent,pev_classname,BX_CLASS)
+	set_pev(ent,pev_iuser1,h)
+	set_pev(ent,pev_noise,g_BxName[b])
+	bx_follow(b,id)
+
+	for(new c;c < INV_MAX_CELLS;c++)
+	{
+		g_CK[h][c] = 0
+		g_CN[h][c] = 0
+	}
+
+	return 1
+}
+
+// a bot died (arp_h9_botloot 1): it has no wallet and no items, so its body is given some credits and now and then one thing of arp_h9_botloot_items
+stock bx_bot(id)
+{
+	if(!get_pcvar_num(p_BotLoot) || !get_pcvar_num(p_DeathLoot))
+		return
+
+	// bodies of bots never take the last containers
+	new used
+	for(new i;i < INV_BOXES;i++)
+		used += g_BxOn[i] ? 1 : 0
+
+	new b = bx_empty()
+	if(b < 0 || used > INV_BOXES / 2 || !bx_body(b,id))
+		return
+
+	new low = max(0,get_pcvar_num(p_BotLootMin))
+	g_BxMoney[b] = random_num(low,max(low,get_pcvar_num(p_BotLootMax)))
+
+	if(random_num(1,100) <= get_pcvar_num(p_BotLootItem))
+	{
+		static text[256],one[33]
+		get_pcvar_string(p_BotLootItems,text,255)
+
+		new num = 1,at
+		for(new i;text[i];i++)
+			num += text[i] == ';' ? 1 : 0
+
+		for(new skip = random_num(0,num - 1);skip > 0 && text[at];at++)
+			skip -= text[at] == ';' ? 1 : 0
+
+		copyc(one,32,text[at],';')
+		trim(one)
+
+		new kind = one[0] ? ARP_ItemByKey(one) : 0
+		if(kind > 0 && kind <= INV_MAX_KINDS)
+		{
+			g_CK[bx_holder(b)][0] = kind
+			g_CN[bx_holder(b)][0] = 1
+		}
+	}
+
+	bx_rows(b)
+}
+
+// ARP_Core: a player died, and his wallet is not emptied yet
+public ARP_InvOnDeath(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return
+
+	if(is_user_bot(id) && !g_On[id])
+	{
+		bx_bot(id)
+
+		return
+	}
+
+	if(!g_On[id])
+		return
+
+	// an exchange holds some of his cells, and a search of him may be open: they end first
+	inv_died(id)
+
+	if(!get_pcvar_num(p_DeathLoot))
+		return
+
+	// every container is in use: he keeps what he has, the wallet aside (arp_wallet_death)
+	new b = bx_empty()
+	if(b < 0)
+		return
+
+	new carried,money = get_pcvar_num(p_WalletDeath) ? max(ARP_GetUserWallet(id),0) : 0
+	for(new kind = 1;kind <= INV_MAX_KINDS && ARP_ValidItemId(kind);kind++)
+		if(!inv_quest(kind) && ARP_GetUserItemNum(id,kind) > 0)
+			carried = 1
+
+	if(!carried && !money)
+		return
+
+	if(!bx_body(b,id))
+		return
+
+	new h = bx_holder(b),name[33],auth[36],map[33],items
+	get_user_name(id,name,32)
+	get_user_authid(id,auth,35)
+	get_mapname(map,32)
+
+	for(new kind = 1;kind <= INV_MAX_KINDS && ARP_ValidItemId(kind);kind++)
+	{
+		new have = ARP_GetUserItemNum(id,kind)
+		if(have < 1 || inv_quest(kind))
+			continue
+
+		ARP_SetUserItemNum(id,kind,0)
+
+		// what left him is what goes in
+		new gone = have - ARP_GetUserItemNum(id,kind)
+		if(gone < 1)
+			continue
+
+		new put = inv_place(g_CK[h],g_CN[h],g_ZeroRes,kind,gone,INV_MAX_CELLS)
+		if(put < gone)
+			put += inv_fat(g_CK[h],g_CN[h],kind,gone - put)
+
+		items += put
+	}
+
+	if(money)
+	{
+		ARP_SetUserWallet(id,0)
+		g_BxMoney[b] = money
+	}
+	else
+		g_BxMoney[b] = 0
+
+	bx_rows(b)
+
+	ARP_SaveUser(id)
+
+	log_amx("[ARP] death on %s: %s<%s> left %d item(s) and %d in the body",map,name,auth,items,money)
+	ARP_Log("Death on %s: ^"%s<%s>^" left %d item(s) and %d in the body",map,name,auth,items,money)
+
+	client_print(id,print_chat,"[ARP] What you carried is on your body for %d seconds. Anyone can take it.",floatround(g_BxUntil[b] - get_gametime()))
+}
+
+// the first thing that stops a look into a container, as the reason to close it with; -1 when it may go on
+stock bx_check(s,t)
+{
+	new b = t - MAX_PLAYERS - 1
+
+	if(!is_user_connected(s) || !is_user_alive(s) || !g_On[s] || !inv_window(s) || tr_restrained(s))
+		return SR_GONE
+
+	if(b < 0 || b >= INV_BOXES || !g_BxOn[b] || !pev_valid(g_BxEnt[b]))
+		return SR_BODY
+
+	if(float(get_entity_distance(s,g_BxEnt[b])) > get_pcvar_float(p_SearchRange))
+		return SR_FAR
+
+	return -1
+}
+
+// who took what out of a container, for the two logs
+stock bx_log(s,b,const what[])
+{
+	new name[33],auth[36],map[33]
+	get_user_name(s,name,32)
+	get_user_authid(s,auth,35)
+	get_mapname(map,32)
+
+	if(g_BxKeep[b])
+	{
+		ARP_Log("Storage on %s: ^"%s<%s>^" took %s from ^"%s^"",map,name,auth,what,g_BxName[b])
+
+		return
+	}
+
+	log_amx("[ARP] death on %s: %s<%s> took %s from: %s",map,name,auth,what,g_BxName[b])
+	ARP_Log("Death on %s: ^"%s<%s>^" took %s from ^"%s^"",map,name,auth,what,g_BxName[b])
+}
+
+// The plugin whose container it is (ApolloRP_H9Box.inc) is told what is about to be moved, with the counts as they will be; false: it refuses
+stock bool:bx_ask(id,b,what,cell,kind,boxnum,idnum)
+{
+	if(!g_BxKeep[b])
+		return true
+
+	new refuse
+	if(g_BxFwdAsk > 0)
+		ExecuteForward(g_BxFwdAsk,refuse,id,g_BxEnt[b],what,cell,kind,boxnum,idnum)
+
+	return refuse == 0 && g_BxOn[b] && g_BxKeep[b] ? true : false
+}
+
+// ARP_H9Guns: a stored weapon's state goes with it, into a container (H9Guns_Into) or out of one (H9Guns_Claim)
+stock bx_gun(const call[],id,kind,b)
+{
+	if(callfunc_begin(call,"ARP_H9Guns.amxx") != 1)
+		return
+
+	callfunc_push_int(id)
+	callfunc_push_int(kind)
+	callfunc_push_str(g_BxKey[b],false)
+	callfunc_end()
+}
+
+// up to n of a cell go to the player, as many as he has room for; returns how many did
+stock bx_move(s,t,cell,n)
+{
+	new kind = g_CK[t][cell],take = min(n,g_CN[t][cell])
+	if(inv_slots())
+		take = min(take,inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()))
+
+	if(take < 1 || !bx_ask(s,t - MAX_PLAYERS - 1,BOX_TAKE,cell,kind,g_CN[t][cell] - take,ARP_GetUserItemNum(s,kind) + take))
+		return 0
+
+	bx_gun("H9Guns_Claim",s,kind,t - MAX_PLAYERS - 1)
+	if(!ARP_SetUserItemNum(s,kind,ARP_GetUserItemNum(s,kind) + take))
+		return 0
+
+	g_CN[t][cell] -= take
+	if(g_CN[t][cell] < 1)
+	{
+		g_CK[t][cell] = 0
+		g_CN[t][cell] = 0
+	}
+
+	new item[33],what[48]
+	ARP_GetItemName(kind,item,32)
+	formatex(what,47,"%d %s",take,item)
+	bx_log(s,t - MAX_PLAYERS - 1,what)
+
+	return take
+}
+
+// Up to n of one of his cells go into a container that takes things: first onto what there is of the kind, then into empty cells, one cell of the container at a
+// time, so that each step is one whole change for the plugin that keeps it. Returns how many went in, -1 for a refusal.
+stock bx_put(s,t,cell,n)
+{
+	new b = t - MAX_PLAYERS - 1,kind = g_CK[s][cell],left = min(n,g_CN[s][cell] - g_Res[s][cell]),put
+
+	while(left > 0)
+	{
+		new to = -1,sm = inv_stackmax(kind)
+		for(new c;c < g_BxCells[b] && to < 0;c++)
+			if(g_CK[t][c] == kind && g_CN[t][c] < sm)
+				to = c
+		if(to < 0)
+			to = inv_first_empty(g_CK[t],g_BxCells[b])
+		if(to < 0)
+			break
+
+		new step = min(left,sm - g_CN[t][to]),have = ARP_GetUserItemNum(s,kind)
+		if(have < step)
+			break
+
+		if(!bx_ask(s,b,BOX_PUT,to,kind,g_CN[t][to] + step,have - step))
+			return put ? put : -1
+
+		bx_gun("H9Guns_Into",s,kind,b)
+		g_ActKind[s] = kind
+		g_ActCell[s] = cell
+		ARP_SetUserItemNum(s,kind,have - step)
+		g_ActKind[s] = 0
+		g_ActCell[s] = -1
+
+		g_CK[t][to] = kind
+		g_CN[t][to] += step
+		put += step
+		left -= step
+	}
+
+	if(put)
+	{
+		new name[33],auth[36],map[33],item[33]
+		get_user_name(s,name,32)
+		get_user_authid(s,auth,35)
+		get_mapname(map,32)
+		ARP_GetItemName(kind,item,32)
+		ARP_Log("Storage on %s: ^"%s<%s>^" put %d %s into ^"%s^"",map,name,auth,put,item,g_BxName[b])
+
+		bx_kick(t)
+	}
+
+	return put
+}
+
+// the others who look into a container see what was moved
+stock bx_kick(t)
+{
+	for(new o = 1;o <= MAX_PLAYERS;o++)
+		if(g_SrTarget[o] == t)
+			inv_kick(o)
+}
+
+// h9inv s put <cell> <n>: n of one of his own cells go into the container he has open
+stock sr_put(s,cell,n)
+{
+	new t = g_SrTarget[s],why = sr_check(s,t)
+	if(why >= 0)
+	{
+		sr_end(s,why)
+
+		return 1
+	}
+
+	if(t <= MAX_PLAYERS || !g_BxKeep[t - MAX_PLAYERS - 1])
+		return sr_deny(s,"Nothing can be put in there.")
+
+	if(cell >= INV_MAX_CELLS || !g_CK[s][cell])
+		return sr_deny(s,"That cell is empty.")
+
+	if(n < 1)
+		return sr_deny(s,"That is not a number.")
+
+	if(inv_quest(g_CK[s][cell]))
+		return sr_deny(s,"That is a quest item: it stays with you.")
+
+	new item[33],text[121],want = min(n,g_CN[s][cell])
+	ARP_GetItemName(g_CK[s][cell],item,32)
+
+	new put = bx_put(s,t,cell,want)
+	if(put < 0)
+		return sr_deny(s,"You may not do that.")
+
+	if(put < 1)
+		return sr_deny(s,"There is no room in there.")
+
+	if(put < want)
+		formatex(text,120,"You put in %d of %d %s.",put,want,item)
+	else
+		formatex(text,120,"You put in %d %s.",put,item)
+
+	sr_note(s,0,text)
+	inv_kick(s)
+
+	return 0
+}
+
+// h9inv s take <cell> <n> with a container open
+stock bx_take(s,t,cell,n)
+{
+	new item[33],text[121],want = min(n,g_CN[t][cell])
+	ARP_GetItemName(g_CK[t][cell],item,32)
+
+	new kind = g_CK[t][cell],took = bx_move(s,t,cell,want)
+	if(took < 1)
+		return sr_deny(s,inv_slots() && inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()) < 1 ? "Your inventory is full." : "You may not do that.")
+
+	if(g_BxKeep[t - MAX_PLAYERS - 1])
+		bx_kick(t)
+
+	if(took < want)
+		formatex(text,120,"You took %d of %d %s. Your inventory is full.",took,want,item)
+	else
+		formatex(text,120,"You took %d %s.",took,item)
+
+	sr_note(s,0,text)
+	inv_kick(s)
+
+	return 0
+}
+
+// up to n of the container's money goes to the player's wallet; returns how much did
+stock bx_move_money(s,t,n)
+{
+	new b = t - MAX_PLAYERS - 1,take = min(n,g_BxMoney[b])
+	if(take < 1)
+		return 0
+
+	g_BxMoney[b] -= take
+	ARP_SetUserWallet(s,ARP_GetUserWallet(s) + take)
+
+	new what[32]
+	formatex(what,31,"%d of the money",take)
+	bx_log(s,b,what)
+
+	return take
+}
+
+// h9inv s money <n> with a container open
+stock bx_take_money(s,t,n)
+{
+	new took = bx_move_money(s,t,n)
+	if(took < 1)
+	{
+		sr_money_sync(s)
+
+		return sr_deny(s,"There is no money here.")
+	}
+
+	new money[48],text[121]
+	inv_money(s,took,money,47,true)
+	formatex(text,120,"You took %s.",money)
+	sr_note(s,0,text)
+
+	sr_money_sync(s)
+	inv_kick(s)
+
+	return 0
+}
+
+// the use key on a container, for a game that does not draw the window: all that fits, at once
+stock bx_grab(id,t)
+{
+	new took,left,money = bx_move_money(id,t,g_BxMoney[t - MAX_PLAYERS - 1])
+
+	for(new c;c < INV_MAX_CELLS;c++)
+	{
+		if(!g_CK[t][c])
+			continue
+
+		took += bx_move(id,t,c,g_CN[t][c])
+		left += g_CN[t][c]
+	}
+
+	if(!took && !money)
+	{
+		client_print(id,print_chat,"[ARP] %s",left ? "Your inventory is full." : "There is nothing here.")
+
+		return
+	}
+
+	new text[48]
+	inv_money(id,money,text,47)
+	client_print(id,print_chat,"[ARP] You took %d item%s and %s.%s",took,took == 1 ? "" : "s",text,left ? " Your inventory is full." : "")
+}
+
+// ARP_Core: the use key on a container (the player, its entity)
+public EventContainerUse(Name[],Data[],Len)
+{
+	new id = Data[0],ent = Data[1]
+	if(id < 1 || id > MAX_PLAYERS || !g_On[id] || !is_user_alive(id) || !pev_valid(ent))
+		return PLUGIN_CONTINUE
+
+	new t = pev(ent,pev_iuser1),b = t - MAX_PLAYERS - 1
+	if(b < 0 || b >= INV_BOXES || !g_BxOn[b] || g_BxEnt[b] != ent)
+		return PLUGIN_CONTINUE
+
+	if(g_SrBy[id])
+		sr_settle(g_SrBy[id])
+
+	if(tr_restrained(id) || g_SrBy[id])
+	{
+		inv_note(id,1,"You cannot do that now.")
+
+		return PLUGIN_HANDLED
+	}
+
+	tr_expire(id)
+
+	if(g_TrState[id] != TR_IDLE)
+	{
+		inv_note(id,1,"Finish your exchange first.")
+
+		return PLUGIN_HANDLED
+	}
+
+	if(g_BxKeep[b])
+	{
+		if(!bx_ask(id,b,BOX_OPEN,0,0,0,0))
+			return PLUGIN_HANDLED
+
+		if(!bx_window(id))
+		{
+			new none
+			if(g_BxFwdMenu > 0)
+				ExecuteForward(g_BxFwdMenu,none,id,ent)
+
+			return PLUGIN_HANDLED
+		}
+	}
+	else if(!bx_window(id))
+	{
+		bx_grab(id,t)
+
+		return PLUGIN_HANDLED
+	}
+
+	// the use key again: he is done with it
+	if(g_SrTarget[id] == t)
+	{
+		sr_end(id,SR_CLOSED)
+
+		return PLUGIN_HANDLED
+	}
+
+	if(g_SrTarget[id])
+		sr_end(id,-1)
+
+	gear_other(id)
+	g_SrTarget[id] = t
+	g_SrPending[id] = 1
+
+	// a game that has no buttons for the money is given it
+	if(!g_BxKeep[b] && !sr_money_window(id))
+		bx_move_money(id,t,g_BxMoney[b])
+
+	if(g_Open[id])
+		inv_flush(id)
+	else
+		inv_open(id)
+
+	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the containers of other plugins
+//
+// A hold or a crate that another plugin keeps (ApolloRP_H9Box.inc has the natives and the two forwards). It is one of the containers above: the same window, the same limits, several
+// people at a time. The plugin is asked before anything moves, with the counts as they will be, so that it can write both sides in one step.
+
+// the container of an entity, -1 for none
+stock bx_of(ent)
+{
+	if(ent < 1 || !pev_valid(ent))
+		return -1
+
+	new b = pev(ent,pev_iuser1) - MAX_PLAYERS - 1
+
+	return b >= 0 && b < INV_BOXES && g_BxOn[b] && g_BxKeep[b] && g_BxEnt[b] == ent ? b : -1
+}
+
+// arp_h9_boxglow 1: the container has a soft light, in the colour of the packs' glow (arp_h9_itemglow_color). Only one with a model is drawn, so a hold without one has none
+stock bx_glow(b)
+{
+	new ent = g_BxEnt[b],Float:rgb[3]
+	if(!pev_valid(ent))
+		return
+
+	if(!g_GlowNow)
+	{
+		if(pev(ent,pev_renderfx) == BX_GLOWFX)
+			set_pev(ent,pev_renderfx,0)
+		return
+	}
+
+	rgb[0] = float((g_GlowNow >> 16) & 255)
+	rgb[1] = float((g_GlowNow >> 8) & 255)
+	rgb[2] = float(g_GlowNow & 255)
+	set_pev(ent,pev_renderfx,BX_GLOWFX)
+	set_pev(ent,pev_rendercolor,rgb)
+}
+
+// the setting as one number: 0 for no light, else the colour
+stock bx_glow_read()
+{
+	if(!get_pcvar_num(p_BoxGlow))
+		return 0
+
+	new shade[32],red[8],green[8],blue[8]
+	get_cvar_string("arp_h9_itemglow_color",shade,31)
+
+	new n = parse(shade,red,7,green,7,blue,7)
+	new rgb = clamp(str_to_num(red),0,255) << 16 | clamp(str_to_num(green),0,255) << 8 | clamp(str_to_num(blue),0,255)
+
+	return n < 3 || !rgb ? 180 << 16 | 60 << 8 | 255 : rgb
+}
+
+// once a second: a change of the setting reaches the containers that are there
+stock bx_glow_poll()
+{
+	new now = bx_glow_read()
+	if(now == g_GlowNow)
+		return
+
+	g_GlowNow = now
+	for(new b;b < INV_BOXES;b++)
+		if(g_BxOn[b] && g_BxKeep[b])
+			bx_glow(b)
+}
+
+public _ARP_BoxMake(plugin,params)
+{
+	new b = -1
+	for(new i;i < INV_BOXES && b < 0;i++)
+		if(!g_BxOn[i])
+			b = i
+
+	if(b < 0)
+		return 0
+
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+	if(!pev_valid(ent))
+		return 0
+
+	new h = bx_holder(b),Float:at[3],model[64]
+	get_array_f(2,at,3)
+	get_string(4,model,63)
+
+	for(new c;c < INV_MAX_CELLS;c++)
+	{
+		g_CK[h][c] = 0
+		g_CN[h][c] = 0
+	}
+
+	g_BxOn[b] = 1
+	g_BxKeep[b] = 1
+	g_BxEnt[b] = ent
+	g_BxOwner[b] = 0
+	g_BxBody[b] = 0
+	g_BxPack[b] = 0
+	g_BxMoney[b] = 0
+	g_BxCells[b] = clamp(get_param(3),1,INV_MAX_CELLS)
+	get_string(1,g_BxName[b],INV_NAME_LEN - 1)
+	get_string(5,g_BxKey[b],INV_KEY_LEN - 1)
+
+	set_pev(ent,pev_classname,BX_CLASS)
+	set_pev(ent,pev_iuser1,h)
+	set_pev(ent,pev_noise,g_BxName[b])
+
+	if(model[0])
+		engfunc(EngFunc_SetModel,ent,model)
+
+	engfunc(EngFunc_SetOrigin,ent,at)
+	bx_glow(b)
+
+	return ent
+}
+
+public _ARP_BoxFree(plugin,params)
+{
+	new b = bx_of(get_param(1))
+	if(b < 0)
+		return 0
+
+	bx_free(b,SR_THING)
+
+	return 1
+}
+
+public _ARP_BoxUsers(plugin,params)
+{
+	new b = bx_of(get_param(1)),users
+	if(b >= 0)
+		for(new s = 1;s <= MAX_PLAYERS;s++)
+			if(g_SrTarget[s] == bx_holder(b))
+				users++
+
+	return users
+}
+
+public _ARP_BoxSet(plugin,params)
+{
+	new b = bx_of(get_param(1)),c = get_param(2),kind = get_param(3),n = get_param(4)
+	if(b < 0 || c < 0 || c >= INV_MAX_CELLS)
+		return 0
+
+	new h = bx_holder(b)
+	g_CK[h][c] = n > 0 ? kind : 0
+	g_CN[h][c] = max(n,0)
+
+	// a hold that was made smaller still shows what is in it
+	if(n > 0 && c >= g_BxCells[b])
+		g_BxCells[b] = c + 1
+
+	bx_kick(h)
+
+	return 1
+}
+
+public _ARP_BoxVoid(plugin,params)
+{
+	new kind = get_param(1),cleared
+	if(kind < 1)
+		return 0
+
+	for(new b;b < INV_BOXES;b++)
+	{
+		if(!g_BxOn[b] || g_BxKeep[b])
+			continue
+
+		new h = bx_holder(b),found
+		for(new c;c < INV_MAX_CELLS;c++)
+			if(g_CK[h][c] == kind)
+			{
+				g_CK[h][c] = 0
+				g_CN[h][c] = 0
+				found = 1
+			}
+		if(found)
+		{
+			bx_kick(h)
+			cleared++
+		}
+	}
+
+	return cleared
+}
+
+public _ARP_BoxGet(plugin,params)
+{
+	new b = bx_of(get_param(1)),c = get_param(2)
+	if(b < 0 || c < 0 || c >= g_BxCells[b])
+		return 0
+
+	set_param_byref(3,g_CK[bx_holder(b)][c])
+	set_param_byref(4,g_CN[bx_holder(b)][c])
+
+	return 1
+}
+
+// whether a player may reach into the container without the window: what bx_check looks at, the window aside
+stock bool:bx_reach(id,b)
+{
+	if(b < 0 || id < 1 || id > MAX_PLAYERS || !g_On[id] || !is_user_alive(id) || tr_restrained(id) || g_TrState[id] != TR_IDLE || g_SrBy[id])
+		return false
+
+	return float(get_entity_distance(id,g_BxEnt[b])) <= get_pcvar_float(p_SearchRange)
+}
+
+public _ARP_BoxTake(plugin,params)
+{
+	new id = get_param(1),b = bx_of(get_param(2)),c = get_param(3),n = get_param(4)
+	if(!bx_reach(id,b) || c < 0 || c >= g_BxCells[b] || !g_CK[bx_holder(b)][c] || n < 1)
+		return 0
+
+	new took = bx_move(id,bx_holder(b),c,n)
+	if(took > 0)
+		bx_kick(bx_holder(b))
+
+	return took
+}
+
+public _ARP_BoxPut(plugin,params)
+{
+	new id = get_param(1),b = bx_of(get_param(2)),kind = get_param(3),left = get_param(4),put
+	if(!bx_reach(id,b) || kind < 1 || inv_quest(kind))
+		return 0
+
+	for(new c;c < INV_MAX_CELLS && left > 0;c++)
+	{
+		if(g_CK[id][c] != kind)
+			continue
+
+		new did = bx_put(id,bx_holder(b),c,left)
+		if(did < 1)
+			break
+
+		put += did
+		left -= did
+	}
+
+	return put
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- quest items
+//
+// An item that inventory.ini marks "quest" stays with its owner: not dropped, given, exchanged or taken in a search, and not left in his body. He can destroy it: a drop asks him to do
+// it again within ten seconds, and the second one destroys it.
+
+stock inv_quest(kind)
+	return kind > 0 && kind <= INV_MAX_KINDS && g_Quest[kind]
+
+// Item_Give: the player, the other, the item, the count
+public EventItemGive(Name[],Data[],Len)
+{
+	if(!inv_quest(Data[2]))
+		return PLUGIN_CONTINUE
+
+	inv_note(Data[0],1,"That is a quest item: it stays with you.")
+
+	return PLUGIN_HANDLED
+}
+
+// Item_Drop: the player, the item, the count
+public EventItemDrop(Name[],Data[],Len)
+{
+	new id = Data[0],kind = Data[1],n = Data[2]
+	if(!inv_quest(kind) || id < 1 || id > MAX_PLAYERS)
+		return PLUGIN_CONTINUE
+
+	new item[33],text[121],Float:now = get_gametime()
+	ARP_GetItemName(kind,item,32)
+
+	if(g_QuestKind[id] != kind || now >= g_QuestUntil[id])
+	{
+		g_QuestKind[id] = kind
+		g_QuestUntil[id] = now + 10.0
+
+		formatex(text,120,"%s is a quest item. Drop it again within 10 seconds to destroy it for good.",item)
+		inv_note(id,1,text)
+
+		return PLUGIN_HANDLED
+	}
+
+	g_QuestKind[id] = 0
+
+	new have = ARP_GetUserItemNum(id,kind)
+	n = min(n,have)
+	if(n < 1)
+		return PLUGIN_HANDLED
+
+	ARP_SetUserItemNum(id,kind,have - n)
+
+	new name[33],auth[36]
+	get_user_name(id,name,32)
+	get_user_authid(id,auth,35)
+	ARP_Log("Quest item: ^"%s<%s>^" destroyed %d ^"%s^"",name,auth,n,item)
+
+	formatex(text,120,"You destroyed %d %s.",n,item)
+	inv_note(id,0,text)
+	inv_kick(id)
+
+	return PLUGIN_HANDLED
+}
+
 // ---------------------------------------------------------------------------------------------------------------------- the plugin
 
 public plugin_natives()
+{
 	register_library("arp_inventory")
+	register_native("ARP_BoxMake","_ARP_BoxMake")
+	register_native("ARP_BoxFree","_ARP_BoxFree")
+	register_native("ARP_BoxUsers","_ARP_BoxUsers")
+	register_native("ARP_BoxSet","_ARP_BoxSet")
+	register_native("ARP_BoxVoid","_ARP_BoxVoid")
+	register_native("ARP_BoxGet","_ARP_BoxGet")
+	register_native("ARP_BoxTake","_ARP_BoxTake")
+	register_native("ARP_BoxPut","_ARP_BoxPut")
+}
 
 public ARP_Error(const Reason[])
 	pause("d")
@@ -3622,10 +4829,31 @@ public ARP_Init()
 	p_SearchRange = register_cvar("arp_h9_search_range","150")
 	p_SearchMoney = register_cvar("arp_h9_search_money","1")
 
+	// the bodies of the dead: the switch (0: a dead player keeps his items, as stock ARP), and the seconds his body can be looked into
+	p_DeathLoot = register_cvar("arp_h9_deathloot","1")
+	g_BxFwdAsk = CreateMultiForward("ARP_BoxAsk",ET_STOP,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL)
+	g_BxFwdMenu = CreateMultiForward("ARP_BoxMenu",ET_IGNORE,FP_CELL,FP_CELL)
+	p_DeathTime = register_cvar("arp_h9_deathloot_time","150")
+
+	// the soft light of the containers that stay: homes, crates (0: none)
+	p_BoxGlow = register_cvar("arp_h9_boxglow","1")
+
+	// what lies on a dead bot: the switch, the credits (from, to), the chance of one thing in a hundred, and the things, split by ;
+	p_BotLoot = register_cvar("arp_h9_botloot","0")
+	p_BotLootMin = register_cvar("arp_h9_botloot_min","10")
+	p_BotLootMax = register_cvar("arp_h9_botloot_max","60")
+	p_BotLootItem = register_cvar("arp_h9_botloot_chance","25")
+	p_BotLootItems = register_cvar("arp_h9_botloot_items","Cigarette;Lighter;Soda;Beer;Hotdog;Hamburger;Flashlight;Phone Prepaid Card")
+	gear_init()
+	p_WalletDeath = register_cvar("arp_wallet_death","1")
+
 	ARP_RegisterEvent("Item_Inventory","EventInventory")
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Use","EventPlayerUse")
 	ARP_RegisterEvent("Player_Save","EventPlayerSave")
+	ARP_RegisterEvent("Container_Use","EventContainerUse")
+	ARP_RegisterEvent("Item_Give","EventItemGive")
+	ARP_RegisterEvent("Item_Drop","EventItemDrop")
 
 	inv_load_stacks()
 }
@@ -3635,6 +4863,8 @@ public plugin_init()
 	arpvgui_init("arpinv")
 
 	register_clcmd("h9inv","CmdH9Inv")
+	register_srvcmd("arp_h9_additem","CmdAddItem")
+	register_cvar("arp_h9_additem_got","0",FCVAR_SPONLY)
 
 	register_concmd("arp_h9_inv_dump","CmdDump",_,"<player> - lists a player's cells")
 	register_concmd("arp_h9_inv_check","CmdCheck",_,"<player> - checks a player's cells against his items")
@@ -3644,17 +4874,20 @@ public plugin_init()
 	set_task(INV_TICK,"inv_tick",_,_,_,"b")
 }
 
-// configs\arp\inventory.ini (the map's own folder first): lines "item name|limit|icon"; # or ; starts a comment. An item it does not name uses arp_h9_inv_stack.
+// configs\arp\inventory.ini (the map's own folder first): lines "item name|limit|icon|quest"; # or ; starts a comment. An item it does not name uses arp_h9_inv_stack.
 stock inv_load_stacks()
 {
 	for(new k;k <= INV_MAX_KINDS;k++)
+	{
 		g_StackOf[k] = 0
+		g_Quest[k] = 0
+	}
 
 	new file = ARP_FileOpen("inventory.ini","r")
 	if(!file)
 		return
 
-	new line[160],name[INV_NAME_LEN + 1],rest[128],lim[16],icon[64],listed,ignored
+	new line[160],name[INV_NAME_LEN + 1],rest[128],lim[16],more[112],icon[64],quest[16],listed,ignored,quests
 	while(!feof(file))
 	{
 		fgets(file,line,159)
@@ -3665,10 +4898,22 @@ stock inv_load_stacks()
 
 		strtok(line,name,INV_NAME_LEN,rest,127,'|')
 		trim(name)
-		strtok(rest,lim,15,icon,63,'|')
+		strtok(rest,lim,15,more,111,'|')
 		trim(lim)
+		strtok(more,icon,63,quest,15,'|')
+		trim(quest)
 
 		new kind = inv_find_kind(name)
+		if(kind && equali(quest,"quest"))
+		{
+			g_Quest[kind] = 1
+			quests++
+
+			// the limit may be left out of such a line
+			if(!lim[0])
+				continue
+		}
+
 		if(!kind || !lim[0] || !is_str_num(lim) || strlen(lim) > 6)
 		{
 			ignored++
@@ -3681,21 +4926,15 @@ stock inv_load_stacks()
 
 	fclose(file)
 
-	log_amx("[ARP] inventory: inventory.ini names %d stack limits%s",listed,ignored ? " (some lines are not an item and a number, and are ignored)" : "")
+	log_amx("[ARP] inventory: inventory.ini names %d stack limits and %d quest items%s",listed,quests,ignored ? " (some lines are not an item and a number, and are ignored)" : "")
 }
 
-// the id of the item with exactly this name (any case), or 0
+// the id of the item with exactly this name (any case) or key, or 0
 stock inv_find_kind(const name[])
 {
-	new raw[33]
-	for(new k = 1;k <= INV_MAX_KINDS && ARP_ValidItemId(k);k++)
-	{
-		ARP_GetItemName(k,raw,32)
-		if(equali(raw,name))
-			return k
-	}
+	new k = ARP_ItemByKey(name)
 
-	return 0
+	return k > 0 && k <= INV_MAX_KINDS ? k : 0
 }
 
 public client_putinserver(id)
@@ -3705,15 +4944,35 @@ public client_disconnect(id)
 {
 	tr_gone(id,TR_THEY_LEFT)
 	sr_left(id)
+	bx_left(id)
 
 	// ARP_Core's Player_Save has written the arrangement already when it was changed; this is for a disconnect it did not save for
 	inv_db_save(id)
 	inv_reset(id)
 }
 
+// his character goes and he stays (callfunc, ARP_H9Chars): what he has open is closed, and the arrangement written while the items are still there
+public InvDetach(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !g_On[id])
+		return 0
+
+	tr_gone(id,TR_THEY_LEFT)
+	sr_left(id)
+	bx_left(id)
+	inv_close(id,1)
+	inv_db_save(id)
+	inv_reset(id)
+
+	return 1
+}
+
 // the map changes: an exchange that is open is closed for both
 public plugin_end()
 {
+	if(p_GearOn)
+		set_pcvar_num(p_GearOn,0)
+
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
 		if(g_TrState[id] != TR_IDLE)
@@ -3968,9 +5227,13 @@ public EventDeath()
 {
 	new victim = read_data(2)
 
-	if(victim < 1 || victim > MAX_PLAYERS)
-		return
+	if(victim >= 1 && victim <= MAX_PLAYERS)
+		inv_died(victim)
+}
 
+// whatever a player had open ends with his death
+stock inv_died(victim)
+{
 	if(g_TrState[victim] != TR_IDLE)
 		tr_finish(victim,g_TrPartner[victim],TR_YOU_DIED,TR_THEY_DIED,"")
 
@@ -3982,6 +5245,10 @@ public EventDeath()
 // the window is asked for: the header, the catalog of what the cells hold and the cells are sent
 stock inv_open(id)
 {
+	// msscript has a window of its own for a character that is not joined to these items (arp_h9_gear 0): it goes
+	if(!g_GearLink[id])
+		gear_other(id)
+
 	g_Open[id] = 1
 	g_PendOpen[id] = 1
 
@@ -4002,12 +5269,15 @@ public inv_tick()
 			inv_flush(players[i])
 
 	tr_tick(ticks % 4 == 0)
+	bx_tick()
+	gear_tick(players,num)
 
 	if(ticks % 4 == 0)
 	{
 		inv_poll(players,num)
 		inv_db_pass(players,num)
 		sr_tick()
+		bx_glow_poll()
 	}
 }
 
@@ -4099,6 +5369,39 @@ stock inv_arg(const a[])
 	new n = str_to_num(a)
 
 	return n < 0 ? -1 : n
+}
+
+// arp_h9_additem <player slot> <count> <item>: that many, or as many as fit, into his items; the server's other plugins use it (msscript: ship fuel found on an
+// adventure). How many it was is in the cvar arp_h9_additem_got.
+public CmdAddItem()
+{
+	new text[33],name[33],found[32]
+	read_argv(1,text,32)
+	new id = str_to_num(text)
+	read_argv(2,text,32)
+	new count = str_to_num(text),got
+	read_argv(3,text,32)
+
+	if(id >= 1 && id <= MAX_PLAYERS && count > 0 && g_On[id] && is_user_connected(id))
+	{
+		new num = ARP_FindItemId(text,found,32)
+		for(new i;i < num && i < 32;i++)
+		{
+			ARP_GetItemName(found[i],name,32)
+			if(!equali(name,text))
+				continue
+
+			got = min(count,ARP_InvRoom(id,found[i],count))
+			if(got > 0 && !ARP_SetUserItemNum(id,found[i],ARP_GetUserItemNum(id,found[i]) + got))
+				got = 0
+
+			break
+		}
+	}
+
+	set_cvar_num("arp_h9_additem_got",max(0,got))
+
+	return PLUGIN_HANDLED
 }
 
 public CmdH9Inv(id)

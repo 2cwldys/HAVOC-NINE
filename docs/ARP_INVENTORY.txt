@@ -14,7 +14,7 @@ Apollo RP keeps what a player owns as a count for each kind of item (ARP_GetUser
 still the truth, and no row of any ARP table is changed. ARP_Inventory adds the ARRANGEMENT of those counts into CELLS, held for each player while
 he is in the game and kept between his visits in a table of its own (section 8):
 
-  * a player has `slots` cells, numbered from 0 (arp_h9_inv_slots, 32 as shipped); a cell is empty or holds one kind of item and a count of it up
+  * a player has `slots` cells, numbered from 0 (arp_h9_inv_slots, 64 as shipped); a cell is empty or holds one kind of item and a count of it up
     to the stack limit of that kind;
   * the cells are made when his character has loaded (the Player_Ready event): kinds in item order, each in full stacks and then the remainder,
     from cell 0, and then, as far as he still owns the items, laid out as he left them (section 8; arp_h9_inv_persist 0 leaves it at the packing);
@@ -100,7 +100,7 @@ THE ITEM PATHS  Use, Give, Drop and Show are ARP's own: the text menu (ItemsOpti
   arp_h9_vgui          1    ARP's H9 panels for every game (the menus of include\ApolloRP_VGui.inc, the inventory and exchange windows); 0: every
                             ARP menu is the AMX Mod X text menu, whatever the player's game and his cl_h9_arpvgui
   arp_h9_inv_window    1    the inventory and exchange windows (needs arp_h9_vgui 1); 0: /items is the text menu for everybody
-  arp_h9_inv_slots     32   the cells a player has, 8 to 96; 0: no limit
+  arp_h9_inv_slots     64   the cells a player has, 8 to 96; 0: no limit
   arp_h9_inv_stack     20   the count of one kind in one cell, 1 to 999 (configs\arp\inventory.ini names a limit per item)
   arp_h9_credits       1    what the money is called in the window and in this plugin's messages: credits (1), cash (0); and, with 1, the credit sign in
                             place of "$" for a player whose game can draw it, in every Apollo RP plugin (section 7). The amounts are ARP's wallet and
@@ -111,6 +111,8 @@ THE ITEM PATHS  Use, Give, Drop and Show are ARP's own: the text menu (ItemsOpti
   arp_h9_trade_timeout 120  (the exchange of goods, section 6)
   arp_h9_search        1    the search of a handcuffed player (section 9); 0: the use key on him does what it did, "That player cannot make an exchange now."
   arp_h9_search_range  150  (the search, section 9: how near the searcher must stay once the window is open; a limit, not a switch)
+  arp_h9_deathloot     1    what a dead player carried lies in his body (section 11); 0: he keeps his items, as stock ARP
+  arp_h9_deathloot_time 150 the seconds a body can be searched (10 to 3600)
   arp_h9_ctxmenu       0/1  the context menu of the use key on a player (section 10; the plugin's own default is 0, arp.cfg ships 1), with arp_h9_ctx_range, arp_h9_ctx_cuff,
                             arp_h9_ctx_fine, arp_h9_ctx_give, arp_h9_ctx_fine_amounts and arp_h9_ctx_give_amounts
 
@@ -205,7 +207,7 @@ never told anything.
   says which cells the exchange holds (section 2), its SLOTS and MONEY follow what changes.
 
 MSInv, the adventure's additions (msscript/src/plugin/invwindow.cpp; client: reTS/cl_dll/h9_arpinv_model.h). Sent only to a game whose userinfo says
-_msinv 1 (the H9 client sets it in H9ArpInv_Init); Apollo RP never sends it, so on a roleplay map the window is as above. The client looks in
+_msinv 1 (the H9 client sets it in H9ArpInv_Init). With one inventory (section 12) ARP_Inventory sends KINDS and MARKS itself, on every map. The client looks in
 msscript's picture sheet (sprites/ms_icons.spr and .txt) only after an MSInv message has come on the map. The first byte is the op; a message
 stays under 188 bytes.
   1 TIERS     byte 1; byte n; n times {byte r; byte g; byte b; string name}.  The tiers of rolled gear, sent when the window opens.
@@ -216,6 +218,7 @@ stays under 188 bytes.
   5 DETAIL    byte 5; short item; byte tier; short rating; byte n; n times string stat ("+7% damage").  The answer to h9inv info for a rolled item,
               before its DESC.
   6 PERK      byte 6; short item; byte index; string name; string what it does.  One for each perk of the item, after its DETAIL.
+  7           not sent by any server of today (the client still reads it).
 
 Checking from the server console: arp_h9_inv_dump <player> (the arrangement: "DUMP ..." and "C <cell>:<item>:<count> ..." lines) and arp_h9_inv_check
 <player> ("CHECK id=N OK", or what is wrong), where <player> is his number or a part of his name; the console, or an ARP admin (arp_admin_access).
@@ -418,12 +421,14 @@ arp_h9_vgui turned off), 6 the map is changing or arp_h9_search was turned off. 
 from a free player.
 
 H9Search, server to client, registered like H9Inv and sent only to a game that says 8; the first byte is the op
-  1 OPEN      byte 1; byte flags (bit 0 his cells are over capacity; the others are 0); short cells (the length of his grid); string name (his, at most 32)
+  1 OPEN      byte 1; byte flags (bit 0 his cells are over capacity, bit 1 a dead player's body, section 11, bit 2 a container that things go into as well, bit 3 "h9inv s all" is known; the others are 0); short cells (the length of his grid); string name (his, at most 32)
   2 SLOTS     byte 2; short first cell; byte count (at most 40); count of { short item; short count }: the layout of H9Inv SLOTS, here his cells (item 0: an empty cell)
   3 CLOSE     byte 3; byte reason (above)
   4 NOTE      byte 4; byte level (0 plain, 1 warning); string text (at most 120): a line for the search window's status row, not printed to the chat as well
   5 MONEY     byte 5; long wallet (0 or more): what the player searched holds in his wallet (the bank is never sent). Only to a game that says _h9vgui 9 and with arp_h9_search_money 1;
               sent after the snapshot and again whenever his wallet changes (looked at every second and after a take). A game that has not been sent it has no money row.
+  The command "h9inv s all" (TAKE ALL) takes every item that fits, and of a body or a trash can the money too; of a player in handcuffs the items alone. Quest items stay. One NOTE says
+  how much it was, and whether something did not fit. A server that knows the command sets bit 3 of OPEN's flags, and the window has the button only then.
   The command "h9inv s money <n>" takes min(n, his wallet) from his wallet into the searcher's (n at least 1; the same range and ending rules as a take of a cell; the answer is a
   MONEY and a NOTE, he is told in chat, and one log line says who took what from whom).
 The layouts are those of the contract in DESIGN-M5.md, section 2; the strings, the 188 bytes and the 11 messages in a frame are as for H9Inv. The order when a
@@ -523,3 +528,74 @@ The client sends, at most ten commands a second and only when a menu is up:
 A client holds only a list of rows and what it was told: what a row means, whether it is enabled and why not are the server's, and every index, length and string of a message is checked and cut to the
 client's own limits (docs\ARP_INVENTORY_WINDOW.txt, 7). The layouts are tested from this text alone: tests\test_arpctx.cpp builds the messages from it, and the server's test run feeds the bytes ARP_H9Ctx really
 sent through the client's reader.
+
+
+11. THE BODIES OF THE DEAD, AND QUEST ITEMS  (arp_h9_deathloot; ARP_Inventory.sma, stock bx_*; ORIGIN.txt item 72)
+------------------------------------------------------------------------------------------------------------------
+
+With arp_h9_deathloot 1 everything a player carries when he dies goes into a container that lies in his body, and so does his wallet (when arp_wallet_death, stock ARP's switch, empties it). The bank
+is never touched. Anyone can press the use key on the body and take what he wants, the dead player too once he is back. After arp_h9_deathloot_time seconds (150) the body fades, and what nobody
+took is gone; a log line says how much that was.
+
+THE BODY is TS's own (classname deadcorpse). It lasts ten seconds in TS; the plugin writes the game time it has to last until in its pev_fuser1 and reTS keeps it (dlls\ts_deadcorpse.cpp). It is
+drawn as the player it was of; H9's client keeps the model and the colours he had when the body was first seen, so it does not change its clothes with him. Until TS has left the body, during the
+death camera, the container lies where the player does. A player who leaves the game before that, or who has no body, leaves a pack.
+
+TAKING. The search window (9) shows the body's cells, with "Body of <name>" for the name, and the commands are the same (h9inv s take, s all, s money, s close). Several people can have the same body open.
+A count larger than the cell's takes what is there. The window closes when the body is gone (CLOSE 7), when he goes farther than arp_h9_search_range, dies or is handcuffed. A game that does not
+draw the window takes the money and all the items that fit at once. The body needs neither arp_h9_search nor arp_h9_search_money.
+
+NOTHING IS DOUBLED OR LOST. An item goes from the player's count to the container's in one function, and back the same way, with no wait and no event between. The dead player is saved at once, so a
+server that stops does not give him back what others took. There is room for 64 bodies at a time; a player who dies beyond that keeps his items. Every death and every take is logged:
+  [ARP] death on <map>: <name><<authid>> left <n> item(s) and <money> in the body
+  [ARP] death on <map>: <name><<authid>> took <n> <item> from: Body of <name>
+
+QUEST ITEMS. A line of configs\arp\inventory.ini with the word quest in its fourth field (Package|||quest) makes the item one. It stays with its owner: he cannot drop, give or exchange it, nobody takes
+it from him in a search, and it is not left in his body. He can destroy it: a drop asks him to do it again within ten seconds, and the second drop destroys it for good (logged). Its description
+in the window starts with "Quest item.".
+
+FOR OTHER PLUGINS. A container is an entity of the class arp_h9_box; ARP_Core fires the event Container_Use (the player, the entity) when the use key is pressed within 90 units while he looks toward it
+(a handler that returns non-zero took it), and the forward ARP_InvOnDeath (the player) before the wallet is emptied.
+
+12. ONE INVENTORY FOR ROLEPLAY AND ADVENTURE  (arp_h9_gear; include\ApolloRP_H9Gear.inc, ARP_TS.sma, msscript\src\plugin\gearshare.cpp and equip.cpp)
+-----------------------------------------------------------------------------------------------------------------------------------------------
+
+With arp_h9_gear 1 a character has one inventory and one wallet, the same on roleplay and on adventure maps. The adventure's weapons, armour, ammunition and drinks are
+items of Apollo RP: they lie in the same cells, are dropped, traded, searched for, sold, left in a body and put into a ship's hold or a home as every other item, and ARP's
+database (or central) keeps them. With 0 (stock) the adventure keeps its gear to itself.
+
+GEAR. An item of the adventure is known by its key: the name of its script, # and its roll in hex, and behind a - what has become of it: gun_m4#8f3a21bc-30. The last part is
+its state: the lowest digit the attachments (1 silencer, 2 laser, 4 flashlight, 8 scope), the digits above it the wear, 0 (new) to f (broken). No two rolled items share a key, so each has a cell of
+its own. USE equips it or puts it away; the window marks what is wielded and worn, and shows the grade, the perks and the condition.
+
+APOLLO RP'S WEAPONS BECOME GEAR. A weapon item bought in a shop (Colt M4A1) turns into gear when it is used: the grade Sound, as new, with the attachments chosen in the
+menu. From then on it is the same thing in both modes. On a roleplay map the blades of Apollo RP stay TS's own, which can be thrown; on an adventure map they are gear too.
+
+WEAPONS OFF THE GROUND. A gun picked up on a roleplay map (a dead bot's, say) becomes gear at once: the grade Sound, with the rounds and attachments it has, and a condition by chance.
+msscript_found_wear ("3 12") is how worn it is, from and to: 0 as new, 15 broken, so 80% to 20%. It lies in a cell like a bought one, has its picture and is kept. TS's own pairs and blades stay
+TS's, and so does a gun for which the inventory or the weapon slots have no room.
+
+THE DROP KEY (T) on a roleplay map drops the gun in hand as its item: out of the hands and out of the inventory in one step, as a drop in the window does. On an adventure map it does not drop
+an equipped gun; drop it in the inventory.
+
+CONDITION. A weapon wears as it is used: msscript_wear (100) is how many full clips it fires from new to broken; 0 turns wear off. Down to 50% it is as good as new; below that its
+damage falls, to half for a broken one. Armour wears as it is hit. The item Repair Kit (USE) mends the weapon in hand, or the most worn of what is equipped, by
+arp_h9_gear_repair (5) of the 15 steps. With nothing to mend the kit is kept.
+
+AMMUNITION. On a roleplay map Apollo RP's ammunition fills the spare rounds of the weapon in hand, as it always did. On an adventure map a box is two clips for the gun in hand when that gun
+needs ammunition there; a gun that never runs dry there refuses it and the box is kept. The first gun of a caliber in each life comes with all its spare rounds.
+
+GRENADES. The key of the adventure's grenade (ms_ability grenade; J, where the player has nothing on it) throws one M61 Grenade out of the inventory, on roleplay and on adventure maps.
+There are 12 seconds between two throws, none is thrown in cuffs, and the meter shows how many are left. On a roleplay map it hurts players, the thrower too: 140 near it, nothing
+beyond 256 units, and walls stop it. Used in the inventory, the item is thrown on an adventure map and is TS's own
+grenade, in the hand, on a roleplay map. The Black Market sells them; monsters carry them at times (msscript_grenades, in percent of the usual chance).
+
+FOOD AND DRINK work in both modes. On an adventure map hunger and thirst do not grow; what is eaten there still counts.
+
+SALES. A salesman who buys a weapon buys the gear it became too, for the same price, less for a worn one (a broken one brings a fifth).
+
+DEATH. On a roleplay map gear is left in the body with everything else (section 11). On an adventure map a death takes nothing, unless central's permanent death is on
+(docs\ARP_CENTRAL.txt).
+
+CHECKING. msscript_gear_show <player slot> prints msscript's copy of a character's gear; msscript_gear_wear <player slot> <cell> <0 to 15> sets the wear of one (a test). The commands
+between the two plugins are listed at the head of include\ApolloRP_H9Gear.inc.
