@@ -82,10 +82,8 @@ C. The pads there are
 
   Map                  Pad   Origin               size             maxclass
   -------------------  ----  -------------------  ---------------  --------
-  h9_tsrp_hiveport     1     -2712 2057 -1464     2400 1056 706    L, gate bay_gate_1
+  h9_tsrp_hive         1     -2712 2057 -1464     2400 1056 706    L, gate bay_gate_1
                        2     -2712 3206 -1464     2400 1056 706    L, gate bay_gate_2
-  h9_tsrp_spaceport    1     0 1000 -256          2800 1400 1200   M
-                       2     0 -1000 -256         2800 1400 1200   M
   h9_tsrp_space        1     -76 0 -260           2800 1400 1000   any, space 1
 
 
@@ -107,54 +105,19 @@ D. A gate in the roof over a pad
   taking off; h9_ship_list says "waiting for its gate". Seconds 0 (h9_ship_land 1 ... 0) puts a
   ship there or takes it away without the gate.
 
-  h9_tsrp_hiveport has one gate of four panels for each pad. They slide under one another into
+  h9_tsrp_hive has one gate of four panels for each pad. They slide under one another into
   the west wall.
 
 
-1. The largest ship that fits a bay of h9_tsrp_spaceport
---------------------------------------------------------
+1. The bays of h9_tsrp_hive
+---------------------------
 
-Both bays are the same size. The ship is centred over the dock, and its lowest
-point stands on the pad floor.
-
-                                          length (x)   width (y)
-  Any part lower than 256 over the pad    2,784        888
-  Parts that start 100 over the pad       2,704        1,088
-  Parts that start 262 over the pad       2,528        1,376
-  (over the pit's edge)
-
-  Height (z), hard limit                  1,712
-  Height (z) for the full descent         440
-
-  - 888 is the width between the pit's stairs and the same distance on the other
-    side. 1,088 clears the stairs' lower steps; wings and nacelles may be that
-    wide if they start at least 100 over the pad.
-  - These are touching sizes. Leave at least 32 on each side for people to walk.
-  - The length includes the ramp. The cargo ship's ramp reaches 90 past its hull.
-    The ship is centred by its hull alone, so a ramp of 90 at one end costs 180.
-  - The descent starts 1,400 over the pad. A ship taller than 440 starts lower,
-    because the sky is 1,856 over the pad: start = 1,856 - 16 - the ship's height.
-    Past 1,712 that start is under 128 and the ship would spawn in the sky.
+The starport of Paradise City has two pads in one hall, 1,149 apart from centre to centre.
+Each takes the largest ship there is: 2,400 long, 1,056 wide, 706 high. The hall is clear
+on both pads up to the sky gates, and above them up to the sky.
 
 
-2. The bay itself
------------------
-
-  Pit                        2,800 x 1,400, 256 deep, corners rounded at radius 320
-  Bay 1 dock (pad centre)    0 1000 -256
-  Bay 2 dock (pad centre)    0 -1000 -256
-  Between the two centres    2,000
-  Stairs                     192 wide, reaching 256 into the pit at the middle of
-                             the side facing the town
-  Floodlight masts           4, radius 14, 120 in from each corner of the pit,
-                             up to 416 over the pad
-  Sky                        1,856 over the pad
-
-The dock entities say size "2800 1400 1200" and maxclass "M". That size is the pit's
-outline, not the largest ship: use the table in 1.
-
-
-3. The ships
+2. The ships
 ------------
 
                                    length     width    height
@@ -162,7 +125,7 @@ outline, not the largest ship: use the table in 1.
     with its ramp down             2,058      1,056    706
   Design limit, largest class (L)  2,400      1,056    706
 
-The cargo ship fits both bays and lands from 1,134 over the pad. Its width and height are
+The cargo ship fits both bays. Its width and height are
 the design limit: no ship is wider or taller.
 
 Check a ship after every compile. It ends with FAIL when the ship is over the limit:
@@ -173,7 +136,7 @@ SMAK itself does not know the limit and builds a ship of any size, so keep to it
 first sketch on. Measured is the whole ship as it lands, with every door, ramp and wing.
 
 
-4. What the game checks today
+3. What the game checks today
 -----------------------------
 
 Checked when a ship lands (reTS\dlls\h9_subbsp.cpp): the bay exists and is free, nobody
@@ -183,18 +146,17 @@ ship's length, width and height are not larger than the dock's size key.
 The ship plugin (ARP_H9Ships) checks the size and the maxclass key before it lands a player's
 ship. h9_ship_land from the server console does not look at maxclass.
 
-NOT checked: the stairs and the pit's rounded corners, which the size key does not know.
-Measure a wide ship against the table in 1. The design limit in 3 is a rule for building
-ships, the game only compares a ship with the pad.
+NOT checked: anything that stands inside the volume of the size key, such as stairs, masts or
+rounded corners. Keep it empty. The design limit in 2 is a rule for building ships, the game
+only compares a ship with the pad.
 
 The server command h9_dock_show [bay] [seconds] draws the bay's size for everybody: the
 volume in amber, a grid of 256 units on the floor in cyan.
 
 
-5. Where the numbers come from
+4. Where the numbers come from
 ------------------------------
 
-Measured on 6 December 2026 in the compiled maps (h9_tsrp_spaceport.bsp of 17:33 and
-ships\cargoship.bsp of 18:14) and checked against the port's build script. The open
-widths and lengths were sampled every 8 units. Measure again whenever a bay, its
-stairs or its masts change.
+The pads are the info_h9_dock entities of the compiled maps, built by
+export-map\h9_tsrp_hive\starport.mjs. The cargo ship was measured in ships\cargoship.bsp.
+Measure again whenever a pad or a ship changes.

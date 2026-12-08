@@ -167,7 +167,7 @@ Ships are .bsp files in maps\ships, placed into a running map (info_h9_subbsp). 
 landing bays (info_h9_dock). Sizes: SPACEDOCK_MEASUREMENTS.txt.
 
 Landing and the ship itself
-  SEEN      Landing and take-off at h9_tsrp_spaceport.
+  SEEN      Landing and take-off.
   BUILT     Corridor doors, railings, light on characters, the starfield outside.
   TODO      Black doors without a texture (cause not known yet).
   TODO      The jet sound while landing and taking off; the lag; dust and flames that fit the
@@ -382,8 +382,8 @@ Notes of 2026-12-07
   STARTED   Ships with their holds and crates in the central database: written, being tested.
   TODO      Home containers in the central database.
   BUILT     A glow on the containers (owner asked 12-07, "like in cargo bay"): arp_h9_boxglow.
-  TESTING   The starport's trial map h9_tsrp_hiveport is in the git copy and TSM (12-07, 07:37), for the owner to try. Server
-            console: h9_ship_land 1, h9_ship_launch 1, the same for bay 2. The real hive's map is unchanged.
+  BUILT     The starport of Paradise City is part of h9_tsrp_hive: the blast door upstairs of Uncle Pikky's, two pads
+            for the largest ships, sky gates, the Dock Master and the Ship Salesman.
   BUILT     A ship's flight stays under the sky over its bay (h9_subbsp.cpp, FlightHeight): it started inside the
             street above the starport and waited for whoever stood there.
   BUILT     Lag when bots join, respawn or change sides on roleplay and adventure maps only (owner): their faces
@@ -633,5 +633,4 @@ Written, not installed (being tested):
   AGREED    A payday every 60 real minutes. Rank pay stays off until its tests have passed.
   ASK       Do the Republic's or the Insurgency's soldiers attack a faction at war with them on sight?
 
-Not to be released: 1.71 only on the owner's word. The maps h9_tsrp_spaceport and h9_tsrp_nesttest go into no package,
-commit or public server. h9_tsrp_hiveport is for the owner to try; the real hive changes only on the owner's word.
+Not to be released: 1.71 only on the owner's word.
