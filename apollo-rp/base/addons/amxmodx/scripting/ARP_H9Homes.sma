@@ -506,7 +506,7 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	st_commit()
 
 	// the container is this server's own. A central character is sent a tenth of a second later, with what he has then
-	if(p_Central && get_pcvar_num(p_Central) && callfunc_begin("H9Central_Save","ARP_H9Central.amxx") == 1)
+	if(p_Central && callfunc_begin("H9Central_Save","ARP_H9Central.amxx") == 1)
 	{
 		callfunc_push_int(id)
 		callfunc_end()

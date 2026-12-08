@@ -54,6 +54,7 @@
 #include <h9_presence>
 #include <h9_vgui>
 #include <ApolloRP>
+#include <ApolloRP_H9Cfg>
 #include <ApolloRP_Chat>
 
 #pragma dynamic 65536
@@ -74,6 +75,8 @@ enum { ST_NONE = 0, ST_SCREEN, ST_CLAIM, ST_LOADED, ST_LEAVE }   // ST_LEAVE: sa
 
 new p_central, p_debug, p_grace, p_ck
 new bool:g_dead[MAXPL]             // his character is dead for good: it is being buried
+new bool:g_use            // this map uses the central database (arp_h9_central)
+new bool:g_useSaid
 new bool:g_off            // havoc9.org does not authenticate this server: local for the rest of the map
 new g_renewSeconds = 60
 new g_noAuth             // since when havoc9.org has refused this server, 0: it does not
@@ -140,6 +143,7 @@ public plugin_init()
 {
 	register_plugin("ARP_H9Central", VERSION, "HAVOC 9")
 	p_central = register_cvar("arp_h9_central", "1")
+	g_use = h9_cfg_num("arp_h9_central", 1) != 0
 	p_debug = register_cvar("arp_h9_central_debug", "0")
 	p_notice = register_cvar("arp_h9_central_notice", "0")
 	h9vgui_init("arpcentral")
@@ -168,8 +172,28 @@ public plugin_init()
 public plugin_cfg()
 	ms_tell_mode()
 
+// arp_h9_central as configs/arp/arp.cfg had it when the map started, where ARP_H9Ships reads it too. What is typed later does not count on
+// this map: the characters in play and the ships would be left half saved
+bool:central_set()
+	return g_use
+
+use_look()
+{
+	if ((get_pcvar_num(p_central) != 0) == g_use)
+	{
+		g_useSaid = false
+		return
+	}
+	if (g_useSaid)
+		return
+	g_useSaid = true
+	server_print("[arp_h9_central] The central database stays %s until this map ends.", g_use ? "ON" : "OFF")
+	server_print("[arp_h9_central] To turn it %s, put arp_h9_central ^"%d^" in configs/arp/arp.cfg and change the map.", g_use ? "off" : "on", g_use ? 0 : 1)
+	log_amx("[arp_h9_central] arp_h9_central was changed while the map runs: only the line in configs/arp/arp.cfg counts, from the next map on")
+}
+
 bool:central_on()
-	return get_pcvar_num(p_central) && !g_off && h9p_ready()
+	return central_set() && !g_off && h9p_ready()
 
 dbg(const text[], any:...)
 {
@@ -1510,7 +1534,7 @@ public Commit()
 	new Float:now = get_gametime()
 	if (g_busy && now - g_busyAt >= 20.0)
 		g_busy = 0
-	if (!get_pcvar_num(p_central) || !h9p_ready())
+	if (!central_set() || !h9p_ready())
 	{
 		if (pending())
 			set_task(5.0, "Commit", TASK_COMMIT)
@@ -2271,12 +2295,12 @@ ships_ready(id)
 
 // 0: the central database is not used on this map, 1: it is, 2: not known yet
 public H9Central_State()
-	return !get_pcvar_num(p_central) || g_off ? 0 : h9p_ready() ? 1 : 2
+	return !central_set() || g_off ? 0 : h9p_ready() ? 1 : 2
 
 // The ships have waited long enough: the whole map plays on this server's own database
 public H9Central_Local()
 {
-	if (g_off || !get_pcvar_num(p_central))
+	if (g_off || !central_set())
 		return
 	g_off = true
 	log_amx("[arp_h9_central] h9_presence has no key for this server yet: ARP plays on its local database for this map")
@@ -3108,7 +3132,7 @@ public Renew()
 public plugin_end()
 {
 	g_ending = true
-	if (get_pcvar_num(p_central) && h9p_ready() && pending())
+	if (central_set() && h9p_ready() && pending())
 		commit(0, false)
 }
 
@@ -3561,7 +3585,7 @@ kept_where(id)
 		return g_noAuth ? SAID_REFUSED : SAID_CENTRAL
 	if (g_state[id] != ST_NONE || !ARP_PlayerReady(id))
 		return SAID_NONE
-	if (!get_pcvar_num(p_central) || g_off)
+	if (!central_set() || g_off)
 		return SAID_LOCAL
 	if (h9p_ready())
 		return SAID_NONE
@@ -3598,6 +3622,8 @@ notice(id, const text[], Float:hold, r, g, b)
 
 public Enforce()
 {
+	if (get_gametime() > 15.0)
+		use_look()   // arp.cfg has been run by then
 	ms_tell_mode()
 	Notices()
 	if (!central_on())
@@ -3630,8 +3656,8 @@ public CmdStatus()
 		if (g_state[id] == ST_LOADED)
 			loaded++
 	server_print("commits %d, on its way %d, last saves of players who left still to be sent %d, ships here %d", g_commit, g_busy, ArraySize(g_lost), ships_do("H9Ships_Held"))
-	server_print("arp_h9_central %d: %s; %d players loaded from it; renew every %d s", get_pcvar_num(p_central),
-		!get_pcvar_num(p_central) ? "off, local database" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
+	server_print("arp_h9_central %d: %s; %d players loaded from it; renew every %d s", central_set() ? 1 : 0,
+		!central_set() ? "off, local database" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
 	return PLUGIN_HANDLED
 }
 
