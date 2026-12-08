@@ -6,6 +6,8 @@
 #include <tsfun>
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Wanted>
 
 #define MAX_JAILS 20
 #define ITEMS_PER_MENU 6
@@ -33,6 +35,8 @@ new g_JailToggle[MAX_JAILS][33]
 new g_JailPanel[MAX_JAILS][33]
 new g_JailProperty[] = "h9_jail"
 new g_JailNum
+// H9: an adventure map: msscript takes the weapons out of a cuffed player's hands there, and gives them back
+new bool:g_Adventure
 
 new g_Menu[] = "JailModMenu"
 new g_Keys
@@ -50,6 +54,7 @@ new g_PluginEnd
 // H9: the item Cuffs (0 when arp_h9_restraints is off): police cuff with /cuff and need none, anyone else needs one, which the cuffing uses up
 new g_Cuffs
 new g_CuffItem[MAX_PLAYERS + 1]                 // the cuffs on him were put on with an item: whoever frees him is given them back
+new g_CuffKeep[MAX_PLAYERS + 1]                 // the cuffs of a patrol (H9_CuffSet): he keeps what he holds, and they are not saved with him
 
 // H9: the handcuff symbol over the head of a cuffed player (arp_h9_cuffsprite). A sprite that follows a player is drawn at his origin, so the
 // sprite file has the height in its frame (modelling\arpicons\make_cuffed_sprite.py); the scale here is the one it was made for
@@ -70,7 +75,11 @@ public plugin_precache()
 public plugin_init()
 {
 	arpvgui_init("arpjail")
-	
+
+	new Map[32]
+	get_mapname(Map,31)
+	g_Adventure = equali(Map,"adv_",4) != 0
+
 	ARP_RegisterEvent("HUD_Render","EventHudRender")
 	ARP_RegisterEvent("Player_Cuffed","EventCuffed")
 	
@@ -108,6 +117,15 @@ public client_putinserver(id)
 	new Data[10],Authid[36],Table[33]
 	get_user_authid(id,Authid,35)
 	
+	// H9: every bot has the authid BOT. One class for all of them would cuff them all together, and be closed for the rest when one leaves: each has its own, by its name
+	if(is_user_bot(id))
+	{
+		new Name[32]
+		get_user_name(id,Name,31)
+		formatex(Authid,35,"BOT %s",Name)
+		replace_all(Authid,35,"|"," ")
+	}
+	
 	num_to_str(id,Data,9)
 	
 	get_pcvar_string(p_Table,Table,32)
@@ -129,7 +147,8 @@ public LoadHandle(Class:class_id,const class[],data[])
 // H9: whether the player is cuffed or in jail, as the HUD's "Cuffed" and "Jailed" lines decide it (ARP_Inventory asks before an exchange of goods and while one is open)
 public H9_Restrained(id)
 {
-	if(id < 1 || id > MAX_PLAYERS)
+	// no p_Mode: this plugin is paused
+	if(id < 1 || id > MAX_PLAYERS || !p_Mode)
 		return 0
 	
 	if(g_MaxSpeed[id])
@@ -159,6 +178,30 @@ public H9_Cuffed(id)
 	}
 
 	return IsCuffed(id) ? 1 : 0
+}
+
+// H9: a patrol's cuffs on a player (On 1) and off him again (0), for ARP_H9Wanted (callfunc): his weapons stay with him, since the patrol takes the one it wants, he can use none of
+// them meanwhile, and the cuffs do not come back with him when he leaves in them. Only its own cuffs are taken off. 1 when done.
+public H9_CuffSet(Index,On)
+{
+	if(Index < 1 || Index > MAX_PLAYERS || !is_user_connected(Index))
+		return 0
+
+	if(On ? (g_MaxSpeed[Index] || !is_user_alive(Index)) : !g_CuffKeep[Index])
+		return 0
+
+	g_CuffKeep[Index] = On
+
+	// he died in them: EventDeathMsg has taken them off
+	if(!On && !g_MaxSpeed[Index])
+		return 1
+
+	new Data[3]
+	Data[0] = Index
+	Data[2] = On
+	EventCuffed("",Data,3)
+
+	return 1
 }
 
 // H9: the handcuff symbol: a sprite entity that follows the cuffed player (MOVETYPE_FOLLOW: his origin, whatever the offset), with the height in the
@@ -203,11 +246,21 @@ H9_CuffIconHide(id)
 	}
 }
 
-IsCuffed(id)
-	return ARP_ClassGetInt(g_Class[id],"cuff")
+// what is kept with him, "cuff" or "jail"; nothing for a player whose class is not loaded: one who has just joined, or who joined as police
+ClassPut(id,const Key[],Value)
+	if(g_Class[id])
+		ARP_ClassSetInt(g_Class[id],Key,Value)
 
+IsCuffed(id)
+	return g_Class[id] ? ARP_ClassGetInt(g_Class[id],"cuff") : 0
+
+// H9: 0 also on a map without that jail: he is in it again on the map that has it
 IsJailed(id)
-	return ARP_ClassGetInt(g_Class[id],"jail")
+{
+	new Jail = g_Class[id] ? ARP_ClassGetInt(g_Class[id],"jail") : 0
+
+	return Jail <= g_JailNum ? Jail : 0
+}
 	
 public _Cuffs(id,ItemId)
 	SayCuff(id,0,"")
@@ -220,7 +273,8 @@ public SayCuff(id,Mode,Args[])
 		return PLUGIN_HANDLED
 	}
 	
-	if(!ARP_IsCop(id))
+	// H9: the members of the faction that holds a town are its police (arp_h9_town_law)
+	if(!h9_is_law(id))
 	{
 		// H9: anyone else cuffs with an item, and not while he is cuffed himself
 		if(!g_Cuffs)
@@ -246,7 +300,8 @@ public SayCuff(id,Mode,Args[])
 	if(!Index || !is_user_alive(Index))
 		return PLUGIN_HANDLED
 	
-	if(ARP_IsCop(Index))
+	// H9: police of another side are no police to the law of a town
+	if(ARP_IsCop(Index) && (!h9_town_law(id) || ARP_H9_SideOf(Index) == ARP_H9_SideOf(id)))
 	{
 		client_print(id,print_chat,"[ARP] You cannot cuff other cops.")
 		return PLUGIN_HANDLED
@@ -255,7 +310,7 @@ public SayCuff(id,Mode,Args[])
 	new Data[3]
 	Data[0] = Index
 	Data[1] = id
-	Data[2] = !IsCuffed(Index)
+	Data[2] = !H9_Cuffed(Index)
 	
 	g_Flag = 1
 	
@@ -283,9 +338,10 @@ public EventCuffed(Name[],Data[],Len)
 		
 		set_rendering(Index,kRenderFxNone,255,255,255,kRenderNormal,16)
 		g_CuffItem[Index] = 0
+		g_CuffKeep[Index] = 0
 		H9_CuffIconHide(Index)
-		
-		ARP_ClassSetInt(g_Class[Index],"cuff",0)
+
+		ClassPut(Index,"cuff",0)
 		
 		if(id)
 		{
@@ -296,7 +352,7 @@ public EventCuffed(Name[],Data[],Len)
 			client_print(id,print_chat,"[ARP] You have uncuffed %s.",Name)
 			
 			// H9: the cuffs go back to whoever frees him when they were put on with an item (police take them)
-			if(g_Cuffs && g_CuffItem[Index] && !ARP_IsCop(id))
+			if(g_Cuffs && g_CuffItem[Index] && !h9_is_law(id))
 				ARP_SetUserItemNum(id,g_Cuffs,ARP_GetUserItemNum(id,g_Cuffs) + 1)
 			
 			new Authid[36],CufferAuthid[36]
@@ -313,7 +369,7 @@ public EventCuffed(Name[],Data[],Len)
 	
 	// H9: anyone who is not police cuffs with one Cuffs, which is used up; the re-cuffing of a player who spawns cuffed (id 0) uses none
 	new Used
-	if(id && g_Cuffs && !ARP_IsCop(id))
+	if(id && g_Cuffs && !h9_is_law(id))
 	{
 		if(!ARP_GetUserItemNum(id,g_Cuffs))
 		{
@@ -323,10 +379,14 @@ public EventCuffed(Name[],Data[],Len)
 		Used = 1
 	}
 	
-	for(new Count = 1;Count <= 35;Count++)
-		client_cmd(Index,"weapon_%d;drop",Count)
+	if(id)
+		g_CuffKeep[Index] = 0
+
+	if(!g_CuffKeep[Index] && !g_Adventure)
+		for(new Count = 1;Count <= 35;Count++)
+			client_cmd(Index,"weapon_%d;drop",Count)
 	
-	ARP_ClassSetInt(g_Class[Index],"cuff",1)
+	ClassPut(Index,"cuff",1)
 	
 	set_rendering(Index,kRenderFxGlowShell,255,0,0,kRenderNormal,16)
 	
@@ -400,7 +460,7 @@ public client_PreThink(id)
 			entity_set_int(id,EV_INT_button,entity_get_int(id,EV_INT_button) & ~IN_JUMP)
 		
 		static Temp
-		if(ts_getuserwpn(id,Temp,Temp,Temp,Temp) != TSW_KUNG_FU)
+		if(!g_CuffKeep[id] && !g_Adventure && ts_getuserwpn(id,Temp,Temp,Temp,Temp) != TSW_KUNG_FU)
 			engclient_cmd(id,"drop")
 	}
 	
@@ -545,6 +605,7 @@ public EventDeathMsg()
 	{
 		H9_CuffIconHide(Dead)
 		g_CuffItem[Dead] = 0
+		g_CuffKeep[Dead] = 0
 	}
 	
 	ON_CHECK()
@@ -556,18 +617,22 @@ public EventDeathMsg()
 	g_Died[id] = 0
 	g_MaxSpeed[id] = 0.0
 	
-	ARP_ClassSetInt(g_Class[id],"cuff",0)
-	
+	ClassPut(id,"cuff",0)
+
+	// H9: on a map without jails nobody gets out of one
+	if(!g_JailNum)
+		return
+
 	if(get_pcvar_num(p_Death))
-		ARP_ClassSetInt(g_Class[id],"jail",0)
+		ClassPut(id,"jail",0)
 	
 	if(get_pcvar_num(p_Mode) == 1)
-		ARP_ClassSetInt(g_Class[id],"jail",Proximity(id))
+		ClassPut(id,"jail",Proximity(id))
 }
 
 public JailCommand(id)
 {
-	if(!ARP_IsCop(id) || !get_pcvar_num(p_Mode))
+	if(!h9_is_law(id) || !get_pcvar_num(p_Mode))
 		return PLUGIN_HANDLED
 		
 	new Arg[33],Num,List[MAX_JAILS],Index,Body
@@ -605,8 +670,15 @@ public client_disconnect(id)
 	g_Died[id] = 0
 	g_MaxSpeed[id] = 0.0
 	
-	if(!g_Class[id]) log_amx("No class found")
-	ARP_ClassSave(g_Class[id],1)
+	// H9: a player whose class never loaded has none to save
+	if(g_Class[id])
+	{
+		if(g_CuffKeep[id])
+			ARP_ClassSetInt(g_Class[id],"cuff",0)
+		ARP_ClassSave(g_Class[id],1)
+	}
+	g_CuffKeep[id] = 0
+	g_Class[id] = Class:0
 }
 
 public SaveHandle(Class:ClassId,Name[],Data[])
@@ -615,7 +687,7 @@ public SaveHandle(Class:ClassId,Name[],Data[])
 		return
 	
 	new id = str_to_num(Data)
-	if(is_user_alive(id) && get_pcvar_num(p_Mode) == 1)
+	if(is_user_alive(id) && g_JailNum && get_pcvar_num(p_Mode) == 1)
 	{
 		new Prox = Proximity(id)
 		//Prox ? ARP_ClassSetInt(ClassId,"jail",Prox) : ARP_ClassDeleteKey(ClassId,"jail")
@@ -648,7 +720,7 @@ public EventResetHUD(id)
 
 public CmdJailMod(id)
 {
-	if(!ARP_IsCop(id))
+	if(!h9_is_law(id))
 		return client_print(id,print_chat,"[ARP] You don't have access to this command.")
 	
 	ON_CHECK(PLUGIN_CONTINUE)
@@ -747,7 +819,7 @@ PutInJail(id,Index,Num)
 		
 	ARP_Log("Jail: ^"%s<%d><%s><> jailed player ^"%s<%d><%s><>^"",JailerName,get_user_userid(id),JailerAuthid,Name,get_user_userid(Index),Authid)
 	
-	ARP_ClassSetInt(g_Class[Index],"jail",Num)
+	ClassPut(Index,"jail",Num)
 }
 			
 FreePlayer(id,Index)
@@ -768,7 +840,7 @@ FreePlayer(id,Index)
 		
 	ARP_Log("Jail: ^"%s<%d><%s><> freed player ^"%s<%d><%s><>^"",JailerName,get_user_userid(id),JailerAuthid,Name,get_user_userid(Index),Authid)
 	
-	ARP_ClassSetInt(g_Class[Index],"jail",0)
+	ClassPut(Index,"jail",0)
 	// H9: and his cage opened
 	H9_SetCage(Jail,0,id)
 	
