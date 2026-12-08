@@ -602,7 +602,9 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_siege_writ         0                      1                      0 live; 1 from the next map (ARP_SIEGE.txt 15)
   arp_h9_siege_writ_cost    100000                 100000                 live
   arp_h9_siege_writ_minutes 30                     30                     live, for the next writ
-  arp_h9_siege_writ_wait    120                    120                    live
+  arp_h9_siege_writ_wait    180                    180                    live
+  arp_h9_siege_writ_war     1                      1                      live
+  arp_h9_siege_writ_holders 2                      2                      live
   arp_h9_bank_window        0                      1                      live, at each use
   arp_h9_shopbuy            0                      1                      live, at each use
   arp_h9_market             0                      1                      live, within 5 seconds

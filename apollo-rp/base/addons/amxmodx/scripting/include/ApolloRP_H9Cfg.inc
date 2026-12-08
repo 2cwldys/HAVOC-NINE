@@ -219,6 +219,8 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_siege_writ_cost",H9OFF_DETAIL},
 	{"arp_h9_siege_writ_minutes",H9OFF_DETAIL},
 	{"arp_h9_siege_writ_wait",H9OFF_DETAIL},
+	{"arp_h9_siege_writ_war",H9OFF_DETAIL},
+	{"arp_h9_siege_writ_holders",H9OFF_DETAIL},
 	{"arp_h9_tax_evict_debt",H9OFF_DETAIL},
 	{"arp_h9_tax_evict_tolls",H9OFF_DETAIL},
 	{"arp_h9_tax_flat",H9OFF_DETAIL},

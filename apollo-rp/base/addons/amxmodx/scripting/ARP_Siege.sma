@@ -98,6 +98,8 @@ new p_Writ                                      // arp_h9_siege_writ: 1 the writ
 new p_WritCost                                  // arp_h9_siege_writ_cost
 new p_WritMinutes                               // arp_h9_siege_writ_minutes: the time limit of a siege that a writ starts
 new p_WritWait                                  // arp_h9_siege_writ_wait: minutes from one writ used on a town to the next
+new p_WritWar                                   // arp_h9_siege_writ_war: 1 a faction's town can be besieged by its enemies alone
+new p_WritHolders                               // arp_h9_siege_writ_holders: how many players of the holder must be in the town
 new p_Teams                                     // arp_teamplay
 new p_TeamsOn                                   // arp_teamplay_on: ARP_TS's word that team play runs
 
@@ -215,7 +217,10 @@ public plugin_init()
 	p_Writ = register_cvar("arp_h9_siege_writ","0")
 	p_WritCost = register_cvar("arp_h9_siege_writ_cost","100000")
 	p_WritMinutes = register_cvar("arp_h9_siege_writ_minutes","30")
-	p_WritWait = register_cvar("arp_h9_siege_writ_wait","120")
+	p_WritWait = register_cvar("arp_h9_siege_writ_wait","180")
+	// 1: a writ works on a faction's town only when the two are at war; the players of the side that holds the town who must be alive in it (0: none)
+	p_WritWar = register_cvar("arp_h9_siege_writ_war","1")
+	p_WritHolders = register_cvar("arp_h9_siege_writ_holders","2")
 
 	ARP_AddCommand("arp_h9_siege_start","(ADMIN) <town|all> [minutes] - puts a town (or every town) in siege now; with the minutes (1 to 1440) it ends by itself, else when it is claimed, ended or the map changes")
 	register_concmd("arp_h9_siege_start","CmdStart",_,"<town|all> [minutes] - puts a town (or every town) in siege now")
@@ -1895,6 +1900,10 @@ stock siege_hand(t,faction,player,const by[],bool:event,why[],len,admin)
 stock bool:allied(a,b)
 	return ARP_H9_Allied(a,b) != 0
 
+// the Republic and the Insurrection always are, whatever the relations are set to
+stock bool:at_war(a,b)
+	return (a < ARP_H9_TEAM_PROLETARIAN && b < ARP_H9_TEAM_PROLETARIAN) || ARP_H9_Relation(a,b) == H9_REL_WAR
+
 // whom the writ is sold to: the recruiter of a side (office 1 the Republic, 2 the Insurrection) sells it to the members of that side, a black market dealer (office 0) to those of a player-made faction,
 // which has no recruiter
 stock bool:writ_sold_to(side,office)
@@ -1941,10 +1950,22 @@ stock siege_town_at(id)
 	return -1
 }
 
+// the living players of a side who stand in a town; bots are none
+stock siege_holders_in(t,side)
+{
+	new num
+
+	for(new i = 1;i <= MaxClients;i++)
+		if(is_user_connected(i) && !is_user_bot(i) && !is_user_hltv(i) && is_user_alive(i) && ARP_H9_SideOf(i) == side && siege_town_at(i) == t)
+			num++
+
+	return num
+}
+
 // the town that a writ this player uses now would put in siege, or -1 with a short sentence for him in why
 stock writ_town(id,why[],len)
 {
-	new idle = siege_idle(),side,t,left
+	new idle = siege_idle(),side,t,left,here,need = max(get_pcvar_num(p_WritHolders),0)
 
 	why[0] = 0
 
@@ -1977,8 +1998,12 @@ stock writ_town(id,why[],len)
 		formatex(why,len,"Your own faction holds %s.",g_TName[t])
 	else if(allied(side,g_Holder[t]))
 		formatex(why,len,"An ally of your faction holds %s.",g_TName[t])
+	else if(get_pcvar_num(p_WritWar) && g_Holder[t] != ARP_H9_TEAM_PROLETARIAN && !at_war(side,g_Holder[t]))
+		formatex(why,len,"Your faction is not at war with the one that holds %s.",g_TName[t])
 	else if(g_WritAt[t] && (left = g_WritAt[t] + max(get_pcvar_num(p_WritWait),0) * 60 - get_systime()) > 0)
 		formatex(why,len,"A writ can be used on %s again in %d min.",g_TName[t],(left + 59) / 60)
+	else if((here = siege_holders_in(t,g_Holder[t])) < need)
+		formatex(why,len,"Only %d of the %d defenders a siege needs are in %s.",here,need,g_TName[t])
 
 	return why[0] ? -1 : t
 }

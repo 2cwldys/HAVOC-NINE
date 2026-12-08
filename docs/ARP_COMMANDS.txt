@@ -179,8 +179,9 @@
                 and other plugins' events may give a town to a faction).
    Siege writ   arp_h9_siege_writ 1 (plugin 0; the Writ of Cassus Belli, an item with which a member of a faction starts the siege of the town he stands in: the recruiters sell it to their own
                 members, the Black Market to those of a player-made faction; 0: only administrators start sieges), arp_h9_siege_writ_cost 100000 (at the recruiters; the Black Market's
-                price is in npcs.ini), arp_h9_siege_writ_minutes 30 (how long that siege lasts, 1 to 1440), arp_h9_siege_writ_wait 120 (minutes between two writs on the same town; 0:
-                none). docs\ARP_SIEGE.txt 15.
+                price is in npcs.ini), arp_h9_siege_writ_minutes 30 (how long that siege lasts, 1 to 1440), arp_h9_siege_writ_wait 180 (minutes between two writs on the same town; 0:
+                none), arp_h9_siege_writ_war 1 (only on the town of a faction at war with one's own, or of the Proletarians), arp_h9_siege_writ_holders 2 (the holder's players who must
+                be in the town; 0: none). docs\ARP_SIEGE.txt 15.
    Siege claim  arp_h9_claim 1 (the claim console of each town of siege.ini: hold E on it to claim a town in siege for your faction), arp_h9_claim_secs 30 (the seconds of the hold, 5 to
                 600).
    Siege doors  arp_h9_siege_doors 1 (a siege opens its town's cop doors to everyone), arp_h9_siege_doors_scope 0 (1: every town's while any siege runs), arp_h9_siege_doors_close 1 (the

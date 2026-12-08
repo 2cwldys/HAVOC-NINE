@@ -60,6 +60,7 @@ The window is moved by its title bar and sized at its edges and corners. The gam
        the red mark over an enemy         always, both ways            while a town is in siege    never
        harming each other                 yes, and no crime            yes, and a crime            impossible
    A faction at war with yours puts no bounty on you for anything; one from before the war stays.
+   War also opens a faction's towns to your Writ of Cassus Belli, the Republic's and the Insurgency's too (docs\ARP_SIEGE.txt, 15).
    For the Republic and the Insurgency H9's site admins decide, on a server with its own factions its ARP administrators. Those two are
    always at war with each other, and that changes nothing in how they treat each other.
    A member with a job of the Republic or the Insurgency stands on that side. A player in disguise has no mark.

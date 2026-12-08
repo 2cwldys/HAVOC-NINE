@@ -176,7 +176,9 @@ Each feature has its own cvar. The plugin's own default is the stock off; the se
   arp_h9_siege_writ               0 / 1       players start sieges with the Writ of Cassus Belli (section 15)
   arp_h9_siege_writ_cost          100000 / 100000   its price at a recruiter (the Black Market's: npcs.ini)
   arp_h9_siege_writ_minutes       30 / 30     the minutes the siege of a writ lasts, 1 to 1440
-  arp_h9_siege_writ_wait          120 / 120   the minutes between two writs on the same town; 0: none
+  arp_h9_siege_writ_wait          180 / 180   the minutes between two writs on the same town; 0: none
+  arp_h9_siege_writ_war           1 / 1       1: only on the town of a faction the player's own is at war with
+  arp_h9_siege_writ_holders       2 / 2       the holder's players who must be in the town (no bots); 0: none
   arp_h9_town_hand                0 / 1       arp_h9_siege_hand (and another plugin's event) may give a town to a side
   arp_h9_claim                    0 / 1       the three consoles
   arp_h9_claim_secs               30 / 30     the seconds of the hold, 5 to 600
@@ -289,10 +291,15 @@ be dropped, given away, stored, and taken in a search, and it stays with the cha
    declared the siege of Paradise City. ..." From then on it is a siege like any other (section 2): whoever claims the town has it,
    whether his faction declared the siege or not.
  * When it is refused. He reads one sentence that says why, and keeps the writ: he stands in no town, or the map has none; his own
-   faction or an allied one (friends in the factions' relations) holds the town; the town is in siege already; he has no faction (a
+   faction or an allied one (friends in the factions' relations) holds the town; his faction is not at war with the one that holds it;
+   fewer than arp_h9_siege_writ_holders living players of the holder are in the town; the town is in siege already; he has no faction (a
    Proletarian); he is dead, cuffed or in jail; team play is off; a writ was used on the town less than arp_h9_siege_writ_wait minutes
    ago; the database cannot be written at that moment.
  * The town he is in is the zone he entered last (zones.ini), the one his HUD names.
+ * Enemies. The Republic and the Insurrection are always at war. A player-made faction declares war on either of them, or on another
+   player-made faction, in its window (docs\ARP_FACTIONS.txt); that needs arp_h9_factions_relations 1. A town the Proletarians hold can be
+   besieged by every faction: they are nobody's enemy and nobody's ally. arp_h9_siege_writ_war 0: neutral factions' towns too.
+ * Defenders. They are counted when the writ is used, in that town alone; soldiers (bots) are none. Who leaves later changes nothing.
  * The wait counts from the use of the last writ on that town, whatever became of its siege, and goes on over a restart. It holds for
    writs only: an admin's commands never wait.
  * The log. arp_h9_holderlog gets a row for each writ used, how = writ: when, the town, who held it, the faction that declared the

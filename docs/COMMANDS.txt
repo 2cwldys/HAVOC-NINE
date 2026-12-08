@@ -3099,13 +3099,18 @@
        arp_h9_siege "0": a hand-over is an administrator's own act.
    arp_h9_siege_writ  (cvar, plugin default 0; configs\arp\arp.cfg ships 1; the item exists when it is 1 as the map starts)
        1: the Writ of Cassus Belli. The recruiters of the Republic and the Insurrection sell it to their own members, the Black Market to the members of a player-made faction. Who uses it in a town
-       that neither his faction nor an ally holds puts the town in siege, and the writ is used up. 0: none is sold or works, and only administrators start sieges. docs\ARP_SIEGE.txt, 15.
+       that an enemy of his faction holds puts the town in siege, and the writ is used up. 0: none is sold or works, and only administrators start sieges. docs\ARP_SIEGE.txt, 15.
    arp_h9_siege_writ_cost  (cvar, default 100000; configs\arp\arp.cfg)
        What a writ costs at a recruiter, from the wallet, then from the bank. The Black Market's price is its line in the map's npcs.ini.
    arp_h9_siege_writ_minutes  (cvar, default 30, 1 to 1440; configs\arp\arp.cfg)
        The minutes the siege of a writ lasts when nobody claims the town.
-   arp_h9_siege_writ_wait  (cvar, default 120; configs\arp\arp.cfg)
+   arp_h9_siege_writ_wait  (cvar, default 180; configs\arp\arp.cfg)
        The minutes from the use of a writ on a town until the next one can be used on the same town, also over a restart of the server. 0: no wait.
+   arp_h9_siege_writ_war  (cvar, default 1; configsrprp.cfg)
+       1: a writ works on a faction's town only when that faction and the player's are at war (the Republic and the Insurrection always are), and on a town the Proletarians hold.
+       0: on every town but the own one and an ally's.
+   arp_h9_siege_writ_holders  (cvar, default 2; configsrprp.cfg)
+       How many living players of the side that holds the town must be in it when the writ is used. Bots do not count. 0: none.
    arp_h9_siege_start <town|all> [minutes]  (console command: the server's, or an ARP admin's with arp_h9_siege_cmd 1)
        Puts the town (or every town) into arp_h9_siege and in siege at once. With minutes (1 to 1440) the siege ends by itself after that many minutes; without, it lasts until a claim, an end or
        the map change. A town already in siege only gets the new timer. A key that is no town prints the usage line with the map's keys.
