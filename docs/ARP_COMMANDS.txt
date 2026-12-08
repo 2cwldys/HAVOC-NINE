@@ -231,6 +231,7 @@
                 arp_h9_central_debug 1: more lines in the server's console. arp_h9_central_status (the server's console): whether it is on, and how many characters are loaded.
                 Central works on the maps of havoc9.org's two lists only (docs\ARP_CENTRAL.txt, The central maps).
                 arp_central_model <player> <model or off>: a central admin gives a player a model, over his uniform and his faction's; it stays with the character until "off".
+                arp_opendoor: a central admin opens or shuts the door he looks at, locked or not (arp_h9_opendoor 1; plugin 0). Without central: the server's own admins.
                 arp_h9_charname is not typed: the character screen opens the chat line with it for a new character's name.
    Props        arp_h9_propclip_auto "bench;atm;station_art;tablechair;cafe_bar" (plugin ""): a prop with one of these words in its model's name gets a box with no line in propclip.ini.
    Props        arp_h9_propclip 1 (the plugin's own default is 0, which is stock ARP: no file is read and no entity is made): a ts_model prop that the map left with no collision (a bookshelf, a couch) gets an

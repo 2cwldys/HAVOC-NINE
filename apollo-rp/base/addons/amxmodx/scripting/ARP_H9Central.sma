@@ -84,6 +84,7 @@ new Float:g_ckByAt[MAXPL]          // and when it said so
 new const CK_SOUND[] = "h9/ck/toll.wav"
 new bool:g_ckSound
 new p_ckNote
+new p_door                         // arp_h9_opendoor: arp_opendoor works
 new bool:g_use            // this map uses the central database (arp_h9_central)
 new bool:g_useSaid
 new bool:g_off            // havoc9.org does not authenticate this server: local for the rest of the map
@@ -184,6 +185,8 @@ public plugin_init()
 	register_srvcmd("arp_h9_central_del", "SrvDel")
 	register_srvcmd("arp_h9_central_leave", "SrvLeave")
 	register_clcmd("arp_central_model", "CmdModel", -1, "<player> <model|off> - a central admin gives a player a model, with or without a uniform")
+	p_door = register_cvar("arp_h9_opendoor", "0")
+	register_clcmd("arp_opendoor", "CmdDoor", -1, "- a central admin opens or shuts the door he looks at, locked or not")
 	register_clcmd("arp_central_skill", "CmdSkill", -1, "<player> <skill|all> <0-100> - a central admin sets a skill of a player")
 	g_lost = ArrayCreate(LOST, 8)
 	set_task(10.0, "Renew", 0, _, _, "b")
@@ -1400,6 +1403,102 @@ public CmdModel(id)
 		case -2: console_print(id, "[HAVOC 9] This server does not run ARP_ForceModel, which puts models on players.")
 		default: console_print(id, "[HAVOC 9] That player's model cannot be set.")
 	}
+	return PLUGIN_HANDLED
+}
+
+// What a door keeps in its private data: where it stands (0 open, 1 shut, 2 opening, 3 shutting) and its master, the name of its lock
+#define PD_DOOR_STATE  28
+#define PD_DOOR_MASTER 59
+#define SF_DOOR_STAYS  32
+
+bool:is_door(ent)
+{
+	new cls[24]
+	if (ent < 1 || !pev_valid(ent))
+		return false
+	pev(ent, pev_classname, cls, charsmax(cls))
+	return equal(cls, "func_door") || equal(cls, "func_door_rotating")
+}
+
+// One door is opened, or shut. Its lock is taken off for the one use and is back after it: the door's own time, and its lock, go on as always
+door_work(id, ent, bool:shut)
+{
+	new at = get_pdata_int(ent, PD_DOOR_STATE)
+	if (at != (shut ? 0 : 1))
+		return 0
+	if (shut && !(pev(ent, pev_spawnflags) & SF_DOOR_STAYS))
+	{
+		new Float:now
+		pev(ent, pev_ltime, now)
+		set_pev(ent, pev_nextthink, now + 0.05)
+		return 1
+	}
+	new master = get_pdata_int(ent, PD_DOOR_MASTER)
+	set_pdata_int(ent, PD_DOOR_MASTER, 0)
+	if (shut)
+		dllfunc(DLLFunc_Use, ent, 0, 0, 2, 0.0)
+	else
+		dllfunc(DLLFunc_Use, ent, id, id, 1, 0.0)
+	set_pdata_int(ent, PD_DOOR_MASTER, master)
+	return 1
+}
+
+// arp_opendoor: the door he looks at, and those that bear its name (the other half of a double door, a gate in two parts). With the central database in use it
+// is for central admins, as arp_central_model is. A server that does not use it has none: there it is for its own admins (the letter h, ADMIN_CFG)
+public CmdDoor(id)
+{
+	if (!is_user_connected(id))
+		return PLUGIN_HANDLED
+	if (!get_pcvar_num(p_door))
+	{
+		console_print(id, "[HAVOC 9] arp_opendoor is switched off on this server (arp_h9_opendoor 0).")
+		return PLUGIN_HANDLED
+	}
+	if (central_set() ? g_state[id] != ST_LOADED || !g_adminBits[id] : !(get_user_flags(id) & ADMIN_CFG))
+	{
+		console_print(id, central_set() ? "[HAVOC 9] arp_opendoor is for central admins: your linked account must be one, and your character loaded."
+			: "[HAVOC 9] arp_opendoor is for the admins of this server.")
+		return PLUGIN_HANDLED
+	}
+
+	new Float:from[3], Float:to[3], Float:ofs[3], Float:ang[3], name[33], other[33], admin[33], n
+	pev(id, pev_origin, from)
+	pev(id, pev_view_ofs, ofs)
+	pev(id, pev_v_angle, ang)
+	engfunc(EngFunc_MakeVectors, ang)
+	global_get(glb_v_forward, to)
+	for (new i = 0; i < 3; i++)
+	{
+		from[i] += ofs[i]
+		to[i] = from[i] + to[i] * 4096.0
+	}
+	engfunc(EngFunc_TraceLine, from, to, 0, id, 0)
+	new ent = get_tr2(0, TR_pHit)
+	if (!is_door(ent))
+	{
+		console_print(id, "[HAVOC 9] You are not looking at a door.")
+		return PLUGIN_HANDLED
+	}
+	new at = get_pdata_int(ent, PD_DOOR_STATE)
+	if (at != 0 && at != 1)
+	{
+		console_print(id, "[HAVOC 9] That door is moving: try again when it stands still.")
+		return PLUGIN_HANDLED
+	}
+
+	pev(ent, pev_targetname, name, charsmax(name))
+	n = door_work(id, ent, at == 0)
+	for (new e = -1; name[0] && (e = engfunc(EngFunc_FindEntityByString, e, "targetname", name)) > 0;)
+		if (e != ent && is_door(e))
+		{
+			pev(e, pev_targetname, other, charsmax(other))
+			if (equal(other, name))
+				n += door_work(id, e, at == 0)
+		}
+
+	get_user_name(id, admin, charsmax(admin))
+	log_amx("[arp_h9_central] admin %s (%s) %s the door %d ^"%s^" (%d in all)", admin, g_cid[id], at == 0 ? "shut" : "opened", ent, name, n)
+	console_print(id, "[HAVOC 9] The door is %s.", at == 0 ? "shutting" : "opening")
 	return PLUGIN_HANDLED
 }
 

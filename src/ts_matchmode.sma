@@ -17800,6 +17800,12 @@ public cmd_opendoor(id, level, cid)
 	{
 		return PLUGIN_HANDLED;
 	}
+	// roleplay and adventure maps: Apollo RP's own command, for central admins (ARP_H9Central)
+	if (cvar_exists("arp_h9_opendoor") && get_cvar_num("arp_h9_opendoor"))
+	{
+		console_print(id, "[TSM] On this map the command is arp_opendoor.");
+		return PLUGIN_HANDLED;
+	}
 	if (!get_pcvar_num(g_cv_forcedoor))
 	{
 		console_print(id, "[TSM] tsm_opendoor is off -- set amx_tsm_forcedoor 1 to use it.");

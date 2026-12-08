@@ -296,6 +296,7 @@ all of it.
   arp_central_model <name or #userid> <model>    put a model on a player, with or
                                                  without a uniform
   arp_central_model <name or #userid> off        give the player their own model back
+  arp_opendoor                                   open the door you look at, locked or not, or shut it
 
 The model is a folder of models\player on that server. It goes over the player's
 uniform and faction model, and stays with the character until it is taken back. Each

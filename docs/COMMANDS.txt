@@ -816,6 +816,8 @@
      open is shut at once by the door's own code. A door still moving is
      refused with a line saying when to run it again. Off unless
      amx_tsm_forcedoor is 1 (default 0) -- it is there for debugging.
+     On roleplay and adventure maps arp_opendoor takes its place
+     (arp_h9_opendoor 1).
 
  amx_tsm_loc   /   tsm_loc
      Find your exact XYZ coordinates to pass to agents using module JS & SMAK.
@@ -2653,6 +2655,12 @@
    arp_central_model <player> <model or off>  (console; a central admin in the game)
        Gives a player a model (a folder of models\player) over his uniform and his faction's models, whatever he wears; "off" takes it back. Kept with the character. Only
        for an account the central table names, with its game linked and its character loaded; a server's local admins cannot use it. Central servers only.
+   arp_opendoor  (console, or bound to a key; a central admin in the game)
+       Opens the door he looks at, locked or not, or shuts it when it is open; a double door or a gate in two parts moves as one. It keeps its lock and shuts by itself as always.
+       Roleplay and adventure maps. For the same admins as arp_central_model; on a server that doesn't use the central database, for its own admins (the letter h). Every use is
+       in the log.
+   arp_h9_opendoor  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: arp_opendoor works, and tsm_opendoor says so and does nothing on these maps. 0: only tsm_opendoor, as in the match modes.
    arp_central_skill <player> <skill or all> <0-100>  (console; a central admin in the game)
        Sets a skill of a player's adventure character: sidearms, primaries, specials, heavy, energy, swordsmanship, smallarms, bluntarms, axehandling, othermelee or
        martialarts; the start of a name is enough. Saved with the character, no career XP, and written to the log. For the same admins as arp_central_model. Central servers
