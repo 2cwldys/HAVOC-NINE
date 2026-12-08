@@ -2584,6 +2584,13 @@
    arp_h9_ships_trip_fuel  (cvar, default 20; configs\arp\arp.cfg)
    arp_h9_ships_trip_wait  (cvar, default 10; configs\arp\arp.cfg)
        Fuel for a trip, and the seconds from "Leave" to the departure.
+   arp_h9_ships_return  (cvar, default 30; configs\arp\arp.cfg)
+       "Return to ship" in /menu, and /ship: the seconds somebody stands still before the transporter takes him up to his ship, or that of his crew. The ship has to be in
+       orbit of this server; from an adventure map it can be anywhere in space. Whoever moves starts again. At a spacedock it is 5 seconds. 0: only at a spacedock.
+   arp_h9_beamfx  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       The transporter's light and sounds (ARP_H9Beam), on whoever waits to be taken: up to a ship, down from one, or out of the world to change the character. 0: none.
+   arp_h9_beam <player's slot> <seconds|0|go [x y z]>  (the server's console)
+       The same light by hand: for that many seconds, let go, or taken. msscript uses it when a character leaves the world.
    arp_h9_ships_smuggle  (cvar, default 1; configs\arp\arp.cfg)
        Smugglers and the police. 1: the Dock Master of a spaceport installs a Smuggler's Transponder (sold by the Black Market for $200000) in a docked ship. While it is
        switched on, at the ship's terminal, only the crew and the people aboard are told of its landings and departures. The police inspect docked ships at the same counter:
@@ -2785,7 +2792,7 @@
        Weapons keep what is in them (ARP_H9Guns). 1: arp_storegun (key O) or /store puts the weapon in a player's hands into the inventory, and its item gives it back with the
        same rounds, spare rounds and attachments; and a player who leaves alive has the same weapons at the next join. 0: stock ARP. The plugin's own default is 0.
    /ship  (chat)
-       In open space: back aboard your ship.
+       Back aboard your ship, as "Return to ship" in /menu.
    arp_h9_guns_list  (the server's console)
        For each player: how many weapons are stored and how many are still to be handed back.
    arp_h9_additem <player> <count> <item>  (not typed)

@@ -296,6 +296,8 @@
    Containers   arp_h9_trash 1 (Trash cans and dumpsters (ARP_H9Trash). 1: the use key searches them); arp_h9_trash_refill 900 (The seconds until a can that was searched is
                 filled again); arp_h9_trash_empty 45 (How many of 100 cans have nothing in them when they are filled). arp_h9_trash_list, the server's console: The trash cans
                 and dumpsters of the map and what is in them. docs\ARP_INVENTORY.txt.
+   Transporter  arp_h9_ships_return 30 ("Return to ship" in /menu: the seconds to stand still for it. 0: only at a spacedock); arp_h9_beamfx 1 (Its light and sounds. 0: none).
+                arp_h9_beam <player's slot> <seconds|0|go [x y z]>, the server's console: the light by hand. docs\ARP_SHIPS.txt.
    Uniforms     arp_h9_uniforms_only 1 (1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only); arp_h9_uniforms_hide 1 (1: a disguise also
                 hides who wears it: people see the uniform's cover name and faction, and no job, until he hurts somebody, is searched or dies).  docs\ARP_UNIFORMS.txt.
    Pay          /paybounty, chat: Pays the bounty that the faction of the person you look at has on you. docs\APOLLO_RP.txt.
@@ -306,7 +308,7 @@
                 used by hand opens with the use key only for who may open it (the owner, a key, the property's letters)); arp_h9_heal 1 (Heal in that menu: 1 lets a player
                 offer to treat the one he looks at, who accepts or declines); arp_h9_heal_medic 100 (How much of the full health a medic gives back at a time, in percent);
                 arp_h9_guns 1 (Weapons keep what is in them (ARP_H9Guns). 1: arp_storegun (key O) or /store puts the weapon in a player's hands into the inventory, and its item
-                gives it back with the same rounds, spare rounds and attachments; and a player ...). /ship, chat: In open space: back aboard your ship. arp_h9_guns_list, the
+                gives it back with the same rounds, spare rounds and attachments; and a player ...). /ship, chat: Back aboard your ship, as in /menu. arp_h9_guns_list, the
                 server's console: For each player: how many weapons are stored and how many are still to be handed back. arp_h9_additem <player> <count> <item>, not typed:
                 msscript gives a player an item with it; the answer is in arp_h9_additem_got. docs\ARP_H9_ADDITIONS.txt.
    A server must be restarted fully (not an amxx reload) for a new cvar to register.

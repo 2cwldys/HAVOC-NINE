@@ -92,6 +92,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_radio_lan` | `0` | H9: 1 lets internet radio play a station on a loopback or private address (a server cannot set it) | `engine-h9-radio.patch` |
 | `h9_upscale` | `1` | upscale the scene rendered with r_scene_scale with AMD FSR 1, EASU then RCAS (0 off, 1 on) | `engine-h9-upscale.patch` |
 | `h9_upscale_sharp` | `0.84` | how strongly h9_upscale sharpens (RCAS): 0 none, 1 the most, 0.84 is AMD's recommended 0.25 stops | `engine-h9-upscale.patch` |
+| `sv_h9_relayonly` | `0` | H9: 1: nobody joins this game but its own player and those who come through havoc9.org's relay (a ship in open space; the roleplay plugins set it) | `engine-h9-ships.patch` |
 | `ts_intro` | `1` | play the intro video before the main menu | `engine-h9-intro.patch` |
 | `ts_intro_vol` | `1` | how loud the intro video is: 0 silent, 1 full | `engine-h9-intro.patch` |
 | `ts_richpresence` | `1` | show your game on Discord (Rich Presence): 1 = on, 0 = off | `engine-h9-presence.patch` |
@@ -106,9 +107,12 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9join` | `0` | H9: 1 while the join screen is up (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9join_file` | (empty) | H9: the file the join screen downloads (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9join_fileprog` | `0` | H9: that file's progress, 0 to 100 (set by the engine) | `engine-h9-joinscreen.patch` |
+| `_h9join_loads` | (empty) | H9: the map that loads, for the join screen's picture (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9join_map` | (empty) | H9: the map the join screen loads (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9join_mapnext` | (empty) | H9: the map a map change brings, for the join screen (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9join_mode` | (empty) | H9: the mode that map plays, for the join screen (set by the engine) | `engine-h9-joinscreen.patch` |
+| `_h9join_next` | (empty) | H9: what the next trip is, set by the menu or the client right before it begins | `engine-h9-joinscreen.patch` |
+| `_h9join_say` | (empty) | H9: what the trip is, for the join screen (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9join_server` | (empty) | H9: the server the join screen joins (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9join_stage` | (empty) | H9: the join screen's stage (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9join_total` | (empty) | H9: the downloads together, for the join screen (set by the engine) | `engine-h9-joinscreen.patch` |
@@ -118,7 +122,12 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9link_site` | `havoc9.org` | H9: the site h9_link's code comes from, as the player reads it (set by the engine) | `engine-h9-link.patch` |
 | `_h9link_text` | (empty) | H9: where h9_link stands, in words (set by the engine) | `engine-h9-link.patch` |
 | `_h9lnk` | `0` | H9: 1 while this game is linked to a havoc9.org account (set by the engine, cl_h9link.c) | `engine-h9-link.patch` |
+| `_h9p2p_host` | `0` | H9: this game's relay session: 0 none, 1 no answer yet, 2 up, 3 lost (set by the engine, net_h9p2p.c) | `engine-h9-ships.patch` |
+| `_h9p2p_join` | `0` | H9: the relay to the game this player joined: 0 none, 1 no answer yet, 2 up, 3 lost (set by the engine, net_h9p2p.c) | `engine-h9-ships.patch` |
 | `_h9rel` | (empty) | H9: the release of this game, sent to every server (h9_release.txt) | `engine-h9-presence.patch` |
+| `_h9ship_text` | (empty) | H9: how the way aboard a ship goes, in words (set by the engine, cl_h9ships.c) | `engine-h9-ships.patch` |
+| `_h9ships` | `0` | H9: the list of ships: 0 not asked yet, 1 read, 2 this game is not linked, 3 no answer (set by the engine, cl_h9ships.c) | `engine-h9-ships.patch` |
+| `_h9ships_gen` | `0` | H9: counts the changes of the list of ships (set by the engine, cl_h9ships.c) | `engine-h9-ships.patch` |
 | `_h9srv` | (empty) | H9: the servers havoc9.org names, each with its verdict (set by the engine, cl_h9auth.c) | `engine-h9-serverauth.patch` |
 | `_h9srv_gen` | `0` | H9: 0 until the list of servers was read, then counts its changes (set by the engine, cl_h9auth.c) | `engine-h9-serverauth.patch` |
 
@@ -1001,6 +1010,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `arp_h9_wrist` | `0` | 1: while a window or menu of Apollo RP is open for a player (the inventory, a search, a trade, a shop, a terminal, any item's menu) his left wrist comes up as if to look at a watch, the fist closed and a purple light on it; he ... |
 
+#### ARP_H9Beam
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Beam.sma`. Config: `arp.cfg`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_beamfx` | `0` | the transporter's light and sounds. |
+
 #### ARP_H9Central
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 5 cvars.
@@ -1069,7 +1086,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ships
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 20 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 21 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1085,6 +1102,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ships_near` | `3000` | how near that is, in units from a port NPC or a bay |
 | `arp_h9_ships_recall_fee` | `5000` | dollars for a recall |
 | `arp_h9_ships_recall_wait` | `180` | seconds until a recalled ship is stashed |
+| `arp_h9_ships_return` | `30` | seconds to stand still for "Return to ship". |
 | `arp_h9_ships_room_wait` | `300` | seconds of warning before an empty ship is stashed to make room, 0 never |
 | `arp_h9_ships_scuttle` | `1` | 0 nothing, 1 money for the owner, 2 scrap in the bay |
 | `arp_h9_ships_scuttle_pct` | `10` | per cent of the price that was paid (for 1) |
