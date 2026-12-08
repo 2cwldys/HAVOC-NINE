@@ -213,6 +213,7 @@ CONTENTS
               for all of it: the more is sold to him, the less he pays, until it recovers. No quest items and no ship's deeds.
               Kept in data\h9_market_<map>.txt. Uniforms, deeds, fuel, licences and cards keep their prices.
               The hive's Black Market goes to another of his ten dark places about every 15 minutes, unseen ( spot "x y z"  lines; arp_h9_npcmove, seconds, 0: he stays).
+              He sells Repair Kits (400) and Flashlights (100).
               The Scrap Dealer moves the same way between eleven alleys and side streets of the three cities, some of them at the dumpsters.
               The server's console: arp_h9_npcmove_show says where he is, arp_h9_npcmove_now sends him on.
      Switch   arp_h9_shopbuy (plugin 0, arp.cfg 1; live), arp_h9_market (plugin 0, arp.cfg 1; live), arp_h9_market_min, _max, _every, _trade, _fixed.
