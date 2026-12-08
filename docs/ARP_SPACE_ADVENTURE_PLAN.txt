@@ -654,7 +654,7 @@ Belli; the list of factions; relations; the bank window.
 
 Central:
 
-  WAITING   A list of the roleplay maps and one of the adventure maps on which the central database is open. Kept in
+  BUILT     A list of the roleplay maps and one of the adventure maps on which the central database is open. Kept in
             central_debug, or with central_cli.py by an agent (ARP_CENTRAL.txt, "The central maps"). Needs the site's
             migration 30, which comes after the factions' 29, before the new ARP_H9Central.
             It begins with h9_tsrp_hive, h9_tsrp_newbyzantium, h9_tsrp_space and adv_mars.
@@ -697,9 +697,77 @@ Being made by others; nothing of it is in this branch, and it is described when 
             gather with the new renderer, and footprints.
   STARTED   Ways from one adventure map to another, after Master Sword Classic's, with a purple glow. A ship in orbit
             stays yours.
-  STARTED   Windows that can be moved while the inventory is open and stay there, with a command that puts them back.
   STARTED   h9_tsrp_spaceport_benchmark: a map with its source that shows the limits for ships, with an NPC who explains.
   WAITING   The stories of the dialog maker in the game (ARP_H9Stories).
+
+Asked for after 18:00 on 8 December
+-----------------------------------
+
+Where this part differs from a line above it, this part counts.
+
+People, trade and the law:
+
+  BUILT     Whoever holds a town inspects ships, breaks doors and cuffs there, as the police do (ARP_WANTED.txt).
+  BUILT     A wanted player's stars stand over his head, clear of the cuffs' icon (arp_h9_marks_stars).
+  BUILT     Central admins open and shut doors with arp_opendoor, in the place of tsm_opendoor on roleplay and
+            adventure maps (arp_h9_opendoor). Without central: the server's own admins with the right to change cvars.
+  BUILT     A character's permanent death is told to the whole server in red, with the cause and a low bell
+            (arp_h9_ck_notice).
+  BUILT     Gun shops and black markets buy the adventure's guns. PROPOSED: the prices.
+  BUILT     The Writ of Cassus Belli works only against a faction at war with yours, only while enough of the holders
+            are in the town, and once in 3 hours for each town. PROPOSED, built that way: 2 of the holders' players;
+            a town the Proletarians hold is open to every faction.
+  BUILT     Reputation with the Republic and the Insurrection from wanted foes and enemies eliminated. Their
+            recruiters offer the ranks it has reached. Killing innocents in a town of one's own faction costs a rank,
+            from the lowest the place in the faction for 3 days (arp_h9_ranks, configs\arp\ranks.ini). PROPOSED: all
+            numbers.
+  STARTED   The recruiters' ranks as a window. The menu works without it.
+  ASK       Does the rule about innocents count in player-made factions too?
+  ASK       May a faction own property, and may a member sign his over to it?
+
+Hunger and thirst:
+
+  STARTED   Noises and damage when one starves or dies of thirst, with a switch. Food and water are now and then in the
+            adventure's chests and bodies.
+  STARTED   Water fountains on walls in the three cities, outside homes and shops. A tool finds the places on any map.
+
+Sieges and shields:
+
+  STARTED   In a siege the bots go to the towns that are besieged, unless one faction besieges the whole map. A tool
+            finds the places on any map with towns.
+  STARTED   Combat shielding takes every kind of damage of the adventure, and its monsters know that a shield is up. It
+            follows the pose and the height of the body.
+
+Windows and items:
+
+  BUILT     Every window can be moved while the mouse is free, and stays where it was put on that computer. Options >
+            Reset windows, or h9_windows_reset, puts them back (cl_h9_windows).
+  BUILT     A rolled weapon has the same name on its tile as in the panel, and the panel says that the word is its quality.
+  BUILT     The adventure's items on the ground have the picture, the glow and the look-at notice of Apollo RP's.
+
+At the end of this round:
+
+  TODO      One test with arp_h9 0 and central off: that must be ordinary Apollo RP with no tie to the adventure.
+
+Planned for later (owner)
+-------------------------
+
+  TODO      THE BOUNTY HUNTER DEVICE, an item sold by black market dealers.
+              * Using it lists the players with a bounty: wanted level, what they are worth, the server they are on,
+                and where. It can be used once in 10 minutes.
+              * Only players with 5 stars are listed. Who falls below 5 stars can no longer be found with a device.
+              * The user can sign up for a bounty as its hunter. The wanted player then sees the hostile mark over
+                that hunter's head and a bounty hunter icon beside it.
+              * The icon fades and the bounty goes away when they die.
+            What it needs: central must know who is wanted, for how much and where they are, which today each server
+            knows for itself; so it lists other servers only where central is on, and its own server without it.
+            The 10 minutes belong to the character in central, so that changing the server does not shorten them.
+  ASK       For the device, when it is made:
+              * "when they die": the wanted player (the bounty is paid and gone), or the hunter too (he is off that
+                bounty and must sign up again)?
+              * "Where": the town, or the exact place? PROPOSED: the town.
+              * Its price.
+  TODO      The backup radio (above).
 
 Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.
 
