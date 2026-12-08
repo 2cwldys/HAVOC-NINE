@@ -40,7 +40,7 @@ One switch turns everything off: arp_h9_ships 0 in configs\arp\arp.cfg. Then the
    If the pilot leaves the ship before that, it stays. "Stop: do not leave" calls it off.
        A port          The ship is in a free bay there. Ports whose bays are all taken cannot be chosen.
        Open space      The ship is by itself among the stars. Hold, crates and fuel port work as in a bay.
-       An adventure    No ship lands there. It waits in open space, and /ship takes everybody back aboard, without fuel.
+       An adventure    No ship lands there. It waits in open space. "Return to ship" in /menu takes everybody back aboard, without fuel.
    Without fuel in open space, the terminal calls a tow to a port for the recall's fee. Who has less money pays what he has.
    The whole game changes its map, for the people who are not aboard too, and the terminal says how many that are. So this is for a
    player's own game. A dedicated server keeps its map unless arp_h9_ships_travel is 2.
@@ -121,11 +121,19 @@ IN ORBIT OF A SERVER. A ship whose size fits no bay there, or that finds them al
  - "Go into orbit, and beam down" takes everybody aboard to that server by the transporter. The ship waits in orbit with nobody in it.
  - DOWN: the terminal, "Beam down to ...". One person goes alone. When it is the player in whose game the ship is, everybody goes along and
    the ship waits in orbit.
- - UP: the Dock Master, My ships, the ship, "Beam up". On a map without a spacedock: /ship. Stand still for 5 seconds; somebody in cuffs or in
-   jail cannot. It needs the right "Come aboard" or a guest pass. The ship opens in the game of the first one up, as it was left, and whoever
+ - UP: "Return to ship" in /menu, from anywhere: stand still for 30 seconds. Or at the Dock Master, My ships, the ship, "Beam up": 5 seconds.
+   Whoever moves stays and has to start again; somebody in cuffs or in jail cannot go. It needs the right "Come aboard" or a guest pass. The ship opens in the game of the first one up, as it was left, and whoever
    follows joins that game. Board your ship in the main menu does the same.
  - LANDING from the orbit costs no fuel, as soon as a bay is free. A trip to another server costs the fuel of a trip.
  - A ship in orbit or in open space can be recalled like one that is docked elsewhere.
+
+RETURN TO SHIP. The entry in /menu is there for whoever has a ship or may board one as crew or guest.
+ - On a server the ship has to be in orbit of it, with the crew aboard or empty. Otherwise the chat says where your ships are.
+ - On an adventure map the ship can be anywhere in space. In the game that has the ship itself, somebody with the right "Launch" takes everybody
+   along, and all are told when it begins.
+ - For the 30 seconds a violet light rises round the one who waits, stronger toward the end, with a hum that climbs. Others see and hear it. The
+   same light is there before people beam down, when they arrive, and before a character leaves the world to be changed (30 seconds as well,
+   msscript_leavetime).
 
 THE GAME A SHIP IN SPACE IS IN. It is the game of the pilot, or of whoever of the crew came aboard first. When that player leaves, the ship is
 saved, the others are back in the main menu, and Board your ship opens it in the game of the first of the crew who asks. When his game
@@ -204,13 +212,15 @@ Open space is the map h9_tsrp_space: its info_h9_dock has the key "space" 1, so 
    arp_h9_ships_travel 1            ships fly: 0 nowhere, 1 in a player's own game, 2 on a dedicated server too. Between central servers: 1 or 2
    arp_h9_ships_trip_fuel 20        fuel for a trip
    arp_h9_ships_trip_wait 10        seconds from "Leave" to the departure
+   arp_h9_ships_return 30           seconds to stand still for "Return to ship". 0: ships are reached at a spacedock only
+   arp_h9_beamfx 1                  the transporter's light and sounds. 0: none
    arp_h9_ships_smuggle 1           the transponder and the police's inspections. 0: neither
    arp_h9_ships_impound 25000       dollars for the release of an impounded ship. 0: the police cannot impound
 The transponder's price is in the Black Market's lines of npcs.ini:  sell "Smuggler's_Transponder 200000"
 
 6. COMMANDS
 -----------
-/ship takes everybody back aboard a ship that waits in open space. Everything else is in the menus. arp_ship_name, arp_ship_to, arp_ship_crew and arp_ship_scuttle carry the text that a
+/ship is "Return to ship" of /menu. Everything else is in the menus. arp_ship_name, arp_ship_to, arp_ship_crew and arp_ship_scuttle carry the text that a
 menu asked for, and do nothing without its question.
 The server console (a player cannot use these):
    arp_h9_ships_list                        the kinds, the bays and every ship

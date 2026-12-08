@@ -45,7 +45,7 @@
 #define BOARD_HOST "-host"     // a rider without a key: whoever runs this game
 #define GUEST_SECONDS 21600  // how long a guest pass is good
 #define SH_DBAYS 16          // the most bays of another map that are known here
-#define BEAM_SECONDS 5       // how long he stands still before the transporter takes him up
+#define BEAM_SECONDS 5       // how long he stands still at a spacedock before the transporter takes him up
 #define BEAM_SOUND "tsm_tpad/hum.wav"
 
 #define DOES_SELL 1
@@ -80,6 +80,7 @@ new p_FuelUnit
 new p_Travel
 new p_TripFuel
 new p_TripWait
+new p_Return
 new p_Smuggle
 new p_Impound
 
@@ -240,6 +241,7 @@ new g_IShip[MAX_PLAYERS + 1]                     // the ship he was invited to, 
 new g_IName[MAX_PLAYERS + 1][32]
 new g_IBy[MAX_PLAYERS + 1][32]
 new g_IEnd[MAX_PLAYERS + 1]
+new bool:g_LeaveSaid                             // who is still aboard a ship that has left has been told how to follow
 new bool:g_HostGo                                // this game's own player has been told to follow the ship
 new bool:g_Relay                                 // this game is open to havoc9.org's relay
 new g_RelayAt
@@ -253,6 +255,7 @@ new g_NetName[32]
 new g_NetWay
 new g_BShip[MAX_PLAYERS + 1]                     // the ship the transporter takes him up to
 new g_BAt[MAX_PLAYERS + 1]                       // when
+new g_BWait[MAX_PLAYERS + 1]                     // after how many seconds
 new Float:g_BFrom[MAX_PLAYERS + 1][3]
 new bool:g_Pad                                   // ports.ini has a [transporter]
 new Float:g_PadAt[3]
@@ -275,6 +278,7 @@ new bool:g_SAsked[MAX_PLAYERS + 1]
 new Array:g_Riders                               // who is still to be put aboard on this map
 new g_TripFile[128]
 new bool:g_Space                                 // this map is open space
+new bool:g_Adv                                   // this map is an adventure
 new bool:g_SpaceLeft                             // and the ship has left it: the game follows, and takes no other by itself
 new g_Alive[MAX_PLAYERS + 1]                     // seconds he has been alive
 new g_WakeAt[MAX_PLAYERS + 1]                    // when he is brought into play again (wake)
@@ -475,6 +479,7 @@ public ARP_Init()
 	p_Travel = register_cvar("arp_h9_ships_travel","1")
 	p_TripFuel = register_cvar("arp_h9_ships_trip_fuel","20")
 	p_TripWait = register_cvar("arp_h9_ships_trip_wait","10")
+	p_Return = register_cvar("arp_h9_ships_return","30")
 	p_Smuggle = register_cvar("arp_h9_ships_smuggle","1")
 	p_Impound = register_cvar("arp_h9_ships_impound","25000")
 
@@ -510,6 +515,10 @@ public ARP_Init()
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
+	ARP_RegisterEvent("Menu_Display","EventMenu")
+	new map[8]
+	get_mapname(map,charsmax(map))
+	g_Adv = equali(map,"adv_",4) != 0
 	trip_init()
 
 	g_Up = true
@@ -1963,13 +1972,12 @@ public sh_tick()
 		central_tick(now)
 		net_port(now)
 		for(new id = 1;id <= MAX_PLAYERS;id++)
-		{
 			if(g_SShip[id])
 				net_arrive(id,now)
-			if(g_BShip[id])
-				beam_tick(id,now)
-		}
 	}
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_BShip[id])
+			beam_tick(id,now)
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		if(g_ClaimAt[id] && now >= g_ClaimAt[id])
@@ -2207,7 +2215,7 @@ menu_act(id,act,arg)
 		}
 		case A_FLY_YES: do_fly(id)
 		case A_FLY_STOP: do_fly_stop(id)
-		case A_UP_YES: do_up(id)
+		case A_UP_YES: beam_begin(id)
 		case A_NET: net_ask(id)
 		case A_NET_YES: do_net(id,NET_LAND)
 		case A_NET_SPACE: menu_net_space(id)
@@ -2697,14 +2705,13 @@ list_pick(id,what)
 		}
 		case L_SPACE:
 		{
-			new s = ship_find(what)
-			g_MShip[id] = what
 			if(g_Space)
+			{
+				g_MShip[id] = what
 				space_pick(id,what)
-			else if(s >= 0 && ArrayGetCell(g_Ships,s,S_STATE) == STATE_FAR)
-				menu_beam(id)
+			}
 			else
-				menu_up(id)
+				up_pick(id,what)
 		}
 	}
 }
@@ -6514,6 +6521,7 @@ trip_off(const why[])
 	if(i < 0)
 		return
 
+	beam_off()
 	ArraySetCell(g_Ships,i,0,S_COUNT)
 	ArraySetCell(g_Ships,i,0,S_WHY)
 	ArrayGetArray(g_Ships,i,sh)
@@ -6609,7 +6617,11 @@ trip_leave(now)
 	{
 		for(new id = 1;id <= MAX_PLAYERS;id++)
 			if(is_user_alive(id) && inside(id,lo,hi))
+			{
 				client_print(id,print_center,beam ? "Beaming down to %s in %d^nStay aboard to come along" : "Leaving for %s in %d^nStay aboard to come along",beam ? g_NetName : title,left)
+				if(beam)
+					beam_fx(id,left)
+			}
 		return
 	}
 
@@ -7038,15 +7050,71 @@ public CmdShip(id)
 	if(g_Space && g_AShip)
 		say(id,"You are aboard. The terminal in the cockpit flies the ship.")
 	else if(!n)
-		say(id,"You have no ship in open space.")
+		return_why(id)
 	else if(!g_Space && !travel_on() && !orbit_any(id))
 		say(id,"This server does not change its map for a ship.")
 	else if(g_FShip)
 		say(id,"A ship is leaving already.")
 	else
-		list_open(id,L_SPACE)
+	{
+		g_MPort[id] = -1
+		if(n == 1 && !g_Space)
+			up_pick(id,num)
+		else
+			list_open(id,L_SPACE)
+	}
 
 	return PLUGIN_HANDLED
+}
+
+// "Return to ship" in /menu, for whoever has a ship or is in a crew
+public EventMenu(const name[],const data[],len)
+{
+	new id = data[0],sh[SHIP]
+	if(!g_Up || g_Space || !get_pcvar_num(p_On) || get_pcvar_num(p_Return) < 1 || !g_StKnown[id])
+		return PLUGIN_CONTINUE
+
+	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
+	{
+		ArrayGetArray(g_Ships,i,sh)
+		if(sh[S_STATE] == STATE_GONE || !(rights_of(id,sh) & RIGHT_BOARD))
+			continue
+		ARP_AddMenuItem(id,"Return to ship","CmdShip")
+		break
+	}
+
+	return PLUGIN_CONTINUE
+}
+
+// None of his ships can be reached from here: where they are
+return_why(id)
+{
+	new n,sh[SHIP],place[48]
+	for(new i = ArraySize(g_Ships) - 1;i >= 0 && n < 3;i--)
+	{
+		ArrayGetArray(g_Ships,i,sh)
+		if(sh[S_STATE] == STATE_GONE || !(rights_of(id,sh) & RIGHT_BOARD))
+			continue
+		if(!n++)
+			say(id,g_Adv ? "The transporter reaches a ship only while it is in space." : "The transporter reaches a ship only while it is in orbit here.")
+		ship_where(sh,place,charsmax(place))
+		if(in_space(sh))
+			say(id,"%s: %s. Somebody who may fly it brings everybody back aboard.",sh[S_NAME],place)
+		else
+			say(id,"%s: %s",sh[S_NAME],place)
+	}
+	if(!n)
+		say(id,"You have no ship.")
+}
+
+up_pick(id,num)
+{
+	new i = ship_find(num)
+	g_MShip[id] = num
+	if(i >= 0 && ArrayGetCell(g_Ships,i,S_STATE) == STATE_FAR)
+		menu_beam(id)
+	else
+		menu_up(id)
 }
 
 menu_up(id)
@@ -7060,32 +7128,28 @@ menu_up(id)
 	menu_line("It is in open space. Fuel: %d",sh[S_FUEL])
 	if(other > 1)
 		menu_line("\rAll %d people here come along: this game changes its map.",other)
+	menu_line("Stand still for %d seconds.",beam_wait(id,sh))
 	menu_gap()
 	menu_row(id,A_UP_YES,0,"Go aboard")
 	menu_show(id,"arpship.up",sh[S_NAME])
 }
 
-do_up(id)
-{
-	new sh[SHIP],i = menu_ship_of(id,sh)
-	if(i < 0 || g_Space || g_FShip || !travel_on() || !may(id,sh,RIGHT_LAUNCH) || sh[S_STATE] != STATE_DOCKED || !in_space(sh) || sh[S_COUNT] || !is_map_valid(SH_SPACE))
-	{
-		if(i >= 0)
-			say(id,"You cannot go aboard %s now.",sh[S_NAME])
-		return
-	}
+bool:up_can(id,const sh[SHIP])
+	return !g_Space && !g_FShip && travel_on() && (rights_of(id,sh) & RIGHT_LAUNCH) && sh[S_STATE] == STATE_DOCKED && in_space(sh) && !sh[S_COUNT] && is_map_valid(SH_SPACE)
 
+// He stood still for long enough: everybody in this game follows
+do_up(id,i,const sh[SHIP])
+{
 	copy(g_FTo,charsmax(g_FTo),SH_SPACE)
 	g_FShip = sh[S_NUM]
 	g_FPilot = get_user_userid(id)
-	g_FAt = get_systime() + max(1,get_pcvar_num(p_TripWait))
+	g_FAt = get_systime() + 1
 	g_FGo = 0
 	g_FLeft = 0
 	g_FUp = true
 	g_FNet = false
 	ArraySetCell(g_Ships,i,WHY_FLY,S_WHY)
 	ArraySetCell(g_Ships,i,g_FAt,S_COUNT)
-	say(0,"Everybody goes aboard %s in %d seconds.",sh[S_NAME],g_FAt - get_systime())
 }
 
 // ---- "Board your ship" in the game's multiplayer menu
@@ -7218,6 +7282,7 @@ net_end()
 	g_NetTries = 0
 	g_NetCheck = 0
 	g_HostGo = false
+	g_LeaveSaid = false
 }
 
 bool:net_up()
@@ -7673,7 +7738,8 @@ net_leave(now)
 	}
 	if(aboard(g_FEnt) && gone < wait)
 	{
-		new Float:lo[3],Float:hi[3]
+		new Float:lo[3],Float:hi[3],bool:tell = !g_LeaveSaid && gone >= wait - 8
+		g_LeaveSaid |= tell
 		pev(g_FEnt,pev_absmin,lo)
 		pev(g_FEnt,pev_absmax,hi)
 		for(new id = 1;id <= MAX_PLAYERS;id++)
@@ -7682,7 +7748,7 @@ net_leave(now)
 				continue
 			if(net_up())
 				client_print(id,print_center,"Going up to open space...^nYour game follows as soon as the ship is there")
-			if(gone == wait - 8)
+			if(tell)
 				say(id,net_up() ? "Your game has not followed the ship yet. In the main menu, Multiplayer, Board your ship takes you to it." :
 					"Your game has not followed the ship. To go after it, type this in the console: connect %s",g_NetTo)
 		}
@@ -7850,12 +7916,25 @@ public H9Ships_Opened(id,num,code,const err[])
 //
 // A ship in open space can be in orbit of a server: one whose bays are taken, or too small, or that has none at all. It needs no bay there. Whoever is aboard goes down at the ship's
 // terminal: his game connects to that server, and he stands at the transporter there, which is [transporter] in the map's ports.ini, or else beside a spacedock's NPC, or else where
-// everybody arrives. The player in whose game the ship is takes everybody along, and the ship waits in orbit with nobody (NET_DOWN). Up again: at a spacedock, or by /ship on a map
-// that has none. His game then asks havoc9.org for the way, as from the menu: into the game of whoever is aboard, or into his own with the ship as it was left.
+// everybody arrives. The player in whose game the ship is takes everybody along, and the ship waits in orbit with nobody (NET_DOWN). Up again: at a spacedock, where he stands still
+// for BEAM_SECONDS, or from anywhere by "Return to ship" in /menu, which is /ship and takes arp_h9_ships_return seconds. His game then asks havoc9.org for the way, as from the main
+// menu: into the game of whoever is aboard, or into his own with the ship as it was left. No ship is in orbit of an adventure: there one that is anywhere in space will do.
 
 // It is in orbit of this server, and he may board it
 bool:orbit_waits(id,const sh[SHIP])
-	return g_StCentral && !g_Space && sh[S_STATE] == STATE_FAR && sh[S_FSTATE] == STATE_DOCKED && sh[S_ORBIT][0] && sh[S_OHERE] && equali(sh[S_MAP],SH_SPACE) && (rights_of(id,sh) & RIGHT_BOARD)
+	return g_StCentral && !g_Space && sh[S_STATE] == STATE_FAR && sh[S_FSTATE] == STATE_DOCKED && (g_Adv || (sh[S_ORBIT][0] && sh[S_OHERE])) && equali(sh[S_MAP],SH_SPACE) && (rights_of(id,sh) & RIGHT_BOARD)
+
+// How long he stands still for it. 0: not from where he is
+beam_wait(id,const sh[SHIP])
+{
+	new wait = max(0,get_pcvar_num(p_Return))
+	if(sh[S_STATE] != STATE_FAR)
+		return wait ? wait : max(1,get_pcvar_num(p_TripWait))
+	if(g_MPort[id] >= 0 && at_port(id,DOES_DOCK))
+		return BEAM_SECONDS
+
+	return wait || beam_dock() >= 0 ? wait : BEAM_SECONDS
+}
 
 bool:orbit_any(id)
 {
@@ -7948,10 +8027,16 @@ public H9Ships_Down(id,num,code,const err[],const address[],const name[])
 		say(id,"HAVOC 9's register does not answer. Try again.")
 }
 
-// Light, and the transporter's hum
+// He is taken, or has arrived: ARP_H9Beam's light, or without it a flash and the pads' hum
 beam_show(id)
 {
 	new Float:at[3]
+	if(callfunc_begin("H9Beam_Flash","ARP_H9Beam.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		if(callfunc_end())
+			return
+	}
 	pev(id,pev_origin,at)
 	engfunc(EngFunc_MessageBegin,MSG_PVS,SVC_TEMPENTITY,at,0)
 	write_byte(TE_DLIGHT)
@@ -8044,7 +8129,7 @@ beam_arrive(id,i)
 	if(i >= 0)
 		ArrayGetArray(g_Ships,i,sh)
 	if(i >= 0 && rights_of(id,sh))
-		say(id,p < 0 ? "%s is in orbit. Say /ship to beam up again." : "%s is in orbit. The spacedock beams you up again: My ships.",sh[S_NAME])
+		say(id,p < 0 || get_pcvar_num(p_Return) > 0 ? "%s is in orbit. To beam up again: /menu, Return to ship." : "%s is in orbit. The spacedock beams you up again: My ships.",sh[S_NAME])
 	else
 		say(id,"The ship is in orbit. To beam up again: main menu, Multiplayer, Board your ship.")
 }
@@ -8058,14 +8143,16 @@ menu_beam(id)
 	if(!orbit_waits(id,sh))
 		return
 
+	new place[48],wait = beam_wait(id,sh)
+	ship_where(sh,place,charsmax(place))
 	menu_begin(id,sh[S_NAME])
-	menu_line("It is in orbit here.")
-	if(beam_dock() >= 0)
-		menu_line("The spacedock beams you up: My ships.")
+	menu_line("Now: %s",place)
+	if(wait)
+		menu_line("Stand still for %d seconds. You leave this server and go aboard.",wait)
 	else
-		menu_line("Stand still for %d seconds. You leave this server and go aboard.",BEAM_SECONDS)
+		menu_line("The spacedock beams you up: My ships.")
 	menu_gap()
-	menu_row(id,beam_dock() < 0 ? A_BEAM : A_NONE,0,"Beam up")
+	menu_row(id,wait ? A_BEAM : A_NONE,0,"Beam up")
 	menu_show(id,"arpship.beam",sh[S_NAME])
 }
 
@@ -8084,8 +8171,12 @@ beam_begin(id)
 	if(i < 0 || !is_user_alive(id) || g_BShip[id])
 		return
 	ArrayGetArray(g_Ships,i,sh)
-	if(!orbit_waits(id,sh) || (beam_dock() >= 0 && !at_port(id,DOES_DOCK)))
+	new wait = beam_wait(id,sh)
+	if(!wait || (!orbit_waits(id,sh) && !up_can(id,sh)))
+	{
+		say(id,"You cannot go aboard %s now.",sh[S_NAME])
 		return
+	}
 	if(beam_held(id))
 	{
 		say(id,"You are not free to go.")
@@ -8093,8 +8184,39 @@ beam_begin(id)
 	}
 
 	g_BShip[id] = sh[S_NUM]
-	g_BAt[id] = get_systime() + BEAM_SECONDS
+	g_BWait[id] = wait
+	g_BAt[id] = get_systime() + wait
 	pev(id,pev_origin,g_BFrom[id])
+	if(sh[S_STATE] != STATE_FAR)
+		say(0,"Everybody goes aboard %s in %d seconds.",sh[S_NAME],wait)
+	beam_say(id,sh[S_NAME],wait)
+	beam_fx(id,wait)
+}
+
+// The seconds left, as for a character that leaves the world
+beam_say(id,const name[],left)
+{
+	new text[96]
+	formatex(text,charsmax(text),"Returning to %s in %d^nMove to stay",name,left)
+	h9vgui_notice_bar(id,"ship.beam",text,left * 1000 / max(1,g_BWait[id]),1.6,200,160,255,-1.0,0.3)
+}
+
+// Nobody goes: whoever does not stand at it for himself is let go
+beam_off()
+{
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(!g_BShip[id] && is_user_connected(id))
+			beam_fx(id,0)
+}
+
+// The transporter takes hold of him for that many seconds (ARP_H9Beam). 0: he is let go
+beam_fx(id,seconds)
+{
+	if(callfunc_begin("H9Beam_Hold","ARP_H9Beam.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(seconds)
+	callfunc_end()
 }
 
 beam_tick(id,now)
@@ -8102,25 +8224,52 @@ beam_tick(id,now)
 	new i = ship_find(g_BShip[id]),sh[SHIP],Float:at[3]
 	if(i >= 0)
 		ArrayGetArray(g_Ships,i,sh)
-	if(i < 0 || !is_user_alive(id) || !orbit_waits(id,sh))
+	new bool:up = i >= 0 && up_can(id,sh)
+	if(i < 0 || !is_user_alive(id) || (!up && !orbit_waits(id,sh)))
 	{
 		g_BShip[id] = 0
+		beam_fx(id,0)
+		if(i >= 0 && sh[S_STATE] != STATE_FAR)
+			beam_off()
+		if(is_user_connected(id))
+			h9vgui_notice_bar(id,"ship.beam","The transporter has lost the ship",0,2.0,255,200,120,-1.0,0.3)
 		return
 	}
 	pev(id,pev_origin,at)
-	if(get_distance_f(at,g_BFrom[id]) > 40.0 || beam_held(id))
+	if(get_distance_f(at,g_BFrom[id]) > 24.0 || beam_held(id))
 	{
 		g_BShip[id] = 0
-		client_print(id,print_center,"The transporter lost you: stand still")
+		beam_fx(id,0)
+		h9vgui_notice_bar(id,"ship.beam","You stay here",0,2.0,150,220,150,-1.0,0.3)
+		if(up)
+		{
+			beam_off()
+			say(0,"The way up to %s is called off.",sh[S_NAME])
+		}
 		return
 	}
 	if(now < g_BAt[id])
 	{
-		client_print(id,print_center,"Beaming up to %s in %d^nStand still",sh[S_NAME],g_BAt[id] - now)
+		beam_say(id,sh[S_NAME],g_BAt[id] - now)
+		if(up && g_BAt[id] - now <= 10)
+			for(new p = 1;p <= MAX_PLAYERS;p++)
+				if(p != id && is_user_connected(p))
+				{
+					client_print(p,print_center,"Going aboard %s in %d",sh[S_NAME],g_BAt[id] - now)
+					beam_fx(p,g_BAt[id] - now)
+				}
 		return
 	}
 
 	g_BShip[id] = 0
+	if(up)
+	{
+		for(new p = 1;p <= MAX_PLAYERS;p++)
+			if(is_user_alive(p))
+				beam_show(p)
+		do_up(id,i,sh)
+		return
+	}
 	client_print(id,print_center,"Beaming up to %s",sh[S_NAME])
 	beam_show(id)
 	net_send(id,sh[S_NUM],true,sh[S_NAME])
