@@ -96,6 +96,7 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true", help="make and check a model from a test character, then exit")
     ap.add_argument("--no-window", action="store_true", help="with --selftest, skip opening the window")
     ap.add_argument("--licenses", action="store_true", help="print the licenses and exit")
+    ap.add_argument("--advanced", action="store_true", help="open the older window with every page shown")
     args = ap.parse_args()
 
     if args.check or args.selftest or args.licenses:
@@ -115,7 +116,10 @@ def main() -> int:
         finally:
             say.close()
 
-    from ui.app import run
+    if args.advanced:
+        from ui.app import run
+    else:
+        from ui.simple import run
     run()
     return 0
 

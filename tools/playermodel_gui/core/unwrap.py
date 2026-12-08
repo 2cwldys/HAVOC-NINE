@@ -7,8 +7,8 @@ The cut-down mesh is therefore given a layout of its own:
  1. Charts. The surface is grown into pieces whose faces all look about the same way (within CONE_DEG of the piece's mean direction),
     never across a region border (the head is its own region), at most MAX_FACES faces each.
  2. Flattening. Each chart is laid flat with least squares conformal maps (angles kept, so the picture is not sheared). A chart that
-    comes out with a flipped face is split in two along its long axis and tried again; one that still fails is projected flat
-    onto its mean plane.
+    comes out with a flipped face, or lying partly on itself, is split in two along its long axis and tried again; one that still
+    fails is projected flat onto its mean plane.
  3. Size. Each chart gets texture area in proportion to its surface area, times the square of its region's weight (the head gets
     more texels per unit than the body, as the face is what people look at).
  4. Packing. The charts are placed, largest first, like pieces in a game of falling blocks: each goes where its bottom edge rests
@@ -212,9 +212,29 @@ def _components(local):
     return [np.nonzero(roots == r)[0] for r in np.unique(roots)]
 
 
+OVER_GRID = 256        # _on_itself: the places looked at along a piece's longer side
+OVER_MOST = 0.0002     # ... and the share of them that may lie under two faces (a sliver's rounding)
+
+
+def _on_itself(uv, local):
+    """Whether a flat piece without a flipped face still lies partly on itself (a strip that bends round and comes back over its start):
+    the two places would share their texels, and one would be painted over the other."""
+    lo = uv.min(axis=0)
+    step = max(float((uv.max(axis=0) - lo).max()), 1e-12) / OVER_GRID
+    q = (uv - lo) / step
+    n = np.zeros((OVER_GRID + 2, OVER_GRID + 2), dtype=np.int32)
+    for a, b, c in q[local]:
+        x0, y0 = np.floor(np.minimum(np.minimum(a, b), c)).astype(np.int64)
+        x1, y1 = np.ceil(np.maximum(np.maximum(a, b), c)).astype(np.int64)
+        X, Y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+        side = lambda p, r: (r[0] - p[0]) * (Y - p[1]) - (r[1] - p[1]) * (X - p[0])            # noqa: E731
+        n[y0:y1, x0:x1] += (side(a, b) > 0) & (side(b, c) > 0) & (side(c, a) > 0)
+    return int((n > 1).sum()) > max(2, OVER_MOST * int((n > 0).sum()))
+
+
 def _valid(uv, local, area):
-    """A flattening is usable when it is finite, no face is flipped, and every face keeps its share of the picture: none squeezed
-    below 0.15 or swollen above 8 times the piece's typical texels per unit of surface."""
+    """A flattening is usable when it is finite, no face is flipped, it does not lie on itself, and every face keeps its share of the
+    picture: none squeezed below 0.15 or swollen above 8 times the piece's typical texels per unit of surface."""
     if uv is None or not np.all(np.isfinite(uv)):
         return False, None
     s = _signed(uv, local)
@@ -227,6 +247,8 @@ def _valid(uv, local, area):
     ratio = s / np.maximum(area, 1e-20)
     mid = float(np.median(ratio))
     if ratio.min() < 0.15 * mid or ratio.max() > 8.0 * mid:
+        return False, None
+    if len(local) > 2 and _on_itself(uv, local):
         return False, None
     return True, uv
 

@@ -388,8 +388,8 @@ class App:
     def _tab_edit(self):
         t = self._page("4  EDIT")
         self._section(t, "BY HAND")
-        for text, kind in (("Paint the picture ...", "paint"), ("Edit the mesh ...", "mesh"), ("Bones and skinning ...", "bones"),
-                           ("Animations ...", "anim")):
+        for text, kind in (("Paint the picture ...", "paint"), ("Your own picture, or move and stretch the texture ...", "texture"),
+                           ("Edit the mesh ...", "mesh"), ("Bones and skinning ...", "bones"), ("Animations ...", "anim")):
             ttk.Button(t, text=text, command=lambda k=kind: self.open_editor(k)).pack(fill="x", pady=2)
         ttk.Label(t, text="Each opens its own window. Nothing changes until its Apply button; then the model is written again. What you "
                           "change by hand is kept through a refit and the self-repair never redoes it. Making the model again from the "
@@ -425,7 +425,9 @@ class App:
         if self.busy:
             messagebox.showinfo("Edit", "Wait for the job that is running.")
             return
-        cls = {"paint": ED.PaintEditor, "mesh": ED.MeshEditor, "bones": ED.BoneEditor, "anim": ED.AnimEditor}[kind]
+        from ui import texedit as TE
+        cls = {"paint": ED.PaintEditor, "texture": TE.TextureEditor, "mesh": ED.MeshEditor, "bones": ED.BoneEditor,
+               "anim": ED.AnimEditor}[kind]
         try:
             cls(self, self.edit_data(kind))
         except Exception as e:  # noqa: BLE001
@@ -435,7 +437,7 @@ class App:
     def edit_data(self, kind):
         st = self.stage
         p, u, f = st.dec
-        if kind == "paint":
+        if kind in ("paint", "texture"):
             pic = st.baked if st.baked is not None else st.tex_rgb
             return {"picture": pic, "baked": st.baked_auto if st.baked_auto is not None else pic, "pos": st.aligned, "uv": u, "faces": f}
         if kind == "mesh":
