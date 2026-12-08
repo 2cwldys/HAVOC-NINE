@@ -44,7 +44,7 @@ constexpr float TERMINAL_REACH = 110.0f;
 constexpr float FEET = 36.0f;			// a standing player's origin over the feet
 
 cvar_t h9_ship_devtrip = {"h9_ship_devtrip", "0", 0};
-cvar_t h9_ship_devport = {"h9_ship_devport", "h9_tsrp_spaceport", 0};
+cvar_t h9_ship_devport = {"h9_ship_devport", "h9_tsrp_hive", 0};
 
 enum Phase
 {

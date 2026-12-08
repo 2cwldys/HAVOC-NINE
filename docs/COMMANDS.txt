@@ -3092,7 +3092,7 @@
      terminal (press it twice: undock in a bay, dock in space). 0 ends a trip
      under way.
 
- h9_ship_devport <map>   (cvar, default h9_tsrp_spaceport)
+ h9_ship_devport <map>   (cvar, default h9_tsrp_hive)
      The port h9_ship_dock goes to when the ship did not come from one.
 
  h9_ship_undock

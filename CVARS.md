@@ -241,7 +241,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_rally_debug` | `0` | (no description yet) | server library |
 | `h9_rally_log` | `0` | (no description yet) | server library |
 | `h9_ship_answer` | (empty) | (no description yet) | server library |
-| `h9_ship_devport` | `h9_tsrp_spaceport` | (cvar, default h9_tsrp_spaceport) | server library |
+| `h9_ship_devport` | `h9_tsrp_hive` | (cvar, default h9_tsrp_hive) | server library |
 | `h9_ship_devtrip` | `0` | (cvar, default 0, not saved) | server library |
 | `mp_joinmidrace` | `1` | (no description yet) | server library |
 | `mp_racelaps` | `0` | (no description yet) | server library |
