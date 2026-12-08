@@ -172,6 +172,10 @@
    Jail         arp_jail_mode 1 (0 off, 1 leave the cell and be free, 2 a cop must free you), arp_jail_reconnect 1, arp_jail_death 1, arp_jail_distance.
    Shops        arp_ammofill_cost 50 (ammunition refill at a gun shop), arp_profit_fraction 0.25 (a property's share of what it sells).
    Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer a Proletarian the entry post of the Middle Sea Republic or the Insurrection and let a member leave; with arp_h9_siege_writ 1 they sell the Writ of Cassus Belli), arp_h9_recruit_wait 300 (seconds before a player may join or leave again), arp_h9_enlist 30 (minutes between two free issues of equipment to a member; 0: none), arp_h9_enlist_kit (what it is).
+   Ranks        arp_h9_ranks 1 (plugin 0; reputation with the Republic and the Insurrection opens the jobs of configs\arp\ranks.ini at their recruiters), arp_h9_ranks_wanted 5,
+                arp_h9_ranks_enemy 5 and arp_h9_ranks_soldier 1 (the reputation for a wanted player, an enemy player, an enemy soldier), arp_h9_ranks_again 1440 (minutes in which the
+                same player counts once), arp_h9_ranks_innocent 5 (what an innocent of one's own town costs), arp_h9_ranks_strikes 3 (how many cost a rank), arp_h9_ranks_days 3 (how
+                long a dismissed member is not taken back). /rank, chat: your reputation and the next rank. docs\ARP_FACTIONS.txt 1b.
    Pay          arp_h9_pay_percent 100 (every salary is paid at this percent, whole numbers rounded half up; 100 is stock); arp_h9_payday 60 (real minutes from one payday to the next; a salary is what a minute earns; 0 is stock: every 60 seconds); (the map's pay.ini,
                 configs\arp\maps\<map>\pay.ini, gives the jobs it lists another salary than their rows, with a line  "Citizen" 12 ; docs\APOLLO_RP.txt 8).
    Sieges       arp_h9_siege "0" (the towns in siege by key: "pc", "al xe" or "all"; read every second; a claim, an end, a timer or a hand-over takes the town out of it; the map's siege.ini

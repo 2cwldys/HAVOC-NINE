@@ -627,6 +627,31 @@ civil_kill(by,id)
 		bounty_add(by,holder,amount,true)
 }
 
+// Whether he killed somebody innocent whom his faction protects: a Proletarian it does not want, in a town it holds that is not in siege
+bool:innocent_kill(by,id)
+{
+	new town[16],side = ARP_H9_SideOf(by)
+	if(side < 1 || side == ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (person(id) && bounty_of(id,side) > 0))
+		return false
+	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
+		return false
+
+	return ARP_H9_TownHolder(town) == side
+}
+
+// ARP_H9Ranks (callfunc) hears of it while the bounties are still there
+rank_kill(by,id)
+{
+	if(!runs("ARP_H9Ranks.amxx") || callfunc_begin("H9Rank_Kill","ARP_H9Ranks.amxx") != 1)
+		return
+
+	callfunc_push_int(by)
+	callfunc_push_int(id)
+	callfunc_push_int(person(id) && bounty_of(id,ARP_H9_SideOf(by)) > 0)
+	callfunc_push_int(innocent_kill(by,id))
+	callfunc_end()
+}
+
 public EventDeath()
 {
 	new by = read_data(1),id = read_data(2)
@@ -639,6 +664,9 @@ public EventDeath()
 
 	if(by < 1 || by > MAX_PLAYERS || by == id || !is_user_connected(by))
 		return
+
+	if(person(by))
+		rank_kill(by,id)
 
 	// a faction that had a bounty on one of its own does not mind his death
 	new side = ARP_H9_SideOf(by),own = ARP_H9_SideOf(id),bool:outcast = person(id) && bounty_of(id,own) > 0

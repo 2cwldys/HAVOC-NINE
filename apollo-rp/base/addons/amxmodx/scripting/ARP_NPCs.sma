@@ -8,6 +8,7 @@
 #include <tsfun>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Pay>
 
 #define NPC_TYPES 6
 #define GUNSHOP_MODES 3
@@ -1771,6 +1772,21 @@ RecruitWrit(const Func[],id = 0,Value = 0)
 	return callfunc_end()
 }
 
+// the ranks that reputation opens (ARP_H9Ranks): the answer of one of its functions, 0 when that plugin does not run
+RecruitRank(const Func[],id,Team)
+{
+	new Plugin = is_plugin_loaded("ARP_H9Ranks.amxx",true),Temp[2],Status[16]
+	if(Plugin < 0)
+		return 0
+	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin(Func,"ARP_H9Ranks.amxx") != 1)
+		return 0
+	callfunc_push_int(id)
+	callfunc_push_int(Team)
+
+	return callfunc_end()
+}
+
 public RecruiterHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
@@ -1802,8 +1818,10 @@ Recruiter(id,Ent)
 	ARP_GetJobName(Results[0],JobName,32)
 
 	new Menu = menu_create("ARP Recruiting","RecruiterMenuHandle")
-	format(Line,95,"Join as %s (%d/min)",JobName,ARP_GetJobSalary(Results[0]))
+	format(Line,95,"Join as %s ($%d/hr)",JobName,ARP_H9_PerHour(ARP_GetJobSalary(Results[0])))
 	menu_additem(Menu,Line,"1")
+	if(RecruitRank("H9Rank_Offers",id,RecruitTeamOf(ARP_GetJobAccess(Results[0]))))
+		menu_additem(Menu,"Ranks and promotion","6")
 	menu_additem(Menu,"Leave the faction","2")
 	menu_additem(Menu,"Get your uniform (free)","3")
 
@@ -1830,7 +1848,7 @@ Recruiter(id,Ent)
 
 public RecruiterMenuHandle(id,Menu,Item)
 {
-	// the writ and the equipment are not always in it: an entry is known by its number, not by its place
+	// the ranks, the writ and the equipment are not always in it: an entry is known by its number, not by its place
 	new Access,Info[4],Text[4],Callback
 	if(Item >= 0)
 	{
@@ -1871,6 +1889,12 @@ public RecruiterMenuHandle(id,Menu,Item)
 		return
 	}
 
+	if(Item == 5)
+	{
+		RecruitRank("H9Rank_Menu",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])))
+		return
+	}
+
 	if(Item == 4)
 	{
 		if(RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) == RecruitTeamOf(ARP_GetJobAccess(Results[0])))
@@ -1888,7 +1912,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 	}
 
 	new Job = Results[0],NpcTeam = RecruitTeamOf(ARP_GetJobAccess(Job)),MyJob = ARP_GetUserJobId(id)
-	new MyTeam = RecruitTeamOf(ARP_GetJobAccess(MyJob)),Faction[40],Other[40],JobName[33],Name[33],Authid[36],Bounty
+	new MyTeam = RecruitTeamOf(ARP_GetJobAccess(MyJob)),Faction[40],Other[40],JobName[33],Name[33],Authid[36],Bounty,Barred
 	RecruitFactionName(NpcTeam,Faction,39)
 	ARP_GetJobName(Job,JobName,32)
 	get_user_name(id,Name,32)
@@ -1900,7 +1924,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 		if(MyJob == Job)
 			client_print(id,print_chat,"[ARP] You are %s of %s already.",JobName,Faction)
 		else if(MyTeam == NpcTeam)
-			client_print(id,print_chat,"[ARP] You serve %s already. Your superiors give you your rank.",Faction)
+			client_print(id,print_chat,"[ARP] You serve %s already. Your rank comes from your superiors, or from your reputation: Ranks and promotion.",Faction)
 		else if(MyTeam != 3)
 		{
 			RecruitFactionName(MyTeam,Other,39)
@@ -1908,6 +1932,8 @@ public RecruiterMenuHandle(id,Menu,Item)
 		}
 		else if((Bounty = RecruitBounty(id,NpcTeam)) > 0)
 			client_print(id,print_chat,"[ARP] You are wanted by %s (%d). Come back when that is settled: /paybounty, or wait until it is gone.",Faction,Bounty)
+		else if((Barred = RecruitRank("H9Rank_Refused",id,NpcTeam)) > 0)
+			client_print(id,print_chat,"[ARP] %s dismissed you for killing innocents. It may take you back in %d hours.",Faction,(Barred + 3599) / 3600)
 		else
 		{
 			ARP_SetUserJobId(id,Job)

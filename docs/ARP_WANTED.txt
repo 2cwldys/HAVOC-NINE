@@ -23,6 +23,9 @@ The five of arp_h9_wanted_crime count once a minute for the same victim. Gagging
 The Proletarian bots: a Proletarian, an Insurgent or a member of a player-made faction who kills one is wanted by whoever holds the town, a
 faction at war with his included. A member of the faction that holds the town is not, nor is one of the Republic.
 
+A member of the Republic or the Insurrection who kills innocents in a town his own side holds gets no bounty from it: he loses his rank, and
+at last his place (docs\ARP_FACTIONS.txt, 1b).
+
 What is no crime:
    anything against a faction at war with yours, when at least one of the two is made by players (docs\ARP_FACTIONS.txt)
    the Republic's police cuffing, searching or jailing somebody

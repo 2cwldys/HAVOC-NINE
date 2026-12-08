@@ -69,6 +69,32 @@ The window is moved by its title bar and sized at its edges and corners. The gam
    leader's then.
  * At most 100 members.
 
+1b. THE RANKS OF THE REPUBLIC AND THE INSURRECTION
+--------------------------------------------------
+With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he does for it.
+ * REPUTATION. A character has one with each of the two sides. It grows while he is a member:
+       a player whom his side wants                         5     arp_h9_ranks_wanted
+       a player of a faction his side is at war with        5     arp_h9_ranks_enemy
+       a soldier (bot) of such a faction                    1     arp_h9_ranks_soldier
+   The same player counts once in 24 hours (arp_h9_ranks_again, minutes). The Republic and the Insurrection are always at war.
+   /rank says the reputation and what the next rank needs.
+ * PROMOTION. At any recruiter of one's side, "Ranks and promotion" lists the ranks. One that the reputation has reached is taken with a
+   click; the others are grey and say what they need. The Medical Division is in the Republic's list.
+       reputation    0         10             25              50               90         150            230            350
+       Republic      Cadet     Enforcer I     Enforcer II     Enforcer III     Ensign     Sergeant I     Sergeant II    Lieutenant
+       Medical       M-Cadet   M-Enforcer I   M-Enforcer II   M-Enforcer III   M-Ensign
+       Insurrection  Recruit   Rebel I        Rebel II        Rebel III        Partisan   Squad Leader   Cell Leader    Section Leader
+   configs\arp\ranks.ini has this list; a map can have its own (configs\arp\maps\<map>\ranks.ini). The ranks above come from superiors
+   (arp_employ, with the job right) and administrators (arp_setjob). Both can give every rank, whatever the reputation; who has a rank
+   that is not in the list cannot change it at a recruiter.
+ * INNOCENTS. Whoever's side holds a town protects its people. A Proletarian, player or bot, whom the side does not want, killed by a
+   member in a town it holds and that is not in siege, costs him 5 reputation (arp_h9_ranks_innocent). Every third one
+   (arp_h9_ranks_strikes) costs him a rank, and the reputation above it. From the lowest rank he is dismissed: he is unemployed, his
+   reputation is 0, and the side's recruiters do not take him back for 3 days (arp_h9_ranks_days). After 3 days without another
+   innocent the count begins again. A superior or an administrator can still take him in.
+ * It is kept with the character: in the central database, or in the server's table arp_h9_ranks.
+ * Player-made factions have their own ranks (section 1): their people with that right promote and dismiss.
+
 2. THE TEAM
 -----------
 With team play (arp_teamplay 1) all player-made factions share one team, the fourth, "Factions". On the scoreboard each faction is a

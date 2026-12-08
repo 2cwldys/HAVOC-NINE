@@ -3061,6 +3061,18 @@
    arp_h9_enlist_kit  (cvar; configs\arp\arp.cfg)
        What that equipment is: item names, ";" between them, ":" and a number for more than one. Default: a GLOCK-20C (the pistol with the Glock 22 model), a Light Plate Carrier
        (armor_leather#0), 3 of 10mm Auto Ammo and 3 First Aid Kits. An item the server does not have is left out and logged. Live.
+   arp_h9_ranks  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: members of the Republic and the Insurrection gain reputation by killing who their side wants and its enemies, and the recruiting offices' entry "Ranks and promotion" offers the
+       jobs of configs\arp\ranks.ini it opens. Killing innocents in a town of one's own side costs reputation, then the rank, then the place. 0: no such entry. docs\ARP_FACTIONS.txt, 1b.
+   arp_h9_ranks_wanted  (cvar, default 5)  arp_h9_ranks_enemy  (cvar, default 5)  arp_h9_ranks_soldier  (cvar, default 1)
+       The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. 0: none.
+   arp_h9_ranks_again  (cvar, default 1440)
+       The minutes in which the death of the same player counts once.
+   arp_h9_ranks_innocent  (cvar, default 5)  arp_h9_ranks_strikes  (cvar, default 3)  arp_h9_ranks_days  (cvar, default 3)
+       The reputation an innocent costs; how many innocents cost a rank, from the lowest one the place (0: none is lost); the days a dismissed member is not taken back, and the days
+       without another innocent after which the count begins again.
+   /rank  (chat)
+       Your rank, your reputation with your side and what the next rank needs.
    arp_h9_pay_percent  (cvar, plugin default 100; configs\arp\arp.cfg ships 100)
        The percent every salary is paid at, 0 to 1000 (a salary of a pay.ini line too): 100 pays it as it is, 50 half, 200 double, 0 nothing; a salary of 0 stays 0. Whole numbers, rounded half up, never a float and
        never past 32 bits (a salary counts up to 100000000). Read all the time: the HUD, /menu and arp_joblist follow it within a few seconds, and a payday that comes before they do is paid at the new percent.
