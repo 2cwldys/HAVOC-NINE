@@ -63,8 +63,8 @@ What is no crime:
    that kills you gets nothing: only the bounty of its own faction is gone.
  * The recruiter of a faction that has a bounty on you does not take you in.
  * The faction that holds a town is the law there (arp_h9_town_law): its members cuff without Cuffs, jail and fine as police do, and that is
-   no crime. A place that asks for police before it can be robbed counts that faction's members and soldiers in their place. Outside the
-   towns, and in a town the Proletarians hold, the police are the law.
+   no crime. A place that asks for police before it can be robbed counts that faction's members and soldiers in their place. Its own
+   members cannot rob the shops and banks of the town. Outside the towns, and in a town the Proletarians hold, the police are the law.
  * PAY IT to a member of the faction, player or bot: look at him and say /paybounty, or press E on him and take "Pay your bounty". The
    money comes from the wallet, then from the bank. A player who is paid keeps it (arp_h9_wanted_payee).
  * Somebody of the faction kills you: that faction's bounty is gone.

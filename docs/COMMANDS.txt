@@ -2805,6 +2805,7 @@
        for police before it can be robbed counts the faction's members in the game, its soldiers too, in place of the police. It ends at the town's border. The police keep what
        they may do, everywhere. Outside the towns and in a town the Proletarians hold the police are the law. Needs ARP_H9Wanted, ARP_Siege and ARP_Zones, and arp_teamplay 1.
        The plugin's own default is 0.
+       The members of that faction cannot rob the shops and banks of their own town.
  ITS PRICES (docs\ARP_H9_ADDITIONS.txt).
    arp_h9_market  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        Moving prices. 1: every item has its own price level at every salesman, a percent of what npcs.ini says, the same for what he asks and what he pays. It drifts by itself,

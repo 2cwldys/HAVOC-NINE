@@ -416,7 +416,7 @@ public H9Law_Town(id,what,unused)
 }
 
 // id wants to rob somebody where he stands and the place asks for this many police (callfunc, ARP_RobMod): 1 when enough of the faction that holds the town are in the game, 0 when not
-// and he has been told, -1 when no faction is the law here
+// or when the town is his own faction's, and he has been told, -1 when no faction is the law here
 public H9Law_Rob(id,need,unused)
 {
 	#pragma unused unused
@@ -424,11 +424,17 @@ public H9Law_Rob(id,need,unused)
 	new side = H9Law_Town(id,H9_LAW_SIDE,0)
 	if(!side)
 		return -1
-	if(H9Law_Town(id,H9_LAW_COUNT,0) >= need)
-		return 1
 
 	new title[40]
 	side_title(side,title,39)
+	if(ARP_H9_SideOf(id) == side)
+	{
+		ARP_ClientPrint(id,"%s holds this town: you cannot rob your own shops and banks.",title)
+		return 0
+	}
+	if(H9Law_Town(id,H9_LAW_COUNT,0) >= need)
+		return 1
+
 	ARP_ClientPrint(id,"%s holds this town, and not enough of its members are in the server to rob this place (%d needed).",title,need)
 
 	return 0
