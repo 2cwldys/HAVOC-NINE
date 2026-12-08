@@ -147,6 +147,12 @@ h1, h2, h3, h4 {
   gap: 2rem;
 }
 
+/* COMMUNITIES is not in the menu for now: the page works, and this rule taken out brings the link back on every page */
+.nav-links li:has(> a[href$="community/index.html"]),
+.nav-links a[href$="community/index.html"] {
+  display: none;
+}
+
 .nav-links a {
   font-family: var(--font-mono);
   font-size: 0.85rem;

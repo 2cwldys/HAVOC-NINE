@@ -228,6 +228,8 @@
   const roleTag = (role) => (ROLE[role] ? el("span", { class: "forum-tag " + (role === "admin" ? "is-admin" : "is-hot"), text: ROLE[role] }) : "");
   // the DEVELOPER flag (an admin gives it; it goes with any role): a purple tag, and the name in purple
   const devTag = (who) => (who && who.developer ? el("span", { class: "forum-tag is-dev", text: "DEVELOPER" }) : "");
+  // on the list of central roleplay admins (the admin panel's CENTRAL ADMINS): a tag, with any role
+  const centralTag = (who) => (who && who.centralAdmin ? el("span", { class: "forum-tag is-central", text: "CENTRAL ADMIN" }) : "");
   const nameClass = (base, developer) => (base || "") + (developer ? (base ? " " : "") + "is-developer" : "") || null;
   const nameSpan = (name, developer) => (developer ? el("span", { class: "is-developer", text: name }) : name);
   // a member's career level badge beside their name, filled in by presence.js (data-h9-level; one
@@ -676,7 +678,7 @@
   }
 
   // The block beside what a member wrote, a post or a wall comment alike: their picture, name,
-  // level badge, role and DEVELOPER tags, when they joined, their posts and likes, and presence.js's
+  // level badge, role, DEVELOPER and CENTRAL ADMIN tags, when they joined, their posts and likes, and presence.js's
   // line; for a deleted account, the default picture and "deleted account".
   function authorBlock(by, inlineBytes) {
     const aside = el("aside", { class: "forum-author" });
@@ -686,7 +688,7 @@
     }
     aside.append(picture(by, false, inlineBytes),
       el("a", { class: nameClass("forum-author-name", by.developer), href: href.user(by.username), "data-h9-card": by.username, text: by.username }),
-      levelMark(by.username, false, true), roleTag(by.role), devTag(by), el("span", { text: "JOINED " + month(by.joined).toUpperCase() }), el("span", { text: plural(by.posts, "POST") }),
+      levelMark(by.username, false, true), roleTag(by.role), devTag(by), centralTag(by), el("span", { text: "JOINED " + month(by.joined).toUpperCase() }), el("span", { text: plural(by.posts, "POST") }),
       el("span", { text: plural(by.likes || 0, "LIKE") }),
       // in game, in the web client, on the site or last seen, the badge and playtime (presence.js)
       el("span", { class: "forum-presence", "data-h9-presence": "author", "data-h9-user": by.username }));
@@ -1078,7 +1080,7 @@
     $("forumTitle").classList.toggle("is-developer", !!u.developer);
     const main = $("forumMain");
     main.textContent = "";
-    const rows = [["ROLE", ({ user: "Player", moderator: "Moderator", admin: "Admin" }[u.role] || u.role) + (u.developer ? ", Developer" : "")], ["JOINED", month(u.joined)], ["POSTS", String(u.posts)], ["LIKES", String(u.likes || 0)], ["THREADS", String(u.threads)]];
+    const rows = [["ROLE", ({ user: "Player", moderator: "Moderator", admin: "Admin" }[u.role] || u.role) + (u.developer ? ", Developer" : "") + (u.centralAdmin ? ", Central Admin" : "")], ["JOINED", month(u.joined)], ["POSTS", String(u.posts)], ["LIKES", String(u.likes || 0)], ["THREADS", String(u.threads)]];
     main.append(el("div", { class: "forum-profile" }, picture(u, true, d.pictureInlineBytes), levelMark(u.username, true, true),
       el("div", { class: "feature-list" }, rows.map(([k, v]) => el("div", { class: "feature-row" }, el("span", { class: "feature-label", text: k }), el("span", { class: "feature-value", text: v }))))));
     // the player's card: in game or not, the badge, playtime (presence.js)

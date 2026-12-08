@@ -996,6 +996,12 @@ a.is-developer:hover {
   border-color: rgba(190, 140, 255, 0.55);
 }
 
+/* a central roleplay admin */
+.forum-tag.is-central {
+  color: #5fd7d0;
+  border-color: rgba(95, 215, 208, 0.55);
+}
+
 /* the author's signature under each post, and on the member page */
 .forum-signature {
   margin-top: 0.9rem;
