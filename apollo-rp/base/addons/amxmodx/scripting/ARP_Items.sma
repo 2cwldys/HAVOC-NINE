@@ -9,6 +9,7 @@
 #include <xs>
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Wanted>
 
 #define ALCOHOL_MULTIPLE 10
@@ -462,7 +463,8 @@ public _Tazer(id,ItemId)
 		return
 	}
 	
-	if(ARP_IsCop(Index))
+	// H9: police of another side are no police to the law of a town
+	if(ARP_IsCop(Index) && (!h9_town_law(id) || ARP_H9_SideOf(Index) == ARP_H9_SideOf(id)))
 	{
 		client_print(id,print_chat,"[ARP] You cannot tazer other cops.")
 		return
@@ -1242,7 +1244,8 @@ FindEmptyLoc(id,Origin[3],&Num)
 
 public _DoorBreaker(id,ItemId)
 {
-	if(!ARP_IsCop(id))
+	// H9: the members of the faction that holds a town are its police (arp_h9_town_law)
+	if(!h9_is_law(id))
 	{
 		client_print(id,print_chat,"[ARP] You are not a cop.")
 		return
