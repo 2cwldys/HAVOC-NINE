@@ -1016,11 +1016,14 @@ struct InvPainter
 		DrawInvite();
 		if (md.open)
 		{
-			DrawInventory();
+			if (!ui.invFront)
+				DrawInventory();
 			if (L.trade)
 				DrawTrade();
 			else if (L.search)
 				DrawSearch();
+			if (ui.invFront)
+				DrawInventory();
 			DrawPopup();
 			DrawDrag();
 		}

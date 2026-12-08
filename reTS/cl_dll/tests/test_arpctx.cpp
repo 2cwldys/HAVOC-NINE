@@ -283,6 +283,12 @@ static void TestClicks()
 	// a click on the heading does nothing
 	ui.Reset();
 	md.status[0] = 0;
+	{
+		// moved away from its own place, every part of it goes with it
+		CtxLayout S = L;
+		ShiftLayout(S, -70, 33);
+		CHECK(S.panel.x == L.panel.x - 70 && S.title.y == L.title.y + 33 && S.line.x == L.line.x - 70 && S.RowAt(r1.x - 70 + 5, r1.y + 33 + 5) == L.RowAt(r1.x + 5, r1.y + 5));
+	}
 	ui.MouseDown(md, L, 0, L.title.x + 20, L.title.y + 3, 2.0f);
 	CHECK(ui.nout == 0 && !ui.wantClose && md.status[0] == 0);
 	// a click outside the panel closes the menu

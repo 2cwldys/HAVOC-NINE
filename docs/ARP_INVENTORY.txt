@@ -297,7 +297,7 @@ HOW IT IS SPELLED. By where the text ends:
   chat, console and centre text (client_print)       the UTF-8 bytes C2 A2 (the engine decodes UTF-8 there)
   the text of an H9 panel                            the single byte A2 (Latin-1; the panels draw a byte above 127 as that character)
   the classic AMX text menu and a hudmessage         "$": the HUD font has no such glyph
-  A "$" is converted when a digit follows it ("$25" and "($10)" are, "$x" and "cost $" are not).
+  A "$" is converted when a digit follows it, or a minus and a digit ("$25", "($10)" and "$-1000" are, "$x" and "cost $" are not).
 
 WHERE.
   * client_print. AMX Mod X sends the message of client_print itself, straight to the engine, and register_message() only sees the messages the game sends: no message hook

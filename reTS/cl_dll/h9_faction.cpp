@@ -13,6 +13,8 @@
 #include "h9_faction.h"
 #include "h9_faction_ui.h"
 #include "h9_bank_ui.h"
+#include "h9_arpinv.h"
+#include "h9_windows.h" // where the window lies among H9's others, and which of them is in front
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,6 +44,7 @@ bool s_bInited = false;
 bool s_bShift = false;
 int s_iPrevButtons = 0;
 int s_iIgnoreButtons = 0;
+int s_iWin = -1, s_iBankWin = -1; // H9Win_Add
 float s_flMsgStart = 0.0f;
 int s_iMsgCount = 0;
 float s_flCmdStart = 0.0f;
@@ -170,6 +173,31 @@ void KeepPlaces()
 {
 	KeepPlace(s_ui, "cl_h9_faction_place");
 	KeepPlace(s_bankUi, "cl_h9_bank_place");
+}
+
+// Where the open window lies among the others. One the player has put nowhere, or where this screen is not, finds its room itself.
+template <class T>
+void Lay(T& ui, int win)
+{
+	int x, y, w, h;
+	ui.ax = ui.ay = 0;
+	H9Faction_Window(x, y, w, h);
+	if (H9Win_On() && !ui.hold && ui.OffScreen(w, h, ScreenWidth, ScreenHeight))
+	{
+		ui.place.Clear();
+		H9Faction_Window(x, y, w, h);
+	}
+	const int ox = x, oy = y;
+	H9Win_Panel(win, s_pPanel);
+	H9Win_Show(win, w, h, x, y, ui.place.sw ? 1 : 0);
+	ui.ax = x - ox;
+	ui.ay = y - oy;
+}
+
+// The inventory window is open too, and in front of this one: the mouse and the keys are its
+bool InventoryFirst()
+{
+	return H9ArpInv_IsUp() && H9ArpInv_Over(s_bank.open ? s_iBankWin : s_iWin);
 }
 
 // Neither window is open any more
@@ -332,6 +360,10 @@ public:
 			s_bankUi.MouseMove(s_bank, mx, my);
 		else
 			s_ui.MouseMove(s_md, mx, my);
+		if (s_bank.open)
+			Lay(s_bankUi, s_iBankWin);
+		else
+			Lay(s_ui, s_iWin);
 	}
 	bool Draw(float flTime) override { return true; }
 };
@@ -365,6 +397,8 @@ void H9Faction_Init()
 	gEngfuncs.pfnHookUserMsg("H9BankWin", __MsgFunc_H9BankWin);
 	gEngfuncs.pfnHookUserMsg("H9FacWin", __MsgFunc_H9FacWin);
 	gEngfuncs.pfnAddCommand("cl_h9_faction", CmdToggle);
+	s_iWin = H9Win_Add("faction", h9win::WINDOW, h9win::GRIP_OWN);
+	s_iBankWin = H9Win_Add("bank", h9win::WINDOW, h9win::GRIP_OWN);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -372,6 +406,17 @@ void H9Faction_Init()
 void H9Faction_VidInit()
 {
 	s_Hud.VidInit();
+}
+
+void H9Faction_ResetPlaces()
+{
+	s_ui.Release();
+	s_bankUi.Release();
+	s_ui.place.Clear();
+	s_bankUi.place.Clear();
+	s_ui.placed = s_bankUi.placed = false;
+	gEngfuncs.Cvar_Set("cl_h9_faction_place", "");
+	gEngfuncs.Cvar_Set("cl_h9_bank_place", "");
 }
 
 bool H9Faction_IsUp()
@@ -412,6 +457,18 @@ void H9Faction_HandleMouse(int buttons)
 {
 	if (!H9Faction_IsUp())
 		return;
+	buttons = H9Win_Mouse(buttons, InventoryFirst() && H9ArpInv_Keeps());
+	if (InventoryFirst())
+	{
+		s_iPrevButtons = buttons;
+		s_ui.Release();
+		s_bankUi.Release();
+		KeepPlaces();
+		H9ArpInv_Buttons(buttons);
+		return;
+	}
+	if (H9ArpInv_IsUp())
+		H9ArpInv_SyncMouse(buttons);
 	const int changed = buttons ^ s_iPrevButtons;
 	const bool pressed = (changed & buttons & ~s_iIgnoreButtons & 1) != 0;
 	s_iPrevButtons = buttons;
@@ -439,6 +496,8 @@ bool H9Faction_KeyInput(bool down, int keynum)
 		s_bShift = down;
 		return false; // the game sees shift as well
 	}
+	if (H9Faction_IsUp() && InventoryFirst())
+		return false;
 	if (s_bank.open)
 	{
 		// ESC, and the amount that is typed, on the number pad too

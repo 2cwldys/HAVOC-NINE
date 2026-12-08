@@ -39,6 +39,7 @@
 #include "parsemsg.h"
 #include "ts_hud.h"
 #include "vgui_TeamFortressViewport.h"
+#include "h9_windows.h"
 #include "h9_vgui.h"
 #include "vgui_H9Panel.h"
 #include "h9_arphud.h"
@@ -1527,6 +1528,8 @@ void CH9ArpHudPanel::paint()
 }
 
 CH9ArpHudPanel* s_pPanels[H9ARP_PANELS];
+int s_iWin[H9ARP_PANELS];  // H9Win_Add: where they lie among H9's windows
+int s_iMenuWin = -1;       // and the menu panel's
 CH9PicturePanel* s_pPicture = nullptr; // a dropped item's picture, above the notice
 vgui::Panel* s_pParent = nullptr;
 
@@ -1934,7 +1937,8 @@ void Frame()
 		if (s.have && (now < s.at || now - s.at > H9ARP_LIFE))
 			s.have = false; // nothing has refreshed it: the server is gone quiet
 
-		const bool shrink = selecting && i != H9ARP_NOTICE && PanelCol(s) == 0 && PanelRow(s) == 0;
+		const bool put = H9Win_Placed(s_iWin[i]); // the player has moved it: the others do not stack under it, and the weapon bar does not push it
+		const bool shrink = selecting && !put && i != H9ARP_NOTICE && PanelCol(s) == 0 && PanelRow(s) == 0;
 		if (shrink != s.shrunk)
 		{
 			s.shrunk = shrink;
@@ -1953,7 +1957,7 @@ void Frame()
 			why = "its switch is 0";
 		else if (!shown)
 			why = "the HUD is not drawn (menu, scoreboard, nohud, intermission or master off)";
-		else if (i == H9ARP_NOTICE && now - s.at > (plq ? PLAQUE_HOLD : H9ARP_HOLD))
+		else if (i == H9ARP_NOTICE && now - s.at > (plq ? PLAQUE_HOLD : H9ARP_HOLD) && !H9Win_Held(s_iWin[i]))
 			why = plq ? "the plaque has run out" : "the notice has run out";
 		else if (plq && TSHud_PlayerPartsHidden())
 			why = "dead or spectating (the plaque is a living player's)";
@@ -1984,28 +1988,42 @@ void Frame()
 		p->getSize(wide, tall);
 		if (!why)
 		{
+			int alone[3] = {0, 0, 0};
+			int* const bottoms = put ? alone : colBottom;
 			if (PanelCol(s) == 0 && PanelRow(s) == 0)
 			{
 				// A top panel of the left column stands under the weapon bar: where it stands without the bar, and where the bar
 				// puts it. The bar's push (the difference) is taken at once while the panel is not showing or the screen changed,
 				// and slides to a new one while it is, so only a change of where the bar ends moves the panel; the panels under it
 				// in the column move with it, and it is never lower than the safe area allows.
-				int stack[3] = {colBottom[0], colBottom[1], colBottom[2]};
+				int stack[3] = {bottoms[0], bottoms[1], bottoms[2]};
 				int underX, underY, sx0, sy0, sx1, sy1;
 				H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
-				PlacePanel(s, wide, tall, 0, colBottom, px, py);
+				PlacePanel(s, wide, tall, 0, bottoms, px, py);
 				PlacePanel(s, wide, tall, BarClearance(PANEL_MARGIN, PANEL_MARGIN + wide), stack, underX, underY);
 				const float want = (float)(underY - py);
 				s.barPush = (s.alpha < 1.0f || relayout) ? want : EasePush(s.barPush, want, dt);
 				py = Min(py + (int)(s.barPush + 0.999f), Max(sy0, sy1 - tall));
-				colBottom[0] = py + tall + 6;
+				bottoms[0] = py + tall + 6;
 			}
 			else
 			{
-				PlacePanel(s, wide, tall, 0, colBottom, px, py);
+				PlacePanel(s, wide, tall, 0, bottoms, px, py);
 			}
-			// Not over a menu: the text menu and the menu panel stand at the left from a quarter of the height down.
-			if (menu && px < ScreenWidth / 3 && py + tall > ScreenHeight / 4)
+			H9Win_Panel(s_iWin[i], p);
+			if (i == H9ARP_NOTICE)
+				H9Win_Panel(s_iWin[i], s_pPicture, 1);
+			H9Win_Show(s_iWin[i], wide, tall, px, py);
+			// Not over a menu: the text menu stands at the left from a quarter of the height down. The menu panel and this one make room for each other
+			// (h9_windows.h), and only where the screen has none for both is this one not shown.
+			if (menu && H9Win_On() && H9Vgui_MenuSkinned())
+			{
+				if (H9Win_Crowded(s_iWin[i], s_iMenuWin))
+					why = "a menu is open, and there is no room for both";
+				else
+					p->setPos(px, py);
+			}
+			else if (menu && px < ScreenWidth / 3 && py + tall > ScreenHeight / 4)
 				why = "a menu is open at the left";
 			else
 				p->setPos(px, py);
@@ -2120,6 +2138,12 @@ void H9ArpHud_Init()
 	s_cvShrink = CVAR_CREATE("cl_h9_arphud_shrink", "1", FCVAR_ARCHIVE);
 	s_cvVgui = gEngfuncs.pfnGetCvarPointer("cl_h9_vgui");
 	s_cvInfo = CVAR_CREATE("_h9arphud", Enabled() ? "1" : "0", FCVAR_USERINFO);
+	s_iMenuWin = H9Win_Add("menu", h9win::MENU);
+	s_iWin[0] = H9Win_Add("status", h9win::HUD);
+	s_iWin[1] = H9Win_Add("needs", h9win::HUD);
+	s_iWin[H9ARP_WANTED] = H9Win_Add("wanted", h9win::HUD);
+	s_iWin[2] = H9Win_Add("side", h9win::HUD);
+	s_iWin[H9ARP_NOTICE] = H9Win_Add("notice", h9win::NOTE);
 	ClearAll();
 	gEngfuncs.pfnHookUserMsg("H9ArpHud", __MsgFunc_H9ArpHud);
 	gEngfuncs.pfnAddCommand("cl_h9_arphud_list", CmdList);

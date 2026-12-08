@@ -42,6 +42,7 @@ to raise (a gun or a claw for a forearm, h9_ctxanim_pose.h) is left alone too, a
 #include "h9_faction.h"
 #include "h9_arpctx.h"
 #include "h9_vgui.h"
+#include "h9_windows.h" // H9Win_Lit: what the light goes to
 #include "h9_theme.h"
 #include "h9_gestures.h"
 #include "h9_ctxanim.h"
@@ -583,31 +584,27 @@ void H9CtxAnim_DrawGlows()
 
 void H9CtxAnim_DrawBeam()
 {
+	// the window that is moved, or the one in focus; from one to the next the light goes in a moment (h9_windows.h)
+	static h9win::Follow follow = {-1, {0.0f, 0.0f, 0.0f, 0.0f}, {0, 0, 0, 0}};
+	static float last = 0.0f;
+	const float now = gHUD.m_flTime, dt = now - last;
+	last = now;
 	const int me = Local();
-	if (me == 0 || !s_viewUp || 0 != CL_IsThirdPerson() || !kKinds[s_hand[me].kind].beam)
+	int id;
+	h9win::Box win;
+	if (me == 0 || !s_viewUp || 0 != CL_IsThirdPerson() || !kKinds[s_hand[me].kind].beam || !H9Win_Lit(id, win))
+	{
+		follow.Out();
 		return;
-	int x, y, w, h;
-	if (!H9Faction_Window(x, y, w, h) && !H9ArpInv_Window(x, y, w, h) && !H9Vgui_MenuWindow(x, y, w, h))
-		return;
+	}
+	win = follow.Step(id, win, dt);
 	float scr[3];
 	if (0 != gEngfuncs.pTriAPI->WorldToScreen(s_viewAt, scr))
 		return;
-	const int sx = (int)XPROJECT(scr[0]), sy = (int)YPROJECT(scr[1]), top = y + h, rows = sy - top;
-	if (rows < 12 || sy > ScreenHeight + 200)
-		return; // the window is not over the wrist
+	const int sx = (int)XPROJECT(scr[0]), sy = (int)YPROJECT(scr[1]);
+	if (sy > ScreenHeight + 200)
+		return;
 	int r, g, b;
 	Colour(kKinds[s_hand[me].kind], r, g, b);
-
-	// rows of light, wider and fainter from the wrist to the window's lower edge, in three widths for a soft side
-	const int half = V_min(w / 2, ScreenWidth / 9);
-	const int aim = V_max(x + half, V_min(sx, x + w - half));
-	const int step = V_max(2, rows / 48);
-	for (int i = 0; i < rows; i += step)
-	{
-		const float t = (float)(i + step * 0.5f) / rows; // 0 at the wrist
-		const int mid = sx + (int)((aim - sx) * t), wide = 4 + (int)((half - 4) * t);
-		const int a = (int)(s_viewStrength * (26.0f - 14.0f * t));
-		for (int s = 1; s <= 3; s++)
-			FillRGBA(mid - wide * s / 3, V_max(sy - i - step, top), wide * s / 3 * 2, step, r, g, b, a);
-	}
+	h9win::Beam(sx, sy, win, ScreenWidth / 9, s_viewStrength, [&](int x, int y, int w, int h, int a) { FillRGBA(x, y, w, h, r, g, b, a); });
 }

@@ -82,6 +82,7 @@ static void TestMessage()
 	CHECK(To(m, State(BF_OPEN | BF_CREDITS, 1250, 48300, 1)) == BankModel::EV_OPEN && m.open && m.wallet == 1250 && m.account == 48300 && m.card[0] == 1 && m.card[1] == 0 && m.price[1] == 100);
 	CHECK(To(m, State(BF_OPEN, 7, 8)) == BankModel::EV_STATE && m.open && m.wallet == 7);
 	CHECK(To(m, Msg().Byte(2).Byte(0).Str("You have deposited \xA2" "250 into your bank account.")) == BankModel::EV_STATE && !strcmp(m.note, "You have deposited \xA2 250 into your bank account.") && !m.refused);
+	CHECK(To(m, Msg().Byte(2).Byte(0).Str("Your balance is ¢" "-1000.")) == BankModel::EV_STATE && !strcmp(m.note, "Your balance is ¢ -1000."));
 	CHECK(To(m, Msg().Byte(2).Byte(1).Str(std::string(400, '\xA2').c_str())) == BankModel::EV_STATE && strlen(m.note) < NOTE_LEN && m.refused);
 	std::string signs;
 	for (int i = 0; i < 200; i++)

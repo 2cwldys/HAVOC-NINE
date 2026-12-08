@@ -47,8 +47,8 @@ A NEW WINDOW GETS THE WRIST LIKE THIS
                          the menu and then tell ARP_H9Anim. A plugin compiled before that include existed must be compiled
                          again.
   a window in client.dll add its "is it open" to H9ArpWindow_IsUp(). The window needs that line for its mouse cursor
-                         anyway (TeamFortressViewport asks the same function). For the beam, add where it lies on the
-                         screen in H9CtxAnim_DrawBeam.
+                         anyway (TeamFortressViewport asks the same function). The beam goes to the window that is moved
+                         or in focus: the window says where it lies with H9Win_Show (h9_windows.h).
 
 
 3. HOW IT WORKS

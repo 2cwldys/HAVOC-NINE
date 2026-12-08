@@ -12,6 +12,7 @@
 #include "h9_arpctx_ui.h"
 #include "h9_arpinv.h"  // H9ArpInv_SyncMouse
 #include "h9_vgui.h"    // H9Vgui_SafeArea
+#include "h9_windows.h" // where the menu lies among H9's windows
 #include "h9_theme.h"   // the colour the player gives H9's panels in place of the purple
 
 #include <stdio.h>
@@ -90,7 +91,23 @@ IRect SafeRect()
 
 CtxLayout CurrentLayout()
 {
-	return BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), UserScale(), SafeRect(), true);
+	CtxLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), UserScale(), SafeRect(), true);
+	ShiftLayout(L, s_ui.dx, s_ui.dy);
+	return L;
+}
+
+int s_iWin = -1, s_iGrip = 1; // H9Win_Add; the mouse moves the menu by its heading, this high
+
+// Once a frame while the menu is open: where it lies
+void PlaceMenu()
+{
+	const CtxLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), UserScale(), SafeRect(), true);
+	if (L.title.h != s_iGrip)
+		H9Win_Add("use", h9win::WINDOW, s_iGrip = L.title.h);
+	int x = L.panel.x, y = L.panel.y;
+	H9Win_Show(s_iWin, L.panel.w, L.panel.h, x, y);
+	s_ui.dx = x - L.panel.x;
+	s_ui.dy = y - L.panel.y;
 }
 
 // ---- commands --------------------------------------------------------------------------------------------------------------------------
@@ -222,6 +239,12 @@ int __MsgFunc_H9Ctx(const char* pszName, int iSize, void* pbuf)
 
 // ---- the HUD element -------------------------------------------------------------------------------------------------------------------
 
+void DrawMenu(float time)
+{
+	Painter p(s_Canvas, s_md, s_ui, time, SafeRect(), UserScale());
+	p.DrawAll();
+}
+
 class CHudH9ArpCtx : public CHudBase
 {
 public:
@@ -263,6 +286,7 @@ public:
 			CloseMenu(true, mouse_oldbuttonstate);
 			return;
 		}
+		PlaceMenu();
 		const CtxLayout L = CurrentLayout();
 		int mx = 0, my = 0;
 		IN_GetMousePos(&mx, &my);
@@ -273,8 +297,8 @@ public:
 	{
 		if (!s_md.open)
 			return true;
-		Painter p(s_Canvas, s_md, s_ui, flTime, SafeRect(), UserScale());
-		p.DrawAll();
+		if (!H9Win_Layer(s_iWin, DrawMenu, flTime))
+			DrawMenu(flTime);
 		return true;
 	}
 };
@@ -335,6 +359,7 @@ void H9ArpCtx_Init()
 	gEngfuncs.pfnHookUserMsg("H9Ctx", __MsgFunc_H9Ctx);
 	gEngfuncs.pfnAddCommand("cl_h9_ctxmenu_state", CmdState);
 	gEngfuncs.pfnAddCommand("cl_h9_ctxmenu_test", CmdTest);
+	s_iWin = H9Win_Add("use", h9win::WINDOW, s_iGrip);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -358,6 +383,7 @@ void H9ArpCtx_HandleMouse(int buttons)
 {
 	if (!s_md.open)
 		return;
+	buttons = H9Win_Mouse(buttons);
 	const int changed = buttons ^ s_iPrevButtons;
 	const int pressed = changed & buttons;
 	s_iPrevButtons = buttons;

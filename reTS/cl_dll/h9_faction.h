@@ -17,6 +17,9 @@ void H9Faction_Init();
 // From CHud::VidInit, by name: the window goes with the last map. CHud::VidInit does not walk the elements of AddHudElem.
 void H9Faction_VidInit();
 
+// From h9_windows_reset: both windows are where and as large as they are at first, now and the next time.
+void H9Faction_ResetPlaces();
+
 // True while the window is open: the cursor is up and the clicks are the window's.
 bool H9Faction_IsUp();
 

@@ -1161,8 +1161,30 @@ static void TestLooks()
 	}
 }
 
+// Room made for the others, and a place that another screen does not have
+static void Room()
+{
+	Ui ui;
+	int x, y, w, h, x2, y2;
+	ui.Window(1920, 1080, x, y, w, h);
+	ui.ax = 40;
+	ui.ay = -30;
+	ui.Window(1920, 1080, x2, y2, w, h);
+	CHECK(x2 == x + 40 && y2 == y - 30);
+	CHECK(!ui.OffScreen(w, h, 1920, 1080));
+	ui.place.Read("-100 50 0 0 1920 1080"); // put there by the player: the room is not asked for
+	ui.Window(1920, 1080, x2, y2, w, h);
+	CHECK(x2 == x - 100 && y2 == y + 50 && !ui.OffScreen(w, h, 1920, 1080));
+	ui.place.Read("1200 0 1000 580 3440 1440"); // at the right side of a wide screen
+	ui.Window(3440, 1440, x2, y2, w, h);
+	CHECK(!ui.OffScreen(w, h, 3440, 1440));
+	ui.Window(1280, 1024, x2, y2, w, h);
+	CHECK(ui.OffScreen(w, h, 1280, 1024));
+}
+
 int main()
 {
+	Room();
 	Messages();
 	Members();
 	Ranks();

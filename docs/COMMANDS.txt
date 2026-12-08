@@ -4042,6 +4042,17 @@
                                  the name of the character (1), the player's
                                  name behind it as well (2), the player's name
                                  only (0). H9's client.dll; saved
+ cl_h9_windows                   where you put H9's windows and panels; the
+                                 game writes it ("": each in its own place).
+                                 While the mouse cursor is up (the inventory,
+                                 the faction, the bank, the use key's menu)
+                                 drag a panel with the left button; a window by
+                                 its title bar. The faction's and the bank's
+                                 places are in their own two cvars below.
+                                 H9's client.dll; saved (docs\H9_VGUI.txt 4m)
+ h9_windows_reset                puts every window and panel back in its own
+                                 place, those two windows too. Also in the main
+                                 menu: Options, Reset windows
  cl_h9_factionwin 0|1            /faction as a window (1), where the server has
                                  it (arp_h9_faction_window); 0: its text menus.
                                  H9's client.dll; saved (docs\ARP_FACTIONS.txt)

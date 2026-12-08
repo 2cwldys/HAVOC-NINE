@@ -9,6 +9,7 @@
 #include "ms_charsel.h"
 #include "abilityhud.h"
 #include "abilityhud_calc.h"
+#include "h9_windows.h" // where it lies among H9's windows
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -159,6 +160,8 @@ void DrawMeter(const Box& bx, int cls, int meter, float now)
 		TSHud_DrawString(rx, bx.y, bx.R(), right, tr, tg, tb);
 }
 
+int s_iWin = -1; // H9Win_Add
+
 class CHudMSAbility : public CHudBase
 {
 public:
@@ -185,9 +188,25 @@ public:
 			ReadKeys();
 		Box b[METERS];
 		Layout(ScreenWidth, ScreenHeight, b);
+		// the meters are moved as one
+		h9win::Box all = {0, 0, 0, 0};
 		for (int i = 0; i < METERS; i++)
 			if (Drawn(s_state.cls, i))
-				DrawMeter(b[Place(s_state.cls, i)], s_state.cls, i, now);
+			{
+				const Box& m = b[Place(s_state.cls, i)];
+				all = all.w ? h9win::Around(all, {m.x, m.y, m.w, m.h}) : h9win::Box{m.x, m.y, m.w, m.h};
+			}
+		int x = all.x, y = all.y;
+		if (all.w)
+			H9Win_Show(s_iWin, all.w, all.h, x, y);
+		for (int i = 0; i < METERS; i++)
+			if (Drawn(s_state.cls, i))
+			{
+				Box m = b[Place(s_state.cls, i)];
+				m.x += x - all.x;
+				m.y += y - all.y;
+				DrawMeter(m, s_state.cls, i, now);
+			}
 		return true;
 	}
 };
@@ -205,6 +224,7 @@ void MSAbilityHud_Init()
 	s_cvBinds = CVAR_CREATE("cl_ms_abilitybinds", "0", FCVAR_ARCHIVE); // 1 once the ability keys' defaults (J, L, N) have been given where free; 0 gives them again at the next adventure map
 	gEngfuncs.pfnHookUserMsg("MSAbil", __MsgFunc_MSAbil);
 	s_state.Clear();
+	s_iWin = H9Win_Add("abilities", h9win::PART);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }

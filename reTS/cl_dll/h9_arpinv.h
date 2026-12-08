@@ -37,6 +37,12 @@ void H9ArpInv_SyncMouse(int buttons);
 // From IN_MouseEvent while the cursor is up and no VGUI window owns it: the mouse buttons as the engine sees them.
 void H9ArpInv_HandleMouse(int buttons);
 
+// For the faction window, which takes the buttons while both are open: the inventory window lies over that window (its number of H9Win_Add); a press is the
+// inventory's whatever panel lies there (its popup is open, or the mouse is on an invitation); and the buttons that are left for it when it is in front.
+bool H9ArpInv_Over(int win);
+bool H9ArpInv_Keeps();
+void H9ArpInv_Buttons(int buttons);
+
 // From TeamFortressViewport::KeyInput, before every other key rule: true when the window took the key (the game does not see it).
 bool H9ArpInv_KeyInput(bool down, int keynum, const char* binding);
 // ---- end H9 ARP inventory -------------------------------------------------------------------------------------------------------

@@ -92,7 +92,8 @@ struct BankModel
 			for (const char* s = text; *s && n < NOTE_LEN - 2; s++)
 			{
 				note[n++] = *s;
-				if (*s == '\xA2' && s[1] >= '0' && s[1] <= '9')
+				const char* d = s + (s[1] == '-' ? 2 : 1);
+				if (*s == '\xA2' && *d >= '0' && *d <= '9')
 					note[n++] = ' ';
 			}
 			note[n] = 0;
@@ -121,10 +122,13 @@ public:
 		B_CLOSE
 	};
 
+	using Ui::ax;
+	using Ui::ay;
 	using Ui::cmd;
 	using Ui::hit;
 	using Ui::hits;
 	using Ui::hold;
+	using Ui::OffScreen;
 	using Ui::place;
 	using Ui::placed;
 	using Ui::Release;
@@ -241,7 +245,7 @@ public:
 		const float high = High(m), s = Size(high, sw, sh), f = place.sw ? Scale(sw, sh) / Scale(place.sw, place.sh) : 1.0f;
 		const int w = (int)(WIDE * s), h = (int)(high * s);
 		arpinv::IRect r((sw - w) / 2, (sh - h) / 2, w, h);
-		arpinv::ShiftWindow(r, nullptr, 0, sw, sh, (int)(place.dx * f), (int)(place.dy * f));
+		arpinv::ShiftWindow(r, nullptr, 0, sw, sh, place.sw ? (int)(place.dx * f) : ax, place.sw ? (int)(place.dy * f) : ay);
 		return r;
 	}
 

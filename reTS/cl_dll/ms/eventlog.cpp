@@ -9,6 +9,7 @@
 #include "vgui_TeamFortressViewport.h"
 #include "eventlog.h"
 #include "eventlog_calc.h"
+#include "h9_windows.h" // where it lies among H9's windows
 
 #include <stdio.h>
 #include <string.h>
@@ -46,6 +47,8 @@ int __MsgFunc_MSLog(const char* pszName, int iSize, void* pbuf)
 	return 1;
 }
 
+int s_iWin = -1; // H9Win_Add
+
 class CHudMSEventLog : public CHudBase
 {
 public:
@@ -80,7 +83,8 @@ public:
 		}
 		int hr, hg, hb;
 		TSHud_Color(hr, hg, hb);
-		const mslog::Box panel = mslog::Panel(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, n, widest);
+		mslog::Box panel = mslog::Panel(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, n, widest);
+		H9Win_Show(s_iWin, panel.w, panel.h, panel.x, panel.y);
 		for (int i = 0; i < n; i++)
 		{
 			const Line& l = s_log.lines[first + i];
@@ -93,7 +97,7 @@ public:
 			if (c.r > 0 || c.g > 0 || c.b > 0)
 				TSHud_DrawString(b.x + TEXT_X, b.y, b.x + b.w - 1, l.text, c.r, c.g, c.b);
 		}
-		s_top = panel.y;
+		s_top = H9Win_Placed(s_iWin) ? 0 : panel.y; // moved by the player, it is nothing the chat stands over
 		s_topAt = now;
 		return true;
 	}
@@ -112,6 +116,7 @@ void MSEventLog_Init()
 	s_pArpFeed = CVAR_CREATE("cl_h9_arpfeed", "1", FCVAR_ARCHIVE); // Apollo RP's lines to the player in the event log; 0: in the chat
 	gEngfuncs.pfnHookUserMsg("MSLog", __MsgFunc_MSLog);
 	s_log.Clear();
+	s_iWin = H9Win_Add("log", h9win::PART);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }

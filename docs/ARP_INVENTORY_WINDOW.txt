@@ -166,7 +166,7 @@ D:\temp\wf\arpinv\DESIGN-M5.md; the plugin's own account is docs\ARP_INVENTORY.t
   op 4 NOTE   byte 4; byte level (0 plain, 1 warning); string text (120 at most): the answer to a take, in the row under the grids
   op 5 MONEY  byte 5; long wallet: his wallet, for a client that says _h9vgui 9. The window then has a row "HIS CREDITS/CASH n" and the buttons TAKE 10, TAKE 100 and TAKE ALL (never more than
               the wallet last told), which send h9inv s money <n>; with no MONEY sent there is no row. Dead buttons when the wallet is 0.
-  THE WINDOWS CAN BE MOVED: the title bar of the inventory, exchange and search windows takes hold of the window, which follows the cursor (kept on the screen) and stays where it was put while the game runs.
+  THE WINDOWS CAN BE MOVED: the title bar of the inventory, exchange and search windows takes hold of the window, which follows the cursor (kept on the screen) and stays where it was put, in the next game too (cl_h9_windows, docs\H9_VGUI.txt 4m; with h9_customvgui 0 only while the game runs).
   THE BOXES ARE BLENDED: the window's boxes are drawn with pfnFillRGBABlend (alpha), not pfnFillRGBA, which this engine draws additively (a dark box then darkened nothing).
   Order when a search opens: H9Inv OPEN, CATALOG and SLOTS of your own inventory if it is not open, H9Search OPEN, H9Inv CATALOG for his kinds, H9Search SLOTS. While
   it is open your own H9Inv messages keep flowing, and an H9Inv CLOSE closes the search with the window. The client's commands (through h9inv, ten a second):

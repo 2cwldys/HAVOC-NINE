@@ -184,6 +184,7 @@ target_sources(client PRIVATE
 	h9_arpctx.cpp
 	h9_arpinv.cpp
 	h9_faction.cpp
+	h9_windows.cpp
 	h9_martial.cpp
 	h9_buywindow.cpp
 	h9_racefx.cpp
@@ -332,6 +333,8 @@ target_sources(client PRIVATE
 	h9_faction_model.h
 	h9_faction_ui.h
 	h9_bank_ui.h
+	h9_windows.h
+	h9_windows_calc.h
 	h9_arpinv_draw.h
 	h9_arpinv_model.h
 	h9_arpinv_ui.h
@@ -532,6 +535,13 @@ add_executable(ctxanim_test EXCLUDE_FROM_ALL
 	h9_ctxanim_table.h)
 target_include_directories(ctxanim_test PRIVATE . ../common)
 set_target_properties(ctxanim_test PROPERTIES CXX_STANDARD 17)
+
+# Where H9's windows lie alone (h9_windows_calc.h): the places kept, free room, the mouse, the order, the light from the wrist.
+#   cmake --build <dir> --target windows_test --config Release, then run windows_test
+add_executable(windows_test EXCLUDE_FROM_ALL
+	tests/windows_test.cpp
+	h9_windows_calc.h)
+target_include_directories(windows_test PRIVATE .)
 
 # The per-gamemode key layouts' logic alone: key names against keydefs.h, bind-line parsing, press, repeat and release, held keys, the shipped files.
 #   cmake --build <dir> --target keymap_test --config Release, then run keymap_test

@@ -18,6 +18,7 @@
 #include "h9_arpinv.h"
 #include "h9_arpinv_draw.h"
 #include "h9_arpinv_icons.h"
+#include "h9_windows.h" // where the windows lie among H9's others
 #include "h9_theme.h" // the colour the player gives H9's panels in place of the purple
 
 #include <stdio.h>
@@ -151,6 +152,88 @@ int MeasureHook(const char* s)
 InvLayout CurrentLayout()
 {
 	return BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll, &s_ui.win);
+}
+
+// ---- the place among H9's other windows ----------------------------------------------------------------------------------------------
+
+int s_iWins[3] = {-1, -1, -1}; // H9Win_Add: the inventory, the exchange, the search
+
+const IRect& WindowOf(const InvLayout& L, int which)
+{
+	return which == 0 ? L.win : (which == 1 ? L.twin : L.swin);
+}
+
+// The window beside the inventory window, 0 for none
+int Beside(const InvLayout& L)
+{
+	return L.trade ? 1 : (L.search ? 2 : 0);
+}
+
+// Once a frame while the window is open: where it and the one beside it lie. While the player has put neither anywhere they look for room as one.
+void PlaceWindows()
+{
+	if (!H9Win_On())
+		return;
+	if (s_ui.winDrag >= 0)
+	{
+		const InvLayout L = CurrentLayout();
+		for (int i = 0; i < 3; i++)
+		{
+			IRect r = WindowOf(L, i);
+			if (i == 0 || i == Beside(L))
+				H9Win_Show(s_iWins[i], r.w, r.h, r.x, r.y, 1);
+		}
+		return;
+	}
+	const InvLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll);
+	const int other = Beside(L);
+	const IRect own[2] = {L.win, WindowOf(L, other)};
+	IRect at[2] = {own[0], own[1]};
+	if (other && !H9Win_Placed(s_iWins[0]) && !H9Win_Placed(s_iWins[other]))
+	{
+		const int x0 = own[0].x < own[1].x ? own[0].x : own[1].x, y0 = own[0].y < own[1].y ? own[0].y : own[1].y;
+		const int x1 = own[0].R() > own[1].R() ? own[0].R() : own[1].R(), y1 = own[0].B() > own[1].B() ? own[0].B() : own[1].B();
+		int x = x0, y = y0;
+		H9Win_Show(s_iWins[0], x1 - x0, y1 - y0, x, y);
+		for (IRect& r : at)
+			ShiftRect(r, x - x0, y - y0);
+		H9Win_Is(s_iWins[0], at[0].x, at[0].y, at[0].w, at[0].h);
+		H9Win_Show(s_iWins[other], at[1].w, at[1].h, at[1].x, at[1].y, 2);
+	}
+	else
+	{
+		H9Win_Show(s_iWins[0], at[0].w, at[0].h, at[0].x, at[0].y);
+		if (other)
+			H9Win_Show(s_iWins[other], at[1].w, at[1].h, at[1].x, at[1].y);
+	}
+	s_ui.win.dx[0] = at[0].x - own[0].x;
+	s_ui.win.dy[0] = at[0].y - own[0].y;
+	if (other)
+	{
+		s_ui.win.dx[other] = at[1].x - own[1].x;
+		s_ui.win.dy[other] = at[1].y - own[1].y;
+	}
+	s_ui.invFront = other && H9Win_Over(s_iWins[0], s_iWins[other]);
+}
+
+// The mouse is here. A window it holds by the title bar goes with it, and its place is kept; the one beside it keeps its own.
+void MouseTo(int mx, int my)
+{
+	const InvLayout L = CurrentLayout();
+	const int held = s_ui.winDrag;
+	s_ui.MouseMove(s_md, held >= 0 ? L : LayoutAt(L, s_ui.invFront, mx, my), mx, my);
+	if (held < 0 || !H9Win_On())
+		return;
+	const InvLayout N = CurrentLayout();
+	const IRect &a = WindowOf(L, held), &b = WindowOf(N, held);
+	if (a.x == b.x && a.y == b.y)
+		return;
+	for (int i = 0; i < 3; i++)
+		if (i == 0 || i == Beside(N))
+		{
+			const IRect& r = WindowOf(N, i);
+			H9Win_Put(s_iWins[i], r.x, r.y, r.w, r.h);
+		}
 }
 
 // ---- commands ---------------------------------------------------------------------------------------------------------------------
@@ -349,6 +432,12 @@ void EndTest()
 
 // ---- the HUD element --------------------------------------------------------------------------------------------------------------
 
+void DrawWindows(float time)
+{
+	InvPainter p(s_Canvas, s_md, s_ui, time);
+	p.DrawAll();
+}
+
 class CHudH9ArpInv : public CHudBase
 {
 public:
@@ -391,10 +480,10 @@ public:
 				CloseWindow(true);
 				return;
 			}
-			const InvLayout L = CurrentLayout();
 			int mx = 0, my = 0;
 			IN_GetMousePos(&mx, &my);
-			s_ui.MouseMove(s_md, L, mx, my);
+			MouseTo(mx, my);
+			PlaceWindows();
 			// the description of the selected item, asked for once
 			if (s_ui.selected >= 0 && s_ui.selected < MAX_CELLS && s_md.cells[s_ui.selected].kind != 0)
 			{
@@ -418,8 +507,8 @@ public:
 	}
 	bool Draw(float flTime) override
 	{
-		InvPainter p(s_Canvas, s_md, s_ui, flTime);
-		p.DrawAll();
+		if (!s_md.open || !H9Win_Layer(s_iWins[0], DrawWindows, flTime))
+			DrawWindows(flTime);
 		if (s_pTest)
 		{
 			if (flTime >= s_pTest->until || s_md.open)
@@ -663,6 +752,9 @@ void H9ArpInv_Init()
 	gEngfuncs.pfnAddCommand("cl_h9_trade_decline", CmdDecline);
 	gEngfuncs.pfnAddCommand("cl_h9_arpinv_state", CmdState);
 	gEngfuncs.pfnAddCommand("cl_h9_arpinv_test", CmdTest);
+	s_iWins[0] = H9Win_Add("inv", h9win::WINDOW, h9win::GRIP_OWN, 1);
+	s_iWins[1] = H9Win_Add("trade", h9win::WINDOW, h9win::GRIP_OWN, 1);
+	s_iWins[2] = H9Win_Add("search", h9win::WINDOW, h9win::GRIP_OWN, 1);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -700,7 +792,27 @@ bool H9ArpInv_Wanted()
 	return s_cvWant == nullptr || s_cvWant->value != 0.0f;
 }
 
+bool H9ArpInv_Over(int win)
+{
+	return H9Win_Over(s_iWins[0], win);
+}
+
+bool H9ArpInv_Keeps()
+{
+	if (!s_md.open || s_ui.popup != POP_NONE)
+		return s_md.open;
+	int mx = 0, my = 0;
+	IN_GetMousePos(&mx, &my);
+	return s_md.trade.invite && !s_md.trade.open && CurrentLayout().invite.Has(mx, my);
+}
+
 void H9ArpInv_HandleMouse(int buttons)
+{
+	if (s_md.open)
+		H9ArpInv_Buttons(H9Win_Mouse(buttons, H9ArpInv_Keeps()));
+}
+
+void H9ArpInv_Buttons(int buttons)
 {
 	if (!s_md.open)
 		return;
@@ -713,9 +825,11 @@ void H9ArpInv_HandleMouse(int buttons)
 
 	int mx = 0, my = 0;
 	IN_GetMousePos(&mx, &my);
-	const InvLayout L = CurrentLayout();
 	const float now = gHUD.m_flTime;
-	s_ui.MouseMove(s_md, L, mx, my);
+	MouseTo(mx, my);
+	const InvLayout all = CurrentLayout();
+	s_ui.invFront = all.Compact() && H9Win_Over(s_iWins[0], s_iWins[Beside(all)]); // the press may have brought the other one to the front
+	const InvLayout L = LayoutAt(all, s_ui.invFront, mx, my);
 	for (int b = 0; b < 2; b++)
 	{
 		const int bit = 1 << b;
@@ -769,7 +883,7 @@ bool H9ArpInv_KeyInput(bool down, int keynum, const char* binding)
 	if (!down)
 		return (key == IK_ESC || key == IK_ENTER || key == IK_BACK || key == IK_WHEEL_UP || key == IK_WHEEL_DOWN ||
 			(key == IK_DIGIT && (s_ui.popup == POP_SPLIT || s_ui.editMoney)));
-	const InvLayout L = CurrentLayout();
+	const InvLayout L = LayoutAt(CurrentLayout(), s_ui.invFront, s_ui.mx, s_ui.my);
 	const bool taken = s_ui.Key(s_md, L, key, digit);
 	ProcessUi();
 	return taken;

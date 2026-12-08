@@ -1416,6 +1416,41 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
  notice and an H9 menu grey-blue with white text; restart the game, and the team menu and the scoreboard are orange on black, in Arial. h9_customvgui 1 and
  a restart: all purple again.
 
+ 4m. Where the windows lie (cl_h9_windows, h9_windows_reset)
+
+ BY THEMSELVES no two of H9's windows and panels lie over each other while the screen has room for both. A panel that opens where another one is
+ drawn goes to the nearest free room: clear of the crosshair, of TS's weapon bar, of the kill lines and of the chat. It goes back to its own place
+ when that is free. Nothing is made smaller. Only where the screen has no room for both does Apollo RP's status panel stay hidden under a menu.
+
+ BY HAND: while the mouse cursor is up in one of H9's windows (the inventory, the exchange, the search, the faction, the bank, the use key's menu),
+ press the left button on a panel and drag it. It stays there, in the next game too.
+   anywhere on it      Apollo RP's status panel ("status"), the needs ("needs"), the bounties ("wanted"), the third HUD ("side"), the notice and
+                       the plaque ("notice"); the menus ("menu"); the stack of notices at the top, as one ("notices"), and each notice elsewhere
+                       ("n.<its slot>"); a server's panels ("p.<its id>": the skills window is p.ms.stats, the character window p.ms.char); the
+                       objectives ("objectives"), their popup ("objpopup"), the key list ("keys"), the event log ("log"), the ability meters as
+                       one ("abilities"), the shield bar ("shield"), the boss's bar ("boss")
+   by its title bar    the inventory ("inv"), the exchange ("trade"), the search and the storage ("search"), the use key's menu ("use"); the
+                       faction and the bank window, which are also sized at their edges
+ A press on a button, a tile or a field of a window is that window's, as ever, and so is the drag of an item. A press that moves less than 4 pixels is a
+ click. A click on a window or a panel puts it in front and gives it the focus; the keys go to the window in front. The light from the wrist goes to the
+ window that is moved, else to the one in focus.
+ Not moved: the adventure's character screen (it fills the screen), TS's own HUD, its weapon bar and its buy menu, the race's HUD, the marks and the chat
+ over a player's head (they are where the thing is), and the invitation to an exchange (there for seconds, with two buttons).
+
+ WHERE IT IS KEPT: cl_h9_windows, in the player's ts\config.cfg, a word for each window he has moved: "status=l83t1200" is 0.83 % of the screen's width
+ from the left side and 12 % of its height from the top; r is the right side, c the middle, b the bottom. It is the side the window is nearest to, so
+ the place holds on a screen of another size and while the panel grows. 24 places are kept; the one moved longest ago goes first. The faction and the bank window
+ keep theirs in cl_h9_faction_place and cl_h9_bank_place, as before.
+ ANOTHER RESOLUTION: every window is whole on the screen. One whose place would be more than a quarter off this screen is in its own place again, and
+ back where it was put when the screen has that place again.
+ ALL BACK: h9_windows_reset in the console, or Options, Reset windows in the main menu (it asks first).
+ h9_customvgui 0: every window lies in its own place, as without this, and only the inventory, exchange, search, faction and bank windows are moved.
+
+ For a new window: H9Win_Add once, H9Win_Show in every frame it is drawn in (h9_windows.h). One with the mouse gives its buttons through H9Win_Mouse.
+ Code: reTS\cl_dll\h9_windows_calc.h (the rules), tested without the game by tests\windows_test.cpp, and h9_windows.cpp (the engine's part).
+ Check, in a game: an adventure on a roleplay server, the skills window open: the status panel does not lie over it. Open the inventory, drag the status panel:
+ the light follows it. Restart: it is where it was put. Options, Reset windows: it is at the top left.
+
  5. ORDER OF WORK
  ----------------
  Step 0, done: the two panel sprites are H9 purple (section 9).

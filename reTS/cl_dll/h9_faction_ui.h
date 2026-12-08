@@ -11,6 +11,7 @@
 #pragma once
 
 #include "h9_faction_model.h"
+#include "h9_windows_calc.h"
 #include "h9_arpinv_ui.h" // IRect, ShiftWindow: the windows that a player drags
 
 namespace h9fac
@@ -207,6 +208,7 @@ public:
 	int hold;        // HOLD_*: what is held of the window itself
 	Place place;     // stays when the window closes
 	bool placed;     // it has been put somewhere else: the engine's part keeps it
+	int ax, ay;      // how far it makes room for the others while the player has put it nowhere
 	bool wantClose;
 	char cmd[96];    // the command for the server, "" for none
 	Hit hit[192];
@@ -442,6 +444,13 @@ public:
 		hh = r.h;
 	}
 
+	// The place the player gave a window of this size is off this screen
+	bool OffScreen(int w, int h, int sw, int sh) const
+	{
+		const float f = place.sw ? Scale(sw, sh) / Scale(place.sw, place.sh) : 0.0f;
+		return place.sw && h9win::Off({(sw - w) / 2 + (int)(place.dx * f), (sh - h) / 2 + (int)(place.dy * f), w, h}, sw, sh);
+	}
+
 	// What is held when the button goes down here, where nothing else is: an edge, a corner, the title bar
 	int HoldAt(int x, int y) const { return m_sw ? HoldIn(Rect(m_sw, m_sh), x, y) : 0; }
 
@@ -488,7 +497,7 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		const int w = place.w ? Clamp((int)(place.w * f + 0.5f), (int)(1000 * least), sw) : (int)(1000 * s);
 		const int h = place.w ? Clamp((int)(place.h * f + 0.5f), (int)(580 * least), sh) : (int)(580 * s);
 		arpinv::IRect r((sw - w) / 2, (sh - h) / 2, w, h);
-		arpinv::ShiftWindow(r, nullptr, 0, sw, sh, (int)(place.dx * f), (int)(place.dy * f));
+		arpinv::ShiftWindow(r, nullptr, 0, sw, sh, place.sw ? (int)(place.dx * f) : ax, place.sw ? (int)(place.dy * f) : ay);
 		return r;
 	}
 

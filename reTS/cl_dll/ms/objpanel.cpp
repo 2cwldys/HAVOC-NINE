@@ -13,6 +13,7 @@
 #include "abilityhud.h"
 #include "objpanel.h"
 #include "objpanel_calc.h"
+#include "h9_windows.h" // where it lies among H9's windows
 
 #include <stdio.h>
 #include <string.h>
@@ -311,6 +312,20 @@ bool EnsurePanels()
 	return true;
 }
 
+int s_iListWin = -1, s_iPopupWin = -1, s_iKeysWin = -1; // H9Win_Add
+
+// A panel that shows lies at x, y, its own place, or where there is room or the player has put it; one that fades out stays where it was
+void Put(CMSPanel* p, int win, bool show, int x, int y)
+{
+	if (!show)
+		return;
+	int w, h;
+	p->getSize(w, h);
+	H9Win_Panel(win, p);
+	H9Win_Show(win, w, h, x, y);
+	p->setPos(x, y);
+}
+
 void LayoutList()
 {
 	s_pList->Begin(20, 200, ScreenHeight * 45 / 100);
@@ -451,7 +466,7 @@ void Frame()
 		s_listDirty = false;
 	}
 	s_pList->getSize(w, h);
-	s_pList->setPos(ScreenWidth - w - MARGIN, Min(Max(sy0, ScreenHeight * 28 / 100), Max(sy0, sy1 - h)));
+	Put(s_pList, s_iListWin, list, ScreenWidth - w - MARGIN, Min(Max(sy0, ScreenHeight * 28 / 100), Max(sy0, sy1 - h)));
 	s_pList->Show(list, dt);
 
 	// the popup, at the top in the middle, under the notices and the boss bar
@@ -463,7 +478,7 @@ void Frame()
 		if (changed || relayout || p->have != s_popHave || p->need != s_popNeed)
 			LayoutPopup(*p);
 		s_pPopup->getSize(w, h);
-		s_pPopup->setPos((ScreenWidth - w) / 2, Max(H9Vgui_StackBottom() + 6, ScreenHeight * 15 / 100));
+		Put(s_pPopup, s_iPopupWin, true, (ScreenWidth - w) / 2, Max(H9Vgui_StackBottom() + 6, ScreenHeight * 15 / 100));
 		s_pPopup->Show(true, 1.0f, strength);
 	}
 	else
@@ -490,7 +505,7 @@ void Frame()
 	if (keys)
 		s_keysLeft -= dt;
 	s_pKeys->getSize(w, h);
-	s_pKeys->setPos(MARGIN, Max(sy0, (sy0 + sy1 - h) / 2));
+	Put(s_pKeys, s_iKeysWin, keys, MARGIN, Max(sy0, (sy0 + sy1 - h) / 2));
 	s_pKeys->Show(keys, dt);
 }
 
@@ -560,6 +575,9 @@ void MSObjPanel_Init()
 	gEngfuncs.pfnHookUserMsg("MSObj", __MsgFunc_MSObj);
 	gEngfuncs.pfnAddCommand("h9_keys", CmdKeys);
 	s_state.Clear();
+	s_iListWin = H9Win_Add("objectives", h9win::HUD);
+	s_iPopupWin = H9Win_Add("objpopup", h9win::NOTE);
+	s_iKeysWin = H9Win_Add("keys", h9win::MENU);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }

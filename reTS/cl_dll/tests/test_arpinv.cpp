@@ -1635,6 +1635,17 @@ static void TestWindowDrag()
 		Center(L1.OfferRect(0, 2), cx, cy);
 		CHECK(L1.OfferAt(0, cx, cy, 12) == 2);
 		CHECK(Drain(ui).empty() && ui.winDrag == -1);
+		// where the two lie over each other the mouse finds the one in front alone
+		{
+			InvLayout O = L1;
+			const int x = O.twin.x + 1, y = O.twin.y + 12;
+			CHECK(O.win.Has(x, y));
+			const InvLayout A = LayoutAt(O, false, x, y), B = LayoutAt(O, true, x, y);
+			CHECK(A.twin.Has(x, y) && !A.win.Has(x, y) && A.CellAt(x, y, md.slots) == -1 && ui.TitleAt(A, x, y) == 1);
+			CHECK(B.win.Has(x, y) && !B.twin.Has(x, y) && ui.TitleAt(B, x, y) == 0);
+			const InvLayout C = LayoutAt(O, true, O.win.x + 1, y);
+			CHECK(C.win.x == O.win.x && C.twin.x == O.twin.x);
+		}
 		// the buttons of the moved window answer at their new place
 		Center(L1.sealBtn, cx, cy);
 		Click(ui, md, 0, cx, cy, 60.0f);
