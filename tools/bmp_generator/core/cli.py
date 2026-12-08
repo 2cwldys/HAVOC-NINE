@@ -121,14 +121,15 @@ def load_state(path: str) -> dict:
 def make(model: str, pics: list, out: str | None, size: int = 512, fill: str = "auto", even_light: bool = True, bend: bool = True,
          pose: str = "match", facing: str = "auto", mdl_copy: bool = True, check_pictures: bool = True, dither: bool = False,
          name: str | None = None, texture: str | None = None, log=print, sub=None, repair: bool = True, state: str | None = None,
-         reuse: str | None = None, look: bool = True, bend_by_hand: bool | None = None):
+         reuse: str | None = None, look: bool = True, bend_by_hand: bool | None = None, upscale: bool = False):
     """pics: [(path, side)]. Returns a dict with the subject, the pictures, the result, the paths written, the self-repair's report
     ("repair": None when it did not run), the fit's score ("fit_score", core/repair.py: lower is better) and the look against the
     pictures ("look", core/look.py, on the textures as written: 8 bit when saved).
 
     repair: the self-repair of the fit (core/repair.py) before the textures are made. state: write the pictures, mattes, fits and
     pose there. reuse: take them from a state file instead of matting and fitting (pics is then empty; the model must have the same
-    shape, its texture layout may differ). bend_by_hand: the bend was turned off by hand (default: when bend is False)."""
+    shape, its texture layout may differ). bend_by_hand: the bend was turned off by hand (default: when bend is False).
+    upscale: each picture enlarged a little first (core/upscale.py), for sharper textures from small figures."""
     from core import fit as F
     from core import generate as G
     from core import look as LK
@@ -157,6 +158,9 @@ def make(model: str, pics: list, out: str | None, size: int = 512, fill: str = "
                 path = label
             else:
                 rgb, alpha = load_picture(path)
+            if upscale:
+                from core import upscale as UP
+                rgb, alpha = UP.upscale(rgb, alpha, log)
             m, how = MT.make(rgb, alpha, log=log)
             loaded.append((os.path.basename(path), rgb, m, F.side_angle(side), how))
         ranking = []
@@ -187,7 +191,8 @@ def make(model: str, pics: list, out: str | None, size: int = 512, fill: str = "
                 return lambda: MD.load(model, pose=c, facing=facing, size=size, picture=texture, log=lambda x: None)
             alts = [(c, label, s if s is not None else loader(c)) for _, c, label, s in ranking[1:RP.POSES]]
             rp = RP.run(sub, [x[2] for x in loaded], [x[3] for x in loaded], fits, bend, alts, log,
-                        bend_by_hand=(not bend) if bend_by_hand is None else bend_by_hand, pose=pose)
+                        bend_by_hand=(not bend) if bend_by_hand is None else bend_by_hand, pose=pose,
+                        pictures=[x[1] for x in loaded])
             sub, fits, pose = rp["sub"], rp["fits"], rp["pose"]
         pictures = [G.Picture(nm, rgb, m, f) for (nm, rgb, m, angle, how), f in zip(loaded, fits)]
         if state:
@@ -242,7 +247,7 @@ def report(r: dict, out: str | None, name: str | None, mdl_copy: bool) -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="h9bmpgen make", description="Make a model's texture from pictures of the character.")
-    ap.add_argument("--model", required=True, help=".mdl, .glb, .gltf, .obj or .fbx")
+    ap.add_argument("--model", default=None, help=".mdl, .glb, .gltf, .obj or .fbx (default: the stock TS playermodel, model\\gordon.mdl)")
     ap.add_argument("--front", action="append", default=[])
     ap.add_argument("--back", action="append", default=[])
     ap.add_argument("--left", action="append", default=[], help="a picture of his left side")
@@ -255,7 +260,10 @@ def main(argv=None) -> int:
     ap.add_argument("--name", default=None, help="the start of the output file names (default: the model's name)")
     ap.add_argument("--size", type=int, default=512, help="picture size for a mesh (16 to 1024; an .mdl keeps its own sizes)")
     ap.add_argument("--texture", default=None, help="a mesh's own picture when it is not found inside or beside the file")
-    ap.add_argument("--fill", default="auto", choices=["auto", "own", "surface", "mirror"])
+    ap.add_argument("--fill", default="auto", choices=["auto", "own", "surface", "mirror", "character"],
+                    help="texels no picture sees: auto (the stock TS model: character; else own), own (the model's own picture "
+                         "shifted to the character's colours), surface, mirror, character (mirrored from the other side, else "
+                         "spread from the character's colours; never the model's own picture)")
     ap.add_argument("--no-even-light", action="store_true")
     ap.add_argument("--no-bend", action="store_true", help="fit with scale, offset and roll only")
     ap.add_argument("--pose", default="match", help="an .mdl's pose: match (the most like the first picture), auto, rest or seq:N:FRAME")
@@ -265,6 +273,9 @@ def main(argv=None) -> int:
     ap.add_argument("--no-check-pictures", action="store_true")
     ap.add_argument("--dither", action="store_true")
     ap.add_argument("--no-repair", action="store_true", help="no self-repair of the fit (other poses, the bend, head landmarks)")
+    ap.add_argument("--upscale", action="store_true",
+                    help="enlarge each picture a little first (up to 2x, at most 1600 px; the H9 Upscaler's model when it is beside "
+                         "this tool, else Lanczos) for sharper textures from small figures")
     ap.add_argument("--state", default=None, metavar="FILE", help="write the pictures, mattes, fits and pose here (for --reuse and look)")
     ap.add_argument("--reuse", default=None, metavar="FILE",
                     help="take the pictures, mattes, fits and pose from a --state file instead of matting and fitting (the model "
@@ -305,6 +316,15 @@ def main(argv=None) -> int:
     if not pics and not a.reuse:
         print("give at least one picture (--front, --back, --left, --right, --angle or --sheet)", file=sys.stderr)
         return 2
+    if not a.model:
+        from core import stock as ST
+        try:
+            a.model = ST.path()
+        except FileNotFoundError as e:
+            print(str(e), file=sys.stderr)
+            return 2
+        if a.fill == "auto":
+            a.fill = "character"
     for p in [a.model] + [p for p, _ in pics if isinstance(p, str)]:
         if not os.path.isfile(p):
             print("no such file: %s" % p, file=sys.stderr)
@@ -315,7 +335,8 @@ def main(argv=None) -> int:
     say = (lambda m: None) if a.quiet else (lambda m: print(m, flush=True))
     try:
         r = make(a.model, pics, a.out, a.size, a.fill, not a.no_even_light, not a.no_bend, a.pose, a.facing, not a.no_mdl_copy,
-                 not a.no_check_pictures, a.dither, a.name, a.texture, say, repair=not a.no_repair, state=a.state, reuse=a.reuse)
+                 not a.no_check_pictures, a.dither, a.name, a.texture, say, repair=not a.no_repair, state=a.state, reuse=a.reuse,
+                 upscale=a.upscale)
         if a.report:
             _write_json(a.report, report(r, a.out, a.name, not a.no_mdl_copy))
         if a.look_maps and r["look"]:

@@ -6,8 +6,10 @@ colour, often the same character from several sides in one picture), and it cuts
 background's halo too) and makes the character's texture sheet: an 8 bit, 256 colour .bmp a GoldSrc model can wear, a full colour
 .png, and a .json saying where each view (front, side, back) sits.
 
-It can also paint a model with the pictures: give it a model (a GoldSrc .mdl, or a mesh) and the pictures or a sheet, and it makes
-the texture that model needs to look like them, laid out on the model's own UVs. And an AI can drive both through its MCP server,
+Then it lays those views onto a TS playermodel and makes that model's textures: the stock TS playermodel is built in
+(model\gordon.mdl, Action Gordon, the TS skeleton every TS playermodel shares; licenses\), so no model has to be given. The model
+is posed like the picture, each view is fitted to its outline and the head is pinned on the head (the top, the temples, the chin).
+The result is NAME_<texture>.bmp for each of its textures and NAME_bmpgen.mdl wearing them. Another model can be given instead. And an AI can drive both through its MCP server,
 with the H9 Playermodel Maker's own MCP server beside it: the mesh made there, the textures from the pictures here.
 
 From an image generator's pictures to a finished playermodel, with both tools and their MCP servers: docs\CHARACTER_FROM_PICTURES.txt.
@@ -20,6 +22,7 @@ RUNNING IT
 ----------
     setup.cmd        make .venv and install numpy and Pillow           (setup.sh on Linux)
     run.cmd          open the window                                    (run.sh)
+                     (h9bmpgen.py --advanced opens the older window with every option, in tabs)
     build.cmd        build the standalone H9BmpGenerator folder         (build.sh)
 
     py -3 h9bmpgen.py --check       say what was found and exit
@@ -27,7 +30,7 @@ RUNNING IT
                                     the pictures, compare, exit (0 = passed). --no-window skips opening the window, --work DIR
                                     and --keep keep its pictures and results, --model X.mdl also tests a real model.
     py -3 h9bmpgen.py sheet ...     the main job: pictures of a character to its texture sheet. CLI.txt is the manual.
-    py -3 h9bmpgen.py make ...      a model painted with pictures or with a sheet's views.
+    py -3 h9bmpgen.py make ...      the stock TS playermodel's textures (or another model's) from pictures or a sheet's views.
     py -3 h9bmpgen.py look ...      a model compared with the pictures a make --state file holds (CLI.txt).
     py -3 h9bmpgen.py mcp           the MCP server (stdio) for an AI: sheet, project, look, guide.
 
@@ -40,7 +43,10 @@ THE SHEET (the main job)
                touching the edge is background, and so is a large gap of it between an arm and the body.
 2  FIGURES     What is left is split into figures: pieces standing apart. A small piece next to a figure (a strand of hair, a
                weapon) joins it; specks too small to be anything, and figures far smaller than the others (a stray prop), go.
-3  EDGES       The outline is soft, and the backdrop's colour is taken back out of the edge pixels, so no halo of it stays.
+3  EDGES       Each figure is cut again in passes by what the backdrop round it measures (its colour and its noise): closed gaps,
+               rims, the floor's shadow, a JPEG's noise and specks go, figure pixels cut by mistake come back, until a pass finds
+               nothing more (12 at most). The log says per figure what each pass removed and whether any backdrop is left. The
+               outline is soft, and the backdrop's colour is taken back out of the edge pixels, so no halo of it stays.
 4  SIDES       Each figure's side is guessed: a figure much narrower than the widest is a profile (left when the head sits
                to the picture's left of the shoulders); the heads with the most detail (a face) look at the viewer, the others
                away; in each group the widest is straight on (front, back) and a narrower one a three quarter view (front-left,
@@ -64,7 +70,7 @@ are each fitted to the first picture's outline and the closest is used (--pose m
              built in method: the backdrop colours are read from the picture's edge (plus a smooth gradient), everything close to
              them and joined to the edge is background, the largest remaining region is the character, its small holes are filled
              (big holes of clear backdrop colour, like the gap between an arm and the body, stay open), and the edge gets a soft
-             alpha. In the window the Keep and Remove brushes fix what it got wrong.
+             alpha. On a plain backdrop it is then cut again in passes, as a sheet's figures are (core/cutout.py). In the window the Keep and Remove brushes fix what it got wrong.
 2  FIT       The model is drawn from the picture's side (orthographic) and its outline is laid over the matte: scale, offset and a
              small roll (up to 12 degrees) are searched coarse to fine for the biggest overlap. Then a smooth bend (a thin plate
              spline through matched points of the two outlines) lines up limbs when the proportions differ a little. Landmark
@@ -149,7 +155,7 @@ LIMITS
 FILES
 -----
     h9bmpgen.py      entry point (window, make, --check, --selftest)
-    core\            model (loading, pose, facing), matte, fit, repair (the fit's self-repair), light, project, fill, generate,
+    core\            model (loading, pose, facing), matte, cutout (the matte's passes), fit, repair (the fit's self-repair), light, project, fill, generate,
                      look (the look against the pictures), output, cli, jobs, selftest, testmodel; copied from tools\playermodel_gui: mdl_read, meshy_io, fbx_io, fbx_scene, render, texture,
                      procjob, decimate, synth
     ui\              the window (app, imagepanel) and, from tools\playermodel_gui, the viewer, the H9 theme, banner, scroll frame

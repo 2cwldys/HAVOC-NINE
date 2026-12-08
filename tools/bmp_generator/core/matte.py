@@ -13,7 +13,7 @@ In order of preference:
     colour only along the bottom is more likely the character cut off there), a smooth gradient is fitted to them too, every pixel
     close to one of them and joined to the edge through such pixels is background, the largest remaining region is the character,
     and its holes are filled, except big ones of clear background colour (the gap between an arm and the body). Edges get a soft
-    alpha from the colour distance.
+    alpha from the colour distance. The result is then refined in passes by what the backdrop measures (core/cutout.py).
 
 The window's keep and remove brushes paint a layer over the result (0 = as computed, 1 = keep, 2 = remove).
 ASCII only.
@@ -239,7 +239,13 @@ def make(rgb: np.ndarray, alpha: np.ndarray | None = None, use_model: bool = Tru
         except Exception as e:  # noqa: BLE001
             log("matte: the local model failed (%s); using the built in method" % e)
     m, info = builtin_matte(rgb, log)
-    return m, "built in (%d backdrop colour%s, tolerance %.0f)" % (info["colours"], "" if info["colours"] == 1 else "s", info["tol"])
+    how = "built in (%d backdrop colour%s, tolerance %.0f)" % (info["colours"], "" if info["colours"] == 1 else "s", info["tol"])
+    from core import cutout as CO
+    again = CO.refine(rgb, m)
+    if again is None:
+        return m, how + "; " + CO.describe(None)
+    log("matte: %s" % CO.describe(again.report))
+    return again.alpha, how + ", then %d measured pass%s" % (len(again.report["passes"]), "" if len(again.report["passes"]) == 1 else "es")
 
 
 def combine(auto: np.ndarray, layer: np.ndarray | None) -> np.ndarray:

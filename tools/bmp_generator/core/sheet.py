@@ -10,6 +10,7 @@ The background. The colours along the picture's edge are the backdrop (core/matt
 smooth gradient). Every region of backdrop-like colour that touches the edge is background, and so is a large enclosed gap of
 it (between an arm and the body). What is left is split into figures: pieces that stand apart from each other, with the small
 pieces next to a figure (a hair strand, a weapon, a dropped prop) joined to it and specks too small to be anything left out.
+Each figure is then cut again in passes by what the backdrop round it measures (core/cutout.py), which says what is left.
 The figure's outline is soft, and the backdrop's colour is taken back out of its edge pixels so no halo of it stays.
 
 The layout. Each view is scaled so every figure is the same height, its feet on the same line, and the views go left to right
@@ -53,6 +54,9 @@ class Figure:
     box: tuple                          # (x, y, w, h) in the source picture
     source: str = ""
     notes: list = field(default_factory=list)
+    matte: dict | None = None           # the cut-out's report (core/cutout.py): its passes, what each removed, what is left
+    like: np.ndarray | None = None      # (h, w) bool: the pixels of the backdrop's own colour; None: not measured
+    back: np.ndarray | None = None      # (h, w, 3): the backdrop's colour at every pixel; None: not measured
 
 
 def _roughness(work: np.ndarray) -> np.ndarray:
@@ -118,6 +122,13 @@ def find(rgb: np.ndarray, alpha: np.ndarray | None = None, source: str = "", log
         # a closing (grow then shrink by 2) joins a figure that a dark seam split; it only groups the pieces: each figure is cut
         # with the unclosed mask, so the backdrop it bridged stays out
         fg_raw = ~bg
+        if fg_raw.any():
+            # the whole picture in passes first: a vignette or a soft light taken for the figures would join them into one
+            from core import cutout as CO
+            whole = CO.refine(work.astype(np.uint8), fg_raw.astype(np.float32), passes=CO.WHOLE, least=0.1)
+            if whole is not None:
+                fg_raw = whole.alpha > 0.5
+                bg = ~fg_raw
         fg = I.erode(I.dilate(fg_raw, 2), 2) | fg_raw
     lab, n = I.label(fg, 8)
     if n == 0:
@@ -177,18 +188,33 @@ def find(rgb: np.ndarray, alpha: np.ndarray | None = None, source: str = "", log
         if bd is not None:
             a, c = _edge_matte(a, c, bd, x0, y0, W, H)
         a[a < 0.05] = 0.0
-        out.append(Figure(c.astype(np.uint8), a, (x0, y0, x1 - x0, y1 - y0), source))
+        g = Figure(c.astype(np.uint8), a, (x0, y0, x1 - x0, y1 - y0), source)
+        if alpha is None:
+            # the cut-out again, in passes, by what the backdrop round this figure measures
+            from core import cutout as CO
+            again = CO.refine(rgb, a, g.box)
+            if again is not None:
+                g.rgb, g.alpha, g.like, g.back, g.matte = again.rgb, again.alpha, again.like, again.back, again.report
+            else:
+                g.matte = {"how": "once", "why": "its backdrop is not plain enough to measure"}
+        else:
+            g.matte = {"how": "once", "why": "the picture's own transparency was used"}
+        out.append(g)
     out = reading_order(out)
+    if alpha is None:
+        from core import cutout as CO
+        for n, g in enumerate(out, 1):
+            log("matte: figure %d: %s" % (n, CO.describe(g.matte)))
     log("sheet: %d figure%s on %s" % (len(out), "" if len(out) == 1 else "s", source or "the picture"))
     return out
 
 
-def _edge_matte(a: np.ndarray, c: np.ndarray, bd, x0: int, y0: int, W: int, H: int):
+def _edge_matte(a: np.ndarray, c: np.ndarray, bd, x0: int, y0: int, W: int, H: int, apart: float = 10.0):
     """The figure's outline matted properly: in a band of a few pixels round it, each pixel's colour is taken as a blend of the
     figure's colour there (the nearest colour well inside the outline) and the backdrop's, c = a * F + (1 - a) * B, and its
     alpha is where c falls between the two (the projection of c - B on F - B). The backdrop's colour is then taken out of it.
     A ring of backdrop-coloured pixels round the figure (a dark backdrop's shadow line) so gets alpha 0, not a black outline;
-    where figure and backdrop are too alike to tell (closer than 10 apart) the alpha is left as it was. (a, c) for the crop."""
+    where figure and backdrop are too alike to tell (closer than `apart`) the alpha is left as it was. (a, c) for the crop."""
     h, w = a.shape
     inside = I.erode(a > 0.5, 3)
     band = I.dilate(a > 0.5, 2) & ~inside
@@ -200,7 +226,7 @@ def _edge_matte(a: np.ndarray, c: np.ndarray, bd, x0: int, y0: int, W: int, H: i
     FB = F - B
     den = (FB * FB).sum(2)
     est = np.clip(((c - B) * FB).sum(2) / np.maximum(den, 1e-6), 0.0, 1.0)
-    tell = band & (den > 100.0)
+    tell = band & (den > apart * apart)
     a2 = a.astype(np.float64).copy()
     a2[tell] = est[tell]
     a2[inside] = np.maximum(a2[inside], a[inside])
@@ -402,6 +428,11 @@ def run(pictures: list, out_dir: str, name: str = "character", size: int = 512, 
     labels = list(views) if views else facing(figs)
     if len(labels) != len(figs):
         raise ValueError("%d figures were found but %d views were named (%s)" % (len(figs), len(labels), ", ".join(labels)))
+    # a figure named "skip" is left out of the sheet (a stray prop, a view not wanted)
+    keep = [i for i, l in enumerate(labels) if l != "skip"]
+    if not keep:
+        raise ValueError("every figure was left out")
+    figs, labels = [figs[i] for i in keep], [labels[i] for i in keep]
     log("sheet: views %s" % ", ".join(labels))
     rgb, alpha, layout = pack(figs, labels, size, masked, log)
     os.makedirs(out_dir, exist_ok=True)

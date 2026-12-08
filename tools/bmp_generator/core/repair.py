@@ -31,6 +31,8 @@ HEAD_BAND = 0.16         # the top share of the figure that is the head band
 HEAD_SURE = 0.11         # the top share of the figure that is the head on any figure (its widest row is looked for there)
 TEMPLE = 0.4             # temple height: this share of the head's height (top to chin) below its top
 POSES = 3                # the pose match's best this many are tried
+ARMS_GAIN = 0.03         # the arms' turn is kept when the views agree on the colours at least this much better ...
+ARMS_SLACK = 0.03        # ... and the outline score gets no more than this much worse
 
 
 class Picture:
@@ -151,7 +153,7 @@ def head_landmarks(pos_tris: np.ndarray, pic: Picture, rigid, chin: bool = True)
 
 # ---- the repair ------------------------------------------------------------------------------------------------------------
 def run(sub, mattes: list, angles: list, fits: list, bend: bool = True, alternatives=(), log=print, bend_by_hand: bool = False,
-        pose: str = "auto") -> dict:
+        pose: str = "auto", pictures=None) -> dict:
     """Tries other fits and keeps what makes the outlines meet better. pose: the pose the model was loaded in (as core.model.load
     takes it); alternatives: [(pose, label, subject or a function that loads it)] for the next best poses. bend_by_hand: the bend
     was turned off by hand, so no try turns it on.
@@ -167,7 +169,7 @@ def run(sub, mattes: list, angles: list, fits: list, bend: bool = True, alternat
     log("self-repair: the fit scores %.4f (outline overlap %s, head %s)"
         % (first, ", ".join("%.3f" % v for v in best["overlap"]), ", ".join("%.3f" % v for v in best["head"])))
 
-    def attempt(name, make):
+    def attempt(name, make, judge=None):
         nonlocal cur, best
         t = time.time()
         try:
@@ -179,7 +181,7 @@ def run(sub, mattes: list, angles: list, fits: list, bend: bool = True, alternat
             return False
         r = score(cand["sub"].preview[0], pics, cand["fits"])
         gain = (best["score"] - r["score"]) / max(best["score"], 1e-9)
-        ok = gain >= MIN_GAIN
+        ok = judge(best, r, cand) if judge else gain >= MIN_GAIN
         tried.append((name, round(r["score"], 4), ok))
         log("self-repair: %s -- %s (score %.4f to %.4f, head %s, %.1f s)"
             % (name, "better, kept" if ok else "not better, thrown out", best["score"], r["score"],
@@ -197,7 +199,43 @@ def run(sub, mattes: list, angles: list, fits: list, bend: bool = True, alternat
             return {"sub": ss, "fits": fs, "pose": pose, "bend": cur["bend"]}
         attempt("the pose %s" % label, other)
 
-    # 2. the bend the other way
+    # 2. the arms of an .mdl turned to stand as the pictures' arms do (core/armpose.py). With the pictures' colours the turn is
+    # chosen and judged by how well the views agree on the colours (a hand on a sleeve's trim disagrees), and kept when they
+    # agree at least ARMS_GAIN better while the outline score gets no more than ARMS_SLACK worse; without them, by the outlines.
+    if getattr(cur["sub"], "kind", "") == "mdl":
+        from core import armpose as AP
+        from core import generate as G
+        items = None
+        if pictures is not None:
+            inner = [G.inner_matte(m) for m in mattes]
+
+        def arms():
+            nonlocal items
+            poser = AP.ArmPoser(cur["sub"])
+            if pictures is not None:
+                items = [(rgb, mi, f) for rgb, mi, f in zip(pictures, inner, cur["fits"])]
+                params, before, after = AP.search_colour(poser, items, mattes, cur["fits"], log)
+                if after >= before * (1.0 - ARMS_GAIN):
+                    return None
+            else:
+                params, before, after = AP.search(poser, mattes, cur["fits"], quiet)
+                if after <= before + 1e-3:
+                    return None
+            ss = poser.subject(params)
+            P = ss.preview[0]
+            fs = [F.fit_bend(P, m, f.copy_rigid(), f.landmarks, quiet) if cur["bend"] else f.copy_rigid()
+                  for m, f in zip(mattes, cur["fits"])]
+            return {**cur, "sub": ss, "fits": fs}
+
+        def by_colour(b, r, cand):
+            before = AP.agreement(cur["sub"], items)
+            after = AP.agreement(cand["sub"], [(rgb, mi, f) for (rgb, mi, _), f in zip(items, cand["fits"])])
+            log("self-repair: the views disagree on the colours %.1f before the arms were turned, %.1f after" % (before, after))
+            return after < before * (1.0 - ARMS_GAIN) and r["score"] <= b["score"] * (1.0 + ARMS_SLACK)
+
+        attempt("the arms turned to the pictures' arms", arms, by_colour if pictures is not None else None)
+
+    # 3. the bend the other way
     if cur["bend"]:
         attempt("the fit without the bend", lambda: {**cur, "fits": [f.copy_rigid() for f in cur["fits"]], "bend": False})
     elif bend_by_hand:
@@ -208,7 +246,7 @@ def run(sub, mattes: list, angles: list, fits: list, bend: bool = True, alternat
             return {**cur, "fits": [F.fit_bend(P, m, f.copy_rigid(), f.landmarks, quiet) for m, f in zip(mattes, cur["fits"])], "bend": True}
         attempt("the fit with the bend", with_bend)
 
-    # 3. head landmarks
+    # 4. head landmarks
     if not bend_by_hand:
         for chin, name in ((True, "head landmarks (top, temples, chin)"), (False, "head landmarks (top, temples)")):
             def heads(chin=chin):
