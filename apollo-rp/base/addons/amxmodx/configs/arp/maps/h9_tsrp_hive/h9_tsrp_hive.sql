@@ -21,17 +21,17 @@ INSERT OR IGNORE INTO arp_jobs VALUES ('Merchant',20,'');
 -- Ministry of Defense: cadets, enforcers and ensigns (M- is the Medical Division)
 INSERT OR IGNORE INTO arp_jobs VALUES ('Cadet',20,'ac');
 INSERT OR IGNORE INTO arp_jobs VALUES ('M-Cadet',20,'bc');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer 1',25,'ac');
-INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer 1',25,'bc');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer 2',30,'ac');
-INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer 2',30,'bc');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer 3',35,'ac');
-INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer 3',35,'bc');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer I',25,'ac');
+INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer I',25,'bc');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer II',30,'ac');
+INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer II',30,'bc');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer III',35,'ac');
+INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer III',35,'bc');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Ensign',40,'ac');
 INSERT OR IGNORE INTO arp_jobs VALUES ('M-Ensign',40,'bc');
 -- Ministry of Defense: sergeants and lieutenants
-INSERT OR IGNORE INTO arp_jobs VALUES ('Sergeant 1',45,'ad');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Sergeant 2',50,'ad');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Sergeant I',45,'ad');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Sergeant II',50,'ad');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Lieutenant',60,'ad');
 -- Ministry of Defense: officers
 INSERT OR IGNORE INTO arp_jobs VALUES ('Captain',70,'abe');
@@ -50,9 +50,9 @@ INSERT OR IGNORE INTO arp_jobs VALUES ('Administrator',0,'z');
 -- and none of them shares a letter with a Ministry job. See docs\ARP_CONTENT.txt, sections 3 and 4.
 -- Insurrection: recruits, rebels and partisans
 INSERT OR IGNORE INTO arp_jobs VALUES ('Recruit',15,'ij');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel 1',20,'ij');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel 2',25,'ij');
-INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel 3',30,'ij');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel I',20,'ij');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel II',25,'ij');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel III',30,'ij');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Partisan',35,'ij');
 -- Insurrection: squad, cell and section leaders
 INSERT OR IGNORE INTO arp_jobs VALUES ('Squad Leader',40,'ik');
@@ -88,8 +88,8 @@ INSERT OR IGNORE INTO arp_jobs VALUES ('Regional Director',80,'or');
 INSERT OR IGNORE INTO arp_jobs VALUES ('Chief of Protection',90,'or');
 
 -- Optional, the Medical Division above the Ensign (the museum's list stops at M-Ensign). Remove the leading "-- " to use a line.
--- INSERT OR IGNORE INTO arp_jobs VALUES ('M-Sergeant 1',45,'bd');
--- INSERT OR IGNORE INTO arp_jobs VALUES ('M-Sergeant 2',50,'bd');
+-- INSERT OR IGNORE INTO arp_jobs VALUES ('M-Sergeant I',45,'bd');
+-- INSERT OR IGNORE INTO arp_jobs VALUES ('M-Sergeant II',50,'bd');
 -- INSERT OR IGNORE INTO arp_jobs VALUES ('M-Lieutenant',60,'bd');
 
 -- ==== Properties and doors (docs\ARP_CONTENT.txt, section 9): the Ministry's posts, clinics, shops, businesses and homes ====
