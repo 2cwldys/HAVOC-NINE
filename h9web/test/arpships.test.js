@@ -246,6 +246,77 @@ describe("central ships", () => {
     assert.deepEqual((await call(t, "arp/renew", B)).json.wanted, []);
   });
 
+  test("off the crew, while another server has the ship", async () => {
+    // the ship is docked at B, its owner Neo is in play on A, and so is Trinity of its crew
+    const member = sh.crew[0][0];
+    const off = (name, server, more = {}) => call(t, "arp/ships/crewoff", server, { id: id(name, server), slot: 1, ship: sh.id, member, ...more });
+    const crew = () => t.app.db.prepare("SELECT member, rights FROM arp_ship_crew WHERE ship_id = ?").all(sh.id).map((w) => ({ ...w }));
+    const rows = () => t.app.db.prepare("SELECT count(*) AS n FROM arp_ship_off").get().n;
+    const old = [[member, "Trinity", 1]];
+    assert.equal((await off("Trinity", A)).json.error, "no_right");
+    assert.equal((await off("Smith", A)).json.error, "no_right");
+    assert.equal((await off("Neo", A, { member: "x1" })).status, 400);
+    assert.equal((await off("Neo", A, { ship: 99999 })).status, 404);
+    assert.deepEqual((await call(t, "arp/renew", B)).json.off, []);
+    let r = await off("Neo", A);
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual([r.json.off, r.json.ended, r.json.ship.crew], [true, false, []]);
+    assert.equal(r.json.ship.held.server, B, "the ship stays where it is");
+    assert.equal((await call(t, "arp/ships/list", A, { id: id("Trinity", A), slot: 1 })).json.ships.length, 0);
+    assert.equal((await off("Neo", A)).json.off, false, "he is off already");
+
+    // B still has her in its list: its commit is written without her, and everything else in it counts
+    assert.deepEqual((await call(t, "arp/renew", B)).json.off, [{ ship: sh.id, member }]);
+    assert.deepEqual((await call(t, "arp/renew", A)).json.off, []);
+    r = await call(t, "arp/commit", B, { ships: [ship(sh, { crew: old, fuel: 43 })] });
+    assert.equal(r.status, 200, r.text);
+    sh = { ...sh, rev: r.json.ships[0].rev };
+    assert.deepEqual(crew(), []);
+    assert.equal(t.app.db.prepare("SELECT fuel FROM arp_ships WHERE id = ?").get(sh.id).fuel, 43);
+    // a commit without her: B knows, and can take her in again
+    r = await call(t, "arp/commit", B, { ships: [ship(sh, { crew: [] })] });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual((await call(t, "arp/renew", B)).json.off, []);
+    r = await call(t, "arp/commit", B, { ships: [ship({ ...sh, rev: r.json.ships[0].rev }, { crew: old })] });
+    sh = { ...sh, rev: r.json.ships[0].rev };
+    assert.deepEqual(crew(), [{ member, rights: 1 }]);
+
+    // a map's start on B reads the crew as it is
+    assert.equal((await off("Neo", A)).json.off, true);
+    assert.equal(rows(), 1);
+    r = await call(t, "arp/ships/here", B, { start: true });
+    const is = r.json.ships.find((x) => x.id === sh.id);
+    assert.deepEqual(is.crew, []);
+    assert.equal(rows(), 0);
+    r = await call(t, "arp/commit", B, { ships: [ship({ ...sh, rev: is.rev }, { crew: old })] });
+    assert.equal(r.status, 200, r.text);
+    sh = { ...sh, rev: r.json.ships[0].rev };
+    assert.deepEqual(crew(), [{ member, rights: 1 }]);
+
+    // and what B was to be told ends when the ship goes to another server
+    await off("Neo", A);
+    assert.equal(rows(), 1);
+    r = await call(t, "arp/commit", B, { ships: [ship(sh, { crew: old, state: 0, map: "", bay: 0, release: true })] });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual(crew(), []);
+    assert.equal(rows(), 0);
+    // the server that has it uses its own list
+    r = await call(t, "arp/ships/claim", A, { id: id("Neo", A), slot: 1, ship: sh.id });
+    assert.equal(r.status, 200, r.text);
+    assert.equal((await off("Neo", A)).json.error, "is_here");
+    r = await call(t, "arp/commit", A, { ships: [ship(r.json.ship, { crew: old, release: true })] });
+    assert.equal(r.status, 200, r.text);
+    await call(t, "arp/release", A, { id: id("Trinity", A), slot: 1 });
+    await claim("Trinity", B);
+    r = await call(t, "arp/ships/claim", B, { id: id("Trinity", B), slot: 1, ship: sh.id });
+    assert.equal(r.status, 200, r.text);
+    r = await call(t, "arp/commit", B, { ships: [ship(r.json.ship, { state: 1, map: sh.map, bay: sh.bay })] });
+    assert.equal(r.status, 200, r.text);
+    sh = { ...sh, rev: r.json.ships[0].rev };
+    await call(t, "arp/release", B, { id: id("Trinity", B), slot: 1 });
+    await claim("Trinity", A);
+  });
+
   test("the list in the middle of a map leaves a commit on its way valid; a map's start does not", async () => {
     const before = sh.rev;
     let r = await call(t, "arp/commit", B, { ships: [ship(sh, { fuel: 44 })] });

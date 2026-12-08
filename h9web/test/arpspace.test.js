@@ -226,6 +226,26 @@ describe("central ships in open space", () => {
     refused(await depart("Trinity", TRIN, B), 403, "no_right");
   });
 
+  test("off the crew, with the ship in his game: it is taken out of it", async () => {
+    const was = row();
+    const r = await as("Neo", NEO, "arp/ships/crewoff", { member: who.Trinity });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual([r.json.off, r.json.ended, r.json.ship.held], [true, true, null]);
+    assert.deepEqual([row().server, row().lease_server, row().map, row().fuel, row().orbit], [null, null, SPACE, was.fuel, was.orbit]);
+    assert.equal(t.app.db.prepare("SELECT count(*) AS n FROM arp_ship_off").get().n, 0);
+    // her game has no say over it any more
+    refused(await call(t, "arp/commit", TRIN, { ships: [{ id: sh.id, rev: was.rev, kind: was.kind, name: was.name, owner: was.owner, ownerName: was.owner_name, deed: was.deed, state: 1, map: SPACE, bay: 1, fuel: 1,
+      due: 0, price: was.price, empty: 0, guns: "" }] }), 409, "ship_not_held");
+    refused(await as("Trinity", TRIN, "arp/space/open"), 403, "no_right");
+    assert.equal((await join("Trinity"))[0], "no");
+    assert.equal((await as("Neo", NEO, "arp/space/open")).status, 200);
+    // as it was before, for the tests that follow
+    t.app.db.prepare("INSERT INTO arp_ship_crew (ship_id, member, name, rights) VALUES (?, ?, 'Trinity One', 1)").run(sh.id, who.Trinity);
+    t.app.db.prepare("UPDATE arp_ships SET server = NULL, lease_server = NULL, lease_until = NULL WHERE id = ?").run(sh.id);
+    assert.equal((await as("Trinity", TRIN, "arp/space/open")).status, 200);
+    assert.equal(row().server, TRIN);
+  });
+
   test("in orbit: down by the transporter, and up again", async () => {
     const save = async (more) => {
       const v = (await call(t, "arp/ships/here", TRIN, {})).json.ships[0];

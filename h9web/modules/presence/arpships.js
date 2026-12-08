@@ -12,6 +12,7 @@
 //   POST /api/presence/arp/ships/claim    { id, slot, ship, ask }   hold one of them; ask: when another server has it, ask
 //                                                             that one for it ("stashed": only while it is stashed there)
 //   POST /api/presence/arp/ships/find     { id, text }          an account by its name, to make crew or the new owner
+//   POST /api/presence/arp/ships/crewoff  { id, slot, ship, member }   take somebody off the crew of a ship this server does not have
 // and for H9's site admins on the site:
 //   GET  /api/presence/arp/admin/ships?q=<text>     ships by name, kind or owner
 //   GET  /api/presence/arp/admin/ships/:id          one ship: crew, cargo, deeds
@@ -50,6 +51,12 @@
 // "wanted" with who asked, and it stashes the ship when its crew is not using it and lets it go. Only who may stash a docked ship can
 // have it asked for; a stashed one, anybody it concerns.
 //
+// Off the crew. The owner, or who may change the crew, can take somebody off while another server has the ship. The site does
+// it at once. The server that has the ship still has the old list: its renews name the member in "off" until a commit comes
+// without him, and until then a commit that still has him is written without him (arp_ship_off; a row ends when the ship goes to
+// another server). A ship in open space is in the game of one of its crew, on that player's PC: when none of his characters may
+// board it any more, the ship is taken out of that game, as it was last saved.
+//
 // Deeds. A deed is an item ("Ship Deed H9-0012"), and whoever has it can transfer the ship. A server cannot invent one: a
 // save that puts a deed where it was not before is believed only when the deed was in this server's game already
 // (custody), and a void deed is never taken back in. Such an item is left out of the save and logged, and the rest of
@@ -63,7 +70,7 @@ const DEED = /^Ship Deed H9-(\d{4,9})$/;
 const MEMBER = /^[ac][1-9]\d{0,14}$/;
 const CREW = /^(?:[ac]|fac:)[1-9]\d{0,14}$/;
 const TEXT = /^[\x20-\x7e]*$/;
-const RIGHT_STASH = 8, RIGHT_LAUNCH = 16; // ApolloRP_H9Ships.inc
+const RIGHT_BOARD = 1, RIGHT_STASH = 8, RIGHT_LAUNCH = 16, RIGHT_CREW = 64; // ApolloRP_H9Ships.inc
 const STASHED = 0, DOCKED = 1, RECALLED = 2, RESERVED = 8, GONE = 9;
 const LAW_FITTED = 1, LAW_ON = 2, LAW_HELD = 4; // ApolloRP_H9ShipStore.inc
 const MAX_SAVES = 48, MAX_SHIPS = 16, MAX_CREW = 64, MAX_CELLS = 1024, NUMBERS = 8, WANTED_SECONDS = 180;
@@ -77,6 +84,16 @@ export function createArpShips(c) {
     crew: db.prepare("SELECT member, name, rights FROM arp_ship_crew WHERE ship_id = ? ORDER BY name, member"),
     cargo: db.prepare("SELECT box, cell, item, num FROM arp_ship_cargo WHERE ship_id = ? ORDER BY box, cell"),
     crewClear: db.prepare("DELETE FROM arp_ship_crew WHERE ship_id = ?"),
+    crewDel: db.prepare("DELETE FROM arp_ship_crew WHERE ship_id = ? AND member = ?"),
+    offPut: db.prepare("INSERT OR REPLACE INTO arp_ship_off (ship_id, member, server, at) VALUES (?, ?, ?, ?)"),
+    offOf: db.prepare("SELECT member FROM arp_ship_off WHERE ship_id = ? AND server = ?"),
+    offDel: db.prepare("DELETE FROM arp_ship_off WHERE ship_id = ? AND member = ?"),
+    offClear: db.prepare("DELETE FROM arp_ship_off WHERE ship_id = ?"),
+    offHere: db.prepare("SELECT ship_id, member FROM arp_ship_off WHERE server = ? ORDER BY ship_id, member"),
+    crewTouch: db.prepare("UPDATE arp_ships SET rev = rev + 1, updated_at = ? WHERE id = ?"),
+    outOf: db.prepare(`UPDATE arp_ships SET server = NULL, lease_server = NULL, lease_until = NULL, rev = rev + 1, lease_rev = rev + 1, wanted_by = NULL, wanted_until = NULL,
+      updated_at = ? WHERE id = ?`),
+    charactersOf: db.prepare("SELECT * FROM arp_characters WHERE account_id = ?"),
     crewAdd: db.prepare("INSERT INTO arp_ship_crew (ship_id, member, name, rights) VALUES (?, ?, ?, ?)"),
     cargoClear: db.prepare("DELETE FROM arp_ship_cargo WHERE ship_id = ?"),
     cargoAdd: db.prepare("INSERT INTO arp_ship_cargo (ship_id, box, cell, item, num) VALUES (?, ?, ?, ?, ?)"),
@@ -195,7 +212,8 @@ export function createArpShips(c) {
 
   function renew(server, t) {
     const r = q.renew.run(t + s.leaseSeconds, server);
-    return { ships: Number(r.changes), wanted: q.wanted.all(server, t, t).map((w) => ({ ship: w.id, by: w.wanted_by, name: serverName(w.wanted_by), who: asker.get(w.id) || "" })) };
+    return { ships: Number(r.changes), wanted: q.wanted.all(server, t, t).map((w) => ({ ship: w.id, by: w.wanted_by, name: serverName(w.wanted_by), who: asker.get(w.id) || "" })),
+      off: q.offHere.all(server).map((o) => ({ ship: o.ship_id, member: o.member })) };
   }
 
   // ---- the commit ---------------------------------------------------------------------------------------------------
@@ -261,6 +279,9 @@ export function createArpShips(c) {
         crew.set(w[0], [text(w[1], 32, "a member's name"), w[2]]);
       }
     } else if (fresh) crew = new Map();
+    // who was taken off from another server: left out, until this server's list is without him
+    const known = [];
+    if (crew) for (const o of q.offOf.all(sh.id, server)) if (!crew.delete(o.member)) known.push(o.member);
 
     let cargo = null;
     let made = 0;
@@ -298,6 +319,7 @@ export function createArpShips(c) {
           q.guestsGone.run(sh.id); // a new owner has guests of his own (arpspace.js)
           q.claimed.run(sh.id);
         }
+        for (const m of known) q.offDel.run(sh.id, m);
         if (crew) {
           const was = JSON.stringify(q.crew.all(sh.id).map((w) => [w.member, w.rights]).sort());
           const is = JSON.stringify([...crew].map(([m, w]) => [m, w[1]]).sort());
@@ -430,6 +452,7 @@ export function createArpShips(c) {
         const kept = sh.lease_server === server && body.start !== true;
         q.lease.run(server, t + s.leaseSeconds, kept ? sh.lease_rev : sh.rev, sh.id);
         c.landed(sh.id, server);
+        if (!kept) q.offClear.run(sh.id); // it reads the crew as it is now
         for (const d of q.deedsOf.all(sh.id)) if (q.cargo.all(sh.id).some((k) => k.item === deedName(d.num))) q.custody.run(server, d.num);
       }
       out = list.map((sh) => ({ ...view(q.byId.get(sh.id), t), kept: sh.lease_server === server }));
@@ -487,6 +510,40 @@ export function createArpShips(c) {
       out = { status: 200, body: { ok: true, ship: view(q.byId.get(sh.id), t) } };
     });
     rc.json(out.status, out.body);
+  }, { csrf: false });
+
+  router.post("/api/presence/arp/ships/crewoff", async (req, res, rc) => {
+    const { server, body, account } = await serverCall(req, rc, { write: true });
+    const t = now();
+    const member = CREW.test(String(body.member)) ? String(body.member) : null;
+    if (!member) throw new HttpError(400, "bad_request", "member: c<character>, a<account> or fac:<faction>.");
+    let out;
+    tx(() => {
+      const ch = characterOrThrow(account, slotOf(body));
+      mustHold(ch, server);
+      const sh = Number.isSafeInteger(body.ship) ? q.byId.get(body.ship) : null;
+      if (!sh || sh.state >= RESERVED) throw new HttpError(404, "no_ship", "No such ship.");
+      if (!may(ch, sh, RIGHT_CREW)) throw new HttpError(403, "no_right", "This character may not change the crew of that ship.");
+      const holder = leasedBy(sh, t);
+      if (holder === server) throw new HttpError(409, "is_here", "This server has that ship, and its crew list.");
+      const was = q.crew.all(sh.id).find((w) => w.member === member);
+      if (was) {
+        q.crewDel.run(sh.id, member);
+        q.crewTouch.run(t, sh.id);
+        // a hold that ran out still writes, until another server takes the ship
+        if (sh.lease_server) q.offPut.run(sh.id, member, sh.lease_server, t);
+        record(account, ch, server, "ship_crewoff", { ship: sh.id, member, name: was.name, rights: was.rights, on: holder || sh.server });
+      }
+      const host = holder && sh.state === DOCKED && sh.map === SPACE ? listenOwner(holder) : 0;
+      const ends = !!host && !q.charactersOf.all(host).some((x) => may(x, sh, RIGHT_BOARD));
+      if (ends) {
+        q.outOf.run(t, sh.id);
+        last.delete("s" + sh.id);
+        record(account, ch, server, "ship_out", { ship: sh.id, game: (accounts.getById(host) || {}).username || host });
+      }
+      out = { ok: true, member, off: !!was, ended: ends, ship: view(q.byId.get(sh.id), t) };
+    });
+    rc.json(200, out);
   }, { csrf: false });
 
   router.post("/api/presence/arp/ships/find", async (req, res, rc) => {

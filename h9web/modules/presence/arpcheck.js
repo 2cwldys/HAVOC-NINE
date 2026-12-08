@@ -23,7 +23,7 @@ import { SPACE } from "./arpspace.js";
 const DAY = 86400, ROWS = 200, GAIN_ROWS = 200000, SILENT_DAYS = 7;
 const DEED = /^Ship Deed H9-\d{4,9}$/;
 const MEMBER = /^[ac][1-9]\d{0,14}$/;
-const LOOSE = ["arp_owed", "arp_ship_guests", "arp_boarding", "arp_trips", "arp_ports", "arp_faction_invites"];
+const LOOSE = ["arp_owed", "arp_ship_guests", "arp_boarding", "arp_trips", "arp_ports", "arp_faction_invites", "arp_ship_off"];
 // a row of these is nothing without what it belongs to
 const PARTS = [...LOOSE, "arp_containers", "arp_items", "arp_faction_ranks", "arp_faction_members", "arp_ship_crew", "arp_ship_cargo", "arp_ship_deeds", "arp_trip_riders"];
 

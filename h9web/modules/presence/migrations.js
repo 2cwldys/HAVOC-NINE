@@ -1107,4 +1107,24 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 27,
+    description: "arp: somebody is taken off the crew of a ship that another server has (arpships.js)",
+    up(db) {
+      // server: the one that had the ship then, and still has him in its list
+      db.exec(`
+        CREATE TABLE arp_ship_off (
+          ship_id INTEGER NOT NULL REFERENCES arp_ships(id) ON DELETE CASCADE,
+          member TEXT NOT NULL,
+          server TEXT NOT NULL,
+          at INTEGER NOT NULL,
+          PRIMARY KEY (ship_id, member)
+        );
+        CREATE TRIGGER arp_ship_off_moved AFTER UPDATE OF lease_server ON arp_ships WHEN NEW.lease_server IS NOT OLD.lease_server
+        BEGIN
+          DELETE FROM arp_ship_off WHERE ship_id = NEW.id;
+        END;
+      `);
+    },
+  },
 ];
