@@ -8,8 +8,8 @@
 //     frozen (FL_FROZEN: the engine zeroes a frozen player's buttons, so jump cannot cycle the observer modes and
 //     fire does not move him), and his origin is put back every frame if anything moved it.
 //   - Once the character is loaded the hold is let go and he is told to press fire.
-// Bots are never gated. A player already alive without a character (the plugin loaded mid-game) is left alone: nothing in
-// the game's interface puts a live player back into spectate.
+// Bots are never gated. A player already alive without a character (the plugin loaded mid-game) is left alone; one whose
+// character leaves the world is put into spectate as it goes (charwindow.cpp).
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -27,7 +27,7 @@ struct gate_t
 	bool Held;	  // our hold is on this player (FL_FROZEN set by us)
 	float NextSay;
 };
-static gate_t s_Gate[33];
+static gate_t s_Gate[MAXPLAYERS + 1];
 
 static bool s_HaveSpot;
 static bool s_SpotFromMap;
@@ -35,7 +35,7 @@ static Vector s_SpotOrigin, s_SpotAngles;
 
 static CBasePlayer *GatePlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -233,7 +233,7 @@ void MSSpawnGate_Think()
 		return;
 	if (!s_HaveSpot)
 		FindSpot();
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = GatePlayer(idx);
 		gate_t &G = s_Gate[idx];
@@ -255,6 +255,6 @@ void MSSpawnGate_Think()
 void MSSpawnGate_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 		memset(&s_Gate[idx], 0, sizeof(gate_t));
 }

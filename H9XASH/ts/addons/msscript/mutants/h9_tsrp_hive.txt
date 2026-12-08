@@ -1,0 +1,54 @@
+// h9_tsrp_hive: the dark places where a mutant may turn up (msscript_mutants; docs\COMMANDS.txt).
+// Written by export-map\darkspots.mjs h9_tsrp_hive: do not edit.
+// spot <x> <y> <z> [big]   (a standing player's origin; big: room for the widest mutants)
+spot -2560 -96 590
+spot -2176 784 590
+spot -176 2288 -696
+spot -1552 880 -2788
+spot -576 -1248 -897
+spot -1392 -1584 -1063
+spot -1776 -2064 -1063
+spot -2128 -2592 -1063
+spot -1792 2112 -55 big
+spot -288 704 -2788 big
+spot 960 720 -1000
+spot -432 16 -1000
+spot 1008 -1248 1253
+spot 1504 -1200 1253
+spot 592 -1104 1253
+spot -96 304 -767
+spot -96 -576 -767
+spot -2960 -416 -817
+spot -96 928 -767
+spot -1552 -944 -762
+spot 2368 2880 -528
+spot -128 1648 -767
+spot -832 -160 -1063
+spot -2704 -2416 -1245
+spot 1856 2992 -528
+spot -3056 -2464 -1000
+spot -2816 -1744 -920
+spot -3024 -1248 -948
+spot 336 928 -270
+spot -64 2016 -1000
+spot 944 1312 -1000
+spot 304 1152 -1000
+spot 1568 1568 -1000
+spot -2464 -1504 -920
+spot 2576 -1344 -2084 big
+spot -1248 1312 -2788 big
+spot -1088 864 -2788
+spot -880 1488 -2788
+spot 816 -832 -2252
+spot 192 960 -2508
+spot 2080 -576 -2036
+spot -304 1248 -2596
+spot -176 -1664 -2319
+spot 2512 -560 -2036 big
+spot 272 -1968 -2324 big
+spot 1024 -1440 -2252 big
+spot 544 -1520 -2324 big
+spot 240 -3040 -2324
+spot -1840 -1712 -2312
+spot -416 2928 -2532
+spot -624 -3040 -2324
