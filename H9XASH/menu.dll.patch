@@ -20,6 +20,7 @@ The main menu, mainui. engine-mainui.patch (webassembly), mainui-h9-gamestartup.
 The main menu, mainui. engine-mainui.patch (webassembly), mainui-h9-gamestartup.patch (a track a config started keeps playing), mainui-h9-sprayui.patch (the Customize screen's logo picker: resyncs with console-side `spray` changes instead of going stale after the first visit each session, saves a colored pick back to the shelf file itself instead of a now-unread `remapped.*`, and adds a `none` row for keeping a hand-dropped tempdecal.wad as-is), mainui-h9-hover.patch (a sound, launch_move1.wav, when the pointer or the arrow keys move onto another item), mainui-h9-slots128.patch (Create Game takes up to 128 players, the engine's MAX_CLIENTS), mainui-h9-link.patch (Link your Account and Unlink your Account in the main menu, below Change Game, with the scoreboard's chain beside it, green and whole when linked, red and broken when not, its dialogs naming the site the engine talks to; not in the browser build), mainui-h9-default64.patch (Create Game's Max players starts at 64), mainui-h9-browser.patch (the server browser shows people and bots apart, 1/64 (+63 bots), counts a server with bots on it as not empty and its bots against its slots, and marks a server for havoc9.org accounts only with an account icon, gfx/shell/h9_account), mainui-h9-joinscreen.patch (the join screen: the connection progress over the menu's background, with the stage, the bars, CANCEL and why a join ended; no background map while a join is on its way), and ui_background_video: a looping video background layered in ahead of the WON/Steam/color background, on by default, falling back to it cleanly if disabled, the asset is missing, or FFmpeg isn't available. ui_background_video_file names the file (h9xash.bat picks one at random from ts\menu_bg_videos.txt, same as it already does for menu music).
 The main menu, mainui. engine-mainui.patch (webassembly), mainui-h9-gamestartup.patch (a track a config started keeps playing), mainui-h9-sprayui.patch (the Customize screen's logo picker: resyncs with console-side `spray` changes instead of going stale after the first visit each session, saves a colored pick back to the shelf file itself instead of a now-unread `remapped.*`, and adds a `none` row for keeping a hand-dropped tempdecal.wad as-is), mainui-h9-hover.patch (a sound, launch_move1.wav, when the pointer or the arrow keys move onto another item), mainui-h9-slots128.patch (Create Game takes up to 128 players, the engine's MAX_CLIENTS), mainui-h9-link.patch (Link your Account and Unlink your Account in the main menu, below Change Game, with the scoreboard's chain beside it, green and whole when linked, red and broken when not, its dialogs naming the site the engine talks to; not in the browser build), mainui-h9-default64.patch (Create Game's Max players starts at 64), mainui-h9-browser.patch (the server browser shows people and bots apart, 1/64 (+63 bots), counts a server with bots on it as not empty and its bots against its slots, marks a server for havoc9.org accounts only with an account icon, gfx/shell/h9_account, and draws a chain column: green when havoc9.org vouches for the server, red when it does not, from the engine's _h9srv cvar), mainui-h9-joinscreen.patch (the join screen: the connection progress over the menu's background, with the stage, the bars, CANCEL and why a join ended; no background map while a join is on its way), and ui_background_video: a looping video background layered in ahead of the WON/Steam/color background, on by default, falling back to it cleanly if disabled, the asset is missing, or FFmpeg isn't available. ui_background_video_file names the file (h9xash.bat picks one at random from ts\menu_bg_videos.txt, same as it already does for menu music).
 mainui-h9-joinscreen.patch (the join screen drawn alone, with the map's picture and name), mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space)
+mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1) and mainui-h9-mainmenu.patch (Resume game and Disconnect are listed only while there is a game, also when that changes with the menu open). Ship it with the xash.dll of the same build.
 == Patch history ==
 Generated Wed 10/21/2026 23:42:19.26, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -915,8 +916,15 @@ Lines of the previous diff that this build replaced, kept here:
 +	fullBackground.Draw();
 Diff sha256 6c7241ecbbba3e8a64ca42357c195d43a40949f1d23e6fb5d08bb27724819868, the diff below.
 
+Generated Tue 12/08/2026 15:11, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, mainui-h9-mainmenu.patch last.
+Lines of the previous diff that this build replaced, kept here:
+ 	VidInit( false );
+Diff sha256 56e7811242f23d40a0d61915d6de31ed97730a5af14b7279933da61eea95325b, the diff below.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
-index 7b727eb..36a30de 100755
+old mode 100755
+new mode 100644
+index 7b727eb..4a7cb4d
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
 @@ -36,6 +36,8 @@ cvar_t		*ui_show_window_stack;
@@ -937,7 +945,19 @@ index 7b727eb..36a30de 100755
  	""
  };
  
-@@ -569,6 +571,12 @@ bool UI_StartBackGroundMap( void )
+@@ -496,6 +498,11 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
+ 	return maxX;
+ }
+ 
++VGUI_DefaultCursor UI_ClickCursor( void )
++{
++	return EngFuncs::GetCvarFloat( "h9_cursor" ) ? dc_hand : dc_arrow;
++}
++
+ /*
+ =================
+ UI_DrawMouseCursor
+@@ -569,6 +576,12 @@ bool UI_StartBackGroundMap( void )
  	if( CL_IsActive() || EngFuncs::GetCvarFloat( "cl_background" ) != 0.0f || gpGlobals->demoplayback )
  		return false;
  
@@ -950,7 +970,7 @@ index 7b727eb..36a30de 100755
  	int bgmapid = EngFuncs::RandomLong( 0, uiStatic.bgmaps.Count() - 1 );
  
  	char cmd[128];
-@@ -624,6 +632,29 @@ static bool UI_UpdateWindowInsets( void )
+@@ -624,6 +637,29 @@ static bool UI_UpdateWindowInsets( void )
  	return changed;
  }
  
@@ -980,7 +1000,7 @@ index 7b727eb..36a30de 100755
  /*
  =================
  UI_UpdateMenu
-@@ -693,7 +724,7 @@ void UI_UpdateMenu( float flTime )
+@@ -693,7 +729,7 @@ void UI_UpdateMenu( float flTime )
  				return;
  
  			// load background track
@@ -989,7 +1009,7 @@ index 7b727eb..36a30de 100755
  				EngFuncs::PlayBackgroundTrack( "media/gamestartup", "media/gamestartup" );
  		}
  
-@@ -703,6 +734,10 @@ void UI_UpdateMenu( float flTime )
+@@ -703,6 +739,10 @@ void UI_UpdateMenu( float flTime )
  	// draw cursor
  	UI_DrawMouseCursor();
  
@@ -1000,7 +1020,7 @@ index 7b727eb..36a30de 100755
  	// background doesn't need to be drawn with transparency
  	bool enableAlphaFactor = uiStatic.enableAlphaFactor;
  	uiStatic.enableAlphaFactor = false;
-@@ -1179,6 +1214,11 @@ void UI_Init( void )
+@@ -1179,6 +1219,11 @@ void UI_Init( void )
  	ui_borderclip = EngFuncs::CvarRegister( "ui_borderclip", "0", FCVAR_ARCHIVE );
  	ui_prefer_won_background = EngFuncs::CvarRegister( "ui_prefer_won_background", "0", FCVAR_ARCHIVE );
  	ui_background_stretch = EngFuncs::CvarRegister( "ui_background_stretch", "0", FCVAR_ARCHIVE );
@@ -1037,6 +1057,18 @@ index 5630b3e..a684101 100644
  
  // defined as exported to keep compatibility with old interface
  extern "C" EXPORT void AddTouchButtonToList( const char *name, const char *texture, const char *command, unsigned char *color, int flags );
+diff --git a/3rdparty/mainui/controls/Action.h b/3rdparty/mainui/controls/Action.h
+index 808bdb8..7bf223b 100644
+--- a/3rdparty/mainui/controls/Action.h
++++ b/3rdparty/mainui/controls/Action.h
+@@ -24,6 +24,7 @@ public:
+ 	typedef CMenuBaseItem BaseClass;
+ 
+ 	CMenuAction();
++	VGUI_DefaultCursor CursorAction() override { return onReleased || onPressed ? UI_ClickCursor() : dc_arrow; }
+ 
+ 	void VidInit( void ) override;
+ 	bool KeyUp( int key ) override;
 diff --git a/3rdparty/mainui/controls/BackgroundBitmap.cpp b/3rdparty/mainui/controls/BackgroundBitmap.cpp
 index 0b087a4..bc9d361 100644
 --- a/3rdparty/mainui/controls/BackgroundBitmap.cpp
@@ -1254,6 +1286,68 @@ index 749845c..00f4e17 100644
  };
  
  #endif // MENU_BACKGROUNDBITMAP_H
+diff --git a/3rdparty/mainui/controls/BaseItem.h b/3rdparty/mainui/controls/BaseItem.h
+index dfff8f7..07ce3bf 100644
+--- a/3rdparty/mainui/controls/BaseItem.h
++++ b/3rdparty/mainui/controls/BaseItem.h
+@@ -19,6 +19,9 @@ GNU General Public License for more details.
+ #include "Color.h"
+ #include "cursor_type.h"
+ 
++// H9: the cursor over something to click, the hand of h9_cursor, or the arrow
++VGUI_DefaultCursor UI_ClickCursor( void );
++
+ class CMenuItemsHolder;
+ class CMenuBaseItem
+ {
+diff --git a/3rdparty/mainui/controls/CheckBox.h b/3rdparty/mainui/controls/CheckBox.h
+index 3f2c2a2..f68dccd 100644
+--- a/3rdparty/mainui/controls/CheckBox.h
++++ b/3rdparty/mainui/controls/CheckBox.h
+@@ -31,6 +31,7 @@ public:
+ 	typedef CMenuEditable BaseClass;
+ 
+ 	CMenuCheckBox();
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
+ 	void VidInit() override;
+ 	bool KeyUp( int key ) override;
+ 	bool KeyDown( int key ) override;
+diff --git a/3rdparty/mainui/controls/DropDown.h b/3rdparty/mainui/controls/DropDown.h
+index d514c21..b794414 100644
+--- a/3rdparty/mainui/controls/DropDown.h
++++ b/3rdparty/mainui/controls/DropDown.h
+@@ -93,6 +93,7 @@ public:
+ 
+ protected:
+ 	CMenuDropDown();
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
+ 
+ 	void Clear()
+ 	{
+diff --git a/3rdparty/mainui/controls/PicButton.h b/3rdparty/mainui/controls/PicButton.h
+index abd475f..b00d95c 100644
+--- a/3rdparty/mainui/controls/PicButton.h
++++ b/3rdparty/mainui/controls/PicButton.h
+@@ -34,6 +34,7 @@ public:
+ 	typedef CMenuBaseItem BaseClass;
+ 
+ 	CMenuPicButton();
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
+ 	bool KeyUp( int key ) override;
+ 	bool KeyDown( int key ) override;
+ 	void Draw( void ) override;
+diff --git a/3rdparty/mainui/controls/Switch.h b/3rdparty/mainui/controls/Switch.h
+index ed6df12..7ad4039 100644
+--- a/3rdparty/mainui/controls/Switch.h
++++ b/3rdparty/mainui/controls/Switch.h
+@@ -28,6 +28,7 @@ public:
+ 	typedef CMenuEditable BaseClass;
+ 
+ 	CMenuSwitch();
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
+ 
+ 	bool KeyDown( int key ) override;
+ 	bool KeyUp( int key ) override;
 diff --git a/3rdparty/mainui/enginecallback_menu.h b/3rdparty/mainui/enginecallback_menu.h
 index 36326cf..748aaf1 100644
 --- a/3rdparty/mainui/enginecallback_menu.h
@@ -2486,7 +2580,7 @@ index 0000000..630e4bc
 +void UI_H9Ships_Ask( void );
 +const char *UI_H9Ships_Why( void );
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index 4d1a382..6abf7bd 100644
+index 4d1a382..3ab299e 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
 @@ -38,6 +38,181 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -2671,7 +2765,13 @@ index 4d1a382..6abf7bd 100644
  class CMenuMain: public CMenuFramework
  {
  public:
-@@ -58,6 +233,10 @@ private:
+@@ -53,11 +228,16 @@ private:
+ 	void Think() override;
+ 
+ 	void VidInit(bool connected);
++	void ListGame(bool connected);
+ 
+ 	void DisconnectCb();
  	void DisconnectDialogCb();
  	void HazardCourseDialogCb();
  	void HazardCourseCb();
@@ -2682,10 +2782,12 @@ index 4d1a382..6abf7bd 100644
  
  	CMenuAnimatedBanner animatedBanner;
  	CMenuMovieBanner movieBanner;
-@@ -81,6 +260,12 @@ private:
+@@ -81,6 +261,14 @@ private:
  	// quit dialog
  	CMenuYesNoMessageBox dialog;
  
++	bool	listsGame = false; // Resume game and Disconnect are there
++
 +#if !defined( __EMSCRIPTEN__ )
 +	// H9: Link your Account / Unlink your Account, and its dialog
 +	CMenuH9LinkButton h9link;
@@ -2695,17 +2797,24 @@ index 4d1a382..6abf7bd 100644
  	bool bTrainMap;
  	bool bCustomGame;
  };
-@@ -100,6 +285,9 @@ void CMenuMain::DisconnectCb()
+@@ -99,7 +287,15 @@ void CMenuMain::QuitDialogCb()
+ void CMenuMain::DisconnectCb()
  {
  	EngFuncs::ClientCmd( false, "disconnect\n" );
- 	VidInit( false );
+-	VidInit( false );
++}
++
++// lays the column out again, with Resume game and Disconnect or without
++void CMenuMain::ListGame( bool connected )
++{
++	VidInit( connected );
 +#if !defined( __EMSCRIPTEN__ )
 +	H9LinkPlace();
 +#endif
  	CalcPosition();
  	CalcSizes();
  	VidInitItems();
-@@ -119,6 +307,48 @@ void CMenuMain::HazardCourseDialogCb()
+@@ -119,6 +315,48 @@ void CMenuMain::HazardCourseDialogCb()
  	dialog.Show();
  }
  
@@ -2754,7 +2863,7 @@ index 4d1a382..6abf7bd 100644
  /*
  =================
  CMenuMain::Key
-@@ -301,6 +531,17 @@ void CMenuMain::_Init( void )
+@@ -301,6 +539,17 @@ void CMenuMain::_Init( void )
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
@@ -2772,7 +2881,16 @@ index 4d1a382..6abf7bd 100644
  }
  
  /*
-@@ -322,11 +563,15 @@ void CMenuMain::VidInit( bool connected )
+@@ -312,6 +561,8 @@ void CMenuMain::VidInit( bool connected )
+ {
+ 	int hoffset = ( 70 / 640.0 ) * 1024.0;
+ 
++	listsGame = connected;
++
+ 	// in original menu Previews is located at specific point
+ 	int previews_voffset = ( 404 / 480.0 ) * 768.0;
+ 
+@@ -322,11 +573,15 @@ void CMenuMain::VidInit( bool connected )
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
  
@@ -2789,7 +2907,7 @@ index 4d1a382..6abf7bd 100644
  
  	if( bCustomGame )
  	{
-@@ -339,8 +584,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -339,8 +594,11 @@ void CMenuMain::VidInit( bool connected )
  
  	bool single = gpGlobals->maxClients < 2;
  
@@ -2803,7 +2921,7 @@ index 4d1a382..6abf7bd 100644
  
  	configuration.SetCoord( hoffset, yoffset );
  	yoffset -= ygap;
-@@ -351,8 +599,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -351,8 +609,11 @@ void CMenuMain::VidInit( bool connected )
  		yoffset -= ygap;
  	}
  
@@ -2817,7 +2935,7 @@ index 4d1a382..6abf7bd 100644
  
  	if( connected )
  	{
-@@ -371,6 +622,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -371,6 +632,9 @@ void CMenuMain::VidInit( bool connected )
  
  	// now figure out what's visible
  	resumeGame.SetVisibility( connected );
@@ -2827,7 +2945,7 @@ index 4d1a382..6abf7bd 100644
  	disconnect.SetVisibility( connected && !single );
  
  	if( connected && single )
-@@ -390,6 +644,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -390,10 +654,19 @@ void CMenuMain::VidInit( bool connected )
  void CMenuMain::_VidInit()
  {
  	VidInit( CL_IsActive() );
@@ -2837,6 +2955,16 @@ index 4d1a382..6abf7bd 100644
  }
  
  void CMenuMain::Think()
+ {
++	const bool connected = CL_IsActive();
++
++	// a game can end with this menu open, and a message box about the end can open it before the end is through
++	if( listsGame != connected )
++		ListGame( connected );
++
+ 	if( gpGlobals->developer )
+ 	{
+ 		if( !console.IsVisible( ))
 diff --git a/3rdparty/mainui/menus/PlayerSetup.cpp b/3rdparty/mainui/menus/PlayerSetup.cpp
 index edcbe50..16cfb70 100644
 --- a/3rdparty/mainui/menus/PlayerSetup.cpp
