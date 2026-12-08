@@ -37,6 +37,7 @@
 //   PUT    /api/presence/arp/admin/containers/:id/items       { rev, item, num }   num 0 takes the item out
 //   POST   /api/presence/arp/admin/characters/:id/release     end the lease, whichever server holds it
 //   DELETE /api/presence/arp/admin/characters/:id             { name }   the name typed again; never while leased
+//   and arpadmin.js (factions, ships), arpdeaths.js (the dead), arpcheck.js (faults and their repair, the tables, a character as it was)
 // An admin edit names the rev it read and bumps the character's rev (an item edit the container's as well), so the
 // server that holds the character gets 409 conflict on its next save and never writes the old values over the edit.
 // Every one is in the audit log and in arp_log as "admin_edit", with the admin and the before and after.
@@ -98,6 +99,7 @@ import { createArpTravel } from "./arptravel.js";
 import { createArpSpace } from "./arpspace.js";
 import { createArpAdmin } from "./arpadmin.js";
 import { createArpDeaths } from "./arpdeaths.js";
+import { createArpCheck } from "./arpcheck.js";
 
 const ITEM = /^[\x20-\x7e]{1,48}$/;
 const NAME = /^[\x20-\x7e]{1,32}$/;
@@ -313,6 +315,9 @@ export function createArp(deps) {
     return v;
   }
 
+  // What a deletion keeps in the log beside name, slot and money, for the way back (arpcheck.js)
+  const kept = (ch) => ({ data: ch.data, created: ch.created_at, containers: q.containersOf.all(ch.id).map((k) => ({ id: k.id, kind: k.kind, label: k.label, items: itemsOf(k.id) })) });
+
   function record(account, ch, server, action, detail) {
     q.logAdd.run(account ? account.id : null, ch ? ch.id : null, server, action, detail ? JSON.stringify(detail) : null, now());
   }
@@ -413,7 +418,7 @@ export function createArp(deps) {
       if (holder && holder !== server) throw new HttpError(409, "elsewhere", "That character is in play on another server.");
       if (ships.owns(ch)) throw new HttpError(409, "has_ships", "That character owns a ship: transfer or scuttle it first.");
       if (factions.leadsOne(ch)) throw new HttpError(409, "leads_faction", "That character leads a faction: make somebody else leader first, or end it.");
-      record(account, ch, server, "delete", { slot, name: ch.name, money: ch.money, bank: ch.bank });
+      record(account, ch, server, "delete", { slot, name: ch.name, money: ch.money, bank: ch.bank, ...kept(ch) });
       q.remove.run(ch.id);
     });
     rc.json(200, { ok: true });
@@ -675,7 +680,8 @@ export function createArp(deps) {
   const space = createArpSpace({ openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
 
-  createArpAdmin({ db, router, tx, HttpError, s, q, accounts, now, whole, record, siteAdmin, audit, leasedBy, serverName, factions, ships, ITEM });
+  const desk = createArpAdmin({ db, router, tx, HttpError, s, q, accounts, now, whole, record, siteAdmin, audit, leasedBy, serverName, factions, ships, ITEM });
+  createArpCheck({ db, router, tx, HttpError, s, q, accounts, now, iso, whole, record, siteAdmin, audit, leasedBy, serverName, listenOwner, factions, ships, desk, rise: deaths.rise, ITEM });
 
   // ---- central admins -----------------------------------------------------------------------------------------------
 
@@ -903,9 +909,7 @@ export function createArp(deps) {
       if (String(body.name || "") !== ch.name) throw new HttpError(400, "confirm", "Type the character's name to delete it.");
       const holder = leasedBy(ch, t);
       if (holder) throw new HttpError(409, "in_play", "That character is in play on " + serverName(holder) + ": force release it first.", { body: { server: holder, seconds: ch.lease_until - t } });
-      const was = adminView(ch, t);
-      adminRecord(rc.account, ch, "delete", { slot: ch.slot, name: ch.name, money: ch.money, bank: ch.bank, data: ch.data,
-        containers: was.containers.map((k) => ({ id: k.id, kind: k.kind, items: k.items })) }, null);
+      adminRecord(rc.account, ch, "delete", { slot: ch.slot, name: ch.name, money: ch.money, bank: ch.bank, ...kept(ch) }, null);
       q.remove.run(ch.id);
     });
     factions.heirs();

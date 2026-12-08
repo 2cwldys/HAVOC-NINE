@@ -388,4 +388,6 @@ export function createArpAdmin(c) {
     ships.left(id);
     rc.json(200, { ok: true });
   }));
+
+  return { deed, shipDone: (id, t) => a.shipDone.run(t, id), shipStash: (id) => { a.shipStash.run(STASHED, id); a.tripDel.run(id); }, factionTouch: (id, t) => a.touch.run(t, id) }; // arpcheck.js
 }

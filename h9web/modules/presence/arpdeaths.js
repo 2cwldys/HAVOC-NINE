@@ -106,6 +106,19 @@ export function createArpDeaths(c) {
     rc.json(200, { ok: true, graves: d.find.all(like, like).map(view) });
   }));
 
+  // A character that was deleted, there again with what was kept of it; in its slot if that is free. The slot.
+  function rise({ id, account, name, server, kept }, t) {
+    const free = (n) => !q.bySlot.get(account, n);
+    const slot = free(kept.slot) ? kept.slot : Array.from({ length: SLOT_LIMIT }, (_, i) => i + 1).find(free);
+    if (!slot) throw new HttpError(409, "no_slot", "The account has a character in every slot.");
+    d.back.run(id, account, slot, name, kept.money, kept.bank, kept.data, server, kept.created, t);
+    for (const k of kept.containers) {
+      const r = q.containerAdd.run(k.kind, id, k.label || "", t);
+      for (const [item, num] of Object.entries(k.items)) q.itemPut.run(Number(r.lastInsertRowid), item, num);
+    }
+    return slot;
+  }
+
   router.post("/api/presence/arp/admin/graves/:id/restore", siteAdmin(async (req, res, rc) => {
     const t = now();
     let slot;
@@ -114,15 +127,7 @@ export function createArpDeaths(c) {
       g = /^\d{1,15}$/.test(String(rc.params.id)) ? d.byId.get(Number(rc.params.id)) : null;
       if (!g) throw new HttpError(404, "not_found", "No such grave.");
       if (g.restored_at) throw new HttpError(409, "restored", "That character is back already.");
-      const kept = JSON.parse(g.kept);
-      const free = (n) => !q.bySlot.get(g.account_id, n);
-      slot = free(kept.slot) ? kept.slot : Array.from({ length: SLOT_LIMIT }, (_, i) => i + 1).find(free);
-      if (!slot) throw new HttpError(409, "no_slot", "The account has a character in every slot.");
-      d.back.run(g.character_id, g.account_id, slot, g.name, kept.money, kept.bank, kept.data, g.server, kept.created, t);
-      for (const k of kept.containers) {
-        const r = q.containerAdd.run(k.kind, g.character_id, k.label, t);
-        for (const [item, num] of Object.entries(k.items)) q.itemPut.run(Number(r.lastInsertRowid), item, num);
-      }
+      slot = rise({ id: g.character_id, account: g.account_id, name: g.name, server: g.server, kept: JSON.parse(g.kept) }, t);
       d.claimable.run(null, "c" + g.character_id);
       d.restored.run(t, g.id);
       record({ id: g.account_id }, { id: g.character_id }, null, "admin_edit", { by: rc.account.username, what: "restore", name: g.name, slot });
@@ -131,5 +136,5 @@ export function createArpDeaths(c) {
     rc.json(200, { ok: true, character: g.character_id, slot });
   }));
 
-  return { bury, died, renew, sweep, heirs: () => factions.heirs() };
+  return { bury, died, renew, sweep, rise, heirs: () => factions.heirs() };
 }
