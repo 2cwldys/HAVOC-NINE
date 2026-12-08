@@ -112,6 +112,8 @@ about the first kind:
 | 63 | `engine-h9-subbsp.patch` | `common/mod_bmodel.c` (`Mod_SetupSubmodels`), `common/model.c`, `server/sv_init.c`, `client/cl_custom.c`, `client/cl_h9warm.c`, `ref/gl/gl_rsurf.c` | sub-BSPs (Jedi Academy's misc_bsp, for HAVOC 9's ships): a BSP loaded as an entity's model names its submodels after its file (`maps/x.bsp*1`) instead of taking the world's `*1`..`*N`; every check that told a submodel by a leading `*` (model cache, resource sizes, the client's download and warm-up, the lightmap loops) knows that form too |
 | 64 | `engine-h9-ships.patch` | `client/cl_h9ships.c` (new), `common/net_h9p2p.c` (new), `client/cl_h9link.c` (`CL_H9Link_Post`), `client/cl_main.c`, `client/client.h`, `common/host.c`, `common/http/net_http_xash.c` (`HTTP_PostToMemory`), `common/net_chan.c` (`Netchan_Init`), `common/net_ws.c`, `common/net_ws.h`, `server/server.h`, `server/sv_client.c` (`SV_CheckIPRestrictions`), `server/sv_init.c`, `server/sv_main.c` | boarding a ship of the central roleplay store, from the menu or a port, and a player's own game reached through havoc9.org's relay (no open port); the game of a ship in open space goes by `_h9_shipname` and the player's own `hostname` comes back when it ends; `net_qport` also takes the clock's microseconds, so two games behind one address that start in the same second are two players |
 | 65 | `mainui-h9-ships.patch` | `3rdparty/mainui/menus/H9Ships.cpp`, `H9Ships.h` (new), `menus/ServerBrowser.cpp` | Board your ship in the server browser: the ships of the linked account, and starting this player's own game for one in open space |
+| 66 | `engine-h9-cursor.patch` | `client/input/input.c`, `platform/sdl2/in_sdl2.c`, `platform/sdl2/host_sdl2.c`, `platform/sdl2/platform_sdl2.h` | HAVOC 9's mouse cursor in menus and windows: arrow, hand and text beam from `gfx/h9/cursor_<name>_<size>.png`, 32 pixels, or 48 from a window height of 1440. `h9_cursor` 0, or a picture that is missing: the system's own |
+| 67 | `mainui-h9-cursor.patch` | `3rdparty/mainui/BaseMenu.cpp` (`UI_ClickCursor`), `controls/Action.h`, `BaseItem.h`, `CheckBox.h`, `DropDown.h`, `PicButton.h`, `Switch.h` | the main menu shows the hand over what can be clicked while `h9_cursor` is on, and the arrow as before with 0 |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2575,3 +2577,14 @@ source xash.dll and menu.dll were built from, file for file. On a tree that is p
 beside theirs: engine.patch, webwarm and upscale (as before), and now presence, autoconfig, motd, link, joinscreen, serverauth and
 mainui-h9-browser. Such a tree is built with H9_SKIP_PATCH_VERIFY=1; a fresh clone needs it unset.
 xash.dll and menu.dll. The web client and the Linux build follow at the next parity step.
+
+### 2026-12-08 -- engine-h9-cursor.patch and mainui-h9-cursor.patch (new)
+
+`h9_cursor` (default 1, saved). `SDLash_CheckCursors` runs once a frame and changes the cursors only when `h9_cursor` or the size that goes
+with the window's height asks for others. A picture that is missing, or is not a true colour picture of its size, leaves the system's
+cursor for that one. Nothing here grabs, moves or hides the mouse. The pictures are `ts/gfx/h9/cursor_{arrow,hand,beam}_{32,48}.png`.
+
+Needs xash.dll and menu.dll of one build; an older menu.dll shows the arrow everywhere. The sizing and "no" cursors stay the system's.
+Proof, in index-only repositories: both apply plainly at the end of the chain.
+Tested in a private game at 1280x720: the arrow in the main menu and the inventory window, the hand over the menu's buttons, the system's cursors
+with `h9_cursor` 0 and with the pictures missing, and back. Not tested: the beam in a game and the 48 pixel pictures.

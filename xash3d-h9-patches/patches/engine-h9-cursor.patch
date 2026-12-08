@@ -1,0 +1,172 @@
+diff --git a/engine/client/input/input.c b/engine/client/input/input.c
+index d260638..81be53a 100644
+--- a/engine/client/input/input.c
++++ b/engine/client/input/input.c
+@@ -43,6 +43,7 @@ static struct inputstate_s
+ CVAR_DEFINE_AUTO( m_pitch, "0.022", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "mouse pitch value" );
+ CVAR_DEFINE_AUTO( m_yaw, "0.022", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "mouse yaw value" );
+ CVAR_DEFINE_AUTO( m_ignore, DEFAULT_M_IGNORE, FCVAR_ARCHIVE | FCVAR_FILTERABLE, "ignore mouse events" );
++CVAR_DEFINE_AUTO( h9_cursor, "1", FCVAR_ARCHIVE, "H9: the mouse cursor of HAVOC 9 in menus and windows, from gfx/h9 (0: the system's own)" );
+ static CVAR_DEFINE_AUTO( look_filter, "0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "filter look events making it smoother" );
+ static CVAR_DEFINE_AUTO( m_rawinput, "1", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "enable mouse raw input" );
+ 
+@@ -117,6 +118,7 @@ IN_StartupMouse
+ static void IN_StartupMouse( void )
+ {
+ 	Cvar_RegisterVariable( &m_ignore );
++	Cvar_RegisterVariable( &h9_cursor );
+ 
+ 	Cvar_RegisterVariable( &m_pitch );
+ 	Cvar_RegisterVariable( &m_yaw );
+diff --git a/engine/platform/sdl2/host_sdl2.c b/engine/platform/sdl2/host_sdl2.c
+index cf74a81..27fe1f1 100644
+--- a/engine/platform/sdl2/host_sdl2.c
++++ b/engine/platform/sdl2/host_sdl2.c
+@@ -433,6 +433,8 @@ void Platform_RunEvents( void )
+ 	while( host.status != HOST_CRASHED && !host.shutdown_issued && SDL_PollEvent( &event ) )
+ 		SDLash_EventHandler( &event );
+ 
++	SDLash_CheckCursors();
++
+ #if XASH_PSVITA
+ 	PSVita_InputUpdate();
+ #endif
+diff --git a/engine/platform/sdl2/in_sdl2.c b/engine/platform/sdl2/in_sdl2.c
+index 6d66e09..847a21e 100644
+--- a/engine/platform/sdl2/in_sdl2.c
++++ b/engine/platform/sdl2/in_sdl2.c
+@@ -27,8 +27,12 @@ static struct
+ {
+ 	qboolean initialized;
+ 	SDL_Cursor *cursors[dc_last];
++	VGUI_DefaultCursor type; // the one that shows
++	int h9size;              // H9: pixels of the pictures in use, 0: the system's own
+ } cursors;
+ 
++extern convar_t h9_cursor;
++
+ static struct
+ {
+ 	int x, y;
+@@ -232,9 +236,98 @@ void SDLash_InitCursors( void )
+ 	cursors.cursors[dc_sizeall] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEALL);
+ 	cursors.cursors[dc_no] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NO);
+ 	cursors.cursors[dc_hand] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
++	cursors.type = dc_arrow;
++	cursors.h9size = 0;
+ 	cursors.initialized = true;
+ }
+ 
++/*
++========================
++SDLash_LoadCursor
++
++H9: gfx/h9/cursor_<name>_<size> as a cursor whose point is at x, y of a 32 pixel picture; NULL without the picture
++========================
++*/
++static SDL_Cursor *SDLash_LoadCursor( const char *name, int size, int x, int y )
++{
++	SDL_Cursor *cursor = NULL;
++	rgbdata_t *pic = FS_LoadImage( va( "gfx/h9/cursor_%s_%d", name, size ), NULL, 0 );
++
++	if( !pic )
++		return NULL;
++
++	if( pic->type == PF_RGBA_32 && pic->width == size && pic->height == size )
++	{
++		SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormatFrom( pic->buffer, size, size, 32, size * 4, SDL_PIXELFORMAT_RGBA32 );
++
++		if( surface )
++		{
++			cursor = SDL_CreateColorCursor( surface, x * size / 32, y * size / 32 );
++			SDL_FreeSurface( surface );
++		}
++	}
++	else Con_Printf( S_WARN "gfx/h9/cursor_%s_%d is not a %d x %d picture in true colour\n", name, size, size, size );
++
++	FS_FreeImage( pic );
++	return cursor;
++}
++
++/*
++========================
++SDLash_CheckCursors
++
++H9: every frame. h9_cursor or the height of the window may ask for other cursors than those in use
++========================
++*/
++void SDLash_CheckCursors( void )
++{
++	static const struct
++	{
++		VGUI_DefaultCursor type;
++		SDL_SystemCursor system;
++		const char *name;
++		int x, y;
++	} h9[] =
++	{
++	{ dc_arrow, SDL_SYSTEM_CURSOR_ARROW, "arrow", 2, 2 },
++	{ dc_up, SDL_SYSTEM_CURSOR_ARROW, "arrow", 2, 2 },
++	{ dc_hand, SDL_SYSTEM_CURSOR_HAND, "hand", 11, 2 },
++	{ dc_ibeam, SDL_SYSTEM_CURSOR_IBEAM, "beam", 16, 16 },
++	};
++	SDL_Cursor *old[ARRAYSIZE( h9 )];
++	int width = 0, height = 0, size = 0;
++
++	if( !cursors.initialized || !host.hWnd )
++		return;
++
++	if( h9_cursor.value )
++	{
++		SDL_GetWindowSize( host.hWnd, &width, &height );
++		size = height >= 1440 ? 48 : 32;
++	}
++
++	if( size == cursors.h9size )
++		return;
++	cursors.h9size = size;
++
++	for( int i = 0; i < ARRAYSIZE( h9 ); i++ )
++	{
++		SDL_Cursor *cursor = size ? SDLash_LoadCursor( h9[i].name, size, h9[i].x, h9[i].y ) : NULL;
++
++		old[i] = cursors.cursors[h9[i].type];
++		cursors.cursors[h9[i].type] = cursor ? cursor : SDL_CreateSystemCursor( h9[i].system );
++	}
++
++	// the one that shows is changed before it is freed
++	SDL_SetCursor( cursors.cursors[cursors.type] );
++
++	for( int i = 0; i < ARRAYSIZE( h9 ); i++ )
++	{
++		if( old[i] )
++			SDL_FreeCursor( old[i] );
++	}
++}
++
+ /*
+ ========================
+ SDLash_FreeCursors
+@@ -284,7 +377,10 @@ void Platform_SetCursorType( VGUI_DefaultCursor type )
+ 	if( host.mouse_visible )
+ 	{
+ 		if( cursors.initialized )
++		{
++			cursors.type = type;
+ 			SDL_SetCursor( cursors.cursors[type] );
++		}
+ 
+ 		SDL_ShowCursor( true );
+ 
+diff --git a/engine/platform/sdl2/platform_sdl2.h b/engine/platform/sdl2/platform_sdl2.h
+index 3670a9d..f41980d 100644
+--- a/engine/platform/sdl2/platform_sdl2.h
++++ b/engine/platform/sdl2/platform_sdl2.h
+@@ -29,6 +29,7 @@ void VID_SaveWindowSize( int width, int height );
+ //
+ void SDLash_InitCursors( void );
+ void SDLash_FreeCursors( void );
++void SDLash_CheckCursors( void );
+ 
+ //
+ // joy_sdl.c

@@ -4040,6 +4040,14 @@
                                  as recorded, 0.5 half, 0 silent; a whole number
                                  or a decimal. Saved with the player's config.
                                  The engine's (engine-h9-intro.patch)
+ h9_cursor 0|1                   HAVOC 9's mouse cursor in the menus and
+                                 windows (1): an arrow, a hand over what can
+                                 be clicked in the main menu, a beam over
+                                 text. 0 is the system's own. The pictures are
+                                 ts\gfx\h9\cursor_*.png; one that is missing
+                                 is replaced by the system's. Live; saved with
+                                 the player's config. The engine's
+                                 (engine-h9-cursor.patch)
  h9_upscale 0|1                  the 3D scene drawn to the window by AMD's
                                  FSR 1 (an edge adaptive upsampling, then a
                                  sharpening) in place of the plain blit (0).
