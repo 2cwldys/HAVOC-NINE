@@ -3490,9 +3490,11 @@ public Retry(id)
 }
 
 // The central table's admin letters, and no others, on every player.
-// Where the character he plays is kept: nothing while he is at the character screen
+// Where the character he plays is kept: nothing while he is at the character screen, or at the welcome page and not in the world yet
 kept_where(id)
 {
+	if (g_said[id] == SAID_NONE && !is_user_alive(id))
+		return SAID_NONE
 	if (g_state[id] == ST_LOADED)
 		return g_noAuth ? SAID_REFUSED : SAID_CENTRAL
 	if (g_state[id] != ST_NONE || !ARP_PlayerReady(id))
@@ -3567,7 +3569,7 @@ public CmdStatus()
 			loaded++
 	server_print("commits %d, on its way %d, last saves of players who left still to be sent %d, ships here %d", g_commit, g_busy, ArraySize(g_lost), ships_do("H9Ships_Held"))
 	server_print("arp_h9_central %d: %s; %d players loaded from it; renew every %d s", get_pcvar_num(p_central),
-		!get_pcvar_num(p_central) ? "off, local database" : g_off ? "havoc9.org does not authenticate this server: local for this map" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
+		!get_pcvar_num(p_central) ? "off, local database" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
 	return PLUGIN_HANDLED
 }
 
