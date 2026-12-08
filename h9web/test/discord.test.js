@@ -198,19 +198,19 @@ describe("Discord: linking and the registered role", () => {
     fake.st.members.set(user.id, new Set());
     const first = await startSync(people.Switch);
     // forged: the right shape, not ours; or not even the shape
-    fake.st.codes.set("c1", user);
-    assert.equal(outcomeOf(await comeBack(crypto.randomBytes(32).toString("base64url"), first.binding, "c1")), "restart");
-    assert.equal(outcomeOf(await comeBack("<script>", first.binding, "c1")), "restart");
+    fake.st.codes.set("ghost-code-one", user);
+    assert.equal(outcomeOf(await comeBack(crypto.randomBytes(32).toString("base64url"), first.binding, "ghost-code-one")), "restart");
+    assert.equal(outcomeOf(await comeBack("<script>", first.binding, "ghost-code-one")), "restart");
     // expired, with the right cookie
     t.app.db.prepare("UPDATE discord_states SET expires_at = ?").run(Math.floor(Date.now() / 1000) - 1);
-    assert.equal(outcomeOf(await comeBack(first.state, first.binding, "c1")), "restart");
+    assert.equal(outcomeOf(await comeBack(first.state, first.binding, "ghost-code-one")), "restart");
     assert.equal(linkRow(people.Switch), undefined);
     // used once: the second return with the same state and cookie finds nothing
     const second = await startSync(people.Switch);
-    fake.st.codes.set("c2", user);
-    assert.equal(outcomeOf(await comeBack(second.state, second.binding, "c2")), "linked");
-    fake.st.codes.set("c3", { id: userId(), username: "other" });
-    assert.equal(outcomeOf(await comeBack(second.state, second.binding, "c3")), "restart");
+    fake.st.codes.set("ghost-code-two", user);
+    assert.equal(outcomeOf(await comeBack(second.state, second.binding, "ghost-code-two")), "linked");
+    fake.st.codes.set("ghost-code-three", { id: userId(), username: "other" });
+    assert.equal(outcomeOf(await comeBack(second.state, second.binding, "ghost-code-three")), "restart");
     assert.equal(linkRow(people.Switch).discord_user_id, user.id, "the link did not change");
     // a cancelled authorization uses the state up too
     const third = await startSync(people.Morpheus);
