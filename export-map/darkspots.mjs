@@ -3,11 +3,13 @@
 //
 //   node darkspots.mjs <map>            write export-map\<map>\out\<map>_mutants.txt
 //   node darkspots.mjs <map> deploy     and copy it into H9XASH\ts\addons\msscript\mutants\<map>.txt, where the plugin reads it
+//   node darkspots.mjs <map> --ts=<folder> --out=<file>    read a ts folder that is not installed, write to a file
 //
 // WHAT IT READS
 //   H9XASH\ts\maps\<map>.bsp                  the floors, the light on them, the room round a spot, what is seen from it
 //   configs\tsrp_roamspots_<map>.cfg          the roaming citizens' places, counted as places a player walks to (optional)
 //   configs\arp\maps\<map>\npcs.ini           the shopkeepers, whom no spot is near (optional)
+//   configs\arp\maps\<map>\ports.ini          the spaceport's people, the same (optional)
 //   configs\arp\maps\<map>\jailmod.ini        the jail's cells, which no spot is near (optional)
 //   configs\arp\maps\<map>\<map>.sql          the properties' doors (optional)
 //
@@ -16,7 +18,7 @@
 // covers, and pits (floor with no way back and with nothing on it).
 //
 // WHICH SPOTS. A spot is public ground with light data under it and room for a standing player, no NPC within NPC_REACH on
-// the same storey, no jail cell or player start within ROOM_REACH. First every dark one (the floor within LIGHT_REACH is darker
+// the same storey, no jail cell or player start within ROOM_REACH, and not in a ship's bay (info_h9_dock). First every dark one (the floor within LIGHT_REACH is darker
 // than smak's DARK_FLOOR with the map's lights as they start), the most secluded first, each APART from those taken. Then, place by
 // place, the darkest floor there is until each place a player walks to has ENOUGH spots that will do for it: NEAR to FAR away,
 // on its own storey, joined to it by a walk, and out of its sight. A spot marked "big" has room for the widest mutants.
@@ -37,7 +39,8 @@ if (!NAME || NAME === "deploy") {
   console.error("usage: node darkspots.mjs <map> [deploy]");
   process.exit(2);
 }
-const TS = join(HERE, "..", "H9XASH", "ts");
+const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const TS = option("ts") ?? join(HERE, "..", "H9XASH", "ts");
 const CONFIGS = join(TS, "addons", "amxmodx", "configs");
 
 const CELL = 16;
@@ -224,6 +227,12 @@ const rooms = [...originsIn(join(mapDir, "jailmod.ini")), ...ents.filter((e) => 
 const beside = (list, reach) => ([x, y, z]) => list.some((n) => Math.hypot(n[0] - x, n[1] - y) < reach && Math.abs(n[2] - z) < STOREY);
 const nearNpc = beside(npcs, NPC_REACH);
 const inRoom = beside(rooms, ROOM_REACH);
+const bays = ents.filter((e) => e.classname === "info_h9_dock" && e.origin && e.size).map((e) => {
+  const at = point(e.origin);
+  const half = point(e.size).map((v) => v / 2);
+  return { mins: at.map((v, i) => v - half[i]), maxs: at.map((v, i) => v + half[i]) };
+});
+const inBay = (at) => bays.some((box) => inBox(at, box, 64));
 const free = (at, hull) => contentsAt(bsp, at, { hull }) === CONTENTS.EMPTY;
 const big = ([x, y, z]) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => free([x + i * BIG_ROOM, y + j * BIG_ROOM, z], 2));
 const walls = brushes((e) => /^(func_wall|func_door|func_door_rotating|func_breakable)$/.test(e.classname) && !(Number(e.rendermode ?? 0) && Number(e.renderamt ?? 255) < 255)).map((e) => bsp.models[Number(e.model.slice(1))]);
@@ -240,7 +249,7 @@ const seen = (place, spot) => {
   return [8, 40, 72].some((h) => clearLine(eyes, [spot[0], spot[1], spot[2] - FEET + h]));
 };
 
-const left = { unlit: 0, npc: 0, room: 0 };
+const left = { unlit: 0, npc: 0, room: 0, bay: 0 };
 const tried = [];
 for (const c of spread([...ground].sort((a, b) => a.clear - b.clear), TRY_APART, (one) => one.at)) {
   const at = origin(c);
@@ -248,6 +257,7 @@ for (const c of spread([...ground].sort((a, b) => a.clear - b.clear), TRY_APART,
   if (light === null) left.unlit++;
   else if (nearNpc(at)) left.npc++;
   else if (inRoom(at)) left.room++;
+  else if (inBay(at)) left.bay++;
   else if (free([at[0], at[1], at[2] + 1], 1)) tried.push({ at, light, part: c.part, cell: c });
 }
 const placeLeaves = places.map((p) => leafAt(bsp, p.at));
@@ -382,7 +392,7 @@ const lines = [
   ...nodes.slice(taken.length).map((c) => `way ${origin(c).map(Math.round).join(" ")}`),
   ...links.flatMap((to, a) => to.filter((b) => b > a).map((b) => `link ${a + 1} ${b + 1}`)),
 ];
-const out = join(HERE, NAME, "out", `${NAME}_mutants.txt`);
+const out = option("out") ?? join(HERE, NAME, "out", `${NAME}_mutants.txt`);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, lines.join("\r\n") + "\r\n");
 
@@ -397,7 +407,7 @@ console.log(`${NAME}: ${taken.length} spots, ${darkTaken} of them dark (${taken.
 console.log(`places a player walks to, ${NEAR} to ${FAR} from a spot on the same storey, joined to it and out of its sight: ${count(places)}`);
 if (roam.length) console.log(`the citizens' places (${roamOff} more are not on public ground): ${count(roamPlaces)}`);
 console.log(`left out of the ground: ${dropped.water} cells of water, ${dropped.hurt} that hurt, ${dropped.door} in a door, ${dropped.pit} in pits, ${parts.filter((p) => !p.pit && !p.used).length} parts under ${LEAST_GROUND} cells`);
-console.log(`no spot: ${left.unlit} with no light data under them, ${left.npc} within ${NPC_REACH} of one of ${npcs.length} NPCs, ${left.room} within ${ROOM_REACH} of a player start or a cell`);
+console.log(`no spot: ${left.unlit} with no light data under them, ${left.npc} within ${NPC_REACH} of one of ${npcs.length} NPCs, ${left.room} within ${ROOM_REACH} of a player start or a cell, ${left.bay} in one of ${bays.length} ship's bays`);
 for (const p of parts.filter((one) => one.used || one.pit).sort((a, b) => b.cells.length - a.cells.length))
   console.log(`  ${p.pit ? "pit " : ""}${p.cells.length} cells, ${p.mins.map(Math.round).join(" ")} to ${p.maxs.map(Math.round).join(" ")}: ${taken.filter((s) => s.part === p.number).length} spots, places ${count(places.filter((one) => one.part === p.number))}`);
 
