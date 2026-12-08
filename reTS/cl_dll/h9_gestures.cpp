@@ -77,6 +77,14 @@ void H9Gestures_Note(int entindex, int kind, float duration)
 	st.duration = duration;
 }
 
+bool H9Gestures_On(int entindex)
+{
+	if (entindex <= 0 || entindex >= H9G_MAXPLAYERS || s_state[entindex].kind == H9GESTURE_NONE || s_cvGestures == nullptr || s_cvGestures->value == 0.0f)
+		return false;
+	const float t = gEngfuncs.GetClientTime() - s_state[entindex].start;
+	return t >= 0.0f && t < s_state[entindex].duration;
+}
+
 static float Dist(const float* a, const float* b)
 {
 	const float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];

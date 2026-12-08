@@ -1,0 +1,23 @@
+// H9: the contextual animations (a hand that does something because of what the player is doing), as both libraries know
+// them. cl_dll/h9_ctxanim_table.h says what each looks and sounds like; docs/CONTEXT_ANIMATIONS.txt how to add one.
+#pragma once
+
+enum
+{
+	H9CA_NONE = 0,
+	H9CA_WRIST, // the left wrist up like a watch, a glow on it: an Apollo RP window or menu is open
+	H9CA_COUNT  // 15 at most: the number travels in a player's playerclass, 4 bits of delta.lst
+};
+
+// What the game library lets a game ask for itself with the command "h9anim <number>"; any other only the server starts.
+inline bool H9CA_ClientMayAsk(int kind)
+{
+	return kind == H9CA_WRIST;
+}
+
+// The physinfo key h9an, what the server tells each player's own game. Without the key the server has no animations.
+#define H9CA_KEY "h9an"
+#define H9CA_ON 1      // the server shows them
+#define H9CA_BLOCKED 2 // not now: a Mech, dead, watching, driving, held, in a stunt, just hit
+#define H9CA_MENU 4    // the menu on his screen is Apollo RP's
+#define H9CA_SHIFT 4   // from this bit up: the animation the server started for him, H9CA_NONE for none
