@@ -252,7 +252,7 @@ public plugin_init()
 	p_MktMax = register_cvar("arp_h9_market_max","140")
 	p_MktEvery = register_cvar("arp_h9_market_every","600")
 	p_MktTrade = register_cvar("arp_h9_market_trade","1")
-	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription")
+	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ")
 	p_Move = register_cvar("arp_h9_npcmove","0")
 	register_srvcmd("arp_h9_npcmove_show","CmdMoveShow")
 	register_srvcmd("arp_h9_npcmove_now","CmdMoveNow")
@@ -574,6 +574,10 @@ public EdekaMenuHandle(id,Menu,Item)
 	}
 
 	if(!g_RobProfile[g_CurNpc[id]][0] || g_Front[id]) Item++
+
+	// the Writ of Cassus Belli is not for everybody
+	if(RecruitWrit("H9Writ_Refused",id,g_Selling[g_CurNpc[id]][Item][ITEMID]) == 1)
+		return
 
 	new Cost = mkt_price(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],g_Selling[g_CurNpc[id]][Item][COST])
 	if(Cost > g_Shown[id][Item])
@@ -1541,6 +1545,24 @@ RecruitUniform(id,Team)
 	callfunc_end()
 }
 
+// the Writ of Cassus Belli (ARP_Siege): the answer of one of its functions, -1 when that plugin does not run
+RecruitWrit(const Func[],id = 0,Value = 0)
+{
+	new Plugin = is_plugin_loaded("ARP_Siege.amxx",true),Temp[2],Status[16]
+	if(Plugin < 0)
+		return -1
+	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin(Func,"ARP_Siege.amxx") != 1)
+		return -1
+	if(id)
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(Value)
+	}
+
+	return callfunc_end()
+}
+
 public RecruiterHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
@@ -1577,6 +1599,13 @@ Recruiter(id,Ent)
 	menu_additem(Menu,"Leave the faction","2")
 	menu_additem(Menu,"Get your uniform (free)","3")
 
+	new Cost = RecruitWrit("H9Writ_Price")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Writ of Cassus Belli - $%d",Cost)
+		menu_additem(Menu,Line,"4")
+	}
+
 	arpvgui_menu_display(id,Menu,"arpnpc.recruit","ARP Recruiting","RecruiterMenuHandle")
 }
 
@@ -1607,6 +1636,12 @@ public RecruiterMenuHandle(id,Menu,Item)
 			RecruitUniform(id,Team)
 		else
 			client_print(id,print_chat,"[ARP] Uniforms are for members. Join first.")
+		return
+	}
+
+	if(Item == 3)
+	{
+		RecruitWrit("H9Writ_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])))
 		return
 	}
 

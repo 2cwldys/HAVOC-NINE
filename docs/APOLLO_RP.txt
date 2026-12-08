@@ -512,6 +512,10 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     town is in siege, who holds it and who claimed   (0), arp_h9_town_hand (1); the map's   and their log stay as they are. Not listed in
     it (52)                                          siege.ini (a file)                     plugins.ini: no sieges, and ARP_SiegeClaim,
                                                                                             ARP_SiegeDoors and ARP_SiegeAlarm idle
+    ARP_Siege's Writ of Cassus Belli: an item with   arp_h9_siege_writ (1; plugin 0),       0: no such item, no row at the recruiters and the
+    which a member of a faction starts the siege of  arp_h9_siege_writ_cost (100000),       dealers; only the admins start sieges. Saved
+    the town he stands in; sold by the recruiters    arp_h9_siege_writ_minutes (30),        writs are kept (docs\ARP_SIEGE.txt, 15)
+    and the Black Market                             arp_h9_siege_writ_wait (120); npcs.ini
     ARP_SiegeClaim: the claim console of each town   arp_h9_claim (1),                      0: no console, prop, ring, hold or bar (all gone
     (siege.ini's claim lines): hold E on it under    arp_h9_claim_secs (30); siege.ini      within a second); nothing is written anywhere.
     an orange bar to claim a town in siege (52)                                             Not listed in plugins.ini: the same (a town then

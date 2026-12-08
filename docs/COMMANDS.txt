@@ -2791,7 +2791,7 @@
        Seconds between two steps of the drift. A price takes about half an hour to get most of the way to where it is going, and about every hour it goes somewhere else.
    arp_h9_market_trade  (cvar, default 1; configs\arp\arp.cfg)
        Percent points one item bought or sold moves its level. 0: trade moves nothing.
-   arp_h9_market_fixed  (cvar, default Uniform,Deed,Fuel,Transponder,License,Card,Subscription; configs\arp\arp.cfg)
+   arp_h9_market_fixed  (cvar, default Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ; configs\arp\arp.cfg)
        An item whose name holds one of these words keeps npcs.ini's price. A gun shop's licences always do.
    arp_h9_market_show [salesman]  (the server's console)
        The price levels of the salesmen whose name holds the word, or of all.
@@ -3023,8 +3023,8 @@
        is searching and the player searching him, or 0); and whether his cells agree with his items ("CHECK id=N OK", or what is wrong). The tests use them.
  ITS SIEGES. ARP_Siege (docs\APOLLO_RP.txt, section 10) keeps the sieges of a roleplay map's towns: which town is in siege, which faction holds it (1 the Middle Sea Republic, 2 the Insurrection,
  3 the Proletarians) and who claimed it. The towns are the [town <key>] sections of the map's configs\arp\maps\<map>\siege.ini (else configs\arp\siege.ini; h9_tsrp_hive: al Alexandria, pc Paradise
- City, xe Xenon City). A map with no siege.ini has no sieges, and there are none while team play is off (arp_teamplay 0). A siege is opened by an administrator only (arp_h9_siege,
- arp_h9_siege_start) and ends when the town is claimed (the claim console of ARP_SiegeClaim), by arp_h9_siege_end, by its timer, when arp_h9_siege no longer names it, by a hand-over
+ City, xe Xenon City). A map with no siege.ini has no sieges, and there are none while team play is off (arp_teamplay 0). A siege is opened by an administrator (arp_h9_siege,
+ arp_h9_siege_start) or by a player with a Writ of Cassus Belli (arp_h9_siege_writ), and ends when the town is claimed (the claim console of ARP_SiegeClaim), by arp_h9_siege_end, by its timer, when arp_h9_siege no longer names it, by a hand-over
  (arp_h9_siege_hand) or at the map change; a claim, an end, a timer and a hand-over take the town out of arp_h9_siege. The holder and the claimant are kept in the database: the faction column of
  arp_h9_treasury (one row for each map and town; its balance is ARP_PropertyTax's and is never touched here) and the append-only log arp_h9_holderlog (one row for each change: how 'claim', 'admin'
  or 'event', the claimant's character key and name). Both are made with CREATE TABLE IF NOT EXISTS, and only while arp_h9_siege, arp_h9_claim, arp_h9_town_hand, arp_h9_holder_doors,
@@ -3040,6 +3040,15 @@
    arp_h9_town_hand  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: arp_h9_siege_hand and the native ARP_H9_TownHand (an event of another plugin) may give a town to a faction. 0: both answer "hand-over is off" and no holder changes. Not stopped by
        arp_h9_siege "0": a hand-over is an administrator's own act.
+   arp_h9_siege_writ  (cvar, plugin default 0; configs\arp\arp.cfg ships 1; the item exists when it is 1 as the map starts)
+       1: the Writ of Cassus Belli. The recruiters of the Republic and the Insurrection sell it to their own members, the Black Market to the members of a player-made faction. Who uses it in a town
+       that neither his faction nor an ally holds puts the town in siege, and the writ is used up. 0: none is sold or works, and only administrators start sieges. docs\ARP_SIEGE.txt, 15.
+   arp_h9_siege_writ_cost  (cvar, default 100000; configs\arp\arp.cfg)
+       What a writ costs at a recruiter, from the wallet, then from the bank. The Black Market's price is its line in the map's npcs.ini.
+   arp_h9_siege_writ_minutes  (cvar, default 30, 1 to 1440; configs\arp\arp.cfg)
+       The minutes the siege of a writ lasts when nobody claims the town.
+   arp_h9_siege_writ_wait  (cvar, default 120; configs\arp\arp.cfg)
+       The minutes from the use of a writ on a town until the next one can be used on the same town, also over a restart of the server. 0: no wait.
    arp_h9_siege_start <town|all> [minutes]  (console command: the server's, or an ARP admin's with arp_h9_siege_cmd 1)
        Puts the town (or every town) into arp_h9_siege and in siege at once. With minutes (1 to 1440) the siege ends by itself after that many minutes; without, it lasts until a claim, an end or
        the map change. A town already in siege only gets the new timer. A key that is no town prints the usage line with the map's keys.

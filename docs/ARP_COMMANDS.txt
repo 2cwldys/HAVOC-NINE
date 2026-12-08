@@ -171,12 +171,16 @@
                 range), arp_message_log 0, arp_ooc_hudtitle.
    Jail         arp_jail_mode 1 (0 off, 1 leave the cell and be free, 2 a cop must free you), arp_jail_reconnect 1, arp_jail_death 1, arp_jail_distance.
    Shops        arp_ammofill_cost 50 (ammunition refill at a gun shop), arp_profit_fraction 0.25 (a property's share of what it sells).
-   Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer a Proletarian the entry post of the Middle Sea Republic or the Insurrection and let a member leave), arp_h9_recruit_wait 300 (seconds before a player may join or leave again).
+   Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer a Proletarian the entry post of the Middle Sea Republic or the Insurrection and let a member leave; with arp_h9_siege_writ 1 they sell the Writ of Cassus Belli), arp_h9_recruit_wait 300 (seconds before a player may join or leave again).
    Pay          arp_h9_pay_percent 100 (every salary is paid at this percent, whole numbers rounded half up; 100 is stock); arp_h9_payday 60 (real minutes from one payday to the next; a salary is what a minute earns; 0 is stock: every 60 seconds); (the map's pay.ini,
                 configs\arp\maps\<map>\pay.ini, gives the jobs it lists another salary than their rows, with a line  "Citizen" 12 ; docs\APOLLO_RP.txt 8).
    Sieges       arp_h9_siege "0" (the towns in siege by key: "pc", "al xe" or "all"; read every second; a claim, an end, a timer or a hand-over takes the town out of it; the map's siege.ini
                 names the towns), arp_h9_siege_cmd 0 (1: an ARP admin in the game may start, end and hand over sieges; the server's console always may), arp_h9_town_hand 1 (arp_h9_siege_hand
                 and other plugins' events may give a town to a faction).
+   Siege writ   arp_h9_siege_writ 1 (plugin 0; the Writ of Cassus Belli, an item with which a member of a faction starts the siege of the town he stands in: the recruiters sell it to their own
+                members, the Black Market to those of a player-made faction; 0: only administrators start sieges), arp_h9_siege_writ_cost 100000 (at the recruiters; the Black Market's
+                price is in npcs.ini), arp_h9_siege_writ_minutes 30 (how long that siege lasts, 1 to 1440), arp_h9_siege_writ_wait 120 (minutes between two writs on the same town; 0:
+                none). docs\ARP_SIEGE.txt 15.
    Siege claim  arp_h9_claim 1 (the claim console of each town of siege.ini: hold E on it to claim a town in siege for your faction), arp_h9_claim_secs 30 (the seconds of the hold, 5 to
                 600).
    Siege doors  arp_h9_siege_doors 1 (a siege opens its town's cop doors to everyone), arp_h9_siege_doors_scope 0 (1: every town's while any siege runs), arp_h9_siege_doors_close 1 (the
@@ -268,7 +272,7 @@
    Prices       arp_h9_market 1 (Moving prices. 1: every item has its own price level at every salesman, a percent of what npcs.ini says, the same for what he asks and what he
                 pays); arp_h9_market_min 70, arp_h9_market_max 140 (The lowest and the highest level, in percent of the normal price); arp_h9_market_every 600 (Seconds between
                 two steps of the drift. A price takes about half an hour to get most of the way to where it is going, and about every hour it goes somewhere else);
-                arp_h9_market_trade 1 (Percent points one item bought or sold moves its level); arp_h9_market_fixed "Uniform,Deed,Fuel,Transponder,License,Card,Subscription"
+                arp_h9_market_trade 1 (Percent points one item bought or sold moves its level); arp_h9_market_fixed "Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ"
                 (An item whose name holds one of these words keeps npcs.ini's price). arp_h9_market_show [salesman], the server's console: The price levels of the salesmen
                 whose name holds the word, or of all. arp_h9_market_step [steps], the server's console: Lets the prices drift now, as if that many steps had passed.
                 docs\ARP_H9_ADDITIONS.txt.

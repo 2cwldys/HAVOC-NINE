@@ -925,6 +925,25 @@ def dead_battery(p):
     p.poly([(17, 24), (24, 22.4), (26.4, 28), (19, 29.6)], DGRN)
 
 
+def writ(p):
+    """A declaration of war: a parchment rolled at both ends, a sword over lines of writing, a red wax seal with its ribbons."""
+    edge = shade(TAN, 0.82)
+    p.poly([(7, 5), (25, 5), (24.2, 12), (25, 19), (24.4, 27), (7.6, 27), (7, 20), (7.8, 12)], CREAM)
+    p.rect(4, 2.6, 28, 7, TAN, r=2.1)
+    p.line(6, 5.6, 26, 5.6, 0.7, edge)
+    p.rect(4, 25, 28, 29.4, TAN, r=2.1)
+    p.line(6, 28, 26, 28, 0.7, edge)
+    p.poly([(9.2, 10.2), (10.6, 9.2), (20.4, 9.2), (22.8, 10.2), (20.4, 11.2), (10.6, 11.2)], SILV, w=0.5)
+    p.rect(11.4, 7.8, 12.8, 12.6, GOLD, w=0.4)
+    for y, x1 in ((15, 22.6), (17.8, 22.6), (20.6, 15), (23.2, 14)):
+        p.line(9.8, y, x1, y, 0.9, shade(CREAM, 0.5))
+    p.poly([(17.4, 23), (15.6, 30.6), (18.4, 29.4), (20, 31.4), (21.4, 24)], DRED, w=0.5)
+    p.poly([(20.4, 24), (21.6, 31.4), (23.4, 29.4), (26, 30.4), (24, 23)], DRED, w=0.5)
+    p.ell(16, 17.4, 25.6, 27, RED)
+    p.ell(18, 19.4, 23.6, 25, shade(RED, 0.78), w=0.4)
+    star(p, 20.8, 22.3, 2.2, shade(RED, 1.35), ol=None)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -951,6 +970,8 @@ LATER = {
     "Dirty Rag": dirty_rag,
     "Rotten Food": rotten_food,
     "Dead Battery": dead_battery,
+    # Sieges (ARP_Siege)
+    "Writ of Cassus Belli": writ,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.

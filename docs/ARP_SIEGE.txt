@@ -8,21 +8,22 @@ docs\ARP_SIEGE_CHECKS.txt. docs\ARP_H9_ADDITIONS.txt lists everything else H9 ad
 1. THE IDEA
 -----------
 The hive has three towns: Alexandria (key al), Paradise City (pc) and Xenon City (xe). Each is held by one side: the Ministry
-(msr), the Insurrection (ins) or the Proletarians (pro). A new server has the Ministry holding all three. An admin opens a siege
-on a town. While it lasts, a player whose side does not hold the town can take it for his own side by holding E on a console in
+(msr), the Insurrection (ins) or the Proletarians (pro). A new server has the Ministry holding all three. An admin, or a player
+with a Writ of Cassus Belli (section 15), opens a siege on a town. While it lasts, a player whose side does not hold the town can take it for his own side by holding E on a console in
 the Ministry's detention area. The side that holds a town has its Ministry and Civil Protection doors, its name on their plaques
 and a "Held by:" line on the HUD.
-A player cannot start a siege. Only the server console, rcon or an ARP admin (when arp_h9_siege_cmd is 1) can. That is on purpose:
-the admins decide when a town can change hands. There are no sieges while team play is off (arp_teamplay 0), and none on a map
+Who can start a siege: the server console, rcon, an ARP admin (when arp_h9_siege_cmd is 1), and a member of a faction who uses a
+writ (when arp_h9_siege_writ is 1). With arp_h9_siege_writ 0 only the admins decide when a town can change hands. There are no sieges while team play is off (arp_teamplay 0), and none on a map
 without a siege.ini. ARP_Siege waits until team play runs (a player in the game) and reads the holders from the database once one
 of its switches needs them.
 
 2. A SIEGE, FROM THE COMMAND TO THE END
 ---------------------------------------
  1. The admin types  arp_h9_siege "pc"  ("al", "pc", "xe", "al xe" or "all"), or  arp_h9_siege_start pc 30  for a siege that
-    ends by itself after 30 minutes.
+    ends by itself after 30 minutes. Or a player uses a writ in the town (section 15): that siege has a time limit too.
  2. Within a second the town is in siege. Everyone reads "The siege of Paradise City has begun. The doors of the Ministry of
-    Defense stand open to everyone until the town is claimed." (a popup over the crosshair for an H9 player whose popups are on,
+    Defense stand open to everyone until the town is claimed." After a writ it begins with who declared it: "The Insurrection has
+    declared the siege of Paradise City. The doors of ..." (a popup over the crosshair for an H9 player whose popups are on,
     else a chat line that starts [ARP]). The siege mode's siren (sound\bloblarm.wav) loops for everybody for as long as any town
     is in siege, and one banner box stays under the top of the screen for as long as a town is in siege: "SIEGE ENABLED" in blue,
     and under it each town in siege on a row of its own in white ("PARADISE CITY"), with the time its siege has left when it was
@@ -97,7 +98,7 @@ written is told "<name> has taken it.". A bot cannot claim or defend a console: 
 ----------------
  * The town's holder is saved in the database (the faction column of the town's row of arp_h9_treasury, and a row of the log
    arp_h9_holderlog for every change: when, from whom, to whom, how, and the claimant's character and name). It stays after a
-   restart and a map change.
+   restart and a map change. The use of a writ has a row there too (section 15).
  * The plaques of the town's cop doors and the HUD name the holder (siege.ini's [faction] and [names]):
      HOLDER          HEADING (Paradise facility)   AFFILIATION              RESTRICTED                 HELD BY (HUD)
      Ministry (msr)  the .sql's own words           the .sql's own words     the .sql's own words       Ministry of Defense
@@ -168,6 +169,10 @@ The server console and rcon may always use them; an ARP admin in the game needs 
 Each feature has its own cvar. The plugin's own default is the stock off; the second value is what configs\arp\arp.cfg ships.
   arp_h9_siege "<towns>"          "0" / "0"   the towns in siege: "pc", "al xe", "all"; "0" none. Read every second.
   arp_h9_siege_cmd                0 / 0       1: an in-game ARP admin may start, end and hand over sieges
+  arp_h9_siege_writ               0 / 1       players start sieges with the Writ of Cassus Belli (section 15)
+  arp_h9_siege_writ_cost          100000 / 100000   its price at a recruiter (the Black Market's: npcs.ini)
+  arp_h9_siege_writ_minutes       30 / 30     the minutes the siege of a writ lasts, 1 to 1440
+  arp_h9_siege_writ_wait          120 / 120   the minutes between two writs on the same town; 0: none
   arp_h9_town_hand                0 / 1       arp_h9_siege_hand (and another plugin's event) may give a town to a side
   arp_h9_claim                    0 / 1       the three consoles
   arp_h9_claim_secs               30 / 30     the seconds of the hold, 5 to 600
@@ -202,7 +207,7 @@ others out the rest still runs, and without ARP_SiegeClaim a town changes hands 
 
 10. WHAT A SIEGE DOES NOT DO
 ----------------------------
- * It never starts by itself, and no player can start one: only the server console, rcon or an allowed ARP admin.
+ * It never starts by itself: only the server console, rcon, an allowed ARP admin or a player's writ (section 15) start one.
  * It never opens a cell, the Paradise lift screen or the Throne Room, and never touches the jail's wall panels.
  * It does not end when the claimant or a defender dies or leaves; only a claim, an admin, its timer, a hand-over or the map change
    end it. A map change or a restart ends every siege and keeps every holder.
@@ -265,3 +270,32 @@ factions' forced models as the players do. They need the rcbot_mm.dll of rcbot-p
  * A bot cannot press E: the factions' bots never claim a console and never stop a claim, they only fight around it.
 amx_roambots shows the factions' bots, the towns with their holders, and what RCBot is told. COMMANDS.txt (ROAMING CITIZENS) has the
 cvars.
+
+15. THE WRIT OF CASSUS BELLI
+----------------------------
+With arp_h9_siege_writ 1 a player can start a siege himself, with an item: the Writ of Cassus Belli. It is an ordinary item: it can
+be dropped, given away, stored, and taken in a search, and it stays with the character from map to map.
+ * Who sells it. The Republic's recruiting officer sells it to members of the Republic, the Insurrection's recruiter to members of the
+   Insurrection, for arp_h9_siege_writ_cost, from the wallet and the rest from the bank (the recruiters need arp_h9_recruit 1). The
+   Black Market's dealers sell it to members of a player-made faction (docs\ARP_FACTIONS.txt), which has no recruiter: for the price of
+   their line in npcs.ini, from the wallet only, as all they sell. The row is there for everybody; who may not buy is told why. A
+   Proletarian can buy it nowhere.
+ * How it is used. A member of a faction stands in the town and picks USE on the writ in his inventory. The town he is in goes into
+   siege for arp_h9_siege_writ_minutes, as with arp_h9_siege_start, and the writ is used up. Everyone reads "The Insurrection has
+   declared the siege of Paradise City. ..." From then on it is a siege like any other (section 2): whoever claims the town has it,
+   whether his faction declared the siege or not.
+ * When it is refused. He reads one sentence that says why, and keeps the writ: he stands in no town, or the map has none; his own
+   faction or an allied one (friends in the factions' relations) holds the town; the town is in siege already; he has no faction (a
+   Proletarian); he is dead, cuffed or in jail; team play is off; a writ was used on the town less than arp_h9_siege_writ_wait minutes
+   ago; the database cannot be written at that moment.
+ * The town he is in is the zone he entered last (zones.ini), the one his HUD names.
+ * The wait counts from the use of the last writ on that town, whatever became of its siege, and goes on over a restart. It holds for
+   writs only: an admin's commands never wait.
+ * The log. arp_h9_holderlog gets a row for each writ used, how = writ: when, the town, who held it, the faction that declared the
+   siege, and the character and name of who used it. The town's holder and its claimant are not changed by that row.
+ * 0 as the map starts: there is no such item, no row at the recruiters and none at the dealers, and the admins' commands work as
+   before. The writs the characters have are kept in the database and are back when it is 1 again. 0 in the middle of a map: none is
+   sold and none works until it is 1 again.
+The Black Market sells the writ and no other shop does, so the law's patrols and ship inspections count it as contraband
+(arp_h9_law_dealers). A patrol that searches somebody fines him for it and, with arp_h9_law_take 1, takes it. The patrols do not
+search the members of the Republic and of the Insurrection, unless one is disguised as somebody else.

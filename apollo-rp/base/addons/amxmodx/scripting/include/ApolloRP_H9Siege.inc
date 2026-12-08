@@ -19,7 +19,7 @@
 native ARP_H9_SiegeOn(const town[]);
 // how many towns are in siege now
 native ARP_H9_SiegeAny();
-// the seconds left of the town's timed siege (arp_h9_siege_start with minutes), rounded up; 0 when it is not in siege or its siege has no time limit
+// the seconds left of the town's timed siege (arp_h9_siege_start with minutes, a writ), rounded up; 0 when it is not in siege or its siege has no time limit
 native ARP_H9_SiegeLeft(const town[]);
 // writes the names of the towns in siege joined with " / " ("Alexandria / Xenon City") and returns how many towns that is
 native ARP_H9_SiegeNames(out[], len);
@@ -42,7 +42,7 @@ native ARP_H9_SiegeClaim(id, const town[]);
 // an event or an admin gives the town to a side (1, 2, 3, or a player-made faction's): by names who did it (logged); 1 done, 0 refused (arp_h9_town_hand 0, unknown town, same faction, database). Ends that town's siege.
 native ARP_H9_TownHand(const town[], faction, const by[]);
 
-// a town entered (on 1; why "cvar" or "cmd") or left (on 0; why "claim", "admin", "gate", "timeout" or "hand") siege. ET_IGNORE, executed in plugins.ini order. Never executed for "map".
+// a town entered (on 1; why "cvar", "cmd" or "writ") or left (on 0; why "claim", "admin", "gate", "timeout" or "hand") siege. ET_IGNORE, executed in plugins.ini order. Never executed for "map".
 forward ARP_H9_SiegeChanged(const town[], on, const why[]);
 // the holder of a town changed: after memory changed, before siege_end of a claim; claimant is a player index or 0
 forward ARP_H9_TownChanged(const town[], oldfaction, newfaction, claimant);
