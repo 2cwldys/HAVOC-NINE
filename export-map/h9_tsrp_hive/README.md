@@ -3,7 +3,7 @@
 Three decompiled city maps merged into one `.map` and joined by travel zones. Built with SMAK 0.25's
 map model; the kit itself is only read.
 
-- `out/h9_tsrp_hive.map` — the merged map, 14.18 MB, 18,244 world brushes, 1,716 entities.
+- `out/h9_tsrp_hive.map` — the merged map, 16.09 MB, 19,736 world brushes, 1,880 entities.
 - `out/h9_tsrp_hive.bsp` — the compiled map (BSP2, Xash limits).
 - `out/tsm_spawns_h9_tsrp_hive.cfg` — 64 spawns for `ts_matchmode`: 32 per team, each team in its home city
   (team 1 Paradise City, team 2 Xenon City).
@@ -102,7 +102,7 @@ city walks into a portal and goes on from where it lands.
 - Paradise's way down to its portal to Xenon is a jump over the railing at the end of a tunnel, 233 down;
   the walk takes it and SMAK's paths do not, so the script joins it along the walk's own route (a JUMP
   waypoint, and one where it lands).
-- 1,678 waypoints at a spacing of 160: more than stock RCBot's 1024 (which reads a longer file past the end
+- 1,917 waypoints at a spacing of 160: more than stock RCBot's 1024 (which reads a longer file past the end
   of its array), so the map needs the patched RCBot (`rcbot-patch`, CHANGE 6: 4096 a map).
 
 `node waypoints.mjs deploy` copies the `.rcw` into `<Half-Life>\rcbot\waypoints\ts\` and
@@ -111,7 +111,7 @@ city walks into a portal and goes on from where it lands.
 
 ## Compiling
 
-The map is far past BSP29's limits (122,132 faces; BSP29 allows 65,535 vertices) and SDHLT v1.2.0 has no
+The map is far past BSP29's limits (119,750 vertices and 82,810 faces; BSP29 allows 65,535 vertices) and SDHLT v1.2.0 has no
 BSP2 switch: its hlbsp stops at `Exceeded MAX_MAP_VERTS`. Xash's own limits accommodate it (524,288 verts,
 262,144 faces, 131,072 planes, 524,288 clipnodes), so it is compiled in SDHLT's Xash mode, which writes BSP2:
 
@@ -203,7 +203,7 @@ With 4.9 MB free on C: hlcsg ended in `Error: File write failure`; point `TEMP`/
   nothing here. The merged map carries one `info_texlights`: the cities' own keys, plus the emitters
   `texlights.mjs` finds in each city's original compile of the very source merged here (textures whose
   faces are lit at full brightness all over), at the kit's calibrated value where it has one and otherwise
-  at a starting value for its kind, scaled by what `calibrate.mjs` measured. 82 in all; a texture no face
+  at a starting value for its kind, scaled by what `calibrate.mjs` measured. 90 in all, 8 of them the starport's; a texture no face
   wears is left out. The originals are `alexandria_msr_b4v3.bsp` (Steam `ts_downloads`),
   `paradisecity_revival_final.bsp` and `xenoncity_true_b3v2.bsp` (the Specialists Archive's
   map-resources); a later release of a city is lit differently and is no measure of this one.
