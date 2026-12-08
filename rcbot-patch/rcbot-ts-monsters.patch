@@ -1,0 +1,154 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 8ad5654..cbd3e99 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -2793,6 +2793,7 @@ void CBot::SpawnInit(const bool bInit)
+ 	m_fWallAtRightTime = 0.0f;
+ 
+ 	m_fUpdateVisiblesTime = 0.0f;
++	m_fMonsterHealth = 0.0f;
+ 
+ 	// A roaming citizen's attacker is its attacker for this life only, and its count of where it
+ 	// has got to starts again with the next one (RoamThink, CHANGE 8).
+@@ -4125,6 +4126,8 @@ void CBot::Think()
+ 	//////////////////////
+ 	// MOVE/LOOK CODE
+ 
++	MonsterThink(); // hurt by a monster (CHANGE 16)
++
+ 	// A roaming citizen's own upkeep comes first; while the plugin holds it, nothing else this
+ 	// frame (RoamThink, CHANGE 8).
+ 	if (IsRoamer() && RoamThink())
+@@ -4903,6 +4906,44 @@ void CBot::Think()
+ // Its goals are waypoints inside the towns the plugin gives it (RoamGoalIn), so it walks back to them
+ // when it stands outside; with none, or no waypoint it may use in them, it goes anywhere.
+ 
++// MONSTERS (CHANGE 16)
++//
++// The adventure plugin (msscript) marks each living monster that fights players, and says in the cvar msscript_hostiles how many
++// there are. To every bot such a monster is an enemy: on a roleplay map to a citizen and to a faction's bot alike, on an
++// adventure map and any other to every bot. It is fought with what the bot has in hand, a citizen's fists included.
++static bool MonstersAbout()
++{
++	static float s_fNext = 0.0f;
++	static bool s_bAbout = false;
++
++	if (gpGlobals->time >= s_fNext || s_fNext > gpGlobals->time + 1.0f) // or a new map's clock
++	{
++		s_fNext = gpGlobals->time + 0.5f;
++		s_bAbout = CVAR_GET_FLOAT("msscript_hostiles") > 0.0f;
++	}
++
++	return s_bAbout;
++}
++
++// Hurt since the last frame by a monster, or by what it threw: the bot turns to it, and its eyes do the rest (IsEnemy).
++void CBot::MonsterThink()
++{
++	const float fBefore = m_fMonsterHealth;
++
++	m_fMonsterHealth = pev->health;
++
++	if (pev->health >= fBefore || m_pEnemy != nullptr || !MonstersAbout())
++		return;
++
++	edict_t* pAttacker = pev->dmg_inflictor;
++
++	if (pAttacker != nullptr && !EntityIsHostileMonster(pAttacker))
++		pAttacker = pAttacker->v.owner;
++
++	if (EntityIsHostileMonster(pAttacker) && EntityIsAlive(pAttacker))
++		AddPriorityTask(CBotTask(BOT_TASK_FACE_EDICT, 0, pAttacker, 0, 1.0f));
++}
++
+ bool CBot::IsRoamer() const
+ {
+ 	return RoamNow().bOn;
+@@ -5243,7 +5284,7 @@ bool CBot::RoamIsEnemy(edict_t* pEntity) const
+ // faction roamer, a team it is hostile to (CHANGE 15).
+ bool CBot::RoamWantsFight() const
+ {
+-	if (RoamAttacker() != nullptr)
++	if (RoamAttacker() != nullptr || MonstersAbout())
+ 		return true;
+ 
+ 	const int iFactionHostile = RoamFactionHostile();
+@@ -5273,7 +5314,8 @@ int CBot::RoamFactionTowns() const
+ // citizen fights its attacker with its hands.
+ bool CBot::RoamFightsArmed() const
+ {
+-	return RoamFactionHostile() >= 0 || RoamNow().bHostile;
++	return RoamFactionHostile() >= 0 || RoamNow().bHostile ||
++		(EntityIsHostileMonster(m_pEnemy) && !RoamHoldsMelee()); // a citizen with a gun in hand uses it on a monster (CHANGE 16)
+ }
+ 
+ // Whether a roamer holds a hand weapon: its fists (kung fu, 36 here), a knife or the katana. What
+@@ -11530,6 +11572,10 @@ bool CBot::IsEnemy(edict_t* pEntity)
+ 	if (pEntity == m_pEdict)
+ 		return false; // can't shoot self...!
+ 
++	// a monster that fights players is every bot's enemy, a roamer's too (CHANGE 16)
++	if (EntityIsHostileMonster(pEntity))
++		return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
++
+ 	// a roaming citizen fights only whoever hurt it in this life and, as an insurgent, the players
+ 	// it is set against (RoamIsEnemy, CHANGE 8)
+ 	if (IsRoamer())
+@@ -17411,7 +17457,8 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
+ 
+ 						inputs.emplace_back(static_cast<float>(m_iTS_State) / 2);
+ 						inputs.emplace_back(pev->velocity.Length() / m_fMaxSpeed);
+-						inputs.emplace_back(m_pEnemy->v.velocity.Length() / m_pEnemy->v.maxspeed);
++						// a monster has no maxspeed (CHANGE 16)
++						inputs.emplace_back(m_pEnemy->v.velocity.Length() / (m_pEnemy->v.maxspeed > 0.0f ? m_pEnemy->v.maxspeed : 320.0f));
+ 						inputs.emplace_back(UTIL_YawAngleBetweenOrigin(pev, vEnemyOrigin) / 180);
+ 						inputs.emplace_back(weap_id);
+ 
+diff --git a/dlls/bot.h b/dlls/bot.h
+index b9c6c0e..eb584f4 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -157,6 +157,7 @@ bool BotFunc_FillString(char* string, const char* fill_point, const char* fill_w
+ bool	EntityIsBuildable(const edict_t* pEdict);
+ bool    EntityIsWeldable(edict_t* pEntity);
+ bool	EntityIsAlive(const edict_t* pEdict);
++bool	EntityIsHostileMonster(const edict_t* pEdict);
+ bool	EntityIsMarine(edict_t* pEdict);
+ bool	EntityIsAlien(edict_t* pEdict);
+ bool    EntityIsCommander(const edict_t* pEdict);
+@@ -3191,6 +3192,10 @@ public:
+ 	bool RoamFightsArmed() const;
+ 	int RoamGoalIn(int iTowns);
+ 
++	// Monsters (rcbot-patch CHANGE 16, bot.cpp): a bot a monster hurts turns to it.
++	void MonsterThink();
++	float m_fMonsterHealth;     // its health last frame
++
+ 	// A roamer's own state, set again at each spawn (SpawnInit) and kept by RoamThink.
+ 	bool m_bRoamStarted;        // RoamThink has seen this life
+ 	Vector m_vRoamLastOrigin;   // where it stood last frame
+diff --git a/dlls/util.cpp b/dlls/util.cpp
+index 0241a66..aa1199f 100644
+--- a/dlls/util.cpp
++++ b/dlls/util.cpp
+@@ -1765,8 +1765,20 @@ CBaseEntity* CreateEnt(char* szName, const Vector& vecOrigin, const Vector& vecA
+ }
+ //#endif
+ 
++// A monster of the adventure plugin's (msscript) that fights players: the plugin writes "ms_hostile" into its noise3, a field
++// only the server has, and takes it off a monster that is a friend (rcbot-patch CHANGE 16). A shopkeeper has no such mark.
++bool EntityIsHostileMonster(const edict_t* pEdict)
++{
++	return pEdict != nullptr && (pEdict->v.flags & FL_MONSTER) && pEdict->v.noise3 != 0 &&
++		std::strcmp(STRING(pEdict->v.noise3), "ms_hostile") == 0;
++}
++
+ Vector EntityOrigin(const edict_t* pEdict)
+ {
++	// its origin is at its feet, whatever its view_ofs: the middle of its box (CHANGE 16)
++	if (EntityIsHostileMonster(pEdict))
++		return pEdict->v.absmin + pEdict->v.size / 2;
++
+ 	//if ( pEdict->v.flags & FL_WORLDBRUSH )
+ 
+ 	if (/*gBotGlobals.m_iCurrentMod == MOD_SVENCOOP &&*/ pEdict->v.flags & FL_MONSTER)
