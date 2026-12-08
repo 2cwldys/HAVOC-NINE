@@ -634,10 +634,10 @@ static void TestHooks()
 	const size_t mc = in.find("H9ArpCtx_HandleMouse(mstate)"), mi = in.find("H9ArpInv_HandleMouse(mstate)");
 	CHECK(mc != std::string::npos && mi != std::string::npos && mc < mi);
 	CHECK(in.find("else if (H9ArpInv_IsUp() && !TS_VGUIMenuUp())") != std::string::npos);
-	// the protocol: 10 with the menu, 9 without it, 5 without the inventory window
-	CHECK(vgh.find("#define H9V_PROTOCOL 10") != std::string::npos);
+	// the protocol: 11 with the menu and the faction window, 10 without that window, 9 without the menu, 5 without the inventory window
+	CHECK(vgh.find("#define H9V_PROTOCOL 11") != std::string::npos);
 	CHECK(vgh.find("#define H9V_PROTOCOL_NO_CTXMENU 9") != std::string::npos);
-	CHECK(vg.find("H9ArpCtx_Wanted() ? H9V_PROTOCOL : H9V_PROTOCOL_NO_CTXMENU") != std::string::npos);
+	CHECK(vg.find("H9ArpCtx_Wanted() ? (H9Faction_Wanted() ? H9V_PROTOCOL : H9V_PROTOCOL_NO_FACTION) : H9V_PROTOCOL_NO_CTXMENU") != std::string::npos);
 	CHECK(vg.find("H9V_PROTOCOL_NO_INVENTORY") != std::string::npos);
 	// the element's VidInit does something, and the bridge calls it
 	CHECK(ctx.find("bool VidInit() override") != std::string::npos && ctx.find("void H9ArpCtx_VidInit()") != std::string::npos && ctx.find("s_Hud.VidInit();") != std::string::npos);
