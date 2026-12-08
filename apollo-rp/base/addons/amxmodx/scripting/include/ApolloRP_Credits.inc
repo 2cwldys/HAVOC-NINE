@@ -26,6 +26,7 @@
 #define _ApolloRP_Credits_included
 
 #include <amxmodx>
+#include <ApolloRP_H9Anim>
 #include <h9_vgui>
 
 #define ARP_CREDIT_BYTE 0xA2          // the sign as one byte, in the text of a panel

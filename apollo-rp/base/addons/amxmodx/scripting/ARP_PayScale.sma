@@ -4,9 +4,8 @@
 
 // H9: ARP_PayScale -- every job's salary is paid at a percent, and a map's pay.ini names the salary of the jobs it lists (docs\APOLLO_RP.txt, section 8; ORIGIN.txt item 49).
 //
-// A SALARY is the whole number of credits a job is paid into the BANK (never the wallet) at each payday: ARP_Core's loop ShowHud runs every 2.0 - arp_performance / 100 seconds (a second at the
-// shipped 100) and pays on every 60th pass, so a salary of 10 is 10 a minute at 100. A job's salary is its row in the jobs table of the map; the "$/hr" and "$/h" of the HUD, /menu and the
-// employment offer are upstream's words for it.
+// A SALARY is the whole number of credits a job earns in a minute. ARP_Core pays it into the BANK (never the wallet) at each payday (arp_h9_payday, include\ApolloRP_H9Pay.inc). A job's salary
+// is its row in the jobs table of the map.
 //
 // WHAT A JOB IS PAID is the salary of its line in pay.ini when the file has one for it, else the salary of its row, at arp_h9_pay_percent per cent: value * percent / 100 rounded half up, in whole
 // numbers, with no float and no sum past 32 bits (a value counts up to 100000000; a percent is 0 to 1000). A salary of 0 stays 0, and a row below 0 is left as it is. With arp_h9_pay_percent 100
