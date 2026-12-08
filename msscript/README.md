@@ -13,14 +13,15 @@ The map's name decides while the cvar `msscript_mode` is `auto`, its default. A 
 `survival` or `off` before the map loads.
 
 - **adv_ maps: the adventure.** A loot shooter in the manner of Destiny and Diablo. A player picks or makes a character
-  (Heavy, Recon or Engineer) on the character screen, and plays with that class's guns, a recharging shield, a grenade,
-  a class ability and a super. Monsters run Classic's scripts, tuned for H9's fast fights. Strikes lock arenas, send waves,
+  on the character screen, and plays with guns, a recharging shield and a grenade. With `msscript_classes 1` (default 0)
+  it has a class (Heavy, Recon or Engineer), with a class ability and a super. Monsters run Classic's scripts, tuned for H9's fast fights. Strikes lock arenas, send waves,
   end in a boss with a health bar and a chest of rolled gear (Worn to Singular, with perks). Kills drop health and
   special or heavy ammo. A death costs nothing: the player comes back at the last checkpoint. The map's music follows the
   fight. adv_mars is the first strike: a relay station on Mars, with a spider mech and the Excavator at the end.
-- **rp_ and tsrp_ maps (Apollo RP): classes and abilities.** The character, its class and its abilities, on TS's own
-  rules. Apollo RP's inventory window keeps working as before.
-- **Any other map: off.** The plugin loads and does nothing.
+- **rp_ and tsrp_ maps (Apollo RP): characters and mutants.** The character, on TS's own rules (its class and abilities
+  with `msscript_classes 1`), and mutants in the dark corners (`msscript_mutants`). Apollo RP's inventory window keeps working as before.
+- **Any other map: mutants only.** They turn up now and then and fight both sides. With `msscript_mutants 0`,
+  `msscript_mutants_all 0` or `msscript_mode off` the plugin loads and does nothing there.
 
 ts_matchmode leaves adv_ maps' weapon rules to the adventure.
 
@@ -130,12 +131,13 @@ its key, because an unknown message drops a TS client. A client without them (an
 
 | Key | What the client draws |
 |---|---|
-| `_mschar` | the character screen (MSChar): three characters as figures, Create New, Delete |
+| `_mschar` | the character screen (MSChar): up to eight characters as figures, Create New, Delete |
 | `_msinv` | the adventure's additions to H9's inventory window (MSInv): tiers, ratings, perks, worn and wielded marks |
 | `_msabil` | the ability meters (MSAbil); `cl_ms_abilitybinds` remembers that the default keys J, L and N were given once |
 | `_msboss` | a strike boss's health bar (MSBoss) |
 | `_msshield` | the shield bar over the health, with its sounds and flashes (MSShield) |
 | `_mslog` | the event log at the bottom left (MSLog) |
+| `_msobj` | the objectives panel of an adventure (MSObj); `cl_ms_objectives` sets how it shows |
 | `_msslots` | keys 1 to 4 as the character's primary, special, heavy and melee slots (MSSlots) |
 
 ## Licences, in short
