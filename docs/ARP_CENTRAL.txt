@@ -1,0 +1,254 @@
+The central roleplay database: what it is and how to set it up
+================================================================
+
+One database for every HAVOC 9 roleplay and adventure server. A character, with its
+money, items, job, level and gear, is the same on all of them. This is for whoever runs havoc9.org and its VPS, and it
+must be done before any release whose game servers use it.
+
+
+1. Where everything is
+----------------------
+
+  h9web\modules\presence\arp.js           the central service: every call and its rules
+  h9web\modules\presence\arpsettings.js   its settings file, read live
+  h9web\modules\presence\migrations.js    the tables (version 16: arp_characters,
+                                          arp_containers, arp_items, arp_admins,
+                                          arp_log, arp_servers, arp_flow; version 18:
+                                          the levels in arp_flow)
+  h9web\test\arp.test.js                  its tests
+  tools\central_debug\                    a window to look at it and fix a character
+  apollo-rp\base\addons\amxmodx\scripting\ARP_H9Central.sma
+                                          the game server's side
+  msscript\src\plugin\central.cpp        the adventure plugin's side: its server commands
+  msscript\src\character\character.h     what a character's adventure part is, and the
+                                          files it goes through (ts\msscript\central)
+
+There is no separate database server and no SQL script to run. The tables are in the
+site's own database, and the site makes them when it starts:
+
+  On the VPS:  C:\havoc9\data\h9web\h9web.db
+  Settings:    C:\havoc9\data\h9web\modules\presence\arp-settings.json
+
+
+2. Setting it up on the VPS
+---------------------------
+
+Do the site first and the game servers after it. A game server that asks a site without
+these tables cannot load anyone's character.
+
+  1. Run the tests on your PC:  cd h9web, then  node --test test/arp.test.js
+  2. On the VPS, check the free disk space and make a backup (h9web\backup.cmd).
+  3. Deliver the site as in every release: .\deploy-vps.ps1 (SHIP_A_VERSION.txt, 1f).
+     The host package carries all of h9web, so there is nothing extra to copy.
+  4. The site makes the tables as it starts. It first writes a copy of the database to
+     C:\havoc9\data\h9web\backups\pre-migrate-presence-v<n>-<time>.db.
+  5. Open tools\central_debug\central_debug.bat, choose REMOTE, and sign in to
+     https://havoc9.org as a site admin. The Characters page opens (empty at first)
+     and Central settings shows the values in force. That proves the tables are there.
+  6. Set the number of character slots on the Central settings page (4 unless changed).
+  7. Add the central admins on the Central admins page. Site admins have every right
+     already.
+  8. Update the game servers.
+
+The site refuses to start on a database newer than its code. To go back to an older
+site, restore the copy of step 4 (vps\windows\restore-backup.ps1). Everything saved
+since that copy is lost.
+
+
+3. A game server
+----------------
+
+  arp_h9_central 1   use the central database (the default)
+  arp_h9_central 0   keep this server's own local database and its own admins
+
+It also needs to be enrolled with havoc9.org and authenticated (H9_PRESENCE.txt). A
+server that is not authenticated uses its local database for that map. For central, what
+the server runs must be the official plugin list on every map, a roleplay map too: a
+plugin that is missing, changed or added keeps it on its local database.
+
+  arp_h9_central_grace 300   seconds havoc9.org may refuse this server in the middle of a
+                             map before the players go on with their local characters
+
+While it is refused, the players are told and nothing is saved to central. Accepted again
+within that time, everything is sent and play goes on. After it, everybody gets the
+character this server's own database has of them, the central ships leave, and central
+stays off until the next map. A site that does not answer at all never counts as refusing.
+
+  arp_h9_central_status      server console: whether it is on, and how many are loaded
+  arp_h9_central_debug 1     more lines in the server console
+
+Local and central characters are separate. Nothing is ever copied from a local database
+into the central one, so money made on a private server cannot be brought in. A central
+character also has a key of its own in the server's database (H9: and its number), so
+playing it never changes the local character, and each central character has its own
+properties and homes on a server.
+
+What a player sees:
+
+  - A banner at the top centre when a character comes into play: connected to the central
+    database, or not and kept on this server only. It comes again when that changes, and says
+    so when the connection is lost (arp_h9_central_notice 0: no banner).
+  - The character screen of the adventure plugin, on roleplay and adventure maps alike,
+    with the characters of the central database. A server without that plugin has a
+    text menu instead.
+  - ts_character (or /characters) opens it again. Picking another character saves the
+    one in play and lets it go first.
+  - After a map change the character in play is loaded again without asking.
+  - A name and a gender are chosen when a character is made, and the gender stays.
+
+What a map does not know stays in the database as it is: an item it does not have, a job
+it does not offer (the player is Unemployed there), and the guns, uniform, bounties or
+faction when the plugin that keeps them does not run. So a visit to an adventure map costs nobody
+their rank or their things.
+
+Ships are central too (ARP_SHIPS.txt, section 2): the same ship, hold, crew and deed on
+every central server. So are the factions that players make (ARP_FACTIONS.txt, section 6).
+Home containers are still each server's own, as the property is.
+
+A character can be left without leaving the server: /characters, then "Leave the world". After 30
+seconds (msscript_leavetime) the character is saved and given up, and the player is at the
+character screen, where nobody sees or hits them. The seconds are counted on the screen. Moving stops
+it, and so does /characters.
+
+A bank account can be in debt, for example after a fine. The debt is the same on every
+central server.
+
+The bounties the factions have on a character (ARP_H9Wanted) go along with it as well.
+
+Somebody buys the property of a character that is not in the game: the buyer pays at once,
+and central owes the seller the price. It is in the seller's bank when that character is
+next in play, on any central server.
+
+
+Permanent death
+---------------
+
+Off unless you turn it on: tools\central_debug, The dead. It is one switch for every central
+server, and each hears of it within a minute (the cvar arp_h9_central_ck shows it there, and
+setting that cvar changes nothing). While it is on, a character that dies for any reason, on
+any map, is deleted, and its player is at the character screen.
+
+  What it carried   drops into the body as at any death: items, cash, the ship's deed. On
+                    adventure maps too, where a death takes nothing otherwise.
+  Bank money        is gone.
+  Its ship          can be claimed by any of its crew for 24 hours (ckClaimHours), at a
+                    spaceport or at the ship's terminal: "Claim this ship". The first one is
+                    the owner, with a new deed, and the rest of the crew stays. The crew is
+                    told when it happens and when they join. Nobody claimed it: the ship is
+                    removed with what is in it, and people aboard are put off first.
+                    Whoever took the old deed from the body can still put their name on it
+                    until the crew claims the ship.
+  Its homes         are for sale again, on every server. What is in their containers stays.
+  Its faction       goes to whoever stands highest, and ends without members.
+
+Central admins (section 4) and H9's site admins are spared: their characters die as without
+permanent death.
+
+Quitting does not help: the death is sent with the last save. If havoc9.org does not answer,
+the player waits at the screen until it does.
+
+The dead are listed in central_debug. Bring back gives a character as it was buried, with the
+ships nobody has claimed. What others took from the body stays theirs.
+
+
+4. Central admins in the game
+-----------------------------
+
+On a central server, local ARP admins have no ARP admin rights. The rights come from the
+central table, through the player's linked havoc9.org account. There is no password to
+type: the linked game is the login, and it counts once the admin's character is loaded.
+
+A site admin gives and takes the rights in central_debug (Central admins) or on havoc9.org's
+admin page. A change counts in the game within a minute. Site admins have every right.
+
+central_debug changes players' factions and ships too (the pages Factions and Ships).
+
+  arp_central_model <name or #userid> <model>    put a model on a player, with or
+                                                 without a uniform
+  arp_central_model <name or #userid> off        give the player their own model back
+
+The model is a folder of models\player on that server. It goes over the player's
+uniform and faction model, and stays with the character until it is taken back. Each
+use is written to the server's AMX log with both accounts.
+
+  arp_central_skill <name or #userid> <skill or all> <0-100>
+                                                 set a skill of a player's character
+
+On adventure maps only. The skills are sidearms, primaries, specials, heavy, energy,
+swordsmanship, smallarms, bluntarms, axehandling, othermelee and martialarts; the start of a
+name is enough. It is saved with the character, gives no career XP, and is logged the same
+way. A server without the central database has the server console's msscript_skill
+<player index> <skill or all> <0-100>.
+
+
+5. How it is kept safe
+----------------------
+
+  - Every call is signed with the server's own key, which stays in h9_presence, and
+    names a player who is on that server now with a proven account.
+  - One server holds a character at a time (a lease, 180 seconds, renewed every 60).
+    The next server waits for the last save, so nothing is duplicated.
+  - Every save names the version it read. An old copy never overwrites a newer one.
+  - One server has a ship at a time, in the same way. A trade between a player and a ship
+    is written in one step, both or neither, so a crash neither doubles nor loses an item.
+  - A ship deed counts only where it has really been: a server cannot make one up, and a
+    replaced deed is void everywhere.
+  - A ship that flies to another server changes hands in one step: it leaves the books of
+    the one server and is docked at the other, with the fuel used and the places of the
+    people aboard. Only servers that HAVOC 9 authenticates can be flown to, and a player's
+    game follows a ship to no other address, whatever a server tells it.
+  - A server that closes while a ship flies to it never gets it: 90 seconds after take-off the
+    ship is in orbit of that server, and its crew can board it from the main menu.
+  - A ship in orbit of a server belongs to no server. A player's own game can switch a
+    transponder on and off, but not install or remove one, and it cannot release an impounded
+    ship.
+  - No server has a faction. What a player does to it is decided by the database, in one
+    step with his money, so a bank is never emptied twice.
+  - A server whose saves create more than 5,000,000 money or 5,000 items in an hour is
+    refused and flagged, and so is one whose players gain more than 500 adventure
+    levels in an hour. Gold counts as money. The three numbers are settings.
+  - A site admin can block a server (central_debug, Servers).
+  - Every claim, save, move, death and admin edit is logged for 90 days.
+
+What it cannot see: the gear inside the adventure part. That part is the adventure
+plugin's own character file (at most 16,384 characters, a setting). The database checks
+its length and the level and gold the server names with it, not each item in it. The
+game server reads it as a stranger's file and trusts no number in it.
+
+
+6. When a character is saved
+----------------------------
+
+Whenever Apollo RP saves the player, at once after arp_central_model, when the player
+takes another character, when the map changes, and when the player leaves. Leaving also
+gives the character up for the next server. Whoever trades with a ship, and the ship, are
+saved together within a second.
+
+If havoc9.org does not answer, the server keeps playing and sends everything once it is
+back. Nobody is sent away.
+
+A server that is shut down or crashes may not get its last save out. The character is
+then as it was at the save before, and free again within 180 seconds. Let the players
+leave before you stop a server.
+
+
+7. Before a release
+-------------------
+
+  [ ] node --test test/arp.test.js test/arpships.test.js test/arpdeaths.test.js
+      test/arpfactions.test.js test/arptravel.test.js test/arpspace.test.js passes
+  [ ] backup made on the VPS, free disk space checked
+  [ ] site delivered and started before any game server is updated
+  [ ] central_debug connects (REMOTE) and shows the settings
+  [ ] a character made on one server loads on a second one with its money and items
+  [ ] the same character keeps its level, gold and gear between a roleplay and an
+      adventure map
+  [ ] a ship stashed on one server is brought out on a second one with its hold
+  [ ] a ship flies from one server to a second one, and the people aboard arrive in it
+  [ ] a ship goes into orbit of a server, and the people aboard beam down and up again
+  [ ] Board your ship opens a ship in space, and a second player gets aboard through the
+      relay (P2P_RELAY.txt)
+  [ ] a server is closed while a ship flies to it and stays closed: Board your ship opens the
+      ship in orbit
+  [ ] a faction founded on one server is there on a second one
+  [ ] arp_h9_central_status says "on" on each game server
