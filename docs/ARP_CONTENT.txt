@@ -357,7 +357,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Midgar Lab Medical Officer       doctor   ins_medic_fem                -744 -548 -2324   315      Midgar lab chamber, west end
 
     Alexandria -- the lower level (floor -3384)
-    ATM Terminal                     atm      Invisible                    -1953 800 -3348   0        before the ATM machine on the west wall (invisible; the machine is solid through propclip.ini)
+    ATM Terminal                     atm      Invisible                    -1934 800 -3348   0        before the ATM machine on the west wall (invisible; the machine is solid through propclip.ini)
 
     Recruiting offices (type recruiter, switch arp_h9_recruit; the Middle Sea Republic offers Cadet, the Insurrection Recruit; none for the Proletarians)
     MSR Recruiting Officer           recruit  RepuTengu                    -1560 30 -3324    180      Alexandria, Detention Facility hall behind the north gate (al_armorygate), east side
