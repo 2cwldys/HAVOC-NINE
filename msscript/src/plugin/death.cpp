@@ -66,11 +66,11 @@ struct deathstate_t
 	int Cp;		  // the checkpoint reached (-1: none)
 	char Id[64];
 };
-static deathstate_t s_State[33];
+static deathstate_t s_State[MAXPLAYERS + 1];
 
 static CBasePlayer *DeathPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -82,10 +82,10 @@ static bool Alive(CBasePlayer *pPlayer)
 	return pev->deadflag == DEAD_NO && pev->health > 0 && !pev->iuser1 && !(pev->effects & EF_NODRAW);
 }
 
-// Whether these rules are for this player: an adventure map and a human
+// Whether these rules are for this player: an adventure map and a human. Apollo RP's maps keep Apollo RP's respawns
 static bool Ours(CBasePlayer *pPlayer)
 {
-	return pPlayer && MSHost_Adventure() && !FBitSet(pPlayer->pev->flags, FL_FAKECLIENT);
+	return pPlayer && MSHost_Adventure() && MSHost_Mode() != MSMODE_RP && !FBitSet(pPlayer->pev->flags, FL_FAKECLIENT);
 }
 
 static deathmem_t *FindMem(const char *pszId, bool Make)
@@ -255,7 +255,7 @@ void MSDeath_Think()
 {
 	if (!MSHost_Adventure())
 		return;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = DeathPlayer(idx);
 		deathstate_t &S = s_State[idx];
@@ -270,7 +270,7 @@ void MSDeath_Think()
 		if (!Ours(pPlayer) || pPlayer->m_CharacterState != CHARSTATE_LOADED)
 		{
 			S.DiedAt = 0;
-			S.WasAlive = Alive(pPlayer);
+			S.WasAlive = pPlayer && Alive(pPlayer);
 			continue;
 		}
 		if (!S.Id[0]) // the id came after the join (the character is chosen now)
@@ -325,7 +325,7 @@ bool MSDeath_Command(edict_t *pEdict)
 		return false;
 	int idx = ENTINDEX(pEdict);
 	CBasePlayer *pPlayer = DeathPlayer(idx);
-	if (!Ours(pPlayer) || idx > 32)
+	if (!Ours(pPlayer) || idx > MAXPLAYERS)
 		return false;
 	deathstate_t &S = s_State[idx];
 	if (!S.DiedAt || gpGlobals->time >= S.DiedAt + DEATH_RESPAWN_DELAY)
@@ -341,6 +341,6 @@ bool MSDeath_Command(edict_t *pEdict)
 void MSDeath_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 		memset(&s_State[idx], 0, sizeof(deathstate_t));
 }
