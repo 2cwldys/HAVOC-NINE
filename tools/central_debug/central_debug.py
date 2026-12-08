@@ -14,6 +14,8 @@ Both ways change the database the same way the site's admin routes do: every edi
 it, so a server that holds the character gets 409 conflict on its next save instead of writing its old copy over the
 edit, and every change goes into arp_log as "admin_edit" (with who, before and after) and into the audit log.
 
+central_cli.py beside this file has the reading and the map lists on the command line.
+
 "Ask an agent" writes a debug bundle (the records, the log, the lease, the h9web log tail when local) to a folder and
 opens a console there running the Claude Code CLI on it. central_debug itself sends nothing anywhere.
 
@@ -24,6 +26,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import getpass
+import hashlib
 import json
 import os
 import re
@@ -44,7 +47,7 @@ except ImportError:  # --check still works without it
     tk = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.2"
+VERSION = "1.3"
 
 # The checks arp.js makes, with its defaults (ARP_DEFAULTS). A service started with other settings may allow more;
 # in REMOTE mode the service checks again and has the last word.
@@ -54,6 +57,10 @@ ITEM = re.compile(r"^[\x20-\x7e]{1,48}$")
 NAME = re.compile(r"^[\x20-\x7e]{1,32}$")
 FLAGS = re.compile(r"^(\*|[a-z]{1,26})$")
 SERVER = re.compile(r"^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$")
+MAP = re.compile(r"^[a-z0-9_][a-z0-9_.+-]{0,63}$")
+SUM = re.compile(r"^[0-9a-f]{64}$")
+SPACE = "h9_tsrp_space"  # where the ships are that are in open space
+MAX_SUMS = 8
 ACTIONS = ["", "admin_edit", "save", "claim", "release", "move", "create", "delete", "death", "owed", "deed_refused", "ship_new", "ship_save", "ship_claim",
            "ship_depart", "ship_open", "ship_over", "ship_down", "ship_invite", "ship_uninvite", "ship_refused", "ship_unclaimed", "faction"]
 
@@ -63,12 +70,12 @@ MAX_SAFE = 2 ** 53 - 1
 ARP_DEFAULTS = {"slots": 4, "leaseSeconds": 180, "renewSeconds": 60, "moneyMax": 10 ** 12, "itemMax": 1000000, "itemKinds": 256,
                 "dataMax": 32768, "adventureMax": 16384, "logDays": 90, "serverMoneyPerHour": 5000000, "serverItemsPerHour": 5000,
                 "serverLevelsPerHour": 500, "ownMoneyPerHour": 500000, "ownItemsPerHour": 1000, "ownLevelsPerHour": 100,
-                "ck": 0, "ckClaimHours": 24}
+                "ck": 0, "ckClaimHours": 24, "mapList": 1}
 ARP_RANGES = {"slots": [1, 8], "leaseSeconds": [30, 86400], "renewSeconds": [5, 43200], "moneyMax": [1, MAX_SAFE],
               "itemMax": [1, 1000000000], "itemKinds": [1, 4096], "dataMax": [256, 49152], "adventureMax": [1024, 40960], "logDays": [1, 3650],
               "serverMoneyPerHour": [0, MAX_SAFE], "serverItemsPerHour": [0, MAX_SAFE], "serverLevelsPerHour": [0, MAX_SAFE],
               "ownMoneyPerHour": [0, MAX_SAFE], "ownItemsPerHour": [0, MAX_SAFE], "ownLevelsPerHour": [0, MAX_SAFE],
-              "ck": [0, 1], "ckClaimHours": [1, 8760]}
+              "ck": [0, 1], "ckClaimHours": [1, 8760], "mapList": [0, 1]}
 ARP_HELP = {
     "slots": "characters per account (raising shows more empty slots; lowering keeps every character)",
     "leaseSeconds": "a lease lasts this long from its claim and each renew",
@@ -87,7 +94,33 @@ ARP_HELP = {
     "ownLevelsPerHour": "the same: adventure levels",
     "ck": "permanent death: 1 deletes every character that dies, for any reason, on every central server (The dead)",
     "ckClaimHours": "hours in which the crew can claim a dead owner's ship, before it is removed with what is in it",
+    "mapList": "1: the central database is open on the maps of the page Central maps only; 0: on every map",
 }
+
+
+def map_name(text):
+    """A map's name as the lists have it, from what was typed: lower case, without folder and .bsp. ApiError when it is none."""
+    name = re.split(r"[\\/]", (text or "").strip().lower())[-1]
+    name = name[:-4] if name.endswith(".bsp") else name
+    if not MAP.match(name) or ".." in name:
+        raise ApiError(400, "bad_map", "A map's name, such as h9_tsrp_hive or adv_mars.")
+    return name
+
+
+def map_kind(name):
+    """The list a map belongs on by its name (h9web modules/presence/modes.js), or None."""
+    if name.startswith("adv_"):
+        return "adventure"
+    return "roleplay" if re.match(r"(ts)?rp_", name) or "_rp_" in name or "_tsrp_" in name else None
+
+
+def file_sum(path):
+    """The SHA-256 of a file, as a server names that of its map."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for part in iter(lambda: f.read(1 << 20), b""):
+            h.update(part)
+    return h.hexdigest()
 
 
 def check_arp_settings(raw, base):
@@ -403,21 +436,21 @@ class LocalBackend:
             self.db.execute("ROLLBACK")
             raise
 
-    def _record(self, ch, what, before, after, extra=None):
+    def _record(self, ch, what, before, after, extra=None, audit=True):
         t = int(time.time())
         extra = extra or {}
         detail = dict({"by": self.actor, "what": what}, **extra)
         detail.update({"before": before, "after": after})
         self.db.execute("INSERT INTO arp_log (account_id, character_id, server, action, detail, at) VALUES (?, ?, NULL, 'admin_edit', ?, ?)",
                         (ch["account_id"] if ch else None, ch["id"] if ch else None, compact(detail), t))
-        if self.has_audit:
+        if audit and self.has_audit:
             owner = self._username(ch["account_id"]) if ch else None
-            audit = dict(extra)
-            audit.update({"before": before, "after": after})
+            kept = dict(extra)
+            kept.update({"before": before, "after": after})
             self.db.execute("""INSERT INTO audit_log (at, actor_id, actor_name, action, target_id, target_name, subject, detail)
                 VALUES (?, NULL, ?, ?, ?, ?, ?, ?)""", (t, self.actor, "arp.character." + what, ch["account_id"] if ch else None,
                                                         owner, ("central ARP character %d (%s)" % (ch["id"], ch["name"]))[:200] if ch else None,
-                                                        compact(audit)[:1000]))
+                                                        compact(kept)[:1000]))
 
     def _audit(self, action, target_id, target_name, detail):
         if self.has_audit:
@@ -677,6 +710,69 @@ class LocalBackend:
                 ON CONFLICT (server) DO UPDATE SET blocked = excluded.blocked, reason = excluded.reason, by_id = excluded.by_id, at = excluded.at""",
                             (server, 1 if blocked else 0, reason, int(time.time())))
             self._audit("arp.server.block" if blocked else "arp.server.unblock", None, server, reason)
+            return {}
+        return self._tx(go)
+
+    # -- the maps on which the central database is open (h9web modules/presence/arpmaps.js) --
+
+    def _map(self, name):
+        return self.db.execute("SELECT m.*, a.username FROM arp_maps m LEFT JOIN accounts a ON a.id = m.by_id WHERE m.map = ?", (name,)).fetchone()
+
+    def _need_maps(self):
+        if "arp_maps" not in self._names():
+            raise ApiError(0, "no_maps", "This database has no map lists yet (arp_maps): the site makes them when it starts with migration 30.")
+
+    @staticmethod
+    def _map_view(m):
+        return {"map": m["map"], "kind": map_kind(m["map"]), "sums": m["sums"].split(), "note": m["note"], "by": m["username"], "at": iso(m["at"])}
+
+    def maps(self):
+        self._need_maps()
+        seen = {}
+        for r in self.db.execute("SELECT server, map FROM presence_servers WHERE last_report >= ? AND map IS NOT NULL ORDER BY server", (int(time.time()) - 3600,)).fetchall():
+            if map_kind(r["map"]):
+                seen.setdefault(r["map"], []).append({"server": r["server"], "name": self.server_name(r["server"])})
+        rows = [dict(self._map_view(m), servers=seen.get(m["map"], [])) for m in
+                self.db.execute("SELECT m.*, a.username FROM arp_maps m LEFT JOIN accounts a ON a.id = m.by_id ORDER BY m.map").fetchall()]
+        listed = {r["map"] for r in rows}
+        return {"on": self.arp_settings()["settings"]["mapList"] != 0, "roleplay": [r for r in rows if r["kind"] == "roleplay"], "adventure": [r for r in rows if r["kind"] == "adventure"],
+                "others": [{"map": m, "kind": map_kind(m), "servers": seen[m]} for m in sorted(seen) if m not in listed]}
+
+    def _map_note(self, what, name, before, after):
+        self._record(None, "map " + what, before, after, {"map": name}, audit=False)
+        self._audit("arp.map." + what, None, name, compact({"before": before, "after": after}))
+
+    def set_map(self, name, sums=None, note=None):
+        self._need_maps()
+        name = map_name(name)
+        if not map_kind(name):
+            raise ApiError(400, "bad_map", "Apollo RP plays on roleplay maps (rp_ or tsrp_ in the name) and adventure maps (adv_ at its start) only.")
+        if sums is not None and (len(sums) > MAX_SUMS or not all(SUM.match(x.lower()) for x in sums)):
+            raise ApiError(400, "bad_sums", "At most %d SHA-256 of the map's file, 64 hex characters each." % MAX_SUMS)
+
+        def go():
+            m = self._map(name)
+            before = {"sums": m["sums"].split(), "note": m["note"]} if m else None
+            after = {"sums": list(dict.fromkeys(x.lower() for x in sums)) if sums is not None else before["sums"] if m else [],
+                     "note": (" ".join(note.split())[:120] or None) if note is not None else before["note"] if m else None}
+            if before != after:
+                self.db.execute("""INSERT INTO arp_maps (map, sums, note, by_id, at) VALUES (?, ?, ?, NULL, ?)
+                    ON CONFLICT (map) DO UPDATE SET sums = excluded.sums, note = excluded.note, by_id = excluded.by_id, at = excluded.at""",
+                                (name, " ".join(after["sums"]), after["note"], int(time.time())))
+                self._map_note("change" if m else "add", name, before, after)
+            return {"changed": before != after, "added": not m, "entry": self._map_view(self._map(name))}
+        return self._tx(go)
+
+    def remove_map(self, name):
+        self._need_maps()
+        name = map_name(name)
+
+        def go():
+            m = self._map(name)
+            if not m:
+                raise ApiError(404, "not_found", name + " is on neither list.")
+            self.db.execute("DELETE FROM arp_maps WHERE map = ?", (name,))
+            self._map_note("remove", name, {"sums": m["sums"].split(), "note": m["note"]}, None)
             return {}
         return self._tx(go)
 
@@ -1021,6 +1117,21 @@ class RemoteBackend:
         if reason:
             body["reason"] = reason
         return self._req("PUT", "/api/presence/arp/servers/" + urllib.parse.quote(server.strip(), safe=""), body)
+
+    def maps(self):
+        return self._req("GET", "/api/presence/arp/maps")
+
+    def set_map(self, name, sums=None, note=None):
+        body = {}
+        if sums is not None:
+            body["sums"] = sums
+        if note is not None:
+            body["note"] = note
+        return self._req("PUT", "/api/presence/arp/maps/" + map_name(name), body)
+
+    def remove_map(self, name):
+        name = map_name(name)
+        return self._req("DELETE", "/api/presence/arp/maps/" + name, {"map": name})
 
     def arp_settings(self):
         return self._req("GET", "/api/presence/arp/settings")
@@ -2000,6 +2111,111 @@ class ServersView(ttk.Frame):
             return self.app.error("Servers", e)
         self.refresh()
         self.app.status("%s %s." % (server, "blocked" if blocked else "unblocked"))
+
+
+class MapsView(ttk.Frame):
+    """The maps on which the central database is open."""
+
+    def __init__(self, app):
+        super().__init__(app.body)
+        self.app = app
+        self.rows = {}
+        ttk.Label(self, text="Central maps", style="Title.TLabel").pack(anchor="w", padx=10, pady=(10, 0))
+        self.about = ttk.Label(self, text="", style="Muted.TLabel", wraplength=1280, justify="left")
+        self.about.pack(anchor="w", padx=10)
+        self.t = {}
+        for key, title, height in (("roleplay", "Roleplay maps", 8), ("adventure", "Adventure maps", 8), ("others", "On neither list, and played in the last hour", 4)):
+            ttk.Label(self, text=title, style="Head.TLabel").pack(anchor="w", padx=10, pady=(8, 2))
+            f, t = tree(self, [("map", "Map"), ("servers", "Servers on it in the last hour"), ("sums", "Only this file (SHA-256)"), ("note", "Note"), ("by", "Added by"), ("at", "When (UTC)")],
+                        [220, 300, 200, 260, 120, 150], height)
+            f.pack(fill="both", expand=True, padx=10)
+            t.bind("<<TreeviewSelect>>", lambda _e, k=key: self.picked(k))
+            self.t[key] = t
+        row = ttk.Frame(self)
+        row.pack(fill="x", padx=10, pady=10)
+        self.name = tk.StringVar()
+        self.sums = tk.StringVar()
+        self.note = tk.StringVar()
+        for label, var, width in (("Map", self.name, 28), ("Checksum, or empty", self.sums, 36), ("Note", self.note, 30)):
+            ttk.Label(row, text=label).pack(side="left")
+            ttk.Entry(row, textvariable=var, width=width).pack(side="left", padx=(4, 8))
+        ttk.Button(row, text="From a file...", command=self.from_file).pack(side="left")
+        ttk.Button(row, text="Add / change", style="Accent.TButton", command=self.set).pack(side="left", padx=6)
+        ttk.Button(row, text="Remove...", style="Danger.TButton", command=self.remove).pack(side="left")
+        ttk.Button(row, text="Refresh", command=self.refresh).pack(side="right")
+
+    def refresh(self):
+        try:
+            got = self.app.backend.maps()
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Central maps", e)
+        self.about.configure(text=("Central characters, ships and factions can be used on these maps only. On any other a server plays on its own database; it stays authenticated. "
+                                   "A change counts at once. A map's name says which list it is on.") if got["on"] else
+                             "THE LISTS ARE OFF (mapList 0 on the page Central settings): the central database is open on every map.")
+        self.rows = {}
+        for key, t in self.t.items():
+            t.delete(*t.get_children())
+            for m in got[key]:
+                self.rows[m["map"]] = m if key != "others" else None
+                t.insert("", "end", iid=m["map"], tags=("warn",) if key == "others" else (),
+                         values=(m["map"], ", ".join(s.get("name") or s["server"] for s in m["servers"]), " ".join(x[:12] for x in m.get("sums", [])), m.get("note") or "", m.get("by") or "", m.get("at") or ""))
+        self.app.status("%d roleplay and %d adventure maps." % (len(got["roleplay"]), len(got["adventure"])))
+
+    def picked(self, key):
+        sel = self.t[key].selection()
+        if not sel:
+            return
+        for k, t in self.t.items():
+            if k != key and t.selection():
+                t.selection_set(())
+        m = self.rows.get(sel[0]) or {}
+        self.name.set(sel[0])
+        self.sums.set(" ".join(m.get("sums", [])))
+        self.note.set(m.get("note") or "")
+
+    def from_file(self):
+        p = filedialog.askopenfilename(parent=self, title="The map's file, as the servers have it", filetypes=[("Map", "*.bsp"), ("All files", "*.*")])
+        if not p:
+            return
+        try:
+            self.name.set(map_name(p))
+            self.sums.set(file_sum(p))
+        except (ApiError, OSError) as e:
+            self.app.error("Central maps", e)
+
+    def set(self):
+        try:
+            name = map_name(self.name.get())
+            sums = self.sums.get().replace(",", " ").split()
+            if sums and not messagebox.askyesno("Central maps", "With a checksum only that file of %s is let in. A server with any other version of the map plays on its own database. Go on?" % name, parent=self):
+                return
+            if not self.app.backend.prepare_write(self.app.ask):
+                return
+            r = self.app.backend.set_map(name, sums, self.note.get())
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Central maps", e)
+        self.refresh()
+        self.app.status("%s: %s." % (name, "put on the %s list" % r["entry"]["kind"] if r["added"] else "changed" if r["changed"] else "nothing to change"))
+
+    def remove(self):
+        try:
+            name = map_name(self.name.get())
+        except ApiError as e:
+            return self.app.error("Central maps", e)
+        got = simpledialog.askstring("Take a map off the list", "No central character can be loaded on %s any more. Whoever plays there now is still saved, and goes on with a local "
+                                     "character a few minutes later.%s\n\nType the map's name to go on:" % (name, "\n\nSHIPS IN OPEN SPACE ARE ON THIS MAP: nobody can board them while it is off the list." if name == SPACE else ""), parent=self)
+        if got is None:
+            return
+        if got.strip().lower() != name:
+            return messagebox.showerror("Central maps", "That is not its name. Nothing has changed.", parent=self)
+        if not self.app.backend.prepare_write(self.app.ask):
+            return
+        try:
+            self.app.backend.remove_map(name)
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Central maps", e)
+        self.refresh()
+        self.app.status("%s is off the list." % name)
 
 
 class LogView(ttk.Frame):
@@ -3246,7 +3462,7 @@ class TablesView(ttk.Frame):
         self.refresh()
 
 
-PAGES = (("check", "Check and repair", CheckView), ("characters", "Characters", CharactersView), ("factions", "Factions", FactionsView), ("ships", "Ships", ShipsView), ("servers", "Servers", ServersView),
+PAGES = (("check", "Check and repair", CheckView), ("characters", "Characters", CharactersView), ("factions", "Factions", FactionsView), ("ships", "Ships", ShipsView), ("servers", "Servers", ServersView), ("maps", "Central maps", MapsView),
          ("gains", "Who gained", GainsView), ("log", "Log", LogView), ("dead", "The dead", DeadView), ("admins", "Central admins", AdminsView), ("tables", "All tables", TablesView),
          ("settings", "Central settings", SettingsView))
 

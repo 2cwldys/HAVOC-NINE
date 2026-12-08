@@ -4,6 +4,7 @@ CENTRAL_DEBUG
 A window for HAVOC 9's central ARP database. It finds what is wrong in it and repairs it; it changes characters,
 factions, ships, admins, server blocks and settings; it reads the log, puts a character back to how it was, and hands a
 problem to a CLI agent. The database is h9web's (h9web\modules\presence\arp.js; its header comment is the design).
+central_cli.py does the reading, and the lists of maps, on the command line: THE COMMAND LINE below.
 
     central_debug.bat                        open the window (Python 3 from python.org; nothing else to install)
     central_debug.bat --local FILE           start with that database file picked
@@ -77,6 +78,12 @@ folder and the h9web log file.
   Servers           each server's money and items created in the last hour against the caps (orange past 80%), and
                     the block switch with a reason (a blocked server's calls answer 403 blocked). Clear its last hour
                     counts what it made as nothing, so saves refused for a cap are taken again.
+  Central maps      the two lists of maps on which central characters, ships and factions can be used, roleplay and
+                    adventure, with the servers that play each now. Under them the maps that are being played and are
+                    on neither list. Pick one or type a name, then Add / change: at once, no restart. The boxes take a
+                    note and checksums; "From a file..." reads the checksum of a .bsp, and then only that file of the
+                    map is let in. Remove asks for the name typed; who is in play there is still saved.
+                    docs\ARP_CENTRAL.txt, "The central maps", says what a server does on a map that is not listed.
   Log               arp_log filtered by account, action, character id and time (15m, 24h, 7d, a date, unix seconds).
                     Open the character; bring a deleted character back with what it had (only deletions logged since
                     the log keeps a deleted character's items); save the lines as a JSON file.
@@ -85,11 +92,11 @@ folder and the h9web log file.
   All tables        every arp_ table as it is stored, with a filter by column (* for any text). Rows of money owed,
                     guests, boarding, trips, ports and invites can be removed here; all else is changed on its own page.
   Central settings  arp-settings.json on the service: slots, lease and renew times, money/item/data limits, log days,
-                    the hourly caps. A box left empty uses the fallback. In force within a second, no restart. The
+                    the hourly caps, mapList (1: the lists of maps count; 0: central is open on every map). A box left empty uses the fallback. In force within a second, no restart. The
                     window's own checks (money limit, data size) follow what is in force.
 
-A LOCAL FILE shows every page but Check and repair and Who gained, and changes characters, admins, servers and settings
-only. Repairs, Pay, going back and bringing back are done by the running service: REMOTE.
+A LOCAL FILE shows every page but Check and repair and Who gained, and changes characters, admins, servers, maps and
+settings only. Repairs, Pay, going back and bringing back are done by the running service: REMOTE.
 
 
 LIVE EDITS: THE RULES
@@ -106,7 +113,8 @@ LIVE EDITS: THE RULES
   * An edit names the rev it read: if anything saved him since (the game, another admin), the edit is refused with
     "Changed since you read it". Reload and do it again.
   * Every change is in arp_log (action admin_edit: who, what, before, after) and in the audit log
-    (arp.character.edit/items/release/delete, arp.admin.set/remove, arp.server.block/unblock, arp.settings.set).
+    (arp.character.edit/items/release/delete, arp.admin.set/remove, arp.server.block/unblock, arp.settings.set,
+    arp.map.add/change/remove).
   * Settings edited as a LOCAL FILE are copied first to backups\arp-settings-<time>.json; the service writes
     "arp.settings_loaded" in its log when it takes them, or "arp.settings_rejected" with why (it keeps the last good
     ones). In LOCAL FILE mode the fallback column shows the defaults only: a moduleSettings.presence.arp in the
@@ -133,6 +141,51 @@ Bundles go to D:\temp\central_debug\bundles when D:\temp exists, else %LOCALAPPD
 (CENTRAL_DEBUG_BUNDLES names another folder).
 
 
+THE COMMAND LINE
+----------------
+central_cli.py, for scripts and for CLI agents. It uses central_debug.py's own code, so it needs the same Python with Tk,
+but it opens no window.
+
+    py -3 central_cli.py login                         sign in to https://havoc9.org: the username and password are typed
+    py -3 central_cli.py whoami                        who is signed in, and how long still
+    py -3 central_cli.py maps                          the two lists, and the maps played that are on neither
+    py -3 central_cli.py maps add adv_mymap            says what it would do
+    py -3 central_cli.py maps add adv_mymap --yes      does it
+    py -3 central_cli.py maps add adv_mymap --file D:\maps\adv_mymap.bsp --yes    only that file of the map
+    py -3 central_cli.py maps remove adv_mymap --yes   takes it off
+    py -3 central_cli.py servers                       what each server made in the last hour, and whether it is blocked
+    py -3 central_cli.py characters [text]             and: character ID, factions [text], faction ID, ships [text], ship ID
+    py -3 central_cli.py log --action admin_edit --since 24h
+    py -3 central_cli.py check                         what Check and repair finds; it repairs nothing
+    py -3 central_cli.py admins    and    settings
+    py -3 central_cli.py logout                        ends the session on the site and removes it here
+
+maps add has more: --note "text", --sum SHA256, --keep-sums (the new checksum beside the old ones, while an update of the
+map goes out), --any-file (no checksum any more). "maps add" on a map that is listed changes its entry.
+
+  --json         prints JSON, for a script
+  --remote URL   another site, such as a test site on this PC: http://127.0.0.1:<port>
+  --local FILE   a database file in place of a site; needs no sign-in
+  --user NAME    the username; the password is always typed
+
+Only "maps add" and "maps remove" change anything. Both print first what they will change, and do it only with --yes.
+
+Exit status: 0 done. 1 refused, or it failed. 2 wrong arguments. 3 nothing changed, because --yes was missing. 4 not signed in.
+
+SIGNING IN. A person does it, with central_debug's own sign-in: an H9 site admin's username and password, typed. No password
+is taken from an argument, a variable or a file, and none is kept. What is kept is the session, in
+%LOCALAPPDATA%\central_debug\session.bin, encrypted for this Windows user, for 8 hours (login --hours 1 to 72). While it is
+there, every program of this Windows user can do with central_cli what that admin can. Use logout when the work is done.
+
+FOR AN AGENT. You cannot sign in, and must not ask for the password.
+  1. Run  py -3 tools\central_debug\central_cli.py whoami . Status 4: ask the person to run "login" in a console of their own.
+  2. Read with --json. Reading changes nothing.
+  3. To add or remove a map, run the command without --yes and show the person what it printed. Run it with --yes only when
+     they have asked for that change.
+  4. Run "maps" again and say what it shows now.
+Characters, factions and ships are changed in the window, by a person.
+
+
 THE SITE ROUTES IT USES (all H9 site admin, CSRF-checked, audited)
 ----------------------
     GET    /api/presence/arp/admin/characters?q=<text>
@@ -147,6 +200,7 @@ THE SITE ROUTES IT USES (all H9 site admin, CSRF-checked, audited)
     POST   /api/presence/arp/admin/ships/:id/call, /release, /deed, /end
     GET    /api/presence/arp/admins, PUT/DELETE /api/presence/arp/admins/:username
     GET    /api/presence/arp/servers, PUT /api/presence/arp/servers/:server
+    GET    /api/presence/arp/maps, PUT /api/presence/arp/maps/:map   { sums?, note? }, DELETE .../maps/:map   { map }
     GET    /api/presence/arp/log?account=&action=&character=&since=&until=&limit=
     GET    /api/presence/arp/settings, PUT /api/presence/arp/settings   { settings }
     GET    /api/presence/arp/admin/graves?q=<text>, POST /api/presence/arp/admin/graves/:id/restore
@@ -156,4 +210,4 @@ THE SITE ROUTES IT USES (all H9 site admin, CSRF-checked, audited)
     GET    /api/presence/arp/admin/characters/:id/past?log=, POST .../characters/:id/past   { log, rev }
     POST   /api/presence/arp/admin/log/:id/back, POST /api/presence/arp/admin/owed   { member, amount, why }
     DELETE /api/presence/arp/admin/flow/:server
-Tests: h9web\test\arp.test.js, arpadmin.test.js, arpdeaths.test.js, arpcheck.test.js.
+Tests: h9web\test\arp.test.js, arpadmin.test.js, arpdeaths.test.js, arpcheck.test.js, arpmaps.test.js.
