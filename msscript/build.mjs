@@ -1,9 +1,10 @@
-// Builds msscript with clang-cl and lld-link for 32-bit Windows (the MSVC ABI, as Metamod and H9's own plugins).
+// Builds msscript with clang-cl and lld-link (or Visual Studio's link) for 32-bit Windows (the MSVC ABI, as Metamod and H9's own plugins).
 //   node build.mjs harness         build/msharness.exe: the interpreter with no game, for the language tests
 //   node build.mjs plugin          build/msscript_mm.dll: the Metamod plugin
 //   node build.mjs check <file>    compile one source file only, every error listed
 //   --clean                        rebuild everything
-// Needs LLVM (clang-cl, lld-link; LLVM_BIN overrides), Visual Studio's x86 C++ libraries and the Windows SDK.
+// Needs LLVM (clang-cl; LLVM_BIN overrides), Visual Studio's x86 C++ libraries and the Windows SDK. Without lld-link.exe in LLVM's folder Visual Studio's
+// link.exe links.
 import { readdirSync, existsSync, mkdirSync, statSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname, basename } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -47,7 +48,8 @@ const targets = {
 };
 
 const run = (exe, args) => new Promise((ok) => {
-  const p = spawn(join(LLVM, exe), args, { cwd: HERE }); let text = "";
+  const p = spawn(resolve(LLVM, exe), args, { cwd: HERE }); let text = "";
+  p.on("error", (e) => ok({ code: 1, text: String(e) }));
   p.stdout.on("data", (d) => (text += d)); p.stderr.on("data", (d) => (text += d));
   p.on("close", (code) => ok({ code, text }));
 });
@@ -86,7 +88,8 @@ const one = async () => {
 await Promise.all(Array.from({ length: Math.max(2, os.cpus().length - 2) }, one));
 console.log("");
 if (failed.length) { console.log(`${failed.length} of ${t.files.length} files failed`); process.exit(1); }
-const r = await run("lld-link.exe", ["/NOLOGO", "/ERRORLIMIT:0", "/MACHINE:X86", "/DEBUG", "/OUT:" + join(OUT, t.out), ...t.link,
+const lld = existsSync(join(LLVM, "lld-link.exe"));
+const r = await run(lld ? "lld-link.exe" : join(MSVC, "bin/Hostx64/x64/link.exe"), ["/NOLOGO", ...(lld ? ["/ERRORLIMIT:0"] : ["/INCREMENTAL:NO"]), "/MACHINE:X86", "/DEBUG", "/OUT:" + join(OUT, t.out), ...t.link,
   ...libDirs.map((d) => "/LIBPATH:" + d), ...t.files.map(objOf), "libcmt.lib", "libucrt.lib", "libvcruntime.lib", "kernel32.lib", "user32.lib"]);
 if (r.code) { console.log(r.text.split("\n").slice(0, 60).join("\n")); process.exit(1); }
 console.log(`built ${join("build", t.out)}`);
