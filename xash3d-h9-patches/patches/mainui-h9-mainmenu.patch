@@ -1,0 +1,57 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 6abf7bd..3ab299e 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -228,6 +228,7 @@ private:
+ 	void Think() override;
+ 
+ 	void VidInit(bool connected);
++	void ListGame(bool connected);
+ 
+ 	void DisconnectCb();
+ 	void DisconnectDialogCb();
+@@ -260,6 +261,8 @@ private:
+ 	// quit dialog
+ 	CMenuYesNoMessageBox dialog;
+ 
++	bool	listsGame = false; // Resume game and Disconnect are there
++
+ #if !defined( __EMSCRIPTEN__ )
+ 	// H9: Link your Account / Unlink your Account, and its dialog
+ 	CMenuH9LinkButton h9link;
+@@ -284,7 +287,12 @@ void CMenuMain::QuitDialogCb()
+ void CMenuMain::DisconnectCb()
+ {
+ 	EngFuncs::ClientCmd( false, "disconnect\n" );
+-	VidInit( false );
++}
++
++// lays the column out again, with Resume game and Disconnect or without
++void CMenuMain::ListGame( bool connected )
++{
++	VidInit( connected );
+ #if !defined( __EMSCRIPTEN__ )
+ 	H9LinkPlace();
+ #endif
+@@ -553,6 +561,8 @@ void CMenuMain::VidInit( bool connected )
+ {
+ 	int hoffset = ( 70 / 640.0 ) * 1024.0;
+ 
++	listsGame = connected;
++
+ 	// in original menu Previews is located at specific point
+ 	int previews_voffset = ( 404 / 480.0 ) * 768.0;
+ 
+@@ -651,6 +661,12 @@ void CMenuMain::_VidInit()
+ 
+ void CMenuMain::Think()
+ {
++	const bool connected = CL_IsActive();
++
++	// a game can end with this menu open, and a message box about the end can open it before the end is through
++	if( listsGame != connected )
++		ListGame( connected );
++
+ 	if( gpGlobals->developer )
+ 	{
+ 		if( !console.IsVisible( ))
