@@ -8,8 +8,15 @@
  TARGETNAME carries the meaning -- and in one place a spawnflag. Names match
  case-insensitively, but always as a WHOLE name.
 
- Landing pads for ships are the exception: they have an entity of their own,
- info_h9_dock (SPACEDOCK_MEASUREMENTS.txt).
+ Ships are the exception. They have two entities of their own, both in
+ ts_fgd.fgd, so a map editor shows their keys:
+   info_h9_dock      a landing pad: its middle, on the floor
+                     (SPACEDOCK_MEASUREMENTS.txt)
+   info_h9_subbsp    puts a second BSP, a ship or an area, at this point, with
+                     its own doors and lights. Its key "bsp" is the file, such
+                     as maps/ships/cargoship.bsp. "instance" is put before the
+                     names inside, so that two copies do not work each other's
+                     doors (ARP_SHIPS.txt)
 
  The matching cvars live in ts_matchmode.cfg; the matching commands (amx_tsm_obj,
  amx_tsm_siege) are documented in COMMANDS.txt.

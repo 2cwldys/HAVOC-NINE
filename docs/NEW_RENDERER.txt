@@ -1,0 +1,124 @@
+THE NEW RENDERER  (h9_newrenderer)
+==================================
+
+HAVOC 9's own way to draw the world: light worked out for each pixel from the map's lamps, shadows, reflections, relief
+on walls and floors, and water you can see into. It is off unless a player turns it on. It belongs to each player's own
+game: a server has no say in it, and nobody else sees a difference.
+
+    h9_newrenderer 1      on
+    h9_newrenderer 0      off (the default): the picture The Specialists 3.0 has always had
+
+Type it in the console. It is saved. The first time on a map the game works out the map's reflections and relief, so
+that load takes longer; switching off and on again on the same map reuses them.
+
+It works on every map, with nothing added to the map. It reads what is there: the map's lamps, its light and its
+textures. A map can bring a colour grade of its own with an env_postfx_controller.
+
+
+When it is too slow
+-------------------
+
+Try these one at a time, in this order:
+
+    h9_nr_shade_scale 0.5     the light is worked out at half the resolution
+    h9_nr_shadow_max 8        only 8 lamps cast shadows
+    h9_nr_shadows 0           no shadows
+    h9_nr_water_reflect 1     water mirrors the room, not the moment
+    h9_nr_ssr 0               no mirror image of what is on the screen
+    h9_newrenderer 0          everything as before
+
+
+Every setting
+-------------
+
+Name, default, and what it does. All are the player's own, work while h9_newrenderer is 1, and most can be changed in play.
+
+Light and shadow
+
+  h9_nr_lighting             2.2         per-pixel light from the map's lamps on every surface, a pool in each lamp's
+                                         colour (0 off, 2.2 normal, up to 3)
+  h9_nr_exposure             1           exposure of the scene (0.25 to 4, 1 as the map was lit)
+  h9_nr_dlights              1           highlights from dynamic lights, the flashlight and muzzle flashes (0 off, 1
+                                         on)
+  h9_nr_emitters             1           light from what glows, signs, neon, screens and light panels, onto what is
+                                         near it (0 off, 1 normal, up to 3)
+  h9_nr_gi                   1           indirect light, the room's light bounced off what is round a surface, from
+                                         the reflection probes (0 off, 1 normal, up to 3)
+  h9_nr_bounce               1           light colour bouncing onto nearby surfaces, from the probes (0 off, 1 normal,
+                                         up to 3)
+  h9_nr_shadows              1           shadow maps for every lamp the view can see, cast by the world and by players
+                                         and models (0 off, 1 on; h9_nr_shadow_max caps them)
+  h9_nr_shadow_max           0           how many lamps cast shadows at most (0 every lamp the view can see)
+  h9_nr_shadow_res           4096        the shadow atlas's size (2048, 4096 or 8192; bigger holds more lamps at full
+                                         size)
+  h9_nr_shadow_budget        8           lamps whose shadow map is drawn again in one frame (new lamps first, then
+                                         lamps with a model in reach; 1 to 256)
+  h9_nr_shadow_self          1           your own player casts a shadow in first person too (0 off, 1 on)
+  h9_nr_ao                   1           screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to
+                                         2)
+  h9_nr_ao_radius            24          how far ambient occlusion reaches, in map units (4 to 96)
+  h9_nr_specular             1           highlights from the map's lights (0 off, 1 normal, up to 3)
+  h9_nr_bump                 1           relief from each texture's own pixels (0 flat, 1 normal, up to 3)
+
+Reflections and water
+
+  h9_nr_reflections          1           cubemap reflections on metal, glass and tile (0 off, 1 normal, up to 3)
+  h9_nr_reflect_base         0.82        every world and brush surface reflects as the glossy floors do; below 1 rough
+                                         surfaces reflect a little weaker and softer (0 each material its own, 0.82
+                                         default, 1 as strong as the floors, up to 3)
+  h9_nr_probes               64          most reflection probes a map gets (0 none, up to 128)
+  h9_nr_probe_size           128         a probe cubemap's face size (32 to 512)
+  h9_nr_ssr                  1           screen-space reflections of what is on screen, over the probes (0 off, 1 on)
+  h9_nr_water                1           water that reflects, shows what lies under it and ripples where someone moves
+                                         through it (0 drawn as before, 1 on)
+  h9_nr_water_reflect        2           water reflections (0 none, 1 the reflection probes only, 2 a mirror of the
+                                         scene on the main water plane in view)
+  h9_nr_water_refract        1           see through water to what lies under it, tinted with depth (0 the water's
+                                         texture as before, 1 on)
+  h9_nr_water_ripples        1           rings on water where players, NPCs and objects move, land or are hit (0 off,
+                                         1 on)
+  h9_nr_puddles              0           shallow reflective puddles on outdoor floors that ripple when walked through
+                                         (0 off, 1 on)
+
+What it is drawn on
+
+  h9_nr_materials            1           materials from sound/materials.txt and texture names (0 every texture is
+                                         concrete)
+  h9_nr_brushents            1           the new lighting on brush entities, doors, glass (0 off, 1 on)
+  h9_nr_playermodels         1           metal and lighting on players and NPCs (0 drawn as before)
+  h9_nr_viewmodel            1           metal and lighting on the view model (0 drawn as before)
+  h9_nr_ships                1           the map's light on ships, changing as they move, and their shade on the
+                                         ground (0 off: drawn as baked, 1 on, between: part of it)
+
+The whole picture
+
+  h9_nr_hdr                  1           draw the scene in half floats, so bright light does not clip (0 off, 1 on)
+  h9_nr_tonemap              1           roll bright light off softly instead of clipping it to white (0 off, 1 on)
+  h9_nr_bloom                1           a soft glow round bright light and lamps (0 off, 1 normal, up to 3)
+  h9_nr_glow                 0.3         a faint halo at real light fixtures (texture lights, not signs, screens or
+                                         neon), drawn over them only, no light on walls or floors (0 off, up to 2)
+  h9_nr_shade_scale          0           the resolution the lighting is worked out at (0 automatic: about 1280 x 720
+                                         worth of pixels, full above none; 0.25 to 1 that fraction of the screen, 1
+                                         full)
+  h9_nr_post                 1           the colour pass over the 3D picture (0 off, 1 on)
+  h9_nr_post_look            1           the look of the colour pass (1 mcs1v's: its tone curve, grade and vignette,
+                                         or the map's own env_postfx_controller; 0 the h9_nr_post_* values)
+  h9_nr_post_brightness      0           brightness added (-1 to 1, 0 none)
+  h9_nr_post_contrast        1.04        contrast (0 to 3, 1 none)
+  h9_nr_post_saturation      1           saturation (0 grey to 3, 1 none)
+  h9_nr_post_red             1           red level (0 to 3, 1 none)
+  h9_nr_post_green           1           green level (0 to 3, 1 none)
+  h9_nr_post_blue            1           blue level (0 to 3, 1 none)
+  h9_nr_post_accent          164 123 22  the accent colour, red green blue 0 to 255
+  h9_nr_post_accent_scale    0           how far colours unlike the accent go grey (0 none to 1)
+  h9_nr_post_vignette        0.22        how much the corners darken (0 none to 1)
+  h9_nr_post_grain           0           film grain (0 none to 1)
+
+Looking for faults
+
+  h9_nr_debug                0           show what the pass gives each face (0 off, 1 reflection strength, 2 lamp
+                                         light gain, 3 material class); a face the pass does not draw keeps its
+                                         texture
+
+
+The code is the engine's patches engine-h9-newrenderer.patch and engine-h9-shiplight.patch (xash3d-h9-patches\patches).

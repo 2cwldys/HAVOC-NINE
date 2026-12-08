@@ -189,7 +189,8 @@ CONTENTS
 2.8  ROBBING A SHOP ON THE HIVE  [docs\ARP_CONTENT.txt 6, rob.ini]
      What     eleven of the hive's shops can be robbed: the cantinas, the stores, the two ammunition counters and the supermarket.
      You see  the shop's menu starts with "* Rob". It needs 3 players and 1 police officer on the server (in a town that a faction holds, 1 member
-              or soldier of that faction in his place: arp_h9_town_law); the police cannot rob; the robber
+              or soldier of that faction in his place: arp_h9_town_law); the police cannot rob, and the members of the faction that holds a town cannot rob
+              its shops and banks (arp_h9_town_law 0: they can); the robber
               takes 10 to 20 credits a second up to 300 to 800; the alarm sounds and red lights flash; it ends when he is cuffed, killed,
               leaves the shop or has taken it all; 120 seconds must pass between two robberies (one clock for the map).
      Switch   the data: a profile in the map's rob.ini and a robprofile line in the shop's npcs.ini block. Delete either and that shop is safe.
