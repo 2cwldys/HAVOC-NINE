@@ -8,6 +8,7 @@
 #include <sqlx>
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Cfg>
 
 new g_9Parabellum
 new g_12Gauge
@@ -242,6 +243,10 @@ public NativeFilter(const Name[],Index,Trap)
 
 public ARP_RegisterItems()
 {
+	// H9: on an adventure map Apollo RP's weapons and ammunition are items as everywhere when there is one inventory (arp_h9_gear: H9_GearGun), or with arp_h9_adventure_guns 1
+	if(TeamAdventure() && !h9_cfg_num("arp_h9_gear",0) && !h9_cfg_num("arp_h9_adventure_guns",0))
+		return
+
 	new TSWeaponNames[TS_MAX_WEAPONS][2][] =
 	{
 		{"",""},
@@ -399,8 +404,8 @@ public ARP_Init()
 {	
 	g_SqlHandle = ARP_SqlHandle()
 	
-	// Don't do gunspawns if in SQLite.
-	if(ARP_SqlMode() == SQLITE)
+	// Don't do gunspawns if in SQLite. H9: nor on an adventure map.
+	if(ARP_SqlMode() == SQLITE || TeamAdventure())
 		return
 	
 	new Query[256]
@@ -455,10 +460,157 @@ public IgnoreHandle(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
 
 public _WeaponHandle(id,ItemId)
 {	
+	// H9: a weapon that was stored comes back as it was (ARP_H9Guns, which is paused on an adventure map)
+	if(!TeamAdventure() && callfunc_begin("H9Guns_Use","ARP_H9Guns.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(ItemId)
+		if(callfunc_end())
+			return
+	}
+
 	g_Attachments[id] = 0
 	g_Gun[id] = ItemId
-	
+
 	_Weapon(id,ItemId)
+}
+
+// H9: the item of a TS weapon, 0 without one (ARP_H9Guns, callfunc)
+public H9_WeaponItem(Weapon)
+	return Weapon > 0 && Weapon < TS_MAX_WEAPONS ? g_GunStats[Weapon][ITEMID] : 0
+
+// H9: the weapon whose item stands for this one before the law, for a weapon that has no item of its own: a pair for one of it, the Beretta for the pair of them, the
+// throwing knife for the Combat Knife; any other weapon itself (ARP_H9Wanted, callfunc)
+public H9_WeaponKin(Weapon)
+{
+	switch(Weapon)
+	{
+		case 2: return 8
+		case 10: return 9
+		case 16: return 3
+		case 30: return 14
+		case 37: return 17
+		case 38: return 25
+	}
+
+	return Weapon
+}
+
+new Trie:g_GearGun		// the TS weapon of each script of the adventure's gear that was asked for, 0 for one that is no weapon
+
+// H9: the TS weapon an item is, 0 for an item that is none (ARP_H9Wanted, callfunc): one of the weapons above, or the adventure's gear, whose key is "<script>#<roll>": the
+// script says which weapon it is ("const TS_WEAPON 32"), and is read once
+public H9_WeaponOfItem(ItemId)
+{
+	if(ItemId < 1 || !ARP_ValidItemId(ItemId))
+		return 0
+
+	for(new Count = 1;Count < TS_MAX_WEAPONS;Count++)
+		if(g_GunStats[Count][ITEMID] == ItemId)
+			return Count
+
+	new Key[64]
+	if(!ARP_GetItemKey(ItemId,Key,63))
+		return 0
+
+	new Mark = contain(Key,"#")
+	if(Mark < 1)
+		return 0
+
+	Key[Mark] = 0
+	for(new Count;Key[Count];Count++)
+		if(!isalnum(Key[Count]) && Key[Count] != '_')
+			return 0
+
+	if(!g_GearGun)
+		g_GearGun = TrieCreate()
+
+	new Weapon
+	if(TrieGetCell(g_GearGun,Key,Weapon))
+		return Weapon
+
+	new Path[128]
+	formatex(Path,127,"msscript/scripts/items/%s.script",Key)
+	new File = fopen(Path,"rt")
+	if(File)
+	{
+		new Line[128],Left[16],Name[32],Value[16]
+		while(!Weapon && !feof(File))
+		{
+			Line[0] = 0
+			fgets(File,Line,127)
+			trim(Line)
+			Left[0] = 0
+			Name[0] = 0
+			Value[0] = 0
+			if(equal(Line,"const",5) && parse(Line,Left,15,Name,31,Value,15) >= 3 && (equal(Name,"TS_WEAPON") || equal(Name,"BLADE_WEAPON")))
+				Weapon = str_to_num(Value)
+		}
+		fclose(File)
+	}
+
+	if(Weapon < 1 || Weapon >= TS_MAX_WEAPONS)
+		Weapon = 0
+
+	TrieSetCell(g_GearGun,Key,Weapon)
+
+	return Weapon
+}
+
+// H9: how many of each TS weapon a player has, in his inventory and on him, into Counts (a cell for each weapon, Len of them): all of them together (ARP_H9Wanted, callfunc).
+// An item of Apollo RP's is used up as its weapon is taken out, so both count; gear stays in the inventory while it is wielded, so it is counted there alone.
+public H9_GunCount(id,Counts[],Len)
+{
+	new Total,Gear[TS_MAX_WEAPONS],Last = min(Len,TS_MAX_WEAPONS)
+	for(new Count;Count < Len;Count++)
+		Counts[Count] = 0
+
+	for(new Item = 1;ARP_ValidItemId(Item);Item++)
+	{
+		new Num = ARP_GetUserItemNum(id,Item)
+		if(Num < 1)
+			continue
+
+		new Weapon = H9_WeaponOfItem(Item)
+		if(Weapon < 1 || Weapon >= Last)
+			continue
+
+		Counts[Weapon] += Num
+		Total += Num
+		if(g_GunStats[Weapon][ITEMID] != Item)
+			Gear[Weapon] += Num
+	}
+
+	new Info[TSWS_SIZE]
+	for(new Weapon = 1;Weapon < Last;Weapon++)
+		if(!Gear[Weapon] && ts_weaponstate(id,Weapon,Info))
+		{
+			Counts[Weapon]++
+			Total++
+		}
+
+	return Total
+}
+
+// H9: takes one weapon from a player for good, the one he carries or, for gear, the item it is: 1 when he had it (ARP_H9Wanted, callfunc)
+public H9_GunTake(id,Weapon)
+{
+	if(Weapon < 1 || Weapon >= TS_MAX_WEAPONS || !is_user_connected(id))
+		return 0
+
+	new Info[TSWS_SIZE]
+	if(is_user_alive(id) && ts_takeweapon(id,Weapon,Info))
+		return 1
+
+	// the gear he wields is held by its item: with the item gone the weapon goes
+	for(new Item = 1;ARP_ValidItemId(Item);Item++)
+		if(g_GunStats[Weapon][ITEMID] != Item && ARP_GetUserItemNum(id,Item) > 0 && H9_WeaponOfItem(Item) == Weapon)
+		{
+			ARP_SetUserItemNum(id,Item,ARP_GetUserItemNum(id,Item) - 1)
+			return 1
+		}
+
+	return 0
 }
 
 public _Weapon(id,ItemId)
@@ -549,6 +701,40 @@ public AttachMenuHandle(id,Key)
 	_Weapon(id,g_Gun[id])
 }	
 
+// H9: a question to msscript about the player's gear (ApolloRP_H9Gear.inc). False: there is no gear on this server, or it has no answer
+bool:GearAsk(Out[],Len,const Cmd[])
+{
+	Out[0] = 0
+	if(!cvar_exists("msscript_gear_got") || !get_cvar_num("arp_h9_gear_on"))
+		return false
+
+	set_cvar_string("msscript_gear_got","")
+	server_cmd("%s",Cmd)
+	server_exec()
+	get_cvar_string("msscript_gear_got",Out,Len)
+
+	return Out[0] != 0
+}
+
+// H9: the item of a TS weapon is used (here, and ARP_H9Guns by callfunc for one that was stored): where there is one inventory it becomes gear, with a grade, perks and a
+// condition, and is held. 0: no gear is made of it here, 1: done, 2: not now, the item is to be given back. The player has been told.
+public H9_GearGun(id,Weapon,Attach)
+{
+	new Text[160],Cmd[64]
+	formatex(Cmd,63,"msscript_gear_gun %d %d %d",id,Weapon,Attach)
+	if(!GearAsk(Text,159,Cmd))
+		return 0
+
+	if(Text[1])
+		ARP_ClientPrint(id,"%s",Text[2])
+
+	return Text[0] == '0' ? 1 : 2
+}
+
+// H9: the core takes an item as its handler returns; one that did nothing is put back
+GunBack(id,ItemId)
+	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
+
 GiveWeapon(id)
 {
 	// H9: the PPSh-41, the laser rifle and the red laser MG42 are weapons of H9's reTS, there only while the server's h9_customweapons is 1. Without them the gun cannot be
@@ -562,6 +748,36 @@ GiveWeapon(id)
 		return
 	}
 	
+	new Item = g_GunStats[g_Cell[id]][ITEMID],bool:Adventure = TeamAdventure()
+
+	// H9: on an adventure map a grenade is thrown as the grenade key throws it; on a roleplay map it is TS's own, held in the hand
+	if(Adventure && g_Cell[id] == 24)
+	{
+		new Text[160],Cmd[64]
+		formatex(Cmd,63,"msscript_gear_throw %d",id)
+		if(GearAsk(Text,159,Cmd) && Text[0] == '0')
+			return
+
+		if(!Text[0] || !Text[1])
+			copy(Text,159,"1 You cannot use that now.")
+
+		GunBack(id,Item)
+		ARP_ClientPrint(id,"%s",Text[2])
+		return
+	}
+
+	new Made = H9_GearGun(id,g_Cell[id],g_Attachments[id])
+	if(Made == 1)
+		return
+
+	if(Made == 2 || (Adventure && !get_cvar_num("arp_h9_adventure_guns")))
+	{
+		GunBack(id,Item)
+		if(!Made)
+			ARP_ClientPrint(id,"You cannot use that now.")
+		return
+	}
+
 	ts_giveweapon(id,g_Cell[id],250,g_Attachments[id])
 }
 
@@ -597,7 +813,18 @@ public _Ammo(id,ItemId)
 		Mode = 13
 	else
 		return PLUGIN_HANDLED
-		
+
+	// H9: an adventure map has ammunition of three kinds, not by caliber: a box is two clips for the gun in hand
+	new Text[160],Cmd[64]
+	formatex(Cmd,63,"msscript_gear_box %d",id)
+	if(TeamAdventure() && GearAsk(Text,159,Cmd))
+	{
+		if(Text[0] != '0')
+			GunBack(id,ItemId)
+
+		return Text[1] ? ARP_ClientPrint(id,"%s",Text[2]) : PLUGIN_HANDLED
+	}
+
 	new Dummy,Wpn = ts_getuserwpn(id,Dummy,Dummy,Dummy,Dummy)
 	if(Mode == g_AmmoTypes[Wpn] && ts_setuserammo(id,Wpn,g_WeaponAmmo[Wpn]))
 		return ARP_ClientPrint(id,"You loaded up on ammo.")
@@ -625,6 +852,9 @@ public _Ammo(id,ItemId)
 //
 // mp_defaultteam stays 0, TS's own value. With any other value TS puts every player back on the first team at every spawn (CBasePlayer::Spawn asks SetDefaultPlayerTeam, which
 // then answers team_names[0]), so no team but the first would hold; with 0 it keeps the team that the last jointeam wrote into his userinfo.
+//
+// On an adventure map (arp_h9_adventure_teams 1) the same teams play, friendly fire included, so the factions may attack each other and the Proletarians one another as well.
+// No job is known there: the team is the faction the character brought from a roleplay map (H9_AdventureTeam), and a living player is always moved in play.
 //
 // It does nothing until TS has reported ARP's team list (the TeamNames message): a map that is not on team rules, or whose team list is not ARP's, is left alone and the log
 // says so once.
@@ -659,10 +889,49 @@ new g_TeamCorrected		// the settings TeamEnsure has had to put back, one bit eac
 new bool:g_TeamWrote		// a team field of an entity was written, so the switch's going off has something to take back
 new bool:g_TeamLoaded		// arp_teamplay was 1 in the server's files (arp.cfg, the map's mapconfig) as this map loaded, so ARP set the game's half of team play up for it (ARP_Core, H9_TeamsPrecache)
 new bool:g_TeamLateSaid		// TeamLate has said that the console's arp_teamplay 1 does nothing on this map
+new Float:g_TeamReady[MAX_PLAYERS + 1]	// on an adventure map, when his character was first seen loaded
 new const g_TeamSettings[4][] = {"mp_friendlyfire","mp_defaultteam","mp_teammodels_force","mp_teamlist"}
+
+// An adventure map that Apollo RP runs on (ARP_Core)
+bool:TeamAdventure()
+	return cvar_exists("arp_h9_adventure_on") && get_cvar_num("arp_h9_adventure_on") > 0
+
+#define TEAM_KEPT_SECS 5.0	// how long after his character is loaded a player's kept faction may take to come; then he has none, and is a Proletarian
+
+// The team of a player on an adventure map, for ARP_Core's ARP_H9_TeamOf (callfunc): the faction his character brought from a roleplay map (ARP_ForceModel keeps it), the
+// Proletarians for one that brought none; 0 until it is known
+public H9_AdventureTeam(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !ARP_PlayerReady(id))
+		return ARP_H9_TEAM_NONE
+
+	new Plugin = is_plugin_loaded("ARP_ForceModel.amxx",true)
+	if(Plugin >= 0)
+	{
+		new Temp[2],Status[16],Model[64]
+		get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+		if((equal(Status,"running") || equal(Status,"debug")) && callfunc_begin("H9Central_FactionGet","ARP_ForceModel.amxx") == 1)
+		{
+			callfunc_push_int(id)
+			callfunc_push_array(Model,64)
+			callfunc_push_int(63)
+			new Team = callfunc_end()
+			if(Team >= ARP_H9_TEAM_FIRST && Team <= ARP_H9_TEAMS)
+				return Team
+		}
+	}
+
+	if(g_TeamReady[id] == 0.0)
+		g_TeamReady[id] = get_gametime()
+
+	return get_gametime() - g_TeamReady[id] >= TEAM_KEPT_SECS ? ARP_H9_TEAM_PROLETARIAN : ARP_H9_TEAM_NONE
+}
 
 TeamInit()
 {
+	register_cvar("arp_h9_adventure_teams","0")
+	register_cvar("arp_h9_adventure_guns","0")
+
 	p_Teamplay = get_cvar_pointer("arp_teamplay")
 	p_TeamplayOn = get_cvar_pointer("arp_teamplay_on")
 	if(!p_Teamplay || !p_TeamplayOn)
@@ -715,7 +984,7 @@ TeamHook()
 TeamConfigured()
 {
 	g_TeamStart = get_gametime()
-	g_TeamLoaded = p_Teamplay && h9_teams_requested()
+	g_TeamLoaded = p_Teamplay && h9_teams_requested() && (!TeamAdventure() || h9_cfg_num("arp_h9_adventure_teams",0))
 
 	if(g_TeamLoaded)
 		TeamEnsure()
@@ -736,7 +1005,7 @@ bool:TeamLive()
 TeamByName(const Name[])
 {
 	new Own[40]
-	for(new Team = ARP_H9_TEAM_FIRST;Team <= ARP_H9_TEAMS;Team++)
+	for(new Team = ARP_H9_TEAM_FIRST,Teams = ARP_H9_TeamCount();Team <= Teams;Team++)
 	{
 		ARP_H9_TeamName(Team,Own,39)
 		if(equali(Name,Own))
@@ -752,7 +1021,7 @@ TeamOwnList(List[],Len)
 	new Own[40]
 
 	List[0] = 0
-	for(new Team = ARP_H9_TEAM_FIRST;Team <= ARP_H9_TEAMS;Team++)
+	for(new Team = ARP_H9_TEAM_FIRST,Teams = ARP_H9_TeamCount();Team <= Teams;Team++)
 	{
 		ARP_H9_TeamName(Team,Own,39)
 		if(Team > ARP_H9_TEAM_FIRST)
@@ -825,7 +1094,7 @@ public MsgTeamInfo(MsgId,Dest,Ent)
 // was written when it made its rules). A team's name alone cannot say it: the Middle Sea Republic is the first team of the match mode's list too.
 public MsgTeamNames(MsgId,Dest,Ent)
 {
-	new Count = get_msg_arg_int(1),Name[40],Own[40],List[128],bool:Ours = Count == ARP_H9_TEAMS
+	new Count = get_msg_arg_int(1),Name[40],Own[40],List[128],bool:Ours = Count == ARP_H9_TeamCount()
 
 	if(Count > 8)
 		Count = 8
@@ -879,6 +1148,7 @@ public client_disconnected(id)
 	g_TeamTryAt[id] = 0.0
 	g_TeamTries[id] = 0
 	g_TeamToldAt[id] = 0.0
+	g_TeamReady[id] = 0.0
 }
 
 // A player joins: the slot may have been a citizen's, whose team field tsrp_roambots wrote, so he carries no team on his entity until he is placed
@@ -903,7 +1173,7 @@ TeamRefuse(id)
 	if(get_gametime() - g_TeamToldAt[id] > 3.0)
 	{
 		g_TeamToldAt[id] = get_gametime()
-		ARP_ClientPrint(id,"Your team follows your job: you cannot pick one.")
+		ARP_ClientPrint(id,"Your team follows your job and your faction: you cannot pick one.")
 	}
 
 	return PLUGIN_HANDLED
@@ -929,6 +1199,10 @@ public TeamTick()
 
 		return
 	}
+
+	// an adventure map without arp_h9_adventure_teams
+	if(!g_TeamLoaded && TeamAdventure())
+		return
 
 	// the switch is on, but the map's load did not ask for team play: TS has made its rules, so nothing is set, judged or moved
 	if(!g_TeamLoaded)
@@ -1071,7 +1345,7 @@ bool:TeamMove(id,Team,bool:Alive = false)
 	new Index[4]
 	num_to_str(Team,Index,3)
 
-	if(!Alive || !p_TeamSpectate || !get_pcvar_num(p_TeamInPlay))
+	if(!Alive || !p_TeamSpectate || (!get_pcvar_num(p_TeamInPlay) && !TeamAdventure()))
 	{
 		engclient_cmd(id,"jointeam",Index)
 		return false
@@ -1091,7 +1365,11 @@ TeamNotice(id,Team,Cost)
 	new Name[40]
 	ARP_H9_TeamName(Team,Name,39)
 
-	if(Cost)
+	if(Team != ARP_H9_TEAM_FACTIONS && TeamAdventure())
+		ARP_ClientPrint(id,"You stand with the %s here.",Name)
+	else if(Team == ARP_H9_TEAM_FACTIONS && ARP_H9_FactionTitle(ARP_H9_FactionOf(id),Name,39))
+		ARP_ClientPrint(id,Cost ? "You stand with %s now. TS takes you out of play for a few seconds: press fire to come back." : "You stand with %s now.",Name)
+	else if(Cost)
 		ARP_ClientPrint(id,"Your job puts you on the %s team. TS takes you out of play for a few seconds on a team change: press fire to come back.",Name)
 	else
 		ARP_ClientPrint(id,"Your job puts you on the %s team.",Name)

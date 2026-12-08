@@ -80,9 +80,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 3. THE JOBS
 -----------
 
-  Salary is paid every 60 seconds into the BANK: ARP_Core's loop ShowHud runs once a second (every 2 - arp_performance / 100 seconds, a second at the shipped 100) and pays on its 60th pass,
-  so a salary of 10 is 10 a minute and 600 an hour. The "$/hr" of the HUD and /menu, the "$/h" of the employ offer and the "m" of "Payday: 12m" (the passes left) are upstream's wording for
-  that. New characters start with $500 in the wallet (arp_startmoney; the HUD's Credits line) and Unemployed pays 0, so that a character has to take a job to be paid. JOBID is the row order,
+  A salary is what a job earns in one minute, so a salary of 10 is 600 an hour, which is what the HUD, /menu and the employ offer show. It goes to the BANK at each payday, every arp_h9_payday
+  minutes (60; docs\APOLLO_RP.txt 8). New characters start with $500 in the wallet (arp_startmoney; the HUD's Credits line) and Unemployed pays 0, so that a character has to take a job to be paid. JOBID is the row order,
   which is the order the file inserts: lowest rank first. Jobs 1 to 40 are in both maps' files; jobs 41 to 48, the Proletarians' security, are in
   h9_tsrp_hive.sql alone (New Byzantium's file stops at the Liberator).
 
@@ -96,16 +95,16 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   6      Merchant              20  -       Civilian              (an admin only)
   7      Cadet                 20  ac      Junior                c
   8      M-Cadet               20  bc      Junior                c
-  9      Enforcer 1            25  ac      Junior                c
-  10     M-Enforcer 1          25  bc      Junior                c
-  11     Enforcer 2            30  ac      Junior                c
-  12     M-Enforcer 2          30  bc      Junior                c
-  13     Enforcer 3            35  ac      Junior                c
-  14     M-Enforcer 3          35  bc      Junior                c
+  9      Enforcer I            25  ac      Junior                c
+  10     M-Enforcer I          25  bc      Junior                c
+  11     Enforcer II           30  ac      Junior                c
+  12     M-Enforcer II         30  bc      Junior                c
+  13     Enforcer III          35  ac      Junior                c
+  14     M-Enforcer III        35  bc      Junior                c
   15     Ensign                40  ac      Junior                c
   16     M-Ensign              40  bc      Junior                c
-  17     Sergeant 1            45  ad      NCO                   d
-  18     Sergeant 2            50  ad      NCO                   d
+  17     Sergeant I            45  ad      NCO                   d
+  18     Sergeant II           50  ad      NCO                   d
   19     Lieutenant            60  ad      NCO                   d
   20     Captain               70  abe     Officer               e
   21     Major                 80  abe     Officer               e
@@ -115,9 +114,9 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   25     Lord Minister        150  abg     Head of the Ministry  (an admin only)
   26     Administrator          0  z       ARP administration    (an admin only)
   27     Recruit               15  ij      Junior                j
-  28     Rebel 1               20  ij      Junior                j
-  29     Rebel 2               25  ij      Junior                j
-  30     Rebel 3               30  ij      Junior                j
+  28     Rebel I               20  ij      Junior                j
+  29     Rebel II              25  ij      Junior                j
+  30     Rebel III             30  ij      Junior                j
   31     Partisan              35  ij      Junior                j
   32     Squad Leader          40  ik      NCO                   k
   33     Cell Leader           45  ik      NCO                   k
@@ -179,7 +178,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 4. HIRING, FIRING AND JOB RIGHTS
 --------------------------------
 
-  arp_setjob <player> <job>      ARP admins only (z). Sets the job at once. <job> is a name in quotes ("Enforcer 1") or the JOBID.
+  arp_setjob <player> <job>      ARP admins only (z). Sets the job at once. <job> is a name in quotes ("Enforcer I") or the JOBID.
   arp_employ <player> <job>      Offers the job; the player accepts or declines. Allowed to an admin, or to anyone whose JOB RIGHT shares
                                  a letter with the job's access letters.
   arp_fire <player>              Sets the player Unemployed. Same rule: a job right that shares a letter with the player's job.
@@ -187,8 +186,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
                                  NOT taken from his job: set it when he is promoted and take it away when he is not (<l> = -  for none).
   The tiers make the Ministry hire from below. Give these job rights, and never a, b, g or z (a job right of a would let its holder offer
   every police job, and a job right of z or g would let its holder offer the Administrator or the Lord Minister):
-    Sergeant 1, Sergeant 2, Lieutenant      c       can offer and take Cadet to Ensign and M-Cadet to M-Ensign
-    Captain, Major                          cd      and Sergeant 1 to Lieutenant
+    Sergeant I, Sergeant II, Lieutenant      c       can offer and take Cadet to Ensign and M-Cadet to M-Ensign
+    Captain, Major                          cd      and Sergeant I to Lieutenant
     Guardian, Legate                        cde     and Captain, Major
     Lord Commander                          cdef    and Guardian, Legate, Lord Commander
     Lord Minister                           cdef    the same as a Lord Commander; the Lord Minister and the Administrator are an admin's to give
@@ -211,7 +210,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   fourteen is inside another job's name or has another inside it, so every name finds its own job, and no property of either map carries a letter from i to n.
   A job whose name is inside another's (Cadet inside M-Cadet) is still the job you name: arp_employ <player> "Cadet" offers Cadet.
   That needs H9-arpcontent.patch (ARP_Commands: an exact name wins). Without it ARP answers "more than one job matching your input"
-  for Cadet, Enforcer 1 to 3 and Ensign, and the JOBID works instead. The same patch (ARP_Core) stops a short name that matches
+  for Cadet, Enforcer I to III and Ensign, and the JOBID works instead. The same patch (ARP_Core) stops a short name that matches
   three or more jobs ("Enforcer") from writing past the command's array.
   A character keeps the job he has on a map that does not offer it (docs\APOLLO_RP.txt, section 8): the Ministry ranks belong to
   these two maps only, and a visit elsewhere does not cost a rank.
@@ -221,14 +220,15 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 96, all registered in code, none by this content:
+  what using it does. There are 100, all registered in code, none by this content:
     33    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope)
     8     ARP_HungerMod (food)
     1     ARP_JailMod (Cuffs)
     7     ARP_TalkArea (phones, subscriptions, bugs)
     47    ARP_TS (34 guns, three of them H9's own, and 13 ammunition kinds)
+    4     ARP_Uniforms (two faction uniforms and the smugglers' copies, one a section of configs\arp\uniforms.ini; docs\ARP_UNIFORMS.txt)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 93 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 97 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
@@ -255,7 +255,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   Black Market (shop)
     Flashbang 200, Tazer 500, Lockpick 1000, Electric Lockpick 2500, Chlorofoam 400, Tape 50, Rope 100, Bug
-    800, Spray Can 50, Permitted License 2000, Restricted License 10000, PPSh-41 4500, Laser Rifle 8000, Red Laser MG42 9500
+    800, Spray Can 50, Permitted License 2000, Restricted License 10000, PPSh-41 4500, Laser Rifle 8000, Red Laser MG42 9500,
+    Smuggler's MSR Uniform 200000, Smuggler's Insurgent Uniform 200000
 
   Ministry Quartermaster (shop)
     Cuffs 150, Tazer 400, Flashlight 30, Flashbang 150, Rope 80, Steel Axe 300, Door C2 800, First Aid Kit
@@ -297,7 +298,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   Bank Terminal (bank) is that teller with no body: its model is the invisible one (models/player/Invisible/invisible.mdl), so there is nothing to see, only a name and a plaque to look at; it stands before the screen
   of a BANK kiosk, under the floating BANK sign (section 6).
 
-  Not sold by any NPC: Crack, Heroin, PCP, Mushroom, Cocaine, Acid, Assassin Knife, 7.62mm Soviet Ammo, .50 BMG Ammo, 7.62mm NATO Ammo and the six Prohibited guns above (AK-47, Barrett M82A1, M61 Grenade, M60E3, sawed-off, Contender).
+  Not sold by any NPC: Crack, Heroin, PCP, Mushroom, Cocaine, Acid, Assassin Knife, MSR Uniform, Insurgent Uniform, 7.62mm Soviet Ammo, .50 BMG Ammo, 7.62mm NATO Ammo and the six Prohibited guns above (AK-47, Barrett M82A1, M61 Grenade, M60E3, sawed-off, Contender).
   A sell or addgun line names an item by any part of its name; ARP takes the shortest name that holds the text, which
   is the item itself. So Gin (also inside Taurus Raging Bull), Lighter, Lockpick and Bug (inside longer names) resolve
   to themselves, and the gun shop says Skorpion for vz. 61 "Skorpion", whose name has quotation marks that a line
@@ -518,7 +519,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   refuses a name that lies inside an existing job's name.
   A rank taken away: arp_deletejob "Name". Players in the job become Unemployed at once; a character saved with its name is
   Unemployed on the map (with the notice that his job is not offered here) and keeps the saved name until he takes another job.
-  The optional M-Sergeant 1, M-Sergeant 2 and M-Lieutenant are in each file as comments: remove the leading "-- " and load again.
+  The optional M-Sergeant I, M-Sergeant II and M-Lieutenant are in each file as comments: remove the leading "-- " and load again.
   To change a rank on one map only, change that map's file/table; the two maps do not share a jobs table. To share ranks, give both
   maps' arp.ini the same arp_table_jobs (docs\APOLLO_RP.txt, section 8).
 
@@ -526,7 +527,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   npcs.ini (the player origin is 36 over the floor; ARP drops the NPC to the floor), and the angle you want it to face PLUS 180. Keep it
   off doors, 56 units of open floor round it, and off a spawn point. Copy a block of the same type, change what is different, end it
   with [END]. Restart the map. A sell line is  sell "Item_Name price"  (underscores for spaces; the name need only be unique in the
-  item list); heal "price" is a doctor's; addgun "Gun_Name price 0|1|2" is a gun shop's; property "<internal name>" is the property a shop or a gun shop earns its share of every sale for (section 6):
+  item list); buy "Item_Name price" has him buy the item for that price (arp_h9_shopbuy; the item's full name; it may be an item he does not sell); heal "price" is a doctor's; addgun "Gun_Name price 0|1|2" is a gun shop's; property "<internal name>" is the property a shop or a gun shop earns its share of every sale for (section 6):
   ARP_NPCs reads ANY line that holds the word property as that line (unless it holds name, type, model, angle, origin, sell, heal, addgun or zone, which win), so no other line of the block may hold the
   word, and the property's name must hold none of those nine words.
   A terminal with nothing to see (a Bank Terminal) is an NPC of type bank whose model is models/player/Invisible/invisible.mdl: its box is still 32 by 32 by 72, so it stops a player and the crosshair finds it

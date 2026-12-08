@@ -35,6 +35,7 @@
    /buy                   buys the property (door) you are looking at, if it is for sale; it takes the price from your BANK.
    /tax                   what each of your properties costs in property tax at a toll, what it owes, how long it has, and the minutes to the next toll (a line in chat or a popup, the list in your console).
    /renew, /paytax        the property tax of the property whose door you look at (arp_h9_tax_manual 1): a menu to pay what it owes and to turn its automatic payment on or off.
+   /uniform, /takeoff     the menu of the uniform you wear (take it off, pick another model), and taking it off (arp_uniform, arp_uniform_off in the console; docs\ARP_UNIFORMS.txt).
    /givemoney <amount>    gives that much of your wallet to the player you are looking at.
    /withdraw <amount>     takes money out of your bank into your wallet: facing a banker NPC, or anywhere if you carry a Debit Card.
    /deposit <amount>      puts wallet money into the bank, facing a banker.
@@ -122,6 +123,7 @@
                                            this is for a property it never saw sold). 0 forgets it.   arp_h9_tax_dump   prints the tax's switches, clock, last toll and database.
      arp_h9_tax_towns                      the towns of this map (the hive's three cities, or the whole map), each with the faction that runs it and what its treasury holds (arp_h9_tax_treasury 1).
      arp_h9_pay_dump                       what each job pays: the percent, the way the plugin pays, the map's pay.ini, and for each job its row, its pay.ini line, what it is paid and what the core says.
+     arp_h9_uniforms_list                  (the server's console) the uniforms read from uniforms.ini, their models by base and variant, and who wears or keeps what.
      arp_h9_siege_start <town|all> [minutes]   puts a town (al, pc or xe on h9_tsrp_hive) or every town in siege now; with minutes (1 to 1440) it ends by itself. The server's console always may;
                                                an ARP admin in the game needs arp_h9_siege_cmd 1.      arp_h9_siege_end <town|all>   ends it and takes the town out of arp_h9_siege.
      arp_h9_siege_status                       each town's holder, claimant and siege, then the cvar, team play and the database.
@@ -168,7 +170,7 @@
    Jail         arp_jail_mode 1 (0 off, 1 leave the cell and be free, 2 a cop must free you), arp_jail_reconnect 1, arp_jail_death 1, arp_jail_distance.
    Shops        arp_ammofill_cost 50 (ammunition refill at a gun shop), arp_profit_fraction 0.25 (a property's share of what it sells).
    Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer a Proletarian the entry post of the Middle Sea Republic or the Insurrection and let a member leave), arp_h9_recruit_wait 300 (seconds before a player may join or leave again).
-   Pay          arp_h9_pay_percent 100 (every salary is paid at this percent, whole numbers rounded half up; 100 is stock; a salary is paid every payday, 60 seconds at arp_performance 100; the map's pay.ini,
+   Pay          arp_h9_pay_percent 100 (every salary is paid at this percent, whole numbers rounded half up; 100 is stock); arp_h9_payday 60 (real minutes from one payday to the next; a salary is what a minute earns; 0 is stock: every 60 seconds); (the map's pay.ini,
                 configs\arp\maps\<map>\pay.ini, gives the jobs it lists another salary than their rows, with a line  "Citizen" 12 ; docs\APOLLO_RP.txt 8).
    Sieges       arp_h9_siege "0" (the towns in siege by key: "pc", "al xe" or "all"; read every second; a claim, an end, a timer or a hand-over takes the town out of it; the map's siege.ini
                 names the towns), arp_h9_siege_cmd 0 (1: an ARP admin in the game may start, end and hand over sieges; the server's console always may), arp_h9_town_hand 1 (arp_h9_siege_hand
@@ -184,6 +186,8 @@
                 arp_h9_siege_alarm_rgb "0 170 255" and arp_h9_siege_alarm_town_rgb "255 255 255" (the banner's colours), arp_h9_siege_bots 1 (the roam citizens rise as insurgents
                 for the siege).
    Needs        arp_hunger_enabled 1, arp_thirst_enabled 1, arp_h9_thirst_keep 1 (thirst is kept in the database, as hunger is, and comes back when a character joins again; 0 starts every join at 0).
+   H9 additions, all of them: arp_h9 1 (0 is original Apollo RP, whatever the switches below say; set it in arp.cfg and change the map; arp_h9_state lists what is on;
+   arp_h9_apply is the plugin's own, run after arp.cfg).
    H9 additions (each has a stock "off"; docs\APOLLO_RP.txt has the table): arp_h9_vgui 1 (ARP's menus as H9 panels), arp_h9_itemhover 1, arp_h9_itemicon 1 (a picture floats over a dropped pack: arp_h9_itemicon_max 64 at a time, arp_h9_itemicon_scale 0.6, 1.0 being 32 units across),
                 arp_h9_itemglow 1 (a dropped pack glows for arp_h9_itemglow_time 12 seconds, as far as arp_h9_itemglow_radius 200 units, in arp_h9_itemglow_color 180 60 255, a purple),
                 arp_h9_inv_window 1, arp_h9_inv_slots 32, arp_h9_inv_stack 20, arp_h9_inv_persist 1, arp_h9_credits 1, arp_h9_trade_range 250,
@@ -202,9 +206,107 @@
                 payment an opt-in for each property; 0 takes it from the bank at once), arp_h9_tax_evict 1, arp_h9_tax_evict_tolls 288 (72 hours at 15 minutes; 96 in the plugin), arp_h9_tax_evict_debt 0 (the server takes back
                 a property that has owed too long or too much, even while its owner is away), arp_h9_tax_treasury 1 (the profit of a property the server takes back goes to the treasury of its town, and
                 the property's profit becomes 0; needs the two above; the towns are listed by arp_h9_tax_towns).
+   Uniforms     arp_h9_uniforms 1 (the plugin's own default is 0, which is stock ARP: the items do nothing): the uniform items of configs\arp\uniforms.ini put one of their faction's models
+                on through ARP_ForceModel (needs arp_h9_forcemodel 1 and arp_h9_pro_anymodel 0); arp_h9_uniforms_disguise 1 (plugin 0) lets any faction wear a uniform marked anyone
+                (the smugglers' copies the Black Market sells). docs\ARP_UNIFORMS.txt.
+   Models       arp_h9_forcemodel 1 (plugin 0): while team play runs each faction wears a model of its list, arp_h9_models_msr, arp_h9_models_ins or arp_h9_models_pro;
+                arp_h9_pro_anymodel 1 lets a Proletarian wear any. docs\ARP_SIEGE.txt 8.
+   Marks        arp_h9_marks 1 (plugin 0): a red mark over the heads of a hostile faction, arp_h9_marks_height 52 units up, arp_h9_marks_scale 0.25 in size. docs\ARP_SIEGE.txt 9.
+   Claimant     arp_h9_claimant_job "Chief of Protection", arp_h9_claimant_right "pqr" (plugin "" each): the job and the hiring letters of whoever claimed a town the Proletarians hold.
+   Bots         arp_h9_bot_jobs "Soldier;Insurgent;Laborer" (plugin "": Unemployed): the job a bot's plaque names, by its team. Display only.
+   Central      arp_h9_central 1: characters and ARP admins of HAVOC 9's central database, on a server havoc9.org authenticates; 0 is the server's own (docs\ARP_CENTRAL.txt).
+                arp_h9_central_debug 1: more lines in the server's console. arp_h9_central_status (the server's console): whether it is on, and how many characters are loaded.
+                arp_central_model <player> <model or off>: a central admin gives a player a model, over his uniform and his faction's; it stays with the character until "off".
+                arp_h9_charname is not typed: the character screen opens the chat line with it for a new character's name.
+   Props        arp_h9_propclip_auto "bench;atm;station_art" (plugin ""): a prop with one of these words in its model's name gets a box with no line in propclip.ini.
    Props        arp_h9_propclip 1 (the plugin's own default is 0, which is stock ARP: no file is read and no entity is made): a ts_model prop that the map left with no collision (a bookshelf, a couch) gets an
                 invisible solid box where configs\arp\maps\<map>\propclip.ini says, and players and bots, and most bullets, stop at it; tools\propclip_tool.py makes the lines; docs\APOLLO_RP.txt 12.
+   Teams        arp_h9_team_inplay 1 (plugin 0): a living player whose job moves him to another team stays in play; 0 is TS's rule, out for the respawn time.
    Teams        arp_teamplay 1 (arp.cfg ships 1; the plugin's own default is 0, which is stock ARP and touches no team): the three teams by job, Middle Sea Republic, Insurrection and
                 Proletarians, with friendly fire; arp_teams lists who is on which. It is read from arp.cfg and the map's own mapconfig as a map loads, so a change needs a map change:
                 typing arp_teamplay 1 at the console does nothing (docs\APOLLO_RP.txt 6, apollo-rp\ORIGIN.txt item 43).
+   Ships        arp_h9_ships 1 (Ships that players own (ARP_H9Ships, docs/ARP_SHIPS.txt): 1: on); arp_h9_ships_recall_fee 5000, arp_h9_ships_recall_wait 180 (What it costs to
+                have a ship brought back from wherever it is docked, in dollars, and how long that takes, in seconds); arp_h9_ships_autostash 30 (A docked ship is stashed by
+                itself when its owner has been away and nobody aboard for this many minutes); arp_h9_ships_room_wait 300 (Every bay is taken and another ship wants to land: the
+                docked ship that has been empty longest is stashed to make room, this many seconds after a warning to its owner and crew); arp_h9_ships_deed_fee 5000 (What a
+                new deed costs the owner who has lost his. The old one is void); arp_h9_ships_scuttle 1, arp_h9_ships_scuttle_pct 10, arp_h9_ships_scuttle_scrap 20 (What is
+                left of a scuttled ship: 0: nothing. 1: money for its owner, scuttle_pct percent of what the ship cost); arp_h9_ships_clear 10 (How long people have to leave a
+                pad or a ship before they are moved, in seconds); arp_h9_ships_flight 12 (How long a landing and a take-off last, in seconds); arp_h9_ships_announce 1,
+                arp_h9_ships_near 3000 (Who is told that a ship lands, leaves or is scuttled: 0: nobody); arp_h9_ships_fuel_price 250, arp_h9_ships_fuel_unit 10 (What a
+                canister of ship fuel costs, in dollars, and how much it puts into a tank); arp_h9_ships_travel 1 (The terminal in a ship's cockpit flies it to ports, open
+                space and adventure maps, and the whole game changes its map for that); arp_h9_ships_trip_fuel 20, arp_h9_ships_trip_wait 10 (Fuel for a trip, and the seconds
+                from "Leave" to the departure); arp_h9_ships_smuggle 1 (Smugglers and the police. 1: the Dock Master of a spaceport installs a Smuggler's Transponder (sold by
+                the Black Market for $200000) in a docked ship); arp_h9_ships_impound 25000 (What the release of an impounded ship costs, at any spaceport). arp_h9_ships_list,
+                the server's console: The kinds of ships, the bays of the map, and every ship: its name, owner, place, fuel and cargo. docs\ARP_SHIPS.txt.
+   Factions     arp_h9_factions 1 (Factions that players make (ARP_H9Factions, docs/ARP_FACTIONS.txt): 1: /faction founds and runs one; they share the fourth team, take towns
+                and use ships together); arp_h9_factions_fee 100000 (What founding one costs, in dollars); arp_h9_factions_pay 0 (The most a faction's leader can give a rank as
+                its pay); arp_h9_faction_window 1 (1: /faction opens the faction window (members, ranks and what each may do)). /faction, chat: Your faction: its people, ranks
+                and bank, or founding one (docs\ARP_FACTIONS.txt). arp_h9_faction <list | rename | end> [number] ["name"], the server's console: Lists the player-made factions,
+                renames one or ends one. With the central books, renaming and ending are done by a site admin. docs\ARP_FACTIONS.txt.
+   Bounties     arp_h9_wanted 1 (Bounties (ARP_H9Wanted, docs\ARP_WANTED.txt). 1: the Middle Sea Republic, the Insurrection and each player-made faction put a bounty on who
+                hurts, kills, cuffs, ties, gags or robs its people, or robs a shop or picks a lock in ...); arp_h9_wanted_hit 40, arp_h9_wanted_kill 750, arp_h9_wanted_crime
+                200 (What hurting (at most once a second), killing and each of the other crimes put on him); arp_h9_wanted_max 10000, arp_h9_wanted_sink 100 (The highest bounty
+                of one faction, and how much each bounty sinks in a minute of play (0: never)); arp_h9_wanted_attack 1000 (From this bounty on the bots of the Republic or the
+                Insurrection attack him on sight); arp_h9_wanted_pay 100, arp_h9_wanted_payee 1 (What paying costs, in percent of the bounty. 1: the player who is paid gets the
+                money); arp_h9_wanted_reward 100 (Who kills a wanted player gets this percentage of all the bounties on him into his wallet, and they are gone; a bot that kills
+                him gets nothing); arp_h9_wanted_again 7 (The same player is paid for killing the same player once in this many days; until then the bounty waits for somebody
+                else); arp_h9_wanted_own 1 (1: a crime against his own faction counts as well). /wanted, chat: Which factions have a bounty on you, and how much.
+                docs\ARP_WANTED.txt.
+   Patrols' law arp_h9_law_fine 500 (The law of the Republic's patrols (ARP_H9Wanted; tsrp_roambots_halt and tsrp_roambots_seize have them stop people): the fine for each
+                weapon without a licence and each piece of contraband, from the wallet, then from the bank, ...); arp_h9_law_dealers "Black Market" (The dealers whose goods are
+                contraband when no other shop sells them: a piece of their names); arp_h9_law_contraband "Smuggler;M61 Grenade" (More contraband: pieces of the names of items,
+                ; between them); arp_h9_law_maps "h9_tsrp_hive" (The maps whose shops and black market dealers count on every map, ; between them, so that what only the hive's
+                black market sells is contraband on a map without shops as well. "": only the shops of the map that is played).  docs\ARP_WANTED.txt.
+   Town law     arp_h9_town_law 1 (1: the faction that holds a town is the law there).  docs\ARP_WANTED.txt.
+   Prices       arp_h9_market 1 (Moving prices. 1: every item has its own price level at every salesman, a percent of what npcs.ini says, the same for what he asks and what he
+                pays); arp_h9_market_min 70, arp_h9_market_max 140 (The lowest and the highest level, in percent of the normal price); arp_h9_market_every 600 (Seconds between
+                two steps of the drift. A price takes about half an hour to get most of the way to where it is going, and about every hour it goes somewhere else);
+                arp_h9_market_trade 1 (Percent points one item bought or sold moves its level); arp_h9_market_fixed "Uniform,Deed,Fuel,Transponder,License,Card,Subscription"
+                (An item whose name holds one of these words keeps npcs.ini's price). arp_h9_market_show [salesman], the server's console: The price levels of the salesmen
+                whose name holds the word, or of all. arp_h9_market_step [steps], the server's console: Lets the prices drift now, as if that many steps had passed.
+                docs\ARP_H9_ADDITIONS.txt.
+   Prices       arp_h9_npcmove 900 (A salesman whose block of npcs.ini has  spot "x y z"  lines (the hive's Black Market) does not stay in one place: the seconds he stays, 30
+                percent more or less each time). arp_h9_npcmove_show, the server's console: The salesmen who move, and where they are. arp_h9_npcmove_now, the server's console:
+                Moves them now. docs\ARP_H9_ADDITIONS.txt.
+   Prices       arp_h9_shopbuy 1 (What the salesmen buy (shops, gun shops, doctors)).  docs\ARP_H9_ADDITIONS.txt.
+   Adventure    arp_h9_adventure 1 (Apollo RP on adventure maps (adv_...), 1: the character has his wallet, bank, items, trading and ships there too); arp_h9_adventure_teams 1
+                (1: the teams of roleplay maps play on adventure maps too: the Republic, the Insurrection, the Proletarians and the player-made factions, friendly fire
+                included, with their bounties); arp_h9_adventure_guns 0 (For arp_h9_gear 0. 1: Apollo RP's weapons and ammunition can be used on adventure maps too).
+                docs\ARP_INVENTORY.txt.
+   Central      arp_h9_central_notice 1 (A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this
+                server only); arp_h9_central_grace 300 (How long havoc9.org may refuse this server while central characters are in play, in seconds). arp_h9_central_pick
+                <player> <slot>, not typed: The character screen: plays the character of that slot. arp_h9_central_new <player> <slot> <gender> <name>, not typed: The character
+                screen: a new central character. arp_h9_central_del <player> <slot>, not typed: The character screen: deletes the character of that slot. arp_h9_central_leave
+                <player>, not typed: The character screen: saves the character and leaves the world. docs\ARP_CENTRAL.txt.
+   Characters   arp_h9_chars 1 (A record for each character (ARP_H9Chars). A player can have several characters on a server (the character screen, /characters)). /characters,
+                chat: Leaves the world and opens the character screen. arp_h9_char <player> <character>, not typed: msscript says which local character is in play; the answer
+                is in arp_h9_char_got. arp_h9_char_out <player>, not typed: The same, when the player leaves the world. arp_h9_char_del <player> <character>, not typed: Whether
+                a local character may be deleted; the reason against it is in arp_h9_char_why. docs\ARP_CENTRAL.txt.
+   Bodies       arp_h9_botloot 1, arp_h9_botloot_min 10, arp_h9_botloot_max 60, arp_h9_botloot_chance 25, arp_h9_botloot_items
+                "Cigarette;Lighter;Soda;Beer;Hotdog;Hamburger;Flashlight;Phone Prepaid Card" (1: a killed bot leaves a body that can be searched, as a player's: some credits
+                (from _min to _max), and in _chance of a hundred one thing of _items (split by ;)).  docs\ARP_INVENTORY.txt.
+   Bodies       arp_h9_deathloot 1 (The bodies of the dead: 1 leaves everything a player carried, and the wallet that arp_wallet_death empties, in his body, where anyone can
+                take it with the use key); arp_h9_deathloot_time 150 (The seconds a body can be searched (10 to 3600). After that it is gone, with what nobody took).
+                docs\ARP_INVENTORY.txt.
+   Containers   arp_h9_boxglow 1 (1: containers that stay (a home's storage, a ship's crates) have a soft light in the colour above, drawn by an up-to-date HAVOC 9 game).
+                docs\ARP_INVENTORY.txt.
+   Containers   arp_h9_homes 1 (Home storage (ARP_H9Homes). 1: a storage container stands in every property that has an owner); arp_h9_homes_slots 48 (The cells of one
+                container). arp_h9_homes_list, the server's console: The storage containers of the map's properties, their owners and how many stacks each holds.
+                docs\ARP_INVENTORY.txt.
+   Containers   arp_h9_trash 1 (Trash cans and dumpsters (ARP_H9Trash). 1: the use key searches them); arp_h9_trash_refill 900 (The seconds until a can that was searched is
+                filled again); arp_h9_trash_empty 45 (How many of 100 cans have nothing in them when they are filled). arp_h9_trash_list, the server's console: The trash cans
+                and dumpsters of the map and what is in them. docs\ARP_INVENTORY.txt.
+   Uniforms     arp_h9_uniforms_only 1 (1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only); arp_h9_uniforms_hide 1 (1: a disguise also
+                hides who wears it: people see the uniform's cover name and faction, and no job, until he hurts somebody, is searched or dies).  docs\ARP_UNIFORMS.txt.
+   Pay          /paybounty, chat: Pays the bounty that the faction of the person you look at has on you. docs\APOLLO_RP.txt.
+   Storing      /store, chat; arp_storegun does the same, on the key O: Puts the weapon in your hands into your inventory, with its rounds and attachments.
+                docs\ARP_INVENTORY.txt.
+   Players      arp_h9_wrist 1 (1: while a window or menu of Apollo RP is open for a player (the inventory, a search, a trade, a shop, a terminal, any item's menu) his left
+                wrist comes up as if to look at a watch, the fist closed and a purple light on it; ...); arp_h9_doorlock 1 (1: a property's locked door that the map lets be
+                used by hand opens with the use key only for who may open it (the owner, a key, the property's letters)); arp_h9_heal 1 (Heal in that menu: 1 lets a player
+                offer to treat the one he looks at, who accepts or declines); arp_h9_heal_medic 100 (How much of the full health a medic gives back at a time, in percent);
+                arp_h9_guns 1 (Weapons keep what is in them (ARP_H9Guns). 1: arp_storegun (key O) or /store puts the weapon in a player's hands into the inventory, and its item
+                gives it back with the same rounds, spare rounds and attachments; and a player ...). /ship, chat: In open space: back aboard your ship. arp_h9_guns_list, the
+                server's console: For each player: how many weapons are stored and how many are still to be handed back. arp_h9_additem <player> <count> <item>, not typed:
+                msscript gives a player an item with it; the answer is in arp_h9_additem_got. docs\ARP_H9_ADDITIONS.txt.
    A server must be restarted fully (not an amxx reload) for a new cvar to register.

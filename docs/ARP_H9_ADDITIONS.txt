@@ -52,7 +52,7 @@ CONTENTS
      Switch   arp_hud_panel (plugin 1, no arp.cfg line, 0 = everybody gets the text HUD, live) and arp_hud_refresh
               (plugin 10 seconds, 5 to 60, live). A player: cl_h9_arphud 0, and one switch for each part:
               cl_h9_arphud_left, _top, _side, _notice, _title, _wallet, _bank, _payday, _salary, _job, _status,
-              _extra, _needs, _plaque, _icon and _shrink. cl_h9_arphud_list prints them.
+              _extra, _needs, _plaque, _wanted, _icon and _shrink. cl_h9_arphud_list prints them.
 
 1.4  THE PLAQUE: WHAT YOU LOOK AT SAYS WHAT IT IS  [docs\APOLLO_RP.txt 2; docs\ARP_CONTENT.txt 9; ORIGIN 41, 47]
      What     a plate in the middle of the screen says what the door, NPC or player under the crosshair is.
@@ -113,7 +113,8 @@ CONTENTS
               in the vents, so a recruit is brought in.
      You see  press E at an office: a menu to Join (the faction's entry post, Cadet or Recruit), for a Proletarian, or Leave the faction (back to Unemployed), for a
               member of that office's faction. Your team follows your job at once. arp_fire by a superior, an admin's arp_setjob and /unemploy also take a member out. An
-              employment offer (arp_employ) joins a faction without an office, as before.
+              employment offer (arp_employ) joins a faction without an office, as before. "Get your uniform (free)" gives a member the faction's uniform, one at a time;
+              its model comes with the uniform put on, not with the job (arp_h9_uniforms_only, 5.6).
      Switch   arp_h9_recruit (plugin 0, arp.cfg 1; 0 = an office says it is not hiring; live) and arp_h9_recruit_wait (plugin 0, arp.cfg 300 seconds between two choices of one player).
               The post of an office is the line  hirejob "<job>"  of its npcs.ini block.
 
@@ -171,21 +172,42 @@ CONTENTS
 
 2.7  PAY: UNEMPLOYED PAYS 0, PAY.INI AND A PERCENT  [docs\APOLLO_RP.txt 8; docs\ARP_CONTENT.txt 3; ORIGIN 49]
      What     a map's pay.ini sets what a job is paid, and one percent scales every salary. Unemployed is paid 0.
-     You see  an Unemployed character's HUD says Salary: $0/hr and his bank does not move at payday. A Citizen is
-              paid 10 every 60 seconds ("/hr" is upstream's word for it), into the bank.
+     You see  an Unemployed character's HUD says Salary: $0/hr and his bank does not move at payday. A Citizen
+              earns 10 a minute: $600/hr, paid into the bank at each payday.
      Switch   arp_h9_pay_percent (plugin 100, arp.cfg 100; 100 with no pay.ini = stock; live) and the map's pay.ini
-              (a file read when the map loads; one line such as "Citizen" 12).
+              (a file read when the map loads; one line such as "Citizen" 12). arp_h9_payday: real minutes from
+              one payday to the next (plugin 0 = stock, every 60 seconds; arp.cfg 60; live).
      Admin    arp_h9_pay_dump lists each job's row, its pay.ini line, what it is paid, and what ARP_Core (the main
               plugin) says it is paid.
 
 
 2.8  ROBBING A SHOP ON THE HIVE  [docs\ARP_CONTENT.txt 6, rob.ini]
      What     eleven of the hive's shops can be robbed: the cantinas, the stores, the two ammunition counters and the supermarket.
-     You see  the shop's menu starts with "* Rob". It needs 3 players and 1 police officer on the server; the police cannot rob; the robber
+     You see  the shop's menu starts with "* Rob". It needs 3 players and 1 police officer on the server (in a town that a faction holds, 1 member
+              or soldier of that faction in his place: arp_h9_town_law); the police cannot rob; the robber
               takes 10 to 20 credits a second up to 300 to 800; the alarm sounds and red lights flash; it ends when he is cuffed, killed,
               leaves the shop or has taken it all; 120 seconds must pass between two robberies (one clock for the map).
      Switch   the data: a profile in the map's rob.ini and a robprofile line in the shop's npcs.ini block. Delete either and that shop is safe.
               Before 2026-11-13 the hive had neither, so no shop showed "* Rob". Every number is a line of the profile.
+
+2.8a BANKS, BANK TERMINALS AND ATMS  [ARP_NPCs]
+     What     money goes in and out by a menu, at a banker, a bank terminal and an ATM.
+     You see  press E: your wallet and your bank account, Withdraw and Deposit, then an amount from 10 to 1000, all of it, or one you type. A faction's
+              member has its bank there too. /withdraw and /deposit with an amount work anywhere at the counter; you need not look at the banker.
+              An ATM asks for an ATM Card, a bank does not. A bank can be robbed only when its npcs.ini block has a robprofile; the hive's have none.
+     Switch   none.
+
+2.9  WHAT THE SALESMEN BUY, AND PRICES THAT MOVE  [docs\ARP_CONTENT.txt 8; ARP_NPCs]
+     What     shops, gun shops and doctors buy goods too, each by its own list, and every price drifts: buy where it is low, sell where it is high.
+     You see  press E: Buy and Sell (a gun shop has Sell as its fourth row). Sell lists what you have first, with how many, then what else he buys and for how much; pick
+              one, then 1, 5 or all. (high) and (low) behind a price: 10 percent or more off the normal one. A price that changed while you read is shown again, not charged.
+     How      npcs.ini:  buy "Steak 72"  beside  sell "Steak 90". Both H9 maps list what each salesman sells at 80 percent, a gun shop pays 10 percent for a gun, the Black Market 40. One level for each item at each salesman, 70 to 140
+              percent, moves both prices; a purchase raises it a point, a sale lowers it a point. He never pays more than nine tenths of what he asks himself.
+              Kept in data\h9_market_<map>.txt. Uniforms, deeds, fuel, licences and cards keep their prices.
+              The hive's Black Market goes to another of his ten dark places about every 15 minutes, unseen ( spot "x y z"  lines; arp_h9_npcmove, seconds, 0: he stays).
+              The server's console: arp_h9_npcmove_show says where he is, arp_h9_npcmove_now sends him on.
+     Switch   arp_h9_shopbuy (plugin 0, arp.cfg 1; live), arp_h9_market (plugin 0, arp.cfg 1; live), arp_h9_market_min, _max, _every, _trade, _fixed.
+              The server's console: arp_h9_market_show [salesman] lists every price, arp_h9_market_step [n] moves them on.
 
 3. NEEDS
 --------
@@ -245,6 +267,15 @@ CONTENTS
      Switch   arp_h9_search (plugin 1, arp.cfg 1; 0 = stock: "That player cannot make an exchange now."),
               arp_h9_search_range (150) and arp_h9_search_money (1; 0 = items only). All live.
 
+4.4a THE BODIES OF THE DEAD, AND QUEST ITEMS  [docs\ARP_INVENTORY.txt 11; ORIGIN 72]
+     What     everything a player carries, and his wallet, stays in his body when he dies. Anyone can take it for 150
+              seconds. Items marked quest in inventory.ini stay with him.
+     You see  look at a body: it says whose it is. Press E: a window shows what is in it beside your own cells. Drag or
+              double-click to take, or TAKE ALL. Then the body fades, and the rest is gone. A quest item cannot be dropped, given or
+              taken; dropping it twice within ten seconds destroys it.
+     Switch   arp_h9_deathloot (plugin 1, arp.cfg 1; 0 = stock: the items stay with him) and arp_h9_deathloot_time
+              (150). Both live, for the next death. The wallet follows stock ARP's arp_wallet_death.
+
 4.5  THE MENU OF THE USE KEY ON A PLAYER  [docs\ARP_INVENTORY.txt 10; docs\ARP_INVENTORY_WINDOW.txt 7; ORIGIN 50]
      What     the use key on a living player opens a menu with a cursor, in place of the offer of an exchange. It is
               the plugin ARP_H9Ctx, which is H9's own.
@@ -256,7 +287,7 @@ CONTENTS
               1000") and arp_h9_ctx_give_amounts ("10 50 100 500 1000"). A player: cl_h9_ctxmenu 0.
               Admin: arp_h9_ctx_dump.
 
-4.6  CUFFS, TAPE AND ROPE AS ITEMS, AND THE HANDCUFF SYMBOL  [ORIGIN 38, 39; docs\ARP_ITEMS.txt 5, 6, 9]
+4.6  CUFFS, TAPE AND ROPE AS ITEMS, AND THE HANDCUFF SYMBOL  [ORIGIN 38, 39; docs\ARP_ITEMS.txt 5, 6, 10]
      What     three items that stock ARP listed but could not sell or use, and a symbol over a cuffed head.
      You see  Police cuff with /cuff and need no item. Anyone else uses one Cuffs. Whoever frees him is given it
               back, unless he is police. Tape gags a mouth (chat, team chat, and voice with arp_voice 1) until
@@ -279,13 +310,28 @@ CONTENTS
      Switch   h9_customweapons (the game's own cvar). With 0 the game cannot make them: the item gives itself back
               and says so.
 
-4.9  THE ITEM CATALOGUE  [docs\ARP_ITEMS.txt 12]
+4.9  THE ITEM CATALOGUE  [docs\ARP_ITEMS.txt 13]
      What     a list of every item, 96 of them (93 with arp_h9_restraints 0): its number, what using it does and
               which shop sells it for how much.
      You see  arp_itemlist in your console (pages of 30: arp_itemlist 30, 60, 90). An admin gives an item with
               arp_createitems "<player>" "<item>" <n>.
      Switch   none. tools\gen_items.py writes the catalogue from the sources. tools\check_items.py checks it against
               the sources and against a capture of arp_itemlist.
+
+
+4.10 WEAPONS OFF THE GROUND, AND THE DROP KEY  [docs\ARP_INVENTORY.txt 12]
+     What     a gun you pick up on a roleplay map, a dead bot's too, is an item of your inventory like a bought one.
+     You see  its picture and its condition, 20 to 80 percent by chance. T drops the gun in your hands out of the inventory as well.
+              O stores it.
+     Switch   arp_h9_gear (0 = the guns of the ground are the game's own, as stock); msscript_found_wear "3 12".
+
+4.11 TRASH CANS AND DUMPSTERS  [configs\arp\trash.ini; ARP_H9Trash]
+     What     they are searched with the use key, on every map: by the model's name, dumpsters by the map's trash.ini.
+     You see  scrap metal, waste oil, junk (cans, bottles, newspapers, rags, rotten food, batteries) and now and then something useful.
+              45 of 100 have nothing. TAKE ALL empties one. It fills again 15 minutes after it was filled. A scrap dealer buys scrap for 10, waste oil
+              for 20 and junk for 1 to 4, before his price moves (2.9).
+     Switch   arp_h9_trash (plugin 0, arp.cfg 1), arp_h9_trash_refill (900 seconds), arp_h9_trash_empty (45). What is in them and how
+              often: configs\arp\trash.ini.
 
 
 5. TEAMS, DOORS AND THE WORLD
@@ -336,6 +382,20 @@ CONTENTS
               most bullets. A shelf is not sure cover: some shots go through.
      Switch   arp_h9_propclip (plugin 0, arp.cfg 1; 0 = stock; live, looked at every second) and the map's
               propclip.ini (a file). tools\propclip_tool.py makes its lines and checks them against the map.
+
+5.6  UNIFORMS  [docs\ARP_UNIFORMS.txt; ORIGIN 70]
+     What     uniform items that put one of a faction's models on (the plugin ARP_Uniforms, H9's own), through the
+              faction model force (ARP_ForceModel).
+     You see  the items MSR Uniform, Insurgent Uniform and the smugglers' copies (Smuggler's MSR Uniform, Smuggler's
+              Insurgent Uniform, 200000 at the Black Market). Using one opens a picker: a base model, then its variant
+              (Clean, Dust, Soot ...). The HUD says "Uniform: <name>". Taking it off (the item again, say /takeoff)
+              brings back the model he had. It comes off by itself when the item leaves him or his faction may not
+              wear it, and is kept with the character across a reconnect and a map change. Only the uniform's faction
+              may wear it; a smuggler's copy anyone, while disguises are on. The uniforms are configs\arp\uniforms.ini.
+              A faction's recruiter gives it, free, one each. With arp_h9_uniforms_only (plugin 0, arp.cfg 1; 0 = the model comes
+              with the job) a member without it on is dressed as a citizen, except on a map with no recruiter of the faction.
+     Switch   arp_h9_uniforms (plugin 0, arp.cfg 1; 0 = stock; live) and arp_h9_uniforms_disguise (plugin 0, arp.cfg 1;
+              live). Both need arp_h9_forcemodel 1 and arp_h9_pro_anymodel 0.
 
 
 6. THE HIVE MAP'S DATA
@@ -460,7 +520,11 @@ plugin uses when no file sets the cvar. "arp.cfg" is what the file ships; (none)
 A value typed at the server console lasts until the next map load, when arp.cfg is read again. To keep a value,
 put it in arp.cfg.
 
+One switch holds all of them at their stock values: arp_h9 0 (arp.cfg ships 1; the plugin ARP_H9Switch). Set it in
+arp.cfg and change the map. arp_h9_state lists the switches that are not at their stock value.
+
   cvar                      plugin                 arp.cfg                a change counts
+  arp_h9                    1                      1                      0 live for most; 1 from the next map
 
   MENUS, HUD AND WHAT YOU LOOK AT
   arp_h9_vgui               1                      1                      live
@@ -495,6 +559,13 @@ put it in arp.cfg.
   arp_h9_pay_percent        100                    100                    live
   arp_h9_recruit            0                      1                      live, at each use
   arp_h9_recruit_wait       0                      300                    live, at each use
+  arp_h9_shopbuy            0                      1                      live, at each use
+  arp_h9_market             0                      1                      live, within 5 seconds
+  arp_h9_market_min         70                     70                     live
+  arp_h9_market_max         140                    140                    live
+  arp_h9_market_every       600                    600                    live
+  arp_h9_market_trade       1                      1                      live
+  arp_h9_market_fixed       (a list of words)      (the same)             live
 
   NEEDS
   arp_hunger_enabled        1                      1                      live
@@ -511,6 +582,8 @@ put it in arp.cfg.
   arp_h9_search             1                      1                      live
   arp_h9_search_range       150                    150                    live
   arp_h9_search_money       1                      1                      live
+  arp_h9_deathloot          1                      1                      live
+  arp_h9_deathloot_time     150                    150                    live
   arp_h9_restraints         1                      1                      map change
   arp_h9_rope_length        150                    150                    live
   arp_h9_cuffsprite         1                      1                      0 live; 1 needs a map change
@@ -528,6 +601,17 @@ put it in arp.cfg.
   arp_godwindows            0                      0                      map change
   arp_h9_zonefix            1                      1                      zones: map change; touch: live
   arp_h9_propclip           0                      1                      live, once a second
+  arp_h9_uniforms           0                      1                      live, within a second
+  arp_h9_uniforms_disguise  0                      1                      live, within a second
+  arp_h9_uniforms_only      0                      1                      live, within a second
+
+  TRASH AND WEAPONS
+  arp_h9_trash              0                      1                      live
+  arp_h9_trash_refill       900                    900                    live, when a can is filled
+  arp_h9_trash_empty        45                     45                     live, when a can is filled
+
+  THE LARGE PARTS have their switches in their own guides: ships docs\ARP_SHIPS.txt, factions ARP_FACTIONS.txt, bounties,
+  patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.
 
   DATA AND CHARACTERS
   arp_mapsql_autoload       1                      1                      map change
@@ -548,6 +632,7 @@ A PLAYER'S CONSOLE (H9's client only)
   cl_h9_inventory            opens or closes the inventory window. To bind it: bind i cl_h9_inventory.
   cl_h9_trade_accept, cl_h9_trade_decline    answer an offered exchange without the mouse.
   cl_h9_ctxmenu 0|1          the menu of the use key on a player (1). 0 keeps the use key as it was.
+  say /uniform, say /takeoff the menu of the uniform you wear, and taking it off (arp_uniform, arp_uniform_off).
   cl_h9_vgui_color r g b     the colour of every H9 panel. cl_h9_vgui_scale sets their size.
   cl_h9_aimplaque 0|1        0 draws the game's own names over players again, even on a roleplay map.
   cl_h9_arphud_list, cl_h9_arpinv_state, cl_h9_ctxmenu_state    print what the game has read, to find out why a panel,
@@ -560,6 +645,7 @@ AN ADMIN'S CONSOLE (the server's console, rcon, or a player who holds the ARP ad
   arp_h9_ctx_dump <player> [<target>]    the context menu a player has up, or the one the use key would give.
   arp_h9_tax_dump, arp_h9_tax_value <property> <price>, arp_h9_tax_towns     the property tax and the treasuries.
   arp_h9_pay_dump            what every job is paid.
+  arp_h9_uniforms_list       the uniforms as read from uniforms.ini, their models by base and variant, and who wears what.
   arp_config                 the ARP admin menu. Entry 3 loads a map's .sql file by hand.
   arp_setjob, arp_createmoney, arp_createitems    give yourself a job, money or an item (docs\ARP_ADMINS.txt 8).
 
@@ -595,6 +681,7 @@ The docs say these were checked without a game, or not at all. The doc that says
   * Cafe Avalon Cantina and the two Bank Terminals: that the invisible model draws nothing on a real client, the use
     key and the teller's menu at a terminal, a person's touch of the automatic doors (a bot's was tested), and the
     Location line on a real HUD [docs\ARP_CONTENT.txt 8].
+  * Uniforms: nothing has been seen in a game; the plugin compiles [docs\ARP_UNIFORMS.txt 10].
   * Solid props: that the box is not drawn on any client, and that a client's own movement agrees with the
     server's, are read from the engine's source and not seen. Most shots stop at a shelf, not all [ORIGIN 48].
 
@@ -615,6 +702,7 @@ plugins with H9's changes. apollo-rp\ORIGIN.txt and the H9-*.patch files beside 
   docs\ARP_ADMINS.txt         giving a player ARP admin; giving yourself money, items and a job to test with
   docs\ARP_CONTENT.txt        the jobs, items, shops, NPCs, zones and properties of the two maps
   docs\ARP_ITEMS.txt          every item: its number, what it does and who sells it
+  docs\ARP_UNIFORMS.txt       the uniforms: the rule with the model force, the picker, uniforms.ini, where they are kept
   docs\ARP_INVENTORY.txt, docs\ARP_INVENTORY_WINDOW.txt    the inventory, exchange, search, credit sign and context
                               menu; and the client's half of those windows
   docs\H9_VGUI.txt            the H9 panels. 1e is ARP's menus and HUD.
