@@ -269,6 +269,11 @@ if exist "%SRC%sound\h9\trash" (
     xcopy /y /q /i "%SRC%sound\h9\trash\*.wav" "%TSROOT%\..\..\sound\h9\trash\" >nul
     echo   synced sound\h9\trash\*.wav
 )
+REM a permanent death (apollo-rp's ARP_H9Central)
+if exist "%SRC%sound\h9\ck" (
+    xcopy /y /q /i "%SRC%sound\h9\ck\*.wav" "%TSROOT%\..\..\sound\h9\ck\" >nul
+    echo   synced sound\h9\ck\*.wav
+)
 REM the transporter's light and sounds (apollo-rp's ARP_H9Beam)
 if exist "%SRC%sprites\h9_beam.spr" copy /y "%SRC%sprites\h9_beam.spr" "%TSROOT%\..\..\sprites\" >nul
 if exist "%SRC%sound\h9\beam" (

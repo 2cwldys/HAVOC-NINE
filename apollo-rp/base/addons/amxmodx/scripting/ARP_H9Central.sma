@@ -58,6 +58,7 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_Chat>
+#include <ApolloRP_H9Cover>
 
 #pragma dynamic 65536
 
@@ -77,6 +78,12 @@ enum { ST_NONE = 0, ST_SCREEN, ST_CLAIM, ST_LOADED, ST_LEAVE }   // ST_LEAVE: sa
 
 new p_central, p_debug, p_grace, p_ck
 new bool:g_dead[MAXPL]             // his character is dead for good: it is being buried
+new g_ckHow[MAXPL][96]             // and what it died of, for the notice (arp_h9_ck_notice)
+new g_ckBy[MAXPL][48]              // what another plugin hurts him with (H9Central_DeathBy),
+new Float:g_ckByAt[MAXPL]          // and when it said so
+new const CK_SOUND[] = "h9/ck/toll.wav"
+new bool:g_ckSound
+new p_ckNote
 new bool:g_use            // this map uses the central database (arp_h9_central)
 new bool:g_useSaid
 new bool:g_off            // havoc9.org does not authenticate this server: local for the rest of the map
@@ -143,7 +150,14 @@ enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_REN
 	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS }
 
 public plugin_precache()
+{
 	h9vgui_precache()
+	if (h9_cfg_num("arp_h9_ck_notice", 0) && file_exists("sound/h9/ck/toll.wav", true))
+	{
+		precache_sound(CK_SOUND)
+		g_ckSound = true
+	}
+}
 
 public plugin_init()
 {
@@ -156,6 +170,7 @@ public plugin_init()
 	h9vgui_init("arpcentral")
 	p_grace = register_cvar("arp_h9_central_grace", "300")   // seconds havoc9.org may refuse this server before those in play get their local characters
 	p_ck = register_cvar("arp_h9_central_ck", "0", FCVAR_SPONLY)
+	p_ckNote = register_cvar("arp_h9_ck_notice", "0")
 	set_pcvar_num(p_ck, 0)
 	register_event("DeathMsg", "EventDeath", "a")
 	set_task(40.0, "Graves")
@@ -613,9 +628,81 @@ public EventDeath()
 		return
 	}
 	g_dead[id] = true
-	log_amx("[arp_h9_central] %s (%s) is dead for good", g_charName[id], g_member[id])
+	ck_how(id, read_data(1), g_ckHow[id], charsmax(g_ckHow[]))
+	log_amx("[arp_h9_central] %s (%s) is dead for good: %s", g_charName[id], g_member[id], g_ckHow[id])
 	tell(id, "%s is dead. This world knows no second life: your character is buried.", g_charName[id])
 	set_task(0.5, "Bury", id)
+}
+
+// Another plugin (callfunc) is about to hurt him with something that has no name of its own: "Starved to death"
+public H9Central_DeathBy(id, const text[])
+{
+	if (id < 1 || id >= MAXPL)
+		return
+	copy(g_ckBy[id], charsmax(g_ckBy[]), text)
+	g_ckByAt[id] = get_gametime()
+}
+
+// What he died of, from the death message (killer, victim, the weapon's or the monster's name, 1 for a monster) and from what hurt him last
+ck_how(id, killer, out[], len)
+{
+	new with[40], name[33], cls[32]
+	read_data(3, with, charsmax(with))
+	if (killer >= 1 && killer < MAXPL && killer != id && is_user_connected(killer))
+	{
+		if (!h9_cover(killer, name, charsmax(name)))
+			get_user_name(killer, name, charsmax(name))
+		if (with[0] && !equal(with, "world") && !equal(with, "player"))
+			formatex(out, len, "Killed by %s (%s)", name, with)
+		else
+			formatex(out, len, "Killed by %s", name)
+		return
+	}
+	if (read_datanum() > 3 && read_data(4) == 1)
+	{
+		formatex(out, len, "Killed by %s", with)
+		return
+	}
+	if (g_ckBy[id][0] && get_gametime() - g_ckByAt[id] < 0.5 && get_gametime() >= g_ckByAt[id])
+	{
+		copy(out, len, g_ckBy[id])
+		return
+	}
+	new by = pev(id, pev_dmg_inflictor), Float:fall
+	if (by > 0 && by != id && pev_valid(by))
+		pev(by, pev_classname, cls, charsmax(cls))
+	pev(id, pev_flFallVelocity, fall)
+	if (pev(id, pev_waterlevel) >= 3 && !cls[0])
+		copy(out, len, "Drowned")
+	else if (!cls[0] && fall > 350.0)
+		copy(out, len, "Fell to their death")
+	else if (contain(cls, "door") != -1)
+		copy(out, len, "Crushed by a door")
+	else if (contain(cls, "plat") != -1 || contain(cls, "train") != -1)
+		copy(out, len, "Crushed by a lift")
+	else if (contain(cls, "rotating") != -1 || contain(cls, "pushable") != -1 || contain(cls, "pendulum") != -1)
+		copy(out, len, "Crushed by a machine")
+	else if (contain(cls, "laser") != -1 || contain(cls, "beam") != -1)
+		copy(out, len, "Burned by a laser")
+	else if (contain(cls, "explosion") != -1 || contain(cls, "grenade") != -1 || contain(cls, "breakable") != -1)
+		copy(out, len, "Killed by an explosion")
+	else if (equal(cls, "trigger_hurt") || contain(cls, "func_") != -1)
+		copy(out, len, "Killed by a hazard of this place")
+	else
+		copy(out, len, killer == id ? "By their own hand" : "Nobody knows how")
+}
+
+// To everybody in the server, in red at the top of the screen, with a short sound
+ck_tell(id)
+{
+	if (!get_pcvar_num(p_ckNote))
+		return
+	new text[160]
+	formatex(text, charsmax(text), "%s IS DEAD FOR GOOD^n%s", g_charName[id], g_ckHow[id])
+	set_hudmessage(255, 40, 40, -1.0, 0.1, 0, 0.0, 6.0, 0.1, 1.5, -1)
+	h9vgui_alert(0, "ck", H9V_NOTICE_BANNER, text, 255, 40, 40, 0.1, 6.0, 1.5)
+	if (g_ckSound)
+		client_cmd(0, "spk ^"%s^"", CK_SOUND)
 }
 
 public Bury(id)
@@ -634,6 +721,7 @@ public H9Central_Spared(id)
 buried(id)
 {
 	g_dead[id] = false
+	ck_tell(id)
 	new member[24]
 	copy(member, charsmax(member), g_member[id])
 	tell(id, "Your character is gone for good. Make a new one, or go on with another of yours.")

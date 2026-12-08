@@ -248,7 +248,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 90
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 91
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -580,7 +580,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Soldiers: arp_h9_follow, arp_h9_hunters, arp_h9_hunters_all, arp_h9_hunters_far, arp_h9_hunters_near, arp_h9_hunters_wait.
     Prices: arp_h9_market, arp_h9_market_every, arp_h9_market_fixed, arp_h9_market_max, arp_h9_market_min, arp_h9_market_trade, arp_h9_npcmove, arp_h9_shopbuy.
     Adventure: arp_h9_adventure, arp_h9_adventure_guns, arp_h9_adventure_teams.
-    Central: arp_h9_central_grace, arp_h9_central_notice.
+    Central: arp_h9_central_grace, arp_h9_central_notice, arp_h9_ck_notice.
     Bodies: arp_h9_botloot, arp_h9_botloot_chance, arp_h9_botloot_items, arp_h9_botloot_max, arp_h9_botloot_min, arp_h9_deathloot, arp_h9_deathloot_time.
     Containers: arp_h9_boxglow, arp_h9_trash_empty, arp_h9_trash_refill.
     Uniforms: arp_h9_uniforms_hide, arp_h9_uniforms_only.

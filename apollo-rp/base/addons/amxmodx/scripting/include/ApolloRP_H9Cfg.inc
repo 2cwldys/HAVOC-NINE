@@ -117,6 +117,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_uniforms_disguise","0"},
 	{"arp_h9_central","0"},
 	{"arp_h9_central_notice","0"},
+	{"arp_h9_ck_notice","0"},
 	// the rest only shape an addition whose switch is above
 	{"arp_h9_central_debug",H9OFF_DETAIL},
 	{"arp_h9_hunters_all",H9OFF_DETAIL},

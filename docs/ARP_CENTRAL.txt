@@ -225,6 +225,7 @@ Which switch do you want? All of them are lines in arp.cfg, and count after a ma
   no bounties and no hunters                  arp_h9_wanted "0"
   no Apollo RP on adventure maps              arp_h9_adventure "0"
   no banner about the central database        arp_h9_central_notice "0"
+  no notice of a permanent death              arp_h9_ck_notice "0"
   original Apollo RP, none of H9's additions  arp_h9 "0"   (central is off as well)
 
 Patrols that stop and search people have theirs in configs\tsrp_roambots.cfg:
@@ -265,6 +266,9 @@ any map, is deleted, and its player is at the character screen.
 
 Central admins (section 4) and H9's site admins are spared: their characters die as without
 permanent death.
+
+Everybody in the server is told: the name in red at the top of the screen for a few seconds, who
+killed it or what it died of, and a short sound (arp_h9_ck_notice 0: nobody is told).
 
 Quitting does not help: the death is sent with the last save. If havoc9.org does not answer,
 the player waits at the screen until it does.

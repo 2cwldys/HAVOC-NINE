@@ -2857,6 +2857,9 @@
    arp_h9_central_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. It comes again when
        that changes. 0 (the plugin's own default): no banner.
+   arp_h9_ck_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       With permanent death on: everybody in the server reads for 6 seconds, in red at the top of the screen, whose character is dead for good and who or what killed it (a player
+       and the weapon, a monster, a fall, drowning, a door, a lift, a laser, an explosion), and hears a short sound. 0: nobody is told. The sound needs a map change after a 0.
    arp_h9_central_grace  (cvar, default 300; configs\arp\arp.cfg)
        How long havoc9.org may refuse this server while central characters are in play, in seconds. After that those in play get their characters of this server. The same time passes when the map they play is taken off the central list.
    arp_h9_central_pick <player> <slot>  (not typed)
