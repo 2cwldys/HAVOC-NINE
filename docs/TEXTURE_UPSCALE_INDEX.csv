@@ -3904,11 +3904,22 @@ glass_a_03,world,,H9XASH/ts/maps/xenoncity_true_b3v2_generated.wad,128,128,0,ok,
 glass_a_03,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,ok,59c1335d8f50ad39295f3203328a7b072291455cdc0768cba31dae14a7db68eb,common/glass_a_03.tga
 glass_a_03,world,,H9XASH/ts/maps/xenoncity_final.bsp,128,128,0,ok,59c1335d8f50ad39295f3203328a7b072291455cdc0768cba31dae14a7db68eb,common/glass_a_03.tga
 glass_blue1,world,,H9XASH/ts/maps/h9_tsrp_newbyzantium.bsp,64,64,0,ok,37e4ed23dfff9304c9ad94c6774a98a2cc009470843a06b9cfe7118766f016a2,common/glass_blue1.tga
-glass_bright,world,,H9XASH/ts/h9_meridian.wad,128,128,0,contested,624bc847ed85b199acdc1f222997e2d9f038d5a77e3af76fea2b2d8cb8574265,common/glass_bright.tga
-glass_dark,world,,H9XASH/ts/h9_meridian.wad,128,128,0,contested,7e545b91302b615c5658a334a72defe72fb694584829beb2af7f2b01641377fd,common/glass_dark.tga
-glass_dark,world,,H9XASH/ts/maps/alexandria_msr_b4v3_generated.wad,128,128,0,collision_unresolved,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,common/glass_dark.tga
-glass_dark,world,,H9XASH/ts/maps/alexandria_msr_b5_dc.wad,128,128,0,collision_unresolved,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,common/glass_dark.tga
-glass_med,world,,H9XASH/valve/halflife.wad,128,128,0,contested,1c0920d887842069b31e80717524484abfaac57eb6f88e0b7cfea92a2703ed41,common/glass_med.tga
+glass_bright,world,,H9XASH/ts/maps/ts_theatre.bsp,128,128,0,contested,f50b55ee52380a8e05dea6ed1170bcd4e1170f756185305e4282324734619383,common/glass_bright.tga
+glass_dark,world,,H9XASH/ts/maps/alexandria_msr_b4v3_generated.wad,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,H9XASH/ts/maps/alexandria_msr_b5_dc.wad,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,H9XASH/ts/maps/h9_tsrp_newbyzantium.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,H9XASH/ts/maps/ts_dietrich.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,H9XASH/ts/maps/ts_faculty.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,H9XASH/ts/maps/ts_parking.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_dark,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_spaceport.bsp,128,128,0,contested,f5c0583eed40f685b60722c06f853593ce0e9a27c15c30f531a2ff6614da3e91,common/glass_dark.tga
+glass_med,world,,H9XASH/valve/halflife.wad,128,128,0,ok,3d7b693216504f1a0ef74cd1e7ccc389f87799eb812ab82a594a09146dacab5d,common/glass_med.tga
+glass_med,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,ok,3d7b693216504f1a0ef74cd1e7ccc389f87799eb812ab82a594a09146dacab5d,common/glass_med.tga
+glass_med,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,128,128,0,ok,3d7b693216504f1a0ef74cd1e7ccc389f87799eb812ab82a594a09146dacab5d,common/glass_med.tga
+glass_med,world,,H9XASH/ts/maps/ts_dietrich.bsp,128,128,0,ok,3d7b693216504f1a0ef74cd1e7ccc389f87799eb812ab82a594a09146dacab5d,common/glass_med.tga
 glass_yellow1,world,,H9XASH/ts/maps/h9_tsrp_newbyzantium.bsp,64,64,0,ok,849458131fefba6dd8dd5504cc052f13a4b5938cbeb74af78f49d062cbed76ba,common/glass_yellow1.tga
 glassblue1,world,,H9XASH/ts/maps/ts_metro.bsp,128,128,0,ok,40207de5f469e7cc746d2be58a22376cfefd1c33b611b129e214d653bac72038,common/glassblue1.tga
 glassgreen,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,128,128,0,ok,436638d0e610d51ae192c98fe9d426e32a7711516aff87d1c142224e7cfb3281,common/glassgreen.tga
@@ -4148,6 +4159,7 @@ gryrstdr1,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,64,128,0,ok,e063c8f332c4b3
 gryrstdr1,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,64,128,0,ok,e063c8f332c4b33560c1f312ded27783396c504690dc85f5e60f756364445e44,common/gryrstdr1.tga
 h_concrete4,world,,H9XASH/ts/specialists.wad,256,256,0,ok,cea0a4b61f7f51bcd2a3bd6e7ab88c99cb75fd93be5b33c388eeb0bd59eb1f5f,common/h_concrete4.tga
 h,world,,H9XASH/ts/maps/ts_lobby.bsp,256,256,0,ok,38081bd16f48d4457540a46b89a138e8190e8976f63306bd455f661e10d610af,common/h.tga
+h9p_glass,world,,tools/texpack/art.mjs,512,512,0,ok,3d7b693216504f1a0ef74cd1e7ccc389f87799eb812ab82a594a09146dacab5d,common/h9p_glass.tga
 hal17,world,,H9XASH/ts/maps/ts_metro.bsp,176,128,0,ok,8310d675fb3634fcd445d51cf1933d629a13d85c7f217059bc8fc32f865994fc,common/hal17.tga
 halldoor1b,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,64,128,0,ok,6b9beefff76a760ed77b4670c2ae407cb98da4cc849e0974da0090cfe333ba6e,common/halldoor1b.tga
 hanz_chair,world,,H9XASH/ts/maps/ts_heresy.bsp,64,64,0,ok,3484439174f65b3bcce460dffcff480eeb8c83341bb37019152f9f1a4d74ceef,common/hanz_chair.tga
@@ -7874,12 +7886,14 @@ zwood,world,,H9XASH/ts/maps/ts_metro.bsp,96,128,0,ok,1f2f238823ef4d8511199e2ac9e
 {yblood5,world,,H9XASH/ts/decals.wad,32,32,1,ok,db6f7c9cd5dad0a3656cb0773b4a24ecb9389329e22621e80c2cfa15e256323f,decals/{yblood5.tga
 {yblood6,world,,H9XASH/ts/decals.wad,16,16,1,ok,2098e2d5611c5f58af5d9dce989d0e752a30a1f8e5e2255e10daf0f9966d6e91,decals/{yblood6.tga
 reflect1,world,,H9XASH/ts/decals.wad,128,128,0,contested,caa35974e0e01021c20d48a74528e50cf24ed8af1e5a33f6778bacb22bb48403,decals/reflect1.tga
+sky,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/adv_mars.bsp,32,32,0,contested,2f42a48f75cf04f7678b2541bdf5e6abf4fdbc0e5642eeec581552ae8696e4c3,maps/adv_mars.bsp/sky.tga
+sky,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/adv_signal_test.bsp,32,32,0,contested,2f42a48f75cf04f7678b2541bdf5e6abf4fdbc0e5642eeec581552ae8696e4c3,maps/adv_signal_test.bsp/sky.tga
+sky,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/adv_test.bsp,32,32,0,contested,2f42a48f75cf04f7678b2541bdf5e6abf4fdbc0e5642eeec581552ae8696e4c3,maps/adv_test.bsp/sky.tga
 {gratestep2,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,96,96,1,contested,a3e24c33f26ce471cc75d2d4589fd12646912148d8bca64133c12286aa0832f7,maps/alexandria_msr_b5.bsp/{gratestep2.tga
 +0~fifties_lgt2,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,16,64,0,contested,584afd57235f0f50303234437fdbe34fe52b1b9519ce07103cac0033c21e0599,maps/alexandria_msr_b5.bsp/+0~fifties_lgt2.tga
 +0~white,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,32,32,0,contested,b2234f91445049cc5e316ea303babe4cb1b6f223d5b8f64f53036c6084f322fe,maps/alexandria_msr_b5.bsp/+0~white.tga
 +a~fifties_lgt2,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,16,64,0,contested,7fb8665cdedc98d6478f085dc6492ab1c3e48bb3cb94483b5c045ae79e28c046,maps/alexandria_msr_b5.bsp/+a~fifties_lgt2.tga
 black,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,32,32,0,contested,df894663e850afa3619ed3d3825d9d1c6520f15fcd76aac25c4407c405fa8cfe,maps/alexandria_msr_b5.bsp/black.tga
-glass_dark,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,128,128,0,contested,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,maps/alexandria_msr_b5.bsp/glass_dark.tga
 mattress4,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,96,128,0,contested,144f15025793d67561d15f0c6cd1fd06fb1b18f43b4ffbd8431db1689f6fc7aa,maps/alexandria_msr_b5.bsp/mattress4.tga
 pkf_concrete5a,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,128,128,0,contested,a33cb48ebfc4ac12e0720f090c3411825579bc9700944209b860dc195d869148,maps/alexandria_msr_b5.bsp/pkf_concrete5a.tga
 sky,world,,H9XASH/ts/maps/alexandria_msr_b5.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/alexandria_msr_b5.bsp/sky.tga
@@ -7914,12 +7928,16 @@ sky,world,,H9XASH/ts/maps/h9_mw_lift.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d
 concrete2,world,,H9XASH/ts/maps/h9_mw_wasteland.bsp,256,256,0,contested,d1ca574d326d9d8e08600fd5762a9af63c81c198dbd3ad046fc26a9b8e92f9fd,maps/h9_mw_wasteland.bsp/concrete2.tga
 sky,world,,H9XASH/ts/maps/h9_mw_wasteland.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_mw_wasteland.bsp/sky.tga
 sky,world,,H9XASH/ts/maps/h9_siege_lift.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_siege_lift.bsp/sky.tga
+glass_bright,world,,H9XASH/ts/h9_meridian.wad,128,128,0,contested,624bc847ed85b199acdc1f222997e2d9f038d5a77e3af76fea2b2d8cb8574265,maps/h9_siege_meridian.bsp/glass_bright.tga
+glass_dark,world,,H9XASH/ts/h9_meridian.wad,128,128,0,contested,7e545b91302b615c5658a334a72defe72fb694584829beb2af7f2b01641377fd,maps/h9_siege_meridian.bsp/glass_dark.tga
 sky,world,,H9XASH/ts/maps/h9_siege_meridian.bsp,32,32,0,contested,2f42a48f75cf04f7678b2541bdf5e6abf4fdbc0e5642eeec581552ae8696e4c3,maps/h9_siege_meridian.bsp/sky.tga
 sky,world,,H9XASH/ts/maps/h9_siege_neuropolis.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_siege_neuropolis.bsp/sky.tga
 tnnl_c1,world,,H9XASH/ts/maps/h9_siege_neuropolis.bsp,128,128,0,contested,7b49c4c2c932a406450841ce3c4b0a07e8ea97f886b60c95c913a8182a0aa39f,maps/h9_siege_neuropolis.bsp/tnnl_c1.tga
 trrm_wood2,world,,H9XASH/ts/maps/h9_siege_neuropolis.bsp,144,32,0,contested,fd32cf4993d824d4b2fd8cf7a84e5addb0d9cb9a50f01fdc7a38f6a79cec9b41,maps/h9_siege_neuropolis.bsp/trrm_wood2.tga
 black,world,,H9XASH/ts/maps/h9_te_bullet.bsp,32,32,0,contested,df894663e850afa3619ed3d3825d9d1c6520f15fcd76aac25c4407c405fa8cfe,maps/h9_te_bullet.bsp/black.tga
 metal_wall01b,world,,H9XASH/ts/maps/h9_te_bullet.bsp,64,64,0,contested,6d15ea107411cb50df4b3f85244b84677e6e79e2480e17dc623eea0700d70c78,maps/h9_te_bullet.bsp/metal_wall01b.tga
+glass_bright,world,,H9XASH/ts/h9_meridian.wad,128,128,0,contested,624bc847ed85b199acdc1f222997e2d9f038d5a77e3af76fea2b2d8cb8574265,maps/h9_te_meridian.bsp/glass_bright.tga
+glass_dark,world,,H9XASH/ts/h9_meridian.wad,128,128,0,contested,7e545b91302b615c5658a334a72defe72fb694584829beb2af7f2b01641377fd,maps/h9_te_meridian.bsp/glass_dark.tga
 sky,world,,H9XASH/ts/maps/h9_te_meridian.bsp,32,32,0,contested,2f42a48f75cf04f7678b2541bdf5e6abf4fdbc0e5642eeec581552ae8696e4c3,maps/h9_te_meridian.bsp/sky.tga
 sky,world,,H9XASH/ts/maps/h9_te_neuropolis.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_te_neuropolis.bsp/sky.tga
 tnnl_c1,world,,H9XASH/ts/maps/h9_te_neuropolis.bsp,128,128,0,contested,7b49c4c2c932a406450841ce3c4b0a07e8ea97f886b60c95c913a8182a0aa39f,maps/h9_te_neuropolis.bsp/tnnl_c1.tga
@@ -7941,8 +7959,6 @@ black,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,32,32,0,contested,df894663e850afa36
 door2,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,contested,657e78c65d59ab9cddfdbaae93481e70b93f360de750d75bdcea17db34b3079b,maps/h9_tsrp_hive.bsp/door2.tga
 genoelev1b,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,contested,a43d5a123e2b29e4e8fa18fc381c9263514e6dfaaeb5ccd218b601f38dcb41e9,maps/h9_tsrp_hive.bsp/genoelev1b.tga
 genowall45,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,contested,938556f61317a40f7020014b2d32445dd555beaadd3a1dcbb6356dd35f86a9a3,maps/h9_tsrp_hive.bsp/genowall45.tga
-glass_dark,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,contested,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,maps/h9_tsrp_hive.bsp/glass_dark.tga
-glass_med,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,contested,4e2159e7ff9fefd3e1ce26f2534c6d629587836617dd0b74405f51d49cc30755,maps/h9_tsrp_hive.bsp/glass_med.tga
 mattress3,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,96,128,0,contested,f87f5c5d115806b94e061d82b6614c551bd62975a54bba007d738756876dd3e0,maps/h9_tsrp_hive.bsp/mattress3.tga
 mattress4,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,96,128,0,contested,144f15025793d67561d15f0c6cd1fd06fb1b18f43b4ffbd8431db1689f6fc7aa,maps/h9_tsrp_hive.bsp/mattress4.tga
 metal_bord07,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,16,96,0,contested,73b87151621a62f606167a6e52c6895417d8961a67139ad8457b5df9991bcb80,maps/h9_tsrp_hive.bsp/metal_bord07.tga
@@ -7952,10 +7968,35 @@ pkf_concrete5a,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,128,128,0,contested,a33cb4
 sky,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_tsrp_hive.bsp/sky.tga
 stripes2,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,32,32,0,contested,b30097e06370ce3f14fcd2b1d47172efa936da71d3c83a054bdf77bce772c07f,maps/h9_tsrp_hive.bsp/stripes2.tga
 white,world,,H9XASH/ts/maps/h9_tsrp_hive.bsp,32,32,0,contested,f47a8ec3e9aff2318d896942282ad4fe37d6391c82914f54a5da8a37de1300c6,maps/h9_tsrp_hive.bsp/white.tga
-glass_dark,world,,H9XASH/ts/maps/h9_tsrp_newbyzantium.bsp,128,128,0,contested,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,maps/h9_tsrp_newbyzantium.bsp/glass_dark.tga
+{grafitti2,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,256,112,1,contested,4f5712d0534ebcea9afaef8ef32d8dec6bd4e2d023c7823981885004f4dd584d,maps/h9_tsrp_hiveport.bsp/{grafitti2.tga
+{grafitti3,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,256,96,1,contested,0f16ac2adf280b06f3801a1c7bc34c8d997fd68ea019a487b046b189f84d2b27,maps/h9_tsrp_hiveport.bsp/{grafitti3.tga
+{gratestep2,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,96,96,1,contested,90b0eabdcb3689a4e147fe8152dcc374d5b2ded389ff76161ad3c301785aa8ac,maps/h9_tsrp_hiveport.bsp/{gratestep2.tga
+{ladder3a,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,32,32,1,contested,b058d596a57e06b09efbfa85ec49af3295c4e28263ffc7c37ad963895cd73b58,maps/h9_tsrp_hiveport.bsp/{ladder3a.tga
+{xc_credits,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,256,128,1,contested,e2d4ede7ca2ff5e0badeb08d275a42a65b39e6324538b02e1a5b674a39e47c02,maps/h9_tsrp_hiveport.bsp/{xc_credits.tga
++0~fifties_lgt2,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,16,64,0,contested,584afd57235f0f50303234437fdbe34fe52b1b9519ce07103cac0033c21e0599,maps/h9_tsrp_hiveport.bsp/+0~fifties_lgt2.tga
++0~light4a,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,16,16,0,contested,bef0d748135b5fb70adc1b2c1d9029e347095daa02602bff481450e1906d1ef6,maps/h9_tsrp_hiveport.bsp/+0~light4a.tga
++0~tnnl_lgt4,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,48,32,0,contested,a62fb9ec3b86eec2773d9411f9e38613c47b514ab73175ceeb1353c19bf5fae6,maps/h9_tsrp_hiveport.bsp/+0~tnnl_lgt4.tga
++0~white,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,32,32,0,contested,b2234f91445049cc5e316ea303babe4cb1b6f223d5b8f64f53036c6084f322fe,maps/h9_tsrp_hiveport.bsp/+0~white.tga
++a~fifties_lgt2,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,16,64,0,contested,7fb8665cdedc98d6478f085dc6492ab1c3e48bb3cb94483b5c045ae79e28c046,maps/h9_tsrp_hiveport.bsp/+a~fifties_lgt2.tga
++a~tnnl_lgt4,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,48,32,0,contested,53591eca351b42ee589d26508434ca38b6202bb134e2193e24ffc380152313a3,maps/h9_tsrp_hiveport.bsp/+a~tnnl_lgt4.tga
+black,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,32,32,0,contested,df894663e850afa3619ed3d3825d9d1c6520f15fcd76aac25c4407c405fa8cfe,maps/h9_tsrp_hiveport.bsp/black.tga
+door2,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,128,128,0,contested,657e78c65d59ab9cddfdbaae93481e70b93f360de750d75bdcea17db34b3079b,maps/h9_tsrp_hiveport.bsp/door2.tga
+genoelev1b,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,128,128,0,contested,a43d5a123e2b29e4e8fa18fc381c9263514e6dfaaeb5ccd218b601f38dcb41e9,maps/h9_tsrp_hiveport.bsp/genoelev1b.tga
+genowall45,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,128,128,0,contested,938556f61317a40f7020014b2d32445dd555beaadd3a1dcbb6356dd35f86a9a3,maps/h9_tsrp_hiveport.bsp/genowall45.tga
+mattress3,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,96,128,0,contested,f87f5c5d115806b94e061d82b6614c551bd62975a54bba007d738756876dd3e0,maps/h9_tsrp_hiveport.bsp/mattress3.tga
+mattress4,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,96,128,0,contested,144f15025793d67561d15f0c6cd1fd06fb1b18f43b4ffbd8431db1689f6fc7aa,maps/h9_tsrp_hiveport.bsp/mattress4.tga
+metal_bord07,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,16,96,0,contested,73b87151621a62f606167a6e52c6895417d8961a67139ad8457b5df9991bcb80,maps/h9_tsrp_hiveport.bsp/metal_bord07.tga
+metal_wall01b,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,64,64,0,contested,6d15ea107411cb50df4b3f85244b84677e6e79e2480e17dc623eea0700d70c78,maps/h9_tsrp_hiveport.bsp/metal_wall01b.tga
+pkf_concrete1,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,128,128,0,contested,9395b219bd262b6a9755a38f629590b91b8e4bb5455594f97356fb0ca4f93683,maps/h9_tsrp_hiveport.bsp/pkf_concrete1.tga
+pkf_concrete5a,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,128,128,0,contested,a33cb48ebfc4ac12e0720f090c3411825579bc9700944209b860dc195d869148,maps/h9_tsrp_hiveport.bsp/pkf_concrete5a.tga
+sky,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_tsrp_hiveport.bsp/sky.tga
+stripes2,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,32,32,0,contested,b30097e06370ce3f14fcd2b1d47172efa936da71d3c83a054bdf77bce772c07f,maps/h9_tsrp_hiveport.bsp/stripes2.tga
+white,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_hiveport.bsp,32,32,0,contested,f47a8ec3e9aff2318d896942282ad4fe37d6391c82914f54a5da8a37de1300c6,maps/h9_tsrp_hiveport.bsp/white.tga
 mattress4,world,,H9XASH/ts/maps/h9_tsrp_newbyzantium.bsp,96,128,0,contested,144f15025793d67561d15f0c6cd1fd06fb1b18f43b4ffbd8431db1689f6fc7aa,maps/h9_tsrp_newbyzantium.bsp/mattress4.tga
 pkf_concrete5a,world,,H9XASH/ts/maps/h9_tsrp_newbyzantium.bsp,128,128,0,contested,a33cb48ebfc4ac12e0720f090c3411825579bc9700944209b860dc195d869148,maps/h9_tsrp_newbyzantium.bsp/pkf_concrete5a.tga
 sky,world,,H9XASH/ts/maps/h9_tsrp_newbyzantium.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_tsrp_newbyzantium.bsp/sky.tga
+sky,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_space.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_tsrp_space.bsp/sky.tga
+sky,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/h9_tsrp_spaceport.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_tsrp_spaceport.bsp/sky.tga
 black,world,,H9XASH/ts/maps/h9_up_drainage.bsp,32,32,0,contested,df894663e850afa3619ed3d3825d9d1c6520f15fcd76aac25c4407c405fa8cfe,maps/h9_up_drainage.bsp/black.tga
 sky,world,,H9XASH/ts/maps/h9_up_drainage.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_up_drainage.bsp/sky.tga
 sky,world,,H9XASH/ts/maps/h9_up_lift.bsp,16,16,0,contested,01d1b3db3dba1ff2f494d2c148f18aa62ae03db4c56c85369c2cf606a79caac2,maps/h9_up_lift.bsp/sky.tga
@@ -7984,7 +8025,6 @@ door01a,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,256,256,0,contested,f8f63e1316
 door2,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,112,256,0,contested,934d9b1e86fb38c2a526e48ad7a15ee09db071930902c45d5c7015b54295c583,maps/new_chicago_v1d.bsp/door2.tga
 genoelev1b,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,256,256,0,contested,3b68e28e325dbe6d9cf674680fdd54d15b73b503a0ca484339c0a6267e20690e,maps/new_chicago_v1d.bsp/genoelev1b.tga
 genowall45,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,256,256,0,contested,afe6a39f81587a7bb2636bec6af2cf4514d7a613240f3ec8529de3c86b2b41c9,maps/new_chicago_v1d.bsp/genowall45.tga
-glass_med,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,128,128,0,contested,4e2159e7ff9fefd3e1ce26f2534c6d629587836617dd0b74405f51d49cc30755,maps/new_chicago_v1d.bsp/glass_med.tga
 HOCONCRETEGREY,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,128,128,0,contested,6b7406e4dddde78481b04122465d5fa636e7f72e8e68607bfca820fe2c22b954,maps/new_chicago_v1d.bsp/HOCONCRETEGREY.tga
 hofloorsmall2,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,128,128,0,contested,2558f70e55256b1e878a4e274abcc205669da3a707183490f40c16e58d186591,maps/new_chicago_v1d.bsp/hofloorsmall2.tga
 in_door6,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,64,128,0,contested,d76884c9cbe80fb918f2cad16354f1cccf1febd7743d35f438e79953dc8d8290,maps/new_chicago_v1d.bsp/in_door6.tga
@@ -8007,7 +8047,6 @@ yellow,world,,H9XASH/ts/maps/new_chicago_v1d.bsp,16,16,0,contested,a003503ef63fa
 black,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,16,16,0,contested,9503245a0161a939de15c2414db2d336e761822fa6cff8136e4148f58f1f782e,maps/paradisecity_revival_final.bsp/black.tga
 genoelev1b,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,128,128,0,contested,a43d5a123e2b29e4e8fa18fc381c9263514e6dfaaeb5ccd218b601f38dcb41e9,maps/paradisecity_revival_final.bsp/genoelev1b.tga
 genowall45,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,128,128,0,contested,938556f61317a40f7020014b2d32445dd555beaadd3a1dcbb6356dd35f86a9a3,maps/paradisecity_revival_final.bsp/genowall45.tga
-glass_dark,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,128,128,0,contested,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,maps/paradisecity_revival_final.bsp/glass_dark.tga
 mattress3,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,96,128,0,contested,f87f5c5d115806b94e061d82b6614c551bd62975a54bba007d738756876dd3e0,maps/paradisecity_revival_final.bsp/mattress3.tga
 mattress4,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,96,128,0,contested,144f15025793d67561d15f0c6cd1fd06fb1b18f43b4ffbd8431db1689f6fc7aa,maps/paradisecity_revival_final.bsp/mattress4.tga
 metal_bord07,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,16,96,0,contested,73b87151621a62f606167a6e52c6895417d8961a67139ad8457b5df9991bcb80,maps/paradisecity_revival_final.bsp/metal_bord07.tga
@@ -8016,6 +8055,7 @@ sky,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,16,16,0,contested,01d1b
 stripes2,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,32,32,0,contested,b30097e06370ce3f14fcd2b1d47172efa936da71d3c83a054bdf77bce772c07f,maps/paradisecity_revival_final.bsp/stripes2.tga
 white,world,,H9XASH/ts/maps/paradisecity_revival_final.bsp,32,32,0,contested,f47a8ec3e9aff2318d896942282ad4fe37d6391c82914f54a5da8a37de1300c6,maps/paradisecity_revival_final.bsp/white.tga
 sky,world,,H9XASH/ts/maps/rc_rally01.bsp,32,32,0,contested,2f42a48f75cf04f7678b2541bdf5e6abf4fdbc0e5642eeec581552ae8696e4c3,maps/rc_rally01.bsp/sky.tga
+stripes2,world,,D:/GIT Storage/ts_h9_team_elimination/H9XASH/ts/maps/ships/cargoship.bsp,32,32,0,contested,b30097e06370ce3f14fcd2b1d47172efa936da71d3c83a054bdf77bce772c07f,maps/ships/cargoship.bsp/stripes2.tga
 {shrub1a,world,,H9XASH/ts/maps/ts_antrodome.bsp,80,80,1,contested,c92d8c10c697c7541ae5e049aadef2848edb1c87dcb51fff8671f44f6e02c666,maps/ts_antrodome.bsp/{shrub1a.tga
 +0~light4a,world,,H9XASH/ts/maps/ts_antrodome.bsp,16,16,0,contested,b99cdd0a887d40fd4ac13e78ec08a8b55925d8c64df47b62bf7a4a518f8780bb,maps/ts_antrodome.bsp/+0~light4a.tga
 black,world,,H9XASH/ts/maps/ts_antrodome.bsp,32,32,0,contested,df894663e850afa3619ed3d3825d9d1c6520f15fcd76aac25c4407c405fa8cfe,maps/ts_antrodome.bsp/black.tga
@@ -8066,8 +8106,6 @@ subway_lights,world,,H9XASH/ts/maps/ts_central.bsp,64,16,0,contested,827cd387128
 aaatrigger,world,,H9XASH/ts/maps/ts_dietrich.bsp,16,16,0,contested,0954935d5c2ed5b38ed5c9155a8d3f9ac3a7f4b905f5d58be2a5b2bd236c7e1f,maps/ts_dietrich.bsp/aaatrigger.tga
 clip,world,,H9XASH/ts/maps/ts_dietrich.bsp,16,16,0,contested,d5c407b7059d61d095bf20baf67dcc0359a43c10fe26e80ac0ab7c66ef1df56e,maps/ts_dietrich.bsp/clip.tga
 elev2_dr,world,,H9XASH/ts/maps/ts_dietrich.bsp,128,128,0,contested,b92103360d94537db16d1a5d6df37adaedc1f5fa85794d48f0db6d7a206d2f39,maps/ts_dietrich.bsp/elev2_dr.tga
-glass_dark,world,,H9XASH/ts/maps/ts_dietrich.bsp,128,128,0,contested,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,maps/ts_dietrich.bsp/glass_dark.tga
-glass_med,world,,H9XASH/ts/maps/ts_dietrich.bsp,128,128,0,contested,4e2159e7ff9fefd3e1ce26f2534c6d629587836617dd0b74405f51d49cc30755,maps/ts_dietrich.bsp/glass_med.tga
 glass-b,world,,H9XASH/ts/maps/ts_dietrich.bsp,128,256,0,contested,bbcbedc24e2aa2db2848d42b1fb94c7d40120edf490d9fb8cabd1640f8758559,maps/ts_dietrich.bsp/glass-b.tga
 HOCONCRETEGREY,world,,H9XASH/ts/maps/ts_dietrich.bsp,128,128,0,contested,a3226f20930ac7f559457f0ad801e4ed2ab3108a3b1a3cd4680f5ea07641475c,maps/ts_dietrich.bsp/HOCONCRETEGREY.tga
 NULL,world,,H9XASH/ts/maps/ts_dietrich.bsp,16,16,0,contested,63b00e13201cf5347f1783c4c902c689267e5950dba8f3fe839bbf552b589bb6,maps/ts_dietrich.bsp/NULL.tga
@@ -8082,7 +8120,6 @@ scroll_code,world,,H9XASH/ts/maps/ts_dojo.bsp,256,128,0,contested,56b5d4cf80b9a1
 aaatrigger,world,,H9XASH/ts/maps/ts_faculty.bsp,16,16,0,contested,3b949222ec67b7410b33045689eddf7b774e700164e85495bd2005a21f8f16a3,maps/ts_faculty.bsp/aaatrigger.tga
 BLACK,world,,H9XASH/ts/maps/ts_faculty.bsp,16,16,0,contested,9503245a0161a939de15c2414db2d336e761822fa6cff8136e4148f58f1f782e,maps/ts_faculty.bsp/BLACK.tga
 clip,world,,H9XASH/ts/maps/ts_faculty.bsp,16,16,0,contested,1a23dd806d481c9e58b4d733f0ee06d35460339f01ed96f4e204dbb71b30b6bf,maps/ts_faculty.bsp/clip.tga
-glass_dark,world,,H9XASH/ts/maps/ts_faculty.bsp,128,128,0,contested,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,maps/ts_faculty.bsp/glass_dark.tga
 glass-b,world,,H9XASH/ts/maps/ts_faculty.bsp,128,256,0,contested,27dd2905be32133889cfe266f2b3bfeda8f902ce1a5a3bfae55f3fbc700df1a0,maps/ts_faculty.bsp/glass-b.tga
 hoglass1,world,,H9XASH/ts/maps/ts_faculty.bsp,128,128,0,contested,3ac979e2cb281a9e1472c92422687cd34e738f442c2497be78a270739c523e66,maps/ts_faculty.bsp/hoglass1.tga
 null,world,,H9XASH/ts/maps/ts_faculty.bsp,16,16,0,contested,63b00e13201cf5347f1783c4c902c689267e5950dba8f3fe839bbf552b589bb6,maps/ts_faculty.bsp/null.tga
@@ -8264,7 +8301,6 @@ aaatrigger,world,,H9XASH/ts/maps/ts_parking.bsp,16,16,0,contested,0954935d5c2ed5
 black,world,,H9XASH/ts/maps/ts_parking.bsp,32,32,0,contested,df894663e850afa3619ed3d3825d9d1c6520f15fcd76aac25c4407c405fa8cfe,maps/ts_parking.bsp/black.tga
 cardboxbot1,world,,H9XASH/ts/maps/ts_parking.bsp,32,32,0,contested,7cfaa49d48fe2af57d8234a8db008881f5823a1719d98474dab73775e83cfbf0,maps/ts_parking.bsp/cardboxbot1.tga
 clip,world,,H9XASH/ts/maps/ts_parking.bsp,16,16,0,contested,1a23dd806d481c9e58b4d733f0ee06d35460339f01ed96f4e204dbb71b30b6bf,maps/ts_parking.bsp/clip.tga
-glass_dark,world,,H9XASH/ts/maps/ts_parking.bsp,128,128,0,contested,8b9a7b70611b9228e005cc9f8305934c5f3283d0f271293f355526c15cc63d67,maps/ts_parking.bsp/glass_dark.tga
 lab1_cab2,world,,H9XASH/ts/maps/ts_parking.bsp,48,48,0,contested,e0fa5e7628901904da6074e147d92f1c7b77e156d5cfda677308cf95e8a71a20,maps/ts_parking.bsp/lab1_cab2.tga
 NULL,world,,H9XASH/ts/maps/ts_parking.bsp,16,16,0,contested,63b00e13201cf5347f1783c4c902c689267e5950dba8f3fe839bbf552b589bb6,maps/ts_parking.bsp/NULL.tga
 origin,world,,H9XASH/ts/maps/ts_parking.bsp,16,16,0,contested,5e53b2a63156cab651603c23671e147cc673990f0d8dd347c85760c42693ff2b,maps/ts_parking.bsp/origin.tga
@@ -8288,7 +8324,6 @@ sky,world,,H9XASH/ts/maps/ts_supertimor.bsp,16,16,0,contested,01d1b3db3dba1ff2f4
 aaatrigger,world,,H9XASH/ts/maps/ts_theatre.bsp,64,64,0,contested,63eaac81aea4294bd757555c62cc7d082004745da10d4211dde463d760fd85b7,maps/ts_theatre.bsp/aaatrigger.tga
 black,world,,H9XASH/ts/maps/ts_theatre.bsp,64,64,0,contested,62fb561c59d0cea247fc588f3311ee665375f35d8675b186e2792cb7dfcff88c,maps/ts_theatre.bsp/black.tga
 clip,world,,H9XASH/ts/maps/ts_theatre.bsp,64,64,0,contested,49d2871265d8ccf618714276a8ed21dc5e123e2eea1ea17ba1fc0b608f1d60dc,maps/ts_theatre.bsp/clip.tga
-glass_bright,world,,H9XASH/ts/maps/ts_theatre.bsp,128,128,0,contested,cf71956f4024f214cc531f2fdd02524ddb5e34781ac40d2788387404dab157f1,maps/ts_theatre.bsp/glass_bright.tga
 null,world,,H9XASH/ts/maps/ts_theatre.bsp,16,16,0,contested,63b00e13201cf5347f1783c4c902c689267e5950dba8f3fe839bbf552b589bb6,maps/ts_theatre.bsp/null.tga
 origin,world,,H9XASH/ts/maps/ts_theatre.bsp,64,64,0,contested,3490393ad1435db674c2e03b623e36f21878d5ac34f04f22540c1064290e79d7,maps/ts_theatre.bsp/origin.tga
 sky,world,,H9XASH/ts/maps/ts_theatre.bsp,64,64,0,contested,2b00146908f6ce6d756e6e177cc628c45bd9a9aebd61f602358c73c274b8f994,maps/ts_theatre.bsp/sky.tga
