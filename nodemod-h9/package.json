@@ -1,0 +1,19 @@
+{
+  "name": "nodemod-h9",
+  "version": "1.0.0",
+  "description": "A player's H9 identity (h9_clientid and the proven havoc9.org account) for NodeMod scripts",
+  "private": true,
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "lib/"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  }
+}
