@@ -17,6 +17,18 @@
 #define H9_CRIME_ROB  4         // robbing an NPC in a town the faction holds
 #define H9_CRIME_LOCK 5         // picking a lock in a town the faction holds
 
+// The stars of a bounty, 0 to 5, for the WANTED panel (ARP_HUD) and the hunters (ARP_H9Wanted): 4 from attack on, which is arp_h9_wanted_attack, and 5 from five times that.
+// An attack below 1 counts as 1000.
+stock h9_stars(bounty,attack)
+{
+	if(bounty < 1)
+		return 0
+	if(attack < 1)
+		attack = 1000
+
+	return bounty >= attack * 5 ? 5 : bounty >= attack ? 4 : bounty >= attack / 2 ? 3 : bounty >= attack / 4 ? 2 : 1
+}
+
 // A public function of ARP_H9Wanted with the numbers it takes; none when the plugin does not run (a call into one that did not load would end the caller)
 stock h9_wanted_call(const func[],a,b,c,d = -1,none = 0)
 {

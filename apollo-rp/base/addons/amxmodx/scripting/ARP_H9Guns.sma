@@ -69,6 +69,7 @@ new g_ClaimId,g_ClaimItem,Float:g_ClaimAt            // a pack or a container is
 new g_ClaimKey[GUN_KEY]
 new g_IntoId,g_IntoItem,Float:g_IntoAt               // the item is being put into a container
 new g_IntoKey[GUN_KEY]
+new g_GoneId,g_GoneItem,Float:g_GoneAt               // the item is being taken out of the game
 
 new Array:g_Box                                      // GUNBOX, oldest first
 new g_BoxSeq
@@ -434,7 +435,9 @@ public ARP_H9_ItemCount(id,item,old,num)
 	}
 
 	new kept,bool:into = g_IntoId == id && g_IntoItem == item && g_IntoAt == now,bool:went
+	new bool:gone = g_GoneId == id && g_GoneItem == item && g_GoneAt == now
 	g_IntoId = 0
+	g_GoneId = 0
 	for(new n;n < g_SN[id];n++)
 		if(g_S[id][n][R_ITEM] == item)
 			kept++
@@ -444,7 +447,7 @@ public ARP_H9_ItemCount(id,item,old,num)
 		if(g_S[id][n][R_ITEM] != item)
 			continue
 
-		if(into && gun_box_in(g_S[id][n]))
+		if(gone || (into && gun_box_in(g_S[id][n])))
 			went = true
 		else if(g_RiseNum > 0 && g_RiseId != id && g_RiseItem == item && g_RiseAt == now && g_SN[g_RiseId] < GUN_STATES)
 		{
@@ -513,6 +516,16 @@ public H9Guns_Into(id,item,const key[])
 	g_IntoItem = item
 	g_IntoAt = get_gametime()
 	copy(g_IntoKey,charsmax(g_IntoKey),key)
+
+	return 1
+}
+
+// ARP_H9Wanted: the item is about to be taken from the player for good, and its state with it
+public H9Guns_Gone(id,item)
+{
+	g_GoneId = id
+	g_GoneItem = item
+	g_GoneAt = get_gametime()
 
 	return 1
 }

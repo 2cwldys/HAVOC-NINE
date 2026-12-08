@@ -42,7 +42,12 @@ What is no crime:
  * The members of the faction see "Wanted" and the bounty when they look at you.
  * From arp_h9_wanted_attack (1000) on, the bots of the Republic or the Insurrection attack you on sight. A player-made faction has no
    bots.
- * A disguise hides you from both.
+   They do not stop, search or cuff you any more then, whatever you do: they shoot. A search that is under way when your bounty gets that
+   high ends at once.
+ * At five stars with the Republic or the Insurrection its soldiers hunt you (arp_h9_hunters): they appear near you, out of sight, run to
+   you and fight until you are dead. You are told once. Kill one and the next comes after arp_h9_hunters_wait seconds. It ends when
+   you die, are cuffed or jailed, put on a disguise, or have fewer than five stars.
+ * A disguise hides you from all of this.
  * While you are cuffed or in jail no bot attacks you, and the faction that holds you, or has a bounty on you, cannot hurt you.
 
 3. HOW IT GOES AWAY
@@ -61,17 +66,25 @@ What is no crime:
  * A faction that has a bounty on you cuffs or jails you. When you are let out, EVERY bounty on you is gone.
 The bounties are saved with the character.
 
-4. THE PATROLS OF THE REPUBLIC
-------------------------------
+4. THE PATROLS
+--------------
+They are the Republic's. With arp_h9_town_law 1 the soldiers of the Insurrection do the same in a town it holds, and the Republic's do not
+there. In a town a player-made faction holds no soldier stops anybody.
  * HALT (tsrp_roambots_halt). A patrol near you says Halt. Stand still and you are searched; walk away and it opens fire.
    The fine is arp_h9_law_fine (500) for each weapon you have no licence for and for each piece of contraband. It comes from the wallet,
-   then from the bank, which may go below zero. The search takes nothing but the fine.
+   then from the bank, which may go below zero. With arp_h9_law_take 1 what you are fined for is taken as well, out of the inventory and
+   out of your hands, and a line says what. Licensed weapons stay. With 0 the search takes nothing but the fine.
  * SEIZING (tsrp_roambots_seize). A patrol that sees a Proletarian with a weapon in his hand that he has no licence for walks up to him,
-   cuffs him, takes that weapon, fines him and lets him go.
-
+   cuffs him, takes that weapon, fines him and lets him go. With arp_h9_law_take 1 it searches him: putting the weapon away when it calls
+   does not help, and what else he may not have goes too. Nothing is fined twice.
+ * What a patrol says is in the chat at once. With h9_tts_npcs 1 (h9_tts.cfg) it is spoken too, a line after the other; one that is out of
+   date by then is not.
  * SHOVING (tsrp_roambots_shove). A bot you shove attacks you until one of you dies, when you are of another side than it, or when you are
    both Proletarians. A bot of your own faction is only pushed.
-For all three you are what you pass for: in a disguise, the side of the disguise.
+ * FOLLOW (arp_h9_follow). Say .follow (or .squad) and the living soldiers of your faction, the Republic or the Insurrection, go with you
+   until you say .unfollow (or .dismiss), one of you dies, or you are not of that faction any more. Those who go with somebody else stay
+   with him. They stop and search nobody meanwhile. A faction that attacks you on sight does not follow you.
+For all of these you are what you pass for: in a disguise, the side of the disguise.
 A bot that fights you for a shove or a halt stops when you join its faction. Putting on a disguise does not stop it.
 
 Weapons: the Permitted License covers the permitted ones, the Restricted License these and the restricted ones. No licence covers the
@@ -96,8 +109,14 @@ In configs\arp\arp.cfg:
    arp_h9_wanted_reward 0       what the killer of a wanted player gets, in percent of all the bounties on him; arp.cfg has 100
    arp_h9_wanted_again 7        the days until the same killer is paid for the same player again; 0: every time
    arp_h9_town_law 0            1: the faction that holds a town is the law there (section 1); arp.cfg has 1
+   arp_h9_hunters 0             how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3
+   arp_h9_hunters_all 6         the most on the whole server
+   arp_h9_hunters_near 800, arp_h9_hunters_far 2000   the way from where one appears to him, at least and at most
+   arp_h9_hunters_wait 60       seconds before the next ones
+   arp_h9_follow 0              1: .follow and .unfollow command the soldiers of one's own faction; arp.cfg has 1
    arp_h9_wanted_own 1          1: hurting one's own faction counts as well; 0: it does not
    arp_h9_law_fine 500          the fine for each thing
+   arp_h9_law_take 0            1: the search takes what it fines for; arp.cfg has 1
    arp_h9_law_dealers "Black Market"                  the dealers whose goods are contraband: a piece of their names
    arp_h9_law_contraband "Smuggler;M61 Grenade"       more contraband: pieces of item names, ; between them
    arp_h9_law_maps ""           the maps whose shops and dealers count on every map, ; between them; arp.cfg has "h9_tsrp_hive"

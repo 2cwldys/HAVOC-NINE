@@ -333,6 +333,13 @@ CONTENTS
      Switch   arp_h9_trash (plugin 0, arp.cfg 1), arp_h9_trash_refill (900 seconds), arp_h9_trash_empty (45). What is in them and how
               often: configs\arp\trash.ini.
 
+4.12 WHAT A PATROL'S SEARCH TAKES  [docs\ARP_WANTED.txt 4]
+     What     a patrol that searches you takes every weapon you have no licence for and all contraband, and fines you once for each.
+     You see  one line that names all that was taken and the fine. Licensed weapons stay. A weapon stored with O after the patrol called is found too.
+              At the bounty where a faction's soldiers attack you on sight they search you no more, they shoot. In a town the Insurrection holds its
+              soldiers do the searches (arp_h9_town_law). What a patrol says is in the chat and, with h9_tts_npcs 1, spoken.
+     Switch   arp_h9_law_take (plugin 0 = the search only fines, arp.cfg 1; live); h9_tts_npcs (plugin 0, h9_tts.cfg 1).
+
 
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
@@ -358,6 +365,14 @@ CONTENTS
               on the Insurrection team. .civilians puts them back. A citizen that a player hurts fights back.
      Switch   arp_teamplay 1, and arp_h9_insurgent_access (plugin i, arp.cfg i; live), the access letter of the
               Insurrection's jobs and properties.
+
+5.2a SOLDIERS THAT FOLLOW, AND HUNTERS  [docs\ARP_WANTED.txt 2 and 4; tsrp_roambots, RCBot's CHANGE 21]
+     What     the bots of the Republic and of the Insurrection go with a player of their faction who tells them to, and hunt a player who has five
+              stars with them.
+     You see  .follow (or .squad) in the chat: the living soldiers of your faction come with you; .unfollow (or .dismiss) lets them go. At five stars
+              you are told once that you are hunted: soldiers appear near you, out of sight, and come for you until you are dead, held or have
+              fewer stars.
+     Switch   arp_h9_follow (plugin 0, arp.cfg 1), arp_h9_hunters (plugin 0 = none, arp.cfg 3), arp_h9_hunters_all, _near, _far, _wait. Live.
 
 5.3  DOORS AND BREAKABLES  [ORIGIN 20]
      What     doors cannot be broken. Windows, vents, crates and other breakables can.

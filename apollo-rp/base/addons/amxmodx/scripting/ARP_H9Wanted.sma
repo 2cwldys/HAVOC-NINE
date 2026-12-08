@@ -48,6 +48,8 @@ native ARP_GetUserZone(id,zone[],len)
 #define LAW_ITEMS    2048
 #define LAW_BLOCK    100
 #define LAW_GUNS     64
+#define LAW_CASE     29          // TS's briefcase: the map's, nobody's weapon
+#define LAW_LINE     130         // characters of one line that names what was found
 
 #define CLASS_PERMITTED  1
 #define CLASS_RESTRICTED 2
@@ -56,7 +58,7 @@ native ARP_GetUserZone(id,zone[],len)
 new p_On,p_Hit,p_Kill,p_Max,p_Sink,p_Attack,p_Pay,p_Payee,p_Own
 new p_Crime,p_TownLaw,p_Reward,p_Again
 new p_For,p_Spare
-new p_Fine,p_Dealers,p_Contraband,p_Maps
+new p_Fine,p_Take,p_Dealers,p_Contraband,p_Maps
 
 new g_Side[MAX_PLAYERS + 1][W_SIDES]
 new g_Bounty[MAX_PLAYERS + 1][W_SIDES]
@@ -114,6 +116,17 @@ public plugin_init()
 	p_Reward = register_cvar("arp_h9_wanted_reward","0")
 	p_Again = register_cvar("arp_h9_wanted_again","7")
 	p_Fine = register_cvar("arp_h9_law_fine","500")
+	p_Take = register_cvar("arp_h9_law_take","0")
+
+	// the hunters, which tsrp_roambots runs
+	register_cvar("arp_h9_hunters","0")
+	register_cvar("arp_h9_hunters_all","6")
+	register_cvar("arp_h9_hunters_near","800")
+	register_cvar("arp_h9_hunters_far","2000")
+	register_cvar("arp_h9_hunters_wait","60")
+
+	// .follow, which tsrp_roambots hears
+	register_cvar("arp_h9_follow","0")
 	p_Dealers = register_cvar("arp_h9_law_dealers","Black Market")
 	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade")
 	p_Maps = register_cvar("arp_h9_law_maps","")
@@ -1287,12 +1300,31 @@ public H9Law_Side(id,real)
 	return cover ? cover : ARP_H9_SideOf(id)
 }
 
-// tsrp_roambots (callfunc): whether a patrol of the Republic may stop this player: of neither the Republic nor the Insurrection, by what he is and by what he passes for, not held
-// already, and not one it attacks on sight
-public H9Law_Subject(id,unused)
+// tsrp_roambots (callfunc): whether the soldiers of the Republic (side 1) or the Insurrection (2) attack this player on sight, held or not: they neither stop nor search him then
+public H9Law_OnSight(id,side)
 {
-	#pragma unused unused
+	new name[33]
 
+	return person(id) && get_pcvar_num(p_On) && on_sight(side,bounty_of(id,side)) && !h9_cover(id,name,32) ? 1 : 0
+}
+
+// tsrp_roambots (callfunc): the stars of the Republic (side 1) or the Insurrection (2) on a player, as the WANTED panel shows them, as far as its bots may act on them: 0 while the
+// bounties are off, with arp_h9_wanted_attack 0, and for who is cuffed, in jail or disguised, whom they do not attack on sight either
+public H9Law_Stars(id,side)
+{
+	new attack = get_pcvar_num(p_Attack),name[33]
+	if(!person(id) || !get_pcvar_num(p_On) || attack < 1 || (side != ARP_H9_TEAM_MSR && side != ARP_H9_TEAM_INSURRECTION))
+		return 0
+
+	new bounty = bounty_of(id,side)
+
+	return bounty < 1 || g_Held[id] || restrained(id) || h9_cover(id,name,32) ? 0 : h9_stars(bounty,attack)
+}
+
+// tsrp_roambots (callfunc): whether a patrol of law, the Republic (1, or 0) or the Insurrection (2), may stop this player: of neither of the two, by what he is and by what he
+// passes for, not held already, and not one it attacks on sight
+public H9Law_Subject(id,law)
+{
 	if(!person(id) || !is_user_alive(id) || !ARP_PlayerReady(id) || g_Held[id] || restrained(id))
 		return 0
 
@@ -1302,14 +1334,14 @@ public H9Law_Subject(id,unused)
 
 	new attack = get_pcvar_num(p_Attack)
 
-	return get_pcvar_num(p_On) && attack > 0 && bounty_of(id,ARP_H9_TEAM_MSR) >= attack ? 0 : 1
+	return get_pcvar_num(p_On) && attack > 0 && bounty_of(id,law ? law : ARP_H9_TEAM_MSR) >= attack ? 0 : 1
 }
 
-// tsrp_roambots (callfunc): the weapon a Proletarian has in his hands that no licence of his covers; 0 for none
-public H9Law_Drawn(id,unused)
+// tsrp_roambots (callfunc): the weapon a Proletarian has in his hands that no licence of his covers, for a patrol of law (H9Law_Subject); 0 for none
+public H9Law_Drawn(id,law)
 {
 	law_load()
-	if(!H9Law_Subject(id,unused))
+	if(!H9Law_Subject(id,law))
 		return 0
 
 	new name[33],cover = h9_cover(id,name,32)
@@ -1360,7 +1392,146 @@ law_log(id,const what[],amount)
 	ARP_Log("Law: ^"%s<%d><%s><>^" %s (fine ^"%d^")",name,get_user_userid(id),authid,what,amount)
 }
 
-// tsrp_roambots (callfunc): he is searched, and fined for each weapon without a licence and each piece of contraband. The fine, 0 for none.
+// how many of each TS weapon he has, in the inventory and on him
+law_guns(id,guns[LAW_GUNS])
+{
+	arrayset(guns,0,LAW_GUNS)
+	if(!runs("ARP_TS.amxx") || callfunc_begin("H9_GunCount","ARP_TS.amxx") != 1)
+		return
+
+	callfunc_push_int(id)
+	callfunc_push_array(guns,LAW_GUNS)
+	callfunc_push_int(LAW_GUNS)
+	callfunc_end()
+	guns[LAW_CASE] = 0
+}
+
+// one weapon is taken from him: 1 when he had it
+law_gun_take(id,gun)
+{
+	if(!runs("ARP_TS.amxx") || callfunc_begin("H9_GunTake","ARP_TS.amxx") != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(gun)
+
+	return callfunc_end()
+}
+
+// all he has of an item is taken from him; how many went. The rounds and the attachments ARP_H9Guns keeps for a stored weapon go with it.
+law_item_take(id,item,num)
+{
+	if(runs("ARP_H9Guns.amxx") && callfunc_begin("H9Guns_Gone","ARP_H9Guns.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(item)
+		callfunc_end()
+	}
+	ARP_SetUserItemNum(id,item,0)
+
+	return max(num - ARP_GetUserItemNum(id,item),0)
+}
+
+// one more thing that was found, for the line he is told; a line that is full is told first
+law_found(id,text[192],num,const name[],bool:take)
+{
+	new piece[80]
+	formatex(piece,79,"%d x %s",num,name)
+	if(text[0] && strlen(text) + strlen(piece) > LAW_LINE)
+	{
+		ARP_ClientPrint(id,"%s: %s.",take ? "Taken from you" : "Not allowed",text)
+		text[0] = 0
+	}
+	if(text[0])
+		add(text,191,", ")
+	add(text,191,piece)
+}
+
+// He is searched for each weapon no licence of his covers and for contraband, in the inventory and on him: fined for each piece and, with take, it is taken from him.
+// The fine; 0 when nothing was found; -1 when something was taken and arp_h9_law_fine is 0.
+law_search(id,bool:take)
+{
+	law_load()
+	new guns[LAW_GUNS],found,name[64],text[192],num,gun
+
+	// the items first when they are taken: gear that he wields goes out of his hands with its item, so what is on him after that is no item
+	if(!take)
+		law_guns(id,guns)
+
+	for(new item = 1;ARP_ValidItemId(item);item++)
+	{
+		num = ARP_GetUserItemNum(id,item)
+		if(num < 1 || item == g_Permitted || item == g_Restricted)
+			continue
+
+		gun = ask_ts("H9_WeaponOfItem",item)
+		if(gun ? (!take || gun_covered(id,gun)) : !contraband(item))
+			continue
+
+		ARP_GetItemName(item,name,63)
+		if(take)
+			num = law_item_take(id,item,num)
+		if(num < 1)
+			continue
+
+		found += num
+		law_found(id,text,num,name,take)
+	}
+
+	if(take)
+		law_guns(id,guns)
+
+	for(gun = 1;gun < LAW_GUNS;gun++)
+	{
+		num = guns[gun]
+		if(num < 1 || gun_covered(id,gun))
+			continue
+
+		if(take)
+		{
+			num = 0
+			while(num < guns[gun] && law_gun_take(id,gun))
+				num++
+			if(!num)
+				continue
+		}
+
+		found += num
+		gun_name(gun,name,63)
+		law_found(id,text,num,name,take)
+	}
+
+	if(!found)
+		return 0
+
+	new amount = found * max(get_pcvar_num(p_Fine),0)
+	if(amount > 0)
+		fine(id,amount)
+
+	if(!take)
+	{
+		if(amount > 0)
+			ARP_ClientPrint(id,"You were fined $%d: %s.",amount,text)
+	}
+	else if(amount > 0)
+		ARP_ClientPrint(id,"Taken from you: %s. You were fined $%d.",text,amount)
+	else
+		ARP_ClientPrint(id,"Taken from you: %s.",text)
+
+	if(take || amount > 0)
+	{
+		new what[96]
+		formatex(what,95,take ? "was searched by a patrol, which took %d of his things" : "was searched by a patrol, which found %d things",found)
+		law_log(id,what,amount)
+	}
+
+	if(take)
+		ARP_SaveUser(id)
+
+	return amount > 0 ? amount : take ? -1 : 0
+}
+
+// tsrp_roambots (callfunc): a patrol searches him. The answer is law_search's.
 public H9Law_Search(id,unused)
 {
 	#pragma unused unused
@@ -1368,60 +1539,22 @@ public H9Law_Search(id,unused)
 	if(!person(id) || !ARP_PlayerReady(id))
 		return 0
 
-	law_load()
-	new guns[LAW_GUNS],found,name[64],text[192],at
-	if(runs("ARP_TS.amxx") && callfunc_begin("H9_GunCount","ARP_TS.amxx") == 1)
-	{
-		callfunc_push_int(id)
-		callfunc_push_array(guns,LAW_GUNS)
-		callfunc_push_int(LAW_GUNS)
-		callfunc_end()
-	}
-
-	for(new gun = 1;gun < LAW_GUNS;gun++)
-		if(guns[gun] > 0 && !gun_covered(id,gun))
-		{
-			found += guns[gun]
-			gun_name(gun,name,63)
-			at += formatex(text[at],191 - at,"%s%d x %s",at ? ", " : "",guns[gun],name)
-		}
-
-	for(new item = 1;ARP_ValidItemId(item);item++)
-	{
-		new num = ARP_GetUserItemNum(id,item)
-		if(num < 1 || item == g_Permitted || item == g_Restricted || !contraband(item) || ask_ts("H9_WeaponOfItem",item))
-			continue
-
-		found += num
-		ARP_GetItemName(item,name,63)
-		at += formatex(text[at],191 - at,"%s%d x %s",at ? ", " : "",num,name)
-	}
-
-	new amount = found * max(get_pcvar_num(p_Fine),0)
-	if(amount < 1)
-		return 0
-
-	fine(id,amount)
-	ARP_ClientPrint(id,"You were fined $%d: %s.",amount,text)
-	law_log(id,"was searched by a patrol",amount)
-
-	return amount
+	return law_search(id,get_pcvar_num(p_Take) > 0)
 }
 
-// tsrp_roambots (callfunc): the patrol takes this weapon from him and fines him for it. The fine, at least 1 when the weapon was taken, 0 when he does not have it any more.
+// tsrp_roambots (callfunc): a patrol has cuffed him for the weapon it saw in his hands. With arp_h9_law_take 1 he is searched, and so a weapon he has put away since is found;
+// with 0 it takes that weapon alone, if he still carries it. The answer is law_search's.
 public H9Law_Seize(id,gun)
 {
-	if(!person(id) || !ARP_PlayerReady(id) || !runs("ARP_TS.amxx"))
+	if(!person(id) || !ARP_PlayerReady(id))
 		return 0
+
+	if(get_pcvar_num(p_Take) > 0)
+		return law_search(id,true)
 
 	new name[64]
 	gun_name(gun,name,63)
-	if(callfunc_begin("H9_GunTake","ARP_TS.amxx") != 1)
-		return 0
-
-	callfunc_push_int(id)
-	callfunc_push_int(gun)
-	if(!callfunc_end())
+	if(!law_gun_take(id,gun))
 		return 0
 
 	new amount = max(get_pcvar_num(p_Fine),0)
@@ -1429,5 +1562,5 @@ public H9Law_Seize(id,gun)
 	ARP_ClientPrint(id,"Your weapon was seized (%s), and you were fined $%d.",name,amount)
 	law_log(id,"had a weapon seized by a patrol",amount)
 
-	return max(amount,1)
+	return amount > 0 ? amount : -1
 }

@@ -3,6 +3,7 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Pay>
+#include <ApolloRP_H9Wanted>
 
 new p_HudTitle
 new p_Hostname
@@ -43,8 +44,6 @@ wanted_lines(id)
 	if(!p_Attack)
 		p_Attack = get_cvar_pointer("arp_h9_wanted_attack")
 	new Attack = p_Attack ? get_pcvar_num(p_Attack) : 0
-	if(Attack < 1)
-		Attack = 1000
 
 	new At,Side[8],Title[48],Sum[16],Sight[4]
 	while(Text[At])
@@ -67,7 +66,7 @@ wanted_lines(id)
 		if(Bounty < 1)
 			continue
 
-		new Stars = Bounty >= Attack * 5 ? 5 : Bounty >= Attack ? 4 : Bounty >= Attack / 2 ? 3 : Bounty >= Attack / 4 ? 2 : 1
+		new Stars = h9_stars(Bounty,Attack)
 		ARP_AddHudItemKind(id,HUD_SEC,0,Team == ARP_H9_TEAM_MSR ? HUDK_WANTED_MSR : Team == ARP_H9_TEAM_INSURRECTION ? HUDK_WANTED_INS : HUDK_WANTED_FAC,"Wanted, %s: %d of 5, $%d%s",Title,Stars,Bounty,Sight[0] == '1' ? ", on sight" : "")
 	}
 }
