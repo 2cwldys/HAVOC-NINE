@@ -72,6 +72,10 @@ OVERRIDES = {
     "cl_h9_arphud_icon": "the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone",
     "_h9race": "the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud)",
     "_h9arpvgui": "the userinfo key through which the server learns whether this game draws Apollo RP's menus as panels (set from cl_h9_arpvgui)",
+    # the game library
+    "mp_racelaps": "laps of a race; 0: what the map says (its race_rules entity)",
+    "mp_teamchange_spectate": "1: a team change puts a living player in spectate for 5 seconds, as in TS 3.0; 0: they stay in play",
+    "mp_teammodels_force": "0: the server leaves player models alone; 1: it gives each player a model of their team, as TS 3.0 does; 2: a model of the player's own team list is kept, any other is put back",
     # h9_shovemod, ts_floatchat
     "shove_allow_inuse": "1: the use key shoves the player in front of you, where Apollo RP's menu of the use key (arp_h9_ctxmenu) is off; 0: it does not",
     "shove_cooldown": "seconds before a player can shove again",

@@ -2626,7 +2626,8 @@
  room, two bookcases and the ATM machine of Alexandria's lower level; a map with no propclip.ini of its own has none. tools\propclip_tool.py makes the lines from the map and the props' models; the file's own header says how to add a prop.
    arp_h9_central  (cvar, default 1; configs\arp\arp.cfg)
        1: on a server havoc9.org authenticates, characters are kept in HAVOC 9's central database and Apollo RP's admins are the central ones (ARP_H9Central). 0: the
-       server's own database and its own admins. docs\ARP_CENTRAL.txt.
+       server's own database and its own admins. To turn it off: write arp_h9_central "0" in configs\arp\arp.cfg and change the map. Typed in the console it does not
+       count. Central characters and ships are kept as they were last saved. docs\ARP_CENTRAL.txt, Turning it off.
    arp_h9_central_debug  (cvar, default 0)
        1: says in the server's console what the plugin asks the central database and what comes back.
    arp_h9_central_status  (the server's console)
@@ -4382,6 +4383,9 @@
                                       mode (1 to 8); a clip with fewer launches
                                       what it holds. 1: a single rocket a pull.
                                       Semi mode launches one whatever this says
+ h9_mechrocket_side        -12        how far from the middle of the Mech a rocket
+                                      leaves it, in units: negative is its left arm,
+                                      where the launcher is; 0 the middle
  h9_mechrocket_stagger     0.12       seconds between two rockets of a salvo (0.03
                                       to 1). The salvo leaves by itself after the
                                       pull, and ends when the Mech dies, puts the
@@ -5775,6 +5779,60 @@
  cl_h9_chatbubble_list                prints these and their values
  cl_h9_chatbubble_test <words>        puts the words over the player the
                                       crosshair is on, else over you, for 10 s
+
+
+ RACES AND RALLY CARS  (the game library and H9's client)
+
+ mp_racelaps <n>   (cvar, default 0)
+     Laps of a race. 0: what the map says (its race_rules entity).
+
+ mp_racewarmup <seconds>   (cvar, default 10)
+     Seconds before a race's countdown begins.
+
+ mp_joinmidrace <0|1>   (cvar, default 1)
+     1: who picks a car while a race runs joins it from lap 0. 0: he waits for
+     the next race.
+
+ h9_rally <n>   (cvar, default 0)
+     1 to 10: every player drives, in the car of that number, on any map.
+     0: only where the map itself is a rally (its race_rules entity says so).
+
+ h9_rally_debug <0|1>   (cvar, default 0)
+     1: each driver's movement prints a line every half second to the server's
+     console.
+
+ h9_rally_log <0|1>   (cvar, default 0)
+     1: every command of every car is written to rallylog\srv_<map>_<time>.txt.
+
+ cl_h9_keys_rally <name>   (cvar, default rally)
+     The key layout while driving: the file ts\h9\keys\<name>.txt. Your own binds
+     come back when you leave the car.
+
+ cl_h9_racefx <0|1>   (cvar, default 1)
+     0: none of the cars' effects below are drawn.
+
+ cl_h9_racefx_marks <0|1>   (cvar, default 1)
+     Tyre marks on the ground.
+
+ cl_h9_racefx_spray <0|1>   (cvar, default 1)
+     Dust, snow, splashes and smoke behind the wheels.
+
+ cl_h9_racefx_shadow <0|1>   (cvar, default 1)
+     The shadow under a car.
+
+ cl_h9_racefx_lights <0|1>   (cvar, default 1)
+     The lights of a car.
+
+ WRITTEN BY THE GAME OR A PLUGIN, NEVER BY HAND
+
+ h9_ctxanim   (cvar, default 1)
+     Says that this game library has the contextual animations; ARP_H9Anim looks for it.
+
+ h9_ship_answer   (cvar, default empty)
+     What the last h9_ship_ command answered; ARP_H9Ships reads it.
+
+ tsrp_roambots_follow   (cvar, default empty)
+     Set by tsrp_roambots for RCBot: which soldier goes with which player, as bot:player.
 
 
  TEXT TO SPEECH  (h9_tts.amxx; h9_tts.cfg sets its cvars; docs\TEXT_TO_SPEECH.txt)

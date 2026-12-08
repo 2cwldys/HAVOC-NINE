@@ -158,7 +158,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_faction_place` | (empty) | "": in the middle, as large as at first | client library |
 | `cl_h9_factionwin` | `1` | /faction as a window (1), where the server has it (arp_h9_faction_window); 0: its text menus. | client library |
 | `cl_h9_gestures` | `1` | the arm moves players' models show with the red laser MG42 (1): on a reload the left hand goes down to the drum and back, then up to the cover and back; when the bipod unfolds or | client library |
-| `cl_h9_keys_rally` | `rally` | (no description yet) | client library |
+| `cl_h9_keys_rally` | `rally` | The key layout while driving: the file ts\h9\keys\&lt;name&gt;.txt. | client library |
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
@@ -166,12 +166,12 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_muzzlecrack_dist` | `768` | H9: the crack fades to nothing at this distance | client library |
 | `cl_h9_nearmiss` | `1` | H9: incoming rounds whizz on their path, higher than TS's (0 TS's own) | client library |
 | `cl_h9_ownweapons` | `1` | your own weapon models: with a server's custom hands on (h9_customhands), a models\v_*.mdl of your own that is not the stock file is drawn in place of the server's hands copy (1, saved); | client library |
-| `cl_h9_racefx` | `1` | (no description yet) | client library |
+| `cl_h9_racefx` | `1` | 0: none of the cars' effects below are drawn. | client library |
 | `cl_h9_racefx_debug` | `0` | 1: once a second, what the effects see (cars this frame, marks kept, the dark sprite, a car's bytes) | client library |
-| `cl_h9_racefx_lights` | `1` | (no description yet) | client library |
-| `cl_h9_racefx_marks` | `1` | (no description yet) | client library |
-| `cl_h9_racefx_shadow` | `1` | (no description yet) | client library |
-| `cl_h9_racefx_spray` | `1` | (no description yet) | client library |
+| `cl_h9_racefx_lights` | `1` | The lights of a car. | client library |
+| `cl_h9_racefx_marks` | `1` | Tyre marks on the ground. | client library |
+| `cl_h9_racefx_shadow` | `1` | The shadow under a car. | client library |
+| `cl_h9_racefx_spray` | `1` | Dust, snow, splashes and smoke behind the wheels. | client library |
 | `cl_h9_racehud` | `1` | cvar_t* s_cvInfo; // _h9race: the userinfo key the server reads | client library |
 | `cl_h9_raceweather` | `0` | 0 none, 1 snow, 2 rain; a map's config sets it, it is not kept | client library |
 | `cl_h9_rally_chrome` | `1` | HL Rally's rally_chrome: the windscreen's overlay in the interior view | client library |
@@ -216,7 +216,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_watersounds` | `1` | H9: splashes, the blast in water, the whizz under water (0 off) | client library |
 | `cl_h9_watertrails` | `1` | H9: bubbles along the part of a round's path under water (0 off) | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
-| `h9_ctxanim` | `1` | (no description yet) | server library |
+| `h9_ctxanim` | `1` | Says that this game library has the contextual animations; ARP_H9Anim looks for it. | server library |
 | `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
@@ -232,23 +232,23 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_mechrocket_reload` | `3.0` | seconds a reload takes (0.5 to 30): the length of the launcher's reload animation | server library |
 | `h9_mechrocket_salvo` | `4` | rockets one trigger pull launches in burst mode (1 to 8); a clip with fewer launches what it holds. | server library |
 | `h9_mechrocket_selfdamage` | `0` | 1: a rocket's blast hurts the player who fired it, and pushes him | server library |
-| `h9_mechrocket_side` | `-12` | (no description yet) | server library |
+| `h9_mechrocket_side` | `-12` | how far from the middle of the Mech a rocket leaves it, in units: negative is its left arm, where the launcher is; 0 the middle | server library |
 | `h9_mechrocket_speed` | `1100` | speed of the rocket, in units a second | server library |
 | `h9_mechrocket_spread` | `2.5` | degrees the rockets after the first may stray from the aim (0 to 15); the first goes straight, so a salvo of one is exact | server library |
 | `h9_mechrocket_stagger` | `0.12` | seconds between two rockets of a salvo (0.03 to 1). | server library |
 | `h9_mg42` | `1` | the same for the red laser MG42 (weapon 42) | server library |
 | `h9_ppsh41` | `1` | present and 1 when the game library has the PPSh-41 (weapon 39), so a plugin can give a library without it another gun. | server library |
-| `h9_rally` | `0` | (no description yet) | server library |
-| `h9_rally_debug` | `0` | (no description yet) | server library |
-| `h9_rally_log` | `0` | (no description yet) | server library |
-| `h9_ship_answer` | (empty) | (no description yet) | server library |
+| `h9_rally` | `0` | 1 to 10: every player drives, in the car of that number, on any map. | server library |
+| `h9_rally_debug` | `0` | 1: each driver's movement prints a line every half second to the server's console. | server library |
+| `h9_rally_log` | `0` | 1: every command of every car is written to rallylog\srv_&lt;map&gt;_&lt;time&gt;.txt. | server library |
+| `h9_ship_answer` | (empty) | What the last h9_ship_ command answered; ARP_H9Ships reads it. | server library |
 | `h9_ship_devport` | `h9_tsrp_hive` | The port h9_ship_dock goes to when the ship did not come from one. | server library |
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
-| `mp_joinmidrace` | `1` | (no description yet) | server library |
-| `mp_racelaps` | `0` | (no description yet) | server library |
-| `mp_racewarmup` | `10` | (no description yet) | server library |
-| `mp_teamchange_spectate` | `1` | (no description yet) | server library |
-| `mp_teammodels_force` | `1` | (no description yet) | server library |
+| `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
+| `mp_racelaps` | `0` | laps of a race; 0: what the map says (its race_rules entity) | server library |
+| `mp_racewarmup` | `10` | Seconds before a race's countdown begins. | server library |
+| `mp_teamchange_spectate` | `1` | 1: a team change puts a living player in spectate for 5 seconds, as in TS 3.0; 0: they stay in play | server library |
+| `mp_teammodels_force` | `1` | 0: the server leaves player models alone; 1: it gives each player a model of their team, as TS 3.0 does; 2: a model of the player's own team list is kept, any other is put back | server library |
 
 ## Part 3: the plugins
 
@@ -859,7 +859,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_defend` | `1` | 1: a citizen someone hurts fights that one back, with its hands, until he dies or leaves (RCBot reads it) |
 | `tsrp_roambots_defend_time` | `30` | seconds it goes on without being hurt again before it lets him be (RCBot reads it) |
 | `tsrp_roambots_factions` | (empty) | set by the plugin, not by hand: each faction's bot as "slot:hostile:towns" (RCBot reads it) |
-| `tsrp_roambots_follow` | (empty) | (no description yet) |
+| `tsrp_roambots_follow` | (empty) | Set by tsrp_roambots for RCBot: which soldier goes with which player, as bot:player. |
 | `tsrp_roambots_god` | `0` | 1: citizens cannot be hurt |
 | `tsrp_roambots_halt` | `0` | the chance in percent, in each second, that a bot of the Republic near you stops and searches you; 0: no searches |
 | `tsrp_roambots_halt_again` | `300` | seconds before the same player is stopped for a search again |
