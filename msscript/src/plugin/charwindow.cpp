@@ -872,8 +872,18 @@ static bool Out(CBasePlayer *pPlayer, charwin_t &Win)
 	}
 	return To != LEAVE_OUT;
 }
+// Apollo RP's transporter light and sounds (ARP_H9Beam) on whoever is about to go: seconds, "0" when the player stays, "go" at the end
+static void Beam(edict_t *pEdict, const char *psz)
+{
+	if (!CVAR_GET_POINTER("arp_h9_beamfx")) // the plugin is not on this server
+		return;
+	const Vector &At = pEdict->v.origin;
+	SERVER_COMMAND(UTIL_VarArgs("arp_h9_beam %d %s %.0f %.0f %.0f\n", ENTINDEX(pEdict), psz, At.x, At.y, At.z));
+}
 static void LeaveNow(CBasePlayer *pPlayer, charwin_t &Win)
 {
+	if (Win.LeaveAt)
+		Beam(pPlayer->edict(), "go");
 	Win.LeaveAt = 0;
 	if (MSChar_Central(pPlayer))
 	{
@@ -911,6 +921,9 @@ static void Leave(CBasePlayer *pPlayer, charwin_t &Win, int To)
 	Win.LeaveY = pPlayer->pev->origin.y;
 	CLIENT_PRINTF(pPlayer->edict(), print_chat, UTIL_VarArgs("You leave the world in %d seconds. Move, or type /characters, to stay\n", Wait));
 	LeaveSay(pPlayer, Win, Wait);
+	char sz[16];
+	snprintf(sz, sizeof(sz), "%d", Wait);
+	Beam(pPlayer->edict(), sz);
 }
 bool MSCharWin_Stay(edict_t *pEdict);
 static void LeaveThink(CBasePlayer *pPlayer, charwin_t &Win)
@@ -944,6 +957,7 @@ bool MSCharWin_Stay(edict_t *pEdict)
 	if (!pPlayer || !s_Win[pPlayer->entindex()].LeaveAt)
 		return false;
 	s_Win[pPlayer->entindex()].LeaveAt = 0;
+	Beam(pEdict, "0");
 	CLIENT_PRINTF(pEdict, print_chat, "You stay in the world\n");
 	if (!MSVgui_NoticeBar(pEdict, "ms.leave", "You stay in the world", 0, 2.0f, 300, 0x96DC96))
 		CLIENT_PRINTF(pEdict, print_center, "You stay in the world\n");
