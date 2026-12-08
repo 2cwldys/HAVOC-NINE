@@ -2537,16 +2537,13 @@ static void TestMsDrawing()
 				letter = true;
 		CHECK(letter);
 		CHECK(!cv.Has("(equipped)"));
-		// the rolled AK47's tile names it without its tier's word (the border is the tier), the panel by its whole name
-		bool tileAk = false, panelAk = false;
+		// the rolled AK47 has its whole name, its tier's word too, on the tile (which has the lines for it here) and in the panel, which says what the word is
+		int wholeAk = 0;
 		for (const std::string& t : cv.texts)
-		{
-			if (t == "AK47")
-				tileAk = true;
-			if (t.find("Fine AK47") != std::string::npos)
-				panelAk = true;
-		}
-		CHECK(tileAk && panelAk);
+			if (t == "Fine AK47")
+				wholeAk++;
+		CHECK(wholeAk >= 2);
+		CHECK(cv.Has("QUALITY:"));
 		// the pictures: H9's sheet has none of these, so msscript's is looked in by the names MSInv gave
 		// at the size the tile holds: on a large screen a picture larger than H9's 32 pixels
 		CHECK(cv.HasFrame(MS_FRAME0 + 3) || cv.HasFrame(MS_FRAME0 + 4));

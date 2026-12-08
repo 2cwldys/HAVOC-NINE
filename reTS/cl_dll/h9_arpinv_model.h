@@ -487,8 +487,8 @@ struct Model
 			out[n - t] = 0;
 	}
 
-	// The name on a tile: ShownName less the tier's word before it ("Sound Beretta 92F" is "Beretta 92F"), the tile's border showing the tier and the
-	// panel keeping the whole name. A name that does not start with the tier's word stays whole.
+	// The short name of a tile that has no room for ShownName: without the tier's word before it ("Sound Beretta 92F" is "Beretta 92F"), the tile's border
+	// showing the tier and the panel keeping the whole name. A name that does not start with the tier's word stays whole.
 	void TileName(int id, int marks, char* out, int size) const
 	{
 		ShownName(id, marks, out, size);

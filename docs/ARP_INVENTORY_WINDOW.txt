@@ -187,7 +187,8 @@ text file is a monogram in a colour of its name. The tile grows with the screen 
 under the picture), 80 pixels from 700 pixels (two lines), and the 48 pixel tile of a smaller screen, or a font too tall for a line, holds the picture alone, the name
 then being in the panel of the selected item (the status row in the exchange and the search). The name is broken at spaces into the lines the tile has, each line centred
 under the picture and no wider than the tile less 3 pixels a side; a name that needs more lines, or a word wider than that, ends in "..." and is never cut off without a
-sign. All 101 names the game ships fit whole on the 96 pixel tile (86 of them on the 80 pixel tile). The other player's offer in an exchange is drawn under the name the
+sign. A rolled weapon or armour has its quality's word in front ("Sound AK47") where the whole name fits, and the name alone where it does not; the
+panel of the selected item has the whole name, and "QUALITY: SOUND" under it. All 101 names the game ships fit whole on the 96 pixel tile (86 of them on the 80 pixel tile). The other player's offer in an exchange is drawn under the name the
 server sent with it, so that its picture is found for an item this player's catalog does not hold.
 
 Why a tile shows a monogram: cl_h9_arpinv_state prints "pictures:" first (the sheet is a sprite number with its frames, or NONE and why, and how many times it was read since the game

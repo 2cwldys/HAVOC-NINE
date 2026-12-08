@@ -408,7 +408,13 @@ struct InvPainter
 		{
 			// the lines are centred under the picture, each in the room NameRoom gives, the block ending 2 pixels above the tile's edge
 			char nl[8][100];
-			const int n = WrapName(name, NameRoom(r), nameLines, nl);
+			// the whole name, its tier's word too ("Sound AK-47"), where the tile has the lines for it, so that it reads as in the panel
+			char whole[NAME_LEN];
+			whole[0] = 0;
+			if (!sent)
+				md.ShownName(kindId, marks, whole, sizeof(whole));
+			const bool all = whole[0] && nameLines <= 6 && WrapName(whole, NameRoom(r), nameLines + 1, nl) <= nameLines;
+			const int n = WrapName(all ? whole : name, NameRoom(r), nameLines, nl);
 			const int top = r.B() - 2 - nameLines * ch;
 			for (int i = 0; i < n; i++)
 			{
@@ -513,12 +519,14 @@ struct InvPainter
 			for (; tier->name[i] && i < MS_TIER_LEN - 1; i++)
 				word[i] = (char)toupper((unsigned char)tier->name[i]);
 			word[i] = 0;
-			TxtTier(ix, y, word, *tier, right);
-			TxtTier(ix + 1, y, word, *tier, right + 1);
+			Txt(ix, y, "QUALITY:", DET, right);
+			const int wx = ix + cv.TextW("QUALITY:") + 6;
+			TxtTier(wx, y, word, *tier, right);
+			TxtTier(wx + 1, y, word, *tier, right + 1);
 			if (d)
 			{
 				snprintf(line, sizeof(line), "RATING %d", d->rating);
-				Txt(ix + cv.TextW(word) + 14, y, line, DET, right);
+				Txt(wx + cv.TextW(word) + 14, y, line, DET, right);
 			}
 			y += ch + 4;
 		}
