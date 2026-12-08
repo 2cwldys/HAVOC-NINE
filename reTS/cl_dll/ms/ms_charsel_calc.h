@@ -12,16 +12,16 @@
 
 namespace mscharsel
 {
-const int SLOTS = 3;    // a player's characters, as Classic's three (CHOOSEPANEL_MAINBTNS)
+const int SLOTS = 8;    // the most characters a player can have; the server says how many (Model::count)
 const int CLASSES = 3;  // Heavy, Recon, Engineer (the server names them)
 const int NAME_LETTERS = 31; // letters a name may have (Classic's name box: m_MaxLetters 32 with its end)
-const int LINES = 7;    // text lines under a figure
+const int GENDERS = 2;  // a new character: a man, a woman (msscript's gender_e 0 and 1)
 
 // One slot as the server sent it (MSChar op 1)
 struct SlotInfo
 {
 	int state; // 0 empty, 1 a character, 2 a file that could not be read
-	int flags; // 1 being played now, 2 made before classes
+	int flags; // 1 being played now, 2 made before classes, 4 in play on another server
 	int level;
 	int cls; // 0-2, -1 none
 	char name[32], title[48], map[32], model[32], gun[48];
@@ -37,18 +37,20 @@ struct ClassInfo
 
 enum PageId
 {
-	PAGE_SLOTS = 0,   // the three slots
+	PAGE_SLOTS = 0,   // the player's characters and empty slots
 	PAGE_RECLASS = 1, // the class of the loaded character, made before classes
-	PAGE_NEW = 2,     // a new character in a slot: its name and its class
+	PAGE_NEW = 2,     // a new character in a slot: its name, and a man or a woman (or its class, while the server has classes)
 };
 
 struct Model
 {
 	bool open;
 	int page;
-	int flags; // 1: the player has a character now
-	int slot;  // the slot of PAGE_NEW and PAGE_RECLASS (0-2)
+	int flags; // 1: the player has a character now, 4: a new character picks a class
+	int slot;  // the slot of PAGE_NEW and PAGE_RECLASS
+	int count; // the slots the player has
 	char map[32];
+	char account[32]; // the havoc9.org account the characters belong to, "" when they are this server's own
 	SlotInfo slots[SLOTS];
 	ClassInfo classes[CLASSES];
 	char note[128]; // why the server refused the last answer
@@ -65,6 +67,8 @@ struct Ui
 	bool nameFocus;
 	char name[32];
 	int selClass; // PAGE_NEW and PAGE_RECLASS: the class picked, -1 none
+	int selSlot;  // PAGE_SLOTS: the character picked, -1 none
+	int gender;   // PAGE_NEW: the one picked, 0 a man, 1 a woman
 	bool shift;
 	char pending[160]; // a command sent once the chosen figure has played its animation
 	float pendingAt;
@@ -77,6 +81,8 @@ struct Ui
 		nameFocus = false;
 		name[0] = 0;
 		selClass = -1;
+		selSlot = -1;
+		gender = 0;
 		pending[0] = 0;
 		pendingAt = 0;
 		chosen = -1;
@@ -95,76 +101,99 @@ typedef int (*TextWidthFn)(const char* s);
 
 struct Layout
 {
-	int W, H, lineH;
-	Rect title, sub, info, note;
-	Rect col[SLOTS];          // a whole column: its figure and its text, clicked to choose
-	Rect fig[SLOTS];          // where the figure stands
-	Rect line[SLOTS][LINES];  // its text lines
-	Rect del[SLOTS];          // the slot's Delete
-	Rect nameLabel, nameBox;  // PAGE_NEW
-	Rect ok, back;            // the buttons at the foot (ok: Create / Choose / Close)
-	Rect confirm, yes, no;    // the delete question
+	int W, H, base;  // base: the line the figures stand on
+	float scale;     // of the figures and pedestals: 1, less when many must fit
+	Rect col[SLOTS]; // a whole column, clicked to choose
+	Rect fig[SLOTS]; // where the figure stands
+	Rect nameBox;
+	Rect ok, delBtn, back;
+	Rect leave; // PAGE_SLOTS, while a character is in play
+	Rect confirm, yes, no;
 };
+
+// Whether the page shows the classes: the loaded character's, or a new one's while the server has them on
+inline bool ClassPage(const Model& md)
+{
+	return md.page == PAGE_RECLASS || (md.page == PAGE_NEW && (md.flags & 4) != 0);
+}
+inline int Columns(const Model& md)
+{
+	return md.page == PAGE_SLOTS ? md.count : (ClassPage(md) ? CLASSES : GENDERS);
+}
+inline int Selected(const Model& md, const Ui& ui)
+{
+	return md.page == PAGE_SLOTS ? ui.selSlot : (ClassPage(md) ? ui.selClass : ui.gender);
+}
+// Whether the picked slot can be played, and whether it can be deleted (never the character in play, here or elsewhere)
+inline bool CanPlay(const Model& md, int i)
+{
+	return i >= 0 && i < md.count && md.slots[i].state == 1 && (md.slots[i].flags & 4) == 0;
+}
+inline bool CanDelete(const Model& md, int i)
+{
+	return i >= 0 && i < md.count && md.slots[i].state != 0 && (md.slots[i].flags & (1 | 4)) == 0;
+}
+// The player model a new character starts in (msscript's MSClass_PlainModel)
+inline const char* GenderModel(int gender)
+{
+	return gender == 1 ? "prole_fem" : "proletarian_healthy";
+}
+
+// A character is in play: it can leave the world
+inline bool CanLeave(const Model& md)
+{
+	return md.page == PAGE_SLOTS && (md.flags & 1) != 0;
+}
 
 inline int Clampi(int v, int lo, int hi)
 {
 	return v < lo ? lo : (v > hi ? hi : v);
 }
 
-// Where everything is, for a screen of W x H whose text lines are lineH high. The figures stand in the middle band, their text
-// under them, as Classic's panel (CHOOSE_BTNY, CHOOSE_CHARLABELY) laid out at any size.
-inline Layout BuildLayout(int page, int W, int H, int lineH, TextWidthFn textW)
+// Where everything is, in the pixels of a 720-line screen times k: n columns spread evenly and centred
+inline Layout BuildLayout(int page, int W, int H, int n, bool leave = false)
 {
 	Layout L;
 	memset(&L, 0, sizeof(L));
 	L.W = W;
 	L.H = H;
-	L.lineH = lineH = lineH > 4 ? lineH : 12;
-	const int step = lineH + 2;
-	L.title = {0, (int)(H * 0.05f), W, lineH + 4};
-	L.sub = {0, L.title.B() + 4, W, lineH};
-	L.info = {0, L.sub.B() + 2, W, lineH};
-	const int spacing = (int)(W * 0.28f < H * 0.5f ? W * 0.28f : H * 0.5f);
-	const int colW = (int)(spacing * 0.92f);
-	const int figTop = (int)(H * (page == PAGE_NEW ? 0.25f : 0.21f));
-	const int figBottom = (int)(H * 0.62f);
-	for (int i = 0; i < SLOTS; i++)
+	const float k = H / 720.0f, room = W / (n + 0.4f);
+	const float step = room < 330 * k ? room : 330 * k;
+	L.scale = room / (250 * k) < 1.0f ? room / (250 * k) : 1.0f;
+	if (page != PAGE_SLOTS)
+		L.scale *= 0.92f; // the name box stands over them
+	L.base = (int)(500 * k);
+	const int h = (int)(345 * L.scale * k);
+	for (int i = 0; i < n && i < SLOTS; i++)
 	{
-		const int cx = W / 2 + (i - 1) * spacing;
-		L.fig[i] = {cx - colW / 2, figTop, colW, figBottom - figTop};
-		int y = figBottom + 6;
-		for (int l = 0; l < LINES; l++, y += step)
-			L.line[i][l] = {cx - colW / 2, y, colW, lineH};
-		const int dw = (textW ? textW("Delete") : 36) + 12;
-		L.del[i] = {cx + colW / 2 - dw, L.line[i][4].y, dw, lineH + 2};
-		L.col[i] = {cx - colW / 2, figTop, colW, L.line[i][LINES - 1].B() - figTop};
+		const int cx = (int)(W * 0.5f + (i - (n - 1) * 0.5f) * step);
+		L.fig[i] = {cx - (int)(step * 0.5f), L.base - h + (int)(5 * k), (int)step, h};
+		L.col[i] = {cx - (int)(step * 0.47f), L.fig[i].y, (int)(step * 0.94f), h + (int)(102 * k)};
 	}
-	if (page == PAGE_NEW)
+	const int bw = (int)(160 * k), bh = (int)(42 * k), by = (int)(638 * k), gap = (int)(18 * k);
+	L.nameBox = {(int)(W * 0.5f - 150 * k), (int)(101 * k), (int)(300 * k), (int)(36 * k)};
+	if (page == PAGE_SLOTS && leave)
 	{
-		const int labelW = (textW ? textW("Name:") : 30) + 8;
-		const int boxW = Clampi(colW, 160, W - 40);
-		const int x = W / 2 - (labelW + boxW) / 2;
-		const int y = (int)(H * 0.17f);
-		L.nameLabel = {x, y + 3, labelW, lineH};
-		L.nameBox = {x + labelW, y, boxW, lineH + 6};
+		const int lw = (int)(200 * k), x = W / 2 - (bw * 3 + lw + gap * 3) / 2;
+		L.ok = {x, by, bw, bh};
+		L.delBtn = {x + bw + gap, by, bw, bh};
+		L.leave = {x + (bw + gap) * 2, by, lw, bh};
+		L.back = {L.leave.R() + gap, by, bw, bh};
 	}
-	const int btnH = lineH + 8;
-	const int btnY = (int)(H * 0.91f) - btnH / 2;
-	const int btnW = Clampi((textW ? textW("Create character") : 100) + 24, 90, W / 3);
-	if (page == PAGE_SLOTS)
-		L.ok = {W / 2 - btnW / 2, btnY, btnW, btnH};
+	else if (page == PAGE_SLOTS)
+	{
+		L.ok = {W / 2 - bw / 2 - bw - gap, by, bw, bh};
+		L.delBtn = {W / 2 - bw / 2, by, bw, bh};
+		L.back = {W / 2 + bw / 2 + gap, by, bw, bh};
+	}
 	else
 	{
-		L.back = {W / 2 - btnW - 8, btnY, btnW, btnH};
-		L.ok = {W / 2 + 8, btnY, btnW, btnH};
+		L.ok = {W / 2 - bw - gap / 2, by, bw, bh};
+		L.back = {W / 2 + gap / 2, by, bw, bh};
 	}
-	L.note = {0, btnY - lineH - 10, W, lineH};
-	const int qW = Clampi((textW ? textW("This cannot be undone. Delete it?") : 200) + 40, 220, W - 20);
-	const int qH = lineH * 4 + 26;
-	L.confirm = {W / 2 - qW / 2, (int)(H * 0.42f) - qH / 2, qW, qH};
-	const int ynW = Clampi((textW ? textW("Delete") : 40) + 24, 60, qW / 2 - 16);
-	L.yes = {L.confirm.x + qW / 2 - ynW - 8, L.confirm.B() - btnH - 8, ynW, btnH};
-	L.no = {L.confirm.x + qW / 2 + 8, L.confirm.B() - btnH - 8, ynW, btnH};
+	L.confirm = {(int)(W * 0.5f - 200 * k), (int)(270 * k), (int)(400 * k), (int)(142 * k)};
+	L.yes = {W / 2 - gap / 2 - (int)(130 * k), L.confirm.B() - (int)(54 * k), (int)(130 * k), (int)(38 * k)};
+	L.no = {W / 2 + gap / 2, L.yes.y, L.yes.w, L.yes.h};
 	return L;
 }
 
@@ -176,6 +205,7 @@ enum Hit
 	HIT_NAME,
 	HIT_OK,
 	HIT_BACK,
+	HIT_LEAVE,
 	HIT_YES,
 	HIT_NO,
 };
@@ -185,64 +215,35 @@ struct HitResult
 	int index;
 };
 
-// Whether a column can be clicked: a slot that has something to load or make, a class the server named
+// Whether a column can be clicked: never a character another server holds
 inline bool ColumnLive(const Model& md, int i)
 {
-	if (i < 0 || i >= SLOTS)
+	if (i < 0 || i >= Columns(md))
 		return false;
 	if (md.page == PAGE_SLOTS)
-		return md.slots[i].state != 2; // an unreadable file is shown, never chosen
-	return md.classes[i].have;
-}
-
-inline bool HasDelete(const Model& md, int i)
-{
-	return md.page == PAGE_SLOTS && i >= 0 && i < SLOTS && md.slots[i].state != 0 && (md.slots[i].flags & 1) == 0;
+		return (md.slots[i].flags & 4) == 0;
+	return !ClassPage(md) || md.classes[i].have;
 }
 
 // What is under the mouse. The delete question takes every click while it is up.
 inline HitResult HitTest(const Layout& L, const Model& md, const Ui& ui, int mx, int my)
 {
-	HitResult r = {HIT_NONE, -1};
 	if (ui.confirmDel >= 0)
-	{
-		if (L.yes.In(mx, my))
-			r.what = HIT_YES;
-		else if (L.no.In(mx, my))
-			r.what = HIT_NO;
-		return r;
-	}
+		return {L.yes.In(mx, my) ? HIT_YES : (L.no.In(mx, my) ? HIT_NO : HIT_NONE), -1};
 	if (L.ok.In(mx, my))
-	{
-		r.what = HIT_OK;
-		return r;
-	}
-	if (md.page != PAGE_SLOTS && L.back.In(mx, my))
-	{
-		r.what = HIT_BACK;
-		return r;
-	}
+		return {HIT_OK, -1};
+	if (L.back.In(mx, my))
+		return {HIT_BACK, -1};
+	if (L.leave.In(mx, my))
+		return {HIT_LEAVE, -1};
+	if (L.delBtn.In(mx, my))
+		return {HIT_DELETE, ui.selSlot};
 	if (md.page == PAGE_NEW && L.nameBox.In(mx, my))
-	{
-		r.what = HIT_NAME;
-		return r;
-	}
-	for (int i = 0; i < SLOTS; i++)
-	{
-		if (HasDelete(md, i) && L.del[i].In(mx, my))
-		{
-			r.what = HIT_DELETE;
-			r.index = i;
-			return r;
-		}
+		return {HIT_NAME, -1};
+	for (int i = 0; i < Columns(md); i++)
 		if (ColumnLive(md, i) && L.col[i].In(mx, my))
-		{
-			r.what = HIT_COLUMN;
-			r.index = i;
-			return r;
-		}
-	}
-	return r;
+			return {HIT_COLUMN, i};
+	return {HIT_NONE, -1};
 }
 
 // ---- the figures in front of the view ---------------------------------------------------------------------------------------------
@@ -355,11 +356,12 @@ inline void CmdLoad(char* out, int size, int slot)
 {
 	snprintf(out, size, "ms_charsel load %d", slot + 1);
 }
-inline void CmdNew(char* out, int size, int slot, int cls, const char* name)
+// cls: -1 while the server has no classes
+inline void CmdNew(char* out, int size, int slot, int cls, int gender, const char* name)
 {
 	char clean[32];
 	CleanName(name, clean, sizeof(clean));
-	snprintf(out, size, "ms_charsel new %d %d \"%s\"", slot + 1, cls, clean);
+	snprintf(out, size, "ms_charsel new %d %d %d \"%s\"", slot + 1, cls, gender, clean);
 }
 inline void CmdClass(char* out, int size, int cls)
 {

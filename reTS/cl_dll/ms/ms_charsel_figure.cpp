@@ -87,6 +87,8 @@ bool CStudioModelRenderer::StudioDrawMSFigure(int flags)
 	lighting.ambientlight = (int)pose.ambient;
 	lighting.shadelight = (int)pose.shade;
 	lighting.color = Vector(1.0f, 1.0f, 1.0f);
+	if (pose.ghost)
+		lighting.color = Vector(0.62f, 0.48f, 1.0f);
 	// the key light travels down, away from the eye and a little to its left; its length undoes the scale in the bones
 	float key[3], len = 0.0f;
 	for (int i = 0; i < 3; i++)
@@ -100,6 +102,22 @@ bool CStudioModelRenderer::StudioDrawMSFigure(int flags)
 	IEngineStudio.StudioSetupLighting(&lighting);
 	IEngineStudio.StudioSetRemapColors(0, 0);
 
+	if (pose.ghost) // an empty slot: the shape alone, as a shell of violet light
+	{
+		const entity_state_t keep = m_pCurrentEntity->curstate;
+		m_pCurrentEntity->curstate.renderfx = kRenderFxGlowShell;
+		m_pCurrentEntity->curstate.renderamt = 12;
+		m_pCurrentEntity->curstate.rendercolor.r = 96;
+		m_pCurrentEntity->curstate.rendercolor.g = 72;
+		m_pCurrentEntity->curstate.rendercolor.b = 170;
+		IEngineStudio.SetChromeOrigin();
+		IEngineStudio.SetForceFaceFlags(STUDIO_NF_CHROME);
+		gEngfuncs.pTriAPI->SpriteTexture(m_pChromeSprite, 0);
+		StudioRenderFinal();
+		IEngineStudio.SetForceFaceFlags(0);
+		m_pCurrentEntity->curstate = keep;
+		return true;
+	}
 	StudioRenderModel();
 
 	if (pose.gun != NULL)
