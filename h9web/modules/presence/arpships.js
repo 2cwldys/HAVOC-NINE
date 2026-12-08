@@ -442,11 +442,11 @@ export function createArpShips(c) {
   // ---- the hold -----------------------------------------------------------------------------------------------------
 
   router.post("/api/presence/arp/ships/here", async (req, res, rc) => {
-    const { server, body } = await serverCall(req, rc, { write: true, player: false, maxBytes: 4096 });
+    const { server, body, on } = await serverCall(req, rc, { write: true, player: false, maxBytes: 4096 });
     const t = now();
     let out;
     tx(() => {
-      const list = q.here.all(server, t, server);
+      const list = q.here.all(server, t, server).filter((sh) => !on.why || sh.lease_server === server); // off the central maps it gets no ship that it does not have
       for (const sh of list) {
         // in the middle of a map a ship this server has keeps its lease_rev: a commit on its way names a rev from before
         const kept = sh.lease_server === server && body.start !== true;
@@ -481,7 +481,7 @@ export function createArpShips(c) {
   }, { csrf: false });
 
   router.post("/api/presence/arp/ships/claim", async (req, res, rc) => {
-    const { server, body, account } = await serverCall(req, rc, { write: true });
+    const { server, body, account, on } = await serverCall(req, rc, { write: true });
     const t = now();
     let out;
     tx(() => {
@@ -489,6 +489,7 @@ export function createArpShips(c) {
       mustHold(ch, server);
       const sh = rows(ch).find((x) => x.id === body.ship);
       if (!sh) throw new HttpError(404, "no_ship", "That ship does not concern this character.");
+      if (on.why && sh.lease_server !== server) throw c.offList(on, server, t);
       const holder = leasedBy(sh, t);
       if (holder && holder !== server) {
         const asked = (body.ask === true && may(ch, sh, sh.claim_until === null ? RIGHT_STASH : 65535)) || (body.ask === "stashed" && sh.state === STASHED);

@@ -40,6 +40,7 @@ export const ARP_RANGES = Object.freeze({
   ownItemsPerHour: [0, Number.MAX_SAFE_INTEGER],
   ck: [0, 1],
   ckClaimHours: [1, 8760],
+  mapList: [0, 1],
   ownLevelsPerHour: [0, Number.MAX_SAFE_INTEGER],
 });
 

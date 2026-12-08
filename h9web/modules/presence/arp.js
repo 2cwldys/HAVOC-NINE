@@ -3,7 +3,8 @@
 // docs\ARP_CENTRAL.txt is the guide.
 //
 // Who may use it: a server havoc9.org authenticates (preset.js's verdict "ok", or "rp" on a roleplay map: enrolled, its
-// key live, reporting, running the official preset, not opted out with h9_authenticated 0). Every server is in by
+// key live, reporting, running the official preset, not opted out with h9_authenticated 0), on a map of the central lists
+// (arpmaps.js): a call from any other map answers 403 not_authenticated with reason "map". Every server is in by
 // default; an operator who does not want it sets the plugin's cvar arp_h9_central 0, and the server keeps its own local
 // ARP database. Every call below is a signed server call (serverauth.js: the server's key, a time within
 // clockSkewSeconds, a one-time nonce) about a player the server has in game now (presence's report) whose game proved
@@ -30,6 +31,7 @@
 //   PUT    /api/presence/arp/servers/:server            { blocked, reason }
 //   GET    /api/presence/arp/settings                   the settings in force, and where each comes from
 //   PUT    /api/presence/arp/settings                   { settings }: arp-settings.json, in force at once
+//   GET, PUT, DELETE /api/presence/arp/maps...          the maps on which it is open (arpmaps.js)
 // and H9's site admins' live edits (the site, tools\central_debug):
 //   GET    /api/presence/arp/admin/characters?q=<text>        characters whose account or name has the text in it
 //   GET    /api/presence/arp/admin/characters/:id             one character: containers, items, lease, its log
@@ -100,6 +102,7 @@ import { createArpSpace } from "./arpspace.js";
 import { createArpAdmin } from "./arpadmin.js";
 import { createArpDeaths } from "./arpdeaths.js";
 import { createArpCheck } from "./arpcheck.js";
+import { createArpMaps } from "./arpmaps.js";
 
 const ITEM = /^[\x20-\x7e]{1,48}$/;
 const NAME = /^[\x20-\x7e]{1,32}$/;
@@ -128,6 +131,7 @@ export const ARP_DEFAULTS = Object.freeze({
   // permanent death (arpdeaths.js)
   ck: 0, // 1: a character that dies is deleted
   ckClaimHours: 24, // how long the crew of its ship can claim the ship, before it is removed
+  mapList: 1, // 1: only on the maps of the central lists (arpmaps.js); 0: on every map
 });
 
 export function arpSettings(raw = {}) {
@@ -135,6 +139,7 @@ export function arpSettings(raw = {}) {
   for (const k of Object.keys(ARP_DEFAULTS)) if (Number.isFinite(raw[k]) && raw[k] >= 0) s[k] = raw[k];
   s.slots = Math.max(1, Math.min(8, Math.floor(s.slots)));
   s.ck = s.ck === 1 ? 1 : 0;
+  s.mapList = s.mapList === 0 ? 0 : 1;
   s.ckClaimHours = Math.max(1, Math.floor(s.ckClaimHours));
   if (s.renewSeconds * 2 > s.leaseSeconds) s.renewSeconds = Math.floor(s.leaseSeconds / 3);
   return s;
@@ -229,17 +234,26 @@ export function createArp(deps) {
     return preset.official(server);
   }
 
-  // The server, and the player's account: what every call starts with.
+  // What a call answers that wants something new on a map that is not listed. With characters in play the server goes on until
+  // they are let go, and only this call is refused.
+  function offList(on, server, t) {
+    if (server && q.held.all(server, t).length) return new HttpError(403, "map_closed", on.why + ": whoever is in play here is still saved, and nobody else can be loaded.");
+    return new HttpError(403, "not_authenticated", on.why + ": this server keeps its own ARP database here.", { body: { reason: "map" } });
+  }
+
+  // The server, the map it calls from (on, arpmaps.js), and the player's account: what every call starts with.
   async function serverCall(req, rc, { write, player = true, maxBytes = 65536 } = {}) {
     live.refresh();
     limit("serverCallsPerIp", ipKey(rc.ip));
     const { server, body } = await serverAuth.verify(req, (srv) => enrollment.candidates(srv), { maxBytes });
     limit(write ? "dataWritePerServer" : "dataReadPerServer", server);
+    const on = maps.from(server, body);
+    if (!on.open) throw offList(on);
     const a = authentic(server);
     if (!a.ok) throw new HttpError(403, "not_authenticated", "havoc9.org does not authenticate this server now (" + a.why + "): it keeps its own ARP database.");
     const b = q.serverRow.get(server);
     if (b && b.blocked === 1) throw new HttpError(403, "blocked", "H9's admins have cut this server off from the central ARP database" + (b.reason ? ": " + b.reason : "") + ".");
-    return player ? { server, body, account: playerAccount(server, body.id) } : { server, body };
+    return player ? { server, body, on, account: playerAccount(server, body.id) } : { server, body, on };
   }
 
   // The account of a player the server has in game now, proven and not banned.
@@ -378,9 +392,10 @@ export function createArp(deps) {
   // ---- characters ---------------------------------------------------------------------------------------------------
 
   router.post("/api/presence/arp/characters", async (req, res, rc) => {
-    const { server, account } = await serverCall(req, rc, { write: false });
+    const { server, account, on } = await serverCall(req, rc, { write: false });
     const t = now();
     const list = q.list.all(account.id);
+    if (on.why && !list.some((ch) => ch.lease_server === server)) throw offList(on, server, t);
     const picked = space.coming(account, server, t);
     const aboard = list.find((ch) => travel.coming(ch, server, t)) || list.find((ch) => ch.id === picked); // it comes by ship: it is the one that plays here
     rc.json(200, { ok: true, account: account.username, slots: s.slots, renewSeconds: s.renewSeconds, ...(aboard ? { aboard: aboard.slot } : {}),
@@ -388,7 +403,8 @@ export function createArp(deps) {
   }, { csrf: false });
 
   router.post("/api/presence/arp/create", async (req, res, rc) => {
-    const { server, body, account } = await serverCall(req, rc, { write: true });
+    const { server, body, account, on } = await serverCall(req, rc, { write: true });
+    if (on.why) throw offList(on, server, now());
     const slot = slotOf(body, { create: true });
     const name = cleanText(String(body.name || "")).trim();
     if (!NAME.test(name)) throw new HttpError(400, "bad_name", "A name is 1 to 32 printable ASCII characters.");
@@ -427,12 +443,13 @@ export function createArp(deps) {
   // ---- the lease ----------------------------------------------------------------------------------------------------
 
   router.post("/api/presence/arp/claim", async (req, res, rc) => {
-    const { server, body, account } = await serverCall(req, rc, { write: true });
+    const { server, body, account, on } = await serverCall(req, rc, { write: true });
     const slot = slotOf(body);
     const t = now();
     let out;
     tx(() => {
       const ch = characterOrThrow(account, slot);
+      if (on.why && ch.lease_server !== server) throw offList(on, server, t); // the one it holds already is loaded again, as after an admin's edit
       const holder = leasedBy(ch, t);
       if (holder && holder !== server) {
         out = { status: 409, body: { error: "elsewhere", message: "That character is in play on " + serverName(holder) + ".",
@@ -464,10 +481,10 @@ export function createArp(deps) {
   }, { csrf: false });
 
   router.post("/api/presence/arp/renew", async (req, res, rc) => {
-    const { server, body } = await serverCall(req, rc, { write: true, player: false, maxBytes: 8192 });
+    const { server, body, on } = await serverCall(req, rc, { write: true, player: false, maxBytes: 8192 });
     const t = now();
     const r = q.renew.run(t + s.leaseSeconds, server, server);
-    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: q.held.all(server, t).map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), arrivals: travel.arrivals(server, t), invites: space.invites(server, t), ...factions.news(body.factions) });
+    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: q.held.all(server, t).map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...factions.news(body.factions) });
   }, { csrf: false });
 
   // A save: the character's money, bank, data and adventure, and its containers' items, each named with the rev it read.
@@ -663,21 +680,24 @@ export function createArp(deps) {
     return handler(req, res, rc);
   });
 
+  const maps = createArpMaps({ db, router, tx, HttpError, s, now, iso, record, siteAdmin, audit, serverName });
+
   const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall });
 
-  const ships = createArpShips({ listenOwner, factions, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
+  const ships = createArpShips({ listenOwner, factions, offList, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
     leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),
     deaths: { died: (ch, b) => deaths.died(ch, b), bury: (...a) => deaths.bury(...a), heirs: () => deaths.heirs() } });
   const deaths = createArpDeaths({ db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions,
     spared: (ch) => flagsOf(accounts.getById(ch.account_id)) !== "" });
 
-  // the servers a ship can fly to: havoc9.org authenticates and lists them, and they are nobody's own game
+  // the servers a ship can fly to: havoc9.org authenticates and lists them, their map is a central one, and they are nobody's own game
   const port = (server) => {
     const b = q.serverRow.get(server);
-    return (b && b.blocked === 1) || !authentic(server).ok || !deps.portInfo ? null : deps.portInfo(server);
+    const v = (b && b.blocked === 1) || !authentic(server).ok || !deps.portInfo ? null : deps.portInfo(server);
+    return v && maps.listed(v.map) ? v : null;
   };
   const travel = createArpTravel({ beam: (...a) => space.beam(...a), db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, listenOwner, s });
-  const space = createArpSpace({ openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
+  const space = createArpSpace({ offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
 
   const desk = createArpAdmin({ db, router, tx, HttpError, s, q, accounts, now, whole, record, siteAdmin, audit, leasedBy, serverName, factions, ships, ITEM });

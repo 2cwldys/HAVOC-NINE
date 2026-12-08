@@ -4,7 +4,9 @@
  * arp_h9_central 1 (the default): a server havoc9.org authenticates keeps its players' characters in the central
  * database, so a character is the same on every HAVOC 9 server. arp_h9_central 0: the server is Apollo RP as it was, on
  * its own local database and its own admins. A server havoc9.org does not authenticate (modified, not enrolled, or
- * h9_authenticated 0) is told so by the first call and plays local for the rest of the map.
+ * h9_authenticated 0) is told so by the first call and plays local for the rest of the map. So is one whose map is not on the central lists
+ * (h9web modules/presence/arpmaps.js): every call names the map, when it started and the SHA-256 of its file. When the map is taken off its
+ * list while it is played, everybody in play is saved for arp_h9_central_grace seconds more, and goes on with a local character then.
  *
  * With central on:
  *   - Once ARP has loaded a player (its Player_Ready event), he is held (frozen, the ARP menus and item use closed) at the
@@ -80,6 +82,10 @@ new bool:g_useSaid
 new bool:g_off            // havoc9.org does not authenticate this server: local for the rest of the map
 new g_renewSeconds = 60
 new g_noAuth             // since when havoc9.org has refused this server, 0: it does not
+new g_map[64], g_mapAt, g_mapSum[65]   // what every call says of the map: its name, when it started, the SHA-256 of its file
+new bool:g_offList       // local for the rest of the map because the map is not on the central list
+new g_closeAt            // the map was taken off the list while it is played: when those in play go on with their local characters
+new bool:g_closing       // that time has come: the last saves are on their way
 new bool:g_rekey[MAXPL]  // ARP loads him under the key of his central character: then it is claimed again
 new const KEY[] = "H9:"  // in front of a central character's key in this server's database: what it has here (its home) is never a local character's
 
@@ -123,7 +129,7 @@ new g_seqSec, g_seqNum, g_seqAhead
 new bool:g_ending
 
 // what the banner at the top of his screen said last
-enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_CENTRAL, SAID_REFUSED }
+enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_MAP, SAID_CENTRAL, SAID_REFUSED }
 #define WAIT_KEY 60   // seconds it says "connecting" while h9_presence has no key yet
 new p_notice, g_said[MAXPL], g_waitFrom[MAXPL]
 new g_hereAt, g_hereTries          // the list of this server's ships was asked for
@@ -144,6 +150,7 @@ public plugin_init()
 	register_plugin("ARP_H9Central", VERSION, "HAVOC 9")
 	p_central = register_cvar("arp_h9_central", "1")
 	g_use = h9_cfg_num("arp_h9_central", 1) != 0
+	map_read()
 	p_debug = register_cvar("arp_h9_central_debug", "0")
 	p_notice = register_cvar("arp_h9_central_notice", "0")
 	h9vgui_init("arpcentral")
@@ -194,6 +201,16 @@ use_look()
 
 bool:central_on()
 	return central_set() && !g_off && h9p_ready()
+
+map_read()
+{
+	new path[80]
+	get_mapname(g_map, charsmax(g_map))
+	g_mapAt = get_systime()
+	formatex(path, charsmax(path), "maps/%s.bsp", g_map)
+	if (g_use && file_size(path) > 0)   // hash_file raises an error for a file that is not there
+		hash_file(path, Hash_Sha256, g_mapSum, charsmax(g_mapSum))
+}
 
 dbg(const text[], any:...)
 {
@@ -3319,11 +3336,54 @@ taken_again()
 	}
 }
 
+// The map was taken off the central list while it is played (renew says so), or is on it again
+map_closes(bool:off)
+{
+	if (g_off || g_closing || off == (g_closeAt != 0))
+		return
+	if (!off)
+	{
+		g_closeAt = 0
+		log_amx("[arp_h9_central] %s is on the central list again", g_map)
+		tell_play("This map is on the central list again: you keep your central character.")
+		return
+	}
+	new grace = max(0, get_pcvar_num(p_grace))
+	g_closeAt = get_systime() + grace
+	log_amx("[arp_h9_central] %s was taken off the central list: who is in play is saved for %d seconds more, then everybody plays on this server's local database", g_map, grace)
+	tell_play("This map isn't on the central list any more. Your character is saved.")
+	tell_play("In %d seconds you go on with your local character of this server.", grace)
+}
+
+// The time is up: everybody is saved once more, and once that is written the map goes on locally. A site that does not answer is waited for
+map_close_look()
+{
+	if (!g_closeAt || g_off || get_systime() < g_closeAt)
+		return
+	if (!g_closing)
+	{
+		g_closing = true
+		for (new p = 1; p < MAXPL; p++)
+			want(p, g_ms[p] && g_advKeep[p] ? W_SAVE | W_ADV : W_SAVE)
+		return
+	}
+	for (new p = 1; p < MAXPL; p++)
+		if (g_state[p] == ST_LEAVE || (g_state[p] == ST_LOADED && g_sent[p]))
+			return
+	if (g_busy || pending())
+		return
+	g_offList = true
+	go_local()
+}
+
 // Everybody plays on this server's own database for the rest of the map, with the character it has of them
 go_local()
 {
 	g_off = true
-	log_amx("[arp_h9_central] havoc9.org does not authenticate this server now: ARP plays on its local database for this map")
+	if (g_offList)
+		log_amx("[arp_h9_central] %s isn't on the central list: ARP plays on its local database for this map", g_map)
+	else
+		log_amx("[arp_h9_central] havoc9.org does not authenticate this server now: ARP plays on its local database for this map")
 	for (new p = 1; p < MAXPL; p++)
 	{
 		if (g_state[p] == ST_NONE || !is_user_connected(p))
@@ -3376,7 +3436,13 @@ public Answer(EzHttpRequest:request)
 	if (code == 409 && equal(err, "replay"))
 		code = 0
 
-	new bool:refused = code == 403 && (equal(err, "not_authenticated") || equal(err, "blocked"))
+	new bool:refused = code == 403 && (equal(err, "not_authenticated") || equal(err, "blocked")), bool:offList = false
+	if (refused && ezjson_object_has_value(root, "reason", EzJSONString))
+	{
+		new reason[8]
+		ezjson_object_get_string(root, "reason", reason, charsmax(reason))
+		offList = bool:equal(reason, "map")
+	}
 	if (refused)
 		refused_again(err)
 	else if (code == 200)
@@ -3384,6 +3450,18 @@ public Answer(EzHttpRequest:request)
 
 	if (what == CALL_COMMIT)
 		commit_answer(ud[3], code, err, root, ud[4], ud[5])
+	else if (offList && g_off)
+	{
+		// local already: the answer of a call that was still on its way
+	}
+	else if (offList && !in_play())   // the call named the map: there is nothing to wait for
+	{
+		new why[160]
+		ezjson_object_get_string(root, "message", why, charsmax(why))
+		log_amx("[arp_h9_central] %s", why)
+		g_offList = true
+		go_local()
+	}
 	// at a map's start the server may not be authenticated yet (refused_for_good): the calls are sent again. With characters in play it has the time of arp_h9_central_grace
 	else if (refused && what != CALL_RENEW && what != CALL_PORT && (what == CALL_HERE ? ++g_hereTries >= 12 : refused_for_good(err)) && !g_off && !in_play())
 		go_local()
@@ -3400,6 +3478,7 @@ public Answer(EzHttpRequest:request)
 			claims_answer(root)
 			invites_answer(root)
 			facs_of(root)
+			map_closes(bool:ezjson_object_has_value(root, "closing"))
 			if (ezjson_object_has_value(root, "arrivals", EzJSONArray))
 			{
 				new EzJSON:list = ezjson_object_get_value(root, "arrivals")
@@ -3462,6 +3541,19 @@ bool:overruled(id, const err[])
 
 answer_for(id, what, code, const err[], EzJSON:root)
 {
+	// the map was taken off the central list, and others are still in play here: nobody else is loaded
+	if (code == 403 && equal(err, "map_closed"))
+	{
+		map_closes(true)
+		if (g_state[id] == ST_CLAIM)
+			g_state[id] = ST_SCREEN
+		if (g_state[id] == ST_SCREEN)
+		{
+			tell(id, "This map isn't on the central list any more. In %d seconds you can play here with a local character.", max(5, g_closeAt - get_systime()))
+			list_in(id, 15.0)
+		}
+		return
+	}
 	if (code == 403 && (equal(err, "unverified") || equal(err, "not_here") || equal(err, "not_an_account")))
 	{
 		if (g_state[id] == ST_CLAIM)
@@ -3697,6 +3789,8 @@ kept_where(id)
 		return g_noAuth ? SAID_REFUSED : SAID_CENTRAL
 	if (g_state[id] != ST_NONE || !ARP_PlayerReady(id))
 		return SAID_NONE
+	if (g_offList)
+		return SAID_MAP
 	if (!central_set() || g_off)
 		return SAID_LOCAL
 	if (h9p_ready())
@@ -3723,6 +3817,7 @@ Notices()
 		{
 			case SAID_WAIT: notice(id, "CONNECTING TO THE CENTRAL DATABASE", float(WAIT_KEY), 225, 225, 255)
 			case SAID_LOCAL: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis character is kept on this server only", 10.0, 255, 200, 120)
+			case SAID_MAP: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis map isn't on the central list: this character is kept on this server only", 10.0, 255, 200, 120)
 			case SAID_CENTRAL: notice(id, "CONNECTED TO THE CENTRAL DATABASE^nThis character is the same on every HAVOC 9 server", 8.0, 130, 235, 160)
 			case SAID_REFUSED: notice(id, "CONNECTION TO THE CENTRAL DATABASE LOST^nYour character is not being saved right now", 15.0, 255, 110, 100)
 		}
@@ -3737,6 +3832,7 @@ public Enforce()
 	if (get_gametime() > 15.0)
 		use_look()   // arp.cfg has been run by then
 	ms_tell_mode()
+	map_close_look()
 	Notices()
 	if (!central_on())
 		return
@@ -3769,7 +3865,9 @@ public CmdStatus()
 			loaded++
 	server_print("commits %d, on its way %d, last saves of players who left still to be sent %d, ships here %d", g_commit, g_busy, ArraySize(g_lost), ships_do("H9Ships_Held"))
 	server_print("arp_h9_central %d: %s; %d players loaded from it; renew every %d s", central_set() ? 1 : 0,
-		!central_set() ? "off, local database" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
+		!central_set() ? "off, local database" : g_offList ? "this map isn't on the central list: local for this map" : g_closeAt ? "on, but this map was taken off the central list: local soon" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
+	if (central_set())
+		server_print("map %s, checksum %s", g_map, g_mapSum[0] ? g_mapSum : "none: maps/<map>.bsp is not in the game's folder")
 	return PLUGIN_HANDLED
 }
 
@@ -3832,6 +3930,12 @@ body_begin()
 	app_num(get_systime())
 	app_raw(",^"nonce^":")
 	app_str(nonce)
+	app_raw(",^"onMap^":")
+	app_str(g_map)
+	app_raw(",^"mapAt^":")
+	app_num(g_mapAt)
+	app_raw(",^"mapSum^":")
+	app_str(g_mapSum)
 }
 
 app_byte(b)

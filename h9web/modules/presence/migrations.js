@@ -1155,4 +1155,29 @@ export const MIGRATIONS = [
       db.exec("ALTER TABLE arp_factions ADD COLUMN model TEXT NOT NULL DEFAULT '' CHECK (length(model) <= 31)");
     },
   },
+  {
+    version: 30,
+    description: "arp: the maps on which the central database is open (arpmaps.js)",
+    up(db) {
+      // sums: SHA-256 of the map's file, with spaces between them; '' for any file of that name. stay: a map of a server and when it started, let in while it was listed
+      db.exec(`
+        CREATE TABLE arp_maps (
+          map TEXT PRIMARY KEY,
+          sums TEXT NOT NULL DEFAULT '',
+          note TEXT,
+          by_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+          at INTEGER NOT NULL
+        );
+        CREATE TABLE arp_stays (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          server TEXT NOT NULL,
+          stay TEXT NOT NULL,
+          at INTEGER NOT NULL,
+          UNIQUE (server, stay)
+        );
+      `);
+      const add = db.prepare("INSERT INTO arp_maps (map, at) VALUES (?, ?)");
+      for (const map of ["h9_tsrp_hive", "h9_tsrp_newbyzantium", "h9_tsrp_space", "adv_mars"]) add.run(map, Math.floor(Date.now() / 1000));
+    },
+  },
 ];

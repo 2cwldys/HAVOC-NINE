@@ -102,7 +102,7 @@ export function createArpSpace(c) {
   }
 
   router.post("/api/presence/arp/space/open", async (req, res, rc) => {
-    const { server, body, account } = await serverCall(req, rc, { write: true });
+    const { server, body, account, on } = await serverCall(req, rc, { write: true });
     ownGame(server, account);
     const t = now();
     tx(() => {
@@ -111,6 +111,7 @@ export function createArpSpace(c) {
       const sh = Number.isSafeInteger(body.ship) ? q.ship.get(body.ship) : null;
       if (!sh || !inSpace(sh)) throw new HttpError(409, "not_in_space", "That ship is not in open space.");
       if (!ships.may(ch, sh, RIGHT_BOARD)) throw new HttpError(403, "no_right", "This character may not board that ship.");
+      if (on.why && sh.lease_server !== server) throw c.offList(on, server, t);
       const holder = leasedBy(sh, t);
       if (holder && holder !== server) throw new HttpError(409, "elsewhere", sh.name + " is in " + accountName(listenOwner(holder)) + "'s game.");
       const trip = q.trip.get(sh.id, t);

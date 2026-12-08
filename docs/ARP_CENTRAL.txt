@@ -10,13 +10,16 @@ must be done before any release whose game servers use it.
 ----------------------
 
   h9web\modules\presence\arp.js           the central service: every call and its rules
+  h9web\modules\presence\arpmaps.js       the maps it is open on (section "The central maps")
   h9web\modules\presence\arpsettings.js   its settings file, read live
   h9web\modules\presence\migrations.js    the tables (version 16: arp_characters,
                                           arp_containers, arp_items, arp_admins,
                                           arp_log, arp_servers, arp_flow; version 18:
-                                          the levels in arp_flow)
-  h9web\test\arp.test.js                  its tests
-  tools\central_debug\                    a window to look at it and fix a character
+                                          the levels in arp_flow; version 30: arp_maps
+                                          and arp_stays)
+  h9web\test\arp.test.js                  its tests (the maps': arpmaps.test.js)
+  tools\central_debug\                    a window to look at it and fix a character, and
+                                          central_cli.py, the same on the command line
   apollo-rp\base\addons\amxmodx\scripting\ARP_H9Central.sma
                                           the game server's side
   msscript\src\plugin\central.cpp        the adventure plugin's side: its server commands
@@ -48,7 +51,9 @@ these tables cannot load anyone's character.
   6. Set the number of character slots on the Central settings page (4 unless changed).
   7. Add the central admins on the Central admins page. Site admins have every right
      already.
-  8. Update the game servers.
+  8. Look at the Central maps page: every map your servers play with central characters
+     has to be on it.
+  9. Update the game servers.
 
 The site refuses to start on a database newer than its code. To go back to an older
 site, restore the copy of step 4 (vps\windows\restore-backup.ps1). Everything saved
@@ -67,7 +72,8 @@ The line is in ts\addons\amxmodx\configs\arp\arp.cfg and counts from the next ma
 It also needs to be enrolled with havoc9.org and authenticated (H9_PRESENCE.txt). A
 server that is not authenticated uses its local database for that map. For central, what
 the server runs must be the official plugin list on every map, a roleplay map too: a
-plugin that is missing, changed or added keeps it on its local database.
+plugin that is missing, changed or added keeps it on its local database. And the map has to
+be on the central list ("The central maps" below).
 
   arp_h9_central_grace 300   seconds havoc9.org may refuse this server in the middle of a
                              map before the players go on with their local characters
@@ -77,7 +83,8 @@ within that time, everything is sent and play goes on. After it, everybody gets 
 character this server's own database has of them, the central ships leave, and central
 stays off until the next map. A site that does not answer at all never counts as refusing.
 
-  arp_h9_central_status      server console: whether it is on, and how many are loaded
+  arp_h9_central_status      server console: whether it is on, or why not, how many are
+                             loaded, the map and the checksum of its file
   arp_h9_central_debug 1     more lines in the server console
 
 Local and central characters are separate. Nothing is ever copied from a local database
@@ -90,7 +97,8 @@ What a player sees:
 
   - A banner at the top centre when a character comes into play: connected to the central
     database, or not and kept on this server only. It comes again when that changes, and says
-    so when the connection is lost (arp_h9_central_notice 0: no banner).
+    so when the connection is lost, or when the map isn't on the central list
+    (arp_h9_central_notice 0: no banner).
   - The character screen of the adventure plugin, on roleplay and adventure maps alike,
     with the characters of the central database. A server without that plugin has a
     text menu instead.
@@ -121,6 +129,62 @@ The bounties the factions have on a character (ARP_H9Wanted) go along with it as
 Somebody buys the property of a character that is not in the game: the buyer pays at once,
 and central owes the seller the price. It is in the seller's bank when that character is
 next in play, on any central server.
+
+
+The central maps
+----------------
+
+Anybody can make a map with easy money in it. So the central database is open only on the maps
+of two lists, one for roleplay maps and one for adventure maps. H9's site admins keep them.
+
+  Roleplay    h9_tsrp_hive, h9_tsrp_newbyzantium, h9_tsrp_space
+  Adventure   adv_mars
+
+That is what the lists begin with. h9_tsrp_space is open space: without it nobody can fly a
+central ship there. The map's name says which list it is on, as it says which mode it plays:
+adv_ at the start is adventure; rp_ or tsrp_ at the start, or _rp_ or _tsrp_ in it, is roleplay.
+
+ADD A MAP, in one of two ways. It counts at the next call of a server, without a restart:
+
+  in the window   tools\central_debug, REMOTE, the page Central maps: type the name, Add / change
+  in a console    central_cli.py maps add <map> --yes   (tools\central_debug\README.txt, THE
+                  COMMAND LINE)
+
+A server that already plays the map on its local database uses central from its next map start on.
+
+WHAT HAPPENS ON A MAP THAT IS NOT LISTED. The server plays on its own database for that map. The
+banner says "This map isn't on the central list: this character is kept on this server only", and
+arp_h9_central_status says it too. Nothing else changes: the server stays authenticated and is never
+shown red for it. At the next listed map everybody has their central character again. A ship cannot
+fly to a port on such a map, and the ships at its own ports are the server's own.
+
+TAKE A MAP OFF. Nobody loses anything:
+  - Who is in play there is told, and goes on being saved. No other character and no other ship is
+    loaded there any more.
+  - After arp_h9_central_grace seconds (300) everybody is saved once more, and the map goes on with
+    the local characters.
+  - A map that ends before that sends its last saves as always.
+  - Put back on the list within that time, play goes on as if nothing had been.
+
+ONLY ONE FILE OF A MAP. A name is easy to copy: somebody can call their own map h9_tsrp_hive. An entry
+can hold the SHA-256 of the map's file, up to 8 of them. Then a server whose file is another one is
+treated as if the map were not listed. No checksum, which is how the lists begin: any file of that name.
+  - A new version of the map needs its new checksum on the list BEFORE servers get it. Keep the old one
+    beside it until they all have it (--keep-sums).
+  - A server with a plugin from before the lists sends no checksum, and is shut out by an entry that has one.
+  - The checksum is what the server says. It stops a copied name, not somebody who changes the plugin;
+    the trusted plugin list is against that.
+
+WHICH MAP A SERVER PLAYS. Each call of ARP_H9Central names its map, when it began and the checksum,
+signed with the rest. The server's report to havoc9.org names the map too, but comes some 15 seconds
+after the map's start. As soon as it is in, the two have to agree. A plugin from before the lists names
+no map: the report alone counts for it.
+
+Every change is in the log (action admin_edit, "map add", "map change", "map remove": who, when, before
+and after) and in the site's audit log.
+
+If the lists themselves are ever the trouble: Central settings, mapList 0 opens central on every map, as
+it was before them; 1 is the default.
 
 
 Turning it off
@@ -173,7 +237,8 @@ ts\addons\amxmodx\configs\plugins.ini and change the map. It then sends no repor
 account is proven there, it is not shown as authenticated, and it never uses the central
 database. arp_h9_central 0 alone leaves all of that as it is.
 
-To keep one server out from the other side, a site admin blocks it (central_debug, Servers).
+To keep one server out from the other side, a site admin blocks it (central_debug, Servers). To keep
+a map out, take it off the central list.
 There is no switch that turns the central database off for every server at once.
 
 
@@ -268,6 +333,7 @@ way. A server without the central database has the server console's msscript_ski
   - A server whose saves create more than 5,000,000 money or 5,000 items in an hour is
     refused and flagged, and so is one whose players gain more than 500 adventure
     levels in an hour. Gold counts as money. The three numbers are settings.
+  - Central characters, ships and factions are loaded only on the maps of the central list.
   - A site admin can block a server (central_debug, Servers).
   - Every claim, save, move, death and admin edit is logged for 90 days.
 
@@ -297,10 +363,13 @@ leave before you stop a server.
 -------------------
 
   [ ] node --test test/arp.test.js test/arpships.test.js test/arpdeaths.test.js
-      test/arpfactions.test.js test/arptravel.test.js test/arpspace.test.js passes
+      test/arpfactions.test.js test/arptravel.test.js test/arpspace.test.js
+      test/arpmaps.test.js passes
   [ ] backup made on the VPS, free disk space checked
   [ ] site delivered and started before any game server is updated
   [ ] central_debug connects (REMOTE) and shows the settings
+  [ ] central_cli.py maps lists every roleplay and adventure map of this version that players
+      shall play with central characters. A map with checksums has the new file's as well
   [ ] a character made on one server loads on a second one with its money and items
   [ ] the same character keeps its level, gold and gear between a roleplay and an
       adventure map

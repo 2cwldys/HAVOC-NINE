@@ -15,8 +15,8 @@ request arrives or something changes state.
   TESTING   made, its tests are not finished
   WAITING   written, not merged into this branch yet
 
-The newest state is at the end: "8 December". Where it differs from a line above
-it, it is the one that counts.
+The newest state is at the end: "8 December" and "Evening of 8 December". Where it differs
+from a line above it, it is the one that counts.
 
 
 1. The goal
@@ -642,5 +642,65 @@ Written and being tested, not merged into this branch:
             hurt each other; the Republic and the Insurgency are always at war.
   WAITING   The bank as a window. The owner has approved the pictures.
   ASK       Do the Republic's or the Insurgency's soldiers attack a faction at war with them on sight?
+
+Evening of 8 December
+---------------------
+
+Where this part differs from a line above it, this part counts. BUILT here means committed on arp-ships. What is
+committed is in the owner's game only after the next install.
+
+Merged since the list above (it was WAITING there): the patrols' searches, .follow and hunters; the Writ of Cassus
+Belli; the list of factions; relations; the bank window.
+
+Central:
+
+  WAITING   A list of the roleplay maps and one of the adventure maps on which the central database is open. Kept in
+            central_debug, or with central_cli.py by an agent (ARP_CENTRAL.txt, "The central maps"). Needs the site's
+            migration 30, which comes after the factions' 29, before the new ARP_H9Central.
+            It begins with h9_tsrp_hive, h9_tsrp_newbyzantium, h9_tsrp_space and adv_mars.
+  ASK       Is h9_tsrp_spaceport_benchmark to be on it, when that map is made?
+  ASK       What becomes of the homes of a character that has died for good, and shall factions own property? Today
+            the homes are for sale again and what is in their containers stays; only persons own property.
+
+People, trade and the law:
+
+  BUILT     The plaque shows the adventure level and title, in a disguise too (arp_h9_plaque_level).
+  BUILT     The recruiters give members free equipment once in 30 minutes. The time is kept with the character
+            (arp_h9_enlist).
+  BUILT     The Scrap Dealer buys anything for very little, moves around the hive, and sells flashlights.
+  BUILT     The Sell menu shows what you carry and this salesman buys.
+  BUILT     The faction that holds a town cannot rob its shops and banks. Who kills a Proletarian bot in a town is
+            wanted with the faction that holds it, but not its own members.
+  BUILT     15 seconds of protection after a spawn (arp_h9_spawnprotect). PROPOSED, built that way: an attack ends it.
+  BUILT     Patrols stop people a little less often (tsrp_roambots_halt 2). They do take siege writs (owner).
+  WAITING   Storage at every bank and ATM, each player's own, safe from everybody, the same on every central server.
+  WAITING   In a siege the bots are on the sides that really attack and defend. A player-made faction's bots wear its
+            model, which its leader picks in the Factions window. .follow in adventure and sieges as in other modes.
+  TODO      Later (owner): a backup radio, an item that calls fighters of your faction who follow and defend you.
+
+The world and what is heard:
+
+  BUILT     The ATMs at the steps of Alexandria's Ministry work. The glass doors of its cells open for police. The
+            tables, chairs and bar of the Golgotha diner are solid. The MSR Gate stays as its button set it, and its
+            wooden doors belong to it.
+  STARTED   The dumpster in front of the Golgotha vent is gone in play, though it is in the map: the cause is looked for.
+  BUILT     Monsters are no longer heard through walls and floors from far away (msscript_soundwalls). Not heard in a
+            game yet.
+  BUILT     Out of character chat is never spoken. Text to speech is on unless a server turns it off.
+  BUILT     The knives and swords of adventure maps show your own hands.
+
+Being made by others; nothing of it is in this branch, and it is described when it is:
+
+  STARTED   Combat shielding in yellow, green and blue. After it a cloaking device that bots do not see.
+  STARTED   Gore at deaths and on bodies: limbs, heads, pools; green or yellow for mutants, oil for droids, none for mechs.
+  STARTED   Weather by season where the sky is open: rain, snow, breath, fog. Not in space. Then snow and water that
+            gather with the new renderer, and footprints.
+  STARTED   Ways from one adventure map to another, after Master Sword Classic's, with a purple glow. A ship in orbit
+            stays yours.
+  STARTED   Windows that can be moved while the inventory is open and stay there, with a command that puts them back.
+  STARTED   h9_tsrp_spaceport_benchmark: a map with its source that shows the limits for ships, with an NPC who explains.
+  WAITING   The stories of the dialog maker in the game (ARP_H9Stories).
+
+Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.
 
 Not to be released: 1.71 only on the owner's word.
