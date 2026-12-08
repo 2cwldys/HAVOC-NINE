@@ -248,7 +248,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 88
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 89
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -582,7 +582,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Bodies: arp_h9_botloot, arp_h9_botloot_chance, arp_h9_botloot_items, arp_h9_botloot_max, arp_h9_botloot_min, arp_h9_deathloot, arp_h9_deathloot_time.
     Containers: arp_h9_boxglow, arp_h9_trash_empty, arp_h9_trash_refill.
     Uniforms: arp_h9_uniforms_hide, arp_h9_uniforms_only.
-    Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic.
+    Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 
 11. THE PROPERTY TAX
 --------------------

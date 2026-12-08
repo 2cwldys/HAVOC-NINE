@@ -369,7 +369,7 @@ new g_ConfigsDir[128]
 
 // H9: 1 runs a map's own SQL file at map start when every statement in it can be run again and again (LoadMapSql)
 new p_MapSqlAuto
-new p_DoorLock
+new p_DoorLock,p_Panels
 
 new g_Version[] = ARP_VERSION
 
@@ -435,6 +435,7 @@ public plugin_init()
 	ARP_RegisterCmd("say /buy","CmdBuy","Allows you to buy properties you're looking at")
 	RegisterHam(Ham_Use,"func_door","H9_DoorUse")
 	RegisterHam(Ham_Use,"func_door_rotating","H9_DoorUse")
+	RegisterHam(Ham_Use,"multi_manager","H9_ManagerUse")
 
 	ARP_RegisterCmd("say /items","CmdItems","Shows your items and allows you to control them")
 	ARP_RegisterCmd("say /inventory","CmdItems","Shows your items and allows you to control them")
@@ -1122,6 +1123,7 @@ public plugin_precache()
 	// again and again; 0 leaves it to arp_config, entry 3
 	p_MapSqlAuto = register_cvar("arp_mapsql_autoload","1")
 	p_DoorLock = register_cvar("arp_h9_doorlock","0")
+	p_Panels = register_cvar("arp_h9_panels","0")
 	//p_CharacterSheet = register_cvar("arp_character_sheet","1")
 	
 	p_Welcome[0] = register_cvar("arp_welcome_msg1","This server is running Apollo RP (http://ApolloRP.org).")
@@ -9204,9 +9206,13 @@ H9_DoorWord(Property,Door,What,Out[],Len)
 // H9: arp_h9_doorlock 1: the game opens a door that the map lets be used by hand, whatever ARP says of its lock. A player's use key
 // on a property's door passes the same test as ARP's. A button, a trigger and a plugin (a lockpick, the jail, a siege) use it another way.
 #define H9_USE_KEY 2
+#define H9_PANEL 40.0      // the longest side of a key panel
 
 public H9_DoorUse(Door,Caller,Activator,UseType,Float:Value)
 {
+	if(H9_PanelBack(Caller) || H9_PanelBack(Activator))
+		return HAM_SUPERCEDE
+
 	if(UseType != H9_USE_KEY || Caller < 1 || Caller > MAX_PLAYERS || !is_user_connected(Caller) || !get_pcvar_num(p_DoorLock))
 		return HAM_IGNORED
 
@@ -9222,6 +9228,30 @@ public H9_DoorUse(Door,Caller,Activator,UseType,Float:Value)
 
 	return !array_get_int(CurArray,5) || H9_HasKey(CurArray,Caller) || equali(Authid,Owner) || H9_DoorLetters(Caller,Property,Door,CurArray) ? HAM_IGNORED : HAM_SUPERCEDE
 }
+
+// H9: a key panel that comes back after a press. Such a panel is a func_door of a hand's size which shuts by itself, and the game has a door fire its target when it has opened and again
+// when it has shut: one press would move a gate twice, the second time some seconds later. Shut, a door's origin is 0. With the flag 32 it stays pressed, and each way is a press.
+H9_PanelBack(Ent)
+{
+	if(Ent <= MAX_PLAYERS || !is_valid_ent(Ent) || !get_pcvar_num(p_Panels))
+		return 0
+
+	new Classname[16],Float:Vec[3]
+	entity_get_string(Ent,EV_SZ_classname,Classname,15)
+	if(!equal(Classname,"func_door") || entity_get_int(Ent,EV_INT_spawnflags) & 32)
+		return 0
+
+	entity_get_vector(Ent,EV_VEC_size,Vec)
+	if(Vec[0] > H9_PANEL || Vec[1] > H9_PANEL || Vec[2] > H9_PANEL)
+		return 0
+
+	entity_get_vector(Ent,EV_VEC_origin,Vec)
+
+	return vector_length(Vec) < 0.5
+}
+
+public H9_ManagerUse(Manager,Caller,Activator,UseType,Float:Value)
+	return H9_PanelBack(Caller) || H9_PanelBack(Activator) ? HAM_SUPERCEDE : HAM_IGNORED
 
 // H9: the last clause of a door's pass test (client_PreThink), reached only for a locked property whose user has no key and does not own it: ARP_SiegeDoors' answer
 // when it gives one, else the stock test of the property's access letters against the player's

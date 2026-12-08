@@ -82,6 +82,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_team_inplay","0"},
 	{"arp_h9_propclip","0"},
 	{"arp_h9_doorlock","0"},
+	{"arp_h9_panels","0"},
 	{"arp_h9_marks","0"},
 	{"arp_h9_forcemodel","0"},
 	{"arp_h9_bot_jobs",""},

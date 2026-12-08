@@ -2934,6 +2934,9 @@
        at a watch, the fist closed and a purple light on it; he sees it on his weapon view and everyone else on his model, with a quiet sound as it comes up and goes down. Not
        for a Mech, nor for a player who is dead, handcuffed or tied. The menu itself opens at once, as before. 0: nothing moves, as stock ARP. (docs\CONTEXT_ANIMATIONS.txt; the
        plugin ARP_H9Anim)
+   arp_h9_panels  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: a key panel (a func_door of a hand's size that shuts by itself, as the MSR Gate's) moves its gate once a press.
+       0: the game's way, a second time when the panel comes back, so that the gate does not stay as it was set.
    arp_h9_doorlock  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: a property's locked door that the map lets be used by hand opens with the use key only for who may open it (the owner, a key, the property's letters). 0: the map
        opens it for everybody, as stock ARP.

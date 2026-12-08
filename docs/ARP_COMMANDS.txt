@@ -321,7 +321,7 @@
    Storing      /store, chat; arp_storegun does the same, on the key O: Puts the weapon in your hands into your inventory, with its rounds and attachments.
                 docs\ARP_INVENTORY.txt.
    Players      arp_h9_wrist 1 (1: while a window or menu of Apollo RP is open for a player (the inventory, a search, a trade, a shop, a terminal, any item's menu) his left
-                wrist comes up as if to look at a watch, the fist closed and a purple light on it; ...); arp_h9_doorlock 1 (1: a property's locked door that the map lets be
+                wrist comes up as if to look at a watch, the fist closed and a purple light on it; ...); arp_h9_panels 1 (1: a key panel moves its gate once a press); arp_h9_doorlock 1 (1: a property's locked door that the map lets be
                 used by hand opens with the use key only for who may open it (the owner, a key, the property's letters)); arp_h9_heal 1 (Heal in that menu: 1 lets a player
                 offer to treat the one he looks at, who accepts or declines); arp_h9_heal_medic 100 (How much of the full health a medic gives back at a time, in percent);
                 arp_h9_guns 1 (Weapons keep what is in them (ARP_H9Guns). 1: arp_storegun (key O) or /store puts the weapon in a player's hands into the inventory, and its item
