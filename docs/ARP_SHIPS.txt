@@ -58,13 +58,15 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
  * A SMUGGLER'S TRANSPONDER is an item of the Black Market. The Dock Master installs it in a ship that is docked at his port ("Install a
    smuggler's transponder"), for whoever has the right "Launch" and has the item with him. It is then part of the ship. While it is on, only
    the crew and the people aboard are told of the ship's landings and departures. The terminal in the cockpit switches it on and off.
- * THE POLICE inspect any ship that is docked at a port: Dock Master, "Police: inspect a ship". The people aboard and the crew are told.
+ * THE LAW inspects any ship that is docked at a port: Dock Master, "Police: inspect a ship". That is the police, and while a faction holds
+   the town the port lies in, every member of that faction ("The law here: inspect a ship"; arp_h9_town_law 1, docs\ARP_WANTED.txt). The
+   hive's starport lies in Paradise City. When the town changes hands in a siege, so does this. The people aboard and the crew are told.
    They see an installed transponder and the contraband in the hold and the crates. Contraband is what docs\ARP_WANTED.txt says it is.
        Take what is illegal             the transponder and the contraband are destroyed. The ship stays.
        Take it, and impound the ship    the same, then everybody aboard has some seconds to leave and the ship is stashed. It cannot be
                                         brought out or scuttled until somebody with the right "Stash and recall" pays for its release
                                         at a spaceport. What was legal in it is still there.
-   A ship with nothing illegal in it keeps everything and cannot be impounded. MSR bots do not inspect ships, only players of the police.
+   A ship with nothing illegal in it keeps everything and cannot be impounded. Bots do not inspect ships, only players.
  * HOLD AND CRATES. Press E at the hold's screen (in the Cargo Ship the one on the cockpit's right wall) or at a crate. An up-to-date HAVOC 9 game shows the storage window: drag things
    out of it and into it. Every other game gets menus.
 

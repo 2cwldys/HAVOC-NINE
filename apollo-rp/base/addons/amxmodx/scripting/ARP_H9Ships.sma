@@ -5,6 +5,7 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Wanted>
 #include <ApolloRP_VGui>
 #include <ApolloRP_Chat>
 #include <h9_presence>
@@ -2360,8 +2361,8 @@ menu_port(id)
 	{
 		if(g_Trans && ARP_GetUserItemNum(id,g_Trans) > 0)
 			menu_row(id,A_FIT,0,"Install a smuggler's transponder")
-		if(ARP_IsCop(id))
-			menu_row(id,A_INSPECT,0,"Police: inspect a ship")
+		if(h9_is_law(id))
+			menu_row(id,A_INSPECT,0,h9_town_law(id) ? "The law here: inspect a ship" : "Police: inspect a ship")
 	}
 	menu_show(id,"arpship.port",g_PName[p])
 }
@@ -2417,7 +2418,7 @@ list_page(id)
 	}
 	else if(type == L_FIT || type == L_INSPECT)
 	{
-		if(!at_port(id,DOES_DOCK) || !law_on() || (type == L_INSPECT && !ARP_IsCop(id)))
+		if(!at_port(id,DOES_DOCK) || !law_on() || (type == L_INSPECT && !h9_is_law(id)))
 			return
 		for(new s,num = ArraySize(g_Ships);s < num;s++)
 		{
@@ -4451,8 +4452,9 @@ do_fuel(id,count)
 // ---------------------------------------------------------------------------------------------------------------------- smugglers and the police
 //
 // A smuggler's transponder is bought as an item and installed by the Dock Master of a port, in a ship that is docked there. While it is switched on, landings and departures are told to
-// the crew and the people aboard, and to nobody else. The police inspect a docked ship at the same counter: what they see is the transponder and the contraband in the hold and the
-// crates (ARP_H9Wanted says what that is). They can take both, and impound the ship: it is cleared, stashed, and stays so until arp_h9_ships_impound is paid at a spaceport.
+// the crew and the people aboard, and to nobody else. The police inspect a docked ship at the same counter, and so do the members of the faction that holds the town the port lies in
+// (h9_is_law): what they see is the transponder and the contraband in the hold and the crates (ARP_H9Wanted says what that is). They can take both, and impound the ship: it is cleared,
+// stashed, and stays so until arp_h9_ships_impound is paid at a spaceport.
 
 bool:law_on()
 	return get_pcvar_num(p_Smuggle) > 0
@@ -4525,11 +4527,28 @@ bool:law_item(const key[])
 	return containi(key,"Smuggler") >= 0
 }
 
-// The ship of a policeman's menu, or -1
+// Whose law he inspects for: the faction that holds the town, when he is its member, else the police
+law_name(id,out[],len)
+{
+	out[0] = 0
+	if(h9_town_law(id))
+	{
+		new side = h9_town_law(id,H9_LAW_SIDE)
+		if(side > ARP_H9_SIDE_BASE)
+			ARP_H9_FactionTitle(side - ARP_H9_SIDE_BASE,out,len)
+		else
+			ARP_H9_TeamName(side,out,len)
+		clean_text(out)
+	}
+	if(!out[0])
+		copy(out,len,"the police")
+}
+
+// The ship of an inspector's menu, or -1
 law_ship(id,sh[SHIP])
 {
 	new i = menu_ship_of(id,sh)
-	if(i < 0 || !at_port(id,DOES_DOCK) || !law_on() || !ARP_IsCop(id))
+	if(i < 0 || !at_port(id,DOES_DOCK) || !law_on() || !h9_is_law(id))
 		return -1
 	if(!law_here(id,sh))
 	{
@@ -4542,7 +4561,7 @@ law_ship(id,sh[SHIP])
 
 menu_inspect(id)
 {
-	new sh[SHIP],i = law_ship(id,sh),found,lines,who[32]
+	new sh[SHIP],i = law_ship(id,sh),found,lines,who[32],law[40]
 	if(i < 0)
 		return
 
@@ -4583,15 +4602,16 @@ menu_inspect(id)
 
 	who_name(id,who,charsmax(who))
 	clean_text(who)
+	law_name(id,law,charsmax(law))
 	if(g_LawSaid[id] != sh[S_NUM])
-		room_tell(sh,"%s of the police inspects %s in Bay %d.",who,sh[S_NAME],sh[S_BAY])
+		room_tell(sh,"%s (%s) inspects %s in Bay %d.",who,law,sh[S_NAME],sh[S_BAY])
 	g_LawSaid[id] = sh[S_NUM]
 }
 
 // The transponder and the contraband leave the ship. How many things were taken
 law_take(id,i)
 {
-	new sh[SHIP],taken,text[96]
+	new sh[SHIP],taken,text[96],law[40]
 	ArrayGetArray(g_Ships,i,sh)
 	if(sh[S_LAW] & LAW_FITTED)
 		taken++
@@ -4618,7 +4638,8 @@ law_take(id,i)
 	}
 	if(taken)
 	{
-		formatex(text,charsmax(text),"the police took %d illegal things",taken)
+		law_name(id,law,charsmax(law))
+		formatex(text,charsmax(text),"%s took %d illegal things",law,taken)
 		st_log(sh[S_NUM],g_StKey[id],text)
 	}
 	st_commit()
@@ -4635,7 +4656,11 @@ do_seize(id)
 	new taken = law_take(id,i)
 	say(id,taken ? "%d illegal things of %s are destroyed." : "There is nothing illegal in it any more.",taken,sh[S_NAME])
 	if(taken)
-		room_tell(sh,"The police took %d illegal things out of %s.",taken,sh[S_NAME])
+	{
+		new law[40]
+		law_name(id,law,charsmax(law))
+		room_tell(sh,"%d illegal things were taken out of %s by %s.",taken,sh[S_NAME],law)
+	}
 }
 
 do_impound(id)
@@ -4649,8 +4674,10 @@ do_impound(id)
 		return
 	}
 
+	new law[40]
+	law_name(id,law,charsmax(law))
 	clear_begin(i,id,WHY_IMPOUND)
-	room_tell(sh,"The police impound %s. Everybody aboard has %d seconds to leave.",sh[S_NAME],max(1,get_pcvar_num(p_Clear)))
+	room_tell(sh,"%s is impounded by %s. Everybody aboard has %d seconds to leave.",sh[S_NAME],law,max(1,get_pcvar_num(p_Clear)))
 	say(id,"%s is impounded in %d seconds. Everybody aboard is put out.",sh[S_NAME],max(1,get_pcvar_num(p_Clear)))
 }
 
