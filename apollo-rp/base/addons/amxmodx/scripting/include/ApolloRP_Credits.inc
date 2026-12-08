@@ -9,7 +9,7 @@
  *   chat, console and centre text (client_print)       U+00A2 as UTF-8, the two bytes 0xC2 0xA2
  *   the text of an H9 panel (menus, the HUD panel)     the single byte 0xA2 (Latin-1), which the panels draw
  * The classic AMX Mod X text menu and a hudmessage are drawn in the HUD font, which has no such glyph: they keep "$".
- * A "$" is converted when a digit follows it.
+ * A "$" is converted when a digit follows it, or a minus and a digit ("$-1000").
  *
  * Why client_print is redirected here. AMX Mod X sends the message of client_print itself, straight to the engine, and register_message() only sees the
  * messages the game sends, so no message hook can reach it. Every Apollo RP plugin includes this file through ApolloRP.inc, and the macro at its end sends
@@ -62,7 +62,7 @@ stock bool:arp_credit_sign(id)
 	return str_to_num(v) >= H9VGUI_CREDIT_PROTOCOL;
 }
 
-/// Converts, in place, every "$" that a digit follows: to the single byte 0xA2 (utf8 false), or to the UTF-8 pair 0xC2 0xA2 (utf8 true: the text grows a
+/// Converts, in place, every "$" that a digit follows, or a minus and a digit ("$-1000"): to the single byte 0xA2 (utf8 false), or to the UTF-8 pair 0xC2 0xA2 (utf8 true: the text grows a
 /// byte for each, and a "$" stays when the text would then not fit in `size` cells with its terminator). Returns how many were converted.
 stock arp_credit_convert(text[], size, bool:utf8)
 {
@@ -70,7 +70,12 @@ stock arp_credit_convert(text[], size, bool:utf8)
 
 	for (new i = 0; i < n; i++)
 	{
-		if (text[i] != '$' || text[i + 1] < '0' || text[i + 1] > '9')
+		if (text[i] != '$')
+		{
+			continue;
+		}
+		new digit = (text[i + 1] == '-') ? text[i + 2] : text[i + 1];
+		if (digit < '0' || digit > '9')
 		{
 			continue;
 		}

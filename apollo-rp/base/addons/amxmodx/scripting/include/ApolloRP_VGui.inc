@@ -28,7 +28,7 @@
  * An item whose name starts with "\d" (the text menus' grey) is drawn grey on the panel, and its key does nothing.
  *
  * A player who is shown the credit sign (ApolloRP_Credits.inc: arp_h9_credits 1 and a game that says _h9vgui 7) gets it in the panel's text, in place of
- * each "$" that a digit follows, as the single byte 0xA2 that a panel draws; the text menu sent with the panel carries the same text.
+ * each "$" that a digit, or a minus and a digit, follows, as the single byte 0xA2 that a panel draws; the text menu sent with the panel carries the same text.
  */
 
 #if defined _ApolloRP_VGui_included
