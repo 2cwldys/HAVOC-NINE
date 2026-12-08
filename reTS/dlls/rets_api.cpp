@@ -347,7 +347,7 @@ static int PutWeapon(edict_t *pEdict, int weapon, const int *state, int flags)
 	}
 	else
 	{
-		TSItem item;
+		TSItem item = TSItem(); // all of it zero: EHANDLE (hOwner) has no constructor
 		item.owned = true;
 		item.clip = clip;
 		item.leftClip = V_max(0, V_min(state[RETS_WS_LEFT], clip));
