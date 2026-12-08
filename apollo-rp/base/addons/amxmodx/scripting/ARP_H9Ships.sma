@@ -31,6 +31,9 @@
 #pragma dynamic 65536
 
 #define SH_TASK 73811
+#define SH_STARS 8
+#define SLOW_SECONDS 7       // a ship that has come slows down this long
+#define SLOW_AGAIN 120
 #define SH_KINDS 24
 #define SH_PORTS 24
 #define SH_BAYS 32
@@ -304,6 +307,14 @@ new g_FFee
 new g_AShip                                      // the ship that came to this map with people aboard; in open space, the one that is placed
 new g_AEnd
 new bool:g_ASaid
+new g_Slow                                       // seconds the engines of the ship that has just come still run
+new g_SlowShip
+new g_SlowAt
+new g_StarEnt[SH_STARS]                          // open space: the streaks that pass by outside, how bright the map has them, and how bright they are now
+new Float:g_StarFull[SH_STARS]
+new g_StarNum
+new g_StarNow
+new g_StarTo
 
 // the menu being built
 new g_MText[1024]
@@ -1472,6 +1483,9 @@ public sh_place()
 			g_BSize[g_BNum][i] = floatround(size[i])
 		g_BNum++
 	}
+
+	if(g_Space)
+		stars_init()
 
 	new answer[128]
 	for(new k;k < g_KNum;k++)
@@ -6696,6 +6710,7 @@ trip_off(const why[])
 	ArrayGetArray(g_Ships,i,sh)
 	if(!g_FUp && sh[S_ENT] && pev_valid(sh[S_ENT]))
 		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d 0",pev(sh[S_ENT],pev_iuser3))
+	stars(0)
 	ship_news(sh,why,sh[S_NAME])
 }
 
@@ -6713,6 +6728,84 @@ trip_tick(now)
 		trip_arrive(now)
 	if(g_Space)
 		space_tick(now)
+	if(g_Slow)
+		slow_tick()
+}
+
+// Somebody who flew with it is aboard: the ship slows down round him. Those who come after him, or who board it where it stands, do not start it again
+slow_begin(const sh[SHIP],now)
+{
+	if(g_SlowShip == sh[S_NUM] && now - g_SlowAt < SLOW_AGAIN)
+		return
+
+	if(g_Slow)
+	{
+		g_Slow = 1
+		slow_tick()
+	}
+	g_SlowShip = sh[S_NUM]
+	g_SlowAt = now
+	g_Slow = SLOW_SECONDS
+	g_StarNow = 100
+	slow_tick()
+}
+
+slow_tick()
+{
+	new answer[128],sh[SHIP],i = ship_find(g_SlowShip)
+	g_Slow--
+	if(i >= 0)
+		ArrayGetArray(g_Ships,i,sh)
+	if(i < 0 || !sh[S_ENT] || !pev_valid(sh[S_ENT]))
+		g_Slow = 0
+	else
+		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d %d",pev(sh[S_ENT],pev_iuser3),g_Slow * 85 / SLOW_SECONDS,!g_Slow && !g_Space ? 1 : 0)
+	stars(g_Slow * 85 / SLOW_SECONDS)
+}
+
+// ---- the stars that pass by: func_conveyor entities named stars_*. Their texture always runs; they are seen only while the ship flies
+
+stars_init()
+{
+	new e = -1,name[32]
+	while(g_StarNum < SH_STARS && (e = find_ent_by_class(e,"func_conveyor")))
+	{
+		pev(e,pev_targetname,name,charsmax(name))
+		if(!equal(name,"stars_",6))
+			continue
+		pev(e,pev_renderamt,g_StarFull[g_StarNum])
+		g_StarEnt[g_StarNum++] = e
+	}
+	stars_show()
+}
+
+// percent: how fast the ship is
+stars(percent)
+{
+	if(!g_StarNum)
+		return
+
+	g_StarTo = percent
+	if(!task_exists(SH_TASK + 3))
+		set_task(0.1,"StarsTask",SH_TASK + 3,_,_,"b")
+}
+
+public StarsTask()
+{
+	if(g_StarNow == g_StarTo)
+	{
+		remove_task(SH_TASK + 3)
+		return
+	}
+	g_StarNow = g_StarNow < g_StarTo ? min(g_StarTo,g_StarNow + 2) : max(g_StarTo,g_StarNow - 2)
+	stars_show()
+}
+
+stars_show()
+{
+	for(new i;i < g_StarNum;i++)
+		if(pev_valid(g_StarEnt[i]))
+			set_pev(g_StarEnt[i],pev_renderamt,g_StarFull[i] * g_StarNow / 100.0)
 }
 
 trip_leave(now)
@@ -6781,7 +6874,12 @@ trip_leave(now)
 	}
 
 	if(left <= 6 && !beam)
+	{
+		if(g_SlowShip == sh[S_NUM])
+			g_Slow = 0
 		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d %d",sh[S_BAY],clamp(100 - left * 14,15,100),left == 5 && !g_Space ? 1 : 0)
+		stars(clamp(100 - left * 14,15,100))
+	}
 	if(left > 0)
 	{
 		for(new id = 1;id <= MAX_PLAYERS;id++)
@@ -7024,8 +7122,8 @@ trip_arrive(now)
 			continue
 		windows_shut(id)
 		ArrayDeleteItem(g_Riders,at)
-		new answer[128]
-		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d 0 1",sh[S_BAY])
+		if(r[R_PLACE] == 1)
+			slow_begin(sh,now)
 		if(g_Space)
 			say(id,"%s is in open space. The terminal in the cockpit flies it.",sh[S_NAME])
 		else
@@ -8037,6 +8135,8 @@ net_arrive(id,now)
 			{
 				g_SShip[id] = 0
 				windows_shut(id)
+				if(g_SRider[id][R_PLACE] == 1)
+					slow_begin(sh,now)
 				if(g_Space)
 					say(id,"%s is in open space. The terminal in the cockpit flies it.",sh[S_NAME])
 				else

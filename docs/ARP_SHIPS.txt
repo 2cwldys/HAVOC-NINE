@@ -38,6 +38,7 @@ One switch turns everything off: arp_h9_ships 0 in configs\arp\arp.cfg. Then the
  * TRAVEL. Press E at the terminal in the cockpit. It flies to another port, to open space, or to an adventure map. It needs the right
    "Launch" and fuel. After a countdown everybody aboard comes along and is on the same spot of the ship when the next map has loaded.
    If the pilot leaves the ship before that, it stays. "Stop: do not leave" calls it off.
+   The engines get louder before it leaves and run down after it has come. In open space the stars pass by outside only while it flies.
        A port          The ship is in a free bay there. Ports whose bays are all taken cannot be chosen.
        Open space      The ship is by itself among the stars. Hold, crates and fuel port work as in a bay.
        An adventure    No ship lands there. It waits in open space. "Return to ship" in /menu takes everybody back aboard, without fuel.
@@ -194,7 +195,8 @@ A map has a port when it has bays and an NPC. No map file has to be changed for 
  * maps\<map>_subbsp.txt lists the ships the map takes.
 The server console's h9_dock_show draws the bays. The entity, all its keys, the sizes and how to build a pad: SPACEDOCK_MEASUREMENTS.txt.
 Other maps list this one as a port by themselves when it has bays and a maps\<map>_subbsp.txt. Every adv_ map is listed as an adventure.
-Open space is the map h9_tsrp_space: its info_h9_dock has the key "space" 1, so a ship there is sealed.
+Open space is the map h9_tsrp_space: its info_h9_dock has the key "space" 1, so a ship there is sealed. The stars that pass by are
+func_conveyor entities whose targetname begins with stars_ (up to 8): ARP_H9Ships shows them only while the ship flies.
 
 5. SETTINGS (configs\arp\arp.cfg)
 ---------------------------------
