@@ -1,0 +1,187 @@
+THE MONSTERS OF HAVOC 9 -- what they do and their numbers
+=========================================================
+
+Eighteen monsters: the Mars outpost's machines and their boss, the Mutant, and twelve kinds of mutants. How to change one or add one is in
+docs\MSSCRIPT.txt, sections 4 and 5.
+
+The tables in section 4 are made from the scripts by node msscript\tools\monster-table.mjs --write. Do not edit them by hand. With --check it says whether they
+are still right.
+
+
+1. WHAT EACH ONE DOES
+---------------------
+THE MARS OUTPOST (adv_ maps)
+    Robot Grunt            Fires bursts of two rounds from up to 1,100 units. Uses its gun as a club up close.
+    Crawler Drone          Small and fast, comes in packs, bites.
+    Flying Drone           Fast and hard to hit. Rams you and flies off.
+    Spider Mech            The mini-boss of the tunnels. Spits from afar, bites, and latches on to you.
+    Excavator              The boss. Phase 1: sweeps its guns, and stomps when somebody is near. Under 66 percent health: rockets and a charge. Under
+                           33 percent: calls drones, fires more rockets, and everything comes sooner. It is dazed for 2 seconds when its charge hits cover.
+
+THE MUTANT (adv_ maps and roleplay maps)
+    Mutant                 Slow, very tough, hits hard. Every 12 seconds a blow that infects: damage for 6 to 9 seconds.
+
+THE MUTANTS (roleplay maps and the other game modes)
+    Leaper Mutant          Small and quick. Jumps on your face and chews until it is thrown off or killed.
+    Crawler Mutant         Claws that push you, a tongue that poisons. Eats what it killed and heals.
+    Toxic Crawler Mutant   A tougher Crawler that spews poison. The poison blinds.
+    Stealth Mutant         Claws. Fades out of sight and comes from behind. Throws fire, three times, then one more every 30 seconds. Leaps up to you.
+    Toxic Stealth Mutant   A tougher Stealth Mutant. Throws spores and bursts with poison as it fades.
+    Shambler Mutant        Slow and tough. Slashes and chews, and throws Leapers that it tears off itself. Throws acid when two Leapers are out.
+    Burner Mutant          Small. Claws that set you on fire, and a burst of fire all round it.
+    Revenant Mutant        Poisoned claws, clouds of poison where you stand, heals by a quarter of what it hurts. Falls at 120 health and gets up
+                           once, after 8 seconds, with 300.
+    Brute Mutant           Huge, with a long reach. Lightning round its body, a leap that throws you off your feet, a breath of blinding gas.
+    Toxic Brute Mutant     A Brute that charges, breathes fire or gas, and bursts with poison when you are close. No lightning.
+    Acid Ravager Mutant    Claws, a smash that throws everybody near, balls of acid that follow you and can be shot (30 health), acid bombs, a spray.
+    Alpha Ravager Mutant   The larger Ravager. Changes between acid and fire.
+
+Numbers that stand in the middle of a script and so are not in the table: the Stealth Mutant's fire does 22, the Toxic one's spore 18.
+
+
+2. WHAT THE NUMBERS MEAN
+------------------------
+HEALTH AND DAMAGE are the script's own. They are what counts on roleplay maps and in the other game modes. A player has 100 health there. Armour and
+shields come off a blow as usual.
+
+ON adv_ MAPS the difficulty goes on top (msscript\src\plugin\difficulty.cpp, cvar msscript_difficulty, 1 as it comes):
+    a monster's blow                   x 2.5
+    a monster's health                 x 1.5, and 0.4 of that more for each player after the first. The Excavator counts the players itself:
+                                       75 percent more health for each other player near
+    monsters in a wave                 x 1.5, and a quarter of that more for each player after the first
+With msscript_difficulty 2 these are doubled. msscript_difficulty_show prints them.
+
+XP. "XP set" is the number in the script (NPC_GIVE_EXP or NPC_BASE_EXP). Classic's base makes more of it: x 4, then x 1.5 with one player on the
+server and 0.5 more for each further one. A boss gets x 8 besides. "XP" in the table is the result for one player. It is shared by the damage each player did.
+
+KIND decides what a kill may leave. Fodder is under 200 health, tough from 200, a boss from 3,000 (msscript\src\plugin\ammo.cpp).
+
+On adv_ maps:
+
+                                       fodder      tough       boss
+    ship fuel                          4%          10%         60%          msscript_fuel scales it
+    M61 Grenades                       3%          10%         50%          msscript_grenades scales it
+    special ammo                       8%          30%         100%
+    heavy ammo                         1%          8%          100%
+    a health item                      15%         45%         one for each player
+
+Rolled gear comes from bosses and the strike's chest there. On roleplay maps every kind leaves the same: special ammo in 25% of the kills, heavy ammo
+in 10%, and rolled gear now and then (MSRoll_PickDrop in msscript\src\character\rolls.cpp). Credits, fuel, grenades and health items lie in the body: search
+it with the use key. In the other game modes a kill leaves nothing.
+
+RACE. Monsters of one race leave each other alone. All twelve mutants are demon.
+
+
+3. WHERE THE MUTANTS COME FROM
+------------------------------
+On roleplay maps at the dark spots of ts\addons\msscript\mutants\MAP.txt. In the other modes at places where players have walked. Never in somebody's sight,
+600 to 2,400 units from a living player, and they leave after 2 minutes without company. Not on adv_ maps: those place their own monsters.
+
+    msscript_mutants 3             how many are alive at the most. 0: none
+    msscript_mutants_every 240     seconds between two, on average
+    msscript_mutants_spot 1        how many of them may have come at one spot
+    msscript_mutants_all 1         0: on roleplay maps only
+
+Monsters and bots fight each other, and so do monsters and turrets.
+
+
+4. THE TABLES
+-------------
+---- TABLE: node msscript/tools/monster-table.mjs --write ----
+
+BODY. The script is msscript/scripts/monsters/<script>.script. XP is what a kill is worth with one player on the server.
+
+Name                                script   health  XP set     XP     credits    kind    race  wide  tall
+--------------------  --------------------  -------  ------  -----  ----------  ------  ------  ----  ----
+Robot Grunt                       skeleton       90      22    138    0 or 2-6  fodder  undead    32    80
+Crawler Drone                     giantrat       28       8     48           -  fodder  vermin    32    28
+Spider Mech                         spider      450     120    726           -   tough  spider    56    64
+Flying Drone                           bat       40      10     66           -  fodder  vermin    16    16
+Mutant                              zombie  650-800     140    846       15-40   tough  undead    34    88
+Stealth Mutant              stealth_mutant      480     130    786       10-40   tough   demon    32    68
+Toxic Stealth Mutant  stealth_mutant_toxic      900     260   1566       10-40   tough   demon    32    68
+Crawler Mutant              crawler_mutant      320      70    426       10-20   tough   demon    32    48
+Toxic Crawler Mutant  crawler_mutant_toxic      560     140    846       10-20   tough   demon    32    48
+Leaper Mutant                leaper_mutant       90      40    246           -  fodder   demon    20    50
+Shambler Mutant            shambler_mutant      650     180   1086           -   tough   demon    32    96
+Burner Mutant                burner_mutant      300      70    426           -   tough   demon    32    48
+Revenant Mutant            revenant_mutant      500     160    966  0 or 20-40   tough   demon    50   100
+Brute Mutant                  brute_mutant     1200     450   2706           -   tough   demon    96    72
+Toxic Brute Mutant      brute_mutant_toxic     1400     500   3006           -   tough   demon    96    72
+Acid Ravager Mutant    ravager_mutant_acid      900     300   1806           -   tough   demon    72    64
+Alpha Ravager Mutant  ravager_mutant_alpha     1200     400   2406           -   tough   demon    72    64
+Excavator                        boss_mech     9000     300  14448     150-250    boss  undead    72   200
+
+DAMAGE TAKEN (takedmg). 1 is the full damage, 0.5 half, 2 double, 0 none.
+
+Name                  pierce  slash  blunt  shock  thermal  cryo  poison  holy
+--------------------  ------  -----  -----  -----  -------  ----  ------  ----
+Robot Grunt                1      1      1    1.5     0.75     1       0     3
+Crawler Drone              1      1      1    1.5     0.75     1       0     0
+Spider Mech                1      1      1   1.25     0.75     1       0     0
+Flying Drone               1      1      1    1.5     0.75     1       0     0
+Mutant                   0.8   1.25      1      1      1.5     1     0.5     1
+Stealth Mutant           0.7    0.7    0.7    0.7        0  0.88     0.7  0.35
+Toxic Stealth Mutant     0.5    0.5    0.5      1      0.5  0.25       0   0.5
+Crawler Mutant             1      1      1      1      0.5     1       1     1
+Toxic Crawler Mutant       1      1      1      2        1   0.5     0.5     1
+Leaper Mutant              1      1      1      1        1     1       0     2
+Shambler Mutant         0.75   0.75   1.12   0.75     0.75  0.38       0  1.12
+Burner Mutant              1      1      1      1        0     1       1   0.5
+Revenant Mutant         0.65   0.65   0.65   0.65     0.65  0.65       0   1.3
+Brute Mutant            0.75   0.75   0.94   0.75     0.94  0.38       0  1.12
+Toxic Brute Mutant      0.75   0.75   0.94    1.5     0.38  0.75       0  1.12
+Acid Ravager Mutant        1      1      1      2        1     1       0   0.5
+Alpha Ravager Mutant       1      1      1   1.25        0  1.25       0   0.5
+Excavator                  1      1      1   1.25     0.75     1       0     1
+
+WHERE THE MUTANTS TURN UP BY THEMSELVES. The numbers are weights: 12 comes three times as often as 4. 0 is never.
+
+Name                  roleplay maps  other modes  needs a wide spot
+--------------------  -------------  -----------  -----------------
+Mutant                            6            0                 no
+Stealth Mutant                    8            8                 no
+Toxic Stealth Mutant              2            2                 no
+Crawler Mutant                   10           10                 no
+Toxic Crawler Mutant              4            4                 no
+Leaper Mutant                    12           12                 no
+Shambler Mutant                   4            4                 no
+Burner Mutant                     0            6                 no
+Revenant Mutant                   0            4                yes
+Brute Mutant                      0            4                yes
+Toxic Brute Mutant                0            2                yes
+Acid Ravager Mutant               0            2                yes
+Alpha Ravager Mutant              0            1                yes
+
+THE ATTACKS' CONSTANTS, as they are named in the script. DMG and DAMAGE: one hit. DOT: each second or tick. FREQ: seconds between two.
+
+Robot Grunt             ATTACK_DAMAGE_LOW/HIGH 4-7   SHOT_FREQ 2.2   SHOT_DAMAGE_LOW/HIGH 5-8
+Crawler Drone           ATTACK_DAMAGE 5.5
+Spider Mech             ATTACK_DAMAGE_LOW/HIGH 7-11   SPIT_FREQ 2.6   SPIT_DAMAGE_LOW/HIGH 9-14   SPIDER_LATCH_ATKDMG 7
+                        SPIDER_LATCH_FREQ 2.5
+Flying Drone            ATTACK_DAMAGE 6
+Mutant                  ATTACK_DAMAGE 14-22   DISEASE_FREQ 12   DISEASE_DMG 1.5-2.5
+Stealth Mutant          FREQ_FADE 5-20   FREQ_FIREBALL 3-8   FREQ_RELOAD 30   DMG_SWIPE 14-24   FREQ_JUMP 2-5
+Toxic Stealth Mutant    DMG_SWIPE 18-30   FREQ_FADE 5-20   FREQ_FIREBALL 3-8   FREQ_RELOAD 30   FREQ_JUMP 2-5
+Crawler Mutant          DMG_LICK 6-10   DMG_CLAW1 9-16   DMG_CLAW2 9-16
+Toxic Crawler Mutant    DMG_LICK 9-14   DMG_CLAW1 13-22   DMG_CLAW2 13-22   FREQ_BARF 10-20   DOT_BARF 2
+Leaper Mutant           DMG_ATT1 6-10   DMG_CHEW 5-9   FREQ_JUMP 3-5
+Shambler Mutant         DMG_SLASH 22   DMG_CHEW 10   DMG_GLOB 24   FREQ_CHEW 20-30   FREQ_THROW 10-20
+Burner Mutant           DMG_BURST 20   DOT_BURN 2   FREQ_FIRE_BURST 10-20   SLASH_DAMAGE 9-15
+Revenant Mutant         ATTACK_DAMAGE 12-20   POISON_CLAW_DMG 2   CLOUD_DAMAGE 2
+Brute Mutant            DOT_BREATH 2   DMG_BITE_SHORT 18   DMG_BITE_LONG 26   FREQ_SPECIAL 10-20   DMG_LSHIELD 1
+Toxic Brute Mutant      DOT_BREATH 2   DMG_BITE_SHORT 18   DMG_BITE_LONG 26   DMG_CHARGE 16   DOT_POISON_BURST 2   FREQ_SPECIAL 10-20
+Acid Ravager Mutant     FREQ_FIRE_BALL 10   DMG_FIRE_BALL 10   SLASH_DAMAGE 12-20   SMASH_DAMAGE 24   DOT_DMG 2   FREQ_ERRUPT 30
+                        FREQ_BREATH 20-30   FREQ_ACID_BOMB 5-15   DMG_ACID_BOMB 20   DOT_ACID_BOMB 2
+Alpha Ravager Mutant    DOT_DMG 3   DOT_ACID_BOMB 3   FREQ_FIRE_BALL 10   DMG_FIRE_BALL 10   SLASH_DAMAGE 12-20   SMASH_DAMAGE 24
+                        FREQ_ERRUPT 30   FREQ_BREATH 20-30   FREQ_ACID_BOMB 5-15   DMG_ACID_BOMB 20
+Excavator               SWEEP_FREQ 4.5   SWEEP_DMG_LOW/HIGH 5-8   STOMP_FREQ 6   STOMP_DMG 30   ROCKET_FREQ 10   ROCKET_DMG 34
+                        CHARGE_FREQ 14   CHARGE_DMG 28   DRONE_FREQ 22
+
+---- END OF THE TABLE ----
+
+
+5. ADD ONE TO THIS FILE
+-----------------------
+A monster in MSHOST_MONSTERS or MSHOST_MUTANTS (msscript\src\host\world.cpp) is in the tables after --write. Write what it does into section 1 by hand.
+The attack table shows the script's constants with DMG, DOT, DAMAGE or FREQ in their name: name new ones like that.

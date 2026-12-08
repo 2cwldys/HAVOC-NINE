@@ -111,14 +111,14 @@ struct hitplayer_t
 	void *pBound;
 	hitsum_t Sums[HIT_TARGETS];
 };
-static hitplayer_t s_Hit[33];
+static hitplayer_t s_Hit[MAXPLAYERS + 1];
 
 static hitplayer_t *HitPlayer(CBasePlayer *pPlayer)
 {
 	if (!pPlayer)
 		return NULL;
 	int idx = pPlayer->entindex();
-	if (idx < 1 || idx > 32 || idx > gpGlobals->maxClients)
+	if (idx < 1 || idx > MAXPLAYERS || idx > gpGlobals->maxClients)
 		return NULL;
 	hitplayer_t &H = s_Hit[idx];
 	if (H.pBound != (void *)pPlayer)
@@ -204,7 +204,7 @@ void MSHitLog_Miss(CBasePlayer *pPlayer, CMSMonster *pMonster)
 
 void MSHitLog_Flush(CMSMonster *pMonster)
 {
-	for (int idx = 1; idx <= 32 && idx <= gpGlobals->maxClients; idx++)
+	for (int idx = 1; idx <= MAXPLAYERS && idx <= gpGlobals->maxClients; idx++)
 		for (int i = 0; i < HIT_TARGETS; i++)
 			if (s_Hit[idx].Sums[i].pMonster == (void *)pMonster)
 				Tell(idx, s_Hit[idx].Sums[i]);
@@ -223,7 +223,7 @@ void MSEventLog_MapStart()
 void MSEventLog_Think()
 {
 	float Now = gpGlobals->time;
-	for (int idx = 1; idx <= 32 && idx <= gpGlobals->maxClients; idx++)
+	for (int idx = 1; idx <= MAXPLAYERS && idx <= gpGlobals->maxClients; idx++)
 		for (int i = 0; i < HIT_TARGETS; i++)
 		{
 			hitsum_t &S = s_Hit[idx].Sums[i];

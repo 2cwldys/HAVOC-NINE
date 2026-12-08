@@ -28,6 +28,9 @@ const FILES = ["sound/magic/converted_EnchP01.wav", "sprites/xflare1.spr"];
 // Stage 2's monsters (the plugin's default ms_dynamicnpc): each is run in the harness, which reports every script
 // it loads and every file the map's start precaches, so the package carries what the engine will be asked for
 const MONSTERS = ["monsters/skeleton", "monsters/giantrat", "monsters/spider", "monsters/bat", "monsters/zombie"];
+MONSTERS.push("monsters/stealth_mutant", "monsters/stealth_mutant_toxic", "monsters/crawler_mutant", "monsters/crawler_mutant_toxic",
+  "monsters/leaper_mutant", "monsters/shambler_mutant", "monsters/burner_mutant", "monsters/revenant_mutant",
+  "monsters/brute_mutant", "monsters/brute_mutant_toxic", "monsters/ravager_mutant_acid", "monsters/ravager_mutant_alpha"); // the mutants, in the same default
 MONSTERS.push("monsters/boss_mech"); // the Mars strike's boss (BO task): its rocket, effects and leash scripts come with it
 // Chests (src/plugin/chests.cpp), run the same way: their model and sounds; the loot they roll is among ITEMS below
 const CHESTS = ["chests/h9_testchest"];
@@ -37,7 +40,9 @@ const ITEMS = ["health_apple", "health_lpotion", "health_mpotion", "health_spoti
   "item_lockpick", "swords_shortsword", "smallarms_knife", "blunt_club",
   "armor_leather", "gun_beretta", "gun_ak47", "gun_m3", "gun_laserrifle", "gun_m60", "ammo_special",
   "ammo_heavy"];
+ITEMS.push("ship_fuel", "m61_grenade"); // items of Apollo RP's that monsters carry (src/plugin/pickups.cpp)
 ITEMS.push("ammo_primary"); // the ammo economy (src/plugin/ammo.cpp): a gun naming it is fed from it; its pickups are TS's own models
+ITEMS.push("gun_glock18", "gun_uzi", "gun_m4", "gun_mp5k", "gun_berettas", "gun_mk23", "gun_usas", "gun_deagle", "gun_fiveseven", "gun_aug", "gun_skorpion", "gun_mp7", "gun_spas12", "gun_colts", "gun_glock20", "gun_mossberg", "gun_m16", "gun_ruger", "gun_bull", "gun_sawedoff", "gun_contender", "gun_ppsh41", "gun_mg42", "blade_combatknife", "blade_katana", "blade_sealknife"); // Apollo RP's weapons (src/plugin/gearshare.cpp)
 ITEMS.push("gun_mp5sd", "gun_m82", "gun_ump45", "gun_mechrocket"); // the class kits' guns (src/character/classes.cpp)
 SCRIPTS.push(...ITEMS.map((i) => "items/" + i));
 // Items on the ground: the models their scripts name (MODEL_WORLD), and the bag any other item lies as

@@ -43,6 +43,8 @@ const rets_interface_s *MSPlugin_ReTS()
 		return NULL;
 	typedef const rets_interface_s *(*getinterface_f)(int);
 	getinterface_f pfn = (getinterface_f)GetProcAddress(hModule, "ReTS_GetInterface");
-	s_pReTS = pfn ? pfn(6) : NULL; // RETS_INTERFACE_VERSION
+	static const int Versions[] = {10, 9, 8, 6}; // RETS_INTERFACE_VERSION, then older game libraries: whoever uses an entry past 6 asks for the version first
+	for (int i = 0; pfn && !s_pReTS && i < 4; i++)
+		s_pReTS = pfn(Versions[i]);
 	return s_pReTS;
 }

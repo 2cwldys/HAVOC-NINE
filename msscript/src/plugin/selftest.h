@@ -8,6 +8,7 @@
 #include <string.h>
 #include "hitmath.h"
 #include "hitline.h"
+#include "../host/msscript_sounds.h"
 
 static inline bool MSSelfTest_Near(float a, float b) { return fabs(a - b) < 0.0005f; }
 
@@ -108,4 +109,38 @@ static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
 		Check(!strcmp(Got, L.Want), What);
 	}
 #undef MSST_NUM
+
+	// The kind of a monster's sound (host/msscript_sounds.h)
+	struct sound_t
+	{
+		const char *Event, *Sample;
+		soundkind_t Want;
+	};
+	static const sound_t Sounds[] = {
+		{"", "monsters/spider/spideridle.wav", SOUNDKIND_IDLE},
+		{"", "monsters/zombie1/zo_attack1.wav", SOUNDKIND_IDLE},
+		{"npcatk_hunt", "monsters/spider/spideridle.wav", SOUNDKIND_IDLE},
+		{"npcatk_lost_sight", "monsters/zombie1/zo_alert20.wav", SOUNDKIND_IDLE},
+		{"game_damaged", "monsters/spider/spiderhiss.wav", SOUNDKIND_PAIN},
+		{"npc_flinch", "monsters/spider/spiderdie.wav", SOUNDKIND_PAIN},
+		{"game_struck", "weapons/cbar_hitbod1.wav", SOUNDKIND_HIT},
+		{"game_struck", "monsters/guardian/struck1.wav", SOUNDKIND_HIT},
+		{"game_dodamage", "zombie/claw_miss1.wav", SOUNDKIND_HIT},
+		{"frame_run1", "common/npc_step1.wav", SOUNDKIND_STEP},
+		{"do_fireball", "magic/energy1.wav", SOUNDKIND_EFFECT},
+		{"npc_targetsighted", "monsters/zombie1/zo_alert10.wav", SOUNDKIND_CRY},
+		{"game_death", "monsters/spider/spiderdie.wav", SOUNDKIND_DEATH},
+	};
+	for (int i = 0; i < (int)(sizeof(Sounds) / sizeof(Sounds[0])); i++)
+	{
+		soundkind_t Got = SoundKind(Sounds[i].Event, Sounds[i].Sample);
+		snprintf(What, sizeof(What), "sound %s in \"%s\": kind %d (want %d)", Sounds[i].Sample, Sounds[i].Event, Got, Sounds[i].Want);
+		Check(Got == Sounds[i].Want, What);
+	}
+	Check(VoiceMayStart(SOUNDKIND_IDLE, SOUNDKIND_DEATH, false), "any voice in silence");
+	Check(!VoiceMayStart(SOUNDKIND_IDLE, SOUNDKIND_IDLE, true), "no idle noise over another");
+	Check(!VoiceMayStart(SOUNDKIND_PAIN, SOUNDKIND_PAIN, true), "no cry of pain over another");
+	Check(VoiceMayStart(SOUNDKIND_PAIN, SOUNDKIND_IDLE, true), "pain over an idle noise");
+	Check(VoiceMayStart(SOUNDKIND_CRY, SOUNDKIND_CRY, true), "a speaker's next words");
+	Check(!VoiceMayStart(SOUNDKIND_CRY, SOUNDKIND_DEATH, true), "nothing over a death cry");
 }

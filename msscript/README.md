@@ -4,6 +4,9 @@ msscript is HAVOC 9's adventure mode. It is a Metamod plugin that runs Master Sw
 systems inside The Specialists: Classic's own interpreter code (GPLv3), so scripts written for Master Sword run as they
 do there. TS itself is not changed. H9's client (reTS) draws the adventure's screens and HUD.
 
+How to change or add monsters, abilities, items, dialog and quests: [docs/MSSCRIPT.txt](../docs/MSSCRIPT.txt).
+Every monster and its numbers: [docs/MSSCRIPT_MONSTERS.txt](../docs/MSSCRIPT_MONSTERS.txt).
+
 ## Where it plays
 
 The map's name decides while the cvar `msscript_mode` is `auto`, its default. A game mode may set it to `adventure`, `rp`,

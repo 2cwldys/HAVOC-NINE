@@ -99,8 +99,8 @@ static const char *HitType(CBaseEntity *pOurs, int bits)
 }
 
 // The skill a TS weapon teaches when no wielded item says (MSEquip_HitSkill decides first: a gun item's class, a melee
-// item's skill, kung fu's Martial Arts), by the kind of damage TS reports: a gun held without an item trains
-// Primaries, TS's knife slash (its only DMG_SLASH) Small Arms, a blunt blow Martial Arts. Explosions teach nothing
+// item's skill, kung fu's Martial Arts, a gun's class by its TS weapon), by the kind of damage TS reports: a bullet of no known
+// gun trains Primaries, TS's knife slash (its only DMG_SLASH) Small Arms, a blunt blow Martial Arts. Explosions teach nothing
 // (they come by TakeDamage, without a blow).
 static int SkillOfTSDamage(int bits)
 {
@@ -301,6 +301,26 @@ edict_t *MSHost_GameEntity()
 	return pEdict;
 }
 
+// A thing of the game's that monsters go for (structures.cpp): its stand-in goes when the engine frees the edict, and what a
+// monster does to it is the game's object's own TakeDamage
+void MSPlugin_Adopt(edict_t *pEdict)
+{
+	s_TSObject[ENTINDEX(pEdict)] = pEdict->pvPrivateData;
+}
+int MSPlugin_ObjectTakeDamage(edict_t *pEdict, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
+{
+	if (!s_Hooked || !pEdict || !pEdict->pvPrivateData || flDamage <= 0)
+		return 0;
+	TakeDamage_f pfnTakeDamage = (TakeDamage_f)(*(void ***)pEdict->pvPrivateData)[s_Slots.TakeDamage];
+	float HPBefore = pEdict->v.health;
+	if (!pevInflictor)
+		pevInflictor = pevAttacker;
+	bool Took = pfnTakeDamage(pEdict->pvPrivateData, NULL, pevInflictor, pevAttacker, flDamage, bitsDamageType);
+	CBaseEntity *pAttacker = pevAttacker ? (CBaseEntity *)MSHost_Private(pevAttacker->pContainingEntity) : NULL;
+	ALERT(at_console, "msscript: %s hits a turret for %.0f: hp %.0f -> %.0f\n", pAttacker ? pAttacker->DisplayName() : "?", flDamage, HPBefore, pEdict->v.health);
+	return Took ? 1 : 0;
+}
+
 // The interpreter's monsters whose edicts the engine has freed (or freed and given to something else) lose their objects
 void MSPlugin_CheckFreed(bool All)
 {
@@ -327,6 +347,16 @@ void MSPlugin_EdictFreed(edict_t *pEdict)
 }
 
 // A monster hits a TS player: TS's own CBasePlayer::TakeDamage, in the player's vtable
+// What one player does to another: without the cuts that are meant for a monster's blow
+int MSHost_PlayerHurt(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
+{
+	if (!s_Hooked || !pPlayer || !pPlayer->pvPrivateData)
+		return 0;
+	void **pVTable = *(void ***)pPlayer->pvPrivateData;
+	TakeDamage_f pfnTakeDamage = (TakeDamage_f)pVTable[s_Slots.TakeDamage];
+	return pfnTakeDamage(pPlayer->pvPrivateData, NULL, pevInflictor, pevAttacker, flDamage, bitsDamageType) ? 1 : 0;
+}
+
 int MSHost_PlayerTakeDamage(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
 {
 	if (!s_Hooked || !pPlayer || !pPlayer->pvPrivateData)

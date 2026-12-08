@@ -35,6 +35,13 @@ MSCScripts has no license file. MSRevive has been asked to add one. Until they a
 H9 maintainers' discretion, credited to MSRevive and the Master Sword team, and they will be removed or relicensed as
 MSRevive decides. H9 claims no rights over them.
 
+### The mutants
+
+The twelve mutants (stealth, crawler, leaper, shambler, burner, revenant, brute and ravager, with their variants) are
+monsters of Master Sword Classic: their scripts are the Classic team's work, **Thothie** and **greatguys1** among them,
+renamed and rebalanced for HAVOC 9. Which of Classic's scripts each one comes from is listed in
+`scripts-classic/README.txt`. Their models are MSRevive's (MSRevive/assets, GPLv3).
+
 ## The Specialists
 
 - **The Specialists 3.0** by Filippo "Morfeo" De Luca, Lorenzo "John_Matrix" Pasini and the TS team. The adventure runs
