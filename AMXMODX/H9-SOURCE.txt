@@ -47,7 +47,8 @@ H9's changes
    include\h9_community.inc, copied in by TSM\build.bat on every run from TSM's own copies, which are
    the source of truth.
 5. TSX's reTS backend (H9's own; see TSX and reTS below):
-     modules\ts\tsx\rets_api.h (new)   the same file as reTS\dlls\rets_api.h; change both together
+     modules\ts\tsx\rets_api.h (new)   reTS\dlls\rets_api.h as of interface version 9. reTS has 10, which only
+                             appends entries that TSX does not use, and answers 9 too
      modules\ts\tsx\moduleconfig.cpp   ReTS(): the game library's ReTS_GetInterface, found as the core's
                              gamedll_export condition finds an export; version 6, else 5
      modules\ts\tsx\tsx.h       ReTS() and RETS_REQUIRE

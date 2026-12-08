@@ -339,18 +339,82 @@ after a pick, so choosing the weapon already held, kung fu included, sends `Weap
 
 Code: `dlls/player.cpp`, `dlls/ts_gun.cpp`, `cl_dll/ts_ammo.cpp`.
 
-### ReTS_GetInterface (server export)### ReTS_GetInterface (server export)
+### Roleplay and adventure maps: crowded spawns and team kills (server)
+
+On a map whose name begins with `adv_`, `rp_` or `tsrp_`, or has `_rp_` or `_tsrp_` in it (`H9_StoryMap`), two rules
+of TS 3.0 do not hold. Every other map keeps both.
+
+- Where even the best spawn point has a player within 128 units, TS 3.0 kills whoever stands there (300 damage by the
+  world). Here nobody is hurt: if the spawn point itself is taken, the player who spawns is put on the nearest free
+  floor around it that can be walked to, up to 200 units away (`H9_PlaceBeside`).
+- Three team kills, each within 30 seconds of the one before, kick the killer, or ban him for `banfortk` minutes. Here
+  they do neither: a side is a job or a party, and killing one's own is part of the play.
+
+Code: `dlls/multiplay_gamerules.cpp`, `dlls/TS_gamerules.cpp`. 2026-12-08.
+
+### A teleport makes room for whoever arrives (server, every map)
+
+TS 3.0's `trigger_teleport` puts a player on its destination whoever stands there, and the two are stuck in each
+other. reTS puts the one who arrives beside the other: up to 160 units ahead or to the sides, never behind, with no
+wall between and a floor under him. With no room he stays in the trigger and arrives once there is some. A free
+destination, one that the map itself blocks, and a toucher that is not solid are as in the original. There is no cvar
+for it.
+
+Code: `dlls/triggers.cpp` (`TeleportRoom`, `TeleportTouch`). 2026-12-08.
+
+### The bodies of dead players (server and client)
+
+- TS 3.0 fades a body out and removes it after the lifetime it was made with. reTS keeps a `deadcorpse` whose
+  `pev->fuser1` is above 0 until that game time, fading over the last ten seconds. Only a plugin sets it (Apollo RP,
+  for a body that can be searched); at 0 the body lasts as long as the original's. Code: `dlls/ts_deadcorpse.cpp`
+  (`WaitThink`).
+- The original client draws a body as the player whose number it carries, as he looks now, so it changes with his
+  model and colours. reTS's client keeps the model and the colours he had when the body was first seen, on every
+  server. Code: `cl_dll/StudioModelRenderer.cpp` (`H9BodyLook`).
+
+2026-12-08.
+
+### Locked moves of the bare hands (server and client)
+
+TS 3.0 gives every player every close-combat move. reTS reads the player's physinfo key `h9mv`, a sum of the moves he
+has not learned: 1 the uppercut, 2 the spin kick, 4 the back kick, 8 the air kicks, 16 the flying side kick. A locked
+move becomes the best one of its kind he has and takes as long as the one it stands for. msscript writes the key on
+adventure maps, from the character's Martial Arts level. Without the key, or at 0, every move is there. The client's
+prediction reads the same key.
+
+Code: `common/h9_martial.h`, `dlls/ts_gun.cpp` (`CCombatAttack`), `dlls/ts_stunt.cpp` (`CloseAttack`),
+`cl_dll/h9_martial.cpp`. 2026-12-08.
+
+### Factions on the fourth team (server and client)
+
+In TS 3.0 two players with the same team name are teammates. On the fourth team of `mp_teamlist` reTS asks for the
+same player-made faction too (`PlayerRelationship`), so friendly fire, team chat and voice tell the factions apart
+there; the scoreboard, the name at the crosshair and the team dots follow. Who is in which faction comes from the
+server command `h9_faction` alone (Apollo RP's ARP_H9Factions). Where nobody gives it, everybody is in none and the
+fourth team is one team, as in the original.
+
+Code: `dlls/h9_factions.cpp`, `dlls/teamplay_gamerules.cpp`, `cl_dll/vgui_ScorePanel.cpp` (`H9Factions_SameTeam`).
+2026-12-08.
+
+### Enter while spectating (client)
+
+In TS 3.0's client Enter opens the team menu for a spectator. On a roleplay map, and where msscript runs an adventure
+(the message `H9Adv`), it does not: nobody picks a team there. Code: `cl_dll/vgui_TeamFortressViewport.cpp`,
+`cl_dll/ms/objpanel.cpp` (`MSObjPanel_CharacterMap`). 2026-12-08.
+
+### ReTS_GetInterface (server export)
 
 A versioned struct of get/set functions for the player fields AMX Mod X's TS module touches (cash, slow
 motion, kevlar, free slots and the rest), so it does not depend on member offsets. reTSX, the TS module in
 goldsrc-net's AMX Mod X fork, uses it whenever the game library exports it. Not in the original; it exists
 because of the layout differences below. Detail: CLAUDE.md §4a, `dlls/rets_api.h`.
 
-The current struct is version 6 (v6 appended `PowerUpTouch`; v5 only changed `PowerupTime` to `int`, and
-every earlier slot kept its offset). The shipped `tsx_amxx.dll` still requests version 5, so
-`ReTS_GetInterface` also answers 5 with a second copy of the table whose `version` field reads 5. A v5
-caller never reads the appended slot, so the prefix is safe. Builds that raise the version again must keep
-appending, not inserting, or the v5 alias has to be dropped together with the module.
+The current struct is version 10. Every version since 5 only appended: v6 `PowerUpTouch`, v7 `GetActiveWeapon`,
+v8 `KnockWeapon`, v9 the weapon states, v10 `BindWeapons`, `Spectate` and `SetHitScale`. The shipped `tsx_amxx.dll`
+requests version 9, and an older module may request 5 to 8, so `ReTS_GetInterface` answers 5 to 9 too, with a copy of
+the table whose `version` field reads what was asked for. Such a caller never reads the slots appended after its
+version, so the prefix is safe. Builds that raise the version again must keep appending, not inserting, or the older
+versions have to be dropped together with the module.
 
 ### g_pGameRules exported on Windows (server export)
 
