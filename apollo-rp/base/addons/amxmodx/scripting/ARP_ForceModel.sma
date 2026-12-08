@@ -3,6 +3,9 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Teams>
 
+// fmod_list holds a faction's whole list three times
+#pragma dynamic 16384
+
 // H9: ARP_ForceModel -- each faction's players wear a model of that faction's list (docs\ARP_SIEGE.txt, 8), and get their own model back when the force no longer needs to
 // replace it.
 //
@@ -20,6 +23,23 @@
 //
 // Its cvars: arp_h9_forcemodel 0 (stock Apollo RP: models are the players' own; arp.cfg ships 1), the three lists, and arp_h9_pro_anymodel 0 (1: a Proletarian
 // is left alone and wears any model he picks, custom ones too; the Proletarians' list is then only what the roaming citizens draw from). All read live.
+//
+// PLAIN CLOTHES, while arp_h9_uniforms_only is 1 (stock 0; arp.cfg ships 1) and arp_h9_uniforms is 1: a member of the Middle Sea Republic or the Insurrection who wears no
+// uniform is dressed from the Proletarians' list, and on an adventure map in the adventure's own look. His faction's models come with the uniform alone, which his
+// faction's recruiting office gives him. On a roleplay map with no office of his faction (ARP_NPCs, H9_Offices) he is dressed from his faction's list as before.
+//
+// UNIFORMS (ARP_Uniforms, docs\ARP_UNIFORMS.txt; the natives are in include\ApolloRP_H9Uniform.inc): while the force runs and arp_h9_pro_anymodel is 0, a uniform's
+// model is the one the force keeps for its wearer, in place of his faction's list. The model he had before he put it on is remembered, and he gets it back when
+// he takes it off (his faction's rule above when his list no longer holds it). A model he sets himself while he wears it is the one he gets back. When the rule
+// stops holding, the uniform's model is treated as any model this plugin wrote (ARP_Uniforms takes the uniform off within a second).
+//
+// ADVENTURE MAPS (arp_h9_adventure, docs\ARP_SPACE_ADVENTURE_PLAN.txt): there is no team play there, so a player's faction is the one his character had on the last
+// roleplay map, kept with the model he wore in the table arp_h9_faction (and in the central character's data). The Middle Sea Republic's and the Insurrection's players
+// keep their faction's models there, the one they wore first of all; a Proletarian, or a character that was on no roleplay map yet, has the adventure's own look. The
+// cvar arp_h9_wears tells msscript whose model is kept from here (one character for each slot, 1 or 0), and it leaves those alone.
+//
+// STAFF: a model a central admin gives a player (ARP_H9Central's arp_central_model, by callfunc H9Central_ModelSet) goes before all of the above: it is kept
+// whatever his faction, his uniform and the switches are, until the admin takes it back. What the player chooses meanwhile is remembered as his own.
 
 #define FMOD_TASK 73611
 #define FMOD_LIST 2048
@@ -34,6 +54,22 @@ new p_TeamsOn
 new g_Own[MAX_PLAYERS + 1][FMOD_NAME]           // the player's own model: what he chose, put back when the force no longer replaces it
 new g_Forced[MAX_PLAYERS + 1][FMOD_NAME]        // the model this plugin wrote for him, empty when none
 new bool:g_Writing[MAX_PLAYERS + 1]             // this plugin is writing his model key now
+new g_Uniform[MAX_PLAYERS + 1][FMOD_NAME]       // the model of the uniform he wears (ARP_Uniforms), empty when none
+new g_Before[MAX_PLAYERS + 1][FMOD_NAME]        // the model he had before he put the uniform on
+new g_Staff[MAX_PLAYERS + 1][FMOD_NAME]         // the model a central admin gave him, empty when none
+
+new p_Adventure                                 // arp_h9_adventure_on (ARP_Core): an adventure map
+new p_Only
+new p_Uniforms                                  // arp_h9_uniforms (ARP_Uniforms)
+new g_Offices = -1                              // the factions with a recruiting office on this map, a bit for each team; -1: not known yet
+new g_OfficesIn                                 // checks until it is asked again
+new p_Wears                                     // arp_h9_wears: whose model is kept from here, for msscript
+new g_Faction[MAX_PLAYERS + 1]                  // his character's faction: his team on a roleplay map, the kept one on an adventure map; 0 for none
+new g_FacModel[MAX_PLAYERS + 1][FMOD_NAME]      // the model of that faction he wore
+new g_FacSaved[MAX_PLAYERS + 1][FMOD_NAME + 4]  // both, as the table has them
+new g_FacKey[MAX_PLAYERS + 1][36]               // the character key they are kept under, empty until ARP has loaded him
+new g_FacSeq[MAX_PLAYERS + 1]
+new bool:g_FacMade
 
 new g_From[ARP_H9_TEAMS + 1][FMOD_LIST]         // each list as it was last parsed
 new g_Models[ARP_H9_TEAMS + 1][FMOD_MODELS][FMOD_NAME]
@@ -46,14 +82,29 @@ public plugin_init()
 	p_List[ARP_H9_TEAM_INSURRECTION] = register_cvar("arp_h9_models_ins","XCCPSoldier-wartorn;XCCPmutant;XCCPsgts_helmet_off;ins_proletarian;ins_prole_helm;XCCPsgts;XCCPsgg;ins_medic_belt;ins_medic_fem;XCCPRurik;XCCPRurik_battle-worn;XCCPRurik_scuffed;XCCPRurik_wrecked;ins_prole_fem;ins_prole_bfem;ins_medic;ins_medic_bfem;XCCPsgts_arctic;XCCPsgts_desert;XCCPsgts_mask_only;XCCPsgts_woodland;XCCPsgts_wrecked")
 	p_List[ARP_H9_TEAM_PROLETARIAN] = register_cvar("arp_h9_models_pro","proletarian;proletarian_healthy;proletarian_dirty;prole_fem;prole_bfem")
 	p_ProAny = register_cvar("arp_h9_pro_anymodel","0")
+	p_Only = register_cvar("arp_h9_uniforms_only","0")
+	p_Wears = register_cvar("arp_h9_wears","",FCVAR_SPONLY)
 
 	register_forward(FM_ClientUserInfoChanged,"fmod_UserInfo",1)
 	set_task(1.0,"fmod_Tick",FMOD_TASK,_,_,"b")
 }
 
+public plugin_natives()
+{
+	register_library("arp_forcemodel")
+	register_native("ARP_H9_UniformRule","_UniformRule")
+	register_native("ARP_H9_UniformTeam","_UniformTeam")
+	register_native("ARP_H9_UniformModelOn","_UniformModelOn")
+	register_native("ARP_H9_UniformModelOff","_UniformModelOff")
+}
+
 // The core runs this from its plugin_precache, before this plugin's plugin_init.
 public ARP_Init()
+{
 	ARP_RegisterPlugin("ForceModel",ARP_VERSION,"H9","Each faction's players wear a model of its list, and get their own back")
+	ARP_RegisterEvent("Player_Ready","fac_Ready")
+	ARP_RegisterEvent("Player_Save","fac_Save")
+}
 
 public ARP_Error(const Reason[])
 {
@@ -69,8 +120,16 @@ public client_putinserver(id)
 		return
 
 	get_user_info(id,"model",g_Own[id],FMOD_NAME - 1)
+	g_Faction[id] = 0
+	g_FacModel[id][0] = 0
+	g_FacSaved[id][0] = 0
+	g_FacKey[id][0] = 0
+	g_FacSeq[id]++
+	g_Staff[id][0] = 0
 	g_Forced[id][0] = 0
 	g_Writing[id] = false
+	g_Uniform[id][0] = 0
+	g_Before[id][0] = 0
 }
 
 public client_disconnected(id)
@@ -81,6 +140,8 @@ public client_disconnected(id)
 	g_Own[id][0] = 0
 	g_Forced[id][0] = 0
 	g_Writing[id] = false
+	g_Uniform[id][0] = 0
+	g_Before[id][0] = 0
 }
 
 // ARP_TS has put a player on the team of his job
@@ -105,6 +166,10 @@ public fmod_UserInfo(id,buffer)
 	{
 		copy(g_Own[id],FMOD_NAME - 1,live)
 		g_Forced[id][0] = 0
+
+		// set while he wears a uniform: the model he gets back when he takes it off
+		if(g_Uniform[id][0])
+			copy(g_Before[id],FMOD_NAME - 1,live)
 	}
 
 	fmod_apply(id)
@@ -114,15 +179,82 @@ public fmod_UserInfo(id,buffer)
 
 public fmod_Tick()
 {
-	for(new id = 1;id <= MAX_PLAYERS;id++)
+	new wears[MAX_PLAYERS + 1],old[MAX_PLAYERS + 1],bool:adventure = fmod_adventure(),last = min(get_maxplayers(),MAX_PLAYERS)
+
+	if(--g_OfficesIn < 0)
+	{
+		g_OfficesIn = 5
+		g_Offices = fmod_offices()
+	}
+
+	for(new id = 1;id <= last;id++)
+	{
 		if(is_user_connected(id))
 			fmod_apply(id)
+
+		wears[id - 1] = adventure && is_user_connected(id) && !is_user_bot(id) && fmod_keeps(id) ? '1' : '0'
+	}
+
+	get_pcvar_string(p_Wears,old,MAX_PLAYERS)
+	if(adventure && !equal(old,wears))
+		set_pcvar_string(p_Wears,wears)
 }
+
+// an adventure map that Apollo RP runs on
+bool:fmod_adventure()
+{
+	if(!p_Adventure)
+		p_Adventure = get_cvar_pointer("arp_h9_adventure_on")
+
+	return p_Adventure && get_pcvar_num(p_Adventure) > 0
+}
+
+// his faction: the team field on a roleplay map, the kept one on an adventure map. The members of player-made factions dress as the Proletarians do.
+fmod_team(id)
+{
+	if(fmod_adventure())
+		return g_Faction[id]
+
+	new team = pev(id,pev_team)
+
+	return team == ARP_H9_TEAM_FACTIONS ? ARP_H9_TEAM_PROLETARIAN : team
+}
+
+fmod_offices()
+{
+	if(is_plugin_loaded("ARP_NPCs.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin("H9_Offices","ARP_NPCs.amxx") != 1)
+		return 0
+
+	return callfunc_end()
+}
+
+// the faction whose list dresses a member of this one
+fmod_dress(team)
+{
+	if((team != ARP_H9_TEAM_MSR && team != ARP_H9_TEAM_INSURRECTION) || !get_pcvar_num(p_Only))
+		return team
+
+	if(!p_Uniforms)
+		p_Uniforms = get_cvar_pointer("arp_h9_uniforms")
+
+	return p_Uniforms && get_pcvar_num(p_Uniforms) && !get_pcvar_num(p_ProAny) && (fmod_adventure() || g_Offices & (1<<team)) ? ARP_H9_TEAM_PROLETARIAN : team
+}
+
+// whether the faction's list rules his model
+bool:fmod_listed(team)
+	return fmod_on() && team >= ARP_H9_TEAM_FIRST && team <= ARP_H9_TEAMS && fmod_list(team) && !(team == ARP_H9_TEAM_PROLETARIAN && (get_pcvar_num(p_ProAny) || fmod_adventure()))
+
+// whether his model is this plugin's to keep: an admin's, a uniform's or his faction's
+bool:fmod_keeps(id)
+	return g_Staff[id][0] || (g_Uniform[id][0] && fmod_uniform_rule()) || fmod_listed(fmod_dress(fmod_team(id)))
 
 bool:fmod_on()
 {
 	if(!get_pcvar_num(p_Force))
 		return false
+
+	if(fmod_adventure())
+		return true
 
 	if(!p_TeamsOn)
 		p_TeamsOn = get_cvar_pointer("arp_teamplay_on")
@@ -130,7 +262,13 @@ bool:fmod_on()
 	return p_TeamsOn && get_pcvar_num(p_TeamsOn) > 0
 }
 
+// a uniform may be worn: the force runs and no Proletarian is let wear any model
+bool:fmod_uniform_rule()
+	return fmod_on() && !get_pcvar_num(p_ProAny)
+
 forward bool:fmod_in(team,const model[])
+forward bool:fmod_on()
+forward bool:fmod_uniform_rule()
 
 // a faction's list, parsed again only when its cvar changed; returns how many models it holds
 fmod_list(team)
@@ -193,10 +331,35 @@ fmod_apply(id)
 	if(is_user_bot(id))
 		return
 
-	new live[FMOD_NAME],team = pev(id,pev_team)
+	new live[FMOD_NAME],team = fmod_team(id)
 	get_user_info(id,"model",live,FMOD_NAME - 1)
 
-	if(!fmod_on() || team < ARP_H9_TEAM_FIRST || team > ARP_H9_TEAMS || !fmod_list(team) || (team == ARP_H9_TEAM_PROLETARIAN && get_pcvar_num(p_ProAny)))
+	// his character's faction, whatever he wears: it goes with him to an adventure map
+	if(team >= ARP_H9_TEAM_FIRST && team <= ARP_H9_TEAMS)
+		g_Faction[id] = team
+
+	// a central admin's: before everything else
+	if(g_Staff[id][0])
+	{
+		copy(g_Forced[id],FMOD_NAME - 1,g_Staff[id])
+		if(!equali(live,g_Staff[id]))
+			fmod_write(id,g_Staff[id])
+
+		return
+	}
+
+	// a uniform: its model is kept while the rule holds
+	if(g_Uniform[id][0] && fmod_uniform_rule())
+	{
+		copy(g_Forced[id],FMOD_NAME - 1,g_Uniform[id])
+		if(!equali(live,g_Uniform[id]))
+			fmod_write(id,g_Uniform[id])
+
+		return
+	}
+
+	team = fmod_dress(team)
+	if(!fmod_listed(team))
 	{
 		// no force: a model this plugin wrote goes back to his own
 		if(g_Forced[id][0])
@@ -211,18 +374,314 @@ fmod_apply(id)
 	}
 
 	if(fmod_in(team,live))
+	{
+		// what goes with him to an adventure map
+		if(team == g_Faction[id])
+			copy(g_FacModel[id],FMOD_NAME - 1,live)
 		return
+	}
 
-	// not his faction's: his own model when the list has it, else one of the list
+	// not his faction's: the one he wore on the last map, his own model when the list has it, else one of the list
 	if(!g_Forced[id][0] || !equali(live,g_Forced[id]))
 		copy(g_Own[id],FMOD_NAME - 1,live)
 
 	new pick[FMOD_NAME]
 	if(g_Own[id][0] && fmod_in(team,g_Own[id]))
 		copy(pick,FMOD_NAME - 1,g_Own[id])
+	else if(team == g_Faction[id] && g_FacModel[id][0] && fmod_in(team,g_FacModel[id]))
+		copy(pick,FMOD_NAME - 1,g_FacModel[id])
 	else
 		copy(pick,FMOD_NAME - 1,g_Models[team][random_num(0,g_Count[team] - 1)])
 
 	copy(g_Forced[id],FMOD_NAME - 1,pick)
 	fmod_write(id,pick)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the faction that goes to an adventure map
+
+// ARP has loaded the character: his row is asked for
+public fac_Ready(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new id = Data[0]
+	if(id < 1 || id > MAX_PLAYERS || is_user_bot(id) || ARP_SqlHandle() == Empty_Handle)
+		return PLUGIN_CONTINUE
+
+	// the character key; none for an authid ARP saves no character under
+	new authid[36],key[72],query[200],data[3]
+	get_user_authid(id,authid,35)
+	ARP_GetUserKey(id,g_FacKey[id],35)
+	if(equal(g_FacKey[id],authid) && (containi(authid,"PENDING") != -1 || containi(authid,"LAN") != -1 || equali(authid,"STEAM_0:0") || containi(authid,"UNKNOWN") != -1))
+		g_FacKey[id][0] = 0
+
+	if(!g_FacKey[id][0])
+		return PLUGIN_CONTINUE
+
+	if(!g_FacMade)
+	{
+		g_FacMade = true
+		ARP_CleverQuery(ARP_SqlHandle(),"fac_Done","CREATE TABLE IF NOT EXISTS arp_h9_faction (authid VARCHAR(36) NOT NULL PRIMARY KEY,faction INT(11),model VARCHAR(64),updated INT(11))")
+	}
+
+	copy(key,71,g_FacKey[id])
+	ARP_SqlEscape(key,71)
+	formatex(query,199,"SELECT faction,model FROM arp_h9_faction WHERE authid='%s'",key)
+	data[0] = id
+	data[1] = get_user_userid(id)
+	data[2] = ++g_FacSeq[id]
+	ARP_CleverQuery(ARP_SqlHandle(),"fac_Loaded",query,data,3)
+
+	return PLUGIN_CONTINUE
+}
+
+public fac_Loaded(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused size,queuetime
+
+	new id = data[0]
+	if(failstate != TQUERY_SUCCESS || errnum)
+	{
+		log_amx("[ARP] forced models: a character's faction could not be read (%s).",error)
+		return PLUGIN_CONTINUE
+	}
+
+	if(!is_user_connected(id) || get_user_userid(id) != data[1] || g_FacSeq[id] != data[2] || SQL_NumResults(query) < 1)
+		return PLUGIN_CONTINUE
+
+	new model[FMOD_NAME]
+	SQL_ReadResult(query,1,model,FMOD_NAME - 1)
+	fac_take(id,SQL_ReadResult(query,0),model)
+	formatex(g_FacSaved[id],charsmax(g_FacSaved[]),"%d %s",g_Faction[id],g_FacModel[id])
+
+	return PLUGIN_CONTINUE
+}
+
+// on a roleplay map his team says which faction he is of; the kept model counts only for that one
+fac_take(id,faction,const model[])
+{
+	if(faction < ARP_H9_TEAM_FIRST || faction > ARP_H9_TEAMS || (g_Faction[id] && !fmod_adventure()))
+		return
+
+	g_Faction[id] = faction
+	copy(g_FacModel[id],FMOD_NAME - 1,model)
+	fmod_apply(id)
+}
+
+public fac_Save(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new id = Data[0],now[FMOD_NAME + 4]
+	if(id < 1 || id > MAX_PLAYERS || !g_FacKey[id][0] || !g_Faction[id])
+		return PLUGIN_CONTINUE
+
+	formatex(now,charsmax(now),"%d %s",g_Faction[id],g_FacModel[id])
+	if(equal(now,g_FacSaved[id]) || ARP_SqlHandle() == Empty_Handle)
+		return PLUGIN_CONTINUE
+
+	copy(g_FacSaved[id],charsmax(g_FacSaved[]),now)
+
+	new key[72],model[FMOD_NAME * 2 + 2],query[300]
+	copy(key,71,g_FacKey[id])
+	ARP_SqlEscape(key,71)
+	copy(model,charsmax(model),g_FacModel[id])
+	ARP_SqlEscape(model,charsmax(model))
+	formatex(query,299,"REPLACE INTO arp_h9_faction (authid,faction,model,updated) VALUES ('%s',%d,'%s',%d)",key,g_Faction[id],model,get_systime())
+	ARP_CleverQuery(ARP_SqlHandle(),"fac_Done",query)
+
+	return PLUGIN_CONTINUE
+}
+
+public fac_Done(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused query,data,size,queuetime
+
+	if(failstate != TQUERY_SUCCESS || errnum)
+		log_amx("[ARP] forced models: a character's faction could not be kept (%s).",error)
+
+	return PLUGIN_CONTINUE
+}
+
+// ARP_H9Central (callfunc): his faction and the model of it he wore, for the central character's data; 0 for none
+public H9Central_FactionGet(id,model[],len)
+{
+	model[0] = 0
+	if(id < 1 || id > MAX_PLAYERS || !g_Faction[id])
+		return 0
+
+	copy(model,len,g_FacModel[id])
+
+	return g_Faction[id]
+}
+
+// the central character has been loaded: an answer of the local table still on its way is ignored
+public H9Central_FactionLoad(id,faction,const model[])
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	g_FacSeq[id]++
+	if(fmod_adventure())
+	{
+		g_Faction[id] = 0
+		g_FacModel[id][0] = 0
+	}
+	fac_take(id,faction,model)
+
+	return 1
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- a central admin's model (ARP_H9Central, callfunc)
+
+// model: a folder of models/player, or "" to take the admin's model back. Returns 1 when done, 0 when the player is not one to dress, -1 when the model is not installed.
+public H9Central_ModelSet(id,const model[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id))
+		return 0
+
+	new live[FMOD_NAME]
+	get_user_info(id,"model",live,FMOD_NAME - 1)
+
+	if(!model[0])
+	{
+		if(!g_Staff[id][0])
+			return 1
+
+		g_Staff[id][0] = 0
+		g_Forced[id][0] = 0
+		if(g_Own[id][0] && !equali(live,g_Own[id]))
+			fmod_write(id,g_Own[id])
+
+		// and then his uniform or his faction's rule
+		fmod_apply(id)
+		return 1
+	}
+
+	// a folder's name and nothing else: it goes into a path and into every player's game
+	new len = strlen(model)
+	if(len >= FMOD_NAME)
+		return -1
+
+	for(new i;i < len;i++)
+		if(!isalnum(model[i]) && model[i] != '_' && model[i] != '-')
+			return -1
+
+	new path[96]
+	formatex(path,95,"models/player/%s/%s.mdl",model,model)
+	if(!file_exists(path))
+		return -1
+
+	// a model this plugin did not write is the player's own: he gets it back
+	if(!g_Forced[id][0] || !equali(live,g_Forced[id]))
+		copy(g_Own[id],FMOD_NAME - 1,live)
+
+	copy(g_Staff[id],FMOD_NAME - 1,model)
+	fmod_apply(id)
+
+	return 1
+}
+
+// the admin's model he has now into out (len characters and the end): 1 when he has one
+public H9Central_ModelGet(id,out[],len)
+{
+	out[0] = 0
+	if(id < 1 || id > MAX_PLAYERS || !g_Staff[id][0])
+		return 0
+
+	copy(out,len,g_Staff[id])
+
+	return 1
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- uniforms (include\ApolloRP_H9Uniform.inc)
+
+public _UniformRule(plugin,params)
+	return fmod_uniform_rule() ? 1 : 0
+
+public _UniformTeam(plugin,params)
+{
+	new id = get_param(1)
+
+	return id >= 1 && id <= MAX_PLAYERS && is_user_connected(id) ? fmod_team(id) : 0
+}
+
+public _UniformModelOn(plugin,params)
+{
+	new id = get_param(1),model[FMOD_NAME]
+	get_string(2,model,FMOD_NAME - 1)
+	trim(model)
+
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id) || !model[0] || !fmod_uniform_rule())
+		return 0
+
+	new live[FMOD_NAME]
+	get_user_info(id,"model",live,FMOD_NAME - 1)
+
+	// the first uniform remembers the model he has now (his own, or the one the force gave him); a second one over it keeps that
+	if(!g_Uniform[id][0])
+		copy(g_Before[id],FMOD_NAME - 1,g_Staff[id][0] ? g_Own[id] : live)
+
+	copy(g_Uniform[id],FMOD_NAME - 1,model)
+
+	// worn, but a central admin's model is what shows
+	if(g_Staff[id][0])
+		return 1
+
+	copy(g_Forced[id],FMOD_NAME - 1,model)
+
+	if(!equali(live,model))
+		fmod_write(id,model)
+
+	return 1
+}
+
+public _UniformModelOff(plugin,params)
+{
+	new id = get_param(1)
+	if(id < 1 || id > MAX_PLAYERS || !g_Uniform[id][0])
+		return 0
+
+	new back[FMOD_NAME]
+	copy(back,FMOD_NAME - 1,g_Before[id])
+	g_Uniform[id][0] = 0
+	g_Before[id][0] = 0
+
+	if(!is_user_connected(id) || g_Staff[id][0])
+		return 1
+
+	new live[FMOD_NAME],team = fmod_dress(fmod_team(id))
+	get_user_info(id,"model",live,FMOD_NAME - 1)
+
+	// the force put the model back already (it stopped while he wore the uniform): nothing of the uniform is left on him
+	if(!g_Forced[id][0] || !equali(live,g_Forced[id]))
+		return 1
+
+	if(fmod_listed(team))
+	{
+		// the model he had, when his faction's list holds it; else his own when the list has it, else one of the list
+		new pick[FMOD_NAME]
+		if(back[0] && fmod_in(team,back))
+			copy(pick,FMOD_NAME - 1,back)
+		else if(g_Own[id][0] && fmod_in(team,g_Own[id]))
+			copy(pick,FMOD_NAME - 1,g_Own[id])
+		else
+			copy(pick,FMOD_NAME - 1,g_Models[team][random_num(0,g_Count[team] - 1)])
+
+		copy(g_Forced[id],FMOD_NAME - 1,pick)
+		if(!equali(live,pick))
+			fmod_write(id,pick)
+
+		return 1
+	}
+
+	// no force: his own model, else the one he had
+	g_Forced[id][0] = 0
+	if(g_Own[id][0])
+		copy(back,FMOD_NAME - 1,g_Own[id])
+
+	if(back[0] && !equali(live,back))
+		fmod_write(id,back)
+
+	return 1
 }
