@@ -1,0 +1,35 @@
+H9 Model Generator -- notice for its optional pose model (tools/model_generator)
+
+tools/model_generator is H9's own code, under the GPLv3 like the rest of the tooling in this repository. The pose model is
+optional: it finds the person's joints in each picture so the part outlines follow the picture's arms and hands; without it
+the outlines come from the fitted skeleton and the picture's colours. Nothing listed here is committed to this repository or
+shipped in the standalone build. setup.cmd and setup.sh fetch it on the machine that runs them, only after a yes (or
+--with-pose), into the tool's own folder: the runtime into tools/model_generator/.venv, the model file into
+tools/model_generator/model/pose (both in .gitignore). It runs on the processor and opens no network connection (checked:
+see docs/MODEL_GENERATOR.txt).
+
+------------------------------------------------------------------------------------------------
+
+1. THE MODEL -- Apache License 2.0
+
+  pose_landmarker_full.task (9,398,198 bytes, sha256 5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1) from
+  https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task,
+  unchanged. It holds two models, a person detector and a landmark model (Google's BlazePose GHUM 3D). Its model card
+  ("Model Card BlazePose GHUM 3D", https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf)
+  says: "LICENSED UNDER Apache License, Version 2.0". The card names out-of-scope uses (several people in one image, the head
+  not visible, metric depth, and any form of surveillance or identity recognition); this tool gives it one drawn figure at a
+  time, to outline a game character's limbs. The Apache 2.0 text is in this folder (Kokoro-Apache-2.0.txt holds it).
+
+  Google's MediaPipe library is NOT used: its native library reports usage to Google. The few steps it would do around
+  the two models (fit the picture into the detector, crop and turn the person for the landmark model, map the points back)
+  are H9's own code (tools/model_generator/mg/pose.py, GPLv3).
+
+2. THE RUNTIME -- Apache License 2.0
+
+  package          version     licence       installed
+  ai-edge-litert   2.4.1       Apache-2.0    pip --no-deps, from PyPI (Google's LiteRT, which runs .tflite models)
+  flatbuffers      25.12.19    Apache-2.0    pip --no-deps, from PyPI
+
+  LiteRT's licence text is installed with it (ai_edge_litert-2.4.1.dist-info/licenses/LICENSE). Its other declared
+  dependencies (backports.strenum, tqdm, typing-extensions, protobuf, ml_dtypes) are not installed: running a model does not
+  use them.
