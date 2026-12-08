@@ -3749,8 +3749,8 @@ H9_PlaquePlayer(Viewer,Index)
 	if(JobName[0])
 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Job: %s",JobName)
 
-	// a disguise hides it, as it hides the job
-	if(!Cover && g_H9Level[Index] >= 0 && get_pcvar_num(p_H9PlaqueLevel))
+	// in a disguise too: it is the player's own
+	if(g_H9Level[Index] >= 0 && get_pcvar_num(p_H9PlaqueLevel))
 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Level: %d %s",g_H9Level[Index],g_H9LevelTitle[Index])
 
 	if(Cover)

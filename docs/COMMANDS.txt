@@ -2481,8 +2481,8 @@
        the notice's place; include\ApolloRP_HUD.inc, HUDK_PLAQUE to HUDK_PLAQUE_HINT, 10 to 16); every other game gets the text it always had with an "Affiliation:" line.
        0: stock ARP's text, no affiliation line and no plaque. The properties of H9's maps are in docs\ARP_CONTENT.txt, 9; the plaque is docs\APOLLO_RP.txt, 2.
    arp_h9_plaque_level  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
-       1: the plaque of a player has a LEVEL line, the level and the title of the adventure character in play ("12 Gunslinger"), on roleplay and on adventure maps. A player in a disguise and a bot have
-       none. It needs arp_h9_plaque 1 and the adventure plugin (msscript), which says them to the server with arp_h9_level. 0: no such line.
+       1: the plaque of a player has a LEVEL line, the level and the title of the adventure character in play ("12 Gunslinger"), on roleplay and on adventure maps. A disguise does not
+       hide it. Bots have none. It needs arp_h9_plaque 1 and the adventure plugin (msscript), which says them to the server with arp_h9_level. 0: no such line.
    arp_h9_level <player> <level> "<title>"  (the server's console; the adventure plugin gives it)
        What the player's character has reached, for the plaque. -1: no character in play. With the player alone it prints what is known.
    arp_h9_zonefix  (cvar, default 1; configs\arp\arp.cfg; the zones are read from the file's line when the map loads, so a change needs a map change)
