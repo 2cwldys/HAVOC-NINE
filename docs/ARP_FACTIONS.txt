@@ -45,6 +45,12 @@ The window is moved by its title bar and sized at its edges and corners. The gam
    were no faction. Members of the same faction always read it. What the leader has hidden no member can show.
    A member's own setting belongs to the membership: who leaves and joins again starts as shown.
    Only the plaque changes. The scoreboard, the towns and the member's own HUD name the faction, hidden or not. A disguise comes first.
+ * THE MODEL (arp_h9_faction_models). The leader chooses one player model for the faction, or none: "Faction model" in the window's tab
+   Members or in the menu. The server's list says which there are. All members can read it.
+   Where a member would be dressed as a citizen (arp_h9_forcemodel 1) he wears the faction's model. A uniform, a disguise and a central
+   admin's model come first. A member with a job of the Republic or the Insurrection is dressed as that side's people are.
+   With none chosen everything is as without the setting. Adventure maps change nobody's model.
+   A chosen model that this server does not have is kept, and shown as "not on this server".
  * RELATIONS (arp_h9_factions_relations). Every faction is neutral to each other one, to the Middle Sea Republic and to the Insurgency,
    until its leader changes it in the tab Relations. All members can read the tab.
        War          one leader declares it, and it begins at once. It ends when one side asks for peace and the other agrees.
@@ -90,6 +96,9 @@ the moment he joins until he leaves. The ship still belongs to the person its de
    arp_h9_factions_fee   100000    what creating one costs
    arp_h9_factions_pay   0         the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
    arp_h9_factions_relations 0     1: factions can be at war or friends; 0: no tab, no effect, and what was set is kept
+   arp_h9_faction_models ""        the models a leader can choose from, read when a map loads; "": no such setting, and what was chosen is kept
+                                   Names of folders in models\player split by ";", at most 24, each of at most 31 letters, digits, "_" and "-".
+                                   Every one is loaded with every map where the factions run, and counts among the map's models.
    h9_factions           1         the game library's half: 0 makes everybody on team 4 teammates
 Console only:
    arp_h9_faction list                        number, name, leader, members, bank
@@ -102,10 +111,14 @@ Console and ARP administrators, on a server with its own factions:
 The tables, in ARP's SQLite database: arp_h9_factions (gone 1: ended, its number is never used again), arp_h9_faction_ranks (rights is a
 sum: 1 invite, 2 promote and dismiss, 4 bank, 8 ships, 16 leader's rooms; pay is for one payday), arp_h9_faction_members,
 arp_h9_faction_log. hidden 1 in arp_h9_factions is the leader's setting for the plaques, in arp_h9_faction_members the member's own.
+model in arp_h9_factions is the faction's model, empty for none.
 arp_h9_faction_relations has a row for two sides that are not plain neutral: a and b (1 the Republic, 2 the Insurgency, 100 + a faction's
 number; a is the lower), state (0 neutral, 1 friends, 2 war), asked (the side that waits for an answer, or 0).
 For plugins: ARP_H9_Relation(sideA, sideB) and ARP_H9_Allied(sideA, sideB), ApolloRP_H9Teams.inc.
-An older table gets the columns it does not have when the map loads, with 0 in every row.
+H9Factions_Model(number, out[], len) of ARP_H9Factions.amxx, by callfunc: 1 and the name of the faction's model in out; 0 when none is chosen
+or it is not loaded on this map. len is the last cell of out. out goes in with callfunc_push_array(out, size, true): callfunc_push_str has
+only room for the text that is in it already. It reads memory alone, so it can be asked every second.
+An older table gets the columns it does not have when the map loads, with 0 in every row (model: empty).
 A change and the money in it are written in one step. The log has every founding, joining, leaving, payment and change of a rank, and
 one line for each payday of a faction.
 A payday is every arp_h9_payday minutes (arp.cfg, 60), so a pay of 30,000 is 30,000 an hour for each member. The countdown goes on after a map change.
@@ -125,6 +138,7 @@ The factions are in HAVOC 9's central database in place of the tables above, and
  * The list has all central factions, also those with nobody on this server. It can be a minute old. If havoc9.org does not answer, the
    last list stays; before the first one, the factions known to this server are shown.
  * The two settings for the plaques are there too, and go with the character to every central server.
+ * The model is there too. Each server shows it only if its own arp_h9_faction_models has it.
  * Relations are there too. A change that is made elsewhere reaches this server within seconds while a member is on it. The relation
    of two factions is known here while a member of either is on the server.
  * Towns are this server's. A town shows the title of the faction that holds it, central or not.

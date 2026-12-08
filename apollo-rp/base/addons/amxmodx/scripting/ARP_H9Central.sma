@@ -2225,7 +2225,7 @@ facs_of(EzJSON:root)
 
 fac_push(EzJSON:f)
 {
-	new num = ezjson_object_get_number(f, "id"), name[33], key[24]
+	new num = ezjson_object_get_number(f, "id"), name[33], key[24], model[32]
 	if (ezjson_object_has_value(f, "gone"))
 	{
 		if (facs_begin("H9Factions_Dead"))
@@ -2236,6 +2236,9 @@ fac_push(EzJSON:f)
 		return
 	}
 	ezjson_object_get_string(f, "name", name, charsmax(name))
+	new bool:models = ezjson_object_has_value(f, "model", EzJSONString)
+	if (models)
+		ezjson_object_get_string(f, "model", model, charsmax(model))
 	if (!facs_begin("H9Factions_In"))
 		return
 	callfunc_push_int(num)
@@ -2243,6 +2246,8 @@ fac_push(EzJSON:f)
 	callfunc_push_int(ezjson_object_get_number(f, "bank"))
 	callfunc_push_str(name, false)
 	callfunc_push_int(ezjson_object_has_value(f, "hidden") ? ezjson_object_get_number(f, "hidden") : 0)
+	if (models)
+		callfunc_push_str(model, false)
 	if (callfunc_end() != 1)
 		return
 	new EzJSON:list = ezjson_object_get_value(f, "ranks")

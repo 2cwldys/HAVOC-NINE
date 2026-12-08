@@ -123,6 +123,8 @@ enum Act
 	ACT_ALL,    // and back
 	ACT_JOIN,   // arg: the invitation's place
 	ACT_PERSON, // arg: the person's place
+	ACT_MODELS,
+	ACT_MODEL,  // arg: the model's place and 1, 0 for none
 	ACT_OK,
 	ACT_CANCEL,
 	ACT_RELROW, // arg: side
@@ -135,6 +137,7 @@ enum Popup
 {
 	POP_NONE,
 	POP_INVITE,
+	POP_MODEL,
 	// a name is typed
 	POP_RADD,
 	POP_RNAME,
@@ -244,11 +247,13 @@ public:
 		else if (was == 1)
 			own = true; // he has just joined or made it
 		was = m.In() ? 2 : 1;
-		if ((popup == POP_FOUND || popup == POP_JOIN) == m.In() || (popup == POP_WAR && !m.Relations()))
+		if ((popup == POP_FOUND || popup == POP_JOIN) == m.In() || (popup == POP_WAR && !m.Relations()) || (popup == POP_MODEL && (!m.Models() || !m.Leader())))
 			Close();
 	}
 
 	bool Typing() const { return popup >= POP_RADD && popup <= POP_END; }
+	bool Listing() const { return popup == POP_INVITE || popup == POP_MODEL; } // something is picked from a list
+	int ListSize(const Model& m) const { return popup == POP_MODEL ? m.modelNum + 1 : m.people; }
 
 	// ---- what the player does
 
@@ -293,8 +298,8 @@ public:
 
 	void Wheel(const Model& m, int rows)
 	{
-		if (popup == POP_INVITE)
-			popScroll = Clamp(popScroll + rows, 0, m.people - POP_ROWS);
+		if (Listing())
+			popScroll = Clamp(popScroll + rows, 0, ListSize(m) - POP_ROWS);
 		else if (popup == POP_NONE && !Own(m))
 			allScroll = Clamp(allScroll + rows, 0, m.rows - Seen(m));
 		else if (popup == POP_NONE && tab == 0)
@@ -314,7 +319,7 @@ public:
 				wantClose = true;
 			break;
 		case FK_ENTER:
-			if (popup && popup != POP_INVITE)
+			if (popup && !Listing())
 				Do(m, ACT_OK, 0);
 			break;
 		case FK_BACK:
@@ -389,7 +394,7 @@ public:
 		case POP_RPAY: return n >= 1 && n <= PAY_MAX && Number(typed) <= m.head.mostPay;
 		case POP_END: return Same(typed, m.head.title);
 		}
-		return popup != POP_NONE && popup != POP_INVITE;
+		return popup != POP_NONE && !Listing();
 	}
 
 	// ---- the picture
@@ -530,7 +535,7 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	void Scrolls(const Model& m)
 	{
 		scroll = Clamp(scroll, 0, m.members - Rows());
-		popScroll = Clamp(popScroll, 0, m.people - POP_ROWS);
+		popScroll = Clamp(popScroll, 0, ListSize(m) - POP_ROWS);
 		allScroll = Clamp(allScroll, 0, m.rows - Seen(m));
 		relScroll = Clamp(relScroll, 0, m.rels - Rows());
 	}
@@ -576,8 +581,8 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 
 	void DragTo(const Model& m, int y)
 	{
-		const bool pop = popup == POP_INVITE, rel = Own(m) && tab == 2;
-		const int all = pop ? m.people : rel ? m.rels : Own(m) ? m.members : m.rows, seen = pop ? POP_ROWS : Own(m) ? Rows() : Seen(m);
+		const bool pop = Listing(), rel = Own(m) && tab == 2;
+		const int all = pop ? ListSize(m) : rel ? m.rels : Own(m) ? m.members : m.rows, seen = pop ? POP_ROWS : Own(m) ? Rows() : Seen(m);
 		if (all <= seen || m_trackH <= 0)
 			return;
 		const float part = (float)(y - m_trackY) / m_trackH - 0.5f * seen / all;
@@ -636,6 +641,17 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		case ACT_PERSON:
 			if (arg < m.people)
 				snprintf(cmd, sizeof(cmd), "h9fac invite %d", m.person[arg].userid);
+			Close();
+			break;
+		case ACT_MODELS:
+			Open(POP_MODEL, 0, "", 0);
+			popScroll = Clamp(m.ModelAt() + 1 - POP_ROWS / 2, 0, ListSize(m) - POP_ROWS);
+			break;
+		case ACT_MODEL:
+			if (arg > 0 && arg <= m.modelNum)
+				snprintf(cmd, sizeof(cmd), "h9fac model 1 %s", m.models[arg - 1]);
+			else if (arg == 0)
+				snprintf(cmd, sizeof(cmd), "h9fac model 0");
 			Close();
 			break;
 		case ACT_RELROW: relSel = arg; break;
@@ -916,7 +932,8 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		Bar(x + wide + 8, y + 20, seen * ROW - 4, m.members, seen, scroll);
 
 		const float sx = x + wide + 40;
-		Box(sx, y + 20, 344, 270, NIGHT, 170, RAIL);
+		const bool models = m.Models();
+		Box(sx, y + 20, 344, models ? 240.0f : 270.0f, NIGHT, 170, RAIL);
 		Text(sx + 16, y + 30, "SELECTED", DET, F11);
 		const int at = m.FindMember(sel), own = m.head.rank, rights = m.OwnRights();
 		const int r = at < 0 ? 0 : m.member[at].rank;
@@ -935,7 +952,20 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		Button(sx + 16, y + 196, 312, 32, "MAKE LEADER", at >= 0 && own == 0 && r > 0, TXT, ACT_LEADER);
 		if (own != 0)
 			Text(sx + 16, y + 240, "Only the leader can hand over the faction.", DET, F11, 312);
-		Button(sx, y + 304, 344, 36, "INVITE SOMEBODY ...", (rights & RIGHT_INVITE) != 0, TXT, ACT_INVITE);
+		Button(sx, y + (models ? 268.0f : 304.0f), 344, 36, "INVITE SOMEBODY ...", (rights & RIGHT_INVITE) != 0, TXT, ACT_INVITE);
+		if (models)
+			Looks(m, sx, y + 312);
+	}
+
+	// The player model of the faction's people: every member reads it, the leader changes it
+	void Looks(const Model& m, float x, float y)
+	{
+		const bool leader = m.Leader(), here = !m.model[0] || m.ModelAt() >= 0;
+		Box(x, y, 344, 44, NIGHT, 160, EDGE);
+		Text(x + 12, y + 6, here ? "FACTION MODEL" : "FACTION MODEL (NOT ON THIS SERVER)", here ? DET : WARN, F11, leader ? 194.0f : 320.0f);
+		Text(x + 12, y + 20, m.model[0] ? m.model : "None", m.model[0] && here ? TXT : DET, F14, leader ? 194.0f : 320.0f);
+		if (leader)
+			Button(x + 212, y + 8, 120, 28, "CHANGE ...", true, TXT, ACT_MODELS);
 	}
 
 	// What the faction is to every other side, and for the leader what can be done about it
@@ -1225,6 +1255,29 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		m_pop = true;
 		Fill(0, 0, 1000 + m_dw, 580 + m_dh, dark, 130);
 
+		if (popup == POP_MODEL)
+		{
+			const float x = 270 + m_dw / 2, y = 92 + m_dh / 2, w = 460;
+			const int all = ListSize(m), now_ = m.model[0] ? (m.ModelAt() >= 0 ? m.ModelAt() + 1 : -1) : 0;
+			Box(x, y, w, 396, fill, 250, LIT);
+			Text(x + 20, y + 14, "FACTION MODEL", LIT, F14B);
+			for (int i = popScroll; i < popScroll + POP_ROWS && i < all; i++)
+			{
+				const float yy = y + 46 + (i - popScroll) * 34;
+				const bool on = i == now_, hot = Add(x + 20, yy, w - 56, 30, ACT_MODEL, i);
+				Box(x + 20, yy, w - 56, 30, on || hot ? HOT : NIGHT, 150, on || hot ? LIT : EDGE);
+				Text(x + 34, yy + 6, i ? m.models[i - 1] : "None", i ? TXT : DET, F14, w - 140);
+				if (on)
+					Right(x + w - 50, yy + 7, "now", OK, F12);
+			}
+			if (all > POP_ROWS)
+				Bar(x + w - 26, y + 46, 268, all, POP_ROWS, popScroll);
+			Text(x + 20, y + 350, "Members without a uniform wear it,", DET, F12);
+			Text(x + 20, y + 366, "and the faction's bots in a siege.", DET, F12);
+			Button(x + w - 140, y + 350, 120, 30, "CANCEL", true, TXT, ACT_CANCEL);
+			m_pop = false;
+			return;
+		}
 		if (popup == POP_INVITE)
 		{
 			const float x = 270 + m_dw / 2, y = 92 + m_dh / 2, w = 460;

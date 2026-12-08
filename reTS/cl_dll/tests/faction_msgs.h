@@ -87,6 +87,20 @@ inline void Sides(h9fac::Model& m, int own, const char* job, int republic, int i
 	Msg().Byte(10).Byte(own).Str(own ? job : "").Byte(2).Byte(1).Short(65535).Byte(republic).Str("Middle Sea Republic").Str("Lord Commander").Byte(2).Short(65535).Byte(insurgency).Str("Insurgency").Str("Dissident Leader").To(m);
 }
 
+// The models a leader can choose, as the server cuts them. own: the faction's, "" for none
+inline void Looks(h9fac::Model& m, const char* own, const std::vector<const char*>& all)
+{
+	for (size_t i = 0; i == 0 || i < all.size(); i += 5)
+	{
+		const size_t n = all.size() - i < 5 ? all.size() - i : 5;
+		Msg k;
+		k.Byte(12).Byte(i == 0).Byte(i + 5 >= all.size()).Byte((int)n).Str(own);
+		for (size_t j = i; j < i + n; j++)
+			k.Str(all[j]);
+		k.To(m);
+	}
+}
+
 // A player in no faction. invites: the numbers and titles of those who invite him
 inline void NoFaction(h9fac::Model& m, int flags, const std::vector<std::pair<int, const char*>>& invites)
 {

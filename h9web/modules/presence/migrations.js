@@ -1147,4 +1147,12 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 29,
+    description: "arp: a faction's player model (arpfactions.js)",
+    up(db) {
+      // model: the name of a player model, '' for none
+      db.exec("ALTER TABLE arp_factions ADD COLUMN model TEXT NOT NULL DEFAULT '' CHECK (length(model) <= 31)");
+    },
+  },
 ];

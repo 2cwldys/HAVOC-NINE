@@ -25,6 +25,7 @@
 //   take    { amount }                  out of it
 //   wage    {}                          a payday of who sends it: out of the bank, as much as the rank's pay is here
 //   plaque  { hidden }                  the leader: 1, nobody but the members sees the faction on a member's plaque; 0, it is shown
+//   model   { model }                   the leader: the player model of the faction's people, "" for none. Which ones there are is each game server's
 //   self    { hidden }                  any member: the same for the own plaque, for as long as that membership lasts
 //   end     { name }                    the faction is no more, its bank goes to the leader
 //   relation { with, act, was }         the leader, towards another side: war, friends, peace, end, accept or refuse (Relations, below)
@@ -61,6 +62,7 @@
 // ship never takes one for the other.
 
 const NAME = /^[A-Za-z0-9'.&-]+(?: [A-Za-z0-9'.&-]+)*$/;
+const MODEL = /^[A-Za-z0-9_-]{0,31}$/; // a folder of models\player
 const RANKS = 6, MEMBERS = 100, BANK = 2000000000, INVITE_SECONDS = 300, RENEW_MOST = 12, RENEW_KNOWN = 250;
 const PAY = 30000; // the most a rank is paid on a payday
 const PAYDAY_SECONDS = 3300; // a payday comes every 60 minutes (arp_h9_payday); 5 of them are for a save that comes sooner than the one before. A server with shorter paydays pays at the first one after it
@@ -90,6 +92,7 @@ export function createArpFactions(c) {
     bank: db.prepare("UPDATE arp_factions SET bank = ? WHERE id = ?"),
     name: db.prepare("UPDATE arp_factions SET name = ? WHERE id = ?"),
     hide: db.prepare("UPDATE arp_factions SET hidden = ? WHERE id = ?"),
+    model: db.prepare("UPDATE arp_factions SET model = ? WHERE id = ?"),
     memberHide: db.prepare("UPDATE arp_faction_members SET hidden = ? WHERE character_id = ?"),
     gone: db.prepare("UPDATE arp_factions SET gone = 1, bank = 0 WHERE id = ?"),
     ranks: db.prepare("SELECT pos, name, rights, pay FROM arp_faction_ranks WHERE faction_id = ? ORDER BY pos"),
@@ -128,7 +131,7 @@ export function createArpFactions(c) {
 
   function view(f) {
     if (!f || f.gone === 1) return { id: f ? f.id : 0, gone: true };
-    return { id: f.id, rev: f.rev, name: f.name, bank: f.bank, hidden: f.hidden, ranks: q.ranks.all(f.id).map((r) => [r.name, r.rights, r.pay]), members: q.members.all(f.id).map((m) => [key(m.character_id), m.name, m.rank, m.hidden]), relations: relations(f.id) };
+    return { id: f.id, rev: f.rev, name: f.name, bank: f.bank, hidden: f.hidden, model: f.model, ranks: q.ranks.all(f.id).map((r) => [r.name, r.rights, r.pay]), members: q.members.all(f.id).map((m) => [key(m.character_id), m.name, m.rank, m.hidden]), relations: relations(f.id) };
   }
 
   // The sides that are not plain neutral to this one, as this one sees them
@@ -363,6 +366,12 @@ export function createArpFactions(c) {
       if (!whole(op.hidden, 1)) refuse("bad_request", "hidden: 0 or 1.");
       q.hide.run(op.hidden, f.id);
       return { id: f.id, log: { hidden: op.hidden } };
+    },
+    model(ch, op) {
+      const { f } = leads(ch);
+      if (typeof op.model !== "string" || !MODEL.test(op.model)) refuse("bad_request", "model: a name of up to 31 letters, digits, _ and -, or none.");
+      q.model.run(op.model, f.id);
+      return { id: f.id, log: { model: [f.model, op.model] } };
     },
     self(ch, op) {
       const { f } = mine(ch);

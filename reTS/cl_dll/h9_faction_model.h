@@ -19,6 +19,8 @@
 //              byte here (255: not known), string title, string who leads it: the sides that are always there
 //  11 RELATIONS byte first, byte last, byte n, then n times: long side, byte REL_* (+4: they ask, +8: the player's faction has asked), string title: the sides
 //              that his faction is not plain neutral to. A side is a team of SIDES, or SIDE_BASE and the number of a faction
+//  12 MODELS   byte first, byte last, byte n, string the faction's player model (empty: none), then n times: string model: those its leader can choose;
+//              without any the server has no such setting
 #pragma once
 
 #include <stdio.h>
@@ -33,6 +35,8 @@ const int MAX_PEOPLE = 128;
 const int MAX_LIST = 256;        // factions in the list of all
 const int MAX_SIDES = 4;
 const int MAX_RELS = 260;        // sides that a faction is not plain neutral to
+const int MAX_MODELS = 32;
+const int MODEL_LEN = 32;
 const int SIDE_BASE = 100;
 const int RIGHTS = 5;
 const int MAX_PAY = 1000000;
@@ -204,6 +208,9 @@ struct Model
 	char job[NAME_LEN];   // and his job there
 	Relation rel[MAX_SIDES + MAX_LIST + MAX_RELS]; // every other side: those that are always there, who waits for an answer, wars, friends, the rest
 	int rels;
+	char models[MAX_MODELS][MODEL_LEN]; // the player models a leader can choose
+	int modelNum;
+	char model[MODEL_LEN];              // the faction's, "" for none
 	char note[NOTES][NOTE_LEN]; // the newest last
 	float noteAt;
 	int msgs, bad;
@@ -218,6 +225,8 @@ struct Model
 	int alls, inAlls;
 	Relation given[MAX_RELS], inGiven[MAX_RELS];
 	int givens, inGivens;
+	char inModels[MAX_MODELS][MODEL_LEN];
+	int inModelNum;
 
 	Model() { Clear(); }
 	void Clear()
@@ -228,6 +237,15 @@ struct Model
 
 	bool In() const { return have && (head.flags & HF_MEMBER) != 0; }
 	bool Relations() const { return In() && (head.flags & HF_RELATIONS) != 0; }
+	bool Models() const { return In() && modelNum > 0; }
+	// The place of the faction's model in the list, -1 for none and for one that this server does not have
+	int ModelAt() const
+	{
+		for (int i = 0; i < modelNum; i++)
+			if (model[0] && !strcmp(models[i], model))
+				return i;
+		return -1;
+	}
 	int FindRelation(int side) const
 	{
 		for (int i = 0; i < rels; i++)
@@ -496,11 +514,45 @@ struct Model
 			Relate();
 			return EV_LIST;
 		}
+		case 12:
+		{
+			if (r.Byte() != 0)
+				inModelNum = 0;
+			const bool last = r.Byte() != 0;
+			const int n = r.Byte();
+			char own[MODEL_LEN];
+			r.String(own, sizeof(own));
+			for (int i = 0; i < n; i++)
+			{
+				char name[MODEL_LEN];
+				r.String(name, sizeof(name));
+				if (r.Bad() || !Plain(name) || !name[0])
+					return Refuse();
+				if (inModelNum < MAX_MODELS)
+					memcpy(inModels[inModelNum++], name, sizeof(name));
+			}
+			if (r.Bad() || !Plain(own))
+				return Refuse();
+			if (!last)
+				return EV_NONE;
+			memcpy(models, inModels, sizeof(models));
+			modelNum = inModelNum;
+			memcpy(model, own, sizeof(model));
+			return EV_LIST;
+		}
 		}
 		return Refuse();
 	}
 
 private:
+	// A model's name goes back to the server in a command: letters, digits, _ and - alone
+	static bool Plain(const char* s)
+	{
+		for (; *s; s++)
+			if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || *s == '_' || *s == '-'))
+				return false;
+		return true;
+	}
 	static char Low(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
 	static bool Before(const Listed& a, const Listed& b)
 	{

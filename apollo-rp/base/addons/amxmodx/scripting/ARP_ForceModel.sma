@@ -28,6 +28,9 @@
 // uniform is dressed from the Proletarians' list, and on an adventure map in the adventure's own look. His faction's models come with the uniform alone, which his
 // faction's recruiting office gives him. On a roleplay map with no office of his faction (ARP_NPCs, H9_Offices) he is dressed from his faction's list as before.
 //
+// A FACTION'S OWN MODEL. Where a member of a player-made faction is dressed as the Proletarians are, he wears the model its leader chose (ARP_H9Factions, H9Factions_Model)
+// and no other, when there is one that this map has loaded. When there is none any more he has his own again, and then the Proletarians' rule.
+//
 // UNIFORMS (ARP_Uniforms, docs\ARP_UNIFORMS.txt; the natives are in include\ApolloRP_H9Uniform.inc): while the force runs and arp_h9_pro_anymodel is 0, a uniform's
 // model is the one the force keeps for its wearer, in place of his faction's list. The model he had before he put it on is remembered, and he gets it back when
 // he takes it off (his faction's rule above when his list no longer holds it). A model he sets himself while he wears it is the one he gets back. When the rule
@@ -57,6 +60,9 @@ new bool:g_Writing[MAX_PLAYERS + 1]             // this plugin is writing his mo
 new g_Uniform[MAX_PLAYERS + 1][FMOD_NAME]       // the model of the uniform he wears (ARP_Uniforms), empty when none
 new g_Before[MAX_PLAYERS + 1][FMOD_NAME]        // the model he had before he put the uniform on
 new g_Staff[MAX_PLAYERS + 1][FMOD_NAME]         // the model a central admin gave him, empty when none
+
+new bool:g_Chosen[MAX_PLAYERS + 1]              // he wears the model that the leader of his player-made faction chose
+new bool:g_Factions                             // ARP_H9Factions runs
 
 new p_Adventure                                 // arp_h9_adventure_on (ARP_Core): an adventure map
 new p_Only
@@ -127,6 +133,7 @@ public client_putinserver(id)
 	g_FacSeq[id]++
 	g_Staff[id][0] = 0
 	g_Forced[id][0] = 0
+	g_Chosen[id] = false
 	g_Writing[id] = false
 	g_Uniform[id][0] = 0
 	g_Before[id][0] = 0
@@ -185,6 +192,7 @@ public fmod_Tick()
 	{
 		g_OfficesIn = 5
 		g_Offices = fmod_offices()
+		g_Factions = fmod_runs("ARP_H9Factions.amxx")
 	}
 
 	for(new id = 1;id <= last;id++)
@@ -226,6 +234,36 @@ fmod_offices()
 		return 0
 
 	return callfunc_end()
+}
+
+// a plugin that is in the list and runs: a call into one that did not load would end the caller's function
+bool:fmod_runs(const file[])
+{
+	new plugin = is_plugin_loaded(file,true),t[2],status[16]
+	if(plugin < 0)
+		return false
+
+	get_plugin(plugin,t,1,t,1,t,1,t,1,status,charsmax(status))
+
+	return equal(status,"running") || equal(status,"debug")
+}
+
+// the model the leader of his player-made faction chose, while he stands with that faction on a roleplay map; false: none
+bool:fmod_faction(id,model[FMOD_NAME])
+{
+	model[0] = 0
+	if(!g_Factions || fmod_adventure() || pev(id,pev_team) != ARP_H9_TEAM_FACTIONS)
+		return false
+
+	new num = ARP_H9_FactionOf(id)
+	if(num < 1 || callfunc_begin("H9Factions_Model","ARP_H9Factions.amxx") != 1)
+		return false
+
+	callfunc_push_int(num)
+	callfunc_push_array(model,FMOD_NAME,true)
+	callfunc_push_int(FMOD_NAME - 1)
+
+	return callfunc_end() == 1
 }
 
 // the faction whose list dresses a member of this one
@@ -359,6 +397,36 @@ fmod_apply(id)
 	}
 
 	team = fmod_dress(team)
+
+	// the model of his player-made faction, where the Proletarians' list would dress him
+	new chosen[FMOD_NAME]
+	if(fmod_listed(team) && fmod_faction(id,chosen))
+	{
+		g_Chosen[id] = true
+		if(equali(live,chosen))
+			return
+
+		if(!g_Forced[id][0] || !equali(live,g_Forced[id]))
+			copy(g_Own[id],FMOD_NAME - 1,live)
+
+		copy(g_Forced[id],FMOD_NAME - 1,chosen)
+		fmod_write(id,chosen)
+
+		return
+	}
+
+	// no longer: his own model, and then the rule below
+	if(g_Chosen[id])
+	{
+		g_Chosen[id] = false
+		if(g_Forced[id][0] && g_Own[id][0] && equali(live,g_Forced[id]))
+		{
+			g_Forced[id][0] = 0
+			copy(live,FMOD_NAME - 1,g_Own[id])
+			fmod_write(id,live)
+		}
+	}
+
 	if(!fmod_listed(team))
 	{
 		// no force: a model this plugin wrote goes back to his own
@@ -659,9 +727,11 @@ public _UniformModelOff(plugin,params)
 
 	if(fmod_listed(team))
 	{
-		// the model he had, when his faction's list holds it; else his own when the list has it, else one of the list
+		// the model his player-made faction has; the model he had, when his faction's list holds it; else his own when the list has it, else one of the list
 		new pick[FMOD_NAME]
-		if(back[0] && fmod_in(team,back))
+		if(fmod_faction(id,pick))
+			g_Chosen[id] = true
+		else if(back[0] && fmod_in(team,back))
 			copy(pick,FMOD_NAME - 1,back)
 		else if(g_Own[id][0] && fmod_in(team,g_Own[id]))
 			copy(pick,FMOD_NAME - 1,g_Own[id])

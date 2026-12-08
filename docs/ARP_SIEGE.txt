@@ -156,6 +156,8 @@ one is dressed as a citizen, except on a map with no recruiter of his faction. A
 not taken out of play, only his team changes; the office gives him his uniform, free.
 The roaming citizens follow the lists too: an insurgent wears one of the Insurrection's models, and its own again when it stands
 down.
+A member of a player-made faction wears the model its leader chose, where he would be dressed as a citizen (arp_h9_faction_models,
+docs\ARP_FACTIONS.txt).
 
 Uniforms (ARP_Uniforms, arp_h9_uniforms; docs\ARP_UNIFORMS.txt) are items that pick one of these models by base and variant and
 have the force keep it while worn: the MSR Uniform for the Republic, the Insurgent Uniform for the Insurrection. The Black Market's

@@ -2721,6 +2721,9 @@
    arp_h9_factions_relations  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: factions that players made can be at war or friends with each other, with the Republic and with the Insurgency. At war, harming each other is no crime and the red mark is always over an
        enemy; friends cannot harm each other. 0: no Relations tab and no effect; what was set is kept.
+   arp_h9_faction_models  (cvar, plugin default ""; configs\arp\arp.cfg ships a list of citizens' and insurgents' faces)
+       The player models a faction's leader can choose from for its people: names of folders in models\player split by ";", at most 24. Members who would be dressed as citizens wear the chosen one
+       (arp_h9_forcemodel 1). All of them are loaded with every map. "": no such setting; what was chosen is kept. Read when a map starts.
    arp_h9_relation [<1 Republic | 2 Insurgency> <faction> <war | friends | peace | end | accept | refuse>]  (the server's console, or an ARP admin's)
        What the Republic or the Insurgency is to a faction, on a server with its own factions. Alone it lists them and who waits for an answer. With the central books a site admin decides it
        (central_debug, Factions).

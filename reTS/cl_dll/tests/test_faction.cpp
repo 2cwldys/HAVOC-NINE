@@ -1024,6 +1024,143 @@ static void TestRelations()
 	}
 }
 
+// ---- the faction model
+
+static void TestLooks()
+{
+	const std::vector<const char*> all = {"proletarian_healthy", "proletarian", "prole_fem", "prole_bfem", "ins_prole_helm", "ins_proletarian", "ins_prole_fem", "ins_prole_bfem"};
+	// without models there is no such setting, and the window is as it was
+	{
+		Model m;
+		Ui ui;
+		Related(m, 0);
+		ui.Follow(m);
+		ui.own = true;
+		CHECK(!m.Models() && Paint(ui, m).find("FACTION MODEL") == std::string::npos && Click(ui, m, ACT_MODELS) == "-");
+		Looks(m, "", {});
+		CHECK(!m.Models() && m.bad == 0);
+	}
+	// the leader picks one, or none; a member reads it
+	{
+		Model m;
+		Ui ui;
+		Related(m, 0);
+		Looks(m, "", all);
+		ui.Follow(m);
+		ui.own = true;
+		CHECK(m.Models() && m.modelNum == 8 && m.ModelAt() == -1 && !strcmp(m.models[7], "ins_prole_bfem"));
+		CHECK(Paint(ui, m).find("FACTION MODEL\nNone\n") != std::string::npos);
+		CHECK(Click(ui, m, ACT_MODELS).empty() && ui.popup == POP_MODEL && !ui.Typing() && !ui.CanOk(m));
+		CHECK(Click(ui, m, ACT_MODEL, 3) == "h9fac model 1 prole_fem" && ui.popup == POP_NONE);
+		Looks(m, "prole_fem", all);
+		ui.Follow(m);
+		CHECK(m.ModelAt() == 2 && Paint(ui, m).find("FACTION MODEL\nprole_fem\n") != std::string::npos);
+		Click(ui, m, ACT_MODELS);
+		CHECK(Paint(ui, m).find("now") != std::string::npos);
+		CHECK(Click(ui, m, ACT_MODEL, 0) == "h9fac model 0");
+		Click(ui, m, ACT_MODELS);
+		ui.KeyDown(m, FK_ENTER);
+		CHECK(ui.popup == POP_MODEL && !ui.cmd[0]);
+		CHECK(Click(ui, m, ACT_CANCEL).empty() && ui.popup == POP_NONE);
+		for (int own = 1; own < 3; own++)
+		{
+			Related(m, own);
+			ui.Follow(m);
+			CHECK(Paint(ui, m).find("prole_fem") != std::string::npos && Click(ui, m, ACT_MODELS) == "-");
+		}
+	}
+	// the list's end is reached with the wheel, the keys and the bar, and opens where the faction's model is
+	{
+		Model m;
+		Ui ui;
+		Related(m, 0);
+		static char name[40][16];
+		std::vector<const char*> many;
+		for (int i = 0; i < 40; i++)
+		{
+			snprintf(name[i], sizeof(name[i]), "model_%d", i);
+			many.push_back(name[i]);
+		}
+		Looks(m, "model_31", many);
+		ui.Follow(m);
+		ui.own = true;
+		CHECK(m.modelNum == MAX_MODELS && m.ModelAt() == 31);
+		Click(ui, m, ACT_MODELS);
+		CHECK(ui.popScroll == MAX_MODELS + 1 - POP_ROWS && Click(ui, m, ACT_MODEL, 32) == "h9fac model 1 model_31");
+		Click(ui, m, ACT_MODELS);
+		ui.Wheel(m, -100);
+		CHECK(ui.popScroll == 0);
+		ui.KeyDown(m, FK_PGDN);
+		CHECK(ui.popScroll == POP_ROWS);
+		Paint(ui, m);
+		const Hit* h = Find(ui, ACT_SCROLL);
+		CHECK(h != nullptr);
+		if (h)
+			ui.Press(m, h->x + h->w / 2, h->y + h->h - 1);
+		ui.Release();
+		CHECK(ui.popScroll == MAX_MODELS + 1 - POP_ROWS && ui.scroll == 0);
+		// the setting goes while it is open, or he is no leader any more
+		Looks(m, "", {});
+		ui.Follow(m);
+		CHECK(ui.popup == POP_NONE);
+		Looks(m, "", all);
+		Click(ui, m, ACT_MODELS);
+		Related(m, 1);
+		ui.Follow(m);
+		CHECK(ui.popup == POP_NONE);
+	}
+	// one that this server does not have
+	{
+		Model m;
+		Ui ui;
+		Related(m, 0);
+		Looks(m, "elsewhere", all);
+		ui.Follow(m);
+		ui.own = true;
+		CHECK(m.ModelAt() == -1 && Paint(ui, m).find("NOT ON") != std::string::npos);
+	}
+	// what a message may not have
+	{
+		Model m;
+		Related(m, 0);
+		Looks(m, "prole_fem", all);
+		int bad = m.bad;
+		for (const char* s : {"a b", "a;quit", "a\"b", "../a", "a.mdl", ""})
+		{
+			CHECK(Msg().Byte(12).Byte(1).Byte(1).Byte(1).Str("").Str(s).To(m) == Model::EV_NONE && m.bad == ++bad);
+			if (s[0])
+				CHECK(Msg().Byte(12).Byte(1).Byte(1).Byte(1).Str(s).Str("a").To(m) == Model::EV_NONE && m.bad == ++bad);
+		}
+		CHECK(Msg().Byte(12).Byte(1).Byte(1).Byte(3).Str("").Str("a").To(m) == Model::EV_NONE && m.bad == ++bad);
+		CHECK(Msg().Byte(12).To(m) == Model::EV_NONE && m.bad == ++bad);
+		CHECK(m.modelNum == 8 && !strcmp(m.model, "prole_fem"));
+	}
+	// nothing leaves the window, on any screen and in any size
+	{
+		const char* const w = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+		const int screens[][2] = {{640, 480}, {800, 600}, {1280, 720}, {1920, 1080}, {3840, 2160}};
+		for (auto& s : screens)
+			for (int n = 0; n < 12; n++)
+				for (int own = 0; own < 2; own++)
+					for (const char* now : {w, "elsewhere", ""})
+					{
+						Model m;
+						Ui ui;
+						Related(m, own);
+						Looks(m, now, std::vector<const char*>(20, w));
+						ui.Follow(m);
+						ui.own = true;
+						char t[64];
+						snprintf(t, sizeof(t), "0 0 %d %d %d %d", 1 + (n & 3) * (s[0] - 1) / 3, 1 + (n >> 2) * (s[1] - 1) / 2, s[0], s[1]);
+						if (n)
+							ui.place.Read(t);
+						Sound(ui, m, s[0], s[1]);
+						ui.popup = POP_MODEL;
+						Sound(ui, m, s[0], s[1]);
+					}
+	}
+}
+
 int main()
 {
 	Messages();
@@ -1035,6 +1172,7 @@ int main()
 	Lists();
 	Moving();
 	TestRelations();
+	TestLooks();
 	printf("faction window: %d passed, %d FAILED\n", s_good, s_bad);
 	return s_bad ? 1 : 0;
 }

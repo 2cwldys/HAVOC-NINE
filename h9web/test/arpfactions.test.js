@@ -663,4 +663,24 @@ describe("central factions", () => {
     await join();
     assert.deepEqual(shown(), [0, 0, 0]);
   });
+
+  test("the model: the leader's, a plain name, and every server hears it", async () => {
+    await act("Neo", { do: "pay", amount: 10 });
+    const num = fac.id, rev = fac.rev;
+    assert.equal(fac.model, "", "none at first");
+    assert.equal((await act("Smith", { do: "model", model: "prole_fem" })).error, "no_right");
+    for (const model of [undefined, null, 1, {}, ["prole_fem"], "a b", "../prole", "a/b", "a\\b", "a.mdl", "a\n", 'a"', "\u00e9", "a".repeat(32)])
+      assert.equal((await act("Neo", { do: "model", model })).error, "bad_request", JSON.stringify(model));
+    assert.deepEqual([fac.model, fac.rev], ["", rev]);
+    assert.equal((await act("Neo", { do: "model", model: "XCCP-sgg_2" })).ok, true);
+    assert.equal(fac.model, "XCCP-sgg_2");
+    const r = await call(t, "arp/renew", B, { factions: [[num, rev]] });
+    assert.equal(r.json.factions[0].model, "XCCP-sgg_2", "another server hears it");
+    await act("Neo", { do: "plaque", hidden: 1 });
+    await act("Neo", { do: "plaque", hidden: 0 });
+    assert.equal(fac.model, "XCCP-sgg_2", "another change leaves it");
+    assert.equal((await act("Neo", { do: "model", model: "a".repeat(31) })).ok, true);
+    assert.equal((await act("Neo", { do: "model", model: "" })).ok, true);
+    assert.equal(fac.model, "", "and none again");
+  });
 });

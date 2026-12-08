@@ -29,6 +29,9 @@
 // THE PLAQUES. Who looks at a member reads the rank and the faction. The leader can hide it for all (F_HIDE), a member for himself (M_HIDE, an entry of /menu): then only
 // members of the same faction read it, and everybody else the job and its side (ARP_H9_FactionHide). The scoreboard, the towns and the member's own HUD name it always.
 //
+// THE MODEL (arp_h9_faction_models). The leader chooses one player model of that list, or none (F_MODEL). Who dresses the faction's people asks H9Factions_Model:
+// ARP_ForceModel for the members, the plugin that runs the bots of a siege for those.
+//
 // THE RELATIONS (arp_h9_factions_relations). Two factions, or a faction and the Republic or the Insurrection, are neutral, friends or at war: the part "relations".
 //
 // THE BOOKS are HAVOC 9's central ones on a central server (the last part of this file), else rows in ARP's SQLite database. Every change is one st_begin ... st_commit, made before memory's money is set (ApolloRP_H9Store.inc).
@@ -57,6 +60,7 @@
 #define FC_CENTRAL 100000    // the central database's factions have numbers above it
 #define FC_LIST 256          // the most factions a window's list has, as the game's
 #define FC_LIST_SECS 60      // the central list is asked for again when it is older
+#define FC_MODELS 24         // the most models a leader can choose from
 #define FC_KNOWN 250         // the most a renew names, as h9web's
 
 enum { B_WAIT = 0, B_LOCAL, B_CENTRAL }
@@ -71,6 +75,7 @@ enum _:FAC
 	F_PAY[FC_RANKS],         // what each gets on payday
 	F_RNAMES[FC_RANKS * FC_RNAME],
 	F_HIDE,                  // 1: not on the members' plaques, for who is not one
+	F_MODEL[32],             // the player model of its people, a folder of models\player; empty: none
 	F_RESAVE,                // a commit with it failed
 	F_REV                    // the central database's rev of it
 }
@@ -139,6 +144,8 @@ enum
 	A_RPAY,
 	A_WAGE,
 	A_PLAQUE,
+	A_MODELS,
+	A_MODEL,
 	A_SELF,
 	A_RELS,
 	A_REL,
@@ -152,7 +159,8 @@ enum
 	L_INVITE,
 	L_RANKS,
 	L_ALL,
-	L_RELS
+	L_RELS,
+	L_MODELS
 }
 
 new const g_RightName[FACTION_RIGHTS][] = {"Invite people","Promote and dismiss","Take money from the bank","Use the faction's ships","Leader's rooms in our towns"}
@@ -162,6 +170,7 @@ new p_Fee
 new p_Pay
 new p_Window
 new p_Rel
+new p_Models
 new p_Central
 new p_Lib                                        // h9_factions, 0 with a game library that does not know them
 new bool:g_Up
@@ -180,6 +189,9 @@ new Array:g_RelsC
 new Array:g_InRels                               // those of the faction that is coming in: RL_A the other side
 new bool:g_RelsIn                                // it names them
 new bool:g_RelsGiven                             // the central database knows relations
+new g_Model[FC_MODELS][32]                       // the models a leader can choose: those of arp_h9_faction_models that this map has loaded
+new g_ModelNum
+new bool:g_ModelGiven                            // the central database knows models
 new bool:g_RelResave                             // a commit with one failed
 new Array:g_Unknown                              // central numbers that were asked for and are not known yet
 new Array:g_Dead                                 // and those that are no more
@@ -240,6 +252,7 @@ new g_WSides[MAX_PLAYERS + 1]                    // and the sides above it
 new Float:g_WRowsAt[MAX_PLAYERS + 1]
 new g_WRel[MAX_PLAYERS + 1] = {-1,...}           // the place in g_Rels where the relations go on
 new g_WRels[MAX_PLAYERS + 1]                     // those that were sent last, as a sum; 1 is none
+new g_WModels[MAX_PLAYERS + 1] = {1,...}         // the models that were sent last, as a sum; 1 is none
 new g_WPeople[MAX_PLAYERS + 1]                   // the player where a list of who can be invited goes on
 new Float:g_WTok[MAX_PLAYERS + 1]
 new Float:g_WTokAt[MAX_PLAYERS + 1]
@@ -272,6 +285,7 @@ public ARP_Init()
 	p_Pay = register_cvar("arp_h9_factions_pay","0")
 	p_Window = register_cvar("arp_h9_faction_window","0")
 	p_Rel = register_cvar("arp_h9_factions_relations","0")
+	p_Models = register_cvar("arp_h9_faction_models","")
 
 	if(!h9_cfg_num("arp_h9_factions",0))
 		return
@@ -312,7 +326,70 @@ public ARP_Init()
 	ARP_RegisterChat("/faction","CmdFaction","- all factions, your own with its people and ranks, or creating one")
 
 	g_Up = true
+	models_load()
 }
+
+// A folder's name and nothing else: it goes into a path, a database and every player's game
+bool:model_ok(const name[])
+{
+	new n
+	for(;name[n];n++)
+		if(n > 30 || (!isalnum(name[n]) && name[n] != '_' && name[n] != '-'))
+			return false
+
+	return n > 0
+}
+
+// The place of a model in the list, or -1
+model_at(const name[])
+{
+	for(new k;k < g_ModelNum;k++)
+		if(equali(name,g_Model[k]))
+			return k
+
+	return -1
+}
+
+// The list, loaded with the map. arp.cfg is read as a file, since the cvar is not set yet on a server's first map. The game library builds a player model's path in 64 bytes.
+models_load()
+{
+	static list[1024],rest[1024]
+	new name[64],path[96]
+	get_pcvar_string(p_Models,list,charsmax(list))
+	h9_cfg_text("arp_h9_faction_models",list,charsmax(list))
+	while(list[0])
+	{
+		strtok(list,name,charsmax(name),rest,charsmax(rest),';',1)
+		copy(list,charsmax(list),rest)
+		trim(name)
+		if(!name[0] || model_at(name) >= 0)
+			continue
+		if(g_ModelNum >= FC_MODELS)
+		{
+			log_amx("[ARP] factions: arp_h9_faction_models has more than %d models: the rest cannot be chosen.",FC_MODELS)
+			return
+		}
+		if(!model_ok(name) || formatex(path,charsmax(path),"models/player/%s/%s.mdl",name,name) > 63 || !file_exists(path,true))
+		{
+			log_amx("[ARP] factions: the model %s of arp_h9_faction_models is not installed, or its name is too long or has other signs than letters, digits, _ and -: it cannot be chosen.",name)
+			continue
+		}
+		precache_model(path)
+		copy(g_Model[g_ModelNum++],charsmax(g_Model[]),name)
+	}
+}
+
+// Whether this map has models to choose from; the cvar emptied later switches them off
+bool:models_here()
+{
+	new text[2]
+
+	return g_ModelNum > 0 && get_pcvar_string(p_Models,text,1) > 0
+}
+
+// and whether the books in use can keep one
+bool:models_on()
+	return models_here() && (!g_StCentral || g_ModelGiven)
 
 public plugin_init()
 {
@@ -347,8 +424,8 @@ public ARP_Error(const Reason[])
 	pause("d")
 }
 
-// The table has this column, a number, 0 in the rows of before. False: it could not be seen or made
-bool:fc_column(Handle:conn,const table[],const name[])
+// The table has this column, with its default in the rows of before. False: it could not be seen or made
+bool:fc_column(Handle:conn,const table[],const name[],const type[] = "INTEGER NOT NULL DEFAULT 0")
 {
 	new text[128],column[16],bool:there
 	formatex(text,charsmax(text),"PRAGMA table_info(%s)",table)
@@ -366,7 +443,7 @@ bool:fc_column(Handle:conn,const table[],const name[])
 	if(there)
 		return true
 
-	formatex(text,charsmax(text),"ALTER TABLE %s ADD COLUMN %s INTEGER NOT NULL DEFAULT 0",table,name)
+	formatex(text,charsmax(text),"ALTER TABLE %s ADD COLUMN %s %s",table,name,type)
 	q = st_now(conn,text)
 	if(q == Empty_Handle)
 		return false
@@ -380,7 +457,7 @@ bool:fc_read(Handle:conn)
 {
 	new const tables[][] =
 	{
-		"CREATE TABLE IF NOT EXISTS arp_h9_factions (id INTEGER PRIMARY KEY,name TEXT NOT NULL,bank INTEGER NOT NULL,gone INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)",
+		"CREATE TABLE IF NOT EXISTS arp_h9_factions (id INTEGER PRIMARY KEY,name TEXT NOT NULL,bank INTEGER NOT NULL,gone INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0,model TEXT NOT NULL DEFAULT '')",
 		"CREATE TABLE IF NOT EXISTS arp_h9_faction_ranks (faction INTEGER NOT NULL,pos INTEGER NOT NULL,name TEXT NOT NULL,rights INTEGER NOT NULL,pay INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(faction,pos))",
 		"CREATE TABLE IF NOT EXISTS arp_h9_faction_members (member TEXT PRIMARY KEY,faction INTEGER NOT NULL,name TEXT NOT NULL,rank INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)",
 		"CREATE TABLE IF NOT EXISTS arp_h9_faction_log (at INTEGER NOT NULL,faction INTEGER NOT NULL,who TEXT NOT NULL,what TEXT NOT NULL)",
@@ -396,15 +473,16 @@ bool:fc_read(Handle:conn)
 		SQL_FreeHandle(q)
 	}
 
-	// an older table gets the columns it does not have, with 0 in every row
-	if(!fc_column(conn,"arp_h9_faction_ranks","pay") || !fc_column(conn,"arp_h9_factions","hidden") || !fc_column(conn,"arp_h9_faction_members","hidden"))
+	// an older table gets the columns it does not have
+	if(!fc_column(conn,"arp_h9_faction_ranks","pay") || !fc_column(conn,"arp_h9_factions","hidden") || !fc_column(conn,"arp_h9_faction_members","hidden") ||
+		!fc_column(conn,"arp_h9_factions","model","TEXT NOT NULL DEFAULT ''"))
 		return false
 
 	g_Facs = ArrayCreate(FAC)
 	g_Mems = ArrayCreate(MEM)
 	g_Rels = ArrayCreate(REL)
 
-	q = st_now(conn,"SELECT id,name,bank,gone,hidden FROM arp_h9_factions ORDER BY id")
+	q = st_now(conn,"SELECT id,name,bank,gone,hidden,model FROM arp_h9_factions ORDER BY id")
 	if(q == Empty_Handle)
 		return false
 	while(SQL_MoreResults(q))
@@ -414,6 +492,9 @@ bool:fc_read(Handle:conn)
 		SQL_ReadResult(q,1,f[F_NAME],charsmax(f[F_NAME]))
 		f[F_BANK] = SQL_ReadResult(q,2)
 		f[F_HIDE] = SQL_ReadResult(q,4) ? 1 : 0
+		SQL_ReadResult(q,5,f[F_MODEL],charsmax(f[F_MODEL]))
+		if(!model_ok(f[F_MODEL]))
+			f[F_MODEL][0] = 0
 		g_Next = max(g_Next,f[F_NUM] + 1)
 		if(!SQL_ReadResult(q,3))
 			ArrayPushArray(g_Facs,f)
@@ -953,7 +1034,7 @@ st_fac(i)
 	ArrayGetArray(g_Facs,i,f)
 	st_quote(name,charsmax(name),f[F_NAME])
 	st_touch(f[F_NUM])
-	st_add("INSERT OR REPLACE INTO arp_h9_factions (id,name,bank,gone,hidden) VALUES (%d,'%s',%d,0,%d);DELETE FROM arp_h9_faction_ranks WHERE faction=%d;",f[F_NUM],name,f[F_BANK],f[F_HIDE],f[F_NUM])
+	st_add("INSERT OR REPLACE INTO arp_h9_factions (id,name,bank,gone,hidden,model) VALUES (%d,'%s',%d,0,%d,'%s');DELETE FROM arp_h9_faction_ranks WHERE faction=%d;",f[F_NUM],name,f[F_BANK],f[F_HIDE],f[F_MODEL],f[F_NUM])
 	for(new r;r < f[F_RANKS];r++)
 	{
 		st_quote(name,charsmax(name),f[F_RNAMES + r * FC_RNAME])
@@ -1119,6 +1200,7 @@ public MenuKey(id,key)
 		case A_RNEW: ask(id,A_RNEW,"arp_faction_rank","Type the new rank's name: 2 to 20 letters, digits, spaces and - ' . &")
 		case A_RDEL: do_rank_del(id)
 		case A_PLAQUE: do_plaque(id,arg)
+		case A_MODELS: list_open(id,L_MODELS)
 		case A_RELS: menu_rels(id,0)
 		case A_REL: do_relate(id,g_MSide[id],arg,g_MWas[id])
 		case A_RELWAR: menu_war(id)
@@ -1153,6 +1235,12 @@ menu_main(id)
 	menu_row(id,rights & FACTION_INVITE ? A_INVITE : A_NONE,0,"Invite somebody")
 	menu_row(id,A_RANKS,0,"Ranks")
 	menu_row(id,rank ? A_NONE : A_PLAQUE,!f[F_HIDE],"Shown on plaques: %s",f[F_HIDE] ? "no" : "yes")
+	if(models_on())
+	{
+		new model[32]
+		model_name(f,model)
+		menu_row(id,rank ? A_NONE : A_MODELS,0,"Faction model: %s%s",model,f[F_MODEL][0] && model_at(f[F_MODEL]) < 0 ? " (not on this server)" : "")
+	}
 	if(rel_on())
 		menu_row(id,A_RELS,0,"Relations")
 	if(rank == 0)
@@ -1384,7 +1472,7 @@ menu_confirm(id,const head[],act,const yes[],const fmt[],any:...)
 	menu_show(id)
 }
 
-// ---- lists: members, who can be invited, ranks
+// ---- lists: members, who can be invited, ranks, models
 
 list_open(id,what)
 {
@@ -1420,6 +1508,17 @@ list_page(id)
 			for(new r;r < f[F_RANKS];r++)
 				entry[num++] = r
 		}
+		case L_MODELS:
+		{
+			if(rank || !models_on())
+			{
+				menu_main(id)
+				return
+			}
+			// 0 is none
+			for(new k;k <= g_ModelNum;k++)
+				entry[num++] = k
+		}
 		default: return
 	}
 
@@ -1432,6 +1531,11 @@ list_page(id)
 		case L_MEMBERS: menu_line("Members: %d",num)
 		case L_INVITE: menu_line("%s",num ? "Who is invited?" : "Nobody here is without a faction.")
 		case L_RANKS: menu_line("Ranks, the highest first")
+		case L_MODELS:
+		{
+			model_name(f,name)
+			menu_line("The model of your people: %s",name)
+		}
 	}
 	menu_gap()
 	for(new e = from;e < num && e < from + FC_PAGE;e++)
@@ -1456,6 +1560,7 @@ list_page(id)
 				else
 					menu_row(id,rank == 0 && entry[e] ? A_PICK : A_NONE,entry[e],"%s",f[F_RNAMES + entry[e] * FC_RNAME])
 			}
+			case L_MODELS: menu_row(id,A_PICK,entry[e],"%s",entry[e] ? g_Model[entry[e] - 1] : "None")
 		}
 
 	if(g_List[id] == L_RANKS && rank == 0 && f[F_RANKS] < FC_RANKS)
@@ -1483,6 +1588,7 @@ list_pick(id,arg)
 			menu_member(id)
 		}
 		case L_INVITE: do_invite(id,arg)
+		case L_MODELS: do_model(id,arg)
 		case L_RANKS:
 		{
 			g_MRank[id] = arg
@@ -2097,6 +2203,90 @@ do_plaque(id,hide)
 plaque_said(const f[FAC])
 	say_fac(f[F_NUM],f[F_HIDE] ? "%s is hidden on your plaques now: only its members see it there." : "%s is shown on your plaques now, unless you hide it on yours (/menu).",f[F_NAME])
 
+// The leader: the model of the faction's people. k: its place in the list and 1, 0 for none
+do_model(id,k)
+{
+	new f[FAC],rank,rights,i = mine(id,f,rank,rights),model[32]
+	if(i < 0)
+		return
+	if(rank)
+	{
+		say(id,"Only the leader can do that.")
+		return
+	}
+	if(!models_on() || k < 0 || k > g_ModelNum)
+	{
+		say(id,"That model is not on this server.")
+		return
+	}
+	if(k)
+		copy(model,charsmax(model),g_Model[k - 1])
+	if(equal(model,f[F_MODEL]))
+	{
+		menu_main(id)
+		return
+	}
+	if(g_StCentral)
+	{
+		op(id,A_MODEL,0,0,0,"",0,"^"do^":^"model^",^"model^":^"%s^"",model)
+		return
+	}
+
+	copy(f[F_MODEL],charsmax(f[F_MODEL]),model)
+	ArraySetArray(g_Facs,i,f)
+	st_begin()
+	st_fac(i)
+	st_line(f[F_NUM],g_StKey[id],"model: %s",k ? model : "none")
+	st_commit()
+	model_said(f)
+	menu_main(id)
+}
+
+// as the menu names it
+model_name(const f[FAC],name[32])
+{
+	copy(name,charsmax(name),f[F_MODEL])
+	if(!name[0])
+		copy(name,charsmax(name),"none")
+}
+
+model_said(const f[FAC])
+	say_fac(f[F_NUM],f[F_MODEL][0] ? "The model of %s is %s now." : "%s has no model of its own any more.",f[F_NAME],f[F_MODEL])
+
+// The model the leader of this faction chose, for a plugin that dresses its people (callfunc; out with callfunc_push_array): 1, and its name in out, whose last cell is len.
+// 0: none is chosen, or the chosen one is not loaded on this map. It reads memory alone; a central faction that is not known here is asked for with the next renew.
+public H9Factions_Model(num,out[],len)
+{
+	out[0] = 0
+	if(!g_Up || num < 1 || !get_pcvar_num(p_On) || !models_here())
+		return 0
+
+	new f[FAC],i = fac_find(num)
+	if(i >= 0)
+		ArrayGetArray(g_Facs,i,f)
+	else if(num > FC_CENTRAL)
+	{
+		new title[28]
+		title_other(num,title,sizeof(title))
+		return 0
+	}
+	else
+	{
+		// one of this server's own on a central map
+		for(i = g_StCentral ? ArraySize(g_FacsOwn) - 1 : -1;i >= 0 && ArrayGetCell(g_FacsOwn,i,F_NUM) != num;i--) {}
+		if(i < 0)
+			return 0
+		ArrayGetArray(g_FacsOwn,i,f)
+	}
+
+	i = model_at(f[F_MODEL])
+	if(i < 0)
+		return 0
+	copy(out,len,g_Model[i])
+
+	return 1
+}
+
 // ---- the entries of /menu: the faction window, for everybody, and a member's own plaque
 
 public EventMenu(Name[],Data[],Len)
@@ -2369,9 +2559,10 @@ typed(id,const cmd[],text[])
 //              byte here (255: not known), string title, string the leader's title }: the sides that are always there
 //  11 RELATIONS byte 1 when the list begins, byte 1 when it ends, byte n, n times { long side (ARP_H9_SideOf), byte H9_RELASK_* (+4 they ask, +8 the player's faction has asked),
 //              string title }: the sides his faction is not plain neutral to
+//  12 MODELS   byte 1 when the list begins, byte 1 when it ends, byte n, string the faction's model (empty: none), n times { string model }: those its leader can choose; none: no such setting
 //
 // h9fac open | close | people | up|down|dismiss|leader <who> | invite <user id> | right <mark> <rank> <right> <0|1> | rname <mark> <rank> <name> | radd <name> |
-//   rdel <mark> <rank> | rpay <mark> <rank> <pay> | plaque <0 hidden|1 shown> | leave | end <name> | found <name> | join <faction> |
+//   rdel <mark> <rank> | rpay <mark> <rank> <pay> | plaque <0 hidden|1 shown> | model <0 none|1> <model> | leave | end <name> | found <name> | join <faction> |
 //   rel <side> <war|friends|peace|end|accept|refuse> <the relation the window showed>
 // who: a number that stands for a member's key on this map (win_who). mark: of the rank names the window showed; a rank is changed only while they are still the same.
 
@@ -2577,6 +2768,9 @@ win_open(id)
 	g_WRowsAt[id] = -9.0
 	g_WRel[id] = -1
 	g_WRels[id] = 1
+	// a game that has models from before gets them again, or none
+	if(g_WModels[id] != 1)
+		g_WModels[id] = 0
 	remove_task(FW_TASK + id)
 	remove_task(FW_TASK + 2 * (MAX_PLAYERS + 1) + id)
 	remove_task(FW_TASK + 3 * (MAX_PLAYERS + 1) + id)
@@ -2610,6 +2804,7 @@ win_look(id)
 	}
 	win_all(id)
 	win_rels(id)
+	win_models(id)
 	// a list of members is on its way: this is done again behind it
 	if(g_WFrom[id] >= 0)
 		return
@@ -2634,6 +2829,40 @@ win_look(id)
 	}
 	else if(g_WParts[id])
 		win_done(id)
+}
+
+// The models to choose from and the faction's own, when they are not as the window has them
+win_models(id)
+{
+	new f[FAC],rank,most = win_fac(id,f,rank) >= 0 && models_on() ? g_ModelNum : 0,sum = 1
+	if(most)
+	{
+		for(new i;i < sizeof(f[F_MODEL]) && f[F_MODEL + i];i++)
+			sum = (sum ^ f[F_MODEL + i]) * 16777619
+		sum *= 2   // never 1
+	}
+	if(sum == g_WModels[id])
+		return
+	g_WModels[id] = sum
+
+	new k,n
+	do
+	{
+		w_byte(12)
+		w_byte(k == 0)
+		w_byte(0)
+		w_byte(0)
+		if(most)
+			w_text(f[F_MODEL])
+		else
+			w_byte(0)
+		for(n = 0;k < most && g_WLen + strlen(g_Model[k]) < FW_MSG;k++,n++)
+			w_text(g_Model[k])
+		g_WB[2] = k >= most
+		g_WB[3] = n
+		w_end(id,true)
+	}
+	while(k < most)
 }
 
 win_done(id)
@@ -2975,6 +3204,12 @@ public CmdWin(id)
 		new f[FAC],rank
 		if(a[0] && win_fac(id,f,rank) >= 0 && f[F_HIDE] != (num ? 0 : 1))
 			do_plaque(id,num ? 0 : 1)
+	}
+	else if(equal(what,"model"))
+	{
+		new k = num ? model_at(b) + 1 : 0
+		if(a[0])
+			do_model(id,num && !k ? -1 : k)
 	}
 	else if(equal(what,"leave"))
 		do_leave(id)
@@ -4107,6 +4342,11 @@ public H9Factions_Answer(id,ok,num,delta,const message[])
 			plaque_said(f)
 			menu_main(id)
 		}
+		case A_MODEL:
+		{
+			model_said(f)
+			menu_main(id)
+		}
 		case A_REL: menu_rel(id)
 		case A_SELF: if(m >= 0) self_said(id,f,clamp(ArrayGetCell(g_Mems,m,M_RANK),0,FC_RANKS - 1))
 		case A_RIGHT,A_RNAME,A_RPAY: menu_rank(id)
@@ -4163,8 +4403,8 @@ public H9Factions_Gone(id)
 
 // ---- the factions as the database has them
 
-// One begins. 0: what is here is newer. hidden: 0 from a caller that does not name it
-public H9Factions_In(num,rev,bank,const name[],hidden)
+// One begins. 0: what is here is newer. hidden: 0 from a caller that does not name it. model: named only when the database knows models
+public H9Factions_In(num,rev,bank,const name[],hidden,const model[])
 {
 	if(!g_Up || num <= FC_CENTRAL)
 		return 0
@@ -4180,6 +4420,12 @@ public H9Factions_In(num,rev,bank,const name[],hidden)
 	g_InFac[F_REV] = rev
 	g_InFac[F_BANK] = bank
 	g_InFac[F_HIDE] = numargs() > 4 && hidden ? 1 : 0
+	if(numargs() > 5)
+	{
+		g_ModelGiven = true
+		if(model_ok(model))
+			copy(g_InFac[F_MODEL],charsmax(g_InFac[F_MODEL]),model)
+	}
 	copy(g_InFac[F_NAME],charsmax(g_InFac[F_NAME]),name)
 	clean_text(g_InFac[F_NAME])
 	for(new k = ArraySize(g_Mems) - 1;k >= 0;k--)

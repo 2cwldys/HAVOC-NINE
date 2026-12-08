@@ -1,12 +1,12 @@
 /*
- * ApolloRP_H9Cfg.inc -- H9: a number that configs\arp\arp.cfg gives a cvar, read from the file.
+ * ApolloRP_H9Cfg.inc -- H9: a number or a text that configs\arp\arp.cfg gives a cvar, read from the file.
  *
  * Apollo RP registers its items in the core's precache (the forward ARP_RegisterItems), and the server executes arp.cfg only after the plugins'
  * precache, so on a server's first map a cvar that arp.cfg sets is still its default when an item is registered. A plugin that registers an item
  * only when a switch is on reads the switch here. When arp.cfg does not name the cvar, `def` is the answer.
  *
  * g_H9Off is every cvar of H9's additions: its name and the value that is stock Apollo RP, or H9OFF_DETAIL for one that only shapes an addition
- * another switch turns off. arp_h9 0 (ARP_H9Switch) holds them there, and h9_cfg_num answers the stock value then.
+ * another switch turns off. arp_h9 0 (ARP_H9Switch) holds them there, and h9_cfg_num and h9_cfg_text answer the stock value then.
  */
 
 #if defined _ApolloRP_H9Cfg_included
@@ -49,6 +49,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_factions","0"},
 	{"arp_h9_factions_relations","0"},
 	{"arp_h9_faction_window","0"},
+	{"arp_h9_faction_models",""},
 	{"arp_h9_bank_window","0"},
 	{"arp_h9_ships_room_wait","0"},
 	{"arp_h9_ships_smuggle","0"},
@@ -245,6 +246,53 @@ stock h9_cfg_num(const name[], def)
 		}
 	}
 	return h9_cfg_line(name, def);
+}
+
+// The text arp.cfg's last line for a cvar gives it, of up to 1023 characters; what is in out stays without one
+stock h9_cfg_text(const name[], out[], len)
+{
+	if (h9_all_off())
+	{
+		for (new i = 0; i < sizeof(g_H9Off); i++)
+		{
+			if (equali(g_H9Off[i][H9OFF_NAME], name) && !equal(g_H9Off[i][H9OFF_STOCK], H9OFF_DETAIL))
+			{
+				copy(out, len, g_H9Off[i][H9OFF_STOCK]);
+				return;
+			}
+		}
+	}
+
+	new path[128];
+	get_configsdir(path, charsmax(path));
+	add(path, charsmax(path), "/arp/arp.cfg");
+
+	new fp = fopen(path, "r");
+	if (!fp)
+	{
+		return;
+	}
+
+	static line[1152], right[1024];
+	new left[48];
+	while (!feof(fp))
+	{
+		line[0] = 0;
+		fgets(fp, line, charsmax(line));
+		trim(line);
+		if (!line[0] || line[0] == '/' || line[0] == ';')
+		{
+			continue;
+		}
+		left[0] = 0;
+		right[0] = 0;
+		parse(line, left, charsmax(left), right, charsmax(right));
+		if (equali(left, name))
+		{
+			copy(out, len, right);
+		}
+	}
+	fclose(fp);
 }
 
 // The number arp.cfg's last line for a cvar gives it, def without one
