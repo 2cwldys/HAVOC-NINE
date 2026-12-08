@@ -48,7 +48,9 @@ bool CHudMenu::Init()
 
 void CHudMenu::InitHUDData()
 {
+	// a new map or another server: a menu that was open is not drawn there either
 	m_fMenuDisplayed = false;
+	m_iFlags &= ~HUD_ACTIVE;
 	m_bitsValidSlots = 0;
 	Reset();
 }
