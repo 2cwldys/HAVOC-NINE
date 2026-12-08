@@ -10,6 +10,7 @@
 #include "vgui_TeamFortressViewport.h"
 #include "h9_vgui.h"
 #include "h9_arpinv.h" // H9ArpInv_Wanted: the protocol a game says
+#include "h9_faction.h"
 #include "h9_arpctx.h" // H9ArpCtx_Wanted: and whether it has the context menu
 #include "vgui_H9Panel.h"
 #include "h9_theme.h" // the colour the player gives the panels: h9theme::Init makes the cvars
@@ -978,9 +979,9 @@ void SyncUserinfo()
 		return;
 	char want[8];
 	// the inventory window is Apollo RP's menu as a panel: a game that keeps those as text menus, or the inventory as text, says 5; the context menu comes with the
-	// inventory window (its Trade and Search are the window's), and a game that does not want it says 9
+	// inventory window (its Trade and Search are the window's), and a game that does not want it says 9; the faction window comes with both, and a game that does not want it says 10
 	const bool inventory = H9ArpInv_Wanted() && (!s_cvArp || s_cvArp->value != 0.0f);
-	snprintf(want, sizeof(want), "%d", Enabled() ? (inventory ? (H9ArpCtx_Wanted() ? H9V_PROTOCOL : H9V_PROTOCOL_NO_CTXMENU) : H9V_PROTOCOL_NO_INVENTORY) : 0);
+	snprintf(want, sizeof(want), "%d", Enabled() ? (inventory ? (H9ArpCtx_Wanted() ? (H9Faction_Wanted() ? H9V_PROTOCOL : H9V_PROTOCOL_NO_FACTION) : H9V_PROTOCOL_NO_CTXMENU) : H9V_PROTOCOL_NO_INVENTORY) : 0);
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set("_h9vgui", want);
 	if (s_cvArp && s_cvArpInfo)
@@ -1385,6 +1386,15 @@ void H9Vgui_MenuGone()
 bool H9Vgui_MenuSkinned()
 {
 	return s_bSkinned && Enabled();
+}
+
+bool H9Vgui_MenuWindow(int& x, int& y, int& w, int& h)
+{
+	if (!H9Vgui_MenuSkinned() || s_pMenuPanel == nullptr || !s_pMenuPanel->isVisible())
+		return false;
+	s_pMenuPanel->getPos(x, y);
+	s_pMenuPanel->getSize(w, h);
+	return true;
 }
 
 bool H9Vgui_KeyInput(bool down, int keynum)

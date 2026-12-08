@@ -414,8 +414,10 @@
    ARP Gunshop (goods) PAGED  the category's goods, "<item> - $<price>"
                               arpnpc.gunbuy    GunshopUseMenuHandle
    ARP Bank            RAW    a banker NPC                                   arpnpc.bank    BankMenuHandle
-   ARP ATM             RAW    an ATM: withdraw or deposit                    arpnpc.atm     AtmMenuHandle
-   ARP ATM Withdraw / Deposit RAW  the amounts, $10 to $1000                 arpnpc.atmuse  AtmUseMenuHandle
+   ARP ATM             RAW    an ATM, and a bank's Withdraw/Deposit: wallet, bank account, withdraw, deposit, the
+                              faction's bank                                 arpnpc.atm     AtmMenuHandle
+   ARP ATM Withdraw / Deposit RAW  the amounts, $10 to $1000, all of it, or one that is typed
+                                                                             arpnpc.atmuse  AtmUseMenuHandle
  ARP_TalkArea (ns arptalk)
    ARP Phonebook       PAGED  the phone item's call entry: the players with a phone
                               arptalk.book     CallHandle
@@ -449,7 +451,9 @@
 player): the client draws it, with cl_h9_arphud_plaque 1, as one plate on the "#panel" art at 0.45, in the notice's place and held 2.5 seconds (the notice 3), of one width
 for the screen (26 percent of it, 200 px to 45 percent), its heading and labels and values in upper case, the heading in 182 145 234 with the rail under it, a label in 166 154 192, the
 affiliation and the status as a framed wash (the rail's purple, or the dim purple for CIVILIAN and PROLETARIAN; green 96 200 120 for OPEN, yellow 236 204 84 for SEALED), a restriction in red 236 96 96,
-a hint dim; a game without it draws the lines as the plain notice they read as (docs\APOLLO_RP.txt, 2). A need (the kind HUDK_NEED, 8; the text "<label>: <0 to 100>%"; ARP_AddNeedItem
+a hint dim; a game without it draws the lines as the plain notice they read as (docs\APOLLO_RP.txt, 2). WANTED lines (the kinds 17 to 19, HUDK_WANTED_MSR, _INS and _FAC; the text
+"Wanted, <faction>: <1 to 5> of 5, $<bounty>", with ", on sight" at its end when that faction's bots attack) come with the second HUD and are a panel of their own under it, "WANTED"
+(cl_h9_arphud_wanted; docs\ARP_WANTED.txt, 2). A need (the kind HUDK_NEED, 8; the text "<label>: <0 to 100>%"; ARP_AddNeedItem
  adds one) is a row of its own in any HUD but the notice: the label (the widest label sets the column, at most two fifths of the
  room), a bar on a dark track (alpha 160) with the rail's frame, filled to the value in a colour that is green 96 200 120 at 0,
  yellow 236 204 84 half way to 75 and red 236 96 96 from 75, a light mark across it at 75 and at 90, and the number at the right

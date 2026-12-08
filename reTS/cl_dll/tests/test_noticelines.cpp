@@ -357,8 +357,8 @@ int main(int argc, char** argv)
 		const char* status = "\tn.clock = Max(-1, READ_SHORT());\n\tReadText(n.text, sizeof(n.text), true);\n\tif (!READ_OK())\n\t\treturn;\n"
 							 "\th9noticelines::Read(n.lines, READ_BYTE, READ_OK);\n\tn.status = true;\n";
 		Check(vg.find(status) != std::string::npos, "OpStatus reads the colours after its text");
-		Check(vh.find("H9LineColours lines;") != std::string::npos && vh.find("#define H9V_PROTOCOL 10 ") != std::string::npos,
-			"H9NoticeDef keeps them, and the protocol stays 10");
+		Check(vh.find("H9LineColours lines;") != std::string::npos && vh.find("#define H9V_PROTOCOL 11 ") != std::string::npos,
+			"H9NoticeDef keeps them, and the protocol is 11");
 		Check(vp.find("if (h9noticelines::Colour(m_Def.lines, i, lr, lg, lb) && lr == 0 && lg == 0 && lb == 0)\n\t\t\tH9TextColour(lr, lg, lb);\n"
 					  "\t\tText(m_pFont, x, ty, m_szLines[i], lr, lg, lb);") != std::string::npos,
 			"the notice's paint draws each line in its own colour");

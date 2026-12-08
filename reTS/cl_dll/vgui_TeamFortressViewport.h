@@ -502,6 +502,7 @@ private:
 	int			 m_iUser1;
 	int			 m_iUser2;
 	int			 m_iUser3;
+	bool		 m_bCharSelUp = false; // the character screen, when the spectator bar was last updated
 
 	// VGUI Menus
 	void		 CreateTeamMenu( void );
@@ -578,6 +579,7 @@ public:
 	void ShowVGUIMenu( int iMenu );
 	void HideVGUIMenu( void );
 	void HideTopMenu( void );
+	void HideWelcome(); // H9
 
 	CMenuPanel* CreateTextWindow( int iTextToShow );
 

@@ -6,6 +6,7 @@
 #include "cl_util.h"
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_H9Panel.h"
+#include "h9_arpinv_icons.h" // IconList::PlainName: an item's name without its grade
 #include "h9_theme.h" // the colour the player gives the panels in place of the purple
 
 #include <string.h>
@@ -648,9 +649,11 @@ int H9ItemPicture(const char* itemName)
 	LoadPictures();
 	if (!itemName || !itemName[0])
 		return -1;
+	char plain[64];
+	const bool graded = arpinv::IconList::PlainName(itemName, plain, sizeof(plain));
 	for (int i = 0; i < s_numPictureNames; i++)
 	{
-		if (0 == strcmp(s_pictureNames[i].name, itemName))
+		if (0 == strcmp(s_pictureNames[i].name, itemName) || (graded && 0 == strcmp(s_pictureNames[i].name, plain)))
 			return s_pictureNames[i].frame;
 	}
 	return -1;

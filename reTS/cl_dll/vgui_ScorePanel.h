@@ -20,7 +20,7 @@
 #include <ctype.h>
 
 #define MAX_SCORES 10
-#define MAX_SCOREBOARD_TEAMS 5
+#define MAX_SCOREBOARD_TEAMS 64 // global_consts.h
 
 // The cells of every scoreboard row, left to right.
 #define SB_CELL_AVATAR 0  // the player's picture, or the default silhouette

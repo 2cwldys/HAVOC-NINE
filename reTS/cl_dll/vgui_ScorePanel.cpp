@@ -72,6 +72,59 @@ int __MsgFunc_H9Board(const char* pszName, int iSize, void* pbuf)
 	return 1;
 }
 
+// ---- H9 FACTIONS: the factions that players make share the fourth team of Apollo RP. The game library sends each member's
+// faction title in H9Fac (byte slot, string title). While a member is on that team, the title is his team's name on the board,
+// so each faction is a block of its own, and only members of one faction count as teammates.
+bool H9Factions_Name(int slot)
+{
+	if (slot < 1 || slot >= MAX_PLAYERS_HUD)
+		return false;
+	extra_player_info_t& p = g_PlayerExtraInfo[slot];
+	const char* name = p.teamnumber == H9_FACTION_TEAM_NUMBER && p.team_sent[0] && p.faction[0] ? p.faction : p.team_sent;
+	if (!strcmp(name, p.teamname))
+		return false;
+	strncpy(p.teamname, name, MAX_TEAM_NAME - 1);
+	p.teamname[MAX_TEAM_NAME - 1] = '\0';
+	return true;
+}
+
+bool H9Factions_SameTeam(int a, int b)
+{
+	if (a < 0 || b < 0 || a > MAX_PLAYERS_HUD || b > MAX_PLAYERS_HUD)
+		return false;
+	const extra_player_info_t& p = g_PlayerExtraInfo[a];
+	const extra_player_info_t& q = g_PlayerExtraInfo[b];
+	return p.teamnumber == q.teamnumber && (p.teamnumber != H9_FACTION_TEAM_NUMBER || !stricmp(p.faction, q.faction));
+}
+
+int __MsgFunc_H9Fac(const char* pszName, int iSize, void* pbuf)
+{
+	BEGIN_READ(pbuf, iSize);
+	const int cl = READ_BYTE();
+	const char* title = READ_STRING();
+	if (cl < 1 || cl >= MAX_PLAYERS_HUD)
+		return 1;
+	strncpy(g_PlayerExtraInfo[cl].faction, title, MAX_TEAM_NAME - 1);
+	g_PlayerExtraInfo[cl].faction[MAX_TEAM_NAME - 1] = '\0';
+	if (H9Factions_Name(cl) && gViewPort && gViewPort->m_pScoreBoard)
+		gViewPort->m_pScoreBoard->RebuildTeams();
+	return 1;
+}
+
+// The title of a block that is a player-made faction, or NULL
+static const char* FactionBlock(const team_info_t* team)
+{
+	if (!team || team->teamnumber != H9_FACTION_TEAM_NUMBER)
+		return NULL;
+	for (int i = 1; i < MAX_PLAYERS_HUD; i++)
+	{
+		if (g_PlayerExtraInfo[i].faction[0] && !stricmp(g_PlayerExtraInfo[i].faction, team->name))
+			return team->name;
+	}
+	return NULL;
+}
+// ---- end H9 FACTIONS
+
 static const char* FreeForAllLabel()
 {
 	if (s_szBoardLabel[0])
@@ -146,6 +199,38 @@ int __MsgFunc_H9Level(const char* pszName, int iSize, void* pbuf)
 	if (slot > 0 && slot <= MAX_PLAYERS_HUD)
 		s_PlayerLevel[slot] = level <= 99 ? (unsigned char)(level + 1) : 0;
 	return 1;
+}
+
+// ---- CHARACTERS' NAMES --------------------------------------------------------------------------
+// msscript's MSName message (byte slot, string name, "" for none): the character a player plays on
+// an adventure or a roleplay map. A row shows it in place of the player's name, beside the level
+// badge of the account. cl_h9_charnames 2 adds the player's name behind it, 0 shows only that.
+static char s_CharName[MAX_PLAYERS_HUD + 1][32];
+
+int __MsgFunc_MSName(const char* pszName, int iSize, void* pbuf)
+{
+	BEGIN_READ(pbuf, iSize);
+	const int slot = READ_BYTE();
+	const char* name = READ_STRING();
+	if (slot > 0 && slot <= MAX_PLAYERS_HUD)
+		snprintf(s_CharName[slot], sizeof(s_CharName[slot]), "%s", name);
+	return 1;
+}
+
+static void RowName(int slot, const char* player, char* out, int size)
+{
+	static cvar_t* show = NULL;
+	if (!show)
+		show = gEngfuncs.pfnGetCvarPointer("cl_h9_charnames");
+	const char* character = slot > 0 && slot <= MAX_PLAYERS_HUD && (!show || show->value != 0) ? s_CharName[slot] : "";
+	if (!player)
+		player = "";
+	if (!character[0])
+		snprintf(out, size, "%s", player);
+	else if (show && show->value >= 2 && strcmp(character, player))
+		snprintf(out, size, "%s (%s)", character, player);
+	else
+		snprintf(out, size, "%s", character);
 }
 
 static struct
@@ -1016,6 +1101,7 @@ void ScorePanel::Initialize()
 	s_iRetiredAvatars = 0;
 	memset(s_PlayerLinked, 0, sizeof(s_PlayerLinked)); // H9 LINK ICONS: until h9_presence says
 	memset(s_PlayerLevel, 0, sizeof(s_PlayerLevel));   // H9 LEVELS: the same
+	memset(s_CharName, 0, sizeof(s_CharName));		   // CHARACTERS' NAMES: until msscript says
 }
 
 bool HACK_GetPlayerUniqueID(int iPlayer, char playerID[16])
@@ -1642,6 +1728,8 @@ void ScorePanel::FillRow(int r)
 		const char* name = team ? gViewPort->GetTeamName(team->teamnumber) : FreeForAllLabel(); // H9 BOARD
 		if (!name || !name[0])
 			name = team ? team->name : "";
+		if (FactionBlock(team)) // H9 FACTIONS
+			name = team->name;
 		if (row.kind == ROW_CONT)
 			snprintf(sz, sizeof(sz), "%s (cont.)", name);
 		else
@@ -1821,11 +1909,12 @@ void ScorePanel::FillRow(int r)
 	pStatus->setText(szFit);
 	pStatus->setTailImage(levelBadge, XRES(SB_CELL_GAP));
 
-	char szNamed[160];
+	char szNamed[160], szWho[120];
+	RowName(slot, pl_info->name, szWho, sizeof(szWho));
 	if (level >= 0 && !levelBadge)
-		snprintf(szNamed, sizeof(szNamed), "Lv %d  %s", level, pl_info->name ? pl_info->name : "");
+		snprintf(szNamed, sizeof(szNamed), "Lv %d  %s", level, szWho);
 	else
-		snprintf(szNamed, sizeof(szNamed), "%s", pl_info->name ? pl_info->name : "");
+		snprintf(szNamed, sizeof(szNamed), "%s", szWho);
 	FitText(m_pRowFont, szNamed, m_iCellWide[SB_CELL_NAME] - XRES(2), szFit, sizeof(szFit));
 	pName->setText(szFit);
 
@@ -1973,6 +2062,7 @@ void ScorePanel::RebuildTeams()
 			m_iNumTeams = V_max(j, m_iNumTeams);
 
 			strncpy(g_TeamInfo[j].name, g_PlayerExtraInfo[i].teamname, MAX_TEAM_NAME);
+			g_TeamInfo[j].teamnumber = g_PlayerExtraInfo[i].teamnumber;
 			g_TeamInfo[j].players = 0;
 		}
 

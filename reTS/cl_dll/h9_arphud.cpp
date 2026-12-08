@@ -25,6 +25,10 @@
 // ("<Label>: <value>"), 12 the affiliation, 13 and 14 the status (open, sealed), 15 a restriction, 16 a hint. It is drawn as a plate of one width on the panel art (cl_h9_arphud_plaque
 // switches it; with 0 its lines are the plain notice they read as). docs\APOLLO_RP.txt, section 2, is what the server sends and why.
 //
+// WANTED lines (kinds 17 to 19, one for each faction that has a bounty on the player: the Republic, the Insurrection, a player-made one) come with the second HUD and
+// are drawn as a panel of their own under it, "WANTED": the faction's name, five stars and the bounty. Their text is "Wanted, <faction>: <1 to 5> of 5, <bounty>", with
+// ", on sight" at its end when that faction's patrols attack him on sight: the row is red then, else purple. cl_h9_arphud_wanted switches it.
+//
 // A HUD too long for one message comes in parts of one content. What the client holds of a HUD changes when the last part has
 // come, and only then, so a part that was lost leaves the HUD as it was. A server is untrusted here: the size of a message, the
 // number of lines and rows, how long a notice stays and how long a HUD is kept when nothing refreshes it are this client's own
@@ -47,6 +51,8 @@ namespace
 {
 #define H9ARP_HUDS 4          // ARP's HUD_PRIM, HUD_SEC, HUD_TER and HUD_QUAT
 #define H9ARP_NOTICE 3        // the one that is a short notice
+#define H9ARP_WANTED 4        // the panel of the second HUD's wanted lines
+#define H9ARP_PANELS 5        // the HUDs' panels and that one
 #define H9ARP_MAX_MSG 192     // bytes an H9ArpHud message may have
 #define H9ARP_MAX_RATE 48     // messages read a second
 #define H9ARP_MAX_LINES 24    // lines of one HUD that are kept
@@ -79,21 +85,25 @@ enum
 	KIND_PLQ_OPEN,
 	KIND_PLQ_SEALED,
 	KIND_PLQ_WARN,
-	KIND_PLQ_HINT
+	KIND_PLQ_HINT,
+	KIND_WANTED_MSR,        // the bounty of a faction: the Republic, the Insurrection, a player-made one
+	KIND_WANTED_INS,
+	KIND_WANTED_FAC
 };
 // the numbers of the server's include\ApolloRP_HUD.inc (HUDK_*)
-static_assert(KIND_NEED == 8 && KIND_ICON == 9 && KIND_PLQ_HEAD == 10 && KIND_PLQ_HINT == 16, "the line kinds are the server's numbers");
+static_assert(KIND_NEED == 8 && KIND_ICON == 9 && KIND_PLQ_HEAD == 10 && KIND_PLQ_HINT == 16 && KIND_WANTED_MSR == 17 && KIND_WANTED_FAC == 19, "the line kinds are the server's numbers");
 
 const char* const kKindCvars[KIND_COUNT] = {"cl_h9_arphud_extra", "cl_h9_arphud_title", "cl_h9_arphud_wallet", "cl_h9_arphud_bank",
 	"cl_h9_arphud_payday", "cl_h9_arphud_salary", "cl_h9_arphud_job", "cl_h9_arphud_status"};
 const char* const kKindWhat[KIND_COUNT] = {"the lines other plugins add: jail status, the zone, others", "the title and the city",
 	"the wallet", "the bank", "the payday countdown", "the salary", "the job", "the dead, account loading and server malfunction lines"};
 
-const char* const kPanelCvars[H9ARP_HUDS] = {"cl_h9_arphud_left", "cl_h9_arphud_top", "cl_h9_arphud_side", "cl_h9_arphud_notice"};
-const char* const kPanelWhat[H9ARP_HUDS] = {"HUD 1: the title, wallet, bank, payday, salary, job and the lines other plugins add",
+const char* const kPanelCvars[H9ARP_PANELS] = {"cl_h9_arphud_left", "cl_h9_arphud_top", "cl_h9_arphud_side", "cl_h9_arphud_notice", "cl_h9_arphud_wanted"};
+const char* const kPanelWhat[H9ARP_PANELS] = {"HUD 1: the title, wallet, bank, payday, salary, job and the lines other plugins add",
 	"HUD 2: ARP's second HUD (stock arp.cfg: top right): the needs, hunger and thirst, as bars",
 	"HUD 3: ARP's third HUD (stock arp.cfg: right; the out-of-character chat)",
-	"HUD 4: the short notices (what you look at, ammo loaded up, and so on)"};
+	"HUD 4: the short notices (what you look at, ammo loaded up, and so on)",
+	"the factions that have a bounty on you, under the second HUD's panel"};
 
 // ---- the look: the colours and sizes the panels are drawn with, all in this block ----------------------------------
 // H9's purples, the values of vgui_H9Panel.cpp. The text itself is the textscheme's Primary Button Text colour (TextColour).
@@ -116,6 +126,12 @@ const int NEED_BAR_MIN_ROWS = 2, NEED_BAR_MIN_PX = 24;
 const int NEED_BAR_MAX_ROWS = 6, NEED_BAR_MAX_PX = 48;
 const int NEED_BAR_TALL_PERCENT = 60, NEED_BAR_TALL_MIN = 6;
 const int NEED_LABEL_PERCENT = 40;
+
+// A wanted row: the faction's colour at the left, its name, and under that five stars and the bounty. The colours are the scoreboard's: the Republic blue, the
+// Insurrection red, a player-made faction green.
+const int WANTED_STARS = 5;
+const int WANTED_COLOURS[3][3] = {{90, 150, 235}, {226, 92, 72}, {96, 200, 120}};
+const int STAR_OFF_R = 70, STAR_OFF_G = 58, STAR_OFF_B = 92; // the rim of a star that is not reached
 
 // The art scales at cl_h9_vgui_scale 1, of the screen height / 480: the panels' on the tsm_panel art, a little under the menus'
 // 0.51 so a HUD that stays on the screen takes less of it, and the notice's on the tsm_banner art, as every notice is.
@@ -184,7 +200,7 @@ struct HudSlot
 };
 
 cvar_t* s_cvMaster;                   // cl_h9_arphud: 0 gets the text HUD
-cvar_t* s_cvPanel[H9ARP_HUDS];        // cl_h9_arphud_left, _top, _side, _notice
+cvar_t* s_cvPanel[H9ARP_PANELS];      // cl_h9_arphud_left, _top, _side, _notice, _wanted
 cvar_t* s_cvKind[KIND_COUNT];         // cl_h9_arphud_extra, _title, _wallet, _bank, _payday, _salary, _job, _status
 cvar_t* s_cvNeeds;                    // cl_h9_arphud_needs: the needs, as bars
 cvar_t* s_cvIcon;                     // cl_h9_arphud_icon: the picture of a dropped item above its notice
@@ -194,7 +210,7 @@ cvar_t* s_cvInfo;                     // _h9arphud: the userinfo key the server 
 cvar_t* s_cvVgui;                     // cl_h9_vgui
 
 bool s_bInited = false;
-HudSlot s_Huds[H9ARP_HUDS];
+HudSlot s_Huds[H9ARP_PANELS];
 float s_flLastDraw = -100.0f;
 float s_flLastThink = 0.0f;
 float s_flRateStart = 0.0f;
@@ -228,7 +244,7 @@ bool Enabled()
 unsigned int Switches()
 {
 	unsigned int bits = 0;
-	for (int i = 0; i < H9ARP_HUDS; i++)
+	for (int i = 0; i < H9ARP_PANELS; i++)
 	{
 		if (On(s_cvPanel[i]))
 			bits |= 1u << i;
@@ -236,12 +252,12 @@ unsigned int Switches()
 	for (int i = 0; i < KIND_COUNT; i++)
 	{
 		if (On(s_cvKind[i]))
-			bits |= 1u << (H9ARP_HUDS + i);
+			bits |= 1u << (H9ARP_PANELS + i);
 	}
 	if (On(s_cvNeeds))
-		bits |= 1u << (H9ARP_HUDS + KIND_COUNT);
+		bits |= 1u << (H9ARP_PANELS + KIND_COUNT);
 	if (On(s_cvPlaque))
-		bits |= 1u << (H9ARP_HUDS + KIND_COUNT + 1);
+		bits |= 1u << (H9ARP_PANELS + KIND_COUNT + 1);
 	return bits;
 }
 
@@ -505,7 +521,8 @@ enum
 	SEG_TITLE,
 	SEG_GAP,
 	SEG_NEED,  // a need: text is its label and value its bar
-	SEG_ALERT  // a warning row
+	SEG_ALERT, // a warning row
+	SEG_WANTED // a wanted row: text is the faction, a line break and the bounty; value is WantedValue's
 };
 
 struct Seg
@@ -516,6 +533,53 @@ struct Seg
 };
 const int MAX_SEGS = 96;
 
+// A wanted row's value: the stars, whether the faction attacks on sight, and which colour it has
+inline int WantedValue(int stars, bool sight, int colour)
+{
+	return stars | (sight ? 16 : 0) | (colour << 8);
+}
+
+// The wanted lines as segments: the heading (its value 1 when a faction attacks him on sight), then a row for each that is in the form the server sends
+int CollectWanted(const HudSlot& s, Seg* out, int max)
+{
+	int n = 1;
+	bool sight = false;
+	for (int i = 0; i < s.count && n < max; i++)
+	{
+		const Line& l = s.lines[i];
+		static const char kHead[] = "Wanted, ";
+		const int head = (int)sizeof(kHead) - 1;
+		if (strncmp(l.text, kHead, head) != 0 || strchr(l.text, '\n'))
+			continue;
+		const char* colon = nullptr;
+		for (const char* p = strstr(l.text + head, ": "); p; p = strstr(p + 2, ": "))
+			colon = p;
+		if (!colon || colon[2] < '1' || colon[2] > '0' + WANTED_STARS || strncmp(colon + 3, " of 5, ", 7) != 0)
+			continue;
+		const char* sum = colon + 10;
+		const char* on = strstr(sum, ", on sight");
+		const int nameLen = (int)(colon - l.text) - head;
+		const int sumLen = on ? (int)(on - sum) : (int)strlen(sum);
+		Seg& g = out[n];
+		if (nameLen < 1 || sumLen < 1 || nameLen + sumLen + 2 > (int)sizeof(g.text))
+			continue;
+		memcpy(g.text, l.text + head, nameLen);
+		g.text[nameLen] = '\n';
+		memcpy(g.text + nameLen + 1, sum, sumLen);
+		g.text[nameLen + 1 + sumLen] = 0;
+		g.style = SEG_WANTED;
+		g.value = WantedValue(colon[2] - '0', on != nullptr, l.kind - KIND_WANTED_MSR);
+		sight |= on != nullptr;
+		n++;
+	}
+	if (n < 2)
+		return 0;
+	out[0].style = SEG_TITLE;
+	out[0].value = sight ? 1 : 0;
+	memcpy(out[0].text, "WANTED", 7);
+	return n;
+}
+
 // The lines of a HUD as segments to lay out: the switch of each kind of line applied (to the first HUD, whose lines they are),
 // a line split at its line breaks, the first line of the second and third HUD a heading as the first HUD's title is, every blank
 // line a gap, and no gap at the ends or twice in a row. A need is a row with a bar, and when it opens the second or third HUD the
@@ -524,6 +588,8 @@ const int MAX_SEGS = 96;
 int Collect(int hud, Seg* out, int max)
 {
 	const HudSlot& s = s_Huds[hud];
+	if (hud == H9ARP_WANTED)
+		return CollectWanted(s, out, max);
 	const bool headed = hud != 0 && hud != H9ARP_NOTICE; // the second and third HUD: the first line is a heading
 	if (headed && s.hasNeed && !On(s_cvNeeds))
 		return 0;
@@ -686,7 +752,8 @@ enum
 	ROW_GAP,
 	ROW_CONT, // the second and later rows of a long text, drawn whole
 	ROW_NEED, // a need: the label, a bar and the number
-	ROW_ALERT // a warning, in red; the later rows of a long one too
+	ROW_ALERT, // a warning, in red; the later rows of a long one too
+	ROW_WANTED // a faction's bounty: two rows high
 };
 
 // One HUD on H9's art: the tsm_panel art for a HUD, the tsm_banner art for the notice, the text in the textscheme's fonts (the
@@ -747,6 +814,8 @@ private:
 		const Row& r = m_Rows[i];
 		if (r.style == ROW_GAP)
 			return m_iRowTall / 2;
+		if (r.style == ROW_WANTED)
+			return m_iRowTall * 2 + m_iRowTall / 3;
 		int h = m_iRowTall;
 		if (r.style == ROW_TITLE && (i + 1 >= m_iRows || m_Rows[i + 1].style != ROW_TITLE))
 			h += m_iRowTall / 3;
@@ -795,6 +864,14 @@ private:
 		memcpy(r.text, text, len);
 		r.text[len] = 0;
 	}
+
+	// a wanted row's parts: what stands before the text (the faction's colour), a star with the gap after it, and the width the row asks for
+	int WantedInset() const { return Max(6, m_iRowTall / 2); }
+	int WantedEnd() const { return Max(5, m_iRowTall / 3); } // after the bounty: the art's corner line stands at the content box's right edge
+	int StarStep() const { return m_iRowTall * 9 / 10 + 2; }
+	int WantedWide(const Row& r) const;
+	void Star(int x, int y, int size, int r, int g, int b);
+	void PaintWanted(const Row& r, int x0, int x1, int y);
 
 	void BuildPlaqueRows(const PlqModel& m, int availW);
 	void PaintPlaque();
@@ -969,6 +1046,14 @@ void CH9ArpHudPanel::BuildRows(const Seg* segs, int count, int availW)
 				label[--len] = 0;
 			AddRow(ROW_NEED, label, len, segs[i].value);
 		}
+		else if (segs[i].style == SEG_WANTED)
+		{
+			AddRow(ROW_WANTED, segs[i].text, (int)strlen(segs[i].text), segs[i].value);
+		}
+		else if (segs[i].style == SEG_TITLE && segs[i].value)
+		{
+			AddRow(ROW_TITLE, segs[i].text, (int)strlen(segs[i].text), segs[i].value);
+		}
 		else
 		{
 			Wrap(segs[i].style == SEG_TITLE ? ROW_TITLE : (segs[i].style == SEG_ALERT ? ROW_ALERT : ROW_TEXT), segs[i].text, availW);
@@ -1030,6 +1115,8 @@ bool CH9ArpHudPanel::Setup(const Seg* segs, int count, int& stickyWide, bool shr
 	{
 		if (m_Rows[i].style == ROW_NEED)
 			widest = Max(widest, NeedWide());
+		else if (m_Rows[i].style == ROW_WANTED)
+			widest = Max(widest, Min(WantedWide(m_Rows[i]), availW));
 		else if (m_Rows[i].style != ROW_GAP)
 			widest = Max(widest, TextWide(m_pFont, m_Rows[i].text));
 	}
@@ -1252,6 +1339,88 @@ void CH9ArpHudPanel::PaintPlaque()
 	}
 }
 
+int CH9ArpHudPanel::WantedWide(const Row& r) const
+{
+	char name[H9ARP_LINE_LEN];
+	memcpy(name, r.text, sizeof(name));
+	char* sum = strchr(name, '\n');
+	if (!sum)
+		return 0;
+	*sum++ = 0;
+	return WantedInset() + Max(TextWide(m_pFont, name), WANTED_STARS * StarStep() + m_iRowTall + TextWide(m_pFont, sum) + WantedEnd());
+}
+
+// A five-pointed star in a square of this size, row by row: each row of pixels is filled between the edges it crosses
+void CH9ArpHudPanel::Star(int x, int y, int size, int r, int g, int b)
+{
+	static const float kX[10] = {0.5f, 0.6235f, 0.9755f, 0.6997f, 0.7939f, 0.5f, 0.2061f, 0.3003f, 0.0245f, 0.3765f};
+	static const float kY[10] = {0.0f, 0.3301f, 0.3455f, 0.5649f, 0.9045f, 0.71f, 0.9045f, 0.5649f, 0.3455f, 0.3301f};
+	for (int row = 0; row < size; row++)
+	{
+		const float at = (row + 0.5f) / size;
+		float cross[10];
+		int n = 0;
+		for (int i = 0; i < 10; i++)
+		{
+			const int k = (i + 1) % 10;
+			if ((kY[i] <= at) == (kY[k] <= at))
+				continue;
+			const float cx = kX[i] + (at - kY[i]) * (kX[k] - kX[i]) / (kY[k] - kY[i]);
+			int j = n++;
+			for (; j > 0 && cross[j - 1] > cx; j--)
+				cross[j] = cross[j - 1];
+			cross[j] = cx;
+		}
+		for (int i = 0; i + 1 < n; i += 2)
+		{
+			const int a = (int)(cross[i] * size + 0.5f), e = (int)(cross[i + 1] * size + 0.5f);
+			if (e > a)
+				Box(x + a, y + row, x + e, y + row + 1, r, g, b, 255);
+		}
+	}
+}
+
+void CH9ArpHudPanel::PaintWanted(const Row& r, int x0, int x1, int y)
+{
+	char name[H9ARP_LINE_LEN];
+	memcpy(name, r.text, sizeof(name));
+	char* sum = strchr(name, '\n');
+	if (!sum)
+		return;
+	*sum++ = 0;
+	const int stars = r.value & 15;
+	const bool sight = (r.value & 16) != 0;
+	const int* c = WANTED_COLOURS[Clamp(r.value >> 8, 0, 2)];
+	const int pad = (m_iRowTall - H9FontTall(m_pFont)) / 2;
+	const int x = x0 + WantedInset();
+	int tr, tg, tb;
+	TextColour(tr, tg, tb);
+
+	Box(x0, y + pad, x0 + Max(2, m_iRowTall / 6), y + 2 * m_iRowTall, c[0], c[1], c[2], 255);
+	int len = (int)strlen(name);
+	while (len > 1 && TextWide(m_pFont, name) > x1 - x)
+		name[--len] = 0;
+	Text(m_pFont, x, y + pad, name, tr, tg, tb);
+
+	const int size = StarStep() - 2;
+	const int sy = y + m_iRowTall + (m_iRowTall - size) / 2;
+	const int rim = Max(1, size / 8);
+	for (int i = 0; i < WANTED_STARS; i++)
+	{
+		const int sx = x + i * StarStep();
+		if (i < stars)
+		{
+			Star(sx, sy, size, sight ? BAD_R : LIT_R, sight ? BAD_G : LIT_G, sight ? BAD_B : LIT_B);
+		}
+		else
+		{
+			Star(sx, sy, size, STAR_OFF_R, STAR_OFF_G, STAR_OFF_B);
+			Star(sx + 2 * rim, sy + 2 * rim, size - 4 * rim, 14, 10, 24);
+		}
+	}
+	Text(m_pFont, x1 - WantedEnd() - TextWide(m_pFont, sum), y + m_iRowTall + pad, sum, DET_R, DET_G, DET_B);
+}
+
 void CH9ArpHudPanel::paint()
 {
 	if (m_bPlaque)
@@ -1292,13 +1461,17 @@ void CH9ArpHudPanel::paint()
 		}
 		else if (r.style == ROW_TITLE)
 		{
-			Text(m_pFont, x0, ty, r.text, LIT_R, LIT_G, LIT_B);
+			Text(m_pFont, x0, ty, r.text, r.value ? BAD_R : LIT_R, r.value ? BAD_G : LIT_G, r.value ? BAD_B : LIT_B);
 			if (h > m_iRowTall)
 				Box(x0, y + m_iRowTall + m_iRowTall / 8, x1, y + m_iRowTall + m_iRowTall / 8 + line, RAIL_R, RAIL_G, RAIL_B, 255);
 		}
 		else if (r.style == ROW_ALERT)
 		{
 			Text(m_pFont, x0, ty, r.text, BAD_R, BAD_G, BAD_B);
+		}
+		else if (r.style == ROW_WANTED)
+		{
+			PaintWanted(r, x0, x1, y);
 		}
 		else if (r.style == ROW_NEED)
 		{
@@ -1353,7 +1526,7 @@ void CH9ArpHudPanel::paint()
 	}
 }
 
-CH9ArpHudPanel* s_pPanels[H9ARP_HUDS];
+CH9ArpHudPanel* s_pPanels[H9ARP_PANELS];
 CH9PicturePanel* s_pPicture = nullptr; // a dropped item's picture, above the notice
 vgui::Panel* s_pParent = nullptr;
 
@@ -1365,7 +1538,7 @@ bool EnsurePanels()
 	if (s_pParent == gViewPort && s_pPanels[0])
 		return true;
 	s_pParent = gViewPort;
-	for (int i = 0; i < H9ARP_HUDS; i++)
+	for (int i = 0; i < H9ARP_PANELS; i++)
 	{
 		s_pPanels[i] = new CH9ArpHudPanel(i == H9ARP_NOTICE);
 		s_pPanels[i]->setParent(gViewPort);
@@ -1381,7 +1554,7 @@ bool EnsurePanels()
 // Every HUD taken down, the lines and the panels both.
 void ClearAll()
 {
-	for (int i = 0; i < H9ARP_HUDS; i++)
+	for (int i = 0; i < H9ARP_PANELS; i++)
 	{
 		HudSlot& s = s_Huds[i];
 		s.have = false;
@@ -1415,6 +1588,30 @@ void ReadText(char* out, int size)
 		out[o++] = (char)c;
 	}
 	out[o] = 0;
+}
+
+// The second HUD's wanted lines go into the panel of their own, and the rest stays
+void SplitWanted()
+{
+	HudSlot& s = s_Huds[1];
+	HudSlot& w = s_Huds[H9ARP_WANTED];
+	int keep = 0;
+	w.count = 0;
+	for (int i = 0; i < s.count; i++)
+	{
+		if (s.lines[i].kind >= KIND_WANTED_MSR && s.lines[i].kind <= KIND_WANTED_FAC)
+			w.lines[w.count++] = s.lines[i];
+		else if (keep++ != i)
+			s.lines[keep - 1] = s.lines[i];
+	}
+	s.count = keep;
+	s.have = keep > 0;
+	w.have = w.count > 0;
+	w.x = s.x;
+	w.y = s.y;
+	w.at = s.at;
+	w.msgs += w.have ? 1 : 0;
+	w.dirty = true;
 }
 
 void OpContent(float now)
@@ -1487,6 +1684,8 @@ void OpContent(float now)
 	s.at = now;
 	s.dirty = true;
 	s.msgs++;
+	if (hud == 1)
+		SplitWanted();
 }
 
 int __MsgFunc_H9ArpHud(const char* pszName, int iSize, void* pbuf)
@@ -1523,11 +1722,13 @@ int __MsgFunc_H9ArpHud(const char* pszName, int iSize, void* pbuf)
 		{
 			s_Huds[hud].have = false;
 			s_Huds[hud].building = false;
+			if (hud == 1)
+				s_Huds[H9ARP_WANTED].have = false;
 		}
 		break;
 	}
 	case 3:
-		for (int i = 0; i < H9ARP_HUDS; i++)
+		for (int i = 0; i < H9ARP_PANELS; i++)
 		{
 			s_Huds[i].have = false;
 			s_Huds[i].building = false;
@@ -1719,8 +1920,10 @@ void Frame()
 
 	static Seg segs[MAX_SEGS];
 	int colBottom[3] = {0, 0, 0};
-	for (int i = 0; i < H9ARP_HUDS; i++)
+	static const int kOrder[H9ARP_PANELS] = {0, 1, H9ARP_WANTED, 2, H9ARP_NOTICE}; // a panel stacks under those before it
+	for (int o = 0; o < H9ARP_PANELS; o++)
 	{
+		const int i = kOrder[o];
 		HudSlot& s = s_Huds[i];
 		CH9ArpHudPanel* p = s_pPanels[i];
 		if (relayout)
@@ -1756,6 +1959,8 @@ void Frame()
 			why = "dead or spectating (the plaque is a living player's)";
 		else if (s.hasNeed && i != 0 && i != H9ARP_NOTICE && TSHud_PlayerPartsHidden())
 			why = "dead or spectating (the needs are a living player's)";
+		else if (i == H9ARP_WANTED && TSHud_PlayerPartsHidden())
+			why = "dead or spectating (the bounties are a living player's)";
 
 		// Laid out again when what it shows has changed, while it is wanted.
 		if (!why && s.dirty)
@@ -1834,7 +2039,7 @@ void CmdList()
 	gEngfuncs.Con_Printf("  (cl_h9_vgui is %s: 0 turns every H9 panel off, these too, and the game gets the text HUD)\n",
 		On(s_cvVgui) ? "1" : "0");
 	gEngfuncs.Con_Printf("The panels. A panel that is 0 is not shown and its lines are not drawn anywhere else:\n");
-	for (int i = 0; i < H9ARP_HUDS; i++)
+	for (int i = 0; i < H9ARP_PANELS; i++)
 		PrintSwitch(s_cvPanel[i], kPanelCvars[i], kPanelWhat[i]);
 	gEngfuncs.Con_Printf("The kinds of line, in the first panel (cl_h9_arphud_left) only:\n");
 	for (int i = 0; i < KIND_COUNT; i++)
@@ -1854,7 +2059,7 @@ void CmdList()
 	if (s_flLastMsg >= 0.0f)
 		gEngfuncs.Con_Printf(", the last %.1f s ago", now - s_flLastMsg);
 	gEngfuncs.Con_Printf(", %d refused.\n", s_iDropped);
-	for (int i = 0; i < H9ARP_HUDS; i++)
+	for (int i = 0; i < H9ARP_PANELS; i++)
 	{
 		const HudSlot& s = s_Huds[i];
 		if (s.have)
@@ -1905,7 +2110,7 @@ void H9ArpHud_Init()
 		return;
 	s_bInited = true;
 	s_cvMaster = CVAR_CREATE("cl_h9_arphud", "1", FCVAR_ARCHIVE);
-	for (int i = 0; i < H9ARP_HUDS; i++)
+	for (int i = 0; i < H9ARP_PANELS; i++)
 		s_cvPanel[i] = CVAR_CREATE(kPanelCvars[i], "1", FCVAR_ARCHIVE);
 	for (int i = 0; i < KIND_COUNT; i++)
 		s_cvKind[i] = CVAR_CREATE(kKindCvars[i], "1", FCVAR_ARCHIVE);

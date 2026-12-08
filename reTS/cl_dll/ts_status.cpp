@@ -227,7 +227,7 @@ void CHudTSStatus::DrawTeamDots()
 		if (!s_bSeen[i])
 			continue;
 		s_bSeen[i] = false;
-		if (hide || i == local || g_PlayerExtraInfo[i].teamnumber != g_PlayerExtraInfo[local].teamnumber)
+		if (hide || i == local || !H9Factions_SameTeam(i, local))
 			continue;
 		cl_entity_t* ent = gEngfuncs.GetEntityByIndex(i);
 		if (ent == nullptr || 0 == ent->player)
