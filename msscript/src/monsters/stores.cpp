@@ -49,6 +49,9 @@ bool MSStore_AddItem(msstore_t *pStore, const char *pszItem, int Count, msstring
 		Why = msstring("non-existant item ") + pszItem;
 		return false;
 	}
+	// what belongs to Apollo RP's inventory lies nowhere where Apollo RP is not (no error: a chest's script need not ask)
+	if (const_cast<msitemkind_t *>(pKind)->Belonging.len() && (!g_pfnMSGiveBelonging || g_pfnMSGiveBelonging(NULL, "", 0) < 0))
+		return true;
 	pStore->Changes++;
 	for (int i = 0; i < pStore->Items.size(); i++)
 		if (!stricmp(pStore->Items[i].Kind, const_cast<msitemkind_t *>(pKind)->Script.c_str()))

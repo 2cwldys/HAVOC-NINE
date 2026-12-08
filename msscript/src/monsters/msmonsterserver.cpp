@@ -84,7 +84,7 @@ int CMSMonster::Classify()
 int CMSMonster::IRelationship(CBaseEntity *pTarget)
 {
 
-	if (!m_Race[0] || !pTarget || !pTarget->IsMSMonster())
+	if (!m_Race[0] || !pTarget || !pTarget->IsMSMonster() || MSHost_OutOfPlay(pTarget->pev))
 		return RELATIONSHIP_NO;
 
 	CMSMonster *pMonster = (CMSMonster *)pTarget;
@@ -2513,8 +2513,12 @@ void CMSMonster::Killed(entvars_t *pevAttacker, int iGib)
 	dbg("Begin");
 	BOOL DeleteMe = TRUE;
 #ifdef MSSCRIPT
-	if (pev->deadflag == DEAD_NO && g_pfnMSMonsterDied)
-		g_pfnMSMonsterDied(this, pevAttacker);
+	if (pev->deadflag == DEAD_NO)
+	{
+		MSHost_MonsterDiedSounds(this); // before game_death plays its cry
+		if (g_pfnMSMonsterDied)
+			g_pfnMSMonsterDied(this, pevAttacker);
+	}
 #endif
 
 	//NOV2014_21 Thothie - script side XP management option [begin]
@@ -2868,6 +2872,8 @@ void CMSMonster::SetSpeed()
 
 	if (SpeedPercent != 100.0f)
 		pev->maxspeed = SpeedPercent;
+
+	m_Framerate_Modifier *= MSSlow_Update(this); // msscript: TS's slow motion; the walk goes with the animation
 
 	//Can't move while a spell is preparing
 	//Thothie/Orochi APR2011_04 - undone

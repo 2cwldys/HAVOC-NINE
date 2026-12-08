@@ -504,21 +504,30 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS *p)
 }
 
 // A run that has not ended after this many seconds of the wall clock is stuck: where the main thread is goes out as
-// a crash does (frames for llvm-symbolizer)
+// a crash does (frames for llvm-symbolizer). Written past the C library: the thread stopped here may hold stdout's lock
 static HANDLE s_MainThread;
+static void WatchdogSay(const char *pszFormat, unsigned Address)
+{
+	char Line[64];
+	DWORD Written;
+	wsprintfA(Line, pszFormat, Address);
+	WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Line, lstrlenA(Line), &Written, NULL);
+}
 static DWORD WINAPI Watchdog(void *pSeconds)
 {
-	Sleep(DWORD(*(float *)pSeconds * 1000));
+	float &Seconds = *(float *)pSeconds; // --time raises it once the arguments are read
+	for (float Run = 0; Run < Seconds; Run += 1)
+		Sleep(1000);
 	SuspendThread(s_MainThread);
 	CONTEXT ctx = {};
 	ctx.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
 	GetThreadContext(s_MainThread, &ctx);
 	size_t base = (size_t)GetModuleHandleA(NULL);
-	printf("HARNESS stuck at exe+0x%x\n", (unsigned)(ctx.Eip - base));
+	WatchdogSay("\nHARNESS stuck at exe+0x%x\n", (unsigned)(ctx.Eip - base));
 	DWORD *ebp = (DWORD *)ctx.Ebp;
 	for (int i = 0; i < 24 && ebp && !IsBadReadPtr(ebp, 8); i++, ebp = (DWORD *)ebp[0])
-		printf("HARNESS frame exe+0x%x\n", (unsigned)(ebp[1] - base));
-	ExitProcess(5);
+		WatchdogSay("HARNESS frame exe+0x%x\n", (unsigned)(ebp[1] - base));
+	TerminateProcess(GetCurrentProcess(), 5);
 	return 0;
 }
 
@@ -622,6 +631,9 @@ static void SelfCheck(bool Ok, const char *pszWhat)
 	(Ok ? s_SelfPass : s_SelfFail)++;
 }
 
+static float s_SlowRate, s_PlayerHealth = 100;
+static void SlowReader(edict_t *pPlayer, float &Others, float &Own) { Others = s_SlowRate; }
+
 int main(int argc, char **argv)
 {
 	if (argc >= 2 && !strcmp(argv[1], "--selftest"))
@@ -673,7 +685,17 @@ int main(int argc, char **argv)
 			continue;
 		}
 		if (!strcmp(argv[i], "--time") && i + 1 < argc)
+		{
 			seconds = atof(argv[++i]);
+			s_WatchdogSeconds = max(30.0f, seconds * 4); // a long run told in full (-v) takes about as long as it plays
+		}
+		else if (!strcmp(argv[i], "--slow") && i + 1 < argc) // --slow <rate>: the player's slow motion runs, others at this rate
+		{
+			s_SlowRate = atof(argv[++i]);
+			MSSlow_SetReader(SlowReader);
+		}
+		else if (!strcmp(argv[i], "--health") && i + 1 < argc) // --health <points>: the player's, to last through a long fight
+			s_PlayerHealth = atof(argv[++i]);
 		else if (!strcmp(argv[i], "--at") && i + 1 < argc)
 			monsterAt = atof(argv[++i]);
 		else if (!strcmp(argv[i], "--shot") && i + 1 < argc)
@@ -737,7 +759,7 @@ int main(int argc, char **argv)
 	pPlayerEdict->v.flags = FL_CLIENT | FL_ONGROUND; // standing: a screenshake reaches it
 	pPlayerEdict->v.classname = AllocString("player");
 	pPlayerEdict->v.netname = AllocString("Harness");
-	pPlayerEdict->v.health = 100;
+	pPlayerEdict->v.health = s_PlayerHealth;
 	pPlayerEdict->v.takedamage = DAMAGE_AIM;
 	pPlayerEdict->v.solid = SOLID_SLIDEBOX; // a standing player's box, which swings and shots can hit
 	pPlayerEdict->v.mins = Vector(-16, -16, -36);

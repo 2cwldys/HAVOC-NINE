@@ -32,6 +32,8 @@ struct fxent_t
 fxent_t *MSFx_Spawn(const void *Owner, int Kind, bool Ghost, const char *Model, const Vector &Origin);
 void MSFx_Remove(fxent_t &Fx);
 int MSFx_InUse();
+// A precached model's or sprite's number, 0 if the engine does not have it (said once)
+int MSFx_ModelIndex(const char *pszName);
 // A temp entity message may go out (the budget per second); counted by its TE_ type
 bool MSFx_TEAllowed(int TEType);
 // A screen tint for one player, from a client script's game.cleffect.screenfade.* (Classic's client view.cpp)

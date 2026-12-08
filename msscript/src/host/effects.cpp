@@ -35,7 +35,7 @@
 #define FX_MAX_GLOWS 64				  // glowing entities at once (no edicts: a table)
 #define FX_FADE_STEP 0.1f			  // a changing fade is sent at this rate; a steady one every FX_FADE_HOLD
 #define FX_FADE_HOLD 0.4f
-#define FX_MAX_PLAYERS 33
+#define FX_MAX_PLAYERS (MAXPLAYERS + 1)
 
 void MSHost_Bind(edict_t *pEdict, CBaseEntity *pEnt);
 CBaseEntity *MSHost_Unbind(edict_t *pEdict);
@@ -106,6 +106,7 @@ static int ModelIndex(const char *pszName)
 	s_Models.add(m);
 	return m.Index;
 }
+int MSFx_ModelIndex(const char *pszName) { return ModelIndex(pszName); }
 // sprites/x.spr, models/x.mdl from a script's short name; a name with its folder stays as it is
 static msstring FullName(msstring_ref pszName)
 {

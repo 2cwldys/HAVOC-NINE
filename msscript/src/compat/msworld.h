@@ -266,6 +266,7 @@ public:
 	// the stand-in never changes the player's health itself. Each host supplies MSHost_PlayerTakeDamage.
 	int TakeDamage(entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType);
 	void Killed(entvars_t *pevAttacker, int iGib) {}
+	void Attacked(CBaseEntity *pAttacker, damage_t &Damage); // a blow at the player is over: g_pfnMSPlayerStruck
 	msstring AuthID();
 	// The character (Classic's player.h): its stats are the monster's (m_Stats), learnt as Classic's player learns
 	// them and kept in Classic's character file on the server (src/character)
@@ -284,11 +285,18 @@ public:
 		msstring Kind;
 		int Count;
 		unsigned Roll; // a rolled copy's roll (src/character/rolls.h), 0: plain. Rolled cells hold one and never stack
+		unsigned State; // a weapon's or armour's own: MSSTATE_* (src/character/inventory.h). 0: as new. Such a cell holds one too
+		int Shared;		// how many of Count are Apollo RP's (plugin/gearshare.cpp); the rest is this character's alone
 	};
 	mslist<invcell_t> m_Inventory;
-	// The weapons equipped, one cell for each slot (MSSLOT_*, inventory.h: primary, special, heavy, melee), all held as
-	// TS weapons the player switches between with TS's own menu; and the armour worn (-1: none)
-	int m_SlotCell[4], m_WornCell;
+	// The weapons equipped, one cell for each slot (MSSLOT_*, inventory.h: primary, special, heavy, melee, and the four
+	// more of a roleplay map), all held as TS weapons the player switches between with TS's own menu; and the armour
+	// worn (-1: none)
+	int m_SlotCell[8], m_WornCell;
+	// One inventory with Apollo RP (plugin/gearshare.cpp): the cells are a copy of its items, m_Gold of its wallet
+	bool m_GearLinked;
+	int m_GoldShared; // the wallet, as Apollo RP last said it: m_Gold differs from it by what was won or paid since
+	bool m_GearFresh; // made in this session: all it has is its starting kit
 	void SetNewCharSkills(struct calling_t *pCalling); //A new character's skills: the least, then its calling's (NULL: none)
 	const char *GetTitle(); //Calculate title
 	int SkillAvg();

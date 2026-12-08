@@ -277,7 +277,7 @@ msstring_ref CBaseEntity::GetProp(CBaseEntity *pTarget, msstring &FullParams, ms
 	else if (Prop == "exists")
 		fSuccess = true;
 	else if (Prop == "alive" || Prop == "isalive")
-		fSuccess = pTarget->IsAlive() ? true : false;
+		fSuccess = pTarget->IsAlive() && !MSHost_OutOfPlay(pTarget->pev); // a player out of play is no target any more
 	else if (Prop == "hp")
 		RETURN_FLOAT(pTarget->pev->health)
 #ifdef VALVE_DLL
@@ -4513,11 +4513,6 @@ bool CScript::ScriptCmd_PlaySound(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstrin
 			{
 				thoth_serversidesound = true;
 			}
-#ifdef MSSCRIPT // msscript: every sound on the entity's own channel, as the engine plays it. Classic's client sounds have
-				// no channel here (the host plays them where the entity was, from the world), so "playsound <chan> 0" could
-				// not stop one: a looped sound (the spider's latch) played on for ever
-			thoth_serversidesound = true;
-#endif
 
 			if (Cmd.Name() == "playrandomsound" || Cmd.Name() == "svplayrandomsound")
 			{
@@ -4540,6 +4535,17 @@ bool CScript::ScriptCmd_PlaySound(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstrin
 					sPitch = atof(Params[4]);
 				}
 			}
+
+#ifdef MSSCRIPT // msscript: every sound on the entity, through the host (host/sounds.cpp)
+			if (!FStrEq(pszSound, "none") && Volume > -1)
+			{
+				if (Volume)
+					MSHost_ScriptSound(m.pScriptedEnt, Event.Name ? (const char *)Event.Name : "", thoth_serversidesound, iChannel, pszSound, Volume, sAttn, sPitch);
+				else
+					MSHost_ScriptSoundStop(m.pScriptedEnt, iChannel);
+			}
+			return true;
+#endif
 
 			if (!FStrEq(pszSound, "none")) //skip over 'none'
 			{
@@ -6938,6 +6944,7 @@ bool CScript::ScriptCmd_Velocity(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstring
 				abort_push = true;
 			if (pEntity && !abort_push) //[/thothie]
 			{
+				lVelAdjust = lVelAdjust * MSSlow_Rate(pEntity); // msscript: a leap in slow motion is slow too
 				if (Cmd.Name() == "setvelocity")
 					pEntity->pev->velocity = lVelAdjust; //StringToVec( Params[1] );
 				else

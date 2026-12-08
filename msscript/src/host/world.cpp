@@ -12,12 +12,19 @@ void *MSHost_Private(edict_t *pent);
 void MSHost_Bind(edict_t *pEdict, CBaseEntity *pEnt);
 CBaseEntity *MSHost_Unbind(edict_t *pEdict);
 
-// The monsters Classic precaches at a map's start (its ms_dynamicnpc cvar, here with TS's first five as the
-// default): a monster can only be spawned later if its models and sounds were precached then
-#define MSHOST_MONSTERS "monsters/skeleton;monsters/giantrat;monsters/spider;monsters/bat;monsters/zombie"
+// The monsters Classic precaches at a map's start (its ms_dynamicnpc cvar, here with TS's first five and the
+// twelve mutants as the default): a monster can only be spawned later if its models and sounds were precached then
+#define MSHOST_MONSTERS "monsters/skeleton;monsters/giantrat;monsters/spider;monsters/bat;monsters/zombie;" MSHOST_MUTANTS
+#define MSHOST_MUTANTS \
+	"monsters/stealth_mutant;monsters/stealth_mutant_toxic;monsters/crawler_mutant;monsters/crawler_mutant_toxic;" \
+	"monsters/leaper_mutant;monsters/shambler_mutant;monsters/burner_mutant;monsters/revenant_mutant;" \
+	"monsters/brute_mutant;monsters/brute_mutant_toxic;monsters/ravager_mutant_acid;monsters/ravager_mutant_alpha;"
 
 static bool s_MapStarted;
 static msmode_e s_Mode = MSMODE_OFF;
+static bool s_Lurkers;
+static msstringlist s_Loaded; // the monsters loaded as this map started: the only ones that can come later
+const msstringlist &MSHost_Loaded() { return s_Loaded; }
 
 static bool HasCI(const char *psz, const char *pszPart)
 {
@@ -50,6 +57,20 @@ static msmode_e DecideMode(const char *pszMap)
 	return MSMODE_OFF;
 }
 msmode_e MSHost_Mode() { return s_Mode; }
+// Mutants now and then: on a roleplay map, and with msscript_mutants_all on every other map too, as a third side in its game.
+// Not on an adv_ map, which has monsters of its own, nor where msscript_mode is off
+static bool DecideLurkers()
+{
+	if (s_Mode == MSMODE_RP)
+		return true;
+	const char *pszSet = CVAR_GET_STRING("msscript_mode");
+	return s_Mode != MSMODE_ADVENTURE && !(pszSet && !stricmp(pszSet, "off")) && CVAR_GET_FLOAT("msscript_mutants") >= 1 && CVAR_GET_FLOAT("msscript_mutants_all") != 0;
+}
+bool MSHost_Lurkers() { return s_Lurkers; }
+bool MSHost_OutOfPlay(entvars_t *pev)
+{
+	return FBitSet(pev->flags, FL_CLIENT) && (pev->iuser1 || FBitSet(pev->flags, FL_SPECTATOR) || (FBitSet(pev->effects, EF_NODRAW) && pev->takedamage == DAMAGE_NO));
+}
 const char *MSHost_ModeName()
 {
 	static const char *s_Names[] = {"off", "adventure", "rp", "survival"};
@@ -64,8 +85,10 @@ void MSHost_MapStart(const char *pszMapName)
 		return;
 	s_MapStarted = true;
 	s_Mode = DecideMode(pszMapName);
+	s_Lurkers = DecideLurkers();
 	ALERT(at_console, "msscript: %s plays %s\n", pszMapName, s_Mode == MSMODE_OFF ? "no adventure (msscript_mode, or adv_, rp_, tsrp_ maps)" : MSHost_ModeName());
 	g_fInPrecache = true;
+	s_Loaded.clear();
 	MSGlobals::IsServer = true;
 	MSGlobalItemInit();
 	MSGlobals::MapName = pszMapName;
@@ -81,12 +104,14 @@ void MSHost_MapStart(const char *pszMapName)
 	MSGlobals::NewMap();
 	MSHost_PrecachePlayer();
 
-	// Classic's CMSMonster::DynamicPrecache (NPCGlobal.cpp): each monster spawned in precache mode only. None on a
-	// map with no adventure: their models and sounds would take a match's precache slots for nothing
+	// Classic's CMSMonster::DynamicPrecache (NPCGlobal.cpp): each monster spawned in precache mode only. On a map with
+	// no adventure only the mutants, and none where they do not turn up: they would take a match's precache slots for nothing
 	const char *pszList = CVAR_GET_STRING("ms_dynamicnpc");
 	msstringlist Monsters;
 	if (s_Mode != MSMODE_OFF)
 		TokenizeString(pszList && *pszList ? pszList : MSHOST_MONSTERS, Monsters);
+	else if (s_Lurkers)
+		TokenizeString(MSHOST_MUTANTS, Monsters);
 	for (int i = 0; i < Monsters.size(); i++)
 	{
 		ALERT(at_console, "msscript: precaching monster %s\n", Monsters[i].c_str());
@@ -114,6 +139,7 @@ void MSHost_MapEnd()
 		return;
 	s_MapStarted = false;
 	MSHost_ClientScriptsEnd();
+	MSHost_SoundsMapEnd();
 	for (int i = 1; i <= gpGlobals->maxClients; i++)
 		MSHost_PlayerLeft(INDEXENT(i));
 	MSGlobals::EndMap();
@@ -123,6 +149,14 @@ void MSHost_MapEnd()
 // While the map precaches, it only precaches and is removed (Classic's CMSMonster::Spawn does that).
 CMSMonster *MSHost_SpawnMonster(msstring_ref ScriptName, const Vector &Origin, const Vector &Angles)
 {
+	if (g_fInPrecache)
+	{
+		bool Known = false;
+		for (int i = 0; i < (int)s_Loaded.size() && !Known; i++)
+			Known = !stricmp(s_Loaded[i].c_str(), ScriptName);
+		if (!Known)
+			s_Loaded.push_back(ScriptName);
+	}
 	edict_t *pEdict = MSHost_GameEntity();
 	if (!pEdict)
 		return NULL;

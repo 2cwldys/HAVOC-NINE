@@ -178,6 +178,7 @@ void CMSProjectile::TossProjectile(CBaseEntity *pTossDevice, Vector &vOrigin, Ve
 	UTIL_SetOrigin(pev, pev->origin);
 	pTossDevice->StoreEntity(this, ENT_LASTPROJECTILE);
 	m_TimeTossed = gpGlobals->time;
+	MSSlow_Update(this);
 	ALERT(at_console, "msscript: %s tosses %s (#%d) from (%.0f %.0f %.0f) at %.0f units/s, %.1f damage\n", pTossDevice->DisplayName(), ItemName.c_str(),
 		  entindex(), vOrigin.x, vOrigin.y, vOrigin.z, m_Data.Speed, m_Data.Damage);
 	CallScriptEvent("game_tossprojectile");
@@ -370,6 +371,8 @@ void CMSProjectile::Think()
 	}
 
 	RunScriptEvents();
+	if (FBitSet(Properties, ITEM_PROJECTILE)) // msscript: in flight
+		MSSlow_Update(this);
 
 	pev->nextthink = gpGlobals->time + 0.1;
 	Projectile_Move();

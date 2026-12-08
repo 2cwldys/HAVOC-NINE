@@ -100,6 +100,10 @@ void CMSMonster::Script_Setup()
 	m_pScriptCommands = &m_ScriptCommands;
 }
 
+#ifdef MSSCRIPT // msscript: the host is told what a monster's script gives it to carry (giveitem); NULL in the harness
+void (*g_pfnMSGiveItem)(CMSMonster *pMonster, const char *pszItem, int Count) = NULL;
+#endif
+
 bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringlist &Params)
 {
 #ifdef VALVE_DLL
@@ -624,6 +628,14 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 		else
 			ERROR_MISSING_PARMS;
 #else
+		// It carries the item: found on its body (src/plugin/chests.cpp)
+		if (Params.size() >= 1)
+		{
+			if (g_pfnMSGiveItem && !IsPlayer())
+				g_pfnMSGiveItem(this, Params[0], Params.size() >= 2 ? atoi(Params[1]) : 1);
+		}
+		else
+			ERROR_MISSING_PARMS;
 #endif
 	}
 	//************************** REMOVEITEM **********************
@@ -1939,7 +1951,7 @@ bool CMSMonster::GetScriptVar(msstring &ParserName, msstringlist &Params, CScrip
 				*/
 			//commenting this out does not to seem to have fixed the "blind to things in water" bit
 
-			if (pSighted->pev->deadflag != DEAD_NO)
+			if (pSighted->pev->deadflag != DEAD_NO || MSHost_OutOfPlay(pSighted->pev) || (pSighted->IsStructure() && !pSighted->IsAlive()))
 				continue;
 
 			if (pSpecificEnt)

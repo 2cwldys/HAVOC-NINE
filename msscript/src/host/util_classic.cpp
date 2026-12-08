@@ -186,7 +186,7 @@ int UTIL_EntitiesInBox(CBaseEntity **pList, int listMax, const Vector &mins, con
 		if (pEdict->free || !GET_PRIVATE(pEdict)) //MAR2008b - zapping neo-chatbug (msscript: was pEdict->pvPrivateData, the game's object)
 			continue;
 
-		if (flagMask && !(pEdict->v.flags & flagMask)) // Does it meet the criteria?
+		if (flagMask && !(pEdict->v.flags & flagMask) && !((flagMask & FL_MONSTER) && ((CBaseEntity *)GET_PRIVATE(pEdict))->IsStructure())) // Does it meet the criteria?
 			continue;
 
 		if (mins.x > pEdict->v.absmax.x ||
@@ -243,7 +243,7 @@ int UTIL_MonstersInSphere(CBaseEntity **pList, int listMax, const Vector &center
 		if (pEdict->free || !GET_PRIVATE(pEdict)) //MAR2008b - zapping neo-chatbug (msscript: was pEdict->pvPrivateData, the game's object)
 			continue;
 
-		if (!(pEdict->v.flags & (FL_CLIENT | FL_MONSTER))) // Not a client/monster ?
+		if (!(pEdict->v.flags & (FL_CLIENT | FL_MONSTER)) && !((CBaseEntity *)GET_PRIVATE(pEdict))->IsStructure()) // Not a client/monster ?
 			continue;
 
 		// Use origin for X & Y since they are centered for all monsters

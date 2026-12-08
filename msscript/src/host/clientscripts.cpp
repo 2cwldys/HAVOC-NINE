@@ -8,6 +8,7 @@
 //   cleffect tempent sprite|model a short-lived entity (the same sprite or model, scale, colour, render mode,
 //                                 animation, angles, body, velocity, gravity, fade), removed when Classic's would die,
 //                                 under the effect entities' budget (host/effects.cpp)
+//   cleffect beam_points ...      a TE_BEAMPOINTS message (the same sprite, width, noise, brightness, colour, life)
 //   game_prerender                for scripts that have it (Classic's "setcallback render enable"), at a throttled
 //                                 rate (FX_RENDER_INTERVAL), so lights that follow an entity and ghost trails move
 //   game.cleffect.screenfade.*    read after each event: the player's screen tint (poison, disease)
@@ -339,6 +340,47 @@ static void Light(CScript &From, msstringlist &Params)
 	MESSAGE_END();
 }
 
+// 0 to 1 as Classic's client takes it, or 0 to 255 as some of its scripts write it
+static int ColorByte(float f, float Top) { return max(0, min(255, (int)(Top > 1 ? f * 255 / Top : f * 255))); }
+
+static void BeamPoints(msstringlist &Params)
+{
+	// beam_points <start> <end> <sprite> <life> <width> <amplitude> <brightness> <speed> <framerate> <(r,g,b)>
+	if (Params.size() < 11)
+		return;
+	msstring Sprite = Params[3];
+	if (!Sprite.starts_with("sprites/"))
+		Sprite = msstring("sprites/") + Params[3];
+	int Model = MSFx_ModelIndex(Sprite);
+	if (Model <= 0 || !MSFx_TEAllowed(TE_BEAMPOINTS))
+		return;
+	Vector Start = StringToVec(Params[1]), End = StringToVec(Params[2]), Color = StringToVec(Params[10]);
+	float Bright = atof(Params[7]);
+	float Top = max(Color.x, max(Color.y, Color.z)); // past 1: the brightest part is full, the hue stays
+	if (Top > 3)
+		Top = 255;
+	BeginEffect(Start);
+	WRITE_BYTE(TE_BEAMPOINTS);
+	WRITE_COORD(Start.x);
+	WRITE_COORD(Start.y);
+	WRITE_COORD(Start.z);
+	WRITE_COORD(End.x);
+	WRITE_COORD(End.y);
+	WRITE_COORD(End.z);
+	WRITE_SHORT(Model);
+	WRITE_BYTE(0);														// start frame
+	WRITE_BYTE(max(0, min(255, (int)atof(Params[9]))));					// frame rate
+	WRITE_BYTE(max(1, min(255, (int)(atof(Params[4]) * 10 + 0.5f))));	// life, tenths
+	WRITE_BYTE(max(1, min(255, (int)(atof(Params[5]) * 10))));			// width, tenths
+	WRITE_BYTE(max(0, min(255, (int)(atof(Params[6]) * 100))));			// noise, hundredths
+	WRITE_BYTE(ColorByte(Color.x, Top));
+	WRITE_BYTE(ColorByte(Color.y, Top));
+	WRITE_BYTE(ColorByte(Color.z, Top));
+	WRITE_BYTE(max(0, min(255, (int)(Bright > 1 ? Bright : Bright * 255))));
+	WRITE_BYTE(max(0, min(255, (int)(atof(Params[8]) * 10))));			// scroll speed, tenths
+	MESSAGE_END();
+}
+
 void MSHost_ClEffect(CScript &From, msstringlist &Params)
 {
 	if (!Params.size())
@@ -347,6 +389,8 @@ void MSHost_ClEffect(CScript &From, msstringlist &Params)
 		Light(From, Params);
 	else if (Params[0] == "tempent" && Params.size() >= 2 && (Params[1] == "sprite" || Params[1] == "model"))
 		TempEnt(From, Params, Params[1] == "model");
+	else if (Params[0] == "beam_points")
+		BeamPoints(Params);
 	else if (Params[0] == "tempent" && Params.size() >= 4 && Params[1] == "set_current_prop")
 	{
 		if (s_Current)
@@ -380,6 +424,28 @@ bool MSHost_GetCl(msstringlist &Params, msstring &Return)
 		Return = VecToString(pEdict->v.origin);
 	else if (Prop == "angles")
 		Return = VecToString(pEdict->v.angles);
+	else if (Prop == "angles.pitch")
+		Return = FloatToString(pEdict->v.angles.x);
+	else if (Prop == "angles.yaw")
+		Return = FloatToString(pEdict->v.angles.y);
+	else if (Prop == "angles.roll")
+		Return = FloatToString(pEdict->v.angles.z);
+	else if (Prop == "isplayer")
+		Return = (pEdict->v.flags & FL_CLIENT) ? "1" : "0";
+	else if (Prop.starts_with("attachment") && Prop.len() == 11 && Prop[10] >= '0' && Prop[10] <= '3')
+	{
+		Vector Origin = pEdict->v.origin, Angles;
+		if (pEdict->v.modelindex)
+			GET_ATTACHMENT(pEdict, Prop[10] - '0', Origin, Angles);
+		Return = VecToString(Origin);
+	}
+	else if (Prop == "bonepos" && Params.size() >= 3)
+	{
+		Vector Origin = pEdict->v.origin, Angles;
+		if (pEdict->v.modelindex)
+			GET_BONE_POSITION(pEdict, atoi(Params[2]), Origin, Angles);
+		Return = VecToString(Origin);
+	}
 	else if (Prop == "velocity")
 		Return = VecToString(pEdict->v.velocity);
 	else if (Prop == "model")

@@ -105,6 +105,9 @@ static cvar_t s_Cvars[] = {
 	{"ms_debug_mem", "0", 0},
 	{"ms_devlog", "0", 0},
 	{"ms_allowdev", "0", 0},
+	{"msscript_slowmonsters", "1", FCVAR_SERVER}, // a player's slow motion slows the monsters he sees (slowmo.cpp)
+	{"msscript_soundreach", "1", 0}, // how far monsters are heard, times the reach of sounds.cpp; 0: as their scripts have it
+	{"msscript_soundlog", "0", 0}, // 1: every sound a script starts or stops on the console (sounds.cpp)
 	{"msscript_mode", "auto", FCVAR_SERVER}, // adventure, rp, survival, off; auto: by the map's name (world.cpp)
 };
 void MSHost_RegisterCvars()
