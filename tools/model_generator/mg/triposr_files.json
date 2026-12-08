@@ -1,0 +1,137 @@
+{
+ "code_commit": "107cefdc244c39106fa830359024f6a2f1c78871",
+ "revisions": {
+  "stabilityai/TripoSR": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+  "facebook/dino-vitb16": "f205d5d8e640a89a2b8ef0369670dfc37cc07fc2"
+ },
+ "files": [
+  {
+   "path": "licenses/TripoSR-LICENSE",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/LICENSE",
+   "size": 1080,
+   "kind": "git",
+   "hash": "6c440ca1ef32cedcc2257b99953add129199ed26",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/bake_texture.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/bake_texture.py",
+   "size": 5374,
+   "kind": "git",
+   "hash": "642a4242e7952999e3a329d9a3fc7995dd3f86b0",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/models/isosurface.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/models/isosurface.py",
+   "size": 1926,
+   "kind": "git",
+   "hash": "076321b81f573ab95a6c7d5328f6366e0f33c38e",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/models/nerf_renderer.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/models/nerf_renderer.py",
+   "size": 5673,
+   "kind": "git",
+   "hash": "0cf3ab6e31f79c3af8e75384f48c0e874621c2b8",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/models/network_utils.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/models/network_utils.py",
+   "size": 3473,
+   "kind": "git",
+   "hash": "470c92b9a99901e93dee2b98e80eea53cfdf3f9d",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/models/tokenizers/image.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/models/tokenizers/image.py",
+   "size": 2116,
+   "kind": "git",
+   "hash": "d4034b25a7b2e8f38630fd69a0bae75ed2a5edb0",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/models/tokenizers/triplane.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/models/tokenizers/triplane.py",
+   "size": 1237,
+   "kind": "git",
+   "hash": "ecdd7fd2201c974bb70b18a90a633287b814886f",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/models/transformer/attention.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/models/transformer/attention.py",
+   "size": 26341,
+   "kind": "git",
+   "hash": "34bd99778ce168cb68192c183814f098a3d08e67",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/models/transformer/basic_transformer_block.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/models/transformer/basic_transformer_block.py",
+   "size": 13202,
+   "kind": "git",
+   "hash": "1ea41b0192b6fbb368fe3a587b7c04b0253d23b3",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/models/transformer/transformer_1d.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/models/transformer/transformer_1d.py",
+   "size": 9325,
+   "kind": "git",
+   "hash": "a98d0fb98136ea873aef708717a809e434e7ca14",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/system.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/system.py",
+   "size": 6608,
+   "kind": "git",
+   "hash": "bcdb69b2e5c85b3c0ffebd7ff82fc4fe7b3d543e",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "code/tsr/utils.py",
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/107cefdc244c39106fa830359024f6a2f1c78871/tsr/utils.py",
+   "size": 15172,
+   "kind": "git",
+   "hash": "9758f2e44cd4091f2124929edc89b59e98fff667",
+   "from": "TripoSR code (MIT)"
+  },
+  {
+   "path": "weights/config.yaml",
+   "url": "https://huggingface.co/stabilityai/TripoSR/resolve/5b521936b01fbe1890f6f9baed0254ab6351c04a/config.yaml",
+   "size": 987,
+   "kind": "git",
+   "hash": "fa3e59a701f02679bd1dca02fbaf97306174d291",
+   "from": "stabilityai/TripoSR (mit)"
+  },
+  {
+   "path": "weights/model.ckpt",
+   "url": "https://huggingface.co/stabilityai/TripoSR/resolve/5b521936b01fbe1890f6f9baed0254ab6351c04a/model.ckpt",
+   "size": 1677246742,
+   "kind": "sha256",
+   "hash": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+   "from": "stabilityai/TripoSR (mit)"
+  },
+  {
+   "path": "weights/dino-vitb16/config.json",
+   "url": "https://huggingface.co/facebook/dino-vitb16/resolve/f205d5d8e640a89a2b8ef0369670dfc37cc07fc2/config.json",
+   "size": 454,
+   "kind": "git",
+   "hash": "77374d76174bf4b940cc485b61568ff27fcbbc0d",
+   "from": "facebook/dino-vitb16 (apache-2.0)"
+  },
+  {
+   "path": "weights/dino-vitb16/README.md",
+   "url": "https://huggingface.co/facebook/dino-vitb16/resolve/f205d5d8e640a89a2b8ef0369670dfc37cc07fc2/README.md",
+   "size": 3261,
+   "kind": "git",
+   "hash": "549e79f9476701191887d716e92e7604e4136dd2",
+   "from": "facebook/dino-vitb16 (apache-2.0)"
+  }
+ ]
+}
