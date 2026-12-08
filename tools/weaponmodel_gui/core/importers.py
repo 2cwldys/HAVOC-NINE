@@ -251,7 +251,7 @@ def load_mdl(path):
                 if k not in key:
                     key[k] = len(pos)
                     pos.append(wv[int(v)])
-                    uv.append((s_ + xoff[ti], t_))
+                    uv.append(((s_ + xoff[ti]) / float(x), t_ / float(height)))   # 0..1 of the packed picture, as bake.py wants
                 row.append(key[k])
             corner.append(row)
         faces.extend(corner)
