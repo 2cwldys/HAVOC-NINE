@@ -264,7 +264,10 @@ int __MsgFunc_MSInv(const char* pszName, int iSize, void* pbuf)
 {
 	if (!MessageAllowed(iSize) || !H9ArpInv_Wanted())
 		return 1;
+	const int bag = s_md.ms.bag;
 	s_md.OnMs(pbuf, iSize, gHUD.m_flTime);
+	if (s_md.ms.bag != bag)
+		s_ui.Reset(); // the other bag: what was selected or held is not in it
 	return 1;
 }
 
@@ -674,6 +677,18 @@ bool H9ArpInv_IsUp()
 	return s_md.open;
 }
 
+bool H9ArpInv_Window(int& x, int& y, int& w, int& h)
+{
+	if (!s_md.open)
+		return false;
+	const InvLayout L = CurrentLayout();
+	x = L.win.x;
+	y = L.win.y;
+	w = L.win.w;
+	h = L.win.h;
+	return true;
+}
+
 void H9ArpInv_SyncMouse(int buttons)
 {
 	s_iPrevButtons = buttons;
@@ -712,7 +727,7 @@ void H9ArpInv_HandleMouse(int buttons)
 	ProcessUi();
 }
 
-bool H9ArpInv_KeyInput(bool down, int keynum)
+bool H9ArpInv_KeyInput(bool down, int keynum, const char* binding)
 {
 	if (keynum == K_SHIFT)
 	{
@@ -721,6 +736,14 @@ bool H9ArpInv_KeyInput(bool down, int keynum)
 	}
 	if (!s_md.open)
 		return false;
+
+	// the use key opened the body, the container or the search: pressed again it closes the window
+	if (down && s_md.search.open && !s_ui.editMoney && s_ui.popup == POP_NONE && binding && !strcmp(binding, "+use"))
+	{
+		s_ui.wantClose = true;
+		ProcessUi();
+		return true;
+	}
 
 	KeyId key = IK_NONE;
 	int digit = 0;

@@ -1186,6 +1186,40 @@ static void TestSearchClicks()
 	Click(none, md, 0, x, y, 63.0f);
 	CHECK(Drain(none).empty());
 
+	// a server that knows "h9inv s all" is asked for everything, with nothing selected as well; TAKE ONE stays with the selected one
+	{
+		Model all = md;
+		all.search.takeall = true;
+		Ui ua;
+		Center(L.stakeAll, x, y);
+		Click(ua, all, 0, x, y, 64.0f);
+		auto o = Drain(ua);
+		CHECK(o.size() == 1 && o[0] == "h9inv s all");
+		Center(L.stakeOne, x, y);
+		Click(ua, all, 0, x, y, 65.0f);
+		CHECK(Drain(ua).empty());
+		for (int i = 0; i < MAX_CELLS; i++)
+			all.search.theirs[i].kind = 0;
+		Center(L.stakeAll, x, y);
+		Click(ua, all, 0, x, y, 66.0f);
+		CHECK(Drain(ua).empty());
+		// a body's money alone is something to take
+		all.search.body = true;
+		all.search.money = 5;
+		const InvLayout withMoney = Lay(all, ua);
+		Center(withMoney.stakeAll, x, y);
+		Click(ua, all, 0, x, y, 67.0f);
+		o = Drain(ua);
+		CHECK(o.size() == 1 && o[0] == "h9inv s all");
+	}
+	// a grade before the name and a word after it do not hide the picture
+	{
+		IconList list;
+		list.Parse("AK47|3\nCombat Knife|4\n");
+		CHECK(list.Find("AK47") == 3 && list.Find("Fine AK47") == 3 && list.Find("Worn Combat Knife (equipped)") == 4);
+		CHECK(list.Find("Fine") == -1 && list.Find("Finer AK47") == -1 && list.Find("") == -1);
+	}
+
 	// the right-click menu of a stack: TAKE ALL, TAKE ONE, TAKE ..., INFO; of a single item: TAKE ALL, INFO; of an empty cell: none
 	Ui mu;
 	Center(L.SCellRect(0), x, y);
@@ -2104,10 +2138,17 @@ static void TestNamesFit()
 					if (len >= 3 && strcmp(nl[k] + len - 3, "...") == 0)
 						dots = true;
 				}
-				if (joined == l.entries[i].name && fits)
+				bool spelling = false; // another spelling of a picture that has its item's name already
+				for (int k = 0; k < i; k++)
+					spelling |= l.entries[k].frame == l.entries[i].frame;
+				if (spelling || (joined == l.entries[i].name && fits))
 					whole++;
 				else
+				{
 					CHECK(dots && fits);
+					if (s.all)
+						printf("cut on %dx%d: %s\n", s.w, s.h, l.entries[i].name);
+				}
 			}
 			if (s.all)
 			{
@@ -2382,6 +2423,62 @@ static void TestMsWire()
 	CHECK(!md.ms.active && md.ms.tiers == 0 && !md.ms.head && md.ms.cls == -1);
 }
 
+// A name of the picture list that ends in a star
+static void TestIconStar()
+{
+	static IconList l;
+	l.Parse("# a comment\nShip Deed|5\nShip Deed *|5\nShip Fuel|6\nShip Deed AB-0002|7\n", 8);
+	CHECK(l.count == 4 && l.refused == 0);
+	CHECK(l.Find("Ship Deed AB-0001") == 5);
+	CHECK(l.Find("Ship Deed AB-0002") == 7); // its own name goes first
+	CHECK(l.Find("Ship Deed") == 5 && l.Find("Ship Fuel") == 6);
+	CHECK(l.Find("Ship Fuels") == -1 && l.Find("Ship") == -1 && l.Find("") == -1);
+}
+
+// An adventure's two bags: the switch in the title's place, and nothing of one bag left in the other
+static void TestMsBags()
+{
+	Model md = Adventure();
+	md.open = true;
+	CHECK(BuildLayout(md, 1280, 720, 16, 0).bag[0].w == 0); // not told of two: no switch
+	{
+		Msg m;
+		m.Byte(MS_BAGS).Byte(0).Str("GEAR").Str("BELONGINGS");
+		md.OnMs(m.data(), m.size(), 1.0f);
+	}
+	CHECK(md.ms.bags && md.ms.bag == 0 && md.ms.head && md.FindKind(AK) && md.cells[0].kind == SWORD); // the bag it shows: nothing is lost
+	InvLayout L = BuildLayout(md, 1280, 720, 16, 0);
+	CHECK(L.bag[0].w > 0 && L.bag[1].x >= L.bag[0].R() && L.bag[1].R() < L.xBtn.x && L.bag[1].B() <= L.grid.y);
+	Ui ui;
+	ui.Reset();
+	ui.MouseDown(md, L, 0, L.bag[0].x + 3, L.bag[0].y + 3, 1.0f);
+	CHECK(ui.nout == 0); // the one it shows
+	ui.MouseDown(md, L, 0, L.bag[1].x + 3, L.bag[1].y + 3, 2.0f);
+	CHECK(ui.nout == 1 && ui.winDrag < 0);
+	if (ui.nout == 1)
+		CHECK_STR(ui.out[0].text, "h9inv bag 1");
+	{
+		Msg m;
+		m.Byte(MS_BAGS).Byte(1).Str("GEAR").Str("BELONGINGS");
+		md.OnMs(m.data(), m.size(), 2.0f);
+	}
+	CHECK(md.open && md.ms.bag == 1 && !md.ms.head && md.ms.tiers == 0 && !md.FindKind(AK) && md.Used() == 0);
+	md.search.open = true; // a window beside it: the switch is away
+	CHECK(BuildLayout(md, 1280, 720, 16, 0).bag[0].w == 0);
+	const int bad = md.msgsBad;
+	{
+		Msg m;
+		m.Byte(MS_BAGS).Byte(2).Str("A").Str("B");
+		md.OnMs(m.data(), m.size(), 3.0f);
+		Msg n;
+		n.Byte(MS_BAGS).Byte(0).Str("A"); // cut short
+		md.OnMs(n.data(), n.size(), 3.0f);
+	}
+	CHECK(md.msgsBad == bad + 2 && md.ms.bag == 1);
+	md.Clear();
+	CHECK(!md.ms.bags && md.ms.bag == 0);
+}
+
 static void TestMsDrawing()
 {
 	// Apollo RP's window: no MSInv, so nothing is drawn in a tier's colour and msscript's sheet is never looked in
@@ -2578,6 +2675,8 @@ int main()
 	TestWindowDrag();
 	TestSearchMoney();
 	TestMsWire();
+	TestIconStar();
+	TestMsBags();
 	TestMsDrawing();
 	printf("%d checks, %d failed\n", g_checks, g_fails);
 	return g_fails ? 1 : 0;

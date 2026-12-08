@@ -14,7 +14,7 @@
 namespace arpinv
 {
 const int MAX_CELLS = 128;   // cells a window holds, whatever the server says
-const int MAX_KINDS = 192;   // item kinds the client keeps a name for
+const int MAX_KINDS = 2048;  // item kinds the client keeps a name for: as many as ARP_Inventory has
 const int NAME_LEN = 33;     // an item's, a player's or a character's name, 32 characters
 const int DESC_LEN = 124;    // an item's description, 123 characters
 const int NOTE_LEN = 124;    // a line of the status row
@@ -44,9 +44,10 @@ enum
 	MS_KINDS = 3,  // byte n; n of { short item; byte tier (0 plain); string picture }
 	MS_MARKS = 4,  // short first; byte count; count of { byte flags }
 	MS_DETAIL = 5, // short item; byte tier; short rating; byte n; n of { string stat }
-	MS_PERK = 6    // short item; byte index; string name; string text
+	MS_PERK = 6,   // short item; byte index; string name; string text
+	MS_BAGS = 7    // byte bag shown; string the first's name; string the second's
 };
-const int MS_PROTOCOL = 1;   // the userinfo key _msinv: the MSInv this client reads
+const int MS_PROTOCOL = 2;   // the userinfo key _msinv: the MSInv this client reads
 const int MS_TIERS_MAX = 8;  // tiers the client keeps
 const int MS_TIER_LEN = 16;  // a tier's name, 15 characters
 const int MS_STATS = 3;      // stat lines of a rolled item
@@ -72,6 +73,9 @@ struct MsState
 	int power;
 	int cls;      // the class's number, -1 none
 	char className[NAME_LEN];
+	bool bags;    // the window has two bags to switch between: the gear (msscript's) and the belongings (Apollo RP's)
+	int bag;      // the one it shows
+	char bagName[2][MS_TIER_LEN];
 };
 
 // H9Trade ops
@@ -104,7 +108,9 @@ enum
 	SC_LEFT = 3,       // he left the game, or his character was loaded again
 	SC_RANGE = 4,      // the searcher moved away from him
 	SC_YOU = 5,        // the searcher died, was handcuffed, or lost his own inventory window to the server
-	SC_MAP = 6         // the map is changing, or the search was switched off
+	SC_MAP = 6,        // the map is changing, or the search was switched off
+	SC_BODY = 7,       // the body is gone
+	SC_THING = 8       // the container is gone (a ship that left)
 };
 
 // The words of a search that has ended, for the status row; none for one the player closed himself.
@@ -117,6 +123,8 @@ inline const char* SearchCloseText(int reason)
 	case SC_DIED: return "The search ended: he died.";
 	case SC_LEFT: return "The search ended: he left.";
 	case SC_RANGE: return "The search ended: you moved away.";
+	case SC_BODY: return "The body is gone.";
+	case SC_THING: return "It is gone.";
 	default: return "The search ended.";
 	}
 }
@@ -284,6 +292,9 @@ struct Search
 {
 	bool open;
 	bool over;         // his cells are over capacity
+	bool body;         // a dead player's body: what he carried
+	bool store;        // a hold or a crate: things go in as well
+	bool takeall;      // the server knows "h9inv s all"
 	int cells;         // the length of his grid
 	int money;         // his wallet as the server last told it, -1 when it has not: the window has no money row then
 	char name[NAME_LEN];
@@ -371,9 +382,15 @@ struct Model
 	{
 		if (id <= 0)
 			return nullptr;
+		// a kind stands at its number, or in the next free place after it; none is ever taken out alone
 		for (int i = 0; i < MAX_KINDS; i++)
-			if (kinds[i].used && kinds[i].id == id)
-				return &kinds[i];
+		{
+			Kind& k = kinds[(id + i) % MAX_KINDS];
+			if (!k.used)
+				return nullptr;
+			if (k.id == id)
+				return &k;
+		}
 		return nullptr;
 	}
 
@@ -388,10 +405,10 @@ struct Model
 		if (!k)
 		{
 			for (int i = 0; i < MAX_KINDS && !k; i++)
-				if (!kinds[i].used)
-					k = &kinds[i];
+				if (!kinds[(id + i) % MAX_KINDS].used)
+					k = &kinds[(id + i) % MAX_KINDS];
 			if (!k)
-				k = &kinds[0]; // the table is full: the oldest slot goes
+				k = &kinds[id % MAX_KINDS]; // the table is full: the one in its place goes
 			memset(k, 0, sizeof(*k));
 		}
 		else if (0 != strncmp(k->name, nm, NAME_LEN - 1))
@@ -521,6 +538,34 @@ struct Model
 			}
 			memcpy(ms.tier, t, sizeof(t));
 			ms.tiers = n;
+			return;
+		}
+		case MS_BAGS:
+		{
+			const int bag = r.Byte();
+			char nm[2][MS_TIER_LEN];
+			r.String(nm[0], sizeof(nm[0]));
+			r.String(nm[1], sizeof(nm[1]));
+			if (!r.ok || bag > 1)
+			{
+				msgsBad++;
+				return;
+			}
+			if (bag != ms.bag)
+			{
+				// the other bag's cells and item numbers are another server plugin's: nothing of this one's holds for them
+				ClearCells();
+				ClearSearch();
+				memset(kinds, 0, sizeof(kinds));
+				memset(msDetails, 0, sizeof(msDetails));
+				msDetailNext = 0;
+				ms.head = false;
+				ms.tiers = 0;
+				note[0] = 0;
+			}
+			ms.bags = true;
+			ms.bag = bag;
+			memcpy(ms.bagName, nm, sizeof(nm));
 			return;
 		}
 		case MS_HEAD:
@@ -966,6 +1011,9 @@ struct Model
 			ClearSearch();
 			search.open = true;
 			search.over = (fl & 1) != 0;
+			search.body = (fl & 2) != 0;
+			search.store = (fl & 4) != 0;
+			search.takeall = (fl & 8) != 0;
 			search.cells = ClampInt(cl, 0, MAX_CELLS);
 			memcpy(search.name, nm, sizeof(search.name));
 			return true;

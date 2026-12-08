@@ -24,6 +24,9 @@ void H9ArpInv_VidInit();
 // True while the inventory window is open: the cursor is up and the clicks are the window's.
 bool H9ArpInv_IsUp();
 
+// Where the window lies on the screen while it is open; false when it is not.
+bool H9ArpInv_Window(int& x, int& y, int& w, int& h);
+
 // cl_h9_arpinv is not 0: the game says in _h9vgui that it has the window (6) and not (5).
 bool H9ArpInv_Wanted();
 
@@ -35,5 +38,5 @@ void H9ArpInv_SyncMouse(int buttons);
 void H9ArpInv_HandleMouse(int buttons);
 
 // From TeamFortressViewport::KeyInput, before every other key rule: true when the window took the key (the game does not see it).
-bool H9ArpInv_KeyInput(bool down, int keynum);
+bool H9ArpInv_KeyInput(bool down, int keynum, const char* binding);
 // ---- end H9 ARP inventory -------------------------------------------------------------------------------------------------------

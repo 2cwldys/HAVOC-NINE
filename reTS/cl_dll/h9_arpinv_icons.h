@@ -69,14 +69,48 @@ struct IconList
 		}
 	}
 
-	// The frame of an item's picture, -1 for none. The name is compared exactly, case and all.
+	// The frame of an item's picture, -1 for none: by its name, else by its name without the grade ("Fine AK47", "AK47 (equipped)")
 	int Find(const char* name) const
+	{
+		const int frame = FindName(name);
+		char plain[NAME_LEN];
+		return frame < 0 && PlainName(name, plain, sizeof(plain)) ? FindName(plain) : frame;
+	}
+
+	// The name without msscript's grade before it and " (equipped)" after it; false when it has neither
+	static bool PlainName(const char* name, char* out, int size)
+	{
+		static const char* const grades[] = {"Worn ", "Sound ", "Fine ", "Prized ", "Singular "};
+		if (!name)
+			return false;
+		const char* p = name;
+		for (const char* g : grades)
+			if (0 == strncmp(name, g, strlen(g)))
+				p = name + strlen(g);
+		snprintf(out, size, "%s", p);
+		char* end = strstr(out, " (");
+		if (end && end != out)
+			*end = 0;
+		else
+			end = nullptr;
+		return out[0] && (p != name || end);
+	}
+
+	// The name is compared exactly, case and all; else a name of the list that ends in a star is the picture of every item that starts with what stands
+	// before it ("Ship Deed *").
+	int FindName(const char* name) const
 	{
 		if (!name)
 			return -1;
 		for (int i = 0; i < count; i++)
 		{
 			if (0 == strcmp(entries[i].name, name))
+				return entries[i].frame;
+		}
+		for (int i = 0; i < count; i++)
+		{
+			const int n = (int)strlen(entries[i].name) - 1;
+			if (n > 0 && entries[i].name[n] == '*' && 0 == strncmp(entries[i].name, name, n))
 				return entries[i].frame;
 		}
 		return -1;

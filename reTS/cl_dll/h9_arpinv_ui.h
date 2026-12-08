@@ -80,6 +80,7 @@ struct InvLayout
 	int scols, stotalRows, svisRows, sfirstRow; // the same of the search window's grid
 	// the inventory window
 	IRect win, xBtn, grid, info, status, hint, tidy, scrollUp, scrollDn;
+	IRect bag[2]; // an adventure's two bags, in the title's place (empty: there is no switch)
 	IRect act[ACT_BUTTONS];
 	// the exchange window
 	IRect twin, tx, offerMine, offerTheirs, myMoney, theirMoney, quick[4], sealBtn, withdrawBtn, mySeal, theirSeal, tstatus;
@@ -209,7 +210,7 @@ inline void ApplyOffsets(InvLayout& L, const WinOffsets& o)
 {
 	{
 		IRect* parts[] = {&L.xBtn, &L.grid, &L.info, &L.status, &L.hint, &L.tidy, &L.scrollUp, &L.scrollDn,
-						  &L.act[0], &L.act[1], &L.act[2], &L.act[3], &L.act[4]};
+						  &L.act[0], &L.act[1], &L.act[2], &L.act[3], &L.act[4], &L.bag[0], &L.bag[1]};
 		ShiftWindow(L.win, parts, (int)(sizeof(parts) / sizeof(parts[0])), L.sw, L.sh, o.dx[0], o.dy[0]);
 	}
 	if (L.trade)
@@ -245,6 +246,39 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	int scols = 6;
 	int invW = 0;
 	int swW = 0;
+
+	// whole rows first: the widest grids whose cells fill every row and that fit the screen; beside a search the two are kept alike
+	int whole = 0;
+	for (int c = 8; c >= (compact ? 3 : 4); c--)
+	{
+		if (md.slots > c && md.slots % c)
+			continue;
+		const int rest = sw - 8 - (m.pad * 2 + GridW(m, c) + (infoW ? m.gap * 2 + infoW : 0));
+		if (!L.search)
+		{
+			if (rest >= (L.trade ? 12 + twW : 0))
+			{
+				cols = c;
+				break;
+			}
+			continue;
+		}
+		for (int s = 8; s >= 3; s--)
+		{
+			if (md.search.cells % s || rest < 12 + m.pad * 2 + GridW(m, s))
+				continue;
+			// 48 cells stand in six columns, not in eight
+			const int worth = (c < s ? c : s) * 100 + c * 10 + (s == 8 && md.search.cells % 6 == 0 ? 0 : s);
+			if (worth > whole)
+			{
+				whole = worth;
+				cols = c;
+				scols = s;
+			}
+		}
+	}
+
+	// else as many columns as fit
 	for (;;)
 	{
 		invW = m.pad * 2 + GridW(m, cols) + (infoW ? m.gap * 2 + infoW : 0);
@@ -327,6 +361,12 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	L.win = IRect(wx, wy, invW, winH);
 	const int xs = m.ch + 8;
 	L.xBtn = IRect(L.win.R() - m.pad - xs + 6, L.win.y + 8, xs, xs);
+	if (md.ms.bags && !L.Compact())
+	{
+		const int bw = m.ch * 8 + 8;
+		L.bag[0] = IRect(L.win.x + m.pad, L.xBtn.y, bw, xs);
+		L.bag[1] = IRect(L.bag[0].R() + m.gap, L.xBtn.y, bw, xs);
+	}
 	L.grid = IRect(L.win.x + m.pad, L.win.y + m.titleH + 8, GridW(m, cols), gridH);
 	if (infoW)
 		L.info = IRect(L.grid.R() + m.gap * 2, L.grid.y, infoW, innerH);
@@ -985,6 +1025,15 @@ struct Ui
 			down = false;
 			return;
 		}
+		for (int b = 0; b < 2; b++)
+		{
+			if (!L.bag[b].Has(x, y))
+				continue;
+			if (b != md.ms.bag)
+				Say("h9inv bag %d", b);
+			down = false;
+			return;
+		}
 		// the title bar of a window takes hold of it: the cursor drags it until the button is let go
 		const int held = TitleAt(L, x, y);
 		if (held >= 0)
@@ -1041,6 +1090,15 @@ struct Ui
 			if (L.stakeOne.Has(x, y) || L.stakeAll.Has(x, y))
 			{
 				down = false;
+				if (md.search.takeall && L.stakeAll.Has(x, y))
+				{
+					bool any = md.search.body && md.search.money > 0;
+					for (int i = 0; i < md.search.cells && i < MAX_CELLS && !any; i++)
+						any = md.search.theirs[i].kind != 0;
+					if (any)
+						Say("h9inv s all");
+					return;
+				}
 				if (sSelected >= 0 && sSelected < MAX_CELLS && md.search.theirs[sSelected].kind != 0)
 					Say("h9inv s take %d %d", sSelected, L.stakeOne.Has(x, y) ? 1 : md.search.theirs[sSelected].n);
 				return;
@@ -1227,6 +1285,11 @@ struct Ui
 				const int oc = L.OfferAt(0, x, y, md.trade.cells);
 				const int n = shift ? 1 : (c.n - c.reserved > 0 ? c.n - c.reserved : c.n);
 				Say("h9inv x offer %d %d %d", fromCell, n, (oc >= 0 && md.trade.mine[oc].kind == 0) ? oc : 255);
+				return;
+			}
+			if (L.search && md.search.store && L.swin.Has(x, y))
+			{
+				Say("h9inv s put %d %d", fromCell, shift ? 1 : c.n);
 				return;
 			}
 			const bool insideWindow = L.win.Has(x, y) || (L.trade && L.twin.Has(x, y)) || (L.search && L.swin.Has(x, y));
