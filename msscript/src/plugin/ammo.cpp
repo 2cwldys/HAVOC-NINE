@@ -146,11 +146,12 @@ static const tsgun_t s_Weapons[] = {
 	{39, "PPSh-41", 14, 71, P},
 	{40, "Laser Rifle", 15, 35, S},
 	{41, "Mech Rocket", 8, 4, H},
+	{42, "Red Laser MG42", 16, 100, H},
 };
 #undef P
 #undef S
 #undef H
-#define AMMO_TSW_MAX 42 // TS's ids 0..41 (24 the grenade, 25 and 35 knives, 29 the flag, 34 the katana: no rounds)
+#define AMMO_TSW_MAX 43 // TS's ids 0..42 (24 the grenade, 25 and 35 knives, 29 the flag, 34 the katana: no rounds)
 #define AMMO_GUNS (sizeof(s_Weapons) / sizeof(s_Weapons[0]))
 
 static const tsgun_t *TSGun(int Id)
@@ -245,7 +246,7 @@ struct ammostate_t
 	float NetAt;	// the next magazine back (0: not counting)
 	float NextSay;
 };
-static ammostate_t s_State[33];
+static ammostate_t s_State[MAXPLAYERS + 1];
 
 // The boss phases seen (strike.cpp's bosses, by index)
 #define AMMO_BOSSES 8
@@ -335,7 +336,7 @@ struct gun_t
 
 static CBasePlayer *AmmoPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -568,9 +569,9 @@ static void FightDrop(const Vector &Center, float Reach, const float *Per, bool 
 {
 	if (!On())
 		return;
-	CBasePlayer *pIn[32];
+	CBasePlayer *pIn[MAXPLAYERS];
 	int Players = 0;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = AmmoPlayer(idx);
 		if (!Ours(pPlayer))
@@ -728,7 +729,7 @@ void MSAmmo_Think()
 			p.pEdict->v.renderamt = 255;
 		}
 	}
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = AmmoPlayer(idx);
 		ammostate_t &St = s_State[idx];
@@ -768,7 +769,7 @@ void MSAmmo_Think()
 void MSAmmo_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 		memset(&s_State[idx], 0, sizeof(ammostate_t));
 }
 
@@ -851,7 +852,7 @@ static void SelfTest()
 	// the table: every gun has a caliber and a clip
 	bool TableOk = true;
 	for (unsigned i = 0; i < AMMO_GUNS; i++)
-		TableOk = TableOk && s_Weapons[i].Caliber > 0 && s_Weapons[i].Caliber < 16 && s_Weapons[i].Clip > 0 && s_Weapons[i].Id < AMMO_TSW_MAX;
+		TableOk = TableOk && s_Weapons[i].Caliber > 0 && s_Weapons[i].Caliber <= 16 && s_Weapons[i].Clip > 0 && s_Weapons[i].Id < AMMO_TSW_MAX;
 	CHECK(TableOk, "every gun in the table has a caliber and a clip");
 	// with the game: each caliber's cap from reTS
 	const rets_interface_t *pReTS = MSPlugin_ReTS();
@@ -906,7 +907,7 @@ static void Cmd_Ammo()
 		int Count = CMD_ARGC() >= 5 ? max(1, min(atoi(CMD_ARGV(4)), AMMO_MAX_LIVE)) : 1;
 		bool All = !stricmp(CMD_ARGV(2), "all");
 		int One = atoi(CMD_ARGV(2));
-		for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+		for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 		{
 			CBasePlayer *pPlayer = AmmoPlayer(idx);
 			if (!pPlayer || (!All && idx != One))
@@ -930,7 +931,7 @@ static void Cmd_Ammo()
 			SERVER_PRINT(UTIL_VarArgs("msscript:   %s at %.0f %.0f %.0f, %.0f s left%s\n", s_ClassName[s_Live[i].Class], O.x, O.y, O.z, s_Live[i].Dies - gpGlobals->time,
 									  s_Live[i].Blinking ? ", blinking" : ""));
 		}
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = AmmoPlayer(idx);
 		if (!pPlayer)
@@ -959,3 +960,16 @@ void MSAmmo_Register()
 {
 	REG_SVR_COMMAND("msscript_ammo", Cmd_Ammo);
 }
+
+// A player's slow motion as reTS keeps it, for host/slowmo.cpp: the rate he slows others to while his own runs
+// (m_flSlowMotionRamp), and the rate he is brought to himself (m_flSlowMotionTarget)
+static void ReadSlowMotion(edict_t *pPlayer, float &Others, float &Own)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	if (!pReTS || !pReTS->GetSlowMotionScale || !pReTS->GetSlowMotionRamp || !pReTS->GetSlowMotionTarget)
+		return;
+	if (pReTS->GetSlowMotionScale(pPlayer) != 0)
+		Others = pReTS->GetSlowMotionRamp(pPlayer);
+	Own = pReTS->GetSlowMotionTarget(pPlayer);
+}
+void MSAmmo_ReadSlowMotion() { MSSlow_SetReader(ReadSlowMotion); }

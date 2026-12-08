@@ -7,7 +7,7 @@
 //    the fists. A weapon is given as TS's own ground weapon gives one (a ts_groundweapon the player uses:
 //    CTSGroundWeapon::GetWeapon, which no weaponrestriction refuses), and taken back as the weapon bar's right click
 //    drops one (drop_<id>). The skill a blow teaches and the damage it does are the item's (MSEquip_HitSkill,
-//    MSEquip_HitDamage), the item being the one whose TS weapon is in hand (its view model);
+//    MSEquip_HitDamage), the item being the one whose TS weapon is in hand (ActiveSlot);
 //  - a gun (an item script naming TS_WEAPON, ours: scripts/items/gun_*) is held as that TS gun. A primary-slot gun
 //    never runs dry (TS's reserve is kept full); any other is fed from the ammo item it names (GUN_AMMO): its clip is
 //    loaded from the ammo carried, its reserve always shows what is carried (a reload's rounds leave the inventory),
@@ -24,7 +24,20 @@
 //    equipped gun fits and the move speed is the class's alone (classplay.cpp: GetSpeedBySlots is 330 at 81);
 //  - TS's own drop (the weapon bar's right click, drop_<id>, and the drop key) is refused for an equipped weapon
 //    (MSEquip_Command): it came straight back from MSEquip_Think, the two fighting. Only the inventory takes one away;
-//  - at a new life the missing guns are given together, the primary last, so the one in hand is the primary.
+//  - at a new life the missing guns are given together, the primary last, so the one in hand is the primary;
+//  - one that a mutant knocked out of the hands (knockaway.cpp) lies on the ground for KNOCK_AWAY seconds. Its owner may pick
+//    it up; after that it is back by itself, and the rounds of its clip are back with the ammo carried.
+// On a roleplay map the gear of a character who is joined to Apollo RP's inventory (gearshare.cpp) is held beside TS's own
+// weapons: an equipped weapon is given once a life and bound (rets_api.h BindWeapons), so it is never dropped, disarmed or
+// stored as a gun of its own: it is the item in the inventory that is dropped, traded or lost, and the weapon goes with it. One
+// that is gone from the hands some other way is put away. The weight counts there, and so many are held as it allows
+// (inventory.h MSSLOT_EXTRA); two of a kind that TS holds as a pair become that pair. The rounds are TS's and Apollo RP's
+// there: the first gun of a caliber in a life comes with all its spare rounds, every later one is loaded from what is left, and
+// what is in a gun that is put away goes back to them.
+// Gear wears (m_GearLinked: it is Apollo RP's item, whose key has its state, inventory.h MSSTATE_*): guns by the rounds they
+// fire, blades by their hits, armour by the blows it takes; msscript_wear says how fast. Down to half of its condition it is as
+// good as new, below that it does less, half as much when broken. Other players feel that too (rets_api.h SetHitScale), but
+// not the grade, which is for monsters.
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -42,6 +55,7 @@
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
 #include "hitmath.h" // the skill's part of a hit, and critical hits
 #include "selftest.h" // msscript_crit test
+#include "gearshare.h"
 
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
@@ -54,7 +68,8 @@ float MSHost_TypedDamage(CBasePlayer *pBy, CMSMonster *pMonster, float flDamage,
 #define TSW_KATANA 34
 #define TSW_SEALKNIFE 35
 #define TSW_MECHROCKET 41 // HAVOC 9's Mech rocket launcher: its rocket's blast is a TraceAttack of DMG_BLAST by its owner
-#define TSW_COUNT 42 // TS 3.0's 0..37, 38 unused, HAVOC 9's PPSh-41 39, laser rifle 40, Mech rocket 41
+#define TSW_COMBATKNIFE 25
+#define TSW_COUNT 43 // TS 3.0's 0..37, 38 unused, HAVOC 9's PPSh-41 39, laser rifle 40, Mech rocket 41, red laser MG42 42
 
 // Each TS weapon's caliber, the reserve it draws from (reTS's ts_weapon_info.cpp kCaliber, and H9's 39..41); 0: none
 static const int s_Caliber[TSW_COUNT] = {
@@ -62,7 +77,43 @@ static const int s_Caliber[TSW_COUNT] = {
 	/*10*/ 2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
 	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, 0,
 	/*30*/ 7, 11, 4, 3, 0, 0, 13, 12, 0, 14,
-	/*40*/ 15, 8};
+	/*40*/ 15, 8, 16};
+
+// The item each TS weapon is as gear: what Apollo RP's item of that weapon becomes when it is used (MSEquip_ItemOf)
+static const char *s_GearItem[TSW_COUNT] = {
+	NULL, "gun_glock18", "gun_beretta", "gun_uzi", "gun_m3", "gun_m4", "gun_mp5sd", "gun_mp5k", "gun_berettas", "gun_mk23",
+	NULL, "gun_usas", "gun_deagle", "gun_ak47", "gun_fiveseven", "gun_aug", NULL, "gun_skorpion", "gun_m82", "gun_mp7",
+	"gun_spas12", "gun_colts", "gun_glock20", "gun_ump45", NULL, "blade_combatknife", "gun_mossberg", "gun_m16", "gun_ruger", NULL,
+	NULL, "gun_bull", "gun_m60", "gun_sawedoff", "blade_katana", "blade_sealknife", "gun_contender", NULL, NULL,
+	"gun_ppsh41", "gun_laserrifle", "gun_mechrocket", "gun_mg42"};
+
+// The pair TS makes of two of a weapon, 0: none; and the one a pair is made of
+static int PairOf(int Weapon)
+{
+	switch (Weapon)
+	{
+	case 9: return 10;	// MK23
+	case 3: return 16;	// Mini-Uzi
+	case 14: return 30; // Five-seveN
+	case 17: return 37; // Skorpion
+	}
+	return 0;
+}
+static int OneOf(int Pair)
+{
+	switch (Pair)
+	{
+	case 10: return 9;
+	case 16: return 3;
+	case 30: return 14;
+	case 37: return 17;
+	}
+	return 0;
+}
+
+// The Berettas are a pair that is one item: TS gives them as one and one more, and holds both kinds then. The one, 0: no such pair
+static int PartOf(int Weapon) { return Weapon == 8 ? 2 : 0; }
+static unsigned long long Bits(int Weapon) { return (1ull << Weapon) | (PartOf(Weapon) ? 1ull << PartOf(Weapon) : 0); }
 
 // Each TS weapon's view model (reTS's ts_weapon_info.cpp), the name after models/: what tells which one is in hand
 static const char *s_ViewModel[TSW_COUNT] = {
@@ -70,7 +121,7 @@ static const char *s_ViewModel[TSW_COUNT] = {
 	"v_mk23_akimbo", "v_usas", "v_desert", "v_ak47", "v_fnh", "v_aug", "v_uzi_akimbo", "v_skorpion", "v_m82", "v_pdw",
 	"v_spas12", "v_gold", "v_glock22", "v_ump", "v_m61", "v_knife", "v_mossberg", "v_m16", "v_ruger", "v_knife",
 	"v_fnh_akimbo", "v_bull", "v_m60", "v_sawedoff", "v_katana", "v_sealknife", "v_contender", "v_skorpion_ak", "",
-	"h9/v_ppsh41", "h9/v_laserrifle", "h9/v_mechrocket"};
+	"h9/v_ppsh41", "h9/v_laserrifle", "h9/v_mechrocket", "h9/v_mg42"};
 
 struct equipstate_t
 {
@@ -94,8 +145,30 @@ struct equipstate_t
 	int Refused[MSSLOTS];		 // gives the game refused in a row (logged once, then tried less often)
 	int SlotsSig;				 // MSSlots: what was last sent (0: nothing yet), and when
 	float SlotsAt;
+	int KnockWeapon; // the equipped weapon that was knocked out of the hands (0: none), until when it stays away
+	float KnockUntil;
+	edict_t *pKnockGun; // on the ground, and its object (the edict may be another thing's by then)
+	void *pKnockPrivate;
+	int KnockClip; // a fed gun's rounds in it, and of which ammo
+	char KnockAmmo[64];
+	unsigned long long Bound; // a roleplay map: the TS weapons that are the gear's, a bit for each
+	unsigned Calibers;		  // and the calibers whose spare rounds this life has had
+	float NextAdopt;		  // a weapon of TS's own is looked for again then
+	// Wear
+	int ShotWeapon, ShotClip; // the gun in hand and its clip at the last look
+	int BladeHits, BladeCell; // hits on monsters since then, and with which cell
+	int Blows;				  // and the blows the armour took
+	float HitScale;			  // as the game library was told, 0: not yet
 };
-static equipstate_t s_State[33];
+static cvar_t s_WearCvar = {"msscript_wear", "100", FCVAR_SERVER | FCVAR_UNLOGGED}; // full clips a gun fires from new to broken; 0: nothing wears
+static cvar_t s_FoundCvar = {"msscript_found_wear", "3 12", FCVAR_SERVER | FCVAR_UNLOGGED}; // how worn a weapon off the ground is, from and to (0 as new, 15 broken)
+#define WEAR_HITS 6.0f	 // a blade's hits for each of those clips
+#define WEAR_BLOWS 3.0f // the blows an armour takes for each
+#define WEAR_CLIP 10	 // a smaller clip wears a gun as one of so many rounds
+#define KNOCK_AWAY 8.0f
+static equipstate_t s_State[MAXPLAYERS + 1];
+// the Bound of a player who left, until the next one is in that place: ARP_H9Guns may ask for it after MSEquip_Left
+static unsigned long long s_LeftBound[MAXPLAYERS + 1];
 static float s_NextThink;
 static bool s_KeepRoom = true; // msscript_equip room 0 turns KeepRoom off, to see TS's weight limit at work (a test)
 
@@ -106,6 +179,10 @@ static bool SlotsRule()
 {
 	return MSHost_Mode() == MSMODE_ADVENTURE || MSHost_Mode() == MSMODE_SURVIVAL;
 }
+
+static int SlotOfWeapon(CBasePlayer *pPlayer, int Weapon);
+// A roleplay map, and the character's gear is in Apollo RP's inventory: what is equipped is held beside TS's own weapons
+static bool GearRule(CBasePlayer *pPlayer) { return MSHost_Mode() == MSMODE_RP && pPlayer->m_GearLinked; }
 
 // TS's free slots back at 81, so the next gun fits whatever is carried (TS's TSInit sets them back at each spawn)
 static void KeepRoom(CBasePlayer *pPlayer)
@@ -119,7 +196,7 @@ static void KeepRoom(CBasePlayer *pPlayer)
 
 static CBasePlayer *EquipPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -128,7 +205,7 @@ static CBasePlayer *EquipPlayer(int idx)
 static equipstate_t *State(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer->entindex();
-	return idx >= 1 && idx <= 32 ? &s_State[idx] : NULL;
+	return idx >= 1 && idx <= MAXPLAYERS ? &s_State[idx] : NULL;
 }
 
 static const msitemkind_t *CellKind(CBasePlayer *pPlayer, int Cell)
@@ -147,17 +224,23 @@ static unsigned SlotRoll(CBasePlayer *pPlayer, int Slot)
 {
 	return Slot >= 0 && Slot < MSSLOTS ? MSInv_Roll(pPlayer, pPlayer->m_SlotCell[Slot]) : 0;
 }
+// What is mounted on a slot's gun, TS's bits
+static int SlotAttach(CBasePlayer *pPlayer, int Slot)
+{
+	const msitemkind_t *pKind = SlotKind(pPlayer, Slot);
+	return pKind && pKind->TSWeapon > 0 ? (int)(MSInv_State(pPlayer, pPlayer->m_SlotCell[Slot]) & MSSTATE_ATTACH) : 0;
+}
 // A cell's item as named to the player: "Fine AK47"
 static msstring CellName(CBasePlayer *pPlayer, int Cell)
 {
 	return MSRoll_Name(CellKind(pPlayer, Cell), MSInv_Roll(pPlayer, Cell));
 }
-// An armour's protection, 0 to 0.9: the script's, by the roll's rating and protection stat
-static float ArmourProtection(const msitemkind_t *pKind, unsigned Roll)
+// An armour's protection, 0 to 0.9: the script's, by the roll's rating and protection stat, and by its wear
+static float ArmourProtection(const msitemkind_t *pKind, unsigned Roll, unsigned State)
 {
 	if (!pKind || pKind->Type != MSITEM_ARMOR)
 		return 0;
-	float p = pKind->Protection / 100.0f * MSRoll_Scale(pKind, Roll) * (1 + MSRoll_Stat(pKind, Roll, MSRSTAT_PROTECTION));
+	float p = pKind->Protection / 100.0f * MSRoll_Scale(pKind, Roll) * (1 + MSRoll_Stat(pKind, Roll, MSRSTAT_PROTECTION)) * MSState_Factor(State);
 	return max(0.0f, min(p, 0.9f));
 }
 
@@ -168,6 +251,8 @@ static int StandIn(const msitemkind_t *pKind)
 		return -1;
 	if (pKind->TSWeapon > 0)
 		return pKind->TSWeapon < TSW_COUNT ? pKind->TSWeapon : -1;
+	if (pKind->Blade > 0)
+		return pKind->Blade < TSW_COUNT ? pKind->Blade : -1;
 	msitemkind_t *k = const_cast<msitemkind_t *>(pKind);
 	if (k->Skill == "smallarms")
 		return TSW_SEALKNIFE;
@@ -189,16 +274,35 @@ static int CaliberOf(int Weapon)
 	return Weapon > 0 && Weapon < TSW_COUNT ? s_Caliber[Weapon] : 0;
 }
 
-// A gun fed from carried ammo; a primary-slot gun, or one naming no ammo, never runs dry
+// A gun fed from carried ammo; a primary-slot gun, or one naming no ammo, never runs dry. On a roleplay map none is: the rounds
+// are Apollo RP's there
 static bool Fed(const msitemkind_t *pKind)
 {
-	return pKind && pKind->TSWeapon > 0 && pKind->Ammo.len() && MSItem_Slot(pKind) != MSSLOT_PRIMARY;
+	return pKind && pKind->TSWeapon > 0 && pKind->Ammo.len() && MSItem_Slot(pKind) != MSSLOT_PRIMARY && MSHost_Mode() != MSMODE_RP;
 }
 
 static const char *SlotName(int Slot)
 {
-	static const char *Names[MSSLOTS] = {"primary", "special", "heavy", "melee"};
-	return Slot >= 0 && Slot < MSSLOTS ? Names[Slot] : "no";
+	static const char *Names[MSSLOTS_KEYED] = {"primary", "special", "heavy", "melee"};
+	return Slot >= 0 && Slot < MSSLOTS_KEYED ? Names[Slot] : Slot >= 0 && Slot < MSSLOTS ? "extra" : "no";
+}
+
+// The item a TS weapon is as gear, NULL: none
+const char *MSEquip_ItemOf(int Weapon)
+{
+	return Weapon > 0 && Weapon < TSW_COUNT ? s_GearItem[Weapon] : NULL;
+}
+// A weapon of that kind in the hands or at the belt that is no item of the inventory: TS's own
+bool MSEquip_HoldsOwn(CBasePlayer *pPlayer, int Weapon)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	int idx = pPlayer->entindex();
+	if (MSHost_Mode() != MSMODE_RP || !pReTS || Weapon <= 0 || Weapon >= TSW_COUNT || idx < 1 || idx > MAXPLAYERS)
+		return false;
+	for (int w = Weapon; w; w = PartOf(w))
+		if (pReTS->GetWeaponOwned(pPlayer->edict(), w) && !((s_State[idx].Bound >> w) & 1))
+			return true;
+	return false;
 }
 
 // Rounds of an ammo item taken out of the inventory, from the last cells first: how many there were to take
@@ -247,18 +351,22 @@ static void KeyValue(edict_t *pEdict, const char *pszKey, const char *pszValue)
 // A TS weapon into the player's hands: a ground weapon where the player stands, used by the player, then gone
 static bool GiveTSWeapon(CBasePlayer *pPlayer, int Weapon, int Slot)
 {
-	edict_t *pGround = CREATE_NAMED_ENTITY(ALLOC_STRING("ts_groundweapon"));
-	if (FNullEnt(pGround) || !pGround->pvPrivateData)
-		return false;
-	KeyValue(pGround, "tsweaponid", UTIL_VarArgs("%d", Weapon));
-	KeyValue(pGround, "wduration", "0");
-	KeyValue(pGround, "wextraclip", "0");
-	pGround->v.spawnflags = 0; // no silencer, laser, light or scope
-	pGround->v.origin = pPlayer->pev->origin;
-	KeepRoom(pPlayer); // TS's weight limit would refuse it otherwise
-	gpGamedllFuncs->dllapi_table->pfnSpawn(pGround);
-	gpGamedllFuncs->dllapi_table->pfnUse(pGround, pPlayer->edict());
-	REMOVE_ENTITY(pGround);
+	int Attach = Slot >= 0 ? SlotAttach(pPlayer, Slot) : 0;
+	for (int i = PartOf(Weapon) ? 2 : 1; i > 0; i--)
+	{
+		edict_t *pGround = CREATE_NAMED_ENTITY(ALLOC_STRING("ts_groundweapon"));
+		if (FNullEnt(pGround) || !pGround->pvPrivateData)
+			return false;
+		KeyValue(pGround, "tsweaponid", UTIL_VarArgs("%d", Weapon));
+		KeyValue(pGround, "wduration", "0");
+		KeyValue(pGround, "wextraclip", "0");
+		pGround->v.spawnflags = Attach;
+		pGround->v.origin = pPlayer->pev->origin;
+		KeepRoom(pPlayer); // TS's weight limit would refuse it otherwise
+		gpGamedllFuncs->dllapi_table->pfnSpawn(pGround);
+		gpGamedllFuncs->dllapi_table->pfnUse(pGround, pPlayer->edict());
+		REMOVE_ENTITY(pGround);
+	}
 	if (equipstate_t *St = State(pPlayer))
 	{
 		St->NextGive = gpGlobals->time + 0.3f;
@@ -289,7 +397,7 @@ static void FeedGun(CBasePlayer *pPlayer, int Slot, int Weapon, const msitemkind
 	const rets_interface_t *pReTS = MSPlugin_ReTS();
 	equipstate_t *St = State(pPlayer);
 	int Caliber = CaliberOf(Weapon);
-	if (!pReTS || !pReTS->GetAmmoReserve || !pReTS->SetAmmoReserve || Caliber <= 0 || !pKind || !St || Slot < 0 || Slot >= MSSLOTS)
+	if (!pReTS || !pReTS->GetAmmoReserve || !pReTS->SetAmmoReserve || Caliber <= 0 || !pKind || !St || Slot < 0 || Slot >= MSSLOTS || MSHost_Mode() == MSMODE_RP)
 		return;
 	int Now = pReTS->GetAmmoReserve(pPlayer->edict(), Caliber);
 	int Cap = pReTS->GetAmmoMaxCarry ? pReTS->GetAmmoMaxCarry(Caliber) : 0;
@@ -336,16 +444,101 @@ static void GiveWeapon(CBasePlayer *pPlayer, int Slot, int Weapon, const msitemk
 	LoadGun(pPlayer, Weapon, pKind);
 }
 
-// A TS weapon out of the player's hands: the client's drop_<id> (TS's weapon bar right click), which TS answers by
-// throwing it as a WorldGun; MSEquip_Think takes that off the ground. A fed gun of the character's (pKind) first gives
-// the rounds in its clip back to the ammo carried; the reserve is emptied either way
+static void Bind(CBasePlayer *pPlayer, equipstate_t &St, unsigned long long Weapons)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	if (St.Bound == Weapons || !pReTS || pReTS->version < 10)
+		return;
+	St.Bound = Weapons;
+	pReTS->BindWeapons(pPlayer->edict(), (unsigned)(Weapons & 0xFFFFFFFF), (unsigned)(Weapons >> 32));
+}
+
+static bool IsBound(equipstate_t &St, int Weapon) { return Weapon > 0 && Weapon < TSW_COUNT && ((St.Bound >> Weapon) & 1); }
+
+// A roleplay map: the weapon of a slot into the hands, bound and loaded; the second of two that make a pair makes the pair.
+// False: the game refused it (the weight, h9_customweapons 0)
+static bool GiveGear(CBasePlayer *pPlayer, equipstate_t &St, int Slot, int Weapon)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	edict_t *pEdict = pPlayer->edict();
+	int Pair = PairOf(Weapon), Other = -1, Caliber = CaliberOf(Weapon);
+	for (int s = 0; Pair && IsBound(St, Weapon) && s < MSSLOTS; s++)
+		if (s != Slot && St.Given[s] && StandIn(SlotKind(pPlayer, s)) == Weapon)
+			Other = s;
+	int Held = Other >= 0 ? Pair : Weapon;
+	int Rounds = Caliber > 0 ? max(0, pReTS->GetAmmoReserve(pEdict, Caliber)) : 0;
+	if (Other >= 0)
+	{
+		Rounds += max(0, pReTS->GetWeaponClip(pEdict, Weapon));
+		Bind(pPlayer, St, St.Bound & ~(1ull << Weapon)); // a bound one takes no second
+	}
+	bool Got = GiveTSWeapon(pPlayer, Weapon, Slot) && Owns(pPlayer, Held, Slot);
+	if (!Got)
+	{
+		St.Given[Slot] = false;
+		int Was[RETS_WS_COUNT];
+		if (PartOf(Weapon) && !IsBound(St, PartOf(Weapon)))
+			pReTS->TakeWeapon(pEdict, PartOf(Weapon), Was); // the first of the two may have come
+		if (Other >= 0)
+			Bind(pPlayer, St, St.Bound | (1ull << Weapon));
+		return false;
+	}
+	if (Caliber > 0)
+	{
+		St.ClipSize[Slot] = Other >= 0 ? St.ClipSize[Other] : max(0, pReTS->GetWeaponClip(pEdict, Weapon));
+		int Full = St.ClipSize[Slot] * (Other >= 0 ? 2 : 1), Cap = pReTS->GetAmmoMaxCarry(Caliber);
+		if (!((St.Calibers >> Caliber) & 1))
+		{
+			St.Calibers |= 1u << Caliber;
+			Rounds = Full + Cap;
+		}
+		int Clip = min(Full, Rounds), Rest = Rounds - Clip;
+		pReTS->SetWeaponClip(pEdict, Held, Clip);
+		pReTS->SetAmmoReserve(pEdict, Caliber, min(Rest, Cap));
+	}
+	Bind(pPlayer, St, St.Bound | Bits(Weapon) | (1ull << Held));
+	return true;
+}
+
+// And out of them: of a pair both go, and GearThink gives the one that is still equipped again
+static void TakeGear(CBasePlayer *pPlayer, equipstate_t &St, int Weapon, int Slot)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	edict_t *pEdict = pPlayer->edict();
+	int Pair = PairOf(Weapon), Held = IsBound(St, Pair) ? Pair : Weapon, Caliber = CaliberOf(Weapon);
+	if (!IsBound(St, Weapon) && Held == Weapon)
+		return; // another weapon of that kind is the player's own
+	int Rounds = 0;
+	if (Caliber > 0)
+		Rounds = max(0, pReTS->GetAmmoReserve(pEdict, Caliber)) + (Owns(pPlayer, Held, Slot) ? max(0, pReTS->GetWeaponClip(pEdict, Held)) : 0);
+	Bind(pPlayer, St, St.Bound & ~(Bits(Weapon) | (1ull << Held)));
+	int Was[RETS_WS_COUNT];
+	pReTS->TakeWeapon(pEdict, Held, Was);
+	if (Caliber > 0)
+		pReTS->SetAmmoReserve(pEdict, Caliber, min(Rounds, pReTS->GetAmmoMaxCarry(Caliber))); // what was in it, and what went with it
+	for (int s = 0; s < MSSLOTS; s++)
+		if (s == Slot || (Held != Weapon && StandIn(SlotKind(pPlayer, s)) == Weapon))
+			St.Given[s] = false, St.Caliber[s] = 0;
+}
+
+// A TS weapon out of the player's arsenal, with nothing on the ground. A fed gun of the character's (pKind) first gives the
+// rounds in its clip back to the ammo carried; on the slots' own maps the reserve is emptied either way. With an older game
+// library it is the client's drop_<id> (TS's weapon bar right click), which TS answers by throwing it as a WorldGun;
+// MSEquip_Think takes that off the ground
 static void TakeTSWeapon(CBasePlayer *pPlayer, int Weapon, int Slot = -1, const msitemkind_t *pKind = NULL)
 {
-	if (Weapon <= TSW_KUNGFU || (pPlayer->pev->flags & FL_FAKECLIENT))
-		return;
 	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	bool Takes = pReTS && pReTS->version >= 9 && pReTS->TakeWeapon;
+	if (Weapon <= TSW_KUNGFU || (!Takes && (pPlayer->pev->flags & FL_FAKECLIENT)))
+		return;
 	equipstate_t *St = State(pPlayer);
 	int Caliber = CaliberOf(Weapon);
+	if (MSHost_Mode() == MSMODE_RP)
+	{
+		if (Takes && St)
+			TakeGear(pPlayer, *St, Weapon, Slot);
+		return;
+	}
 	if (pReTS && Caliber > 0 && pReTS->GetWeaponOwned && pReTS->GetWeaponOwned(pPlayer->edict(), Weapon))
 	{
 		if (Fed(pKind))
@@ -360,21 +553,109 @@ static void TakeTSWeapon(CBasePlayer *pPlayer, int Weapon, int Slot = -1, const 
 		if (pReTS->SetAmmoReserve)
 			pReTS->SetAmmoReserve(pPlayer->edict(), Caliber, 0);
 	}
-	if (St && Weapon < TSW_COUNT)
-		St->DropOk[Weapon] = gpGlobals->time + 3.0f; // MSEquip_Command lets this one through
-	CLIENT_COMMAND(pPlayer->edict(), UTIL_VarArgs("drop_%d\n", Weapon));
+	int Was[RETS_WS_COUNT];
+	bool Taken = Takes && pReTS->TakeWeapon(pPlayer->edict(), Weapon, Was) > 0;
+	if (!Taken && !(pPlayer->pev->flags & FL_FAKECLIENT))
+	{
+		if (St && Weapon < TSW_COUNT)
+			St->DropOk[Weapon] = gpGlobals->time + 3.0f; // MSEquip_Command lets this one through
+		CLIENT_COMMAND(pPlayer->edict(), UTIL_VarArgs("drop_%d\n", Weapon));
+	}
 	if (St)
 	{
-		St->NextTake = gpGlobals->time + 2.0f;
+		St->NextTake = gpGlobals->time + (Taken ? 0.25f : 2.0f);
 		if (Slot >= 0 && Slot < MSSLOTS)
 			St->Given[Slot] = false, St->Caliber[Slot] = 0;
 	}
 }
 
-// The slot whose TS weapon is in hand, by the view model TS gave the player (-1: the fists, or none known). A high
-// zoom hides the view model: a bullet then is the first equipped gun's
+// The weapon in hand is knocked away (knockaway.cpp): the gun on the ground, NULL when the player keeps it. On the maps
+// where the slots rule it is kept from being handed straight back
+edict_t *MSEquip_KnockAway(CBasePlayer *pPlayer)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	equipstate_t *St = State(pPlayer);
+	if (!pReTS || pReTS->version < 8 || !pReTS->KnockWeapon || !St || St->KnockWeapon)
+		return NULL;
+	edict_t *pEdict = pPlayer->edict();
+	int Weapon = pReTS->GetActiveWeapon(pEdict);
+	if (Weapon <= TSW_KUNGFU || Weapon >= TSW_COUNT || Weapon == TSW_FLAG)
+		return NULL;
+	if ((St->Bound >> Weapon) & 1)
+		return NULL; // the gear on a roleplay map: the item stays with its owner
+	int Slot = -1;
+	for (int s = 0; SlotsRule() && s < MSSLOTS; s++)
+		if (StandIn(SlotKind(pPlayer, s)) == Weapon)
+			Slot = s;
+	const msitemkind_t *pKind = Slot >= 0 ? SlotKind(pPlayer, Slot) : NULL;
+	if (pKind)
+		FeedGun(pPlayer, Slot, Weapon, pKind); // a reload since the last look
+	int Clip = pReTS->GetWeaponClip(pEdict, Weapon);
+	edict_t *pGun = pReTS->KnockWeapon(pEdict);
+	if (FNullEnt(pGun))
+		return NULL;
+	if (pKind && !Owns(pPlayer, Weapon, Slot))
+	{
+		St->KnockWeapon = Weapon;
+		St->KnockUntil = gpGlobals->time + KNOCK_AWAY;
+		St->pKnockGun = pGun;
+		St->pKnockPrivate = pGun->pvPrivateData;
+		St->KnockClip = Fed(pKind) ? max(Clip, 0) : 0;
+		strncpy(St->KnockAmmo, Fed(pKind) ? Str(pKind->Ammo) : "", sizeof(St->KnockAmmo) - 1);
+		St->KnockAmmo[sizeof(St->KnockAmmo) - 1] = 0;
+		St->Given[Slot] = false;
+	}
+	return pGun;
+}
+
+static bool KnockedGun(equipstate_t &St, edict_t *pGun)
+{
+	return St.KnockWeapon && pGun && pGun == St.pKnockGun && !pGun->free && pGun->pvPrivateData == St.pKnockPrivate;
+}
+
+// The knocked away weapon's time on the ground: over when its owner has it again, or after KNOCK_AWAY
+static void KnockThink(CBasePlayer *pPlayer, equipstate_t &St, bool Living)
+{
+	if (!St.KnockWeapon)
+		return;
+	bool Back = Living && Owns(pPlayer, St.KnockWeapon, -1);
+	if (!Back && Living && gpGlobals->time < St.KnockUntil)
+		return;
+	if (KnockedGun(St, St.pKnockGun))
+		St.pKnockGun->v.flags |= FL_KILLME;
+	if (!Back && St.KnockClip > 0 && St.KnockAmmo[0])
+		MSInv_Give(pPlayer, St.KnockAmmo, St.KnockClip);
+	St.KnockWeapon = 0;
+	St.pKnockGun = NULL;
+}
+
+// The TS weapon in hand as the game itself says it, also while a zoom hides the view model; -1: it cannot say (no reTS)
+static int InHand(CBasePlayer *pPlayer)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	return pReTS && pReTS->version >= 7 && pReTS->GetActiveWeapon ? pReTS->GetActiveWeapon(pPlayer->edict()) : -1;
+}
+
+// The skill of a TS gun that is in hand without being an equipped item (Apollo RP's, one picked up), by its id; -1: no gun
+static int SkillOfWeapon(int Weapon)
+{
+	enum { N = -1, S = SKILL_SIDEARMS, P = SKILL_PRIMARIES, X = SKILL_SPECIALS, H = SKILL_HEAVY, E = SKILL_ENERGY };
+	static const int Skills[] = {
+		/* 0*/ N, S, S, P, X, P, P, P, S, S,
+		/*10*/ S, X, S, P, S, P, P, P, X, P,
+		/*20*/ X, S, S, P, N, N, X, P, S, N,
+		/*30*/ S, S, H, X, N, N, S, P, N, P,
+		/*40*/ E, H, H};
+	return Weapon >= 0 && Weapon < (int)(sizeof(Skills) / sizeof(Skills[0])) ? Skills[Weapon] : -1;
+}
+
+// The slot whose TS weapon is in hand (-1: the fists, or a weapon that is no slot's). Where the game cannot say it, by the
+// view model TS gave the player; a high zoom hides that, and a bullet then is the first equipped gun's
 static int ActiveSlot(CBasePlayer *pPlayer, int bitsDamageType = 0)
 {
+	int Weapon = InHand(pPlayer);
+	if (Weapon >= 0)
+		return SlotOfWeapon(pPlayer, Weapon);
 	const char *pszView = STRING(pPlayer->pev->viewmodel);
 	if (pszView && !strnicmp(pszView, "models/", 7))
 	{
@@ -420,6 +701,62 @@ static const char *CaliberClash(CBasePlayer *pPlayer, int Slot, const msitemkind
 	return NULL;
 }
 
+// A roleplay map: the slot a use of this cell is about: the one it is in; the one with another of its kind, unless the two make a
+// pair; its own or an extra one that is free; its own
+static int GearSlot(CBasePlayer *pPlayer, int Cell, const msitemkind_t *pKind)
+{
+	int Slot = MSInv_SlotOf(pPlayer, Cell), Weapon = StandIn(pKind), Same = -1, Count = 0;
+	if (Slot >= 0)
+		return Slot;
+	for (int s = MSSLOTS - 1; s >= 0; s--)
+		if (StandIn(SlotKind(pPlayer, s)) == Weapon)
+			Same = s, Count++;
+	int Free = MSInv_FreeSlot(pPlayer, pKind);
+	if (Count && (Count > 1 || !PairOf(Weapon) || Free < 0))
+		return Same;
+	return Free >= 0 ? Free : MSItem_Slot(pKind);
+}
+
+// A roleplay map: the adventure's ammunition, used: as many of the rounds as the gun in hand that fires them takes, into its spares
+static bool LoadSpare(CBasePlayer *pPlayer, int Cell, const msitemkind_t *pAmmo, msstring &Said)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	const msitemkind_t *pGun = SlotKind(pPlayer, ActiveSlot(pPlayer));
+	int Caliber = CaliberOf(StandIn(pGun));
+	const char *pszFires = pGun && Str(pGun->Ammo)[0] ? Str(pGun->Ammo) : "ammo_primary";
+	if (!pReTS || !Alive(pPlayer) || Caliber <= 0 || stricmp(pszFires, Str(pAmmo->Script)))
+	{
+		Said = msstring("Take out a weapon that fires ") + Str(pAmmo->Name) + " first.";
+		return false;
+	}
+	int Now = max(0, pReTS->GetAmmoReserve(pPlayer->edict(), Caliber)), n = min(pPlayer->m_Inventory[Cell].Count, pReTS->GetAmmoMaxCarry(Caliber) - Now);
+	if (n <= 0)
+	{
+		Said = "You carry all the rounds you can for it.";
+		return false;
+	}
+	pReTS->SetAmmoReserve(pPlayer->edict(), Caliber, Now + n);
+	MSInv_TakeCell(pPlayer, Cell, n);
+	Said = UTIL_VarArgs("You load up: %d rounds.", n);
+	return true;
+}
+
+// An adventure map: a box of Apollo RP's ammunition, two clips for the gun in hand
+bool MSEquip_Box(CBasePlayer *pPlayer, msstring &Said)
+{
+	int Slot = ActiveSlot(pPlayer);
+	const msitemkind_t *pGun = SlotKind(pPlayer, Slot);
+	if (!Fed(pGun))
+	{
+		Said = pGun && CaliberOf(StandIn(pGun)) > 0 ? msstring("The ") + Str(pGun->Name) + " never runs dry here." : msstring("You hold no gun that needs it.");
+		return false;
+	}
+	int n = MSInv_Give(pPlayer, Str(pGun->Ammo), 2 * max(State(pPlayer)->ClipSize[Slot], 1));
+	const msitemkind_t *pAmmo = MSItem_Kind(Str(pGun->Ammo));
+	Said = n > 0 && pAmmo ? msstring(UTIL_VarArgs("%d rounds of ", n)) + Str(pAmmo->Name) + "." : msstring("Your inventory is full.");
+	return n > 0;
+}
+
 // "use" on a cell: a weapon is equipped into its slot or taken out of it, armour worn or taken off, a drink drunk.
 // What it did, or why not, goes to the window's status row
 bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said)
@@ -441,8 +778,34 @@ bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said)
 			Said = msstring("The ") + k->Name + " cannot be used here.";
 			return false;
 		}
+		bool Gear = GearRule(pPlayer);
+		if (Gear)
+			Slot = GearSlot(pPlayer, Cell, pKind);
+		if (MSGear_Bound(pPlayer) && Next > TSW_KUNGFU)
+		{
+			Said = "Your hands are not free.";
+			return false;
+		}
 		const msitemkind_t *pOld = SlotKind(pPlayer, Slot);
 		int Now = StandIn(pOld);
+		if (MSHost_Mode() == MSMODE_RP && pPlayer->m_SlotCell[Slot] != Cell && Next > TSW_KUNGFU)
+		{
+			const rets_interface_t *pReTS = MSPlugin_ReTS();
+			if (!Gear || !pReTS || pReTS->version < 10)
+				Said = "Weapons of the adventure are not used here.";
+			else if (!Alive(pPlayer))
+				Said = "Not while dead.";
+			else if (MSEquip_HoldsOwn(pPlayer, Next))
+				Said = msstring("You hold a weapon like the ") + k->Name + " already. Store that one first.";
+			for (int s = 0; s < MSSLOTS && !Said.len(); s++)
+			{
+				int Other = s == Slot ? 0 : StandIn(SlotKind(pPlayer, s));
+				if (Other > TSW_KUNGFU && (PartOf(Other) == Next || PartOf(Next) == Other))
+					Said = msstring("Put the ") + CellName(pPlayer, pPlayer->m_SlotCell[s]) + " away first.";
+			}
+			if (Said.len())
+				return false;
+		}
 		if (pPlayer->m_SlotCell[Slot] == Cell)
 		{
 			pPlayer->m_SlotCell[Slot] = -1;
@@ -458,11 +821,21 @@ bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said)
 		int OldCell = pPlayer->m_SlotCell[Slot];
 		msstring OldName = pOld ? CellName(pPlayer, OldCell) : msstring("");
 		bool Refused = false;
-		if (Now != Next)
+		equipstate_t *St = State(pPlayer);
+		if (Now != Next || SlotAttach(pPlayer, Slot) != (pKind->TSWeapon > 0 ? (int)(MSInv_State(pPlayer, Cell) & MSSTATE_ATTACH) : 0))
 		{
 			TakeTSWeapon(pPlayer, Now, Slot, pOld);
 			pPlayer->m_SlotCell[Slot] = Cell;
-			if (Next > TSW_KUNGFU && Alive(pPlayer))
+			if (Gear && Next > TSW_KUNGFU)
+			{
+				if (!St || !GiveGear(pPlayer, *St, Slot, Next))
+				{
+					pPlayer->m_SlotCell[Slot] = -1;
+					Said = msstring("You carry too much for the ") + k->Name + ".";
+					return false;
+				}
+			}
+			else if (Next > TSW_KUNGFU && Alive(pPlayer))
 			{
 				GiveWeapon(pPlayer, Slot, Next, pKind);
 				Refused = MSPlugin_ReTS() && !Owns(pPlayer, Next, Slot);
@@ -471,7 +844,10 @@ bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said)
 		else if (pOld != pKind && CaliberOf(Next) > 0)
 			SwapClip(pPlayer, Slot, Next, pOld, pKind); // another gun TS shows as the same one: kept in hand
 		pPlayer->m_SlotCell[Slot] = Cell;
-		Said = msstring("You equip the ") + CellName(pPlayer, Cell) + " in your " + SlotName(Slot) + " slot.";
+		if (Gear)
+			Said = msstring("You take out the ") + CellName(pPlayer, Cell) + ".";
+		else
+			Said = msstring("You equip the ") + CellName(pPlayer, Cell) + " in your " + SlotName(Slot) + " slot.";
 		if (pOld && OldCell != Cell)
 			Said += msstring(" It replaces the ") + OldName + ".";
 		if (Refused)
@@ -493,7 +869,7 @@ bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said)
 		else
 		{
 			pPlayer->m_WornCell = Cell;
-			Said = msstring("You put on the ") + CellName(pPlayer, Cell) + UTIL_VarArgs(" (%.0f%% protection).", ArmourProtection(pKind, MSInv_Roll(pPlayer, Cell)) * 100);
+			Said = msstring("You put on the ") + CellName(pPlayer, Cell) + UTIL_VarArgs(" (%.0f%% protection).", ArmourProtection(pKind, MSInv_Roll(pPlayer, Cell), MSInv_State(pPlayer, Cell)) * 100);
 		}
 		return true;
 	case MSITEM_DRINK:
@@ -518,6 +894,10 @@ bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said)
 		}
 		Said = msstring("The ") + k->Name + " does nothing here yet.";
 		return false;
+	case MSITEM_OTHER:
+		if (GearRule(pPlayer) && !strnicmp(Str(pKind->Script), "ammo_", 5))
+			return LoadSpare(pPlayer, Cell, pKind, Said);
+		// falls through
 	default:
 		Said = msstring("The ") + k->Name + " cannot be used.";
 		return false;
@@ -545,8 +925,10 @@ float MSEquip_Protection(CBasePlayer *pPlayer)
 		St->LastHurt = gpGlobals->time;
 	if (!pKind || pKind->Type != MSITEM_ARMOR)
 		return 0;
+	if (St)
+		St->Blows++;
 	unsigned Roll = MSInv_Roll(pPlayer, pPlayer->m_WornCell);
-	float Through = 1 - ArmourProtection(pKind, Roll); // what gets through
+	float Through = 1 - ArmourProtection(pKind, Roll, MSInv_State(pPlayer, pPlayer->m_WornCell)); // what gets through
 	if (MSRoll_HasPerk(pKind, Roll, MSPERK_BULWARK))
 		Through *= 0.9f;
 	if (St && MSRoll_HasPerk(pKind, Roll, MSPERK_LAST_STAND))
@@ -574,7 +956,7 @@ int MSEquip_HitSkill(CBasePlayer *pPlayer, int bitsDamageType)
 		return SKILL_MARTIALARTS;
 	const msitemkind_t *pKind = pPlayer ? SlotKind(pPlayer, ActiveSlot(pPlayer, bitsDamageType)) : NULL;
 	if (!pKind || pKind->Type != MSITEM_WEAPON)
-		return -1;
+		return pPlayer && (bitsDamageType & DMG_BULLET) ? SkillOfWeapon(InHand(pPlayer)) : -1;
 	int Skill = GetSkillStatByName(const_cast<msitemkind_t *>(pKind)->Skill);
 	// A gun's bullet (its laser too: TS fires both as bullets) trains the gun's skill (GUN_STAT, else its GUN_CLASS's:
 	// inventory.cpp); a gun teaches nothing by a blade's or a club's blow, nor a melee item by a bullet
@@ -683,10 +1065,12 @@ void MSEquip_HitDamage(CBasePlayer *pPlayer, int bitsDamageType, float &flDamage
 	}
 	// The roll (rolls.h): the rating's part and the damage stat, then the perks. A plain item's is 1
 	unsigned Roll = SlotRoll(pPlayer, Slot);
-	flDamage *= MSRoll_Scale(pKind, Roll) * (1 + MSRoll_Stat(pKind, Roll, MSRSTAT_DAMAGE));
+	flDamage *= MSRoll_Scale(pKind, Roll) * (1 + MSRoll_Stat(pKind, Roll, MSRSTAT_DAMAGE)) * MSState_Factor(MSInv_State(pPlayer, pPlayer->m_SlotCell[Slot]));
 	equipstate_t *St = State(pPlayer);
 	if (!St)
 		return;
+	if (!Gun)
+		St->BladeHits++, St->BladeCell = pPlayer->m_SlotCell[Slot];
 	float Now = gpGlobals->time;
 	bool SameShot = Now - St->LastHit < 0.05f && St->LastSlot == Slot && St->LastHit <= Now; // a shotgun's pellets: one shot
 	float Factor = SameShot ? St->LastFactor : 1;
@@ -757,7 +1141,7 @@ static void Cmd_Crit()
 		s_CritOff = !stricmp(pszOp, "off");
 	SERVER_PRINT(UTIL_VarArgs("msscript_crit: crits %s; %.1f%% + %.2f%% a level of the weapon's skill, +%.2f%% a roll that does not crit, x%.2f\n",
 		s_CritOff ? "off" : "on", CRIT_WEAPON_CHANCE, CRIT_WEAPON_CHANCE_SKILL, CRIT_WEAPON_BUILD, CRIT_WEAPON_MULT));
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = EquipPlayer(idx);
 		equipstate_t *St = pPlayer ? State(pPlayer) : NULL;
@@ -878,9 +1262,10 @@ void MSEquip_PreThink(edict_t *pEdict)
 	// itemmodels.cpp: the club, short sword or knife in hand shows its own models in place of the katana's or seal knife's
 	if (pPlayer && Alive(pPlayer))
 		MSItemModels_Hold(pEdict, Slot >= 0 ? Str(SlotKind(pPlayer, Slot)->Script) : NULL, Held);
-	if (!SlotsRule() || !(pEdict->v.button & IN_ATTACK2)) // on an RP map a thrown blade is TS's, as any other weapon
+	// on a roleplay map only the gear's own blade stays: any other is TS's to throw
+	if (!(pEdict->v.button & IN_ATTACK2) || (!SlotsRule() && !(pPlayer && Held > TSW_KUNGFU && ((State(pPlayer)->Bound >> Held) & 1))))
 		return;
-	if (Held == TSW_KATANA || Held == TSW_SEALKNIFE)
+	if (Held == TSW_KATANA || Held == TSW_SEALKNIFE || Held == TSW_COMBATKNIFE)
 		pEdict->v.button &= ~IN_ATTACK2;
 }
 
@@ -917,8 +1302,8 @@ static void SendSlots(CBasePlayer *pPlayer, equipstate_t &St)
 	edict_t *pEdict = pPlayer->edict();
 	if (!SlotsSupported(pEdict))
 		return;
-	int Id[MSSLOTS], Sig = 1;
-	for (int s = 0; s < MSSLOTS; s++)
+	int Id[MSSLOTS_KEYED], Sig = 1;
+	for (int s = 0; s < MSSLOTS_KEYED; s++)
 	{
 		int w = StandIn(SlotKind(pPlayer, s));
 		Id[s] = w > TSW_KUNGFU && w < TSW_COUNT ? w : 255;
@@ -930,7 +1315,7 @@ static void SendSlots(CBasePlayer *pPlayer, equipstate_t &St)
 		return;
 	MESSAGE_BEGIN(MSG_ONE, s_MsgSlots, NULL, pEdict);
 	WRITE_BYTE(1);
-	for (int s = 0; s < MSSLOTS; s++)
+	for (int s = 0; s < MSSLOTS_KEYED; s++)
 		WRITE_BYTE(Id[s]);
 	MESSAGE_END();
 	St.SlotsSig = Sig;
@@ -947,6 +1332,8 @@ void MSEquip_Activate()
 		s_Registered = true;
 		REG_SVR_COMMAND("msscript_equip", Cmd_Equip);
 		REG_SVR_COMMAND("msscript_crit", Cmd_Crit);
+		CVAR_REGISTER(&s_WearCvar);
+		CVAR_REGISTER(&s_FoundCvar);
 		void MSElements_Register(); // elements.cpp: msscript_element, the weapons' elements and the monsters' takedmg
 		MSElements_Register();
 	}
@@ -958,25 +1345,235 @@ void MSEquip_Activate()
 void MSEquip_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
-		memset(&s_State[idx], 0, sizeof(equipstate_t));
+	if (idx < 1 || idx > MAXPLAYERS)
+		return;
+	if (s_State[idx].Bound && MSPlugin_ReTS() && MSPlugin_ReTS()->version >= 10)
+		MSPlugin_ReTS()->BindWeapons(pEdict, 0, 0);
+	if (s_State[idx].HitScale && MSPlugin_ReTS() && MSPlugin_ReTS()->version >= 10)
+		MSPlugin_ReTS()->SetHitScale(pEdict, 1);
+	s_LeftBound[idx] = s_State[idx].Bound;
+	memset(&s_State[idx], 0, sizeof(equipstate_t));
 }
 
-// The slot whose equipped item TS holds as this weapon, -1: none
+// The cell of the gear in the hands, -1: the bare hands, or a weapon that is not the gear's
+int MSEquip_HandCell(CBasePlayer *pPlayer)
+{
+	equipstate_t *St = State(pPlayer);
+	int Weapon = InHand(pPlayer), Slot = Weapon > TSW_KUNGFU ? SlotOfWeapon(pPlayer, Weapon) : -1;
+	if (!St || Slot < 0 || (!SlotsRule() && !((St->Bound >> Weapon) & 1)))
+		return -1;
+	return pPlayer->m_SlotCell[Slot];
+}
+
+// The TS weapons that are the gear's, each with a space before and after. pPlayer is NULL for one who is leaving
+msstring MSEquip_GearWeapons(int idx, CBasePlayer *pPlayer)
+{
+	msstring List = " ";
+	if (idx < 1 || idx > MAXPLAYERS)
+		return List;
+	unsigned long long Bound = s_State[idx].Bound | s_LeftBound[idx];
+	for (int w = 1; w < TSW_COUNT; w++)
+		if (((Bound >> w) & 1) || (pPlayer && SlotsRule() && SlotOfWeapon(pPlayer, w) >= 0))
+			List += UTIL_VarArgs("%d ", w);
+	return List;
+}
+
+// A roleplay map: every weapon of the gear out of the hands and into the inventory
+void MSEquip_PutAway(CBasePlayer *pPlayer)
+{
+	for (int s = 0; s < MSSLOTS; s++)
+		if (const msitemkind_t *pKind = SlotKind(pPlayer, s))
+		{
+			pPlayer->m_SlotCell[s] = -1;
+			TakeTSWeapon(pPlayer, StandIn(pKind), s, pKind);
+		}
+}
+
+// The slot whose equipped item TS holds as this weapon, -1: none. A pair is the first of its two
 static int SlotOfWeapon(CBasePlayer *pPlayer, int Weapon)
 {
 	for (int s = 0; Weapon > TSW_KUNGFU && s < MSSLOTS; s++)
 		if (StandIn(SlotKind(pPlayer, s)) == Weapon)
 			return s;
-	return -1;
+	return OneOf(Weapon) ? SlotOfWeapon(pPlayer, OneOf(Weapon)) : -1;
 }
 
-// A player's command, before the game (plugin.cpp): TS's own drop of an equipped weapon is refused on adv_ maps. The
+// The weapons and the armour that can be repaired: the one in hand when it is worn, else the most worn one that is equipped
+int MSEquip_WornOut(CBasePlayer *pPlayer)
+{
+	int Worst = MSEquip_HandCell(pPlayer);
+	if (Worst >= 0 && MSSTATE_WEAR(MSInv_State(pPlayer, Worst)))
+		return Worst;
+	Worst = -1;
+	for (int e = 0; e <= MSSLOTS; e++)
+	{
+		int Cell = e < MSSLOTS ? pPlayer->m_SlotCell[e] : pPlayer->m_WornCell;
+		unsigned Wear = MSSTATE_WEAR(MSInv_State(pPlayer, Cell));
+		if (Wear && (Worst < 0 || Wear > MSSTATE_WEAR(MSInv_State(pPlayer, Worst))))
+			Worst = Cell;
+	}
+	return Worst;
+}
+
+// One step of wear by chance: Used of the so many uses that take a thing from new to broken
+static void Wear(CBasePlayer *pPlayer, int Cell, float Used, float Life)
+{
+	const msitemkind_t *pKind = CellKind(pPlayer, Cell);
+	unsigned State = MSInv_State(pPlayer, Cell), Was = MSSTATE_WEAR(State);
+	if (!pKind || Used <= 0 || Life <= 0 || Was >= MSSTATE_WEAR_MAX || RANDOM_FLOAT(0, 1) >= Used * MSSTATE_WEAR_MAX / Life)
+		return;
+	if (!MSGear_Turn(pPlayer, Cell, State + (1 << MSSTATE_WEAR_SHIFT)))
+		return;
+	msstring Name = CellName(pPlayer, Cell);
+	int Now = MSState_Condition(State + (1 << MSSTATE_WEAR_SHIFT)), Before = MSState_Condition(State);
+	if (Now <= 0)
+		MSEventLog_Notice(pPlayer->edict(), MSLOG_UNABLE, UTIL_VarArgs("Your %s is broken: it does half of what it did.\nRepair it with a Repair Kit.", Name.c_str()));
+	else if ((Now < 50) != (Before < 50) || (Now < 25) != (Before < 25))
+		MSEventLog_Notice(pPlayer->edict(), MSLOG_UNABLE, UTIL_VarArgs("Your %s is wearing out (%d%%).\nRepair it with a Repair Kit.", Name.c_str(), Now));
+}
+
+// Four times a second for a living player whose gear is Apollo RP's items: what was used since the last look wears, and the
+// game library is told what the weapon in hand is worth against players
+static void WearThink(CBasePlayer *pPlayer, equipstate_t &St)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	float Clips = pPlayer->m_GearLinked ? CVAR_GET_FLOAT("msscript_wear") : 0;
+	int Weapon = max(InHand(pPlayer), 0), Slot = SlotOfWeapon(pPlayer, Weapon);
+	if (MSHost_Mode() == MSMODE_RP && !IsBound(St, Weapon))
+		Slot = -1;
+	int Clip = pReTS && Slot >= 0 && CaliberOf(Weapon) > 0 ? max(0, pReTS->GetWeaponClip(pPlayer->edict(), Weapon)) : 0;
+	if (Clips > 0 && Slot >= 0 && Weapon == St.ShotWeapon && Clip < St.ShotClip)
+		Wear(pPlayer, pPlayer->m_SlotCell[Slot], (float)(St.ShotClip - Clip), Clips * max(St.ClipSize[Slot], WEAR_CLIP));
+	St.ShotWeapon = Weapon, St.ShotClip = Clip;
+	if (Clips > 0 && St.BladeHits)
+		Wear(pPlayer, St.BladeCell, (float)St.BladeHits, Clips * WEAR_HITS);
+	if (Clips > 0 && St.Blows)
+		Wear(pPlayer, pPlayer->m_WornCell, (float)St.Blows, Clips * WEAR_BLOWS);
+	St.BladeHits = St.Blows = 0;
+	float Scale = Slot >= 0 && pPlayer->m_GearLinked ? MSState_Factor(MSInv_State(pPlayer, pPlayer->m_SlotCell[Slot])) : 1;
+	if (Scale != St.HitScale && pReTS && pReTS->version >= 10)
+		pReTS->SetHitScale(pPlayer->edict(), St.HitScale = Scale);
+}
+
+static void PutAwayLost(CBasePlayer *pPlayer, equipstate_t &St, int Slot, const char *pszWhy)
+{
+	msstring Name = CellName(pPlayer, pPlayer->m_SlotCell[Slot]);
+	pPlayer->m_SlotCell[Slot] = -1;
+	St.Given[Slot] = false;
+	MSEventLog_Notice(pPlayer->edict(), MSLOG_UNABLE, UTIL_VarArgs("The %s is put away%s", Name.c_str(), pszWhy));
+}
+
+// A roleplay map: a gun of TS's own in the arsenal (a dead bot's, off the ground) becomes an item of the inventory, with a chance
+// condition. It stays in the hands as it is, with its rounds and what is mounted on it. TS's own pairs and blades stay TS's, and so
+// does one that the inventory or the slots have no room for
+static void AdoptThink(CBasePlayer *pPlayer, equipstate_t &St)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	edict_t *pEdict = pPlayer->edict();
+	if ((gpGlobals->time < St.NextAdopt && St.NextAdopt < gpGlobals->time + 10) || gpGlobals->time < St.NextGive || MSGear_Bound(pPlayer))
+		return;
+	for (int w = TSW_KUNGFU + 1; w < TSW_COUNT; w++)
+	{
+		const msitemkind_t *pKind = s_GearItem[w] && !IsBound(St, w) && pReTS->GetWeaponOwned(pEdict, w) ? MSItem_Kind(s_GearItem[w]) : NULL;
+		if (!pKind || pKind->Blade > 0 || CaliberOf(w) <= 0 || StandIn(pKind) != w || (w == PartOf(8) && pReTS->GetWeaponOwned(pEdict, 8)))
+			continue;
+		int Slot = MSInv_FreeSlot(pPlayer, pKind), Was[RETS_WS_COUNT] = {};
+		if (Slot < 0 || CaliberClash(pPlayer, Slot, pKind) || !pReTS->WeaponState(pEdict, w, Was))
+			continue;
+		int From = 3, To = 12;
+		sscanf(CVAR_GET_STRING("msscript_found_wear"), "%d %d", &From, &To);
+		From = max(0, min(From, MSSTATE_WEAR_MAX)), To = max(From, min(To, MSSTATE_WEAR_MAX));
+		unsigned State = (Was[RETS_WS_ATTACH] & MSSTATE_ATTACH) | ((unsigned)RANDOM_LONG(From, To) << MSSTATE_WEAR_SHIFT);
+		int Cell = MSGear_Found(pPlayer, s_GearItem[w], MSRoll_New(pKind, MSRoll_Power(pPlayer), MSTIER_SOUND), State);
+		if (Cell < 0)
+		{
+			St.NextAdopt = gpGlobals->time + 3;
+			return;
+		}
+		pPlayer->m_SlotCell[Slot] = Cell;
+		St.Given[Slot] = true;
+		St.Caliber[Slot] = 0;
+		St.ClipSize[Slot] = max(Was[RETS_WS_CLIP], 1);
+		St.Calibers |= 1u << CaliberOf(w); // the rounds it came with are all there are
+		Bind(pPlayer, St, St.Bound | Bits(w));
+		MSEventLog_Notice(pEdict, MSLOG_UNABLE, UTIL_VarArgs("%s: condition %d%%", CellName(pPlayer, Cell).c_str(), MSState_Condition(State)));
+	}
+}
+
+// Four times a second on a roleplay map: what the character has equipped is given once a life, bound and fed. The melee item
+// comes first and the primary last, which stays in the hands
+static void GearThink(CBasePlayer *pPlayer, equipstate_t &St, bool Living)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	if (!pReTS || pReTS->version < 10)
+		return;
+	static const int Order[MSSLOTS] = {MSSLOT_MELEE, MSSLOTS - 1, MSSLOTS - 2, MSSLOTS - 3, MSSLOTS - 4, MSSLOT_HEAVY, MSSLOT_SPECIAL, MSSLOT_PRIMARY};
+	bool Gear = GearRule(pPlayer);
+	if (!Living)
+		return; // the game has deleted the bound ones; the items are in the body, or come back with the next life
+	unsigned long long Now = 0, Seen = 0;
+	for (int o = 0; Gear && o < MSSLOTS; o++)
+	{
+		int s = Order[o];
+		const msitemkind_t *pKind = SlotKind(pPlayer, s);
+		int Want = StandIn(pKind);
+		if (Want <= TSW_KUNGFU)
+			continue;
+		int Held = Want;
+		if ((Seen >> Want) & 1)
+		{
+			Held = PairOf(Want); // the second of two
+			if (!Held || ((Seen >> Held) & 1))
+			{
+				PutAwayLost(pPlayer, St, s, "");
+				continue;
+			}
+		}
+		Seen |= Bits(Held);
+		bool Ours = IsBound(St, Held), Has = Owns(pPlayer, Held, s);
+		if (Ours && St.Given[s])
+		{
+			if (Has)
+				Now |= Bits(Want) | (1ull << Held);
+			else
+				PutAwayLost(pPlayer, St, s, "");
+			continue;
+		}
+		if (gpGlobals->time < St.NextGive)
+			continue;
+		if (MSGear_Bound(pPlayer))
+			PutAwayLost(pPlayer, St, s, "");
+		else if (Has)
+			PutAwayLost(pPlayer, St, s, ": you hold a weapon like it already");
+		else
+		{
+			float Next = St.NextGive;
+			bool Got = GiveGear(pPlayer, St, s, Want);
+			St.NextGive = Next; // all of them in one go
+			if (Got)
+				Now |= Bits(Want) | (1ull << Held);
+			else
+				PutAwayLost(pPlayer, St, s, ": you carry too much");
+		}
+	}
+	// what was the gear's and is equipped no more (another character, or it left the inventory)
+	unsigned long long Stale = St.Bound & ~Now;
+	if (gpGlobals->time >= St.NextGive || !Gear)
+		for (int w = 1; Stale && w < TSW_COUNT; w++)
+			if ((Stale >> w) & 1)
+				TakeTSWeapon(pPlayer, w);
+	Bind(pPlayer, St, Now | (St.Bound & Stale));
+	if (Gear)
+		AdoptThink(pPlayer, St);
+}
+
+// A player's command, before the game (plugin.cpp): TS's own drop of an equipped weapon is refused on adv_ maps; on a roleplay
+// map the item is dropped, out of the hands and the inventory in one step. The
 // weapon bar's right click sends drop_<id>, the drop key drop (the weapon in hand); either threw the gun, and
 // MSEquip_Think gave it straight back. Our own drop_<id> (TakeTSWeapon, through the client) goes through. True: taken
 bool MSEquip_Command(edict_t *pEdict)
 {
-	if (!SlotsRule() || !pEdict)
+	if (!MSHost_Adventure() || !pEdict)
 		return false;
 	const char *pszCmd = CMD_ARGV(0);
 	int Weapon;
@@ -998,6 +1595,14 @@ bool MSEquip_Command(edict_t *pEdict)
 	int Slot = Weapon < 0 ? ActiveSlot(pPlayer) : SlotOfWeapon(pPlayer, Weapon);
 	if (Slot < 0)
 		return false; // not equipped: TS drops it (and MSEquip_Think would take it anyway)
+	if (!SlotsRule())
+	{
+		int Held = StandIn(SlotKind(pPlayer, Slot));
+		if (Held <= TSW_KUNGFU || !((St->Bound >> Held) & 1))
+			return false; // the player's own
+		MSGear_Drop(pPlayer, pPlayer->m_SlotCell[Slot]);
+		return true;
+	}
 	MSEventLog_Notice(pEdict, MSLOG_UNABLE, "Your equipped weapons stay with you.\nOpen the inventory to change them.");
 	return true;
 }
@@ -1016,12 +1621,14 @@ static int GiveKitItem(CBasePlayer *pPlayer, const char *pszKind, int Power)
 // A new character's starting kit (classes.cpp): each item given, then equipped into its slot or worn
 void MSEquip_GiveKit(CBasePlayer *pPlayer, int Class)
 {
-	if (!pPlayer || Class < 0 || Class >= MSCLASSES)
+	if (!pPlayer || Class >= MSCLASSES)
 		return;
+	pPlayer->m_GearFresh = true;
 	int Power = MSRoll_Power(pPlayer);
-	for (int k = 0; k < MSCLASS_KIT && g_MSClasses[Class].Kit[k]; k++)
+	const char *const *pKit = MSClass_Kit(Class);
+	for (int k = 0; pKit[k]; k++)
 	{
-		const char *pszKind = g_MSClasses[Class].Kit[k];
+		const char *pszKind = pKit[k];
 		int Cell = GiveKitItem(pPlayer, pszKind, Power);
 		if (Cell < 0)
 		{
@@ -1029,6 +1636,9 @@ void MSEquip_GiveKit(CBasePlayer *pPlayer, int Class)
 			continue;
 		}
 		msstring Said;
+		int Slot = MSItem_Slot(MSItem_Kind(pszKind));
+		if (MSHost_Mode() == MSMODE_RP && Slot >= 0)
+			continue; // carried: in a city nobody starts with guns in the hands
 		if (!MSInv_Equipped(pPlayer, Cell) && !MSEquip_Use(pPlayer, Cell, Said))
 			ALERT(at_console, "msscript: %s's kit: %s\n", STRING(pPlayer->pev->netname), Said.c_str());
 	}
@@ -1041,10 +1651,13 @@ void MSEquip_GiveKit(CBasePlayer *pPlayer, int Class)
 void MSEquip_FillKit(CBasePlayer *pPlayer)
 {
 	int Class = pPlayer ? MSClass_Of(pPlayer) : MSCLASS_NONE;
-	if (Class < 0 || MSClass_KitDone(pPlayer))
+	if (MSHost_Mode() == MSMODE_RP) // on the next adventure map
 		return;
+	if (!pPlayer || (Class < 0 && g_MSClassesOn) || MSClass_KitDone(pPlayer))
+		return;
+	const char *const *pKit = MSClass_Kit(Class);
 	int Power = MSRoll_Power(pPlayer);
-	for (int s = 0; s < MSSLOTS; s++)
+	for (int s = 0; s < MSSLOTS_KEYED; s++)
 	{
 		if (SlotKind(pPlayer, s))
 			continue;
@@ -1060,11 +1673,11 @@ void MSEquip_FillKit(CBasePlayer *pPlayer)
 		}
 		const char *pszGiven = NULL;
 		if (Best < 0)
-			for (int k = 0; k < MSCLASS_KIT && g_MSClasses[Class].Kit[k] && Best < 0; k++)
+			for (int k = 0; pKit[k] && Best < 0; k++)
 			{
-				const msitemkind_t *pKind = MSItem_Kind(g_MSClasses[Class].Kit[k]);
+				const msitemkind_t *pKind = MSItem_Kind(pKit[k]);
 				if (pKind && pKind->Type == MSITEM_WEAPON && MSItem_Slot(pKind) == s)
-					Best = GiveKitItem(pPlayer, pszGiven = g_MSClasses[Class].Kit[k], Power);
+					Best = GiveKitItem(pPlayer, pszGiven = pKit[k], Power);
 			}
 		if (Best < 0)
 			continue;
@@ -1170,23 +1783,39 @@ void MSEquip_Think()
 
 	edict_t *pGun = NULL;
 	while (Slots && !FNullEnt(pGun = FIND_ENTITY_BY_STRING(pGun, "classname", "WorldGun")))
-		pGun->v.flags |= FL_KILLME;
+	{
+		bool Keep = false;
+		for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS && !Keep; idx++)
+			Keep = KnockedGun(s_State[idx], pGun);
+		if (!Keep)
+			pGun->v.flags |= FL_KILLME;
+	}
 
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = EquipPlayer(idx);
 		if (!pPlayer)
 			continue;
+		s_LeftBound[idx] = 0;
 		equipstate_t &St = s_State[idx];
 		bool Living = Alive(pPlayer);
 		if (Living && !St.WasAlive)
 		{
 			memset(St.Given, 0, sizeof(St.Given));
+			St.Calibers = 0;
 			St.NextGive = gpGlobals->time + 0.5f; // a new life: TS gives its own first
+			if (MSHost_Mode() == MSMODE_RP)
+				Bind(pPlayer, St, 0);
 		}
 		St.WasAlive = Living;
+		KnockThink(pPlayer, St, Living);
+		if (MSHost_Mode() == MSMODE_RP)
+			GearThink(pPlayer, St, Living);
 		if (!Living)
 			continue;
+		for (int s = MSSLOT_EXTRA; Slots && s < MSSLOTS; s++)
+			pPlayer->m_SlotCell[s] = -1; // a roleplay map's: what does not fit under the keys is carried
+		WearThink(pPlayer, St);
 		// A rolled armour's regen stat (rolls.h). On an adventure map health never comes back by itself: the stat is the
 		// shield's recovery there (sooner and faster, shieldcore.cpp). On the other maps it is health back each second,
 		// 4 s after a monster's last blow
@@ -1209,6 +1838,10 @@ void MSEquip_Think()
 			if (Want <= TSW_KUNGFU)
 				continue;
 			Wanted[Want] = true;
+			if (PartOf(Want))
+				Wanted[PartOf(Want)] = true;
+			if (Want == St.KnockWeapon)
+				continue; // on the ground
 			if (!Owns(pPlayer, Want, s))
 				Missing = true;
 			else
@@ -1218,14 +1851,14 @@ void MSEquip_Think()
 		// of a frame is seen, so a new life draws the primary and nothing flickers through the others
 		if (Missing && gpGlobals->time >= St.NextGive)
 		{
-			static const int Order[MSSLOTS] = {MSSLOT_MELEE, MSSLOT_HEAVY, MSSLOT_SPECIAL, MSSLOT_PRIMARY};
+			static const int Order[MSSLOTS_KEYED] = {MSSLOT_MELEE, MSSLOT_HEAVY, MSSLOT_SPECIAL, MSSLOT_PRIMARY};
 			bool Retry = false;
-			for (int o = 0; o < MSSLOTS; o++)
+			for (int o = 0; o < MSSLOTS_KEYED; o++)
 			{
 				int s = Order[o];
 				const msitemkind_t *pKind = SlotKind(pPlayer, s);
 				int Want = StandIn(pKind);
-				if (Want <= TSW_KUNGFU || Owns(pPlayer, Want, s))
+				if (Want <= TSW_KUNGFU || Want == St.KnockWeapon || Owns(pPlayer, Want, s))
 					continue;
 				GiveWeapon(pPlayer, s, Want, pKind);
 				if (MSPlugin_ReTS() && !Owns(pPlayer, Want, s))
@@ -1243,7 +1876,7 @@ void MSEquip_Think()
 		}
 		// Any other TS weapon in hand goes: only what the character has equipped is held (TS's own spawn gear, a
 		// weapon picked up some other way)
-		if (gpGlobals->time >= St.NextTake && MSPlugin_ReTS())
+		if (gpGlobals->time >= St.NextTake && MSPlugin_ReTS() && !(pPlayer->pev->flags & FL_FAKECLIENT))
 		{
 			for (int w = 1; w < TSW_COUNT; w++)
 				if (!Wanted[w] && w != TSW_FLAG && Owns(pPlayer, w, -1))

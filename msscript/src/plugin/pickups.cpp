@@ -34,6 +34,11 @@ const char *MSRoll_PickDropKind();										// rolls.cpp: a kind of gear by the 
 void MSChests_MapStart();
 void MSChests_Think();
 bool MSChests_Use(CBasePlayer *pPlayer, const Vector &Eyes);
+bool MSChests_UseCloses(CBasePlayer *pPlayer);
+void MSBodies_Use(CBasePlayer *pPlayer, const Vector &Eyes); // chests.cpp: what dead monsters carried
+bool MSBodies_Died(CMSMonster *pMonster);
+bool MSBodies_Add(CMSMonster *pMonster, const char *pszItem, int Count);
+int MSAmmo_KindOf(CMSMonster *pMonster); // ammo.cpp: 0 fodder, 1 tough, 2 boss
 extern DLL_GLOBAL bool g_fInPrecache;
 
 #define FALLBACK_MODEL "models/misc/p_misc.mdl"
@@ -47,6 +52,7 @@ struct pickup_t
 	msstring Kind;
 	int Count;
 	unsigned Roll; // a rolled copy's (rolls.h; Count 1), 0: plain
+	unsigned State; // its wear and attachments (inventory.h MSSTATE_*; Count 1)
 	float NoPickupUntil; // for its dropper, a moment after the drop
 	int Dropper;
 	int Spot; // the map's spot it lies on, or -1
@@ -239,6 +245,7 @@ static pickup_t *NewPickup(const char *pszKind, int Count, const Vector &Origin,
 	p->Kind = pKind->Script;
 	p->Count = Roll ? 1 : Count;
 	p->Roll = Roll;
+	p->State = 0;
 	p->NoPickupUntil = 0;
 	p->Dropper = 0;
 	p->Spot = -1;
@@ -270,7 +277,7 @@ static void BossDrops(CMSMonster *pMonster, CBasePlayer *pKiller)
 	if (Boss != 1)
 		return;
 	int n = 0;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBaseEntity *pEnt = MSHost_Entity(idx);
 		CBasePlayer *pPlayer = pEnt && pEnt->IsPlayer() ? (CBasePlayer *)pEnt : NULL;
@@ -281,13 +288,41 @@ static void BossDrops(CMSMonster *pMonster, CBasePlayer *pKiller)
 	}
 }
 
+// Ship fuel (items/ship_fuel), in the body: seldom, and sometimes several canisters. msscript_fuel scales the chances (100 as
+// below, 0 never). Nothing where Apollo RP is not on the map: MSStore_AddItem leaves it out
+static cvar_t s_Fuel = {"msscript_fuel", "100", FCVAR_SERVER};
+void MSPickups_RegisterFuel() { CVAR_REGISTER(&s_Fuel); } // plugin.cpp
+static void FuelDrop(CMSMonster *pMonster)
+{
+	static const int s_Chance[3] = {4, 10, 60}; // percent of kills: fodder, tough, boss (MSAmmo_KindOf)
+	int Kind = MSAmmo_KindOf(pMonster);
+	if (Kind < 0 || Kind > 2 || RANDOM_FLOAT(0, 100) >= s_Chance[Kind] * CVAR_GET_FLOAT("msscript_fuel") / 100)
+		return;
+	MSBodies_Add(pMonster, "ship_fuel", RANDOM_LONG(1, 4) == 1 ? RANDOM_LONG(2, 4) : 1);
+}
+
+// Grenades (items/m61_grenade: Apollo RP's "M61 Grenade"), in the body, as the fuel. msscript_grenades scales the chances
+static cvar_t s_Grenades = {"msscript_grenades", "100", FCVAR_SERVER};
+void MSPickups_RegisterGrenades() { CVAR_REGISTER(&s_Grenades); } // plugin.cpp
+static void GrenadeDrop(CMSMonster *pMonster)
+{
+	static const int s_Chance[3] = {3, 10, 50}; // percent of kills: fodder, tough, boss (MSAmmo_KindOf)
+	int Kind = MSAmmo_KindOf(pMonster);
+	if (Kind < 0 || Kind > 2 || RANDOM_FLOAT(0, 100) >= s_Chance[Kind] * CVAR_GET_FLOAT("msscript_grenades") / 100)
+		return;
+	MSBodies_Add(pMonster, "m61_grenade", Kind == 2 ? 2 : 1);
+}
+
 // A monster a player killed: the killer's perks and super, a strike boss's gear, a health item now and then (difficulty.cpp),
 // and ammo for the special and heavy slots (ammo.cpp on an adv_ map; else the item drops at the end: special one kill in
 // four, heavy one in ten). Off an adv_ map a kill still drops rolled gear now and then (rolls.cpp's MSRoll_PickDrop)
 extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
 static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 {
-	if (!MSHost_Adventure() || !pMonster || !pevAttacker || !(pevAttacker->flags & FL_CLIENT))
+	if (!MSHost_Adventure() || !pMonster)
+		return;
+	bool First = MSBodies_Died(pMonster);
+	if (!pevAttacker || !(pevAttacker->flags & FL_CLIENT))
 		return;
 	// The killer's rolled gear's perks (equip.cpp), then on an adv_ map a strike boss's gear; elsewhere now and then a
 	// rolled piece of gear (rolls.cpp's drop table), rated near the killer's power level
@@ -303,14 +338,20 @@ static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 		else if (const char *pszDrop = MSRoll_PickDrop())
 			DropRolled(pMonster, pszDrop, pPlayer, Vector(RANDOM_FLOAT(-50, 50), RANDOM_FLOAT(-50, 50), 180));
 	}
-	if (Adventure) // a health item now and then (difficulty.cpp's table, by the monster's kind)
+	if (Adventure && First) // a health item now and then, in its body (difficulty.cpp's table, by the monster's kind)
 	{
 		int Count = 0;
 		const char *pszHealth = MSDifficulty_HealthDrop(pMonster, Count);
-		for (int i = 0; pszHealth && i < Count; i++)
+		bool InBody = pszHealth && Count > 0 && MSBodies_Add(pMonster, pszHealth, Count);
+		for (int i = 0; pszHealth && !InBody && i < Count; i++)
 			NewPickup(pszHealth, 1, pMonster->pev->origin + Vector(0, 0, 16), Vector(RANDOM_FLOAT(-70, 70), RANDOM_FLOAT(-70, 70), 170));
 		if (pszHealth && Count > 0)
-			ALERT(at_console, "msscript: %s drops %d %s\n", pMonster->DisplayName(), Count, pszHealth);
+			ALERT(at_console, "msscript: %s %s %d %s\n", pMonster->DisplayName(), InBody ? "has on the body" : "drops", Count, pszHealth);
+	}
+	if (Adventure && First)
+	{
+		FuelDrop(pMonster);
+		GrenadeDrop(pMonster);
 	}
 	if (MSAmmo_MonsterDied(pMonster, pevAttacker)) // an adv_ map's ammo is ammo.cpp's; the drop below stays on the others
 		return;
@@ -465,8 +506,8 @@ static CBasePlayer *Taker(edict_t *pEdict)
 	if (((CBasePlayer *)pEnt)->m_CharacterState != CHARSTATE_LOADED)
 	{
 		// No character chosen yet: nothing taken would be kept (character.cpp), so nothing is taken
-		static float s_NextSay[33];
-		if (idx <= 32 && gpGlobals->time >= s_NextSay[idx])
+		static float s_NextSay[MAXPLAYERS + 1];
+		if (idx <= MAXPLAYERS && gpGlobals->time >= s_NextSay[idx])
 		{
 			s_NextSay[idx] = gpGlobals->time + 3.0f;
 			MSEventLog_Notice(pEdict, MSLOG_UNABLE, "Choose a character before picking things up");
@@ -507,9 +548,9 @@ static void Take(pickup_t *p, CBasePlayer *pPlayer)
 {
 	edict_t *pEdict = pPlayer->edict();
 	const msitemkind_t *pKind = MSItem_Kind(p->Kind);
-	if (p->Roll)
+	if (p->Roll || p->State)
 	{
-		if (!pKind || MSInv_GiveRolled(pPlayer, p->Kind, p->Roll) < 0)
+		if (!pKind || MSInv_GiveRolled(pPlayer, p->Kind, p->Roll, p->State) < 0)
 		{
 			MSEventLog_Notice(pEdict, MSLOG_UNABLE, "You cannot carry any more");
 			return;
@@ -540,7 +581,7 @@ static void Take(pickup_t *p, CBasePlayer *pPlayer)
 
 // A player touches an item: nothing is taken (as in Classic, an inventory would fill with whatever was walked
 // over), only said how to take it, now and then
-static float s_NextHint[33];
+static float s_NextHint[MAXPLAYERS + 1];
 bool MSPickups_Touch(edict_t *pTouched, edict_t *pOther)
 {
 	pickup_t *p = NULL;
@@ -550,7 +591,7 @@ bool MSPickups_Touch(edict_t *pTouched, edict_t *pOther)
 	if (!p)
 		return false;
 	int idx = ENTINDEX(pOther);
-	if (!Taker(pOther) || idx > 32 || gpGlobals->time < s_NextHint[idx])
+	if (!Taker(pOther) || idx > MAXPLAYERS || gpGlobals->time < s_NextHint[idx])
 		return true;
 	s_NextHint[idx] = gpGlobals->time + 3.0f;
 	const msitemkind_t *pKind = MSItem_Kind(p->Kind);
@@ -559,56 +600,22 @@ bool MSPickups_Touch(edict_t *pTouched, edict_t *pOther)
 	return true;
 }
 
-// USE on a dead monster takes its gold, as Classic's player gathers a corpse's (CBasePlayer's item gathering,
-// player.cpp: "You pick up 12 gold coins from a Zombie"): the nearest body looked at, within reach, with gold
-static void LootBody(CBasePlayer *pPlayer, const Vector &Eyes)
-{
-	CMSMonster *pBest = NULL;
-	float BestScore = 0;
-	for (int i = gpGlobals->maxClients + 1; i < MSHOST_MAX_ENTS && i < gpGlobals->maxEntities; i++)
-	{
-		CBaseEntity *pEnt = MSHost_Entity(i);
-		if (!pEnt || !pEnt->IsMSMonster() || pEnt->IsPlayer())
-			continue;
-		CMSMonster *pMonster = (CMSMonster *)pEnt;
-		if ((int)pMonster->m_Gold <= 0 || !pMonster->IsLootable(pPlayer))
-			continue;
-		Vector To = pMonster->Center() - Eyes;
-		float Dist = To.Length();
-		if (Dist > 128)
-			continue;
-		float Facing = Dist > 1 ? DotProduct(To / Dist, gpGlobals->v_forward) : 1;
-		if (Facing < 0.7f)
-			continue;
-		float Score = Facing - Dist / 1000;
-		if (!pBest || Score > BestScore)
-			pBest = pMonster, BestScore = Score;
-	}
-	if (!pBest)
-		return;
-	int Gold = pBest->m_Gold;
-	pPlayer->GiveGold(Gold, false);
-	pBest->m_Gold = 0;
-	MSEventLog_Notice(pPlayer->edict(), MSLOG_NORMAL, UTIL_VarArgs("You pick up %d credits from %s", Gold, pBest->DisplayName()));
-	EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_ITEM, "items/9mmclip1.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM);
-}
-
 // Every frame: a player who presses USE takes the item looked at, within reach (Classic's pickup), or the one
-// at their feet; else uses the chest looked at (chests.cpp); else takes a body's gold
-static bool s_UseWasDown[33];
+// at their feet; else uses the chest looked at, or searches the body (chests.cpp)
+static bool s_UseWasDown[MAXPLAYERS + 1];
 void MSPickups_Frame()
 {
 	if (!MSHost_Adventure() || s_Loading)
 		return;
 	MSChests_Think();
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		edict_t *pEdict = INDEXENT(idx);
 		bool Down = pEdict && !pEdict->free && (pEdict->v.button & IN_USE);
 		bool Pressed = Down && !s_UseWasDown[idx];
 		s_UseWasDown[idx] = Down;
 		CBasePlayer *pPlayer = Pressed ? Taker(pEdict) : NULL;
-		if (!pPlayer)
+		if (!pPlayer || MSChests_UseCloses(pPlayer))
 			continue;
 		UTIL_MakeVectors(pEdict->v.v_angle);
 		Vector Eyes = pEdict->v.origin + pEdict->v.view_ofs;
@@ -638,7 +645,7 @@ void MSPickups_Frame()
 		if (pBest)
 			Take(pBest, pPlayer);
 		else if (!MSChests_Use(pPlayer, Eyes))
-			LootBody(pPlayer, Eyes);
+			MSBodies_Use(pPlayer, Eyes);
 	}
 }
 
@@ -662,7 +669,12 @@ bool MSPickups_Drop(CBasePlayer *pPlayer, int Cell, int Count, msstring &Why)
 		return false;
 	}
 	CBasePlayer::invcell_t &c = pPlayer->m_Inventory[Cell];
-	Count = max(1, min(Count, c.Count));
+	if (c.Count <= c.Shared)
+	{
+		Why = "That stays with you on this map."; // Apollo RP has it, and does not hear of the drop
+		return false;
+	}
+	Count = max(1, min(Count, c.Count - c.Shared));
 	UTIL_MakeVectors(Vector(0, pPlayer->pev->v_angle.y, 0));
 	Vector Origin = pPlayer->pev->origin + gpGlobals->v_forward * 24 + Vector(0, 0, 16);
 	pickup_t *p = NewPickup(c.Kind, Count, Origin, gpGlobals->v_forward * 160 + Vector(0, 0, 80), c.Roll); // a rolled copy keeps its roll
@@ -671,6 +683,7 @@ bool MSPickups_Drop(CBasePlayer *pPlayer, int Cell, int Count, msstring &Why)
 		Why = "There is no room for it here.";
 		return false;
 	}
+	p->State = c.State;
 	p->Dropper = pPlayer->entindex();
 	p->NoPickupUntil = gpGlobals->time + 1.5f;
 	MSEquip_Leaving(pPlayer, Cell, Count);
@@ -740,7 +753,7 @@ void MSPickups_CmdLoot() // registered by plugin.cpp
 	const char *pszItem = CMD_ARGC() >= 4 ? CMD_ARGV(3) : NULL;
 	bool All = !stricmp(CMD_ARGV(1), "all");
 	int One = atoi(CMD_ARGV(1));
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		if (!All && idx != One)
 			continue;

@@ -13,6 +13,10 @@
 // picture. It goes only to a game that says _msinv 1 or more in its userinfo (H9's client from this addition on): an
 // older client, which would be dropped by a message it has not hooked, and Apollo RP's server, which never sends it,
 // keep the window exactly as before. H9Inv itself is unchanged.
+//
+// One inventory: where Apollo RP keeps the characters' items (gearshare.cpp), on adventure and roleplay maps alike, the
+// window is ARP_Inventory's and shows everything; what MSInv adds to it, the tiers, the title and a rolled item's detail, is
+// sent from here when it asks. The window of this file is then never opened.
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -20,7 +24,11 @@
 #include "../character/rolls.h"
 #include "../character/shield.h"
 #include "../character/classes.h"
+#undef DLLEXPORT
+#define DLLEXPORT __declspec(dllexport)
+#include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
+#include "gearshare.h"
 
 CBaseEntity *MSHost_Entity(int idx);
 bool MSSheet_Supported(edict_t *pEdict);
@@ -28,6 +36,7 @@ bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said);
 bool MSPickups_Drop(CBasePlayer *pPlayer, int Cell, int Count, msstring &Why);
 void MSChests_Command(CBasePlayer *pPlayer);
 void MSChests_Close(CBasePlayer *pPlayer, int Reason);
+bool MSChests_Open(CBasePlayer *pPlayer);
 
 #define INV_OPEN 1
 #define INV_CATALOG 2
@@ -56,6 +65,7 @@ enum
 struct invwindow_t
 {
 	bool Open;
+	bool Theirs; // ARP_Inventory's window is open in its place: only the title is kept current here
 	bool Known[1024]; // the item numbers this player's window has been sent since it opened
 	short Item[MSINV_CELLS], Count[MSINV_CELLS]; // what the window shows, so a change from elsewhere (a gift) is sent
 	int Gold;
@@ -66,8 +76,27 @@ struct invwindow_t
 	unsigned char Marks[MSINV_CELLS];
 	int Level, Power, Class;
 };
-static invwindow_t s_Window[33];
+static invwindow_t s_Window[MAXPLAYERS + 1];
 static int s_Msg, s_MsgExt;
+
+// Apollo RP runs on this map: always on a roleplay map, on an adventure map when ARP_Core says so
+static bool ApolloRP() { return CVAR_GET_FLOAT("arp_h9_adventure_on") != 0 || MSHost_RoleplayMapName(STRING(gpGlobals->mapname)); }
+// g_pfnMSGiveBelonging (inventory.h): ARP_Inventory's arp_h9_additem puts them into the player's items and answers in a cvar
+static int GiveBelonging(CBasePlayer *pPlayer, const char *pszItem, int Count)
+{
+	if (!ApolloRP())
+		return -1;
+	if (!pPlayer || Count < 1)
+		return 0;
+	CVAR_SET_STRING("arp_h9_additem_got", "0");
+	SERVER_COMMAND(UTIL_VarArgs("arp_h9_additem %d %d \"%s\"\n", pPlayer->entindex(), Count, pszItem));
+	SERVER_EXECUTE();
+	return max(0, min((int)CVAR_GET_FLOAT("arp_h9_additem_got"), Count));
+}
+void MSInvWindow_Register() // plugin.cpp
+{
+	g_pfnMSGiveBelonging = GiveBelonging;
+}
 
 void MSInvWindow_MapStart()
 {
@@ -78,13 +107,14 @@ void MSInvWindow_MapStart()
 void MSInvWindow_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
-		memset(&s_Window[idx], 0, sizeof(invwindow_t));
+	if (idx < 1 || idx > MAXPLAYERS)
+		return;
+	memset(&s_Window[idx], 0, sizeof(invwindow_t));
 }
 
 static CBasePlayer *InvPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -101,13 +131,13 @@ static bool Draws(edict_t *pEdict)
 }
 
 // The game draws the window and reads MSInv too: it says _msinv 1 or more (never a bot)
-static bool Ext(edict_t *pEdict)
+static bool Ext(edict_t *pEdict, int Protocol = MSINV_PROTOCOL)
 {
 	if (s_MsgExt <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT) || !Draws(pEdict))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
 	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msinv") : "";
-	return psz && atoi(psz) >= MSINV_PROTOCOL;
+	return psz && atoi(psz) >= Protocol;
 }
 
 static void Begin(edict_t *pEdict, int Op)
@@ -237,11 +267,9 @@ static void SendMarks(CBasePlayer *pPlayer, invwindow_t &Win, int Cells)
 	MESSAGE_END();
 }
 // A rolled entry's tier, rating, stats and perks, before the DESC that answers h9inv info
-static void SendDetail(CBasePlayer *pPlayer, int Number, int Cell)
+static void SendDetail(CBasePlayer *pPlayer, int Number, const msitemkind_t *pKind, unsigned Roll)
 {
 	edict_t *pEdict = pPlayer->edict();
-	unsigned Roll = MSInv_Roll(pPlayer, Cell);
-	const msitemkind_t *pKind = MSItem_Kind(pPlayer->m_Inventory[Cell].Kind);
 	msroll_t r;
 	if (!pKind || !MSRoll_Unpack(Roll, r))
 		return;
@@ -374,6 +402,31 @@ static void SendMoney(CBasePlayer *pPlayer, invwindow_t &Win)
 	MESSAGE_END();
 }
 
+// For gearshare.cpp. ARP_Inventory's window opened, or was told everything anew: the tiers and the title
+void MSInvWindow_Opened(CBasePlayer *pPlayer)
+{
+	int idx = pPlayer->entindex();
+	if (idx < 1 || idx > MAXPLAYERS || !Ext(pPlayer->edict()))
+		return;
+	s_Window[idx].Open = false;
+	s_Window[idx].Theirs = true;
+	SendTiers(pPlayer->edict());
+	SendHead(pPlayer, s_Window[idx]);
+}
+// Its window takes the place of ours
+void MSInvWindow_LetGo(CBasePlayer *pPlayer)
+{
+	int idx = pPlayer->entindex();
+	if (idx >= 1 && idx <= MAXPLAYERS)
+		s_Window[idx].Open = false;
+}
+// An item of it is asked for: a rolled copy's parts, before its description
+void MSInvWindow_Detail(CBasePlayer *pPlayer, int Number, const msitemkind_t *pKind, unsigned Roll)
+{
+	if (Ext(pPlayer->edict()))
+		SendDetail(pPlayer, Number, pKind, Roll);
+}
+
 static void Open(CBasePlayer *pPlayer, invwindow_t &Win)
 {
 	memset(&Win, 0, sizeof(Win));
@@ -400,7 +453,7 @@ static void Open(CBasePlayer *pPlayer, invwindow_t &Win)
 bool MSInvWindow_Ensure(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer->entindex();
-	if (idx < 1 || idx > 32 || pPlayer->m_Inventory.size() < 1 || !Draws(pPlayer->edict()))
+	if (idx < 1 || idx > MAXPLAYERS || pPlayer->m_Inventory.size() < 1 || !Draws(pPlayer->edict()))
 		return false;
 	if (!s_Window[idx].Open)
 		Open(pPlayer, s_Window[idx]);
@@ -409,7 +462,7 @@ bool MSInvWindow_Ensure(CBasePlayer *pPlayer)
 void MSInvWindow_Kinds(CBasePlayer *pPlayer, const int *pNumbers, int nNumbers)
 {
 	int idx = pPlayer->entindex();
-	if (idx >= 1 && idx <= 32 && s_Window[idx].Open)
+	if (idx >= 1 && idx <= MAXPLAYERS && s_Window[idx].Open)
 		SendKinds(pPlayer->edict(), s_Window[idx], pNumbers, nNumbers);
 }
 // A note in the inventory window's status row
@@ -432,14 +485,44 @@ static void PrintCells(CBasePlayer *pPlayer)
 }
 
 // "h9inv <op> <args>" on an adventure map. At most ten a second from a player; every argument is checked, and a
-// refusal changes nothing and is said in the window's status row
-void MSInvWindow_Command(edict_t *pEdict)
+// refusal changes nothing and is said in the window's status row. False: the command is Apollo RP's, whose window it is:
+// always while it keeps the characters' items, but for the chest or body of ours that is searched beside it; else the one
+// that opened last, and the inventory key opens ours on an adventure map and Apollo RP's on a roleplay map
+static void Command(edict_t *pEdict, CBasePlayer *pPlayer, invwindow_t &Win);
+bool MSInvWindow_Command(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
 	CBasePlayer *pPlayer = InvPlayer(idx);
+	bool Roleplay = MSHost_RoleplayMapName(STRING(gpGlobals->mapname));
 	if (!pPlayer || pPlayer->m_Inventory.size() < 1)
-		return;
+		return !ApolloRP();
 	invwindow_t &Win = s_Window[idx];
+	msstring Op = CMD_ARGV(1); // what is called below may run commands of its own
+	if (ApolloRP())
+	{
+		bool Opens = !stricmp(Op.c_str(), "open"), Closes = !stricmp(Op.c_str(), "close");
+		if (!stricmp(Op.c_str(), "s") && MSChests_Open(pPlayer))
+		{
+			Command(pEdict, pPlayer, Win);
+			return true;
+		}
+		if (!stricmp(Op.c_str(), "x"))
+			return false;
+		if (MSGear_On() || (Opens ? Roleplay : !Win.Open))
+		{
+			if (Opens || Closes)
+				MSChests_Close(pPlayer, -1);
+			if (Closes)
+				Win.Theirs = false;
+			Win.Open = false;
+			return false;
+		}
+	}
+	Command(pEdict, pPlayer, Win);
+	return true;
+}
+static void Command(edict_t *pEdict, CBasePlayer *pPlayer, invwindow_t &Win)
+{
 	if (gpGlobals->time - Win.CmdTime >= 1.0f || gpGlobals->time < Win.CmdTime)
 		Win.CmdTime = gpGlobals->time, Win.CmdCount = 0;
 	if (++Win.CmdCount > 10)
@@ -489,7 +572,7 @@ void MSInvWindow_Command(edict_t *pEdict)
 		if (pKind && Cell >= 0 && Ext(pEdict))
 		{
 			// the roll in its parts (MSInv), and the item's own words as its description
-			SendDetail(pPlayer, Number, Cell);
+			SendDetail(pPlayer, Number, MSItem_Kind(pPlayer->m_Inventory[Cell].Kind), MSInv_Roll(pPlayer, Cell));
 			pKind = BaseKind(pKind);
 		}
 		Begin(pEdict, INV_DESC);
@@ -520,13 +603,21 @@ void MSInvWindow_Command(edict_t *pEdict)
 // Every frame: an open window follows what changed elsewhere (a gift, a monster's gold) twice a second
 void MSInvWindow_Think()
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		invwindow_t &Win = s_Window[idx];
-		if (!Win.Open || gpGlobals->time < Win.NextCheck)
+		if ((!Win.Open && !Win.Theirs) || gpGlobals->time < Win.NextCheck)
 			continue;
 		Win.NextCheck = gpGlobals->time + 0.5f;
 		CBasePlayer *pPlayer = InvPlayer(idx);
+		if (!Win.Open)
+		{
+			if (!pPlayer || !Ext(pPlayer->edict()))
+				Win.Theirs = false;
+			else if (max(0, min(pPlayer->SkillAvg(), 255)) != Win.Level || max(0, min(MSRoll_Power(pPlayer), 32767)) != Win.Power || MSClass_Of(pPlayer) != Win.Class)
+				SendHead(pPlayer, Win);
+			continue;
+		}
 		if (!pPlayer || !Draws(pPlayer->edict()))
 		{
 			Win.Open = false;
