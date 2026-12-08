@@ -1,0 +1,287 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index cbd3e99..d231a3d 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -4066,10 +4066,20 @@ void CBot::Think()
+ 
+ 			if (gBotGlobals.IsMod(MOD_TS))
+ 			{
+-				if (m_fRespawnTime < gpGlobals->time)
++				// Bots that died together come back one after another (CHANGE 17). A respawn and what the plugins do with it cost
++				// the server 5 to 25 ms: 30 in one frame were a freeze. A request the game refuses costs nothing and holds nobody up.
++				static float s_fNextRespawn = 0.0f;
++
++				if (s_fNextRespawn > gpGlobals->time + 1.0f)
++					s_fNextRespawn = 0.0f; // a new map's clock
++
++				if (m_fRespawnTime < gpGlobals->time && s_fNextRespawn <= gpGlobals->time)
+ 				{
+ 					FakeClientCommand(m_pEdict, "respawn");
+ 					m_fRespawnTime = gpGlobals->time + 5.0f;
++
++					if (IsAlive())
++						s_fNextRespawn = gpGlobals->time + 0.1f;
+ 				}
+ 			}
+ 
+diff --git a/dlls/bot.h b/dlls/bot.h
+index eb584f4..e064989 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -6693,6 +6693,13 @@ public:
+ 
+ 	dataUnconstArray<char*> m_uaBotModels;
+ 
++	// H9 (CHANGE 19): the faces of this map's bots, loaded with the map (LoadFaces). A model that is not is read from the disk by every
++	// player's game, skin and all, in the frame a bot who wears it is first seen.
++	static const int MAP_FACES = 12;
++	char* m_szFaces[MAP_FACES];
++	int m_iFaces;
++	void LoadFaces();
++
+ 	float m_fAutoBuildTime;
+ 	bool m_bAutoBuilt;
+ 
+diff --git a/dlls/bot_commands.cpp b/dlls/bot_commands.cpp
+index b1cc295..fffbe5b 100644
+--- a/dlls/bot_commands.cpp
++++ b/dlls/bot_commands.cpp
+@@ -1752,26 +1752,13 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
+ 					continue;
+ 				}
+ 
+-				// Got the profile number
+-				// now setup a string to hold the filename to the .ini
+-				// file for this profile
+-				std::strcat(szBotProfile, ".ini");
+-
+-				UTIL_BuildFileName(szBotProfilePath, "botprofiles", szBotProfile);
+-
+-				if (std::FILE* fp2 = std::fopen(szBotProfilePath, "r"))
+-				{
+-					CanUseIds.Add(iBotProfile);
+-
+-					std::fclose(fp2);
+-				}
+-				else
+-					BotMessage(pEntity, 0, "Error: Bot Profile : %d.ini Expected, Profile Not Found", iBotProfile);
++				CanUseIds.Add(iBotProfile);
+ 			}
+ 
+ 			std::fclose(fp1);
+ 
+-			if (!CanUseIds.IsEmpty())
++			// H9: only the profile drawn is opened, not every one of the list at each bot's join
++			while (!pProfileToOpen && !CanUseIds.IsEmpty())
+ 			{
+ 				iBotProfile = CanUseIds.Random();
+ 
+@@ -1781,8 +1768,14 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
+ 
+ 				pProfileToOpen = std::fopen(szBotProfilePath, "r");
+ 
+-				CanUseIds.Clear();
++				if (!pProfileToOpen)
++				{
++					BotMessage(pEntity, 0, "Error: Bot Profile : %d.ini Expected, Profile Not Found", iBotProfile);
++					CanUseIds.Remove(iBotProfile);
++				}
+ 			}
++
++			CanUseIds.Clear();
+ 		}
+ 
+ 		l_IdsInUse.Destroy();
+@@ -1932,6 +1925,9 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
+ 		c_skin = gBotGlobals.m_uaBotModels.Random();
+ 	}
+ 
++	if (gBotGlobals.m_iFaces > 0 && !pBot->m_Profile.m_szModel)
++		c_skin = gBotGlobals.m_szFaces[RANDOM_LONG(0, gBotGlobals.m_iFaces - 1)];
++
+ 	(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "rate", "5000");
+ 	(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "cl_updaterate", "30");
+ 	//(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "cl_lw", "1"); // jeefo
+diff --git a/dlls/bot_rep.cpp b/dlls/bot_rep.cpp
+index 06fd09b..0bad7a0 100644
+--- a/dlls/bot_rep.cpp
++++ b/dlls/bot_rep.cpp
+@@ -46,6 +46,9 @@
+  // Bot reputation handling
+  //
+ 
++#include <map>
++#include <vector>
++
+ #include "extdll.h"
+ 
+ #ifndef RCBOT_META_BUILD
+@@ -173,66 +176,43 @@ void CBotReputations::SaveAllRep(const int iBotProfile) const
+ 	//return;
+ }
+ 
+-void CBotReputations::AddLoadRep(const int iBotProfile, const int iPlayerRepId)
++// H9 (CHANGE 18): each profile's reputation file is read once. A join used to open every bot's file once for each player in the game, all in one frame.
++static std::map<int, std::vector<CBotReputation>> s_RepFiles;
++
++static std::vector<CBotReputation>& RepFile(const int iBotProfile)
+ {
++	const auto it = s_RepFiles.find(iBotProfile);
++	if (it != s_RepFiles.end())
++		return it->second;
++
++	std::vector<CBotReputation>& reps = s_RepFiles[iBotProfile];
+ 	char filename[256];
+ 	char repfile[16];
+ 
+-	CBotReputation Rep;
+-
+-	bool bFound = false;
+-
+ 	snprintf(repfile, sizeof(repfile), "%d.rcr", iBotProfile);
+-
+ 	UTIL_BuildFileName(filename, "botprofiles", repfile);
+ 
+-	std::FILE* fp = std::fopen(filename, "rb"); // open the file in ascii read/write mode
+-
+-	if (fp == nullptr)
++	if (std::FILE* fp = std::fopen(filename, "rb"))
+ 	{
+-		m_RepList.Push(CBotReputation(iPlayerRepId, BOT_MID_REP));
+-
+-		WriteToFile(iBotProfile, m_RepList.GetHeadInfoPointer());
+-
+-		return;
++		CBotReputation Rep;
++		while (std::fread(&Rep, sizeof(CBotReputation), 1, fp) == 1)
++			reps.push_back(Rep);
++		std::fclose(fp);
+ 	}
++	return reps;
++}
+ 
+-	std::fseek(fp, 0, SEEK_END); // move pos to end of file
+-	const long fPos = std::ftell(fp);  // get length of file
+-
+-	// do some error checking - verify the file is not corrupt
+-	if (fPos % sizeof(CBotReputation) != 0) return;
+-
+-	// get the count of items in the file
+-	unsigned long count = fPos / sizeof(CBotReputation);
+-
+-	std::fseek(fp, 0, SEEK_SET); // move pos back to beginning
+-
+-	while (bFound == false && !std::feof(fp) && count > 0)
+-	{
+-		std::fread(&Rep, sizeof(CBotReputation), 1, fp);
+-
+-		// is for the player input into function (player id)?
++void CBotReputations::AddLoadRep(const int iBotProfile, const int iPlayerRepId)
++{
++	for (CBotReputation& Rep : RepFile(iBotProfile))
+ 		if (Rep.IsForPlayer(iPlayerRepId))
+ 		{
+ 			m_RepList.Push(Rep);
+-			bFound = true;
++			return;
+ 		}
+ 
+-		count--;
+-	}
+-
+-	std::fclose(fp);
+-
+-	if (bFound == false)
+-	{
+-		m_RepList.Push(CBotReputation(iPlayerRepId, BOT_MID_REP));
+-
+-		// save new
+-		WriteToFile(iBotProfile, m_RepList.GetHeadInfoPointer());
+-	}
+-
+-	//return;
++	// a player who is not in the file is neutral, so a neutral one is not written
++	m_RepList.Push(CBotReputation(iPlayerRepId, BOT_MID_REP));
+ }
+ 
+ void CBotReputations::WriteToFile(const int iBotProfile, CBotReputation* pRep)
+@@ -247,6 +227,24 @@ void CBotReputations::WriteToFile(const int iBotProfile, CBotReputation* pRep)
+ 	if (pRep == nullptr) // error
+ 		return;
+ 
++	std::vector<CBotReputation>& reps = RepFile(iBotProfile);
++	bool bKnown = false;
++	for (CBotReputation& Known : reps)
++		if (Known == *pRep)
++		{
++			if (Known.CurrentRep() == pRep->CurrentRep())
++				return; // the file has it
++			Known = *pRep;
++			bKnown = true;
++			break;
++		}
++	if (!bKnown)
++	{
++		if (pRep->CurrentRep() == BOT_MID_REP)
++			return;
++		reps.push_back(*pRep);
++	}
++
+ 	snprintf(repfile, sizeof(repfile), "%d.rcr", iBotProfile);
+ 
+ 	UTIL_BuildFileName(filename, "botprofiles", repfile);
+@@ -273,7 +271,11 @@ void CBotReputations::WriteToFile(const int iBotProfile, CBotReputation* pRep)
+ 	long fPos = std::ftell(fp);  // get length of file
+ 
+ 	// do some error checking - verify the file is not corrupt
+-	if (fPos % sizeof(CBotReputation) != 0) return;
++	if (fPos % sizeof(CBotReputation) != 0)
++	{
++		std::fclose(fp);
++		return;
++	}
+ 
+ 	// get the count of items in the file
+ 	unsigned long count = fPos / sizeof(CBotReputation);
+diff --git a/dlls/globals.cpp b/dlls/globals.cpp
+index 345238f..f8f9c0e 100644
+--- a/dlls/globals.cpp
++++ b/dlls/globals.cpp
+@@ -1250,6 +1250,7 @@ void CBotGlobals::MapInit()
+ 	}
+ 
+ 	PRECACHE_MODEL("models/mechgibs.mdl");
++	LoadFaces();
+ 
+ 	m_sModelIndexFireball = PRECACHE_MODEL("sprites/zerogxplode.spr");
+ 
+@@ -1363,6 +1364,29 @@ const char* CBotGlobals::GetModInfo()
+ 	return nullptr;
+ }
+ 
++// H9 (CHANGE 19): at the map's start, while models can still be loaded. With teams the game or a plugin dresses the bots.
++void CBotGlobals::LoadFaces()
++{
++	m_iFaces = 0;
++	if (!IsMod(MOD_TS) || CVAR_GET_FLOAT("mp_teamplay") > 0.0f)
++		return;
++
++	for (int iTries = 0; iTries < MAP_FACES * 20 && m_iFaces < MAP_FACES && !m_uaBotModels.IsEmpty(); iTries++)
++	{
++		char* szFace = m_uaBotModels.Random();
++		bool bHave = std::strlen(szFace) > 22; // TS builds the path in 64 bytes
++		for (int i = 0; i < m_iFaces && !bHave; i++)
++			bHave = m_szFaces[i] == szFace;
++		if (bHave)
++			continue;
++
++		char szPath[64];
++		snprintf(szPath, sizeof(szPath), "models/player/%s/%s.mdl", szFace, szFace);
++		PRECACHE_MODEL(m_Strings.GetString(szPath));
++		m_szFaces[m_iFaces++] = szFace;
++	}
++}
++
+ void CBotGlobals::LoadBotModels()
+ // Load bot model names in bot globals botModels array
+ // Most done By Botman :-)
