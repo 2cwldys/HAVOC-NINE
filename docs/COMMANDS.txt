@@ -2834,7 +2834,7 @@
        Moves them now.
    arp_h9_shopbuy  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        What the salesmen buy (shops, gun shops, doctors). 1: a salesman buys the items his block of npcs.ini lists with  buy "Item_Name price" , written as a sell line, and his
-       menu starts with Buy and Sell. He never pays more than nine tenths of what he asks for the same item himself. A line  buy "* 5"  has him buy anything else for 5 percent of the
+       menu starts with Buy and Sell. Sell lists what the player carries and this salesman buys; its last row shows what else he buys. He never pays more than nine tenths of what he asks for the same item himself. A line  buy "* 5"  has him buy anything else for 5 percent of the
        lowest price it has on the map (5 credits when nobody on the map trades it, 1 for a uniform), moved by the market as every price, but no quest item and no ship's deed: the
        hive's Scrap Dealer. 0: they only sell. The plugin's own default is 0. Live.
  ITS ADVENTURE (docs\ARP_INVENTORY.txt).

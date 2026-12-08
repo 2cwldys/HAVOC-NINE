@@ -1406,7 +1406,9 @@ Gunshop(id,Ent)
 	}
 	if(g_Front[id])
 	{
-		Pos += format(Menu[Pos],Len - Pos,"%d. Sell^n",GUNSHOP_MODES + 1)
+		new Line[32]
+		SellTitle(id,Line,31)
+		Pos += format(Menu[Pos],Len - Pos,"%d. %s^n",GUNSHOP_MODES + 1,Line)
 		Keys |= (1<<GUNSHOP_MODES)
 	}
 	Pos += format(Menu[Pos],Len - Pos,"^n0. Exit")
@@ -2634,7 +2636,8 @@ ShopFront(id,Ent,Doc)
 
 	new Menu = menu_create(Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
 	menu_additem(Menu,"Buy","1")
-	menu_additem(Menu,"Sell","2")
+	SellTitle(id,Line,63)
+	menu_additem(Menu,Line,"2")
 	if(Doc && g_Heal[Npc] >= 0)
 	{
 		format(Line,63,"* Heal Me ($%d)",g_Heal[Npc])
@@ -2672,72 +2675,33 @@ ShopRob(id)
 	ARP_CallEvent("Rob_Begin",Data,34)
 }
 
-// what he buys: what the player has first, then the rest with its price
-SellMenu(id)
+// the entry that leads to the list: how many of the things the player carries are bought here
+SellTitle(id,Out[],Len)
 {
-	new Npc = g_CurNpc[id],Name[33],Line[64],Info[16],Mark[10],Rows
-	new Menu = menu_create("ARP Sell","SellMenuHandle")
-	for(new Gear = 1;ARP_ValidItemId(Gear);Gear++)
+	new Rest,Rows = SellFill(id,-1,false,Rest)
+	if(Rows)
+		format(Out,Len,"Sell (%d)",Rows)
+	else
+		copy(Out,Len,"Sell (nothing of yours)")
+}
+
+// what the player carries and this salesman buys; All: what he buys and the player has none of, with its price. A player who has nothing for him sees that at once
+SellMenu(id,bool:All = false)
+{
+	new Rest,Line[64]
+	new Menu = menu_create("ARP Sell","SellMenuHandle"),Rows = SellFill(id,Menu,All,Rest)
+	if(!All && !Rows && Rest)
 	{
-		new Float:Worth,As = ARP_GetUserItemNum(id,Gear) > 0 ? mkt_gear(Gear,Worth) : 0
-		new Row = As ? mkt_row(Npc,As) : -1
-		if(Row < 0 || !ArrayGetCell(g_Mkt,Row,M_PAY))
-			continue
-
-		new Pay = floatround(mkt_pay(Npc,As,1) * Worth + 0.01,floatround_floor)
-		if(Pay < 1)
-			continue
-
-		ARP_GetItemName(Gear,Name,32)
-		mkt_mark(Npc,As,Mark,9)
-		if(Worth < 1.0)
-			format(Line,63,"%.22s (worn) - $%d%s",Name,Pay,Mark)
-		else
-			format(Line,63,"%.22s (1) - $%d%s",Name,Pay,Mark)
-		format(Info,15,"%d %d",Row,Gear)
-		menu_additem(Menu,Line,Info)
-		Rows++
+		menu_destroy(Menu)
+		client_print(id,print_chat,"[ARP] You carry nothing that is bought here. These things are:")
+		SellMenu(id,true)
+		return
 	}
-	for(new Pass;Pass < 2;Pass++)
+
+	if(!All && Rest)
 	{
-		// whoever buys anything: the rest of what the player has, before what he has none of
-		new Any = Pass ? mkt_row(Npc,0) : -1
-		for(new Other = 1;Any >= 0 && ARP_ValidItemId(Other);Other++)
-		{
-			new Have = ARP_GetUserItemNum(id,Other),Float:Worth
-			if(Have < 1 || !any_takes(Npc,Other))
-				continue
-
-			new As = mkt_gear(Other,Worth),Own = mkt_row(Npc,As ? As : Other)
-			if(Own >= 0 && ArrayGetCell(g_Mkt,Own,M_PAY))
-				continue
-
-			ARP_GetItemName(Other,Name,32)
-			mkt_mark(Npc,0,Mark,9)
-			format(Line,63,"%.22s (%d) - $%d%s",Name,Have,any_pay(Npc,Other,1),Mark)
-			format(Info,15,"%d %d",Any,Other)
-			menu_additem(Menu,Line,Info)
-			Rows++
-		}
-		for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
-		{
-			if(ArrayGetCell(g_Mkt,i,M_NPC) != Npc || !ArrayGetCell(g_Mkt,i,M_PAY))
-				continue
-
-			new Item = ArrayGetCell(g_Mkt,i,M_ITEM),Have = ARP_GetUserItemNum(id,Item),Pay = mkt_pay(Npc,Item,1)
-			if((Have > 0) != (Pass == 0) || Pay < 1)
-				continue
-
-			ARP_GetItemName(Item,Name,32)
-			mkt_mark(Npc,Item,Mark,9)
-			if(Have > 0)
-				format(Line,63,"%.22s (%d) - $%d%s",Name,Have,Pay,Mark)
-			else
-				format(Line,63,"%s - $%d%s",Name,Pay,Mark)
-			num_to_str(i,Info,15)
-			menu_additem(Menu,Line,Info)
-			Rows++
-		}
+		format(Line,63,"* What else is bought here (%d)",Rest)
+		menu_additem(Menu,Line,"all")
 	}
 
 	if(Rows)
@@ -2749,6 +2713,91 @@ SellMenu(id)
 	}
 }
 
+// Puts the rows of a list into Menu and returns their number; with Menu -1 it only counts. Rest: how many things he buys that the player has none of
+SellFill(id,Menu,bool:All,&Rest)
+{
+	new Npc = g_CurNpc[id],Name[33],Line[64],Info[16],Mark[10],Rows
+
+	Rest = 0
+	for(new Gear = 1;!All && ARP_ValidItemId(Gear);Gear++)
+	{
+		new Float:Worth,As = ARP_GetUserItemNum(id,Gear) > 0 ? mkt_gear(Gear,Worth) : 0
+		new Row = As ? mkt_row(Npc,As) : -1
+		if(Row < 0 || !ArrayGetCell(g_Mkt,Row,M_PAY))
+			continue
+
+		new Pay = floatround(mkt_pay(Npc,As,1) * Worth + 0.01,floatround_floor)
+		if(Pay < 1)
+			continue
+
+		Rows++
+		if(Menu < 0)
+			continue
+
+		ARP_GetItemName(Gear,Name,32)
+		mkt_mark(Npc,As,Mark,9)
+		if(Worth < 1.0)
+			format(Line,63,"%.22s (worn) - $%d%s",Name,Pay,Mark)
+		else
+			format(Line,63,"%.22s (1) - $%d%s",Name,Pay,Mark)
+		format(Info,15,"%d %d",Row,Gear)
+		menu_additem(Menu,Line,Info)
+	}
+	for(new Pass;Pass < 2;Pass++)
+	{
+		// whoever buys anything: the rest of what the player has, before what he has none of
+		new Any = Pass && !All ? mkt_row(Npc,0) : -1
+		for(new Other = 1;Any >= 0 && ARP_ValidItemId(Other);Other++)
+		{
+			new Have = ARP_GetUserItemNum(id,Other),Float:Worth
+			if(Have < 1 || !any_takes(Npc,Other))
+				continue
+
+			new As = mkt_gear(Other,Worth),Own = mkt_row(Npc,As ? As : Other)
+			if(Own >= 0 && ArrayGetCell(g_Mkt,Own,M_PAY))
+				continue
+
+			Rows++
+			if(Menu < 0)
+				continue
+
+			ARP_GetItemName(Other,Name,32)
+			mkt_mark(Npc,0,Mark,9)
+			format(Line,63,"%.22s (%d) - $%d%s",Name,Have,any_pay(Npc,Other,1),Mark)
+			format(Info,15,"%d %d",Any,Other)
+			menu_additem(Menu,Line,Info)
+		}
+		for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
+		{
+			if(ArrayGetCell(g_Mkt,i,M_NPC) != Npc || !ArrayGetCell(g_Mkt,i,M_PAY))
+				continue
+
+			new Item = ArrayGetCell(g_Mkt,i,M_ITEM),Have = ARP_GetUserItemNum(id,Item),Pay = mkt_pay(Npc,Item,1)
+			if((Have > 0) != (Pass == 0) || Pay < 1)
+				continue
+			if(Pass)
+				Rest++
+			if(All != (Pass == 1))
+				continue
+
+			Rows++
+			if(Menu < 0)
+				continue
+
+			ARP_GetItemName(Item,Name,32)
+			mkt_mark(Npc,Item,Mark,9)
+			if(Have > 0)
+				format(Line,63,"%.22s (%d) - $%d%s",Name,Have,Pay,Mark)
+			else
+				format(Line,63,"%s - $%d%s",Name,Pay,Mark)
+			num_to_str(i,Info,15)
+			menu_additem(Menu,Line,Info)
+		}
+	}
+
+	return Rows
+}
+
 public SellMenuHandle(id,Menu,Item)
 {
 	new Access,Info[16],Name[4],Callback,Row[8],Gear[8]
@@ -2758,6 +2807,12 @@ public SellMenuHandle(id,Menu,Item)
 
 	if(Item < 0 || !ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
+
+	if(equal(Info,"all"))
+	{
+		SellMenu(id,true)
+		return
+	}
 
 	parse(Info,Row,7,Gear,7)
 	g_SellRow[id] = str_to_num(Row)

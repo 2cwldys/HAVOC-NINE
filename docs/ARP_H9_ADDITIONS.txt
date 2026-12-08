@@ -204,7 +204,8 @@ CONTENTS
 
 2.9  WHAT THE SALESMEN BUY, AND PRICES THAT MOVE  [docs\ARP_CONTENT.txt 8; ARP_NPCs]
      What     shops, gun shops and doctors buy goods too, each by its own list, and every price drifts: buy where it is low, sell where it is high.
-     You see  press E: Buy and Sell (a gun shop has Sell as its fourth row). Sell lists what you have first, with how many, then what else he buys and for how much; pick
+     You see  press E: Buy and Sell (a gun shop has Sell as its fourth row). Sell has the number of your things he buys, and lists those alone; its last row shows what
+              else he buys and for how much. A salesman who buys nothing has no Sell. Pick
               one, then 1, 5 or all. (high) and (low) behind a price: 10 percent or more off the normal one. A price that changed while you read is shown again, not charged.
      How      npcs.ini:  buy "Steak 72"  beside  sell "Steak 90". Both H9 maps list what each salesman sells at 80 percent, a gun shop pays 10 percent for a gun, the Black Market 40. One level for each item at each salesman, 70 to 140
               percent, moves both prices; a purchase raises it a point, a sale lowers it a point. He never pays more than nine tenths of what he asks himself.
