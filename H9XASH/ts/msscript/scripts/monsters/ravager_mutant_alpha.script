@@ -1,0 +1,74 @@
+// HAVOC 9: the ALPHA RAVAGER MUTANT: the larger ravager, changing between acid and fire.
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts a1dbaff3; which one: scripts-classic/README.txt). Classic's numbers: "was X".
+//oversized corrupted the ravager mutant
+//tried set_scale, but doesn't work nicely with default model
+
+#scope server
+{ [shared]
+	const RAVAGER_NAME "an|Alpha Ravager Mutant"
+	const RAVAGER_MAXHP 1200 //was 5000
+	const RAVAGER_XP 400 //was 3750
+	const RAVAGER_SKIN 2
+	const RAVAGER_MODEL monsters/firereaver2.mdl
+	const RAVAGER_WIDTH 90
+	const RAVAGER_HEIGHT 72
+
+
+	const FIREBALL1_SCRIPT monsters/summon/fire_ball_guided
+	const FIREBALL2_SCRIPT monsters/summon/acid_ball_guided
+	const FIREBALL1_DURATION 15.0
+	const FIREBALL2_DURATION 8.0
+
+	const MIXED_RAVAGER 1
+}
+
+{ game_precache
+
+	precachefile monsters/summon/fire_ball_guided
+	precachefile items/proj_fire_bomb
+	precachefile items/proj_acid_bomb
+	precachefile monsters/summon/acid_ball_guided
+	precachefile effects/sfx_acid_splash
+	precache fire.spr
+}
+
+#include monsters/ravager_mutant_acid
+
+{ mixed_ravager_switch
+	add MIX_COUNT 1
+	if ( MIX_COUNT == 1 )
+	{
+		setvard DOT_EFFECT effects/dot_fire //mix the ravager mutant varies
+		setvard DOT_DURATION 5.0 //mix the ravager mutant varies
+		setvard DOT_DMG 3.0 //was 60
+		setvard ERRUPT_TYPE fire
+		setvard BREATH_TYPE fire
+		setvard PROJECTILE_SCRIPT proj_fire_bomb
+		setvard DOT_ACID_BOMB 3 //was 200
+		setvard EFFECT_ACID_BOMB effects/dot_fire
+		blood red
+	}
+
+	if ( MIX_COUNT == 2 )
+	{
+		setvard DOT_EFFECT effects/dot_poison //mix the ravager mutant varies
+		setvard DOT_DURATION 10.0 //mix the ravager mutant varies
+		setvard DOT_DMG 2.0 //was 30
+		setvard ERRUPT_TYPE poison
+		setvard BREATH_TYPE poison
+		setvard PROJECTILE_SCRIPT proj_acid_bomb
+		setvard DOT_ACID_BOMB 2 //was 150
+		setvard EFFECT_ACID_BOMB effects/dot_acid
+		blood green
+		setvard MIX_COUNT 0
+	}
+}
+
+{ [override] ravager_immunes
+	takedmg lightning 1.25
+	takedmg cold 1.25
+	takedmg acid 0.0
+	takedmg poison 0.0
+	takedmg fire 0.0
+	takedmg holy 0.5 //some magic involved in creation
+}

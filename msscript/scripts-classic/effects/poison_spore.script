@@ -1,0 +1,14 @@
+//Thothie - minor syntax problems generating errors, fixed
+//POISON
+//Any npc
+//PARAM1 == Duration
+//PARAM2 == Damge Source (entity)
+//PARAM3 == Damage per second
+//PARAM4 == Skill to pass xp to
+
+{
+	const DOT_IM_AFFECTED "You have been overcome by noxious spores!"
+	const DOT_IM_RESIST "You resist the worst of the spores."
+}
+
+#include effects/dot_poison

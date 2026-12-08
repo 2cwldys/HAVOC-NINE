@@ -40,7 +40,7 @@
 }
 
 { game_tossprojectile
-	playsound 1 6 SOUND_FLY
+	svplaysound 1 6 SOUND_FLY
 }
 
 { projectile_landed
