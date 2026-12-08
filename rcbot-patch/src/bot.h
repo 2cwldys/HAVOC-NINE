@@ -157,6 +157,7 @@ bool BotFunc_FillString(char* string, const char* fill_point, const char* fill_w
 bool	EntityIsBuildable(const edict_t* pEdict);
 bool    EntityIsWeldable(edict_t* pEntity);
 bool	EntityIsAlive(const edict_t* pEdict);
+bool	EntityIsHostileMonster(const edict_t* pEdict);
 bool	EntityIsMarine(edict_t* pEdict);
 bool	EntityIsAlien(edict_t* pEdict);
 bool    EntityIsCommander(const edict_t* pEdict);
@@ -3190,6 +3191,16 @@ public:
 	int RoamFactionTowns() const;
 	bool RoamFightsArmed() const;
 	int RoamGoalIn(int iTowns);
+	// One bot and one player (rcbot-patch CHANGE 20, bot.cpp): the player the plugin set this roamer on, the one it sent it to, and
+	// the way there.
+	edict_t* RoamLivingClient(int iSlot) const;
+	edict_t* RoamTarget() const;
+	edict_t* RoamWalkUp() const;
+	bool RoamSeek(float fNow);
+
+	// Monsters (rcbot-patch CHANGE 16, bot.cpp): a bot a monster hurts turns to it.
+	void MonsterThink();
+	float m_fMonsterHealth;     // its health last frame
 
 	// A roamer's own state, set again at each spawn (SpawnInit) and kept by RoamThink.
 	bool m_bRoamStarted;        // RoamThink has seen this life
@@ -3203,6 +3214,8 @@ public:
 	int m_iRoamAttackerId;      // his userid: a slot someone else takes later is not him
 	float m_fRoamHurtTime;      // when he last hurt it
 	float m_fRoamNextFists;     // when it next asks for its fists while fighting him back
+	edict_t* m_pRoamSeeks;      // the player it is on its way to
+	Vector m_vRoamSeekFrom;     // where he was when its way to him was made
 
 	// Mech weapons (rcbot-patch CHANGE 13, bot.cpp, MECH WEAPONS): a bot that carries the M60 and the Mech rocket launcher
 	// alternates between them in a fight, and fires the launcher itself: one press, at the target's feet, led.
@@ -6687,6 +6700,13 @@ public:
 	float m_fAutoWaypointCheckTime;
 
 	dataUnconstArray<char*> m_uaBotModels;
+
+	// H9 (CHANGE 19): the faces of this map's bots, loaded with the map (LoadFaces). A model that is not is read from the disk by every
+	// player's game, skin and all, in the frame a bot who wears it is first seen.
+	static const int MAP_FACES = 12;
+	char* m_szFaces[MAP_FACES];
+	int m_iFaces;
+	void LoadFaces();
 
 	float m_fAutoBuildTime;
 	bool m_bAutoBuilt;

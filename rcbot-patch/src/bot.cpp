@@ -113,6 +113,10 @@ namespace
 	constexpr float ROAM_FISTS_AGAIN = 2.0f;         // how often a citizen fighting back asks for its fists
 	constexpr float ROAM_DEFEND_TIME = 30.0f;        // how long it fights its attacker without being hurt again
 	constexpr int ROAM_TOWNS = 8;                    // the most towns tsrp_roambots_town_boxes lists (CHANGE 15)
+	constexpr float ROAM_WALKUP_NEAR = 72.0f;        // this near the player it was sent to, a roamer stands and faces him (CHANGE 20)
+	constexpr float ROAM_WALKUP_STRAIGHT = 600.0f;   // nearer than this, with nothing between, it walks straight at him
+	constexpr float ROAM_WALKUP_HURRY = 1.7f;        // how many times its walk it goes on such an errand
+	constexpr float ROAM_WALKUP_MOVED = 200.0f;      // he has moved this far from where its way leads: a new way
 
 	struct RoamSettings
 	{
@@ -133,9 +137,58 @@ namespace
 		int iTowns = 0;
 		Vector vTownMin[ROAM_TOWNS];
 		Vector vTownMax[ROAM_TOWNS];
+
+		// One bot and one player (CHANGE 20), by the bot's edict index: the player it is set on and the player it is sent to, 0 for none.
+		int iTarget[MAX_PLAYERS + 1] = {};
+		int iWalkUp[MAX_PLAYERS + 1] = {};
+
+		// The wanted (CHANGE 20), by the player's edict index: the teams whose bots attack him on sight, bit (team - 1); and whom no bot attacks.
+		int iWanted[MAX_PLAYERS + 1] = {};
+		int iSpared[MAX_PLAYERS + 1] = {};
+		int iWantedTeams = 0;
 	};
 
 	RoamSettings g_Roam;
+
+	// ONE BOT, ONE PLAYER, AND THE WANTED (CHANGE 20). Four cvars the plugins set, read here once a second, all edict indices, a space
+	// between the entries. One that does not exist reads "" and changes nothing.
+	//   tsrp_roambots_targets   "<bot>:<player>": the roamer fights this player, whatever team either is on, until the entry is gone
+	//   tsrp_roambots_walkup    "<bot>:<player>": the roamer walks up to this player, in no fight, and stands facing him
+	//   arp_h9_wanted_for       "<player>:<teams>": the bots of these teams, bit (team - 1), attack him on sight
+	//   arp_h9_wanted_spare     "<player>": no bot attacks him, whatever else is said (he is cuffed or in jail)
+	// The first two are tsrp_roambots.sma's, the other two Apollo RP's ARP_H9Wanted.sma's, and these hold for every bot in TS.
+	void RoamReadPairs(const char* szCvar, int (&iTable)[MAX_PLAYERS + 1], const bool bOn)
+	{
+		for (int& i : iTable)
+			i = 0;
+
+		const char* p = bOn ? CVAR_GET_STRING(szCvar) : nullptr;
+
+		while (p != nullptr && *p != 0)
+		{
+			char* pEnd = nullptr;
+			const long iKey = std::strtol(p, &pEnd, 10);
+			if (pEnd == p)
+				break;
+			p = pEnd;
+
+			long iValue = 1;
+
+			if (*p == ':')
+			{
+				iValue = std::strtol(p + 1, &pEnd, 10);
+				if (pEnd == p + 1)
+					break;
+				p = pEnd;
+			}
+
+			if (iKey >= 1 && iKey <= MAX_PLAYERS && iValue > 0)
+				iTable[iKey] = static_cast<int>(iValue);
+
+			while (*p == ' ')
+				p++;
+		}
+	}
 
 	// FACTION ROAMERS (CHANGE 15). tsrp_roambots.sma runs, beside its citizens, bots of the Middle Sea Republic and of the
 	// Insurrection, and says what each may fight and where it keeps to in two cvars it sets, read here once a second:
@@ -256,9 +309,34 @@ namespace
 			g_Roam.iPause = std::min(std::max(iPause, 0), 100);
 
 			RoamReadFactions(g_Roam);
+
+			RoamReadPairs("tsrp_roambots_targets", g_Roam.iTarget, g_Roam.bOn);
+			RoamReadPairs("tsrp_roambots_walkup", g_Roam.iWalkUp, g_Roam.bOn);
+			RoamReadPairs("arp_h9_wanted_for", g_Roam.iWanted, gBotGlobals.IsMod(MOD_TS));
+			RoamReadPairs("arp_h9_wanted_spare", g_Roam.iSpared, gBotGlobals.IsMod(MOD_TS));
+
+			g_Roam.iWantedTeams = 0;
+			for (const int iTeams : g_Roam.iWanted)
+				g_Roam.iWantedTeams |= iTeams;
 		}
 
 		return g_Roam;
+	}
+
+	// Whether no bot may attack this client (arp_h9_wanted_spare, CHANGE 20).
+	bool LawSpares(edict_t* pClient)
+	{
+		const int iSlot = ENTINDEX(pClient);
+
+		return iSlot >= 1 && iSlot <= MAX_PLAYERS && RoamNow().iSpared[iSlot] != 0;
+	}
+
+	// Whether the bots of a team attack this client on sight (arp_h9_wanted_for, CHANGE 20).
+	bool LawWants(edict_t* pClient, const int iTeam)
+	{
+		const int iSlot = ENTINDEX(pClient);
+
+		return iSlot >= 1 && iSlot <= MAX_PLAYERS && iTeam >= 1 && iTeam <= 30 && (RoamNow().iWanted[iSlot] & (1 << (iTeam - 1))) != 0;
 	}
 
 	// Powerups (CHANGE 10): whether a bot may walk to a TS powerup and use one. Not while the
@@ -2793,6 +2871,7 @@ void CBot::SpawnInit(const bool bInit)
 	m_fWallAtRightTime = 0.0f;
 
 	m_fUpdateVisiblesTime = 0.0f;
+	m_fMonsterHealth = 0.0f;
 
 	// A roaming citizen's attacker is its attacker for this life only, and its count of where it
 	// has got to starts again with the next one (RoamThink, CHANGE 8).
@@ -2807,6 +2886,8 @@ void CBot::SpawnInit(const bool bInit)
 	m_iRoamAttackerId = 0;
 	m_fRoamHurtTime = 0.0f;
 	m_fRoamNextFists = 0.0f;
+	m_pRoamSeeks = nullptr;
+	m_vRoamSeekFrom = Vector(0, 0, 0);
 
 	// The Mech's weapons are announced again with the next life's ResetHUD (CHANGE 13).
 	m_Mech.reset();
@@ -4065,10 +4146,20 @@ void CBot::Think()
 
 			if (gBotGlobals.IsMod(MOD_TS))
 			{
-				if (m_fRespawnTime < gpGlobals->time)
+				// Bots that died together come back one after another (CHANGE 17). A respawn and what the plugins do with it cost
+				// the server 5 to 25 ms: 30 in one frame were a freeze. A request the game refuses costs nothing and holds nobody up.
+				static float s_fNextRespawn = 0.0f;
+
+				if (s_fNextRespawn > gpGlobals->time + 1.0f)
+					s_fNextRespawn = 0.0f; // a new map's clock
+
+				if (m_fRespawnTime < gpGlobals->time && s_fNextRespawn <= gpGlobals->time)
 				{
 					FakeClientCommand(m_pEdict, "respawn");
 					m_fRespawnTime = gpGlobals->time + 5.0f;
+
+					if (IsAlive())
+						s_fNextRespawn = gpGlobals->time + 0.1f;
 				}
 			}
 
@@ -4124,6 +4215,8 @@ void CBot::Think()
 
 	//////////////////////
 	// MOVE/LOOK CODE
+
+	MonsterThink(); // hurt by a monster (CHANGE 16)
 
 	// A roaming citizen's own upkeep comes first; while the plugin holds it, nothing else this
 	// frame (RoamThink, CHANGE 8).
@@ -4903,6 +4996,44 @@ void CBot::Think()
 // Its goals are waypoints inside the towns the plugin gives it (RoamGoalIn), so it walks back to them
 // when it stands outside; with none, or no waypoint it may use in them, it goes anywhere.
 
+// MONSTERS (CHANGE 16)
+//
+// The adventure plugin (msscript) marks each living monster that fights players, and says in the cvar msscript_hostiles how many
+// there are. To every bot such a monster is an enemy: on a roleplay map to a citizen and to a faction's bot alike, on an
+// adventure map and any other to every bot. It is fought with what the bot has in hand, a citizen's fists included.
+static bool MonstersAbout()
+{
+	static float s_fNext = 0.0f;
+	static bool s_bAbout = false;
+
+	if (gpGlobals->time >= s_fNext || s_fNext > gpGlobals->time + 1.0f) // or a new map's clock
+	{
+		s_fNext = gpGlobals->time + 0.5f;
+		s_bAbout = CVAR_GET_FLOAT("msscript_hostiles") > 0.0f;
+	}
+
+	return s_bAbout;
+}
+
+// Hurt since the last frame by a monster, or by what it threw: the bot turns to it, and its eyes do the rest (IsEnemy).
+void CBot::MonsterThink()
+{
+	const float fBefore = m_fMonsterHealth;
+
+	m_fMonsterHealth = pev->health;
+
+	if (pev->health >= fBefore || m_pEnemy != nullptr || !MonstersAbout())
+		return;
+
+	edict_t* pAttacker = pev->dmg_inflictor;
+
+	if (pAttacker != nullptr && !EntityIsHostileMonster(pAttacker))
+		pAttacker = pAttacker->v.owner;
+
+	if (EntityIsHostileMonster(pAttacker) && EntityIsAlive(pAttacker))
+		AddPriorityTask(CBotTask(BOT_TASK_FACE_EDICT, 0, pAttacker, 0, 1.0f));
+}
+
 bool CBot::IsRoamer() const
 {
 	return RoamNow().bOn;
@@ -4915,6 +5046,19 @@ void CBot::RoamLookForNewTasks()
 	const int iSchedule = m_Tasks.GetNewScheduleId();
 
 	m_CurrentLookTask = BOT_LOOK_TASK_LOOK_AROUND;
+
+	// set on a player it does not see, or sent to one: its way leads to him (CHANGE 20)
+	if (m_pRoamSeeks != nullptr)
+	{
+		m_vRoamSeekFrom = EntityOrigin(m_pRoamSeeks);
+		const int iNear = NearestWaypointToOrigin(m_vRoamSeekFrom, m_iLastFailedWaypoint, &m_FailedGoals);
+
+		if (iNear != -1 && iNear != m_iCurrentWaypointIndex)
+			AddTask(CBotTask(BOT_TASK_FIND_PATH, iSchedule, nullptr, iNear, -1));
+		else
+			AddTask(CBotTask(BOT_TASK_FACE_EDICT, iSchedule, m_pRoamSeeks, 0, 1.0f));
+		return;
+	}
 
 	if (RANDOM_LONG(1, 100) <= roam.iPause)
 	{
@@ -5043,8 +5187,12 @@ bool CBot::RoamThink()
 		fNow - m_fRoamHurtTime > roam.fDefendTime))
 		m_pRoamAttacker = nullptr;
 
+	// an enemy who is one no longer (he was spared, the plugin took the bot off him, his bounty is gone) is let be (CHANGE 20)
+	if (m_pEnemy != nullptr && !FNullEnt(m_pEnemy) && (m_pEnemy->v.flags & FL_CLIENT) && !RoamIsEnemy(m_pEnemy))
+		m_pEnemy = nullptr;
+
 	// fighting its attacker back with its hands: TS wields them on "weapon_0" (a faction roamer or an insurgent fights armed)
-	if (!RoamFightsArmed() && m_pEnemy != nullptr && m_pEnemy == m_pRoamAttacker && !RoamHoldsMelee() &&
+	if (!RoamFightsArmed() && m_pEnemy != nullptr && (m_pEnemy == m_pRoamAttacker || m_pEnemy == RoamTarget()) && !RoamHoldsMelee() &&
 		m_fRoamNextFists <= fNow)
 	{
 		m_fRoamNextFists = fNow + ROAM_FISTS_AGAIN;
@@ -5062,7 +5210,121 @@ bool CBot::RoamThink()
 		return true;
 	}
 
+	if (RoamSeek(fNow))
+		return true;
+
 	RoamCheckProgress(fNow);
+
+	return false;
+}
+
+// The client of an edict index while he is on the server and alive; null for none (CHANGE 20).
+edict_t* CBot::RoamLivingClient(const int iSlot) const
+{
+	if (iSlot < 1 || iSlot > gpGlobals->maxClients)
+		return nullptr;
+
+	edict_t* pClient = INDEXENT(iSlot);
+
+	if (pClient == nullptr || pClient == m_pEdict || pClient->free || !(pClient->v.flags & FL_CLIENT) || !EntityIsAlive(pClient))
+		return nullptr;
+
+	return pClient;
+}
+
+// The player the plugin set this roamer on (tsrp_roambots_targets, CHANGE 20), while he is alive.
+edict_t* CBot::RoamTarget() const
+{
+	const int iSlot = ENTINDEX(m_pEdict);
+
+	return (iSlot >= 1 && iSlot <= MAX_PLAYERS) ? RoamLivingClient(RoamNow().iTarget[iSlot]) : nullptr;
+}
+
+// The player the plugin sent this roamer to (tsrp_roambots_walkup, CHANGE 20), while he is alive.
+edict_t* CBot::RoamWalkUp() const
+{
+	const int iSlot = ENTINDEX(m_pEdict);
+
+	return (iSlot >= 1 && iSlot <= MAX_PLAYERS) ? RoamLivingClient(RoamNow().iWalkUp[iSlot]) : nullptr;
+}
+
+// A roamer on its way to one player (CHANGE 20): the one it is set on, until it sees and fights him, or the one it was sent to. It
+// drops what it was doing, takes the waypoints to him, and again when he has moved off; the last stretch to a player it was sent to
+// goes straight at him, and beside him it stands and faces him. True while it goes straight or stands: this frame is settled then.
+bool CBot::RoamSeek(const float fNow)
+{
+	edict_t* pTarget = RoamTarget();
+	edict_t* pSeeks = pTarget;
+
+	// in a fight it is on its way to nobody; with an attacker it goes on no errand
+	if (m_pEnemy != nullptr)
+		pSeeks = nullptr;
+	else if (pSeeks == nullptr && RoamAttacker() == nullptr)
+		pSeeks = RoamWalkUp();
+
+	if (pSeeks != m_pRoamSeeks)
+	{
+		m_pRoamSeeks = pSeeks;
+
+		if (m_pEnemy == nullptr)
+		{
+			RoamForgetWay();
+			RoamProgressFrom(fNow);
+
+			// it turns to the player it was set on, and so sees him
+			if (pTarget != nullptr)
+				AddPriorityTask(CBotTask(BOT_TASK_FACE_EDICT, 0, pTarget, 0, 1.0f));
+		}
+
+		if (pSeeks != nullptr)
+			m_vRoamSeekFrom = EntityOrigin(pSeeks);
+	}
+
+	if (pSeeks == nullptr)
+		return false;
+
+	const Vector vHim = EntityOrigin(pSeeks);
+
+	if (pSeeks != pTarget)
+	{
+		const Vector vTo = vHim - pev->origin;
+		const float fDistance = vTo.Length2D();
+
+		if (fDistance < ROAM_WALKUP_STRAIGHT && std::fabs(vTo.z) < 64.0f)
+		{
+			TraceResult tr;
+			TRACE_HULL(pev->origin, vHim, ignore_monsters, human_hull, m_pEdict, &tr);
+
+			if (!tr.fStartSolid && tr.flFraction >= 1.0f)
+			{
+				const float fYaw = std::atan2(vTo.y, vTo.x) * (180.0f / 3.14159265f);
+
+				pev->v_angle = Vector(0.0f, fYaw, 0.0f);
+				pev->angles = pev->v_angle;
+				pev->ideal_yaw = fYaw;
+				pev->button = 0;
+
+				StopMoving();
+				m_fMoveSpeed = fDistance > ROAM_WALKUP_NEAR ? RoamNow().fWalk * ROAM_WALKUP_HURRY : 0.0f;
+				m_fStrafeSpeed = 0.0f;
+
+				if (m_fMoveSpeed > 0.0f)
+					pev->button |= IN_FORWARD;
+
+				if (!m_Tasks.NoTasksLeft())
+					RoamForgetWay();
+
+				RoamProgressFrom(fNow);
+				return true;
+			}
+		}
+	}
+
+	if ((vHim - m_vRoamSeekFrom).Length() > ROAM_WALKUP_MOVED)
+	{
+		m_vRoamSeekFrom = vHim;
+		RoamForgetWay();
+	}
 
 	return false;
 }
@@ -5193,6 +5455,14 @@ bool CBot::RoamIsEnemy(edict_t* pEntity) const
 	if (pEntity->v.takedamage == DAMAGE_NO || (pEntity->v.effects & EF_NODRAW) || !EntityIsAlive(pEntity))
 		return false;
 
+	// The player the plugin set it on and the players its team wants are its enemies whatever team they are on; a spared one is
+	// nobody's (CHANGE 20).
+	if (LawSpares(pEntity))
+		return false;
+
+	if (pEntity == RoamTarget() || LawWants(pEntity, pev->team))
+		return true;
+
 	// A faction roamer (CHANGE 15) never fights one of its own team, its attacker included; its enemies are its attacker and
 	// the players and bots of the teams the plugin gives it, whatever the insurgency is. A client no team is set on yet is
 	// nobody's enemy.
@@ -5243,7 +5513,11 @@ bool CBot::RoamIsEnemy(edict_t* pEntity) const
 // faction roamer, a team it is hostile to (CHANGE 15).
 bool CBot::RoamWantsFight() const
 {
-	if (RoamAttacker() != nullptr)
+	if (RoamAttacker() != nullptr || MonstersAbout())
+		return true;
+
+	// one player it is set on, or somebody its team wants (CHANGE 20)
+	if (RoamTarget() != nullptr || (pev->team >= 1 && pev->team <= 30 && (RoamNow().iWantedTeams & (1 << (pev->team - 1))) != 0))
 		return true;
 
 	const int iFactionHostile = RoamFactionHostile();
@@ -5273,7 +5547,8 @@ int CBot::RoamFactionTowns() const
 // citizen fights its attacker with its hands.
 bool CBot::RoamFightsArmed() const
 {
-	return RoamFactionHostile() >= 0 || RoamNow().bHostile;
+	return RoamFactionHostile() >= 0 || RoamNow().bHostile ||
+		(EntityIsHostileMonster(m_pEnemy) && !RoamHoldsMelee()); // a citizen with a gun in hand uses it on a monster (CHANGE 16)
 }
 
 // Whether a roamer holds a hand weapon: its fists (kung fu, 36 here), a knife or the katana. What
@@ -11147,7 +11422,7 @@ void CBot::RunPlayerMove()
 
 		if (!bFighting)
 		{
-			const float fWalk = roam.fWalk;
+			const float fWalk = m_pRoamSeeks != nullptr ? roam.fWalk * ROAM_WALKUP_HURRY : roam.fWalk;
 			const float fMove = std::sqrt(m_fMoveSpeed * m_fMoveSpeed + m_fStrafeSpeed * m_fStrafeSpeed);
 
 			m_fIdealMoveSpeed = fWalk;
@@ -11530,6 +11805,10 @@ bool CBot::IsEnemy(edict_t* pEntity)
 	if (pEntity == m_pEdict)
 		return false; // can't shoot self...!
 
+	// a monster that fights players is every bot's enemy, a roamer's too (CHANGE 16)
+	if (EntityIsHostileMonster(pEntity))
+		return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
+
 	// a roaming citizen fights only whoever hurt it in this life and, as an insurgent, the players
 	// it is set against (RoamIsEnemy, CHANGE 8)
 	if (IsRoamer())
@@ -11644,6 +11923,13 @@ bool CBot::IsEnemy(edict_t* pEntity)
 			// would already return true before a later-placed cloak check could ever run.
 			if (pEntity->v.rendercolor == Vector(40, 120, 255))
 				return false;
+
+			// The spared and the wanted of Apollo RP, ahead of the teams (CHANGE 20).
+			if (LawSpares(pEntity))
+				return false;
+
+			if (LawWants(pEntity, pev->team))
+				return true;
 
 			// Teams, before anything else.
 			//
@@ -17411,7 +17697,8 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 
 						inputs.emplace_back(static_cast<float>(m_iTS_State) / 2);
 						inputs.emplace_back(pev->velocity.Length() / m_fMaxSpeed);
-						inputs.emplace_back(m_pEnemy->v.velocity.Length() / m_pEnemy->v.maxspeed);
+						// a monster has no maxspeed (CHANGE 16)
+						inputs.emplace_back(m_pEnemy->v.velocity.Length() / (m_pEnemy->v.maxspeed > 0.0f ? m_pEnemy->v.maxspeed : 320.0f));
 						inputs.emplace_back(UTIL_YawAngleBetweenOrigin(pev, vEnemyOrigin) / 180);
 						inputs.emplace_back(weap_id);
 

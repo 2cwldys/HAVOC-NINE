@@ -1250,6 +1250,7 @@ void CBotGlobals::MapInit()
 	}
 
 	PRECACHE_MODEL("models/mechgibs.mdl");
+	LoadFaces();
 
 	m_sModelIndexFireball = PRECACHE_MODEL("sprites/zerogxplode.spr");
 
@@ -1361,6 +1362,29 @@ const char* CBotGlobals::GetModInfo()
 	GameInit();
 
 	return nullptr;
+}
+
+// H9 (CHANGE 19): at the map's start, while models can still be loaded. With teams the game or a plugin dresses the bots.
+void CBotGlobals::LoadFaces()
+{
+	m_iFaces = 0;
+	if (!IsMod(MOD_TS) || CVAR_GET_FLOAT("mp_teamplay") > 0.0f)
+		return;
+
+	for (int iTries = 0; iTries < MAP_FACES * 20 && m_iFaces < MAP_FACES && !m_uaBotModels.IsEmpty(); iTries++)
+	{
+		char* szFace = m_uaBotModels.Random();
+		bool bHave = std::strlen(szFace) > 22; // TS builds the path in 64 bytes
+		for (int i = 0; i < m_iFaces && !bHave; i++)
+			bHave = m_szFaces[i] == szFace;
+		if (bHave)
+			continue;
+
+		char szPath[64];
+		snprintf(szPath, sizeof(szPath), "models/player/%s/%s.mdl", szFace, szFace);
+		PRECACHE_MODEL(m_Strings.GetString(szPath));
+		m_szFaces[m_iFaces++] = szFace;
+	}
 }
 
 void CBotGlobals::LoadBotModels()
