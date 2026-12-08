@@ -864,6 +864,67 @@ def repair_kit(p):
 
 # Drawn pictures added after the first sheet were made. make_arpicons.py puts them after every other picture (the weapons of H9's reTS too), so that
 # adding one moves no frame number.
+def empty_can(p):
+    """A crushed drink can on its side."""
+    p.poly([(4, 13), (11, 9), (15, 11.4), (20, 8.4), (27, 11), (28.4, 19), (25, 24.6), (18, 22.4), (12.6, 25), (5, 22)], RED)
+    p.poly([(8, 12.6), (13, 13.4), (12, 22), (7.4, 20.6)], SILV, ol=None)
+    p.line(16, 11.6, 17.4, 22, 1.0, DGRAY)
+    p.line(21.4, 10, 20.4, 22.4, 0.8, DGRAY)
+    p.ell(24, 11.4, 29.4, 23.4, SILV)
+    p.ell(25.8, 14.4, 27.8, 18, BLACK, ol=None)
+
+
+def broken_bottle(p):
+    """The neck of a bottle with sharp edges, and a splinter."""
+    p.rect(12.6, 3, 18.4, 6.4, DGRN, r=0.8)
+    p.poly([(13.4, 6.4), (17.6, 6.4), (18.2, 11), (23, 15.6), (23.4, 22), (20.4, 18.6), (18.6, 25.6), (15.4, 19.4), (12.4, 27), (11, 20.4), (7.8, 23.4), (8, 15.6), (12.8, 11)], DGRN)
+    p.line(14.6, 8, 14.2, 12, 0.8, SILV)
+    p.line(11, 15.4, 10.4, 18.6, 0.9, SILV)
+    p.poly([(23, 27.4), (28.6, 24.6), (27, 29)], DGRN)
+
+
+def old_newspaper(p):
+    """A folded newspaper with a headline, a picture and lines."""
+    p.poly([(5, 8), (25, 4.6), (28, 24), (8, 28)], TAN)
+    p.poly([(8, 10.4), (22.8, 8), (23.2, 10.6), (8.4, 13)], BLACK, ol=None)
+    p.poly([(8.8, 15), (14.8, 14), (15.8, 20.6), (9.8, 21.6)], DGRAY, ol=None)
+    for i in range(4):
+        p.line(17, 14 + i * 2.5, 24 + i * 0.3, 12.9 + i * 2.5, 0.8, GRAY)
+    p.line(10.6, 24.2, 25.2, 21.8, 0.8, GRAY)
+
+
+def dirty_rag(p):
+    """A crumpled cloth with stains."""
+    p.poly([(5, 12), (11, 6), (17, 8.4), (24, 5.4), (28, 13), (25.4, 18.6), (28, 25), (20, 27.4), (14, 24.4), (7, 27), (4, 20.4)], SILV)
+    p.path([(11, 6.6), (12.6, 13), (9, 20)], 0.9, GRAY)
+    p.path([(23.6, 6.4), (20, 13.6), (22, 25)], 0.9, GRAY)
+    p.ell(13.4, 13.6, 19.4, 19, BRN, ol=None)
+    p.ell(7, 14, 9.6, 17, BRN, ol=None)
+    p.ell(22.6, 19.4, 25, 22, BRN, ol=None)
+
+
+def rotten_food(p):
+    """An eaten apple, brown, with a fly."""
+    p.poly([(10, 9), (22, 9), (19.4, 14.6), (19.4, 20), (23, 26), (16, 28), (9, 26), (12.6, 20), (12.6, 14.6)], TAN)
+    p.poly([(9, 8), (13, 6.6), (16, 8), (19, 6.6), (23, 8), (21.4, 11), (10.6, 11)], BRN)
+    p.poly([(9.4, 24.4), (22.6, 24.4), (22, 27.6), (16, 29), (10, 27.6)], BRN)
+    p.line(16, 7.6, 18, 3, 1.1, DGRAY)
+    p.ell(14.8, 16, 17.2, 19.4, BLACK, ol=None)
+    p.ell(25, 11, 28, 13.6, BLACK, ol=None)
+    p.line(25.4, 10.8, 23.6, 9, 0.6, SILV)
+    p.line(27.4, 10.8, 29, 9, 0.6, SILV)
+
+
+def dead_battery(p):
+    """A battery cell that leaks."""
+    p.rect(13, 3.4, 19, 6.6, SILV, r=0.6)
+    p.rect(9, 6, 23, 27, DGRAY, r=1.8)
+    p.rect(9, 6, 23, 12, BRN, r=1.6)
+    p.line(11.2, 8, 11.2, 25, 0.9, GRAY)
+    p.line(14, 19, 18.6, 19, 1.3, SILV)
+    p.poly([(17, 24), (24, 22.4), (26.4, 28), (19, 29.6)], DGRN)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -883,12 +944,26 @@ LATER = {
     "Repair Kit": repair_kit,
     # Smugglers (ARP_H9Ships)
     "Smuggler's Transponder": transponder,
+    # Junk in the trash (ARP_H9Trash)
+    "Empty Can": empty_can,
+    "Broken Bottle": broken_bottle,
+    "Old Newspaper": old_newspaper,
+    "Dirty Rag": dirty_rag,
+    "Rotten Food": rotten_food,
+    "Dead Battery": dead_battery,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
 STARTS = ["Ship Deed"]
 # other spellings of a picture's name: the adventure's weapons (msscript/scripts/items), whose names hold no quotation marks
-ALSO = {"vz. 61 Skorpion": 'vz. 61 "Skorpion"'}
+ALSO = {
+    "vz. 61 Skorpion": 'vz. 61 "Skorpion"',
+    "AK47": "Kalashnikova AK-47",
+    "Barrett M82": "Barrett M82A1",
+    "M60E3": "U.S. Ordnance M60E3",
+    "MP5SD": "H&K MP5SDA5",
+    "UMP45": "H&K UMP",
+}
 
 
 def draw(name):

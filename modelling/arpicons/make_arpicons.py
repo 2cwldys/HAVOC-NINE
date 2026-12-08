@@ -67,6 +67,16 @@ def h9_weapon_frames():
         yield it["name"], rgb, alpha, it.get("aliases", [])
 
 
+def adventure_frames():
+    """The adventure's items (msscript): the 32 pixel pictures of its own sheet (msscript/icons/ms_icons.spr) for the names this one has none of, baked_ms/<name>.png.
+    The window has that sheet at larger sizes; the notices and the picture over a dropped pack have this one alone."""
+    folder = os.path.join(HERE, "baked_ms")
+    for file in sorted(os.listdir(folder)):
+        im = Image.open(os.path.join(folder, file)).convert("RGBA")
+        ground = Image.new("RGBA", im.size, art.BG + (255,))
+        yield file[:-4], Image.alpha_composite(ground, im).convert("RGB"), im.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+
+
 def with_rim(rgb, alpha):
     grown = alpha.filter(ImageFilter.MaxFilter(3))
     edge = ImageChops.subtract(grown, alpha)
@@ -118,6 +128,8 @@ def main():
     for name in art.LATER:
         rgb, alpha = art.draw(name)
         frames.append((name,) + with_rim(rgb, alpha))
+    for name, rgb, alpha in adventure_frames():
+        frames.append((name,) + with_rim(lifted(rgb), alpha))
     names = [f[0] for f in frames]
     assert len(set(names)) == len(names), "a name twice"
     assert len(frames) <= 256, "the client reads 256 names"
