@@ -248,7 +248,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 86
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 87
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -504,6 +504,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     recruiting offices (NPC type recruiter): a       arp_h9_recruit (1), arp_h9_recruit_wait   0: an office says it is not hiring; a player
     Proletarian joins the Republic or the            (300)                                 joins by an employment offer only
     Insurrection, a member leaves it (51)
+    the recruiting offices' free equipment for       arp_h9_enlist (30), arp_h9_enlist_kit   0: an office gives a uniform only
+    members, once in 30 minutes (87)
     what a job is paid: a percent for every          arp_h9_pay_percent (100), the map's   100 and no pay.ini: stock, every job is paid
     salary, a line of pay.ini for a job (49)         pay.ini (a file)                      what its row says; not listed in plugins.ini:
                                                                                            the same

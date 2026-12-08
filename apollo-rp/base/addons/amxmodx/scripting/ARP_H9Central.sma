@@ -1065,6 +1065,11 @@ apply_character(id, EzJSON:ch)
 		ezjson_object_get_string(data, "wanted", wanted, charsmax(wanted))
 	wanted_load(id, wanted)
 
+	new given[16]
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "enlist", EzJSONString))
+		ezjson_object_get_string(data, "enlist", given, charsmax(given))
+	enlist_load(id, given)
+
 	ms_load(id, ch, data)
 	if (data != EzInvalid_JSON)
 		ezjson_free(data)
@@ -1133,6 +1138,28 @@ wanted_get(id, text[], len)
 {
 	text[0] = 0
 	if (!runs("ARP_H9Wanted.amxx") || callfunc_begin("H9Central_WantedGet", "ARP_H9Wanted.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	callfunc_end()
+	return text[0] ? 1 : 0
+}
+
+// ARP_NPCs: when a recruiting office last gave this character its equipment (callfunc)
+enlist_load(id, const text[])
+{
+	if (!runs("ARP_NPCs.amxx") || callfunc_begin("H9Central_EnlistLoad", "ARP_NPCs.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+enlist_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_NPCs.amxx") || callfunc_begin("H9Central_EnlistGet", "ARP_NPCs.amxx") != 1)
 		return -1
 	callfunc_push_int(id)
 	callfunc_push_array(text, len + 1, true)
@@ -1447,6 +1474,8 @@ app_save_fields(id, bool:adventure)
 	new wanted[160]
 	has = wanted_get(id, wanted, charsmax(wanted))
 	app_field("wanted", has, wanted)
+	has = enlist_get(id, text, charsmax(text))
+	app_field("enlist", has, text)
 	app_raw("}")
 	if (adventure)
 		app_adventure()
@@ -3300,6 +3329,7 @@ go_local()
 			unload(p)
 			guns_load(p, "")
 			wanted_load(p, "")
+			enlist_load(p, "")
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")

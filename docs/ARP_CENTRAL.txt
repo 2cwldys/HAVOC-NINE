@@ -100,8 +100,8 @@ What a player sees:
   - A name and a gender are chosen when a character is made, and the gender stays.
 
 What a map does not know stays in the database as it is: an item it does not have, a job
-it does not offer (the player is Unemployed there), and the guns, uniform, bounties or
-faction when the plugin that keeps them does not run. So a visit to an adventure map costs nobody
+it does not offer (the player is Unemployed there), and the guns, uniform, bounties,
+the time of the last free equipment (enlist) or the faction when the plugin that keeps them does not run. So a visit to an adventure map costs nobody
 their rank or their things.
 
 Ships are central too (ARP_SHIPS.txt, section 2): the same ship, hold, crew and deed on

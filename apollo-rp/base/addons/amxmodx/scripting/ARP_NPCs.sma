@@ -157,6 +157,13 @@ new p_ProfitFraction
 new p_Recruit
 new p_RecruitWait
 new Float:g_RecruitAt[MAX_PLAYERS + 1]
+// H9: arp_h9_enlist, the minutes between two issues of the recruiting offices' equipment to one character (0: they have none), and arp_h9_enlist_kit, what it is:
+// "item;item:count", an item by its name or its key. When each player's character was last given it (get_systime; 0: never)
+new p_Enlist
+new p_EnlistKit
+new g_EnlistAt[MAX_PLAYERS + 1]
+new g_EnlistSeq[MAX_PLAYERS + 1]             // an answer of the database for an earlier character of this slot is not for him
+new bool:g_EnlistTable
 
 // H9: what the salesmen buy, and their prices (the section before FindNpc)
 enum _:MKT
@@ -256,6 +263,9 @@ public plugin_init()
 	p_ProfitFraction = register_cvar("arp_profit_fraction","0.25")
 	p_Recruit = register_cvar("arp_h9_recruit","0")
 	p_RecruitWait = register_cvar("arp_h9_recruit_wait","0")
+	p_Enlist = register_cvar("arp_h9_enlist","0")
+	p_EnlistKit = register_cvar("arp_h9_enlist_kit","GLOCK-20C;armor_leather#0;10mm Auto Ammo:3;First Aid Kit:3")
+	ARP_RegisterEvent("Player_Ready","EventEnlistReady")
 	p_ShopBuy = register_cvar("arp_h9_shopbuy","0")
 	p_Market = register_cvar("arp_h9_market","0")
 	p_MktMin = register_cvar("arp_h9_market_min","70")
@@ -1799,11 +1809,29 @@ Recruiter(id,Ent)
 		menu_additem(Menu,Line,"4")
 	}
 
+	// grey until the time is up
+	if(get_pcvar_num(p_Enlist) > 0)
+	{
+		new Left = EnlistLeft(id)
+		if(Left > 0)
+			format(Line,95,"\dEquipment (in %d min)",(Left + 59) / 60)
+		else
+			copy(Line,95,"Enlistment equipment (free)")
+		menu_additem(Menu,Line,"5")
+	}
+
 	arpvgui_menu_display(id,Menu,"arpnpc.recruit","ARP Recruiting","RecruiterMenuHandle")
 }
 
 public RecruiterMenuHandle(id,Menu,Item)
 {
+	// the writ and the equipment are not always in it: an entry is known by its number, not by its place
+	new Access,Info[4],Text[4],Callback
+	if(Item >= 0)
+	{
+		menu_item_getinfo(Menu,Item,Access,Info,3,Text,3,Callback)
+		Item = str_to_num(Info) - 1
+	}
 	menu_destroy(Menu)
 
 	if(Item == MENU_EXIT || !ARP_NpcDistance(id,g_CurNpcId[id]))
@@ -1835,6 +1863,15 @@ public RecruiterMenuHandle(id,Menu,Item)
 	if(Item == 3)
 	{
 		RecruitWrit("H9Writ_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])))
+		return
+	}
+
+	if(Item == 4)
+	{
+		if(RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) == RecruitTeamOf(ARP_GetJobAccess(Results[0])))
+			EnlistGive(id)
+		else
+			client_print(id,print_chat,"[ARP] The equipment is for members. Join first.")
 		return
 	}
 
@@ -1903,7 +1940,189 @@ public RecruiterMenuHandle(id,Menu,Item)
 public client_disconnected(id)
 {
 	g_RecruitAt[id] = 0.0
+	g_EnlistAt[id] = 0
+	g_EnlistSeq[id]++
 	BankShut(id,false)
+}
+
+// ---- H9: the recruiting offices' equipment ----------------------------------------------------------------------------------------------------------
+// The time of the last issue belongs to the character: in the central database with its other data (ARP_H9Central asks H9Central_EnlistGet at each save and
+// tells H9Central_EnlistLoad at each load), and in this server's table arp_h9_enlist for a local one.
+
+// the seconds until he may have it again. A clock that was set back never makes it longer than the whole time
+EnlistLeft(id)
+{
+	new Wait = get_pcvar_num(p_Enlist) * 60
+	if(Wait < 1 || !g_EnlistAt[id])
+		return 0
+
+	return clamp(g_EnlistAt[id] + Wait - get_systime(),0,Wait)
+}
+
+EnlistGive(id)
+{
+	if(get_pcvar_num(p_Enlist) < 1 || !is_user_alive(id))
+		return
+
+	new Left = EnlistLeft(id)
+	if(Left > 0)
+	{
+		client_print(id,print_chat,"[ARP] You can have new equipment in %d minutes.",(Left + 59) / 60)
+		return
+	}
+
+	// all of it or nothing
+	new Kit[256],One[64],Count[8],Items[12],Had[12],Num,bool:Full
+	get_pcvar_string(p_EnlistKit,Kit,255)
+	while(Kit[0] && Num < sizeof Items && !Full)
+	{
+		new Rest[256]
+		strtok(Kit,One,63,Rest,255,';')
+		copy(Kit,255,Rest)
+		new Colon = contain(One,":")
+		Count[0] = 0
+		if(Colon >= 0)
+		{
+			copy(Count,7,One[Colon + 1])
+			One[Colon] = 0
+		}
+		trim(One)
+		if(!One[0])
+			continue
+
+		new Item = ARP_ItemByKey(One),Give = max(1,str_to_num(Count))
+		if(Item < 1)
+		{
+			log_amx("[ARP] arp_h9_enlist_kit: this map has no item ^"%s^": it is left out",One)
+			continue
+		}
+		if(ARP_InvRoom(id,Item,Give) < Give)
+		{
+			Full = true
+			break
+		}
+
+		Items[Num] = Item
+		Had[Num] = ARP_GetUserItemNum(id,Item)
+		ARP_SetUserItemNum(id,Item,Had[Num] + Give)
+		if(ARP_GetUserItemNum(id,Item) != Had[Num] + Give)
+			Full = true
+		Num++
+	}
+
+	if(Full)
+	{
+		while(--Num >= 0)
+			ARP_SetUserItemNum(id,Items[Num],Had[Num])
+		client_print(id,print_chat,"[ARP] You have no room for the equipment. Make some in your inventory first.")
+		return
+	}
+	if(!Num)
+	{
+		client_print(id,print_chat,"[ARP] This office has no equipment.")
+		return
+	}
+
+	g_EnlistAt[id] = get_systime()
+	EnlistSave(id)
+	ARP_SaveUser(id)
+
+	new Name[33],Authid[36]
+	get_user_name(id,Name,32)
+	get_user_authid(id,Authid,35)
+	ARP_Log("Recruit: ^"%s<%d><%s><>^" is given the enlistment equipment",Name,get_user_userid(id),Authid)
+	client_print(id,print_chat,"[ARP] Your equipment is in your inventory. You can have more in %d minutes.",get_pcvar_num(p_Enlist))
+}
+
+// the key of his character in this server's tables, ready for a query; false for an authid ARP saves no character under
+bool:EnlistKey(id,Key[72])
+{
+	new Authid[36]
+	get_user_authid(id,Authid,35)
+	ARP_GetUserKey(id,Key,35)
+	if(!Key[0] || (equal(Key,Authid) && (containi(Authid,"PENDING") != -1 || containi(Authid,"LAN") != -1 || equali(Authid,"STEAM_0:0") || containi(Authid,"UNKNOWN") != -1)))
+		return false
+	ARP_SqlEscape(Key,71)
+
+	return true
+}
+
+EnlistTable()
+{
+	if(g_EnlistTable)
+		return
+
+	g_EnlistTable = true
+	ARP_CleverQuery(ARP_SqlHandle(),"EnlistDone","CREATE TABLE IF NOT EXISTS arp_h9_enlist (authid VARCHAR(36) NOT NULL PRIMARY KEY,given INT(11))")
+}
+
+EnlistSave(id)
+{
+	new Key[72],Query[200]
+	if(is_user_bot(id) || ARP_SqlHandle() == Empty_Handle || !EnlistKey(id,Key))
+		return
+
+	EnlistTable()
+	formatex(Query,199,"REPLACE INTO arp_h9_enlist VALUES ('%s','%d')",Key,g_EnlistAt[id])
+	ARP_CleverQuery(ARP_SqlHandle(),"EnlistDone",Query)
+}
+
+public EventEnlistReady(Name[],Data[],Len)
+{
+	new id = Data[0],Key[72],Query[200],Ask[2]
+	if(id < 1 || id > MAX_PLAYERS)
+		return PLUGIN_CONTINUE
+
+	g_EnlistAt[id] = 0
+	g_EnlistSeq[id]++
+	if(get_pcvar_num(p_Enlist) < 1 || !is_user_connected(id) || is_user_bot(id) || ARP_SqlHandle() == Empty_Handle || !EnlistKey(id,Key))
+		return PLUGIN_CONTINUE
+
+	EnlistTable()
+	formatex(Query,199,"SELECT given FROM arp_h9_enlist WHERE authid='%s'",Key)
+	Ask[0] = id
+	Ask[1] = g_EnlistSeq[id]
+	ARP_CleverQuery(ARP_SqlHandle(),"EnlistAnswer",Query,Ask,2)
+
+	return PLUGIN_CONTINUE
+}
+
+public EnlistAnswer(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+{
+	if(FailState != TQUERY_SUCCESS)
+	{
+		log_amx("[ARP] arp_h9_enlist: %s",Error)
+		return
+	}
+
+	new id = Data[0]
+	if(g_EnlistSeq[id] == Data[1] && SQL_NumResults(Query))
+		g_EnlistAt[id] = max(g_EnlistAt[id],SQL_ReadResult(Query,0))
+}
+
+public EnlistDone(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+	if(FailState != TQUERY_SUCCESS)
+		log_amx("[ARP] arp_h9_enlist: %s",Error)
+
+// ARP_H9Central (callfunc)
+public H9Central_EnlistGet(id,Text[],Len)
+{
+	Text[0] = 0
+	if(id < 1 || id > MAX_PLAYERS || EnlistLeft(id) < 1)
+		return 0
+
+	return num_to_str(g_EnlistAt[id],Text,Len)
+}
+
+public H9Central_EnlistLoad(id,const Text[])
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	g_EnlistSeq[id]++
+	g_EnlistAt[id] = max(0,str_to_num(Text))
+
+	return 1
 }
 
 // ---- H9: what the salesmen buy, and their prices --------------------------------------------------------------------------------------------------

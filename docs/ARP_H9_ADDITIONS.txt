@@ -117,6 +117,9 @@ CONTENTS
               member of that office's faction. Your team follows your job at once. arp_fire by a superior, an admin's arp_setjob and /unemploy also take a member out. An
               employment offer (arp_employ) joins a faction without an office, as before. "Get your uniform (free)" gives a member the faction's uniform, one at a time;
               its model comes with the uniform put on, not with the job (arp_h9_uniforms_only, 5.6).
+              "Enlistment equipment (free)" gives a member a pistol (GLOCK-20C), a Light Plate Carrier, ammunition and three First Aid Kits, once in 30 minutes. Until then
+              the entry is grey and says how long. The time goes with the character from server to server.
+     Switch   arp_h9_enlist (plugin 0, arp.cfg 30 minutes; 0 = no equipment; live) and arp_h9_enlist_kit (what it is).
      Switch   arp_h9_recruit (plugin 0, arp.cfg 1; 0 = an office says it is not hiring; live) and arp_h9_recruit_wait (plugin 0, arp.cfg 300 seconds between two choices of one player).
               The post of an office is the line  hirejob "<job>"  of its npcs.ini block.
 
@@ -577,6 +580,8 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_pay_percent        100                    100                    live
   arp_h9_recruit            0                      1                      live, at each use
   arp_h9_recruit_wait       0                      300                    live, at each use
+  arp_h9_enlist             0                      30                     live, at each use
+  arp_h9_enlist_kit         (the same)             (the kit)              live, at each use
   arp_h9_siege_writ         0                      1                      0 live; 1 from the next map (ARP_SIEGE.txt 15)
   arp_h9_siege_writ_cost    100000                 100000                 live
   arp_h9_siege_writ_minutes 30                     30                     live, for the next writ

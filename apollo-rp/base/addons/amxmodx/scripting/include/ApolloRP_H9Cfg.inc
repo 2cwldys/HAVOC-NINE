@@ -167,6 +167,8 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_market_min",H9OFF_DETAIL},
 	{"arp_h9_market_trade",H9OFF_DETAIL},
 	{"arp_h9_recruit_wait",H9OFF_DETAIL},
+	{"arp_h9_enlist","0"},
+	{"arp_h9_enlist_kit",H9OFF_DETAIL},
 	{"arp_h9_rope_length",H9OFF_DETAIL},
 	{"arp_h9_search_range",H9OFF_DETAIL},
 	{"arp_h9_ships_announce",H9OFF_DETAIL},

@@ -3018,6 +3018,12 @@
        (docs\ARP_CONTENT.txt, 6).
    arp_h9_recruit_wait  (cvar, plugin default 0; configs\arp\arp.cfg ships 300)
        Seconds a player must wait after joining or leaving at an office before he may do either again. 0: no pause. Read at every use.
+   arp_h9_enlist  (cvar, plugin default 0; configs\arp\arp.cfg ships 30)
+       Minutes between two issues of the recruiting offices' equipment to one character. A member of the office's faction picks "Enlistment equipment (free)"; until the time is up the
+       entry is grey and says how many minutes are left. The time is kept with the character: in the central database on a central server, else in the server's own. 0: no such entry. Live.
+   arp_h9_enlist_kit  (cvar; configs\arp\arp.cfg)
+       What that equipment is: item names, ";" between them, ":" and a number for more than one. Default: a GLOCK-20C (the pistol with the Glock 22 model), a Light Plate Carrier
+       (armor_leather#0), 3 of 10mm Auto Ammo and 3 First Aid Kits. An item the server does not have is left out and logged. Live.
    arp_h9_pay_percent  (cvar, plugin default 100; configs\arp\arp.cfg ships 100)
        The percent every salary is paid at, 0 to 1000 (a salary of a pay.ini line too): 100 pays it as it is, 50 half, 200 double, 0 nothing; a salary of 0 stays 0. Whole numbers, rounded half up, never a float and
        never past 32 bits (a salary counts up to 100000000). Read all the time: the HUD, /menu and arp_joblist follow it within a few seconds, and a payday that comes before they do is paid at the new percent.
