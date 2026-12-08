@@ -40,6 +40,7 @@
 #define PC_LIMIT    16384.0     // the largest coordinate a box may have
 #define PC_PROPS    512         // ts_model props of the map that are noted for arp_h9_propclip_auto
 #define PC_SAME     4.0         // a line's box and a prop this close are the same prop
+#define PC_INT      4           // what fread answers for a whole BLOCK_INT: the bytes it read
 #define PC_SEQBOX   96          // the offset of bbmin in a studio sequence description (bbmax follows)
 
 new g_Cvar
@@ -385,11 +386,11 @@ bool:PcModelBox(Idx,Float:Lo[3],Float:Hi[3])
 		{
 			new Id,NumSeq,SeqIndex,Value,bool:Good = true
 
-			Good = fread(File,Id,BLOCK_INT) == 1 && Id == 0x54534449
+			Good = fread(File,Id,BLOCK_INT) == PC_INT && Id == 0x54534449
 			if(Good)
 			{
 				fseek(File,164,SEEK_SET)
-				Good = fread(File,NumSeq,BLOCK_INT) == 1 && fread(File,SeqIndex,BLOCK_INT) == 1 && NumSeq > 0 && SeqIndex > 0
+				Good = fread(File,NumSeq,BLOCK_INT) == PC_INT && fread(File,SeqIndex,BLOCK_INT) == PC_INT && NumSeq > 0 && SeqIndex > 0
 			}
 
 			if(Good)
@@ -398,13 +399,13 @@ bool:PcModelBox(Idx,Float:Lo[3],Float:Hi[3])
 
 				for(new Axis;Axis < 3 && Good;Axis++)
 				{
-					Good = fread(File,Value,BLOCK_INT) == 1
+					Good = fread(File,Value,BLOCK_INT) == PC_INT
 					g_BoxLo[Idx][Axis] = Float:Value
 				}
 
 				for(new Axis;Axis < 3 && Good;Axis++)
 				{
-					Good = fread(File,Value,BLOCK_INT) == 1
+					Good = fread(File,Value,BLOCK_INT) == PC_INT
 					g_BoxHi[Idx][Axis] = Float:Value
 				}
 			}

@@ -57,9 +57,13 @@ public ARP_Init()
 
 public plugin_init() register_event("DeathMsg","EventDeathMsg","a")
 
+// Hunger and thirst grow, slow and starve on roleplay maps only. On an adventure map the food is there, and eating it counts for the character all the same
+bool:HungerHere()
+	return !cvar_exists("arp_h9_adventure_on") || !get_cvar_num("arp_h9_adventure_on")
+
 public CheckHunger()
 {
-	if(!get_pcvar_num(p_HungerEnabled)) return
+	if(!get_pcvar_num(p_HungerEnabled) || !HungerHere()) return
 	
 	new Players[MAX_PLAYERS],Playersnum,id,Hunger
 	get_players(Players,Playersnum)
@@ -94,7 +98,7 @@ public CheckHunger()
 
 public SetHunger()
 {
-	if(!get_pcvar_num(p_HungerEnabled) || random_num(0,5)) return
+	if(!get_pcvar_num(p_HungerEnabled) || !HungerHere() || random_num(0,5)) return
 	
 	new Players[MAX_PLAYERS],Playersnum,id
 	get_players(Players,Playersnum)
@@ -112,7 +116,7 @@ public SetHunger()
 // Switched by arp_thirst_enabled; kept in the database, as hunger is, while arp_h9_thirst_keep is 1 (the kept thirst, below).
 public SetThirst()
 {
-	if(!get_pcvar_num(p_ThirstEnabled) || random_num(0,2)) return
+	if(!get_pcvar_num(p_ThirstEnabled) || !HungerHere() || random_num(0,2)) return
 
 	new Players[MAX_PLAYERS],Playersnum,id
 	get_players(Players,Playersnum)
@@ -163,7 +167,7 @@ public ARP_Salary(id)
 public EventHudRender(Name[],Data[],Len)
 {
 	new id = Data[0]
-	if(!is_user_alive(id) || Data[1] != HUD_SEC || ARP_SqlHandle() == Empty_Handle || !ARP_PlayerReady(id))
+	if(!is_user_alive(id) || Data[1] != HUD_SEC || !HungerHere() || ARP_SqlHandle() == Empty_Handle || !ARP_PlayerReady(id))
 		return
 	
 	new Hungry = get_pcvar_num(p_HungerEnabled),Thirsty = get_pcvar_num(p_ThirstEnabled) && g_ThirstKnown[id] != 1
@@ -462,7 +466,8 @@ public _Food(id,ItemId)
 	client_print(id,print_chat,"[ARP] You are %s the %s.",Msg,ItemName)
 	
 	//if(!g_Starving[id]) g_MaxSpeed[id] = entity_get_float(id,EV_FL_maxspeed)
-	ARP_SetUserSpeed(id,Speed_Mul,0.5)
+	if(HungerHere())
+		ARP_SetUserSpeed(id,Speed_Mul,0.5)
 	g_Eating[id] = 1
 	
 	ARP_ItemSet(id)
@@ -506,7 +511,8 @@ public Eat(CurArray[4])
 				case 0 .. 74 : g_Starving[id] = 0
 			}
 		
-		ARP_SetUserSpeed(id,Speed_Mul,2.0)
+		if(HungerHere())
+			ARP_SetUserSpeed(id,Speed_Mul,2.0)
 		
 		g_Eating[id] = 0
 	}

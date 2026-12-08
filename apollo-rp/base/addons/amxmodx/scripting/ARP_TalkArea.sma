@@ -5,6 +5,7 @@
 #include <fakemeta>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Cover>
 
 #define BASE_DISTANCE 300.0
 
@@ -12,6 +13,9 @@
 //#define REFRESH_TIME 5
 
 new g_OOCText[MAX_LINES][129]
+
+// H9: an adventure map (arp_h9_adventure_on, ARP_Core): the chat commands of the ARP plugins, the phones and the bugs work here; talk and voice are the game's own
+new bool:g_Adventure
 //new g_Counter = REFRESH_TIME
 
 #define PHONE_RING_OFFSET 1983712738
@@ -102,20 +106,10 @@ new TravTrie:g_SayTeamTrie
 public plugin_init()
 {	
 	arpvgui_init("arptalk")
+	g_Adventure = get_cvar_num("arp_h9_adventure_on") > 0
 	
 	register_clcmd("say","CmdSay")
 	register_clcmd("say_team","CmdSay")
-	
-	ARP_RegisterEvent("HUD_Render","EventHudRender")
-	
-	ARP_AddCommand("say /shout","<message> - shouts message")
-	ARP_AddCommand("say /cnn","<message> - sends news headline")
-	ARP_AddCommand("say /advert","<message> - advertises message")
-	ARP_AddCommand("say /ooc","<message> - sends message as OOC")
-	ARP_AddCommand("say /me","<action> - performs action")
-	ARP_AddCommand("say /com","(COP) <message> - sends message to all cops")
-	ARP_AddCommand("say /hangup","- hangs up phone")
-	ARP_AddCommand("say /911","<message> - summons police/medical")
 	
 	p_Ooc = register_cvar("arp_ooc","2")
 	p_Cnn = register_cvar("arp_cnn","120")
@@ -129,6 +123,28 @@ public plugin_init()
 	p_Voice = register_cvar("arp_voice","1")
 	p_LogChat = register_cvar("arp_message_log","0")
 	p_HudTitle = register_cvar("arp_ooc_hudtitle","[ARP OOC]")
+	
+	register_menucmd(register_menuid(g_CallMenu),1023,"CallHandle")
+	register_menucmd(register_menuid(g_StatusMenu),1023,"StatusHandle")
+	register_menucmd(register_menuid(g_AnswerMenu),1023,"AnswerHandle")
+
+	register_event("DeathMsg","EventDeathMsg","a")
+
+	ARP_AddCommand("say /hangup","- hangs up phone")
+
+	if(g_Adventure)
+		return
+
+	ARP_RegisterEvent("HUD_Render","EventHudRender")
+	
+	ARP_AddCommand("say /shout","<message> - shouts message")
+	ARP_AddCommand("say /cnn","<message> - sends news headline")
+	ARP_AddCommand("say /advert","<message> - advertises message")
+	ARP_AddCommand("say /ooc","<message> - sends message as OOC")
+	ARP_AddCommand("say /me","<action> - performs action")
+	ARP_AddCommand("say /com","(COP) <message> - sends message to all cops")
+	ARP_AddCommand("say /911","<message> - summons police/medical")
+
 	/*p_ChatColor = */
 	register_cvar("arp_chat_color","0")
 	
@@ -136,12 +152,6 @@ public plugin_init()
 	//register_forward(FM_PlayerPreThink,"ForwardPlayerThink")
 	//register_forward(FM_Voice_SetClientListening,"ForwardSetClientListening")
 
-	register_menucmd(register_menuid(g_CallMenu),1023,"CallHandle")
-	register_menucmd(register_menuid(g_StatusMenu),1023,"StatusHandle")
-	register_menucmd(register_menuid(g_AnswerMenu),1023,"AnswerHandle")
-	
-	register_event("DeathMsg","EventDeathMsg","a")
-	
 	set_task(get_pcvar_float(p_OocRefresh),"HudRefresh")
 }
 
@@ -289,6 +299,14 @@ public client_disconnect(id)
 	// H9: and the bugs he planted: whoever takes his slot next has planted none
 	for(new Victim = 1;Victim <= MAX_PLAYERS;Victim++)
 		g_Bugged[Victim][id] = 0
+}
+
+// H9: whom he talks to on the phone, 0: nobody
+OnPhone(id)
+{
+	new Call = g_Phone[id][CALLER] ? g_Phone[id][CALLER] : g_Phone[id][CALLING]
+
+	return Call && (g_Phone[Call][CALLER] == id || g_Phone[Call][CALLING] == id) && g_Phone[Call][TALKING] == 1 && g_Phone[id][TALKING] == 1 ? Call : 0
 }
 
 BreakLine(id,Msg[])
@@ -488,10 +506,30 @@ public CmdSay(id)
 	read_args(Args,255)
 	remove_quotes(Args)
 	trim(Args)
+	
+	if(g_Adventure && !is_user_alive(id))
+		return PLUGIN_CONTINUE
+
 	// going to use name as a temporary cache
 	read_argv(0,Name,32)
 	Mode = equali(Name,"say_team") ? 1 : 0
 	get_user_name(id,Name,32)
+
+	// H9: what is said on an adventure map is the game's, unless it goes into a phone; a bug hears it
+	if(g_Adventure && Args[0] != '/' && (Mode || !OnPhone(id)))
+	{
+		if(!Mode && Args[0])
+		{
+			formatex(Msg,511,"%s: %s",Name,Args)
+			replace_all(Msg,511,"%","%%")
+			PrintBugMessage(id,Msg)
+		}
+		return PLUGIN_CONTINUE
+	}
+
+	// H9: the name the people around him know him by (a disguise has its own); out of character chat, the police radio and the phone keep his
+	new Face[33]
+	h9_seen_name(id,Face,32)
 	
 	new travTrieIter:Iter = GetTravTrieIterator(Mode ? g_SayTeamTrie : g_SayTrie),PluginStr[10],Handler[64],Plugin,Forward,Return
 	static Key[128],Value[512]
@@ -522,6 +560,9 @@ public CmdSay(id)
 	}
 	DestroyTravTrieIterator(Iter)
 	
+	if(g_Adventure && Args[0] == '/' && !equali(Args,"/hangup",7) && !equali(Args,"/sms ",5))
+		return PLUGIN_CONTINUE
+
 	//while(replace(Args,255,"%s","") || replace(Args,255,"%d","") || replace(Args,255,"%i","") || replace(Args,255,"%f","") || replace(Args,255,"%c","")) { }
 	//if(equali(Args,"%s") || equali(Args,"%d") || equali(Args,"%i") || equali(Args,"%f") || equali(Args,"%c")) return PLUGIN_HANDLED
 	replace_all(Args,255,"%","%%")
@@ -640,7 +681,7 @@ public CmdSay(id)
 				case 0 :
 					return PLUGIN_HANDLED
 				case 1 :
-					format(Msg,255,"(ACTION) %s %s",Name,Args)
+					format(Msg,255,"(ACTION) %s %s",Face,Args)
 				case 2 :
 				{
 					new Type[10]
@@ -648,7 +689,7 @@ public CmdSay(id)
 					
 					Args[0] = tolower(Args[0])
 					
-					format(Msg,255,"%s %s",Name,Args)
+					format(Msg,255,"%s %s",Face,Args)
 				}
 			}
 			
@@ -679,7 +720,7 @@ public CmdSay(id)
 				case 0 :
 					return PLUGIN_HANDLED
 				case 1 :
-					format(Msg,255,"(SHOUT) %s: %s",Name,Args)
+					format(Msg,255,"(SHOUT) %s: %s",Face,Args)
 				case 2 :
 				{
 					new Type[10]
@@ -689,7 +730,7 @@ public CmdSay(id)
 					if(Args[Len] == '.' || Args[Len] == '?' || Args[Len] == '!')
 						Args[Len] = 0
 							
-					format(Msg,255,"%s shouts, ^"%s!^"",Name,Args)
+					format(Msg,255,"%s shouts, ^"%s!^"",Face,Args)
 				}
 			}
 			
@@ -722,7 +763,7 @@ public CmdSay(id)
 				case 0 :
 					return PLUGIN_HANDLED
 				case 1 :
-					format(Msg,255,"(QUIET) %s: ... %s ...",Name,Args)
+					format(Msg,255,"(QUIET) %s: ... %s ...",Face,Args)
 				case 2 :
 				{
 					new Type[10]
@@ -734,7 +775,7 @@ public CmdSay(id)
 					
 					strtolower(Args)
 							
-					format(Msg,255,"%s whispers, ^"... %s ...^"",Name,Args)
+					format(Msg,255,"%s whispers, ^"... %s ...^"",Face,Args)
 				}
 			}
 			
@@ -855,7 +896,8 @@ public CmdSay(id)
 			ARP_ChatMessage(id,Index,Msg)
 			ARP_ChatMessage(id,id,Msg)
 			
-			client_cmd(id,"say ^"/me sends an SMS message.^"")
+			if(!g_Adventure)
+				client_cmd(id,"say ^"/me sends an SMS message.^"")
 			
 			//ARP_ChatMessage(id,Index,Msg)
 			//ARP_ChatMessage(id,id,Msg)
@@ -910,8 +952,8 @@ public CmdSay(id)
 		}
 		else if(!Mode)
 		{
-			new Call = g_Phone[id][CALLER] ? g_Phone[id][CALLER] : g_Phone[id][CALLING]
-			if(Call && (g_Phone[Call][CALLER] == id || g_Phone[Call][CALLING] == id) && g_Phone[Call][TALKING] == 1 && g_Phone[id][TALKING] == 1)
+			new Call = OnPhone(id)
+			if(Call)
 			{
 				switch(get_pcvar_num(p_Printmode))
 				{
@@ -946,12 +988,12 @@ public CmdSay(id)
 				case 0 :
 					return PLUGIN_HANDLED
 				case 1 :
-					format(Msg,255,"%s: %s",Name,Args)
+					format(Msg,255,"%s: %s",Face,Args)
 				case 2 :
 				{
 					CleanUp(Args,255,Type)
 					
-					format(Msg,255,"%s %s, ^"%s^"",Name,Type,Args)
+					format(Msg,255,"%s %s, ^"%s^"",Face,Type,Args)
 				}
 			}
 			
