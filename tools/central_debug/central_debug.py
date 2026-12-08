@@ -531,7 +531,7 @@ class LocalBackend:
     def _only_remote(self, *_a):
         raise ApiError(0, "remote_only", "This goes through REMOTE only, signed in to the site: the running service does it.")
 
-    rename_faction = edit_faction = end_faction = new_faction = set_member = remove_member = _only_remote
+    rename_faction = edit_faction = end_faction = new_faction = set_member = remove_member = relations = relate = _only_remote
     edit_ship = call_ship = release_ship = new_deed = end_ship = new_ship = _only_remote
     check = fix = gains = past = go_back = bring_back = owe = clear_hour = remove_row = _only_remote
 
@@ -929,6 +929,12 @@ class RemoteBackend:
 
     def edit_faction(self, fid, rev, change):
         return self._arp("PUT", "factions/%d" % fid, dict(change, rev=rev))
+
+    def relations(self):
+        return self._arp("GET", "relations")["relations"]
+
+    def relate(self, side, fid, act, was):
+        return self._arp("POST", "relations", {"side": side, "with": fid, "act": act, "was": was})
 
     def end_faction(self, fid, name):
         return self._arp("POST", "factions/%d/end" % fid, {"name": name})
@@ -2486,6 +2492,7 @@ class FactionsView(BooksView):
         ttk.Button(bar, text="Save", style="Accent.TButton", command=self.save).pack(side="left")
         ttk.Button(bar, text="Reload", command=self.reload).pack(side="left", padx=6)
         ttk.Button(bar, text="End faction...", style="Danger.TButton", command=self.end).pack(side="left", padx=6)
+        ttk.Button(bar, text="Republic and Insurgency...", command=self.relate).pack(side="left", padx=6)
         ttk.Button(bar, text="New faction...", command=self.new).pack(side="right")
         self.clear()
 
@@ -2669,6 +2676,58 @@ class FactionsView(BooksView):
         f = self.cur
         if f and not f.get("gone") and self.clean() and self.typed("End faction", f["name"]) and self.do("End faction", lambda: self.app.backend.end_faction(f["id"], f["name"])):
             self.after_change(f["id"], "%s has ended; its bank goes to its leader when that character is loaded next." % f["name"])
+
+    def relate(self):
+        f = self.cur
+        if f and not f.get("gone") and self.clean():
+            RelationsBox(self, f)
+
+
+def relation_acts(state, ask):
+    """What the Republic or the Insurgency can do, and how things stand: state 0 neutral, 1 friends, 2 at war; ask 1 the faction asks, 2 the side has asked."""
+    word = ("neutral", "friends", "at war")[state]
+    if ask == 1:
+        what = "peace" if state == 2 else "friendship"
+        acts = [("Agree", "accept"), ("Refuse", "refuse")]
+        return "%s; the faction asks for %s" % (word, what), acts + ([("Declare war", "war")] if state == 0 else [])
+    if ask == 2:
+        return "%s; waits for the faction's answer" % word, [("Declare war", "war")] if state == 0 else []
+    return word, {0: [("Declare war", "war"), ("Offer friendship", "friends")], 1: [("End the friendship", "end")], 2: [("Offer peace", "peace")]}[state]
+
+
+class RelationsBox(tk.Toplevel):
+    """What the Middle Sea Republic and the Insurgency are to one faction. A button is carried out at once."""
+
+    def __init__(self, view, faction):
+        super().__init__(view)
+        self.view, self.faction = view, faction
+        self.title("Relations of " + faction["name"])
+        self.transient(view.winfo_toplevel())
+        self.body = ttk.Frame(self, padding=12)
+        self.body.pack(fill="both", expand=True)
+        self.fill()
+
+    def fill(self):
+        for w in self.body.winfo_children():
+            w.destroy()
+        rows = self.view.do("Relations", self.view.app.backend.relations)
+        if rows is None:
+            return self.destroy()
+        have = {r[0]: (r[3], r[4]) for r in rows if r[1] == self.faction["id"]}
+        for side, name in ((1, "Middle Sea Republic"), (2, "Insurgency")):
+            state, ask = have.get(side, (0, 0))
+            text, acts = relation_acts(state, ask)
+            ttk.Label(self.body, text=name).grid(row=side, column=0, sticky="w", padx=4, pady=4)
+            ttk.Label(self.body, text=text).grid(row=side, column=1, sticky="w", padx=12)
+            for i, (label, act) in enumerate(acts):
+                ttk.Button(self.body, text=label, command=lambda s=side, n=name, l=label, a=act, w=state: self.act(s, n, l, a, w)).grid(row=side, column=2 + i, padx=2)
+
+    def act(self, side, name, label, act, was):
+        if act == "war" and not messagebox.askyesno("War", "The %s declares war on %s?" % (name, self.faction["name"]), parent=self):
+            return
+        if self.view.do("Relations", lambda: self.view.app.backend.relate(side, self.faction["id"], act, was)):
+            self.view.app.status("%s, %s: %s." % (name, self.faction["name"], label.lower()))
+        self.fill()
 
 
 class ShipsView(BooksView):

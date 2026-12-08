@@ -61,6 +61,8 @@ folder and the h9web log file.
                     wait for Save); members in, out and up or down, and who leads (at once). New faction makes one for
                     a character. End faction asks for its name typed; the bank goes to the leader when that character
                     is loaded next. The Middle Sea Republic and the Insurgency are part of the game and not in here.
+                    Republic and Insurgency... says what those two are to the faction: declare war, offer or
+                    answer friendship and peace (at once).
   Ships             every ship: name, fuel, price, owner, transponder, impound, crew with their rights, the cargo cell by
                     cell. All of it waits for Save. A ship that a server has now cannot be changed: Call it in has that
                     server stash it once nobody is aboard and let it go. End the hold is for a server that is gone or
