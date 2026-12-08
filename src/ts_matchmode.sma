@@ -1044,7 +1044,6 @@ new Float:g_bot_reload_at[MAXPL];  // last forced reload, so it is not every fra
 new Float:g_bot_dry_at[MAXPL];     // last dry-weapon cycle, same reasoning
 new g_bot_dry_weapon[MAXPL];       // weapon id currently being dry-counted
 new g_bot_dry_count[MAXPL];        // consecutive dry reads of that weapon
-new g_bot_dry_switches[MAXPL];     // switches made this round, capped by weapon count
 new g_class_wpn[TSM_MAXCLASS][3][TSM_MAXWPN];
 new g_class_clips[TSM_MAXCLASS][3][TSM_MAXWPN];
 new g_class_wcount[TSM_MAXCLASS][3];
@@ -12619,6 +12618,33 @@ stock bool:is_gun_id(w)
 }
 
 /*
+ * Puts the next gun with a round in it or to spare in a bot's hands and returns its id, or 0 and the bare hands when none has.
+ *
+ * weapon_<id> is the game's own select: it acts at once and does nothing for a gun the player does not carry, so what is in
+ * hand afterwards says whether he carries it. (invnext and slot0 are keys of the client: the game does not know them.)
+ */
+bot_loaded_gun(id, empty)
+{
+	new top = top_weapon_id(), cmd[16], clip, spare, mode, extra;
+	for (new k = 1; k < top; k++)
+	{
+		new w = (empty - 1 + k) % top + 1;
+		if (!is_gun_id(w))
+		{
+			continue;
+		}
+		formatex(cmd, charsmax(cmd), "weapon_%d", w);
+		engclient_cmd(id, cmd);
+		if (ts_getuserwpn(id, clip, spare, mode, extra) == w && (clip > 0 || spare > 0))
+		{
+			return w;
+		}
+	}
+	engclient_cmd(id, "weapon_0");
+	return 0;
+}
+
+/*
  * Tops the target's carried guns up with spare rounds, precisely, and returns
  * how many rounds actually landed.
  *
@@ -18095,9 +18121,50 @@ turret_muzzle(ent, Float:muzzle[3])
 	muzzle[2] += TURRET_GUN_Z;
 }
 
+/*
+ * A monster of the adventure plugin's (msscript) that fights players: it carries "ms_hostile" in its noise3
+ * (msscript's botfoes.cpp). It is on nobody's side, so a turret of either side shoots it.
+ */
+bool:turret_monster(ent)
+{
+	if (ent <= g_maxplayers || !pev_valid(ent) || !(pev(ent, pev_flags) & FL_MONSTER))
+	{
+		return false;
+	}
+	new mark[16], Float:health;
+	pev(ent, pev_noise3, mark, charsmax(mark));
+	pev(ent, pev_health, health);
+	return equal(mark, "ms_hostile") && health > 0.0 && pev(ent, pev_deadflag) == DEAD_NO
+		&& pev(ent, pev_takedamage) != DAMAGE_NO && !(pev(ent, pev_effects) & EF_NODRAW);
+}
+
+/// Whether a hit is a monster's: any of msscript's, dying or not (it may be dead by the time what it threw lands).
+bool:turret_by_monster(ent)
+{
+	new cls[16];
+	if (!pev_valid(ent) || !(pev(ent, pev_flags) & FL_MONSTER))
+	{
+		return false;
+	}
+	pev(ent, pev_classname, cls, charsmax(cls));
+	return !equal(cls, "turret");
+}
+
 /// Where a turret aims on a player: his chest.
 turret_aim_point(id, Float:at[3])
 {
+	if (id > g_maxplayers)
+	{
+		// a monster's origin is at its feet: the middle of its box
+		new Float:mins[3], Float:maxs[3];
+		pev(id, pev_absmin, mins);
+		pev(id, pev_absmax, maxs);
+		for (new k = 0; k < 3; k++)
+		{
+			at[k] = (mins[k] + maxs[k]) / 2.0;
+		}
+		return;
+	}
 	pev(id, pev_origin, at);
 	at[2] += 8.0;
 }
@@ -18109,18 +18176,28 @@ turret_aim_point(id, Float:at[3])
  */
 bool:turret_can_shoot(t, id, Float:muzzle[3])
 {
-	if (id < 1 || id > g_maxplayers || !is_user_alive(id))
+	if (id > g_maxplayers)
 	{
-		return false;
+		if (!turret_monster(id))
+		{
+			return false;
+		}
 	}
-	new side = g_match_team[id];
-	if ((side != 1 && side != 2) || side == g_turret_side[t])
+	else
 	{
-		return false;
-	}
-	if (g_elim[id] || g_locked_out[id] || is_spectating(id) || cloak_active(id))
-	{
-		return false;
+		if (id < 1 || !is_user_alive(id))
+		{
+			return false;
+		}
+		new side = g_match_team[id];
+		if ((side != 1 && side != 2) || side == g_turret_side[t])
+		{
+			return false;
+		}
+		if (g_elim[id] || g_locked_out[id] || is_spectating(id) || cloak_active(id))
+		{
+			return false;
+		}
 	}
 	new Float:at[3];
 	turret_aim_point(id, at);
@@ -18151,6 +18228,26 @@ turret_seek(t, Float:muzzle[3])
 		{
 			bestd = d;
 			best = id;
+		}
+	}
+	// the monsters too, while msscript says there are any: the nearest target of either kind
+	if (cvar_exists("msscript_hostiles") && get_cvar_num("msscript_hostiles") > 0)
+	{
+		new ent = -1;
+		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, muzzle, get_pcvar_float(g_cv_turret_range))) > 0)
+		{
+			if (ent <= g_maxplayers || !turret_can_shoot(t, ent, muzzle))
+			{
+				continue;
+			}
+			new Float:at[3];
+			turret_aim_point(ent, at);
+			new Float:d = get_distance_f(muzzle, at);
+			if (d < bestd)
+			{
+				bestd = d;
+				best = ent;
+			}
 		}
 	}
 	return best;
@@ -18328,9 +18425,10 @@ turret_fire(t, Float:pivot[3], Float:yaw, Float:pitch)
 		emit_sound(ent, CHAN_WEAPON, g_turret_fire_snd[random(sizeof g_turret_fire_snd)], 0.9, ATTN_NORM, 0, PITCH_NORM);
 	}
 
-	// Only the other side is ever hurt: a stray round through a teammate does nothing.
-	if (hit >= 1 && hit <= g_maxplayers && is_user_alive(hit)
-		&& (g_match_team[hit] == 1 || g_match_team[hit] == 2) && g_match_team[hit] != g_turret_side[t])
+	// Only the other side and monsters are ever hurt: a stray round through a teammate does nothing.
+	new bool:monster = turret_monster(hit);
+	if (monster || (hit >= 1 && hit <= g_maxplayers && is_user_alive(hit)
+		&& (g_match_team[hit] == 1 || g_match_team[hit] == 2) && g_match_team[hit] != g_turret_side[t]))
 	{
 		// TS's TakeDamage draws no blood of its own: the burst where the round went in.
 		if (g_turret_blood)
@@ -18350,6 +18448,11 @@ turret_fire(t, Float:pivot[3], Float:yaw, Float:pitch)
 		if (!is_user_connected(by))
 		{
 			by = ent;
+		}
+		if (monster)
+		{
+			ExecuteHamB(Ham_TakeDamage, hit, ent, by, get_pcvar_float(g_cv_turret_dmg), DMG_BULLET);
+			return;
 		}
 		new before = get_user_health(hit);
 		ExecuteHamB(Ham_TakeDamage, hit, ent, by, get_pcvar_float(g_cv_turret_dmg), DMG_BULLET);
@@ -18473,13 +18576,17 @@ public task_turrets()
 }
 
 /*
- * A turret is hit. Its own side's fire, and anything no player is behind, does nothing; the
- * rest comes off its health, and at none it is destroyed: a burst, the metal's crash, its death
+ * A turret is hit. Its own side's fire, and anything neither a player nor a monster is behind, does
+ * nothing; the rest comes off its health, and at none it is destroyed: a burst, the metal's crash, its death
  * sequence for a moment, and gone. Its engineer is told.
  */
 turret_damage(t, attacker, Float:damage)
 {
-	if (attacker < 1 || attacker > g_maxplayers || g_match_team[attacker] == g_turret_side[t] || damage <= 0.0)
+	if (attacker < 1 || damage <= 0.0)
+	{
+		return;
+	}
+	if (attacker <= g_maxplayers ? g_match_team[attacker] == g_turret_side[t] : !turret_by_monster(attacker))
 	{
 		return;
 	}
@@ -23359,23 +23466,9 @@ public fw_prethink(id)
 
 			if (g_bot_dry_count[id] >= 3)
 			{
-				new weapons[32], num;
-				get_user_weapons(id, weapons, num);
-				if (g_bot_dry_switches[id] < num)
-				{
-					engclient_cmd(id, "invnext");
-					g_bot_dry_switches[id]++;
-					g_bot_dry_count[id] = 0;
-					dbgv("dry weapon on bot %d -- cycling to the next (switch %d/%d)", id, g_bot_dry_switches[id], num);
-				}
-				else
-				{
-					// No weapon has ammo: fall back to unarmed kung fu.
-					// slot0 selects kung fu; invnext/invprev ignore it.
-					engclient_cmd(id, "slot0");
-					g_bot_dry_count[id] = 0;
-					dbgv("bot %d out of ammo on every weapon -- kung fu", id);
-				}
+				g_bot_dry_count[id] = 0;
+				new next = bot_loaded_gun(id, weapon);
+				dbgv("bot %d: gun %d is empty, now %d (0: no gun has a round, bare hands)", id, weapon, next);
 			}
 
 			g_bot_dry_at[id] = get_gametime();
@@ -26152,6 +26245,10 @@ start_round()
 	scale_classes();
 	lives_reset_round();
 	turrets_clear();
+	if (cvar_exists("msscript_hostiles") && get_cvar_num("msscript_hostiles") > 0)
+	{
+		server_cmd("msscript_mutants_clear");   // the mutants of the round just gone (msscript's lurkers.cpp)
+	}
 
 	/*
 	 * THE WHOLE CHAIN COMES BACK EVERY ROUND. The map's reset relays fire for
@@ -27979,7 +28076,6 @@ public task_go_live()
 		if (is_user_bot(rp[i]))
 		{
 			g_bot_dry_count[rp[i]] = 0;
-			g_bot_dry_switches[rp[i]] = 0;
 			g_bot_dry_weapon[rp[i]] = 0;
 		}
 
