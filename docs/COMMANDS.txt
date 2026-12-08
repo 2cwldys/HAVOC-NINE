@@ -1083,6 +1083,16 @@
      attack the bots. msscript_hostiles is the plugin's own count of those
      monsters, not a setting.
 
+ msscript_soundreach <number>   (cvar, default 1)
+     Server cvar: how far monsters are heard, times the plugin's own distances
+     (an idle noise 450 units, a step 400, a cry 800). 0: as far as their
+     scripts say.
+
+ msscript_soundwalls <0 to 1>   (cvar, default 0.35)
+     Server cvar: the part of that way a monster's sound goes through a wall, a
+     floor or a shut door, for each player by himself. Round a corner it is 0.7.
+     0: nothing is heard through walls. 1: walls stop nothing.
+
  msscript_mutants <0 to 16>   (cvar, default 3)
      Server cvar: how many mutants may be alive at once: in the dark corners
      of a roleplay map, and in every other game mode but the adventure, where

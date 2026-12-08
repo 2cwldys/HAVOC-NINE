@@ -12,6 +12,8 @@
 //              playing stops as well when it is removed.
 //   Distance   a sound fades out at 1000 units over its attenuation. A monster's carry no further than REACH gives their kind,
 //              times msscript_soundreach; one a script plays for the whole map (attenuation 0: a boss) is left so.
+//   Walls      each player gets a monster's sound for himself: round a corner it carries CORNER of that way, through a wall, a
+//              floor or a shut door msscript_soundwalls of it. A loop is the same for everybody.
 //
 // msscript_soundlog 1 writes every sound started and stopped to the server console.
 #include "inc_weapondefs.h"
@@ -31,6 +33,11 @@ static const float IDLE_EVERY = 8.0f;  // and between two idle noises
 static const float HIT_EVERY = 0.2f;   // between two sounds of its claws, or of blows it takes
 static const float DEATH_CRY = 0.5f;   // a monster just dead may still give its death cry
 
+#ifndef MSG_ONE_UNRELIABLE
+#define MSG_ONE_UNRELIABLE 8
+#endif
+#define SVC_NOP 1
+
 // units at which a monster's sound of each kind has faded out (soundkind_t)
 static const float REACH[] = {450, 650, 800, 800, 400, 550, 800};
 
@@ -41,6 +48,50 @@ static float Attenuation(soundkind_t Kind, float Attn)
 		return Attn;
 	float Least = 1000.0f / (REACH[Kind] * Times);
 	return min(max(Attn, Least), 3.9f); // what the network can carry ends at 4
+}
+
+static const float CORNER = 0.7f; // of its reach is left of a sound that comes round a corner
+static const float BEND = 128;	  // units round the listener in which the corner may be
+
+static bool Clear(const Vector &From, const Vector &To, edict_t *pSkip)
+{
+	TraceResult tr;
+	UTIL_TraceLine(From, To, ignore_monsters, dont_ignore_glass, pSkip, &tr);
+	return tr.flFraction >= 1.0f && !tr.fStartSolid;
+}
+
+// The part of its reach a sound at From has for a listener's ears at To
+static float Share(const Vector &From, const Vector &To, edict_t *pSource, float Walls)
+{
+	if (Clear(From, To, pSource))
+		return 1;
+	static const float SIDE[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
+	for (int i = 0; i < 8 && Walls < CORNER; i++)
+	{
+		Vector At = To + Vector(SIDE[i][0] * BEND, SIDE[i][1] * BEND, 0);
+		if (Clear(To, At, pSource) && Clear(From, At, pSource))
+			return CORNER;
+	}
+	return Walls;
+}
+
+static void ToListeners(edict_t *pEdict, int Channel, const char *pszSample, float Volume, float Attn, int Flags, int Pitch, float Walls)
+{
+	Vector From = (pEdict->v.absmin + pEdict->v.absmax) * 0.5f;
+	float Reach = 1000.0f / Attn;
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		edict_t *pPlayer = INDEXENT(i);
+		if (!pPlayer || pPlayer->free || !pPlayer->pvPrivateData || !FBitSet(pPlayer->v.flags, FL_CLIENT) || FBitSet(pPlayer->v.flags, FL_FAKECLIENT))
+			continue;
+		Vector Ears = pPlayer->v.origin + pPlayer->v.view_ofs;
+		float Far = (Ears - From).Length();
+		if (Far >= Reach)
+			continue;
+		float Part = Share(From, Ears, pEdict, Walls);
+		if (Far < Reach * Part) // a message in front of the sound's own, so that it goes to one player: it says nothing
+			(*g_engfuncs.pfnBuildSoundMsg)(pEdict, Channel, pszSample, Volume, min(Attn / Part, 3.9f), Flags, Pitch, MSG_ONE_UNRELIABLE, SVC_NOP, From, pPlayer);
+	}
 }
 
 struct playing_t
@@ -136,7 +187,11 @@ static void Emit(edict_t *pEdict, source_t &S, int Channel, const char *pszSampl
 	}
 	pLast->Sample = pszSample;
 	pLast->Until = gpGlobals->time + Info.Seconds;
-	EMIT_SOUND_DYN(pEdict, Channel, pszSample, Volume, Attn, Loop ? 0 : SND_PLAY_ONCE, Pitch);
+	float Walls = CVAR_GET_FLOAT("msscript_soundwalls");
+	if (Loop || Attn <= 0 || Walls >= 1 || !FBitSet(pEdict->v.flags, FL_MONSTER))
+		EMIT_SOUND_DYN(pEdict, Channel, pszSample, Volume, Attn, Loop ? 0 : SND_PLAY_ONCE, Pitch);
+	else
+		ToListeners(pEdict, Channel, pszSample, min(Volume, 1.0f), Attn, SND_PLAY_ONCE, (int)Pitch, max(Walls, 0.0f));
 	Log("play", pEdict, Channel, pszSample, Loop ? "loop" : "once");
 }
 
