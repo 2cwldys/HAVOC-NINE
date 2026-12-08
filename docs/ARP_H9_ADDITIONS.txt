@@ -629,6 +629,9 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.
 
   DATA AND CHARACTERS
+  arp_h9_central            1                      1                      map change, only from arp.cfg (ARP_CENTRAL.txt, Turning it off)
+  arp_h9_central_notice     0                      1                      live
+  arp_h9_central_grace      300                    300                    live
   arp_mapsql_autoload       1                      1                      map change
   arp_account_wait          30                     30                     live, at each join
 

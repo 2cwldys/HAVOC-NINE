@@ -4,6 +4,7 @@ FACTIONS THAT PLAYERS MAKE (APOLLO RP) -- how they work
 The plugin is ARP_H9Factions.amxx. The team rules and the scoreboard are in the game library and the client (reTS\dlls\h9_factions.cpp,
 cl_dll\vgui_ScorePanel.cpp). One switch turns everything off: arp_h9_factions 0 in configs\arp\arp.cfg. It is read when a map loads.
 Off, what was saved stays in the database, and switching it on again brings every faction back.
+Factions without the central database, kept by this server alone: arp_h9_central 0 (docs\ARP_CENTRAL.txt, Turning it off).
 
 The Middle Sea Republic and the Insurrection are built in and stay as they are. Their jobs come first: whoever has one is on that side.
 

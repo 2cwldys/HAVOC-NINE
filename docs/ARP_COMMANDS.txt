@@ -221,6 +221,7 @@
    Claimant     arp_h9_claimant_job "Chief of Protection", arp_h9_claimant_right "pqr" (plugin "" each): the job and the hiring letters of whoever claimed a town the Proletarians hold.
    Bots         arp_h9_bot_jobs "Soldier;Insurgent;Laborer" (plugin "": Unemployed): the job a bot's plaque names, by its team. Display only.
    Central      arp_h9_central 1: characters and ARP admins of HAVOC 9's central database, on a server havoc9.org authenticates; 0 is the server's own (docs\ARP_CENTRAL.txt).
+                To turn it off: arp_h9_central "0" in configs\arp\arp.cfg, then a map change. Typed in the console it does not count.
                 arp_h9_central_debug 1: more lines in the server's console. arp_h9_central_status (the server's console): whether it is on, and how many characters are loaded.
                 arp_central_model <player> <model or off>: a central admin gives a player a model, over his uniform and his faction's; it stays with the character until "off".
                 arp_h9_charname is not typed: the character screen opens the chat line with it for a new character's name.

@@ -108,6 +108,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 | | |
 |---|---|
 | **Roleplay** | Includes the Apollo RP scripts. H9's own additions (teams by job, property tax and a town treasury, shops, jobs and ranks) each have an `arp_h9_` cvar with a stock off, so the server can play normal Apollo RP or the H9 version. [docs/ARP_H9_ADDITIONS.txt](docs/ARP_H9_ADDITIONS.txt) |
+| **One character everywhere** | On servers that havoc9.org authenticates, a character with its money, items, ship and faction is kept in HAVOC 9's central database and is the same on each of them. A server that wants its own sets `arp_h9_central "0"` in `arp.cfg` and changes the map. [docs/ARP_CENTRAL.txt](docs/ARP_CENTRAL.txt) |
 | **Engine** | Xash3D FWGS with the H9 patch chain (`xash3d-h9-patches/`), including the optional AMD FSR 1 upscaler. [docs/H9_UPSCALE.txt](docs/H9_UPSCALE.txt) |
 | **Mod code** | `reTS/`: the game and client libraries of the mod, rebuilt from the Half-Life SDK. |
 | **Bots** | A patched RCBot that plays the objectives and the roleplay maps. |

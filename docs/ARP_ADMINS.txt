@@ -6,6 +6,10 @@
  is in the game now, to one who is not, or by the havoc9.org account he plays under. For the owner of a roleplay server; nothing here
  is secret, and nothing secret may be put in it.
 
+ ON A SERVER THAT USES HAVOC 9'S CENTRAL DATABASE the letters below do not count for a player: the rights come from the central admin
+ list (docs\ARP_CENTRAL.txt, 4). This guide is for a server with arp_h9_central 0, or one that havoc9.org does not authenticate.
+ arp_h9_central_status in the server's console says which it is, and ARP_CENTRAL.txt, Turning it off, how to change it.
+
  CONTENTS
     1. What an ARP admin is
     2. The first one: you

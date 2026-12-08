@@ -61,6 +61,9 @@ since that copy is lost.
   arp_h9_central 1   use the central database (the default)
   arp_h9_central 0   keep this server's own local database and its own admins
 
+The line is in ts\addons\amxmodx\configs\arp\arp.cfg and counts from the next map on.
+"Turning it off" below has the steps, and what happens to characters and ships.
+
 It also needs to be enrolled with havoc9.org and authenticated (H9_PRESENCE.txt). A
 server that is not authenticated uses its local database for that map. For central, what
 the server runs must be the official plugin list on every map, a roleplay map too: a
@@ -118,6 +121,60 @@ The bounties the factions have on a character (ARP_H9Wanted) go along with it as
 Somebody buys the property of a character that is not in the game: the buyer pays at once,
 and central owes the seller the price. It is in the seller's bank when that character is
 next in play, on any central server.
+
+
+Turning it off
+--------------
+
+For a server, or a game you host yourself, that keeps its characters to itself:
+
+  1. Open ts\addons\amxmodx\configs\arp\arp.cfg in a text editor.
+  2. Change the line  arp_h9_central "1"  to  arp_h9_central "0"  and save the file.
+  3. Change the map, or start the server again.
+  4. Type arp_h9_central_status in the server's console. It says
+     "arp_h9_central 0: off, local database".
+
+Typing arp_h9_central 0 in the console does not do it. The map that runs stays on the central
+database, so that nobody loses what they have earned since the last save, and the console says
+what to do. At the next map the server reads arp.cfg again. A mapconfig does not do it either.
+
+What is different then:
+
+  Characters   are this server's own. Central characters are not here, and nothing happens to
+               them: they are as they were last saved, and can be played on any central server.
+  Ships        are this server's own. A central ship that stood here is not on the map any more.
+               Its owner can recall it at a spacedock of a central server.
+  Factions     that players made are this server's own. The Republic and the Insurrection are
+               on every server.
+  Admins       are this server's own again (ARP_ADMINS.txt).
+  The banner   says that the character is kept on this server only.
+
+To turn it on again, put the 1 back and change the map. Everybody has their central character
+as it was. The local ones stay in this server's database, and nothing is copied from one to the
+other.
+
+Which switch do you want? All of them are lines in arp.cfg, and count after a map change:
+
+  only the central database off               arp_h9_central "0"
+  no ships                                    arp_h9_ships "0"
+  no factions made by players                 arp_h9_factions "0"
+  no bounties and no hunters                  arp_h9_wanted "0"
+  no Apollo RP on adventure maps              arp_h9_adventure "0"
+  no banner about the central database        arp_h9_central_notice "0"
+  original Apollo RP, none of H9's additions  arp_h9 "0"   (central is off as well)
+
+Patrols that stop and search people have theirs in configs\tsrp_roambots.cfg:
+tsrp_roambots_halt 0 and tsrp_roambots_seize 0.
+
+arp_h9_state, in the server's console, lists which of H9's switches are on.
+
+A server that shall not be linked to havoc9.org: put a ; before h9_presence.amxx in
+ts\addons\amxmodx\configs\plugins.ini and change the map. It then sends no reports, nobody's
+account is proven there, it is not shown as authenticated, and it never uses the central
+database. arp_h9_central 0 alone leaves all of that as it is.
+
+To keep one server out from the other side, a site admin blocks it (central_debug, Servers).
+There is no switch that turns the central database off for every server at once.
 
 
 Permanent death
