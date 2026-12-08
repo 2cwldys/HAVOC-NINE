@@ -1,0 +1,2 @@
+// the ship kinds this map takes: loaded with the map, landed and launched live (h9_subbsp.cpp)
+maps/ships/cargoship.bsp

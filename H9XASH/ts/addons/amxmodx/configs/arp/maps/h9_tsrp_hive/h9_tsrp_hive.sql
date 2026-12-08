@@ -599,3 +599,6 @@ INSERT OR IGNORE INTO arp_doors VALUES ('t|al_techvaultgate','h9_al_tech_vault')
 -- Maintenance Core Controls: the core kill switch console, a door that moves nowhere and fires the maintenance core's first gate; open state property that nobody can buy, so the use key works it
 INSERT OR IGNORE INTO arp_property VALUES ('h9_al_core_controls','Maintenance Core Controls','','',0,0,'',0);
 INSERT OR IGNORE INTO arp_doors VALUES ('t|al_corekillswitch','h9_al_core_controls');
+-- Paradise Starport Gate: the blast door upstairs of Uncle Pikky's, the way to the hangars; open state property that nobody can buy, so it is the Proletarians' and everybody walks through
+INSERT OR IGNORE INTO arp_property VALUES ('h9_pc_starport_gate','Paradise Starport Gate','','',0,0,'',0);
+INSERT OR IGNORE INTO arp_doors VALUES ('t|port_door','h9_pc_starport_gate');
