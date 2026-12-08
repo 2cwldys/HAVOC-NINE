@@ -249,7 +249,6 @@ enum
 	IN_ROLEPLAY = 2,
 	IN_BOTH = 3,
 	IN_ABILITIES = 4, // only while the server shows all the ability meters
-	IN_GRENADE = 8,	  // only while it shows the grenade's
 };
 struct KeyDef
 {
@@ -267,7 +266,7 @@ inline const KeyDef* KeyDefs(int& count)
 		{"ts_character", "Characters", IN_ADVENTURE, "/character"},
 		{"ts_stats", "Skills", IN_BOTH, "/stats"},
 		{"objective", "Objectives", IN_ADVENTURE, "/objective"},
-		{"ms_ability grenade", "Grenade", IN_BOTH | IN_GRENADE, "no key"},
+		{"ms_ability grenade", "Throw grenade", IN_BOTH, "no key"},
 		{"ms_ability class", "Class ability", IN_ADVENTURE | IN_ABILITIES, "no key"},
 		{"ms_ability super", "Super", IN_ADVENTURE | IN_ABILITIES, "no key"},
 		{"+alt1", "Stunt", IN_BOTH, nullptr},
@@ -314,7 +313,7 @@ inline int FreeKeysDue(int mode, int given)
 inline bool KeyRow(const KeyDef& d, int mode, int abilities, const char* key, char* out, int size)
 {
 	out[0] = 0;
-	if (!(d.in & (mode == MODE_ROLEPLAY ? IN_ROLEPLAY : IN_ADVENTURE)) || ((d.in & IN_ABILITIES) && abilities < 2) || ((d.in & IN_GRENADE) && abilities < 1))
+	if (!(d.in & (mode == MODE_ROLEPLAY ? IN_ROLEPLAY : IN_ADVENTURE)) || ((d.in & IN_ABILITIES) && abilities < 2))
 		return false;
 	if (!key || !key[0])
 	{

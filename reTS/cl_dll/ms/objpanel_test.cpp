@@ -113,7 +113,7 @@ static void Keys()
 		rp += KeyRow(k[i], MODE_ROLEPLAY, 2, "x", out, sizeof(out));
 		rpNone += KeyRow(k[i], MODE_ROLEPLAY, 0, "x", out, sizeof(out));
 	}
-	CHECK(withAbilities == adv + 3 && withGrenade == adv + 1 && rp == rpNone + 1);
+	CHECK(withAbilities == adv + 2 && withGrenade == adv && rp == rpNone);
 	CHECK(FreeKeysDue(MODE_ROLEPLAY, 0) == 7 && FreeKeysDue(MODE_ADVENTURE, 0) == 5 && FreeKeysDue(MODE_NONE, 0) == 0);
 	CHECK(FreeKeysDue(MODE_ROLEPLAY, 1) == 6 && FreeKeysDue(MODE_ROLEPLAY, 3) == 4 && FreeKeysDue(MODE_ROLEPLAY, 7) == 0 && FreeKeysDue(MODE_ROLEPLAY, -1) == 0);
 	CHECK(KeyRow(k[0], MODE_ROLEPLAY, false, "mouse3", out, sizeof(out)) && !strcmp(out, "MOUSE3"));
