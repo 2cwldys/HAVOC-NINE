@@ -68,7 +68,44 @@ export function serversHook({ servers, status }) {
   });
 }
 
-export async function loadModules({ names, dir, router, db, auth, accounts, audit, events, config, log, backupDir, servers, status, clientIds, confirmAdmin, dataKey }) {
+// ctx.peers: how the modules reach players' own games through the relay (modules/p2p), which may be off or loaded later.
+//   set(provider)         the p2p module's { openServer, closeServer, joinServer, carries, silent, aliasOf }; null takes it away
+//   openServer, closeServer, joinServer, carries, silent   as p2p/lib/service.js has them; null or false without a relay
+// Someone who joins a server through the relay knows it by another address than its own (aliasOf). clientIdIndex and
+// verifyIdProof below take both, so a module never has to ask which way a player came.
+export function createPeers() {
+  let p = null;
+  return Object.freeze({
+    set: (provider) => { p = provider; },
+    openServer: (server, account) => (p ? p.openServer(server, account) : null),
+    closeServer: (server) => { if (p) p.closeServer(server); },
+    joinServer: (server, account, label) => (p ? p.joinServer(server, account, label) : null),
+    carries: (server) => !!p && p.carries(server),
+    silent: (server) => (p ? p.silent(server) : null),
+    aliasOf: (server) => (p ? p.aliasOf(server) : null),
+  });
+}
+
+export function withAliases({ clientIdIndex, verifyIdProof, peers }) {
+  return {
+    clientIdIndex: (server) => {
+      const own = clientIdIndex(server);
+      const alias = peers.aliasOf(server);
+      if (!alias) return own;
+      const other = clientIdIndex(alias);
+      return Object.freeze({ get: (id) => own.get(id) ?? other.get(id), has: (id) => own.has(id) || other.has(id), size: own.size });
+    },
+    verifyIdProof: (accountId, p = {}) => {
+      const v = verifyIdProof(accountId, p);
+      const alias = v.valid ? null : peers.aliasOf(p.server);
+      return alias ? verifyIdProof(accountId, { ...p, server: alias }) : v;
+    },
+  };
+}
+
+export async function loadModules({ names, dir, router, db, auth, accounts, audit, events, config, log, backupDir, servers, status, clientIds, confirmAdmin, dataKey, linkAccount }) {
+  const peers = createPeers();
+  const ids = withAliases({ clientIdIndex: clientIds ? clientIds.clientIdIndex : undefined, verifyIdProof: accounts.verifyIdProof, peers });
   const serverView = servers ? serversHook({ servers, status }) : null;
   const loaded = [];
   for (const name of names) {
@@ -113,8 +150,10 @@ export async function loadModules({ names, dir, router, db, auth, accounts, audi
         isBanned: accounts.isBanned,
         // what a game server sends as an account's h9_clientid (lib/clientids.js), and the id
         // proof, the player id changes and the in-game name rule (lib/accounts.js)
-        clientIdIndex: clientIds ? clientIds.clientIdIndex : undefined,
-        verifyIdProof: accounts.verifyIdProof,
+        clientIdIndex: clientIds ? ids.clientIdIndex : undefined,
+        verifyIdProof: ids.verifyIdProof,
+        // the account whose linked game holds this link token (lib/link.js), or null
+        byLinkToken: linkAccount,
         resetPlayerId: accounts.resetPlayerId,
         movePlayerId: accounts.movePlayerId,
         nameInUse: accounts.nameInUse,
@@ -127,6 +166,7 @@ export async function loadModules({ names, dir, router, db, auth, accounts, audi
       // the key itself never leaves core
       dataKey: dataKey || null,
       servers: serverView,
+      peers,
       events,
       log: mlog,
       settings: Object.freeze({ ...(config.moduleSettings[name] || {}) }),

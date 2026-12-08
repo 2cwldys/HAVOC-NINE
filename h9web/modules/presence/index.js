@@ -72,6 +72,7 @@ import { createEnrollment } from "./enroll.js";
 import { createCommunity } from "./community.js";
 import { gamePicture, gameVersion, decodePng, encodePng, AVATAR_SIDE, GAME_TYPES } from "./avatars.js";
 import { createCompete } from "./compete.js";
+import { createArp } from "./arp.js";
 import { createPreset } from "./preset.js";
 
 export { MIGRATIONS };
@@ -167,6 +168,8 @@ export const DEFAULTS = Object.freeze({
     enrollPerIp: Object.freeze({ max: 30, windowSeconds: 3600, blockSeconds: 600, maxBlockSeconds: 21600 }),
     enrollPerAddress: Object.freeze({ max: 10, windowSeconds: 3600, blockSeconds: 600, maxBlockSeconds: 21600 }),
     serverCallsPerIp: Object.freeze({ max: 1200, windowSeconds: 60, blockSeconds: 60, maxBlockSeconds: 600 }),
+    gameCallsPerIp: Object.freeze({ max: 240, windowSeconds: 60, blockSeconds: 30, maxBlockSeconds: 300 }),
+    gameCallsPerAccount: Object.freeze({ max: 60, windowSeconds: 60, blockSeconds: 30, maxBlockSeconds: 300 }),
     pollPerServer: Object.freeze({ max: 120, windowSeconds: 60, blockSeconds: 30, maxBlockSeconds: 300 }),
     chatPerServer: Object.freeze({ max: 60, windowSeconds: 60, blockSeconds: 30, maxBlockSeconds: 300 }),
     chatPerAccount: Object.freeze({ max: 12, windowSeconds: 60, blockSeconds: 60, maxBlockSeconds: 600 }),
@@ -283,6 +286,8 @@ const counts = (r) => active(r) && verified(r) && r.held === 0;
 //     accounts.clientIdIndex(address) -> { get(h9_clientid) -> account id }
 //     accounts.verifyIdProof(accountId, { nonce, server, devmask, proof }) -> { valid, device }
 //     accounts.resetPlayerId(accountId), accounts.movePlayerId(fromId, toId)
+//     accounts.byLinkToken(token) -> the account whose linked game holds it, or null
+//     peers: the relay to players' own games (createPeers, lib/modules.js), or null
 //     auth.confirmAdmin(rc, password): the acting admin's own password, before either of those
 //     servers: { get(address), status(address) }
 export function createPresence(deps) {
@@ -401,6 +406,15 @@ export function createPresence(deps) {
     db, router, auth, accounts, serverAuth, enrollment, community, limit, ipKey, audit, log, now, transaction: tx,
     authentic: (server) => preset.rated(server),
     http: deps.http, limits: deps.limits, settings: s, privacyOf: (id) => privacyOf(id), serverName: (key) => serverView(key).name,
+  });
+
+  // The central ARP database (arp.js, docs\ARP_CENTRAL.txt): one roleplay store for every server havoc9.org
+  // authenticates, on this module's keys, proven players and the preset's verdict.
+  const arp = createArp({
+    db, router, auth, accounts, serverAuth, enrollment, community, preset, limit, ipKey, audit, log, now, transaction: tx,
+    http: deps.http, settings: s, serverName: (key) => serverView(key).name, dataDir: deps.dataDir,
+    portInfo: (key) => (serverView(key).listed && !privateServer(key) ? serverInfo(key) : null),
+    peers: deps.peers || null,
   });
 
   // A refused report is logged once a minute per server and reason, and never with its body,
@@ -1790,6 +1804,7 @@ export function createPresence(deps) {
     if (events) for (const [name, fn] of Object.entries(listeners)) events.on(name, fn);
     timer = setInterval(() => {
       try { sweep(); } catch (e) { log.error("presence.sweep", { error: e.message }); }
+      arp.sweep();
     }, s.sweepSeconds * 1000);
     timer.unref();
   }
@@ -1806,7 +1821,7 @@ export function createPresence(deps) {
     compete.stop();
   }
 
-  return { settings: s, store, keys, enrollment, community, compete, preset, start, stop, sweep, nowView, cardView, compactView, ownView };
+  return { settings: s, store, keys, enrollment, community, compete, arp, preset, start, stop, sweep, nowView, cardView, compactView, ownView };
 }
 
 let instance = null;
@@ -1822,6 +1837,7 @@ export default {
       auth: ctx.auth,
       accounts: ctx.accounts,
       servers: ctx.servers || null,
+      peers: ctx.peers || null,
       events: ctx.events,
       audit: ctx.audit || null,
       log: ctx.log,

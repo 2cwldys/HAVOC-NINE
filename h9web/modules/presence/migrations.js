@@ -779,4 +779,332 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 16,
+    description: "arp: the central roleplay store, one for all of HAVOC 9: characters, containers and their items, central admins, the log (arp.js)",
+    up(db) {
+      // One store for every authenticated HAVOC 9 server that has not opted out. A character is leased to one
+      // server at a time (lease_server, lease_until); rev counts its saves, and a save names the rev it
+      // read. A container is one place items are kept (a character's inventory or bank, a house stash,
+      // later a ship's hold or a crate); its items are rows, and a move between two containers is one
+      // transaction.
+      db.exec(`
+        CREATE TABLE arp_characters (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          slot INTEGER NOT NULL CHECK (slot >= 1 AND slot <= 8),
+          name TEXT NOT NULL,
+          money INTEGER NOT NULL DEFAULT 0 CHECK (money >= 0),
+          bank INTEGER NOT NULL DEFAULT 0,
+          data TEXT NOT NULL DEFAULT '{}',
+          rev INTEGER NOT NULL DEFAULT 1,
+          lease_server TEXT,
+          lease_until INTEGER,
+          last_server TEXT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          UNIQUE (account_id, slot)
+        );
+        CREATE INDEX arp_characters_lease ON arp_characters(lease_server);
+        CREATE TABLE arp_containers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          kind TEXT NOT NULL CHECK (kind IN ('inventory', 'bank', 'stash', 'hold', 'crate')),
+          character_id INTEGER REFERENCES arp_characters(id) ON DELETE CASCADE,
+          label TEXT NOT NULL DEFAULT '',
+          rev INTEGER NOT NULL DEFAULT 1,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX arp_containers_character ON arp_containers(character_id);
+        CREATE TABLE arp_items (
+          container_id INTEGER NOT NULL REFERENCES arp_containers(id) ON DELETE CASCADE,
+          item TEXT NOT NULL,
+          num INTEGER NOT NULL CHECK (num > 0),
+          PRIMARY KEY (container_id, item)
+        );
+        CREATE TABLE arp_admins (
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          flags TEXT NOT NULL,
+          added_by INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+          added_at INTEGER NOT NULL,
+          PRIMARY KEY (account_id)
+        );
+        CREATE TABLE arp_log (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          account_id INTEGER,
+          character_id INTEGER,
+          server TEXT,
+          action TEXT NOT NULL,
+          detail TEXT,
+          at INTEGER NOT NULL
+        );
+        CREATE INDEX arp_log_character ON arp_log(character_id, at);
+        CREATE TABLE arp_servers (
+          server TEXT PRIMARY KEY,
+          blocked INTEGER NOT NULL DEFAULT 0 CHECK (blocked IN (0, 1)),
+          reason TEXT,
+          by_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+          at INTEGER NOT NULL
+        );
+        CREATE TABLE arp_flow (
+          server TEXT NOT NULL,
+          at INTEGER NOT NULL,
+          money INTEGER NOT NULL,
+          items INTEGER NOT NULL
+        );
+        CREATE INDEX arp_flow_server ON arp_flow(server, at);
+      `);
+    },
+  },
+  {
+    // the career experience of the adventure's and roleplay's characters (compete.js): each level of a character once an account
+    version: 17,
+    up(db) {
+      db.exec(`
+        CREATE TABLE compete_character_xp (
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          character TEXT NOT NULL,
+          level INTEGER NOT NULL,
+          xp INTEGER NOT NULL,
+          server TEXT NOT NULL,
+          at INTEGER NOT NULL,
+          PRIMARY KEY (account_id, character, level)
+        );
+        CREATE INDEX compete_character_xp_server ON compete_character_xp(server, at);
+      `);
+    },
+  },
+  {
+    version: 18,
+    description: "arp: the adventure levels a server's saves gain, counted as its money and items are (arp.js)",
+    up(db) {
+      db.exec("ALTER TABLE arp_flow ADD COLUMN levels INTEGER NOT NULL DEFAULT 0");
+    },
+  },
+  {
+    version: 19,
+    description: "arp: ships, their crew, deeds and cargo, the same on every server (arpships.js)",
+    up(db) {
+      // state: 0 stashed, 1 docked at server, map and bay, 2 recalled until due, 8 a number a server may use for its next
+      // ship, 9 scuttled (the row stays, so a number is never used again). owner and member: c<character>, a<account>, or
+      // empty. custody: the server that had the deed in its game last. lease_rev: the rev as its holder last read it.
+      db.exec("ALTER TABLE arp_characters ADD COLUMN lease_rev INTEGER NOT NULL DEFAULT 1");
+      db.exec(`
+        CREATE TABLE arp_ships (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          kind TEXT NOT NULL DEFAULT '',
+          name TEXT NOT NULL DEFAULT '',
+          owner TEXT NOT NULL DEFAULT '',
+          owner_name TEXT NOT NULL DEFAULT '',
+          deed INTEGER,
+          state INTEGER NOT NULL DEFAULT 8,
+          server TEXT,
+          map TEXT NOT NULL DEFAULT '',
+          bay INTEGER NOT NULL DEFAULT 0,
+          fuel INTEGER NOT NULL DEFAULT 0,
+          due INTEGER NOT NULL DEFAULT 0,
+          price INTEGER NOT NULL DEFAULT 0,
+          empty INTEGER NOT NULL DEFAULT 0,
+          guns TEXT NOT NULL DEFAULT '',
+          rev INTEGER NOT NULL DEFAULT 1,
+          lease_server TEXT,
+          lease_until INTEGER,
+          lease_rev INTEGER NOT NULL DEFAULT 1,
+          wanted_by TEXT,
+          wanted_until INTEGER,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX arp_ships_owner ON arp_ships(owner);
+        CREATE INDEX arp_ships_server ON arp_ships(server);
+        CREATE INDEX arp_ships_lease ON arp_ships(lease_server);
+        CREATE TABLE arp_ship_deeds (
+          num INTEGER PRIMARY KEY AUTOINCREMENT,
+          ship_id INTEGER REFERENCES arp_ships(id) ON DELETE CASCADE,
+          valid INTEGER NOT NULL DEFAULT 0 CHECK (valid IN (0, 1)),
+          custody TEXT
+        );
+        CREATE INDEX arp_ship_deeds_ship ON arp_ship_deeds(ship_id);
+        CREATE TABLE arp_ship_crew (
+          ship_id INTEGER NOT NULL REFERENCES arp_ships(id) ON DELETE CASCADE,
+          member TEXT NOT NULL,
+          name TEXT NOT NULL,
+          rights INTEGER NOT NULL,
+          PRIMARY KEY (ship_id, member)
+        );
+        CREATE INDEX arp_ship_crew_member ON arp_ship_crew(member);
+        CREATE TABLE arp_ship_cargo (
+          ship_id INTEGER NOT NULL REFERENCES arp_ships(id) ON DELETE CASCADE,
+          box INTEGER NOT NULL,
+          cell INTEGER NOT NULL,
+          item TEXT NOT NULL,
+          num INTEGER NOT NULL CHECK (num > 0),
+          PRIMARY KEY (ship_id, box, cell)
+        );
+        CREATE TABLE arp_owed (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          member TEXT NOT NULL,
+          amount INTEGER NOT NULL CHECK (amount > 0),
+          why TEXT NOT NULL,
+          at INTEGER NOT NULL
+        );
+        CREATE INDEX arp_owed_member ON arp_owed(member);
+      `);
+    },
+  },
+  {
+    version: 20,
+    description: "arp: the factions that players make, the same on every server (arpfactions.js)",
+    up(db) {
+      // op_n: the last change to a faction this character made, with its answer; op_delta: what that put into its bank
+      // account and its game server has not confirmed yet. gone: the row stays, so a number is never used again.
+      db.exec(`
+        ALTER TABLE arp_characters ADD COLUMN op_n INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE arp_characters ADD COLUMN op_delta INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE arp_characters ADD COLUMN op_answer TEXT;
+        CREATE TABLE arp_factions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          bank INTEGER NOT NULL DEFAULT 0 CHECK (bank >= 0),
+          gone INTEGER NOT NULL DEFAULT 0 CHECK (gone IN (0, 1)),
+          rev INTEGER NOT NULL DEFAULT 1,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE UNIQUE INDEX arp_factions_name ON arp_factions(name COLLATE NOCASE) WHERE gone = 0;
+        INSERT INTO sqlite_sequence (name, seq) VALUES ('arp_factions', 100000);
+        CREATE TABLE arp_faction_ranks (
+          faction_id INTEGER NOT NULL REFERENCES arp_factions(id) ON DELETE CASCADE,
+          pos INTEGER NOT NULL,
+          name TEXT NOT NULL,
+          rights INTEGER NOT NULL,
+          PRIMARY KEY (faction_id, pos)
+        );
+        CREATE TABLE arp_faction_members (
+          character_id INTEGER PRIMARY KEY REFERENCES arp_characters(id) ON DELETE CASCADE,
+          faction_id INTEGER NOT NULL REFERENCES arp_factions(id) ON DELETE CASCADE,
+          rank INTEGER NOT NULL,
+          joined_at INTEGER NOT NULL
+        );
+        CREATE INDEX arp_faction_members_faction ON arp_faction_members(faction_id, rank);
+        CREATE TABLE arp_faction_invites (
+          faction_id INTEGER NOT NULL REFERENCES arp_factions(id) ON DELETE CASCADE,
+          character_id INTEGER NOT NULL REFERENCES arp_characters(id) ON DELETE CASCADE,
+          until INTEGER NOT NULL,
+          PRIMARY KEY (faction_id, character_id)
+        );
+      `);
+    },
+  },
+  {
+    version: 21,
+    description: "arp: ships fly from one server to another with the people aboard (arptravel.js)",
+    up(db) {
+      // a server's map as a port; place: 1 for a place aboard, then x, y, z from the ship's origin, pitch and yaw
+      db.exec(`
+        CREATE TABLE arp_ports (
+          server TEXT PRIMARY KEY,
+          map TEXT NOT NULL,
+          kinds TEXT NOT NULL,
+          bays TEXT NOT NULL,
+          closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
+          at INTEGER NOT NULL
+        );
+        CREATE TABLE arp_trips (
+          ship_id INTEGER PRIMARY KEY REFERENCES arp_ships(id) ON DELETE CASCADE,
+          from_server TEXT NOT NULL,
+          to_server TEXT NOT NULL,
+          until INTEGER NOT NULL
+        );
+        CREATE INDEX arp_trips_to ON arp_trips(to_server);
+        CREATE TABLE arp_trip_riders (
+          character_id INTEGER PRIMARY KEY REFERENCES arp_characters(id) ON DELETE CASCADE,
+          ship_id INTEGER NOT NULL REFERENCES arp_trips(ship_id) ON DELETE CASCADE,
+          place TEXT NOT NULL
+        );
+        CREATE INDEX arp_trip_riders_ship ON arp_trip_riders(ship_id);
+      `);
+    },
+  },
+  {
+    version: 22,
+    description: "arp: ships in open space, guests, and boarding from the game's menu (arpspace.js)",
+    up(db) {
+      // pilot: the account that flies the trip, and runs the game when it leads to open space
+      db.exec(`
+        ALTER TABLE arp_trips ADD COLUMN pilot INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE arp_ship_guests (
+          ship_id INTEGER NOT NULL REFERENCES arp_ships(id) ON DELETE CASCADE,
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          by_name TEXT NOT NULL,
+          until INTEGER NOT NULL,
+          told INTEGER NOT NULL DEFAULT 0 CHECK (told IN (0, 1)),
+          PRIMARY KEY (ship_id, account_id)
+        );
+        CREATE INDEX arp_ship_guests_account ON arp_ship_guests(account_id);
+        CREATE TABLE arp_boarding (
+          account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+          character_id INTEGER REFERENCES arp_characters(id) ON DELETE CASCADE,
+          ship_id INTEGER NOT NULL REFERENCES arp_ships(id) ON DELETE CASCADE,
+          server TEXT NOT NULL,
+          until INTEGER NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    version: 23,
+    description: "arp: permanent death, and the ships of the dead (arpdeaths.js)",
+    up(db) {
+      // kept: the character as it was buried, as JSON. claim_until: the ship's owner is dead, and its crew can claim it until then
+      db.exec(`
+        CREATE TABLE arp_graves (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          character_id INTEGER NOT NULL,
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          server TEXT,
+          at INTEGER NOT NULL,
+          kept TEXT NOT NULL,
+          restored_at INTEGER
+        );
+        CREATE INDEX arp_graves_character ON arp_graves(character_id);
+        CREATE INDEX arp_graves_account ON arp_graves(account_id);
+        ALTER TABLE arp_ships ADD COLUMN claim_until INTEGER;
+      `);
+    },
+  },
+  {
+    version: 24,
+    description: "arp: a faction's ranks are paid out of its bank (arpfactions.js)",
+    up(db) {
+      // pay: what the rank gets on a payday. wage_at: when this character was last paid
+      db.exec(`
+        ALTER TABLE arp_faction_ranks ADD COLUMN pay INTEGER NOT NULL DEFAULT 0 CHECK (pay >= 0);
+        ALTER TABLE arp_characters ADD COLUMN wage_at INTEGER NOT NULL DEFAULT 0;
+      `);
+    },
+  },
+  {
+    version: 25,
+    description: "arp: a ship in orbit of a server, and the transporter (arpspace.js); smugglers and the police (arpships.js, law)",
+    up(db) {
+      // orbit: for a ship in open space, the server it is over
+      // law: 1 a smuggler's transponder is installed, 2 it is on, 4 the police have impounded the ship
+      db.exec(`
+        ALTER TABLE arp_ships ADD COLUMN orbit TEXT;
+        ALTER TABLE arp_ships ADD COLUMN law INTEGER NOT NULL DEFAULT 0 CHECK (law BETWEEN 0 AND 7);
+      `);
+    },
+  },
+  {
+    version: 26,
+    description: "arp: a faction can be hidden on its members' plaques (arpfactions.js)",
+    up(db) {
+      // hidden 1: who is not a member does not see the faction. The faction's is the leader's, a member's is that member's own
+      db.exec(`
+        ALTER TABLE arp_factions ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1));
+        ALTER TABLE arp_faction_members ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1));
+      `);
+    },
+  },
 ];

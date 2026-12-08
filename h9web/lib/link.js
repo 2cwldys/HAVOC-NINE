@@ -296,13 +296,18 @@ export function createLinks({ db, accounts, audit, config, events, log, clientId
     return { result: { status: "linked", account: account.username, token }, accountId };
   }
 
-  function status(token) {
+  // the account whose linked game holds the token, or null
+  function accountOf(token) {
     const row = TOKEN.test(String(token || "")) ? q.byToken.get(sha256(String(token))) : null;
-    if (!row) return { status: "unlinked" };
-    const account = accounts.getById(row.account_id);
-    if (!account) return { status: "unlinked" };
+    const account = row ? accounts.getById(row.account_id) : null;
+    if (!account) return null;
     q.touch.run(nowSeconds(), row.id);
-    return { status: "linked", account: account.username };
+    return account;
+  }
+
+  function status(token) {
+    const account = accountOf(token);
+    return account ? { status: "linked", account: account.username } : { status: "unlinked" };
   }
 
   // actor: who ended it (the account itself when left out), or null for no audit row; note: staff's
@@ -398,7 +403,7 @@ export function createLinks({ db, accounts, audit, config, events, log, clientId
     });
   }
 
-  return {
+  return { accountOf,
     start, poll, status, unlinkByToken, codeView, lookup, approve, deny, devices, revoke, revokeAll, sweep,
     adoptNonce, adopt, profilePath,
     pendingCount: () => byDevice.size,

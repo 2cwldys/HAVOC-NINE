@@ -97,7 +97,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   const relay = createRelay({ config, auth, servers, events, log: log.child("relay") });
   const modules = await loadModules({
     names: config.modules, dir: config.modulesDir, router, db, auth, accounts, audit, events, config, log, backupDir,
-    servers, status, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey,
+    servers, status, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, linkAccount: links.accountOf,
   });
 
   // ---- maintenance mode ----------------------------------------------------------------

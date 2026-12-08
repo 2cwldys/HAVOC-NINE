@@ -42,6 +42,11 @@ export function roleplayMap(map) {
   return name.startsWith("rp_") || name.startsWith("tsrp_") || name.includes("_rp_") || name.includes("_tsrp_");
 }
 
+// An adventure map, as ts_matchmode's adventure_map() has it: adv_ at the start, in any case.
+export function adventureMap(map) {
+  return String(map || "").toLowerCase().startsWith("adv_");
+}
+
 export function modeFor(map, key = "", siege = "") {
   if (siege) return "Siege";
   const k = String(key || "").toLowerCase();

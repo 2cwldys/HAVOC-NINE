@@ -1233,6 +1233,12 @@
      the player card is the presence module's: neither is coloured.
    * Its one power: editing the "What we need" page (needsEditors). No moderation.
 
+ The CENTRAL ADMIN tag
+   * Who is on the list of central roleplay admins (the presence module's arp_admins: the
+     admin panel's CENTRAL ADMINS, or tools\central_debug) has the tag beside posts and wall
+     comments, and "Central Admin" in ROLE on the member page. It goes with any role and
+     gives nothing on the site. A site admin has it only when on that list.
+
  Signatures (modules/forum/signatures.js; migration 6, forum_signatures)
    * ACCOUNT, FORUM SIGNATURE: a member writes a few lines, sees them as the forum will
      (a live preview from POST /api/forum/signature/preview) and saves them (PUT
