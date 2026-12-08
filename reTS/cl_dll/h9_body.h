@@ -27,7 +27,7 @@ void H9Body_NoteKickEvent(int move, int anim);
 
 // Whether a kick is on, for the whole kick: the body's hips and legs follow the view model's kick legs (v_melee's), the
 // view model's own leg mesh left out of its draw (H9Body_Retarget); with no legs on the view model to follow (a gun
-// out) the body is not drawn. A kick starts with any of: the local player's kick event (the client's prediction, at the
+// out) they follow the bare hands' kick, and without TS's v_melee the body is not drawn. A kick starts with any of: the local player's kick event (the client's prediction, at the
 // press);
 // the view model's legs coming in front of the eyes (H9Body_NoteViewModel); the body's legs played by its sequence
 // (the gait cleared) with a sequence that kicks by its shape (a foot swung out to the side of the hips and up while
@@ -35,7 +35,8 @@ void H9Body_NoteKickEvent(int move, int anim);
 // stays cleared, up to 1.5 s) and three frames more.
 // H9Body_KickFrame decides it once a frame at the body's first draw, and how far the legs follow the kick (three frames
 // in, three out); it returns whether the body is not drawn this frame (a kick, and no legs to follow).
-bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int gaitsequence);
+// frame: the body's frame in its sequence (0..255), to tell a second kick from the first.
+bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int gaitsequence, float frame);
 
 // whether the view model's own leg mesh is left out of its draw: the body shows, with no kick on or its legs following one
 bool H9Body_HidesViewLegs();
