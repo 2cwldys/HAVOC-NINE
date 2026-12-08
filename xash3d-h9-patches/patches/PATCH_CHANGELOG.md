@@ -115,6 +115,7 @@ about the first kind:
 | 66 | `engine-h9-cursor.patch` | `client/input/input.c`, `platform/sdl2/in_sdl2.c`, `platform/sdl2/host_sdl2.c`, `platform/sdl2/platform_sdl2.h` | HAVOC 9's mouse cursor in menus and windows: arrow, hand and text beam from `gfx/h9/cursor_<name>_<size>.png`, 32 pixels, or 48 from a window height of 1440. `h9_cursor` 0, or a picture that is missing: the system's own |
 | 67 | `mainui-h9-cursor.patch` | `3rdparty/mainui/BaseMenu.cpp` (`UI_ClickCursor`), `controls/Action.h`, `BaseItem.h`, `CheckBox.h`, `DropDown.h`, `PicButton.h`, `Switch.h` | the main menu shows the hand over what can be clicked while `h9_cursor` is on, and the arrow as before with 0 |
 | 68 | `engine-h9-shiplight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_local.h`, `ref/gl/gl_context.c` (`R_NewMap`) | with `h9_newrenderer` 1, the outside of a ship (a sub-BSP) takes the light of the map it is in, changing as it moves, and shades the ground (`h9_nr_ships`, default 1). `R_NewRenderPrepare`: the new renderer's data of a map is made at the end of the map's load. With `h9_newrenderer` 0 nothing of it runs |
+| 69 | `engine-h9-modellight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | with `h9_newrenderer` 1, a model's light is the one each vertex was drawn with, not one value for the whole model, and a lamp's light goes over from the lit side to the other without a step. No switch of its own. After engine-h9-shiplight.patch, whose texture coordinate it shares |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2603,3 +2604,11 @@ Proof, in an index-only repository: it applies plainly after engine-h9-cursor.pa
 Tested on h9_tsrp_hive in a private game, with engine-h9-modellight.patch in the same DLL. `h9_newrenderer` 0: the map and a still model are the same pixel for pixel as with the
 DLL before; figures that breathe differ no more than two pictures of one DLL. `h9_newrenderer` 1: a ship docked and landing takes the bay's light, and `h9_nr_ships` 0 looks as
 before. `timerefresh`, best of ten, two runs each, in three places: 0.4 to 2.5 ms a frame more with `h9_nr_ships` 1 (of 7 to 17 ms); the times scatter.
+
+### 2026-12-08 -- engine-h9-modellight.patch (new)
+
+The new renderer's pass over a model used one light for the whole model, so faces came out flat or with hard steps. It now takes the light
+the studio renderer gave each vertex (`R_StudioSetColorArray`, texture coordinate 4), and for models a lamp's light is spread softly over the edge between lit and unlit.
+
+Proof, in an index-only repository: it applies plainly after engine-h9-shiplight.patch.
+Tested on h9_tsrp_hive in a private game: the hard edges across the Dock Master's face and coat are gone. Other models were not compared.
