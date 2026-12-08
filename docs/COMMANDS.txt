@@ -2708,6 +2708,12 @@
        only the built-in sides. Read when a map starts. The plugin's own default is 0.
    arp_h9_factions_fee  (cvar, default 100000; configs\arp\arp.cfg)
        What founding one costs, in dollars
+   arp_h9_factions_relations  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: factions that players made can be at war or friends with each other, with the Republic and with the Insurgency. At war, harming each other is no crime and the red mark is always over an
+       enemy; friends cannot harm each other. 0: no Relations tab and no effect; what was set is kept.
+   arp_h9_relation [<1 Republic | 2 Insurgency> <faction> <war | friends | peace | end | accept | refuse>]  (the server's console, or an ARP admin's)
+       What the Republic or the Insurgency is to a faction, on a server with its own factions. Alone it lists them and who waits for an answer. With the central books a site admin decides it
+       (central_debug, Factions).
    arp_h9_factions_pay  (cvar, default 0; configs\arp\arp.cfg)
        The most a faction's leader can give a rank as its pay. On each payday it goes from the faction's bank to the bank account of every member who plays. 0: no rank is paid.
    arp_h9_faction_window  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")

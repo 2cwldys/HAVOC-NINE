@@ -822,6 +822,208 @@ static void Moving()
 		}
 }
 
+// ---- the tab Relations
+
+struct RelDef
+{
+	int side, bits;
+	const char* title;
+};
+
+static void Rels(Model& m, const std::vector<RelDef>& all)
+{
+	for (size_t i = 0; i == 0 || i < all.size(); i += 4)
+	{
+		const size_t n = all.size() - i < 4 ? all.size() - i : 4;
+		Msg k;
+		k.Byte(11).Byte(i == 0).Byte(i + 4 >= all.size()).Byte((int)n);
+		for (size_t j = i; j < i + n; j++)
+			k.Long(all[j].side).Byte(all[j].bits).Str(all[j].title);
+		k.To(m);
+	}
+}
+
+// Faction 1 is the player's; 2 to 6 are the others, so their sides are 102 to 106
+static void Related(Model& m, int own, int flags = 4 | 32)
+{
+	Faction(m, "Own", flags, own, {{"Leader", 31}, {"Officer", 31}, {"Member", 0}}, {{"a", 0, 1}, {"b", 1, 1}, {"c", 2, 0}}, 0, true);
+	Sides(m, 0, "", 2, 1);
+	List(m, {{"Own", "a", 3, 2, 1}, {"Two", "x", 9, 3}, {"Three", "x", 8, 2}, {"Four", "x", 7, 1}, {"Five", "x", 6, 0}, {"Six", "x", 5, 0}});
+}
+
+static std::string Order(const Model& m)
+{
+	std::string s;
+	for (int i = 0; i < m.rels; i++)
+		s += std::to_string(m.rel[i].side) + (i + 1 < m.rels ? " " : "");
+	return s;
+}
+
+static void TestRelations()
+{
+	// every side but the own one; who waits, wars and friends come first
+	{
+		Model m;
+		Related(m, 0);
+		CHECK(m.Relations() && Order(m) == "1 2 102 103 104 105 106");
+		CHECK(m.rel[0].Always() && m.rel[0].stand == REL_NEUTRAL && !strcmp(m.rel[1].title, "Insurgency") && m.rel[2].members == 9);
+		Rels(m, {{106, 4, "Six"}, {105, REL_WAR, "Five"}, {104, REL_FRIENDS, "Four"}, {2, REL_WAR | 8, "Insurgency"}, {103, REL_WAR | 4, "Three"}});
+		CHECK(Order(m) == "1 2 103 106 105 104 102" && m.bad == 0);
+		int i = m.FindRelation(2);
+		CHECK(i == 1 && m.rel[i].stand == REL_WAR && m.rel[i].ask == ASK_WE);
+		i = m.FindRelation(103);
+		CHECK(m.rel[i].stand == REL_WAR && m.rel[i].ask == ASK_THEY && m.rel[i].members == 8);
+		// a side that the list does not have, with its title
+		Rels(m, {{900, REL_WAR, "Far away"}});
+		CHECK(Order(m) == "1 2 900 102 103 104 105 106" && m.rel[2].members == -1 && !strcmp(m.rel[2].title, "Far away"));
+		Rels(m, {});
+		CHECK(Order(m) == "1 2 102 103 104 105 106" && m.rel[0].stand == REL_NEUTRAL);
+		// a new list keeps what came about the sides
+		Rels(m, {{104, REL_FRIENDS, "Four"}});
+		List(m, {{"Own", "a", 3, 2, 1}, {"Two", "x", 9, 3}, {"Three", "x", 8, 2}, {"Four", "x", 70, 1}});
+		CHECK(Order(m) == "1 2 104 103 102" || Order(m) == "1 2 104 102 103");
+		CHECK(m.rel[2].members == 70 && m.rel[2].stand == REL_FRIENDS);
+	}
+	// what a message may not have
+	{
+		Model m;
+		Related(m, 0);
+		Rels(m, {{102, REL_WAR, "Two"}});
+		const int bad = m.bad;
+		CHECK(Msg().Byte(11).Byte(1).Byte(1).Byte(1).Long(102).Byte(3).Str("x").To(m) == Model::EV_NONE && m.bad == bad + 1);
+		CHECK(Msg().Byte(11).Byte(1).Byte(1).Byte(1).Long(102).Byte(12).Str("x").To(m) == Model::EV_NONE && m.bad == bad + 2);
+		CHECK(Msg().Byte(11).Byte(1).Byte(1).Byte(1).Long(0).Byte(1).Str("x").To(m) == Model::EV_NONE && m.bad == bad + 3);
+		CHECK(Msg().Byte(11).Byte(1).Byte(1).Byte(9).Long(102).Byte(1).Str("x").To(m) == Model::EV_NONE && m.bad == bad + 4);
+		CHECK(Msg().Byte(11).Byte(1).To(m) == Model::EV_NONE && m.bad == bad + 5);
+		CHECK(m.rel[2].side == 102 && m.rel[2].stand == REL_WAR);
+		for (int i = 0; i < 100; i++)
+		{
+			Msg k;
+			k.Byte(11).Byte(i == 0).Byte(i == 99).Byte(5);
+			for (int j = 0; j < 5; j++)
+				k.Long(1000 + i * 5 + j).Byte(REL_WAR).Str("A name that is much longer than any title may be here");
+			k.To(m);
+		}
+		CHECK(m.givens == MAX_RELS && m.rels == 7 + MAX_RELS);
+	}
+	// the tab is there only with the server's flag, and goes with it
+	{
+		Model m;
+		Ui ui;
+		Related(m, 0, 4);
+		ui.Follow(m);
+		ui.own = true;
+		CHECK(Click(ui, m, ACT_TAB, 2) == "-" && Paint(ui, m).find("RELATIONS") == std::string::npos);
+		Related(m, 0);
+		ui.Follow(m);
+		CHECK(Click(ui, m, ACT_TAB, 2).empty() && ui.tab == 2 && ui.relSel == 1);
+		CHECK(Click(ui, m, ACT_REL, DO_WAR).empty() && ui.popup == POP_WAR);
+		Related(m, 0, 4);
+		ui.Follow(m);
+		CHECK(ui.tab == 0 && ui.popup == POP_NONE);
+		NoFaction(m, 0, {});
+		ui.Follow(m);
+		CHECK(m.rels == 0 && ui.relSel == 0);
+	}
+	// what the leader can do in each relation, and the commands
+	{
+		struct
+		{
+			int bits;
+			const char* can; // by DO_*: war friends peace end accept refuse
+		} k[] = {{REL_NEUTRAL, "110000"}, {REL_NEUTRAL | 8, "100000"}, {REL_NEUTRAL | 4, "100011"}, {REL_FRIENDS, "000100"}, {REL_WAR, "001000"}, {REL_WAR | 8, "000000"}, {REL_WAR | 4, "000011"}};
+		for (int own = 0; own < 3; own++)
+			for (auto& c : k)
+				for (int side : {1, 104})
+				{
+					Model m;
+					Ui ui;
+					Related(m, own);
+					Rels(m, {{side, c.bits, side == 1 ? "Middle Sea Republic" : "Four"}});
+					ui.Follow(m);
+					ui.own = true;
+					ui.tab = 2;
+					CHECK(Click(ui, m, ACT_RELROW, side).empty() && ui.relSel == side);
+					for (int d = 0; d < 6; d++)
+					{
+						char want[64];
+						snprintf(want, sizeof(want), "h9fac rel %d %s %d", side, REL_ACT[d], c.bits & 3);
+						std::string got = Click(ui, m, ACT_REL, d);
+						if (d == DO_WAR && got.empty())
+						{
+							CHECK(ui.popup == POP_WAR && Paint(ui, m).find(side == 1 ? "The war with Middle Sea Republic begins" : "The war with Four begins") != std::string::npos);
+							got = Click(ui, m, ACT_OK);
+							CHECK(ui.popup == POP_NONE);
+						}
+						CHECK(got == (own == 0 && c.can[d] == '1' ? want : "-"));
+					}
+					CHECK((Paint(ui, m).find("Only the leader decides") != std::string::npos) == (own != 0));
+				}
+	}
+	// a war that is not declared, the keys, the wheel and the bar
+	{
+		Model m;
+		Ui ui;
+		Related(m, 0);
+		std::vector<RelDef> far_;
+		for (int i = 0; i < 30; i++)
+			far_.push_back({1000 + i, REL_WAR, "Far"});
+		Rels(m, far_);
+		ui.Follow(m);
+		ui.own = true;
+		ui.tab = 2;
+		Click(ui, m, ACT_REL, DO_WAR);
+		CHECK(Click(ui, m, ACT_CANCEL).empty() && ui.popup == POP_NONE && !ui.cmd[0]);
+		for (int i = 0; i < 12; i++)
+			ui.KeyDown(m, FK_DOWN);
+		CHECK(ui.relSel == m.rel[12].side && ui.relScroll == 3 && ui.scroll == 0);
+		for (int i = 0; i < 99; i++)
+			ui.KeyDown(m, FK_DOWN);
+		CHECK(ui.relSel == m.rel[36].side && ui.relScroll == 27);
+		ui.Wheel(m, -100);
+		CHECK(ui.relScroll == 0);
+		ui.KeyDown(m, FK_PGDN);
+		CHECK(ui.relScroll == ROWS);
+		Paint(ui, m);
+		const Hit* h = Find(ui, ACT_SCROLL);
+		CHECK(h != nullptr);
+		if (h)
+			ui.Press(m, h->x + h->w / 2, h->y + h->h - 1);
+		ui.Release();
+		CHECK(ui.relScroll == 27 && ui.scroll == 0 && ui.allScroll == 0);
+		ui.relSel = 1005;
+		Rels(m, {});
+		ui.Follow(m);
+		CHECK(ui.relScroll == 0 && ui.relSel == 1);
+	}
+	// nothing leaves the window, on any screen and in any size
+	{
+		const int screens[][2] = {{640, 480}, {800, 600}, {1280, 720}, {1920, 1080}, {3840, 2160}};
+		for (auto& s : screens)
+			for (int n = 0; n < 12; n++)
+				for (int own = 0; own < 2; own++)
+					for (int bits : {0, 4, 8, 1, 2, 6, 10})
+					{
+						Model m;
+						Ui ui;
+						Related(m, own);
+						Rels(m, {{104, bits, "WWWWWWWWWWWWWWWWWWWWWWWW"}, {900, bits, "WWWWWWWWWWWWWWWWWWWWWWWW"}});
+						ui.Follow(m);
+						ui.own = true;
+						ui.tab = 2;
+						ui.relSel = 900;
+						char t[64];
+						snprintf(t, sizeof(t), "0 0 %d %d %d %d", 1 + (n & 3) * (s[0] - 1) / 3, 1 + (n >> 2) * (s[1] - 1) / 2, s[0], s[1]);
+						if (n)
+							ui.place.Read(t);
+						Sound(ui, m, s[0], s[1]);
+						ui.popup = POP_WAR;
+						snprintf(ui.popName, sizeof(ui.popName), "WWWWWWWWWWWWWWWWWWWWWWWW");
+						Sound(ui, m, s[0], s[1]);
+					}
+	}
+}
+
 int main()
 {
 	Messages();
@@ -832,6 +1034,7 @@ int main()
 	All();
 	Lists();
 	Moving();
+	TestRelations();
 	printf("faction window: %d passed, %d FAILED\n", s_good, s_bad);
 	return s_bad ? 1 : 0;
 }

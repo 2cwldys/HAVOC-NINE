@@ -45,6 +45,18 @@ The window is moved by its title bar and sized at its edges and corners. The gam
    were no faction. Members of the same faction always read it. What the leader has hidden no member can show.
    A member's own setting belongs to the membership: who leaves and joins again starts as shown.
    Only the plaque changes. The scoreboard, the towns and the member's own HUD name the faction, hidden or not. A disguise comes first.
+ * RELATIONS (arp_h9_factions_relations). Every faction is neutral to each other one, to the Middle Sea Republic and to the Insurgency,
+   until its leader changes it in the tab Relations. All members can read the tab.
+       War          one leader declares it, and it begins at once. It ends when one side asks for peace and the other agrees.
+       Friends      one asks, the other agrees. Either ends it alone. Friends end their friendship before they can go to war.
+   What it does:
+                                          war                          neutral                     friends
+       the red mark over an enemy         always, both ways            while a town is in siege    never
+       harming each other                 yes, and no crime            yes, and a crime            impossible
+   A faction at war with yours puts no bounty on you for anything; one from before the war stays.
+   For the Republic and the Insurgency H9's site admins decide, on a server with its own factions its ARP administrators. Those two are
+   always at war with each other, and that changes nothing in how they treat each other.
+   A member with a job of the Republic or the Insurgency stands on that side. A player in disguise has no mark.
  * THE BANK. Every member can pay in. Taking out needs the right. Both are done at a bank or an ATM, "The faction's bank".
  * THE LEADER cannot leave. He makes another member leader first, or ends the faction by typing its name. The bank's money is the
    leader's then.
@@ -77,15 +89,22 @@ the moment he joins until he leaves. The ship still belongs to the person its de
    arp_h9_faction_window 0 / 1     1: the faction window, 0: the menu for everybody
    arp_h9_factions_fee   100000    what creating one costs
    arp_h9_factions_pay   0         the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
+   arp_h9_factions_relations 0     1: factions can be at war or friends; 0: no tab, no effect, and what was set is kept
    h9_factions           1         the game library's half: 0 makes everybody on team 4 teammates
 Console only:
    arp_h9_faction list                        number, name, leader, members, bank
    arp_h9_faction rename <number> <name>      for a name that cannot stay
    arp_h9_faction end <number>                ends it; the bank's money is the leader's, also when he is away
    h9_faction list                            what the game library was told
+Console and ARP administrators, on a server with its own factions:
+   arp_h9_relation                            the relations of the Republic and the Insurgency, and who waits for an answer
+   arp_h9_relation <1 Republic | 2 Insurgency> <number> <war | friends | peace | end | accept | refuse>
 The tables, in ARP's SQLite database: arp_h9_factions (gone 1: ended, its number is never used again), arp_h9_faction_ranks (rights is a
 sum: 1 invite, 2 promote and dismiss, 4 bank, 8 ships, 16 leader's rooms; pay is for one payday), arp_h9_faction_members,
 arp_h9_faction_log. hidden 1 in arp_h9_factions is the leader's setting for the plaques, in arp_h9_faction_members the member's own.
+arp_h9_faction_relations has a row for two sides that are not plain neutral: a and b (1 the Republic, 2 the Insurgency, 100 + a faction's
+number; a is the lower), state (0 neutral, 1 friends, 2 war), asked (the side that waits for an answer, or 0).
+For plugins: ARP_H9_Relation(sideA, sideB) and ARP_H9_Allied(sideA, sideB), ApolloRP_H9Teams.inc.
 An older table gets the columns it does not have when the map loads, with 0 in every row.
 A change and the money in it are written in one step. The log has every founding, joining, leaving, payment and change of a rank, and
 one line for each payday of a faction.
@@ -106,6 +125,8 @@ The factions are in HAVOC 9's central database in place of the tables above, and
  * The list has all central factions, also those with nobody on this server. It can be a minute old. If havoc9.org does not answer, the
    last list stays; before the first one, the factions known to this server are shown.
  * The two settings for the plaques are there too, and go with the character to every central server.
+ * Relations are there too. A change that is made elsewhere reaches this server within seconds while a member is on it. The relation
+   of two factions is known here while a member of either is on the server.
  * Towns are this server's. A town shows the title of the faction that holds it, central or not.
  * arp_h9_faction rename and end are for a server's own factions. Central ones are changed by HAVOC 9's site admins.
  * A character that leads a faction cannot be deleted. Make somebody else leader first.
@@ -113,4 +134,5 @@ The map decides once, as it starts: a server that havoc9.org does not authentica
 
 7. WHAT IT DOES NOT DO YET
 --------------------------
-Factions cannot ally with each other or with a built-in side.
+The soldiers of the Republic and the Insurgency do not attack a faction at war with them on sight, and friends do not open each other's
+doors or ships.

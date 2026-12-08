@@ -21,6 +21,7 @@ What a faction puts on you:
 Each of the last five counts once a minute for the same victim. Gagging and tying are the same kind.
 
 What is no crime:
+   anything against a faction at war with yours, when at least one of the two is made by players (docs\ARP_FACTIONS.txt)
    the Republic's police cuffing, searching or jailing somebody
    anything of the last five against somebody in custody: held by the Republic, or by a faction that has a bounty on him
    cuffing, tying, gagging or searching somebody on whom your own faction has a bounty

@@ -17,6 +17,8 @@
 //              string title, string the leader's name: all factions that players made, as many as the server sends
 //  10 SIDES    byte the player's own (its team, 0: his job is of none), string the name of that job, byte n, then n times: byte team, short members (65535: not known),
 //              byte here (255: not known), string title, string who leads it: the sides that are always there
+//  11 RELATIONS byte first, byte last, byte n, then n times: long side, byte REL_* (+4: they ask, +8: the player's faction has asked), string title: the sides
+//              that his faction is not plain neutral to. A side is a team of SIDES, or SIDE_BASE and the number of a faction
 #pragma once
 
 #include <stdio.h>
@@ -30,6 +32,8 @@ const int MAX_INVITES = 4;
 const int MAX_PEOPLE = 128;
 const int MAX_LIST = 256;        // factions in the list of all
 const int MAX_SIDES = 4;
+const int MAX_RELS = 260;        // sides that a faction is not plain neutral to
+const int SIDE_BASE = 100;
 const int RIGHTS = 5;
 const int MAX_PAY = 1000000;
 const int NAME_LEN = 33;
@@ -45,7 +49,21 @@ enum
 	HF_CREDITS = 2, // money has the credit sign
 	HF_MEMBER = 4,  // the player is in a faction; else HEAD has only the fee
 	HF_JOB = 8,     // his job's side comes before his faction
-	HF_HIDDEN = 16  // who is not a member does not read the faction on a member's plaque
+	HF_HIDDEN = 16, // who is not a member does not read the faction on a member's plaque
+	HF_RELATIONS = 32 // it is neutral, a friend or at war with each other side
+};
+
+enum
+{
+	REL_NEUTRAL,
+	REL_FRIENDS,
+	REL_WAR
+};
+enum
+{
+	ASK_NONE,
+	ASK_THEY, // they wait for our answer: to be friends, or in a war for peace
+	ASK_WE    // we wait for theirs
 };
 
 enum
@@ -93,6 +111,16 @@ struct Side
 	int members, here; // -1: not known
 	char title[TITLE_LEN];
 	char leader[NAME_LEN];
+};
+
+struct Relation
+{
+	int side;
+	int members; // -1: not known, or a side that is always there
+	int stand;   // REL_*
+	int ask;     // ASK_*
+	char title[TITLE_LEN];
+	bool Always() const { return side < SIDE_BASE; }
 };
 
 struct Head
@@ -174,6 +202,8 @@ struct Model
 	int sides;
 	int ownSide;          // the team of the player's, 0 for none
 	char job[NAME_LEN];   // and his job there
+	Relation rel[MAX_SIDES + MAX_LIST + MAX_RELS]; // every other side: those that are always there, who waits for an answer, wars, friends, the rest
+	int rels;
 	char note[NOTES][NOTE_LEN]; // the newest last
 	float noteAt;
 	int msgs, bad;
@@ -186,6 +216,8 @@ struct Model
 	int inPeople;
 	Listed all[MAX_LIST], inAll[MAX_LIST];
 	int alls, inAlls;
+	Relation given[MAX_RELS], inGiven[MAX_RELS];
+	int givens, inGivens;
 
 	Model() { Clear(); }
 	void Clear()
@@ -195,6 +227,14 @@ struct Model
 	}
 
 	bool In() const { return have && (head.flags & HF_MEMBER) != 0; }
+	bool Relations() const { return In() && (head.flags & HF_RELATIONS) != 0; }
+	int FindRelation(int side) const
+	{
+		for (int i = 0; i < rels; i++)
+			if (rel[i].side == side)
+				return i;
+		return -1;
+	}
 	bool Leader() const { return In() && head.rank == 0; }
 	int OwnRights() const { return !In() ? 0 : (head.rank == 0 ? 31 : (head.rank < head.ranks ? head.rank_[head.rank].rights : 0)); }
 	const char* RankName(int r) const { return r >= 0 && r < head.ranks ? head.rank_[r].name : ""; }
@@ -423,6 +463,37 @@ struct Model
 			memcpy(job, name, sizeof(job));
 			sides = n;
 			ownSide = own;
+			Relate();
+			return EV_LIST;
+		}
+		case 11:
+		{
+			if (r.Byte() != 0)
+				inGivens = 0;
+			const bool last = r.Byte() != 0;
+			const int n = r.Byte();
+			for (int i = 0; i < n; i++)
+			{
+				Relation k;
+				memset(&k, 0, sizeof(k));
+				k.side = r.Long();
+				const int b = r.Byte();
+				k.members = -1;
+				k.stand = b & 3;
+				k.ask = (b >> 2) & 3;
+				r.String(k.title, sizeof(k.title));
+				if (r.Bad() || k.side < 1 || k.stand > REL_WAR || k.ask > ASK_WE)
+					return Refuse();
+				if (inGivens < MAX_RELS)
+					inGiven[inGivens++] = k;
+			}
+			if (r.Bad())
+				return Refuse();
+			if (!last)
+				return EV_NONE;
+			memcpy(given, inGiven, sizeof(given));
+			givens = inGivens;
+			Relate();
 			return EV_LIST;
 		}
 		}
@@ -492,6 +563,52 @@ private:
 			}
 		if (factions < rows)
 			factions = rows;
+		Relate();
+	}
+
+	// The rows of the relations: every side there is but the player's own, with what came about it
+	void Relate()
+	{
+		rels = 0;
+		if (!In())
+			return;
+		for (int i = 0; i < sides; i++)
+			AddRelation(side[i].team, -1, side[i].title);
+		const int always = rels;
+		for (int i = 0; i < rows; i++)
+			if (!row[i].own)
+				AddRelation(SIDE_BASE + row[i].num, row[i].members, row[i].title);
+		for (int g = 0; g < givens; g++)
+		{
+			int at = FindRelation(given[g].side);
+			if (at < 0)
+			{
+				at = rels;
+				AddRelation(given[g].side, -1, given[g].title);
+			}
+			rel[at].stand = given[g].stand;
+			rel[at].ask = given[g].ask;
+		}
+		for (int i = always + 1; i < rels; i++)
+		{
+			const Relation k = rel[i];
+			int at = i;
+			for (; at > always && Group(k) < Group(rel[at - 1]); at--)
+				rel[at] = rel[at - 1];
+			rel[at] = k;
+		}
+	}
+
+	static int Group(const Relation& k) { return k.Always() ? 0 : k.ask ? 1 : k.stand == REL_WAR ? 2 : k.stand == REL_FRIENDS ? 3 : 4; }
+	void AddRelation(int num, int count, const char* title)
+	{
+		if (rels >= (int)(sizeof(rel) / sizeof(rel[0])))
+			return;
+		Relation& k = rel[rels++];
+		memset(&k, 0, sizeof(k));
+		k.side = num;
+		k.members = count;
+		snprintf(k.title, sizeof(k.title), "%s", title);
 	}
 
 	void Put(Listed& k)

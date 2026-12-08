@@ -9,8 +9,9 @@
 //
 // WHO IS HOSTILE. With Apollo RP's team play running (arp_teamplay_on, set by ARP_TS) a player's faction is his team field (pev team): ARP_TS writes the team of his job there and
 // tsrp_roambots the team of each roaming citizen (1 the Middle Sea Republic, 2 the Insurrection, 3 the Proletarians). The Middle Sea Republic and the Insurrection are hostile to
-// each other always; while any town is in siege (ARP_H9_SiegeAny) every faction is hostile to the other two. A player of no faction (team 0: joining, spectating) marks nobody and
-// is marked by nobody.
+// each other always; while any town is in siege (ARP_H9_SiegeAny) every faction is hostile to the other two. The factions that players make (docs\ARP_FACTIONS.txt) are each a side
+// of their own: hostile always to a side they are at war with, the Republic and the Insurrection too, never to a friend, not even in a siege, and to the rest only in a siege
+// (ARP_H9_Relation; with arp_h9_factions_relations 0 nobody is at war or a friend). A player of no faction (team 0: joining, spectating) marks nobody and is marked by nobody.
 //
 // THE MARK is the siege objective's attack reticle (sprites/tsm_obj_mark.spr, frame group 0, the red target reticle ts_matchmode puts over the objective a side attacks), drawn
 // additive with the depth test (kRenderTransAdd), so a wall hides it as it hides the player. One per player slot, made at precache while only the world and the player slots exist,
@@ -43,6 +44,9 @@ new g_Max
 new g_Faction[MAX_PLAYERS + 1]                  // his player-made faction, 0 for none
 new bool:g_Covered[MAX_PLAYERS + 1]              // he is disguised (ApolloRP_H9Cover.inc), asked twice a second: no mark
 new Float:g_CoverNext[MAX_PLAYERS + 1]
+new g_Side[MAX_PLAYERS + 1]                     // his side when the relations were asked for last, once a second
+new g_War[MAX_PLAYERS + 1][(MAX_PLAYERS >> 5) + 1]       // bit by bit, the players whose side is at war with his,
+new g_Friend[MAX_PLAYERS + 1][(MAX_PLAYERS >> 5) + 1]    // and those whose side is a friend
 
 public plugin_natives()
 	set_native_filter("marks_NativeFilter")
@@ -124,6 +128,7 @@ public plugin_init()
 	{
 		register_forward(FM_PlayerPostThink,"marks_PostThink",1)
 		register_forward(FM_AddToFullPack,"marks_AddToFullPack",0)
+		set_task(1.0,"marks_relations",_,_,_,"b")
 	}
 }
 
@@ -181,14 +186,68 @@ bool:marks_on()
 	return p_TeamsOn && get_pcvar_num(p_TeamsOn) > 0
 }
 
-// whether a and b are hostile factions: the Republic and the Insurrection always, any two while a town is in siege
-bool:marks_hostile(a,b)
+// Once a second: who is at war with whom, and who is a friend. Each two sides are asked about once
+public marks_relations()
+{
+	new side[MAX_PLAYERS + 1],first[MAX_PLAYERS + 1],rel,bool:made
+
+	for(new id = 1;id <= g_Max;id++)
+	{
+		arrayset(g_War[id],0,sizeof(g_War[]))
+		arrayset(g_Friend[id],0,sizeof(g_Friend[]))
+		side[id] = marks_on() && is_user_connected(id) ? marks_faction(id) : ARP_H9_TEAM_NONE
+		g_Side[id] = side[id]
+		if(side[id] > ARP_H9_SIDE_BASE)
+			made = true
+		for(first[id] = 1;side[first[id]] != side[id];first[id]++) {}
+	}
+
+	for(new a = 1;a <= g_Max && made;a++)
+		for(new b = a + 1;b <= g_Max;b++)
+		{
+			if(side[a] == side[b] || side[a] == ARP_H9_TEAM_NONE || side[b] == ARP_H9_TEAM_NONE)
+				continue
+
+			// only a side that players made has relations that are not known without asking
+			if(side[a] <= ARP_H9_SIDE_BASE && side[b] <= ARP_H9_SIDE_BASE)
+				continue
+
+			new x = first[a],y = first[b]
+			if(x == a && y == b)
+				rel = ARP_H9_Relation(side[a],side[b])
+			else
+				rel = g_War[x][y >> 5] & (1 << (y & 31)) ? H9_REL_WAR : g_Friend[x][y >> 5] & (1 << (y & 31)) ? H9_REL_FRIENDS : H9_REL_NEUTRAL
+
+			if(rel == H9_REL_WAR)
+			{
+				g_War[a][b >> 5] |= 1 << (b & 31)
+				g_War[b][a >> 5] |= 1 << (a & 31)
+			}
+			else if(rel == H9_REL_FRIENDS)
+			{
+				g_Friend[a][b >> 5] |= 1 << (b & 31)
+				g_Friend[b][a >> 5] |= 1 << (a & 31)
+			}
+		}
+}
+
+// whether the sides a and b of the players one and two are hostile: the Republic and the Insurrection always, two at war always, two friends never, any other two while a town is in siege
+bool:marks_hostile(one,two,a,b)
 {
 	if(a == ARP_H9_TEAM_NONE || b == ARP_H9_TEAM_NONE || a == b)
 		return false
 
 	if((a == ARP_H9_TEAM_MSR && b == ARP_H9_TEAM_INSURRECTION) || (a == ARP_H9_TEAM_INSURRECTION && b == ARP_H9_TEAM_MSR))
 		return true
+
+	// what was found for the sides they have now
+	if(g_Side[one] == a && g_Side[two] == b)
+	{
+		if(g_War[one][two >> 5] & (1 << (two & 31)))
+			return true
+		if(g_Friend[one][two >> 5] & (1 << (two & 31)))
+			return false
+	}
 
 	return !g_NoSiege && ARP_H9_SiegeAny() > 0
 }
@@ -242,7 +301,7 @@ public marks_AddToFullPack(es,e,ent,host,hostflags,player,pSet)
 
 	new owner = g_Owner[ent]
 
-	if(host < 1 || host > g_Max || host == owner || !is_user_connected(owner) || !marks_hostile(marks_faction(owner),marks_faction(host)))
+	if(host < 1 || host > g_Max || host == owner || !is_user_connected(owner) || !marks_hostile(owner,host,marks_faction(owner),marks_faction(host)))
 	{
 		forward_return(FMV_CELL,0)
 

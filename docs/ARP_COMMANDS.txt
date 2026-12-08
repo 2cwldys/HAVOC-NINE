@@ -252,7 +252,9 @@
                 the Black Market for $200000) in a docked ship); arp_h9_ships_impound 25000 (What the release of an impounded ship costs, at any spaceport). arp_h9_ships_list,
                 the server's console: The kinds of ships, the bays of the map, and every ship: its name, owner, place, fuel and cargo. docs\ARP_SHIPS.txt.
    Factions     arp_h9_factions 1 (Factions that players make (ARP_H9Factions, docs/ARP_FACTIONS.txt): 1: /faction founds and runs one; they share the fourth team, take towns
-                and use ships together); arp_h9_factions_fee 100000 (What founding one costs, in dollars); arp_h9_factions_pay 0 (The most a faction's leader can give a rank as
+                and use ships together); arp_h9_factions_fee 100000 (What founding one costs, in dollars);
+                arp_h9_factions_relations 1 (plugin 0; war and friends between factions, the Republic and the Insurgency; arp_h9_relation, the server's console or an ARP admin: what those two
+                are to a faction); arp_h9_factions_pay 0 (The most a faction's leader can give a rank as
                 its pay); arp_h9_faction_window 1 (1: /faction opens the faction window (members, ranks and what each may do)). /faction, chat: Your faction: its people, ranks
                 and bank, or founding one (docs\ARP_FACTIONS.txt). arp_h9_faction <list | rename | end> [number] ["name"], the server's console: Lists the player-made factions,
                 renames one or ends one. With the central books, renaming and ending are done by a site admin. docs\ARP_FACTIONS.txt.

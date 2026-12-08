@@ -2250,8 +2250,32 @@ fac_push(EzJSON:f)
 		callfunc_end()
 	}
 	ezjson_free(list)
+	if (ezjson_object_has_value(f, "relations", EzJSONArray))
+	{
+		fac_rel(0, 0, 0)
+		list = ezjson_object_get_value(f, "relations")
+		count = ezjson_array_get_count(list)
+		for (new i = 0; i < count; i++)
+		{
+			new EzJSON:k = ezjson_array_get_value(list, i)
+			fac_rel(ezjson_array_get_number(k, 0), ezjson_array_get_number(k, 1), ezjson_array_get_number(k, 2))
+			ezjson_free(k)
+		}
+		ezjson_free(list)
+	}
 	if (facs_begin("H9Factions_InEnd"))
 		callfunc_end()
+}
+
+// What the faction is to another side; with 0: it names them from here on
+fac_rel(with, stand, asked)
+{
+	if (!facs_begin("H9Factions_InRel"))
+		return
+	callfunc_push_int(with)
+	callfunc_push_int(stand)
+	callfunc_push_int(asked)
+	callfunc_end()
 }
 
 // The factions changed on other servers are asked for now and not at the next renew

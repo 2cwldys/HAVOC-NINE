@@ -29,6 +29,8 @@
 // THE PLAQUES. Who looks at a member reads the rank and the faction. The leader can hide it for all (F_HIDE), a member for himself (M_HIDE, an entry of /menu): then only
 // members of the same faction read it, and everybody else the job and its side (ARP_H9_FactionHide). The scoreboard, the towns and the member's own HUD name it always.
 //
+// THE RELATIONS (arp_h9_factions_relations). Two factions, or a faction and the Republic or the Insurrection, are neutral, friends or at war: the part "relations".
+//
 // THE BOOKS are HAVOC 9's central ones on a central server (the last part of this file), else rows in ARP's SQLite database. Every change is one st_begin ... st_commit, made before memory's money is set (ApolloRP_H9Store.inc).
 
 #pragma dynamic 32768
@@ -92,6 +94,18 @@ enum _:ROW
 	R_LEADER[32]
 }
 
+// What two sides are to each other, when they are not plain neutral. A side: ARP_H9_SideOf
+enum _:REL
+{
+	RL_A,                    // the lower number
+	RL_B,
+	RL_STATE,                // H9_RELASK_*
+	RL_ASKED                 // the side that waits for the other's answer: to be friends, or in a war for peace; 0 for none
+}
+
+enum { RA_WAR = 0, RA_FRIENDS, RA_PEACE, RA_END, RA_ACCEPT, RA_REFUSE }
+new const g_RelAct[][] = {"war","friends","peace","end","accept","refuse"}
+
 enum
 {
 	A_NONE = 0,
@@ -125,7 +139,11 @@ enum
 	A_RPAY,
 	A_WAGE,
 	A_PLAQUE,
-	A_SELF
+	A_SELF,
+	A_RELS,
+	A_REL,
+	A_RELWAR,
+	A_RELWAR_YES
 }
 
 enum
@@ -133,7 +151,8 @@ enum
 	L_MEMBERS = 1,
 	L_INVITE,
 	L_RANKS,
-	L_ALL
+	L_ALL,
+	L_RELS
 }
 
 new const g_RightName[FACTION_RIGHTS][] = {"Invite people","Promote and dismiss","Take money from the bank","Use the faction's ships","Leader's rooms in our towns"}
@@ -142,6 +161,7 @@ new p_On
 new p_Fee
 new p_Pay
 new p_Window
+new p_Rel
 new p_Central
 new p_Lib                                        // h9_factions, 0 with a game library that does not know them
 new bool:g_Up
@@ -154,6 +174,13 @@ new Array:g_FacsOwn                              // g_Facs and g_Mems are these,
 new Array:g_MemsOwn
 new Array:g_FacsC                                // or these, the central ones
 new Array:g_MemsC
+new Array:g_Rels                                 // REL: the relations in use, these or those
+new Array:g_RelsOwn
+new Array:g_RelsC
+new Array:g_InRels                               // those of the faction that is coming in: RL_A the other side
+new bool:g_RelsIn                                // it names them
+new bool:g_RelsGiven                             // the central database knows relations
+new bool:g_RelResave                             // a commit with one failed
 new Array:g_Unknown                              // central numbers that were asked for and are not known yet
 new Array:g_Dead                                 // and those that are no more
 new bool:g_Fresh                                 // the central database is to be asked soon
@@ -193,6 +220,8 @@ new g_MArg[MAX_PLAYERS + 1][10]
 new g_MFac[MAX_PLAYERS + 1]                      // the faction the menu is about
 new g_MKey[MAX_PLAYERS + 1][36]                  // the member it is about
 new g_MRank[MAX_PLAYERS + 1]
+new g_MSide[MAX_PLAYERS + 1]                     // the side whose relation it is about, and the relation that was shown
+new g_MWas[MAX_PLAYERS + 1]
 new g_MName2[MAX_PLAYERS + 1][28]                // the name typed for a new faction
 new g_List[MAX_PLAYERS + 1]
 new g_LPage[MAX_PLAYERS + 1]
@@ -209,6 +238,8 @@ new g_WRow[MAX_PLAYERS + 1] = {-1,...}           // the line where the list of a
 new g_WRows[MAX_PLAYERS + 1]                     // the list that was sent last, as a sum
 new g_WSides[MAX_PLAYERS + 1]                    // and the sides above it
 new Float:g_WRowsAt[MAX_PLAYERS + 1]
+new g_WRel[MAX_PLAYERS + 1] = {-1,...}           // the place in g_Rels where the relations go on
+new g_WRels[MAX_PLAYERS + 1]                     // those that were sent last, as a sum; 1 is none
 new g_WPeople[MAX_PLAYERS + 1]                   // the player where a list of who can be invited goes on
 new Float:g_WTok[MAX_PLAYERS + 1]
 new Float:g_WTokAt[MAX_PLAYERS + 1]
@@ -240,6 +271,7 @@ public ARP_Init()
 	p_Fee = register_cvar("arp_h9_factions_fee","100000")
 	p_Pay = register_cvar("arp_h9_factions_pay","0")
 	p_Window = register_cvar("arp_h9_faction_window","0")
+	p_Rel = register_cvar("arp_h9_factions_relations","0")
 
 	if(!h9_cfg_num("arp_h9_factions",0))
 		return
@@ -260,6 +292,9 @@ public ARP_Init()
 	}
 	g_FacsOwn = g_Facs
 	g_MemsOwn = g_Mems
+	g_RelsOwn = g_Rels
+	g_RelsC = ArrayCreate(REL)
+	g_InRels = ArrayCreate(REL)
 	g_FacsC = ArrayCreate(FAC)
 	g_MemsC = ArrayCreate(MEM)
 	g_Unknown = ArrayCreate()
@@ -283,6 +318,7 @@ public plugin_init()
 {
 	arpvgui_init("arpfaction")
 	register_srvcmd("arp_h9_faction","CmdAdmin")
+	register_concmd("arp_h9_relation","CmdRelation",_,"<1 Republic|2 Insurgency> <faction> <war|friends|peace|end|accept|refuse> - what these two are to a faction that players made")
 
 	if(!g_Up)
 		return
@@ -347,7 +383,8 @@ bool:fc_read(Handle:conn)
 		"CREATE TABLE IF NOT EXISTS arp_h9_factions (id INTEGER PRIMARY KEY,name TEXT NOT NULL,bank INTEGER NOT NULL,gone INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)",
 		"CREATE TABLE IF NOT EXISTS arp_h9_faction_ranks (faction INTEGER NOT NULL,pos INTEGER NOT NULL,name TEXT NOT NULL,rights INTEGER NOT NULL,pay INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(faction,pos))",
 		"CREATE TABLE IF NOT EXISTS arp_h9_faction_members (member TEXT PRIMARY KEY,faction INTEGER NOT NULL,name TEXT NOT NULL,rank INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)",
-		"CREATE TABLE IF NOT EXISTS arp_h9_faction_log (at INTEGER NOT NULL,faction INTEGER NOT NULL,who TEXT NOT NULL,what TEXT NOT NULL)"
+		"CREATE TABLE IF NOT EXISTS arp_h9_faction_log (at INTEGER NOT NULL,faction INTEGER NOT NULL,who TEXT NOT NULL,what TEXT NOT NULL)",
+		"CREATE TABLE IF NOT EXISTS arp_h9_faction_relations (a INTEGER NOT NULL,b INTEGER NOT NULL,state INTEGER NOT NULL,asked INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(a,b))"
 	}
 
 	new Handle:q
@@ -365,6 +402,7 @@ bool:fc_read(Handle:conn)
 
 	g_Facs = ArrayCreate(FAC)
 	g_Mems = ArrayCreate(MEM)
+	g_Rels = ArrayCreate(REL)
 
 	q = st_now(conn,"SELECT id,name,bank,gone,hidden FROM arp_h9_factions ORDER BY id")
 	if(q == Empty_Handle)
@@ -420,6 +458,18 @@ bool:fc_read(Handle:conn)
 			m[M_RANK] = clamp(m[M_RANK],0,max(1,ArrayGetCell(g_Facs,i,F_RANKS) - 1))
 			ArrayPushArray(g_Mems,m)
 		}
+		SQL_NextRow(q)
+	}
+	SQL_FreeHandle(q)
+
+	q = st_now(conn,"SELECT a,b,state,asked FROM arp_h9_faction_relations ORDER BY a,b")
+	if(q == Empty_Handle)
+		return false
+	while(SQL_MoreResults(q))
+	{
+		new a = SQL_ReadResult(q,0),b = SQL_ReadResult(q,1),stand = SQL_ReadResult(q,2),asked = SQL_ReadResult(q,3)
+		if(a >= 1 && a < b && b > ARP_H9_SIDE_BASE && fac_find(b - ARP_H9_SIDE_BASE) >= 0 && (a <= sizeof(g_SideName) || fac_find(a - ARP_H9_SIDE_BASE) >= 0))
+			rel_set(a,b,clamp(stand,H9_RELASK_NEUTRAL,H9_RELASK_WAR),asked == a || asked == b ? asked : 0)
 		SQL_NextRow(q)
 	}
 	SQL_FreeHandle(q)
@@ -686,6 +736,14 @@ public fc_tick()
 			return
 		}
 
+	if(g_RelResave)
+	{
+		next = now + 5
+		g_RelResave = false
+		st_rels()
+		return
+	}
+
 	if(st_retry())
 		next = now + 5
 }
@@ -879,9 +937,11 @@ built_in(id)
 
 // ---------------------------------------------------------------------------------------------------------------------- the books
 
-// A change with this faction failed: fc_tick writes it whole
+// A change with this faction failed, or with 0 one of the relations: fc_tick writes it whole
 stock st_mark(num)
 {
+	if(!num)
+		g_RelResave = true
 	new i = fac_find(num)
 	if(i >= 0)
 		ArraySetCell(g_Facs,i,1,F_RESAVE)
@@ -1030,6 +1090,8 @@ public MenuKey(id,key)
 			g_LPage[id] += act == A_NEXT ? 1 : -1
 			if(g_List[id] == L_ALL)
 				menu_all(id,g_LPage[id])
+			else if(g_List[id] == L_RELS)
+				menu_rels(id,g_LPage[id])
 			else
 				list_page(id)
 		}
@@ -1057,6 +1119,10 @@ public MenuKey(id,key)
 		case A_RNEW: ask(id,A_RNEW,"arp_faction_rank","Type the new rank's name: 2 to 20 letters, digits, spaces and - ' . &")
 		case A_RDEL: do_rank_del(id)
 		case A_PLAQUE: do_plaque(id,arg)
+		case A_RELS: menu_rels(id,0)
+		case A_REL: do_relate(id,g_MSide[id],arg,g_MWas[id])
+		case A_RELWAR: menu_war(id)
+		case A_RELWAR_YES: do_relate(id,g_MSide[id],RA_WAR,g_MWas[id])
 	}
 
 	return PLUGIN_HANDLED
@@ -1087,6 +1153,8 @@ menu_main(id)
 	menu_row(id,rights & FACTION_INVITE ? A_INVITE : A_NONE,0,"Invite somebody")
 	menu_row(id,A_RANKS,0,"Ranks")
 	menu_row(id,rank ? A_NONE : A_PLAQUE,!f[F_HIDE],"Shown on plaques: %s",f[F_HIDE] ? "no" : "yes")
+	if(rel_on())
+		menu_row(id,A_RELS,0,"Relations")
 	if(rank == 0)
 		menu_row(id,A_DISSOLVE,0,"End the faction")
 	else
@@ -1419,6 +1487,11 @@ list_pick(id,arg)
 		{
 			g_MRank[id] = arg
 			menu_rank(id)
+		}
+		case L_RELS:
+		{
+			g_MSide[id] = arg
+			menu_rel(id)
 		}
 	}
 }
@@ -2178,6 +2251,8 @@ fac_end(i,const who[],payee)
 	st_begin()
 	st_touch(f[F_NUM])
 	st_add("UPDATE arp_h9_factions SET gone=1,bank=0 WHERE id=%d;DELETE FROM arp_h9_faction_members WHERE faction=%d;DELETE FROM arp_h9_faction_ranks WHERE faction=%d;",f[F_NUM],f[F_NUM],f[F_NUM])
+	st_touch(0)
+	st_add("DELETE FROM arp_h9_faction_relations WHERE a=%d OR b=%d;",ARP_H9_SIDE_BASE + f[F_NUM],ARP_H9_SIDE_BASE + f[F_NUM])
 	st_line(f[F_NUM],who,"ended %s, the bank had %d",f[F_NAME],f[F_BANK])
 
 	new leader[36],bank,wallet
@@ -2209,6 +2284,7 @@ fac_end(i,const who[],payee)
 		if(ArrayGetCell(g_Mems,k,M_FAC) == f[F_NUM])
 			ArrayDeleteItem(g_Mems,k)
 	ArrayDeleteItem(g_Facs,i)
+	rel_forget(ARP_H9_SIDE_BASE + f[F_NUM])
 	tell_all()
 	log_amx("[ARP] factions: %s ended %d, %s (bank %d)",who,f[F_NUM],f[F_NAME],f[F_BANK])
 }
@@ -2277,7 +2353,7 @@ typed(id,const cmd[],text[])
 // each right is checked. What the server has to say goes to the chat and to the window.
 //
 // H9FacWin, its first byte the op (strings end in 0):
-//   1 HEAD     byte flags (1 central books, 2 the credit sign, 4 in a faction, 8 the job's side comes first, 16 hidden on plaques), byte own rank, byte ranks, byte most ranks,
+//   1 HEAD     byte flags (1 central books, 2 the credit sign, 4 in a faction, 8 the job's side comes first, 16 hidden on plaques, 32 it has relations), byte own rank, byte ranks, byte most ranks,
 //              byte members here, short members, long bank, long fee, long the most a rank can be paid (0: none is paid),
 //              long mark of the rank names, string title
 //   2 RANK     byte place, byte rights, long pay, string name
@@ -2291,9 +2367,12 @@ typed(id,const cmd[],text[])
 //              byte members here, string title, string the leader's name }: all factions that players made
 //  10 SIDES    byte the player's own (its team, 0: his job is of none), string that job's name, byte n, n times { byte team, short members (65535: not known),
 //              byte here (255: not known), string title, string the leader's title }: the sides that are always there
+//  11 RELATIONS byte 1 when the list begins, byte 1 when it ends, byte n, n times { long side (ARP_H9_SideOf), byte H9_RELASK_* (+4 they ask, +8 the player's faction has asked),
+//              string title }: the sides his faction is not plain neutral to
 //
 // h9fac open | close | people | up|down|dismiss|leader <who> | invite <user id> | right <mark> <rank> <right> <0|1> | rname <mark> <rank> <name> | radd <name> |
-//   rdel <mark> <rank> | rpay <mark> <rank> <pay> | plaque <0 hidden|1 shown> | leave | end <name> | found <name> | join <faction>
+//   rdel <mark> <rank> | rpay <mark> <rank> <pay> | plaque <0 hidden|1 shown> | leave | end <name> | found <name> | join <faction> |
+//   rel <side> <war|friends|peace|end|accept|refuse> <the relation the window showed>
 // who: a number that stands for a member's key on this map (win_who). mark: of the rank names the window showed; a rank is changed only while they are still the same.
 
 bool:win_uses(id)
@@ -2404,6 +2483,8 @@ win_head(id,bool:send)
 		flags |= 8
 	if(f[F_HIDE])
 		flags |= 16
+	if(i >= 0 && rel_on())
+		flags |= 32
 	for(new p = 1;p <= MAX_PLAYERS && i >= 0;p++)
 		if(g_In[p] == f[F_NUM])
 			online++
@@ -2494,8 +2575,11 @@ win_open(id)
 	g_WRows[id] = 0
 	g_WSides[id] = 0
 	g_WRowsAt[id] = -9.0
+	g_WRel[id] = -1
+	g_WRels[id] = 1
 	remove_task(FW_TASK + id)
 	remove_task(FW_TASK + 2 * (MAX_PLAYERS + 1) + id)
+	remove_task(FW_TASK + 3 * (MAX_PLAYERS + 1) + id)
 	win_look(id)
 }
 
@@ -2508,6 +2592,7 @@ win_close(id,bool:tell_him)
 		w_end(id,true)
 	}
 	g_Win[id] = false
+	remove_task(FW_TASK + 3 * (MAX_PLAYERS + 1) + id)
 	remove_task(FW_TASK + 2 * (MAX_PLAYERS + 1) + id)
 	remove_task(FW_TASK + id)
 	remove_task(FW_TASK + MAX_PLAYERS + 1 + id)
@@ -2524,6 +2609,7 @@ win_look(id)
 		return
 	}
 	win_all(id)
+	win_rels(id)
 	// a list of members is on its way: this is done again behind it
 	if(g_WFrom[id] >= 0)
 		return
@@ -2904,9 +2990,637 @@ public CmdWin(id)
 		g_MFac[id] = num
 		do_join(id)
 	}
+	else if(equal(what,"rel"))
+	{
+		read_argv(4,c,charsmax(c))
+		g_MSide[id] = num
+		for(new k;k < sizeof(g_RelAct);k++)
+			if(equal(b,g_RelAct[k]))
+				do_relate(id,num,k,str_to_num(c))
+	}
 	win_look(id)
 
 	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- relations
+//
+// Two sides are neutral, friends or at war: the factions that players made, the Republic and the Insurrection, as numbers of ARP_H9_SideOf. War is declared by one side and begins
+// at once. Friends, and peace in a war, are asked for and come with the other side's yes. Either ends a friendship. A faction's leader decides for it; for the Republic and the
+// Insurrection the ARP administrators do (arp_h9_relation), or with the central books H9's site admins. Those two are always at war with each other, and nobody changes that.
+// What it means is the other plugins': they ask the core (ARP_H9_Relation), and the core asks here. With arp_h9_factions_relations 0 everybody is neutral.
+
+bool:rel_on()
+	return get_pcvar_num(p_On) && get_pcvar_num(p_Rel) && (!g_StCentral || g_RelsGiven)
+
+public ARP_H9_RelationAsk(sideA,sideB)
+{
+	if(!g_Up || !get_pcvar_num(p_On) || !get_pcvar_num(p_Rel))
+		return H9_RELASK_NEUTRAL
+	if(sideA <= sizeof(g_SideName) && sideB <= sizeof(g_SideName))
+		return H9_RELASK_WAR
+
+	new asked
+
+	return rel_get(sideA,sideB,asked)
+}
+
+rel_find(a,b)
+{
+	new lo = min(a,b),hi = max(a,b)
+	for(new i = ArraySize(g_Rels) - 1;i >= 0;i--)
+		if(ArrayGetCell(g_Rels,i,RL_A) == lo && ArrayGetCell(g_Rels,i,RL_B) == hi)
+			return i
+
+	return -1
+}
+
+// H9_RELASK_*. asked: the side that waits for the other's answer, 0 for none
+rel_get(a,b,&asked)
+{
+	new i = rel_find(a,b)
+	asked = i < 0 ? 0 : ArrayGetCell(g_Rels,i,RL_ASKED)
+
+	return i < 0 ? H9_RELASK_NEUTRAL : ArrayGetCell(g_Rels,i,RL_STATE)
+}
+
+rel_set(a,b,stand,asked)
+{
+	new r[REL],i = rel_find(a,b)
+	r[RL_A] = min(a,b)
+	r[RL_B] = max(a,b)
+	r[RL_STATE] = stand
+	r[RL_ASKED] = asked
+	if(stand == H9_RELASK_NEUTRAL && !asked)
+	{
+		if(i >= 0)
+			ArrayDeleteItem(g_Rels,i)
+	}
+	else if(i >= 0)
+		ArraySetArray(g_Rels,i,r)
+	else
+		ArrayPushArray(g_Rels,r)
+}
+
+// A faction is no more
+rel_forget(side)
+{
+	for(new i = ArraySize(g_Rels) - 1;i >= 0;i--)
+		if(ArrayGetCell(g_Rels,i,RL_A) == side || ArrayGetCell(g_Rels,i,RL_B) == side)
+			ArrayDeleteItem(g_Rels,i)
+}
+
+// The other side of the row i, 0 when it is not about this side
+rel_other(i,side)
+{
+	new a = ArrayGetCell(g_Rels,i,RL_A),b = ArrayGetCell(g_Rels,i,RL_B)
+
+	return a == side ? b : b == side ? a : 0
+}
+
+// The place of the row whose first cell is this number, -1 for none
+row_find(Array:list,num)
+{
+	for(new i = ArraySize(list) - 1;i >= 0;i--)
+		if(ArrayGetCell(list,i,0) == num)
+			return i
+
+	return -1
+}
+
+side_name(side,out[],len)
+{
+	new i,r[ROW]
+	if(side <= sizeof(g_SideName))
+		return copy(out,len,side >= 1 ? g_SideName[side - 1] : "")
+
+	new num = side - ARP_H9_SIDE_BASE
+	if(fac_find(num) < 0 && g_StCentral)
+	{
+		i = row_find(g_All,num)
+		if(i >= 0)
+		{
+			ArrayGetArray(g_All,i,r)
+			return copy(out,len,r[R_NAME])
+		}
+	}
+
+	return ARP_H9_FactionAsk(num,out,len + 1)
+}
+
+// To everybody of a side who is here
+say_side(side,const text[])
+{
+	if(side > ARP_H9_SIDE_BASE)
+	{
+		say_fac(side - ARP_H9_SIDE_BASE,"%s",text)
+		return
+	}
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_connected(id) && !is_user_bot(id) && built_in(id) == side)
+			say(id,"%s",text)
+}
+
+// To who decides for a side: a faction's leader; for the two others the administrators who are here
+say_lead(side,const fmt[],any:...)
+{
+	static text[160]
+	vformat(text,charsmax(text),fmt,3)
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!is_user_connected(id) || is_user_bot(id))
+			continue
+		if(side > ARP_H9_SIDE_BASE)
+		{
+			new m = g_In[id] == side - ARP_H9_SIDE_BASE ? mem_find(g_StKey[id]) : -1
+			if(m >= 0 && !ArrayGetCell(g_Mems,m,M_RANK))
+				say(id,"%s",text)
+		}
+		else if(!g_StCentral && ARP_PlayerReady(id) && ARP_AdminAccess(id) > 0)
+			say(id,"%s",text)
+	}
+}
+
+// What has changed between two sides, for those of them who are here
+rel_told(a,b,had,asked,stand,ask_now)
+{
+	new x[28],y[28],text[128]
+	side_name(a,x,charsmax(x))
+	side_name(b,y,charsmax(y))
+	if(stand != had)
+	{
+		formatex(text,charsmax(text),stand == H9_RELASK_WAR ? "%s and %s are at war." : stand == H9_RELASK_FRIENDS ? "%s and %s are friends now." : had == H9_RELASK_WAR ? "%s and %s have made peace." : "%s and %s are friends no longer.",x,y)
+		say_side(a,text)
+		say_side(b,text)
+		log_amx("[ARP] factions: %s",text)
+		return
+	}
+	if(ask_now == asked)
+		return
+
+	new from = ask_now ? ask_now : asked,to = from == a ? b : a
+	if(from != a)
+	{
+		copy(text,charsmax(text),x)
+		copy(x,charsmax(x),y)
+		copy(y,charsmax(y),text)
+	}
+	if(!ask_now)
+	{
+		say_lead(from,"%s says no to %s.",y,stand == H9_RELASK_WAR ? "peace" : "being friends")
+		say_lead(to,"%s hears that your answer is no.",x)
+		return
+	}
+	say_lead(from,"%s has been asked %s.",y,stand == H9_RELASK_WAR ? "for peace" : "to be friends")
+	if(to > ARP_H9_SIDE_BASE)
+		say_lead(to,"%s asks %s. Say /faction and open Relations to answer.",x,stand == H9_RELASK_WAR ? "for peace" : "to be friends")
+	else
+		say_lead(to,"%s asks the %s %s. In the console: arp_h9_relation %d %d accept (or refuse)",x,y,stand == H9_RELASK_WAR ? "for peace" : "to be friends",to,from - ARP_H9_SIDE_BASE)
+}
+
+// What a side does towards another one, in this server's own books. was: the relation that who does it has seen. False: error says why not
+bool:rel_do(side,to,act,was,const who[],error[],len)
+{
+	new asked,had = rel_get(side,to,asked),stand = had,ask_now,name[28]
+	error[0] = 0
+	if(to == side || to < 1 || (to > sizeof(g_SideName) && fac_find(to - ARP_H9_SIDE_BASE) < 0))
+	{
+		copy(error,len,"There is no such faction any more.")
+		return false
+	}
+	if(side <= sizeof(g_SideName) && to <= sizeof(g_SideName))
+	{
+		copy(error,len,"The Middle Sea Republic and the Insurgency are always at war.")
+		return false
+	}
+
+	side_name(to,name,charsmax(name))
+	new bool:fits = was == had
+	switch(act)
+	{
+		case RA_WAR:
+		{
+			if(fits && had == H9_RELASK_FRIENDS)
+			{
+				formatex(error,len,"You are friends with %s: end the friendship first.",name)
+				return false
+			}
+			fits = fits && had == H9_RELASK_NEUTRAL
+			stand = H9_RELASK_WAR
+		}
+		case RA_FRIENDS,RA_PEACE:
+		{
+			fits = fits && had == (act == RA_PEACE ? H9_RELASK_WAR : H9_RELASK_NEUTRAL)
+			if(fits && asked == side)
+			{
+				formatex(error,len,"You have asked %s already.",name)
+				return false
+			}
+			// both want it
+			if(asked == to)
+				stand = act == RA_PEACE ? H9_RELASK_NEUTRAL : H9_RELASK_FRIENDS
+			else
+				ask_now = side
+		}
+		case RA_END:
+		{
+			fits = fits && had == H9_RELASK_FRIENDS
+			stand = H9_RELASK_NEUTRAL
+		}
+		case RA_ACCEPT,RA_REFUSE:
+		{
+			fits = fits && asked == to
+			if(act == RA_ACCEPT)
+				stand = had == H9_RELASK_WAR ? H9_RELASK_NEUTRAL : H9_RELASK_FRIENDS
+		}
+		default: fits = false
+	}
+	if(!fits)
+	{
+		copy(error,len,"That has changed in the meantime. Look again.")
+		return false
+	}
+
+	rel_set(side,to,stand,ask_now)
+	st_begin()
+	st_touch(0)
+	if(stand || ask_now)
+		st_add("INSERT OR REPLACE INTO arp_h9_faction_relations (a,b,state,asked) VALUES (%d,%d,%d,%d);",min(side,to),max(side,to),stand,ask_now)
+	else
+		st_add("DELETE FROM arp_h9_faction_relations WHERE a=%d AND b=%d;",min(side,to),max(side,to))
+	if(side > ARP_H9_SIDE_BASE)
+		st_line(side - ARP_H9_SIDE_BASE,who,"%s towards side %d, %s",g_RelAct[act],to,name)
+	if(to > ARP_H9_SIDE_BASE)
+		st_line(to - ARP_H9_SIDE_BASE,who,"%s by side %d",g_RelAct[act],side)
+	st_commit()
+	rel_told(side,to,had,asked,stand,ask_now)
+
+	return true
+}
+
+// All rows again, after a change with one has failed
+st_rels()
+{
+	new r[REL]
+	st_begin()
+	st_touch(0)
+	st_add("DELETE FROM arp_h9_faction_relations;")
+	for(new i;i < ArraySize(g_Rels);i++)
+	{
+		ArrayGetArray(g_Rels,i,r)
+		st_add("%s(%d,%d,%d,%d)",i ? "," : "INSERT INTO arp_h9_faction_relations (a,b,state,asked) VALUES ",r[RL_A],r[RL_B],r[RL_STATE],r[RL_ASKED])
+	}
+	if(ArraySize(g_Rels))
+		st_add(";")
+	st_commit()
+}
+
+// The leader, from a menu or the window
+do_relate(id,to,act,was)
+{
+	new f[FAC],rank,rights,error[96]
+	if(mine(id,f,rank,rights) < 0)
+		return
+	if(!rel_on())
+	{
+		say(id,"Relations are switched off on this server.")
+		return
+	}
+	if(rank)
+	{
+		say(id,"Only the leader decides about relations.")
+		return
+	}
+	if(act < 0 || act >= sizeof(g_RelAct))
+		return
+	if(g_StCentral)
+	{
+		op(id,A_REL,0,0,0,"",0,"^"do^":^"relation^",^"with^":%d,^"act^":^"%s^",^"was^":%d",to > ARP_H9_SIDE_BASE ? to - ARP_H9_SIDE_BASE : to,g_RelAct[act],was)
+		return
+	}
+
+	if(!rel_do(ARP_H9_SIDE_BASE + f[F_NUM],to,act,was,g_StKey[id],error,charsmax(error)))
+		say(id,"%s",error)
+	menu_rel(id)
+}
+
+// ---- the text menus
+
+new const g_RelWord[][] = {"neutral","friends","at war"}
+
+// Every other side, in the window's order: the two that are always there, who waits for an answer, wars, friends, the rest
+rel_list(own,out[],most)
+{
+	new n,side,asked,stand,size = ArraySize(g_Rows),all[FC_LIST],alls
+	for(new i;i < size && alls < FC_LIST;i++)
+		if(ARP_H9_SIDE_BASE + ArrayGetCell(g_Rows,i,R_NUM) != own)
+			all[alls++] = ARP_H9_SIDE_BASE + ArrayGetCell(g_Rows,i,R_NUM)
+	for(new i;i < ArraySize(g_Rels) && alls < FC_LIST;i++)
+	{
+		side = rel_other(i,own)
+		if(side > ARP_H9_SIDE_BASE && row_find(g_Rows,side - ARP_H9_SIDE_BASE) < 0)
+			all[alls++] = side
+	}
+
+	for(side = 1;side <= sizeof(g_SideName) && n < most;side++)
+		out[n++] = side
+	for(new group;group < 4;group++)
+		for(new i;i < alls && n < most;i++)
+		{
+			stand = rel_get(own,all[i],asked)
+			if((asked ? 0 : stand == H9_RELASK_WAR ? 1 : stand == H9_RELASK_FRIENDS ? 2 : 3) == group)
+				out[n++] = all[i]
+		}
+
+	return n
+}
+
+menu_rels(id,page)
+{
+	new f[FAC],rank,rights,sides[FC_LIST + sizeof(g_SideName)],name[28],asked,stand
+	if(!rel_on() || mine(id,f,rank,rights) < 0)
+		return
+
+	all_ask()
+	rows_make()
+	new own = ARP_H9_SIDE_BASE + f[F_NUM],num = rel_list(own,sides,sizeof(sides))
+	page = clamp(page,0,(num - 1) / FC_PAGE)
+	g_List[id] = L_RELS
+	g_LPage[id] = page
+	menu_begin(id,f[F_NAME])
+	menu_line("Relations with the other factions")
+	menu_gap()
+	for(new i = page * FC_PAGE;i < num && i < (page + 1) * FC_PAGE;i++)
+	{
+		side_name(sides[i],name,charsmax(name))
+		stand = rel_get(own,sides[i],asked)
+		menu_row(id,A_PICK,sides[i],"%s: %s%s",name,g_RelWord[stand],!asked ? "" : asked == own ? " (you asked)" : " (they ask)")
+	}
+	if(page)
+		menu_row(id,A_PREV,0,"Back")
+	if((page + 1) * FC_PAGE < num)
+		menu_row(id,A_NEXT,0,"More")
+	menu_row(id,A_MAIN,0,"The faction")
+	menu_show(id)
+}
+
+// The side g_MSide. What is chosen is done only while the relation is still the one that is shown (g_MWas)
+menu_rel(id)
+{
+	new f[FAC],rank,rights,name[28],asked,to = g_MSide[id]
+	if(win_uses(id))
+	{
+		win_look(id)
+		return
+	}
+	if(!rel_on() || to < 1 || mine(id,f,rank,rights) < 0 || !side_name(to,name,charsmax(name)))
+		return
+
+	new own = ARP_H9_SIDE_BASE + f[F_NUM],stand = rel_get(own,to,asked)
+	g_MWas[id] = stand
+	menu_begin(id,name)
+	menu_line("%s and %s: %s",f[F_NAME],name,g_RelWord[stand])
+	menu_line("%s",stand == H9_RELASK_WAR ? "Harming each other is no crime and raises no bounty." : stand == H9_RELASK_FRIENDS ? "You cannot harm each other." : "Harming each other is a crime, as with anybody.")
+	if(asked)
+		menu_line("%s %s.",asked == own ? "You asked" : "They ask",stand == H9_RELASK_WAR ? "for peace" : "to be friends")
+	if(rank)
+		menu_line("Only the leader decides about relations.")
+	menu_gap()
+	if(!rank)
+	{
+		if(asked == to)
+		{
+			menu_row(id,A_REL,RA_ACCEPT,"Accept")
+			menu_row(id,A_REL,RA_REFUSE,"Refuse")
+		}
+		else if(stand != H9_RELASK_FRIENDS)
+			menu_row(id,asked ? A_NONE : A_REL,stand == H9_RELASK_WAR ? RA_PEACE : RA_FRIENDS,stand == H9_RELASK_WAR ? "Ask for peace" : "Ask to be friends")
+		if(stand == H9_RELASK_FRIENDS)
+			menu_row(id,A_REL,RA_END,"End the friendship")
+		if(stand == H9_RELASK_NEUTRAL)
+			menu_row(id,A_RELWAR,0,"Declare war")
+	}
+	menu_row(id,A_RELS,0,"Relations")
+	menu_show(id)
+}
+
+menu_war(id)
+{
+	new name[28]
+	if(g_MSide[id] >= 1 && side_name(g_MSide[id],name,charsmax(name)))
+		menu_confirm(id,name,A_RELWAR_YES,"Declare war","The war with %s begins at once, for both. It ends when both leaders want peace.",name)
+}
+
+// ---- the window's part
+
+// The relations of the player's faction, when they are not as the window has them
+win_rels(id)
+{
+	new own = rel_own(id),sum
+	if(g_WRel[id] >= 0)
+		return
+
+	sum = rel_sum(own)
+	if(sum == g_WRels[id])
+		return
+	g_WRels[id] = sum
+	g_WRel[id] = 0
+	win_rels_send(id,own,4)
+}
+
+// The side of the player's faction, 0 when it has no relations to show
+rel_own(id)
+{
+	new f[FAC],rank
+
+	return rel_on() && win_fac(id,f,rank) >= 0 ? ARP_H9_SIDE_BASE + f[F_NUM] : 0
+}
+
+rel_sum(own)
+{
+	g_WSum = own + 1
+	for(new i;own && i < ArraySize(g_Rels);i++)
+		if(w_rel(i,own))
+			w_end(0,false)
+
+	return g_WSum
+}
+
+bool:w_rel(i,own)
+{
+	new side = rel_other(i,own),name[28],asked = ArrayGetCell(g_Rels,i,RL_ASKED)
+	if(!side)
+		return false
+
+	side_name(side,name,charsmax(name))
+	if(g_WLen + 6 + strlen(name) > FW_MSG)
+		return false
+	w_long(side)
+	w_byte(ArrayGetCell(g_Rels,i,RL_STATE) | (!asked ? 0 : asked == own ? 8 : 4))
+	w_text(name)
+
+	return true
+}
+
+win_rels_send(id,own,most)
+{
+	new i = g_WRel[id],size = own ? ArraySize(g_Rels) : 0,n
+	for(new sent;sent < most;sent++)
+	{
+		n = 0
+		w_byte(11)
+		w_byte(i == 0)
+		w_byte(0)
+		w_byte(0)
+		for(;i < size;i++)
+			if(w_rel(i,own))
+				n++
+			else if(rel_other(i,own))
+				break
+		g_WB[2] = i >= size ? 1 : 0
+		g_WB[3] = n
+		w_end(id,true)
+		if(i >= size)
+		{
+			g_WRel[id] = -1
+			return
+		}
+	}
+	g_WRel[id] = i
+	set_task(0.1,"win_rels_more",FW_TASK + 3 * (MAX_PLAYERS + 1) + id)
+}
+
+public win_rels_more(task)
+{
+	new id = task - FW_TASK - 3 * (MAX_PLAYERS + 1)
+	if(!g_Win[id] || g_WRel[id] < 0)
+		return
+	if(!g_StKnown[id] || !win_uses(id))
+	{
+		win_close(id,true)
+		return
+	}
+
+	// other relations than those that were begun: from the start
+	new own = rel_own(id),sum = rel_sum(own)
+	if(sum != g_WRels[id])
+	{
+		g_WRels[id] = sum
+		g_WRel[id] = 0
+	}
+	win_rels_send(id,own,6)
+}
+
+// ---- the Republic and the Insurrection on a server with its own books: arp_h9_relation <1 Republic|2 Insurgency> <faction> <war|friends|peace|end|accept|refuse>
+
+public CmdRelation(id,level,cid)
+{
+	#pragma unused level
+
+	new a[24],what[12],who[36],error[96],name[28],side,to,asked,act = -1
+	if(!ARP_CmdAccess(id,cid,1))
+		return PLUGIN_HANDLED
+	if(!g_Up || !get_pcvar_num(p_On) || !get_pcvar_num(p_Rel))
+	{
+		console_print(id,"[ARP] relations are off: arp_h9_factions and arp_h9_factions_relations")
+		return PLUGIN_HANDLED
+	}
+	if(g_StCentral)
+	{
+		console_print(id,"[ARP] this server's factions are HAVOC 9's central ones: H9's site admins speak for the Republic and the Insurgency")
+		return PLUGIN_HANDLED
+	}
+
+	read_argv(1,a,charsmax(a))
+	side = equal(a,"1") || equali(a,"republic") || equali(a,"msr") ? 1 : equal(a,"2") || equali(a,"insurgency") || equali(a,"insurrection") ? 2 : 0
+	read_argv(2,a,charsmax(a))
+	to = ARP_H9_SIDE_BASE + max(0,str_to_num(a))
+	read_argv(3,what,charsmax(what))
+	for(new k;k < sizeof(g_RelAct);k++)
+		if(equali(what,g_RelAct[k]))
+			act = k
+	if(!side || act < 0)
+	{
+		console_print(id,"[ARP] arp_h9_relation <1 Republic | 2 Insurgency> <faction's number> <war | friends | peace | end | accept | refuse>")
+		for(new i;i < ArraySize(g_Rels);i++)
+		{
+			side = ArrayGetCell(g_Rels,i,RL_A)
+			to = ArrayGetCell(g_Rels,i,RL_B)
+			if(side > sizeof(g_SideName))
+				continue
+			asked = ArrayGetCell(g_Rels,i,RL_ASKED)
+			side_name(to,name,charsmax(name))
+			console_print(id,"  %d %s, %d %s: %s%s",side,g_SideName[side - 1],to - ARP_H9_SIDE_BASE,name,g_RelWord[ArrayGetCell(g_Rels,i,RL_STATE)],!asked ? "" : asked == side ? ", asked by the side" : ", asked by the faction")
+		}
+		return PLUGIN_HANDLED
+	}
+
+	if(id)
+		get_user_authid(id,who,charsmax(who))
+	else
+		copy(who,charsmax(who),"console")
+	if(rel_do(side,to,act,rel_get(side,to,asked),who,error,charsmax(error)))
+	{
+		side_name(to,name,charsmax(name))
+		console_print(id,"[ARP] %s and %s: %s",g_SideName[side - 1],name,g_RelWord[rel_get(side,to,asked)])
+	}
+	else
+		console_print(id,"[ARP] %s",error)
+
+	return PLUGIN_HANDLED
+}
+
+// ---- the central database's, with the faction that is coming in (H9Factions_In). with 0: it names its relations from here on. asked: 1 they ask, 2 the faction does
+
+public H9Factions_InRel(with,stand,asked)
+{
+	new r[REL],side = ARP_H9_SIDE_BASE + g_InFac[F_NUM]
+	if(!with)
+	{
+		g_RelsIn = true
+		ArrayClear(g_InRels)
+		return
+	}
+	if(!g_RelsIn || with < 0 || (with > sizeof(g_SideName) && with <= FC_CENTRAL) || stand < H9_RELASK_NEUTRAL || stand > H9_RELASK_WAR)
+		return
+
+	r[RL_A] = with > sizeof(g_SideName) ? ARP_H9_SIDE_BASE + with : with
+	r[RL_STATE] = stand
+	r[RL_ASKED] = asked == 1 ? r[RL_A] : asked == 2 ? side : 0
+	ArrayPushArray(g_InRels,r)
+}
+
+// They are taken over, and who is here hears what is new. known: the faction was known here before
+rel_in(side,bool:known)
+{
+	new r[REL],other,asked,had
+	if(!g_RelsIn)
+		return
+
+	g_RelsIn = false
+	g_RelsGiven = true
+	for(new i = ArraySize(g_Rels) - 1;i >= 0;i--)
+	{
+		other = rel_other(i,side)
+		if(other && row_find(g_InRels,other) < 0)
+		{
+			r[RL_A] = other
+			r[RL_STATE] = H9_RELASK_NEUTRAL
+			r[RL_ASKED] = 0
+			ArrayPushArray(g_InRels,r)
+		}
+	}
+	for(new i;i < ArraySize(g_InRels);i++)
+	{
+		ArrayGetArray(g_InRels,i,r)
+		other = r[RL_A]
+		had = rel_get(side,other,asked)
+		if(had == r[RL_STATE] && asked == r[RL_ASKED])
+			continue
+		rel_set(side,other,r[RL_STATE],r[RL_ASKED])
+		if(rel_on() && (known || (other > ARP_H9_SIDE_BASE && fac_find(other - ARP_H9_SIDE_BASE) >= 0)))
+			rel_told(side,other,had,asked,r[RL_STATE],r[RL_ASKED])
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the bank terminal
@@ -3208,6 +3922,7 @@ books(what)
 	g_StCentral = what == B_CENTRAL
 	g_Facs = g_StCentral ? g_FacsC : g_FacsOwn
 	g_Mems = g_StCentral ? g_MemsC : g_MemsOwn
+	g_Rels = g_StCentral ? g_RelsC : g_RelsOwn
 	g_RowsAt = -9.0
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
@@ -3392,6 +4107,7 @@ public H9Factions_Answer(id,ok,num,delta,const message[])
 			plaque_said(f)
 			menu_main(id)
 		}
+		case A_REL: menu_rel(id)
 		case A_SELF: if(m >= 0) self_said(id,f,clamp(ArrayGetCell(g_Mems,m,M_RANK),0,FC_RANKS - 1))
 		case A_RIGHT,A_RNAME,A_RPAY: menu_rank(id)
 		case A_RNEW:
@@ -3459,6 +4175,7 @@ public H9Factions_In(num,rev,bank,const name[],hidden)
 		return 0
 
 	arrayset(g_InFac,0,sizeof(g_InFac))
+	g_RelsIn = false
 	g_InFac[F_NUM] = num
 	g_InFac[F_REV] = rev
 	g_InFac[F_BANK] = bank
@@ -3514,6 +4231,7 @@ public H9Factions_InEnd()
 	else
 		ArrayPushArray(g_Facs,g_InFac)
 	unknown_off(g_InFac[F_NUM])
+	rel_in(ARP_H9_SIDE_BASE + g_InFac[F_NUM],i >= 0)
 
 	// the game hears a new title with the number
 	if(title && p_Lib)
@@ -3531,6 +4249,7 @@ public H9Factions_Dead(num)
 
 	unknown_off(num)
 	ArrayPushCell(g_Dead,num)
+	rel_forget(ARP_H9_SIDE_BASE + num)
 	new i = fac_find(num)
 	if(i < 0)
 		return

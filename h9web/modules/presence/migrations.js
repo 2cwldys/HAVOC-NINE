@@ -1127,4 +1127,24 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 28,
+    description: "arp: factions are neutral, friends or at war (arpfactions.js)",
+    up(db) {
+      // a and b: the two sides, the lower number first: 1 the Middle Sea Republic, 2 the Insurgency, else arp_factions.id. state: 0 neutral, 1 friends, 2 at war.
+      // asked: the side that waits for the other's answer (to be friends, or in a war for peace), 0 for none. Two sides without a row are neutral.
+      db.exec(`
+        CREATE TABLE arp_faction_relations (
+          a INTEGER NOT NULL,
+          b INTEGER NOT NULL,
+          state INTEGER NOT NULL CHECK (state IN (0, 1, 2)),
+          asked INTEGER NOT NULL DEFAULT 0 CHECK (asked IN (0, a, b)),
+          updated_at INTEGER NOT NULL,
+          PRIMARY KEY (a, b),
+          CHECK (a >= 1 AND a < b AND b > 2)
+        );
+        CREATE INDEX arp_faction_relations_b ON arp_faction_relations(b);
+      `);
+    },
+  },
 ];

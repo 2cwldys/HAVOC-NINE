@@ -27,6 +27,7 @@
 //   plaque  { hidden }                  the leader: 1, nobody but the members sees the faction on a member's plaque; 0, it is shown
 //   self    { hidden }                  any member: the same for the own plaque, for as long as that membership lasts
 //   end     { name }                    the faction is no more, its bank goes to the leader
+//   relation { with, act, was }         the leader, towards another side: war, friends, peace, end, accept or refuse (Relations, below)
 // and one that is about no faction, for a player who pays somebody who is not in the game (ARP_Core, a property that is sold):
 //   owe     { to, amount }              to: "c" and the character's number. It is in that bank account when the character is loaded next
 //
@@ -47,6 +48,15 @@
 // The list of all factions, for the page that names them. Read only, a page at a time; next is 0 on the last one:
 //   POST /api/presence/arp/factions { from: 0 } -> { all: 3, next: 0, factions: [[100001, "Rust & Co.", 5, "the leader's name"]] }
 //
+// Relations. Two sides are neutral, friends or at war (0, 1, 2), one row for a pair. A side is a faction, or one that is always there: 1
+// the Middle Sea Republic, 2 the Insurgency. War is declared by one side and begins at once; friends and peace (war to neutral) are asked
+// for, and come with the other side's yes; a friendship is ended by either. A faction's leader decides for it, H9's site admins for the
+// other two, who are always at war with each other (there is no row for it). was: the relation as the server knows it. A faction's view has
+// them as relations: [[side, relation, 0 or 1 they ask or 2 we ask]], and a change is a change of both factions, so every server hears it
+// with the next renew.
+//   GET  /api/presence/arp/admin/relations -> { relations: [[side, faction, name, relation, 0 or 1 the faction asks or 2 the side asks]] }
+//   POST /api/presence/arp/admin/relations { side, with, act, was }      side: 1 or 2, with: the faction
+//
 // The numbers begin at 100001: the factions of a server's own database (ARP_H9Factions) have the low ones, so that a town or a
 // ship never takes one for the other.
 
@@ -54,6 +64,8 @@ const NAME = /^[A-Za-z0-9'.&-]+(?: [A-Za-z0-9'.&-]+)*$/;
 const RANKS = 6, MEMBERS = 100, BANK = 2000000000, INVITE_SECONDS = 300, RENEW_MOST = 12, RENEW_KNOWN = 250;
 const PAY = 30000; // the most a rank is paid on a payday
 const PAYDAY_SECONDS = 3300; // a payday comes every 60 minutes (arp_h9_payday); 5 of them are for a save that comes sooner than the one before. A server with shorter paydays pays at the first one after it
+const SIDES = { 1: "Middle Sea Republic", 2: "Insurgency" }; // the sides that are always there
+const NEUTRAL = 0, FRIENDS = 1, WAR = 2, RELATIONS = 256; // the most of one side that are not plain neutral
 const LIST_PAGE = 64, LIST_MOST = 256; // of the list of all factions: in one answer, and in all
 const INVITE = 1, PEOPLE = 2, MONEY = 4, SHIPS = 8, ALL = 31; // ApolloRP_H9Teams.inc, FACTION_*
 const FIRST = [{ name: "Leader", rights: ALL }, { name: "Officer", rights: INVITE | PEOPLE | SHIPS }, { name: "Member", rights: SHIPS }]; // the ranks of a new faction
@@ -101,6 +113,10 @@ export function createArpFactions(c) {
     waged: db.prepare("UPDATE arp_characters SET wage_at = ? WHERE id = ?"),
     opSeen: db.prepare("UPDATE arp_characters SET op_delta = 0 WHERE id = ?"),
     owe: db.prepare("INSERT INTO arp_owed (member, amount, why, at) VALUES (?, ?, ?, ?)"),
+    rel: db.prepare("SELECT * FROM arp_faction_relations WHERE a = ? AND b = ?"),
+    rels: db.prepare("SELECT * FROM arp_faction_relations WHERE a = ?1 OR b = ?1 ORDER BY a, b"),
+    relPut: db.prepare("INSERT INTO arp_faction_relations (a, b, state, asked, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (a, b) DO UPDATE SET state = excluded.state, asked = excluded.asked, updated_at = excluded.updated_at"),
+    relDel: db.prepare("DELETE FROM arp_faction_relations WHERE a = ? AND b = ?"),
     all: db.prepare("SELECT COUNT(*) AS n FROM arp_factions WHERE gone = 0"),
     list: db.prepare(`SELECT f.id, f.name, (SELECT COUNT(*) FROM arp_faction_members m WHERE m.faction_id = f.id) AS members,
       (SELECT c.name FROM arp_faction_members m JOIN arp_characters c ON c.id = m.character_id WHERE m.faction_id = f.id AND m.rank = 0 LIMIT 1) AS leader
@@ -112,8 +128,12 @@ export function createArpFactions(c) {
 
   function view(f) {
     if (!f || f.gone === 1) return { id: f ? f.id : 0, gone: true };
-    return { id: f.id, rev: f.rev, name: f.name, bank: f.bank, hidden: f.hidden, ranks: q.ranks.all(f.id).map((r) => [r.name, r.rights, r.pay]), members: q.members.all(f.id).map((m) => [key(m.character_id), m.name, m.rank, m.hidden]) };
+    return { id: f.id, rev: f.rev, name: f.name, bank: f.bank, hidden: f.hidden, ranks: q.ranks.all(f.id).map((r) => [r.name, r.rights, r.pay]), members: q.members.all(f.id).map((m) => [key(m.character_id), m.name, m.rank, m.hidden]), relations: relations(f.id) };
   }
+
+  // The sides that are not plain neutral to this one, as this one sees them
+  const other = (r, side) => (r.a === side ? r.b : r.a);
+  const relations = (side) => q.rels.all(side).map((r) => [other(r, side), r.state, !r.asked ? 0 : r.asked === side ? 2 : 1]);
 
   const rights = (m) => (m.rank === 0 ? ALL : (q.ranks.all(m.faction_id)[m.rank] || { rights: 0 }).rights & ALL);
 
@@ -141,6 +161,10 @@ export function createArpFactions(c) {
   }
 
   function finish(f, t) {
+    for (const r of q.rels.all(f.id)) {
+      q.touch.run(t, other(r, f.id));
+      q.relDel.run(r.a, r.b);
+    }
     q.membersClear.run(f.id);
     q.ranksClear.run(f.id);
     q.invitesOf.run(f.id);
@@ -176,7 +200,58 @@ export function createArpFactions(c) {
     return r;
   }
 
+  // What side does towards another one. Whoever calls has the right to speak for it.
+  function relate(side, to, act, was, t) {
+    const f = Number.isSafeInteger(to) && to > 2 ? q.byId.get(to) : null;
+    const name = to === 1 || to === 2 ? SIDES[to] : f && f.gone === 0 ? f.name : "";
+    if (!name || to === side) refuse("no_side", "There is no such faction any more.");
+    if (SIDES[side] && SIDES[to]) refuse("always", "The Middle Sea Republic and the Insurgency are always at war.");
+    const a = Math.min(side, to), b = Math.max(side, to);
+    const r = q.rel.get(a, b);
+    const now_ = r ? r.state : NEUTRAL, asked = r ? r.asked : 0;
+    const changed = () => refuse("changed", "That has changed in the meantime. Look again.");
+    if (was !== now_) changed();
+    let state = now_, ask = 0;
+    switch (act) {
+      case "war":
+        if (now_ === WAR) changed();
+        if (now_ === FRIENDS) refuse("friends", "You are friends with " + name + ": end the friendship first.");
+        state = WAR;
+        break;
+      case "friends":
+      case "peace":
+        if (now_ !== (act === "peace" ? WAR : NEUTRAL)) changed();
+        if (asked === side) refuse("asked", "You have asked " + name + " already.");
+        // both want it
+        if (asked === to) state = act === "peace" ? NEUTRAL : FRIENDS;
+        else ask = side;
+        break;
+      case "end":
+        if (now_ !== FRIENDS) changed();
+        state = NEUTRAL;
+        break;
+      case "accept":
+      case "refuse":
+        if (asked !== to) changed();
+        if (act === "accept") state = now_ === WAR ? NEUTRAL : FRIENDS;
+        break;
+      default:
+        refuse("bad_request", "act: war, friends, peace, end, accept or refuse.");
+    }
+    if (state === NEUTRAL && !ask) q.relDel.run(a, b);
+    else {
+      if (!r && (q.rels.all(side).length >= RELATIONS || (f && q.rels.all(to).length >= RELATIONS))) refuse("full", "A faction has at most " + RELATIONS + " relations.");
+      q.relPut.run(a, b, state, ask, t);
+    }
+    return { with: to, act, relation: [now_, state], ...(ask ? { asks: true } : {}) };
+  }
+
   const ops = {
+    relation(ch, op, server, t) {
+      const { f } = leads(ch);
+      const log = relate(f.id, op.with, op.act, op.was, t);
+      return { id: f.id, also: op.with > 2 ? op.with : 0, log };
+    },
     found(ch, op, server, t) {
       if (q.member.get(ch.id)) refuse("in_one", "You are in a faction already.");
       const name = title(op.name);
@@ -356,6 +431,10 @@ export function createArpFactions(c) {
         if (!r.same && op.do !== "end") q.touch.run(t, r.id);
         changed.add(r.id);
       }
+      if (r.also) {
+        q.touch.run(t, r.also);
+        changed.add(r.also);
+      }
       a = { n: op.n, ok: true, delta: r.delta || 0, ...(r.id ? { faction: r.id } : {}) };
       record(account, ch, server, r.action || "faction", r.id ? { do: op.do, faction: r.id, ...r.log } : r.log);
     } catch (e) {
@@ -489,6 +568,30 @@ export function createArpFactions(c) {
       finish(f, t);
     });
     rc.json(200, { ok: true });
+  }));
+
+  // ---- the Middle Sea Republic and the Insurgency: H9's site admins speak for them
+
+  router.get("/api/presence/arp/admin/relations", siteAdmin(async (req, res, rc) => {
+    const rows = [1, 2].flatMap((side) => relations(side).map(([id, state, ask]) => [side, id, q.byId.get(id).name, state, ask]));
+    rc.json(200, { ok: true, relations: rows });
+  }));
+
+  router.post("/api/presence/arp/admin/relations", siteAdmin(async (req, res, rc) => {
+    const body = await rc.body();
+    if (body.side !== 1 && body.side !== 2) throw new HttpError(400, "bad_request", "side: 1 the Middle Sea Republic, 2 the Insurgency.");
+    try {
+      tx(() => {
+        const t = now();
+        const did = relate(body.side, body.with, body.act, body.was, t);
+        q.touch.run(t, body.with);
+        adminRecord(rc.account, q.byId.get(body.with), "relation", { side: body.side, ...did });
+      });
+    } catch (e) {
+      if (e instanceof Refused) throw new HttpError(400, e.code, e.message);
+      throw e;
+    }
+    rc.json(200, { ok: true, faction: view(q.byId.get(body.with)) });
   }));
 
   return { check, run, arrive, of, leadsOne, crewKey, news, views, heirs, books: { view, title, cleanName, putRanks, Refused, RANKS, MEMBERS, BANK, PAY, ALL, FIRST } }; // books: arpadmin.js

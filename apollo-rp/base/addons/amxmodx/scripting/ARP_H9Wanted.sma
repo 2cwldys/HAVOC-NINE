@@ -27,6 +27,8 @@ native ARP_GetUserZone(id,zone[],len)
 //   he is let out of cuffs or jail that a faction which has a bounty on him put him in: he has served his time, and every bounty on him is gone.
 // While he is cuffed or in jail no bot attacks him (arp_h9_wanted_spare), and whoever is of the faction that holds him or has a bounty on him cannot hurt him.
 // They are kept with the character, in the table arp_h9_wanted.
+// Between a player-made faction and a side it is at war with (ARP_H9_Relation, docs\ARP_FACTIONS.txt) nothing of this is a crime and no bounty goes up. The sides of friends cannot hurt
+// each other, with arp_h9_wanted 0 too (friends_of).
 //
 // THE LAW. tsrp_roambots has the patrols stop people, and asks here (H9Law_*, callfunc) who may be stopped, what he carries that he may not, and for the fine. Weapons: the Permitted
 // License covers the permitted ones, the Restricted License these and the restricted ones, no license the prohibited ones. Which a weapon is, the gun shops of the map's npcs.ini say
@@ -283,10 +285,24 @@ bounty_set(id,side,amount)
 	g_Bounty[id][at] = max(amount,0)
 }
 
+// whether a player and a side are at war, one of them a faction that players made. Between the Republic and the Insurrection bounties go up as between any two
+bool:war_with(id,side)
+{
+	new own = ARP_H9_SideOf(id)
+
+	return (own > ARP_H9_SIDE_BASE || side > ARP_H9_SIDE_BASE) && ARP_H9_Relation(own,side) == H9_REL_WAR
+}
+
+// whether two players cannot hurt each other because their sides are friends
+bool:friends_of(id,by)
+	return ARP_H9_Allied(ARP_H9_SideOf(id),ARP_H9_SideOf(by)) != 0
+
 // the bounty of a faction on a player goes up; he is told when it becomes one, and when its bots attack him from now on
 bounty_add(id,side,amount)
 {
 	if(amount < 1 || !side_keeps(side) || !person(id) || (!get_pcvar_num(p_Own) && ARP_H9_SideOf(id) == side))
+		return
+	if(war_with(id,side))
 		return
 
 	new was = bounty_of(id,side),now = min(was + amount,max(get_pcvar_num(p_Max),1))
@@ -457,6 +473,19 @@ striker(by)
 public HurtBefore(id,inflictor,by,Float:damage,bits)
 {
 	pev(id,pev_health,g_Health)
+
+	new friend = striker(by)
+	if(friend && friend != id && friends_of(id,friend))
+	{
+		if(!is_user_bot(friend) && get_gametime() - g_ToldAt[friend] > 3.0)
+		{
+			g_ToldAt[friend] = get_gametime()
+			ARP_ClientPrint(friend,"Your factions are friends: you cannot harm each other.")
+		}
+
+		return HAM_SUPERCEDE
+	}
+
 	if(!get_pcvar_num(p_On) || !g_Held[id])
 		return HAM_IGNORED
 

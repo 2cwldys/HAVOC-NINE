@@ -125,6 +125,8 @@ enum Act
 	ACT_PERSON, // arg: the person's place
 	ACT_OK,
 	ACT_CANCEL,
+	ACT_RELROW, // arg: side
+	ACT_REL,    // arg: what is done, its place in REL_ACT
 	ACT_CLOSE,  // the window
 	ACT_SCROLL
 };
@@ -144,8 +146,20 @@ enum Popup
 	POP_LEADER,
 	POP_LEAVE,
 	POP_RDEL,
-	POP_JOIN
+	POP_JOIN,
+	POP_WAR
 };
+
+enum
+{
+	DO_WAR,
+	DO_FRIENDS,
+	DO_PEACE,
+	DO_END,
+	DO_ACCEPT,
+	DO_REFUSE
+};
+const char* const REL_ACT[] = {"war", "friends", "peace", "end", "accept", "refuse"};
 
 enum KeyId
 {
@@ -174,7 +188,9 @@ class Ui
 {
 public:
 	bool own;        // the player's faction is shown, else the list of all
-	int tab;         // of his faction: 0 members, 1 ranks
+	int tab;         // of his faction: 0 members, 1 ranks, 2 relations
+	int relSel;      // the side that is picked
+	int relScroll;
 	int sel;         // who is picked
 	int rsel;        // the rank whose pay is shown, -1 for the player's own
 	int scroll, popScroll, allScroll;
@@ -215,6 +231,10 @@ public:
 	{
 		if (m.FindMember(sel) < 0)
 			sel = m.members ? m.member[0].who : 0;
+		if (m.FindRelation(relSel) < 0)
+			relSel = m.rels ? m.rel[0].side : 0;
+		if (tab == 2 && !m.Relations())
+			tab = 0;
 		Scrolls(m);
 		if (!m.In())
 		{
@@ -224,7 +244,7 @@ public:
 		else if (was == 1)
 			own = true; // he has just joined or made it
 		was = m.In() ? 2 : 1;
-		if ((popup == POP_FOUND || popup == POP_JOIN) == m.In())
+		if ((popup == POP_FOUND || popup == POP_JOIN) == m.In() || (popup == POP_WAR && !m.Relations()))
 			Close();
 	}
 
@@ -279,6 +299,8 @@ public:
 			allScroll = Clamp(allScroll + rows, 0, m.rows - Seen(m));
 		else if (popup == POP_NONE && tab == 0)
 			scroll = Clamp(scroll + rows, 0, m.members - Rows());
+		else if (popup == POP_NONE && tab == 2)
+			relScroll = Clamp(relScroll + rows, 0, m.rels - Rows());
 	}
 
 	void KeyDown(const Model& m, int key)
@@ -317,6 +339,15 @@ public:
 					scroll = i;
 				else if (i >= scroll + Rows())
 					scroll = i - Rows() + 1;
+			}
+			else if (tab == 2 && m.rels)
+			{
+				const int i = Clamp(m.FindRelation(relSel) + (key == FK_UP ? -1 : 1), 0, m.rels - 1);
+				relSel = m.rel[i].side;
+				if (i < relScroll)
+					relScroll = i;
+				else if (i >= relScroll + Rows())
+					relScroll = i - Rows() + 1;
 			}
 			else if (tab == 1 && m.head.mostPay)
 				rsel = Clamp(Chosen(m) + (key == FK_UP ? -1 : 1), 0, m.head.ranks - 1);
@@ -387,6 +418,8 @@ public:
 			All(m);
 		else if (tab == 0)
 			Members(m);
+		else if (tab == 2 && m.Relations())
+			Relations(m);
 		else
 			Ranks(m);
 		Notes(m, now);
@@ -498,6 +531,7 @@ private:
 		scroll = Clamp(scroll, 0, m.members - Rows());
 		popScroll = Clamp(popScroll, 0, m.people - POP_ROWS);
 		allScroll = Clamp(allScroll, 0, m.rows - Seen(m));
+		relScroll = Clamp(relScroll, 0, m.rels - Rows());
 	}
 	int m_trackY, m_trackH; // the scroll bar that is drawn, in pixels
 
@@ -541,12 +575,12 @@ private:
 
 	void DragTo(const Model& m, int y)
 	{
-		const bool pop = popup == POP_INVITE;
-		const int all = pop ? m.people : Own(m) ? m.members : m.rows, seen = pop ? POP_ROWS : Own(m) ? Rows() : Seen(m);
+		const bool pop = popup == POP_INVITE, rel = Own(m) && tab == 2;
+		const int all = pop ? m.people : rel ? m.rels : Own(m) ? m.members : m.rows, seen = pop ? POP_ROWS : Own(m) ? Rows() : Seen(m);
 		if (all <= seen || m_trackH <= 0)
 			return;
 		const float part = (float)(y - m_trackY) / m_trackH - 0.5f * seen / all;
-		(pop ? popScroll : Own(m) ? scroll : allScroll) = Clamp((int)(part * all + 0.5f), 0, all - seen);
+		(pop ? popScroll : rel ? relScroll : Own(m) ? scroll : allScroll) = Clamp((int)(part * all + 0.5f), 0, all - seen);
 	}
 
 	void Do(const Model& m, int act, int arg)
@@ -603,6 +637,18 @@ private:
 				snprintf(cmd, sizeof(cmd), "h9fac invite %d", m.person[arg].userid);
 			Close();
 			break;
+		case ACT_RELROW: relSel = arg; break;
+		case ACT_REL:
+		{
+			const int i = m.FindRelation(relSel);
+			if (i < 0)
+				break;
+			if (arg == DO_WAR)
+				Open(POP_WAR, relSel, m.rel[i].title, m.rel[i].stand);
+			else
+				snprintf(cmd, sizeof(cmd), "h9fac rel %d %s %d", relSel, REL_ACT[arg], m.rel[i].stand);
+			break;
+		}
 		case ACT_CANCEL: Close(); break;
 		case ACT_CLOSE: wantClose = true; break;
 		case ACT_OK:
@@ -620,6 +666,7 @@ private:
 			case POP_LEAVE: snprintf(cmd, sizeof(cmd), "h9fac leave"); break;
 			case POP_RDEL: snprintf(cmd, sizeof(cmd), "h9fac rdel %d %d", popMark, popArg); break;
 			case POP_JOIN: snprintf(cmd, sizeof(cmd), "h9fac join %d", popArg); break;
+			case POP_WAR: snprintf(cmd, sizeof(cmd), "h9fac rel %d %s %d", popArg, REL_ACT[DO_WAR], popMark); break;
 			}
 			Close();
 			break;
@@ -825,12 +872,12 @@ private:
 		Money(money, sizeof(money), m.head.bank, (m.head.flags & HF_CREDITS) != 0);
 		snprintf(line, sizeof(line), "You are %s   |   %d member%s, %d here   |   Bank %s", m.RankName(m.head.rank), m.head.members, m.head.members == 1 ? "" : "s", m.head.here, money);
 		Top(m, m.head.title, line);
-		for (int t = 0; t < 2; t++)
+		for (int t = 0; t < (m.Relations() ? 3 : 2); t++)
 		{
 			const float x = 28 + t * 138.0f;
 			const bool on = t == tab, hot = Add(x, 70, 130, 30, ACT_TAB, t) && !popup;
 			Box(x, 70, 130, 30, on || hot ? HOT : NIGHT, on ? 190 : hot ? 110 : 180, on ? LIT : RAIL);
-			Mid(x + 65, 76, t ? "RANKS" : "MEMBERS", on ? TXT : DET, on ? F13B : F13);
+			Mid(x + 65, 76, t == 2 ? "RELATIONS" : t ? "RANKS" : "MEMBERS", on ? TXT : DET, on ? F13B : F13);
 		}
 		Button(472 + m_dw, 70, 148, 30, "< ALL FACTIONS", true, TXT, ACT_ALL);
 		Plaque(m, 628 + m_dw, 70);
@@ -889,6 +936,103 @@ private:
 		if (own != 0)
 			Text(sx + 16, y + 240, "Only the leader can hand over the faction.", DET, F11, 312);
 		Button(sx, y + 304, 344, 36, "INVITE SOMEBODY ...", (rights & RIGHT_INVITE) != 0, TXT, ACT_INVITE);
+	}
+
+	// What the faction is to every other side, and for the leader what can be done about it
+	void Relations(const Model& m)
+	{
+		static const char* const word[] = {"NEUTRAL", "FRIENDS", "AT WAR"};
+		const Col tone[] = {DET, OK, BAD};
+		const float x = 28, y = 116, half = m_dw / 2, wide = 560 + m_dw;
+		const bool leader = m.Leader();
+		const int seen = Rows();
+		char n[16];
+		Tabs(m);
+		Text(x + 10, y, "FACTION", DET, F11);
+		Right(x + 296 + half, y, "MEMBERS", DET, F11);
+		Right(x + wide - 12, y, "RELATION", DET, F11);
+		for (int i = 0; i < seen && relScroll + i < m.rels; i++)
+		{
+			const Relation& k = m.rel[relScroll + i];
+			const float yy = y + 20 + i * ROW;
+			const bool on = k.side == relSel, hot = Add(x, yy, wide, 30, ACT_RELROW, k.side) && !popup;
+			Box(x, yy, wide, 30, on || hot ? HOT : NIGHT, on ? 150 : hot ? 80 : 150, on ? LIT : EDGE);
+			Dot(x + 12, yy + 11, tone[k.stand]);
+			Text(x + 32, yy + 6, k.title, TXT, F14, 206 + half);
+			snprintf(n, sizeof(n), "%d", k.members);
+			Right(x + 296 + half, yy + 7, k.Always() ? "by job" : k.members < 0 ? "-" : n, DET, F12);
+			if (k.ask)
+				Text(x + 312 + half, yy + 7, Asked(k), WARN, F12, 166 + half);
+			Right(x + wide - 12, yy + 7, word[k.stand], tone[k.stand], k.stand ? F12B : F12);
+		}
+		Bar(x + wide + 8, y + 20, seen * ROW - 4, m.rels, seen, relScroll);
+
+		const float sx = x + wide + 40;
+		const int at = m.FindRelation(relSel);
+		Box(sx, y + 20, 344, 336, NIGHT, 170, RAIL);
+		Text(sx + 16, y + 30, "SELECTED", DET, F11);
+		HLine(sx + 16, sx + 328, y + 96, RAIL);
+		if (at < 0)
+			return;
+		const Relation& k = m.rel[at];
+		char line[64];
+		Text(sx + 16, y + 46, k.title, TXT, F19B, 312);
+		if (k.Always())
+			snprintf(line, sizeof(line), "Members by their job");
+		else if (k.members < 0)
+			line[0] = 0;
+		else
+			snprintf(line, sizeof(line), "%d member%s", k.members, k.members == 1 ? "" : "s");
+		Text(sx + 16, y + 74, line, DET, F12);
+		Right(sx + 328, y + 74, word[k.stand], tone[k.stand], F12B);
+		float b = y + 112;
+		if (k.ask)
+		{
+			snprintf(line, sizeof(line), "%s.", Asked(k));
+			line[0] = (char)(line[0] - 32);
+			Text(sx + 16, b - 4, line, WARN, F12, 312);
+			b += 22;
+		}
+		if (k.ask == ASK_THEY)
+		{
+			Button(sx + 16, b, 150, 32, "ACCEPT", leader, OK, ACT_REL, DO_ACCEPT);
+			Button(sx + 178, b, 150, 32, "REFUSE", leader, TXT, ACT_REL, DO_REFUSE);
+			b += 42;
+		}
+		if (k.stand == REL_WAR && k.ask != ASK_THEY)
+		{
+			Button(sx + 16, b, 312, 32, "ASK FOR PEACE", leader && !k.ask, TXT, ACT_REL, DO_PEACE);
+			b += 42;
+		}
+		if (k.stand == REL_FRIENDS)
+		{
+			Button(sx + 16, b, 312, 32, "END THE FRIENDSHIP", leader, BAD, ACT_REL, DO_END);
+			b += 42;
+		}
+		if (k.stand == REL_NEUTRAL)
+		{
+			if (k.ask != ASK_THEY)
+			{
+				Button(sx + 16, b, 312, 32, "ASK TO BE FRIENDS", leader && !k.ask, TXT, ACT_REL, DO_FRIENDS);
+				b += 42;
+			}
+			Button(sx + 16, b, 312, 32, "DECLARE WAR", leader, BAD, ACT_REL, DO_WAR);
+			b += 42;
+		}
+		if (!leader)
+			Text(sx + 16, b, "Only the leader decides about relations.", DET, F11, 312);
+		static const char* const means[] = {
+			"Neutral: nothing is agreed. Harming each other is a crime, as with anybody.",
+			"Friends: you cannot harm each other.",
+			"At war: harming each other is no crime and raises no bounty."};
+		HLine(sx + 16, sx + 328, y + 264, EDGE);
+		const float w = Wrapped(sx + 16, y + 274, means[k.stand], TXT, F12, 312, 17);
+		Wrapped(sx + 16, w + 4, k.stand == REL_NEUTRAL ? "War begins at once. Friendship needs both leaders." : k.stand == REL_WAR ? "Peace needs both leaders." : "Either leader can end it.", DET, F12, 312, 17);
+	}
+
+	static const char* Asked(const Relation& k)
+	{
+		return k.stand == REL_WAR ? (k.ask == ASK_THEY ? "they ask for peace" : "you asked for peace") : (k.ask == ASK_THEY ? "they ask to be friends" : "you asked to be friends");
 	}
 
 	void Ranks(const Model& m)
@@ -1057,7 +1201,7 @@ private:
 
 	void Bottom(const Model& m)
 	{
-		Text(28, 546 + m_dh, !Own(m) ? (m.In() ? "CLICK YOUR FACTION TO OPEN IT     ESC CLOSES" : "ESC CLOSES") : tab == 0 ? "CLICK A NAME TO PICK IT     ESC CLOSES" : m.Leader() ? "CLICK A BOX TO CHANGE A RIGHT     ESC CLOSES" : "THE LEADER SETS THE RANKS     ESC CLOSES", DET, F11);
+		Text(28, 546 + m_dh, !Own(m) ? (m.In() ? "CLICK YOUR FACTION TO OPEN IT     ESC CLOSES" : "ESC CLOSES") : tab != 1 ? "CLICK A NAME TO PICK IT     ESC CLOSES" : m.Leader() ? "CLICK A BOX TO CHANGE A RIGHT     ESC CLOSES" : "THE LEADER SETS THE RANKS     ESC CLOSES", DET, F11);
 		if (!Own(m))
 			Button(812 + m_dw, 534 + m_dh, 160, 28, "CLOSE", true, TXT, ACT_CLOSE);
 		else if (m.Leader())
@@ -1153,6 +1297,12 @@ private:
 			yes = "REMOVE";
 			bad = true;
 			snprintf(text, sizeof(text), "The rank %s goes. Who has it gets the one below it, or the one above when it is the lowest.", popName);
+			break;
+		case POP_WAR:
+			title = "DECLARE WAR";
+			yes = "DECLARE WAR";
+			bad = true;
+			snprintf(text, sizeof(text), "The war with %s begins at once, for both. It ends when both leaders want peace.", popName);
 			break;
 		case POP_JOIN:
 			title = "JOIN";

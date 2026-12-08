@@ -77,6 +77,135 @@ const DEV2 = "22".repeat(16);
 const DEV3 = "33".repeat(16);
 const NAMES = ["Neo", "Trinity", "Smith"];
 
+describe("what central factions are to each other", () => {
+  let t;
+  let admin;
+  const fac = {}; // by leader
+  const who = {};
+  const id = (name, server) => clientIdFor(pidOf(t, name), server);
+  const act = async (name, op) => {
+    const w = who[name];
+    const r = await call(t, "arp/commit", A, { saves: [{ id: id(name, A), slot: 1, rev: w.rev, money: w.money, bank: w.bank, seen: w.n, op: { n: w.n + 1, ...op } }] });
+    assert.equal(r.status, 200, r.text);
+    const s = r.json.saves[0];
+    assert.ok(!s.error, r.text);
+    w.rev = s.rev;
+    w.n++;
+    for (const f of r.json.factions || []) for (const k of Object.keys(fac)) if (fac[k].id === f.id) fac[k] = f;
+    return { ...s.op, sent: (r.json.factions || []).map((f) => f.id).sort() };
+  };
+  const rel = (name, to, what, was) => act(name, { do: "relation", with: to, act: what, was });
+  const both = () => [fac.Neo.relations.filter((r) => r[0] === fac.Trinity.id), fac.Trinity.relations.filter((r) => r[0] === fac.Neo.id)].map((x) => (x.length ? x[0].slice(1) : [0, 0]));
+  const byAdmin = (body) => request(t.base, "POST", "/api/presence/arp/admin/relations", { cookie: admin, body });
+
+  before(async () => {
+    t = await app();
+    admin = await signup(t.base, "Oracle");
+    t.app.accounts.setRole(t.app.accounts.getByUsername("Oracle").id, "admin");
+    for (const n of NAMES) await signup(t.base, n);
+    for (const s of [A, B]) await report(t, s, NAMES.map((n, i) => player(t, n, s, i + 1, [DEV1, DEV2, DEV3][i])));
+    for (const n of NAMES) {
+      await call(t, "arp/create", A, { id: id(n, A), slot: 1, name: n + " One" });
+      const r = await call(t, "arp/claim", A, { id: id(n, A), slot: 1 });
+      assert.equal(r.status, 200, r.text);
+      who[n] = { key: r.json.member, rev: r.json.character.rev, money: r.json.character.money, bank: r.json.character.bank, n: r.json.opN };
+    }
+    for (const [n, name] of [["Neo", "Zion"], ["Trinity", "Nebula"]]) {
+      fac[n] = { id: 0 };
+      const a = await act(n, { do: "found", name, amount: 0 });
+      assert.equal(a.ok, true, JSON.stringify(a));
+      const r = await call(t, "arp/renew", A, { factions: [[a.faction, 0]] });
+      fac[n] = r.json.factions[0];
+    }
+    await act("Neo", { do: "invite", member: who.Smith.key });
+    assert.equal((await act("Smith", { do: "join", faction: fac.Neo.id })).ok, true);
+  });
+  after(async () => {
+    await t.close();
+  });
+
+  test("neutral at first, and only the leader decides", async () => {
+    assert.deepEqual(both(), [[0, 0], [0, 0]]);
+    for (const what of ["war", "friends"]) assert.equal((await rel("Smith", fac.Trinity.id, what, 0)).error, "no_right");
+    assert.deepEqual(fac.Neo.relations, []);
+  });
+
+  test("war begins at once and is heard by other servers; peace needs both", async () => {
+    const was = [[fac.Neo.id, fac.Neo.rev], [fac.Trinity.id, fac.Trinity.rev]];
+    let a = await rel("Neo", fac.Trinity.id, "war", 0);
+    assert.deepEqual([a.ok, a.delta, a.sent], [true, 0, [fac.Neo.id, fac.Trinity.id].sort()]);
+    assert.deepEqual(both(), [[2, 0], [2, 0]]);
+    const r = await call(t, "arp/renew", B, { factions: was });
+    assert.deepEqual(r.json.factions.map((f) => f.relations), [[[fac.Trinity.id, 2, 0]], [[fac.Neo.id, 2, 0]]]);
+
+    assert.equal((await rel("Trinity", fac.Neo.id, "friends", 2)).error, "changed", "not out of a war");
+    assert.equal((await rel("Trinity", fac.Neo.id, "peace", 0)).error, "changed", "its server has an older relation");
+    assert.equal((await rel("Trinity", fac.Neo.id, "accept", 2)).error, "changed", "nobody has asked");
+    assert.equal((await rel("Neo", fac.Trinity.id, "peace", 2)).ok, true);
+    assert.deepEqual(both(), [[2, 2], [2, 1]], "still at war");
+    assert.equal((await rel("Neo", fac.Trinity.id, "peace", 2)).error, "asked");
+    assert.equal((await rel("Neo", fac.Trinity.id, "accept", 2)).error, "changed", "not one's own question");
+    assert.equal((await rel("Trinity", fac.Neo.id, "refuse", 2)).ok, true);
+    assert.deepEqual(both(), [[2, 0], [2, 0]]);
+    await rel("Neo", fac.Trinity.id, "peace", 2);
+    assert.equal((await rel("Trinity", fac.Neo.id, "accept", 2)).ok, true);
+    assert.deepEqual(both(), [[0, 0], [0, 0]]);
+    assert.equal(t.app.db.prepare("SELECT COUNT(*) AS n FROM arp_faction_relations").get().n, 0);
+  });
+
+  test("friends need both, either ends it, and there is no war between friends", async () => {
+    await rel("Neo", fac.Trinity.id, "friends", 0);
+    assert.deepEqual(both(), [[0, 2], [0, 1]]);
+    assert.equal((await rel("Trinity", fac.Neo.id, "friends", 0)).ok, true, "to ask back is a yes");
+    assert.deepEqual(both(), [[1, 0], [1, 0]]);
+    assert.equal((await rel("Neo", fac.Trinity.id, "war", 1)).error, "friends");
+    assert.equal((await rel("Trinity", fac.Neo.id, "end", 1)).ok, true);
+    assert.deepEqual(both(), [[0, 0], [0, 0]]);
+    await rel("Neo", fac.Trinity.id, "friends", 0);
+    assert.equal((await rel("Trinity", fac.Neo.id, "war", 0)).ok, true, "a war in place of an answer");
+    assert.deepEqual(both(), [[2, 0], [2, 0]]);
+    await rel("Neo", fac.Trinity.id, "peace", 2);
+    await rel("Trinity", fac.Neo.id, "accept", 2);
+  });
+
+  test("the Republic and the Insurgency: the site admins answer for them", async () => {
+    assert.equal((await rel("Neo", 1, "friends", 0)).ok, true);
+    assert.equal((await rel("Neo", 2, "war", 0)).ok, true);
+    assert.deepEqual(fac.Neo.relations, [[1, 0, 2], [2, 2, 0]]);
+    const get = await request(t.base, "GET", "/api/presence/arp/admin/relations", { cookie: admin });
+    assert.deepEqual(get.json.relations, [[1, fac.Neo.id, "Zion", 0, 1], [2, fac.Neo.id, "Zion", 2, 0]]);
+    const rev = fac.Neo.rev;
+    let r = await byAdmin({ side: 1, with: fac.Neo.id, act: "accept", was: 0 });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual([r.json.faction.relations, r.json.faction.rev > rev], [[[1, 1, 0], [2, 2, 0]], true]);
+    for (const [body, error] of [[{ side: 1, with: 2, act: "friends", was: 0 }, "always"], [{ side: 3, with: fac.Neo.id, act: "war", was: 0 }, "bad_request"], [{ side: 1, with: 1, act: "war", was: 0 }, "no_side"],
+      [{ side: 1, with: 999, act: "war", was: 0 }, "no_side"], [{ side: 1, with: fac.Neo.id, act: "war", was: 0 }, "changed"], [{ side: 1, with: fac.Neo.id, act: "toString", was: 1 }, "bad_request"]]) {
+      r = await byAdmin(body);
+      assert.deepEqual([r.status, r.json.error], [400, error], JSON.stringify(body));
+    }
+    const neo = await request(t.base, "POST", "/api/presence/arp/admin/relations", { body: { side: 1, with: fac.Neo.id, act: "end", was: 1 } });
+    assert.ok(neo.status === 401 || neo.status === 403, "nobody else");
+  });
+
+  test("what is no side, no act or no relation changes nothing, and the save goes through", async () => {
+    const rows = () => JSON.stringify(t.app.db.prepare("SELECT * FROM arp_faction_relations ORDER BY a, b").all());
+    const had = rows();
+    for (const to of [fac.Neo.id, 0, -1, 3, 999999, 1.5, "1", null, undefined, [2]]) assert.equal((await rel("Neo", to, "war", 0)).ok, false, String(to));
+    for (const what of [undefined, "", "constructor", 5]) assert.equal((await rel("Neo", fac.Trinity.id, what, 0)).error, "bad_request");
+    for (const was of [undefined, "0", 3, null]) assert.equal((await rel("Neo", fac.Trinity.id, "war", was)).error, "changed");
+    assert.equal(rows(), had);
+  });
+
+  test("a faction that ends leaves no relation behind", async () => {
+    await rel("Neo", fac.Trinity.id, "war", 0);
+    const known = [[fac.Neo.id, fac.Neo.rev]];
+    assert.equal((await act("Trinity", { do: "end", name: "Nebula" })).ok, true);
+    const r = await call(t, "arp/renew", B, { factions: known });
+    assert.deepEqual(r.json.factions[0].relations, [[1, 1, 0], [2, 2, 0]], "its enemy hears it");
+    assert.equal((await rel("Neo", fac.Trinity.id, "war", 0)).error, "no_side");
+  });
+});
+
 describe("central factions", () => {
   let t;
   let admin;
