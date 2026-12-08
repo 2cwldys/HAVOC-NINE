@@ -60,6 +60,9 @@
 //            was there at its end and played minSeconds of it: (matchXp, and winXp for a result
 //            rated on the H9 ladder and won) x their kills-to-deaths factor x their H9 ladder
 //            rating / 1000, each factor kept within its admin-set bounds
+//   a level  of a proven player's character, adventure or roleplay (POST .../compete/character):
+//            characterXp x the level reached, each level of a character (its name) once an account.
+//            Roleplay maps count here; UNRANKED, unauthenticated and listen servers do not
 // Lv = 1 + (experience / xpBase) ^ (1 / xpPower), rounded down, from 1 to 99; Lv 0 with none. Play
 // only raises it (a void takes back the voided match's experience, and a season's reset keeps it).
 // H9's site admins set the tuning (POST /api/presence/compete/levels, which answers with
@@ -86,7 +89,7 @@
 // Every limit is a setting, and 0 turns one off.
 
 import path from "node:path";
-import { cleanMap, cleanText, roleplayMap } from "./modes.js";
+import { adventureMap, cleanMap, cleanText, roleplayMap } from "./modes.js";
 import { backupDatabase } from "../../lib/db.js";
 
 // Either form: the 32 hex an engine sends today, or the seven base36 it sends once
@@ -95,6 +98,7 @@ import { backupDatabase } from "../../lib/db.js";
 const CLIENT_ID = /^(?:[0-9a-f]{32}|[0-9a-z]{7})$/;
 const LADDERS = ["match", "dm"];
 const HOWS = ["finished", "forfeit", "cancelled"];
+const MAX_LEVELS = 32; // characters' levels in one call
 const iso = (t) => (t ? new Date(t * 1000).toISOString().replace(/\.\d+Z$/, "Z") : null);
 const whole = (v, max = 1e9) => (Number.isSafeInteger(v) && v >= 0 ? Math.min(v, max) : 0);
 const kindOf = (scope) => (scope === "n" ? "network" : scope.startsWith("c:") ? "community" : "server");
@@ -171,6 +175,7 @@ export const LEVEL_DEFAULTS = Object.freeze({
   eloMultMin: 0.5,
   eloMultMax: 2,
   killXp: 1,
+  characterXp: 10,
   xpBase: 20,
   xpPower: 2.3,
 });
@@ -178,7 +183,7 @@ export const LEVEL_DEFAULTS = Object.freeze({
 const LEVEL_RANGES = {
   matchXp: [0, 100000], winXp: [0, 100000],
   kdaMin: [0, 100], kdaMax: [0, 100], eloMultMin: [0, 100], eloMultMax: [0, 100],
-  killXp: [0, 1000], xpBase: [1, 1000000], xpPower: [1, 5],
+  killXp: [0, 1000], characterXp: [0, 10000], xpBase: [1, 1000000], xpPower: [1, 5],
 };
 
 // A typical hour of active play, for the LEVELS tab's estimate (levelEstimate): this many matches
@@ -363,6 +368,11 @@ export function createCompete(deps) {
     xpPlayed: db.prepare(`SELECT COALESCE(SUM(x.xp), 0) AS xp FROM compete_xp x JOIN compete_matches m ON m.id = x.match_id
       WHERE x.account_id = ? AND m.status <> 'voided'`),
     xpAdjusted: db.prepare("SELECT COALESCE(SUM(after - before), 0) AS xp FROM compete_adjustments WHERE account_id = ? AND field = 'xp'"),
+    charXpAdd: db.prepare("INSERT OR IGNORE INTO compete_character_xp (account_id, character, level, xp, server, at) VALUES (?, ?, ?, ?, ?, ?)"),
+    charXp: db.prepare("SELECT COALESCE(SUM(xp), 0) AS xp FROM compete_character_xp WHERE account_id = ?"),
+    charXpToday: db.prepare("SELECT COALESCE(SUM(xp), 0) AS n FROM compete_character_xp WHERE account_id = ? AND at >= ?"),
+    charXpOn: db.prepare("SELECT DISTINCT account_id FROM compete_character_xp WHERE server = ? AND at >= ? AND at <= ?"),
+    charXpVoid: db.prepare("UPDATE compete_character_xp SET xp = 0 WHERE server = ? AND at >= ? AND at <= ?"),
     xpOfMatch: db.prepare("SELECT account_id FROM compete_xp WHERE match_id = ?"),
     xpDrop: db.prepare("DELETE FROM compete_xp WHERE match_id = ?"),
     // what an account has been given since a UTC day began, for the daily limits: experience, and points gained on the H9 ladder
@@ -374,7 +384,7 @@ export function createCompete(deps) {
       ON CONFLICT(account_id) DO UPDATE SET level = excluded.level, xp = excluded.xp, rule = excluded.rule, updated_at = excluded.updated_at`),
     levelGet: db.prepare("SELECT level, xp, rule FROM compete_levels WHERE account_id = ?"),
     levelAccounts: db.prepare(`SELECT account_id FROM compete_ratings WHERE scope = 'n' AND ladder = 'match' UNION SELECT account_id FROM compete_levels
-      UNION SELECT account_id FROM compete_xp UNION SELECT account_id FROM compete_adjustments WHERE field = 'xp'`),
+      UNION SELECT account_id FROM compete_xp UNION SELECT account_id FROM compete_character_xp UNION SELECT account_id FROM compete_adjustments WHERE field = 'xp'`),
     seasonNow: db.prepare("SELECT * FROM compete_seasons WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1"),
     seasonById: db.prepare("SELECT * FROM compete_seasons WHERE id = ?"),
     seasonsPast: db.prepare("SELECT * FROM compete_seasons WHERE ended_at IS NOT NULL ORDER BY id DESC"),
@@ -446,6 +456,12 @@ export function createCompete(deps) {
   // that adds to it, so a server that stops being rated under a match loses the match, not only its next one.
   function ratedWhy(server, map) {
     if (roleplayMap(map)) return "Roleplay maps are not rated.";
+    if (adventureMap(map)) return "Adventure maps are not rated.";
+    return serverWhy(server);
+  }
+
+  // Why nothing from this server counts, whatever the map, or null.
+  function serverWhy(server) {
     if (unrankedServer(server)) return "This server is UNRANKED on havoc9.org: its matches are not rated.";
     // not authenticated (preset.js): it runs something beside H9's official preset, has not listed what it runs, or its operator
     // set h9_authenticated 0
@@ -484,14 +500,18 @@ export function createCompete(deps) {
 
   // What an account may still be given today (UTC), of experience and of H9 ladder points; Infinity with the limit off.
   const dayStart = (t) => day(t) * 86400;
-  const xpRoom = (acct, t) => (c.xpPerDayMax > 0 ? Math.max(0, c.xpPerDayMax - q.xpToday.get(acct, dayStart(t)).n) : Infinity);
+  const xpRoom = (acct, t) => (c.xpPerDayMax > 0 ? Math.max(0, c.xpPerDayMax - q.xpToday.get(acct, dayStart(t)).n - q.charXpToday.get(acct, dayStart(t)).n) : Infinity);
   const eloRoom = (acct, t) => (c.eloGainPerDayMax > 0 ? Math.max(0, c.eloGainPerDayMax - q.eloToday.get(acct, dayStart(t)).n) : Infinity);
 
   // Experience into a match, as far as the account's day allows.
-  function giveXp(matchId, acct, xp, t, server) {
-    const room = xpRoom(acct, t);
-    const give = Math.min(xp, room);
+  function xpAllowed(acct, xp, t, server) {
+    const give = Math.min(xp, xpRoom(acct, t));
     if (give < xp && server) oddity("capped", server, "account " + acct, "an account reached its day's experience limit (xpPerDayMax " + c.xpPerDayMax + ")", t);
+    return give;
+  }
+
+  function giveXp(matchId, acct, xp, t, server) {
+    const give = xpAllowed(acct, xp, t, server);
     if (give > 0) q.xpAdd.run(matchId, acct, give);
   }
 
@@ -520,9 +540,9 @@ export function createCompete(deps) {
     return xp > 0 ? clamp(1 + Math.floor(Math.pow(xp / cfg.xpBase, 1 / cfg.xpPower) + 1e-9), 1, 99) : 0;
   }
 
-  // An account's career experience: every match's (kills and its end) that is not voided, and the
-  // admins' adjustments; never below 0.
-  const careerXp = (accountId) => Math.max(0, q.xpPlayed.get(accountId).xp + q.xpAdjusted.get(accountId).xp);
+  // An account's career experience: every match's (kills and its end) that is not voided, its
+  // characters' levels, and the admins' adjustments; never below 0.
+  const careerXp = (accountId) => Math.max(0, q.xpPlayed.get(accountId).xp + q.charXp.get(accountId).xp + q.xpAdjusted.get(accountId).xp);
 
   // Works an account's level out again and keeps it.
   function relevel(accountId, t = now(), cfg = levelConfig()) {
@@ -1004,6 +1024,41 @@ export function createCompete(deps) {
     rc.json(200, { ok: true, match: m.id, rated: out.rated, why: out.why, changes });
   }, { csrf: false });
 
+  // { levels: [[h9_clientid, character, level], ...] }: characters that reached a level on this server. The answer names, in
+  // the same order, the experience each gave (0: nobody proven here, or that level of that character counted before), the
+  // account's whole experience and its level.
+  router.post("/api/presence/compete/character", async (req, res, rc) => {
+    const { server, body } = await signed(req, rc, 16384);
+    const no = serverWhy(server);
+    if (no) throw new HttpError(409, "not_rated", no);
+    if (!Array.isArray(body.levels) || !body.levels.length || body.levels.length > MAX_LEVELS) throw new HttpError(400, "bad_request", "levels: 1 to " + MAX_LEVELS + " entries.");
+    const levels = body.levels.map((e) => {
+      const name = Array.isArray(e) ? cleanText(e[1], 48) : "";
+      if (!name || !CLIENT_ID.test(String(e[0])) || !Number.isSafeInteger(e[2]) || e[2] < 2 || e[2] > 100) {
+        throw new HttpError(400, "bad_request", "levels: [h9_clientid, character, level from 2 to 100] entries.");
+      }
+      return [e[0], name.toLowerCase(), e[2]];
+    });
+    const t = now();
+    const cfg = levelConfig();
+    const index = clientIdIndex(server);
+    const given = [];
+    tx(() => {
+      for (const [cid, name, level] of levels) {
+        const acct = index.get(cid);
+        if (!acct || !provenNow(server, acct)) {
+          given.push({ xp: 0, proven: false });
+          continue;
+        }
+        const xp = xpAllowed(acct, Math.round(cfg.characterXp * level), t, server);
+        const added = q.charXpAdd.run(acct, name, level, xp, server, t).changes > 0;
+        if (added) relevel(acct, t, cfg);
+        given.push({ xp: added ? xp : 0, proven: true, total: careerXp(acct), level: levelOf(acct) });
+      }
+    });
+    rc.json(200, { ok: true, given });
+  }, { csrf: false });
+
   router.post("/api/presence/compete/rating", async (req, res, rc) => {
     const { server, body } = await signed(req, rc, 4096);
     const ladder = body.ladder === "dm" ? "dm" : "match";
@@ -1271,7 +1326,8 @@ export function createCompete(deps) {
   // UNRANKED: an H9 site admin's, for one server at a time. { unranked: true } and the server feeds
   // no table from then on: its open match ends, cancelled, and its next ones are refused. With
   // void: { from, to } (unix seconds or ISO times) and confirm: "VOID", every match it started in
-  // that time that is not voided already is voided, as one void each. { unranked: false } counts
+  // that time that is not voided already is voided, as one void each, and the experience characters'
+  // levels gave there in that time is taken back. { unranked: false } counts
   // it again from then on. Audited as presence.compete.server.unranked.
   const timeOf = (v) => (Number.isSafeInteger(v) ? v : typeof v === "string" && Number.isFinite(Date.parse(v)) ? Math.floor(Date.parse(v) / 1000) : null);
   router.post("/api/presence/compete/servers/:serverId", staffRoute(async (req, res, rc) => {
@@ -1300,6 +1356,9 @@ export function createCompete(deps) {
           voidMatch(m, null, rc.account, note || "the server was marked UNRANKED", t);
           voided++;
         }
+        const had = q.charXpOn.all(row.server, range.from, range.to);
+        q.charXpVoid.run(row.server, range.from, range.to);
+        for (const r of had) relevel(r.account_id, t);
       }
     });
     record(rc, "presence.compete.server.unranked", row.server, (body.unranked ? "UNRANKED" : "ranked again") +
@@ -1412,7 +1471,7 @@ export function createCompete(deps) {
     });
     cfgCache = null;
     const accounts = relevelAll(t);
-    record(rc, "presence.compete.levels", "levels", "career: xpBase " + settings.xpBase + ", xpPower " + settings.xpPower + ", killXp " + settings.killXp + ", matchXp " + settings.matchXp + ", winXp " + settings.winXp);
+    record(rc, "presence.compete.levels", "levels", "career: xpBase " + settings.xpBase + ", xpPower " + settings.xpPower + ", killXp " + settings.killXp + ", matchXp " + settings.matchXp + ", winXp " + settings.winXp + ", characterXp " + settings.characterXp);
     rc.json(200, { ok: true, settings, accounts, estimate: levelEstimate(settings) });
   }));
 
@@ -1488,7 +1547,7 @@ export function createCompete(deps) {
     if (!a) throw new HttpError(404, "not_found", "No such account.");
     rc.json(200, {
       rank: rankView(a, { viewer: rc.account }),
-      xp: { total: careerXp(a.id), played: Math.max(0, q.xpPlayed.get(a.id).xp), adjusted: q.xpAdjusted.get(a.id).xp },
+      xp: { total: careerXp(a.id), played: Math.max(0, q.xpPlayed.get(a.id).xp), characters: q.charXp.get(a.id).xp, adjusted: q.xpAdjusted.get(a.id).xp },
       next: (() => {
         const lv = levelOf(a.id);
         return lv >= 99 ? null : { level: lv + 1, xp: xpForLevel(levelConfig(), lv + 1) };

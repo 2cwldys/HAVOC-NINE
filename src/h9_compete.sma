@@ -39,6 +39,11 @@
  * the start, _rp_ or _tsrp_ inside) are never rated and nothing is sent from them.
  * h9_compete_ladder picks one by hand.
  *
+ * CHARACTERS. A proven player's character that gains a level, on an adventure or a roleplay map, gives
+ * its account career experience: msscript says so with the server command h9_career_level <slot>
+ * <level> <character>, and the plugin passes it on ("character"). h9web counts each level of a
+ * character once. Adventure maps (adv_ at the start) are not rated, as roleplay maps are not.
+ *
  * KILLS come from DeathMsg, which ts_matchmode relies on too. A headshot is marked when TSX's
  * client_death says so for the same kill; without it a kill counts as a body shot. Bots and HLTV
  * are left out, and so are suicides and kills by the world.
@@ -67,7 +72,7 @@
 #pragma dynamic 16384
 
 #define PLUGIN  "H9 Compete"
-#define VERSION "1.3"
+#define VERSION "1.4"
 #define AUTHOR  "2cwldys, after xjiro"
 
 #define MAX_BODY     12000   // h9_presence signs at most 12287 characters
@@ -76,10 +81,12 @@
 #define BATCH_ROOM   600     // what a kill entry and the closing brackets may take, at most
 #define CALL_TIMEOUT 15000
 #define END_TRIES    6
+#define MAX_LEVELS   32      // characters' levels kept while h9web has not taken them
 
 #define TASK_FLUSH   59310
 #define TASK_WATCH   59311
 #define TASK_DM      59312
+#define TASK_LEVELS  59313
 #define TASK_JOIN    59400   // + the slot
 
 #define LADDER_OFF   0
@@ -147,6 +154,15 @@ new g_sent_seq = 0;
 new g_last_code = 0;
 new g_last_error[64];
 
+// Characters' levels waiting for h9web, oldest first; the first g_lsent of them are on the way.
+new g_lid[MAX_LEVELS][33];
+new g_lname[MAX_LEVELS][49];
+new g_llevel[MAX_LEVELS];
+new g_lslot[MAX_LEVELS];
+new g_lgen[MAX_LEVELS];
+new g_ln = 0;
+new g_lsent = 0;
+
 new g_body[MAX_BODY];
 new g_len;
 new bool:g_full = false;
@@ -160,6 +176,7 @@ public plugin_init()
 	g_cv_ladder = register_cvar("h9_compete_ladder", "auto");
 	g_cv_notice = register_cvar("h9_compete_notice", "1");
 	register_srvcmd("h9_compete_status", "cmd_status");
+	register_srvcmd("h9_career_level", "cmd_level");
 	register_event("DeathMsg", "ev_death", "a");
 	g_maxplayers = min(get_maxplayers(), MAX_PLAYERS);
 	for (new i = 0; i <= MAX_PLAYERS; i++)
@@ -218,6 +235,7 @@ public plugin_cfg()
 	set_task(10.0, "task_flush", TASK_FLUSH, _, _, "b");
 	set_task(5.0, "task_watch", TASK_WATCH, _, _, "b");
 	set_task(20.0, "task_dm", TASK_DM);
+	set_task(15.0, "task_levels", TASK_LEVELS, _, _, "b");
 }
 
 // ---- which ladder this map plays ----------------------------------------------------------------
@@ -258,7 +276,7 @@ pick_ladder()
 	}
 	new map[64];
 	get_mapname(map, charsmax(map));
-	if (roleplay_map(map))
+	if (roleplay_map(map) || equali(map, "adv_", 4))
 	{
 		return LADDER_OFF;
 	}
@@ -1268,6 +1286,112 @@ public on_rating(EzHttpRequest:request_id)
 		ezjson_free(players);
 	}
 	ezjson_free(root);
+}
+
+// ---- characters' levels -------------------------------------------------------------------------
+
+/** h9_career_level <slot> <level> <character>: msscript's, when a character gains a level by play. */
+public cmd_level()
+{
+	new text[16], cid[33];
+	read_argv(1, text, charsmax(text));
+	new id = str_to_num(text);
+	read_argv(2, text, charsmax(text));
+	new level = str_to_num(text);
+	if (!get_pcvar_num(g_cv_on) || level < 2 || !is_human(id) || !client_id(id, cid))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (g_ln >= MAX_LEVELS)
+	{
+		log_amx("[H9] h9web has not taken %d characters' levels: one is lost", g_ln);
+		return PLUGIN_HANDLED;
+	}
+	read_argv(3, g_lname[g_ln], charsmax(g_lname[]));
+	if (!g_lname[g_ln][0])
+	{
+		return PLUGIN_HANDLED;
+	}
+	copy(g_lid[g_ln], charsmax(g_lid[]), cid);
+	g_llevel[g_ln] = level;
+	g_lslot[g_ln] = id;
+	g_lgen[g_ln] = g_gen[id];
+	g_ln++;
+	return PLUGIN_HANDLED;
+}
+
+public task_levels()
+{
+	if (!g_ln || g_lsent || !ready())
+	{
+		return;
+	}
+	body_begin();
+	app_raw(",^"levels^":[");
+	for (new i = 0; i < g_ln; i++)
+	{
+		app_raw(i ? ",[" : "[");
+		app_str(g_lid[i]);
+		app_raw(",");
+		app_str(g_lname[i]);
+		app_raw(",");
+		app_num(g_llevel[i]);
+		app_raw("]");
+	}
+	app_raw("]}");
+	new ud[1];
+	if (post_raw("/compete/character", "on_levels", ud, 0))
+	{
+		g_lsent = g_ln;
+	}
+}
+
+public on_levels(EzHttpRequest:request_id)
+{
+	new sent = g_lsent;
+	g_lsent = 0;
+	if (ezhttp_get_error_code(request_id) != EZH_OK)
+	{
+		return; // no answer: the same ones go again, and h9web counts each once
+	}
+	new code = ezhttp_get_http_code(request_id);
+	if (code == 429 || code >= 500)
+	{
+		return;
+	}
+	new EzJSON:root = ezhttp_parse_json_response(request_id);
+	if (code == 200 && root != EzInvalid_JSON && ezjson_object_has_value(root, "given", EzJSONArray))
+	{
+		new EzJSON:given = ezjson_object_get_value(root, "given");
+		new n = min(sent, ezjson_array_get_count(given));
+		for (new i = 0; i < n; i++)
+		{
+			new EzJSON:e = ezjson_array_get_value(given, i);
+			new xp = ezjson_object_get_number(e, "xp");
+			new id = g_lslot[i];
+			if (xp > 0 && g_lgen[i] == g_gen[id] && is_human(id))
+			{
+				client_print(id, print_chat, "[H9] %s reached level %d: +%d career XP (career level %d).", g_lname[i], g_llevel[i], xp, ezjson_object_get_number(e, "level"));
+			}
+			ezjson_free(e);
+		}
+		ezjson_free(given);
+	}
+	if (root != EzInvalid_JSON)
+	{
+		ezjson_free(root);
+	}
+	// taken, or refused for good (the server is not rated): they are done with
+	for (new i = sent; i < g_ln; i++)
+	{
+		new to = i - sent;
+		copy(g_lid[to], charsmax(g_lid[]), g_lid[i]);
+		copy(g_lname[to], charsmax(g_lname[]), g_lname[i]);
+		g_llevel[to] = g_llevel[i];
+		g_lslot[to] = g_lslot[i];
+		g_lgen[to] = g_lgen[i];
+	}
+	g_ln -= sent;
 }
 
 // ---- the console --------------------------------------------------------------------------------
