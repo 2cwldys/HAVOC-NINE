@@ -8,6 +8,9 @@
  TARGETNAME carries the meaning -- and in one place a spawnflag. Names match
  case-insensitively, but always as a WHOLE name.
 
+ Landing pads for ships are the exception: they have an entity of their own,
+ info_h9_dock (SPACEDOCK_MEASUREMENTS.txt).
+
  The matching cvars live in ts_matchmode.cfg; the matching commands (amx_tsm_obj,
  amx_tsm_siege) are documented in COMMANDS.txt.
 
