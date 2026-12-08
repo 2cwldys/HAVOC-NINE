@@ -2317,7 +2317,15 @@ here_answer(code, EzJSON:root)
 		for (new i = 0; i < count; i++)
 		{
 			new EzJSON:trip = ezjson_array_get_value(list, i)
-			ships_num("H9Ships_Coming", ezjson_object_get_number(trip, "ship"))
+			new EzJSON:riders = ezjson_object_get_value(trip, "riders")
+			if (ships_begin("H9Ships_Coming"))
+			{
+				callfunc_push_int(ezjson_object_get_number(trip, "ship"))
+				callfunc_push_int(ezjson_array_get_count(riders))
+				callfunc_push_int(ezjson_object_get_number(trip, "seconds"))
+				callfunc_end()
+			}
+			ezjson_free(riders)
 			ezjson_free(trip)
 		}
 		ezjson_free(list)

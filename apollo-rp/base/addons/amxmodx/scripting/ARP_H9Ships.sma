@@ -270,6 +270,8 @@ new g_FEnt                                       // the ship has left in the boo
 new g_PortAt                                     // when the register is told of this map again
 new g_MsgGo
 new Array:g_Coming                               // the ships that bring people
+new Array:g_ComeLeft                             // how many of them have not arrived yet, and until when they can
+new Array:g_ComeEnd
 new g_SShip[MAX_PLAYERS + 1]                     // the ship his character came here with, until he is aboard
 new g_SRider[MAX_PLAYERS + 1][RIDER]
 new g_SEnd[MAX_PLAYERS + 1]
@@ -973,8 +975,11 @@ bool:crew_uses(const sh[SHIP])
 		return false
 	if(g_Space && in_space(sh))
 		return get_playersnum() > 0
-	if(net_coming(sh[S_NUM]))
+	if(net_due(sh[S_NUM]))
 		return true
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_SShip[id] == sh[S_NUM] && is_user_connected(id))
+			return true
 	if(!sh[S_ENT] || !pev_valid(sh[S_ENT]))
 		return false
 
@@ -5326,7 +5331,11 @@ public H9Ships_HereBegin()
 	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
 		ArraySetCell(g_Ships,i,0,S_SEEN)
 	if(g_Coming)
+	{
 		ArrayClear(g_Coming)
+		ArrayClear(g_ComeLeft)
+		ArrayClear(g_ComeEnd)
+	}
 }
 
 public H9Ships_HereDone()
@@ -7764,13 +7773,29 @@ net_leave(now)
 
 // ---- the arrival
 
-// People are on their way here aboard this ship: it lands, and is not just there
-public H9Ships_Coming(num)
+// So many people are on their way here aboard this ship, for so many seconds: it lands, and is not just there
+public H9Ships_Coming(num,riders,seconds)
 {
 	if(!g_Coming)
+	{
 		g_Coming = ArrayCreate()
-	if(ArrayFindValue(g_Coming,num) < 0)
-		ArrayPushCell(g_Coming,num)
+		g_ComeLeft = ArrayCreate()
+		g_ComeEnd = ArrayCreate()
+	}
+	if(ArrayFindValue(g_Coming,num) >= 0)
+		return
+
+	ArrayPushCell(g_Coming,num)
+	ArrayPushCell(g_ComeLeft,riders)
+	ArrayPushCell(g_ComeEnd,get_systime() + seconds)
+}
+
+// Whether some of them can still arrive
+bool:net_due(num)
+{
+	new c = g_Coming ? ArrayFindValue(g_Coming,num) : -1
+
+	return c >= 0 && ArrayGetCell(g_ComeLeft,c) > 0 && get_systime() < ArrayGetCell(g_ComeEnd,c)
 }
 
 bool:net_coming(num)
@@ -7782,6 +7807,9 @@ public H9Ships_Aboard(id,num,const place[])
 	if(!g_StCentral || id < 1 || id > MAX_PLAYERS)
 		return
 
+	new c = g_Coming ? ArrayFindValue(g_Coming,num) : -1
+	if(c >= 0)
+		ArraySetCell(g_ComeLeft,c,ArrayGetCell(g_ComeLeft,c) - 1)
 	g_SShip[id] = num
 	g_SAsked[id] = false
 	g_SEnd[id] = get_systime() + NET_ARRIVE
