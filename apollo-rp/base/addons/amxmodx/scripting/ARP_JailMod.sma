@@ -28,11 +28,13 @@ new Float:g_JailOrigins[MAX_JAILS][3]
 new g_JailCommands[MAX_JAILS][32]
 // H9: a jail's own controls in the map, each one optional (jailmod.ini): its cage, the door that
 // shuts it; what opens and shuts it, fired to shut the cage on whoever is jailed there and to open
-// it for whoever is freed; and the panel police use to open and shut it by hand, a door of the
-// locked property g_JailProperty, which only police may use
+// it for whoever is freed; the glass door in the cage, which what opens and shuts the cage moves
+// with it; and the panel police use to open and shut it by hand. The panel and the glass door are
+// doors of the locked property g_JailProperty, which only police may use
 new g_JailCage[MAX_JAILS][33]
 new g_JailToggle[MAX_JAILS][33]
 new g_JailPanel[MAX_JAILS][33]
+new g_JailDoor[MAX_JAILS][33]
 new g_JailProperty[] = "h9_jail"
 new g_JailNum
 // H9: an adventure map: msscript takes the weapons out of a cuffed player's hands there, and gives them back
@@ -82,6 +84,7 @@ public plugin_init()
 
 	ARP_RegisterEvent("HUD_Render","EventHudRender")
 	ARP_RegisterEvent("Player_Cuffed","EventCuffed")
+	ARP_RegisterEvent("Property_Use","EventPropertyUse")
 	
 	register_event("ResetHUD","EventResetHUD","be")
 	register_event("DeathMsg","EventDeathMsg","a")
@@ -524,7 +527,7 @@ public ARP_Init()
 			copy(g_JailCommands[g_JailNum],32,Right)
 		}
 		// H9: the map's own controls of the cell
-		else if(equali(Buffer,"cage",4) || equali(Buffer,"toggle",6) || equali(Buffer,"panel",5))
+		else if(equali(Buffer,"cage",4) || equali(Buffer,"toggle",6) || equali(Buffer,"panel",5) || equali(Buffer,"door",4))
 		{
 			parse(Buffer,Left,32,Right,32)
 			remove_quotes(Right)
@@ -536,6 +539,8 @@ public ARP_Init()
 				copy(g_JailToggle[g_JailNum],32,Right)
 			else if(equali(Left,"panel"))
 				copy(g_JailPanel[g_JailNum],32,Right)
+			else if(equali(Left,"door"))
+				copy(g_JailDoor[g_JailNum],32,Right)
 		}
 	}	
 	
@@ -548,14 +553,14 @@ public ARP_Init()
 	return PLUGIN_CONTINUE
 }
 
-// H9: the jails' panels are the doors of one property of the map, g_JailProperty: locked, and open
-// to police (arp_police_access) alone. Made the first time a map's jail file names panels, and kept
-// in the map's own tables from then on.
+// H9: the jails' panels and glass doors are the doors of one property of the map, g_JailProperty:
+// locked, and open to police (arp_police_access) alone. Made the first time a map's jail file names
+// them, and kept in the map's own tables from then on.
 H9_JailPanels()
 {
 	new Any
 	for(new Count = 1;Count <= g_JailNum;Count++)
-		if(g_JailPanel[Count][0])
+		if(g_JailPanel[Count][0] || g_JailDoor[Count][0])
 			Any = 1
 	if(!Any)
 		return
@@ -568,33 +573,96 @@ H9_JailPanels()
 	}
 	
 	for(new Count = 1;Count <= g_JailNum;Count++)
+	{
 		if(g_JailPanel[Count][0] && !ARP_ValidDoorName(g_JailPanel[Count]))
 			ARP_AddDoor(g_JailPanel[Count],0,g_JailProperty)
+		if(g_JailDoor[Count][0] && !ARP_ValidDoorName(g_JailDoor[Count]))
+			ARP_AddDoor(g_JailDoor[Count],0,g_JailProperty)
+	}
 }
 
-// H9: jail Num's cage shut (Shut 1) or opened (0), by firing what opens and shuts it, when the
-// jail has both and the cage is not that way already nor moving. The cage is a door: at rest where
-// it shuts the cell (its origin 0 0 0) or moved off it, open. By is the player it is done for.
+#define H9_DOOR_NONE    -2
+#define H9_DOOR_MOVING  -1
+
+// H9: how the map's door Name stands: 0 shut, at rest where the map has it (its origin 0 0 0); 1 open,
+// moved off it; H9_DOOR_MOVING; or H9_DOOR_NONE without a name or such a door
+H9_DoorState(const Name[])
+{
+	new Ent = Name[0] ? find_ent_by_tname(0,Name) : 0
+	if(Ent <= 0)
+		return H9_DOOR_NONE
+	
+	new Float:Origin[3],Float:Velocity[3]
+	entity_get_vector(Ent,EV_VEC_velocity,Velocity)
+	if(vector_length(Velocity) > 0.0)
+		return H9_DOOR_MOVING
+	
+	entity_get_vector(Ent,EV_VEC_origin,Origin)
+	return vector_length(Origin) > 1.0 ? 1 : 0
+}
+
+// H9: every door of the map with this name, used once
+H9_UseDoors(const Name[],By)
+{
+	new Ent
+	while((Ent = find_ent_by_tname(Ent,Name)) > 0)
+		force_use(By,Ent)
+}
+
+// H9: jail Num shut (Shut 1) or opened (0), its cage and the glass door in it, when the jail has a
+// cage and what opens and shuts it and the cage is not moving. What opens and shuts it moves both at
+// once, so it is fired only when both have to move; a glass door that police opened or shut by itself
+// is not turned the wrong way. By is the player it is done for.
 H9_SetCage(Num,Shut,By)
 {
 	if(Num < 1 || Num > g_JailNum || !g_JailCage[Num][0] || !g_JailToggle[Num][0])
 		return
 	
-	new Cage = find_ent_by_tname(0,g_JailCage[Num]),Toggle = find_ent_by_tname(0,g_JailToggle[Num])
-	if(Cage <= 0 || Toggle <= 0)
+	new Cage = H9_DoorState(g_JailCage[Num]),Door = H9_DoorState(g_JailDoor[Num]),Toggle = find_ent_by_tname(0,g_JailToggle[Num])
+	if(Cage < 0 || Toggle <= 0)
 		return
 	
-	new Float:Origin[3],Float:Velocity[3]
-	entity_get_vector(Cage,EV_VEC_origin,Origin)
-	entity_get_vector(Cage,EV_VEC_velocity,Velocity)
-	if(vector_length(Velocity) > 0.0)
+	if(Cage == Shut && (Door == Shut || Door == H9_DOOR_NONE))
+	{
+		force_use(By,Toggle)
 		return
+	}
 	
-	new Open = vector_length(Origin) > 1.0
-	if(Open != Shut)
-		return
+	if(Cage == Shut)
+		H9_UseDoors(g_JailCage[Num],By)
+	if(Door == Shut)
+		H9_UseDoors(g_JailDoor[Num],By)
+}
+
+// H9: a cell's panel moves the cage and its glass door at once. While the glass door does not stand as
+// the cage does, the panel opens or shuts the cage and leaves the glass door where it already is, so
+// that a raised cage never leaves a shut glass door standing.
+public EventPropertyUse(Name[],Data[],Len)
+{
+	new Ent = Data[1],Target[33]
+	if(!is_valid_ent(Ent))
+		return PLUGIN_CONTINUE
 	
-	force_use(By,Toggle)
+	entity_get_string(Ent,EV_SZ_targetname,Target,32)
+	if(!Target[0])
+		return PLUGIN_CONTINUE
+	
+	for(new Count = 1;Count <= g_JailNum;Count++)
+	{
+		if(!g_JailDoor[Count][0] || !equali(g_JailPanel[Count],Target))
+			continue
+		
+		new Cage = H9_DoorState(g_JailCage[Count]),Door = H9_DoorState(g_JailDoor[Count])
+		if(Cage == H9_DOOR_NONE || Door == H9_DOOR_NONE || (Cage == Door && Cage >= 0))
+			return PLUGIN_CONTINUE
+		
+		if(Cage >= 0)
+			H9_SetCage(Count,Cage,Data[0])
+		
+		return PLUGIN_HANDLED
+	}
+	
+	return PLUGIN_CONTINUE
 }
 
 public EventDeathMsg()

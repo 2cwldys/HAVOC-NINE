@@ -299,10 +299,10 @@ CONTENTS
               arp_h9_rope_length (150; live) and arp_h9_cuffsprite (plugin 1, arp.cfg 1; 0 = no symbol, as stock; a
               change to 1 needs a map change).
 
-4.7  JAILS THAT SHUT A REAL CELL  [ORIGIN 11, 13]
-     What     a jail can name its cell's own cage and wall panel, and jailing a player shuts the cage on him.
+4.7  JAILS THAT SHUT A REAL CELL  [ORIGIN 11, 13, 86]
+     What     a jail can name its cell's own cage, glass door and wall panel, and jailing a player shuts the cage and the door on him.
      You see  the four cells of the hive's Alexandria jail shut and open as a player is jailed and freed. Their
-              panels are the doors of one locked property, h9_jail, that only police use.
+              panels and glass doors are the doors of one locked property, h9_jail, that only police use: E on the panel or on the door.
      Switch   none. The map's jailmod.ini is data. A map with no jailmod.ini has no jails, and the plugin still runs.
 
 4.8  THE PPSH-41, THE LASER RIFLE AND THE RED LASER MG42 AS ITEMS  [docs\ARP_CONTENT.txt 5; ORIGIN 34, 69]

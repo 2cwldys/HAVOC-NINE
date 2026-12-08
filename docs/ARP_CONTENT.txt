@@ -823,7 +823,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   A property with an owner keeps what its owner set: it is not renamed, deleted or repriced (a Midgar Office that has an owner still receives the doors of an unowned kiosk and unowned cells), and an
   admin settles the rest by hand. The prices apply at the next map start.
 
-  h9_tsrp_hive: 130 properties, 224 door names (228 entities; the jails' four wall panels, al_jail1act to 4act, are h9_jail's and are not in the file)
+  h9_tsrp_hive: 130 properties, 224 door names (228 entities; the cells' four wall panels, al_jail1act to 4act, and glass doors, al_cell1d to 4d, are h9_jail's and are not in the file)
   104 are for sale until somebody has one: 11 stand open to anyone until then (the public fronts of the shops and the clinic's gate), 3 are sealed to the Medical Division and keyholders (its letter
   keeps opening the doors after a sale), and 90 are homes and businesses sealed until bought.
   The other 26 are state property: 19 sealed to the Ministry's guards (the police letter a, or the Lord Minister's g) and 7 open to everyone.
@@ -861,7 +861,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   h9_al_cafe_fortress       Cafe Fortress (H&C Coffee)     al_cafe.fortress, al_cafefortress                                           110000  no      -
   h9_al_kline               K-Line Super Store             al_klinedoor                                                                 29000  yes     -
   h9_al_midgar_lab          Midgar Lab                     al_midgar.lab.gate.one, al_labentbutton                                      57000  yes     b
-  h9_al_detention           Ministry Detention Facility    al_prisongate, al_armorygate, al_cell1d, al_cell2d, al_cell3d, al_cell4d         -  yes     a
+  h9_al_detention           Ministry Detention Facility    al_prisongate, al_armorygate                                                     -  yes     a
   h9_al_throne_room         Throne Room                    al_throneroom, al_thronegate                                                     -  yes     g
   h9_al_steakhouse          Ed's Steak House               al_edssteak, al_steakexit                                                    29000  yes     -
   h9_al_golgotha1           Golgotha Apartment 1           al_golgoapartment1                                                           29000  yes     -
@@ -1002,8 +1002,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     h9_al_kline: the south door of the supermarket (the open side is the park).
     h9_al_midgar_lab: the lab gate (the console al_labentbutton opens it; Midgar Lab Medical Officer inside); also the console itself,
     al_labentbutton, a use-only door brush whose target is al_midgar.lab.gate.one.
-    h9_al_detention: the prison gate, the armoury gate and the four glass doors of the cells (al_cell1d to al_cell4d, the doors in the cages; the
-    cages themselves, al_cell1 to al_cell4, and the cells' wall panels are the jail's, h9_jail).
+    h9_al_detention: the prison gate and the armoury gate. The cells' glass doors (al_cell1d to al_cell4d, the doors in the cages) and wall panels are
+    the jail's, h9_jail; the cages themselves, al_cell1 to al_cell4, are moved by ARP_JailMod.
     h9_al_throne_room: the throne room: the Lord Minister's own letter g.
     h9_al_steakhouse: the steak house of the lower level, entrance and exit: a place to run.
     h9_al_golgotha1: an apartment of the Golgotha block.
@@ -1130,8 +1130,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   NOT IN ANY PROPERTY. The hive has 276 door names; 224 are bound above, the jails' four wall panels are h9_jail's, and the other 48 are left out. Each is a real named door of the map,
   and arp_adddoor can bind one to a property by hand. A door a button, a manager or a switch of the map opens needs no property (nothing in this file shuts it either); a door with none of those
   and no use flag is shut to everyone and to the bots' walk until a property or a flag gives it a way open; every such door of Xenon and Alexandria but the vent below is in a property above.
-    JAIL DOORS (4): the cages of the four cells, al_cell1 to 4, which ARP_JailMod drives (jailmod.ini); the jails' four wall panels, al_jail1act to 4act, are h9_jail's. The glass doors in the cages,
-    al_cell1d to 4d, are bound to h9_al_detention above, so that police open them with the use key.
+    JAIL DOORS (4): the cages of the four cells, al_cell1 to 4, which ARP_JailMod drives (jailmod.ini); the cells' four wall panels, al_jail1act to 4act, and the glass doors in the
+    cages, al_cell1d to 4d, are h9_jail's (jailmod.ini: panel, door): police open them with the use key, and the panel moves the cage and the glass door together.
       (al_cell1, al_cell2, al_cell3, al_cell4)
     TWO NAMES TWO BUILDINGS WEAR (2): pc_edenoffice1 (the back office of the first Gear Guys, and a door of the south west Gear Guys compound, 6,000 units apart) and pc_skytechgate2
     (SkyTech, and a door east of the Romagna hall). A door row binds by name, so it would take both doors; neither is bound.
@@ -1269,7 +1269,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   TOWNS AND TREASURIES (docs\APOLLO_RP.txt, 11). With arp_h9_tax_treasury 1 the profit of a property that the server takes back goes to the treasury of the town the property is in. The town of a hive property
   is the city its internal name starts with: h9_al_ Alexandria (key al), h9_pc_ Paradise City (pc), h9_xe_ Xenon City (xe). Of the hive's 131 property names (the file's 130, and h9_jail, which ARP_JailMod makes)
-  39 are Alexandria's, 41 Paradise City's and 50 Xenon City's, and h9_jail is Alexandria's too (the cells and wall panels of the jail, al_cell1 to 4 and al_jail1act to 4act, are in the Alexandria district's jail:
+  39 are Alexandria's, 41 Paradise City's and 50 Xenon City's, and h9_jail is Alexandria's too (the cells, glass doors and wall panels of the jail, al_cell1 to 4, al_cell1d to 4d and al_jail1act to 4act, are in the Alexandria district's jail:
   jailmod.ini); no name of the file matches none, and a property an admin adds on the hive with a name of another form is in no town (its profit stays with it). On every other map, New Byzantium among them, the
   whole map is ONE town (key all). Each map's towns have their own row in arp_h9_treasury (the map's property table is part of the key), the faction that runs a town is msr until a row says ins, and the balance
   stays with the town whoever runs it. arp_h9_tax_towns lists the towns of the map you are on.
@@ -1320,7 +1320,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
    Paradise's 7 are pc_mdfacgate, pc_msrmdoffice1, pc_mdarmorydoor, the MSR gate's halves pc_MSRGATEUP and pc_MSRGATEDOWN and its two key panels
    pc_MSRGATEKEY, which move both halves 3 s after a use), 9 that a siege keeps shut
    (pc_mdcell1 to 4, xe_cp_prison2 to 5 and pc_mdelescreen1: the shut lines) and the throne room's 3 (al_thronegate, two turning doors, and al_throneroom: letter g, the head's room, never
-   opened by a siege); h9_jail's four wall panels (al_jail1act to 4act, made by ARP_JailMod) are a never line.
+   opened by a siege); h9_jail's four wall panels and four glass doors (al_jail1act to 4act, al_cell1d to 4d, made by ARP_JailMod) are a never line.
    WHO HIRES THE EIGHT LABOR PROTECTION JOBS (o p q r): an administrator; a player with the job right p (Security Associate to Senior Officer), pq or pqr (arp_setjobright); and, with
    arp_h9_holder_hire 1, the claimant of a town the Proletarians hold while he is on team 3 (every job that holds a letter of arp_h9_cops_pro; no job right is written to him). The
    claimant of a Ministry or Insurrection capture hires nothing by this rule.
