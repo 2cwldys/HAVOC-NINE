@@ -350,6 +350,11 @@ CONTENTS
               soldiers do the searches (arp_h9_town_law). What a patrol says is in the chat and, with h9_tts_npcs 1, spoken.
      Switch   arp_h9_law_take (plugin 0 = the search only fines, arp.cfg 1; live); h9_tts_npcs (plugin 0, h9_tts.cfg 1).
 
+4.13 SPAWN PROTECTION  [ORIGIN 90; ARP_H9SpawnGuard]
+     What     nobody can hurt a player for 15 seconds after a death, a join or a map change, on roleplay and adventure maps.
+     You see  he is a little translucent with a white light about him, as in the match modes, and reads how long it lasts. It ends when he attacks.
+     Off      arp_h9_spawnprotect 0.
+
 
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------

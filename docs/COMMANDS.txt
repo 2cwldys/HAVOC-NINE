@@ -2940,6 +2940,9 @@
    arp_h9_doorlock  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: a property's locked door that the map lets be used by hand opens with the use key only for who may open it (the owner, a key, the property's letters). 0: the map
        opens it for everybody, as stock ARP.
+   arp_h9_spawnprotect  (cvar, plugin default 0; configs\arp\arp.cfg ships "15")
+       The seconds nobody can hurt a player after he has come into the world: a death, a join, a map change. He is a little translucent with a white light about him, as in the match
+       modes (tsm_spawnprotect), and it ends when he attacks. Roleplay and adventure maps; no bots. 0: none. Live.
    arp_h9_heal  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        Heal in that menu: 1 lets a player offer to treat the one he looks at, who accepts or declines. Somebody with a medical job (arp_medical_access: the doctors and the
        enforcers of the Medical Division) needs no item. Everybody else uses up a First Aid Kit, which gives 15 percent and is of no use to somebody below half of his health;
