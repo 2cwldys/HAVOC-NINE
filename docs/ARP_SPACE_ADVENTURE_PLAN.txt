@@ -591,6 +591,8 @@ On havoc9.org now (players of 1.70 notice nothing of the central part):
             half is installed.
   BUILT     The link to Communities is hidden in the site's menu (one rule in havoc9.org\styles.css).
             central_debug has pages for factions and ships.
+  BUILT     central_debug checks the whole database and repairs what is wrong, shows who gained the most, every
+            table, and puts a character back to how it was.
 
 In the git copy, to try:
 

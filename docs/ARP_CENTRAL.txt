@@ -162,6 +162,10 @@ A site admin gives and takes the rights in central_debug (Central admins) or on 
 admin page. A change counts in the game within a minute. Site admins have every right.
 
 central_debug changes players' factions and ships too (the pages Factions and Ships).
+It also finds faults in the whole database and repairs them (Check and repair), shows who
+gained the most money and items, puts a character back to how it was before a line of the
+log, brings a deleted one back, and shows every table. tools\central_debug\README.txt has
+all of it.
 
   arp_central_model <name or #userid> <model>    put a model on a player, with or
                                                  without a uniform
