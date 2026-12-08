@@ -1504,7 +1504,7 @@ RecruitBounty(id,Team)
 	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin("H9Wanted_List","ARP_H9Wanted.amxx") != 1)
 		return 0
 	callfunc_push_int(id)
-	callfunc_push_str(Text)
+	callfunc_push_array(Text,sizeof Text,true)
 	callfunc_push_int(255)
 	callfunc_end()
 
