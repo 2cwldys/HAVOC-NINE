@@ -3198,6 +3198,9 @@
        his enemies and drawn with the depth test (a wall hides it). A faction is the player's team field while Apollo RP's team play runs (ARP_TS writes the team of his job,
        tsrp_roambots each citizen's): the Middle Sea Republic and the Insurrection are hostile always, and while any town is in siege every faction is hostile to the other
        two. 0: no marks. Read live.
+   arp_h9_marks_stars  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: the members of a faction that has a bounty on a player see 1 to 5 stars over his head: how wanted he is with their own faction, as his WANTED panel shows it. They stand above
+       the red mark, the handcuff symbol and the typing bubble. None over a disguised player. 0: no stars. A change from 0 to 1 needs a map change.
    arp_h9_marks_height  (cvar, plugin default 52; configs\arp\arp.cfg ships 52)
        The mark's height over a player's origin (his hull's centre), in units: 52 is about 88 over his feet. Read live.
    arp_h9_marks_scale  (cvar, plugin default 0.25; configs\arp\arp.cfg ships 0.25)

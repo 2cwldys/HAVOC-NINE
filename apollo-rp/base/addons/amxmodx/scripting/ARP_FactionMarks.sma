@@ -1,9 +1,11 @@
 #include <amxmodx>
+#include <amxmisc>
 #include <fakemeta>
 #include <ApolloRP>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Siege>
 #include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Wanted>
 
 // H9: ARP_FactionMarks -- a red mark over the head of a player of a hostile faction, seen only by his enemies (docs\ARP_SIEGE.txt, 9).
 //
@@ -19,11 +21,25 @@
 // while its player is dead, gone or invisible, and follows his head at every one of his frames (arp_h9_marks_height over his origin). AddToFullPack sends a mark only to a
 // viewer it is hostile to: his own side never sees one over him, and he never sees his own.
 //
+// THE STARS (arp_h9_marks_stars): the members of a faction that has a bounty on a player see over his head how wanted he is with them, 1 to 5 gold stars (sprites/h9_wanted.spr, made by
+// modelling/arpicons/make_wanted_sprite.py; the stars of the WANTED panel, ARP_H9Wanted). Another faction sees its own count, or none. One entity for each player slot, as for the marks;
+// AddToFullPack gives each viewer the frame of his own faction, and the height: just over the head, or above the red mark when he sees that one, above the handcuff symbol, and above the
+// typing bubble.
+//
 // Its cvars: arp_h9_marks 0 (stock Apollo RP: no marks; arp.cfg ships 1), arp_h9_marks_height 52 (units over the origin, which is the hull's centre: about 88 over the feet),
 // arp_h9_marks_scale 0.25. All read live. Without the sprite the plugin says so once and makes no mark; without ARP_Siege a siege is never on, and only the Middle Sea Republic
 // and the Insurrection mark each other.
 
 #define FM_MARK_SPR "sprites/tsm_obj_mark.spr"
+
+#define FM_STARS_SPR "sprites/h9_wanted.spr"
+#define FM_STARS_SCALE 0.22                     // 28 by 6 units
+#define FM_STARS_HEAD 47.0                      // the stars' middle over his origin: with nothing else there
+#define FM_STARS_CUFFS 74.0                     // over the handcuff symbol, whose top is at 68
+#define FM_STARS_GAP 6.0                        // over the top of the red mark and of the typing bubble
+#define FM_MARK_HALF 32.0                       // half the height of the red mark's picture, at a scale of 1
+
+#define FM_TYPING_HALF 48.0                     // and half the typing bubble's
 
 #define FM_EF_NODRAW 128
 #define FM_MOVETYPE_NOCLIP 8
@@ -39,6 +55,14 @@ new p_TeamsOn
 new g_Mark[MAX_PLAYERS + 1]                     // the mark entity of each player slot, 0 when none was made
 new g_Owner[2048]                               // edict -> the player slot whose mark it is, 0 for any other entity
 new bool:g_MarkOk                               // the sprite is installed and precached
+new p_Stars
+new g_StarEnt[MAX_PLAYERS + 1]                  // the stars of each player slot
+new g_StarOwner[2048]                           // edict -> the player slot whose stars they are
+new bool:g_StarOk
+new g_Stars[MAX_PLAYERS + 1][MAX_PLAYERS + 1]   // player, viewer: the stars he sees over him, asked once a second
+new bool:g_StarAny[MAX_PLAYERS + 1]             // somebody sees some
+new bool:g_Cuffed[MAX_PLAYERS + 1]
+new g_Typing[MAX_PLAYERS + 1]                   // his typing bubble (ts_floatchat), 0 for none
 new bool:g_NoSiege                              // ARP_Siege is not loaded: no siege is ever on
 new g_Max
 new g_Faction[MAX_PLAYERS + 1]                  // his player-made faction, 0 for none
@@ -67,6 +91,46 @@ public marks_NativeFilter(const name[],index,trap)
 }
 
 public plugin_precache()
+{
+	marks_precache()
+	stars_precache()
+}
+
+// The sprite is needed by a client only when arp.cfg has the stars on
+stars_precache()
+{
+	if(!h9_cfg_num("arp_h9_marks_stars",0) || !file_exists(FM_STARS_SPR))
+		return
+
+	precache_model(FM_STARS_SPR)
+	g_StarOk = true
+	g_Max = min(get_maxplayers(),MAX_PLAYERS)
+
+	for(new id = 1;id <= g_Max;id++)
+	{
+		new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+		if(!ent)
+			break
+
+		engfunc(EngFunc_SetModel,ent,FM_STARS_SPR)
+		set_pev(ent,pev_classname,"arp_wanted_stars")
+		set_pev(ent,pev_owner,id)
+		set_pev(ent,pev_movetype,FM_MOVETYPE_NOCLIP)
+		set_pev(ent,pev_solid,FM_SOLID_NOT)
+		// solid and unlit, so that they read in the dark: ARP_JailMod's handcuff symbol says why a renderamt of 0 under this renderfx does it
+		set_pev(ent,pev_rendermode,kRenderNormal)
+		set_pev(ent,pev_renderfx,kRenderFxNoDissipation)
+		set_pev(ent,pev_renderamt,0.0)
+		set_pev(ent,pev_scale,FM_STARS_SCALE)
+		set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
+
+		g_StarEnt[id] = ent
+		if(ent < sizeof g_StarOwner)
+			g_StarOwner[ent] = id
+	}
+}
+
+marks_precache()
 {
 	if(!file_exists(FM_MARK_SPR))
 	{
@@ -123,12 +187,21 @@ public plugin_init()
 	p_Height = register_cvar("arp_h9_marks_height","52")
 	p_Scale = register_cvar("arp_h9_marks_scale","0.25")
 
+	p_Stars = register_cvar("arp_h9_marks_stars","0")
+
 	// after every plugin's precache, so the marks are known to exist
 	if(g_MarkOk)
 	{
 		register_forward(FM_PlayerPostThink,"marks_PostThink",1)
 		register_forward(FM_AddToFullPack,"marks_AddToFullPack",0)
 		set_task(1.0,"marks_relations",_,_,_,"b")
+	}
+	if(g_StarOk)
+	{
+		register_forward(FM_PlayerPostThink,"stars_PostThink",1)
+		register_forward(FM_AddToFullPack,"stars_AddToFullPack",0)
+		register_forward(FM_AddToFullPack,"stars_AddToFullPackPost",1)
+		set_task(1.0,"stars_ask",_,_,_,"b")
 	}
 }
 
@@ -147,7 +220,11 @@ public ARP_Error(const Reason[])
 public client_disconnected(id)
 {
 	if(id >= 1 && id <= MAX_PLAYERS)
+	{
 		marks_hide(id)
+		stars_hide(id)
+		g_StarAny[id] = false
+	}
 }
 
 marks_hide(id)
@@ -161,7 +238,149 @@ marks_hide(id)
 marks_hide_all()
 {
 	for(new id = 1;id <= g_Max;id++)
+	{
 		marks_hide(id)
+		stars_hide(id)
+	}
+}
+
+stars_hide(id)
+{
+	new ent = g_StarEnt[id]
+
+	if(ent > 0 && pev_valid(ent) && !(pev(ent,pev_effects) & FM_EF_NODRAW))
+		set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
+}
+
+bool:stars_cuffed(id)
+{
+	new name[4],status[16]
+	new plugin = is_plugin_loaded("ARP_JailMod.amxx",true)
+	if(plugin < 0)
+		return false
+	get_plugin(plugin,name,3,name,3,name,3,name,3,status,15)
+	if((!equal(status,"running") && !equal(status,"debug")) || callfunc_begin("H9_Cuffed","ARP_JailMod.amxx") != 1)
+		return false
+
+	callfunc_push_int(id)
+
+	return callfunc_end() > 0
+}
+
+// Once a second: how wanted each player is with the side of each viewer. A side is asked about once for each player
+public stars_ask()
+{
+	new side[MAX_PLAYERS + 1],first[MAX_PLAYERS + 1],bool:on = get_pcvar_num(p_Stars) > 0
+
+	for(new v = 1;v <= g_Max;v++)
+	{
+		side[v] = on && is_user_connected(v) && !is_user_bot(v) ? ARP_H9_SideOf(v) : 0
+		for(first[v] = 1;side[first[v]] != side[v];first[v]++) {}
+	}
+
+	for(new id = 1;id <= g_Max;id++)
+	{
+		g_StarAny[id] = false
+		if(!on || !is_user_alive(id) || is_user_bot(id))
+			continue
+
+		for(new v = 1;v <= g_Max;v++)
+		{
+			g_Stars[id][v] = !side[v] ? 0 : first[v] < v ? g_Stars[id][first[v]] : h9_wanted_stars(id,side[v])
+			if(g_Stars[id][v] && v != id)
+				g_StarAny[id] = true
+		}
+		if(g_StarAny[id])
+		{
+			g_Cuffed[id] = stars_cuffed(id)
+			g_Typing[id] = 0
+			for(new e = -1;(e = engfunc(EngFunc_FindEntityByString,e,"classname","ts_floatchat_bubble")) > 0;)
+				if(pev(e,pev_owner) == id)
+				{
+					g_Typing[id] = e
+
+					break
+				}
+		}
+	}
+}
+
+// Every frame of a player: his stars go with him while somebody sees some
+public stars_PostThink(id)
+{
+	if(id < 1 || id > g_Max)
+		return FMRES_IGNORED
+
+	new ent = g_StarEnt[id]
+	if(ent <= 0 || !pev_valid(ent))
+		return FMRES_IGNORED
+
+	if(!g_StarAny[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0))
+	{
+		stars_hide(id)
+
+		return FMRES_IGNORED
+	}
+
+	new Float:org[3]
+	pev(id,pev_origin,org)
+	org[2] += FM_STARS_HEAD
+	engfunc(EngFunc_SetOrigin,ent,org)
+	if(pev(ent,pev_effects) & FM_EF_NODRAW)
+		set_pev(ent,pev_effects,pev(ent,pev_effects) & ~FM_EF_NODRAW)
+
+	return FMRES_IGNORED
+}
+
+// They go only to a viewer whose faction wants him
+public stars_AddToFullPack(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent <= 0 || ent >= sizeof g_StarOwner || !g_StarOwner[ent])
+		return FMRES_IGNORED
+
+	new id = g_StarOwner[ent]
+	if(host < 1 || host > g_Max || host == id || !g_Stars[id][host])
+	{
+		forward_return(FMV_CELL,0)
+
+		return FMRES_SUPERCEDE
+	}
+
+	return FMRES_IGNORED
+}
+
+// with as many as his faction gives, above what else he sees over that head
+public stars_AddToFullPackPost(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent <= 0 || ent >= sizeof g_StarOwner || !g_StarOwner[ent] || !get_orig_retval())
+		return FMRES_IGNORED
+
+	new id = g_StarOwner[ent],Float:org[3],Float:up = FM_STARS_HEAD
+	if(host < 1 || host > g_Max || host == id)
+		return FMRES_IGNORED
+
+	if(g_Cuffed[id])
+		up = floatmax(up,FM_STARS_CUFFS)
+
+	new mark = g_Mark[id]
+	if(mark > 0 && pev_valid(mark) && !(pev(mark,pev_effects) & FM_EF_NODRAW) && marks_hostile(id,host,marks_faction(id),marks_faction(host)))
+		up = floatmax(up,get_pcvar_float(p_Height) + FM_MARK_HALF * floatclamp(get_pcvar_float(p_Scale),0.05,2.0) + FM_STARS_GAP)
+
+	pev(id,pev_origin,org)
+
+	new typing = g_Typing[id],Float:at[3],Float:size
+	if(typing > 0 && pev_valid(typing) && pev(typing,pev_owner) == id && !(pev(typing,pev_effects) & FM_EF_NODRAW))
+	{
+		pev(typing,pev_origin,at)
+		pev(typing,pev_scale,size)
+		up = floatmax(up,floatclamp(at[2] - org[2] + FM_TYPING_HALF * (size > 0.0 ? size : 1.0) + FM_STARS_GAP,0.0,128.0))
+	}
+
+	org[2] += up
+	set_es(es,ES_Origin,org)
+	set_es(es,ES_Frame,float(g_Stars[id][host] - 1))
+
+	return FMRES_IGNORED
 }
 
 // the side of a player: his team field while team play runs, a player-made faction's own on the team those share, 0 for none

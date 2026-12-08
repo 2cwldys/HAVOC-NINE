@@ -219,7 +219,7 @@
                 (the smugglers' copies the Black Market sells). docs\ARP_UNIFORMS.txt.
    Models       arp_h9_forcemodel 1 (plugin 0): while team play runs each faction wears a model of its list, arp_h9_models_msr, arp_h9_models_ins or arp_h9_models_pro;
                 arp_h9_pro_anymodel 1 lets a Proletarian wear any. docs\ARP_SIEGE.txt 8.
-   Marks        arp_h9_marks 1 (plugin 0): a red mark over the heads of a hostile faction, arp_h9_marks_height 52 units up, arp_h9_marks_scale 0.25 in size. docs\ARP_SIEGE.txt 9.
+   Marks        arp_h9_marks 1 (plugin 0): a red mark over the heads of a hostile faction, arp_h9_marks_height 52 units up, arp_h9_marks_scale 0.25 in size. arp_h9_marks_stars 1 (plugin 0): the stars of a wanted player over his head, for those his bounty is with. docs\ARP_SIEGE.txt 9.
    Searches     arp_h9_law_take 1 (plugin 0): a patrol's search takes what it fines for, unlicensed weapons and contraband. docs\ARP_WANTED.txt 4.
    Soldiers     arp_h9_follow 1 (plugin 0): .follow and .unfollow. arp_h9_hunters 3 (plugin 0: none): how many soldiers at once hunt a player with five stars;
                 arp_h9_hunters_all 6 on the whole server, from arp_h9_hunters_near 800 to arp_h9_hunters_far 2000 units of way off, again after

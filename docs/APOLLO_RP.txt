@@ -248,7 +248,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 92
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 93
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -477,6 +477,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     a red mark over an enemy faction's heads         arp_h9_marks (1; plugin 0),            0: no marks (docs\ARP_SIEGE.txt, 9)
                                                      arp_h9_marks_height (52),
                                                      arp_h9_marks_scale (0.25)
+    the stars of a wanted player over his head       arp_h9_marks_stars (1; plugin 0)       0: none (docs\ARP_WANTED.txt)
     each faction in its own models                   arp_h9_forcemodel (1; plugin 0),       0: everyone's own model (docs\ARP_SIEGE.txt, 8)
                                                      arp_h9_models_msr, arp_h9_models_ins,
                                                      arp_h9_models_pro (the lists),

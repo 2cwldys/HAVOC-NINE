@@ -49,6 +49,22 @@ stock h9_wanted_call(const func[],a,b,c,d = -1,none = 0)
 	return callfunc_end()
 }
 
+// The stars that the members of this side see over a player's head, 0 to 5
+stock h9_wanted_stars(id,side)
+{
+	new name[4],status[16],plugin = is_plugin_loaded("ARP_H9Wanted.amxx",true)
+	if(plugin < 0)
+		return 0
+	get_plugin(plugin,name,3,name,3,name,3,name,3,status,15)
+	if((!equal(status,"running") && !equal(status,"debug")) || callfunc_begin("H9Wanted_StarsFor","ARP_H9Wanted.amxx") != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(side)
+
+	return callfunc_end()
+}
+
 // The law of a town (arp_h9_town_law): while a faction holds the town a player stands in, its members are the police there. ARP_H9Wanted answers; 0 without it, outside every
 // town, in a town the Proletarians hold, without team play, and with arp_h9_town_law 0: the police are then who has the police access, as everywhere.
 #define H9_LAW_SIDE  0          // the side that holds the town he stands in (ARP_H9_SideOf's numbers)

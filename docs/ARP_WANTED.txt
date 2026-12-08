@@ -62,9 +62,12 @@ What is no crime:
    same player is paid for killing you once in 7 days (arp_h9_wanted_again); until then your bounty waits for somebody else. A bot
    that kills you gets nothing: only the bounty of its own faction is gone.
  * The recruiter of a faction that has a bounty on you does not take you in.
- * The faction that holds a town is the law there (arp_h9_town_law): its members cuff without Cuffs, jail and fine as police do, and that is
-   no crime. A place that asks for police before it can be robbed counts that faction's members and soldiers in their place. Its own
+ * The faction that holds a town is the law there (arp_h9_town_law): its members cuff without Cuffs, search, jail and fine as police do,
+   use the police's door breakers and inspect ships at a port of that town, and that is no crime. It needs no job: the membership is enough,
+   and it goes to the next holder with the town. A place that asks for police before it can be robbed counts that faction's members and soldiers in their place. Its own
    members cannot rob the shops and banks of the town. Outside the towns, and in a town the Proletarians hold, the police are the law.
+ * OVER YOUR HEAD the members of a faction that wants you see 1 to 5 stars (arp_h9_marks_stars): how wanted you are with THEIR faction.
+   Others see nothing, and a disguise hides them.
  * PAY IT to a member of the faction, player or bot: look at him and say /paybounty, or press E on him and take "Pay your bounty". The
    money comes from the wallet, then from the bank. A player who is paid keeps it (arp_h9_wanted_payee).
  * Somebody of the faction kills you: that faction's bounty is gone.
@@ -115,6 +118,7 @@ In configs\arp\arp.cfg:
    arp_h9_wanted_reward 0       what the killer of a wanted player gets, in percent of all the bounties on him; arp.cfg has 100
    arp_h9_wanted_again 7        the days until the same killer is paid for the same player again; 0: every time
    arp_h9_town_law 0            1: the faction that holds a town is the law there (section 1); arp.cfg has 1
+   arp_h9_marks_stars 0         1: the stars over a wanted player's head, for the members of the faction that wants him; arp.cfg has 1
    arp_h9_hunters 0             how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3
    arp_h9_hunters_all 6         the most on the whole server
    arp_h9_hunters_near 800, arp_h9_hunters_far 2000   the way from where one appears to him, at least and at most

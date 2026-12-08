@@ -789,6 +789,18 @@ public H9Wanted_Seen(viewer,id)
 	return side_keeps(side) ? bounty_of(id,side) : 0
 }
 
+// ARP_FactionMarks (callfunc): the stars, 0 to 5, that the members of this side see over a player's head: what their own faction wants him for. None over a disguised one
+public H9Wanted_StarsFor(id,side)
+{
+	new name[33]
+	if(!get_pcvar_num(p_On) || !person(id) || !side_keeps(side))
+		return 0
+
+	new bounty = bounty_of(id,side)
+
+	return bounty < 1 || h9_cover(id,name,32) ? 0 : h9_stars(bounty,get_pcvar_num(p_Attack))
+}
+
 // The bounties on a player for a panel (callfunc): "side|faction|bounty|1 when its bots attack him on sight, else 0", side as ARP_H9_SideOf has it, a line for each, the largest first, at most W_ROWS. Returns the
 // number of lines, 0 with the bounties off
 public H9Wanted_List(id,text[],len)
