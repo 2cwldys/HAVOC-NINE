@@ -1,0 +1,3237 @@
+#include <amxmodx>
+#include <amxmisc>
+#include <engine>
+#include <fakemeta>
+#include <ApolloRP>
+#include <ApolloRP_Chat>
+#include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Pay>
+#include <ApolloRP_NPCs>
+#include <ApolloRP_VGui>
+#define ST_WHO "factions"
+#include <ApolloRP_H9Store>
+
+// H9: ARP_H9Factions -- factions that players make (docs\ARP_FACTIONS.txt): founding, ranks and their rights, invitations, the bank. /faction opens
+// the faction window, or a menu in a game without it. Money is paid in and taken out at the banks and ATMs (ARP_H9_FactionBank).
+//
+// THE TEAM. All player-made factions share team 4 (ApolloRP_H9Teams.inc). This plugin tells the core who is in which (ARP_H9_FactionSet), and the core and ARP_TS put a
+// member on the team while the job is none of the Republic's or the Insurrection's: those two stay built in and come first. The game library hears it too (h9_faction,
+// reTS\dlls\h9_factions.cpp): on team 4 only members of one faction are teammates, and the scoreboard groups them by title.
+//
+// THE RANKS. Rank 0 is the leader's and there is one leader. The others have names and rights (FACTION_*) that the leader sets; nobody acts on who stands as high or
+// higher. Who joins gets the lowest.
+//
+// THE PAY. The leader gives each rank a pay, the own one too, up to arp_h9_factions_pay. On payday (ARP_Salary) it goes from the faction's bank to the bank account of every
+// member who is here and whose rank counts as the job (ARP_H9_RankPay), on top of the job's salary. A bank without the whole pay of a member pays that member nothing.
+//
+// THE PLAQUES. Who looks at a member reads the rank and the faction. The leader can hide it for all (F_HIDE), a member for himself (M_HIDE, an entry of /menu): then only
+// members of the same faction read it, and everybody else the job and its side (ARP_H9_FactionHide). The scoreboard, the towns and the member's own HUD name it always.
+//
+// THE BOOKS are HAVOC 9's central ones on a central server (the last part of this file), else rows in ARP's SQLite database. Every change is one st_begin ... st_commit, made before memory's money is set (ApolloRP_H9Store.inc).
+
+#pragma dynamic 32768
+
+#if !defined H9VGUI_FACTION_PROTOCOL
+	#define H9VGUI_FACTION_PROTOCOL 11  // the game draws the faction window and knows H9FacWin
+#endif
+
+#define FC_TASK 74411
+#define FW_TASK 74500        // + player: the rest of a long list for a window; + MAX_PLAYERS + 1 + player: of who can be invited
+#define FW_MSG 180           // the most bytes of one H9FacWin message
+#define FW_RATE 8
+#define FC_RANKS 6           // the most ranks of one faction, the leader's included
+#define FC_RNAME 24
+#define FC_PAGE 6
+#define FC_INVITES 4         // the invitations one player can have open
+#define FC_INVITE_SECS 300
+#define FC_MEMBERS 100       // a faction is written again in one step when a write failed: that text holds this many
+#define FC_BANK 2000000000
+#define FC_PAY 1000000        // no arp_h9_factions_pay is more
+#define FC_PAY_CENTRAL 30000 // the most the central database takes, as h9web's
+#define FC_PAID 24           // the members one change pays: its text holds them with what else changed on them
+#define FC_CENTRAL 100000    // the central database's factions have numbers above it
+#define FC_KNOWN 250         // the most a renew names, as h9web's
+
+enum { B_WAIT = 0, B_LOCAL, B_CENTRAL }
+
+enum _:FAC
+{
+	F_NUM,                   // its number: never used again
+	F_NAME[28],
+	F_BANK,
+	F_RANKS,                 // how many ranks
+	F_RIGHTS[FC_RANKS],
+	F_PAY[FC_RANKS],         // what each gets on payday
+	F_RNAMES[FC_RANKS * FC_RNAME],
+	F_HIDE,                  // 1: not on the members' plaques, for who is not one
+	F_RESAVE,                // a commit with it failed
+	F_REV                    // the central database's rev of it
+}
+
+enum _:MEM
+{
+	M_FAC,
+	M_KEY[36],
+	M_NAME[32],
+	M_RANK,
+	M_HIDE                   // 1: he has hidden it on his own plaque
+}
+
+enum
+{
+	A_NONE = 0,
+	A_EXIT,
+	A_MAIN,
+	A_PREV,
+	A_NEXT,
+	A_PICK,
+	A_FOUND,
+	A_FOUND_YES,
+	A_JOIN,
+	A_JOIN_YES,
+	A_MEMBERS,
+	A_INVITE,
+	A_IN,
+	A_OUT,
+	A_RANKS,
+	A_LEAVE,
+	A_LEAVE_YES,
+	A_DISSOLVE,
+	A_UP,
+	A_DOWN,
+	A_DISMISS,
+	A_LEADER,
+	A_LEADER_YES,
+	A_RIGHT,
+	A_RNAME,
+	A_RNEW,
+	A_RDEL,
+	A_RPAY,
+	A_WAGE,
+	A_PLAQUE,
+	A_SELF
+}
+
+enum
+{
+	L_MEMBERS = 1,
+	L_INVITE,
+	L_RANKS
+}
+
+new const g_RightName[FACTION_RIGHTS][] = {"Invite people","Promote and dismiss","Take money from the bank","Use the faction's ships","Leader's rooms in our towns"}
+
+new p_On
+new p_Fee
+new p_Pay
+new p_Window
+new p_Central
+new p_Lib                                        // h9_factions, 0 with a game library that does not know them
+new bool:g_Up
+
+new Array:g_Facs                                 // FAC
+new Array:g_Mems                                 // MEM
+new g_Next = 1
+new g_Books                                      // B_*: where the factions of this map are kept
+new Array:g_FacsOwn                              // g_Facs and g_Mems are these, this server's own,
+new Array:g_MemsOwn
+new Array:g_FacsC                                // or these, the central ones
+new Array:g_MemsC
+new Array:g_Unknown                              // central numbers that were asked for and are not known yet
+new Array:g_Dead                                 // and those that are no more
+new bool:g_Fresh                                 // the central database is to be asked soon
+new g_InFac[FAC]                                 // the one that is coming in
+new bool:g_Ready[MAX_PLAYERS + 1]                // ARP has loaded him
+new g_Wait[MAX_PLAYERS + 1]                      // what he did (A_*), until the central database answers
+new g_WaitAt[MAX_PLAYERS + 1]
+new g_WText[MAX_PLAYERS + 1][32]
+new g_WNum[MAX_PLAYERS + 1]
+new bool:g_Due[MAX_PLAYERS + 1]                  // it is his payday
+new g_ShortAt[MAX_PLAYERS + 1] = {-1,...}        // he was told that the bank cannot pay him, and what it had; -1: not told
+new g_LeadAt[MAX_PLAYERS + 1] = {-1,...}         // the same for the leader, about the members
+
+new g_Was[MAX_PLAYERS + 1][36]                   // the key of the character he played last in this stay
+new g_In[MAX_PLAYERS + 1]                        // what the core and the game were last told of a player
+new g_InRights[MAX_PLAYERS + 1]
+new g_Inv[MAX_PLAYERS + 1][FC_INVITES]           // the numbers of the factions that invite
+new g_InvTill[MAX_PLAYERS + 1][FC_INVITES]
+new g_CentralAt[MAX_PLAYERS + 1]
+
+new g_MAct[MAX_PLAYERS + 1][10]
+new g_MArg[MAX_PLAYERS + 1][10]
+new g_MFac[MAX_PLAYERS + 1]                      // the faction the menu is about
+new g_MKey[MAX_PLAYERS + 1][36]                  // the member it is about
+new g_MRank[MAX_PLAYERS + 1]
+new g_MName2[MAX_PLAYERS + 1][28]                // the name typed for a new faction
+new g_List[MAX_PLAYERS + 1]
+new g_LPage[MAX_PLAYERS + 1]
+new g_Ask[MAX_PLAYERS + 1]
+new g_Term[MAX_PLAYERS + 1]                      // the bank or ATM he is at
+new g_MsgFac                                     // H9FacWin
+new bool:g_Win[MAX_PLAYERS + 1]                  // his faction window is open
+new bool:g_WUp[MAX_PLAYERS + 1]                  // it comes up with the next DONE
+new g_WHead[MAX_PLAYERS + 1]                     // what was sent last, as sums: HEAD, RANK and INVITES,
+new g_WMems[MAX_PLAYERS + 1]                     // and MEMBERS
+new g_WParts[MAX_PLAYERS + 1]
+new g_WFrom[MAX_PLAYERS + 1] = {-1,...}          // the place in g_Mems where a list that is on its way goes on
+new g_WPeople[MAX_PLAYERS + 1]                   // the player where a list of who can be invited goes on
+new Float:g_WTok[MAX_PLAYERS + 1]
+new Float:g_WTokAt[MAX_PLAYERS + 1]
+new Trie:g_WWho                                  // a member's key to his number
+new Array:g_WKeys
+new g_WB[FW_MSG + 4]
+new g_WLen
+new g_WSum
+new g_MText[1024]
+new g_MLen
+new g_MKeys
+new g_MRow
+new const g_MName[] = "ARP_H9Factions"
+
+// ---------------------------------------------------------------------------------------------------------------------- the plugin
+
+public plugin_precache()
+{
+	arpvgui_precache()
+	g_MsgFac = engfunc(EngFunc_RegUserMsg,"H9FacWin",-1)
+}
+
+public ARP_Init()
+{
+	ARP_RegisterPlugin("Factions",ARP_VERSION,"H9","Factions that players make, with ranks, invitations and a bank")
+
+	// the core has registered arp_h9_factions; arp.cfg is executed only after this, so the switch is read from the file
+	p_On = register_cvar("arp_h9_factions","0")
+	p_Fee = register_cvar("arp_h9_factions_fee","100000")
+	p_Pay = register_cvar("arp_h9_factions_pay","0")
+	p_Window = register_cvar("arp_h9_faction_window","0")
+
+	if(!h9_cfg_num("arp_h9_factions",0))
+		return
+
+	new Handle:conn
+	if(!st_open(conn))
+	{
+		log_amx("[ARP] factions: there are none on this server: %s",g_StErr)
+		return
+	}
+
+	new bool:read = fc_read(conn)
+	SQL_FreeHandle(conn)
+	if(!read)
+	{
+		log_amx("[ARP] factions: they could not be read, so there are none until the next map: %s",g_StErr)
+		return
+	}
+	g_FacsOwn = g_Facs
+	g_MemsOwn = g_Mems
+	g_FacsC = ArrayCreate(FAC)
+	g_MemsC = ArrayCreate(MEM)
+	g_Unknown = ArrayCreate()
+	g_Dead = ArrayCreate()
+	g_WWho = TrieCreate()
+	g_WKeys = ArrayCreate(36)
+
+	ARP_RegisterEvent("Player_Ready","EventReady")
+	ARP_RegisterEvent("Player_Save","EventSave")
+	ARP_RegisterEvent("HUD_Render","EventHud")
+	ARP_RegisterEvent("Menu_Display","EventMenu")
+	ARP_RegisterChat("/faction","CmdFaction","- your faction: its people and ranks, or founding one")
+
+	g_Up = true
+}
+
+public plugin_init()
+{
+	arpvgui_init("arpfaction")
+	register_srvcmd("arp_h9_faction","CmdAdmin")
+
+	if(!g_Up)
+		return
+
+	st_order()
+	p_Lib = cvar_exists("h9_factions") ? get_cvar_pointer("h9_factions") : 0
+	p_Central = cvar_exists("arp_h9_central") ? get_cvar_pointer("arp_h9_central") : 0
+
+	register_menucmd(register_menuid(g_MName),1023,"MenuKey")
+	register_clcmd("arp_faction_name","CmdText")
+	register_clcmd("arp_faction_in","CmdText")
+	register_clcmd("arp_faction_out","CmdText")
+	register_clcmd("arp_faction_rank","CmdText")
+	register_clcmd("arp_faction_pay","CmdText")
+	register_clcmd("arp_faction_end","CmdText")
+	register_clcmd("h9fac","CmdWin")
+
+	set_task(1.0,"fc_tick",FC_TASK,_,_,"b")
+}
+
+public ARP_Error(const Reason[])
+{
+	#pragma unused Reason
+
+	remove_task(FC_TASK)
+	pause("d")
+}
+
+// The table has this column, a number, 0 in the rows of before. False: it could not be seen or made
+bool:fc_column(Handle:conn,const table[],const name[])
+{
+	new text[128],column[16],bool:there
+	formatex(text,charsmax(text),"PRAGMA table_info(%s)",table)
+	new Handle:q = st_now(conn,text)
+	if(q == Empty_Handle)
+		return false
+	while(SQL_MoreResults(q))
+	{
+		SQL_ReadResult(q,1,column,charsmax(column))
+		if(equal(column,name))
+			there = true
+		SQL_NextRow(q)
+	}
+	SQL_FreeHandle(q)
+	if(there)
+		return true
+
+	formatex(text,charsmax(text),"ALTER TABLE %s ADD COLUMN %s INTEGER NOT NULL DEFAULT 0",table,name)
+	q = st_now(conn,text)
+	if(q == Empty_Handle)
+		return false
+	SQL_FreeHandle(q)
+
+	return true
+}
+
+// The tables, every faction, its ranks and its members. False: the read failed, and nothing may be written.
+bool:fc_read(Handle:conn)
+{
+	new const tables[][] =
+	{
+		"CREATE TABLE IF NOT EXISTS arp_h9_factions (id INTEGER PRIMARY KEY,name TEXT NOT NULL,bank INTEGER NOT NULL,gone INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)",
+		"CREATE TABLE IF NOT EXISTS arp_h9_faction_ranks (faction INTEGER NOT NULL,pos INTEGER NOT NULL,name TEXT NOT NULL,rights INTEGER NOT NULL,pay INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(faction,pos))",
+		"CREATE TABLE IF NOT EXISTS arp_h9_faction_members (member TEXT PRIMARY KEY,faction INTEGER NOT NULL,name TEXT NOT NULL,rank INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)",
+		"CREATE TABLE IF NOT EXISTS arp_h9_faction_log (at INTEGER NOT NULL,faction INTEGER NOT NULL,who TEXT NOT NULL,what TEXT NOT NULL)"
+	}
+
+	new Handle:q
+	for(new t;t < sizeof(tables);t++)
+	{
+		q = st_now(conn,tables[t])
+		if(q == Empty_Handle)
+			return false
+		SQL_FreeHandle(q)
+	}
+
+	// an older table gets the columns it does not have, with 0 in every row
+	if(!fc_column(conn,"arp_h9_faction_ranks","pay") || !fc_column(conn,"arp_h9_factions","hidden") || !fc_column(conn,"arp_h9_faction_members","hidden"))
+		return false
+
+	g_Facs = ArrayCreate(FAC)
+	g_Mems = ArrayCreate(MEM)
+
+	q = st_now(conn,"SELECT id,name,bank,gone,hidden FROM arp_h9_factions ORDER BY id")
+	if(q == Empty_Handle)
+		return false
+	while(SQL_MoreResults(q))
+	{
+		new f[FAC]
+		f[F_NUM] = SQL_ReadResult(q,0)
+		SQL_ReadResult(q,1,f[F_NAME],charsmax(f[F_NAME]))
+		f[F_BANK] = SQL_ReadResult(q,2)
+		f[F_HIDE] = SQL_ReadResult(q,4) ? 1 : 0
+		g_Next = max(g_Next,f[F_NUM] + 1)
+		if(!SQL_ReadResult(q,3))
+			ArrayPushArray(g_Facs,f)
+		SQL_NextRow(q)
+	}
+	SQL_FreeHandle(q)
+
+	q = st_now(conn,"SELECT faction,pos,name,rights,pay FROM arp_h9_faction_ranks ORDER BY faction,pos")
+	if(q == Empty_Handle)
+		return false
+	while(SQL_MoreResults(q))
+	{
+		new f[FAC],i = fac_find(SQL_ReadResult(q,0)),pos = SQL_ReadResult(q,1)
+		if(i >= 0 && pos >= 0 && pos < FC_RANKS)
+		{
+			ArrayGetArray(g_Facs,i,f)
+			SQL_ReadResult(q,2,f[F_RNAMES + pos * FC_RNAME],FC_RNAME - 1)
+			f[F_RIGHTS + pos] = SQL_ReadResult(q,3) & FACTION_ALL
+			f[F_PAY + pos] = clamp(SQL_ReadResult(q,4),0,FC_PAY)
+			f[F_RANKS] = max(f[F_RANKS],pos + 1)
+			ArraySetArray(g_Facs,i,f)
+		}
+		SQL_NextRow(q)
+	}
+	SQL_FreeHandle(q)
+
+	q = st_now(conn,"SELECT member,faction,name,rank,hidden FROM arp_h9_faction_members ORDER BY faction,rank,name")
+	if(q == Empty_Handle)
+		return false
+	while(SQL_MoreResults(q))
+	{
+		new m[MEM]
+		SQL_ReadResult(q,0,m[M_KEY],charsmax(m[M_KEY]))
+		m[M_FAC] = SQL_ReadResult(q,1)
+		SQL_ReadResult(q,2,m[M_NAME],charsmax(m[M_NAME]))
+		m[M_RANK] = SQL_ReadResult(q,3)
+		m[M_HIDE] = SQL_ReadResult(q,4) ? 1 : 0
+
+		new i = fac_find(m[M_FAC])
+		if(i >= 0)
+		{
+			m[M_RANK] = clamp(m[M_RANK],0,max(1,ArrayGetCell(g_Facs,i,F_RANKS) - 1))
+			ArrayPushArray(g_Mems,m)
+		}
+		SQL_NextRow(q)
+	}
+	SQL_FreeHandle(q)
+
+	return true
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- players
+
+public client_putinserver(id)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return
+
+	st_gone(id)
+	g_Ready[id] = false
+	g_Was[id][0] = 0
+	g_Wait[id] = A_NONE
+	pay_forget(id)
+	g_In[id] = 0
+	g_InRights[id] = 0
+	g_Ask[id] = A_NONE
+	g_MFac[id] = 0
+	g_CentralAt[id] = 0
+	g_Term[id] = 0
+	g_WTok[id] = 0.0
+	g_WTokAt[id] = 0.0
+	win_close(id,false)
+	arrayset(g_Inv[id],0,FC_INVITES)
+	arrayset(g_MAct[id],A_NONE,10)
+}
+
+public EventReady(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new id = Data[0]
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return PLUGIN_CONTINUE
+
+	// a central character comes from ARP_H9Central instead (H9Factions_Ready)
+	g_Ready[id] = true
+	if(g_Books != B_LOCAL)
+		return PLUGIN_CONTINUE
+
+	new key[36]
+	ARP_GetUserKey(id,key,35)
+	if(g_StKnown[id] && !equali(key,g_StKey[id]))
+		char_out(id)
+	st_loaded(id)
+	char_in(id)
+
+	// the name a member is listed with while away is the one last seen
+	new i = mem_find(g_StKey[id])
+	if(g_StKnown[id] && i >= 0)
+	{
+		new m[MEM],name[32]
+		ArrayGetArray(g_Mems,i,m)
+		get_user_name(id,name,31)
+		clean_text(name)
+		if(!equal(name,m[M_NAME]))
+		{
+			copy(m[M_NAME],charsmax(m[M_NAME]),name)
+			ArraySetArray(g_Mems,i,m)
+			st_begin()
+			st_mem(m)
+			st_commit()
+		}
+	}
+	tell(id)
+
+	return PLUGIN_CONTINUE
+}
+
+// The character in play is let go: nothing that was open or asked is another one's
+char_out(id)
+{
+	g_StKnown[id] = false
+	g_StKey[id][0] = 0
+	g_Wait[id] = A_NONE
+	g_Ask[id] = A_NONE
+	pay_forget(id)
+	g_Term[id] = 0
+	g_MFac[id] = 0
+	g_MName2[id][0] = 0
+	g_MKey[id][0] = 0
+	arrayset(g_MAct[id],A_NONE,10)
+	win_close(id,true)
+	if(is_user_connected(id))
+		tell(id)
+}
+
+// g_StKey is the key of the one in play now. An invitation is the character's it was made to.
+char_in(id)
+{
+	if(equali(g_Was[id],g_StKey[id]))
+		return
+
+	copy(g_Was[id],charsmax(g_Was[]),g_StKey[id])
+	arrayset(g_Inv[id],0,FC_INVITES)
+	arrayset(g_InvTill[id],0,FC_INVITES)
+}
+
+// Whether a character of his is in play. Between two of this server's characters ARP has none loaded
+bool:char_here(id)
+{
+	if(g_StKnown[id] && !g_StCentral && g_Books == B_LOCAL && !ARP_PlayerReady(id))
+		char_out(id)
+
+	return g_StKnown[id]
+}
+
+public EventSave(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	if(Data[0] >= 1 && Data[0] <= MAX_PLAYERS)
+		st_saving(Data[0])
+
+	return PLUGIN_CONTINUE
+}
+
+// The faction under the player's own lines of the HUD, unless his Job line names it (ARP_H9_JobShown: the rank and the title)
+public EventHud(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new id = Data[0]
+	if(Data[1] != HUD_PRIM || id < 1 || id > MAX_PLAYERS || !g_In[id] || !is_user_alive(id) || !ARP_PlayerReady(id))
+		return
+
+	new i = fac_find(g_In[id]),m = mem_find(g_StKey[id])
+	if(i < 0 || m < 0)
+		return
+
+	new job[64]
+	if(ARP_H9_JobShown(id,job,charsmax(job)))
+		return
+
+	new f[FAC]
+	ArrayGetArray(g_Facs,i,f)
+	ARP_AddHudItem(id,HUD_PRIM,0,"Faction: %s (%s)",f[F_NAME],f[F_RNAMES + ArrayGetCell(g_Mems,m,M_RANK) * FC_RNAME])
+}
+
+// The core asks for a title
+public ARP_H9_FactionAsk(num,title[],len)
+{
+	if(!g_Up)
+		return 0
+
+	new i = fac_find(num)
+	if(i < 0)
+		return title_other(num,title,len)
+
+	new f[FAC]
+	ArrayGetArray(g_Facs,i,f)
+
+	return copy(title,len - 1,f[F_NAME])
+}
+
+// The core and the game library hear what a player is a member of, when that changed
+tell(id)
+{
+	new num,rights,rank,f[FAC],i = -1,m = g_StKnown[id] ? mem_find(g_StKey[id]) : -1
+	if(m >= 0)
+	{
+		num = ArrayGetCell(g_Mems,m,M_FAC)
+		i = fac_find(num)
+		if(i < 0)
+			num = 0
+		else
+		{
+			ArrayGetArray(g_Facs,i,f)
+			rank = clamp(ArrayGetCell(g_Mems,m,M_RANK),0,FC_RANKS - 1)
+			rights = rank_rights(f,rank)
+		}
+	}
+
+	// dismissed, or the faction is no more; who did it himself hears it with the answer
+	if(g_StCentral && g_In[id] && !num && g_StKnown[id] && g_Wait[id] != A_LEAVE_YES && g_Wait[id] != A_DISSOLVE)
+		say(id,"You are no longer in your faction.")
+
+	if(num != g_In[id] && p_Lib)
+	{
+		if(num)
+			server_cmd("h9_faction %d %d ^"%s^"",id,num,f[F_NAME])
+		else
+			server_cmd("h9_faction %d 0",id)
+	}
+	if(num != g_In[id] || rights != g_InRights[id])
+		ARP_H9_FactionSet(id,num,rights)
+	if(num)
+	{
+		ARP_H9_FactionRank(id,f[F_RNAMES + rank * FC_RNAME],rank_pay(f,rank))
+		ARP_H9_FactionHide(id,f[F_HIDE] || ArrayGetCell(g_Mems,m,M_HIDE))
+	}
+
+	g_In[id] = num
+	g_InRights[id] = rights
+}
+
+tell_all()
+{
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_StKnown[id] && is_user_connected(id))
+			tell(id)
+}
+
+public fc_tick()
+{
+	new now = get_systime()
+	books_look()
+	pay_tick()
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_StKnown[id] && is_user_connected(id) && char_here(id) && g_Win[id])
+			win_look(id)
+		else if(g_Win[id])
+			win_close(id,true)
+	if(g_StCentral)
+	{
+		if(g_Fresh)
+		{
+			g_Fresh = false
+			books_fresh()
+		}
+		for(new id = 1;id <= MAX_PLAYERS;id++)
+			if(g_Wait[id] && g_WaitAt[id] && now >= g_WaitAt[id] && is_user_connected(id))
+			{
+				g_WaitAt[id] = 0
+				say(id,"HAVOC 9's database does not answer. It is done as soon as it does.")
+			}
+		return
+	}
+
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_CentralAt[id] && now >= g_CentralAt[id])
+		{
+			g_CentralAt[id] = 0
+			if(st_here(id))
+				ARP_SaveUser(id)
+		}
+
+	static next
+	if(g_StOut || now < next)
+		return
+
+	// what a failed commit left unwritten, one faction or player at a time
+	for(new i = ArraySize(g_Facs) - 1;i >= 0;i--)
+		if(ArrayGetCell(g_Facs,i,F_RESAVE))
+		{
+			new num = ArrayGetCell(g_Facs,i,F_NUM),m[MEM]
+			next = now + 5
+			ArraySetCell(g_Facs,i,0,F_RESAVE)
+			st_begin()
+			st_fac(i)
+			st_add("DELETE FROM arp_h9_faction_members WHERE faction=%d;",num)
+			for(new k = ArraySize(g_Mems) - 1;k >= 0;k--)
+			{
+				ArrayGetArray(g_Mems,k,m)
+				if(m[M_FAC] == num)
+					st_mem(m)
+			}
+			st_commit()
+			return
+		}
+
+	if(st_retry())
+		next = now + 5
+}
+
+// A central character is sent within a few seconds of a change of money
+central_soon(id)
+{
+	if(!g_CentralAt[id] && p_Central && get_pcvar_num(p_Central))
+		g_CentralAt[id] = get_systime() + 3
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- small things
+
+clean_text(text[])
+{
+	for(new i;text[i];i++)
+		if(text[i] == '%' || text[i] == '\' || text[i] == '"' || text[i] == '|' || (text[i] > 0 && text[i] < 32))
+			text[i] = '?'
+}
+
+say(id,const fmt[],any:...)
+{
+	static text[192]
+	new len = copy(text,charsmax(text),"[ARP] ")
+	vformat(text[len],charsmax(text) - len,fmt,3)
+	for(new i;text[i];i++)
+		if(text[i] == '%')
+			text[i] = '?'
+	client_print(id,print_chat,"%s",text)
+	win_note(id,text[len])
+}
+
+// To every member who is here
+say_fac(num,const fmt[],any:...)
+{
+	static text[160]
+	vformat(text,charsmax(text),fmt,3)
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_In[id] == num && is_user_connected(id))
+			say(id,"%s",text)
+}
+
+// A name as typed: letters, digits and a few signs, least to most characters, single spaces. False: it is not one.
+bool:name_ok(const typed[],out[],least,most)
+{
+	new n,bool:space
+	for(new i;typed[i];i++)
+	{
+		new c = typed[i]
+		if((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' || c == 39 || c == '.' || c == '&')
+		{
+			if(space && n && n < most)
+				out[n++] = ' '
+			space = false
+			if(n >= most)
+				return false
+			out[n++] = c
+		}
+		else if(c == ' ')
+			space = true
+		else
+			return false
+	}
+	out[n] = 0
+
+	return n >= least
+}
+
+// A title nobody else has: no other faction's and no built-in side's
+bool:title_free(const name[],except)
+{
+	new const taken[][] = {"Middle Sea Republic","Insurrection","Proletarian","Proletarians","Factions","Insurgency","Civilian","Administration","Ministry of Defense","Medical Division",
+		"Labor Protection","Consolidated Labor Protection","Insurgent Headquarters"}
+	for(new i;i < sizeof(taken);i++)
+		if(equali(name,taken[i]))
+			return false
+
+	for(new i = ArraySize(g_Facs) - 1;i >= 0;i--)
+	{
+		new f[FAC]
+		ArrayGetArray(g_Facs,i,f)
+		if(f[F_NUM] != except && equali(f[F_NAME],name))
+			return false
+	}
+
+	return true
+}
+
+// What a payment of amount leaves: the bank account first, then the wallet. False: there is not enough.
+bool:can_pay(id,amount,&bank,&wallet)
+{
+	bank = ARP_GetUserBank(id)
+	wallet = ARP_GetUserWallet(id)
+
+	if(amount < 0 || max(bank,0) + max(wallet,0) < amount || max(bank,0) + max(wallet,0) < 0)
+		return false
+
+	new part = min(max(bank,0),amount)
+	bank -= part
+	wallet -= amount - part
+
+	return true
+}
+
+fac_find(num)
+{
+	if(num > 0)
+		for(new i = ArraySize(g_Facs) - 1;i >= 0;i--)
+			if(ArrayGetCell(g_Facs,i,F_NUM) == num)
+				return i
+
+	return -1
+}
+
+mem_find(const key[])
+{
+	if(!key[0])
+		return -1
+
+	new m[MEM]
+	for(new i = ArraySize(g_Mems) - 1;i >= 0;i--)
+	{
+		ArrayGetArray(g_Mems,i,m)
+		if(equali(m[M_KEY],key))
+			return i
+	}
+
+	return -1
+}
+
+mem_count(num)
+{
+	new n
+	for(new i = ArraySize(g_Mems) - 1;i >= 0;i--)
+		if(ArrayGetCell(g_Mems,i,M_FAC) == num)
+			n++
+
+	return n
+}
+
+player_of(const key[])
+{
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(g_StKnown[id] && is_user_connected(id) && equali(key,g_StKey[id]))
+			return id
+
+	return 0
+}
+
+rank_rights(const f[FAC],rank)
+	return rank == 0 ? FACTION_ALL : (rank > 0 && rank < f[F_RANKS] ? f[F_RIGHTS + rank] & FACTION_ALL : 0)
+
+// The most a rank can be given for a payday; 0: no rank is paid on this server
+pay_most()
+	return clamp(get_pcvar_num(p_Pay),0,g_StCentral ? FC_PAY_CENTRAL : FC_PAY)
+
+// What a rank pays here. The central database pays what it has; this server's own factions never more than the most of today
+rank_pay(const f[FAC],rank)
+{
+	new most = pay_most()
+	if(!most || rank < 0 || rank >= f[F_RANKS])
+		return 0
+
+	return g_StCentral ? f[F_PAY + rank] : min(f[F_PAY + rank],most)
+}
+
+// The player's own faction, rank and rights, read again at every step: the place in g_Facs, or -1 after saying so
+mine(id,f[FAC],&rank,&rights)
+{
+	new m = mem_find(g_StKey[id]),i = m < 0 ? -1 : fac_find(ArrayGetCell(g_Mems,m,M_FAC))
+	if(i < 0)
+	{
+		say(id,"You are in no faction.")
+		return -1
+	}
+
+	ArrayGetArray(g_Facs,i,f)
+	rank = ArrayGetCell(g_Mems,m,M_RANK)
+	rights = rank_rights(f,rank)
+
+	return i
+}
+
+// The side that comes before a faction: 1 or 2 when the job is the Republic's or the Insurrection's, else 0
+built_in(id)
+{
+	new team = ARP_H9_TeamOf(id)
+
+	return team == ARP_H9_TEAM_MSR || team == ARP_H9_TEAM_INSURRECTION ? team : 0
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the books
+
+// A change with this faction failed: fc_tick writes it whole
+stock st_mark(num)
+{
+	new i = fac_find(num)
+	if(i >= 0)
+		ArraySetCell(g_Facs,i,1,F_RESAVE)
+}
+
+st_fac(i)
+{
+	new f[FAC],name[60]
+	ArrayGetArray(g_Facs,i,f)
+	st_quote(name,charsmax(name),f[F_NAME])
+	st_touch(f[F_NUM])
+	st_add("INSERT OR REPLACE INTO arp_h9_factions (id,name,bank,gone,hidden) VALUES (%d,'%s',%d,0,%d);DELETE FROM arp_h9_faction_ranks WHERE faction=%d;",f[F_NUM],name,f[F_BANK],f[F_HIDE],f[F_NUM])
+	for(new r;r < f[F_RANKS];r++)
+	{
+		st_quote(name,charsmax(name),f[F_RNAMES + r * FC_RNAME])
+		st_add("INSERT INTO arp_h9_faction_ranks (faction,pos,name,rights,pay) VALUES (%d,%d,'%s',%d,%d);",f[F_NUM],r,name,f[F_RIGHTS + r],f[F_PAY + r])
+	}
+}
+
+st_mem(const m[MEM])
+{
+	new key[76],name[68]
+	st_quote(key,charsmax(key),m[M_KEY])
+	st_quote(name,charsmax(name),m[M_NAME])
+	st_touch(m[M_FAC])
+	st_add("INSERT OR REPLACE INTO arp_h9_faction_members (member,faction,name,rank,hidden) VALUES ('%s',%d,'%s',%d,%d);",key,m[M_FAC],name,m[M_RANK],m[M_HIDE])
+}
+
+st_mem_off(num,const member[])
+{
+	new key[76]
+	st_quote(key,charsmax(key),member)
+	st_touch(num)
+	st_add("DELETE FROM arp_h9_faction_members WHERE member='%s';",key)
+}
+
+st_line(num,const who[],const fmt[],any:...)
+{
+	new raw[128],text[260],name[76]
+	vformat(raw,charsmax(raw),fmt,4)
+	st_quote(text,charsmax(text),raw)
+	st_quote(name,charsmax(name),who)
+	st_add("INSERT INTO arp_h9_faction_log (at,faction,who,what) VALUES (%d,%d,'%s','%s');",get_systime(),num,name,text)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- menus
+
+menu_begin(id,const head[])
+{
+	g_MLen = formatex(g_MText,charsmax(g_MText),"\y%s^n",head)
+	g_MKeys = 0
+	g_MRow = 0
+	g_Ask[id] = A_NONE
+	for(new k;k < 10;k++)
+	{
+		g_MAct[id][k] = A_NONE
+		g_MArg[id][k] = 0
+	}
+}
+
+menu_line(const fmt[],any:...)
+{
+	static text[160]
+	vformat(text,charsmax(text),fmt,2)
+	g_MLen += formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,"\w%s^n",text)
+}
+
+menu_gap()
+	g_MLen += copy(g_MText[g_MLen],charsmax(g_MText) - g_MLen,"^n")
+
+// A row on the next free key, 1 to 9. A row that cannot be chosen now (act A_NONE) is dim.
+menu_row(id,act,arg,const fmt[],any:...)
+{
+	static text[128]
+	vformat(text,charsmax(text),fmt,5)
+	if(g_MRow >= 9)
+		return
+
+	new k = g_MRow++
+	if(act != A_NONE)
+	{
+		g_MKeys |= 1 << k
+		g_MAct[id][k] = act
+		g_MArg[id][k] = arg
+	}
+	g_MLen += formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,act == A_NONE ? "\d%d. %s^n" : "\y%d. \w%s^n",k + 1,text)
+}
+
+// A player with the faction window sees it there; always: the menus the window does not have
+menu_show(id,bool:always = false)
+{
+	if(!always && win_uses(id))
+	{
+		win_look(id)
+		return
+	}
+	g_MKeys |= MENU_KEY_0
+	g_MAct[id][9] = A_EXIT
+	formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,"^n\y0. \wClose")
+	arpvgui_show_menu(id,g_MKeys,g_MText,-1,g_MName,"faction","Faction")
+}
+
+ask(id,what,const cmd[],const fmt[],any:...)
+{
+	static text[160]
+	vformat(text,charsmax(text),fmt,5)
+	g_Ask[id] = what
+	say(id,"%s",text)
+	client_cmd(id,"messagemode %s",cmd)
+}
+
+public CmdFaction(id)
+{
+	if(!g_Up || id < 1 || id > MAX_PLAYERS)
+		return PLUGIN_HANDLED
+	if(!get_pcvar_num(p_On))
+		say(id,"Factions are switched off on this server.")
+	else if(!char_here(id))
+		say(id,"Your character is not loaded yet.")
+	else
+	{
+		g_Fresh = true
+		if(win_uses(id))
+			win_open(id)
+		else
+			menu_main(id)
+	}
+
+	return PLUGIN_HANDLED
+}
+
+public MenuKey(id,key)
+{
+	if(id < 1 || id > MAX_PLAYERS || key < 0 || key > 9 || !g_Up || !char_here(id) || !get_pcvar_num(p_On))
+		return PLUGIN_HANDLED
+
+	new act = g_MAct[id][key],arg = g_MArg[id][key]
+	arrayset(g_MAct[id],A_NONE,10)
+
+	switch(act)
+	{
+		case A_MAIN: menu_main(id)
+		case A_PREV,A_NEXT:
+		{
+			g_LPage[id] += act == A_NEXT ? 1 : -1
+			list_page(id)
+		}
+		case A_PICK: list_pick(id,arg)
+		case A_FOUND: ask(id,A_FOUND,"arp_faction_name","Type the faction's name: 3 to 24 letters, digits, spaces and - ' . &")
+		case A_FOUND_YES: do_found(id)
+		case A_JOIN: menu_join(id,arg)
+		case A_JOIN_YES: do_join(id)
+		case A_MEMBERS: list_open(id,L_MEMBERS)
+		case A_INVITE: list_open(id,L_INVITE)
+		case A_IN: if(at_bank(id)) ask(id,A_IN,"arp_faction_in","How much do you pay into the faction's bank?")
+		case A_OUT: if(at_bank(id)) ask(id,A_OUT,"arp_faction_out","How much do you take out of the faction's bank?")
+		case A_RANKS: list_open(id,L_RANKS)
+		case A_LEAVE: menu_leave(id)
+		case A_LEAVE_YES: do_leave(id)
+		case A_DISSOLVE: ask(id,A_DISSOLVE,"arp_faction_end","The faction ends for everybody in it, and its bank goes to you. Type its name to do it.")
+		case A_UP: do_rank(id,-1)
+		case A_DOWN: do_rank(id,1)
+		case A_DISMISS: do_dismiss(id)
+		case A_LEADER: menu_leader(id)
+		case A_LEADER_YES: do_leader(id)
+		case A_RIGHT: do_right(id,arg)
+		case A_RNAME: ask(id,A_RNAME,"arp_faction_rank","Type the rank's name: 2 to 20 letters, digits, spaces and - ' . &")
+		case A_RPAY: ask(id,A_RPAY,"arp_faction_pay","What does this rank get each payday, out of the faction's bank? 0 to %d",pay_most())
+		case A_RNEW: ask(id,A_RNEW,"arp_faction_rank","Type the new rank's name: 2 to 20 letters, digits, spaces and - ' . &")
+		case A_RDEL: do_rank_del(id)
+		case A_PLAQUE: do_plaque(id,arg)
+	}
+
+	return PLUGIN_HANDLED
+}
+
+menu_main(id)
+{
+	new m = mem_find(g_StKey[id]),f[FAC]
+	if(m < 0)
+	{
+		new now = get_systime()
+		menu_begin(id,"Factions")
+		menu_line("You are in no faction.")
+		menu_gap()
+		for(new k;k < FC_INVITES;k++)
+		{
+			new i = now < g_InvTill[id][k] ? fac_find(g_Inv[id][k]) : -1
+			if(i < 0)
+				continue
+			ArrayGetArray(g_Facs,i,f)
+			menu_row(id,A_JOIN,f[F_NUM],"Answer the invitation of %s",f[F_NAME])
+		}
+		menu_row(id,A_FOUND,0,"Found a faction ($%d)",max(0,get_pcvar_num(p_Fee)))
+		menu_show(id)
+		return
+	}
+
+	new rank,rights,online
+	if(mine(id,f,rank,rights) < 0)
+		return
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_In[p] == f[F_NUM])
+			online++
+
+	menu_begin(id,f[F_NAME])
+	menu_line("You are %s.",f[F_RNAMES + rank * FC_RNAME])
+	menu_line("Members: %d, here now: %d",mem_count(f[F_NUM]),online)
+	menu_line("Bank: $%d (at any bank or ATM)",f[F_BANK])
+	if(built_in(id))
+		menu_line("Your job comes first: you stand with its side.")
+	menu_gap()
+	menu_row(id,A_MEMBERS,0,"Members")
+	menu_row(id,rights & FACTION_INVITE ? A_INVITE : A_NONE,0,"Invite somebody")
+	menu_row(id,A_RANKS,0,"Ranks")
+	menu_row(id,rank ? A_NONE : A_PLAQUE,!f[F_HIDE],"Shown on plaques: %s",f[F_HIDE] ? "no" : "yes")
+	if(rank == 0)
+		menu_row(id,A_DISSOLVE,0,"End the faction")
+	else
+		menu_row(id,A_LEAVE,0,"Leave the faction")
+	menu_show(id)
+}
+
+menu_confirm(id,const head[],act,const yes[],const fmt[],any:...)
+{
+	static text[160]
+	vformat(text,charsmax(text),fmt,6)
+	menu_begin(id,head)
+	menu_line("%s",text)
+	menu_gap()
+	menu_row(id,act,0,"%s",yes)
+	menu_row(id,A_MAIN,0,"No")
+	menu_show(id)
+}
+
+// ---- lists: members, who can be invited, ranks
+
+list_open(id,what)
+{
+	g_List[id] = what
+	g_LPage[id] = 0
+	list_page(id)
+}
+
+list_page(id)
+{
+	new f[FAC],rank,rights,entry[FC_MEMBERS + FC_RANKS + MAX_PLAYERS],num
+	if(mine(id,f,rank,rights) < 0)
+		return
+
+	switch(g_List[id])
+	{
+		case L_MEMBERS:
+		{
+			// by rank, as they came
+			for(new r;r < f[F_RANKS];r++)
+				for(new i;i < ArraySize(g_Mems) && num < FC_MEMBERS;i++)
+					if(ArrayGetCell(g_Mems,i,M_FAC) == f[F_NUM] && ArrayGetCell(g_Mems,i,M_RANK) == r)
+						entry[num++] = i
+		}
+		case L_INVITE:
+		{
+			for(new p = 1;p <= MAX_PLAYERS;p++)
+				if(p != id && g_StKnown[p] && is_user_connected(p) && mem_find(g_StKey[p]) < 0)
+					entry[num++] = p
+		}
+		case L_RANKS:
+		{
+			for(new r;r < f[F_RANKS];r++)
+				entry[num++] = r
+		}
+		default: return
+	}
+
+	g_LPage[id] = clamp(g_LPage[id],0,max(0,(num - 1) / FC_PAGE))
+	new from = g_LPage[id] * FC_PAGE,m[MEM],name[32]
+
+	menu_begin(id,f[F_NAME])
+	switch(g_List[id])
+	{
+		case L_MEMBERS: menu_line("Members: %d",num)
+		case L_INVITE: menu_line("%s",num ? "Who is invited?" : "Nobody here is without a faction.")
+		case L_RANKS: menu_line("Ranks, the highest first")
+	}
+	menu_gap()
+	for(new e = from;e < num && e < from + FC_PAGE;e++)
+		switch(g_List[id])
+		{
+			case L_MEMBERS:
+			{
+				ArrayGetArray(g_Mems,entry[e],m)
+				menu_row(id,A_PICK,m[M_RANK],"%s, %s%s",m[M_NAME],f[F_RNAMES + m[M_RANK] * FC_RNAME],player_of(m[M_KEY]) ? " (here)" : "")
+				g_MArg[id][g_MRow - 1] = entry[e]
+			}
+			case L_INVITE:
+			{
+				get_user_name(entry[e],name,31)
+				clean_text(name)
+				menu_row(id,A_PICK,get_user_userid(entry[e]),"%s",name)
+			}
+			case L_RANKS:
+			{
+				if(pay_most())
+					menu_row(id,rank == 0 ? A_PICK : A_NONE,entry[e],"%s, $%d a payday",f[F_RNAMES + entry[e] * FC_RNAME],rank_pay(f,entry[e]))
+				else
+					menu_row(id,rank == 0 && entry[e] ? A_PICK : A_NONE,entry[e],"%s",f[F_RNAMES + entry[e] * FC_RNAME])
+			}
+		}
+
+	if(g_List[id] == L_RANKS && rank == 0 && f[F_RANKS] < FC_RANKS)
+		menu_row(id,A_RNEW,0,"Add a rank")
+	if(g_LPage[id])
+		menu_row(id,A_PREV,0,"Back")
+	if(from + FC_PAGE < num)
+		menu_row(id,A_NEXT,0,"More")
+	menu_row(id,A_MAIN,0,"The faction")
+	menu_show(id)
+}
+
+list_pick(id,arg)
+{
+	switch(g_List[id])
+	{
+		case L_MEMBERS:
+		{
+			// the place in the list may have moved since the menu was shown: the menu after it names the person again
+			new m[MEM]
+			if(arg < 0 || arg >= ArraySize(g_Mems))
+				return
+			ArrayGetArray(g_Mems,arg,m)
+			copy(g_MKey[id],charsmax(g_MKey[]),m[M_KEY])
+			menu_member(id)
+		}
+		case L_INVITE: do_invite(id,arg)
+		case L_RANKS:
+		{
+			g_MRank[id] = arg
+			menu_rank(id)
+		}
+	}
+}
+
+// The member of the menu: the place in g_Mems, or -1 when that person is not in the player's faction
+other(id,const f[FAC],m[MEM])
+{
+	new k = mem_find(g_MKey[id])
+	if(k < 0 || ArrayGetCell(g_Mems,k,M_FAC) != f[F_NUM])
+	{
+		say(id,"That person is not in the faction.")
+		return -1
+	}
+	ArrayGetArray(g_Mems,k,m)
+
+	return k
+}
+
+menu_member(id)
+{
+	new f[FAC],m[MEM],rank,rights
+	if(mine(id,f,rank,rights) < 0 || other(id,f,m) < 0)
+		return
+
+	new bool:may = (rights & FACTION_PEOPLE) && m[M_RANK] > rank
+	menu_begin(id,m[M_NAME])
+	menu_line("%s of %s",f[F_RNAMES + m[M_RANK] * FC_RNAME],f[F_NAME])
+	menu_gap()
+	menu_row(id,may && m[M_RANK] - 1 > rank ? A_UP : A_NONE,0,"Promote")
+	menu_row(id,may && m[M_RANK] + 1 < f[F_RANKS] ? A_DOWN : A_NONE,0,"Demote")
+	menu_row(id,may ? A_DISMISS : A_NONE,0,"Dismiss")
+	if(rank == 0 && m[M_RANK])
+		menu_row(id,A_LEADER,0,"Make leader in your place")
+	menu_row(id,A_MEMBERS,0,"Members")
+	menu_show(id)
+}
+
+menu_rank(id)
+{
+	new f[FAC],rank,rights,r = g_MRank[id]
+	if(mine(id,f,rank,rights) < 0 || rank || r < (pay_most() ? 0 : 1) || r >= f[F_RANKS])
+		return
+
+	menu_begin(id,f[F_RNAMES + r * FC_RNAME])
+	menu_line("%s",r ? "What this rank may do:" : "This rank has every right.")
+	menu_gap()
+	if(r)
+	{
+		for(new k;k < FACTION_RIGHTS;k++)
+			menu_row(id,A_RIGHT,k,"%s: %s",g_RightName[k],f[F_RIGHTS + r] & (1 << k) ? "yes" : "no")
+		menu_row(id,A_RNAME,0,"Another name")
+		menu_row(id,f[F_RANKS] > 2 ? A_RDEL : A_NONE,0,"Remove this rank")
+	}
+	if(pay_most())
+		menu_row(id,A_RPAY,0,"Pay: $%d a payday",rank_pay(f,r))
+	menu_row(id,A_RANKS,0,"Ranks")
+	menu_show(id)
+}
+
+menu_join(id,num)
+{
+	new f[FAC],i = fac_find(num)
+	if(i < 0)
+	{
+		say(id,"That faction is no more.")
+		return
+	}
+	ArrayGetArray(g_Facs,i,f)
+	g_MFac[id] = num
+	menu_confirm(id,f[F_NAME],A_JOIN_YES,"Join","Do you join %s?",f[F_NAME])
+}
+
+menu_leave(id)
+{
+	new f[FAC],rank,rights
+	if(mine(id,f,rank,rights) >= 0)
+		menu_confirm(id,f[F_NAME],A_LEAVE_YES,"Leave","Do you leave %s?",f[F_NAME])
+}
+
+menu_leader(id)
+{
+	new f[FAC],m[MEM],rank,rights
+	if(mine(id,f,rank,rights) >= 0 && !rank && other(id,f,m) >= 0)
+		menu_confirm(id,f[F_NAME],A_LEADER_YES,"Yes","%s becomes the leader, and you take the next rank. Do you want that?",m[M_NAME])
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- what is done
+
+// Whether the player can be in a faction at all; says why not
+bool:can_be_in(id,bool:aloud)
+{
+	if(mem_find(g_StKey[id]) >= 0)
+	{
+		if(aloud)
+			say(id,"You are in a faction already.")
+		return false
+	}
+
+	new side = built_in(id)
+	if(side)
+	{
+		if(aloud)
+			say(id,"Your job is the %s's: leave it first.",side == ARP_H9_TEAM_MSR ? "Middle Sea Republic" : "Insurrection")
+		return false
+	}
+
+	return true
+}
+
+mem_make(id,m[MEM],num,rank)
+{
+	m[M_FAC] = num
+	m[M_RANK] = rank
+	m[M_HIDE] = 0
+	copy(m[M_KEY],charsmax(m[M_KEY]),g_StKey[id])
+	get_user_name(id,m[M_NAME],charsmax(m[M_NAME]))
+	clean_text(m[M_NAME])
+}
+
+// Whether he can found one with this name, which g_MName2 then has; says why not
+bool:found_ok(id,const typed[])
+{
+	new name[28]
+	if(!can_be_in(id,true))
+		return false
+	if(!name_ok(typed,name,3,24))
+	{
+		say(id,"A faction's name has 3 to 24 letters, digits, spaces and - ' . &")
+		return false
+	}
+	if(!title_free(name,0))
+	{
+		say(id,"%s is taken.",name)
+		return false
+	}
+	copy(g_MName2[id],charsmax(g_MName2[]),name)
+
+	return true
+}
+
+do_found_ask(id,const typed[])
+	if(found_ok(id,typed))
+		menu_confirm(id,"Found a faction",A_FOUND_YES,"Found it","%s, for $%d?",g_MName2[id],max(0,get_pcvar_num(p_Fee)))
+
+do_found(id)
+{
+	new name[28],fee = max(0,get_pcvar_num(p_Fee)),bank,wallet
+	copy(name,charsmax(name),g_MName2[id])
+	g_MName2[id][0] = 0
+
+	if(!name[0] || !can_be_in(id,true))
+		return
+	if(!title_free(name,0))
+	{
+		say(id,"%s is taken.",name)
+		return
+	}
+	if(!can_pay(id,fee,bank,wallet))
+	{
+		say(id,"Founding a faction costs $%d. You do not have the money.",fee)
+		return
+	}
+	if(g_StCentral)
+	{
+		op(id,A_FOUND_YES,fee,bank,wallet,"",0,"^"do^":^"found^",^"name^":^"%s^",^"amount^":%d",name,fee)
+		return
+	}
+
+	new f[FAC],m[MEM]
+	f[F_NUM] = g_Next++
+	copy(f[F_NAME],charsmax(f[F_NAME]),name)
+	f[F_RANKS] = 3
+	copy(f[F_RNAMES],FC_RNAME - 1,"Leader")
+	copy(f[F_RNAMES + FC_RNAME],FC_RNAME - 1,"Officer")
+	copy(f[F_RNAMES + 2 * FC_RNAME],FC_RNAME - 1,"Member")
+	f[F_RIGHTS] = FACTION_ALL
+	f[F_RIGHTS + 1] = FACTION_INVITE | FACTION_PEOPLE | FACTION_SHIPS
+	f[F_RIGHTS + 2] = FACTION_SHIPS
+	mem_make(id,m,f[F_NUM],0)
+
+	new i = ArrayPushArray(g_Facs,f)
+	ArrayPushArray(g_Mems,m)
+	st_begin()
+	st_fac(i)
+	st_mem(m)
+	st_line(f[F_NUM],g_StKey[id],"founded %s for %d",name,fee)
+	st_money(id,bank,wallet)
+	st_commit()
+	ARP_SetUserBank(id,bank)
+	ARP_SetUserWallet(id,wallet)
+	central_soon(id)
+
+	tell(id)
+	say(0,"%s has founded the faction %s.",m[M_NAME],name)
+	log_amx("[ARP] factions: %s (%s) founded %d, %s",m[M_NAME],g_StKey[id],f[F_NUM],name)
+	menu_main(id)
+}
+
+do_invite(id,userid)
+{
+	new f[FAC],rank,rights,to = find_player("k",userid),name[32],own[32]
+	if(mine(id,f,rank,rights) < 0)
+		return
+	if(!(rights & FACTION_INVITE))
+	{
+		say(id,"Your rank may not invite.")
+		return
+	}
+	if(!to || !char_here(to))
+	{
+		say(id,"That person has left.")
+		return
+	}
+
+	get_user_name(to,name,31)
+	clean_text(name)
+	if(mem_count(f[F_NUM]) >= FC_MEMBERS)
+	{
+		say(id,"A faction has at most %d members.",FC_MEMBERS)
+		return
+	}
+	if(!can_be_in(to,false))
+	{
+		say(id,"%s is in a faction, or has a job of the Republic or the Insurrection.",name)
+		return
+	}
+
+	get_user_name(id,own,31)
+	clean_text(own)
+	if(!g_StCentral)
+	{
+		invite_give(id,to,f,own)
+		return
+	}
+	for(new k;k < FC_INVITES;k++)
+		if(g_Inv[to][k] == f[F_NUM] && get_systime() < g_InvTill[to][k] - FC_INVITE_SECS + 20)
+		{
+			say(id,"%s has just been invited.",name)
+			return
+		}
+	op(id,A_INVITE,0,0,0,"",userid,"^"do^":^"invite^",^"member^":^"%s^"",g_StKey[to])
+}
+
+// own: the name of who invites
+invite_give(id,to,const f[FAC],const own[])
+{
+	new name[32]
+	get_user_name(to,name,31)
+	clean_text(name)
+
+	// the place this faction has already, else the one that runs out first
+	new at,now = get_systime()
+	for(new k = FC_INVITES - 1;k >= 0;k--)
+		if(g_InvTill[to][k] < g_InvTill[to][at])
+			at = k
+	for(new k;k < FC_INVITES;k++)
+		if(g_Inv[to][k] == f[F_NUM])
+		{
+			if(now < g_InvTill[to][k] - FC_INVITE_SECS + 20)
+			{
+				say(id,"%s has just been invited.",name)
+				return
+			}
+			at = k
+		}
+	g_Inv[to][at] = f[F_NUM]
+	g_InvTill[to][at] = now + FC_INVITE_SECS
+
+	say(id,"%s is invited, for %d minutes.",name,FC_INVITE_SECS / 60)
+	say(to,"%s invites you to join %s. Say /faction to answer.",own,f[F_NAME])
+}
+
+do_join(id)
+{
+	new f[FAC],m[MEM],i = fac_find(g_MFac[id]),bool:asked,now = get_systime()
+	for(new k;k < FC_INVITES;k++)
+		if(g_Inv[id][k] == g_MFac[id] && now < g_InvTill[id][k])
+			asked = true
+	if(i < 0 || !asked)
+	{
+		say(id,"That invitation has run out.")
+		return
+	}
+	if(!can_be_in(id,true))
+		return
+
+	ArrayGetArray(g_Facs,i,f)
+	if(mem_count(f[F_NUM]) >= FC_MEMBERS)
+	{
+		say(id,"%s is full.",f[F_NAME])
+		return
+	}
+
+	if(g_StCentral)
+	{
+		op(id,A_JOIN_YES,0,0,0,"",0,"^"do^":^"join^",^"faction^":%d",f[F_NUM])
+		return
+	}
+
+	mem_make(id,m,f[F_NUM],f[F_RANKS] - 1)
+	ArrayPushArray(g_Mems,m)
+	arrayset(g_Inv[id],0,FC_INVITES)
+	arrayset(g_InvTill[id],0,FC_INVITES)
+	st_begin()
+	st_mem(m)
+	st_line(f[F_NUM],g_StKey[id],"joined")
+	st_commit()
+
+	tell(id)
+	say_fac(f[F_NUM],"%s has joined %s.",m[M_NAME],f[F_NAME])
+}
+
+// A member goes: by leaving or dismissed
+mem_remove(k,const who[],const what[])
+{
+	new m[MEM],id
+	ArrayGetArray(g_Mems,k,m)
+	ArrayDeleteItem(g_Mems,k)
+	st_begin()
+	st_mem_off(m[M_FAC],m[M_KEY])
+	st_line(m[M_FAC],who,"%s %s",what,m[M_KEY])
+	st_commit()
+
+	id = player_of(m[M_KEY])
+	if(id)
+		tell(id)
+}
+
+do_leave(id)
+{
+	new f[FAC],rank,rights
+	if(mine(id,f,rank,rights) < 0)
+		return
+	if(!rank)
+	{
+		say(id,"The leader cannot leave: make somebody else leader first, or end the faction.")
+		return
+	}
+	if(g_StCentral)
+	{
+		op(id,A_LEAVE_YES,0,0,0,"",0,"^"do^":^"leave^"")
+		return
+	}
+
+	new name[32]
+	get_user_name(id,name,31)
+	clean_text(name)
+	mem_remove(mem_find(g_StKey[id]),g_StKey[id],"left:")
+	say(id,"You have left %s.",f[F_NAME])
+	say_fac(f[F_NUM],"%s has left %s.",name,f[F_NAME])
+}
+
+do_dismiss(id)
+{
+	new f[FAC],m[MEM],rank,rights
+	if(mine(id,f,rank,rights) < 0)
+		return
+	new k = other(id,f,m)
+	if(k < 0 || !(rights & FACTION_PEOPLE) || m[M_RANK] <= rank)
+		return
+
+	if(g_StCentral)
+	{
+		op(id,A_DISMISS,0,0,0,m[M_NAME],0,"^"do^":^"dismiss^",^"member^":^"%s^"",m[M_KEY])
+		return
+	}
+	mem_remove(k,g_StKey[id],"dismissed")
+	new who = player_of(m[M_KEY])
+	if(who)
+		say(who,"You are no longer in %s.",f[F_NAME])
+	say_fac(f[F_NUM],"%s is no longer in %s.",m[M_NAME],f[F_NAME])
+	list_open(id,L_MEMBERS)
+}
+
+do_rank(id,step)
+{
+	new f[FAC],m[MEM],rank,rights
+	if(mine(id,f,rank,rights) < 0)
+		return
+	new k = other(id,f,m)
+	if(k < 0 || !(rights & FACTION_PEOPLE) || m[M_RANK] <= rank || m[M_RANK] + step <= rank || m[M_RANK] + step >= f[F_RANKS])
+		return
+
+	if(g_StCentral)
+	{
+		op(id,A_UP,0,0,0,m[M_NAME],m[M_RANK] + step,"^"do^":^"rank^",^"member^":^"%s^",^"was^":%d,^"to^":%d",m[M_KEY],m[M_RANK],m[M_RANK] + step)
+		return
+	}
+
+	m[M_RANK] += step
+	ArraySetArray(g_Mems,k,m)
+	st_begin()
+	st_mem(m)
+	st_line(f[F_NUM],g_StKey[id],"%s is now %s",m[M_KEY],f[F_RNAMES + m[M_RANK] * FC_RNAME])
+	st_commit()
+
+	new who = player_of(m[M_KEY])
+	if(who)
+		tell(who)
+	say_fac(f[F_NUM],"%s is now %s of %s.",m[M_NAME],f[F_RNAMES + m[M_RANK] * FC_RNAME],f[F_NAME])
+	menu_member(id)
+}
+
+do_leader(id)
+{
+	new f[FAC],m[MEM],o[MEM],rank,rights
+	if(mine(id,f,rank,rights) < 0 || rank)
+		return
+	new k = other(id,f,m),own = mem_find(g_StKey[id])
+	if(k < 0 || !m[M_RANK] || own < 0)
+		return
+
+	if(g_StCentral)
+	{
+		op(id,A_LEADER_YES,0,0,0,m[M_NAME],0,"^"do^":^"leader^",^"member^":^"%s^"",m[M_KEY])
+		return
+	}
+
+	ArrayGetArray(g_Mems,own,o)
+	o[M_RANK] = 1
+	m[M_RANK] = 0
+	ArraySetArray(g_Mems,own,o)
+	ArraySetArray(g_Mems,k,m)
+	st_begin()
+	st_mem(o)
+	st_mem(m)
+	st_line(f[F_NUM],g_StKey[id],"made %s the leader",m[M_KEY])
+	st_commit()
+
+	tell_all()
+	say_fac(f[F_NUM],"%s leads %s now.",m[M_NAME],f[F_NAME])
+}
+
+do_right(id,k)
+{
+	new f[FAC],rank,rights,r = g_MRank[id],i = mine(id,f,rank,rights)
+	if(i < 0 || rank || r < 1 || r >= f[F_RANKS] || k < 0 || k >= FACTION_RIGHTS)
+		return
+
+	if(g_StCentral)
+	{
+		op(id,A_RIGHT,0,0,0,"",0,"^"do^":^"right^",^"rank^":%d,^"was^":^"%s^",^"rights^":%d",r,f[F_RNAMES + r * FC_RNAME],f[F_RIGHTS + r] ^ (1 << k))
+		return
+	}
+
+	f[F_RIGHTS + r] ^= 1 << k
+	ArraySetArray(g_Facs,i,f)
+	st_begin()
+	st_fac(i)
+	st_line(f[F_NUM],g_StKey[id],"%s: %s %s",f[F_RNAMES + r * FC_RNAME],g_RightName[k],f[F_RIGHTS + r] & (1 << k) ? "yes" : "no")
+	st_commit()
+	tell_all()
+	menu_rank(id)
+}
+
+do_rank_name(id,const typed[],bool:fresh)
+{
+	new f[FAC],rank,rights,r = g_MRank[id],name[FC_RNAME],i = mine(id,f,rank,rights)
+	if(i < 0 || rank)
+		return
+	if(!name_ok(typed,name,2,20))
+	{
+		say(id,"A rank's name has 2 to 20 letters, digits, spaces and - ' . &")
+		return
+	}
+
+	if(fresh)
+	{
+		if(f[F_RANKS] >= FC_RANKS)
+			return
+		if(g_StCentral)
+		{
+			op(id,A_RNEW,0,0,0,"",0,"^"do^":^"rnew^",^"name^":^"%s^"",name)
+			return
+		}
+		r = f[F_RANKS]++
+		f[F_RIGHTS + r] = 0
+		f[F_PAY + r] = 0
+		g_MRank[id] = r
+	}
+	else if(r < 1 || r >= f[F_RANKS])
+		return
+
+	if(g_StCentral)
+	{
+		op(id,A_RNAME,0,0,0,"",0,"^"do^":^"rname^",^"rank^":%d,^"was^":^"%s^",^"name^":^"%s^"",r,f[F_RNAMES + r * FC_RNAME],name)
+		return
+	}
+
+	copy(f[F_RNAMES + r * FC_RNAME],FC_RNAME - 1,name)
+	ArraySetArray(g_Facs,i,f)
+	st_begin()
+	st_fac(i)
+	st_line(f[F_NUM],g_StKey[id],"rank %d is called %s",r,name)
+	st_commit()
+	tell_all()
+	menu_rank(id)
+}
+
+do_rank_pay(id,const typed[])
+{
+	new f[FAC],rank,rights,r = g_MRank[id],most = pay_most(),i = mine(id,f,rank,rights)
+	if(i < 0 || rank || r < 0 || r >= f[F_RANKS])
+		return
+	if(!most)
+	{
+		say(id,"No rank is paid on this server.")
+		return
+	}
+
+	new pay = typed[0] && is_str_num(typed) && strlen(typed) < 10 ? str_to_num(typed) : -1
+	if(pay < 0 || pay > most)
+	{
+		say(id,"A rank's pay is a number from 0 to %d.",most)
+		return
+	}
+	if(g_StCentral)
+	{
+		op(id,A_RPAY,0,0,0,"",0,"^"do^":^"rpay^",^"rank^":%d,^"was^":^"%s^",^"pay^":%d",r,f[F_RNAMES + r * FC_RNAME],pay)
+		return
+	}
+
+	f[F_PAY + r] = pay
+	ArraySetArray(g_Facs,i,f)
+	st_begin()
+	st_fac(i)
+	st_line(f[F_NUM],g_StKey[id],"%s: pay %d",f[F_RNAMES + r * FC_RNAME],pay)
+	st_commit()
+	tell_all()
+	menu_rank(id)
+}
+
+// Who had the rank gets the one below it, or the one above it when it was the lowest
+do_rank_del(id)
+{
+	new f[FAC],m[MEM],rank,rights,r = g_MRank[id],i = mine(id,f,rank,rights)
+	if(i < 0 || rank || r < 1 || r >= f[F_RANKS] || f[F_RANKS] <= 2)
+		return
+
+	new name[FC_RNAME]
+	copy(name,charsmax(name),f[F_RNAMES + r * FC_RNAME])
+	if(g_StCentral)
+	{
+		op(id,A_RDEL,0,0,0,name,0,"^"do^":^"rdel^",^"rank^":%d,^"was^":^"%s^"",r,name)
+		return
+	}
+	f[F_RANKS]--
+	for(new k = r;k < f[F_RANKS];k++)
+	{
+		f[F_RIGHTS + k] = f[F_RIGHTS + k + 1]
+		f[F_PAY + k] = f[F_PAY + k + 1]
+		copy(f[F_RNAMES + k * FC_RNAME],FC_RNAME - 1,f[F_RNAMES + (k + 1) * FC_RNAME])
+	}
+	ArraySetArray(g_Facs,i,f)
+
+	st_begin()
+	st_fac(i)
+	st_add("UPDATE arp_h9_faction_members SET rank=rank-1 WHERE faction=%d AND (rank>%d OR rank>=%d);",f[F_NUM],r,f[F_RANKS])
+	st_line(f[F_NUM],g_StKey[id],"removed the rank %s",name)
+	st_commit()
+	for(new k = ArraySize(g_Mems) - 1;k >= 0;k--)
+	{
+		ArrayGetArray(g_Mems,k,m)
+		if(m[M_FAC] == f[F_NUM] && (m[M_RANK] > r || m[M_RANK] >= f[F_RANKS]))
+		{
+			m[M_RANK]--
+			ArraySetArray(g_Mems,k,m)
+		}
+	}
+	tell_all()
+	say(id,"The rank %s is gone.",name)
+	list_open(id,L_RANKS)
+}
+
+// The leader: whether who is not a member reads the faction on the members' plaques
+do_plaque(id,hide)
+{
+	new f[FAC],rank,rights,i = mine(id,f,rank,rights)
+	if(i < 0)
+		return
+	if(rank)
+	{
+		say(id,"Only the leader can do that.")
+		return
+	}
+	if(g_StCentral)
+	{
+		op(id,A_PLAQUE,0,0,0,"",0,"^"do^":^"plaque^",^"hidden^":%d",hide ? 1 : 0)
+		return
+	}
+
+	f[F_HIDE] = hide ? 1 : 0
+	ArraySetArray(g_Facs,i,f)
+	st_begin()
+	st_fac(i)
+	st_line(f[F_NUM],g_StKey[id],"on plaques: %s",hide ? "hidden" : "shown")
+	st_commit()
+	tell_all()
+	plaque_said(f)
+	menu_main(id)
+}
+
+plaque_said(const f[FAC])
+	say_fac(f[F_NUM],f[F_HIDE] ? "%s is hidden on your plaques now: only its members see it there." : "%s is shown on your plaques now, unless you hide it on yours (/menu).",f[F_NAME])
+
+// ---- the entries of /menu: the faction window, for everybody, and a member's own plaque
+
+public EventMenu(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new id = Data[0],f[FAC],rank
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !get_pcvar_num(p_On) || !char_here(id))
+		return PLUGIN_CONTINUE
+
+	ARP_AddMenuItem(id,"Factions","CmdFaction")
+	if(win_fac(id,f,rank) < 0)
+		return PLUGIN_CONTINUE
+
+	new text[48]
+	formatex(text,charsmax(text),"Faction on my plaque: %s",f[F_HIDE] ? "hidden by the leader" : self_hidden(id) ? "hidden" : "shown")
+	ARP_AddMenuItem(id,text,"MenuSelf")
+
+	// a non-zero answer would stop the menu
+	return PLUGIN_CONTINUE
+}
+
+self_hidden(id)
+{
+	new m = mem_find(g_StKey[id])
+
+	return m < 0 ? 0 : ArrayGetCell(g_Mems,m,M_HIDE)
+}
+
+public MenuSelf(id)
+{
+	new f[FAC],rank,rights,m[MEM]
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !get_pcvar_num(p_On) || !char_here(id) || mine(id,f,rank,rights) < 0)
+		return PLUGIN_HANDLED
+	if(f[F_HIDE])
+	{
+		say(id,"The leader has hidden %s on its members' plaques: only members see it there.",f[F_NAME])
+		return PLUGIN_HANDLED
+	}
+
+	new k = mem_find(g_StKey[id])
+	ArrayGetArray(g_Mems,k,m)
+	if(g_StCentral)
+	{
+		op(id,A_SELF,0,0,0,"",0,"^"do^":^"self^",^"hidden^":%d",m[M_HIDE] ? 0 : 1)
+		return PLUGIN_HANDLED
+	}
+
+	m[M_HIDE] = m[M_HIDE] ? 0 : 1
+	ArraySetArray(g_Mems,k,m)
+	st_begin()
+	st_mem(m)
+	st_commit()
+	tell(id)
+	self_said(id,f,rank)
+
+	return PLUGIN_HANDLED
+}
+
+// What others read on his plaque now
+self_said(id,const f[FAC],rank)
+{
+	new job = ARP_GetUserJobId(id),name[33]
+	if(ARP_ValidJobId(job))
+		ARP_GetJobName(job,name,32)
+
+	if(built_in(id))
+		say(id,"%s is %s on your plaque, but your job comes first: others see that and its side.",f[F_NAME],self_hidden(id) ? "hidden" : "shown")
+	else if(!self_hidden(id))
+		say(id,"Others see on your plaque now: %s, %s.",f[F_RNAMES + rank * FC_RNAME],f[F_NAME])
+	else
+		say(id,"Others see on your plaque now: %s, and no faction. Members of %s still see it.",name[0] ? name : "no job",f[F_NAME])
+}
+
+// in true: into the faction's bank; false: out of it, into the player's own bank account
+do_money(id,const typed[],bool:in)
+{
+	new f[FAC],rank,rights,bank,wallet,amount = is_str_num(typed) && strlen(typed) < 10 ? str_to_num(typed) : 0,i = mine(id,f,rank,rights)
+	if(i < 0)
+		return
+	if(amount < 1)
+	{
+		say(id,"Type an amount, in digits.")
+		return
+	}
+
+	if(in)
+	{
+		if(f[F_BANK] > FC_BANK - amount)
+		{
+			say(id,"The faction's bank does not hold that much.")
+			return
+		}
+		if(!can_pay(id,amount,bank,wallet))
+		{
+			say(id,"You do not have $%d.",amount)
+			return
+		}
+		f[F_BANK] += amount
+	}
+	else
+	{
+		if(!(rights & FACTION_BANK))
+		{
+			say(id,"Your rank may not take money out.")
+			return
+		}
+		if(amount > f[F_BANK])
+		{
+			say(id,"The faction's bank has $%d.",f[F_BANK])
+			return
+		}
+		bank = ARP_GetUserBank(id)
+		wallet = ARP_GetUserWallet(id)
+		if(bank > FC_BANK - amount)
+		{
+			say(id,"Your bank account does not hold that much.")
+			return
+		}
+		bank += amount
+		f[F_BANK] -= amount
+	}
+	if(g_StCentral)
+	{
+		op(id,in ? A_IN : A_OUT,in ? amount : 0,bank,wallet,"",amount,"^"do^":^"%s^",^"amount^":%d",in ? "pay" : "take",amount)
+		return
+	}
+
+	ArraySetArray(g_Facs,i,f)
+	st_begin()
+	st_fac(i)
+	st_line(f[F_NUM],g_StKey[id],"%s %d, the bank has %d",in ? "paid in" : "took out",amount,f[F_BANK])
+	st_money(id,bank,wallet)
+	st_commit()
+	ARP_SetUserBank(id,bank)
+	ARP_SetUserWallet(id,wallet)
+	central_soon(id)
+
+	new name[32]
+	get_user_name(id,name,31)
+	clean_text(name)
+	say_fac(f[F_NUM],"%s %s $%d. %s has $%d now.",name,in ? "paid in" : "took out",amount,f[F_NAME],f[F_BANK])
+	menu_bank(id)
+}
+
+// The faction with all its members is gone. Its number stays in the books, so that it is never given again; a town it held is the Republic's again (ARP_Siege sees it).
+fac_end(i,const who[],payee)
+{
+	new f[FAC],m[MEM]
+	ArrayGetArray(g_Facs,i,f)
+
+	st_begin()
+	st_touch(f[F_NUM])
+	st_add("UPDATE arp_h9_factions SET gone=1,bank=0 WHERE id=%d;DELETE FROM arp_h9_faction_members WHERE faction=%d;DELETE FROM arp_h9_faction_ranks WHERE faction=%d;",f[F_NUM],f[F_NUM],f[F_NUM])
+	st_line(f[F_NUM],who,"ended %s, the bank had %d",f[F_NAME],f[F_BANK])
+
+	new leader[36],bank,wallet
+	for(new k = ArraySize(g_Mems) - 1;k >= 0;k--)
+	{
+		ArrayGetArray(g_Mems,k,m)
+		if(m[M_FAC] == f[F_NUM] && !m[M_RANK])
+			copy(leader,charsmax(leader),m[M_KEY])
+	}
+	if(!payee)
+		payee = player_of(leader)
+	if(f[F_BANK] > 0 && payee)
+	{
+		bank = min(ARP_GetUserBank(payee),FC_BANK - f[F_BANK]) + f[F_BANK]
+		wallet = ARP_GetUserWallet(payee)
+		st_money(payee,bank,wallet)
+	}
+	else if(f[F_BANK] > 0 && leader[0])
+		st_credit(leader,f[F_BANK])
+	st_commit()
+	if(f[F_BANK] > 0 && payee)
+	{
+		ARP_SetUserBank(payee,bank)
+		central_soon(payee)
+	}
+
+	say_fac(f[F_NUM],"%s is no more.",f[F_NAME])
+	for(new k = ArraySize(g_Mems) - 1;k >= 0;k--)
+		if(ArrayGetCell(g_Mems,k,M_FAC) == f[F_NUM])
+			ArrayDeleteItem(g_Mems,k)
+	ArrayDeleteItem(g_Facs,i)
+	tell_all()
+	log_amx("[ARP] factions: %s ended %d, %s (bank %d)",who,f[F_NUM],f[F_NAME],f[F_BANK])
+}
+
+do_end(id,const typed[])
+{
+	new f[FAC],rank,rights,i = mine(id,f,rank,rights)
+	if(i < 0 || rank)
+		return
+	if(!equali(typed,f[F_NAME]))
+	{
+		say(id,"That is not its name. Nothing has changed.")
+		return
+	}
+	if(g_StCentral)
+	{
+		op(id,A_DISSOLVE,0,0,0,f[F_NAME],0,"^"do^":^"end^",^"name^":^"%s^"",f[F_NAME])
+		return
+	}
+	fac_end(i,g_StKey[id],id)
+}
+
+// ---- what was typed
+
+public CmdText(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !char_here(id) || !get_pcvar_num(p_On))
+		return PLUGIN_HANDLED
+
+	new cmd[24],text[64]
+	read_argv(0,cmd,charsmax(cmd))
+	read_args(text,charsmax(text))
+	remove_quotes(text)
+	typed(id,cmd,text)
+
+	return PLUGIN_HANDLED
+}
+
+// Only the answer to the question that was asked last
+typed(id,const cmd[],text[])
+{
+	new what = g_Ask[id]
+	g_Ask[id] = A_NONE
+	trim(text)
+	if(what == A_NONE || !text[0])
+		return
+
+	if(what == A_FOUND && equal(cmd,"arp_faction_name"))
+		do_found_ask(id,text)
+	else if(what == A_IN && equal(cmd,"arp_faction_in") && at_bank(id))
+		do_money(id,text,true)
+	else if(what == A_OUT && equal(cmd,"arp_faction_out") && at_bank(id))
+		do_money(id,text,false)
+	else if((what == A_RNAME || what == A_RNEW) && equal(cmd,"arp_faction_rank"))
+		do_rank_name(id,text,what == A_RNEW)
+	else if(what == A_RPAY && equal(cmd,"arp_faction_pay"))
+		do_rank_pay(id,text)
+	else if(what == A_DISSOLVE && equal(cmd,"arp_faction_end"))
+		do_end(id,text)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the window
+//
+// A game that draws the faction window (_h9vgui H9VGUI_FACTION_PROTOCOL, reTS\cl_dll\h9_faction.cpp) gets the faction in the message H9FacWin and answers with the client
+// command h9fac; every other one has the menus. The command is only a wish: it picks the member, the rank or the faction and calls the same do_* as the menus do, where
+// each right is checked. What the server has to say goes to the chat and to the window.
+//
+// H9FacWin, its first byte the op (strings end in 0):
+//   1 HEAD     byte flags (1 central books, 2 the credit sign, 4 in a faction, 8 the job's side comes first, 16 hidden on plaques), byte own rank, byte ranks, byte most ranks,
+//              byte members here, short members, long bank, long fee, long the most a rank can be paid (0: none is paid),
+//              long mark of the rank names, string title
+//   2 RANK     byte place, byte rights, long pay, string name
+//   3 MEMBERS  byte 1 when the list begins, byte n, n times { long who, byte rank (+128 here), string name }
+//   4 DONE     byte what came (1 HEAD, RANK and INVITES, 2 MEMBERS), byte 1 when the window comes up
+//   5 CLOSE
+//   6 INVITES  byte n, n times { long faction, string title }
+//   7 PEOPLE   byte 1 when the list begins, byte 1 when it ends, byte n, n times { short user id, string name }
+//   8 NOTE     string
+//
+// h9fac open | close | people | up|down|dismiss|leader <who> | invite <user id> | right <mark> <rank> <right> <0|1> | rname <mark> <rank> <name> | radd <name> |
+//   rdel <mark> <rank> | rpay <mark> <rank> <pay> | plaque <0 hidden|1 shown> | leave | end <name> | found <name> | join <faction>
+// who: a number that stands for a member's key on this map (win_who). mark: of the rank names the window showed; a rank is changed only while they are still the same.
+
+bool:win_uses(id)
+	return g_MsgFac > 0 && get_pcvar_num(p_On) && get_pcvar_num(p_Window) && is_user_connected(id) && !is_user_bot(id) && h9vgui_protocol(id) >= H9VGUI_FACTION_PROTOCOL && arpvgui_wanted(id)
+
+// ---- a message: made in g_WB, then sent, or only added to g_WSum to see if it is another one than before
+
+w_byte(v)
+{
+	if(g_WLen < FW_MSG)
+		g_WB[g_WLen++] = v & 0xFF
+}
+
+w_short(v)
+{
+	w_byte(v)
+	w_byte(v >> 8)
+}
+
+w_long(v)
+{
+	w_short(v)
+	w_short(v >> 16)
+}
+
+w_text(const text[])
+{
+	for(new i;text[i] && g_WLen < FW_MSG - 1;i++)
+		w_byte(text[i])
+	w_byte(0)
+}
+
+w_end(id,bool:send)
+{
+	if(send)
+	{
+		engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgFac,Float:{0.0,0.0,0.0},id)
+		for(new i;i < g_WLen;i++)
+			write_byte(g_WB[i])
+		message_end()
+	}
+	else
+		for(new i;i < g_WLen;i++)
+			g_WSum = (g_WSum ^ g_WB[i]) * 16777619
+	g_WLen = 0
+}
+
+// ---- what it shows
+
+// The player's faction without a word: the place in g_Facs, or -1
+win_fac(id,f[FAC],&rank)
+{
+	new m = mem_find(g_StKey[id]),i = m < 0 ? -1 : fac_find(ArrayGetCell(g_Mems,m,M_FAC))
+	if(i >= 0)
+	{
+		ArrayGetArray(g_Facs,i,f)
+		rank = ArrayGetCell(g_Mems,m,M_RANK)
+	}
+
+	return i
+}
+
+win_mark(const f[FAC])
+{
+	new mark = f[F_RANKS]
+	for(new r;r < f[F_RANKS];r++)
+		for(new i;i < FC_RNAME && f[F_RNAMES + r * FC_RNAME + i];i++)
+			mark = ((mark ^ (f[F_RNAMES + r * FC_RNAME + i] & 0xFF)) * 16777619) + r
+
+	return mark
+}
+
+// The number a member has for the windows of this map
+win_who(const key[])
+{
+	new low[36],who
+	copy(low,charsmax(low),key)
+	strtolower(low)
+	if(!TrieGetCell(g_WWho,low,who))
+	{
+		who = ArrayPushString(g_WKeys,low) + 1
+		TrieSetCell(g_WWho,low,who)
+	}
+
+	return who
+}
+
+bool:win_here(num,const key[])
+{
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_In[p] == num && equali(key,g_StKey[p]) && is_user_connected(p))
+			return true
+
+	return false
+}
+
+// HEAD, the RANKs and INVITES
+win_head(id,bool:send)
+{
+	new f[FAC],rank,online,flags,i = win_fac(id,f,rank)
+	if(g_StCentral)
+		flags |= 1
+	if(arp_credit_sign(id))
+		flags |= 2
+	if(i >= 0)
+		flags |= 4
+	if(built_in(id))
+		flags |= 8
+	if(f[F_HIDE])
+		flags |= 16
+	for(new p = 1;p <= MAX_PLAYERS && i >= 0;p++)
+		if(g_In[p] == f[F_NUM])
+			online++
+
+	w_byte(1)
+	w_byte(flags)
+	w_byte(rank)
+	w_byte(f[F_RANKS])
+	w_byte(FC_RANKS)
+	w_byte(online)
+	w_short(i < 0 ? 0 : mem_count(f[F_NUM]))
+	w_long(f[F_BANK])
+	w_long(max(0,get_pcvar_num(p_Fee)))
+	w_long(pay_most())
+	w_long(win_mark(f))
+	w_text(f[F_NAME])
+	w_end(id,send)
+
+	for(new r;r < f[F_RANKS];r++)
+	{
+		w_byte(2)
+		w_byte(r)
+		w_byte(rank_rights(f,r))
+		w_long(rank_pay(f,r))
+		w_text(f[F_RNAMES + r * FC_RNAME])
+		w_end(id,send)
+	}
+
+	new n,now = get_systime()
+	w_byte(6)
+	w_byte(0)
+	for(new k;k < FC_INVITES && i < 0;k++)
+	{
+		new v = now < g_InvTill[id][k] ? fac_find(g_Inv[id][k]) : -1
+		if(v < 0)
+			continue
+		new o[FAC]
+		ArrayGetArray(g_Facs,v,o)
+		w_long(o[F_NUM])
+		w_text(o[F_NAME])
+		n++
+	}
+	g_WB[1] = n
+	w_end(id,send)
+}
+
+w_member(const m[MEM])
+{
+	w_long(win_who(m[M_KEY]))
+	w_byte(m[M_RANK] | (win_here(m[M_FAC],m[M_KEY]) ? 128 : 0))
+	w_text(m[M_NAME])
+}
+
+// What the list of members looks like now, as one number
+win_mems_sum(num)
+{
+	new m[MEM]
+	g_WSum = num + 1
+	for(new i;i < ArraySize(g_Mems);i++)
+		if(ArrayGetCell(g_Mems,i,M_FAC) == num)
+		{
+			ArrayGetArray(g_Mems,i,m)
+			w_member(m)
+			w_end(0,false)
+		}
+
+	return g_WSum
+}
+
+win_open(id)
+{
+	g_Win[id] = true
+	g_WHead[id] = 0
+	g_WMems[id] = 0
+	g_WFrom[id] = -1
+	g_WUp[id] = true
+	remove_task(FW_TASK + id)
+	win_look(id)
+}
+
+// tell: the game hears it too
+win_close(id,bool:tell_him)
+{
+	if(g_Win[id] && tell_him && is_user_connected(id) && g_MsgFac > 0 && h9vgui_protocol(id) >= H9VGUI_FACTION_PROTOCOL)
+	{
+		w_byte(5)
+		w_end(id,true)
+	}
+	g_Win[id] = false
+	remove_task(FW_TASK + id)
+	remove_task(FW_TASK + MAX_PLAYERS + 1 + id)
+}
+
+// Sends what is not as the player's window shows it
+win_look(id)
+{
+	if(!g_Win[id])
+		return
+	if(!g_StKnown[id] || !win_uses(id))
+	{
+		win_close(id,true)
+		return
+	}
+	// a list of members is on its way: this is done again behind it
+	if(g_WFrom[id] >= 0)
+		return
+
+	new f[FAC],rank,num = win_fac(id,f,rank) < 0 ? 0 : f[F_NUM]
+	g_WParts[id] = 0
+	g_WSum = 1
+	win_head(id,false)
+	new head = g_WSum,mems = win_mems_sum(num)
+	if(head != g_WHead[id] || g_WUp[id])
+	{
+		g_WHead[id] = head
+		g_WParts[id] |= 1
+		win_head(id,true)
+	}
+	if(mems != g_WMems[id] || g_WUp[id])
+	{
+		g_WMems[id] = mems
+		g_WParts[id] |= 2
+		g_WFrom[id] = 0
+		win_mems(id,num,3)
+	}
+	else if(g_WParts[id])
+		win_done(id)
+}
+
+win_done(id)
+{
+	w_byte(4)
+	w_byte(g_WParts[id])
+	w_byte(g_WUp[id] ? 1 : 0)
+	w_end(id,true)
+	g_WUp[id] = false
+	g_WParts[id] = 0
+}
+
+// The next members, in so many messages at most; the rest a moment later
+win_mems(id,num,most)
+{
+	new m[MEM],i = g_WFrom[id],size = ArraySize(g_Mems),n
+	for(new sent;sent < most;sent++)
+	{
+		n = 0
+		w_byte(3)
+		w_byte(i == 0)
+		w_byte(0)
+		for(;i < size;i++)
+		{
+			if(ArrayGetCell(g_Mems,i,M_FAC) != num)
+				continue
+			ArrayGetArray(g_Mems,i,m)
+			if(g_WLen + 6 + strlen(m[M_NAME]) > FW_MSG)
+				break
+			w_member(m)
+			n++
+		}
+		g_WB[2] = n
+		w_end(id,true)
+		if(i >= size)
+		{
+			g_WFrom[id] = -1
+			win_done(id)
+			return
+		}
+	}
+	g_WFrom[id] = i
+	set_task(0.1,"win_more",FW_TASK + id)
+}
+
+public win_more(task)
+{
+	new id = task - FW_TASK,f[FAC],rank
+	if(!g_Win[id] || g_WFrom[id] < 0)
+		return
+	if(!g_StKnown[id] || !win_uses(id))
+	{
+		win_close(id,true)
+		return
+	}
+
+	// another list than the one that was begun: from the start
+	new num = win_fac(id,f,rank) < 0 ? 0 : f[F_NUM],sum = win_mems_sum(num)
+	if(sum != g_WMems[id])
+	{
+		g_WMems[id] = sum
+		g_WFrom[id] = 0
+	}
+	win_mems(id,num,6)
+}
+
+// Who can be invited, from this player on; the rest of a long list a moment later
+win_people(id,from)
+{
+	new f[FAC],rank,name[32],n,sent
+	if(win_fac(id,f,rank) < 0 || !(rank_rights(f,rank) & FACTION_INVITE))
+		return
+
+	w_people(from == 1)
+	for(new p = from;p <= MAX_PLAYERS;p++)
+	{
+		if(p == id || !g_StKnown[p] || !is_user_connected(p) || mem_find(g_StKey[p]) >= 0)
+			continue
+		get_user_name(p,name,31)
+		clean_text(name)
+		if(g_WLen + 3 + strlen(name) > FW_MSG)
+		{
+			g_WB[3] = n
+			w_end(id,true)
+			n = 0
+			if(++sent >= 6)
+			{
+				g_WPeople[id] = p
+				set_task(0.1,"win_people_more",FW_TASK + MAX_PLAYERS + 1 + id)
+				return
+			}
+			w_people(false)
+		}
+		w_short(get_user_userid(p))
+		w_text(name)
+		n++
+	}
+	g_WB[2] = 1
+	g_WB[3] = n
+	w_end(id,true)
+}
+
+w_people(bool:first)
+{
+	w_byte(7)
+	w_byte(first ? 1 : 0)
+	w_byte(0)
+	w_byte(0)
+}
+
+public win_people_more(task)
+{
+	new id = task - FW_TASK - MAX_PLAYERS - 1
+	if(g_Win[id] && g_StKnown[id] && win_uses(id))
+		win_people(id,g_WPeople[id])
+}
+
+// text: as the chat has it
+win_note(id,const text[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Win[id] || !win_uses(id))
+		return
+
+	static shown[160]
+	copy(shown,charsmax(shown),text)
+	if(arp_credit_sign(id))
+		arp_credit_convert(shown,sizeof(shown),false)
+	w_byte(8)
+	w_text(shown)
+	w_end(id,true)
+}
+
+// ---- what its player wants
+
+bool:win_pick(id,who)
+{
+	if(who < 1 || who > ArraySize(g_WKeys))
+	{
+		say(id,"That person is not in the faction.")
+		return false
+	}
+	ArrayGetString(g_WKeys,who - 1,g_MKey[id],charsmax(g_MKey[]))
+
+	return true
+}
+
+// The rank r of the rank names with this mark: false when they are others by now
+bool:win_rank(id,mark,r)
+{
+	new f[FAC],rank
+	if(win_fac(id,f,rank) < 0 || win_mark(f) != mark)
+	{
+		say(id,"The ranks have changed. Look again.")
+		return false
+	}
+	g_MRank[id] = r
+
+	return true
+}
+
+public CmdWin(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !char_here(id) || !win_uses(id))
+		return PLUGIN_HANDLED
+
+	// FW_RATE commands a second, and as many at once
+	new Float:now = get_gametime(),what[12],a[64],b[32],c[8]
+	g_WTok[id] = floatmin(float(FW_RATE),g_WTok[id] + floatmax(0.0,now - g_WTokAt[id]) * FW_RATE)
+	g_WTokAt[id] = now
+	read_argv(1,what,charsmax(what))
+	if(equal(what,"close"))
+	{
+		win_close(id,false)
+		return PLUGIN_HANDLED
+	}
+	if(g_WTok[id] < 1.0)
+		return PLUGIN_HANDLED
+	g_WTok[id] -= 1.0
+
+	if(equal(what,"open"))
+		return CmdFaction(id)
+	if(!g_Win[id])
+		return PLUGIN_HANDLED
+
+	read_argv(2,a,charsmax(a))
+	read_argv(3,b,charsmax(b))
+	trim(a)
+	new num = str_to_num(a)
+	if(equal(what,"people"))
+	{
+		remove_task(FW_TASK + MAX_PLAYERS + 1 + id)
+		win_people(id,1)
+	}
+	else if(equal(what,"up") || equal(what,"down"))
+	{
+		if(win_pick(id,num))
+			do_rank(id,what[0] == 'u' ? -1 : 1)
+	}
+	else if(equal(what,"dismiss"))
+	{
+		if(win_pick(id,num))
+			do_dismiss(id)
+	}
+	else if(equal(what,"leader"))
+	{
+		if(win_pick(id,num))
+			do_leader(id)
+	}
+	else if(equal(what,"invite"))
+		do_invite(id,num)
+	else if(equal(what,"right"))
+	{
+		new f[FAC],rank,r = str_to_num(b),k
+		read_argv(4,c,charsmax(c))
+		k = str_to_num(c)
+		read_argv(5,c,charsmax(c))
+		if(win_rank(id,num,r) && win_fac(id,f,rank) >= 0 && r >= 1 && r < f[F_RANKS] && k >= 0 && k < FACTION_RIGHTS && (f[F_RIGHTS + r] & (1 << k) ? 1 : 0) != (str_to_num(c) ? 1 : 0))
+			do_right(id,k)
+	}
+	else if(equal(what,"rname"))
+	{
+		read_argv(4,a,charsmax(a))
+		if(win_rank(id,num,str_to_num(b)))
+			do_rank_name(id,a,false)
+	}
+	else if(equal(what,"radd"))
+		do_rank_name(id,a,true)
+	else if(equal(what,"rdel"))
+	{
+		if(win_rank(id,num,str_to_num(b)))
+			do_rank_del(id)
+	}
+	else if(equal(what,"rpay"))
+	{
+		read_argv(4,a,charsmax(a))
+		if(win_rank(id,num,str_to_num(b)))
+			do_rank_pay(id,a)
+	}
+	else if(equal(what,"plaque"))
+	{
+		new f[FAC],rank
+		if(a[0] && win_fac(id,f,rank) >= 0 && f[F_HIDE] != (num ? 0 : 1))
+			do_plaque(id,num ? 0 : 1)
+	}
+	else if(equal(what,"leave"))
+		do_leave(id)
+	else if(equal(what,"end"))
+		do_end(id,a)
+	else if(equal(what,"found"))
+	{
+		if(found_ok(id,a))
+			do_found(id)
+	}
+	else if(equal(what,"join"))
+	{
+		g_MFac[id] = num
+		do_join(id)
+	}
+	win_look(id)
+
+	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the bank terminal
+
+// ARP_NPCs asks at a bank or an ATM. ent 0: whether the player has a faction with a bank, 1 or 0. ent: the terminal, where its menu comes up.
+public ARP_H9_FactionBank(id,ent)
+{
+	if(!g_Up || id < 1 || id > MAX_PLAYERS || !get_pcvar_num(p_On) || !char_here(id))
+		return 0
+
+	new f[FAC],rank
+	if(win_fac(id,f,rank) < 0)
+		return 0
+	if(ent > 0)
+	{
+		g_Term[id] = ent
+		g_Fresh = true
+		menu_bank(id)
+	}
+
+	return 1
+}
+
+// Whether the player still stands at the terminal; says so when not
+bool:at_bank(id)
+	return g_Term[id] > 0 && is_user_alive(id) && is_valid_ent(g_Term[id]) && ARP_NpcDistance(id,g_Term[id]) ? true : false
+
+menu_bank(id)
+{
+	new f[FAC],rank,rights
+	if(!at_bank(id) || mine(id,f,rank,rights) < 0)
+		return
+
+	menu_begin(id,"The faction's bank")
+	menu_line("%s has $%d.",f[F_NAME],f[F_BANK])
+	menu_line("You have $%d in the bank, $%d with you.",ARP_GetUserBank(id),ARP_GetUserWallet(id))
+	menu_gap()
+	menu_row(id,A_IN,0,"Pay in")
+	menu_row(id,rights & FACTION_BANK && f[F_BANK] > 0 ? A_OUT : A_NONE,0,rights & FACTION_BANK ? "Take out" : "Take out (not your rank)")
+	menu_show(id,true)
+}
+
+// Whether the character with this key leads one of this server's own factions: 1 or 0 (callfunc, ARP_H9Chars: such a character is not deleted)
+public H9Factions_Leads(const key[])
+{
+	if(!g_Up || !key[0] || !get_pcvar_num(p_On))
+		return 0
+
+	new m[MEM]
+	for(new i = ArraySize(g_MemsOwn) - 1;i >= 0;i--)
+	{
+		ArrayGetArray(g_MemsOwn,i,m)
+		if(!m[M_RANK] && equali(m[M_KEY],key))
+			return 1
+	}
+
+	return 0
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- payday
+
+// The core, once a minute for each player on a roleplay map, and at the payday (ARP_H9_PaydayNow; always with arp_h9_payday 0). A plugin before this one that keeps the salary back (hunger, jail) ends the forward: no pay of the rank either.
+public ARP_Salary(id)
+{
+	if(ARP_H9_PaydayNow() && g_Up && id >= 1 && id <= MAX_PLAYERS && get_pcvar_num(p_On) && char_here(id) && ARP_H9_RankPay(id) > 0)
+		g_Due[id] = true
+
+	return PLUGIN_CONTINUE
+}
+
+pay_forget(id)
+{
+	g_Due[id] = false
+	g_ShortAt[id] = -1
+	g_LeadAt[id] = -1
+}
+
+// Once a second: who has a payday is paid, all of a faction in one change
+pay_tick()
+{
+	static was = -1
+	new most = pay_most()
+	if(most != was)
+	{
+		was = most
+		tell_all()
+	}
+
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!g_Due[id] && g_ShortAt[id] < 0 && g_LeadAt[id] < 0)
+			continue
+
+		new i = is_user_connected(id) && get_pcvar_num(p_On) && char_here(id) ? fac_find(g_In[id]) : -1
+		if(i < 0)
+		{
+			pay_forget(id)
+			continue
+		}
+
+		// money has come in since he was told: he is told again when that is not enough
+		new bank = ArrayGetCell(g_Facs,i,F_BANK)
+		if(g_ShortAt[id] >= 0)
+			g_ShortAt[id] = bank > g_ShortAt[id] ? -1 : bank
+		if(g_LeadAt[id] >= 0)
+			g_LeadAt[id] = bank > g_LeadAt[id] ? -1 : bank
+
+		if(!g_Due[id])
+			continue
+		if(g_StCentral)
+			pay_ask(id,i)
+		else
+			pay_fac(i)
+	}
+}
+
+// The members of one of this server's own factions whose payday it is, FC_PAID of them at most
+pay_fac(i)
+{
+	new f[FAC],who[FC_PAID],pays[FC_PAID],n,sum
+	ArrayGetArray(g_Facs,i,f)
+	for(new id = 1;id <= MAX_PLAYERS && n < FC_PAID;id++)
+	{
+		if(!g_Due[id] || g_In[id] != f[F_NUM] || !is_user_connected(id) || !char_here(id))
+			continue
+
+		g_Due[id] = false
+		new pay = ARP_H9_RankPay(id)
+		if(pay < 1 || ARP_GetUserBank(id) > FC_BANK - pay)
+			continue
+		if(pay > f[F_BANK])
+		{
+			pay_short(id,f,pay)
+			continue
+		}
+		f[F_BANK] -= pay
+		sum += pay
+		who[n] = id
+		pays[n++] = pay
+	}
+	if(!n)
+		return
+
+	ArraySetArray(g_Facs,i,f)
+	st_begin()
+	st_touch(f[F_NUM])
+	st_add("UPDATE arp_h9_factions SET bank=%d WHERE id=%d;",f[F_BANK],f[F_NUM])
+	st_line(f[F_NUM],"payday","paid %d to %d, the bank has %d",sum,n,f[F_BANK])
+	for(new k;k < n;k++)
+		st_money(who[k],ARP_GetUserBank(who[k]) + pays[k],ARP_GetUserWallet(who[k]))
+	st_commit()
+	for(new k;k < n;k++)
+	{
+		ARP_SetUserBank(who[k],ARP_GetUserBank(who[k]) + pays[k])
+		central_soon(who[k])
+	}
+}
+
+// The central database pays him, when nothing else of his is on its way. It reads the rank, the pay and the bank itself.
+pay_ask(id,i)
+{
+	if(g_Wait[id])
+		return
+
+	new f[FAC],pay = ARP_H9_RankPay(id),done
+	g_Due[id] = false
+	ArrayGetArray(g_Facs,i,f)
+	if(pay < 1)
+		return
+	if(pay > f[F_BANK])
+	{
+		pay_short(id,f,pay)
+		return
+	}
+	if(central_begin("H9Central_Op"))
+	{
+		callfunc_push_int(id)
+		callfunc_push_str("^"do^":^"wage^"",false)
+		done = callfunc_end()
+	}
+	if(done != 1)
+	{
+		g_Due[id] = true
+		return
+	}
+
+	g_Wait[id] = A_WAGE
+	g_WaitAt[id] = 0
+}
+
+// The bank does not have his pay: he and the leader hear it once, and again after money has come in that is not enough either
+pay_short(id,const f[FAC],pay)
+{
+	if(g_ShortAt[id] < 0)
+		say(id,"%s cannot pay you $%d: its bank has $%d.",f[F_NAME],pay,f[F_BANK])
+	g_ShortAt[id] = f[F_BANK]
+
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		if(g_In[p] != f[F_NUM] || !is_user_connected(p))
+			continue
+		new m = mem_find(g_StKey[p])
+		if(m < 0 || ArrayGetCell(g_Mems,m,M_RANK))
+			continue
+		if(g_LeadAt[p] < 0 && p != id)
+			say(p,"%s cannot pay all its members: its bank has $%d.",f[F_NAME],f[F_BANK])
+		g_LeadAt[p] = f[F_BANK]
+	}
+}
+
+// ---- the server console: arp_h9_faction list | rename <number> <name> | end <number>
+
+public CmdAdmin()
+{
+	new what[16],arg[16],text[64],f[FAC]
+	read_argv(1,what,charsmax(what))
+	read_argv(2,arg,charsmax(arg))
+	read_argv(3,text,charsmax(text))
+	if(!g_Up)
+	{
+		server_print("[ARP] factions are off (arp_h9_factions 0 as the map loaded), or the database could not be read.")
+		return PLUGIN_HANDLED
+	}
+
+	new i = fac_find(str_to_num(arg))
+	if(g_StCentral && (equali(what,"rename") || equali(what,"end")))
+	{
+		server_print("[ARP] this server's factions are HAVOC 9's central ones: H9's site admins rename or end them on havoc9.org")
+		return PLUGIN_HANDLED
+	}
+	if(equali(what,"rename") || equali(what,"end"))
+	{
+		if(i < 0)
+		{
+			server_print("[ARP] there is no faction %s: arp_h9_faction list",arg)
+			return PLUGIN_HANDLED
+		}
+		ArrayGetArray(g_Facs,i,f)
+		if(equali(what,"end"))
+		{
+			fac_end(i,"console",0)
+			server_print("[ARP] %s is no more.",f[F_NAME])
+			return PLUGIN_HANDLED
+		}
+
+		new name[28]
+		if(!name_ok(text,name,3,24) || !title_free(name,f[F_NUM]))
+		{
+			server_print("[ARP] a name has 3 to 24 letters, digits, spaces and - ' . & and is not taken")
+			return PLUGIN_HANDLED
+		}
+		st_begin()
+		st_line(f[F_NUM],"console","renamed from %s to %s",f[F_NAME],name)
+		copy(f[F_NAME],charsmax(f[F_NAME]),name)
+		ArraySetArray(g_Facs,i,f)
+		st_fac(i)
+		st_commit()
+
+		// the game hears the new title with the number
+		for(new id = 1;id <= MAX_PLAYERS;id++)
+			if(g_In[id] == f[F_NUM] && p_Lib)
+				server_cmd("h9_faction %d %d ^"%s^"",id,f[F_NUM],name)
+		say_fac(f[F_NUM],"Your faction is called %s now.",name)
+		server_print("[ARP] faction %d is called %s now.",f[F_NUM],name)
+		return PLUGIN_HANDLED
+	}
+
+	server_print("[ARP] factions: %d. arp_h9_faction list | rename <number> <name> | end <number>",ArraySize(g_Facs))
+	for(new k;k < ArraySize(g_Facs);k++)
+	{
+		new m[MEM],leader[32]
+		ArrayGetArray(g_Facs,k,f)
+		for(new n = ArraySize(g_Mems) - 1;n >= 0;n--)
+		{
+			ArrayGetArray(g_Mems,n,m)
+			if(m[M_FAC] == f[F_NUM] && !m[M_RANK])
+				copy(leader,charsmax(leader),m[M_NAME])
+		}
+		server_print("  %d %s: leader %s, %d members, bank %d, %d ranks",f[F_NUM],f[F_NAME],leader[0] ? leader : "-",mem_count(f[F_NUM]),f[F_BANK],f[F_RANKS])
+	}
+
+	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the central database
+//
+// On a central server (docs\ARP_CENTRAL.txt) the books are HAVOC 9's (h9web arpfactions.js), the same on every such server. Nothing is changed here first: what a player does goes
+// to the database with his save (H9Central_Op), it decides, and what it answers is taken over whole (H9Factions_In ... H9Factions_InEnd). What a thing costs is taken from him as it
+// is sent; what he gets, or gets back, ARP_H9Central adds when the answer comes.
+//
+// The map decides once where the books are. This server's own factions stay in its own database, with the low numbers; the central ones begin at FC_CENTRAL + 1.
+
+books(what)
+{
+	if(g_Books == what)
+		return
+
+	g_Books = what
+	g_StCentral = what == B_CENTRAL
+	g_Facs = g_StCentral ? g_FacsC : g_FacsOwn
+	g_Mems = g_StCentral ? g_MemsC : g_MemsOwn
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		g_StKnown[id] = false
+		g_StKey[id][0] = 0
+		if(!is_user_connected(id))
+			continue
+		if(!g_StCentral && g_Ready[id])
+			st_loaded(id)
+		tell(id)
+	}
+	if(g_StCentral)
+		log_amx("[ARP] factions: they are HAVOC 9's central ones on this map; this server's own %d stay in its database",ArraySize(g_FacsOwn))
+}
+
+// A plugin that is in the list and runs. A call into one that did not load would end the caller's function
+bool:runs(const file[])
+{
+	new plugin = is_plugin_loaded(file,true),t[2],status[16]
+	if(plugin < 0)
+		return false
+
+	get_plugin(plugin,t,1,t,1,t,1,t,1,status,charsmax(status))
+
+	return equal(status,"running") || equal(status,"debug")
+}
+
+bool:central_begin(const func[])
+	return runs("ARP_H9Central.amxx") && callfunc_begin(func,"ARP_H9Central.amxx") == 1
+
+// Where the books are: asked until ARP_H9Central knows, and after that only an end of central on this map changes it
+books_look()
+{
+	static since
+	new now = get_systime(),what
+	if(!since)
+		since = now
+
+	// H9Central_State: 0 not used on this server, 1 used, 2 not known yet
+	if(central_begin("H9Central_State"))
+		what = callfunc_end()
+	if(what == 2 && g_Books == B_WAIT && now - since >= 30)
+	{
+		if(central_begin("H9Central_Local"))
+			callfunc_end()
+		what = 0
+	}
+	if(what != 2)
+		books(what ? B_CENTRAL : B_LOCAL)
+}
+
+// What ARP_H9Central knows may be old by a minute: it asks now
+books_fresh()
+{
+	if(central_begin("H9Central_RenewSoon"))
+		callfunc_end()
+}
+
+// ---- what a player does
+
+// Sent to the database. json: the op's fields (h9web arpfactions.js), of names that name_ok has passed. cost: bank and wallet are what is left of his money.
+// text and num: what the answer's message needs.
+op(id,act,cost,bank,wallet,const text[],num,const fmt[],any:...)
+{
+	static json[192]
+	vformat(json,charsmax(json),fmt,9)
+	if(g_Wait[id])
+	{
+		say(id,"%s",g_Wait[id] == A_WAGE ? "One moment: your pay is just being written." : "One moment: what you did before is still being written.")
+		return
+	}
+
+	new was = ARP_GetUserBank(id),had = ARP_GetUserWallet(id),done
+	if(cost)
+	{
+		ARP_SetUserBank(id,bank)
+		ARP_SetUserWallet(id,wallet)
+	}
+	if(central_begin("H9Central_Op"))
+	{
+		callfunc_push_int(id)
+		callfunc_push_str(json,false)
+		done = callfunc_end()
+	}
+	if(done != 1)
+	{
+		if(cost)
+		{
+			ARP_SetUserBank(id,was)
+			ARP_SetUserWallet(id,had)
+		}
+		say(id,"That cannot be done now. Try again in a moment.")
+		return
+	}
+
+	g_Wait[id] = act
+	g_WaitAt[id] = get_systime() + 10
+	copy(g_WText[id],charsmax(g_WText[]),text)
+	g_WNum[id] = num
+}
+
+// The database's answer. The factions it is about are here already, as they are now. num: the faction
+// Another plugin's op is answered here too (ARP_Core's owe, about no faction). One player has one op on its way at a time, so it is not this plugin's when he waits for none.
+public H9Factions_Answer(id,ok,num,delta,const message[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return
+
+	new act = g_Wait[id]
+	if(act == A_NONE || (ok && num < 1))
+	{
+		if(!ok)
+			say(id,"%s",message)
+		return
+	}
+	g_Wait[id] = A_NONE
+	if(!g_StCentral)
+		return
+
+	new own[32],f[FAC],i = fac_find(num)
+	if(i >= 0)
+		ArrayGetArray(g_Facs,i,f)
+	if(act == A_WAGE)
+	{
+		new pay = ARP_H9_RankPay(id)
+		if(!ok && i >= 0 && num == g_In[id] && pay > f[F_BANK])
+			pay_short(id,f,pay)
+		return
+	}
+	if(!ok)
+	{
+		say(id,"%s",message)
+		return
+	}
+
+	new m = mem_find(g_StKey[id])
+	if(m >= 0)
+	{
+		new mem[MEM]
+		ArrayGetArray(g_Mems,m,mem)
+		copy(own,31,mem[M_NAME])
+	}
+	else
+	{
+		get_user_name(id,own,31)
+		clean_text(own)
+	}
+
+	switch(act)
+	{
+		case A_FOUND_YES:
+		{
+			say(0,"%s has founded the faction %s.",own,f[F_NAME])
+			menu_main(id)
+		}
+		case A_INVITE:
+		{
+			new to = find_player("k",g_WNum[id])
+			if(to && g_StKnown[to])
+				invite_give(id,to,f,own)
+		}
+		case A_JOIN_YES: say_fac(num,"%s has joined %s.",own,f[F_NAME])
+		case A_LEAVE_YES:
+		{
+			say(id,"You have left %s.",f[F_NAME])
+			say_fac(num,"%s has left %s.",own,f[F_NAME])
+		}
+		case A_DISMISS:
+		{
+			say_fac(num,"%s is no longer in %s.",g_WText[id],f[F_NAME])
+			list_open(id,L_MEMBERS)
+		}
+		case A_UP:
+		{
+			if(g_WNum[id] >= 0 && g_WNum[id] < f[F_RANKS])
+				say_fac(num,"%s is now %s of %s.",g_WText[id],f[F_RNAMES + g_WNum[id] * FC_RNAME],f[F_NAME])
+			menu_member(id)
+		}
+		case A_LEADER_YES: say_fac(num,"%s leads %s now.",g_WText[id],f[F_NAME])
+		case A_PLAQUE:
+		{
+			plaque_said(f)
+			menu_main(id)
+		}
+		case A_SELF: if(m >= 0) self_said(id,f,clamp(ArrayGetCell(g_Mems,m,M_RANK),0,FC_RANKS - 1))
+		case A_RIGHT,A_RNAME,A_RPAY: menu_rank(id)
+		case A_RNEW:
+		{
+			g_MRank[id] = max(1,f[F_RANKS] - 1)
+			menu_rank(id)
+		}
+		case A_RDEL:
+		{
+			say(id,"The rank %s is gone.",g_WText[id])
+			list_open(id,L_RANKS)
+		}
+		case A_IN,A_OUT:
+		{
+			say_fac(num,"%s %s $%d. %s has $%d now.",own,act == A_IN ? "paid in" : "took out",g_WNum[id],f[F_NAME],f[F_BANK])
+			menu_bank(id)
+		}
+		case A_DISSOLVE:
+		{
+			if(delta > 0)
+				say(id,"%s is no more. Its bank had $%d, which is in your bank account.",g_WText[id],delta)
+			else
+				say(id,"%s is no more.",g_WText[id])
+		}
+	}
+	win_look(id)
+}
+
+// ---- players
+
+// His central character is in play
+public H9Factions_Ready(id,const member[])
+{
+	if(!g_Up || id < 1 || id > MAX_PLAYERS)
+		return
+
+	books(B_CENTRAL)
+	copy(g_StKey[id],charsmax(g_StKey[]),member)
+	g_StKnown[id] = member[0] != 0
+	g_Wait[id] = A_NONE
+	char_in(id)
+	tell(id)
+}
+
+// It is let go, or is about to be loaded again
+public H9Factions_Gone(id)
+{
+	if(!g_StCentral || id < 1 || id > MAX_PLAYERS || !g_StKnown[id])
+		return
+
+	char_out(id)
+}
+
+// ---- the factions as the database has them
+
+// One begins. 0: what is here is newer. hidden: 0 from a caller that does not name it
+public H9Factions_In(num,rev,bank,const name[],hidden)
+{
+	if(!g_Up || num <= FC_CENTRAL)
+		return 0
+
+	books(B_CENTRAL)
+	new i = fac_find(num)
+	if(i >= 0 && ArrayGetCell(g_Facs,i,F_REV) > rev)
+		return 0
+
+	arrayset(g_InFac,0,sizeof(g_InFac))
+	g_InFac[F_NUM] = num
+	g_InFac[F_REV] = rev
+	g_InFac[F_BANK] = bank
+	g_InFac[F_HIDE] = numargs() > 4 && hidden ? 1 : 0
+	copy(g_InFac[F_NAME],charsmax(g_InFac[F_NAME]),name)
+	clean_text(g_InFac[F_NAME])
+	for(new k = ArraySize(g_Mems) - 1;k >= 0;k--)
+		if(ArrayGetCell(g_Mems,k,M_FAC) == num)
+			ArrayDeleteItem(g_Mems,k)
+
+	return 1
+}
+
+// pay: 0 from a caller that does not name it
+public H9Factions_InRank(const name[],rights,pay)
+{
+	new r = g_InFac[F_RANKS]
+	if(r >= FC_RANKS)
+		return
+
+	copy(g_InFac[F_RNAMES + r * FC_RNAME],FC_RNAME - 1,name)
+	g_InFac[F_RIGHTS + r] = rights & FACTION_ALL
+	g_InFac[F_PAY + r] = numargs() > 2 ? clamp(pay,0,FC_PAY) : 0
+	g_InFac[F_RANKS]++
+}
+
+// hidden: 0 from a caller that does not name it
+public H9Factions_InMember(const key[],const name[],rank,hidden)
+{
+	// he may stand in another one still, as it was before he changed
+	new k = mem_find(key),m[MEM]
+	if(k >= 0)
+		ArrayDeleteItem(g_Mems,k)
+
+	m[M_FAC] = g_InFac[F_NUM]
+	m[M_RANK] = rank
+	m[M_HIDE] = numargs() > 3 && hidden ? 1 : 0
+	copy(m[M_KEY],charsmax(m[M_KEY]),key)
+	copy(m[M_NAME],charsmax(m[M_NAME]),name)
+	clean_text(m[M_NAME])
+	ArrayPushArray(g_Mems,m)
+}
+
+public H9Factions_InEnd()
+{
+	new i = fac_find(g_InFac[F_NUM]),bool:title,f[FAC]
+	if(i >= 0)
+	{
+		ArrayGetArray(g_Facs,i,f)
+		title = !equal(f[F_NAME],g_InFac[F_NAME])
+		ArraySetArray(g_Facs,i,g_InFac)
+	}
+	else
+		ArrayPushArray(g_Facs,g_InFac)
+	unknown_off(g_InFac[F_NUM])
+
+	// the game hears a new title with the number
+	if(title && p_Lib)
+		for(new id = 1;id <= MAX_PLAYERS;id++)
+			if(g_In[id] == g_InFac[F_NUM] && is_user_connected(id))
+				server_cmd("h9_faction %d %d ^"%s^"",id,g_InFac[F_NUM],g_InFac[F_NAME])
+	tell_all()
+}
+
+// There is none with that number any more
+public H9Factions_Dead(num)
+{
+	if(!g_StCentral || num <= FC_CENTRAL)
+		return
+
+	unknown_off(num)
+	ArrayPushCell(g_Dead,num)
+	new i = fac_find(num)
+	if(i < 0)
+		return
+
+	ArrayDeleteItem(g_Facs,i)
+	for(new k = ArraySize(g_Mems) - 1;k >= 0;k--)
+		if(ArrayGetCell(g_Mems,k,M_FAC) == num)
+			ArrayDeleteItem(g_Mems,k)
+	tell_all()
+}
+
+unknown_off(num)
+{
+	new k = ArrayFindValue(g_Unknown,num)
+	if(k >= 0)
+		ArrayDeleteItem(g_Unknown,k)
+}
+
+// The factions known here and their revs, for the next renew: [number,rev],... (makes no callfunc of its own)
+public H9Factions_Known(out[],len)
+{
+	new n,at
+	out[0] = 0
+	if(!g_StCentral)
+		return 0
+
+	for(new i = ArraySize(g_Unknown) - 1;i >= 0 && n < FC_KNOWN && at < len - 24;i--,n++)
+		at += formatex(out[at],len - at,"%s[%d,0]",n ? "," : "",ArrayGetCell(g_Unknown,i))
+	for(new i = ArraySize(g_Facs) - 1;i >= 0 && n < FC_KNOWN && at < len - 24;i--,n++)
+		at += formatex(out[at],len - at,"%s[%d,%d]",n ? "," : "",ArrayGetCell(g_Facs,i,F_NUM),ArrayGetCell(g_Facs,i,F_REV))
+
+	return n
+}
+
+// The title of a number that is not in the books in use: one of this server's own on a central map, or a central one that is not known yet (a town's holder, a ship's crew).
+// 0: there is none
+title_other(num,title[],len)
+{
+	if(num > FC_CENTRAL)
+	{
+		if(ArrayFindValue(g_Dead,num) >= 0)
+			return 0
+		if(ArrayFindValue(g_Unknown,num) < 0)
+		{
+			ArrayPushCell(g_Unknown,num)
+			g_Fresh = true
+		}
+		return copy(title,len - 1,"A faction")
+	}
+
+	new f[FAC]
+	for(new i = g_StCentral ? ArraySize(g_FacsOwn) - 1 : -1;i >= 0;i--)
+	{
+		ArrayGetArray(g_FacsOwn,i,f)
+		if(f[F_NUM] == num)
+			return copy(title,len - 1,f[F_NAME])
+	}
+
+	return 0
+}

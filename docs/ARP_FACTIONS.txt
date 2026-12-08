@@ -1,0 +1,107 @@
+FACTIONS THAT PLAYERS MAKE (APOLLO RP) -- how they work
+======================================================
+
+The plugin is ARP_H9Factions.amxx. The team rules and the scoreboard are in the game library and the client (reTS\dlls\h9_factions.cpp,
+cl_dll\vgui_ScorePanel.cpp). One switch turns everything off: arp_h9_factions 0 in configs\arp\arp.cfg. It is read when a map loads.
+Off, what was saved stays in the database, and switching it on again brings every faction back.
+
+The Middle Sea Republic and the Insurrection are built in and stay as they are. Their jobs come first: whoever has one is on that side.
+
+1. A PLAYER'S VIEW
+------------------
+/faction opens the faction window, with the tabs Members and Ranks, or a menu with the same things in a game without the window
+(arp_h9_faction_window 0, an older client, or cl_h9_factionwin 0). The bank is at the banks and ATMs. The window is moved by its title
+bar and sized at its edges and corners. The game keeps that in cl_h9_faction_place; "" puts it back.
+ * FOUND ONE. It costs arp_h9_factions_fee, from the bank account first, then the wallet. A name has 3 to 24 letters, digits, spaces
+   and - ' . & and is there only once. Whoever has a job of the Republic or the Insurrection leaves it first. One character is in one
+   faction.
+ * INVITE somebody who is on the server. The invitation is open for 5 minutes, and /faction answers it. Who joins gets the lowest rank.
+ * RANKS. Up to 6, the leader's included. A new faction has Leader, Officer and Member. The leader names them and sets what each may do:
+       Invite people
+       Promote and dismiss          only people of a lower rank than one's own
+       Take money from the bank
+       Use the faction's ships      see SHIPS
+       Leader's rooms in our towns  see TOWNS
+   The leader may do all of it.
+ * PAY. The leader gives each rank a pay, the leader's own rank too: a whole number from 0 to arp_h9_factions_pay. A new rank has 0.
+   On every payday it goes from the faction's bank to the bank account of each member who is on the server, on top of the job's
+   salary. Nobody gets a part of it: when the bank does not have a member's whole pay, that member gets nothing. The member and the
+   leader, if he is here, are told once, and again after money has come in that is not enough.
+   A member with a job of the Republic or the Insurrection gets no pay from the faction. Nor does anybody whose salary is kept back,
+   in jail or starving. There are no paydays on adventure maps.
+ * THE RANK IS THE JOB. "Officer, Iron Wolves" is shown wherever a job's name is, unless the job is the Republic's or the
+   Insurrection's.
+ * ON THE PLAQUE. Who looks at a member reads the rank and the faction. Two settings hide them:
+       the leader's   "Shown on plaques" in the window or the menu, for every member
+       a member's     "Faction on my plaque" in /menu, for his own
+   Both are on at first, and one that is off is enough. Who is not in the faction then reads the job and Proletarian, as if there
+   were no faction. Members of the same faction always read it. What the leader has hidden no member can show.
+   A member's own setting belongs to the membership: who leaves and joins again starts as shown.
+   Only the plaque changes. The scoreboard, the towns and the member's own HUD name the faction, hidden or not. A disguise comes first.
+ * THE BANK. Every member can pay in. Taking out needs the right. Both are done at a bank or an ATM, "The faction's bank".
+ * THE LEADER cannot leave. He makes another member leader first, or ends the faction by typing its name. The bank's money is the
+   leader's then.
+ * At most 100 members.
+
+2. THE TEAM
+-----------
+With team play (arp_teamplay 1) all player-made factions share one team, the fourth, "Factions". On the scoreboard each faction is a
+block of its own with its title. Only members of the same faction are teammates; another faction is an enemy although it is on the same
+team. Friendly fire is always on with team play, as for the other teams (Apollo RP sets mp_friendlyfire 1).
+A member who takes a job of the Republic or the Insurrection plays on that side, and is still a member.
+Without team play the factions are there, with their bank and ranks, but there are no sides and no sieges.
+
+3. TOWNS
+--------
+A faction takes a town as the built-in sides do: one of its members claims the console (docs\ARP_SIEGE.txt). The town's plaques, doors
+and the "Held by:" line name the faction. Its members pass the town's doors; the leader's rooms open to ranks with that right.
+When a faction that holds a town ends, the town goes back to the Republic.
+By hand: arp_h9_siege_hand <town> f<number>, with the number of arp_h9_faction list.
+
+4. SHIPS
+--------
+A ship's owner, or crew who may manage the crew, adds his own faction in the ship's crew menu: "Add somebody here", "My faction". It is
+one entry with rights of its own (docs\ARP_SHIPS.txt). Every member whose rank has "Use the faction's ships" has those rights, from
+the moment he joins until he leaves. The ship still belongs to the person its deed names.
+
+5. FOR THE SERVER
+-----------------
+   arp_h9_factions       0 / 1     the switch, read when a map loads
+   arp_h9_faction_window 0 / 1     1: the faction window, 0: the menu for everybody
+   arp_h9_factions_fee   100000    what founding one costs
+   arp_h9_factions_pay   0         the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
+   h9_factions           1         the game library's half: 0 makes everybody on team 4 teammates
+Console only:
+   arp_h9_faction list                        number, name, leader, members, bank
+   arp_h9_faction rename <number> <name>      for a name that cannot stay
+   arp_h9_faction end <number>                ends it; the bank's money is the leader's, also when he is away
+   h9_faction list                            what the game library was told
+The tables, in ARP's SQLite database: arp_h9_factions (gone 1: ended, its number is never used again), arp_h9_faction_ranks (rights is a
+sum: 1 invite, 2 promote and dismiss, 4 bank, 8 ships, 16 leader's rooms; pay is for one payday), arp_h9_faction_members,
+arp_h9_faction_log. hidden 1 in arp_h9_factions is the leader's setting for the plaques, in arp_h9_faction_members the member's own.
+An older table gets the columns it does not have when the map loads, with 0 in every row.
+A change and the money in it are written in one step. The log has every founding, joining, leaving, payment and change of a rank, and
+one line for each payday of a faction.
+A payday is every arp_h9_payday minutes (arp.cfg, 60), so a pay of 30,000 is 30,000 an hour for each member. The countdown goes on after a map change.
+With arp_h9_payday 0 it is every 60 seconds (arp_performance 100): the same pay an hour is then 500.
+In plugins.ini ARP_H9Factions.amxx stands before ARP_Inventory.amxx.
+
+6. ON A CENTRAL SERVER (docs\ARP_CENTRAL.txt)
+--------------------------------------------
+The factions are in HAVOC 9's central database in place of the tables above, and the same on every central server: members, ranks, bank.
+ * Their numbers begin at 100001. The factions a server had in its own database stay there and do not become central.
+ * Every change is decided by the database. The menu answers a moment later. If havoc9.org does not answer, the change waits, and whoever
+   made it cannot make another until it is done.
+ * Somebody who is on another server can be promoted, dismissed or made leader.
+ * Pay: the database pays. The server only says that it is a member's payday. The rank, its pay and the bank are read in the database,
+   and nobody is paid twice within 55 minutes, whatever the server says. The most is 30,000 there. arp_h9_factions_pay 0 stops the
+   pay on this server; another value below 30,000 only limits what can be set here.
+ * The two settings for the plaques are there too, and go with the character to every central server.
+ * Towns are this server's. A town shows the title of the faction that holds it, central or not.
+ * arp_h9_faction rename and end are for a server's own factions. Central ones are changed by HAVOC 9's site admins.
+ * A character that leads a faction cannot be deleted. Make somebody else leader first.
+The map decides once, as it starts: a server that havoc9.org does not authenticate uses its own factions for that map.
+
+7. WHAT IT DOES NOT DO YET
+--------------------------
+Factions cannot ally with each other or with a built-in side.

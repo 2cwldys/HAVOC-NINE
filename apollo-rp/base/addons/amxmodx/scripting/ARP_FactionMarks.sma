@@ -3,6 +3,7 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Siege>
+#include <ApolloRP_H9Cover>
 
 // H9: ARP_FactionMarks -- a red mark over the head of a player of a hostile faction, seen only by his enemies (docs\ARP_SIEGE.txt, 9).
 //
@@ -39,6 +40,9 @@ new g_Owner[2048]                               // edict -> the player slot whos
 new bool:g_MarkOk                               // the sprite is installed and precached
 new bool:g_NoSiege                              // ARP_Siege is not loaded: no siege is ever on
 new g_Max
+new g_Faction[MAX_PLAYERS + 1]                  // his player-made faction, 0 for none
+new bool:g_Covered[MAX_PLAYERS + 1]              // he is disguised (ApolloRP_H9Cover.inc), asked twice a second: no mark
+new Float:g_CoverNext[MAX_PLAYERS + 1]
 
 public plugin_natives()
 	set_native_filter("marks_NativeFilter")
@@ -155,10 +159,13 @@ marks_hide_all()
 		marks_hide(id)
 }
 
-// the faction of a player: his team field while team play runs, 0 for none
+// the side of a player: his team field while team play runs, a player-made faction's own on the team those share, 0 for none
 marks_faction(id)
 {
 	new team = pev(id,pev_team)
+
+	if(team == ARP_H9_TEAM_FACTIONS)
+		return g_Faction[id] ? ARP_H9_SIDE_BASE + g_Faction[id] : ARP_H9_TEAM_NONE
 
 	return (team >= ARP_H9_TEAM_FIRST && team <= ARP_H9_TEAMS) ? team : ARP_H9_TEAM_NONE
 }
@@ -198,7 +205,16 @@ public marks_PostThink(id)
 
 	new bool:unseen = (pev(id,pev_effects) & FM_EF_NODRAW) != 0 || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0)
 
-	if(!marks_on() || !is_user_alive(id) || unseen || marks_faction(id) == ARP_H9_TEAM_NONE)
+	new Float:now = get_gametime()
+	if(now >= g_CoverNext[id] || g_CoverNext[id] > now + 1.0)
+	{
+		new name[33]
+		g_CoverNext[id] = now + 0.5
+		g_Covered[id] = h9_cover(id,name,32) > 0
+		g_Faction[id] = ARP_H9_FactionOf(id)
+	}
+
+	if(!marks_on() || !is_user_alive(id) || unseen || g_Covered[id] || marks_faction(id) == ARP_H9_TEAM_NONE)
 	{
 		if(!(pev(ent,pev_effects) & FM_EF_NODRAW))
 			set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
