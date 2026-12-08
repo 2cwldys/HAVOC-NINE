@@ -895,7 +895,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   h9_pc_storage4            Storage Unit 4                 pc_storage4                                                                   3600  yes     -
   h9_pc_storage_gate        Storage Gate                   pc_storagegate                                                               14000  yes     -
   h9_pc_org_hq              Org Headquarters               pc_orghqroma1, pc_orghqroma2, pc_orghqroma3                                  29000  yes     -
-  h9_pc_msr_gate            MSR Gate                       pc_MSRGATEUP, pc_MSRGATEDOWN                                                     -  yes     a
+  h9_pc_msr_gate            MSR Gate                       pc_MSRGATEUP, pc_MSRGATEDOWN, pc_MSRGATEKEY, pc_heavensgate                      -  yes     a
   h9_xe_guns_n_stuff_back   Guns n Stuff                   xe_gunshop1                                                                   7200  yes     -
   h9_xe_green_dragon_side   Green Dragon                   xe_processedfood2                                                             7200  yes     -
   h9_xe_city_gear_back      Xenon City Gear                xe_gearshop1                                                                  7200  yes     -
@@ -1044,8 +1044,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     upstairs (pc_orghqroma2 and pc_orghqroma3, about 520 units up, reached by the headquarters' own lift, whose screen door pc_1orghq1elescreen1 is
     not bound); three doors, closed rooms of about 198k square units in all; an office for sale, sealed until bought.
     h9_pc_msr_gate: the gate of the MSR yard east of the plaza, two halves of one gate (pc_MSRGATEUP rises, pc_MSRGATEDOWN sinks) in front of a
-    closed yard of about 267k square units; state property sealed to the Ministry of Defense (nothing in the map fires the manager that moves the
-    halves: its only two triggers are key panels that nothing can use, so only the use key of a job with the letter a opens the gate).
+    closed yard of about 267k square units; state property sealed to the Ministry of Defense. Its two key panels (pc_MSRGATEKEY) move both halves,
+    for a job with the letter a. The wooden double door at the end of the yard (pc_heavensgate) is the gate's too; the button behind it opens it.
     h9_xe_guns_n_stuff_back: the back door at the end of the back hall (shut in the map).
     h9_xe_green_dragon_side: the side door of the restaurant (shut in the map; a dragon sign hangs by it).
     h9_xe_city_gear_back: the back door of the store (shut in the map; the flood fill joins it to the shop).
@@ -1139,10 +1139,10 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     LIFTS AND SHAFTS, opened by their own buttons and managers (14): the elevators and the doors of their shafts; ARP's touch hook on a property door could block or toggle one.
       (al_lift, al_main.elev.1.door, al_main.elev.2, al_main.elev.2.door, al_golgo.ele.1, al_golgo.ele.2, al_golgo.ele.3, al_midgar.elev.offices, al_midgar.hq.1.ele,
       al_researc.fac.elev, al_golgohideelev, pc_sewerelegate, pc_1orghq1elescreen1, pc_SkyTech_Elevator)
-    WAYS THROUGH OPENED BY THE MAP'S OWN MECHANISMS (13): the estate gates (a manager that only the dead key readers below fire, so the gate is shut to everyone, as the MSR gate was; nobody named it, so it has no
-    property), the heaven's gate (buttons), the train doors (managers), the club's make-out gate (starts open), Alexandria's underground blast doors and the maintenance core's gates (multisources), the sewer
+    WAYS THROUGH OPENED BY THE MAP'S OWN MECHANISMS (12): the estate gates (a manager that only the dead key readers below fire, so the gate is shut to everyone, as the MSR gate was; nobody named it, so it has no
+    property), the train doors (managers), the club's make-out gate (starts open), Alexandria's underground blast doors and the maintenance core's gates (multisources), the sewer
     exit's grate (a button).
-      (pc_estategatep1, pc_estategatep2, pc_estategatep3, pc_estategatep4, pc_heavensgate, pc_traindoor1, pc_traindoor2, pc_makeoutgate, al_ug.blast.1,
+      (pc_estategatep1, pc_estategatep2, pc_estategatep3, pc_estategatep4, pc_traindoor1, pc_traindoor2, pc_makeoutgate, al_ug.blast.1,
       al_ug.blast.2, al_maint.core.gate.1, al_maint.core.gate.2, al_midgar.sewer.exit)
     MECHANISM DOORS (5): the lab's doors and wall that their own buttons work, and the golgotha cores' and arms' doors that a breakable or a button opens.
       (al_lab_door2, al_lab_door3, al_lab_radio_wall, al_golgomatcore, al_golgos.apt.arm.door)
@@ -1316,9 +1316,9 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
    "<the Proletarians'>"  and  npc "<the NPC's npcs.ini name>" "<msr>" "<ins>" "<pro>"  (each cell 32 characters at most; the Ministry's cell must be the .sql's or npcs.ini's own name, and the
    log says so once at the map start when it is not). A name of [doors] or [names] that matches nothing on the map is said once in the log. A line longer than 254 characters is skipped
    (a comment without a word, any other line with one log line); the line after it is read as usual.
-   THE COP DOORS OF h9_tsrp_hive (19 cop properties: al 6, pc 4, xe 9; 47 door entities): 35 that a siege opens (Paradise 7, Xenon 19, Alexandria 9;
-   Paradise's 7 are pc_mdfacgate, pc_msrmdoffice1, pc_mdarmorydoor, the MSR gate's halves pc_MSRGATEUP and pc_MSRGATEDOWN and its two key panels
-   pc_MSRGATEKEY, which move both halves 3 s after a use), 9 that a siege keeps shut
+   THE COP DOORS OF h9_tsrp_hive (19 cop properties: al 6, pc 4, xe 9; 49 door entities): 37 that a siege opens (Paradise 9, Xenon 19, Alexandria 9;
+   Paradise's 9 are pc_mdfacgate, pc_msrmdoffice1, pc_mdarmorydoor, the MSR gate's halves pc_MSRGATEUP and pc_MSRGATEDOWN, its two key panels
+   pc_MSRGATEKEY, which move both halves 3 s after a use, and the two halves of pc_heavensgate behind it), 9 that a siege keeps shut
    (pc_mdcell1 to 4, xe_cp_prison2 to 5 and pc_mdelescreen1: the shut lines) and the throne room's 3 (al_thronegate, two turning doors, and al_throneroom: letter g, the head's room, never
    opened by a siege); h9_jail's four wall panels and four glass doors (al_jail1act to 4act, al_cell1d to 4d, made by ARP_JailMod) are a never line.
    WHO HIRES THE EIGHT LABOR PROTECTION JOBS (o p q r): an administrator; a player with the job right p (Security Associate to Senior Officer), pq or pqr (arp_setjobright); and, with
