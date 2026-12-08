@@ -1059,14 +1059,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Factions
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Factions.sma`. Config: `arp.cfg`. 4 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Factions.sma`. Config: `arp.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_faction_window` | `0` | 1: /faction opens the faction window (members, ranks and what each may do). |
 | `arp_h9_factions` | `0` | Factions that players make (ARP_H9Factions, docs/ARP_FACTIONS.txt): 1: /faction founds and runs one; they share the fourth team, take towns and use ships together. |
-| `arp_h9_factions_fee` | `100000` | what founding one costs |
+| `arp_h9_factions_fee` | `100000` | what creating one costs |
 | `arp_h9_factions_pay` | `0` | the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept |
+| `arp_h9_factions_relations` | `0` | 1: factions can be at war or friends; 0: no tab, no effect, and what was set is kept |
 
 #### ARP_H9Guns
 
