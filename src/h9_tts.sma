@@ -19,7 +19,8 @@
  *
  * A LISTENER is a living human whose game says it can speak: the userinfo key _h9tts is 1 (H9's client
  * sets it while cl_h9_tts is 1 and the machine has a voice). A game without the key is sent nothing.
- * Walls do not matter, distance does. say_team is heard by the speaker's team only.
+ * Walls do not matter, distance does. say_team is heard by the speaker's team only. On a roleplay map say_team is out of
+ * character chat (ARP_TalkArea) and is never spoken, to the speaker either; nor is a line that begins with two brackets.
  *
  * GLOBAL (h9_tts_global 1): a line is heard by every human whose game speaks, wherever he is and alive or not, at full volume
  * and from no direction (flag bit 2 says so). It changes whom the SPEECH is sent to and nothing about the chat text, and
@@ -346,6 +347,16 @@ public cmd_say(id)
 		return PLUGIN_CONTINUE;
 	}
 
+	new cmd[12];
+	read_argv(0, cmd, charsmax(cmd));
+	new bool:team = equali(cmd, "say_team") != 0;
+
+	// On a roleplay map say_team is out of character: nobody's voice says it.
+	if (team && g_roleplay)
+	{
+		return PLUGIN_CONTINUE;
+	}
+
 	new Float:now = get_gametime();
 	if (now - g_last[id] < get_pcvar_float(g_cv_gap) || !may_speak(id))
 	{
@@ -362,15 +373,18 @@ public cmd_say(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
+	// (( so is this, by the custom of roleplay ))
+	if (g_roleplay && text[0] == '(' && text[1] == '(')
+	{
+		return PLUGIN_CONTINUE;
+	}
 	if (!tts_clean(text))
 	{
 		return PLUGIN_CONTINUE;
 	}
 
-	new cmd[12];
-	read_argv(0, cmd, charsmax(cmd));
 	g_last[id] = now;
-	speak_near(id, text, equal(cmd, "say_team") != 0);
+	speak_near(id, text, team);
 	return PLUGIN_CONTINUE;
 }
 

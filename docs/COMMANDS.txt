@@ -5962,7 +5962,8 @@
  client cvars cl_h9_tts and cl_h9_tts_volume), within h9_tts_range of the
  speaker (with h9_tts_global 1: by every human whose game speaks, wherever he
  is, dead or alive), the speaker himself while h9_tts_self is 1; say_team by
- his team only. Never spoken: a line that starts with .
+ his team only. Never spoken: out of character chat on a roleplay map
+ (say_team, and a line that starts with two brackets), a line that starts with .
  / ! or @, the chat of a muted account (h9_presence), of a player who is dead
  or not drawn, and a line with nothing to say in it. The server sends the
  line as an H9Tts user message (byte slot, byte voice, byte volume 0 to 100,

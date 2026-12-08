@@ -15,6 +15,9 @@
      already shows. Each listener's own machine speaks it, with the voices
      installed on that machine, and speakers who talk at the same moment are
      heard together, mixed (section 5).
+   * On a roleplay map say_team is out of character chat (OOC). It is never
+     spoken, not even to the player who wrote it, and neither is a line that
+     begins with (( there.
    * It is off. A server turns it on with h9_texttospeech 1 (default 0).
    * NPCs can speak too, with a switch of their own (h9_tts_npcs, section 3f).
    * It needs H9's client.dll or the H9 web client (Windows SAPI on a native
@@ -84,7 +87,8 @@
    A listener, with h9_tts_global 0: a living human whose game says it speaks
    (the userinfo key _h9tts is 1), within h9_tts_range units of the speaker,
    who is himself one while h9_tts_self is 1, walls or no walls. For
-   say_team, only a player of the speaker's team (get_user_team). The volume
+   say_team, only a player of the speaker's team (get_user_team); on a
+   roleplay map, where it is out of character, nobody. The volume
    sent is 100 within a quarter of the range (200 units at 800) and falls in a
    straight line to 0 at the range; under 4 is not sent. A listener is sent up
    to 4 lines at once and then one every 0.3 s, from all speakers together
@@ -104,6 +108,7 @@
        a dead, hidden or muted speaker      not spoken, as with global 0
        a gagged player                      not spoken: the line never reaches the plugin (plugins.ini order)
        a command (. / ! @), or no words     not spoken, as with global 0
+       OOC on a roleplay map                not spoken, as with global 0 (say_team, or a line that begins with "((")
        a listener with cl_h9_tts 0          nothing is sent to him: his own switch decides
        any line on a roleplay map           global 0 applies: the talk area decides (below)
 
