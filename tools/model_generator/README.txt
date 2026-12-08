@@ -1,0 +1,252 @@
+H9 MODEL GENERATOR
+==================
+
+Give it the pictures an image generator made of a character (one picture with the character from several sides on a flat
+backdrop, a "turnaround", or several pictures), and it makes a playermodel for The Specialists (a GoldSrc .mdl): a 3D body
+carved from the figures' outlines, painted from the same pictures, on the game's own skeleton with all of its animations.
+
+No donor model is needed. A donor .mdl is only for taking ITS skeleton and animations instead of the game's.
+
+It works offline: numpy and Pillow do the work, the H9 BMP Generator (tools\bmp_generator, beside this folder) is imported for
+cutting the figures out and for painting, and SMAK (the repository's SMAK submodule, run with Node.js) writes the .mdl. No AI
+service. One optional part is downloaded, and only when you say yes in setup: TripoSR (MIT), a 3D guess of the body from the
+front picture, run on the processor (TRIPOSR below).
+
+The whole flow, what to ask the image generator for, the numbers and the limits: docs\MODEL_GENERATOR.txt.
+
+
+RUNNING IT
+----------
+    setup.cmd        make .venv and install numpy and Pillow; asks whether to add TripoSR (about 3.0 GB)  (setup.sh)
+                     setup.cmd --with-triposr / --no-triposr answers without asking
+    build.cmd        build the standalone H9ModelGenerator folder (build.sh)
+    run.cmd ...      the command line through that .venv                        (run.sh)
+
+    py -3 h9modelgen.py                the window (also: h9modelgen.py window): 1 pictures, 2 the part outlines with a
+                                       brush to correct them, 3 MAKE (the checks shown plainly), 4 the model from six sides
+                                       and its walk, run, crouch walk and idle, 5 the Texture editor (the H9 Playermodel
+                                       Maker's, from tools\playermodel_gui beside this folder), 6 put it in the game
+    py -3 h9modelgen.py parts PICTURE ... --out DIR [--views ...]   only the part outlines, to correct before a make
+    py -3 h9modelgen.py --check        say what was found (the BMP generator, Node, SMAK, the skeleton) and exit
+    py -3 h9modelgen.py --selftest     draw known models from five sides, make them again, compare (exit 0 = passed);
+                                       --work DIR keeps its files
+    py -3 h9modelgen.py make ...       the job. CLI.txt is the manual.
+    py -3 h9modelgen.py mcp            the MCP server (stdio) for an AI client: guide, views, make, look
+
+    py -3 h9modelgen.py make turnaround.png --out D:\models --name officer
+    py -3 h9modelgen.py make turnaround.png --out D:\models --name officer --views front,front-right,right,back,back-right
+
+
+WHAT IT DOES
+------------
+1  VIEWS     Every figure on the pictures is cut off the backdrop and its side guessed (the BMP generator's sheet code:
+             front, front-left, left, back-left, back, back-right, right, front-right). The guess is a guess: say the sides
+             with --views, in reading order (rows top to bottom, each left to right).
+   MATTE     Each figure is then cut again in passes, on every make (THE MATTE below).
+2  CARVE     The figures are scaled to one height, their feet on one line, each centred on its middle line. A grid of voxels
+             (160 tall) keeps a voxel only where it falls inside every figure, seen from that figure's side (the visual hull).
+             Each figure's middle line is shifted a little, by search, until the outlines agree best. Two figures from
+             opposite sides (front and back) see one outline mirrored and count as one, so a cut-out mistake in one of them
+             does not carve through the body. Pieces apart from the body are left out.
+   SHAPING   A visual hull is right in every picture and too big where no picture looks. Two steps take that back without
+             changing any picture's outline (a voxel goes only when every line of sight through it keeps one that stays):
+             mirror (a voxel whose mirror across the body's middle is outside goes; a one-sided detail the pictures show
+             stays) and round (the corners of each cross-section go, three layers). Chosen on a test set of nine characters
+             (docs\MODEL_GENERATOR.txt). --no-shaping turns it off. NAME_preview_shaping.png: each view's picture beside the
+             model before and after.
+   TRIPOSR   When it is installed (or --shape triposr): TripoSR's guess of the body from the front picture is turned
+             into the carving's frame (the turn, height and place whose outlines agree best with every picture), cut to
+             every view's outline, mended where a picture's outline lost a line of sight, and kept as the body. What the
+             guess opens that no outline can (the space under an arm, between the legs) stays open. The carving-only model
+             is made beside it for the comparison pictures (--no-compare: not). TRIPOSR below.
+3  SURFACE   Surface nets over the voxels, then Taubin smoothing (keeps the volume).
+4  MESH      Put at player scale (feet on 0), cut down to the triangle budget (2000; mg\cut.py: edges collapsed one at a time
+             by the least change of shape, never one that would weld two sheets of the surface, so a narrow gap between an arm
+             and the body stays a gap; the head kept finer), laid out on a 512 x 512 picture (the head gets more texels).
+5  PAINT     Every texel is painted from the pictures that see it (the BMP generator's projection: weighted by how squarely
+             the surface faces each picture, blended at the seams); what no picture sees is spread from what was seen. Each
+             picture's place is known from the carving, so nothing is fitted again.
+6  RIG       The skeleton's model (The Specialists' models\player.mdl, or the donor) is posed in its rest pose and its
+             standing animations; the mesh is scaled to it and bound in the pose most like it (outline overlap); each point
+             takes the bone of the nearest point of the skeleton's own mesh (fingers go to the hand).
+7  MDL       SMAK puts the mesh into the skeleton's model in place of its body (putBody), the picture in place of its
+             texture (replaceTexture), empties its other submodels, names it, checks it for GoldSrc and writes it. The bones,
+             hit boxes, attachments and all 171 animations stay the skeleton model's, byte for byte.
+8  REPAIR    The self-repair, on every make (donor or not; --no-repair turns it off): the mesh, the rig and the texture are
+             tried again in many ways and each try is kept only when its score gets better by 1% or more without making the
+             others worse beyond a stated allowance. SELF-REPAIR below.
+9  CHECK     The made mesh's outline against each picture, the look against the pictures (colour off, bad pixels, shape
+             off; the BMP generator's), SMAK's check, and the .mdl read back with another reader (its points, posed as bound,
+             against the mesh put in).
+
+Written to the --out folder:
+    NAME.mdl             the playermodel (copy it to <game>\ts\models\player\NAME\NAME.mdl to use it)
+    NAME.obj, .mtl       the mesh (Y up, facing +Z), for other tools (the H9 Playermodel Maker takes it too)
+    NAME.png             the texture in full colour
+    NAME.bmp             the texture, 8 bit, 256 colours (the one inside the .mdl)
+    NAME_preview_after.png   six views of the made model, drawn by SMAK (NAME_preview.png with --no-repair)
+    NAME_preview_before.png  the same before the self-repair; NAME_preview_sides.png both, the before above the after
+    NAME_preview_walk.png, _run, _crouchwalk, _idle   the animation frame by frame, before the self-repair above after it
+    NAME_preview_shaping.png  for each view: the picture, the model before the shaping and after it
+    NAME_check\          view_<n>_<side>.png: each picture with the made mesh's outline over it (orange)
+    NAME_report.json     every number: views, shifts, overlaps, the look, the pose, SMAK's report, the read back
+  with TripoSR, also:
+    NAME_compare_pictures.png  for each view: the picture, the carving-only model, the TripoSR model
+    NAME_compare_sides.png     the two six-view sheets, carving only above TripoSR
+    NAME_preview_compare_walk.png, _run, _crouchwalk, _idle   the carving-only model above the TripoSR one
+    carving_only\              the carving-only model and its own files
+
+
+THE MATTE
+---------
+The cut-out decides everything after it: backdrop left in it is carved as body and painted on the model. It runs in passes, on
+every make (window, command line and MCP server alike; there is no switch). It is the BMP generator's (core\cutout.py, shared
+by both tools):
+    measure   the backdrop's own colour over the picture (a gradient, a vignette) and its noise, from the pixels round the figure
+    test      every pixel: could it be a piece of that backdrop? Counted in the backdrop's own noise, not in a fixed distance, so
+              a dark coat on a near black backdrop stays and grey between an arm and the body goes
+    remove    open backdrop, closed gaps (between an arm and the body, between the legs), thin rims, the shadow on the floor, a
+              JPEG's noise round the figure, specks; figure pixels the first cut took away by mistake are put back
+    again     the next pass measures closer to the figure. It stops when a pass finds nothing more or is not better, after 12
+              passes at most (30 over the whole sheet, before it is split into figures); it says so when the limit ended it
+The log, the report ("matte"), the window, the command line and the MCP server say for each view how many passes ran, what each
+removed and whether anything is left. "BACKDROP MAY BE LEFT" means pixels of the backdrop's colour remain in spots too small to
+tell from the character's own colour. A backdrop that is not plain (a photo, a scene) cannot be measured: the figure is cut once
+and the line says NOT checked.
+
+The finished model is checked too: the gaps the pictures show must be open on it, and no part of the texture may have the
+backdrop's colour where the pictures show the character in another one. When some is found, the texture is painted again without
+the pixels it came from, in up to 3 rounds, each kept only when less backdrop is left and the look is not worse.
+
+
+SELF-REPAIR
+-----------
+Measured before and after, all in NAME_report.json ("self_repair") and the log:
+    deformation   the model posed exactly as the engine poses it through key frames of the skeleton's animations (idle, walk,
+                  run, crouch walk, jump, a shooting stance; 5 frames each): per triangle the stretch of its edges, the change
+                  of its area, whether it flipped, the change of the angle to its neighbours (creases), and per band of the
+                  body the change of its surface (bloat); one number, lower is better, with the worst bones and band
+    look          against the pictures (the BMP generator's look check)
+    webs          triangles that join an arm to the torso or a leg below the armpit
+    joints        how far each joint of the skeleton (shoulders, elbows, wrists, hips, knees, ankles) is from the middle of the
+                  mesh's limb there
+    asymmetry     the torso's voxels that differ from their mirror (a piece missing on one side)
+    open edges    holes in the surface (the surface is made closed, so 0); pinched edges (where the surface touches itself)
+                  are told too
+    limb bones with points   every limb bone must keep carrying part of the body
+
+Tried, in this order, each kept only when it helps:
+    rig       bones by distance to the bone segments (parent to child) instead of the skeleton's own mesh; the skirt rule (a
+              coat below the hips that is well off the legs goes to the pelvis); bones smoothed over neighbours and each kept
+              in one piece; the other attach poses whose outline is within 0.02 of the best
+    mesh      the body scaled across so its arms' middles sit on the arm bones (painted from where each point was in the
+              pictures, so the texture does not move); the torso made whole (mirrored, where every line of sight but one has
+              it); a gap opened between each arm and the body or coat (the surface behind it closed again); the carved surface
+              relaxed further; the limbs moved onto the joints; extra points along the seams between bones
+    texture   each view's place searched again on the final mesh; the most square-on view weighted to win
+What no picture sees is always mirrored from the other side where that was seen (--fill mirror, the default), then spread
+from what was seen: never grey. The look cannot judge what no picture shows, so that is a rule, not a try.
+
+
+PART OUTLINES
+-------------
+Every view's figure is divided into the character's parts: head, torso, the skirt of a long garment (a coat below the
+waist), each arm, hand, leg and foot (a part is left out where the picture has none: no skirt on trousers). Written as
+NAME_parts_<view>.png (each part a flat colour) and NAME_parts_overlay_<view>.png (the outlines over the picture).
+    1  the fitted skeleton drawn into each view as capsules as thick as its own mesh, the nearest to the camera in front
+       (the near arm over the torso in a side view)
+    2  in the front, back and three quarter views, an arm hanging beside the body is the band one arm wide in from the
+       figure's outer edge on its side
+    3  each pixel near a border takes the part whose colours fit it best (snap to the picture's edges and colours)
+    4  the hands in the side and three quarter views are corrected from the front's and back's (their colours, height and
+       size): a hand in front of the thigh is found there, not taken for trouser
+    5  small pieces are merged into the part around them; every part one or a few pieces, nothing outside the cut-out
+They are then used to:
+    part the arms   per height, each arm's ellipse from its outline (across in the front view, depth in the side view),
+                    the body's voxels in a shell ARM_GAP voxels round it taken out from just under the shoulder down past
+                    the hand: the arm is its own piece of the surface, joined at the shoulder only. Only done where arm and
+                    body are joined (webs); what stands in front of and behind a free arm that the side view does not show is
+                    trimmed
+    bind by part    each point follows only the bones of its own part (an arm's never the torso's, a coat's never an
+                    arm's); an arm that is its own piece of the surface is bound as that piece
+Corrected outlines: paint over NAME_parts_<view>.png with the part colours and make again with --parts FOLDER; views
+without a file keep the automatic map. --no-parts turns the outlines off.
+
+CHECKS
+------
+Every make runs a check for each fault seen so far, with a limit, and says plainly which failed (log, NAME_report.json
+"checks", the command line, the MCP server):
+    webs           triangles joining an arm or hand to the body below the armpit           15
+    triangles      the mesh against the triangle budget                                     budget
+    open edges     holes in the surface                                                     0
+    feet           open edges (holes) at the feet                                           0
+    flipped        share of triangles turned inside out in the key animations              4%
+    creases        mean change of the angle between neighbouring triangles                  0.30
+    bloat          how much the body's bands swell or shrink                                0.20
+    coat on calves a long garment's points following a knee, calf or foot bone             0
+    hem flare      a long garment's width at its hem against the picture's (worst view)     1.12
+    background in the outline   share of a view's figure where the model covers backdrop    1%
+    gaps filled    of the backdrop a picture shows between arms, body and legs, the share
+                   the model covers (worst view)                                           15%
+    backdrop on the texture     share of the finished texture with the backdrop on it       0.3%
+    backdrop left in the cut-out   share of a figure still of the backdrop's colour         0.05%
+    cut-out not checked         views whose backdrop could not be measured                  0
+    hands on the legs   a hand's points in one piece with the legs or body                 10%
+    face profile   how far the nose tip falls short of the side picture's (voxels)          2.0
+    face texture   share of the head's pixels far off the pictures' colour (a doubled eye) 6%
+    texture        share of texels no picture saw squarely (filled from around)            35%
+
+TRIPOSR
+-------
+Optional. TripoSR (Tripo AI and Stability AI, MIT licence, code and weights) turns one picture into a 3D density field. setup
+asks before it installs it: CPU torch and four small packages into .venv, TripoSR's code (at a pinned commit), its weights and
+two configs into model\triposr (1.7 GB), each file checked by its size and hash (mg\triposr_files.json). About 3.0 GB in all.
+Nothing of it is in the repository or in the standalone build (that one always carves). Licences: the repository's
+THIRD_PARTY_LICENSES\H9_MODEL_GENERATOR_TRIPOSR.txt.
+
+It runs on the processor, never on the graphics card, at below-normal priority on 4 threads. transformers, huggingface_hub
+and the other packages TripoSR's own code imports are not installed: mg\triposr.py stands in for them (the image encoder is
+written there and reads TripoSR's own checkpoint).
+
+TripoSR sees only the front picture, so its sides and back are guesses; the carving knows every picture's outline but cannot
+open what no picture sees through. Together (mg\fuse.py): the guess is cut to every outline, so each picture's outline is
+kept, and what the guess opened stays open.
+
+
+WHAT TO FEED IT
+---------------
+The same character, the same standing pose, from at least two lines of sight (front and back are ONE line of sight: add a
+side or a three quarter view). Front, front three quarter, side, back, back three quarter is a good set: the three quarter
+views carve away the most. The whole figure, no perspective (a long lens, or "orthographic"), a flat backdrop that differs
+from the clothes. Arms a little away from the body and legs a little apart carve best.
+
+
+LIMITS
+------
+* A visual hull is the largest body that fits every outline: a hollow no picture sees through stays filled. Under arms that
+  hang against the body, between legs that overlap in every view, the inside of a coat's flare, eye sockets, a chest between
+  arms held in front of it.
+* The pictures must agree: the same pose and proportions in each. An image generator's views differ a little; the shift
+  search lines up the middle lines, nothing else (no scale or pose is fitted per view).
+* Clothes of exactly the backdrop's colour cannot be told from it: ask for a plain backdrop that differs. A few levels apart
+  is enough on a clean picture, more on a JPEG.
+* One bone a point (GoldSrc): a long coat bends with the legs; the self-repair lowers the stretch and the creases, it
+  cannot make cloth.
+* The model is bound in the skeleton's pose most like the pictures (rest or a standing animation): a T-pose, or a character
+  holding something, binds worse.
+* Not seen in a game yet.
+
+
+FILES
+-----
+    h9modelgen.py        entry point (make, mcp, --check, --selftest)
+    mg\                  views (the figures), carve (the visual hull, surface nets, Taubin), cut (the cut-down), mesh
+                         (scale, layout, paint, files), parts (the part outlines), checks, unwrap (a copy of the playermodel maker's), rig (skeleton, pose, bones), skel (the
+                         skeleton's bones by name, segments, joints), deform (the deformation measure), body (the body's
+                         repairs on the voxels and the mesh), repair (the self-repair), preview (before and after pictures),
+                         smak and smak_build.mjs (the .mdl through SMAK), pipeline, cli, mcp, selftest, paths,
+                         triposr (TripoSR on the processor, optional), fuse (its guess cut to the views), fetch (downloads
+                         checked by size and hash), triposr_files.json (the list of TripoSR's files)
+    model\triposr\       TripoSR's code, weights and configs when setup installed them (not in the repository)
+    requirements.txt, requirements-triposr.txt    what setup installs (the second only after a yes)
+    CLI.txt              the command line and the MCP server

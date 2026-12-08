@@ -1,0 +1,118 @@
+H9MODELGEN -- THE COMMAND LINE
+==============================
+
+    py -3 h9modelgen.py make ...              from the source (run.cmd / run.sh use the .venv setup made)
+    h9modelgen make --help                    every option
+    h9modelgen --check                        what was found: numpy, Pillow, the BMP generator, Node, SMAK, the skeleton
+    h9modelgen --selftest [--work DIR]        draw known models from five sides, make them again, compare
+    py -3 h9modelgen.py --fetch-triposr       download TripoSR's files into model\triposr (setup does it; resumes; checks
+                                              every file's size and hash)
+
+The whole flow: docs\MODEL_GENERATOR.txt.
+
+Exit codes:  0 it worked (for --selftest: every check passed)
+             1 the job failed, or SMAK's check of the .mdl failed (a message says which)
+             2 the command line was wrong (nothing was done)
+
+
+MAKE
+----
+    h9modelgen make turnaround.png --out D:\models --name officer
+    h9modelgen make front.png side.png back.png --out D:\models --name hero --views front,right,back
+    h9modelgen make turnaround.png --out D:\models --name hero --donor D:\Games\Half-Life\ts\models\player\merc\merc.mdl
+    h9modelgen make hero_sheet.json --out D:\models --name hero          (a sheet made by h9bmpgen sheet)
+
+  PICTURE ...         one picture with the character from several sides, or several pictures (png, jpg, webp, bmp, tga), or
+                      NAME_sheet.json files made by the H9 BMP Generator (their views keep their sides).
+  --out DIR           where the files go (made when missing).
+  --name NAME         the model's name, letters, digits, - and _ (default: the first picture's name).
+  --views LIST        each figure's side in reading order (rows top to bottom, each left to right) over all the pictures:
+                      front, front-left, left, back-left, back, back-right, right, front-right, a number of degrees (0 front,
+                      90 his left, 180 back, 270 his right), or skip to leave a figure out. "left" is HIS left: in his left
+                      side view his nose points to the picture's left. Default: guessed (the log says the guess).
+  --triangles N       the triangle budget, 200 to 4000 (default 2000).
+  --size N            the texture's side: 128, 256 or 512 (default 512).
+  --voxels N          the carving's height in voxels, 40 to 400 (default 160): more is finer and slower.
+  --height H          the .obj's height in units (default 72). The .mdl is always made as tall as the skeleton's own mesh.
+  --donor FILE        a playermodel .mdl whose skeleton and every animation the made model takes, instead of The Specialists'
+                      own models\player.mdl. Its body 0 is replaced by the made body and its other submodels are emptied.
+  --game DIR          the game's ts folder: its models\player.mdl is the default skeleton. Without it the repository's
+                      H9XASH\ts\models\player.mdl is used, then tools\playermodel_gui\model\gordon.mdl.
+  --pose P            the skeleton's pose the mesh is bound in: match (default: the rest pose or a standing animation's
+                      first frame, whichever outline is the most like the made mesh's), rest, seq:N, or an animation's name.
+  --no-mdl            make only the mesh and its texture (.obj, .png, .bmp): needs neither Node nor SMAK nor a skeleton
+                      (the self-repair then only places the views again).
+  --shape MODE        the body: triposr (TripoSR's 3D guess from the front picture, cut to every view's outline; README.txt
+                      TRIPOSR), carve (the outlines alone; default), or auto (triposr when setup installed it, else carve).
+                      TripoSR runs on the processor only, at low priority, on 4 threads: about a minute more.
+  --parts DIR         corrected part maps: NAME_parts_<view>.png files as a make writes them, painted over by hand with the
+                      part colours (README.txt PART OUTLINES); a view without a file keeps its automatic map.
+  --no-parts          no part outlines: the arms are not parted from the body along them, nor bound by them.
+  --device D          where TripoSR runs: auto (default: the graphics card under a cap of half its memory when the CUDA
+                      build of torch finds one, else the processor), gpu, cpu.
+  --no-compare        with TripoSR, do not also make the carving-only model (by default it is made in DIR\carving_only and
+                      drawn beside the TripoSR one: NAME_compare_*.png).
+  --no-shaping        no shaping of the carved body (the mirror trim and the rounded cross-sections, README.txt SHAPING).
+                      With TripoSR the guess is not shaped (it has no carved corners); the carving-only model still is.
+  --no-repair         no self-repair (README.txt, SELF-REPAIR). By default it runs on every make, donor or not: the rig, the
+                      mesh and the texture, each try kept only when it helps; about two minutes.
+  --no-even-light     keep the pictures' own light and shade (by default slow changes of light are evened out: the game
+                      lights the model itself).
+  --fill MODE         texels no picture sees: mirror (the other side, x to -x, where that was seen, the rest spread; default)
+                      or surface (the seen colours spread over the body).
+  --dither            dither the 256 colour texture.
+  --no-check-pictures do not write NAME_check.
+  --no-preview        do not write NAME_preview.png.
+  --quiet             print only the last lines.
+
+Written to DIR: NAME.mdl, NAME.obj + NAME.mtl (Y up, facing +Z), NAME.png (full colour), NAME.bmp (8 bit),
+NAME_check\view_<n>_<side>.png, NAME_report.json, and the pictures: NAME_preview_after.png and NAME_preview_before.png (six
+views each, after and before the self-repair), NAME_preview_sides.png (both), NAME_preview_walk.png, _run.png, _crouchwalk.png,
+_idle.png (the animation frame by frame, before above after). With --no-repair: NAME_preview.png.
+Also NAME_parts_<view>.png and NAME_parts_overlay_<view>.png (the part outlines, README.txt PART OUTLINES), and in the log,
+the report and the last lines printed: "checks: all N passed" or "checks: K of N FAILED: ..." (README.txt CHECKS).
+With TripoSR, also: NAME_compare_pictures.png (each view's picture, the carving-only model, the TripoSR one),
+NAME_compare_sides.png (the two six-view sheets), NAME_preview_compare_walk.png, _run, _crouchwalk, _idle (the carving-only
+model above the TripoSR one), and the carving-only model's own files in DIR\carving_only.
+
+What it prints, the lines to read:
+    views guessed: front, front-right, ...       (only without --views) check them
+    matte: figure 1: pass 1 removed closed gaps 101, rim 29, put back 275 of the figure; pass 2 found nothing better (pixels);
+        no backdrop left                         one line a figure (README.txt, THE MATTE). "BACKDROP MAY BE LEFT" or "NOT
+                                                 checked": look at that view in NAME_check before using the model
+    backdrop: ...                                whether any backdrop is left in the cut-outs, the gaps or the texture
+    align: middle lines moved ... outlines agree 0.95    how well the pictures agree with each other (1 = perfectly)
+    outlines of the made mesh against the pictures: front 0.93, ...     0.9 and up per view is a good carve; one view much
+                                                 lower than the rest: its side is wrong or its cut-out is (see NAME_check)
+    look against the pictures: head colour off 8.3, 4.8% bad, 7.4% shape off; body ...    the painted model against the
+                                                 pictures (colour off 0..255 a channel; bad: pixels more than 90 off)
+    pose: standard_idle (outlines overlap 0.80 ...)       the pose it was bound in
+    self-repair: before: deformation 1.65, webs 208, joints 2.61 units off, ...      the scores before
+    self-repair: <try> -- kept (deformation 1.30 against 1.45) / not kept (...)       each try and why
+    self-repair: after: deformation ..., webs ..., joints ... units off, ...          the scores after
+    smak: 2000 triangles, 923 points, 34 bones, 171 animations; check PASS
+    read back: ... its points sit within 0.000 units of the mesh put in
+
+
+MCP (an AI drives it)
+---
+    h9modelgen mcp [--work DIR] [--game TS_DIR]      stdio; files go to DIR\NAME (default "H9 models" in the home folder)
+
+  guide     how it works: topics workflow, pictures, limits, skeleton
+  views     pictures=[paths] (views optional): the figures and the side guessed for each, in reading order. Fast; writes
+            nothing. Call it first.
+  make      pictures=[paths], name, views, triangles, size, voxels, donor, game, pose, mdl=true, repair=true, even_light,
+            fill, out: the whole job. Answers with the log (the lines above), the files and pictures of the made model
+            (before and after the self-repair, and the walk).
+  look      path: a picture this tool wrote (NAME_preview.png, a check picture, the texture)
+
+Register it (Claude Code, from a console):
+    claude mcp add h9modelgen -- "<repo>\tools\model_generator\.venv\Scripts\python.exe" "<repo>\tools\model_generator\h9modelgen.py" mcp --work D:\h9models --game "D:\Games\Half-Life\ts"
+
+
+ENVIRONMENT
+-----------
+H9MODELGEN_TRACE=1   on a failure, show the full Python traceback instead of one line.
+H9BMPGEN_DIR         the H9 BMP Generator's folder, when it is not tools\bmp_generator beside this one.
+H9SMAK               SMAK's folder (the one holding src\index.mjs), when it is not the repository's SMAK submodule.
+H9NODE               node.exe, when it is not on PATH.
