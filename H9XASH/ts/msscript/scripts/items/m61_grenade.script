@@ -1,0 +1,11 @@
+// HAVOC 9 adventure: a grenade. Apollo RP's item of that name (ARP_TS): BELONGING puts it into the character's inventory
+// when it is taken, so it is there on every map; ms_ability grenade throws one (src/plugin/abilities.cpp). Read by
+// msscript, not run
+{
+   const BELONGING "M61 Grenade"
+}
+{ game_spawn
+   name a|M61 Grenade
+   desc A hand grenade. Throw it with the grenade key.
+   groupable 20
+}

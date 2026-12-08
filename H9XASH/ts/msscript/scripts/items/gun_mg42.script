@@ -1,0 +1,13 @@
+// HAVOC 9 adventure: Red Laser MG42, held as TS's own weapon 42: what Apollo RP's item of that weapon becomes when it is used
+// (src/plugin/gearshare.cpp). Read by msscript, not run; gun_ak47.script says what each constant is
+const TS_WEAPON 42
+const GUN_CLASS heavy
+const GUN_ELEMENT lightning
+const GUN_AMMO ammo_heavy
+const MODEL_WORLD h9/w_mg42.mdl
+const ROLL_EXOTIC bloodrush
+
+{ game_spawn
+   name a|Red Laser MG42
+   desc A machine gun firing red energy bolts.
+}

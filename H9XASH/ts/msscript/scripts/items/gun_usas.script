@@ -1,0 +1,13 @@
+// HAVOC 9 adventure: Daewoo USAS-12, held as TS's own weapon 11: what Apollo RP's item of that weapon becomes when it is used
+// (src/plugin/gearshare.cpp). Read by msscript, not run; gun_ak47.script says what each constant is
+const TS_WEAPON 11
+const GUN_CLASS special
+const GUN_ELEMENT pierce
+const GUN_AMMO ammo_special
+const MODEL_WORLD w_usas.mdl
+const ROLL_EXOTIC volatile_rounds
+
+{ game_spawn
+   name a|Daewoo USAS-12
+   desc An automatic shotgun. Twenty shells.
+}

@@ -1,0 +1,13 @@
+// HAVOC 9 adventure: Seal Knife, a blade held as TS's own weapon 35 (BLADE_WEAPON): what Apollo RP's item of it becomes when it is
+// used on an adventure map (src/plugin/gearshare.cpp). Read by msscript, not run
+const BLADE_WEAPON 35
+const MELEE_STAT smallarms
+const MELEE_DMG 140
+const MELEE_DMG_TYPE slash
+const GUN_ELEMENT slash
+const MODEL_WORLD w_sealknife.mdl
+
+{ game_spawn
+   name a|Seal Knife
+   desc A diver's knife, kept sharp.
+}
