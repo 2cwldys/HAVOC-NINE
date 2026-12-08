@@ -103,6 +103,21 @@ class Names:
             return out or None
         return self._once("monsters", make)
 
+    def race_of(self, monster: str) -> str:
+        """The race of monsters/NAME: its script's own, else the first that a script it includes has."""
+        scripts, seen = self._once("monster_scripts", lambda: self._scripts("monsters")), set()
+
+        def look(name):
+            if name in seen or name not in scripts:
+                return ""
+            seen.add(name)
+            text = _read(scripts[name])
+            m = re.search(r"^[ \t]*race[ \t]+(\w+)", text, re.M)
+            if m:
+                return m.group(1).lower()
+            return next(filter(None, map(look, re.findall(r"^[ \t]*#include[ \t]+(?:\[\w+\][ \t]+)?monsters/(\w+)", text, re.M))), "")
+        return look(monster.split("/")[-1])
+
     def races(self) -> list | None:
         def make():
             p = os.path.join(self.root, "msscript", "scripts", "races.script")

@@ -121,6 +121,9 @@ class Check(unittest.TestCase):
 class Game(unittest.TestCase):
     """What is fixed here and in the game's code."""
 
+    def test_race(self):
+        self.assertEqual([NAMES.race_of("monsters/" + m) for m in ("giantrat", "skeleton", "crawler_mutant", "nobody")], ["vermin", "undead", "demon", ""])
+
     def test_skills(self):
         rows = re.findall(r'"[A-Za-z ]+", "([a-z]+)", STATPROP_TOTAL', source("src", "core", "stats.cpp"))
         self.assertEqual(sorted(set(rows) - {"archery"}), sorted(names.SKILLS))  # TS has no bows
