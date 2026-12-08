@@ -33,7 +33,7 @@ and adds a `NULL` cap, which puts all three cities inside the engine's ±4096 bo
 | Paradise City | -1488 .. 411 | +2077 |
 | Alexandria | -4040 .. -1488 | -2440 (slab cut at -1600) |
 
-World extents: `-3968 -4036 -4040` to `3792 4040 4040` (7760 × 8076 × 8080).
+World extents: `-3977 -4036 -4040` to `3792 4040 4040` (7769 × 8076 × 8080).
 
 `node merge.mjs --no-cut` keeps the cities whole (10,592 units tall, Alexandria's bunker and slab
 included). That layout needs the raised-limit compiler **and** an engine that writes coordinates wider than
@@ -60,6 +60,28 @@ and stops the build on any that fails.
 The portals are the map's own: `portals.mjs` draws `sprites/h9_portal_<city>.spr` (64 × 64, 24 frames,
 additive, one loop every two seconds). A named `env_sprite` starts switched off unless spawnflag 1 is set,
 so every portal sets it.
+
+## The starport
+
+Behind the blast door upstairs of Uncle Pikky's in Paradise City: a hall with two pads for the largest ships, a terrace with the
+Dock Master's desk, a walk, a gallery, a round stair and two lifts. It stands in the empty rock inside Paradise's shell, so the
+cities stay as they are; only three sloped trims in the hall's west wall reach 9 units past them, to x -3977. `merge.mjs` adds it as its last step:
+
+| file | what it does |
+|---|---|
+| `starport.mjs` | the rooms: `starport()` returns their brushes, entities and texture lights, in the merged map's coordinates |
+| `starport_fit.mjs` | `addStarport(map)`: takes the painted door out, checks that nothing of the cities stands in the rooms, adds them |
+| `starport_tex.py`, `starport_wad.mjs` | draw its textures and write `wads/h9port.wad` (H9's own, nothing to license) |
+
+- The pads are `info_h9_dock` entities (bay 1 at -2712 2057 -1464, bay 2 at -2712 3206 -1464, size 2400 1056 706, class L):
+  `docs\SPACEDOCK_MEASUREMENTS.txt`. The ships the map takes are in `ts\maps\h9_tsrp_hive_subbsp.txt`.
+- Over each pad a sky gate, four `func_door` panels named `bay_gate_1` and `bay_gate_2`, slides into the west wall for a ship (the
+  dock's key `gate`).
+- The blast door is `port_door`, two `func_door` halves that a trigger opens. `h9_tsrp_hive.sql` makes it the state property
+  `h9_pc_starport_gate`, so that everybody walks through.
+- The Dock Master and the Ship Salesman stand in `configs\arp\maps\h9_tsrp_hive\ports.ini`.
+- `starport_fit.mjs` also puts faces of two places in Xenon and Alexandria that miss one another by a hair onto one plane
+  (`PLACES`): with the starport in the map hlbsp cuts the world in another order, and drops faces at such hairs.
 
 ## Bots
 

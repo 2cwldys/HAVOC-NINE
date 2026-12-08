@@ -35,6 +35,7 @@ export const WADS = {
   xenon: join(MAPS, "xenoncity_true_b3v2_generated.wad"),
   paradise: join(WAD_OUT, "paradise_missing.wad"),
   zhlt: join(HERE, "..", "compilers", "zhlt.wad"),
+  starport: join(WAD_OUT, "h9port.wad"),
 };
 
 /** Every texture a map's faces wear, tool names included. */
