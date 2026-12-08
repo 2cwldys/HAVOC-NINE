@@ -675,7 +675,13 @@ public client_disconnect(id)
 	{
 		if(g_CuffKeep[id])
 			ARP_ClassSetInt(g_Class[id],"cuff",0)
-		ARP_ClassSave(g_Class[id],1)
+		
+		// H9: whoever joins again before his old connection has ended is here twice, with one class for both: it stays open for the other one
+		new Close = 1
+		for(new i = 1;i <= MAX_PLAYERS;i++)
+			if(i != id && g_Class[i] == g_Class[id])
+				Close = 0
+		ARP_ClassSave(g_Class[id],Close)
 	}
 	g_CuffKeep[id] = 0
 	g_Class[id] = Class:0
