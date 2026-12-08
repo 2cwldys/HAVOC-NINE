@@ -56,8 +56,10 @@ cvars = {}
 for fn, t in src.items():
     for m in re.finditer(r'register_cvar\(\s*"([a-z0-9_]+)"', t):
         cvars.setdefault(m.group(1), fn)
-EXTRA_H9_CVARS = {"arp_teamplay", "arp_teamplay_on", "arp_thirst_enabled", "arp_mapsql_autoload", "arp_account_wait", "arp_hunger_enabled"}
-INTERNAL = {"arp_teamplay_on"}          # set by a plugin for another plugin to read: not a setting
+EXTRA_H9_CVARS = {"arp_h9", "arp_teamplay", "arp_teamplay_on", "arp_thirst_enabled", "arp_mapsql_autoload", "arp_account_wait", "arp_hunger_enabled"}
+# set by a plugin for another plugin, the engine module or a bot to read: not a setting
+INTERNAL = {"arp_teamplay_on", "arp_h9_additem_got", "arp_h9_adventure_on", "arp_h9_central_ck", "arp_h9_char_got", "arp_h9_char_why", "arp_h9_story_got",
+            "arp_h9_wanted_for", "arp_h9_wanted_spare", "arp_h9_wears"}
 h9cvars = {c: f for c, f in cvars.items() if c.startswith("arp_h9_") or c in EXTRA_H9_CVARS}
 
 cmds = {}
@@ -85,6 +87,12 @@ for c in sorted(h9cvars):
     check(re.search(r"^\s+" + re.escape(c) + r"\s+\(", commands_txt, re.M) is not None or c in commands_txt, "cvar %s: an entry in COMMANDS.txt" % c)
     check(c in apollo, "cvar %s: named in docs\\APOLLO_RP.txt" % c)
     check(c in arpcmds, "cvar %s: named in docs\\ARP_COMMANDS.txt" % c)
+
+# ---- the one switch: every H9 cvar is in the table arp_h9 0 works from ---------------------------------------------------------------------------
+off_table = dict(re.findall(r'\{"([a-z0-9_]+)",("[^"]*"|H9OFF_DETAIL)\}', rd(r"apollo-rp\base\addons\amxmodx\scripting\include\ApolloRP_H9Cfg.inc")))
+for c in sorted(cvars):
+    if c.startswith("arp_h9_") and c not in INTERNAL:
+        check(c in off_table, "cvar %s (%s): in g_H9Off (ApolloRP_H9Cfg.inc), so that arp_h9 0 turns it off" % (c, cvars[c]))
 
 # ---- commands --------------------------------------------------------------------------------------------------------------------------------------------------------------------
 for c in sorted(cmds):

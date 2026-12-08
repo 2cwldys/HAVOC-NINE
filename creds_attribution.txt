@@ -27,6 +27,7 @@ shovemod source - Styles
 goldsrc asset toolkit (tools\goldsrc_toolkit) - Aurora
 adventure mode (msscript, adv_ maps) - deoroot, with master sword classic's script engine; credits in msscript\CREDITS.md
 master sword and master sword classic - the master sword team and msrevive (github.com/msrevive); scripts from msrevive/mscscripts (licence pending with msrevive), models, sprites and sounds from msrevive/assets (gplv3)
+the twelve mutants (stealth, crawler, leaper, shambler, burner, revenant, brute and ravager) - scripts by the master sword classic team, thothie and greatguys1 among them (msrevive/mscscripts, licence pending with msrevive), renamed and rebalanced for havoc 9; models from msrevive/assets (gplv3)
 master sword classic source (gplv3), from which msscript's code is copied - as published by bernta (github.com/bernta/masterswordclassic)
 master sword rebirth client (half-life sdk licence), from which the adventure's character screen is ported - msrevive (github.com/msrevive/masterswordrebirth)
 robot grunt's skeleton and animations - the specialists' merc player model by morfeo (model) and omega (skin); its readme asks for permission before reuse, see msscript\models\monsters\merc.txt
