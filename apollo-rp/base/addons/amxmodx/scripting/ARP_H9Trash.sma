@@ -98,14 +98,14 @@ public plugin_init()
 	set_task(0.5,"Tick",0,"",0,"b")
 }
 
-// What ship fuel and other things will be made of: the items do nothing by themselves
+// The items do nothing by themselves: a scrap dealer buys them
 public ARP_RegisterItems()
 {
 	if(!h9_cfg_num("arp_h9_trash",0))
 		return
 
 	ARP_RegisterItem("Scrap Metal","_Scrap","Bent metal from the trash. A scrap dealer buys it.",0)
-	ARP_RegisterItem("Waste Oil","_Scrap","A can of dirty oil. Fuel can be made of it. A scrap dealer buys it.",0)
+	ARP_RegisterItem("Waste Oil","_Scrap","A can of dirty oil. A scrap dealer buys it.",0)
 	for(new i;i < sizeof g_Junk;i++)
 		ARP_RegisterItem(g_Junk[i][0],"_Scrap",g_Junk[i][1],0)
 }
