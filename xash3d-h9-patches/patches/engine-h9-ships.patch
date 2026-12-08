@@ -1,0 +1,1508 @@
+diff --git a/engine/client/cl_h9link.c b/engine/client/cl_h9link.c
+index 2fefe58af..9729d1538 100644
+--- a/engine/client/cl_h9link.c
++++ b/engine/client/cl_h9link.c
+@@ -1800,6 +1800,26 @@ void CL_H9Link_Init( void )
+ 	H9UI_AddPanel( &h9l_panel );
+ }
+ 
++/*
++==============
++CL_H9Link_Post
++
++A question to the site this game is linked on, as its account: the token goes in a header, and to that site
++alone. False: this game is not linked, or cl_h9_site points to another site
++==============
++*/
++qboolean CL_H9Link_Post( const char *path, const char *json, http_memory_cb_t cb, void *userdata )
++{
++	char url[256], header[128];
++	const int flags = H9L_LocalSite( h9l.rec.site ) ? 0 : ( HTTP_MEM_PUBLIC_ONLY | HTTP_MEM_VERIFY_TLS );
++
++	if( !H9L_Linked( &h9l.rec ) || !H9L_IsSite( h9l.rec.site ) || Q_strcmp( h9l.rec.site, H9L_Site( )))
++		return false;
++	Q_snprintf( url, sizeof( url ), "%s%s", h9l.rec.site, path );
++	Q_snprintf( header, sizeof( header ), "Authorization: Bearer %s\r\n", h9l.rec.token );
++	return HTTP_PostToMemory( url, header, json, cb, userdata, flags );
++}
++
+ #endif // !H9_LINK_SELFTEST
+ 
+ #else // !XASH_WIN32 || XASH_EMSCRIPTEN
+@@ -1808,4 +1828,9 @@ void CL_H9Link_Init( void )
+ {
+ }
+ 
++qboolean CL_H9Link_Post( const char *path, const char *json, http_memory_cb_t cb, void *userdata )
++{
++	return false;
++}
++
+ #endif
+diff --git a/engine/client/cl_h9ships.c b/engine/client/cl_h9ships.c
+new file mode 100644
+index 000000000..7a6f05e25
+--- /dev/null
++++ b/engine/client/cl_h9ships.c
+@@ -0,0 +1,347 @@
++/*
++cl_h9ships.c - H9: boarding a ship of havoc9.org's central roleplay store from this game (docs/ARP_CENTRAL.txt)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++A linked game (cl_h9link.c) asks the site as its account (h9web/modules/presence/arpspace.js). The answers
++are lines of quoted words.
++
++  h9_ships                      the ships this account's characters may board: the menu runs it when it shows
++                                the multiplayer page. The answer goes into H9SHIPS_FILE as it is, for the menu
++                                to read, and
++      _h9ships      0 not asked yet, 1 the file is the site's answer, 2 this game is not linked, 3 no answer
++      _h9ships_gen  counts the answers that changed it
++  h9_ship_join <ship> [slot]    go aboard, with the character in that slot. The site says how: connect to the
++                                server it is docked at, join the game of whoever is aboard through the relay
++                                (net_h9p2p.c), start this player's own game (the menu's menu_h9ship_start), or
++                                wait until the pilot's game is up, and ask again.
++  h9_ship_join cancel
++      _h9ship_text  what it is doing, in words; empty when it does nothing
++
++Neither can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
++for open space, and for a guest who presses Join on an invite (cl_dll/h9_travel.cpp).
++*/
++
++#include "common.h"
++#include "client.h"
++#include "net_ws.h"
++
++#if !XASH_EMSCRIPTEN
++
++#define H9SHIPS_FILE   "addons/amxmodx/data/h9_central_ships.txt"
++#define H9SHIPS_MAX    ( 24 * 1024 )
++#define H9SHIPS_EVERY  3.0     // seconds between two lists at the least
++#define H9SHIPS_WAIT   180.0   // seconds it waits for somebody's game
++#define H9SHIPS_WORDS  10
++
++static CVAR_DEFINE( cl_h9ships, "_h9ships", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the list of ships: 0 not asked yet, 1 read, 2 this game is not linked, 3 no answer (set by the engine, cl_h9ships.c)" );
++static CVAR_DEFINE( cl_h9ships_gen, "_h9ships_gen", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: counts the changes of the list of ships (set by the engine, cl_h9ships.c)" );
++static CVAR_DEFINE( cl_h9ship_text, "_h9ship_text", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: how the way aboard a ship goes, in words (set by the engine, cl_h9ships.c)" );
++
++static struct
++{
++	double next_list;
++	qboolean listing;
++	int gen;
++	uint32_t crc;         // of the last list
++
++	int ship;             // the one to go aboard, 0: none
++	int slot;
++	int ask;              // counts the questions: an answer to an older one is none
++	qboolean asking;
++	double next_ask;
++	double until;
++
++	double left_at;       // since when the relay's way is not used
++} hs;
++
++static void H9Ships_State( int state )
++{
++	if( (int)cl_h9ships.value == state )
++		return;
++	Cvar_DirectFullSet( &cl_h9ships, va( "%d", state ), 0 );
++	Cvar_DirectFullSet( &cl_h9ships_gen, va( "%d", ++hs.gen ), 0 );
++}
++
++static void H9Ships_Text( const char *text )
++{
++	if( Q_strcmp( cl_h9ship_text.string, text ))
++		Cvar_DirectFullSet( &cl_h9ship_text, text, 0 );
++}
++
++// the answer as a string of printable characters and line ends
++static qboolean H9Ships_Body( qboolean success, const byte *data, size_t size, char *out, size_t outsize )
++{
++	size_t i;
++
++	if( !success || !data || !size || size >= outsize )
++		return false;
++	for( i = 0; i < size; i++ )
++	{
++		if(( data[i] < 32 && data[i] != '\n' ) || data[i] > 126 )
++			return false;
++		out[i] = (char)data[i];
++	}
++	out[size] = 0;
++	return true;
++}
++
++// the quoted words of the first line
++static int H9Ships_Words( char *s, char *word[H9SHIPS_WORDS] )
++{
++	int n = 0;
++
++	while( n < H9SHIPS_WORDS && *s == '"' )
++	{
++		word[n++] = ++s;
++		while( *s && *s != '"' && *s != '\n' )
++			s++;
++		if( *s != '"' )
++			return 0;
++		*s++ = 0;
++		if( *s == ' ' )
++			s++;
++	}
++	return n;
++}
++
++/*
++==============
++the list
++==============
++*/
++static void H9Ships_Listed( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	static char text[H9SHIPS_MAX];
++	uint32_t crc;
++
++	hs.listing = false;
++	if( !H9Ships_Body( success, data, size, text, sizeof( text )))
++	{
++		H9Ships_State( 3 );
++		return;
++	}
++	if( !Q_strncmp( text, "\"H9LINK\"", 8 ))
++	{
++		H9Ships_State( 2 );
++		return;
++	}
++	if( Q_strncmp( text, "\"H9SHIPS\" \"1\" ", 14 ))
++	{
++		H9Ships_State( 3 );
++		return;
++	}
++
++	CRC32_Init( &crc );
++	CRC32_ProcessBuffer( &crc, text, (int)size );
++	crc = CRC32_Final( crc );
++	if( crc != hs.crc || !FS_FileExists( H9SHIPS_FILE, true ))
++	{
++		if( !FS_WriteFile( H9SHIPS_FILE, text, size ))
++		{
++			H9Ships_State( 3 );
++			return;
++		}
++		hs.crc = crc;
++		Cvar_DirectFullSet( &cl_h9ships_gen, va( "%d", ++hs.gen ), 0 );
++	}
++	H9Ships_State( 1 );
++}
++
++static void H9Ships_List_f( void )
++{
++	if( hs.listing || host.realtime < hs.next_list )
++		return;
++	hs.next_list = host.realtime + H9SHIPS_EVERY;
++	if( !CL_H9Link_Post( "/api/presence/arp/my/ships", "{}", H9Ships_Listed, NULL ))
++	{
++		H9Ships_State( 2 );
++		return;
++	}
++	hs.listing = true;
++}
++
++/*
++==============
++the way aboard
++==============
++*/
++static void H9Ships_End( const char *why )
++{
++	hs.ship = 0;
++	hs.asking = false;
++	H9Ships_Text( "" );
++	if( !why )
++		return;
++
++	Con_Printf( "H9 SHIPS: %s\n", why );
++	if( cls.state == ca_active )
++		CL_CenterPrint( why, 0.35f );
++	else
++	{
++		char text[256];
++
++		// one word of a command
++		Q_strncpy( text, why, sizeof( text ));
++		for( char *s = text; *s; s++ )
++			if( *s == '"' || *s == ';' || *s == '\n' )
++				*s = ' ';
++		Cbuf_AddTextf( "menu_showmessagebox \"%s\"\n", text );
++	}
++}
++
++static qboolean H9Ships_Address( const char *s )
++{
++	netadr_t a = { 0 };
++
++	if( !*s || Q_strlen( s ) > 21 || strspn( s, "0123456789.:" ) != Q_strlen( s ))
++		return false;
++	return NET_StringToAdr( s, &a ) && a.port;
++}
++
++static void H9Ships_Joined( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	char text[1024], *word[H9SHIPS_WORDS] = { 0 };
++	int n;
++
++	if( !hs.ship || (int)(intptr_t)userdata != hs.ask )
++		return;
++	hs.asking = false;
++
++	n = H9Ships_Body( success, data, size, text, sizeof( text )) ? H9Ships_Words( text, word ) : 0;
++	if( n >= 3 && !Q_strcmp( word[0], "H9LINK" ))
++	{
++		H9Ships_End( "This game is not linked to a HAVOC 9 account. Link it in the main menu first." );
++		return;
++	}
++	if( n < 4 || Q_strcmp( word[0], "H9JOIN" ) || Q_strcmp( word[1], "1" ))
++	{
++		// the site is away for a moment, or for longer
++		if( host.realtime < hs.until )
++			hs.next_ask = host.realtime + 5.0;
++		else H9Ships_End( "havoc9.org does not answer." );
++		return;
++	}
++
++	if( !Q_strcmp( word[2], "connect" ) && n >= 5 && H9Ships_Address( word[3] ))
++	{
++		Con_Printf( "H9 SHIPS: it is docked at %s\n", word[4] );
++		H9Ships_End( NULL );
++		Cvar_Set( "_h9join_next", va( "Boarding at %s", word[4] )); // the head of the join screen (cl_h9join.c)
++		Cbuf_AddTextf( "connect %s\n", word[3] );
++	}
++	else if( !Q_strcmp( word[2], "relay" ) && n >= 8 && H9Ships_Address( word[6] ))
++	{
++		Con_Printf( "H9 SHIPS: it is in %s's game\n", word[7] );
++		if( !NET_H9P2P_Join( word[3], (uint32_t)strtoul( word[4], NULL, 10 ), word[5], word[6] ))
++		{
++			H9Ships_End( "havoc9.org's relay cannot be reached." );
++			return;
++		}
++		H9Ships_End( NULL );
++		hs.left_at = host.realtime + 30.0;
++		Cvar_Set( "_h9join_next", va( "Boarding in %s's game", word[7] ));
++		Cbuf_AddTextf( "connect %s\n", word[6] );
++	}
++	else if( !Q_strcmp( word[2], "host" ) && n >= 5 && Q_atoi( word[3] ) > 0 && strspn( word[4], "abcdefghijklmnopqrstuvwxyz0123456789_" ) == Q_strlen( word[4] ))
++	{
++		Con_Printf( "H9 SHIPS: it is in open space, and runs in your own game\n" );
++		H9Ships_End( NULL );
++		Cvar_Set( "_h9join_next", "Boarding your ship" );
++		Cbuf_AddTextf( "menu_h9ship_start %d %s\n", Q_atoi( word[3] ), word[4] );
++	}
++	else if( !Q_strcmp( word[2], "wait" ) && n >= 5 )
++	{
++		if( host.realtime >= hs.until )
++		{
++			H9Ships_End( "The other game did not come up. Try again in the multiplayer menu." );
++			return;
++		}
++		hs.next_ask = host.realtime + bound( 2, Q_atoi( word[3] ), 30 );
++		H9Ships_Text( word[4] );
++		if( cls.state == ca_active )
++			CL_CenterPrint( word[4], 0.35f );
++	}
++	else H9Ships_End( !Q_strcmp( word[2], "no" ) ? word[3] : "havoc9.org's answer is for a newer version of the game." );
++}
++
++static void H9Ships_Join_f( void )
++{
++	if( Cmd_Argc() == 2 && !Q_stricmp( Cmd_Argv( 1 ), "cancel" ))
++	{
++		H9Ships_End( NULL );
++		return;
++	}
++	if( Cmd_Argc() < 2 || Q_atoi( Cmd_Argv( 1 )) < 1 )
++	{
++		Con_Printf( S_USAGE "h9_ship_join <ship> [slot] | cancel\n" );
++		return;
++	}
++
++	hs.ship = Q_atoi( Cmd_Argv( 1 ));
++	hs.slot = Cmd_Argc() > 2 ? Q_atoi( Cmd_Argv( 2 )) : 0;
++	hs.until = host.realtime + H9SHIPS_WAIT;
++	hs.next_ask = 0.0;
++	hs.asking = false;
++	H9Ships_Text( "Asking havoc9.org" );
++}
++
++/*
++==============
++CL_H9Ships_Frame
++==============
++*/
++void CL_H9Ships_Frame( void )
++{
++	// the way through the relay ends with the game it led to
++	if( NET_H9P2P_State( NULL ))
++	{
++		if( cls.state != ca_disconnected )
++			hs.left_at = host.realtime + 10.0;
++		else if( host.realtime > hs.left_at )
++			NET_H9P2P_Leave();
++	}
++
++	if( !hs.ship || hs.asking || host.realtime < hs.next_ask )
++		return;
++
++	hs.asking = true;
++	hs.ask++;
++	if( !CL_H9Link_Post( "/api/presence/arp/my/join", va( "{\"ship\":%d,\"slot\":%d}", hs.ship, hs.slot ), H9Ships_Joined, (void *)(intptr_t)hs.ask ))
++		H9Ships_End( "This game is not linked to a HAVOC 9 account. Link it in the main menu first." );
++}
++
++/*
++==============
++CL_H9Ships_Init
++==============
++*/
++void CL_H9Ships_Init( void )
++{
++	Cvar_RegisterVariable( &cl_h9ships );
++	Cvar_RegisterVariable( &cl_h9ships_gen );
++	Cvar_RegisterVariable( &cl_h9ship_text );
++	Cmd_AddRestrictedCommand( "h9_ships", H9Ships_List_f, "H9: ask havoc9.org which ships your characters may board (the menu runs it)" );
++	Cmd_AddRestrictedCommand( "h9_ship_join", H9Ships_Join_f, "H9: go aboard a ship: h9_ship_join <ship> [character slot] | cancel" );
++}
++
++#else // the browser's game reaches the server of its own page and no other
++
++void CL_H9Ships_Frame( void )
++{
++}
++
++void CL_H9Ships_Init( void )
++{
++}
++
++#endif
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+index ce4d81d5a..4eb848c0d 100644
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -4303,6 +4303,9 @@ void Host_ClientFrame( void )
+ 	// H9: the splash MOTD comes up, or gives way to the text MOTD (cl_motd.c)
+ 	CL_Motd_Frame();
+ 
++	// H9: on the way aboard a ship (cl_h9ships.c)
++	CL_H9Ships_Frame();
++
+ 	// catch changes video settings
+ 	VID_CheckChanges();
+ 
+@@ -4345,6 +4348,7 @@ void CL_Init( void )
+ 
+ 	S_Init();	// init sound
+ 	CL_H9Srv_Init(); // H9: which servers havoc9.org names, for the server browser's chain (cl_h9auth.c)
++	CL_H9Ships_Init(); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
+ 	Voice_Init( VOICE_DEFAULT_CODEC, 3, true ); // init voice (do not open the device)
+ 
+ 	ID_Init();
+diff --git a/engine/client/client.h b/engine/client/client.h
+index 65dbb20fc..6472c187c 100644
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -815,6 +815,8 @@ void CL_NotifyServerListResponse( void );
+ qboolean CL_NetRequestSend( net_request_t *nr );
+ void CL_Escape_f( void );
+ void CL_H9Srv_Init( void ); // H9: the server browser's chain (cl_h9auth.c)
++void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
++void CL_H9Ships_Frame( void );
+ 
+ //
+ // cl_demo.c
+@@ -1092,6 +1094,7 @@ void CL_ClearAllRemaps( void );
+ // cl_h9link.c (H9: this game's id kept protected, and linking it to a havoc9.org account)
+ //
+ void CL_H9Link_Init( void );
++qboolean CL_H9Link_Post( const char *path, const char *json, void (*cb)( const char *url, qboolean success, const byte *data, size_t size, void *userdata ), void *userdata );
+ 
+ //
+ // cl_render.c
+diff --git a/engine/common/host.c b/engine/common/host.c
+index 74e18c650..d77350cc5 100644
+--- a/engine/common/host.c
++++ b/engine/common/host.c
+@@ -674,6 +674,7 @@ void Host_Frame( double time )
+ 	Host_ClientFrame (); // client frame
+ 	CL_Presence_Frame();
+ 	HTTP_Run();			 // both server and client
++	NET_H9P2P_Frame();	 // H9: the relay of players' own games
+ 	XRcon_Frame();
+ 
+ 	host.framecount++;
+@@ -1243,6 +1244,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+ 
+ 	Mod_Init();
+ 	NET_Init();
++	NET_H9P2P_Init();
+ 	NET_InitMasters();
+ 	Netchan_Init();
+ 
+@@ -1409,6 +1411,7 @@ void Host_ShutdownWithReason( const char *reason )
+ 	SoundList_Shutdown();
+ 	Mod_Shutdown();
+ 	XRcon_Shutdown();
++	NET_H9P2P_Shutdown();
+ 	NET_Shutdown();
+ 	HTTP_Shutdown();
+ 	Host_FreeCommon();
+diff --git a/engine/common/http/net_http_xash.c b/engine/common/http/net_http_xash.c
+index f50d62e39..4db8061fb 100644
+--- a/engine/common/http/net_http_xash.c
++++ b/engine/common/http/net_http_xash.c
+@@ -162,6 +162,7 @@ typedef struct httpfile_s
+ 	int      mem_flags; // H9: HTTP_MEM_* from HTTP_GetToMemoryEx
+ 	int      mem_status; // H9: the HTTP status the answer had, 0 while none was read (HTTP_MemoryStatus)
+ 	void    *mem_user;
++	char    *mem_post; // H9: HTTP_PostToMemory: the request after its User-Agent line, headers and body
+ 	char     url[1024];
+ 
+ 	char query_backup[1024];
+@@ -260,6 +261,12 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
+ 			file->mem_data = NULL;
+ 		}
+ 
++		if( file->mem_post )
++		{
++			Mem_Free( file->mem_post );
++			file->mem_post = NULL;
++		}
++
+ 		if( file->own_server && file->server )
+ 		{
+ 			Mem_Free( file->server );
+@@ -520,7 +527,16 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
+ 
+ 	const char *path_suffix = file->url_in_server ? "" : file->path;
+ 
+-	if( file->to_memory )
++	if( file->mem_post )
++	{
++		file->query_length = Q_snprintf( file->buf, MAX_HTTP_BUFFER_SIZE + 1,
++			"POST %s HTTP/1.1\r\n"
++			"Host: %s:%d\r\n"
++			"User-Agent: %s\r\n"
++			"%s",
++			file->server->path, file->server->host, file->server->port, useragent, file->mem_post );
++	}
++	else if( file->to_memory )
+ 	{
+ 		file->query_length = Q_snprintf( file->buf, MAX_HTTP_BUFFER_SIZE + 1,
+ 			"GET %s%s HTTP/1.1\r\n"
+@@ -543,7 +559,8 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
+ 			file->server->host, file->server->port,
+ 			useragent );
+ 	}
+-	Q_strncpy( file->query_backup, file->buf, sizeof( file->query_backup ));
++	if( !file->mem_post ) // H9: what is posted may hold a secret: it is never printed
++		Q_strncpy( file->query_backup, file->buf, sizeof( file->query_backup ));
+ 	file->bytes_sent = 0;
+ 	file->header_size = 0;
+ 
+@@ -683,7 +700,7 @@ static int HTTP_FileSendRequest( httpfile_t *file )
+ 
+ 		if( file->bytes_sent >= file->query_length )
+ 		{
+-			if( http_show_headers.value )
++			if( http_show_headers.value && !file->mem_post )
+ 				Con_Reportf( "HTTP: Request sent! (size %d data %s)\n", file->bytes_sent, file->buf );
+ 			else
+ 				Con_Reportf( "HTTP: Request sent!\n" );
+@@ -1465,6 +1482,25 @@ H9: HTTP_GetToMemory with HTTP_MEM_* flags (net_ws.h)
+ */
+ qboolean HTTP_GetToMemoryEx( const char *url, http_memory_cb_t cb, void *userdata, int flags )
+ {
++	return HTTP_PostToMemory( url, NULL, NULL, cb, userdata, flags );
++}
++
++/*
++===================
++HTTP_PostToMemory
++
++H9: the request of HTTP_GetToMemoryEx, as a POST when there is a json text
++===================
++*/
++qboolean HTTP_PostToMemory( const char *url, const char *header, const char *json, http_memory_cb_t cb, void *userdata, int flags )
++{
++	// its path, host and User-Agent are in front of it in the one buffer
++	if( json && Q_strlen( json ) + Q_strlen( header ? header : "" ) > MAX_HTTP_BUFFER_SIZE / 2 )
++	{
++		Con_Printf( S_ERROR "%s: the request is too long\n", __func__ );
++		return false;
++	}
++
+ 	if( Q_strpbrk( url, "\r\n" ))
+ 	{
+ 		Con_Printf( S_ERROR "%s: refused, URL contains CRLF\n", __func__ );
+@@ -1501,6 +1537,14 @@ qboolean HTTP_GetToMemoryEx( const char *url, http_memory_cb_t cb, void *userdat
+ 	Q_strncpy( httpfile->url, url, sizeof( httpfile->url ));
+ 	// file->path is empty; the full path lives in server->path
+ 
++	if( json )
++	{
++		size_t size = Q_strlen( json ) + Q_strlen( header ? header : "" ) + 128;
++
++		httpfile->mem_post = Mem_Malloc( http_mempool, size );
++		Q_snprintf( httpfile->mem_post, size, "Accept: */*\r\nContent-Type: application/json\r\nContent-Length: %d\r\n%s\r\n%s", (int)Q_strlen( json ), header ? header : "", json );
++	}
++
+ 	httpfile->next = http.first_file;
+ 	http.first_file = httpfile;
+ 
+@@ -1621,7 +1665,7 @@ static httpserver_t *HTTP_ParseURL( const char *url_, qboolean full_path )
+ 
+ static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location )
+ {
+-	if( !location || !*location )
++	if( !location || !*location || file->mem_post )
+ 		return false;
+ 
+ 	if( file->redirects_followed >= http_max_redirects.value )
+diff --git a/engine/common/net_chan.c b/engine/common/net_chan.c
+index bd54e905c..b2f7d8ec1 100644
+--- a/engine/common/net_chan.c
++++ b/engine/common/net_chan.c
+@@ -166,8 +166,10 @@ void Netchan_Init( void )
+ {
+ 	char buf[32];
+ 
+-	// pick a port value that should be nice and random
+-	int port = COM_RandomLong( 1, 65535 );
++	// the random numbers begin with the time in whole seconds: games that start in the same second need the clock's small part too,
++	// or a server takes two players behind one address for one who connects again
++	int port = COM_RandomLong( 1, 65535 ) ^ (int)((uint64_t)( Platform_DoubleTime() * 1000000.0 ) & 0xFFFF );
++	if( port < 1 ) port = 1;
+ 	Q_snprintf( buf, sizeof( buf ), "%i", port );
+ 
+ 	Cvar_RegisterVariable( &net_showpackets );
+diff --git a/engine/common/net_h9p2p.c b/engine/common/net_h9p2p.c
+new file mode 100644
+index 000000000..eebd83426
+--- /dev/null
++++ b/engine/common/net_h9p2p.c
+@@ -0,0 +1,758 @@
++/*
++net_h9p2p.c - H9: a player's own game that others join through havoc9.org's relay (docs/P2P_JOIN.txt)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++A ship in open space runs on a player's PC, behind a router. Its server and everybody who comes aboard
++each open one UDP socket to the relay (p2p/lib/service.js), and the relay passes the game's packets on.
++Nobody opens a port, and nobody learns anybody's address. The rest of the engine does not know of it:
++
++  the host    Its server plugin asks the site for a session, in a call signed with the server's key, and
++              gives the answer to h9_p2p_host. A guest is a player at 127.100.x.y to the game.
++  the guest   cl_h9ships.c asks the site to let the player aboard a ship, and gives the answer to
++              NET_H9P2P_Join. The game connects to an address of 240.72.57.0/24, which no network has:
++              the one the site made for that server. The player's id and proof are made for it as for
++              any other server's address.
++
++A packet of the relay (p2p/lib/wire.js), numbers big-endian:
++    0  magic 0xA9    1  type    2  flags    3  zero    4  flow (4)    8  number (8)    16  payload
++  and 8 bytes of HMAC-SHA256 over all of that, with the key of this end and flow. The host's key for a
++  flow is HMAC-SHA256(the session's key, "h9p2p-h" + flow), so it knows a new guest by the first packet
++  that verifies. What does not verify, or was seen, is dropped.
++
++A game packet longer than H9P_PART goes as parts: -9, its id (2), the part (1), how many (1), and the
++bytes. No game packet begins with -9.
++
++A test builds this file alone, with H9_P2P_SELFTEST defined and the engine's few calls supplied.
++*/
++
++#include <time.h>
++#ifndef H9_P2P_SELFTEST
++#include "common.h"
++#include "netchan.h"
++#include "net_ws.h"
++#include "net_ws_private.h"
++#if !XASH_DEDICATED
++#include "client.h"
++#endif
++#endif
++
++#if !XASH_EMSCRIPTEN
++
++#define H9_IDPROOF_SELFTEST
++#include "../client/cl_idproof.c"
++#undef H9_IDPROOF_SELFTEST
++
++#define H9P_MAGIC      0xA9
++#define H9P_HEADER     16
++#define H9P_TAG        8
++#define H9P_MIN        ( H9P_HEADER + H9P_TAG )
++#define H9P_HELLO_SIZE 96     // a HELLO is at least this long
++#define H9P_PART       1400   // bytes of a game packet in one packet of the relay
++#define H9P_PARTS      48
++#define H9P_PACKET     ( H9P_MIN + H9P_PART + 8 )
++#define H9P_WINDOW     1024   // how far back a number may come late
++#define H9P_GUESTS     32
++#define H9P_HELLO_WAIT 1.0    // seconds between two HELLOs until one is answered
++#define H9P_HELLO_KEEP 8.0    // and then
++#define H9P_LOST       30.0   // seconds without any answer: the relay is gone
++#define H9P_IDLE       60.0   // seconds without a packet of a guest: his place is free
++
++enum
++{
++	H9P_HELLO = 1,
++	H9P_HELLO_ACK,
++	H9P_DATA,
++	H9P_PEER_INFO,
++	H9P_PUNCH,
++	H9P_PUNCH_ACK,
++	H9P_KEEPALIVE,
++	H9P_CLOSE
++};
++
++#define H9P_F_HOST 1 // the packet comes from the host's side
++
++// the states of an end, as _h9p2p_host and _h9p2p_join have them
++enum
++{
++	H9P_OFF = 0,
++	H9P_ASKING,  // no answer from the relay yet
++	H9P_UP,
++	H9P_GONE     // it was up, and is not any more
++};
++
++// the other side of one flow
++typedef struct
++{
++	uint32_t flow;    // 0: free
++	uint8_t  key[32];
++	netadr_t adr;     // who he is to the game
++	double   seen;
++
++	// numbers seen
++	uint64_t top;
++	uint8_t  bits[H9P_WINDOW / 8];
++	qboolean any;
++
++	// a packet that comes in parts
++	uint16_t in_id;
++	uint16_t out_id;
++	int      in_parts, in_have;
++	size_t   in_size;
++	uint8_t  in_got[H9P_PARTS];
++	uint8_t  *in_data; // H9P_PARTS * H9P_PART bytes, once he sends one
++} h9p_peer_t;
++
++typedef struct
++{
++	int        state;
++	int        sock;        // -1: none
++	char       relay[128];  // its name and port
++	netadr_t   relay_adr;
++	qboolean   relay_known;
++	uint32_t   flow;        // the host's control flow, or the guest's flow
++	uint8_t    key[32];
++	uint64_t   number;      // of the next packet out: one count for every flow of this end
++	double     next_hello;
++	double     heard;       // the last packet that verified
++} h9p_end_t;
++
++static struct
++{
++	h9p_end_t  host;
++	h9p_peer_t guests[H9P_GUESTS];
++	uint16_t   next_guest;  // 127.100.x.y
++
++	h9p_end_t  join;
++	h9p_peer_t server;
++	int        why;         // the reason of the relay's CLOSE
++} h9p = { .host.sock = -1, .join.sock = -1 };
++
++static CVAR_DEFINE( h9p2p_host, "_h9p2p_host", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: this game's relay session: 0 none, 1 no answer yet, 2 up, 3 lost (set by the engine, net_h9p2p.c)" );
++static CVAR_DEFINE( h9p2p_join, "_h9p2p_join", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the relay to the game this player joined: 0 none, 1 no answer yet, 2 up, 3 lost (set by the engine, net_h9p2p.c)" );
++static CVAR_DEFINE_AUTO( sv_h9_relayonly, "0", FCVAR_PRIVILEGED, "H9: 1: nobody joins this game but its own player and those who come through havoc9.org's relay (a ship in open space; the roleplay plugins set it)" );
++
++/*
++==============================================================================
++
++	PACKETS
++
++==============================================================================
++*/
++
++static void H9P_Put32( uint8_t *p, uint32_t v )
++{
++	p[0] = v >> 24;
++	p[1] = v >> 16;
++	p[2] = v >> 8;
++	p[3] = v;
++}
++
++static uint32_t H9P_Get32( const uint8_t *p )
++{
++	return ((uint32_t)p[0] << 24 ) | ((uint32_t)p[1] << 16 ) | ((uint32_t)p[2] << 8 ) | p[3];
++}
++
++static qboolean H9P_SameTag( const uint8_t *a, const uint8_t *b )
++{
++	uint8_t d = 0;
++
++	for( int i = 0; i < H9P_TAG; i++ )
++		d |= a[i] ^ b[i];
++	return d == 0;
++}
++
++static void H9P_FlowKey( const uint8_t session[32], uint32_t flow, uint8_t out[32] )
++{
++	uint8_t text[11];
++
++	memcpy( text, "h9p2p-h", 7 );
++	H9P_Put32( text + 7, flow );
++	H9_HmacSha256( session, 32, text, sizeof( text ), out );
++}
++
++static void H9P_Out( h9p_end_t *e, int type, uint32_t flow, const uint8_t key[32], const void *head, size_t headlen, const void *data, size_t len )
++{
++	uint8_t buf[H9P_PACKET], mac[32];
++	struct sockaddr_storage to = { 0 };
++	size_t n = H9P_HEADER;
++
++	if( e->sock < 0 || !e->relay_known || headlen + len > H9P_PART + 8 )
++		return;
++
++	buf[0] = H9P_MAGIC;
++	buf[1] = type;
++	buf[2] = e == &h9p.host ? H9P_F_HOST : 0;
++	buf[3] = 0;
++	H9P_Put32( buf + 4, flow );
++	H9P_Put32( buf + 8, (uint32_t)( e->number >> 32 ));
++	H9P_Put32( buf + 12, (uint32_t)e->number );
++	e->number++;
++	if( headlen )
++		memcpy( buf + n, head, headlen );
++	n += headlen;
++	if( len )
++		memcpy( buf + n, data, len );
++	n += len;
++	H9_HmacSha256( key, 32, buf, n, mac );
++	memcpy( buf + n, mac, H9P_TAG );
++	n += H9P_TAG;
++
++	NET_NetadrToSockadr( &e->relay_adr, &to );
++	sendto( e->sock, (const char *)buf, (int)n, 0, (const struct sockaddr *)&to, sizeof( struct sockaddr_in ));
++}
++
++static void H9P_SendHello( h9p_end_t *e )
++{
++	uint8_t pad[H9P_HELLO_SIZE - H9P_MIN] = { 0 };
++
++	H9P_Out( e, H9P_HELLO, e->flow, e->key, NULL, 0, pad, sizeof( pad ));
++}
++
++// whether the number is new, and it is noted
++static qboolean H9P_Fresh( h9p_peer_t *p, uint64_t n )
++{
++	if( !p->any || n > p->top )
++	{
++		if( !p->any || n - p->top >= H9P_WINDOW )
++			memset( p->bits, 0, sizeof( p->bits ));
++		else for( uint64_t i = p->top + 1; i <= n; i++ )
++			p->bits[( i % H9P_WINDOW ) / 8] &= ~( 1 << ( i % 8 ));
++		p->top = n;
++		p->any = true;
++	}
++	else if( p->top - n >= H9P_WINDOW || ( p->bits[( n % H9P_WINDOW ) / 8] & ( 1 << ( n % 8 ))))
++		return false;
++
++	p->bits[( n % H9P_WINDOW ) / 8] |= 1 << ( n % 8 );
++	return true;
++}
++
++static void H9P_Forget( h9p_peer_t *p )
++{
++	if( p->in_data )
++		free( p->in_data );
++	memset( p, 0, sizeof( *p ));
++}
++
++// The game packet in a payload: its size, or 0 while parts of it are missing. maxsize: what out takes
++static size_t H9P_Whole( h9p_peer_t *p, const uint8_t *in, size_t len, uint8_t *out, size_t maxsize )
++{
++	static const uint8_t mark[4] = { 0xF7, 0xFF, 0xFF, 0xFF }; // -9
++	const int part = len > 8 ? in[6] : 0, parts = len > 8 ? in[7] : 0;
++	const uint16_t id = len > 8 ? ( in[4] << 8 ) | in[5] : 0;
++
++	if( len < 4 || memcmp( in, mark, 4 ))
++	{
++		if( len > maxsize )
++			return 0;
++		memcpy( out, in, len );
++		return len;
++	}
++
++	in += 8;
++	if( len <= 8 || parts < 2 || parts > H9P_PARTS || part >= parts )
++		return 0;
++	len -= 8;
++	if( part == parts - 1 ? len > H9P_PART : len != H9P_PART )
++		return 0;
++	if( !p->in_data && !( p->in_data = malloc( H9P_PARTS * H9P_PART )))
++		return 0;
++
++	if( id != p->in_id || parts != p->in_parts )
++	{
++		p->in_id = id;
++		p->in_parts = parts;
++		p->in_have = 0;
++		p->in_size = 0;
++		memset( p->in_got, 0, sizeof( p->in_got ));
++	}
++	if( p->in_got[part] )
++		return 0;
++	p->in_got[part] = 1;
++	p->in_have++;
++	p->in_size += len;
++	memcpy( p->in_data + part * H9P_PART, in, len );
++	if( p->in_have < parts )
++		return 0;
++
++	p->in_parts = 0;
++	if( p->in_size > maxsize )
++		return 0;
++	memcpy( out, p->in_data, p->in_size );
++	return p->in_size;
++}
++
++static void H9P_SendGame( h9p_end_t *e, h9p_peer_t *p, const uint8_t *data, size_t len )
++{
++	uint8_t head[8] = { 0xF7, 0xFF, 0xFF, 0xFF };
++	const size_t parts = ( len + H9P_PART - 1 ) / H9P_PART;
++
++	if( len <= H9P_PART )
++	{
++		H9P_Out( e, H9P_DATA, p->flow, p->key, NULL, 0, data, len );
++		return;
++	}
++	if( parts > H9P_PARTS )
++		return;
++
++	p->out_id++;
++	head[4] = p->out_id >> 8;
++	head[5] = p->out_id & 255;
++	head[7] = (uint8_t)parts;
++	for( size_t i = 0; i < parts; i++ )
++	{
++		head[6] = (uint8_t)i;
++		H9P_Out( e, H9P_DATA, p->flow, p->key, head, sizeof( head ), data + i * H9P_PART, i == parts - 1 ? len - i * H9P_PART : H9P_PART );
++	}
++}
++
++/*
++==============================================================================
++
++	THE TWO ENDS
++
++==============================================================================
++*/
++
++static void H9P_State( h9p_end_t *e, int state )
++{
++	e->state = state;
++	Cvar_DirectFullSet( e == &h9p.host ? &h9p2p_host : &h9p2p_join, va( "%i", state ), FCVAR_PRIVILEGED|FCVAR_READ_ONLY );
++}
++
++static void H9P_End( h9p_end_t *e, int state )
++{
++	if( e->sock >= 0 )
++		closesocket( e->sock );
++	memset( e, 0, sizeof( *e ));
++	e->sock = -1;
++	if( e == &h9p.join )
++		H9P_Forget( &h9p.server );
++	else for( int i = 0; i < H9P_GUESTS; i++ )
++		H9P_Forget( &h9p.guests[i] );
++	H9P_State( e, state );
++}
++
++static qboolean H9P_Begin( h9p_end_t *e, const char *relay, uint32_t flow, const uint8_t key[32] )
++{
++	struct sockaddr_in any = { 0 };
++
++	H9P_End( e, H9P_OFF );
++	e->sock = (int)socket( PF_INET, SOCK_DGRAM, IPPROTO_UDP );
++	any.sin_family = AF_INET;
++	if( e->sock < 0 || !NET_MakeSocketNonBlocking( e->sock ) || bind( e->sock, (struct sockaddr *)&any, sizeof( any )))
++	{
++		Con_Printf( S_ERROR "no socket for HAVOC 9's relay\n" );
++		H9P_End( e, H9P_GONE );
++		return false;
++	}
++
++	Q_strncpy( e->relay, relay, sizeof( e->relay ));
++	e->flow = flow;
++	memcpy( e->key, key, 32 );
++	e->number = (uint64_t)time( NULL ) << 20; // above those of this game's last run, which the relay may still know
++	e->heard = host.realtime;
++	H9P_State( e, H9P_ASKING );
++	return true;
++}
++
++static h9p_peer_t *H9P_Guest( uint32_t flow )
++{
++	for( int i = 0; i < H9P_GUESTS; i++ )
++		if( h9p.guests[i].flow == flow )
++			return &h9p.guests[i];
++	return NULL;
++}
++
++static h9p_peer_t *H9P_NewGuest( uint32_t flow, const uint8_t key[32] )
++{
++	h9p_peer_t *p = H9P_Guest( 0 );
++
++	if( !p )
++		return NULL;
++
++	// never an address that somebody had a moment ago
++	if( !h9p.next_guest )
++		h9p.next_guest = 1 + COM_RandomLong( 0, 20000 );
++	p->flow = flow;
++	memcpy( p->key, key, 32 );
++	NET_NetadrSetType( &p->adr, NA_IP );
++	p->adr.ip[0] = 127;
++	p->adr.ip[1] = 100;
++	p->adr.ip[2] = h9p.next_guest >> 8;
++	p->adr.ip[3] = h9p.next_guest & 255;
++	p->adr.port = htons( 27005 );
++	if( ++h9p.next_guest >= 65000 )
++		h9p.next_guest = 1;
++	Con_Reportf( "relay: a guest, %s\n", NET_AdrToString( p->adr ));
++	return p;
++}
++
++// One packet from the relay. The size of the game packet it completes, or 0
++static size_t H9P_In( h9p_end_t *e, const uint8_t *buf, size_t len, h9p_peer_t **who, uint8_t *out, size_t maxsize )
++{
++	const qboolean ishost = e == &h9p.host;
++	uint8_t key[32], mac[32];
++	uint32_t flow;
++	uint64_t number;
++	h9p_peer_t *p;
++
++	// what comes from the host's side has the flag, and only the guest gets that
++	if( len < H9P_MIN || buf[0] != H9P_MAGIC || buf[3] || (( buf[2] & H9P_F_HOST ) != 0 ) == ishost )
++		return 0;
++
++	flow = H9P_Get32( buf + 4 );
++	number = ((uint64_t)H9P_Get32( buf + 8 ) << 32 ) | H9P_Get32( buf + 12 );
++	if( !flow || ( !ishost && flow != e->flow ))
++		return 0;
++
++	p = ishost ? ( flow == e->flow ? NULL : H9P_Guest( flow )) : &h9p.server;
++	if( p )
++		memcpy( key, p->key, 32 );
++	else if( flow == e->flow )
++		memcpy( key, e->key, 32 );
++	else H9P_FlowKey( e->key, flow, key );
++
++	H9_HmacSha256( key, 32, buf, len - H9P_TAG, mac );
++	if( !H9P_SameTag( mac, buf + len - H9P_TAG ))
++		return 0;
++
++	if( !p && flow != e->flow )
++	{
++		if( buf[1] != H9P_DATA || !( p = H9P_NewGuest( flow, key )))
++			return 0;
++	}
++	if( p && !H9P_Fresh( p, number ))
++		return 0;
++
++	e->heard = host.realtime;
++	if( e->state != H9P_UP )
++	{
++		H9P_State( e, H9P_UP );
++		e->next_hello = host.realtime + H9P_HELLO_KEEP;
++	}
++	if( !p )
++		return 0;
++
++	p->seen = host.realtime;
++	if( buf[1] == H9P_DATA )
++	{
++		*who = p;
++		return H9P_Whole( p, buf + H9P_HEADER, len - H9P_MIN, out, maxsize );
++	}
++	if( buf[1] == H9P_CLOSE )
++	{
++		if( ishost )
++			H9P_Forget( p );
++		else
++		{
++			h9p.why = len > H9P_MIN ? buf[H9P_HEADER] : 0;
++			H9P_End( e, H9P_GONE );
++		}
++	}
++	return 0;
++}
++
++// the key as 64 hex
++static qboolean H9P_Key( const char *s, uint8_t out[32] )
++{
++	if( Q_strlen( s ) != 64 || !H9_IsHex( s, 64 ))
++		return false;
++	for( int i = 0; i < 32; i++ )
++		out[i] = ( H9_HexValue( s[i * 2] ) << 4 ) | H9_HexValue( s[i * 2 + 1] );
++	return true;
++}
++
++/*
++==============================================================================
++
++	THE ENGINE'S SIDE
++
++==============================================================================
++*/
++
++/*
++====================
++NET_H9P2P_Get
++
++a game packet that came through the relay
++====================
++*/
++qboolean NET_H9P2P_Get( netsrc_t sock, netadr_t *from, byte *data, size_t *length, size_t maxsize )
++{
++	h9p_end_t *e = sock == NS_SERVER ? &h9p.host : &h9p.join;
++	uint8_t buf[2048];
++
++	while( e->sock >= 0 && e->relay_known )
++	{
++		struct sockaddr_storage addr = { 0 };
++		WSAsize_t addr_len = sizeof( addr );
++		int ret = recvfrom( e->sock, (char *)buf, sizeof( buf ), 0, (struct sockaddr *)&addr, &addr_len );
++		h9p_peer_t *who = NULL;
++		netadr_t a = { 0 };
++		size_t n;
++
++		if( NET_IsSocketError( ret ))
++		{
++			// Windows reports here that an earlier packet found nobody
++			if( WSAGetLastError() == WSAECONNRESET )
++				continue;
++			return false;
++		}
++		NET_SockadrToNetadr( &addr, &a );
++		if( !NET_CompareAdr( a, e->relay_adr ))
++			continue;
++
++		n = H9P_In( e, buf, ret, &who, data, maxsize );
++		if( n )
++		{
++			*from = who->adr;
++			*length = n;
++			return true;
++		}
++	}
++	return false;
++}
++
++/*
++====================
++NET_H9P2P_Send
++
++whether the packet is for somebody behind the relay
++====================
++*/
++qboolean NET_H9P2P_Send( netsrc_t sock, size_t length, const void *data, netadr_t to )
++{
++	if( NET_NetadrType( &to ) != NA_IP )
++		return false;
++
++	if( sock == NS_SERVER )
++	{
++		if( h9p.host.sock < 0 || to.ip[0] != 127 || to.ip[1] != 100 )
++			return false;
++		for( int i = 0; i < H9P_GUESTS; i++ )
++		{
++			if( h9p.guests[i].flow && NET_CompareAdr( h9p.guests[i].adr, to ))
++			{
++				H9P_SendGame( &h9p.host, &h9p.guests[i], data, length );
++				break;
++			}
++		}
++		return true;
++	}
++
++	if( to.ip[0] != 240 || to.ip[1] != 72 || to.ip[2] != 57 )
++		return false;
++	if( h9p.server.flow && NET_CompareAdr( h9p.server.adr, to ))
++		H9P_SendGame( &h9p.join, &h9p.server, data, length );
++	return true;
++}
++
++static void H9P_Frame( h9p_end_t *e )
++{
++	if( e->sock < 0 )
++		return;
++
++	if( !e->relay_known )
++	{
++		net_gai_state_t r = NET_StringToAdrNB( e->relay, &e->relay_adr, false );
++
++		if( r == NET_EAI_OK && NET_NetadrType( &e->relay_adr ) == NA_IP && e->relay_adr.port )
++			e->relay_known = true;
++		else if( r != NET_EAI_AGAIN )
++		{
++			Con_Printf( S_ERROR "HAVOC 9's relay is not found (%s)\n", e->relay );
++			H9P_End( e, H9P_GONE );
++			return;
++		}
++	}
++	if( host.realtime - e->heard > H9P_LOST )
++	{
++		H9P_End( e, H9P_GONE );
++		return;
++	}
++	if( e->relay_known && host.realtime >= e->next_hello )
++	{
++		H9P_SendHello( e );
++		e->next_hello = host.realtime + ( e->state == H9P_UP ? H9P_HELLO_KEEP : H9P_HELLO_WAIT );
++	}
++}
++
++/*
++====================
++NET_H9P2P_Frame
++====================
++*/
++void NET_H9P2P_Frame( void )
++{
++	H9P_Frame( &h9p.host );
++	H9P_Frame( &h9p.join );
++
++	for( int i = 0; i < H9P_GUESTS; i++ )
++		if( h9p.guests[i].flow && host.realtime - h9p.guests[i].seen > H9P_IDLE )
++			H9P_Forget( &h9p.guests[i] );
++}
++
++/*
++====================
++NET_H9P2P_Join
++
++The way to a game behind the relay: from now on packets to the address go there. relay: name:port, key: 64 hex,
++address: one of 240.72.57.0/24
++====================
++*/
++qboolean NET_H9P2P_Join( const char *relay, uint32_t flow, const char *key, const char *address )
++{
++	netadr_t a = { 0 };
++	uint8_t k[32];
++
++	if( !flow || !H9P_Key( key, k ) || !NET_StringToAdr( address, &a ) || NET_NetadrType( &a ) != NA_IP || a.ip[0] != 240 || a.ip[1] != 72 || a.ip[2] != 57 || !a.port )
++		return false;
++	NET_H9P2P_Leave();
++	if( !H9P_Begin( &h9p.join, relay, flow, k ))
++		return false;
++
++	h9p.why = 0;
++	h9p.server.flow = flow;
++	memcpy( h9p.server.key, k, 32 );
++	h9p.server.adr = a;
++	return true;
++}
++
++/*
++====================
++NET_H9P2P_Leave
++
++the guest is done with it
++====================
++*/
++void NET_H9P2P_Leave( void )
++{
++	if( h9p.join.sock >= 0 )
++		H9P_Out( &h9p.join, H9P_CLOSE, h9p.join.flow, h9p.join.key, NULL, 0, NULL, 0 );
++	H9P_End( &h9p.join, H9P_OFF );
++}
++
++/*
++====================
++NET_H9P2P_State
++
++the guest's way: 0 none, 1 no answer yet, 2 up, 3 lost. why: 2 when the host sent him away
++====================
++*/
++int NET_H9P2P_State( int *why )
++{
++	if( why )
++		*why = h9p.why;
++	return h9p.join.state;
++}
++
++/*
++====================
++NET_H9P2P_Refuses
++
++With sv_h9_relayonly 1 nobody joins but the player whose game it is, and the guests of the relay
++====================
++*/
++qboolean NET_H9P2P_Refuses( netadr_t from )
++{
++	if( !sv_h9_relayonly.value || NET_IsLocalAddress( from ))
++		return false;
++	for( int i = 0; i < H9P_GUESTS; i++ )
++		if( h9p.guests[i].flow && NET_CompareAdr( h9p.guests[i].adr, from ))
++			return false;
++	return true;
++}
++
++/*
++====================
++NET_H9P2P_Host_f
++
++h9_p2p_host <relay name:port> <flow> <64 hex> | off
++====================
++*/
++static void NET_H9P2P_Host_f( void )
++{
++	uint8_t key[32];
++	uint32_t flow;
++
++	if( Cmd_Argc() == 2 && !Q_stricmp( Cmd_Argv( 1 ), "off" ))
++	{
++		H9P_End( &h9p.host, H9P_OFF );
++		return;
++	}
++	flow = Cmd_Argc() == 4 ? (uint32_t)strtoul( Cmd_Argv( 2 ), NULL, 10 ) : 0;
++	if( !flow || !H9P_Key( Cmd_Argv( 3 ), key ))
++	{
++		Con_Printf( S_USAGE "h9_p2p_host <relay> <flow> <key> | off\n" );
++		return;
++	}
++	// the same session once more: nobody in it is disturbed
++	if( h9p.host.sock >= 0 && h9p.host.flow == flow && !memcmp( h9p.host.key, key, 32 ))
++		return;
++	H9P_Begin( &h9p.host, Cmd_Argv( 1 ), flow, key );
++}
++
++/*
++====================
++NET_H9P2P_Init
++====================
++*/
++void NET_H9P2P_Init( void )
++{
++	Cvar_RegisterVariable( &h9p2p_host );
++	Cvar_RegisterVariable( &h9p2p_join );
++	Cvar_RegisterVariable( &sv_h9_relayonly );
++	Cmd_AddRestrictedCommand( "h9_p2p_host", NET_H9P2P_Host_f, "H9: let players in through havoc9.org's relay (the roleplay plugins call it)" );
++}
++
++/*
++====================
++NET_H9P2P_ServerDown
++
++the game that was open to the relay has ended: the next one is not
++====================
++*/
++void NET_H9P2P_ServerDown( void )
++{
++	if( h9p.host.sock < 0 && !sv_h9_relayonly.value )
++		return;
++	H9P_End( &h9p.host, H9P_OFF );
++	Cvar_DirectSet( &sv_h9_relayonly, "0" );
++}
++
++/*
++====================
++NET_H9P2P_Shutdown
++====================
++*/
++void NET_H9P2P_Shutdown( void )
++{
++	NET_H9P2P_Leave();
++	H9P_End( &h9p.host, H9P_OFF );
++}
++
++#else // the browser build has the web relay of its own
++
++qboolean NET_H9P2P_Get( netsrc_t sock, netadr_t *from, byte *data, size_t *length, size_t maxsize ) { return false; }
++qboolean NET_H9P2P_Send( netsrc_t sock, size_t length, const void *data, netadr_t to ) { return false; }
++qboolean NET_H9P2P_Join( const char *relay, uint32_t flow, const char *key, const char *address ) { return false; }
++int NET_H9P2P_State( int *why ) { return 0; }
++qboolean NET_H9P2P_Refuses( netadr_t from ) { return false; }
++void NET_H9P2P_Leave( void ) { }
++void NET_H9P2P_Frame( void ) { }
++void NET_H9P2P_Init( void ) { }
++void NET_H9P2P_Shutdown( void ) { }
++void NET_H9P2P_ServerDown( void ) { }
++
++#endif
+diff --git a/engine/common/net_ws.c b/engine/common/net_ws.c
+index 55a5360f5..476e2b19d 100644
+--- a/engine/common/net_ws.c
++++ b/engine/common/net_ws.c
+@@ -1426,6 +1426,10 @@ qboolean NET_GetPacket( netsrc_t sock, netadr_t *from, byte *data, size_t *lengt
+ 	{
+ 		return NET_LagPacket( true, sock, from, length, data );
+ 	}
++	else if( NET_H9P2P_Get( sock, from, data, length, NET_MAX_FRAGMENT - 1 )) // H9
++	{
++		return NET_LagPacket( true, sock, from, length, data );
++	}
+ 	else
+ 	{
+ 		// Round-robin the socket to prevent constant activity on one starving the other.
+@@ -1525,6 +1529,10 @@ void NET_SendPacketEx( netsrc_t sock, size_t length, const void *data, netadr_t
+ 		NET_SendLoopPacket( sock, length, data, to );
+ 		return;
+ 	}
++	else if( NET_H9P2P_Send( sock, length, data, to )) // H9
++	{
++		return;
++	}
+ 	else if( type == NA_BROADCAST || type == NA_IP )
+ 	{
+ 		net_socket = net.ip_sockets[sock];
+diff --git a/engine/common/net_ws.h b/engine/common/net_ws.h
+index 6e10baa7b..c9003e570 100644
+--- a/engine/common/net_ws.h
++++ b/engine/common/net_ws.h
+@@ -108,6 +108,20 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
+ #define HTTP_MEM_PUBLIC_ONLY BIT( 0 ) // connect only to a public address: the one it resolved, checked, is the one it uses
+ #define HTTP_MEM_VERIFY_TLS  BIT( 1 ) // https only with the server's certificate checked against a loaded CA bundle
+ qboolean HTTP_GetToMemoryEx( const char *url, http_memory_cb_t cb, void *userdata, int flags );
++// H9: the same as a POST of a JSON text. header: further lines, each with its CRLF, or NULL. Never redirected, never logged
++qboolean HTTP_PostToMemory( const char *url, const char *header, const char *json, http_memory_cb_t cb, void *userdata, int flags );
+ int HTTP_MemoryStatus( void ); // H9: inside an http_memory_cb_t, the HTTP status its answer had; 0 for none
+ 
++// H9: players' own games, through havoc9.org's relay (net_h9p2p.c)
++void NET_H9P2P_Init( void );
++void NET_H9P2P_Shutdown( void );
++void NET_H9P2P_Frame( void );
++void NET_H9P2P_ServerDown( void );
++qboolean NET_H9P2P_Get( netsrc_t sock, netadr_t *from, byte *data, size_t *length, size_t maxsize );
++qboolean NET_H9P2P_Send( netsrc_t sock, size_t length, const void *data, netadr_t to );
++qboolean NET_H9P2P_Join( const char *relay, uint32_t flow, const char *key, const char *address );
++void NET_H9P2P_Leave( void );
++int NET_H9P2P_State( int *why );
++qboolean NET_H9P2P_Refuses( netadr_t from );
++
+ #endif//NET_WS_H
+diff --git a/engine/server/server.h b/engine/server/server.h
+index bf1eaa6a6..90094977a 100644
+--- a/engine/server/server.h
++++ b/engine/server/server.h
+@@ -505,6 +505,7 @@ void SV_ActivateServer( int runPhysics );
+ qboolean SV_SpawnServer( const char *server, const char *startspot, qboolean background );
+ void SV_DeactivateServer( void );
+ void SV_FreeTestPacket( void );
++void SV_H9ShipName( void );
+ 
+ /*
+ ================
+diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
+index 57fe348ca..463ec621a 100644
+--- a/engine/server/sv_client.c
++++ b/engine/server/sv_client.c
+@@ -268,6 +268,10 @@ Determine if client is outside appropriate address range
+ */
+ static int SV_CheckIPRestrictions( netadr_t from )
+ {
++	// H9: a ship in open space (net_h9p2p.c). sv_lan would also give every guest one id, ID_LAN, and the rate of sv_lan_rate
++	if( NET_H9P2P_Refuses( from ))
++		return 0;
++
+ 	if( sv_lan.value )
+ 	{
+ 		if( !NET_IsReservedAdr( from ))
+diff --git a/engine/server/sv_init.c b/engine/server/sv_init.c
+index 3b1c73ddb..ef14a0859 100644
+--- a/engine/server/sv_init.c
++++ b/engine/server/sv_init.c
+@@ -992,6 +992,8 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
+ 
+ 	Cbuf_AddTextf( "exec maps/%s_load.cfg\n", mapname );
+ 
++	SV_H9ShipName();
++
+ 	// let's not have any servers with no name
+ 	if( COM_StringEmptyOrNULL( hostname.string ))
+ 		Cvar_Set( "hostname", svgame.dllFuncs.pfnGetGameDescription ? svgame.dllFuncs.pfnGetGameDescription() : FS_Title( ));
+diff --git a/engine/server/sv_main.c b/engine/server/sv_main.c
+index 7141d332b..fa19377da 100644
+--- a/engine/server/sv_main.c
++++ b/engine/server/sv_main.c
+@@ -1107,6 +1107,37 @@ static void SV_FreeClients( void )
+ 	}
+ }
+ 
++// H9: a game the menu starts for a ship in open space (menus/H9Ships.cpp) goes by the name in _h9_shipname.
++// The player's own name for servers comes back when it ends
++static struct
++{
++	qboolean on;
++	string   own, ship;
++} h9name;
++
++void SV_H9ShipName( void )
++{
++	const char *name = Cvar_VariableString( "_h9_shipname" );
++
++	if( !name[0] )
++		return;
++	if( !h9name.on )
++		Q_strncpy( h9name.own, hostname.string, sizeof( h9name.own ));
++	h9name.on = true;
++	Cvar_Set( "hostname", name );
++	Cvar_Set( "_h9_shipname", "" );
++	Q_strncpy( h9name.ship, hostname.string, sizeof( h9name.ship ));
++}
++
++static void SV_H9ShipNameEnd( void )
++{
++	if( !h9name.on )
++		return;
++	h9name.on = false;
++	if( !Q_strcmp( hostname.string, h9name.ship ))
++		Cvar_DirectFullSet( &hostname, h9name.own, hostname.flags ); // Cvar_Set makes the word "empty" of an empty name
++}
++
+ /*
+ ================
+ SV_Shutdown
+@@ -1127,6 +1158,8 @@ void SV_Shutdown( const char *finalmsg )
+ 		return;
+ 	}
+ 
++	SV_H9ShipNameEnd();
++
+ 	// don't forget to reset sv_background state
+ 	Cvar_DirectFullSet( &sv_background, "0", FCVAR_READ_ONLY );
+ 
+@@ -1145,6 +1178,7 @@ void SV_Shutdown( const char *finalmsg )
+ 	NET_Config( false, false );
+ 	SV_DeactivateServer();
+ 	CL_Drop();
++	NET_H9P2P_ServerDown(); // H9: the relay of players' own games
+ 
+ 	// free current level
+ 	memset( &sv, 0, sizeof( sv ));
