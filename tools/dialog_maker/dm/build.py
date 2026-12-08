@@ -133,7 +133,7 @@ def npc_script(s: dict, npc: str) -> str:
     o += ["", "//The line the conversation begins with: the first one whose conditions hold", "{ game_menu_getoptions"]
     for e in n.get("start", []):
         if e.get("when"):
-            o += _when(story, e["when"]) + ["\tif ( L_OK == 1 )", "\t{", "\t\ttalk.goto PARAM1 line_" + e["line"], "\t\texit", "\t}"]
+            o += _when(story, e["when"]) + ["\tif ( L_OK == 1 )", "\t{", "\t\ttalk.goto PARAM1 line_" + e["line"], "\t\texitevent", "\t}"]
         else:
             o.append("\ttalk.goto PARAM1 line_" + e["line"])
             break
