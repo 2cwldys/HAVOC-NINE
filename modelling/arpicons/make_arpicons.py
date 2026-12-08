@@ -75,6 +75,35 @@ def with_rim(rgb, alpha):
     return out, grown
 
 
+UNIFORMS = os.path.join(ROOT, "apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "uniforms.ini")
+
+
+def uniform_aliases(names):
+    """configs/arp/uniforms.ini: a uniform with an icon line borrows that picture, unless a picture is drawn for its own name. (spelling, frame) pairs."""
+    out = []
+    if not os.path.exists(UNIFORMS):
+        return out
+    section = None
+    for raw in open(UNIFORMS, encoding="ascii", errors="replace").read().splitlines():
+        ln = raw.strip()
+        if not ln or ln[0] in ";#":
+            continue
+        if ln.startswith("[") and "]" in ln:
+            section = ln[1:ln.index("]")].strip()
+            continue
+        if section and "=" in ln:
+            key, value = ln.split("=", 1)
+            if key.strip().lower() == "icon":
+                icon = value.strip()
+                if section in names:
+                    continue
+                if icon in names:
+                    out.append((section, names.index(icon)))
+                else:
+                    print("uniforms.ini: [%s] borrows the picture %r, which the sheet does not have" % (section, icon))
+    return out
+
+
 def main():
     frames = []   # (name, rgb, alpha)
     for name, rgb, alpha in weapon_frames():
@@ -92,6 +121,9 @@ def main():
     names = [f[0] for f in frames]
     assert len(set(names)) == len(names), "a name twice"
     assert len(frames) <= 256, "the client reads 256 names"
+    aliases += uniform_aliases(names)
+    aliases += [(o, names.index(n)) for o, n in art.ALSO.items()]
+    aliases += [(n + " *", names.index(n)) for n in art.STARTS]   # "Ship Deed *": every item whose name starts so
 
     # one palette of 255 colours for the sheet; index 255 is the transparent key
     mosaic = Image.new("RGB", (SIZE * len(frames), SIZE))

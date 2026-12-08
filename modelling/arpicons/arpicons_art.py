@@ -19,6 +19,7 @@ SILV = (206, 210, 224)
 GRAY = (160, 160, 178)
 DGRAY = (96, 96, 116)
 BLACK = (52, 48, 66)
+PURP = (176, 96, 232)
 RED = (214, 62, 62)
 DRED = (150, 36, 46)
 ORANGE = (238, 146, 52)
@@ -687,12 +688,207 @@ ICONS = {
 }
 
 
+# ---- uniforms (ARP_Uniforms, configs\arp\uniforms.ini) -----------------------------------------------------------------
+
+def star(p, cx, cy, r, fill, ol=OL, w=0.5):
+    pts = []
+    for k in range(10):
+        a = math.radians(-90 + k * 36)
+        rr = r if k % 2 == 0 else r * 0.45
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    p.poly(pts, fill, ol=ol, w=w)
+
+
+def uniform(p, cloth, trim, badge, smuggler=False):
+    """A folded uniform shirt: the body, the collar, the buttons and a chest pocket; badge(p) adds the faction's mark. A smuggler's copy is
+    darker, its mark dulled, and carries a contraband tag on a string at its corner."""
+    if smuggler:
+        cloth = shade(cloth, 0.55)
+        trim = shade(trim, 0.7)
+    dark = shade(cloth, 0.6)
+    p.rect(5, 8, 27, 28.5, cloth, r=2.2)
+    p.line(6.2, 10.5, 6.2, 27, 0.9, shade(cloth, 1.3))
+    p.poly([(12.2, 8), (19.8, 8), (16, 13)], dark, ol=None)
+    p.poly([(10.4, 7.0), (15.6, 8.0), (16, 14.4), (12.2, 12.8)], trim, w=0.5)
+    p.poly([(21.6, 7.0), (16.4, 8.0), (16, 14.4), (19.8, 12.8)], trim, w=0.5)
+    p.line(16, 14.8, 16, 27.6, 0.6, dark)
+    for y in (17.2, 20.8, 24.4):
+        p.ell(15.1, y - 0.9, 16.9, y + 0.9, trim, w=0.4)
+    p.rect(19, 16, 24.6, 21.8, shade(cloth, 1.12), w=0.5)
+    p.rect(19, 16, 24.6, 17.8, dark, w=0.5)
+    badge(p, smuggler)
+    if smuggler:
+        p.path([(22.5, 26.5), (24.5, 24.2), (25.6, 22.6)], 0.5, (214, 206, 186))
+        p.poly([(24.4, 22.4), (29.6, 20.2), (31.2, 24.0), (26.0, 26.2), (23.4, 24.6)], (232, 196, 70), w=0.6)
+        p.ell(24.9, 23.1, 26.1, 24.3, OL, ol=None)
+        p.line(26.8, 22.9, 29.6, 21.7, 0.5, shade((232, 196, 70), 0.55))
+
+
+def msr_badge(p, smuggler):
+    star(p, 10.8, 18.2, 3.6, shade(GOLD, 0.75) if smuggler else GOLD)
+
+
+def ins_badge(p, smuggler):
+    p.rect(5, 15.4, 9.4, 20.2, shade(RED, 0.7) if smuggler else RED, w=0.5)
+    p.line(5.4, 17.8, 9.0, 17.8, 0.5, shade(RED, 0.45))
+
+
+def msr_uniform(p):
+    uniform(p, (66, 96, 158), SILV, msr_badge)
+
+
+def ins_uniform(p):
+    uniform(p, OLIVE, (182, 170, 124), ins_badge)
+
+
+def smuggler_msr_uniform(p):
+    uniform(p, (66, 96, 158), SILV, msr_badge, smuggler=True)
+
+
+def smuggler_ins_uniform(p):
+    uniform(p, OLIVE, (182, 170, 124), ins_badge, smuggler=True)
+
+
+# ---- ships (ARP_H9Ships)
+
+def ship_deed(p):
+    """A title: a sheet with a ship on it, lines of text and a gold seal."""
+    p.poly([(5, 3), (22, 3), (27, 8), (27, 29.5), (5, 29.5)], CREAM)
+    p.poly([(22, 3), (27, 8), (22, 8)], shade(CREAM, 0.75), w=0.5)
+    p.poly([(8, 13.2), (10.5, 10.2), (19, 9.4), (24, 12.2), (19, 14.6), (10, 14.8)], DBLU, w=0.5)
+    p.rect(8.2, 14.2, 13, 16, BLU, w=0.4)
+    p.poly([(17.5, 10.6), (21, 11.8), (17.5, 12.8)], LBLU, ol=None)
+    for y, x1 in ((19, 24), (22, 17), (25, 15.5)):
+        p.line(8.4, y, x1, y, 0.8, shade(CREAM, 0.55))
+    p.poly([(19.4, 26), (18.6, 31), (21, 29.6), (23.4, 31), (22.6, 26)], RED, w=0.5)
+    p.ell(17.6, 20.8, 24.4, 27.6, GOLD, w=0.6)
+    star(p, 21, 24.2, 2.2, YEL, ol=None)
+
+
+def ship_fuel(p):
+    """A fuel barrel: greyish red steel with two ribs, a lid with its cap, and a drop."""
+    body = (150, 84, 82)
+    p.line(6, 6, 6, 28, 0.7, OL)
+    p.line(26, 6, 26, 28, 0.7, OL)
+    p.ell(6, 25, 26, 31, shade(body, 0.7))
+    p.rect(6.4, 6, 25.6, 28, body, ol=None)
+    p.rect(8, 7, 10.4, 28.4, shade(body, 1.35), ol=None)
+    p.rect(21.8, 7, 25.6, 28, shade(body, 0.74), ol=None)
+    for y in (12, 22.4):
+        p.rect(5.4, y, 26.6, y + 2, shade(body, 0.82), r=0.8, w=0.5)
+        p.line(7.4, y + 0.5, 20, y + 0.5, 0.6, shade(body, 1.4))
+    p.ell(5.6, 2.4, 26.4, 9.4, shade(body, 1.18))
+    p.ell(8, 3.6, 24, 8.4, shade(body, 0.8), ol=None)
+    p.ell(17, 4.4, 21.6, 7, SILV, w=0.5)
+    p.ell(13.2, 17, 18.8, 22, YEL, ol=None)
+    p.poly([(16, 14.2), (18.5, 18.6), (13.5, 18.6)], YEL, ol=None)
+
+
+def ship_scrap(p):
+    """Scrap: a bent hull plate with rivets, a gear and a cut pipe."""
+    p.poly([(3, 20), (14, 14), (29, 19), (25.5, 29), (8, 30)], GRAY)
+    p.poly([(3, 20), (14, 14), (16, 17.5), (6.5, 23.6)], SILV, w=0.5)
+    for x, y in ((11, 26.6), (17, 26.8), (23, 25.6), (25, 21)):
+        p.ell(x - 0.8, y - 0.8, x + 0.8, y + 0.8, DGRAY, ol=None)
+    for k in range(8):
+        a = math.radians(k * 45 + 12)
+        p.line(12 + 4 * math.cos(a), 10 + 4 * math.sin(a), 12 + 7.2 * math.cos(a), 10 + 7.2 * math.sin(a), 2.8, shade(BRN, 0.8))
+    p.ell(6.4, 4.4, 17.6, 15.6, BRN)
+    p.ell(9.7, 7.7, 14.3, 12.3, BLACK, w=0.5)
+    ax = Axis((18.4, 19.2), (27.4, 4.6))
+    ax.band(p, 0, ax.len, -2.4, 2.4, DGRAY)
+    ax.band(p, 1, ax.len - 1, -1.5, -0.5, SILV, ol=None)
+    ax.band(p, ax.len - 3, ax.len, -2.8, 2.8, ORANGE, w=0.5)
+
+
+def transponder(p):
+    """A smuggler's transponder: a black box with an aerial that sends, a lit display, loose wires and a red lamp."""
+    ax = Axis((10, 14), (10, 3.4))
+    ax.band(p, 0, ax.len, -0.8, 0.8, SILV)
+    p.ell(8.2, 1.6, 11.8, 5.2, RED, w=0.5)
+    for r in (4.2, 7):
+        p.line(10 + r, 3.4 - r * 0.45, 10 + r * 1.15, 3.4, 1, PURP)
+        p.line(10 + r * 1.15, 3.4, 10 + r, 3.4 + r * 0.45, 1, PURP)
+    p.line(25.4, 24, 29.6, 20, 1.2, RED)
+    p.line(25.4, 26.4, 30, 25, 1.2, YEL)
+    p.rect(4, 12.6, 26.4, 29, DGRAY, r=1.8)
+    p.rect(5.4, 13.8, 25, 15, GRAY, ol=None)
+    p.rect(6.6, 16.6, 18, 23.4, BLACK, r=0.6, w=0.5)
+    for x, y in ((8.2, 21.4), (10.2, 19.2), (12.2, 20.8), (14.2, 18.2), (16, 20.4)):
+        p.rect(x - 0.6, y, x + 0.6, 22.6, PURP, ol=None)
+    p.ell(20, 17, 23.6, 20.6, RED, w=0.5)
+    p.rect(20, 22.4, 23.6, 26.4, SILV, w=0.5)
+    for x in (7.4, 10.8, 14.2):
+        p.rect(x, 25, x + 2.4, 27, GRAY, w=0.4)
+
+
+def scrap_metal(p):
+    """Scrap metal: a crushed can, a bent bar and a big nut."""
+    ax = Axis((3.5, 25.5), (27.5, 12))
+    ax.band(p, 0, ax.len, -2.2, 2.2, DGRAY)
+    ax.band(p, 1, ax.len - 1, -1.3, -0.4, SILV, ol=None)
+    p.poly([(5, 5), (14, 3), (16.5, 8), (14.6, 12.4), (17, 17), (7.4, 19.4), (5, 14.6), (7, 10)], GRAY)
+    p.poly([(5, 5), (14, 3), (14.8, 5.2), (5.8, 7.2)], SILV, w=0.5)
+    p.poly([(8.6, 9), (14.4, 8), (13.4, 12), (8, 13)], BRN, ol=None)
+    p.poly([(22, 17.5), (27.6, 18.6), (29.4, 23.8), (25.8, 28.6), (20, 27.6), (18.2, 22.4)], SILV)
+    p.ell(21.2, 20.4, 26.4, 25.6, BLACK, w=0.5)
+
+
+def waste_oil(p):
+    """Waste oil: a dirty black can with a drop, oil running down its side."""
+    p.rect(8.5, 4.6, 18, 9.6, DGRAY, r=1.4)
+    p.rect(10.6, 6.4, 15.8, 10, BG, ol=None)
+    p.rect(20, 4, 24.4, 9.6, BRN, r=0.8)
+    p.rect(6, 8.8, 26, 29.4, GRAY, r=2.2)
+    p.line(8, 11.6, 8, 27, 0.9, SILV)
+    p.poly([(19.6, 9), (25.6, 9), (25.6, 20), (24, 23), (22.8, 18.4), (21.4, 21), (20, 15)], BLACK, ol=None)
+    p.ell(10.4, 18.6, 18, 26, BLACK, ol=None)
+    p.poly([(14.2, 12.6), (17.8, 21), (10.6, 21)], BLACK, ol=None)
+    p.ell(11.8, 21.6, 13.6, 24, BRN, ol=None)
+
+
+def repair_kit(p):
+    """Repair kit: a red tool box, a wrench across it."""
+    p.rect(10.5, 4.4, 21.5, 11, DGRAY, r=1.6)
+    p.rect(12.6, 6.6, 19.4, 11, BG, ol=None)
+    p.rect(3, 9.6, 29, 28.6, DRED, r=1.8)
+    p.rect(4, 10.6, 28, 15.4, RED, r=1, ol=None)
+    p.rect(3.4, 15.4, 28.6, 16.8, BLACK, ol=None)
+    ax = Axis((8.2, 25.6), (21.8, 15))
+    ax.band(p, 1, ax.len - 1, -1.7, 1.7, SILV)
+    p.ell(18.4, 11.2, 26, 18.8, SILV)
+    p.poly([(21.4, 14.6), (23.6, 11), (27.2, 13.6), (23.8, 17)], DRED, ol=None)
+    p.ell(5, 22.4, 11.8, 29.2, SILV)
+    p.ell(7, 24.4, 9.8, 27.2, DRED, w=0.5)
+
+
 # Drawn pictures added after the first sheet were made. make_arpicons.py puts them after every other picture (the weapons of H9's reTS too), so that
 # adding one moves no frame number.
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
+    # Uniforms (ARP_Uniforms, configs\arp\uniforms.ini): a new uniform with a picture of its own is a line here, uniform(p, cloth, trim, badge)
+    "MSR Uniform": msr_uniform,
+    "Insurgent Uniform": ins_uniform,
+    "Smuggler's MSR Uniform": smuggler_msr_uniform,
+    "Smuggler's Insurgent Uniform": smuggler_ins_uniform,
+    # Ships (ARP_H9Ships)
+    "Ship Deed": ship_deed,
+    "Ship Fuel": ship_fuel,
+    "Ship Scrap": ship_scrap,
+    # Trash cans (ARP_H9Trash)
+    "Scrap Metal": scrap_metal,
+    "Waste Oil": waste_oil,
+    # Gear (ARP_Inventory)
+    "Repair Kit": repair_kit,
+    # Smugglers (ARP_H9Ships)
+    "Smuggler's Transponder": transponder,
 }
+
+# Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
+STARTS = ["Ship Deed"]
+# other spellings of a picture's name: the adventure's weapons (msscript/scripts/items), whose names hold no quotation marks
+ALSO = {"vz. 61 Skorpion": 'vz. 61 "Skorpion"'}
 
 
 def draw(name):
