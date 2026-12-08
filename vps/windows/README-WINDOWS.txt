@@ -454,7 +454,7 @@
  NOT show in the game's own server browser (Find Servers); the guide says why
  and what that would need.
 
-   a. DNS: a DNS-only name for the UDP port, for example play.havoc9.org (an A
+   a. DNS: a DNS-only name for the UDP port, for example game.havoc9.org (an A
       record to this host). It is the relay's publicUdp host. At home, the
       router forwards UDP 27248 to this machine (step 2).
    b. One of two ways to run it:
@@ -469,7 +469,7 @@
       C:\havoc9\etc\config.json, and restart h9web (Restart-Service havoc9-h9web):
         "modules": ["forum", "discord", "presence", "p2p"],
         "moduleSettings": { "p2p": { "enabled": true,
-          "publicUdp": { "host": "play.havoc9.org", "port": 27248 },
+          "publicUdp": { "host": "game.havoc9.org", "port": 27248 },
           "bind": { "udp": { "host": "0.0.0.0", "port": 27248 } } } }
       Hosts use the service address https://havoc9.org/api/p2p (the server
       setting h9_p2p_service). Cloudflare: the WAF skip rule that has
@@ -487,10 +487,10 @@
       Its control plane listens on 127.0.0.1:28247: give it a name of its own
       behind Caddy, never the plain port on the Internet (invite codes would
       cross the network in clear). In C:\havoc9\etc\Caddyfile.extra:
-        play.havoc9.org {
+        game.havoc9.org {
             reverse_proxy 127.0.0.1:28247
         }
-      and the hosts use https://play.havoc9.org as h9_p2p_service.
+      and the hosts use https://game.havoc9.org as h9_p2p_service.
    c. Check: https://havoc9.org/api/p2p/v1/health (the module) or
       http://127.0.0.1:28247/v1/health (standalone) answers {"ok":true,"v":1,...};
       .\setup.ps1 -Check shows the service.

@@ -308,6 +308,27 @@ tools/du.exe.stackdump
 /tools/playermodel_gui/.venv/
 /tools/weaponmodel_gui/.venv/
 /tools/bmp_generator/.venv/
+/tools/model_generator/.venv/
+# The model generator's mesh model weights (Hunyuan3D-2mv, 4.93 GB), fetched by its setup.cmd
+/tools/model_generator/model/
 
 # Side files that come with downloaded player models (one beside each file, named .<file>.dcm): not part of the model.
 **/models/player/**/.*.dcm
+
+# What a server writes about its own ships, prices and central characters
+/H9XASH/ts/msscript/central/
+/H9XASH/ts/addons/amxmodx/data/arp_h9_myships.txt
+/H9XASH/ts/addons/amxmodx/data/h9_central_ships.txt
+/H9XASH/ts/addons/amxmodx/data/h9_market_*.txt
+
+# The copy of the hive with the starport: played on this PC until it replaces the hive
+/H9XASH/**/*h9_tsrp_hiveport*
+/apollo-rp/**/h9_tsrp_hiveport/
+
+# The ships' test maps: played on this PC only, in no commit and no package (stage-h9xash.ps1 leaves them out too)
+/H9XASH/ts/maps/h9_tsrp_spaceport*
+/H9XASH/ts/maps/h9_tsrp_nesttest*
+/H9XASH/ts/maps/ships/h9_nesttest_ship.bsp
+/H9XASH/ts/gfx/env/h9desert*.tga
+/H9XASH/ts/addons/amxmodx/configs/arp/maps/h9_tsrp_spaceport/
+/apollo-rp/base/addons/amxmodx/configs/arp/maps/h9_tsrp_spaceport/
