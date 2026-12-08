@@ -1500,6 +1500,81 @@ Commits on h9 since upstream that touch these paths, oldest first:
 7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
 Diff sha256 4e77228c041809b5e20a473a042d8225b7609b6729cca3a2af9c1c1ac54bf9bc, the diff below.
 
+Generated Sun 12/06/2026 13:21:14.41, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Diff sha256 336655a34fc7c3e07e65b41bf51a7bf924a4a89d5d2a58cfc7ac279283a18fb5, the diff below.
+
+Generated Sun 12/06/2026 18:25:46.96, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++	nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
++	nrm.probe = NR_FindProbe( origin, true );
+Diff sha256 a63bf5e5eeed753a0c8b1bb430de70081fe94614472287143d5f5b042862fe0b, the diff below.
+
+Generated Mon 12/07/2026  1:19:05.03, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++int R_NewRenderStudioMaterial( const char *texname, int flags );
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname );
++int R_NewRenderStudioMaterial( const char *texname, int flags )
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname )
++	int mat = R_NewRenderStudioMaterial( texname, flags );
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname ) { (void)flags; (void)texname; return false; }
++int R_NewRenderStudioMaterial( const char *texname, int flags ) { (void)texname; (void)flags; return 0; }
++		if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, ptexture[pskinref[pmesh->skinref]].name ))
+Diff sha256 96ba5c018e38b20427e829b8cefec869bfc4de2b9c004b9bcfe69cc6ae38143c, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -4185,7 +4260,7 @@ index fb0af14f..9b7b2530 100644
  		return true;
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 1e4d23e9..c80ca9be 100644
+index 1e4d23e9..0ebbc535 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
@@ -4261,12 +4336,12 @@ index 1e4d23e9..c80ca9be 100644
 +qboolean R_NewRenderWantsSceneTarget( void );
 +qboolean R_NewRenderWantsHDR( void );
 +qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen );
-+int R_NewRenderStudioMaterial( const char *texname, int flags );
++int R_NewRenderStudioMaterial( const char *modelname, const char *texname, int flags );
 +const char *R_NewRenderMaterialName( int mat );
 +int R_NewRenderLightsAt( const vec3_t point, const vec3_t normal, int *out, int max );
 +qboolean R_NewRenderProbeAt( const vec3_t point, GLuint *cube, vec3_t origin, vec3_t boxmin, vec3_t boxmax );
 +qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboolean viewmodel );
-+qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname );
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname );
 +void R_NewRenderStudioMeshEnd( void );
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
 +qboolean R_NewRenderWantSelfShadow( void );
@@ -4321,10 +4396,10 @@ index 1e4d23e9..c80ca9be 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..d72782bd
+index 00000000..30cd01a5
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,7053 @@
+@@ -0,0 +1,7075 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -6181,9 +6256,12 @@ index 00000000..d72782bd
 +the material of a studio model's texture, by its flags and its name; for the model phase
 +================
 +*/
-+int R_NewRenderStudioMaterial( const char *texname, int flags )
++int R_NewRenderStudioMaterial( const char *modelname, const char *texname, int flags )
 +{
 +	char lower[64];
++	const char *file = modelname ? COM_FileWithoutPath( modelname ) : "";
++	// a gun in the hands, in somebody else's or on the ground: its parts are rarely named after what they are made of
++	qboolean weapon = !Q_strnicmp( file, "v_", 2 ) || !Q_strnicmp( file, "p_", 2 ) || !Q_strnicmp( file, "w_", 2 );
 +
 +	if( FBitSet( flags, STUDIO_NF_ADDITIVE|STUDIO_NF_FULLBRIGHT ))
 +		return NR_MAT_LIGHT;
@@ -6192,6 +6270,9 @@ index 00000000..d72782bd
 +		return NR_MAT_CHROME;
 +
 +	NR_LowerCopy( lower, texname, sizeof( lower ));
++
++	if( weapon )
++		return NR_FindWord( nr_studio_words, ARRAYSIZE( nr_studio_words ), lower, NR_MAT_GUNMETAL );
 +
 +	if( FBitSet( flags, STUDIO_NF_FLATSHADE ))
 +		return NR_FindWord( nr_studio_words, ARRAYSIZE( nr_studio_words ), lower, NR_MAT_CLOTH ) == NR_MAT_SKIN ? NR_MAT_SKIN : NR_MAT_CLOTH;
@@ -10693,6 +10774,13 @@ index 00000000..d72782bd
 +	VectorClear( nr_faceoffset );
 +	Matrix4x4_Copy( nr.curvp, RI.worldviewProjectionMatrix );
 +
++	// nothing of the map in view but sky (a ship in space): no pass, and no state of one left behind
++	if( !nr.numframesurfs )
++	{
++		NR_DrawHalos();
++		return;
++	}
++
 +	if( NR_ShadeBegin( ))
 +	{
 +		nr.cur = &nr.split;
@@ -11162,17 +11250,26 @@ index 00000000..d72782bd
 +	VectorCopy( viewmodel ? RI.rvp.vieworigin : e->origin, origin );
 +	origin[2] += viewmodel ? 0.0f : 32.0f;
 +
-+	nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
-+	nrm.probe = NR_FindProbe( origin, true );
++	// inside a ship the map's lamps, sun and probes are behind its hull: the model keeps the ship's own light (lightcolor)
++	if( R_InSubBsp( origin ))
++	{
++		nrm.numlights = 0;
++		nrm.probe = NR_NO_PROBE;
++	}
++	else
++	{
++		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
++		nrm.probe = NR_FindProbe( origin, true );
++	}
 +	VectorCopy( lightcolor, nrm.amb );
 +	return true;
 +}
 +
 +// false: this mesh is not drawn again (it glows, additively)
-+qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname )
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname )
 +{
 +	matrix4x4 identity;
-+	int mat = R_NewRenderStudioMaterial( texname, flags );
++	int mat = R_NewRenderStudioMaterial( modelname, texname, flags );
 +	qboolean glass = false;
 +
 +	if( FBitSet( flags, STUDIO_NF_ADDITIVE ))
@@ -11360,7 +11457,7 @@ index 00000000..d72782bd
 +qboolean R_NewRenderWantsSceneTarget( void ) { return false; }
 +qboolean R_NewRenderWantsHDR( void ) { return false; }
 +qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboolean viewmodel ) { (void)e; (void)lightcolor; (void)viewmodel; return false; }
-+qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname ) { (void)flags; (void)texname; return false; }
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname ) { (void)flags; (void)modelname; (void)texname; return false; }
 +void R_NewRenderStudioMeshEnd( void ) { }
 +qboolean R_NewRenderSkyMask( void ) { return false; }
 +qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen )
@@ -11368,7 +11465,7 @@ index 00000000..d72782bd
 +	(void)scene; (void)depth; (void)screen;
 +	return false;
 +}
-+int R_NewRenderStudioMaterial( const char *texname, int flags ) { (void)texname; (void)flags; return 0; }
++int R_NewRenderStudioMaterial( const char *modelname, const char *texname, int flags ) { (void)modelname; (void)texname; (void)flags; return 0; }
 +const char *R_NewRenderMaterialName( int mat ) { (void)mat; return "?"; }
 +int R_NewRenderLightsAt( const vec3_t point, const vec3_t normal, int *out, int max ) { (void)point; (void)normal; (void)out; (void)max; return 0; }
 +qboolean R_NewRenderProbeAt( const vec3_t point, GLuint *cube, vec3_t origin, vec3_t boxmin, vec3_t boxmax )
@@ -11582,7 +11679,7 @@ index 97b12119..da1ad5e6 100644
  	R_SetupRefParams( rvp );
  
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 18dea062..d1217ffc 100644
+index 18dea062..8604e3af 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -1511,6 +1511,10 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
@@ -11772,6 +11869,15 @@ index 18dea062..d1217ffc 100644
  		R_DrawTriangleOutlines();
  
  		if( skychain )
+@@ -3887,7 +4005,7 @@ void GL_RebuildLightmaps( void )
+ 		if( m == NULL )
+ 			continue;
+ 
+-		if( m->name[0] == '*' || m->type != mod_brush )
++		if( Q_strchr( m->name, '*' ) || m->type != mod_brush ) // H9: also a sub-BSP's "maps/x.bsp*N" (engine-h9-subbsp.patch)
+ 			continue;
+ 
+ 		for( int j = 0; j < m->numsurfaces; j++ )
 @@ -3914,6 +4032,9 @@ void GL_BuildLightmaps( void )
  {
  	int	nColinElim = 0;
@@ -11782,8 +11888,17 @@ index 18dea062..d1217ffc 100644
  	// release old lightmaps
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
+@@ -3950,7 +4071,7 @@ void GL_BuildLightmaps( void )
+ 		if( m == NULL )
+ 			continue;
+ 
+-		if( m->name[0] == '*' || m->type != mod_brush )
++		if( Q_strchr( m->name, '*' ) || m->type != mod_brush ) // H9: also a sub-BSP's "maps/x.bsp*N" (engine-h9-subbsp.patch)
+ 			continue;
+ 
+ 		for( int j = 0; j < m->numsurfaces; j++ )
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..90f6e4d8 100644
+index 39873fb4..56245157 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -11945,7 +12060,7 @@ index 39873fb4..90f6e4d8 100644
 +		// H9: h9_nr_shadows: the mesh's triangles cast shadows in the next frame's shadow maps (gl_newrender.c)
 +		if( !FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
 +			R_NewRenderShadowCaster( ptricmds, g_studio.verts );
-+		if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, ptexture[pskinref[pmesh->skinref]].name ))
++		if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, RI.currentmodel ? RI.currentmodel->name : NULL, ptexture[pskinref[pmesh->skinref]].name ))
 +		{
 +			R_StudioDrawNewRender( ptricmds, s, t );
 +			R_NewRenderStudioMeshEnd();

@@ -109,6 +109,9 @@ about the first kind:
 | 60 | `engine-h9-hdsky.patch` | `client/dll_int/ref_common.c` (`R_SetupSky`) | with texture replacement on, a whole sky set under `materials/gfx/env` is used before the game's own `gfx/env` one; a missing or half set falls back to the game's |
 | 61 | `engine-h9-newrenderer.patch` | `ref/gl` (10 files; new `gl_newrender.c`, `gl_h9water.c`) | HAVOC 9's own renderer behind `h9_newrenderer` (0 = the old renderer, the default): per-pixel light from the map's lights, rev4's reflections on every surface (`h9_nr_reflect_base`), cube shadow maps (`h9_nr_shadows`), interactive water with planar reflection, refraction and player ripples (`h9_nr_water*`), the mcs1v post look (`h9_nr_post_look`), indirect light (`h9_nr_gi`), a halo on light fixtures (`h9_nr_glow`); the sky is left untouched. Applied last, after engine-h9-hdsky.patch. Not for the web client. |
 | 62 | `engine-h9-maptitles.patch` | `common/con_utils.c` (`Cmd_CheckMapsList_R`) | the titles in the `maps.lst` the engine writes (Create Game's map list): every `ts_` map is "The Specialists 3.0"; any other map whose worldspawn has no `message` gets the title `<gamedir>/maptitles.txt` gives it, else one made from its file name (a known mode prefix named after " -- ", version words at the end dropped, words capitalised); the file it writes starts with the line `// H9 maps.lst 1`, and a `maps.lst` without it is written again once |
+| 63 | `engine-h9-subbsp.patch` | `common/mod_bmodel.c` (`Mod_SetupSubmodels`), `common/model.c`, `server/sv_init.c`, `client/cl_custom.c`, `client/cl_h9warm.c`, `ref/gl/gl_rsurf.c` | sub-BSPs (Jedi Academy's misc_bsp, for HAVOC 9's ships): a BSP loaded as an entity's model names its submodels after its file (`maps/x.bsp*1`) instead of taking the world's `*1`..`*N`; every check that told a submodel by a leading `*` (model cache, resource sizes, the client's download and warm-up, the lightmap loops) knows that form too |
+| 64 | `engine-h9-ships.patch` | `client/cl_h9ships.c` (new), `common/net_h9p2p.c` (new), `client/cl_h9link.c` (`CL_H9Link_Post`), `client/cl_main.c`, `client/client.h`, `common/host.c`, `common/http/net_http_xash.c` (`HTTP_PostToMemory`), `common/net_chan.c` (`Netchan_Init`), `common/net_ws.c`, `common/net_ws.h`, `server/server.h`, `server/sv_client.c` (`SV_CheckIPRestrictions`), `server/sv_init.c`, `server/sv_main.c` | boarding a ship of the central roleplay store, from the menu or a port, and a player's own game reached through havoc9.org's relay (no open port); the game of a ship in open space goes by `_h9_shipname` and the player's own `hostname` comes back when it ends; `net_qport` also takes the clock's microseconds, so two games behind one address that start in the same second are two players |
+| 65 | `mainui-h9-ships.patch` | `3rdparty/mainui/menus/H9Ships.cpp`, `H9Ships.h` (new), `menus/ServerBrowser.cpp` | Board your ship in the server browser: the ships of the linked account, and starting this player's own game for one in open space |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2500,6 +2503,27 @@ No earlier patch touches `con_utils.c` (the dev tree's file equals upstream `e8d
 against it. Applied last, after engine-h9-newrenderer.patch. xash.dll only. The web client and the Linux build follow at
 the next parity step.
 
+### 2026-12-06 -- engine-h9-subbsp.patch (new): sub-BSPs, a BSP loaded into a running map with its own submodels
+
+For HAVOC 9's ships (docs\ARP_SHIPS.txt when written; the plan follows Jedi Academy's `misc_bsp`). A BSP precached as an entity's
+model (`maps/h9_tsrp_cargoship.bsp`) loads through the non-world path of `Mod_LoadBmodelLumps`. Upstream named its submodels `*1`..`*N`
+with `Mod_FindName`, which handed back the WORLD's `*1`..`*N` and overwrote them (server and client share `mod_known`): a sub-BSP with
+a door broke the host map's doors. `Mod_SetupSubmodels` now names a non-world BSP's submodels after its own file, `maps/x.bsp*1`,
+and the world's stay `*N`. Every place that told a submodel by `name[0] == '*'` now asks `Q_strchr( name, '*' )`, so it knows both
+forms: model.c (the colour in modellist, `Mod_FreeUserData`, `Mod_FreeModel`, `Mod_FindName` and `Mod_LoadModel` taking a submodel
+as present without a file, the cleanup at map change), sv_init.c (no file size for a submodel resource), cl_custom.c
+(`CL_CheckFile`: never download `maps/x.bsp*N`, it comes with its BSP), cl_h9warm.c (the warm-up skips it), gl_rsurf.c (the two
+lightmap loops in `GL_BuildLightmaps` skip it: its surfaces are the parent BSP's and get their lightmaps once with it). A file
+name never holds `*`, so a name with one is always a submodel.
+
+What the patch does not do, by design: the sub-BSP's own entities (doors, buttons, triggers) are spawned by the game library
+(reTS `info_h9_subbsp`), which also precaches the BSP and its submodels in order at map load (the parent first, so the client
+creates the submodels before it meets their names; and at map load, so the client builds their lightmaps at sign-on). Made with
+`tools\chain.cmd tree 69 --post --worktree` and a diff of the six files; `chain plan --last`: it applies after #69 and every link
+still applies (the tool's "fold into #68" advice was not taken: the new renderer is its own, larger work in progress, and these
+two gl_rsurf.c lines are unrelated to it). Needs the next engine build (xash.dll, ref_gl.dll); the web client and the Linux build
+follow at the next parity step.
+
 ### 2026-12-06 -- engine-h9-menubgvideo.patch: AVI_CloseVideo no longer calls FFmpeg that is not loaded (the crash on quit)
 
 A dedicated server crashed on every quit: `Crash: address 00000000`, from `Host_Shutdown` -> `CL_Shutdown` ->
@@ -2526,3 +2550,28 @@ above) into the branch with the engine-h9-menubgvideo.patch fix of the same day 
 on one side only). Checked: the whole chain, 69 links in `xash.bat` order, applied to a fresh clone of pristine `e8d773ea` by plain
 `git apply`, 0 rejects; xash.dll built from that tree and its note written by `xash.bat`'s own `:dllpatch` routine. The ref_gl.dll
 and filesystem_stdio.dll upstream shipped match that tree's diffs for `ref/gl` and `filesystem` exactly, so only xash.dll was rebuilt.
+
+### 2026-12-08 -- engine-h9-ships.patch and mainui-h9-ships.patch (new); engine-h9-joinscreen, mainui-h9-joinscreen, engine-h9-vguitype, engine-h9-newrenderer and engine-h9-subbsp regenerated
+
+The chain had fallen behind the source: the loading screen, the ships and the relay, the ships' light on models and a change of the new renderer
+were in no patch. Each change went to the patch that owns its lines; the ships are two new patches at the end of the chain.
+
+- engine-h9-ships.patch, mainui-h9-ships.patch: see rows 64 and 65. `_h9_shipname` is set by the menu (`H9Ships_Start`, which calls
+  `UI_H9Ships_Init` first: a ship also starts from a port, with the server browser never opened), taken by `SV_H9ShipName` and never saved.
+- engine-h9-joinscreen.patch, mainui-h9-joinscreen.patch: the join screen is up before the running game ends, also while this game's own
+  server starts (`CL_H9Join_Local`, `CL_H9Join_Step`) and through a map change; `CL_H9Join_Pump` keeps it moving from inside the long
+  steps of a load, and ESC ends the join there. A dropped player is told twice, beside the reliable stream (`SV_DropClient`).
+- engine-h9-vguitype.patch: the release of shift goes to the client DLL also when the press went to the game (`Key_Event`), so a text box
+  opened in between does not stay in capitals. A shift released while the console or the menu is open is still not told to it.
+- engine-h9-subbsp.patch: `refState.max_surfaces` only grows, so a ship that stays loaded over a map change is drawn whole; a BSP that is
+  not the world takes the world's clipnode format, and one kept from a map of the other format is loaded again; models and players
+  aboard are lit by the ship (`R_SubBspLight`, `R_InSubBsp`).
+- engine-h9-newrenderer.patch: gl_newrender.c, gl_local.h and gl_studio.c as the installed ref_gl.dll (2026-12-07 01:18) was built: a
+  texture's material also goes by the model it is on. The new renderer's light on ships (`h9_nr_ships`) and the join screen's steps
+  inside the new renderer's map setup (`R_NewRenderPrepare`) are in the source tree, in no patch and in no installed DLL.
+
+Proof, in index-only repositories on upstream e8d773ea and mainui bb47191c: all patches apply in xash.bat's order, and the last tree is the
+source xash.dll and menu.dll were built from, file for file. On a tree that is patched already these do not reverse, because a later patch has lines
+beside theirs: engine.patch, webwarm and upscale (as before), and now presence, autoconfig, motd, link, joinscreen, serverauth and
+mainui-h9-browser. Such a tree is built with H9_SKIP_PATCH_VERIFY=1; a fresh clone needs it unset.
+xash.dll and menu.dll. The web client and the Linux build follow at the next parity step.
