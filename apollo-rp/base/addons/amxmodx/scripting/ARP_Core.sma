@@ -161,6 +161,9 @@ new p_Toast	// H9: arp_h9_toast, 0 chat as stock, 1 [ARP] chat lines as popups o
 new p_H9Plaque	// H9: arp_h9_plaque, 1 says what a property door, an NPC and a player is when it is looked at (GetMsg, H9_Plaque*), 0 is stock ARP's text
 new p_H9Teamplay	// H9: arp_teamplay, 1 asks for team play on a roleplay map: TS's team rules, three teams, a player's team from his job (H9_TeamsPrecache, ARP_TS)
 new p_H9TeamplayOn	// H9: arp_teamplay_on, set by ARP_TS: 1 while TS reports ARP's three teams on this map (H9_TeamsLive)
+new p_H9PlaqueLevel	// H9: arp_h9_plaque_level, 1: a player's plaque has the level and the title of his adventure character (H9_CmdLevel)
+new g_H9Level[MAX_PLAYERS + 1] = {-1,...}	// -1: no character in play
+new g_H9LevelTitle[MAX_PLAYERS + 1][32]
 new p_H9BotJobs		// H9: arp_h9_bot_jobs, "Republic;Insurrection;Proletarians": the job a bot's plaque names by its team (H9_BotJob)
 new bool:g_H9TeamsAsked	// H9: arp_teamplay was 1 in the server's files when this map loaded, so the game's half of it was set up (H9_TeamsPrecache)
 // H9: the one table of the teams' names, by team number (include\ApolloRP_H9Teams.inc): the map's mp_teamlist, ARP_H9_TeamName and so TS's scoreboard spell them so, and nothing
@@ -1107,6 +1110,8 @@ public plugin_precache()
 	// (from the access letters), whether it is locked and whether the player may use it. A game that draws the HUD as panels (arp_hud4_type 2) gets a plaque
 	// panel, every other game the text with an Affiliation line. 0 is stock ARP's text.
 	p_H9Plaque = register_cvar("arp_h9_plaque","1")
+	p_H9PlaqueLevel = register_cvar("arp_h9_plaque_level","0")
+	register_srvcmd("arp_h9_level","H9_CmdLevel")
 	// H9: 1 sends the HUD as a panel to the games that draw it, 0 sends everyone the text HUD; the seconds before a HUD that
 	// has not changed is sent again (5 to 60)
 	p_HudPanel = register_cvar("arp_hud_panel","1")
@@ -2271,6 +2276,7 @@ public client_disconnect(id)
 	g_H9Faction[id] = 0
 	g_H9RankName[id][0] = 0
 	g_H9RankPay[id] = 0
+	g_H9Level[id] = -1
 	g_H9FactionHide[id] = false
 	g_H9FactionRights[id] = 0
 	
@@ -3701,7 +3707,29 @@ H9_JobShown(id,Out[],Len,Viewer = 0)
 	return 0
 }
 
-// A player, as Viewer reads him: his name, his job (the rank) when he has one, and the affiliation of his job's access letters.
+// arp_h9_level <player> <level> "<title>": the adventure plugin says what the character in play has reached (msscript, charlink.cpp), -1 for none
+public H9_CmdLevel()
+{
+	new Arg[8]
+	read_argv(1,Arg,7)
+	new id = str_to_num(Arg)
+	if(id < 1 || id > MAX_PLAYERS)
+		return PLUGIN_HANDLED
+
+	if(read_argc() < 3)
+	{
+		server_print("[ARP] player %d: level %d %s",id,g_H9Level[id],g_H9LevelTitle[id])
+		return PLUGIN_HANDLED
+	}
+
+	read_argv(2,Arg,7)
+	g_H9Level[id] = str_to_num(Arg)
+	read_argv(3,g_H9LevelTitle[id],31)
+	return PLUGIN_HANDLED
+}
+
+// A player, as Viewer reads him: his name, his job (the rank) when he has one, the level and the title of his adventure character, and the affiliation of his
+// job's access letters.
 H9_PlaquePlayer(Viewer,Index)
 {
 	static Name[33],JobName[64],Affil[96]
@@ -3720,6 +3748,10 @@ H9_PlaquePlayer(Viewer,Index)
 
 	if(JobName[0])
 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Job: %s",JobName)
+
+	// a disguise hides it, as it hides the job
+	if(!Cover && g_H9Level[Index] >= 0 && get_pcvar_num(p_H9PlaqueLevel))
+		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Level: %d %s",g_H9Level[Index],g_H9LevelTitle[Index])
 
 	if(Cover)
 		H9_TeamAffiliation(Cover,Affil,95)

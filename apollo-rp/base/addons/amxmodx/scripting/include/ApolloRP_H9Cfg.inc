@@ -37,6 +37,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"tsrp_roambots_shove","0"},
 	{"arp_hud_panel","0"},
 	{"arp_h9_plaque","0"},
+	{"arp_h9_plaque_level","0"},
 	{"arp_h9_itemhover","0"},
 	{"arp_h9_itemicon","0"},
 	{"arp_h9_itemglow","0"},

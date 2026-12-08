@@ -59,9 +59,11 @@ CONTENTS
      You see  A property door: the building's name, OWNER (his name and job; STATE PROPERTY, which nobody can buy; or
               FOR SALE and the price), AFFILIATION, OPEN or SEALED (locked), and a red RESTRICTED line when you may
               not use it. An NPC: its name, its ROLE (SHOP, BANK, DOCTOR, GUN SHOP or ATM) and the hint "Press use (default
-              e) to use", and never an owner. A player: his name, job and affiliation. Other games get the old text
+              e) to use", and never an owner. A player: his name, job, the level and title of the
+              adventure character ("12 Gunslinger") and affiliation. Other games get the old text
               with an Affiliation line added.
-     Switch   arp_h9_plaque (plugin 1, arp.cfg 1, 0 = stock text, live). The panel also needs arp_hud4_type 2
+     Switch   arp_h9_plaque (plugin 1, arp.cfg 1, 0 = stock text, live) and arp_h9_plaque_level (plugin 0, arp.cfg 1, 0 = no
+              level line, live). The panel also needs arp_hud4_type 2
               (plugin 1, arp.cfg 2). A player: cl_h9_arphud_plaque 0.
 
 1.5  A DROPPED ITEM NAMES ITSELF  [docs\APOLLO_RP.txt 2; docs\ARP_INVENTORY_WINDOW.txt 4; ORIGIN 28]
@@ -548,6 +550,7 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_hud4_type             1                      2                      live
   arp_hover_message         1                      (none)                 live
   arp_h9_plaque             1                      1                      live
+  arp_h9_plaque_level       0                      1                      live
   arp_h9_itemhover          1                      1                      live
   arp_h9_itemicon           1                      1                      0 live; 1 needs a map change
   arp_h9_itemicon_max       64                     64                     live, for the next pack

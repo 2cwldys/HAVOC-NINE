@@ -109,6 +109,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
       Minister, the M- ranks too), INSURGENCY for a letter of arp_h9_insurgent_access (i: the Insurrection's ranks hold it), ADMINISTRATION for the admin letter alone (an
       Administrator), anyone else CIVILIAN (PROLETARIAN while team play runs). A player who is not alive is not described. A bot, a roaming citizen of tsrp_roambots, has no job: while team play runs (below) its team field gives
       the line, PROLETARIAN for a citizen and INSURGENCY while an insurgency lasts; without team play it reads CIVILIAN as it always did.
+      With arp_h9_plaque_level 1 a LEVEL line stands after the job: the level and the title of the adventure character in play ("12 Gunslinger"), as msscript works them out from
+      the skills. A disguise hides it with the job, and a bot has none.
     - STABILITY. A player who keeps looking at the same thing is left alone for a quarter of a second at a time, and the core sends the same lines again only every 1.5 seconds; every
       door of one property gives the same lines, so looking from one part of a door, or from one door of a property to another, changes nothing on the screen. A plaque that changes
       (another property, an owner who has just bought) is drawn again in place and does not fade out between. It stays 2.5 seconds after the last message and then fades. The game

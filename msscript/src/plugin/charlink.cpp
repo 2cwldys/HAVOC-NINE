@@ -4,6 +4,9 @@
 // not deleted. The answers are in cvars of that plugin; where it does not run nothing answers, and every character shares
 // the player's one record. Central characters are ARP_H9Central's.
 //
+// The level and the title of every character in play, central ones too, go to ARP_Core for the plaque others read on the player:
+//   arp_h9_level <player> <level> "<title>"     -1: no character in play. Only while its arp_h9_plaque_level is on
+//
 //   msscript_char <player> [<key>|leave|stay]   for tests, with msscript_probe_bots: the character window's key pressed, and how things stand
 #include "inc_weapondefs.h"
 #include "logfile.h"
@@ -65,10 +68,57 @@ bool MSCharLink_Ready(CBasePlayer *pPlayer)
 	return L.pBound == (void *)pPlayer && L.Ready && !strcmp(L.Id, MSChar_Id(pPlayer));
 }
 
+// What others read on the plaque of each player (ARP_Core.sma, H9_PlaquePlayer): said when it changes, and again every few seconds
+#define CHARLINK_SAY 1.0f
+#define CHARLINK_AGAIN 10.0f
+static void SayLevels()
+{
+	static struct
+	{
+		int Level;
+		char Title[32];
+		float At;
+	} s_Said[MAXPLAYERS + 1];
+	static float s_Next;
+	if (gpGlobals->time < s_Next && s_Next < gpGlobals->time + 5) // not a clock of an earlier map
+		return;
+	s_Next = gpGlobals->time + CHARLINK_SAY;
+	cvar_t *pOn = CVAR_GET_POINTER("arp_h9_plaque_level"); // not there: ARP_Core does not run
+	if (!pOn || !pOn->value)
+		return;
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
+	{
+		CBasePlayer *pPlayer = LinkPlayer(idx);
+		if (!pPlayer || (FBitSet(pPlayer->pev->flags, FL_FAKECLIENT) && !MSProbe_Bots()))
+		{
+			s_Said[idx].At = -CHARLINK_AGAIN; // whoever comes into this slot is told at once
+			continue;
+		}
+		int Level = -1;
+		char szTitle[32] = "";
+		if (pPlayer->m_CharacterState == CHARSTATE_LOADED)
+		{
+			Level = pPlayer->SkillAvg();
+			int n = 0;
+			for (const char *p = pPlayer->GetTitle(); p && *p && n < (int)sizeof(szTitle) - 1; p++)
+				if (*p != '"' && *p != ';' && (unsigned char)*p >= ' ')
+					szTitle[n++] = *p;
+			szTitle[n] = 0;
+		}
+		if (Level == s_Said[idx].Level && !strcmp(szTitle, s_Said[idx].Title) && gpGlobals->time >= s_Said[idx].At && gpGlobals->time < s_Said[idx].At + CHARLINK_AGAIN)
+			continue;
+		s_Said[idx].Level = Level;
+		strcpy(s_Said[idx].Title, szTitle);
+		s_Said[idx].At = gpGlobals->time;
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_level %d %d \"%s\"\n", idx, Level, szTitle));
+	}
+}
+
 void MSCharLink_Think()
 {
 	if (!MSHost_Adventure())
 		return;
+	SayLevels();
 	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = LinkPlayer(idx);
