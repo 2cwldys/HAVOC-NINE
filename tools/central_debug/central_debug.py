@@ -44,7 +44,7 @@ except ImportError:  # --check still works without it
     tk = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.1"
+VERSION = "1.2"
 
 # The checks arp.js makes, with its defaults (ARP_DEFAULTS). A service started with other settings may allow more;
 # in REMOTE mode the service checks again and has the last word.
@@ -54,7 +54,8 @@ ITEM = re.compile(r"^[\x20-\x7e]{1,48}$")
 NAME = re.compile(r"^[\x20-\x7e]{1,32}$")
 FLAGS = re.compile(r"^(\*|[a-z]{1,26})$")
 SERVER = re.compile(r"^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$")
-ACTIONS = ["", "admin_edit", "save", "claim", "release", "move", "create", "delete", "death", "ship_new", "ship_save", "ship_unclaimed", "faction"]
+ACTIONS = ["", "admin_edit", "save", "claim", "release", "move", "create", "delete", "death", "owed", "deed_refused", "ship_new", "ship_save", "ship_claim",
+           "ship_depart", "ship_open", "ship_over", "ship_down", "ship_invite", "ship_uninvite", "ship_refused", "ship_unclaimed", "faction"]
 
 # The central settings (h9web modules/presence/arpsettings.js): arp-settings.json in the service's
 # <dataDir>/modules/presence, read live by the service. Its keys, defaults and ranges.
@@ -528,10 +529,34 @@ class LocalBackend:
     # -- factions and ships: to look at. They are changed through REMOTE, where the service does it --
 
     def _only_remote(self, *_a):
-        raise ApiError(0, "remote_only", "Factions and ships are changed through REMOTE, signed in to the site: the running service has to know of it.")
+        raise ApiError(0, "remote_only", "This goes through REMOTE only, signed in to the site: the running service does it.")
 
     rename_faction = edit_faction = end_faction = new_faction = set_member = remove_member = _only_remote
     edit_ship = call_ship = release_ship = new_deed = end_ship = new_ship = _only_remote
+    check = fix = gains = past = go_back = bring_back = owe = clear_hour = remove_row = _only_remote
+
+    # -- the tables, to look at --
+
+    def _names(self):
+        return [x[0] for x in self.db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'arp\\_%' ESCAPE '\\' ORDER BY name")]
+
+    def _columns(self, table):
+        return [x[1] for x in self.db.execute("PRAGMA table_info(%s)" % table)]
+
+    def tables(self):
+        return [{"name": n, "rows": self.db.execute("SELECT count(*) FROM " + n).fetchone()[0], "columns": self._columns(n), "loose": False} for n in self._names()]
+
+    def table(self, name, column, value, offset):
+        if name not in self._names():
+            raise ApiError(404, "not_found", "No such table.")
+        cols = self._columns(name)
+        where, args = "", []
+        if column:
+            if column not in cols:
+                raise ApiError(400, "bad_request", "No such column.")
+            where, args = " WHERE CAST(%s AS TEXT) LIKE ? ESCAPE '\\'" % column, [re.sub(r"([\\%_])", r"\\\1", value).replace("*", "%")]
+        rows = [list(x) for x in self.db.execute("SELECT rowid, * FROM " + name + where + " ORDER BY rowid DESC LIMIT 201 OFFSET ?", args + [offset]).fetchall()]
+        return {"table": name, "columns": cols, "loose": False, "more": len(rows) > 200, "rows": rows[:200]}
 
     def _like(self, text):
         return "%" + re.sub(r"([\\%_])", r"\\\1", (text or "").strip()[:64]) + "%"
@@ -937,6 +962,41 @@ class RemoteBackend:
 
     def end_ship(self, number, name):
         return self._arp("POST", "ships/%d/end" % number, {"name": name})
+
+    # faults, the tables, a character as it was (h9web modules/presence/arpcheck.js)
+
+    def check(self):
+        return self._arp("GET", "check")
+
+    def fix(self, kind, key):
+        return self._arp("POST", "check/fix", {"kind": kind, "key": key})
+
+    def gains(self, hours):
+        return self._arp("GET", "gains?hours=%d" % hours)
+
+    def past(self, cid, log):
+        return self._arp("GET", "characters/%d/past?log=%d" % (cid, log))
+
+    def go_back(self, cid, log, rev):
+        return self._arp("POST", "characters/%d/past" % cid, {"log": log, "rev": rev})
+
+    def bring_back(self, log):
+        return self._arp("POST", "log/%d/back" % log, {})
+
+    def owe(self, member, amount, why):
+        return self._arp("POST", "owed", {"member": member, "amount": amount, "why": why})
+
+    def clear_hour(self, server):
+        return self._arp("DELETE", "flow/" + urllib.parse.quote(server, safe=""), {})
+
+    def tables(self):
+        return self._arp("GET", "tables")["tables"]
+
+    def table(self, name, column, value, offset):
+        return self._arp("GET", "tables/%s?%s" % (name, urllib.parse.urlencode({"column": column, "value": value, "offset": offset})))
+
+    def remove_row(self, name, row):
+        return self._arp("DELETE", "tables/%s/%d" % (name, row), {})
 
     def graves(self, text):
         return self._req("GET", "/api/presence/arp/admin/graves?q=" + urllib.parse.quote(text or ""))["graves"]
@@ -1395,9 +1455,57 @@ class CharactersView(ttk.Frame):
         self.btn_save.pack(side="left")
         ttk.Button(bar, text="Reload", command=self.reload).pack(side="left", padx=6)
         ttk.Button(bar, text="Force release", command=self.force_release).pack(side="left", padx=6)
+        ttk.Button(bar, text="Pay...", command=self.pay).pack(side="left", padx=6)
+        ttk.Button(bar, text="As it was before the picked log line...", command=self.go_back).pack(side="left", padx=6)
         ttk.Button(bar, text="Delete...", style="Danger.TButton", command=self.delete).pack(side="left", padx=6)
         ttk.Button(bar, text="Ask an agent", command=lambda: self.app.ask_agent(self.ch["id"] if self.ch else None)).pack(side="right")
         self.tick()
+
+    # -- money that is paid, and the way back --
+
+    def pay(self):
+        if not self.ch:
+            return self.app.status("Pick a character first.")
+        amount = simpledialog.askinteger("Pay", "How much for %s? It comes into the bank account when the character is loaded next. A game that runs now is not disturbed." % self.ch["name"],
+                                         parent=self, minvalue=1, maxvalue=LIMITS["moneyMax"])
+        why = simpledialog.askstring("Pay", "What for? (It is in the log.)", parent=self) if amount else None
+        if not why or not why.strip():
+            return
+        try:
+            self.app.backend.owe("c%d" % self.ch["id"], amount, why.strip())
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Pay", e)
+        self.app.status("%d are owed to %s." % (amount, self.ch["name"]))
+
+    def go_back(self):
+        sel = self.log.selection()
+        row = self.log_rows.get(sel[0]) if self.ch and sel else None
+        if not row:
+            return self.app.status("Pick a line of this character's log first: the character gets what it had before that line.")
+        if self.dirty():
+            return self.app.status("Save or drop the changes first.")
+        try:
+            got = self.app.backend.past(self.ch["id"], row["id"])
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("As it was", e)
+        then, now = got["then"], got["now"]
+        lines = ["%s, before the line \"%s\" of %s:" % (self.ch["name"], row["action"], then["at"]), "",
+                 "Money: %s -> %s" % (now["money"], then["money"]), "Bank: %s -> %s" % (now["bank"], then["bank"])]
+        for k in then["containers"]:
+            if k["diff"]:
+                lines.append("%s: %s" % (k["kind"].capitalize(), ", ".join("%+d %s" % (n, item) for item, n in sorted(k["diff"].items()))))
+        lines += ["", "%d lines of the log are taken back. Deeds, data, adventure and faction stay as they are." % then["rows"],
+                  "What was given to somebody else since then stays there as well, and would exist twice."]
+        if then["others"]:
+            lines.append("Not taken back: " + ", ".join("%d x %s" % (n, a) for a, n in sorted(then["others"].items())) + ".")
+        if choose(self.app.root, "As it was", "\n".join(lines), ["Put it back", "Cancel"]) != "Put it back":
+            return
+        try:
+            self.app.backend.go_back(self.ch["id"], row["id"], got["rev"])
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("As it was", e)
+        self.load(self.ch["id"])
+        self.app.status("Put back. That is a line of the log too, and can be undone the same way.")
 
     # -- search and load --
 
@@ -1828,6 +1936,7 @@ class ServersView(ttk.Frame):
         ttk.Entry(row, textvariable=self.reason, width=40).pack(side="left", padx=(4, 12))
         ttk.Button(row, text="Block", style="Danger.TButton", command=lambda: self.set(True)).pack(side="left")
         ttk.Button(row, text="Unblock", command=lambda: self.set(False)).pack(side="left", padx=6)
+        ttk.Button(row, text="Clear its last hour...", command=self.clear_hour).pack(side="left", padx=6)
         ttk.Button(row, text="Refresh", command=self.refresh).pack(side="right")
         self.money_cap = 0
         self.items_cap = 0
@@ -1858,6 +1967,18 @@ class ServersView(ttk.Frame):
             v = self.t.item(sel[0], "values")
             self.server.set(v[0])
             self.reason.set(v[5])
+
+    def clear_hour(self):
+        server = self.server.get().strip()
+        if not SERVER.match(server):
+            return self.app.status("Pick a server first.")
+        if not messagebox.askyesno("Clear its last hour", "Count what %s made in the last hour as nothing? Saves that were refused for a cap are taken again." % server, parent=self):
+            return
+        try:
+            self.app.backend.clear_hour(server)
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Servers", e)
+        self.refresh()
 
     def set(self, blocked):
         server = self.server.get().strip()
@@ -1899,8 +2020,51 @@ class LogView(ttk.Frame):
         ttk.Button(row, text="Show", style="Accent.TButton", command=self.refresh).pack(side="left")
         f, self.t = tree(self, [("id", "#"), ("at", "When (UTC)"), ("account", "Account"), ("character", "Char"), ("server", "Server"),
                                 ("action", "Action"), ("detail", "Detail")], [60, 150, 110, 50, 150, 90, 700], 24)
-        f.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        f.pack(fill="both", expand=True, padx=10, pady=(0, 8))
         self.t.bind("<Double-1>", self.detail)
+        row = ttk.Frame(self)
+        row.pack(fill="x", padx=10, pady=(0, 10))
+        ttk.Button(row, text="Open the character", command=self.open_character).pack(side="left")
+        ttk.Button(row, text="Bring the deleted character back...", command=self.bring_back).pack(side="left", padx=6)
+        ttk.Button(row, text="Save these lines as a file...", command=self.export).pack(side="left", padx=6)
+
+    def line(self):
+        sel = self.t.selection()
+        return self.rows.get(sel[0]) if sel else None
+
+    def open_character(self):
+        r = self.line()
+        if not r or not r.get("character_id"):
+            return self.app.status("Pick a line that is about a character.")
+        self.app.open({"character": r["character_id"]})
+
+    def bring_back(self):
+        r = self.line()
+        d = (r or {}).get("detail") or {}
+        if not r or not (r["action"] == "delete" or (r["action"] == "admin_edit" and d.get("what") == "delete")):
+            return self.app.status("Pick the line of a deletion first (action delete, or admin_edit for an admin's).")
+        name = d.get("name") or (d.get("before") or {}).get("name")
+        if not messagebox.askyesno("Bring back", "Bring %s back, with the money and items it had when it was deleted?" % name, parent=self):
+            return
+        try:
+            got = self.app.backend.bring_back(r["id"])
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Bring back", e)
+        self.refresh()
+        self.app.status("%s is back, in slot %s." % (got["name"], got["slot"]))
+
+    def export(self):
+        if not self.rows:
+            return self.app.status("No lines.")
+        p = filedialog.asksaveasfilename(parent=self, title="Save the log lines", defaultextension=".json", filetypes=[("JSON", "*.json")], initialfile="arp_log-%s.json" % stamp())
+        if not p:
+            return
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(list(self.rows.values()), f, indent=1)
+        except OSError as e:
+            return self.app.error("Save the log lines", e)
+        self.app.status("%d lines in %s" % (len(self.rows), p))
 
     def refresh(self):
         try:
@@ -2802,6 +2966,232 @@ class ShipsView(BooksView):
 EDITS = ("characters", "factions", "ships")  # the pages whose changes wait for Save
 
 
+class CheckView(ttk.Frame):
+    """What is wrong in the central database, and the repair of each fault."""
+
+    def __init__(self, app):
+        super().__init__(app.body)
+        self.app = app
+        self.found = {}
+        ttk.Label(self, text="Check and repair", style="Title.TLabel").pack(anchor="w", padx=10, pady=(10, 0))
+        self.sum = ttk.Label(self, text="", style="Muted.TLabel", wraplength=1200, justify="left")
+        self.sum.pack(anchor="w", padx=10)
+        f, self.t = tree(self, [("level", ""), ("kind", "Kind"), ("what", "What is wrong"), ("fix", "Repair")], [60, 170, 640, 400], 22)
+        f.pack(fill="both", expand=True, padx=10, pady=8)
+        self.t.bind("<<TreeviewSelect>>", self.picked)
+        self.t.bind("<Double-1>", lambda _e: self.open())
+        self.more = ttk.Label(self, text="", wraplength=1200, justify="left")
+        self.more.pack(anchor="w", padx=10, pady=(0, 8))
+        row = ttk.Frame(self)
+        row.pack(fill="x", padx=10, pady=(0, 10))
+        ttk.Button(row, text="Repair this...", style="Accent.TButton", command=self.fix).pack(side="left")
+        ttk.Button(row, text="Repair all of this kind...", command=lambda: self.fix(True)).pack(side="left", padx=6)
+        ttk.Button(row, text="Open what it is about", command=self.open).pack(side="left", padx=6)
+        ttk.Button(row, text="Check again", command=self.refresh).pack(side="right")
+
+    def refresh(self):
+        self.t.delete(*self.t.get_children())
+        self.found = {}
+        self.more.configure(text="")
+        try:
+            got = self.app.backend.check()
+        except (ApiError, sqlite3.Error) as e:
+            self.sum.configure(text=str(e))
+            return self.app.status(str(e))
+        for p in got["problems"]:
+            iid = self.t.insert("", "end", values=(p["level"], p["kind"], p["what"], p["fix"] or "by hand"), tags=("live",) if p["level"] == "fault" else ())
+            self.found[iid] = p
+        n = got["looked"]
+        faults = sum(p["level"] == "fault" for p in got["problems"])
+        self.sum.configure(text="%d faults and %d notices at %s, after %d checks of %d characters (%d credits, %d items), %d ships and %d factions." % (
+            faults, len(got["problems"]) - faults, got["at"], len(n["checks"]), n["characters"], n["money"], n["items"], n["ships"], n["factions"]))
+        self.app.status("Nothing is wrong." if not got["problems"] else "%d found." % len(got["problems"]))
+
+    def one(self):
+        sel = self.t.selection()
+        return self.found.get(sel[0]) if sel else None
+
+    def picked(self, _e=None):
+        p = self.one()
+        self.more.configure(text="%s\nRepair: %s" % (p["what"], p["fix"] or "none by itself.") if p else "")
+
+    def open(self):
+        p = self.one()
+        if p and not self.app.open(p["see"]):
+            self.app.status("That is about no character, ship, faction or server.")
+
+    def fix(self, every=False):
+        p = self.one()
+        if not p:
+            return self.app.status("Pick a line first.")
+        if not p["fix"]:
+            return self.app.status("There is no repair for that by itself.")
+        them = [x for x in self.found.values() if x["kind"] == p["kind"] and (every or x is p)]
+        what = p["what"] if len(them) == 1 else 'All %d of the kind "%s".' % (len(them), p["kind"])
+        if not messagebox.askyesno("Repair", "%s\n\n%s" % (what, p["fix"]), parent=self):
+            return
+        done, why = 0, []
+        for x in them:
+            try:
+                self.app.backend.fix(x["kind"], x["key"])
+                done += 1
+            except (ApiError, sqlite3.Error) as e:
+                why.append(str(e))
+        self.refresh()
+        self.app.status("%d repaired." % done)
+        if why:
+            messagebox.showwarning("Repair", "%d repaired, %d not:\n\n%s" % (done, len(why), "\n".join(why[:10])), parent=self)
+
+
+class GainsView(ttk.Frame):
+    """Who gained the most lately, after the log: where a cheat or a fault that makes money shows."""
+
+    def __init__(self, app):
+        super().__init__(app.body)
+        self.app = app
+        ttk.Label(self, text="Who gained the most", style="Title.TLabel").pack(anchor="w", padx=10, pady=(10, 0))
+        self.sum = ttk.Label(self, text="", style="Muted.TLabel", wraplength=1200, justify="left")
+        self.sum.pack(anchor="w", padx=10)
+        row = ttk.Frame(self)
+        row.pack(fill="x", padx=10, pady=6)
+        self.hours = tk.StringVar(value="24")
+        ttk.Label(row, text="The last hours").pack(side="left", padx=(0, 4))
+        e = ttk.Entry(row, textvariable=self.hours, width=6)
+        e.pack(side="left", padx=(0, 10))
+        e.bind("<Return>", lambda _e: self.refresh())
+        ttk.Button(row, text="Show", style="Accent.TButton", command=self.refresh).pack(side="left")
+        f, self.t = tree(self, [("account", "Account"), ("name", "Character"), ("money", "Money gained"), ("most", "Most in one save"), ("items", "Items gained"), ("top", "Most of"), ("saves", "Saves"), ("servers", "Servers")],
+                         [120, 150, 110, 120, 90, 380, 60, 260], 24)
+        f.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        self.t.bind("<Double-1>", lambda _e: self.t.selection() and self.app.open({"character": int(self.t.selection()[0])}))
+
+    def refresh(self):
+        try:
+            hours = int(self.hours.get())
+            if not 1 <= hours <= 24 * 366:
+                raise ValueError
+        except ValueError:
+            return self.app.status("The last hours: a whole number from 1.")
+        self.t.delete(*self.t.get_children())
+        try:
+            got = self.app.backend.gains(hours)
+        except (ApiError, sqlite3.Error) as e:
+            self.sum.configure(text=str(e))
+            return self.app.status(str(e))
+        for g in got["gains"]:
+            self.t.insert("", "end", iid=str(g["character"]), values=(g["account"] or "", g["name"] or "(gone, character %d)" % g["character"], g["money"], g["most"], g["items"],
+                                                                      ", ".join("%d %s" % (n, item) for item, n in g["top"]), g["saves"], ", ".join(g["servers"])))
+        self.sum.configure(text="Wallet and bank together, and the items, after %d lines of the log%s. Money that another player gave counts as well. Double-click opens the character." % (
+            got["read"], "" if got["whole"] else ": only the newest, there are more"))
+        self.app.status("%d characters." % len(got["gains"]))
+
+
+class TablesView(ttk.Frame):
+    """Every table of the central database as it is stored."""
+
+    def __init__(self, app):
+        super().__init__(app.body)
+        self.app = app
+        self.list, self.got, self.offset = {}, None, 0
+        ttk.Label(self, text="All tables", style="Title.TLabel").pack(anchor="w", padx=10, pady=(10, 0))
+        ttk.Label(self, text="Everything as it is stored, to look at. Rows of money owed, guests, boarding, trips, ports and invites can be removed here; all else is changed on its own page. "
+                             "A filter is the whole value, or has * for any text: *soda*.", style="Muted.TLabel", wraplength=1200, justify="left").pack(anchor="w", padx=10)
+        both = ttk.Frame(self)
+        both.pack(fill="both", expand=True, padx=10, pady=8)
+        f, self.names = tree(both, [("name", "Table"), ("rows", "Rows")], [170, 60], 24)
+        f.pack(side="left", fill="y")
+        self.names.bind("<<TreeviewSelect>>", self.table_picked)
+        right = ttk.Frame(both)
+        right.pack(side="left", fill="both", expand=True, padx=(10, 0))
+        row = ttk.Frame(right)
+        row.pack(fill="x", pady=(0, 6))
+        self.column, self.value = tk.StringVar(), tk.StringVar()
+        self.box = ttk.Combobox(row, textvariable=self.column, width=18, state="readonly")
+        self.box.pack(side="left")
+        e = ttk.Entry(row, textvariable=self.value, width=30)
+        e.pack(side="left", padx=6)
+        e.bind("<Return>", lambda _e: self.page(0))
+        ttk.Button(row, text="Filter", style="Accent.TButton", command=lambda: self.page(0)).pack(side="left")
+        ttk.Button(row, text="Newer", command=lambda: self.page(max(0, self.offset - 200))).pack(side="left", padx=(20, 4))
+        ttk.Button(row, text="Older", command=lambda: self.got and self.got["more"] and self.page(self.offset + 200)).pack(side="left")
+        self.cut = ttk.Button(row, text="Remove the row...", style="Danger.TButton", command=self.remove)
+        self.cut.pack(side="right")
+        self.holder = ttk.Frame(right)
+        self.holder.pack(fill="both", expand=True)
+        self.t = None
+
+    def refresh(self):
+        try:
+            self.list = {x["name"]: x for x in self.app.backend.tables()}
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("All tables", e)
+        keep = self.got["table"] if self.got else None
+        self.names.delete(*self.names.get_children())
+        for n, x in self.list.items():
+            self.names.insert("", "end", iid=n, values=(n[4:], x["rows"]))
+        if keep in self.list:
+            self.names.selection_set(keep)
+
+    def table_picked(self, _e=None):
+        sel = self.names.selection()
+        if not sel:
+            return
+        if not self.got or self.got["table"] != sel[0]:
+            self.box.configure(values=[""] + self.list[sel[0]]["columns"])
+            self.column.set("")
+            self.value.set("")
+            self.offset = 0
+        self.page(self.offset)
+
+    def page(self, offset):
+        sel = self.names.selection()
+        if not sel:
+            return self.app.status("Pick a table first.")
+        try:
+            self.got = self.app.backend.table(sel[0], self.column.get(), self.value.get(), offset)
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("All tables", e)
+        self.offset = offset
+        for w in self.holder.winfo_children():
+            w.destroy()
+        cols = self.got["columns"]
+        f, self.t = tree(self.holder, [("c%d" % i, c) for i, c in enumerate(cols)], [max(60, 900 // max(1, len(cols)))] * len(cols), 24)
+        f.pack(fill="both", expand=True)
+        for r in self.got["rows"]:
+            self.t.insert("", "end", iid=str(r[0]), values=["" if v is None else v for v in r[1:]])
+        self.t.bind("<Double-1>", self.detail)
+        self.cut.state(["!disabled" if self.got["loose"] else "disabled"])
+        n = len(self.got["rows"])
+        self.app.status("Rows %d to %d%s." % (offset + 1, offset + n, ", and there are older ones" if self.got["more"] else "") if n else "No rows.")
+
+    def row(self):
+        sel = self.t.selection() if self.t else ()
+        return next((r for r in self.got["rows"] if str(r[0]) == sel[0]), None) if sel else None
+
+    def detail(self, _e=None):
+        r = self.row()
+        if r:
+            show_text(self, "%s, row %s" % (self.got["table"], r[0]), "\n".join("%s: %s" % (c, v) for c, v in zip(self.got["columns"], r[1:])))
+
+    def remove(self):
+        r = self.row()
+        if not r or not self.got["loose"]:
+            return self.app.status("Pick a row first.")
+        text = "\n".join("%s: %s" % (c, str(v)[:120]) for c, v in zip(self.got["columns"], r[1:]))
+        if not messagebox.askyesno("Remove the row", "Remove this row of %s?\n\n%s" % (self.got["table"], text), icon="warning", default="no", parent=self):
+            return
+        try:
+            self.app.backend.remove_row(self.got["table"], r[0])
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Remove the row", e)
+        self.refresh()
+
+
+PAGES = (("check", "Check and repair", CheckView), ("characters", "Characters", CharactersView), ("factions", "Factions", FactionsView), ("ships", "Ships", ShipsView), ("servers", "Servers", ServersView),
+         ("gains", "Who gained", GainsView), ("log", "Log", LogView), ("dead", "The dead", DeadView), ("admins", "Central admins", AdminsView), ("tables", "All tables", TablesView),
+         ("settings", "Central settings", SettingsView))
+
+
 class App:
     def __init__(self, root, args):
         self.root = root
@@ -2824,11 +3214,17 @@ class App:
         filem.add_command(label="Exit", command=self.quit)
         menu.add_cascade(label="File", menu=filem)
         viewm = tk.Menu(menu, tearoff=0)
-        for key, label in (("characters", "Characters"), ("factions", "Factions"), ("ships", "Ships"), ("admins", "Central admins"), ("servers", "Servers"), ("log", "Log"),
-                           ("dead", "The dead"), ("settings", "Central settings")):
+        for key, label, _view in PAGES:
             viewm.add_command(label=label, command=lambda k=key: self.show(k))
         menu.add_cascade(label="View", menu=viewm)
         root.configure(menu=menu)
+        tabs = tk.Frame(root, bg=SURFACE)
+        tabs.pack(fill="x")
+        self.tabs = {}
+        for key, label, _view in PAGES:
+            b = self.tabs[key] = tk.Label(tabs, text=label, bg=SURFACE, fg=MUTED, font=UI, padx=10, pady=6, cursor="hand2")
+            b.pack(side="left")
+            b.bind("<Button-1>", lambda _e, k=key: self.show(k))
         self.body = ttk.Frame(root)
         self.body.pack(fill="both", expand=True)
         bar = tk.Frame(root, bg=SURFACE)
@@ -2875,8 +3271,7 @@ class App:
             self.apply_limits(self.backend.arp_settings().get("settings") or {})
         except (ApiError, OSError) as e:
             self.status("Central settings not read (the defaults are used for the checks here): %s" % e)
-        self.views = {"characters": CharactersView(self), "factions": FactionsView(self), "ships": ShipsView(self), "admins": AdminsView(self), "servers": ServersView(self), "log": LogView(self),
-                      "dead": DeadView(self), "settings": SettingsView(self)}
+        self.views = {key: view(self) for key, _label, view in PAGES}
         self.current = None
         self.show("characters")
         self.views["characters"].search()
@@ -2893,9 +3288,27 @@ class App:
         if self.current:
             self.views[self.current].pack_forget()
         self.current = key
+        for k, b in self.tabs.items():
+            b.configure(fg=ACCENT if k == key else MUTED)
         self.views[key].pack(fill="both", expand=True)
         if key != "characters":
             self.views[key].refresh()
+
+    def open(self, see):
+        """The page of a ship, a faction, a character or a server; False when it is none of them."""
+        for key, page in (("ship", "ships"), ("faction", "factions"), ("character", "characters"), ("server", "servers")):
+            if not see.get(key):
+                continue
+            v = self.views[page]
+            if page in EDITS and v.dirty() and not messagebox.askyesno("Unsaved changes", "Drop the changes on the page %s that are not saved?" % page, parent=self.root):
+                return True
+            self.show(page)
+            if page == "servers":
+                v.server.set(see[key])
+            else:
+                v.load(see[key])
+            return True
+        return False
 
     def refresh_current(self):
         if not self.current:

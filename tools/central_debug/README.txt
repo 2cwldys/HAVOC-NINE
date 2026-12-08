@@ -1,10 +1,9 @@
 CENTRAL_DEBUG
 =============
 
-A window for HAVOC 9's central ARP database: find a character, see where he is held, fix his money, bank, data and
-items live, release or delete him, change factions and ships, run the central admins, the server blocks and the
-central settings, read the log, and hand a problem to a CLI agent. The database is h9web's (h9web\modules\presence\arp.js; its header comment is the
-design).
+A window for HAVOC 9's central ARP database. It finds what is wrong in it and repairs it; it changes characters,
+factions, ships, admins, server blocks and settings; it reads the log, puts a character back to how it was, and hands a
+problem to a CLI agent. The database is h9web's (h9web\modules\presence\arp.js; its header comment is the design).
 
     central_debug.bat                        open the window (Python 3 from python.org; nothing else to install)
     central_debug.bat --local FILE           start with that database file picked
@@ -36,8 +35,15 @@ The window asks first, one of two ways:
 
 THE WINDOW
 ----------
-The View menu switches between the pages; File has Connect, Ask an agent, the bundles folder and the h9web log file.
+The row of names on top (and the View menu) switches between the pages; File has Connect, Ask an agent, the bundles
+folder and the h9web log file.
 
+  Check and repair  goes through the whole database and lists what is wrong: damaged data, containers missing or twice,
+                    items that can't be, holds that never ended, ships without an owner, a port or a valid deed, trips
+                    that never ended, factions without a leader or with members of nothing, money owed to nobody,
+                    servers near their caps. Each line says what its repair does. Repair this does one; Repair all of
+                    this kind does every line like it; both ask first. "by hand" means there is no repair by itself:
+                    Open what it is about goes to the page. A ship that a server has now is never changed.
   Characters        Left: search by account or character name (empty: the 200 changed last); red rows are held by a
                     server now. Right: the character, his lease, money, bank, data (a JSON editor that says at once
                     whether the text is a valid object and how big), his containers with their items, and his last
@@ -46,6 +52,11 @@ The View menu switches between the pages; File has Connect, Ask an agent, the bu
                     takes it out. These wait, marked orange, until Save. Save sends money/bank/data first, then each
                     item, each with the rev it read. F5 reloads, Ctrl+S saves.
                     Force release ends the lease. Delete asks for the name typed exactly, and never while held.
+                    Pay: an amount that comes into the bank account when the character is loaded next, so a running
+                    game loses nothing.
+                    As it was before the picked log line: shows money and items then and now, and puts them back. Deeds,
+                    data, adventure and faction stay as they are. What was given to somebody else since then stays
+                    there too, and would exist twice.
   Factions          the factions players made: name, bank, hidden on plaques, ranks with their pay and rights (these
                     wait for Save); members in, out and up or down, and who leads (at once). New faction makes one for
                     a character. End faction asks for its name typed; the bank goes to the leader when that character
@@ -56,17 +67,27 @@ The View menu switches between the pages; File has Connect, Ask an agent, the bu
                     stuck; what it had not saved is lost. New deed makes the old deeds void and puts a new one into the
                     owner's inventory. Remove ship asks for its name typed; its cargo goes with it.
                     Factions and ships are changed in REMOTE only; a LOCAL FILE shows them.
+  Who gained        the characters that gained the most money and items in the last hours, after the log: where a cheat
+                    or a fault that makes money shows. Money from another player counts as well.
   Central admins    accounts with ARP admin rights on every central server, and their flags (a to z, or *). Permanent
                     death spares their characters, and those of H9's site admins. The site's admin page has the same
                     list.
   Servers           each server's money and items created in the last hour against the caps (orange past 80%), and
-                    the block switch with a reason (a blocked server's calls answer 403 blocked).
+                    the block switch with a reason (a blocked server's calls answer 403 blocked). Clear its last hour
+                    counts what it made as nothing, so saves refused for a cap are taken again.
   Log               arp_log filtered by account, action, character id and time (15m, 24h, 7d, a date, unix seconds).
+                    Open the character; bring a deleted character back with what it had (only deletions logged since
+                    the log keeps a deleted character's items); save the lines as a JSON file.
   The dead          permanent death: the switch (off unless you turn it on), and every character it has deleted, with
                     what it still had. Bring back undoes one death.
+  All tables        every arp_ table as it is stored, with a filter by column (* for any text). Rows of money owed,
+                    guests, boarding, trips, ports and invites can be removed here; all else is changed on its own page.
   Central settings  arp-settings.json on the service: slots, lease and renew times, money/item/data limits, log days,
                     the hourly caps. A box left empty uses the fallback. In force within a second, no restart. The
                     window's own checks (money limit, data size) follow what is in force.
+
+A LOCAL FILE shows every page but Check and repair and Who gained, and changes characters, admins, servers and settings
+only. Repairs, Pay, going back and bringing back are done by the running service: REMOTE.
 
 
 LIVE EDITS: THE RULES
@@ -127,4 +148,10 @@ THE SITE ROUTES IT USES (all H9 site admin, CSRF-checked, audited)
     GET    /api/presence/arp/log?account=&action=&character=&since=&until=&limit=
     GET    /api/presence/arp/settings, PUT /api/presence/arp/settings   { settings }
     GET    /api/presence/arp/admin/graves?q=<text>, POST /api/presence/arp/admin/graves/:id/restore
-Tests: h9web\test\arp.test.js, arpadmin.test.js, arpdeaths.test.js.
+    GET    /api/presence/arp/admin/check, POST /api/presence/arp/admin/check/fix   { kind, key }
+    GET    /api/presence/arp/admin/gains?hours=
+    GET    /api/presence/arp/admin/tables, GET .../tables/:table?column=&value=&offset=, DELETE .../tables/:table/:row
+    GET    /api/presence/arp/admin/characters/:id/past?log=, POST .../characters/:id/past   { log, rev }
+    POST   /api/presence/arp/admin/log/:id/back, POST /api/presence/arp/admin/owed   { member, amount, why }
+    DELETE /api/presence/arp/admin/flow/:server
+Tests: h9web\test\arp.test.js, arpadmin.test.js, arpdeaths.test.js, arpcheck.test.js.
