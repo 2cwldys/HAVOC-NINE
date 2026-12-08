@@ -359,9 +359,29 @@ int main(int argc, char** argv)
 		Check(vg.find(status) != std::string::npos, "OpStatus reads the colours after its text");
 		Check(vh.find("H9LineColours lines;") != std::string::npos && vh.find("#define H9V_PROTOCOL 11 ") != std::string::npos,
 			"H9NoticeDef keeps them, and the protocol is 11");
-		Check(vp.find("if (h9noticelines::Colour(m_Def.lines, i, lr, lg, lb) && lr == 0 && lg == 0 && lb == 0)\n\t\t\tH9TextColour(lr, lg, lb);\n"
+		Check(vp.find("if (h9noticelines::Colour(m_Def.lines, m_iLineOf[i], lr, lg, lb) && lr == 0 && lg == 0 && lb == 0)\n\t\t\tH9TextColour(lr, lg, lb);\n"
 					  "\t\tText(m_pFont, x, ty, m_szLines[i], lr, lg, lb);") != std::string::npos,
 			"the notice's paint draws each line in its own colour");
+	}
+
+	// the rows of a notice: ten characters fit in a row here
+	{
+		char row[6][164];
+		int from[6], n = 0;
+		auto ten = [](const char* s) { return strlen(s) <= 10; };
+		auto all = [](const char*) { return true; };
+		Check(h9noticelines::Split("one\ntwo\n", row, from, 6, n, all) && n == 3 && !strcmp(row[0], "one") && !strcmp(row[1], "two") && !row[2][0] &&
+				from[0] == 0 && from[1] == 1 && from[2] == 2,
+			"lines that fit are the lines of the text");
+		Check(h9noticelines::Split("", row, from, 6, n, ten) && n == 1 && !row[0][0], "no text is one empty row");
+		Check(h9noticelines::Split("1\n2\n3\n4\n5\n6\n7", row, from, 6, n, ten) && n == 6 && !strcmp(row[5], "6"), "six lines at most, as sent");
+		Check(h9noticelines::Split("the ship is in space\nred", row, from, 6, n, ten) && n == 4 && !strcmp(row[0], "the ship") &&
+				!strcmp(row[1], "is in") && !strcmp(row[2], "space") && !strcmp(row[3], "red") && from[2] == 0 && from[3] == 1,
+			"a wide line goes on in the next row at a space, and the rows know their line");
+		h9noticelines::Split("aa bb  cccccccccccccccc d\nred", row, from, 6, n, ten);
+		Check(n == 4 && !strcmp(row[0], "aa bb") && !strcmp(row[1], "cccccccccc") && !strcmp(row[2], "cccccc d") && !strcmp(row[3], "red"),
+			"a word wider than a row is cut");
+		Check(!h9noticelines::Split("aaaaaaaa bbbbbbbb cccccccc dddddddd eeeeeeee ffffffff gggggggg", row, from, 6, n, ten) && n == 6, "more rows than there are: says so");
 	}
 
 	if (argc > 1)

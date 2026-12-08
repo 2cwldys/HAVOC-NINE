@@ -864,24 +864,13 @@ CH9NoticePanel::CH9NoticePanel() : m_pFont(nullptr), m_iLineTall(16), m_iLines(0
 	m_bPlainBox = false;
 	memset(&m_Def, 0, sizeof(m_Def));
 	memset(m_szLines, 0, sizeof(m_szLines));
+	memset(m_iLineOf, 0, sizeof(m_iLineOf));
 }
 
 void CH9NoticePanel::SetNotice(const H9NoticeDef& def)
 {
 	m_Def = def;
-	m_iLines = 0;
-	const char* p = m_Def.text;
-	while (m_iLines < 6)
-	{
-		const char* e = strchr(p, '\n');
-		const int n = H9Min(e ? (int)(e - p) : (int)strlen(p), H9V_NOTICE_LEN - 1);
-		memcpy(m_szLines[m_iLines], p, n);
-		m_szLines[m_iLines][n] = 0;
-		m_iLines++;
-		if (!e)
-			break;
-		p = e + 1;
-	}
+	h9noticelines::Split(m_Def.text, m_szLines, m_iLineOf, 6, m_iLines, [](const char*) { return true; });
 }
 
 void CH9NoticePanel::Layout(int maxTall)
@@ -908,14 +897,17 @@ void CH9NoticePanel::Layout(int maxTall)
 			tall = H9Round(art->tall * s);
 		}
 
-		// The first font the lines fit in; then the panel grows to them.
+		// The first font the lines fit in; then the panel grows to them. A line wider than half the screen goes on in the next row.
+		const int availW = H9Max(40, ScreenWidth / 2 - inL - inR - 2);
 		int step = 0, need = 0;
 		for (; step < 4; step++)
 		{
 			m_pFont = H9Font(which, step);
+			const bool whole = h9noticelines::Split(m_Def.text, m_szLines, m_iLineOf, 6, m_iLines,
+				[&](const char* row) { return H9TextWide(m_pFont, row) <= availW; });
 			m_iLineTall = H9FontTall(m_pFont) + H9FontTall(m_pFont) / 8;
 			need = m_iLines * m_iLineTall + (bar ? H9Max(4, m_iLineTall / 3) + 4 : 0);
-			if (!art || need <= tall - inT - inB)
+			if (whole && (!art || need <= tall - inT - inB))
 				break;
 		}
 		if (step == 4)
@@ -927,8 +919,8 @@ void CH9NoticePanel::Layout(int maxTall)
 		{
 			// In steps of 16 px of width, so notices of every length make few sizes of art. A
 			// single line is no taller than its text and the art's corners: a slim banner, so
-			// several stack above the crosshair.
-			if (m_iLines == 1)
+			// several stack above the crosshair. So is one that goes on in more rows.
+			if (m_iLineOf[m_iLines - 1] == 0)
 				tall = H9Max(need + inT + inB, H9Round(2 * art->corner * s));
 			else
 				tall = H9Max(tall, need + inT + inB);
@@ -976,7 +968,7 @@ void CH9NoticePanel::paint()
 			Text(m_pFont, x + 1, ty + 1, m_szLines[i], 0, 0, 0); // a shadow, for text over the world
 		// The line's own colour when the notice carries one (h9_notice_lines.h), with 0 0 0 the text colour as for the notice's
 		int lr = r, lg = g, lb = b;
-		if (h9noticelines::Colour(m_Def.lines, i, lr, lg, lb) && lr == 0 && lg == 0 && lb == 0)
+		if (h9noticelines::Colour(m_Def.lines, m_iLineOf[i], lr, lg, lb) && lr == 0 && lg == 0 && lb == 0)
 			H9TextColour(lr, lg, lb);
 		Text(m_pFont, x, ty, m_szLines[i], lr, lg, lb);
 		y += m_iLineTall;
