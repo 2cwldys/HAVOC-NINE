@@ -23,9 +23,18 @@ again (git apply), in this order.
                       the look-ups only by maxClients, so on a server past 32 slots a
                       query from slot 33 and up is written past the table.
 
+  h9-returnaddress.patch
+                      metamod\src\mem_utils.cpp, metamod.cpp: after the plugins are loaded
+                      Metamod looks for calls still under way and moves their return
+                      addresses to the new callbacks. Upstream compared addresses with a
+                      search that takes a 2A byte as "any byte", so with a 2A in the address
+                      it could find another callback and the server crashed while starting.
+                      The comparison is exact now. Also: a frame whose saved globals lie at
+                      offset 0 is read right (the instruction has no displacement then).
+
 Building (Windows): msvc\metamod.sln, Release|Win32, with the toolset of the Visual
 Studio at hand (/p:PlatformToolset=v145 for Visual Studio 2026; the project names only
-v120 to v142). Output: metamod\msvc\Release\metamod.dll. Interface version 5:13, the one
+v120 to v142). Output: msvc\Release\metamod.dll. Interface version 5:13, the one
 AMX Mod X 1.10 and RCBot ask for.
 
 Against the goldsrc-net prebuilt H9 shipped before (Metamod-r 1.3.0.196, goldsrc-net/
