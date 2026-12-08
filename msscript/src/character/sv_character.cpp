@@ -18,6 +18,7 @@
 #include "Script.h"
 #include "Magic.h"
 #include "inventory.h"
+#include "character.h"
 #endif
 
 #ifndef _WIN32
@@ -321,7 +322,7 @@ void chardata_t::ReadMaps1(byte DataID, CPlayer_DataBuffer &m_File)
 		int Maps = 0;
 		m_File.ReadInt(Maps); //[INT]
 		m_VisitedMaps.clear();
-		for (int m = 0; m < Maps; m++)
+		for (int m = 0; m < Maps && !m_File.Eof(); m++) // msscript: here and below, no more than the file holds, whatever it says
 		{
 			m_File.ReadString(cTemp); //[STRING]
 			m_VisitedMaps.add(cTemp);
@@ -405,7 +406,7 @@ void chardata_t::ReadItems1(byte DataID, CPlayer_DataBuffer &m_File)
 
 		byte GearItems = 0;
 		m_File.ReadByte(GearItems); //[SHORT]
-		for (int i = 0; i < GearItems; i++)
+		for (int i = 0; i < GearItems && !m_File.Eof(); i++)
 		{
 			genericitem_full_t Item;
 			if (!ReadItem1(DataID, m_File, Item)) //[X ITEMS]
@@ -426,14 +427,14 @@ void chardata_t::ReadStorageItems1(byte DataID, CPlayer_DataBuffer &m_File)
 
 		short Storages = 0;
 		m_File.ReadShort(Storages); //[SHORT]
-		for (int i = 0; i < Storages; i++)
+		for (int i = 0; i < Storages && !m_File.Eof(); i++)
 		{
 			storage_t Storage;
 			m_File.ReadString(Storage.Name); //[X STRINGS]
 
 			short Items = 0;
 			m_File.ReadShort(Items); //[X SHORTS]
-			for (int i = 0; i < Items; i++)
+			for (int i = 0; i < Items && !m_File.Eof(); i++)
 			{
 				genericitem_full_t Item;
 				if (!ReadItem1(DataID, m_File, Item)) //[Y ITEMS]
@@ -457,7 +458,7 @@ void chardata_t::ReadCompanions1(byte DataID, CPlayer_DataBuffer &m_File)
 
 		short Companions = 0;
 		m_File.ReadShort(Companions); //[SHORT]
-		for (int c = 0; c < Companions; c++)
+		for (int c = 0; c < Companions && !m_File.Eof(); c++)
 		{
 			companion_t &Companion = m_Companions.add(companion_t());
 			m_File.ReadString(cTemp); //[STRING]
@@ -467,7 +468,7 @@ void chardata_t::ReadCompanions1(byte DataID, CPlayer_DataBuffer &m_File)
 			//Read the saved variables
 			short Vars = 0;
 			m_File.ReadShort(Vars); //[SHORT]
-			for (int var = 0; var < Vars; var++)
+			for (int var = 0; var < Vars && !m_File.Eof(); var++)
 			{
 				m_File.ReadString(cTemp); //[STRING]
 				Companion.SaveVarName.add(cTemp);
@@ -487,7 +488,7 @@ void chardata_t::ReadHelpTips1(byte DataID, CPlayer_DataBuffer &m_File)
 		short HelpTips = 0;
 		m_File.ReadShort(HelpTips); //[SHORT]
 		m_ViewedHelpTips.clear();
-		for (int t = 0; t < HelpTips; t++)
+		for (int t = 0; t < HelpTips && !m_File.Eof(); t++)
 		{
 			m_File.ReadString(cTemp); //[STRING]
 			m_ViewedHelpTips.add(cTemp);
@@ -504,7 +505,7 @@ void chardata_t::ReadQuests1(byte DataID, CPlayer_DataBuffer &m_File)
 		int Quests = 0;
 		m_File.ReadInt(Quests); //[INT]
 		m_Quests.clear();
-		for (int q = 0; q < Quests; q++)
+		for (int q = 0; q < Quests && !m_File.Eof(); q++)
 		{
 			quest_t Quest;
 			m_File.ReadString(cTemp); //[STRING]
@@ -609,7 +610,13 @@ bool chardata_t::ReadItem1(byte DataID, CPlayer_DataBuffer &Data, genericitem_fu
 		Data.ReadShort(iItemCount); //[SHORT]
 
 		genericitem_full_t PackItem;
-		for (int i = 0; i < iItemCount; i++)
+		static int s_Depth; // msscript: packs in packs, no deeper than any real one
+		struct depth_t
+		{
+			depth_t() { s_Depth++; }
+			~depth_t() { s_Depth--; }
+		} Depth;
+		for (int i = 0; i < iItemCount && s_Depth <= 8 && !Data.Eof(); i++)
 		{
 			bool Success = ReadItem1(DataID, Data, PackItem);
 			if (!Success)
@@ -704,7 +711,7 @@ void MSChar_Interface::SaveChar(CBasePlayer *pPlayer, savedata_t *pData)
 		strncpy(Data.NewTrans, pPlayer->m_NextTransition, 32);
 
 		Data.IsElite = pPlayer->m_fIsElite;
-		Data.Gold = pPlayer->m_Gold;
+		Data.Gold = (int)pPlayer->m_Gold - pPlayer->m_GoldShared; // its own: the wallet is Apollo RP's to keep
 		Data.MaxHP = pPlayer->m_MaxHP;
 		Data.MaxMP = pPlayer->m_MaxMP;
 		if (pPlayer->pev->deadflag == DEAD_NO)
@@ -862,6 +869,8 @@ void MSChar_Interface::SaveChar(CBasePlayer *pPlayer, savedata_t *pData)
 		pPlayer->SetQuest(true, CALLING_QUEST, pPlayer->m_Calling);
 	else if (pPlayer->m_Calling == CALLING_COMMONER)
 		pPlayer->SetQuest(false, CALLING_QUEST, ""); //nor can a script give a Commoner one: a calling is what the character was made as
+#else
+	MSChar_KeepHand(pPlayer);
 #endif
 
 	//Save Quests

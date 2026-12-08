@@ -71,6 +71,14 @@ const msclass_t g_MSClasses[MSCLASSES] = {
 
 #define QUEST_CLASS "h9_class"
 
+bool g_MSClassesOn = true;
+
+// A plain character: the Proletarians' models, which Apollo RP lets a citizen wear (arp_h9_models_pro)
+const char *MSClass_PlainModel(int Gender) { return Gender == GENDER_FEMALE ? "prole_fem" : "proletarian_healthy"; }
+
+static const char *const s_PlainKit[] = {"gun_beretta", "gun_m3", "smallarms_knife", NULL};
+const char *const *MSClass_Kit(int Class) { return Class >= 0 && Class < MSCLASSES ? g_MSClasses[Class].Kit : s_PlainKit; }
+
 int MSClass_ById(const char *pszId)
 {
 	for (int c = 0; pszId && c < MSCLASSES; c++)
@@ -89,7 +97,7 @@ static msstring *QuestData(mslist<quest_t> &Quests, const char *pszName)
 
 int MSClass_FromQuests(mslist<quest_t> &Quests)
 {
-	msstring *pData = QuestData(Quests, QUEST_CLASS);
+	msstring *pData = g_MSClassesOn ? QuestData(Quests, QUEST_CLASS) : NULL;
 	return pData ? MSClass_ById(pData->c_str()) : MSCLASS_NONE;
 }
 
@@ -101,7 +109,7 @@ const char *MSClass_Model(CBasePlayer *pPlayer)
 {
 	int Class = MSClass_Of(pPlayer);
 	if (Class < 0)
-		return "";
+		return g_MSClassesOn ? "" : MSClass_PlainModel(pPlayer->m_Gender);
 	const msclass_t &C = g_MSClasses[Class];
 	int Cell = pPlayer->m_WornCell;
 	if (Cell < 0 || Cell >= pPlayer->m_Inventory.size() || pPlayer->m_Inventory[Cell].Count < 1)

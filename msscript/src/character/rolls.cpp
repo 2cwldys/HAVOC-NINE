@@ -352,8 +352,8 @@ int MSRoll_Power(CBasePlayer *pPlayer)
 	if (!pPlayer)
 		return 0;
 	int Floor = 2 * max(1, pPlayer->SkillAvg());
-	int Best[MSSLOTS + 1];
-	for (int s = 0; s <= MSSLOTS; s++)
+	int Best[MSSLOTS_KEYED + 1]; // the armour after the weapons
+	for (int s = 0; s <= MSSLOTS_KEYED; s++)
 		Best[s] = Floor;
 	for (int i = 0; i < pPlayer->m_Inventory.size(); i++)
 	{
@@ -361,15 +361,15 @@ int MSRoll_Power(CBasePlayer *pPlayer)
 		const msitemkind_t *pKind = Cell.Count > 0 ? MSItem_Kind(Cell.Kind) : NULL;
 		if (!pKind)
 			continue;
-		int Slot = pKind->Type == MSITEM_ARMOR ? MSSLOTS : MSItem_Slot(pKind);
+		int Slot = pKind->Type == MSITEM_ARMOR ? MSSLOTS_KEYED : MSItem_Slot(pKind);
 		if (Slot < 0)
 			continue;
 		Best[Slot] = max(Best[Slot], MSRoll_Rating(pKind, Cell.Roll));
 	}
 	int Sum = 0;
-	for (int s = 0; s <= MSSLOTS; s++)
+	for (int s = 0; s <= MSSLOTS_KEYED; s++)
 		Sum += Best[s];
-	return (Sum + (MSSLOTS + 1) / 2) / (MSSLOTS + 1);
+	return (Sum + (MSSLOTS_KEYED + 1) / 2) / (MSSLOTS_KEYED + 1);
 }
 
 int MSRoll_DropKinds() { return MSROLL_DROPS; }

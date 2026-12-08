@@ -201,9 +201,11 @@ const msitemkind_t *MSItem_Kind(const char *pszScript)
 		pKind->WorldModel = Fields.count("MODEL_WORLD") ? Fields["MODEL_WORLD"].c_str() : "";
 		pKind->WorldBody = (int)Number(Fields, "MODEL_BODY_OFS");
 		pKind->TSWeapon = (int)Number(Fields, "TS_WEAPON", -1);
+		pKind->Blade = (int)Number(Fields, "BLADE_WEAPON", 0);
 		pKind->Ammo = Word(Fields, "GUN_AMMO");
 		pKind->GunClass = Word(Fields, "GUN_CLASS");
 		pKind->ArmorLook = Word(Fields, "ARMOR_LOOK");
+		pKind->Belonging = Fields.count("BELONGING") ? Fields["BELONGING"].c_str() : "";
 		if (pKind->TSWeapon > 0)
 		{
 			pKind->Skill = Word(Fields, "GUN_STAT");
@@ -286,7 +288,8 @@ static void Empty(CBasePlayer::invcell_t &Cell)
 {
 	Cell.Kind = "";
 	Cell.Count = 0;
-	Cell.Roll = 0;
+	Cell.Roll = Cell.State = 0;
+	Cell.Shared = 0;
 }
 
 int MSItem_Slot(const msitemkind_t *pConstKind)
@@ -315,6 +318,37 @@ int MSInv_SlotOf(CBasePlayer *pPlayer, int Cell)
 	return -1;
 }
 
+int MSInv_FreeSlot(CBasePlayer *pPlayer, const msitemkind_t *pKind)
+{
+	int Slot = MSItem_Slot(pKind);
+	if (Slot < 0 || pPlayer->m_SlotCell[Slot] < 0)
+		return Slot;
+	for (int s = MSSLOT_EXTRA; s < MSSLOTS; s++)
+		if (pPlayer->m_SlotCell[s] < 0)
+			return s;
+	return -1;
+}
+
+unsigned MSInv_State(CBasePlayer *pPlayer, int Cell)
+{
+	return Valid(pPlayer, Cell) && pPlayer->m_Inventory[Cell].Count > 0 ? pPlayer->m_Inventory[Cell].State : 0;
+}
+
+msstring MSState_Text(const msitemkind_t *pKind, unsigned State)
+{
+	static const char *Mounted[4] = {"silencer", "laser sight", "flashlight", "scope"};
+	std::string Text;
+	if (pKind && MSSTATE_WEAR(State))
+		Text = "Condition " + std::to_string(MSState_Condition(State)) + "%. ";
+	std::string With;
+	for (int b = 0; b < 4 && pKind && pKind->TSWeapon > 0; b++)
+		if (State & (1u << b))
+			With += (With.empty() ? "With " : ", ") + std::string(Mounted[b]);
+	if (!With.empty())
+		Text += With + ". ";
+	return Text.c_str();
+}
+
 bool MSInv_Equipped(CBasePlayer *pPlayer, int Cell)
 {
 	return Cell >= 0 && (MSInv_SlotOf(pPlayer, Cell) >= 0 || pPlayer->m_WornCell == Cell);
@@ -334,22 +368,48 @@ void MSInv_New(CBasePlayer *pPlayer)
 	}
 }
 
+void MSInv_Grow(CBasePlayer *pPlayer, int Cells)
+{
+	while ((int)pPlayer->m_Inventory.size() < min(Cells, MSINV_CELLS_MAX))
+	{
+		CBasePlayer::invcell_t Cell;
+		Empty(Cell);
+		pPlayer->m_Inventory.add(Cell);
+	}
+}
+
+int (*g_pfnMSGiveBelonging)(CBasePlayer *pPlayer, const char *pszItem, int Count) = NULL;
+int (*g_pfnMSGearGive)(CBasePlayer *pPlayer, const char *pszKind, unsigned Roll, unsigned State, int Count) = NULL;
+void (*g_pfnMSGearTake)(CBasePlayer *pPlayer, const char *pszKind, unsigned Roll, unsigned State, int Count) = NULL;
+bool g_MSGearOn = false;
+
 int MSInv_Give(CBasePlayer *pPlayer, const char *pszKind, int Count)
 {
 	const msitemkind_t *pKind = MSItem_Kind(pszKind);
 	if (!pKind || Count <= 0)
 		return 0;
-	int Given = 0;
+	if (Str(pKind->Belonging)[0])
+	{
+		int Got = g_pfnMSGiveBelonging ? g_pfnMSGiveBelonging(pPlayer, Str(pKind->Belonging), Count) : 0; // max is a macro: it would give twice
+		return max(0, Got);
+	}
+	int Given = g_pfnMSGearGive ? g_pfnMSGearGive(pPlayer, Str(pKind->Script), 0, 0, Count) : -1;
+	if (Given >= 0)
+		return Given;
+	Given = 0;
 	// partial stacks of the kind first, in cell order, then empty cells
 	for (int pass = 0; pass < 2 && Given < Count; pass++)
 		for (int i = 0; i < (int)pPlayer->m_Inventory.size() && Given < Count; i++)
 		{
 			CBasePlayer::invcell_t &Cell = pPlayer->m_Inventory[i];
-			bool Ours = Cell.Count > 0 && !Cell.Roll && Cell.Kind == Str(pKind->Script); // a rolled copy never takes more
+			bool Ours = Cell.Count > 0 && !Cell.Roll && !Cell.State && Cell.Kind == Str(pKind->Script); // a rolled copy never takes more
 			if (pass == 0 ? !Ours : Cell.Count > 0)
 				continue;
 			if (pass == 1)
-				Cell.Kind = pKind->Script, Cell.Roll = 0;
+			{
+				Empty(Cell);
+				Cell.Kind = pKind->Script;
+			}
 			int Put = min(Count - Given, pKind->Stack - Cell.Count);
 			Cell.Count += Put;
 			Given += Put;
@@ -357,15 +417,30 @@ int MSInv_Give(CBasePlayer *pPlayer, const char *pszKind, int Count)
 	return Given;
 }
 
-int MSInv_GiveRolled(CBasePlayer *pPlayer, const char *pszKind, unsigned Roll)
+int MSInv_GiveRolled(CBasePlayer *pPlayer, const char *pszKind, unsigned Roll, unsigned State)
 {
 	const msitemkind_t *pKind = MSItem_Kind(pszKind);
 	if (!pKind)
 		return -1;
-	if (!Roll)
+	int Given = g_pfnMSGearGive ? g_pfnMSGearGive(pPlayer, Str(pKind->Script), Roll, State, 1) : -1;
+	if (Given == 0)
+		return -1;
+	if (Given > 0)
+	{
+		// the copy it is: one that is not equipped, the last one there is
+		int Cell = -1;
+		for (int i = 0; i < (int)pPlayer->m_Inventory.size(); i++)
+		{
+			CBasePlayer::invcell_t &C = pPlayer->m_Inventory[i];
+			if (C.Count > 0 && C.Roll == Roll && C.State == State && C.Kind == Str(pKind->Script) && (Cell < 0 || !MSInv_Equipped(pPlayer, i)))
+				Cell = i;
+		}
+		return max(Cell, 0);
+	}
+	if (!Roll && !State)
 	{
 		for (int i = 0; i < (int)pPlayer->m_Inventory.size(); i++)
-			if (pPlayer->m_Inventory[i].Count > 0 && !pPlayer->m_Inventory[i].Roll && pPlayer->m_Inventory[i].Kind == Str(pKind->Script) &&
+			if (pPlayer->m_Inventory[i].Count > 0 && !pPlayer->m_Inventory[i].Roll && !pPlayer->m_Inventory[i].State && pPlayer->m_Inventory[i].Kind == Str(pKind->Script) &&
 				pPlayer->m_Inventory[i].Count < pKind->Stack)
 			{
 				pPlayer->m_Inventory[i].Count++;
@@ -378,6 +453,8 @@ int MSInv_GiveRolled(CBasePlayer *pPlayer, const char *pszKind, unsigned Roll)
 			pPlayer->m_Inventory[i].Kind = pKind->Script;
 			pPlayer->m_Inventory[i].Count = 1;
 			pPlayer->m_Inventory[i].Roll = Roll;
+			pPlayer->m_Inventory[i].State = State;
+			pPlayer->m_Inventory[i].Shared = 0;
 			return i;
 		}
 	return -1;
@@ -449,7 +526,7 @@ bool MSInv_Move(CBasePlayer *pPlayer, int From, int To, msstring &Why)
 	}
 	CBasePlayer::invcell_t &A = pPlayer->m_Inventory[From], &B = pPlayer->m_Inventory[To];
 	// a rolled copy, or a kind that does not stack, never combines: it swaps
-	if (B.Count && B.Kind == A.Kind.c_str() && !A.Roll && !B.Roll && StackOf(B.Kind) > 1)
+	if (B.Count && B.Kind == A.Kind.c_str() && !A.Roll && !B.Roll && !A.State && !B.State && StackOf(B.Kind) > 1)
 	{
 		int Put = min(A.Count, StackOf(B.Kind) - B.Count);
 		if (Put <= 0)
@@ -457,8 +534,11 @@ bool MSInv_Move(CBasePlayer *pPlayer, int From, int To, msstring &Why)
 			Why = "That stack is full.";
 			return false;
 		}
+		int Shared = min(A.Shared, Put);
 		B.Count += Put;
+		B.Shared += Shared;
 		A.Count -= Put;
+		A.Shared -= Shared;
 		if (!A.Count)
 			Empty(A);
 		return true;
@@ -467,9 +547,11 @@ bool MSInv_Move(CBasePlayer *pPlayer, int From, int To, msstring &Why)
 	B = A;
 	A = Was;
 	// what is held or worn goes with its item
-	int *Equipped[MSSLOTS + 1] = {&pPlayer->m_SlotCell[0], &pPlayer->m_SlotCell[1], &pPlayer->m_SlotCell[2], &pPlayer->m_SlotCell[3], &pPlayer->m_WornCell};
-	for (int e = 0; e < MSSLOTS + 1; e++)
-		*Equipped[e] = *Equipped[e] == From ? To : *Equipped[e] == To ? From : *Equipped[e];
+	for (int e = 0; e <= MSSLOTS; e++)
+	{
+		int &Held = e < MSSLOTS ? pPlayer->m_SlotCell[e] : pPlayer->m_WornCell;
+		Held = Held == From ? To : Held == To ? From : Held;
+	}
 	return true;
 }
 
@@ -491,8 +573,10 @@ bool MSInv_Split(CBasePlayer *pPlayer, int Cell, int Count, int To, msstring &Wh
 	}
 	pPlayer->m_Inventory[To].Kind = pPlayer->m_Inventory[Cell].Kind;
 	pPlayer->m_Inventory[To].Count = Count;
-	pPlayer->m_Inventory[To].Roll = 0; // only stacks split, and a rolled copy is never one
+	pPlayer->m_Inventory[To].Roll = pPlayer->m_Inventory[To].State = 0; // only stacks split, and a rolled copy is never one
+	pPlayer->m_Inventory[To].Shared = min(pPlayer->m_Inventory[Cell].Shared, Count);
 	pPlayer->m_Inventory[Cell].Count -= Count;
+	pPlayer->m_Inventory[Cell].Shared -= pPlayer->m_Inventory[To].Shared;
 	return true;
 }
 
@@ -507,23 +591,24 @@ void MSInv_Tidy(CBasePlayer *pPlayer)
 		CBasePlayer::invcell_t &Cell = pPlayer->m_Inventory[i];
 		if (!Cell.Count)
 			continue;
-		if (Cell.Roll)
+		if (Cell.Roll || Cell.State)
 		{
 			Totals.add(Cell);
 			From.add(i);
 			continue;
 		}
 		int t = 0;
-		while (t < (int)Totals.size() && (Totals[t].Roll || Totals[t].Kind != Cell.Kind.c_str()))
+		while (t < (int)Totals.size() && (Totals[t].Roll || Totals[t].State || Totals[t].Kind != Cell.Kind.c_str()))
 			t++;
 		if (t == (int)Totals.size())
 		{
 			CBasePlayer::invcell_t Total = Cell;
-			Total.Count = 0;
+			Total.Count = Total.Shared = 0;
 			Totals.add(Total);
 			From.add(-1);
 		}
 		Totals[t].Count += Cell.Count;
+		Totals[t].Shared += Cell.Shared;
 	}
 	// what is held and worn: a rolled copy follows its cell; a plain one is found again by its kind (a weapon and
 	// armour never stack, so the first plain one of its kind)
@@ -532,13 +617,12 @@ void MSInv_Tidy(CBasePlayer *pPlayer)
 	for (int s = 0; s < MSSLOTS; s++)
 	{
 		WasSlot[s] = pPlayer->m_SlotCell[s];
-		Wielded[s] = Valid(pPlayer, WasSlot[s]) && !pPlayer->m_Inventory[WasSlot[s]].Roll ? pPlayer->m_Inventory[WasSlot[s]].Kind : msstring("");
+		Wielded[s] = Valid(pPlayer, WasSlot[s]) && !pPlayer->m_Inventory[WasSlot[s]].Roll && !pPlayer->m_Inventory[WasSlot[s]].State ? pPlayer->m_Inventory[WasSlot[s]].Kind : msstring("");
 	}
-	msstring Worn = Valid(pPlayer, WasWorn) && !pPlayer->m_Inventory[WasWorn].Roll ? pPlayer->m_Inventory[WasWorn].Kind : msstring("");
+	msstring Worn = Valid(pPlayer, WasWorn) && !pPlayer->m_Inventory[WasWorn].Roll && !pPlayer->m_Inventory[WasWorn].State ? pPlayer->m_Inventory[WasWorn].Kind : msstring("");
 	int Cells = pPlayer->m_Inventory.size();
 	MSInv_New(pPlayer);
-	while ((int)pPlayer->m_Inventory.size() < Cells)
-		pPlayer->m_Inventory.add(pPlayer->m_Inventory[0]);
+	MSInv_Grow(pPlayer, Cells);
 	int Next = 0;
 	for (int t = 0; t < (int)Totals.size() && Next < Cells; t++)
 	{
@@ -557,13 +641,14 @@ void MSInv_Tidy(CBasePlayer *pPlayer)
 		{
 			pPlayer->m_Inventory[Next].Kind = Totals[t].Kind;
 			pPlayer->m_Inventory[Next].Count = min(Left, Stack);
-			pPlayer->m_Inventory[Next].Roll = 0;
+			pPlayer->m_Inventory[Next].Shared = min(Totals[t].Shared, pPlayer->m_Inventory[Next].Count);
+			Totals[t].Shared -= pPlayer->m_Inventory[Next].Shared;
 			Left -= pPlayer->m_Inventory[Next].Count;
 		}
 	}
 	for (int i = Cells - 1; i >= 0; i--)
 	{
-		if (pPlayer->m_Inventory[i].Roll)
+		if (pPlayer->m_Inventory[i].Roll || pPlayer->m_Inventory[i].State)
 			continue;
 		for (int s = 0; s < MSSLOTS; s++)
 			if (Wielded[s].len() && pPlayer->m_Inventory[i].Kind == Str(Wielded[s]))
@@ -576,10 +661,28 @@ void MSInv_Tidy(CBasePlayer *pPlayer)
 // Takes some of a cell (used, dropped): what is held or worn and is gone, is no longer
 void MSInv_TakeCell(CBasePlayer *pPlayer, int Cell, int Count)
 {
+	if (!Valid(pPlayer, Cell) || Count < 1 || pPlayer->m_Inventory[Cell].Count < 1)
+		return;
+	CBasePlayer::invcell_t Was = pPlayer->m_Inventory[Cell];
+	MSInv_LowerCell(pPlayer, Cell, Count);
+	if (g_pfnMSGearTake)
+		g_pfnMSGearTake(pPlayer, Was.Kind, Was.Roll, Was.State, min(Count, Was.Count));
+}
+void MSInv_DropShared(CBasePlayer *pPlayer)
+{
+	for (int i = 0; i < (int)pPlayer->m_Inventory.size(); i++)
+		if (pPlayer->m_Inventory[i].Count > 0 && pPlayer->m_Inventory[i].Shared > 0)
+			MSInv_LowerCell(pPlayer, i, pPlayer->m_Inventory[i].Shared);
+	for (int i = 0; i < (int)pPlayer->m_Inventory.size(); i++)
+		pPlayer->m_Inventory[i].Shared = 0;
+}
+void MSInv_LowerCell(CBasePlayer *pPlayer, int Cell, int Count)
+{
 	if (!Valid(pPlayer, Cell))
 		return;
 	CBasePlayer::invcell_t &C = pPlayer->m_Inventory[Cell];
 	C.Count -= min(Count, C.Count);
+	C.Shared = min(C.Shared, C.Count);
 	if (C.Count > 0)
 		return;
 	Empty(C);
@@ -607,18 +710,25 @@ static void Restore(CBasePlayer *pPlayer, genericitem_full_t &Item)
 		if (MSRoll_Tier(Roll) < 0)
 			Roll = 0;
 	}
+	// Its state, in Classic's hand byte, which is at most 4 in a file of Classic's: only a gun has attachments
+	const msitemkind_t *pSaved = MSItem_Kind(Kind);
+	unsigned State = FBitSet(Item.Properties, ITEM_GROUPABLE) ? 0 : (unsigned)Item.Hand;
+	if (!FBitSet(Item.Location, MSINV_SAVED_OURS) || (pSaved && pSaved->TSWeapon <= 0))
+		State &= ~(unsigned)MSSTATE_ATTACH;
+	int Shared = FBitSet(Item.Location, MSINV_SAVED_OURS) ? min((Item.Location >> MSINV_SAVED_SHARED_SHIFT) & MSINV_SAVED_SHARED_MAX, Count) : 0;
 	if (Roll)
 	{
 		Count = 1;
 		if (!Valid(pPlayer, Cell) || pPlayer->m_Inventory[Cell].Count)
 		{
-			Cell = MSInv_GiveRolled(pPlayer, Kind, Roll); // a cell taken twice: the first empty one
+			Cell = MSInv_GiveRolled(pPlayer, Kind, Roll, State); // a cell taken twice: the first empty one
 			if (Cell < 0)
 				ALERT(at_console, "msscript: %s's %s did not fit in the inventory\n", STRING(pPlayer->pev->netname), Kind.c_str());
 			else
 			{
-				int Slot = MSItem_Slot(MSItem_Kind(Kind));
-				if (FBitSet(Item.Location, MSINV_SAVED_WIELDED) && Slot >= 0 && pPlayer->m_SlotCell[Slot] < 0)
+				pPlayer->m_Inventory[Cell].Shared = min(Shared, 1);
+				int Slot = MSInv_FreeSlot(pPlayer, MSItem_Kind(Kind));
+				if (FBitSet(Item.Location, MSINV_SAVED_WIELDED) && Slot >= 0)
 					pPlayer->m_SlotCell[Slot] = Cell;
 				if (FBitSet(Item.Location, MSINV_SAVED_WORN))
 					pPlayer->m_WornCell = Cell;
@@ -631,8 +741,10 @@ static void Restore(CBasePlayer *pPlayer, genericitem_full_t &Item)
 		pPlayer->m_Inventory[Cell].Kind = Kind; // as it was left: kept even when its script is gone, so a save loses nothing
 		pPlayer->m_Inventory[Cell].Count = Count;
 		pPlayer->m_Inventory[Cell].Roll = Roll;
-		int Slot = MSItem_Slot(MSItem_Kind(Kind)); // a saved weapon in hand: back in its slot, if that is still free
-		if (FBitSet(Item.Location, MSINV_SAVED_WIELDED) && Slot >= 0 && pPlayer->m_SlotCell[Slot] < 0)
+		pPlayer->m_Inventory[Cell].State = State;
+		pPlayer->m_Inventory[Cell].Shared = Shared;
+		int Slot = MSInv_FreeSlot(pPlayer, MSItem_Kind(Kind)); // a saved weapon in hand: back in its slot, or in an extra one
+		if (FBitSet(Item.Location, MSINV_SAVED_WIELDED) && Slot >= 0)
 			pPlayer->m_SlotCell[Slot] = Cell;
 		if (FBitSet(Item.Location, MSINV_SAVED_WORN))
 			pPlayer->m_WornCell = Cell;
@@ -649,6 +761,8 @@ void MSInv_FromSave(CBasePlayer *pPlayer, mslist<genericitem_full_t> &Items)
 	{
 		genericitem_full_t &Item = Items[i];
 		Item.ID = FBitSet(Item.Properties, ITEM_CONTAINER) ? (ulong)-1 : Item.ID;
+		if (FBitSet(Item.Location, MSINV_SAVED_OURS) && Item.ID < MSINV_CELLS_MAX)
+			MSInv_Grow(pPlayer, (int)Item.ID + 1);
 		Restore(pPlayer, Item);
 	}
 }
@@ -669,8 +783,9 @@ void MSInv_WriteSave(CPlayer_DataBuffer &File, CBasePlayer *pPlayer)
 		bool Group = !Rolled && (Cell.Count > 1 || StackOf(Cell.Kind) > 1);
 		File.WriteString(Cell.Kind);					 //[STRING]
 		File.WriteShort(Group ? ITEM_GROUPABLE : Rolled ? ITEM_PERISHABLE : 0); //[SHORT] properties
-		File.WriteShort((MSInv_SlotOf(pPlayer, i) >= 0 ? MSINV_SAVED_WIELDED : 0) | (i == pPlayer->m_WornCell ? MSINV_SAVED_WORN : 0)); //[SHORT] location: carried, held, worn
-		File.WriteByte(0);								 //[BYTE] hand
+		File.WriteShort((short)(MSINV_SAVED_OURS | (MSInv_SlotOf(pPlayer, i) >= 0 ? MSINV_SAVED_WIELDED : 0) | (i == pPlayer->m_WornCell ? MSINV_SAVED_WORN : 0) |
+								(max(0, min(Cell.Shared, MSINV_SAVED_SHARED_MAX)) << MSINV_SAVED_SHARED_SHIFT))); //[SHORT] location: carried, held, worn; how many are Apollo RP's
+		File.WriteByte(Group ? 0 : Cell.State & 255);	 //[BYTE] hand: here its state
 		File.WriteInt(i);								 //[INT] the item's id: here its cell
 		if (Rolled)
 		{

@@ -133,7 +133,7 @@ void MSShield_Step(msshield_t &S, float Now)
 //
 // Per player
 //
-static msshield_t s_Shield[33];
+static msshield_t s_Shield[MAXPLAYERS + 1];
 
 static bool Alive(CBasePlayer *pPlayer)
 {
@@ -150,7 +150,7 @@ static int ClassOf(CBasePlayer *pPlayer)
 static msshield_t *State(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer ? pPlayer->entindex() : 0;
-	if (idx < 1 || idx > 32)
+	if (idx < 1 || idx > MAXPLAYERS)
 		return NULL;
 	msshield_t &S = s_Shield[idx];
 	if (S.pBound != (void *)pPlayer)
@@ -235,7 +235,7 @@ void MSShield_SetRecovery(CBasePlayer *pPlayer, float Recovery)
 
 void MSShield_Forget(int idx)
 {
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 		memset(&s_Shield[idx], 0, sizeof(msshield_t));
 }
 
