@@ -76,6 +76,41 @@ static cell AMX_NATIVE_CALL is_melee(AMX *amx, cell *params)
 	return 0;
 }
 
+// The Specialists 3.0 weapon ids (0-37) and where each keeps its ammo, as the game's Write_<weapon>
+// functions set it up: guns reload from the reserve of their caliber (s_weapon_info+8), shared by every
+// gun of that caliber; the grenade and the two knives count in their own clip, each unit taking free
+// slots (s_weapon_info+0xdc, +0xd0). Kung fu, the flag and the katana have no ammo. H9's reTS adds the
+// PPSh-41 (39, caliber 14), the laser rifle (40, caliber 15, plasma cells), the Mech rocket launcher (41, caliber 8)
+// and the red laser MG42 (42, caliber 16, red energy cells); 38 is TSX's thrown knife and no game weapon, so it has no
+// ammo either. TS 3.0's own library has weapons 0-37 only (TSWEAPON_COUNT_TS30).
+#define TSWEAPON_COUNT_TS30		38
+#define TSWEAPON_COUNT			43
+static const int weaponCaliber[TSWEAPON_COUNT] = {
+	0, 1, 1, 1, 3, 4, 1, 1, 1, 2,
+	2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
+	3, 2, 9, 2, 0, 0, 3, 4, 10, 0,
+	7, 11, 4, 3, 0, 0, 13, 12,
+	0, 14, 15, 8, 16
+};
+
+// The weapon in a player's hands, with its clip and spare rounds brought up to date. The messages tell a new weapon a frame late, and a
+// clip only as the weapon or its reserve changes, so a gun shot empty would go on reading full: reTS's interface 7 is asked instead.
+static int WeaponInHand(CPlayer *pPlayer)
+{
+	const rets_interface_t *rets = ReTS();
+	if (!rets || rets->version < 7 || !rets->GetActiveWeapon)
+		return pPlayer->current;
+	int wpn = rets->GetActiveWeapon(pPlayer->pEdict);
+	if (wpn < 0 || wpn >= TSWEAPON_COUNT)
+		return pPlayer->current;
+	if (weaponCaliber[wpn])
+	{
+		pPlayer->weapons[wpn].clip = rets->GetWeaponClip(pPlayer->pEdict, wpn);
+		pPlayer->weapons[wpn].ammo = rets->GetAmmoReserve(pPlayer->pEdict, weaponCaliber[wpn]);
+	}
+	return wpn;
+}
+
 static cell AMX_NATIVE_CALL ts_get_user_weapon(AMX *amx, cell *params){
 	int id = params[1];
 	if (id<1 || id>gpGlobals->maxClients)
@@ -86,7 +121,7 @@ static cell AMX_NATIVE_CALL ts_get_user_weapon(AMX *amx, cell *params){
 	CPlayer *pPlayer = GET_PLAYER_POINTER_I(id);
 	if (pPlayer->ingame)
 	{
-		int wpn = pPlayer->current;
+		int wpn = WeaponInHand(pPlayer);
 		cell *cpTemp = MF_GetAmxAddr(amx,params[2]);
 		*cpTemp = pPlayer->weapons[wpn].clip;
 		cpTemp = MF_GetAmxAddr(amx,params[3]);
@@ -110,7 +145,7 @@ static cell AMX_NATIVE_CALL get_user_weapon(AMX *amx, cell *params){
 	CPlayer *pPlayer = GET_PLAYER_POINTER_I(id);
 	if (pPlayer->ingame)
 	{
-		int wpn = pPlayer->current;
+		int wpn = WeaponInHand(pPlayer);
 		cell *cpTemp = MF_GetAmxAddr(amx,params[2]);
 		*cpTemp = pPlayer->weapons[wpn].clip;
 		cpTemp = MF_GetAmxAddr(amx,params[3]);
@@ -535,24 +570,8 @@ BEGIN_USER_FUNC(has_fupowerup)
 	return get_pdata<byte>(pPlayer->pEdict, m_iKungFu) ? 1 : 0;
 END_USER_FUNC()
 
-// The Specialists 3.0 weapon ids (0-37) and where each keeps its ammo, as the game's Write_<weapon>
-// functions set it up: guns reload from the reserve of their caliber (s_weapon_info+8), shared by every
-// gun of that caliber; the grenade and the two knives count in their own clip, each unit taking free
-// slots (s_weapon_info+0xdc, +0xd0). Kung fu, the flag and the katana have no ammo. H9's reTS adds the
-// PPSh-41 (39, caliber 14), the laser rifle (40, caliber 15, plasma cells), the Mech rocket launcher (41, caliber 8)
-// and the red laser MG42 (42, caliber 16, red energy cells); 38 is TSX's thrown knife and no game weapon, so it has no
-// ammo either. TS 3.0's own library has weapons 0-37 only (TSWEAPON_COUNT_TS30).
-#define TSWEAPON_COUNT_TS30		38
-#define TSWEAPON_COUNT			43
 #define TS_WEAPON_STATUS_SIZE	56 // sizeof(s_weapon_status)
 
-static const int weaponCaliber[TSWEAPON_COUNT] = {
-	0, 1, 1, 1, 3, 4, 1, 1, 1, 2,
-	2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
-	3, 2, 9, 2, 0, 0, 3, 4, 10, 0,
-	7, 11, 4, 3, 0, 0, 13, 12,
-	0, 14, 15, 8, 16
-};
 
 static const int weaponUnitSlots[TSWEAPON_COUNT] = {
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1075,6 +1094,63 @@ static cell AMX_NATIVE_CALL give_pwup(AMX *amx, cell *params)
 
 }
 
+// A weapon's exact state (reTS's interface 9). Each answers 0 with another game library or an older reTS.
+static const rets_interface_t *WeaponStates(AMX *amx, cell *params, edict_t **player)
+{
+	int id = params[1];
+	if (id<1 || id>gpGlobals->maxClients)
+	{
+		MF_LogError(amx, AMX_ERR_NATIVE, "Player %d is not valid", id);
+		return nullptr;
+	}
+	CPlayer *pPlayer = GET_PLAYER_POINTER_I(id);
+	const rets_interface_t *rets = ReTS();
+	if (!pPlayer->ingame || !rets || rets->version < 9)
+		return nullptr;
+	*player = pPlayer->pEdict;
+	return rets;
+}
+
+static cell AMX_NATIVE_CALL weapon_state(AMX *amx, cell *params)
+{ // index,weapon,state[TSWS_SIZE]
+	edict_t *player;
+	int state[RETS_WS_COUNT];
+	const rets_interface_t *rets = WeaponStates(amx, params, &player);
+	if (!rets || !rets->WeaponState(player, params[2], state))
+		return 0;
+	cell *out = MF_GetAmxAddr(amx, params[3]);
+	for (int i = 0; i < RETS_WS_COUNT; i++)
+		out[i] = state[i];
+	return 1;
+}
+
+static cell AMX_NATIVE_CALL take_weapon(AMX *amx, cell *params)
+{ // index,weapon,state[TSWS_SIZE]
+	edict_t *player;
+	int state[RETS_WS_COUNT];
+	const rets_interface_t *rets = WeaponStates(amx, params, &player);
+	int taken = rets ? rets->TakeWeapon(player, params[2], state) : 0;
+	if (!taken)
+		return 0;
+	cell *out = MF_GetAmxAddr(amx, params[3]);
+	for (int i = 0; i < RETS_WS_COUNT; i++)
+		out[i] = state[i];
+	return taken;
+}
+
+static cell AMX_NATIVE_CALL put_weapon(AMX *amx, cell *params)
+{ // index,weapon,const state[TSWS_SIZE],flags
+	edict_t *player;
+	int state[RETS_WS_COUNT];
+	const rets_interface_t *rets = WeaponStates(amx, params, &player);
+	if (!rets)
+		return 0;
+	cell *in = MF_GetAmxAddr(amx, params[3]);
+	for (int i = 0; i < RETS_WS_COUNT; i++)
+		state[i] = in[i];
+	return rets->PutWeapon(player, params[2], state, params[4]);
+}
+
 static cell AMX_NATIVE_CALL ts_setup(AMX *amx, cell *params)
 { // index,pwupentindex
 	gKnifeOffset = params[1];
@@ -1135,6 +1211,9 @@ AMX_NATIVE_INFO base_Natives[] = {
 	{ "ts_getuserstate", get_user_state },
 
 	{ "ts_giveweapon",give_weapon },
+	{ "ts_weaponstate",weapon_state },
+	{ "ts_takeweapon",take_weapon },
+	{ "ts_putweapon",put_weapon },
 	{ "ts_createpwup",create_pwup },
 	{ "ts_givepwup",give_pwup },
 

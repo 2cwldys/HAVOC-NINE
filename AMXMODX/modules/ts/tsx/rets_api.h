@@ -8,9 +8,9 @@
 *
 *      extern "C" const rets_interface_t *ReTS_GetInterface(int version);
 *
-*  which returns NULL for any version but RETS_INTERFACE_VERSION, plus 5: the shipped reTSX module
-*  still asks for 5, and v6 only appended PowerUpTouch, so the same table is served with version 5
-*  (see dlls/rets_api.cpp). Any change to this struct bumps the version. An entry is NULL when reTS
+*  which returns NULL for any version but RETS_INTERFACE_VERSION, plus 5 to 8: v6 only appended
+*  PowerUpTouch, v7 GetActiveWeapon, v8 KnockWeapon and v9 the weapon states, so a module that asks for 5 to 8 is served the same table
+*  with that version (see dlls/rets_api.cpp). Any change to this struct bumps the version. An entry is NULL when reTS
 *  has no such state; the caller then refuses.
 *  Every function but GetAmmoMaxCarry, GetKnifeThrower and PowerUpTouch takes the player's edict and
 *  does nothing (returns 0) for a non-player.
@@ -21,7 +21,24 @@
 #ifndef RETS_API_H
 #define RETS_API_H
 
-#define RETS_INTERFACE_VERSION 6
+#define RETS_INTERFACE_VERSION 9
+
+// what WeaponState, TakeWeapon and PutWeapon hand over: one weapon as it is
+enum
+{
+	RETS_WS_CLIP,     // rounds in it (of a pair, both together; of a grenade or a knife, how many)
+	RETS_WS_LEFT,     // a pair's left and right clip
+	RETS_WS_RIGHT,
+	RETS_WS_MODE,     // the fire mode
+	RETS_WS_ATTACH,   // what is mounted: silencer 1, laser 2, flashlight 4, scope 8
+	RETS_WS_ACTIVE,   // what of it is switched on
+	RETS_WS_BARRELS,  // a pair's barrels in use
+	RETS_WS_RESERVE,  // spare rounds of its caliber
+	RETS_WS_COUNT
+};
+
+#define RETS_PUT_ASWAS 1 // PutWeapon: without the weight and duplicate rules, for a loadout handed back whole
+#define RETS_PUT_HOLD  2 // PutWeapon: and into the hands
 #define RETS_GETINTERFACE_NAME "ReTS_GetInterface"
 
 struct edict_s;
@@ -110,6 +127,28 @@ typedef struct rets_interface_s
 	// directly: the powerup's own touch is set only once it has landed, and never with nopowerup 1 or in
 	// the objective modes. Does nothing for anything else.
 	void (*PowerUpTouch)(struct edict_s *powerup, struct edict_s *player);
+
+	// Version 7. The weapon in hand now (tsweapon_t, as WeaponInfo's first byte), or -1 without a weapon_tsgun.
+	// WeaponInfo tells it a frame after a change, and the clip only with a change of weapon or reserve.
+	int (*GetActiveWeapon)(struct edict_s *player);
+
+	// Version 8. The weapon in hand out of it, as a melee blow disarms, whatever the pressure so far: the bare hands stay.
+	// The weapon on the ground (classname "WorldGun"; of two, the last thrown), or NULL when nothing was let go of (bare
+	// hands, the flag, a weapon without a world model, a Mech).
+	struct edict_s *(*KnockWeapon)(struct edict_s *player);
+
+	// Version 9. A weapon the player carries, as it is: 1 and state[RETS_WS_COUNT] filled, or 0.
+	int (*WeaponState)(struct edict_s *player, int weapon, int *state);
+
+	// The weapon out of the player's arsenal, with no weapon on the ground; a pair goes whole, also when one of the two is
+	// named. Its spare rounds go with it when no other weapon he carries fires them (else state's reserve is 0). Returns the
+	// weapon taken (the pair's number for a pair), or 0: not carried, the flag, a Mech, a dead player.
+	int (*TakeWeapon)(struct edict_s *player, int weapon, int *state);
+
+	// The weapon into the player's arsenal in that state, every number held to what the weapon allows. 1, or 0 and nothing
+	// changed: he has it already (two singles that make a pair become one), no room for it, a weapon this server does not
+	// have, the flag, the Mech's launcher, a Mech, a dead player. flags: RETS_PUT_*.
+	int (*PutWeapon)(struct edict_s *player, int weapon, const int *state, int flags);
 } rets_interface_t;
 
 typedef const rets_interface_t *(*RETS_GETINTERFACE_FN)(int version);
