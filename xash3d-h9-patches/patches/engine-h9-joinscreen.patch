@@ -1,8 +1,9 @@
 diff --git a/engine/client/cl_h9join.c b/engine/client/cl_h9join.c
 new file mode 100644
+index 000000000..caa3a1850
 --- /dev/null
 +++ b/engine/client/cl_h9join.c
-@@ -0,0 +1,598 @@
+@@ -0,0 +1,879 @@
 +/*
 +cl_h9join.c - H9: the join screen, the menu's connection progress while a server is joined
 +Copyright (C) 2026 HAVOC 9
@@ -21,8 +22,8 @@ new file mode 100644
 +its console instead (CL_Connect_f's "TESTTEST" lines). With a menu that has the connection progress
 +hooks (menu_int.h's UI_EXTENDED_FUNCTIONS: H9's mainui, menus/ConnectionProgress.cpp as
 +mainui-h9-joinscreen.patch makes it), the menu stays up from the moment a join starts (connect, retry,
-+the local server's own client) and at each map change (svc_changing, reconnect) until the player is in
-+the game (ca_active): its background, or its video, full screen, and a panel with the map it loads (both
++the local server's own start) and at each map change (svc_changing, reconnect, this game's own server) until
++the game draws at its own pace: its background, or its video, full screen, and a panel with the map it loads (both
 +maps, while a map change is on), the mode that map plays and the server under them, the stage, an overall
 +bar (scr_loading) and, while a file downloads, its name, n of N and its own bar with KB of KB, over H9's
 +HTTP fast download or the netchan, and the downloads together (the bytes done and to go, the time that takes)
@@ -47,9 +48,26 @@ new file mode 100644
 +                    while the engine does not know the total); empty without a download
 +  _h9_drop          why the last join or game ended, when the server or the engine said; empty for a cancel
 +                    or a plain disconnect
++  _h9join_say       what the trip is, for the panel's head ("Boarding Grey Heron"); taken from _h9join_next when
++                    the screen comes up
++  _h9join_loads     the map that loads, for its picture: never the one being left; empty until it is known
++_h9join_next is the one a menu or client.dll sets, right before the command that begins the trip. The menu loads the map's
++picture when one of its hooks is called, never from a frame it draws, so each hook comes after _h9join_loads.
++
 +scr_loading, the overall bar: connecting 5 and a little more for each try, server info 15, the downloads
-+up to 50 by the bytes done (by the files while the total is not known), the map 55, the other resources up to 90 by their count, spawning 95.
-+The precache runs inside one frame, so it draws a frame now and then (SCR_UpdateScreen, H9J_PUMP).
++up to 50 by the bytes done (by the files while the total is not known), the map 55, the other resources up to 90 by their count, spawning 95,
++the first frames of the game 98. This game's own server comes first when there is one: its map 5, the map's entities
++20 to 35, the game and its plugins 36, its list of files 42, its client 46. Others set scr_loading to 0 on the way, so the
++bar is kept here (h9j.bar) and put back before each draw.
++
++A server's start, a map's load, the precache and a renderer's preparations each run inside one frame. CL_H9Join_Pump is
++called from inside them, as often as they like: every H9J_PUMP seconds it lets the system's window messages in, so that
++the window is never taken for a hung one, and draws the menu alone. It runs no command, no game code and no network, and it
++leaves the input events waiting for the next frame, except that it sees ESC among them: the precache ends on it, and a
++server's start ends when the menu gets the key. While SCR_UpdateScreen is at work it does nothing.
++
++The first frames of a game can each take long (what a renderer makes on first sight), so the screen stays over them,
++with the world drawn under it, until H9J_SMOOTH frames in a row took less than H9J_SLOW, for at most H9J_PATIENCE.
 +
 +None of it runs for a demo or a timedemo, on a background map, with cl_h9_joinscreen 0, or with a menu
 +without the hooks: upstream's console comes up there, as before, and a game that ends says nothing more
@@ -62,8 +80,13 @@ new file mode 100644
 +#include "client.h"
 +#include "net_ws.h"
 +#include "cl_motd.h"
++#include "platform/platform.h"
 +
-+#define H9J_PUMP 0.15 // seconds between two frames the precache draws
++#define H9J_PUMP 0.066 // seconds between two frames drawn from inside a long one
++#define H9J_SMOOTH 3 // frames in a row that show the game runs
++#define H9J_SLOW 0.25 // seconds: a frame that took longer was making something
++#define H9J_PATIENCE 6.0 // seconds the screen stays over a game that is in
++#define H9J_NEXT_AGE 10.0 // seconds _h9join_next waits for the trip it names
 +#define H9J_REASON_AGE 15.0 // seconds a reason waits for the disconnect it explains
 +
 +static CVAR_DEFINE_AUTO( cl_h9_joinscreen, "1", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "H9: the menu's join screen while a server is joined (0: the console, as upstream)" );
@@ -76,6 +99,9 @@ new file mode 100644
 +static CVAR_DEFINE( h9join_file, "_h9join_file", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the file the join screen downloads (set by the engine)" );
 +static CVAR_DEFINE( h9join_fileprog, "_h9join_fileprog", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: that file's progress, 0 to 100 (set by the engine)" );
 +static CVAR_DEFINE( h9join_total, "_h9join_total", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the downloads together, for the join screen (set by the engine)" );
++static CVAR_DEFINE( h9join_say, "_h9join_say", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: what the trip is, for the join screen (set by the engine)" );
++static CVAR_DEFINE( h9join_loads, "_h9join_loads", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the map that loads, for the join screen's picture (set by the engine)" );
++static CVAR_DEFINE( h9join_next, "_h9join_next", "", FCVAR_PRIVILEGED, "H9: what the next trip is, set by the menu or the client right before it begins" );
 +static CVAR_DEFINE( h9_drop, "_h9_drop", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last join or game ended (set by the engine)" );
 +
 +static struct
@@ -93,7 +119,19 @@ new file mode 100644
 +	float    rate;        // bytes a second over the last seconds, 0 before the first sample
 +	int      precached;   // resources precached so far, of
 +	int      to_precache;
-+	double   pumped;      // when the precache last drew a frame
++	float    bar;         // the overall bar, which only grows
++	qboolean local;       // this game's own server starts, or changes its map
++	qboolean leaving;     // the game is in; the screen waits for its frames to come at their own pace
++	double   leave_at;    // when that began
++	int      smooth;      // the frames in a row that did
++	qboolean hold;        // a disconnect that is part of the join
++	qboolean cancel;      // ESC was seen from inside a long frame
++	qboolean inframe;     // SCR_UpdateScreen is at work
++	qboolean drawing;     // CL_H9Join_Pump is
++	double   drawn;       // Platform_DoubleTime of the last frame, either's
++	double   next_at;     // host.realtime when _h9join_next was last empty
++	double   real;        // host.realtime as last seen, and
++	double   real_at;     // when: a long frame's clock goes on from there
 +	char     reason[256]; // why the join or the game ends, "" for none
 +	double   reason_at;   // host.realtime it was said: a reason older than H9J_REASON_AGE explains nothing
 +} h9j;
@@ -157,13 +195,24 @@ new file mode 100644
 +	else Q_snprintf( out, size, "%d min", (int)( seconds / 60.0 + 0.5 ));
 +}
 +
++// the bar as this file keeps it, wherever scr_loading was set back (cl_h9warm.c raises scr_loading itself)
++static void H9J_Bar( void )
++{
++	if( scr_loading.value > h9j.bar )
++		h9j.bar = scr_loading.value;
++	else if( scr_loading.value < h9j.bar )
++		Cvar_SetValue( "scr_loading", h9j.bar );
++}
++
 +// the overall bar only grows during a join
 +static void H9J_Stage( const char *stage, float loading )
 +{
-+	H9J_Set( &h9join_stage, stage );
-+	if( loading > Cvar_VariableValue( "scr_loading" ))
-+		Cvar_SetValue( "scr_loading", loading );
++	H9J_Set( &h9join_stage, h9j.cancel ? "Cancelling" : stage );
++	h9j.bar = Q_max( h9j.bar, loading );
++	H9J_Bar();
 +}
++
++static void H9J_Draw( void );
 +
 +static qboolean H9J_MenuHasIt( void )
 +{
@@ -180,11 +229,16 @@ new file mode 100644
 +static void H9J_Raise( const char *server, const char *stage, float loading )
 +{
 +	h9j.up = true;
++	h9j.local = h9j.leaving = h9j.cancel = false;
++	h9j.bar = 0.0f;
 +	h9j.files = 0;
 +	h9j.precached = h9j.to_precache = 0;
 +	h9j.reason[0] = '\0';
 +	H9J_Set( &h9_drop, "" );
 +	H9J_Set( &h9join_server, server );
++	H9J_Set( &h9join_say, h9join_next.string );
++	H9J_Set( &h9join_next, "" );
++	H9J_Set( &h9join_loads, "" );
 +	H9J_Map( "", "" );
 +	H9J_NoDownload();
 +	Cvar_SetValue( "scr_loading", 0.0f );
@@ -200,8 +254,10 @@ new file mode 100644
 +
 +static void H9J_Lower( void )
 +{
-+	h9j.up = false;
++	h9j.up = h9j.local = h9j.leaving = h9j.cancel = false;
 +	H9J_Set( &h9join_up, "0" );
++	H9J_Set( &h9join_say, "" );
++	H9J_Set( &h9join_loads, "" );
 +	H9J_Set( &h9join_stage, "" );
 +	H9J_Map( "", "" );
 +	H9J_NoDownload();
@@ -225,9 +281,12 @@ new file mode 100644
 +		if( sv_background.value )
 +			return false;
 +		if( h9j.up )
++		{
++			H9J_Stage( "Connecting", 46.0f );
 +			return true;
++		}
 +	}
-+	H9J_Raise( server ? server : "this game's own server", server ? "Connecting" : "Starting the server", 5.0f );
++	H9J_Raise( server ? server : "local server", server ? "Connecting" : "Starting the server", 5.0f );
 +	gameui.dllFuncs2.pfnConnectionProgress_Connect( server );
 +	return true;
 +}
@@ -253,12 +312,21 @@ new file mode 100644
 +*/
 +void CL_H9Join_ChangeLevel( void )
 +{
-+	if( !H9J_Usable( ) || h9j.up || cls.state == ca_disconnected || cl.background || ( SV_Active( ) && sv_background.value ))
++	if( !H9J_Usable( ) || ( h9j.up && !h9j.leaving ) || cls.state == ca_disconnected || cl.background || ( SV_Active( ) && sv_background.value ))
 +		return;
-+	H9J_Raise( cls.servername, "Changing level", 5.0f );
++	H9J_Raise( SV_Active( ) ? "local server" : cls.servername, "Changing level", 5.0f );
 +	// the map being left: the next one's name comes with its server info, and the two show together
 +	H9J_Map( clgame.mapname, "" );
 +	gameui.dllFuncs2.pfnConnectionProgress_ChangeLevel( );
++}
++
++// CL_Connect_f and CL_Reconnect_f, around the end of the game that is on: the join goes on, so the screen stays and keeps
++// what it knows. It is drawn first, as the end of this game's own server can take long
++void CL_H9Join_Hold( qboolean hold )
++{
++	if( hold )
++		H9J_Draw();
++	h9j.hold = hold;
 +}
 +
 +/*
@@ -282,22 +350,195 @@ new file mode 100644
 +	}
 +	// the map is known from here on; a map change keeps the one it leaves beside the one it brings
 +	Q_strncpy( from, h9j.map, sizeof( from ));
-+	if( from[0] && Q_strcmp( from, clgame.mapname ))
++	if( from[0] && Q_stricmp( from, clgame.mapname ))
 +		H9J_Map( from, clgame.mapname );
 +	else H9J_Map( clgame.mapname, "" );
++	H9J_Set( &h9join_loads, clgame.mapname );
++	UI_ConnectionProgress_ParseServerInfo( cls.servername );
 +	H9J_Stage( "Server info", 15.0f );
 +	return true;
 +}
 +
-+// a frame drawn now and then while the precache, inside one frame, runs
-+static void H9J_Pump( qboolean now )
++// R_BeginFrame would build the lightmaps again for a changed cvar, which a map that is half loaded does not bear
++static qboolean H9J_RendererWaits( void )
 +{
-+	const double t = Platform_DoubleTime();
++	static const char *const names[] = { "gl_overbright", "r_vbo" };
 +
-+	if( !now && t - h9j.pumped < H9J_PUMP )
++	for( int i = 0; i < ARRAYSIZE( names ); i++ )
++	{
++		const convar_t *cv = Cvar_FindVar( names[i] );
++
++		if( cv && FBitSet( cv->flags, FCVAR_CHANGED ))
++			return true;
++	}
++	return false;
++}
++
++// a frame of the menu alone, from inside a frame that runs long
++static void H9J_Draw( void )
++{
++	double now = Platform_DoubleTime();
++
++	if( !h9j.up || h9j.inframe || h9j.drawing || !ref.initialized )
 +		return;
-+	h9j.pumped = t;
-+	SCR_UpdateScreen();
++
++	h9j.drawing = true;
++	if( Platform_H9Breathe( ) && !h9j.cancel && cls.key_dest == key_menu )
++	{
++		h9j.cancel = true;
++		H9J_Set( &h9join_stage, "Cancelling" );
++	}
++
++	if( host.status != HOST_SLEEP && !H9J_RendererWaits( ))
++	{
++		if( h9j.real != host.realtime )
++		{
++			h9j.real = host.realtime;
++			h9j.real_at = h9j.drawn > 0.0 ? Q_min( h9j.drawn, now ) : now;
++		}
++		H9J_Bar();
++		ref.dllFuncs.R_BeginFrame( false );
++		ref.dllFuncs.R_AllowFog( false );
++		ref.dllFuncs.R_Set2DMode( true );
++		if( cls.key_dest == key_console )
++			Con_DrawConsole(); // the player has it open in the screen's place
++		else
++		{
++			UI_H9Redraw( h9j.real + ( now - h9j.real_at ), now - h9j.drawn );
++			Con_DrawVersion(); // over the menu, as V_PostRender draws it
++		}
++		ref.dllFuncs.R_AllowFog( true );
++		ref.dllFuncs.R_EndFrame();
++	}
++	h9j.drawn = Platform_DoubleTime();
++	h9j.drawing = false;
++}
++
++/*
++==============
++CL_H9Join_Pump
++
++called from inside whatever runs long in one frame: the screen goes on moving
++==============
++*/
++void CL_H9Join_Pump( void )
++{
++#if !XASH_EMSCRIPTEN // the page shows nothing before the frame is over
++	if( h9j.up && Platform_DoubleTime() - h9j.drawn >= H9J_PUMP )
++		H9J_Draw();
++#endif
++}
++
++/*
++==============
++CL_H9Join_Step
++
++a step of this game's own server as it starts
++==============
++*/
++void CL_H9Join_Step( const char *stage, float loading )
++{
++	if( !h9j.up || !h9j.local )
++		return;
++	if( !h9j.cancel && Q_strcmp( h9join_stage.string, stage ))
++	{
++		H9J_Stage( stage, loading );
++		H9J_Draw();
++		return;
++	}
++	H9J_Stage( stage, loading );
++	CL_H9Join_Pump();
++}
++
++/*
++==============
++CL_H9Join_Local
++
++Host_RunFrame, right before this game's own server starts on a map or changes to it: the screen is up, and drawn,
++before the first long step
++==============
++*/
++void CL_H9Join_Local( const char *map )
++{
++	char from[sizeof( h9j.map )];
++
++	if( !H9J_Usable( ))
++		return;
++
++	// the map being left, when a game is on: its client may have said so already (CL_H9Join_ChangeLevel)
++	from[0] = '\0';
++	if( h9j.up && !h9j.leaving && h9j.map[0] )
++		Q_strncpy( from, h9j.map, sizeof( from ));
++	else if( cls.state == ca_active && !cl.background )
++		Q_strncpy( from, clgame.mapname, sizeof( from ));
++	if( !Q_stricmp( from, map ))
++		from[0] = '\0';
++
++	if( !h9j.up || h9j.leaving )
++		H9J_Raise( "local server", "Starting the server", 2.0f );
++	else H9J_Stage( "Starting the server", 2.0f );
++	h9j.local = true;
++	H9J_Set( &h9join_server, "local server" );
++	if( from[0] )
++		H9J_Map( from, map );
++	else H9J_Map( map, "" );
++	H9J_Set( &h9join_loads, map );
++	gameui.dllFuncs2.pfnConnectionProgress_Connect( NULL );
++	H9J_Draw();
++}
++
++/*
++==============
++CL_H9Join_InFrame
++
++SCR_UpdateScreen, around a frame it draws. At the end of one, a screen that waits for the game to run looks at how long
++it took
++==============
++*/
++void CL_H9Join_InFrame( qboolean begin )
++{
++	double now, took;
++
++	h9j.inframe = begin;
++	h9j.drawing = h9j.hold = false; // a frame an error ended left them set
++	if( begin )
++	{
++		if( h9j.up )
++			H9J_Bar();
++		return;
++	}
++
++	now = Platform_DoubleTime();
++	took = now - h9j.drawn;
++	h9j.drawn = now;
++	if( !h9j.up || !h9j.leaving || cls.state != ca_active )
++		return;
++
++	h9j.smooth = took < H9J_SLOW ? h9j.smooth + 1 : 0;
++	if( h9j.smooth < H9J_SMOOTH && now - h9j.leave_at < H9J_PATIENCE )
++		return;
++	H9J_Lower();
++	Cvar_SetValue( "scr_loading", 0.0f );
++	// the console, when the player has it open, stays; else the game's own screens come up over the game
++	if( cls.key_dest != key_console )
++		UI_SetActiveMenu( false );
++}
++
++/*
++==============
++CL_H9Join_Cancelled
++
++CL_PrecacheResources, between two resources: ESC was pressed, and the precache ends. The disconnect comes with the next
++commands, as the rest of the server's message is still to be read; the key is taken from the events that wait
++==============
++*/
++qboolean CL_H9Join_Cancelled( void )
++{
++	if( !h9j.up || !h9j.cancel )
++		return false;
++	Platform_H9DropKeys();
++	Cbuf_AddText( "disconnect\n" );
++	return true;
 +}
 +
 +/*
@@ -327,7 +568,7 @@ new file mode 100644
 +	if( !h9j.up )
 +		return;
 +	H9J_Stage( "Loading the map", 55.0f );
-+	H9J_Pump( true );
++	H9J_Draw();
 +}
 +
 +void CL_H9Join_PrecacheStep( void )
@@ -336,7 +577,16 @@ new file mode 100644
 +		return;
 +	h9j.precached++;
 +	H9J_Stage( "Precaching resources", 55.0f + 35.0f * h9j.precached / Q_max( h9j.to_precache, 1 ));
-+	H9J_Pump( false );
++	CL_H9Join_Pump();
++}
++
++// CL_RegisterResources: the resources are in, the renderer gets the map ready
++void CL_H9Join_Renderer( void )
++{
++	if( !h9j.up )
++		return;
++	H9J_Stage( "Setting up the renderer", 91.0f );
++	H9J_Draw();
 +}
 +
 +// CL_RegisterResources: everything is loaded, the server spawns the player
@@ -351,17 +601,18 @@ new file mode 100644
 +==============
 +CL_H9Join_End
 +
-+ca_active: the player is in the game; the menu goes, and the game's own screens (client.dll's team and
-+class menus among them) come up over the game as they always do
++ca_active: the player is in the game; CL_H9Join_InFrame takes the menu away once the game's frames come at their own
++pace, and the game's own screens (client.dll's team and class menus among them) come up over the game as they always do
 +==============
 +*/
 +void CL_H9Join_End( void )
 +{
-+	if( !h9j.up )
++	if( !h9j.up || h9j.leaving )
 +		return;
-+	H9J_Lower();
-+	Cvar_SetValue( "scr_loading", 0.0f );
-+	UI_SetActiveMenu( false );
++	h9j.leaving = true;
++	h9j.leave_at = Platform_DoubleTime();
++	h9j.smooth = 0;
++	H9J_Stage( "Entering the game", 98.0f );
 +}
 +
 +/*
@@ -415,6 +666,12 @@ new file mode 100644
 +	h9j.reason_at = host.realtime;
 +}
 +
++// CL_ReadPackets: the server has said, a moment ago, why it ends the game
++qboolean CL_H9Join_Told( void )
++{
++	return h9j.reason[0] && host.realtime - h9j.reason_at < H9J_REASON_AGE;
++}
++
 +/*
 +==============
 +CL_H9Join_Disconnect
@@ -427,6 +684,8 @@ new file mode 100644
 +{
 +	const qboolean was_up = h9j.up;
 +
++	if( was_up && h9j.hold )
++		return;
 +	if( was_up )
 +		H9J_Lower();
 +	H9J_Set( &h9_drop, h9j.reason[0] && host.realtime - h9j.reason_at < H9J_REASON_AGE ? h9j.reason : "" );
@@ -448,8 +707,28 @@ new file mode 100644
 +	int got = 0, size = -1, remaining, n, done, total;
 +	float file_pct = -1.0f;
 +
++	// a trip that was named but never began is forgotten
++	if( !h9join_next.string[0] )
++		h9j.next_at = host.realtime;
++	else if( host.realtime - h9j.next_at > H9J_NEXT_AGE )
++		H9J_Set( &h9join_next, "" );
++
 +	if( !h9j.up )
 +		return;
++
++	// this game's own server did not start, or was ended before its client joined: there is no client to disconnect
++	if( h9j.local && cls.state == ca_disconnected && !SV_Active( ) && GameState->nextstate == STATE_RUNFRAME )
++	{
++		CL_H9Join_Disconnect();
++		return;
++	}
++
++	// the console was open over the screen and is closed again, or something put the menu away
++	if( cls.key_dest != key_console && cls.state != ca_disconnected && ( cls.key_dest != key_menu || !UI_IsVisible( )))
++	{
++		Key_SetKeyDest( key_menu );
++		gameui.dllFuncs2.pfnConnectionProgress_Connect( NULL );
++	}
 +
 +	// the server's own word for its mode comes in its serverinfo, after the map's name
 +	H9J_Mode();
@@ -598,11 +877,14 @@ new file mode 100644
 +	Cvar_RegisterVariable( &h9join_file );
 +	Cvar_RegisterVariable( &h9join_fileprog );
 +	Cvar_RegisterVariable( &h9join_total );
++	Cvar_RegisterVariable( &h9join_say );
++	Cvar_RegisterVariable( &h9join_loads );
++	Cvar_RegisterVariable( &h9join_next );
 +	Cvar_RegisterVariable( &h9_drop );
 +	H9UI_AddPanel( &h9j_panel );
 +}
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 7b963c4..d8073c8 100644
+index 1c6a23eab..24f5ccaf0 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -446,6 +446,7 @@ static void CL_CheckClientState( void )
@@ -651,15 +933,36 @@ index 7b963c4..d8073c8 100644
  	}
  
  	cls.serveradr = adr;
-@@ -1675,9 +1681,13 @@ static void CL_Connect_f( void )
+@@ -1657,6 +1663,7 @@ static void CL_Connect_f( void )
+ {
+ 	string	server;
+ 	connprotocol_t proto = PROTO_CURRENT;
++	qboolean joinscreen;
+ 
+ 	// hint to connect by using legacy protocol
+ 	if( Cmd_Argc() == 3 && !CL_StringToProtocol( Cmd_Argv( 2 ), &proto ) && Cmd_Argc() != 2 )
+@@ -1667,6 +1674,10 @@ static void CL_Connect_f( void )
+ 
+ 	Q_strncpy( server, Cmd_Argv( 1 ), sizeof( server ));
+ 
++	// H9: the menu's join screen (cl_h9join.c) is up before the game that is on ends, and stays over its end
++	joinscreen = CL_H9Join_Begin( server );
++	CL_H9Join_Hold( true );
++
+ 	// if running a local server, kill it and reissue
+ 	if( SV_Active( ))
+ 		SV_Shutdown( "Server was killed due to connection to remote server\n" );
+@@ -1674,10 +1685,15 @@ static void CL_Connect_f( void )
+ 
  	Con_Printf( "server %s\n", server );
  	CL_Disconnect();
++	CL_H9Join_Hold( false );
  
 -	// TESTTEST: a see console during connection
 -	UI_SetActiveMenu( false );
 -	Key_SetKeyDest( key_console );
-+	// H9: the menu's join screen when the menu has one (cl_h9join.c), else upstream's console
-+	if( !CL_H9Join_Begin( server ))
++	// H9: a demo has no join screen, and is over now; a menu without one gets upstream's console
++	if( !joinscreen && !CL_H9Join_Begin( server ))
 +	{
 +		// TESTTEST: a see console during connection
 +		UI_SetActiveMenu( false );
@@ -668,7 +971,7 @@ index 7b963c4..d8073c8 100644
  
  	cls.state = ca_connecting;
  	cls.net_protocol = proto;
-@@ -1944,6 +1954,7 @@ void CL_Disconnect( void )
+@@ -1944,6 +1960,7 @@ void CL_Disconnect( void )
  	IN_LockInputDevices( false ); // unlock input devices
  
  	cls.state = ca_disconnected;
@@ -676,7 +979,7 @@ index 7b963c4..d8073c8 100644
  	memset( &cls.serveradr, 0, sizeof( cls.serveradr ));
  	cls.set_lastdemo = false;
  	cls.connect_retry = 0;
-@@ -2078,6 +2089,7 @@ static void CL_Reconnect_f( void )
+@@ -2078,6 +2095,7 @@ static void CL_Reconnect_f( void )
  
  	if( cls.state == ca_connected )
  	{
@@ -684,15 +987,19 @@ index 7b963c4..d8073c8 100644
  		CL_Reconnect( false );
  		return;
  	}
-@@ -2096,6 +2108,7 @@ static void CL_Reconnect_f( void )
- 		cls.net_protocol = proto; // don't change protocol
+@@ -2086,8 +2104,11 @@ static void CL_Reconnect_f( void )
+ 	{
+ 		connprotocol_t proto = cls.net_protocol;
  
- 		Con_Printf( "reconnecting...\n" );
-+		CL_H9Join_ChangeLevel(); // H9: the join screen through the map change, after the disconnect above (cl_h9join.c)
- 	}
- }
++		CL_H9Join_ChangeLevel(); // H9: the join screen through the map change (cl_h9join.c): it knows the map being left,
++		CL_H9Join_Hold( true ); // and stays over the disconnect
+ 		if( cls.state >= ca_connected )
+ 			CL_Disconnect();
++		CL_H9Join_Hold( false );
  
-@@ -2126,8 +2139,12 @@ static void CL_Retry_f( void )
+ 		cls.connect_time = MAX_HEARTBEAT;	// fire immediately
+ 		cls.demonum = cls.movienum = -1;	// not in the demo loop now
+@@ -2126,8 +2147,12 @@ static void CL_Retry_f( void )
  	Con_Printf( "Commencing connection retry to %s\n", cls.servername );
  	CL_Disconnect();
  
@@ -707,7 +1014,7 @@ index 7b963c4..d8073c8 100644
  
  	cls.state = ca_connecting;
  	cls.connect_time = MAX_HEARTBEAT; // CL_CheckForResend() will fire immediately
-@@ -2819,7 +2836,10 @@ static void CL_ClientConnect( connprotocol_t proto, const char *c, netadr_t from )
+@@ -2820,7 +2845,10 @@ static void CL_ClientConnect( connprotocol_t proto, const char *c, netadr_t from
  	}
  
  	CL_Reconnect( true );
@@ -719,7 +1026,7 @@ index 7b963c4..d8073c8 100644
  }
  
  static void CL_Print( const char *c, const char *args, netadr_t from, sizebuf_t *msg )
-@@ -2896,6 +2913,7 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
+@@ -2899,6 +2927,7 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
  	if( !CL_IsFromConnectingServer( from ))
  		return;
  
@@ -727,7 +1034,7 @@ index 7b963c4..d8073c8 100644
  	if( msg != NULL && !Q_strcmp( c, S2C_ERRORMSG ))
  	{
  		const char *s = MSG_ReadString( msg );
-@@ -2913,8 +2931,17 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
+@@ -2916,8 +2945,17 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
  			Q_snprintf( formatted_msg, sizeof( formatted_msg ), "^3Server message^7\n%s", args + 1 );
  	}
  
@@ -746,7 +1053,16 @@ index 7b963c4..d8073c8 100644
  		Msg( "%s\n", formatted_msg );
  
  	// don't disconnect, errormsg is a FWGS extension and
-@@ -3293,6 +3320,7 @@ static void CL_ReadPackets( void )
+@@ -3293,9 +3331,16 @@ static void CL_ReadPackets( void )
+ 	// check timeout
+ 	if( cls.state >= ca_connected && cls.state != ca_cinematic && !cls.demoplayback )
+ 	{
++		// H9: a server that said why it ends the game and went silent has ended it, also when its disconnect was lost on the way
++		if( CL_H9Join_Told( ) && host.realtime - cls.netchan.last_received > 3.0 )
++		{
++			CL_Disconnect();
++			return;
++		}
  		if( host.realtime - cls.netchan.last_received > cl_timeout.value )
  		{
  			Con_Printf( "\nServer connection timed out.\n" );
@@ -754,7 +1070,7 @@ index 7b963c4..d8073c8 100644
  			CL_Disconnect();
  			return;
  		}
-@@ -3372,6 +3400,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
+@@ -3375,6 +3420,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
  	else if( !successfully_received )
  	{
  		Con_Printf( S_ERROR "server failed to transmit file '%s'\n", CL_CleanFileName( filename ));
@@ -762,7 +1078,7 @@ index 7b963c4..d8073c8 100644
  	}
  
  	for( p = cl.resourcesneeded.pNext; p != &cl.resourcesneeded; p = p->pNext )
-@@ -3607,6 +3636,8 @@ qboolean CL_PrecacheResources( void )
+@@ -3610,6 +3656,8 @@ qboolean CL_PrecacheResources( void )
  {
  	resource_t	*pRes;
  
@@ -771,7 +1087,7 @@ index 7b963c4..d8073c8 100644
  	// if we downloaded new WAD files or any other archives they must be added to searchpath
  	if( CL_ShouldRescanFilesystem( ))
  		FS_Rescan_f();
-@@ -3620,6 +3651,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3623,6 +3671,7 @@ qboolean CL_PrecacheResources( void )
  		if( pRes->type != t_model || pRes->nIndex != WORLD_INDEX )
  			continue;
  
@@ -779,7 +1095,7 @@ index 7b963c4..d8073c8 100644
  		cl.models[pRes->nIndex] = Mod_LoadWorld( pRes->szFileName, true );
  		SetBits( pRes->ucFlags, RES_PRECACHED );
  		cl.nummodels = 1;
-@@ -3644,6 +3676,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3647,6 +3696,7 @@ qboolean CL_PrecacheResources( void )
  
  				if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  				{
@@ -787,15 +1103,20 @@ index 7b963c4..d8073c8 100644
  					CL_Disconnect_f();
  					return false;
  				}
-@@ -3660,6 +3693,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3663,6 +3713,12 @@ qboolean CL_PrecacheResources( void )
  		if( FBitSet( pRes->ucFlags, RES_PRECACHED ))
  			continue;
  
 +		CL_H9Join_PrecacheStep(); // H9: the join screen's bar (cl_h9join.c)
++		if( CL_H9Join_Cancelled( )) // H9: ESC on the join screen (cl_h9join.c)
++		{
++			S_EndRegistration();
++			return false;
++		}
  		switch( pRes->type )
  		{
  		case t_sound:
-@@ -3680,6 +3714,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3683,6 +3739,7 @@ qboolean CL_PrecacheResources( void )
  					{
  						if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  						{
@@ -803,7 +1124,7 @@ index 7b963c4..d8073c8 100644
  							S_EndRegistration();
  							CL_Disconnect_f();
  							return false;
-@@ -3709,6 +3744,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3712,6 +3769,7 @@ qboolean CL_PrecacheResources( void )
  						{
  							if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  							{
@@ -811,7 +1132,7 @@ index 7b963c4..d8073c8 100644
  								S_EndRegistration();
  								CL_Disconnect_f();
  								return false;
-@@ -3863,6 +3899,7 @@ static void CL_InitLocal( void )
+@@ -3866,6 +3924,7 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &hud_utf8 );
  
  	Cvar_RegisterVariable( &rcon_address );
@@ -820,6 +1141,7 @@ index 7b963c4..d8073c8 100644
  	Cvar_RegisterVariable( &cl_trace_consistency );
  	Cvar_RegisterVariable( &cl_trace_stufftext );
 diff --git a/engine/client/cl_scrn.c b/engine/client/cl_scrn.c
+index 602ee24ce..74a90fb12 100644
 --- a/engine/client/cl_scrn.c
 +++ b/engine/client/cl_scrn.c
 @@ -496,7 +496,8 @@ void SCR_BeginLoadingPlaque( qboolean is_background )
@@ -832,7 +1154,24 @@ diff --git a/engine/client/cl_scrn.c b/engine/client/cl_scrn.c
  	{
  		UI_SetActiveMenu( false );
  		if( cls.state == ca_disconnected && !(GameState->curstate == STATE_RUNFRAME && GameState->nextstate != STATE_RUNFRAME) )
+@@ -674,6 +675,7 @@ void SCR_UpdateScreen( void )
+ 	qboolean screen_redraw = true; // assume screen has been redrawn
+ 
+ 	if( !V_PreRender( )) return;
++	CL_H9Join_InFrame( true ); // H9: the join screen's own frames stay out of this one (cl_h9join.c)
+ 
+ 	switch( cls.state )
+ 	{
+@@ -702,6 +704,7 @@ void SCR_UpdateScreen( void )
+ 	// is ugly, specifically with Adreno and ImgTec GPUs
+ 	if( screen_redraw || !cls.changelevel || !cls.changedemo )
+ 		V_PostRender();
++	CL_H9Join_InFrame( false );
+ }
+ 
+ /*
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
+index 600317c09..c6e08258e 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
 @@ -344,7 +344,11 @@ qboolean V_PreRender( void )
@@ -848,11 +1187,20 @@ diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
  	}
  
  	V_CheckGamma();
+@@ -428,7 +432,7 @@ void V_RenderView( void )
+ 	ref_viewpass_t	rvp;
+ 	int		viewnum = 0;
+ 
+-	if( !cl.video_prepped || ( !ui_renderworld.value && UI_IsVisible() && !cl.background ))
++	if( !cl.video_prepped || ( !ui_renderworld.value && UI_IsVisible() && !cl.background && !CL_H9Join_Up( ))) // H9: the join screen waits over the world's first frames
+ 		return; // still loading
+ 
+ 	V_CalcViewRect ();	// compute viewport rectangle
 diff --git a/engine/client/client.h b/engine/client/client.h
-index 9db8a0b..c4fc70b 100644
+index 9b45681a2..f4daacc63 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
-@@ -1118,6 +1118,23 @@ void CL_Avatar_Account( sizebuf_t *msg );
+@@ -1114,6 +1114,28 @@ void CL_Avatar_Account( sizebuf_t *msg );
  void R_StoreEfrags( efrag_t **ppefrag, int framecount );
  void R_AddEfrags( cl_entity_t *ent );
  
@@ -863,24 +1211,114 @@ index 9db8a0b..c4fc70b 100644
 +qboolean CL_H9Join_Begin( const char *server );
 +void CL_H9Join_Try( int retry );
 +void CL_H9Join_ChangeLevel( void );
++void CL_H9Join_Hold( qboolean hold );
 +qboolean CL_H9Join_ServerInfo( void );
 +void CL_H9Join_PrecacheStart( void );
 +void CL_H9Join_PrecacheWorld( void );
 +void CL_H9Join_PrecacheStep( void );
++void CL_H9Join_Renderer( void );
 +void CL_H9Join_Spawning( void );
 +void CL_H9Join_End( void );
 +void CL_H9Join_Drop( const char *reason );
++qboolean CL_H9Join_Told( void );
 +void CL_H9Join_Disconnect( void );
 +qboolean CL_H9Join_Up( void );
++void CL_H9Join_InFrame( qboolean begin );
++qboolean CL_H9Join_Cancelled( void );
 +
  //
  // cl_tent.c
  //
+@@ -1214,6 +1236,7 @@ void S_ExtraUpdate( void );
+ void UI_UnloadProgs( void );
+ qboolean UI_LoadProgs( void );
+ void UI_UpdateMenu( float realtime );
++void UI_H9Redraw( double realtime, double frametime );
+ void UI_KeyEvent( int key, qboolean down );
+ void UI_MouseMove( int x, int y );
+ void UI_SetActiveMenu( qboolean fActive );
+diff --git a/engine/client/console.c b/engine/client/console.c
+index fff6300f2..361ff0ecd 100644
+--- a/engine/client/console.c
++++ b/engine/client/console.c
+@@ -2053,6 +2053,13 @@ void Con_DrawConsole( void )
+ 	// check for console width changes from a vid mode change
+ 	Con_CheckResize ();
+ 
++	// H9: the join screen is what a join shows; the console comes over it only when the player opens it (cl_h9join.c)
++	if( CL_H9Join_Up( ) && cls.key_dest != key_console )
++	{
++		con.vislines = con.showlines = 0;
++		return;
++	}
++
+ 	if( cls.state == ca_connecting || cls.state == ca_connected )
+ 	{
+ 		if( !cl_allow_levelshots.value && !cls.timedemo )
+diff --git a/engine/client/dll_int/cl_gameui.c b/engine/client/dll_int/cl_gameui.c
+index 993304fa9..192f594e8 100644
+--- a/engine/client/dll_int/cl_gameui.c
++++ b/engine/client/dll_int/cl_gameui.c
+@@ -50,7 +50,8 @@ void UI_UpdateMenu( float realtime )
+ 	}
+ 
+ 	// don't show menu while level is loaded
+-	if( GameState->nextstate != STATE_RUNFRAME && !GameState->loadGame )
++	// H9: the join screen is the menu, and the level's load is what it shows (cl_h9join.c)
++	if( GameState->nextstate != STATE_RUNFRAME && !GameState->loadGame && !CL_H9Join_Up( ))
+ 		return;
+ 
+ 	// menu time (not paused, not clamped)
+@@ -64,6 +65,17 @@ void UI_UpdateMenu( float realtime )
+ 	UI_UpdateUserinfo();
+ }
+ 
++// H9: the menu alone, for the join screen's frames from inside a long one (cl_h9join.c): no command runs and no userinfo goes
++void UI_H9Redraw( double realtime, double frametime )
++{
++	if( !gameui.hInstance )
++		return;
++
++	gameui.globals->time = realtime;
++	gameui.globals->frametime = bound( MIN_FRAMETIME, frametime, MAX_FRAMETIME );
++	gameui.dllFuncs.pfnRedraw( realtime );
++}
++
+ void UI_KeyEvent( int key, qboolean down )
+ {
+ 	if( !gameui.hInstance ) return;
+diff --git a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
+index c5f9f6445..442389b88 100644
+--- a/engine/client/dll_int/ref_common.c
++++ b/engine/client/dll_int/ref_common.c
+@@ -237,7 +237,10 @@ static void *pfnMod_Extradata( int type, model_t *m )
+ 
+ static void CL_ExtraUpdate( void )
+ {
+-	clgame.dllFuncs.IN_Accumulate();
++	// H9: a renderer that prepares a map calls this between its steps (cl_h9join.c)
++	if( CL_H9Join_Up( ))
++		CL_H9Join_Pump();
++	else clgame.dllFuncs.IN_Accumulate();
+ 	S_ExtraUpdate();
+ }
+ 
 diff --git a/engine/client/parse/cl_parse.c b/engine/client/parse/cl_parse.c
-index 84295ab..2bc4b09 100644
+index 84295abe2..675c1c37d 100644
 --- a/engine/client/parse/cl_parse.c
 +++ b/engine/client/parse/cl_parse.c
-@@ -931,7 +931,11 @@ static void CL_ParseServerData( sizebuf_t *msg, connprotocol_t proto )
+@@ -525,6 +525,10 @@ static void CL_StartResourceDownloading( const char *pszMessage, qboolean bCusto
+ {
+ 	resourceinfo_t	ri;
+ 
++	// H9: a server sends its list in parts; the precache after an earlier one may have ended the join
++	if( cls.state == ca_disconnected )
++		return;
++
+ 	if( !COM_StringEmptyOrNULL( pszMessage ))
+ 		Con_DPrintf( "%s", pszMessage );
+ 
+@@ -931,7 +935,11 @@ static void CL_ParseServerData( sizebuf_t *msg, connprotocol_t proto )
  	}
  
  	if( !cls.changedemo )
@@ -893,7 +1331,15 @@ index 84295ab..2bc4b09 100644
  	else if( !cls.demoplayback )
  		Key_SetKeyDest( key_menu );
  
-@@ -1740,6 +1744,7 @@ void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto )
+@@ -1702,6 +1710,7 @@ void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto )
+ 		if( !cl.video_prepped && !cl.audio_prepped )
+ 		{
+ 			Con_Printf( "Setting up renderer...\n" );
++			CL_H9Join_Renderer(); // H9: the join screen's stage (cl_h9join.c)
+ 
+ 			// load tempent sprites (glowshell, muzzleflashes etc)
+ 			CL_LoadClientSprites ();
+@@ -1740,6 +1749,7 @@ void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto )
  
  			// done with all resources, issue prespawn command.
  			// Include server count in case server disconnects and changes level during d/l
@@ -901,7 +1347,7 @@ index 84295ab..2bc4b09 100644
  			MSG_BeginClientCmd( msg, clc_stringcmd );
  			if( proto == PROTO_GOLDSRC )
  			{
-@@ -2622,6 +2627,7 @@ void CL_ParseServerMessage( sizebuf_t *msg )
+@@ -2622,6 +2632,7 @@ void CL_ParseServerMessage( sizebuf_t *msg )
  				S_StopAllSounds( true );
  
  				Con_Printf( "Server changing, reconnecting\n" );
@@ -910,7 +1356,7 @@ index 84295ab..2bc4b09 100644
  				if( cls.demoplayback )
  				{
 diff --git a/engine/client/parse/cl_parse_gs.c b/engine/client/parse/cl_parse_gs.c
-index 7103b84..4416620 100644
+index 7103b84ac..441662057 100644
 --- a/engine/client/parse/cl_parse_gs.c
 +++ b/engine/client/parse/cl_parse_gs.c
 @@ -584,7 +584,10 @@ void CL_ParseGoldSrcServerMessage( sizebuf_t *msg )
@@ -924,8 +1370,81 @@ index 7103b84..4416620 100644
  			CL_Drop ();
  			Host_AbortCurrentFrame ();
  			break;
+diff --git a/engine/client/sound/s_load.c b/engine/client/sound/s_load.c
+index 25e1e8853..c05ca8eaa 100644
+--- a/engine/client/sound/s_load.c
++++ b/engine/client/sound/s_load.c
+@@ -293,6 +293,7 @@ void S_EndRegistration( void )
+ 		if( !sfx->name[0] )
+ 			continue;
+ 		S_LoadSound( sfx );
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 	}
+ 	s_registering = false;
+ }
+diff --git a/engine/common/common.h b/engine/common/common.h
+index 8d471f11c..fc261ff8c 100644
+--- a/engine/common/common.h
++++ b/engine/common/common.h
+@@ -813,6 +813,9 @@ void Con_Init( void );
+ void SCR_Init( void );
+ void SCR_UpdateScreen( void );
+ void SCR_BeginLoadingPlaque( qboolean is_background );
++void CL_H9Join_Local( const char *map ); // H9: the join screen while this game's own server starts (cl_h9join.c)
++void CL_H9Join_Step( const char *stage, float loading );
++void CL_H9Join_Pump( void ); // H9: the join screen moves on, from inside anything that runs long in one frame
+ void SCR_CheckStartupVids( void );
+ void SCR_Shutdown( void );
+ void Con_Print( const char *txt );
+diff --git a/engine/common/dedicated.c b/engine/common/dedicated.c
+index 6785b4f19..70764c2b7 100644
+--- a/engine/common/dedicated.c
++++ b/engine/common/dedicated.c
+@@ -126,6 +126,21 @@ void SCR_BeginLoadingPlaque( qboolean is_background )
+ 
+ }
+ 
++void CL_H9Join_Step( const char *stage, float loading )
++{
++
++}
++
++void CL_H9Join_Pump( void )
++{
++
++}
++
++void CL_H9Join_Local( const char *map )
++{
++
++}
++
+ void S_StopAllSounds( qboolean ambient )
+ {
+ 
+diff --git a/engine/common/host_state.c b/engine/common/host_state.c
+index a10185a92..cd2042ddf 100644
+--- a/engine/common/host_state.c
++++ b/engine/common/host_state.c
+@@ -165,12 +165,16 @@ static void Host_RunFrame( double time )
+ 		break;
+ 	case STATE_LOAD_GAME:
+ 	case STATE_LOAD_LEVEL:
++		if( !GameState->backgroundMap )
++			CL_H9Join_Local( GameState->levelName ); // H9: the join screen, before the load begins (cl_h9join.c)
+ 		SCR_BeginLoadingPlaque( GameState->backgroundMap );
+ 		// intentionally fallthrough
+ 	case STATE_GAME_SHUTDOWN:
+ 		Host_SetState( STATE_GAME_SHUTDOWN, false );
+ 		break;
+ 	case STATE_CHANGELEVEL:
++		if( !GameState->backgroundMap )
++			CL_H9Join_Local( GameState->levelName );
+ 		SCR_BeginLoadingPlaque( GameState->backgroundMap );
+ 		Host_SetState( GameState->nextstate, true );
+ 		break;
 diff --git a/engine/common/http/net_http_xash.c b/engine/common/http/net_http_xash.c
-index d6e1203..f50d62e 100644
+index d6e1203cb..f50d62e39 100644
 --- a/engine/common/http/net_http_xash.c
 +++ b/engine/common/http/net_http_xash.c
 @@ -1376,6 +1376,28 @@ void HTTP_Run( void )
@@ -957,8 +1476,65 @@ index d6e1203..f50d62e 100644
  /*
  ===================
  HTTP_AddDownload
+diff --git a/engine/common/mod_bmodel.c b/engine/common/mod_bmodel.c
+index ad03eb3f3..6fddb68af 100644
+--- a/engine/common/mod_bmodel.c
++++ b/engine/common/mod_bmodel.c
+@@ -2154,6 +2154,8 @@ static void Mod_SetupSubmodels( model_t *mod, dbspmodel_t *bmod )
+ 	{
+ 		dmodel_t *bm = &mod->submodels[i];
+ 
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++
+ 		// hull 0 is just shared across all bmodels
+ 		mod->hulls[0].firstclipnode = bm->headnode[0];
+ 		mod->hulls[0].lastclipnode = bm->headnode[0]; // need to be real count
+@@ -3002,6 +3004,8 @@ static void Mod_LoadAllTextures( model_t *mod, dbspmodel_t *bmod )
+ {
+ 	for( int i = 0; i < mod->numtextures; i++ )
+ 		Mod_LoadTexture( mod, bmod, i );
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++	}
+ }
+ 
+ static void Mod_SequenceAnimatedTexture( model_t *mod, int baseTextureIndex )
+@@ -4343,16 +4347,21 @@ static qboolean Mod_LoadBmodelLumps( model_t *mod, byte *mod_base, size_t buffer
+ 	Mod_LoadTextures( mod, bmod );
+ 	Mod_LoadVisibility( mod, bmod );
+ 	Mod_LoadTexInfo( mod, bmod );
++	CL_H9Join_Pump();
+ 	Mod_LoadSurfaces( mod, bmod );
++	CL_H9Join_Pump();
+ 	Mod_LoadLighting( mod, bmod );
++	CL_H9Join_Pump();
+ 	Mod_LoadMarkSurfaces( mod, bmod );
+ 	Mod_LoadLeafs( mod, bmod );
+ 	Mod_LoadNodes( mod, bmod );
+ 	Mod_LoadClipnodes( mod, bmod );
+ 
+ 	// preform some post-initalization
++	CL_H9Join_Pump();
+ 	Mod_MakeHull0( mod, bmod );
+ 	Mod_SetupSubmodels( mod, bmod );
++	CL_H9Join_Pump();
+ 
+ 	if( isworld )
+ 	{
+diff --git a/engine/common/model.c b/engine/common/model.c
+index b93b896ae..7d8b1e031 100644
+--- a/engine/common/model.c
++++ b/engine/common/model.c
+@@ -308,6 +308,8 @@ static model_t *Mod_LoadModel( model_t *mod, qboolean crash )
+ 		return NULL;
+ 	}
+ 
++	CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++
+ 	// check if already loaded (or inline bmodel)
+ 	if( mod->mempool || mod->name[0] == '*' )
+ 	{
 diff --git a/engine/common/net_ws.h b/engine/common/net_ws.h
-index f3f7294..6e10baa 100644
+index f3f729411..6e10baa7b 100644
 --- a/engine/common/net_ws.h
 +++ b/engine/common/net_ws.h
 @@ -99,6 +99,7 @@ void HTTP_Shutdown( void );
@@ -969,3 +1545,190 @@ index f3f7294..6e10baa 100644
  
  typedef void ( *http_memory_cb_t )( const char *url, qboolean success, const byte *data, size_t size, void *userdata );
  qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata );
+diff --git a/engine/platform/platform.h b/engine/platform/platform.h
+index 68da70194..a63ef8294 100644
+--- a/engine/platform/platform.h
++++ b/engine/platform/platform.h
+@@ -313,6 +313,14 @@ static inline void GAME_EXPORT Platform_GetMousePos( int *x, int *y )
+ }
+ #endif
+ 
++#if XASH_SDL == 2 && !XASH_EMSCRIPTEN
++qboolean Platform_H9Breathe( void );
++void Platform_H9DropKeys( void );
++#else
++static inline qboolean Platform_H9Breathe( void ) { return false; }
++static inline void Platform_H9DropKeys( void ) { }
++#endif
++
+ #if XASH_SDL || XASH_DOS
+ void Platform_RunEvents( void );
+ void Platform_MouseMove( float *x, float *y );
+diff --git a/engine/platform/sdl2/host_sdl2.c b/engine/platform/sdl2/host_sdl2.c
+index fbcc883d8..cf74a818a 100644
+--- a/engine/platform/sdl2/host_sdl2.c
++++ b/engine/platform/sdl2/host_sdl2.c
+@@ -438,6 +438,37 @@ void Platform_RunEvents( void )
+ #endif
+ }
+ 
++#if !XASH_EMSCRIPTEN
++/*
++=============
++Platform_H9Breathe
++
++H9: the window answers the system from inside a frame that runs long (cl_h9join.c). What the player did waits for
++Platform_RunEvents; true when ESC is in it
++=============
++*/
++qboolean Platform_H9Breathe( void )
++{
++	SDL_Event events[32];
++	int count;
++
++	SDL_PumpEvents();
++	count = SDL_PeepEvents( events, ARRAYSIZE( events ), SDL_PEEKEVENT, SDL_KEYDOWN, SDL_KEYDOWN );
++	for( int i = 0; i < count; i++ )
++	{
++		if( events[i].key.keysym.sym == SDLK_ESCAPE )
++			return true;
++	}
++	return false;
++}
++
++// H9: the ESC that ended a join is not the menu's as well
++void Platform_H9DropKeys( void )
++{
++	SDL_FlushEvent( SDL_KEYDOWN );
++}
++#endif // !XASH_EMSCRIPTEN
++
+ /*
+ ========================
+ Platform_PreCreateMove
+diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
+index c53c6fc32..57fe348ca 100644
+--- a/engine/server/sv_client.c
++++ b/engine/server/sv_client.c
+@@ -807,7 +807,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+ 
+ 		if( !FBitSet( cl->flags, FCL_FAKECLIENT ) )
+ 		{
+-			Netchan_TransmitBits( &cl->netchan, 0, NULL );
++			byte bye_buf[16];
++			sizebuf_t bye;
++
++			// H9: the disconnect goes beside the reliable stream as well, twice, as SV_FinalMessage's does: the stream keeps it
++			// back while an earlier message waits for its answer, and the channel is cleared below
++			MSG_Init( &bye, "Disconnect", bye_buf, sizeof( bye_buf ));
++			MSG_BeginServerCmd( &bye, svc_disconnect );
++			Netchan_TransmitBits( &cl->netchan, MSG_GetNumBitsWritten( &bye ), MSG_GetData( &bye ));
++			Netchan_TransmitBits( &cl->netchan, MSG_GetNumBitsWritten( &bye ), MSG_GetData( &bye ));
+ 		}
+ 	}
+ 
+diff --git a/engine/server/sv_game.c b/engine/server/sv_game.c
+index a6e44a3ef..189ddd891 100644
+--- a/engine/server/sv_game.c
++++ b/engine/server/sv_game.c
+@@ -1291,6 +1291,9 @@ static int GAME_EXPORT pfnPrecacheModel( const char *s )
+ 	if( !optional )
+ 		SetBits( sv.model_precache_flags[i], RES_FATALIFMISSING );
+ 
++	if( sv.state == ss_loading )
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++
+ 	return i;
+ }
+ 
+@@ -5085,10 +5088,13 @@ static void SV_LoadFromFile( const char *mapname, char *entities )
+ 	if( !svgame.physFuncs.SV_LoadEntities || !svgame.physFuncs.SV_LoadEntities( mapname, entities ))
+ 	{
+ 		int inhibited = 0;
++		const char *start = entities;
++		const size_t length = Q_strlen( entities );
+ 
+ 		// parse ents
+ 		while(( entities = COM_ParseFile( entities, token, sizeof( token ))) != NULL )
+ 		{
++			CL_H9Join_Step( "Placing the map's entities", 20.0f + 15.0f * ( entities - start ) / Q_max( length, 1 )); // H9: the join screen's stage (cl_h9join.c)
+ 			if( token[0] != '{' )
+ 				Host_Error( "%s: found %s when expecting {\n", __func__, token );
+ 
+diff --git a/engine/server/sv_init.c b/engine/server/sv_init.c
+index 3ec7ebb3a..064dc2eef 100644
+--- a/engine/server/sv_init.c
++++ b/engine/server/sv_init.c
+@@ -185,6 +185,7 @@ int GAME_EXPORT SV_SoundIndex( const char *filename )
+ 		SV_SendSingleResource( name, t_sound, i, 0 );
+ 		Con_Printf( S_WARN "late precache of %s\n", name );
+ 	}
++	else CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 
+ 	return i;
+ }
+@@ -269,6 +270,7 @@ int GAME_EXPORT SV_GenericIndex( const char *filename )
+ 		// send the update to everyone
+ 		SV_SendSingleResource( name, t_generic, i, RES_FATALIFMISSING );
+ 	}
++	else CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 
+ 	return i;
+ }
+@@ -407,6 +409,7 @@ static void SV_CreateResourceList( void )
+ 		{
+ 			nSize = FS_FileSize( va( DEFAULT_SOUNDPATH "%s", s ), false );
+ 			SV_AddResource( t_sound, s, nSize, 0, i );
++			CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 		}
+ 	}
+ 
+@@ -416,6 +419,7 @@ static void SV_CreateResourceList( void )
+ 		if( COM_StringEmptyOrNULL( s )) break; // end of list
+ 		nSize = ( s[0] != '*' ) ? FS_FileSize( s, false ) : 0;
+ 		SV_AddResource( t_model, s, nSize, sv.model_precache_flags[i], i );
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 	}
+ 
+ 	// just send names
+@@ -595,6 +599,7 @@ void SV_ActivateServer( int runPhysics )
+ 
+ 	// Activate the DLL server code
+ 	svgame.globals->time = sv.time;
++	CL_H9Join_Step( "Starting the game", 36.0f ); // H9: the join screen's stage (cl_h9join.c)
+ 	svgame.dllFuncs.pfnServerActivate( svgame.edicts, svgame.numEntities, svs.maxclients );
+ 
+ 	// H9: the per-map cfg from mapconfigs/, queued only after ServerActivate, where Metamod/AMX Mod X
+@@ -630,12 +635,16 @@ void SV_ActivateServer( int runPhysics )
+ 
+ 	// run some frames to allow everything to settle
+ 	for( i = 0; i < numFrames; i++ )
++	{
+ 		SV_Physics();
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++	}
+ 
+ 	// create a baseline for more efficient communications
+ 	SV_CreateBaseline();
+ 
+ 	// collect all info from precached resources
++	CL_H9Join_Step( "Listing the game's files", 42.0f ); // H9: the join screen's stage (cl_h9join.c)
+ 	SV_CreateResourceList();
+ 
+ 	// check and count all files that marked by user as unmodified (typically is a player models etc)
+@@ -958,6 +967,7 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
+ 
+ 	if( !SV_InitGame( false ))
+ 		return false;
++	CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 
+ 	Delta_Init(); // re-initialize delta
+ 
+@@ -1045,6 +1055,7 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
+ 
+ 	Q_snprintf( sv.model_precache[WORLD_INDEX], sizeof( sv.model_precache[0] ), "maps/%s.bsp", sv.name );
+ 	SetBits( sv.model_precache_flags[WORLD_INDEX], RES_FATALIFMISSING );
++	CL_H9Join_Step( "Loading the map", 5.0f ); // H9: the join screen's stage (cl_h9join.c)
+ 	sv.worldmodel = sv.models[WORLD_INDEX] = Mod_LoadWorld( sv.model_precache[WORLD_INDEX], true );
+ 	CRC32_MapFile( &sv.worldmapCRC, sv.model_precache[WORLD_INDEX], svs.maxclients > 1 );
+ 
