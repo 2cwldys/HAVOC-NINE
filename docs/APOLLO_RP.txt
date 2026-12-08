@@ -80,6 +80,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     cone of about 14 degrees from the eye, tried four times a second; the item nearest the middle of it wins, and nothing shows while the crosshair
     is on a player, an NPC or a property door (they name themselves): the world, a wall or a prop the crosshair is on does not hide it. The same for the items a map has
     put on the floor (ARP_Core.sma, H9_AimedItem, GetMsg).
+    The items of the adventure on the ground (msscript_item: what monsters, chests and players leave) are named the same way, by their whole name ("Sound AK47"), and "Press use" shows
+    from within 100 units. They also get the picture and the glow of the next two points (H9_GearSweep; ORIGIN 95). One that shines in the colour of its quality keeps that light.
     A game that says _h9vgui 7 and has the HUD as panels is also sent the item's picture, a line of the kind HUDK_ICON ("icon:<the item's name>"),
     and draws it above the notice (the sheet sprites/h9_arpicons.spr: docs\ARP_INVENTORY_WINDOW.txt, 4; cl_h9_arphud_icon 0 leaves it out).
     arp_h9_itemhover (1 by default) switches it: 0 is stock Apollo RP, which says nothing of a dropped item.
@@ -248,7 +250,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 94
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 95
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,

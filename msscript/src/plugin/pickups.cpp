@@ -214,6 +214,19 @@ static const char *ModelOf(const msitemkind_t *pKind, int &Body)
 	return s_Precached[s_Precached.size() - 1].c_str();
 }
 
+static const char *NameOf(const msitemkind_t *pKind) { return const_cast<msitemkind_t *>(pKind)->Name.c_str(); }
+
+// What Apollo RP's core reads to show it as a dropped item of its own, with the picture over it and the notice of who looks at it: noise the name its picture
+// is listed under, noise1 what it is called, iuser2 how many. It answers in iuser3, the picture's entity, or -1
+static void Label(pickup_t *p, const msitemkind_t *pKind)
+{
+	entvars_t &v = p->pEdict->v;
+	v.noise = ALLOC_STRING(NameOf(pKind));
+	v.noise1 = p->Roll ? ALLOC_STRING(MSRoll_Name(pKind, p->Roll).c_str()) : v.noise;
+	v.iuser2 = p->Count;
+	v.iuser3 = 0;
+}
+
 static pickup_t *NewPickup(const char *pszKind, int Count, const Vector &Origin, const Vector &Velocity, unsigned Roll = 0)
 {
 	const msitemkind_t *pKind = MSItem_Kind(pszKind);
@@ -250,6 +263,7 @@ static pickup_t *NewPickup(const char *pszKind, int Count, const Vector &Origin,
 	p->Dropper = 0;
 	p->Spot = -1;
 	p->NextSay = 0;
+	Label(p, pKind);
 	Dress(p);
 	return p;
 }
@@ -494,8 +508,6 @@ void MSPickups_Activate()
 		ALERT(at_console, "msscript: the map's %d spots: %d items and %d monsters there\n", s_nSpots, Items, Monsters);
 }
 
-static const char *NameOf(const msitemkind_t *pKind) { return const_cast<msitemkind_t *>(pKind)->Name.c_str(); }
-
 // A player who can take things: alive, and one of ours
 static CBasePlayer *Taker(edict_t *pEdict)
 {
@@ -567,6 +579,7 @@ static void Take(pickup_t *p, CBasePlayer *pPlayer)
 		return;
 	}
 	p->Count -= Got;
+	p->pEdict->v.iuser2 = p->Count;
 	MSEventLog_Notice(pEdict, MSLOG_NORMAL, Got > 1 ? UTIL_VarArgs("You pick up %d %s", Got, NameOf(pKind)) : UTIL_VarArgs("You pick up the %s", NameOf(pKind)));
 	EMIT_SOUND_DYN2(pEdict, CHAN_ITEM, "items/9mmclip1.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM);
 	}
@@ -591,7 +604,8 @@ bool MSPickups_Touch(edict_t *pTouched, edict_t *pOther)
 	if (!p)
 		return false;
 	int idx = ENTINDEX(pOther);
-	if (!Taker(pOther) || idx > MAXPLAYERS || gpGlobals->time < s_NextHint[idx])
+	// Apollo RP has seen it and names it to who looks at it (Label; arp_h9_itemhover 0: it does not)
+	if ((pTouched->v.iuser3 && CVAR_GET_FLOAT("arp_h9_itemhover") != 0) || !Taker(pOther) || idx > MAXPLAYERS || gpGlobals->time < s_NextHint[idx])
 		return true;
 	s_NextHint[idx] = gpGlobals->time + 3.0f;
 	const msitemkind_t *pKind = MSItem_Kind(p->Kind);

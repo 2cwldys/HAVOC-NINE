@@ -2467,7 +2467,9 @@
        1: a dropped item (classname arp_item) that a player looks toward from within 120 units is named on the notice HUD, "Soda x3",
        and "Press use (default e) to pick up" from within 50 units; a game of _h9vgui 7 with the HUD as panels is sent the item's
        picture too (a HUDK_ICON line, include\ApolloRP_HUD.inc), which its panel draws above the notice (cl_h9_arphud_icon).
-       0: stock ARP, which says nothing of it.
+       The adventure's items on the ground (classname msscript_item) count as dropped items here, for arp_h9_itemicon and for
+       arp_h9_itemglow; "Press use" shows from within 100 units of one.
+       0: stock ARP, which says nothing of it (the adventure's items then say "USE to pick up" when they are touched).
    arp_h9_itemicon  (cvar, default 1; configs\arp\arp.cfg; read from the file when the sheet is precached, so a change to 1 needs a map change)
        1: the picture of a dropped item (the frame sprites\h9_arpicons.txt names for it in sprites\h9_arpicons.spr) floats over its pack, for everybody who sees the pack, and goes with
        the pack when it is picked up. An item that list has no picture for has none. 0: none, as stock ARP (the icons that stand are taken down within five seconds).

@@ -69,7 +69,8 @@ CONTENTS
 1.5  A DROPPED ITEM NAMES ITSELF  [docs\APOLLO_RP.txt 2; docs\ARP_INVENTORY_WINDOW.txt 4; ORIGIN 28]
      What     looking toward an item on the floor tells you what it is.
      You see  "Soda x3" from 120 units, and "Press use (default e) to pick up" from 50 units. An H9 client draws
-              the item's picture above that banner.
+              the item's picture above that banner. Items of the adventure that lie on the ground do the same
+              ("Sound AK47", press use from 100 units), and have 1.6 and 1.7 too [ORIGIN 95].
      Switch   arp_h9_itemhover (plugin 1, arp.cfg 1, 0 = stock, which says nothing, live). A player:
               cl_h9_arphud_icon 0 leaves the picture out.
 

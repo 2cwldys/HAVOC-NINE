@@ -299,6 +299,7 @@ new g_ItemsGive[] = "ARP_ItemsGive"
 new g_ItemsOptions[] = "ARP_ItemsOptions"
 
 new g_ItemClassname[] = "arp_item"
+new g_GearClassname[] = "msscript_item"	// H9: an item of the adventure on the ground (msscript, pickups.cpp): noise its name in the picture list, noise1 what it is called, iuser2 how many
 new g_ItemModel[] = "models/arp/w_backpack.mdl"
 new g_BoxClassname[] = "arp_h9_box"	// H9: a container in the world (ARP_Inventory)
 new Float:g_H9ItemScan[MAX_PLAYERS + 1]	// H9: when a player's look at the dropped items was last tried (GetMsg)
@@ -475,6 +476,8 @@ public plugin_init()
 
 	// H9: the icons of the dropped items whose packs are gone are taken down (H9_ItemIconSweep)
 	set_task(5.0,"H9_ItemIconSweep",0,"",0,"b")
+	// H9: the adventure's items on the ground get a picture and a glow as the packs do (H9_GearSweep)
+	set_task(0.5,"H9_GearSweep",0,"",0,"b")
 	
 	if(module_exists("tsfun") || module_exists("tsx")) g_Mod = TS
 	else if(module_exists("tfcx")) g_Mod = TFC
@@ -3210,9 +3213,19 @@ H9_AimedItem(id)
 	entity_get_vector(id,EV_VEC_v_angle,Angles)
 	angle_vector(Angles,ANGLEVECTOR_FORWARD,Forward)
 
-	new Ent,Best,Float:BestDot = 0.97,Float:Origin[3],Float:Length,Float:Dot
-	while((Ent = find_ent_by_class(Ent,g_ItemClassname)))
+	new Ent,Best,bool:Gear,Float:BestDot = 0.97,Float:Origin[3],Float:Length,Float:Dot
+	for(;;)
 	{
+		// the packs, then the adventure's items
+		Ent = find_ent_by_class(Ent,Gear ? g_GearClassname : g_ItemClassname)
+		if(!Ent)
+		{
+			if(Gear)
+				break
+			Gear = true
+			continue
+		}
+
 		entity_get_vector(Ent,EV_VEC_origin,Origin)
 		Origin[0] -= Eye[0]
 		Origin[1] -= Eye[1]
@@ -3771,13 +3784,46 @@ H9_PlaqueSend(id)
 		UTIL_ARP_AddHudItem(id,HUD_QUAT,g_PlaqueText[Count],(Count == g_PlaqueNum - 1 && !g_HudPending) ? 1 : 0,g_PlaqueKind[Count])
 }
 
-// H9: whether an entity is a pack of items on the floor (what a drop makes)
+// H9: whether an entity is a pack of items on the floor (what a drop makes), or an item of the adventure that lies there
 bool:H9_IsItemPack(Ent)
 {
 	static Classname[33]
 	entity_get_string(Ent,EV_SZ_classname,Classname,32)
 
-	return equal(Classname,g_ItemClassname) ? true : false
+	return equal(Classname,g_ItemClassname) || equal(Classname,g_GearClassname) ? true : false
+}
+
+bool:H9_IsGearPack(Ent)
+{
+	static Classname[33]
+	entity_get_string(Ent,EV_SZ_classname,Classname,32)
+
+	return equal(Classname,g_GearClassname) ? true : false
+}
+
+// H9: an item of the adventure that has come to rest gets its picture, and its glow unless it shines in the colour of its quality already. iuser3 is the picture's entity, as a pack's, or -1 when
+// it has none and gets none (no picture in the list, or it made way for a newer one)
+public H9_GearSweep()
+{
+	if(!get_pcvar_num(p_H9ItemIcon) && !get_pcvar_num(p_H9ItemGlow) && !get_pcvar_num(p_H9ItemHover))
+		return
+
+	// the adventure takes its items away itself: the picture of one that is gone goes now
+	H9_ItemIconSweep()
+
+	static Name[33]
+	new Ent
+	while((Ent = find_ent_by_class(Ent,g_GearClassname)))
+	{
+		if(entity_get_int(Ent,EV_INT_iuser3) || !(entity_get_int(Ent,EV_INT_flags) & FL_ONGROUND))
+			continue
+
+		entity_get_string(Ent,EV_SZ_noise,Name,32)
+		if(!Name[0] || !H9_ItemIconMake(Ent,Name))
+			entity_set_int(Ent,EV_INT_iuser3,-1)
+		if(entity_get_int(Ent,EV_INT_renderfx) != kRenderFxGlowShell)
+			H9_ItemGlowStart(Ent)
+	}
 }
 
 // H9: reads the list of the picture sheet and precaches the sheet, unless arp.cfg says arp_h9_itemicon 0 (read from the file: the server executes arp.cfg after the precache, so a change
@@ -3874,7 +3920,7 @@ H9_ItemIconRemove(Icon,Pack)
 		return
 
 	if(Owner > 0 && is_valid_ent(Owner) && H9_IsItemPack(Owner) && entity_get_int(Owner,EV_INT_iuser3) == Icon)
-		entity_set_int(Owner,EV_INT_iuser3,0)
+		entity_set_int(Owner,EV_INT_iuser3,H9_IsGearPack(Owner) ? -1 : 0)
 
 	remove_entity(Icon)
 }
@@ -4068,8 +4114,19 @@ public H9_ItemGlowBeat()
 		new Rgb[3],Radius,Seconds
 		H9_ItemGlowRead(Rgb,Radius,Seconds)
 
-		while((Ent = find_ent_by_class(Ent,g_ItemClassname)))
+		new bool:Gear
+		for(;;)
 		{
+			// the packs, then the adventure's items
+			Ent = find_ent_by_class(Ent,Gear ? g_GearClassname : g_ItemClassname)
+			if(!Ent)
+			{
+				if(Gear)
+					break
+				Gear = true
+				continue
+			}
+
 			Until = entity_get_float(Ent,EV_FL_fuser1)
 			if(Until <= Now)
 				continue
@@ -4092,7 +4149,7 @@ H9_ItemLook(id)
 
 	g_H9ItemScan[id] = get_gametime() + 0.25
 
-	static Message[128],ItemName[33]
+	static Message[128],ItemName[64],Picture[33]
 
 	new Item = H9_AimedItem(id)
 	if(!Item)
@@ -4110,17 +4167,25 @@ H9_ItemLook(id)
 	}
 
 	entity_get_string(Item,EV_SZ_noise,ItemName,32)
-	new Quantity = entity_get_int(Item,EV_INT_iuser2)
+	copy(Picture,32,ItemName)
+	new Quantity = entity_get_int(Item,EV_INT_iuser2),bool:Gear = H9_IsGearPack(Item)
 
-	if(contain(ItemName,H9_GEAR) != -1)
-		UTIL_ARP_GetItemName(UTIL_ARP_FindItemId(ItemName),ItemName,32)
+	if(Gear)
+		entity_get_string(Item,EV_SZ_noise1,ItemName,63)
+	else if(contain(ItemName,H9_GEAR) != -1)
+	{
+		new ItemId = UTIL_ARP_FindItemId(ItemName)
+		if(H9_IsGear(ItemId))
+			array_get_string(array_get_int(g_ItemsArray,ItemId),H9_ITEM_PICTURE,Picture,32)
+		UTIL_ARP_GetItemName(ItemId,ItemName,32)
+	}
 
 	if(Quantity > 1)
 		format(Message,127,"%s x%d",ItemName,Quantity)
 	else
 		copy(Message,127,ItemName)
 
-	if(get_entity_distance(id,Item) <= 50)
+	if(get_entity_distance(id,Item) <= (Gear ? 100 : 50))
 		add(Message,127,"^nPress use (default e) to pick up")
 
 	// H9: a game that draws the HUD as a panel and says _h9vgui 7 is sent the item's picture as well, a line of kind HUDK_ICON that the panel
@@ -4128,7 +4193,7 @@ H9_ItemLook(id)
 	if(get_pcvar_num(p_AuxType) == 2 && g_HudPanel[id] && h9vgui_protocol(id) >= H9VGUI_CREDIT_PROTOCOL)
 	{
 		static Icon[40]
-		formatex(Icon,39,"icon:%s",ItemName)
+		formatex(Icon,39,"icon:%s",Picture)
 		TravTrieClear(TravTrie:g_HudArray[id][HUD_QUAT])
 		UTIL_ARP_AddHudItem(id,HUD_QUAT,Icon,0,HUDK_ICON)
 		UTIL_ARP_AddHudItem(id,HUD_QUAT,Message,!g_HudPending,HUDK_EXTRA)
