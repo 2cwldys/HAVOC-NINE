@@ -233,6 +233,9 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
   Restricted a Restricted License, Prohibited cannot be bought at a gun shop (AK-47, Barrett M82A1, M61 Grenade, M60E3, sawed-off, Contender).
+  The gun shops and the Black Market BUY prohibited guns from whoever found one, also as the adventure's weapon of the same kind (a worn one brings less, a broken one a
+  fifth). Normal prices, gun shop / Black Market: AK-47 300 / 1,200, Barrett 600 / 2,400, M60E3 500 / 2,000, sawed-off 150 / 600, Contender 90 / 360, PPSh-41 450 / 1,800,
+  Laser Rifle 800 / 3,200, Red Laser MG42 950 / 3,800. The M61 Grenade goes to the Black Market alone, for 800.
   H9's own PPSh-41, Laser Rifle and Red Laser MG42 are items too, Prohibited, so no arms dealer sells them: the Black Market does, with no
   licence asked (PPSh-41 $4,500, Laser Rifle $8,000, Red Laser MG42 $9,500: above the dearest gun of an arms dealer, the Steyr AUG at $3,300,
   and under the Restricted License's $10,000), and an admin can give one (arp_createitems "<player>" "Laser Rifle" 1). They are weapons of

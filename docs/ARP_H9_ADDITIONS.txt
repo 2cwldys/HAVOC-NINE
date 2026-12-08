@@ -208,7 +208,8 @@ CONTENTS
      You see  press E: Buy and Sell (a gun shop has Sell as its fourth row). Sell has the number of your things he buys, and lists those alone; its last row shows what
               else he buys and for how much. A salesman who buys nothing has no Sell. Pick
               one, then 1, 5 or all. (high) and (low) behind a price: 10 percent or more off the normal one. A price that changed while you read is shown again, not charged.
-     How      npcs.ini:  buy "Steak 72"  beside  sell "Steak 90". Both H9 maps list what each salesman sells at 80 percent, a gun shop pays 10 percent for a gun, the Black Market 40. One level for each item at each salesman, 70 to 140
+     How      npcs.ini:  buy "Steak 72"  beside  sell "Steak 90". Both H9 maps list what each salesman sells at 80 percent, a gun shop pays 10 percent for a gun, the Black Market 40; both also
+              buy the prohibited guns, which the gun shops do not sell, and the adventure's weapons, each as the gun it is, for less the more it is worn. One level for each item at each salesman, 70 to 140
               percent, moves both prices; a purchase raises it a point, a sale lowers it a point. He never pays more than nine tenths of what he asks himself.
               buy "* 5"  (the hive's Scrap Dealer): he takes anything, for 5 percent of its lowest price on the map; a thing nobody there trades is 5 credits, a uniform 1. One level
               for all of it: the more is sold to him, the less he pays, until it recovers. No quest items and no ship's deeds.
