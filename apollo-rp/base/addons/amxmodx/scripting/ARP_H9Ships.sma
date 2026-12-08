@@ -1885,15 +1885,14 @@ clear_end(i)
 		say(id,"%s could not be cleared (%s). It stays in Bay %d.",sh[S_NAME],answer,sh[S_BAY])
 }
 
-// The words of a countdown to the people it is for
-clear_say(const sh[SHIP],left)
+// The room a countdown is about: the pad a ship lands on, else the ship itself. False: there is none
+bool:clear_room(const sh[SHIP],Float:lo[3],Float:hi[3])
 {
-	new Float:lo[3],Float:hi[3],text[96]
 	if(sh[S_WHY] == WHY_PAD)
 	{
 		new b = bay_index(sh[S_PAD])
 		if(b < 0)
-			return
+			return false
 		new Float:at[3]
 		pev(g_BEnt[b],pev_origin,at)
 		for(new i;i < 3;i++)
@@ -1902,16 +1901,45 @@ clear_say(const sh[SHIP],left)
 			lo[i] = i == 2 ? at[2] - 16.0 : at[i] - half
 			hi[i] = i == 2 ? at[2] + half * 2.0 : at[i] + half
 		}
-		formatex(text,charsmax(text),"Bay %d: clear the pad^nA ship lands in %d",sh[S_PAD],left)
+
+		return true
 	}
-	else
+	if(!pev_valid(sh[S_ENT]))
+		return false
+	pev(sh[S_ENT],pev_absmin,lo)
+	pev(sh[S_ENT],pev_absmax,hi)
+
+	return true
+}
+
+// tsrp_roambots (callfunc): whether a player stands where a countdown is about to put everybody out: on a pad a ship waits for, or in a ship that leaves
+public H9Ships_Clearing(id)
+{
+	new sh[SHIP],Float:lo[3],Float:hi[3]
+	if(!g_Placed || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return 0
+	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
 	{
-		if(!pev_valid(sh[S_ENT]))
-			return
-		pev(sh[S_ENT],pev_absmin,lo)
-		pev(sh[S_ENT],pev_absmax,hi)
-		formatex(text,charsmax(text),"Leave the ship^nIt takes off in %d",left)
+		if(!ArrayGetCell(g_Ships,i,S_COUNT))
+			continue
+		ArrayGetArray(g_Ships,i,sh)
+		if(clear_room(sh,lo,hi) && inside(id,lo,hi))
+			return 1
 	}
+
+	return 0
+}
+
+// The words of a countdown to the people it is for
+clear_say(const sh[SHIP],left)
+{
+	new Float:lo[3],Float:hi[3],text[96]
+	if(!clear_room(sh,lo,hi))
+		return
+	if(sh[S_WHY] == WHY_PAD)
+		formatex(text,charsmax(text),"Bay %d: clear the pad^nA ship lands in %d",sh[S_PAD],left)
+	else
+		formatex(text,charsmax(text),"Leave the ship^nIt takes off in %d",left)
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		if(is_user_alive(id) && inside(id,lo,hi))
