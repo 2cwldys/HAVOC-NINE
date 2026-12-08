@@ -184,6 +184,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_law_maps",H9OFF_DETAIL},
 	{"arp_h9_wanted_again",H9OFF_DETAIL},
 	{"arp_h9_wanted_attack",H9OFF_DETAIL},
+	{"arp_h9_wanted_civil",H9OFF_DETAIL},
 	{"arp_h9_wanted_crime",H9OFF_DETAIL},
 	{"arp_h9_wanted_for",H9OFF_DETAIL},
 	{"arp_h9_wanted_hit",H9OFF_DETAIL},

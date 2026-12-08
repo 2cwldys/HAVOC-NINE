@@ -18,15 +18,19 @@ What a faction puts on you:
    taking things or money from a member in a search  arp_h9_wanted_crime   200
    robbing a shop in a town the faction holds        arp_h9_wanted_crime   200
    picking a lock in a town the faction holds        arp_h9_wanted_crime   200
-Each of the last five counts once a minute for the same victim. Gagging and tying are the same kind.
+   killing a Proletarian bot in a town it holds      arp_h9_wanted_civil   750
+The five of arp_h9_wanted_crime count once a minute for the same victim. Gagging and tying are the same kind.
+The Proletarian bots: a Proletarian, an Insurgent or a member of a player-made faction who kills one is wanted by whoever holds the town, a
+faction at war with his included. A member of the faction that holds the town is not, nor is one of the Republic.
 
 What is no crime:
    anything against a faction at war with yours, when at least one of the two is made by players (docs\ARP_FACTIONS.txt)
    the Republic's police cuffing, searching or jailing somebody
-   anything of the last five against somebody in custody: held by the Republic, or by a faction that has a bounty on him
+   anything of arp_h9_wanted_crime against somebody in custody: held by the Republic, or by a faction that has a bounty on him
    cuffing, tying, gagging or searching somebody on whom your own faction has a bounty
    opening a lock you have a key to, and the door of a property that is not locked
    shoving somebody, whatever side he is on
+   killing a Proletarian bot outside the towns, in a town the Proletarians hold, or during a siege
 
 /wanted says who has a bounty on you and what counts.
 
@@ -102,6 +106,7 @@ In configs\arp\arp.cfg:
    arp_h9_wanted_hit 25         for hurting, at most once a second; arp.cfg has 40
    arp_h9_wanted_kill 500       for killing; arp.cfg has 750
    arp_h9_wanted_crime 100      for each of the other crimes of section 1; 0: they are none; arp.cfg has 200
+   arp_h9_wanted_civil 0        for killing a Proletarian bot in a town the faction holds; 0: it is no crime; arp.cfg has 750
    arp_h9_wanted_max 10000      the highest bounty of one faction
    arp_h9_wanted_sink 100       how much each sinks a minute; 0: never
    arp_h9_wanted_attack 1000    from here on its bots attack on sight; 0: never

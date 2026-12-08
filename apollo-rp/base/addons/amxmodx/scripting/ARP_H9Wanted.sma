@@ -19,7 +19,7 @@ native ARP_GetUserZone(id,zone[],len)
 //
 // BOUNTIES (arp_h9_wanted 1, while team play runs). Who hurts or kills the bots and the players of a faction has a bounty with it: the Middle Sea Republic, the Insurrection and
 // each player-made faction keep their own (ARP_H9_SideOf); the Proletarians are no faction and keep none. So has who cuffs, ties or gags them, takes things from them in a
-// search, or robs a shop or picks a lock in a town they hold (H9Wanted_Crime). It sinks with the time he plays. From arp_h9_wanted_attack on the bots of
+// search, or robs a shop or picks a lock in a town they hold (H9Wanted_Crime), or kills a Proletarian bot there without being of the Republic (civil_kill). It sinks with the time he plays. From arp_h9_wanted_attack on the bots of
 // that faction attack him on sight (RCBot reads arp_h9_wanted_for: rcbot-patch CHANGE 20), and its members see it when they look at him (H9Wanted_Seen, which ARP_Core's plaque asks).
 // A disguise hides him from both. It is gone when
 //   he pays it to a member of the faction, player or bot, with /paybounty or the entry of the context menu on him;
@@ -58,7 +58,7 @@ native ARP_GetUserZone(id,zone[],len)
 #define CLASS_PROHIBITED 3
 
 new p_On,p_Hit,p_Kill,p_Max,p_Sink,p_Attack,p_Pay,p_Payee,p_Own
-new p_Crime,p_TownLaw,p_Reward,p_Again
+new p_Crime,p_Civil,p_TownLaw,p_Reward,p_Again
 new p_For,p_Spare
 new p_Fine,p_Take,p_Dealers,p_Contraband,p_Maps
 
@@ -108,6 +108,7 @@ public plugin_init()
 	p_Hit = register_cvar("arp_h9_wanted_hit","25")
 	p_Kill = register_cvar("arp_h9_wanted_kill","500")
 	p_Crime = register_cvar("arp_h9_wanted_crime","100")
+	p_Civil = register_cvar("arp_h9_wanted_civil","0")
 	p_Max = register_cvar("arp_h9_wanted_max","10000")
 	p_Sink = register_cvar("arp_h9_wanted_sink","100")
 	p_Attack = register_cvar("arp_h9_wanted_attack","1000")
@@ -297,12 +298,13 @@ bool:war_with(id,side)
 bool:friends_of(id,by)
 	return ARP_H9_Allied(ARP_H9_SideOf(id),ARP_H9_SideOf(by)) != 0
 
-// the bounty of a faction on a player goes up; he is told when it becomes one, and when its bots attack him from now on
-bounty_add(id,side,amount)
+// the bounty of a faction on a player goes up; he is told when it becomes one, and when its bots attack him from now on. At war nothing between the two is a crime, but for what he does
+// to others (war)
+bounty_add(id,side,amount,bool:war = false)
 {
 	if(amount < 1 || !side_keeps(side) || !person(id) || (!get_pcvar_num(p_Own) && ARP_H9_SideOf(id) == side))
 		return
-	if(war_with(id,side))
+	if(!war && war_with(id,side))
 		return
 
 	new was = bounty_of(id,side),now = min(was + amount,max(get_pcvar_num(p_Max),1))
@@ -604,6 +606,21 @@ reward(by,id)
 	return 1
 }
 
+// A Proletarian bot was killed by a player: the faction that holds the town puts arp_h9_wanted_civil on him, unless he is of that faction or of the Republic. Nobody does outside the
+// towns, in a town the Proletarians hold, and in a siege, when citizens fight in the whole city (tsrp_roambots_insurgency)
+civil_kill(by,id)
+{
+	new amount = get_pcvar_num(p_Civil),town[16]
+	if(amount < 1 || !is_user_bot(id) || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(by) == ARP_H9_TEAM_MSR)
+		return
+	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
+		return
+
+	new holder = ARP_H9_TownHolder(town)
+	if(ARP_H9_SideOf(by) != holder)
+		bounty_add(by,holder,amount,true)
+}
+
 public EventDeath()
 {
 	new by = read_data(1),id = read_data(2)
@@ -630,6 +647,8 @@ public EventDeath()
 
 	if(person(by) && !outcast)
 		bounty_add(by,own,get_pcvar_num(p_Kill))
+	if(person(by))
+		civil_kill(by,id)
 }
 
 // ARP_JailMod: somebody cuffs a player (Data: him, who does it, 1 on or 0 off), or sends him to jail (who does it, him)

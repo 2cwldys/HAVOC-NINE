@@ -260,7 +260,8 @@
                 renames one or ends one. With the central books, renaming and ending are done by a site admin. docs\ARP_FACTIONS.txt.
    Bounties     arp_h9_wanted 1 (Bounties (ARP_H9Wanted, docs\ARP_WANTED.txt). 1: the Middle Sea Republic, the Insurrection and each player-made faction put a bounty on who
                 hurts, kills, cuffs, ties, gags or robs its people, or robs a shop or picks a lock in ...); arp_h9_wanted_hit 40, arp_h9_wanted_kill 750, arp_h9_wanted_crime
-                200 (What hurting (at most once a second), killing and each of the other crimes put on him); arp_h9_wanted_max 10000, arp_h9_wanted_sink 100 (The highest bounty
+                200 (What hurting (at most once a second), killing and each of the other crimes put on him); arp_h9_wanted_civil 750 (What killing a Proletarian bot in a
+                town puts on him, with the faction that holds the town; not on its own members and the Republic's); arp_h9_wanted_max 10000, arp_h9_wanted_sink 100 (The highest bounty
                 of one faction, and how much each bounty sinks in a minute of play (0: never)); arp_h9_wanted_attack 1000 (From this bounty on the bots of the Republic or the
                 Insurrection attack him on sight); arp_h9_wanted_pay 100, arp_h9_wanted_payee 1 (What paying costs, in percent of the bounty. 1: the player who is paid gets the
                 money); arp_h9_wanted_reward 100 (Who kills a wanted player gets this percentage of all the bounties on him into his wallet, and they are gone; a bot that kills

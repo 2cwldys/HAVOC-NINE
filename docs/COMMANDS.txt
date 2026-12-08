@@ -2744,6 +2744,9 @@
    arp_h9_wanted_kill  (cvar, plugin default 500; configs\arp\arp.cfg ships "750")
    arp_h9_wanted_crime  (cvar, plugin default 100; configs\arp\arp.cfg ships "200")
        What hurting (at most once a second), killing and each of the other crimes put on him. The other crimes count once a minute for the same victim; 0: they are none.
+   arp_h9_wanted_civil  (cvar, plugin default 0; configs\arp\arp.cfg ships "750")
+       What killing a Proletarian bot in a town puts on him, with the faction that holds the town. Members of that faction and of the Republic are free of it, and nobody is
+       wanted for it outside the towns, in a town the Proletarians hold or during a siege. 0: it is no crime.
    arp_h9_wanted_max  (cvar, default 10000; configs\arp\arp.cfg)
    arp_h9_wanted_sink  (cvar, default 100; configs\arp\arp.cfg)
        The highest bounty of one faction, and how much each bounty sinks in a minute of play (0: never).
