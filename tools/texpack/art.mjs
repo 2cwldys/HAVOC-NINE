@@ -8,7 +8,7 @@
 //
 // A rule names a texture and may leave out a source whose texture of that name is another thing:
 // h9_meridian.wad's glass_dark and glass_bright are leaded tiles and stay as they are. `own`: a texture of
-// the game's own maps (h9_tsrp_hiveport's glass), which has its picture whether the scan knows it or not.
+// the game's own maps (h9_tsrp_hive's glass), which has its picture whether the scan knows it or not.
 //
 // place.mjs asks artFor(); the files are written to <work>\art, each named by the sha256 of its own bytes.
 import crypto from "node:crypto";

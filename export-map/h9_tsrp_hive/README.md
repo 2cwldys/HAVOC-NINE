@@ -213,7 +213,7 @@ With 4.9 MB free on C: hlcsg ended in `Error: File write failure`; point `TEMP`/
   The shell stays thin because hlcsg lets the later brush win: a thicker one buries the real faces at a
   city's edge and opens see-through walls. The build stops if any drawn face lies inside a shell.
 
-`checkPlan` still reports 482 brushes with a zero-area face (decompiler leftovers). They are kept on
+`checkPlan` still reports 476 brushes with a zero-area face (decompiler leftovers). They are kept on
 purpose: those face planes bound their brushes, and hlcsg accepts them.
 
 ## Assets
