@@ -1,0 +1,2177 @@
+diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
+index d32a432..7f2872c 100644
+--- a/ref/gl/gl_context.c
++++ b/ref/gl/gl_context.c
+@@ -432,6 +432,8 @@ static void R_NewMap( void )
+ 
+ 	if( gEngfuncs.drawFuncs->R_NewMap != NULL )
+ 		gEngfuncs.drawFuncs->R_NewMap();
++
++	R_NewRenderPrepare();
+ }
+ 
+ static void R_FillRenderAPI( render_api_t *api )
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index 0ebbc53..c4855b9 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -395,6 +395,7 @@ void R_NewRenderRegisterCvars( void );
+ void R_NewRenderInit( void );
+ void R_NewRenderShutdown( void );
+ void R_NewRenderNewMap( void );
++void R_NewRenderPrepare( void );
+ void R_NewRenderBeginFrame( void );
+ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp );
+ qboolean R_NewRenderBindCaptureTarget( void );
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index 30cd01a..27680cb 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -104,6 +104,7 @@ CVAR_DEFINE_AUTO( h9_nr_shadow_res, "4096", FCVAR_ARCHIVE, "h9_nr_shadows: the s
+ CVAR_DEFINE_AUTO( h9_nr_shadow_self, "1", FCVAR_ARCHIVE, "h9_nr_shadows: your own player casts a shadow in first person too (0 off, 1 on)" );
+ CVAR_DEFINE_AUTO( h9_nr_emitters, "1", FCVAR_ARCHIVE, "h9_newrenderer: light from what glows, signs, neon, screens and light panels, onto what is near it (0 off, 1 normal, up to 3)" );
+ CVAR_DEFINE_AUTO( h9_nr_debug, "0", 0, "h9_newrenderer: show what the pass gives each face (0 off, 1 reflection strength, 2 lamp light gain, 3 material class); a face the pass does not draw keeps its texture" );
++CVAR_DEFINE_AUTO( h9_nr_ships, "1", FCVAR_ARCHIVE, "h9_newrenderer: the map's light on ships, changing as they move, and their shade on the ground (0 off: drawn as baked, 1 on, between: part of it)" );
+ CVAR_DEFINE_AUTO( h9_nr_ao_radius, "24", FCVAR_ARCHIVE, "h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96)" );
+ 
+ /*
+@@ -113,6 +114,7 @@ cvars
+ */
+ void R_NewRenderRegisterCvars( void )
+ {
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ships );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_newrenderer );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_specular );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_reflections );
+@@ -447,6 +449,7 @@ typedef struct
+ 	GLint uLightPos, uLightCol, uDlPos, uDlCol;
+ 	GLint uProbePos, uBoxMin, uBoxMax, uFog, uDebug;
+ 	GLint uAmb, uEmit, uPrevDepth, uPrevColor, uPrevVP, uSSR, uRefBase;
++	GLint uShip, uHullMin, uHullMax;
+ 	GLint uLightShadow, uShadowParm, uShadowAtlas, uContact, uShadowL, uShadowI, uShadowI2, uShadowT;
+ } nr_surface_program_t;
+ 
+@@ -515,7 +518,7 @@ static struct
+ 	// this frame
+ 	msurface_t **framesurfs;
+ 	texture_t **frametexs;
+-	int numframesurfs;
++	int numframesurfs, maxframesurfs;
+ 	vec4_t dlpos[4];
+ 	vec4_t dlcol[4];
+ 	vec4_t fog;
+@@ -558,9 +561,12 @@ static const char nr_surface_vs[] =
+ 	"varying vec3 vN;\n"
+ 	"varying vec3 vS;\n"
+ 	"varying vec3 vT;\n"
++	"uniform vec4 uShip;\n"
++	"varying vec4 vShip;\n"
+ 	"void main()\n"
+ 	"{\n"
+ 	"	gl_Position = ftransform();\n"
++	"	vShip = uShip.x > 0.0 ? vec4(gl_MultiTexCoord4.xyz, gl_MultiTexCoord4.w * uShip.x) : vec4(1.0, 1.0, 1.0, 0.0);\n"
+ 	"	vTc = gl_MultiTexCoord0.xy;\n"
+ 	"	vLm = gl_MultiTexCoord1.xy;\n"
+ 	"	vPos = (uObj * gl_Vertex).xyz;\n"
+@@ -612,6 +618,10 @@ static const char nr_surface_fs[] =
+ 	"varying vec3 vN;\n"
+ 	"varying vec3 vS;\n"
+ 	"varying vec3 vT;\n"
++	"uniform vec4 uShip;\n"      // x a ship's faces: how far they go to the map's light (0 not a ship), yzw what a dark baked outside is lifted by
++	"uniform vec4 uHullMin[4];\n" // the ships over the map's ground: their boxes; max.w 0 none
++	"uniform vec4 uHullMax[4];\n"
++	"varying vec4 vShip;\n"     // rgb the map's light here against the ship's baked average, a how much of it counts: 1 outside, 0 inside
+ 	"\n"
+ 	"float lum(vec3 c)\n"
+ 	"{\n"
+@@ -810,6 +820,7 @@ static const char nr_surface_fs[] =
+ 	"	vec3 f0 = mix(uMatF0.rgb, tinted, metal);\n"
+ 	"\n"
+ 	"	vec3 lm = vec3(0.75);\n"
++	"	vec3 lm0 = lm;\n"
+ 	"	vec3 Lg = N;\n"
+ 	"	if (uMode.w > 0.5)\n"
+ 	"	{\n"
+@@ -826,6 +837,10 @@ static const char nr_surface_fs[] =
+ 	"#ifdef NR_MODEL\n"
+ 	"	lm = uAmb.rgb;\n"
+ 	"	Lg = normalize(N * 0.5 + vec3(0.0, 0.0, 1.0));\n"
++	"#else\n"
++	"	lm0 = lm;\n"
++	"	if (vShip.a > 0.0)\n"
++	"		lm = mix(lm, min(vShip.rgb * (lm + uShip.yzw * uGlobal.x), vec3(uGlobal.x)), clamp(vShip.a, 0.0, 1.0));\n"
+ 	"#endif\n"
+ 		"\n"
+ 	"	float wsum = 0.0;\n"
+@@ -1027,9 +1042,41 @@ static const char nr_surface_fs[] =
+ 	"		cfac = 1.0 - contact * 0.4 * uShadowParm.w;\n"
+ 	"		keep *= cfac;\n"
+ 	"	}\n"
++	// a ship over the ground takes light from it: all of its outline when it stands, softer and weaker the higher it is
++	"	for (int k = 0; k < 4; k++)\n"
++	"	{\n"
++	"		if (uHullMax[k].w < 0.5)\n"
++	"			continue;\n"
++	"		float up = uHullMin[k].z - vPos.z;\n"
++	"		vec2 hs = (uHullMax[k].xy - uHullMin[k].xy) * 0.5;\n"
++	"		float soft = 64.0 + max(up, 0.0) * 0.8;\n"
++	"		vec2 in2 = clamp((hs + soft * 0.3 - abs(vPos.xy - (uHullMax[k].xy + uHullMin[k].xy) * 0.5)) / soft, 0.0, 1.0);\n"
++	"		in2 = in2 * in2 * (3.0 - 2.0 * in2);\n"
++	"		float rise = max(up, 0.0) / max(min(hs.x, hs.y), 1.0);\n"
++	"		float hull = in2.x * in2.y * smoothstep(-64.0, 0.0, up) * clamp(N.z * 0.6 + 0.4, 0.0, 1.0) / (1.0 + 1.2 * rise * rise);\n"
++	"		cfac *= 1.0 - 0.6 * hull;\n"
++	"		keep *= 1.0 - 0.6 * hull;\n"
++	"	}\n"
++	// the scene under a ship's pixel has the baked light: its share that stays, and the rest added in the new light's colour
++	"	vec3 shipx = vec3(0.0);\n"
++	"	if (vShip.a > 0.0)\n"
++	"	{\n"
++	"		vec3 q = lm / max(lm0, vec3(0.004));\n"
++	"		float stay = clamp(min(q.r, min(q.g, q.b)), 0.0, 1.0);\n"
++	"		shipx = max(lm - lm0 * stay, vec3(0.0)) * min(keep, 1.0);\n"
++	"		if (keep > 1.0)\n"
++	"		{\n"
++	"			shipx += (keep - 1.0) * lm;\n"
++	"			keep = 1.0;\n"
++	"		}\n"
++	"		keep *= stay;\n"
++	"	}\n"
+ 	"#endif\n"
+ 	"	vec3 nonalb = ((spec + dspec + espec) * (uMatA.z * uGlobal.y) + env) * cfac;\n"
+ 	"	vec3 albx = kd * (direct * 0.3 + emis * 0.3 + irr * (bounce * 0.2) + gi) * cfac;\n"
++	"#ifndef NR_MODEL\n"
++	"	albx += shipx;\n"
++	"#endif\n"
+ 	"	if (keep > 1.0)\n"
+ 	"	{\n"
+ 	"		albx += (keep - 1.0) * lm;\n"
+@@ -1480,6 +1527,7 @@ static qboolean NR_BuildFx( nr_fx_program_t *fx, const char *name, const char *f
+ 	fx->uAccent = pglGetUniformLocationARB( p, "uAccent" );
+ 	fx->uTime = pglGetUniformLocationARB( p, "uTime" );
+ 	fx->uLook = pglGetUniformLocationARB( p, "uLook" );
++	gEngfuncs.CL_ExtraUpdate(); // the engine's join screen goes on moving
+ 	return true;
+ }
+ 
+@@ -1490,6 +1538,7 @@ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *na
+ 	if( !p )
+ 		return false;
+ 
++	gEngfuncs.CL_ExtraUpdate();
+ 	sp->program = p;
+ 	sp->uBase = pglGetUniformLocationARB( p, "uBase" );
+ 	sp->uLight = pglGetUniformLocationARB( p, "uLight" );
+@@ -1528,6 +1577,9 @@ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *na
+ 	sp->uShadowAtlas = pglGetUniformLocationARB( p, "uShadowAtlas" );
+ 	sp->uShadowT = pglGetUniformLocationARB( p, "uShadowT" );
+ 	sp->uShadowI2 = pglGetUniformLocationARB( p, "uShadowI2" );
++	sp->uShip = pglGetUniformLocationARB( p, "uShip" );
++	sp->uHullMin = pglGetUniformLocationARB( p, "uHullMin" );
++	sp->uHullMax = pglGetUniformLocationARB( p, "uHullMax" );
+ 	return true;
+ }
+ 
+@@ -1896,7 +1948,7 @@ static qboolean NR_Blocking( int contents )
+ }
+ 
+ // the first leaf along p1 -> p2 that blocks; its contents, and where the line enters it; 0 when the line is clear
+-static int NR_TraceFirst( mnode_t *node, const vec3_t p1, const vec3_t p2, vec3_t hit )
++static int NR_TraceBsp( const model_t *mod, mnode_t *node, const vec3_t p1, const vec3_t p2, vec3_t hit )
+ {
+ 	while( node->contents >= 0 )
+ 	{
+@@ -1907,24 +1959,24 @@ static int NR_TraceFirst( mnode_t *node, const vec3_t p1, const vec3_t p2, vec3_
+ 
+ 		if( d1 >= 0.0f && d2 >= 0.0f )
+ 		{
+-			node = node_child( node, 0, WORLDMODEL );
++			node = node_child( node, 0, mod );
+ 			continue;
+ 		}
+ 
+ 		if( d1 < 0.0f && d2 < 0.0f )
+ 		{
+-			node = node_child( node, 1, WORLDMODEL );
++			node = node_child( node, 1, mod );
+ 			continue;
+ 		}
+ 
+ 		side = d1 < 0.0f;
+ 		VectorLerp( p1, d1 / ( d1 - d2 ), p2, mid );
+ 
+-		c = NR_TraceFirst( node_child( node, side, WORLDMODEL ), p1, mid, hit );
++		c = NR_TraceBsp( mod, node_child( node, side, mod ), p1, mid, hit );
+ 		if( c )
+ 			return c;
+ 
+-		return NR_TraceFirst( node_child( node, !side, WORLDMODEL ), mid, p2, hit );
++		return NR_TraceBsp( mod, node_child( node, !side, mod ), mid, p2, hit );
+ 	}
+ 
+ 	if( NR_Blocking( node->contents ))
+@@ -1937,6 +1989,11 @@ static int NR_TraceFirst( mnode_t *node, const vec3_t p1, const vec3_t p2, vec3_
+ 	return 0;
+ }
+ 
++static int NR_TraceFirst( mnode_t *node, const vec3_t p1, const vec3_t p2, vec3_t hit )
++{
++	return NR_TraceBsp( WORLDMODEL, node, p1, p2, hit );
++}
++
+ static qboolean NR_LineClear( const vec3_t p1, const vec3_t p2 )
+ {
+ 	return NR_TraceFirst( WORLDMODEL->nodes, p1, p2, NULL ) == 0;
+@@ -2894,6 +2951,10 @@ static int NR_GroupQ( float v )
+ static int NR_GroupCompare( const void *a, const void *b )
+ {
+ 	int ia = *(const int *)a, ib = *(const int *)b, k;
++	static unsigned int calls;
++
++	if( !( ++calls & 4095 ))
++		gEngfuncs.CL_ExtraUpdate(); // the engine's join screen goes on moving
+ 
+ 	for( k = 0; k < 3; k++ )
+ 	{
+@@ -2980,6 +3041,9 @@ static void NR_BuildSurfaceGroups( void )
+ 	{
+ 		int i = order[a];
+ 
++		if( !( a & 255 ))
++			gEngfuncs.CL_ExtraUpdate();
++
+ 		for( int b = a + 1; b < num; b++ )
+ 		{
+ 			int j = order[b], ri, rj;
+@@ -4199,6 +4263,8 @@ static void NR_FreeVBO( void )
+ }
+ 
+ // every face with one polygon into the buffer; the others are drawn vertex by vertex
++static qboolean NR_SubModel( const model_t *mod );
++
+ static void NR_BuildVBO( void )
+ {
+ 	int numverts = 0, numidx = 0;
+@@ -4223,6 +4289,26 @@ static void NR_BuildVBO( void )
+ 		numidx += ( surf->polys->numverts - 2 ) * 3;
+ 	}
+ 
++	for( int m = 1; m < gp_cl->nummodels; m++ )
++	{
++		const model_t *mod = CL_ModelHandle( m );
++		int n = 0;
++
++		if( !NR_SubModel( mod ))
++			continue;
++		for( int i = 0; i < mod->numsurfaces; i++ )
++		{
++			if( mod->surfaces[i].polys )
++				n += Q_max( 0, mod->surfaces[i].polys->numverts - 2 ) * 3;
++		}
++		numidx = Q_max( numidx, n );
++	}
++
++	if( !numidx )
++		return;
++	nrvb.maxidx = numidx;
++	nrvb.idx = Mem_Malloc( r_temppool, sizeof( unsigned int ) * numidx );
++	nrvb.sort = Mem_Malloc( r_temppool, sizeof( msurface_t * ) * nr.maxframesurfs );
+ 	if( !numverts )
+ 		return;
+ 
+@@ -4259,10 +4345,6 @@ static void NR_BuildVBO( void )
+ 	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, sizeof( float ) * NR_VB_FLOATS * numverts, data, GL_STATIC_DRAW_ARB );
+ 	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
+ 	Mem_Free( data );
+-
+-	nrvb.maxidx = numidx;
+-	nrvb.idx = Mem_Malloc( r_temppool, sizeof( unsigned int ) * numidx );
+-	nrvb.sort = Mem_Malloc( r_temppool, sizeof( msurface_t * ) * Q_max( 1, WORLDMODEL->numsurfaces ));
+ }
+ 
+ // the run gathered so far, in one call
+@@ -4275,206 +4357,1541 @@ static void NR_FlushRun( void )
+ 	nrvb.numidx = 0;
+ }
+ 
+-static void NR_FreeWorld( void )
+-{
+-	NR_FreeProbeTextures();
+-	NR_FreeVBO();
+-	NR_FreeTarget( &nr.scratch );
++/*
++================
++ships (h9_nr_ships)
+ 
+-	if( nr.tex )
+-	{
+-		for( int i = 0; i < nr.numtex; i++ )
+-		{
+-			if( nr.tex[i].normalmap && !nr.tex[i].cached )
+-				GL_FreeTexture( nr.tex[i].normalmap );
+-		}
+-		Mem_Free( nr.tex );
+-	}
++A second BSP in the running map (a ship in a bay, landing or taking off) has its own lightmaps, baked away from this
++map. Its inside keeps them. Its outside is lit by the map it is in:
+ 
+-	if( nr.texhash ) Mem_Free( nr.texhash );
+-	if( nr.lights ) Mem_Free( nr.lights );
+-	NR_FreeSurfaceGroups();
+-	if( nr.surfs ) Mem_Free( nr.surfs );
+-	if( nr.framesurfs ) Mem_Free( nr.framesurfs );
+-	if( nr.frametexs ) Mem_Free( nr.frametexs );
+-	if( nr.mattxt ) Mem_Free( nr.mattxt );
+-	if( nr.texlights ) Mem_Free( nr.texlights );
+-	nr.texlights = NULL;
+-	nr.numtexlights = 0;
++- the light field: at points NR_FIELD_STEP apart, how much light arrives from six sides, from the map's lamps, sun and
++  sky and from its lit walls and floors. A point is worked out once, when a ship comes near or is due at a landing bay.
++- what a lamp, the sun, the sky and a lit wall are worth is measured on the map itself: its own faces' lightmaps against
++  the same sums at the same places (NR_FieldFit). A map with nothing to measure (open space) leaves ships as baked.
++- a vertex of the ship knows once and for all how open it is to the outside (rays through the ship's own BSP). Its light
++  is read from the field where the ship is now, so it changes as the ship moves.
++- the pass brings the lightmap from the ship's own average outside to that light.
+ 
+-	nr.tex = NULL;
+-	nr.texhash = NULL;
+-	nr.lights = NULL;
+-	nr.surfs = NULL;
+-	nr.framesurfs = NULL;
+-	nr.frametexs = NULL;
+-	nr.mattxt = NULL;
+-	nr.numtex = nr.numlights = nr.numprobes = nr.nummattxt = 0;
+-	nr.texhashmask = 0;
+-	nr.mattxt_loaded = false;
+-	nr.world = NULL;
+-	nr.worldname[0] = '\0';
+-	nr.numsurfaces = 0;
+-	nr_world_collect = false;
+-}
++A ship also takes light from the ground under it, by its box (uHullMin, uHullMax). ASCII only.
++================
++*/
++#define NR_SUBS          16
++#define NR_SUB_SHIPS     16     // ships in the map at a time
++#define NR_SUB_HULLS     4      // ships that shade the ground, the shader's uHullMin
++#define NR_SUB_RAYS      24
++#define NR_FIELD_STEP    160.0f
++#define NR_FIELD_HASH    16384
++#define NR_FIELD_MAX     24576
++#define NR_FIELD_RAYS    64
++#define NR_FIELD_LAMPS   24
++#define NR_FIELD_PARTS   5      // lamps, what glows, the sun, the sky, lit faces
++#define NR_FIELD_VALUES  7      // the same with the sky's red, green and blue apart
++#define NR_SHIP_DARK     0.12f  // an outside baked darker than this is lifted to it first
++#define NR_LM_GAMMA      0.55f  // the compilers' own: a lightmap's byte is the light to this power
+ 
+-static void NR_BuildWorld( void )
++typedef struct
+ {
+-	double start = gEngfuncs.pfnTime();
+-	int size, maxprobes;
++	vec3_t pos, normal;
++	float out;       // 0 inside the ship, 1 its outside
++	vec3_t start;    // where its rays begin
++} nr_subvert_t;
+ 
+-	NR_FreeWorld();
+-	nrtc_serial++;
++typedef struct
++{
++	model_t *model;
++	nr_surface_t *surfs;
++	GLuint vbo;
++	int numverts;        // in the buffer
++	int *vertof;         // a buffer vertex's place in verts
++	nr_subvert_t *verts; // every place and normal once
++	int num;
++	vec3_t baked;        // what its outside is lit with as baked, 0 to 1 as the screen shows it
++	qboolean lit;        // it has an outside
++} nr_sub_t;
+ 
+-	nr.world = WORLDMODEL;
+-	Q_strncpy( nr.worldname, WORLDMODEL->name, sizeof( nr.worldname ));
+-	nr.numsurfaces = WORLDMODEL->numsurfaces;
+-	nr.buildserial = nr.mapserial;
++typedef struct
++{
++	const cl_entity_t *ent;
++	const nr_sub_t *sub;
++	vec3_t origin;
++	int seen;            // the frame it was last in the map
++	double time;
++	int lo[3], dim[3];   // the field's points round it
++	int *cell;
++	byte *open;
++	int numcells, maxcells;
++	qboolean waiting;    // some of them are still to work out
++	qboolean stale;      // it moved, or a point was worked out
++	qboolean settling;   // on its way from the last light to the new one
++	qboolean first;
++	vec3_t at;           // where its light was read last
++	float *want, *now;   // per place: red, green, blue
++	float *data;         // per buffer vertex: the same and how open it is
++	GLuint vbo;
++	int probe;
++} nr_ship_t;
+ 
+-	NR_LoadMaterialsTxt();
+-	NR_ParseTexLights();
+-	NR_ParsePostFx();
++typedef struct
++{
++	int key[3];
++	int next;
++	short state;         // 0 to work out, 1 open, -1 in a wall
++	short links;         // a clear line to the next point: 1 in x, 2 in y, 4 in z
++	float light[6][3];   // arriving on a face that looks +x -x +y -y +z -z
++} nr_fieldcell_t;
+ 
+-	// the textures: material, relief, gloss
+-	nr.numtex = WORLDMODEL->numtextures;
+-	nr.tex = Mem_Calloc( r_temppool, sizeof( nr_texture_t ) * Q_max( 1, nr.numtex ));
++static nr_sub_t nrsubs[NR_SUBS];
++static int nrsub_num;
++static nr_ship_t nrships[NR_SUB_SHIPS];
++static const nr_sub_t *nrsub_cur;   // whose faces are being drawn, NULL the map's
++static const nr_ship_t *nrship_cur;
++static int nrship_frame;
+ 
+-	nr.texhashmask = 1;
+-	while( nr.texhashmask < nr.numtex * 2 )
+-		nr.texhashmask <<= 1;
+-	nr.texhash = Mem_Calloc( r_temppool, sizeof( int ) * nr.texhashmask );
+-	nr.texhashmask--;
++static struct
++{
++	nr_fieldcell_t *cells;
++	int num, done;       // in the order they were asked for; the first done are worked out
++	int *hash;
++	qboolean on;         // the map could be measured
++	float worth[NR_FIELD_VALUES];
++	float error;         // the middle error of the measurement, 1 none
++	int samples;
++	vec3_t dirs[NR_FIELD_RAYS];
++} nrfield;
+ 
+-	for( int i = 0; i < nr.numtex; i++ )
++static qboolean NR_SubModel( const model_t *mod )
++{
++	return mod && mod->type == mod_brush && mod->surfaces && mod->nodes && mod->surfaces != WORLDMODEL->surfaces && !Q_strchr( mod->name, '*' );
++}
++
++static const nr_sub_t *NR_FindSub( const model_t *mod )
++{
++	for( int i = 0; i < nrsub_num && mod; i++ )
+ 	{
+-		texture_t *t = WORLDMODEL->textures[i];
++		if( nrsubs[i].model->surfaces == mod->surfaces )
++			return &nrsubs[i];
++	}
++	return NULL;
++}
+ 
+-		nr.tex[i].texture = t;
+-		if( !t )
+-			continue;
++static const nr_surface_t *NR_SurfData( const msurface_t *surf )
++{
++	return nrsub_cur ? &nrsub_cur->surfs[surf - nrsub_cur->model->surfaces] : &nr.surfs[surf - WORLDMODEL->surfaces];
++}
+ 
+-		nr.tex[i].mat = NR_MaterialForTexture( t->name );
+-		nr.tex[i].floormat = NR_FloorMaterial( nr.tex[i].mat, t->name );
++// a lightmap byte as the screen shows it, 0 to 1 (R_BuildLightMap)
++static float NR_LightShown( float b )
++{
++	int scale = gl_overbright.value ? (( R_HasEnabledVBO() && !r_vbo_overbrightmode.value ) ? 171 : 256 ) : (int)( pow( 2.0f, 1.0f / v_lightgamma->value ) * 256 + 0.5 );
++	float t = bound( 0.0f, b * 264.0f * scale / 16384.0f, 1022.99f );
++	int i = (int)t;
+ 
+-		if( i != tr.skytexturenum && Q_strnicmp( t->name, "sky", 3 ))
+-			NR_TextureDataCached( &nr.tex[i], i, nr.tex[i].mat != NR_MAT_LIGHT && !t->fb_texturenum );
++	if( FBitSet( gp_host->features, ENGINE_LINEAR_GAMMA_SPACE ))
++		return t / 1023.0f;
++	return ( tr.lightgammatable[i] + ( tr.lightgammatable[i + 1] - (float)tr.lightgammatable[i] ) * ( t - i )) / 1023.0f;
++}
+ 
+-		NR_HashTexture( i );
++// the light baked into a face at a point of it, linear, 1 for a full byte; its always-on style only
++static qboolean NR_FaceLight( const msurface_t *surf, const vec3_t at, vec3_t light )
++{
++	const mextrasurf_t *info = surf->info;
++	float s, t;
++	int size, w, h, map;
++	const color24 *lm;
++
++	if( !surf->samples || !info || FBitSet( surf->flags, SURF_DRAWTILED|SURF_DRAWSKY|SURF_DRAWTURB ))
++		return false;
++
++	for( map = 0; map < MAXLIGHTMAPS && surf->styles[map] != 0; map++ )
++	{
++		if( surf->styles[map] == 255 )
++			return false;
+ 	}
++	if( map == MAXLIGHTMAPS )
++		return false;
+ 
+-	double t_tex = gEngfuncs.pfnTime();
+-	nr.surfs = Mem_Calloc( r_temppool, sizeof( nr_surface_t ) * Q_max( 1, nr.numsurfaces ));
+-	nr.framesurfs = Mem_Calloc( r_temppool, sizeof( msurface_t * ) * Q_max( 1, nr.numsurfaces ));
+-	nr.frametexs = Mem_Calloc( r_temppool, sizeof( texture_t * ) * Q_max( 1, nr.numsurfaces ));
++	s = DotProduct( at, info->lmvecs[0] ) + info->lmvecs[0][3] - info->lightmapmins[0];
++	t = DotProduct( at, info->lmvecs[1] ) + info->lmvecs[1][3] - info->lightmapmins[1];
++	size = gEngfuncs.Mod_SampleSizeForFace( surf );
++	w = info->lightextents[0] / size + 1;
++	h = info->lightextents[1] / size + 1;
++	lm = surf->samples + map * w * h + bound( 0, (int)( t / size + 0.5f ), h - 1 ) * w + bound( 0, (int)( s / size + 0.5f ), w - 1 );
+ 
+-	// the lights
+-	nr.lights = Mem_Calloc( r_temppool, sizeof( nr_light_t ) * NR_MAX_LIGHTS );
+-	NR_ParseLights();
+-	NR_AddEmitters();
+-	NR_BuildSurfaceGroups();
+-	NR_AssignSurfaceLights();
+-	double t_lights = gEngfuncs.pfnTime();
++	light[0] = powf( lm->r / 255.0f, 1.0f / NR_LM_GAMMA );
++	light[1] = powf( lm->g / 255.0f, 1.0f / NR_LM_GAMMA );
++	light[2] = powf( lm->b / 255.0f, 1.0f / NR_LM_GAMMA );
++	return true;
++}
+ 
+-	// the probes: placed now, captured over the next frames
+-	maxprobes = bound( 0, (int)h9_nr_probes.value, NR_MAX_PROBES );
+-	size = bound( 32, (int)h9_nr_probe_size.value, 512 );
+-	size = 1 << (int)ceilf( log2f( (float)size ));
+-	if( size > glConfig.max_cubemap_size && glConfig.max_cubemap_size > 0 )
+-		size = glConfig.max_cubemap_size;
++// the world's face a short line crosses
++static const msurface_t *NR_FaceOnLine( mnode_t *node, const vec3_t p1, const vec3_t p2, vec3_t at )
++{
++	while( node->contents >= 0 )
++	{
++		float d1 = PlaneDiff( p1, node->plane ), d2 = PlaneDiff( p2, node->plane );
++		int side = d1 < 0.0f, first, num;
++		const msurface_t *found;
++		vec3_t mid;
+ 
+-	nr.probesize = size;
+-	nr.probes_wanted = maxprobes;
+-	NR_PlaceProbes( h9_nr_reflections.value > 0.0f ? maxprobes : 0 );
+-	NR_AssignSurfaceProbes();
+-	NR_BuildVBO();
+-	gEngfuncs.Con_Reportf( "h9_newrenderer: textures %.0f ms, lights %.0f ms, probes %.0f ms\n", ( t_tex - start ) * 1000.0, ( t_lights - t_tex ) * 1000.0, ( gEngfuncs.pfnTime() - t_lights ) * 1000.0 );
++		if(( d2 < 0.0f ) == side )
++		{
++			node = node_child( node, side, WORLDMODEL );
++			continue;
++		}
+ 
+-	// back to the texture the old path expects on the first unit
+-	GL_SelectTexture( XASH_TEXTURE0 );
++		VectorLerp( p1, d1 / ( d1 - d2 ), p2, mid );
++		if(( found = NR_FaceOnLine( node_child( node, side, WORLDMODEL ), p1, mid, at )) != NULL )
++			return found;
+ 
+-	if( gEngfuncs.pfnGetCvarFloat( "developer" ) >= 1.0f )
+-		NR_Coverage( true );
++		first = node_firstsurface( node, WORLDMODEL );
++		num = node_numsurfaces( node, WORLDMODEL );
++		for( int i = 0; i < num; i++ )
++		{
++			const msurface_t *surf = &WORLDMODEL->surfaces[first + i];
++			const mextrasurf_t *info = surf->info;
++			float s, t;
+ 
+-	gEngfuncs.Con_Reportf( "h9_newrenderer: %s: %d textures, %d lights, %d probes, in %.0f ms\n", nr.worldname, nr.numtex, nr.numlights, nr.numprobes, ( gEngfuncs.pfnTime() - start ) * 1000.0 );
+-}
++			if( !info || FBitSet( surf->flags, SURF_DRAWTILED ) || ( FBitSet( surf->flags, SURF_PLANEBACK ) != 0 ) != side )
++				continue;
++			s = DotProduct( mid, info->lmvecs[0] ) + info->lmvecs[0][3] - info->lightmapmins[0];
++			t = DotProduct( mid, info->lmvecs[1] ) + info->lmvecs[1][3] - info->lightmapmins[1];
++			if( s >= 0.0f && t >= 0.0f && s <= info->lightextents[0] && t <= info->lightextents[1] )
++			{
++				VectorCopy( mid, at );
++				return surf;
++			}
++		}
+ 
+-static void NR_FreeAll( void )
+-{
+-	if( nr_halo_program )
+-		pglDeleteObjectARB( nr_halo_program );
+-	nr_halo_program = 0;
+-	nr_halo_failed = false;
+-	NR_FreeShadows();
+-	NR_FreeWorld();
+-	NR_FreePrograms();
++		return NR_FaceOnLine( node_child( node, !side, WORLDMODEL ), mid, p2, at );
++	}
+ 
+-	NR_FreeComposite();
+-	nr.haveproj = false;
++	return NULL;
+ }
+ 
+-static qboolean NR_On( void )
++// evenly over the sphere
++static void NR_SphereDirs( vec3_t *dirs, int num )
+ {
+-	return h9_newrenderer.value >= 1.0f && !nr.failed;
+-}
++	for( int i = 0; i < num; i++ )
++	{
++		float z = 1.0f - ( 2.0f * i + 1.0f ) / num, r = sqrtf( Q_max( 0.0f, 1.0f - z * z )), a = i * 2.39996323f, s, c;
+ 
+-// the data was built for the map that is loaded now
+-static qboolean NR_Ready( void )
+-{
+-	return WORLDMODEL && nr.world == WORLDMODEL && nr.surfs && nr.buildserial == nr.mapserial && nr.numsurfaces == WORLDMODEL->numsurfaces;
++		SinCos( a, &s, &c );
++		VectorSet( dirs[i], r * c, r * s, z );
++	}
+ }
+ 
+-/*
+-================
+-R_NewRenderNewMap
+-
+-GL_BuildLightmaps calls it for every map that loads; the data is built again on the next frame
+-================
+-*/
+-void R_NewRenderNewMap( void )
++// what reaches a point on faces with these normals, part by part, before it is known what each part is worth
++static void NR_FieldParts( const vec3_t p, const vec3_t *normals, int num, float ( *out )[NR_FIELD_PARTS][3] )
+ {
+-	nr.mapserial++;
+-}
++	int lamp[NR_FIELD_LAMPS], lamps = 0;
++	float best[NR_FIELD_LAMPS], weight[6];
+ 
+-/*
+-================
+-R_NewRenderBeginFrame
++	memset( out, 0, sizeof( *out ) * num );
++	memset( weight, 0, sizeof( weight ));
+ 
+-frees everything when h9_newrenderer went to 0, forgets a failure then
+-================
+-*/
+-void R_NewRenderBeginFrame( void )
+-{
+-	if( h9_newrenderer.value < 1.0f )
++	for( int i = 0; i < nr.numlights; i++ )
+ 	{
+-		if( nr.tex || nr.ldr.fbo || nr.numprobes )
++		const nr_light_t *l = &nr.lights[i];
++		float s, d2;
++		vec3_t d;
++		int j;
++
++		if( l->type == NR_LIGHT_SUN )
+ 		{
+-			qboolean programs = nr.programs;
+-			nr_surface_program_t surf = nr.surf, model = nr.model, split = nr.split;
+-			nr_fx_program_t up = nr.fx_up;
+-			nr_fx_program_t fx[5] = { nr.fx_bright, nr.fx_blur, nr.fx_ao, nr.fx_comp, nr.fx_copy };
++			if( !NR_LightVisible( l, p ))
++				continue;
++			for( int k = 0; k < num; k++ )
++			{
++				float facing = -DotProduct( l->dir, normals[k] );
++				if( facing > 0.0f )
++					VectorMA( out[k][2], facing * l->intensity / 100.0f, l->color, out[k][2] );
++			}
++			continue;
++		}
+ 
+-			// the programs stay compiled for the next switch on
+-			nr.programs = false;
+-			memset( &nr.surf, 0, sizeof( nr.surf ));
+-			memset( &nr.model, 0, sizeof( nr.model ));
+-			memset( &nr.split, 0, sizeof( nr.split ));
+-			memset( &nr.fx_up, 0, sizeof( nr.fx_up ));
+-			memset( &nr.fx_bright, 0, sizeof( nr.fx_bright ));
+-			memset( &nr.fx_blur, 0, sizeof( nr.fx_blur ));
+-			memset( &nr.fx_ao, 0, sizeof( nr.fx_ao ));
+-			memset( &nr.fx_comp, 0, sizeof( nr.fx_comp ));
+-			memset( &nr.fx_copy, 0, sizeof( nr.fx_copy ));
+-			NR_FreeAll();
+-			nr.programs = programs;
+-			nr.surf = surf;
+-			nr.model = model;
+-			nr.split = split;
+-			nr.fx_up = up;
+-			nr.fx_bright = fx[0]; nr.fx_blur = fx[1]; nr.fx_ao = fx[2]; nr.fx_comp = fx[3]; nr.fx_copy = fx[4];
++		VectorSubtract( l->origin, p, d );
++		d2 = DotProduct( d, d );
++		if( d2 > 2.25f * l->range * l->range )
++			continue;
++		s = l->intensity / Q_max( d2, 1024.0f );
++		if( lamps == NR_FIELD_LAMPS && s <= best[lamps - 1] )
++			continue;
++		for( j = lamps < NR_FIELD_LAMPS ? lamps++ : lamps - 1; j > 0 && best[j - 1] < s; j-- )
++		{
++			best[j] = best[j - 1];
++			lamp[j] = lamp[j - 1];
+ 		}
+-		nr.failed = false;
++		best[j] = s;
++		lamp[j] = i;
+ 	}
+-}
++
++	for( int i = 0; i < lamps; i++ )
++	{
++		const nr_light_t *l = &nr.lights[lamp[i]];
++		int part = ( l->type == NR_LIGHT_TEXTURE || l->emit > 0.0f ) ? 1 : 0;
++		float give = best[i] * 30.0f, dist;
++		vec3_t d;
++
++		VectorSubtract( l->origin, p, d );
++		dist = Q_max( VectorNormalizeLength( d ), 1.0f );
++		if( l->type == NR_LIGHT_SPOT )
++			give *= bound( 0.0f, ( -DotProduct( d, l->dir ) - l->cone ) / 0.15f, 1.0f );
++		else if( l->type == NR_LIGHT_TEXTURE )
++			give *= Q_max( 0.0f, -DotProduct( d, l->dir ));
++		if( give <= 0.0f )
++			continue;
++		// a lamp sits on or in its fitting
++		if( dist > 16.0f )
++		{
++			vec3_t end;
++
++			VectorMA( l->origin, -Q_min( 8.0f, dist * 0.5f ), d, end );
++			if( !NR_LineClear( p, end ))
++				continue;
++		}
++		for( int k = 0; k < num; k++ )
++		{
++			float facing = DotProduct( d, normals[k] );
++			if( facing > 0.0f )
++				VectorMA( out[k][part], give * facing, l->color, out[k][part] );
++		}
++	}
++
++	for( int i = 0; i < NR_FIELD_RAYS; i++ )
++	{
++		const float *dir = nrfield.dirs[i];
++		vec3_t end, hit, a, b, at, light;
++		qboolean any = false;
++		int c;
++
++		for( int k = 0; k < num && !any; k++ )
++			any = DotProduct( dir, normals[k] ) > 0.0f;
++		if( !any )
++			continue;
++
++		VectorMA( p, 8192.0f, dir, end );
++		VectorClear( light );
++		VectorClear( hit );
++		c = NR_TraceFirst( WORLDMODEL->nodes, p, end, hit );
++		if( c == CONTENTS_SOLID )
++		{
++			const msurface_t *surf;
++
++			VectorMA( hit, -2.0f, dir, a );
++			VectorMA( hit, 2.0f, dir, b );
++			surf = NR_FaceOnLine( WORLDMODEL->nodes, a, b, at );
++			if( !surf || !NR_FaceLight( surf, at, light ))
++				VectorClear( light );
++		}
++
++		for( int k = 0; k < num; k++ )
++		{
++			float facing = DotProduct( dir, normals[k] );
++
++			if( facing <= 0.0f )
++				continue;
++			weight[k] += facing;
++			if( c == CONTENTS_SKY )
++			{
++				out[k][3][0] += facing;
++				out[k][3][1] += facing;
++				out[k][3][2] += facing;
++			}
++			else VectorMA( out[k][4], facing, light, out[k][4] );
++		}
++	}
++
++	for( int k = 0; k < num; k++ )
++	{
++		if( weight[k] > 0.0f )
++		{
++			VectorScale( out[k][3], 1.0f / weight[k], out[k][3] );
++			VectorScale( out[k][4], 1.0f / weight[k], out[k][4] );
++		}
++	}
++}
++
++static float NR_FieldSum( float parts[NR_FIELD_PARTS][3], int channel )
++{
++	return parts[0][channel] * nrfield.worth[0] + parts[1][channel] * nrfield.worth[1] + parts[2][channel] * nrfield.worth[2]
++		+ parts[3][channel] * nrfield.worth[3 + channel] + parts[4][channel] * nrfield.worth[6];
++}
++
++/*
++================
++the landing bays of the map, where ships are due: info_h9_dock's origin and size
++================
++*/
++typedef struct
++{
++	vec3_t origin, size;
++} nr_bay_t;
++
++static int NR_ReadBays( nr_bay_t *bays, int max )
++{
++	char *data = WORLDMODEL->entities;
++	char token[2048], key[64];
++	int num = 0;
++
++	while( data && num < max && ( data = COM_ParseFile( data, token, sizeof( token ))) != NULL && token[0] == '{' )
++	{
++		nr_bay_t bay;
++		qboolean dock = false;
++
++		memset( &bay, 0, sizeof( bay ));
++		while(( data = COM_ParseFile( data, token, sizeof( token ))) != NULL && token[0] != '}' )
++		{
++			Q_strncpy( key, token, sizeof( key ));
++			if( !( data = COM_ParseFile( data, token, sizeof( token ))))
++				break;
++			if( !Q_stricmp( key, "classname" ))
++				dock = !Q_stricmp( token, "info_h9_dock" );
++			else if( !Q_stricmp( key, "origin" ))
++				sscanf( token, "%f %f %f", &bay.origin[0], &bay.origin[1], &bay.origin[2] );
++			else if( !Q_stricmp( key, "size" ))
++				sscanf( token, "%f %f %f", &bay.size[0], &bay.size[1], &bay.size[2] );
++		}
++		if( dock )
++			bays[num++] = bay;
++	}
++
++	return num;
++}
++
++/*
++================
++NR_FieldFit
++
++what each part is worth on this map: least squares over faces of the map, none of it negative, faces that fit badly (a
++lamp the list does not have) counted less and less
++================
++*/
++static int NR_FloatCompare( const void *a, const void *b )
++{
++	float x = *(const float *)a, y = *(const float *)b;
++
++	return x < y ? -1 : x > y;
++}
++
++static void NR_FieldFit( const nr_bay_t *bays, int numbays )
++{
++	enum { MOST = 480 };
++	typedef struct
++	{
++		float parts[NR_FIELD_PARTS][3];
++		vec3_t light;
++		float weight;
++	} sample_t;
++	const int first = WORLDMODEL->firstmodelsurface, count = WORLDMODEL->nummodelsurfaces;
++	sample_t *samples = Mem_Calloc( r_temppool, sizeof( sample_t ) * MOST );
++	int *pick = Mem_Calloc( r_temppool, sizeof( int ) * Q_max( 1, count ));
++	float errors[MOST];
++	int picks = 0, num = 0;
++
++	for( int closeby = numbays > 0; closeby >= 0 && picks < 120; closeby-- )
++	{
++		picks = 0;
++		for( int i = first; i < first + count; i++ )
++		{
++			const msurface_t *surf = &WORLDMODEL->surfaces[i];
++			const mextrasurf_t *info = surf->info;
++
++			if( !surf->samples || !surf->polys || !info || FBitSet( surf->flags, SURF_DRAWTILED|SURF_DRAWSKY|SURF_DRAWTURB ) || info->lightextents[0] < 48 || info->lightextents[1] < 48 )
++				continue;
++			if( closeby )
++			{
++				qboolean close = false;
++
++				for( int k = 0; k < numbays && !close; k++ )
++					close = VectorDistance( info->origin, bays[k].origin ) < 2600.0f;
++				if( !close )
++					continue;
++			}
++			pick[picks++] = i;
++		}
++	}
++
++	for( int i = 0; i < Q_min( picks, MOST ); i++ )
++	{
++		const msurface_t *surf = &WORLDMODEL->surfaces[pick[picks > MOST ? (int)((double)i * picks / MOST ) : i]];
++		sample_t *s = &samples[num];
++		vec3_t normal, p;
++
++		VectorCopy( surf->plane->normal, normal );
++		if( FBitSet( surf->flags, SURF_PLANEBACK ))
++			VectorNegate( normal, normal );
++		// its own middle, from its corners: a bounding box's may lie outside it
++		VectorClear( p );
++		for( int k = 0; k < surf->polys->numverts; k++ )
++			VectorAdd( p, surf->polys->verts[k], p );
++		VectorScale( p, 1.0f / surf->polys->numverts, p );
++		if( !NR_FaceLight( surf, p, s->light ))
++			continue;
++		VectorMA( p, 4.0f, normal, p );
++		if( !NR_PointOpen( p ))
++			continue;
++		NR_FieldParts( p, (const vec3_t *)&normal, 1, &s->parts );
++		s->weight = 1.0f;
++		num++;
++	}
++
++	memset( nrfield.worth, 0, sizeof( nrfield.worth ));
++	nrfield.samples = num;
++	nrfield.on = false;
++	nrfield.error = 0.0f;
++
++	for( int round = 0; round < 4 && num >= 24; round++ )
++	{
++		double m[NR_FIELD_VALUES][NR_FIELD_VALUES], v[NR_FIELD_VALUES], x[NR_FIELD_VALUES];
++
++		memset( m, 0, sizeof( m ));
++		memset( v, 0, sizeof( v ));
++		memset( x, 0, sizeof( x ));
++		for( int i = 0; i < num; i++ )
++		{
++			const sample_t *s = &samples[i];
++			float lum = ( s->light[0] + s->light[1] + s->light[2] ) / 3.0f;
++			double w = s->weight / (( lum + 0.02 ) * ( lum + 0.02 ));
++
++			for( int c = 0; c < 3; c++ )
++			{
++				double row[NR_FIELD_VALUES] = { s->parts[0][c], s->parts[1][c], s->parts[2][c], 0, 0, 0, s->parts[4][c] };
++
++				row[3 + c] = s->parts[3][c];
++				for( int a = 0; a < NR_FIELD_VALUES; a++ )
++				{
++					v[a] += w * row[a] * s->light[c];
++					for( int b = 0; b < NR_FIELD_VALUES; b++ )
++						m[a][b] += w * row[a] * row[b];
++				}
++			}
++		}
++		for( int pass = 0; pass < 400; pass++ )
++		{
++			for( int a = 0; a < NR_FIELD_VALUES; a++ )
++			{
++				double rest = v[a];
++
++				if( m[a][a] < 1.0e-9 )
++					continue;
++				for( int b = 0; b < NR_FIELD_VALUES; b++ )
++				{
++					if( b != a )
++						rest -= m[a][b] * x[b];
++				}
++				x[a] = Q_max( 0.0, rest / m[a][a] );
++			}
++		}
++		for( int a = 0; a < NR_FIELD_VALUES; a++ )
++			nrfield.worth[a] = x[a];
++
++		for( int i = 0; i < num; i++ )
++		{
++			sample_t *s = &samples[i];
++			float got = ( NR_FieldSum( s->parts, 0 ) + NR_FieldSum( s->parts, 1 ) + NR_FieldSum( s->parts, 2 )) / 3.0f;
++			float was = ( s->light[0] + s->light[1] + s->light[2] ) / 3.0f;
++
++			errors[i] = fabsf( logf(( got + 0.02f ) / ( was + 0.02f )));
++			s->weight = 1.0f / ( 1.0f + 4.0f * errors[i] * errors[i] );
++		}
++		qsort( errors, num, sizeof( float ), NR_FloatCompare );
++		nrfield.error = expf( errors[num / 2] );
++		nrfield.on = true;
++	}
++
++	Mem_Free( samples );
++	Mem_Free( pick );
++}
++
++/*
++================
++the field's points
++================
++*/
++static int NR_FieldCell( int x, int y, int z, qboolean make )
++{
++	const unsigned int h = ((unsigned int)x * 73856093u ^ (unsigned int)y * 19349663u ^ (unsigned int)z * 83492791u ) & ( NR_FIELD_HASH - 1 );
++	nr_fieldcell_t *c;
++
++	for( int i = nrfield.hash[h]; i; i = nrfield.cells[i - 1].next )
++	{
++		c = &nrfield.cells[i - 1];
++		if( c->key[0] == x && c->key[1] == y && c->key[2] == z )
++			return i - 1;
++	}
++
++	if( !make || nrfield.num >= NR_FIELD_MAX )
++		return -1;
++
++	c = &nrfield.cells[nrfield.num];
++	memset( c, 0, sizeof( *c ));
++	c->key[0] = x;
++	c->key[1] = y;
++	c->key[2] = z;
++	c->next = nrfield.hash[h];
++	nrfield.hash[h] = ++nrfield.num;
++	return nrfield.num - 1;
++}
++
++static void NR_FieldWork( nr_fieldcell_t *c )
++{
++	static const vec3_t sides[6] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
++	float parts[6][NR_FIELD_PARTS][3];
++	vec3_t p;
++
++	VectorSet( p, c->key[0] * NR_FIELD_STEP, c->key[1] * NR_FIELD_STEP, c->key[2] * NR_FIELD_STEP );
++	if( !NR_PointOpen( p ))
++	{
++		c->state = -1;
++		return;
++	}
++
++	for( int k = 0; k < 3; k++ )
++	{
++		vec3_t to;
++
++		VectorMA( p, NR_FIELD_STEP, sides[k * 2], to );
++		if( NR_LineClear( p, to ))
++			c->links |= 1 << k;
++	}
++
++	NR_FieldParts( p, sides, 6, parts );
++	for( int k = 0; k < 6; k++ )
++	{
++		for( int i = 0; i < 3; i++ )
++			c->light[k][i] = NR_FieldSum( parts[k], i );
++	}
++	c->state = 1;
++}
++
++static void NR_FieldAsk( const vec3_t mins, const vec3_t maxs )
++{
++	int lo[3], hi[3];
++
++	for( int k = 0; k < 3; k++ )
++	{
++		lo[k] = (int)floorf( mins[k] / NR_FIELD_STEP );
++		hi[k] = (int)floorf( maxs[k] / NR_FIELD_STEP ) + 1;
++	}
++	for( int z = hi[2]; z >= lo[2]; z-- )
++		for( int y = lo[1]; y <= hi[1]; y++ )
++			for( int x = lo[0]; x <= hi[0]; x++ )
++				NR_FieldCell( x, y, z, true );
++}
++
++/*
++================
++a kind of ship: its faces in a buffer, how open each vertex is, how its outside was baked
++================
++*/
++static qboolean NR_SubPointOpen( const model_t *mod, const vec3_t p )
++{
++	mleaf_t *leaf = gEngfuncs.Mod_PointInLeaf( p, mod->nodes, (model_t *)mod );
++
++	return leaf && !NR_Blocking( leaf->contents );
++}
++
++// the share of what a vertex looks at that is outside the ship
++static float NR_SubOpenness( const model_t *mod, const nr_subvert_t *v, const vec3_t *dirs )
++{
++	float open = 0.0f, all = 0.0f;
++
++	for( int i = 0; i < NR_SUB_RAYS * 2; i++ )
++	{
++		float facing = DotProduct( dirs[i], v->normal ), away = 1.0e9f;
++		vec3_t end;
++
++		if( facing < 0.1f )
++			continue;
++		for( int k = 0; k < 3; k++ )
++		{
++			float way = fabsf( dirs[i][k] );
++
++			if( way > 1.0e-4f )
++				away = Q_min( away, ( dirs[i][k] > 0.0f ? mod->maxs[k] + 8.0f - v->start[k] : v->start[k] - mod->mins[k] + 8.0f ) / way );
++		}
++		VectorMA( v->start, Q_max( away, 1.0f ), dirs[i], end );
++		all += facing;
++		if( NR_TraceBsp( mod, mod->nodes, v->start, end, NULL ) != CONTENTS_SOLID )
++			open += facing;
++	}
++
++	return all > 0.0f ? open / all : 0.0f;
++}
++
++static void NR_BuildSub( nr_sub_t *sub, model_t *mod )
++{
++	int verts = 0, mask = 1, *hash;
++	float *data, *o, area = 0.0f;
++	vec3_t dirs[NR_SUB_RAYS * 2];
++
++	memset( sub, 0, sizeof( *sub ));
++	sub->model = mod;
++	sub->surfs = Mem_Calloc( r_temppool, sizeof( nr_surface_t ) * Q_max( 1, mod->numsurfaces ));
++
++	for( int i = 0; i < mod->numsurfaces; i++ )
++	{
++		const msurface_t *surf = &mod->surfaces[i];
++		nr_surface_t *ns = &sub->surfs[i];
++
++		ns->probe = NR_NO_PROBE;
++		ns->group = -1;
++		ns->vfirst = -1;
++		for( int k = 0; k < NR_SURF_LIGHTS; k++ )
++			ns->light[k] = -1;
++		if( !surf->polys || surf->polys->next || !surf->plane || !surf->texinfo || surf->polys->numverts < 3 || FBitSet( surf->flags, SURF_DRAWSKY|SURF_DRAWTURB ))
++			continue;
++		ns->vfirst = verts;
++		ns->vcount = surf->polys->numverts;
++		verts += surf->polys->numverts;
++	}
++
++	sub->numverts = verts;
++	if( !verts )
++		return;
++
++	while( mask < verts * 2 )
++		mask <<= 1;
++	hash = Mem_Calloc( r_temppool, sizeof( int ) * mask );
++	mask--;
++	sub->vertof = Mem_Calloc( r_temppool, sizeof( int ) * verts );
++	sub->verts = Mem_Calloc( r_temppool, sizeof( nr_subvert_t ) * verts );
++	o = data = Mem_Malloc( r_temppool, sizeof( float ) * NR_VB_FLOATS * verts );
++
++	for( int i = 0; i < mod->numsurfaces; i++ )
++	{
++		const msurface_t *surf = &mod->surfaces[i];
++		vec3_t normal, middle;
++		const float *v;
++
++		if( sub->surfs[i].vfirst < 0 )
++			continue;
++
++		VectorCopy( surf->plane->normal, normal );
++		if( FBitSet( surf->flags, SURF_PLANEBACK ))
++			VectorNegate( normal, normal );
++		VectorClear( middle );
++		for( int k = 0; k < surf->polys->numverts; k++ )
++			VectorAdd( middle, surf->polys->verts[k], middle );
++		VectorScale( middle, 1.0f / surf->polys->numverts, middle );
++
++		v = surf->polys->verts[0];
++		for( int k = 0; k < surf->polys->numverts; k++, v += VERTEXSIZE, o += NR_VB_FLOATS )
++		{
++			unsigned int h = 0;
++			nr_subvert_t *u;
++			vec3_t in, start;
++			int at;
++
++			o[0] = v[0]; o[1] = v[1]; o[2] = v[2];
++			o[3] = v[3]; o[4] = v[4];
++			o[5] = v[5]; o[6] = v[6];
++			VectorCopy( normal, o + 7 );
++			VectorCopy( surf->texinfo->vecs[0], o + 10 );
++			VectorCopy( surf->texinfo->vecs[1], o + 13 );
++
++			VectorSubtract( middle, v, in );
++			VectorNormalize( in );
++			VectorMA( v, 3.0f, normal, start );
++			VectorMA( start, 3.0f, in, start );
++
++			for( int j = 0; j < 3; j++ )
++				h = ( h ^ (unsigned int)Q_rint( v[j] * 4.0f )) * 16777619u ^ (unsigned int)Q_rint( normal[j] * 64.0f );
++			for( h ^= h >> 15;; h++ )
++			{
++				at = hash[h & mask];
++				if( !at )
++					break;
++				u = &sub->verts[at - 1];
++				if( VectorDistance( u->pos, v ) < 0.2f && DotProduct( u->normal, normal ) > 0.999f )
++					break;
++			}
++			if( !at )
++			{
++				u = &sub->verts[sub->num++];
++				VectorCopy( v, u->pos );
++				VectorCopy( normal, u->normal );
++				VectorCopy( start, u->start );
++				u->out = -1.0f;
++				at = hash[h & mask] = sub->num;
++			}
++			u = &sub->verts[at - 1];
++			// the first of its faces that does not begin inside something
++			if( u->out < 0.0f && NR_SubPointOpen( mod, start ))
++			{
++				VectorCopy( start, u->start );
++				u->out = 0.0f;
++			}
++			sub->vertof[sub->surfs[i].vfirst + k] = at - 1;
++		}
++	}
++	Mem_Free( hash );
++
++	pglGenBuffersARB( 1, &sub->vbo );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, sub->vbo );
++	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, sizeof( float ) * NR_VB_FLOATS * verts, data, GL_STATIC_DRAW_ARB );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++	Mem_Free( data );
++
++	NR_SphereDirs( dirs, NR_SUB_RAYS * 2 );
++	for( int i = 0; i < sub->num; i++ )
++	{
++		nr_subvert_t *v = &sub->verts[i];
++		float open = v->out < 0.0f ? 0.0f : NR_SubOpenness( mod, v, dirs );
++
++		open = bound( 0.0f, ( open - 0.06f ) / 0.2f, 1.0f );
++		v->out = open * open * ( 3.0f - 2.0f * open );
++	}
++
++	// the hull's own faces, not its doors'
++	for( int i = mod->firstmodelsurface; i < mod->firstmodelsurface + mod->nummodelsurfaces; i++ )
++	{
++		const msurface_t *surf = &mod->surfaces[i];
++		nr_surface_t *ns = &sub->surfs[i];
++		vec3_t middle, light;
++		float out = 0.0f, size;
++
++		if( ns->vfirst < 0 )
++			continue;
++		VectorClear( middle );
++		for( int k = 0; k < ns->vcount; k++ )
++		{
++			VectorAdd( middle, surf->polys->verts[k], middle );
++			out += sub->verts[sub->vertof[ns->vfirst + k]].out;
++		}
++		out /= ns->vcount;
++		if( out < 0.6f )
++			continue;
++		VectorScale( middle, 1.0f / ns->vcount, middle );
++		if( !NR_FaceLight( surf, middle, light ))
++			continue;
++		size = (float)surf->info->lightextents[0] * surf->info->lightextents[1] + 1.0f;
++		for( int k = 0; k < 3; k++ )
++			sub->baked[k] += size * NR_LightShown( 255.0f * powf( light[k], NR_LM_GAMMA ));
++		area += size;
++	}
++	if( area > 0.0f )
++	{
++		VectorScale( sub->baked, 1.0f / area, sub->baked );
++		sub->lit = true;
++	}
++}
++
++static void NR_FreeShip( nr_ship_t *s )
++{
++	if( s->vbo ) pglDeleteBuffersARB( 1, &s->vbo );
++	if( s->cell ) Mem_Free( s->cell );
++	if( s->open ) Mem_Free( s->open );
++	if( s->want ) Mem_Free( s->want );
++	if( s->now ) Mem_Free( s->now );
++	if( s->data ) Mem_Free( s->data );
++	memset( s, 0, sizeof( *s ));
++}
++
++static void NR_FreeSubs( void )
++{
++	for( int i = 0; i < NR_SUB_SHIPS; i++ )
++		NR_FreeShip( &nrships[i] );
++	for( int i = 0; i < nrsub_num; i++ )
++	{
++		nr_sub_t *sub = &nrsubs[i];
++
++		if( sub->vbo ) pglDeleteBuffersARB( 1, &sub->vbo );
++		if( sub->surfs ) Mem_Free( sub->surfs );
++		if( sub->vertof ) Mem_Free( sub->vertof );
++		if( sub->verts ) Mem_Free( sub->verts );
++	}
++	memset( nrsubs, 0, sizeof( nrsubs ));
++	nrsub_num = 0;
++	nrsub_cur = NULL;
++	nrship_cur = NULL;
++	if( nrfield.cells ) Mem_Free( nrfield.cells );
++	if( nrfield.hash ) Mem_Free( nrfield.hash );
++	memset( &nrfield, 0, sizeof( nrfield ));
++}
++
++static void NR_BuildSubs( void )
++{
++	double start = gEngfuncs.pfnTime(), measured;
++	nr_bay_t bays[32];
++	int numbays;
++
++	for( int m = 1; m < gp_cl->nummodels && nrsub_num < NR_SUBS; m++ )
++	{
++		model_t *mod = CL_ModelHandle( m );
++
++		if( NR_SubModel( mod ) && !NR_FindSub( mod ))
++			NR_BuildSub( &nrsubs[nrsub_num++], mod );
++	}
++	if( !nrsub_num )
++		return;
++
++	measured = gEngfuncs.pfnTime();
++	NR_SphereDirs( nrfield.dirs, NR_FIELD_RAYS );
++	numbays = NR_ReadBays( bays, ARRAYSIZE( bays ));
++	if( WORLDMODEL->lightdata )
++		NR_FieldFit( bays, numbays );
++	if( nrfield.on )
++	{
++		nrfield.cells = Mem_Calloc( r_temppool, sizeof( nr_fieldcell_t ) * NR_FIELD_MAX );
++		nrfield.hash = Mem_Calloc( r_temppool, sizeof( int ) * NR_FIELD_HASH );
++		// where the largest of the map's ships stands, lands and takes off
++		for( int i = 0; i < numbays; i++ )
++		{
++			vec3_t size, mins, maxs;
++
++			VectorClear( size );
++			for( int k = 0; k < nrsub_num; k++ )
++			{
++				for( int j = 0; j < 3; j++ )
++					size[j] = Q_max( size[j], nrsubs[k].model->maxs[j] - nrsubs[k].model->mins[j] );
++			}
++			for( int j = 0; j < 2; j++ )
++			{
++				if( bays[i].size[j] > 0.0f )
++					size[j] = Q_min( size[j], bays[i].size[j] );
++				mins[j] = bays[i].origin[j] - size[j] * 0.5f;
++				maxs[j] = bays[i].origin[j] + size[j] * 0.5f;
++			}
++			mins[2] = bays[i].origin[2];
++			maxs[2] = bays[i].origin[2] + size[2] + 1400.0f;
++			NR_FieldAsk( mins, maxs );
++		}
++	}
++
++	for( int i = 0; i < nrsub_num; i++ )
++		gEngfuncs.Con_Reportf( "h9_nr_ships: %s: %d vertices, %d places, outside baked at %.2f %.2f %.2f\n", nrsubs[i].model->name, nrsubs[i].numverts, nrsubs[i].num,
++			nrsubs[i].baked[0], nrsubs[i].baked[1], nrsubs[i].baked[2] );
++	gEngfuncs.Con_Reportf( "h9_nr_ships: ships %.0f ms, %d faces measured in %.0f ms: %s, middle error x%.2f; worth lamps %.3f, glow %.3f, sun %.3f, sky %.3f %.3f %.3f, walls %.3f; %d bays, %d points to work out\n",
++		( measured - start ) * 1000.0, nrfield.samples, ( gEngfuncs.pfnTime() - measured ) * 1000.0, nrfield.on ? "in use" : "too few, ships stay as baked", nrfield.error,
++		nrfield.worth[0], nrfield.worth[1], nrfield.worth[2], nrfield.worth[3], nrfield.worth[4], nrfield.worth[5], nrfield.worth[6], numbays, nrfield.num );
++}
++
++/*
++================
++a ship in the map
++================
++*/
++// the points round it that its side of the walls can see: those inside its box, and what hangs together with them
++static void NR_ShipReach( nr_ship_t *s )
++{
++	const int nx = s->dim[0], ny = s->dim[1], nz = s->dim[2];
++	qboolean more = true;
++
++	memset( s->open, 0, s->numcells );
++	for( int z = 1; z < nz - 1; z++ )
++		for( int y = 1; y < ny - 1; y++ )
++			for( int x = 1; x < nx - 1; x++ )
++			{
++				int i = ( z * ny + y ) * nx + x;
++
++				if( s->cell[i] >= 0 && nrfield.cells[s->cell[i]].state == 1 )
++					s->open[i] = 1;
++			}
++
++	while( more )
++	{
++		more = false;
++		for( int i = 0; i < s->numcells; i++ )
++		{
++			const int at[3] = { i % nx, i / nx % ny, i / ( nx * ny ) }, step[3] = { 1, nx, nx * ny };
++			const nr_fieldcell_t *c = s->cell[i] >= 0 ? &nrfield.cells[s->cell[i]] : NULL;
++
++			if( !c || c->state != 1 )
++				continue;
++			for( int k = 0; k < 3; k++ )
++			{
++				int j = i + step[k];
++
++				if( at[k] + 1 >= s->dim[k] || !FBitSet( c->links, 1 << k ) || s->open[i] == s->open[j] || s->cell[j] < 0 || nrfield.cells[s->cell[j]].state != 1 )
++					continue;
++				s->open[i] = s->open[j] = 1;
++				more = true;
++			}
++		}
++	}
++}
++
++// the points round it where it is now; false: the field is full
++static qboolean NR_ShipRegion( nr_ship_t *s )
++{
++	int lo[3], dim[3], num;
++
++	for( int k = 0; k < 3; k++ )
++	{
++		lo[k] = (int)floorf(( s->origin[k] + s->sub->model->mins[k] - 2.0f ) / NR_FIELD_STEP );
++		dim[k] = (int)floorf(( s->origin[k] + s->sub->model->maxs[k] + 2.0f ) / NR_FIELD_STEP ) + 2 - lo[k];
++	}
++	if( s->numcells && !memcmp( lo, s->lo, sizeof( lo )) && !memcmp( dim, s->dim, sizeof( dim )))
++		return true;
++
++	num = dim[0] * dim[1] * dim[2];
++	if( num > NR_FIELD_MAX / 2 )
++		return false;
++	if( num > s->maxcells )
++	{
++		if( s->cell ) Mem_Free( s->cell );
++		if( s->open ) Mem_Free( s->open );
++		s->maxcells = num + num / 4;
++		s->cell = Mem_Calloc( r_temppool, sizeof( int ) * s->maxcells );
++		s->open = Mem_Calloc( r_temppool, s->maxcells );
++	}
++	memcpy( s->lo, lo, sizeof( lo ));
++	memcpy( s->dim, dim, sizeof( dim ));
++	s->numcells = 0;
++	for( int z = 0; z < dim[2]; z++ )
++		for( int y = 0; y < dim[1]; y++ )
++			for( int x = 0; x < dim[0]; x++ )
++			{
++				int c = NR_FieldCell( lo[0] + x, lo[1] + y, lo[2] + z, true );
++
++				if( c < 0 )
++				{
++					s->numcells = 0;
++					return false;
++				}
++				s->cell[s->numcells++] = c;
++			}
++	s->waiting = true;
++	s->stale = true;
++	NR_ShipReach( s );
++	return true;
++}
++
++// what its outside is lit with where it is now, against what was baked
++static void NR_ShipLight( nr_ship_t *s )
++{
++	const nr_sub_t *sub = s->sub;
++	const int nx = s->dim[0], ny = s->dim[1];
++	vec3_t mean = { 0.0f, 0.0f, 0.0f }, floor3;
++	int means = 0;
++
++	for( int i = 0; i < s->numcells; i++ )
++	{
++		if( !s->open[i] )
++			continue;
++		for( int k = 0; k < 6; k++ )
++			VectorMA( mean, 1.0f / 6.0f, nrfield.cells[s->cell[i]].light[k], mean );
++		means++;
++	}
++	if( !means )
++		return;
++	VectorScale( mean, 1.0f / means, mean );
++	for( int k = 0; k < 3; k++ )
++		floor3[k] = Q_max( sub->baked[k], NR_SHIP_DARK );
++
++	for( int i = 0; i < sub->num; i++ )
++	{
++		const nr_subvert_t *v = &sub->verts[i];
++		vec3_t light = { 0.0f, 0.0f, 0.0f };
++		float f[3], sum = 0.0f;
++		int at[3], axis[3];
++		float part[3];
++
++		if( v->out <= 0.0f )
++			continue;
++
++		for( int k = 0; k < 3; k++ )
++		{
++			float p = ( v->pos[k] + v->normal[k] * 2.0f + s->origin[k] ) / NR_FIELD_STEP - s->lo[k];
++
++			at[k] = bound( 0, (int)p, s->dim[k] - 2 );
++			f[k] = bound( 0.0f, p - at[k], 1.0f );
++			axis[k] = k * 2 + ( v->normal[k] < 0.0f );
++			part[k] = v->normal[k] * v->normal[k];
++		}
++		for( int j = 0; j < 8; j++ )
++		{
++			int i3 = (( at[2] + ( j >> 2 )) * ny + at[1] + (( j >> 1 ) & 1 )) * nx + at[0] + ( j & 1 );
++			float w = (( j & 1 ) ? f[0] : 1.0f - f[0] ) * (( j & 2 ) ? f[1] : 1.0f - f[1] ) * (( j & 4 ) ? f[2] : 1.0f - f[2] );
++
++			if( w <= 0.0f || !s->open[i3] )
++				continue;
++			sum += w;
++			for( int k = 0; k < 3; k++ )
++				VectorMA( light, w * part[k], nrfield.cells[s->cell[i3]].light[axis[k]], light );
++		}
++		if( sum > 0.01f )
++			VectorScale( light, 1.0f / sum, light );
++		else VectorCopy( mean, light );
++
++		for( int k = 0; k < 3; k++ )
++			s->want[i * 3 + k] = bound( 0.01f, NR_LightShown( 255.0f * powf( Q_min( light[k], 1.0f ), NR_LM_GAMMA )) / floor3[k], 6.0f );
++	}
++	VectorCopy( s->origin, s->at );
++	s->stale = false;
++	s->settling = true;
++}
++
++static void NR_ShipUpdate( nr_ship_t *s, double budget )
++{
++	const nr_sub_t *sub = s->sub;
++	double start = gEngfuncs.pfnTime();
++	float ease = bound( 0.0f, (float)( start - s->time ) * 5.0f, 1.0f ), most = 0.0f;
++
++	s->time = start;
++	if( VectorDistance( s->origin, s->at ) > 4.0f )
++		s->stale = true;
++
++	if( !NR_ShipRegion( s ))
++	{
++		// the field is full of places ships have left: it begins again
++		memset( nrfield.hash, 0, sizeof( int ) * NR_FIELD_HASH );
++		nrfield.num = nrfield.done = 0;
++		for( int i = 0; i < NR_SUB_SHIPS; i++ )
++			nrships[i].numcells = 0;
++		if( !NR_ShipRegion( s ))
++			return;
++	}
++
++	if( s->waiting )
++	{
++		qboolean left = false, worked = false;
++
++		for( int i = 0; i < s->numcells && !left; i++ )
++		{
++			nr_fieldcell_t *c = &nrfield.cells[s->cell[i]];
++
++			if( c->state )
++				continue;
++			if( gEngfuncs.pfnTime() - start > budget )
++				left = true;
++			else
++			{
++				NR_FieldWork( c );
++				worked = true;
++			}
++		}
++		s->waiting = left;
++		if( worked )
++		{
++			NR_ShipReach( s );
++			s->stale = true;
++		}
++	}
++
++	if( s->stale )
++		NR_ShipLight( s );
++	if( !s->settling )
++		return;
++
++	if( s->first )
++	{
++		memcpy( s->now, s->want, sizeof( float ) * 3 * sub->num );
++		s->first = s->waiting;
++	}
++	for( int i = 0; i < sub->num * 3; i++ )
++	{
++		float d = s->want[i] - s->now[i];
++
++		s->now[i] += d * ease;
++		most = Q_max( most, fabsf( d ));
++	}
++	s->settling = most > 0.004f;
++
++	for( int i = 0; i < sub->numverts; i++ )
++	{
++		int u = sub->vertof[i];
++
++		VectorCopy( &s->now[u * 3], &s->data[i * 4] );
++		s->data[i * 4 + 3] = sub->verts[u].out;
++	}
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, s->vbo );
++	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, sizeof( float ) * 4 * sub->numverts, s->data, GL_STREAM_DRAW_ARB );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++}
++
++static nr_ship_t *NR_ShipFor( const cl_entity_t *e, const nr_sub_t *sub )
++{
++	nr_ship_t *use = NULL;
++
++	for( int i = 0; i < NR_SUB_SHIPS; i++ )
++	{
++		nr_ship_t *s = &nrships[i];
++
++		if( s->ent == e && s->sub == sub )
++			return s;
++		if( !use || s->seen < use->seen )
++			use = s;
++	}
++	if( use->ent && use->seen >= nrship_frame - 1 )
++		return NULL;
++
++	NR_FreeShip( use );
++	use->ent = e;
++	use->sub = sub;
++	use->first = true;
++	use->stale = true;
++	use->probe = NR_NO_PROBE;
++	use->want = Mem_Calloc( r_temppool, sizeof( float ) * 3 * Q_max( 1, sub->num ));
++	use->now = Mem_Calloc( r_temppool, sizeof( float ) * 3 * Q_max( 1, sub->num ));
++	use->data = Mem_Calloc( r_temppool, sizeof( float ) * 4 * Q_max( 1, sub->numverts ));
++	for( int i = 0; i < sub->num * 3; i++ )
++		use->want[i] = use->now[i] = 1.0f;
++	pglGenBuffersARB( 1, &use->vbo );
++	return use;
++}
++
++// before the view: the ships that are in the map, their light, and a little of what the field still has to do
++static void NR_UpdateShips( void )
++{
++	double start = gEngfuncs.pfnTime();
++
++	if( !nrsub_num || !nrfield.on || h9_nr_ships.value <= 0.0f )
++		return;
++
++	nrship_frame++;
++	for( int list = 0; list < 2; list++ )
++	{
++		int num = list ? tr.draw_list->num_trans_entities : tr.draw_list->num_solid_entities;
++
++		for( int i = 0; i < num; i++ )
++		{
++			const cl_entity_t *e = list ? tr.draw_list->trans_entities[i] : tr.draw_list->solid_entities[i];
++			const nr_sub_t *sub;
++			nr_ship_t *s;
++
++			if( !NR_SubModel( e->model ) || !VectorIsNull( e->angles ))
++				continue;
++			sub = NR_FindSub( e->model );
++			if( !sub || !sub->lit || !( s = NR_ShipFor( e, sub )))
++				continue;
++
++			VectorCopy( e->origin, s->origin );
++			s->seen = nrship_frame;
++			NR_ShipUpdate( s, s->first ? 0.006 : 0.002 );
++
++			// the probe nearest to its middle; another only when it is clearly nearer
++			if( nr.numprobes )
++			{
++				vec3_t middle;
++				int p;
++
++				VectorAverage( s->sub->model->mins, s->sub->model->maxs, middle );
++				VectorAdd( middle, s->origin, middle );
++				p = NR_FindProbe( middle, false );
++				if( s->probe == NR_NO_PROBE || s->probe >= nr.numprobes || ( p != NR_NO_PROBE && VectorDistance( middle, nr.probes[p].origin ) < 0.75f * VectorDistance( middle, nr.probes[s->probe].origin )))
++					s->probe = p;
++			}
++		}
++	}
++
++	while( nrfield.done < nrfield.num && gEngfuncs.pfnTime() - start < 0.002 )
++	{
++		if( !nrfield.cells[nrfield.done].state )
++			NR_FieldWork( &nrfield.cells[nrfield.done] );
++		nrfield.done++;
++	}
++}
++
++// the ship whose light a face of that BSP gets: the ship itself, or the one a door belongs to
++static const nr_ship_t *NR_ShipOf( const cl_entity_t *e, const nr_sub_t *sub )
++{
++	const nr_ship_t *best = NULL;
++	float bestd = 1024.0f;
++
++	for( int i = 0; i < NR_SUB_SHIPS; i++ )
++	{
++		const nr_ship_t *s = &nrships[i];
++		float d;
++
++		if( s->sub != sub || s->seen != nrship_frame || s->numcells <= 0 )
++			continue;
++		if( s->ent == e )
++			return s;
++		d = VectorDistance( s->origin, e->origin );
++		if( d < bestd )
++		{
++			bestd = d;
++			best = s;
++		}
++	}
++
++	return best;
++}
++
++// the pass's values: a ship's light for its faces, the ships' boxes for the map's
++static void NR_SetShips( void )
++{
++	const qboolean lit = nrship_cur && nrfield.on;
++	float lo[NR_SUB_HULLS][4], hi[NR_SUB_HULLS][4];
++	vec3_t lift = { 0.0f, 0.0f, 0.0f };
++	int n = 0;
++
++	memset( lo, 0, sizeof( lo ));
++	memset( hi, 0, sizeof( hi ));
++	if( lit )
++	{
++		for( int k = 0; k < 3; k++ )
++			lift[k] = Q_max( 0.0f, NR_SHIP_DARK - nrsub_cur->baked[k] );
++	}
++	else if( !nrsub_cur && h9_nr_ships.value > 0.0f )
++	{
++		for( int i = 0; i < NR_SUB_SHIPS && n < NR_SUB_HULLS; i++ )
++		{
++			const nr_ship_t *s = &nrships[i];
++
++			if( !s->ent || s->seen != nrship_frame )
++				continue;
++			VectorAdd( s->origin, s->sub->model->mins, lo[n] );
++			VectorAdd( s->origin, s->sub->model->maxs, hi[n] );
++			hi[n][3] = 1.0f;
++			n++;
++		}
++	}
++	pglUniform4fARB( nr.cur->uShip, lit ? bound( 0.0f, h9_nr_ships.value, 1.0f ) : 0.0f, lift[0], lift[1], lift[2] );
++	pglUniform4fvARB( nr.cur->uHullMin, NR_SUB_HULLS, &lo[0][0] );
++	pglUniform4fvARB( nr.cur->uHullMax, NR_SUB_HULLS, &hi[0][0] );
++}
++
++static void NR_FreeWorld( void )
++{
++	NR_FreeSubs();
++	NR_FreeProbeTextures();
++	NR_FreeVBO();
++	NR_FreeTarget( &nr.scratch );
++
++	if( nr.tex )
++	{
++		for( int i = 0; i < nr.numtex; i++ )
++		{
++			if( nr.tex[i].normalmap && !nr.tex[i].cached )
++				GL_FreeTexture( nr.tex[i].normalmap );
++		}
++		Mem_Free( nr.tex );
++	}
++
++	if( nr.texhash ) Mem_Free( nr.texhash );
++	if( nr.lights ) Mem_Free( nr.lights );
++	NR_FreeSurfaceGroups();
++	if( nr.surfs ) Mem_Free( nr.surfs );
++	if( nr.framesurfs ) Mem_Free( nr.framesurfs );
++	if( nr.frametexs ) Mem_Free( nr.frametexs );
++	if( nr.mattxt ) Mem_Free( nr.mattxt );
++	if( nr.texlights ) Mem_Free( nr.texlights );
++	nr.texlights = NULL;
++	nr.numtexlights = 0;
++
++	nr.tex = NULL;
++	nr.texhash = NULL;
++	nr.lights = NULL;
++	nr.surfs = NULL;
++	nr.framesurfs = NULL;
++	nr.frametexs = NULL;
++	nr.mattxt = NULL;
++	nr.numtex = nr.numlights = nr.numprobes = nr.nummattxt = 0;
++	nr.texhashmask = 0;
++	nr.mattxt_loaded = false;
++	nr.world = NULL;
++	nr.worldname[0] = '\0';
++	nr.numsurfaces = 0;
++	nr_world_collect = false;
++}
++
++static void NR_BuildWorld( void )
++{
++	double start = gEngfuncs.pfnTime();
++	int size, maxprobes;
++
++	NR_FreeWorld();
++	nrtc_serial++;
++
++	nr.world = WORLDMODEL;
++	Q_strncpy( nr.worldname, WORLDMODEL->name, sizeof( nr.worldname ));
++	nr.numsurfaces = WORLDMODEL->numsurfaces;
++	nr.buildserial = nr.mapserial;
++
++	NR_LoadMaterialsTxt();
++	NR_ParseTexLights();
++	NR_ParsePostFx();
++
++	// the textures: material, relief, gloss
++	nr.numtex = WORLDMODEL->numtextures;
++	for( int m = 1; m < gp_cl->nummodels; m++ )
++	{
++		if( NR_SubModel( CL_ModelHandle( m )))
++			nr.numtex += CL_ModelHandle( m )->numtextures;
++	}
++	nr.tex = Mem_Calloc( r_temppool, sizeof( nr_texture_t ) * Q_max( 1, nr.numtex ));
++
++	nr.texhashmask = 1;
++	while( nr.texhashmask < nr.numtex * 2 )
++		nr.texhashmask <<= 1;
++	nr.texhash = Mem_Calloc( r_temppool, sizeof( int ) * nr.texhashmask );
++	nr.texhashmask--;
++
++	for( int i = 0, m = 0, k = 0; i < nr.numtex; i++, k++ )
++	{
++		const model_t *mod = m ? CL_ModelHandle( m ) : WORLDMODEL;
++		texture_t *t;
++
++		while( k >= mod->numtextures )
++		{
++			do mod = CL_ModelHandle( ++m );
++			while( !NR_SubModel( mod ));
++			k = 0;
++		}
++		t = mod->textures[k];
++		if( !t || NR_TextureSlot( t ) >= 0 )
++			continue;
++		nr.tex[i].texture = t;
++
++		nr.tex[i].mat = NR_MaterialForTexture( t->name );
++		nr.tex[i].floormat = NR_FloorMaterial( nr.tex[i].mat, t->name );
++
++		if(( m || i != tr.skytexturenum ) && Q_strnicmp( t->name, "sky", 3 ))
++			NR_TextureDataCached( &nr.tex[i], i, nr.tex[i].mat != NR_MAT_LIGHT && !t->fb_texturenum );
++
++		NR_HashTexture( i );
++		gEngfuncs.CL_ExtraUpdate(); // the engine's join screen goes on moving
++	}
++
++	double t_tex = gEngfuncs.pfnTime();
++	nr.surfs = Mem_Calloc( r_temppool, sizeof( nr_surface_t ) * Q_max( 1, nr.numsurfaces ));
++	nr.maxframesurfs = Q_max( 1, nr.numsurfaces );
++	for( int m = 1; m < gp_cl->nummodels; m++ )
++	{
++		if( NR_SubModel( CL_ModelHandle( m )))
++			nr.maxframesurfs = Q_max( nr.maxframesurfs, CL_ModelHandle( m )->numsurfaces );
++	}
++	nr.framesurfs = Mem_Calloc( r_temppool, sizeof( msurface_t * ) * nr.maxframesurfs );
++	nr.frametexs = Mem_Calloc( r_temppool, sizeof( texture_t * ) * nr.maxframesurfs );
++
++	// the lights
++	nr.lights = Mem_Calloc( r_temppool, sizeof( nr_light_t ) * NR_MAX_LIGHTS );
++	NR_ParseLights();
++	NR_AddEmitters();
++	gEngfuncs.CL_ExtraUpdate();
++	NR_BuildSurfaceGroups();
++	gEngfuncs.CL_ExtraUpdate();
++	NR_AssignSurfaceLights();
++	gEngfuncs.CL_ExtraUpdate();
++	double t_lights = gEngfuncs.pfnTime();
++
++	// the probes: placed now, captured over the next frames
++	maxprobes = bound( 0, (int)h9_nr_probes.value, NR_MAX_PROBES );
++	size = bound( 32, (int)h9_nr_probe_size.value, 512 );
++	size = 1 << (int)ceilf( log2f( (float)size ));
++	if( size > glConfig.max_cubemap_size && glConfig.max_cubemap_size > 0 )
++		size = glConfig.max_cubemap_size;
++
++	nr.probesize = size;
++	nr.probes_wanted = maxprobes;
++	NR_PlaceProbes( h9_nr_reflections.value > 0.0f ? maxprobes : 0 );
++	NR_AssignSurfaceProbes();
++	NR_BuildVBO();
++	NR_BuildSubs();
++	gEngfuncs.Con_Reportf( "h9_newrenderer: textures %.0f ms, lights %.0f ms, probes %.0f ms\n", ( t_tex - start ) * 1000.0, ( t_lights - t_tex ) * 1000.0, ( gEngfuncs.pfnTime() - t_lights ) * 1000.0 );
++
++	// back to the texture the old path expects on the first unit
++	GL_SelectTexture( XASH_TEXTURE0 );
++
++	if( gEngfuncs.pfnGetCvarFloat( "developer" ) >= 1.0f )
++		NR_Coverage( true );
++
++	gEngfuncs.Con_Reportf( "h9_newrenderer: %s: %d textures, %d lights, %d probes, in %.0f ms\n", nr.worldname, nr.numtex, nr.numlights, nr.numprobes, ( gEngfuncs.pfnTime() - start ) * 1000.0 );
++}
++
++static void NR_FreeAll( void )
++{
++	if( nr_halo_program )
++		pglDeleteObjectARB( nr_halo_program );
++	nr_halo_program = 0;
++	nr_halo_failed = false;
++	NR_FreeShadows();
++	NR_FreeWorld();
++	NR_FreePrograms();
++
++	NR_FreeComposite();
++	nr.haveproj = false;
++}
++
++static qboolean NR_On( void )
++{
++	return h9_newrenderer.value >= 1.0f && !nr.failed;
++}
++
++// the data was built for the map that is loaded now
++static qboolean NR_Ready( void )
++{
++	return WORLDMODEL && nr.world == WORLDMODEL && nr.surfs && nr.buildserial == nr.mapserial && nr.numsurfaces == WORLDMODEL->numsurfaces;
++}
++
++/*
++================
++R_NewRenderNewMap
++
++GL_BuildLightmaps calls it for every map that loads; the data is built again on the next frame
++================
++*/
++void R_NewRenderNewMap( void )
++{
++	nr.mapserial++;
++}
++
++/*
++================
++R_NewRenderPrepare
++
++R_NewMap, once the map is set up: the programs and the map's data are made here, outside any frame, where the engine's join
++screen can draw between the steps (CL_ExtraUpdate). Whatever is still missing R_NewRenderBeforeFrame makes
++================
++*/
++void R_NewRenderPrepare( void )
++{
++	if( !NR_On( ) || !WORLDMODEL )
++		return;
++
++	if( !nr.programs && ( !NR_Supported( ) || !NR_BuildPrograms( )))
++	{
++		NR_FreeAll();
++		return;
++	}
++
++	gEngfuncs.CL_ExtraUpdate();
++	NR_BuildWorld();
++}
++
++/*
++================
++R_NewRenderBeginFrame
++
++frees everything when h9_newrenderer went to 0, forgets a failure then
++================
++*/
++void R_NewRenderBeginFrame( void )
++{
++	if( h9_newrenderer.value < 1.0f )
++	{
++		if( nr.tex || nr.ldr.fbo || nr.numprobes )
++		{
++			qboolean programs = nr.programs;
++			nr_surface_program_t surf = nr.surf, model = nr.model, split = nr.split;
++			nr_fx_program_t up = nr.fx_up;
++			nr_fx_program_t fx[5] = { nr.fx_bright, nr.fx_blur, nr.fx_ao, nr.fx_comp, nr.fx_copy };
++
++			// the programs stay compiled for the next switch on
++			nr.programs = false;
++			memset( &nr.surf, 0, sizeof( nr.surf ));
++			memset( &nr.model, 0, sizeof( nr.model ));
++			memset( &nr.split, 0, sizeof( nr.split ));
++			memset( &nr.fx_up, 0, sizeof( nr.fx_up ));
++			memset( &nr.fx_bright, 0, sizeof( nr.fx_bright ));
++			memset( &nr.fx_blur, 0, sizeof( nr.fx_blur ));
++			memset( &nr.fx_ao, 0, sizeof( nr.fx_ao ));
++			memset( &nr.fx_comp, 0, sizeof( nr.fx_comp ));
++			memset( &nr.fx_copy, 0, sizeof( nr.fx_copy ));
++			NR_FreeAll();
++			nr.programs = programs;
++			nr.surf = surf;
++			nr.model = model;
++			nr.split = split;
++			nr.fx_up = up;
++			nr.fx_bright = fx[0]; nr.fx_blur = fx[1]; nr.fx_ao = fx[2]; nr.fx_comp = fx[3]; nr.fx_copy = fx[4];
++		}
++		nr.failed = false;
++	}
++}
+ 
+ /*
+ ================
+@@ -4516,6 +5933,7 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
+ 		NR_CaptureProbes();
+ 
+ 	NR_BuildPendingTextures();
++	NR_UpdateShips();
+ 
+ 	NR_RenderShadows( rvp );
+ 
+@@ -4568,7 +5986,7 @@ void R_NewRenderWorldBegin( void )
+ 
+ void R_NewRenderAddSurface( msurface_t *surf, texture_t *t )
+ {
+-	if( nr.numframesurfs >= nr.numsurfaces )
++	if( nr.numframesurfs >= nr.maxframesurfs )
+ 		return;
+ 
+ 	nr.framesurfs[nr.numframesurfs] = surf;
+@@ -5320,7 +6738,7 @@ static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns )
+ 		cached = true;
+ 	}
+ 
+-	if( !cached && nrshl_num && surf->info )
++	if( !cached && nrshl_num && surf->info && !nrsub_cur )
+ 	{
+ 		int lo[3], hi[3];
+ 
+@@ -5754,8 +7172,8 @@ static void NR_SetProbe( int probe )
+ 
+ static void NR_DrawSurface( msurface_t *surf, int *cur_light, int *cur_probe, int *cur_lightmap, qboolean haslightmap )
+ {
+-	int index = surf - WORLDMODEL->surfaces;
+-	const nr_surface_t *ns = &nr.surfs[index];
++	const nr_surface_t *ns = NR_SurfData( surf );
++	int probe = nrship_cur ? nrship_cur->probe : ns->probe;
+ 	int lightkey = ( ns->light[0] + 1 ) | (( ns->light[1] + 1 ) << 8 ) | (( ns->light[2] + 1 ) << 16 );
+ 	vec3_t normal;
+ 
+@@ -5777,11 +7195,11 @@ static void NR_DrawSurface( msurface_t *surf, int *cur_light, int *cur_probe, in
+ 	NR_SetFaceShadows( surf, ns );
+ 
+ 	// the probe it reflects
+-	if( ns->probe != *cur_probe )
++	if( probe != *cur_probe )
+ 	{
+ 		NR_FlushRun();
+-		NR_SetProbe( ns->probe );
+-		*cur_probe = ns->probe;
++		NR_SetProbe( probe );
++		*cur_probe = probe;
+ 	}
+ 
+ 	// a face with no lightmap of its own is lit as one without
+@@ -5814,6 +7232,10 @@ static void NR_DrawSurface( msurface_t *surf, int *cur_light, int *cur_probe, in
+ 
+ 	NR_FlushRun();
+ 
++	// a ship's light comes with its buffer
++	if( nrship_cur )
++		return;
++
+ 	VectorCopy( surf->plane->normal, normal );
+ 	if( FBitSet( surf->flags, SURF_PLANEBACK ))
+ 		VectorNegate( normal, normal );
+@@ -5853,11 +7275,18 @@ static void NR_ArraysBegin( void )
+ 
+ 	nrvb.numidx = 0;
+ 	nrvb.active = false;
+-	if( !nrvb.vbo )
++	if( !( nrsub_cur ? nrsub_cur->vbo : nrvb.vbo ))
+ 		return;
+ 	nrvb.active = true;
+ 
+-	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrvb.vbo );
++	if( nrship_cur )
++	{
++		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrship_cur->vbo );
++		pglClientActiveTextureARB( GL_TEXTURE0_ARB + 4 );
++		pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++		pglTexCoordPointer( 4, GL_FLOAT, 0, (void *)0 );
++	}
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsub_cur ? nrsub_cur->vbo : nrvb.vbo );
+ 	pglEnableClientState( GL_VERTEX_ARRAY );
+ 	pglVertexPointer( 3, GL_FLOAT, stride, (void *)0 );
+ 	pglEnableClientState( GL_NORMAL_ARRAY );
+@@ -5880,7 +7309,7 @@ static void NR_ArraysEnd( void )
+ 		return;
+ 	nrvb.active = false;
+ 
+-	for( int u = 3; u >= 0; u-- )
++	for( int u = nrship_cur ? 4 : 3; u >= 0; u-- )
+ 	{
+ 		pglClientActiveTextureARB( GL_TEXTURE0_ARB + u );
+ 		pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
+@@ -5895,7 +7324,7 @@ static void NR_ArraysEnd( void )
+ static int NR_SurfOrder( const void *a, const void *b )
+ {
+ 	const msurface_t *sa = *(const msurface_t * const *)a, *sb = *(const msurface_t * const *)b;
+-	const nr_surface_t *na = &nr.surfs[sa - WORLDMODEL->surfaces], *nb = &nr.surfs[sb - WORLDMODEL->surfaces];
++	const nr_surface_t *na = NR_SurfData( sa ), *nb = NR_SurfData( sb );
+ 
+ 	if( sa->lightmaptexturenum != sb->lightmaptexturenum )
+ 		return sa->lightmaptexturenum - sb->lightmaptexturenum;
+@@ -5931,7 +7360,7 @@ static msurface_t *NR_SortChain( msurface_t *chain )
+ // the collected faces, grouped by texture
+ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ {
+-	qboolean haslightmap = !r_fullbright->value && WORLDMODEL->lightdata;
++	qboolean haslightmap = !r_fullbright->value && ( nrsub_cur ? nrsub_cur->model : WORLDMODEL )->lightdata;
+ 	int cur_light[3] = { -2, -2, -2 };
+ 	int cur_probe = -1, cur_lightmap = -1;
+ 
+@@ -5956,6 +7385,7 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 	}
+ 
+ 	NR_BeginPass( glass, alphatest, haslightmap );
++	NR_SetShips();
+ 	NR_ArraysBegin();
+ 
+ 	for( int i = 0; i < nr.numtex; i++ )
+@@ -6415,10 +7845,9 @@ qboolean R_NewRenderBrushBegin( cl_entity_t *e )
+ 	if( !NR_On() || !nr.programs || !NR_Ready() || nr.capturing || h9_nr_brushents.value <= 0.0f || FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
+ 		return false;
+ 
+-	if( !e->model || e->model->surfaces != WORLDMODEL->surfaces )
++	if( !e->model || ( e->model->surfaces != WORLDMODEL->surfaces && ( h9_nr_ships.value <= 0.0f || !NR_FindSub( e->model ))))
+ 		return false;
+ 
+-
+ 	nr.numframesurfs = 0;
+ 	return true;
+ }
+@@ -6430,6 +7859,8 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
+ 	if( !nr.numframesurfs )
+ 		return;
+ 
++	nrsub_cur = NR_FindSub( e->model );
++	nrship_cur = nrsub_cur && nrsub_cur->vbo && glConfig.max_texture_coords > 4 ? NR_ShipOf( e, nrsub_cur ) : NULL;
+ 	nr.cur = &nr.surf;
+ 	pglUseProgramObjectARB( nr.cur->program );
+ 	NR_SetObjectMatrix( RI.objectMatrix );
+@@ -6447,6 +7878,8 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
+ 	// what is not solid gets its light and reflection added on top, as glass
+ 	NR_DrawList( nr.numframesurfs, mode != kRenderNormal && mode != kRenderTransAlpha, mode == kRenderTransAlpha );
+ 	nr.numframesurfs = 0;
++	nrsub_cur = NULL;
++	nrship_cur = NULL;
+ }
+ 
+ /*
+@@ -7002,6 +8435,26 @@ static void NR_Info_f( void )
+ 		if( counts[i] )
+ 			gEngfuncs.Con_Printf( "  %-10s %d textures\n", nr_materials[i].name, counts[i] );
+ 
++	for( int i = 0; i < NR_SUB_SHIPS; i++ )
++	{
++		const nr_ship_t *sh = &nrships[i];
++		vec3_t got = { 0.0f, 0.0f, 0.0f };
++		float all = 0.0f;
++
++		if( !sh->ent || sh->seen != nrship_frame )
++			continue;
++		for( int k = 0; k < sh->sub->num; k++ )
++		{
++			VectorMA( got, sh->sub->verts[k].out, &sh->now[k * 3], got );
++			all += sh->sub->verts[k].out;
++		}
++		VectorScale( got, 1.0f / Q_max( all, 1.0f ), got );
++		gEngfuncs.Con_Printf( "  ship %s at %.0f %.0f %.0f: the map's light here is x%.2f %.2f %.2f of its baked outside%s\n", sh->sub->model->name, sh->origin[0], sh->origin[1], sh->origin[2],
++			got[0], got[1], got[2], sh->waiting ? ", still being worked out" : "" );
++	}
++	if( nrsub_num )
++		gEngfuncs.Con_Printf( "  light for ships: %s, %d faces measured, middle error x%.2f, %d of %d points worked out\n", nrfield.on ? "on" : "nothing to measure, as baked", nrfield.samples, nrfield.error, nrfield.done, nrfield.num );
++
+ 	NR_Coverage( true );
+ 
+ 	if( gEngfuncs.Cmd_Argc() > 1 )
+@@ -7032,6 +8485,7 @@ void R_NewRenderShutdown( void )
+ void R_NewRenderInit( void ) { }
+ void R_NewRenderShutdown( void ) { }
+ void R_NewRenderNewMap( void ) { }
++void R_NewRenderPrepare( void ) { }
+ void R_NewRenderBeginFrame( void )
+ {
+ 	static qboolean said;

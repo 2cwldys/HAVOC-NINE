@@ -4048,6 +4048,13 @@
                                  is replaced by the system's. Live; saved with
                                  the player's config. The engine's
                                  (engine-h9-cursor.patch)
+ h9_nr_ships 0 to 1              with h9_newrenderer 1: how far a ship's
+                                 outside takes the light of the map it is in,
+                                 changing as it moves, with its shade on the
+                                 ground (1); 0 draws ships with their own
+                                 baked light. Nothing with h9_newrenderer 0.
+                                 Live; saved. The renderer's
+                                 (engine-h9-shiplight.patch)
  h9_upscale 0|1                  the 3D scene drawn to the window by AMD's
                                  FSR 1 (an edge adaptive upsampling, then a
                                  sharpening) in place of the plain blit (0).

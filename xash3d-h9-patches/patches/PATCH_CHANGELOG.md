@@ -114,6 +114,7 @@ about the first kind:
 | 65 | `mainui-h9-ships.patch` | `3rdparty/mainui/menus/H9Ships.cpp`, `H9Ships.h` (new), `menus/ServerBrowser.cpp` | Board your ship in the server browser: the ships of the linked account, and starting this player's own game for one in open space |
 | 66 | `engine-h9-cursor.patch` | `client/input/input.c`, `platform/sdl2/in_sdl2.c`, `platform/sdl2/host_sdl2.c`, `platform/sdl2/platform_sdl2.h` | HAVOC 9's mouse cursor in menus and windows: arrow, hand and text beam from `gfx/h9/cursor_<name>_<size>.png`, 32 pixels, or 48 from a window height of 1440. `h9_cursor` 0, or a picture that is missing: the system's own |
 | 67 | `mainui-h9-cursor.patch` | `3rdparty/mainui/BaseMenu.cpp` (`UI_ClickCursor`), `controls/Action.h`, `BaseItem.h`, `CheckBox.h`, `DropDown.h`, `PicButton.h`, `Switch.h` | the main menu shows the hand over what can be clicked while `h9_cursor` is on, and the arrow as before with 0 |
+| 68 | `engine-h9-shiplight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_local.h`, `ref/gl/gl_context.c` (`R_NewMap`) | with `h9_newrenderer` 1, the outside of a ship (a sub-BSP) takes the light of the map it is in, changing as it moves, and shades the ground (`h9_nr_ships`, default 1). `R_NewRenderPrepare`: the new renderer's data of a map is made at the end of the map's load. With `h9_newrenderer` 0 nothing of it runs |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2588,3 +2589,17 @@ Needs xash.dll and menu.dll of one build; an older menu.dll shows the arrow ever
 Proof, in index-only repositories: both apply plainly at the end of the chain.
 Tested in a private game at 1280x720: the arrow in the main menu and the inventory window, the hand over the menu's buttons, the system's cursors
 with `h9_cursor` 0 and with the pictures missing, and back. Not tested: the beam in a game and the 48 pixel pictures.
+
+### 2026-12-08 -- engine-h9-shiplight.patch (new)
+
+A ship's lightmaps are baked away from the map it lands in. With the new renderer its inside keeps them; its outside goes to the light of the
+place where it is. What lamps, sun, sky and lit walls are worth is measured on the map's own lightmaps (`NR_FieldFit`), so no map needs data of
+its own, and a map with nothing to measure (open space) leaves ships as baked. `h9_nr_ships` 0 draws ships as before.
+
+`R_NewRenderPrepare` (from `R_NewMap`) makes the programs and the map's data outside any frame, where the join screen can move on. It does not
+depend on `h9_nr_ships`.
+
+Proof, in an index-only repository: it applies plainly after engine-h9-cursor.patch, and the result is the source tree's `ref/gl`, file for file.
+Tested on h9_tsrp_hive in a private game, with engine-h9-modellight.patch in the same DLL. `h9_newrenderer` 0: the map and a still model are the same pixel for pixel as with the
+DLL before; figures that breathe differ no more than two pictures of one DLL. `h9_newrenderer` 1: a ship docked and landing takes the bay's light, and `h9_nr_ships` 0 looks as
+before. `timerefresh`, best of ten, two runs each, in three places: 0.4 to 2.5 ms a frame more with `h9_nr_ships` 1 (of 7 to 17 ms); the times scatter.
