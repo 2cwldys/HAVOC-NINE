@@ -128,6 +128,13 @@ new g_Mode[MAX_PLAYERS + 1]
 new bool:g_AtBank[MAX_PLAYERS + 1]          // H9: the cash menus were opened at a bank, where no card is needed
 new g_NpcType[MAX_NPCS]                      // H9: g_Npcs
 
+// H9: the bank window (the section after CashMove)
+new p_BankWindow
+new g_MsgBank                                // H9BankWin
+new bool:g_BankUp[MAX_PLAYERS + 1]
+new g_BankWas[MAX_PLAYERS + 1][5]            // what it shows
+new Float:g_BankCmd[MAX_PLAYERS + 1]         // the last command of it
+
 new g_ModeNames[GUNSHOP_MODES][] =
 {
 	"Permitted",
@@ -241,6 +248,9 @@ public plugin_init()
 	//ARP_RegisterEvent("Player_Say","CmdSay")
 	ARP_AddChat(_,"CmdSay")
 	register_clcmd("arp_bank_amount","CmdBankAmount")
+	register_clcmd("h9bank","CmdBankWindow")
+	p_BankWindow = register_cvar("arp_h9_bank_window","0")
+	g_MsgBank = engfunc(EngFunc_RegUserMsg,"H9BankWin",-1)
 	
 	p_FillCost = register_cvar("arp_ammofill_cost","50")
 	p_ProfitFraction = register_cvar("arp_profit_fraction","0.25")
@@ -626,6 +636,9 @@ public BankHandle(id,Ent)
 	
 	g_CurNpc[id] = Npc
 	g_CurNpcId[id] = Ent
+	g_AtBank[id] = true
+	if(BankOpen(id))
+		return
 	
 	// H9: only a bank with a robprofile can be robbed
 	format(Menu,Len,"ARP Bank^n^n1. Withdraw/Deposit^n2. Buy ATM Card ($10)^n3. Buy Debit Card ($100)^n%s%s^n0. Exit",g_RobProfile[Npc][0] ? "4. Rob^n" : "",!FactionBank(id,0) ? "" : g_RobProfile[Npc][0] ? "5. The faction's bank^n" : "4. The faction's bank^n")
@@ -658,20 +671,20 @@ public BankMenuHandle(id,Key)
 			
 			if(!Results[0])
 			{
-				client_print(id,print_chat,"[ARP] Internal error: contact admin.")
+				BankSay(id,true,"Internal error: contact admin.")
 				return
 			}
 			
 			if(Cash < 10)
 			{
-				client_print(id,print_chat,"[ARP] You don't have enough money.")
+				BankSay(id,true,"You don't have enough money.")
 				return
 			}
 			
 			// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
-				client_print(id,print_chat,"[ARP] Your inventory is full.")
+				BankSay(id,true,"Your inventory is full.")
 				return
 			}
 	
@@ -681,7 +694,7 @@ public BankMenuHandle(id,Key)
 			new ItemName[33]
 			ARP_GetItemName(Results[0],ItemName,32)
 			
-			client_print(id,print_chat,"[ARP] You have purchased 1 %s.",ItemName)
+			BankSay(id,false,"You have purchased 1 %s.",ItemName)
 		}
 		case 2 :
 		{
@@ -690,20 +703,20 @@ public BankMenuHandle(id,Key)
 			
 			if(!Results[0])
 			{
-				client_print(id,print_chat,"[ARP] Internal error: contact admin.")
+				BankSay(id,true,"Internal error: contact admin.")
 				return
 			}
 			
 			if(Cash < 100)
 			{
-				client_print(id,print_chat,"[ARP] You don't have enough money.")
+				BankSay(id,true,"You don't have enough money.")
 				return
 			}
 			
 			// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
-				client_print(id,print_chat,"[ARP] Your inventory is full.")
+				BankSay(id,true,"Your inventory is full.")
 				return
 			}
 	
@@ -713,7 +726,7 @@ public BankMenuHandle(id,Key)
 			new ItemName[33]
 			ARP_GetItemName(Results[0],ItemName,32)
 			
-			client_print(id,print_chat,"[ARP] You have purchased 1 %s.",ItemName)
+			BankSay(id,false,"You have purchased 1 %s.",ItemName)
 		}
 		case 3 :
 		{
@@ -1049,7 +1062,8 @@ public AtmHandle(id,Ent)
 	g_CurNpc[id] = FindNpc(Ent)
 	g_CurNpcId[id] = Ent
 	g_AtBank[id] = false
-	CashMenu(id)
+	if(!BankOpen(id))
+		CashMenu(id)
 }
 
 // H9: withdraw or deposit, at an ATM and at a bank
@@ -1158,21 +1172,200 @@ CashMove(id,Amount)
 {
 	if(Amount < 1)
 	{
-		client_print(id,print_chat,"[ARP] That is not an amount.")
+		BankSay(id,true,"That is not an amount.")
 		return
 	}
 
 	new Cash = g_Mode[id] ? ARP_GetUserWallet(id) : ARP_GetUserBank(id) 
 	if(Amount > Cash)
 	{
-		client_print(id,print_chat,"[ARP] You don't have enough money in your %s.",g_Mode[id] ? "wallet" : "bank account")
+		BankSay(id,true,"You don't have enough money in your %s.",g_Mode[id] ? "wallet" : "bank account")
 		return
 	}
 	
 	ARP_SetUserBank(id,g_Mode[id] ? ARP_GetUserBank(id) + Amount : ARP_GetUserBank(id) - Amount)
 	ARP_SetUserWallet(id,g_Mode[id] ? ARP_GetUserWallet(id) - Amount : ARP_GetUserWallet(id) + Amount)
 	
-	client_print(id,print_chat,"[ARP] You have %s $%d %s your bank account.",g_Mode[id] ? "deposited" : "withdrawn",Amount,g_Mode[id] ? "into" : "from")
+	BankSay(id,false,"You have %s $%d %s your bank account.",g_Mode[id] ? "deposited" : "withdrawn",Amount,g_Mode[id] ? "into" : "from")
+}
+
+// ---- H9: the bank window (arp_h9_bank_window)
+//
+// A game that draws it (its userinfo key _h9bank is 1; reTS\cl_dll\h9_bank_ui.h) gets a bank or an ATM in the message H9BankWin and answers with the client command "h9bank". Every
+// other game has the menus. Both use the same functions for the money and the cards.
+// The message, its first byte the op:
+//   1 STATE  byte flags (1 an ATM, 2 the credit sign, 4 his faction has a bank, 8 this bank can be robbed, 16 the window comes up), long wallet, long bank account, then for the
+//            ATM Card and the Debit Card: byte how many he has, short its price
+//   2 NOTE   byte (1: refused), string
+//   3 CLOSE
+// h9bank in|out <amount or all>, buy <1 the ATM Card, 2 the Debit Card>, faction, rob, close
+
+#define BANK_TASK 41900
+
+bool:BankUses(id)
+{
+	new Key[4]
+	if(g_MsgBank < 1 || !get_pcvar_num(p_BankWindow) || is_user_bot(id))
+		return false
+
+	get_user_info(id,"_h9bank",Key,3)
+
+	return str_to_num(Key) > 0
+}
+
+BankCards(id,Name[])
+{
+	new Results[1]
+
+	return ARP_FindItemId(Name,Results,1) ? ARP_GetUserItemNum(id,Results[0]) : 0
+}
+
+// Whether he still stands at the bank or the ATM of his window, with his card there
+bool:BankHere(id)
+{
+	if(!is_user_alive(id) || !is_valid_ent(g_CurNpcId[id]) || !ARP_NpcDistance(id,g_CurNpcId[id]))
+		return false
+
+	new Type = g_NpcType[g_CurNpc[id]]
+
+	return equal(g_Npcs[Type],"bank") || (equal(g_Npcs[Type],"atm") && BankCards(id,"ATM Card"))
+}
+
+// The window comes up with the bank or the ATM of g_CurNpc; false: his game has none
+bool:BankOpen(id)
+{
+	if(!BankUses(id))
+		return false
+
+	g_BankUp[id] = true
+	BankState(id,16)
+	remove_task(id + BANK_TASK)
+	set_task(1.0,"BankTick",id + BANK_TASK,_,_,"b")
+
+	return true
+}
+
+BankShut(id,bool:Tell)
+{
+	if(!g_BankUp[id])
+		return
+
+	g_BankUp[id] = false
+	remove_task(id + BANK_TASK)
+	if(!Tell || !is_user_connected(id))
+		return
+
+	message_begin(MSG_ONE,g_MsgBank,_,id)
+	write_byte(3)
+	message_end()
+}
+
+// What the window shows, when it is something else than before
+BankState(id,Flags)
+{
+	new Now[5]
+	Now[0] = Flags | (g_AtBank[id] ? 0 : 1) | (arp_credit_sign(id) ? 2 : 0) | (FactionBank(id,0) ? 4 : 0) | (g_AtBank[id] && g_RobProfile[g_CurNpc[id]][0] ? 8 : 0)
+	Now[1] = ARP_GetUserWallet(id)
+	Now[2] = ARP_GetUserBank(id)
+	Now[3] = min(BankCards(id,"ATM Card"),255)
+	Now[4] = min(BankCards(id,"Debit Card"),255)
+	new Same
+	while(Same < sizeof(Now) && Now[Same] == g_BankWas[id][Same])
+		Same++
+	if(Same == sizeof(Now))
+		return
+
+	g_BankWas[id] = Now
+	g_BankWas[id][0] &= ~16
+
+	message_begin(MSG_ONE,g_MsgBank,_,id)
+	write_byte(1)
+	write_byte(Now[0])
+	write_long(Now[1])
+	write_long(Now[2])
+	write_byte(Now[3])
+	write_short(10)
+	write_byte(Now[4])
+	write_short(100)
+	message_end()
+}
+
+// What a bank has to say: in chat, and in the window
+BankSay(id,bool:Refused,const Text[],any:...)
+{
+	static Line[160]
+	vformat(Line,159,Text,4)
+	client_print(id,print_chat,"[ARP] %s",Line)
+	if(!g_BankUp[id])
+		return
+
+	if(arp_credit_sign(id))
+		arp_credit_convert(Line,160,false)
+
+	message_begin(MSG_ONE,g_MsgBank,_,id)
+	write_byte(2)
+	write_byte(Refused)
+	write_string(Line)
+	message_end()
+}
+
+// Once a second while the window is open: he has walked away, or his money has changed by something else
+public BankTick(Task)
+{
+	new id = Task - BANK_TASK
+	if(!BankHere(id) || !BankUses(id))
+		BankShut(id,true)
+	else
+		BankState(id,0)
+}
+
+public CmdBankWindow(id)
+{
+	if(!g_BankUp[id])
+		return PLUGIN_HANDLED
+
+	new What[12],Arg[16],Float:Now = get_gametime()
+	read_argv(1,What,11)
+	read_argv(2,Arg,15)
+	if(equal(What,"close"))
+	{
+		BankShut(id,false)
+		return PLUGIN_HANDLED
+	}
+
+	if(!BankHere(id))
+	{
+		BankShut(id,true)
+		return PLUGIN_HANDLED
+	}
+
+	// ten a second at most
+	if(Now - g_BankCmd[id] < 0.1 && Now >= g_BankCmd[id])
+		return PLUGIN_HANDLED
+
+	g_BankCmd[id] = Now
+	if(equal(What,"in") || equal(What,"out"))
+	{
+		g_Mode[id] = equal(What,"in") ? 1 : 0
+		CashMove(id,equal(Arg,"all") ? (g_Mode[id] ? ARP_GetUserWallet(id) : ARP_GetUserBank(id)) : strlen(Arg) < 10 && is_str_num(Arg) ? str_to_num(Arg) : 0)
+	}
+	else if(equal(What,"buy") && g_AtBank[id] && (equal(Arg,"1") || equal(Arg,"2")))
+		BankMenuHandle(id,str_to_num(Arg))
+	else if(equal(What,"faction"))
+	{
+		BankShut(id,true)
+		FactionBank(id,g_CurNpcId[id])
+	}
+	else if(equal(What,"rob") && g_AtBank[id] && g_RobProfile[g_CurNpc[id]][0])
+	{
+		BankShut(id,true)
+		BankMenuHandle(id,3)
+	}
+
+	if(g_BankUp[id])
+		BankState(id,0)
+
+	return PLUGIN_HANDLED
 }
 
 public GunshopHandle(id,Ent)
@@ -1708,7 +1901,10 @@ public RecruiterMenuHandle(id,Menu,Item)
 }
 
 public client_disconnected(id)
+{
 	g_RecruitAt[id] = 0.0
+	BankShut(id,false)
+}
 
 // ---- H9: what the salesmen buy, and their prices --------------------------------------------------------------------------------------------------
 // arp_h9_shopbuy: a salesman buys what his npcs.ini block lists with  buy "Item_Name price" , and his menu has Buy and Sell.

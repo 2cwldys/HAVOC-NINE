@@ -248,7 +248,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 84
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 85
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -569,7 +569,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Ships: arp_h9_ships_announce, arp_h9_ships_autostash, arp_h9_ships_clear, arp_h9_ships_deed_fee, arp_h9_ships_flight, arp_h9_ships_fuel_price, arp_h9_ships_fuel_unit,
     arp_h9_ships_impound, arp_h9_ships_near, arp_h9_ships_recall_fee, arp_h9_ships_recall_wait, arp_h9_ships_return, arp_h9_ships_room_wait, arp_h9_ships_scuttle, arp_h9_ships_scuttle_pct,
     arp_h9_ships_scuttle_scrap, arp_h9_ships_smuggle, arp_h9_ships_travel, arp_h9_ships_trip_fuel, arp_h9_ships_trip_wait.
-    Factions: arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
+    Factions and banks: arp_h9_bank_window, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
     Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
     arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_reward, arp_h9_wanted_sink.
     Patrols' law: arp_h9_law_contraband, arp_h9_law_dealers, arp_h9_law_fine, arp_h9_law_maps, arp_h9_law_take.

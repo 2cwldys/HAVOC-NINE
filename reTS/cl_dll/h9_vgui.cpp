@@ -984,6 +984,7 @@ void SyncUserinfo()
 	snprintf(want, sizeof(want), "%d", Enabled() ? (inventory ? (H9ArpCtx_Wanted() ? (H9Faction_Wanted() ? H9V_PROTOCOL : H9V_PROTOCOL_NO_FACTION) : H9V_PROTOCOL_NO_CTXMENU) : H9V_PROTOCOL_NO_INVENTORY) : 0);
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set("_h9vgui", want);
+	H9Bank_Tell(Enabled() && (!s_cvArp || s_cvArp->value != 0.0f));
 	if (s_cvArp && s_cvArpInfo)
 	{
 		char arp[4];

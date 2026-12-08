@@ -5,9 +5,13 @@
 //
 // h9_faction_model.h reads the message, h9_faction_ui.h is the layout, the drawing, the clicks and the keys (both tested without the game,
 // tests\test_faction.cpp), and h9_faction.cpp the engine's part: the message, a VGUI panel to draw on, the mouse and the keys.
+//
+// The bank window (h9_bank_ui.h: the message H9BankWin, the commands "h9bank ...") has its engine's part in h9_faction.cpp too: one of the two is open
+// at a time, and the functions below are for both.
 #pragma once
 
 // From CHud::Init: hooks H9FacWin, registers cl_h9_factionwin, cl_h9_faction_place (where the player has put the window) and cl_h9_faction, and adds the HUD element whose Think runs the window.
+// For the bank window cl_h9_bankwin, cl_h9_bank_place and the userinfo key _h9bank.
 void H9Faction_Init();
 
 // From CHud::VidInit, by name: the window goes with the last map. CHud::VidInit does not walk the elements of AddHudElem.
@@ -18,6 +22,9 @@ bool H9Faction_IsUp();
 
 // Where the window lies on the screen while it is open; false when it is not.
 bool H9Faction_Window(int& x, int& y, int& w, int& h);
+
+// From h9_vgui.cpp with its own userinfo keys. panels: the player wants Apollo RP's menus as panels. _h9bank says 1 when he wants the bank window too (cl_h9_bankwin).
+void H9Bank_Tell(bool panels);
 
 // cl_h9_factionwin is not 0: the game says in _h9vgui that it has the window (11) and not (10).
 bool H9Faction_Wanted();

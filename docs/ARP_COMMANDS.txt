@@ -283,6 +283,7 @@
    Prices       arp_h9_npcmove 900 (A salesman whose block of npcs.ini has  spot "x y z"  lines (the hive's Black Market) does not stay in one place: the seconds he stays, 30
                 percent more or less each time). arp_h9_npcmove_show, the server's console: The salesmen who move, and where they are. arp_h9_npcmove_now, the server's console:
                 Moves them now. docs\ARP_H9_ADDITIONS.txt.
+   Banks        arp_h9_bank_window 1 (a bank and an ATM open as a window; 0: the menus).  docs\ARP_H9_ADDITIONS.txt, 2.8a.
    Prices       arp_h9_shopbuy 1 (What the salesmen buy (shops, gun shops, doctors)).  docs\ARP_H9_ADDITIONS.txt.
    Adventure    arp_h9_adventure 1 (Apollo RP on adventure maps (adv_...), 1: the character has his wallet, bank, items, trading and ships there too); arp_h9_adventure_teams 1
                 (1: the teams of roleplay maps play on adventure maps too: the Republic, the Insurrection, the Proletarians and the player-made factions, friendly fire

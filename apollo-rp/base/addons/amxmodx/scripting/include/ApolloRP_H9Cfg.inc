@@ -49,6 +49,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_factions","0"},
 	{"arp_h9_factions_relations","0"},
 	{"arp_h9_faction_window","0"},
+	{"arp_h9_bank_window","0"},
 	{"arp_h9_ships_room_wait","0"},
 	{"arp_h9_ships_smuggle","0"},
 	{"arp_h9_tax","0"},

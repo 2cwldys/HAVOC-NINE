@@ -413,7 +413,7 @@ public:
 			m_dh = 0;
 		Scrolls(m);
 
-		Back();
+		Back(drag ? 0 : hold ? hold : HoldAt(mx, my));
 		if (!Own(m))
 			All(m);
 		else if (tab == 0)
@@ -438,10 +438,12 @@ public:
 	}
 
 	// What is held when the button goes down here, where nothing else is: an edge, a corner, the title bar
-	int HoldAt(int x, int y) const
+	int HoldAt(int x, int y) const { return m_sw ? HoldIn(Rect(m_sw, m_sh), x, y) : 0; }
+
+protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
+	int HoldIn(const arpinv::IRect& r, int x, int y) const
 	{
-		const arpinv::IRect r = Rect(m_sw, m_sh);
-		if (!m_sw || !r.Has(x, y))
+		if (!r.Has(x, y))
 			return 0;
 		const int n = Px(8) < 6 ? 6 : Px(8), corner = 3 * n;
 		const int l = x - r.x, t = y - r.y, g = r.R() - 1 - x, b = r.B() - 1 - y;
@@ -451,7 +453,6 @@ public:
 			   (t < corner && (t < n || l < n || g < n) ? HOLD_TOP : b < corner && (b < n || l < n || g < n) ? HOLD_LOW : 0);
 	}
 
-private:
 	Canvas* m_c;
 	float m_s, m_ox, m_oy;
 	float m_dw, m_dh;       // how much wider and higher than 1000 x 580 the window is, in its units
@@ -821,7 +822,7 @@ private:
 		Add(x - 5, y, 18, h, ACT_SCROLL, 0);
 	}
 
-	void Back()
+	void Back(int at) // at: the edges that the cursor is on, or holds: they are lit
 	{
 		const Col fill = {26, 20, 40}, white = {255, 255, 255}, line = {60, 46, 84};
 		const float W = 1000 + m_dw, H = 580 + m_dh;
@@ -830,8 +831,7 @@ private:
 		for (int y = Y(0); y < Y(H); y += step)
 			m_c->Fill(X(0), y, X(W) - X(0), 1, white, 5);
 		Edge(0, 0, W, H, line);
-		// the edges that the cursor is on, or holds, are lit
-		const int at = drag ? 0 : hold ? hold : HoldAt(mx, my), e = Px(2);
+		const int e = Px(2);
 		if (at & HOLD_LEFT)
 			m_c->Fill(X(0), Y(0), e, Y(H) - Y(0), LIT, 255);
 		if (at & HOLD_RIGHT)

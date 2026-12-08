@@ -2718,6 +2718,9 @@
        The most a faction's leader can give a rank as its pay. On each payday it goes from the faction's bank to the bank account of every member who plays. 0: no rank is paid.
    arp_h9_faction_window  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: /faction opens the faction window (members, ranks and what each may do). A player whose game has no such window gets the menus. 0: the menus for everybody.
+   arp_h9_bank_window  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: a bank, a bank terminal and an ATM open as a window (wallet, bank account, an amount to deposit or withdraw, the cards; a faction's member has its bank there too). A player whose
+       game has no such window gets the menus. 0: the menus for everybody. Read at each use.
    /faction  (chat)
        Your faction: its people, ranks and bank, or founding one (docs\ARP_FACTIONS.txt).
    arp_h9_faction <list | rename | end> [number] ["name"]  (the server's console)
@@ -3976,6 +3979,11 @@
  cl_h9_faction_place             where you put that window and how large; the
                                  game writes it. Empty: in the middle, as large
                                  as at first. Saved
+ cl_h9_bankwin 0|1               a bank and an ATM as a window (1), where the
+                                 server has it (arp_h9_bank_window); 0: their
+                                 text menus. H9's client.dll; saved
+ cl_h9_bank_place                where you put that window; the game writes it.
+                                 Empty: in the middle. Saved
  cl_h9_arpinv 0|1               Apollo RP's inventory, the exchange of goods
                                  and the search of a handcuffed player as
                                  windows you click and drag (1); 0 keeps the

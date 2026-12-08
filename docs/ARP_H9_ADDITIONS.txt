@@ -193,11 +193,11 @@ CONTENTS
               Before 2026-11-13 the hive had neither, so no shop showed "* Rob". Every number is a line of the profile.
 
 2.8a BANKS, BANK TERMINALS AND ATMS  [ARP_NPCs]
-     What     money goes in and out by a menu, at a banker, a bank terminal and an ATM.
+     What     money goes in and out in a window (or a menu), at a banker, a bank terminal and an ATM.
      You see  press E: your wallet and your bank account, Withdraw and Deposit, then an amount from 10 to 1000, all of it, or one you type. A faction's
               member has its bank there too. /withdraw and /deposit with an amount work anywhere at the counter; you need not look at the banker.
               An ATM asks for an ATM Card, a bank does not. A bank can be robbed only when its npcs.ini block has a robprofile; the hive's have none.
-     Switch   none.
+     Switch   arp_h9_bank_window (plugin 0, arp.cfg 1; 0 = the menus; live). A player: cl_h9_bankwin 0 has the menus.
 
 2.9  WHAT THE SALESMEN BUY, AND PRICES THAT MOVE  [docs\ARP_CONTENT.txt 8; ARP_NPCs]
      What     shops, gun shops and doctors buy goods too, each by its own list, and every price drifts: buy where it is low, sell where it is high.
@@ -581,6 +581,7 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_siege_writ_cost    100000                 100000                 live
   arp_h9_siege_writ_minutes 30                     30                     live, for the next writ
   arp_h9_siege_writ_wait    120                    120                    live
+  arp_h9_bank_window        0                      1                      live, at each use
   arp_h9_shopbuy            0                      1                      live, at each use
   arp_h9_market             0                      1                      live, within 5 seconds
   arp_h9_market_min         70                     70                     live

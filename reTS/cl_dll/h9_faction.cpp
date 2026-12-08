@@ -12,6 +12,7 @@
 #include "h9_customvgui.h"
 #include "h9_faction.h"
 #include "h9_faction_ui.h"
+#include "h9_bank_ui.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,8 +31,13 @@ const int CMD_RATE = 7;   // commands a second that are sent (the server takes e
 
 Model s_md;
 Ui s_ui;
+BankModel s_bank;
+BankUi s_bankUi;
 cvar_t* s_cvWant;
 cvar_t* s_cvPlace;
+cvar_t* s_cvBank;
+cvar_t* s_cvBankPlace;
+cvar_t* s_cvBankInfo; // _h9bank: the userinfo key the server reads, 1 or 0
 bool s_bInited = false;
 bool s_bShift = false;
 int s_iPrevButtons = 0;
@@ -100,7 +106,13 @@ public:
 
 protected:
 	void paintBackground() override {}
-	void paint() override { s_ui.Draw(*this, s_md, gHUD.m_flTime); }
+	void paint() override
+	{
+		if (s_bank.open)
+			s_bankUi.Draw(*this, s_bank, gHUD.m_flTime);
+		else
+			s_ui.Draw(*this, s_md, gHUD.m_flTime);
+	}
 };
 
 CH9FactionPanel* s_pPanel = nullptr;
@@ -124,6 +136,11 @@ void ShowPanel(bool show)
 
 // ---- open, close, commands --------------------------------------------------------------------------------------------------------
 
+bool BankWanted()
+{
+	return s_cvBank == nullptr || s_cvBank->value != 0.0f;
+}
+
 void SendNow(const char* text)
 {
 	char cmd[128];
@@ -138,37 +155,57 @@ void UpdateCursor()
 }
 
 // Where the player has put the window goes into his settings when he lets go of it
-void KeepPlace()
+template <class T>
+void KeepPlace(T& ui, const char* cvar)
 {
-	if (!s_ui.placed || s_ui.hold)
+	if (!ui.placed || ui.hold)
 		return;
 	char text[64];
-	s_ui.placed = false;
-	s_ui.place.Write(text, sizeof(text));
-	gEngfuncs.Cvar_Set("cl_h9_faction_place", text);
+	ui.placed = false;
+	ui.place.Write(text, sizeof(text));
+	gEngfuncs.Cvar_Set(cvar, text);
 }
 
+void KeepPlaces()
+{
+	KeepPlace(s_ui, "cl_h9_faction_place");
+	KeepPlace(s_bankUi, "cl_h9_bank_place");
+}
+
+// Neither window is open any more
 void Gone()
 {
-	s_md.open = false;
+	s_md.open = s_bank.open = false;
 	s_ui.Release();
-	KeepPlace();
+	s_bankUi.Release();
+	KeepPlaces();
 	s_ui.Reset();
+	s_bankUi.Reset();
 	s_iPrevButtons = 0;
 	s_iIgnoreButtons = 0;
 	ShowPanel(false);
 	UpdateCursor();
 }
 
+// A window comes up
+void Up()
+{
+	s_iPrevButtons = mouse_oldbuttonstate;
+	s_iIgnoreButtons = mouse_oldbuttonstate; // a button that was down when the window came up is not a click on it
+	ShowPanel(true);
+	UpdateCursor();
+}
+
 void ProcessUi()
 {
-	if (s_ui.wantClose)
+	if (s_bank.open ? s_bankUi.wantClose : s_ui.wantClose)
 	{
-		SendNow("h9fac close");
+		SendNow(s_bank.open ? "h9bank close" : "h9fac close");
 		Gone();
 		return;
 	}
-	if (!s_ui.cmd[0])
+	char* cmd = s_bank.open ? s_bankUi.cmd : s_ui.cmd;
+	if (!cmd[0])
 		return;
 	const float now = gHUD.m_flTime;
 	if (now - s_flCmdStart >= 1.0f || now < s_flCmdStart)
@@ -177,33 +214,69 @@ void ProcessUi()
 		s_iCmdCount = 0;
 	}
 	if (s_iCmdCount++ < CMD_RATE)
-		SendNow(s_ui.cmd);
-	s_ui.cmd[0] = 0;
+		SendNow(cmd);
+	cmd[0] = 0;
 }
 
-int __MsgFunc_H9FacWin(const char* pszName, int iSize, void* pbuf)
+// Whether a message of the server is read
+bool Takes(int iSize)
 {
-	if (iSize <= 0 || iSize > MSG_MAX || !H9Faction_Wanted())
-		return 1;
+	if (iSize <= 0 || iSize > MSG_MAX)
+		return false;
 	const float now = gHUD.m_flTime;
 	if (now - s_flMsgStart >= 1.0f || now < s_flMsgStart)
 	{
 		s_flMsgStart = now;
 		s_iMsgCount = 0;
 	}
-	if (++s_iMsgCount > MSG_RATE)
-		return 1;
+	return ++s_iMsgCount <= MSG_RATE;
+}
 
-	switch (s_md.OnMessage(pbuf, iSize, now))
+int __MsgFunc_H9BankWin(const char* pszName, int iSize, void* pbuf)
+{
+	if (!BankWanted() || !Takes(iSize))
+		return 1;
+	switch (s_bank.OnMessage(pbuf, iSize, gHUD.m_flTime))
+	{
+	case BankModel::EV_OPEN:
+		if (s_md.open)
+		{
+			SendNow("h9fac close");
+			Gone();
+			s_bank.open = true;
+		}
+		s_bankUi.Reset();
+		s_bankUi.place.Read(s_cvBankPlace ? s_cvBankPlace->string : "");
+		Up();
+		break;
+	case BankModel::EV_CLOSE:
+		if (!s_md.open)
+			Gone();
+		break;
+	default:
+		break;
+	}
+	return 1;
+}
+
+int __MsgFunc_H9FacWin(const char* pszName, int iSize, void* pbuf)
+{
+	if (!H9Faction_Wanted() || !Takes(iSize))
+		return 1;
+	switch (s_md.OnMessage(pbuf, iSize, gHUD.m_flTime))
 	{
 	case Model::EV_OPEN:
+		if (s_bank.open)
+		{
+			SendNow("h9bank close");
+			s_bankUi.Release();
+			KeepPlaces();
+			s_bank.open = false;
+		}
 		s_ui.Reset();
 		s_ui.place.Read(s_cvPlace ? s_cvPlace->string : "");
 		s_ui.Follow(s_md);
-		s_iPrevButtons = mouse_oldbuttonstate;
-		s_iIgnoreButtons = mouse_oldbuttonstate; // a button that was down when the window came up is not a click on it
-		ShowPanel(true);
-		UpdateCursor();
+		Up();
 		break;
 	case Model::EV_STATE:
 	case Model::EV_PEOPLE:
@@ -211,7 +284,8 @@ int __MsgFunc_H9FacWin(const char* pszName, int iSize, void* pbuf)
 		s_ui.Follow(s_md);
 		break;
 	case Model::EV_CLOSE:
-		Gone();
+		if (!s_bank.open)
+			Gone();
 		break;
 	default:
 		break;
@@ -232,8 +306,9 @@ public:
 	bool VidInit() override
 	{
 		// a new map is a new server: no window carries over
-		const bool wasOpen = s_md.open;
+		const bool wasOpen = s_md.open || s_bank.open;
 		s_md.Clear();
+		s_bank.Clear();
 		if (wasOpen)
 			Gone();
 		return true;
@@ -241,19 +316,22 @@ public:
 	void InitHUDData() override { VidInit(); }
 	void Think() override
 	{
-		if (!s_md.open)
+		if (!H9Faction_IsUp())
 			return;
 		// the window is not for the dead, the spectators or an intermission
-		if (TSHud_PlayerPartsHidden() || gHUD.m_iIntermission)
+		if (TSHud_PlayerPartsHidden() || gHUD.m_iIntermission || (s_bank.open && !BankWanted()))
 		{
-			s_ui.wantClose = true;
+			s_ui.wantClose = s_bankUi.wantClose = true;
 			ProcessUi();
 			return;
 		}
 		ShowPanel(true);
 		int mx = 0, my = 0;
 		IN_GetMousePos(&mx, &my);
-		s_ui.MouseMove(s_md, mx, my);
+		if (s_bank.open)
+			s_bankUi.MouseMove(s_bank, mx, my);
+		else
+			s_ui.MouseMove(s_md, mx, my);
 	}
 	bool Draw(float flTime) override { return true; }
 };
@@ -281,6 +359,10 @@ void H9Faction_Init()
 	s_bInited = true;
 	s_cvWant = CVAR_CREATE("cl_h9_factionwin", "1", FCVAR_ARCHIVE);
 	s_cvPlace = CVAR_CREATE("cl_h9_faction_place", "", FCVAR_ARCHIVE); // "": in the middle, as large as at first
+	s_cvBank = CVAR_CREATE("cl_h9_bankwin", "1", FCVAR_ARCHIVE);
+	s_cvBankPlace = CVAR_CREATE("cl_h9_bank_place", "", FCVAR_ARCHIVE);
+	s_cvBankInfo = CVAR_CREATE("_h9bank", "0", FCVAR_USERINFO);
+	gEngfuncs.pfnHookUserMsg("H9BankWin", __MsgFunc_H9BankWin);
 	gEngfuncs.pfnHookUserMsg("H9FacWin", __MsgFunc_H9FacWin);
 	gEngfuncs.pfnAddCommand("cl_h9_faction", CmdToggle);
 	s_Hud.Init();
@@ -294,11 +376,27 @@ void H9Faction_VidInit()
 
 bool H9Faction_IsUp()
 {
-	return s_md.open;
+	return s_md.open || s_bank.open;
+}
+
+void H9Bank_Tell(bool panels)
+{
+	const char* want = panels && BankWanted() ? "1" : "0";
+	if (s_cvBankInfo && (!s_cvBankInfo->string || 0 != strcmp(s_cvBankInfo->string, want)))
+		gEngfuncs.Cvar_Set("_h9bank", want);
 }
 
 bool H9Faction_Window(int& x, int& y, int& w, int& h)
 {
+	if (s_bank.open)
+	{
+		const arpinv::IRect r = s_bankUi.Rect(s_bank, ScreenWidth, ScreenHeight);
+		x = r.x;
+		y = r.y;
+		w = r.w;
+		h = r.h;
+		return true;
+	}
 	if (!s_md.open)
 		return false;
 	s_ui.Window(ScreenWidth, ScreenHeight, x, y, w, h);
@@ -312,7 +410,7 @@ bool H9Faction_Wanted()
 
 void H9Faction_HandleMouse(int buttons)
 {
-	if (!s_md.open)
+	if (!H9Faction_IsUp())
 		return;
 	const int changed = buttons ^ s_iPrevButtons;
 	const bool pressed = (changed & buttons & ~s_iIgnoreButtons & 1) != 0;
@@ -324,9 +422,12 @@ void H9Faction_HandleMouse(int buttons)
 	if (!(buttons & 1))
 	{
 		s_ui.Release();
-		KeepPlace();
+		s_bankUi.Release();
+		KeepPlaces();
 	}
-	if (pressed)
+	if (pressed && s_bank.open)
+		s_bankUi.Press(s_bank, mx, my);
+	else if (pressed)
 		s_ui.Press(s_md, mx, my);
 	ProcessUi();
 }
@@ -337,6 +438,28 @@ bool H9Faction_KeyInput(bool down, int keynum)
 	{
 		s_bShift = down;
 		return false; // the game sees shift as well
+	}
+	if (s_bank.open)
+	{
+		// ESC, and the amount that is typed, on the number pad too
+		static const int pad[] = {K_KP_INS, K_KP_END, K_KP_DOWNARROW, K_KP_PGDN, K_KP_LEFTARROW, K_KP_5, K_KP_RIGHTARROW, K_KP_HOME, K_KP_UPARROW, K_KP_PGUP};
+		int digit = keynum >= '0' && keynum <= '9' ? keynum : 0;
+		for (int i = 0; i < 10; i++)
+			if (keynum == pad[i])
+				digit = '0' + i;
+		if (!digit && keynum != K_ESCAPE && keynum != K_BACKSPACE)
+			return false;
+		if (down)
+		{
+			if (digit)
+				s_bankUi.Char(digit);
+			else if (keynum == K_BACKSPACE)
+				s_bankUi.Back();
+			else
+				s_bankUi.wantClose = true;
+			ProcessUi();
+		}
+		return true;
 	}
 	if (!s_md.open)
 		return false;
