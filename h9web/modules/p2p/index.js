@@ -110,6 +110,9 @@ export default {
       return;
     }
     this.svc = svc;
+    // the other modules' way to the relay: a player's own game that they let somebody into (ctx.peers, lib/modules.js)
+    this.peers = ctx.peers || null;
+    if (this.peers) this.peers.set({ openServer: svc.openServer, closeServer: svc.closeServer, joinServer: svc.joinServer, carries: svc.carries, silent: svc.silent, aliasOf: svc.aliasOf });
 
     for (const [method, mounted, own, csrf] of ROUTES) {
       ctx.router[method]("/api/p2p" + mounted, async (req, res, rc) => {
@@ -131,6 +134,7 @@ export default {
 
   async stop() {
     if (this.listeners && this.events) for (const [name, fn] of Object.entries(this.listeners)) this.events.off(name, fn);
+    if (this.peers) this.peers.set(null);
     if (this.svc) await this.svc.stop();
   },
 };

@@ -179,7 +179,7 @@
                   port, and the web     port in the provider's
                   port or a tunnel      firewall)
    HTTPS          Caddy or a tunnel     nginx or Caddy          nginx (already there)
-   name           your dynamic DNS      a name you own          play.havoc9.org
+   name           your dynamic DNS      a name you own          game.havoc9.org
                   name                                          (DNS only)
    cost           none                  a few a month           none extra
    always on      only if the PC is     yes                     yes
@@ -259,7 +259,7 @@
      step 16.)
    * As a service of its own beside h9web. P2P=standalone, with a name of its
      own (relay.havoc9.org) behind nginx or Caddy (section 11).
- DNS: a DNS-only name for the game port. For example play.havoc9.org: an A
+ DNS: a DNS-only name for the game port. For example game.havoc9.org: an A
  record to the VPS, grey cloud. The site's own names stay proxied. Cloudflare
  cannot carry UDP. The game port is on the VPS's own address, as
  game.havoc9.org already is.
