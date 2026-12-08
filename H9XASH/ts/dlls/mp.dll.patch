@@ -16,15 +16,16 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 2026-11-02 are target hl alone (changes 7 and 8; the client is built
                 apart, its own client.dll.patch); the build of 2026-11-03 is both
                 (change 9); the build of 2026-11-04 is target hl alone (change 10); the build of 2026-11-05 is both (change 11);
-                the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20); the build of 2026-12-01 is target hl alone (change 21); the build of 2026-12-03 is both (change 22); the builds of 2026-12-05 are both (changes 23 and 24); the build of 2026-12-06 after the merge with upstream is both, cmake --build reTSuild-win32 --config Release (change 25)
-Size          : 1123328 bytes
-SHA256        : 7FE9B13267943EEC2396C9ED7D3EFC8788E7FFD50CDFE604A1EEF19A20FAE393
-client.dll    : 1395712 bytes (its own client.dll.patch)
-SHA256        : 1EB267EE86A143B60C21DDB15D86627F706C8E80D11B3C2B2E8C14A551A009C6
+                the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20); the build of 2026-12-01 is target hl alone (change 21); the build of 2026-12-03 is both (change 22); the builds of 2026-12-05 are both (changes 23 and 24); the build of 2026-12-06 after the merge with upstream is both, cmake --build reTS\build-win32 --config Release (change 25)
+                the build of 2026-12-08 is both (changes 26 to 36)
+Size          : 1197056 bytes
+SHA256        : 1E982DD77CABFE7DA30C5F5E3634010C98AF37E7313CB5971F8B8A132960BE26
+client.dll    : 1797120 bytes (its own client.dll.patch)
+SHA256        : C2E52FEA2D64B8392BD956D83469F80E6A45984468BB4DE591F0385A398FC671
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
-                (2026-11-09) and change 17 (2026-11-10) and change 20 (2026-11-14) and change 21 (2026-12-01) and change 23 (2026-12-06)
+                (2026-11-09) and change 17 (2026-11-10) and change 20 (2026-11-14) and change 21 (2026-12-01) and change 23 (2026-12-06) and changes 26 to 36 (2026-12-08)
 
 Both DLLs are also in reTS\binaries\ts\ (the staging folder xash.bat's assemble step and
 export.bat's GoldSrc block copy from), in H9XASH\ts\, export\H9XASH\ts\, and the GoldSrc
@@ -374,6 +375,144 @@ What the source build contains, beyond the release DLL
    in game\ts\ts_fgd.fgd. No map without these entities is affected. The Linux ts_i386.so is not rebuilt in this change.
 
     mp.dll MD5 : fe6333e4d19b997dfbafa67686292e3a
+
+26. Sub-BSPs: ships and areas placed into a running map (2026-12-08, after item 25)
+
+   dlls\h9_subbsp.cpp, h9_subbsp.h; game.cpp registers it (H9SubBsp_Init), world.cpp calls H9SubBsp_Precache from
+   CWorld::Precache. The engine half is xash3d-h9-patches\patches\engine-h9-subbsp.patch: a BSP precached as a model names its
+   submodels after its file ("maps/x.bsp*1"), so they never take the world's "*1" to "*N".
+   - The BSPs named in subbsp.txt (the game folder) and maps\<map>_subbsp.txt are precached at map load, each BSP first and then
+     its submodels in order, and so is the BSP of an info_h9_subbsp that the map itself has: at most 32 BSPs, with at most 512
+     entities placed from each.
+   - info_h9_subbsp (in a map, or made by a plugin; keys bsp and instance) places the BSP's geometry at its origin (SOLID_BSP,
+     MOVETYPE_PUSH) and the BSP's own entities with it. Their names get the instance as a prefix, so two copies never trigger each
+     other; a name that starts with "@" is the host map's. Baked lights are left out, a switchable one (a targetname and a style
+     of 32 or more) is placed. Using the entity removes it and all it placed. Its angles are ignored.
+   - The key h9_when on an entity inside such a BSP: docked (only while the ship stands in a bay), sealed (in flight, or placed
+     outside a bay), flight (in flight only).
+   - For plugins, a ship's pev: iuser1 its number, iuser2 0 parked, 1 landing, 2 taking off, iuser3 its bay. What it placed:
+     euser4 the ship, iuser4 1 for what is there only while it is docked, names that begin with "h9ship<number>_".
+   A map without a list and without these entities has sprites\laserbeam.spr precached and is otherwise as it was.
+
+27. Ships: landing bays, flight, sky gates and engines (2026-12-08, after item 26)
+
+   The same file, dlls\h9_subbsp.cpp. info_h9_dock marks a bay, its origin on the pad's floor: keys bay, maxclass (S, M, L, X),
+   size, exit, gate, space. Its pev: iuser1 the bay, iuser2 the class (1 S, 2 M, 3 L, 4 XL, 0 any), iuser4 1 in open space, vuser1
+   its size.
+   - A flight takes 12 seconds unless the command says another time (at least 2), from up to 1400 units over the pad and never
+     above the sky there. The ship slows as it comes down, with its engines' sound (sound\h9\ship_thrust.wav, ship_clamp.wav), a
+     glow at the BSP's info_target entities named ship_exhaust* (at most 4), dust under 450 units, sparks at the clamps, and a
+     shake that is full up to 500 units away and none past 2600. Its doors and other entities are placed at touchdown and removed
+     before take-off.
+   - Landing and take-off are refused while a living player is inside the ship's bounds, and a ship that meets one on its way
+     waits. h9_ship_land with clear 1 moves whoever stands on the pad first.
+   - The key gate names the doors (func_door, func_door_rotating) of a roof over the bay. They open first, and the ship waits for
+     the last of them, a landing one unseen. They shut once it stands or is gone, not while another ship in flight shares them,
+     and they hurt nobody (their damage is set to 0; sounds doors\doormove6.wav and doorstop2.wav). A ship placed with seconds 0
+     leaves them alone.
+   - A dock with space 1 is a place in open space: it takes a ship only with seconds 0, sealed, and a ship the map placed there
+     makes way for it.
+   - Server commands: h9_ship_land [bay] [seconds] [bsp] [number] [clear], h9_ship_launch [bay] [seconds], h9_ship_list,
+     h9_ship_size <bsp>, h9_ship_clear <bay> (who is aboard is moved out onto the pad), h9_ship_engines <bay> <0-100> [clamps]
+     (the engines of a ship that stands, for a moment), h9_dock_show [bay] [seconds] (draws the bay, 1 to 25 seconds, 15 by
+     default).
+   - The cvar h9_ship_answer holds the last command's result for a plugin: ok, nobay, taken, nokind, large, blocked <name>,
+     noship, moving, failed or space, and the details after it.
+   Nothing lands or leaves by itself: without a command or a plugin (Apollo RP's ARP_H9Ships, docs\ARP_SHIPS.txt) no ship moves.
+
+28. The local ship trip, a development tool (2026-12-08, after item 27)
+
+   dlls\h9_shiptrip.cpp; game.cpp registers it, client.cpp's StartFrame runs it. With h9_ship_devtrip 1 (default 0, not saved) the
+   host of a listen server flies from a port to space and back by changelevel, with no plugin and no other server: h9_ship_undock,
+   h9_ship_dock [map] [bay], h9_ship_board [bay], h9_ship_leave, or the use key twice within 6 seconds at the ship's terminal
+   (ship_terminal, within 110 units). The engines run for 6 seconds, then the map changes; whoever was aboard is put back on the
+   same spot of the ship, or at its boarding point if that is blocked. A trip that has not ended after 180 seconds is dropped. The
+   space map is h9_tsrp_space, the port h9_ship_devport (default h9_tsrp_hive). It never runs on a dedicated server, only player 1
+   and the console can use it, and it writes nothing to a file or a database. With h9_ship_devtrip 0 it does nothing.
+
+29. rets_api, interface 7 to 10: a weapon with its state, bound weapons, spectating, hit scale (2026-12-08, after item 28)
+
+   dlls\rets_api.cpp, rets_api.h, with ts_gun.cpp and player.cpp. RETS_INTERFACE_VERSION is 10; entries were only appended, so a
+   module that asks for 5 to 9 gets the same table with the number it asked for.
+   - 7: GetActiveWeapon, the weapon in a player's hands now.
+   - 8: KnockWeapon, the weapon in hand falls as at a disarm; it returns the weapon on the ground, or NULL when nothing was let go
+     of (bare hands, the flag, a Mech).
+   - 9: WeaponState, TakeWeapon and PutWeapon, with a weapon's state as 8 numbers: RETS_WS_CLIP, LEFT, RIGHT (a pair's clips),
+     MODE, ATTACH, ACTIVE, BARRELS, RESERVE (spare rounds). TakeWeapon takes a pair whole, and the spare rounds with it unless
+     another weapon the player has fires them; it refuses the flag, a Mech, a dead player and a bound weapon. PutWeapon holds the
+     numbers to what the weapon allows and makes a pair of two singles; it refuses a weapon there is no room for, the flag, the
+     Mech's rocket launcher, and H9's weapons with h9_customweapons 0. Its flags: RETS_PUT_ASWAS (1: without the weight and
+     duplicate rules), RETS_PUT_HOLD (2: into the hands). The item PutWeapon gives starts as all zero (TSItem item = TSItem();).
+     Its owner handle, hOwner, is an EHANDLE, which has no constructor: one left uninitialised could crash the server at a kill
+     with that weapon.
+   - 10: BindWeapons, Spectate, SetHitScale. A bound weapon never lies on the ground: it is not dropped, not disarmed, no second
+     one is taken, and it is gone at a death. SetHitScale scales what a player's bullets and blades do to other players
+     (player.cpp TraceAttack), not kung fu. Both hold for a player's slot until they are set again.
+   They are used by tsx_amxx.dll (ts_weaponstate, ts_takeweapon, ts_putweapon) and msscript_mm.dll. A server whose modules call
+   none of them is as it was.
+
+30. Player-made factions on the fourth team (2026-12-08, after item 29)
+
+   dlls\h9_factions.cpp, h9_factions.h; teamplay_gamerules.cpp, UserMessages.cpp, client.cpp, game.cpp. The server command
+   h9_faction <slot> <number> "<title>" says which faction a player is in (0: none), h9_faction list shows them; Apollo RP's
+   ARP_H9Factions gives it, and finds this library by the cvar h9_factions (1). On the fourth team only members of the same
+   faction are teammates (PlayerRelationship); the other teams are as before. The message H9Fac (byte slot, string title of up to
+   27 letters) tells every game at a change, and one that joins; it is registered after all the others, so no message's number
+   moves. Factions are cleared at a map's start and when a player leaves. A player's kept "team" key, which the engine stores in
+   lower case, gets the spelling of the team list (SetDefaultPlayerTeam). Where nobody gives h9_faction there are no factions and
+   team 4 is one team.
+
+31. Contextual animations, the server's half (2026-12-08, after item 30)
+
+   dlls\h9_ctxanim.cpp, h9_ctxanim.h, common\h9_ctxanim_kinds.h; client.cpp, game.cpp. Which player shows which animation (the
+   wrist that comes up while an Apollo RP window or menu is open) and who is told. The player's game says it with the client
+   command h9anim <kind>; his own game reads the physinfo key h9an (1 on, 2 blocked, 4 a menu, the kind from bit 4); the others
+   see the kind in his state's playerclass (AddToFullPack, 4 bits; not for a rally car, whose make is there).
+   - Server command h9_anim: on <0|1>, menu <slot> <0|1>, hold <slot> <0|1>, play <slot> <kind> [seconds], list. ARP_H9Anim gives
+     it, and finds this library by the cvar h9_ctxanim (1). Every map starts with the animations off.
+   - Never for a Mech, a dead player, a watcher, a car, a player a plugin holds, or in a stunt. The hand is down while he fires or
+     reloads and for 1.2 seconds after, and for 0.8 seconds after a hit. What the others see changes at most every 0.4 seconds.
+     For a game without the animations a menu counts for 30 seconds at the most.
+   Without h9_anim on 1 no key is set and playerclass is as it was. The client's half is client.dll item 63;
+   docs\CONTEXT_ANIMATIONS.txt.
+
+32. Martial Arts: locked moves of the bare hands (2026-12-08, after item 31)
+
+   common\h9_martial.h, dlls\ts_gun.cpp (CCombatAttack), dlls\ts_stunt.cpp (CloseAttack). The physinfo key h9mv, which msscript
+   writes on adventure maps, holds the moves a character has not learned: 1 the uppercut, 2 the spin kick, 4 the back kick, 8 the
+   air kicks, 16 the flying side kick. A locked move becomes the best one of its kind that he has, and takes as long as the one it
+   stands for; with the air kicks locked the jump kick uses the plain kick's animations. The client predicts from the same key
+   (client.dll item 72). No key, or 0, is every move: a match, a roleplay map and a bot are as they were.
+
+33. Teleports: room for whoever arrives (2026-12-08, after item 32)
+
+   dlls\triggers.cpp (TeleportRoom, TeleportTouch). If somebody stands at a trigger_teleport's destination, the player who arrives
+   is put beside him: up to four steps of 40 units, ahead and to the sides (0, 90, -90, 45, -45 degrees), never behind, with no
+   wall between and a floor within 40 units. With no room he waits in the trigger until there is some. Where nobody is in the way,
+   or the map itself is, the arrival is as it was. It holds on every map and has no cvar.
+
+34. Roleplay and adventure maps: crowded spawns and team kills (2026-12-08, after item 33)
+
+   dlls\multiplay_gamerules.cpp (H9_StoryMap, H9_PlaceFree, H9_PlaceBeside, GetPlayerSpawnSpot), TS_gamerules.cpp, game.h. On a
+   map whose name begins with adv_, rp_ or tsrp_, or has _rp_ or _tsrp_ in it, a player who spawns where somebody stands is put on
+   a free place beside the spawn (up to five steps of 40 units) and nobody is killed by it, and three team kills bring no kick or
+   ban. Any other map keeps both rules of TS.
+
+35. A monster's name in the death notice (2026-12-08, after item 34)
+
+   dlls\multiplay_gamerules.cpp (H9MonsterName). For a killer with FL_MONSTER and a name in pev->noise2 (msscript's botfoes.cpp
+   puts it there) DeathMsg carries that name in the weapon's place and one more byte, 1. client.dll item 70 shows the monster as
+   the killer; a client that does not know the byte leaves it unread. Any other death sends the message as before.
+
+36. Bodies kept by a plugin (2026-12-08, after item 35)
+
+   dlls\ts_deadcorpse.cpp (WaitThink). A dead player's body whose pev->fuser1 is above 0 stays until that game time and fades over
+   its last ten seconds; Apollo RP sets it for a body that can be searched. At 0, as every body starts, it lasts as long as
+   before.
+
+   Items 26 to 36 are one build, with the client of client.dll items 58 to 72. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 5cf1d972f7b6f3dfaf547666bb9d7dc8
 
 Building and deploying
 ----------------------
