@@ -1,5 +1,17 @@
+diff --git a/common/const.h b/common/const.h
+index f6189d030..68b2fcc50 100644
+--- a/common/const.h
++++ b/common/const.h
+@@ -123,6 +123,7 @@
+ 
+ // entity flags
+ #define EFLAG_SLERP			1	// do studio interpolation of this entity
++#define EFLAG_H9_BODYFRONT		0x80	// H9: the first-person body drawn in front of the world, as the view model is (cl_dll h9_body.cpp)
+ 
+ //
+ // temp entity events
 diff --git a/ref/gl/gl_decals.c b/ref/gl/gl_decals.c
-index 1b3fc6df..929e9b93 100644
+index 1b3fc6dfe..929e9b93b 100644
 --- a/ref/gl/gl_decals.c
 +++ b/ref/gl/gl_decals.c
 @@ -733,6 +733,9 @@ static void R_DecalNode( model_t *model, mnode_t *node, decalinfo_t *decalinfo )
@@ -13,7 +25,7 @@ index 1b3fc6df..929e9b93 100644
  	{
  		gEngfuncs.Con_Printf( S_ERROR "Decal has invalid texture!\n" );
 diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
-index cfb5fa3d..ca2243c8 100644
+index cfb5fa3d7..ca2243c8b 100644
 --- a/ref/gl/gl_fbo.c
 +++ b/ref/gl/gl_fbo.c
 @@ -62,12 +62,12 @@ static qboolean GL_CreateRenderTarget( gl_rendertarget_t *rt, const char *name,
@@ -85,7 +97,7 @@ index cfb5fa3d..ca2243c8 100644
  		}
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 new file mode 100644
-index 00000000..13520266
+index 000000000..135202661
 --- /dev/null
 +++ b/ref/gl/gl_h9water.c
 @@ -0,0 +1,2139 @@
@@ -2229,7 +2241,7 @@ index 00000000..13520266
 +	w.mainview = w.mirroring = w.mir_valid = false;
 +}
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index b3bcba4a..c80ca9be 100644
+index b3bcba4a1..0ebbc5351 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
@@ -2281,12 +2293,12 @@ index b3bcba4a..c80ca9be 100644
 +qboolean R_NewRenderWantsSceneTarget( void );
 +qboolean R_NewRenderWantsHDR( void );
 +qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen );
-+int R_NewRenderStudioMaterial( const char *texname, int flags );
++int R_NewRenderStudioMaterial( const char *modelname, const char *texname, int flags );
 +const char *R_NewRenderMaterialName( int mat );
 +int R_NewRenderLightsAt( const vec3_t point, const vec3_t normal, int *out, int max );
 +qboolean R_NewRenderProbeAt( const vec3_t point, GLuint *cube, vec3_t origin, vec3_t boxmin, vec3_t boxmax );
 +qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboolean viewmodel );
-+qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname );
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname );
 +void R_NewRenderStudioMeshEnd( void );
 +void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
 +qboolean R_NewRenderWantSelfShadow( void );
@@ -2320,10 +2332,10 @@ index b3bcba4a..c80ca9be 100644
  extern convar_t	gl_wireframe;
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..d72782bd
+index 000000000..30cd01a5e
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,7053 @@
+@@ -0,0 +1,7075 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -4180,9 +4192,12 @@ index 00000000..d72782bd
 +the material of a studio model's texture, by its flags and its name; for the model phase
 +================
 +*/
-+int R_NewRenderStudioMaterial( const char *texname, int flags )
++int R_NewRenderStudioMaterial( const char *modelname, const char *texname, int flags )
 +{
 +	char lower[64];
++	const char *file = modelname ? COM_FileWithoutPath( modelname ) : "";
++	// a gun in the hands, in somebody else's or on the ground: its parts are rarely named after what they are made of
++	qboolean weapon = !Q_strnicmp( file, "v_", 2 ) || !Q_strnicmp( file, "p_", 2 ) || !Q_strnicmp( file, "w_", 2 );
 +
 +	if( FBitSet( flags, STUDIO_NF_ADDITIVE|STUDIO_NF_FULLBRIGHT ))
 +		return NR_MAT_LIGHT;
@@ -4191,6 +4206,9 @@ index 00000000..d72782bd
 +		return NR_MAT_CHROME;
 +
 +	NR_LowerCopy( lower, texname, sizeof( lower ));
++
++	if( weapon )
++		return NR_FindWord( nr_studio_words, ARRAYSIZE( nr_studio_words ), lower, NR_MAT_GUNMETAL );
 +
 +	if( FBitSet( flags, STUDIO_NF_FLATSHADE ))
 +		return NR_FindWord( nr_studio_words, ARRAYSIZE( nr_studio_words ), lower, NR_MAT_CLOTH ) == NR_MAT_SKIN ? NR_MAT_SKIN : NR_MAT_CLOTH;
@@ -8692,6 +8710,13 @@ index 00000000..d72782bd
 +	VectorClear( nr_faceoffset );
 +	Matrix4x4_Copy( nr.curvp, RI.worldviewProjectionMatrix );
 +
++	// nothing of the map in view but sky (a ship in space): no pass, and no state of one left behind
++	if( !nr.numframesurfs )
++	{
++		NR_DrawHalos();
++		return;
++	}
++
 +	if( NR_ShadeBegin( ))
 +	{
 +		nr.cur = &nr.split;
@@ -9161,17 +9186,26 @@ index 00000000..d72782bd
 +	VectorCopy( viewmodel ? RI.rvp.vieworigin : e->origin, origin );
 +	origin[2] += viewmodel ? 0.0f : 32.0f;
 +
-+	nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
-+	nrm.probe = NR_FindProbe( origin, true );
++	// inside a ship the map's lamps, sun and probes are behind its hull: the model keeps the ship's own light (lightcolor)
++	if( R_InSubBsp( origin ))
++	{
++		nrm.numlights = 0;
++		nrm.probe = NR_NO_PROBE;
++	}
++	else
++	{
++		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
++		nrm.probe = NR_FindProbe( origin, true );
++	}
 +	VectorCopy( lightcolor, nrm.amb );
 +	return true;
 +}
 +
 +// false: this mesh is not drawn again (it glows, additively)
-+qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname )
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname )
 +{
 +	matrix4x4 identity;
-+	int mat = R_NewRenderStudioMaterial( texname, flags );
++	int mat = R_NewRenderStudioMaterial( modelname, texname, flags );
 +	qboolean glass = false;
 +
 +	if( FBitSet( flags, STUDIO_NF_ADDITIVE ))
@@ -9359,7 +9393,7 @@ index 00000000..d72782bd
 +qboolean R_NewRenderWantsSceneTarget( void ) { return false; }
 +qboolean R_NewRenderWantsHDR( void ) { return false; }
 +qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboolean viewmodel ) { (void)e; (void)lightcolor; (void)viewmodel; return false; }
-+qboolean R_NewRenderStudioMeshBegin( int flags, const char *texname ) { (void)flags; (void)texname; return false; }
++qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname ) { (void)flags; (void)modelname; (void)texname; return false; }
 +void R_NewRenderStudioMeshEnd( void ) { }
 +qboolean R_NewRenderSkyMask( void ) { return false; }
 +qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen )
@@ -9367,7 +9401,7 @@ index 00000000..d72782bd
 +	(void)scene; (void)depth; (void)screen;
 +	return false;
 +}
-+int R_NewRenderStudioMaterial( const char *texname, int flags ) { (void)texname; (void)flags; return 0; }
++int R_NewRenderStudioMaterial( const char *modelname, const char *texname, int flags ) { (void)modelname; (void)texname; (void)flags; return 0; }
 +const char *R_NewRenderMaterialName( int mat ) { (void)mat; return "?"; }
 +int R_NewRenderLightsAt( const vec3_t point, const vec3_t normal, int *out, int max ) { (void)point; (void)normal; (void)out; (void)max; return 0; }
 +qboolean R_NewRenderProbeAt( const vec3_t point, GLuint *cube, vec3_t origin, vec3_t boxmin, vec3_t boxmax )
@@ -9378,7 +9412,7 @@ index 00000000..d72782bd
 +
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index b62b3149..a8d51bd5 100644
+index b62b3149f..a8d51bd5a 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
 @@ -1267,6 +1267,8 @@ static void GL_InitCommands( void )
@@ -9408,7 +9442,7 @@ index b62b3149..a8d51bd5 100644
  	GL_UpscaleShutdown();
  	R_ShutdownImages();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 7ed6ade9..da1ad5e6 100644
+index 7ed6ade9b..da1ad5e63 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -553,6 +553,7 @@ void R_SetupGL( qboolean set_gl_state )
@@ -9466,7 +9500,7 @@ index 7ed6ade9..da1ad5e6 100644
  	R_SetupRefParams( rvp );
  
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index fa0091d7..d1217ffc 100644
+index fa0091d76..d1217ffc3 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -1511,6 +1511,10 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
@@ -9583,7 +9617,7 @@ index fa0091d7..d1217ffc 100644
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 6cf9c841..90f6e4d8 100644
+index 6cf9c841a..562451575 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -9687,7 +9721,7 @@ index 6cf9c841..90f6e4d8 100644
 +		// H9: h9_nr_shadows: the mesh's triangles cast shadows in the next frame's shadow maps (gl_newrender.c)
 +		if( !FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
 +			R_NewRenderShadowCaster( ptricmds, g_studio.verts );
-+		if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, ptexture[pskinref[pmesh->skinref]].name ))
++		if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, RI.currentmodel ? RI.currentmodel->name : NULL, ptexture[pskinref[pmesh->skinref]].name ))
 +		{
 +			R_StudioDrawNewRender( ptricmds, s, t );
 +			R_NewRenderStudioMeshEnd();
@@ -9809,7 +9843,7 @@ index 6cf9c841..90f6e4d8 100644
  }
  
 diff --git a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
-index a80b878d..0258e94d 100644
+index a80b878d5..0258e94d3 100644
 --- a/ref/gl/gl_warp.c
 +++ b/ref/gl/gl_warp.c
 @@ -302,6 +302,8 @@ R_DrawSkybox
@@ -9851,16 +9885,3 @@ index a80b878d..0258e94d 100644
  	if( !RI.fogSkybox )
  		R_AllowFog( true );
  
-
-diff --git a/common/const.h b/common/const.h
-index f6189d03..68b2fcc5 100644
---- a/common/const.h
-+++ b/common/const.h
-@@ -123,6 +123,7 @@
- 
- // entity flags
- #define EFLAG_SLERP			1	// do studio interpolation of this entity
-+#define EFLAG_H9_BODYFRONT		0x80	// H9: the first-person body drawn in front of the world, as the view model is (cl_dll h9_body.cpp)
- 
- //
- // temp entity events
