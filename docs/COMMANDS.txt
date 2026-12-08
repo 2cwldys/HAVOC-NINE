@@ -2743,6 +2743,9 @@
    arp_h9_law_fine  (cvar, default 500; configs\arp\arp.cfg)
        The law of the Republic's patrols (ARP_H9Wanted; tsrp_roambots_halt and tsrp_roambots_seize have them stop people): the fine for each weapon without a licence and each
        piece of contraband, from the wallet, then from the bank, which may go below zero. 0: no fine. The plugin's own default is 500.
+   arp_h9_law_take  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: a patrol's search takes what it fines for, out of the inventory and out of his hands; licensed weapons stay. 0: the search only fines, and a seizure takes the weapon
+       in his hands. The plugin's own default is 0.
    arp_h9_law_dealers  (cvar, default Black Market; configs\arp\arp.cfg)
        The dealers whose goods are contraband when no other shop sells them: a piece of their names.
    arp_h9_law_contraband  (cvar, default Smuggler;M61 Grenade; configs\arp\arp.cfg)
@@ -2750,6 +2753,24 @@
    arp_h9_law_maps  (cvar, plugin default ""; configs\arp\arp.cfg ships "h9_tsrp_hive")
        The maps whose shops and black market dealers count on every map, ; between them, so that what only the hive's black market sells is contraband on a map without shops as
        well. "": only the shops of the map that is played. The plugin's own default is "".
+ ITS SOLDIERS: HUNTERS AND .follow (docs\ARP_WANTED.txt; tsrp_roambots).
+   arp_h9_hunters  (cvar, plugin default 0; configs\arp\arp.cfg ships "3")
+       How many bots of the Republic or the Insurrection at once hunt a player who has five stars with it, until he is dead, held, disguised or has fewer stars. 0: none. The
+       plugin's own default is 0.
+   arp_h9_hunters_all  (cvar, default 6; configs\arp\arp.cfg)
+       The most hunters on the whole server; they use the citizens' slots, never those kept free for players.
+   arp_h9_hunters_near  (cvar, default 800; configs\arp\arp.cfg)
+       The least way, in units, from where a hunter appears to the player he hunts. It is always out of every player's sight.
+   arp_h9_hunters_far  (cvar, default 2000; configs\arp\arp.cfg)
+       The most way from where a hunter appears to him.
+   arp_h9_hunters_wait  (cvar, default 60; configs\arp\arp.cfg)
+       Seconds before the next ones come when he has killed one, and before a hunt when he is back on his feet.
+   arp_h9_follow  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: .follow and .unfollow command the soldiers of one's own faction. 0: they are ordinary words. The plugin's own default is 0.
+   .follow, .squad  (chat)
+       The living soldiers (bots) of your faction, the Republic or the Insurrection, go with you.
+   .unfollow, .dismiss  (chat)
+       They go back to what they did.
  ITS TOWN LAW (docs\ARP_WANTED.txt).
    arp_h9_town_law  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the faction that holds a town is the law there. Its members cuff without a pair of Cuffs, send to jail and fine as police do, and it is no crime; a place that asks
@@ -5783,6 +5804,18 @@
                                       nothing: the talk area decides. 0: the
                                       players within h9_tts_range. A server
                                       cvar (FCVAR_SERVER)
+ h9_tts_npcs               0          1: what NPCs and the soldiers on patrol say is
+                                      spoken to the players near them, whatever
+                                      h9_texttospeech is; h9_tts.cfg ships 1. 0: it
+                                      is only written
+ h9_tts_npc_range          500        units from an NPC out to which it is heard,
+                                      half of it through a wall
+ h9_tts_npc_log            0          1: each line of an NPC goes to the AMX Mod X
+                                      log, with its voice; 2: and who is sent it,
+                                      how loudly and from which side
+ h9_tts_say <entity> <voice> <text>   (server command) an entity says something;
+                                      voice "" is the one its model and name give
+                                      it (docs\TEXT_TO_SPEECH.txt)
  h9_texttospeech [0|1]     (command)  in a player's console: prints the state
  h9_tts [0|1]                         (the server's switch; whether this game can
                                       speak, _h9tts; whether he hears himself); an

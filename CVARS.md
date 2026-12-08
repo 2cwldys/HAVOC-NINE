@@ -393,7 +393,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_tts
 
-`src/h9_tts.sma`. Config: `h9_tts.cfg`. 6 cvars.
+`src/h9_tts.sma`. Config: `h9_tts.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -401,6 +401,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_tts_gap` | `1.5` | seconds a speaker waits between two spoken lines; what he says in between is only written |
 | `h9_tts_global` | `0` | 1: a line is heard by every player with text to speech, wherever he is, alive or not, at full volume and from no direction (say_team: the speaker's team); never by |
 | `h9_tts_maxchars` | `96` | the most characters of a line that are spoken (8 to 150); a longer one is cut |
+| `h9_tts_npc_log` | `0` | 1: each line of an NPC goes to the AMX Mod X log, with its voice; 2: and who is sent it, how loudly and from which side |
+| `h9_tts_npc_range` | `500` | units from an NPC out to which it is heard, half of it through a wall |
+| `h9_tts_npcs` | `0` | 1: what NPCs and the soldiers on patrol say is spoken to the players near them, whatever h9_texttospeech is; h9_tts.cfg ships 1. |
 | `h9_tts_range` | `800` | units from the speaker out to which a line is heard: full volume within a quarter of it, fading to nothing at the range. |
 | `h9_tts_self` | `1` | 1: the speaker hears his own line too (one player alone can tell it works); 0: only the others do |
 
@@ -841,7 +844,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### tsrp_roambots
 
-`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 54 cvars.
+`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 55 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -856,6 +859,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_defend` | `1` | 1: a citizen someone hurts fights that one back, with its hands, until he dies or leaves (RCBot reads it) |
 | `tsrp_roambots_defend_time` | `30` | seconds it goes on without being hurt again before it lets him be (RCBot reads it) |
 | `tsrp_roambots_factions` | (empty) | set by the plugin, not by hand: each faction's bot as "slot:hostile:towns" (RCBot reads it) |
+| `tsrp_roambots_follow` | (empty) | (no description yet) |
 | `tsrp_roambots_god` | `0` | 1: citizens cannot be hurt |
 | `tsrp_roambots_halt` | `0` | the chance in percent, in each second, that a bot of the Republic near you stops and searches you; 0: no searches |
 | `tsrp_roambots_halt_again` | `300` | seconds before the same player is stopped for a search again |
@@ -1126,14 +1130,21 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 19 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 26 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_follow` | `0` | 1: .follow and .unfollow command the soldiers of one's own faction; arp.cfg has 1 |
+| `arp_h9_hunters` | `0` | how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3 |
+| `arp_h9_hunters_all` | `6` | the most on the whole server |
+| `arp_h9_hunters_far` | `2000` | The way from where one appears to him, in units: at least and at most. |
+| `arp_h9_hunters_near` | `800` | The way from where one appears to him, in units: at least and at most. |
+| `arp_h9_hunters_wait` | `60` | seconds before the next ones |
 | `arp_h9_law_contraband` | `Smuggler;M61 Grenade` | more contraband: pieces of item names, ; between them |
 | `arp_h9_law_dealers` | `Black Market` | the dealers whose goods are contraband: a piece of their names |
 | `arp_h9_law_fine` | `500` | the fine for each thing |
 | `arp_h9_law_maps` | (empty) | the maps whose shops and dealers count on every map, ; between them; arp.cfg has "h9_tsrp_hive" |
+| `arp_h9_law_take` | `0` | 1: the search takes what it fines for; arp.cfg has 1 |
 | `arp_h9_town_law` | `0` | 1: the faction that holds a town is the law there (section 1); arp.cfg has 1 |
 | `arp_h9_wanted` | `0` | 1: the factions keep bounties |
 | `arp_h9_wanted_again` | `7` | the days until the same killer is paid for the same player again; 0: every time |
