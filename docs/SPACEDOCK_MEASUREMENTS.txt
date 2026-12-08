@@ -114,7 +114,8 @@ D. A gate in the roof over a pad
 
 The starport of Paradise City has two pads in one hall, 1,149 apart from centre to centre.
 Each takes the largest ship there is: 2,400 long, 1,056 wide, 706 high. The hall is clear
-on both pads up to the sky gates, and above them up to the sky.
+on both pads up to the sky gates, 1,268 over the pad, and above them up to the sky, 1,328
+over the pad. The cargo ship therefore starts its descent 608 over the pad.
 
 
 2. The ships
