@@ -10,7 +10,7 @@
 
 namespace msabil
 {
-const int PROTOCOL = 1; // _msabil: the MSAbil this client reads (msscript's AB_PROTOCOL)
+const int PROTOCOL = 2; // _msabil: the MSAbil this client reads (msscript's AB_PROTOCOL; 2: the carried grenades)
 const int MSG_MAX = 192;
 
 enum
@@ -21,6 +21,7 @@ enum
 	METERS
 };
 const int CLASSES = 3; // Heavy, Recon, Engineer (msscript's MSCLASS_*)
+const int NO_CLASS = 255; // a character without one: the grenade alone
 
 enum
 {
@@ -32,6 +33,7 @@ enum
 	FLAG_READY = 1,	  // can be used now
 	FLAG_ACTIVE = 2,  // its effect is running
 	FLAG_BLOCKED = 4, // the player can use nothing now (dead)
+	FLAG_COUNTED = 8, // the grenade: charge is how many are carried
 };
 
 struct Meter
@@ -118,7 +120,7 @@ inline bool Decode(const unsigned char* buf, int size, float now, State& s)
 		if (m.charge > 100)
 			m.charge = 100;
 	}
-	if (r.bad || n.cls < 0 || n.cls >= CLASSES)
+	if (r.bad || (n.cls >= CLASSES && n.cls != NO_CLASS))
 		return false;
 	n.shown = true;
 	n.at = now;
@@ -135,6 +137,7 @@ struct View
 	bool blocked;	  // dead
 	int seconds;	  // whole seconds until ready (0 when ready or charged instead)
 	int percent;	  // the super's charge
+	int count;		  // the grenades carried, -1: they are not counted
 	float activeLeft; // seconds left of the effect
 	float activeFrac; // and that part of what was left when the message came (1 to 0)
 };
@@ -143,6 +146,7 @@ inline View ViewOf(const State& s, int i, float now)
 {
 	View v;
 	memset(&v, 0, sizeof(v));
+	v.count = -1;
 	if (!s.shown || i < 0 || i >= METERS)
 		return v;
 	const Meter& m = s.m[i];
@@ -160,8 +164,10 @@ inline View ViewOf(const State& s, int i, float now)
 		float left = m.left - elapsed;
 		if (left < 0)
 			left = 0;
-		v.ready = (m.flags & FLAG_READY) != 0 || left <= 0;
-		v.fill = v.ready ? 1.0f : 1.0f - left / m.total;
+		if (m.flags & FLAG_COUNTED)
+			v.count = m.charge;
+		v.ready = ((m.flags & FLAG_READY) != 0 || left <= 0) && v.count != 0;
+		v.fill = v.ready ? 1.0f : v.count == 0 ? 0.0f : 1.0f - left / m.total;
 		v.seconds = v.ready ? 0 : (int)ceilf(left);
 	}
 	else
@@ -257,6 +263,10 @@ inline void Layout(int sw, int sh, Box out[METERS])
 		out[i].h = BAR_H;
 	}
 }
+
+// The meters that are drawn: all of them, or the grenade alone, in the middle one's place
+inline bool Drawn(int cls, int meter) { return cls != NO_CLASS || meter == M_GRENADE; }
+inline int Place(int cls, int meter) { return cls != NO_CLASS ? meter : 1; }
 
 // ---- the default binds ----------------------------------------------------------------------------------------------------------
 inline bool SameNoCase(const char* a, const char* b)

@@ -90,7 +90,8 @@ void GiveDefaultBinds()
 int __MsgFunc_MSAbil(const char* pszName, int iSize, void* pbuf)
 {
 	(void)pszName;
-	if (Decode((const unsigned char*)pbuf, iSize, Now(), s_state) && s_state.shown)
+	// the grenade's key alone is one of objpanel_calc.h's FreeKeys
+	if (Decode((const unsigned char*)pbuf, iSize, Now(), s_state) && s_state.shown && s_state.cls != NO_CLASS)
 		GiveDefaultBinds();
 	return 1;
 }
@@ -139,7 +140,7 @@ void DrawMeter(const Box& bx, int cls, int meter, float now)
 	}
 	else if (meter == M_SUPER)
 		snprintf(right, sizeof(right), "%d%%", v.percent);
-	else
+	else if (v.seconds > 0)
 		snprintf(right, sizeof(right), "%d", v.seconds);
 	int tr = v.ready ? hr : hr / 2, tg = v.ready ? hg : hg / 2, tb = v.ready ? hb : hb / 2;
 	if (v.blocked)
@@ -148,7 +149,12 @@ void DrawMeter(const Box& bx, int cls, int meter, float now)
 		tr = gR, tg = gG, tb = gB;
 	const int rw = right[0] ? TSHud_StringWidth(right) : 0;
 	const int rx = bx.R() - 4 - rw;
-	TSHud_DrawString(bx.x + 4, bx.y, (right[0] ? rx - 4 : bx.R() - 2), Name(cls, meter), tr, tg, tb);
+	char name[32];
+	if (v.count >= 0)
+		snprintf(name, sizeof(name), "%s x%d", Name(cls, meter), v.count);
+	else
+		snprintf(name, sizeof(name), "%s", Name(cls, meter));
+	TSHud_DrawString(bx.x + 4, bx.y, (right[0] ? rx - 4 : bx.R() - 2), name, tr, tg, tb);
 	if (right[0])
 		TSHud_DrawString(rx, bx.y, bx.R(), right, tr, tg, tb);
 }
@@ -180,7 +186,8 @@ public:
 		Box b[METERS];
 		Layout(ScreenWidth, ScreenHeight, b);
 		for (int i = 0; i < METERS; i++)
-			DrawMeter(b[i], s_state.cls, i, now);
+			if (Drawn(s_state.cls, i))
+				DrawMeter(b[Place(s_state.cls, i)], s_state.cls, i, now);
 		return true;
 	}
 };
@@ -205,4 +212,30 @@ void MSAbilityHud_Init()
 void MSAbilityHud_VidInit()
 {
 	s_Hud.VidInit();
+}
+
+bool MSKeys_GiveFree(const char* key, const char* command)
+{
+	const char* has = gEngfuncs.Key_LookupBinding ? gEngfuncs.Key_LookupBinding(command) : nullptr;
+	if (has && has[0] && strcmp(has, "<NOT BOUND>"))
+		return false;
+	const char* names[] = {"config.cfg", "userconfig.cfg", "autoexec.cfg"};
+	for (const char* name : names)
+	{
+		char* text = LoadText(name);
+		const bool taken = ConfigBindsKey(text, key);
+		delete[] text;
+		if (taken)
+			return false;
+	}
+	char line[96];
+	snprintf(line, sizeof(line), "bind \"%s\" \"%s\"\n", key, command);
+	gEngfuncs.pfnClientCmd(line);
+	gEngfuncs.Con_Printf("The %s key now runs %s.\n", key, command);
+	return true;
+}
+
+int MSAbilityHud_Shown()
+{
+	return !s_state.shown ? 0 : s_state.cls == NO_CLASS ? 1 : 2;
 }

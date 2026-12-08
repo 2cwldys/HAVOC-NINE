@@ -19,6 +19,7 @@ using namespace mslog;
 
 Log s_log;
 bool s_bInited = false;
+cvar_t* s_pArpFeed = nullptr;
 int s_top = 0; // the panel's top as last drawn; 0 before any draw (then the screen's height is said)
 float s_topAt = -1000;
 
@@ -108,6 +109,7 @@ void MSEventLog_Init()
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
 	CVAR_CREATE("_mslog", want, FCVAR_USERINFO); // the protocol of msscript's event log this game reads (MSLog); 0: the server sends none
+	s_pArpFeed = CVAR_CREATE("cl_h9_arpfeed", "1", FCVAR_ARCHIVE); // Apollo RP's lines to the player in the event log; 0: in the chat
 	gEngfuncs.pfnHookUserMsg("MSLog", __MsgFunc_MSLog);
 	s_log.Clear();
 	s_Hud.Init();
@@ -117,6 +119,16 @@ void MSEventLog_Init()
 void MSEventLog_VidInit()
 {
 	s_Hud.VidInit();
+}
+
+bool MSEventLog_ArpLine(const char* text)
+{
+	static const char mark[] = "[ARP]";
+	if (!s_bInited || !s_pArpFeed || s_pArpFeed->value == 0 || !text || strncmp(text, mark, sizeof(mark) - 1) != 0)
+		return false;
+	ConsolePrint(text); // whole, as the chat does
+	Add(s_log, text + sizeof(mark) - 1, KIND_NORMAL, Now(), TextRoom(ScreenWidth), Width);
+	return true;
 }
 
 int MSEventLog_Top()

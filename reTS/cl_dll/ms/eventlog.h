@@ -15,4 +15,7 @@ void MSEventLog_Init();
 void MSEventLog_VidInit();
 // The y of the panel's top as last drawn (this frame or the last), or the screen's height when it shows nothing: the chat stands above.
 int MSEventLog_Top();
+// A chat line of the server's own (TextMsg): true when it was one of Apollo RP's to this player ("[ARP] ...") and went into the log
+// without that mark; the caller prints it as chat otherwise. cl_h9_arpfeed 0: never
+bool MSEventLog_ArpLine(const char* text);
 // ---- end MS event log ------------------------------------------------------------------------------------------------------------
