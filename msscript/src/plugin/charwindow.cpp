@@ -6,8 +6,10 @@
 // is kept: TS's fists, no experience, no gold, nothing carried) and, once alive, the window opens on its own:
 //   slots   each of the three slots with its level and class; a slot's number loads that character, an empty slot's
 //           makes a new one there;
-//   class   Heavy, Recon or Engineer, each with a line of what it is and a line of its numbers (classes.cpp);
-// The look is never chosen: it follows the armour worn (classes.cpp, MSClass_Model), as Classic's and the genre's do.
+//   new     the character's gender (its look: classes.cpp MSClass_PlainModel);
+//   class   with msscript_classes 1, in its place: Heavy, Recon or Engineer, each with a line of what it is and a line
+//           of its numbers (classes.cpp);
+// A class's look is never chosen: it follows the armour worn (classes.cpp, MSClass_Model), as Classic's and the genre's do.
 // A new character is saved at once with its class, given its class's kit and equipped. A character made
 // before classes (no h9_class quest) goes straight to the class page once loaded, keeping all it has. The window
 // answers on the number keys (the client gives them to the newest panel with keys); ESC closes it, and a player still
@@ -20,12 +22,24 @@
 // MSCHAR_PROTOCOL). Such a player gets the screen instead of the panel above: the server sends it the slots and the
 // classes in the user message MSChar, and the client answers with console commands, handled here:
 //   ms_charsel load <slot>                  play that slot's character
-//   ms_charsel new <slot> <class> "<name>"  make a character there (its name is its own: m_DisplayName, the save's Name)
+//   ms_charsel new <slot> <class> <gender> "<name>"  make a character there: class -1 for none, gender 0 male, 1 female (its
+//                                           name is its own: m_DisplayName, the save's Name)
 //   ms_charsel class <class>                the class of the loaded character, made before classes
 //   ms_charsel delete <slot>                delete that slot's character (never the one being played)
+//   ms_charsel leave                        the character in play leaves the world (below)
 //   ms_charsel close                        ESC: the screen closed (a player without a character is reminded)
 // The key says it before any message is sent: an unknown user message drops a TS client, so a game that has not said it
 // reads MSChar is never sent one, and keeps the panel. ts_character and its keys work on either.
+//
+// Leaving the world. A player in play who picks another character, makes a new one, or picks "Leave the world" (ms_charsel leave)
+// waits msscript_leavetime seconds (30) in the world first, counted on the screen; whoever walks meanwhile stays, and so does who
+// types /characters or ts_character. Then the
+// character is saved and taken out of play, with its record in Apollo RP (charlink.cpp) or by ARP_H9Central, the player spectates
+// (rets_api.h Spectate: not drawn, held at the character spot by spawngate.cpp), and the one picked is loaded, or the slots are
+// shown. A character that has not been alive since it was loaded is left at once.
+//
+// Central characters (character.h): the slots are those ARP_H9Central told of, up to eight, one in play on another server marked so. Playing, making and
+// deleting one is asked of that plugin (arp_h9_central_pick, _new, _del), which answers through central.cpp's commands; the window waits meanwhile.
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -34,11 +48,15 @@
 #include "../character/character.h"
 #include "../character/classes.h"
 #include "../character/shield.h" // the class's shield numbers, read from its table
+#include "rets_api.h"
 
 CBaseEntity *MSHost_Entity(int idx);
 void MSSheet_Close(CBasePlayer *pPlayer);
 void MSClassFx_Chosen(CBasePlayer *pPlayer);
 void MSClassFx_GiveKit(CBasePlayer *pPlayer, int Class);
+void MSCharLink_Out(CBasePlayer *pPlayer);
+bool MSCharLink_MayDelete(CBasePlayer *pPlayer, const char *pszId, msstring &Why);
+const rets_interface_t *MSPlugin_ReTS();
 
 #define CHARWIN_ID "ms.char"
 #define CHARWIN_W 288 // as the stats sheet: the most a passive panel may take
@@ -56,6 +74,8 @@ enum
 	ACT_NONE,
 	ACT_SLOT,  // Arg: the slot
 	ACT_CLASS, // Arg: the class
+	ACT_GENDER, // Arg: the gender_e of a new character
+	ACT_LEAVE,
 	ACT_BACK,
 	ACT_CLOSE,
 };
@@ -89,6 +109,7 @@ struct charwin_t
 	int Page;
 	int Slot;	  // the slot being made, or the loaded character's being given a class
 	int Class;
+	int Gender;	  // the new character's, gender_e
 	bool Reclass; // giving the loaded character a class (it was made before classes)
 	float AutoAt; // when the window opens by itself (0: it has)
 	float NextRemind;
@@ -97,26 +118,55 @@ struct charwin_t
 	char Name[32];		 // the name typed for the character being made
 	float CmdStart;		 // ms_charsel commands: when this second of them began
 	int Cmds;			 // and how many came in it
+	bool Made;			 // a central character is being made with the class picked (Class)
 	float ResendAt;		 // the screen sent once more (0: done), in case the first came before the client's map start
+	bool Played;		 // the loaded character has been alive
+	float LeaveAt;		 // when it leaves the world (0: it stays)
+	int LeaveTo;		 // and what then: a slot, or LEAVE_*
+	int LeaveSaid;		 // the seconds last said
+	int LeaveWait;		 // the seconds it takes
+	float LeaveX, LeaveY; // where the player stood
 };
-static charwin_t s_Win[33];
+#define LEAVE_STEP 24.0f // units from there that are a move, not a nudge
+#define LEAVE_OUT -1 // the slots are shown
+#define LEAVE_NEW -2 // the new character of Slot, Class, Gender and Name is made
+static charwin_t s_Win[MAXPLAYERS + 1];
 
 // The client's character screen (the header comment): MSChar, its ops
-#define MSCHAR_PROTOCOL 1 // _mschar at least this: the client reads MSChar
+#define MSCHAR_PROTOCOL 2 // _mschar at least this: the client reads MSChar
 #define MSCHAR_MSG_MAX 188 // bytes a message may carry (a GoldSrc user message's 192)
 enum
 {
-	MSCHAR_SLOT = 1, // slot, state (0 empty, 1 a character, 2 unreadable), flags (1 playing, 2 no class yet), level, class
+	MSCHAR_SLOT = 1, // slot, state (0 empty, 1 a character, 2 unreadable), flags (1 playing, 2 no class yet, 4 in play elsewhere), level, class
 					 // (255 none), name, title, map, model, gun model, hold (0 none, 1 one hand, 2 two hands, 3 akimbo)
 	MSCHAR_CLASS,	 // class, name, model, gun model, hold
 	MSCHAR_TEXT,	 // what (0 a class's line, 1 its numbers), class, text
-	MSCHAR_OPEN,	 // page (0 the slots, 1 the loaded character's class, 2 a new one's), flags (1 has a character), slot, map
+	MSCHAR_OPEN,	 // page (0 the slots, 1 the loaded character's class, 2 a new character), flags (1 has a character, 2 the same
+					 // screen again, 4 a new character picks a class), slot, how many slots, map, the havoc9.org account ("": local)
 	MSCHAR_CLOSE,	 // nothing
 	MSCHAR_NOTE,	 // text: why the last answer was refused
 };
 static int s_MsgChar;
+static int s_MsgName; // MSName: a player's slot (byte) and the name of the character played, "" for none; the scoreboard shows it
 
-void MSCharWin_Register() { s_MsgChar = REG_USER_MSG("MSChar", -1); }
+// msscript_classes: 1 lets a character have a class (classes.h); 0, the default, has plain characters only
+static cvar_t s_Classes = {"msscript_classes", "0", FCVAR_SERVER};
+static cvar_t *s_pClasses; // the engine's own copy
+static cvar_t s_LeaveTime = {"msscript_leavetime", "30", FCVAR_SERVER}; // seconds in the world before a character is left
+
+void MSCharWin_Register()
+{
+	s_MsgChar = REG_USER_MSG("MSChar", -1);
+	s_MsgName = REG_USER_MSG("MSName", -1);
+}
+
+void MSCharWin_Attach()
+{
+	CVAR_REGISTER(&s_Classes);
+	CVAR_REGISTER(&s_LeaveTime);
+	s_pClasses = CVAR_GET_POINTER(s_Classes.name);
+	g_MSClassesOn = s_pClasses && s_pClasses->value != 0;
+}
 
 // The player's game reads MSChar: it says so in _mschar (never a bot)
 static bool NewScreen(edict_t *pEdict)
@@ -196,12 +246,48 @@ static bool MainGun(const msstringlist &Kinds, msstring &Model, int &Hold)
 	return true;
 }
 
+// The weapon that was in the hands, by its third-person model (mscharslot_t::Hand), and how it is held: TS's own by name, a
+// melee weapon or a grenade in the hand of a figure that stands at ease, any other gun of H9's in two hands
+static void HandGun(const msstring &Hand, msstring &Model, int &Hold)
+{
+	static const char *const One[] = {"glock18", "beretta", "uzi", "mk23", "desert", "fnh", "skorpion", "pdw", "glock22", "ruger", "bull", "contender"};
+	static const char *const Both[] = {"berettas", "mk23_akimbo", "uzi_akimbo", "fnh_akimbo", "gold", "skorpion_ak"};
+	static const char *const Ease[] = {"knife", "sealknife", "katana", "m61"};
+	Model = "";
+	Hold = 0;
+	const char *psz = const_cast<msstring &>(Hand).c_str();
+	if (strnicmp(psz, "models/", 7))
+		return; // empty hands
+	Model = psz;
+	if (!strnicmp(psz, "models/msscript/", 16)) // itemmodels.cpp: melee weapons
+		return;
+	char Name[64];
+	const char *pszFile = strrchr(psz, '/') + 1;
+	_snprintf(Name, sizeof(Name), "%s", !strnicmp(pszFile, "p_", 2) ? pszFile + 2 : pszFile);
+	Name[sizeof(Name) - 1] = 0;
+	if (char *p = strrchr(Name, '.'))
+		*p = 0;
+	int Len = (int)strlen(Name);
+	if (Len > 4 && !stricmp(Name + Len - 4, "_sil"))
+		Name[Len - 4] = 0;
+	Hold = 2;
+	for (const char *p : One)
+		if (!stricmp(p, Name))
+			Hold = 1;
+	for (const char *p : Both)
+		if (!stricmp(p, Name))
+			Hold = 3;
+	for (const char *p : Ease)
+		if (!stricmp(p, Name))
+			Hold = 0;
+}
+
 // The player model a class shows wearing an armour (an item script, "" for none): the class's own rule
 // (classes.cpp MSClass_Model), asked with the player's class, cells and armour for a moment in its place
-static msstring LookModel(CBasePlayer *pPlayer, int Class, const char *pszWorn)
+static msstring LookModel(CBasePlayer *pPlayer, int Class, const char *pszWorn, int Gender = GENDER_MALE)
 {
 	if (Class < 0 || Class >= MSCLASSES)
-		return "";
+		return g_MSClassesOn ? "" : MSClass_PlainModel(Gender);
 	mslist<quest_t> KeepQuests = pPlayer->m_Quests;
 	mslist<CBasePlayer::invcell_t> KeepCells = pPlayer->m_Inventory;
 	int KeepWorn = pPlayer->m_WornCell;
@@ -227,7 +313,7 @@ static msstring LookModel(CBasePlayer *pPlayer, int Class, const char *pszWorn)
 
 static CBasePlayer *WinPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -240,6 +326,23 @@ static bool Chooses(CBasePlayer *pPlayer)
 }
 
 static bool HasCharacter(CBasePlayer *pPlayer) { return pPlayer->m_CharacterState == CHARSTATE_LOADED; }
+
+// The server's characters are central and this player's have not been told yet: there is nothing to choose from
+static bool Waits(CBasePlayer *pPlayer) { return g_MSCharCentral && !MSChar_Central(pPlayer); }
+
+// ARP_H9Central asked: <what> <player> <slot, from 1> ...
+static void Ask(CBasePlayer *pPlayer, const char *pszWhat, int Slot, const char *pszMore = "")
+{
+	char sz[256]; // pszMore may lie in UTIL_VarArgs' own buffer
+	snprintf(sz, sizeof(sz), "arp_h9_central_%s %d %d %s\n", pszWhat, pPlayer->entindex(), Slot + 1, pszMore);
+	SERVER_COMMAND(sz);
+}
+
+// The loaded character was made before classes and has to be given one (never while classes are off)
+static bool NeedsClass(CBasePlayer *pPlayer) { return g_MSClassesOn && HasCharacter(pPlayer) && MSClass_Of(pPlayer) < 0; }
+
+// What a character is called after its level: its class, or its title while classes are off
+static const char *ClassName(int Class, const char *pszTitle) { return Class >= 0 ? g_MSClasses[Class].Name : g_MSClassesOn ? "(no class yet)" : pszTitle; }
 
 static charrow_t &AddRow(charpage_t &Page, int &n, int Key, int Act, int Arg)
 {
@@ -298,10 +401,11 @@ static void BuildPage(CBasePlayer *pPlayer, charwin_t &Win, charpage_t &Page)
 		strcpy(Page.Title, "Choose a character");
 		_snprintf(Page.Sub, 63, HasCharacter(pPlayer) ? "You are playing slot %d. Press a number to switch" : "Press a slot's number to choose a character", pPlayer->m_CharacterNum + 1);
 		Page.RowH = 24;
-		for (int s = 0; s < MSCHAR_SLOTS; s++)
+		for (int s = 0; s < MSChar_Slots(pPlayer); s++)
 		{
 			mscharslot_t Info;
 			MSChar_SlotInfo(pPlayer, s, Info);
+			const mscharcentral_t *pCentral = MSChar_Central(pPlayer);
 			charrow_t &Row = AddRow(Page, n, s + 1, ACT_SLOT, s);
 			bool Playing = HasCharacter(pPlayer) && pPlayer->m_CharacterNum == s;
 			if (!Info.Exists)
@@ -310,13 +414,30 @@ static void BuildPage(CBasePlayer *pPlayer, charwin_t &Win, charpage_t &Page)
 				_snprintf(Row.Text, 63, "Slot %d could not be read", s + 1);
 			else
 			{
-				_snprintf(Row.Text, 63, "Slot %d   Level %d %s%s", s + 1, Info.Level, Info.Class >= 0 ? g_MSClasses[Info.Class].Name : "(no class yet)", Playing ? "  (playing)" : "");
-				_snprintf(Row.Detail[0], 63, "%s", Info.Title.c_str());
+				_snprintf(Row.Text, 63, "Slot %d   Level %d %s%s", s + 1, Info.Level, ClassName(Info.Class, Info.Name.c_str()), Playing ? "  (playing)" : "");
+				if (pCentral)
+					_snprintf(Row.Text, 63, "%s   Level %d%s", Info.Name.c_str(), Info.Level, Playing ? "  (playing)" : "");
+				if (pCentral && pCentral->Where[s][0] && !Playing)
+					_snprintf(Row.Detail[0], 63, "In play on %s", pCentral->Where[s]);
+				else
+					_snprintf(Row.Detail[0], 63, "%s", Info.Title.c_str());
 			}
 		}
+		if (HasCharacter(pPlayer))
+			strcpy(AddRow(Page, n, 9, ACT_LEAVE, 0).Text, "Leave the world");
 		strcpy(AddRow(Page, n, 10, ACT_CLOSE, 0).Text, "Close");
 		break;
 	case PAGE_CLASS:
+		if (!g_MSClassesOn)
+		{
+			_snprintf(Page.Title, 63, "A new character in slot %d", Win.Slot + 1);
+			_snprintf(Page.Sub, 63, "%s", STRING(pPlayer->pev->netname));
+			Page.RowH = 24;
+			strcpy(AddRow(Page, n, 1, ACT_GENDER, GENDER_MALE).Text, "Male");
+			strcpy(AddRow(Page, n, 2, ACT_GENDER, GENDER_FEMALE).Text, "Female");
+			strcpy(AddRow(Page, n, 10, ACT_BACK, 0).Text, "Back");
+			break;
+		}
 		if (Win.Reclass)
 			_snprintf(Page.Title, 63, "Choose a class for slot %d", Win.Slot + 1);
 		else
@@ -342,11 +463,12 @@ static const char *KeyName(int Key)
 	return Name;
 }
 
-// The client's screen (MSChar): the three slots, the three classes, then the page to open
+// The client's screen (MSChar): the slots, the classes while they are on, then the page to open
 static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = false)
 {
 	edict_t *pEdict = pPlayer->edict();
-	for (int s = 0; s < MSCHAR_SLOTS; s++)
+	const mscharcentral_t *pCentral = MSChar_Central(pPlayer);
+	for (int s = 0; s < MSChar_Slots(pPlayer); s++)
 	{
 		mscharslot_t Info;
 		MSChar_SlotInfo(pPlayer, s, Info);
@@ -370,19 +492,26 @@ static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = fals
 					Wielded.add(pPlayer->m_Inventory[Cell].Kind);
 			}
 			Model = MSClass_Model(pPlayer);
+			if (pPlayer->pev->deadflag == DEAD_NO && pPlayer->pev->health > 0)
+				Info.Hand = pPlayer->pev->weaponmodel ? STRING(pPlayer->pev->weaponmodel) : "-";
 		}
 		else if (Info.Readable)
-			Model = LookModel(pPlayer, Class, Worn.c_str());
-		if (Info.Readable || Playing)
+			Model = LookModel(pPlayer, Class, Worn.c_str(), Info.Gender);
+		if (Info.Hand.len())
+			HandGun(Info.Hand, Gun, Hold);
+		else if (Info.Readable || Playing) // saved before the hands were
 			MainGun(Wielded, Gun, Hold);
 		if (!Name.len())
 			Name = STRING(pPlayer->pev->netname); // saved before characters had names
+		bool Elsewhere = pCentral && pCentral->Where[s][0] && !Playing;
+		if (Elsewhere)
+			Map = msstring("In play on ") + pCentral->Where[s];
 		int Left = MSCHAR_MSG_MAX - 7;
 		MESSAGE_BEGIN(MSG_ONE, s_MsgChar, NULL, pEdict);
 		WRITE_BYTE(MSCHAR_SLOT);
 		WRITE_BYTE(s);
 		WRITE_BYTE(Playing || Info.Readable ? 1 : Info.Exists ? 2 : 0);
-		WRITE_BYTE((Playing ? 1 : 0) | ((Playing || Info.Readable) && Class < 0 ? 2 : 0));
+		WRITE_BYTE((Playing ? 1 : 0) | ((Playing || Info.Readable) && Class < 0 && g_MSClassesOn ? 2 : 0) | (Elsewhere ? 4 : 0));
 		WRITE_BYTE(max(0, min(Level, 255)));
 		WRITE_BYTE(Class >= 0 && Class < MSCLASSES ? Class : 255);
 		WriteCut(Name.c_str(), 31, Left);
@@ -393,7 +522,7 @@ static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = fals
 		WRITE_BYTE(Hold);
 		MESSAGE_END();
 	}
-	for (int c = 0; c < MSCLASSES; c++)
+	for (int c = 0; g_MSClassesOn && c < MSCLASSES; c++)
 	{
 		const msclass_t &C = g_MSClasses[c];
 		msstringlist Kit;
@@ -431,13 +560,15 @@ static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = fals
 			MESSAGE_END();
 		}
 	}
-	int Left = MSCHAR_MSG_MAX - 4;
+	int Left = MSCHAR_MSG_MAX - 5;
 	MESSAGE_BEGIN(MSG_ONE, s_MsgChar, NULL, pEdict);
 	WRITE_BYTE(MSCHAR_OPEN);
-	WRITE_BYTE(Win.Page == PAGE_CLASS ? (Win.Reclass ? 1 : 2) : 0); // 2: a new character's class, in Win.Slot
-	WRITE_BYTE((HasCharacter(pPlayer) ? 1 : 0) | (Refresh ? 2 : 0)); // 2: the same screen again, the client keeps its page
+	WRITE_BYTE(Win.Page == PAGE_CLASS ? (Win.Reclass ? 1 : 2) : 0); // 2: a new character, in Win.Slot
+	WRITE_BYTE((HasCharacter(pPlayer) ? 1 : 0) | (Refresh ? 2 : 0) | (g_MSClassesOn ? 4 : 0)); // 2: the same screen again, the client keeps its page
 	WRITE_BYTE(max(0, Win.Slot));
+	WRITE_BYTE(MSChar_Slots(pPlayer));
 	WriteCut(STRING(gpGlobals->mapname), 31, Left);
+	WriteCut(pCentral ? pCentral->Account : "", 31, Left);
 	MESSAGE_END();
 }
 
@@ -546,21 +677,42 @@ static void Open(CBasePlayer *pPlayer, charwin_t &Win, int Page, bool Reclass = 
 	Show(pPlayer, Win);
 }
 
-static void Said(CBasePlayer *pPlayer, const char *pszText)
+static void Said(CBasePlayer *pPlayer, const char *pszSaid)
 {
+	msstring Text = pszSaid; // often UTIL_VarArgs's own buffer, written again below
+	const char *pszText = Text.c_str();
 	CLIENT_PRINTF(pPlayer->edict(), print_center, UTIL_VarArgs("%s\n", pszText));
 	CLIENT_PRINTF(pPlayer->edict(), print_console, UTIL_VarArgs("msscript: %s\n", pszText));
 	if (NewScreen(pPlayer->edict()))
 		Note(pPlayer, pszText); // in the screen too, while it is up
 }
 
+// A typed name made safe: printable ASCII without the characters a command line or a file reads otherwise, the spaces at
+// its ends gone, at most 31 letters (Classic's name box takes 32 with its end). "" when nothing is left
+static void CleanName(const char *pszIn, char *pszOut, int Size)
+{
+	int n = 0;
+	for (; pszIn && *pszIn && n < Size - 1 && n < 31; pszIn++)
+	{
+		unsigned char c = (unsigned char)*pszIn;
+		if (c < 32 || c > 126 || c == '"' || c == ';' || c == '%' || c == '\\' || c == '\'' || (c == ' ' && !n))
+			continue;
+		pszOut[n++] = (char)c;
+	}
+	while (n > 0 && pszOut[n - 1] == ' ')
+		n--;
+	pszOut[n] = 0;
+}
+
 static void Announce(CBasePlayer *pPlayer)
 {
 	int Class = MSClass_Of(pPlayer);
-	Said(pPlayer, UTIL_VarArgs("%s: Level %d %s (slot %d)", pPlayer->m_DisplayName.c_str(), pPlayer->SkillAvg(), Class >= 0 ? g_MSClasses[Class].Name : "(no class)", pPlayer->m_CharacterNum + 1));
+	Said(pPlayer, UTIL_VarArgs("%s: Level %d %s (slot %d)", pPlayer->m_DisplayName.c_str(), pPlayer->SkillAvg(), ClassName(Class, pPlayer->GetTitle()), pPlayer->m_CharacterNum + 1));
 }
 
-// The chosen class: the character made, or given it
+static void Leave(CBasePlayer *pPlayer, charwin_t &Win, int To);
+
+// The choices made: the new character made, or the loaded one given its class
 static void Finish(CBasePlayer *pPlayer, charwin_t &Win)
 {
 	if (Win.Reclass)
@@ -583,13 +735,27 @@ static void Finish(CBasePlayer *pPlayer, charwin_t &Win)
 			return;
 		}
 		if (HasCharacter(pPlayer))
-			MSHost_CharacterSave(pPlayer); // the one being left
-		MSChar_NewInSlot(pPlayer, Win.Slot, Win.Name); // the name typed in the screen, else the player's
+		{
+			Leave(pPlayer, Win, LEAVE_NEW);
+			return;
+		}
+		if (MSChar_Central(pPlayer))
+		{
+			msstring Name = Win.Name[0] ? Win.Name : STRING(pPlayer->pev->netname);
+			char Clean[32];
+			CleanName(Name.c_str(), Clean, sizeof(Clean));
+			Win.Name[0] = 0;
+			Win.Made = g_MSClassesOn; // its class is given once the plugin has it loaded
+			Ask(pPlayer, "new", Win.Slot, UTIL_VarArgs("%d \"%s\"", Win.Gender == GENDER_FEMALE ? 1 : 0, Clean[0] ? Clean : "Nobody"));
+			return;
+		}
+		MSChar_NewInSlot(pPlayer, Win.Slot, Win.Name, Win.Gender); // the name typed in the screen, else the player's
 		Win.Name[0] = 0;
-		MSClass_Set(pPlayer, Win.Class);
-		MSClassFx_GiveKit(pPlayer, Win.Class);
+		if (g_MSClassesOn)
+			MSClass_Set(pPlayer, Win.Class);
+		MSClassFx_GiveKit(pPlayer, g_MSClassesOn ? Win.Class : MSCLASS_NONE);
 		MSHost_CharacterSave(pPlayer);
-		ALERT(at_console, "msscript: %s made a %s in slot %d (%s)\n", STRING(pPlayer->pev->netname), g_MSClasses[Win.Class].Name, Win.Slot + 1, MSClass_Model(pPlayer));
+		ALERT(at_console, "msscript: %s made a %s in slot %d (%s)\n", STRING(pPlayer->pev->netname), g_MSClassesOn ? g_MSClasses[Win.Class].Name : "character", Win.Slot + 1, MSClass_Model(pPlayer));
 	}
 	Win.Reclass = false;
 	Close(pPlayer, Win);
@@ -603,6 +769,10 @@ static void Act(CBasePlayer *pPlayer, charwin_t &Win, charrow_t &Row)
 	{
 	case ACT_CLOSE:
 		Close(pPlayer, Win);
+		return;
+	case ACT_LEAVE:
+		if (HasCharacter(pPlayer))
+			Leave(pPlayer, Win, LEAVE_OUT);
 		return;
 	case ACT_SLOT:
 	{
@@ -621,10 +791,26 @@ static void Act(CBasePlayer *pPlayer, charwin_t &Win, charrow_t &Row)
 			Said(pPlayer, UTIL_VarArgs("Slot %d could not be read", Slot + 1));
 			return;
 		}
+		if (mscharcentral_t *pCentral = MSChar_Central(pPlayer))
+		{
+			if (!HasCharacter(pPlayer) || pPlayer->m_CharacterNum != Slot)
+			{
+				if (pCentral->Where[Slot][0])
+					Said(pPlayer, UTIL_VarArgs("%s is in play on %s", Info.Name.c_str(), pCentral->Where[Slot]));
+				else if (HasCharacter(pPlayer))
+					Leave(pPlayer, Win, Slot);
+				else
+					Ask(pPlayer, "pick", Slot); // central.cpp closes the window once it is loaded
+				return;
+			}
+		}
 		if (!HasCharacter(pPlayer) || pPlayer->m_CharacterNum != Slot)
 		{
 			if (HasCharacter(pPlayer))
-				MSHost_CharacterSave(pPlayer); // the one being left
+			{
+				Leave(pPlayer, Win, Slot);
+				return;
+			}
 			if (!MSChar_LoadSlot(pPlayer, Slot))
 			{
 				Said(pPlayer, UTIL_VarArgs("Slot %d could not be loaded", Slot + 1));
@@ -632,7 +818,7 @@ static void Act(CBasePlayer *pPlayer, charwin_t &Win, charrow_t &Row)
 			}
 			MSClassFx_Chosen(pPlayer);
 		}
-		if (MSClass_Of(pPlayer) < 0)
+		if (NeedsClass(pPlayer))
 		{
 			Open(pPlayer, Win, PAGE_CLASS, true); // made before classes: its class, once
 			return;
@@ -642,8 +828,13 @@ static void Act(CBasePlayer *pPlayer, charwin_t &Win, charrow_t &Row)
 		return;
 	}
 	case ACT_CLASS:
-		Win.Class = Row.Arg;
-		Finish(pPlayer, Win);
+	case ACT_GENDER:
+		Win.Class = Row.Act == ACT_CLASS ? Row.Arg : MSCLASS_NONE;
+		Win.Gender = Row.Act == ACT_GENDER ? Row.Arg : GENDER_MALE;
+		if ((Row.Act == ACT_CLASS) != g_MSClassesOn) // the switch was turned while the page was up: the page as it is now
+			Show(pPlayer, Win);
+		else
+			Finish(pPlayer, Win);
 		return;
 	case ACT_BACK:
 		if (Win.Page == PAGE_CLASS && !Win.Reclass)
@@ -658,11 +849,114 @@ static void Act(CBasePlayer *pPlayer, charwin_t &Win, charrow_t &Row)
 	}
 }
 
+// The character in play is saved and free: the player out of the world, and on to what was chosen. False: nothing was, the slots are to be shown
+static bool Out(CBasePlayer *pPlayer, charwin_t &Win)
+{
+	int To = Win.LeaveTo;
+	Win.LeaveTo = LEAVE_OUT;
+	Win.Played = false;
+	ALERT(at_console, "msscript: %s has left the world (%s)\n", STRING(pPlayer->pev->netname), pPlayer->m_DisplayName.c_str());
+	MSChar_Unload(pPlayer);
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	if (pReTS && pReTS->version >= 10)
+		pReTS->Spectate(pPlayer->edict());
+	if (To == LEAVE_NEW)
+		Finish(pPlayer, Win);
+	else if (To >= 0)
+	{
+		charrow_t Row;
+		memset(&Row, 0, sizeof(Row));
+		Row.Act = ACT_SLOT;
+		Row.Arg = To;
+		Act(pPlayer, Win, Row);
+	}
+	return To != LEAVE_OUT;
+}
+static void LeaveNow(CBasePlayer *pPlayer, charwin_t &Win)
+{
+	Win.LeaveAt = 0;
+	if (MSChar_Central(pPlayer))
+	{
+		char sz[64];
+		snprintf(sz, sizeof(sz), "arp_h9_central_leave %d\n", pPlayer->entindex());
+		SERVER_COMMAND(sz); // saved and let go there first: MSCharWin_CentralOut is the answer
+		return;
+	}
+	MSHost_CharacterSave(pPlayer);
+	MSCharLink_Out(pPlayer); // while the weapons are still in the hands: they are kept too
+	if (!Out(pPlayer, Win))
+		Open(pPlayer, Win, PAGE_SLOTS);
+}
+// The seconds left, on a panel; as the game's own centre text for a game without H9's panels
+static void LeaveSay(CBasePlayer *pPlayer, charwin_t &Win, int Left)
+{
+	Win.LeaveSaid = Left;
+	const char *psz = UTIL_VarArgs("Leaving the world in %d\nMove to stay", Left);
+	if (!MSVgui_NoticeBar(pPlayer->edict(), "ms.leave", psz, Left * 1000 / max(Win.LeaveWait, 1), 1.6f, 300, 0xC8A0FF))
+		CLIENT_PRINTF(pPlayer->edict(), print_center, UTIL_VarArgs("Leaving the world in %d. Move to stay\n", Left));
+}
+static void Leave(CBasePlayer *pPlayer, charwin_t &Win, int To)
+{
+	Win.LeaveTo = To;
+	int Wait = (int)CVAR_GET_FLOAT(s_LeaveTime.name);
+	if (!Win.Played || Wait <= 0)
+	{
+		LeaveNow(pPlayer, Win);
+		return;
+	}
+	Close(pPlayer, Win);
+	Win.LeaveAt = gpGlobals->time + Wait;
+	Win.LeaveWait = Wait;
+	Win.LeaveX = pPlayer->pev->origin.x;
+	Win.LeaveY = pPlayer->pev->origin.y;
+	CLIENT_PRINTF(pPlayer->edict(), print_chat, UTIL_VarArgs("You leave the world in %d seconds. Move, or type /characters, to stay\n", Wait));
+	LeaveSay(pPlayer, Win, Wait);
+}
+bool MSCharWin_Stay(edict_t *pEdict);
+static void LeaveThink(CBasePlayer *pPlayer, charwin_t &Win)
+{
+	if (!HasCharacter(pPlayer))
+	{
+		Win.Played = false;
+		Win.LeaveAt = 0;
+		return;
+	}
+	if (!pPlayer->pev->iuser1 && pPlayer->pev->deadflag == DEAD_NO)
+		Win.Played = true;
+	if (!Win.LeaveAt)
+		return;
+	float dx = pPlayer->pev->origin.x - Win.LeaveX, dy = pPlayer->pev->origin.y - Win.LeaveY;
+	if (dx * dx + dy * dy > LEAVE_STEP * LEAVE_STEP)
+	{
+		MSCharWin_Stay(pPlayer->edict());
+		return;
+	}
+	int Left = (int)ceil(Win.LeaveAt - gpGlobals->time);
+	if (Left <= 0)
+		LeaveNow(pPlayer, Win);
+	else if (Left < Win.LeaveSaid)
+		LeaveSay(pPlayer, Win, Left);
+}
+// The player stays after all: true when a character was about to leave
+bool MSCharWin_Stay(edict_t *pEdict)
+{
+	CBasePlayer *pPlayer = WinPlayer(ENTINDEX(pEdict));
+	if (!pPlayer || !s_Win[pPlayer->entindex()].LeaveAt)
+		return false;
+	s_Win[pPlayer->entindex()].LeaveAt = 0;
+	CLIENT_PRINTF(pEdict, print_chat, "You stay in the world\n");
+	if (!MSVgui_NoticeBar(pEdict, "ms.leave", "You stay in the world", 0, 2.0f, 300, 0x96DC96))
+		CLIENT_PRINTF(pEdict, print_center, "You stay in the world\n");
+	return true;
+}
+// central.cpp: ARP_H9Central has saved it and let it go. True: the character chosen meanwhile has been asked for
+bool MSCharWin_CentralOut(CBasePlayer *pPlayer) { return Out(pPlayer, s_Win[pPlayer->entindex()]); }
+
 // "h9vgui ms.char <control> <value>" (statsheet.cpp hands it on): a button, or ESC. Checked against what is shown
 bool MSCharWin_Answer(CBasePlayer *pPlayer, int Ctl, const char *pszValue)
 {
 	int idx = pPlayer->entindex();
-	if (idx < 1 || idx > 32 || !Chooses(pPlayer))
+	if (idx < 1 || idx > MAXPLAYERS || !Chooses(pPlayer))
 		return false;
 	charwin_t &Win = s_Win[idx];
 	if (!Win.Open)
@@ -690,15 +984,20 @@ void MSCharWin_Command(edict_t *pEdict, const char *pszKey)
 		CLIENT_PRINTF(pEdict, print_center, "Your character is kept on adventure maps\n");
 		return;
 	}
-	if (!Chooses(pPlayer))
+	if (!Chooses(pPlayer) || MSCharWin_Stay(pEdict))
 		return;
+	if (Waits(pPlayer))
+	{
+		CLIENT_PRINTF(pEdict, print_center, "Your characters are being fetched from havoc9.org\n");
+		return;
+	}
 	charwin_t &Win = s_Win[pPlayer->entindex()];
 	Win.AutoAt = 0;
 	if (!pszKey || !pszKey[0])
 	{
 		if (Win.Open)
 			Close(pPlayer, Win);
-		else if (HasCharacter(pPlayer) && MSClass_Of(pPlayer) < 0)
+		else if (NeedsClass(pPlayer))
 			Open(pPlayer, Win, PAGE_CLASS, true);
 		else
 			Open(pPlayer, Win, PAGE_SLOTS);
@@ -716,23 +1015,6 @@ void MSCharWin_Command(edict_t *pEdict, const char *pszKey)
 		}
 }
 
-// A typed name made safe: printable ASCII without the characters a command line or a file reads otherwise, the spaces at
-// its ends gone, at most 31 letters (Classic's name box takes 32 with its end). "" when nothing is left
-static void CleanName(const char *pszIn, char *pszOut, int Size)
-{
-	int n = 0;
-	for (; pszIn && *pszIn && n < Size - 1 && n < 31; pszIn++)
-	{
-		unsigned char c = (unsigned char)*pszIn;
-		if (c < 32 || c > 126 || c == '"' || c == ';' || c == '%' || c == '\\' || c == '\'' || (c == ' ' && !n))
-			continue;
-		pszOut[n++] = (char)c;
-	}
-	while (n > 0 && pszOut[n - 1] == ' ')
-		n--;
-	pszOut[n] = 0;
-}
-
 // ms_charsel <what> ...: the client's screen answers (the header comment). Each is checked against the server's own
 // state; the client is untrusted. At most four a second are taken
 void MSCharWin_Select(edict_t *pEdict)
@@ -746,7 +1028,7 @@ void MSCharWin_Select(edict_t *pEdict)
 		Win.CmdStart = gpGlobals->time;
 		Win.Cmds = 0;
 	}
-	if (++Win.Cmds > 4)
+	if (++Win.Cmds > 4 || Waits(pPlayer) || Win.LeaveAt)
 		return;
 	Win.AutoAt = 0;
 	const char *pszWhat = CMD_ARGV(1);
@@ -760,14 +1042,20 @@ void MSCharWin_Select(edict_t *pEdict)
 	}
 	if (!stricmp(pszWhat, "open"))
 	{
-		bool Reclass = HasCharacter(pPlayer) && MSClass_Of(pPlayer) < 0;
+		bool Reclass = NeedsClass(pPlayer);
 		Open(pPlayer, Win, Reclass ? PAGE_CLASS : PAGE_SLOTS, Reclass);
+		return;
+	}
+	if (!stricmp(pszWhat, "leave"))
+	{
+		if (HasCharacter(pPlayer))
+			Leave(pPlayer, Win, LEAVE_OUT);
 		return;
 	}
 	if (!stricmp(pszWhat, "class")) // the loaded character's, made before classes
 	{
 		int Class = atoi(CMD_ARGV(2));
-		if (!HasCharacter(pPlayer) || MSClass_Of(pPlayer) >= 0 || Class < 0 || Class >= MSCLASSES)
+		if (!NeedsClass(pPlayer) || Class < 0 || Class >= MSCLASSES)
 			return;
 		Win.Open = true;
 		Win.Page = PAGE_CLASS;
@@ -777,7 +1065,7 @@ void MSCharWin_Select(edict_t *pEdict)
 		Finish(pPlayer, Win);
 		return;
 	}
-	if (Slot < 0 || Slot >= MSCHAR_SLOTS)
+	if (Slot < 0 || Slot >= MSChar_Slots(pPlayer))
 		return;
 	if (!stricmp(pszWhat, "load"))
 	{
@@ -798,24 +1086,33 @@ void MSCharWin_Select(edict_t *pEdict)
 	if (!stricmp(pszWhat, "new"))
 	{
 		int Class = atoi(CMD_ARGV(3));
-		if (Class < 0 || Class >= MSCLASSES)
+		if (g_MSClassesOn && (Class < 0 || Class >= MSCLASSES))
 			return;
-		CleanName(CMD_ARGV(4), Win.Name, sizeof(Win.Name));
+		Win.Gender = atoi(CMD_ARGV(4)) == 1 ? GENDER_FEMALE : GENDER_MALE;
+		CleanName(CMD_ARGV(5), Win.Name, sizeof(Win.Name));
 		Win.Open = true;
 		Win.Page = PAGE_CLASS;
 		Win.Reclass = false;
 		Win.Slot = Slot;
-		Win.Class = Class;
+		Win.Class = g_MSClassesOn ? Class : MSCLASS_NONE;
 		Finish(pPlayer, Win); // refuses a slot that has a character
 		return;
 	}
 	if (!stricmp(pszWhat, "delete"))
 	{
 		mscharslot_t Info;
+		msstring Why;
 		if (!MSChar_SlotInfo(pPlayer, Slot, Info))
 			Said(pPlayer, UTIL_VarArgs("Slot %d is empty", Slot + 1));
 		else if (HasCharacter(pPlayer) && pPlayer->m_CharacterNum == Slot)
 			Said(pPlayer, "You are playing that character. Switch to another one first");
+		else if (MSChar_Central(pPlayer))
+		{
+			Ask(pPlayer, "del", Slot); // the slots are told again once it is gone
+			return;
+		}
+		else if (!MSCharLink_MayDelete(pPlayer, Info.Id.c_str(), Why))
+			Said(pPlayer, Why.c_str());
 		else if (!MSChar_DeleteSlot(pPlayer, Slot))
 			Said(pPlayer, UTIL_VarArgs("Slot %d could not be deleted", Slot + 1));
 		else
@@ -825,11 +1122,107 @@ void MSCharWin_Select(edict_t *pEdict)
 	}
 }
 
+// central.cpp: the player's slots have been told (again)
+void MSCharWin_CentralShow(CBasePlayer *pPlayer)
+{
+	charwin_t &Win = s_Win[pPlayer->entindex()];
+	if (!Chooses(pPlayer))
+		return;
+	Win.AutoAt = 0;
+	Open(pPlayer, Win, PAGE_SLOTS);
+}
+
+// central.cpp: the character picked or made is the player's now; New: for the first time on an adventure
+void MSCharWin_CentralLoaded(CBasePlayer *pPlayer, bool New)
+{
+	charwin_t &Win = s_Win[pPlayer->entindex()];
+	if (New && Win.Made && g_MSClassesOn)
+		MSClass_Set(pPlayer, Win.Class);
+	Win.Made = false;
+	if (New)
+		MSClassFx_GiveKit(pPlayer, g_MSClassesOn ? MSClass_Of(pPlayer) : MSCLASS_NONE);
+	MSHost_CharacterSave(pPlayer);
+	MSClassFx_Chosen(pPlayer);
+	Win.AutoAt = 0;
+	if (NeedsClass(pPlayer))
+	{
+		Open(pPlayer, Win, PAGE_CLASS, true);
+		return;
+	}
+	Close(pPlayer, Win);
+	Announce(pPlayer);
+}
+
+void MSCharWin_CentralNote(CBasePlayer *pPlayer, const char *pszText) { Said(pPlayer, pszText); }
+
+// The characters' names for everybody's scoreboard: a change goes to all, and one who joined is told those there are, a few a
+// frame
+struct nametold_t
+{
+	char Name[32]; // as the others were told
+	void *pBound;  // the stand-in At and Next are for
+	float At;	   // when this player's game takes messages (0: not asked yet)
+	int Next;	   // the next slot this player is told of
+};
+static nametold_t s_Told[MAXPLAYERS + 1];
+static void TellName(CBasePlayer *pTo, int Slot)
+{
+	MESSAGE_BEGIN(MSG_ONE, s_MsgName, NULL, pTo->edict());
+	WRITE_BYTE(Slot);
+	WRITE_STRING(s_Told[Slot].Name);
+	MESSAGE_END();
+}
+static void Names()
+{
+	if (s_MsgName <= 0)
+		return;
+	int Max = min(gpGlobals->maxClients, MAXPLAYERS);
+	for (int idx = 1; idx <= Max; idx++)
+	{
+		CBasePlayer *pPlayer = WinPlayer(idx);
+		char Name[32] = "";
+		if (pPlayer && pPlayer->m_CharacterState == CHARSTATE_LOADED && !FBitSet(pPlayer->pev->flags, FL_FAKECLIENT)) // a bot has no character: its own name is shown
+			_snprintf(Name, sizeof(Name) - 1, "%s", pPlayer->m_DisplayName.c_str());
+		Name[sizeof(Name) - 1] = 0;
+		if (!strcmp(Name, s_Told[idx].Name))
+			continue;
+		strcpy(s_Told[idx].Name, Name);
+		for (int to = 1; to <= Max; to++) // those who are past this slot; the rest come to it
+		{
+			CBasePlayer *pTo = WinPlayer(to);
+			if (pTo && s_Told[to].pBound == (void *)pTo && s_Told[to].Next > idx)
+				TellName(pTo, idx);
+		}
+	}
+	for (int to = 1; to <= Max; to++)
+	{
+		CBasePlayer *pTo = WinPlayer(to);
+		nametold_t &Told = s_Told[to];
+		if (Told.pBound != (void *)pTo)
+		{
+			Told.pBound = pTo;
+			Told.At = gpGlobals->time + 3;
+			Told.Next = 1;
+		}
+		if (!pTo || gpGlobals->time < Told.At || !NewScreen(pTo->edict()))
+			continue;
+		for (int Sent = 0; Told.Next <= Max && Sent < 4; Told.Next++)
+			if (s_Told[Told.Next].Name[0])
+			{
+				TellName(pTo, Told.Next);
+				Sent++;
+			}
+	}
+}
+
 // Every frame: a player who has just joined (in the server: a stand-in) gets the window once, alive or not; one still
 // without a character (or with one made before classes) is reminded now and then
 void MSCharWin_Think()
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	if (s_pClasses)
+		g_MSClassesOn = s_pClasses->value != 0;
+	Names();
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = WinPlayer(idx);
 		charwin_t &Win = s_Win[idx];
@@ -839,15 +1232,16 @@ void MSCharWin_Think()
 			Win.pBound = pPlayer;
 			Win.AutoAt = gpGlobals->time + 1.5f; // the client takes panels a little after it joins (TellMode, plugin.cpp)
 		}
-		if (!Chooses(pPlayer))
+		if (!Chooses(pPlayer) || Waits(pPlayer))
 			continue;
+		LeaveThink(pPlayer, Win);
 		if (Win.ResendAt && gpGlobals->time >= Win.ResendAt)
 		{
 			Win.ResendAt = 0;
 			if (Win.Open && Win.Screen)
 				SendScreen(pPlayer, Win, true);
 		}
-		bool Needs = !HasCharacter(pPlayer) || MSClass_Of(pPlayer) < 0;
+		bool Needs = !HasCharacter(pPlayer) || NeedsClass(pPlayer);
 		if (!Needs || Win.Open)
 			continue;
 		if (Win.AutoAt)
@@ -869,11 +1263,15 @@ void MSCharWin_Think()
 }
 
 // A map's start: the client has closed every server panel, and the stand-ins are new
-void MSCharWin_MapStart() { memset(s_Win, 0, sizeof(s_Win)); }
+void MSCharWin_MapStart()
+{
+	memset(s_Win, 0, sizeof(s_Win));
+	memset(s_Told, 0, sizeof(s_Told));
+}
 
 void MSCharWin_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 		memset(&s_Win[idx], 0, sizeof(charwin_t));
 }
