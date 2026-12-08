@@ -22,7 +22,7 @@ cl_h9_body (1; 0 = TS's own first person)
   legs come from a sequence (a dive, a roll, a jump) any part of the body within 10 units of the eye is folded away
   for that frame, so nothing passes through the camera.
   Shown only while the server's custom hands are on (h9_customhands, ts_matchmode: the view model lies under
-  models/matchmode/); with TS's own view models nothing changes. Not shown: dead, spectating, in third person (the
+  models/matchmode/, and one of msscript's blades, models/msscript/, changes nothing about it); with TS's own view models nothing changes. Not shown: dead, spectating, in third person (the
   model is drawn whole then), from a camera, at intermission, in a rally car.
 cl_h9_body_back (16)
   how far behind the eyes, along the view's yaw, the body stands: far enough that looking straight down shows the
@@ -139,12 +139,16 @@ static bool StartsWith(const char* s, const char* prefix)
 	return true;
 }
 
-// the server's custom hands: the view model it sends lies under models/matchmode/ (no view model: the last one seen)
+// the server's custom hands: the view model it sends lies under models/matchmode/ (no view model, or one of msscript's blades,
+// which are sent with and without custom hands: the last one seen)
 static bool CustomHands()
 {
 	cl_entity_t* vm = gEngfuncs.GetViewModel();
 	if (vm != nullptr && vm->model != nullptr && vm->model->name[0] != '\0')
-		s_customHands = StartsWith(vm->model->name, "models/matchmode/");
+	{
+		if (!StartsWith(vm->model->name, "models/msscript/"))
+			s_customHands = StartsWith(vm->model->name, "models/matchmode/");
+	}
 	return s_customHands;
 }
 

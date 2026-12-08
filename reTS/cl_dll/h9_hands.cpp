@@ -2,8 +2,9 @@
 h9_hands.cpp -- H9: the generated first-person hands, sleeves and kick legs, baked from each player model's own texture
 
 h9_customhands 1 (ts_matchmode, the server's): every player but a Mech and a droid is sent the default set's view models
-(models/matchmode/default/), and the physics key h9hg is 1 on him. While both hold, the client draws the view model with its
-arms picture filled with the texels of the local player's own player model: its skin, gloves, sleeve fabric and cuffs on the
+(models/matchmode/default/), and the physics key h9hg is 1 on him; the adventure's own blades (msscript: the baton, the combat
+knife, the machete) come from models/msscript/. While the key is 1 and the view model lies in one of the two folders, the
+client draws the view model with its arms picture filled with the texels of the local player's own player model: its skin, gloves, sleeve fabric and cuffs on the
 hands and forearms, and on v_melee's kicking legs the texels of its legs and feet. No list of weapons: every view model's arms
 picture, and the body picture of any with kicking legs, is found by the bones its triangles hang on, and the player model's
 hands, forearms and legs by its skeleton's shape (h9_handsgen.cpp has the rules). A Mech and a droid keep the set the server
@@ -183,9 +184,15 @@ ViewEntry* FindView(const std::string& name)
 	return &s_views.back();
 }
 
-// the kung fu viewmodel beside a view model: in the same set's folder (models/matchmode/<set>/v_melee.mdl), "" when it is not one
+// the folder of msscript's own view models, which have the arms of H9's sets
+const char* const kScriptRoot = "models/msscript/";
+
+// the kung fu viewmodel beside a view model: in the same set's folder (models/matchmode/<set>/v_melee.mdl), the default set's for
+// one of msscript's, "" when it is neither
 std::string MeleeOf(const char* viewName)
 {
+	if (StartsWith(viewName, kScriptRoot))
+		return "models/matchmode/default/v_melee.mdl";
 	const std::string name = viewName;
 	const std::string root = "models/matchmode/";
 	if (name.compare(0, root.size(), root) != 0)
@@ -272,7 +279,7 @@ void H9Hands_Begin(struct model_s* model, void* studiohdr)
 	studiohdr_t* hdr = (studiohdr_t*)studiohdr;
 	if (s_api == nullptr || s_api->GL_CreateTexture == nullptr || model == nullptr || hdr == nullptr)
 		return;
-	if (!StartsWith(model->name, "models/matchmode/"))
+	if (!StartsWith(model->name, "models/matchmode/") && !StartsWith(model->name, kScriptRoot))
 		return;
 	const char* key = gEngfuncs.PhysInfo_ValueForKey(kKey);
 	if (key == nullptr || strcmp(key, "1") != 0)
