@@ -752,7 +752,7 @@ doors, properties, NPCs or zones until one is made; H9's two have theirs (item 1
 56. Solid NPCs off the floor, and automatic prop boxes (ARP_Core.sma; ARP_PropClip.sma, H9's own, in no patch; configs\arp\arp.cfg; configs\arp\maps\h9_tsrp_hive\npcs.ini).
    ARP_Core sets an NPC's solid type before its size: setting the size links the NPC into the world's collision lists, and an NPC linked while still SOLID_NOT stayed
    passable when drop_to_floor found no floor and did not link it again. An invisible terminal is still SOLID_NOT and used by distance (item 51).
-   ARP_PropClip's arp_h9_propclip_auto (arp.cfg "bench;atm;station_art", the plugin's own default ""): every ts_model prop whose model name holds one of the words gets a solid box
+   ARP_PropClip's arp_h9_propclip_auto (arp.cfg "bench;atm;station_art;tablechair;cafe_bar", the plugin's own default ""): every ts_model prop whose model name holds one of the words gets a solid box
    the size of its model on any map, with no propclip.ini line: the box of the model's first sequence (the .mdl's seqdesc bbmin and bbmax), turned by the prop's angles. A prop a
    propclip.ini line already covers is left to that line. station_art is the cc_station_art22M cash machine. The hive's K-Line Super Store machine (1278 1732 -2544, yaw 180) gets an
    invisible ATM Terminal before its screen in npcs.ini (1229 1728 -2508), outside its box, so the machine is an ATM.

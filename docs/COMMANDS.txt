@@ -2646,7 +2646,7 @@
        Sets a skill of a player's adventure character: sidearms, primaries, specials, heavy, energy, swordsmanship, smallarms, bluntarms, axehandling, othermelee or
        martialarts; the start of a name is enough. Saved with the character, no career XP, and written to the log. For the same admins as arp_central_model. Central servers
        only; any other has the server console's msscript_skill.
-   arp_h9_propclip_auto  (cvar, plugin default ""; configs\arp\arp.cfg ships "bench;atm;station_art")
+   arp_h9_propclip_auto  (cvar, plugin default ""; configs\arp\arp.cfg ships "bench;atm;station_art;tablechair;cafe_bar")
        Words, split by ";": every ts_model prop whose model name holds one gets a solid box the size of its model, on any map, without a line in propclip.ini. Needs
        arp_h9_propclip 1.
    arp_h9_propclip  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
