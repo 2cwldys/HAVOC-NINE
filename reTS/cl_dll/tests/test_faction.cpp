@@ -104,6 +104,7 @@ static void Messages()
 	}
 	srand(5);
 	Ui ui;
+	ui.own = true;
 	for (int i = 0; i < 60000; i++)
 	{
 		char b[190];
@@ -157,6 +158,7 @@ static void Members()
 {
 	Model m;
 	Ui ui;
+	ui.own = true;
 	Drawn(m, 1); // a captain
 	ui.Follow(m);
 	CHECK(ui.sel == 1);
@@ -185,6 +187,7 @@ static void Members()
 
 	// a rank without rights: the picked one stays picked when the faction comes again
 	ui.Reset();
+	ui.own = true;
 	Drawn(m, 4);
 	ui.Follow(m);
 	ui.sel = 11;
@@ -219,6 +222,7 @@ static void Ranks()
 {
 	Model m;
 	Ui ui;
+	ui.own = true;
 	Drawn(m, 1);
 	ui.tab = 1;
 	CHECK(Click(ui, m, ACT_BOX) == "-" && Click(ui, m, ACT_RNAME) == "-" && Click(ui, m, ACT_RDEL) == "-" && Click(ui, m, ACT_RADD) == "-");
@@ -252,6 +256,7 @@ static void Ranks()
 
 	// the pay of the chosen rank: the player's own at first
 	ui.Reset();
+	ui.own = true;
 	ui.tab = 1;
 	Drawn(m, 3);
 	ui.Follow(m);
@@ -310,9 +315,11 @@ static void Plaques()
 {
 	Model m;
 	Ui ui;
+	ui.own = true;
 	for (int tab = 0; tab < 2; tab++)
 	{
 		ui.Reset();
+	ui.own = true;
 		ui.tab = tab;
 		const std::vector<RankDef> ranks = {{"Leader", 31}, {"Member", 31}};
 		const std::vector<Who> people = {{"Mara Voss", 0, 1}, {"Juno Pike", 1, 1}};
@@ -335,6 +342,7 @@ static void Plaques()
 	Msg().Byte(1).Byte(HF_HIDDEN).Byte(0).Byte(0).Byte(6).Byte(0).Short(0).Long(0).Long(1).Long(500).Long(1).Str("").To(m);
 	Msg().Byte(4).Byte(1).Byte(1).To(m);
 	ui.Reset();
+	ui.own = true;
 	CHECK(!m.In() && Paint(ui, m).find("plaques") == std::string::npos && Click(ui, m, ACT_PLAQUE) == "-");
 }
 
@@ -347,7 +355,7 @@ static void Outside()
 	Msg().Byte(3).Byte(1).Byte(0).To(m);
 	CHECK(Msg().Byte(4).Byte(3).Byte(1).To(m) == Model::EV_OPEN);
 	ui.Follow(m);
-	CHECK(!m.In() && Paint(ui, m).find("It costs \xA2 100,000") != std::string::npos && Paint(ui, m).find("MEMBERS") == std::string::npos);
+	CHECK(!m.In() && Paint(ui, m).find("CREATE A FACTION (\xA2 100,000)") != std::string::npos && Click(ui, m, ACT_TAB) == "-");
 	CHECK(Click(ui, m, ACT_JOIN, 0) == "" && Click(ui, m, ACT_OK) == "h9fac join 100007");
 	Click(ui, m, ACT_FOUND);
 	Type(ui, "Deep Sky");
@@ -356,7 +364,7 @@ static void Outside()
 	Click(ui, m, ACT_FOUND);
 	Drawn(m, 5);
 	ui.Follow(m);
-	CHECK(ui.popup == POP_NONE);
+	CHECK(ui.popup == POP_NONE && ui.own && Find(ui, ACT_TAB) == nullptr && Click(ui, m, ACT_TAB, 1) == "" && ui.tab == 1);
 	// and a member's question goes when he is none any more
 	Click(ui, m, ACT_LEAVE);
 	CHECK(ui.popup == POP_LEAVE);
@@ -365,6 +373,137 @@ static void Outside()
 	ui.Follow(m);
 	CHECK(ui.popup == POP_NONE && Click(ui, m, ACT_FOUND) == "-" && Paint(ui, m).find("Your job's side comes first") != std::string::npos);
 	CHECK(Msg().Byte(5).To(m) == Model::EV_CLOSE && !m.open && Msg().Byte(5).To(m) == Model::EV_NONE);
+}
+
+static int At(const std::string& text, const char* s)
+{
+	const size_t n = text.find(s);
+	return n == std::string::npos ? -1 : (int)n;
+}
+
+// The page with all factions
+static void All()
+{
+	const std::vector<FacDef> five = {{"Small", "Ann", 2, 0}, {"Big", "Bob", 9, 0}, {"Alpha", "Cy", 2, 0}, {"Lively", "Di", 3, 2}, {"Test Crew", "Eve", 5, 1}};
+	Model m;
+	Ui ui;
+	NoFaction(m, 2, {});
+	ui.Follow(m);
+	std::string s = Paint(ui, m);
+	CHECK(At(s, "One moment") >= 0 && At(s, "MADE BY PLAYERS") < 0);
+	List(m, {});
+	Sides(m, 0, "", 2, 255);
+	ui.Follow(m);
+	s = Paint(ui, m);
+	CHECK(m.haveList && m.rows == 0 && m.sides == 2 && m.side[1].here == -1 && m.side[0].members == -1);
+	CHECK(At(s, "Nobody has made a faction yet.") > At(s, "Insurgency") && At(s, "Insurgency") > At(s, "Middle Sea Republic") && At(s, "Middle Sea Republic") >= 0);
+	CHECK(At(s, "Lord Commander") >= 0 && At(s, "Dissident Leader") >= 0 && At(s, "YOURS") < 0 && At(s, "You are in no faction") >= 0 && At(s, " factions\n") < 0);
+
+	// who is here first, then the size, then the name
+	List(m, five);
+	s = Paint(ui, m);
+	CHECK(m.rows == 5 && m.factions == 5 && At(s, "Lively") < At(s, "Test Crew") && At(s, "Test Crew") < At(s, "Big") && At(s, "Big") < At(s, "Alpha") && At(s, "Alpha") < At(s, "Small"));
+	CHECK(At(s, "Middle Sea Republic") < At(s, "Lively") && At(s, "5 factions") >= 0);
+	// other factions can do nothing but be read
+	for (int i = 0; i < ui.hits; i++)
+		CHECK(ui.hit[i].act == ACT_FOUND || ui.hit[i].act == ACT_CLOSE);
+
+	// invitations above them, also of one that is not in the list yet
+	NoFaction(m, 2, {{1, "Small"}, {99, "Newest"}});
+	ui.Follow(m);
+	s = Paint(ui, m);
+	CHECK(m.rows == 6 && At(s, "Small") < At(s, "Newest") && At(s, "Newest") < At(s, "Lively") && At(s, "2 factions invite you.") >= 0 && At(s, "Insurgency") < At(s, "Small"));
+	CHECK(Click(ui, m, ACT_JOIN, 1) == "" && ui.popup == POP_JOIN && Click(ui, m, ACT_OK) == "h9fac join 99");
+
+	// a job of a side: its line is his, and it opens nothing
+	NoFaction(m, 2 | 8, {{1, "Small"}});
+	Sides(m, 1, "Soldier", 3, 1);
+	ui.Follow(m);
+	s = Paint(ui, m);
+	CHECK(At(s, "You are Soldier, Middle Sea Republic") >= 0 && At(s, "YOURS") >= 0 && Find(ui, ACT_OWN) == nullptr && Find(ui, ACT_JOIN) == nullptr && Find(ui, ACT_FOUND) == nullptr);
+
+	// a member: his own stands first, as new as his faction is, and opens
+	std::vector<FacDef> all = five;
+	all.push_back({"The Old Title", "Nobody", 1, 0, 1});
+	Model k;
+	Ui u;
+	Drawn(k, 3);
+	Sides(k, 0, "", 3, 1);
+	List(k, all);
+	u.Follow(k);
+	s = Paint(u, k);
+	CHECK(!u.own && k.rows == 6 && k.row[0].own && k.row[0].members == 12 && k.row[0].here == 4 && !strcmp(k.row[0].leader, "Mara Voss") && At(s, "The Old Title") < 0);
+	CHECK(At(s, "Insurgency") < At(s, "\nThe Black Sun Traders") && At(s, "You are Pilot of The Black Sun Traders") >= 0 && Find(u, ACT_FOUND) == nullptr);
+	CHECK(Click(u, k, ACT_OWN) == "" && u.own && At(Paint(u, k), "Juno Pike") >= 0 && Click(u, k, ACT_ALL) == "" && !u.own);
+	// one that the list does not have yet
+	List(k, five);
+	CHECK(k.rows == 6 && k.row[0].own);
+	// in none any more: back to the list, and nothing is his
+	u.own = true;
+	NoFaction(k, 2, {});
+	u.Follow(k);
+	CHECK(!u.own && k.rows == 5 && !k.row[0].own);
+
+	// a long one
+	static char names[300][32];
+	std::vector<FacDef> many;
+	for (int i = 0; i < 300; i++)
+	{
+		snprintf(names[i], 32, i % 5 ? "Faction %d" : "WWWWWWWWWWWWWWWWWWWW%d", i);
+		many.push_back({names[i], "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", 300 - i, 0});
+	}
+	List(k, many, 512);
+	u.Follow(k);
+	CHECK(k.rows == MAX_LIST && k.factions == 512 && At(Paint(u, k), "512 factions, 256 of them listed") >= 0);
+	u.Wheel(k, 2);
+	CHECK(u.allScroll == 2);
+	u.KeyDown(k, FK_DOWN);
+	CHECK(u.allScroll == 3);
+	for (int i = 0; i < 60; i++)
+		u.KeyDown(k, FK_PGDN);
+	CHECK(u.allScroll == MAX_LIST - SIDE_ROWS);
+	Paint(u, k);
+	const Hit* bar = Find(u, ACT_SCROLL);
+	CHECK(bar != nullptr);
+	if (bar)
+	{
+		u.Press(k, bar->x + 2, bar->y);
+		CHECK(u.allScroll == 0);
+		u.Release();
+	}
+	// on every screen it stays in the window, and no two things to click lie over each other
+	NoFaction(k, 3, {{1, "WWWWWWWWWWWWWWWWWWWW0"}, {2, "Faction 1"}, {3, "Faction 2"}, {4, "Faction 3"}});
+	u.Follow(k);
+	const int size[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 720}, {1920, 1080}, {3840, 2160}, {3440, 1440}, {1280, 1024}};
+	for (const auto& z : size)
+	{
+		Flat c;
+		c.w = z[0];
+		c.h = z[1];
+		u.Draw(c, k, 11.0f);
+		int x, y, w, h;
+		u.Window(c.w, c.h, x, y, w, h);
+		CHECK(c.minX >= x - 1 && c.minY >= y - 1 && c.maxX <= x + w + 2 && c.maxY <= y + h + 2);
+		for (int a = 0; a < u.hits; a++)
+			for (int b = a + 1; b < u.hits; b++)
+			{
+				const Hit &p = u.hit[a], &q = u.hit[b];
+				CHECK(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y);
+			}
+	}
+
+	// every cut of both messages is refused, and changes nothing
+	const std::string sides = Msg().Byte(10).Byte(1).Str("J").Byte(1).Byte(1).Short(5).Byte(1).Str("T").Str("L").b, list = Msg().Byte(9).Byte(1).Byte(1).Short(1).Byte(1).Long(1).Byte(0).Short(1).Byte(1).Str("T").Str("L").b;
+	for (const std::string& g : {sides, list})
+		for (size_t n = 1; n < g.size(); n++)
+		{
+			const int bad = k.bad, rows = k.rows;
+			k.OnMessage(g.data(), (int)n, 10);
+			CHECK(k.bad == bad + 1 && k.rows == rows && k.sides == 2);
+		}
+	const int bad = k.bad;
+	Msg().Byte(10).Byte(0).Str("").Byte(5).To(k);
+	CHECK(k.bad == bad + 1);
 }
 
 static void Lists()
@@ -380,6 +519,7 @@ static void Lists()
 	Faction(m, "WWWWWWWWWWWWWWWWWWWWWWWW", 7, 0, {{"WWWWWWWWWWWWWWWWWWWW", 31, 1000000}, {"WWWWWWWWWWWWWWWWWWWW", 0, 1000000}}, p, 2000000000, true, 77, 1000000);
 	Msg().Byte(8).Str("A long line of the server: WWWWWWWWWWWWWWWWWWWWWWWWWW has been invited to join WWWWWWWWWWWWWWWWWWWWWWWW, for 5 minutes, and that is all there is to say.").To(m);
 	Ui ui;
+	ui.own = true;
 	ui.Follow(m);
 	CHECK(m.members == 100);
 	// with the wheel, the keys and the bar
@@ -499,10 +639,20 @@ static void Sound(Ui& ui, const Model& m, int sw, int sh)
 
 static void Moving()
 {
+	{
+		// a server that sends neither the list nor the sides: his own faction is there and opens
+		Model k;
+		Ui ui;
+		Drawn(k, 3);
+		ui.Follow(k);
+		CHECK(!k.haveList && !k.sides && Click(ui, k, ACT_OWN) == "" && ui.own && Paint(ui, k).find("Juno Pike") != std::string::npos);
+	}
 	Model m;
 	Drawn(m, 0);
+	Sides(m, 0, "", 3, 1);
 	{
 		Ui ui;
+		ui.own = true;
 		CHECK(Is(Lies(ui, 1280, 720), 140, 70, 1000, 580));
 		Paint(ui, m);
 		CHECK(ui.HoldAt(400, 90) == HOLD_ALL && ui.HoldAt(400, 400) == 0 && ui.HoldAt(100, 90) == 0 && ui.HoldAt(1180, 90) == 0);
@@ -521,7 +671,7 @@ static void Moving()
 		ui.KeyDown(m, FK_ESC);
 		// it stays there when it is closed and opened again
 		ui.Reset();
-		CHECK(Is(Lies(ui, 1280, 720), 90, 110, 1000, 580));
+		CHECK(Is(Lies(ui, 1280, 720), 90, 110, 1000, 580) && !ui.own);
 		// never off the screen; the cursor that comes back finds it where it took hold of it
 		Haul(ui, m, 1280, 720, 400, 130, -4000, -4000);
 		CHECK(Is(Lies(ui, 1280, 720), 0, 0, 1000, 580));
@@ -565,6 +715,7 @@ static void Moving()
 		}
 		Faction(k, "T", HF_MEMBER, 0, {{"Leader", 31}, {"B", 0}}, p, 0, false);
 		Ui ui;
+		ui.own = true;
 		ui.Follow(k);
 		ui.Wheel(k, 99);
 		CHECK(ui.scroll == 90);
@@ -631,20 +782,23 @@ static void Moving()
 	// every page and every question, in many sizes on many screens
 	Model big;
 	std::vector<Who> p;
-	static char names[100][32];
-	for (int i = 0; i < 100; i++)
+	std::vector<FacDef> many;
+	static char names[200][32];
+	for (int i = 0; i < 200; i++)
 	{
 		snprintf(names[i], 32, "%s %d", i % 7 ? "Member" : "WWWWWWWWWWWWWWWWWWWWWWWWW", i);
-		p.push_back({names[i], i ? 1 + i % 5 : 0, i % 3 == 0});
+		if (i < 100)
+			p.push_back({names[i], i ? 1 + i % 5 : 0, i % 3 == 0});
+		many.push_back({names[i], "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", 300 - i, i % 4});
 	}
 	const char* const w = "WWWWWWWWWWWWWWWWWWWW";
 	Faction(big, "WWWWWWWWWWWWWWWWWWWWWWWW", 7, 0, {{w, 31, 1000000}, {w, 0, 1000000}, {w, 0}, {w, 0}, {w, 0}, {w, 0}}, p, 2000000000, true, 77, 1000000);
+	Sides(big, 1, "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", 30, 30);
+	List(big, many);
 	Model none;
-	Msg().Byte(1).Byte(3).Byte(0).Byte(0).Byte(6).Byte(0).Short(0).Long(0).Long(100000).Long(500).Long(1).Str("").To(none);
-	Msg().Byte(6).Byte(4).Long(1).Str("WWWWWWWWWWWWWWWWWWWWWWWW").Long(2).Str("B").Long(3).Str("C").Long(4).Str("D").To(none);
-	Msg().Byte(3).Byte(1).Byte(0).To(none);
-	Msg().Byte(4).Byte(3).Byte(1).To(none);
-	CHECK(!none.In() && none.head.invites == 4);
+	NoFaction(none, 3, {{1, "WWWWWWWWWWWWWWWWWWWW0"}, {2, "Faction 1"}, {3, "Faction 2"}, {4, "Faction 3"}});
+	Sides(none, 0, "", 30, 30);
+	List(none, many);
 	const int size[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 720}, {1366, 768}, {1920, 1080}, {3840, 2160}, {3440, 1440}, {1280, 1024}};
 	srand(9);
 	for (const auto& s : size)
@@ -658,7 +812,8 @@ static void Moving()
 			ui.place.Read(t);
 			Sound(ui, none, s[0], s[1]);
 			Sound(ui, big, s[0], s[1]);
-				Sound(ui, big, s[0], s[1]);
+			ui.own = true;
+			Sound(ui, big, s[0], s[1]);
 			ui.tab = 1;
 			Sound(ui, big, s[0], s[1]);
 			ui.popup = 1 + n % POP_JOIN;
@@ -674,6 +829,7 @@ int main()
 	Ranks();
 	Plaques();
 	Outside();
+	All();
 	Lists();
 	Moving();
 	printf("faction window: %d passed, %d FAILED\n", s_good, s_bad);

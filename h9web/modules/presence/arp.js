@@ -663,7 +663,7 @@ export function createArp(deps) {
     return handler(req, res, rc);
   });
 
-  const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit });
+  const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall });
 
   const ships = createArpShips({ listenOwner, factions, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
     leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),

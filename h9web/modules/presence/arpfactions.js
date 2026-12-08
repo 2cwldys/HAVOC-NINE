@@ -44,6 +44,9 @@
 // What a server knows. The claim answers the character's faction. A renew names the factions the server knows with the rev it
 // has of each, { factions: [[100001, 7]] }, and is answered with those that changed, or { id, gone: true }.
 //
+// The list of all factions, for the page that names them. Read only, a page at a time; next is 0 on the last one:
+//   POST /api/presence/arp/factions { from: 0 } -> { all: 3, next: 0, factions: [[100001, "Rust & Co.", 5, "the leader's name"]] }
+//
 // The numbers begin at 100001: the factions of a server's own database (ARP_H9Factions) have the low ones, so that a town or a
 // ship never takes one for the other.
 
@@ -51,6 +54,7 @@ const NAME = /^[A-Za-z0-9'.&-]+(?: [A-Za-z0-9'.&-]+)*$/;
 const RANKS = 6, MEMBERS = 100, BANK = 2000000000, INVITE_SECONDS = 300, RENEW_MOST = 12, RENEW_KNOWN = 250;
 const PAY = 30000; // the most a rank is paid on a payday
 const PAYDAY_SECONDS = 3300; // a payday comes every 60 minutes (arp_h9_payday); 5 of them are for a save that comes sooner than the one before. A server with shorter paydays pays at the first one after it
+const LIST_PAGE = 64, LIST_MOST = 256; // of the list of all factions: in one answer, and in all
 const INVITE = 1, PEOPLE = 2, MONEY = 4, SHIPS = 8, ALL = 31; // ApolloRP_H9Teams.inc, FACTION_*
 const FIRST = [{ name: "Leader", rights: ALL }, { name: "Officer", rights: INVITE | PEOPLE | SHIPS }, { name: "Member", rights: SHIPS }]; // the ranks of a new faction
 // the titles of the built-in sides
@@ -65,7 +69,7 @@ class Refused extends Error {
 }
 
 export function createArpFactions(c) {
-  const { db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit } = c;
+  const { db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall } = c;
   const q = {
     byId: db.prepare("SELECT * FROM arp_factions WHERE id = ?"),
     byName: db.prepare("SELECT id FROM arp_factions WHERE gone = 0 AND name = ? COLLATE NOCASE"),
@@ -97,6 +101,10 @@ export function createArpFactions(c) {
     waged: db.prepare("UPDATE arp_characters SET wage_at = ? WHERE id = ?"),
     opSeen: db.prepare("UPDATE arp_characters SET op_delta = 0 WHERE id = ?"),
     owe: db.prepare("INSERT INTO arp_owed (member, amount, why, at) VALUES (?, ?, ?, ?)"),
+    all: db.prepare("SELECT COUNT(*) AS n FROM arp_factions WHERE gone = 0"),
+    list: db.prepare(`SELECT f.id, f.name, (SELECT COUNT(*) FROM arp_faction_members m WHERE m.faction_id = f.id) AS members,
+      (SELECT c.name FROM arp_faction_members m JOIN arp_characters c ON c.id = m.character_id WHERE m.faction_id = f.id AND m.rank = 0 LIMIT 1) AS leader
+      FROM arp_factions f WHERE f.gone = 0 ORDER BY members DESC, f.id LIMIT ? OFFSET ?`),
     find: db.prepare("SELECT * FROM arp_factions WHERE name LIKE ? ESCAPE '\\' ORDER BY gone, updated_at DESC LIMIT 200"),
   };
 
@@ -408,6 +416,18 @@ export function createArpFactions(c) {
       }
     });
   }
+
+  // ---- the list of all ------------------------------------------------------------------------------------------------
+
+  router.post("/api/presence/arp/factions", async (req, res, rc) => {
+    const { body } = await serverCall(req, rc, { write: false, player: false });
+    const from = body.from === undefined ? 0 : body.from;
+    if (!whole(from, LIST_MOST - 1)) throw new HttpError(400, "bad_request", "from: 0 to " + (LIST_MOST - 1) + ".");
+    const all = q.all.get().n;
+    const rows = q.list.all(Math.min(LIST_PAGE, LIST_MOST - from), from);
+    const end = from + rows.length;
+    rc.json(200, { ok: true, all, next: rows.length && end < Math.min(all, LIST_MOST) ? end : 0, factions: rows.map((f) => [f.id, f.name, f.members, f.leader || ""]) });
+  }, { csrf: false });
 
   // ---- H9's site admins ---------------------------------------------------------------------------------------------
 

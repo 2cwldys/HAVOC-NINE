@@ -6,6 +6,71 @@ import assert from "node:assert/strict";
 import { request, signup } from "./helpers.js";
 import { app, call as signed, report, player, pidOf, clientIdFor, A, B, DEV1 } from "./arp-helpers.js";
 
+describe("the list of all central factions", () => {
+  let t;
+  before(async () => {
+    t = await app();
+    await signup(t.base, "Neo");
+    await report(t, A, [player(t, "Neo", A, 1, DEV1)]);
+  });
+  after(async () => {
+    await t.close();
+  });
+  const list = (from) => signed(t, "arp/factions", A, from === undefined ? {} : { from });
+
+  test("none, one with its leader, and nothing of its bank, ranks or members", async () => {
+    let r = await list();
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual([r.json.all, r.json.next, r.json.factions], [0, 0, []]);
+    r = await signed(t, "arp/create", A, { id: clientIdFor(pidOf(t, "Neo"), A), slot: 1, name: "Neo One" });
+    assert.equal(r.status, 200, r.text);
+    const db = t.app.db;
+    const num = Number(db.prepare("INSERT INTO arp_factions (name, bank, hidden, created_at, updated_at) VALUES ('Zion', 5000, 1, 1, 1)").run().lastInsertRowid);
+    db.prepare("INSERT INTO arp_faction_members (character_id, faction_id, rank, joined_at) SELECT id, ?, 0, 1 FROM arp_characters").run(num);
+    r = await list(0);
+    assert.deepEqual([r.json.all, r.json.next, r.json.factions], [1, 0, [[num, "Zion", 1, "Neo One"]]], "also when it is hidden on plaques");
+    assert.ok(!r.text.includes("5000"));
+  });
+
+  test("page after page, the largest first, and not more than 256", async () => {
+    const add = t.app.db.prepare("INSERT INTO arp_factions (name, gone, created_at, updated_at) VALUES (?, ?, 1, 1)");
+    const fill = (from, to) => {
+      t.app.db.exec("BEGIN");
+      for (let i = from; i < to; i++) add.run("Faction " + i, 0);
+      t.app.db.exec("COMMIT");
+    };
+    fill(0, 99);
+    add.run("Over", 1);
+    const all = async () => {
+      const seen = [];
+      let from = 0;
+      let pages = 0;
+      do {
+        const r = await list(from);
+        assert.equal(r.status, 200, r.text);
+        assert.ok(r.json.factions.length <= 64 && r.text.length < 8192);
+        seen.push(...r.json.factions);
+        from = r.json.next;
+        pages++;
+      } while (from);
+      return { seen, pages };
+    };
+    let { seen, pages } = await all();
+    assert.deepEqual([seen.length, pages, seen[0][1], new Set(seen.map((f) => f[0])).size], [100, 2, "Zion", 100]);
+    assert.ok(!seen.some((f) => f[1] === "Over"), "one that has ended is not in it");
+    fill(99, 300);
+    ({ seen, pages } = await all());
+    assert.deepEqual([seen.length, pages], [256, 4]);
+    assert.equal((await list(0)).json.all, 301);
+  });
+
+  test("only a server that is authentic, and only a place in the list", async () => {
+    for (const from of [-1, 256, 1.5, "1", null]) assert.equal((await list(from)).status, 400, String(from));
+    assert.equal((await request(t.base, "POST", "/api/presence/arp/factions", { body: { from: 0 } })).status >= 400, true);
+    assert.equal((await signed(t, "arp/factions", B, { from: 0 })).status, 403, "B has not reported");
+  });
+});
+
 let seq = 0;
 const call = (t, route, server, fields = {}) => signed(t, route, server, route === "arp/commit" ? { seq: ++seq, ...fields } : fields);
 const DEV2 = "22".repeat(16);

@@ -10,10 +10,16 @@ The Middle Sea Republic and the Insurrection are built in and stay as they are. 
 
 1. A PLAYER'S VIEW
 ------------------
-/faction opens the faction window, with the tabs Members and Ranks, or a menu with the same things in a game without the window
-(arp_h9_faction_window 0, an older client, or cl_h9_factionwin 0). The bank is at the banks and ATMs. The window is moved by its title
-bar and sized at its edges and corners. The game keeps that in cl_h9_faction_place; "" puts it back.
- * FOUND ONE. It costs arp_h9_factions_fee, from the bank account first, then the wallet. A name has 3 to 24 letters, digits, spaces
+"Factions" in /menu, or /faction, opens the faction window, or a menu with the same things in a game without the window
+(arp_h9_faction_window 0, an older client, or cl_h9_factionwin 0). It begins with the list of all factions. A click on one's own opens
+its tabs Members and Ranks. The bank is at the banks and ATMs.
+The window is moved by its title bar and sized at its edges and corners. The game keeps that in cl_h9_faction_place; "" puts it back.
+ * THE LIST. The Middle Sea Republic (Lord Commander) and the Insurgency (Dissident Leader) always stand first. These two titles are
+   only words: nobody has them. Below are the factions made by players: the name, the leader, the members and how many are here now.
+   One's own is the first of them, then those that invited him, then those with the most people here. Nothing else of another faction
+   is shown. One that is hidden on plaques is in the list too. At most 256 are listed.
+   A player in disguise counts where he seems to belong.
+ * CREATE ONE. It costs arp_h9_factions_fee, from the bank account first, then the wallet. A name has 3 to 24 letters, digits, spaces
    and - ' . & and is there only once. Whoever has a job of the Republic or the Insurrection leaves it first. One character is in one
    faction.
  * INVITE somebody who is on the server. The invitation is open for 5 minutes, and /faction answers it. Who joins gets the lowest rank.
@@ -69,7 +75,7 @@ the moment he joins until he leaves. The ship still belongs to the person its de
 -----------------
    arp_h9_factions       0 / 1     the switch, read when a map loads
    arp_h9_faction_window 0 / 1     1: the faction window, 0: the menu for everybody
-   arp_h9_factions_fee   100000    what founding one costs
+   arp_h9_factions_fee   100000    what creating one costs
    arp_h9_factions_pay   0         the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
    h9_factions           1         the game library's half: 0 makes everybody on team 4 teammates
 Console only:
@@ -97,6 +103,8 @@ The factions are in HAVOC 9's central database in place of the tables above, and
  * Pay: the database pays. The server only says that it is a member's payday. The rank, its pay and the bank are read in the database,
    and nobody is paid twice within 55 minutes, whatever the server says. The most is 30,000 there. arp_h9_factions_pay 0 stops the
    pay on this server; another value below 30,000 only limits what can be set here.
+ * The list has all central factions, also those with nobody on this server. It can be a minute old. If havoc9.org does not answer, the
+   last list stays; before the first one, the factions known to this server are shown.
  * The two settings for the plaques are there too, and go with the character to every central server.
  * Towns are this server's. A town shows the title of the faction that holds it, central or not.
  * arp_h9_faction rename and end are for a server's own factions. Central ones are changed by HAVOC 9's site admins.

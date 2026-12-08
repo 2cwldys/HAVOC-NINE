@@ -59,6 +59,47 @@ inline void Faction(h9fac::Model& m, const char* title, int flags, int own, cons
 	Msg().Byte(4).Byte(3).Byte(open).To(m);
 }
 
+struct FacDef
+{
+	const char* title;
+	const char* leader;
+	int members, here;
+	int own = 0;
+};
+
+// The list of all factions, as the server cuts it. Their numbers: 1, 2, 3 ... in the order given
+inline void List(h9fac::Model& m, const std::vector<FacDef>& all, int there = 0)
+{
+	for (size_t i = 0; i == 0 || i < all.size(); i += 2)
+	{
+		const size_t n = all.size() - i < 2 ? all.size() - i : 2;
+		Msg k;
+		k.Byte(9).Byte(i == 0).Byte(i + 2 >= all.size()).Short(there ? there : (int)all.size()).Byte((int)n);
+		for (size_t j = i; j < i + n; j++)
+			k.Long((int)j + 1).Byte(all[j].own).Short(all[j].members).Byte(all[j].here).Str(all[j].title).Str(all[j].leader);
+		k.To(m);
+	}
+}
+
+// The sides that are always there. own: the player's, 0 for none
+inline void Sides(h9fac::Model& m, int own, const char* job, int republic, int insurgency)
+{
+	Msg().Byte(10).Byte(own).Str(own ? job : "").Byte(2).Byte(1).Short(65535).Byte(republic).Str("Middle Sea Republic").Str("Lord Commander").Byte(2).Short(65535).Byte(insurgency).Str("Insurgency").Str("Dissident Leader").To(m);
+}
+
+// A player in no faction. invites: the numbers and titles of those who invite him
+inline void NoFaction(h9fac::Model& m, int flags, const std::vector<std::pair<int, const char*>>& invites)
+{
+	Msg().Byte(1).Byte(flags).Byte(0).Byte(0).Byte(6).Byte(0).Short(0).Long(0).Long(100000).Long(500).Long(1).Str("").To(m);
+	Msg k;
+	k.Byte(6).Byte((int)invites.size());
+	for (const auto& v : invites)
+		k.Long(v.first).Str(v.second);
+	k.To(m);
+	Msg().Byte(3).Byte(1).Byte(0).To(m);
+	Msg().Byte(4).Byte(3).Byte(1).To(m);
+}
+
 // The faction of the drawing
 inline void Drawn(h9fac::Model& m, int own, bool open = true, int mostPay = 500)
 {

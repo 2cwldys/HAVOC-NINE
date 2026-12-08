@@ -6,6 +6,7 @@
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_NPCs>
 #include <ApolloRP_VGui>
@@ -43,6 +44,7 @@
 #define FC_RANKS 6           // the most ranks of one faction, the leader's included
 #define FC_RNAME 24
 #define FC_PAGE 6
+#define FC_LPAGE 5           // lines of the text menu's list of all factions
 #define FC_INVITES 4         // the invitations one player can have open
 #define FC_INVITE_SECS 300
 #define FC_MEMBERS 100       // a faction is written again in one step when a write failed: that text holds this many
@@ -51,6 +53,8 @@
 #define FC_PAY_CENTRAL 30000 // the most the central database takes, as h9web's
 #define FC_PAID 24           // the members one change pays: its text holds them with what else changed on them
 #define FC_CENTRAL 100000    // the central database's factions have numbers above it
+#define FC_LIST 256          // the most factions a window's list has, as the game's
+#define FC_LIST_SECS 60      // the central list is asked for again when it is older
 #define FC_KNOWN 250         // the most a renew names, as h9web's
 
 enum { B_WAIT = 0, B_LOCAL, B_CENTRAL }
@@ -78,11 +82,22 @@ enum _:MEM
 	M_HIDE                   // 1: he has hidden it on his own plaque
 }
 
+// a line of the list of all factions
+enum _:ROW
+{
+	R_NUM,
+	R_COUNT,                 // its members
+	R_HERE,                  // those in this game
+	R_NAME[28],
+	R_LEADER[32]
+}
+
 enum
 {
 	A_NONE = 0,
 	A_EXIT,
 	A_MAIN,
+	A_ALL,
 	A_PREV,
 	A_NEXT,
 	A_PICK,
@@ -117,7 +132,8 @@ enum
 {
 	L_MEMBERS = 1,
 	L_INVITE,
-	L_RANKS
+	L_RANKS,
+	L_ALL
 }
 
 new const g_RightName[FACTION_RIGHTS][] = {"Invite people","Promote and dismiss","Take money from the bank","Use the faction's ships","Leader's rooms in our towns"}
@@ -142,6 +158,20 @@ new Array:g_Unknown                              // central numbers that were as
 new Array:g_Dead                                 // and those that are no more
 new bool:g_Fresh                                 // the central database is to be asked soon
 new g_InFac[FAC]                                 // the one that is coming in
+new Array:g_All                                  // ROW: all factions, as the central database listed them last
+new Array:g_AllIn                                // the list that is coming in
+new g_AllNum                                     // how many there are: more than it lists at once
+new g_AllAt                                      // when the list came, and when it was asked for
+new g_AllAsk
+new bool:g_AllNo                                 // it cannot be had: the list is what is known here
+new Array:g_Rows                                 // ROW: the list as it is shown, with who is here
+new Float:g_RowsAt = -9.0
+new g_RowsNum
+new g_RowsSum
+// the sides that are always there, by team from 1: their members are whoever has a job of theirs, and the leader is only a title
+new const g_SideName[][] = {"Middle Sea Republic","Insurgency"}
+new const g_SideLeader[][] = {"Lord Commander","Dissident Leader"}
+new g_SideHere[sizeof(g_SideName)] = {-1,...}    // the players of each in this game; -1: without team play nobody has a side
 new bool:g_Ready[MAX_PLAYERS + 1]                // ARP has loaded him
 new g_Wait[MAX_PLAYERS + 1]                      // what he did (A_*), until the central database answers
 new g_WaitAt[MAX_PLAYERS + 1]
@@ -175,6 +205,10 @@ new g_WHead[MAX_PLAYERS + 1]                     // what was sent last, as sums:
 new g_WMems[MAX_PLAYERS + 1]                     // and MEMBERS
 new g_WParts[MAX_PLAYERS + 1]
 new g_WFrom[MAX_PLAYERS + 1] = {-1,...}          // the place in g_Mems where a list that is on its way goes on
+new g_WRow[MAX_PLAYERS + 1] = {-1,...}           // the line where the list of all factions goes on
+new g_WRows[MAX_PLAYERS + 1]                     // the list that was sent last, as a sum
+new g_WSides[MAX_PLAYERS + 1]                    // and the sides above it
+new Float:g_WRowsAt[MAX_PLAYERS + 1]
 new g_WPeople[MAX_PLAYERS + 1]                   // the player where a list of who can be invited goes on
 new Float:g_WTok[MAX_PLAYERS + 1]
 new Float:g_WTokAt[MAX_PLAYERS + 1]
@@ -232,12 +266,15 @@ public ARP_Init()
 	g_Dead = ArrayCreate()
 	g_WWho = TrieCreate()
 	g_WKeys = ArrayCreate(36)
+	g_All = ArrayCreate(ROW)
+	g_AllIn = ArrayCreate(ROW)
+	g_Rows = ArrayCreate(ROW)
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
 	ARP_RegisterEvent("HUD_Render","EventHud")
 	ARP_RegisterEvent("Menu_Display","EventMenu")
-	ARP_RegisterChat("/faction","CmdFaction","- your faction: its people and ranks, or founding one")
+	ARP_RegisterChat("/faction","CmdFaction","- all factions, your own with its people and ranks, or creating one")
 
 	g_Up = true
 }
@@ -970,7 +1007,7 @@ public CmdFaction(id)
 		if(win_uses(id))
 			win_open(id)
 		else
-			menu_main(id)
+			menu_all(id,0)
 	}
 
 	return PLUGIN_HANDLED
@@ -987,10 +1024,14 @@ public MenuKey(id,key)
 	switch(act)
 	{
 		case A_MAIN: menu_main(id)
+		case A_ALL: menu_all(id,0)
 		case A_PREV,A_NEXT:
 		{
 			g_LPage[id] += act == A_NEXT ? 1 : -1
-			list_page(id)
+			if(g_List[id] == L_ALL)
+				menu_all(id,g_LPage[id])
+			else
+				list_page(id)
 		}
 		case A_PICK: list_pick(id,arg)
 		case A_FOUND: ask(id,A_FOUND,"arp_faction_name","Type the faction's name: 3 to 24 letters, digits, spaces and - ' . &")
@@ -1023,27 +1064,12 @@ public MenuKey(id,key)
 
 menu_main(id)
 {
-	new m = mem_find(g_StKey[id]),f[FAC]
-	if(m < 0)
+	new f[FAC],rank,rights,online
+	if(mem_find(g_StKey[id]) < 0)
 	{
-		new now = get_systime()
-		menu_begin(id,"Factions")
-		menu_line("You are in no faction.")
-		menu_gap()
-		for(new k;k < FC_INVITES;k++)
-		{
-			new i = now < g_InvTill[id][k] ? fac_find(g_Inv[id][k]) : -1
-			if(i < 0)
-				continue
-			ArrayGetArray(g_Facs,i,f)
-			menu_row(id,A_JOIN,f[F_NUM],"Answer the invitation of %s",f[F_NAME])
-		}
-		menu_row(id,A_FOUND,0,"Found a faction ($%d)",max(0,get_pcvar_num(p_Fee)))
-		menu_show(id)
+		menu_all(id,0)
 		return
 	}
-
-	new rank,rights,online
 	if(mine(id,f,rank,rights) < 0)
 		return
 	for(new p = 1;p <= MAX_PLAYERS;p++)
@@ -1065,7 +1091,217 @@ menu_main(id)
 		menu_row(id,A_DISSOLVE,0,"End the faction")
 	else
 		menu_row(id,A_LEAVE,0,"Leave the faction")
+	menu_row(id,A_ALL,0,"All factions")
 	menu_show(id)
+}
+
+// All factions, a line each. The player's own can be opened; who is in none answers invitations here and creates one
+menu_all(id,page)
+{
+	new f[FAC],r[ROW],rank,own = win_fac(id,f,rank) < 0 ? 0 : f[F_NUM],now = get_systime(),i,at,num
+	all_ask()
+	rows_make()
+	num = ArraySize(g_Rows)
+	for(i = 0;i < num && own;i++)
+		if(ArrayGetCell(g_Rows,i,R_NUM) == own)
+		{
+			num--
+			break
+		}
+	page = clamp(page,0,max(0,(num - 1) / FC_LPAGE))
+	g_List[id] = L_ALL
+	g_LPage[id] = page
+
+	new side = built_in(id),job[64]
+	menu_begin(id,"Factions")
+	if(side)
+	{
+		ARP_H9_JobShown(id,job,charsmax(job))
+		menu_line("You are %s%s%s.",job,job[0] ? ", " : "",g_SideName[side - 1])
+	}
+	else if(own)
+		menu_line("You are %s of %s.",f[F_RNAMES + rank * FC_RNAME],f[F_NAME])
+	else
+		menu_line("You are in no faction.")
+	menu_gap()
+	if(!page)
+	{
+		for(i = 0;i < sizeof(g_SideName);i++)
+			if(g_SideHere[i] < 0)
+				menu_line("%s: %s%s",g_SideName[i],g_SideLeader[i],side == i + 1 ? " (yours)" : "")
+			else
+				menu_line("%s: %s, %d here%s",g_SideName[i],g_SideLeader[i],g_SideHere[i],side == i + 1 ? " (yours)" : "")
+		menu_gap()
+	}
+	if(num)
+		menu_line("Made by players:")
+	else
+		menu_line("%s",own ? "There is no other faction made by players." : all_known() ? "Nobody has made a faction yet." : "The list is on its way: look again in a moment.")
+	for(i = 0;i < ArraySize(g_Rows) && at < (page + 1) * FC_LPAGE;i++)
+	{
+		ArrayGetArray(g_Rows,i,r)
+		if(r[R_NUM] == own || at++ < page * FC_LPAGE)
+			continue
+		menu_line("%s: %s%s%d member%s, %d here",r[R_NAME],r[R_LEADER],r[R_LEADER][0] ? ", " : "",r[R_COUNT],r[R_COUNT] == 1 ? "" : "s",r[R_HERE])
+	}
+	menu_gap()
+	if(own)
+		menu_row(id,A_MAIN,0,"%s (yours)",f[F_NAME])
+	for(new k;k < FC_INVITES && !own;k++)
+	{
+		i = now < g_InvTill[id][k] ? fac_find(g_Inv[id][k]) : -1
+		if(i < 0)
+			continue
+		ArrayGetArray(g_Facs,i,f)
+		menu_row(id,A_JOIN,f[F_NUM],"Answer the invitation of %s",f[F_NAME])
+	}
+	if(!own)
+		menu_row(id,A_FOUND,0,"Create a faction ($%d)",max(0,get_pcvar_num(p_Fee)))
+	if(page)
+		menu_row(id,A_PREV,0,"Back")
+	if((page + 1) * FC_LPAGE < num)
+		menu_row(id,A_NEXT,0,"More")
+	menu_show(id)
+}
+
+// ---- the list of all factions: this server's own books have them all. Of the central ones a server knows those of its people, and asks for the rest
+
+all_ask()
+{
+	new now = get_systime()
+	if(!g_StCentral || now - g_AllAt < FC_LIST_SECS || now - g_AllAsk < 15)
+		return
+
+	g_AllAsk = now
+	g_AllNo = !central_begin("H9Central_Factions") || callfunc_end() != 1
+}
+
+bool:all_known()
+	return !g_StCentral || g_AllAt || g_AllNo || (g_AllAsk && get_systime() - g_AllAsk >= 10)
+
+// The central database's list, as ARP_H9Central reads it
+public H9Factions_ListBegin()
+	if(g_Up)
+		ArrayClear(g_AllIn)
+
+public H9Factions_ListAdd(num,members,const name[],const leader[])
+{
+	new r[ROW]
+	if(!g_Up || num <= FC_CENTRAL || ArraySize(g_AllIn) >= FC_LIST)
+		return
+
+	r[R_NUM] = num
+	r[R_COUNT] = clamp(members,0,9999)
+	copy(r[R_NAME],charsmax(r[R_NAME]),name)
+	copy(r[R_LEADER],charsmax(r[R_LEADER]),leader)
+	clean_text(r[R_NAME])
+	clean_text(r[R_LEADER])
+	ArrayPushArray(g_AllIn,r)
+}
+
+// all: how many factions there are, -1 when the list could not be read
+public H9Factions_ListEnd(all)
+{
+	if(!g_Up)
+		return
+	if(all < 0)
+	{
+		g_AllNo = true
+		return
+	}
+
+	new Array:was = g_All
+	g_All = g_AllIn
+	g_AllIn = was
+	ArrayClear(g_AllIn)
+	g_AllNum = all
+	g_AllAt = get_systime()
+	g_RowsAt = -9.0
+}
+
+// The lines as they are now: who is here first, then by size and by name. Made at most every two seconds
+rows_make()
+{
+	new Float:now = get_gametime()
+	if(now - g_RowsAt < 2.0)
+		return
+
+	new r[ROW],f[FAC],k[12],i,at,size = ArraySize(g_Facs),Trie:place = TrieCreate()
+	g_RowsAt = now
+	ArrayClear(g_Rows)
+	for(i = 0;i < size;i++)
+	{
+		ArrayGetArray(g_Facs,i,f)
+		r[R_NUM] = f[F_NUM]
+		copy(r[R_NAME],charsmax(r[R_NAME]),f[F_NAME])
+		num_to_str(f[F_NUM],k,charsmax(k))
+		TrieSetCell(place,k,ArrayPushArray(g_Rows,r))
+	}
+	// the members of those that are known here are counted; the others are as the list has them
+	for(i = 0;i < ArraySize(g_Mems);i++)
+	{
+		num_to_str(ArrayGetCell(g_Mems,i,M_FAC),k,charsmax(k))
+		if(!TrieGetCell(place,k,at))
+			continue
+		ArraySetCell(g_Rows,at,ArrayGetCell(g_Rows,at,R_COUNT) + 1,R_COUNT)
+		if(ArrayGetCell(g_Mems,i,M_RANK) == 0)
+		{
+			new m[MEM]
+			ArrayGetArray(g_Mems,i,m)
+			ArrayGetArray(g_Rows,at,r)
+			copy(r[R_LEADER],charsmax(r[R_LEADER]),m[M_NAME])
+			ArraySetArray(g_Rows,at,r)
+		}
+	}
+	size = g_StCentral ? ArraySize(g_All) : 0
+	for(i = 0;i < size;i++)
+	{
+		ArrayGetArray(g_All,i,r)
+		num_to_str(r[R_NUM],k,charsmax(k))
+		if(!TrieKeyExists(place,k) && ArrayFindValue(g_Dead,r[R_NUM]) < 0)
+			TrieSetCell(place,k,ArrayPushArray(g_Rows,r))
+	}
+	// who is here, as others take him for: in a disguise he is of its side, and not of his own
+	new side,cover[33]
+	arrayset(g_SideHere,get_cvar_num("arp_teamplay") && get_cvar_num("arp_teamplay_on") ? 0 : -1,sizeof(g_SideHere))
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		if(!is_user_connected(p) || is_user_bot(p))
+			continue
+		side = h9_cover(p,cover,charsmax(cover))
+		num_to_str(g_In[p],k,charsmax(k))
+		if(g_In[p] && !side && TrieGetCell(place,k,at))
+			ArraySetCell(g_Rows,at,ArrayGetCell(g_Rows,at,R_HERE) + 1,R_HERE)
+		if(!side)
+			side = built_in(p)
+		if(side >= 1 && side <= sizeof(g_SideHere) && g_SideHere[side - 1] >= 0)
+			g_SideHere[side - 1]++
+	}
+	TrieDestroy(place)
+	ArraySortEx(g_Rows,"rows_order")
+
+	size = ArraySize(g_Rows)
+	g_RowsNum = g_StCentral ? max(size,g_AllNum) : size
+	g_WSum = g_RowsNum + 1
+	for(i = 0;i < size && i < FC_LIST;i++)
+	{
+		ArrayGetArray(g_Rows,i,r)
+		w_row(r,0)
+		w_end(0,false)
+	}
+	g_RowsSum = g_WSum
+}
+
+public rows_order(Array:list,const a[],const b[],const data[],size)
+{
+	#pragma unused list,data,size
+
+	if(a[R_HERE] != b[R_HERE])
+		return b[R_HERE] - a[R_HERE]
+	if(a[R_COUNT] != b[R_COUNT])
+		return b[R_COUNT] - a[R_COUNT]
+
+	return strcmp(a[R_NAME],b[R_NAME],true)
 }
 
 menu_confirm(id,const head[],act,const yes[],const fmt[],any:...)
@@ -1325,7 +1561,7 @@ bool:found_ok(id,const typed[])
 
 do_found_ask(id,const typed[])
 	if(found_ok(id,typed))
-		menu_confirm(id,"Found a faction",A_FOUND_YES,"Found it","%s, for $%d?",g_MName2[id],max(0,get_pcvar_num(p_Fee)))
+		menu_confirm(id,"Create a faction",A_FOUND_YES,"Create it","%s, for $%d?",g_MName2[id],max(0,get_pcvar_num(p_Fee)))
 
 do_found(id)
 {
@@ -1342,7 +1578,7 @@ do_found(id)
 	}
 	if(!can_pay(id,fee,bank,wallet))
 	{
-		say(id,"Founding a faction costs $%d. You do not have the money.",fee)
+		say(id,"Creating a faction costs $%d. You do not have the money.",fee)
 		return
 	}
 	if(g_StCentral)
@@ -2051,6 +2287,10 @@ typed(id,const cmd[],text[])
 //   6 INVITES  byte n, n times { long faction, string title }
 //   7 PEOPLE   byte 1 when the list begins, byte 1 when it ends, byte n, n times { short user id, string name }
 //   8 NOTE     string
+//   9 LIST     byte 1 when the list begins, byte 1 when it ends, short factions there are, byte n, n times { long faction, byte 1 for the player's own, short members,
+//              byte members here, string title, string the leader's name }: all factions that players made
+//  10 SIDES    byte the player's own (its team, 0: his job is of none), string that job's name, byte n, n times { byte team, short members (65535: not known),
+//              byte here (255: not known), string title, string the leader's title }: the sides that are always there
 //
 // h9fac open | close | people | up|down|dismiss|leader <who> | invite <user id> | right <mark> <rank> <right> <0|1> | rname <mark> <rank> <name> | radd <name> |
 //   rdel <mark> <rank> | rpay <mark> <rank> <pay> | plaque <0 hidden|1 shown> | leave | end <name> | found <name> | join <faction>
@@ -2217,6 +2457,16 @@ w_member(const m[MEM])
 	w_text(m[M_NAME])
 }
 
+w_row(const r[ROW],own)
+{
+	w_long(r[R_NUM])
+	w_byte(r[R_NUM] == own)
+	w_short(r[R_COUNT])
+	w_byte(min(255,r[R_HERE]))
+	w_text(r[R_NAME])
+	w_text(r[R_LEADER])
+}
+
 // What the list of members looks like now, as one number
 win_mems_sum(num)
 {
@@ -2240,7 +2490,12 @@ win_open(id)
 	g_WMems[id] = 0
 	g_WFrom[id] = -1
 	g_WUp[id] = true
+	g_WRow[id] = -1
+	g_WRows[id] = 0
+	g_WSides[id] = 0
+	g_WRowsAt[id] = -9.0
 	remove_task(FW_TASK + id)
+	remove_task(FW_TASK + 2 * (MAX_PLAYERS + 1) + id)
 	win_look(id)
 }
 
@@ -2253,6 +2508,7 @@ win_close(id,bool:tell_him)
 		w_end(id,true)
 	}
 	g_Win[id] = false
+	remove_task(FW_TASK + 2 * (MAX_PLAYERS + 1) + id)
 	remove_task(FW_TASK + id)
 	remove_task(FW_TASK + MAX_PLAYERS + 1 + id)
 }
@@ -2267,6 +2523,7 @@ win_look(id)
 		win_close(id,true)
 		return
 	}
+	win_all(id)
 	// a list of members is on its way: this is done again behind it
 	if(g_WFrom[id] >= 0)
 		return
@@ -2355,6 +2612,104 @@ public win_more(task)
 		g_WFrom[id] = 0
 	}
 	win_mems(id,num,6)
+}
+
+// The list of all factions, when it is not as the window has it: at once when the window opens, then at most every five seconds
+win_all(id)
+{
+	new f[FAC],rank,own = win_fac(id,f,rank) < 0 ? 0 : f[F_NUM],Float:now = get_gametime()
+	all_ask()
+	rows_make()
+	g_WSum = 1
+	win_sides(id,false)
+	if(g_WSum != g_WSides[id])
+	{
+		g_WSides[id] = g_WSum
+		win_sides(id,true)
+	}
+	if(g_WRow[id] >= 0 || !all_known() || (now - g_WRowsAt[id] < 5.0 && g_WRows[id]))
+		return
+	if(g_RowsSum + own == g_WRows[id])
+		return
+	g_WRows[id] = g_RowsSum + own
+	g_WRowsAt[id] = now
+	g_WRow[id] = 0
+	win_rows(id,own,3)
+}
+
+win_sides(id,bool:send)
+{
+	new side = built_in(id),job[64]
+	if(side)
+		ARP_H9_JobShown(id,job,charsmax(job))
+	job[32] = 0
+	w_byte(10)
+	w_byte(side)
+	w_text(job)
+	w_byte(sizeof(g_SideName))
+	for(new i;i < sizeof(g_SideName);i++)
+	{
+		w_byte(i + 1)
+		w_short(65535)
+		w_byte(g_SideHere[i] < 0 ? 255 : min(254,g_SideHere[i]))
+		w_text(g_SideName[i])
+		w_text(g_SideLeader[i])
+	}
+	w_end(id,send)
+}
+
+// The next lines, in so many messages at most; the rest a moment later
+win_rows(id,own,most)
+{
+	new r[ROW],i = g_WRow[id],size = min(FC_LIST,ArraySize(g_Rows)),n
+	for(new sent;sent < most;sent++)
+	{
+		n = 0
+		w_byte(9)
+		w_byte(i == 0)
+		w_byte(0)
+		w_short(g_RowsNum)
+		w_byte(0)
+		for(;i < size;i++)
+		{
+			ArrayGetArray(g_Rows,i,r)
+			if(g_WLen + 10 + strlen(r[R_NAME]) + strlen(r[R_LEADER]) > FW_MSG)
+				break
+			w_row(r,own)
+			n++
+		}
+		g_WB[2] = i >= size ? 1 : 0
+		g_WB[5] = n
+		w_end(id,true)
+		if(i >= size)
+		{
+			g_WRow[id] = -1
+			return
+		}
+	}
+	g_WRow[id] = i
+	set_task(0.1,"win_rows_more",FW_TASK + 2 * (MAX_PLAYERS + 1) + id)
+}
+
+public win_rows_more(task)
+{
+	new id = task - FW_TASK - 2 * (MAX_PLAYERS + 1),f[FAC],rank
+	if(!g_Win[id] || g_WRow[id] < 0)
+		return
+	if(!g_StKnown[id] || !win_uses(id))
+	{
+		win_close(id,true)
+		return
+	}
+
+	// another list than the one that was begun: from the start
+	new own = win_fac(id,f,rank) < 0 ? 0 : f[F_NUM]
+	if(g_RowsSum + own != g_WRows[id])
+	{
+		g_WRows[id] = g_RowsSum + own
+		g_WRow[id] = 0
+	}
+	win_rows(id,own,6)
 }
 
 // Who can be invited, from this player on; the rest of a long list a moment later
@@ -2853,6 +3208,7 @@ books(what)
 	g_StCentral = what == B_CENTRAL
 	g_Facs = g_StCentral ? g_FacsC : g_FacsOwn
 	g_Mems = g_StCentral ? g_MemsC : g_MemsOwn
+	g_RowsAt = -9.0
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
 		g_StKnown[id] = false

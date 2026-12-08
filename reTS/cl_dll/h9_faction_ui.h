@@ -119,6 +119,8 @@ enum Act
 	ACT_LEAVE,
 	ACT_END,
 	ACT_FOUND,
+	ACT_OWN,    // from the list of all to the player's faction
+	ACT_ALL,    // and back
 	ACT_JOIN,   // arg: the invitation's place
 	ACT_PERSON, // arg: the person's place
 	ACT_OK,
@@ -157,7 +159,8 @@ enum KeyId
 	FK_PGDN
 };
 
-const int ROWS = 10;     // members seen at once in the smallest list
+const int ROWS = 10;     // members seen at once in the smallest list; factions too, without the sides above them
+const int SIDE_ROWS = 7; // factions below the sides
 const float ROW = 34;    // a line of a list
 const int POP_ROWS = 8;  // people seen at once
 const int RANK_NAME_MAX = 20, FACTION_NAME_MAX = 24, PAY_MAX = 7;
@@ -170,10 +173,12 @@ struct Hit
 class Ui
 {
 public:
-	int tab;         // 0 members, 1 ranks
+	bool own;        // the player's faction is shown, else the list of all
+	int tab;         // of his faction: 0 members, 1 ranks
 	int sel;         // who is picked
 	int rsel;        // the rank whose pay is shown, -1 for the player's own
-	int scroll, popScroll;
+	int scroll, popScroll, allScroll;
+	int was;         // 0: nothing is known yet, 1: he was in no faction, 2: in one
 	int popup;
 	int popArg, popMark;
 	char popName[NAME_LEN]; // whom or what the popup is about
@@ -212,7 +217,13 @@ public:
 			sel = m.members ? m.member[0].who : 0;
 		Scrolls(m);
 		if (!m.In())
+		{
 			rsel = -1;
+			own = false;
+		}
+		else if (was == 1)
+			own = true; // he has just joined or made it
+		was = m.In() ? 2 : 1;
 		if ((popup == POP_FOUND || popup == POP_JOIN) == m.In())
 			Close();
 	}
@@ -264,6 +275,8 @@ public:
 	{
 		if (popup == POP_INVITE)
 			popScroll = Clamp(popScroll + rows, 0, m.people - POP_ROWS);
+		else if (popup == POP_NONE && !Own(m))
+			allScroll = Clamp(allScroll + rows, 0, m.rows - Seen(m));
 		else if (popup == POP_NONE && tab == 0)
 			scroll = Clamp(scroll + rows, 0, m.members - Rows());
 	}
@@ -294,7 +307,7 @@ public:
 			break;
 		case FK_UP:
 		case FK_DOWN:
-			if (popup)
+			if (popup || !Own(m))
 				Wheel(m, key == FK_UP ? -1 : 1);
 			else if (tab == 0 && m.members)
 			{
@@ -370,8 +383,8 @@ public:
 		Scrolls(m);
 
 		Back();
-		if (!m.In())
-			Outside(m);
+		if (!Own(m))
+			All(m);
 		else if (tab == 0)
 			Members(m);
 		else
@@ -484,6 +497,7 @@ private:
 	{
 		scroll = Clamp(scroll, 0, m.members - Rows());
 		popScroll = Clamp(popScroll, 0, m.people - POP_ROWS);
+		allScroll = Clamp(allScroll, 0, m.rows - Seen(m));
 	}
 	int m_trackY, m_trackH; // the scroll bar that is drawn, in pixels
 
@@ -496,6 +510,8 @@ private:
 			v = v * 10 + *s - '0';
 		return v;
 	}
+	bool Own(const Model& m) const { return own && m.In(); }
+	int Seen(const Model& m) const { return (m.sides ? SIDE_ROWS : ROWS) + More(); }
 	int Chosen(const Model& m) const { return Clamp(rsel < 0 ? m.head.rank : rsel, 0, m.head.ranks - 1); }
 	static char Low(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
 	static bool Same(const char* a, const char* b)
@@ -526,11 +542,11 @@ private:
 	void DragTo(const Model& m, int y)
 	{
 		const bool pop = popup == POP_INVITE;
-		const int all = pop ? m.people : m.members, seen = pop ? POP_ROWS : Rows();
+		const int all = pop ? m.people : Own(m) ? m.members : m.rows, seen = pop ? POP_ROWS : Own(m) ? Rows() : Seen(m);
 		if (all <= seen || m_trackH <= 0)
 			return;
 		const float part = (float)(y - m_trackY) / m_trackH - 0.5f * seen / all;
-		(pop ? popScroll : scroll) = Clamp((int)(part * all + 0.5f), 0, all - seen);
+		(pop ? popScroll : Own(m) ? scroll : allScroll) = Clamp((int)(part * all + 0.5f), 0, all - seen);
 	}
 
 	void Do(const Model& m, int act, int arg)
@@ -576,6 +592,8 @@ private:
 		case ACT_LEAVE: Open(POP_LEAVE, 0, m.head.title, 0); break;
 		case ACT_END: Open(POP_END, 0, m.head.title, 0); break;
 		case ACT_FOUND: Open(POP_FOUND, 0, "", 0); break;
+		case ACT_OWN: own = m.In(); break;
+		case ACT_ALL: own = false; break;
 		case ACT_JOIN:
 			if (arg < m.head.invites)
 				Open(POP_JOIN, m.head.invite[arg].num, m.head.invite[arg].title, 0);
@@ -814,6 +832,7 @@ private:
 			Box(x, 70, 130, 30, on || hot ? HOT : NIGHT, on ? 190 : hot ? 110 : 180, on ? LIT : RAIL);
 			Mid(x + 65, 76, t ? "RANKS" : "MEMBERS", on ? TXT : DET, on ? F13B : F13);
 		}
+		Button(472 + m_dw, 70, 148, 30, "< ALL FACTIONS", true, TXT, ACT_ALL);
 		Plaque(m, 628 + m_dw, 70);
 	}
 
@@ -928,54 +947,118 @@ private:
 			Button(x + 406, y + 5, 126, 28, "CHANGE ...", true, TXT, ACT_RPAY, r);
 	}
 
-	// A player in no faction: who invites him, and founding one
-	void Outside(const Model& m)
+	// All factions, a line each: the sides that are always there, then those that players made, his own first, then who invites him. Who is in none can create one here
+	void All(const Model& m)
 	{
-		const float x = 28, y = 76, wide = 560 + m_dw;
+		const Col tone[] = {DET, {125, 165, 210}, {200, 90, 70}, {225, 205, 45}, {145, 215, 140}}; // the scoreboard's, by team
+		const float x = 28, y = 72, wide = 926 + m_dw, part = m_dw * 0.45f;
 		const bool job = (m.head.flags & HF_JOB) != 0;
+		const int seen = Seen(m);
 		char line[96], money[32];
-		Top(m, "Factions", "You are in no faction");
-		Text(x + 10, y, "INVITATIONS", DET, F11);
-		for (int i = 0; i < m.head.invites; i++)
+		const char* side = "";
+		for (int i = 0; i < m.sides; i++)
+			if (m.side[i].team == m.ownSide)
+				side = m.side[i].title;
+		if (side[0] && m.ownSide)
+			snprintf(line, sizeof(line), "You are %s%s%s", m.job, m.job[0] ? ", " : "", side);
+		else if (m.In())
+			snprintf(line, sizeof(line), "You are %s of %s", m.RankName(m.head.rank), m.head.title);
+		else
+			snprintf(line, sizeof(line), "You are in no faction");
+		Top(m, "Factions", line);
+		Text(x + 12, y, "FACTION", DET, F11);
+		Text(x + 320 + part, y, "LEADER", DET, F11);
+		Right(x + 694 + m_dw, y, "MEMBERS", DET, F11);
+		Right(x + 792 + m_dw, y, "HERE NOW", DET, F11);
+		float top = y + 20;
+		for (int i = 0; i < m.sides; i++, top += ROW)
 		{
-			const float yy = y + 20 + i * 42;
-			Box(x, yy, wide, 38, NIGHT, 150, EDGE);
-			Text(x + 12, yy + 9, m.head.invite[i].title, TXT, F15, 420 + m_dw);
-			Button(x + wide - 88, yy + 5, 80, 28, "JOIN", !job, TXT, ACT_JOIN, i);
+			const Side& k = m.side[i];
+			const bool own = m.ownSide && k.team == m.ownSide;
+			const Col& c = tone[k.team >= 0 && k.team < 5 ? k.team : 0];
+			Fill(x, top, wide, 30, NIGHT, 150);
+			Box(x, top, wide, 30, c, own ? 96 : 40, c);
+			Fill(x, top, 4, 30, c, 255);
+			Text(x + 12, top + 6, k.title, c, F14B, 296 + part);
+			Text(x + 320 + part, top + 6, k.leader, DET, F14, 296 + part);
+			Count(x + m_dw, top, k.members, k.here);
+			if (own)
+				Right(x + wide - 12, top + 7, "YOURS", c, F12B);
 		}
-		if (!m.head.invites)
+		if (m.sides)
 		{
-			Box(x, y + 20, wide, 38, NIGHT, 150, EDGE);
-			Text(x + 12, y + 30, "Nobody has invited you. An invitation is open for a few minutes.", DET, F12, 536);
+			Text(x + 12, top + 2, "MADE BY PLAYERS", DET, F11);
+			HLine(x + 26 + m_c->TextW(F11, "MADE BY PLAYERS") / m_s, x + wide, top + 9, EDGE);
+			top += 22;
 		}
-		const float sx = x + wide + 40;
-		Box(sx, y + 20, 344, 170, NIGHT, 170, RAIL);
-		Text(sx + 16, y + 30, "YOUR OWN", DET, F11);
-		Text(sx + 16, y + 46, "Found a faction", TXT, F19B);
+		for (int i = 0; i < seen && allScroll + i < m.rows; i++)
+		{
+			const Listed& k = m.row[allScroll + i];
+			const float yy = top + i * ROW;
+			const bool hot = k.own && Add(x, yy, wide, 30, ACT_OWN, 0) && !popup;
+			Box(x, yy, wide, 30, k.own ? HOT : NIGHT, hot ? 190 : k.own ? 120 : 150, k.own ? LIT : k.invite ? WARN : EDGE);
+			Text(x + 12, yy + 6, k.title, k.own ? LIT : TXT, k.own ? F14B : F14, 296 + part);
+			Text(x + 320 + part, yy + 6, k.leader, DET, F14, 296 + part);
+			Count(x + m_dw, yy, k.members, k.members < 0 ? -1 : k.here);
+			if (k.own)
+				Right(x + wide - 12, yy + 7, "YOURS  >", LIT, F12B);
+			else if (k.invite)
+				Button(x + 814 + m_dw, yy + 3, 106, 24, "JOIN", !job, OK, ACT_JOIN, k.invite - 1);
+		}
+		if (!m.rows)
+		{
+			Box(x, top, wide, 30, NIGHT, 150, EDGE);
+			Text(x + 12, top + 7, m.haveList ? "Nobody has made a faction yet." : "One moment ...", DET, F13);
+		}
+		Bar(x + wide + 10, top, seen * ROW - 4, m.rows, seen, allScroll);
+
+		if (m.rows && m.factions > m.rows)
+			snprintf(line, sizeof(line), "%d factions, %d of them listed", m.factions, m.rows);
+		else
+			snprintf(line, sizeof(line), "%d faction%s", m.factions, m.factions == 1 ? "" : "s");
+		if (m.factions)
+			Right(x + wide, y + 372 + m_dh, line, DET, F12);
+		if (m.In())
+			return;
 		Money(money, sizeof(money), m.head.fee, (m.head.flags & HF_CREDITS) != 0);
-		snprintf(line, sizeof(line), "It costs %s", money);
-		Text(sx + 16, y + 74, line, DET, F12);
-		HLine(sx + 16, sx + 328, y + 96, RAIL);
-		Button(sx + 16, y + 112, 312, 36, "FOUND A FACTION ...", !job, TXT, ACT_FOUND);
-		if (job)
-			Text(x, 504 + m_dh, "Your job's side comes first: leave that job to join or found a faction.", WARN, F12);
+		snprintf(line, sizeof(line), "CREATE A FACTION (%s)", money);
+		Button(x, y + 366 + m_dh, 330, 34, line, !job, TXT, ACT_FOUND);
+		if (m.head.invites)
+		{
+			snprintf(line, sizeof(line), m.head.invites == 1 ? "A faction invites you." : "%d factions invite you.", m.head.invites);
+			Text(x + 346, y + 373 + m_dh, line, WARN, F13);
+		}
+	}
+
+	// The members and how many of them are here, in a line of the list; a dash for what is not known
+	void Count(float x, float y, int members, int here)
+	{
+		const Col none = {120, 110, 140};
+		char n[16];
+		snprintf(n, sizeof(n), "%d", members);
+		Right(x + 694, y + 6, members < 0 ? "-" : n, members < 0 ? none : TXT, F14);
+		snprintf(n, sizeof(n), "%d", here);
+		Right(x + 792, y + 6, here < 0 ? "-" : n, here > 0 ? OK : none, F14);
 	}
 
 	void Notes(const Model& m, float now)
 	{
+		const bool job = (m.head.flags & HF_JOB) != 0;
 		if (now - m.noteAt < NOTE_TIME && now >= m.noteAt)
 		{
 			Text(28, 486 + m_dh, m.note[0], DET, F12, 944 + m_dw);
 			Text(28, 504 + m_dh, m.note[1], WARN, F12, 944 + m_dw);
 		}
-		else if (m.In() && (m.head.flags & HF_JOB))
+		else if (job && m.In())
 			Text(28, 504 + m_dh, "Your job comes first: you stand with its side.", DET, F12);
+		else if (job)
+			Text(28, 504 + m_dh, "Your job's side comes first: leave that job to join or create a faction.", WARN, F12);
 	}
 
 	void Bottom(const Model& m)
 	{
-		Text(28, 546 + m_dh, !m.In() ? "ESC CLOSES" : tab == 0 ? "CLICK A NAME TO PICK IT     ESC CLOSES" : m.Leader() ? "CLICK A BOX TO CHANGE A RIGHT     ESC CLOSES" : "THE LEADER SETS THE RANKS     ESC CLOSES", DET, F11);
-		if (!m.In())
+		Text(28, 546 + m_dh, !Own(m) ? (m.In() ? "CLICK YOUR FACTION TO OPEN IT     ESC CLOSES" : "ESC CLOSES") : tab == 0 ? "CLICK A NAME TO PICK IT     ESC CLOSES" : m.Leader() ? "CLICK A BOX TO CHANGE A RIGHT     ESC CLOSES" : "THE LEADER SETS THE RANKS     ESC CLOSES", DET, F11);
+		if (!Own(m))
 			Button(812 + m_dw, 534 + m_dh, 160, 28, "CLOSE", true, TXT, ACT_CLOSE);
 		else if (m.Leader())
 			Button(812 + m_dw, 534 + m_dh, 160, 28, "END THE FACTION", true, BAD, ACT_END);
@@ -1033,9 +1116,9 @@ private:
 			snprintf(text, sizeof(text), "What is the rank %s called from now on? 2 to 20 letters, digits, spaces and - ' . &", popName);
 			break;
 		case POP_FOUND:
-			title = "FOUND A FACTION";
-			yes = "FOUND IT";
-			snprintf(text, sizeof(text), "Founding it costs %s. Its name: 3 to 24 letters, digits, spaces and - ' . &", money);
+			title = "CREATE A FACTION";
+			yes = "CREATE IT";
+			snprintf(text, sizeof(text), "It costs %s. Its name: 3 to 24 letters, digits, spaces and - ' . &", money);
 			break;
 		case POP_RPAY:
 			title = "A RANK'S PAY";

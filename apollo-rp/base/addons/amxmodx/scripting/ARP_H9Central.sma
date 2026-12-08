@@ -134,7 +134,7 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS }
 
 public plugin_precache()
 	h9vgui_precache()
@@ -2258,6 +2258,57 @@ fac_push(EzJSON:f)
 public H9Central_RenewSoon()
 	g_renewNow = true
 
+// All factions there are, for the list of ARP_H9Factions: page after page, then H9Factions_ListEnd. 1: it is asked for
+public H9Central_Factions()
+	return ask_factions(0)
+
+ask_factions(from)
+{
+	if (!central_on())
+		return 0
+	new text[32]
+	formatex(text, charsmax(text), ",^"from^":%d}", from)
+	body_begin()
+	app_raw(text)
+	return post_call(0, CALL_FACTIONS, "/arp/factions", from) ? 1 : 0
+}
+
+factions_answer(code, EzJSON:root, from)
+{
+	new bool:good = code == 200 && root != EzInvalid_JSON && ezjson_object_has_value(root, "factions", EzJSONArray), next, name[33], leader[33]
+	if (good && !from && facs_begin("H9Factions_ListBegin"))
+		callfunc_end()
+	if (good)
+	{
+		new EzJSON:list = ezjson_object_get_value(root, "factions")
+		new count = ezjson_array_get_count(list)
+		for (new i = 0; i < count; i++)
+		{
+			new EzJSON:f = ezjson_array_get_value(list, i)
+			new num = ezjson_array_get_number(f, 0), members = ezjson_array_get_number(f, 2)
+			ezjson_array_get_string(f, 1, name, charsmax(name))
+			ezjson_array_get_string(f, 3, leader, charsmax(leader))
+			ezjson_free(f)
+			if (!facs_begin("H9Factions_ListAdd"))
+				break
+			callfunc_push_int(num)
+			callfunc_push_int(members)
+			callfunc_push_str(name, false)
+			callfunc_push_str(leader, false)
+			callfunc_end()
+		}
+		ezjson_free(list)
+		next = ezjson_object_get_number(root, "next")
+		if (next > from)
+			good = ask_factions(next) == 1
+	}
+	if ((!good || next <= from) && facs_begin("H9Factions_ListEnd"))
+	{
+		callfunc_push_int(good ? ezjson_object_get_number(root, "all") : -1)
+		callfunc_end()
+	}
+}
+
 // ---- the ships (ARP_H9Ships, the last part of that plugin) -----------------------------------------------------------
 
 bool:ships_begin(const func[])
@@ -3304,6 +3355,8 @@ public Answer(EzHttpRequest:request)
 		if (code == 200 && root != EzInvalid_JSON)
 			graves_answer(root)
 	}
+	else if (what == CALL_FACTIONS)
+		factions_answer(code, root, ud[3])
 	else if (what >= CALL_HERE)
 		ship_answer(id, what, code, err, root, ud[3], ud[4])
 	else if (id)

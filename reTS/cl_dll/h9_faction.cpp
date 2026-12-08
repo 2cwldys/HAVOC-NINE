@@ -207,6 +207,7 @@ int __MsgFunc_H9FacWin(const char* pszName, int iSize, void* pbuf)
 		break;
 	case Model::EV_STATE:
 	case Model::EV_PEOPLE:
+	case Model::EV_LIST:
 		s_ui.Follow(s_md);
 		break;
 	case Model::EV_CLOSE:

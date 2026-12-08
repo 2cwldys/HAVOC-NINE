@@ -128,6 +128,7 @@ int main(int argc, char** argv)
 	s_back = argc > 2 ? argv[2] : ".";
 	Model m;
 	Ui ui;
+	ui.own = true;
 
 	// as in the drawing: a captain with the pilot picked and the cursor on PROMOTE, and the leader at the ranks
 	Drawn(m, 1);
