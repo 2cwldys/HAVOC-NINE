@@ -34,6 +34,7 @@
 #define SH_STARS 8
 #define SLOW_SECONDS 7       // a ship that has come slows down this long
 #define SLOW_AGAIN 120
+#define NOSHIP_WAIT 15       // seconds the books have to name a ship of the host in open space
 #define SH_KINDS 24
 #define SH_PORTS 24
 #define SH_BAYS 32
@@ -315,6 +316,7 @@ new Float:g_StarFull[SH_STARS]
 new g_StarNum
 new g_StarNow
 new g_StarTo
+new g_NoShip                                     // since when the host is in open space with no ship there
 
 // the menu being built
 new g_MText[1024]
@@ -7241,8 +7243,10 @@ space_tick(now)
 		for(new id = 1;id <= MAX_PLAYERS && !g_AShip;id++)
 			if(g_Alive[id] > 1 && g_StKnown[id])
 				space_find(id)
+		space_none(now)
 		return
 	}
+	g_NoShip = 0
 	if(!sh[S_ENT] || !pev_valid(sh[S_ENT]) || !sh[S_OPEN] || g_FGo)
 		return
 
@@ -7252,6 +7256,29 @@ space_tick(now)
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 		if(g_Alive[id] > 1 && !inside(id,lo,hi))
 			put_aboard(id,sh,none,false)
+}
+
+// Open space in a player's own game, with the characters of havoc9.org: it is for the people of a ship. Without one he is back in the main menu, and reads why
+space_none(now)
+{
+	new num
+	if(!g_StCentral || !board_own_game() || !board_host(1) || is_user_bot(1) || g_Alive[1] < 2 || g_AShip || g_SShip[1] || g_FShip || space_ships(1,num)
+		|| (cvar_exists("h9_ship_devtrip") && get_cvar_num("h9_ship_devtrip")))
+	{
+		g_NoShip = 0
+		return
+	}
+	if(!g_NoShip)
+	{
+		g_NoShip = now
+		central_ask("H9Central_Fresh")
+	}
+	if(now - g_NoShip < NOSHIP_WAIT)
+		return
+
+	g_NoShip = now
+	log_amx("[ARP] ships: open space is left, the player of this game has no ship there")
+	server_cmd("disconnect;wait;wait;menu_showmessagebox ^"You have no ship in open space. Ships are sold at a starport, and a ship's owner can take you into the crew.^"")
 }
 
 // The ships in open space that he may bring everybody to

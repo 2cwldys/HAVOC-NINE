@@ -197,6 +197,8 @@ The server console's h9_dock_show draws the bays. The entity, all its keys, the 
 Other maps list this one as a port by themselves when it has bays and a maps\<map>_subbsp.txt. Every adv_ map is listed as an adventure.
 Open space is the map h9_tsrp_space: its info_h9_dock has the key "space" 1, so a ship there is sealed. The stars that pass by are
 func_conveyor entities whose targetname begins with stars_ (up to 8): ARP_H9Ships shows them only while the ship flies.
+With the characters of havoc9.org, a player who starts that map and has no ship in open space is back in the main menu after 15 seconds
+and reads why. h9_ship_devtrip 1 leaves him there.
 
 5. SETTINGS (configs\arp\arp.cfg)
 ---------------------------------
