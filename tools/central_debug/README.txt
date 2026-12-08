@@ -1,0 +1,130 @@
+CENTRAL_DEBUG
+=============
+
+A window for HAVOC 9's central ARP database: find a character, see where he is held, fix his money, bank, data and
+items live, release or delete him, change factions and ships, run the central admins, the server blocks and the
+central settings, read the log, and hand a problem to a CLI agent. The database is h9web's (h9web\modules\presence\arp.js; its header comment is the
+design).
+
+    central_debug.bat                        open the window (Python 3 from python.org; nothing else to install)
+    central_debug.bat --local FILE           start with that database file picked
+    central_debug.bat --remote URL --user N  start with that site and username filled in (the password is typed)
+    py -3 central_debug.py --check           say what was found (Python, Tk, claude on PATH) and exit
+
+
+CONNECTING
+----------
+The window asks first, one of two ways:
+
+  LOCAL FILE  an h9web database file, opened directly. A local test site's is %LOCALAPPDATA%\h9web-local\data\h9web.db
+              (or the "dataDir" of a config.json by hand); on the Windows VPS C:\havoc9\data\h9web\h9web.db; on Linux
+              /var/lib/h9web/h9web.db.
+              * Before every write the database is copied whole into the backups folder beside it, as
+                central_debug-<yyyyMMdd-HHmmss>.db (UTC). Undoing an edit is restoring that copy.
+              * While the h9web service has the file open, every write asks first and the answer defaults to No.
+                SQLite is safe with two writers, but the normal way to edit a live site is REMOTE.
+              * Edits are logged as the site's are: arp_log "admin_edit" with by "(central_debug <Windows user>)",
+                and an audit_log row with that name.
+
+  REMOTE      a running h9web (https://havoc9.org, or http://127.0.0.1:<port> for a test site on this machine), signed
+              in as an H9 site admin (role admin). The password is sent once to sign in and never kept; the session
+              cookie lives in memory only, and closing the window signs it out. Plain http is refused for any other
+              host. Every request carries the site's own Origin, as the site's pages do (h9web's CSRF check).
+
+%APPDATA%\central_debug.json remembers the last file, site and username (never a password).
+
+
+THE WINDOW
+----------
+The View menu switches between the pages; File has Connect, Ask an agent, the bundles folder and the h9web log file.
+
+  Characters        Left: search by account or character name (empty: the 200 changed last); red rows are held by a
+                    server now. Right: the character, his lease, money, bank, data (a JSON editor that says at once
+                    whether the text is a valid object and how big), his containers with their items, and his last
+                    100 log rows (double-click one for all of it).
+                    Items: pick a container (or an item in it), type the item and the count, Set count; Remove item
+                    takes it out. These wait, marked orange, until Save. Save sends money/bank/data first, then each
+                    item, each with the rev it read. F5 reloads, Ctrl+S saves.
+                    Force release ends the lease. Delete asks for the name typed exactly, and never while held.
+  Factions          the factions players made: name, bank, hidden on plaques, ranks with their pay and rights (these
+                    wait for Save); members in, out and up or down, and who leads (at once). New faction makes one for
+                    a character. End faction asks for its name typed; the bank goes to the leader when that character
+                    is loaded next. The Middle Sea Republic and the Insurgency are part of the game and not in here.
+  Ships             every ship: name, fuel, price, owner, transponder, impound, crew with their rights, the cargo cell by
+                    cell. All of it waits for Save. A ship that a server has now cannot be changed: Call it in has that
+                    server stash it once nobody is aboard and let it go. End the hold is for a server that is gone or
+                    stuck; what it had not saved is lost. New deed makes the old deeds void and puts a new one into the
+                    owner's inventory. Remove ship asks for its name typed; its cargo goes with it.
+                    Factions and ships are changed in REMOTE only; a LOCAL FILE shows them.
+  Central admins    accounts with ARP admin rights on every central server, and their flags (a to z, or *). Permanent
+                    death spares their characters, and those of H9's site admins. The site's admin page has the same
+                    list.
+  Servers           each server's money and items created in the last hour against the caps (orange past 80%), and
+                    the block switch with a reason (a blocked server's calls answer 403 blocked).
+  Log               arp_log filtered by account, action, character id and time (15m, 24h, 7d, a date, unix seconds).
+  The dead          permanent death: the switch (off unless you turn it on), and every character it has deleted, with
+                    what it still had. Bring back undoes one death.
+  Central settings  arp-settings.json on the service: slots, lease and renew times, money/item/data limits, log days,
+                    the hourly caps. A box left empty uses the fallback. In force within a second, no restart. The
+                    window's own checks (money limit, data size) follow what is in force.
+
+
+LIVE EDITS: THE RULES
+---------------------
+  * A server holds a character while he plays (the lease, shown red with its seconds left). That server saves him
+    every few minutes with the rev it read. Every admin edit bumps the character's rev (an item edit also the
+    container's), so the holding server's next save is refused with 409 conflict and never writes its old copy over
+    the edit.
+  * That server then loads the character again as you left it, and tells the player. What he did since its last save
+    is lost. To lose nothing, edit while he is offline.
+  * Force release: the holding server can no longer save him (409 not_leased), and the player is back at the character
+    screen.
+  * A faction is in no server's hands: a change counts at once, and the servers hear of it with their next renewal.
+  * An edit names the rev it read: if anything saved him since (the game, another admin), the edit is refused with
+    "Changed since you read it". Reload and do it again.
+  * Every change is in arp_log (action admin_edit: who, what, before, after) and in the audit log
+    (arp.character.edit/items/release/delete, arp.admin.set/remove, arp.server.block/unblock, arp.settings.set).
+  * Settings edited as a LOCAL FILE are copied first to backups\arp-settings-<time>.json; the service writes
+    "arp.settings_loaded" in its log when it takes them, or "arp.settings_rejected" with why (it keeps the last good
+    ones). In LOCAL FILE mode the fallback column shows the defaults only: a moduleSettings.presence.arp in the
+    service's config.json is not read here (REMOTE shows the real one).
+
+
+ASK AN AGENT
+------------
+"Ask an agent" (the Characters page, or File) asks for a sentence about what is wrong, then writes a bundle folder:
+
+    README.txt           what the admin said, the connection (never a password or cookie), how the database works,
+                         where the code is
+    character.json/.txt  the selected character with his containers, items, lease state and last 100 log rows
+    log.json/.txt        the newest 300 arp_log rows
+    settings.json, servers.json, admins.json
+    h9web-log-tail.txt   LOCAL FILE: the end of the h9web log (a *h9web*.log near the database, such as
+                         C:\havoc9\logs on the VPS; or journalctl -u h9web on Linux; File > h9web log file names one)
+    PROMPT.txt, run-agent.cmd, run-agent.sh
+
+and opens a new console there running the Claude Code CLI (claude) with a short prompt that points at README.txt and
+asks it to help debug without changing anything. If claude is not on PATH it says so and opens the folder instead.
+central_debug sends nothing anywhere itself; what the agent does is up to you in that console.
+Bundles go to D:\temp\central_debug\bundles when D:\temp exists, else %LOCALAPPDATA%\central_debug\bundles
+(CENTRAL_DEBUG_BUNDLES names another folder).
+
+
+THE SITE ROUTES IT USES (all H9 site admin, CSRF-checked, audited)
+----------------------
+    GET    /api/presence/arp/admin/characters?q=<text>
+    GET    /api/presence/arp/admin/characters/:id
+    PUT    /api/presence/arp/admin/characters/:id          { rev, money?, bank?, data? }
+    PUT    /api/presence/arp/admin/containers/:id/items    { rev, item, num }   num 0 takes it out
+    POST   /api/presence/arp/admin/characters/:id/release
+    DELETE /api/presence/arp/admin/characters/:id          { name }
+    GET    /api/presence/arp/admin/factions?q=<text>, POST (a new one); GET, PUT /api/presence/arp/admin/factions/:id
+    POST   /api/presence/arp/admin/factions/:id/rename, /end;  PUT, DELETE .../factions/:id/members/:member
+    GET    /api/presence/arp/admin/ships?q=<text>, POST (a new one); GET, PUT /api/presence/arp/admin/ships/:id
+    POST   /api/presence/arp/admin/ships/:id/call, /release, /deed, /end
+    GET    /api/presence/arp/admins, PUT/DELETE /api/presence/arp/admins/:username
+    GET    /api/presence/arp/servers, PUT /api/presence/arp/servers/:server
+    GET    /api/presence/arp/log?account=&action=&character=&since=&until=&limit=
+    GET    /api/presence/arp/settings, PUT /api/presence/arp/settings   { settings }
+    GET    /api/presence/arp/admin/graves?q=<text>, POST /api/presence/arp/admin/graves/:id/restore
+Tests: h9web\test\arp.test.js, arpadmin.test.js, arpdeaths.test.js.
