@@ -144,8 +144,8 @@ public plugin_init()
 
 	g_maxplayers = min(get_maxplayers(), MAX_PLAYERS);
 
-	// 1: chat is spoken to the players near the speaker. 0: nothing is sent (the default).
-	g_cv_on       = register_cvar("h9_texttospeech", "0");
+	// 1: chat is spoken to the players near the speaker (the default). 0: nothing is sent.
+	g_cv_on       = register_cvar("h9_texttospeech", "1");
 	// Units from the speaker out to which a line is heard; the volume fades out to it.
 	g_cv_range    = register_cvar("h9_tts_range", "800");
 	// The most characters of a line that are spoken (8 to 150); a longer one is cut.

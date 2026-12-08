@@ -5908,7 +5908,7 @@
 
  TEXT TO SPEECH  (h9_tts.amxx; h9_tts.cfg sets its cvars; docs\TEXT_TO_SPEECH.txt)
 
- h9_texttospeech           0          1: what a player says in chat is spoken to
+ h9_texttospeech           1          1: what a player says in chat is spoken to
                                       the players near him, by their own game
                                       (Windows SAPI; the browser's speech in the
                                       web client). 0: nothing is sent

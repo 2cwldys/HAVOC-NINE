@@ -18,7 +18,8 @@
    * On a roleplay map say_team is out of character chat (OOC). It is never
      spoken, not even to the player who wrote it, and neither is a line that
      begins with (( there.
-   * It is off. A server turns it on with h9_texttospeech 1 (default 0).
+   * It is on. A server turns it off with h9_texttospeech 0 (default 1), and a
+     player for himself with cl_h9_tts 0.
    * NPCs can speak too, with a switch of their own (h9_tts_npcs, section 3f).
    * It needs H9's client.dll or the H9 web client (Windows SAPI on a native
      game, the browser's speech synthesis in the web client; a native game
@@ -45,7 +46,7 @@
      (H9XASH\presets) so the plugin is in every preset.
    * h9_tts.cfg (the plugin executes it on every map) holds:
 
-       h9_texttospeech   0     1: chat is spoken. 0: nothing is sent
+       h9_texttospeech   1     1: chat is spoken. 0: nothing is sent
        h9_tts_range      800   units from the speaker out to which a line is
                                heard
        h9_tts_maxchars   96    the most characters spoken of a line (8 to 150)
