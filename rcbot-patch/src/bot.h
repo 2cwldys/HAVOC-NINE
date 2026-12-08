@@ -3188,6 +3188,12 @@ public:
 	// Faction roamers (rcbot-patch CHANGE 15, bot.cpp): the teams a roamer of a faction is hostile to (-1: a citizen), the towns it
 	// keeps to (0: anywhere), whether it fights with its weapons, and a goal inside towns.
 	int RoamFactionHostile() const;
+	edict_t* RoamLeader() const;
+	bool RoamFollows() const;
+	bool RoamStraightTo(edict_t* pHim) const;
+	bool RoamFollowOn(const Vector& vHim, float fNow);
+	bool RoamHunts() const;
+	bool RoamRuns() const;
 	int RoamFactionTowns() const;
 	bool RoamFightsArmed() const;
 	int RoamGoalIn(int iTowns);

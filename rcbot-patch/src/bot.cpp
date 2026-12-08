@@ -117,6 +117,9 @@ namespace
 	constexpr float ROAM_WALKUP_STRAIGHT = 600.0f;   // nearer than this, with nothing between, it walks straight at him
 	constexpr float ROAM_WALKUP_HURRY = 1.7f;        // how many times its walk it goes on such an errand
 	constexpr float ROAM_WALKUP_MOVED = 200.0f;      // he has moved this far from where its way leads: a new way
+	constexpr float ROAM_FOLLOW_NEAR = 140.0f;       // this near the player it follows, a roamer stands and looks about (CHANGE 21)
+	constexpr float ROAM_FOLLOW_AGAIN = 200.0f;      // and goes on when he is farther than this
+	constexpr float ROAM_FOLLOW_RUN = 260.0f;        // it runs when he is farther than this
 
 	struct RoamSettings
 	{
@@ -141,6 +144,7 @@ namespace
 		// One bot and one player (CHANGE 20), by the bot's edict index: the player it is set on and the player it is sent to, 0 for none.
 		int iTarget[MAX_PLAYERS + 1] = {};
 		int iWalkUp[MAX_PLAYERS + 1] = {};
+		int iFollow[MAX_PLAYERS + 1] = {}; // the player it follows (CHANGE 21)
 
 		// The wanted (CHANGE 20), by the player's edict index: the teams whose bots attack him on sight, bit (team - 1); and whom no bot attacks.
 		int iWanted[MAX_PLAYERS + 1] = {};
@@ -150,13 +154,14 @@ namespace
 
 	RoamSettings g_Roam;
 
-	// ONE BOT, ONE PLAYER, AND THE WANTED (CHANGE 20). Four cvars the plugins set, read here once a second, all edict indices, a space
+	// ONE BOT, ONE PLAYER, AND THE WANTED (CHANGES 20 and 21). Five cvars the plugins set, read here once a second, all edict indices, a space
 	// between the entries. One that does not exist reads "" and changes nothing.
 	//   tsrp_roambots_targets   "<bot>:<player>": the roamer fights this player, whatever team either is on, until the entry is gone
 	//   tsrp_roambots_walkup    "<bot>:<player>": the roamer walks up to this player, in no fight, and stands facing him
+	//   tsrp_roambots_follow    "<bot>:<player>": the roamer goes with this player, and fights as it does on its own
 	//   arp_h9_wanted_for       "<player>:<teams>": the bots of these teams, bit (team - 1), attack him on sight
 	//   arp_h9_wanted_spare     "<player>": no bot attacks him, whatever else is said (he is cuffed or in jail)
-	// The first two are tsrp_roambots.sma's, the other two Apollo RP's ARP_H9Wanted.sma's, and these hold for every bot in TS.
+	// The first three are tsrp_roambots.sma's, the other two Apollo RP's ARP_H9Wanted.sma's, and these hold for every bot in TS.
 	void RoamReadPairs(const char* szCvar, int (&iTable)[MAX_PLAYERS + 1], const bool bOn)
 	{
 		for (int& i : iTable)
@@ -312,6 +317,7 @@ namespace
 
 			RoamReadPairs("tsrp_roambots_targets", g_Roam.iTarget, g_Roam.bOn);
 			RoamReadPairs("tsrp_roambots_walkup", g_Roam.iWalkUp, g_Roam.bOn);
+			RoamReadPairs("tsrp_roambots_follow", g_Roam.iFollow, g_Roam.bOn);
 			RoamReadPairs("arp_h9_wanted_for", g_Roam.iWanted, gBotGlobals.IsMod(MOD_TS));
 			RoamReadPairs("arp_h9_wanted_spare", g_Roam.iSpared, gBotGlobals.IsMod(MOD_TS));
 
@@ -5051,6 +5057,22 @@ void CBot::RoamLookForNewTasks()
 	if (m_pRoamSeeks != nullptr)
 	{
 		m_vRoamSeekFrom = EntityOrigin(m_pRoamSeeks);
+
+		// the player it follows (CHANGE 21): beside him it stands and looks about, and with nothing between them it goes straight
+		if (RoamFollows() && RoamStraightTo(m_pRoamSeeks))
+		{
+			if ((m_vRoamSeekFrom - pev->origin).Length2D() <= ROAM_FOLLOW_NEAR)
+			{
+				const float fYaw = RANDOM_FLOAT(-180.0f, 180.0f) * (3.14159265f / 180.0f);
+				const Vector vLook = pev->origin + pev->view_ofs + Vector(std::cos(fYaw), std::sin(fYaw), 0.0f) * 256.0f;
+
+				AddTask(CBotTask(BOT_TASK_WAIT_AND_FACE_VECTOR, iSchedule, nullptr, 0, RANDOM_FLOAT(1.5f, 4.0f), vLook));
+			}
+			else
+				AddTask(CBotTask(BOT_TASK_MOVE_TO_VECTOR, iSchedule, nullptr, 0, ROAM_FOLLOW_NEAR, m_vRoamSeekFrom));
+			return;
+		}
+
 		const int iNear = NearestWaypointToOrigin(m_vRoamSeekFrom, m_iLastFailedWaypoint, &m_FailedGoals);
 
 		if (iNear != -1 && iNear != m_iCurrentWaypointIndex)
@@ -5248,7 +5270,73 @@ edict_t* CBot::RoamWalkUp() const
 	return (iSlot >= 1 && iSlot <= MAX_PLAYERS) ? RoamLivingClient(RoamNow().iWalkUp[iSlot]) : nullptr;
 }
 
-// A roamer on its way to one player (CHANGE 20): the one it is set on, until it sees and fights him, or the one it was sent to. It
+// The player this roamer follows (tsrp_roambots_follow, CHANGE 21), while he is alive.
+edict_t* CBot::RoamLeader() const
+{
+	const int iSlot = ENTINDEX(m_pEdict);
+
+	return (iSlot >= 1 && iSlot <= MAX_PLAYERS) ? RoamLivingClient(RoamNow().iFollow[iSlot]) : nullptr;
+}
+
+// Whether the player it is on its way to is the one it follows: it is set on nobody and on no errand (RoamSeek).
+bool CBot::RoamFollows() const
+{
+	return m_pRoamSeeks != nullptr && m_pRoamSeeks == RoamLeader() && RoamTarget() == nullptr &&
+		(RoamAttacker() != nullptr || RoamWalkUp() == nullptr);
+}
+
+// Whether a roamer can walk straight to a player: near, level, and nothing solid between.
+bool CBot::RoamStraightTo(edict_t* pHim) const
+{
+	const Vector vHim = EntityOrigin(pHim);
+	const Vector vTo = vHim - pev->origin;
+
+	if (vTo.Length2D() >= ROAM_WALKUP_STRAIGHT || std::fabs(vTo.z) >= 64.0f)
+		return false;
+
+	TraceResult tr;
+	TRACE_HULL(pev->origin, vHim, ignore_monsters, human_hull, m_pEdict, &tr);
+
+	return !tr.fStartSolid && tr.flFraction >= 1.0f;
+}
+
+// Every frame with the player it follows (CHANGE 21): what it is at is dropped when it no longer fits where he is, and
+// RoamLookForNewTasks finds the next. It keeps looking for enemies all the while. True while the way to him is a straight one.
+bool CBot::RoamFollowOn(const Vector& vHim, const float fNow)
+{
+	CBotTask* pTask = m_Tasks.CurrentTask();
+	const eBotTask iTask = pTask != nullptr ? pTask->Task() : BOT_TASK_NONE;
+	const float fDistance = (vHim - pev->origin).Length2D();
+	const bool bStands = iTask == BOT_TASK_WAIT_AND_FACE_VECTOR;
+
+	if (!RoamStraightTo(m_pRoamSeeks))
+	{
+		if (bStands || iTask == BOT_TASK_MOVE_TO_VECTOR)
+			RoamForgetWay();
+		return false;
+	}
+
+	m_vRoamSeekFrom = vHim;
+
+	if (fDistance <= (bStands ? ROAM_FOLLOW_AGAIN : ROAM_FOLLOW_NEAR))
+	{
+		if (pTask != nullptr && !bStands)
+			RoamForgetWay();
+		RoamProgressFrom(fNow);
+	}
+	else if (iTask == BOT_TASK_MOVE_TO_VECTOR)
+	{
+		pTask->SetVector(vHim);
+		SetMoveVector(vHim);
+	}
+	else if (pTask != nullptr)
+		RoamForgetWay();
+
+	return true;
+}
+
+// A roamer on its way to one player (CHANGE 20): the one it is set on, until it sees and fights him, the one it was sent to, or the
+// one it follows (CHANGE 21, RoamFollowOn). It
 // drops what it was doing, takes the waypoints to him, and again when he has moved off; the last stretch to a player it was sent to
 // goes straight at him, and beside him it stands and faces him. True while it goes straight or stands: this frame is settled then.
 bool CBot::RoamSeek(const float fNow)
@@ -5261,6 +5349,9 @@ bool CBot::RoamSeek(const float fNow)
 		pSeeks = nullptr;
 	else if (pSeeks == nullptr && RoamAttacker() == nullptr)
 		pSeeks = RoamWalkUp();
+
+	if (pSeeks == nullptr && m_pEnemy == nullptr)
+		pSeeks = RoamLeader();
 
 	if (pSeeks != m_pRoamSeeks)
 	{
@@ -5285,7 +5376,12 @@ bool CBot::RoamSeek(const float fNow)
 
 	const Vector vHim = EntityOrigin(pSeeks);
 
-	if (pSeeks != pTarget)
+	if (RoamFollows())
+	{
+		if (RoamFollowOn(vHim, fNow))
+			return false;
+	}
+	else if (pSeeks != pTarget)
 	{
 		const Vector vTo = vHim - pev->origin;
 		const float fDistance = vTo.Length2D();
@@ -5417,8 +5513,11 @@ void CBot::RoamNoteAttacker(edict_t* pInflictor)
 	if (!(pAttacker->v.flags & FL_CLIENT))
 		pAttacker = pInflictor->v.owner;
 
-	if (pAttacker == nullptr || FNullEnt(pAttacker) || pAttacker == m_pEdict ||
-		!(pAttacker->v.flags & FL_CLIENT) || (pAttacker->v.flags & FL_FAKECLIENT))
+	if (pAttacker == nullptr || FNullEnt(pAttacker) || pAttacker == m_pEdict || !(pAttacker->v.flags & FL_CLIENT))
+		return;
+
+	// a hunter is hostile to no team, so a bot that shoots at it is its attacker as well (CHANGE 21)
+	if ((pAttacker->v.flags & FL_FAKECLIENT) && !RoamHunts())
 		return;
 
 	// a faction roamer takes no one of its own team for an attacker (CHANGE 15)
@@ -5460,7 +5559,8 @@ bool CBot::RoamIsEnemy(edict_t* pEntity) const
 	if (LawSpares(pEntity))
 		return false;
 
-	if (pEntity == RoamTarget() || LawWants(pEntity, pev->team))
+	// A hunter has one player to see to: the others its team wants are the patrols' (CHANGE 21).
+	if (pEntity == RoamTarget() || (!RoamHunts() && LawWants(pEntity, pev->team)))
 		return true;
 
 	// A faction roamer (CHANGE 15) never fights one of its own team, its attacker included; its enemies are its attacker and
@@ -5532,6 +5632,19 @@ int CBot::RoamFactionHostile() const
 	const int iSlot = ENTINDEX(m_pEdict);
 
 	return (iSlot >= 1 && iSlot <= MAX_PLAYERS) ? roam.iFactionHostile[iSlot] : -1;
+}
+
+// Whether a roamer is a hunter (CHANGE 21): a faction roamer that tsrp_roambots_factions makes hostile to no team, set on a player
+// (tsrp_roambots_targets). It runs to him, fights him and whoever attacks it, and nobody else.
+bool CBot::RoamHunts() const
+{
+	return RoamFactionHostile() == 0 && RoamTarget() != nullptr;
+}
+
+// Whether a roamer that fights nobody runs (CHANGE 21): a hunter, and one that is left behind by the player it follows.
+bool CBot::RoamRuns() const
+{
+	return RoamHunts() || (RoamFollows() && (EntityOrigin(m_pRoamSeeks) - pev->origin).Length2D() > ROAM_FOLLOW_RUN);
 }
 
 // The towns a faction roamer keeps to, bits of tsrp_roambots_town_boxes; 0 for anywhere, and for a citizen (CHANGE 15).
@@ -11410,7 +11523,7 @@ void CBot::RunPlayerMove()
 		}
 	}*/
 
-	// A roaming citizen walks (CHANGE 8), and runs only while it fights. The next frame's move is
+	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
 	// worked out from the walk, and this one is held to it as well, whatever set it (getting
 	// unstuck strafes at full speed): the forward and side moves together are what a player's walk
 	// key leaves of his. While it is alive it never jumps, ducks, stunts or uses, fires only while
@@ -11420,7 +11533,7 @@ void CBot::RunPlayerMove()
 		const RoamSettings& roam = RoamNow();
 		const bool bFighting = m_pEnemy != nullptr;
 
-		if (!bFighting)
+		if (!bFighting && !RoamRuns())
 		{
 			const float fWalk = m_pRoamSeeks != nullptr ? roam.fWalk * ROAM_WALKUP_HURRY : roam.fWalk;
 			const float fMove = std::sqrt(m_fMoveSpeed * m_fMoveSpeed + m_fStrafeSpeed * m_fStrafeSpeed);

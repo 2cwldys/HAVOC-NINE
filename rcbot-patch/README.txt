@@ -51,6 +51,8 @@ with this install -- with additive changes:
  16. Bots that join finished, orders and the law: tsrp_roambots settles a bot's name, face and team before it joins, sets a bot
      on a player or has it walk up to him, and Apollo RP's ARP_H9Wanted says whom a faction's bots attack on sight and whom
      nobody does (see CHANGE 20)
+ 17. Following and hunters: a faction's bot goes with the player tsrp_roambots names, and one that is set on a player and hostile
+     to no team runs to him and fights nobody else but its attackers (see CHANGE 21)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -927,6 +929,26 @@ changes how any bot plays.
 
 
 ===============================================================================
+CHANGE 21: FOLLOWING A PLAYER, AND HUNTERS (rcbot-ts-roam-follow.patch)
+===============================================================================
+
+    CBot::RoamLeader, RoamFollows, RoamStraightTo, RoamFollowOn, RoamHunts, RoamRuns -- bot.cpp, bot.h
+    CBot::RoamLookForNewTasks, RoamSeek, RoamNoteAttacker, RoamIsEnemy, the roamers' walk -- bot.cpp
+
+Following. A cvar tsrp_roambots.sma sets, "<bot>:<player>" edict indices with a space between:
+
+    tsrp_roambots_follow       the bot goes with this player, and fights as it does on its own
+
+It takes the waypoints to him, and goes straight when he is near and nothing is between them. Within 140 units of him it stands and looks
+about, beyond 200 it goes on, beyond 260 it runs. A fight, a target (tsrp_roambots_targets) and an errand (tsrp_roambots_walkup) go first.
+
+Hunters. A faction's bot that tsrp_roambots_factions makes hostile to no team and tsrp_roambots_targets sets on a player runs to him and
+fights him, and whoever attacks it, a bot too. It leaves the others alone whom ARP_H9Wanted has its team attack on sight.
+
+With tsrp_roambots_follow empty or not there, and no such bot, nothing here changes how any bot plays.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -949,12 +971,13 @@ REBUILDING
     git apply rcbot-ts-monsters.patch
     git apply rcbot-ts-load.patch
     git apply rcbot-ts-roam-law.patch
+    git apply rcbot-ts-roam-follow.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The sixteen together give, file for file, the source in src\;
+In this order. The seventeen together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all sixteen, CHANGE 20 included.
+all seventeen, CHANGE 21 included.
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll
