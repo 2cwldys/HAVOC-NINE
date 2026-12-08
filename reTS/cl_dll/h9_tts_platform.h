@@ -46,7 +46,7 @@ struct H9TtsLine
 	bool robot;        // a Mech's or a bot's voice goes through the robot filter (a platform that has no audio to filter ignores it)
 	int maxVoices;     // 1 to 8: the voices that may play together; a line beyond them waits for a voice and cuts none off
 	bool droid;        // the bot voice is the droid kind (the server says so in the tail of the message); only the Kokoro voices tell it from a bot
-	int engine;        // cl_h9_tts_engine: 0 the system voice only, 1 Kokoro when it is ready, 2 Kokoro only; a platform without Kokoro ignores it
+	int engine;        // cl_h9_tts_engine (an NPC's line: cl_h9_tts_npc_engine): 0 the system voice only, 1 Kokoro when it is ready, 2 Kokoro only; a platform without Kokoro ignores it
 	int threads;       // cl_h9_tts_threads: the threads the Kokoro helper synthesises with, 0 leaving it to the game
 };
 

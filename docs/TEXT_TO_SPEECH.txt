@@ -16,6 +16,7 @@
      installed on that machine, and speakers who talk at the same moment are
      heard together, mixed (section 5).
    * It is off. A server turns it on with h9_texttospeech 1 (default 0).
+   * NPCs can speak too, with a switch of their own (h9_tts_npcs, section 3f).
    * It needs H9's client.dll or the H9 web client (Windows SAPI on a native
      game, the browser's speech synthesis in the web client; a native game
      can also use the Kokoro neural voices, which each player turns on for
@@ -583,6 +584,70 @@
          system voice (see the start rule), so two speakers in a quick
          exchange can sound like two different engines
 
+ 3f. WHAT NPCs SAY
+ -----------------
+
+   An NPC's words are read and heard.
+
+   Read: the players near enough to hear them have them in their event log (the
+   adventure plugin's, at the bottom left), as "Name: words" in blue. A game or a
+   server without the log has them in the chat. The text is there whether the
+   voices are on or not.
+
+   Heard, the first of these that can be had:
+     1. the recorded sound the line names, when its file is in the game;
+     2. the live voice of each listener's own game (h9_tts_npcs 1).
+   No recordings come with H9. They are an option for whoever makes some; a file
+   that is missing means the live voice, not an error.
+
+   THE SWITCHES (server, all off as they come)
+     h9_tts_npcs 0          1: NPCs have live voices. Not tied to h9_texttospeech
+     h9_tts_npc_range 500   how far they carry, in units; half through a wall
+     h9_tts_npc_log 0       1: each line in the AMXX log, 2: and who heard it
+     arp_h9_npcvoice 0      1: the NPCs of Apollo RP say the lines of npc_lines.txt
+     arp_h9_npcvoice_idle 150   about every how many seconds one of them remarks
+                            on something while somebody is near; 0 never
+   A player's cl_h9_tts and cl_h9_tts_volume hold for NPCs as well.
+   cl_h9_tts_npc_engine (auto; system, auto or kokoro) is cl_h9_tts_engine for
+   what NPCs say: with auto they have the Kokoro voices where the game has them
+   (3e). The voices players have are chosen as before.
+
+   THE VOICE of an NPC comes from its model (man, woman, machine) and its name,
+   so it is the same on every day. It can be given: <kind>[:<number>[:<depth>]],
+   the kind one of man, woman, msr_man, msr_woman (both with a gas mask), mech,
+   bot, droid.
+
+   APOLLO RP: configs\arp\npc_lines.txt, by trade or by name; its head says how
+   it is written. A recording stands before the words, named under sound\:
+       greet = <npc/shop_hello.wav> Come in, come in.
+   arp_h9_npcvoice_reload reads the file again; a new recording plays from the
+   next map start on. arp_h9_npcvoice_show lists the NPCs with their voices,
+   arp_h9_npcvoice_say <npc entity> <word> has one say a line.
+
+   ADVENTURE SCRIPTS: what an NPC says with saytext, answers to phrases it
+   catches in the chat (catchspeech) included. Its recording is in the same
+   event, before or after the words:
+       say hello1[0.8]                   sound\npc\hello1.wav, the mouth 0.8 s open
+       playsound 2 10 voices/hello1.wav  on the voice channel (2), or any file in
+                                         sound\npc or sound\voices
+   When one word of a say is missing, none of it is played and the line has its
+   live voice. Other noises in the event do not count as a recording. The
+   constant TALK_VOICE gives the NPC a voice as above.
+
+   OTHER PLUGINS
+     h9_tts_say <entity> <voice> "<words>"   a server command; "" for the voice
+                                             its model and name give it
+     H9Tts_Say(speaker, const voice[], const text[])   the same, a public function
+                                             of h9_tts.amxx for callfunc_begin
+     msscript_log <player> <kind> "<words>"  a line in one player's event log, at
+                                             most 180 characters; kind 5 is blue
+
+   LIMITS: 32 NPCs speak at a time, each has a queue of 6 pieces; a long text (up
+   to 511 characters) is cut at its sentences into pieces of at most 140. NPCs
+   have a listener's credits of their own (3 pieces at once, then one a second),
+   so what they say never takes the place of a player's line. Volume and side are
+   worked out when a piece is sent, not while it plays.
+
  4. THE PROTOCOL
  ---------------
 
@@ -598,11 +663,12 @@
    reliable channel is spared by sending a listener up to 4 lines at once and
    then one every 0.3 s at most, from all speakers together.
 
-       byte     the speaker's slot (1 to 128)
+       byte     the speaker's slot (1 to 128; an NPC has one from 200 to 231)
        byte     the voice: 0 man, 1 woman, 2 Mech, 3 bot
        byte     the volume, 0 to 100
        byte     flags: bit 0 (1), a gas mask muffles the voice; bit 2 (4), the line is global (section 2):
-                volume 100, pan 0, heard from no direction; bit 1 (2) is the hello message's; the rest 0
+                volume 100, pan 0, heard from no direction; bit 1 (2) is the hello message's; bit 3 (8), the
+                speaker is an NPC (3f), with slot 0: this server's NPCs speak; the rest 0
        string   the words, at most h9_tts_maxchars (150 at the most), NUL ended
        byte     the variant the speaker asked others to hear him with (0 none, 1 to 99)    } the tail: a client reads
        char     the depth he asked for, -10 to 10                                          } it only when the message
@@ -915,6 +981,8 @@
 
    Server:  h9_tts.sma (-> h9_tts.amxx)   h9_tts.cfg   h9_tts_gasmask.cfg
             (all in the TSM folder; build.bat copies the cfgs to configs\)
+   NPCs:    ARP_H9NpcVoices.sma, configs\arp\npc_lines.txt (Apollo RP);
+            msscript\src\plugin\npcvoice.cpp (adventure scripts)
    Client:  reTS\cl_dll\h9_tts.cpp, h9_tts.h, h9_tts_platform.h,
             h9_tts_mix.h (the mixer: no platform code), h9_tts_win.cpp,
             h9_tts_web.cpp; CMakeLists.txt lists them and

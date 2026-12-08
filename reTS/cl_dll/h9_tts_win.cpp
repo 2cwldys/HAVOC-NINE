@@ -957,8 +957,8 @@ void SpeakJob(const Job& job)
 
 // The speech thread makes one line at a time, and a line the Kokoro helper is making takes seconds. While it waits for the helper's next piece it
 // looks at the lines that wait behind it: a line of the pack is played at once, and a line that has nearly used up the time it may take to start
-// (cl_h9_tts_engine auto) is given to the system voice now, not when the helper is done. One line a time, and none of the speaker whose line is being
-// made: a speaker's lines follow one another. kServeAfterMs leaves the system voice's render (0.1 to 0.3 s) inside the start budget.
+// (cl_h9_tts_engine auto) is given to the system voice now, not when the helper is done. A line that is the system voice's anyway (a player's, while the
+// helper makes an NPC's) does not wait at all. One line a time, and none of the speaker whose line is being made: a speaker's lines follow one another. kServeAfterMs leaves the system voice's render (0.1 to 0.3 s) inside the start budget.
 const int kServeAfterMs = h9tts::kokoro::kStartBudgetMs - 700;
 
 void ServeWaiting(int busySpeaker)
@@ -971,19 +971,20 @@ void ServeWaiting(int busySpeaker)
 		for (int i = 0; i < s_iQueued && !found; i++)
 		{
 			Job& q = s_queue[i];
-			if (q.speaker == busySpeaker || q.epoch != s_epoch || q.engine == h9tts::kokoro::kEngineSystem)
+			if (q.speaker == busySpeaker || q.epoch != s_epoch)
 				continue;
 			const int age = (int)(now - q.arrived);
 			if (age > kJobMaxAgeMs)
 				continue;
-			if (q.inPack == 0)
+			const bool system = q.engine == h9tts::kokoro::kEngineSystem;
+			if (q.inPack == 0 && !system)
 			{
 				h9tts::kokoro::Line line;
 				LineOf(q, line, true);
 				q.inPack = h9tts::kokoro::InPack(line) ? 1 : 2;
 			}
 			pack = q.inPack == 1;
-			if (!pack && !(q.engine == h9tts::kokoro::kEngineAuto && age >= kServeAfterMs))
+			if (!pack && !system && !(q.engine == h9tts::kokoro::kEngineAuto && age >= kServeAfterMs))
 				continue;
 			job = q;
 			memmove(&s_queue[i], &s_queue[i + 1], sizeof(Job) * (size_t)(s_iQueued - 1 - i));
@@ -999,7 +1000,8 @@ void ServeWaiting(int busySpeaker)
 		return;
 	}
 	SpeakSystem(job);
-	h9tts::kokoro::NoteSystemVoice();
+	if (job.engine != h9tts::kokoro::kEngineSystem)
+		h9tts::kokoro::NoteSystemVoice();
 }
 
 void WorkerMain()
