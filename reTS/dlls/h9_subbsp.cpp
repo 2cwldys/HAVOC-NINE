@@ -359,6 +359,7 @@ cvar_t h9_ship_answer = {"h9_ship_answer", "", FCVAR_UNLOGGED};
 //   blocked <name>         that player is in the way, or aboard
 //   noship, moving         no ship in that bay; it is landing or taking off
 //   failed                 the server could not make the entity
+//   space                  the bay is in open space: a ship is put there and taken away only with seconds 0, and nobody is moved off it
 void Answer(const char* format, ...)
 {
 	char line[128];

@@ -555,7 +555,7 @@ void MSObjPanel_Init()
 	s_bInited = true;
 	s_cvMode = CVAR_CREATE("cl_ms_objectives", "1", FCVAR_ARCHIVE); // an adventure's objectives: 1 a panel that stays, 2 for a while after a change or the command objective, 0 the server's plain text
 	s_cvKeyHelp = CVAR_CREATE("cl_h9_keyhelp", "1", FCVAR_ARCHIVE); // 1: the key list comes up by itself the first time an adventure or roleplay map is played in a run of the game; 0: only with h9_keys
-	s_cvFreeKeys = CVAR_CREATE("cl_h9_freekeys", "0", FCVAR_ARCHIVE); // which newer commands have been given their key where it was free: 1 ts_stats (P), 2 arp_storegun (O); 0 gives them again
+	s_cvFreeKeys = CVAR_CREATE("cl_h9_freekeys", "0", FCVAR_ARCHIVE); // which newer commands have been given their key where it was free: 1 ts_stats (P), 2 arp_storegun (O), 4 ms_ability grenade (J); 0 gives them again
 	s_cvInfo = CVAR_CREATE("_msobj", "1", FCVAR_USERINFO);			// the protocol of msscript's objectives this game reads (MSObj); 0: the server sends its text
 	gEngfuncs.pfnHookUserMsg("MSObj", __MsgFunc_MSObj);
 	gEngfuncs.pfnAddCommand("h9_keys", CmdKeys);
