@@ -3274,7 +3274,7 @@ H9_TrashAt(id,Name[],Len)
 		return 0
 
 	callfunc_push_int(id)
-	callfunc_push_str(Name)
+	callfunc_push_array(Name,Len + 1,true)
 	callfunc_push_int(Len)
 	return callfunc_end()
 }
