@@ -1,6 +1,8 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <ApolloRP>
+#include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Pay>
 
 // H9: the entries of ARP's client menu (arp_menu, say /menu). The core builds that menu from what plugins add to it while it is
 // displayed (ARP_AddMenuItem, the Menu_Display event), and no plugin of this set added one, so it opened empty. These are the
@@ -18,11 +20,19 @@ public ARP_Init()
 
 public EventMenuDisplay(Name[],Data[],Len)
 {
+	// arp_h9 0 (ARP_H9Switch): the menu as stock Apollo RP has it
+	if(cvar_exists("arp_h9") && !get_cvar_num("arp_h9"))
+		return PLUGIN_CONTINUE
+
 	new id = Data[0]
 
 	ARP_AddMenuItem(id,"Inventory","MenuInventory")
 	ARP_AddMenuItem(id,"My money and job","MenuAccount")
-	ARP_AddMenuItem(id,"Jobs on this map","MenuJobs")
+	// an adventure map has no jobs
+	new Map[8]
+	get_mapname(Map,7)
+	if(!equali(Map,"adv_",4))
+		ARP_AddMenuItem(id,"Jobs on this map","MenuJobs")
 	ARP_AddMenuItem(id,"Commands","MenuCommands")
 
 	// a handler's return value is the event's veto: a non-zero one stops the core showing the menu it has just been given
@@ -51,9 +61,9 @@ public MenuAccount(id)
 	new JobId = ARP_GetUserJobId(id)
 	if(ARP_ValidJobId(JobId))
 	{
-		new JobName[33]
-		ARP_GetJobName(JobId,JobName,32)
-		client_print(id,print_chat,"[ARP] Job: %s  Salary: $%d/hr  Payday in %d minutes",JobName,ARP_GetJobSalary(JobId),ARP_GetPayday())
+		new JobName[64]
+		ARP_H9_JobShown(id,JobName,63)
+		client_print(id,print_chat,"[ARP] Job: %s  Salary: $%d/hr  Payday in %d minutes",JobName,ARP_H9_PerHour(ARP_GetJobSalary(JobId),ARP_H9_RankPay(id)),ARP_GetPayday())
 	}
 	else
 		client_print(id,print_chat,"[ARP] Job: none on this map")

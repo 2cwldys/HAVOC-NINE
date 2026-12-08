@@ -1,9 +1,13 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <ApolloRP>
+#include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Pay>
 
 new p_HudTitle
 new p_Hostname
+new p_Attack     // H9: arp_h9_wanted_attack (ARP_H9Wanted)
+new p_Adventure  // H9: arp_h9_adventure_on (ARP_Core): the short panel of an adventure map
 new p_Credits  // H9: arp_h9_credits, which ARP_Inventory registers: 1 words the wallet line Credits, 0 is stock ARP's Wallet
 
 public ARP_Error(const Reason[])
@@ -19,8 +23,59 @@ public ARP_Init()
 	ARP_RegisterEvent("HUD_Render","EventHudRender")
 }
 
+// H9: the factions that have a bounty on him (ARP_H9Wanted), a line for each. Five steps: any bounty, then from a quarter, half, all and five times of what makes a faction's patrols
+// attack on sight (arp_h9_wanted_attack)
+wanted_lines(id)
+{
+	if(!is_user_alive(id) || !ARP_PlayerReady(id) || is_plugin_loaded("ARP_H9Wanted.amxx",true) < 0)
+		return
+
+	static Text[360],Row[96]
+	Text[0] = 0
+	if(callfunc_begin("H9Wanted_List","ARP_H9Wanted.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_array(Text,sizeof Text,true)
+	callfunc_push_int(charsmax(Text))
+	if(callfunc_end() < 1)
+		return
+
+	if(!p_Attack)
+		p_Attack = get_cvar_pointer("arp_h9_wanted_attack")
+	new Attack = p_Attack ? get_pcvar_num(p_Attack) : 0
+	if(Attack < 1)
+		Attack = 1000
+
+	new At,Side[8],Title[48],Sum[16],Sight[4]
+	while(Text[At])
+	{
+		new n
+		while(Text[At] && Text[At] != '^n')
+		{
+			if(n < charsmax(Row))
+				Row[n++] = Text[At]
+			At++
+		}
+		Row[n] = 0
+		if(Text[At])
+			At++
+
+		strtok(Row,Side,charsmax(Side),Row,charsmax(Row),'|')
+		strtok(Row,Title,charsmax(Title),Row,charsmax(Row),'|')
+		strtok(Row,Sum,charsmax(Sum),Sight,charsmax(Sight),'|')
+		new Bounty = str_to_num(Sum),Team = str_to_num(Side)
+		if(Bounty < 1)
+			continue
+
+		new Stars = Bounty >= Attack * 5 ? 5 : Bounty >= Attack ? 4 : Bounty >= Attack / 2 ? 3 : Bounty >= Attack / 4 ? 2 : 1
+		ARP_AddHudItemKind(id,HUD_SEC,0,Team == ARP_H9_TEAM_MSR ? HUDK_WANTED_MSR : Team == ARP_H9_TEAM_INSURRECTION ? HUDK_WANTED_INS : HUDK_WANTED_FAC,"Wanted, %s: %d of 5, $%d%s",Title,Stars,Bounty,Sight[0] == '1' ? ", on sight" : "")
+	}
+}
+
 public EventHudRender(Name[],Data[],Len)
 {
+	if(Data[1] == HUD_SEC)
+		wanted_lines(Data[0])
 	if(Data[1] != HUD_PRIM)
 		return
 	
@@ -33,6 +88,24 @@ public EventHudRender(Name[],Data[],Len)
 			
 	replace_all(Title,255,"#hostname#",Hostname)
 	replace_all(Title,255,"\n","^n")
+	
+	// H9: on an adventure map: who he is, his money and his rank
+	if(!p_Adventure)
+		p_Adventure = get_cvar_pointer("arp_h9_adventure_on")
+	if(p_Adventure && get_pcvar_num(p_Adventure))
+	{
+		if(!is_user_alive(id) || !ARP_PlayerReady(id))
+			return
+		
+		get_user_name(id,Temp,63)
+		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_TITLE,"%s",Temp)
+		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_WALLET,"Credits: $%d",ARP_GetUserWallet(id))
+		
+		ARP_H9_JobShown(id,Temp,63)
+		if(Temp[0])
+			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_JOB,"Job: %s",Temp)
+		return
+	}
 	
 	ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_TITLE,Title)
 	ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_TITLE," ")
@@ -60,8 +133,8 @@ public EventHudRender(Name[],Data[],Len)
 		if(ARP_ValidJobId(JobID))
 		{
 			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_PAYDAY,"Payday: %dm",ARP_GetPayday())
-			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_SALARY,"Salary: $%d/hr",ARP_GetJobSalary(JobID))
-			ARP_GetJobName(JobID,Temp,63)
+			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_SALARY,"Salary: $%d/hr",ARP_H9_PerHour(ARP_GetJobSalary(JobID),ARP_H9_RankPay(id)))
+			ARP_H9_JobShown(id,Temp,63)
 			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_JOB,"Job: %s",Temp)
 		}
 		else

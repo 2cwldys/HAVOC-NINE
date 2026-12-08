@@ -38,6 +38,7 @@
 
 #include <amxmodx>
 #include <fakemeta>
+#include <ApolloRP_H9Anim>
 #include <h9_vgui>
 #include <ApolloRP_Credits>
 
