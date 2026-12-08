@@ -4725,6 +4725,10 @@ public _ARP_BoxPut(plugin,params)
 stock inv_quest(kind)
 	return kind > 0 && kind <= INV_MAX_KINDS && g_Quest[kind]
 
+// ARP_NPCs (callfunc): a salesman does not get it
+public H9_QuestItem(kind)
+	return inv_quest(kind) ? 1 : 0
+
 // Item_Give: the player, the other, the item, the count
 public EventItemGive(Name[],Data[],Len)
 {

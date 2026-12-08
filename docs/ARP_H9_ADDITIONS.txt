@@ -208,6 +208,8 @@ CONTENTS
               one, then 1, 5 or all. (high) and (low) behind a price: 10 percent or more off the normal one. A price that changed while you read is shown again, not charged.
      How      npcs.ini:  buy "Steak 72"  beside  sell "Steak 90". Both H9 maps list what each salesman sells at 80 percent, a gun shop pays 10 percent for a gun, the Black Market 40. One level for each item at each salesman, 70 to 140
               percent, moves both prices; a purchase raises it a point, a sale lowers it a point. He never pays more than nine tenths of what he asks himself.
+              buy "* 5"  (the hive's Scrap Dealer): he takes anything, for 5 percent of its lowest price on the map; a thing nobody there trades is 5 credits, a uniform 1. One level
+              for all of it: the more is sold to him, the less he pays, until it recovers. No quest items and no ship's deeds.
               Kept in data\h9_market_<map>.txt. Uniforms, deeds, fuel, licences and cards keep their prices.
               The hive's Black Market goes to another of his ten dark places about every 15 minutes, unseen ( spot "x y z"  lines; arp_h9_npcmove, seconds, 0: he stays).
               The server's console: arp_h9_npcmove_show says where he is, arp_h9_npcmove_now sends him on.
@@ -334,7 +336,7 @@ CONTENTS
      What     they are searched with the use key, on every map: by the model's name, dumpsters by the map's trash.ini.
      You see  scrap metal, waste oil, junk (cans, bottles, newspapers, rags, rotten food, batteries) and now and then something useful.
               45 of 100 have nothing. TAKE ALL empties one. It fills again 15 minutes after it was filled. A scrap dealer buys scrap for 10, waste oil
-              for 20 and junk for 1 to 4, before his price moves (2.9).
+              for 20 and junk for 1 to 4, and anything else for very little, before his price moves (2.9).
      Switch   arp_h9_trash (plugin 0, arp.cfg 1), arp_h9_trash_refill (900 seconds), arp_h9_trash_empty (45). What is in them and how
               often: configs\arp\trash.ini.
 

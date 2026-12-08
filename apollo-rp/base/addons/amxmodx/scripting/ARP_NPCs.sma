@@ -176,6 +176,9 @@ enum _:MKT
 }
 
 #define SELL_MOST 1000
+#define ANY_PAY 5            // a salesman who buys anything pays this for an item that no salesman of the map sells or buys
+
+new g_BuyAny[50]             // the percent of its price he pays for any item (npcs.ini:  buy "* percent" ), 0: he buys only what his block lists
 
 // H9: a salesman with  spot "x y z"  lines goes from one of his places to another (the section before FindNpc)
 enum _:PLACE
@@ -2161,7 +2164,8 @@ mkt_row(Npc,Item)
 	return -1
 }
 
-// a line  buy "Item_Name price"  of npcs.ini; false: it is another line
+// a line  buy "Item_Name price"  of npcs.ini, or  buy "* percent" : anything else, for that part of its price. All of that has one level, in the row of item 0.
+// False: it is another line
 bool:mkt_line(const Line[])
 {
 	new Text[128],Word[8],Item[40],Price[12]
@@ -2173,6 +2177,12 @@ bool:mkt_line(const Line[])
 	parse(Text,Word,7,Text,127)
 	remove_quotes(Text)
 	parse(Text,Item,39,Price,11)
+	if(equal(Item,"*"))
+	{
+		g_BuyAny[g_NpcNum] = clamp(str_to_num(Price),0,50)
+		mkt_add(g_NpcNum,0,0)
+		return true
+	}
 	while(replace(Item,39,"_"," ")) { }
 
 	// the item of exactly this name, or else the first whose name has it, as for what he sells: "Skorpion" is the vz. 61 "Skorpion"
@@ -2214,6 +2224,8 @@ mkt_sold()
 bool:mkt_fixed(Item)
 {
 	new Words[192],Word[40],Name[33]
+	if(Item < 1)
+		return false
 	get_pcvar_string(p_MktFixed,Words,191)
 	ARP_GetItemName(Item,Name,32)
 	while(Words[0])
@@ -2270,6 +2282,8 @@ mkt_traded(Npc,Item,Num)
 mkt_normal(Npc,Item)
 {
 	new Low
+	if(Item < 1)
+		return 0
 	for(new i = 1;i < g_ItemNum[Npc];i++)
 		if(g_Selling[Npc][i][ITEMID] == Item && (!Low || g_Selling[Npc][i][COST] < Low))
 			Low = max(1,g_Selling[Npc][i][COST])
@@ -2337,10 +2351,81 @@ mkt_ask(const Function[],Value)
 	return callfunc_end()
 }
 
+// What an item is worth to a salesman who buys anything, before his percent: the lowest price a salesman of the map asks for it; when nobody sells it, the lowest
+// one pays for it. Part false: nobody does either, and the number is what he pays
+any_price(Item,&bool:Part)
+{
+	new Low
+	Part = true
+	for(new Npc;Npc < g_NpcNum;Npc++)
+	{
+		new Normal = mkt_normal(Npc,Item)
+		for(new i;i < g_WeaponNum[Npc][2];i++)
+			if(g_Licenses[Npc][i][ITEMID] == Item)
+				Normal = max(1,g_Licenses[Npc][i][COST])
+		if(Normal && (!Low || Normal < Low))
+			Low = Normal
+	}
+
+	for(new i,Num = Low ? 0 : ArraySize(g_Mkt);i < Num;i++)
+	{
+		new Pay = ArrayGetCell(g_Mkt,i,M_ITEM) == Item ? ArrayGetCell(g_Mkt,i,M_PAY) : 0
+		if(Pay && (!Low || Pay < Low))
+			Low = Pay
+	}
+	if(Low)
+		return Low
+
+	// a recruiter gives a uniform away
+	new Name[33]
+	Part = false
+	ARP_GetItemName(Item,Name,32)
+
+	return containi(Name,"Uniform") != -1 ? 1 : ANY_PAY
+}
+
+// anything but what stays with its owner (a quest item) and the title to a ship
+bool:any_takes(Npc,Item)
+{
+	if(!g_BuyAny[Npc] || !get_pcvar_num(p_ShopBuy) || !ARP_ValidItemId(Item))
+		return false
+
+	new Name[33]
+	ARP_GetItemName(Item,Name,32)
+	if(containi(Name,"Deed") != -1)
+		return false
+
+	if(is_plugin_loaded("ARP_Inventory.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin("H9_QuestItem","ARP_Inventory.amxx") != 1)
+		return true
+	callfunc_push_int(Item)
+
+	return callfunc_end() == 0
+}
+
+// What he pays for Num of it now, at least 1 for each. An adventure weapon is worth what its kind is, less for its condition
+any_pay(Npc,Item,Num)
+{
+	new Float:Worth,As = mkt_gear(Item,Worth),bool:Part,Price = any_price(As ? As : Item,Part)
+	new Float:Level = mkt_level(Npc,0),Float:Low = floatmin(mkt_min(),Level),Float:Step,Total
+	if(g_MktUp && get_pcvar_num(p_Market))
+		Step = get_pcvar_float(p_MktTrade) / 100.0
+
+	for(new i;i < Num;i++)
+	{
+		Total += max(1,floatround(Price * Worth * Level * (Part ? g_BuyAny[Npc] / 100.0 : 1.0),floatround_floor))
+		Level = floatmax(Low,Level - Step)
+	}
+
+	return Total
+}
+
 bool:mkt_buys(Npc)
 {
 	if(!get_pcvar_num(p_ShopBuy))
 		return false
+
+	if(g_BuyAny[Npc])
+		return true
 
 	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
 		if(ArrayGetCell(g_Mkt,i,M_NPC) == Npc && ArrayGetCell(g_Mkt,i,M_PAY) > 0)
@@ -2412,7 +2497,10 @@ mkt_key(Index,Key[],Len)
 		if(equal(Name,Other))
 			Nth++
 	}
-	ARP_GetItemName(ArrayGetCell(g_Mkt,Index,M_ITEM),Item,32)
+	if(ArrayGetCell(g_Mkt,Index,M_ITEM))
+		ARP_GetItemName(ArrayGetCell(g_Mkt,Index,M_ITEM),Item,32)
+	else
+		copy(Item,32,"*")
 	formatex(Key,Len,"%s#%d|%s",Name,Nth,Item)
 	while(replace(Key,Len,"^"","")) { }
 }
@@ -2497,6 +2585,11 @@ public CmdMktShow()
 		ARP_GetNpcName(g_NpcId[Npc],Name,32)
 		if(Want[0] && containi(Name,Want) == -1)
 			continue
+		if(!Id)
+		{
+			server_print("%s: anything else level %d, pays %d percent of its price",Name,floatround(mkt_level(Npc,0) * 100.0),g_BuyAny[Npc])
+			continue
+		}
 		ARP_GetItemName(Id,Item,32)
 		new Normal = mkt_normal(Npc,Id)
 		server_print("%s: %s level %d, sells for %d (normal %d), pays %d (normal %d)",Name,Item,floatround(mkt_level(Npc,Id) * 100.0),mkt_price(Npc,Id,Normal),Normal,
@@ -2607,6 +2700,25 @@ SellMenu(id)
 	}
 	for(new Pass;Pass < 2;Pass++)
 	{
+		// whoever buys anything: the rest of what the player has, before what he has none of
+		new Any = Pass ? mkt_row(Npc,0) : -1
+		for(new Other = 1;Any >= 0 && ARP_ValidItemId(Other);Other++)
+		{
+			new Have = ARP_GetUserItemNum(id,Other),Float:Worth
+			if(Have < 1 || !any_takes(Npc,Other))
+				continue
+
+			new As = mkt_gear(Other,Worth),Own = mkt_row(Npc,As ? As : Other)
+			if(Own >= 0 && ArrayGetCell(g_Mkt,Own,M_PAY))
+				continue
+
+			ARP_GetItemName(Other,Name,32)
+			mkt_mark(Npc,0,Mark,9)
+			format(Line,63,"%.22s (%d) - $%d%s",Name,Have,any_pay(Npc,Other,1),Mark)
+			format(Info,15,"%d %d",Any,Other)
+			menu_additem(Menu,Line,Info)
+			Rows++
+		}
 		for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
 		{
 			if(ArrayGetCell(g_Mkt,i,M_NPC) != Npc || !ArrayGetCell(g_Mkt,i,M_PAY))
@@ -2658,10 +2770,19 @@ SellItem(id,Row,&Float:Worth)
 {
 	new Item = ArrayGetCell(g_Mkt,Row,M_ITEM)
 	Worth = 1.0
+	if(!Item)
+		return any_takes(ArrayGetCell(g_Mkt,Row,M_NPC),g_SellGear[id]) ? g_SellGear[id] : 0
 	if(!g_SellGear[id])
 		return Item
 
 	return ARP_ValidItemId(g_SellGear[id]) && mkt_gear(g_SellGear[id],Worth) == Item ? g_SellGear[id] : 0
+}
+
+SellPay(Row,Item,Num,Float:Worth)
+{
+	new Npc = ArrayGetCell(g_Mkt,Row,M_NPC),As = ArrayGetCell(g_Mkt,Row,M_ITEM)
+
+	return As ? floatround(mkt_pay(Npc,As,Num) * Worth + 0.01,floatround_floor) : any_pay(Npc,Item,Num)
 }
 
 SellAmount(id)
@@ -2694,7 +2815,7 @@ SellAmount(id)
 	{
 		if(i && g_SellNum[id][i] == g_SellNum[id][i - 1])
 			break
-		g_SellFor[id][i] = floatround(mkt_pay(Npc,ArrayGetCell(g_Mkt,Row,M_ITEM),g_SellNum[id][i]) * Worth + 0.01,floatround_floor)
+		g_SellFor[id][i] = SellPay(Row,Item,g_SellNum[id][i],Worth)
 		format(Line,63,"%s%d - $%d",g_SellNum[id][i] == Have && Have > 1 ? "All " : "",g_SellNum[id][i],g_SellFor[id][i])
 		menu_additem(Menu,Line,"")
 	}
@@ -2723,7 +2844,7 @@ public SellAmountHandle(id,Menu,Pick)
 		return
 	}
 
-	new Total = floatround(mkt_pay(Npc,As,Num) * Worth + 0.01,floatround_floor)
+	new Total = SellPay(Row,Item,Num,Worth)
 	if(Total < g_SellFor[id][Pick])
 	{
 		client_print(id,print_chat,"[ARP] The price has just changed.")
