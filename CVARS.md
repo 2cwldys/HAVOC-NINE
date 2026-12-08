@@ -927,7 +927,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 38 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 39 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -951,6 +951,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_itemicon_scale` | `0.6` | 0.6 live, for the next pack |
 | `arp_h9_payday` | `0` | Minutes from one payday to the next, 1 to 1440, real minutes: the HUD's "Payday: 60m" counts them. |
 | `arp_h9_plaque` | `1` | 1: what a player looks at (a property door, an NPC, a player) says what it is and whose side it is on; 0: stock Apollo RP's text |
+| `arp_h9_plaque_level` | `0` | 1: a player's plaque also has the level and the title of his adventure character ("12 Gunslinger"), on roleplay and on adventure maps. |
 | `arp_h9_toast` | `1` | Apollo RP's [ARP] chat lines as popups over the crosshair, for games that draw H9's panels: 0 chat only, 1 the popup in place of the chat line, 2 both |
 | `arp_hover_message` | `1` | 1: looking at a player shows who he is; 0: it does not |
 | `arp_hud4_type` | `1` | Auxilary HUD This HUD is used for messages such as telling a user they have loaded up on ammo, they can't target something, etc. |
@@ -1240,7 +1241,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_ammofill_cost` | `50` | How much it costs to refill ammo at the gun shop |
 | `arp_h9_market` | `0` | 1 live, within 5 seconds |
 | `arp_h9_market_every` | `600` | Seconds between two steps of the drift. |
-| `arp_h9_market_fixed` | `Uniform,Deed,Fuel,Transponder,License,Card,Subscription` | An item whose name holds one of these words keeps npcs.ini's price. |
+| `arp_h9_market_fixed` | `Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ` | An item whose name holds one of these words keeps npcs.ini's price. |
 | `arp_h9_market_max` | `140` | The lowest and the highest level, in percent of the normal price. |
 | `arp_h9_market_min` | `70` | The lowest and the highest level, in percent of the normal price. |
 | `arp_h9_market_trade` | `1` | Percent points one item bought or sold moves its level. |
@@ -1285,12 +1286,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Siege
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Siege.sma`. Config: `arp.cfg`. 3 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Siege.sma`. Config: `arp.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_siege` | `0` | the towns in siege now, by their keys (pc, or al xe), or all; 0 names none. |
 | `arp_h9_siege_cmd` | `0` | 1: an ARP admin in the game (arp_admin_access) may run arp_h9_siege_start, arp_h9_siege_end and arp_h9_siege_hand. |
+| `arp_h9_siege_writ` | `0` | 1: the Writ of Cassus Belli is sold, an item with which a member of a faction starts the siege of a town; 0: only administrators start sieges |
+| `arp_h9_siege_writ_cost` | `100000` | What a writ costs at a recruiter, from the wallet, then from the bank. |
+| `arp_h9_siege_writ_minutes` | `30` | the minutes the siege of a writ lasts when nobody claims the town |
+| `arp_h9_siege_writ_wait` | `120` | The minutes from the use of a writ on a town until the next one can be used on the same town; 0: no wait. |
 | `arp_h9_town_hand` | `0` | 1: arp_h9_siege_hand (an administrator) and the native ARP_H9_TownHand (an event of another plugin) may give a town to a faction, with or without a claimant; 0: both answer "hand-over is off". |
 
 #### ARP_SiegeAlarm

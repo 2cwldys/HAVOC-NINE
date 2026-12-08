@@ -205,7 +205,8 @@
                 entries that no other switch is behind; 0 leaves one out), arp_h9_ctx_fine_amounts "50 100 250 500 1000" and arp_h9_ctx_give_amounts "10 50 100 500 1000" (up to 8 amounts each;
                 docs\ARP_INVENTORY.txt, 10), arp_h9_plaque 1 (what you look at is a plaque on an H9 client: a property door's name, owner
                 or FOR SALE and the price, affiliation, and OPEN or SEALED; an NPC's name and role; a player's name, job and affiliation; docs\APOLLO_RP.txt 2, docs\ARP_CONTENT.txt 9; the player's own switch is cl_h9_arphud_plaque),
-                arp_h9_plaque_level 1 (plugin 0; a player's plaque has the level and the title of the adventure character, "12 Gunslinger"),
+                arp_h9_plaque_level 1 (plugin 0; a player's plaque has the level and the title of the adventure character, "12 Gunslinger";
+                msscript says them with arp_h9_level <player> <level> "<title>", not typed),
                 arp_h9_zonefix 1 (ARP_Zones reads every zone of zones.ini, and a player's touch of a trigger_multiple reaches the game, so the automatic doors it opens open; 0 is the stock plugin, which does
                 neither; docs\ARP_CONTENT.txt 7).
                 arp_h9_tax 1, arp_h9_tax_minutes 15, arp_h9_tax_percent 0.10 (1.0 in the plugin), arp_h9_tax_flat 0 (the property tax: every owned property costs its owner money every arp_h9_tax_minutes minutes,
