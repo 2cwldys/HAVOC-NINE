@@ -102,7 +102,7 @@ new g_FKey[SG_FACTIONS + 1][] = {"","msr","ins","pro"}
 new bool:g_Open[SG_TOWNS]
 new Float:g_OpenAt[SG_TOWNS]
 new Float:g_Until[SG_TOWNS]                     // the map time a timed siege runs out, 0.0 for none
-new g_Holder[SG_TOWNS]                          // 1 msr, 2 ins, 3 pro
+new g_Holder[SG_TOWNS]                          // a side: 1 msr, 2 ins, 3 pro, ARP_H9_SIDE_BASE + n for the player-made faction n
 new g_CKey[SG_TOWNS][36]                        // the claimant's character key, "" for none
 new g_CName[SG_TOWNS][33]
 new g_CId[SG_TOWNS]                             // his slot while he is in the game with his character loaded, else 0
@@ -183,8 +183,8 @@ public plugin_init()
 	register_concmd("arp_h9_siege_end","CmdEnd",_,"<town|all> - ends the siege of a town (or of every town)")
 	ARP_AddCommand("arp_h9_siege_status","(ADMIN) Shows each town: its holder, its claimant and whether it is in siege, then the cvar, team play and the database")
 	register_concmd("arp_h9_siege_status","CmdStatus",_,"- each town's holder, claimant and siege, the cvar, team play, the database")
-	ARP_AddCommand("arp_h9_siege_hand","(ADMIN) <town> <msr|ins|pro> [player] - gives a town to a faction, with the player (a name or #userid) as its claimant; needs arp_h9_town_hand 1, works with no siege running")
-	register_concmd("arp_h9_siege_hand","CmdHand",_,"<town> <msr|ins|pro> [player] - gives a town to a faction")
+	ARP_AddCommand("arp_h9_siege_hand","(ADMIN) <town> <msr|ins|pro|f<number>> [player] - gives a town to a faction, with the player (a name or #userid) as its claimant; needs arp_h9_town_hand 1, works with no siege running")
+	register_concmd("arp_h9_siege_hand","CmdHand",_,"<town> <msr|ins|pro|f<number>> [player] - gives a town to a faction")
 
 	g_FwdSiege = CreateMultiForward("ARP_H9_SiegeChanged",ET_IGNORE,FP_STRING,FP_CELL,FP_STRING)
 	g_FwdTown = CreateMultiForward("ARP_H9_TownChanged",ET_IGNORE,FP_STRING,FP_CELL,FP_CELL,FP_CELL)
@@ -260,6 +260,32 @@ stock siege_faction_num(const text[])
 	return 0
 }
 
+// a side from its text: msr, ins, pro, or f<number> for a player-made faction that there is; 0 when it is none of them
+stock siege_side_num(const text[])
+{
+	new title[33]
+
+	if((text[0] == 'f' || text[0] == 'F') && is_str_num(text[1]) && ARP_H9_FactionTitle(str_to_num(text[1]),title,32))
+		return ARP_H9_SIDE_BASE + str_to_num(text[1])
+
+	return siege_faction_num(text)
+}
+
+// the text of a side, as the database and the log have it
+stock siege_word(side)
+{
+	new out[8]
+
+	if(side > ARP_H9_SIDE_BASE)
+		formatex(out,7,"f%d",side - ARP_H9_SIDE_BASE)
+	else if(side >= 1 && side <= SG_FACTIONS)
+		copy(out,7,g_FKey[side])
+	else
+		copy(out,7,"none")
+
+	return out
+}
+
 // the town a property belongs to, by its internal name: the first town whose prefix the name starts with, else the first town that names the property in a `property` line; -1 for none. This is the
 // rule of ARP_PropertyTax's tax_town (the prefix of each town, then h9_jail for Alexandria), which a check compares for every property of the hive.
 stock siege_town_of(const name[])
@@ -281,6 +307,16 @@ stock siege_town_of(const name[])
 // a faction's full name for a sentence ("the Insurrection"), its first letter capital when it starts the sentence
 stock siege_full(faction,out[],len,bool:capital = false)
 {
+	if(faction > ARP_H9_SIDE_BASE)
+	{
+		if(!ARP_H9_FactionTitle(faction - ARP_H9_SIDE_BASE,out,len))
+			copy(out,len,"a faction that is gone")
+
+		siege_nopct(out)
+
+		return
+	}
+
 	copy(out,len,g_FFull[(faction < 1 || faction > SG_FACTIONS) ? 1 : faction])
 
 	if(capital && out[0] >= 'a' && out[0] <= 'z')
@@ -1048,7 +1084,7 @@ stock siege_idle_report(idle)
 
 public SiegeBeat()
 {
-	new Float:now = get_gametime(),idle = siege_idle(),t
+	new Float:now = get_gametime(),idle = siege_idle(),t,title[33]
 
 	if(!g_Ready && ARP_PropertyNum() > 0)
 	{
@@ -1074,9 +1110,13 @@ public SiegeBeat()
 
 	for(t = 0;t < g_Towns;t++)
 	{
+		// the player-made faction that held the town was dissolved: the Republic has it back
+		if(!idle && !g_Writing[t] && g_Holder[t] > ARP_H9_SIDE_BASE && siege_db_can_write() && !ARP_H9_FactionTitle(g_Holder[t] - ARP_H9_SIDE_BASE,title,32))
+			siege_write(t,ARP_H9_HOLDER_MSR,"gone",0,"","",-1)
+
 		if(g_Writing[t] && now - g_WAt[t] > SG_WRITE_WAIT)
 		{
-			log_amx("[SIEGE] %s: the change to %s has been on its way to the database for %d s: given up",g_TName[t],g_FKey[g_WFaction[t]],floatround(SG_WRITE_WAIT))
+			log_amx("[SIEGE] %s: the change to %s has been on its way to the database for %d s: given up",g_TName[t],siege_word(g_WFaction[t]),floatround(SG_WRITE_WAIT))
 			g_Writing[t] = 0
 		}
 	}
@@ -1248,14 +1288,14 @@ public SiegeDbRead(failstate,Handle:query,error[],errnum,data[],size,Float:queue
 
 			if(t >= 0)
 			{
-				f = siege_faction_num(text)
+				f = siege_side_num(text)
 
 				if(!f)
 				{
 					formatex(id,SG_WORD - 1,"fac:%s:%s",key,text)
 
 					if(siege_once(id))
-						log_amx("[SIEGE] the faction ^"%s^" of the town %s is none of msr, ins and pro: read as msr",text,key)
+						log_amx("[SIEGE] the faction ^"%s^" of the town %s is none of msr, ins, pro and the player-made ones: read as msr",text,key)
 
 					f = ARP_H9_HOLDER_MSR
 				}
@@ -1313,7 +1353,7 @@ stock siege_db_read_done()
 
 		add(list,95,g_TKey[t])
 		add(list,95," ")
-		add(list,95,g_FKey[g_Holder[t]])
+		add(list,95,siege_word(g_Holder[t]))
 	}
 
 	g_LogRows = g_RRows
@@ -1371,7 +1411,7 @@ stock bool:siege_write(t,faction,const how[],id,const key[],const name[],admin)
 // a change could not be written: memory stays as it was, the claimant (or the administrator) is told, and for a minute no change is accepted
 stock siege_write_fail(t,const what[],const why[])
 {
-	log_amx("[SIEGE] %s: the change to %s was not written (%s: %s): nothing has changed",g_TName[t],g_FKey[g_WFaction[t]],what,why)
+	log_amx("[SIEGE] %s: the change to %s was not written (%s: %s): nothing has changed",g_TName[t],siege_word(g_WFaction[t]),what,why)
 
 	siege_db_fail(what,why)
 
@@ -1407,7 +1447,7 @@ public SiegeDbRow(failstate,Handle:query,error[],errnum,data[],size,Float:queuet
 	}
 
 	siege_esc(t,tbl,139,tw,23)
-	formatex(q,419,SIEGE_SQL_TREAS_SET,g_TreasTable,g_FKey[g_WFaction[t]],tbl,tw)
+	formatex(q,419,SIEGE_SQL_TREAS_SET,g_TreasTable,siege_word(g_WFaction[t]),tbl,tw)
 
 	d[0] = t
 	d[1] = data[1]
@@ -1440,7 +1480,7 @@ public SiegeDbHolder(failstate,Handle:query,error[],errnum,data[],size,Float:que
 	ARP_SqlEscape(key,71)
 	copy(name,71,g_WName[t])
 	ARP_SqlEscape(name,71)
-	formatex(q,639,SIEGE_SQL_LOG_PUT,tbl,tw,get_systime(),g_FKey[g_Holder[t]],g_FKey[g_WFaction[t]],g_WHow[t],key,name)
+	formatex(q,639,SIEGE_SQL_LOG_PUT,tbl,tw,get_systime(),siege_word(g_Holder[t]),siege_word(g_WFaction[t]),g_WHow[t],key,name)
 
 	d[0] = t
 	d[1] = data[1]
@@ -1491,7 +1531,7 @@ stock siege_write_apply(t)
 	copy(g_CName[t],32,g_WName[t])
 	g_CId[t] = id
 
-	log_amx("[SIEGE] %s: held by %s now (it was %s's; %s; claimant %s %s)",g_TName[t],g_FKey[fac],g_FKey[old],g_WHow[t],g_WKey[t][0] ? g_WKey[t] : "-",g_WName[t][0] ? g_WName[t] : "-")
+	log_amx("[SIEGE] %s: held by %s now (it was %s's; %s; claimant %s %s)",g_TName[t],siege_word(fac),siege_word(old),g_WHow[t],g_WKey[t][0] ? g_WKey[t] : "-",g_WName[t][0] ? g_WName[t] : "-")
 
 	if(g_FwdTown > 0)
 		ExecuteForward(g_FwdTown,g_Ret,g_TKey[t],old,fac,id)
@@ -1514,6 +1554,11 @@ stock siege_write_apply(t)
 			siege_say(id,text)
 		}
 	}
+	else if(equal(g_WHow[t],"gone"))
+	{
+		formatex(text,191,"The faction that held %s is no more: %s holds it again.",g_TName[t],g_FFull[fac])
+		siege_say_all(text)
+	}
 	else
 	{
 		if(g_WName[t][0])
@@ -1524,7 +1569,7 @@ stock siege_write_apply(t)
 	}
 
 	if(g_WAdmin[t] >= 0)
-		console_print(g_WAdmin[t],"[SIEGE] %s: now held by %s (%s).",g_TName[t],g_FKey[fac],g_WHow[t])
+		console_print(g_WAdmin[t],"[SIEGE] %s: now held by %s (%s).",g_TName[t],siege_word(fac),g_WHow[t])
 
 	g_Writing[t] = 0
 }
@@ -1582,7 +1627,7 @@ stock siege_mayclaim(id,t,why[],len)
 		return 0
 	}
 
-	team = ARP_H9_TeamOf(id)
+	team = ARP_H9_SideOf(id)
 
 	if(team < ARP_H9_TEAM_FIRST)
 	{
@@ -1611,11 +1656,11 @@ stock siege_mayclaim(id,t,why[],len)
 // a refused claim, in the log: the town, the player, his faction and his character's key
 stock siege_claim_log(t,id,const why[])
 {
-	new name[33],key[36],team = ARP_H9_TeamOf(id)
+	new name[33],key[36],team = ARP_H9_SideOf(id)
 
 	get_user_name(id,name,32)
 	siege_key(id,key,35)
-	log_amx("[SIEGE] %s: claim refused (%s, %s, key %s): %s",g_TName[t],name,(team >= 1 && team <= SG_FACTIONS) ? g_FKey[team] : "none",key[0] ? key : "-",why)
+	log_amx("[SIEGE] %s: claim refused (%s, %s, key %s): %s",g_TName[t],name,siege_word(team),key[0] ? key : "-",why)
 }
 
 // a player's hold has filled: 1 when the claim is accepted and on its way to the database (the holder changes when the database says so, and the siege ends then), else 0, and the player is told why
@@ -1650,7 +1695,7 @@ stock siege_claim(id,const town[])
 	siege_key(id,key,35)
 	get_user_name(id,name,32)
 
-	if(!siege_write(t,ARP_H9_TeamOf(id),"claim",id,key,name,-1))
+	if(!siege_write(t,ARP_H9_SideOf(id),"claim",id,key,name,-1))
 	{
 		copy(why,95,"The records cannot be written now: try again in a minute.")
 		siege_say(id,why)
@@ -1704,12 +1749,14 @@ stock siege_hand(t,faction,player,const by[],bool:event,why[],len,admin)
 		return 0
 	}
 
-	if(faction < 1 || faction > SG_FACTIONS)
+	if((faction < 1 || faction > SG_FACTIONS) && (faction <= ARP_H9_SIDE_BASE || !ARP_H9_FactionTitle(faction - ARP_H9_SIDE_BASE,name,32)))
 	{
-		copy(why,len,"a faction is 1 (msr), 2 (ins) or 3 (pro)")
+		copy(why,len,"a faction is 1 (msr), 2 (ins), 3 (pro) or a player-made one")
 
 		return 0
 	}
+
+	name[0] = 0
 
 	if(g_Writing[t])
 	{
@@ -1740,7 +1787,7 @@ stock siege_hand(t,faction,player,const by[],bool:event,why[],len,admin)
 
 	if(faction == g_Holder[t] && !player)
 	{
-		formatex(why,len,"%s is held by %s already",g_TName[t],g_FKey[faction])
+		formatex(why,len,"%s is held by %s already",g_TName[t],siege_word(faction))
 
 		return 0
 	}
@@ -1750,7 +1797,7 @@ stock siege_hand(t,faction,player,const by[],bool:event,why[],len,admin)
 	else
 		copy(how,7,"admin")
 
-	log_amx("[SIEGE] %s: hand-over to %s asked by %s (%s)%s%s",g_TName[t],g_FKey[faction],by,how,player ? ", claimant " : "",player ? name : "")
+	log_amx("[SIEGE] %s: hand-over to %s asked by %s (%s)%s%s",g_TName[t],siege_word(faction),by,how,player ? ", claimant " : "",player ? name : "")
 
 	if(!siege_write(t,faction,how,player,key,name,admin))
 	{
@@ -2340,7 +2387,7 @@ public CmdStatus(id,level,cid)
 		else
 			copy(when,95,"closed")
 
-		console_print(id,"[SIEGE] %s %s: holder %s, claimant %s, %s",g_TKey[t],g_TName[t],g_FKey[g_Holder[t]],claimant,when)
+		console_print(id,"[SIEGE] %s %s: holder %s, claimant %s, %s",g_TKey[t],g_TName[t],siege_word(g_Holder[t]),claimant,when)
 	}
 
 	get_pcvar_string(p_Siege,text,SG_TEXT - 1)
@@ -2375,11 +2422,11 @@ public CmdHand(id,level,cid)
 	read_argv(3,who,39)
 
 	t = siege_find(arg)
-	faction = siege_faction_num(fac)
+	faction = siege_side_num(fac)
 
 	if(t < 0 || !faction)
 	{
-		siege_usage(id,"arp_h9_siege_hand"," <msr|ins|pro> [player]")
+		siege_usage(id,"arp_h9_siege_hand"," <msr|ins|pro|f<number>> [player]")
 
 		return PLUGIN_HANDLED
 	}
@@ -2404,7 +2451,7 @@ public CmdHand(id,level,cid)
 
 	// when the database answered at once the answer has been printed already
 	if(g_Writing[t])
-		console_print(id,"[SIEGE] %s: the hand-over to %s is on its way to the database.",g_TName[t],g_FKey[faction])
+		console_print(id,"[SIEGE] %s: the hand-over to %s is on its way to the database.",g_TName[t],siege_word(faction))
 
 	return PLUGIN_HANDLED
 }

@@ -9,7 +9,7 @@ console or by rcon unless a line says otherwise.
 A. BEFORE ANY SIEGE (arp_h9_siege "0", every town held by the Ministry)
   1. Doors, plaques, the two Xenon clerks, arp_employ and arp_fire are as they were before the siege work. Wrong: any difference.
      The same again with ARP_SiegeDoors out of plugins.ini.
-  2. The HUD shows "Held by: Ministry of Defense" under the Location line in each of the three towns, and nothing outside a town.
+  2. The HUD shows "Held by: Middle Sea Republic" under the Location line in each of the three towns, and nothing outside a town.
      Look at how wide the panel draws it. Wrong: no line, or a cut one.
   3. The three consoles stand in the detention halls (Alexandria behind al_armorygate, Paradise behind pc_mdfacgate, Xenon in
      the front hall behind xe_xenoncpgate): nothing to see (the device and its ring show only while the town is in siege). E on one says "[ARP] Paradise City is not under
@@ -91,7 +91,7 @@ E. THE HOLDER
      line of the cvar, team play and the database; every line starts "[SIEGE] ".
  24. Under the Insurrection, Paradise's cop doors open to an Insurgent (letter i) and to the claimant while he stays on the
      Insurrection's team, not to a Cadet; the plaques read "Insurgent Headquarters", "Affiliation: Insurgency", "Restricted:
-     Insurgency only"; the HUD in Paradise City reads "Held by: Insurgent Headquarters". Wrong: a cut or garbled row, the
+     Insurgency only"; the HUD in Paradise City reads "Held by: Insurgency". Wrong: a cut or garbled row, the
      Ministry's words, a Cadet passing.
  25. arp_h9_siege_hand xe pro <player>: the two Xenon clerks are "Labor Protection Quartermaster" and "Labor Protection Licensing
      Clerk" on their plaques and still sell the same; the claimant opens the Xenon cop doors.

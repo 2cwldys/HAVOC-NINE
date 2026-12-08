@@ -1,5 +1,6 @@
 /*
  * ApolloRP_H9Siege.inc -- H9: the sieges of the hive's towns. ARP_Siege keeps the state (which town is in siege, who holds it, who claimed it); ARP_SiegeClaim, ARP_SiegeDoors and ARP_SiegeAlarm ask it.
+ * A holder is a SIDE (ApolloRP_H9Teams.inc): one of the three numbers below, or ARP_H9_SIDE_BASE + the number of a player-made faction.
  * A town is named by its key in siege.ini ("al", "pc", "xe" on h9_tsrp_hive). A faction is a team number: 1 Middle Sea Republic (msr), 2 Insurrection (ins), 3 Proletarians (pro), as ApolloRP_H9Teams.inc has them.
  * While ARP_Siege idles (no siege.ini, no team play) every native answers "closed, held by 1, no claimant".
  */
@@ -26,7 +27,7 @@ native ARP_H9_SiegeNames(out[], len);
 native ARP_H9_TownCount();
 native ARP_H9_TownKey(index, key[], len);
 native ARP_H9_TownName(const town[], name[], len);
-// the faction that holds the town: 1, 2 or 3 (1 for an unknown town)
+// the side that holds the town: 1, 2, 3, or a player-made faction's (1 for an unknown town)
 native ARP_H9_TownHolder(const town[]);
 // the character key of the town's claimant, "" for none; returns its length
 native ARP_H9_TownClaimant(const town[], key[], len);
@@ -38,7 +39,7 @@ native ARP_H9_TownOfProperty(property, town[], len);
 native ARP_H9_SiegeMayClaim(id, const town[], why[], len);
 // a player's hold has filled: 1 the claim is accepted and being written (the holder changes when the database says so, then the siege ends), 0 refused (the player has been told why)
 native ARP_H9_SiegeClaim(id, const town[]);
-// an event or an admin gives the town to a faction (1, 2, 3): by names who did it (logged); 1 done, 0 refused (arp_h9_town_hand 0, unknown town, same faction, database). Ends that town's siege.
+// an event or an admin gives the town to a side (1, 2, 3, or a player-made faction's): by names who did it (logged); 1 done, 0 refused (arp_h9_town_hand 0, unknown town, same faction, database). Ends that town's siege.
 native ARP_H9_TownHand(const town[], faction, const by[]);
 
 // a town entered (on 1; why "cvar" or "cmd") or left (on 0; why "claim", "admin", "gate", "timeout" or "hand") siege. ET_IGNORE, executed in plugins.ini order. Never executed for "map".

@@ -108,7 +108,9 @@ written is told "<name> has taken it.". A bot cannot claim or defend a console: 
  * The doors answer to the new holder's cop jobs and leaders, and to the claimant while he stays on the holder's side. The old
    holder's cop jobs do not open them. An owner or a keyholder of a property passes whoever holds the town.
  * Nothing is written to the claimant's character: no job, no right, no team. He is the claimant until the next change of the town.
-An admin can also hand a town to a side without a siege: arp_h9_siege_hand <town> <msr|ins|pro> [player], when
+ * A player-made faction (docs\ARP_FACTIONS.txt) that takes a town is named by its title everywhere above. Its members open the
+   town's doors, and the leader's rooms open to the ranks with that right. When the faction ends, the town is the Ministry's again.
+An admin can also hand a town to a side without a siege: arp_h9_siege_hand <town> <msr|ins|pro|f<number>> [player], when
 arp_h9_town_hand is 1. Handing a town back to msr puts back the Ministry's words, the clerks' own names and the stock doors.
  * The bots of the faction that took the town patrol it from then on, and the old holder's leave it (section 14).
 
@@ -146,9 +148,15 @@ is in siege every faction is hostile to the other two, the roaming citizens incl
 Each faction wears its own models (ARP_ForceModel, arp_h9_forcemodel): a player's model must be one of his faction's list
 (arp_h9_models_msr, _ins, _pro; by default the match modes' side models and the citizens' models). A model in the list is kept;
 any other is replaced, by his own model when the list has it, and he gets his own model back when he changes faction or the force
-is turned off. A recruit (arp_h9_team_inplay 1) keeps playing: he is not taken out of play, only his team and his model change.
+is turned off. With arp_h9_uniforms_only 1 the Republic's and the Insurrection's models come with a worn uniform only: a member without
+one is dressed as a citizen, except on a map with no recruiter of his faction. A recruit (arp_h9_team_inplay 1) keeps playing: he is
+not taken out of play, only his team changes; the office gives him his uniform, free.
 The roaming citizens follow the lists too: an insurgent wears one of the Insurrection's models, and its own again when it stands
 down.
+
+Uniforms (ARP_Uniforms, arp_h9_uniforms; docs\ARP_UNIFORMS.txt) are items that pick one of these models by base and variant and
+have the force keep it while worn: the MSR Uniform for the Republic, the Insurgent Uniform for the Insurrection. The Black Market's
+smuggler copies may be worn by any faction while arp_h9_uniforms_disguise is 1, so a player can dress as the enemy.
 
 9. THE COMMANDS AND THE SWITCHES
 --------------------------------

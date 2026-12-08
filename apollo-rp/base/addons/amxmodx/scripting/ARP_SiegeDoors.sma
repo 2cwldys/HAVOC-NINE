@@ -740,7 +740,27 @@ sd_town_state()
 }
 
 stock sd_holder_of(Faction)
-	return (Faction >= ARP_H9_HOLDER_MSR && Faction <= ARP_H9_HOLDER_PRO) ? Faction : ARP_H9_HOLDER_MSR
+	return (Faction > ARP_H9_SIDE_BASE || (Faction >= ARP_H9_HOLDER_MSR && Faction <= ARP_H9_HOLDER_PRO)) ? Faction : ARP_H9_HOLDER_MSR
+
+// whose column of siege.ini a holder has: a player-made faction has none of its own and takes the Proletarians', with its title where a name stands
+stock sd_col(Holder)
+	return Holder > ARP_H9_SIDE_BASE ? ARP_H9_HOLDER_PRO : Holder
+
+// siege.ini's words for the Proletarians, with the title of the player-made faction that holds the town in place of their "who" ("Labor Protection Gate": "Iron Wolves Gate")
+stock sd_titled(Holder,Text[],Len)
+{
+	new Title[33]
+
+	if(Holder <= ARP_H9_SIDE_BASE || !ARP_H9_FactionTitle(Holder - ARP_H9_SIDE_BASE,Title,32))
+		return
+
+	for(new i;Title[i];i++)
+		if(Title[i] == '%')
+			Title[i] = '?'
+
+	if(g_FacWho[ARP_H9_HOLDER_PRO][0])
+		replace(Text,Len,g_FacWho[ARP_H9_HOLDER_PRO],Title)
+}
 
 stock sd_claimant_of(Id)
 	return (Id >= 1 && Id <= MAX_PLAYERS && g_Here[Id]) ? Id : 0
@@ -1025,12 +1045,21 @@ sd_pass(id,property,door)
 	if(!g_CvHolder)
 		return 0
 
-	if(g_Claim[Town] == id && ARP_H9_TeamOf(id) == Holder && (Cls != SD_C_LEAD || Holder == ARP_H9_HOLDER_PRO))
+	if(g_Claim[Town] == id && ARP_H9_SideOf(id) == Holder && (Cls != SD_C_LEAD || Holder == ARP_H9_HOLDER_PRO))
 		return 1
 
 	// the Ministry's own letters are the property rows' letters: the core's test passes whoever has them
 	if(Holder == ARP_H9_HOLDER_MSR)
 		return 0
+
+	// a player-made faction has no letters: its members pass, and the leader's rooms are the claimant's and the ranks' that have the right
+	if(Holder > ARP_H9_SIDE_BASE)
+	{
+		if(ARP_H9_SideOf(id) != Holder)
+			return 3
+
+		return (Cls != SD_C_LEAD || g_Claim[Town] == id || (ARP_H9_FactionRights(id) & FACTION_TOWN)) ? 1 : 3
+	}
 
 	new Letters = (Cls == SD_C_LEAD) ? g_HeadMask[Holder] : g_CopMask[Holder]
 
@@ -1066,13 +1095,17 @@ sd_words(property,door,what,text[],len)
 		case 2:
 		{
 			new Row = g_PropRow[property] - 1
-			if(Row < 0 || !g_RowCell[Row][Holder - 1][0])
+			if(Row < 0 || !g_RowCell[Row][sd_col(Holder) - 1][0])
 				return 0
 
-			copy(text,len - 1,g_RowCell[Row][Holder - 1])
+			copy(text,len - 1,g_RowCell[Row][sd_col(Holder) - 1])
+			sd_titled(Holder,text,len - 1)
 		}
 		case 3:
 		{
+			if(Holder > ARP_H9_SIDE_BASE)
+				return ARP_H9_FactionTitle(Holder - ARP_H9_SIDE_BASE,text,len - 1) ? 1 : 0
+
 			if(!g_FacAff[Holder][0])
 				return 0
 
@@ -1080,6 +1113,11 @@ sd_words(property,door,what,text[],len)
 		}
 		default:
 		{
+			if(Holder > ARP_H9_SIDE_BASE && Kind != SD_K_LEAD)
+				return ARP_H9_FactionTitle(Holder - ARP_H9_SIDE_BASE,text,len - 1) ? 1 : 0
+
+			Holder = sd_col(Holder)
+
 			new Word = (Kind == SD_K_LEAD) ? g_FacHeadWho[Holder][0] : g_FacWho[Holder][0]
 			if(!Word)
 				return 0
@@ -1334,7 +1372,7 @@ sd_npc_scan()
 // each NPC has the name of the holder of its town, the Ministry's (its own) when the switch is off
 sd_npc_beat()
 {
-	new Want,Row
+	new Want,Row,Name[64]
 
 	for(new i;i < g_Npcs;i++)
 	{
@@ -1347,10 +1385,14 @@ sd_npc_beat()
 
 		Row = g_NpcRow[i]
 
-		if(Want == ARP_H9_HOLDER_MSR || !g_NpcRowCell[Row][Want - 1][0])
+		if(Want == ARP_H9_HOLDER_MSR || !g_NpcRowCell[Row][sd_col(Want) - 1][0])
 			entity_set_string(g_NpcEnt[i],EV_SZ_noise1,g_NpcOrig[i])
 		else
-			entity_set_string(g_NpcEnt[i],EV_SZ_noise1,g_NpcRowCell[Row][Want - 1])
+		{
+			copy(Name,charsmax(Name),g_NpcRowCell[Row][sd_col(Want) - 1])
+			sd_titled(Want,Name,charsmax(Name))
+			entity_set_string(g_NpcEnt[i],EV_SZ_noise1,Name)
+		}
 
 		g_NpcCur[i] = Want
 	}
@@ -1395,8 +1437,14 @@ public sd_EventHud(const name[],const data[],len)
 		if(!g_TownZone[t][0] || !equali(Zone,g_TownZone[t]))
 			continue
 
-		if(g_FacName[g_Holder[t]][0])
-			ARP_AddHudItem(id,HUD_PRIM,0,"Held by: %s%s",g_FacName[g_Holder[t]],g_Siege[t] ? " (sieged)" : "")
+		new Held[64]
+		if(g_Holder[t] <= ARP_H9_SIDE_BASE)
+			copy(Held,charsmax(Held),g_FacName[g_Holder[t]])
+		else
+			ARP_H9_FactionTitle(g_Holder[t] - ARP_H9_SIDE_BASE,Held,charsmax(Held))
+
+		if(Held[0])
+			ARP_AddHudItem(id,HUD_PRIM,0,"Held by: %s%s",Held,g_Siege[t] ? " (sieged)" : "")
 
 		return
 	}
