@@ -378,7 +378,9 @@ enum
 	A_INSPECT,
 	A_SEIZE,
 	A_IMPOUND,
-	A_RELEASE
+	A_RELEASE,
+	A_FAROFF,
+	A_FAROFF_YES
 }
 
 enum
@@ -396,7 +398,8 @@ enum
 	L_GUESTS,
 	L_INVITE,
 	L_FIT,
-	L_INSPECT
+	L_INSPECT,
+	L_FAROFF
 }
 
 new g_Trans                                      // the item of a smuggler's transponder
@@ -2197,6 +2200,8 @@ menu_act(id,act,arg)
 		case A_RECALL: menu_recall(id)
 		case A_RECALL_YES: do_recall(id)
 		case A_FETCH: do_fetch(id)
+		case A_FAROFF: list_open(id,L_FAROFF)
+		case A_FAROFF_YES: do_faroff(id)
 		case A_DEED: menu_deed(id)
 		case A_DEED_YES: do_deed(id)
 		case A_SCUTTLE: do_scuttle_ask(id)
@@ -2438,6 +2443,14 @@ list_page(id)
 				list_add(id,sh[S_NUM])
 		}
 	}
+	else if(type == L_FAROFF)
+	{
+		if(faroff_ship(id,sh) < 0)
+			return
+		for(new c,num = ArraySize(g_Crew);c < num;c++)
+			if(ArrayGetCell(g_Crew,c,C_SHIP) == sh[S_NUM])
+				list_add(id,c)
+	}
 	else if(type == L_TAKE || type == L_PUT)
 	{
 		if(box_ship(g_MBox[id]) < 1)
@@ -2486,7 +2499,7 @@ list_page(id)
 		case L_KINDS: copy(title,charsmax(title),"Ships for sale")
 		case L_SHIPS: copy(title,charsmax(title),"Your ships")
 		case L_TO: formatex(title,charsmax(title),"%s: new owner",sh[S_NAME])
-		case L_CREW: formatex(title,charsmax(title),"%s: crew",sh[S_NAME])
+		case L_CREW,L_FAROFF: formatex(title,charsmax(title),"%s: crew",sh[S_NAME])
 		case L_HIRE: copy(title,charsmax(title),"Who joins the crew?")
 		case L_TAKE: copy(title,charsmax(title),"Take out")
 		case L_PUT: copy(title,charsmax(title),"Put in")
@@ -2502,8 +2515,10 @@ list_page(id)
 		format(title,charsmax(title),"%s  %d/%d",title,g_LPage[id] + 1,pages)
 
 	menu_begin(id,title)
-	if(type == L_CREW && !g_LNum[id])
+	if((type == L_CREW || type == L_FAROFF) && !g_LNum[id])
 		menu_line("Nobody is in the crew.")
+	else if(type == L_FAROFF)
+		menu_line("Who is taken off the crew?")
 	if(type == L_GUESTS)
 		menu_line("A guest may come aboard and use the hold for %d hours.",GUEST_SECONDS / 3600)
 	if(type == L_INVITE && !g_LNum[id])
@@ -2539,6 +2554,13 @@ list_page(id)
 					if(cr[C_RIGHTS] & (1 << r))
 						count++
 				menu_row(id,A_PICK,what,"%s  %d of %d rights",name,count,RIGHT_NUM)
+			}
+			case L_FAROFF:
+			{
+				new cr[CREW],name[32]
+				ArrayGetArray(g_Crew,what,cr)
+				crew_name(cr,name,charsmax(name))
+				menu_row(id,A_PICK,what,"%s",name)
 			}
 			case L_GUESTS:
 			{
@@ -2615,6 +2637,7 @@ list_page(id)
 			}
 			menu_row(id,A_CREW,0,"Back")
 		}
+		case L_FAROFF: menu_row(id,A_SHIP,0,"Back")
 		case L_GUESTS:
 		{
 			menu_row(id,A_GUEST_HERE,0,"Invite somebody here")
@@ -2655,6 +2678,18 @@ list_pick(id,what)
 			copy(g_MKey[id],charsmax(g_MKey[]),g_StKey[to])
 			who_name(to,g_MWho[id],charsmax(g_MWho[]))
 			menu_transfer(id)
+		}
+		case L_FAROFF:
+		{
+			if(what < 0 || what >= ArraySize(g_Crew) || ArrayGetCell(g_Crew,what,C_SHIP) != g_MShip[id])
+			{
+				list_open(id,L_FAROFF)
+				return
+			}
+			new cr[CREW]
+			ArrayGetArray(g_Crew,what,cr)
+			copy(g_MMember[id],charsmax(g_MMember[]),cr[C_MEMBER])
+			menu_faroff(id)
 		}
 		case L_CREW:
 		{
@@ -5797,7 +5832,7 @@ menu_far(id,i)
 	menu_line("%s, owner: %s",sh[S_KINDNAME],sh[S_OWNERNAME])
 	menu_line("Now: %s",place)
 	if(!equali(sh[S_MAP],SH_SPACE))
-		menu_line("It is docked there, and only there can it be changed.")
+		menu_line("It is docked there. Here you can recall it, and take people off its crew.")
 	claim_line(sh)
 	if(claimable(id,sh))
 		menu_line("You can claim it %s, or recall it and claim it here.",equali(sh[S_MAP],SH_SPACE) ? "aboard" : "there")
@@ -5808,9 +5843,134 @@ menu_far(id,i)
 			menu_row(id,A_BEAM,0,"Beam up")
 		if((rights_of(id,sh) & RIGHT_STASH) || claimable(id,sh))
 			menu_row(id,sh[S_FSTATE] == STATE_DOCKED && !g_Fetch[id] ? A_FETCH : A_NONE,0,"Recall it  $%d",max(0,get_pcvar_num(p_RecallFee)))
-		menu_row(id,A_SHIPS,0,"Back")
 	}
+	if(rights_of(id,sh) & RIGHT_CREW)
+		menu_row(id,A_FAROFF,0,"Take somebody off the crew")
+	if(port >= 0)
+		menu_row(id,A_SHIPS,0,"Back")
 	menu_show(id,"arpship.far",sh[S_NAME])
+}
+
+// The ship of his menu while another server has it and he may change its crew: its place in memory, or -1
+faroff_ship(id,sh[SHIP])
+{
+	new i = ship_find(g_MShip[id])
+	if(i < 0 || !g_StCentral)
+		return -1
+	ArrayGetArray(g_Ships,i,sh)
+	if(sh[S_STATE] != STATE_FAR)
+	{
+		menu_ship(id)
+		return -1
+	}
+	if(g_MPort[id] >= 0 ? !at_port(id,DOES_DOCK) : !has_deed(id,sh))
+		return -1
+
+	return rights_of(id,sh) & RIGHT_CREW ? i : -1
+}
+
+menu_faroff(id)
+{
+	new sh[SHIP],cr[CREW],name[32]
+	if(faroff_ship(id,sh) < 0)
+		return
+	new c = crew_find(sh[S_NUM],g_MMember[id])
+	if(c < 0)
+	{
+		list_open(id,L_FAROFF)
+		return
+	}
+	ArrayGetArray(g_Crew,c,cr)
+	crew_name(cr,name,charsmax(name))
+
+	menu_begin(id,name)
+	menu_line("Crew of %s",sh[S_NAME])
+	if(equali(sh[S_MAP],SH_SPACE))
+		menu_line("If the ship is in that player's game, it is taken out of it.")
+	menu_gap()
+	menu_row(id,A_FAROFF_YES,0,"Take off the crew")
+	menu_row(id,A_FAROFF,0,"Back")
+	menu_show(id,"arpship.faroff",name)
+}
+
+do_faroff(id)
+{
+	new sh[SHIP],now = get_systime()
+	if(faroff_ship(id,sh) < 0 || crew_find(sh[S_NUM],g_MMember[id]) < 0 || now < g_NetAsk[id])
+		return
+
+	g_NetAsk[id] = now + 3
+	if(central_begin("H9Central_CrewOff"))
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(sh[S_NUM])
+		callfunc_push_str(g_MMember[id],false)
+		callfunc_end()
+	}
+}
+
+// havoc9.org's answer. ended: the ship was in the game of the one who is off, and is in open space with nobody now
+public H9Ships_CrewOff(id,num,code,const err[],const member[],ended)
+{
+	new sh[SHIP],cr[CREW],name[32],i = ship_find(num)
+	if(!g_StCentral || id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || i < 0)
+		return
+
+	ArrayGetArray(g_Ships,i,sh)
+	if(code != 200)
+	{
+		if(equal(err,"is_here"))
+			menu_ship(id)
+		else
+			say(id,code == 403 || code == 404 ? "You may not change the crew of that ship." : "havoc9.org does not answer now. Try it again in a moment.")
+		return
+	}
+
+	copy(name,charsmax(name),"That one")
+	new c = crew_find(num,member)
+	if(c >= 0)
+	{
+		ArrayGetArray(g_Crew,c,cr)
+		crew_name(cr,name,charsmax(name))
+		if(sh[S_STATE] == STATE_FAR)
+			ArrayDeleteItem(g_Crew,c)
+	}
+	say(id,"%s is off the crew of %s.",name,sh[S_NAME])
+	if(ended)
+	{
+		ArraySetCell(g_Ships,i,0,S_FHELD)
+		say(id,"The ship was in that player's game. It is in open space with nobody aboard now: recall it, or board it.")
+	}
+	new who = player_by_key(member)
+	if(who && who != id)
+		say(who,"You are off the crew of %s.",sh[S_NAME])
+}
+
+// Somebody was taken off the crew of a ship of ours on another server. havoc9.org says so until a commit comes without him
+public H9Ships_Off(num,const member[])
+{
+	new sh[SHIP],cr[CREW],text[96],i = ship_any(num)
+	if(!g_StCentral || !g_Placed || i < 0 || !ship_ours(i))
+		return
+
+	ArrayGetArray(g_Ships,i,sh)
+	new c = crew_find(num,member),who = player_by_key(member)
+	st_begin()
+	st_ship(i)
+	if(c >= 0)
+	{
+		ArrayGetArray(g_Crew,c,cr)
+		ArrayDeleteItem(g_Crew,c)
+		st_crew_off(num,cr[C_MEMBER])
+		formatex(text,charsmax(text),"%s is off the crew, from another server",cr[C_MEMBER])
+		st_log(num,"",text)
+	}
+	st_commit()
+	if(c >= 0 && who)
+	{
+		say(who,"You are off the crew of %s.",sh[S_NAME])
+		client_print(who,print_center,"You are off the crew of^n%s",sh[S_NAME])
+	}
 }
 
 // He has it called back from the server it is docked at

@@ -131,7 +131,7 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF }
 
 public plugin_precache()
 	h9vgui_precache()
@@ -2823,6 +2823,57 @@ public H9Central_Uninvite(id, ship, const member[])
 	post_call(id, CALL_UNINVITE, "/arp/space/uninvite", ship)
 }
 
+// Somebody is taken off the crew of a ship that another server has
+public H9Central_CrewOff(id, ship, const member[])
+{
+	if (ship_call(id))
+	{
+		app_raw(",^"ship^":")
+		app_num(ship)
+		app_raw(",^"member^":")
+		app_str(member)
+		app_raw("}")
+		if (post_call(id, CALL_CREWOFF, "/arp/ships/crewoff", ship))
+			return
+	}
+	crew_off(id, ship, 0, "", "", 0)
+}
+
+crew_off(id, ship, code, const err[], const member[], ended)
+{
+	if (!id || !ships_begin("H9Ships_CrewOff"))
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(ship)
+	callfunc_push_int(code)
+	callfunc_push_str(err, false)
+	callfunc_push_str(member, false)
+	callfunc_push_int(ended)
+	callfunc_end()
+}
+
+// Who was taken off the crew of a ship of this server's, on another one
+off_answer(EzJSON:root)
+{
+	if (!ezjson_object_has_value(root, "off", EzJSONArray))
+		return
+	new EzJSON:list = ezjson_object_get_value(root, "off"), member[24]
+	new count = ezjson_array_get_count(list)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:o = ezjson_array_get_value(list, i)
+		ezjson_object_get_string(o, "member", member, charsmax(member))
+		if (ships_begin("H9Ships_Off"))
+		{
+			callfunc_push_int(ezjson_object_get_number(o, "ship"))
+			callfunc_push_str(member, false)
+			callfunc_end()
+		}
+		ezjson_free(o)
+	}
+	ezjson_free(list)
+}
+
 // He goes down to the server the ship is in orbit of
 public H9Central_Down(id, ship)
 {
@@ -2966,6 +3017,16 @@ ship_answer(id, what, code, const err[], EzJSON:root, a, b)
 				ezjson_object_get_string(root, "name", name, charsmax(name))
 			}
 			down(id, a, code, err, address, name)
+		}
+		case CALL_CREWOFF:
+		{
+			new member[24], ended
+			if (code == 200)
+			{
+				ezjson_object_get_string(root, "member", member, charsmax(member))
+				ended = ezjson_object_get_bool(root, "ended")
+			}
+			crew_off(id, a, code, err, member, ended)
 		}
 		case CALL_INVITE:
 		{
@@ -3200,6 +3261,7 @@ public Answer(EzHttpRequest:request)
 				g_renewSeconds = max(15, ezjson_object_get_number(root, "renewSeconds"))
 			ck_of(root)
 			admins_of(root)
+			off_answer(root)
 			wanted_answer(root)
 			claims_answer(root)
 			invites_answer(root)

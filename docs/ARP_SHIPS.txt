@@ -95,6 +95,10 @@ every central server:
    one who asked, the recall is over and costs nothing. After 10 minutes it ends, unpaid. Somebody aboard who is not of the crew gets the
    usual countdown and is put out onto the pad.
  - If that server is not running, the ship is free after 180 seconds and the recall goes on from there.
+ - The papers of a ship that another server or a player's own game has: "Take somebody off the crew", for the owner and for crew with the
+   right "Manage the crew". It counts at once. The other server learns of it within a minute. If the ship is in open space in that
+   player's own game and none of his characters may come aboard any more, it is taken out of his game as it was last saved, and waits
+   in open space with nobody. It can then be recalled or boarded.
  - Crew can be added by the name of their havoc9.org account.
  - With permanent death on (ARP_CENTRAL.txt), the ship of somebody who died can be claimed by its crew for 24 hours: "Claim this ship" at a
    spaceport or at the ship's terminal. It costs nothing and gives a new deed. A ship docked elsewhere can be recalled by any of the crew in
