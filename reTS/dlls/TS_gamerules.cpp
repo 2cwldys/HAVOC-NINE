@@ -140,7 +140,8 @@ edict_t *TSSelectSpawnSpot(const char *szClass, CBaseEntity *pPlayer, const char
 	}
 	CBaseEntity *pWin = spots[iBest];
 
-	if (scores[iBest + 1] < 0x80)
+	// H9: on a roleplay or adventure map he gets a place beside it (H9_PlaceBeside)
+	if (scores[iBest + 1] < 0x80 && !H9_StoryMap())
 	{
 		// even the best spot is CROWDED — telefrag whoever stands there (world attacker)
 		CBaseEntity *pKill = NULL;

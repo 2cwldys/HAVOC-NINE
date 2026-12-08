@@ -257,6 +257,8 @@ struct extra_player_info_t
 	short lives_left; // H9 LIVES, from H9Lives (ts_matchmode): lives left, 255 on a side that never runs out
 	short lives_max;  // the class's lives; 0 when none are counted for the player
 	short h9class;    // H9 CLASS ICONS, from H9Class (ts_matchmode): the class icon's frame in sprites/tsm_class.spr plus 1; 0 shows none
+	char team_sent[MAX_TEAM_NAME]; // H9 FACTIONS: the team's name as TeamInfo has it; teamname is the faction's title for a member on the team the factions share
+	char faction[MAX_TEAM_NAME];   // H9 FACTIONS, from H9Fac (h9_factions.cpp in the game library): his player-made faction's title, empty for none
 };
 
 struct team_info_t

@@ -253,8 +253,17 @@ static void cmd_saveweapons()
 		ALERT(at_console, "Couldn't write %s\n", file);
 }
 
+void H9SubBsp_Init(); // h9_subbsp.cpp
+void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command h9_anim
+void H9Factions_Init(); // h9_factions.cpp: factions that players make, the command h9_faction
+void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
+
 void GameDLLInit()
 {
+	H9SubBsp_Init();
+	H9ShipTrip_Init();
+	H9CtxAnim_Init();
+	H9Factions_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
 	g_engfuncs.pfnAddServerCommand("addcustombot", cmd_addcustombot);

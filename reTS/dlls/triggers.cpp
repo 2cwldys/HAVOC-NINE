@@ -1897,6 +1897,52 @@ void CTriggerPush::Touch(CBaseEntity* pOther)
 //
 //
 
+// H9: where a body that arrives at vecEnd can stand without being inside another one: there, else beside it or further on, the
+// way the arrival faces and never behind it (a travel zone's own way back is there). False while every place is taken.
+static bool TeleportRoom(CBaseEntity* pOther, const Vector& vecEnd, float flYaw, Vector& vecOut)
+{
+	static const float s_turns[] = {0, 90, -90, 45, -45};
+	const int hull = pOther->IsPlayer() && FBitSet(pOther->pev->flags, FL_DUCKING) ? head_hull : human_hull;
+	TraceResult tr;
+
+	UTIL_TraceHull(vecEnd, vecEnd, dont_ignore_monsters, hull, pOther->edict(), &tr);
+	if (!tr.fStartSolid)
+	{
+		vecOut = vecEnd;
+		return true;
+	}
+	// the map itself is in the way: it is the map's own arrival, taken as it is
+	UTIL_TraceHull(vecEnd, vecEnd, ignore_monsters, hull, pOther->edict(), &tr);
+	if (tr.fStartSolid)
+	{
+		vecOut = vecEnd;
+		return true;
+	}
+
+	for (int ring = 1; ring <= 4; ring++)
+	{
+		for (const float turn : s_turns)
+		{
+			UTIL_MakeVectors(Vector(0, flYaw + turn, 0));
+			const Vector vecTry = vecEnd + gpGlobals->v_forward * (40.0f * ring);
+
+			// no wall between, nobody there, and floor under it
+			UTIL_TraceHull(vecEnd, vecTry, ignore_monsters, hull, pOther->edict(), &tr);
+			if (tr.flFraction < 1.0f || tr.fStartSolid)
+				continue;
+			UTIL_TraceHull(vecTry, vecTry, dont_ignore_monsters, hull, pOther->edict(), &tr);
+			if (tr.fStartSolid)
+				continue;
+			UTIL_TraceHull(vecTry, vecTry - Vector(0, 0, 40), ignore_monsters, hull, pOther->edict(), &tr);
+			if (tr.flFraction >= 1.0f)
+				continue;
+			vecOut = vecTry;
+			return true;
+		}
+	}
+	return false;
+}
+
 void CBaseTrigger::TeleportTouch(CBaseEntity* pOther)
 {
 	entvars_t* pevToucher = pOther->pev;
@@ -1937,6 +1983,10 @@ void CBaseTrigger::TeleportTouch(CBaseEntity* pOther)
 	}
 
 	tmp.z++;
+
+	// H9: two who arrive together would be stuck in each other. With no room left he waits in the zone, whose touch asks again
+	if (pevToucher->solid != SOLID_NOT && !TeleportRoom(pOther, tmp, pentTarget->v.angles.y, tmp))
+		return;
 
 	pevToucher->flags &= ~FL_ONGROUND;
 

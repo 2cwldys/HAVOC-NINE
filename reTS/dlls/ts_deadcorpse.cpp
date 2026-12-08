@@ -44,6 +44,12 @@ void CTSDeadCorpse::Spawn()
 void CTSDeadCorpse::WaitThink()
 {
 	pev->nextthink = gpGlobals->time + 0.5f;
+	// H9: a plugin keeps the body until the game time in fuser1 (Apollo RP: what the dead player carried is in it); it fades over the last ten seconds then
+	if (pev->fuser1 > 0)
+	{
+		m_flRemoveTime = pev->fuser1;
+		m_flLifetime = 15.0f;
+	}
 	if (gpGlobals->time > m_flRemoveTime)
 	{
 		UTIL_Remove(this);

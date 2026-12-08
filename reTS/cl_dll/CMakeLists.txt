@@ -183,6 +183,8 @@ target_sources(client PRIVATE
 	h9_arphud.cpp
 	h9_arpctx.cpp
 	h9_arpinv.cpp
+	h9_faction.cpp
+	h9_martial.cpp
 	h9_buywindow.cpp
 	h9_racefx.cpp
 	h9_rallyfx.cpp
@@ -200,9 +202,12 @@ target_sources(client PRIVATE
 	ms/bossbar.cpp
 	ms/shieldbar.cpp
 	ms/eventlog.cpp
+	ms/objpanel.cpp
 	ms/weaponslots.cpp
 	h9_body.cpp
 	h9_gestures.cpp
+	h9_ctxanim.cpp
+	h9_travel.cpp
 	h9_handsgen.cpp
 	h9_handsbake.cpp
 	h9_hands.cpp
@@ -319,7 +324,13 @@ target_sources(client PRIVATE
 	h9_arpctx.h
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
+	h9_ctxanim.h
+	h9_ctxanim_pose.h
+	h9_ctxanim_table.h
 	h9_arpinv.h
+	h9_faction.h
+	h9_faction_model.h
+	h9_faction_ui.h
 	h9_arpinv_draw.h
 	h9_arpinv_model.h
 	h9_arpinv_ui.h
@@ -511,6 +522,16 @@ if(Threads_FOUND)
 	target_link_libraries(client PRIVATE Threads::Threads)
 endif()
 
+# The contextual animations' poses alone (h9_ctxanim_pose.h), on the model files as they are on disk: the arm found, the hand closed, the
+# sweep without a jump, the file put back; or one pose of one model written out for a picture.
+#   cmake --build <dir> --target ctxanim_test --config Release, then run ctxanim_test view <game folder>/models and ctxanim_test player <game folder>/models/player
+add_executable(ctxanim_test EXCLUDE_FROM_ALL
+	tests/ctxanim_test.cpp
+	h9_ctxanim_pose.h
+	h9_ctxanim_table.h)
+target_include_directories(ctxanim_test PRIVATE . ../common)
+set_target_properties(ctxanim_test PROPERTIES CXX_STANDARD 17)
+
 # The per-gamemode key layouts' logic alone: key names against keydefs.h, bind-line parsing, press, repeat and release, held keys, the shipped files.
 #   cmake --build <dir> --target keymap_test --config Release, then run keymap_test
 add_executable(keymap_test EXCLUDE_FROM_ALL
@@ -566,6 +587,13 @@ add_executable(shieldbar_test EXCLUDE_FROM_ALL
 add_executable(eventlog_test EXCLUDE_FROM_ALL
 	ms/eventlog_test.cpp
 	ms/eventlog_calc.h)
+
+# The MS objective panel's rules alone (ms/objpanel_calc.h): the MSObj message read from its bytes (and refused when bad), the list's
+# rows, the popups' queue and times, and the keys the key list names.
+#   cmake --build <dir> --target objpanel_test --config Release, then run objpanel_test
+add_executable(objpanel_test EXCLUDE_FROM_ALL
+	ms/objpanel_test.cpp
+	ms/objpanel_calc.h)
 
 # The MS weapon slots' rules alone (ms/weaponslots_calc.h): the MSSlots message read from its bytes (and refused when bad), each
 # slot's weapon in its own column (keys 1 to 4), kung fu under the melee key or aside, and TS's columns without the message.

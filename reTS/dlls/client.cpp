@@ -42,6 +42,8 @@
 #include "teamplay_gamerules.h" // R1: jointeam dispatches to the TS-patched ChangePlayerTeam // TSGameRules (the `motd` re-send passthrough)
 #include "ts_utils.h"     // TSPlayerDisconnect (ClientDisconnected)
 #include "ts_worldgun.h"  // CTSWorldGun::m_pDropper (AddToFullPack's glow for the dropper)
+#include "h9_ctxanim.h" // the contextual animations
+#include "h9_factions.h" // factions that players make
 #include "h9_rally_car.h" // H9RallyCarPrecache
 #include "h9_rally_snd.h" // H9RallySoundStop
 #include "h9_rally_srv.h" // H9RallyClientData, H9RallyIsCar
@@ -126,6 +128,8 @@ GLOBALS ASSUMED SET:  g_fGameOver
 */
 void ClientDisconnect(edict_t* pEntity)
 {
+	H9CtxAnim_Leave(ENTINDEX(pEntity)); // H9: the contextual animations (h9_ctxanim.cpp)
+	H9Factions_Leave(ENTINDEX(pEntity)); // H9: he is in no faction (h9_factions.cpp)
 	H9RallyShopLeave(ENTINDEX(pEntity)); // H9 rally: his money, car and parts go with him
 
 	// TS: drive the ts_playeramount relays (per-event counter -> disconnecttarget on == clients).
@@ -255,6 +259,7 @@ void ClientPutInServer(edict_t* pEntity)
 
 	// H9 rally: his own money ($600 every map), no car chosen, no parts (never TS's m_iCash)
 	H9RallyShopJoin(ENTINDEX(pEntity));
+	H9CtxAnim_Leave(ENTINDEX(pEntity)); // nothing of the slot's last player
 
 	// @0x9cf44: a plain Spawn — the joiner is a live player until his first UpdateClientData, where
 	// CTSGameRules::InitHUD sends him to spectate (StartObserver @0x694c8). No spectate flag here,
@@ -802,6 +807,10 @@ void ClientCommand(edict_t* pEntity)
 		WRITE_BYTE(atoi(pcmd + 7));
 		MESSAGE_END();
 	}
+	else if (FStrEq(pcmd, "h9anim")) // H9: his game says which contextual animation it shows (h9_ctxanim.cpp)
+	{
+		H9CtxAnim_ClientCommand(pEntity);
+	}
 	else if (FStrEq(pcmd, "fullupdate"))
 	{
 		player->ForceClientDllUpdate();
@@ -958,6 +967,8 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 
 	// Every call to ServerActivate should be matched by a call to ServerDeactivate
 	g_serveractive = 1;
+	H9CtxAnim_MapStart();
+	H9Factions_MapStart();
 
 	// Clients have not been initialized yet
 	for (i = 0; i < edictCount; i++)
@@ -1038,8 +1049,12 @@ void ParmsChangeLevel()
 //
 // GLOBALS ASSUMED SET:  g_ulFrameCount
 //
+void H9ShipTrip_Frame(); // h9_shiptrip.cpp: does nothing unless h9_ship_devtrip is 1
+
 void StartFrame()
 {
+	H9ShipTrip_Frame();
+	H9CtxAnim_Frame();
 	if (g_pGameRules)
 		g_pGameRules->Think();
 
@@ -1577,6 +1592,8 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 			const int rallyClass = H9RallyCurrentClass(ent);
 			if (rallyClass > 0 && rallyClass <= 15)
 				state->playerclass = rallyClass;
+			else // or the contextual animation he shows (h9_ctxanim.cpp); a car has none
+				state->playerclass = H9CtxAnim_Shown(ENTINDEX(ent));
 		}
 	}
 

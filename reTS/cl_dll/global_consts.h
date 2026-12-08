@@ -18,7 +18,7 @@ enum
 };
 
 #define MAX_SCORES					10
-#define MAX_SCOREBOARD_TEAMS		5
+#define MAX_SCOREBOARD_TEAMS		64 // MAX_TEAMS: each player-made faction is a block of its own; the original's is 5
 
 #define NUM_ROWS		(MAX_PLAYERS_HUD + (MAX_SCOREBOARD_TEAMS * 2))
 

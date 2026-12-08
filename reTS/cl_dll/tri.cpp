@@ -8,6 +8,7 @@
 // Triangle rendering, if any
 
 #include "hud.h"
+#include "ms/ms_charsel.h"
 #include "cl_util.h"
 
 // Triangle rendering apis are in gEngfuncs.pTriAPI
@@ -25,6 +26,7 @@
 #include "ts_bullets.h"     // the client bullet simulation
 #include "ts_emitter.h" // TS map fog
 #include "h9_racefx.h" // H9: the race cars' tyre marks, spray, shadow and brake lights, and the race weather
+#include "h9_ctxanim.h" // H9: the contextual animations' glow
 #include "h9_carmenu.h" // H9: the rally car menu's showroom shadow
 extern IParticleMan* g_pParticleMan;
 
@@ -42,6 +44,7 @@ void DLLEXPORT HUD_DrawNormalTriangles()
 	// client.dll runs the stock spectator overview here (it keeps the overview parser, 0x10022da0);
 	// DrawOverview draws only in the map camera modes.
 	gHUD.m_Spectator.DrawOverview();
+	MSCharSel_DrawBackdrop();
 }
 
 
@@ -66,6 +69,7 @@ void DLLEXPORT HUD_DrawTransparentTriangles()
 	TS_Attachments_Draw();
 	TSParticles_Update();
 	H9RaceFx_Draw(); // H9: the race's visual effects (h9_racefx.cpp); nothing when cl_h9_racefx is 0
+	H9CtxAnim_DrawGlows(); // H9: the light on the wrists of the players drawn (h9_ctxanim.cpp)
 	H9CarMenu_Draw(); // H9: the car menu's showroom car's shadow (nothing while no rally menu shows a car)
 
 	// The client bullet simulation: step every queued round, draw them in slow motion. Last in

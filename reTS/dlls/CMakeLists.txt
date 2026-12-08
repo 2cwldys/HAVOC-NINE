@@ -82,6 +82,10 @@ target_sources(hl PRIVATE
 	ts_gun.cpp
 	ts_mechrocket.cpp
 	h9_car.cpp
+	h9_ctxanim.cpp
+	h9_factions.cpp
+	h9_shiptrip.cpp
+	h9_subbsp.cpp
 	race.cpp
 	h9_rally_srv.cpp
 	h9_rally_car.cpp
