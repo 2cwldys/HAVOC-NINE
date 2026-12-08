@@ -226,9 +226,6 @@ $SkipDirNames += @('drive_c', 'dosdevices')
 # What a server writes about its own ships, prices and central characters.
 $SkipDirPaths += @('ts\msscript\central')
 $SkipPatterns += @('^arp_h9_myships\.txt$', '^h9_central_ships\.txt$', '^h9_market_.*\.txt$')
-# The ships' test maps and the copy of the hive with the starport: played on this PC only.
-$SkipDirPaths += @('ts\addons\amxmodx\configs\arp\maps\h9_tsrp_spaceport', 'ts\addons\amxmodx\configs\arp\maps\h9_tsrp_hiveport')
-$SkipPatterns += @('^(tsm_spawns_|tsrp_roamspots_)?h9_tsrp_(spaceport|nesttest|hiveport)([._]|$)', '^h9_nesttest_ship\.bsp$', '^h9desert(bk|dn|ft|lf|rt|up)\.tga$')
 # H9XASH-Updater's own folder in an install it keeps (tools\updater): its record of the
 # installed files, its log, and the previous files it keeps for a rollback.
 $SkipDirNames += @('.h9xash-updater')
