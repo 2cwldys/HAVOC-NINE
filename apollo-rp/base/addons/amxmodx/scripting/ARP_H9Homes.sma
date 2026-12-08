@@ -1,0 +1,599 @@
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <ApolloRP>
+#include <ApolloRP_Items>
+#include <ApolloRP_Properties>
+#include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Box>
+
+// H9: ARP_H9Homes -- a storage container in every owned property (arp_h9_homes 1; needs ARP_Inventory and ARP's SQLite database).
+//
+// WHERE: configs/arp/maps/<map>/storage.ini has a place in each property of the map. export-map\homespots.mjs finds them; nobody sets them by hand. A property has its
+// container for as long as somebody owns it.
+//
+// WHO: the property's owner and everybody with a key to it (ARP_H9_PropertyKey). The use key opens it, beside the player's own inventory.
+//
+// WHAT IS IN IT stays in it until somebody takes it out: over restarts, and when the property is sold or taken back. The next owner finds it there. The contents are in
+// the table arp_h9_homes, by the items' names. Each move is written at once, in one step with the player who made it (ApolloRP_H9Store.inc), so a server that dies in between
+// neither doubles nor loses anything. The container in the world is filled from memory and holds nothing of its own.
+//
+// An item this map does not have (its plugin is not loaded) is kept on a cell from HOME_PARK up, where no window shows it, until it is back.
+
+#pragma dynamic 16384
+
+#define ST_WHO "homes"
+#include <ApolloRP_H9Store>
+
+#define HOME_MAX 256
+#define HOME_NAME 66
+#define HOME_PARK 1000
+#define HOME_MODEL "models/h9/homebox.mdl"
+#define HOME_LID 0.6         // seconds its lid takes
+#define HOME_HALF_WIDE 26.0
+#define HOME_HALF_DEEP 14.0
+#define HOME_HIGH 30.0
+
+enum { LID_SHUT = 0, LID_OPENS, LID_OPEN, LID_SHUTS }
+
+enum _:ROW
+{
+	R_HOME,                  // the place in g_Name
+	R_CELL,
+	R_ITEM[33],
+	R_NUM
+}
+
+native ARP_PropertyNum()
+
+new p_On
+new p_Slots
+new p_Central
+
+new g_Num
+new g_Name[HOME_MAX][HOME_NAME]          // the property's internal name
+new Float:g_At[HOME_MAX][3]
+new g_Yaw[HOME_MAX]
+new g_Prop[HOME_MAX]                     // its number in the core, 0: the core has no such property
+new g_Ent[HOME_MAX]
+new bool:g_Solid[HOME_MAX]
+new g_Lid[HOME_MAX]
+new Float:g_LidAt[HOME_MAX]
+new bool:g_Again[HOME_MAX]               // a write of it failed
+
+new Array:g_Rows                         // ROW
+new bool:g_Model
+new bool:g_Up
+new g_Map[64]
+new g_MapQ[132]
+new g_Menu[MAX_PLAYERS + 1]              // the home his menu is about, -1 for none
+
+public plugin_natives()
+{
+	set_module_filter("ModuleFilter")
+	set_native_filter("NativeFilter")
+}
+
+public ModuleFilter(const library[])
+	return equal(library,"arp_inventory") ? PLUGIN_HANDLED : PLUGIN_CONTINUE
+
+public NativeFilter(const name[],index,trap)
+	return (!trap && equal(name,"ARP_Box",7)) ? PLUGIN_HANDLED : PLUGIN_CONTINUE
+
+public plugin_precache()
+{
+	if(!h9_cfg_num("arp_h9_homes",0))
+		return
+
+	get_mapname(g_Map,charsmax(g_Map))
+	st_quote(g_MapQ,charsmax(g_MapQ),g_Map)
+	places_read()
+	if(!g_Num)
+		return
+
+	g_Model = file_exists(HOME_MODEL,true) ? true : false
+	if(g_Model)
+		precache_model(HOME_MODEL)
+	else
+		log_amx("[ARP] homes: %s is not there: no containers",HOME_MODEL)
+}
+
+public plugin_init()
+{
+	register_plugin("ARP - H9 Home Storage","1.0","HAVOC 9")
+	p_On = register_cvar("arp_h9_homes","0")
+	p_Slots = register_cvar("arp_h9_homes_slots","48")
+	register_srvcmd("arp_h9_homes_list","CmdList")
+	arrayset(g_Menu,-1,sizeof(g_Menu))
+	st_order()
+
+	ARP_RegisterEvent("Player_Ready","EventReady")
+	ARP_RegisterEvent("Player_Save","EventSave")
+
+	if(g_Num && g_Model)
+	{
+		set_task(2.0,"Begin",0,"",0,"b")
+		set_task(0.5,"Tick",1,"",0,"b")
+	}
+}
+
+places_read()
+{
+	new dir[96],path[200],line[160],at[3][16],yaw[8]
+	get_configsdir(dir,charsmax(dir))
+	formatex(path,charsmax(path),"%s/arp/maps/%s/storage.ini",dir,g_Map)
+
+	new f = fopen(path,"rt")
+	if(!f)
+		return
+
+	while(g_Num < HOME_MAX && fgets(f,line,charsmax(line)))
+	{
+		trim(line)
+		if(line[0] != '"' || parse(line,g_Name[g_Num],HOME_NAME - 1,at[0],15,at[1],15,at[2],15,yaw,7) < 5)
+			continue
+		for(new k;k < 3;k++)
+			g_At[g_Num][k] = str_to_float(at[k])
+		g_Yaw[g_Num++] = str_to_num(yaw)
+	}
+	if(g_Num == HOME_MAX)
+		log_amx("[ARP] homes: %s has more than %d places: the rest is left out",path,HOME_MAX)
+	fclose(f)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the contents
+
+// Once the core has its items and properties
+public Begin()
+{
+	if(!get_pcvar_num(p_On) || ARP_PropertyNum() < 1 || !ARP_ValidItemId(1))
+		return
+
+	remove_task(0)
+	if(!LibraryExists("arp_inventory",LibType_Library))
+	{
+		log_amx("[ARP] homes: ARP_Inventory is not loaded: no containers")
+		return
+	}
+
+	new Handle:conn
+	if(!st_open(conn) || !contents_read(conn))
+		log_amx("[ARP] homes: no containers: %s",g_StErr)
+	else
+		g_Up = true
+	if(conn != Empty_Handle)
+		SQL_FreeHandle(conn)
+	if(!g_Up)
+		return
+
+	p_Central = cvar_exists("arp_h9_central") ? get_cvar_pointer("arp_h9_central") : 0
+	for(new h;h < g_Num;h++)
+	{
+		g_Prop[h] = ARP_PropertyMatch(_,_,g_Name[h])
+		home_sort(h)
+	}
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_connected(id) && !g_StKnown[id] && ARP_PlayerReady(id))
+			st_loaded(id)
+
+	Owners()
+	set_task(5.0,"Owners",2,"",0,"b")
+	log_amx("[ARP] homes: %d places on %s, %d stacks stored",g_Num,g_Map,ArraySize(g_Rows))
+}
+
+bool:contents_read(Handle:conn)
+{
+	new query[256],name[HOME_NAME],row[ROW]
+	g_Rows = ArrayCreate(ROW)
+
+	new Handle:q = st_now(conn,"CREATE TABLE IF NOT EXISTS arp_h9_homes (map TEXT NOT NULL,home TEXT NOT NULL,cell INTEGER NOT NULL,item TEXT NOT NULL,num INTEGER NOT NULL,PRIMARY KEY(map,home,cell))")
+	if(q == Empty_Handle)
+		return false
+	SQL_FreeHandle(q)
+
+	formatex(query,charsmax(query),"SELECT home,cell,item,num FROM arp_h9_homes WHERE map='%s' AND num>0 ORDER BY home,cell",g_MapQ)
+	q = st_now(conn,query)
+	if(q == Empty_Handle)
+		return false
+	while(SQL_MoreResults(q))
+	{
+		SQL_ReadResult(q,0,name,charsmax(name))
+		row[R_HOME] = home_named(name)
+		row[R_CELL] = SQL_ReadResult(q,1)
+		SQL_ReadResult(q,2,row[R_ITEM],32)
+		row[R_NUM] = SQL_ReadResult(q,3)
+		// one whose property the map no longer has stays in the table
+		if(row[R_HOME] >= 0)
+			ArrayPushArray(g_Rows,row)
+		SQL_NextRow(q)
+	}
+	SQL_FreeHandle(q)
+
+	return true
+}
+
+home_named(const name[])
+{
+	for(new h;h < g_Num;h++)
+		if(equali(g_Name[h],name))
+			return h
+
+	return -1
+}
+
+item_named(const name[])
+	return max(0,ARP_ItemByKey(name))
+
+row_at(h,cell)
+{
+	for(new r = ArraySize(g_Rows) - 1;r >= 0;r--)
+		if(ArrayGetCell(g_Rows,r,R_HOME) == h && ArrayGetCell(g_Rows,r,R_CELL) == cell)
+			return r
+
+	return -1
+}
+
+cells()
+	return clamp(get_pcvar_num(p_Slots),1,256)
+
+// The items this map has go into cells, the others onto parked ones
+home_sort(h)
+{
+	new row[ROW],bool:moved
+	for(new r = ArraySize(g_Rows) - 1;r >= 0;r--)
+	{
+		ArrayGetArray(g_Rows,r,row)
+		if(row[R_HOME] != h)
+			continue
+
+		new bool:known = item_named(row[R_ITEM]) > 0,to = -1
+		if(known == (row[R_CELL] < HOME_PARK))
+			continue
+
+		if(!known)
+			for(to = HOME_PARK;row_at(h,to) >= 0;)
+				to++
+		else
+			for(new c;c < cells() && to < 0;c++)
+				if(row_at(h,c) < 0)
+					to = c
+		if(to < 0)
+			continue
+
+		ArraySetCell(g_Rows,r,to,R_CELL)
+		moved = true
+	}
+	if(moved)
+		home_write(h)
+}
+
+// Everything in a home, written whole
+home_write(h)
+{
+	new home[140],row[ROW],item[68]
+	st_quote(home,charsmax(home),g_Name[h])
+
+	g_Again[h] = false
+	st_begin()
+	st_touch(h)
+	st_add("DELETE FROM arp_h9_homes WHERE map='%s' AND home='%s';",g_MapQ,home)
+	for(new r = ArraySize(g_Rows) - 1;r >= 0;r--)
+	{
+		ArrayGetArray(g_Rows,r,row)
+		if(row[R_HOME] != h)
+			continue
+		st_quote(item,charsmax(item),row[R_ITEM])
+		st_add("INSERT INTO arp_h9_homes (map,home,cell,item,num) VALUES ('%s','%s',%d,'%s',%d);",g_MapQ,home,row[R_CELL],item,row[R_NUM])
+	}
+	st_commit()
+}
+
+// ApolloRP_H9Store.inc: a change with this home in it was not written
+stock st_mark(num)
+	if(num >= 0 && num < g_Num)
+		g_Again[num] = true
+
+// What a failed write left, one home or player at a time
+retry()
+{
+	static next
+	new now = get_systime()
+	if(g_StOut || now < next)
+		return
+
+	for(new h;h < g_Num;h++)
+		if(g_Again[h])
+		{
+			next = now + 5
+			home_write(h)
+			return
+		}
+
+	if(st_retry())
+		next = now + 5
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the containers
+
+// A property that got an owner gets its container, one that lost its owner loses it
+public Owners()
+{
+	new auth[36]
+	for(new h;h < g_Num;h++)
+	{
+		auth[0] = 0
+		if(g_Prop[h] && get_pcvar_num(p_On))
+			ARP_PropertyGetOwnerAuth(g_Prop[h],auth,35)
+
+		if(auth[0] && !g_Ent[h])
+			box_make(h)
+		else if(!auth[0] && g_Ent[h])
+		{
+			ARP_BoxFree(g_Ent[h])
+			g_Ent[h] = 0
+		}
+	}
+}
+
+box_make(h)
+{
+	new name[33],key[132],row[ROW],Float:angles[3]
+	ARP_PropertyGetExternalName(g_Prop[h],name,charsmax(name))
+	formatex(key,charsmax(key),"home:%s:%s",g_Map,g_Name[h])
+
+	new ent = ARP_BoxMake(name[0] ? name : "Storage",g_At[h],cells(),HOME_MODEL,key)
+	if(!ent)
+	{
+		static said
+		if(!said++)
+			log_amx("[ARP] homes: no more containers can be made: %s and others have none, what is in them is kept",g_Name[h])
+		return
+	}
+
+	angles[1] = float(g_Yaw[h])
+	set_pev(ent,pev_angles,angles)
+	set_pev(ent,pev_framerate,1.0)
+	g_Ent[h] = ent
+	g_Solid[h] = false
+	lid(h,LID_SHUT)
+
+	for(new r = ArraySize(g_Rows) - 1;r >= 0;r--)
+	{
+		ArrayGetArray(g_Rows,r,row)
+		if(row[R_HOME] == h && row[R_CELL] < HOME_PARK)
+			ARP_BoxSet(ent,row[R_CELL],item_named(row[R_ITEM]),row[R_NUM])
+	}
+}
+
+home_of(ent)
+{
+	for(new h;h < g_Num;h++)
+		if(ent > 0 && g_Ent[h] == ent)
+			return h
+
+	return -1
+}
+
+lid(h,how)
+{
+	g_Lid[h] = how
+	g_LidAt[h] = get_gametime()
+	set_pev(g_Ent[h],pev_sequence,how)
+	set_pev(g_Ent[h],pev_frame,0.0)
+	set_pev(g_Ent[h],pev_animtime,get_gametime())
+}
+
+// Solid once nobody stands in its place
+solid(h)
+{
+	new Float:low[3],Float:high[3],Float:at[3],bool:turned = g_Yaw[h] % 180 == 90
+	low[0] = turned ? -HOME_HALF_WIDE : -HOME_HALF_DEEP
+	low[1] = turned ? -HOME_HALF_DEEP : -HOME_HALF_WIDE
+	high[0] = -low[0]
+	high[1] = -low[1]
+	high[2] = HOME_HIGH
+
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!is_user_alive(id))
+			continue
+		pev(id,pev_origin,at)
+		if(floatabs(at[0] - g_At[h][0]) < high[0] + 17.0 && floatabs(at[1] - g_At[h][1]) < high[1] + 17.0 && floatabs(at[2] - g_At[h][2]) < 72.0)
+			return
+	}
+
+	set_pev(g_Ent[h],pev_solid,SOLID_BBOX)
+	set_pev(g_Ent[h],pev_movetype,MOVETYPE_NONE)
+	engfunc(EngFunc_SetSize,g_Ent[h],low,high)
+	engfunc(EngFunc_SetOrigin,g_Ent[h],g_At[h])
+	g_Solid[h] = true
+}
+
+public Tick()
+{
+	if(!g_Up)
+		return
+
+	new Float:now = get_gametime()
+	for(new h;h < g_Num;h++)
+	{
+		if(!g_Ent[h])
+			continue
+		if(!g_Solid[h])
+			solid(h)
+		if(g_Lid[h] == LID_OPENS && now > g_LidAt[h] + HOME_LID)
+			lid(h,LID_OPEN)
+		else if(g_Lid[h] == LID_SHUTS && now > g_LidAt[h] + HOME_LID)
+			lid(h,LID_SHUT)
+		else if(g_Lid[h] == LID_OPEN && !ARP_BoxUsers(g_Ent[h]))
+			lid(h,LID_SHUTS)
+	}
+
+	retry()
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the players
+
+// Not when he leaves: the core saves him after that
+public client_putinserver(id)
+{
+	st_gone(id)
+	g_Menu[id] = -1
+}
+
+public EventReady(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	if(Data[0] >= 1 && Data[0] <= MAX_PLAYERS && is_user_connected(Data[0]))
+		st_loaded(Data[0])
+
+	return PLUGIN_CONTINUE
+}
+
+public EventSave(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	if(g_Up && Data[0] >= 1 && Data[0] <= MAX_PLAYERS)
+		st_saving(Data[0])
+
+	return PLUGIN_CONTINUE
+}
+
+public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
+{
+	new h = home_of(ent)
+	if(h < 0)
+		return 0
+
+	if(!g_StKnown[id] || !ARP_H9_PropertyKey(g_Prop[h],id))
+	{
+		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
+		return 1
+	}
+	if(what == BOX_OPEN)
+	{
+		if(g_Lid[h] != LID_OPEN)
+			lid(h,LID_OPENS)
+		return 0
+	}
+
+	new row[ROW],r = row_at(h,cell),home[140],name[68]
+	row[R_HOME] = h
+	row[R_CELL] = cell
+	ARP_GetItemKey(item,row[R_ITEM],32)
+	row[R_NUM] = boxnum
+	if(boxnum < 1)
+	{
+		if(r >= 0)
+			ArrayDeleteItem(g_Rows,r)
+	}
+	else if(r >= 0)
+		ArraySetArray(g_Rows,r,row)
+	else
+		ArrayPushArray(g_Rows,row)
+
+	st_quote(home,charsmax(home),g_Name[h])
+	st_quote(name,charsmax(name),row[R_ITEM])
+	st_begin()
+	st_touch(h)
+	if(boxnum < 1)
+		st_add("DELETE FROM arp_h9_homes WHERE map='%s' AND home='%s' AND cell=%d;",g_MapQ,home,cell)
+	else
+		st_add("INSERT OR REPLACE INTO arp_h9_homes (map,home,cell,item,num) VALUES ('%s','%s',%d,'%s',%d);",g_MapQ,home,cell,name,boxnum)
+	st_item(id,item,idnum)
+	st_commit()
+
+	// the container is this server's own. A central character is sent a tenth of a second later, with what he has then
+	if(p_Central && get_pcvar_num(p_Central) && callfunc_begin("H9Central_Save","ARP_H9Central.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+
+	return 0
+}
+
+// A game without the inventory window: one menu of what is in it and what the player has
+public ARP_BoxMenu(id,ent)
+{
+	new h = home_of(ent)
+	if(h < 0)
+		return
+
+	g_Menu[id] = h
+	new m = menu_create("Storage^nTake out, or put in","MenuDone"),row[ROW],text[64],info[16],name[33]
+	for(new r,n = ArraySize(g_Rows);r < n;r++)
+	{
+		ArrayGetArray(g_Rows,r,row)
+		if(row[R_HOME] != h || row[R_CELL] >= HOME_PARK)
+			continue
+		new kind = item_named(row[R_ITEM])
+		if(kind)
+			ARP_GetItemName(kind,name,32)
+		else
+			copy(name,32,row[R_ITEM])
+		formatex(text,charsmax(text),"Take %s x %d",name,row[R_NUM])
+		formatex(info,charsmax(info),"t %d",row[R_CELL])
+		menu_additem(m,text,info)
+	}
+	for(new i = 1;ARP_ValidItemId(i);i++)
+	{
+		new n = ARP_GetUserItemNum(id,i)
+		if(n < 1)
+			continue
+		ARP_GetItemName(i,name,32)
+		formatex(text,charsmax(text),"Put in %s x %d",name,n)
+		formatex(info,charsmax(info),"p %d",i)
+		menu_additem(m,text,info)
+	}
+	menu_display(id,m)
+}
+
+public MenuDone(id,m,row)
+{
+	new h = g_Menu[id],info[16],name[4],acc,call
+	if(row >= 0)
+		menu_item_getinfo(m,row,acc,info,charsmax(info),name,charsmax(name),call)
+	menu_destroy(m)
+	if(row < 0 || h < 0 || !g_Ent[h] || !is_user_alive(id))
+	{
+		g_Menu[id] = -1
+		return PLUGIN_HANDLED
+	}
+
+	// ARP_Inventory checks how far away he is, and asks ARP_BoxAsk above
+	new what = str_to_num(info[2]),item,num
+	if(info[0] == 't')
+	{
+		ARP_BoxGet(g_Ent[h],what,item,num)
+		if(num > 0)
+			ARP_BoxTake(id,g_Ent[h],what,num)
+	}
+	else
+		ARP_BoxPut(id,g_Ent[h],what,ARP_GetUserItemNum(id,what))
+	ARP_BoxMenu(id,g_Ent[h])
+
+	return PLUGIN_HANDLED
+}
+
+public CmdList()
+{
+	new auth[36],count
+	server_print("homes: up %d, %d places, waiting writes %d",g_Up,g_Num,g_StOut)
+	for(new h;g_Up && h < g_Num;h++)
+	{
+		auth[0] = 0
+		if(g_Prop[h])
+			ARP_PropertyGetOwnerAuth(g_Prop[h],auth,35)
+		count = 0
+		for(new r = ArraySize(g_Rows) - 1;r >= 0;r--)
+			if(ArrayGetCell(g_Rows,r,R_HOME) == h)
+				count++
+		if(g_Ent[h] || count)
+			server_print("HOME %s property %d entity %d solid %d lid %d stacks %d owner %s",g_Name[h],g_Prop[h],g_Ent[h],g_Solid[h],g_Lid[h],count,auth)
+	}
+
+	return PLUGIN_HANDLED
+}
