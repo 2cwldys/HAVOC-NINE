@@ -117,6 +117,7 @@ about the first kind:
 | 68 | `engine-h9-shiplight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_local.h`, `ref/gl/gl_context.c` (`R_NewMap`) | with `h9_newrenderer` 1, the outside of a ship (a sub-BSP) takes the light of the map it is in, changing as it moves, and shades the ground (`h9_nr_ships`, default 1). `R_NewRenderPrepare`: the new renderer's data of a map is made at the end of the map's load. With `h9_newrenderer` 0 nothing of it runs |
 | 69 | `engine-h9-modellight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | with `h9_newrenderer` 1, a model's light is the one each vertex was drawn with, not one value for the whole model, and a lamp's light goes over from the lit side to the other without a step. No switch of its own. After engine-h9-shiplight.patch, whose texture coordinate it shares |
 | 70 | `mainui-h9-mainmenu.patch` | `3rdparty/mainui/menus/Main.cpp` (`ListGame`, `Think`) | the main menu lists Resume game and Disconnect only while there is a game, also when that changes with the menu open |
+| 71 | `mainui-h9-windows.patch` | `3rdparty/mainui/menus/Configuration.cpp` | Options has Reset windows, which asks and then runs the client's `h9_windows_reset` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2623,3 +2624,8 @@ menu without a game. `CMenuMain::Think` lays the column out again when the game'
 Proof, in an index-only repository: it applies plainly after engine-h9-modellight.patch.
 Tested in a private game: the box for a player without a ship in open space, with the menu.dll before (both buttons stay after OK, Resume game ends in the console)
 and with this one (both are gone); the menu's own Disconnect. Not tested: a map change with the menu open.
+
+### 2026-12-08 -- mainui-h9-windows.patch (new)
+
+The Options page gets a button, Reset windows: it asks first, then runs `h9_windows_reset` (client.dll), which puts every HAVOC 9 window and panel
+the player moved back in its own place. No other patch touches `menus/Configuration.cpp`. Compiled, not seen in a game.
