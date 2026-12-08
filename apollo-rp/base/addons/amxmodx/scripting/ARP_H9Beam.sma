@@ -1,0 +1,366 @@
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <ApolloRP_H9Cfg>
+
+// H9: ARP_H9Beam -- the transporter, as everybody sees and hears it.
+//
+// Whoever is about to be taken away stands still for some seconds: at a spacedock, for "Return to ship", before the people aboard beam down (ARP_H9Ships), and before a
+// character leaves the world (msscript's character window). For that time a shimmer of violet light rises round him, faint at first and in the end all there is to see of
+// him, with a hum that climbs along. If he moves it breaks off and falls away. The one it has hold of sees his own view pulse in the same light.
+//
+//   H9Beam_Hold(id,seconds)    by callfunc: it takes hold of him and is done after that many seconds. 0: he is let go. Asked again for the same time it goes on as it is
+//   H9Beam_Flash(id)           he is taken, or has just arrived: the light closes over his place and goes out
+//   arp_h9_beam <player> <seconds|0|go [x y z]>   the same from the server console, for msscript. x y z: where he stood, when he is somewhere else already
+//
+// arp_h9_beamfx 0: none of it, and nothing is precached. The sprite and the sounds are made by modelling\make-beam-effect.py.
+
+#define TICK 0.1
+#define BEAM_TASK 48120
+#define FRAMES 12                // of the sprite
+#define SHELL 26.0               // the glow on him when it is done
+
+new const g_Sprite[] = "sprites/h9_beam.spr"
+enum
+{
+	SND_HOLD,
+	SND_GO,
+	SND_LOST
+}
+new const g_Sounds[][] = {"h9/beam/hold.wav","h9/beam/go.wav","h9/beam/lost.wav"}
+
+new p_On
+new bool:g_Up
+new g_MsgFade
+new bool:g_Runs
+
+new bool:g_Held[MAX_PLAYERS + 1]
+new Float:g_From[MAX_PLAYERS + 1]
+new Float:g_Till[MAX_PLAYERS + 1]
+new Float:g_Pulse[MAX_PLAYERS + 1]           // when his view is tinted again
+new Float:g_Hum[MAX_PLAYERS + 1]             // when the hum's pitch is raised again
+new g_Ent[MAX_PLAYERS + 1]
+new bool:g_Glows[MAX_PLAYERS + 1]
+new g_Fx[MAX_PLAYERS + 1]                    // how he was drawn before
+new g_Mode[MAX_PLAYERS + 1]
+new Float:g_Amt[MAX_PLAYERS + 1]
+new Float:g_Colour[MAX_PLAYERS + 1][3]
+
+new Float:g_GoneAt[MAX_PLAYERS + 1]          // the light over a place where somebody was taken, or has arrived
+new g_GoneEnt[MAX_PLAYERS + 1]
+
+public plugin_precache()
+{
+	if(!h9_cfg_num("arp_h9_beamfx",0))
+		return
+
+	new path[64]
+	g_Up = file_exists(g_Sprite,true) != 0
+	for(new i;i < sizeof g_Sounds;i++)
+	{
+		formatex(path,charsmax(path),"sound/%s",g_Sounds[i])
+		if(!file_exists(path,true))
+			g_Up = false
+	}
+	if(!g_Up)
+		return
+
+	precache_model(g_Sprite)
+	for(new i;i < sizeof g_Sounds;i++)
+		precache_sound(g_Sounds[i])
+}
+
+public plugin_init()
+{
+	register_plugin("ARP - H9 Beam","1.0","HAVOC 9")
+	p_On = register_cvar("arp_h9_beamfx","0")
+	register_srvcmd("arp_h9_beam","CmdBeam")
+	g_MsgFade = get_user_msgid("ScreenFade")
+}
+
+public CmdBeam()
+{
+	new arg[8],what[8]
+	read_argv(1,arg,charsmax(arg))
+	read_argv(2,what,charsmax(what))
+	new id = str_to_num(arg)
+	if(id < 1 || id > MAX_PLAYERS || !what[0])
+	{
+		server_print("arp_h9_beam <player's slot> <seconds|0|go [x y z]>")
+		return PLUGIN_HANDLED
+	}
+	if(equali(what,"go"))
+	{
+		new Float:at[3],num[16]
+		if(read_argc() >= 6)
+			for(new i;i < 3;i++)
+			{
+				read_argv(3 + i,num,charsmax(num))
+				at[i] = str_to_float(num)
+			}
+		else if(is_user_connected(id))
+			pev(id,pev_origin,at)
+		flash(id,at)
+	}
+	else
+		H9Beam_Hold(id,str_to_num(what))
+
+	return PLUGIN_HANDLED
+}
+
+bool:works()
+	return g_Up && get_pcvar_num(p_On) != 0
+
+public H9Beam_Hold(id,seconds)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+	if(seconds < 1)
+	{
+		if(g_Held[id])
+			let_go(id,true)
+		return 1
+	}
+	if(!works() || !is_user_alive(id))
+		return 0
+
+	new Float:now = get_gametime(),Float:at[3]
+	if(g_Held[id] && floatabs(now + float(seconds) - g_Till[id]) < 1.6)
+		return 1
+	if(!g_Held[id])
+	{
+		g_Glows[id] = false
+		pev(id,pev_origin,at)
+		g_Ent[id] = light_make(at)
+	}
+	g_Held[id] = true
+	g_From[id] = now
+	g_Till[id] = now + float(seconds)
+	g_Pulse[id] = now
+	g_Hum[id] = now + 1.0
+	emit_sound(id,CHAN_STATIC,g_Sounds[SND_HOLD],0.35,ATTN_STATIC,0,80)
+	runs()
+
+	return 1
+}
+
+public H9Beam_Flash(id)
+{
+	new Float:at[3]
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return 0
+
+	pev(id,pev_origin,at)
+	return flash(id,at)
+}
+
+flash(id,const Float:at[3])
+{
+	if(!is_user_connected(id))
+		return 0
+	if(g_Held[id])
+		let_go(id,false)
+	if(!works())
+		return 0
+
+	if(g_GoneEnt[id] && pev_valid(g_GoneEnt[id]))
+		engfunc(EngFunc_RemoveEntity,g_GoneEnt[id])
+	g_GoneEnt[id] = light_make(at)
+	g_GoneAt[id] = get_gametime()
+	// the place sounds, not he: he may be gone before it is over
+	engfunc(EngFunc_EmitAmbientSound,0,at,g_Sounds[SND_GO],0.9,ATTN_NORM,0,PITCH_NORM)
+	shine(at,30,10)
+	tint(id,0.9,200)
+	runs()
+
+	return 1
+}
+
+public client_disconnected(id)
+{
+	if(g_Held[id])
+		let_go(id,false)
+}
+
+runs()
+{
+	if(g_Runs)
+		return
+	g_Runs = true
+	set_task(TICK,"Tick",BEAM_TASK,"",0,"b")
+}
+
+public Tick()
+{
+	new Float:now = get_gametime(),bool:any
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(g_Held[id])
+		{
+			any = true
+			held_tick(id,now)
+		}
+		if(g_GoneEnt[id])
+		{
+			any = true
+			gone_tick(id,now)
+		}
+	}
+	if(!any)
+	{
+		g_Runs = false
+		remove_task(BEAM_TASK)
+	}
+}
+
+held_tick(id,Float:now)
+{
+	// whoever asked for it ends it. A second later it ends by itself
+	if(!is_user_alive(id) || now > g_Till[id] + 1.5)
+	{
+		let_go(id,is_user_alive(id) != 0)
+		return
+	}
+
+	new Float:part = floatclamp((now - g_From[id]) / floatmax(g_Till[id] - g_From[id],0.1),0.0,1.0),Float:at[3]
+	new Float:much = 0.12 + 0.88 * part * part
+	pev(id,pev_origin,at)
+	light_set(g_Ent[id],at,much * 255.0,0.36 + 0.1 * part,now)
+
+	if(!g_Glows[id])
+	{
+		g_Glows[id] = true
+		g_Fx[id] = pev(id,pev_renderfx)
+		g_Mode[id] = pev(id,pev_rendermode)
+		pev(id,pev_renderamt,g_Amt[id])
+		pev(id,pev_rendercolor,g_Colour[id])
+	}
+	// somebody who is drawn in a way of his own (a cloak, a fade) keeps it
+	if(g_Mode[id] == kRenderNormal && g_Fx[id] == kRenderFxNone)
+	{
+		new Float:colour[3]
+		colour[0] = 60.0 + 110.0 * much
+		colour[1] = 20.0 + 70.0 * much
+		colour[2] = 90.0 + 165.0 * much
+		set_pev(id,pev_renderfx,kRenderFxGlowShell)
+		set_pev(id,pev_rendercolor,colour)
+		set_pev(id,pev_renderamt,1.0 + SHELL * much)
+	}
+
+	if(now >= g_Pulse[id])
+	{
+		new Float:every = 1.6 - 0.9 * part
+		g_Pulse[id] = now + every
+		tint(id,every,floatround(14.0 + 96.0 * much))
+		shine(at,floatround(6.0 + 14.0 * much),floatround(every * 10.0) + 1)
+	}
+	if(now >= g_Hum[id])
+	{
+		g_Hum[id] = now + 1.0
+		emit_sound(id,CHAN_STATIC,g_Sounds[SND_HOLD],0.35 + 0.5 * part,ATTN_STATIC,SND_CHANGE_PITCH | SND_CHANGE_VOL,80 + floatround(50.0 * part))
+	}
+}
+
+let_go(id,bool:lost)
+{
+	g_Held[id] = false
+	if(g_Ent[id] && pev_valid(g_Ent[id]))
+		engfunc(EngFunc_RemoveEntity,g_Ent[id])
+	g_Ent[id] = 0
+	if(!is_user_connected(id))
+		return
+
+	emit_sound(id,CHAN_STATIC,g_Sounds[SND_HOLD],0.0,ATTN_STATIC,SND_STOP,PITCH_NORM)
+	if(lost)
+		emit_sound(id,CHAN_STATIC,g_Sounds[SND_LOST],0.6,ATTN_NORM,0,PITCH_NORM)
+	// the glow is taken back only where it is still this one
+	if(g_Glows[id] && g_Mode[id] == kRenderNormal && g_Fx[id] == kRenderFxNone && pev(id,pev_renderfx) == kRenderFxGlowShell)
+	{
+		set_pev(id,pev_renderfx,g_Fx[id])
+		set_pev(id,pev_rendermode,g_Mode[id])
+		set_pev(id,pev_renderamt,g_Amt[id])
+		set_pev(id,pev_rendercolor,g_Colour[id])
+	}
+	g_Glows[id] = false
+}
+
+// Over the place: narrower and brighter at first, then out
+gone_tick(id,Float:now)
+{
+	new ent = g_GoneEnt[id],Float:age = now - g_GoneAt[id],Float:at[3]
+	if(!pev_valid(ent))
+	{
+		g_GoneEnt[id] = 0
+		return
+	}
+	if(age >= 1.4)
+	{
+		engfunc(EngFunc_RemoveEntity,ent)
+		g_GoneEnt[id] = 0
+		return
+	}
+	pev(ent,pev_origin,at)
+	light_set(ent,at,255.0 * (1.0 - age / 1.4),0.48 - 0.1 * age,now)
+}
+
+light_make(const Float:at[3])
+{
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+	if(!pev_valid(ent))
+		return 0
+
+	engfunc(EngFunc_SetModel,ent,g_Sprite)
+	engfunc(EngFunc_SetSize,ent,Float:{-1.0,-1.0,-1.0},Float:{1.0,1.0,1.0})
+	set_pev(ent,pev_classname,"arp_h9_beam")
+	set_pev(ent,pev_movetype,MOVETYPE_NOCLIP)
+	set_pev(ent,pev_solid,SOLID_NOT)
+	set_pev(ent,pev_rendermode,kRenderTransAdd)
+	set_pev(ent,pev_rendercolor,Float:{255.0,255.0,255.0})
+	light_set(ent,at,20.0,0.36,get_gametime())
+
+	return ent
+}
+
+light_set(ent,const Float:at[3],Float:amount,Float:scale,Float:now)
+{
+	if(!ent || !pev_valid(ent))
+		return
+
+	set_pev(ent,pev_renderamt,floatclamp(amount,0.0,255.0))
+	set_pev(ent,pev_scale,scale)
+	set_pev(ent,pev_frame,float(floatround(now / TICK,floatround_floor) % FRAMES))
+	engfunc(EngFunc_SetOrigin,ent,at)
+}
+
+shine(const Float:at[3],radius,tenths)
+{
+	engfunc(EngFunc_MessageBegin,MSG_PVS,SVC_TEMPENTITY,at,0)
+	write_byte(TE_DLIGHT)
+	engfunc(EngFunc_WriteCoord,at[0])
+	engfunc(EngFunc_WriteCoord,at[1])
+	engfunc(EngFunc_WriteCoord,at[2])
+	write_byte(clamp(radius,1,60))
+	write_byte(150)
+	write_byte(80)
+	write_byte(255)
+	write_byte(clamp(tenths,1,50))
+	write_byte(clamp(radius,4,40))
+	message_end()
+}
+
+// His view in the transporter's light, and clear again after those seconds
+tint(id,Float:seconds,alpha)
+{
+	if(!g_MsgFade || is_user_bot(id))
+		return
+
+	message_begin(MSG_ONE_UNRELIABLE,g_MsgFade,_,id)
+	write_short(floatround(seconds * 4096.0))
+	write_short(0)
+	write_short(0)
+	write_byte(150)
+	write_byte(90)
+	write_byte(255)
+	write_byte(clamp(alpha,0,255))
+	message_end()
+}

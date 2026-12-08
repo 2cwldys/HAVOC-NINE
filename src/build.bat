@@ -269,6 +269,12 @@ if exist "%SRC%sound\h9\trash" (
     xcopy /y /q /i "%SRC%sound\h9\trash\*.wav" "%TSROOT%\..\..\sound\h9\trash\" >nul
     echo   synced sound\h9\trash\*.wav
 )
+REM the transporter's light and sounds (apollo-rp's ARP_H9Beam)
+if exist "%SRC%sprites\h9_beam.spr" copy /y "%SRC%sprites\h9_beam.spr" "%TSROOT%\..\..\sprites\" >nul
+if exist "%SRC%sound\h9\beam" (
+    xcopy /y /q /i "%SRC%sound\h9\beam\*.wav" "%TSROOT%\..\..\sound\h9\beam\" >nul
+    echo   synced sound\h9\beam\*.wav
+)
 REM ---- client UI assets into the live mod folder ------------------------------
 REM Menu/loading background tiles and the tracker colour scheme. Kept here so a
 REM build restores them exactly like the sounds and sprites; a fresh export then
@@ -350,7 +356,7 @@ REM they stay loaded and do nothing there. Its configs (configs\arp\), models\ar
 REM sound\arp come along. Upstream's own plugins-arp.ini and modules.ini are not
 REM installed. Built by a plain build.bat, by "build.bat all" and by "build.bat apollo".
 set "ARP_SRC=%SRC%apollo-rp\base"
-set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Chars ARP_H9Trash ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Anim ARP_H9Wanted ARP_H9Switch"
+set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Chars ARP_H9Trash ARP_H9Beam ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Anim ARP_H9Wanted ARP_H9Switch"
 set "BUILD_ARP="
 if "%~1"=="" set "BUILD_ARP=1"
 for %%a in (%*) do (
