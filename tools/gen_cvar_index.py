@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-gen_cvar_index.py -- writes CVARS.md at the repository root: every cvar HAVOC 9 adds, in three parts.
+gen_cvar_index.py -- writes CVARS.md at the repository root: every cvar HAVOC 9 adds, in four parts.
 
     1. The engine   the cvars the H9 engine patches register (xash3d-h9-patches/patches/*.patch), each with the
                     description its own code gives it.
@@ -8,11 +8,14 @@ gen_cvar_index.py -- writes CVARS.md at the repository root: every cvar HAVOC 9 
                     client library (reTS/cl_dll).
     3. The plugins  the cvars of the AMX Mod X plugins: the game modes and everything H9 wrote around them
                     (src/*.sma) and the Apollo RP roleplay scripts (apollo-rp/).
+    4. msscript     the cvars of the Metamod plugin that runs the adventure (msscript/src), Master Sword Classic's own
+                    ms_* ones that it registers included.
 
-Where a cvar's description comes from, first found wins: its own code (the engine's description string, a comment
-on the line that registers it), the shipped config file's comment above it, a row of the form
-"name  default  what it does" in docs/*.txt. A cvar none of them describes is listed with its default and the file
-that registers it. TS's and Half-Life's own cvars are not listed: this is what H9 adds.
+Where a cvar's description comes from: the engine's is the string its code gives it. For the others the first found
+wins: OVERRIDES below, a row of the form "name  default  what it does" in docs/*.txt, the shipped config file's
+comment above it, its own code (a comment that names it), an entry "name ... (cvar, default ...)" of
+docs/COMMANDS.txt. A cvar none of them describes is listed with its default and the file that registers it. A
+registration that is commented out is none. TS's and Half-Life's own cvars are not listed: this is what H9 adds.
 
     python tools/gen_cvar_index.py            write CVARS.md
     python tools/gen_cvar_index.py --check    exit 1 when CVARS.md is not what the sources give (for CI)
@@ -69,12 +72,159 @@ OVERRIDES = {
     "cl_h9_arphud_icon": "the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone",
     "_h9race": "the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud)",
     "_h9arpvgui": "the userinfo key through which the server learns whether this game draws Apollo RP's menus as panels (set from cl_h9_arpvgui)",
+    # h9_shovemod, ts_floatchat
+    "shove_allow_inuse": "1: the use key shoves the player in front of you, where Apollo RP's menu of the use key (arp_h9_ctxmenu) is off; 0: it does not",
+    "shove_cooldown": "seconds before a player can shove again",
+    "shove_force": "how hard a shove is: the distance between the two players times this is the speed the other one gets",
+    "fc_red": "the red part (0 to 255) of the colour of the words over a head, for a game that does not draw them itself",
+    "fc_green": "the green part (0 to 255) of the colour of the words over a head, for a game that does not draw them itself",
+    "fc_blue": "the blue part (0 to 255) of the colour of the words over a head, for a game that does not draw them itself",
+    "fc_scale": "the size of the bubble over a head",
+    # ts_matchmode
+    "h9_fog_r": "the red part of the fog the engine draws; set by the plugin from tsm_sudden_fog_r, not by hand",
+    "h9_fog_g": "the green part of the fog the engine draws; set by the plugin from tsm_sudden_fog_g, not by hand",
+    "h9_fog_b": "the blue part of the fog the engine draws; set by the plugin from tsm_sudden_fog_b, not by hand",
+    "h9_fog_density": "how thick the fog the engine draws is (0 to 255), 0 no fog; set by the plugin from tsm_sudden_fog_density, not by hand",
+    "tsm_bot_name2": "side 2's bot name prefix; empty leaves that side's names alone",
+    "tsm_loadoutrework": "1: every class but the Mech and the Heavy buys its loadout with TS's equipment menu and keeps it for the match; 0: each class is handed its kit",
+    "tsm_mech_rocket_boom": "the explosion sprite where the Mech's rocket ends: 0 off, 1 as made, more or less to scale it",
+    "tsm_pres_siege": "for the Discord card, set by the plugin: the objectives taken on a siege map, as 2/5; empty elsewhere",
+    "tsm_pres_attack": "for the Discord card, set by the plugin: the side that attacks on a siege map (1 or 2); empty elsewhere",
+    "tsm_pres_side1": "for the Discord card, set by the plugin: how many play on side 1",
+    "tsm_pres_side2": "for the Discord card, set by the plugin: how many play on side 2",
+    "tsm_pres_alive1": "for the Discord card, set by the plugin: how many of side 1 are alive",
+    "tsm_pres_alive2": "for the Discord card, set by the plugin: how many of side 2 are alive",
+    "tsm_rp_hands": "1: on a roleplay map the first-person hands follow the model a player wears; 0: the default hands only (a change takes a map change)",
+    "tsm_squad_steer": "1: bots that follow an Officer (.follow) are steered to him when they fall behind; 0: they are not",
+    "tsm_stim": "1: everyone but the Mech has one stimpack a round; 0: no stimpacks",
+    "tsm_stim_max": "most health a stimpack gives; never above the class's own health",
+    "tsm_team1_name_h9": "side 1's team name on H9XASH, 31 characters at most; it must match mp_teamlist in ts\\game.cfg",
+    # tsrp_roambots
+    "tsrp_roambots_halt": "the chance in percent, in each second, that a bot of the Republic near you stops and searches you; 0: no searches",
+    "tsrp_roambots_halt_range": "how near a bot of the Republic is when it stops a player for a search, in units",
+    "tsrp_roambots_halt_time": "seconds a player stands still for a search, after 2 to come to a stand; who walks away is attacked",
+    "tsrp_roambots_halt_again": "seconds before the same player is stopped for a search again",
+    "tsrp_roambots_seize_range": "how far off a bot of the Republic sees an unlicensed weapon in a Proletarian's hands, in units",
+    "tsrp_roambots_ins_name": "the name of the Insurrection's bots, numbered (Insurgent 1); empty: names of the citizens' lists",
+    "tsrp_roambots_next_name": "set by the plugin for RCBot, not by hand: the name of the bot that joins next",
+    "tsrp_roambots_next_face": "set by the plugin for RCBot, not by hand: the player model of the bot that joins next",
+    "tsrp_roambots_next_team": "set by the plugin for RCBot, not by hand: the team of the bot that joins next",
+    "tsrp_roambots_targets": "set by the plugin for RCBot, not by hand: which bot is set on which player, as bot:player",
+    "tsrp_roambots_walkup": "set by the plugin for RCBot, not by hand: which bot is on its way to which player, as bot:player",
+    # Apollo RP
+    "arp_gamename": "the text of the server browser's Game column; empty leaves the game's own",
+    "arp_goddoors": "1: doors cannot be broken; 0: they can, where the map lets them",
+    "arp_h9_adventure_on": "set by the plugin, not by hand: 1 while Apollo RP runs on an adventure map",
+    "arp_h9_itemglow_time": "seconds a dropped pack glows (0 to 600); 0 gives none",
+    "arp_h9_itemglow_radius": "how far the light of a dropped pack reaches, in units (40 to 600)",
+    "arp_h9_itemglow_color": "the colour of the light of a dropped pack: red green blue, 0 to 255 each",
+    "arp_h9_plaque": "1: what a player looks at (a property door, an NPC, a player) says what it is and whose side it is on; 0: stock Apollo RP's text",
+    "arp_h9_toast": "Apollo RP's [ARP] chat lines as popups over the crosshair, for games that draw H9's panels: 0 chat only, 1 the popup in place of the chat line, 2 both",
+    "arp_hover_message": "1: looking at a player shows who he is; 0: it does not",
+    "arp_hud_panel": "1: Apollo RP's HUD goes as panels to the games that draw them; 0: everyone gets the text HUD",
+    "arp_hud_refresh": "seconds before a HUD panel that has not changed is sent again (5 to 60)",
+    "arp_items_per_page": "how many lines the console lists (arp_help and the admins' lists) show at a time",
+    "arp_teamplay_on": "set by the plugin, not by hand: 1 while TS runs Apollo RP's teams on this map",
+    "arp_respawn_time": "seconds a dead player waits before he can come back (ARP_CS: before he is brought back)",
+    "arp_h9_central_ck": "set by the plugin, not by hand: 1 while HAVOC 9's central database has permanent death on",
+    "arp_h9_char_got": "the answer to arp_h9_char for msscript, not a setting: 1 the character's record is loaded, 0 not yet",
+    "arp_h9_char_why": "the answer to arp_h9_char_del for msscript, not a setting: why a character cannot be deleted",
+    "arp_h9_wanted_for": "set by the plugin for RCBot, not by hand: the players whom the bots of the Republic or the Insurrection attack on sight",
+    "arp_h9_wanted_spare": "set by the plugin for RCBot, not by hand: the players no bot attacks, because they are cuffed or in jail",
+    "arp_h9_additem_got": "the answer to arp_h9_additem for other plugins, not a setting: how many of the items were given",
+    "arp_h9_inv_persist": "1: the places a player gave his items in the inventory are kept between his visits; 0: they are packed anew at every join",
+    "arp_h9_search_money": "1: who searches a handcuffed player can take money from his wallet too, never from the bank; 0: items only",
+    "arp_jailmod_table": "the table of the database that keeps who is in jail",
+    "arp_chat_color": "registered by Apollo RP and read by nothing: it has no effect",
+    # Apollo RP's extras
+    "arp_kevlar_penetration": "the part of the damage to head, chest and stomach that gets through an Assault Suit (0.5 is half)",
+    "arp_power_penetration": "the part of all damage that gets through Power Armor (0.1 is a tenth)",
+    "arp_blueprint_copy_factor": "how long copying a blueprint takes: the item's own time to make, times this",
+    "arp_blueprint_invent_factor": "how long inventing a blueprint takes: the item's own time to make, times this",
+    "arp_regen_time": "seconds in which a living player below 100 health gets one point back; under 0.1 stops it until the next map",
+    "arp_dm_bantime": "what happens at a warn level of 100: -1 a kick, 0 a ban for good, more a ban of that many minutes",
+    "arp_dm_increase": "how much the warn level of a killer goes up when his victim says it was deathmatching; at 100 he is thrown out",
+    "arp_dm_lower": "how much every warn level falls each arp_dm_lower_interval",
+    "arp_dm_lower_interval": "seconds between two falls of the warn levels",
+    "arp_hawkslist_keep": "seconds an advertisement stays on Hawk's List (172800 is two days)",
+    "arp_hover_flymode": "1: the hover boots fly; 0: they do nothing",
+    "arp_hover_flyspeed": "how fast the hover boots fly, units a second",
+    "arp_hover_flytrails": "1: a white trail behind who flies with the hover boots; 0: none",
+    "arp_hover_flytrailbrightness": "how bright the trail of the hover boots is (0 to 255)",
+    "arp_hover_grav": "the gravity of who flies with the hover boots, as a part of the normal one",
+    "arp_model_punish": "what a player with a model known to crash games gets: -1 a kick, 0 a ban for good, more a ban of that many minutes",
+    "arp_stock_updatetime": "seconds between two updates of the stock prices",
+    "arp_casino_npc_origin": "where the casino's NPC stands, x y z; an x of 0 places none",
+    "arp_casino_npc_angle": "which way the casino's NPC faces, in degrees",
+    "arp_casino_npc_model": "the model file of the casino's NPC",
+    "arp_application_interval": "seconds between two chat lines that tell players without a job of /apply",
+    "arp_medical_bleeddamage": "a hit of at least this much damage makes a player bleed",
+    "arp_medical_bleedout": "1: bleeding and pain can kill; 0: bleeding stops at 1 health",
+    "arp_medical_breakdamage": "a hit of more than this much damage breaks or cripples what it hits",
+    "arp_medical_hitspeed": "the running speed of a player with hurt legs or under 10 health",
+    "arp_medical_maxpain": "the most pain a player can be in; beyond it he dies, with arp_medical_bleedout 1",
+    "arp_medical_painheal": "how much pain a dose of morphine takes away",
+    "arp_character_enforcename": "1: a player's name in the game must be his character's; 0: any name",
+    "arp_character_max": "the most characters a player can have; 0: no limit",
+    "arp_murder_deathmsg": "1: the kill messages at the top of the screen are hidden; 0: they show",
+    "arp_murder_showattacker": "1: looking at a body names the killer as well as the victim; 0: the victim only",
+    "arp_murder_time": "seconds a body lies there",
+    "arp_radio_channels": "how many channels the radio has",
+    # msscript
+    "ms_version": "the version Classic's scripts check themselves against: do not change it",
+    "ms_central_enabled": "Classic's central server, which msscript has none of: leave it at 0",
+    "ms_dev_mode": "Classic's, for its scripts; msscript's own code does not read it",
+    "ms_pklevel": "Classic's, for its scripts; msscript's own code does not read it",
+    "ms_fxlimit": "Classic's, for its scripts; msscript's own code does not read it",
+    "ms_serverchar": "Classic's, for its scripts; msscript's own code does not read it",
+    "ms_hp_limit": "Classic's, for its scripts; msscript's own code does not read it",
+    "ms_devlog": "Classic's, for its scripts; msscript's own code does not read it",
+    "ms_allowdev": "Classic's, for its scripts; msscript's own code does not read it",
+    "ms_dynamicnpc": "the monster scripts loaded as a map starts, ; between them; empty: the adventure's five and the mutants",
+    "ms_fake_hp": "a test tool: above 0, the players' total health that Classic's scripts scale by is this number",
+    "ms_fake_players": "a test tool: above 0, the count of players that Classic's scripts scale by is this number",
+    "ms_debug_mem": "a test tool: above 0, the memory manager prints its count of allocations every that many seconds",
+    "msscript_botfight": "1: RCBot's bots fight the monsters that fight players; 0: they leave them alone",
+    "msscript_bodytime": "seconds the body of a dead monster lies there while something is left on it to take, at least 20",
+    "msscript_central": "set by Apollo RP's plugin, not by hand: 1 while the characters are HAVOC 9's central ones",
+    "msscript_central_got": "the answer to the msscript_central commands for Apollo RP's plugin, not a setting",
+    "msscript_classes": "1: a character of the adventure has a class (Heavy, Recon or Engineer); 0: plain characters only",
+    "msscript_difficulty": "how hard the adventure is: it multiplies the monsters' damage, health and number (0.1 to 5)",
+    "msscript_found_wear": "how worn a gun picked up on a roleplay map is, from and to: 0 as new, 15 broken",
+    "msscript_fuel": "how often a killed monster has ship fuel on its body, in percent of the usual chance; 0: never",
+    "msscript_gear": "1: one inventory and one wallet with Apollo RP, where arp_h9_gear is 1 too; 0: the adventure keeps its own",
+    "msscript_gear_got": "the answer to the msscript_gear commands for Apollo RP's plugin, not a setting",
+    "msscript_grenades": "how often a killed monster has M61 Grenades on its body, in percent of the usual chance; 0: never",
+    "msscript_hostiles": "set by msscript, not by hand: how many monsters that fight players are alive",
+    "msscript_knockaway": "the chance in percent that a mutant's blow knocks the weapon out of a player's hands; 0: never",
+    "msscript_knockaway_gap": "seconds in which a mutant's blow takes a player's weapon once at most",
+    "msscript_leavetime": "seconds a player stands still before his character is saved and leaves the world; 0: at once",
+    "msscript_martial": "1: on adventure maps a character's Martial Arts level unlocks the moves of the bare hands; 0: every move from the start",
+    "msscript_mode": "which of msscript's modes a map plays: auto (by the map's name), adventure, rp, survival or off",
+    "msscript_mutants": "how many mutants may be alive at once on roleplay maps and in the match modes (0 to 16); 0: none",
+    "msscript_mutants_all": "1: mutants in every game mode; 0: on roleplay maps only (read as a map starts)",
+    "msscript_mutants_every": "seconds between two mutants, on average",
+    "msscript_mutants_spot": "how many of the mutants alive may have come at the same spot; 0: no limit",
+    "msscript_noclip_hide": "1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever",
+    "msscript_probe_bots": "a test tool: 1, bots count as the adventure's players (leave it at 0 in play)",
+    "msscript_skill_got": "the answer to msscript_skill for Apollo RP's plugin, not a setting",
+    "msscript_slowmonsters": "1: a player's slow motion slows the monsters he sees too; 0: they keep their speed",
+    "msscript_soundlog": "a test tool: 1, every sound a script starts or stops is said on the console",
+    "msscript_soundreach": "how far monsters are heard, times the normal reach; 0: as their scripts have it",
+    "msscript_wear": "how many full clips a gun fires from new to broken; 0: nothing wears (only with the inventory shared with Apollo RP)",
+    # the client library
+    "cl_h9_shiptravel": "your game goes along when the ship you are aboard flies to another server or to open space (1); 0: it stays on this server",
+    # entries that need their surroundings
+    "h9_ship_devtrip": "a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server",
+    "arp_h9_siege": "the towns in siege now, by their keys (pc, or al xe), or all; 0 names none. Needs arp_teamplay 1 (docs\\ARP_SIEGE.txt)",
 }
 
 
 def good(text):
     """Whether a harvested description reads as a whole thought: not a heading, not a fragment."""
     text = brief(text)
+    if text.startswith("(cvar"):  # the heading of an entry (doc_entries), read as a row
+        return False
     letters = [c for c in text if c.isalpha()]
     if len(text) < 18 or not letters:
         return False
@@ -116,6 +266,26 @@ def doc_rows(names):
                     break
                 body += " " + follow.strip()
             found[m.group(2)] = body
+    return found
+
+
+def doc_entries(names):
+    """name -> text, from the entries of docs/COMMANDS.txt: "name <values>   (cvar, default x)" with the text indented below it.
+    An entry that several cvars share describes none of them by itself and is left out."""
+    found = {}
+    lines = text_of(ROOT / "docs" / "COMMANDS.txt").split("\n")
+    head = re.compile(r"^( {1,3})([a-z][a-z0-9_]{3,})\s.*\(cvar\b")
+    for i, line in enumerate(lines):
+        m = head.match(line)
+        if not m or m.group(2) not in names or m.group(2) in found or head.match(lines[i - 1]):
+            continue
+        body = []
+        for follow in lines[i + 1:i + 12]:
+            if not follow.strip() or len(follow) - len(follow.lstrip()) <= len(m.group(1)):
+                break
+            body.append(follow.strip())
+        text = re.sub(r"\s*\(msscript\\[^)]*\)", "", " ".join(body))
+        found[m.group(2)] = re.sub(r"^Server cvar[:,]\s*", "", text)
     return found
 
 
@@ -238,6 +408,11 @@ STOCK = {"admin", "adminchat", "admincmd", "adminhelp", "adminslots", "adminvote
          "menufront", "multilingual", "nextmap", "pausecfg", "plmenu", "pluginmenu", "scrollmsg", "statscfg", "telemenu", "timeleft"}
 
 
+def live(source):
+    """The source without its comments; what is in quotes stays."""
+    return re.sub(r'"(?:\^.|[^"\n])*"|/\*.*?\*/|//[^\n]*', lambda m: m.group(0) if m.group(0)[0] == '"' else " ", source, flags=re.S)
+
+
 def plugin_sources():
     """(group, plugin name, path): the H9 plugins in src/, then Apollo RP's base scripts and each extra's."""
     out = [("H9 plugins", p.stem, p) for p in tracked("src/*.sma") if p.stem not in STOCK]
@@ -261,7 +436,7 @@ def plugin_cvars():
         found = {}
         defines = dict(CONST_TEXT.findall(source))
         defines.update(DEFINE_TEXT.findall(source))
-        for m in REGISTER.finditer(source):
+        for m in REGISTER.finditer(live(source)):
             if m.group(2) is not None:
                 found.setdefault(m.group(1), m.group(2))
             elif m.group(3) in defines:
@@ -277,6 +452,30 @@ def plugin_cvars():
     return plugins
 
 
+# ---- 4. msscript ----------------------------------------------------------------------------------------------
+# "static cvar_t s_Name = {"name", "default", flags};" and the rows of "static cvar_t s_Cvars[] = { {...}, ... };"
+MS_ONE = re.compile(r'^static\s+cvar_t\s+\w+\s*=\s*(\{[^\n]*)', re.M)
+MS_TABLE = re.compile(r'^static\s+cvar_t\s+\w+\[\]\s*=\s*\{\n(.*?)^\};', re.M | re.S)
+MS_ROW = re.compile(r'\{\s*"([^"]+)"\s*,\s*(?:"([^"]*)"|([A-Za-z_]\w*))[^}\n]*\}[;,]?[ \t]*(?://+[ \t]*([^\n]*))?')
+
+
+def msscript_cvars():
+    rows = {}
+    macros = {}
+    for header in tracked("msscript/src/compat/*.h"):
+        for m in re.finditer(r'^[ \t]*#define[ \t]+(\w+)[ \t]+"([^"]*)"', text_of(header), re.M):
+            macros.setdefault(m.group(1), m.group(2))
+    for path in tracked("msscript/src/host/*.cpp", "msscript/src/plugin/*.cpp", "msscript/src/character/*.cpp", "msscript/src/monsters/*.cpp"):
+        source = text_of(path)
+        for text in MS_ONE.findall(source) + MS_TABLE.findall(source):
+            for m in MS_ROW.finditer(text):
+                name = m.group(1)
+                default = m.group(2) if m.group(2) is not None else macros.get(m.group(3), "")
+                rows.setdefault(name, dict(name=name, default=default, file=path.relative_to(ROOT).as_posix(),
+                                           desc=(m.group(4) or "").strip() or code_comment(source, name)))
+    return sorted(rows.values(), key=lambda r: r["name"])
+
+
 # ---- the page -------------------------------------------------------------------------------------------------
 def md_table(head, rows):
     lines = ["| " + " | ".join(head) + " |", "|" + "|".join("---" for _ in head) + "|"]
@@ -288,20 +487,22 @@ def build():
     engine = engine_cvars()
     module = module_cvars()
     plugins = plugin_cvars()
-    known = {r["name"] for r in engine} | {r["name"] for r in module} | {r["name"] for p in plugins for r in p["rows"]}
+    msscript = msscript_cvars()
+    known = {r["name"] for r in engine + module + msscript} | {r["name"] for p in plugins for r in p["rows"]}
     docs = doc_rows(known)
+    entries = doc_entries(known)
 
     def describe(name, *own):
-        for text in (OVERRIDES.get(name, ""), docs.get(name, ""), *own):
+        for text in (OVERRIDES.get(name, ""), docs.get(name, ""), *own, entries.get(name, "")):
             if text and text.strip() and (name in OVERRIDES and text == OVERRIDES[name] or good(text)):
                 return brief(text)
         return "(no description yet)"
 
     out = ["# Cvar index", "",
-           "Every cvar HAVOC 9 adds, in three parts: the **engine**, the **module** (the mod's own game and client libraries) and the",
-           "**plugins** (the game modes and everything around them, and the Apollo RP roleplay scripts). TS's and Half-Life's own cvars",
-           "are not listed. This file is written by [tools/gen_cvar_index.py](tools/gen_cvar_index.py) from the sources, so it is as",
-           "current as the last time that was run.", "",
+           "Every cvar HAVOC 9 adds, in four parts: the **engine**, the **module** (the mod's own game and client libraries), the",
+           "**plugins** (the game modes and everything around them, and the Apollo RP roleplay scripts) and **msscript** (the adventure).",
+           "TS's and Half-Life's own cvars are not listed. This file is written by [tools/gen_cvar_index.py](tools/gen_cvar_index.py) from",
+           "the sources, so it is as current as the last time that was run.", "",
            "> [!IMPORTANT]",
            "> **Normal The Specialists 3.0 stays fully playable.** Everything below has a stock \"off\" or a default that leaves the game as",
            "> TS plays it: for example `h9_customweapons 0` gives TS 3.0's own weapons, `h9_customhands 0` its own hands and `h9_customvgui 0`",
@@ -313,7 +514,8 @@ def build():
            "`h9_customvgui`) are the player's own and are kept in their `config.cfg`.", "",
            "- [Part 1: the engine](#part-1-the-engine)",
            "- [Part 2: the module](#part-2-the-module-the-mods-own-libraries)",
-           "- [Part 3: the plugins](#part-3-the-plugins)", ""]
+           "- [Part 3: the plugins](#part-3-the-plugins)",
+           "- [Part 4: msscript](#part-4-msscript)", ""]
 
     # 1. engine
     own = [r for r in engine if not (r["name"].startswith("_") or "READ_ONLY" in r["flags"])]
@@ -350,13 +552,23 @@ def build():
                         [[f"`{r['name']}`", f"`{r['default']}`" if r["default"] != "" else "(empty)",
                           cell(describe(r["name"], r["cfgdesc"], r["codedesc"]))] for r in plugin["rows"]])
         out += [""]
-    return plain("\n".join(out)) + "\n", engine, module, plugins, docs
+
+    # 4. msscript
+    out += ["## Part 4: msscript", "",
+            "The Metamod plugin that runs the adventure: its monsters, items and characters, and the mutants of the other modes. All of these are",
+            "server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic's own, which its scripts look for.", ""]
+    out += md_table(["Cvar", "Default", "What it does", "In"],
+                    [[f"`{r['name']}`", f"`{r['default']}`" if r["default"] != "" else "(empty)", cell(describe(r["name"], r["desc"])), f"`{r['file']}`"]
+                     for r in msscript])
+    out += [""]
+    return plain("\n".join(out)) + "\n", engine, module, plugins, msscript
 
 
 def main():
-    page, engine, module, plugins, docs = build()
-    undescribed = sum(1 for p in plugins for r in p["rows"] if f"| `{r['name']}` |" in page and page.split(f"| `{r['name']}` |")[1].split("\n")[0].rstrip().endswith("| (no description yet) |"))
-    summary = f"engine {len(engine)}, module {len(module)}, plugins {sum(len(p['rows']) for p in plugins)} in {len(plugins)} files; {undescribed} plugin rows without a description"
+    page, engine, module, plugins, msscript = build()
+    undescribed = page.count("| (no description yet) |")
+    summary = (f"engine {len(engine)}, module {len(module)}, plugins {sum(len(p['rows']) for p in plugins)} in {len(plugins)} files, msscript {len(msscript)}; "
+               f"{undescribed} rows without a description")
     if "--check" in sys.argv:
         current = OUT.read_text(encoding="utf-8").replace("\r\n", "\n") if OUT.exists() else ""
         if current != page:

@@ -1,9 +1,9 @@
 # Cvar index
 
-Every cvar HAVOC 9 adds, in three parts: the **engine**, the **module** (the mod's own game and client libraries) and the
-**plugins** (the game modes and everything around them, and the Apollo RP roleplay scripts). TS's and Half-Life's own cvars
-are not listed. This file is written by [tools/gen_cvar_index.py](tools/gen_cvar_index.py) from the sources, so it is as
-current as the last time that was run.
+Every cvar HAVOC 9 adds, in four parts: the **engine**, the **module** (the mod's own game and client libraries), the
+**plugins** (the game modes and everything around them, and the Apollo RP roleplay scripts) and **msscript** (the adventure).
+TS's and Half-Life's own cvars are not listed. This file is written by [tools/gen_cvar_index.py](tools/gen_cvar_index.py) from
+the sources, so it is as current as the last time that was run.
 
 > [!IMPORTANT]
 > **Normal The Specialists 3.0 stays fully playable.** Everything below has a stock "off" or a default that leaves the game as
@@ -19,6 +19,7 @@ A preset swaps whole config files. The console and `rcon` set a cvar until the n
 - [Part 1: the engine](#part-1-the-engine)
 - [Part 2: the module](#part-2-the-module-the-mods-own-libraries)
 - [Part 3: the plugins](#part-3-the-plugins)
+- [Part 4: msscript](#part-4-msscript)
 
 ## Part 1: the engine
 
@@ -152,10 +153,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_body_cut` | `14` | H9: how far under the eyes the first-person body's spine is cut, in units | client library |
 | `cl_h9_body_front` | `1` | H9: kick legs drawn in front of walls and players, as the view model is (0 in the world) | client library |
 | `cl_h9_buyauto` | `1` | the equipment menu comes up by itself when the server opens a buy window (1), in the freeze of a round under tsm_loadoutrework 1; 0: only the buy key (bind one to "buy") | client library |
-| `cl_h9_charnames` | `1` | the scoreboard: 1 the character's name, 2 the player's behind it, 0 the player's only | client library |
+| `cl_h9_charnames` | `1` | the scoreboard on roleplay and adventure maps: the name of the character (1), the player's name behind it as well (2), the player's name only (0). | client library |
 | `cl_h9_ctxmenu` | `1` | the menu of the use key (E) on a player (1): a list of what you can do to him, with a cursor, in place of the exchange offer; greyed rows say why they cannot be chosen. | client library |
 | `cl_h9_faction_place` | (empty) | "": in the middle, as large as at first | client library |
-| `cl_h9_factionwin` | `1` | (no description yet) | client library |
+| `cl_h9_factionwin` | `1` | /faction as a window (1), where the server has it (arp_h9_faction_window); 0: its text menus. | client library |
 | `cl_h9_gestures` | `1` | the arm moves players' models show with the red laser MG42 (1): on a reload the left hand goes down to the drum and back, then up to the cover and back; when the bipod unfolds or | client library |
 | `cl_h9_keys_rally` | `rally` | (no description yet) | client library |
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
@@ -187,7 +188,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_rallysnd_3dchannels` | `4` | (HL Rally's rally_sound_3dchannels, 4); cl_h9_racefx_marks (the marks' switch, HL Rally's rally_skid) | client library |
 | `cl_h9_rallyview` | `4` | 0 chase, 2 bonnet, 3 side, 4 interior; a new map sets it to 4 (HL Rally: chase) | client library |
 | `cl_h9_scoreboard_scroll` | `1` | a scoreboard column too long for the board even at its shortest rows scrolls (1): the mouse wheel, or PgUp/PgDn, while the board is held open -- the column under the pointer, | client library |
-| `cl_h9_shiptravel` | `1` | (no description yet) | client library |
+| `cl_h9_shiptravel` | `1` | your game goes along when the ship you are aboard flies to another server or to open space (1); 0: it stays on this server | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
 | `cl_h9_tts` | `1` | spoken chat (1): when a server has h9_texttospeech 1, what players near you say is read out by your own voices (Windows SAPI; the browser's in the web client). | client library |
 | `cl_h9_tts_engine` | `system` | which voices speak (saved) | client library |
@@ -214,7 +215,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_vgui_top` | `0` | how far down panels may start, from the top of the screen: 0 for 1.5% of the height (16 px at 1080); TS's own notices stand beneath the panels at the top (0) | client library |
 | `cl_h9_watersounds` | `1` | H9: splashes, the blast in water, the whizz under water (0 off) | client library |
 | `cl_h9_watertrails` | `1` | H9: bubbles along the part of a round's path under water (0 off) | client library |
-| `cl_h9_wrist` | `1` | H9: my left wrist comes up with its light while an Apollo RP window or menu is open (0: only the others see it) | client library |
+| `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
 | `h9_ctxanim` | `1` | (no description yet) | server library |
 | `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
@@ -241,8 +242,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_rally_debug` | `0` | (no description yet) | server library |
 | `h9_rally_log` | `0` | (no description yet) | server library |
 | `h9_ship_answer` | (empty) | (no description yet) | server library |
-| `h9_ship_devport` | `h9_tsrp_hive` | (cvar, default h9_tsrp_hive) | server library |
-| `h9_ship_devtrip` | `0` | (cvar, default 0, not saved) | server library |
+| `h9_ship_devport` | `h9_tsrp_hive` | The port h9_ship_dock goes to when the ship did not come from one. | server library |
+| `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `mp_joinmidrace` | `1` | (no description yet) | server library |
 | `mp_racelaps` | `0` | (no description yet) | server library |
 | `mp_racewarmup` | `10` | (no description yet) | server library |
@@ -378,9 +379,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `shove_allow_inuse` | `1` | (no description yet) |
-| `shove_cooldown` | `10` | (no description yet) |
-| `shove_force` | `7` | (no description yet) |
+| `shove_allow_inuse` | `1` | 1: the use key shoves the player in front of you, where Apollo RP's menu of the use key (arp_h9_ctxmenu) is off; 0: it does not |
+| `shove_cooldown` | `10` | seconds before a player can shove again |
+| `shove_force` | `7` | how hard a shove is: the distance between the two players times this is the speed the other one gets |
 
 #### h9_staticprops
 
@@ -458,14 +459,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `fc_blue` | `255` | (no description yet) |
+| `fc_blue` | `255` | the blue part (0 to 255) of the colour of the words over a head, for a game that does not draw them itself |
 | `fc_enabled` | `1` | float chat on: typing bubbles and words over heads; 0 off for everyone |
-| `fc_green` | `215` | (no description yet) |
+| `fc_green` | `215` | the green part (0 to 255) of the colour of the words over a head, for a game that does not draw them itself |
 | `fc_hold` | `5.0` | seconds a line stays over a head, and 0.04 more for each character of it |
 | `fc_range` | `1100` | how far away a talker's words still show: a line is hidden past it, whatever is left of its hold |
-| `fc_red` | `150` | (no description yet) |
+| `fc_red` | `150` | the red part (0 to 255) of the colour of the words over a head, for a game that does not draw them itself |
 | `fc_rise` | `24.0` | how far above the eyes the bubble sits (it follows a duck, prone or a dive) |
-| `fc_scale` | `0.20` | (no description yet) |
+| `fc_scale` | `0.20` | the size of the bubble over a head |
 | `fc_self` | `0` | 1: every player is sent his own words too (an H9 game draws them over his own head, another gets them centred near the top of his screen), whatever his game |
 | `fc_y_tweak` | `1.0` | the hudmessage words' height on a screen that is not 4:3 |
 | `h9_floatchat_bubble` | `1` | 1: a client that draws the words itself (cl_h9_chatbubble 1) is sent each line once, as H9Say, in place of the hudmessage; 0: every client gets the hudmessage |
@@ -487,10 +488,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_hidenames` | `1` | on a roleplay map (Apollo RP in use) an H9 game draws none of the names TS puts over the player the crosshair is on (red for anyone there, there being no sides); 0: TS's names as before. |
 | `arp_h9_hideteamdots` | `1` | on a roleplay map (Apollo RP in use, where the teams follow the jobs) an H9 game leaves out the small green dot TS draws over each teammate's head; 0: TS's dots as before. |
 | `h9_customhands` | `1` | custom first-person hands and kicking legs: 1 the generated hands: every player's hands, sleeves and kick pants and boots made from the texture of the player |
-| `h9_fog_b` | `0` | (no description yet) |
-| `h9_fog_density` | `0` | (no description yet) |
-| `h9_fog_g` | `0` | (no description yet) |
-| `h9_fog_r` | `0` | (no description yet) |
+| `h9_fog_b` | `0` | the blue part of the fog the engine draws; set by the plugin from tsm_sudden_fog_b, not by hand |
+| `h9_fog_density` | `0` | how thick the fog the engine draws is (0 to 255), 0 no fog; set by the plugin from tsm_sudden_fog_density, not by hand |
+| `h9_fog_g` | `0` | the green part of the fog the engine draws; set by the plugin from tsm_sudden_fog_g, not by hand |
+| `h9_fog_r` | `0` | the red part of the fog the engine draws; set by the plugin from tsm_sudden_fog_r, not by hand |
 | `sv_visiblemaxplayers` | `-1` | a stand-in made on Xash only, for AMXX's adminslots plugin |
 | `tsm_addtime` | `150` | the most one fall puts back, in seconds |
 | `tsm_alarm` | `1` | the siren from the first attack on |
@@ -513,7 +514,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_bot_flow_step` | `1` | bots put on their sides, named and classed each step of the bot flow |
 | `tsm_bot_loadout` | `0` | arm bots from their class |
 | `tsm_bot_name1` | `Enforcer` | side 1's bot name prefix |
-| `tsm_bot_name2` | `Insurgent` | (no description yet) |
+| `tsm_bot_name2` | `Insurgent` | side 2's bot name prefix; empty leaves that side's names alone |
 | `tsm_bot_names` | `1` | rename bots after their side |
 | `tsm_bot_powerups` | `0` | 0: no bot walks to, uses or is handed a powerup, wins a kill award (slow motion, the Specialist's kung fu) or leaves a slow-motion kill bubble, while the match |
 | `tsm_bot_ready` | `1` | count bots as ready |
@@ -598,7 +599,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_live_minplayers` | (empty) | gate off: players needed on EACH side to start at once; empty or 0 = not used |
 | `tsm_live_wait` | (empty) | gate off: seconds to wait; with this and tsm_live_minplayers both empty it waits 45 |
 | `tsm_loadout` | `9:3,25:0` | what a player spawns holding without a class (id:clips pairs) |
-| `tsm_loadoutrework` | `0` | (no description yet) |
+| `tsm_loadoutrework` | `0` | 1: every class but the Mech and the Heavy buys its loadout with TS's equipment menu and keeps it for the match; 0: each class is handed its kit |
 | `tsm_lock_teams` | `1` | refuse side changes once a match is under way |
 | `tsm_logging` | `0` | the plugin's own log lines on |
 | `tsm_lr_buy_seconds` | `20` | tsm_lr_lock 0 only: seconds after a respawn wave that the menu stays open, for one change (the freeze is open throughout) |
@@ -615,7 +616,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_mech_laser_mult` | `1.15` | what the laser rifle's and the red laser MG42's damage to a Mech is multiplied by, before the Mech's armour; 1.0 off |
 | `tsm_mech_nodrop` | `1` | on it lets a Mech go of no weapon (no disarm, no drop, no death scatter), and while tsm_loadoutrework is on |
 | `tsm_mech_nopickup` | `1` | 1: a Mech takes no weapon from the floor, neither one another player dropped nor one lying on the map: the use key does nothing while one is within reach (he is told) and |
-| `tsm_mech_rocket_boom` | `1` | (no description yet) |
+| `tsm_mech_rocket_boom` | `1` | the explosion sprite where the Mech's rocket ends: 0 off, 1 as made, more or less to scale it |
 | `tsm_mech_rocket_flash` | `1` | the launcher's muzzle flash (a sprite and a light at the muzzle): 0 off, 1 the size the sprite was made for, more or less to scale it |
 | `tsm_mech_rocket_smoke` | `1` | the smoke trail behind his rocket in flight: 0 off, 1 as made, more or less to scale its width |
 | `tsm_mech_trail_max` | `6` | bullets of one Mech in the air at once (1 to 16) |
@@ -650,14 +651,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_officerspawn` | `0` | 1 brings a respawn wave back beside the side's living Officer instead of its spawn points |
 | `tsm_pool_base` | `16` | a side's reinforcements as the round goes live: this, and |
 | `tsm_pool_perplayer` | `4` | this for every player on the side, bots included |
-| `tsm_pres_alive1` | (empty) | (no description yet) |
-| `tsm_pres_alive2` | (empty) | (no description yet) |
-| `tsm_pres_attack` | (empty) | (no description yet) |
+| `tsm_pres_alive1` | (empty) | for the Discord card, set by the plugin: how many of side 1 are alive |
+| `tsm_pres_alive2` | (empty) | for the Discord card, set by the plugin: how many of side 2 are alive |
+| `tsm_pres_attack` | (empty) | for the Discord card, set by the plugin: the side that attacks on a siege map (1 or 2); empty elsewhere |
 | `tsm_pres_mode` | (empty) | the claimed mode's key, for the Discord card |
 | `tsm_pres_prog` | (empty) | the claimed mode's progress, as it last said it |
-| `tsm_pres_side1` | (empty) | (no description yet) |
-| `tsm_pres_side2` | (empty) | (no description yet) |
-| `tsm_pres_siege` | (empty) | (no description yet) |
+| `tsm_pres_side1` | (empty) | for the Discord card, set by the plugin: how many play on side 1 |
+| `tsm_pres_side2` | (empty) | for the Discord card, set by the plugin: how many play on side 2 |
+| `tsm_pres_siege` | (empty) | for the Discord card, set by the plugin: the objectives taken on a siege map, as 2/5; empty elsewhere |
 | `tsm_regen_amount` | `10` | health back each tick |
 | `tsm_regen_interval` | `15.0` | seconds between ticks |
 | `tsm_regen_pause` | `15.0` | seconds unhurt before it starts again |
@@ -673,7 +674,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_roundend_delay` | `4.0` | seconds from the last enemy dying to the round ending |
 | `tsm_rounds` | `9` | best of: 9 is first to 5 |
 | `tsm_roundtime` | `300` | the round's time limit, in seconds |
-| `tsm_rp_hands` | `1` | (no description yet) |
+| `tsm_rp_hands` | `1` | 1: on a roleplay map the first-person hands follow the model a player wears; 0: the default hands only (a change takes a map change) |
 | `tsm_rp_hands_droid` | `1` | 1 a droid wears the metal arms of its type (insdroid_bot the insurgent droid's, any other droid the msr droid's); 0 every droid the msr droid's, and 21 MB less to |
 | `tsm_rp_hands_ins` | `xccp,ins_` | the same for the insurgent hands |
 | `tsm_rp_hands_msr` | `repu,rh_` | words (commas, any case) of a player model name that give the msr hands on a roleplay map; read at once |
@@ -723,12 +724,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_squad_dist` | `280` | how close a squad bot keeps; inside it, rcbot steers [cfg 160] |
 | `tsm_squad_leash` | `50` | how far out counts as lost: 3 seconds out there and the bot is brought back |
 | `tsm_squad_speed` | `240` | how fast squad bots are steered |
-| `tsm_squad_steer` | `1` | (no description yet) |
+| `tsm_squad_steer` | `1` | 1: bots that follow an Officer (.follow) are steered to him when they fall behind; 0: they are not |
 | `tsm_squad_warp` | `1200` | beyond this a bot is warped to the Officer at once |
 | `tsm_startsound` | `1` | each side's own stinger one second into a round |
-| `tsm_stim` | `1` | (no description yet) |
+| `tsm_stim` | `1` | 1: everyone but the Mech has one stimpack a round; 0: no stimpacks |
 | `tsm_stim_glow` | `1.5` | seconds of its red glow |
-| `tsm_stim_max` | `50` | (no description yet) |
+| `tsm_stim_max` | `50` | most health a stimpack gives; never above the class's own health |
 | `tsm_stim_min` | `25` | least health it gives |
 | `tsm_stim_shell` | `16` | that glow's thickness |
 | `tsm_sudden_death` | `60` | the last N seconds of a round go "sudden"; 0 is off |
@@ -741,7 +742,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_sweep_drops` | `1` | remove what players dropped, at each round's start |
 | `tsm_team1_label` | `the Middle Sea Republic` | Long names shown in the "Pick a side" menu. |
 | `tsm_team1_name` | (empty) | side 1's TS team name on the GoldSrc package, 15 characters at most [cfg msr] |
-| `tsm_team1_name_h9` | `Middle Sea Republic` | (no description yet) |
+| `tsm_team1_name_h9` | `Middle Sea Republic` | side 1's team name on H9XASH, 31 characters at most; it must match mp_teamlist in ts\game.cfg |
 | `tsm_team1_short` | (empty) | side 1's short name on the score line [cfg MSR] |
 | `tsm_team2_label` | `the Insurrectionists` | Long names shown in the "Pick a side" menu. |
 | `tsm_team2_name` | (empty) | side 2's [cfg insurgents] |
@@ -856,13 +857,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_defend_time` | `30` | seconds it goes on without being hurt again before it lets him be (RCBot reads it) |
 | `tsrp_roambots_factions` | (empty) | set by the plugin, not by hand: each faction's bot as "slot:hostile:towns" (RCBot reads it) |
 | `tsrp_roambots_god` | `0` | 1: citizens cannot be hurt |
-| `tsrp_roambots_halt` | `0` | The chance, in percent and in each second, that a patrol of the Republic within tsrp_roambots_halt_range of you says Halt and searches you. |
-| `tsrp_roambots_halt_again` | `300` | How near, how many seconds the search takes, and how many seconds until the same player is stopped again. |
-| `tsrp_roambots_halt_range` | `220` | How near, how many seconds the search takes, and how many seconds until the same player is stopped again. |
-| `tsrp_roambots_halt_time` | `5` | How near, how many seconds the search takes, and how many seconds until the same player is stopped again. |
+| `tsrp_roambots_halt` | `0` | the chance in percent, in each second, that a bot of the Republic near you stops and searches you; 0: no searches |
+| `tsrp_roambots_halt_again` | `300` | seconds before the same player is stopped for a search again |
+| `tsrp_roambots_halt_range` | `220` | how near a bot of the Republic is when it stops a player for a search, in units |
+| `tsrp_roambots_halt_time` | `5` | seconds a player stands still for a search, after 2 to come to a stand; who walks away is attacked |
 | `tsrp_roambots_ins_count` | `0` | bots of the Insurrection, the same [cfg 3] |
 | `tsrp_roambots_ins_models` | `XCCPRurik:m;XCCPRurik_scuffed:m;XCCPsgts:m;XCCPsgts_helmet_off:m;XCCPSoldier-wartorn:m;ins_proletarian:m;ins_prole_helm:m;ins_prole_fem:f;ins_prole_bfem:f` | Their faces while Apollo RP does not force the factions' models (arp_h9_forcemodel 0), as tsrp_roambots_models: ";" between, each with its gender. |
-| `tsrp_roambots_ins_name` | (empty) | The names of the Republic's and the Insurrection's bots, numbered: Enforcer 1, Enforcer 2. |
+| `tsrp_roambots_ins_name` | (empty) | the name of the Insurrection's bots, numbered (Insurgent 1); empty: names of the citizens' lists |
 | `tsrp_roambots_insurgency` | `0` | 1: the citizens are insurgents; set by .insurgency and .civilians, or by a mapconfig (RCBot reads it) |
 | `tsrp_roambots_insurgent_drop` | `1` | what a dying insurgent leaves on the ground: 1 the gun in its hands, 0 nothing |
 | `tsrp_roambots_insurgent_models` | `proletarian_healthy:ins_prole_helm;proletarian:ins_proletarian;prole_fem:ins_prole_fem;prole_bfem:ins_prole_bfem` | "civilian:insurgent" pairs of faces, ";" between them. |
@@ -872,31 +873,31 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_models` | `proletarian_healthy:m;proletarian:m;prole_fem:f;prole_bfem:f` | The faces they wear, ";" between model names (ts\models\player\&lt;name&gt;\&lt;name&gt;.mdl), each with its gender after a colon: ":f" a woman, ":m" a man; a model without one is neither. |
 | `tsrp_roambots_msr_count` | `0` | bots of the Middle Sea Republic always out while team play runs, before the citizens in the same slots [cfg 3] |
 | `tsrp_roambots_msr_models` | `RepuTengu:m;reputengu_dust:m;reputengu_soot:m;reputengu_mud:m;repuheavy_pack:m;RepuHeavyM:m;repuheavy_fem:f;repuheavy_fem_pack:f` | Their faces while Apollo RP does not force the factions' models (arp_h9_forcemodel 0), as tsrp_roambots_models: ";" between, each with its gender. |
-| `tsrp_roambots_msr_name` | (empty) | The names of the Republic's and the Insurrection's bots, numbered: Enforcer 1, Enforcer 2. |
+| `tsrp_roambots_msr_name` | (empty) | the name of the Republic's bots, numbered (Enforcer 1); empty: names of the citizens' lists [cfg Enforcer] |
 | `tsrp_roambots_msr_weapons` | `5:3,22:2` | the Republic's bots' weapons, as tsrp_roambots_insurgent_weapons (M4A1, Glock 20), which the Insurrection's bots carry |
 | `tsrp_roambots_names` | (empty) | names for a face with no gender; empty: the plugin's own 16 |
 | `tsrp_roambots_names_f` | (empty) | women's names, ";" between; empty: the plugin's own 40 |
 | `tsrp_roambots_names_m` | (empty) | men's names; empty: the plugin's own 40 |
-| `tsrp_roambots_next_face` | (empty) | (no description yet) |
-| `tsrp_roambots_next_name` | (empty) | (no description yet) |
-| `tsrp_roambots_next_team` | (empty) | (no description yet) |
+| `tsrp_roambots_next_face` | (empty) | set by the plugin for RCBot, not by hand: the player model of the bot that joins next |
+| `tsrp_roambots_next_name` | (empty) | set by the plugin for RCBot, not by hand: the name of the bot that joins next |
+| `tsrp_roambots_next_team` | (empty) | set by the plugin for RCBot, not by hand: the team of the bot that joins next |
 | `tsrp_roambots_pace` | `1.0` | seconds between one citizen's taking up arms (.insurgency) or standing down (.civilians) and the next's, at least 0.1 (0.25 was the fixed step before): |
 | `tsrp_roambots_patrol` | `1` | 1: a faction's bot keeps to the towns its faction holds (siege.ini, zones.ini); 0: anywhere |
 | `tsrp_roambots_pause` | `40` | percent chance of a pause before each walk (RCBot reads it) |
-| `tsrp_roambots_reload` | `5` | (no description yet) |
+| `tsrp_roambots_reload` | `5` | seconds between two reloads an armed bot is made to start; a full gun ignores it; 0: never |
 | `tsrp_roambots_reserve` | `2` | slots always kept free for real players (at least 1) |
-| `tsrp_roambots_resupply` | `20` | (no description yet) |
-| `tsrp_roambots_seize` | `0` | 1: a patrol that sees a Proletarian holding a weapon they have no licence for walks up, cuffs them, takes that weapon, fines them and lets them go. |
-| `tsrp_roambots_seize_range` | `700` | 1: a patrol that sees a Proletarian holding a weapon they have no licence for walks up, cuffs them, takes that weapon, fines them and lets them go. |
-| `tsrp_roambots_shove` | `0` | 1: a bot you shove attacks you when you are of another side, or when you are both Proletarians. |
+| `tsrp_roambots_resupply` | `20` | seconds between two refills of an armed bot's spare rounds; 0: never |
+| `tsrp_roambots_seize` | `0` | 1: a bot of the Republic that sees a Proletarian hold a weapon he has no licence for walks up, cuffs him, takes it, fines him and lets him go [cfg 1] |
+| `tsrp_roambots_seize_range` | `700` | how far off a bot of the Republic sees an unlicensed weapon in a Proletarian's hands, in units |
+| `tsrp_roambots_shove` | `0` | 1: a bot you shove attacks you, unless it is of your own faction; two Proletarians count as strangers; 0: never [cfg 1] |
 | `tsrp_roambots_speed` | `120` | the walk, units a second (RCBot reads it) |
 | `tsrp_roambots_talk` | `40` | percent chance that two citizens who meet stop to talk; 0: never |
 | `tsrp_roambots_talk_range` | `150` | how close two citizens are when they stop to talk (units) |
-| `tsrp_roambots_targets` | (empty) | (no description yet) |
+| `tsrp_roambots_targets` | (empty) | set by the plugin for RCBot, not by hand: which bot is set on which player, as bot:player |
 | `tsrp_roambots_town_boxes` | (empty) | set by the plugin, not by hand: the towns' boxes, "x1 y1 z1 x2 y2 z2", ";" between (RCBot reads it) |
 | `tsrp_roambots_use` | `1` | 1: +use (E) on a citizen gets a murmur from it, and it faces you a moment |
 | `tsrp_roambots_use_cooldown` | `8` | seconds before that citizen, or that player, has another |
-| `tsrp_roambots_walkup` | (empty) | (no description yet) |
+| `tsrp_roambots_walkup` | (empty) | set by the plugin for RCBot, not by hand: which bot is on its way to which player, as bot:player |
 | `tsrp_roambots_weapons` | `0` | 0: unarmed, and nothing picked up; 1: armed by RCBot as usual; it fights only with its hands [h9_tsrp_newbyzantium 0] |
 
 ### Apollo RP
@@ -920,43 +921,36 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 45 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 38 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_account_wait` | `30` | 30 live, at each join |
-| `arp_auxhud_b` | `0` | (no description yet) |
-| `arp_auxhud_g` | `0` | (no description yet) |
-| `arp_auxhud_r` | `255` | (no description yet) |
-| `arp_auxhud_type` | `2` | (no description yet) |
-| `arp_auxhud_x` | `0.4` | (no description yet) |
-| `arp_auxhud_y` | `0.7` | (no description yet) |
-| `arp_character_sheet` | `1` | (no description yet) |
 | `arp_falldamage` | `1` | Whether or not to enable fall damage |
-| `arp_gamename` | (empty) | (no description yet) |
-| `arp_goddoors` | `1` | (no description yet) |
+| `arp_gamename` | (empty) | the text of the server browser's Game column; empty leaves the game's own |
+| `arp_goddoors` | `1` | 1: doors cannot be broken; 0: they can, where the map lets them |
 | `arp_godwindows` | `0` | God windows: 1 makes EVERY func_breakable unbreakable (manhole covers, vents, glass, crates); doors are protected by arp_goddoors |
 | `arp_h9_adventure` | `0` | Apollo RP on adventure maps (adv_...), 1: the character has his wallet, bank, items, trading and ships there too. |
-| `arp_h9_adventure_on` | `0` | (no description yet) |
+| `arp_h9_adventure_on` | `0` | set by the plugin, not by hand: 1 while Apollo RP runs on an adventure map |
 | `arp_h9_bot_jobs` | (empty) | The job a bot's plaque names by its team (bots have no job of their own): the Middle Sea Republic's, the Insurrection's, the Proletarians', split by ";". |
 | `arp_h9_doorlock` | `0` | 1: a property's locked door that the map lets be used by hand opens with the use key only for who may open it (the owner, a key, the property's letters). |
 | `arp_h9_factions` | `0` | Factions that players make (ARP_H9Factions, docs/ARP_FACTIONS.txt): 1: /faction founds and runs one; they share the fourth team, take towns and use ships together. |
 | `arp_h9_itemglow` | `1` | 0 no pulse is sent and the beat stops at its next turn. |
-| `arp_h9_itemglow_color` | `180 60 255` | (no description yet) |
-| `arp_h9_itemglow_radius` | `200` | (no description yet) |
-| `arp_h9_itemglow_time` | `12` | (no description yet) |
+| `arp_h9_itemglow_color` | `180 60 255` | the colour of the light of a dropped pack: red green blue, 0 to 255 each |
+| `arp_h9_itemglow_radius` | `200` | how far the light of a dropped pack reaches, in units (40 to 600) |
+| `arp_h9_itemglow_time` | `12` | seconds a dropped pack glows (0 to 600); 0 gives none |
 | `arp_h9_itemhover` | `1` | 1: a dropped item that a player looks toward says what it is and how many (Soda x3), and how to pick it up from close by; 0: stock ARP, which says nothing of it |
 | `arp_h9_itemicon` | `1` | 1 0 live; 1 needs a map change |
 | `arp_h9_itemicon_max` | `64` | 64 live, for the next pack |
 | `arp_h9_itemicon_scale` | `0.6` | 0.6 live, for the next pack |
 | `arp_h9_payday` | `0` | Minutes from one payday to the next, 1 to 1440, real minutes: the HUD's "Payday: 60m" counts them. |
-| `arp_h9_plaque` | `1` | (no description yet) |
-| `arp_h9_toast` | `1` | (no description yet) |
-| `arp_hover_message` | `1` | (no description yet) |
+| `arp_h9_plaque` | `1` | 1: what a player looks at (a property door, an NPC, a player) says what it is and whose side it is on; 0: stock Apollo RP's text |
+| `arp_h9_toast` | `1` | Apollo RP's [ARP] chat lines as popups over the crosshair, for games that draw H9's panels: 0 chat only, 1 the popup in place of the chat line, 2 both |
+| `arp_hover_message` | `1` | 1: looking at a player shows who he is; 0: it does not |
 | `arp_hud4_type` | `1` | Auxilary HUD This HUD is used for messages such as telling a user they have loaded up on ammo, they can't target something, etc. |
-| `arp_hud_panel` | `1` | (no description yet) |
-| `arp_hud_refresh` | `10` | (no description yet) |
-| `arp_items_per_page` | `30` | (no description yet) |
+| `arp_hud_panel` | `1` | 1: Apollo RP's HUD goes as panels to the games that draw them; 0: everyone gets the text HUD |
+| `arp_hud_refresh` | `10` | seconds before a HUD panel that has not changed is sent again (5 to 60) |
+| `arp_items_per_page` | `30` | how many lines the console lists (arp_help and the admins' lists) show at a time |
 | `arp_lights` | `q` | Lighting - a is darkest, z is lowest, q is normal |
 | `arp_log` | `1` | Where to log to 0 - disable logging 1 - log to AMXX files 2 - log to logs/arp/mm-dd-YY.log 3 - log to logs/arp/pluginname.log |
 | `arp_mapsql_autoload` | `1` | Whether a map's own SQL file, configs/arp/maps/&lt;map&gt;/&lt;map&gt;.sql, is run by itself when the map loads (1) or only when an ARP admin runs it by hand (0: console arp_config, entry 3, Load Map SQL Data). |
@@ -964,7 +958,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_save_interval` | `30` | How often all data is saved in seconds - use 0 to disable saving (not recommended, it will not lag the server due to the way it is done) |
 | `arp_startmoney` | `500` | How much money you start with if you have never joined the server before |
 | `arp_teamplay` | `0` | 1 map change, from the files only |
-| `arp_teamplay_on` | `0` | (no description yet) |
+| `arp_teamplay_on` | `0` | set by the plugin, not by hand: 1 while TS runs Apollo RP's teams on this map |
 | `arp_wallet_death` | `1` | Whether or not when you die you lose the money in your wallet |
 | `arp_welcome_msg1` | `This server is running Apollo RP (http://ApolloRP.org).` | Welcome messages Each line is broken up into a separate cvar Use "" to disable |
 | `arp_welcome_msg2` | `Type ^` | Welcome messages Each line is broken up into a separate cvar Use "" to disable |
@@ -976,7 +970,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_respawn_time` | `2` | (no description yet) |
+| `arp_respawn_time` | `2` | seconds a dead player waits before he can come back (ARP_CS: before he is brought back) |
 
 #### ARP_FactionMarks
 
@@ -1025,7 +1019,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_central` | `1` | use the central database (the default) |
-| `arp_h9_central_ck` | `0` | (no description yet) |
+| `arp_h9_central_ck` | `0` | set by the plugin, not by hand: 1 while HAVOC 9's central database has permanent death on |
 | `arp_h9_central_debug` | `0` | more lines in the server console |
 | `arp_h9_central_grace` | `300` | seconds havoc9.org may refuse this server in the middle of a map before the players go on with their local characters |
 | `arp_h9_central_notice` | `0` | A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. |
@@ -1036,8 +1030,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_h9_char_got` | `0` | (no description yet) |
-| `arp_h9_char_why` | (empty) | (no description yet) |
+| `arp_h9_char_got` | `0` | the answer to arp_h9_char for msscript, not a setting: 1 the character's record is loaded, 0 not yet |
+| `arp_h9_char_why` | (empty) | the answer to arp_h9_char_del for msscript, not a setting: why a character cannot be deleted |
 | `arp_h9_chars` | `0` | A record for each character (ARP_H9Chars). |
 
 #### ARP_H9Ctx
@@ -1145,7 +1139,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_wanted_again` | `7` | the days until the same killer is paid for the same player again; 0: every time |
 | `arp_h9_wanted_attack` | `1000` | from here on its bots attack on sight; 0: never |
 | `arp_h9_wanted_crime` | `100` | for each of the other crimes of section 1; 0: they are none; arp.cfg has 200 |
-| `arp_h9_wanted_for` | (empty) | (no description yet) |
+| `arp_h9_wanted_for` | (empty) | set by the plugin for RCBot, not by hand: the players whom the bots of the Republic or the Insurrection attack on sight |
 | `arp_h9_wanted_hit` | `25` | for hurting, at most once a second; arp.cfg has 40 |
 | `arp_h9_wanted_kill` | `500` | for killing; arp.cfg has 750 |
 | `arp_h9_wanted_max` | `10000` | the highest bounty of one faction |
@@ -1154,7 +1148,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_wanted_payee` | `1` | 1: the player who is paid gets the money; 0: nobody does |
 | `arp_h9_wanted_reward` | `0` | what the killer of a wanted player gets, in percent of all the bounties on him; arp.cfg has 100 |
 | `arp_h9_wanted_sink` | `100` | how much each sinks a minute; 0: never |
-| `arp_h9_wanted_spare` | (empty) | (no description yet) |
+| `arp_h9_wanted_spare` | (empty) | set by the plugin for RCBot, not by hand: the players no bot attacks, because they are cuffed or in jail |
 
 #### ARP_HUD
 
@@ -1180,7 +1174,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_h9_additem_got` | `0` | (no description yet) |
+| `arp_h9_additem_got` | `0` | the answer to arp_h9_additem for other plugins, not a setting: how many of the items were given |
 | `arp_h9_botloot` | `0` | 1: a killed bot leaves a body that can be searched, as a player's: some credits (from _min to _max), and in _chance of a hundred one thing of _items (split by ;). |
 | `arp_h9_botloot_chance` | `25` | 1: a killed bot leaves a body that can be searched, as a player's: some credits (from _min to _max), and in _chance of a hundred one thing of _items (split by ;). |
 | `arp_h9_botloot_items` | `Cigarette;Lighter;Soda;Beer;Hotdog;Hamburger;Flashlight;Phone Prepaid Card` | 1: a killed bot leaves a body that can be searched, as a player's: some credits (from _min to _max), and in _chance of a hundred one thing of _items (split by ;). |
@@ -1190,12 +1184,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_credits` | `1` | What the money is called in the inventory and exchange windows and in the messages ARP_Inventory prints: 1 is credits (1,250 credits), 0 is cash ($1,250). |
 | `arp_h9_deathloot` | `1` | The bodies of the dead: 1 leaves everything a player carried, and the wallet that arp_wallet_death empties, in his body, where anyone can take it with the use key. |
 | `arp_h9_deathloot_time` | `150` | The seconds a body can be searched (10 to 3600). |
-| `arp_h9_inv_persist` | `1` | (no description yet) |
+| `arp_h9_inv_persist` | `1` | 1: the places a player gave his items in the inventory are kept between his visits; 0: they are packed anew at every join |
 | `arp_h9_inv_slots` | `32` | 32 live, once a second |
 | `arp_h9_inv_stack` | `20` | 20 live, once a second |
 | `arp_h9_inv_window` | `1` | 1 gives a player whose game has the inventory window that window for /items and /inventory in place of the text menu (it needs arp_h9_vgui 1). |
 | `arp_h9_search` | `1` | A player who presses the use key on a player who is handcuffed or in jail searches him: a window opens with the other player's cells beside his own and what he takes moves from the one's inventory to the other's. |
-| `arp_h9_search_money` | `1` | (no description yet) |
+| `arp_h9_search_money` | `1` | 1: who searches a handcuffed player can take money from his wallet too, never from the bank; 0: items only |
 | `arp_h9_search_range` | `150` | A player who presses the use key on a player who is handcuffed or in jail searches him: a window opens with the other player's cells beside his own and what he takes moves from the one's inventory to the other's. |
 | `arp_h9_trade_range` | `250` | The exchange of goods between two players (the use key pressed on another player; ARP_Inventory): the distance, in units, at which an open exchange is cancelled. |
 | `arp_h9_trade_timeout` | `120` | The seconds without a change to an offer after which an open exchange is cancelled. |
@@ -1222,7 +1216,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_jail_distance` | `90.0` | This is how far you must be within to be kept in jail This only takes effect if arp_jail_mode is "1" |
 | `arp_jail_mode` | `1` | This is the mode it works in Use 0 to disable it entirely Use 1 to use Harbu style, where if you leave the cell, you are free Use 2 for new style, where a cop has to "Free Target Player" in order for them to be able to leave |
 | `arp_jail_reconnect` | `1` | This is whether or not reconnecting lets you out (1 = keep in, 0 = let out) |
-| `arp_jailmod_table` | `arp_jailusers` | (no description yet) |
+| `arp_jailmod_table` | `arp_jailusers` | the table of the database that keeps who is in jail |
 
 #### ARP_NPCs
 
@@ -1282,7 +1276,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_h9_siege` | `0` | (cvar, plugin default "0"; configs\arp\arp.cfg ships "0") |
+| `arp_h9_siege` | `0` | the towns in siege now, by their keys (pc, or al xe), or all; 0 names none. |
 | `arp_h9_siege_cmd` | `0` | 1: an ARP admin in the game (arp_admin_access) may run arp_h9_siege_start, arp_h9_siege_end and arp_h9_siege_hand. |
 | `arp_h9_town_hand` | `0` | 1: arp_h9_siege_hand (an administrator) and the native ARP_H9_TownHand (an event of another plugin) may give a town to a faction, with or without a claimant; 0: both answer "hand-over is off". |
 
@@ -1316,7 +1310,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_h9_cops_pro` | `o` | (cvar, plugin default "o"; configs\arp\arp.cfg ships "o") |
+| `arp_h9_cops_pro` | `o` | The Proletarians' cop letters (the eight Labor Protection jobs of h9_tsrp_hive hold o). |
 | `arp_h9_holder_doors` | `0` | 1: the cop doors follow the faction that holds the town (its cop letters, its head letters, the town's claimant); under the Ministry ARP's own test decides. |
 | `arp_h9_holder_hire` | `0` | 1: the claimant of a town the Proletarians hold may offer and take back the jobs of arp_h9_cops_pro while he is on team 3. |
 | `arp_h9_holder_hud` | `0` | 1: "Held by: &lt;faction&gt;" (and " (siege)") on the HUD under the Location line. |
@@ -1333,7 +1327,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `arp_advert` | `60` | The interval between advertisements (0 to disable) |
 | `arp_capscom` | `1` | Whether COM APPEARS IN CAPS IN CHAT or if it retains how the person typed it out |
-| `arp_chat_color` | `0` | (no description yet) |
+| `arp_chat_color` | `0` | registered by Apollo RP and read by nothing: it has no effect |
 | `arp_cnn` | `120` | The interval between CNN messages (0 to disable) |
 | `arp_message_log` | `0` | Whether or not to log chats |
 | `arp_message_lol` | `0` | Whether or not to replace "lol", "rofl" and other chat with "haha" This only works when arp_printmode is set to 2 |
@@ -1381,8 +1375,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_kevlar_penetration` | `0.5` | (no description yet) |
-| `arp_power_penetration` | `0.1` | (no description yet) |
+| `arp_kevlar_penetration` | `0.5` | the part of the damage to head, chest and stomach that gets through an Assault Suit (0.5 is half) |
+| `arp_power_penetration` | `0.1` | the part of all damage that gets through Power Armor (0.1 is a tenth) |
 
 #### ARP_Blueprints
 
@@ -1390,8 +1384,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_blueprint_copy_factor` | `5.0` | (no description yet) |
-| `arp_blueprint_invent_factor` | `20.0` | (no description yet) |
+| `arp_blueprint_copy_factor` | `5.0` | how long copying a blueprint takes: the item's own time to make, times this |
+| `arp_blueprint_invent_factor` | `20.0` | how long inventing a blueprint takes: the item's own time to make, times this |
 
 #### ARP_Combat
 
@@ -1399,7 +1393,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_regen_time` | `2` | (no description yet) |
+| `arp_regen_time` | `2` | seconds in which a living player below 100 health gets one point back; under 0.1 stops it until the next map |
 
 #### ARP_DeathFix
 
@@ -1407,7 +1401,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_respawn_time` | `10.0` | (no description yet) |
+| `arp_respawn_time` | `10.0` | seconds a dead player waits before he can come back (ARP_CS: before he is brought back) |
 
 #### ARP_DMGuard
 
@@ -1415,10 +1409,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_dm_bantime` | `0` | (no description yet) |
-| `arp_dm_increase` | `34` | (no description yet) |
-| `arp_dm_lower` | `10` | (no description yet) |
-| `arp_dm_lower_interval` | `5` | (no description yet) |
+| `arp_dm_bantime` | `0` | what happens at a warn level of 100: -1 a kick, 0 a ban for good, more a ban of that many minutes |
+| `arp_dm_increase` | `34` | how much the warn level of a killer goes up when his victim says it was deathmatching; at 100 he is thrown out |
+| `arp_dm_lower` | `10` | how much every warn level falls each arp_dm_lower_interval |
+| `arp_dm_lower_interval` | `5` | seconds between two falls of the warn levels |
 
 #### ARP_HawksList
 
@@ -1426,7 +1420,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_hawkslist_keep` | `172800` | (no description yet) |
+| `arp_hawkslist_keep` | `172800` | seconds an advertisement stays on Hawk's List (172800 is two days) |
 | `arp_save_interval` | `30` | How often all data is saved in seconds - use 0 to disable saving (not recommended, it will not lag the server due to the way it is done) |
 
 #### ARP_HoverBoots
@@ -1435,11 +1429,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_hover_flymode` | `1` | (no description yet) |
-| `arp_hover_flyspeed` | `500` | (no description yet) |
-| `arp_hover_flytrailbrightness` | `255` | (no description yet) |
-| `arp_hover_flytrails` | `1` | (no description yet) |
-| `arp_hover_grav` | `0.001` | (no description yet) |
+| `arp_hover_flymode` | `1` | 1: the hover boots fly; 0: they do nothing |
+| `arp_hover_flyspeed` | `500` | how fast the hover boots fly, units a second |
+| `arp_hover_flytrailbrightness` | `255` | how bright the trail of the hover boots is (0 to 255) |
+| `arp_hover_flytrails` | `1` | 1: a white trail behind who flies with the hover boots; 0: none |
+| `arp_hover_grav` | `0.001` | the gravity of who flies with the hover boots, as a part of the normal one |
 
 #### ARP_RestrictModels
 
@@ -1447,15 +1441,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_model_punish` | `60` | (no description yet) |
+| `arp_model_punish` | `60` | what a player with a model known to crash games gets: -1 a kick, 0 a ban for good, more a ban of that many minutes |
 
 #### ARP_Spy
 
-`apollo-rp/extra/ARP_Spy/addons/amxmodx/scripting/ARP_Spy.sma`. Config: `arp.cfg`. 2 cvars.
+`apollo-rp/extra/ARP_Spy/addons/amxmodx/scripting/ARP_Spy.sma`. Config: `arp.cfg`. 1 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_lights` | `m` | Lighting - a is darkest, z is lowest, q is normal |
 | `arp_message_range` | `1.0` | Message range as a factor Increasing this multiplies the default range by the amount you choose You can also pick values below 1.0 to shrink the range This affects all chat commands except for main OOC |
 
 #### ARP_StockMod
@@ -1464,7 +1457,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_stock_updatetime` | `300` | (no description yet) |
+| `arp_stock_updatetime` | `300` | seconds between two updates of the stock prices |
 
 #### ARP_Casino
 
@@ -1472,9 +1465,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_casino_npc_angle` | `0` | (no description yet) |
-| `arp_casino_npc_model` | `models/mecklenburg/chef.mdl` | (no description yet) |
-| `arp_casino_npc_origin` | `0 0 0` | (no description yet) |
+| `arp_casino_npc_angle` | `0` | which way the casino's NPC faces, in degrees |
+| `arp_casino_npc_model` | `models/mecklenburg/chef.mdl` | the model file of the casino's NPC |
+| `arp_casino_npc_origin` | `0 0 0` | where the casino's NPC stands, x y z; an x of 0 places none |
 
 #### ARP_InGameApp
 
@@ -1482,7 +1475,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_application_interval` | `180` | (no description yet) |
+| `arp_application_interval` | `180` | seconds between two chat lines that tell players without a job of /apply |
 
 #### ARP_MedicalTools
 
@@ -1490,12 +1483,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_medical_bleeddamage` | `10` | (no description yet) |
-| `arp_medical_bleedout` | `0` | (no description yet) |
-| `arp_medical_breakdamage` | `25` | (no description yet) |
-| `arp_medical_hitspeed` | `220` | (no description yet) |
-| `arp_medical_maxpain` | `200` | (no description yet) |
-| `arp_medical_painheal` | `50` | (no description yet) |
+| `arp_medical_bleeddamage` | `10` | a hit of at least this much damage makes a player bleed |
+| `arp_medical_bleedout` | `0` | 1: bleeding and pain can kill; 0: bleeding stops at 1 health |
+| `arp_medical_breakdamage` | `25` | a hit of more than this much damage breaks or cripples what it hits |
+| `arp_medical_hitspeed` | `220` | the running speed of a player with hurt legs or under 10 health |
+| `arp_medical_maxpain` | `200` | the most pain a player can be in; beyond it he dies, with arp_medical_bleedout 1 |
+| `arp_medical_painheal` | `50` | how much pain a dose of morphine takes away |
 
 #### ARP_MultiCharacter
 
@@ -1503,8 +1496,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_character_enforcename` | `0` | (no description yet) |
-| `arp_character_max` | `5` | (no description yet) |
+| `arp_character_enforcename` | `0` | 1: a player's name in the game must be his character's; 0: any name |
+| `arp_character_max` | `5` | the most characters a player can have; 0: no limit |
 
 #### ARP_MurderMod
 
@@ -1512,9 +1505,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_murder_deathmsg` | `1` | (no description yet) |
-| `arp_murder_showattacker` | `1` | (no description yet) |
-| `arp_murder_time` | `60.0` | (no description yet) |
+| `arp_murder_deathmsg` | `1` | 1: the kill messages at the top of the screen are hidden; 0: they show |
+| `arp_murder_showattacker` | `1` | 1: looking at a body names the killer as well as the victim; 0: the victim only |
+| `arp_murder_time` | `60.0` | seconds a body lies there |
 
 #### ARP_RadioMod
 
@@ -1525,5 +1518,54 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_capscom` | `1` | Whether COM APPEARS IN CAPS IN CHAT or if it retains how the person typed it out |
 | `arp_message_lol` | `0` | Whether or not to replace "lol", "rofl" and other chat with "haha" This only works when arp_printmode is set to 2 |
 | `arp_printmode` | `1` | Print mode 0 - no standard chat 1 - normal print mode, i.e. 'Hawk: this is a sample message' 2 - extra print mode, i.e. 'Hawk says, "This is a sample message."' |
-| `arp_radio_channels` | `10` | (no description yet) |
+| `arp_radio_channels` | `10` | how many channels the radio has |
+
+## Part 4: msscript
+
+The Metamod plugin that runs the adventure: its monsters, items and characters, and the mutants of the other modes. All of these are
+server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic's own, which its scripts look for.
+
+| Cvar | Default | What it does | In |
+|---|---|---|---|
+| `ms_allowdev` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
+| `ms_central_enabled` | `0` | Classic's central server, which msscript has none of: leave it at 0 | `msscript/src/host/host.cpp` |
+| `ms_debug_mem` | `0` | a test tool: above 0, the memory manager prints its count of allocations every that many seconds | `msscript/src/host/host.cpp` |
+| `ms_dev_mode` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
+| `ms_devlog` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
+| `ms_dynamicnpc` | (empty) | the monster scripts loaded as a map starts, ; between them; empty: the adventure's five and the mutants | `msscript/src/host/host.cpp` |
+| `ms_fake_hp` | `0` | a test tool: above 0, the players' total health that Classic's scripts scale by is this number | `msscript/src/host/host.cpp` |
+| `ms_fake_players` | `0` | a test tool: above 0, the count of players that Classic's scripts scale by is this number | `msscript/src/host/host.cpp` |
+| `ms_fxlimit` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
+| `ms_hp_limit` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
+| `ms_pklevel` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
+| `ms_serverchar` | `1` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
+| `ms_version` | `NOV2015a` | the version Classic's scripts check themselves against: do not change it | `msscript/src/host/host.cpp` |
+| `msscript_bodytime` | `150` | seconds the body of a dead monster lies there while something is left on it to take, at least 20 | `msscript/src/plugin/chests.cpp` |
+| `msscript_botfight` | `1` | 1: RCBot's bots fight the monsters that fight players; 0: they leave them alone | `msscript/src/plugin/botfoes.cpp` |
+| `msscript_central` | `0` | set by Apollo RP's plugin, not by hand: 1 while the characters are HAVOC 9's central ones | `msscript/src/plugin/central.cpp` |
+| `msscript_central_got` | `0` | the answer to the msscript_central commands for Apollo RP's plugin, not a setting | `msscript/src/plugin/central.cpp` |
+| `msscript_classes` | `0` | 1: a character of the adventure has a class (Heavy, Recon or Engineer); 0: plain characters only | `msscript/src/plugin/charwindow.cpp` |
+| `msscript_difficulty` | `1.0` | how hard the adventure is: it multiplies the monsters' damage, health and number (0.1 to 5) | `msscript/src/plugin/difficulty.cpp` |
+| `msscript_found_wear` | `3 12` | how worn a gun picked up on a roleplay map is, from and to: 0 as new, 15 broken | `msscript/src/plugin/equip.cpp` |
+| `msscript_fuel` | `100` | how often a killed monster has ship fuel on its body, in percent of the usual chance; 0: never | `msscript/src/plugin/pickups.cpp` |
+| `msscript_gear` | `1` | 1: one inventory and one wallet with Apollo RP, where arp_h9_gear is 1 too; 0: the adventure keeps its own | `msscript/src/plugin/gearshare.cpp` |
+| `msscript_gear_got` | (empty) | the answer to the msscript_gear commands for Apollo RP's plugin, not a setting | `msscript/src/plugin/gearshare.cpp` |
+| `msscript_grenades` | `100` | how often a killed monster has M61 Grenades on its body, in percent of the usual chance; 0: never | `msscript/src/plugin/pickups.cpp` |
+| `msscript_hostiles` | `0` | set by msscript, not by hand: how many monsters that fight players are alive | `msscript/src/plugin/botfoes.cpp` |
+| `msscript_knockaway` | `2` | the chance in percent that a mutant's blow knocks the weapon out of a player's hands; 0: never | `msscript/src/plugin/knockaway.cpp` |
+| `msscript_knockaway_gap` | `60` | seconds in which a mutant's blow takes a player's weapon once at most | `msscript/src/plugin/knockaway.cpp` |
+| `msscript_leavetime` | `30` | seconds a player stands still before his character is saved and leaves the world; 0: at once | `msscript/src/plugin/charwindow.cpp` |
+| `msscript_martial` | `1` | 1: on adventure maps a character's Martial Arts level unlocks the moves of the bare hands; 0: every move from the start | `msscript/src/plugin/martial.cpp` |
+| `msscript_mode` | `auto` | which of msscript's modes a map plays: auto (by the map's name), adventure, rp, survival or off | `msscript/src/host/host.cpp` |
+| `msscript_mutants` | `3` | how many mutants may be alive at once on roleplay maps and in the match modes (0 to 16); 0: none | `msscript/src/plugin/lurkers.cpp` |
+| `msscript_mutants_all` | `1` | 1: mutants in every game mode; 0: on roleplay maps only (read as a map starts) | `msscript/src/plugin/lurkers.cpp` |
+| `msscript_mutants_every` | `240` | seconds between two mutants, on average | `msscript/src/plugin/lurkers.cpp` |
+| `msscript_mutants_spot` | `1` | how many of the mutants alive may have come at the same spot; 0: no limit | `msscript/src/plugin/lurkers.cpp` |
+| `msscript_noclip_hide` | `1` | 1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever | `msscript/src/plugin/place.cpp` |
+| `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |
+| `msscript_skill_got` | `0` | the answer to msscript_skill for Apollo RP's plugin, not a setting | `msscript/src/plugin/skillset.cpp` |
+| `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |
+| `msscript_soundlog` | `0` | a test tool: 1, every sound a script starts or stops is said on the console | `msscript/src/host/host.cpp` |
+| `msscript_soundreach` | `1` | how far monsters are heard, times the normal reach; 0: as their scripts have it | `msscript/src/host/host.cpp` |
+| `msscript_wear` | `100` | how many full clips a gun fires from new to broken; 0: nothing wears (only with the inventory shared with Apollo RP) | `msscript/src/plugin/equip.cpp` |
 
