@@ -39,6 +39,21 @@ const REPORT_ROW = `SELECT r.id, r.post_id, r.reason, r.snapshot, r.created_at, 
   LEFT JOIN accounts ca ON ca.id = r.closed_by
   LEFT JOIN accounts pa ON pa.id = p.account_id`;
 
+// Who is on the list of central roleplay admins (the presence module's arp_admins). Prepared on first use: that module may
+// load after the forum, and a service without it has no such table, and nobody on it.
+function centralAdmins(db) {
+  let row;
+  return (accountId) => {
+    if (!accountId) return false;
+    try {
+      row = row || db.prepare("SELECT 1 AS yes FROM arp_admins WHERE account_id = ?");
+      return !!row.get(accountId);
+    } catch {
+      return false;
+    }
+  };
+}
+
 export function createStore(db) {
   const q = {
     categories: db.prepare("SELECT * FROM forum_categories ORDER BY position, id"),
@@ -309,6 +324,7 @@ export function createStore(db) {
 
     // the DEVELOPER flag (migration 9)
     isDeveloper: (accountId) => !!(accountId && q.developer.get(accountId)),
+    isCentralAdmin: centralAdmins(db),
     addDeveloper: (accountId, byId, now) => Number(q.developerAdd.run(accountId, byId, now).changes) > 0,
     removeDeveloper: (accountId) => Number(q.developerRemove.run(accountId).changes) > 0,
   };

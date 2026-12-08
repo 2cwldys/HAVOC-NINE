@@ -137,6 +137,21 @@ describe("the What we need page", () => {
     assert.equal((await request(t.base, "GET", "/api/forum/users/Switch")).json.user.developer, false);
   });
 
+  test("CENTRAL ADMIN: who is on the presence module's list has it, with any role", async () => {
+    const who = async () => (await request(t.base, "GET", "/api/forum/users/Switch")).json.user.centralAdmin;
+    assert.equal(await who(), false, "no presence module here: nobody");
+    const id = t.app.accounts.getByUsername("Switch").id;
+    t.app.db.exec("CREATE TABLE arp_admins (account_id INTEGER PRIMARY KEY, flags TEXT NOT NULL)");
+    assert.equal(await who(), false);
+    t.app.db.prepare("INSERT INTO arp_admins VALUES (?, '*')").run(id);
+    assert.equal(await who(), true);
+    const threads = (await request(t.base, "GET", "/api/forum/categories/general")).json.threads;
+    const view = (await request(t.base, "GET", "/api/forum/threads/" + threads.find((x) => x.title === "Dev notes").id)).json;
+    assert.equal(view.posts[0].by.centralAdmin, true);
+    t.app.db.exec("DROP TABLE arp_admins");
+    assert.equal(await who(), false);
+  });
+
   test("the Suggestions category is there, once, for everyone", async () => {
     const cats = (await request(t.base, "GET", "/api/forum/categories")).json.categories;
     const s = cats.filter((c) => c.slug === "suggestions");

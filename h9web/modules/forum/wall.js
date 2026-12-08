@@ -98,7 +98,7 @@ export function createWall(h) {
     const v = {
       id: c.id, created: h.iso(c.created_at), edited: c.edited_at ? { at: h.iso(c.edited_at) } : null, pinned: !!c.pinned_at,
       by: c.author_name ? {
-        id: c.account_id, username: c.author_name, role: c.author_role, joined: h.iso(c.author_created), developer: !!c.author_dev,
+        id: c.account_id, username: c.author_name, role: c.author_role, joined: h.iso(c.author_created), developer: !!c.author_dev, centralAdmin: h.store.isCentralAdmin(c.account_id),
         posts: page.counts.get(c.account_id) || 0, likes: page.likes.get(c.account_id) || 0,
         picture: h.pictureRef(c.account_id, c.pic_version, c.pic_bytes, c.pic_frames, c.pic_type),
       } : null,

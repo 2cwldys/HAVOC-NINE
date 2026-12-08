@@ -396,7 +396,7 @@ export default {
         id: p.id, number, created: iso(p.created_at),
         edited: p.edited_at ? { at: iso(p.edited_at), byModerator: p.edited_by !== null && p.edited_by !== p.account_id } : null,
         by: p.author_name ? {
-          id: p.account_id, username: p.author_name, role: p.author_role, joined: iso(p.author_created), developer: !!p.author_dev,
+          id: p.account_id, username: p.author_name, role: p.author_role, joined: iso(p.author_created), developer: !!p.author_dev, centralAdmin: store.isCentralAdmin(p.account_id),
           posts: counts.get(p.account_id) || 0,
           likes: likes.get(p.account_id) || 0,
           picture: pictureRef(p.account_id, p.pic_version, p.pic_bytes, p.pic_frames, p.pic_type),
@@ -546,7 +546,7 @@ export default {
           posts: store.authorCounts([u.id]).get(u.id) || 0, threads: store.threadsBy(u.id),
           likes: store.likesReceived([u.id]).get(u.id) || 0,
           picture: pic ? pictureRef(u.id, pic.version, pic.bytes, pic.frames, pic.type) : null,
-          signature: sig.signature, signatureBlock: sig.block, developer: store.isDeveloper(u.id),
+          signature: sig.signature, signatureBlock: sig.block, developer: store.isDeveloper(u.id), centralAdmin: store.isCentralAdmin(u.id),
         },
         signatureImageHeight: s.signatureImageHeight,
         recent: store.recentPosts(u.id, 10, mod).map((p) => ({ post: p.id, thread: p.thread_id, title: p.title, at: iso(p.created_at) })),
