@@ -24,7 +24,11 @@
  *   ms_npc with the scriptfile weather/make_<name>, always_rain, always_snow, no_rain, no_snow, no_weather
  *   targetname weatherchange_<name>          is used when the weather becomes clear, rain, storm, snow, fog or fog_<colour>
  * Scripts and other plugins ask with the server command h9_weather_map <name|auto> [lock].
- * What an admin sets (h9_weather_set, h9_weather_force) goes before all of it.
+ * What the host sets (h9_weather_set, h9_weather_force) goes before all of it.
+ *
+ * FOR TRYING IT OUT, the server's console alone (the host's own console in a game of his own, or rcon):
+ *   h9_weather_set, h9_weather_info, and the cvars h9_weather_debug*: 1 logs every change; the others put one value in
+ *   the place of the one worked out, and are empty when they do nothing.
  *
  * H9Weather (13 bytes), only to a game whose userinfo has _h9wx 1:
  *   kind, strength, clouds, fog, temperature + 64, wind, wind's direction, seconds to blend over, flags, seed,
@@ -88,6 +92,8 @@ new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "con
 	"subtropical", "monsoon", "tropical" };
 
 new g_cv_on, g_cv_rate, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
+new g_cv_debug, g_cv_dtemp, g_cv_dwind, g_cv_dsnow, g_cv_dwater, g_cv_dhours;
+new g_debugged[64];            // the debug values the games were last told with
 new g_msg;
 new g_map[64];
 
@@ -167,9 +173,16 @@ public plugin_init()
 	g_cv_breath   = register_cvar("h9_weather_breath", "1");
 	g_cv_country  = register_cvar("h9_weather_country", "");
 
-	register_concmd("h9_weather_set", "cmd_set", ADMIN_CVAR, "<clear|overcast|fog|drizzle|rain|storm|lightsnow|snow|blizzard|auto> [minutes] - sets the weather by hand");
+	g_cv_debug    = register_cvar("h9_weather_debug", "0");
+	g_cv_dtemp    = register_cvar("h9_weather_debug_temp", "");
+	g_cv_dwind    = register_cvar("h9_weather_debug_wind", "");
+	g_cv_dsnow    = register_cvar("h9_weather_debug_snow", "");
+	g_cv_dwater   = register_cvar("h9_weather_debug_water", "");
+	g_cv_dhours   = register_cvar("h9_weather_debug_hours", "0");
+
+	register_srvcmd("h9_weather_set", "cmd_set", -1, "<clear|overcast|fog|drizzle|rain|storm|lightsnow|snow|blizzard|auto> [minutes] - sets the weather by hand");
 	register_srvcmd("h9_weather_map", "cmd_map", -1, "<name|auto> [lock] - the weather a map's script asks for");
-	register_concmd("h9_weather_info", "cmd_info", ADMIN_CVAR, "- the place, the season and the weather now");
+	register_srvcmd("h9_weather_info", "cmd_info", -1, "- the place, the season and the weather now");
 
 	get_mapname(g_map, charsmax(g_map));
 	g_match = !roleplay_map(g_map) && !equali(g_map, "adv_", 4);
@@ -396,8 +409,16 @@ public task_tick()
 		return;
 	}
 
-	new now = get_systime();
+	new now = get_systime() + get_pcvar_num(g_cv_dhours) * 3600;
 	new bool:moved = find_place();
+	new said[64];
+	debug_values(said, charsmax(said));
+	if (!equal(said, g_debugged))
+	{
+		// another time of the year, or a value taken back: the ground begins anew
+		copy(g_debugged, charsmax(g_debugged), said);
+		moved = true;
+	}
 	new next[WXO_SIZE];
 	new blend = weather_at(now, next);
 	new bool:hand = blend != BLEND_SELF;
@@ -406,28 +427,75 @@ public task_tick()
 		// the ground starts from what the last hours were
 		g_on = true;
 		ground_before(now);
+		debug_ground();
 		g_from = next;
 		g_to = next;
-		g_changed_at = now;
+		g_changed_at = get_systime();
 		g_blend = 0;
 		send_all(BLEND_HAND);
 		tell_map();
+		debug_log();
 		return;
 	}
 	Wx_Ground(next, TICK / 60.0, g_snow, g_wet);
+	debug_ground();
 
-	if (!differs(next, hand || now - g_sent_at >= SEND_GAP))
+	if (!differs(next, hand || get_systime() - g_sent_at >= SEND_GAP))
 	{
 		return;
 	}
 	new current[WXO_SIZE];
-	between(current, now - g_changed_at);
+	between(current, get_systime() - g_changed_at);
 	g_from = current;
 	g_to = next;
-	g_changed_at = now;
+	g_changed_at = get_systime();
 	g_blend = blend;
 	send_all(g_blend);
 	tell_map();
+	debug_log();
+}
+
+/// The host's debug values as one text: "-" for each that is empty.
+debug_values(out[], len)
+{
+	new v[4][8];
+	get_pcvar_string(g_cv_dtemp, v[0], charsmax(v[]));
+	get_pcvar_string(g_cv_dwind, v[1], charsmax(v[]));
+	get_pcvar_string(g_cv_dsnow, v[2], charsmax(v[]));
+	get_pcvar_string(g_cv_dwater, v[3], charsmax(v[]));
+	for (new i = 0; i < 4; i++)
+	{
+		if (!v[i][0])
+		{
+			copy(v[i], charsmax(v[]), "-");
+		}
+	}
+	formatex(out, len, "%s/%s/%s/%s/%d", v[0], v[1], v[2], v[3], get_pcvar_num(g_cv_dhours));
+}
+
+/// What lies on the ground, by the debug cvars (percent).
+debug_ground()
+{
+	new v[8];
+	get_pcvar_string(g_cv_dsnow, v, charsmax(v));
+	if (v[0])
+	{
+		g_snow = Wx_Clamp(str_to_float(v) / 100.0, 0.0, 1.0);
+	}
+	get_pcvar_string(g_cv_dwater, v, charsmax(v));
+	if (v[0])
+	{
+		g_wet = Wx_Clamp(str_to_float(v) / 100.0, 0.0, 1.0);
+	}
+}
+
+debug_log()
+{
+	if (get_pcvar_num(g_cv_debug) != 0)
+	{
+		log_amx("[WEATHER] %s: kind=%s strength=%d clouds=%d fog=%d temp=%d wind=%d thunder=%d snow=%d%% water=%d%% in %d s", g_map, g_kinds[g_to[WXO_KIND]], g_to[WXO_STRENGTH],
+			g_to[WXO_COVER], g_to[WXO_FOG], g_to[WXO_TEMP], g_to[WXO_WIND], g_to[WXO_THUNDER], floatround(g_snow * 100.0), floatround(g_wet * 100.0), g_blend);
+	}
 }
 
 /// The weather of a moment on this map. Returns the seconds a change to it takes: by who wanted it.
@@ -482,6 +550,18 @@ weather_at(when, out[WXO_SIZE])
 		}
 	}
 	Wx_Hold(g_hold, out);
+
+	new v[8];
+	get_pcvar_string(g_cv_dtemp, v, charsmax(v));
+	if (v[0])
+	{
+		out[WXO_TEMP] = clamp(str_to_num(v), -60, 60);
+	}
+	get_pcvar_string(g_cv_dwind, v, charsmax(v));
+	if (v[0])
+	{
+		out[WXO_WIND] = clamp(str_to_num(v), 0, 100) * 255 / 100;
+	}
 	return blend;
 }
 
@@ -1114,12 +1194,9 @@ read_entities()
 
 /* ---- commands ------------------------------------------------------------ */
 
-public cmd_set(id, level, cid)
+public cmd_set()
 {
-	if (!cmd_access(id, level, cid, 2))
-	{
-		return PLUGIN_HANDLED;
-	}
+	new id = 0;
 	new name[16], minutes[8];
 	read_argv(1, name, charsmax(name));
 	read_argv(2, minutes, charsmax(minutes));
@@ -1178,12 +1255,9 @@ public cmd_map()
 	return PLUGIN_HANDLED;
 }
 
-public cmd_info(id, level, cid)
+public cmd_info()
 {
-	if (!cmd_access(id, level, cid, 1))
-	{
-		return PLUGIN_HANDLED;
-	}
+	new id = 0;
 	if (!g_on)
 	{
 		console_print(id, "[WEATHER] off: %s", g_off_why[0] ? g_off_why : "h9_weather 0");
@@ -1201,5 +1275,8 @@ public cmd_info(id, level, cid)
 		g_match ? 1 : 0, g_hand, floatround(g_snow * 100.0), floatround(g_wet * 100.0), knowing);
 	console_print(id, "[WEATHER] tint=%d map: wish=%d seconds=%d list=%d triggers=%d always=%d no_rain=%d no_snow=%d no_weather=%d", g_to[WXO_TINT], g_wish,
 		g_wish_until ? max(g_wish_until - get_systime(), 0) : 0, g_list_num, g_trig_num, g_always, g_no_rain ? 1 : 0, g_no_snow ? 1 : 0, g_no_weather ? 1 : 0);
+	new said[64];
+	debug_values(said, charsmax(said));
+	console_print(id, "[WEATHER] debug (temp/wind/snow/water/hours): %s", said);
 	return PLUGIN_HANDLED;
 }
