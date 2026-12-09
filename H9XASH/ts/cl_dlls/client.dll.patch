@@ -14,8 +14,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45; and the build of 2026-11-30, target client alone: the siege banner's line colours, item 46; and the build of 2026-11-30 at night, target client alone: rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire, item 47; and the builds of 2026-12-01, target client alone: your own legs and lower body in first person (cl_h9_body), and the first-person hands, sleeves and kick legs baked from each player model's own texture on a worker thread, item 48; and the build of 2026-12-02, target client alone: a player's own weapon models over the server's custom hands copies (cl_h9_ownweapons), item 49; and the build of 2026-12-03, target client alone: standing up from a duck where the hulls disagree, item 50; and the builds of 2026-12-05, target client with the game library built beside it: the red laser MG42 and the prediction of its mount, items 51 to 54, arm gestures on players' models, item 55, and your own chat line over your own head, item 56; and the build of 2026-12-06 after the merge with upstream, both targets (cmake --build reTS\build-win32 --config Release): the adventure mode's client (msscript), item 57)
                 the build of 2026-12-08 is both targets (items 58 to 72)
                 the build of 2026-12-08 19:01 is target client alone (items 73 to 79)
-Size          : 1979392 bytes
-SHA256        : 7731949D97BFFA5F80F657A6433CF3711F3E6FACB4F0561DE27E4B1732511976
+                the build of 2026-12-08 19:40 is both targets (items 80 to 84)
+Size          : 2255360 bytes
+SHA256        : F7C70E12C989DF95120336C98079924A2FADD960DBFC62C2155A26FE74EFBDFA
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1511,3 +1512,30 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     Items 73 to 79 are one build. mp.dll is not rebuilt for it.
 
     client.dll MD5 : 7c6a4ec53adb9d9e5b127902bf2c2970
+
+80. Gore, the client's half (2026-12-08, after item 79)
+
+    h9_gore.cpp with h9_gore_mesh.h, h9_gore_blood.h and h9_gore_fly.h. Limbs cut from the victim's own model, pools, streams, splats
+    and sounds. cl_h9_gore 0 nothing, 1 blood alone, 2 all. Nothing without a server that sends H9Gore.
+
+81. Weather (2026-12-08, after item 80)
+
+    h9_weather.cpp, h9_weather_calc.h and h9_weather_sky.h. Rain, snow, storms, clouds, fog, breath and their sounds under the open sky,
+    as the plugin h9_weather says (H9Weather, for games with _h9wx 1). cl_h9_weather, cl_h9_weather_volume, cl_h9_breath.
+
+82. Combat shielding (2026-12-08, after item 81)
+
+    h9_shielding.cpp and h9_shielding_calc.h: the field round the body, in its pose and height, its hits, its end, and the bar.
+
+83. The ranks of the Republic and the Insurrection as a window (2026-12-08, after item 82)
+
+    The recruiters' list of ranks, what each needs, and the promotion. The game says _h9rank 2. The menu is there without it.
+
+84. Removal from a side (2026-12-08, after item 83)
+
+    The entry of the use key's menu with which a higher rank removes a lower one, and the window's word on when the recruiters take
+    somebody back.
+
+    Items 80 to 84 are one build, with the mp.dll of its items 37 to 39.
+
+    client.dll MD5 : 0e959d71c4748d3bd62791725a156fa3
