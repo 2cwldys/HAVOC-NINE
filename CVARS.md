@@ -1324,16 +1324,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 27 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 28 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_follow` | `0` | 1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1 |
 | `arp_h9_hunters` | `0` | how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3 |
+| `arp_h9_hunters_again` | `300` | seconds from a beaten wave to the next one |
 | `arp_h9_hunters_all` | `6` | the most on the whole server |
 | `arp_h9_hunters_far` | `2000` | The way from where one appears to him, in units: at least and at most. |
 | `arp_h9_hunters_near` | `800` | The way from where one appears to him, in units: at least and at most. |
-| `arp_h9_hunters_wait` | `60` | seconds before the next ones |
+| `arp_h9_hunters_wait` | `60` | seconds before a hunt, at five stars again or back on his feet |
 | `arp_h9_law_contraband` | `Smuggler;M61 Grenade;Combat Shielding (Blue)` | more contraband: pieces of item names, ; between them |
 | `arp_h9_law_dealers` | `Black Market` | the dealers whose goods are contraband: a piece of their names |
 | `arp_h9_law_fine` | `500` | the fine for each thing |
@@ -1528,7 +1529,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_SiegeDoors
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeDoors.sma`. Config: `arp.cfg`. 8 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeDoors.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1537,6 +1538,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_holder_hire` | `0` | 1: the claimant of a town the Proletarians hold may offer and take back the jobs of arp_h9_cops_pro while he is on team 3. |
 | `arp_h9_holder_hud` | `0` | 1: "Held by: &lt;faction&gt;" (and " (siege)") on the HUD under the Location line. |
 | `arp_h9_holder_names` | `0` | 1: the plaques of the cop properties and the two Xenon clerks name the faction that holds the town (siege.ini's [faction] and [names]). |
+| `arp_h9_holder_recruit` | `0` | 1: a town's recruiting offices (siege.ini's [names] recruiter rows) recruit for the faction that holds the town: its name, its model and its job (siege.ini's [faction] recruit); under the Proletarians or a player-made faction ... |
 | `arp_h9_siege_doors` | `0` | The doors of the towns' cop properties in a siege and under each holder (ARP_SiegeDoors; docs\APOLLO_RP.txt, section 10). |
 | `arp_h9_siege_doors_close` | `0` | 1: when a siege ends, the doors of the town it left open are shut (used once, at once and 3 s and 6 s later). |
 | `arp_h9_siege_doors_scope` | `0` | 0: a siege opens the doors of its own town; 1: a siege of any town opens them in every town. |
