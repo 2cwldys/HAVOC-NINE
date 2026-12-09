@@ -128,6 +128,20 @@ void MSQuests_Left(edict_t *pEdict)
 		s_Player[idx] = quester_t();
 }
 
+// Where an NPC's feet go: on the floor under its spot, found from up to FLOOR_REACH above (no higher than the ceiling) to as far below,
+// so that a spot written at the foot of steps or a raised floor still stands it on them; the spot itself when no floor is found
+#define FLOOR_REACH 96.0f
+static Vector OnFloor(const Vector &At)
+{
+	TraceResult Up, Down;
+	TRACE_LINE(At + Vector(0, 0, 1), At + Vector(0, 0, FLOOR_REACH), ignore_monsters, NULL, &Up);
+	Vector From = Up.vecEndPos - Vector(0, 0, 1);
+	TRACE_LINE(From, At - Vector(0, 0, FLOOR_REACH), ignore_monsters, NULL, &Down);
+	if (Down.fStartSolid || Down.fAllSolid || Down.flFraction >= 1.0f)
+		return At;
+	return Down.vecEndPos;
+}
+
 // The map's NPCs, each put back where it belongs when it is gone. Nothing hurts them: their scripts say invincible, and the
 // game's own guns and blasts find nothing to hurt
 static void Stand()
@@ -140,7 +154,7 @@ static void Stand()
 		if (pEnt)
 			UTIL_Remove(pEnt);
 		msbookspot_t &Spot = g_MSBook.Spots[s_Here[i]];
-		CMSMonster *pNPC = MSHost_SpawnMonster(Spot.Script.c_str(), Spot.Origin, Vector(0, Spot.Yaw, 0));
+		CMSMonster *pNPC = MSHost_SpawnMonster(Spot.Script.c_str(), OnFloor(Spot.Origin), Vector(0, Spot.Yaw, 0));
 		s_Standing[i].NPC = pNPC;
 		if (!pNPC)
 		{
