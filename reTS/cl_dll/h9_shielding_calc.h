@@ -182,7 +182,7 @@ inline void Fit(const float *bones, int stride, int n, float *mid, float *axis, 
 		m[4] += d[0] * d[2];
 		m[5] += d[1] * d[2];
 	}
-	float v[3] = {0.31f, 0.17f, 1.0f};
+	float v[3] = {0.31f, 0.17f, 1.0f}, longest = 0;
 	for (int i = 0; i < 12; i++) // the direction the body is longest in
 	{
 		const float r[3] = {m[0] * v[0] + m[3] * v[1] + m[4] * v[2], m[3] * v[0] + m[1] * v[1] + m[5] * v[2], m[4] * v[0] + m[5] * v[1] + m[2] * v[2]};
@@ -191,11 +191,14 @@ inline void Fit(const float *bones, int stride, int n, float *mid, float *axis, 
 			return;
 		for (int a = 0; a < 3; a++)
 			v[a] = r[a] / l;
+		longest = l;
 	}
 	if (v[2] < 0)
 		for (int a = 0; a < 3; a++)
 			v[a] = -v[a];
-	const float lean = Smooth((0.80f - v[2]) / 0.25f); // upright until it clearly lies
+	// it leans with a body that is long and leans (a dive, prone); upright about one who stands, and about one who crouches, who is as wide as high
+	const float share = longest / (m[0] + m[1] + m[2]);
+	const float lean = Smooth((0.93f - v[2]) / 0.25f) * Smooth((share - 0.60f) / 0.09f);
 	axis[0] = v[0] * lean;
 	axis[1] = v[1] * lean;
 	axis[2] = v[2] * lean + (1 - lean);
