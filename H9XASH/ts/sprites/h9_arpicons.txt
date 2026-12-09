@@ -118,22 +118,23 @@ Combat Shielding (Yellow)|114
 Combat Shielding (Green)|115
 Combat Shielding (Blue)|116
 Cloaking Device|117
-Beretta 92F|118
-Bypass Tool|119
-Can of Beer|120
-Canteen of Rotgut|121
-Combat Machete|122
-Field Medkit|123
-Heavy Ammo|124
-Light Plate Carrier|125
-Mech Rocket|126
-Primary Ammo|127
-Ration Bar|128
-Shock Baton|129
-Special Ammo|130
-Stim Injector|131
-Thermal Shield Cell|132
-Trauma Kit|133
+Water Bottle|118
+Beretta 92F|119
+Bypass Tool|120
+Can of Beer|121
+Canteen of Rotgut|122
+Combat Machete|123
+Field Medkit|124
+Heavy Ammo|125
+Light Plate Carrier|126
+Mech Rocket|127
+Primary Ammo|128
+Ration Bar|129
+Shock Baton|130
+Special Ammo|131
+Stim Injector|132
+Thermal Shield Cell|133
+Trauma Kit|134
 PPSH-41|92
 PPSh41|92
 PPSH41|92
