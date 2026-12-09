@@ -66,7 +66,8 @@ The steps below. A sheet's views are pictures of known sides: make --model X.mdl
 generator stands in its own pose, so the model is posed to meet it first: the rest pose and the first frame of the standing animations
 are each fitted to the first picture's outline and the closest is used (--pose match, the default).
 
-1  MATTE     Which pixels are the character. The picture's own alpha when it has one; else the local model (MATTING); else the
+1  MATTE     Which pixels are the character. The picture's own alpha when it has one (core/alpha.py: edge pixels take the nearest
+             solid colour, a haze and specks go, a transparent frame round a picture is no cut-out); else the local model (MATTING); else the
              built in method: the backdrop colours are read from the picture's edge (plus a smooth gradient), everything close to
              them and joined to the edge is background, the largest remaining region is the character, its small holes are filled
              (big holes of clear backdrop colour, like the gap between an arm and the body, stay open), and the edge gets a soft

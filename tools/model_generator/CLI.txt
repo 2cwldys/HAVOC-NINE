@@ -22,7 +22,8 @@ MAKE
     h9modelgen make turnaround.png --out D:\models --name hero --donor D:\Games\Half-Life\ts\models\player\merc\merc.mdl
     h9modelgen make hero_sheet.json --out D:\models --name hero          (a sheet made by h9bmpgen sheet)
 
-  PICTURE ...         one picture with the character from several sides, or several pictures (png, jpg, webp, bmp, tga), or
+  PICTURE ...         one picture with the character from several sides, or several pictures (png, jpg, webp, bmp, tga; a png
+                      with a transparent background is best), or
                       NAME_sheet.json files made by the H9 BMP Generator (their views keep their sides).
   --out DIR           where the files go (made when missing).
   --name NAME         the model's name, letters, digits, - and _ (default: the first picture's name).

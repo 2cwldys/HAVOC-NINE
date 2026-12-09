@@ -185,7 +185,7 @@ def backdrop_texels(made, views):
     from core import imgops as I
     from core import look as LK
     from core import project as PR
-    if not any(v.like is not None for v in views):
+    if not any(v.back is not None for v in views):
         return None
     ntex = made.texture.shape[0] * made.texture.shape[1]
     pics, maps, cuts = [], [], []
@@ -250,9 +250,12 @@ def backdrop_line(r) -> str:
     """The backdrop's one plain line for a make's result: the passes, what they removed, what is left in the cut-outs and on the
     finished model. The command line, the MCP server and the window show it."""
     kinds, passes, back, left, spots = {}, 0, 0, 0, 0
-    once, stopped = [], []
+    once, stopped, clear = [], [], []
     for v in r["views"]:
         m = v.matte or {}
+        if m.get("how") == "own":
+            clear.append(v.label)
+            continue
         if m.get("how") != "measured":
             once.append("%s (%s)" % (v.label, m.get("why", "not measured")))
             continue
@@ -277,8 +280,11 @@ def backdrop_line(r) -> str:
         if name in chk and not chk[name]["pass"]:
             bad.append(what % (100.0 * chk[name]["value"]))
     fixed = sum(1 for n, k, _ in ((r.get("repair") or {}).get("tried") or []) if k and n.startswith("backdrop taken off"))
-    s = "backdrop: %d passes over %d views removed %d pixels%s" % (passes, len(r["views"]), sum(kinds.values()),
+    s = "backdrop: %d passes over %d views removed %d pixels%s" % (passes, len(r["views"]) - len(clear), sum(kinds.values()),
                                                                   (" (%s)" % ", ".join("%s %d" % kv for kv in kinds.items())) if kinds else "")
+    if clear:
+        own = "cut out by the pictures' own transparency: %s" % ", ".join(clear)
+        s = "backdrop: " + own if len(clear) == len(r["views"]) else s + "; " + own
     if back:
         s += ", put back %d of the character" % back
     if fixed:
@@ -594,7 +600,15 @@ def run(r, triangles: int) -> list:
         byc, bys, _ = foreign_paint(made, r["views"], vp, st.labels)
         add("paint of another part", round(max(byc, bys), 4), FOREIGN, max(byc, bys) <= FOREIGN,
             "share of the arms' paint that is the body's, or the other way round (by colour %.3f, by source %.3f)" % (byc, bys))
+    from mg import depth as DP
+    have = DP._has(r["views"])
+
+    def skip(name, limit, need):
+        out.append({"name": name, "value": None, "limit": limit, "pass": True, "skipped": "needs %s" % need, "what": "not asked: needs %s" % need})
+
     nose = _nose(made, r["views"], r["carved"].voxels)
+    if not have["side"]:
+        skip("face profile", NOSE, "a side picture")
     if nose is not None:
         add("face profile", round(nose, 2), NOSE, nose <= NOSE, "how far the nose tip falls short of the side picture's (voxels)")
     lk = r.get("look")
@@ -602,12 +616,18 @@ def run(r, triangles: int) -> list:
         hb = float(lk["head"]["bad"])
         add("face texture", round(hb, 4), HEAD_BAD, hb <= HEAD_BAD, "share of the head's pixels far off the pictures' colour")
     filled = float(made.stats.get("filled", 0.0))
-    add("texture", round(filled, 4), FILLED, filled <= FILLED, "share of texels no picture saw squarely (filled from around)")
+    if have["front"] and have["back"] and not DP.needed(r["views"]):
+        add("texture", round(filled, 4), FILLED, filled <= FILLED, "share of texels no picture saw squarely (filled from around)")
+    else:
+        skip("texture", FILLED, "a front, a back and a side picture")
     return out
 
 
 def summary(checks: list) -> str:
     bad = [c for c in checks if not c["pass"]]
+    off = [c for c in checks if c.get("skipped")]
+    n = len(checks) - len(off)
+    more = "; not asked: %s" % ", ".join("%s (%s)" % (c["name"], c["skipped"]) for c in off) if off else ""
     if not bad:
-        return "checks: all %d passed" % len(checks)
-    return "checks: %d of %d FAILED: %s" % (len(bad), len(checks), "; ".join("%s %s (limit %s)" % (c["name"], c["value"], c["limit"]) for c in bad))
+        return "checks: all %d passed%s" % (n, more)
+    return "checks: %d of %d FAILED: %s%s" % (len(bad), n, "; ".join("%s %s (limit %s)" % (c["name"], c["value"], c["limit"]) for c in bad), more)

@@ -295,6 +295,9 @@ def refine(rgb: np.ndarray, alpha: np.ndarray, box=None, passes: int = PASSES, l
 
 def describe(rep: dict | None) -> str:
     """One plain line of a figure's report."""
+    if rep is not None and rep.get("how") == "own":
+        from core import alpha as AL
+        return AL.describe(rep)
     if rep is None or rep.get("how") != "measured":
         why = (rep or {}).get("why") or "its backdrop is not plain"
         return "cut out once and NOT checked for leftover backdrop: %s" % why

@@ -290,18 +290,22 @@ def regrow(views, labels, log=print):
 
 
 def follow(views, labels, made, vparts):
-    """The outlines in the side and three quarter pictures, for painting. There the skeleton placed the arms and took in what hangs beside
-    them (a holster); the made model knows better: its arms were cut and set in depth by now. An arm is where the model drawn at that
-    picture's side shows it, a hand likewise and then by its colours. The front and the back keep theirs. Returns new labels."""
+    """The outlines for painting. In a side picture a hand is where the model drawn there shows it, and then by its colours. In the three
+    quarter pictures the skeleton placed the arms, and took in what hangs beside them (a holster); the model drawn there has them cut and
+    set in depth, but not to the pixel either: what the two do not agree on is nobody's (parts.UNSURE). A hand is painted from the three
+    quarter pictures only where no side picture shows one. The front and the back keep theirs. Returns new labels."""
     from mg import parts as PT
     from mg import paths
     paths.bmpgen()
     from core import fit as F
-    vp = np.asarray(vparts, dtype=np.int64)
-    t = vp[made.faces]
+    t = np.asarray(vparts, dtype=np.int64)[made.faces]
     tri = np.where(t[:, 1] == t[:, 2], t[:, 1], t[:, 0])
-    limbs = [PT.INDEX[p] for p in PT.PARTS if p.startswith(("arm", "hand"))]
+    limb = np.zeros(len(PT.PARTS), dtype=np.int64)
+    hands = [PT.INDEX["hand L"], PT.INDEX["hand R"]]
+    for k, side in ((1, "L"), (2, "R")):
+        limb[[PT.INDEX["arm %s" % side], PT.INDEX["hand %s" % side]]] = k
     P = made.paint_pos()[made.faces].reshape(-1, 3)
+    sides = any(abs(math.sin(math.radians(v.angle))) > 0.9 for v in views)
     out = []
     for v, lab, ft in zip(views, labels, made.fits):
         if lab is None or round(v.angle) % 180 == 0:
@@ -316,28 +320,22 @@ def follow(views, labels, made, vparts):
         for _ in range(max(2, int(round(0.012 * v.height_px)))):
             for dr, dc in ((0, 1), (0, -1), (1, 0), (-1, 0)):
                 drawn = np.where(drawn == 0, np.roll(drawn, (dr, dc), (0, 1)), drawn)
-        new = lab.copy()
-        isl = np.isin(drawn, limbs) & (lab > 0)
-        lost = np.isin(lab, limbs) & ~isl
-        body = np.where(np.isin(drawn, limbs), 0, drawn)
-        new[lost] = np.where(body[lost] > 0, body[lost], PT.INDEX["torso"])
-        new[isl] = drawn[isl]
+        new = lab.astype(np.int8).copy()
+        square = abs(math.sin(math.radians(v.angle))) > 0.9
+        if not square:
+            new[(lab > 0) & (limb[np.maximum(lab, 0).astype(np.int64)] != limb[drawn])] = PT.UNSURE
         for side in "LR":
-            sg = 1.0 if side == "L" else -1.0
-            if math.sin(math.radians(v.angle)) * sg < 0.3:
-                continue
             H, A = PT.INDEX["hand %s" % side], PT.INDEX["arm %s" % side]
-            m = new == H
+            m = (drawn == H) & (lab > 0)
             mix = _colours(views, labels, side)
-            if m.sum() < 40 or mix is None:
+            if (math.sin(math.radians(v.angle)) * (1.0 if side == "L" else -1.0) < 0.3 or m.sum() < 40 or mix is None
+                    or (sides and not square)):
                 continue
-            q = _whole(v, new, m, H, A, mix, True)
-            gone = m & ~q
-            under = np.where(np.isin(new, limbs), 0, new)
-            for r in np.nonzero(gone.any(axis=1))[0]:
-                b, x = np.nonzero(under[r])[0], np.nonzero(gone[r])[0]
-                new[r, x] = under[r, b[np.abs(x[:, None] - b[None, :]).argmin(axis=1)]] if len(b) else PT.INDEX["torso"]
+            q = _whole(v, np.where(lab == A, A, 0), m, H, A, mix, True) & (lab != A)
+            new[(lab == H) & ~q] = PT.UNSURE
             new[q] = H
+        if sides and not square:
+            new[np.isin(new, hands) | (np.isin(drawn, hands) & (lab > 0))] = PT.UNSURE
         out.append(new)
     return out
 

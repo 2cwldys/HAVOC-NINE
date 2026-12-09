@@ -1,6 +1,7 @@
 """The views: every figure on the pictures, cut off its backdrop, with its side.
 
-The cut-out (in passes, core/cutout.py) and the guess of the sides are the H9 BMP Generator's (core/sheet.py: find, facing,
+A picture with transparency is cut out by it, after a look at it (core/alpha.py, own_holes() here); pictures with and without it may
+be mixed. The ordinary cut-out (in passes, core/cutout.py) and the guess of the sides are the H9 BMP Generator's (core/sheet.py: find, facing,
 reading_order). A
 sheet's .json (made by `h9bmpgen sheet`) is taken as it is: its views already carry their sides.
 
@@ -21,6 +22,7 @@ from PIL import Image
 from mg import paths
 
 paths.bmpgen()
+from core import alpha as AL  # noqa: E402
 from core import matte as MT  # noqa: E402
 from core import sheet as SH  # noqa: E402
 
@@ -133,13 +135,109 @@ def fill_holes(v: View) -> int:
     return filled
 
 
+HOLE_SLACK = 0.015      # own_holes: two opposite pictures show a gap at the same place to within this share of the height
+HOLE_OPEN = 0.25        # ... a hole is the figure's when the opposite picture is open over less than this share of it
+
+
+def opposite(v: View, views: list):
+    """The picture from the other side (front and back), or None."""
+    got = [w for w in views if w is not v and abs((w.angle - v.angle) % 360.0 - 180.0) < 10.0]
+    return got[0] if got else None
+
+
+def own_holes(v: View, views: list) -> tuple:
+    """Holes in a figure cut out by its picture's own transparency: a background remover also eats what looks like the backdrop (a white
+    shirt, a belt). A hole closed all round by the figure is the figure's when its pixels still hold a colour, and
+      * the picture from the other side (it sees the same outline, mirrored) shows the figure there, or
+      * there is no such picture and the colour is not the one under the rest of the transparency.
+    A gap the other side shows as well (between an arm and the body, between the legs) stays open. Returns (pixels filled, pixels the
+    other side shows solid that hold no colour: those stay out and are painted from the other pictures)."""
+    from core import imgops as I
+    from mg import parts as PT
+    fig = v.alpha > 0.5
+    holes, n = I.label(~fig, 4)
+    if n < 1:
+        return 0, 0
+    h, w = fig.shape
+    border = np.unique(np.concatenate([holes[0], holes[-1], holes[:, 0], holes[:, -1]]))
+    outside = np.isin(holes, border[border > 0])
+    clear = ~PT._dil(fig, AL.EDGE)                                      # past the soft edge
+    under = v.rgb[outside & clear].reshape(-1, 3).astype(np.float64)
+    bg, spread, close = None, 0.0, 0.0
+    if len(under) >= 50:
+        bg = np.median(under, axis=0)
+        spread = float(np.percentile(np.abs(under - bg).mean(axis=1), 99))
+        close = max(PT.GAP_MIN, PT.GAP_SPREAD * spread)
+    back = opposite(v, views)
+    wide = None
+    if back is not None:
+        yy, xx = np.mgrid[0:h, 0:w]
+        k = back.height_px / v.height_px
+        X = np.floor(back.mid - (xx + 0.5 - v.mid) * k).astype(np.int64)
+        Y = np.floor(back.top + (yy + 0.5 - v.top) * k).astype(np.int64)
+        bh, bw = back.alpha.shape
+        on = (X >= 0) & (X < bw) & (Y >= 0) & (Y < bh)
+        there = np.zeros((h, w), dtype=bool)
+        there[on] = back.alpha[Y[on], X[on]] > 0.5
+        wide = PT._dil(~there, max(1, int(round(HOLE_SLACK * v.height_px))))
+    filled = bare = 0
+    for k in range(1, n + 1):
+        if k in border:
+            continue
+        m = holes == k
+        q = m & clear if (m & clear).any() else m
+        off = np.abs(v.rgb[q].astype(np.float64) - bg).mean(axis=1) if bg is not None else np.full(int(q.sum()), 255.0)
+        other = float(np.median(off)) > close                           # another colour than what is under the rest
+        none = spread < 0.5 and float(np.percentile(off, 95)) < 1.0     # one flat filler under everything: nothing was kept
+        if back is not None:
+            solid = float(wide[m].mean()) < HOLE_OPEN
+            if solid and none:
+                bare += int(m.sum())
+            if not solid or none:
+                continue
+        elif not other:
+            continue
+        v.alpha = np.where(m, 1.0, v.alpha).astype(np.float32)
+        filled += int(m.sum())
+    return filled, bare
+
+
+FACE_SKIN = 0.05        # front_and_back: the face shows this much more skin (a share of the head) than the back of it
+FACE_EVEN = 0.04        # ... and else the front's outline is this much more even left to right
+
+
+def front_and_back(figs: list, guess: list) -> list:
+    """Which of two figures is the front, when a sheet shows just the two. The one whose face shows more skin; with a covered face the one that
+    stands more evenly (a front is drawn straight on, a back often a little turned); else the first guess (the head with more detail)."""
+    from core import imgops as I
+    skin, even = [], []
+    for f in figs:
+        a = f.alpha > 0.5
+        ys, xs = np.nonzero(a)
+        a, c = (q[ys.min():ys.max() + 1, xs.min():xs.max() + 1] for q in (a, f.rgb.astype(np.float64)))
+        rows = slice(int(0.04 * len(a)), int(0.15 * len(a)))
+        core = I.erode(a, 3)[rows]
+        r, g, b = (c[rows][..., k] for k in range(3))
+        skin.append(float(((r > 60) & (r > 1.15 * g) & (g >= 0.95 * b) & (r < 3.0 * g) & core).sum()) / max(1, int(core.sum())))
+        even.append(float((a & a[:, ::-1]).sum()) / float((a | a[:, ::-1]).sum()))
+    for q, least in ((skin, FACE_SKIN), (even, FACE_EVEN)):
+        if abs(q[0] - q[1]) > least:
+            return ["front", "back"] if q[0] > q[1] else ["back", "front"]
+    return guess
+
+
 def _load(path: str):
+    """(rgb, alpha or None, what was found about the picture's own transparency)."""
     img = Image.open(path)
     img.load()
+    if AL.usable(img):
+        return AL.read(img, MAX_SIDE)
     k = min(1.0, MAX_SIDE / float(max(img.size)))
     if k < 1.0:
         img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
-    return MT.split_alpha(img)
+    rgb, alpha = MT.split_alpha(img)
+    tile = AL.checkerboard(rgb)
+    return rgb, alpha, {"why": "its checkerboard is painted (tiles of %d pixels), there is no transparency in the file" % tile} if tile else {}
 
 
 def from_pictures(pictures: list, views: list | None = None, log=print) -> list:
@@ -152,8 +250,12 @@ def from_pictures(pictures: list, views: list | None = None, log=print) -> list:
                 fixed.append(len(figs))
                 figs.append((SH.Figure(rgb, alpha, (0, 0, rgb.shape[1], rgb.shape[0]), os.path.basename(p)), label))
             continue
-        rgb, alpha = _load(p)
+        rgb, alpha, own = _load(p)
+        if own.get("why"):
+            log("matte: %s: %s: cut out the ordinary way" % (os.path.basename(p), own["why"]))
         for f in SH.find(rgb, alpha, os.path.basename(p), log):
+            if alpha is not None:
+                f.matte.update(own)
             figs.append((f, None))
     if not figs:
         raise ValueError("no figure was found on the picture%s" % ("s" if len(pictures) > 1 else ""))
@@ -165,6 +267,8 @@ def from_pictures(pictures: list, views: list | None = None, log=print) -> list:
         loose = [i for i, (f, l) in enumerate(figs) if l is None]
         guess = SH.facing([figs[i][0] for i in loose]) if loose else []
         labels = [l for f, l in figs]
+        if sorted(guess) == ["back", "front"]:
+            guess = front_and_back([figs[i][0] for i in loose], guess)
         for i, g in zip(loose, guess):
             labels[i] = g
         log("views guessed: %s (say them with --views when wrong)" % ", ".join(labels))
@@ -177,6 +281,9 @@ def from_pictures(pictures: list, views: list | None = None, log=print) -> list:
             raise ValueError("unknown side %r: use %s, or degrees" % (label, ", ".join(NAMES)))
         v = measure(View(label, a, f.rgb, f.alpha.astype(np.float32), f.source))
         v.like, v.back, v.matte = f.like, f.back, f.matte
+        if (v.matte or {}).get("how") == "own":
+            out.append(v)                                 # its holes are judged once every picture is there
+            continue
         nf = fill_holes(v) if v.like is None else 0      # the measured cut-out has decided its holes already
         if nf:
             log("views: %s: %d pixels of holes in the cut-out filled (closed all round, not the backdrop's colour)" % (label, nf))
@@ -184,4 +291,12 @@ def from_pictures(pictures: list, views: list | None = None, log=print) -> list:
         out.append(v)
     if not out:
         raise ValueError("every figure was left out")
+    clear = [v for v in out if (v.matte or {}).get("how") == "own"]
+    for v in clear:
+        v.matte["filled"], v.matte["open"] = own_holes(v, out)
+    for v in clear:
+        # what lies under the transparency is nothing of the figure's: no pixel has "the backdrop's colour", none is doubtful
+        v.rgb, v.alpha = AL.solid_colours(v.rgb, v.alpha)
+        v.like = v.doubt = np.zeros(v.alpha.shape, dtype=bool)
+        log("matte: %s: %s" % (v.label, AL.describe(v.matte)))
     return out

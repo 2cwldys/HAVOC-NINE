@@ -309,7 +309,8 @@ class Window:
         txt = chk[-1] if chk else ("the make failed: see the log" if code else "")
         self.lbl_checks.config(text=txt, fg=GOOD if "all" in txt and "passed" in txt else BAD)
         back = ([l for l in lines if l.startswith("backdrop:")] or [""])[-1]
-        self.lbl_back.config(text=back, fg=BAD if "LEFT" in back or "NOT CHECKED" in back else GOOD)
+        guess = ([l for l in lines if l.startswith("guessed:")] or [""])[-1]
+        self.lbl_back.config(text=back + ("\n" + guess if guess else ""), fg=BAD if "LEFT" in back or "NOT CHECKED" in back else MUTED if guess else GOOD)
         self.status.set("Made." if code == 0 else "The make failed or a check failed (see the log).")
         self.show_model("sides")
 

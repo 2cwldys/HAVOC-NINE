@@ -108,6 +108,8 @@ def asymmetry(c, sk, bound, made) -> float:
 
 
 def fill_torso(c, sk, bound, made, log=print):
+    if c.groups < 2:                      # one line of sight: nothing but its outline says what is missing
+        return c.occupancy, 0
     segs, _ = _vox_segments(sk, bound, made)
     P = C.centres(c).reshape(-1, 3)
     reg = _torso_region(P, segs, sk)
@@ -1456,6 +1458,7 @@ def seam_parts(c, made, vparts):
     return out, sides
 
 
+SPLINTER = 14.0        # trim_arms: splinters are looked for this near (voxels) to an arm's line
 TRIM_SLACK = 1.15      # trim_arms: an arm's cross-section is its outlines' ellipse, this much larger
 
 
@@ -1550,6 +1553,24 @@ def trim_arms(c, sk, bound, made, views, labels, log=print):
         bins = [b for b, v in zip(bins, views) if round(v.angle) % 90 == 0]
     rem = SH._removable(ins, cand, bins)
     F = np.where(rem, np.minimum(c.occupancy, np.minimum(soft, -0.02)), np.where(ins & (soft > 0), np.minimum(c.occupancy, soft), c.occupancy)).astype(np.float32)
+    if c.seams:
+        # splinters a voxel or two thick beside the arms, left over where the cut and the trim went past each other
+        left = F > 0
+        core = left.copy()
+        for ax in (0, 1, 2):
+            core &= np.roll(left, 1, axis=ax) & np.roll(left, -1, axis=ax)
+        for _ in range(2):
+            g = core.copy()
+            for ax in (0, 1, 2):
+                g |= np.roll(core, 1, axis=ax) | np.roll(core, -1, axis=ax)
+            core = g & left
+        beside = np.zeros_like(left)
+        for seam in c.seams:
+            low, hi = max(0, seam[0] - 8), seam[1]
+            Q = P[:, :, low:hi]
+            beside[:, :, low:hi] |= np.abs(Q[..., 0] - C.seam_x(seam, Q[..., 1], Q[..., 2])) < SPLINTER
+        rem = SH._removable(left, left & ~core & beside, bins)
+        F = np.where(rem, np.minimum(F, -0.25), F)
     # crumbs the trim cut loose go too
     left = F > 0
     ii, jj, kk = np.nonzero(left)
@@ -1558,6 +1579,39 @@ def trim_arms(c, sk, bound, made, views, labels, log=print):
     F = np.where(left & ~body, np.minimum(F, -0.25), F)
     log("  arms trimmed: %s; %d voxels taken away" % ("; ".join(info), int((ins & ~(F > 0)).sum())))
     return F, int((ins & ~(F > 0)).sum())
+
+
+def leg_parts(c, made, vparts):
+    """The legs that stand in a long coat as pieces of their own (depth.legs): all of such a piece is that leg, or its foot where the
+    outlines show one; what the outlines called a leg on the coat is the coat's."""
+    from mg import parts as PT
+    from mg import rig as RG
+    out = np.asarray(vparts, dtype=np.int8).copy()
+    wid, first, e = RG.welded(made.pos, made.faces)
+    lab = np.arange(len(first))
+    while True:
+        m = lab.copy()
+        np.minimum.at(m, e[:, 0], lab[e[:, 1]])
+        if (m == lab).all():
+            break
+        lab = m
+    lab = lab[wid]
+    V = made.to_voxels(made.paint_pos())
+    feet = [PT.INDEX["foot L"], PT.INDEX["foot R"]]
+    mine = np.zeros(len(out), dtype=bool)
+    mids = [float(v[:, 0].mean()) for v, _ in c.legs]
+    highest = max(float(v[:, 2].max()) for v, _ in c.legs) + 3.0
+    for k in np.unique(lab):
+        q = lab == k
+        if V[q, 2].max() > highest or V[q, 2].min() > 0.1 * c.voxels:
+            continue
+        side = "LR"[int(np.argmin([abs(float(V[q, 0].mean()) - x) for x in mids]))]
+        foot = q & np.isin(out, feet)
+        out[q] = PT.INDEX["leg %s" % side]
+        out[foot] = PT.INDEX["foot %s" % side]
+        mine |= q
+    out[~mine & np.isin(out, feet + [PT.INDEX["leg L"], PT.INDEX["leg R"]])] = PT.INDEX["skirt"]
+    return out
 
 
 def piece_parts(bound, faces, vparts=None, done=()):

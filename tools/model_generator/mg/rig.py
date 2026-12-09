@@ -376,6 +376,8 @@ def assign(mdl: Mdl, sk: SK.Skel, p: np.ndarray, faces: np.ndarray, recipe: dict
     # the smoothing may move a skirt's point onto a calf (its neighbour's bone): back onto its own part's bones (the skirt only:
     # done for every part, it cost the deformation more than it gained on the test set)
     bone = _own_parts(sk, up, bone, vp, only=("skirt",))
+    if recipe.get("cloth") and vp is not None:
+        bone = cloth_bones(sk, up, bone, vp)
     return bone[wid]
 
 
@@ -401,6 +403,36 @@ def _own_parts(sk, up, bone, vp, only=None):
             cols = np.nonzero(ok)[0]
             bone[sel[bad]] = sk.carrier[cols[np.argmin(D[sel[bad]][:, cols], axis=1)]]
     return bone
+
+
+def cloth_bones(sk: SK.Skel, up: np.ndarray, bone: np.ndarray, vp) -> np.ndarray:
+    """A coat's skirt on the bones the donor moves its own coat with (bones of no limb or trunk that carry its mesh below the hips): each
+    point takes the bone of the donor's coat at the same place round the body and the same share of the way from the hips to the hem.
+    Unchanged when the donor has none."""
+    from mg import parts as PT
+    hips = [sk.org[b][2] for b in (sk.bone("thigh", "L"), sk.bone("thigh", "R")) if b is not None]
+    mine = np.nonzero(vp == PT.INDEX["skirt"])[0]
+    if not hips or not len(mine):
+        return bone
+    hip = float(np.mean(hips))
+    pts, sb = _samples(sk.ref_tris, sk.ref_bones)
+    free = np.array([r is None for r in sk.role])
+    on = free[sb] & (pts[:, 2] < hip + 0.05 * sk.height)
+    if on.sum() < 50:
+        return bone
+    pelvis = sk.bone("pelvis")
+    if pelvis is not None:
+        on |= (sb == pelvis) & (pts[:, 2] < hip + 0.05 * sk.height)
+
+    def place(P):
+        mid = 0.5 * (P[:, :2].min(axis=0) + P[:, :2].max(axis=0))
+        size = np.maximum(0.5 * np.ptp(P[:, :2], axis=0), 1e-6)
+        d = (P[:, :2] - mid) / size
+        d /= np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None]
+        return np.concatenate([d, 1.5 * np.clip((hip - P[:, 2]) / max(hip - float(P[:, 2].min()), 1e-6), -0.2, 1.0)[:, None]], axis=1)
+    out = bone.copy()
+    out[mine] = sb[on][_nearest(place(up[mine]), place(pts[on]))]
+    return out
 
 
 def coat_frame(sk: SK.Skel, P: np.ndarray, dense: np.ndarray | None = None):

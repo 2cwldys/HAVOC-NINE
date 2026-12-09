@@ -198,7 +198,7 @@ def find(rgb: np.ndarray, alpha: np.ndarray | None = None, source: str = "", log
             else:
                 g.matte = {"how": "once", "why": "its backdrop is not plain enough to measure"}
         else:
-            g.matte = {"how": "once", "why": "the picture's own transparency was used"}
+            g.matte = {"how": "own", "why": "the picture's own transparency was used"}
         out.append(g)
     out = reading_order(out)
     if alpha is None:

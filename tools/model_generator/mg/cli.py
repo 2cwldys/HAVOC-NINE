@@ -102,6 +102,8 @@ def main(argv=None) -> int:
     for l in CK.matte_lines(r["views"]):
         print(l)
     print(CK.backdrop_line(r))
+    if r.get("guessed"):
+        print(r["guessed"])
     print(CK.summary(r.get("checks") or []))
     for k, v in r["files"].items():
         if k not in ("mtl", "check"):

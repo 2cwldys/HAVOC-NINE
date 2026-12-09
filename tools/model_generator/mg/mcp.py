@@ -91,7 +91,7 @@ def tools(work: str, game: str | None) -> list:
                     shape=a.get("shape", "carve"), compare=bool(a.get("compare", True)), device=a.get("device", "auto"),
                     part_outlines=bool(a.get("parts", True)), parts_dir=a.get("parts_dir"))
         from mg import checks as CK
-        lines += CK.matte_lines(r["views"]) + [CK.backdrop_line(r), CK.summary(r.get("checks") or [])]
+        lines += CK.matte_lines(r["views"]) + [CK.backdrop_line(r)] + ([r["guessed"]] if r.get("guessed") else []) + [CK.summary(r.get("checks") or [])]
         text = "\n".join(lines) + "\nfiles:\n" + "\n".join("  %s: %s" % kv for kv in r["files"].items())
         parts = [P.text(text)]
         for k in ("compare_pictures", "compare_walk", "preview_sides", "preview", "preview_walk"):

@@ -488,7 +488,18 @@ def sure_labels(views, labels, rgbs=None) -> list:
                     bad &= ~c | foreign(rgb[ys, xs], lab[ys, xs] != H, cols[side], True)
                 q = np.zeros(lab.shape, dtype=bool)
                 q[ys[bad], xs[bad]] = True
+                # the other part's strip lies at the border; a patch of such a colour in the middle (a badge on the sleeve) is its own
+                pl, k = _components(q)
+                if k:
+                    edge = _dil(rest if isl else limb, e + 1)
+                    at = np.zeros(k + 1, dtype=bool)
+                    at[np.unique(pl[edge & q])] = True
+                    at[0] = False
+                    q = at[pl]
                 n[_dil(q, 1) & m] = UNSURE
+            if v.like is not None:
+                # a sliver of backdrop between the two, too small for the cut-out to open
+                n[_dil(v.like, 1) & _dil(limb, f) & _dil(rest | (lab == 0), f) & (lab > 0)] = UNSURE
         out.append(n)
     return out
 

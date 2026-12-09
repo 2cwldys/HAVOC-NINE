@@ -40,9 +40,10 @@
      "turnaround" or "character sheet":
          front, front three quarter, side      (top row)
          back, back three quarter              (bottom row)
-     The whole figure, no perspective (a long lens, or "orthographic"), a
-     flat backdrop that differs from the clothes, arms a little away from
-     the body and the legs a little apart.
+     The whole figure, no perspective (a long lens, or "orthographic"), arms
+     a little away from the body and the legs a little apart.
+     A PNG with a transparent background is the best thing to give it; else
+     a flat backdrop that differs from the clothes.
    * Python 3.10 or newer: setup.cmd in tools\model_generator makes its
      .venv with numpy and Pillow. The H9 BMP Generator beside it
      (tools\bmp_generator), and for the .mdl: Node.js and SMAK (the SMAK
@@ -86,6 +87,15 @@
    is not better, after 12 at most. The line "matte: figure N: ..." says what
    each pass removed and whether any backdrop is left; a backdrop that is not
    plain (a photo) is cut once and reported as NOT checked.
+   A picture with a transparent background is cut out by its transparency
+   instead, after a look at it (corelpha.py of the BMP generator): edge
+   pixels take the nearest solid colour, so nothing hidden under the
+   transparency reaches the texture; a haze and specks go; a closed hole in
+   the figure is filled when the picture from the other side shows the figure
+   there and the hole still holds a colour (else the log says HOLES LEFT); a
+   gap both sides show stays open. A transparent frame round a picture with a
+   backdrop, or a painted checkerboard, goes the ordinary way, and the log
+   says so. Pictures with and without transparency can be mixed.
 
  3b. Carving (the visual hull)
    The figures are scaled to one height with their feet on one line, each
@@ -170,7 +180,17 @@
    --with-pose; no network) can place the limbs from the pictures' joints;
    it measured worse than the skeleton on the test set and is off.
 
- 3f''. The arms parted (a self-repair try)
+ 3f''. The arms cut off the body, the hands built, the paint by part
+   Each arm is taken off the body from just under the shoulder down past the
+   hand, along the line the front and back pictures draw between them. An arm
+   held in front of the body has no such line and is left alone.
+   A carved hand comes out split and ragged, so it is cut off at the wrist and
+   a built one is sewn on, turned, curled and sized to the pictures. Where
+   they show no human hand the carved shape stays; the log says why.
+   The arms, the hands and the body are then painted each from its own pixels
+   only.
+
+ 3f'''. The arms parted (a self-repair try, when the cut left too many webs)
    Per height, each arm's ellipse comes from its outline (across in the front
    or back view, depth in the side view, or the other arm's depth where the
    side view cannot see it); the body's voxels in a shell ARM_GAP (2) voxels
@@ -207,7 +227,9 @@
      (0.20), coat on calves (0), hem flare (1.12), background in the outline
      (1%), gaps filled (15% of the gaps the pictures show), backdrop on the
      texture (0.3%), backdrop left in the cut-out (0.05% of a figure),
-     cut-out not checked (0 views), hands on the legs (10%), face profile
+     cut-out not checked (0 views), hands on the legs (10%), slits (0.15% of a
+     figure), texture used twice (0.05%), worn pieces lost (50% of the worst
+     patch), paint of another part (5%), face profile
      (the nose tip at most 2 voxels short of the side picture's), face
      texture (6% of the head's pixels far off), texture (35% filled).
 
@@ -308,7 +330,13 @@
      line and its overlap say so).
    * The texture is as sharp as the pictures: a face 60 pixels tall in the
      pictures is a face 60 pixels tall on the model.
-   * What no picture sees is a guess spread from what was seen.
+   * What no picture sees is a guess: plain or smeared, and a stripe or belt
+     can break off there.
+   * Where the pictures disagree the paint does too: a cuff stripe steps or
+     breaks where two pictures meet, buttons come twice, a badge gets a band
+     through it.
+   * Small things beside the arms (a pouch behind a hand) can be lost, and
+     small gaps can stay between a hand and the thigh.
    * Not seen in a game yet.
 
 

@@ -19,6 +19,9 @@ the result measured against what was drawn.
     * the self-repair: the deformation through the key animations no more than before and at most DEFORM_MAX, no open edge
       (hole), every limb bone (upper arm, forearm, hand, thigh, calf, foot, each side) carrying points, and the before and after
       pictures written; the webs, the joints' distances and the pinched edges told
+  Pictures with transparency (transparent(), drawn shapes): black under the soft edge never reaches the colours, a haze and specks go,
+  a hole eaten into the shirt is filled when it holds a colour and the gaps stay open, a painted checkerboard and a transparent frame
+  fall back to the ordinary cut-out, and a set may mix them.
   And the MCP server answers initialize and tools/list with its four tools.
 ASCII only.
 """
@@ -100,6 +103,120 @@ def _normalised(tris: np.ndarray, height: float) -> np.ndarray:
     k = height / (hi[2] - lo[2])
     c = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
     return ((P - c) * k).reshape(tris.shape)
+
+
+SKIN, SHIRT, COAT, LEGS = (205, 150, 120), (236, 236, 232), (150, 40, 40), (40, 60, 130)
+
+
+def _drawn(side: str, big: int = 4):
+    """A figure of drawn shapes, 240 x 480: (rgb, how solid 0..1, its white shirt). Gaps between the arms and the body and between the legs."""
+    from PIL import ImageDraw
+    W, H = 240, 480
+    im, al, sh = (Image.new(m, (W * big, H * big), 0) for m in ("RGB", "L", "L"))
+    d, a, s = ImageDraw.Draw(im), ImageDraw.Draw(al), ImageDraw.Draw(sh)
+
+    def put(kind, box, col):
+        box = [big * x for x in box]
+        for q, c in ((d, col), (a, 255)):
+            getattr(q, kind)(box, fill=c)
+
+    if side in ("front", "back"):
+        put("rectangle", (60, 90, 180, 110), COAT)                      # the shoulders
+        put("rectangle", (60, 110, 80, 270), COAT)                      # the arms, joined to the hips by the hands
+        put("rectangle", (160, 110, 180, 270), COAT)
+        put("rectangle", (60, 255, 180, 275), SKIN)
+        put("rectangle", (92, 100, 148, 290), COAT)
+        put("rectangle", (92, 280, 114, 450), LEGS)
+        put("rectangle", (126, 280, 148, 450), LEGS)
+        if side == "front":
+            put("rectangle", (106, 130, 134, 220), SHIRT)
+            s.rectangle([big * x for x in (106, 130, 134, 220)], fill=255)
+    else:
+        put("rectangle", (98, 90, 142, 290), COAT)
+        put("rectangle", (104, 280, 136, 450), LEGS)
+    put("ellipse", (98, 30, 142, 95), SKIN)
+    im, al, sh = (np.asarray(q.resize((W, H), Image.BOX)) for q in (im, al, sh))
+    a = al.astype(np.float64) / 255.0
+    rgb = np.clip(im / np.maximum(a, 1e-3)[..., None], 0, 255)
+    rng = np.random.default_rng(11)
+    return np.clip(rgb + rng.normal(0, 1.0, rgb.shape) * (a[..., None] > 0), 0, 255), a, sh > 127
+
+
+def transparent(result, tmp: str):
+    """The cut-out of pictures with transparency, on drawn shapes."""
+    from mg import parts as PT
+    from mg import views as VW
+    sides = ["front", "back", "right"]
+    true = {s: _drawn(s) for s in sides}
+
+    def save(side, under, alpha=None, tag="t"):
+        """The figure over `under` (a colour or a picture) with that alpha; alpha False: no transparency in the file."""
+        rgb, a, _ = true[side]
+        u = np.broadcast_to(np.asarray(under, dtype=np.float64), rgb.shape)
+        mix = np.clip(rgb * a[..., None] + u * (1.0 - a[..., None]), 0, 255).astype(np.uint8)
+        p = os.path.join(tmp, "%s_%s.png" % (tag, side))
+        if alpha is False:
+            Image.fromarray(mix).save(p)
+        else:
+            al = np.clip(255.0 * (a if alpha is None else alpha) + 0.5, 0, 255).astype(np.uint8)
+            Image.fromarray(np.dstack([mix, al])).save(p)
+        return p
+
+    def cut(paths_):
+        lines = []
+        return VW.from_pictures(paths_, sides, lines.append), "\n".join(lines)
+
+    def overlap(v, a):
+        ys, xs = np.nonzero(a > 0.5)
+        t_ = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1] > 0.5
+        m = v.alpha > 0.5
+        ys, xs = np.nonzero(m)
+        m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        h, w = max(m.shape[0], t_.shape[0]), max(m.shape[1], t_.shape[1])
+        m, t_ = (np.pad(q, ((0, h - q.shape[0]), (0, w - q.shape[1]))) for q in (m, t_))
+        return float((m & t_).sum()) / float((m | t_).sum())
+
+    def worst(vs):
+        return min(overlap(v, true[s][1]) for v, s in zip(vs, sides))
+
+    black, green = (cut([save(s, under) for s in sides])[0] for under in ((0, 0, 0), (0, 255, 0)))
+    off = max(float(np.abs(p.rgb.astype(np.float64) - q.rgb).max()) for p, q in zip(black, green))
+    result(min(worst(black), worst(green)) >= 0.99 and off <= 6.0,
+           "transparency with black or a green backdrop under it: outlines %.3f and %.3f, the colours the same to %.0f of 255 at every pixel"
+           % (worst(black), worst(green), off))
+    rng = np.random.default_rng(3)
+    hazy = []
+    for s in sides:
+        a = true[s][1]
+        haze = np.where(a > 0, a, 0.3 * (np.abs(np.arange(240) - 120.0) < 100)[None, :])
+        spots = (rng.random(a.shape) > 0.9995) & ~PT._dil(a > 0, 2)        # apart from the figure
+        hazy.append(save(s, (0, 0, 0), np.where(spots, 1.0, haze)))
+    vs, said = cut(hazy)
+    result(worst(vs) >= 0.98 and "haze" in said and "specks" in said, "a haze and specks round the figure: outlines %.3f, said so" % worst(vs))
+    shirt = true["front"][2]
+    for name, under, fill in (("holds its colour", (250, 250, 250), True), ("was wiped", (0, 0, 0), False)):
+        p = [save(s, under, np.where(shirt, 0.0, true[s][1]) if s == "front" else None) for s in sides]
+        if not fill:
+            im = np.asarray(Image.open(p[0])).copy()
+            im[im[:, :, 3] == 0] = 0
+            Image.fromarray(im).save(p[0])
+        vs, said = cut(p)
+        got, want = overlap(vs[0], true["front"][1]), overlap(vs[0], np.where(shirt, 0.0, true["front"][1]))
+        result((got if fill else want) >= 0.98 and ("holes in the figure filled" in said) == fill and ("HOLES LEFT" in said) != fill,
+               "a shirt eaten by a background remover that %s: %s; outline with the shirt %.3f, without %.3f, the gaps stay open"
+               % (name, "filled" if fill else "left out, said so", got, want))
+    yy, xx = np.mgrid[0:480, 0:240]
+    board = np.where(((yy // 12 + xx // 12) % 2 == 0)[..., None], 255.0, 204.0) * np.ones(3)
+    vs, said = cut([save(s, board, False) for s in sides])
+    result(worst(vs) >= 0.95 and "painted" in said, "a painted checkerboard without transparency: cut out the ordinary way, outlines %.3f, said so" % worst(vs))
+    frame = np.zeros((480, 240))
+    frame[12:-12, 12:-12] = 1.0
+    vs, said = cut([save(s, (110, 180, 110), frame) for s in sides])
+    result(worst(vs) >= 0.97 and "only a frame" in said, "a transparent frame round a picture with a backdrop: cut out the ordinary way, outlines %.3f, said so"
+           % worst(vs))
+    vs, said = cut([save("front", (0, 0, 0)), save("back", (110, 180, 110), False), save("right", (0, 0, 0))])
+    ways = [(v.matte or {}).get("how") for v in vs]
+    result(worst(vs) >= 0.97 and ways == ["own", "measured", "own"], "a set that mixes both: %s, outlines %.3f" % (", ".join(str(w) for w in ways), worst(vs)))
 
 
 def _mcp_round(result):
@@ -203,6 +320,7 @@ def run(say=print, work: str | None = None, keep: bool = False, game: str | None
     os.makedirs(tmp, exist_ok=True)
     t_all = time.time()
     try:
+        transparent(result, tmp)
         miss = SK.available()
         skel = paths.default_skeleton(game)
         result(miss is None and skel is not None, "SMAK %s, node %s, skeleton %s" % (paths.smak(), paths.node(), skel))

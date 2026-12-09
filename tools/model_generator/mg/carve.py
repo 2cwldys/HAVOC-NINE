@@ -59,6 +59,7 @@ class Carved:
     R: int = 0
     groups: int = 0
     smooth: int = 12
+    legs: list | None = None     # depth.py: [(points, triangles)] of legs that stand in a long coat as pieces of their own, in the pictures' voxels
     depths: dict | None = None   # body.arm_depths: per arm (front's y, back's y) at each height of its seam, in the pictures' voxels
     hands: dict | None = None    # hand.fit: the built hands per side, in the pictures' voxels like the seams
     seams: list | None = None    # body.arm_seams: per arm (lowest height, height past the last, the line's x at each, backdrop shown, side, outward,
@@ -522,10 +523,11 @@ def _smooth_weight(verts, voxels):
 
 
 # ---- the whole carving ---------------------------------------------------------------------------------------------------------
-def carve(views: list, voxels: int = VOXELS, align: bool = True, smooth: int = 12, log=print) -> Carved:
+def carve(views: list, voxels: int = VOXELS, align: bool = True, smooth: int = 12, log=print, guess=None) -> Carved:
+    """guess(R): for pictures of one line of sight, the body the outlines are cut from (mg/depth.py), soft, on the grid of half width R."""
     if not views:
         raise ValueError("no views to carve")
-    if len(groups(views)) < 2:
+    if len(groups(views)) < 2 and guess is None:
         raise ValueError("carving needs two lines of sight at least (the front and the back are one): add a side or a three "
                          "quarter view (given: %s)" % ", ".join(v.label for v in views))
     voxels = int(max(40, min(400, voxels)))
@@ -552,6 +554,8 @@ def carve(views: list, voxels: int = VOXELS, align: bool = True, smooth: int = 1
             G = np.maximum(G, sm[i].alpha(sm[i].xview(X, Y), Z, shifts[i]))
         F = np.minimum(F, G)
         votes += (G > 0.5).astype(np.int8)
+    if guess is not None:
+        F = np.minimum(F, guess(R).ravel())
     F = (F - 0.5).reshape(shape)
     votes = votes.reshape(shape)
     inside = F > 0
@@ -599,6 +603,10 @@ def resurface(c: Carved, F: np.ndarray, log=print) -> Carved:
         # the seams are the pictures' lines; a body since scaled across goes back there for it
         un = getattr(n, "unwarp", None)
         verts = close_seams(verts, n.seams) if un is None else un.forward(close_seams(un(verts), n.seams))
+    un = getattr(n, "unwarp", None)
+    for v, f in n.legs or []:
+        faces = np.concatenate([faces, f + len(verts)])
+        verts = np.concatenate([verts, v if un is None else un.forward(v)])
     n.verts, n.faces = verts, faces
     log("surface again: %d points, %d triangles" % (len(verts), len(faces)))
     return n

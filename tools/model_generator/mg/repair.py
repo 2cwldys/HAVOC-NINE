@@ -83,6 +83,9 @@ def evaluate(st: State, look: bool = True, shape: bool = True) -> State:
         vparts = PT.vertex_parts(st.views, st.labels, st.made)
         if st.carved.seams and st.made.limb is not None:
             vparts, parted = BD.seam_parts(st.carved, st.made, vparts)
+        if st.carved.legs:
+            vparts = BD.leg_parts(st.carved, st.made, vparts)
+            st.recipe["cloth"] = True
     if PARTS_BIND and st.labels is not None:
         # an arm the shape has parted from the body (a slit, a gap) is bound as its own piece of the surface
         b0 = RG.make_bound(st.mdl, st.rows, st.pick, st.made.pos, st.made.faces, st.recipe, vparts)

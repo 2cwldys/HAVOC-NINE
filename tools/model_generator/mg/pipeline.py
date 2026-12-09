@@ -27,6 +27,7 @@ import numpy as np
 from PIL import Image
 
 from mg import carve as C
+from mg import depth as DP
 from mg import mesh as M
 from mg import paths
 from mg import views as VW
@@ -71,7 +72,7 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
             raise ValueError("no such file: %s" % skeleton)
     vs = VW.from_pictures(pictures, views, log)
     log("views: %s" % ", ".join("%s (%s, %dx%d)" % (v.label, v.source, v.rgb.shape[1], v.rgb.shape[0]) for v in vs))
-    carved = C.carve(vs, voxels, log=log)
+    carved, vs = _carve(vs, voxels, donor or skeleton or paths.default_skeleton(game), pose, log)
     gaps_px = 0
     if mdl and part_outlines and any(v.like is None for v in vs):
         # (only where the backdrop could not be measured: the measured cut-out has its gaps already) backdrop showing through the cut-out between an arm and the body (parts.backdrop_gaps) is a real gap: the views lose
@@ -90,7 +91,7 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
                 gaps_px += int(gap.sum())
         if gaps_px:
             log("parts: %d pixels of backdrop between the arms and the body taken out of the cut-outs; carved again" % gaps_px)
-            carved = C.carve(vs, voxels, log=log)
+            carved, vs = _carve(vs, voxels, skeleton, pose, log)
     use = shape_choice(shape)
     log("shape: %s" % ("TripoSR's guess cut to the outlines" if use == "triposr" else "the carving"))
     fused = None
@@ -105,7 +106,7 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
         fused["gpu_peak_gb"] = round(guess.gpu_peak_gb, 3)
         shaping = False
     shaped = None
-    if shaping:
+    if shaping and not DP.needed(vs):        # (a depth taken from the donor has no corners of a visual hull to take off)
         from mg import shape as SH
         unshaped = M.build(carved, vs, name, height, triangles, size, even_light, fill, lambda m: None)
         m0 = SH.measure(unshaped, vs)
@@ -198,6 +199,9 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
     log(CK.summary(r["checks"]))
     r["backdrop"] = CK.backdrop_line(r)
     log(r["backdrop"])
+    r["guessed"] = DP.line(vs)
+    if r["guessed"]:
+        log(r["guessed"])
     rp = os.path.join(out, name + "_report.json")
     with open(rp, "w", encoding="ascii") as f:
         json.dump(report(r), f, indent=1)
@@ -220,8 +224,9 @@ def outlines_only(pictures: list, out: str, name: str | None = None, views: list
     if skeleton is None:
         raise RuntimeError("no skeleton found: give the game's ts folder (--game) or a donor model (--donor)")
     vs = VW.from_pictures(pictures, views, log)
-    carved = C.carve(vs, C.VOXELS, log=lambda m: None)
-    carved, _ = SH.apply(carved, vs, lambda m: None)
+    carved, vs = _carve(vs, C.VOXELS, skeleton, pose, log if DP.needed(vs) else lambda m: None)
+    if not DP.needed(vs):
+        carved, _ = SH.apply(carved, vs, lambda m: None)
     made = M.build(carved, vs, name, log=lambda m: None)
     bound = RG.bind(RG.load(skeleton), made.pos, made.faces, pose, lambda m: None)
     labels = PT.outlines(vs, made, bound, carved, log)
@@ -229,6 +234,13 @@ def outlines_only(pictures: list, out: str, name: str | None = None, views: list
     files = PT.save(vs, labels, out, name)
     log("parts: written %d pictures to %s" % (len(files), out))
     return files
+
+
+def _carve(vs, voxels, skeleton, pose, log):
+    """(the carving, the views): from the outlines, or with the donor's depth when they are of one line of sight (mg/depth.py)."""
+    if DP.needed(vs):
+        return DP.carve(vs, voxels, None if skeleton is None else str(skeleton), pose, log)
+    return C.carve(vs, voxels, log=log), vs
 
 
 def shape_choice(shape: str) -> str:
@@ -334,6 +346,7 @@ def report(r: dict) -> dict:
                       "worst": r["shaping"]["after"]["worst"]}},
         "self_repair": None,
         "checks": r.get("checks"),
+        "guessed": r.get("guessed") or None,
         "shape": r.get("shape"),
         "triposr": r.get("triposr"),
         "compare": None if not r.get("compare") else {k: v for k, v in r["compare"].items() if k != "files"},

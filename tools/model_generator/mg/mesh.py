@@ -44,6 +44,7 @@ NEAR_BEST = 0.6        # a view paints a point only where its weight there is at
                        # badge or buttons), and they still blend at the seam between them. 0: every view blends (the old way)
 HEAD_NEAR = 0.85       # the same on the head: a face is painted from the one view that sees each spot most squarely (a seam
                        # between two views rather than both blended, which doubles eyes when the views place them apart)
+HAND_NEAR = 0.75       # ... and on the hands
 COS_PAINT = 0.35       # a view paints a point only where it sees the surface at least this squarely (the cosine of the angle):
                        # flatter, one picture pixel would be smeared over many texels; such points are filled instead
 DETAIL = 15.0          # the mirror fill copies a colour only when it is within this of its neighbourhood's colour there (0..255
@@ -137,7 +138,7 @@ def build(carved, views, name: str = "model", height: float = 72.0, triangles: i
         weight[on & ((V - o) @ h["axis"] > 0.12 * h["length"])] = 0.02
         target -= len(h["faces"]) + 20
     limb = C.seam_limbs(carved) if carved.seams else None
-    got = CT.cut(P, carved.faces, target, weight, group=limb)
+    got = CT.cut(P, carved.faces, target, weight, group=limb, hold=C.RING)
     p, f, limb = got if limb is not None else got + (None,)
     p = np.asarray(p, dtype=np.float64)
     f = np.asarray(f, dtype=np.int64)
@@ -167,6 +168,7 @@ def shifted(fit, dz: float):
 def repaint(m, views, log=print, evened=None, power=None, fits=None):
     """The mesh painted again from the views at its places (fits), with paint(): a new Made of the same shape."""
     import copy
+    from mg import depth as DP
     n = copy.copy(m)
     if power is not None:
         n.power = power
@@ -175,17 +177,18 @@ def repaint(m, views, log=print, evened=None, power=None, fits=None):
     n.subject = subject(n.name, n.paint_pos(), n.uv, n.faces, n.size, n.height)
     n.pictures = [G.Picture("%s (%s)" % (v.source or "view", v.label), v.rgb, v.alpha, ft) for v, ft in zip(views, n.fits)]
     tex, st, ev = paint(n.subject, n.pictures, n.power, n.fill, n.even_light, evened or (m.evened or None), log,
-                        own=None if n.own is None else (n.own[0][n.faces],) + tuple(n.own[1:]), blank=n.blank, bends=n.bends)
+                        own=None if n.own is None else (n.own[0][n.faces],) + tuple(n.own[1:]), blank=n.blank, bends=n.bends,
+                        plain=bool(DP.guesses(views)))
     n.texture, n.stats, n.evened = tex, st, ev
     return n
 
 
 def paint(sub, pics, power: float = 2.0, fill: str = "mirror", even_light: bool = True, evened=None, log=print,
-          own=None, blank=None, bends=None):
+          own=None, blank=None, bends=None, plain=False):
     """The texture from the views (the BMP generator's projection, core/project.py, weighted here): every texel's point is
     read in every view that sees it, weighted by cos^power of the angle to that view times the figure's alpha (power 2 is
     the BMP generator's own; a higher power lets the most square-on view win and smears less where views disagree). A texel
-    seen too little is filled: first mirrored from the other side of the body (x to -x) where that was seen, then spread over
+    (plain: pictures are missing, and no badge or button is carried onto the sides they would show) seen too little is filled: first mirrored from the other side of the body (x to -x) where that was seen, then spread over
     the surface from what was seen, never left grey. The islands are grown a few texels. Returns (texture, stats, evened)."""
     from core import fill as FL
     from core import imgops as I
@@ -210,7 +213,7 @@ def paint(sub, pics, power: float = 2.0, fill: str = "mirror", even_light: bool 
     near = np.where(fr.P[:, 2] >= HEAD * sub.height, max(HEAD_NEAR, NEAR_BEST), NEAR_BEST) if NEAR_BEST > 0 else None
     if own is not None and near is not None:
         from mg import parts as PT             # a hand's fingers and plates, like a face, are never two pictures at once
-        near = np.where(np.isin(own[0], (PT.INDEX["hand L"], PT.INDEX["hand R"])).all(axis=1)[fr.tid], np.maximum(near, HEAD_NEAR), near)
+        near = np.where(np.isin(own[0], (PT.INDEX["hand L"], PT.INDEX["hand R"])).all(axis=1)[fr.tid], np.maximum(near, HAND_NEAR), near)
     for c, w in got:
         if NEAR_BEST > 0:
             share = w / np.maximum(best, 1e-12)
@@ -263,7 +266,7 @@ def paint(sub, pics, power: float = 2.0, fill: str = "mirror", even_light: bool 
         rest = need & ~mir
         if rest.any():
             Fv[rest] = (along_surface(sub, fr, fcol, np.where(fseen, W, 0.0), rest, lo, hi) if own is None else
-                        round_body(fr, fcol, np.where(fseen, W, 0.0), rest, own[0], sub.height))
+                        round_body(fr, fcol, np.where(fseen, W, 0.0), rest, own[0], sub.height, plain))
     elif need.any():
         Fv[need] = 128.0
     proj = Ct / np.maximum(Wpt, 1e-12)[:, None]
@@ -413,11 +416,14 @@ ROUND = (240, 240)     # round_body: places round a part, heights over the whole
 ROUND_SURE = 0.15      # ... and the least weight a picture must have seen a place with to be copied from
 
 
-def round_body(fr, col, W, rest, tri_parts, height):
+ALONE = (25.0, 0.35)   # ... plain: a colour this far off its row's usual one (levels), on less than this share of it, is a badge or a button
+
+
+def round_body(fr, col, W, rest, tri_parts, height, plain=False):
     """Colours for the fragments `rest` that no view saw, taken round the part they are on at their own height: a belt goes on as a
     belt under the arm, with its edges, where a spread over the surface would fade it into the jacket. Each part (trunk, head, each
     leg, each arm) is unrolled round its middle; an unknown place takes the nearest known colour of its row, evened over a few rows
-    by their median (which keeps a belt's edge and drops a fold's streak)."""
+    by their median (which keeps a belt's edge and drops a fold's streak). plain: what stands alone in its row is not carried round (ALONE)."""
     from mg import parts as PT
     group = np.zeros(len(PT.PARTS), dtype=np.int64)
     for p, i in PT.INDEX.items():
@@ -461,6 +467,13 @@ def round_body(fr, col, W, rest, tri_parts, height):
         take = np.zeros_like(img)
         for s in rows:
             j = np.nonzero(known[s])[0]
+            if plain:
+                off = np.abs(img[s, j] - np.median(img[s, j], axis=0)).mean(axis=1) > ALONE[0]
+                if 0 < off.mean() < ALONE[1]:
+                    near = np.zeros(NT, dtype=bool)
+                    for d in range(-4, 5):
+                        near[(j[off] + d) % NT] = True
+                    j = j[~near[j]] if (~near[j]).any() else j
             d = np.abs(np.arange(NT)[:, None] - j[None, :])
             take[s] = soft[s, j[np.argmin(np.minimum(d, NT - d), axis=1)]]
         take = take[rows[np.abs(np.arange(n)[:, None] - rows[None, :]).argmin(axis=1)]]

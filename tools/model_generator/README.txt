@@ -114,6 +114,17 @@ removed and whether anything is left. "BACKDROP MAY BE LEFT" means pixels of the
 tell from the character's own colour. A backdrop that is not plain (a photo, a scene) cannot be measured: the figure is cut once
 and the line says NOT checked.
 
+A PICTURE WITH A TRANSPARENT BACKGROUND (the best input) is cut out by its own transparency, not by its colours, but it is looked
+at first (the BMP generator's core\alpha.py, and mg\views.py own_holes):
+    edge        a partly or fully transparent pixel often holds black, white or the old backdrop: it takes the nearest solid colour
+    leftovers   a faint haze away from the figure and loose specks are taken out
+    holes       a background remover can eat a white shirt or a belt. A closed hole is filled when the picture from the other side
+                shows the figure there and the hole still holds a colour. When the colour was wiped it stays out, the log says
+                HOLES LEFT, and the place is painted from the other pictures. A gap both sides show stays open
+    no use      a transparent frame round a picture that still has its backdrop, or a checkerboard painted into a picture: the
+                ordinary cut-out does it, and the log says so
+Pictures with and without transparency can be mixed. The log, the window and the command line say how each was cut out.
+
 The finished model is checked too: the gaps the pictures show must be open on it, and no part of the texture may have the
 backdrop's colour where the pictures show the character in another one. When some is found, the texture is painted again without
 the pixels it came from, in up to 3 rounds, each kept only when less backdrop is left and the look is not worse.
@@ -162,7 +173,14 @@ NAME_parts_<view>.png (each part a flat colour) and NAME_parts_overlay_<view>.pn
        size): a hand in front of the thigh is found there, not taken for trouser
     5  small pieces are merged into the part around them; every part one or a few pieces, nothing outside the cut-out
 They are then used to:
-    part the arms   per height, each arm's ellipse from its outline (across in the front view, depth in the side view),
+    cut the arms    each arm taken off the body from just under the shoulder down past the hand, along the line the front and
+                    back pictures draw between them. An arm held in front of the body has no such line and is left alone
+    build the hands a carved hand comes out split and ragged, so it is cut off at the wrist and a built one is sewn on: palm,
+                    thumb and three groups of fingers, turned, curled and sized to the pictures. Where the pictures show no
+                    human hand (a claw, a hook, a hand round an object) the carved shape stays, and the log says why
+    paint by part   the arms, the hands and the body each only from their own pixels; pixels near a border that may be either's
+                    are not used
+    part the arms   (only when the cut left too many webs) per height, each arm's ellipse from its outline (across in the front view, depth in the side view),
                     the body's voxels in a shell ARM_GAP voxels round it taken out from just under the shoulder down past
                     the hand: the arm is its own piece of the surface, joined at the shoulder only. Only done where arm and
                     body are joined (webs); what stands in front of and behind a free arm that the side view does not show is
@@ -192,6 +210,12 @@ Every make runs a check for each fault seen so far, with a limit, and says plain
     backdrop left in the cut-out   share of a figure still of the backdrop's colour         0.05%
     cut-out not checked         views whose backdrop could not be measured                  0
     hands on the legs   a hand's points in one piece with the legs or body                 10%
+    slits          share of a figure where one sees through the model and the picture shows
+                   none of it (worst view)                                                 0.15%
+    texture used twice   share of the texture two places of the body have in common        0.05%
+    worn pieces lost     of the belt, pouches, straps and badges in a picture's worst
+                   patch, the share the model does not show                                50%
+    paint of another part   share of the arms' paint that is the body's, or the reverse     5%
     face profile   how far the nose tip falls short of the side picture's (voxels)          2.0
     face texture   share of the head's pixels far off the pictures' colour (a doubled eye) 6%
     texture        share of texels no picture saw squarely (filled from around)            35%
@@ -217,8 +241,15 @@ WHAT TO FEED IT
 ---------------
 The same character, the same standing pose, from at least two lines of sight (front and back are ONE line of sight: add a
 side or a three quarter view). Front, front three quarter, side, back, back three quarter is a good set: the three quarter
-views carve away the most. The whole figure, no perspective (a long lens, or "orthographic"), a flat backdrop that differs
-from the clothes. Arms a little away from the body and legs a little apart carve best.
+views carve away the most. The whole figure, no perspective (a long lens, or "orthographic"). A PNG with a transparent
+background is the best thing to give it; else a flat backdrop that differs from the clothes. Arms a little away from the body and legs a little apart carve best.
+
+    good    both sides shown when they differ (a holster, a pouch, a badge on one arm): what no picture shows is a guess
+            the same belt, buttons, stripes and badges at the same heights in every picture
+            empty, relaxed hands beside the hips, with backdrop between the hand and the thigh
+            figures about 500 pixels tall or more; gloves in another colour than the trousers
+    bad     front and back only (refused: add a side), a figure cut off at the feet, a hand in a pocket or round a weapon,
+            arms crossed or in front of the body, a scene behind the figure
 
 
 LIMITS
@@ -228,6 +259,13 @@ LIMITS
   arms held in front of it.
 * The pictures must agree: the same pose and proportions in each. An image generator's views differ a little; the shift
   search lines up the middle lines, nothing else (no scale or pose is fitted per view).
+* Where the pictures disagree the paint does too: a cuff stripe steps or breaks where two pictures meet, buttons come twice, a
+  badge gets a band through it. Nothing bends the pictures to fit each other.
+* A side no picture shows is plain or smeared, and a stripe or belt can break off there.
+* Small things beside the arms (a pouch or holster behind a hand) can be lost or blurred, and a light or dark patch can stay on
+  the trousers beside a hand.
+* Small gaps can stay between a hand and the thigh. The check "slits" says when they are too many.
+* Transparency that cuts a piece off the figure's outline (not a closed hole) is believed.
 * Clothes of exactly the backdrop's colour cannot be told from it: ask for a plain backdrop that differs. A few levels apart
   is enough on a clean picture, more on a JPEG.
 * One bone a point (GoldSrc): a long coat bends with the legs; the self-repair lowers the stretch and the creases, it
@@ -241,7 +279,7 @@ FILES
 -----
     h9modelgen.py        entry point (make, mcp, --check, --selftest)
     mg\                  views (the figures), carve (the visual hull, surface nets, Taubin), cut (the cut-down), mesh
-                         (scale, layout, paint, files), parts (the part outlines), checks, unwrap (a copy of the playermodel maker's), rig (skeleton, pose, bones), skel (the
+                         (scale, layout, paint, files), parts (the part outlines), hand (the built hands), checks, unwrap (a copy of the playermodel maker's), rig (skeleton, pose, bones), skel (the
                          skeleton's bones by name, segments, joints), deform (the deformation measure), body (the body's
                          repairs on the voxels and the mesh), repair (the self-repair), preview (before and after pictures),
                          smak and smak_build.mjs (the .mdl through SMAK), pipeline, cli, mcp, selftest, paths,

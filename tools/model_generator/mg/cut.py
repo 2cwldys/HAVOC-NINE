@@ -86,10 +86,10 @@ def _tri(P0, P1, P2):
     return n, 2.0 * np.sqrt(3.0) * np.linalg.norm(n, axis=1) / np.maximum(l2, 1e-20)
 
 
-def cut(pos, faces, target: int, weight=None, progress=None, group=None):
+def cut(pos, faces, target: int, weight=None, progress=None, group=None, hold=()):
     """(points, triangles) with at most `target` triangles where the rules allow it. weight (n,): how many times a point's
     errors count (the head's count more, so it keeps more of the budget). group (n,): a number per point; then the groups of the points
-    that are left are returned as well."""
+    that are left are returned as well. hold: groups whose points merge but never move (the ring an arm hangs from stays at its height)."""
     P = np.asarray(pos, dtype=np.float64).copy()
     F = np.asarray(faces, dtype=np.int64).copy()
     Q, area = _quadrics(P, F, None if weight is None else np.asarray(weight, dtype=np.float64))
@@ -120,6 +120,9 @@ def cut(pos, faces, target: int, weight=None, progress=None, group=None):
         c[cnt != 2] = np.inf
         if group is not None:
             c[group[a] != group[b]] = np.inf
+            if len(hold):
+                q = np.isin(group[a], hold)
+                p[q] = P[b[q]]
         m = min(len(c), max(64, int(share * len(c))))
         cand = np.argpartition(c, m - 1)[:m]
         cand = cand[np.isfinite(c[cand])]
