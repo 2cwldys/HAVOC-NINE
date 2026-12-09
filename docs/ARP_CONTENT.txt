@@ -80,8 +80,9 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 3. THE JOBS
 -----------
 
-  A salary is what a job earns in one minute, so a salary of 10 is 600 an hour, which is what the HUD, /menu and the employ offer show. It goes to the BANK at each payday, every arp_h9_payday
-  minutes (60; docs\APOLLO_RP.txt 8). New characters start with $500 in the wallet (arp_startmoney; the HUD's Credits line) and Unemployed pays 0, so that a character has to take a job to be paid. JOBID is the row order,
+  Salary is paid every 60 seconds into the BANK: ARP_Core's loop ShowHud runs once a second (every 2 - arp_performance / 100 seconds, a second at the shipped 100) and pays on its 60th pass,
+  so a salary of 10 is 10 a minute and 600 an hour. The "$/hr" of the HUD and /menu, the "$/h" of the employ offer and the "m" of "Payday: 12m" (the passes left) are upstream's wording for
+  that. New characters start with $500 in the wallet (arp_startmoney; the HUD's Credits line) and Unemployed pays 0, so that a character has to take a job to be paid. JOBID is the row order,
   which is the order the file inserts: lowest rank first. Jobs 1 to 40 are in both maps' files; jobs 41 to 48, the Proletarians' security, are in
   h9_tsrp_hive.sql alone (New Byzantium's file stops at the Liberator).
 
@@ -95,16 +96,16 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   6      Merchant              20  -       Civilian              (an admin only)
   7      Cadet                 20  ac      Junior                c
   8      M-Cadet               20  bc      Junior                c
-  9      Enforcer I            25  ac      Junior                c
-  10     M-Enforcer I          25  bc      Junior                c
-  11     Enforcer II           30  ac      Junior                c
-  12     M-Enforcer II         30  bc      Junior                c
-  13     Enforcer III          35  ac      Junior                c
-  14     M-Enforcer III        35  bc      Junior                c
+  9      Enforcer 1            25  ac      Junior                c
+  10     M-Enforcer 1          25  bc      Junior                c
+  11     Enforcer 2            30  ac      Junior                c
+  12     M-Enforcer 2          30  bc      Junior                c
+  13     Enforcer 3            35  ac      Junior                c
+  14     M-Enforcer 3          35  bc      Junior                c
   15     Ensign                40  ac      Junior                c
   16     M-Ensign              40  bc      Junior                c
-  17     Sergeant I            45  ad      NCO                   d
-  18     Sergeant II           50  ad      NCO                   d
+  17     Sergeant 1            45  ad      NCO                   d
+  18     Sergeant 2            50  ad      NCO                   d
   19     Lieutenant            60  ad      NCO                   d
   20     Captain               70  abe     Officer               e
   21     Major                 80  abe     Officer               e
@@ -114,9 +115,9 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   25     Lord Minister        150  abg     Head of the Ministry  (an admin only)
   26     Administrator          0  z       ARP administration    (an admin only)
   27     Recruit               15  ij      Junior                j
-  28     Rebel I               20  ij      Junior                j
-  29     Rebel II              25  ij      Junior                j
-  30     Rebel III             30  ij      Junior                j
+  28     Rebel 1               20  ij      Junior                j
+  29     Rebel 2               25  ij      Junior                j
+  30     Rebel 3               30  ij      Junior                j
   31     Partisan              35  ij      Junior                j
   32     Squad Leader          40  ik      NCO                   k
   33     Cell Leader           45  ik      NCO                   k
@@ -178,7 +179,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 4. HIRING, FIRING AND JOB RIGHTS
 --------------------------------
 
-  arp_setjob <player> <job>      ARP admins only (z). Sets the job at once. <job> is a name in quotes ("Enforcer I") or the JOBID.
+  arp_setjob <player> <job>      ARP admins only (z). Sets the job at once. <job> is a name in quotes ("Enforcer 1") or the JOBID.
   arp_employ <player> <job>      Offers the job; the player accepts or declines. Allowed to an admin, or to anyone whose JOB RIGHT shares
                                  a letter with the job's access letters.
   arp_fire <player>              Sets the player Unemployed. Same rule: a job right that shares a letter with the player's job.
@@ -186,8 +187,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
                                  NOT taken from his job: set it when he is promoted and take it away when he is not (<l> = -  for none).
   The tiers make the Ministry hire from below. Give these job rights, and never a, b, g or z (a job right of a would let its holder offer
   every police job, and a job right of z or g would let its holder offer the Administrator or the Lord Minister):
-    Sergeant I, Sergeant II, Lieutenant      c       can offer and take Cadet to Ensign and M-Cadet to M-Ensign
-    Captain, Major                          cd      and Sergeant I to Lieutenant
+    Sergeant 1, Sergeant 2, Lieutenant      c       can offer and take Cadet to Ensign and M-Cadet to M-Ensign
+    Captain, Major                          cd      and Sergeant 1 to Lieutenant
     Guardian, Legate                        cde     and Captain, Major
     Lord Commander                          cdef    and Guardian, Legate, Lord Commander
     Lord Minister                           cdef    the same as a Lord Commander; the Lord Minister and the Administrator are an admin's to give
@@ -210,7 +211,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   fourteen is inside another job's name or has another inside it, so every name finds its own job, and no property of either map carries a letter from i to n.
   A job whose name is inside another's (Cadet inside M-Cadet) is still the job you name: arp_employ <player> "Cadet" offers Cadet.
   That needs H9-arpcontent.patch (ARP_Commands: an exact name wins). Without it ARP answers "more than one job matching your input"
-  for Cadet, Enforcer I to III and Ensign, and the JOBID works instead. The same patch (ARP_Core) stops a short name that matches
+  for Cadet, Enforcer 1 to 3 and Ensign, and the JOBID works instead. The same patch (ARP_Core) stops a short name that matches
   three or more jobs ("Enforcer") from writing past the command's array.
   A character keeps the job he has on a map that does not offer it (docs\APOLLO_RP.txt, section 8): the Ministry ranks belong to
   these two maps only, and a visit elsewhere does not cost a rank.
@@ -220,36 +221,36 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 101, all registered in code, none by this content:
+  what using it does. There are 100, all registered in code, none by this content:
     33    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope)
-    9     ARP_HungerMod (food, and the Water Bottle while arp_h9_water is 1)
+    8     ARP_HungerMod (food)
     1     ARP_JailMod (Cuffs)
     7     ARP_TalkArea (phones, subscriptions, bugs)
     47    ARP_TS (34 guns, three of them H9's own, and 13 ammunition kinds)
     4     ARP_Uniforms (two faction uniforms and the smugglers' copies, one a section of configs\arp\uniforms.ini; docs\ARP_UNIFORMS.txt)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 98 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 97 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
   Restricted a Restricted License, Prohibited cannot be bought at a gun shop (AK-47, Barrett M82A1, M61 Grenade, M60E3, sawed-off, Contender).
-  The gun shops and the Black Market BUY prohibited guns from whoever found one, also as the adventure's weapon of the same kind (a worn one brings less, a broken one a
-  fifth). Normal prices, gun shop / Black Market: AK-47 300 / 1,200, Barrett 600 / 2,400, M60E3 500 / 2,000, sawed-off 150 / 600, Contender 90 / 360, PPSh-41 450 / 1,800,
-  Laser Rifle 800 / 3,200, Red Laser MG42 950 / 3,800. The M61 Grenade goes to the Black Market alone, for 800.
   H9's own PPSh-41, Laser Rifle and Red Laser MG42 are items too, Prohibited, so no arms dealer sells them: the Black Market does, with no
   licence asked (PPSh-41 $4,500, Laser Rifle $8,000, Red Laser MG42 $9,500: above the dearest gun of an arms dealer, the Steyr AUG at $3,300,
   and under the Restricted License's $10,000), and an admin can give one (arp_createitems "<player>" "Laser Rifle" 1). They are weapons of
   H9's reTS and exist only while the server's h9_customweapons is 1: with 0, using the item gives it back and says so, and such a server
   should drop the three sell lines. The MG42 is steady only mounted (lying down, or rested on cover, and a right click); unmounted it fires wildly.
+  The ammunition of those three has items too, 7.62x25mm Ammo $120 (PPSh-41), Plasma Cells Ammo $260 (Laser Rifle) and Red Energy Cells Ammo $260 (Red Laser
+  MG42), and the Black Market sells and buys (four fifths) the ammunition of the other prohibited guns as well: 7.62mm Soviet $100 (AK-47), .50 BMG $220 (Barrett)
+  and 7.62mm NATO $120 (Contender). The ammunition counters, which sell the legal calibers, do not. Used with the gun in hand they refill it, as every ammo item does.
 
   What each shop role sells (price in $). The same role sells the same list on both maps.
 
   General Store (shop)
-    Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10,
-    Lighter 10, Zippo Lighter 50, Flashlight 40, Spray Can 50
+    Soda 10, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10, Lighter
+    10, Zippo Lighter 50, Flashlight 40, Spray Can 50
 
   Cantina (shop)
-    Beer 20, Gin 30, Whiskey 40, Vodka 60, Hawk Miller Light 80, Soda 10, Water Bottle 5, Fries 20, Hotdog 40, Pizza 50,
+    Beer 20, Gin 30, Whiskey 40, Vodka 60, Hawk Miller Light 80, Soda 10, Fries 20, Hotdog 40, Pizza 50,
     Hamburger 70, Steak 90
 
   Tech Counter (shop)
@@ -259,6 +260,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   Black Market (shop)
     Flashbang 200, Tazer 500, Lockpick 1000, Electric Lockpick 2500, Chlorofoam 400, Tape 50, Rope 100, Bug
     800, Spray Can 50, Permitted License 2000, Restricted License 10000, PPSh-41 4500, Laser Rifle 8000, Red Laser MG42 9500,
+    7.62x25mm Ammo 120, Plasma Cells Ammo 260, Red Energy Cells Ammo 260, 7.62mm Soviet Ammo 100, .50 BMG Ammo 220, 7.62mm NATO Ammo 120,
     Smuggler's MSR Uniform 200000, Smuggler's Insurgent Uniform 200000
 
   Ministry Quartermaster (shop)
@@ -269,7 +271,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Permitted License 1000, Restricted License 5000
 
   Pharmacy (shop)
-    First Aid Kit 120, Milk 30, Soda 10, Water Bottle 5
+    First Aid Kit 120, Milk 30, Soda 10
 
   Hardware Counter (shop)
     Flashlight 40, Rope 100, Tape 50, Spray Can 50, Lighter 10
@@ -360,7 +362,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Midgar Lab Medical Officer       doctor   ins_medic_fem                -744 -548 -2324   315      Midgar lab chamber, west end
 
     Alexandria -- the lower level (floor -3384)
-    ATM Terminal                     atm      Invisible                    -1934 800 -3348   0        before the ATM machine on the west wall (invisible; the machine is solid through propclip.ini)
+    ATM Terminal                     atm      Invisible                    -1953 800 -3348   0        before the ATM machine on the west wall (invisible; the machine is solid through propclip.ini)
 
     Recruiting offices (type recruiter, switch arp_h9_recruit; the Middle Sea Republic offers Cadet, the Insurrection Recruit; none for the Proletarians)
     MSR Recruiting Officer           recruit  RepuTengu                    -1560 30 -3324    180      Alexandria, Detention Facility hall behind the north gate (al_armorygate), east side
@@ -522,7 +524,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   refuses a name that lies inside an existing job's name.
   A rank taken away: arp_deletejob "Name". Players in the job become Unemployed at once; a character saved with its name is
   Unemployed on the map (with the notice that his job is not offered here) and keeps the saved name until he takes another job.
-  The optional M-Sergeant I, M-Sergeant II and M-Lieutenant are in each file as comments: remove the leading "-- " and load again.
+  The optional M-Sergeant 1, M-Sergeant 2 and M-Lieutenant are in each file as comments: remove the leading "-- " and load again.
   To change a rank on one map only, change that map's file/table; the two maps do not share a jobs table. To share ranks, give both
   maps' arp.ini the same arp_table_jobs (docs\APOLLO_RP.txt, section 8).
 
@@ -530,7 +532,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   npcs.ini (the player origin is 36 over the floor; ARP drops the NPC to the floor), and the angle you want it to face PLUS 180. Keep it
   off doors, 56 units of open floor round it, and off a spawn point. Copy a block of the same type, change what is different, end it
   with [END]. Restart the map. A sell line is  sell "Item_Name price"  (underscores for spaces; the name need only be unique in the
-  item list); buy "Item_Name price" has him buy the item for that price (arp_h9_shopbuy; the item's full name; it may be an item he does not sell); buy "* 5" has him buy anything else for 5 percent of its lowest price on the map, at most 50, but no quest item and no ship's deed (the Scrap Dealer); heal "price" is a doctor's; addgun "Gun_Name price 0|1|2" is a gun shop's; property "<internal name>" is the property a shop or a gun shop earns its share of every sale for (section 6):
+  item list); buy "Item_Name price" has him buy the item for that price (arp_h9_shopbuy; the item's full name; it may be an item he does not sell); heal "price" is a doctor's; addgun "Gun_Name price 0|1|2" is a gun shop's; property "<internal name>" is the property a shop or a gun shop earns its share of every sale for (section 6):
   ARP_NPCs reads ANY line that holds the word property as that line (unless it holds name, type, model, angle, origin, sell, heal, addgun or zone, which win), so no other line of the block may hold the
   word, and the property's name must hold none of those nine words.
   A terminal with nothing to see (a Bank Terminal) is an NPC of type bank whose model is models/player/Invisible/invisible.mdl: its box is still 32 by 32 by 72, so it stops a player and the crosshair finds it
@@ -563,29 +565,6 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   A prop a player walks through (a ts_model: a bookcase, a couch, a table): add its line to the map's propclip.ini, which only the hive has so far. python tools\propclip_tool.py lines <map> --model
   "<part of the model's name>" prints the lines (docs\APOLLO_RP.txt, section 12); for New Byzantium python tools\propclip_tool.py write h9_tsrp_newbyzantium --model "<part of the name>" --out <the
   file> makes the file, and the file goes in its folder of configs\arp\maps.
-  The drinking fountains (ARP_H9Fountains, arp_h9_fountains) hang where the map's fountains.ini says: a line "<x> <y> <z> <yaw>" for each, the place on the floor at the wall and
-  where its front looks (0 east, 90 north, 180 west, 270 south). To give ANY map fountains, or after a map has changed:
-      node export-map\fountainspots.mjs <map> [each=5] [look=<folder>]      writes export-map\<map>\out\<map>_fountains.ini, and with look= a picture of each place
-      node export-map\fountainspots.mjs <map> deploy                        copies it to configs\arp\maps\<map>\fountains.ini as well
-  and a map change. The tool reads the compiled map, its property doors, zones.ini and every place the map's files name. It takes `each` places for each zone, on ground that everyone
-  walks with the property doors shut: a flat wall, lit and paved floor, 112 units free before it, away from doors, lifts, ladders, buttons, triggers, starts, bays, consoles and NPCs, and
-  not in a salesman's sight. At most 64 are read. h9_tsrp_hive has 15:
-    city             no. place                    looks
-    Alexandria       1   -1152 -1568 -2360        east (0)
-    Alexandria       2   -1856 1344 -3336         west (180)
-    Alexandria       3   -128 2672 -2568          south (270)
-    Alexandria       4   2072 -1184 -2288         east (0)
-    Alexandria       5   128 -2920 -2360          north (90)
-    Paradise City    1   1803 880 -375            west (180)
-    Paradise City    2   -1808 -101 -984          south (270)
-    Paradise City    3   -1559 1888 -91           east (0)
-    Paradise City    4   1840 3261 -564           north (90)
-    Paradise City    5   -240 -812 -803           south (270)
-    Xenon City       1   -1226 -64 3101           east (0)
-    Xenon City       2   1396 -80 3101            west (180)
-    Xenon City       3   -368 1719 2033           north (90)
-    Xenon City       4   272 -528 979             north (90)
-    Xenon City       5   208 -717 2033            south (270)
   The H9 content files are written by the tools that placed the NPCs; edit the files by hand from here on.
 
 
@@ -849,7 +828,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   A property with an owner keeps what its owner set: it is not renamed, deleted or repriced (a Midgar Office that has an owner still receives the doors of an unowned kiosk and unowned cells), and an
   admin settles the rest by hand. The prices apply at the next map start.
 
-  h9_tsrp_hive: 130 properties, 224 door names (228 entities; the cells' four wall panels, al_jail1act to 4act, and glass doors, al_cell1d to 4d, are h9_jail's and are not in the file)
+  h9_tsrp_hive: 130 properties, 224 door names (228 entities; the jails' four wall panels, al_jail1act to 4act, are h9_jail's and are not in the file)
   104 are for sale until somebody has one: 11 stand open to anyone until then (the public fronts of the shops and the clinic's gate), 3 are sealed to the Medical Division and keyholders (its letter
   keeps opening the doors after a sale), and 90 are homes and businesses sealed until bought.
   The other 26 are state property: 19 sealed to the Ministry's guards (the police letter a, or the Lord Minister's g) and 7 open to everyone.
@@ -887,7 +866,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   h9_al_cafe_fortress       Cafe Fortress (H&C Coffee)     al_cafe.fortress, al_cafefortress                                           110000  no      -
   h9_al_kline               K-Line Super Store             al_klinedoor                                                                 29000  yes     -
   h9_al_midgar_lab          Midgar Lab                     al_midgar.lab.gate.one, al_labentbutton                                      57000  yes     b
-  h9_al_detention           Ministry Detention Facility    al_prisongate, al_armorygate                                                     -  yes     a
+  h9_al_detention           Ministry Detention Facility    al_prisongate, al_armorygate, al_cell1d, al_cell2d, al_cell3d, al_cell4d         -  yes     a
   h9_al_throne_room         Throne Room                    al_throneroom, al_thronegate                                                     -  yes     g
   h9_al_steakhouse          Ed's Steak House               al_edssteak, al_steakexit                                                    29000  yes     -
   h9_al_golgotha1           Golgotha Apartment 1           al_golgoapartment1                                                           29000  yes     -
@@ -921,7 +900,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   h9_pc_storage4            Storage Unit 4                 pc_storage4                                                                   3600  yes     -
   h9_pc_storage_gate        Storage Gate                   pc_storagegate                                                               14000  yes     -
   h9_pc_org_hq              Org Headquarters               pc_orghqroma1, pc_orghqroma2, pc_orghqroma3                                  29000  yes     -
-  h9_pc_msr_gate            MSR Gate                       pc_MSRGATEUP, pc_MSRGATEDOWN, pc_MSRGATEKEY, pc_heavensgate                      -  yes     a
+  h9_pc_msr_gate            MSR Gate                       pc_MSRGATEUP, pc_MSRGATEDOWN                                                     -  yes     a
   h9_xe_guns_n_stuff_back   Guns n Stuff                   xe_gunshop1                                                                   7200  yes     -
   h9_xe_green_dragon_side   Green Dragon                   xe_processedfood2                                                             7200  yes     -
   h9_xe_city_gear_back      Xenon City Gear                xe_gearshop1                                                                  7200  yes     -
@@ -1028,8 +1007,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     h9_al_kline: the south door of the supermarket (the open side is the park).
     h9_al_midgar_lab: the lab gate (the console al_labentbutton opens it; Midgar Lab Medical Officer inside); also the console itself,
     al_labentbutton, a use-only door brush whose target is al_midgar.lab.gate.one.
-    h9_al_detention: the prison gate and the armoury gate. The cells' glass doors (al_cell1d to al_cell4d, the doors in the cages) and wall panels are
-    the jail's, h9_jail; the cages themselves, al_cell1 to al_cell4, are moved by ARP_JailMod.
+    h9_al_detention: the prison gate, the armoury gate and the four glass doors of the cells (al_cell1d to al_cell4d, the doors in the cages; the
+    cages themselves, al_cell1 to al_cell4, and the cells' wall panels are the jail's, h9_jail).
     h9_al_throne_room: the throne room: the Lord Minister's own letter g.
     h9_al_steakhouse: the steak house of the lower level, entrance and exit: a place to run.
     h9_al_golgotha1: an apartment of the Golgotha block.
@@ -1070,8 +1049,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     upstairs (pc_orghqroma2 and pc_orghqroma3, about 520 units up, reached by the headquarters' own lift, whose screen door pc_1orghq1elescreen1 is
     not bound); three doors, closed rooms of about 198k square units in all; an office for sale, sealed until bought.
     h9_pc_msr_gate: the gate of the MSR yard east of the plaza, two halves of one gate (pc_MSRGATEUP rises, pc_MSRGATEDOWN sinks) in front of a
-    closed yard of about 267k square units; state property sealed to the Ministry of Defense. Its two key panels (pc_MSRGATEKEY) move both halves,
-    for a job with the letter a. The wooden double door at the end of the yard (pc_heavensgate) is the gate's too; the button behind it opens it.
+    closed yard of about 267k square units; state property sealed to the Ministry of Defense (nothing in the map fires the manager that moves the
+    halves: its only two triggers are key panels that nothing can use, so only the use key of a job with the letter a opens the gate).
     h9_xe_guns_n_stuff_back: the back door at the end of the back hall (shut in the map).
     h9_xe_green_dragon_side: the side door of the restaurant (shut in the map; a dragon sign hangs by it).
     h9_xe_city_gear_back: the back door of the store (shut in the map; the flood fill joins it to the shop).
@@ -1156,8 +1135,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   NOT IN ANY PROPERTY. The hive has 276 door names; 224 are bound above, the jails' four wall panels are h9_jail's, and the other 48 are left out. Each is a real named door of the map,
   and arp_adddoor can bind one to a property by hand. A door a button, a manager or a switch of the map opens needs no property (nothing in this file shuts it either); a door with none of those
   and no use flag is shut to everyone and to the bots' walk until a property or a flag gives it a way open; every such door of Xenon and Alexandria but the vent below is in a property above.
-    JAIL DOORS (4): the cages of the four cells, al_cell1 to 4, which ARP_JailMod drives (jailmod.ini); the cells' four wall panels, al_jail1act to 4act, and the glass doors in the
-    cages, al_cell1d to 4d, are h9_jail's (jailmod.ini: panel, door): police open them with the use key, and the panel moves the cage and the glass door together.
+    JAIL DOORS (4): the cages of the four cells, al_cell1 to 4, which ARP_JailMod drives (jailmod.ini); the jails' four wall panels, al_jail1act to 4act, are h9_jail's. The glass doors in the cages,
+    al_cell1d to 4d, are bound to h9_al_detention above, so that police open them with the use key.
       (al_cell1, al_cell2, al_cell3, al_cell4)
     TWO NAMES TWO BUILDINGS WEAR (2): pc_edenoffice1 (the back office of the first Gear Guys, and a door of the south west Gear Guys compound, 6,000 units apart) and pc_skytechgate2
     (SkyTech, and a door east of the Romagna hall). A door row binds by name, so it would take both doors; neither is bound.
@@ -1165,10 +1144,10 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     LIFTS AND SHAFTS, opened by their own buttons and managers (14): the elevators and the doors of their shafts; ARP's touch hook on a property door could block or toggle one.
       (al_lift, al_main.elev.1.door, al_main.elev.2, al_main.elev.2.door, al_golgo.ele.1, al_golgo.ele.2, al_golgo.ele.3, al_midgar.elev.offices, al_midgar.hq.1.ele,
       al_researc.fac.elev, al_golgohideelev, pc_sewerelegate, pc_1orghq1elescreen1, pc_SkyTech_Elevator)
-    WAYS THROUGH OPENED BY THE MAP'S OWN MECHANISMS (12): the estate gates (a manager that only the dead key readers below fire, so the gate is shut to everyone, as the MSR gate was; nobody named it, so it has no
-    property), the train doors (managers), the club's make-out gate (starts open), Alexandria's underground blast doors and the maintenance core's gates (multisources), the sewer
+    WAYS THROUGH OPENED BY THE MAP'S OWN MECHANISMS (13): the estate gates (a manager that only the dead key readers below fire, so the gate is shut to everyone, as the MSR gate was; nobody named it, so it has no
+    property), the heaven's gate (buttons), the train doors (managers), the club's make-out gate (starts open), Alexandria's underground blast doors and the maintenance core's gates (multisources), the sewer
     exit's grate (a button).
-      (pc_estategatep1, pc_estategatep2, pc_estategatep3, pc_estategatep4, pc_traindoor1, pc_traindoor2, pc_makeoutgate, al_ug.blast.1,
+      (pc_estategatep1, pc_estategatep2, pc_estategatep3, pc_estategatep4, pc_heavensgate, pc_traindoor1, pc_traindoor2, pc_makeoutgate, al_ug.blast.1,
       al_ug.blast.2, al_maint.core.gate.1, al_maint.core.gate.2, al_midgar.sewer.exit)
     MECHANISM DOORS (5): the lab's doors and wall that their own buttons work, and the golgotha cores' and arms' doors that a breakable or a button opens.
       (al_lab_door2, al_lab_door3, al_lab_radio_wall, al_golgomatcore, al_golgos.apt.arm.door)
@@ -1295,7 +1274,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   TOWNS AND TREASURIES (docs\APOLLO_RP.txt, 11). With arp_h9_tax_treasury 1 the profit of a property that the server takes back goes to the treasury of the town the property is in. The town of a hive property
   is the city its internal name starts with: h9_al_ Alexandria (key al), h9_pc_ Paradise City (pc), h9_xe_ Xenon City (xe). Of the hive's 131 property names (the file's 130, and h9_jail, which ARP_JailMod makes)
-  39 are Alexandria's, 41 Paradise City's and 50 Xenon City's, and h9_jail is Alexandria's too (the cells, glass doors and wall panels of the jail, al_cell1 to 4, al_cell1d to 4d and al_jail1act to 4act, are in the Alexandria district's jail:
+  39 are Alexandria's, 41 Paradise City's and 50 Xenon City's, and h9_jail is Alexandria's too (the cells and wall panels of the jail, al_cell1 to 4 and al_jail1act to 4act, are in the Alexandria district's jail:
   jailmod.ini); no name of the file matches none, and a property an admin adds on the hive with a name of another form is in no town (its profit stays with it). On every other map, New Byzantium among them, the
   whole map is ONE town (key all). Each map's towns have their own row in arp_h9_treasury (the map's property table is part of the key), the faction that runs a town is msr until a row says ins, and the balance
   stays with the town whoever runs it. arp_h9_tax_towns lists the towns of the map you are on.
@@ -1342,11 +1321,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
    "<the Proletarians'>"  and  npc "<the NPC's npcs.ini name>" "<msr>" "<ins>" "<pro>"  (each cell 32 characters at most; the Ministry's cell must be the .sql's or npcs.ini's own name, and the
    log says so once at the map start when it is not). A name of [doors] or [names] that matches nothing on the map is said once in the log. A line longer than 254 characters is skipped
    (a comment without a word, any other line with one log line); the line after it is read as usual.
-   THE COP DOORS OF h9_tsrp_hive (19 cop properties: al 6, pc 4, xe 9; 49 door entities): 37 that a siege opens (Paradise 9, Xenon 19, Alexandria 9;
-   Paradise's 9 are pc_mdfacgate, pc_msrmdoffice1, pc_mdarmorydoor, the MSR gate's halves pc_MSRGATEUP and pc_MSRGATEDOWN, its two key panels
-   pc_MSRGATEKEY, which move both halves 3 s after a use, and the two halves of pc_heavensgate behind it), 9 that a siege keeps shut
+   THE COP DOORS OF h9_tsrp_hive (19 cop properties: al 6, pc 4, xe 9; 47 door entities): 35 that a siege opens (Paradise 7, Xenon 19, Alexandria 9;
+   Paradise's 7 are pc_mdfacgate, pc_msrmdoffice1, pc_mdarmorydoor, the MSR gate's halves pc_MSRGATEUP and pc_MSRGATEDOWN and its two key panels
+   pc_MSRGATEKEY, which move both halves 3 s after a use), 9 that a siege keeps shut
    (pc_mdcell1 to 4, xe_cp_prison2 to 5 and pc_mdelescreen1: the shut lines) and the throne room's 3 (al_thronegate, two turning doors, and al_throneroom: letter g, the head's room, never
-   opened by a siege); h9_jail's four wall panels and four glass doors (al_jail1act to 4act, al_cell1d to 4d, made by ARP_JailMod) are a never line.
+   opened by a siege); h9_jail's four wall panels (al_jail1act to 4act, made by ARP_JailMod) are a never line.
    WHO HIRES THE EIGHT LABOR PROTECTION JOBS (o p q r): an administrator; a player with the job right p (Security Associate to Senior Officer), pq or pqr (arp_setjobright); and, with
    arp_h9_holder_hire 1, the claimant of a town the Proletarians hold while he is on team 3 (every job that holds a letter of arp_h9_cops_pro; no job right is written to him). The
    claimant of a Ministry or Insurrection capture hires nothing by this rule.

@@ -368,6 +368,17 @@ script is in msscript\scripts\monsters. To have the NPC do something special, su
 APOLLO RP'S SALESMEN. With arp_h9_salesmen 1 (configs\arp\arp.cfg) the salesmen of Apollo RP's npcs.ini are msscript bodies: src\plugin\salesmen.cpp spawns
 scripts\h9\salesman.script beside each, gives it the NPC's model and name, walks it, and keeps the NPC (hidden, passable) where the body is, so that the shop,
 the plaque and the voice lines go on as before. They are not talked to like the NPCs above: the use key opens the shop. msscript_salesmen lists them.
+The link: the body's noise1 is ms_arp; the NPC's iuser2 is the body's entity, -1 while he is dead (the shop is closed and he says nothing) and 0 when he is no
+living salesman. Every NPC of Apollo RP that wears a player model counts, except the banks, ATMs, recruiters and terminals. A salesman keeps to his shop:
+ * He stands at his place facing the way npcs.ini set him, and every 20 to 45 seconds takes a stroll of up to 128 units, stays 3 to 7 seconds and goes back.
+ * A player within 160 units is looked at until he is further than 220.
+ * A blow, a hostile monster within 400 units or a shot within 600 runs him 320 units away from it; after 6 quiet seconds he walks back.
+ * Further than 640 units from his place, or stuck for 8 seconds on his way back, he is put back there while nobody within 1500 units sees it, or at once when
+   that has not been so for 30 seconds.
+ * His place is the NPC's origin, read again every time: when Apollo RP moves the NPC (arp_h9_npcmove, the Black Market and the Scrap Dealer) the body goes there.
+Killed, the shop is closed and he says nothing. After arp_h9_salesmen_respawn seconds (600, a fifth more or less) he is back, one time in two in another model of
+arp_h9_salesmen_models when his own is in that list. Apollo RP hears who killed him (arp_h9_salesman_killed, the server's console: ARP_H9Wanted gives five stars in a
+town, from the faction that holds it). arp_h9_salesmen 0 gives Apollo RP its NPCs back as they were. docs\ARP_H9_ADDITIONS.txt, 2.9, says what the dealers sell.
 
 
 9. QUESTS OVER SEVERAL MAPS

@@ -233,6 +233,14 @@ CONTENTS
               after arp_h9_salesmen_respawn seconds (600, a fifth more or less) he is back, one time in two in another of arp_h9_salesmen_models when his own
               is one of them. Who kills him in a town is wanted at once with five stars by the faction that holds the town (ARP_H9Wanted; the shop's
               property says the town, else where the killer stands). The server's console: msscript_salesmen lists them.
+              A blow on a player whom his own faction wants raises no bounty. The body wears the NPC's model and name; the NPC's place is the body's
+              home, read again from the NPC's origin each time, so that the Black Market and the Scrap Dealer, whom arp_h9_npcmove carries from spot
+              to spot, are walked to their new place by being put there unseen.
+              The Black Market dealer (a name of arp_h9_law_dealers) has more than goods: the last row of his shop, "Pay off your bounties", when
+              somebody has a bounty on the player (arp_h9_wanted_payoff, docs\ARP_WANTED.txt); the ammunition of the prohibited guns, which the legal
+              counters do not sell: 7.62x25mm (PPSh-41), plasma cells (Laser Rifle), red energy cells (Red Laser MG42), 7.62mm Soviet (AK-47), .50 BMG
+              (Barrett) and 7.62mm NATO (G2 Contender), bought back at four fifths; and the Writ of Cassus Belli (100000), sold only while the writ
+              switch is on and only to a member of a faction that has no recruiter (ARP_Siege, H9Writ_Refused).
      Switch   arp_h9_shopbuy (plugin 0, arp.cfg 1; live), arp_h9_market (plugin 0, arp.cfg 1; live), arp_h9_market_min, _max, _every, _trade, _fixed.
               The server's console: arp_h9_market_show [salesman] lists every price, arp_h9_market_step [n] moves them on.
 

@@ -23,6 +23,9 @@ new g_22Hornet
 new g_454Casull
 new g_32ACP
 new g_762NATO
+new g_762x25
+new g_PlasmaCell
+new g_RedCell
 
 new g_AttachMenu[] = "ARP_AttachMenu"
 
@@ -178,10 +181,10 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	13,//"contender" (H9: 36)
 	12,//"askorpion" (H9: 37, .32 ACP as the Skorpion)
 	0,//"tknife" (H9: 38)
-	0,//"ppsh41" (H9: 39, 7.62 x 25mm: no ARP ammo item is this one)
-	0,//"laserrifle" (H9: 40, plasma cells: no ARP ammo item either)
+	14,//"ppsh41" (H9: 39, 7.62 x 25mm)
+	15,//"laserrifle" (H9: 40, plasma cells)
 	0,//"mechrocket" (H9: 41, no item)
-	0//"mg42" (H9: 42, red energy cells: no ARP ammo item either)
+	16//"mg42" (H9: 42, red energy cells)
 }
 
 new Handle:g_SqlHandle
@@ -311,6 +314,10 @@ public ARP_RegisterItems()
 	g_454Casull = ARP_RegisterItem(".454 Casull Ammo","_Ammo",".454 Casull ammo for weapons",1)
 	g_32ACP = ARP_RegisterItem(".32 ACP Ammo","_Ammo",".32 ACP ammo for weapons",1)
 	g_762NATO = ARP_RegisterItem("7.62mm NATO Ammo","_Ammo","7.62mm NATO ammo for weapons",1)
+	// H9: the ammunition of the three guns of H9's reTS (PPSh-41, Laser Rifle, Red Laser MG42), calibers 14 to 16 of ts_weapon_info.cpp
+	g_762x25 = ARP_RegisterItem("7.62x25mm Ammo","_Ammo","7.62 x 25mm ammo for weapons",1)
+	g_PlasmaCell = ARP_RegisterItem("Plasma Cells Ammo","_Ammo","Plasma cells for weapons",1)
+	g_RedCell = ARP_RegisterItem("Red Energy Cells Ammo","_Ammo","Red energy cells for weapons",1)
 	
 #if 0
 	new SCWeaponNames[SC_MAX_WEAPONS][2][] =
@@ -811,6 +818,12 @@ public _Ammo(id,ItemId)
 		Mode = 12
 	else if(ItemId == g_762NATO)
 		Mode = 13
+	else if(ItemId == g_762x25)
+		Mode = 14
+	else if(ItemId == g_PlasmaCell)
+		Mode = 15
+	else if(ItemId == g_RedCell)
+		Mode = 16
 	else
 		return PLUGIN_HANDLED
 
