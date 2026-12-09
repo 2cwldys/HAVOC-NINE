@@ -251,7 +251,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 106
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 107
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -580,6 +580,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     ARP_HungerMod: the Water Bottle                  arp_h9_water (0; arp.cfg 1)            0: there is no such item
     ARP_H9Shielding: items that take damage before   arp_h9_shielding (0; arp.cfg 1)        0: no such items; what players have stays saved
     armour and health (docs\ARP_SHIELDING.txt)
+    ARP_H9Turrets: a sentry turret the recruiters    arp_h9_turrets (0; arp.cfg 1),         0: none sold; the item does nothing
+    sell their members; E or .pickup packs it up     arp_h9_turret_price (10000)
     ARP_H9Cloak: an item that hides its wearer from  arp_h9_cloak (0; arp.cfg 1)            0: no such item; what players have stays saved
     the bots (docs\ARP_CLOAK.txt)
     ARP_H9NpcVoices: the NPCs speak, with the lines  arp_h9_npcvoice (0; arp.cfg 1),        0: they say nothing
@@ -623,6 +625,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Combat shielding: arp_h9_shielding_blue, arp_h9_shielding_delay, arp_h9_shielding_fall, arp_h9_shielding_green, arp_h9_shielding_price, arp_h9_shielding_recharge,
     arp_h9_shielding_yellow.
     Cloaking device: arp_h9_cloak_opacity, arp_h9_cloak_time, arp_h9_cloak_wait.
+    Faction turrets: arp_h9_turret_price.
     Uniforms: arp_h9_uniforms_hide, arp_h9_uniforms_only.
     Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 

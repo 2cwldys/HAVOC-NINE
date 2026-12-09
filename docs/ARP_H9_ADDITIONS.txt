@@ -744,6 +744,8 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_shielding_delay    12                     12                     live, when one is switched on
   arp_h9_shielding_fall     0                      0                      live, when one is switched on
   arp_h9_shielding_price    20000                  20000                  live
+  arp_h9_turrets            0                      1                      item: map change; off: live
+  arp_h9_turret_price       10000                  10000                  live
   arp_h9_cloak              0                      1                      item: map change; off: live
   arp_h9_cloak_time         30                     30                     live
   arp_h9_cloak_wait         30                     30                     live

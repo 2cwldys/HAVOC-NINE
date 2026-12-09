@@ -3107,6 +3107,14 @@
        Every kind of shielding the map knows, and who has one on.
    arp_h9_shield_ev  (the server's console)
        The game library tells the plugin of hits with it. Not for people.
+ ITS FACTION TURRETS.
+   arp_h9_turrets  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Faction turrets (ARP_H9Turrets). 1: the recruiters of the Republic and the Insurrection sell their members the item Faction Turret. Using it sets down a sentry turret
+       (ts_matchmode's, blue or red) that fires at the other side, a side at war with its own, a player its side wants on sight (whatever his team) and the monsters; its own side
+       does not hurt it. .pickup packs it up while you look at it, health kept; the use key (E) on it opens a menu: pack it up, or switch it off and on. A player has as many standing as he carries items; a destroyed turret uses up its item; it goes
+       when he leaves, the item stays his. 0: stock ARP. The item is registered when a map starts.
+   arp_h9_turret_price  (cvar, default 10000; configs\arp\arp.cfg)
+       The price of a faction turret at the recruiters.
  WHAT ITS NPCs SAY (docs\TEXT_TO_SPEECH.txt, 3f).
    arp_h9_npcvoice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        The spoken lines of salesmen, bankers, doctors and recruiters (ARP_H9NpcVoices). 1: they greet, thank and remark with the lines of configs\arp\npc_lines.txt; the players near read them

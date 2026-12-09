@@ -337,6 +337,8 @@
                 without a hit before it does); arp_h9_shielding_fall 0 (1: falls too); arp_h9_shielding_price 20000 (The green one at the recruiters). /shield, chat, and
                 arp_shield, console: on or off. arp_h9_shield_list, the server's console: The kinds, and who has one on.
                 arp_h9_shield_ev, the server's console: the game library's word to the plugin, not for people. docs\ARP_SHIELDING.txt.
+   Turrets      arp_h9_turrets 1 (Faction turrets (ARP_H9Turrets): the recruiters sell their members a sentry turret; use the item to set it down, .pickup or E on it to pack it up or switch it off);
+                arp_h9_turret_price 10000 (its price).
    NPCs' words  arp_h9_npcvoice 1 (Salesmen, bankers, doctors and recruiters speak the lines of npc_lines.txt. 0: they say nothing); arp_h9_npcvoice_idle 150 (seconds between remarks).
                 The server's console: arp_h9_npcvoice_show (who has which voice), arp_h9_npcvoice_say <npc entity> <word>, arp_h9_npcvoice_reload. docs\TEXT_TO_SPEECH.txt, 3f.
                 arp_h9_travel, the server's console: the adventure plugin's word before an exit changes the map, not for people.

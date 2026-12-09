@@ -183,7 +183,7 @@ stock icon_frame_for(ci, team)
 #define MECH_LAND       "garg/gar_step1.wav"
 #define MECH_LAND2      "ambience/loader_step1.wav"
 // The Combat Engineer's sentry turret: Natural Selection's b_sentry, baked in each side's colour.
-#define TSM_TURRET_MAX     8
+#define TSM_TURRET_MAX     16
 #define TSM_TURRET_NAME    "tsm_turret"
 #define TSM_TURRET_MDL_1   "models/tsm_turret_blue.mdl"
 #define TSM_TURRET_MDL_2   "models/tsm_turret_red.mdl"
@@ -1072,6 +1072,14 @@ new Float:g_mech_stunt_at[MAXPL];      // when that stunt began
 new g_turret[TSM_TURRET_MAX];
 new g_turret_owner[TSM_TURRET_MAX];
 new g_turret_side[TSM_TURRET_MAX];
+new bool:g_turret_rp[TSM_TURRET_MAX];   // a faction's turret of Apollo RP (ARP_H9Turrets): FACTION TURRETS
+new bool:g_turret_off[TSM_TURRET_MAX];  // a faction's turret its owner switched off with the use key: it fires at nobody
+new g_rp_menu_t[MAXPL];                 // the turret (slot + 1) whose menu a player has open, 0 for none
+new g_rp_menuid;
+#define TSM_RP_MENU "TSM Faction Turret"
+new g_rp_side[MAXPL];                   // each player's side and whom each side's turrets fire at, as ARP_H9Turrets said a moment ago
+new bool:g_rp_foe[3][MAXPL];
+new Float:g_rp_at;
 new Float:g_turret_hp[TSM_TURRET_MAX];
 new Float:g_turret_repair_at[TSM_TURRET_MAX];
 new Float:g_turret_ready_at[TSM_TURRET_MAX];
@@ -7179,6 +7187,8 @@ public plugin_init()
 	g_class_menuid = register_menuid(TSM_CLASS_MENU);
 	register_menucmd(g_side_menuid,  1023, "team_menu_key");
 	register_menucmd(g_class_menuid, 1023, "class_menu_key");
+	g_rp_menuid = register_menuid(TSM_RP_MENU);
+	register_menucmd(g_rp_menuid, 1023, "rp_menu_key");
 	// H9 VGUI: the panels standing for those two menus are tsm.side and tsm.class; this also
 	// registers h9_vgui, the server's switch for them (h9_vgui.inc).
 	h9vgui_init("tsm");
@@ -18073,6 +18083,8 @@ turret_remove(t)
 	g_turret[t] = 0;
 	g_turret_owner[t] = 0;
 	g_turret_target[t] = 0;
+	g_turret_rp[t] = false;
+	g_turret_off[t] = false;
 }
 
 /// Removes every turret, or only an owner's (owner > 0).
@@ -18182,6 +18194,10 @@ turret_aim_point(id, Float:at[3])
  */
 bool:turret_can_shoot(t, id, Float:muzzle[3])
 {
+	if (g_turret_off[t])
+	{
+		return false;
+	}
 	if (id > g_maxplayers)
 	{
 		if (!turret_monster(id))
@@ -18195,12 +18211,23 @@ bool:turret_can_shoot(t, id, Float:muzzle[3])
 		{
 			return false;
 		}
+		if (g_turret_rp[t])
+		{
+			if (!g_rp_foe[g_turret_side[t]][id] || cloak_active(id))
+			{
+				return false;
+			}
+		}
 		new side = g_match_team[id];
-		if ((side != 1 && side != 2) || side == g_turret_side[t])
+		if (g_turret_rp[t])
+		{
+			// a faction's turret: its side's enemies (rp_refresh), whatever their match team
+		}
+		else if ((side != 1 && side != 2) || side == g_turret_side[t])
 		{
 			return false;
 		}
-		if (g_elim[id] || g_locked_out[id] || is_spectating(id) || cloak_active(id))
+		if (!g_turret_rp[t] && (g_elim[id] || g_locked_out[id] || is_spectating(id) || cloak_active(id)))
 		{
 			return false;
 		}
@@ -18487,7 +18514,7 @@ public task_turrets()
 		// it blows up with them. Watched here rather than at a death hook, because DeathMsg is
 		// not sent for every death and the match's death handling only runs in a live round.
 		new owner = g_turret_owner[t];
-		if (owner && is_user_connected(owner) && !is_user_alive(owner))
+		if (!g_turret_rp[t] && owner && is_user_connected(owner) && !is_user_alive(owner))
 		{
 			if (!is_user_bot(owner))
 			{
@@ -18500,11 +18527,15 @@ public task_turrets()
 		{
 			continue;
 		}
-		if (g_state != ST_LIVE || !get_pcvar_num(g_cv_enabled))
+		if (!g_turret_rp[t] && (g_state != ST_LIVE || !get_pcvar_num(g_cv_enabled)))
 		{
 			g_turret_target[t] = 0;
 			turret_sequence(ent, TURRET_SEQ_IDLE);
 			continue;
+		}
+		if (g_turret_rp[t])
+		{
+			rp_refresh(now);
 		}
 
 		new Float:muzzle[3];
@@ -18592,7 +18623,8 @@ turret_damage(t, attacker, Float:damage)
 	{
 		return;
 	}
-	if (attacker <= g_maxplayers ? g_match_team[attacker] == g_turret_side[t] : !turret_by_monster(attacker))
+	if (g_turret_rp[t] ? (attacker <= g_maxplayers ? rp_side_now(attacker) == g_turret_side[t] : !turret_by_monster(attacker))
+		: (attacker <= g_maxplayers ? g_match_team[attacker] == g_turret_side[t] : !turret_by_monster(attacker)))
 	{
 		return;
 	}
@@ -18611,7 +18643,11 @@ turret_damage(t, attacker, Float:damage)
 	new owner = g_turret_owner[t];
 	if (is_user_connected(owner) && !is_user_bot(owner))
 	{
-		client_print(owner, print_chat, "[TSM] Your turret was destroyed.");
+		client_print(owner, print_chat, g_turret_rp[t] ? "[ARP] Your turret was destroyed." : "[TSM] Your turret was destroyed.");
+	}
+	if (g_turret_rp[t] && is_user_connected(owner))
+	{
+		rp_call("H9Turret_Lost", owner, 0);
 	}
 	turret_destroy(t);
 }
@@ -18758,6 +18794,12 @@ cmd_turret(id)
 		center_tell(id, "Your side has %d turrets standing.", get_pcvar_num(g_cv_turret_per_team));
 		return;
 	}
+	turret_place(id, side, false);
+}
+
+/// Stands a turret of this side up before the player, his engineer's turret or (rp) a faction's (FACTION TURRETS). He is told how it went.
+turret_place(id, side, bool:rp)
+{
 	new t = -1;
 	for (new k = 0; k < TSM_TURRET_MAX; k++)
 	{
@@ -18867,14 +18909,214 @@ cmd_turret(id)
 	g_turret_target[t] = 0;
 	g_turret_shots[t] = 0;
 	g_turret_yaw[t] = yaw;
-	g_turret_used[id] = true;
+	g_turret_rp[t] = rp;
+	g_turret_off[t] = false;
+	if (!rp)
+	{
+		g_turret_used[id] = true;
+	}
 	turret_sequence(ent, TURRET_SEQ_DEPLOY);
 	// At the spot, not on the entity: no client has the new entity yet, and a sound on one it has not
 	// been sent is placed where it last knew it to be -- the middle of the map, out of anyone's hearing.
 	engfunc(EngFunc_EmitAmbientSound, ent, spot, TSM_TURRET_DEPLOY, 1.0, ATTN_NORM, 0, PITCH_NORM);
+	if (rp)
+	{
+		client_print(id, print_chat, "[ARP] Turret set down (%.0f / %.0f). It fires at your faction's enemies; .pickup packs it up.", hp, full);
+		center_tell(id, "Turret set down: %.0f / %.0f.", hp, full);
+		return;
+	}
 	client_print(id, print_chat, "[TSM] Turret placed (%.0f / %.0f). +USE on it repairs it, once every %.0f seconds; .pickup packs it up.",
 		hp, full, get_pcvar_float(g_cv_turret_repaircd));
 	center_tell(id, "Turret placed: %.0f / %.0f.", hp, full, get_pcvar_float(g_cv_turret_repaircd));
+}
+
+/*
+ * FACTION TURRETS. Apollo RP's ARP_H9Turrets sells a turret at a faction's recruiter and stands it up with TSM_RpTurretPlace when its item is used: the same
+ * sentry turret, of side 1 (the Republic, blue) or 2 (the Insurrection, red), outside any match. It fires at whom ARP_H9Turrets names its side's enemies
+ * (H9Turret_Foe: the other side, a faction at war, a player that side wants on sight) and at the monsters; its own side does not hurt it. It does not go
+ * down with its owner, stays through rounds, and goes when he leaves (the item stays his). Its owner packs it up with .pickup (health kept, as an
+ * engineer's), or presses the use key on it for a menu: pack it up, or switch it off and on (off, it fires at nobody). Destroyed, it costs him the item (H9Turret_Lost). ARP_H9Turrets keeps a player's standing turrets to the items he has (TSM_RpTurretTrim).
+ */
+
+/// A public of ARP_H9Turrets, 0 when it does not run.
+rp_call(const func[], a, b)
+{
+	if (callfunc_begin(func, "ARP_H9Turrets.amxx") != 1)
+	{
+		return 0;
+	}
+	callfunc_push_int(a);
+	callfunc_push_int(b);
+	return callfunc_end();
+}
+
+/// Once a second at most: each player's side and whom the faction turrets of the two sides fire at.
+rp_refresh(Float:now)
+{
+	if (now >= g_rp_at && now - g_rp_at < 1.0)
+	{
+		return;
+	}
+	g_rp_at = now;
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		new bool:here = is_user_alive(id) != 0;
+		g_rp_side[id] = here ? rp_call("H9Turret_Side", id, 0) : 0;
+		g_rp_foe[1][id] = here && rp_call("H9Turret_Foe", 1, id) > 0;
+		g_rp_foe[2][id] = here && rp_call("H9Turret_Foe", 2, id) > 0;
+		g_rp_foe[0][id] = false;
+	}
+}
+
+/// A player's side for a faction turret's damage, asked now.
+rp_side_now(id)
+{
+	return is_user_connected(id) ? rp_call("H9Turret_Side", id, 0) : 0;
+}
+
+/// His own faction's turret that he looks at within his +USE's reach: its slot, -1 for none.
+rp_aimed(id)
+{
+	if (!is_user_alive(id))
+	{
+		return -1;
+	}
+	new Float:eye[3], Float:vo[3], Float:ang[3], Float:fwd[3], Float:dest[3];
+	pev(id, pev_origin, eye);
+	pev(id, pev_view_ofs, vo);
+	pev(id, pev_v_angle, ang);
+	engfunc(EngFunc_MakeVectors, ang);
+	global_get(glb_v_forward, fwd);
+	new Float:range = float(get_pcvar_num(g_cv_engrange));
+	for (new k = 0; k < 3; k++)
+	{
+		eye[k] += vo[k];
+		dest[k] = eye[k] + fwd[k] * range;
+	}
+	engfunc(EngFunc_TraceLine, eye, dest, 0, id, 0);
+	new t = turret_slot(get_tr2(0, TR_pHit));
+	if (t < 0 || !g_turret_rp[t] || g_turret_owner[t] != id)
+	{
+		return -1;
+	}
+	return t;
+}
+
+/// .pickup for a faction's turret: his own that he looks at within his +USE's reach. True when one was packed up.
+bool:rp_pickup(id)
+{
+	new t = rp_aimed(id);
+	if (t < 0)
+	{
+		return false;
+	}
+	rp_pack(id, t);
+	return true;
+}
+
+/// Packs up his faction's turret t: the item stays his, the health is kept for the next time he sets it down.
+rp_pack(id, t)
+{
+	new Float:org[3];
+	pev(g_turret[t], pev_origin, org);
+	g_turret_carry[id] = true;
+	g_turret_carry_hp[id] = g_turret_hp[t];
+	g_turret_carry_rep[id] = g_turret_repair_at[t];
+	engfunc(EngFunc_EmitAmbientSound, 0, org, TSM_TURRET_DEPLOY, 1.0, ATTN_NORM, 0, 92);
+	remove_task(TSM_TASK_TURRET + 1 + t);
+	turret_remove(t);
+	client_print(id, print_chat, "[ARP] Turret packed up (%.0f / %.0f). Use the item to set it down again.", g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
+	center_tell(id, "Turret packed up: %.0f / %.0f.", g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
+}
+
+/// The use key on his own faction's turret opens its menu (TSM_RP_MENU): pack it up, or switch it off and on.
+rp_use(id)
+{
+	if (id < 1 || id > g_maxplayers || !(pev(id, pev_button) & IN_USE) || (pev(id, pev_oldbuttons) & IN_USE) || is_user_bot(id))
+	{
+		return;
+	}
+	new t = rp_aimed(id);
+	if (t < 0)
+	{
+		return;
+	}
+	g_rp_menu_t[id] = t + 1;
+	new text[256];
+	formatex(text, charsmax(text), "\yFaction turret\w  (%.0f / %.0f)\n\n1. Pack it up\n2. %s\n\n0. Close",
+		g_turret_hp[t], get_pcvar_float(g_cv_turret_hp), g_turret_off[t] ? "Switch it on" : "Switch it off");
+	show_menu(id, (1 << 0) | (1 << 1) | (1 << 9), text, 15, TSM_RP_MENU);
+}
+
+public rp_menu_key(id, key)
+{
+	new t = g_rp_menu_t[id] - 1;
+	g_rp_menu_t[id] = 0;
+	if (t < 0 || !g_turret_rp[t] || g_turret_owner[t] != id || !g_turret[t] || !pev_valid(g_turret[t]) || !is_user_alive(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new Float:a[3], Float:b[3];
+	pev(id, pev_origin, a);
+	pev(g_turret[t], pev_origin, b);
+	if (get_distance_f(a, b) > float(get_pcvar_num(g_cv_engrange)) + 96.0)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (key == 0)
+	{
+		rp_pack(id, t);
+	}
+	else if (key == 1)
+	{
+		g_turret_off[t] = !g_turret_off[t];
+		g_turret_target[t] = 0;
+		engfunc(EngFunc_EmitAmbientSound, 0, b, TSM_TURRET_DEPLOY, 0.6, ATTN_NORM, 0, g_turret_off[t] ? 80 : 110);
+		center_tell(id, g_turret_off[t] ? "Turret switched off." : "Turret switched on.");
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// ARP_H9Turrets (callfunc): a faction's turret of this side before the player. 1 when it stands.
+public TSM_RpTurretPlace(id, side)
+{
+	if (!g_turret_ok || (side != 1 && side != 2) || id < 1 || id > g_maxplayers || !is_user_alive(id))
+	{
+		return 0;
+	}
+	new before = TSM_RpTurretCount(id, 0);
+	turret_place(id, side, true);
+	return TSM_RpTurretCount(id, 0) > before ? 1 : 0;
+}
+
+/// ARP_H9Turrets (callfunc): how many faction turrets this player has standing.
+public TSM_RpTurretCount(id, unused)
+{
+	#pragma unused unused
+	new n = 0;
+	for (new t = 0; t < TSM_TURRET_MAX; t++)
+	{
+		if (g_turret[t] && g_turret_rp[t] && g_turret_owner[t] == id)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// ARP_H9Turrets (callfunc): his faction turrets beyond keep go (he has fewer items now). How many went.
+public TSM_RpTurretTrim(id, keep)
+{
+	new n = 0, gone = 0;
+	for (new t = 0; t < TSM_TURRET_MAX; t++)
+	{
+		if (g_turret[t] && g_turret_rp[t] && g_turret_owner[t] == id && ++n > keep)
+		{
+			turret_remove(t);
+			gone++;
+		}
+	}
+	return gone;
 }
 
 /// pickup in the console: the same as .pickup.
@@ -18891,6 +19133,10 @@ public cmd_pickup_console(id)
  */
 cmd_pickup(id)
 {
+	if (rp_pickup(id))
+	{
+		return;
+	}
 	if (!is_engineer(id) || g_state != ST_LIVE || !is_user_alive(id))
 	{
 		client_print(id, print_chat, "[TSM] Only a Combat Engineer can pick up a turret, in a live round.");
@@ -23261,6 +23507,7 @@ public fw_prethink(id)
 {
 	// Before the match mode's own gate: TS's capture game runs on a map the match mode stays out of.
 	handoff_use(id);
+	rp_use(id);
 
 	if (g_assist_sync[id])
 	{

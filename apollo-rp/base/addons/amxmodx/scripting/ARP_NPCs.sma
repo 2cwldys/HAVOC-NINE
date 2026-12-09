@@ -1947,21 +1947,8 @@ Recruiter(id,Ent)
 	if(RecruitRank("H9Rank_Offers",id,RecruitTeamOf(ARP_GetJobAccess(Results[0]))))
 		menu_additem(Menu,"Ranks and promotion","6")
 	menu_additem(Menu,"Leave the faction","2")
+	// the free things together (uniform, equipment), then what is bought: the writ, the turret, the shielding
 	menu_additem(Menu,"Get your uniform (free)","3")
-
-	new Cost = RecruitWrit("H9Writ_Price")
-	if(Cost >= 0)
-	{
-		format(Line,95,"Writ of Cassus Belli - $%d",Cost)
-		menu_additem(Menu,Line,"4")
-	}
-
-	Cost = RecruitWrit("H9Shield_Price",_,_,"ARP_H9Shielding.amxx")
-	if(Cost >= 0)
-	{
-		format(Line,95,"Shielding (Green) - $%d",Cost)
-		menu_additem(Menu,Line,"7")
-	}
 
 	// grey until the time is up
 	if(get_pcvar_num(p_Enlist) > 0)
@@ -1972,6 +1959,27 @@ Recruiter(id,Ent)
 		else
 			copy(Line,95,"Enlistment equipment (free)")
 		menu_additem(Menu,Line,"5")
+	}
+
+	new Cost = RecruitWrit("H9Writ_Price")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Writ of Cassus Belli - $%d",Cost)
+		menu_additem(Menu,Line,"4")
+	}
+
+	Cost = RecruitWrit("H9Turret_Price",_,_,"ARP_H9Turrets.amxx")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Faction turret - $%d",Cost)
+		menu_additem(Menu,Line,"8")
+	}
+
+	Cost = RecruitWrit("H9Shield_Price",_,_,"ARP_H9Shielding.amxx")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Shielding (Green) - $%d",Cost)
+		menu_additem(Menu,Line,"7")
 	}
 
 	arpvgui_menu_display(id,Menu,"arpnpc.recruit","ARP Recruiting","RecruiterMenuHandle")
@@ -2026,6 +2034,12 @@ public RecruiterMenuHandle(id,Menu,Item)
 	if(Item == 6)
 	{
 		RecruitWrit("H9Shield_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Shielding.amxx")
+		return
+	}
+
+	if(Item == 7)
+	{
+		RecruitWrit("H9Turret_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Turrets.amxx")
 		return
 	}
 
