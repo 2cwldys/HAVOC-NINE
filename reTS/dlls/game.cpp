@@ -80,7 +80,7 @@ cvar_t h9_mechrocket_nodrop = {"h9_mechrocket_nodrop", "1", FCVAR_SERVER};
 cvar_t h9_mechrocket_selfdamage = {"h9_mechrocket_selfdamage", "0", FCVAR_SERVER};
 cvar_t h9_mechrocket_push = {"h9_mechrocket_push", "400", FCVAR_SERVER};
 cvar_t h9_mechrocket_lift = {"h9_mechrocket_lift", "250", FCVAR_SERVER};
-// 1: a blow of a player or a bot on a player is TS's own: the adventure's worn gear does not lessen it (combat shielding still takes it)
+// 1: a blow of a player or a bot on a player is TS's own: the adventure's worn gear, difficulty, armour, class and shield leave it be (msscript reads it); combat shielding still takes it
 cvar_t h9_pvp_plain = {"h9_pvp_plain", "1", FCVAR_SERVER};
 // Where a rocket leaves the Mech, sideways from the middle of it: the launcher is on its LEFT arm,
 // and the player's gun position is the eye, dead centre, so without this a rocket comes out of the

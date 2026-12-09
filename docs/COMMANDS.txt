@@ -4827,9 +4827,11 @@
                                       second, with the same falloff
  h9_pvp_plain              1          1: a player's or a bot's blow on a player
                                       is TS's own in every mode: worn adventure
-                                      gear does not lessen it. Combat shielding
-                                      takes it either way. 0: worn gear does
-                                      less to players too
+                                      gear does not lessen it, and the
+                                      adventure's difficulty, armour, class and
+                                      shield weigh only a monster's blow.
+                                      Combat shielding takes it either way.
+                                      0: they weigh every blow, as before
 
  TS MATCH MODE  (ts_matchmode.amxx, configs\ts_matchmode.cfg)
 

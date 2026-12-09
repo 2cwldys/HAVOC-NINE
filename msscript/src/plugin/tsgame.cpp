@@ -365,12 +365,34 @@ int MSHost_PlayerHurt(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevA
 	return pfnTakeDamage(pPlayer->pvPrivateData, NULL, pevInflictor, pevAttacker, flDamage, bitsDamageType) ? 1 : 0;
 }
 
+// Whether a blow is a player's or a bot's: he struck it, or what he owns did (a grenade, a turret)
+static bool ByPlayer(entvars_t *pevAttacker)
+{
+	if (!pevAttacker || !pevAttacker->pContainingEntity)
+		return false;
+	edict_t *pWho = pevAttacker->pContainingEntity;
+	if (ENTINDEX(pWho) > gpGlobals->maxClients && pevAttacker->owner)
+		pWho = pevAttacker->owner;
+	int idx = ENTINDEX(pWho);
+	return idx >= 1 && idx <= gpGlobals->maxClients;
+}
+
+// The server's h9_pvp_plain (reTS game.cpp, default 1): a player's or a bot's blow on a player is TS's own. A game library without it counts as 1
+static bool PvpPlain()
+{
+	cvar_t *pCvar = CVAR_GET_POINTER("h9_pvp_plain");
+	return !pCvar || pCvar->value != 0;
+}
+
 int MSHost_PlayerTakeDamage(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
 {
 	if (!s_Hooked || !pPlayer || !pPlayer->pvPrivateData)
 		return 0;
 	void **pVTable = *(void ***)pPlayer->pvPrivateData;
 	TakeDamage_f pfnTakeDamage = (TakeDamage_f)pVTable[s_Slots.TakeDamage];
+	// a player's or a bot's blow goes to TS as it is: the cuts below are for a monster's (TS's TakeDamage still gives the combat shielding its part)
+	if (ByPlayer(pevAttacker) && PvpPlain())
+		return pfnTakeDamage(pPlayer->pvPrivateData, NULL, pevInflictor, pevAttacker, flDamage, bitsDamageType) ? 1 : 0;
 	// the character's armour takes its part of a monster's blow first (src/plugin/equip.cpp)
 	CBaseEntity *pVictim = (CBaseEntity *)MSHost_Private(pPlayer);
 	flDamage *= MSDifficulty_DamageToPlayer(); // the difficulty's part first (difficulty.cpp), then the cuts below
