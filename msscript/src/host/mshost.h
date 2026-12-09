@@ -15,6 +15,16 @@ void MSHost_ClientEventPlayers(const char *EventName, msstringlist *Parameters);
 // A sound played on every client at a point
 void MSHost_PlaySoundAll(const char *Sample, const Vector &Origin, int Channel, float Volume, float Attn, int Pitch);
 
+// The sounds of scripts, on an entity (host/sounds.cpp): one by playsound and its kin, the end of a channel's, all of a monster's
+// as it dies, all of an entity's as it is freed
+class CBaseEntity;
+void MSHost_ScriptSound(CBaseEntity *pEntity, const char *pszEvent, bool Loop, int Channel, const char *pszSample, float Volume, float Attn, float Pitch);
+void MSHost_ScriptSoundStop(CBaseEntity *pEntity, int Channel);
+bool MSHost_MissingSpeech(const char *pszSample); // a recorded line whose file the game does not have: not precached, not played
+void MSHost_MonsterDiedSounds(CBaseEntity *pEntity);
+void MSHost_EdictFreedSounds(edict_t *pEdict);
+void MSHost_SoundsMapEnd();
+
 // Classic's MessageBox calls: console text (see host.cpp)
 void MSHost_Popup(const char *Text, const char *Title);
 #ifdef MessageBox
@@ -51,6 +61,8 @@ enum msmode_e
 msmode_e MSHost_Mode();
 const char *MSHost_ModeName();
 inline bool MSHost_Adventure() { return MSHost_Mode() != MSMODE_OFF; }
+bool MSHost_Lurkers(); // mutants turn up on this map now and then (world.cpp, src/plugin/lurkers.cpp)
+bool MSHost_OutOfPlay(entvars_t *pev); // a player nobody can see or hurt: spectating, eliminated, or choosing a character
 bool MSHost_RoleplayMapName(const char *pszMap); // Apollo RP's own test (ARP_Core.sma, H9_RoleplayMap)
 void MSHost_Frame(); // every frame, before the entities think
 void MSHost_MapEnd();
@@ -61,6 +73,7 @@ void MSHost_EntityFreed(edict_t *pEdict); // the engine frees an edict: the inte
 edict_t *MSHost_GameEntity();
 // Each host's own: damage the scripts do to a player, given to the game (the plugin: TS's CBasePlayer::TakeDamage)
 int MSHost_PlayerTakeDamage(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType);
+int MSHost_PlayerHurt(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType); // TS's rules alone
 #ifndef MSHOST_MAX_ENTS
 #define MSHOST_MAX_ENTS 4096 // the edicts the interpreter keeps objects for
 #endif

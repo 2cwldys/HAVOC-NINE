@@ -73,7 +73,7 @@ static float Knob()
 int MSDifficulty_Players()
 {
 	int n = 0;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBaseEntity *pEnt = MSHost_Entity(idx);
 		if (!pEnt || !pEnt->IsPlayer())

@@ -408,7 +408,13 @@ struct InvPainter
 		{
 			// the lines are centred under the picture, each in the room NameRoom gives, the block ending 2 pixels above the tile's edge
 			char nl[8][100];
-			const int n = WrapName(name, NameRoom(r), nameLines, nl);
+			// the whole name, its tier's word too ("Sound AK-47"), where the tile has the lines for it, so that it reads as in the panel
+			char whole[NAME_LEN];
+			whole[0] = 0;
+			if (!sent)
+				md.ShownName(kindId, marks, whole, sizeof(whole));
+			const bool all = whole[0] && nameLines <= 6 && WrapName(whole, NameRoom(r), nameLines + 1, nl) <= nameLines;
+			const int n = WrapName(all ? whole : name, NameRoom(r), nameLines, nl);
 			const int top = r.B() - 2 - nameLines * ch;
 			for (int i = 0; i < n; i++)
 			{
@@ -513,12 +519,14 @@ struct InvPainter
 			for (; tier->name[i] && i < MS_TIER_LEN - 1; i++)
 				word[i] = (char)toupper((unsigned char)tier->name[i]);
 			word[i] = 0;
-			TxtTier(ix, y, word, *tier, right);
-			TxtTier(ix + 1, y, word, *tier, right + 1);
+			Txt(ix, y, "QUALITY:", DET, right);
+			const int wx = ix + cv.TextW("QUALITY:") + 6;
+			TxtTier(wx, y, word, *tier, right);
+			TxtTier(wx + 1, y, word, *tier, right + 1);
 			if (d)
 			{
 				snprintf(line, sizeof(line), "RATING %d", d->rating);
-				Txt(ix + cv.TextW(word) + 14, y, line, DET, right);
+				Txt(wx + cv.TextW(word) + 14, y, line, DET, right);
 			}
 			y += ch + 4;
 		}
@@ -595,9 +603,19 @@ struct InvPainter
 			ropts[2] = m2;
 			ropts[3] = m3;
 		}
-		const int titleEnd = L.win.x + m.pad + cv.TextW("INVENTORY") + 14 + cv.TextW(count) + 16;
-		DrawTitle(L.win, L.xBtn, "INVENTORY", FitText(ropts, 4, L.xBtn.x - 12 - titleEnd));
-		Txt(L.win.x + m.pad + cv.TextW("INVENTORY") + 14, L.win.y + 11, count, full ? WARN : DET);
+		const bool bags = L.bag[0].w > 0;
+		const char* title = bags ? "" : "INVENTORY";
+		const int countX = bags ? L.bag[1].R() + 14 : L.win.x + m.pad + cv.TextW(title) + 14;
+		const int titleEnd = countX + cv.TextW(count) + 16;
+		DrawTitle(L.win, L.xBtn, title, FitText(ropts, 4, L.xBtn.x - 12 - titleEnd));
+		for (int b = 0; bags && b < 2; b++)
+		{
+			const bool on = b == md.ms.bag;
+			FillBox(L.bag[b], RAIL, on ? 110 : 30);
+			FrameBox(L.bag[b], on ? LIT : RAIL, on ? 255 : 150);
+			TxtCentre(L.bag[b], md.ms.bagName[b], on ? LIT : DET);
+		}
+		Txt(countX, L.win.y + 11, count, full ? WARN : DET);
 
 		// the cells
 		const bool dragging = ui.dragging && ui.dragCell >= 0;
@@ -677,8 +695,10 @@ struct InvPainter
 			"CLICK SELECTS   RIGHT-CLICK MENU   DOUBLE-CLICK USES   SHIFT-DRAG SPLITS   ESC CLOSES", "RIGHT-CLICK MENU   DOUBLE-CLICK USES   ESC CLOSES",
 			"RIGHT-CLICK MENU   ESC CLOSES"};
 		const char* thints[3] = {"DRAG A TILE INTO YOUR OFFER   RIGHT-CLICK FOR MORE   ESC WITHDRAWS", "DRAG TILES INTO YOUR OFFER   ESC WITHDRAWS", "ESC WITHDRAWS"};
-		const char* shints[3] = {"DRAG HIS TILES HERE TO TAKE THEM   ESC ENDS THE SEARCH", "DRAG HIS TILES HERE   ESC ENDS THE SEARCH", "ESC ENDS THE SEARCH"};
-		const char* hint = L.search ? FitText(shints, 3, L.win.w - 2 * m.pad) : (L.trade ? FitText(thints, 3, L.win.w - 2 * m.pad) : FitText(hints, 4, L.win.w - 2 * m.pad));
+		const char* shints[3] = {md.search.body ? "DRAG THE BODY'S TILES HERE TO TAKE THEM   ESC ENDS THE SEARCH" : "DRAG HIS TILES HERE TO TAKE THEM   ESC ENDS THE SEARCH",
+			md.search.body ? "DRAG TILES HERE   ESC ENDS THE SEARCH" : "DRAG HIS TILES HERE   ESC ENDS THE SEARCH", "ESC ENDS THE SEARCH"};
+		const char* sthints[3] = {"DRAG TILES ACROSS TO PUT THEM IN   SHIFT-DRAG PUTS ONE   ESC CLOSES", "DRAG TILES ACROSS TO PUT THEM IN   ESC CLOSES", "ESC CLOSES"};
+		const char* hint = L.search ? FitText(md.search.store ? sthints : shints, 3, L.win.w - 2 * m.pad) : (L.trade ? FitText(thints, 3, L.win.w - 2 * m.pad) : FitText(hints, 4, L.win.w - 2 * m.pad));
 		Txt(L.hint.x, L.hint.y + 1, hint, DET, L.win.R() - m.pad);
 	}
 
@@ -700,9 +720,10 @@ struct InvPainter
 		else
 			snprintf(count, sizeof(count), "%d ITEMS", used);
 		const char* ropts[2] = {s.name, ""};
-		const int titleEnd = L.swin.x + m.pad + cv.TextW("SEARCHING") + 14 + cv.TextW(count) + 16;
-		DrawTitle(L.swin, L.sx, "SEARCHING", FitText(ropts, 2, L.sx.x - 12 - titleEnd));
-		Txt(L.swin.x + m.pad + cv.TextW("SEARCHING") + 14, L.swin.y + 11, count, s.over ? WARN : DET);
+		const char* title = s.store ? "STORAGE" : "SEARCHING";
+		const int titleEnd = L.swin.x + m.pad + cv.TextW(title) + 14 + cv.TextW(count) + 16;
+		DrawTitle(L.swin, L.sx, title, FitText(ropts, 2, L.sx.x - 12 - titleEnd));
+		Txt(L.swin.x + m.pad + cv.TextW(title) + 14, L.swin.y + 11, count, s.over ? WARN : DET);
 
 		// his cells
 		const bool dragging = ui.dragging && ui.sDragCell >= 0;
@@ -717,11 +738,12 @@ struct InvPainter
 		}
 		if (used == 0 && s.cells > 0)
 		{
-			const int w = cv.TextW("NOTHING ON HIM") + 28, h = m.ch + 12;
+			const char* none = s.store ? "EMPTY" : s.body ? "NO ITEMS HERE" : "NOTHING ON HIM";
+			const int w = cv.TextW(none) + 28, h = m.ch + 12;
 			const IRect cap(L.sgrid.x + (L.sgrid.w - w) / 2, L.sgrid.y + (L.sgrid.h - h) / 2, w, h);
 			FillBox(cap, DARK, 235);
 			FrameBox(cap, RAIL, 200);
-			TxtCentre(cap, "NOTHING ON HIM", DET);
+			TxtCentre(cap, none, DET);
 		}
 		if (L.stotalRows > L.svisRows)
 		{
@@ -729,11 +751,12 @@ struct InvPainter
 			PushButton(L.sscrollDn, "v", L.sfirstRow + L.svisRows < L.stotalRows, false);
 		}
 
-		// the buttons act on the tile that is selected
+		// TAKE ONE acts on the tile that is selected, TAKE ALL on all of them (on a server without that, on the selected one)
 		const Cell* sel = (ui.sSelected >= 0 && ui.sSelected < MAX_CELLS && s.theirs[ui.sSelected].kind != 0) ? &s.theirs[ui.sSelected] : nullptr;
 		const bool free = ui.popup == POP_NONE;
 		PushButton(L.stakeOne, "TAKE ONE", sel != nullptr, sel != nullptr && free && L.stakeOne.Has(ui.mx, ui.my));
-		PushButton(L.stakeAll, "TAKE ALL", sel != nullptr, sel != nullptr && free && L.stakeAll.Has(ui.mx, ui.my));
+		const bool all = s.takeall ? used > 0 || (s.body && s.money > 0) : sel != nullptr;
+		PushButton(L.stakeAll, "TAKE ALL", all, all && free && L.stakeAll.Has(ui.mx, ui.my));
 		PushButton(L.sclose, "CLOSE", true, free && L.sclose.Has(ui.mx, ui.my));
 
 		// his money: what his wallet holds, and the buttons that take some of it
@@ -741,7 +764,7 @@ struct InvPainter
 		{
 			char amount[32], line[64];
 			FormatMoney(amount, sizeof(amount), s.money, md.credits);
-			snprintf(line, sizeof(line), "HIS %s  %s", md.credits ? "CREDITS" : "CASH", amount);
+			snprintf(line, sizeof(line), "%s%s  %s", s.body ? "" : "HIS ", md.credits ? "CREDITS" : "CASH", amount);
 			const Col dark = {10, 8, 18};
 			FillBox(L.smoney, dark, 210);
 			FrameBox(L.smoney, RAIL, 160);
@@ -769,7 +792,8 @@ struct InvPainter
 		}
 		const char* hints[3] = {"DRAG A TILE TO YOUR INVENTORY   SHIFT-DRAG TAKES ONE   DOUBLE-CLICK TAKES ALL   ESC ENDS THE SEARCH",
 			"DRAG A TILE TO YOUR INVENTORY   DOUBLE-CLICK TAKES ALL   ESC ENDS IT", "DOUBLE-CLICK TAKES ALL   ESC ENDS IT"};
-		Txt(L.shint.x, L.shint.y + 1, FitText(hints, 3, L.swin.w - 2 * m.pad), DET, L.swin.R() - m.pad);
+		const char* sthints[3] = {"DRAG TILES ACROSS   SHIFT-DRAG MOVES ONE   DOUBLE-CLICK TAKES ALL   ESC CLOSES", "DRAG TILES ACROSS   DOUBLE-CLICK TAKES ALL   ESC CLOSES", "ESC CLOSES"};
+		Txt(L.shint.x, L.shint.y + 1, FitText(s.store ? sthints : hints, 3, L.swin.w - 2 * m.pad), DET, L.swin.R() - m.pad);
 	}
 
 	void DrawTrade()
@@ -920,6 +944,11 @@ struct InvPainter
 				FrameBox(L.CellRect(target), OKC, 255, 2);
 			else if (L.trade && L.offerMine.Has(ui.mx, ui.my))
 				FrameBox(L.offerMine, OKC, 255, 2);
+			else if (L.search && md.search.store && L.swin.Has(ui.mx, ui.my))
+			{
+				FrameBox(L.swin, OKC, 255, 2);
+				Txt(ui.mx + m.tile / 2 + 8, ui.my - m.ch / 2, ui.shift ? "PUT ONE" : "PUT IN", OKC);
+			}
 			else if (!L.win.Has(ui.mx, ui.my) && !(L.trade && L.twin.Has(ui.mx, ui.my)) && !(L.search && L.swin.Has(ui.mx, ui.my)))
 				Txt(ui.mx + 14, ui.my + 14, ui.shift ? "DROP ONE" : "DROP", BAD);
 		}
@@ -995,11 +1024,14 @@ struct InvPainter
 		DrawInvite();
 		if (md.open)
 		{
-			DrawInventory();
+			if (!ui.invFront)
+				DrawInventory();
 			if (L.trade)
 				DrawTrade();
 			else if (L.search)
 				DrawSearch();
+			if (ui.invFront)
+				DrawInventory();
 			DrawPopup();
 			DrawDrag();
 		}

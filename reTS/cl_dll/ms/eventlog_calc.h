@@ -78,8 +78,8 @@ struct Log
 	}
 };
 
-// The text a line may hold: ASCII the HUD font draws (a tab a space, any other control character or a byte past 126 dropped), the
-// spaces at its ends gone. A line break ends it; Add cuts the text there first
+// The text a line may hold: ASCII the HUD font draws (a tab a space, any other control character or a byte past 126 dropped, but
+// for the credits' sign: 0xA2, in a chat line after UTF-8's 0xC2), the spaces at its ends gone. A line break ends it; Add cuts the text there first
 inline void Clean(const char* in, int len, char* out, int size)
 {
 	int n = 0;
@@ -88,7 +88,7 @@ inline void Clean(const char* in, int len, char* out, int size)
 		unsigned char c = (unsigned char)in[i];
 		if (c == '\t')
 			c = ' ';
-		if (c < 32 || c > 126)
+		if (c < 32 || (c > 126 && c != 0xA2))
 			continue;
 		if (c == ' ' && (n == 0 || out[n - 1] == ' '))
 			continue;

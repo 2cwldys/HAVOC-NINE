@@ -19,6 +19,7 @@
 #include "h9_racefx.h" // H9RaceFx_NoteEntity (a race car this frame, for its marks, spray and lights)
 #include "h9_rallycar.h" // H9RallyCar_AddEntity (rally mode: a player that is a car, its tilt and wheels)
 #include "h9_body.h" // H9Body_CreateEntities, H9Body_IsBody (the first-person body, cl_h9_body)
+#include "h9_gore.h" // H9Gore_CreateEntities, H9Gore_IsLimb, H9Gore_NotePlayer (cl_h9_gore)
 #include "ms/ms_charsel.h" // MSCharSel_CreateEntities (the character screen's figures)
 
 #include "particleman.h"
@@ -29,6 +30,32 @@ void Game_AddObjects();
 extern Vector v_origin;
 
 bool g_iAlive = true;
+
+// A container of the inventory plugin (ARP_Inventory.sma, BX_GLOWFX): a soft light over it that swells and sinks slowly. It fades out with the distance, so
+// a ship full of crates leaves the engine's lights to others.
+static void H9ContainerGlow(cl_entity_t* ent)
+{
+	constexpr int GLOW_FX = 40;
+	constexpr int GLOW_KEY = 9000; // its lights' numbers, away from the players'
+	constexpr float NEAR_ = 600.0f, FAR_ = 900.0f;
+	if (ent->curstate.renderfx != GLOW_FX)
+		return;
+	ent->curstate.renderfx = 0;
+	const float d = (ent->origin - v_origin).Length();
+	if (d >= FAR_)
+		return;
+	dlight_t* dl = gEngfuncs.pEfxAPI->CL_AllocDlight(GLOW_KEY + ent->index);
+	if (!dl)
+		return;
+	const float now = gEngfuncs.GetClientTime();
+	const float part = (0.5f + 0.12f * sinf(now * 1.7f + ent->index)) * (d <= NEAR_ ? 1.0f : (FAR_ - d) / (FAR_ - NEAR_));
+	dl->origin = ent->origin + Vector(0, 0, 44);
+	dl->radius = 150.0f;
+	dl->color.r = static_cast<byte>(ent->curstate.rendercolor.r * part);
+	dl->color.g = static_cast<byte>(ent->curstate.rendercolor.g * part);
+	dl->color.b = static_cast<byte>(ent->curstate.rendercolor.b * part);
+	dl->die = now + 0.1f;
+}
 
 /*
 ========================
@@ -41,7 +68,7 @@ int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* model
 	//	RecClAddEntity(type, ent, modelname);
 
 	// H9: the first-person body is a copy of the local player's entity, which came through here already this frame
-	if (H9Body_IsBody(ent))
+	if (H9Body_IsBody(ent) || H9Gore_IsLimb(ent))
 		return 1;
 
 	// H9: the typing sprite ts_floatchat puts over a player writing, hidden while cl_h9_chatbubble_typing is 0; where the ones that
@@ -77,6 +104,8 @@ int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* model
 	}
 	else if (type != ET_PLAYER)
 	{
+		if (type == ET_NORMAL)
+			H9ContainerGlow(ent);
 		// Anything else the server tags in curstate.iuser4 (0x1004486f): bit 1 is left out past 592
 		// units from the eye, bit 4 past 256, bit 2 (dropped guns, thrown grenades, the flag) past 1024,
 		// each distance doubled below a field of view of 40, and all three while out of view
@@ -201,6 +230,7 @@ void DLLEXPORT HUD_ProcessPlayerState(struct entity_state_s* dst, const struct e
 	dst->animtime = src->animtime;
 
 	dst->solid = src->solid;
+	H9Gore_NotePlayer(src->number, src->iuser4, src->solid);
 
 	dst->rendermode = src->rendermode;
 	dst->renderamt = src->renderamt;
@@ -397,6 +427,9 @@ void DLLEXPORT HUD_CreateEntities()
 
 	// H9: your own legs and lower body in first person (h9_body.cpp, cl_h9_body)
 	H9Body_CreateEntities();
+
+	// H9: severed limbs (h9_gore.cpp, cl_h9_gore)
+	H9Gore_CreateEntities();
 
 	// H9 adventure: the character screen's figures in front of the view (ms/ms_charsel.cpp)
 	MSCharSel_CreateEntities();

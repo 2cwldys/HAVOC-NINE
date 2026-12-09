@@ -1,0 +1,600 @@
+// HAVOC 9: the STEALTH MUTANT. It fades as soon as it has somebody to hunt (cloak_on) and comes unseen but for a faint shimmer. It is
+// seen as it strikes; after a blow or three it vanishes and slips round the nearest corner (slip_away), waits there, and comes again.
+// A hard hit shows it for a moment, a light one makes it flicker; dead it is plain to see. It leaps, and throws fire (three, then
+// it has to recover them) at somebody it sees and has not got to for a while.
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts a1dbaff3; which one: scripts-classic/README.txt). Classic's numbers: "was X".
+//the mutant by Thothie, from scratch
+//one of the evolutions of the mutants
+{
+	setvar IS_UNHOLY 1
+
+	//anims used by base
+	setvar ANIM_WALK walk
+	setvar ANIM_RUN run
+	setvar ANIM_IDLE idle1
+	setvard ANIM_ATTACK ability1_alien //{ event 500 7 "attack_strike" } 
+	setvard ANIM_DEATH death1_die
+
+	//custom anims
+	const ANIM_IDLE_NORM idle1
+	const ANIM_IDLE_CROUCH crouch_idle
+	const ANIM_WALK_NORM walk
+	const ANIM_RUN_NORM run
+	const ANIM_CRAWL crawl
+	setvard ANIM_FLINCH new_flinch
+	const ANIM_JUMP jump
+	const ANIM_DEATH_BACK1 death1_die	//some of these maybe duplicate, trim from model?
+	const ANIM_DEATH_BACK2 back_die
+	const ANIM_DEATH_FORWARD1 forward_die
+	const ANIM_DEATH_CROUCH crouch_die
+	
+	//stats used by base (more in npc_post_spawn below)
+	setvard ATTACK_RANGE 125
+	setvard ATTACK_HITRANGE 200
+	setvard ATTACK_MOVERANGE 100
+	setvard DROP_GOLD 1
+	setvard OVR_DROP_GOLD_AMT $rand(10,40)
+	setvard DROP_GOLD_AMT OVR_DROP_GOLD_AMT
+	setvar NO_STEP_ADJ 1
+	setvard HEAR_RANGE_MAX 2500 //was 1024
+	setvard NPC_SIGHT_RANGE 2000 //Classic's Look stops at 1024
+	setvard HEAR_RANGE_PLAYER 2000 //was 800
+
+	//custom stats
+	const PROJECTILE_SCRIPT proj_fire_ball
+	setvard ATTACK_HITCHANCE 90
+	const CLOAK_AMT 5 //of 255: what is left to see of it
+	const SHIMMER_AMT 26 //for a moment now and then
+	const SLIP_MOST 6.0 //seconds on the way to a corner, at most
+	const SLIP_WAIT $randf(1.5,4.5) //seconds behind it
+	const HURT_HARD 45 //one hit of this, or HURT_SUM_HARD within two seconds, shows it
+	const HURT_SUM_HARD 100
+	const HURT_SHOWN 1.5
+	const THROW_AFTER 9.0 //seconds without a blow before it throws fire from where it is
+	setvard CLOAKED 0
+	setvard SLIPPING 0
+	setvard OPEN_UNTIL 0
+	setvard NEXT_THROW 0
+	setvard HURT_SUM 0
+	setvard HURT_RESET 0
+	setvard BLOWS_LEFT 0
+	setvard AM_CRAWLING 0
+	const FREQ_FIREBALL $rand(3,8) //was 2-8
+	const FREQ_RELOAD 30.0
+	setvard FIREBALL_AMMO 3
+	const DMG_SWIPE $rand(14,24) //was 40-100
+	const FREQ_IDLE $randf(5,10)
+	const FREQ_JUMP $randf(2,5)
+	setvard STEP_SIZE_NORM 64
+	
+	//sounds
+	const SOUND_FIREBALL "magic/energy1.wav"
+	const SOUND_FLINCH "monsters/zombie1/zo_pain3.wav" //custom
+	const SOUND_WARCRY "monsters/zombie1/zo_attack1.wav" //custom
+	const SOUND_FADE "monsters/spider/spiderhiss.wav" //custom
+	const SOUND_UNFADE "monsters/spider/spiderhiss2.wav" //alt: gonome_death3.wav
+	const SOUND_STRUCK1 "weapons/cbar_hitbod1.wav"
+	const SOUND_STRUCK2 "weapons/cbar_hitbod2.wav"
+	const SOUND_PAIN1 "monsters/zombie1/zo_pain1.wav" //custom
+	const SOUND_PAIN2 "monsters/zombie1/zo_attack1.wav" //custom
+	const SOUND_SWING_MISS1 "zombie/claw_miss1.wav"
+	const SOUND_SWING_MISS2 "zombie/claw_miss2.wav"
+	const SOUND_SWING_HIT1 "zombie/claw_strike1.wav"
+	const SOUND_SWING_HIT2 "zombie/claw_strike2.wav"
+	const SOUND_STEP1 "common/npc_step1.wav" //add events to model
+	const SOUND_STEP2 "common/npc_step2.wav"
+	const SOUND_IDLE1 "monsters/zombie1/zo_idle1.wav"
+	const SOUND_IDLE2 "monsters/zombie1/zo_idle2.wav"
+	const SOUND_IDLE3 "monsters/zombie1/zo_idle3.wav"
+	const SOUND_PARRY "debris/metal1.wav"
+
+	//base_npc
+	const SOUND_DEATH monsters/zombie1/zo_pain2.wav
+	precache SOUND_DEATH
+}
+
+#include [server] monsters/base_monster_new
+
+{ npc_spawn
+
+	callevent stealth_spawn
+}
+
+{ stealth_spawn
+
+	setvard NPC_GIVE_EXP 130 //was 200
+
+	name a|Stealth Mutant
+	setmodel monsters/k_childre.mdl
+	hp 480 //was 1000: about 20 rifle rounds
+	race demon
+	width 32
+	height 68
+	roam 1
+	setbbox npcsize
+	hearingsensitivity 4
+	local L_MAP_NAME $lcase(game.map.name)
+	if ( L_MAP_NAME contains helena )
+	{
+		setvard STEP_SIZE_NORM 18
+		local EXIT_SUB 1
+	}
+	if ( L_MAP_NAME contains demontemple )
+	{
+		setvard STEP_SIZE_NORM 24
+		local EXIT_SUB 1
+	}
+	if ( L_MAP_NAME contains islesofdread )
+	{
+		setvard STEP_SIZE_NORM 24
+		local EXIT_SUB 1
+	}
+	if !EXIT_SUB
+	stepsize STEP_SIZE_NORM
+}
+
+{ npc_post_spawn
+
+	//resistances
+	takedmg all 0.7
+	takedmg fire 0.0
+	takedmg cold 1.25
+	takedmg holy 0.5
+	takedmg stun 0.5
+
+	//post-load stats used by base
+	setvard ANIM_FLINCH new_flinch
+	setvard CAN_FLINCH 1
+	setvard FLINCH_HEALTH 300 //was 500
+	setvard FLINCH_DELAY 5.0
+	setvard FLINCH_CHANCE 50
+
+	setmoveanim ANIM_WALK
+	setidleanim ANIM_IDLE
+	setstat parry 100
+}
+
+{ npc_found_new_target
+	callevent cloak_on
+	if !STARTED_CYCLES
+	setvard STARTED_CYCLES 1
+	setvard NEXT_THROW game.time
+	add NEXT_THROW THROW_AFTER
+	callevent 1.0 fireball_check
+	callevent 1.0 jump_check
+	callevent 2.0 shimmer
+}
+
+{ my_target_died
+	callevent slip_stop
+	callevent uncloak
+	playsound 0 10 SOUND_IDLE1
+	playanim critical ANIM_FLINCH
+}
+
+//================================ UNSEEN ======================================
+{ cloak_on
+	if !CLOAKED
+	if game.time >= OPEN_UNTIL
+	if $get(ent_me,isalive)
+	setvard CLOAKED 1
+	setvard FADE_STEP 255
+	setprop ent_me rendermode 2
+	playsound 0 4 SOUND_FADE
+	callevent etherial_immunes
+	callevent fade_loop
+}
+
+{ cloak_again
+	if NPCATK_TARGET isnot unset
+	callevent cloak_on
+}
+
+{ uncloak
+	if CLOAKED
+	setvard CLOAKED 0
+	callevent normal_immunes
+	setprop ent_me rendermode 0
+	setprop ent_me renderamt 255
+}
+
+{ shimmer
+	callevent $randf(1.5,4.0) shimmer
+	if CLOAKED
+	if FADE_STEP <= CLOAK_AMT
+	setprop ent_me renderamt SHIMMER_AMT
+	callevent 0.2 shimmer_off
+}
+
+{ shimmer_off
+	if CLOAKED
+	setprop ent_me renderamt CLOAK_AMT
+}
+
+{ fade_loop
+	if CLOAKED
+	subtract FADE_STEP 50
+	if ( FADE_STEP < CLOAK_AMT ) setvard FADE_STEP CLOAK_AMT
+	setprop ent_me renderamt FADE_STEP
+	if FADE_STEP > CLOAK_AMT
+	callevent 0.1 fade_loop
+}
+
+//================================ ROUND THE CORNER ======================================
+//IS_FLEEING keeps the hunt of the base still meanwhile
+{ slip_away
+	if !SLIPPING
+	if $get(ent_me,isalive)
+	if NPCATK_TARGET isnot unset
+	if ( IS_FLEEING )
+	{
+		callevent 0.4 slip_away
+		local EXIT_SUB 1
+	}
+	if !EXIT_SUB
+	setvard SLIPPING 1
+	setvard SLIP_FROM NPCATK_TARGET
+	callevent vanish_fx
+	callevent cloak_on
+	callevent npcatk_store_target
+	setvard IS_FLEEING 1
+	playanim break
+	setmoveanim ANIM_RUN
+	setvard SLIP_END game.time
+	add SLIP_END SLIP_MOST
+	setvard SLIP_LAST $vec(0,0,0)
+	callevent pick_corner
+	setmovedest SLIP_TO 16
+	callevent 0.2 slip_step
+}
+
+//what else it does as it vanishes
+{ vanish_fx
+	playsound 0 6 SOUND_UNFADE
+}
+
+{ slip_step
+	if SLIPPING
+	if !SLIP_WAITING
+	local L_ORG $get(ent_me,origin)
+	if ( game.time > SLIP_END )
+	{
+		callevent slip_wait
+		local EXIT_SUB 1
+	}
+	if !EXIT_SUB
+	callevent see_if_hidden L_ORG
+	if ( SPOT_HIDDEN )
+	{
+		if $dist(L_ORG,SLIP_TO) < 48
+		callevent slip_wait
+		local EXIT_SUB 1
+	}
+	if !EXIT_SUB
+	//there and still in sight, or held up: another corner from here
+	if ( $dist(L_ORG,SLIP_TO) < 48 ) local L_AGAIN 1
+	if ( $dist(L_ORG,SLIP_LAST) < 4 ) local L_AGAIN 1
+	if ( L_AGAIN == 1 ) callevent pick_corner
+	setvard SLIP_LAST L_ORG
+	setmovedest SLIP_TO 16
+	callevent 0.25 slip_step
+}
+
+{ slip_wait
+	setvard SLIP_WAITING 1
+	setmovedest none
+	setidleanim ANIM_IDLE_CROUCH
+	setvard SLIP_END game.time
+	add SLIP_END SLIP_WAIT
+	callevent 0.3 slip_watch
+}
+
+//it comes out when its time is up, or when the one it hunts walks up to it
+{ slip_watch
+	if SLIPPING
+	if ( game.time > SLIP_END ) local L_OUT 1
+	if ( $get(SLIP_FROM,range) < ATTACK_HITRANGE ) local L_OUT 1
+	if ( !$get(SLIP_FROM,isalive) ) local L_OUT 1
+	if ( L_OUT == 1 )
+	{
+		callevent slip_stop
+		callevent cloak_again
+		local EXIT_SUB 1
+	}
+	if !EXIT_SUB
+	callevent 0.3 slip_watch
+}
+
+{ slip_stop
+	if SLIPPING
+	setvard SLIPPING 0
+	setvard SLIP_WAITING 0
+	setvard IS_FLEEING 0
+	setidleanim ANIM_IDLE_NORM
+	setmoveanim ANIM_RUN
+	setvard AS_ATTACKING game.time
+	callevent npcatk_restore_target
+}
+
+//SPOT_FLOOR 0: nothing to stand on within 72 units under PARAM1 (feet)
+{ see_if_floor
+	local L_TOP PARAM1
+	vectoradd L_TOP z 24
+	local L_LOW PARAM1
+	vectoradd L_LOW z -72
+	local L_TRACE $get_traceline(L_TOP,L_LOW,worldonly)
+	if ( $dist(L_TRACE,L_LOW) < 2 ) setvard SPOT_FLOOR 0
+}
+
+//SPOT_HIDDEN 1: the one it slips away from does not see a body at PARAM1 (feet)
+{ see_if_hidden
+	setvard SPOT_HIDDEN 0
+	local L_EYES $get(SLIP_FROM,origin)
+	vectoradd L_EYES z 28
+	local L_BODY PARAM1
+	vectoradd L_BODY z 40
+	local L_TRACE $get_traceline(L_EYES,L_BODY,worldonly)
+	if ( $dist(L_TRACE,L_BODY) > 8 ) setvard SPOT_HIDDEN 1
+}
+
+//SLIP_TO: the nearest place it can run straight to that is out of sight, 24 ways and 3 lengths of them; with none, the place
+//farthest from the one it slips away from. Never over an edge: there is floor at the place and half way to it
+{ pick_corner
+	setvard SLIP_TO $get(ent_me,origin)
+	setvard CORNER_BEST 99999
+	setvard CORNER_FAR 0
+	setvard CORNER_YAW $rand(0,14)
+	calleventloop 24 try_corner
+}
+
+{ try_corner
+	local L_YAW game.script.iteration
+	multiply L_YAW 15
+	add L_YAW CORNER_YAW
+	local L_FROM $get(ent_me,origin)
+	vectoradd L_FROM z 30
+	local L_TO L_FROM
+	vectoradd L_TO $relpos($vec(0,L_YAW,0),$vec(0,640,0))
+	local L_END $get_traceline(L_FROM,L_TO,worldonly)
+	local L_ROOM $dist(L_FROM,L_END)
+	subtract L_ROOM 28
+	if L_ROOM > 64
+	callevent try_corner_at L_YAW 128 L_ROOM
+	callevent try_corner_at L_YAW 288 L_ROOM
+	callevent try_corner_at L_YAW L_ROOM L_ROOM
+}
+
+//yaw, length, the room there is that way
+{ try_corner_at
+	if PARAM2 <= PARAM3
+	local L_AT $get(ent_me,origin)
+	vectoradd L_AT $relpos($vec(0,PARAM1,0),$vec(0,PARAM2,0))
+	local L_AWAY $dist(L_AT,$get(SLIP_FROM,origin))
+	if L_AWAY > 160
+	local L_LENGTH PARAM2
+	local L_HALF PARAM2
+	multiply L_HALF 0.5
+	local L_MID $get(ent_me,origin)
+	vectoradd L_MID $relpos($vec(0,PARAM1,0),$vec(0,L_HALF,0))
+	setvard SPOT_FLOOR 1
+	callevent see_if_floor L_AT
+	callevent see_if_floor L_MID
+	if SPOT_FLOOR
+	callevent see_if_hidden L_AT
+	if ( SPOT_HIDDEN )
+	{
+		if L_LENGTH < CORNER_BEST
+		setvard CORNER_BEST L_LENGTH
+		setvard SLIP_TO L_AT
+	}
+	if !SPOT_HIDDEN
+	if CORNER_BEST == 99999
+	if L_AWAY > CORNER_FAR
+	setvard CORNER_FAR L_AWAY
+	setvard SLIP_TO L_AT
+}
+
+//================================ THE STRIKE ======================================
+{ npc_selectattack
+	setvard NEXT_THROW game.time
+	add NEXT_THROW THROW_AFTER
+	if ( CLOAKED )
+	{
+		callevent uncloak
+		playsound 0 10 SOUND_WARCRY
+		setvard BLOWS_LEFT $rand(1,3)
+		callevent 3.0 slip_away
+	}
+}
+
+{ fireball_check
+	callevent 1.1 fireball_check
+	if FIREBALL_AMMO > 0
+	if !SLIPPING
+	if game.time > NEXT_THROW
+	if $cansee(NPCATK_TARGET)
+	if NPCATK_TARGET isnot unset
+	if $get(NPCATK_TARGET,range) > ATTACK_HITRANGE
+	if !FIREBALL_DELAY
+	setvard FIREBALL_DELAY 1
+	callevent FREQ_FIREBALL reset_fireball_delay
+
+	callevent npcatk_faceattacker NPCATK_TARGET
+	setvard AS_ATTACKING game.time
+	callevent npcatk_suspend_ai
+	roam 0
+	callevent 0.1 do_fireball
+}
+
+{ reset_fireball_delay
+	setvard FIREBALL_DELAY 0
+}
+
+{ do_fireball
+	callevent uncloak
+	callevent 1.2 cloak_again
+	playsound 0 10 SOUND_FIREBALL
+	setvard FIREBALL_TOSS 1
+	playanim critical ANIM_ATTACK
+	//<projectile scriptname> <"view"|(src_origin)> <target|(targ_origin)|none> <speed> <damage> <cof> <skill|none> //Converted to use new tossprojectile //greatguys1@FEB2022
+	tossprojectile NPCATK_TARGET 650 22 0 PROJECTILE_SCRIPT $vec(0,48,62) //was 400 units/s, 200 damage; the arguments as this engine reads them
+	callexternal $get(ent_lastprojectile,id) ext_lighten 0
+	subtract FIREBALL_AMMO 1
+	if ( FIREBALL_AMMO == 0 ) setprop ent_me skin 0
+	callevent npcatk_resume_ai
+	roam 1
+}
+
+{ game_dodamage
+	if SWIPE_ATTACK
+	if ( PARAM1 ) playrandomsound 0 10 SOUND_SWING_HIT1 SOUND_SWING_HIT2
+	if ( !PARAM1 ) playrandomsound 0 10 SOUND_SWING_MISS1 SOUND_SWING_MISS2
+	setvard SWIPE_ATTACK 0
+}
+
+{ game_parry
+	playsound 0 10 SOUND_PARRY
+	//playanim once ANIM_IDLE_CROUCH
+}
+
+{
+repeatdelay FREQ_RELOAD
+	add FIREBALL_AMMO 1
+	setprop ent_me skin 1
+	if FIREBALL_AMMO > 3
+	setvard FIREBALL_AMMO 3
+}
+
+{ npc_flinch
+	local RND_FLINCH $rand(1,2)
+	if ( RND_FLINCH == 1 ) setvard FLINCH_ANIM ANIM_FLINCH1
+	if ( RND_FLINCH == 2 ) setvard FLINCH_ANIM ANIM_FLINCH2
+	playsound 0 10 SOUND_FLINCH
+}
+
+{
+repeatdelay FREQ_IDLE
+	if NPCATK_TARGET equals unset
+	playrandomsound 0 10 SOUND_IDLE1 SOUND_IDLE2 SOUND_IDLE3
+}
+
+{ game_death
+	setprop ent_me skin 2
+	callevent uncloak
+	setvard SLIPPING 0
+	setprop ent_me rendermode 0
+	setprop ent_me renderamt 255
+
+	if ( $get(ent_laststruck,range) > 256 )	setvard	ANIM_DEATH ANIM_DEATH_FORWARD1
+	if ( $get(ent_laststruck,range) <= 256 )
+	{
+		local RND_DEATH $rand(1,2)
+		if ( RND_DEATH == 1 ) setvard ANIM_DEATH ANIM_DEATH_BACK1
+		if ( RND_DEATH == 2 ) setvard ANIM_DEATH ANIM_DEATH_BACK2
+	}
+	if ( AM_CRAWLING ) setvard ANIM_DEATH ANIM_DEATH_CROUCH
+}
+
+{ game_struck
+	playsound 0 8 SOUND_STRUCK1 SOUND_STRUCK2 SOUND_STRUCK1 SOUND_STRUCK2 SOUND_PAIN1 SOUND_PAIN2
+
+	if ( game.time > HURT_RESET )
+	{
+		setvard HURT_SUM 0
+		setvard HURT_RESET game.time
+		add HURT_RESET 2.0
+	}
+	add HURT_SUM PARAM1
+	if CLOAKED
+	if ( PARAM1 >= HURT_HARD ) local L_SHOWN 1
+	if ( HURT_SUM >= HURT_SUM_HARD ) local L_SHOWN 1
+	if ( L_SHOWN == 1 )
+	{
+		setvard HURT_SUM 0
+		setvard OPEN_UNTIL game.time
+		add OPEN_UNTIL HURT_SHOWN
+		callevent uncloak
+		callevent HURT_SHOWN cloak_again
+		callevent 1.8 cloak_again
+	}
+	else
+	{
+		setprop ent_me renderamt 90
+		callevent 0.25 shimmer_off
+	}
+}
+
+{ jump_check
+	callevent FREQ_JUMP jump_check
+
+	if NPCATK_TARGET isnot unset
+
+	local TARG_Z $get(NPCATK_TARGET,origin.z)
+	local MY_Z $vec.z(game.monster.origin)
+	local Z_DIFF TARG_Z
+	subtract Z_DIFF MY_Z
+	//dbg temp z_targ TARG_Z z_me MY_Z z_diff Z_DIFF 
+	if Z_DIFF > ATTACK_RANGE
+	callevent npcatk_faceattacker NPCATK_TARGET
+	callevent 0.1 do_jump
+	playsound 0 10 SOUND_FADE
+}
+
+{ do_jump
+	stepsize 1000
+	setmoveanim ANIM_JUMP
+	addvelocity ent_me $relvel(0,-200,800)
+	callevent 0.5 push_forward
+	callevent 1.0 jump_done
+}
+
+{ push_forward
+	addvelocity ent_me $relvel(0,400,100)
+}
+
+{ jump_done
+	stepsize STEP_SIZE_NORM
+	setmoveanim ANIM_RUN
+}
+
+//model events
+{ walk_step
+	if !CLOAKED
+	playsound 0 4 SOUND_STEP1 SOUND_STEP2
+}
+
+{ run_step
+	if ( CLOAKED ) playsound 0 2 SOUND_STEP1 SOUND_STEP2
+	if ( !CLOAKED ) playsound 0 10 SOUND_STEP1 SOUND_STEP2
+}
+
+{ attack_strike
+	setmoveanim ANIM_RUN
+	if ( !FIREBALL_TOSS )
+	{
+		subtract BLOWS_LEFT 1
+		if BLOWS_LEFT <= 0
+		callevent 0.4 slip_away
+	}
+	setvard FIREBALL_TOSS 0
+	setvard SWIPE_ATTACK 1
+	callevent npcatk_dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_SWIPE ATTACK_HITCHANCE slash
+}
+
+{ etherial_immunes
+	clearfx
+	setvard AM_INVISIBLE 1
+	takedmg fire 0.0
+	takedmg cold 0.0
+	takedmg poison 0.0
+	takedmg holy 0.0
+}
+
+{ normal_immunes
+	setvard AM_INVISIBLE 0
+	takedmg fire 0.0
+	takedmg cold 1.25
+	takedmg poison 1.0
+	takedmg holy 0.5
+}
+

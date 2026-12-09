@@ -1340,3 +1340,88 @@ describe("compete: integrity, what the site holds a server to whatever its plugi
     }
   });
 });
+
+// ---- a character's level (POST /api/presence/compete/character) -------------------------------------
+
+describe("compete: a character's new level gives its account career experience", () => {
+  const up = (t, levels) => call(t, "character", { levels });
+  async function fresh(compete = {}) {
+    const t = await app({ compete });
+    for (const n of ["ann", "ben"]) await signup(t.base, n);
+    await present(t, [["ann", 1, DEV(1)], ["ben", 2, null]]);
+    return t;
+  }
+
+  test("characterXp times the level, each level of a character once, and only for a proven player", async () => {
+    const t = await fresh();
+    try {
+      let r = await up(t, [[cid(t, "ann"), "Mara Voss", 2], [cid(t, "ben"), "Old Ben", 5]]);
+      assert.equal(r.status, 200, r.text);
+      assert.deepEqual(r.json.given, [{ xp: 20, proven: true, total: 20, level: lvXp(20) }, { xp: 0, proven: false }]);
+      assert.deepEqual([xpOf(t, "ann"), xpOf(t, "ben")], [20, 0]);
+      r = await up(t, [[cid(t, "ann"), "MARA VOSS", 2]]);
+      assert.equal(r.json.given[0].xp, 0, "the same character's same level, sent again");
+      assert.equal(xpOf(t, "ann"), 20);
+      r = await up(t, [[cid(t, "ann"), "Mara Voss", 3], [cid(t, "ann"), "Second", 2]]);
+      assert.deepEqual(r.json.given.map((g) => g.xp), [30, 20]);
+      assert.equal(xpOf(t, "ann"), 70);
+    } finally {
+      await t.close();
+    }
+  });
+
+  test("it stays within the day's limit together with the matches' experience, and the admins' setting changes it", async () => {
+    const t = await fresh({ xpPerDayMax: 100 });
+    try {
+      let r = await up(t, [[cid(t, "ann"), "Mara", 8], [cid(t, "ann"), "Mara", 9]]);
+      assert.deepEqual(r.json.given.map((g) => g.xp), [80, 20]);
+      t.advance(86400);
+      await present(t, [["ann", 1, DEV(1)]]);
+      const admin = await signup(t.base, "boss");
+      t.app.accounts.setRole(idOf(t, "boss"), "admin");
+      let a = await request(t.base, "POST", "/api/presence/compete/levels", { cookie: admin, body: { characterXp: 3 } });
+      assert.equal(a.status, 200, a.text);
+      r = await up(t, [[cid(t, "ann"), "Mara", 10]]);
+      assert.equal(r.json.given[0].xp, 30, r.text);
+      assert.equal(xpOf(t, "ann"), 130);
+      a = await request(t.base, "GET", "/api/presence/compete/accounts/ann", { cookie: admin });
+      assert.deepEqual(a.json.xp, { total: 130, played: 0, characters: 130, adjusted: 0 });
+      // voided with the server's matches of that time
+      const sid = t.p.enrollment.serverIdFor(LISTED);
+      a = await request(t.base, "POST", "/api/presence/compete/servers/" + sid, { cookie: admin, body: { unranked: true, void: { from: t.sec() - 100, to: t.sec() }, confirm: "VOID" } });
+      assert.equal(a.status, 200, a.text);
+      assert.equal(xpOf(t, "ann"), 100, "the day before's stay");
+    } finally {
+      await t.close();
+    }
+  });
+
+  test("what is not a level is refused", async () => {
+    const t = await fresh();
+    try {
+      for (const bad of [undefined, [], "x", [["nobody", "Mara", 2]], [[cid(t, "ann"), "", 2]], [[cid(t, "ann"), "Mara", 1]], [[cid(t, "ann"), "Mara", 2.5]], [[cid(t, "ann"), "Mara", 101]], [null], Array(33).fill([cid(t, "ann"), "Mara", 2])]) {
+        const r = await up(t, bad);
+        assert.equal(r.status, 400, JSON.stringify(bad));
+      }
+      assert.equal(xpOf(t, "ann"), 0);
+    } finally {
+      await t.close();
+    }
+  });
+
+  test("an UNRANKED server gives none, and a match on an adventure map is not rated", async () => {
+    const t = await fresh();
+    try {
+      let r = await call(t, "start", { ladder: "dm", map: "adv_mars", mode: "deathmatch", humans: 1, bots: 0, players: [] });
+      assert.equal(r.status, 409, r.text);
+      assert.equal(r.json.error, "not_rated");
+      t.app.db.prepare("INSERT INTO compete_servers (server, unranked) VALUES (?, 1) ON CONFLICT(server) DO UPDATE SET unranked = 1").run(LISTED);
+      r = await up(t, [[cid(t, "ann"), "Mara", 2]]);
+      assert.equal(r.status, 409, r.text);
+      assert.equal(r.json.error, "not_rated");
+      assert.equal(xpOf(t, "ann"), 0);
+    } finally {
+      await t.close();
+    }
+  });
+});

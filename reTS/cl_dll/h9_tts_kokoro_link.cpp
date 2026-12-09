@@ -28,7 +28,8 @@ const unsigned kReadyMs = 45000;       // and has loaded its model and says READ
 const unsigned kFirstPieceMs = 9000;   // the first piece of a line comes within this long, when the caller names no time
 const unsigned kNextPieceMs = 9000;    // each next piece, and the end
 const unsigned kCancelDrainMs = 3000;  // after a CANCEL the helper answers within this long
-const unsigned kDrainWaitMs = 150;     // a line that finds the answer to an earlier cancel still missing waits this long for it
+const unsigned kDrainWaitMs = 150;     // a line that finds the answer to an earlier cancel still missing waits at least this long for it
+const unsigned kDrainKeepMs = 1000;    // and, when it has the time, up to its first-piece time less this much, which the helper needs for the first piece
 const unsigned kWriteMs = 5000;
 const int kAutoThreadsMax = 8;         // the threads the game gives the helper on a machine with that many logical processors or more
 const int kMaxFailures = 5;            // in a row: then only cl_h9_tts_reload starts it again
@@ -657,9 +658,18 @@ HelperLink::Result HelperLink::Synthesize(int kind, int index, bool stream, cons
 	std::lock_guard<std::mutex> io(m_ioMtx);
 	if (!m_pipe || !m_proc)
 		return kNotReady;
-	if (m_drainId && !DrainCancelled(kDrainWaitMs))
-		return kBusy;
-	const unsigned firstLimit = firstMs ? firstMs : kFirstPieceMs;
+	unsigned firstLimit = firstMs ? firstMs : kFirstPieceMs;
+	if (m_drainId)
+	{
+		// the helper is still finishing the line cancelled before this one: slow, not busy. A line with the time waits for it, and what it waited is not
+		// the first piece's
+		const unsigned wait = firstLimit > kDrainKeepMs + kDrainWaitMs ? firstLimit - kDrainKeepMs : kDrainWaitMs;
+		const DWORD td = GetTickCount();
+		if (!DrainCancelled(wait))
+			return kBusy;
+		const unsigned spent = (unsigned)(GetTickCount() - td);
+		firstLimit = firstLimit > spent ? firstLimit - spent : 0;
+	}
 	uint32_t id = m_nextId++;
 	if (id == 0)
 		id = m_nextId++;

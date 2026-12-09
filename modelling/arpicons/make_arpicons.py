@@ -67,12 +67,51 @@ def h9_weapon_frames():
         yield it["name"], rgb, alpha, it.get("aliases", [])
 
 
+def adventure_frames():
+    """The adventure's items (msscript): the 32 pixel pictures of its own sheet (msscript/icons/ms_icons.spr) for the names this one has none of, baked_ms/<name>.png.
+    The window has that sheet at larger sizes; the notices and the picture over a dropped pack have this one alone."""
+    folder = os.path.join(HERE, "baked_ms")
+    for file in sorted(os.listdir(folder)):
+        im = Image.open(os.path.join(folder, file)).convert("RGBA")
+        ground = Image.new("RGBA", im.size, art.BG + (255,))
+        yield file[:-4], Image.alpha_composite(ground, im).convert("RGB"), im.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+
+
 def with_rim(rgb, alpha):
     grown = alpha.filter(ImageFilter.MaxFilter(3))
     edge = ImageChops.subtract(grown, alpha)
     out = rgb.copy()
     out.paste(Image.new("RGB", rgb.size, RIM), mask=edge)
     return out, grown
+
+
+UNIFORMS = os.path.join(ROOT, "apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "uniforms.ini")
+
+
+def uniform_aliases(names):
+    """configs/arp/uniforms.ini: a uniform with an icon line borrows that picture, unless a picture is drawn for its own name. (spelling, frame) pairs."""
+    out = []
+    if not os.path.exists(UNIFORMS):
+        return out
+    section = None
+    for raw in open(UNIFORMS, encoding="ascii", errors="replace").read().splitlines():
+        ln = raw.strip()
+        if not ln or ln[0] in ";#":
+            continue
+        if ln.startswith("[") and "]" in ln:
+            section = ln[1:ln.index("]")].strip()
+            continue
+        if section and "=" in ln:
+            key, value = ln.split("=", 1)
+            if key.strip().lower() == "icon":
+                icon = value.strip()
+                if section in names:
+                    continue
+                if icon in names:
+                    out.append((section, names.index(icon)))
+                else:
+                    print("uniforms.ini: [%s] borrows the picture %r, which the sheet does not have" % (section, icon))
+    return out
 
 
 def main():
@@ -89,9 +128,14 @@ def main():
     for name in art.LATER:
         rgb, alpha = art.draw(name)
         frames.append((name,) + with_rim(rgb, alpha))
+    for name, rgb, alpha in adventure_frames():
+        frames.append((name,) + with_rim(lifted(rgb), alpha))
     names = [f[0] for f in frames]
     assert len(set(names)) == len(names), "a name twice"
     assert len(frames) <= 256, "the client reads 256 names"
+    aliases += uniform_aliases(names)
+    aliases += [(o, names.index(n)) for o, n in art.ALSO.items()]
+    aliases += [(n + " *", names.index(n)) for n in art.STARTS]   # "Ship Deed *": every item whose name starts so
 
     # one palette of 255 colours for the sheet; index 255 is the transparent key
     mosaic = Image.new("RGB", (SIZE * len(frames), SIZE))

@@ -10,6 +10,7 @@
 #include "ms_charsel.h"
 #include "shieldbar.h"
 #include "shieldbar_calc.h"
+#include "h9_windows.h" // where it lies among H9's windows
 
 #include <stdio.h>
 #include <string.h>
@@ -61,6 +62,8 @@ void Edges(const Colour& c, float strength, bool blend)
 	}
 }
 
+int s_iWin = -1; // H9Win_Add
+
 class CHudMSShield : public CHudBase
 {
 public:
@@ -106,6 +109,7 @@ public:
 		TSHud_Color(hr, hg, hb);
 		Box bar;
 		Layout(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, bar);
+		H9Win_Show(s_iWin, bar.w, bar.h, bar.x, bar.y);
 		Fill(bar.x, bar.y, bar.w, bar.h, FrameColour(s_state, now, hr, hg, hb));
 		Fill(bar.x + 1, bar.y + 1, FillWidth(bar, ValueAt(s_state, now), s_state.max), bar.h - 2, FillColour(s_state, now));
 		return true;
@@ -125,6 +129,7 @@ void MSShieldBar_Init()
 	gEngfuncs.pfnHookUserMsg("MSShield", __MsgFunc_MSShield);
 	s_state.Clear();
 	s_cues.Clear();
+	s_iWin = H9Win_Add("shield", h9win::PART);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -132,4 +137,9 @@ void MSShieldBar_Init()
 void MSShieldBar_VidInit()
 {
 	s_Hud.VidInit();
+}
+
+bool MSShieldBar_Shown()
+{
+	return Visible(s_state, Now());
 }

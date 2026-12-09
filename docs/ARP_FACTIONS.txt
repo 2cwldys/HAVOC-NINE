@@ -1,0 +1,210 @@
+FACTIONS THAT PLAYERS MAKE (APOLLO RP) -- how they work
+======================================================
+
+The plugin is ARP_H9Factions.amxx. The team rules and the scoreboard are in the game library and the client (reTS\dlls\h9_factions.cpp,
+cl_dll\vgui_ScorePanel.cpp). One switch turns everything off: arp_h9_factions 0 in configs\arp\arp.cfg. It is read when a map loads.
+Off, what was saved stays in the database, and switching it on again brings every faction back.
+Factions without the central database, kept by this server alone: arp_h9_central 0 (docs\ARP_CENTRAL.txt, Turning it off).
+
+The Middle Sea Republic and the Insurrection are built in and stay as they are. Their jobs come first: whoever has one is on that side.
+
+1. A PLAYER'S VIEW
+------------------
+"Factions" in /menu, or /faction, opens the faction window, or a menu with the same things in a game without the window
+(arp_h9_faction_window 0, an older client, or cl_h9_factionwin 0). It begins with the list of all factions. A click on one's own opens
+its tabs Members and Ranks. The bank is at the banks and ATMs.
+The window is moved by its title bar and sized at its edges and corners. The game keeps that in cl_h9_faction_place; "" puts it back.
+ * THE LIST. The Middle Sea Republic (Lord Commander) and the Insurgency (Dissident Leader) always stand first. These two titles are
+   only words: nobody has them. Below are the factions made by players: the name, the leader, the members and how many are here now.
+   One's own is the first of them, then those that invited him, then those with the most people here. Nothing else of another faction
+   is shown. One that is hidden on plaques is in the list too. At most 256 are listed.
+   A player in disguise counts where he seems to belong.
+ * CREATE ONE. It costs arp_h9_factions_fee, from the bank account first, then the wallet. A name has 3 to 24 letters, digits, spaces
+   and - ' . & and is there only once. Whoever has a job of the Republic or the Insurrection leaves it first. One character is in one
+   faction.
+ * INVITE somebody who is on the server. The invitation is open for 5 minutes, and /faction answers it. Who joins gets the lowest rank.
+ * RANKS. Up to 6, the leader's included. A new faction has Leader, Officer and Member. The leader names them and sets what each may do:
+       Invite people
+       Promote and dismiss          only people of a lower rank than one's own
+       Take money from the bank
+       Use the faction's ships      see SHIPS
+       Leader's rooms in our towns  see TOWNS
+   The leader may do all of it.
+ * PAY. The leader gives each rank a pay, the leader's own rank too: a whole number from 0 to arp_h9_factions_pay. A new rank has 0.
+   On every payday it goes from the faction's bank to the bank account of each member who is on the server, on top of the job's
+   salary. Nobody gets a part of it: when the bank does not have a member's whole pay, that member gets nothing. The member and the
+   leader, if he is here, are told once, and again after money has come in that is not enough.
+   A member with a job of the Republic or the Insurrection gets no pay from the faction. Nor does anybody whose salary is kept back,
+   in jail or starving. There are no paydays on adventure maps.
+ * THE RANK IS THE JOB. "Officer, Iron Wolves" is shown wherever a job's name is, unless the job is the Republic's or the
+   Insurrection's.
+ * ON THE PLAQUE. Who looks at a member reads the rank and the faction. Two settings hide them:
+       the leader's   "Shown on plaques" in the window or the menu, for every member
+       a member's     "Faction on my plaque" in /menu, for his own
+   Both are on at first, and one that is off is enough. Who is not in the faction then reads the job and Proletarian, as if there
+   were no faction. Members of the same faction always read it. What the leader has hidden no member can show.
+   A member's own setting belongs to the membership: who leaves and joins again starts as shown.
+   Only the plaque changes. The scoreboard, the towns and the member's own HUD name the faction, hidden or not. A disguise comes first.
+ * THE MODEL (arp_h9_faction_models). The leader chooses one player model for the faction, or none: "Faction model" in the window's tab
+   Members or in the menu. The server's list says which there are. All members can read it.
+   Where a member would be dressed as a citizen (arp_h9_forcemodel 1) he wears the faction's model. A uniform, a disguise and a central
+   admin's model come first. A member with a job of the Republic or the Insurrection is dressed as that side's people are.
+   With none chosen everything is as without the setting. Adventure maps change nobody's model.
+   A chosen model that this server does not have is kept, and shown as "not on this server".
+ * RELATIONS (arp_h9_factions_relations). Every faction is neutral to each other one, to the Middle Sea Republic and to the Insurgency,
+   until its leader changes it in the tab Relations. All members can read the tab.
+       War          one leader declares it, and it begins at once. It ends when one side asks for peace and the other agrees.
+       Friends      one asks, the other agrees. Either ends it alone. Friends end their friendship before they can go to war.
+   What it does:
+                                          war                          neutral                     friends
+       the red mark over an enemy         always, both ways            while a town is in siege    never
+       harming each other                 yes, and no crime            yes, and a crime            impossible
+   A faction at war with yours puts no bounty on you for anything; one from before the war stays.
+   War also opens a faction's towns to your Writ of Cassus Belli, the Republic's and the Insurgency's too (docs\ARP_SIEGE.txt, 15).
+   For the Republic and the Insurgency H9's site admins decide, on a server with its own factions its ARP administrators. Those two are
+   always at war with each other, and that changes nothing in how they treat each other.
+   A member with a job of the Republic or the Insurgency stands on that side. A player in disguise has no mark.
+ * THE BANK. Every member can pay in. Taking out needs the right. Both are done at a bank or an ATM, "The faction's bank".
+ * THE LEADER cannot leave. He makes another member leader first, or ends the faction by typing its name. The bank's money is the
+   leader's then.
+ * At most 100 members.
+
+1b. THE RANKS OF THE REPUBLIC AND THE INSURRECTION
+--------------------------------------------------
+With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he does for it.
+ * REPUTATION. A character has one with each of the two sides. It grows while he is a member:
+       a player whom his side wants                         5     arp_h9_ranks_wanted
+       a player of a faction his side is at war with        5     arp_h9_ranks_enemy
+       a soldier (bot) of such a faction                    1     arp_h9_ranks_soldier
+   The same player counts once in 24 hours (arp_h9_ranks_again, minutes). The Republic and the Insurrection are always at war.
+   /rank says the reputation and what the next rank needs.
+ * PROMOTION. At any recruiter of one's side, "Ranks and promotion" lists the ranks. One that the reputation has reached is taken with a
+   click; the others are grey and say what they need. The Medical Division is in the Republic's list.
+   With arp_h9_ranks_window 1 the list is a window: the rank, the reputation and a bar to the next rank, and each ladder from its lowest rank
+   to its highest with the pay an hour. It says when innocents put the rank at risk, and how long a dismissed member has to wait. A player
+   without H9's game, with cl_h9_rankwin 0 or with h9_customvgui 0 has the menu (docs\H9_VGUI.txt, 4n).
+       reputation    0         10             25              50               90         150            230            350
+       Republic      Cadet     Enforcer I     Enforcer II     Enforcer III     Ensign     Sergeant I     Sergeant II    Lieutenant
+       Medical       M-Cadet   M-Enforcer I   M-Enforcer II   M-Enforcer III   M-Ensign
+       Insurrection  Recruit   Rebel I        Rebel II        Rebel III        Partisan   Squad Leader   Cell Leader    Section Leader
+   configs\arp\ranks.ini has this list; a map can have its own (configs\arp\maps\<map>\ranks.ini). A name in quotes behind the 0 of a
+   ladder's first line is the ladder's heading in the window; without one it says "Ranks". The ranks above come from superiors
+   (arp_employ, with the job right) and administrators (arp_setjob). Both can give every rank, whatever the reputation; who has a rank
+   that is not in the list cannot change it at a recruiter.
+ * INNOCENTS. Whoever's side holds a town protects its people. A Proletarian, player or bot, whom the side does not want, killed by a
+   member in a town it holds and that is not in siege, costs him 5 reputation (arp_h9_ranks_innocent). Every third one
+   (arp_h9_ranks_strikes) costs him a rank, and the reputation above it. Reputation stops at 500, whatever a kill gives; a ranks.ini line that needs more is read as 500. From the lowest rank he is dismissed: he is unemployed, his
+   reputation is 0, and the side's recruiters do not take him back for 3 days (arp_h9_ranks_days). After 3 days without another
+   innocent the count begins again. A superior or an administrator can still take him in.
+   A demotion or a dismissal costs a fine of arp_h9_ranks_fine percent of his bank (0: none; arp.cfg has 5). It is paid into the treasury of a town
+   his side holds (the one he stands in, else the first one it holds; ARP_PropertyTax), and when there is no treasury the money is gone. The same
+   fine is taken from a member of a faction of players whom a manager demotes with the faction window, and goes into the faction's bank.
+ * REMOVING A MEMBER (arp_h9_ranks_remove 1). The use key on a member of one's own side with a lower rank has the entry "Remove from MSR" or
+   "Remove from Insurgency". After one question he is unemployed and his uniform comes off. He keeps his reputation. The recruiters of that side
+   do not take him back for 7 days (arp_h9_ranks_removed); a longer time that runs already stays. Both are told, and the server's log has it.
+   Who is higher: two ranks of the list above by their places in their ladders, so an Ensign and an M-Ensign are equals. With a rank that is not
+   in the list (Captain, M-Sergeant I, Colonel) the job with the higher pay is higher. Equals cannot remove each other.
+   Who is on a side by letters an administrator gave him, and not by a job, removes nobody and is not removed.
+   A disguised player never has the entry on him: he passes for a soldier, who has none either. Who is disguised himself cannot remove anybody.
+ * WHO IS NOT TAKEN IN: the recruiter, the list and the window say why and for how long. Dismissed, removed, or barred by the central database
+   ("You are barred from the Middle Sea Republic."). A superior (arp_employ) or an administrator can still take in who was dismissed or removed.
+ * It is kept with the character: in the central database, or in the server's table arp_h9_ranks.
+ * Player-made factions have their own ranks (section 1): their people with that right promote and dismiss.
+
+1c. WHO MAY NOT SERVE THE REPUBLIC OR THE INSURRECTION
+------------------------------------------------------
+With the central database H9's site admins can bar a player's account from either side, with a reason, for a time or for good. It counts
+for all his characters on every central server. The side's recruiters do not take him in, and a member leaves it within a minute
+(PROPOSED, built that way). He is told the reason. How it is done: docs\ARP_CENTRAL.txt, "Faction bars".
+For plugins, by callfunc in ARP_H9Central.amxx: H9Central_FactionBar(id, side), side 1 the Republic, 2 the Insurrection: 1 when he is
+barred, else 0. H9Central_FactionBarText(id, side, out[], len) writes the line that says why, and returns its length.
+
+2. THE TEAM
+-----------
+With team play (arp_teamplay 1) all player-made factions share one team, the fourth, "Factions". On the scoreboard each faction is a
+block of its own with its title. Only members of the same faction are teammates; another faction is an enemy although it is on the same
+team. Friendly fire is always on with team play, as for the other teams (Apollo RP sets mp_friendlyfire 1).
+A member who takes a job of the Republic or the Insurrection plays on that side, and is still a member.
+Without team play the factions are there, with their bank and ranks, but there are no sides and no sieges.
+
+3. TOWNS
+--------
+A faction takes a town as the built-in sides do: one of its members claims the console (docs\ARP_SIEGE.txt). The town's plaques, doors
+and the "Held by:" line name the faction. Its members pass the town's doors; the leader's rooms open to ranks with that right.
+When a faction that holds a town ends, the town goes back to the Republic.
+By hand: arp_h9_siege_hand <town> f<number>, with the number of arp_h9_faction list.
+
+4. SHIPS
+--------
+A ship's owner, or crew who may manage the crew, adds his own faction in the ship's crew menu: "Add somebody here", "My faction". It is
+one entry with rights of its own (docs\ARP_SHIPS.txt). Every member whose rank has "Use the faction's ships" has those rights, from
+the moment he joins until he leaves. The ship still belongs to the person its deed names.
+
+5. FOR THE SERVER
+-----------------
+   arp_h9_factions       0 / 1     the switch, read when a map loads
+   arp_h9_faction_window 0 / 1     1: the faction window, 0: the menu for everybody
+   arp_h9_ranks_window   0 / 1     1: the recruiters' rank window (1b), 0: the menu for everybody
+   arp_h9_ranks_remove   0 / 1     1: a higher rank of the Republic or the Insurrection removes a lower one (1b); 0: no such entry
+   arp_h9_ranks_removed  7         the days in which the side's recruiters do not take a removed member back; 0: at once
+   arp_h9_ranks_fine     0         the percent of his bank that a demotion costs (arp.cfg has 5); 0: none
+   arp_h9_factions_fee   100000    what creating one costs
+   arp_h9_factions_pay   30000     the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
+   arp_h9_factions_relations 0     1: factions can be at war or friends; 0: no tab, no effect, and what was set is kept
+   arp_h9_faction_models ""        the models a leader can choose from, read when a map loads; "": no such setting, and what was chosen is kept
+                                   Names of folders in models\player split by ";", at most 24, each of at most 31 letters, digits, "_" and "-".
+                                   Every one is loaded with every map where the factions run, and counts among the map's models.
+   h9_factions           1         the game library's half: 0 makes everybody on team 4 teammates
+Console only:
+   arp_h9_faction list                        number, name, leader, members, bank
+   arp_h9_faction rename <number> <name>      for a name that cannot stay
+   arp_h9_faction end <number>                ends it; the bank's money is the leader's, also when he is away
+   h9_faction list                            what the game library was told
+Console and ARP administrators, on a server with its own factions:
+   arp_h9_relation                            the relations of the Republic and the Insurgency, and who waits for an answer
+   arp_h9_relation <1 Republic | 2 Insurgency> <number> <war | friends | peace | end | accept | refuse>
+The tables, in ARP's SQLite database: arp_h9_factions (gone 1: ended, its number is never used again), arp_h9_faction_ranks (rights is a
+sum: 1 invite, 2 promote and dismiss, 4 bank, 8 ships, 16 leader's rooms; pay is for one payday), arp_h9_faction_members,
+arp_h9_faction_log. hidden 1 in arp_h9_factions is the leader's setting for the plaques, in arp_h9_faction_members the member's own.
+model in arp_h9_factions is the faction's model, empty for none.
+arp_h9_faction_relations has a row for two sides that are not plain neutral: a and b (1 the Republic, 2 the Insurgency, 100 + a faction's
+number; a is the lower), state (0 neutral, 1 friends, 2 war), asked (the side that waits for an answer, or 0).
+For plugins: ARP_H9_Relation(sideA, sideB) and ARP_H9_Allied(sideA, sideB), ApolloRP_H9Teams.inc.
+H9Rank_Join(id, side, why[], len) of ARP_H9Ranks.amxx, by callfunc: 1 when the Republic (side 1) or the Insurrection (2) takes him in, 0 and the
+reason in why when not (why as out below). It asks H9Central_FactionBar(id, side) of ARP_H9Central.amxx: 1 is barred. H9Rank_Dismiss(id, side)
+takes a member's place and reputation without a time and without a word to him; 1 when it was done.
+H9Factions_Model(number, out[], len) of ARP_H9Factions.amxx, by callfunc: 1 and the name of the faction's model in out; 0 when none is chosen
+or it is not loaded on this map. len is the last cell of out. out goes in with callfunc_push_array(out, size, true): callfunc_push_str has
+only room for the text that is in it already. It reads memory alone, so it can be asked every second.
+An older table gets the columns it does not have when the map loads, with 0 in every row (model: empty).
+A change and the money in it are written in one step. The log has every founding, joining, leaving, payment and change of a rank, and
+one line for each payday of a faction.
+A payday is every arp_h9_payday minutes (arp.cfg, 60), so a pay of 30,000 is 30,000 an hour for each member. The countdown goes on after a map change.
+With arp_h9_payday 0 it is every 60 seconds (arp_performance 100): the same pay an hour is then 500.
+In plugins.ini ARP_H9Factions.amxx stands before ARP_Inventory.amxx.
+
+6. ON A CENTRAL SERVER (docs\ARP_CENTRAL.txt)
+--------------------------------------------
+The factions are in HAVOC 9's central database in place of the tables above, and the same on every central server: members, ranks, bank.
+ * Their numbers begin at 100001. The factions a server had in its own database stay there and do not become central.
+ * Every change is decided by the database. The menu answers a moment later. If havoc9.org does not answer, the change waits, and whoever
+   made it cannot make another until it is done.
+ * Somebody who is on another server can be promoted, dismissed or made leader.
+ * Pay: the database pays. The server only says that it is a member's payday. The rank, its pay and the bank are read in the database,
+   and nobody is paid twice within 55 minutes, whatever the server says. The most is 30,000 there. arp_h9_factions_pay 0 stops the
+   pay on this server; another value below 30,000 only limits what can be set here.
+ * The list has all central factions, also those with nobody on this server. It can be a minute old. If havoc9.org does not answer, the
+   last list stays; before the first one, the factions known to this server are shown.
+ * The two settings for the plaques are there too, and go with the character to every central server.
+ * The model is there too. Each server shows it only if its own arp_h9_faction_models has it.
+ * Relations are there too. A change that is made elsewhere reaches this server within seconds while a member is on it. The relation
+   of two factions is known here while a member of either is on the server.
+ * Towns are this server's. A town shows the title of the faction that holds it, central or not.
+ * arp_h9_faction rename and end are for a server's own factions. Central ones are changed by HAVOC 9's site admins.
+ * A character that leads a faction cannot be deleted. Make somebody else leader first.
+The map decides once, as it starts: a server that havoc9.org does not authenticate uses its own factions for that map.
+
+7. WHAT IT DOES NOT DO YET
+--------------------------
+The soldiers of the Republic and the Insurgency do not attack a faction at war with them on sight, and friends do not open each other's
+doors or ships.

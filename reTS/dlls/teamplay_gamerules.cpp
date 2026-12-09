@@ -26,6 +26,8 @@
 #include "UserMessages.h"
 #include "ts_gamerules.h" // R1: the standalone TSGameRules object (the TS-patched Teamplay reads it)
 #include "ts_utils.h"
+#include "h9_factions.h"
+#include "h9_shielding.h"
 
 //TODO: these should be members of CHalfLifeTeamplay
 static char team_names[MAX_TEAMS][MAX_TEAMNAME_LENGTH];
@@ -256,7 +258,16 @@ const char* CHalfLifeTeamplay::SetDefaultPlayerTeam(CBasePlayer* pPlayer)
 	RecountTeams(true);
 
 	if (pPlayer->m_szTeamName[0] != '\0' && IsValidTeam(pPlayer->m_szTeamName) && 0 == defaultteam.value)
-		return pPlayer->m_szTeamName; // keep the infokey team
+	{
+		// keep the infokey team; the engine stores that key in lower case, so its spelling is the team list's
+		const int team = GetTeamIndex(pPlayer->m_szTeamName);
+		if (team >= 0)
+		{
+			strncpy(pPlayer->m_szTeamName, team_names[team], TEAM_NAME_LENGTH - 1);
+			pPlayer->m_szTeamName[TEAM_NAME_LENGTH - 1] = '\0';
+		}
+		return pPlayer->m_szTeamName;
+	}
 
 	const char* pTeamName = (0 == defaultteam.value) ? TeamWithFewestPlayers() : team_names[0];
 	strncpy(pPlayer->m_szTeamName, pTeamName, TEAM_NAME_LENGTH - 1);
@@ -315,6 +326,8 @@ void CHalfLifeTeamplay::InitHUD(CBasePlayer* pPlayer)
 			MESSAGE_END();
 		}
 	}
+	H9Factions_Join(pPlayer->edict()); // H9: and who is in which player-made faction
+	H9Shielding_Join(pPlayer->edict()); // H9: and who has combat shielding on
 }
 
 
@@ -528,6 +541,10 @@ int CHalfLifeTeamplay::PlayerRelationship(CBaseEntity* pPlayer, CBaseEntity* pTa
 
 	if ((*GetTeamID(pPlayer) != '\0') && (*GetTeamID(pTarget) != '\0') && !stricmp(GetTeamID(pPlayer), GetTeamID(pTarget)))
 	{
+		// H9: the factions that players make share one team; only members of the same one are teammates (h9_factions.cpp)
+		if (pPlayer != pTarget && pPlayer->IsPlayer() && H9Factions_Of(pPlayer->entindex()) != H9Factions_Of(pTarget->entindex()) &&
+			GetTeamIndex(GetTeamID(pPlayer)) == H9_FACTION_TEAM)
+			return GR_NOTTEAMMATE;
 		return GR_TEAMMATE;
 	}
 

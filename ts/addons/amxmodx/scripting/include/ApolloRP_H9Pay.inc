@@ -3,7 +3,9 @@
  *
  * ARP_Core pays each player the salary of his job as the core holds it (the job's row when it was read), and every screen that shows a salary (the HUD, /menu, the employment offer,
  * arp_joblist) reads the same number from the core. ARP_H9SetJobSalary changes that number in memory, so that the pay and the screens agree on what a plugin decides a job pays.
- * Only a plugin that includes this file declares the native (ARP_PayScale does); ApolloRP.inc does not include it, so the other plugins of the set neither see it nor change with it.
+ * PAYDAY. With arp_h9_payday above 0 a payday comes every that many minutes. A job's salary is what one minute of work earns; ARP_Salary is called for each player once a minute and
+ * a plugin that stops it keeps that minute's salary back. What was earned goes to the bank at the payday, or when the character leaves. With 0 (stock ARP) every ARP_Salary is a payday.
+ * Only a plugin that includes this file declares the natives (ARP_PayScale does); ApolloRP.inc does not include it, so the other plugins of the set neither see it nor change with it.
  */
 
 #if defined _ApolloRP_H9Pay_included
@@ -18,3 +20,17 @@
 // ARP_Salary forward alone); such a plugin must not call it.
 // jobid - the id of the job; salary - the amount, a whole number
 native ARP_H9SetJobSalary(jobid,salary)
+
+// Minutes from one payday to the next (arp_h9_payday); 0: stock ARP, which calls its 60 seconds "60m" and a salary of one payday "/hr"
+native ARP_H9_PayMinutes()
+
+// 1 while ARP_Salary is called for a payday, 0 while it is called for a minute of work before it
+native ARP_H9_PaydayNow()
+
+// What a job's salary, and an amount that is paid once a payday, come to in an hour: the number for "/hr". Stock ARP's wording with arp_h9_payday 0.
+stock ARP_H9_PerHour(salary,payday = 0)
+{
+	new minutes = ARP_H9_PayMinutes()
+
+	return minutes ? salary * 60 + payday * 60 / minutes : salary + payday
+}

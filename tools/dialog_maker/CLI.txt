@@ -1,0 +1,67 @@
+H9 DIALOG MAKER -- THE COMMAND LINE AND THE MCP SERVER
+======================================================
+
+    h9dialog [--stories FOLDER] [--game FOLDER] COMMAND ...
+
+  --stories FOLDER    where the stories are (default: the stories folder beside the program)
+  --game FOLDER       the game for install and uninstall: the folder with ts in it, or the ts folder. The check looks for sounds there.
+
+h9dialog.cmd runs h9dialog.py with Python 3.10 or newer (h9dialog.sh on Linux). h9dialog help lists the commands in short.
+
+
+THE WINDOW
+----------
+  window [STORY]                      opens it (run.cmd does the same without a console). --game is where Install begins to look for the game
+
+LOOKING
+-------
+  guide                               how a story is written: its form, conditions, effects, quest steps, limits
+  list-names WHAT [CONTAINS]          items, "arp items", monsters, maps, jobs, teams, classes, skills, voices, modes, models,
+                                      sounds (the .wav files a line can name)
+  list-stories                        what is in the stories folder
+  read-story STORY                    the source
+  tree STORY                          in short: who says what, where each answer leads, the quests
+
+MAKING (or edit stories\STORY.json by hand)
+-------
+  new-story STORY TITLE [ABOUT]
+  write-story SOURCE                  a whole source
+  set-npc STORY NPC VALUE             adds an NPC, or changes what VALUE names of one
+  set-line STORY NPC LINE SAY [ANSWERS] [SOUND]
+                                      SOUND: a recorded .wav of the line, named as below sound\ (stories/sample/hello.wav). Without one,
+                                      or while the game has no such file, the line is spoken live (check warns). A file at that path in
+                                      the story folder's own sound folder is copied by build and install
+  set-quest STORY QUEST VALUE         set-place and set-store in the same way
+  remove STORY KIND NAME [NPC]        KIND: npc, line, quest, place, store; for a line also whose
+
+VALUE, SOURCE and ANSWERS are JSON, @FILE for what a file holds, or - for stdin. Each of these commands ends with what check says.
+
+TRYING
+------
+  check STORY                         exit code 1 when there are errors
+  talk STORY [CHARACTER]              play by typing: use clerk, then the number of an answer; reach marker, kill monsters/zombie 2, show
+  play STORY COMMANDS [CHARACTER]     the same at once: h9dialog play sample "use clerk; answer 1; show"
+  CHARACTER                           '{"credits": 100, "items": {"health_apple": 2}, "job": "Cadet", "map": "adv_test"}'
+
+INTO A GAME
+-----------
+  build STORY [--over]                the game's files in STORIES\built\STORY
+  install STORY [--over]              the game's files in the game of --game, and the story's line in its stories.txt
+  uninstall STORY [--over]            both out again; the source stays, and so do sounds in the game
+  --over                              also files that were changed by hand since they were made, and another sound of the same name
+build and install refuse a story with errors.
+
+
+MCP (an AI makes stories)
+---
+    h9dialog mcp [--stories FOLDER] [--game FOLDER]
+
+A Model Context Protocol server on stdin and stdout. Register it (Claude Code, from a console):
+    claude mcp add h9dialog -- py -3 "<repo>\tools\dialog_maker\h9dialog.py" mcp --stories D:\h9stories --game "D:\Games\H9XASH"
+or in .mcp.json:
+    {"mcpServers": {"h9dialog": {"command": "py", "args": ["-3", "<repo>/tools/dialog_maker/h9dialog.py", "mcp", "--stories", "D:/h9stories"]}}}
+
+--stories  the only folder the sources and the built files are written to.
+--game     lets install and uninstall work, in that game only. Without it the server never touches a game.
+Tools: the commands above with _ for - (guide, list_names, list_stories, read_story, tree, new_story, write_story, set_npc, set_line, set_quest,
+set_place, set_store, remove, check, play, build, install, uninstall). No tool takes a path, and there is none that runs a program or a command.

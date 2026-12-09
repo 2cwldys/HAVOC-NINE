@@ -36,6 +36,7 @@ import { CITIES, readCity } from "./probe.mjs";
 import { WADS, missingFor, texturesOf } from "./wads.mjs";
 import { floorBelow, footing } from "./spots.mjs";
 import { portalSprite } from "./portals.mjs";
+import { addStarport } from "./starport_fit.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
@@ -1193,6 +1194,7 @@ export function build() {
 }
 
 const map = build();
+const port = addStarport(map);
 mkdirSync(OUT, { recursive: true });
 const file = join(OUT, `${NAME}.map`);
 writeFileSync(file, M.writeMap(map));
@@ -1232,6 +1234,7 @@ console.log(`  cities:`);
 for (const built of Object.values(cities)) {
   console.log(`    ${built.cityName.padEnd(12)} ${String(built.brushes.length).padStart(5)} brushes  ${String(built.entities.length).padStart(4)} entities  shift ${built.shift.join(" ")}${built.droppedBelow ? `  (${built.droppedBelow} below the cut)` : ""}${built.droppedSun ? `  (${built.droppedSun} extra sun)` : ""}${built.droppedEmpty ? `  (${built.droppedEmpty} empty)` : ""}${built.laddersAdded ? `  (${built.laddersAdded} ladders put back)` : ""}${built.droppedWeapons ? `  (${built.droppedWeapons} ground weapons dropped)` : ""}${built.reclassedFences ? `  (${built.reclassedFences} fences made solid)` : ""}${built.usablePanels ? `  (${built.usablePanels} doors and panels made usable)` : ""}${built.breakableVents ? `  (${built.breakableVents} vent made breakable)` : ""}${built.sunkDoors ? `  (${built.sunkDoors} doors made to sink)` : ""}${built.cagesFixed ? `  (${built.cagesFixed} cell cages freed)` : ""}${built.dialFixed ? `  (${built.dialFixed} lab dial given its brush)` : ""}${built.liftCut ? `  (a lift, its shaft cut from ${built.liftCut} brushes)` : ""}${built.rampSnapped ? `  (${built.rampSnapped} ramp faces put back on their planes)` : ""}${built.pushFixed ? `  (${built.pushFixed} push triggers fixed)` : ""}${built.snapped ? `  (${built.snapped} faces snapped)` : ""}${built.dropped ? `  (${built.dropped} slivers dropped)` : ""}${built.settled ? `  (${built.settled} contents settled)` : ""}${built.pruned ? `  (${built.pruned} pruned)` : ""}${built.deduped ? `  (${built.deduped} duplicate faces)` : ""}${built.strippedOrigins ? `  (${built.strippedOrigins} origin keys)` : ""}  (${built.shell} shell)`);
 }
+console.log(`    starport     ${String(port.brushes).padStart(5)} brushes  ${String(port.entities).padStart(4)} entities  ${port.texlights} texture lights of its own`);
 console.log(`  total: ${map.brushes.length} world brushes, ${map.entities.length} entities`);
 console.log(`  solids  min ${box.min.map((v) => Math.round(v)).join(" ")}  max ${box.max.map((v) => Math.round(v)).join(" ")}`);
 console.log(`  points  min ${pointMin.map((v) => Math.round(v)).join(" ")}  max ${pointMax.map((v) => Math.round(v)).join(" ")}`);
@@ -1309,7 +1312,7 @@ if (flags.includes("--compile") || flags.includes("--full") || flags.includes("-
     fast: false,
     vis: !geometry,
     light: !geometry,
-    timeout: { hlcsg: 900000, hlbsp: 900000, hlvis: 1800000, hlrad: 1800000 },
+    timeout: { hlcsg: 900000, hlbsp: 900000, hlvis: 1800000, hlrad: 3600000 },
     keep: false,
   });
   console.log(`  bsp: ${result.bsp ?? "none"}`);

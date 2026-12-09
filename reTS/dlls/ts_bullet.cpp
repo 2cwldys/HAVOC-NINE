@@ -29,6 +29,7 @@
 #include "ts_weapon_info.h" // get_ammo_info (the caliber speed unit) // TSSlowPitch (slow-world sound pitch)
 #include "ts_bullet.h"
 #include "ts_gun.h" // GetPlayerTSGun (the fire-time weapon-id capture)
+#include "h9_gore.h"
 #include "ts_shared.h"   // GetBulletVelocityMult (the slow-motion bullet math, original TS_shared.cpp)
 #include "game.h"        // g_flWeaponCheat (sv_cheats as the map started)
 #include "ts_gamerules.h" // TSGameRules->m_iSrvRealBullet (Think's step interval)
@@ -187,6 +188,8 @@ void CBulletManager::UpdateBullet(int slot, TraceResult *ptr)
 	// the TS bullet trace: player absboxes inflated so a fast bullet can't thread a hull
 	// (glass still hit — the plain 4-arg trace never ignores glass).
 	UTIL_TraceLine_Expanded(b.pos, newpos, dont_ignore_monsters, owner->edict(), &tr);
+
+	H9Gore_Line(b.pos, tr.vecEndPos, owner->pev, b.damage, DMG_BULLET); // H9: a body on its way
 
 	if (tr.flFraction >= 1.0f)
 	{

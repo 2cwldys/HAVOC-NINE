@@ -1,0 +1,226 @@
+ARP UNIFORMS -- uniform items that put a faction's model on
+==========================================================
+
+STATUS: BUILT AND TESTED ON A SERVER WITH BOTS, NOT SEEN IN A GAME (section 10 says what to look at). docs\ARP_H9_ADDITIONS.txt lists everything else H9 added to Apollo RP; docs\ARP_SIEGE.txt, 8, is the factions and their
+models.
+
+1. WHAT IT DOES
+---------------
+A uniform is an ARP item. A player who has one uses it (the item menu's Use, or Use in the inventory window) and gets a picker of
+the uniform's models: first the base models, then the variants of the one he picks (Clean, Dust, Soot, Mud, Blooded, ...). The model
+he picks is put on him, and his HUD says "Uniform: <name>". When he takes it off, he gets back exactly the model he had before.
+
+Four uniforms ship (configs\arp\uniforms.ini):
+  MSR Uniform                     the Middle Sea Republic's models (arp_h9_models_msr). Members of the Republic only.
+  Insurgent Uniform               the Insurrection's models (arp_h9_models_ins). Members of the Insurrection only.
+  Smuggler's MSR Uniform          the same models as the MSR Uniform, but a member of any faction may wear it (a disguise)
+  Smuggler's Insurgent Uniform    the same for the Insurrection's models
+THE PLAIN UNIFORMS COME FROM THE FACTION'S RECRUITER. "Get your uniform (free)" in his menu gives it to a member of that faction. Who has one
+with him gets no second one. Who lost his gets another.
+THE FACTION'S MODEL COMES WITH THE UNIFORM (arp_h9_uniforms_only 1). Joining changes the job and the team, not the clothes: a member who wears no
+uniform is dressed as a citizen. On an adventure map he has the adventure's own look. On a roleplay map without a recruiter of his
+faction nobody could get a uniform, so there he has his faction's models as before (h9_tsrp_newbyzantium).
+
+The smugglers' copies are sold by the Black Market NPCs of h9_tsrp_hive and h9_tsrp_newbyzantium for 200000 each. An admin gives a plain
+uniform by its NUMBER:
+  arp_createitems "<player>" 97 1       the MSR Uniform (98 the Insurgent Uniform, 99 and 100 the smugglers' copies)
+ARP refuses the name "MSR Uniform" because it is also inside "Smuggler's MSR Uniform". The numbers are docs\ARP_ITEMS.txt's;
+arp_h9_uniforms_list prints the ones of the running map. A shop's sell line may use the name: it takes the shortest that fits.
+
+Each uniform has its own picture in the inventory window and over a dropped pack (sprites\h9_arpicons.spr, frames 96 to 99: a
+folded shirt, blue with a gold star for the Republic, olive with a red armband for the Insurrection; the smugglers' copies are darker
+and carry a yellow contraband tag). A dropped uniform lies on the floor as every ARP item does: the pack model with its picture over
+it. A folded-uniform world model of its own can come later.
+
+2. THE RULE WITH THE FORCE
+--------------------------
+Uniforms work through ARP_ForceModel (arp_h9_forcemodel, docs\ARP_SIEGE.txt 8), which owns the player's model while the faction
+models are in force. A uniform can be worn only while ALL of these hold:
+  arp_h9_uniforms 1                the uniforms' own switch
+  arp_h9_forcemodel 1              the faction models are in force
+  Apollo RP's team play runs       (arp_teamplay 1 on the map; ARP_TS sets arp_teamplay_on)
+  arp_h9_pro_anymodel 0            no Proletarian is let wear any model he likes
+Otherwise using a uniform says why and does nothing.
+
+While a uniform is worn, its model is the one the force keeps for that player, in place of his faction's list. The force remembers
+the model he had when he put it on (his own, or the one the force gave him). When he takes the uniform off he gets that model back;
+if his faction's list no longer holds it (he changed faction), the force's own rule applies: his own model when the list has it,
+else one of the list. If he sets a model himself while he wears the uniform, that model becomes the one he gets back, and the
+uniform's model is put on again.
+
+3. WHO MAY WEAR WHICH
+---------------------
+A player's faction is his team field (pev team), the same the force reads: 1 Middle Sea Republic, 2 Insurrection, 3 Proletarians.
+  A plain uniform: only a member of its faction.
+  A smuggler's uniform ("anyone=1" in uniforms.ini): a member of any faction, while arp_h9_uniforms_disguise is 1. With that switch
+  0 it is its faction's alone, like a plain one.
+One uniform at a time: putting on a second takes the first off (the model he gets back at the end is still the one from before the
+first).
+Bots never wear uniforms.
+A DISGUISE HIDES WHO HE IS (arp_h9_uniforms_hide 1). A member of another faction in a smuggler's uniform passes for one of its faction. People
+see its cover name ("Republic soldier", "Insurgent"), its affiliation and no job: on the look-at plaque, in local talk (say, /me,
+/shout, /whisper), in the use menu and in trades. No red reticle is over his head. The HUD line says "(disguised)".
+  It ends when he hurts or kills another player, when he is searched, and when he dies. The chat tells him. He keeps the clothes on;
+  putting the uniform on again hides him again.
+  Not hidden: the scoreboard, out of character chat, the phone, the police radio, logs, the bots' choice of enemies and the doors. His team stays
+  his own. With arp_h9_uniforms_hide 0 a disguise changes the model only.
+
+CUSTOM CLOTHING (arp_h9_uniforms_custom 1). A section of uniforms.ini with "custom=1" is clothes of the wearer's own choosing; the hive's general
+stores sell "Custom Clothing" for 2500. Using it asks for a model's name (the chat line opens; the name is a folder of models\player, letters, digits,
+_ and -). That model is put on through ARP_ForceModel like any uniform's, by a member of any faction, and it comes off the same ways: the item
+again (Take it off, Type another model), arp_uniform_off, say /takeoff, or the item leaving him. It is no disguise: it hides nobody. It is kept with the
+character and put on again as a uniform is.
+  Refused: a model that is not installed on this server (models\player\<name>\<name>.mdl), a name in a faction's list (arp_h9_models_msr, _ins and
+  _pro: those are worn by the faction's uniform) and a name in arp_h9_uniforms_custom_block. A model that a player-made faction's leader chose is
+  not refused unless it is also in one of those lists: put it in arp_h9_uniforms_custom_block. It needs the same rule as every uniform (section 2).
+  The model must be on the player's own computer too, as any player model: one he lacks shows as the default model to him.
+
+4. WEARING AND TAKING OFF
+-------------------------
+PUTTING IT ON. Use the item. The picker lists the base models of the uniform's list (a base with variants shows how many, "RepuHeavyGld (8)"; the
+one worn shows "- worn"). Pick one, then a variant. A list with one base goes straight to its variants, and a base with one model is
+put on at once. He must be alive and have the item. The chat says "You put on the MSR Uniform: RepuHeavyGld (Dust)."
+
+THE MENU OF A WORN UNIFORM. Using the worn uniform again, arp_uniform or say /uniform opens it: "Take it off" and "Pick another model".
+The item menu's Description of a worn uniform adds the model he wears.
+
+TAKING IT OFF. "Take it off" in that menu, arp_uniform_off or say /takeoff.
+
+IT COMES OFF BY ITSELF (and the model goes back) when:
+  - he no longer has the item. A drop or a gift takes it off first, then the item goes. A trade, a sale, a search or an admin's removal
+    takes the item first, and the model goes back within a second (a check once a second). Dropping one of two keeps the other on.
+    When a drop or a gift then fails (the other player's inventory is full), the uniform is off and still his: he can put it on again.
+  - his faction may no longer wear it (a job change that moves him to another team; arp_h9_uniforms_disguise turned to 0 while he
+    wears another faction's smuggler copy).
+  - arp_h9_uniforms, arp_h9_forcemodel or team play is turned off, or arp_h9_pro_anymodel is turned on.
+Each says so in the chat.
+
+DEATH, DISCONNECT, MAP CHANGE. Death keeps it on (TS keeps the model through a respawn). On a disconnect or a map change the uniform
+and its model are kept with the character (section 7) and put on again when he is back: once ARP has loaded his character, ARP_TS
+has placed him on his team, he is alive and the rule holds. He reads "You are wearing your MSR Uniform: ...". While the rule does not
+hold it stays kept, unworn. If it cannot be put on for 30 seconds because of him (no item, another faction) it is let go with a line
+that says why; a model no longer in the uniform's list is let go with "use the uniform to pick another".
+
+5. THE TEMPLATE: configs\arp\uniforms.ini
+----------------------------------------
+One section is one uniform, and one uniform is one item. A new uniform is a section: no code. The file is read once, when a map
+loads (ARP registers its items then): a change counts at the next map. The keys:
+  [name]        the item's name: 1 to 32 characters, no |. It is also how the inventory finds the picture.
+  description   the item's description, at most 63 characters (ARP cuts the rest)
+  faction       msr, ins or pro (also 1, 2, 3 or the team's name): who may wear it
+  anyone        1: a disguise (section 3). No line: 0.
+  custom        1: custom clothing (section 3): no faction, models, variants or cover lines are needed; it asks for a model's name. No line: 0.
+  cover         the name a disguised wearer passes for. No line: Republic soldier, Insurgent or Citizen, by the faction.
+  models        a cvar that holds a list (arp_h9_models_msr, arp_h9_models_ins, arp_h9_models_pro: read live, so the uniform follows
+                the force's list), or a list of its own: model names, the folders of models\player, split by ";". A model that is not
+                installed (models\player\<name>\<name>.mdl) is left out.
+  variants      suffix=Label pairs split by ";": the suffixes that make a model a variant of its base. RepuHeavyGld_dust with
+                "_dust=Dust" is the Dust variant of the base RepuHeavyGld. A model that ends in no suffix is a base of its own. The
+                longest suffix that fits wins. Letter case never matters: RepuTengu_dust and reputengu_dust are one model.
+  clean         the label of the base model itself. No line: Clean.
+  icon          a picture to borrow (section 6). The server does not read it.
+Comments start with ; or #. Limits: 12 uniforms, 96 models and 16 variants each.
+
+EXAMPLE: a Proletarian work uniform from the citizens' list, which shows three bases: proletarian
+(Plain, Dirty, Healthy), prole_fem and prole_bfem:
+  [Work Uniform]
+  description=A Proletarian work uniform.
+  faction=pro
+  models=arp_h9_models_pro
+  clean=Plain
+  variants=_dirty=Dirty;_healthy=Healthy
+  icon=MSR Uniform
+
+SELLING ONE. Who sells a uniform and for how much is the map's npcs.ini, as for every item: under an NPC, a line
+  sell "Work_Uniform 500"
+(the item's name with _ for each space, then the price). The smugglers' copies are on the Black Market NPCs of the two H9 maps:
+  sell "Smuggler's_MSR_Uniform 200000"
+  sell "Smuggler's_Insurgent_Uniform 200000"
+A map that has no Black Market adds an NPC section with type "shop" and these lines (docs\ARP_CONTENT.txt says how an NPC is placed).
+
+6. THE PICTURES
+---------------
+The inventory window and the picture over a dropped pack find an item's picture by its name in sprites\h9_arpicons.txt
+(modelling\arpicons\README.txt). A new uniform can:
+  - borrow a picture: an icon line in uniforms.ini naming an existing picture ("MSR Uniform"). Then run
+        python modelling\arpicons\make_arpicons.py --install
+    which reads uniforms.ini and writes the alias into the list.
+  - have its own: one line in LATER in modelling\arpicons\arpicons_art.py, for instance
+        "Work Uniform": lambda p: uniform(p, TAN, CREAM, msr_badge),
+    (uniform(p, cloth, trim, badge, smuggler=False): the shirt in the cloth colour, collar and buttons in trim, and the badge function
+    for the chest mark: msr_badge a star, ins_badge an armband; smuggler=True darkens it and adds the tag), then the same command.
+  - have none: the window draws a monogram, and nothing floats over a dropped pack.
+The client reads the sheet when a map starts; build.bat carries sprites\ to the game.
+
+7. WHERE IT IS KEPT
+-------------------
+LOCALLY. The table arp_h9_uniforms (authid, uniform, model, updated) in ARP's database, one row for each character, under ARP's
+character key (the key of his havoc9.org account when he has one, else his authid). Made by the plugin the first time it is needed
+(CREATE TABLE IF NOT EXISTS); no ARP table is changed. Written when ARP saves the character (every arp_save_interval seconds, at a
+disconnect, at a map change) if it changed; read when ARP has loaded him. A kept uniform not yet put on again is written back as it
+was. Going back: drop the table.
+CENTRALLY. With ARP_H9Central, the central character's data carries "uniform" and "uniform_model" (only while he wears or keeps one).
+ARP_H9Central reads them from ARP_Uniforms at each save and hands them over after it has loaded a character, after its items; the
+central copy then replaces what the local table said. So a uniform follows the character from server to server.
+
+8. COMMANDS AND CVARS
+---------------------
+A PLAYER
+  say /uniform, arp_uniform        the menu of the uniform he wears (or which uniforms he has)
+  say /takeoff, arp_uniform_off    takes it off
+THE SERVER'S CONSOLE (or rcon)
+  arp_h9_uniforms_list             the switches, whether the force's rule holds, each uniform with its item number, faction, bases and
+                                   variants as parsed, and who wears or keeps what
+CVARS (plugin default / configs\arp\arp.cfg)
+  arp_h9_uniforms             0 / 1    1: uniforms can be worn (with the force's rule, section 2). 0: stock ARP: the items say so and do
+                                       nothing, and a worn one comes off within a second. Read live.
+  arp_h9_uniforms_disguise    0 / 1    1: a uniform with anyone=1 may be worn by any faction. 0: its own faction only. Read live.
+  arp_h9_uniforms_only        0 / 1    1: the Republic's and the Insurrection's models come with a worn uniform only (section 1). 0: every
+                                       member wears a model of his faction's list, uniform or not. Read live.
+  arp_h9_uniforms_hide        1 / 0    1: a disguise also hides name, job and faction (section 3). 0: the model only. Read live.
+  arp_h9_uniforms_custom      0 / 1    1: custom clothing can be worn (section 3). 0: the item says so and does nothing, and a worn one comes off
+                                       within a second. Read live.
+  arp_h9_uniforms_custom_block "" / ;  more models custom clothing may not put on: names split by ";". Empty: only the factions' lists
+                                       are refused. Read live.
+  The force's own: arp_h9_forcemodel, arp_h9_models_msr, arp_h9_models_ins, arp_h9_models_pro, arp_h9_pro_anymodel (COMMANDS.txt).
+
+9. TROUBLESHOOTING
+------------------
+  "Uniforms are switched off on this server."           arp_h9_uniforms is 0.
+  "Uniforms can be worn only while the faction models are in force ..."    arp_h9_forcemodel is 0, team play is not running on the
+                                   map, arp_h9_pro_anymodel is 1, or ARP_ForceModel is not loaded (the log says so at map load).
+  "Only the Middle Sea Republic may wear the MSR Uniform."    his team is another faction's.
+  "Disguises are switched off ..."  a smuggler's copy while arp_h9_uniforms_disguise is 0.
+  "None of the ... models is installed on this server."  every model of the list is missing from models\player.
+  "Custom clothing is switched off on this server."     arp_h9_uniforms_custom is 0.
+  "That model is not installed on this server."         no models\player\<name>\<name>.mdl here (the name is case sensitive on a Linux server).
+  "That model belongs to a faction ..."                 the name is in arp_h9_models_msr, _ins or _pro.
+  A base or a variant is missing from the picker: the picker shows the uniform's list only. Many variants are installed but not in
+      arp_h9_models_msr (the RepuTenguCH, G, MR, O, P, R, W, W2 and Y skins, repuheavy_dust and the other repuheavy and fem skins):
+      add them to the list (the force then allows them too) or give the uniform a list of its own.
+  The item is not there at all: uniforms.ini is missing or its section was skipped: the log at map load says "[ARP] uniforms: ..."
+      for each skipped section and how many were read; arp_h9_uniforms_list prints what was registered.
+  The model flips back: something else writes the model key (only ARP_ForceModel should); arp_h9_uniforms_list shows the worn model.
+  The Black Market shows "BAD ITEM ID: Contact admin": ARP_Uniforms is not loaded (plugins.ini) or uniforms.ini lacks that section.
+
+10. WHAT ONLY A GAME CAN SHOW
+-----------------------------
+None of this has been seen. To check: a Proletarian joins at a recruiter and keeps his clothes, gets the uniform there once, and has the
+faction's model when he puts it on; an MSR player uses the MSR Uniform, picks RepuHeavyGld, then Dust, and wears it; the HUD line;
+"Take it off" brings back the model from before; drop it while worn (model back); a Proletarian is refused the MSR Uniform but may
+wear the smuggler's copy with arp_h9_uniforms_disguise 1; reconnect and a map change put it on again; arp_h9_forcemodel 0 takes it
+off; the H9 panel menus (arpuni.base, arpuni.variant, arpuni.worn) look like the other ARP menus; the four pictures in the window.
+
+11. THE PLUGINS AND FILES
+-------------------------
+  ARP_Uniforms.sma (new, H9's own)          the items, the picker, the rule, the table, the HUD line
+  ARP_ForceModel.sma                        keeps a uniform's model; natives ARP_H9_UniformRule, ARP_H9_UniformModelOn/Off
+  include\ApolloRP_H9Uniform.inc (new)      those natives
+  ARP_H9Central.sma                         the two data fields
+  configs\arp\uniforms.ini (new)            the uniforms
+  ARP_NPCs.sma                              the recruiter's menu gives the plain uniform
+  configs\arp\arp.cfg                       arp_h9_uniforms 1, arp_h9_uniforms_disguise 1, arp_h9_uniforms_only 1
+  configs\arp\maps\h9_tsrp_hive\npcs.ini, h9_tsrp_newbyzantium\npcs.ini    the Black Markets sell the smugglers' copies
+  modelling\arpicons\arpicons_art.py, make_arpicons.py; sprites\h9_arpicons.spr and .txt    the pictures
+  tools\gen_items.py, check_items.py        read uniforms.ini for docs\ARP_ITEMS.txt
+  build.bat                                 ARP_Uniforms at the end of the Apollo RP list (ARP_TARGETS)

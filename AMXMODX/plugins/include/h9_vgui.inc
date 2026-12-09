@@ -133,6 +133,7 @@ stock g_h9v_row_key[H9V_MAX_ROWS];
 stock g_h9v_row_flags[H9V_MAX_ROWS];
 stock g_h9v_row_label[H9V_MAX_ROWS][32];
 stock g_h9v_row_detail[H9V_MAX_ROWS][32];
+stock g_h9v_spare;                // rows a menu's text leaves free: what its long lines may take more
 
 // What each player's game was last sent of a menu, so a re-offer sends only the TWIN.
 stock g_h9v_sent_sig[MAX_PLAYERS + 1];
@@ -296,6 +297,30 @@ stock h9vgui_menu_from_text(const text[], const panel[], const title[], style = 
 	new bool:gap = false;
 	new bool:titled = title[0] != EOS;
 	new line[192], len = 0;
+	g_h9v_spare = H9V_MAX_ROWS;
+	for (new i = 0, bool:any = false; ; i++)
+	{
+		if (text[i] == '^n' || text[i] == EOS)
+		{
+			if (any)
+			{
+				g_h9v_spare--;
+			}
+			any = false;
+			if (text[i] == EOS)
+			{
+				break;
+			}
+		}
+		else if (text[i] == 92 && text[i + 1] != EOS)
+		{
+			i++;
+		}
+		else if (text[i] != ' ')
+		{
+			any = true;
+		}
+	}
 	for (new i = 0; ; i++)
 	{
 		new c = text[i];
@@ -675,7 +700,11 @@ stock __h9vgui_line(const line[], colour, &bool:gap, &bool:titled)
 		}
 		else
 		{
-			copy(label, charsmax(label), plain[body]);
+			// a label too long for its row goes on in the detail
+			new cut = __h9vgui_cut(plain[body], charsmax(label));
+			copy(label, cut, plain[body]);
+			copy(detail, charsmax(detail), plain[body + cut]);
+			trim(detail);
 		}
 		trim(label);
 		h9vgui_menu_row(key, flags, label, detail);
@@ -689,15 +718,50 @@ stock __h9vgui_line(const line[], colour, &bool:gap, &bool:titled)
 		return colour;
 	}
 
-	// Any other line: a row without a key.
+	// Any other line: a row without a key, or several when it is long and the menu has room for them.
 	new flags = (start == 'd') ? H9V_DIM : 0;
 	if (gap)
 	{
 		flags |= H9V_GAP;
 		gap = false;
 	}
-	h9vgui_menu_row(0, flags, plain);
+	new at = 0;
+	for (;;)
+	{
+		new part[32], cut = __h9vgui_cut(plain[at], charsmax(part));
+		copy(part, cut, plain[at]);
+		trim(part);
+		h9vgui_menu_row(0, flags, part);
+		at += cut;
+		while (plain[at] == ' ')
+		{
+			at++;
+		}
+		if (plain[at] == EOS || g_h9v_spare < 1)
+		{
+			break;
+		}
+		g_h9v_spare--;
+		flags &= ~H9V_GAP;
+	}
 	return colour;
+}
+
+/// How much of a text goes into a row of most characters: all of it, or up to the last space that fits.
+stock __h9vgui_cut(const text[], most)
+{
+	if (strlen(text) <= most)
+	{
+		return strlen(text);
+	}
+	for (new i = most; i > most / 2; i--)
+	{
+		if (text[i] == ' ')
+		{
+			return i;
+		}
+	}
+	return most;
 }
 
 /// The menu being built, as a number: a re-offer with the same one sends only its TWIN.

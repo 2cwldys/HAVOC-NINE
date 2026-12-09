@@ -18,6 +18,7 @@
 #include "ts_stunt.h"
 #include "ts_weapons.h" // TSPlayerFreeSlots
 #include "ts_player.h"  // KungFu(), glast_closecombat, DMG_TSCLOSECOMBAT
+#include "h9_martial.h" // the moves a player has not learned yet
 #include "ts_gun.h"     // GetPlayerTSGun / CTSGun::m_weaponType (jump-kick active-weapon gate)
 #include "game.h"       // friendlyfire (run-through teammate gate)
 #include "gamerules.h"  // g_pGameRules->PlayerRelationship / GR_TEAMMATE
@@ -783,7 +784,10 @@ int CTSStunt::CloseAttack()
 	// close-combat swing sound, drain the melee bar.
 	m_flStunCooldown = 0.7f; // one kick per ~0.7s (also gates roll/wheel)
 	static const int kickActs[3] = { TSA_CC_CIRCFRONT, TSA_CC_LATBACK, TSA_CC_CIRCBACK };
-	m_pPlayer->m_TSAnim.Animate(m_pPlayer, kickActs[RANDOM_LONG(0, 2)]);
+	// H9: who has not learned the air kicks (an adventure map's Martial Arts level) kicks the plain way
+	static const int plainActs[2] = { TSA_CC_CIRCKICK, TSA_CC_CIRCKICKLOW };
+	const bool plain = (H9Martial_Parse(g_engfuncs.pfnGetPhysicsKeyValue(m_pPlayer->edict(), H9MARTIAL_KEY)) & H9MARTIAL_AIR) != 0;
+	m_pPlayer->m_TSAnim.Animate(m_pPlayer, plain ? plainActs[RANDOM_LONG(0, 1)] : kickActs[RANDOM_LONG(0, 2)]);
 
 	// re-arm m_flNextAttack so the just-kicked player can't immediately fire their gun (the missing
 	// gate here let a held/queued attack fire a bullet right after the kick — symptom d's

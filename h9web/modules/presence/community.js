@@ -1198,5 +1198,5 @@ export function createCommunity(deps) {
     if (events) for (const [name, fn] of Object.entries(relayListeners)) events.off(name, fn);
   }
 
-  return { reportActions, sanctioned, communityOfServer, privateCommunityOf, membersOnly, rolesHere, sweep, stop };
+  return { reportActions, sanctioned, communityOfServer, privateCommunityOf, membersOnly, rolesHere, presentAccount, sweep, stop };
 }

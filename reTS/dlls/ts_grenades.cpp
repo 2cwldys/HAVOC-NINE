@@ -14,6 +14,7 @@
 #include "weapons.h"
 #include "player.h"
 #include "ts_weapons.h"
+#include "h9_gore.h"
 #include "ts_utils.h"   // RemoveEntityFromSlowedArray (the pre-remove scrub)
 #include "ts_player.h" // KungFu() — the thrown-katana pickup gate (CTSKnife::Use)
 #include "ts_physicobject.h"
@@ -239,6 +240,8 @@ void TSExplosion(Vector &origin, entvars_t *pevInflictor, entvars_t *pevAttacker
 	WRITE_COORD(0);
 	WRITE_BYTE(1);
 	MESSAGE_END();
+
+	H9Gore_Blast(origin, flDamage, flInner, flOuter); // H9: where it was, and the bodies near it (h9_gore.cpp)
 
 	const float falloff = flDamage / (flOuter - flInner);
 	if (!pevAttacker)

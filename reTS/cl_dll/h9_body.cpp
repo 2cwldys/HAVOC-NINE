@@ -14,14 +14,15 @@ cl_h9_body (1; 0 = TS's own first person)
   foot as its ankle is turned) and the view model's own leg mesh is left out of its draw, so only the player's real
   legs, mesh and texture, move as the first-person kick does; a crouch kick (TS's own, the kick event's view
   animation 6) sweeps instead: the legs keep the pose of the body's own duckkick against the same hips. The pose
-  comes in and goes out over three frames. With a gun out TS draws no kick legs, so the body is not drawn for such
-  a kick. A kick is told by state, never by a
+  comes in and goes out over three frames. With a gun out (the jump kick: space towards somebody) the view model has no
+  kick legs: the legs follow the bare hands' kick, read from TS's v_melee (GhostKick), and the gun stays as it is. Without that
+  model the body is not drawn for such a kick. A kick is told by state, never by a
   sequence's name (H9Body_KickFrame): the local player's kick event, the view model's legs in front of the eyes, or
   the body's legs played by a sequence whose shape is a kick; it lasts the whole kick and three frames more. While the
   legs come from a sequence (a dive, a roll, a jump) any part of the body within 10 units of the eye is folded away
   for that frame, so nothing passes through the camera.
   Shown only while the server's custom hands are on (h9_customhands, ts_matchmode: the view model lies under
-  models/matchmode/); with TS's own view models nothing changes. Not shown: dead, spectating, in third person (the
+  models/matchmode/, and one of msscript's blades, models/msscript/, changes nothing about it); with TS's own view models nothing changes. Not shown: dead, spectating, in third person (the
   model is drawn whole then), from a camera, at intermission, in a rally car.
 cl_h9_body_back (16)
   how far behind the eyes, along the view's yaw, the body stands: far enough that looking straight down shows the
@@ -58,6 +59,7 @@ skeleton's shape, never from the bones' names (they differ: "Bip01 Head" and "Bi
 #include "studio.h"
 #include "entity_state.h"
 #include "cl_entity.h"
+#include "r_studioint.h"
 #include "studio_util.h"
 #include "Exports.h" // CL_IsThirdPerson
 
@@ -69,6 +71,7 @@ skeleton's shape, never from the bones' names (they differ: "Bip01 Head" and "Bi
 #include <math.h>
 
 extern bool TS_PlayerSpectating(int idx);
+extern engine_studio_api_t IEngineStudio;
 
 static cvar_t* s_cvBody = nullptr;
 static cvar_t* s_cvBack = nullptr;
@@ -102,6 +105,12 @@ static H9RtVm s_vm;
 static bool s_vmValid = false;
 static int s_vmFrame = -1000;
 
+// a kick with a gun out: the bare hands' kick plays unseen, for the legs to follow (GhostKick)
+static float s_ghostStart = -1.0f; // client time it began, -1 none
+static int s_ghostSeq = -1;        // the body's sequence it began with, and that sequence's frame when last seen
+static float s_ghostFrame = 0.0f;
+static int s_ghostNoted = -1000;   // the frame of its last pose: s_vm is not the view model's own then
+
 void H9Body_Init()
 {
 	s_cvBody = CVAR_CREATE("cl_h9_body", "1", FCVAR_ARCHIVE);           // H9: your own legs and lower body in first person, with the server's custom hands (0 TS's own)
@@ -130,12 +139,16 @@ static bool StartsWith(const char* s, const char* prefix)
 	return true;
 }
 
-// the server's custom hands: the view model it sends lies under models/matchmode/ (no view model: the last one seen)
+// the server's custom hands: the view model it sends lies under models/matchmode/ (no view model, or one of msscript's blades,
+// which are sent with and without custom hands: the last one seen)
 static bool CustomHands()
 {
 	cl_entity_t* vm = gEngfuncs.GetViewModel();
 	if (vm != nullptr && vm->model != nullptr && vm->model->name[0] != '\0')
-		s_customHands = StartsWith(vm->model->name, "models/matchmode/");
+	{
+		if (!StartsWith(vm->model->name, "models/msscript/"))
+			s_customHands = StartsWith(vm->model->name, "models/matchmode/");
+	}
 	return s_customHands;
 }
 
@@ -278,8 +291,8 @@ static float AnimValue(const mstudiobone_t* pbone, const mstudioanim_t* panim, i
 }
 
 // every bone's world transform (the model's own space) in a sequence's frame, the way StudioSetupBones builds it for
-// the first blend, with no controllers; false for a sequence in a file of its own
-static bool PoseWorld(const studiohdr_t* hdr, int seq, int frame, float (*world)[3][4])
+// the first blend, with no controllers; false for a sequence in a file of its own. frac: how far on to the next frame
+static bool PoseWorld(const studiohdr_t* hdr, int seq, int frame, float (*world)[3][4], float frac = 0.0f)
 {
 	if (seq < 0 || seq >= hdr->numseq)
 		return false;
@@ -300,6 +313,19 @@ static bool PoseWorld(const studiohdr_t* hdr, int seq, int frame, float (*world)
 			pos[j] = AnimValue(&pbones[i], &panim[i], j, frame);
 			angles[j] = AnimValue(&pbones[i], &panim[i], j + 3, frame);
 		}
+		AngleQuaternion(angles, q);
+		if (frac > 0.0f && frame + 1 < pseq->numframes)
+		{
+			vec4_t q1, q2;
+			for (int j = 0; j < 3; j++)
+			{
+				pos[j] += (AnimValue(&pbones[i], &panim[i], j, frame + 1) - pos[j]) * frac;
+				angles[j] = AnimValue(&pbones[i], &panim[i], j + 3, frame + 1);
+			}
+			AngleQuaternion(angles, q2);
+			memcpy(q1, q, sizeof(q1));
+			QuaternionSlerp(q1, q2, frac, q);
+		}
 		if (i == pseq->motionbone)
 		{
 			if (pseq->motiontype & STUDIO_X)
@@ -309,7 +335,6 @@ static bool PoseWorld(const studiohdr_t* hdr, int seq, int frame, float (*world)
 			if (pseq->motiontype & STUDIO_Z)
 				pos[2] = 0.0f;
 		}
-		AngleQuaternion(angles, q);
 		QuaternionMatrix(q, local);
 		local[0][3] = pos[0];
 		local[1][3] = pos[1];
@@ -321,6 +346,11 @@ static bool PoseWorld(const studiohdr_t* hdr, int seq, int frame, float (*world)
 			MatrixCopy(local, world[i]);
 	}
 	return true;
+}
+
+bool H9Body_Pose(const void* studiohdr, int seq, int frame, float (*world)[3][4])
+{
+	return PoseWorld((const studiohdr_t*)studiohdr, seq, frame, world);
 }
 
 // the view model's meshes that hang on the legs' bones alone
@@ -894,7 +924,59 @@ static bool LegsAlike(const H9BodySkeleton* sk)
 	return vmLeg > 1.0f && plLeg >= 0.5f * vmLeg && plLeg <= 2.0f * vmLeg;
 }
 
-bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int gaitsequence)
+// The bare hands' kick while a kick is on and the view model shows no legs of its own: TS's v_melee, its sequence "kick", posed
+// in the view's space and handed on as the view model's legs would be. At its end it stays on its last frame, the legs back down
+static void GhostKick(int framecount, const void* body, int sequence, float frame)
+{
+	if (!s_kick && s_rw <= 0.0f)
+	{
+		s_ghostStart = -1.0f;
+		return;
+	}
+	if (s_vmValid && framecount - s_vmFrame <= 2 && s_ghostNoted != s_vmFrame)
+	{
+		s_ghostStart = -1.0f; // the view model has legs
+		return;
+	}
+
+	if (IEngineStudio.Mod_ForName == nullptr || IEngineStudio.Mod_Extradata == nullptr)
+		return;
+	model_t* model = IEngineStudio.Mod_ForName("models/v_melee.mdl", 0);
+	const studiohdr_t* hdr = (model != nullptr && model->type == mod_studio) ? (const studiohdr_t*)IEngineStudio.Mod_Extradata(model) : nullptr;
+	if (hdr == nullptr || hdr->numbones < 1 || hdr->numbones > H9BODY_MAXBONES)
+		return;
+	const mstudioseqdesc_t* seqs = (const mstudioseqdesc_t*)((const byte*)hdr + hdr->seqindex);
+	int seq = -1;
+	for (int i = 0; i < hdr->numseq && seq < 0; i++)
+		if (stricmp(seqs[i].label, "kick") == 0)
+			seq = i;
+	if (seq < 0 || seqs[seq].numframes < 2)
+		return;
+
+	const float now = gEngfuncs.GetClientTime();
+	if (s_ghostStart < 0.0f || now < s_ghostStart || (s_kick && (sequence != s_ghostSeq || frame < s_ghostFrame - 64.0f) && SequenceKicks(body, sequence)))
+		s_ghostStart = now; // a new kick
+	s_ghostSeq = sequence;
+	s_ghostFrame = frame;
+
+	float at = (now - s_ghostStart) * (seqs[seq].fps > 1.0f ? seqs[seq].fps : 30.0f);
+	if (at > (float)(seqs[seq].numframes - 1))
+		at = (float)(seqs[seq].numframes - 1);
+	static float world[H9BODY_MAXBONES][3][4];
+	if (!PoseWorld(hdr, seq, (int)at, world, at - (float)(int)at))
+		return;
+
+	static const float org[3] = {0, 0, 0}, forward[3] = {1, 0, 0}, right[3] = {0, -1, 0}, up[3] = {0, 0, 1};
+	const bool kick = s_kick; // how long the kick lasts is the body's to say
+	const int quiet = s_kickQuiet;
+	H9Body_NoteViewModel(hdr, world, framecount, org, forward, right, up);
+	s_kick = kick;
+	s_kickQuiet = quiet;
+	if (s_vmFrame == framecount)
+		s_ghostNoted = framecount;
+}
+
+bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int gaitsequence, float frame)
 {
 	if (framecount == s_kickFrame)
 		return s_kick && s_rw <= 0.0f;
@@ -923,6 +1005,8 @@ bool H9Body_KickFrame(int framecount, const void* studiohdr, int sequence, int g
 		s_kick = false;
 	if (!s_kick)
 		s_duckKick = false;
+
+	GhostKick(framecount, studiohdr, sequence, frame);
 
 	// the legs follow the view model's kick while one is on and the view model has legs to follow; the pose comes in
 	// and goes out over three frames

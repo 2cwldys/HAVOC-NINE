@@ -22,6 +22,10 @@ the repository's root has the same in its table ("The adventure mode"), and the 
   GPLv3). Five of the adventure's monsters are re-skins of its models (`models/NOTICE.txt`), and `tools/package.mjs`
   installs the files the scripts ask for from a Master Sword Classic install. Its license text:
   `../THIRD_PARTY_LICENSES/MSRevive-assets-GPLv3.txt`.
+- **The weather's names for maps**: the entity `mstrig_weather`, the worldspawn key `weather`, the `weather/` helpers, the
+  fog names and the target `weatherchange_<name>` are Master Sword Classic's, so that a map made for it works. The weather
+  itself (`h9_weather.sma`, `reTS/cl_dll/h9_weather*`) is H9's own code; none of Classic's code, scripts, sprites or sounds
+  is in it.
 
 ## Master Sword's scripts: license pending
 
@@ -34,6 +38,13 @@ own so that they can be dropped as a whole (`scripts-classic/README.txt`).
 MSCScripts has no license file. MSRevive has been asked to add one. Until they answer, the scripts are included at the
 H9 maintainers' discretion, credited to MSRevive and the Master Sword team, and they will be removed or relicensed as
 MSRevive decides. H9 claims no rights over them.
+
+### The mutants
+
+The twelve mutants (stealth, crawler, leaper, shambler, burner, revenant, brute and ravager, with their variants) are
+monsters of Master Sword Classic: their scripts are the Classic team's work, **Thothie** and **greatguys1** among them,
+renamed and rebalanced for HAVOC 9. Which of Classic's scripts each one comes from is listed in
+`scripts-classic/README.txt`. Their models are MSRevive's (MSRevive/assets, GPLv3).
 
 ## The Specialists
 

@@ -1,0 +1,10 @@
+// HAVOC 9 adventure: food. Apollo RP's item of that name (ARP_HungerMod): BELONGING puts it into the character's belongings
+// when it is taken, so it is there on every map. Read by msscript, not run
+{
+   const BELONGING "Soda"
+}
+{ game_spawn
+   name a|Soda
+   desc A can of soda. It goes into your belongings.
+   groupable 20
+}

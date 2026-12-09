@@ -885,13 +885,6 @@ def make_bot(state, settings):
             url="https://havoc9.org/downloads/",
         )
 
-        try:
-            _served, answering, _silent = state.standing(settings.gamedir)
-            if answering:
-                embed.add_field(name="Servers live", value=str(answering), inline=True)
-        except Exception:                                   # noqa: BLE001
-            pass                                            # the count is a nicety, never a reason to fail
-
         if settings.release_image:
             # Missing or unreachable: Discord drops the image and the embed still reads
             # correctly, so this is safe to set before the artwork exists.

@@ -49,12 +49,16 @@ MCP (an AI drives it)
   guide     how they fit together, with the H9 Playermodel Maker's MCP server (h9pm) beside it
 
 
-MAKE (paint a model)
+MAKE (the textures of a TS playermodel)
 ----
+    h9bmpgen make --sheet D:\textures\hero_sheet.json --out D:\textures
+    h9bmpgen make --front front.png --back back.png --out D:\textures
     h9bmpgen make --model gordon.mdl --front front.png --back back.png --out D:\textures
     h9bmpgen make --model hero.glb --front a.jpg --left side.jpg --angle 135=b.jpg --out D:\textures --size 512 --fill mirror
 
-  --model FILE        a GoldSrc .mdl (each texture is made at its own size), or a .glb, .gltf, .obj or .fbx with UVs.
+  --model FILE        a GoldSrc .mdl (each texture is made at its own size), or a .glb, .gltf, .obj or .fbx with UVs. Left out:
+                      the stock TS playermodel bundled in model\gordon.mdl (Action Gordon, the TS skeleton every TS
+                      playermodel shares), so the textures fit a TS model with no model given.
   --front PIC         a picture of the front. Repeatable, like the other sides.
   --back PIC          the back.
   --left PIC          his left side (his nose points to the left of the picture).

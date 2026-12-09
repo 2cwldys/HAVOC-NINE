@@ -204,6 +204,10 @@ struct Baker::Impl
 	{
 		if (running || !usable || stop)
 			return;
+#ifdef __EMSCRIPTEN__
+		// the browser build has neither a worker thread nor exceptions: nothing is baked there
+		usable = false;
+#else
 		try
 		{
 			if (worker.joinable())
@@ -215,6 +219,7 @@ struct Baker::Impl
 		{
 			usable = false;
 		}
+#endif
 	}
 
 	bool HasJob() const

@@ -20,3 +20,8 @@ extern extra_player_info_t  g_PlayerExtraInfo[MAX_PLAYERS_HUD+1];   // additiona
 extern team_info_t			g_TeamInfo[MAX_TEAMS+1];
 extern int					g_IsSpectator[MAX_PLAYERS_HUD+1];
 
+// ---- H9 FACTIONS (vgui_ScorePanel.cpp)
+#define H9_FACTION_TEAM_NUMBER 4
+bool H9Factions_SameTeam(int a, int b); // two player slots: one team, and on the team the player-made factions share, one faction
+bool H9Factions_Name(int slot);         // teamname again, from what the server sent; true when it changed
+

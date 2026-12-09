@@ -180,9 +180,13 @@ target_sources(client PRIVATE
 	flashlight.cpp
 	GameStudioModelRenderer.cpp
 	geiger.cpp
+	h9_weather.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
 	h9_arpinv.cpp
+	h9_faction.cpp
+	h9_windows.cpp
+	h9_martial.cpp
 	h9_buywindow.cpp
 	h9_racefx.cpp
 	h9_rallyfx.cpp
@@ -200,9 +204,14 @@ target_sources(client PRIVATE
 	ms/bossbar.cpp
 	ms/shieldbar.cpp
 	ms/eventlog.cpp
+	ms/objpanel.cpp
 	ms/weaponslots.cpp
 	h9_body.cpp
+	h9_gore.cpp
 	h9_gestures.cpp
+	h9_ctxanim.cpp
+	h9_shielding.cpp
+	h9_travel.cpp
 	h9_handsgen.cpp
 	h9_handsbake.cpp
 	h9_hands.cpp
@@ -319,7 +328,19 @@ target_sources(client PRIVATE
 	h9_arpctx.h
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
+	h9_ctxanim.h
+	h9_shielding.h
+	h9_shielding_calc.h
+	h9_ctxanim_pose.h
+	h9_ctxanim_table.h
 	h9_arpinv.h
+	h9_faction.h
+	h9_faction_model.h
+	h9_faction_ui.h
+	h9_bank_ui.h
+	h9_rank_ui.h
+	h9_windows.h
+	h9_windows_calc.h
 	h9_arpinv_draw.h
 	h9_arpinv_model.h
 	h9_arpinv_ui.h
@@ -328,6 +349,17 @@ target_sources(client PRIVATE
 	h9_rallycar.h
 	h9_keymap.h
 	h9_keymap_calc.h
+	h9_weather.h
+	h9_weather_body.inl
+	h9_weather_body_calc.h
+	h9_weather_calc.h
+	h9_weather_glass.inl
+	h9_weather_glass_calc.h
+	h9_weather_ground.inl
+	h9_weather_ground_calc.h
+	h9_weather_sand.inl
+	h9_weather_sand_calc.h
+	h9_weather_sky.h
 	h9_rallysnd.h
 	h9_rallysnd_calc.h
 	h9_rallycam_calc.h
@@ -473,6 +505,27 @@ add_executable(racehud_test EXCLUDE_FROM_ALL
 	../dlls/race.h)
 target_include_directories(racehud_test PRIVATE ../dlls)
 
+# The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
+# whether a player can stand under its sky.
+#   cmake --build <dir> --target weather_calc_test weather_sky_test --config Release, then run weather_calc_test and weather_sky_test <maps folder>
+add_executable(weather_calc_test EXCLUDE_FROM_ALL
+	tests/weather_calc_test.cpp
+	h9_weather_calc.h)
+add_executable(weather_sky_test EXCLUDE_FROM_ALL
+	tests/weather_sky_test.cpp
+	h9_weather_sky.h)
+add_executable(weather_ground_test EXCLUDE_FROM_ALL
+	tests/weather_ground_test.cpp
+	h9_weather_body_calc.h
+	h9_weather_calc.h
+	h9_weather_glass_calc.h
+	h9_weather_ground_calc.h)
+add_executable(weather_sand_test EXCLUDE_FROM_ALL
+	tests/weather_sand_test.cpp
+	h9_weather_calc.h
+	h9_weather_sand_calc.h)
+set_target_properties(weather_calc_test weather_sky_test weather_ground_test weather_sand_test PROPERTIES CXX_STANDARD 17)
+
 # The race's visual effects' arithmetic alone (tyre marks on a snow circle, none in the air, the ring, the fade, the spray's budget).
 #   cmake --build <dir> --target racefx_test --config Release, then run racefx_test
 add_executable(racefx_test EXCLUDE_FROM_ALL
@@ -510,6 +563,37 @@ if(Threads_FOUND)
 	target_link_libraries(handsgen_test PRIVATE Threads::Threads)
 	target_link_libraries(client PRIVATE Threads::Threads)
 endif()
+
+# The contextual animations' poses alone (h9_ctxanim_pose.h), on the model files as they are on disk: the arm found, the hand closed, the
+# sweep without a jump, the file put back; or one pose of one model written out for a picture.
+#   cmake --build <dir> --target ctxanim_test --config Release, then run ctxanim_test view <game folder>/models and ctxanim_test player <game folder>/models/player
+add_executable(ctxanim_test EXCLUDE_FROM_ALL
+	tests/ctxanim_test.cpp
+	h9_ctxanim_pose.h
+	h9_ctxanim_table.h)
+target_include_directories(ctxanim_test PRIVATE . ../common)
+set_target_properties(ctxanim_test PROPERTIES CXX_STANDARD 17)
+
+# Where H9's windows lie alone (h9_windows_calc.h): the places kept, free room, the mouse, the order, the light from the wrist.
+#   cmake --build <dir> --target windows_test --config Release, then run windows_test
+add_executable(windows_test EXCLUDE_FROM_ALL
+	tests/windows_test.cpp
+	h9_windows_calc.h)
+target_include_directories(windows_test PRIVATE .)
+
+# The words h9_travel.cpp reads alone (h9_travel_calc.h): an address, a ship, a gate's adventure map.
+#   cmake --build <dir> --target h9travel_test --config Release, then run h9travel_test
+add_executable(h9travel_test EXCLUDE_FROM_ALL
+	tests/h9travel_test.cpp
+	h9_travel_calc.h)
+target_include_directories(h9travel_test PRIVATE .)
+
+# The gore without a game: the rule, the state's word, the flight, and which parts each model file gives (gore_test rules; gore_test models <folder>...);
+# and pictures of limbs, wounds and blood (gore_pic, its arguments are in the file).
+#   cmake --build <dir> --target gore_test gore_pic --config Release
+add_executable(gore_test EXCLUDE_FROM_ALL tests/gore_test.cpp tests/gore_rule_checks.h h9_gore_fly.h ../dlls/h9_gore_rule.h ../dlls/h9_gore_parts.h)
+add_executable(gore_pic EXCLUDE_FROM_ALL tests/gore_pic.cpp h9_gore_blood.h h9_gore_mesh.h h9_gore_fly.h)
+set_target_properties(gore_test gore_pic PROPERTIES CXX_STANDARD 17)
 
 # The per-gamemode key layouts' logic alone: key names against keydefs.h, bind-line parsing, press, repeat and release, held keys, the shipped files.
 #   cmake --build <dir> --target keymap_test --config Release, then run keymap_test
@@ -566,6 +650,13 @@ add_executable(shieldbar_test EXCLUDE_FROM_ALL
 add_executable(eventlog_test EXCLUDE_FROM_ALL
 	ms/eventlog_test.cpp
 	ms/eventlog_calc.h)
+
+# The MS objective panel's rules alone (ms/objpanel_calc.h): the MSObj message read from its bytes (and refused when bad), the list's
+# rows, the popups' queue and times, and the keys the key list names.
+#   cmake --build <dir> --target objpanel_test --config Release, then run objpanel_test
+add_executable(objpanel_test EXCLUDE_FROM_ALL
+	ms/objpanel_test.cpp
+	ms/objpanel_calc.h)
 
 # The MS weapon slots' rules alone (ms/weaponslots_calc.h): the MSSlots message read from its bytes (and refused when bad), each
 # slot's weapon in its own column (keys 1 to 4), kung fu under the melee key or aside, and TS's columns without the message.

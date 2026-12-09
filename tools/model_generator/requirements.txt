@@ -1,0 +1,13 @@
+# H9 Model Generator's dependencies. setup.cmd and setup.sh install these into a virtual environment beside this file;
+# nothing is installed into the system Python.
+#
+# That is all the tool needs: carving, the surface, the layout and the painting are numpy code (the painting and the cut-out
+# are the H9 BMP Generator's, imported from tools\bmp_generator beside this folder). No scipy, no OpenCV, no AI service.
+#
+# TripoSR, the optional 3D guess of the body from the front picture, is in requirements-triposr.txt; setup asks before it
+# installs it (about 3.0 GB, CPU only).
+#
+# Writing the .mdl also needs Node.js (node on PATH, or H9NODE) and SMAK (the repository's SMAK submodule, or H9SMAK).
+
+numpy>=1.24
+Pillow>=10.0

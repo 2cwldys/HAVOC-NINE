@@ -1,0 +1,10 @@
+// HAVOC 9 adventure: a canister of ship fuel. Apollo RP's item of that name (ARP_H9Ships): BELONGING puts it into the
+// character's belongings when it is taken, so it is there on every map. Read by msscript, not run
+{
+   const BELONGING "Ship Fuel"
+}
+{ game_spawn
+   name a|Ship Fuel
+   desc A canister of fuel for a ship. It goes into your belongings.
+   groupable 100
+}

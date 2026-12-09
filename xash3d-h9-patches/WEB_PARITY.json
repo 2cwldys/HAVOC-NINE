@@ -20,6 +20,10 @@
       "status": "native-only",
       "why": "The device proof (device_id.ini, the operating system's random source, _h9idv) is a native client's. A web player's account comes from the page's sign-in, which the relay carries, so the site knows it without a device proof."
     },
+    "engine-h9-ships.patch": {
+      "status": "native-only",
+      "why": "Both native-only blocks are about a game of the player's own: cl_h9ships.c (the list of ships, h9_ship_join and h9_adv_start, which start a local game on the player's computer) and net_h9p2p.c (the relay a guest joins somebody's own game through, with the device proof). The browser build cannot run a local game and reaches only the one server it was opened for, so there is nothing for these blocks to do in it."
+    },
     "engine-h9-joinscreen.patch": {
       "status": "native-only",
       "why": "The compiled-out lines read the engine's HTTP download progress for the join screen. The browser build has no engine downloads: the page fetches game files itself."

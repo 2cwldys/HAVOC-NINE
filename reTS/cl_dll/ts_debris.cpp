@@ -10,6 +10,7 @@
 #include "ts_debris.h"
 
 #include "ts_particles.h"
+#include "h9_weather.h"
 
 DECLARE_MESSAGE(m_TSDebris, TSFrags)
 
@@ -43,6 +44,7 @@ bool CHudTSDebris::MsgFunc_TSFrags(const char* pszName, int iSize, void* pbuf)
 		const int dmgBits = READ_LONG();
 		const float velMag = READ_COORD();
 		TSP_GlassShatter(origin, size, dir, point, dmgBits, velMag);
+		H9Weather_Shatter(origin); // H9: what lay on it falls down (h9_weather_glass.inl)
 	}
 	else if (material == 1)
 		TSP_Explosion(origin, (int)size.x); // a grenade: size.x is the blast magnitude

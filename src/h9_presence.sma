@@ -1156,6 +1156,7 @@ public on_report_done(EzHttpRequest:request_id)
 				apply_accounts(root);
 				apply_levels(root);
 				apply_host(root);
+				apply_country(root);
 				apply_proven(root);
 				if (g_names)
 				{
@@ -2707,6 +2708,24 @@ set_account(id, account, const name[], const roles[])
 	{
 		new ret;
 		ExecuteForward(g_fwd_account, ret, id, account);
+	}
+}
+
+/**
+ * The country this server's reports come from, as havoc9.org's edge has it ("country": two capital
+ * letters), for the season of h9_weather.sma. Nothing without that plugin.
+ */
+apply_country(EzJSON:root)
+{
+	new code[4], cvar = get_cvar_pointer("h9_weather_country");
+	if (!cvar || !ezjson_object_has_value(root, "country", EzJSONString))
+	{
+		return;
+	}
+	ezjson_object_get_string(root, "country", code, charsmax(code));
+	if (strlen(code) == 2 && 'A' <= code[0] <= 'Z' && 'A' <= code[1] <= 'Z')
+	{
+		set_pcvar_string(cvar, code);
 	}
 }
 

@@ -1,0 +1,218 @@
+// The weather's client arithmetic without a game (h9_weather_calc.h): the message, the blend, the columns over a made-up town, the drops, the budgets, the fog.
+#include "../h9_weather_calc.h"
+
+#include <stdio.h>
+#include <vector>
+
+using namespace wx;
+
+static int bad = 0;
+static void Check(const char* what, bool ok)
+{
+	printf("  %s %s\n", ok ? "ok  " : "FAIL", what);
+	bad += !ok;
+}
+
+// Boxes under a sky at 2000, over a ground at 0: houses, a bridge, a ship that comes, a pool.
+struct Town : Tracer
+{
+	struct B { V3 lo, hi; };
+	std::vector<B> boxes;
+	float sky = 2000;
+	bool Solid(const V3& p) const
+	{
+		if (p.z <= 0)
+			return true;
+		for (const B& b : boxes)
+			if (p.x >= b.lo.x && p.x <= b.hi.x && p.y >= b.lo.y && p.y <= b.hi.y && p.z >= b.lo.z && p.z <= b.hi.z)
+				return true;
+		return false;
+	}
+	bool Trace(const V3& a, const V3& b, V3& hit, bool& isSky, bool& inside) override
+	{
+		if (Solid(a) || a.z >= sky)
+		{
+			inside = true;
+			hit = a;
+			return true;
+		}
+		const bool up = b.z > a.z;
+		float z = up ? sky : 0.0f;
+		isSky = up;
+		for (const B& x : boxes)
+		{
+			if (a.x < x.lo.x || a.x > x.hi.x || a.y < x.lo.y || a.y > x.hi.y)
+				continue;
+			if (up && x.lo.z >= a.z && x.lo.z < z)
+			{
+				z = x.lo.z;
+				isSky = false;
+			}
+			if (!up && x.hi.z <= a.z && x.hi.z > z)
+				z = x.hi.z;
+		}
+		hit = V3(a.x, a.y, z);
+		return true;
+	}
+	bool Water(const V3& p) override { return p.x > 600 && p.x < 900 && p.y > 600 && p.y < 900 && p.z < 40; }
+};
+
+int main()
+{
+	printf("the message\n");
+	{
+		const unsigned char b[MSG_BYTES] = {SNOW, 153, 255, 128, 64 - 7, 255, 64, 90, F_BREATH | F_MATCH, 9, 255, 51, 0};
+		const Message m = Decode(b);
+		Check("snow: amount, temperature, wind, time and flags come out as they went in", fabsf(m.to.snow - 0.6f) < 0.01f && m.to.rain == 0 && m.to.temp == -7 && fabsf(m.to.windX) < 0.1f &&
+			fabsf(m.to.windY - 320) < 0.1f && m.seconds == 90 && m.flags == (F_BREATH | F_MATCH) && m.seed == 9 && m.lyingSnow == 1 && fabsf(m.lyingWater - 0.2f) < 0.01f);
+		unsigned char o[MSG_BYTES] = {STORM, 255, 255, 255, 70, 9, 9, 3, F_OFF, 1, 255, 255, 5};
+		{
+			bool all = true;
+			for (int a = 0; a < KINDS; a++)
+				for (int c = 0; c < KINDS; c++)
+					all = all && (Notice(a, c) != nullptr) == (a != c);
+			Check("every turn of the weather has its words, and none when it stays", all);
+			Check("it flashes as rain, snow or sand begins and as a storm comes up, not as it ends or eases", Flashes(CLEAR, DRIZZLE) && Flashes(RAIN, SNOW) && Flashes(FOG, SANDSTORM) &&
+				Flashes(RAIN, STORM) && !Flashes(STORM, RAIN) && !Flashes(RAIN, OVERCAST) && !Flashes(DRIZZLE, RAIN) && !Flashes(CLEAR, FOG));
+			Check("the flash comes up fast, fades and ends", FlashAt(-1) == 0 && FlashAt(0.25f) > 0.99f && FlashAt(1.0f) > FlashAt(2.0f) && FlashAt(3.0f) == 0);
+		}
+		Check("off: nothing falls, no cloud, no fog", Decode(o).to.rain == 0 && Decode(o).to.cover == 0 && Decode(o).to.fog == 0);
+		State a, c;
+		a.rain = 1;
+		c.snow = 1;
+		const State h = Blend(a, c, 0.5f);
+		Check("rain turns into snow through half of each", h.rain == 0.5f && h.snow == 0.5f);
+
+		unsigned char f[MSG_BYTES] = {FOG, 0, 255, 204, 74, 0, 0, 30, 0, 1, 0, 0, 5};
+		const State red = Decode(f).to;
+		float day[3] = {150, 150, 150}, night[3] = {10, 10, 10}, half[3] = {150, 150, 150}, own[3] = {150, 140, 130};
+		Tint(red, 150, day);
+		Tint(red, 10, night);
+		Tint(Blend(State(), red, 0.5f), 150, half);
+		Tint(m.to, 150, own);
+		Check("a red fog is red by day, dark at night, half red half way", day[0] > 2 * day[1] && night[0] < 0.25f * day[0] && fabsf(half[0] - (150 + day[0]) / 2) < 0.1f);
+		Check("without a given colour the fog keeps the sky's, and an unknown one counts as none", own[0] == 150 && own[1] == 140 && own[2] == 130 && (f[12] = 99, Decode(f).to.tinted == 0));
+	}
+
+	printf("the columns\n");
+	{
+		Town t;
+		t.boxes.push_back({V3(-400, -400, 0), V3(-200, -200, 300)});   // a house, solid
+		t.boxes.push_back({V3(100, -400, 200), V3(500, 400, 216)});    // a roof on nothing: dry under it
+		static Field f;
+		f.Clear();
+		const V3 eye(20, 20, 64);
+		int frames = 0, most = 0;
+		for (; frames < 400; frames++)
+		{
+			const int before = f.traces;
+			f.Update(eye, frames / 60.0f, 8, t);
+			most = f.traces - before > most ? f.traces - before : most;
+			if (f.At(eye.x + 1000, eye.y - 1000) && f.At(eye.x - 1000, eye.y + 900))
+				break;
+		}
+		printf("  (all 1024 columns known after %d frames, at most %d traces a frame)\n", frames, most);
+		Check("the trace budget holds: 8 columns a frame are at most 40 traces", most <= 40);
+		Check("in the street it rains down to the ground", f.Falls(V3(20, 20, 5)) && f.At(20, 20)->floor == 0);
+		Check("under the roof it is dry, on top of it it rains", !f.Falls(V3(300, 0, 100)) && !f.Falls(V3(300, 0, 190)) && f.Falls(V3(300, 0, 230)));
+		Check("on the solid house it rains, in it it does not", f.Falls(V3(-300, -300, 310)) && !f.Falls(V3(-300, -300, 150)));
+		Check("a drop shows in the open street, not where the next column is under a roof", f.Shows(V3(-32, 32, 50)) && f.Falls(V3(60, 0, 50)) && !f.Shows(V3(124, 0, 50)));
+		Field::Near near[24];
+		const int got = f.Nearest(V3(300, 0, 100), near, 24);
+		Check("under the roof the nearest open column is the one over it, 116 units up", got == 24 && near[0].dist < 64 && near[0].under > 100 && near[0].under < 130);
+		Check("over the sky there is none", !f.Falls(V3(20, 20, 2100)));
+		Check("the pool's surface is where the rain lands", f.At(750, 750)->water && fabsf(f.At(750, 750)->floor - 40) < 0.5f);
+		t.boxes.push_back({V3(-100, -100, 400), V3(200, 200, 500)}); // a ship comes to stand over the street
+		int n = 0;
+		while (n < 400 && f.Falls(V3(20, 20, 100)))
+			f.Update(eye, 10 + n++ / 60.0f, 8, t);
+		printf("  (the ship is noticed after %d frames, %.1f s at 60)\n", n, n / 60.0f);
+		Check("under a ship that has come it turns dry within 3 seconds", !f.Falls(V3(20, 20, 100)) && n <= 180);
+		const V3 in(300, 0, 100); // the camera goes under the roof: the columns found from there say the same
+		static Field g;
+		g.Clear();
+		t.boxes.pop_back();
+		for (int i = 0; i < 400; i++)
+			g.Update(in, i / 60.0f, 8, t);
+		Check("seen from under the roof: dry here, rain in the street", !g.Falls(V3(300, 0, 150)) && g.Falls(V3(20, 20, 100)));
+	}
+
+	printf("the drops\n");
+	{
+		const Fall rain = {420, 220, 330, 950, 0.25f, 0};
+		const V3 e1(1000, -3000, 200), e2(1007, -3002, 200);
+		int inBox = 1, still = 1, moved = 0;
+		for (uint32_t i = 0; i < 600; i++)
+		{
+			const Drop a = DropAt(rain, 7, i, 1234.5, 100, 50, e1), b = DropAt(rain, 7, i, 1234.5, 100, 50, e2), c = DropAt(rain, 7, i, 1234.51, 100, 50, e1);
+			if (fabsf(a.pos.x - e1.x) > 420.1f || fabsf(a.pos.y - e1.y) > 420.1f || a.pos.z < e1.z - 220.1f || a.pos.z > e1.z + 330.1f)
+				inBox = 0;
+			const bool crossed = fabsf(a.pos.x - b.pos.x) > 400 || fabsf(a.pos.y - b.pos.y) > 400;
+			if (!crossed && (fabsf(a.pos.x - b.pos.x) > 0.02f || fabsf(a.pos.y - b.pos.y) > 0.02f || fabsf(a.pos.z - b.pos.z) > 0.02f))
+				still = 0;
+			const float fell = a.pos.z - c.pos.z;
+			if (fell > 7 && fell < 12)
+				moved++;
+		}
+		Check("every drop is in the box round the eye", inBox);
+		Check("when the eye moves, the drops stay where they are in the world", still);
+		Check("in a hundredth of a second they fall about 9 units", moved > 580);
+		const Drop x = DropAt(rain, 7, 3, 99999.25, 5e6, -5e6, e1), y = DropAt(rain, 7, 3, 99999.25, 5e6, -5e6, e1);
+		Check("the same seed and time have the same drops after a day of wind", x.pos.x == y.pos.x && x.pos.z == y.pos.z && fabsf(x.pos.x - e1.x) <= 420.1f);
+		Check("never more than the most, a third at the low setting, none at 0", Count(650, 5.0f, 2) == 650 && Count(650, 1.0f, 1) == 195 && Count(650, 1.0f, 0) == 0 && Count(650, 0, 2) == 0);
+	}
+
+	printf("the fog\n");
+	{
+		const float grey[3] = {120, 125, 130};
+		const FogLine m = WeatherFog(1, true, grey), r = WeatherFog(1, false, grey), none = WeatherFog(0, false, grey);
+		printf("  (at its thickest: in a match %.0f%% at 1500 and %.0f%% at 3000; else %.0f%% at 1500 and %.0f%% at 3000)\n", m.At(1500) * 100, m.At(3000) * 100, r.At(1500) * 100, r.At(3000) * 100);
+		Check("in a match at most a tenth at 1500 and a quarter at 3000", m.At(1500) <= 0.101f && m.At(3000) <= 0.251f);
+		Check("no weather fog: none", !none.On());
+		FogLine own;
+		own.start = 2048;
+		own.end = 9000;
+		own.color[0] = 204;
+		const FogLine same = Both(own, none), both = Both(own, r);
+		Check("the map's own fog is untouched without the weather's", same.start == own.start && same.end == own.end && same.color[0] == own.color[0]);
+		Check("together they are thicker than either", both.At(3000) >= own.At(3000) && both.At(3000) >= r.At(3000) * 0.95f);
+		Check("a map with 3 percent of its places under the sky has no weather fog, one with 22 has all", FogShare(0.03f) == 0 && FogShare(0.22f) == 1);
+	}
+
+	printf("the clouds\n");
+	{
+		double thin = 0, half = 0, full = 0;
+		float jump = 0;
+		for (int i = 0; i < 4000; i++)
+		{
+			const float x = i * 0.037f, y = i * 0.011f;
+			thin += Cloud(x, y, 0.1f, 3);
+			half += Cloud(x, y, 0.5f, 3);
+			full += Cloud(x, y, 1.0f, 3);
+			jump = fmaxf(jump, fabsf(Cloud(x, y, 0.5f, 3) - Cloud(x + 0.01f, y, 0.5f, 3)));
+		}
+		printf("  (the sky is covered %.0f%%, %.0f%% and %.0f%% at a cover of 0.1, 0.5 and 1)\n", thin / 40, half / 40, full / 40);
+		Check("more cover, more cloud: nearly none, patches, closed; and soft edges", thin / 4000 < 0.1 && half / 4000 > 0.2 && half / 4000 < 0.75 && full / 4000 > 0.93 && Cloud(1, 1, 0, 3) == 0 && jump < 0.15f);
+	}
+
+	printf("thunder and breath\n");
+	{
+		int n = 0;
+		double flash, last = 0;
+		float delay, loud;
+		int which, far = 1;
+		for (double t = 0; t < 2400; t += 24)
+			if (Thunder(5, t, flash, delay, loud, which))
+			{
+				n++;
+				if (delay < 1.4f || loud > 0.7f || which < 1 || which > 3 || flash < last)
+					far = 0;
+				last = flash;
+			}
+		printf("  (%d in 40 minutes of storm)\n", n);
+		Check("thunder comes about every 40 seconds, late and not loud", n > 40 && n < 80 && far);
+		Check("breath shows from 8 degrees down, fully in the frost, and quicker at a run", BreathAt(9) == 0 && BreathAt(0) == 1 && BreathEvery(0) > BreathEvery(260));
+	}
+	printf("%s\n", bad ? "FAILED" : "ALL PASSED");
+	return bad != 0;
+}

@@ -1,0 +1,52 @@
+THE CLOAKING DEVICE (APOLLO RP AND THE ADVENTURE) -- how it works
+================================================================
+
+The Cloaking Device is an item that makes you a faint shimmer. The bots of the towns neither look for you nor attack you while it is on.
+It is the same item on roleplay maps and on adventure maps, in the same inventory. Black markets sell it for 500000.
+The switch is arp_h9_cloak: 0 in the plugin (stock Apollo RP), 1 in configs\arp\arp.cfg.
+
+1. USING IT
+-----------
+ * Use the item and it is on. Use it again and it is off. /cloak in the chat, or arp_cloak in the console (for a key: bind k arp_cloak), does the same.
+ * It lasts 30 seconds. After it ends, however it ended, it needs 30 seconds before you can switch it on again. Whoever joins waits that long too.
+   The HUD says how many seconds are left.
+ * It is not used up.
+ * It ends when you hurt somebody, when you are hurt (by anything, a fall too), when you are cuffed, jailed or killed, and when the item leaves you.
+ * The look, the sounds, the blue flash and the silent steps are those of the Recon's .cloak in the match modes. The Recon's is not changed by this.
+
+2. WHO DOES NOT SEE YOU
+-----------------------
+ * Citizens, patrols, hunters and the soldiers of a siege do not attack you, whatever bounty you have. They may need up to a second to lose you, and
+   up to a second to find you again when it ends.
+ * A patrol does not stop you, and one that was stopping you lets you go.
+ * A bot that was after you goes after you again when you are seen.
+ * Players see a shimmer. They do not see your name when they look at you, and nothing over your head: no mark, no stars, no handcuffs, no speech or
+   typing bubble, no sign that you speak by voice. Your breath in the cold is not seen either. Your words are still in the chat.
+ * The monsters of the adventure and the mutants of the towns see you as ever.
+
+With combat shielding on (docs\ARP_SHIELDING.txt) its field is not seen on you either until it is hit, and a hit ends the cloak.
+
+3. THE LAW
+----------
+It is contraband like everything that only black markets sell: a patrol that searches you takes it and fines you (docs\ARP_WANTED.txt, 4).
+What you do under it is a crime as ever. It hides you from sight and is no disguise: the bounty is yours.
+
+4. FOR THE SERVER
+-----------------
+   arp_h9_cloak             0 in the plugin, 1 in arp.cfg. Read when a map starts; 0 at any time ends every cloak and lets nobody switch one on.
+                            With 0 at the start of a map the item does not exist there. What players have stays in the database.
+   arp_h9_cloak_time        30   seconds it lasts; 0: until it is switched off
+   arp_h9_cloak_wait        30   seconds before it can be switched on again
+   arp_h9_cloak_opacity     12   how much of you is seen, 1 to 255
+   arp_h9_cloak_list        in the server's console: who has it on, and the players no bot attacks
+   arp_h9_cloak_end <slot>  in the server's console: ends somebody's cloak as an attack does (msscript says it when he hurts a monster)
+
+A shop of your own: sell "Cloaking_Device 500000" in the map's npcs.ini. An admin gives one with arp_createitems "<player>" "Cloaking Device" 1.
+
+5. HOW IT IS MADE
+-----------------
+   ARP_H9Cloak.sma          the item, the look and what ends it
+   ApolloRP_H9Cloak.inc     h9_cloaked(id): whatever shows one player to another asks it. The cloak's look on the player is the sign
+   ARP_H9Wanted.sma         writes the cloaked into arp_h9_wanted_spare, the players whom RCBot's bots do not attack
+   tsrp_roambots.sma        has no bot stop, hunt or follow up a cloaked player
+   ARP_Core, ARP_FactionMarks, ts_floatchat   show no name, mark, stars or bubble of his

@@ -130,7 +130,8 @@ private:
 	vgui::Font* m_pFont;
 	int m_iLineTall;
 	int m_iLines;
-	char m_szLines[6][H9V_NOTICE_LEN];
+	char m_szLines[6][H9V_NOTICE_LEN]; // the rows as drawn: a line of the text wider than the panel may be takes more than one
+	int m_iLineOf[6];                  // the line of the text each belongs to
 };
 
 // A plugin's own panel: labels, built-in images, buttons on number keys and progress bars.

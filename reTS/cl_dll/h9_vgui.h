@@ -11,8 +11,9 @@
 // and ESC closes the newest one.
 #pragma once
 
-#define H9V_PROTOCOL 10 // 10: reads H9Ctx and draws the context menu of the use key on a player (h9_arpctx*.h; it comes with 6 to 9); 9: reads H9Search op 5 (MONEY) and offers to take money from the player searched; 8: reads H9Search, the window that searches a handcuffed player (h9_arpinv_*.h); 7: draws the credit sign Apollo RP shows for money (arp_h9_credits): the byte 0xA2 in a panel or HUD-font text, U+00A2 as UTF-8 in console, chat and centre text (6: reads H9Inv and H9Trade, Apollo RP's inventory and exchange windows; 5: H9Look, the aim plaque and the aim names; 4: H9Buy, the loadout rework's buy window; 3: MARK; 2: STATUS)
+#define H9V_PROTOCOL 11 // 11: reads H9FacWin and draws the faction window (h9_faction*.h); 10: reads H9Ctx and draws the context menu of the use key on a player (h9_arpctx*.h; it comes with 6 to 9); 9: reads H9Search op 5 (MONEY) and offers to take money from the player searched; 8: reads H9Search, the window that searches a handcuffed player (h9_arpinv_*.h); 7: draws the credit sign Apollo RP shows for money (arp_h9_credits): the byte 0xA2 in a panel or HUD-font text, U+00A2 as UTF-8 in console, chat and centre text (6: reads H9Inv and H9Trade, Apollo RP's inventory and exchange windows; 5: H9Look, the aim plaque and the aim names; 4: H9Buy, the loadout rework's buy window; 3: MARK; 2: STATUS)
 #define H9V_PROTOCOL_NO_INVENTORY 5 // what a game says when cl_h9_arpinv or cl_h9_arpvgui is 0: it keeps the text inventory
+#define H9V_PROTOCOL_NO_FACTION 10  // what a game says when cl_h9_factionwin is 0: /faction is the text menu
 #define H9V_PROTOCOL_NO_CTXMENU 9   // what a game says when cl_h9_ctxmenu is 0: the use key on a player is what it was
 
 // Limits (docs\H9_VGUI.txt, 4d).
@@ -188,6 +189,9 @@ void H9Vgui_MenuGone();
 
 // From CHudMenu::Draw: true while a panel stands for the text menu.
 bool H9Vgui_MenuSkinned();
+
+// Where that panel lies on the screen; false while none stands for the menu.
+bool H9Vgui_MenuWindow(int& x, int& y, int& w, int& h);
 
 // From TeamFortressViewport::KeyInput: ESC closes the newest server panel; true when it did, and
 // the key goes no further.

@@ -1,0 +1,400 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -113,6 +113,10 @@
+ 	constexpr float ROAM_FISTS_AGAIN = 2.0f;         // how often a citizen fighting back asks for its fists
+ 	constexpr float ROAM_DEFEND_TIME = 30.0f;        // how long it fights its attacker without being hurt again
+ 	constexpr int ROAM_TOWNS = 8;                    // the most towns tsrp_roambots_town_boxes lists (CHANGE 15)
++	constexpr float ROAM_WALKUP_NEAR = 72.0f;        // this near the player it was sent to, a roamer stands and faces him (CHANGE 20)
++	constexpr float ROAM_WALKUP_STRAIGHT = 600.0f;   // nearer than this, with nothing between, it walks straight at him
++	constexpr float ROAM_WALKUP_HURRY = 1.7f;        // how many times its walk it goes on such an errand
++	constexpr float ROAM_WALKUP_MOVED = 200.0f;      // he has moved this far from where its way leads: a new way
+ 
+ 	struct RoamSettings
+ 	{
+@@ -133,9 +137,58 @@
+ 		int iTowns = 0;
+ 		Vector vTownMin[ROAM_TOWNS];
+ 		Vector vTownMax[ROAM_TOWNS];
++
++		// One bot and one player (CHANGE 20), by the bot's edict index: the player it is set on and the player it is sent to, 0 for none.
++		int iTarget[MAX_PLAYERS + 1] = {};
++		int iWalkUp[MAX_PLAYERS + 1] = {};
++
++		// The wanted (CHANGE 20), by the player's edict index: the teams whose bots attack him on sight, bit (team - 1); and whom no bot attacks.
++		int iWanted[MAX_PLAYERS + 1] = {};
++		int iSpared[MAX_PLAYERS + 1] = {};
++		int iWantedTeams = 0;
+ 	};
+ 
+ 	RoamSettings g_Roam;
++
++	// ONE BOT, ONE PLAYER, AND THE WANTED (CHANGE 20). Four cvars the plugins set, read here once a second, all edict indices, a space
++	// between the entries. One that does not exist reads "" and changes nothing.
++	//   tsrp_roambots_targets   "<bot>:<player>": the roamer fights this player, whatever team either is on, until the entry is gone
++	//   tsrp_roambots_walkup    "<bot>:<player>": the roamer walks up to this player, in no fight, and stands facing him
++	//   arp_h9_wanted_for       "<player>:<teams>": the bots of these teams, bit (team - 1), attack him on sight
++	//   arp_h9_wanted_spare     "<player>": no bot attacks him, whatever else is said (he is cuffed or in jail)
++	// The first two are tsrp_roambots.sma's, the other two Apollo RP's ARP_H9Wanted.sma's, and these hold for every bot in TS.
++	void RoamReadPairs(const char* szCvar, int (&iTable)[MAX_PLAYERS + 1], const bool bOn)
++	{
++		for (int& i : iTable)
++			i = 0;
++
++		const char* p = bOn ? CVAR_GET_STRING(szCvar) : nullptr;
++
++		while (p != nullptr && *p != 0)
++		{
++			char* pEnd = nullptr;
++			const long iKey = std::strtol(p, &pEnd, 10);
++			if (pEnd == p)
++				break;
++			p = pEnd;
++
++			long iValue = 1;
++
++			if (*p == ':')
++			{
++				iValue = std::strtol(p + 1, &pEnd, 10);
++				if (pEnd == p + 1)
++					break;
++				p = pEnd;
++			}
++
++			if (iKey >= 1 && iKey <= MAX_PLAYERS && iValue > 0)
++				iTable[iKey] = static_cast<int>(iValue);
++
++			while (*p == ' ')
++				p++;
++		}
++	}
+ 
+ 	// FACTION ROAMERS (CHANGE 15). tsrp_roambots.sma runs, beside its citizens, bots of the Middle Sea Republic and of the
+ 	// Insurrection, and says what each may fight and where it keeps to in two cvars it sets, read here once a second:
+@@ -256,9 +309,34 @@
+ 			g_Roam.iPause = std::min(std::max(iPause, 0), 100);
+ 
+ 			RoamReadFactions(g_Roam);
++
++			RoamReadPairs("tsrp_roambots_targets", g_Roam.iTarget, g_Roam.bOn);
++			RoamReadPairs("tsrp_roambots_walkup", g_Roam.iWalkUp, g_Roam.bOn);
++			RoamReadPairs("arp_h9_wanted_for", g_Roam.iWanted, gBotGlobals.IsMod(MOD_TS));
++			RoamReadPairs("arp_h9_wanted_spare", g_Roam.iSpared, gBotGlobals.IsMod(MOD_TS));
++
++			g_Roam.iWantedTeams = 0;
++			for (const int iTeams : g_Roam.iWanted)
++				g_Roam.iWantedTeams |= iTeams;
+ 		}
+ 
+ 		return g_Roam;
++	}
++
++	// Whether no bot may attack this client (arp_h9_wanted_spare, CHANGE 20).
++	bool LawSpares(edict_t* pClient)
++	{
++		const int iSlot = ENTINDEX(pClient);
++
++		return iSlot >= 1 && iSlot <= MAX_PLAYERS && RoamNow().iSpared[iSlot] != 0;
++	}
++
++	// Whether the bots of a team attack this client on sight (arp_h9_wanted_for, CHANGE 20).
++	bool LawWants(edict_t* pClient, const int iTeam)
++	{
++		const int iSlot = ENTINDEX(pClient);
++
++		return iSlot >= 1 && iSlot <= MAX_PLAYERS && iTeam >= 1 && iTeam <= 30 && (RoamNow().iWanted[iSlot] & (1 << (iTeam - 1))) != 0;
+ 	}
+ 
+ 	// Powerups (CHANGE 10): whether a bot may walk to a TS powerup and use one. Not while the
+@@ -2808,6 +2886,8 @@
+ 	m_iRoamAttackerId = 0;
+ 	m_fRoamHurtTime = 0.0f;
+ 	m_fRoamNextFists = 0.0f;
++	m_pRoamSeeks = nullptr;
++	m_vRoamSeekFrom = Vector(0, 0, 0);
+ 
+ 	// The Mech's weapons are announced again with the next life's ResetHUD (CHANGE 13).
+ 	m_Mech.reset();
+@@ -4967,6 +5047,19 @@
+ 
+ 	m_CurrentLookTask = BOT_LOOK_TASK_LOOK_AROUND;
+ 
++	// set on a player it does not see, or sent to one: its way leads to him (CHANGE 20)
++	if (m_pRoamSeeks != nullptr)
++	{
++		m_vRoamSeekFrom = EntityOrigin(m_pRoamSeeks);
++		const int iNear = NearestWaypointToOrigin(m_vRoamSeekFrom, m_iLastFailedWaypoint, &m_FailedGoals);
++
++		if (iNear != -1 && iNear != m_iCurrentWaypointIndex)
++			AddTask(CBotTask(BOT_TASK_FIND_PATH, iSchedule, nullptr, iNear, -1));
++		else
++			AddTask(CBotTask(BOT_TASK_FACE_EDICT, iSchedule, m_pRoamSeeks, 0, 1.0f));
++		return;
++	}
++
+ 	if (RANDOM_LONG(1, 100) <= roam.iPause)
+ 	{
+ 		// stand and look one way for a while, at eye height
+@@ -5094,8 +5187,12 @@
+ 		fNow - m_fRoamHurtTime > roam.fDefendTime))
+ 		m_pRoamAttacker = nullptr;
+ 
++	// an enemy who is one no longer (he was spared, the plugin took the bot off him, his bounty is gone) is let be (CHANGE 20)
++	if (m_pEnemy != nullptr && !FNullEnt(m_pEnemy) && (m_pEnemy->v.flags & FL_CLIENT) && !RoamIsEnemy(m_pEnemy))
++		m_pEnemy = nullptr;
++
+ 	// fighting its attacker back with its hands: TS wields them on "weapon_0" (a faction roamer or an insurgent fights armed)
+-	if (!RoamFightsArmed() && m_pEnemy != nullptr && m_pEnemy == m_pRoamAttacker && !RoamHoldsMelee() &&
++	if (!RoamFightsArmed() && m_pEnemy != nullptr && (m_pEnemy == m_pRoamAttacker || m_pEnemy == RoamTarget()) && !RoamHoldsMelee() &&
+ 		m_fRoamNextFists <= fNow)
+ 	{
+ 		m_fRoamNextFists = fNow + ROAM_FISTS_AGAIN;
+@@ -5113,7 +5210,121 @@
+ 		return true;
+ 	}
+ 
++	if (RoamSeek(fNow))
++		return true;
++
+ 	RoamCheckProgress(fNow);
++
++	return false;
++}
++
++// The client of an edict index while he is on the server and alive; null for none (CHANGE 20).
++edict_t* CBot::RoamLivingClient(const int iSlot) const
++{
++	if (iSlot < 1 || iSlot > gpGlobals->maxClients)
++		return nullptr;
++
++	edict_t* pClient = INDEXENT(iSlot);
++
++	if (pClient == nullptr || pClient == m_pEdict || pClient->free || !(pClient->v.flags & FL_CLIENT) || !EntityIsAlive(pClient))
++		return nullptr;
++
++	return pClient;
++}
++
++// The player the plugin set this roamer on (tsrp_roambots_targets, CHANGE 20), while he is alive.
++edict_t* CBot::RoamTarget() const
++{
++	const int iSlot = ENTINDEX(m_pEdict);
++
++	return (iSlot >= 1 && iSlot <= MAX_PLAYERS) ? RoamLivingClient(RoamNow().iTarget[iSlot]) : nullptr;
++}
++
++// The player the plugin sent this roamer to (tsrp_roambots_walkup, CHANGE 20), while he is alive.
++edict_t* CBot::RoamWalkUp() const
++{
++	const int iSlot = ENTINDEX(m_pEdict);
++
++	return (iSlot >= 1 && iSlot <= MAX_PLAYERS) ? RoamLivingClient(RoamNow().iWalkUp[iSlot]) : nullptr;
++}
++
++// A roamer on its way to one player (CHANGE 20): the one it is set on, until it sees and fights him, or the one it was sent to. It
++// drops what it was doing, takes the waypoints to him, and again when he has moved off; the last stretch to a player it was sent to
++// goes straight at him, and beside him it stands and faces him. True while it goes straight or stands: this frame is settled then.
++bool CBot::RoamSeek(const float fNow)
++{
++	edict_t* pTarget = RoamTarget();
++	edict_t* pSeeks = pTarget;
++
++	// in a fight it is on its way to nobody; with an attacker it goes on no errand
++	if (m_pEnemy != nullptr)
++		pSeeks = nullptr;
++	else if (pSeeks == nullptr && RoamAttacker() == nullptr)
++		pSeeks = RoamWalkUp();
++
++	if (pSeeks != m_pRoamSeeks)
++	{
++		m_pRoamSeeks = pSeeks;
++
++		if (m_pEnemy == nullptr)
++		{
++			RoamForgetWay();
++			RoamProgressFrom(fNow);
++
++			// it turns to the player it was set on, and so sees him
++			if (pTarget != nullptr)
++				AddPriorityTask(CBotTask(BOT_TASK_FACE_EDICT, 0, pTarget, 0, 1.0f));
++		}
++
++		if (pSeeks != nullptr)
++			m_vRoamSeekFrom = EntityOrigin(pSeeks);
++	}
++
++	if (pSeeks == nullptr)
++		return false;
++
++	const Vector vHim = EntityOrigin(pSeeks);
++
++	if (pSeeks != pTarget)
++	{
++		const Vector vTo = vHim - pev->origin;
++		const float fDistance = vTo.Length2D();
++
++		if (fDistance < ROAM_WALKUP_STRAIGHT && std::fabs(vTo.z) < 64.0f)
++		{
++			TraceResult tr;
++			TRACE_HULL(pev->origin, vHim, ignore_monsters, human_hull, m_pEdict, &tr);
++
++			if (!tr.fStartSolid && tr.flFraction >= 1.0f)
++			{
++				const float fYaw = std::atan2(vTo.y, vTo.x) * (180.0f / 3.14159265f);
++
++				pev->v_angle = Vector(0.0f, fYaw, 0.0f);
++				pev->angles = pev->v_angle;
++				pev->ideal_yaw = fYaw;
++				pev->button = 0;
++
++				StopMoving();
++				m_fMoveSpeed = fDistance > ROAM_WALKUP_NEAR ? RoamNow().fWalk * ROAM_WALKUP_HURRY : 0.0f;
++				m_fStrafeSpeed = 0.0f;
++
++				if (m_fMoveSpeed > 0.0f)
++					pev->button |= IN_FORWARD;
++
++				if (!m_Tasks.NoTasksLeft())
++					RoamForgetWay();
++
++				RoamProgressFrom(fNow);
++				return true;
++			}
++		}
++	}
++
++	if ((vHim - m_vRoamSeekFrom).Length() > ROAM_WALKUP_MOVED)
++	{
++		m_vRoamSeekFrom = vHim;
++		RoamForgetWay();
++	}
+ 
+ 	return false;
+ }
+@@ -5243,6 +5454,14 @@
+ 
+ 	if (pEntity->v.takedamage == DAMAGE_NO || (pEntity->v.effects & EF_NODRAW) || !EntityIsAlive(pEntity))
+ 		return false;
++
++	// The player the plugin set it on and the players its team wants are its enemies whatever team they are on; a spared one is
++	// nobody's (CHANGE 20).
++	if (LawSpares(pEntity))
++		return false;
++
++	if (pEntity == RoamTarget() || LawWants(pEntity, pev->team))
++		return true;
+ 
+ 	// A faction roamer (CHANGE 15) never fights one of its own team, its attacker included; its enemies are its attacker and
+ 	// the players and bots of the teams the plugin gives it, whatever the insurgency is. A client no team is set on yet is
+@@ -5295,6 +5514,10 @@
+ bool CBot::RoamWantsFight() const
+ {
+ 	if (RoamAttacker() != nullptr || MonstersAbout())
++		return true;
++
++	// one player it is set on, or somebody its team wants (CHANGE 20)
++	if (RoamTarget() != nullptr || (pev->team >= 1 && pev->team <= 30 && (RoamNow().iWantedTeams & (1 << (pev->team - 1))) != 0))
+ 		return true;
+ 
+ 	const int iFactionHostile = RoamFactionHostile();
+@@ -11199,7 +11422,7 @@
+ 
+ 		if (!bFighting)
+ 		{
+-			const float fWalk = roam.fWalk;
++			const float fWalk = m_pRoamSeeks != nullptr ? roam.fWalk * ROAM_WALKUP_HURRY : roam.fWalk;
+ 			const float fMove = std::sqrt(m_fMoveSpeed * m_fMoveSpeed + m_fStrafeSpeed * m_fStrafeSpeed);
+ 
+ 			m_fIdealMoveSpeed = fWalk;
+@@ -11700,6 +11923,13 @@
+ 			// would already return true before a later-placed cloak check could ever run.
+ 			if (pEntity->v.rendercolor == Vector(40, 120, 255))
+ 				return false;
++
++			// The spared and the wanted of Apollo RP, ahead of the teams (CHANGE 20).
++			if (LawSpares(pEntity))
++				return false;
++
++			if (LawWants(pEntity, pev->team))
++				return true;
+ 
+ 			// Teams, before anything else.
+ 			//
+diff --git a/dlls/bot.h b/dlls/bot.h
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -3191,6 +3191,12 @@
+ 	int RoamFactionTowns() const;
+ 	bool RoamFightsArmed() const;
+ 	int RoamGoalIn(int iTowns);
++	// One bot and one player (rcbot-patch CHANGE 20, bot.cpp): the player the plugin set this roamer on, the one it sent it to, and
++	// the way there.
++	edict_t* RoamLivingClient(int iSlot) const;
++	edict_t* RoamTarget() const;
++	edict_t* RoamWalkUp() const;
++	bool RoamSeek(float fNow);
+ 
+ 	// Monsters (rcbot-patch CHANGE 16, bot.cpp): a bot a monster hurts turns to it.
+ 	void MonsterThink();
+@@ -3208,6 +3214,8 @@
+ 	int m_iRoamAttackerId;      // his userid: a slot someone else takes later is not him
+ 	float m_fRoamHurtTime;      // when he last hurt it
+ 	float m_fRoamNextFists;     // when it next asks for its fists while fighting him back
++	edict_t* m_pRoamSeeks;      // the player it is on its way to
++	Vector m_vRoamSeekFrom;     // where he was when its way to him was made
+ 
+ 	// Mech weapons (rcbot-patch CHANGE 13, bot.cpp, MECH WEAPONS): a bot that carries the M60 and the Mech rocket launcher
+ 	// alternates between them in a fight, and fires the launcher itself: one press, at the target's feet, led.
+diff --git a/dlls/bot_commands.cpp b/dlls/bot_commands.cpp
+--- a/dlls/bot_commands.cpp
++++ b/dlls/bot_commands.cpp
+@@ -1826,7 +1826,34 @@
+ 		return BOT_CVAR_ERROR;
+ 	}
+ 
+-	edict_t* pEdict = (*g_engfuncs.pfnCreateFakeClient)(gBotGlobals.m_Bots[iBotIndex].m_Profile.m_szBotName);
++	// A roaming citizen joins finished (CHANGE 20): its name, its face and the name of its team are what tsrp_roambots.sma wrote into
++	// these cvars before it asked for the bot, so nothing about it changes after the join. Each serves one bot and is emptied here.
++	char szNextName[32] = "";
++	char szNextFace[64] = "";
++	char szNextTeam[32] = "";
++
++	if (gBotGlobals.IsMod(MOD_TS) && CVAR_GET_FLOAT("tsrp_roambots_active") > 0.0f)
++	{
++		const auto take = [](const char* szCvar, char* szOut, const size_t iSize)
++		{
++			const char* szValue = CVAR_GET_STRING(szCvar);
++
++			if (szValue != nullptr && *szValue != 0)
++			{
++				snprintf(szOut, iSize, "%s", szValue);
++				CVAR_SET_STRING(szCvar, "");
++			}
++		};
++
++		take("tsrp_roambots_next_name", szNextName, sizeof(szNextName));
++		take("tsrp_roambots_next_face", szNextFace, sizeof(szNextFace));
++		take("tsrp_roambots_next_team", szNextTeam, sizeof(szNextTeam));
++	}
++
++	if (szNextName[0] != 0)
++		szName = szNextName;
++
++	edict_t* pEdict = (*g_engfuncs.pfnCreateFakeClient)(szNextName[0] != 0 ? szNextName : gBotGlobals.m_Bots[iBotIndex].m_Profile.m_szBotName);
+ 
+ 	if (FNullEnt(pEdict))
+ 	{
+@@ -1927,6 +1954,13 @@
+ 
+ 	if (gBotGlobals.m_iFaces > 0 && !pBot->m_Profile.m_szModel)
+ 		c_skin = gBotGlobals.m_szFaces[RANDOM_LONG(0, gBotGlobals.m_iFaces - 1)];
++
++	if (szNextFace[0] != 0)
++		c_skin = szNextFace;
++
++	// TS keeps a player on the team his "team" key names when he is put in the server
++	if (szNextTeam[0] != 0)
++		(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "team", szNextTeam);
+ 
+ 	(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "rate", "5000");
+ 	(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "cl_updaterate", "30");

@@ -50,7 +50,8 @@ char *static_allocator::find_pattern(char *pattern, size_t len)
 {
 	for (auto p : m_pages) {
 		for (char *c = (char *)p, *e = c + Pagesize - len; c < e; c++) {
-			if (mem_compare(c, pattern, len))
+			// exact: the pattern holds an address, and a 2A byte in it is no wildcard here
+			if (!Q_memcmp(c, pattern, len))
 				return c;
 		}
 	}

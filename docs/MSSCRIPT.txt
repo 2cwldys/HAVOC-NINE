@@ -1,0 +1,493 @@
+MSSCRIPT -- the script system, and how to add to it
+===================================================
+
+msscript runs Master Sword Classic's script language inside The Specialists. Monsters, items, chests, effects and talking NPCs are text
+files that can be changed without a compiler. This guide says how the system works, where each kind of addition goes, and how to try it.
+
+    The monsters and their numbers        docs\MSSCRIPT_MONSTERS.txt
+    Building, folders, licences           msscript\README.md
+    Every command and cvar                docs\COMMANDS.txt
+    The quest and dialog maker            tools\dialog_maker\README.txt, CLI.txt
+    Rolled gear, the Mars strike          msscript\design\rolled-gear.md, strike-mars.md
+
+    1. What it is and where it runs          7. Place monsters on a map
+    2. Where things go                       8. Dialog and quests
+    3. The language in short                 9. Quests over several maps
+    4. Change a monster's abilities         10. Build, test, install
+    5. Add a new monster                    11. When it does not work
+    6. Add an item                          12. Rules
+
+Paths beginning with msscript\ are in this repository. "The game's ts folder" is H9XASH\ts.
+
+
+1. WHAT IT IS AND WHERE IT RUNS
+-------------------------------
+msscript_mm.dll is a Metamod plugin. It holds Classic's interpreter and monster code, and our own systems around them (characters, classes,
+abilities, strikes, loot, quests). The map's name decides what it does:
+
+    adv_...                                 adventure: everything
+    rp_..., tsrp_..., ..._rp_..., ..._tsrp_...   roleplay: characters, gear, mutants in dark corners, quests. Apollo RP runs beside it
+    any other map                           only the mutants that turn up now and then (msscript_mutants_all 0 turns them off);
+                                            none on ts_ maps (msscript_mutants_not)
+
+msscript_mode (adventure, rp, survival, off) overrides the name. Set it before the map loads.
+
+How Classic's code was made to fit The Specialists:
+ * Classic's source files are in msscript\src\core and src\monsters, close to the original. In src\core our changes stand between
+   #ifndef MSSCRIPT and #endif, so a newer Classic can be compared line by line.
+ * Players, weapons, health and damage stay The Specialists' own. A TS bullet that hits a monster is turned into a hit of Classic's (pierce for
+   most guns), and a monster's blow into TS damage (src\plugin\tsgame.cpp).
+ * Classic's effects need Classic's client. Ours run on the server instead and are drawn with things every client knows: lights, sprites,
+   beams, shakes (src\host\clientscripts.cpp). An effect that cannot be drawn is named once in the console.
+ * Classic's numbers were made for swords and 25 health. Ours are for guns and 100 health. In our scripts the old number stands behind the new
+   one as a comment: hp 320 //was 800.
+
+
+2. WHERE THINGS GO
+------------------
+Scripts are looked for in msscript\scripts first, then in msscript\scripts-classic. A script of ours with the same name is used in place of
+Classic's. Never change a file in scripts-classic: copy it to the same path in scripts and change the copy.
+
+    To add or change                   Put it in
+    a monster                          scripts\monsters\NAME.script
+    something a monster throws         scripts\items\proj_NAME.script
+    something a monster calls          scripts\monsters\summon\NAME.script
+    poison, fire and other effects     scripts\effects\NAME.script
+    how an effect looks                scripts\...\NAME_cl.script
+    an item                            scripts\items\NAME.script, and section 6
+    a gun                              scripts\items\gun_NAME.script (TS_WEAPON: the TS weapon it is held as)
+    a chest's contents                 scripts\chests\h9_testchest.script
+    NPCs to talk to, quests            tools\dialog_maker (section 8)
+    which monsters a map loads         src\host\world.cpp: MSHOST_MONSTERS, MSHOST_MUTANTS
+    which mutants turn up, how often   src\plugin\lurkers.cpp: s_Kinds
+    the dark spots of a roleplay map   export-map\darkspots.mjs writes ts\addons\msscript\mutants\MAP.txt
+    what a kill leaves                 src\plugin\pickups.cpp (fuel, grenades), ammo.cpp (ammo), difficulty.cpp (health)
+    how hard adventure maps are        src\plugin\difficulty.cpp, cvar msscript_difficulty
+    classes and what they start with   src\character\classes.cpp
+    abilities of the classes           src\plugin\abilities.cpp
+    a system of our own                a new file in src\plugin, called from src\plugin\plugin.cpp
+    what is installed                  tools\package.mjs
+
+In the game the scripts are in ts\msscript\scripts. They are plain text there too. A change in that folder is the quickest way to try
+a number, but the next install writes over it: bring it back to msscript\scripts.
+
+
+3. THE LANGUAGE IN SHORT
+------------------------
+A script is a list of blocks. A block with a name is an event; the one without a name runs as the script is loaded.
+
+    {
+        const DMG_CLAW 12                   a number that does not change. The FIRST const of a name wins
+        setvard AM_ANGRY 0                  a variable
+    }
+
+    #include monsters/base_monster_new      everything the base can do: walk, hunt, attack, die
+
+    { npc_spawn                             runs as the monster is made
+        name a|Crawler Mutant               article, bar, name
+        hp 320
+    }
+
+    { attack_claw1                          called by the model's animation as the claw lands
+        callevent npcatk_dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_CLAW 80 slash
+    }
+
+ * An event that stands twice runs twice: first the one, then the other. So a script can add to an event of its base. With [override] it takes
+   the base's place: { [override] npc_spawn.
+ * if without brackets ends the event when it is not true. Everything below it is skipped:
+        if AM_ANGRY
+        playsound 0 10 SOUND_ROAR           only when angry, and so is every line after it
+   With brackets and braces it is an ordinary if: if ( AM_ANGRY ) { ... } else { ... }. With brackets and a command on the same line it decides that
+   command only.
+ * callevent NAME runs an event now, callevent 2.5 NAME in 2.5 seconds. An event that calls itself with a delay is a loop. Begin it with
+   if $get(ent_me,isalive), so that it ends with the monster.
+ * $rand(5,9) is a whole number, $randf(5,9) any number. ent_me is the monster, NPCATK_TARGET the one it hunts, PARAM1 and up are what the
+   event was given.
+ * // begins a comment.
+
+Events a monster's script often uses:
+
+    npc_spawn                as it is made: name, model, health, size
+    npc_post_spawn           a second later: takedmg, speed. Set these here, the base sets its own before
+    npc_targetsighted        again and again while it sees its target
+    npc_selectattack         before a blow: choose ANIM_ATTACK
+    game_dodamage            its blow is over. PARAM1 1: it hit, PARAM2 whom
+    game_struck              it was hit
+    game_death               it died
+    my_target_died           it killed its target
+
+Every command is in msscript\src\core\scriptcmds.cpp and src\monsters\npcscript.cpp.
+
+
+4. CHANGE A MONSTER'S ABILITIES
+-------------------------------
+Open scripts\monsters\NAME.script. docs\MSSCRIPT_MONSTERS.txt lists the file of each monster and the names of its numbers.
+
+NUMBERS
+
+    hp 320                           health
+    const DMG_CLAW1 $rand(9,16)      what a blow does
+    const FREQ_BARF $randf(10,20)    seconds between two uses of an ability
+    setvard ATTACK_HITCHANCE 80      how often a blow hits, in percent
+    setvard ATTACK_RANGE 60          how near it goes before it strikes
+    setvard ATTACK_HITRANGE 120      how far the blow reaches
+    setvard NPC_GIVE_EXP 70          XP. A kill pays about 6 times this (MSSCRIPT_MONSTERS.txt)
+    setvard NPC_SIGHT_RANGE 2000     how far it sees
+    movespeed 1.1                    how fast it walks, in npc_post_spawn
+    setanim.framerate 1.5            how fast it moves and strikes, in npc_post_spawn
+    takedmg fire 1.5                 what a kind of damage does to it: 2 double, 0 nothing. In npc_post_spawn
+
+    The kinds: pierce (bullets, knives), slash, blunt, lightning (Shock), fire (Thermal), cold (Cryo), poison, acid, holy. "all" is
+    multiplied with the others: takedmg all 0.5 and takedmg fire 2 make fire do its full damage.
+
+TAKE AN ABILITY AWAY. Find the event that does it, and the callevent that starts it. Take out the callevent, or make its FREQ very large.
+
+ADD AN ABILITY. An ability is a loop that waits, looks whether it can be used, and does something. This one is a shock for
+whoever it hunts, when he is near. The same lines work in any monster that is built on base_monster_new:
+
+    {
+        const DMG_PULSE 15
+        const PULSE_RADIUS 200
+        const FREQ_PULSE $randf(8,12)
+    }
+
+    { npc_targetsighted
+        if !PULSE_STARTED                               once only
+        setvard PULSE_STARTED 1
+        callevent FREQ_PULSE do_pulse
+    }
+
+    { do_pulse
+        if $get(ent_me,isalive)
+        callevent FREQ_PULSE do_pulse                   the next one
+        if $get(NPCATK_TARGET,isalive)
+        if $get(NPCATK_TARGET,range) < PULSE_RADIUS
+        playsound 0 10 SOUND_ANGRY3                     a sound the monster already has
+        effect glow ent_me (80,160,255) 128 0.5 0.5
+        dodamage NPCATK_TARGET direct DMG_PULSE 100% ent_me lightning
+    }
+
+    (The words on the right are for this guide. In a script they need // before them.)
+
+    To hit everybody near it instead of its target alone, the last line is
+        dodamage $get(ent_me,origin) PULSE_RADIUS DMG_PULSE 100% 0 reflective lightning
+    as the Burner's burst does it. The 0 is how much weaker it gets with the distance: 0 not at all, 1 evenly down to nothing at the edge.
+    The harness of section 10 does not show this kind of damage on its player. Try it in the game.
+
+BUILDING BLOCKS that are there already. The file is where to see one at work.
+
+    poison, fire, acid on the target     applyeffect PARAM2 effects/dot_poison SECONDS $get(ent_me,id) DAMAGE
+                                         also dot_fire, dot_acid, dot_poison_blind              crawler_mutant, burner_mutant
+    throw something                      tossprojectile TARGET SPEED DAMAGE 0 proj_fire_ball $vec(0,48,62)
+                                         also proj_spore, proj_glob                             stealth_mutant, shambler_mutant
+    a ball that follows the player       createnpc monsters/summon/acid_ball_guided ...         ravager_mutant_acid
+    a cloud that stays                   createnpc monsters/summon/npc_poison_cloud2 ...        revenant_mutant
+    push or throw a player               addvelocity PARAM2 $relvel(-400,-100,50)               crawler_mutant
+    call other monsters                  createnpc monsters/leaper_mutant PLACE ...             shambler_mutant, boss_mech
+    leap                                 addvelocity ent_me $relvel(0,400,300)                  leaper_mutant
+    charge                                                                                      brute_mutant_toxic, boss_mech
+    become invisible                     setprop ent_me rendermode 2, renderamt                 stealth_mutant
+    heal from what it hurts              givehp, in game_damaged_other                          revenant_mutant
+    get up once more after death                                                                revenant_mutant
+    phases by its health                                                                        boss_mech
+
+COMBAT SHIELDING (docs\ARP_SHIELDING.txt) is an item that a player can have on. A script has nothing to do for it: every damage meets it, dodamage and
+xdodamage as well as drainhp, givehp with a negative number and setprop health. What comes with a blow belongs into game_dodamage or
+game_projectile_hitnpc, as in the files above: applyeffect does nothing there while his shielding took that blow whole, and PARAM1 is 1, a hit.
+An applyeffect without a blow (a cloud, a breath) takes hold, and its damage meets the shielding. A script that wants to know:
+
+    if ( $get(PARAM2,shielded) )         1: a player whose shielding is on. 0 for everybody else and for monsters
+
+This is not the shield that the classes of the adventure have. setprop health with 0 goes past it: he dies whatever he has on.
+
+A sound, sprite, model or script that is used later must be known as the map starts: precache FILE in the first block, or
+precachefile SCRIPT in { game_precache. What a tossprojectile names is loaded by itself.
+
+
+5. ADD A NEW MONSTER
+--------------------
+The short way is a variant of one that exists. This is a whole script, scripts\monsters\shock_crawler.script:
+
+    // HAVOC 9: the SHOCK CRAWLER: the Crawler Mutant with an electric shock.
+    {
+        const NPC_BASE_EXP 100
+        const DMG_CLAW1 $rand(10,18)
+        ... the three constants of section 4
+    }
+
+    #include monsters/crawler_mutant
+
+    { [override] crawler_spawn
+        name a|Shock Crawler
+        setmodel monsters/k_larva.mdl
+        hp 400
+        race demon
+        width 32
+        height 48
+        roam 1
+        hearingsensitivity 6
+    }
+
+    { npc_post_spawn
+        takedmg lightning 0.0
+        takedmg cold 1.5
+    }
+
+    ... the two events of section 4
+
+Its constants stand before the #include, so they win over the Crawler's. race demon keeps the mutants from fighting each other.
+
+Then:
+ 1. src\host\world.cpp: add monsters/shock_crawler to MSHOST_MUTANTS (a mutant) or MSHOST_MONSTERS (any other). Only a monster in
+    these lists can appear on a map. To try it without a build, set ms_dynamicnpc "monsters/shock_crawler" before the map loads: it
+    then loads that monster and none of the others.
+ 2. tools\package.mjs: add it to MONSTERS. The tool runs the script and installs every file it asks for.
+ 3. Should it turn up by itself? src\plugin\lurkers.cpp, s_Kinds: its weight on roleplay maps, its weight in the other modes, and
+    whether it needs a wide spot.
+ 4. A model of its own: build it into msscript\models\monsters (models\monsters\build.mjs), name it msscript/monsters/NAME.mdl. Its
+    animations must have the names the script uses, and the events (attack_claw1 ...) at the right frames.
+ 5. Write its abilities into docs\MSSCRIPT_MONSTERS.txt and run node tools\monster-table.mjs --write in msscript for its numbers.
+ 6. scripts-classic\README.txt and CREDITS.md, when it comes from a script or a model of Classic's.
+
+
+6. ADD AN ITEM
+--------------
+An item's script is read, not run. The shortest one is scripts\items\ship_fuel.script:
+
+    {
+       const BELONGING "Ship Fuel"          the Apollo RP item it becomes when it is taken
+    }
+    { game_spawn
+       name a|Ship Fuel
+       desc A canister of fuel for a ship. It goes into your belongings.
+       groupable 100                        how many lie on one stack
+    }
+
+There is ONE inventory. An item with BELONGING is an item of Apollo RP and works on every map. For something to fetch in a quest that is the right
+kind:
+ 1. Register the item in Apollo RP (ARP_RegisterItem, docs\ARP_ITEMS.txt).
+ 2. When nobody should be able to lose it: configs\arp\inventory.ini, the word quest in the fourth field (docs\ARP_INVENTORY.txt, QUEST ITEMS).
+ 3. The script above, with the item's exact name in BELONGING. It is needed only when monsters, chests or caches of msscript give the item. A quest can
+    ask for any Apollo RP item without one, as "arp:NAME".
+ 4. tools\package.mjs: add it to ITEMS.
+ 5. Where it comes from, whichever fits:
+      a chest of a quest          "stores" in the dialog maker (section 8)
+      a monster's body            giveitem NAME in the monster's npc_spawn
+      some kills                  src\plugin\pickups.cpp, as FuelDrop does it
+      an adventure chest          scripts\chests\h9_testchest.script, addstoreitem
+
+A gun copies scripts\items\gun_ak47.script; its comments explain each line. A new TS weapon needs docs\ADDING_A_WEAPON.txt first.
+
+
+7. PLACE MONSTERS ON A MAP
+--------------------------
+    In the map            entities in the map file: info_ms_monster (one monster), info_ms_spawn (groups), info_ms_arena and info_ms_wave (a fight
+                          in waves), info_ms_boss, info_ms_objective, info_ms_hold, info_ms_cache. Every key is explained at the top of
+                          src\plugin\strike.cpp. The key "monster" is the script: monsters/shock_crawler
+    By themselves         mutants on roleplay maps and in the other modes (MSSCRIPT_MONSTERS.txt, 3)
+    By an admin           msscript_monster_place shock crawler      on the spot you look at
+    For a test            msscript_spawn monsters/shock_crawler     in front of you
+
+FROM MAP TO MAP. An exit leads the players to another adventure map, and an exit there leads them back. Two entities make it, with the names and keys Master
+Sword's maps have. Both are in ts_fgd.fgd.
+
+    msarea_transition     the exit, a volume: a doorway, the end of a tunnel
+      targetname            its name, for example to_tower
+      destname              the place it leads to, as players read it: The Tower
+      destmap               the map: adv_tower
+      desttrans             the entrance there: to_yard
+      master                shut until something is done: strike, or the name of an objective, arena, boss, hold or spawn, or a name that is fired
+    ms_player_spawn       a spot of an entrance, as many as you like
+      message               the entrance's name: to_yard
+      angles                the way the player looks
+
+    adv_yard:   msarea_transition to_tower   destmap adv_tower   desttrans to_yard       ms_player_spawn   message to_tower
+    adv_tower:  msarea_transition to_yard    destmap adv_yard    desttrans to_tower      ms_player_spawn   message to_yard
+
+ * The spots stand beside the exit, 48 units apart and off the walls. One inside the exit does no harm: an exit counts once the player has been out of it.
+ * The exit shows as a purple light in its own size, with a light on the floor and a hum. Nothing has to be placed for that. A shut one is dim and silent.
+ * An empty destmap leads back to the map and the entrance the players came from.
+ * A map that is not on the server is said to whoever walks in, and nothing happens.
+ * One player alone travels after msscript_travel_notice seconds, and stays when they walk out before. Several vote. Bots, and players who are loading or have no
+   character yet, do not count. Everybody comes along, also those who said no.
+ * The travellers keep their character, health, armour and shield. Until they reach a checkpoint of the new map the entrance is where they come back after a death.
+   Whoever joins later, or on another day, starts at the map's own starts.
+ * msscript_exits in the server console lists the exits, where they lead, whether they are open and who travelled.
+
+
+8. DIALOG AND QUESTS
+--------------------
+A story is a file with NPCs, what they say, places and quests. Make it in the window (tools\dialog_maker\run.cmd), by hand, or let an AI make it through the
+MCP server. h9dialog guide prints the whole form.
+
+    tools\dialog_maker\stories\STORY.json           the story itself: this one is kept and edited
+    tools\dialog_maker\stories\sound\...            recorded lines (mono .wav)
+    ts\msscript\scripts\stories\STORY\NPC.script    made by Install: the conversation in the script language
+    ts\msscript\stories\STORY.txt                   made by Install: who stands where, the places, the quests
+    ts\msscript\stories.txt                         the stories the server plays, one a line
+
+A line with a recorded sound plays it. Without one it is spoken by text to speech. The text is always shown.
+
+The server reads its stories as a map starts: an installed or changed story is played from the next map on. msscript_stories 0 takes the NPCs and quests out of
+the running map and 1 brings them back. msscript_story on the server's console lists them; /quests in chat shows a player the running quests.
+
+A QUEST is a list of steps, done in order:
+
+    reach    get to a place. Counts by itself
+    kill     a number of monsters: one kind (monsters/zombie), a family (monsters/crawler_mutant*), race:demon, or any. Counts by itself
+    use      press the use key at a thing, such as a crate. Counts by itself
+    bring    give an NPC a number of an item: the fetch quest. The answer with "quest Q advance" takes the items
+    talk     speak to an NPC: the answer with "quest Q advance"
+
+A kill counts for everybody who hurt the monster and has that step running, not only for the last hit.
+
+REWARDS: credits, items, XP. A reward that does not fit waits until there is room.
+
+AGAIN. "repeat" says whether a quest can be done once, always, or again after a time. "done" in a condition means finished at least once. A quest that was failed can be
+begun again, a "once" quest too.
+
+A CHEST of a story ("stores") has its own content for each character. It is filled again after its wait (a day, when the story does not say). What somebody leaves in it
+is gone when the map changes.
+
+WHAT AN ANSWER CAN ASK FOR ("when"): the state of a quest, an item, credits, level, a skill, the class, the job, team or faction of Apollo RP, the map,
+the mode, and notes the story made earlier. WHAT IT CAN DO ("do"): start, advance or end a quest, give and take items and credits, give XP, make a note, open
+a chest, run an event of the NPC's script. One quest opens the next with "when": ["quest first done"].
+
+APOLLO RP. Items of Apollo RP ("arp:NAME", and those with BELONGING such as ship_fuel), jobs, teams and factions need arp_h9_stories 1 in
+configs\arp\arp.cfg. The plugin ARP_H9Stories has to be in plugins.ini. With arp_h9_stories 0 such a condition is never true and such an item is never taken or given.
+
+HOW MUCH A CHARACTER HOLDS. Quests and their states are part of the character's save. On a central server that save may be 12288 bytes long; a longer one
+is not saved, and the server's log says so. A new character has about 900.
+
+WHERE TO PUT AN NPC. Stand at the place in the game and give msscript_story here PLAYER on the server's console. It prints the map and position for "at".
+
+LINK A QUEST TO A MONSTER. A kill step needs only the monster's script name. A new monster of section 5 is in the maker's list as soon as its
+script is in msscript\scripts\monsters. To have the NPC do something special, such as calling a boss, put an event into a script, name the script in the NPC's
+"include", and use "run event E" in an answer. The maker does not copy that script: put it below ts\msscript\scripts by hand, on every server that plays the story.
+
+APOLLO RP'S SALESMEN. With arp_h9_salesmen 1 (configs\arp\arp.cfg) the salesmen of Apollo RP's npcs.ini are msscript bodies: src\plugin\salesmen.cpp spawns
+scripts\h9\salesman.script beside each, gives it the NPC's model and name, walks it, and keeps the NPC (hidden, passable) where the body is, so that the shop,
+the plaque and the voice lines go on as before. They are not talked to like the NPCs above: the use key opens the shop. msscript_salesmen lists them.
+The link: the body's noise1 is ms_arp; the NPC's iuser2 is the body's entity, -1 while he is dead (the shop is closed and he says nothing) and 0 when he is no
+living salesman. Every NPC of Apollo RP that wears a player model counts, except the banks, ATMs, recruiters and terminals. A salesman keeps to his shop:
+ * He stands at his place facing the way npcs.ini set him, and every 20 to 45 seconds takes a stroll of up to 128 units, stays 3 to 7 seconds and goes back.
+ * A player within 160 units is looked at until he is further than 220.
+ * A blow, a hostile monster within 400 units or a shot within 600 runs him 320 units away from it; after 6 quiet seconds he walks back.
+ * Further than 640 units from his place, or stuck for 8 seconds on his way back, he is put back there while nobody within 1500 units sees it, or at once when
+   that has not been so for 30 seconds.
+ * His place is the NPC's origin, read again every time: when Apollo RP moves the NPC (arp_h9_npcmove, the Black Market and the Scrap Dealer) the body goes there.
+Killed, the shop is closed and he says nothing. After arp_h9_salesmen_respawn seconds (600, a fifth more or less) he is back, one time in two in another model of
+arp_h9_salesmen_models when his own is in that list. Apollo RP hears who killed him (arp_h9_salesman_killed, the server's console: ARP_H9Wanted gives five stars in a
+town, from the faction that holds it). arp_h9_salesmen 0 gives Apollo RP its NPCs back as they were. docs\ARP_H9_ADDITIONS.txt, 2.9, says what the dealers sell.
+
+
+9. QUESTS OVER SEVERAL MAPS
+---------------------------
+A quest belongs to the character, not to the map. What has been done is saved with the character and goes along over deaths, map changes and leaving
+the server. With a central character it goes to other central servers too. The other server must have the same story installed: without it the progress is kept but
+the quest does not move there. A server whose version of the story does not have the running step's id shows the quest at its first step. Characters that are kept on one
+server only do not go to others.
+
+GO TO A MAP. There is no step "change the map". A reach step does it: a place on the other map, where players arrive, with a radius that covers the
+arrival (16 to 4096 units, measured from the player's feet). The step is done as the player gets there, alive and with the character in play,
+by whatever way: ship, server browser or map change. The quest does not take the player
+there, so let the NPC or the step's text say where to go.
+
+REACH A LOCATION on a map is the same with a small radius (about 100). A place can have several spots, on one map or on several: any of them counts.
+
+KILL SOMEWHERE. A kill step counts on every map. Put a reach step before it, so that the kills begin to count after the player has arrived. Kills made
+elsewhere afterwards still count. For kills that can only happen on one map, name a monster that is only there.
+
+This story passes the maker's check. Somebody in the hive city wants fuel back that was lost on Mars:
+
+    "places": {
+      "mars": {"name": "the relay station on Mars", "at": [{"map": "adv_mars", "x": 0, "y": -1400, "z": 0, "radius": 512}]}
+    },
+    "quests": {
+      "parts": {
+        "title": "Lost Parts",
+        "repeat": "once",
+        "steps": [
+          {"id": "travel", "kind": "reach", "place": "mars", "text": "Travel to the relay station on Mars"},
+          {"id": "clear", "kind": "kill", "monster": "monsters/zombie", "count": 3, "text": "Kill 3 Mutants"},
+          {"id": "fuel", "kind": "bring", "npc": "mechanic", "item": "ship_fuel", "count": 3, "text": "Bring the Dock Mechanic 3 canisters of fuel"}
+        ],
+        "reward": ["credits 500", "xp best 100"]
+      }
+    }
+
+and the NPC on h9_tsrp_hive:
+
+    "mechanic": {
+      "name": "Dock Mechanic", "model": "player/prole_fem/prole_fem.mdl", "voice": "woman",
+      "at": [{"map": "h9_tsrp_hive", "x": -468, "y": 1895, "z": -306, "yaw": 0}],
+      "start": [
+        {"when": ["quest parts ready"], "line": "ready"},
+        {"when": ["quest parts running"], "line": "waiting"},
+        {"line": "hello"}
+      ],
+      "lines": {
+        "hello": {"say": "I sent a crew to the relay station on Mars. They never came back, and they had my fuel with them.", "answers": [
+          {"say": "I will look for them.", "when": ["quest parts can start"], "do": ["quest parts start"], "to": "waiting"},
+          {"say": "Not my problem.", "to": "end"}]},
+        "waiting": {"say": "Fly to Mars, find the station, and bring me three canisters of ship fuel.", "answers": [
+          {"say": "I am on it.", "to": "end"},
+          {"say": "I give up.", "do": ["quest parts fail"], "to": "end"}]},
+        "ready": {"say": "You made it back. Is that my fuel?", "answers": [
+          {"say": "Three canisters.", "do": ["quest parts advance"], "to": "thanks"},
+          {"say": "I need it myself for now.", "to": "end"}]},
+        "thanks": {"say": "Good work. Here is your pay.", "answers": [{"say": "Goodbye.", "to": "end"}]}
+      }
+    }
+
+"ready" comes first in "start": it is true when the player stands here at the bring step with the three canisters. Ship fuel is an item of Apollo RP, so this
+story needs arp_h9_stories 1.
+Try it without a game: h9dialog talk STORY, then use mechanic, 1, map adv_mars, reach mars, kill monsters/zombie 3, give ship_fuel 3, map h9_tsrp_hive, use mechanic, 1.
+
+An OBJECTIVE INSIDE ONE adv_ MAP (two switches open a door, hold a room) is the map's own: info_ms_objective and info_ms_hold, section 7. It starts over
+with the strike and is not saved with the character.
+
+
+10. BUILD, TEST, INSTALL
+------------------------
+From the msscript folder. A build takes the heavy-job lock first.
+
+    node build.mjs harness                     msharness.exe: runs scripts without a game
+    node build.mjs plugin                      msscript_mm.dll. Only after a change in src, not for scripts
+    node tools\monster-table.mjs               the monsters' numbers as the game has them
+
+Try a script without a game. It prints the sounds, the hits and, with --takedmg, what each kind of damage does:
+
+    build\msharness.exe monsters/shock_crawler --time 40 --at 100 --takedmg --health 5000 --dir scripts --dir scripts-classic
+
+    --at: how far the player stands from it. -v says everything. --watch prints where it is each second. --shielding 200: the player has combat
+    shielding of 200 points on.
+
+Install into a test copy of the game, never into one that is running:
+
+    node tools\package.mjs <ts folder>
+
+In the game: msscript_spawn and msscript_monster_place bring the monster, msscript_give an item, msscript_status says what is loaded,
+msscript_difficulty_show the multipliers.
+
+
+11. WHEN IT DOES NOT WORK
+-------------------------
+    "did not spawn"                            it is not in the list of section 5, step 1, or the script's name is wrong
+    it stands still or slides                  an animation name that the model does not have
+    it strikes and nothing happens             the model's animation has no event of that name. Copy the events of the model it is made from
+    the rest of an event does not run          an if without brackets above it was not true (section 3)
+    a number does not change                   a const before yours won. Put yours before the #include
+    takedmg does nothing                       it stands in npc_spawn and the base set its own after it. Use npc_post_spawn
+    a missing model or sound                   precache it (section 4), and look whether package.mjs said "file not found"
+    the mutants fight each other               they need the same race
+    a quest does not move                      msscript_story quests PLAYER says what the character has. The story must be in ts\msscript\stories.txt
+
+
+12. RULES
+---------
+ * scripts-classic stays as it is. Our changes are in scripts, with the old number as "was X".
+ * No sound, model or sprite of Half-Life's is shipped. sounds\make_replacements.mjs makes stand-ins.
+ * Plain ASCII in scripts, stories and item names.
+ * A new cvar or command goes into docs\COMMANDS.txt.
+ * Classic's scripts have no licence yet; LICENSE.md says how they are used. Whoever adds one of them names it in scripts-classic\README.txt.

@@ -8,6 +8,7 @@ import tempfile
 import time
 
 import numpy as np
+from PIL import Image
 
 from . import export, job as J, mdl_parts as MP, render as R, synth, verify
 from .build import Options, build_variant
@@ -72,6 +73,33 @@ def run(log=print) -> int:
                 step("donor round trip %s_%s" % (k, fam), ok)
             except Exception as e:
                 step("donor round trip %s_%s" % (k, fam), False, str(e))
+    # a stock model as the weapon: its texture coordinates must come out as 0..1 of the packed picture (bake.py samples them so;
+    # pixels here once drew the picture hundreds of times over), and its build must look like it
+    for fam, files in sorted(fams.items())[:2]:
+        k = "p" if "p" in files else sorted(files)[0]
+        try:
+            sm = load_model(files[k])
+            inside = bool(len(sm.uv)) and float(sm.uv.min()) >= -1e-6 and float(sm.uv.max()) <= 1.0 + 1e-6
+            step("a stock %s_%s as the weapon: texture coordinates 0..1" % (k, fam), inside,
+                 "%.3f..%.3f" % (float(sm.uv.min()), float(sm.uv.max())) if len(sm.uv) else "no coordinates")
+            from . import repair as RP
+            ws = Weapon(files[k], name="stock")
+            d = Donor(files[k])
+            fit = ws.fit(d)
+            rs = build_variant(d, ws, fit, Placement(), Options(kind=k, name="stock", target=900, texsize=128))
+            q = RP.look(ws, d, fit, Placement(), rs)
+            step("a stock %s_%s rebuilt looks like itself" % (k, fam), q["score"] < 0.25, "look score %.3f" % q["score"])
+        except Exception as e:  # noqa: BLE001
+            step("a stock %s_%s as the weapon" % (k, fam), False, str(e))
+    # a picture given with the weapon replaces the file's own
+    try:
+        pic = os.path.join(tmp, "red.png")
+        Image.new("RGB", (16, 16), (200, 20, 20)).save(pic)
+        mp = load_model(obj, pic)
+        px = np.asarray(mp.texture.convert("RGB"))
+        step("a picture given with the weapon is used", px.shape[:2] == (16, 16) and int(px[..., 0].mean()) == 200)
+    except Exception as e:  # noqa: BLE001
+        step("a picture given with the weapon is used", False, str(e))
     # builds
     w = Weapon(obj, name="selftest")
     for fam, files in sorted(fams.items()):

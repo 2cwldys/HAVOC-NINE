@@ -9,6 +9,8 @@
 #include <xs>
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Wanted>
 
 #define ALCOHOL_MULTIPLE 10
 
@@ -461,7 +463,8 @@ public _Tazer(id,ItemId)
 		return
 	}
 	
-	if(ARP_IsCop(Index))
+	// H9: police of another side are no police to the law of a town
+	if(ARP_IsCop(Index) && (!h9_town_law(id) || ARP_H9_SideOf(Index) == ARP_H9_SideOf(id)))
 	{
 		client_print(id,print_chat,"[ARP] You cannot tazer other cops.")
 		return
@@ -596,6 +599,7 @@ public _ELockpick(id,ItemId)
 	}
 	
 	client_print(id,print_chat,"[ARP] The electric lockpick opens the door.")
+	h9_crime_town(id,Index,H9_CRIME_LOCK)
 			
 	force_use(id,Index)
 	fake_touch(Index,id)
@@ -665,6 +669,7 @@ public LockMenuHandle(id,Key)
 		{
 			client_print(id,print_chat,"[ARP] You have opened the door.")
 			
+			h9_crime_town(id,g_Gun[id],H9_CRIME_LOCK)
 			force_use(id,g_Gun[id])
 			fake_touch(g_Gun[id],id)
 			
@@ -1239,7 +1244,8 @@ FindEmptyLoc(id,Origin[3],&Num)
 
 public _DoorBreaker(id,ItemId)
 {
-	if(!ARP_IsCop(id))
+	// H9: the members of the faction that holds a town are its police (arp_h9_town_law)
+	if(!h9_is_law(id))
 	{
 		client_print(id,print_chat,"[ARP] You are not a cop.")
 		return
@@ -1395,6 +1401,7 @@ public _Tape(id,ItemId)
 	get_user_name(id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s taped your mouth: you cannot talk.",Name)
 	H9_RestraintLog("taped the mouth of",id,Index)
+	h9_crime(id,Index,H9_CRIME_TIE)
 }
 
 H9_RemoveTape(id)
@@ -1463,6 +1470,7 @@ public _Rope(id,ItemId)
 	get_user_name(id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s tied you with a rope: you are pulled along behind him.",Name)
 	H9_RestraintLog("tied with a rope",id,Index)
+	h9_crime(id,Index,H9_CRIME_TIE)
 }
 
 // /untie: frees the person looked at within 100 units from his rope, no item needed

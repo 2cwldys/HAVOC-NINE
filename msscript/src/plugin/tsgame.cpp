@@ -15,9 +15,11 @@
 #include "Global.h"
 #include "Stats/Stats.h"
 #include "Stats/statdefs.h"
+#include "shielding.h" // combat shielding
 
 void *MSPlugin_PatchSlot(void **pVTable, int Slot, void *pNew);
 bool MSPlugin_ModuleIsReTS(const void *pAddress);
+void *MSPlugin_ModuleFunction(const void *pAddress, const char *pszName);
 void *MSHost_Private(edict_t *pent);
 float MSEquip_Protection(CBasePlayer *pPlayer);
 int MSEquip_HitSkill(CBasePlayer *pPlayer, int bitsDamageType);
@@ -32,6 +34,7 @@ void MSAbility_Dealt(CBasePlayer *pPlayer, float flDealt);								  // the super
 float MSShield_Absorb(CBasePlayer *pPlayer, float Damage);								  // shield.h: what is left for the health
 float MSDifficulty_DamageToPlayer();													  // difficulty.cpp: msscript_difficulty
 float MSDifficulty_HitOnMonster(CMSMonster *pMonster);
+void MSGore_Hit(CMSMonster *pMonster, entvars_t *pevInflictor, entvars_t *pevAttacker, TraceResult *ptr, const Vector *pDir, float flDamage, int bitsDamageType); // gore.cpp
 #include "eventlog.h" // MSHitLog_: the player's own hits, told in the event log
 #include "hitmath.h"  // CRIT_WEAPON_MULT
 
@@ -99,8 +102,8 @@ static const char *HitType(CBaseEntity *pOurs, int bits)
 }
 
 // The skill a TS weapon teaches when no wielded item says (MSEquip_HitSkill decides first: a gun item's class, a melee
-// item's skill, kung fu's Martial Arts), by the kind of damage TS reports: a gun held without an item trains
-// Primaries, TS's knife slash (its only DMG_SLASH) Small Arms, a blunt blow Martial Arts. Explosions teach nothing
+// item's skill, kung fu's Martial Arts, a gun's class by its TS weapon), by the kind of damage TS reports: a bullet of no known
+// gun trains Primaries, TS's knife slash (its only DMG_SLASH) Small Arms, a blunt blow Martial Arts. Explosions teach nothing
 // (they come by TakeDamage, without a blow).
 static int SkillOfTSDamage(int bits)
 {
@@ -195,6 +198,7 @@ static void __fastcall Hook_TraceAttack(void *pThis, void *, entvars_t *pevAttac
 			MSHitLog_Flush(pMonster);
 	}
 	float HPBefore = pMonster->pev->health;
+	MSGore_Hit(pMonster, pevAttacker, pevAttacker, ptr, &Dir, flDealt, bitsDamageType);
 	ApplyMultiDamage(pevAttacker, pevAttacker);
 	ALERT(at_console, "msscript: %s hit by %s for %.0f (TS's %.0f, %s%s): hp %.0f -> %.0f\n", pMonster->DisplayName(), pevAttacker ? STRING(pevAttacker->netname) : "?", flDamage, TSDamage,
 		Damage.sDamageType.c_str(), Crit ? ", critical" : "", HPBefore, pMonster->pev->health);
@@ -221,6 +225,7 @@ static bool __fastcall Hook_TakeDamage(void *pThis, void *, entvars_t *pevInflic
 		if (flDamage >= pMonster->pev->health)
 			MSHitLog_Flush(pMonster);
 	}
+	MSGore_Hit(pMonster, pevInflictor, pevAttacker, NULL, NULL, flDamage, bitsDamageType);
 	return pMonster->TakeDamage(pevInflictor, pevAttacker, flDamage, bitsDamageType) != 0;
 }
 
@@ -259,6 +264,7 @@ float MSHost_TypedDamage(CBasePlayer *pBy, CMSMonster *pMonster, float flDamage,
 		if (Dmg >= HPBefore)
 			MSHitLog_Flush(pMonster);
 	}
+	MSGore_Hit(pMonster, pBy ? pBy->pev : NULL, pBy ? pBy->pev : NULL, NULL, NULL, Dmg, bitsDamageType);
 	pMonster->TakeDamage(pBy ? pBy->pev : NULL, pBy ? pBy->pev : NULL, Dmg, bitsDamageType);
 	ALERT(at_console, "msscript: %s takes %.0f %s (%.0f x %.2f) from %s: hp %.0f -> %.0f\n", pMonster->DisplayName(), Dmg, pszType ? pszType : "generic", flDamage,
 		Factor, pBy ? STRING(pBy->pev->netname) : "?", HPBefore, pMonster->pev->health);
@@ -281,6 +287,8 @@ static void HookClass(void *pObject)
 	s_TakeDamage = (TakeDamage_f)MSPlugin_PatchSlot(pVTable, s_Slots.TakeDamage, (void *)&Hook_TakeDamage);
 	s_Killed = (Killed_f)MSPlugin_PatchSlot(pVTable, s_Slots.Killed, (void *)&Hook_Killed);
 	s_Hooked = s_TraceAttack && s_TakeDamage && s_Killed;
+	// combat shielding (host/shielding.cpp): the game's library counts its points (reTS dlls/h9_shielding.cpp); one without it has no such functions
+	MSShielding_SetReader((shieldabsorb_f)MSPlugin_ModuleFunction(pVTable, "H9Shielding_Absorb"), (shieldpoints_f)MSPlugin_ModuleFunction(pVTable, "H9Shielding_Points"));
 	ALERT(at_console, "msscript: TS's info_target hooked (%s slots %d %d %d)%s\n", s_Slots.TraceAttack == s_SlotsReTS.TraceAttack ? "reTS" : "original TS",
 		s_Slots.TraceAttack, s_Slots.TakeDamage, s_Slots.Killed, s_Hooked ? "" : ": FAILED");
 }
@@ -299,6 +307,26 @@ edict_t *MSHost_GameEntity()
 	if (idx > 0 && idx < MSHOST_MAX_ENTS)
 		s_TSObject[idx] = pEdict->pvPrivateData;
 	return pEdict;
+}
+
+// A thing of the game's that monsters go for (structures.cpp): its stand-in goes when the engine frees the edict, and what a
+// monster does to it is the game's object's own TakeDamage
+void MSPlugin_Adopt(edict_t *pEdict)
+{
+	s_TSObject[ENTINDEX(pEdict)] = pEdict->pvPrivateData;
+}
+int MSPlugin_ObjectTakeDamage(edict_t *pEdict, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
+{
+	if (!s_Hooked || !pEdict || !pEdict->pvPrivateData || flDamage <= 0)
+		return 0;
+	TakeDamage_f pfnTakeDamage = (TakeDamage_f)(*(void ***)pEdict->pvPrivateData)[s_Slots.TakeDamage];
+	float HPBefore = pEdict->v.health;
+	if (!pevInflictor)
+		pevInflictor = pevAttacker;
+	bool Took = pfnTakeDamage(pEdict->pvPrivateData, NULL, pevInflictor, pevAttacker, flDamage, bitsDamageType);
+	CBaseEntity *pAttacker = pevAttacker ? (CBaseEntity *)MSHost_Private(pevAttacker->pContainingEntity) : NULL;
+	ALERT(at_console, "msscript: %s hits a turret for %.0f: hp %.0f -> %.0f\n", pAttacker ? pAttacker->DisplayName() : "?", flDamage, HPBefore, pEdict->v.health);
+	return Took ? 1 : 0;
 }
 
 // The interpreter's monsters whose edicts the engine has freed (or freed and given to something else) lose their objects
@@ -327,15 +355,54 @@ void MSPlugin_EdictFreed(edict_t *pEdict)
 }
 
 // A monster hits a TS player: TS's own CBasePlayer::TakeDamage, in the player's vtable
+// What one player does to another: without the cuts that are meant for a monster's blow
+int MSHost_PlayerHurt(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
+{
+	if (!s_Hooked || !pPlayer || !pPlayer->pvPrivateData)
+		return 0;
+	void **pVTable = *(void ***)pPlayer->pvPrivateData;
+	TakeDamage_f pfnTakeDamage = (TakeDamage_f)pVTable[s_Slots.TakeDamage];
+	return pfnTakeDamage(pPlayer->pvPrivateData, NULL, pevInflictor, pevAttacker, flDamage, bitsDamageType) ? 1 : 0;
+}
+
+// Whether a blow is a player's or a bot's: he struck it, or what he owns did (a grenade, a turret)
+static bool ByPlayer(entvars_t *pevAttacker)
+{
+	if (!pevAttacker || !pevAttacker->pContainingEntity)
+		return false;
+	edict_t *pWho = pevAttacker->pContainingEntity;
+	if (ENTINDEX(pWho) > gpGlobals->maxClients && pevAttacker->owner)
+		pWho = pevAttacker->owner;
+	int idx = ENTINDEX(pWho);
+	return idx >= 1 && idx <= gpGlobals->maxClients;
+}
+
+// The server's h9_pvp_plain (reTS game.cpp, default 1): a player's or a bot's blow on a player is TS's own. A game library without it counts as 1
+static bool PvpPlain()
+{
+	cvar_t *pCvar = CVAR_GET_POINTER("h9_pvp_plain");
+	return !pCvar || pCvar->value != 0;
+}
+
 int MSHost_PlayerTakeDamage(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
 {
 	if (!s_Hooked || !pPlayer || !pPlayer->pvPrivateData)
 		return 0;
 	void **pVTable = *(void ***)pPlayer->pvPrivateData;
 	TakeDamage_f pfnTakeDamage = (TakeDamage_f)pVTable[s_Slots.TakeDamage];
+	// a player's or a bot's blow goes to TS as it is: the cuts below are for a monster's (TS's TakeDamage still gives the combat shielding its part)
+	if (ByPlayer(pevAttacker) && PvpPlain())
+		return pfnTakeDamage(pPlayer->pvPrivateData, NULL, pevInflictor, pevAttacker, flDamage, bitsDamageType) ? 1 : 0;
 	// the character's armour takes its part of a monster's blow first (src/plugin/equip.cpp)
 	CBaseEntity *pVictim = (CBaseEntity *)MSHost_Private(pPlayer);
 	flDamage *= MSDifficulty_DamageToPlayer(); // the difficulty's part first (difficulty.cpp), then the cuts below
+	// combat shielding stands before all of them. Something is left only when the blow broke it, so TS's TakeDamage finds none on
+	if (flDamage > 0)
+	{
+		flDamage = MSShielding_Take(pPlayer, pevInflictor, pevAttacker, flDamage, bitsDamageType);
+		if (flDamage <= 0)
+			return 1;
+	}
 	float Protection = pVictim && pVictim->IsPlayer() && MSHost_Adventure() ? MSEquip_Protection((CBasePlayer *)pVictim) : 0;
 	flDamage *= 1 - Protection;
 	// then the class's part (classplay.cpp: the Heavy's)

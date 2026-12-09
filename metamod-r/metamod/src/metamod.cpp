@@ -489,8 +489,11 @@ static void meta_collect_fix_data(uint32* const esp, std::vector<fixdata_t>& dat
 	do raddr--;
 	while (!mem_compare(raddr, pattern2, sizeof pattern2 - 1));
 
+	// 66 0F D6 0C 24               movq    mmword ptr [esp], xmm1 ; a backup at offset 0 has no displacement
 	uint32 mg_backup;
-	if (raddr[3] == 0x4C)
+	if (raddr[3] == 0x0C)
+		mg_backup = 0;
+	else if (raddr[3] == 0x4C)
 		mg_backup = *(uint8 *)&raddr[sizeof pattern2 - 1];
 	else
 		mg_backup = *(uint32 *)&raddr[sizeof pattern2 - 1];

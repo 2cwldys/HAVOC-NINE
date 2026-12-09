@@ -8,6 +8,8 @@
 #include "msworld.h"
 #include "stores.h" // msscript: our stores (stores.cpp), for chests
 #include "msprojectile.h" // msscript: tossprojectile's item (projectile.cpp)
+#include "talk.h"		  // msscript: talk.* and $talk
+#include "shielding.h"	  // msscript: combat shielding
 #endif
 #include "Stats/statdefs.h"
 #include "Stats/Stats.h"
@@ -92,6 +94,9 @@ void CMSMonster::Script_Setup()
 		m_ScriptCommands.add(scriptcmdname_t("menu.autoopen"));
 		m_ScriptCommands.add(scriptcmdname_t("expadj"));   //NOV2014_21 - trying to make xp adjustment more managable
 		m_ScriptCommands.add(scriptcmdname_t("playanim")); //DEC2014_01 - Mib Said Add This to fix Hashes bug
+#ifdef MSSCRIPT
+		MSTalk_AddCommands([](const char *pszName) { m_ScriptCommands.add(scriptcmdname_t(pszName)); }); // msscript: conversations
+#endif
 
 		//NPC Conditions
 		m_ScriptCommands.add(scriptcmdname_t("see", true));
@@ -99,6 +104,15 @@ void CMSMonster::Script_Setup()
 
 	m_pScriptCommands = &m_ScriptCommands;
 }
+
+#ifdef MSSCRIPT // msscript: an NPC's words and its recorded lines (src/plugin/npcvoice.cpp)
+extern const char *g_pszMSSayEvent;											// msmonsterserver.cpp
+extern void (*g_pfnMSRecorded)(CBaseEntity *pEntity, const char *pszEvent); // host/sounds.cpp
+extern bool (*g_pfnMSHasSound)(const char *pszSample);
+#endif
+#ifdef MSSCRIPT // msscript: the host is told what a monster's script gives it to carry (giveitem); NULL in the harness
+void (*g_pfnMSGiveItem)(CMSMonster *pMonster, const char *pszItem, int Count) = NULL;
+#endif
 
 bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringlist &Params)
 {
@@ -111,11 +125,44 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 
 	dbg(msstring("Command: ") + Cmd.Name());
 
+#ifdef MSSCRIPT // msscript: conversations (talk.h). A deal that cannot be made ends the event
+	if (MSTalk_IsCommand(Cmd.Name()))
+	{
+		bool Say = Cmd.Name() == "talk.say" || Cmd.Name() == "talk.sound"; // a page speaks to whom it is run for
+		if (Params.size() < 1)
+		{
+			ERROR_MISSING_PARMS;
+			return true;
+		}
+		CBaseEntity *pTarget = Say ? NULL : RetrieveEntity(Params[0]);
+		mswords_t Rest;
+		for (int i = Say ? 0 : 1; i < Params.size(); i++)
+			Rest.push_back(Params[i].c_str());
+		if (!MSTalk_Command(this, pTarget && pTarget->IsPlayer() ? (CBasePlayer *)pTarget : NULL, Cmd.Name(), Rest))
+			Event.bFullStop = true;
+		return true;
+	}
+#endif
 	//************************** SAY **************************
 	if (Cmd.Name() == "say")
 	{ //say <sound>[mouth open length]
 		if (Params.size() >= 1)
 		{
+#ifdef MSSCRIPT // msscript: a recorded line plays when every file of it is there (src/plugin/npcvoice.cpp)
+			bool Named = false, Missing = false;
+			for (int i = 0; i < Params.size() && g_pfnMSHasSound; i++)
+			{
+				if (Params[i].find("[") == msstring_error) // only a word with its seconds is played
+					continue;
+				msstring Word = Params[i].thru_char("[");
+				if (!Word.len() || Word == "*" || Word.starts_with("RND"))
+					continue;
+				Named = true;
+				Missing |= !g_pfnMSHasSound(msstring("npc/") + Word + ".wav");
+			}
+			if (Named && !Missing && g_pfnMSRecorded)
+				g_pfnMSRecorded(this, Event.Name ? (const char *)Event.Name : "");
+#endif
 			for (int i = 0; i < Params.size(); i++)
 			{
 				float fDuration = 0.2;
@@ -140,6 +187,10 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 					SayText += ".wav";
 				}
 				//ALERT( at_console,"saytext %s",SayText.c_str());
+#ifdef MSSCRIPT
+				if (Missing)
+					SayText = ""; // the mouth moves all the same
+#endif
 				Say(SayText, fDuration);
 			}
 		}
@@ -191,9 +242,17 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 	else if (Cmd.Name() == "hp")
 	{
 		float flWasHP = m_HP;
+#ifdef MSSCRIPT // msscript: a player's health set lower meets his combat shielding
+		if (Params.size() >= 1 && MSShielding_On(this))
+		{
+			m_HP = pev->health = MSShielding_Health(this, atof(Params[0]));
+			pev->max_health = m_MaxHP = atof(Params[Params.size() >= 2 ? 1 : 0]);
+		}
+		else
+#endif
 		if (Params.size() == 1)
 			m_HP = pev->health = pev->max_health = m_MaxHP = atof(Params[0]);
-		if (Params.size() >= 2)
+		else if (Params.size() >= 2)
 		{
 			m_HP = pev->health = atof(Params[0]);
 			pev->max_health = m_MaxHP = atof(Params[1]);
@@ -624,6 +683,14 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 		else
 			ERROR_MISSING_PARMS;
 #else
+		// It carries the item: found on its body (src/plugin/chests.cpp)
+		if (Params.size() >= 1)
+		{
+			if (g_pfnMSGiveItem && !IsPlayer())
+				g_pfnMSGiveItem(this, Params[0], Params.size() >= 2 ? atoi(Params[1]) : 1);
+		}
+		else
+			ERROR_MISSING_PARMS;
 #endif
 	}
 	//************************** REMOVEITEM **********************
@@ -732,6 +799,9 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 				sTemp += Params[i];
 			}
 
+#ifdef MSSCRIPT
+			g_pszMSSayEvent = Event.Name ? (const char *)Event.Name : "";
+#endif
 			Speak(sTemp, SPEECH_LOCAL);
 		}
 		else
@@ -1147,6 +1217,10 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 		else
 			ERROR_MISSING_PARMS;
 #else
+		// Opened once this event is over
+		CBaseEntity *pTarget = Params.size() >= 1 ? RetrieveEntity(Params[0]) : NULL;
+		if (pTarget && pTarget->IsPlayer())
+			MSTalk_Command(this, (CBasePlayer *)pTarget, "talk.goto", mswords_t(1, "game_menu_getoptions"));
 #endif
 	}
 	//*************************** MENU.AUTOOPEN **************************
@@ -1901,6 +1975,17 @@ bool CMSMonster::GetScriptVar(msstring &ParserName, msstringlist &Params, CScrip
 {
 #ifdef VALVE_DLL
 	//msstring FullText = pszText;
+#ifdef MSSCRIPT // msscript: $talk(<player>,<question>[,<name>]), talk.h
+	if (ParserName == "$talk" && Params.size() >= 2)
+	{
+		CBaseEntity *pTarget = RetrieveEntity(Params[0]);
+		std::string Answer = "0";
+		if (pTarget && pTarget->IsPlayer())
+			MSTalk_Ask(this, (CBasePlayer *)pTarget, Params[1], Params.size() >= 3 ? Params[2].c_str() : "", Answer);
+		Return = Answer.c_str();
+		return true;
+	}
+#endif
 	if (ParserName == "$cansee" && Params.size() >= 1)
 	{
 		msstring &Name = Params[0];
@@ -1939,7 +2024,7 @@ bool CMSMonster::GetScriptVar(msstring &ParserName, msstringlist &Params, CScrip
 				*/
 			//commenting this out does not to seem to have fixed the "blind to things in water" bit
 
-			if (pSighted->pev->deadflag != DEAD_NO)
+			if (pSighted->pev->deadflag != DEAD_NO || MSHost_OutOfPlay(pSighted->pev) || (pSighted->IsStructure() && !pSighted->IsAlive()))
 				continue;
 
 			if (pSpecificEnt)

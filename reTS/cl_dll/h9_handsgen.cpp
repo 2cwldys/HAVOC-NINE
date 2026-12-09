@@ -47,9 +47,9 @@ THE FRAMES
   surface and not over a few neighbouring texels: a texel takes the Gaussian-weighted mean of the nearest 24 cells in its
   part's frame (the forearm's and the legs' axes are shrunk, so the smoothing reaches 3 and 2 times as far along the part as
   round it: no stretch streaks, folds and cuffs stay). The hand's cells are the texels past the wrist only, the forearm's
-  those before it, and across a band at the wrist the two are mixed, so no sleeve colour lands on a finger and no step shows
-  at the wrist. The texels the view picture's triangles do not cover take the final colour of the nearest covered one, so no
-  rim of another tone touches an island and the filtered edges and mipmaps stay clean.
+  those before it that nothing of the sleeve covers, and across a band at the wrist the two are mixed, so no sleeve colour
+  lands on a finger and no step shows at the wrist. The texels the view picture's triangles do not cover take the final
+  colour of the nearest covered one, so no rim of another tone touches an island and the filtered edges and mipmaps stay clean.
   The view picture's own shading comes back on the hands and the forearms (Shading): its brightness with the thin dark
   lines taken out (the strap, stitching and cuff band of the default glove: a closing over the region's texels), divided by
   its mean over the region, held between 0.6 and 1.15 and applied at 0.6 of its strength: the fingers' and the arm's definition
@@ -897,6 +897,38 @@ Vec ForeCoords(const ArmFrame& f, const Vec& P)
 	return Make(Dot(r, f.df) / f.len / g_tuning.foreAxis, Dot(r, f.r0) / f.R, Dot(r, f.r1) / f.R);
 }
 
+// Whether something of the same arm lies over a point of the forearm, straight out from the forearm's axis: the stump of
+// skin and the shirt's cuff that a player model carries inside its sleeve are not what is seen of the arm.
+bool UnderSleeve(const ArmFrame& f, const std::vector<std::array<Vec, 3>>& over, const Vec& P)
+{
+	const Vec r = P - f.E;
+	const Vec out = r - f.df * Dot(r, f.df);
+	const double radius = Length(out);
+	if (radius < 1e-6)
+		return true;
+	const Vec dir = out * (1.0 / radius);
+	const double clear = f.R * 0.08; // the texel's own triangle and its neighbours do not cover it
+	for (const std::array<Vec, 3>& t : over)
+	{
+		const Vec e1 = t[1] - t[0], e2 = t[2] - t[0];
+		const Vec q = Cross(dir, e2);
+		const double det = Dot(e1, q);
+		if (fabs(det) < 1e-9)
+			continue;
+		const Vec s = P - t[0];
+		const double u = Dot(s, q) / det;
+		if (u < 0.0 || u > 1.0)
+			continue;
+		const Vec c = Cross(s, e1);
+		const double v = Dot(dir, c) / det;
+		if (v < 0.0 || u + v > 1.0)
+			continue;
+		if (Dot(e2, c) / det > clear)
+			return true;
+	}
+	return false;
+}
+
 // the legs' frame: the origin the hips' joint, the vertical, the way the feet point and across, normalised by the legs' length
 struct LegFrame
 {
@@ -1405,6 +1437,20 @@ PlayerSurface* PlayerSurfaceOf(const Model& model, const Cancel* cancel)
 			if (leg[b] != 0)
 				legOf[b] = 1;
 
+	// each forearm's triangles that are drawn solid: what can cover a part of it
+	std::vector<std::vector<std::array<Vec, 3>>> sleeves(s->arms.size());
+	for (const Mesh& mesh : m.meshes)
+	{
+		if (mesh.slot < 0 || mesh.slot >= (int)m.tex.size() || m.tex[mesh.slot].width <= 0 || (m.tex[mesh.slot].flags & (0x0020 | 0x0040)) != 0)
+			continue;
+		for (const Tri& tri : mesh.tris)
+		{
+			const int a = foreOf[tri.v[0].bone];
+			if (a >= 0 && a == foreOf[tri.v[1].bone] && a == foreOf[tri.v[2].bone])
+				sleeves[a].push_back({tri.v[0].pos, tri.v[1].pos, tri.v[2].pos});
+		}
+	}
+
 	// the surface: every texel of the triangles that lie on a hand, a forearm or a leg
 	for (const Mesh& mesh : m.meshes)
 	{
@@ -1436,7 +1482,7 @@ PlayerSurface* PlayerSurfaceOf(const Model& model, const Cancel* cancel)
 				// the hand's texels lie past the wrist, the forearm's not past it: a sleeve texel never lands on a finger
 				if (onHand && Dot(at - s->arms[h0].frame.W, s->arms[h0].frame.df) > 0.0)
 					s->arms[h0].hand.Add(HandCoords(s->arms[h0].frame, at), c);
-				if (onFore && Dot(at - s->arms[f0].frame.W, s->arms[f0].frame.df) <= 0.0)
+				if (onFore && Dot(at - s->arms[f0].frame.W, s->arms[f0].frame.df) <= 0.0 && !UnderSleeve(s->arms[f0].frame, sleeves[f0], at))
 					s->arms[f0].fore.Add(ForeCoords(s->arms[f0].frame, at), c);
 				if (onLeg && s->legFrame.ok)
 					s->legs.Add(LegCoords(s->legFrame, at), c);

@@ -1,0 +1,290 @@
+PLAYER SHIPS IN APOLLO RP -- how it works
+=========================================
+
+The plugin is ARP_H9Ships.amxx. The ships themselves (landing, take-off, doors, jets) are the game DLL's: reTS\dlls\h9_subbsp.cpp.
+One switch turns everything off: arp_h9_ships 0 in configs\arp\arp.cfg. Then there are no port NPCs, no items and no tables.
+Ships without the central database, kept by this server alone: arp_h9_central 0 (docs\ARP_CENTRAL.txt, Turning it off).
+
+1. A PLAYER'S VIEW
+------------------
+ * BUY. The Ship Salesman in the port office sells ships. The bank account pays first, then the wallet. The ship lands in the
+   smallest free bay that it fits. When no bay is free it waits for one (see EVERY BAY IS TAKEN).
+ * THE DEED is an item ("Ship Deed KXA-0012"). Use it to rename the ship or to transfer it. Whoever holds the deed can do both. It
+   is dropped on death and can be stolen, traded and stored like every other item. The person it names is the owner.
+ * TRANSFER. The new owner is picked from the players here, or typed in: HAVOC 9 account (name or number) or xashid. He need not be
+   online. If he stands next to the seller, the deed goes over with it. If not, the seller keeps the paper, and the menu warns that
+   whoever holds it can transfer the ship again. A transfer empties the crew list.
+ * A LOST DEED is replaced by any port's dock NPC, for the owner only, for a fee. The old one is void and disappears.
+ * CREW. The owner, or crew with the right "Manage the crew", adds people: from the players here, or by account or xashid.
+   A new member may come aboard and nothing else. The rights, one by one:
+       Come aboard, Hold and crates, Load fuel, Stash and recall, Launch, Scuttle, Manage the crew
+   Nobody gives or takes a right that he does not have. "Launch" is for flying the ship (see TRAVEL).
+   A player-made faction can be in the crew as one entry (docs\ARP_FACTIONS.txt, 4): "Add somebody here", "My faction".
+ * COME ABOARD. The door to the pad opens for the owner and for crew who may come aboard. From inside it opens for everybody.
+   Somebody can still slip in behind a person who opens it.
+ * STASH. The Dock Master stashes a ship that stands in one of his bays, and brings it out again. Every port on every map of this
+   server can bring out a stashed ship. The owner does not need the deed for that.
+ * SOMEBODY IS ABOARD. The ship is not stashed then. "Clear the ship and stash it" starts a countdown for the people aboard, puts
+   whoever is left out onto the pad, looks again, and stashes the ship only when it is empty.
+ * RECALL. A ship on another map, or in a bay this NPC does not reach, is recalled for a fee. After a wait it is stashed.
+   A crew that is using the ship keeps it: they read who needs a pickup and where, and nothing is paid.
+ * EVERY BAY IS TAKEN. A ship that is brought out waits in line. The docked ship that has been empty longest (nobody aboard) is stashed
+   to make room, even when its owner is online. Its owner and crew are warned 5 minutes before, and again at 60 and 10 seconds.
+   Somebody who comes aboard in that time keeps it there, and the next longest empty ship is warned. When no ship is empty, none is
+   stashed and the new one waits. A bay that becomes free by itself ends the warning. The wait ends when the player who asked leaves,
+   with "Stop waiting for a bay" in the Dock Master's menu, or at a map change. The ship stays stashed then.
+ * A SHIP LEFT ALONE is stashed by itself: its owner is not on the server and nobody has been aboard for some time.
+ * SCUTTLE. Type the ship's name to confirm. The cargo and the fuel are lost. A setting says what is paid.
+ * FUEL. A port with fuel sells canisters. They are poured in at the fuel port in the ship (press E there).
+ * TRAVEL. Press E at the terminal in the cockpit. It flies to another port, to open space, or to an adventure map. It needs the right
+   "Launch" and fuel. After a countdown everybody aboard comes along and is on the same spot of the ship when the next map has loaded.
+   If the pilot leaves the ship before that, it stays. "Stop: do not leave" calls it off.
+   The engines get louder before it leaves and run down after it has come. In open space the stars pass by outside only while it flies.
+       A port          The ship is in a free bay there. Ports whose bays are all taken cannot be chosen.
+       Open space      The ship is by itself among the stars. Hold, crates and fuel port work as in a bay.
+       An adventure    No ship lands there. It waits in open space. "Return to ship" in /menu takes everybody back aboard, without fuel.
+   Without fuel in open space, the terminal calls a tow to a port for the recall's fee. Who has less money pays what he has.
+   The whole game changes its map, for the people who are not aboard too, and the terminal says how many that are. So this is for a
+   player's own game. A dedicated server keeps its map unless arp_h9_ships_travel is 2.
+   On a central server the terminal also lists the other central servers (section 2).
+ * BOARD YOUR SHIP. Multiplayer, below Create server: the menu starts your own game with you aboard, in the port or in open space where the
+   ship is. With one ship it goes there at once. With more, or for a ship that is stashed or recalled, it shows the list: your own ships,
+   then those you are crew of with the right "Come aboard". A stashed ship is brought out at a spaceport first. It is grey without a ship.
+   A ship in orbit opens the same way.
+   With a linked havoc9.org account the list has the central ships of all your characters, and those you are a guest of. A ship docked at a
+   server: your game connects there. A ship in space that somebody has in his game: yours joins that game through havoc9.org's relay.
+   In space with nobody aboard: it opens in your game (not for a guest). What cannot be boarded is grey and says why.
+   It knows the ships of the games that were played on this PC. They are in addons\amxmodx\data\arp_h9_myships.txt.
+ * A SMUGGLER'S TRANSPONDER is an item of the Black Market. The Dock Master installs it in a ship that is docked at his port ("Install a
+   smuggler's transponder"), for whoever has the right "Launch" and has the item with him. It is then part of the ship. While it is on, only
+   the crew and the people aboard are told of the ship's landings and departures. The terminal in the cockpit switches it on and off.
+ * THE TRANSPONDER, STEP BY STEP (ARP_H9Ships.sma, "smugglers and the police"; arp_h9_ships_smuggle 1).
+     The item     "Smuggler's Transponder", sold by the Black Market for $200000 (its price never drifts: arp_h9_market_fixed holds the word
+                  Transponder). Using it only says to go to a Dock Master. A dropped one has a model of its own (arp_h9_itemmodels).
+                  It is contraband by name ("Smuggler" is in arp_h9_law_contraband), so a patrol that searches its carrier takes it and
+                  fines him like any other contraband (docs\ARP_WANTED.txt, 4).
+     Installing   At a Dock Master, with the ship docked in a bay that his port reaches and nothing happening to it, for a player with the right
+                  "Launch" who has the item with him. One item is used up, in the same database step as the ship's change, and the log says
+                  "transponder installed". A ship has one: a second is refused ("... has one already"). A fresh one is ON.
+     What it does While it is ON, ship_news tells landings ("is landing at Bay N", "has docked", "has left Bay N"), departures ("leaves for X in
+                  N seconds", "has left for X") and the other lines of a trip only to (1) every player whose character has any right in
+                  the ship (owner and crew) and (2) whoever stands inside the ship's hull on this map. Everybody else hears nothing, whatever
+                  arp_h9_ships_announce is. OFF, or with arp_h9_ships_smuggle 0, the ship is announced like any other.
+     The switch   The terminal in the cockpit has the row "Transponder: on, nobody is told where it goes / off". It is there while one is
+                  installed and arp_h9_ships_smuggle is 1; it works for the right "Launch" and is dim for everybody else.
+     Where it is  A sum in the ship's law field (1 installed, 2 on, 4 impounded). It is written with the ship (arp_h9_ship_law on a server's own
+                  books, "law" in a central ship's record), so it is the same after a restart, on another map and on another server that a
+                  ship flies to. A player's own game can switch it, never install or remove it.
+     The law      An inspector (the police, or a member of the faction that holds the town of the port) sees "A smuggler's transponder is
+                  installed" and the contraband in the hold and the crates. "Take what is illegal" destroys the transponder together with
+                  the contraband: the ship is then announced like any other, and a new one must be bought. "Impound" does the same and
+                  puts the ship away until the release fee is paid (arp_h9_ships_impound). A ship is inspected only while it is docked in a
+                  bay and nothing is happening to it; the people aboard and the crew are told who inspects and what was taken.
+ * THE LAW inspects any ship that is docked at a port: Dock Master, "Police: inspect a ship". That is the police, and while a faction holds
+   the town the port lies in, every member of that faction ("The law here: inspect a ship"; arp_h9_town_law 1, docs\ARP_WANTED.txt). The
+   hive's starport lies in Paradise City. When the town changes hands in a siege, so does this. The people aboard and the crew are told.
+   They see an installed transponder and the contraband in the hold and the crates. Contraband is what docs\ARP_WANTED.txt says it is.
+       Take what is illegal             the transponder and the contraband are destroyed. The ship stays.
+       Take it, and impound the ship    the same, then everybody aboard has some seconds to leave and the ship is stashed. It cannot be
+                                        brought out or scuttled until somebody with the right "Stash and recall" pays for its release
+                                        at a spaceport. What was legal in it is still there.
+   A ship with nothing illegal in it keeps everything and cannot be impounded. Bots do not inspect ships, only players.
+ * HOLD AND CRATES. Press E at the hold's screen (in the Cargo Ship the one on the cockpit's right wall) or at a crate. An up-to-date HAVOC 9 game shows the storage window: drag things
+   out of it and into it. Every other game gets menus.
+
+2. WHAT IS SAVED, AND WHEN
+--------------------------
+Every change of a ship is written at once, in ONE step with the money and the items of the players in it. After a crash the change
+is there whole, or not at all. Nothing is lost and nothing is doubled.
+A docked ship is in its bay again after a restart. If its bay is gone or cannot take it, it is stashed, and the log says so.
+The tables, in ARP's SQLite database (addons\amxmodx\data\sqlite3\arp.sq3):
+   arp_h9_ships         the ships. state: 0 stashed, 1 docked, 2 recalled, 9 scuttled (the row stays, so a number is never used again)
+   arp_h9_ship_deeds    every deed's number, its ship and whether it is valid
+   arp_h9_ship_crew     the crew. rights is a sum: 1 aboard, 2 cargo, 4 fuel, 8 stash and recall, 16 launch, 32 scuttle, 64 crew
+   arp_h9_ship_cargo    the cells. box 0 is the hold, 1 and up the crates. Cells from 1000 up hold items this map does not know
+   arp_h9_ship_people   who has played here: key, account, name. This is how people who are away are found
+   arp_h9_ship_meta     the three letters in this database's deeds
+   arp_h9_ship_log      who did what to which ship
+   arp_h9_ship_law      a sum: 1 a transponder is installed, 2 it is on, 4 impounded. No row: nothing of it (what it does: section 1, "THE TRANSPONDER, STEP BY STEP")
+MySQL is not supported: without SQLite there are no ships, and the log says so.
+Two servers must not use the same database file.
+
+A TRIP is written before the map changes: the ship is docked where it flies to, and its fuel is used. If that cannot be written the trip
+does not begin. The places of the people aboard are in addons\amxmodx\data\arp_h9_trip.txt until the next map has read them.
+
+ON A CENTRAL SERVER (docs\ARP_CENTRAL.txt) the ships are in HAVOC 9's central database in place of the table above, and the same on
+every central server:
+ - A stashed ship comes out at any spaceport of any of them, with its hold, crates, fuel and crew.
+ - A ship docked at another server: its papers say where. Whoever may stash it can have it called back there for the recall's fee. The
+   fee is paid when the ship has come, which can take a few minutes. While one of its crew is aboard, or it is on its way, they keep it
+   and read who needs a pickup and at which server, every two minutes. It goes by itself once they have left it. When they fly it to the
+   one who asked, the recall is over and costs nothing. After 10 minutes it ends, unpaid. Somebody aboard who is not of the crew gets the
+   usual countdown and is put out onto the pad.
+ - If that server is not running, the ship is free after 180 seconds and the recall goes on from there.
+ - The papers of a ship that another server or a player's own game has: "Take somebody off the crew", for the owner and for crew with the
+   right "Manage the crew". It counts at once. The other server learns of it within a minute. If the ship is in open space in that
+   player's own game and none of his characters may come aboard any more, it is taken out of his game as it was last saved, and waits
+   in open space with nobody. It can then be recalled or boarded.
+ - Crew can be added by the name of their havoc9.org account.
+ - With permanent death on (ARP_CENTRAL.txt), the ship of somebody who died can be claimed by its crew for 24 hours: "Claim this ship" at a
+   spaceport or at the ship's terminal. It costs nothing and gives a new deed. A ship docked elsewhere can be recalled by any of the crew in
+   that time. After it the ship is removed with what is in it.
+ - The ships a server had in its own database stay there and do not become central.
+The map decides once, as it starts: a server that havoc9.org does not authenticate uses its own ships for that map.
+
+FROM ONE CENTRAL SERVER TO ANOTHER. The terminal in the cockpit lists the servers that HAVOC 9 authenticates and that have no password, with
+their players and free bays. A server without a free bay for this ship is listed as "orbit only". The trip needs the right "Launch" and the
+fuel of any trip.
+ - After the countdown only the people aboard go. Their games connect to the other server by themselves, and the map here does not change.
+ - They need no character screen there: each has the same character and stands on the same place aboard. They have 300 seconds to arrive.
+ - If the other server closes or fills its bays before the ship leaves, the ship stays, with its fuel.
+ - If the other server closes while the ship is on its way, the players are back in the main menu. A ship that server has not taken 90 seconds
+   after take-off is in orbit of it: Board your ship then opens it in the game of the first of the crew, with the others' places aboard kept.
+   From there it lands once the server is back, or flies to another one.
+ - A player whose game crashes on the way starts it again and uses Board your ship: he stands on his old place for 300 seconds after take-off,
+   where people come aboard after that.
+ - If havoc9.org does not answer, the ship waits and asks again. It never is on both servers.
+ - A player whose game does not follow (cl_h9_shiptravel 0, the browser game) is put out of the ship after 20 seconds and stays here.
+
+IN ORBIT OF A SERVER. A ship whose size fits no bay there, or that finds them all taken, goes into orbit. It needs no bay for that.
+ - "Go into orbit, and stay aboard" is for a ship that is in open space in a player's own game: the ship stays in that game.
+ - "Go into orbit, and beam down" takes everybody aboard to that server by the transporter. The ship waits in orbit with nobody in it.
+ - DOWN: the terminal, "Beam down to ...". One person goes alone. When it is the player in whose game the ship is, everybody goes along and
+   the ship waits in orbit.
+ - UP: "Return to ship" in /menu, from anywhere: stand still for 30 seconds. Or at the Dock Master, My ships, the ship, "Beam up": 5 seconds.
+   Whoever moves stays and has to start again; somebody in cuffs or in jail cannot go. It needs the right "Come aboard" or a guest pass. The ship opens in the game of the first one up, as it was left, and whoever
+   follows joins that game. Board your ship in the main menu does the same.
+ - LANDING from the orbit costs no fuel, as soon as a bay is free. A trip to another server costs the fuel of a trip.
+ - A ship in orbit or in open space can be recalled like one that is docked elsewhere.
+
+TRAVELLING ON FOOT. On an adventure the players walk from map to map (docs\MSSCRIPT.txt, 7). That changes nothing about a ship in orbit or in open space.
+ - A ship that stands in a bay of the map they leave goes into orbit when its owner, one of its crew or a guest of it travels. It costs no fuel and no fee, and
+   the ship is not stashed. Return to ship takes them aboard from the next map.
+ - Back on the map it stood on, it is in its bay again if the bay is free. A central ship stays in orbit until somebody lands it.
+ - On a server where Return to ship is off, or where no ship may change the map (arp_h9_ships_travel) and the ships are the server's own, it stays in its bay.
+ - The players cannot travel while a ship counts down to leave.
+
+RETURN TO SHIP. The entry in /menu is there for whoever has a ship or may board one as crew or guest.
+ - On a server the ship has to be in orbit of it, with the crew aboard or empty. Otherwise the chat says where your ships are.
+ - On an adventure map the ship can be anywhere in space. In the game that has the ship itself, somebody with the right "Launch" takes everybody
+   along, and all are told when it begins.
+ - For the 30 seconds a violet light rises round the one who waits, stronger toward the end, with a hum that climbs. Others see and hear it. The
+   same light is there before people beam down, when they arrive, and before a character leaves the world to be changed (30 seconds as well,
+   msscript_leavetime).
+
+THE GAME A SHIP IN SPACE IS IN. It is the game of the pilot, or of whoever of the crew came aboard first. When that player leaves, the ship is
+saved, the others are back in the main menu, and Board your ship opens it in the game of the first of the crew who asks. When his game
+crashes it is the same, but the ship is free only when that game has not been heard of for 180 seconds. Board your ship says how long that
+still is. What changed since the last save is lost, and everybody starts where people come aboard.
+
+3. ANOTHER KIND OF SHIP
+-----------------------
+ 1. Put the ship's BSP into ts\maps\ships\.
+ 2. Add it to maps\<map>_subbsp.txt of every map that takes it, one line each:  maps/ships/myship.bsp
+ 3. Add a section to configs\arp\ships.ini:
+       [My Ship]                    the kind's name, up to 23 characters. Do not change it once one is sold.
+       bsp = maps/ships/myship.bsp
+       class = M                    S, M, L or XL
+       price = 750000
+       description = One line for the menu
+       tank = 100                   fuel it holds
+       hold = 32                    cells in the hold, 0 for none
+       crate = 16                   cells in each crate, 0 for none
+       crate_model = models/hammertime/cg_box01.mdl    leave it out when the crates are part of the ship
+       sell = 1                     0: no longer sold. The ships there are stay.
+A change is read when a map starts. A map can have its own list: configs\arp\maps\<map>\ships.ini is read in place of the common one.
+The markers in the ship's BSP (info_target entities, by their targetname):
+   ship_exhaust...      a jet: flame, glow and dust come from here
+   ship_fuel            the fuel port. A marker more than 80 units over the deck is taken down to a player's height: the use key reaches no farther
+   ship_terminal        the cockpit's terminal, which flies the ship
+   ship_cargo           where the hold is opened. Without one it is ship_terminal, and the ship cannot be flown.
+   ship_boarding        where people are put who come aboard from another map
+   ship_crate_1, _2 ... up to 16 crates
+Parts with the key h9_when "docked" are there only while the ship stands in a bay: the door to the pad is one of them.
+
+4. ANOTHER PORT
+---------------
+A map has a port when it has bays and an NPC. No map file has to be changed for that.
+ * THE BAYS are info_h9_dock entities of the map, or sections in configs\arp\maps\<map>\ports.ini:
+       [bay 1]
+       origin = 0 1000 -256         the middle of the pad, on its floor
+       size = 2800 1400 1200        length, width and height that are free. Leave it out for any size.
+       maxclass = M                 the largest class. Leave it out for any.
+       exit = port_exit             an entity where people are put who are moved off the pad. Leave it out for the pad's edge.
+   A ship comes in when its class and its measured size fit.
+ * THE NPCS are the other sections of ports.ini:
+       [Dock Master]
+       model = models/player/agent/agent.mdl    leave it out for a place without a body
+       origin = 2200 -90 36         36 above the floor
+       angle = 180
+       does = dock, fuel            sell, dock, fuel. All three when the line is missing.
+       kinds = Cargo Ship           what he sells. Everything when the line is missing.
+       bays = 1, 2                  the bays he reaches. All when the line is missing.
+ * [transporter] is where people from a ship in orbit arrive. Without it that is beside the Dock Master, and on a map without one where
+   everybody arrives.
+       origin = 2200 -300 36        36 above the floor. Others are put round it when it is taken.
+       angle = 90
+ * maps\<map>_subbsp.txt lists the ships the map takes.
+The server console's h9_dock_show draws the bays. The entity, all its keys, the sizes and how to build a pad: SPACEDOCK_MEASUREMENTS.txt.
+Other maps list this one as a port by themselves when it has bays and a maps\<map>_subbsp.txt. Every adv_ map is listed as an adventure.
+Open space is the map h9_tsrp_space: its info_h9_dock has the key "space" 1, so a ship there is sealed. The stars that pass by are
+func_conveyor entities whose targetname begins with stars_ (up to 8): ARP_H9Ships shows them only while the ship flies.
+With the characters of havoc9.org, a player who starts that map and has no ship in open space is back in the main menu after 15 seconds
+and reads why. h9_ship_devtrip 1 leaves him there.
+
+5. SETTINGS (configs\arp\arp.cfg)
+---------------------------------
+   arp_h9_ships 1                   the switch. Read when a map starts.
+   arp_h9_ships_recall_fee 5000     dollars for a recall
+   arp_h9_ships_recall_wait 180     seconds until a recalled ship is stashed
+   arp_h9_ships_autostash 30        minutes without owner and people aboard until a docked ship is stashed, 0 never
+   arp_h9_ships_room_wait 300       seconds of warning before an empty ship is stashed to make room, 0 never
+   arp_h9_ships_deed_fee 5000       dollars for a new deed
+   arp_h9_ships_scuttle 1           0 nothing, 1 money for the owner, 2 scrap in the bay
+   arp_h9_ships_scuttle_pct 10      per cent of the price that was paid (for 1)
+   arp_h9_ships_scuttle_scrap 20    pieces of Ship Scrap (for 2)
+   arp_h9_ships_clear 10            seconds people have to leave a pad or a ship
+   arp_h9_ships_flight 12           seconds a landing and a take-off last
+   arp_h9_ships_announce 1          who is told of landings, departures and scuttled ships: 0 nobody, 1 everybody, 2 people near
+   arp_h9_ships_near 3000           how near that is, in units from a port NPC or a bay
+   arp_h9_ships_fuel_price 250      dollars for a canister
+   arp_h9_ships_fuel_unit 10        fuel in a canister
+   arp_h9_ships_travel 1            ships fly: 0 nowhere, 1 in a player's own game, 2 on a dedicated server too. Between central servers: 1 or 2
+   arp_h9_ships_trip_fuel 20        fuel for a trip
+   arp_h9_ships_trip_wait 10        seconds from "Leave" to the departure
+   arp_h9_ships_return 30           seconds to stand still for "Return to ship". 0: ships are reached at a spacedock only
+   arp_h9_beamfx 1                  the transporter's light and sounds. 0: none
+   arp_h9_beamfx_spawn 1            whoever comes into the world arrives in that light. 0: no
+   arp_h9_ships_smuggle 1           the transponder and the police's inspections. 0: neither
+   arp_h9_ships_impound 25000       dollars for the release of an impounded ship. 0: the police cannot impound
+The transponder's price is in the Black Market's lines of npcs.ini:  sell "Smuggler's_Transponder 200000"
+
+6. COMMANDS
+-----------
+/ship is "Return to ship" of /menu. Everything else is in the menus. arp_ship_name, arp_ship_to, arp_ship_crew and arp_ship_scuttle carry the text that a
+menu asked for, and do nothing without its question.
+The server console (a player cannot use these):
+   arp_h9_ships_list                        the kinds, the bays and every ship
+   h9_ship_land [bay] [seconds] [bsp] [number] [clear]     lands a ship. A ship without a number belongs to nobody. clear 1 moves
+                                            whoever stands on the pad.
+   h9_ship_launch [bay] [seconds]           takes it off. Seconds 0: at once.
+   h9_ship_clear <bay>                      puts everybody aboard out onto the pad
+   h9_ship_engines <bay> <0-100> [clamps]   one moment of the engines' sound and shake, 0 stops them. clamps 1: the pad lets go
+   h9_ship_size <bsp>                       how large a kind is
+   h9_ship_list, h9_dock_show               what is there
+The cvar h9_ship_answer holds the answer to the last h9_ship_ command, for plugins.
+
+7. FOR PLUGINS
+--------------
+plugins.ini: ARP_H9Ships.amxx stands BEFORE ARP_Inventory.amxx. The other way round it works as well but writes far more, and the
+log says so.
+ApolloRP_H9Ships.inc    ARP_ShipRight(id,ship): what a player may do. ARP_ShipName(ship,name,len).
+ApolloRP_H9Box.inc      containers that stay and whose content another plugin keeps. ARP_Inventory has them.
+ApolloRP_H9Store.inc        a plugin's own tables, written in one step with the players' items and money. It knows no ships.
+ApolloRP_H9ShipStore.inc    the ships' tables, on top of it. A shared store for ships that travel replaces it.
+
+8. WHAT THE LOG SAYS
+--------------------
+Every line begins with "[ARP] ships:". After a map start:  2 kinds, 2 bays, 2 NPCs, 5 ships, 1 of them docked here
+"a change was not written (...): it is written again" means the database refused a write (a full disk, a lock). The server keeps
+everything in memory and writes it again every few seconds until it works. Do not stop the server before that line stops coming.

@@ -1,0 +1,34 @@
+diff --git a/menus/Configuration.cpp b/menus/Configuration.cpp
+index 6e0a981..8235dac 100644
+--- a/menus/Configuration.cpp
++++ b/menus/Configuration.cpp
+@@ -38,6 +38,9 @@ public:
+ 
+ 	// update dialog
+ 	CMenuYesNoMessageBox msgBox;
++
++	// H9: the windows back in their own places
++	CMenuYesNoMessageBox windowsBox;
+ };
+ 
+ /*
+@@ -54,6 +57,10 @@ void CMenuOptions::_Init( void )
+ 
+ 	msgBox.Link( this );
+ 
++	windowsBox.SetMessage( L( "Put every HAVOC 9 window and panel back in its own place?" ) );
++	SET_EVENT( windowsBox.onPositive, EngFuncs::ClientCmd( false, "h9_windows_reset\n" ) );
++	windowsBox.Link( this );
++
+ 	AddItem( banner );
+ 	AddButton( L( "Controls" ), L( "Change keyboard and mouse settings" ),
+ 		PC_CONTROLS, UI_Controls_Menu, QMF_NOTIFY );
+@@ -67,6 +74,8 @@ void CMenuOptions::_Init( void )
+ 		PC_GAMEPAD, UI_GamePad_Menu, QMF_NOTIFY, 'g' );
+ 	AddButton( L( "Update" ), L( "Check for updates" ),
+ 		PC_UPDATE, msgBox.MakeOpenEvent(), QMF_NOTIFY );
++	AddButton( L( "Reset windows" ), L( "Put every HAVOC 9 window and panel you moved back in its own place" ),
++		"gfx/shell/btn_h9_windows", windowsBox.MakeOpenEvent(), QMF_NOTIFY );
+ 	AddButton( L( "Done" ), L( "Go back to the Main menu" ),
+ 		PC_DONE, VoidCb( &CMenuOptions::Hide ), QMF_NOTIFY );
+ }

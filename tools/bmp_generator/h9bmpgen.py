@@ -112,6 +112,7 @@ def main() -> int:
     ap.add_argument("--work", default=None, help="with --selftest, the folder for its files (default: a new temp folder)")
     ap.add_argument("--keep", action="store_true", help="with --selftest, keep its pictures and results")
     ap.add_argument("--model", default=None, help="with --selftest, also test on this .mdl (its own texture is the known one)")
+    ap.add_argument("--advanced", action="store_true", help="open the older window with every option (tabs)")
     args = ap.parse_args(argv)
     if args.check or args.selftest:
         say = _Tee(_log_path("h9bmpgen-selftest.log" if args.selftest else "h9bmpgen-check.log"))
@@ -126,7 +127,10 @@ def main() -> int:
             return 1
         finally:
             say.close()
-    from ui.app import run
+    if args.advanced:
+        from ui.app import run
+    else:
+        from ui.simple import run
     run()
     return 0
 

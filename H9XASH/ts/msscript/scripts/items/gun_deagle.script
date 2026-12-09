@@ -1,0 +1,13 @@
+// HAVOC 9 adventure: IMI Desert Eagle, held as TS's own weapon 12: what Apollo RP's item of that weapon becomes when it is used
+// (src/plugin/gearshare.cpp). Read by msscript, not run; gun_ak47.script says what each constant is
+const TS_WEAPON 12
+const GUN_CLASS sidearm
+const GUN_ELEMENT pierce
+// no GUN_AMMO: a primary-slot gun never runs dry (src/plugin/equip.cpp)
+const MODEL_WORLD w_desert.mdl
+const ROLL_EXOTIC opening_shot
+
+{ game_spawn
+   name an|IMI Desert Eagle
+   desc A large .50 pistol. Seven rounds, each of them felt.
+}

@@ -1,0 +1,4538 @@
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_Commands.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_Commands.sma
+index 95a64dc2..217cae0f 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_Commands.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_Commands.sma
+@@ -5,6 +5,8 @@
+ #include <ApolloRP>
+ #include <ApolloRP_Chat>
+ #include <ApolloRP_VGui>
++#include <ApolloRP_H9Pay>
++#include <ApolloRP_H9Wanted>
+ 
+ new g_EmployMenu[] = "ARP_EmployMenu"
+ new g_FineMenu[] = "ARP_FineMenu"
+@@ -59,6 +61,10 @@ public plugin_init()
+ 	ARP_RegisterCmd("arp_deletejob","CmdDeleteJob","(ADMIN) <name> - deletes a job")
+ 	ARP_RegisterCmd("arp_setjobright","CmdSetJobRight","(ADMIN) <name> <rights> - sets user's job rights")
+ 	
++	// H9: a player's command only: the server's of the same name is msscript's own
++	ARP_AddCommand("msscript_monster_place","(ADMIN) <monster> - puts a monster where you look; without one: the monsters of this map")
++	register_clcmd("msscript_monster_place","CmdMonsterPlace",-1,"(ADMIN) <monster> - puts a monster where you look")
++	
+ 	register_menucmd(register_menuid(g_EmployMenu),MENU_KEY_1|MENU_KEY_2,"EmployHandle")
+ 	register_menucmd(register_menuid(g_FineMenu),MENU_KEY_1|MENU_KEY_2,"FineHandle")
+ 	
+@@ -210,7 +216,7 @@ public CmdAddJob(id,level,cid)
+ 	
+ 	if(ARP_AddJob(Arg,Salary,Access))
+ 	{
+-		client_print(id,print_console,"Job %s added to database with salary $%d/hr and access %s.",Arg,Salary,AccessStr)
++		client_print(id,print_console,"Job %s added to database with salary $%d/hr and access %s.",Arg,ARP_H9_PerHour(Salary),AccessStr)
+ 		
+ 		new Name[33],Authid[36]
+ 		get_user_name(id,Name,32)
+@@ -218,7 +224,7 @@ public CmdAddJob(id,level,cid)
+ 		
+ 		show_activity(id,Name,"Add job ^"%s^"",Arg)
+ 		
+-		ARP_Log("Cmd: ^"%s<%d><%s> add job ^"%s^" (salary ^"$%d/hr^") (access ^"%s^")",Name,get_user_userid(id),Authid,Arg,Salary,AccessStr)
++		ARP_Log("Cmd: ^"%s<%d><%s> add job ^"%s^" (salary ^"$%d/hr^") (access ^"%s^")",Name,get_user_userid(id),Authid,Arg,ARP_H9_PerHour(Salary),AccessStr)
+ 	}
+ 	
+ 	return PLUGIN_HANDLED
+@@ -274,6 +280,44 @@ public CmdDeleteJob(id,level,cid)
+ 	return PLUGIN_HANDLED
+ }
+ 
++// H9: msscript puts the monster there and answers in the admin's console (msscript\src\plugin\place.cpp)
++public CmdMonsterPlace(id)
++{
++	if(!is_user_connected(id))
++		return PLUGIN_HANDLED
++	if(!ARP_IsAdmin(id))
++	{
++		client_print(id,print_console,"You have no access to this command")
++		return PLUGIN_HANDLED
++	}
++	if(!cvar_exists("msscript_noclip_hide"))
++	{
++		client_print(id,print_console,"This server does not run the adventure plugin, which has the monsters")
++		return PLUGIN_HANDLED
++	}
++	
++	new Args[64],Name[33],Authid[36]
++	read_args(Args,63)
++	trim(Args)
++	remove_quotes(Args)
++	for(new i;Args[i];i++)
++		if(!isalnum(Args[i]) && Args[i] != ' ' && Args[i] != '_' && Args[i] != '/')
++		{
++			client_print(id,print_console,"A monster's name has letters, digits and _")
++			return PLUGIN_HANDLED
++		}
++	
++	server_cmd("msscript_monster_place ^"%s^" %d",Args,id)
++	if(Args[0])
++	{
++		get_user_name(id,Name,32)
++		get_user_authid(id,Authid,35)
++		ARP_Log("Cmd: ^"%s<%d><%s><>^" placed a monster (%s)",Name,get_user_userid(id),Authid,Args)
++	}
++	
++	return PLUGIN_HANDLED
++}
++
+ public CmdSetAccess(id,level,cid)
+ {
+ 	if(!ARP_CmdAccess(id,cid,3))
+@@ -983,7 +1027,7 @@ public CmdSay(id,Mode,Args[])
+ 	}
+ 	else if(equali(Args,"/fine",5))
+ 	{
+-		if(!ARP_IsCop(id))
++		if(!h9_is_law(id))
+ 		{
+ 			client_print(id,print_chat,"[ARP] You have no access to this command.")
+ 			return PLUGIN_HANDLED
+@@ -1141,7 +1185,7 @@ public CmdChangeMoney(id,level,cid)
+ 	read_argv(2,Arg,31)
+ 	Money = str_to_num(Arg)
+ 	
+-	new Name[33],AdminName[33],Wallet = ARP_GetUserWallet(id)
++	new Name[33],AdminName[33],Wallet = ARP_GetUserWallet(Target)
+ 	get_user_name(Target,Name,32)
+ 	get_user_name(id,AdminName,32)
+ 	
+@@ -1198,7 +1242,7 @@ public CmdChangeBank(id,level,cid)
+ 	read_argv(2,Arg,31)
+ 	Money = str_to_num(Arg)
+ 	
+-	new Name[33],AdminName[33],Bank = ARP_GetUserBank(id)
++	new Name[33],AdminName[33],Bank = ARP_GetUserBank(Target)
+ 	get_user_name(Target,Name,32)
+ 	get_user_name(id,AdminName,32)
+ 	
+@@ -1421,7 +1465,7 @@ public CmdEmploy(id,level,cid)
+ 	
+ 	ARP_Log("Cmd: ^"%s<%d><%s><>^" offer job ^"%s<%d><%s><>^" (job ^"%s^") (jobid ^"%d^")",AdminName,get_user_userid(id),AdminAuthid,Name,get_user_userid(Target),Authid,JobName,JobID)
+ 	
+-	format(Menu,255,"ARP Employment Offer^n^n%s has offered you^na job:^n^nName: %s^nSalary: $%d/h^n^n1. Accept^n2. Decline",AdminName,JobName,Salary)
++	format(Menu,255,"ARP Employment Offer^n^n%s has offered you^na job:^n^nName: %s^nSalary: $%d/h^n^n1. Accept^n2. Decline",AdminName,JobName,ARP_H9_PerHour(Salary))
+ 	
+ 	g_JobID[Target] = JobID
+ 	g_Employer[Target] = id
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma
+index 2c9784d5..1b60aed5 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma
+@@ -21,7 +21,9 @@
+ #include <tsfun>
+ #include <h9_presence>
+ #include <ApolloRP_H9Cfg>
++#include <ApolloRP_H9Pay>
+ #include <ApolloRP_H9Teams>
++#include <ApolloRP_H9Cover>
+ #define ARPVGUI_PAGED
+ #include <ApolloRP_VGui>
+ #if defined ARRAYX
+@@ -76,6 +78,10 @@ new g_Authid[MAX_PLAYERS + 1][36]
+ 
+ // H9: the key of each player's character: the authid his rows are kept under (ARP_GetUserKey)
+ new g_CharKey[MAX_PLAYERS + 1][36]
++// H9: the key another plugin has asked for (H9_CharKey); empty: the one his authid and account find
++new g_WantKey[MAX_PLAYERS + 1][36]
++// H9: his character has left the world (H9_CharOut): it is saved, and nothing is loaded until H9_CharKey
++new bool:g_CharOut[MAX_PLAYERS + 1]
+ // H9: each player's havoc9.org account once h9_presence has proved it (0: none yet), and the seconds his load has
+ // waited for it (-1: it does not wait)
+ new g_Acct[MAX_PLAYERS + 1]
+@@ -159,7 +165,15 @@ new p_H9BotJobs		// H9: arp_h9_bot_jobs, "Republic;Insurrection;Proletarians": t
+ new bool:g_H9TeamsAsked	// H9: arp_teamplay was 1 in the server's files when this map loaded, so the game's half of it was set up (H9_TeamsPrecache)
+ // H9: the one table of the teams' names, by team number (include\ApolloRP_H9Teams.inc): the map's mp_teamlist, ARP_H9_TeamName and so TS's scoreboard spell them so, and nothing
+ // else in the source holds a team's name: renaming a team is its line here. The order is the numbering, and the client colours a team by its number (1 blue, 2 red, 3 yellow).
+-new const g_H9TeamNames[ARP_H9_TEAMS + 1][] = {"","Middle Sea Republic","Insurrection","Proletarians"}
++new const g_H9TeamNames[ARP_H9_TEAM_FACTIONS + 1][] = {"","Middle Sea Republic","Insurrection","Proletarians","Factions"}
++new g_H9TeamCount = ARP_H9_TEAMS		// 4 with arp_h9_factions 1 as the map loads
++new g_H9Faction[MAX_PLAYERS + 1]		// the player-made faction he is a member of (ARP_H9Factions says it), 0 for none
++new g_H9RankName[MAX_PLAYERS + 1][24]		// his rank in it, which is shown as his job, and what it pays from the faction's bank
++new g_H9RankPay[MAX_PLAYERS + 1]
++new bool:g_H9FactionHide[MAX_PLAYERS + 1]		// only members of the same faction see it on his plaque (ARP_H9_FactionHide)
++new g_H9FactionRights[MAX_PLAYERS + 1]
++new g_H9FwdFaction
++new g_H9FwdRelation
+ //new p_CharacterSheet
+ 
+ enum _:HUD_CVARS
+@@ -236,7 +250,15 @@ new g_PlaqueKey[MAX_PLAYERS + 1]
+ new Float:g_PlaqueAt[MAX_PLAYERS + 1]
+ 
+ new g_Time
+-
++new p_H9Payday                 // H9: arp_h9_payday, minutes from one payday to the next; 0 is stock ARP, every 60th pass of ShowHud
++new g_H9PayLeft                // H9: minutes to the next payday
++new Float:g_H9PayNext          // H9: when the minute that runs is over
++new g_H9Earned[MAX_PLAYERS + 1] // H9: what a character has earned since the last payday
++new bool:g_H9PaydayNow         // H9: ARP_Salary is called for a payday, not for a minute of work
++
++#define H9_GEAR "#"
++#define H9_ITEM_KEY 6         // the fields of an item beyond ARP's own: the key and the name of its picture
++#define H9_ITEM_PICTURE 7
+ new g_ItemsArray
+ new g_ItemsNum
+ 
+@@ -275,6 +297,7 @@ new g_ItemsOptions[] = "ARP_ItemsOptions"
+ 
+ new g_ItemClassname[] = "arp_item"
+ new g_ItemModel[] = "models/arp/w_backpack.mdl"
++new g_BoxClassname[] = "arp_h9_box"	// H9: a container in the world (ARP_Inventory)
+ new Float:g_H9ItemScan[MAX_PLAYERS + 1]	// H9: when a player's look at the dropped items was last tried (GetMsg)
+ 
+ // H9: the picture of a dropped item over its pack (arp_h9_itemicon, H9_ItemIconMake). A sprite entity of the class arp_item_icon floats over the pack and shows the item's frame of
+@@ -313,10 +336,14 @@ new g_H9FwdCount
+ new g_H9FwdRoom
+ new g_H9FwdUse
+ new g_H9FwdNote
++new g_H9FwdDeath
++new bool:g_H9Adventure,p_H9Adventure   // a part of Apollo RP on an adventure map (H9_AdventureStart)
+ 
+ // H9: the forward ARP_SiegeDoors implements when it is loaded (include\ApolloRP_H9Siege.inc): a property door's pass test and its plaque ask it (H9_DoorAsk, H9_DoorWord);
+ // with none loaded it answers 0 and the door is stock ARP's
+ new g_H9FwdDoor
++new g_H9FwdItem
++new g_H9FwdGear
+ 
+ new TravTrie:g_ClassArray
+ 
+@@ -339,6 +366,7 @@ new g_ConfigsDir[128]
+ 
+ // H9: 1 runs a map's own SQL file at map start when every statement in it can be run again and again (LoadMapSql)
+ new p_MapSqlAuto
++new p_DoorLock
+ 
+ new g_Version[] = ARP_VERSION
+ 
+@@ -371,7 +399,12 @@ public plugin_init()
+ 	g_H9FwdRoom = CreateMultiForward("ARP_InvOnRoom",ET_STOP2,FP_CELL,FP_CELL,FP_CELL)
+ 	g_H9FwdUse = CreateMultiForward("ARP_InvOnUse",ET_IGNORE,FP_CELL,FP_CELL,FP_CELL)
+ 	g_H9FwdNote = CreateMultiForward("ARP_InvOnNote",ET_STOP2,FP_CELL,FP_CELL,FP_STRING)
++	g_H9FwdDeath = CreateMultiForward("ARP_InvOnDeath",ET_IGNORE,FP_CELL)
++	g_H9FwdItem = CreateMultiForward("ARP_H9_ItemCount",ET_IGNORE,FP_CELL,FP_CELL,FP_CELL,FP_CELL)
++	g_H9FwdGear = CreateMultiForward("ARP_H9_GearMake",ET_STOP2,FP_STRING)
+ 	g_H9FwdDoor = CreateMultiForward("ARP_H9_DoorAsk",ET_STOP2,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_ARRAY,FP_CELL)
++	g_H9FwdFaction = CreateMultiForward("ARP_H9_FactionAsk",ET_STOP2,FP_CELL,FP_ARRAY,FP_CELL)
++	g_H9FwdRelation = CreateMultiForward("ARP_H9_RelationAsk",ET_STOP2,FP_CELL,FP_CELL)
+ 	
+ 	register_menucmd(register_menuid(g_ItemsMenu),g_Keys,"ItemsHandle")
+ 	register_menucmd(register_menuid(g_ItemsOptions),g_Keys,"ItemsOptions")
+@@ -397,6 +430,9 @@ public plugin_init()
+ 	register_forward(FM_SetClientMaxspeed,"ForwardSetClientMaxspeed")
+ 	
+ 	ARP_RegisterCmd("say /buy","CmdBuy","Allows you to buy properties you're looking at")
++	RegisterHam(Ham_Use,"func_door","H9_DoorUse")
++	RegisterHam(Ham_Use,"func_door_rotating","H9_DoorUse")
++
+ 	ARP_RegisterCmd("say /items","CmdItems","Shows your items and allows you to control them")
+ 	ARP_RegisterCmd("say /inventory","CmdItems","Shows your items and allows you to control them")
+ 	ARP_RegisterCmd("arp_joblist","CmdJobList","Shows jobs list")
+@@ -925,7 +961,7 @@ SaveUserItems(id)
+ 		if(ItemId < 1 || !Success)
+ 			continue
+ 
+-		UTIL_ARP_GetItemName(ItemId,ItemName,32)
++		H9_ItemKey(ItemId,ItemName,32)
+ 		
+ 		new Num = array_get_int(g_UserItemArray[id],ItemId)
+ 		if(Num < 1)
+@@ -1043,6 +1079,10 @@ public plugin_precache()
+ 	p_FallDamage = register_cvar("arp_falldamage","1")
+ 	p_AuxType = register_cvar("arp_hud4_type","1")
+ 	p_Performance = register_cvar("arp_performance","100")
++	p_H9Payday = register_cvar("arp_h9_payday","0")
++	new H9Left[8]
++	get_localinfo("h9_payleft",H9Left,7)
++	g_H9PayLeft = str_to_num(H9Left) // the map before this one had so many minutes left
+ 	p_Log = register_cvar("arp_log","1")
+ 	p_GameName = register_cvar("arp_gamename","")
+ 	p_HoverMessage = register_cvar("arp_hover_message","1")
+@@ -1076,6 +1116,7 @@ public plugin_precache()
+ 	// H9: 1 runs the map's own SQL file (configs/arp/maps/<map>/<map>.sql) at map start when every statement in it can be run
+ 	// again and again; 0 leaves it to arp_config, entry 3
+ 	p_MapSqlAuto = register_cvar("arp_mapsql_autoload","1")
++	p_DoorLock = register_cvar("arp_h9_doorlock","0")
+ 	//p_CharacterSheet = register_cvar("arp_character_sheet","1")
+ 	
+ 	p_Welcome[0] = register_cvar("arp_welcome_msg1","This server is running Apollo RP (http://ApolloRP.org).")
+@@ -1132,15 +1173,29 @@ public plugin_precache()
+ 	set_pcvar_num(p_H9TeamplayOn,0)
+ 	register_srvcmd("h9_arp_teams","H9_TeamsHook")
+ 	
+-	// H9: Apollo RP plays on roleplay maps only. On any other map every ARP plugin stands down
++	// H9: player-made factions (docs\ARP_FACTIONS.txt): 1 gives the map the fourth team they share. Read as the map loads.
++	register_cvar("arp_h9_factions","0")
++	g_H9TeamCount = h9_cfg_num("arp_h9_factions",0) ? ARP_H9_TEAM_FACTIONS : ARP_H9_TEAMS
++	
++	// H9: 1 on an adventure map (adv_...) with arp_h9_adventure 1; every plugin reads it. 0 on every map afresh.
++	p_H9Adventure = register_cvar("arp_h9_adventure_on","0",FCVAR_SPONLY)
++	register_cvar("arp_h9_adventure","0")
++	g_H9Adventure = H9_AdventureMap() && h9_cfg_num("arp_h9_adventure",0)
++	set_pcvar_num(p_H9Adventure,g_H9Adventure ? 1 : 0)
++	
++	// H9: Apollo RP plays on roleplay maps, and a part of it on adventure maps. On any other map every ARP plugin stands down
+ 	// here, before its precache, its init and every hook: no config, no database, no player data.
+-	if(!H9_RoleplayMap())
++	if(!H9_RoleplayMap() && !g_H9Adventure)
+ 	{
+ 		H9_StandDown()
+ 		return
+ 	}
++	if(g_H9Adventure)
++		H9_AdventureStart()
+ 	
+-	H9_TeamsPrecache()
++	// team play on an adventure map: arp_h9_adventure_teams (ARP_TS)
++	if(!g_H9Adventure || h9_cfg_num("arp_h9_adventure_teams",0))
++		H9_TeamsPrecache()
+ 	
+ 	arpvgui_precache()
+ 	
+@@ -1156,6 +1211,10 @@ public plugin_precache()
+ 	get_configsdir(g_Query,sizeof g_Query - 1)
+ 	format(g_ConfigsDir,sizeof g_ConfigsDir - 1,"%s/arp/maps/%s",g_Query,MapName)
+ 	
++	// H9: the adventure maps share one folder; a map may have its own
++	if(g_H9Adventure && !dir_exists(g_ConfigsDir))
++		format(g_ConfigsDir,sizeof g_ConfigsDir - 1,"%s/arp/maps/adventure",g_Query)
++	
+ 	if(!dir_exists(g_ConfigsDir))
+ 	{
+ 		format(g_Query,sizeof g_Query - 1,"Configuration directory missing: %s",g_ConfigsDir)
+@@ -1245,7 +1304,7 @@ H9_TeamList(List[],Len)
+ {
+ 	List[0] = 0
+ 	
+-	for(new Team = ARP_H9_TEAM_FIRST;Team <= ARP_H9_TEAMS;Team++)
++	for(new Team = ARP_H9_TEAM_FIRST;Team <= g_H9TeamCount;Team++)
+ 	{
+ 		if(Team > ARP_H9_TEAM_FIRST)
+ 			add(List,Len,";")
+@@ -1312,6 +1371,46 @@ public H9_TeamsHook()
+ 	log_amx("[ARP] game.cfg ran h9_arp_teams: mp_teamlist is ^"%s^", mp_friendlyfire 1.",List)
+ }
+ 
++bool:H9_AdventureMap()
++{
++	new MapName[64]
++	get_mapname(MapName,sizeof MapName - 1)
++	
++	return equali(MapName,"adv_",4) != 0
++}
++
++// H9: what of Apollo RP plays on an adventure map: the character with his wallet, bank and items, the inventory, trading, cuffs, the ships, /menu and the salesmen and bank terminals of the map's npcs.ini. Every other ARP plugin is
++// paused as H9_StandDown does it. The adventure plugin (msscript) has the levels, the gear, the weapons, the models and the death there.
++new const g_H9AdventurePlugins[][] = {"ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx"}
++
++H9_AdventureStart()
++{
++	new Own[64],File[64],Temp[2],Kept,Paused
++	get_plugin(-1,Own,sizeof Own - 1,Temp,1,Temp,1,Temp,1,Temp,1)
++	
++	for(new Plugin = get_pluginsnum() - 1,bool:Keep;Plugin >= 0;Plugin--)
++	{
++		get_plugin(Plugin,File,sizeof File - 1,Temp,1,Temp,1,Temp,1,Temp,1)
++		if(!equali(File,"ARP_",4) || equali(File,Own))
++			continue
++		
++		Keep = false
++		for(new Count;Count < sizeof g_H9AdventurePlugins;Count++)
++			if(equali(File,g_H9AdventurePlugins[Count]))
++				Keep = true
++		
++		if(Keep)
++			Kept++
++		else
++		{
++			pause("ac",File)
++			Paused++
++		}
++	}
++	
++	log_amx("[ARP] an adventure map: the characters' wallets, items and ships are here (%d ARP plugins and the core; %d of the roleplay's are paused).",Kept,Paused)
++}
++
+ // H9: off a roleplay map, every loaded ARP plugin (ARP_*.amxx) is paused, this core last.
+ // A paused plugin stays loaded and gets no forward, hook, command or task, so none of
+ // them touches the map, the database or a player; the next map loads them all afresh.
+@@ -1643,6 +1742,39 @@ H9_MapSqlWanted()
+ 	return Wanted
+ }
+ 
++// H9: the ranks of a job are Roman numerals. A database that has the job with a digit ("Enforcer 2") gets the file's name for it
++// ("Enforcer II") before the file's own row is added, so the job keeps its place. _ARP_FindJobId finds it by the digit too.
++new const g_Roman[][] = {"","I","II","III","IV","V","VI","VII","VIII","IX"}
++
++H9_JobWas(const Values[],Statement[],Len)
++{
++	new Name[33],At = contain(Values,"'")
++	if(At == -1)
++		return 0
++
++	copyc(Name,32,Values[At + 1],39)
++
++	new Space
++	for(new Count;Name[Count];Count++)
++		if(Name[Count] == ' ')
++			Space = Count
++
++	if(!Space)
++		return 0
++
++	for(new Digit = 1;Digit < sizeof g_Roman;Digit++)
++		if(equal(Name[Space + 1],g_Roman[Digit]))
++		{
++			new Was[33]
++			copy(Was,Space,Name)
++			format(Statement,Len,"UPDATE OR IGNORE %s SET name='%s' WHERE name='%s %d'",g_JobsTable,Name,Was,Digit)
++
++			return 1
++		}
++
++	return 0
++}
++
+ // Runs the map's SQL file. The whole file is read against the rule first and a file with one line the rule does not allow is
+ // not run at all; then every statement goes to the database in the file's order. With nobody in the game each runs in line and
+ // its answer is in before the next goes; with players the module's one worker keeps the order, so the reads in SqlInit see the
+@@ -1720,6 +1852,13 @@ LoadMapSql()
+ 		if(!Table)
+ 			continue
+ 
++		if(Table == H9_MAPSQL_JOBS && H9_JobWas(Line[After],Statement,sizeof Statement - 1))
++		{
++			Data[0] = Number
++			g_MapSqlAsk++
++			UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"MapSqlAnswer",Statement,Data,1)
++		}
++
+ 		H9_MapSqlBuild(Line,Table,After,Statement,sizeof Statement - 1)
+ 
+ 		Data[0] = Number
+@@ -2049,6 +2188,13 @@ public plugin_end()
+ 	
+ 	g_PluginEnd = 1
+ 	
++	for(new id = 1;id <= MAX_PLAYERS;id++)
++		H9_PayOut(id)
++	
++	new H9Left[8]
++	num_to_str(g_H9PayLeft,H9Left,7)
++	set_localinfo("h9_payleft",H9Left)
++	
+ 	SaveData()
+ 	
+ 	new Players[MAX_PLAYERS],Playersnum
+@@ -2114,20 +2260,29 @@ public plugin_end()
+ 	TravTrieDestroy(g_EventTrie)
+ 	TravTrieDestroy(g_PluginTrie)
+ 	
+-	SQL_FreeHandle(g_SqlHandle)
++	// H9: g_SqlHandle stays open: plugins that end after this one still save. The module frees it when the server stops (a few bytes a map)
+ }
+ 		
+ public client_disconnect(id)	
+ {
+ 	remove_task(id + MAX_PLAYERS * 2)
++	g_WantKey[id][0] = 0
++	g_CharOut[id] = false
++	g_H9Faction[id] = 0
++	g_H9RankName[id][0] = 0
++	g_H9RankPay[id] = 0
++	g_H9FactionHide[id] = false
++	g_H9FactionRights[id] = 0
+ 	
+ 	ArpHudForget(id)
+ 	
+ 	if(g_GotInfo[id] >= STD_USER_QUERIES && !g_PluginEnd)
+ 	{
++		H9_PayOut(id)
+ 		SaveUserData(id,1)
+ 		g_GotInfo[id] = 0
+ 	}
++	g_H9Earned[id] = 0
+ 	
+ 	g_SpeedOverride[id] = 0.0
+ 	g_SpeedOverridePlugin[id] = 0
+@@ -2282,6 +2437,21 @@ public CmdHelp(id)
+ 	return PLUGIN_HANDLED
+ }
+ 
++// H9: a central character's property: what it is sold for while he is away is owed to him by the database, which pays it when he next comes into a game. Send 0: whether
++// that can be sent now, 1: it is sent, with the buyer's next save. 1 also for an owner whom central does not keep.
++H9_OweCentral(id,const Key[],Price,Send)
++{
++	if(!equal(Key,"H9:c",4) || callfunc_begin("H9Central_Owe","ARP_H9Central.amxx") != 1)
++		return 1
++
++	callfunc_push_int(id)
++	callfunc_push_str(Key[3],false)
++	callfunc_push_int(Price)
++	callfunc_push_int(Send)
++
++	return callfunc_end()
++}
++
+ public CmdBuy(id)
+ {
+ 	new Index,Body
+@@ -2315,6 +2485,12 @@ public CmdBuy(id)
+ 			return PLUGIN_HANDLED
+ 		}
+ 		
++		if(Price && g_BankMoney[id] >= Price && !H9_OweCentral(id,EntAuthid,Price,0))
++		{
++			client_print(id,print_chat,"[ARP] The bank is busy with your account. Try again in a moment.")
++			return PLUGIN_HANDLED
++		}
++
+ 		if(Price && g_BankMoney[id] >= Price)
+ 		{
+ 			new Data[2]
+@@ -2357,6 +2533,7 @@ public CmdBuy(id)
+ 					
+ 					format(g_Query,4095,"UPDATE %s SET bankmoney = bankmoney + %d WHERE authid='%s'",g_UserTable,Price,Quoted)
+ 					UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"IgnoreHandle",g_Query)
++					H9_OweCentral(id,EntAuthid,Price,1)
+ 				}
+ 				
+ 				g_BankMoney[id] -= Price
+@@ -2750,7 +2927,7 @@ H9_MakePack(id,ItemId,Num)
+ 		return 0
+ 
+ 	new Name[33]
+-	UTIL_ARP_GetItemName(ItemId,Name,32)
++	H9_ItemKey(ItemId,Name,32)
+ 
+ 	new Ent = create_entity("info_target"),Float:Origin[3]
+ 	if(!Ent)
+@@ -2771,6 +2948,9 @@ H9_MakePack(id,ItemId,Num)
+ 	drop_to_floor(Ent)
+ 	entity_set_origin(id,Origin)
+ 
++	if(H9_IsGear(ItemId))
++		array_get_string(array_get_int(g_ItemsArray,ItemId),H9_ITEM_PICTURE,Name,32)
++
+ 	H9_ItemIconMake(Ent,Name)
+ 	H9_ItemGlowStart(Ent)
+ 
+@@ -2860,6 +3040,20 @@ public client_PreThink(id)
+ 
+ 	static Classname[33],Data[3]
+ 
++	// H9: an NPC behind a counter is reached from further away: its plugin wrote how far into fuser4
++	if(!Index && entity_get_int(id,EV_INT_button) & IN_USE && !(entity_get_int(id,EV_INT_oldbuttons) & IN_USE))
++	{
++		get_user_aiming(id,Index,Body,400)
++		if(Index <= MAX_PLAYERS || !is_valid_ent(Index))
++			Index = 0
++		else
++		{
++			entity_get_string(Index,EV_SZ_classname,Classname,32)
++			if(!equal(Classname,g_NpcClassname) || get_entity_distance(id,Index) > floatround(entity_get_float(Index,EV_FL_fuser4)))
++				Index = 0
++		}
++	}
++	
+ 	if(entity_get_int(id,EV_INT_button) & IN_USE && !(entity_get_int(id,EV_INT_oldbuttons) & IN_USE))
+ 	{
+ 		if(Index && is_valid_ent(Index))
+@@ -2906,6 +3100,22 @@ public client_PreThink(id)
+ 			return
+ 		}
+ 
++		// H9: a container the player looks toward (the body of a dead player): the event Container_Use (id, the entity), which ARP_Inventory takes
++		new Box = H9_AimedBox(id)
++		if(!Box && H9_NoNpc(Index))
++			Box = H9_TrashOpen(id)
++		if(Box < 0)
++			return
++
++		if(Box)
++		{
++			Data[0] = id
++			Data[1] = Box
++
++			if(_CallEvent("Container_Use",Data,2))
++				return
++		}
++		
+ 		if(Index && is_valid_ent(Index))
+ 		{
+ 			entity_get_string(Index,EV_SZ_classname,Classname,32)
+@@ -3015,6 +3225,82 @@ H9_AimedItem(id)
+ 	return Best
+ }
+ 
++// H9: the container (classname arp_h9_box, ARP_Inventory's) the player looks toward, in view and within 90 units, or 0. A body is larger than a pack, so the cone is wider
++// (about 40 degrees from the eye) and the nearest to the middle of it wins.
++H9_AimedBox(id)
++{
++	new Ent = find_ent_by_class(-1,g_BoxClassname)
++	if(!Ent)
++		return 0
++
++	new Float:Eye[3],Float:View[3],Float:Angles[3],Float:Forward[3]
++	entity_get_vector(id,EV_VEC_origin,Eye)
++	entity_get_vector(id,EV_VEC_view_ofs,View)
++	Eye[0] += View[0]
++	Eye[1] += View[1]
++	Eye[2] += View[2]
++
++	entity_get_vector(id,EV_VEC_v_angle,Angles)
++	angle_vector(Angles,ANGLEVECTOR_FORWARD,Forward)
++
++	new Best,Float:BestDot = 0.77,Float:Origin[3],Float:Length,Float:Dot
++	for(;Ent;Ent = find_ent_by_class(Ent,g_BoxClassname))
++	{
++		entity_get_vector(Ent,EV_VEC_origin,Origin)
++		Origin[0] -= Eye[0]
++		Origin[1] -= Eye[1]
++		Origin[2] -= Eye[2]
++
++		Length = vector_length(Origin)
++		if(Length < 1.0 || Length > 90.0)
++			continue
++
++		Dot = (Origin[0] * Forward[0] + Origin[1] * Forward[1] + Origin[2] * Forward[2]) / Length
++		// only a wall hides it: several people stand round one body
++		if(Dot > BestDot && fm_is_ent_visible(id,Ent,1))
++		{
++			BestDot = Dot
++			Best = Ent
++		}
++	}
++
++	return Best
++}
++
++// H9: ARP_H9Trash: the trash can the player looks at: its name, and its container (0: none, -1: the plugin has told him why not)
++H9_TrashAt(id,Name[],Len)
++{
++	if(callfunc_begin("H9Trash_At","ARP_H9Trash.amxx") != 1)
++		return 0
++
++	callfunc_push_int(id)
++	callfunc_push_str(Name)
++	callfunc_push_int(Len)
++	return callfunc_end()
++}
++
++H9_TrashOpen(id)
++{
++	if(callfunc_begin("H9Trash_Open","ARP_H9Trash.amxx") != 1)
++		return 0
++
++	callfunc_push_int(id)
++	return callfunc_end()
++}
++
++// H9: the aimed entity is no player and no NPC, who come before a trash can beside them
++bool:H9_NoNpc(Index)
++{
++	if(Index >= 1 && Index <= MAX_PLAYERS)
++		return false
++	if(!Index || !is_valid_ent(Index))
++		return true
++
++	new Classname[33]
++	entity_get_string(Index,EV_SZ_classname,Classname,32)
++	return !equal(Classname,g_NpcClassname)
++}
++
+ // H9: the plaque. A line of it is added with its kind and a text that reads on its own; H9_PlaqueSend puts the lines in the notice HUD (HUD_QUAT), where the game
+ // draws them as a plaque panel (a game that does not know the kinds draws them as plain lines).
+ H9_PlaqueAdd(Kind,const Text[],{Float,Sql,Result,_}:...)
+@@ -3096,6 +3382,38 @@ H9_TeamOfAccess(Access)
+ bool:H9_TeamsLive()
+ 	return get_pcvar_num(p_H9Teamplay) != 0 && get_pcvar_num(p_H9TeamplayOn) != 0
+ 
++// A number from a public function of another plugin about two others; 0 when that plugin does not run (a call into one that did not load would end the caller)
++H9_AskPlugin(const File[],const Func[],First,Second = 0)
++{
++	new Plugin = is_plugin_loaded(File,true),Temp[2],Status[16]
++	if(Plugin < 0)
++		return 0
++
++	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
++	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin(Func,File) != 1)
++		return 0
++
++	callfunc_push_int(First)
++	callfunc_push_int(Second)
++
++	return callfunc_end()
++}
++
++// On an adventure map no job is known: the team is the faction the character brought (ARP_TS), asked once a second for each player
++H9_AdventureTeam(id)
++{
++	static Float:At[MAX_PLAYERS + 1],User[MAX_PLAYERS + 1],Team[MAX_PLAYERS + 1]
++	new Float:Now = get_gametime()
++	if(User[id] != get_user_userid(id) || Now < At[id] || Now - At[id] >= 1.0)
++	{
++		User[id] = get_user_userid(id)
++		At[id] = Now
++		Team[id] = H9_AskPlugin("ARP_TS.amxx","H9_AdventureTeam",id)
++	}
++
++	return Team[id]
++}
++
+ // The team of a player, what ARP_H9_TeamOf answers: 0 while team play does not run; the team of the letters of his job (H9_TeamOfAccess); for a bot, which has no job, the
+ // team field of its entity, which the plugin that runs it sets. This is the one place that says where the answer comes from.
+ H9_PlayerTeam(id)
+@@ -3106,10 +3424,26 @@ H9_PlayerTeam(id)
+ 	if(is_user_bot(id))
+ 	{
+ 		new Team = entity_get_int(id,EV_INT_team)
+-		return (Team >= ARP_H9_TEAM_FIRST && Team <= ARP_H9_TEAMS) ? Team : ARP_H9_TEAM_NONE
++		return (Team >= ARP_H9_TEAM_FIRST && Team <= g_H9TeamCount) ? Team : ARP_H9_TEAM_NONE
+ 	}
+ 	
+-	return H9_TeamOfAccess(g_Access[id])
++	new Team = g_H9Adventure ? H9_AdventureTeam(id) : H9_TeamOfAccess(g_Access[id])
++
++	return (Team == ARP_H9_TEAM_PROLETARIAN && g_H9Faction[id] && g_H9TeamCount >= ARP_H9_TEAM_FACTIONS) ? ARP_H9_TEAM_FACTIONS : Team
++}
++
++// The title of a player-made faction, from ARP_H9Factions: its length, 0 when there is none of this number
++H9_FactionTitle(Num,Out[],Len)
++{
++	if(Num < 1 || g_H9FwdFaction <= 0 || Len < 1)
++		return 0
++
++	new Return,Title[33]
++	if(!ExecuteForward(g_H9FwdFaction,Return,Num,PrepareArray(Title,33,1),33) || Return < 1 || !Title[0])
++		return 0
++
++	Title[32] = 0
++	return copy(Out,Len,Title)
+ }
+ 
+ // What the plaque calls a team: the Republic's is the Middle Sea Republic, the Insurrection's the Insurgency (the scoreboard calls the team Insurrection) and the Proletarians'
+@@ -3156,7 +3490,7 @@ H9_BotJob(Index,Out[],Len)
+ 
+ 	for(new T = ARP_H9_TEAM_FIRST;T <= ARP_H9_TEAMS && Rest[0];T++)
+ 	{
+-		strtok(Rest,Piece,32,Carry,127,';',1)
++		strtok(Rest,Piece,32,Carry,127,';')
+ 		copy(Rest,127,Carry)
+ 		trim(Piece)
+ 
+@@ -3170,13 +3504,18 @@ H9_BotJob(Index,Out[],Len)
+ 	}
+ }
+ 
++// Whether Viewer reads the player-made faction of Index on his plaque: a hidden one is read by its members alone. Viewer 0: nobody in particular, it is not hidden.
++bool:H9_FactionSeen(Viewer,Index)
++	return g_H9Faction[Index] && (!Viewer || !g_H9FactionHide[Index] || g_H9Faction[Viewer] == g_H9Faction[Index])
++
+ // The affiliation of the player another one looks at: the letters of his job say it; a bot has no job, so while team play runs its team field does (a citizen is of the
+ // Proletarians, which the plaque calls Proletarian, an insurgent of tsrp_roambots of the Insurrection, which it calls Insurgency).
+-H9_AffiliationOfPlayer(Index,Out[],Len)
++// A faction that Viewer does not see (H9_FactionSeen) is not named.
++H9_AffiliationOfPlayer(Viewer,Index,Out[],Len)
+ {
+ 	if(is_user_bot(Index) && H9_TeamsLive())
+ 		H9_TeamAffiliation(H9_PlayerTeam(Index),Out,Len)
+-	else
++	else if(!H9_FactionSeen(Viewer,Index) || H9_TeamOfAccess(g_Access[Index]) != ARP_H9_TEAM_PROLETARIAN || !H9_FactionTitle(g_H9Faction[Index],Out,Len))
+ 		H9_PlayerAffiliation(g_Access[Index],Out,Len)
+ }
+ 
+@@ -3344,16 +3683,37 @@ H9_PlaqueNpc(Index)
+ 	H9_PlaqueAdd(HUDK_PLAQUE_HINT,"Press use (default e) to use")
+ }
+ 
+-// A player: his name, his job (the rank) when he has one, and the affiliation of his job's access letters.
+-H9_PlaquePlayer(Index)
++// What a player is, as others read it: the rank in his faction and its title ("Officer, Iron Wolves") unless the job is the Republic's or the Insurrection's, else his
++// job's name. 1: it is the rank, 0: the job, or nothing while he has none. Viewer: who reads it on his plaque (H9_FactionSeen).
++H9_JobShown(id,Out[],Len,Viewer = 0)
++{
++	new Title[33]
++	Out[0] = 0
++	if(H9_FactionSeen(Viewer,id) && g_H9RankName[id][0] && H9_TeamOfAccess(g_Access[id]) == ARP_H9_TEAM_PROLETARIAN && H9_FactionTitle(g_H9Faction[id],Title,32))
++	{
++		formatex(Out,Len,"%s, %s",g_H9RankName[id],Title)
++		return 1
++	}
++
++	if(UTIL_ARP_ValidJobId(g_JobId[id]))
++		array_get_string(array_get_int(g_JobsArray,g_JobId[id]),1,Out,min(Len,32))
++
++	return 0
++}
++
++// A player, as Viewer reads him: his name, his job (the rank) when he has one, and the affiliation of his job's access letters.
++H9_PlaquePlayer(Viewer,Index)
+ {
+-	static Name[33],JobName[33],Affil[96]
++	static Name[33],JobName[64],Affil[96]
+ 	get_user_name(Index,Name,32)
+ 
+-	JobName[0] = 0
+-	if(UTIL_ARP_ValidJobId(g_JobId[Index]))
+-		array_get_string(array_get_int(g_JobsArray,g_JobId[Index]),1,JobName,32)
+-	H9_BotJob(Index,JobName,32)
++	H9_JobShown(Index,JobName,63,Viewer)
++	H9_BotJob(Index,JobName,63)
++
++	// in a disguise he has its name and faction, and no job
++	new Cover = h9_cover(Index,Name,32)
++	if(Cover)
++		JobName[0] = 0
+ 
+ 	g_PlaqueNum = 0
+ 	H9_PlaqueAdd(HUDK_PLAQUE,"%s",Name)
+@@ -3361,7 +3721,10 @@ H9_PlaquePlayer(Index)
+ 	if(JobName[0])
+ 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Job: %s",JobName)
+ 
+-	H9_AffiliationOfPlayer(Index,Affil,95)
++	if(Cover)
++		H9_TeamAffiliation(Cover,Affil,95)
++	else
++		H9_AffiliationOfPlayer(Viewer,Index,Affil,95)
+ 	H9_PlaqueAdd(HUDK_PLAQUE_TAG,"Affiliation: %s",Affil)
+ }
+ 
+@@ -3503,7 +3866,21 @@ H9_ItemIconMake(Pack,const ItemName[])
+ 
+ 	new Frame
+ 	if(!TrieGetCell(g_ItemIconFrames,Key,Frame))
+-		return 0
++	{
++		// a name of the list that ends in a star is the picture of every item that starts with what stands before it ("Ship Deed *"): the name is cut at its last
++		// blank, again and again
++		new Cut,bool:Found
++		for(Cut = strlen(Key) - 2;Cut > 0 && !Found;Cut--)
++			if(Key[Cut] == ' ')
++			{
++				Key[Cut + 1] = '*'
++				Key[Cut + 2] = 0
++				Found = TrieGetCell(g_ItemIconFrames,Key,Frame) ? true : false
++			}
++
++		if(!Found)
++			return 0
++	}
+ 
+ 	new Max = clamp(get_pcvar_num(p_H9ItemIconMax),0,H9_ITEMICON_MAX)
+ 	if(Max < 1)
+@@ -3681,14 +4058,29 @@ H9_ItemLook(id)
+ 
+ 	g_H9ItemScan[id] = get_gametime() + 0.25
+ 
++	static Message[128],ItemName[33]
++
+ 	new Item = H9_AimedItem(id)
+ 	if(!Item)
++	{
++		// the body of a dead player says whose it is
++		if((Item = H9_AimedBox(id)))
++		{
++			entity_get_string(Item,EV_SZ_noise,ItemName,32)
++			UTIL_ARP_ClientPrint(id,"%s^nPress use (default e) to search",ItemName)
++		}
++		else if(H9_TrashAt(id,ItemName,32))
++			UTIL_ARP_ClientPrint(id,"%s^nPress use (default e) to search",ItemName)
++
+ 		return
++	}
+ 
+-	static Message[128],ItemName[33]
+ 	entity_get_string(Item,EV_SZ_noise,ItemName,32)
+ 	new Quantity = entity_get_int(Item,EV_INT_iuser2)
+ 
++	if(contain(ItemName,H9_GEAR) != -1)
++		UTIL_ARP_GetItemName(UTIL_ARP_FindItemId(ItemName),ItemName,32)
++
+ 	if(Quantity > 1)
+ 		format(Message,127,"%s x%d",ItemName,Quantity)
+ 	else
+@@ -3836,7 +4228,10 @@ GetMsg(id,Index)
+ 			// a player who is not alive (his body is not the player's edict, but a spectator may be aimed at) is not described
+ 			if(is_user_alive(Index))
+ 			{
+-				H9_PlaquePlayer(Index)
++				H9_PlaquePlayer(id,Index)
++				new Bounty = H9_AskPlugin("ARP_H9Wanted.amxx","H9Wanted_Seen",id,Index)
++				if(Bounty > 0)
++					H9_PlaqueAdd(HUDK_PLAQUE_WARN,"Wanted: $%d",Bounty)
+ 				H9_PlaqueSend(id)
+ 			}
+ 
+@@ -3845,21 +4240,30 @@ GetMsg(id,Index)
+ 		}
+ 		else
+ 		{
+-			static JobName[33],Name[33],Affil[96],AffilLine[112]
++			static JobName[64],Name[33],Affil[96],AffilLine[112]
+ 			get_user_name(Index,Name,32)
+-			JobName[0] = 0
+-			if(UTIL_ARP_ValidJobId(g_JobId[Index]))   // H9: never the job array of a job that is not there
+-				array_get_string(array_get_int(g_JobsArray,g_JobId[Index]),1,JobName,32)
+-			H9_BotJob(Index,JobName,32)
++			H9_JobShown(Index,JobName,63,id)
++			H9_BotJob(Index,JobName,63)
++
++			new Cover = h9_cover(Index,Name,32)
++			if(Cover)
++				JobName[0] = 0
+ 
+ 			AffilLine[0] = 0
+ 			if(Plaque)
+ 			{
+-				H9_AffiliationOfPlayer(Index,Affil,95)
++				if(Cover)
++					H9_TeamAffiliation(Cover,Affil,95)
++				else
++					H9_AffiliationOfPlayer(id,Index,Affil,95)
+ 				formatex(AffilLine,111,"^nAffiliation: %s",Affil)
+ 			}
+ 
+-			UTIL_ARP_ClientPrint(id,"Name: %s^nJob: %s%s",Name,JobName,AffilLine)
++			new Wanted[32],Bounty = H9_AskPlugin("ARP_H9Wanted.amxx","H9Wanted_Seen",id,Index)
++			if(Bounty > 0)
++				formatex(Wanted,31,"^nWanted: $%d",Bounty)
++
++			UTIL_ARP_ClientPrint(id,"Name: %s^nJob: %s%s%s",Name,JobName,AffilLine,Wanted)
+ 
+ 			//if(g_HudPending)
+ 			//	client_print(id,print_chat,"Hud Added")
+@@ -3955,6 +4359,8 @@ public plugin_natives()
+ 	register_native("ARP_DeleteJob","_ARP_DeleteJob")
+ 	// H9: the salary a job pays, set from outside (ARP_PayScale)
+ 	register_native("ARP_H9SetJobSalary","_ARP_H9SetJobSalary")
++	register_native("ARP_H9_PayMinutes","_ARP_H9_PayMinutes")
++	register_native("ARP_H9_PaydayNow","_ARP_H9_PaydayNow")
+ 	
+ 	register_native("ARP_RegisterItem","_ARP_RegisterItem")
+ 	register_native("ARP_ValidItemId","_ARP_ValidItemId")
+@@ -3971,6 +4377,19 @@ public plugin_natives()
+ 	
+ 	// H9: the team of a player and the names of the teams (include\ApolloRP_H9Teams.inc)
+ 	register_native("ARP_H9_TeamOf","_ARP_H9_TeamOf")
++	register_native("ARP_H9_OwnAccess","_ARP_H9_OwnAccess")
++	register_native("ARP_H9_TeamCount","_ARP_H9_TeamCount")
++	register_native("ARP_H9_SideOf","_ARP_H9_SideOf")
++	register_native("ARP_H9_Relation","_ARP_H9_Relation")
++	register_native("ARP_H9_Allied","_ARP_H9_Allied")
++	register_native("ARP_H9_FactionOf","_ARP_H9_FactionOf")
++	register_native("ARP_H9_FactionRank","_ARP_H9_FactionRank")
++	register_native("ARP_H9_FactionHide","_ARP_H9_FactionHide")
++	register_native("ARP_H9_JobShown","_ARP_H9_JobShown")
++	register_native("ARP_H9_RankPay","_ARP_H9_RankPay")
++	register_native("ARP_H9_FactionRights","_ARP_H9_FactionRights")
++	register_native("ARP_H9_FactionSet","_ARP_H9_FactionSet")
++	register_native("ARP_H9_FactionTitle","_ARP_H9_FactionTitle")
+ 	register_native("ARP_H9_TeamName","_ARP_H9_TeamName")
+ 
+ 	// H9: the item menu's paths for the inventory window, and what it needs of the core
+@@ -3980,6 +4399,10 @@ public plugin_natives()
+ 	register_native("ARP_UserShowItem","_ARP_UserShowItem")
+ 	register_native("ARP_DropPack","_ARP_DropPack")
+ 	register_native("ARP_GetItemInfo","_ARP_GetItemInfo")
++	register_native("ARP_RegisterGear","_ARP_RegisterGear")
++	register_native("ARP_GetItemKey","_ARP_GetItemKey")
++	register_native("ARP_ItemByKey","_ARP_ItemByKey")
++	register_native("ARP_GetItemPicture","_ARP_GetItemPicture")
+ 	register_native("ARP_InvRoom","_ARP_InvRoom")
+ 	register_native("ARP_SaveUser","_ARP_SaveUser")
+ 	
+@@ -4020,6 +4443,7 @@ public plugin_natives()
+ 	register_native("ARP_PropertyAddAccess","_ARP_PropertyAddAccess")
+ 	register_native("ARP_PropertyRemoveAccess","_ARP_PropertyRemoveAccess")
+ 	register_native("ARP_PropertyClearAccess","_ARP_PropertyClearAccess")
++	register_native("ARP_H9_PropertyKey","_ARP_H9_PropertyKey")
+ 	
+ 	//register_native("ARP_RegisterRob","_ARP_RegisterRob")
+ 	//register_native("ARP_Rob","_ARP_Rob")
+@@ -4889,8 +5313,8 @@ public _ARP_AddMenuItem(Plugin,Params)
+ 		return UTIL_ARP_ThrowError(AMX_ERR_NATIVE,0,g_Query,Plugin)
+ 	}
+ 	
+-	new Name[33],Handler[64],Data[64]
+-	get_string(2,Name,32)
++	new Name[48],Handler[64],Data[64]
++	get_string(2,Name,47)
+ 	get_string(3,Handler[1],62)
+ 	Handler[0] = Plugin
+ 	
+@@ -5032,7 +5456,13 @@ public _ARP_GetTable(Plugin,Params)
+ }
+ 
+ public _ARP_GetPayday(Plugin,Params)
+-	return g_Time / 10
++	return H9_PayMinutes() ? max(1,g_H9PayLeft) : g_Time / 10
++
++public _ARP_H9_PayMinutes(Plugin,Params)
++	return H9_PayMinutes()
++
++public _ARP_H9_PaydayNow(Plugin,Params)
++	return g_H9PaydayNow ? 1 : 0
+ 
+ public _ARP_Version(Plugin,Params)
+ {
+@@ -5064,10 +5494,10 @@ public _ARP_ClientPrint(Plugin,Params)
+ 		return UTIL_ARP_ThrowError(AMX_ERR_NATIVE,0,g_Query,Plugin)
+ 	}
+ 	
+-	// H9: only when the caller passed format arguments; ARP_ClientPrint(id,"plain text") is two
+-	// arguments and vformat would read a third
++	// H9: only when the caller passed format arguments. vdformat reads the arguments of the native's caller; vformat
++	// reads this function's own two (Plugin, Params) and threw error 25 at the first %s
+ 	if(Params >= 3)
+-		vformat(g_Query,4095,g_Query,3)
++		vdformat(g_Query,4095,2,3)
+ 	
+ 	UTIL_ARP_ClientPrint(id,g_Query)
+ 	
+@@ -6004,6 +6434,20 @@ public _ARP_PropertyRemoveAccess(Plugin,Params)
+ 	return SUCCEEDED
+ }
+ 
++// H9: whether a player owns a property or has a key to it
++public _ARP_H9_PropertyKey(Plugin,Params)
++{
++	new Property = get_param(1) - 1,id = get_param(2),OwnerAuth[36],Key[36]
++	if(!UTIL_ARP_ValidProperty(Property) || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
++		return 0
++
++	new CurArray = array_get_int(g_PropertyArray,Property)
++	array_get_string(CurArray,3,OwnerAuth,35)
++	ArpKey(id,Key,35)
++
++	return (Key[0] && equali(Key,OwnerAuth)) || H9_HasKey(CurArray,id) ? 1 : 0
++}
++
+ public _ARP_PropertyClearAccess(Plugin,Params)
+ {
+ 	if(Params != 1)
+@@ -6102,7 +6546,7 @@ public _ARP_AddHudItemKind(Plugin,Params)
+ 		return UTIL_ARP_ThrowError(AMX_ERR_NATIVE,0,g_Query,Plugin)
+ 	}
+ 
+-	if(Kind < HUDK_EXTRA || Kind > HUDK_NEED)
++	if(Kind < HUDK_EXTRA || (Kind > HUDK_NEED && (Kind < HUDK_WANTED_MSR || Kind > HUDK_WANTED_FAC)))
+ 		Kind = HUDK_EXTRA
+ 
+ 	vdformat(g_Query,4095,5,6)
+@@ -6268,6 +6712,14 @@ public _ARP_H9_TeamOf(Plugin,Params)
+ 	return H9_PlayerTeam(get_param(1))
+ }
+ 
++// H9: the player's access without what his job gives: what ARP_SetUserAccess set
++public _ARP_H9_OwnAccess(Plugin,Params)
++{
++	new id = get_param(1)
++
++	return Params == 1 && id >= 1 && id <= MAX_PLAYERS ? g_AccessCache[id] : 0
++}
++
+ public _ARP_H9_TeamName(Plugin,Params)
+ {
+ 	if(Params != 3)
+@@ -6277,12 +6729,129 @@ public _ARP_H9_TeamName(Plugin,Params)
+ 	}
+ 	
+ 	new Team = get_param(1)
+-	if(Team < ARP_H9_TEAM_FIRST || Team > ARP_H9_TEAMS)
++	if(Team < ARP_H9_TEAM_FIRST || Team > g_H9TeamCount)
+ 		return 0
+ 	
+ 	return set_string(2,g_H9TeamNames[Team],get_param(3))
+ }
+ 
++// H9: the natives of the player-made factions (include\ApolloRP_H9Teams.inc)
++public _ARP_H9_TeamCount(Plugin,Params)
++	return g_H9TeamCount
++
++public _ARP_H9_SideOf(Plugin,Params)
++{
++	new id = get_param(1),Team = H9_PlayerTeam(id)
++
++	if(Team != ARP_H9_TEAM_FACTIONS)
++		return Team
++
++	return g_H9Faction[id] ? ARP_H9_SIDE_BASE + g_H9Faction[id] : ARP_H9_TEAM_NONE
++}
++
++// What two sides are to each other, from ARP_H9Factions (H9_REL_*). The same side, the Proletarians and no side have no relations
++H9_Relation(SideA,SideB)
++{
++	if(SideA == SideB || SideA < 1 || SideB < 1 || SideA == ARP_H9_TEAM_PROLETARIAN || SideB == ARP_H9_TEAM_PROLETARIAN || g_H9FwdRelation <= 0)
++		return H9_REL_NEUTRAL
++
++	new Return
++	if(!ExecuteForward(g_H9FwdRelation,Return,SideA,SideB))
++		return H9_REL_NEUTRAL
++
++	return Return == H9_RELASK_WAR ? H9_REL_WAR : Return == H9_RELASK_FRIENDS ? H9_REL_FRIENDS : H9_REL_NEUTRAL
++}
++
++public _ARP_H9_Relation(Plugin,Params)
++	return H9_Relation(get_param(1),get_param(2))
++
++public _ARP_H9_Allied(Plugin,Params)
++	return H9_Relation(get_param(1),get_param(2)) == H9_REL_FRIENDS
++
++public _ARP_H9_FactionOf(Plugin,Params)
++{
++	new id = get_param(1)
++
++	return id >= 1 && id <= MAX_PLAYERS ? g_H9Faction[id] : 0
++}
++
++public _ARP_H9_FactionRights(Plugin,Params)
++{
++	new id = get_param(1)
++
++	return id >= 1 && id <= MAX_PLAYERS ? g_H9FactionRights[id] : 0
++}
++
++public _ARP_H9_FactionSet(Plugin,Params)
++{
++	new id = get_param(1)
++	if(id < 1 || id > MAX_PLAYERS)
++		return 0
++
++	g_H9Faction[id] = max(0,get_param(2))
++	g_H9FactionRights[id] = g_H9Faction[id] ? get_param(3) : 0
++	if(!g_H9Faction[id])
++	{
++		g_H9RankName[id][0] = 0
++		g_H9RankPay[id] = 0
++		g_H9FactionHide[id] = false
++	}
++
++	return 1
++}
++
++public _ARP_H9_FactionRank(Plugin,Params)
++{
++	new id = get_param(1)
++	if(id < 1 || id > MAX_PLAYERS || !g_H9Faction[id])
++		return 0
++
++	get_string(2,g_H9RankName[id],23)
++	g_H9RankPay[id] = max(0,get_param(3))
++
++	return 1
++}
++
++public _ARP_H9_FactionHide(Plugin,Params)
++{
++	new id = get_param(1)
++	if(id < 1 || id > MAX_PLAYERS || !g_H9Faction[id])
++		return 0
++
++	g_H9FactionHide[id] = get_param(2) != 0
++
++	return 1
++}
++
++public _ARP_H9_JobShown(Plugin,Params)
++{
++	new id = get_param(1),Name[64],Rank
++	if(id >= 1 && id <= MAX_PLAYERS)
++		Rank = H9_JobShown(id,Name,63)
++
++	set_string(2,Name,get_param(3))
++	return Rank
++}
++
++public _ARP_H9_RankPay(Plugin,Params)
++{
++	new id = get_param(1),Name[64]
++
++	return id >= 1 && id <= MAX_PLAYERS && H9_JobShown(id,Name,63) ? g_H9RankPay[id] : 0
++}
++
++public _ARP_H9_FactionTitle(Plugin,Params)
++{
++	new Title[33]
++	if(!H9_FactionTitle(get_param(1),Title,32))
++	{
++		set_string(2,"",get_param(3))
++		return 0
++	}
++
++	return set_string(2,Title,get_param(3))
++}
++
+ public _ARP_GetUserAccess(Plugin,Params)
+ {
+ 	if(Params != 1)
+@@ -6525,6 +7094,24 @@ public _ARP_FindJobId(Plugin,Params)
+ 		}
+ 	}
+ 
++	// H9: "Enforcer 2" is the Enforcer II (H9_JobWas)
++	new Last = strlen(SearchString) - 1
++	if(!Num && Last > 1 && SearchString[Last - 1] == ' ' && '1' <= SearchString[Last] <= '9')
++	{
++		copy(SearchString[Last],63 - Last,g_Roman[SearchString[Last] - '0'])
++		for(new Count;Count < g_JobsNum && !Num;Count++)
++		{
++			if(!UTIL_ARP_ValidJobId(Count)) continue
++
++			array_get_string(array_get_int(g_JobsArray,Count),1,Name,32)
++			if(equali(Name,SearchString))
++			{
++				Temp[Num] = Count + 1
++				Length[Num++] = strlen(Name)
++			}
++		}
++	}
++
+ 	new CurStep,Cell = -1
+ 	for(new Count,LowLength,Count2;Count < Num && Count < MaxResults;Count++)
+ 	{
+@@ -6579,6 +7166,8 @@ public _ARP_RegisterItem(Plugin,Params)
+ 	new CheckName[33]
+ 	for(new Count = 1;Count <= g_ItemsNum;Count++)
+ 	{
++		if(H9_IsGear(Count)) continue
++
+ 		array_get_string(array_get_int(g_ItemsArray,Count),1,CheckName,32)
+ 		if(equali(Name,CheckName))
+ 		{
+@@ -6614,6 +7203,8 @@ public _ARP_FindItemId(Plugin,Params)
+ 	
+ 	for(new Count = 1;Count <= g_ItemsNum && Num < 512;Count++)
+ 	{
++		if(H9_IsGear(Count)) continue
++
+ 		array_get_string(array_get_int(g_ItemsArray,Count),1,Name,32)
+ 		
+ 		if(containi(Name,Item) != -1)
+@@ -7113,6 +7704,72 @@ public _ARP_GetItemInfo(Plugin,Params)
+ 	return SUCCEEDED
+ }
+ 
++// ARP_RegisterGear(key[],name[],picture[],handler[],desc[],old): a new item, or the one in old made into it
++public _ARP_RegisterGear(Plugin,Params)
++{
++	if(Params != 6)
++	{
++		format(g_Query,4095,"Parameters do not match. Expected: 6, Found: %d",Params)
++		return UTIL_ARP_ThrowError(AMX_ERR_NATIVE,0,g_Query,Plugin)
++	}
++
++	new Key[33],Name[33],Picture[33],Handler[33],Description[64],ItemId = get_param(6),CurArray
++	get_string(1,Key,32)
++	get_string(2,Name,32)
++	get_string(3,Picture,32)
++	get_string(4,Handler,32)
++	get_string(5,Description,63)
++
++	if(contain(Key,H9_GEAR) == -1 || !Name[0])
++		return FAILED
++
++	if(H9_IsGear(ItemId))
++		CurArray = array_get_int(g_ItemsArray,ItemId)
++	else
++	{
++		CurArray = array_create()
++		array_set_int(g_ItemsArray,++g_ItemsNum,CurArray)
++		ItemId = g_ItemsNum
++	}
++
++	array_set_string(CurArray,1,Name)
++	array_set_int(CurArray,2,Plugin)
++	array_set_string(CurArray,3,Handler)
++	array_set_string(CurArray,4,Description)
++	array_set_int(CurArray,5,0)
++	array_set_string(CurArray,H9_ITEM_KEY,Key)
++	array_set_string(CurArray,H9_ITEM_PICTURE,Picture)
++
++	return ItemId
++}
++
++public _ARP_GetItemKey(Plugin,Params)
++{
++	new Key[33],Gear = H9_ItemKey(get_param(1),Key,32)
++	set_string(2,Key,get_param(3))
++
++	return Gear
++}
++
++public _ARP_GetItemPicture(Plugin,Params)
++{
++	new Name[33],ItemId = get_param(1)
++	if(H9_IsGear(ItemId))
++		array_get_string(array_get_int(g_ItemsArray,ItemId),H9_ITEM_PICTURE,Name,32)
++	else
++		UTIL_ARP_GetItemName(ItemId,Name,32)
++
++	set_string(2,Name,get_param(3))
++}
++
++public _ARP_ItemByKey(Plugin,Params)
++{
++	new Key[33]
++	get_string(1,Key,32)
++
++	return UTIL_ARP_FindItemId(Key)
++}
++
+ public _ARP_InvRoom(Plugin,Params)
+ {
+ 	if(Params != 3)
+@@ -7215,6 +7872,14 @@ public client_putinserver(id)
+ 	g_Acct[id] = 0
+ 	g_AcctWait[id] = ArpCandidate(id) ? 0 : -1
+ 	
++	if(g_WantKey[id][0])
++	{
++		copy(g_CharKey[id],35,g_WantKey[id])
++		g_AcctWait[id] = -1
++		LoadPlayer(id)
++		return
++	}
++
+ 	get_user_authid(id,Authid,35)
+ 	Data[0] = id
+ 
+@@ -7234,6 +7899,42 @@ public client_putinserver(id)
+ 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"FetchClientKey",g_Query,Data,1)
+ }
+ 
++// H9: the character under another key takes the place of the one in play, which is saved first (callfunc, ARP_H9Central). An empty key: his own again.
++// Player_Ready says when it is loaded. A key nobody has used yet is a new character.
++public H9_CharKey(id,const Key[])
++{
++	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id) || (g_GotInfo[id] < STD_USER_QUERIES && !g_CharOut[id]))
++		return 0
++
++	if(!g_CharOut[id])
++		H9_CharOut(id)
++	g_CharOut[id] = false
++	copy(g_WantKey[id],35,Key)
++
++	client_putinserver(id)
++
++	return 1
++}
++
++// H9: the character in play is saved and let go, with nothing in its place until H9_CharKey (callfunc, ARP_H9Chars)
++public H9_CharOut(id)
++{
++	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id) || g_GotInfo[id] < STD_USER_QUERIES)
++		return 0
++
++	H9_PayOut(id)
++	SaveUserData(id,0)
++	g_GotInfo[id] = 0
++	g_CharOut[id] = true
++
++	for(new Count;Count < g_PropertyNum;Count++)
++		H9_SetKey(array_get_int(g_PropertyArray,Count),id,0)
++	g_UserItemNum[id] = 0
++	array_clear(g_UserItemArray[id])
++
++	return 1
++}
++
+ public FetchClientData(FailState,Handle:Query,Error[],Errcode,Data[],DataSize) 
+ {
+ 	if(FailState == TQUERY_CONNECT_FAILED)
+@@ -7513,6 +8214,50 @@ public IgnoreHandle(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 	return PLUGIN_CONTINUE
+ }
+ 
++// H9: minutes from one payday to the next; 0: stock ARP's
++H9_PayMinutes()
++	return clamp(get_pcvar_num(p_H9Payday),0,1440)
++
++// H9: what the character has earned since the last payday goes to the bank: at a payday, and before the character leaves (callfunc, ARP_H9Central)
++public H9_PayOut(id)
++{
++	if(id < 1 || id > MAX_PLAYERS || g_H9Earned[id] <= 0)
++		return 0
++
++	new Earned = g_H9Earned[id]
++	g_H9Earned[id] = 0
++	if(g_GotInfo[id] < STD_USER_QUERIES)
++		return 0
++
++	g_BankMoney[id] = g_BankMoney[id] > 0x7FFFFFFF - Earned ? 0x7FFFFFFF : g_BankMoney[id] + Earned
++
++	return Earned
++}
++
++// H9: a minute of arp_h9_payday's clock is over: 1, and 2 when it was the last one before a payday
++H9_PayClock(Minutes)
++{
++	new Float:Now = get_gametime()
++	// no minute runs yet on this map, or the clock has stood still (arp_h9_payday was 0): a whole minute from now
++	if(g_H9PayNext <= 0.0 || Now > g_H9PayNext + 60.0)
++		g_H9PayNext = Now + 60.0
++	if(g_H9PayLeft < 1 || g_H9PayLeft > Minutes)
++	{
++		g_H9PayLeft = Minutes
++		g_H9PayNext = Now + 60.0
++		return 0
++	}
++	if(Now < g_H9PayNext)
++		return 0
++
++	g_H9PayNext += 60.0
++	if(--g_H9PayLeft > 0)
++		return 1
++
++	g_H9PayLeft = Minutes
++	return 2
++}
++
+ public ShowHud()
+ {		
+ 	new StartTime = 600
+@@ -7523,6 +8268,10 @@ public ShowHud()
+ 	if(g_Time <= 0)
+ 		g_Time = StartTime
+ 	
++	// H9: with arp_h9_payday each minute of work is counted, and paid at the payday
++	new Minutes = g_H9Adventure ? 0 : H9_PayMinutes(),Pay = Minutes ? H9_PayClock(Minutes) : (g_Time == StartTime ? 2 : 0)
++	g_H9PaydayNow = Pay == 2
++	
+ 	new Players[MAX_PLAYERS],Playersnum,Player/*,Pos*/,Retn,Fwd
+ 		
+ 	// H9: no bot is sent a HUD (nothing reads a bot's datagram)
+@@ -7547,14 +8296,22 @@ public ShowHud()
+ 				ArpRecordId(Player)
+ 		}
+ 		
+-		if(g_Time == StartTime)
++		// H9: no pay for an adventure
++		if(Pay && !g_H9Adventure)
+ 		{
+ 			Fwd = CreateMultiForward("ARP_Salary",ET_STOP2,FP_CELL)
+ 			if(Fwd < 0 || !ExecuteForward(Fwd,Retn,Player))
+ 				continue
+ 			
+ 			if(!Retn)
+-				g_BankMoney[Player] += g_Salary[Player]
++			{
++				if(!Minutes)
++					g_BankMoney[Player] += g_Salary[Player]
++				else if(g_GotInfo[Player] >= STD_USER_QUERIES)
++					g_H9Earned[Player] += max(0,g_Salary[Player])
++			}
++			if(Pay == 2)
++				H9_PayOut(Player)
+ 			
+ 			DestroyForward(Fwd)
+ 		}
+@@ -7568,8 +8325,12 @@ public ShowHud()
+ 	
+ 	//DestroyForward(Forward)
+ 	
+-	get_pcvar_string(p_Lights,g_Query,4095)
+-	set_lights(g_Query)
++	// H9: an adventure map has its own light
++	if(!g_H9Adventure)
++	{
++		get_pcvar_string(p_Lights,g_Query,4095)
++		set_lights(g_Query)
++	}
+ 	
+ 	set_task(2.0 - get_pcvar_float(p_Performance)/100.0,"ShowHud")
+ }
+@@ -7984,9 +8745,30 @@ public ForwardSetClientMaxspeed(id,Float:NewSpeed)
+ 	return FMRES_IGNORED
+ }
+ 
++// H9: permanent death passes central admins by
++H9_Spared(id)
++{
++	if(callfunc_begin("H9Central_Spared","ARP_H9Central.amxx") != 1)
++		return 0
++	callfunc_push_int(id)
++	return callfunc_end()
++}
++
+ public EventDeathMsg()
+ {
+ 	new id = read_data(2)
++
++	// H9: a death on an adventure map takes nothing of the wallet and the items, unless it is for good (ARP_H9Central)
++	if(g_H9Adventure && (!get_cvar_num("arp_h9_central_ck") || H9_Spared(id)))
++		return
++
++	// H9: ARP_Inventory (when loaded) puts what he carried, and the wallet, into his body (arp_h9_deathloot) before the wallet is emptied
++	if(g_H9FwdDeath > 0 && id >= 1 && id <= MAX_PLAYERS)
++	{
++		new Return
++		ExecuteForward(g_H9FwdDeath,Return,id)
++	}
++
+ 	if(get_pcvar_num(p_WalletDeath))
+ 		g_Money[id] = 0
+ 	
+@@ -7999,6 +8781,12 @@ public EventResetHUD(id)
+ public Welcome(id)
+ 	if(is_user_alive(id))
+ 	{		
++		if(g_H9Adventure)
++		{
++			g_Joined[id] = true
++			g_BadJob[id] = 0
++		}
++		
+ 		if(!g_Joined[id])
+ 		{
+ 			for(new Count;Count < 3;Count++)
+@@ -8220,17 +9008,41 @@ UTIL_ARP_MatchProperty(InternalName[])
+ 	return -1
+ }
+ 
+-UTIL_ARP_FindItemId(ItemName[])
++// H9: gear is an item of the adventure's (msscript; include\ApolloRP_H9Gear.inc). It is known and saved by a key, "gun_m60#8f3a21bc": the script and the copy's roll. Its name
++// is only shown: two copies may have the same one, and no search by name finds it.
++
++H9_IsGear(ItemId)
++	return UTIL_ARP_ValidItemId(ItemId) && array_isfilled(array_get_int(g_ItemsArray,ItemId),H9_ITEM_KEY)
++
++// what an item is saved and found by: the key of gear, the name of everything else
++H9_ItemKey(ItemId,Key[],Len)
+ {
+-	new Name[33]
++	if(!H9_IsGear(ItemId))
++		return UTIL_ARP_GetItemName(ItemId,Key,Len),0
++
++	array_get_string(array_get_int(g_ItemsArray,ItemId),H9_ITEM_KEY,Key,Len)
++
++	return 1
++}
++
++// by its key, exactly; gear that is not in the table yet is made by the plugin that knows it
++UTIL_ARP_FindItemId(const ItemName[])
++{
++	new Name[33],bool:Gear = contain(ItemName,H9_GEAR) != -1
+ 	for(new Count = 1;Count <= g_ItemsNum;Count++)
+ 	{
+-		array_get_string(array_get_int(g_ItemsArray,Count),1,Name,32)
++		if(H9_IsGear(Count) != (Gear ? 1 : 0)) continue
++
++		array_get_string(array_get_int(g_ItemsArray,Count),Gear ? H9_ITEM_KEY : 1,Name,32)
+ 
+ 		if(equali(Name,ItemName))
+ 			return Count
+ 	}
+ 
++	new Return
++	if(Gear && g_H9FwdGear > 0 && ExecuteForward(g_H9FwdGear,Return,ItemName) && Return > 0)
++		return Return
++
+ 	return -1
+ }
+ 
+@@ -8240,13 +9052,21 @@ UTIL_ARP_SetUserItemNum(id,ItemId,Num)
+ 	if(UTIL_ARP_ValidItemId(ItemId))
+ 		Num = H9_InvCount(id,ItemId,Num)
+ 	
++	new Old = UTIL_ARP_ValidItemId(ItemId) ? UTIL_ARP_GetUserItemNum(id,ItemId) : Num
+ 	if(UTIL_ARP_ValidItemId(ItemId))
+ 		Num ? array_set_int(g_UserItemArray[id],ItemId,Num) : array_delete(g_UserItemArray[id],ItemId)
+ 
++	// H9: every change of a count, as it stands now (ARP_H9Guns)
++	if(Old != Num && g_H9FwdItem > 0)
++	{
++		new Return
++		ExecuteForward(g_H9FwdItem,Return,id,ItemId,Old,Num)
++	}
++	
+ 	if(!Num)
+ 	{
+ 		new Name[33],Key[36],Authid[72]
+-		UTIL_ARP_GetItemName(ItemId,Name,32)
++		H9_ItemKey(ItemId,Name,32)
+ 		ARP_SqlEscape(Name,32)
+ 		
+ 		ArpKey(id,Key,35)
+@@ -8349,6 +9169,28 @@ H9_DoorWord(Property,Door,What,Out[],Len)
+ 	return 1
+ }
+ 
++// H9: arp_h9_doorlock 1: the game opens a door that the map lets be used by hand, whatever ARP says of its lock. A player's use key
++// on a property's door passes the same test as ARP's. A button, a trigger and a plugin (a lockpick, the jail, a siege) use it another way.
++#define H9_USE_KEY 2
++
++public H9_DoorUse(Door,Caller,Activator,UseType,Float:Value)
++{
++	if(UseType != H9_USE_KEY || Caller < 1 || Caller > MAX_PLAYERS || !is_user_connected(Caller) || !get_pcvar_num(p_DoorLock))
++		return HAM_IGNORED
++
++	new Targetname[33]
++	entity_get_string(Door,EV_SZ_targetname,Targetname,32)
++	new Property = UTIL_ARP_GetProperty(Targetname,Door)
++	if(Property == -1)
++		return HAM_IGNORED
++
++	new CurArray = array_get_int(g_PropertyArray,Property),Authid[36],Owner[36]
++	ArpKey(Caller,Authid,35)
++	array_get_string(CurArray,3,Owner,35)
++
++	return !array_get_int(CurArray,5) || H9_HasKey(CurArray,Caller) || equali(Authid,Owner) || H9_DoorLetters(Caller,Property,Door,CurArray) ? HAM_IGNORED : HAM_SUPERCEDE
++}
++
+ // H9: the last clause of a door's pass test (client_PreThink), reached only for a locked property whose user has no key and does not own it: ARP_SiegeDoors' answer
+ // when it gives one, else the stock test of the property's access letters against the player's
+ H9_DoorLetters(id,Property,Door,CurArray)
+@@ -8506,7 +9348,7 @@ AddItem(id,Channel,Message[],Refresh,Kind)
+ 		RenderHud(id,Channel)
+ }
+ 
+-stock bool:fm_is_ent_visible(index, entity) 
++stock bool:fm_is_ent_visible(index, entity, ignoremonsters = 0) 
+ {
+     new Float:origin[3], Float:view_ofs[3], Float:eyespos[3]
+     pev(index, pev_origin, origin)
+@@ -8515,10 +9357,12 @@ stock bool:fm_is_ent_visible(index, entity)
+ 
+     new Float:entpos[3]
+     pev(entity, pev_origin, entpos)
+-    engfunc(EngFunc_TraceLine, eyespos, entpos, 0, index)
++    engfunc(EngFunc_TraceLine, eyespos, entpos, ignoremonsters, index)
+ 
++    // a trace that ignores monsters passes through everything but brushes
+     switch (pev(entity, pev_solid)) {
+-        case SOLID_BBOX..SOLID_BSP: return global_get(glb_trace_ent) == entity
++        case SOLID_BBOX, SOLID_SLIDEBOX: if (!ignoremonsters) return global_get(glb_trace_ent) == entity
++        case SOLID_BSP: return global_get(glb_trace_ent) == entity
+     }
+     
+     new Float:fraction
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_HUD.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_HUD.sma
+index 73ae2497..84679421 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_HUD.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_HUD.sma
+@@ -1,9 +1,13 @@
+ #include <amxmodx>
+ #include <amxmisc>
+ #include <ApolloRP>
++#include <ApolloRP_H9Teams>
++#include <ApolloRP_H9Pay>
+ 
+ new p_HudTitle
+ new p_Hostname
++new p_Attack     // H9: arp_h9_wanted_attack (ARP_H9Wanted)
++new p_Adventure  // H9: arp_h9_adventure_on (ARP_Core): the short panel of an adventure map
+ new p_Credits  // H9: arp_h9_credits, which ARP_Inventory registers: 1 words the wallet line Credits, 0 is stock ARP's Wallet
+ 
+ public ARP_Error(const Reason[])
+@@ -19,8 +23,59 @@ public ARP_Init()
+ 	ARP_RegisterEvent("HUD_Render","EventHudRender")
+ }
+ 
++// H9: the factions that have a bounty on him (ARP_H9Wanted), a line for each. Five steps: any bounty, then from a quarter, half, all and five times of what makes a faction's patrols
++// attack on sight (arp_h9_wanted_attack)
++wanted_lines(id)
++{
++	if(!is_user_alive(id) || !ARP_PlayerReady(id) || is_plugin_loaded("ARP_H9Wanted.amxx",true) < 0)
++		return
++
++	static Text[360],Row[96]
++	Text[0] = 0
++	if(callfunc_begin("H9Wanted_List","ARP_H9Wanted.amxx") != 1)
++		return
++	callfunc_push_int(id)
++	callfunc_push_array(Text,sizeof Text,true)
++	callfunc_push_int(charsmax(Text))
++	if(callfunc_end() < 1)
++		return
++
++	if(!p_Attack)
++		p_Attack = get_cvar_pointer("arp_h9_wanted_attack")
++	new Attack = p_Attack ? get_pcvar_num(p_Attack) : 0
++	if(Attack < 1)
++		Attack = 1000
++
++	new At,Side[8],Title[48],Sum[16],Sight[4]
++	while(Text[At])
++	{
++		new n
++		while(Text[At] && Text[At] != '^n')
++		{
++			if(n < charsmax(Row))
++				Row[n++] = Text[At]
++			At++
++		}
++		Row[n] = 0
++		if(Text[At])
++			At++
++
++		strtok(Row,Side,charsmax(Side),Row,charsmax(Row),'|')
++		strtok(Row,Title,charsmax(Title),Row,charsmax(Row),'|')
++		strtok(Row,Sum,charsmax(Sum),Sight,charsmax(Sight),'|')
++		new Bounty = str_to_num(Sum),Team = str_to_num(Side)
++		if(Bounty < 1)
++			continue
++
++		new Stars = Bounty >= Attack * 5 ? 5 : Bounty >= Attack ? 4 : Bounty >= Attack / 2 ? 3 : Bounty >= Attack / 4 ? 2 : 1
++		ARP_AddHudItemKind(id,HUD_SEC,0,Team == ARP_H9_TEAM_MSR ? HUDK_WANTED_MSR : Team == ARP_H9_TEAM_INSURRECTION ? HUDK_WANTED_INS : HUDK_WANTED_FAC,"Wanted, %s: %d of 5, $%d%s",Title,Stars,Bounty,Sight[0] == '1' ? ", on sight" : "")
++	}
++}
++
+ public EventHudRender(Name[],Data[],Len)
+ {
++	if(Data[1] == HUD_SEC)
++		wanted_lines(Data[0])
+ 	if(Data[1] != HUD_PRIM)
+ 		return
+ 	
+@@ -34,6 +89,24 @@ public EventHudRender(Name[],Data[],Len)
+ 	replace_all(Title,255,"#hostname#",Hostname)
+ 	replace_all(Title,255,"\n","^n")
+ 	
++	// H9: on an adventure map: who he is, his money and his rank
++	if(!p_Adventure)
++		p_Adventure = get_cvar_pointer("arp_h9_adventure_on")
++	if(p_Adventure && get_pcvar_num(p_Adventure))
++	{
++		if(!is_user_alive(id) || !ARP_PlayerReady(id))
++			return
++		
++		get_user_name(id,Temp,63)
++		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_TITLE,"%s",Temp)
++		ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_WALLET,"Credits: $%d",ARP_GetUserWallet(id))
++		
++		ARP_H9_JobShown(id,Temp,63)
++		if(Temp[0])
++			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_JOB,"Job: %s",Temp)
++		return
++	}
++	
+ 	ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_TITLE,Title)
+ 	ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_TITLE," ")
+ 	
+@@ -60,8 +133,8 @@ public EventHudRender(Name[],Data[],Len)
+ 		if(ARP_ValidJobId(JobID))
+ 		{
+ 			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_PAYDAY,"Payday: %dm",ARP_GetPayday())
+-			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_SALARY,"Salary: $%d/hr",ARP_GetJobSalary(JobID))
+-			ARP_GetJobName(JobID,Temp,63)
++			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_SALARY,"Salary: $%d/hr",ARP_H9_PerHour(ARP_GetJobSalary(JobID),ARP_H9_RankPay(id)))
++			ARP_H9_JobShown(id,Temp,63)
+ 			ARP_AddHudItemKind(id,HUD_PRIM,0,HUDK_JOB,"Job: %s",Temp)
+ 		}
+ 		else
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_HungerMod.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_HungerMod.sma
+index ffa7dc1b..9766c5b3 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_HungerMod.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_HungerMod.sma
+@@ -57,9 +57,13 @@ public ARP_Init()
+ 
+ public plugin_init() register_event("DeathMsg","EventDeathMsg","a")
+ 
++// Hunger and thirst grow, slow and starve on roleplay maps only. On an adventure map the food is there, and eating it counts for the character all the same
++bool:HungerHere()
++	return !cvar_exists("arp_h9_adventure_on") || !get_cvar_num("arp_h9_adventure_on")
++
+ public CheckHunger()
+ {
+-	if(!get_pcvar_num(p_HungerEnabled)) return
++	if(!get_pcvar_num(p_HungerEnabled) || !HungerHere()) return
+ 	
+ 	new Players[MAX_PLAYERS],Playersnum,id,Hunger
+ 	get_players(Players,Playersnum)
+@@ -94,7 +98,7 @@ public CheckHunger()
+ 
+ public SetHunger()
+ {
+-	if(!get_pcvar_num(p_HungerEnabled) || random_num(0,5)) return
++	if(!get_pcvar_num(p_HungerEnabled) || !HungerHere() || random_num(0,5)) return
+ 	
+ 	new Players[MAX_PLAYERS],Playersnum,id
+ 	get_players(Players,Playersnum)
+@@ -112,7 +116,7 @@ public SetHunger()
+ // Switched by arp_thirst_enabled; kept in the database, as hunger is, while arp_h9_thirst_keep is 1 (the kept thirst, below).
+ public SetThirst()
+ {
+-	if(!get_pcvar_num(p_ThirstEnabled) || random_num(0,2)) return
++	if(!get_pcvar_num(p_ThirstEnabled) || !HungerHere() || random_num(0,2)) return
+ 
+ 	new Players[MAX_PLAYERS],Playersnum,id
+ 	get_players(Players,Playersnum)
+@@ -163,7 +167,7 @@ public ARP_Salary(id)
+ public EventHudRender(Name[],Data[],Len)
+ {
+ 	new id = Data[0]
+-	if(!is_user_alive(id) || Data[1] != HUD_SEC || ARP_SqlHandle() == Empty_Handle || !ARP_PlayerReady(id))
++	if(!is_user_alive(id) || Data[1] != HUD_SEC || !HungerHere() || ARP_SqlHandle() == Empty_Handle || !ARP_PlayerReady(id))
+ 		return
+ 	
+ 	new Hungry = get_pcvar_num(p_HungerEnabled),Thirsty = get_pcvar_num(p_ThirstEnabled) && g_ThirstKnown[id] != 1
+@@ -462,7 +466,8 @@ public _Food(id,ItemId)
+ 	client_print(id,print_chat,"[ARP] You are %s the %s.",Msg,ItemName)
+ 	
+ 	//if(!g_Starving[id]) g_MaxSpeed[id] = entity_get_float(id,EV_FL_maxspeed)
+-	ARP_SetUserSpeed(id,Speed_Mul,0.5)
++	if(HungerHere())
++		ARP_SetUserSpeed(id,Speed_Mul,0.5)
+ 	g_Eating[id] = 1
+ 	
+ 	ARP_ItemSet(id)
+@@ -506,7 +511,8 @@ public Eat(CurArray[4])
+ 				case 0 .. 74 : g_Starving[id] = 0
+ 			}
+ 		
+-		ARP_SetUserSpeed(id,Speed_Mul,2.0)
++		if(HungerHere())
++			ARP_SetUserSpeed(id,Speed_Mul,2.0)
+ 		
+ 		g_Eating[id] = 0
+ 	}
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_Items.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_Items.sma
+index e4c0fc20..8762c603 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_Items.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_Items.sma
+@@ -9,6 +9,7 @@
+ #include <xs>
+ #include <ApolloRP_VGui>
+ #include <ApolloRP_H9Cfg>
++#include <ApolloRP_H9Wanted>
+ 
+ #define ALCOHOL_MULTIPLE 10
+ 
+@@ -596,6 +597,7 @@ public _ELockpick(id,ItemId)
+ 	}
+ 	
+ 	client_print(id,print_chat,"[ARP] The electric lockpick opens the door.")
++	h9_crime_town(id,Index,H9_CRIME_LOCK)
+ 			
+ 	force_use(id,Index)
+ 	fake_touch(Index,id)
+@@ -665,6 +667,7 @@ public LockMenuHandle(id,Key)
+ 		{
+ 			client_print(id,print_chat,"[ARP] You have opened the door.")
+ 			
++			h9_crime_town(id,g_Gun[id],H9_CRIME_LOCK)
+ 			force_use(id,g_Gun[id])
+ 			fake_touch(g_Gun[id],id)
+ 			
+@@ -1395,6 +1398,7 @@ public _Tape(id,ItemId)
+ 	get_user_name(id,Name,32)
+ 	client_print(Index,print_chat,"[ARP] %s taped your mouth: you cannot talk.",Name)
+ 	H9_RestraintLog("taped the mouth of",id,Index)
++	h9_crime(id,Index,H9_CRIME_TIE)
+ }
+ 
+ H9_RemoveTape(id)
+@@ -1463,6 +1467,7 @@ public _Rope(id,ItemId)
+ 	get_user_name(id,Name,32)
+ 	client_print(Index,print_chat,"[ARP] %s tied you with a rope: you are pulled along behind him.",Name)
+ 	H9_RestraintLog("tied with a rope",id,Index)
++	h9_crime(id,Index,H9_CRIME_TIE)
+ }
+ 
+ // /untie: frees the person looked at within 100 units from his rope, no item needed
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_JailMod.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_JailMod.sma
+index 2b09ecfe..2509c67d 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_JailMod.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_JailMod.sma
+@@ -6,6 +6,8 @@
+ #include <tsfun>
+ #include <ApolloRP_VGui>
+ #include <ApolloRP_H9Cfg>
++#include <ApolloRP_H9Teams>
++#include <ApolloRP_H9Wanted>
+ 
+ #define MAX_JAILS 20
+ #define ITEMS_PER_MENU 6
+@@ -33,6 +35,8 @@ new g_JailToggle[MAX_JAILS][33]
+ new g_JailPanel[MAX_JAILS][33]
+ new g_JailProperty[] = "h9_jail"
+ new g_JailNum
++// H9: an adventure map: msscript takes the weapons out of a cuffed player's hands there, and gives them back
++new bool:g_Adventure
+ 
+ new g_Menu[] = "JailModMenu"
+ new g_Keys
+@@ -50,6 +54,7 @@ new g_PluginEnd
+ // H9: the item Cuffs (0 when arp_h9_restraints is off): police cuff with /cuff and need none, anyone else needs one, which the cuffing uses up
+ new g_Cuffs
+ new g_CuffItem[MAX_PLAYERS + 1]                 // the cuffs on him were put on with an item: whoever frees him is given them back
++new g_CuffKeep[MAX_PLAYERS + 1]                 // the cuffs of a patrol (H9_CuffSet): he keeps what he holds, and they are not saved with him
+ 
+ // H9: the handcuff symbol over the head of a cuffed player (arp_h9_cuffsprite). A sprite that follows a player is drawn at his origin, so the
+ // sprite file has the height in its frame (modelling\arpicons\make_cuffed_sprite.py); the scale here is the one it was made for
+@@ -71,6 +76,10 @@ public plugin_init()
+ {
+ 	arpvgui_init("arpjail")
+ 
++	new Map[32]
++	get_mapname(Map,31)
++	g_Adventure = equali(Map,"adv_",4) != 0
++
+ 	ARP_RegisterEvent("HUD_Render","EventHudRender")
+ 	ARP_RegisterEvent("Player_Cuffed","EventCuffed")
+ 	
+@@ -108,6 +117,15 @@ public client_putinserver(id)
+ 	new Data[10],Authid[36],Table[33]
+ 	get_user_authid(id,Authid,35)
+ 	
++	// H9: every bot has the authid BOT. One class for all of them would cuff them all together, and be closed for the rest when one leaves: each has its own, by its name
++	if(is_user_bot(id))
++	{
++		new Name[32]
++		get_user_name(id,Name,31)
++		formatex(Authid,35,"BOT %s",Name)
++		replace_all(Authid,35,"|"," ")
++	}
++	
+ 	num_to_str(id,Data,9)
+ 	
+ 	get_pcvar_string(p_Table,Table,32)
+@@ -129,7 +147,8 @@ public LoadHandle(Class:class_id,const class[],data[])
+ // H9: whether the player is cuffed or in jail, as the HUD's "Cuffed" and "Jailed" lines decide it (ARP_Inventory asks before an exchange of goods and while one is open)
+ public H9_Restrained(id)
+ {
+-	if(id < 1 || id > MAX_PLAYERS)
++	// no p_Mode: this plugin is paused
++	if(id < 1 || id > MAX_PLAYERS || !p_Mode)
+ 		return 0
+ 	
+ 	if(g_MaxSpeed[id])
+@@ -161,6 +180,30 @@ public H9_Cuffed(id)
+ 	return IsCuffed(id) ? 1 : 0
+ }
+ 
++// H9: a patrol's cuffs on a player (On 1) and off him again (0), for ARP_H9Wanted (callfunc): his weapons stay with him, since the patrol takes the one it wants, he can use none of
++// them meanwhile, and the cuffs do not come back with him when he leaves in them. Only its own cuffs are taken off. 1 when done.
++public H9_CuffSet(Index,On)
++{
++	if(Index < 1 || Index > MAX_PLAYERS || !is_user_connected(Index))
++		return 0
++
++	if(On ? (g_MaxSpeed[Index] || !is_user_alive(Index)) : !g_CuffKeep[Index])
++		return 0
++
++	g_CuffKeep[Index] = On
++
++	// he died in them: EventDeathMsg has taken them off
++	if(!On && !g_MaxSpeed[Index])
++		return 1
++
++	new Data[3]
++	Data[0] = Index
++	Data[2] = On
++	EventCuffed("",Data,3)
++
++	return 1
++}
++
+ // H9: the handcuff symbol: a sprite entity that follows the cuffed player (MOVETYPE_FOLLOW: his origin, whatever the offset), with the height in the
+ // sprite's own frame. Shown once whatever the number of times the cuffs are put on (a spawn does it again), taken down with the cuffs
+ H9_CuffIconShow(id)
+@@ -203,11 +246,21 @@ H9_CuffIconHide(id)
+ 	}
+ }
+ 
++// what is kept with him, "cuff" or "jail"; nothing for a player whose class is not loaded: one who has just joined, or who joined as police
++ClassPut(id,const Key[],Value)
++	if(g_Class[id])
++		ARP_ClassSetInt(g_Class[id],Key,Value)
++
+ IsCuffed(id)
+-	return ARP_ClassGetInt(g_Class[id],"cuff")
++	return g_Class[id] ? ARP_ClassGetInt(g_Class[id],"cuff") : 0
+ 
++// H9: 0 also on a map without that jail: he is in it again on the map that has it
+ IsJailed(id)
+-	return ARP_ClassGetInt(g_Class[id],"jail")
++{
++	new Jail = g_Class[id] ? ARP_ClassGetInt(g_Class[id],"jail") : 0
++
++	return Jail <= g_JailNum ? Jail : 0
++}
+ 	
+ public _Cuffs(id,ItemId)
+ 	SayCuff(id,0,"")
+@@ -220,7 +273,8 @@ public SayCuff(id,Mode,Args[])
+ 		return PLUGIN_HANDLED
+ 	}
+ 	
+-	if(!ARP_IsCop(id))
++	// H9: the members of the faction that holds a town are its police (arp_h9_town_law)
++	if(!h9_is_law(id))
+ 	{
+ 		// H9: anyone else cuffs with an item, and not while he is cuffed himself
+ 		if(!g_Cuffs)
+@@ -246,7 +300,8 @@ public SayCuff(id,Mode,Args[])
+ 	if(!Index || !is_user_alive(Index))
+ 		return PLUGIN_HANDLED
+ 	
+-	if(ARP_IsCop(Index))
++	// H9: police of another side are no police to the law of a town
++	if(ARP_IsCop(Index) && (!h9_town_law(id) || ARP_H9_SideOf(Index) == ARP_H9_SideOf(id)))
+ 	{
+ 		client_print(id,print_chat,"[ARP] You cannot cuff other cops.")
+ 		return PLUGIN_HANDLED
+@@ -255,7 +310,7 @@ public SayCuff(id,Mode,Args[])
+ 	new Data[3]
+ 	Data[0] = Index
+ 	Data[1] = id
+-	Data[2] = !IsCuffed(Index)
++	Data[2] = !H9_Cuffed(Index)
+ 	
+ 	g_Flag = 1
+ 	
+@@ -283,9 +338,10 @@ public EventCuffed(Name[],Data[],Len)
+ 		
+ 		set_rendering(Index,kRenderFxNone,255,255,255,kRenderNormal,16)
+ 		g_CuffItem[Index] = 0
++		g_CuffKeep[Index] = 0
+ 		H9_CuffIconHide(Index)
+ 
+-		ARP_ClassSetInt(g_Class[Index],"cuff",0)
++		ClassPut(Index,"cuff",0)
+ 		
+ 		if(id)
+ 		{
+@@ -296,7 +352,7 @@ public EventCuffed(Name[],Data[],Len)
+ 			client_print(id,print_chat,"[ARP] You have uncuffed %s.",Name)
+ 			
+ 			// H9: the cuffs go back to whoever frees him when they were put on with an item (police take them)
+-			if(g_Cuffs && g_CuffItem[Index] && !ARP_IsCop(id))
++			if(g_Cuffs && g_CuffItem[Index] && !h9_is_law(id))
+ 				ARP_SetUserItemNum(id,g_Cuffs,ARP_GetUserItemNum(id,g_Cuffs) + 1)
+ 			
+ 			new Authid[36],CufferAuthid[36]
+@@ -313,7 +369,7 @@ public EventCuffed(Name[],Data[],Len)
+ 	
+ 	// H9: anyone who is not police cuffs with one Cuffs, which is used up; the re-cuffing of a player who spawns cuffed (id 0) uses none
+ 	new Used
+-	if(id && g_Cuffs && !ARP_IsCop(id))
++	if(id && g_Cuffs && !h9_is_law(id))
+ 	{
+ 		if(!ARP_GetUserItemNum(id,g_Cuffs))
+ 		{
+@@ -323,10 +379,14 @@ public EventCuffed(Name[],Data[],Len)
+ 		Used = 1
+ 	}
+ 	
+-	for(new Count = 1;Count <= 35;Count++)
+-		client_cmd(Index,"weapon_%d;drop",Count)
++	if(id)
++		g_CuffKeep[Index] = 0
++
++	if(!g_CuffKeep[Index] && !g_Adventure)
++		for(new Count = 1;Count <= 35;Count++)
++			client_cmd(Index,"weapon_%d;drop",Count)
+ 	
+-	ARP_ClassSetInt(g_Class[Index],"cuff",1)
++	ClassPut(Index,"cuff",1)
+ 	
+ 	set_rendering(Index,kRenderFxGlowShell,255,0,0,kRenderNormal,16)
+ 	
+@@ -400,7 +460,7 @@ public client_PreThink(id)
+ 			entity_set_int(id,EV_INT_button,entity_get_int(id,EV_INT_button) & ~IN_JUMP)
+ 		
+ 		static Temp
+-		if(ts_getuserwpn(id,Temp,Temp,Temp,Temp) != TSW_KUNG_FU)
++		if(!g_CuffKeep[id] && !g_Adventure && ts_getuserwpn(id,Temp,Temp,Temp,Temp) != TSW_KUNG_FU)
+ 			engclient_cmd(id,"drop")
+ 	}
+ 	
+@@ -545,6 +605,7 @@ public EventDeathMsg()
+ 	{
+ 		H9_CuffIconHide(Dead)
+ 		g_CuffItem[Dead] = 0
++		g_CuffKeep[Dead] = 0
+ 	}
+ 	
+ 	ON_CHECK()
+@@ -556,18 +617,22 @@ public EventDeathMsg()
+ 	g_Died[id] = 0
+ 	g_MaxSpeed[id] = 0.0
+ 	
+-	ARP_ClassSetInt(g_Class[id],"cuff",0)
++	ClassPut(id,"cuff",0)
++
++	// H9: on a map without jails nobody gets out of one
++	if(!g_JailNum)
++		return
+ 
+ 	if(get_pcvar_num(p_Death))
+-		ARP_ClassSetInt(g_Class[id],"jail",0)
++		ClassPut(id,"jail",0)
+ 	
+ 	if(get_pcvar_num(p_Mode) == 1)
+-		ARP_ClassSetInt(g_Class[id],"jail",Proximity(id))
++		ClassPut(id,"jail",Proximity(id))
+ }
+ 
+ public JailCommand(id)
+ {
+-	if(!ARP_IsCop(id) || !get_pcvar_num(p_Mode))
++	if(!h9_is_law(id) || !get_pcvar_num(p_Mode))
+ 		return PLUGIN_HANDLED
+ 		
+ 	new Arg[33],Num,List[MAX_JAILS],Index,Body
+@@ -605,8 +670,15 @@ public client_disconnect(id)
+ 	g_Died[id] = 0
+ 	g_MaxSpeed[id] = 0.0
+ 	
+-	if(!g_Class[id]) log_amx("No class found")
+-	ARP_ClassSave(g_Class[id],1)
++	// H9: a player whose class never loaded has none to save
++	if(g_Class[id])
++	{
++		if(g_CuffKeep[id])
++			ARP_ClassSetInt(g_Class[id],"cuff",0)
++		ARP_ClassSave(g_Class[id],1)
++	}
++	g_CuffKeep[id] = 0
++	g_Class[id] = Class:0
+ }
+ 
+ public SaveHandle(Class:ClassId,Name[],Data[])
+@@ -615,7 +687,7 @@ public SaveHandle(Class:ClassId,Name[],Data[])
+ 		return
+ 	
+ 	new id = str_to_num(Data)
+-	if(is_user_alive(id) && get_pcvar_num(p_Mode) == 1)
++	if(is_user_alive(id) && g_JailNum && get_pcvar_num(p_Mode) == 1)
+ 	{
+ 		new Prox = Proximity(id)
+ 		//Prox ? ARP_ClassSetInt(ClassId,"jail",Prox) : ARP_ClassDeleteKey(ClassId,"jail")
+@@ -648,7 +720,7 @@ public EventResetHUD(id)
+ 
+ public CmdJailMod(id)
+ {
+-	if(!ARP_IsCop(id))
++	if(!h9_is_law(id))
+ 		return client_print(id,print_chat,"[ARP] You don't have access to this command.")
+ 	
+ 	ON_CHECK(PLUGIN_CONTINUE)
+@@ -747,7 +819,7 @@ PutInJail(id,Index,Num)
+ 		
+ 	ARP_Log("Jail: ^"%s<%d><%s><> jailed player ^"%s<%d><%s><>^"",JailerName,get_user_userid(id),JailerAuthid,Name,get_user_userid(Index),Authid)
+ 	
+-	ARP_ClassSetInt(g_Class[Index],"jail",Num)
++	ClassPut(Index,"jail",Num)
+ }
+ 			
+ FreePlayer(id,Index)
+@@ -768,7 +840,7 @@ FreePlayer(id,Index)
+ 		
+ 	ARP_Log("Jail: ^"%s<%d><%s><> freed player ^"%s<%d><%s><>^"",JailerName,get_user_userid(id),JailerAuthid,Name,get_user_userid(Index),Authid)
+ 	
+-	ARP_ClassSetInt(g_Class[Index],"jail",0)
++	ClassPut(Index,"jail",0)
+ 	// H9: and his cage opened
+ 	H9_SetCage(Jail,0,id)
+ 	
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma
+index 235da544..2e091949 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma
+@@ -125,6 +125,8 @@ new g_GunshopUseMenu[] = "ARP_GunshopUseMenu"
+ 
+ // for ATM machines/gunshop
+ new g_Mode[MAX_PLAYERS + 1]
++new bool:g_AtBank[MAX_PLAYERS + 1]          // H9: the cash menus were opened at a bank, where no card is needed
++new g_NpcType[MAX_NPCS]                      // H9: g_Npcs
+ 
+ new g_ModeNames[GUNSHOP_MODES][] =
+ {
+@@ -149,6 +151,55 @@ new p_Recruit
+ new p_RecruitWait
+ new Float:g_RecruitAt[MAX_PLAYERS + 1]
+ 
++// H9: what the salesmen buy, and their prices (the section before FindNpc)
++enum _:MKT
++{
++	M_NPC = 0,
++	M_ITEM,
++	M_PAY,          // what npcs.ini has him pay for it; 0: he does not buy it
++	Float:M_LEVEL,  // the part of npcs.ini's prices that holds now
++	Float:M_GOAL    // where it drifts to
++}
++
++#define SELL_MOST 1000
++
++// H9: a salesman with  spot "x y z"  lines goes from one of his places to another (the section before FindNpc)
++enum _:PLACE
++{
++	P_NPC = 0,
++	Float:P_AT[3]
++}
++
++#define MOVE_NEAR 600.0      // nobody is this near to him, or to the place he goes to
++#define MOVE_SIGHT 2500.0    // or sees it from this far
++#define MOVE_OVERDUE 300     // seconds after which he goes although somebody sees him
++#define MOVE_TRADE 160.0     // but never from somebody who stands before him
++
++new Array:g_Places
++new g_MoveAt[50]             // when he goes; 0: as soon as nobody sees it
++new g_PlaceNow[50]
++new p_Move
++
++new Array:g_Mkt
++new Array:g_MktKeys
++new bool:g_MktUp
++new g_MktAt
++new p_ShopBuy
++new p_Market
++new p_MktMin
++new p_MktMax
++new p_MktEvery
++new p_MktTrade
++new p_MktFixed
++// the player's open menu: he came by the first menu with Buy and Sell; it is a doctor's; the prices of the list he sees; what he is selling
++new bool:g_Front[MAX_PLAYERS + 1]
++new g_FrontDoc[MAX_PLAYERS + 1]
++new g_Shown[MAX_PLAYERS + 1][50]
++new g_SellRow[MAX_PLAYERS + 1]
++new g_SellGear[MAX_PLAYERS + 1]		// the adventure weapon that is offered as that row's item, 0: the item itself
++new g_SellNum[MAX_PLAYERS + 1][3]
++new g_SellFor[MAX_PLAYERS + 1][3]
++
+ enum MODS
+ {
+ 	HL = 0,
+@@ -162,8 +213,20 @@ public plugin_precache()
+ 	arpvgui_precache()
+ }
+ 
++// H9: ARP_H9Factions' forward. Ent 0: whether the player has a faction with a bank, 1 or 0; a bank or an ATM: the faction's bank comes up there
++new g_FactionBank
++
++FactionBank(id,Ent)
++{
++	new Ret
++	ExecuteForward(g_FactionBank,Ret,id,Ent)
++	
++	return Ret
++}
++
+ public plugin_init()
+ {
++	g_FactionBank = CreateMultiForward("ARP_H9_FactionBank",ET_STOP2,FP_CELL,FP_CELL)
+ 	arpvgui_init("arpnpc")
+ 	
+ 	register_menucmd(register_menuid(g_EdekaMenu),g_Keys,"EdekaMenuHandle")
+@@ -177,11 +240,26 @@ public plugin_init()
+ 	//register_clcmd("say","CmdSay")
+ 	//ARP_RegisterEvent("Player_Say","CmdSay")
+ 	ARP_AddChat(_,"CmdSay")
++	register_clcmd("arp_bank_amount","CmdBankAmount")
+ 	
+ 	p_FillCost = register_cvar("arp_ammofill_cost","50")
+ 	p_ProfitFraction = register_cvar("arp_profit_fraction","0.25")
+ 	p_Recruit = register_cvar("arp_h9_recruit","0")
+ 	p_RecruitWait = register_cvar("arp_h9_recruit_wait","0")
++	p_ShopBuy = register_cvar("arp_h9_shopbuy","0")
++	p_Market = register_cvar("arp_h9_market","0")
++	p_MktMin = register_cvar("arp_h9_market_min","70")
++	p_MktMax = register_cvar("arp_h9_market_max","140")
++	p_MktEvery = register_cvar("arp_h9_market_every","600")
++	p_MktTrade = register_cvar("arp_h9_market_trade","1")
++	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription")
++	p_Move = register_cvar("arp_h9_npcmove","0")
++	register_srvcmd("arp_h9_npcmove_show","CmdMoveShow")
++	register_srvcmd("arp_h9_npcmove_now","CmdMoveNow")
++	set_task(10.0,"MoveTick",_,_,_,"b")
++	register_srvcmd("arp_h9_market_show","CmdMktShow")
++	register_srvcmd("arp_h9_market_step","CmdMktStep")
++	set_task(5.0,"MktTick",_,_,_,"b")
+ 	
+ 	//register_event("CurWeapon","EventCurWeapon","be")
+ 	
+@@ -224,6 +302,10 @@ public ARP_Init()
+ {
+ 	ARP_RegisterPlugin("NPCs",ARP_VERSION,"The Apollo RP Team","Adds basic NPCs")
+ 	
++	g_Mkt = ArrayCreate(MKT)
++	g_Places = ArrayCreate(PLACE)
++	arrayset(g_PlaceNow,-1,sizeof g_PlaceNow)
++
+ 	new FileName[128],ConfigsDir[64],Model[64],Float:Angle,Float:Origin[3],Cache[3][12],Type,Sell[64],Name[33],Temp[64],Zone,Property[64]
+ 	
+ 	new File = ARP_FileOpen("npcs.ini","r"),Buffer[128]
+@@ -240,6 +322,10 @@ public ARP_Init()
+ 		
+ 		if(Buffer[End] == '^n') Buffer[End] = '^0'
+ 		
++		// H9: before the others, which take any line that holds their word
++		if(mkt_line(Buffer) || move_line(Buffer))
++			continue
++
+ 		if(containi(Buffer,"[END]") != -1)
+ 		{
+ 			if(!file_exists(Model))
+@@ -248,6 +334,7 @@ public ARP_Init()
+ 			{
+ 				precache_model(Model)
+ 				
++				g_NpcType[g_NpcNum] = Type
+ 				g_NpcId[g_NpcNum++] = ARP_RegisterNpc(Name,Origin,Angle,Model,g_NpcHandlers[Type],Zone,Property)
+ 				Zone = 0
+ 				
+@@ -314,7 +401,11 @@ public ARP_Init()
+ 				while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
+ 				
+ 				new Results[1]
+-				ARP_FindItemId(FileName,Results,1)
++				if(ARP_FindItemId(FileName,Results,1) < 1)
++				{
++					ARP_Log("npcs.ini: a salesman sells %s, which is no item.",FileName)
++					continue
++				}
+ 				g_Selling[g_NpcNum][g_ItemNum[g_NpcNum]][ITEMID] = Results[0]
+ 			}
+ 			
+@@ -397,12 +488,14 @@ public ARP_Init()
+ 	}
+ 	
+ 	fclose(File)
++	mkt_sold()
+ }
+ 
+ public EdekaHandle(id,Ent)
+ {
+ 	g_MenuPage[id] = 0
+-	Edeka(id,Ent)
++	g_Front[id] = mkt_buys(FindNpc(Ent))
++	g_Front[id] ? ShopFront(id,Ent,0) : Edeka(id,Ent)
+ }
+ 
+ Edeka(id,Ent)
+@@ -412,8 +505,8 @@ Edeka(id,Ent)
+ 	g_CurNpc[id] = Npc
+ 	g_CurNpcId[id] = Ent
+ 	
+-	new Menu = menu_create("ARP Shop","EdekaMenuHandle"),ItemName[33],ItemNum[10],Command[64]
+-	if(g_RobProfile[Npc][0])
++	new Menu = menu_create("ARP Shop","EdekaMenuHandle"),ItemName[33],ItemNum[10],Command[64],Mark[10]
++	if(g_RobProfile[Npc][0] && !g_Front[id])
+ 	{
+ 		menu_additem(Menu,"* Rob","-1")
+ 		menu_addblank(Menu,0)
+@@ -421,7 +514,9 @@ Edeka(id,Ent)
+ 	for(new Count = 1;Count < g_ItemNum[Npc];Count++)
+ 	{
+ 		ARP_ValidItemId(g_Selling[Npc][Count][ITEMID]) ? ARP_GetItemName(g_Selling[Npc][Count][ITEMID],ItemName,32) : copy(ItemName,32,"BAD ITEM ID: Contact admin")
+-		format(Command,63,"%s - $%d",ItemName,g_Selling[Npc][Count][COST])
++		g_Shown[id][Count] = mkt_price(Npc,g_Selling[Npc][Count][ITEMID],g_Selling[Npc][Count][COST])
++		mkt_mark(Npc,g_Selling[Npc][Count][ITEMID],Mark,9)
++		format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
+ 		num_to_str(g_Selling[Npc][Count][ITEMID],ItemNum,9)
+ 		menu_additem(Menu,Command,ItemNum)
+ 	}
+@@ -471,20 +566,24 @@ public EdekaMenuHandle(id,Menu,Item)
+ 	//	return
+ 	//}
+ 	
+-	if(!Item && g_RobProfile[g_CurNpc[id]][0])
++	if(!Item && g_RobProfile[g_CurNpc[id]][0] && !g_Front[id])
+ 	{
+-		new Data[34]
+-		Data[0] = id
+-		copy(Data[1],32,g_RobProfile[g_CurNpc[id]])
+-		
+-		ARP_CallEvent("Rob_Begin",Data,34)
++		ShopRob(id)
+ 
+ 		return
+ 	}
+ 
+-	if(!g_RobProfile[g_CurNpc[id]][0]) Item++
++	if(!g_RobProfile[g_CurNpc[id]][0] || g_Front[id]) Item++
++
++	new Cost = mkt_price(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],g_Selling[g_CurNpc[id]][Item][COST])
++	if(Cost > g_Shown[id][Item])
++	{
++		client_print(id,print_chat,"[ARP] The price has just changed.")
++		Edeka(id,g_CurNpcId[id])
++		return
++	}
+ 
+-	if(UserCash < g_Selling[g_CurNpc[id]][Item][COST])
++	if(UserCash < Cost)
+ 	{
+ 		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
+ 		return
+@@ -507,11 +606,12 @@ public EdekaMenuHandle(id,Menu,Item)
+ 	}
+ 	
+ 	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + 1)
+-	ARP_SetUserWallet(id,UserCash - g_Selling[g_CurNpc[id]][Item][COST])
++	ARP_SetUserWallet(id,UserCash - Cost)
++	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
+ 	
+ 	new Property = ARP_GetNpcProperty(g_CurNpcId[id])
+ 	if(ARP_ValidProperty(Property))
+-		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + g_Selling[g_CurNpc[id]][Item][COST] * get_pcvar_float(p_ProfitFraction)))
++		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
+ 	
+ 	client_print(id,print_chat,"[ARP] You have bought 1 %s.",ItemName)
+ }
+@@ -523,7 +623,8 @@ public BankHandle(id,Ent)
+ 	g_CurNpc[id] = Npc
+ 	g_CurNpcId[id] = Ent
+ 	
+-	copy(Menu,Len,"ARP Bank^n^n1. Withdraw/Deposit^n2. Buy ATM Card ($10)^n3. Buy Debit Card ($100)^n4. Rob^n^n0. Exit")
++	// H9: only a bank with a robprofile can be robbed
++	format(Menu,Len,"ARP Bank^n^n1. Withdraw/Deposit^n2. Buy ATM Card ($10)^n3. Buy Debit Card ($100)^n%s%s^n0. Exit",g_RobProfile[Npc][0] ? "4. Rob^n" : "",!FactionBank(id,0) ? "" : g_RobProfile[Npc][0] ? "5. The faction's bank^n" : "4. The faction's bank^n")
+ 	arpvgui_show_menu(id,g_Keys,Menu,-1,g_BankMenu,"arpnpc.bank")	
+ }
+ 
+@@ -532,10 +633,20 @@ public BankMenuHandle(id,Key)
+ 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
+ 		return
+ 	
++	// H9: the row after the last one of the bank
++	if(Key == (g_RobProfile[g_CurNpc[id]][0] ? 4 : 3))
++	{
++		FactionBank(id,g_CurNpcId[id])
++		return
++	}
++	
+ 	switch(Key)
+ 	{
+ 		case 0 :
+-			client_print(id,print_chat,"[ARP] Type /withdraw or /deposit to withdraw/deposit.")
++		{
++			g_AtBank[id] = true
++			CashMenu(id)
++		}
+ 		case 1 :
+ 		{
+ 			new Results[1],Cash = ARP_GetUserWallet(id)
+@@ -666,7 +777,14 @@ public CmdSay(id,Mode,Args[])
+ 		}
+ 	}
+ 	
+-	client_print(id,print_chat,"[ARP] You are not looking at a Banker.")
++	// H9: a bank or a bank terminal he stands at, or an ATM with his card
++	if(Mode != 3 && BankNear(id))
++	{
++		Cash(id,Args,Mode)
++		return PLUGIN_HANDLED
++	}
++
++	client_print(id,print_chat,"[ARP] You are not at a bank or an ATM.")
+ 	
+ 	//Cash(id,Args,Mode)
+ 	
+@@ -740,7 +858,8 @@ Cash(id,Args[],Mode)
+ public DoctorHandle(id,Ent)
+ {
+ 	g_MenuPage[id] = 0
+-	Doctor(id,Ent)
++	g_Front[id] = mkt_buys(FindNpc(Ent))
++	g_Front[id] ? ShopFront(id,Ent,1) : Doctor(id,Ent)
+ }
+ 
+ Doctor(id,Ent)
+@@ -751,19 +870,21 @@ Doctor(id,Ent)
+ 	g_CurNpcId[id] = Ent
+ 	
+ 	new Menu = menu_create("ARP Doctor","DoctorMenuHandle"),ItemName[33],ItemNum[10]
+-	if(g_Heal[Npc] >= 0) 
++	if(g_Heal[Npc] >= 0 && !g_Front[id])
+ 	{
+ 		new Heal[64]
+ 		format(Heal,63,"* Heal Me ($%d)",g_Heal[Npc])
+ 		menu_additem(Menu,Heal,"-1")
+ 		menu_addblank(Menu,0)
+ 	}
+-	new Command[64]
++	new Command[64],Mark[10]
+ 	for(new Count = 1;Count < g_ItemNum[Npc];Count++)
+ 	{
+ 		ARP_ValidItemId(g_Selling[Npc][Count][ITEMID]) ? ARP_GetItemName(g_Selling[Npc][Count][ITEMID],ItemName,32) : copy(ItemName,32,"BAD ITEM ID: Contact admin")
+ 		num_to_str(g_Selling[Npc][Count][ITEMID],ItemNum,9)
+-		format(Command,63,"%s - $%d",ItemName,g_Selling[Npc][Count][COST])
++		g_Shown[id][Count] = mkt_price(Npc,g_Selling[Npc][Count][ITEMID],g_Selling[Npc][Count][COST])
++		mkt_mark(Npc,g_Selling[Npc][Count][ITEMID],Mark,9)
++		format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
+ 		menu_additem(Menu,Command,ItemNum)
+ 	}
+ 	
+@@ -794,56 +915,29 @@ public DoctorMenuHandle(id,Menu,Item)
+ 	//	return
+ 	//}
+ 	
+-	if(g_Heal[g_CurNpc[id]] < 0) Item++
+-	
+-	if(ARP_GetUserWallet(id) < g_Selling[g_CurNpc[id]][Item][COST])
++	if(g_Heal[g_CurNpc[id]] >= 0 && !g_Front[id] && !Item)
+ 	{
+-		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
++		DoctorHeal(id)
+ 		return
+ 	}
+ 
+-	new ItemName[33]
+-	if(g_Heal[g_CurNpc[id]] >= 0 && !Item)
+-	{
+-		if(get_user_health(id) >= 100)
+-		{
+-			client_print(id,print_chat,"[ARP] You are not injured.")
+-			return
+-		}
+-		
+-		if(g_MaxSpeed[id])
+-		{
+-			client_print(id,print_chat,"[ARP] You are already being healed.")
+-			return
+-		}
+-		
+-		new Cash = ARP_GetUserWallet(id)
+-		if(Cash < g_Heal[g_CurNpc[id]])
+-		{
+-			client_print(id,print_chat,"[ARP] You do not have enough money to be healed.")
+-			return
+-		}
+-		
+-		new Data[1]
+-		Data[0] = id
+-		if(ARP_CallEvent("Player_HealBegin",Data,1))
+-			return
+-		
+-		g_MaxSpeed[id] = 1.0//entity_get_float(id,EV_FL_maxspeed)
+-		
+-		ARP_SetUserSpeed(id,Speed_Override,0.1)
+-		
+-		set_task(1.0,"HealUser",id)
++	if(g_Heal[g_CurNpc[id]] < 0 || g_Front[id]) Item++
+ 
+-		ARP_SetUserWallet(id,Cash - g_Heal[g_CurNpc[id]])
+-		
+-		client_print(id,print_chat,"[ARP] You are now being healed.")
+-		
+-		set_rendering(id,kRenderFxGlowShell,255,255,255,kRenderNormal,16)
++	new Cost = mkt_price(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],g_Selling[g_CurNpc[id]][Item][COST])
++	if(Cost > g_Shown[id][Item])
++	{
++		client_print(id,print_chat,"[ARP] The price has just changed.")
++		Doctor(id,g_CurNpcId[id])
++		return
++	}
+ 
++	if(Cash < Cost)
++	{
++		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
+ 		return
+ 	}
+ 
++	new ItemName[33]
+ 	if(!ARP_ValidItemId(g_Selling[g_CurNpc[id]][Item][ITEMID]))
+ 	{
+ 		client_print(id,print_chat,"[ARP] This item is broken; please contact the administrator.")
+@@ -860,11 +954,51 @@ public DoctorMenuHandle(id,Menu,Item)
+ 	}
+ 	
+ 	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + 1)
+-	ARP_SetUserWallet(id,Cash - g_Selling[g_CurNpc[id]][Item][COST])
++	ARP_SetUserWallet(id,Cash - Cost)
++	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
+ 	
+ 	client_print(id,print_chat,"[ARP] You have bought 1 %s.",ItemName)
+ }
+ 
++DoctorHeal(id)
++{
++	if(get_user_health(id) >= 100)
++	{
++		client_print(id,print_chat,"[ARP] You are not injured.")
++		return
++	}
++	
++	if(g_MaxSpeed[id])
++	{
++		client_print(id,print_chat,"[ARP] You are already being healed.")
++		return
++	}
++	
++	new Cash = ARP_GetUserWallet(id)
++	if(Cash < g_Heal[g_CurNpc[id]])
++	{
++		client_print(id,print_chat,"[ARP] You do not have enough money to be healed.")
++		return
++	}
++	
++	new Data[1]
++	Data[0] = id
++	if(ARP_CallEvent("Player_HealBegin",Data,1))
++		return
++	
++	g_MaxSpeed[id] = 1.0//entity_get_float(id,EV_FL_maxspeed)
++	
++	ARP_SetUserSpeed(id,Speed_Override,0.1)
++	
++	set_task(1.0,"HealUser",id)
++	
++	ARP_SetUserWallet(id,Cash - g_Heal[g_CurNpc[id]])
++	
++	client_print(id,print_chat,"[ARP] You are now being healed.")
++	
++	set_rendering(id,kRenderFxGlowShell,255,255,255,kRenderNormal,16)
++}
++
+ public HealUser(id)
+ {
+ 	if(!is_user_alive(id) || !g_MaxSpeed[id])
+@@ -908,24 +1042,62 @@ public AtmHandle(id,Ent)
+ 		return
+ 	}
+ 	
+-	new Npc = FindNpc(Ent),Menu[512],Len = sizeof Menu - 1
+-	
+-	g_CurNpc[id] = Npc
++	g_CurNpc[id] = FindNpc(Ent)
+ 	g_CurNpcId[id] = Ent
++	g_AtBank[id] = false
++	CashMenu(id)
++}
+ 
+-	copy(Menu,Len,"ARP ATM^n^n1. Withdraw^n2. Deposit^n^n0. Exit")
++// H9: withdraw or deposit, at an ATM and at a bank
++CashMenu(id)
++{
++	new Menu[512]
++	formatex(Menu,511,"ARP %s^n^nWallet: $%d^nBank account: $%d^n^n1. Withdraw^n2. Deposit^n%s^n0. Exit",g_AtBank[id] ? "Bank" : "ATM",ARP_GetUserWallet(id),ARP_GetUserBank(id),
++		FactionBank(id,0) ? "3. The faction's bank^n" : "")
+ 	arpvgui_show_menu(id,g_Keys,Menu,-1,g_AtmMenu,"arpnpc.atm")
+ }
+ 
++// H9: the bank or bank terminal he stands at, or an ATM when he has a card; 0: none
++BankNear(id)
++{
++	new Results[1],Card = ARP_FindItemId("ATM Card",Results,1) ? ARP_GetUserItemNum(id,Results[0]) : 0
++	for(new Npc;Npc < g_NpcNum;Npc++)
++		if((equal(g_Npcs[g_NpcType[Npc]],"bank") || (Card && equal(g_Npcs[g_NpcType[Npc]],"atm"))) && ARP_NpcDistance(id,g_NpcId[Npc]))
++			return g_NpcId[Npc]
++
++	return 0
++}
++
++// H9: the amount he typed for the menu
++public CmdBankAmount(id)
++{
++	new Args[16]
++	read_args(Args,15)
++	remove_quotes(Args)
++	trim(Args)
++
++	if(!is_user_alive(id) || !is_valid_ent(g_CurNpcId[id]) || !ARP_NpcDistance(id,g_CurNpcId[id]))
++		return PLUGIN_HANDLED
++
++	new Type = g_NpcType[g_CurNpc[id]]
++	if((equal(g_Npcs[Type],"bank") || equal(g_Npcs[Type],"atm")) && Args[0])
++		CashMove(id,is_str_num(Args) ? str_to_num(Args) : 0)
++
++	return PLUGIN_HANDLED
++}
++
+ public AtmMenuHandle(id,Key)
+ {	
+ 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
+ 		return
+ 	
++	if(Key == 2 && FactionBank(id,g_CurNpcId[id]))
++		return
++	
+ 	if(Key != 0 && Key != 1)
+ 	{
+ 		if(Key != 9)
+-			AtmHandle(id,g_CurNpcId[id])
++			CashMenu(id)
+ 		
+ 		return
+ 	}
+@@ -935,7 +1107,7 @@ public AtmMenuHandle(id,Key)
+ 	new Menu[512],String[] = "Withdraw"
+ 	String = Key ? "Deposit" : "Withdraw"
+ 	
+-	format(Menu,511,"ARP ATM %s^n^n1. %s $10^n2. %s $20^n3. %s $50^n4. %s $100^n5. %s $250^n6. %s $500^n7. %s $1000^n^n0. Exit",String,String,String,String,String,String,String,String)
++	format(Menu,511,"ARP ATM %s^n^n1. %s $10^n2. %s $20^n3. %s $50^n4. %s $100^n5. %s $250^n6. %s $500^n7. %s $1000^n8. All of it^n9. Another amount^n^n0. Exit",String,String,String,String,String,String,String,String)
+ 	
+ 	arpvgui_show_menu(id,g_Keys,Menu,-1,g_AtmUse,"arpnpc.atmuse")
+ }
+@@ -945,15 +1117,17 @@ public AtmUseMenuHandle(id,Key)
+ 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
+ 		return
+ 	
+-	if(Key > 6)
+-	{
+-		if(Key != 9)
+-			AtmMenuHandle(id,g_Mode[id])
++	if(Key == 9)
++		return
+ 
++	if(Key == 8)
++	{
++		client_print(id,print_chat,"[ARP] Type the amount and press Enter.")
++		client_cmd(id,"messagemode arp_bank_amount")
+ 		return
+ 	}
+ 	
+-	new Amount
++	new Amount = max(1,g_Mode[id] ? ARP_GetUserWallet(id) : ARP_GetUserBank(id))
+ 	switch(Key)
+ 	{
+ 		case 0 :
+@@ -972,6 +1146,18 @@ public AtmUseMenuHandle(id,Key)
+ 		Amount = 1000
+ 	}
+ 	
++	CashMove(id,Amount)
++}
++
++// H9: between the wallet and the bank account, by g_Mode: 0 out of the bank, 1 into it
++CashMove(id,Amount)
++{
++	if(Amount < 1)
++	{
++		client_print(id,print_chat,"[ARP] That is not an amount.")
++		return
++	}
++
+ 	new Cash = g_Mode[id] ? ARP_GetUserWallet(id) : ARP_GetUserBank(id) 
+ 	if(Amount > Cash)
+ 	{
+@@ -988,6 +1174,7 @@ public AtmUseMenuHandle(id,Key)
+ public GunshopHandle(id,Ent)
+ {
+ 	g_MenuPage[id] = 0
++	g_Front[id] = mkt_buys(FindNpc(Ent))
+ 	Gunshop(id,Ent)
+ }
+ 
+@@ -1007,6 +1194,11 @@ Gunshop(id,Ent)
+ 			Keys |= (1<<Count)
+ 		}
+ 	}
++	if(g_Front[id])
++	{
++		Pos += format(Menu[Pos],Len - Pos,"%d. Sell^n",GUNSHOP_MODES + 1)
++		Keys |= (1<<GUNSHOP_MODES)
++	}
+ 	Pos += format(Menu[Pos],Len - Pos,"^n0. Exit")
+ 
+ 	arpvgui_show_menu(id,Keys,Menu,-1,g_GunshopMenu,"arpnpc.gunshop")
+@@ -1024,6 +1216,12 @@ GunshopMenuHandle2(id,Key)
+ 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
+ 		return
+ 	
++	if(Key == GUNSHOP_MODES && g_Front[id])
++	{
++		SellMenu(id)
++		return
++	}
++
+ 	if(Key >= GUNSHOP_MODES)
+ 	{
+ 		if(Key != 9)
+@@ -1116,7 +1314,7 @@ GunshopMenuHandle2(id,Key)
+ 	//new Menu[512],Pos,Len = sizeof Menu - 1,CountNum
+ 	new Menu = menu_create("ARP Gunshop","GunshopUseMenuHandle")
+ 	
+-	for(new Count,Command[64];Count < g_WeaponNum[g_CurNpc[id]][g_Mode[id]];Count++)
++	for(new Count,Command[64],Mark[10];Count < g_WeaponNum[g_CurNpc[id]][g_Mode[id]];Count++)
+ 	{
+ 		switch(g_Mode[id])
+ 		{
+@@ -1124,7 +1322,9 @@ GunshopMenuHandle2(id,Key)
+ 				if(ARP_ValidItemId(g_NonRestricted[g_CurNpc[id]][Count][ITEMID]))
+ 				{	
+ 					ARP_GetItemName(g_NonRestricted[g_CurNpc[id]][Count][ITEMID],ItemName,32)
+-					format(Command,63,"%s - $%d",ItemName,g_NonRestricted[g_CurNpc[id]][Count][COST])
++					g_Shown[id][Count] = mkt_price(g_CurNpc[id],g_NonRestricted[g_CurNpc[id]][Count][ITEMID],g_NonRestricted[g_CurNpc[id]][Count][COST])
++					mkt_mark(g_CurNpc[id],g_NonRestricted[g_CurNpc[id]][Count][ITEMID],Mark,9)
++					format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
+ 				}
+ 				else
+ 					format(Command,63,"BAD ITEM ID: Contact admin")
+@@ -1132,7 +1332,9 @@ GunshopMenuHandle2(id,Key)
+ 				if(ARP_ValidItemId(g_Restricted[g_CurNpc[id]][Count][ITEMID]))
+ 				{
+ 					ARP_GetItemName(g_Restricted[g_CurNpc[id]][Count][ITEMID],ItemName,32)
+-					format(Command,63,"%s - $%d",ItemName,g_Restricted[g_CurNpc[id]][Count][COST])
++					g_Shown[id][Count] = mkt_price(g_CurNpc[id],g_Restricted[g_CurNpc[id]][Count][ITEMID],g_Restricted[g_CurNpc[id]][Count][COST])
++					mkt_mark(g_CurNpc[id],g_Restricted[g_CurNpc[id]][Count][ITEMID],Mark,9)
++					format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
+ 				}
+ 				else
+ 					format(Command,63,"BAD ITEM ID: Contact admin")
+@@ -1186,6 +1388,17 @@ public GunshopUseMenuHandle(id,Menu,Item)
+ 		return
+ 	}
+ 	
++	if(g_Mode[id] < 2)
++	{
++		Cost = mkt_price(g_CurNpc[id],ItemId,Cost)
++		if(Cost > g_Shown[id][Item])
++		{
++			client_print(id,print_chat,"[ARP] The price has just changed.")
++			GunshopMenuHandle2(id,g_Mode[id])
++			return
++		}
++	}
++
+ 	new Money = ARP_GetUserWallet(id),Total = Money - Cost
+ 
+ 	if(Total < 0)
+@@ -1208,6 +1421,8 @@ public GunshopUseMenuHandle(id,Menu,Item)
+ 	client_print(id,print_chat,"[ARP] You have purchased a %s.",ItemName)
+ 	
+ 	ARP_SetUserWallet(id,Total)
++	if(g_Mode[id] < 2)
++		mkt_traded(g_CurNpc[id],ItemId,1)
+ 
+ 	new Property = ARP_GetNpcProperty(g_CurNpcId[id])
+ 	if(ARP_ValidProperty(Property))
+@@ -1260,6 +1475,72 @@ RecruitFactionName(Team,Name[],Len)
+ 		copy(Name,Len,"the Proletarians")
+ }
+ 
++// ARP_ForceModel (callfunc): the factions that have an office on this map, a bit for each team; -1 while the jobs are not loaded
++public H9_Offices()
++{
++	if(!get_pcvar_num(p_Recruit))
++		return 0
++
++	new Results[1],Offices
++	for(new Npc;Npc < g_NpcNum;Npc++)
++	{
++		if(!g_HireJob[Npc][0])
++			continue
++		if(!ARP_FindJobId(g_HireJob[Npc],Results,1))
++			return -1
++		Offices |= 1<<RecruitTeamOf(ARP_GetJobAccess(Results[0]))
++	}
++
++	return Offices
++}
++
++// what this faction has on the player's head (ARP_H9Wanted), 0: he is not wanted by it
++RecruitBounty(id,Team)
++{
++	new Plugin = is_plugin_loaded("ARP_H9Wanted.amxx",true),Temp[2],Status[16],Text[256]
++	if(Plugin < 0)
++		return 0
++	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
++	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin("H9Wanted_List","ARP_H9Wanted.amxx") != 1)
++		return 0
++	callfunc_push_int(id)
++	callfunc_push_str(Text)
++	callfunc_push_int(255)
++	callfunc_end()
++
++	// "side|faction|bounty|on sight", a line for each
++	for(new At,Next;Text[At];At = Next)
++	{
++		new Line[96],Part[3][40]
++		Next = At + copyc(Line,95,Text[At],'^n')
++		if(Text[Next])
++			Next++
++		for(new i,From;i < 3;i++)
++		{
++			From += copyc(Part[i],39,Line[From],'|')
++			if(Line[From])
++				From++
++		}
++		if(str_to_num(Part[0]) == Team)
++			return str_to_num(Part[2])
++	}
++
++	return 0
++}
++
++// the faction's uniform, for a member who has none (ARP_Uniforms gives it and says so)
++RecruitUniform(id,Team)
++{
++	if(is_plugin_loaded("ARP_Uniforms.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin("H9_UniformIssue","ARP_Uniforms.amxx") != 1)
++	{
++		client_print(id,print_chat,"[ARP] This office has no uniforms.")
++		return
++	}
++	callfunc_push_int(id)
++	callfunc_push_int(Team)
++	callfunc_end()
++}
++
+ public RecruiterHandle(id,Ent)
+ {
+ 	g_MenuPage[id] = 0
+@@ -1294,6 +1575,7 @@ Recruiter(id,Ent)
+ 	format(Line,95,"Join as %s (%d/min)",JobName,ARP_GetJobSalary(Results[0]))
+ 	menu_additem(Menu,Line,"1")
+ 	menu_additem(Menu,"Leave the faction","2")
++	menu_additem(Menu,"Get your uniform (free)","3")
+ 
+ 	arpvgui_menu_display(id,Menu,"arpnpc.recruit","ARP Recruiting","RecruiterMenuHandle")
+ }
+@@ -1318,6 +1600,16 @@ public RecruiterMenuHandle(id,Menu,Item)
+ 		return
+ 	}
+ 
++	if(Item == 2)
++	{
++		new Team = RecruitTeamOf(ARP_GetJobAccess(Results[0]))
++		if(RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) == Team)
++			RecruitUniform(id,Team)
++		else
++			client_print(id,print_chat,"[ARP] Uniforms are for members. Join first.")
++		return
++	}
++
+ 	new Float:Now = get_gametime()
+ 	if(Now < g_RecruitAt[id])
+ 	{
+@@ -1326,7 +1618,7 @@ public RecruiterMenuHandle(id,Menu,Item)
+ 	}
+ 
+ 	new Job = Results[0],NpcTeam = RecruitTeamOf(ARP_GetJobAccess(Job)),MyJob = ARP_GetUserJobId(id)
+-	new MyTeam = RecruitTeamOf(ARP_GetJobAccess(MyJob)),Faction[40],Other[40],JobName[33],Name[33],Authid[36]
++	new MyTeam = RecruitTeamOf(ARP_GetJobAccess(MyJob)),Faction[40],Other[40],JobName[33],Name[33],Authid[36],Bounty
+ 	RecruitFactionName(NpcTeam,Faction,39)
+ 	ARP_GetJobName(Job,JobName,32)
+ 	get_user_name(id,Name,32)
+@@ -1344,10 +1636,14 @@ public RecruiterMenuHandle(id,Menu,Item)
+ 			RecruitFactionName(MyTeam,Other,39)
+ 			client_print(id,print_chat,"[ARP] You serve %s. Leave that service first, at its own recruiting office.",Other)
+ 		}
++		else if((Bounty = RecruitBounty(id,NpcTeam)) > 0)
++			client_print(id,print_chat,"[ARP] You are wanted by %s (%d). Come back when that is settled: /paybounty, or wait until it is gone.",Faction,Bounty)
+ 		else
+ 		{
+ 			ARP_SetUserJobId(id,Job)
+ 			client_print(id,print_chat,"[ARP] You have joined %s as %s.",Faction,JobName)
++			if(get_cvar_num("arp_h9_uniforms"))
++				client_print(id,print_chat,"[ARP] This office also has your uniform. It is free.")
+ 			ARP_Log("Recruit: ^"%s<%d><%s><>^" joins %s as %s",Name,get_user_userid(id),Authid,Faction,JobName)
+ 			g_RecruitAt[id] = Now + get_pcvar_float(p_RecruitWait)
+ 		}
+@@ -1379,6 +1675,777 @@ public RecruiterMenuHandle(id,Menu,Item)
+ public client_disconnected(id)
+ 	g_RecruitAt[id] = 0.0
+ 
++// ---- H9: what the salesmen buy, and their prices --------------------------------------------------------------------------------------------------
++// arp_h9_shopbuy: a salesman buys what his npcs.ini block lists with  buy "Item_Name price" , and his menu has Buy and Sell.
++// arp_h9_market: each item has a level at each salesman, a part of the prices npcs.ini gives, the same for both. It drifts between arp_h9_market_min and _max,
++// a purchase raises it, a sale lowers it. The levels are kept in data\h9_market_<map>.txt, and the time the map was away is made up for.
++
++mkt_add(Npc,Item,Pay)
++{
++	new Row[MKT],Index = mkt_row(Npc,Item)
++	if(Index >= 0)
++	{
++		ArrayGetArray(g_Mkt,Index,Row)
++		if(Pay)
++		{
++			Row[M_PAY] = Pay
++			ArraySetArray(g_Mkt,Index,Row)
++		}
++		return
++	}
++
++	Row[M_NPC] = Npc
++	Row[M_ITEM] = Item
++	Row[M_PAY] = Pay
++	Row[M_LEVEL] = _:1.0
++	Row[M_GOAL] = _:1.0
++	ArrayPushArray(g_Mkt,Row)
++}
++
++mkt_row(Npc,Item)
++{
++	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
++		if(ArrayGetCell(g_Mkt,i,M_NPC) == Npc && ArrayGetCell(g_Mkt,i,M_ITEM) == Item)
++			return i
++
++	return -1
++}
++
++// a line  buy "Item_Name price"  of npcs.ini; false: it is another line
++bool:mkt_line(const Line[])
++{
++	new Text[128],Word[8],Item[40],Price[12]
++	copy(Text,127,Line)
++	trim(Text)
++	if(!equali(Text,"buy",3) || (Text[3] != ' ' && Text[3] != '^t'))
++		return false
++
++	parse(Text,Word,7,Text,127)
++	remove_quotes(Text)
++	parse(Text,Item,39,Price,11)
++	while(replace(Item,39,"_"," ")) { }
++
++	// the item of exactly this name, or else the first whose name has it, as for what he sells: "Skorpion" is the vz. 61 "Skorpion"
++	new Results[32],Num = ARP_FindItemId(Item,Results,32),Name[33]
++	for(new i;i < min(Num,32);i++)
++	{
++		ARP_GetItemName(Results[i],Name,32)
++		if(equali(Name,Item))
++		{
++			if(str_to_num(Price) > 0)
++				mkt_add(g_NpcNum,Results[i],str_to_num(Price))
++			return true
++		}
++	}
++
++	if(Num < 1)
++		ARP_Log("npcs.ini: a salesman buys %s, which is no item.",Item)
++	else if(str_to_num(Price) > 0)
++		mkt_add(g_NpcNum,Results[0],str_to_num(Price))
++	return true
++}
++
++// what he sells has a level too; licences have none
++mkt_sold()
++{
++	for(new Npc;Npc < g_NpcNum;Npc++)
++	{
++		for(new i = 1;i < g_ItemNum[Npc];i++)
++			if(ARP_ValidItemId(g_Selling[Npc][i][ITEMID]))
++				mkt_add(Npc,g_Selling[Npc][i][ITEMID],0)
++		for(new i;i < g_WeaponNum[Npc][0];i++)
++			mkt_add(Npc,g_NonRestricted[Npc][i][ITEMID],0)
++		for(new i;i < g_WeaponNum[Npc][1];i++)
++			mkt_add(Npc,g_Restricted[Npc][i][ITEMID],0)
++	}
++}
++
++// an item whose name holds one of the words of arp_h9_market_fixed keeps its price
++bool:mkt_fixed(Item)
++{
++	new Words[192],Word[40],Name[33]
++	get_pcvar_string(p_MktFixed,Words,191)
++	ARP_GetItemName(Item,Name,32)
++	while(Words[0])
++	{
++		strtok(Words,Word,39,Words,191,',')
++		trim(Word)
++		trim(Words)
++		if(Word[0] && containi(Name,Word) != -1)
++			return true
++	}
++
++	return false
++}
++
++Float:mkt_min()
++	return floatclamp(get_pcvar_float(p_MktMin) / 100.0,0.05,1.0)
++
++Float:mkt_max()
++	return floatclamp(get_pcvar_float(p_MktMax) / 100.0,1.0,10.0)
++
++Float:mkt_level(Npc,Item)
++{
++	if(!g_MktUp || !get_pcvar_num(p_Market))
++		return 1.0
++
++	new Index = mkt_row(Npc,Item)
++	if(Index < 0 || mkt_fixed(Item))
++		return 1.0
++
++	return floatclamp(Float:ArrayGetCell(g_Mkt,Index,M_LEVEL),mkt_min(),mkt_max())
++}
++
++mkt_price(Npc,Item,Normal)
++	return Normal > 0 ? max(1,floatround(Normal * mkt_level(Npc,Item))) : Normal
++
++// a menu line's end, behind the price
++mkt_mark(Npc,Item,Mark[],Len)
++{
++	new Float:Level = mkt_level(Npc,Item)
++	copy(Mark,Len,Level >= 1.1 ? " (high)" : Level <= 0.9 ? " (low)" : "")
++}
++
++mkt_traded(Npc,Item,Num)
++{
++	new Index = mkt_row(Npc,Item)
++	if(Index < 0 || !g_MktUp || !get_pcvar_num(p_Market) || mkt_fixed(Item))
++		return
++
++	new Float:Level = mkt_level(Npc,Item) + Num * get_pcvar_float(p_MktTrade) / 100.0
++	ArraySetCell(g_Mkt,Index,_:floatclamp(Level,mkt_min(),mkt_max()),M_LEVEL)
++}
++
++// the lowest price npcs.ini has him sell it for, 0: he does not
++mkt_normal(Npc,Item)
++{
++	new Low
++	for(new i = 1;i < g_ItemNum[Npc];i++)
++		if(g_Selling[Npc][i][ITEMID] == Item && (!Low || g_Selling[Npc][i][COST] < Low))
++			Low = max(1,g_Selling[Npc][i][COST])
++	for(new i;i < g_WeaponNum[Npc][0];i++)
++		if(g_NonRestricted[Npc][i][ITEMID] == Item && (!Low || g_NonRestricted[Npc][i][COST] < Low))
++			Low = max(1,g_NonRestricted[Npc][i][COST])
++	for(new i;i < g_WeaponNum[Npc][1];i++)
++		if(g_Restricted[Npc][i][ITEMID] == Item && (!Low || g_Restricted[Npc][i][COST] < Low))
++			Low = max(1,g_Restricted[Npc][i][COST])
++
++	return Low
++}
++
++// What he pays for Num of them now: each one sold lowers the price of the next. Never more than nine tenths of what he asks for it himself
++mkt_pay(Npc,Item,Num)
++{
++	new Index = mkt_row(Npc,Item)
++	if(Index < 0)
++		return 0
++
++	new Pay = ArrayGetCell(g_Mkt,Index,M_PAY),Normal = mkt_normal(Npc,Item),Total
++	new Float:Level = mkt_level(Npc,Item),Float:Step
++	if(g_MktUp && get_pcvar_num(p_Market) && !mkt_fixed(Item))
++		Step = get_pcvar_float(p_MktTrade) / 100.0
++
++	new Float:Low = floatmin(mkt_min(),Level)
++	for(new i;i < Num;i++)
++	{
++		new One = floatround(Pay * Level,floatround_floor)
++		if(Normal)
++			One = min(One,floatround(Normal * Level * 0.9,floatround_floor))
++		Total += One
++		Level = floatmax(Low,Level - Step)
++	}
++
++	return Total
++}
++
++// The weapon item a salesman takes one of the adventure's weapons for ("gun_m4#8f3a21bc-30" as a Colt M4A1), 0: it is none. Worth: the part of the price its
++// condition leaves, a fifth for a broken one
++mkt_gear(Item,&Float:Worth)
++{
++	new Key[64],Mark
++	Worth = 1.0
++	if(!ARP_GetItemKey(Item,Key,63) || (Mark = contain(Key,"#")) < 1)
++		return 0
++
++	new As = mkt_ask("H9_WeaponItem",mkt_ask("H9_WeaponKin",mkt_ask("H9_WeaponOfItem",Item)))
++	if(As < 1)
++		return 0
++
++	new Wear = contain(Key[Mark],"-")
++	if(Wear > 0)
++		Worth = 1.0 - 0.8 * ((strtol(Key[Mark + Wear + 1],_,16) >> 4) & 15) / 15.0
++
++	return As
++}
++
++mkt_ask(const Function[],Value)
++{
++	if(Value < 1 || is_plugin_loaded("ARP_TS.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin(Function,"ARP_TS.amxx") != 1)
++		return 0
++
++	callfunc_push_int(Value)
++	return callfunc_end()
++}
++
++bool:mkt_buys(Npc)
++{
++	if(!get_pcvar_num(p_ShopBuy))
++		return false
++
++	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
++		if(ArrayGetCell(g_Mkt,i,M_NPC) == Npc && ArrayGetCell(g_Mkt,i,M_PAY) > 0)
++			return true
++
++	return false
++}
++
++mkt_drift(Steps)
++{
++	new Float:Low = mkt_min(),Float:High = mkt_max()
++	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
++	{
++		new Float:Level = Float:ArrayGetCell(g_Mkt,i,M_LEVEL),Float:Goal = Float:ArrayGetCell(g_Mkt,i,M_GOAL)
++		for(new s;s < Steps;s++)
++		{
++			if(random_num(1,100) <= 15)
++				Goal = mkt_goal(Low,High)
++			Level += (Goal - Level) * 0.25
++		}
++		ArraySetCell(g_Mkt,i,_:floatclamp(Level,Low,High),M_LEVEL)
++		ArraySetCell(g_Mkt,i,_:Goal,M_GOAL)
++	}
++}
++
++// as often under the normal price as over it
++Float:mkt_goal(Float:Low,Float:High)
++	return random_num(0,1) ? random_float(1.0,High) : random_float(Low,1.0)
++
++public MktTick()
++{
++	if(!get_pcvar_num(p_Market) || !ArraySize(g_Mkt))
++		return
++
++	new Now = get_systime(),Every = max(10,get_pcvar_num(p_MktEvery))
++	if(!g_MktUp)
++	{
++		mkt_load()
++		g_MktUp = true
++	}
++	if(g_MktAt > Now)
++		g_MktAt = Now
++
++	new Steps = (Now - g_MktAt) / Every
++	if(Steps < 1)
++		return
++
++	g_MktAt += Steps * Every
++	mkt_drift(min(Steps,100))
++	mkt_save()
++}
++
++mkt_file(File[],Len)
++{
++	new Map[64]
++	get_mapname(Map,63)
++	get_datadir(File,Len)
++	format(File,Len,"%s/h9_market_%s.txt",File,Map)
++}
++
++// the salesman's name, which of that name he is on this map, and the item
++mkt_key(Index,Key[],Len)
++{
++	new Npc = ArrayGetCell(g_Mkt,Index,M_NPC),Name[33],Other[33],Item[33],Nth = 1
++	ARP_GetNpcName(g_NpcId[Npc],Name,32)
++	for(new i;i < Npc;i++)
++	{
++		ARP_GetNpcName(g_NpcId[i],Other,32)
++		if(equal(Name,Other))
++			Nth++
++	}
++	ARP_GetItemName(ArrayGetCell(g_Mkt,Index,M_ITEM),Item,32)
++	formatex(Key,Len,"%s#%d|%s",Name,Nth,Item)
++	while(replace(Key,Len,"^"","")) { }
++}
++
++mkt_load()
++{
++	// kept for the save at the map's end, when the salesmen are gone
++	g_MktKeys = ArrayCreate(96)
++
++	new Trie:Keys = TrieCreate(),Key[96],Float:Low = mkt_min(),Float:High = mkt_max(),Num = ArraySize(g_Mkt)
++	for(new i;i < Num;i++)
++	{
++		mkt_key(i,Key,95)
++		ArrayPushString(g_MktKeys,Key)
++		TrieSetCell(Keys,Key,i)
++
++		// a new one starts anywhere
++		new Float:Goal = mkt_goal(Low,High)
++		ArraySetCell(g_Mkt,i,_:Goal,M_LEVEL)
++		ArraySetCell(g_Mkt,i,_:Goal,M_GOAL)
++	}
++	g_MktAt = get_systime()
++
++	new Path[128],Line[192],Level[16],Goal[16],Index
++	mkt_file(Path,127)
++	new File = fopen(Path,"rt")
++	if(File)
++	{
++		while(!feof(File))
++		{
++			fgets(File,Line,191)
++			trim(Line)
++			Level[0] = 0
++			Goal[0] = 0
++			parse(Line,Key,95,Level,15,Goal,15)
++			if(equal(Key,"at"))
++				g_MktAt = str_to_num(Level)
++			else if(Goal[0] && str_to_float(Level) > 0.0 && TrieGetCell(Keys,Key,Index))
++			{
++				ArraySetCell(g_Mkt,Index,_:floatclamp(str_to_float(Level),Low,High),M_LEVEL)
++				ArraySetCell(g_Mkt,Index,_:floatclamp(str_to_float(Goal),Low,High),M_GOAL)
++			}
++		}
++		fclose(File)
++	}
++	TrieDestroy(Keys)
++}
++
++mkt_save()
++{
++	new Path[128],Key[96]
++	mkt_file(Path,127)
++	new File = fopen(Path,"wt")
++	if(!File)
++		return
++
++	fprintf(File,"at %d^n",g_MktAt)
++	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
++	{
++		ArrayGetString(g_MktKeys,i,Key,95)
++		fprintf(File,"^"%s^" %.4f %.4f^n",Key,Float:ArrayGetCell(g_Mkt,i,M_LEVEL),Float:ArrayGetCell(g_Mkt,i,M_GOAL))
++	}
++	fclose(File)
++}
++
++public plugin_end()
++	if(g_MktUp)
++		mkt_save()
++
++// arp_h9_market_show [part of a salesman's name]
++public CmdMktShow()
++{
++	new Want[33],Name[33],Item[33]
++	read_args(Want,32)
++	trim(Want)
++	remove_quotes(Want)
++	trim(Want)
++	server_print("market: %s, %d prices, the salesmen %s",g_MktUp && get_pcvar_num(p_Market) ? "on" : "off",ArraySize(g_Mkt),get_pcvar_num(p_ShopBuy) ? "buy" : "do not buy")
++	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
++	{
++		new Npc = ArrayGetCell(g_Mkt,i,M_NPC),Id = ArrayGetCell(g_Mkt,i,M_ITEM)
++		ARP_GetNpcName(g_NpcId[Npc],Name,32)
++		if(Want[0] && containi(Name,Want) == -1)
++			continue
++		ARP_GetItemName(Id,Item,32)
++		new Normal = mkt_normal(Npc,Id)
++		server_print("%s: %s level %d, sells for %d (normal %d), pays %d (normal %d)",Name,Item,floatround(mkt_level(Npc,Id) * 100.0),mkt_price(Npc,Id,Normal),Normal,
++			mkt_pay(Npc,Id,1),ArrayGetCell(g_Mkt,i,M_PAY))
++	}
++
++	return PLUGIN_HANDLED
++}
++
++// arp_h9_market_step [how many]
++public CmdMktStep()
++{
++	new Arg[8]
++	read_argv(1,Arg,7)
++	MktTick()
++	if(!g_MktUp)
++		server_print("market: off")
++	else
++	{
++		mkt_drift(clamp(str_to_num(Arg),1,1000))
++		mkt_save()
++		server_print("market: the prices have moved")
++	}
++
++	return PLUGIN_HANDLED
++}
++
++// the first menu of a salesman who buys: 3 is what his own list starts with otherwise
++ShopFront(id,Ent,Doc)
++{
++	new Npc = FindNpc(Ent),Line[64]
++
++	g_CurNpc[id] = Npc
++	g_CurNpcId[id] = Ent
++	g_FrontDoc[id] = Doc
++
++	if(!Doc && g_ItemNum[Npc] < 2 && !g_RobProfile[Npc][0])
++	{
++		SellMenu(id)
++		return
++	}
++
++	new Menu = menu_create(Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
++	menu_additem(Menu,"Buy","1")
++	menu_additem(Menu,"Sell","2")
++	if(Doc && g_Heal[Npc] >= 0)
++	{
++		format(Line,63,"* Heal Me ($%d)",g_Heal[Npc])
++		menu_additem(Menu,Line,"3")
++	}
++	else if(!Doc && g_RobProfile[Npc][0])
++		menu_additem(Menu,"* Rob","3")
++
++	arpvgui_menu_display(id,Menu,"arpnpc.front",Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
++}
++
++public ShopFrontHandle(id,Menu,Item)
++{
++	menu_destroy(Menu)
++
++	if(Item == MENU_EXIT || !ARP_NpcDistance(id,g_CurNpcId[id]))
++		return
++
++	if(Item == 1)
++		SellMenu(id)
++	else if(Item == 0)
++		g_FrontDoc[id] ? Doctor(id,g_CurNpcId[id]) : Edeka(id,g_CurNpcId[id])
++	else if(g_FrontDoc[id])
++		DoctorHeal(id)
++	else
++		ShopRob(id)
++}
++
++ShopRob(id)
++{
++	new Data[34]
++	Data[0] = id
++	copy(Data[1],32,g_RobProfile[g_CurNpc[id]])
++
++	ARP_CallEvent("Rob_Begin",Data,34)
++}
++
++// what he buys: what the player has first, then the rest with its price
++SellMenu(id)
++{
++	new Npc = g_CurNpc[id],Name[33],Line[64],Info[16],Mark[10],Rows
++	new Menu = menu_create("ARP Sell","SellMenuHandle")
++	for(new Gear = 1;ARP_ValidItemId(Gear);Gear++)
++	{
++		new Float:Worth,As = ARP_GetUserItemNum(id,Gear) > 0 ? mkt_gear(Gear,Worth) : 0
++		new Row = As ? mkt_row(Npc,As) : -1
++		if(Row < 0 || !ArrayGetCell(g_Mkt,Row,M_PAY))
++			continue
++
++		new Pay = floatround(mkt_pay(Npc,As,1) * Worth + 0.01,floatround_floor)
++		if(Pay < 1)
++			continue
++
++		ARP_GetItemName(Gear,Name,32)
++		mkt_mark(Npc,As,Mark,9)
++		if(Worth < 1.0)
++			format(Line,63,"%.22s (worn) - $%d%s",Name,Pay,Mark)
++		else
++			format(Line,63,"%.22s (1) - $%d%s",Name,Pay,Mark)
++		format(Info,15,"%d %d",Row,Gear)
++		menu_additem(Menu,Line,Info)
++		Rows++
++	}
++	for(new Pass;Pass < 2;Pass++)
++	{
++		for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
++		{
++			if(ArrayGetCell(g_Mkt,i,M_NPC) != Npc || !ArrayGetCell(g_Mkt,i,M_PAY))
++				continue
++
++			new Item = ArrayGetCell(g_Mkt,i,M_ITEM),Have = ARP_GetUserItemNum(id,Item),Pay = mkt_pay(Npc,Item,1)
++			if((Have > 0) != (Pass == 0) || Pay < 1)
++				continue
++
++			ARP_GetItemName(Item,Name,32)
++			mkt_mark(Npc,Item,Mark,9)
++			if(Have > 0)
++				format(Line,63,"%.22s (%d) - $%d%s",Name,Have,Pay,Mark)
++			else
++				format(Line,63,"%s - $%d%s",Name,Pay,Mark)
++			num_to_str(i,Info,15)
++			menu_additem(Menu,Line,Info)
++			Rows++
++		}
++	}
++
++	if(Rows)
++		arpvgui_menu_display(id,Menu,"arpnpc.sell","ARP Sell","SellMenuHandle")
++	else
++	{
++		menu_destroy(Menu)
++		client_print(id,print_chat,"[ARP] Nothing is bought here right now.")
++	}
++}
++
++public SellMenuHandle(id,Menu,Item)
++{
++	new Access,Info[16],Name[4],Callback,Row[8],Gear[8]
++	if(Item >= 0)
++		menu_item_getinfo(Menu,Item,Access,Info,15,Name,3,Callback)
++	menu_destroy(Menu)
++
++	if(Item < 0 || !ARP_NpcDistance(id,g_CurNpcId[id]))
++		return
++
++	parse(Info,Row,7,Gear,7)
++	g_SellRow[id] = str_to_num(Row)
++	g_SellGear[id] = str_to_num(Gear)
++	SellAmount(id)
++}
++
++// what is sold in a row: its own item, or the adventure weapon that was picked; 0: that one is no longer what it was
++SellItem(id,Row,&Float:Worth)
++{
++	new Item = ArrayGetCell(g_Mkt,Row,M_ITEM)
++	Worth = 1.0
++	if(!g_SellGear[id])
++		return Item
++
++	return ARP_ValidItemId(g_SellGear[id]) && mkt_gear(g_SellGear[id],Worth) == Item ? g_SellGear[id] : 0
++}
++
++SellAmount(id)
++{
++	new Row = g_SellRow[id],Npc = g_CurNpc[id]
++	if(Row < 0 || Row >= ArraySize(g_Mkt) || ArrayGetCell(g_Mkt,Row,M_NPC) != Npc || !get_pcvar_num(p_ShopBuy))
++		return
++
++	new Float:Worth,Item = SellItem(id,Row,Worth),Have = Item ? min(ARP_GetUserItemNum(id,Item),SELL_MOST) : 0,Name[33],Line[64]
++	if(!Item)
++	{
++		SellMenu(id)
++		return
++	}
++	ARP_GetItemName(Item,Name,32)
++	if(Have < 1)
++	{
++		client_print(id,print_chat,"[ARP] You have no %s.",Name)
++		SellMenu(id)
++		return
++	}
++
++	new Title[40]
++	format(Title,39,"Sell %s",Name)
++	new Menu = menu_create(Title,"SellAmountHandle")
++	g_SellNum[id][0] = 1
++	g_SellNum[id][1] = Have > 5 ? 5 : Have
++	g_SellNum[id][2] = Have
++	for(new i;i < 3;i++)
++	{
++		if(i && g_SellNum[id][i] == g_SellNum[id][i - 1])
++			break
++		g_SellFor[id][i] = floatround(mkt_pay(Npc,ArrayGetCell(g_Mkt,Row,M_ITEM),g_SellNum[id][i]) * Worth + 0.01,floatround_floor)
++		format(Line,63,"%s%d - $%d",g_SellNum[id][i] == Have && Have > 1 ? "All " : "",g_SellNum[id][i],g_SellFor[id][i])
++		menu_additem(Menu,Line,"")
++	}
++
++	arpvgui_menu_display(id,Menu,"arpnpc.sellnum",Title,"SellAmountHandle")
++}
++
++public SellAmountHandle(id,Menu,Pick)
++{
++	menu_destroy(Menu)
++
++	if(Pick < 0 || Pick > 2 || !ARP_NpcDistance(id,g_CurNpcId[id]) || !is_user_alive(id))
++		return
++
++	new Row = g_SellRow[id],Npc = g_CurNpc[id],Num = g_SellNum[id][Pick]
++	if(Row < 0 || Row >= ArraySize(g_Mkt) || ArrayGetCell(g_Mkt,Row,M_NPC) != Npc || !get_pcvar_num(p_ShopBuy))
++		return
++
++	new Float:Worth,Item = SellItem(id,Row,Worth),As = ArrayGetCell(g_Mkt,Row,M_ITEM),Have = Item ? ARP_GetUserItemNum(id,Item) : 0,Name[33]
++	if(Item)
++		ARP_GetItemName(Item,Name,32)
++	if(Num < 1 || Have < Num)
++	{
++		client_print(id,print_chat,"[ARP] You do not have that many any more.")
++		SellAmount(id)
++		return
++	}
++
++	new Total = floatround(mkt_pay(Npc,As,Num) * Worth + 0.01,floatround_floor)
++	if(Total < g_SellFor[id][Pick])
++	{
++		client_print(id,print_chat,"[ARP] The price has just changed.")
++		SellAmount(id)
++		return
++	}
++
++	ARP_SetUserItemNum(id,Item,Have - Num)
++	if(ARP_GetUserItemNum(id,Item) != Have - Num)
++	{
++		client_print(id,print_chat,"[ARP] This cannot be sold right now.")
++		return
++	}
++	ARP_SetUserWallet(id,ARP_GetUserWallet(id) + Total)
++	mkt_traded(Npc,As,-Num)
++
++	client_print(id,print_chat,"[ARP] You have sold %d %s for $%d.",Num,Name,Total)
++	SellMenu(id)
++}
++
++// ---- H9: salesmen who do not stay in one place ------------------------------------------------------------------------------------------------------
++// arp_h9_npcmove: the seconds a salesman with  spot "x y z"  lines in his npcs.ini block stays in one of these places, a little more or less each time. He goes
++// while nobody sees him go or come. 0: he stands where his block's origin is.
++
++// a line  spot "x y z"  of npcs.ini; false: it is another line
++bool:move_line(const Line[])
++{
++	new Text[128],Word[8],At[3][12],Row[PLACE]
++	copy(Text,127,Line)
++	trim(Text)
++	if(!equali(Text,"spot",4) || (Text[4] != ' ' && Text[4] != '^t'))
++		return false
++
++	parse(Text,Word,7,Text,127)
++	remove_quotes(Text)
++	parse(Text,At[0],11,At[1],11,At[2],11)
++	Row[P_NPC] = g_NpcNum
++	for(new i;i < 3;i++)
++		Row[P_AT][i] = _:str_to_float(At[i])
++	ArrayPushArray(g_Places,Row)
++
++	return true
++}
++
++// somebody is near the place or sees it
++bool:move_seen(const Float:At[3],Float:Near,Float:Sight)
++{
++	new Players[MAX_PLAYERS],Num,Float:Eyes[3],Float:Ofs[3],Float:End[3]
++	get_players(Players,Num,"ach")
++	for(new i;i < Num;i++)
++	{
++		entity_get_vector(Players[i],EV_VEC_origin,Eyes)
++		new Float:Far = vector_distance(Eyes,At)
++		if(Far <= Near)
++			return true
++		if(Far > Sight)
++			continue
++
++		entity_get_vector(Players[i],EV_VEC_view_ofs,Ofs)
++		for(new k;k < 3;k++)
++			Eyes[k] += Ofs[k]
++		trace_line(Players[i],Eyes,At,End)
++		if(vector_distance(End,At) < 40.0)
++			return true
++	}
++
++	return false
++}
++
++// He looks to where there is most room
++Float:move_yaw(Ent,const Float:At[3])
++{
++	new Float:End[3],Float:To[3],Float:Best,Float:Yaw
++	for(new Float:Try = 0.0;Try < 360.0;Try += 45.0)
++	{
++		To[0] = At[0] + 1024.0 * floatcos(Try,degrees)
++		To[1] = At[1] + 1024.0 * floatsin(Try,degrees)
++		To[2] = At[2]
++		trace_line(Ent,At,To,End)
++		new Float:Far = vector_distance(At,End)
++		if(Far > Best)
++		{
++			Best = Far
++			Yaw = Try
++		}
++	}
++
++	return Yaw
++}
++
++bool:move_npc(Npc)
++{
++	new Row[PLACE],Float:At[3],Float:Angles[3],Ent = g_NpcId[Npc],Num = ArraySize(g_Places),First = random(max(Num,1))
++	for(new i;i < Num;i++)
++	{
++		new Index = (First + i) % Num
++		ArrayGetArray(g_Places,Index,Row)
++		if(Row[P_NPC] != Npc || Index == g_PlaceNow[Npc])
++			continue
++
++		for(new k;k < 3;k++)
++			At[k] = Float:Row[P_AT][k]
++		At[2] += 2.0
++		if(trace_hull(At,HULL_HUMAN,Ent) || move_seen(At,MOVE_NEAR,MOVE_SIGHT))
++			continue
++
++		Angles[1] = move_yaw(Ent,At)
++		entity_set_origin(Ent,At)
++		entity_set_vector(Ent,EV_VEC_angles,Angles)
++		drop_to_floor(Ent)
++		g_PlaceNow[Npc] = Index
++
++		return true
++	}
++
++	return false
++}
++
++bool:move_has(Npc)
++{
++	for(new i,Num = ArraySize(g_Places);i < Num;i++)
++		if(ArrayGetCell(g_Places,i,P_NPC) == Npc)
++			return true
++
++	return false
++}
++
++public MoveTick()
++{
++	new Every = get_pcvar_num(p_Move),Now = get_systime(),Float:At[3]
++	if(Every < 1 || !g_Places || !ArraySize(g_Places))
++		return
++
++	for(new Npc;Npc < g_NpcNum;Npc++)
++	{
++		if(Now < g_MoveAt[Npc] || !is_valid_ent(g_NpcId[Npc]) || !move_has(Npc))
++			continue
++
++		new bool:Late = g_MoveAt[Npc] && Now > g_MoveAt[Npc] + MOVE_OVERDUE
++		entity_get_vector(g_NpcId[Npc],EV_VEC_origin,At)
++		if(move_seen(At,Late ? MOVE_TRADE : MOVE_NEAR,Late ? 0.0 : MOVE_SIGHT) || !move_npc(Npc))
++			continue
++
++		g_MoveAt[Npc] = Now + Every * random_num(70,130) / 100
++	}
++}
++
++// the server's console: where they are, and when they go
++public CmdMoveShow()
++{
++	new Name[33],Float:At[3],Every = get_pcvar_num(p_Move)
++	server_print("salesmen who move: %s, every %d seconds",Every > 0 ? "on" : "off",Every)
++	for(new Npc;Npc < g_NpcNum;Npc++)
++		if(is_valid_ent(g_NpcId[Npc]) && move_has(Npc))
++		{
++			entity_get_string(g_NpcId[Npc],EV_SZ_noise1,Name,32)
++			entity_get_vector(g_NpcId[Npc],EV_VEC_origin,At)
++			server_print("  %s at %.0f %.0f %.0f, place %d, goes in %d s",Name,At[0],At[1],At[2],g_PlaceNow[Npc],max(0,g_MoveAt[Npc] - get_systime()))
++		}
++
++	return PLUGIN_HANDLED
++}
++
++public CmdMoveNow()
++{
++	for(new Npc;Npc < g_NpcNum;Npc++)
++		if(is_valid_ent(g_NpcId[Npc]) && move_has(Npc))
++			move_npc(Npc)
++
++	return CmdMoveShow()
++}
++
+ FindNpc(Ent)
+ {
+ 	for(new Count;Count < 50;Count++)
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_PayScale.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_PayScale.sma
+index 485e2127..69844de1 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_PayScale.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_PayScale.sma
+@@ -4,9 +4,8 @@
+ 
+ // H9: ARP_PayScale -- every job's salary is paid at a percent, and a map's pay.ini names the salary of the jobs it lists (docs\APOLLO_RP.txt, section 8; ORIGIN.txt item 49).
+ //
+-// A SALARY is the whole number of credits a job is paid into the BANK (never the wallet) at each payday: ARP_Core's loop ShowHud runs every 2.0 - arp_performance / 100 seconds (a second at the
+-// shipped 100) and pays on every 60th pass, so a salary of 10 is 10 a minute at 100. A job's salary is its row in the jobs table of the map; the "$/hr" and "$/h" of the HUD, /menu and the
+-// employment offer are upstream's words for it.
++// A SALARY is the whole number of credits a job earns in a minute. ARP_Core pays it into the BANK (never the wallet) at each payday (arp_h9_payday, include\ApolloRP_H9Pay.inc). A job's salary
++// is its row in the jobs table of the map.
+ //
+ // WHAT A JOB IS PAID is the salary of its line in pay.ini when the file has one for it, else the salary of its row, at arp_h9_pay_percent per cent: value * percent / 100 rounded half up, in whole
+ // numbers, with no float and no sum past 32 bits (a value counts up to 100000000; a percent is 0 to 1000). A salary of 0 stays 0, and a row below 0 is left as it is. With arp_h9_pay_percent 100
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_RobMod.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_RobMod.sma
+index c10323cb..7c868f73 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_RobMod.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_RobMod.sma
+@@ -3,6 +3,7 @@
+ #include <ApolloRP>
+ #include <fakemeta>
+ #include <engine>
++#include <ApolloRP_H9Wanted>
+ 
+ #define MAX_PROFILES 20
+ #define MAX_STEPS 30
+@@ -436,7 +437,16 @@ public ARP_Event(Name[],Data[],Len)
+ 		return PLUGIN_CONTINUE
+ 	}
+ 	
+-	if(ARP_CopNum() < g_RobProfile[g_RobCurProfile][MINCOPS][0])
++	// H9: in a town a faction holds its members are counted in place of the police (arp_h9_town_law); who is refused there has been told why
++	new Law = h9_wanted_call("H9Law_Rob",id,g_RobProfile[g_RobCurProfile][MINCOPS][0],0,-1,-1)
++	if(!Law)
++	{
++		g_RobCurProfile = 0
++
++		return PLUGIN_CONTINUE
++	}
++
++	if(Law < 0 && ARP_CopNum() < g_RobProfile[g_RobCurProfile][MINCOPS][0])
+ 	{
+ 		g_RobCurProfile = 0
+ 		client_print(Data[0],print_chat,"[ARP] There are not enough cops in the server to rob this place.")
+@@ -449,6 +459,7 @@ public ARP_Event(Name[],Data[],Len)
+ 	get_user_authid(id,Authid,35)
+ 	
+ 	ARP_Log("Rob: ^"%s<%d><%s><>^" begins robbing the %s",Name,get_user_userid(id),Authid,g_RobProfile[g_RobCurProfile][NAME])
++	h9_crime_town(id,0,H9_CRIME_ROB)
+ 	
+ 	new Message[128]
+ 	copy(Message,127,g_RobProfile[g_RobCurProfile][START])
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma
+index 5caf6dfa..e01cf3fe 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma
+@@ -8,6 +8,7 @@
+ #include <sqlx>
+ #include <ApolloRP_VGui>
+ #include <ApolloRP_H9Teams>
++#include <ApolloRP_H9Cfg>
+ 
+ new g_9Parabellum
+ new g_12Gauge
+@@ -242,6 +243,10 @@ public NativeFilter(const Name[],Index,Trap)
+ 
+ public ARP_RegisterItems()
+ {
++	// H9: on an adventure map Apollo RP's weapons and ammunition are items as everywhere when there is one inventory (arp_h9_gear: H9_GearGun), or with arp_h9_adventure_guns 1
++	if(TeamAdventure() && !h9_cfg_num("arp_h9_gear",0) && !h9_cfg_num("arp_h9_adventure_guns",0))
++		return
++
+ 	new TSWeaponNames[TS_MAX_WEAPONS][2][] =
+ 	{
+ 		{"",""},
+@@ -399,8 +404,8 @@ public ARP_Init()
+ {	
+ 	g_SqlHandle = ARP_SqlHandle()
+ 	
+-	// Don't do gunspawns if in SQLite.
+-	if(ARP_SqlMode() == SQLITE)
++	// Don't do gunspawns if in SQLite. H9: nor on an adventure map.
++	if(ARP_SqlMode() == SQLITE || TeamAdventure())
+ 		return
+ 	
+ 	new Query[256]
+@@ -455,12 +460,159 @@ public IgnoreHandle(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+ 
+ public _WeaponHandle(id,ItemId)
+ {	
++	// H9: a weapon that was stored comes back as it was (ARP_H9Guns, which is paused on an adventure map)
++	if(!TeamAdventure() && callfunc_begin("H9Guns_Use","ARP_H9Guns.amxx") == 1)
++	{
++		callfunc_push_int(id)
++		callfunc_push_int(ItemId)
++		if(callfunc_end())
++			return
++	}
++
+ 	g_Attachments[id] = 0
+ 	g_Gun[id] = ItemId
+ 
+ 	_Weapon(id,ItemId)
+ }
+ 
++// H9: the item of a TS weapon, 0 without one (ARP_H9Guns, callfunc)
++public H9_WeaponItem(Weapon)
++	return Weapon > 0 && Weapon < TS_MAX_WEAPONS ? g_GunStats[Weapon][ITEMID] : 0
++
++// H9: the weapon whose item stands for this one before the law, for a weapon that has no item of its own: a pair for one of it, the Beretta for the pair of them, the
++// throwing knife for the Combat Knife; any other weapon itself (ARP_H9Wanted, callfunc)
++public H9_WeaponKin(Weapon)
++{
++	switch(Weapon)
++	{
++		case 2: return 8
++		case 10: return 9
++		case 16: return 3
++		case 30: return 14
++		case 37: return 17
++		case 38: return 25
++	}
++
++	return Weapon
++}
++
++new Trie:g_GearGun		// the TS weapon of each script of the adventure's gear that was asked for, 0 for one that is no weapon
++
++// H9: the TS weapon an item is, 0 for an item that is none (ARP_H9Wanted, callfunc): one of the weapons above, or the adventure's gear, whose key is "<script>#<roll>": the
++// script says which weapon it is ("const TS_WEAPON 32"), and is read once
++public H9_WeaponOfItem(ItemId)
++{
++	if(ItemId < 1 || !ARP_ValidItemId(ItemId))
++		return 0
++
++	for(new Count = 1;Count < TS_MAX_WEAPONS;Count++)
++		if(g_GunStats[Count][ITEMID] == ItemId)
++			return Count
++
++	new Key[64]
++	if(!ARP_GetItemKey(ItemId,Key,63))
++		return 0
++
++	new Mark = contain(Key,"#")
++	if(Mark < 1)
++		return 0
++
++	Key[Mark] = 0
++	for(new Count;Key[Count];Count++)
++		if(!isalnum(Key[Count]) && Key[Count] != '_')
++			return 0
++
++	if(!g_GearGun)
++		g_GearGun = TrieCreate()
++
++	new Weapon
++	if(TrieGetCell(g_GearGun,Key,Weapon))
++		return Weapon
++
++	new Path[128]
++	formatex(Path,127,"msscript/scripts/items/%s.script",Key)
++	new File = fopen(Path,"rt")
++	if(File)
++	{
++		new Line[128],Left[16],Name[32],Value[16]
++		while(!Weapon && !feof(File))
++		{
++			Line[0] = 0
++			fgets(File,Line,127)
++			trim(Line)
++			Left[0] = 0
++			Name[0] = 0
++			Value[0] = 0
++			if(equal(Line,"const",5) && parse(Line,Left,15,Name,31,Value,15) >= 3 && (equal(Name,"TS_WEAPON") || equal(Name,"BLADE_WEAPON")))
++				Weapon = str_to_num(Value)
++		}
++		fclose(File)
++	}
++
++	if(Weapon < 1 || Weapon >= TS_MAX_WEAPONS)
++		Weapon = 0
++
++	TrieSetCell(g_GearGun,Key,Weapon)
++
++	return Weapon
++}
++
++// H9: how many of each TS weapon a player has, in his inventory and on him, into Counts (a cell for each weapon, Len of them): all of them together (ARP_H9Wanted, callfunc).
++// An item of Apollo RP's is used up as its weapon is taken out, so both count; gear stays in the inventory while it is wielded, so it is counted there alone.
++public H9_GunCount(id,Counts[],Len)
++{
++	new Total,Gear[TS_MAX_WEAPONS],Last = min(Len,TS_MAX_WEAPONS)
++	for(new Count;Count < Len;Count++)
++		Counts[Count] = 0
++
++	for(new Item = 1;ARP_ValidItemId(Item);Item++)
++	{
++		new Num = ARP_GetUserItemNum(id,Item)
++		if(Num < 1)
++			continue
++
++		new Weapon = H9_WeaponOfItem(Item)
++		if(Weapon < 1 || Weapon >= Last)
++			continue
++
++		Counts[Weapon] += Num
++		Total += Num
++		if(g_GunStats[Weapon][ITEMID] != Item)
++			Gear[Weapon] += Num
++	}
++
++	new Info[TSWS_SIZE]
++	for(new Weapon = 1;Weapon < Last;Weapon++)
++		if(!Gear[Weapon] && ts_weaponstate(id,Weapon,Info))
++		{
++			Counts[Weapon]++
++			Total++
++		}
++
++	return Total
++}
++
++// H9: takes one weapon from a player for good, the one he carries or, for gear, the item it is: 1 when he had it (ARP_H9Wanted, callfunc)
++public H9_GunTake(id,Weapon)
++{
++	if(Weapon < 1 || Weapon >= TS_MAX_WEAPONS || !is_user_connected(id))
++		return 0
++
++	new Info[TSWS_SIZE]
++	if(is_user_alive(id) && ts_takeweapon(id,Weapon,Info))
++		return 1
++
++	// the gear he wields is held by its item: with the item gone the weapon goes
++	for(new Item = 1;ARP_ValidItemId(Item);Item++)
++		if(g_GunStats[Weapon][ITEMID] != Item && ARP_GetUserItemNum(id,Item) > 0 && H9_WeaponOfItem(Item) == Weapon)
++		{
++			ARP_SetUserItemNum(id,Item,ARP_GetUserItemNum(id,Item) - 1)
++			return 1
++		}
++
++	return 0
++}
++
+ public _Weapon(id,ItemId)
+ {		
+ 	new Menu[512],Pos,Cell = -1,Num,ItemName[33]
+@@ -549,6 +701,40 @@ public AttachMenuHandle(id,Key)
+ 	_Weapon(id,g_Gun[id])
+ }	
+ 
++// H9: a question to msscript about the player's gear (ApolloRP_H9Gear.inc). False: there is no gear on this server, or it has no answer
++bool:GearAsk(Out[],Len,const Cmd[])
++{
++	Out[0] = 0
++	if(!cvar_exists("msscript_gear_got") || !get_cvar_num("arp_h9_gear_on"))
++		return false
++
++	set_cvar_string("msscript_gear_got","")
++	server_cmd("%s",Cmd)
++	server_exec()
++	get_cvar_string("msscript_gear_got",Out,Len)
++
++	return Out[0] != 0
++}
++
++// H9: the item of a TS weapon is used (here, and ARP_H9Guns by callfunc for one that was stored): where there is one inventory it becomes gear, with a grade, perks and a
++// condition, and is held. 0: no gear is made of it here, 1: done, 2: not now, the item is to be given back. The player has been told.
++public H9_GearGun(id,Weapon,Attach)
++{
++	new Text[160],Cmd[64]
++	formatex(Cmd,63,"msscript_gear_gun %d %d %d",id,Weapon,Attach)
++	if(!GearAsk(Text,159,Cmd))
++		return 0
++
++	if(Text[1])
++		ARP_ClientPrint(id,"%s",Text[2])
++
++	return Text[0] == '0' ? 1 : 2
++}
++
++// H9: the core takes an item as its handler returns; one that did nothing is put back
++GunBack(id,ItemId)
++	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
++
+ GiveWeapon(id)
+ {
+ 	// H9: the PPSh-41, the laser rifle and the red laser MG42 are weapons of H9's reTS, there only while the server's h9_customweapons is 1. Without them the gun cannot be
+@@ -562,6 +748,36 @@ GiveWeapon(id)
+ 		return
+ 	}
+ 	
++	new Item = g_GunStats[g_Cell[id]][ITEMID],bool:Adventure = TeamAdventure()
++
++	// H9: on an adventure map a grenade is thrown as the grenade key throws it; on a roleplay map it is TS's own, held in the hand
++	if(Adventure && g_Cell[id] == 24)
++	{
++		new Text[160],Cmd[64]
++		formatex(Cmd,63,"msscript_gear_throw %d",id)
++		if(GearAsk(Text,159,Cmd) && Text[0] == '0')
++			return
++
++		if(!Text[0] || !Text[1])
++			copy(Text,159,"1 You cannot use that now.")
++
++		GunBack(id,Item)
++		ARP_ClientPrint(id,"%s",Text[2])
++		return
++	}
++
++	new Made = H9_GearGun(id,g_Cell[id],g_Attachments[id])
++	if(Made == 1)
++		return
++
++	if(Made == 2 || (Adventure && !get_cvar_num("arp_h9_adventure_guns")))
++	{
++		GunBack(id,Item)
++		if(!Made)
++			ARP_ClientPrint(id,"You cannot use that now.")
++		return
++	}
++
+ 	ts_giveweapon(id,g_Cell[id],250,g_Attachments[id])
+ }
+ 
+@@ -598,6 +814,17 @@ public _Ammo(id,ItemId)
+ 	else
+ 		return PLUGIN_HANDLED
+ 
++	// H9: an adventure map has ammunition of three kinds, not by caliber: a box is two clips for the gun in hand
++	new Text[160],Cmd[64]
++	formatex(Cmd,63,"msscript_gear_box %d",id)
++	if(TeamAdventure() && GearAsk(Text,159,Cmd))
++	{
++		if(Text[0] != '0')
++			GunBack(id,ItemId)
++
++		return Text[1] ? ARP_ClientPrint(id,"%s",Text[2]) : PLUGIN_HANDLED
++	}
++
+ 	new Dummy,Wpn = ts_getuserwpn(id,Dummy,Dummy,Dummy,Dummy)
+ 	if(Mode == g_AmmoTypes[Wpn] && ts_setuserammo(id,Wpn,g_WeaponAmmo[Wpn]))
+ 		return ARP_ClientPrint(id,"You loaded up on ammo.")
+@@ -626,6 +853,9 @@ public _Ammo(id,ItemId)
+ // mp_defaultteam stays 0, TS's own value. With any other value TS puts every player back on the first team at every spawn (CBasePlayer::Spawn asks SetDefaultPlayerTeam, which
+ // then answers team_names[0]), so no team but the first would hold; with 0 it keeps the team that the last jointeam wrote into his userinfo.
+ //
++// On an adventure map (arp_h9_adventure_teams 1) the same teams play, friendly fire included, so the factions may attack each other and the Proletarians one another as well.
++// No job is known there: the team is the faction the character brought from a roleplay map (H9_AdventureTeam), and a living player is always moved in play.
++//
+ // It does nothing until TS has reported ARP's team list (the TeamNames message): a map that is not on team rules, or whose team list is not ARP's, is left alone and the log
+ // says so once.
+ // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+@@ -659,10 +889,49 @@ new g_TeamCorrected		// the settings TeamEnsure has had to put back, one bit eac
+ new bool:g_TeamWrote		// a team field of an entity was written, so the switch's going off has something to take back
+ new bool:g_TeamLoaded		// arp_teamplay was 1 in the server's files (arp.cfg, the map's mapconfig) as this map loaded, so ARP set the game's half of team play up for it (ARP_Core, H9_TeamsPrecache)
+ new bool:g_TeamLateSaid		// TeamLate has said that the console's arp_teamplay 1 does nothing on this map
++new Float:g_TeamReady[MAX_PLAYERS + 1]	// on an adventure map, when his character was first seen loaded
+ new const g_TeamSettings[4][] = {"mp_friendlyfire","mp_defaultteam","mp_teammodels_force","mp_teamlist"}
+ 
++// An adventure map that Apollo RP runs on (ARP_Core)
++bool:TeamAdventure()
++	return cvar_exists("arp_h9_adventure_on") && get_cvar_num("arp_h9_adventure_on") > 0
++
++#define TEAM_KEPT_SECS 5.0	// how long after his character is loaded a player's kept faction may take to come; then he has none, and is a Proletarian
++
++// The team of a player on an adventure map, for ARP_Core's ARP_H9_TeamOf (callfunc): the faction his character brought from a roleplay map (ARP_ForceModel keeps it), the
++// Proletarians for one that brought none; 0 until it is known
++public H9_AdventureTeam(id)
++{
++	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !ARP_PlayerReady(id))
++		return ARP_H9_TEAM_NONE
++
++	new Plugin = is_plugin_loaded("ARP_ForceModel.amxx",true)
++	if(Plugin >= 0)
++	{
++		new Temp[2],Status[16],Model[64]
++		get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
++		if((equal(Status,"running") || equal(Status,"debug")) && callfunc_begin("H9Central_FactionGet","ARP_ForceModel.amxx") == 1)
++		{
++			callfunc_push_int(id)
++			callfunc_push_array(Model,64)
++			callfunc_push_int(63)
++			new Team = callfunc_end()
++			if(Team >= ARP_H9_TEAM_FIRST && Team <= ARP_H9_TEAMS)
++				return Team
++		}
++	}
++
++	if(g_TeamReady[id] == 0.0)
++		g_TeamReady[id] = get_gametime()
++
++	return get_gametime() - g_TeamReady[id] >= TEAM_KEPT_SECS ? ARP_H9_TEAM_PROLETARIAN : ARP_H9_TEAM_NONE
++}
++
+ TeamInit()
+ {
++	register_cvar("arp_h9_adventure_teams","0")
++	register_cvar("arp_h9_adventure_guns","0")
++
+ 	p_Teamplay = get_cvar_pointer("arp_teamplay")
+ 	p_TeamplayOn = get_cvar_pointer("arp_teamplay_on")
+ 	if(!p_Teamplay || !p_TeamplayOn)
+@@ -715,7 +984,7 @@ TeamHook()
+ TeamConfigured()
+ {
+ 	g_TeamStart = get_gametime()
+-	g_TeamLoaded = p_Teamplay && h9_teams_requested()
++	g_TeamLoaded = p_Teamplay && h9_teams_requested() && (!TeamAdventure() || h9_cfg_num("arp_h9_adventure_teams",0))
+ 
+ 	if(g_TeamLoaded)
+ 		TeamEnsure()
+@@ -736,7 +1005,7 @@ bool:TeamLive()
+ TeamByName(const Name[])
+ {
+ 	new Own[40]
+-	for(new Team = ARP_H9_TEAM_FIRST;Team <= ARP_H9_TEAMS;Team++)
++	for(new Team = ARP_H9_TEAM_FIRST,Teams = ARP_H9_TeamCount();Team <= Teams;Team++)
+ 	{
+ 		ARP_H9_TeamName(Team,Own,39)
+ 		if(equali(Name,Own))
+@@ -752,7 +1021,7 @@ TeamOwnList(List[],Len)
+ 	new Own[40]
+ 
+ 	List[0] = 0
+-	for(new Team = ARP_H9_TEAM_FIRST;Team <= ARP_H9_TEAMS;Team++)
++	for(new Team = ARP_H9_TEAM_FIRST,Teams = ARP_H9_TeamCount();Team <= Teams;Team++)
+ 	{
+ 		ARP_H9_TeamName(Team,Own,39)
+ 		if(Team > ARP_H9_TEAM_FIRST)
+@@ -825,7 +1094,7 @@ public MsgTeamInfo(MsgId,Dest,Ent)
+ // was written when it made its rules). A team's name alone cannot say it: the Middle Sea Republic is the first team of the match mode's list too.
+ public MsgTeamNames(MsgId,Dest,Ent)
+ {
+-	new Count = get_msg_arg_int(1),Name[40],Own[40],List[128],bool:Ours = Count == ARP_H9_TEAMS
++	new Count = get_msg_arg_int(1),Name[40],Own[40],List[128],bool:Ours = Count == ARP_H9_TeamCount()
+ 
+ 	if(Count > 8)
+ 		Count = 8
+@@ -879,6 +1148,7 @@ public client_disconnected(id)
+ 	g_TeamTryAt[id] = 0.0
+ 	g_TeamTries[id] = 0
+ 	g_TeamToldAt[id] = 0.0
++	g_TeamReady[id] = 0.0
+ }
+ 
+ // A player joins: the slot may have been a citizen's, whose team field tsrp_roambots wrote, so he carries no team on his entity until he is placed
+@@ -903,7 +1173,7 @@ TeamRefuse(id)
+ 	if(get_gametime() - g_TeamToldAt[id] > 3.0)
+ 	{
+ 		g_TeamToldAt[id] = get_gametime()
+-		ARP_ClientPrint(id,"Your team follows your job: you cannot pick one.")
++		ARP_ClientPrint(id,"Your team follows your job and your faction: you cannot pick one.")
+ 	}
+ 
+ 	return PLUGIN_HANDLED
+@@ -930,6 +1200,10 @@ public TeamTick()
+ 		return
+ 	}
+ 
++	// an adventure map without arp_h9_adventure_teams
++	if(!g_TeamLoaded && TeamAdventure())
++		return
++
+ 	// the switch is on, but the map's load did not ask for team play: TS has made its rules, so nothing is set, judged or moved
+ 	if(!g_TeamLoaded)
+ 	{
+@@ -1071,7 +1345,7 @@ bool:TeamMove(id,Team,bool:Alive = false)
+ 	new Index[4]
+ 	num_to_str(Team,Index,3)
+ 
+-	if(!Alive || !p_TeamSpectate || !get_pcvar_num(p_TeamInPlay))
++	if(!Alive || !p_TeamSpectate || (!get_pcvar_num(p_TeamInPlay) && !TeamAdventure()))
+ 	{
+ 		engclient_cmd(id,"jointeam",Index)
+ 		return false
+@@ -1091,7 +1365,11 @@ TeamNotice(id,Team,Cost)
+ 	new Name[40]
+ 	ARP_H9_TeamName(Team,Name,39)
+ 
+-	if(Cost)
++	if(Team != ARP_H9_TEAM_FACTIONS && TeamAdventure())
++		ARP_ClientPrint(id,"You stand with the %s here.",Name)
++	else if(Team == ARP_H9_TEAM_FACTIONS && ARP_H9_FactionTitle(ARP_H9_FactionOf(id),Name,39))
++		ARP_ClientPrint(id,Cost ? "You stand with %s now. TS takes you out of play for a few seconds: press fire to come back." : "You stand with %s now.",Name)
++	else if(Cost)
+ 		ARP_ClientPrint(id,"Your job puts you on the %s team. TS takes you out of play for a few seconds on a team change: press fire to come back.",Name)
+ 	else
+ 		ARP_ClientPrint(id,"Your job puts you on the %s team.",Name)
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/ARP_TalkArea.sma b/apollo-rp/base/addons/amxmodx/scripting/ARP_TalkArea.sma
+index 1d5733ba..ae008300 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/ARP_TalkArea.sma
++++ b/apollo-rp/base/addons/amxmodx/scripting/ARP_TalkArea.sma
+@@ -5,6 +5,7 @@
+ #include <fakemeta>
+ #define ARPVGUI_PAGED
+ #include <ApolloRP_VGui>
++#include <ApolloRP_H9Cover>
+ 
+ #define BASE_DISTANCE 300.0
+ 
+@@ -12,6 +13,9 @@
+ //#define REFRESH_TIME 5
+ 
+ new g_OOCText[MAX_LINES][129]
++
++// H9: an adventure map (arp_h9_adventure_on, ARP_Core): the chat commands of the ARP plugins, the phones and the bugs work here; talk and voice are the game's own
++new bool:g_Adventure
+ //new g_Counter = REFRESH_TIME
+ 
+ #define PHONE_RING_OFFSET 1983712738
+@@ -102,21 +106,11 @@ new TravTrie:g_SayTeamTrie
+ public plugin_init()
+ {	
+ 	arpvgui_init("arptalk")
++	g_Adventure = get_cvar_num("arp_h9_adventure_on") > 0
+ 	
+ 	register_clcmd("say","CmdSay")
+ 	register_clcmd("say_team","CmdSay")
+ 	
+-	ARP_RegisterEvent("HUD_Render","EventHudRender")
+-	
+-	ARP_AddCommand("say /shout","<message> - shouts message")
+-	ARP_AddCommand("say /cnn","<message> - sends news headline")
+-	ARP_AddCommand("say /advert","<message> - advertises message")
+-	ARP_AddCommand("say /ooc","<message> - sends message as OOC")
+-	ARP_AddCommand("say /me","<action> - performs action")
+-	ARP_AddCommand("say /com","(COP) <message> - sends message to all cops")
+-	ARP_AddCommand("say /hangup","- hangs up phone")
+-	ARP_AddCommand("say /911","<message> - summons police/medical")
+-	
+ 	p_Ooc = register_cvar("arp_ooc","2")
+ 	p_Cnn = register_cvar("arp_cnn","120")
+ 	p_Advert = register_cvar("arp_advert","60")
+@@ -129,12 +123,6 @@ public plugin_init()
+ 	p_Voice = register_cvar("arp_voice","1")
+ 	p_LogChat = register_cvar("arp_message_log","0")
+ 	p_HudTitle = register_cvar("arp_ooc_hudtitle","[ARP OOC]")
+-	/*p_ChatColor = */
+-	register_cvar("arp_chat_color","0")
+-	
+-	register_forward(FM_PlayerPreThink,"ForwardPlayerThink")
+-	//register_forward(FM_PlayerPreThink,"ForwardPlayerThink")
+-	//register_forward(FM_Voice_SetClientListening,"ForwardSetClientListening")
+ 	
+ 	register_menucmd(register_menuid(g_CallMenu),1023,"CallHandle")
+ 	register_menucmd(register_menuid(g_StatusMenu),1023,"StatusHandle")
+@@ -142,6 +130,28 @@ public plugin_init()
+ 
+ 	register_event("DeathMsg","EventDeathMsg","a")
+ 
++	ARP_AddCommand("say /hangup","- hangs up phone")
++
++	if(g_Adventure)
++		return
++
++	ARP_RegisterEvent("HUD_Render","EventHudRender")
++	
++	ARP_AddCommand("say /shout","<message> - shouts message")
++	ARP_AddCommand("say /cnn","<message> - sends news headline")
++	ARP_AddCommand("say /advert","<message> - advertises message")
++	ARP_AddCommand("say /ooc","<message> - sends message as OOC")
++	ARP_AddCommand("say /me","<action> - performs action")
++	ARP_AddCommand("say /com","(COP) <message> - sends message to all cops")
++	ARP_AddCommand("say /911","<message> - summons police/medical")
++
++	/*p_ChatColor = */
++	register_cvar("arp_chat_color","0")
++	
++	register_forward(FM_PlayerPreThink,"ForwardPlayerThink")
++	//register_forward(FM_PlayerPreThink,"ForwardPlayerThink")
++	//register_forward(FM_Voice_SetClientListening,"ForwardSetClientListening")
++
+ 	set_task(get_pcvar_float(p_OocRefresh),"HudRefresh")
+ }
+ 
+@@ -291,6 +301,14 @@ public client_disconnect(id)
+ 		g_Bugged[Victim][id] = 0
+ }
+ 
++// H9: whom he talks to on the phone, 0: nobody
++OnPhone(id)
++{
++	new Call = g_Phone[id][CALLER] ? g_Phone[id][CALLER] : g_Phone[id][CALLING]
++
++	return Call && (g_Phone[Call][CALLER] == id || g_Phone[Call][CALLING] == id) && g_Phone[Call][TALKING] == 1 && g_Phone[id][TALKING] == 1 ? Call : 0
++}
++
+ BreakLine(id,Msg[])
+ {
+ 	if(task_exists(id + PHONE_RING_OFFSET))
+@@ -488,11 +506,31 @@ public CmdSay(id)
+ 	read_args(Args,255)
+ 	remove_quotes(Args)
+ 	trim(Args)
++	
++	if(g_Adventure && !is_user_alive(id))
++		return PLUGIN_CONTINUE
++
+ 	// going to use name as a temporary cache
+ 	read_argv(0,Name,32)
+ 	Mode = equali(Name,"say_team") ? 1 : 0
+ 	get_user_name(id,Name,32)
+ 
++	// H9: what is said on an adventure map is the game's, unless it goes into a phone; a bug hears it
++	if(g_Adventure && Args[0] != '/' && (Mode || !OnPhone(id)))
++	{
++		if(!Mode && Args[0])
++		{
++			formatex(Msg,511,"%s: %s",Name,Args)
++			replace_all(Msg,511,"%","%%")
++			PrintBugMessage(id,Msg)
++		}
++		return PLUGIN_CONTINUE
++	}
++
++	// H9: the name the people around him know him by (a disguise has its own); out of character chat, the police radio and the phone keep his
++	new Face[33]
++	h9_seen_name(id,Face,32)
++	
+ 	new travTrieIter:Iter = GetTravTrieIterator(Mode ? g_SayTeamTrie : g_SayTrie),PluginStr[10],Handler[64],Plugin,Forward,Return
+ 	static Key[128],Value[512]
+ 	while(MoreTravTrie(Iter))
+@@ -522,6 +560,9 @@ public CmdSay(id)
+ 	}
+ 	DestroyTravTrieIterator(Iter)
+ 	
++	if(g_Adventure && Args[0] == '/' && !equali(Args,"/hangup",7) && !equali(Args,"/sms ",5))
++		return PLUGIN_CONTINUE
++
+ 	//while(replace(Args,255,"%s","") || replace(Args,255,"%d","") || replace(Args,255,"%i","") || replace(Args,255,"%f","") || replace(Args,255,"%c","")) { }
+ 	//if(equali(Args,"%s") || equali(Args,"%d") || equali(Args,"%i") || equali(Args,"%f") || equali(Args,"%c")) return PLUGIN_HANDLED
+ 	replace_all(Args,255,"%","%%")
+@@ -640,7 +681,7 @@ public CmdSay(id)
+ 				case 0 :
+ 					return PLUGIN_HANDLED
+ 				case 1 :
+-					format(Msg,255,"(ACTION) %s %s",Name,Args)
++					format(Msg,255,"(ACTION) %s %s",Face,Args)
+ 				case 2 :
+ 				{
+ 					new Type[10]
+@@ -648,7 +689,7 @@ public CmdSay(id)
+ 					
+ 					Args[0] = tolower(Args[0])
+ 					
+-					format(Msg,255,"%s %s",Name,Args)
++					format(Msg,255,"%s %s",Face,Args)
+ 				}
+ 			}
+ 			
+@@ -679,7 +720,7 @@ public CmdSay(id)
+ 				case 0 :
+ 					return PLUGIN_HANDLED
+ 				case 1 :
+-					format(Msg,255,"(SHOUT) %s: %s",Name,Args)
++					format(Msg,255,"(SHOUT) %s: %s",Face,Args)
+ 				case 2 :
+ 				{
+ 					new Type[10]
+@@ -689,7 +730,7 @@ public CmdSay(id)
+ 					if(Args[Len] == '.' || Args[Len] == '?' || Args[Len] == '!')
+ 						Args[Len] = 0
+ 							
+-					format(Msg,255,"%s shouts, ^"%s!^"",Name,Args)
++					format(Msg,255,"%s shouts, ^"%s!^"",Face,Args)
+ 				}
+ 			}
+ 			
+@@ -722,7 +763,7 @@ public CmdSay(id)
+ 				case 0 :
+ 					return PLUGIN_HANDLED
+ 				case 1 :
+-					format(Msg,255,"(QUIET) %s: ... %s ...",Name,Args)
++					format(Msg,255,"(QUIET) %s: ... %s ...",Face,Args)
+ 				case 2 :
+ 				{
+ 					new Type[10]
+@@ -734,7 +775,7 @@ public CmdSay(id)
+ 					
+ 					strtolower(Args)
+ 							
+-					format(Msg,255,"%s whispers, ^"... %s ...^"",Name,Args)
++					format(Msg,255,"%s whispers, ^"... %s ...^"",Face,Args)
+ 				}
+ 			}
+ 			
+@@ -855,7 +896,8 @@ public CmdSay(id)
+ 			ARP_ChatMessage(id,Index,Msg)
+ 			ARP_ChatMessage(id,id,Msg)
+ 			
+-			client_cmd(id,"say ^"/me sends an SMS message.^"")
++			if(!g_Adventure)
++				client_cmd(id,"say ^"/me sends an SMS message.^"")
+ 			
+ 			//ARP_ChatMessage(id,Index,Msg)
+ 			//ARP_ChatMessage(id,id,Msg)
+@@ -910,8 +952,8 @@ public CmdSay(id)
+ 		}
+ 		else if(!Mode)
+ 		{
+-			new Call = g_Phone[id][CALLER] ? g_Phone[id][CALLER] : g_Phone[id][CALLING]
+-			if(Call && (g_Phone[Call][CALLER] == id || g_Phone[Call][CALLING] == id) && g_Phone[Call][TALKING] == 1 && g_Phone[id][TALKING] == 1)
++			new Call = OnPhone(id)
++			if(Call)
+ 			{
+ 				switch(get_pcvar_num(p_Printmode))
+ 				{
+@@ -946,12 +988,12 @@ public CmdSay(id)
+ 				case 0 :
+ 					return PLUGIN_HANDLED
+ 				case 1 :
+-					format(Msg,255,"%s: %s",Name,Args)
++					format(Msg,255,"%s: %s",Face,Args)
+ 				case 2 :
+ 				{
+ 					CleanUp(Args,255,Type)
+ 					
+-					format(Msg,255,"%s %s, ^"%s^"",Name,Type,Args)
++					format(Msg,255,"%s %s, ^"%s^"",Face,Type,Args)
+ 				}
+ 			}
+ 			
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP.inc b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP.inc
+index e4ff2547..dfb79b9e 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP.inc
++++ b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP.inc
+@@ -8,6 +8,7 @@
+ #include <engine>
+ #include <fun>
+ 
++#include <ApolloRP_H9Anim>
+ #include <ApolloRP_Const>
+ #include <ApolloRP_Edict>
+ #include <ApolloRP_SQL>
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_H9Pay.inc b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_H9Pay.inc
+index a06251fe..d7690c6a 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_H9Pay.inc
++++ b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_H9Pay.inc
+@@ -3,7 +3,9 @@
+  *
+  * ARP_Core pays each player the salary of his job as the core holds it (the job's row when it was read), and every screen that shows a salary (the HUD, /menu, the employment offer,
+  * arp_joblist) reads the same number from the core. ARP_H9SetJobSalary changes that number in memory, so that the pay and the screens agree on what a plugin decides a job pays.
+- * Only a plugin that includes this file declares the native (ARP_PayScale does); ApolloRP.inc does not include it, so the other plugins of the set neither see it nor change with it.
++ * PAYDAY. With arp_h9_payday above 0 a payday comes every that many minutes. A job's salary is what one minute of work earns; ARP_Salary is called for each player once a minute and
++ * a plugin that stops it keeps that minute's salary back. What was earned goes to the bank at the payday, or when the character leaves. With 0 (stock ARP) every ARP_Salary is a payday.
++ * Only a plugin that includes this file declares the natives (ARP_PayScale does); ApolloRP.inc does not include it, so the other plugins of the set neither see it nor change with it.
+  */
+ 
+ #if defined _ApolloRP_H9Pay_included
+@@ -18,3 +20,17 @@
+ // ARP_Salary forward alone); such a plugin must not call it.
+ // jobid - the id of the job; salary - the amount, a whole number
+ native ARP_H9SetJobSalary(jobid,salary)
++
++// Minutes from one payday to the next (arp_h9_payday); 0: stock ARP, which calls its 60 seconds "60m" and a salary of one payday "/hr"
++native ARP_H9_PayMinutes()
++
++// 1 while ARP_Salary is called for a payday, 0 while it is called for a minute of work before it
++native ARP_H9_PaydayNow()
++
++// What a job's salary, and an amount that is paid once a payday, come to in an hour: the number for "/hr". Stock ARP's wording with arp_h9_payday 0.
++stock ARP_H9_PerHour(salary,payday = 0)
++{
++	new minutes = ARP_H9_PayMinutes()
++
++	return minutes ? salary * 60 + payday * 60 / minutes : salary + payday
++}
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Items.inc b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Items.inc
+index efc5c520..237a8ac0 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Items.inc
++++ b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Items.inc
+@@ -79,6 +79,20 @@ native ARP_DropPack(id,itemid,num)
+ // An item's name, its description and whether using it uses it up (the remove flag of ARP_RegisterItem)
+ native ARP_GetItemInfo(itemid,name[],namelen,desc[],desclen,&disposable)
+ 
++// Gear: an item of the adventure's (ApolloRP_H9Gear.inc, in ARP_Inventory). It is known and saved by a key, "<script>#<roll>"; its name is only what players see,
++// and ARP_FindItemId does not find it. A plugin that keeps items in books of its own writes ARP_GetItemKey and finds them again with ARP_ItemByKey.
++//   ARP_RegisterGear: the new item's number; old is a gear item nobody has any more, which becomes the new one, or 0.
++//   ARP_GetItemKey:   what an item is saved by: the key of gear (returns 1), the name of any other item (returns 0).
++//   ARP_ItemByKey:    the item of exactly that key or name, -1 when there is none. Gear not in the table yet is asked for (ARP_H9_GearMake).
++native ARP_RegisterGear(const key[],const name[],const picture[],const handler[],const desc[],old)
++native ARP_GetItemKey(itemid,key[],len)
++native ARP_ItemByKey(const key[])
++//   ARP_GetItemPicture: the name its picture goes by: the item's own, for gear that of its kind.
++native ARP_GetItemPicture(itemid,picture[],len)
++
++// H9: an item of that key is wanted: registers it and returns its number, 0 when there is no such gear
++forward ARP_H9_GearMake(const key[])
++
+ // How many of qty of an item the player's inventory has room for: all of it when no inventory is loaded or its cells are not limited
+ native ARP_InvRoom(id,itemid,qty)
+ 
+@@ -90,10 +104,15 @@ native ARP_SaveUser(id)
+ //   ARP_InvOnRoom:  how many of qty fit, plus one.
+ //   ARP_InvOnUse:   an item's use begins (begin 1) and ends (0): its handler runs between the two, and the item is used up before the end.
+ //   ARP_InvOnNote:  a line for the player about his items; returns 1 when it has shown it (the core prints it as chat when it has not).
++//   ARP_InvOnDeath: the player died; his wallet is emptied after it (arp_wallet_death).
+ forward ARP_InvOnCount(id,itemid,oldnum,newnum)
+ forward ARP_InvOnRoom(id,itemid,qty)
+ forward ARP_InvOnUse(id,itemid,begin)
+ forward ARP_InvOnNote(id,level,const text[])
++forward ARP_InvOnDeath(id)
++
++// H9: the player's count of an item has changed from old to num, for whatever reason
++forward ARP_H9_ItemCount(id,itemid,old,num)
+ 
+ // called when you can register items
+ forward ARP_RegisterItems()
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Player.inc b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Player.inc
+index 1d42b3e3..360e85a1 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Player.inc
++++ b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Player.inc
+@@ -44,6 +44,9 @@ native ARP_GetUserAccess(id)
+ // you should use ARP_SetUserAccess(id,myflags|ARP_GetUserAccess(id))
+ native ARP_SetUserAccess(id,access)
+ 
++// H9: a user's access without what their job gives: what ARP_SetUserAccess set
++native ARP_H9_OwnAccess(id)
++
+ // called when a user's salary comes
+ // return PLUGIN_HANDLED to block
+ forward ARP_Salary(id)
+diff --git a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Properties.inc b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Properties.inc
+index f98134ca..c0f8cbed 100644
+--- a/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Properties.inc
++++ b/apollo-rp/base/addons/amxmodx/scripting/include/ApolloRP_Properties.inc
+@@ -84,6 +84,9 @@ native ARP_PropertyRemoveAccess(property,authid[])
+ 
+ native ARP_PropertyClearAccess(property)
+ 
++// H9: 1 when the player owns the property or has a key to it
++native ARP_H9_PropertyKey(property,id)
++
+ // called when someone buys a property
+ // return PLUGIN_HANDLED to stop
+ forward ARP_BuyProperty(id,doorid,const targetname[])

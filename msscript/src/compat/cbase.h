@@ -46,7 +46,7 @@ CBaseEntity
 #define FCAP_FORCE_TRANSITION 0x00000080 // ALWAYS goes across transitions
 
 //Master Sword - no save/restore in client dll
-#define MAXPLAYERS 32
+#define MAXPLAYERS 128 // the most players HAVOC 9's engine takes: every per-player table is this and one
 #ifdef VALVE_DLL
 #include "saverestore.h"
 #else
@@ -131,6 +131,7 @@ typedef void (CBaseEntity::*USEPTR)(CBaseEntity *pActivator, CBaseEntity *pCalle
 #define CLASS_BARNACLE 99		  // special because no one pays attention to it, and it eats a wide cross-section of creatures.
 #define CHAR_LEVEL_CAP 45		  // MiB JAN2010_15 Global Level Cap
 
+#include "slowmo.h"
 class CBaseEntity;
 class CBaseMonster;
 class CBasePlayerItem;
@@ -275,6 +276,7 @@ class CBaseEntity
 {
 public:
 	typedef CBaseEntity BaseClass;
+	slowmo_t m_Slow; // msscript: TS's slow motion (host/slowmo.cpp)
 
 	//MasterSword
 	//MiB DEC2007a
@@ -372,6 +374,7 @@ public:
 	virtual CBaseMonster *MyMonsterPointer(void) { return NULL; }
 	virtual CSquadMonster *MySquadMonsterPointer(void) { return NULL; }
 	virtual bool IsMSMonster(void) { return false; }
+	virtual bool IsStructure(void) { return false; } // msscript: the stand-in of a thing of the game's that monsters go for (src/plugin/structures.cpp)
 	virtual int GetToggleState(void) { return TS_AT_TOP; }
 	virtual void AddPoints(int score, BOOL bAllowNegativeScore) {}
 	virtual void AddPointsToTeam(int score, BOOL bAllowNegativeScore) {}

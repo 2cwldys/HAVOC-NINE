@@ -1,0 +1,356 @@
+diff --git a/engine/client/cl_custom.c b/engine/client/cl_custom.c
+index cd66d44f0..b1db08a9f 100644
+--- a/engine/client/cl_custom.c
++++ b/engine/client/cl_custom.c
+@@ -74,6 +74,9 @@ qboolean CL_CheckFile( sizebuf_t *msg, resource_t *pResource )
+ 		// built-in resources not needs to be downloaded
+ 		if( pResource->szFileName[0] == '*' )
+ 			return true;
++		// H9 (engine-h9-subbsp.patch): a sub-BSP's submodel "maps/x.bsp*N" comes with its BSP
++		if( pResource->type == t_model && Q_strchr( pResource->szFileName, '*' ))
++			return true;
+ 		break;
+ 	}
+ 
+diff --git a/engine/client/cl_h9warm.c b/engine/client/cl_h9warm.c
+index 5afeee303..e1adb14cf 100644
+--- a/engine/client/cl_h9warm.c
++++ b/engine/client/cl_h9warm.c
+@@ -103,8 +103,8 @@ static int H9W_List( char *out, size_t size )
+ 		switch( p->type )
+ 		{
+ 		case t_model:
+-			if( p->szFileName[0] == '*' )
+-				continue; // a part of the world's own file
++			if( Q_strchr( p->szFileName, '*' ))
++				continue; // a part of the world's own file, or of a sub-BSP's ("maps/x.bsp*N": engine-h9-subbsp.patch)
+ 			break;
+ 		case t_sound:
+ 			prefix = DEFAULT_SOUNDPATH;
+diff --git a/engine/common/mod_bmodel.c b/engine/common/mod_bmodel.c
+index 2774dba29..c82a4b752 100644
+--- a/engine/common/mod_bmodel.c
++++ b/engine/common/mod_bmodel.c
+@@ -2218,10 +2218,14 @@ static void Mod_SetupSubmodels( model_t *mod, dbspmodel_t *bmod )
+ 
+ 		if( i < mod->numsubmodels - 1 )
+ 		{
+-			char	name[8];
++			char	name[MAX_QPATH];
+ 
+ 			// duplicate the basic information
+-			Q_snprintf( name, sizeof( name ), "*%i", i + 1 );
++			// H9 (engine-h9-subbsp.patch): a sub-BSP's submodels are named after its file, "maps/x.bsp*1", so they never
++			// take the world's own "*1".."*N" (Mod_FindName would hand back the world's and overwrite them)
++			if( bmod->isworld )
++				Q_snprintf( name, sizeof( name ), "*%i", i + 1 );
++			else Q_snprintf( name, sizeof( name ), "%s*%i", world->name, i + 1 );
+ 			model_t *submod = Mod_FindName( name, true );
+ 			*submod = *mod;
+ 			Q_strncpy( submod->name, name, sizeof( submod->name ));
+@@ -2255,8 +2259,7 @@ static void Mod_LoadSubmodels( model_t *mod, dbspmodel_t *bmod )
+ 	mod->submodels = out;
+ 	dmodel_t *in = bmod->submodels;
+ 
+-	if( bmod->isworld )
+-		refState.max_surfaces = 0;
++	// the list only grows: a sub-BSP that stays loaded from the last map is not read again, and its faces need their room here too
+ 	int oldmaxfaces = refState.max_surfaces;
+ 
+ 	for( int i = 0; i < bmod->numsubmodels; i++, in++, out++ )
+@@ -3028,6 +3031,7 @@ static void Mod_LoadTexture( model_t *mod, dbspmodel_t *bmod, int textureIndex )
+ static void Mod_LoadAllTextures( model_t *mod, dbspmodel_t *bmod )
+ {
+ 	for( int i = 0; i < mod->numtextures; i++ )
++	{
+ 		Mod_LoadTexture( mod, bmod, i );
+ 		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 	}
+@@ -4331,7 +4335,8 @@ static qboolean Mod_LoadBmodelLumps( model_t *mod, byte *mod_base, size_t buffer
+ 	}
+ 	bmod->isworld = isworld;
+ 	bmod->isbsp30ext = FBitSet( flags, LUMP_BSP30EXT );
+-	bmod->hulls32bit = bmod->version == QBSP2_VERSION || ( !isworld && world.version == QBSP2_VERSION );
++	// the traces read every hull in the world's format, so any other BSP takes that one, whatever its own (engine-h9-subbsp.patch)
++	bmod->hulls32bit = ( isworld ? bmod->version : world.version ) == QBSP2_VERSION;
+ 	fs_offset_t bspx_header_offset = Mod_FindBSPX( mod_base, bufferlen );
+ 
+ 	// loading base lumps
+@@ -4382,6 +4387,13 @@ static qboolean Mod_LoadBmodelLumps( model_t *mod, byte *mod_base, size_t buffer
+ 	Mod_LoadNodes( mod, bmod );
+ 	Mod_LoadClipnodes( mod, bmod );
+ 
++	if( bmod->version == QBSP2_VERSION && !bmod->hulls32bit && ( mod->numnodes > MAX_MAP_CLIPNODES_HLBSP || ( mod->numclipnodes > MAX_MAP_CLIPNODES_HLBSP )))
++	{
++		Con_Printf( S_ERROR "%s has too many clipnodes for a map that is not BSP2\n", mod->name );
++		Mem_Free( bmod );
++		return false;
++	}
++
+ 	// preform some post-initalization
+ 	CL_H9Join_Pump();
+ 	Mod_MakeHull0( mod, bmod );
+diff --git a/engine/common/model.c b/engine/common/model.c
+index 7d8b1e031..56f807980 100644
+--- a/engine/common/model.c
++++ b/engine/common/model.c
+@@ -72,7 +72,7 @@ static void Mod_Modellist_f( void )
+ 			color_str = S_MAGENTA;
+ 			break;
+ 		case mod_brush:
+-			color_str = mod->name[0] == '*' ? S_CYAN : S_BLUE;
++			color_str = Q_strchr( mod->name, '*' ) ? S_CYAN : S_BLUE;
+ 			break;
+ 		default:
+ 			color_str = S_RED;
+@@ -115,8 +115,8 @@ Mod_FreeUserData
+ */
+ static void Mod_FreeUserData( model_t *mod )
+ {
+-	// ignore submodels and freed models
+-	if( mod->needload == NL_UNREFERENCED || mod->name[0] == '*' )
++	// ignore submodels and freed models ("*N" of the world, "maps/x.bsp*N" of a sub-BSP: engine-h9-subbsp.patch)
++	if( mod->needload == NL_UNREFERENCED || Q_strchr( mod->name, '*' ))
+ 		return;
+ 
+ 	if( Host_IsDedicated() )
+@@ -144,7 +144,7 @@ void Mod_FreeModel( model_t *mod )
+ 	if( !mod || mod->needload == NL_UNREFERENCED )
+ 		return;
+ 
+-	if( mod->type != mod_brush || mod->name[0] != '*' )
++	if( mod->type != mod_brush || !Q_strchr( mod->name, '*' ))
+ 	{
+ 		Mod_FreeUserData( mod );
+ 		Mem_FreePool( &mod->mempool );
+@@ -256,7 +256,7 @@ model_t *Mod_FindName( const char *filename, qboolean trackCRC )
+ 	{
+ 		if( !Q_stricmp( mod->name, modname ))
+ 		{
+-			if( mod->mempool || mod->name[0] == '*' )
++			if( mod->mempool || Q_strchr( mod->name, '*' ))
+ 				mod->needload = NL_PRESENT;
+ 			else
+ 				mod->needload = NL_NEEDS_LOADED;
+@@ -310,8 +310,8 @@ static model_t *Mod_LoadModel( model_t *mod, qboolean crash )
+ 
+ 	CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 
+-	// check if already loaded (or inline bmodel)
+-	if( mod->mempool || mod->name[0] == '*' )
++	// check if already loaded (or inline bmodel, the world's or a sub-BSP's: engine-h9-subbsp.patch)
++	if( mod->mempool || Q_strchr( mod->name, '*' ))
+ 	{
+ 		mod->needload = NL_PRESENT;
+ 		return mod;
+@@ -477,7 +477,7 @@ static void Mod_PurgeStudioCache( void )
+ 		if( mod_known[i].type == mod_studio )
+ 			mod_known[i].submodels = NULL;
+ 
+-		if( mod_known[i].name[0] == '*' )
++		if( Q_strchr( mod_known[i].name, '*' ))
+ 			Mod_FreeModel( &mod_known[i] );
+ 		else
+ 			mod_known[i].needload = NL_FREE_UNUSED;
+@@ -500,6 +500,8 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
+ 	if( !Q_stricmp( mod_known->name, name ))
+ 		return mod_known;
+ 
++	qboolean hulls32bit = world.version == QBSP2_VERSION;
++
+ 	// free sequence files on studiomodels
+ 	Mod_PurgeStudioCache();
+ 
+@@ -511,6 +513,17 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
+ 
+ 	ASSERT( pworld == mod_known );
+ 
++	// BSP models kept from the last map have their hulls in its format: in the other one a trace through them never ends
++	// (the "*N" here are this map's own: Mod_PurgeStudioCache freed the last map's)
++	if( hulls32bit != ( world.version == QBSP2_VERSION ))
++	{
++		for( int i = 1; i < mod_numknown; i++ )
++		{
++			if( mod_known[i].needload != NL_UNREFERENCED && mod_known[i].type == mod_brush && !Q_strchr( mod_known[i].name, '*' ))
++				Mod_FreeModel( &mod_known[i] );
++		}
++	}
++
+ 	return pworld;
+ }
+ 
+diff --git a/engine/server/sv_init.c b/engine/server/sv_init.c
+index 064dc2eef..3b1c73ddb 100644
+--- a/engine/server/sv_init.c
++++ b/engine/server/sv_init.c
+@@ -78,7 +78,7 @@ static void SV_SendSingleResource( const char *name, resourcetype_t type, int in
+ 	switch( type )
+ 	{
+ 	case t_model:
+-		nSize = ( name[0] != '*' ) ? FS_FileSize( name, false ) : 0;
++		nSize = !Q_strchr( name, '*' ) ? FS_FileSize( name, false ) : 0; // H9: "*N" and a sub-BSP's "maps/x.bsp*N" are no file
+ 		break;
+ 	case t_sound:
+ 		nSize = FS_FileSize( va( DEFAULT_SOUNDPATH "%s", name ), false );
+@@ -417,7 +417,7 @@ static void SV_CreateResourceList( void )
+ 	{
+ 		s = sv.model_precache[i];
+ 		if( COM_StringEmptyOrNULL( s )) break; // end of list
+-		nSize = ( s[0] != '*' ) ? FS_FileSize( s, false ) : 0;
++		nSize = !Q_strchr( s, '*' ) ? FS_FileSize( s, false ) : 0; // H9: see SV_AddResource
+ 		SV_AddResource( t_model, s, nSize, sv.model_precache_flags[i], i );
+ 		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 	}
+diff --git a/ref/common/ref_common.h b/ref/common/ref_common.h
+index 32fa79912..9833fcb68 100644
+--- a/ref/common/ref_common.h
++++ b/ref/common/ref_common.h
+@@ -83,6 +83,7 @@ void R_PushDlightsForBmodel( model_t *model, int framecount, const matrix4x4 obj
+ int R_PushDlights( model_t *model, int framecount );
+ colorVec R_LightVec( const vec3_t start, const vec3_t end, vec3_t lspot, vec3_t lvec );
+ colorVec R_LightPoint( const vec3_t p0 );
++qboolean R_InSubBsp( const vec3_t point ); // H9: inside a BSP placed in the map (a ship)
+ void R_EntityDynamicLight( cl_entity_t *ent, alight_t *plight, qboolean draw_world, double time, vec3_t lightspot, vec3_t lightvec );
+ void R_GatherPlayerLight( cl_entity_t *view );
+ void R_UpdateSurfaceCachedLight( msurface_t *surf );
+diff --git a/ref/common/ref_light.c b/ref/common/ref_light.c
+index dd01c0fa0..ea604a0b9 100644
+--- a/ref/common/ref_light.c
++++ b/ref/common/ref_light.c
+@@ -364,6 +364,84 @@ start:
+ 	return R_RecursiveLightPoint( model, node_child( node, !side, model ), midf, p2f, cv, mid, end );
+ }
+ 
++/*
++=================
++R_SubBspLight
++
++H9 (engine-h9-subbsp.patch): a BSP placed in the map (a ship: "maps/x.bsp", and its doors "maps/x.bsp*N") has light of its
++own. The nearest of its faces on the line: true when there is one, with its light and how far along the line it is
++=================
++*/
++static qboolean R_SubBspLight( const vec3_t start, const vec3_t end, colorVec *light, float *fraction, vec3_t lspot, vec3_t lvec )
++{
++	qboolean found = false;
++
++	for( int i = 1; i < MAX_PHYSENTS; i++ )
++	{
++		const physent_t *pe = gEngfuncs.EV_GetPhysent( i );
++		vec3_t offset, start_l, end_l;
++		colorVec cv;
++
++		if( !pe )
++			break;
++
++		if( !pe->model || pe->model->type != mod_brush || pe->model->surfaces == gp_cl->models[1]->surfaces )
++			continue;
++
++		VectorAdd( pe->model->hulls[0].clip_mins, pe->origin, offset );
++		VectorSubtract( start, offset, start_l );
++		VectorSubtract( end, offset, end_l );
++
++		if( !VectorIsNull( pe->angles ))
++		{
++			matrix4x4 matrix;
++			Matrix4x4_CreateFromEntity( matrix, pe->angles, offset, 1.0f );
++			Matrix4x4_VectorITransform( matrix, start, start_l );
++			Matrix4x4_VectorITransform( matrix, end, end_l );
++		}
++
++		VectorClear( g_trace_lightspot );
++		VectorClear( g_trace_lightvec );
++		g_trace_fraction = 1.0f;
++
++		if( !R_RecursiveLightPoint( pe->model, &pe->model->nodes[pe->model->hulls[0].firstclipnode], 0.0f, 1.0f, &cv, start_l, end_l ))
++			continue;
++
++		if( g_trace_fraction >= *fraction )
++			continue;
++
++		*fraction = g_trace_fraction;
++		light->r = Q_min(( cv.r >> 8 ), 255 );
++		light->g = Q_min(( cv.g >> 8 ), 255 );
++		light->b = Q_min(( cv.b >> 8 ), 255 );
++		light->a = 0;
++		if( lspot ) VectorCopy( g_trace_lightspot, lspot );
++		if( lvec ) VectorNormalize2( g_trace_lightvec, lvec );
++		found = true;
++	}
++
++	return found;
++}
++
++/*
++=================
++R_InSubBsp
++
++H9: a point inside a ship: the ship has a face both over it and under it
++=================
++*/
++qboolean R_InSubBsp( const vec3_t point )
++{
++	const vec3_t up = { point[0], point[1], point[2] + 2048.0f }, down = { point[0], point[1], point[2] - 2048.0f };
++	float over = 1.0f, under = 1.0f;
++	colorVec light;
++
++	if( !gp_cl->models[1] )
++		return false;
++
++	return R_SubBspLight( point, up, &light, &over, NULL, NULL ) && R_SubBspLight( point, down, &light, &under, NULL, NULL );
++}
++
+ /*
+ =================
+ R_LightVecInternal
+@@ -397,6 +475,9 @@ static colorVec R_LightVecInternal( const vec3_t start, const vec3_t end, vec3_t
+ 		if( !pe->model || pe->model->type != mod_brush )
+ 			continue; // skip non-bsp models
+ 
++		if( pe->model->surfaces != gp_cl->models[1]->surfaces )
++			continue; // H9: a ship's, below
++
+ 		mnode_t *pnodes = &pe->model->nodes[pe->model->hulls[0].firstclipnode];
+ 		vec3_t offset, start_l, end_l;
+ 
+@@ -437,6 +518,9 @@ static colorVec R_LightVecInternal( const vec3_t start, const vec3_t end, vec3_t
+ 		}
+ 	}
+ 
++	// H9: a ship's floor nearer than the map's, whatever r_lighting_extended says
++	R_SubBspLight( start, end, &light, &last_fraction, lspot, lvec );
++
+ 	return light;
+ }
+ 
+@@ -527,7 +611,8 @@ void R_EntityDynamicLight( cl_entity_t *ent, alight_t *plight, qboolean draw_wor
+ 	colorVec light;
+ 	light.r = light.g = light.b = light.a = 0;
+ 
+-	if(( mv->skycolor[0] + mv->skycolor[1] + mv->skycolor[2] ) != 0 )
++	// H9: no sky light inside a ship, the trace below sees only the map and would go through its hull
++	if(( mv->skycolor[0] + mv->skycolor[1] + mv->skycolor[2] ) != 0 && !R_InSubBsp( origin ))
+ 	{
+ 		vec3_t skyvec;
+ 
+diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
+index d1217ffc3..8604e3af5 100644
+--- a/ref/gl/gl_rsurf.c
++++ b/ref/gl/gl_rsurf.c
+@@ -4005,7 +4005,7 @@ void GL_RebuildLightmaps( void )
+ 		if( m == NULL )
+ 			continue;
+ 
+-		if( m->name[0] == '*' || m->type != mod_brush )
++		if( Q_strchr( m->name, '*' ) || m->type != mod_brush ) // H9: also a sub-BSP's "maps/x.bsp*N" (engine-h9-subbsp.patch)
+ 			continue;
+ 
+ 		for( int j = 0; j < m->numsurfaces; j++ )
+@@ -4071,7 +4071,7 @@ void GL_BuildLightmaps( void )
+ 		if( m == NULL )
+ 			continue;
+ 
+-		if( m->name[0] == '*' || m->type != mod_brush )
++		if( Q_strchr( m->name, '*' ) || m->type != mod_brush ) // H9: also a sub-BSP's "maps/x.bsp*N" (engine-h9-subbsp.patch)
+ 			continue;
+ 
+ 		for( int j = 0; j < m->numsurfaces; j++ )

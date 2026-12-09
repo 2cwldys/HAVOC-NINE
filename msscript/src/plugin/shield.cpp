@@ -60,14 +60,14 @@ struct shhud_t
 	int SentSig;	// what was last sent
 	float LastSend; // and when
 };
-static shhud_t s_Hud[33];
-static msshieldglow_t s_Glow[33];
+static shhud_t s_Hud[MAXPLAYERS + 1];
+static msshieldglow_t s_Glow[MAXPLAYERS + 1];
 static int s_MsgShield;
 static bool s_Precached;
 
 static CBasePlayer *ShPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -216,7 +216,7 @@ void MSShield_Think()
 {
 	if (!MSHost_Adventure())
 		return;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = ShPlayer(idx);
 		if (!pPlayer)
@@ -247,7 +247,7 @@ void MSShield_Think()
 void MSShield_MapEnd()
 {
 	// a shell still on is given back (the player's edict stays for the next map)
-	for (int idx = 1; idx <= 32; idx++)
+	for (int idx = 1; idx <= MAXPLAYERS; idx++)
 	{
 		msshieldglow_t &G = s_Glow[idx];
 		CBasePlayer *pPlayer = G.On ? ShPlayer(idx) : NULL;
@@ -262,7 +262,7 @@ void MSShield_MapEnd()
 void MSShield_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx < 1 || idx > 32)
+	if (idx < 1 || idx > MAXPLAYERS)
 		return;
 	MSShield_Forget(idx);
 	memset(&s_Hud[idx], 0, sizeof(shhud_t));
@@ -443,7 +443,7 @@ static void Cmd_Shield()
 	bool All = !stricmp(pszWho, "all");
 	if (!Break && !Fill)
 		SERVER_PRINT(UTIL_VarArgs("msscript: shield glows shown this map %d\n", s_GlowsShown));
-	for (int i = 1; i <= gpGlobals->maxClients && i <= 32; i++)
+	for (int i = 1; i <= gpGlobals->maxClients && i <= MAXPLAYERS; i++)
 	{
 		if (!All && atoi(pszWho) != i)
 			continue;

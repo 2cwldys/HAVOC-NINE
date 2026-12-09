@@ -10,6 +10,9 @@
 #include "SVGlobals.h"
 #include "Global.h"
 #include "MSCentral.h"
+#ifdef MSSCRIPT
+#include "../monsters/storybook.h" // msscript: the character's quest data
+#endif
 bool GetModelBounds(CBaseEntity *pEntity, Vector Bounds[2]);
 #else
 #include "../client/MasterSword/CLGlobal.h"
@@ -20,6 +23,9 @@ bool GetModelBounds(CBaseEntity *pEntity, Vector Bounds[2]);
 #include "studio.h" // msscript: was ../engine/studio.h
 #include "logfile.h"
 #include "time.h"
+#ifdef MSSCRIPT
+bool MSHost_MissingSpeech(const char *pszSample);
+#endif
 
 #undef SCRIPTVAR
 #define SCRIPTVAR GetVar													//A script-wide or global variable
@@ -908,6 +914,8 @@ msstring CScript::ScriptGetter_Func(msstring &FullName, msstring &ParserName, ms
 //-- invincible
 //-- dist/dist2D/range/range2D - returns target range from calling entity (bjorks if script has no model nor origin brush)
 //-- scriptvar,'<var>' - returns scriptvar on target script - desired scriptvar should always be in single quotes to avoid conflicts
+//-- shielded - returns 1 if target is a player whose combat shielding is on: what hits him costs its points and not his health, and what
+//-- comes with a blow it took whole (applyeffect in game_dodamage) does not take hold (msscript, host/shielding.cpp)
 //-- haseffect,<effect_id> - returns 1 if applyeffect with EFFECT_ID is attached to target (see removeeffect command for more information)
 //--
 //-- [shared by players and monsters]
@@ -1869,7 +1877,8 @@ msstring CScript::ScriptGetter_GetQuestData(msstring &FullName, msstring &Parser
 
 	return FullName;
 #else
-	return "0";
+	CBaseEntity *pEntity = m.pScriptedEnt && Params.size() >= 2 ? m.pScriptedEnt->RetrieveEntity(Params[0]) : NULL;
+	return MSBook_ScriptRead(pEntity && pEntity->IsPlayer() ? (CBasePlayer *)pEntity : NULL, Params.size() >= 2 ? Params[1].c_str() : "");
 #endif
 }
 
@@ -4912,6 +4921,9 @@ int CScript::ParseLine(const char *pszCommandLine /*in*/, int LineNum /*in*/, SC
 #ifndef MSSCRIPT
 				if (stricmp(TestCommand, "precache"))
 #endif // msscript: a TS client plays only the sounds the server precached, so "precache" precaches sounds too
+#ifdef MSSCRIPT
+				if (!MSHost_MissingSpeech(pszGlobalPointer)) // host/sounds.cpp
+#endif
 					PRECACHE_SOUND(pszGlobalPointer); //Thothie MAR2012_27 - no longer precahing sounds from here, using client side sounds wherever possible
 				break;
 			case pctype_sprite:

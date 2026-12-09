@@ -1,0 +1,172 @@
+BOUNTIES AND THE LAW (APOLLO RP) -- how they work
+=================================================
+
+The bounties and the rules of the law are in ARP_H9Wanted.amxx. The patrols that stop, search and cuff people are tsrp_roambots.amxx
+(Apollo RP's roaming bots), and RCBot does their walking and shooting (rcbot-patch, CHANGE 20).
+Two switches: arp_h9_wanted for the bounties, tsrp_roambots_halt and tsrp_roambots_seize for the patrols. All are off by default.
+The bounties need team play (arp_teamplay 1), because they belong to factions.
+
+1. WHO HAS A BOUNTY ON YOU
+--------------------------
+The Middle Sea Republic, the Insurrection and each player-made faction keep their own. The Proletarians are no faction and keep none.
+
+What a faction puts on you:
+   hurting one of its people, player or bot          arp_h9_wanted_hit      40, at most once a second
+   killing one                                       arp_h9_wanted_kill    750
+   cuffing a member                                  arp_h9_wanted_crime   200
+   tying or gagging a member (Rope, Tape)            arp_h9_wanted_crime   200
+   taking things or money from a member in a search  arp_h9_wanted_crime   200
+   robbing a shop in a town the faction holds        arp_h9_wanted_crime   200
+   picking a lock in a town the faction holds        arp_h9_wanted_crime   200
+   killing a Proletarian bot in a town it holds      arp_h9_wanted_civil   750
+The five of arp_h9_wanted_crime count once a minute for the same victim. Gagging and tying are the same kind.
+The Proletarian bots: a Proletarian, an Insurgent or a member of a player-made faction who kills one is wanted by whoever holds the town, a
+faction at war with his included. A member of the faction that holds the town is not, nor is one of the Republic.
+
+A member of the Republic or the Insurrection who kills innocents in a town his own side holds gets no bounty from it: he loses his rank, and
+at last his place (docs\ARP_FACTIONS.txt, 1b).
+
+What is no crime:
+   anything against a faction at war with yours, when at least one of the two is made by players (docs\ARP_FACTIONS.txt)
+   the Republic's police cuffing, searching or jailing somebody
+   anything of arp_h9_wanted_crime against somebody in custody: held by the Republic, or by a faction that has a bounty on him
+   cuffing, tying, gagging or searching somebody on whom your own faction has a bounty
+   opening a lock you have a key to, and the door of a property that is not locked
+   shoving somebody, whatever side he is on
+   killing a Proletarian bot outside the towns, in a town the Proletarians hold, or during a siege
+
+/wanted says who has a bounty on you and what counts.
+
+2. WHAT IT DOES
+---------------
+ * The panel WANTED on the right of your screen has a row for each faction with a bounty on you, the four largest: its name, stars and the
+   bounty. It is there only while you have one. A row is red while that faction's bots attack you on sight.
+       5 stars   five times arp_h9_wanted_attack and more (5000)
+       4 stars   arp_h9_wanted_attack and more (1000)
+       3 stars   half of it and more (500)
+       2 stars   a quarter and more (250)
+       1 star    less
+   cl_h9_arphud_wanted 0 hides it. A game without H9's panels shows the same as lines of text.
+ * The members of the faction see "Wanted" and the bounty when they look at you.
+ * From arp_h9_wanted_attack (1000) on, the bots of the Republic or the Insurrection attack you on sight. A player-made faction has no
+   bots.
+   They do not stop, search or cuff you any more then, whatever you do: they shoot. A search that is under way when your bounty gets that
+   high ends at once.
+ * At five stars with the Republic or the Insurrection its soldiers hunt you (arp_h9_hunters): they appear near you, out of sight, run to
+   you and fight until you are dead. You are told once. They come in waves: kill the whole wave and you are told, the soldiers that came
+   for it leave, and the next wave comes arp_h9_hunters_again seconds later. It ends when
+   you die, are cuffed or jailed, put on a disguise, or have fewer than five stars.
+ * A disguise hides you from all of this.
+ * While you are cuffed or in jail no bot attacks you, and the faction that holds you, or has a bounty on you, cannot hurt you.
+
+3. HOW IT GOES AWAY
+-------------------
+ * It sinks by arp_h9_wanted_sink (100) a minute while you play.
+ * A player who kills you gets the bounties of every faction on you, and they are gone (arp_h9_wanted_reward), on adventure maps too. The
+   same player is paid for killing you once in 7 days (arp_h9_wanted_again); until then your bounty waits for somebody else. A bot
+   that kills you gets nothing: only the bounty of its own faction is gone.
+ * The recruiter of a faction that has a bounty on you does not take you in.
+ * The faction that holds a town is the law there (arp_h9_town_law): its members cuff without Cuffs, search, jail and fine as police do,
+   use the police's door breakers and inspect ships at a port of that town, and that is no crime. It needs no job: the membership is enough,
+   and it goes to the next holder with the town. A place that asks for police before it can be robbed counts that faction's members and soldiers in their place. Its own
+   members cannot rob the shops and banks of the town. Outside the towns, and in a town the Proletarians hold, the police are the law.
+ * OVER YOUR HEAD the members of a faction that wants you see 1 to 5 stars (arp_h9_marks_stars): how wanted you are with THEIR faction.
+   Others see nothing, and a disguise hides them.
+ * A RED MARK over the head of a player whose own faction wants him on sight (four stars or more with it): its members see him as they would an enemy, a teammate
+   included (arp_h9_marks_wanted). Others see nothing, and a disguise hides it.
+ * PAY IT to a member of the faction, player or bot: look at him and say /paybounty, or press E on him and take "Pay your bounty". The
+   money comes from the wallet, then from the bank. A player who is paid keeps it (arp_h9_wanted_payee).
+ * PAY IT OFF at a Black Market dealer (arp_h9_wanted_payoff 1; the dealers are the names of arp_h9_law_dealers): the last row of his shop is "Pay off
+   your bounties" with the price: the sum of every bounty on you, of every faction, and arp_h9_wanted_payoff_pct percent more (20). It comes from the
+   wallet, then from the bank, and every bounty is gone. The row is not there while nobody has a bounty on you.
+ * Somebody of the faction kills you: that faction's bounty is gone.
+ * A faction that has a bounty on you cuffs or jails you. When you are let out, EVERY bounty on you is gone.
+The bounties are saved with the character.
+
+4. THE PATROLS
+--------------
+They are the Republic's. With arp_h9_town_law 1 the soldiers of the Insurrection do the same in a town it holds, and the Republic's do not
+there. In a town a player-made faction holds no soldier stops anybody.
+ * HALT (tsrp_roambots_halt). A patrol near you says Halt. Stand still and you are searched; walk away and it opens fire.
+   The fine is arp_h9_law_fine (500) for each weapon you have no licence for and for each piece of contraband. It comes from the wallet,
+   then from the bank, which may go below zero. With arp_h9_law_take 1 what you are fined for is taken as well, out of the inventory and
+   out of your hands, and a line says what. Licensed weapons stay. With 0 the search takes nothing but the fine.
+ * SEIZING (tsrp_roambots_seize). A patrol that sees a Proletarian with a weapon in his hand that he has no licence for walks up to him,
+   cuffs him, takes that weapon, fines him and lets him go. With arp_h9_law_take 1 it searches him: putting the weapon away when it calls
+   does not help, and what else he may not have goes too. Nothing is fined twice.
+ * What a patrol says is in the chat at once. With h9_tts_npcs 1 (h9_tts.cfg) it is spoken too, a line after the other; one that is out of
+   date by then is not.
+ * SHOVING (tsrp_roambots_shove). A bot you shove attacks you until one of you dies, when you are of another side than it, or when you are
+   both Proletarians. A bot of your own faction is only pushed.
+ * FOLLOW (arp_h9_follow). Say .follow (or .squad) and the living soldiers of your faction, the Republic or the Insurrection, go with you
+   until you say .unfollow (or .dismiss), one of you dies, or you are not of that faction any more. Those who go with somebody else stay
+   with him, and you are told how many. They stop and search nobody meanwhile. A faction that attacks you on sight does not follow you.
+   In a siege the armed citizens of your side follow too, until it ends.
+   They keep to you as an Officer's squad does in the match modes, with the same cvars: beyond tsm_squad_dist (160 units) they are pulled
+   to you at tsm_squad_speed, when nothing is between you; whoever is out of formation for 5 seconds, or stuck, is put beside you; beyond
+   tsm_squad_warp (1200) at once, seen or not. So they come through the portals between the cities and aboard a ship with you.
+   .unstick moves those off you that stand within 56 units, once in 3 seconds. tsm_squad_steer 0: they only walk.
+   They are not put beside you in a jail cell, in a ship you have no right to, in a ship or a landing bay that is being cleared, or in a
+   locked property you may not open. They come when you are out of it.
+   On adventure maps the bots that are in the game follow whoever says it.
+For all of these you are what you pass for: in a disguise, the side of the disguise.
+A bot that fights you for a shove or a halt stops when you join its faction. Putting on a disguise does not stop it.
+
+Weapons: the Permitted License covers the permitted ones, the Restricted License these and the restricted ones. No licence covers the
+prohibited ones. Which a weapon is, the gun shops of the map say (npcs.ini, addgun "item price class": 0 permitted, 1 restricted); for a
+weapon no shop sells, the description of its item says it.
+The shops of the maps in arp_h9_law_maps count on every map, also on one that has no shops.
+Contraband: what only the black market dealers sell, and every item with a piece of arp_h9_law_contraband in its name. No licence
+covers it.
+
+5. FOR THE SERVER
+-----------------
+In configs\arp\arp.cfg:
+   arp_h9_wanted 0              1: the factions keep bounties
+   arp_h9_wanted_hit 25         for hurting, at most once a second; arp.cfg has 40
+   arp_h9_wanted_kill 500       for killing; arp.cfg has 750
+   arp_h9_wanted_crime 100      for each of the other crimes of section 1; 0: they are none; arp.cfg has 200
+   arp_h9_wanted_civil 0        for killing a Proletarian bot in a town the faction holds; 0: it is no crime; arp.cfg has 750
+   arp_h9_wanted_max 10000      the highest bounty of one faction
+   arp_h9_wanted_sink 100       how much each sinks a minute; 0: never
+   arp_h9_wanted_attack 1000    from here on its bots attack on sight; 0: never
+   arp_h9_wanted_pay 100        what paying costs, in percent of the bounty
+   arp_h9_wanted_payee 1        1: the player who is paid gets the money; 0: nobody does
+   arp_h9_wanted_payoff 0       1: a Black Market dealer sells the pay-off of every bounty; arp.cfg has 1
+   arp_h9_wanted_payoff_pct 20  what the pay-off costs above the sum of the bounties, in percent
+   arp_h9_wanted_reward 0       what the killer of a wanted player gets, in percent of all the bounties on him; arp.cfg has 100
+   arp_h9_wanted_again 7        the days until the same killer is paid for the same player again; 0: every time
+   arp_h9_town_law 0            1: the faction that holds a town is the law there (section 1); arp.cfg has 1
+   arp_h9_marks_stars 0         1: the stars over a wanted player's head, for the members of the faction that wants him; arp.cfg has 1
+   arp_h9_marks_wanted 0        1: and the red mark over one it wants on sight (four stars or more), a teammate too; needs arp_h9_marks_stars; arp.cfg has 1
+   arp_h9_hunters 0             how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3
+   arp_h9_hunters_all 6         the most on the whole server
+   arp_h9_hunters_near 800, arp_h9_hunters_far 2000   the way from where one appears to him, at least and at most
+   arp_h9_hunters_wait 60       seconds before a hunt, at five stars again or back on his feet
+   arp_h9_hunters_again 300     seconds from a beaten wave to the next one
+   arp_h9_follow 0              1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1
+   arp_h9_wanted_own 1          1: hurting one's own faction counts as well; 0: it does not
+   arp_h9_law_fine 500          the fine for each thing
+   arp_h9_law_take 0            1: the search takes what it fines for; arp.cfg has 1
+   arp_h9_law_dealers "Black Market"                  the dealers whose goods are contraband: a piece of their names
+   arp_h9_law_contraband "Smuggler;M61 Grenade"       more contraband: pieces of item names, ; between them ("Smuggler" holds the Smuggler's Transponder,
+                                                      which a Dock Master installs in a ship: docs\ARP_SHIPS.txt, "THE TRANSPONDER, STEP BY STEP")
+   arp_h9_law_maps ""           the maps whose shops and dealers count on every map, ; between them; arp.cfg has "h9_tsrp_hive"
+arp_h9_wanted_for and arp_h9_wanted_spare are written by the plugin for RCBot. Do not set them.
+
+Administrators: arp_wanted <player> [faction number] [bounty] shows a player's bounties or sets one. The numbers: 1 the Republic, 2 the
+Insurrection, 100 and the number of a player-made faction (101 is the faction 1 of arp_h9_faction list).
+
+6. FOR OTHER PLUGINS
+--------------------
+include\ApolloRP_H9Wanted.inc:
+   h9_crime(id, victim, kind)         id did it to victim, whose faction counts
+   h9_crime_town(id, door, kind)      id picked the lock of this door, or with door 0 robbed somebody where he stands: the town's holder counts
+   the kinds: H9_CRIME_CUFF, _TIE, _TAKE, _ROB, _LOCK
+Both answer 1 when a bounty went up, and 0 without ARP_H9Wanted. Cuffing is heard of by itself (the event Player_Cuffed).
+
+Public functions, by callfunc:
+   H9Wanted_Crime(id, victim, side, kind)   what the include calls; with victim 0 the faction is side
+   H9Wanted_List(id, text[], len)           the bounties on a player, a line each, the largest first, at most 4: side|title|bounty|on sight 0 or 1
+   H9Law_Contraband(item, 0)                1 when the item is contraband, 0 when it is not or there is no such item
+   H9Wanted_Seen(viewer, id)                the bounty the viewer's faction has on id, 0 for a disguised one

@@ -37,6 +37,9 @@ engine-h9-png.patch, engine-h9-radio.patch
 engine-h9-png.patch, engine-h9-radio.patch, engine-h9-motdclip.patch
 engine-h9-png.patch, engine-h9-radio.patch, engine-h9-hdsky.patch
 engine-h9-png.patch, engine-h9-radio.patch, engine-h9-hdsky.patch, engine-h9-maptitles.patch
+engine-h9-subbsp.patch (a BSP loaded into a running map: a ship), engine-h9-joinscreen.patch (the join screen also while this game's own server starts and through a map change, moving while the map loads, ESC ends it), engine-h9-ships.patch (boarding a ship from the menu or a port; a player's own game reached through havoc9.org's relay, no open port needed; the ship's game goes by _h9_shipname and the player's own hostname comes back after it; two games started in the same second get different net_qport), engine-h9-vguitype.patch (the release of shift reaches the client DLL's text boxes)
+engine-h9-cursor.patch (HAVOC 9's mouse cursor in menus and windows, h9_cursor; ts\gfx\h9\cursor_*.png, the system's own where a picture is missing). Ship it with the menu.dll of the same build.
+engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships and -cursor.patch (PATCH_CHANGELOG.md)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -6146,118 +6149,16 @@ In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb0
 e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
 Diff sha256 49f51a3b0bb0f69c0c80037864f677f9fba7a349c0be2143f02f1b758f8a2a81, the diff below.
 
-Generated dom 06/12/2026 17:25:12.02, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
-Working tree status for these paths (anything listed is not committed, and is in the diff):
- M common/port.h
- M common/xash3d_types.h
- M engine/client/avi/avi_ffmpeg.c
- M engine/client/avi/avi_ffmpeg.h
- M engine/client/cl_frame.c
- M engine/client/cl_main.c
- M engine/client/cl_scrn.c
- M engine/client/cl_sprite.c
- M engine/client/cl_steam.c
- M engine/client/cl_tent.c
- M engine/client/cl_video.c
- M engine/client/cl_view.c
- M engine/client/client.h
- M engine/client/console.c
- M engine/client/dll_int/cl_game.c
- M engine/client/dll_int/cl_gameui.c
- M engine/client/dll_int/ref_common.c
- M engine/client/identification.c
- M engine/client/input/in_keys.c
- M engine/client/input/input.c
- M engine/client/parse/cl_parse.c
- M engine/client/parse/cl_parse_gs.c
- M engine/client/sound/s_main.c
- M engine/client/sound/s_stream.c
- M engine/client/soundlib/snd_main.c
- M engine/client/vgui/vgui_draw.c
- M engine/common/cmd.c
- M engine/common/common.h
- M engine/common/cvar.c
- M engine/common/dedicated.c
- M engine/common/host.c
- M engine/common/http/net_http_tls.c
- M engine/common/http/net_http_tls.h
- M engine/common/http/net_http_xash.c
- M engine/common/infostring.c
- M engine/common/mod_bmodel.c
- M engine/common/net_buffer.c
- M engine/common/net_encode.c
- M engine/common/net_ws.c
- M engine/common/net_ws.h
- M engine/common/protocol.h
- M engine/common/soundlib/snd_utils.c
- M engine/common/soundlib/soundlib.h
- M engine/common/sys_con.c
- M engine/common/system.c
- M engine/menu_int.h
- M engine/platform/platform.h
- M engine/platform/posix/lib_posix.c
- M engine/platform/sdl2/s_sdl2.c
- M engine/platform/sdl2/vid_sdl2.c
- M engine/server/server.h
- M engine/server/sv_client.c
- M engine/server/sv_frame.c
- M engine/server/sv_game.c
- M engine/server/sv_init.c
- M engine/server/sv_main.c
- M engine/server/sv_phys.c
- M engine/studio.h
- M engine/wscript
-?? engine/client/cl_avatar.c
-?? engine/client/cl_h9auth.c
-?? engine/client/cl_h9join.c
-?? engine/client/cl_h9link.c
-?? engine/client/cl_h9listen.c
-?? engine/client/cl_h9warm.c
-?? engine/client/cl_idproof.c
-?? engine/client/cl_motd.c
-?? engine/client/cl_motd.h
-?? engine/client/cl_presence.c
-?? engine/client/cl_travel.c
-?? engine/client/soundlib/snd_http.c
-?? engine/common/h9_overflowlog.c
-?? engine/common/h9_release.c
-?? engine/common/msr_webauth.h
-?? engine/platform/emscripten/
- M include/build.h
- M include/buildenums.h
- M include/library_suffix.h
- M src/library_suffix.c
-Commits on h9 since upstream that touch these paths, oldest first:
-In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
-Lines of the previous diff that this build replaced, kept here:
-+	// Unconditional now (no more `if( Avi->active )` guard): every FFmpeg free below is
-+	// documented NULL-safe, so this is safe to call on a partially-populated Avi too --
-+	// needed so AVI_OpenVideo can route every failure path through here to avoid leaking
-+	// whatever was already allocated before the step that failed.
-+	pswr_free( &Avi->swr_ctx );
-+	pavcodec_free_context( &Avi->audio_ctx );
-+	pav_frame_free( &Avi->aframe );
-+	pav_free( Avi->dst );
-+	psws_freeContext( Avi->sws_ctx );
-+	pavcodec_free_context( &Avi->video_ctx );
-+	pav_frame_free( &Avi->vframe );
-+	pav_frame_free( &Avi->vframe_copy );
-+	pav_packet_free( &Avi->pkt );
-+	pavformat_close_input( &Avi->fmt_ctx );
-Diff sha256 2802c72df10759344d05c19819828f396e7a1f9e7a4587506e0d0fbdda224e32, the diff below.
-
-Generated dom 06/12/2026 18:11:11.22, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Generated Sun 12/06/2026 13:21:11.13, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
  M common/const.h
- M common/port.h
  M common/xash3d_types.h
  M engine/client/avi/avi_ffmpeg.c
  M engine/client/avi/avi_ffmpeg.h
- M engine/client/cl_frame.c
+ M engine/client/cl_custom.c
  M engine/client/cl_main.c
  M engine/client/cl_scrn.c
  M engine/client/cl_sprite.c
- M engine/client/cl_steam.c
  M engine/client/cl_tent.c
  M engine/client/cl_video.c
  M engine/client/cl_view.c
@@ -6286,9 +6187,9 @@ Working tree status for these paths (anything listed is not committed, and is in
  M engine/common/http/net_http_xash.c
  M engine/common/infostring.c
  M engine/common/mod_bmodel.c
+ M engine/common/model.c
  M engine/common/net_buffer.c
  M engine/common/net_encode.c
- M engine/common/net_ws.c
  M engine/common/net_ws.h
  M engine/common/protocol.h
  M engine/common/soundlib/snd_utils.c
@@ -6297,7 +6198,6 @@ Working tree status for these paths (anything listed is not committed, and is in
  M engine/common/system.c
  M engine/menu_int.h
  M engine/platform/platform.h
- M engine/platform/posix/lib_posix.c
  M engine/platform/sdl2/s_sdl2.c
  M engine/platform/sdl2/vid_sdl2.c
  M engine/server/server.h
@@ -6307,8 +6207,6 @@ Working tree status for these paths (anything listed is not committed, and is in
  M engine/server/sv_init.c
  M engine/server/sv_main.c
  M engine/server/sv_phys.c
- M engine/studio.h
- M engine/wscript
 ?? engine/client/cl_avatar.c
 ?? engine/client/cl_h9auth.c
 ?? engine/client/cl_h9join.c
@@ -6323,14 +6221,103 @@ Working tree status for these paths (anything listed is not committed, and is in
 ?? engine/client/soundlib/snd_http.c
 ?? engine/common/h9_overflowlog.c
 ?? engine/common/h9_release.c
-?? engine/common/msr_webauth.h
-?? engine/platform/emscripten/
- M include/build.h
- M include/buildenums.h
- M include/library_suffix.h
- M src/library_suffix.c
 Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
 In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Lines of the previous diff that this build replaced, kept here:
++			if( p->szFileName[0] == '*' )
++				continue; // a part of the world's own file
+Diff sha256 96bb3459e622669e95a7fa791ea277f48c325bc4b142e4ff262ffd348f8bfcb6, the diff below.
+
+Generated Sun 12/06/2026 18:46:16.70, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
 Lines of the previous diff that this build replaced, kept here:
 +	// Unconditional now (no more `if( Avi->active )` guard): every FFmpeg free below is
 +	// documented NULL-safe, so this is safe to call on a partially-populated Avi too --
@@ -6346,7 +6333,308 @@ Lines of the previous diff that this build replaced, kept here:
 +	pav_frame_free( &Avi->vframe_copy );
 +	pav_packet_free( &Avi->pkt );
 +	pavformat_close_input( &Avi->fmt_ctx );
-Diff sha256 607e234c830b717b29f078c8201b0dd133f0da3410b45fff401aed559cd5f418, the diff below.
+Diff sha256 2bbdf253dde9dd01e0993245984740f5a262f04f609ba878ff95609df1763c73, the diff below.
+
+Generated Sun 12/06/2026 19:07:54.39, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 e9e878dda9c425c5e29e1ae53e7d2939668ebdf156cae296c7bb0347203be639, the diff below.
+
+Generated Sun 12/06/2026 23:43:51.41, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Lines of the previous diff that this build replaced, kept here:
++			if( mod_known[i].needload != NL_UNREFERENCED && mod_known[i].type == mod_brush )
+Diff sha256 2804bd720c65aa5d9c38bac7bbd2958dd60d012645a68471ff12c6b515bb688d, the diff below.
+
+Generated Tue 12/08/2026 06:34, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, engine-h9-ships.patch and mainui-h9-ships.patch last:
+The tree those patches make is the source this DLL was built from, file for file.
+Lines of the previous diff that this build replaced, kept here:
++the local server's own client) and at each map change (svc_changing, reconnect) until the player is in
++the game (ca_active): its background, or its video, full screen, and a panel with the map it loads (both
++up to 50 by the bytes done (by the files while the total is not known), the map 55, the other resources up to 90 by their count, spawning 95.
++The precache runs inside one frame, so it draws a frame now and then (SCR_UpdateScreen, H9J_PUMP).
++#define H9J_PUMP 0.15 // seconds between two frames the precache draws
++	double   pumped;      // when the precache last drew a frame
++	H9J_Set( &h9join_stage, stage );
++	if( loading > Cvar_VariableValue( "scr_loading" ))
++		Cvar_SetValue( "scr_loading", loading );
++	h9j.up = false;
++	H9J_Raise( server ? server : "this game's own server", server ? "Connecting" : "Starting the server", 5.0f );
++	if( !H9J_Usable( ) || h9j.up || cls.state == ca_disconnected || cl.background || ( SV_Active( ) && sv_background.value ))
++	H9J_Raise( cls.servername, "Changing level", 5.0f );
++	if( from[0] && Q_strcmp( from, clgame.mapname ))
++// a frame drawn now and then while the precache, inside one frame, runs
++static void H9J_Pump( qboolean now )
++	const double t = Platform_DoubleTime();
++	if( !now && t - h9j.pumped < H9J_PUMP )
++	h9j.pumped = t;
++	SCR_UpdateScreen();
++	H9J_Pump( true );
++	H9J_Pump( false );
++ca_active: the player is in the game; the menu goes, and the game's own screens (client.dll's team and
++class menus among them) come up over the game as they always do
++	UI_SetActiveMenu( false );
++	// H9: the menu's join screen when the menu has one (cl_h9join.c), else upstream's console
++	if( !CL_H9Join_Begin( server ))
+ 		cls.net_protocol = proto; // don't change protocol
+ 		Con_Printf( "reconnecting...\n" );
++		CL_H9Join_ChangeLevel(); // H9: the join screen through the map change, after the disconnect above (cl_h9join.c)
+Diff sha256 72b2d2c9d2eaf88d6a39491a8d87becf7c7806a45c8438b2f5524fa44c7c2dbf, the diff below.
+
+Generated Tue 12/08/2026 15:11, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, mainui-h9-mainmenu.patch last.
+Diff sha256 31eedbb16572fe14fb58701877b43950cfc1d559da8708d866382b3ffc794997, the diff below.
+
+Generated Wed 12/09/2026  3:57:40.42, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 7555f091a5fafb7c6c7ad0b938daeb6dd0a64350fafb39de1e436ab6df111c1b, the diff below.
 
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
@@ -7642,6 +7930,20 @@ index 00000000..25791653
 +	av.named_account[slot] = account > 0 ? account : 0;
 +	av.named_userid[slot] = cl.players[slot - 1].userid;
 +}
+diff --git a/engine/client/cl_custom.c b/engine/client/cl_custom.c
+index cd66d44f..b1db08a9 100644
+--- a/engine/client/cl_custom.c
++++ b/engine/client/cl_custom.c
+@@ -74,6 +74,9 @@ qboolean CL_CheckFile( sizebuf_t *msg, resource_t *pResource )
+ 		// built-in resources not needs to be downloaded
+ 		if( pResource->szFileName[0] == '*' )
+ 			return true;
++		// H9 (engine-h9-subbsp.patch): a sub-BSP's submodel "maps/x.bsp*N" comes with its BSP
++		if( pResource->type == t_model && Q_strchr( pResource->szFileName, '*' ))
++			return true;
+ 		break;
+ 	}
+ 
 diff --git a/engine/client/cl_frame.c b/engine/client/cl_frame.c
 index aace8cff..be50a276 100644
 --- a/engine/client/cl_frame.c
@@ -7926,10 +8228,10 @@ index 00000000..0b1c1435
 +}
 diff --git a/engine/client/cl_h9join.c b/engine/client/cl_h9join.c
 new file mode 100644
-index 00000000..152c37c9
+index 00000000..caa3a185
 --- /dev/null
 +++ b/engine/client/cl_h9join.c
-@@ -0,0 +1,598 @@
+@@ -0,0 +1,879 @@
 +/*
 +cl_h9join.c - H9: the join screen, the menu's connection progress while a server is joined
 +Copyright (C) 2026 HAVOC 9
@@ -7948,8 +8250,8 @@ index 00000000..152c37c9
 +its console instead (CL_Connect_f's "TESTTEST" lines). With a menu that has the connection progress
 +hooks (menu_int.h's UI_EXTENDED_FUNCTIONS: H9's mainui, menus/ConnectionProgress.cpp as
 +mainui-h9-joinscreen.patch makes it), the menu stays up from the moment a join starts (connect, retry,
-+the local server's own client) and at each map change (svc_changing, reconnect) until the player is in
-+the game (ca_active): its background, or its video, full screen, and a panel with the map it loads (both
++the local server's own start) and at each map change (svc_changing, reconnect, this game's own server) until
++the game draws at its own pace: its background, or its video, full screen, and a panel with the map it loads (both
 +maps, while a map change is on), the mode that map plays and the server under them, the stage, an overall
 +bar (scr_loading) and, while a file downloads, its name, n of N and its own bar with KB of KB, over H9's
 +HTTP fast download or the netchan, and the downloads together (the bytes done and to go, the time that takes)
@@ -7974,9 +8276,26 @@ index 00000000..152c37c9
 +                    while the engine does not know the total); empty without a download
 +  _h9_drop          why the last join or game ended, when the server or the engine said; empty for a cancel
 +                    or a plain disconnect
++  _h9join_say       what the trip is, for the panel's head ("Boarding Grey Heron"); taken from _h9join_next when
++                    the screen comes up
++  _h9join_loads     the map that loads, for its picture: never the one being left; empty until it is known
++_h9join_next is the one a menu or client.dll sets, right before the command that begins the trip. The menu loads the map's
++picture when one of its hooks is called, never from a frame it draws, so each hook comes after _h9join_loads.
++
 +scr_loading, the overall bar: connecting 5 and a little more for each try, server info 15, the downloads
-+up to 50 by the bytes done (by the files while the total is not known), the map 55, the other resources up to 90 by their count, spawning 95.
-+The precache runs inside one frame, so it draws a frame now and then (SCR_UpdateScreen, H9J_PUMP).
++up to 50 by the bytes done (by the files while the total is not known), the map 55, the other resources up to 90 by their count, spawning 95,
++the first frames of the game 98. This game's own server comes first when there is one: its map 5, the map's entities
++20 to 35, the game and its plugins 36, its list of files 42, its client 46. Others set scr_loading to 0 on the way, so the
++bar is kept here (h9j.bar) and put back before each draw.
++
++A server's start, a map's load, the precache and a renderer's preparations each run inside one frame. CL_H9Join_Pump is
++called from inside them, as often as they like: every H9J_PUMP seconds it lets the system's window messages in, so that
++the window is never taken for a hung one, and draws the menu alone. It runs no command, no game code and no network, and it
++leaves the input events waiting for the next frame, except that it sees ESC among them: the precache ends on it, and a
++server's start ends when the menu gets the key. While SCR_UpdateScreen is at work it does nothing.
++
++The first frames of a game can each take long (what a renderer makes on first sight), so the screen stays over them,
++with the world drawn under it, until H9J_SMOOTH frames in a row took less than H9J_SLOW, for at most H9J_PATIENCE.
 +
 +None of it runs for a demo or a timedemo, on a background map, with cl_h9_joinscreen 0, or with a menu
 +without the hooks: upstream's console comes up there, as before, and a game that ends says nothing more
@@ -7989,8 +8308,13 @@ index 00000000..152c37c9
 +#include "client.h"
 +#include "net_ws.h"
 +#include "cl_motd.h"
++#include "platform/platform.h"
 +
-+#define H9J_PUMP 0.15 // seconds between two frames the precache draws
++#define H9J_PUMP 0.066 // seconds between two frames drawn from inside a long one
++#define H9J_SMOOTH 3 // frames in a row that show the game runs
++#define H9J_SLOW 0.25 // seconds: a frame that took longer was making something
++#define H9J_PATIENCE 6.0 // seconds the screen stays over a game that is in
++#define H9J_NEXT_AGE 10.0 // seconds _h9join_next waits for the trip it names
 +#define H9J_REASON_AGE 15.0 // seconds a reason waits for the disconnect it explains
 +
 +static CVAR_DEFINE_AUTO( cl_h9_joinscreen, "1", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "H9: the menu's join screen while a server is joined (0: the console, as upstream)" );
@@ -8003,6 +8327,9 @@ index 00000000..152c37c9
 +static CVAR_DEFINE( h9join_file, "_h9join_file", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the file the join screen downloads (set by the engine)" );
 +static CVAR_DEFINE( h9join_fileprog, "_h9join_fileprog", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: that file's progress, 0 to 100 (set by the engine)" );
 +static CVAR_DEFINE( h9join_total, "_h9join_total", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the downloads together, for the join screen (set by the engine)" );
++static CVAR_DEFINE( h9join_say, "_h9join_say", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: what the trip is, for the join screen (set by the engine)" );
++static CVAR_DEFINE( h9join_loads, "_h9join_loads", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the map that loads, for the join screen's picture (set by the engine)" );
++static CVAR_DEFINE( h9join_next, "_h9join_next", "", FCVAR_PRIVILEGED, "H9: what the next trip is, set by the menu or the client right before it begins" );
 +static CVAR_DEFINE( h9_drop, "_h9_drop", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last join or game ended (set by the engine)" );
 +
 +static struct
@@ -8020,7 +8347,19 @@ index 00000000..152c37c9
 +	float    rate;        // bytes a second over the last seconds, 0 before the first sample
 +	int      precached;   // resources precached so far, of
 +	int      to_precache;
-+	double   pumped;      // when the precache last drew a frame
++	float    bar;         // the overall bar, which only grows
++	qboolean local;       // this game's own server starts, or changes its map
++	qboolean leaving;     // the game is in; the screen waits for its frames to come at their own pace
++	double   leave_at;    // when that began
++	int      smooth;      // the frames in a row that did
++	qboolean hold;        // a disconnect that is part of the join
++	qboolean cancel;      // ESC was seen from inside a long frame
++	qboolean inframe;     // SCR_UpdateScreen is at work
++	qboolean drawing;     // CL_H9Join_Pump is
++	double   drawn;       // Platform_DoubleTime of the last frame, either's
++	double   next_at;     // host.realtime when _h9join_next was last empty
++	double   real;        // host.realtime as last seen, and
++	double   real_at;     // when: a long frame's clock goes on from there
 +	char     reason[256]; // why the join or the game ends, "" for none
 +	double   reason_at;   // host.realtime it was said: a reason older than H9J_REASON_AGE explains nothing
 +} h9j;
@@ -8084,13 +8423,24 @@ index 00000000..152c37c9
 +	else Q_snprintf( out, size, "%d min", (int)( seconds / 60.0 + 0.5 ));
 +}
 +
++// the bar as this file keeps it, wherever scr_loading was set back (cl_h9warm.c raises scr_loading itself)
++static void H9J_Bar( void )
++{
++	if( scr_loading.value > h9j.bar )
++		h9j.bar = scr_loading.value;
++	else if( scr_loading.value < h9j.bar )
++		Cvar_SetValue( "scr_loading", h9j.bar );
++}
++
 +// the overall bar only grows during a join
 +static void H9J_Stage( const char *stage, float loading )
 +{
-+	H9J_Set( &h9join_stage, stage );
-+	if( loading > Cvar_VariableValue( "scr_loading" ))
-+		Cvar_SetValue( "scr_loading", loading );
++	H9J_Set( &h9join_stage, h9j.cancel ? "Cancelling" : stage );
++	h9j.bar = Q_max( h9j.bar, loading );
++	H9J_Bar();
 +}
++
++static void H9J_Draw( void );
 +
 +static qboolean H9J_MenuHasIt( void )
 +{
@@ -8107,11 +8457,16 @@ index 00000000..152c37c9
 +static void H9J_Raise( const char *server, const char *stage, float loading )
 +{
 +	h9j.up = true;
++	h9j.local = h9j.leaving = h9j.cancel = false;
++	h9j.bar = 0.0f;
 +	h9j.files = 0;
 +	h9j.precached = h9j.to_precache = 0;
 +	h9j.reason[0] = '\0';
 +	H9J_Set( &h9_drop, "" );
 +	H9J_Set( &h9join_server, server );
++	H9J_Set( &h9join_say, h9join_next.string );
++	H9J_Set( &h9join_next, "" );
++	H9J_Set( &h9join_loads, "" );
 +	H9J_Map( "", "" );
 +	H9J_NoDownload();
 +	Cvar_SetValue( "scr_loading", 0.0f );
@@ -8127,8 +8482,10 @@ index 00000000..152c37c9
 +
 +static void H9J_Lower( void )
 +{
-+	h9j.up = false;
++	h9j.up = h9j.local = h9j.leaving = h9j.cancel = false;
 +	H9J_Set( &h9join_up, "0" );
++	H9J_Set( &h9join_say, "" );
++	H9J_Set( &h9join_loads, "" );
 +	H9J_Set( &h9join_stage, "" );
 +	H9J_Map( "", "" );
 +	H9J_NoDownload();
@@ -8152,9 +8509,12 @@ index 00000000..152c37c9
 +		if( sv_background.value )
 +			return false;
 +		if( h9j.up )
++		{
++			H9J_Stage( "Connecting", 46.0f );
 +			return true;
++		}
 +	}
-+	H9J_Raise( server ? server : "this game's own server", server ? "Connecting" : "Starting the server", 5.0f );
++	H9J_Raise( server ? server : "local server", server ? "Connecting" : "Starting the server", 5.0f );
 +	gameui.dllFuncs2.pfnConnectionProgress_Connect( server );
 +	return true;
 +}
@@ -8180,12 +8540,21 @@ index 00000000..152c37c9
 +*/
 +void CL_H9Join_ChangeLevel( void )
 +{
-+	if( !H9J_Usable( ) || h9j.up || cls.state == ca_disconnected || cl.background || ( SV_Active( ) && sv_background.value ))
++	if( !H9J_Usable( ) || ( h9j.up && !h9j.leaving ) || cls.state == ca_disconnected || cl.background || ( SV_Active( ) && sv_background.value ))
 +		return;
-+	H9J_Raise( cls.servername, "Changing level", 5.0f );
++	H9J_Raise( SV_Active( ) ? "local server" : cls.servername, "Changing level", 5.0f );
 +	// the map being left: the next one's name comes with its server info, and the two show together
 +	H9J_Map( clgame.mapname, "" );
 +	gameui.dllFuncs2.pfnConnectionProgress_ChangeLevel( );
++}
++
++// CL_Connect_f and CL_Reconnect_f, around the end of the game that is on: the join goes on, so the screen stays and keeps
++// what it knows. It is drawn first, as the end of this game's own server can take long
++void CL_H9Join_Hold( qboolean hold )
++{
++	if( hold )
++		H9J_Draw();
++	h9j.hold = hold;
 +}
 +
 +/*
@@ -8209,22 +8578,195 @@ index 00000000..152c37c9
 +	}
 +	// the map is known from here on; a map change keeps the one it leaves beside the one it brings
 +	Q_strncpy( from, h9j.map, sizeof( from ));
-+	if( from[0] && Q_strcmp( from, clgame.mapname ))
++	if( from[0] && Q_stricmp( from, clgame.mapname ))
 +		H9J_Map( from, clgame.mapname );
 +	else H9J_Map( clgame.mapname, "" );
++	H9J_Set( &h9join_loads, clgame.mapname );
++	UI_ConnectionProgress_ParseServerInfo( cls.servername );
 +	H9J_Stage( "Server info", 15.0f );
 +	return true;
 +}
 +
-+// a frame drawn now and then while the precache, inside one frame, runs
-+static void H9J_Pump( qboolean now )
++// R_BeginFrame would build the lightmaps again for a changed cvar, which a map that is half loaded does not bear
++static qboolean H9J_RendererWaits( void )
 +{
-+	const double t = Platform_DoubleTime();
++	static const char *const names[] = { "gl_overbright", "r_vbo" };
 +
-+	if( !now && t - h9j.pumped < H9J_PUMP )
++	for( int i = 0; i < ARRAYSIZE( names ); i++ )
++	{
++		const convar_t *cv = Cvar_FindVar( names[i] );
++
++		if( cv && FBitSet( cv->flags, FCVAR_CHANGED ))
++			return true;
++	}
++	return false;
++}
++
++// a frame of the menu alone, from inside a frame that runs long
++static void H9J_Draw( void )
++{
++	double now = Platform_DoubleTime();
++
++	if( !h9j.up || h9j.inframe || h9j.drawing || !ref.initialized )
 +		return;
-+	h9j.pumped = t;
-+	SCR_UpdateScreen();
++
++	h9j.drawing = true;
++	if( Platform_H9Breathe( ) && !h9j.cancel && cls.key_dest == key_menu )
++	{
++		h9j.cancel = true;
++		H9J_Set( &h9join_stage, "Cancelling" );
++	}
++
++	if( host.status != HOST_SLEEP && !H9J_RendererWaits( ))
++	{
++		if( h9j.real != host.realtime )
++		{
++			h9j.real = host.realtime;
++			h9j.real_at = h9j.drawn > 0.0 ? Q_min( h9j.drawn, now ) : now;
++		}
++		H9J_Bar();
++		ref.dllFuncs.R_BeginFrame( false );
++		ref.dllFuncs.R_AllowFog( false );
++		ref.dllFuncs.R_Set2DMode( true );
++		if( cls.key_dest == key_console )
++			Con_DrawConsole(); // the player has it open in the screen's place
++		else
++		{
++			UI_H9Redraw( h9j.real + ( now - h9j.real_at ), now - h9j.drawn );
++			Con_DrawVersion(); // over the menu, as V_PostRender draws it
++		}
++		ref.dllFuncs.R_AllowFog( true );
++		ref.dllFuncs.R_EndFrame();
++	}
++	h9j.drawn = Platform_DoubleTime();
++	h9j.drawing = false;
++}
++
++/*
++==============
++CL_H9Join_Pump
++
++called from inside whatever runs long in one frame: the screen goes on moving
++==============
++*/
++void CL_H9Join_Pump( void )
++{
++#if !XASH_EMSCRIPTEN // the page shows nothing before the frame is over
++	if( h9j.up && Platform_DoubleTime() - h9j.drawn >= H9J_PUMP )
++		H9J_Draw();
++#endif
++}
++
++/*
++==============
++CL_H9Join_Step
++
++a step of this game's own server as it starts
++==============
++*/
++void CL_H9Join_Step( const char *stage, float loading )
++{
++	if( !h9j.up || !h9j.local )
++		return;
++	if( !h9j.cancel && Q_strcmp( h9join_stage.string, stage ))
++	{
++		H9J_Stage( stage, loading );
++		H9J_Draw();
++		return;
++	}
++	H9J_Stage( stage, loading );
++	CL_H9Join_Pump();
++}
++
++/*
++==============
++CL_H9Join_Local
++
++Host_RunFrame, right before this game's own server starts on a map or changes to it: the screen is up, and drawn,
++before the first long step
++==============
++*/
++void CL_H9Join_Local( const char *map )
++{
++	char from[sizeof( h9j.map )];
++
++	if( !H9J_Usable( ))
++		return;
++
++	// the map being left, when a game is on: its client may have said so already (CL_H9Join_ChangeLevel)
++	from[0] = '\0';
++	if( h9j.up && !h9j.leaving && h9j.map[0] )
++		Q_strncpy( from, h9j.map, sizeof( from ));
++	else if( cls.state == ca_active && !cl.background )
++		Q_strncpy( from, clgame.mapname, sizeof( from ));
++	if( !Q_stricmp( from, map ))
++		from[0] = '\0';
++
++	if( !h9j.up || h9j.leaving )
++		H9J_Raise( "local server", "Starting the server", 2.0f );
++	else H9J_Stage( "Starting the server", 2.0f );
++	h9j.local = true;
++	H9J_Set( &h9join_server, "local server" );
++	if( from[0] )
++		H9J_Map( from, map );
++	else H9J_Map( map, "" );
++	H9J_Set( &h9join_loads, map );
++	gameui.dllFuncs2.pfnConnectionProgress_Connect( NULL );
++	H9J_Draw();
++}
++
++/*
++==============
++CL_H9Join_InFrame
++
++SCR_UpdateScreen, around a frame it draws. At the end of one, a screen that waits for the game to run looks at how long
++it took
++==============
++*/
++void CL_H9Join_InFrame( qboolean begin )
++{
++	double now, took;
++
++	h9j.inframe = begin;
++	h9j.drawing = h9j.hold = false; // a frame an error ended left them set
++	if( begin )
++	{
++		if( h9j.up )
++			H9J_Bar();
++		return;
++	}
++
++	now = Platform_DoubleTime();
++	took = now - h9j.drawn;
++	h9j.drawn = now;
++	if( !h9j.up || !h9j.leaving || cls.state != ca_active )
++		return;
++
++	h9j.smooth = took < H9J_SLOW ? h9j.smooth + 1 : 0;
++	if( h9j.smooth < H9J_SMOOTH && now - h9j.leave_at < H9J_PATIENCE )
++		return;
++	H9J_Lower();
++	Cvar_SetValue( "scr_loading", 0.0f );
++	// the console, when the player has it open, stays; else the game's own screens come up over the game
++	if( cls.key_dest != key_console )
++		UI_SetActiveMenu( false );
++}
++
++/*
++==============
++CL_H9Join_Cancelled
++
++CL_PrecacheResources, between two resources: ESC was pressed, and the precache ends. The disconnect comes with the next
++commands, as the rest of the server's message is still to be read; the key is taken from the events that wait
++==============
++*/
++qboolean CL_H9Join_Cancelled( void )
++{
++	if( !h9j.up || !h9j.cancel )
++		return false;
++	Platform_H9DropKeys();
++	Cbuf_AddText( "disconnect\n" );
++	return true;
 +}
 +
 +/*
@@ -8254,7 +8796,7 @@ index 00000000..152c37c9
 +	if( !h9j.up )
 +		return;
 +	H9J_Stage( "Loading the map", 55.0f );
-+	H9J_Pump( true );
++	H9J_Draw();
 +}
 +
 +void CL_H9Join_PrecacheStep( void )
@@ -8263,7 +8805,16 @@ index 00000000..152c37c9
 +		return;
 +	h9j.precached++;
 +	H9J_Stage( "Precaching resources", 55.0f + 35.0f * h9j.precached / Q_max( h9j.to_precache, 1 ));
-+	H9J_Pump( false );
++	CL_H9Join_Pump();
++}
++
++// CL_RegisterResources: the resources are in, the renderer gets the map ready
++void CL_H9Join_Renderer( void )
++{
++	if( !h9j.up )
++		return;
++	H9J_Stage( "Setting up the renderer", 91.0f );
++	H9J_Draw();
 +}
 +
 +// CL_RegisterResources: everything is loaded, the server spawns the player
@@ -8278,17 +8829,18 @@ index 00000000..152c37c9
 +==============
 +CL_H9Join_End
 +
-+ca_active: the player is in the game; the menu goes, and the game's own screens (client.dll's team and
-+class menus among them) come up over the game as they always do
++ca_active: the player is in the game; CL_H9Join_InFrame takes the menu away once the game's frames come at their own
++pace, and the game's own screens (client.dll's team and class menus among them) come up over the game as they always do
 +==============
 +*/
 +void CL_H9Join_End( void )
 +{
-+	if( !h9j.up )
++	if( !h9j.up || h9j.leaving )
 +		return;
-+	H9J_Lower();
-+	Cvar_SetValue( "scr_loading", 0.0f );
-+	UI_SetActiveMenu( false );
++	h9j.leaving = true;
++	h9j.leave_at = Platform_DoubleTime();
++	h9j.smooth = 0;
++	H9J_Stage( "Entering the game", 98.0f );
 +}
 +
 +/*
@@ -8342,6 +8894,12 @@ index 00000000..152c37c9
 +	h9j.reason_at = host.realtime;
 +}
 +
++// CL_ReadPackets: the server has said, a moment ago, why it ends the game
++qboolean CL_H9Join_Told( void )
++{
++	return h9j.reason[0] && host.realtime - h9j.reason_at < H9J_REASON_AGE;
++}
++
 +/*
 +==============
 +CL_H9Join_Disconnect
@@ -8354,6 +8912,8 @@ index 00000000..152c37c9
 +{
 +	const qboolean was_up = h9j.up;
 +
++	if( was_up && h9j.hold )
++		return;
 +	if( was_up )
 +		H9J_Lower();
 +	H9J_Set( &h9_drop, h9j.reason[0] && host.realtime - h9j.reason_at < H9J_REASON_AGE ? h9j.reason : "" );
@@ -8375,8 +8935,28 @@ index 00000000..152c37c9
 +	int got = 0, size = -1, remaining, n, done, total;
 +	float file_pct = -1.0f;
 +
++	// a trip that was named but never began is forgotten
++	if( !h9join_next.string[0] )
++		h9j.next_at = host.realtime;
++	else if( host.realtime - h9j.next_at > H9J_NEXT_AGE )
++		H9J_Set( &h9join_next, "" );
++
 +	if( !h9j.up )
 +		return;
++
++	// this game's own server did not start, or was ended before its client joined: there is no client to disconnect
++	if( h9j.local && cls.state == ca_disconnected && !SV_Active( ) && GameState->nextstate == STATE_RUNFRAME )
++	{
++		CL_H9Join_Disconnect();
++		return;
++	}
++
++	// the console was open over the screen and is closed again, or something put the menu away
++	if( cls.key_dest != key_console && cls.state != ca_disconnected && ( cls.key_dest != key_menu || !UI_IsVisible( )))
++	{
++		Key_SetKeyDest( key_menu );
++		gameui.dllFuncs2.pfnConnectionProgress_Connect( NULL );
++	}
 +
 +	// the server's own word for its mode comes in its serverinfo, after the map's name
 +	H9J_Mode();
@@ -8525,15 +9105,18 @@ index 00000000..152c37c9
 +	Cvar_RegisterVariable( &h9join_file );
 +	Cvar_RegisterVariable( &h9join_fileprog );
 +	Cvar_RegisterVariable( &h9join_total );
++	Cvar_RegisterVariable( &h9join_say );
++	Cvar_RegisterVariable( &h9join_loads );
++	Cvar_RegisterVariable( &h9join_next );
 +	Cvar_RegisterVariable( &h9_drop );
 +	H9UI_AddPanel( &h9j_panel );
 +}
 diff --git a/engine/client/cl_h9link.c b/engine/client/cl_h9link.c
 new file mode 100644
-index 00000000..2fefe58a
+index 00000000..9729d153
 --- /dev/null
 +++ b/engine/client/cl_h9link.c
-@@ -0,0 +1,1811 @@
+@@ -0,0 +1,1836 @@
 +/*
 +cl_h9link.c - H9: this game's id kept protected, and linking it to a havoc9.org account (docs/CUSTOM_XASH_USERID.txt)
 +Copyright (C) 2026 HAVOC 9
@@ -10336,12 +10919,37 @@ index 00000000..2fefe58a
 +	H9UI_AddPanel( &h9l_panel );
 +}
 +
++/*
++==============
++CL_H9Link_Post
++
++A question to the site this game is linked on, as its account: the token goes in a header, and to that site
++alone. False: this game is not linked, or cl_h9_site points to another site
++==============
++*/
++qboolean CL_H9Link_Post( const char *path, const char *json, http_memory_cb_t cb, void *userdata )
++{
++	char url[256], header[128];
++	const int flags = H9L_LocalSite( h9l.rec.site ) ? 0 : ( HTTP_MEM_PUBLIC_ONLY | HTTP_MEM_VERIFY_TLS );
++
++	if( !H9L_Linked( &h9l.rec ) || !H9L_IsSite( h9l.rec.site ) || Q_strcmp( h9l.rec.site, H9L_Site( )))
++		return false;
++	Q_snprintf( url, sizeof( url ), "%s%s", h9l.rec.site, path );
++	Q_snprintf( header, sizeof( header ), "Authorization: Bearer %s\r\n", h9l.rec.token );
++	return HTTP_PostToMemory( url, header, json, cb, userdata, flags );
++}
++
 +#endif // !H9_LINK_SELFTEST
 +
 +#else // !XASH_WIN32 || XASH_EMSCRIPTEN
 +
 +void CL_H9Link_Init( void )
 +{
++}
++
++qboolean CL_H9Link_Post( const char *path, const char *json, http_memory_cb_t cb, void *userdata )
++{
++	return false;
 +}
 +
 +#endif
@@ -10551,9 +11159,390 @@ index 00000000..27324d17
 +}
 +
 +#endif // XASH_EMSCRIPTEN
+diff --git a/engine/client/cl_h9ships.c b/engine/client/cl_h9ships.c
+new file mode 100644
+index 00000000..2e18d234
+--- /dev/null
++++ b/engine/client/cl_h9ships.c
+@@ -0,0 +1,375 @@
++/*
++cl_h9ships.c - H9: boarding a ship of havoc9.org's central roleplay store from this game (docs/ARP_CENTRAL.txt)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++A linked game (cl_h9link.c) asks the site as its account (h9web/modules/presence/arpspace.js). The answers
++are lines of quoted words.
++
++  h9_ships                      the ships this account's characters may board: the menu runs it when it shows
++                                the multiplayer page. The answer goes into H9SHIPS_FILE as it is, for the menu
++                                to read, and
++      _h9ships      0 not asked yet, 1 the file is the site's answer, 2 this game is not linked, 3 no answer
++      _h9ships_gen  counts the answers that changed it
++  h9_ship_join <ship> [slot]    go aboard, with the character in that slot. The site says how: connect to the
++                                server it is docked at, join the game of whoever is aboard through the relay
++                                (net_h9p2p.c), start this player's own game (the menu's menu_h9ship_start), or
++                                wait until the pilot's game is up, and ask again.
++  h9_ship_join cancel
++      _h9ship_text  what it is doing, in words; empty when it does nothing
++
++  h9_adv_start <adv_map> [slot] the gate of a city (ARP_H9Gate): this player's own game on an adventure map, the
++                                character of that slot kept (the menu's menu_h9adv_start sets _h9_gate, _h9_gate_slot
++                                and _h9_gate_from, the server he came from)
++
++Neither can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
++for open space, and for a guest who presses Join on an invite (cl_dll/h9_travel.cpp).
++*/
++
++#include "common.h"
++#include "client.h"
++#include "net_ws.h"
++
++#if !XASH_EMSCRIPTEN
++
++#define H9SHIPS_FILE   "addons/amxmodx/data/h9_central_ships.txt"
++#define H9SHIPS_MAX    ( 24 * 1024 )
++#define H9SHIPS_EVERY  3.0     // seconds between two lists at the least
++#define H9SHIPS_WAIT   180.0   // seconds it waits for somebody's game
++#define H9SHIPS_WORDS  10
++
++static CVAR_DEFINE( cl_h9ships, "_h9ships", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the list of ships: 0 not asked yet, 1 read, 2 this game is not linked, 3 no answer (set by the engine, cl_h9ships.c)" );
++static CVAR_DEFINE( cl_h9ships_gen, "_h9ships_gen", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: counts the changes of the list of ships (set by the engine, cl_h9ships.c)" );
++static CVAR_DEFINE( cl_h9ship_text, "_h9ship_text", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: how the way aboard a ship goes, in words (set by the engine, cl_h9ships.c)" );
++
++static struct
++{
++	double next_list;
++	qboolean listing;
++	int gen;
++	uint32_t crc;         // of the last list
++
++	int ship;             // the one to go aboard, 0: none
++	int slot;
++	int ask;              // counts the questions: an answer to an older one is none
++	qboolean asking;
++	double next_ask;
++	double until;
++
++	double left_at;       // since when the relay's way is not used
++} hs;
++
++static void H9Ships_State( int state )
++{
++	if( (int)cl_h9ships.value == state )
++		return;
++	Cvar_DirectFullSet( &cl_h9ships, va( "%d", state ), 0 );
++	Cvar_DirectFullSet( &cl_h9ships_gen, va( "%d", ++hs.gen ), 0 );
++}
++
++static void H9Ships_Text( const char *text )
++{
++	if( Q_strcmp( cl_h9ship_text.string, text ))
++		Cvar_DirectFullSet( &cl_h9ship_text, text, 0 );
++}
++
++// the answer as a string of printable characters and line ends
++static qboolean H9Ships_Body( qboolean success, const byte *data, size_t size, char *out, size_t outsize )
++{
++	size_t i;
++
++	if( !success || !data || !size || size >= outsize )
++		return false;
++	for( i = 0; i < size; i++ )
++	{
++		if(( data[i] < 32 && data[i] != '\n' ) || data[i] > 126 )
++			return false;
++		out[i] = (char)data[i];
++	}
++	out[size] = 0;
++	return true;
++}
++
++// the quoted words of the first line
++static int H9Ships_Words( char *s, char *word[H9SHIPS_WORDS] )
++{
++	int n = 0;
++
++	while( n < H9SHIPS_WORDS && *s == '"' )
++	{
++		word[n++] = ++s;
++		while( *s && *s != '"' && *s != '\n' )
++			s++;
++		if( *s != '"' )
++			return 0;
++		*s++ = 0;
++		if( *s == ' ' )
++			s++;
++	}
++	return n;
++}
++
++/*
++==============
++the list
++==============
++*/
++static void H9Ships_Listed( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	static char text[H9SHIPS_MAX];
++	uint32_t crc;
++
++	hs.listing = false;
++	if( !H9Ships_Body( success, data, size, text, sizeof( text )))
++	{
++		H9Ships_State( 3 );
++		return;
++	}
++	if( !Q_strncmp( text, "\"H9LINK\"", 8 ))
++	{
++		H9Ships_State( 2 );
++		return;
++	}
++	if( Q_strncmp( text, "\"H9SHIPS\" \"1\" ", 14 ))
++	{
++		H9Ships_State( 3 );
++		return;
++	}
++
++	CRC32_Init( &crc );
++	CRC32_ProcessBuffer( &crc, text, (int)size );
++	crc = CRC32_Final( crc );
++	if( crc != hs.crc || !FS_FileExists( H9SHIPS_FILE, true ))
++	{
++		if( !FS_WriteFile( H9SHIPS_FILE, text, size ))
++		{
++			H9Ships_State( 3 );
++			return;
++		}
++		hs.crc = crc;
++		Cvar_DirectFullSet( &cl_h9ships_gen, va( "%d", ++hs.gen ), 0 );
++	}
++	H9Ships_State( 1 );
++}
++
++static void H9Ships_List_f( void )
++{
++	if( hs.listing || host.realtime < hs.next_list )
++		return;
++	hs.next_list = host.realtime + H9SHIPS_EVERY;
++	if( !CL_H9Link_Post( "/api/presence/arp/my/ships", "{}", H9Ships_Listed, NULL ))
++	{
++		H9Ships_State( 2 );
++		return;
++	}
++	hs.listing = true;
++}
++
++/*
++==============
++the way aboard
++==============
++*/
++static void H9Ships_End( const char *why )
++{
++	hs.ship = 0;
++	hs.asking = false;
++	H9Ships_Text( "" );
++	if( !why )
++		return;
++
++	Con_Printf( "H9 SHIPS: %s\n", why );
++	if( cls.state == ca_active )
++		CL_CenterPrint( why, 0.35f );
++	else
++	{
++		char text[256];
++
++		// one word of a command
++		Q_strncpy( text, why, sizeof( text ));
++		for( char *s = text; *s; s++ )
++			if( *s == '"' || *s == ';' || *s == '\n' )
++				*s = ' ';
++		Cbuf_AddTextf( "menu_showmessagebox \"%s\"\n", text );
++	}
++}
++
++static qboolean H9Ships_Address( const char *s )
++{
++	netadr_t a = { 0 };
++
++	if( !*s || Q_strlen( s ) > 21 || strspn( s, "0123456789.:" ) != Q_strlen( s ))
++		return false;
++	return NET_StringToAdr( s, &a ) && a.port;
++}
++
++static void H9Ships_Joined( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	char text[1024], *word[H9SHIPS_WORDS] = { 0 };
++	int n;
++
++	if( !hs.ship || (int)(intptr_t)userdata != hs.ask )
++		return;
++	hs.asking = false;
++
++	n = H9Ships_Body( success, data, size, text, sizeof( text )) ? H9Ships_Words( text, word ) : 0;
++	if( n >= 3 && !Q_strcmp( word[0], "H9LINK" ))
++	{
++		H9Ships_End( "This game is not linked to a HAVOC 9 account. Link it in the main menu first." );
++		return;
++	}
++	if( n < 4 || Q_strcmp( word[0], "H9JOIN" ) || Q_strcmp( word[1], "1" ))
++	{
++		// the site is away for a moment, or for longer
++		if( host.realtime < hs.until )
++			hs.next_ask = host.realtime + 5.0;
++		else H9Ships_End( "havoc9.org does not answer." );
++		return;
++	}
++
++	if( !Q_strcmp( word[2], "connect" ) && n >= 5 && H9Ships_Address( word[3] ))
++	{
++		Con_Printf( "H9 SHIPS: it is docked at %s\n", word[4] );
++		H9Ships_End( NULL );
++		Cvar_Set( "_h9join_next", va( "Boarding at %s", word[4] )); // the head of the join screen (cl_h9join.c)
++		Cbuf_AddTextf( "connect %s\n", word[3] );
++	}
++	else if( !Q_strcmp( word[2], "relay" ) && n >= 8 && H9Ships_Address( word[6] ))
++	{
++		Con_Printf( "H9 SHIPS: it is in %s's game\n", word[7] );
++		if( !NET_H9P2P_Join( word[3], (uint32_t)strtoul( word[4], NULL, 10 ), word[5], word[6] ))
++		{
++			H9Ships_End( "havoc9.org's relay cannot be reached." );
++			return;
++		}
++		H9Ships_End( NULL );
++		hs.left_at = host.realtime + 30.0;
++		Cvar_Set( "_h9join_next", va( "Boarding in %s's game", word[7] ));
++		Cbuf_AddTextf( "connect %s\n", word[6] );
++	}
++	else if( !Q_strcmp( word[2], "host" ) && n >= 5 && Q_atoi( word[3] ) > 0 && strspn( word[4], "abcdefghijklmnopqrstuvwxyz0123456789_" ) == Q_strlen( word[4] ))
++	{
++		Con_Printf( "H9 SHIPS: it is in open space, and runs in your own game\n" );
++		H9Ships_End( NULL );
++		Cvar_Set( "_h9join_next", "Boarding your ship" );
++		Cbuf_AddTextf( "menu_h9ship_start %d %s\n", Q_atoi( word[3] ), word[4] );
++	}
++	else if( !Q_strcmp( word[2], "wait" ) && n >= 5 )
++	{
++		if( host.realtime >= hs.until )
++		{
++			H9Ships_End( "The other game did not come up. Try again in the multiplayer menu." );
++			return;
++		}
++		hs.next_ask = host.realtime + bound( 2, Q_atoi( word[3] ), 30 );
++		H9Ships_Text( word[4] );
++		if( cls.state == ca_active )
++			CL_CenterPrint( word[4], 0.35f );
++	}
++	else H9Ships_End( !Q_strcmp( word[2], "no" ) ? word[3] : "havoc9.org's answer is for a newer version of the game." );
++}
++
++static void H9Ships_Join_f( void )
++{
++	if( Cmd_Argc() == 2 && !Q_stricmp( Cmd_Argv( 1 ), "cancel" ))
++	{
++		H9Ships_End( NULL );
++		return;
++	}
++	if( Cmd_Argc() < 2 || Q_atoi( Cmd_Argv( 1 )) < 1 )
++	{
++		Con_Printf( S_USAGE "h9_ship_join <ship> [slot] | cancel\n" );
++		return;
++	}
++
++	hs.ship = Q_atoi( Cmd_Argv( 1 ));
++	hs.slot = Cmd_Argc() > 2 ? Q_atoi( Cmd_Argv( 2 )) : 0;
++	hs.until = host.realtime + H9SHIPS_WAIT;
++	hs.next_ask = 0.0;
++	hs.asking = false;
++	H9Ships_Text( "Asking havoc9.org" );
++}
++
++/*
++==============
++the gate of a city
++
++A server names an adventure map of this player's own game (cl_dll/h9_travel.cpp, "adv <map>"); the menu starts it as his own game
++with _h9_gate set, and the plugin puts him at the gate's far side. Only a map that starts with adv_ goes.
++==============
++*/
++static void H9Ships_AdvStart_f( void )
++{
++	const char *map = Cmd_Argv( 1 );
++	int slot = Cmd_Argc() > 2 ? Q_atoi( Cmd_Argv( 2 )) : 0;
++
++	if( Cmd_Argc() < 2 || Cmd_Argc() > 3 || Q_strncmp( map, "adv_", 4 ) || Q_strlen( map ) > 44 || strspn( map, "abcdefghijklmnopqrstuvwxyz0123456789_" ) != Q_strlen( map ))
++	{
++		Con_Printf( S_USAGE "h9_adv_start <adv_map> [character slot]\n" );
++		return;
++	}
++	// the server this player leaves, for the way back (a plain address only; the way back is checked again when it is used)
++	Cbuf_AddTextf( "menu_h9adv_start %s %d %s\n", map, bound( 0, slot, 99 ), cls.state == ca_active && H9Ships_Address( cls.servername ) ? cls.servername : "-" );
++	Cvar_Set( "_h9join_next", "Through the gate" ); // the head of the join screen (cl_h9join.c)
++}
++
++/*
++==============
++CL_H9Ships_Frame
++==============
++*/
++void CL_H9Ships_Frame( void )
++{
++	// the way through the relay ends with the game it led to
++	if( NET_H9P2P_State( NULL ))
++	{
++		if( cls.state != ca_disconnected )
++			hs.left_at = host.realtime + 10.0;
++		else if( host.realtime > hs.left_at )
++			NET_H9P2P_Leave();
++	}
++
++	if( !hs.ship || hs.asking || host.realtime < hs.next_ask )
++		return;
++
++	hs.asking = true;
++	hs.ask++;
++	if( !CL_H9Link_Post( "/api/presence/arp/my/join", va( "{\"ship\":%d,\"slot\":%d}", hs.ship, hs.slot ), H9Ships_Joined, (void *)(intptr_t)hs.ask ))
++		H9Ships_End( "This game is not linked to a HAVOC 9 account. Link it in the main menu first." );
++}
++
++/*
++==============
++CL_H9Ships_Init
++==============
++*/
++void CL_H9Ships_Init( void )
++{
++	Cvar_RegisterVariable( &cl_h9ships );
++	Cvar_RegisterVariable( &cl_h9ships_gen );
++	Cvar_RegisterVariable( &cl_h9ship_text );
++	Cmd_AddRestrictedCommand( "h9_ships", H9Ships_List_f, "H9: ask havoc9.org which ships your characters may board (the menu runs it)" );
++	Cmd_AddRestrictedCommand( "h9_ship_join", H9Ships_Join_f, "H9: go aboard a ship: h9_ship_join <ship> [character slot] | cancel" );
++	Cmd_AddRestrictedCommand( "h9_adv_start", H9Ships_AdvStart_f, "H9: the gate of a city: start this player's own game on an adventure map: h9_adv_start <adv_map> [character slot]" );
++}
++
++#else // the browser's game reaches the server of its own page and no other
++
++void CL_H9Ships_Frame( void )
++{
++}
++
++void CL_H9Ships_Init( void )
++{
++}
++
++#endif
 diff --git a/engine/client/cl_h9warm.c b/engine/client/cl_h9warm.c
 new file mode 100644
-index 00000000..5afeee30
+index 00000000..e1adb14c
 --- /dev/null
 +++ b/engine/client/cl_h9warm.c
 @@ -0,0 +1,262 @@
@@ -10662,8 +11651,8 @@ index 00000000..5afeee30
 +		switch( p->type )
 +		{
 +		case t_model:
-+			if( p->szFileName[0] == '*' )
-+				continue; // a part of the world's own file
++			if( Q_strchr( p->szFileName, '*' ))
++				continue; // a part of the world's own file, or of a sub-BSP's ("maps/x.bsp*N": engine-h9-subbsp.patch)
 +			break;
 +		case t_sound:
 +			prefix = DEFAULT_SOUNDPATH;
@@ -11200,7 +12189,7 @@ index 00000000..d88a23a2
 +#endif // XASH_EMSCRIPTEN
 +#endif // H9_IDPROOF_SELFTEST
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 39e4f9c2..1e253807 100644
+index 39e4f9c2..4eb848c0 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -11680,15 +12669,36 @@ index 39e4f9c2..1e253807 100644
  	}
  
  	cls.serveradr = adr;
-@@ -1530,9 +1821,13 @@ static void CL_Connect_f( void )
+@@ -1512,6 +1803,7 @@ static void CL_Connect_f( void )
+ {
+ 	string	server;
+ 	connprotocol_t proto = PROTO_CURRENT;
++	qboolean joinscreen;
+ 
+ 	// hint to connect by using legacy protocol
+ 	if( Cmd_Argc() == 3 && !CL_StringToProtocol( Cmd_Argv( 2 ), &proto ) && Cmd_Argc() != 2 )
+@@ -1522,6 +1814,10 @@ static void CL_Connect_f( void )
+ 
+ 	Q_strncpy( server, Cmd_Argv( 1 ), sizeof( server ));
+ 
++	// H9: the menu's join screen (cl_h9join.c) is up before the game that is on ends, and stays over its end
++	joinscreen = CL_H9Join_Begin( server );
++	CL_H9Join_Hold( true );
++
+ 	// if running a local server, kill it and reissue
+ 	if( SV_Active( ))
+ 		SV_Shutdown( "Server was killed due to connection to remote server\n" );
+@@ -1529,10 +1825,15 @@ static void CL_Connect_f( void )
+ 
  	Con_Printf( "server %s\n", server );
  	CL_Disconnect();
++	CL_H9Join_Hold( false );
  
 -	// TESTTEST: a see console during connection
 -	UI_SetActiveMenu( false );
 -	Key_SetKeyDest( key_console );
-+	// H9: the menu's join screen when the menu has one (cl_h9join.c), else upstream's console
-+	if( !CL_H9Join_Begin( server ))
++	// H9: a demo has no join screen, and is over now; a menu without one gets upstream's console
++	if( !joinscreen && !CL_H9Join_Begin( server ))
 +	{
 +		// TESTTEST: a see console during connection
 +		UI_SetActiveMenu( false );
@@ -11697,7 +12707,7 @@ index 39e4f9c2..1e253807 100644
  
  	cls.state = ca_connecting;
  	cls.net_protocol = proto;
-@@ -1648,6 +1943,7 @@ void CL_ClearState( void )
+@@ -1648,6 +1949,7 @@ void CL_ClearState( void )
  	Cvar_SetValue( "scr_loading", 0.0f );
  	host.allow_console = host.allow_console_init;
  	HTTP_ClearCustomServers();
@@ -11705,7 +12715,7 @@ index 39e4f9c2..1e253807 100644
  }
  
  /*
-@@ -1798,12 +2094,14 @@ void CL_Disconnect( void )
+@@ -1798,12 +2100,14 @@ void CL_Disconnect( void )
  	IN_LockInputDevices( false ); // unlock input devices
  
  	cls.state = ca_disconnected;
@@ -11720,7 +12730,7 @@ index 39e4f9c2..1e253807 100644
  
  	// back to menu in non-developer mode
  	if( host_developer.value || cls.key_dest == key_menu )
-@@ -1931,6 +2229,7 @@ static void CL_Reconnect_f( void )
+@@ -1931,6 +2235,7 @@ static void CL_Reconnect_f( void )
  
  	if( cls.state == ca_connected )
  	{
@@ -11728,15 +12738,19 @@ index 39e4f9c2..1e253807 100644
  		CL_Reconnect( false );
  		return;
  	}
-@@ -1949,6 +2248,7 @@ static void CL_Reconnect_f( void )
- 		cls.net_protocol = proto; // don't change protocol
+@@ -1939,8 +2244,11 @@ static void CL_Reconnect_f( void )
+ 	{
+ 		connprotocol_t proto = cls.net_protocol;
  
- 		Con_Printf( "reconnecting...\n" );
-+		CL_H9Join_ChangeLevel(); // H9: the join screen through the map change, after the disconnect above (cl_h9join.c)
- 	}
- }
++		CL_H9Join_ChangeLevel(); // H9: the join screen through the map change (cl_h9join.c): it knows the map being left,
++		CL_H9Join_Hold( true ); // and stays over the disconnect
+ 		if( cls.state >= ca_connected )
+ 			CL_Disconnect();
++		CL_H9Join_Hold( false );
  
-@@ -1979,8 +2279,12 @@ static void CL_Retry_f( void )
+ 		cls.connect_time = MAX_HEARTBEAT;	// fire immediately
+ 		cls.demonum = cls.movienum = -1;	// not in the demo loop now
+@@ -1979,8 +2287,12 @@ static void CL_Retry_f( void )
  	Con_Printf( "Commencing connection retry to %s\n", cls.servername );
  	CL_Disconnect();
  
@@ -11751,7 +12765,7 @@ index 39e4f9c2..1e253807 100644
  
  	cls.state = ca_connecting;
  	cls.connect_time = MAX_HEARTBEAT; // CL_CheckForResend() will fire immediately
-@@ -2092,6 +2396,8 @@ static void CL_ParseStatusMessage( netadr_t from, sizebuf_t *msg )
+@@ -2092,6 +2404,8 @@ static void CL_ParseStatusMessage( netadr_t from, sizebuf_t *msg )
  	if( maxcl > MAX_CLIENTS || numcl > MAX_CLIENTS || numcl > maxcl || i != PROTOCOL_VERSION )
  		return;
  
@@ -11760,7 +12774,7 @@ index 39e4f9c2..1e253807 100644
  	UI_AddServerToList( from, infostring );
  }
  
-@@ -2135,7 +2441,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2135,7 +2449,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  {
  	static char	s[512+8];
  	int p, numcl, maxcl, password, bots;
@@ -11769,7 +12783,7 @@ index 39e4f9c2..1e253807 100644
  
  	// set to beginning but skip header
  	MSG_SeekToBit( msg, (sizeof( uint32_t ) + sizeof( uint8_t )) << 3, SEEK_SET );
-@@ -2153,7 +2459,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2153,7 +2467,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  		Q_strncpy( host, MSG_ReadString( msg ), sizeof( host ));
  		Q_strncpy( map, MSG_ReadString( msg ), sizeof( map ));
  		Q_strncpy( gamedir, MSG_ReadString( msg ), sizeof( gamedir ));
@@ -11778,7 +12792,7 @@ index 39e4f9c2..1e253807 100644
  		numcl = MSG_ReadByte( msg );
  		maxcl = MSG_ReadByte( msg );
  		MSG_ReadByte( msg ); // protocol version
-@@ -2185,7 +2491,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2185,7 +2499,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  		Q_strncpy( host, MSG_ReadString( msg ), sizeof( host ));
  		Q_strncpy( map, MSG_ReadString( msg ), sizeof( map ));
  		Q_strncpy( gamedir, MSG_ReadString( msg ), sizeof( gamedir ));
@@ -11787,7 +12801,7 @@ index 39e4f9c2..1e253807 100644
  		MSG_ReadShort( msg ); // app id
  		numcl = MSG_ReadByte( msg );
  		maxcl = MSG_ReadByte( msg );
-@@ -2213,10 +2519,15 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2213,10 +2527,15 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  	Info_SetValueForKey( s, "dm", "0", sizeof( s )); // obsolete keys
  	Info_SetValueForKey( s, "team", "0", sizeof( s ));
  	Info_SetValueForKey( s, "coop", "0", sizeof( s ));
@@ -11804,7 +12818,7 @@ index 39e4f9c2..1e253807 100644
  
  	// write host last so we can try to cut off too long hostnames
  	// TODO: value size limit for infostrings
-@@ -2666,7 +2977,10 @@ static void CL_ClientConnect( connprotocol_t proto, const char *c, netadr_t from
+@@ -2666,7 +2985,10 @@ static void CL_ClientConnect( connprotocol_t proto, const char *c, netadr_t from
  	}
  
  	CL_Reconnect( true );
@@ -11816,7 +12830,7 @@ index 39e4f9c2..1e253807 100644
  }
  
  static void CL_Print( const char *c, const char *args, netadr_t from, sizebuf_t *msg )
-@@ -2745,6 +3059,7 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
+@@ -2745,6 +3067,7 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
  	if( !CL_IsFromConnectingServer( from ))
  		return;
  
@@ -11824,7 +12838,7 @@ index 39e4f9c2..1e253807 100644
  	if( msg != NULL && !Q_strcmp( c, S2C_ERRORMSG ))
  	{
  		const char *s = MSG_ReadString( msg );
-@@ -2762,8 +3077,17 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
+@@ -2762,8 +3085,17 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
  			Q_snprintf( formatted_msg, sizeof( formatted_msg ), "^3Server message^7\n%s", args + 1 );
  	}
  
@@ -11843,7 +12857,16 @@ index 39e4f9c2..1e253807 100644
  		Msg( "%s\n", formatted_msg );
  
  	// don't disconnect, errormsg is a FWGS extension and
-@@ -3142,6 +3466,7 @@ static void CL_ReadPackets( void )
+@@ -3139,9 +3471,16 @@ static void CL_ReadPackets( void )
+ 	// check timeout
+ 	if( cls.state >= ca_connected && cls.state != ca_cinematic && !cls.demoplayback )
+ 	{
++		// H9: a server that said why it ends the game and went silent has ended it, also when its disconnect was lost on the way
++		if( CL_H9Join_Told( ) && host.realtime - cls.netchan.last_received > 3.0 )
++		{
++			CL_Disconnect();
++			return;
++		}
  		if( host.realtime - cls.netchan.last_received > cl_timeout.value )
  		{
  			Con_Printf( "\nServer connection timed out.\n" );
@@ -11851,7 +12874,7 @@ index 39e4f9c2..1e253807 100644
  			CL_Disconnect();
  			return;
  		}
-@@ -3221,6 +3546,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
+@@ -3221,6 +3560,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
  	else if( !successfully_received )
  	{
  		Con_Printf( S_ERROR "server failed to transmit file '%s'\n", CL_CleanFileName( filename ));
@@ -11859,7 +12882,7 @@ index 39e4f9c2..1e253807 100644
  	}
  
  	for( p = cl.resourcesneeded.pNext; p != &cl.resourcesneeded; p = p->pNext )
-@@ -3298,7 +3624,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
+@@ -3298,7 +3638,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
  
  			MSG_Init( &msg, "Resource Registration", msg_buf, sizeof( msg_buf ));
  
@@ -11868,7 +12891,7 @@ index 39e4f9c2..1e253807 100644
  				CL_RegisterResources( &msg, cls.net_protocol );
  
  			if( MSG_GetNumBytesWritten( &msg ) > 0 )
-@@ -3456,6 +3782,8 @@ qboolean CL_PrecacheResources( void )
+@@ -3456,6 +3796,8 @@ qboolean CL_PrecacheResources( void )
  {
  	resource_t	*pRes;
  
@@ -11877,7 +12900,7 @@ index 39e4f9c2..1e253807 100644
  	// if we downloaded new WAD files or any other archives they must be added to searchpath
  	if( CL_ShouldRescanFilesystem( ))
  		FS_Rescan_f();
-@@ -3469,6 +3797,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3469,6 +3811,7 @@ qboolean CL_PrecacheResources( void )
  		if( pRes->type != t_model || pRes->nIndex != WORLD_INDEX )
  			continue;
  
@@ -11885,7 +12908,7 @@ index 39e4f9c2..1e253807 100644
  		cl.models[pRes->nIndex] = Mod_LoadWorld( pRes->szFileName, true );
  		SetBits( pRes->ucFlags, RES_PRECACHED );
  		cl.nummodels = 1;
-@@ -3493,6 +3822,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3493,6 +3836,7 @@ qboolean CL_PrecacheResources( void )
  
  				if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  				{
@@ -11893,15 +12916,20 @@ index 39e4f9c2..1e253807 100644
  					CL_Disconnect_f();
  					return false;
  				}
-@@ -3509,6 +3839,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3509,6 +3853,12 @@ qboolean CL_PrecacheResources( void )
  		if( FBitSet( pRes->ucFlags, RES_PRECACHED ))
  			continue;
  
 +		CL_H9Join_PrecacheStep(); // H9: the join screen's bar (cl_h9join.c)
++		if( CL_H9Join_Cancelled( )) // H9: ESC on the join screen (cl_h9join.c)
++		{
++			S_EndRegistration();
++			return false;
++		}
  		switch( pRes->type )
  		{
  		case t_sound:
-@@ -3529,6 +3860,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3529,6 +3879,7 @@ qboolean CL_PrecacheResources( void )
  					{
  						if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  						{
@@ -11909,7 +12937,7 @@ index 39e4f9c2..1e253807 100644
  							S_EndRegistration();
  							CL_Disconnect_f();
  							return false;
-@@ -3558,6 +3890,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3558,6 +3909,7 @@ qboolean CL_PrecacheResources( void )
  						{
  							if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  							{
@@ -11917,7 +12945,7 @@ index 39e4f9c2..1e253807 100644
  								S_EndRegistration();
  								CL_Disconnect_f();
  								return false;
-@@ -3675,9 +4008,11 @@ static void CL_InitLocal( void )
+@@ -3675,9 +4027,11 @@ static void CL_InitLocal( void )
  	cl.resourcesonhand.pNext = cl.resourcesonhand.pPrev = &cl.resourcesonhand;
  
  	Cvar_RegisterVariable( &cl_ticket_generator );
@@ -11929,7 +12957,7 @@ index 39e4f9c2..1e253807 100644
  
  	Cvar_RegisterVariable( &showpause );
  	Cvar_RegisterVariable( &mp_decals );
-@@ -3688,9 +4023,11 @@ static void CL_InitLocal( void )
+@@ -3688,9 +4042,11 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &cl_download_ingame );
  	Cvar_RegisterVariable( &cl_logofile );
  	Cvar_RegisterVariable( &cl_logocolor );
@@ -11941,7 +12969,7 @@ index 39e4f9c2..1e253807 100644
  	Cvar_RegisterVariable( &cl_test_bandwidth );
  	Cvar_RegisterVariable( &cl_require_challenge_echo );
  
-@@ -3708,6 +4045,7 @@ static void CL_InitLocal( void )
+@@ -3708,6 +4064,7 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &hud_utf8 );
  
  	Cvar_RegisterVariable( &rcon_address );
@@ -11949,7 +12977,7 @@ index 39e4f9c2..1e253807 100644
  
  	Cvar_RegisterVariable( &cl_trace_consistency );
  	Cvar_RegisterVariable( &cl_trace_stufftext );
-@@ -3746,6 +4084,7 @@ static void CL_InitLocal( void )
+@@ -3746,6 +4103,7 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &cl_bmodelinterp );
  	Cvar_RegisterVariable( &cl_clockreset );
  	Cvar_RegisterVariable( &cl_fixtimerate );
@@ -11957,7 +12985,7 @@ index 39e4f9c2..1e253807 100644
  	Cvar_RegisterVariable( &hud_fontscale );
  	Cvar_RegisterVariable( &hud_fontrender );
  	Cvar_RegisterVariable( &hud_scale );
-@@ -3825,6 +4164,7 @@ static void CL_InitLocal( void )
+@@ -3825,6 +4183,7 @@ static void CL_InitLocal( void )
  	Cmd_AddCommand( "richpresence_update", Cmd_Null_f, "compatibility command, does nothing" );
  
  	Cmd_AddCommand( "cl_list_messages", CL_ListMessages_f, "list registered user messages" );
@@ -11965,17 +12993,20 @@ index 39e4f9c2..1e253807 100644
  }
  
  //============================================================================
-@@ -3941,6 +4281,9 @@ void Host_ClientFrame( void )
+@@ -3941,6 +4300,12 @@ void Host_ClientFrame( void )
  	// handle spectator movement
  	CL_MoveSpectatorCamera();
  
 +	// H9: the splash MOTD comes up, or gives way to the text MOTD (cl_motd.c)
 +	CL_Motd_Frame();
 +
++	// H9: on the way aboard a ship (cl_h9ships.c)
++	CL_H9Ships_Frame();
++
  	// catch changes video settings
  	VID_CheckChanges();
  
-@@ -3974,6 +4317,7 @@ void CL_Init( void )
+@@ -3974,6 +4339,7 @@ void CL_Init( void )
  	CL_InitLocal();
  
  	VID_Init();	// init video
@@ -11983,11 +13014,12 @@ index 39e4f9c2..1e253807 100644
  
  	// unreliable buffer. unsed for unreliable commands and voice stream
  	MSG_Init( &cls.datagram, "cls.datagram", cls.datagram_buf, sizeof( cls.datagram_buf ));
-@@ -3981,20 +4325,24 @@ void CL_Init( void )
+@@ -3981,20 +4347,25 @@ void CL_Init( void )
  	COM_GetCommonLibraryPath( LIBRARY_CLIENT, libpath, sizeof( libpath ));
  
  	S_Init();	// init sound
 +	CL_H9Srv_Init(); // H9: which servers havoc9.org names, for the server browser's chain (cl_h9auth.c)
++	CL_H9Ships_Init(); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
  	Voice_Init( VOICE_DEFAULT_CODEC, 3, true ); // init voice (do not open the device)
  
  	ID_Init();
@@ -12008,7 +13040,7 @@ index 39e4f9c2..1e253807 100644
  }
  
  /*
-@@ -4005,6 +4353,7 @@ CL_Shutdown
+@@ -4005,6 +4376,7 @@ CL_Shutdown
  */
  void CL_Shutdown( void )
  {
@@ -12016,7 +13048,7 @@ index 39e4f9c2..1e253807 100644
  	Con_Printf( "%s()\n", __func__ );
  
  	if( host.status != HOST_CRASHED && cls.initialized )
-@@ -4014,6 +4363,7 @@ void CL_Shutdown( void )
+@@ -4014,6 +4386,7 @@ void CL_Shutdown( void )
  		Touch_WriteConfig();
  	}
  
@@ -15122,7 +16154,7 @@ index 00000000..718e5606
 +#endif
 +}
 diff --git a/engine/client/cl_scrn.c b/engine/client/cl_scrn.c
-index 602ee24c..01cda559 100644
+index 602ee24c..74a90fb1 100644
 --- a/engine/client/cl_scrn.c
 +++ b/engine/client/cl_scrn.c
 @@ -496,7 +496,8 @@ void SCR_BeginLoadingPlaque( qboolean is_background )
@@ -15135,6 +16167,22 @@ index 602ee24c..01cda559 100644
  	{
  		UI_SetActiveMenu( false );
  		if( cls.state == ca_disconnected && !(GameState->curstate == STATE_RUNFRAME && GameState->nextstate != STATE_RUNFRAME) )
+@@ -674,6 +675,7 @@ void SCR_UpdateScreen( void )
+ 	qboolean screen_redraw = true; // assume screen has been redrawn
+ 
+ 	if( !V_PreRender( )) return;
++	CL_H9Join_InFrame( true ); // H9: the join screen's own frames stay out of this one (cl_h9join.c)
+ 
+ 	switch( cls.state )
+ 	{
+@@ -702,6 +704,7 @@ void SCR_UpdateScreen( void )
+ 	// is ugly, specifically with Adreno and ImgTec GPUs
+ 	if( screen_redraw || !cls.changelevel || !cls.changedemo )
+ 		V_PostRender();
++	CL_H9Join_InFrame( false );
+ }
+ 
+ /*
 diff --git a/engine/client/cl_sprite.c b/engine/client/cl_sprite.c
 index 29185659..0ff1d53d 100644
 --- a/engine/client/cl_sprite.c
@@ -15864,7 +16912,7 @@ index d5c8fd2b..f65317f5 100644
  	cin_texture = ref.dllFuncs.GL_CreateTexture( "*cintexture", 64, 64, NULL, TF_NOMIPMAP|TF_CLAMP );
  }
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index c1b3ef13..6b4416d9 100644
+index c1b3ef13..c6e08258 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
 @@ -21,6 +21,7 @@ GNU General Public License for more details.
@@ -15928,6 +16976,15 @@ index c1b3ef13..6b4416d9 100644
  /*
  ==================
  V_RenderView
+@@ -394,7 +432,7 @@ void V_RenderView( void )
+ 	ref_viewpass_t	rvp;
+ 	int		viewnum = 0;
+ 
+-	if( !cl.video_prepped || ( !ui_renderworld.value && UI_IsVisible() && !cl.background ))
++	if( !cl.video_prepped || ( !ui_renderworld.value && UI_IsVisible() && !cl.background && !CL_H9Join_Up( ))) // H9: the join screen waits over the world's first frames
+ 		return; // still loading
+ 
+ 	V_CalcViewRect ();	// compute viewport rectangle
 @@ -407,6 +445,7 @@ void V_RenderView( void )
  	do
  	{
@@ -15945,7 +17002,7 @@ index c1b3ef13..6b4416d9 100644
  
  	switch( cls.scrshot_action )
 diff --git a/engine/client/client.h b/engine/client/client.h
-index e5db2dac..492fcad2 100644
+index e5db2dac..6472c187 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
 @@ -145,6 +145,11 @@ typedef struct
@@ -15996,15 +17053,17 @@ index e5db2dac..492fcad2 100644
  extern convar_t	m_ignore;
  extern convar_t	r_showtree;
  extern convar_t	ui_renderworld;
-@@ -803,6 +814,7 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
+@@ -803,6 +814,9 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
  void CL_NotifyServerListResponse( void );
  qboolean CL_NetRequestSend( net_request_t *nr );
  void CL_Escape_f( void );
 +void CL_H9Srv_Init( void ); // H9: the server browser's chain (cl_h9auth.c)
++void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
++void CL_H9Ships_Frame( void );
  
  //
  // cl_demo.c
-@@ -953,6 +965,7 @@ void CL_ParseTempEntity( sizebuf_t *msg, connprotocol_t proto );
+@@ -953,6 +967,7 @@ void CL_ParseTempEntity( sizebuf_t *msg, connprotocol_t proto );
  qboolean CL_DispatchUserMessage( const char *pszName, int iSize, void *pbuf );
  qboolean CL_RequestMissingResources( void );
  void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto );
@@ -16012,7 +17071,7 @@ index e5db2dac..492fcad2 100644
  void CL_ParseServerTime( sizebuf_t *msg, connprotocol_t proto );
  void CL_ParseUserMessage( sizebuf_t *msg, int svc_num, connprotocol_t proto );
  void CL_ParseTextMessage( sizebuf_t *msg );
-@@ -996,6 +1009,11 @@ int R_GetSpriteTexture( const model_t *m_pSpriteModel, int frame );
+@@ -996,6 +1011,11 @@ int R_GetSpriteTexture( const model_t *m_pSpriteModel, int frame );
  void CL_InitNetgraph( void );
  void SCR_DrawNetGraph( void );
  
@@ -16024,7 +17083,7 @@ index e5db2dac..492fcad2 100644
  //
  // cl_view.c
  //
-@@ -1006,6 +1024,11 @@ qboolean V_PreRender( void );
+@@ -1006,6 +1026,11 @@ qboolean V_PreRender( void );
  void V_PostRender( void );
  void V_RenderView( void );
  
@@ -16036,7 +17095,7 @@ index e5db2dac..492fcad2 100644
  //
  // cl_pmove.c
  //
-@@ -1031,6 +1054,11 @@ void CL_SetIdealPitch( void );
+@@ -1031,6 +1056,11 @@ void CL_SetIdealPitch( void );
  //
  void CL_ParseQuakeMessage( sizebuf_t *msg );
  
@@ -16048,7 +17107,7 @@ index e5db2dac..492fcad2 100644
  //
  // cl_frame.c
  //
-@@ -1060,6 +1088,11 @@ remap_info_t *CL_GetRemapInfoForEntity( cl_entity_t *e );
+@@ -1060,6 +1090,12 @@ remap_info_t *CL_GetRemapInfoForEntity( cl_entity_t *e );
  qboolean CL_EntitySetRemapColors( cl_entity_t *e, model_t *mod, int top, int bottom );
  void CL_ClearAllRemaps( void );
  
@@ -16056,11 +17115,12 @@ index e5db2dac..492fcad2 100644
 +// cl_h9link.c (H9: this game's id kept protected, and linking it to a havoc9.org account)
 +//
 +void CL_H9Link_Init( void );
++qboolean CL_H9Link_Post( const char *path, const char *json, void (*cb)( const char *url, qboolean success, const byte *data, size_t size, void *userdata ), void *userdata );
 +
  //
  // cl_render.c
  //
-@@ -1074,12 +1107,36 @@ const ref_overview_t *GL_GetOverviewParms( void );
+@@ -1074,12 +1110,41 @@ const ref_overview_t *GL_GetOverviewParms( void );
  //
  qboolean CL_ConvertImageToWAD3( const char *filename );
  
@@ -16084,20 +17144,30 @@ index e5db2dac..492fcad2 100644
 +qboolean CL_H9Join_Begin( const char *server );
 +void CL_H9Join_Try( int retry );
 +void CL_H9Join_ChangeLevel( void );
++void CL_H9Join_Hold( qboolean hold );
 +qboolean CL_H9Join_ServerInfo( void );
 +void CL_H9Join_PrecacheStart( void );
 +void CL_H9Join_PrecacheWorld( void );
 +void CL_H9Join_PrecacheStep( void );
++void CL_H9Join_Renderer( void );
 +void CL_H9Join_Spawning( void );
 +void CL_H9Join_End( void );
 +void CL_H9Join_Drop( const char *reason );
++qboolean CL_H9Join_Told( void );
 +void CL_H9Join_Disconnect( void );
 +qboolean CL_H9Join_Up( void );
++void CL_H9Join_InFrame( qboolean begin );
++qboolean CL_H9Join_Cancelled( void );
 +
  //
  // cl_tent.c
  //
-@@ -1184,6 +1241,15 @@ void UI_KeyEvent( int key, qboolean down );
+@@ -1180,10 +1245,20 @@ void S_ExtraUpdate( void );
+ void UI_UnloadProgs( void );
+ qboolean UI_LoadProgs( void );
+ void UI_UpdateMenu( float realtime );
++void UI_H9Redraw( double realtime, double frametime );
+ void UI_KeyEvent( int key, qboolean down );
  void UI_MouseMove( int x, int y );
  void UI_SetActiveMenu( qboolean fActive );
  void UI_AddServerToList( netadr_t adr, const char *info );
@@ -16113,7 +17183,7 @@ index e5db2dac..492fcad2 100644
  void UI_GetCursorPos( int *pos_x, int *pos_y );
  void UI_SetCursorPos( int pos_x, int pos_y );
  void UI_ShowCursor( qboolean show );
-@@ -1234,6 +1300,7 @@ void SCR_FreeCinematic( void );
+@@ -1234,6 +1309,7 @@ void SCR_FreeCinematic( void );
  qboolean SCR_PlayCinematic( const char *name );
  qboolean SCR_DrawCinematic( void );
  qboolean SCR_NextMovie( void );
@@ -16121,7 +17191,7 @@ index e5db2dac..492fcad2 100644
  void SCR_RunCinematic( void );
  void SCR_StopCinematic( void );
  void CL_PlayVideo_f( void );
-@@ -1265,6 +1332,7 @@ qboolean Cmd_GetKeysList( const char *s, char *completedname, int length, qboole
+@@ -1265,6 +1341,7 @@ qboolean Cmd_GetKeysList( const char *s, char *completedname, int length, qboole
  //
  void ID_Init( void );
  void ID_GetMD5ForAddress( char *key, netadr_t adr, size_t size );
@@ -16130,7 +17200,7 @@ index e5db2dac..492fcad2 100644
  //
  // titles.c
 diff --git a/engine/client/console.c b/engine/client/console.c
-index f4cb6806..fff6300f 100644
+index f4cb6806..361ff0ec 100644
 --- a/engine/client/console.c
 +++ b/engine/client/console.c
 @@ -25,6 +25,7 @@ GNU General Public License for more details.
@@ -16227,7 +17297,21 @@ index f4cb6806..fff6300f 100644
  
  		Q_snprintf( buf, sizeof( buf ), "%s: ", con.chat_cmd );
  
-@@ -2163,16 +2204,8 @@ qboolean Con_GetInputRect( int *x, int *y, int *w, int *h )
+@@ -2012,6 +2053,13 @@ void Con_DrawConsole( void )
+ 	// check for console width changes from a vid mode change
+ 	Con_CheckResize ();
+ 
++	// H9: the join screen is what a join shows; the console comes over it only when the player opens it (cl_h9join.c)
++	if( CL_H9Join_Up( ) && cls.key_dest != key_console )
++	{
++		con.vislines = con.showlines = 0;
++		return;
++	}
++
+ 	if( cls.state == ca_connecting || cls.state == ca_connected )
+ 	{
+ 		if( !cl_allow_levelshots.value && !cls.timedemo )
+@@ -2163,16 +2211,8 @@ qboolean Con_GetInputRect( int *x, int *y, int *w, int *h )
  		*x = con.curFont->charWidths[' '];
  		*y = 0;
  
@@ -16387,10 +17471,38 @@ index 495245d7..8723bad0 100644
  	pfnDrawConsoleStringLen,
  	pfnConsolePrint,
 diff --git a/engine/client/dll_int/cl_gameui.c b/engine/client/dll_int/cl_gameui.c
-index 993304fa..87e3b6b4 100644
+index 993304fa..a495f432 100644
 --- a/engine/client/dll_int/cl_gameui.c
 +++ b/engine/client/dll_int/cl_gameui.c
-@@ -352,6 +352,80 @@ static float GAME_EXPORT UI_GetLogoLength( void )
+@@ -50,7 +50,8 @@ void UI_UpdateMenu( float realtime )
+ 	}
+ 
+ 	// don't show menu while level is loaded
+-	if( GameState->nextstate != STATE_RUNFRAME && !GameState->loadGame )
++	// H9: the join screen is the menu, and the level's load is what it shows (cl_h9join.c)
++	if( GameState->nextstate != STATE_RUNFRAME && !GameState->loadGame && !CL_H9Join_Up( ))
+ 		return;
+ 
+ 	// menu time (not paused, not clamped)
+@@ -64,6 +65,17 @@ void UI_UpdateMenu( float realtime )
+ 	UI_UpdateUserinfo();
+ }
+ 
++// H9: the menu alone, for the join screen's frames from inside a long one (cl_h9join.c): no command runs and no userinfo goes
++void UI_H9Redraw( double realtime, double frametime )
++{
++	if( !gameui.hInstance )
++		return;
++
++	gameui.globals->time = realtime;
++	gameui.globals->frametime = bound( MIN_FRAMETIME, frametime, MAX_FRAMETIME );
++	gameui.dllFuncs.pfnRedraw( realtime );
++}
++
+ void UI_KeyEvent( int key, qboolean down )
+ {
+ 	if( !gameui.hInstance ) return;
+@@ -352,6 +364,80 @@ static float GAME_EXPORT UI_GetLogoLength( void )
  	return gameui.logo_length;
  }
  
@@ -16471,7 +17583,7 @@ index 993304fa..87e3b6b4 100644
  static void UI_UpdateUserinfo( void )
  {
  	if( !host.userinfo_changed )
-@@ -359,11 +433,13 @@ static void UI_UpdateUserinfo( void )
+@@ -359,11 +445,13 @@ static void UI_UpdateUserinfo( void )
  
  	player_info_t *player = &gameui.playerinfo;
  
@@ -16489,7 +17601,7 @@ index 993304fa..87e3b6b4 100644
  	host.userinfo_changed = false; // we got it
  }
  
-@@ -1316,6 +1392,10 @@ static ui_extendedfuncs_t gExtendedfuncs =
+@@ -1316,6 +1404,10 @@ static ui_extendedfuncs_t gExtendedfuncs =
  	pfnIsCvarReadOnly,
  	pfnSetTextInputRect,
  	pfnSetTextInputBuffer,
@@ -16501,7 +17613,7 @@ index 993304fa..87e3b6b4 100644
  
  void UI_UnloadProgs( void )
 diff --git a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
-index 8ea38dc5..8312f949 100644
+index 8ea38dc5..f6861ddf 100644
 --- a/engine/client/dll_int/ref_common.c
 +++ b/engine/client/dll_int/ref_common.c
 @@ -103,10 +103,11 @@ static qboolean CheckSkybox( const char *name, char out[SKYBOX_MAX_SIDES][MAX_ST
@@ -16534,7 +17646,19 @@ index 8ea38dc5..8312f949 100644
  	{
  		Con_Reportf( S_WARN "missed or incomplete skybox '%s'\n", name );
  		R_SetupSky( DEFAULT_SKYBOX_NAME ); // force to default
-@@ -704,6 +712,9 @@ static void R_CollectRendererNames( void )
+@@ -237,7 +245,10 @@ static void *pfnMod_Extradata( int type, model_t *m )
+ 
+ static void CL_ExtraUpdate( void )
+ {
+-	clgame.dllFuncs.IN_Accumulate();
++	// H9: a renderer that prepares a map calls this between its steps (cl_h9join.c)
++	if( CL_H9Join_Up( ))
++		CL_H9Join_Pump();
++	else clgame.dllFuncs.IN_Accumulate();
+ 	S_ExtraUpdate();
+ }
+ 
+@@ -704,6 +715,9 @@ static void R_CollectRendererNames( void )
  #if XASH_REF_GL4ES_ENABLED
  		"gl4es",
  #endif
@@ -16544,7 +17668,7 @@ index 8ea38dc5..8312f949 100644
  #if XASH_REF_GLES3COMPAT_ENABLED
  		"gles3compat",
  #endif
-@@ -727,6 +738,9 @@ static void R_CollectRendererNames( void )
+@@ -727,6 +741,9 @@ static void R_CollectRendererNames( void )
  #if XASH_REF_GL4ES_ENABLED
  		"GL4ES",
  #endif
@@ -16628,7 +17752,7 @@ index dd28842e..5919703e 100644
  		id = ID_GenerateRawId();
  
 diff --git a/engine/client/input/in_keys.c b/engine/client/input/in_keys.c
-index 5ebae8b8..d035ef62 100644
+index 5ebae8b8..14f49aeb 100644
 --- a/engine/client/input/in_keys.c
 +++ b/engine/client/input/in_keys.c
 @@ -18,6 +18,7 @@ GNU General Public License for more details.
@@ -16661,7 +17785,18 @@ index 5ebae8b8..d035ef62 100644
  #ifdef HACKS_RELATED_HLMODS
  	if(( cls.key_dest == key_game ) && ( cls.state == ca_cinematic ) && ( key != K_ESCAPE || !down ))
  	{
-@@ -993,6 +1002,60 @@ void Key_EnableTextInput( qboolean enable, qboolean force )
+@@ -740,6 +749,10 @@ void GAME_EXPORT Key_Event( int key, int down )
+ 		return;
+ 	}
+ #endif
++	// H9: the client DLL's text boxes follow shift. Its release is told to them also when the game took the press
++	if( cls.key_dest == key_game && !down && key == K_SHIFT && !keys[key].gamedown )
++		clgame.dllFuncs.pfnKey_Event( down, key, keys[key].binding );
++
+ 	// distribute the key down event to the apropriate handler
+ 	if( cls.key_dest == key_game && ( down || keys[key].gamedown ))
+ 	{
+@@ -993,6 +1006,60 @@ void Key_EnableTextInput( qboolean enable, qboolean force )
  	Key_SetTextInputBuffer( NULL );
  }
  
@@ -16722,7 +17857,7 @@ index 5ebae8b8..d035ef62 100644
  /*
  =========
  Key_SetKeyDest
-@@ -1000,6 +1063,8 @@ Key_SetKeyDest
+@@ -1000,6 +1067,8 @@ Key_SetKeyDest
  */
  void GAME_EXPORT Key_SetKeyDest( int key_dest )
  {
@@ -16731,7 +17866,7 @@ index 5ebae8b8..d035ef62 100644
  	IN_ToggleClientMouse( key_dest, cls.key_dest );
  
  	switch( key_dest )
-@@ -1026,6 +1091,9 @@ void GAME_EXPORT Key_SetKeyDest( int key_dest )
+@@ -1026,6 +1095,9 @@ void GAME_EXPORT Key_SetKeyDest( int key_dest )
  		Host_Error( "%s: wrong destination (%i)\n", __func__, key_dest );
  		break;
  	}
@@ -16742,7 +17877,7 @@ index 5ebae8b8..d035ef62 100644
  
  /*
 diff --git a/engine/client/input/input.c b/engine/client/input/input.c
-index 09dfa2a0..d260638c 100644
+index 09dfa2a0..81be53ab 100644
 --- a/engine/client/input/input.c
 +++ b/engine/client/input/input.c
 @@ -25,6 +25,7 @@ GNU General Public License for more details.
@@ -16753,7 +17888,23 @@ index 09dfa2a0..d260638c 100644
  
  static qboolean	in_mouseactive;				// false when not focus app
  static qboolean	in_mouseinitialized;
-@@ -200,11 +201,16 @@ void IN_ToggleClientMouse( int newstate, int oldstate )
+@@ -42,6 +43,7 @@ static struct inputstate_s
+ CVAR_DEFINE_AUTO( m_pitch, "0.022", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "mouse pitch value" );
+ CVAR_DEFINE_AUTO( m_yaw, "0.022", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "mouse yaw value" );
+ CVAR_DEFINE_AUTO( m_ignore, DEFAULT_M_IGNORE, FCVAR_ARCHIVE | FCVAR_FILTERABLE, "ignore mouse events" );
++CVAR_DEFINE_AUTO( h9_cursor, "1", FCVAR_ARCHIVE, "H9: the mouse cursor of HAVOC 9 in menus and windows, from gfx/h9 (0: the system's own)" );
+ static CVAR_DEFINE_AUTO( look_filter, "0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "filter look events making it smoother" );
+ static CVAR_DEFINE_AUTO( m_rawinput, "1", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "enable mouse raw input" );
+ 
+@@ -116,6 +118,7 @@ IN_StartupMouse
+ static void IN_StartupMouse( void )
+ {
+ 	Cvar_RegisterVariable( &m_ignore );
++	Cvar_RegisterVariable( &h9_cursor );
+ 
+ 	Cvar_RegisterVariable( &m_pitch );
+ 	Cvar_RegisterVariable( &m_yaw );
+@@ -200,11 +203,16 @@ void IN_ToggleClientMouse( int newstate, int oldstate )
  	if( m_ignore.value )
  		return;
  
@@ -16772,7 +17923,7 @@ index 09dfa2a0..d260638c 100644
  	{
  		IN_ActivateMouse();
  	}
-@@ -305,6 +311,10 @@ void IN_ActivateMouse( void )
+@@ -305,6 +313,10 @@ void IN_ActivateMouse( void )
  	if( !in_mouseinitialized )
  		return;
  
@@ -16783,7 +17934,7 @@ index 09dfa2a0..d260638c 100644
  	IN_CheckMouseState( true );
  	if( clgame.dllFuncs.IN_ActivateMouse )
  		clgame.dllFuncs.IN_ActivateMouse();
-@@ -381,6 +391,10 @@ void IN_MouseEvent( int key, int down )
+@@ -381,6 +393,10 @@ void IN_MouseEvent( int key, int down )
  		SetBits( in_mstate, BIT( key ));
  	else ClearBits( in_mstate, BIT( key ));
  
@@ -16794,7 +17945,7 @@ index 09dfa2a0..d260638c 100644
  	// touch emulation overrides all input
  	if( Touch_WantVisibleCursor( ))
  	{
-@@ -664,7 +678,7 @@ static void IN_Commands( void )
+@@ -664,7 +680,7 @@ static void IN_Commands( void )
  
  		IN_CollectInput( &forward, &side, &pitch, &yaw, in_mouseinitialized && !m_ignore.value );
  
@@ -16803,7 +17954,7 @@ index 09dfa2a0..d260638c 100644
  		{
  			clgame.dllFuncs.pfnLookEvent( yaw, pitch );
  			clgame.dllFuncs.pfnMoveEvent( forward, side );
-@@ -674,6 +688,19 @@ static void IN_Commands( void )
+@@ -674,6 +690,19 @@ static void IN_Commands( void )
  	if( !in_mouseinitialized )
  		return;
  
@@ -16823,7 +17974,7 @@ index 09dfa2a0..d260638c 100644
  	IN_CheckMouseState( in_mouseactive );
  }
  
-@@ -684,9 +711,13 @@ Host_InputFrame
+@@ -684,9 +713,13 @@ Host_InputFrame
  Called every frame, even if not generating commands
  ==================
  */
@@ -16838,7 +17989,7 @@ index 09dfa2a0..d260638c 100644
 +	Key_H9TypingFrame();
  }
 diff --git a/engine/client/parse/cl_parse.c b/engine/client/parse/cl_parse.c
-index 29acaf73..321fdf37 100644
+index 29acaf73..b905f593 100644
 --- a/engine/client/parse/cl_parse.c
 +++ b/engine/client/parse/cl_parse.c
 @@ -21,6 +21,7 @@ GNU General Public License for more details.
@@ -16858,7 +18009,18 @@ index 29acaf73..321fdf37 100644
  		{
  			CL_RegisterResources( &msg, cls.net_protocol );
  		}
-@@ -930,7 +931,11 @@ static void CL_ParseServerData( sizebuf_t *msg, connprotocol_t proto )
+@@ -524,6 +525,10 @@ static void CL_StartResourceDownloading( const char *pszMessage, qboolean bCusto
+ {
+ 	resourceinfo_t	ri;
+ 
++	// H9: a server sends its list in parts; the precache after an earlier one may have ended the join
++	if( cls.state == ca_disconnected )
++		return;
++
+ 	if( !COM_StringEmptyOrNULL( pszMessage ))
+ 		Con_DPrintf( "%s", pszMessage );
+ 
+@@ -930,7 +935,11 @@ static void CL_ParseServerData( sizebuf_t *msg, connprotocol_t proto )
  	}
  
  	if( !cls.changedemo )
@@ -16871,7 +18033,7 @@ index 29acaf73..321fdf37 100644
  	else if( !cls.demoplayback )
  		Key_SetKeyDest( key_menu );
  
-@@ -1355,7 +1360,7 @@ CL_UpdateUserinfo
+@@ -1355,7 +1364,7 @@ CL_UpdateUserinfo
  collect userinfo from all players
  ================
  */
@@ -16880,7 +18042,7 @@ index 29acaf73..321fdf37 100644
  {
  	int slot, id;
  	qboolean active;
-@@ -1368,7 +1373,8 @@ static void CL_UpdateUserinfo( sizebuf_t *msg, connprotocol_t proto )
+@@ -1368,7 +1377,8 @@ static void CL_UpdateUserinfo( sizebuf_t *msg, connprotocol_t proto )
  	}
  	else
  	{
@@ -16890,7 +18052,7 @@ index 29acaf73..321fdf37 100644
  		id = MSG_ReadLong( msg );	// unique user ID
  		active = MSG_ReadOneBit( msg ) ? true : false;
  	}
-@@ -1471,7 +1477,16 @@ CL_UpdateUserPings
+@@ -1471,7 +1481,16 @@ CL_UpdateUserPings
  collect pings and packet lossage from clients
  ================
  */
@@ -16907,7 +18069,7 @@ index 29acaf73..321fdf37 100644
  {
  	// a1ba: there was a MAX_PLAYERS check but it doesn't make sense
  	// because pings message always ends by null bit
-@@ -1480,7 +1495,7 @@ void CL_UpdateUserPings( sizebuf_t *msg )
+@@ -1480,7 +1499,7 @@ void CL_UpdateUserPings( sizebuf_t *msg )
  		if( !MSG_ReadOneBit( msg ))
  			break; // end of message
  
@@ -16916,7 +18078,15 @@ index 29acaf73..321fdf37 100644
  
  		if( unlikely( slot >= MAX_CLIENTS ))
  		{
-@@ -1729,6 +1744,7 @@ void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto )
+@@ -1691,6 +1710,7 @@ void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto )
+ 		if( !cl.video_prepped && !cl.audio_prepped )
+ 		{
+ 			Con_Printf( "Setting up renderer...\n" );
++			CL_H9Join_Renderer(); // H9: the join screen's stage (cl_h9join.c)
+ 
+ 			// load tempent sprites (glowshell, muzzleflashes etc)
+ 			CL_LoadClientSprites ();
+@@ -1729,6 +1749,7 @@ void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto )
  
  			// done with all resources, issue prespawn command.
  			// Include server count in case server disconnects and changes level during d/l
@@ -16924,7 +18094,7 @@ index 29acaf73..321fdf37 100644
  			MSG_BeginClientCmd( msg, clc_stringcmd );
  			if( proto == PROTO_GOLDSRC )
  			{
-@@ -2259,6 +2275,18 @@ void CL_ParseUserMessage( sizebuf_t *msg, int svc_num, connprotocol_t proto )
+@@ -2259,6 +2280,18 @@ void CL_ParseUserMessage( sizebuf_t *msg, int svc_num, connprotocol_t proto )
  		CL_ParseScreenFade( msg );
  		return;
  	}
@@ -16943,7 +18113,7 @@ index 29acaf73..321fdf37 100644
  
  	iSize = clgame.msg[i].size;
  
-@@ -2285,6 +2313,10 @@ void CL_ParseUserMessage( sizebuf_t *msg, int svc_num, connprotocol_t proto )
+@@ -2285,6 +2318,10 @@ void CL_ParseUserMessage( sizebuf_t *msg, int svc_num, connprotocol_t proto )
  			clgame.msg[i].name, iSize, clgame.msg[i].number );
  	}
  
@@ -16954,7 +18124,7 @@ index 29acaf73..321fdf37 100644
  	if( clgame.msg[i].func )
  	{
  		clgame.msg[i].func( clgame.msg[i].name, iSize, pbuf );
-@@ -2443,7 +2475,7 @@ qboolean CL_ParseCommonHLMessage( sizebuf_t *msg, connprotocol_t proto, int svc_
+@@ -2443,7 +2480,7 @@ qboolean CL_ParseCommonHLMessage( sizebuf_t *msg, connprotocol_t proto, int svc_
  		CL_ParseServerData( msg, proto );
  		break;
  	case svc_updateuserinfo:
@@ -16963,7 +18133,7 @@ index 29acaf73..321fdf37 100644
  		break;
  	case svc_particle:
  		CL_ParseParticles( msg, proto );
-@@ -2595,6 +2627,7 @@ void CL_ParseServerMessage( sizebuf_t *msg )
+@@ -2595,6 +2632,7 @@ void CL_ParseServerMessage( sizebuf_t *msg )
  				S_StopAllSounds( true );
  
  				Con_Printf( "Server changing, reconnecting\n" );
@@ -16971,7 +18141,7 @@ index 29acaf73..321fdf37 100644
  
  				if( cls.demoplayback )
  				{
-@@ -2641,6 +2674,12 @@ void CL_ParseServerMessage( sizebuf_t *msg )
+@@ -2641,6 +2679,12 @@ void CL_ParseServerMessage( sizebuf_t *msg )
  		case svc_pings:
  			CL_UpdateUserPings( msg );
  			break;
@@ -16999,6 +18169,18 @@ index 7103b84a..44166205 100644
  			CL_Drop ();
  			Host_AbortCurrentFrame ();
  			break;
+diff --git a/engine/client/sound/s_load.c b/engine/client/sound/s_load.c
+index 25e1e885..c05ca8ea 100644
+--- a/engine/client/sound/s_load.c
++++ b/engine/client/sound/s_load.c
+@@ -293,6 +293,7 @@ void S_EndRegistration( void )
+ 		if( !sfx->name[0] )
+ 			continue;
+ 		S_LoadSound( sfx );
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 	}
+ 	s_registering = false;
+ }
 diff --git a/engine/client/sound/s_main.c b/engine/client/sound/s_main.c
 index 2cd7030b..0be3c374 100644
 --- a/engine/client/sound/s_main.c
@@ -18458,7 +19640,7 @@ index d640a991..92a8c81e 100644
  	Cmd_ExecuteStringWithPrivilegeCheck( text, true );
  }
 diff --git a/engine/common/common.h b/engine/common/common.h
-index 8d471f11..ed5ec123 100644
+index 8d471f11..612b1801 100644
 --- a/engine/common/common.h
 +++ b/engine/common/common.h
 @@ -118,6 +118,7 @@ typedef enum instance_e
@@ -18479,6 +19661,16 @@ index 8d471f11..ed5ec123 100644
  #define MAX_SERVERINFO_STRING 512  // server handles too many settings. expand to 1024?
  #define MAX_PRINT_MSG         8192 // how many symbols can handle single call of Con_Printf or Con_DPrintf
  #define MAX_TOKEN             2048 // parse token length
+@@ -813,6 +817,9 @@ void Con_Init( void );
+ void SCR_Init( void );
+ void SCR_UpdateScreen( void );
+ void SCR_BeginLoadingPlaque( qboolean is_background );
++void CL_H9Join_Local( const char *map ); // H9: the join screen while this game's own server starts (cl_h9join.c)
++void CL_H9Join_Step( const char *stage, float loading );
++void CL_H9Join_Pump( void ); // H9: the join screen moves on, from inside anything that runs long in one frame
+ void SCR_CheckStartupVids( void );
+ void SCR_Shutdown( void );
+ void Con_Print( const char *txt );
 diff --git a/engine/common/con_utils.c b/engine/common/con_utils.c
 index 4766a7cd..e4a54cff 100644
 --- a/engine/common/con_utils.c
@@ -18747,7 +19939,7 @@ index 0084a31f..332c9e87 100644
  	// fill it cls.userinfo, svs.serverinfo
  	if( !Cvar_UpdateInfo( var, fixed_string, true ))
 diff --git a/engine/common/dedicated.c b/engine/common/dedicated.c
-index 4be46bd4..6785b4f1 100644
+index 4be46bd4..70764c2b 100644
 --- a/engine/common/dedicated.c
 +++ b/engine/common/dedicated.c
 @@ -106,6 +106,11 @@ void CL_Disconnect( void )
@@ -18760,6 +19952,28 @@ index 4be46bd4..6785b4f1 100644
 +}
 +
  void Host_Credits( void )
+ {
+ 
+@@ -121,6 +126,21 @@ void SCR_BeginLoadingPlaque( qboolean is_background )
+ 
+ }
+ 
++void CL_H9Join_Step( const char *stage, float loading )
++{
++
++}
++
++void CL_H9Join_Pump( void )
++{
++
++}
++
++void CL_H9Join_Local( const char *map )
++{
++
++}
++
+ void S_StopAllSounds( qboolean ambient )
  {
  
 diff --git a/engine/common/h9_overflowlog.c b/engine/common/h9_overflowlog.c
@@ -19057,18 +20271,20 @@ index 00000000..044abaa9
 +	return release;
 +}
 diff --git a/engine/common/host.c b/engine/common/host.c
-index 81ac9c38..74e18c65 100644
+index 81ac9c38..d77350cc 100644
 --- a/engine/common/host.c
 +++ b/engine/common/host.c
-@@ -672,6 +672,7 @@ void Host_Frame( double time )
+@@ -672,7 +672,9 @@ void Host_Frame( double time )
  	Host_GetCommands (); // dedicated in
  	Host_ServerFrame (); // server frame
  	Host_ClientFrame (); // client frame
 +	CL_Presence_Frame();
  	HTTP_Run();			 // both server and client
++	NET_H9P2P_Frame();	 // H9: the relay of players' own games
  	XRcon_Frame();
  
-@@ -1168,6 +1169,16 @@ static void Sys_Quit_f( void )
+ 	host.framecount++;
+@@ -1168,6 +1170,16 @@ static void Sys_Quit_f( void )
  	Sys_Quit( Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "command" );
  }
  
@@ -19085,7 +20301,7 @@ index 81ac9c38..74e18c65 100644
  /*
  =================
  Host_Main
-@@ -1182,8 +1193,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1182,8 +1194,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
  	pChangeGame = NULL;
  #endif
  
@@ -19096,7 +20312,15 @@ index 81ac9c38..74e18c65 100644
  
  	host.starttime = Platform_DoubleTime();
  
-@@ -1337,6 +1350,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1230,6 +1244,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+ 
+ 	Mod_Init();
+ 	NET_Init();
++	NET_H9P2P_Init();
+ 	NET_InitMasters();
+ 	Netchan_Init();
+ 
+@@ -1337,6 +1352,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
  	// check after all configs were executed
  	HPAK_CheckIntegrity( hpk_custom_file.string );
  
@@ -19104,7 +20328,7 @@ index 81ac9c38..74e18c65 100644
  	// main window message loop
  	while( host.status != HOST_CRASHED )
  	{
-@@ -1344,6 +1358,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1344,6 +1360,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
  		COM_Frame( newtime - oldtime );
  		oldtime = newtime;
  	}
@@ -19115,6 +20339,35 @@ index 81ac9c38..74e18c65 100644
  
  	return 0;
  }
+@@ -1391,6 +1411,7 @@ void Host_ShutdownWithReason( const char *reason )
+ 	SoundList_Shutdown();
+ 	Mod_Shutdown();
+ 	XRcon_Shutdown();
++	NET_H9P2P_Shutdown();
+ 	NET_Shutdown();
+ 	HTTP_Shutdown();
+ 	Host_FreeCommon();
+diff --git a/engine/common/host_state.c b/engine/common/host_state.c
+index a10185a9..cd2042dd 100644
+--- a/engine/common/host_state.c
++++ b/engine/common/host_state.c
+@@ -165,12 +165,16 @@ static void Host_RunFrame( double time )
+ 		break;
+ 	case STATE_LOAD_GAME:
+ 	case STATE_LOAD_LEVEL:
++		if( !GameState->backgroundMap )
++			CL_H9Join_Local( GameState->levelName ); // H9: the join screen, before the load begins (cl_h9join.c)
+ 		SCR_BeginLoadingPlaque( GameState->backgroundMap );
+ 		// intentionally fallthrough
+ 	case STATE_GAME_SHUTDOWN:
+ 		Host_SetState( STATE_GAME_SHUTDOWN, false );
+ 		break;
+ 	case STATE_CHANGELEVEL:
++		if( !GameState->backgroundMap )
++			CL_H9Join_Local( GameState->levelName );
+ 		SCR_BeginLoadingPlaque( GameState->backgroundMap );
+ 		Host_SetState( GameState->nextstate, true );
+ 		break;
 diff --git a/engine/common/http/net_http_tls.c b/engine/common/http/net_http_tls.c
 index 0e929a7e..0be1dbb9 100644
 --- a/engine/common/http/net_http_tls.c
@@ -19153,19 +20406,21 @@ index 3b34ce1a..8e10aceb 100644
  static inline void HTTP_TlsFree( tlsctx_t *ctx ) { }
  static inline int HTTP_TlsHandshake( tlsctx_t *ctx ) { return HTTP_TLS_ERROR; }
 diff --git a/engine/common/http/net_http_xash.c b/engine/common/http/net_http_xash.c
-index 2f26bd93..f50d62e3 100644
+index 2f26bd93..4db8061f 100644
 --- a/engine/common/http/net_http_xash.c
 +++ b/engine/common/http/net_http_xash.c
-@@ -159,6 +159,8 @@ typedef struct httpfile_s
+@@ -159,7 +159,10 @@ typedef struct httpfile_s
  	size_t   mem_size;
  	size_t   mem_cap;
  	http_memory_cb_t mem_cb;
 +	int      mem_flags; // H9: HTTP_MEM_* from HTTP_GetToMemoryEx
 +	int      mem_status; // H9: the HTTP status the answer had, 0 while none was read (HTTP_MemoryStatus)
  	void    *mem_user;
++	char    *mem_post; // H9: HTTP_PostToMemory: the request after its User-Agent line, headers and body
  	char     url[1024];
  
-@@ -201,6 +203,9 @@ static int HTTP_FileDecompress( httpfile_t *file );
+ 	char query_backup[1024];
+@@ -201,6 +204,9 @@ static int HTTP_FileDecompress( httpfile_t *file );
  static httpserver_t *HTTP_ParseURL( const char *url_, qboolean full_path );
  static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location );
  
@@ -19175,7 +20430,7 @@ index 2f26bd93..f50d62e3 100644
  /*
  ==============
  HTTP_FreeFile
-@@ -243,7 +248,11 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
+@@ -243,7 +249,11 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
  	if( file->to_memory )
  	{
  		if( file->mem_cb )
@@ -19187,7 +20442,20 @@ index 2f26bd93..f50d62e3 100644
  
  		if( file->mem_data )
  		{
-@@ -337,11 +346,86 @@ static int HTTP_FileQueue( httpfile_t *file )
+@@ -251,6 +261,12 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
+ 			file->mem_data = NULL;
+ 		}
+ 
++		if( file->mem_post )
++		{
++			Mem_Free( file->mem_post );
++			file->mem_post = NULL;
++		}
++
+ 		if( file->own_server && file->server )
+ 		{
+ 			Mem_Free( file->server );
+@@ -337,11 +353,86 @@ static int HTTP_FileQueue( httpfile_t *file )
  	return 1;
  }
  
@@ -19274,7 +20542,7 @@ index 2f26bd93..f50d62e3 100644
  		file->pfn_process = HTTP_FileCreateSocket;
  		return 1;
  	}
-@@ -379,6 +463,10 @@ static int HTTP_FileResolveNS( httpfile_t *file )
+@@ -379,6 +470,10 @@ static int HTTP_FileResolveNS( httpfile_t *file )
  	file->server->addr = file->addr;
  	file->server->resolved = true;
  
@@ -19285,7 +20553,33 @@ index 2f26bd93..f50d62e3 100644
  	file->pfn_process = HTTP_FileCreateSocket;
  	return 1;
  }
-@@ -461,6 +549,14 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
+@@ -432,7 +527,16 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
+ 
+ 	const char *path_suffix = file->url_in_server ? "" : file->path;
+ 
+-	if( file->to_memory )
++	if( file->mem_post )
++	{
++		file->query_length = Q_snprintf( file->buf, MAX_HTTP_BUFFER_SIZE + 1,
++			"POST %s HTTP/1.1\r\n"
++			"Host: %s:%d\r\n"
++			"User-Agent: %s\r\n"
++			"%s",
++			file->server->path, file->server->host, file->server->port, useragent, file->mem_post );
++	}
++	else if( file->to_memory )
+ 	{
+ 		file->query_length = Q_snprintf( file->buf, MAX_HTTP_BUFFER_SIZE + 1,
+ 			"GET %s%s HTTP/1.1\r\n"
+@@ -455,12 +559,21 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
+ 			file->server->host, file->server->port,
+ 			useragent );
+ 	}
+-	Q_strncpy( file->query_backup, file->buf, sizeof( file->query_backup ));
++	if( !file->mem_post ) // H9: what is posted may hold a secret: it is never printed
++		Q_strncpy( file->query_backup, file->buf, sizeof( file->query_backup ));
+ 	file->bytes_sent = 0;
+ 	file->header_size = 0;
  
  	if( file->server->secure )
  	{
@@ -19300,7 +20594,16 @@ index 2f26bd93..f50d62e3 100644
  		file->tls = HTTP_TlsNew( file->socket, file->server->host );
  		if( !file->tls )
  		{
-@@ -1029,6 +1125,7 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
+@@ -587,7 +700,7 @@ static int HTTP_FileSendRequest( httpfile_t *file )
+ 
+ 		if( file->bytes_sent >= file->query_length )
+ 		{
+-			if( http_show_headers.value )
++			if( http_show_headers.value && !file->mem_post )
+ 				Con_Reportf( "HTTP: Request sent! (size %d data %s)\n", file->bytes_sent, file->buf );
+ 			else
+ 				Con_Reportf( "HTTP: Request sent!\n" );
+@@ -1029,6 +1142,7 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
  					if( Q_isdigit( tmp ))
  						num = Q_atoi( tmp );
  				}
@@ -19308,7 +20611,7 @@ index 2f26bd93..f50d62e3 100644
  
  				if( num != 200 )
  				{
-@@ -1279,6 +1376,28 @@ void HTTP_Run( void )
+@@ -1279,6 +1393,28 @@ void HTTP_Run( void )
  	HTTP_AutoClean();
  }
  
@@ -19337,11 +20640,10 @@ index 2f26bd93..f50d62e3 100644
  /*
  ===================
  HTTP_AddDownload
-@@ -1333,6 +1452,18 @@ and handed to the callback when the request completes (success or failure).
- ===================
+@@ -1334,6 +1470,37 @@ and handed to the callback when the request completes (success or failure).
  */
  qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata )
-+{
+ {
 +	return HTTP_GetToMemoryEx( url, cb, userdata, 0 );
 +}
 +
@@ -19353,10 +20655,30 @@ index 2f26bd93..f50d62e3 100644
 +===================
 +*/
 +qboolean HTTP_GetToMemoryEx( const char *url, http_memory_cb_t cb, void *userdata, int flags )
- {
++{
++	return HTTP_PostToMemory( url, NULL, NULL, cb, userdata, flags );
++}
++
++/*
++===================
++HTTP_PostToMemory
++
++H9: the request of HTTP_GetToMemoryEx, as a POST when there is a json text
++===================
++*/
++qboolean HTTP_PostToMemory( const char *url, const char *header, const char *json, http_memory_cb_t cb, void *userdata, int flags )
++{
++	// its path, host and User-Agent are in front of it in the one buffer
++	if( json && Q_strlen( json ) + Q_strlen( header ? header : "" ) > MAX_HTTP_BUFFER_SIZE / 2 )
++	{
++		Con_Printf( S_ERROR "%s: the request is too long\n", __func__ );
++		return false;
++	}
++
  	if( Q_strpbrk( url, "\r\n" ))
  	{
-@@ -1348,6 +1479,13 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
+ 		Con_Printf( S_ERROR "%s: refused, URL contains CRLF\n", __func__ );
+@@ -1348,6 +1515,13 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
  		return false;
  	}
  
@@ -19370,7 +20692,7 @@ index 2f26bd93..f50d62e3 100644
  	httpfile_t *httpfile = Mem_Calloc( http_mempool, sizeof( *httpfile ));
  
  	httpfile->size = -1;
-@@ -1358,6 +1496,7 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
+@@ -1358,16 +1532,38 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
  	httpfile->to_memory = true;
  	httpfile->mem_cb = cb;
  	httpfile->mem_user = userdata;
@@ -19378,7 +20700,18 @@ index 2f26bd93..f50d62e3 100644
  	httpfile->pfn_process = HTTP_FileQueue;
  	Q_strncpy( httpfile->url, url, sizeof( httpfile->url ));
  	// file->path is empty; the full path lives in server->path
-@@ -1368,6 +1507,19 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
+ 
++	if( json )
++	{
++		size_t size = Q_strlen( json ) + Q_strlen( header ? header : "" ) + 128;
++
++		httpfile->mem_post = Mem_Malloc( http_mempool, size );
++		Q_snprintf( httpfile->mem_post, size, "Accept: */*\r\nContent-Type: application/json\r\nContent-Length: %d\r\n%s\r\n%s", (int)Q_strlen( json ), header ? header : "", json );
++	}
++
+ 	httpfile->next = http.first_file;
+ 	http.first_file = httpfile;
+ 
  	return true;
  }
  
@@ -19398,6 +20731,15 @@ index 2f26bd93..f50d62e3 100644
  /*
  ===============
  HTTP_Download_f
+@@ -1469,7 +1665,7 @@ static httpserver_t *HTTP_ParseURL( const char *url_, qboolean full_path )
+ 
+ static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location )
+ {
+-	if( !location || !*location )
++	if( !location || !*location || file->mem_post )
+ 		return false;
+ 
+ 	if( file->redirects_followed >= http_max_redirects.value )
 diff --git a/engine/common/infostring.c b/engine/common/infostring.c
 index 7b8c44c6..9dc60c8f 100644
 --- a/engine/common/infostring.c
@@ -19459,10 +20801,46 @@ index 7b8c44c6..9dc60c8f 100644
  		// no more room in buffer to add key/value
  		if( Info_IsKeyImportant( key ))
 diff --git a/engine/common/mod_bmodel.c b/engine/common/mod_bmodel.c
-index d1fe48e2..466533af 100644
+index d1fe48e2..c82a4b75 100644
 --- a/engine/common/mod_bmodel.c
 +++ b/engine/common/mod_bmodel.c
-@@ -2640,6 +2640,31 @@ static void Mod_TextureReplacementReport( const char *modelname, const char *tex
+@@ -2154,6 +2154,8 @@ static void Mod_SetupSubmodels( model_t *mod, dbspmodel_t *bmod )
+ 	{
+ 		dmodel_t *bm = &mod->submodels[i];
+ 
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++
+ 		// hull 0 is just shared across all bmodels
+ 		mod->hulls[0].firstclipnode = bm->headnode[0];
+ 		mod->hulls[0].lastclipnode = bm->headnode[0]; // need to be real count
+@@ -2216,10 +2218,14 @@ static void Mod_SetupSubmodels( model_t *mod, dbspmodel_t *bmod )
+ 
+ 		if( i < mod->numsubmodels - 1 )
+ 		{
+-			char	name[8];
++			char	name[MAX_QPATH];
+ 
+ 			// duplicate the basic information
+-			Q_snprintf( name, sizeof( name ), "*%i", i + 1 );
++			// H9 (engine-h9-subbsp.patch): a sub-BSP's submodels are named after its file, "maps/x.bsp*1", so they never
++			// take the world's own "*1".."*N" (Mod_FindName would hand back the world's and overwrite them)
++			if( bmod->isworld )
++				Q_snprintf( name, sizeof( name ), "*%i", i + 1 );
++			else Q_snprintf( name, sizeof( name ), "%s*%i", world->name, i + 1 );
+ 			model_t *submod = Mod_FindName( name, true );
+ 			*submod = *mod;
+ 			Q_strncpy( submod->name, name, sizeof( submod->name ));
+@@ -2253,8 +2259,7 @@ static void Mod_LoadSubmodels( model_t *mod, dbspmodel_t *bmod )
+ 	mod->submodels = out;
+ 	dmodel_t *in = bmod->submodels;
+ 
+-	if( bmod->isworld )
+-		refState.max_surfaces = 0;
++	// the list only grows: a sub-BSP that stays loaded from the last map is not read again, and its faces need their room here too
+ 	int oldmaxfaces = refState.max_surfaces;
+ 
+ 	for( int i = 0; i < bmod->numsubmodels; i++, in++, out++ )
+@@ -2640,6 +2645,31 @@ static void Mod_TextureReplacementReport( const char *modelname, const char *tex
  		Con_Printf( "Looking for %s:%s%s tex replacement..." S_RED "FAIL (%s)\n", modelname, texname, type, foundpath );
  }
  
@@ -19494,7 +20872,7 @@ index d1fe48e2..466533af 100644
  static qboolean Mod_SearchForTextureReplacement( char *out, size_t size, const char *modelname, const char *texname, const char *type )
  {
  	const char *subdirs[] = { modelname, "common" };
-@@ -2649,7 +2674,7 @@ static qboolean Mod_SearchForTextureReplacement( char *out, size_t size, const c
+@@ -2649,7 +2679,7 @@ static qboolean Mod_SearchForTextureReplacement( char *out, size_t size, const c
  		if( Q_snprintf( out, size, "materials/%s/%s%s.tga", subdirs[i], texname, type ) < 0 )
  			continue; // truncated name
  
@@ -19503,7 +20881,18 @@ index d1fe48e2..466533af 100644
  			return true; // found, load it
  	}
  
-@@ -3701,6 +3726,63 @@ static void Mod_CalcPHS( model_t *mod )
+@@ -3001,7 +3031,10 @@ static void Mod_LoadTexture( model_t *mod, dbspmodel_t *bmod, int textureIndex )
+ static void Mod_LoadAllTextures( model_t *mod, dbspmodel_t *bmod )
+ {
+ 	for( int i = 0; i < mod->numtextures; i++ )
++	{
+ 		Mod_LoadTexture( mod, bmod, i );
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++	}
+ }
+ 
+ static void Mod_SequenceAnimatedTexture( model_t *mod, int baseTextureIndex )
+@@ -3701,6 +3734,63 @@ static void Mod_CalcPHS( model_t *mod )
  	if( !mod->visdata )
  		return;
  
@@ -19567,7 +20956,7 @@ index d1fe48e2..466533af 100644
  #if defined( HAVE_OPENMP )
  	Con_Reportf( "Building PHS in %d threads...\n", omp_get_max_threads( ));
  #else
-@@ -3769,6 +3851,18 @@ static void Mod_CalcPHS( model_t *mod )
+@@ -3769,6 +3859,18 @@ static void Mod_CalcPHS( model_t *mod )
  
  	// since I can't predict at which spot compressed array
  	// should be put, this loop is single threaded
@@ -19586,13 +20975,143 @@ index d1fe48e2..466533af 100644
  	for( i = 0; i < count; i++ )
  	{
  		const byte *src = &uncompressed_phs[rowbytes * i];
-@@ -3776,7 +3870,6 @@ static void Mod_CalcPHS( model_t *mod )
+@@ -3776,7 +3878,6 @@ static void Mod_CalcPHS( model_t *mod )
  
  		size_t compressed_size = Mod_CompressPVS( temp_compressed_row, src, rowbytes );
  
 -		world.compressed_phs = Mem_Realloc( mod->mempool, world.compressed_phs, total_compressed_size + compressed_size );
  		memcpy( &world.compressed_phs[total_compressed_size], temp_compressed_row, compressed_size );
  		world.phsofs[i]	= total_compressed_size;
+ 
+@@ -4234,7 +4335,8 @@ static qboolean Mod_LoadBmodelLumps( model_t *mod, byte *mod_base, size_t buffer
+ 	}
+ 	bmod->isworld = isworld;
+ 	bmod->isbsp30ext = FBitSet( flags, LUMP_BSP30EXT );
+-	bmod->hulls32bit = bmod->version == QBSP2_VERSION || ( !isworld && world.version == QBSP2_VERSION );
++	// the traces read every hull in the world's format, so any other BSP takes that one, whatever its own (engine-h9-subbsp.patch)
++	bmod->hulls32bit = ( isworld ? bmod->version : world.version ) == QBSP2_VERSION;
+ 	fs_offset_t bspx_header_offset = Mod_FindBSPX( mod_base, bufferlen );
+ 
+ 	// loading base lumps
+@@ -4275,16 +4377,28 @@ static qboolean Mod_LoadBmodelLumps( model_t *mod, byte *mod_base, size_t buffer
+ 	Mod_LoadTextures( mod, bmod );
+ 	Mod_LoadVisibility( mod, bmod );
+ 	Mod_LoadTexInfo( mod, bmod );
++	CL_H9Join_Pump();
+ 	Mod_LoadSurfaces( mod, bmod );
++	CL_H9Join_Pump();
+ 	Mod_LoadLighting( mod, bmod );
++	CL_H9Join_Pump();
+ 	Mod_LoadMarkSurfaces( mod, bmod );
+ 	Mod_LoadLeafs( mod, bmod );
+ 	Mod_LoadNodes( mod, bmod );
+ 	Mod_LoadClipnodes( mod, bmod );
+ 
++	if( bmod->version == QBSP2_VERSION && !bmod->hulls32bit && ( mod->numnodes > MAX_MAP_CLIPNODES_HLBSP || ( mod->numclipnodes > MAX_MAP_CLIPNODES_HLBSP )))
++	{
++		Con_Printf( S_ERROR "%s has too many clipnodes for a map that is not BSP2\n", mod->name );
++		Mem_Free( bmod );
++		return false;
++	}
++
+ 	// preform some post-initalization
++	CL_H9Join_Pump();
+ 	Mod_MakeHull0( mod, bmod );
+ 	Mod_SetupSubmodels( mod, bmod );
++	CL_H9Join_Pump();
+ 
+ 	if( isworld )
+ 	{
+diff --git a/engine/common/model.c b/engine/common/model.c
+index b93b896a..56f80798 100644
+--- a/engine/common/model.c
++++ b/engine/common/model.c
+@@ -72,7 +72,7 @@ static void Mod_Modellist_f( void )
+ 			color_str = S_MAGENTA;
+ 			break;
+ 		case mod_brush:
+-			color_str = mod->name[0] == '*' ? S_CYAN : S_BLUE;
++			color_str = Q_strchr( mod->name, '*' ) ? S_CYAN : S_BLUE;
+ 			break;
+ 		default:
+ 			color_str = S_RED;
+@@ -115,8 +115,8 @@ Mod_FreeUserData
+ */
+ static void Mod_FreeUserData( model_t *mod )
+ {
+-	// ignore submodels and freed models
+-	if( mod->needload == NL_UNREFERENCED || mod->name[0] == '*' )
++	// ignore submodels and freed models ("*N" of the world, "maps/x.bsp*N" of a sub-BSP: engine-h9-subbsp.patch)
++	if( mod->needload == NL_UNREFERENCED || Q_strchr( mod->name, '*' ))
+ 		return;
+ 
+ 	if( Host_IsDedicated() )
+@@ -144,7 +144,7 @@ void Mod_FreeModel( model_t *mod )
+ 	if( !mod || mod->needload == NL_UNREFERENCED )
+ 		return;
+ 
+-	if( mod->type != mod_brush || mod->name[0] != '*' )
++	if( mod->type != mod_brush || !Q_strchr( mod->name, '*' ))
+ 	{
+ 		Mod_FreeUserData( mod );
+ 		Mem_FreePool( &mod->mempool );
+@@ -256,7 +256,7 @@ model_t *Mod_FindName( const char *filename, qboolean trackCRC )
+ 	{
+ 		if( !Q_stricmp( mod->name, modname ))
+ 		{
+-			if( mod->mempool || mod->name[0] == '*' )
++			if( mod->mempool || Q_strchr( mod->name, '*' ))
+ 				mod->needload = NL_PRESENT;
+ 			else
+ 				mod->needload = NL_NEEDS_LOADED;
+@@ -308,8 +308,10 @@ static model_t *Mod_LoadModel( model_t *mod, qboolean crash )
+ 		return NULL;
+ 	}
+ 
+-	// check if already loaded (or inline bmodel)
+-	if( mod->mempool || mod->name[0] == '*' )
++	CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++
++	// check if already loaded (or inline bmodel, the world's or a sub-BSP's: engine-h9-subbsp.patch)
++	if( mod->mempool || Q_strchr( mod->name, '*' ))
+ 	{
+ 		mod->needload = NL_PRESENT;
+ 		return mod;
+@@ -475,7 +477,7 @@ static void Mod_PurgeStudioCache( void )
+ 		if( mod_known[i].type == mod_studio )
+ 			mod_known[i].submodels = NULL;
+ 
+-		if( mod_known[i].name[0] == '*' )
++		if( Q_strchr( mod_known[i].name, '*' ))
+ 			Mod_FreeModel( &mod_known[i] );
+ 		else
+ 			mod_known[i].needload = NL_FREE_UNUSED;
+@@ -498,6 +500,8 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
+ 	if( !Q_stricmp( mod_known->name, name ))
+ 		return mod_known;
+ 
++	qboolean hulls32bit = world.version == QBSP2_VERSION;
++
+ 	// free sequence files on studiomodels
+ 	Mod_PurgeStudioCache();
+ 
+@@ -509,6 +513,17 @@ model_t *Mod_LoadWorld( const char *name, qboolean preload )
+ 
+ 	ASSERT( pworld == mod_known );
+ 
++	// BSP models kept from the last map have their hulls in its format: in the other one a trace through them never ends
++	// (the "*N" here are this map's own: Mod_PurgeStudioCache freed the last map's)
++	if( hulls32bit != ( world.version == QBSP2_VERSION ))
++	{
++		for( int i = 1; i < mod_numknown; i++ )
++		{
++			if( mod_known[i].needload != NL_UNREFERENCED && mod_known[i].type == mod_brush && !Q_strchr( mod_known[i].name, '*' ))
++				Mod_FreeModel( &mod_known[i] );
++		}
++	}
++
+ 	return pworld;
+ }
  
 diff --git a/engine/common/msr_webauth.h b/engine/common/msr_webauth.h
 new file mode 100644
@@ -19830,6 +21349,23 @@ index 287ef3b2..9b0d66cc 100644
  	"svc_resourcelocation",
  	"svc_querycvarvalue",
  	"svc_querycvarvalue2",
+diff --git a/engine/common/net_chan.c b/engine/common/net_chan.c
+index bd54e905..b2f7d8ec 100644
+--- a/engine/common/net_chan.c
++++ b/engine/common/net_chan.c
+@@ -166,8 +166,10 @@ void Netchan_Init( void )
+ {
+ 	char buf[32];
+ 
+-	// pick a port value that should be nice and random
+-	int port = COM_RandomLong( 1, 65535 );
++	// the random numbers begin with the time in whole seconds: games that start in the same second need the clock's small part too,
++	// or a server takes two players behind one address for one who connects again
++	int port = COM_RandomLong( 1, 65535 ) ^ (int)((uint64_t)( Platform_DoubleTime() * 1000000.0 ) & 0xFFFF );
++	if( port < 1 ) port = 1;
+ 	Q_snprintf( buf, sizeof( buf ), "%i", port );
+ 
+ 	Cvar_RegisterVariable( &net_showpackets );
 diff --git a/engine/common/net_encode.c b/engine/common/net_encode.c
 index 64bc35e7..a91ca9d4 100644
 --- a/engine/common/net_encode.c
@@ -19978,8 +21514,772 @@ index 64bc35e7..a91ca9d4 100644
  	return true;
  }
  
+diff --git a/engine/common/net_h9p2p.c b/engine/common/net_h9p2p.c
+new file mode 100644
+index 00000000..eebd8342
+--- /dev/null
++++ b/engine/common/net_h9p2p.c
+@@ -0,0 +1,758 @@
++/*
++net_h9p2p.c - H9: a player's own game that others join through havoc9.org's relay (docs/P2P_JOIN.txt)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++A ship in open space runs on a player's PC, behind a router. Its server and everybody who comes aboard
++each open one UDP socket to the relay (p2p/lib/service.js), and the relay passes the game's packets on.
++Nobody opens a port, and nobody learns anybody's address. The rest of the engine does not know of it:
++
++  the host    Its server plugin asks the site for a session, in a call signed with the server's key, and
++              gives the answer to h9_p2p_host. A guest is a player at 127.100.x.y to the game.
++  the guest   cl_h9ships.c asks the site to let the player aboard a ship, and gives the answer to
++              NET_H9P2P_Join. The game connects to an address of 240.72.57.0/24, which no network has:
++              the one the site made for that server. The player's id and proof are made for it as for
++              any other server's address.
++
++A packet of the relay (p2p/lib/wire.js), numbers big-endian:
++    0  magic 0xA9    1  type    2  flags    3  zero    4  flow (4)    8  number (8)    16  payload
++  and 8 bytes of HMAC-SHA256 over all of that, with the key of this end and flow. The host's key for a
++  flow is HMAC-SHA256(the session's key, "h9p2p-h" + flow), so it knows a new guest by the first packet
++  that verifies. What does not verify, or was seen, is dropped.
++
++A game packet longer than H9P_PART goes as parts: -9, its id (2), the part (1), how many (1), and the
++bytes. No game packet begins with -9.
++
++A test builds this file alone, with H9_P2P_SELFTEST defined and the engine's few calls supplied.
++*/
++
++#include <time.h>
++#ifndef H9_P2P_SELFTEST
++#include "common.h"
++#include "netchan.h"
++#include "net_ws.h"
++#include "net_ws_private.h"
++#if !XASH_DEDICATED
++#include "client.h"
++#endif
++#endif
++
++#if !XASH_EMSCRIPTEN
++
++#define H9_IDPROOF_SELFTEST
++#include "../client/cl_idproof.c"
++#undef H9_IDPROOF_SELFTEST
++
++#define H9P_MAGIC      0xA9
++#define H9P_HEADER     16
++#define H9P_TAG        8
++#define H9P_MIN        ( H9P_HEADER + H9P_TAG )
++#define H9P_HELLO_SIZE 96     // a HELLO is at least this long
++#define H9P_PART       1400   // bytes of a game packet in one packet of the relay
++#define H9P_PARTS      48
++#define H9P_PACKET     ( H9P_MIN + H9P_PART + 8 )
++#define H9P_WINDOW     1024   // how far back a number may come late
++#define H9P_GUESTS     32
++#define H9P_HELLO_WAIT 1.0    // seconds between two HELLOs until one is answered
++#define H9P_HELLO_KEEP 8.0    // and then
++#define H9P_LOST       30.0   // seconds without any answer: the relay is gone
++#define H9P_IDLE       60.0   // seconds without a packet of a guest: his place is free
++
++enum
++{
++	H9P_HELLO = 1,
++	H9P_HELLO_ACK,
++	H9P_DATA,
++	H9P_PEER_INFO,
++	H9P_PUNCH,
++	H9P_PUNCH_ACK,
++	H9P_KEEPALIVE,
++	H9P_CLOSE
++};
++
++#define H9P_F_HOST 1 // the packet comes from the host's side
++
++// the states of an end, as _h9p2p_host and _h9p2p_join have them
++enum
++{
++	H9P_OFF = 0,
++	H9P_ASKING,  // no answer from the relay yet
++	H9P_UP,
++	H9P_GONE     // it was up, and is not any more
++};
++
++// the other side of one flow
++typedef struct
++{
++	uint32_t flow;    // 0: free
++	uint8_t  key[32];
++	netadr_t adr;     // who he is to the game
++	double   seen;
++
++	// numbers seen
++	uint64_t top;
++	uint8_t  bits[H9P_WINDOW / 8];
++	qboolean any;
++
++	// a packet that comes in parts
++	uint16_t in_id;
++	uint16_t out_id;
++	int      in_parts, in_have;
++	size_t   in_size;
++	uint8_t  in_got[H9P_PARTS];
++	uint8_t  *in_data; // H9P_PARTS * H9P_PART bytes, once he sends one
++} h9p_peer_t;
++
++typedef struct
++{
++	int        state;
++	int        sock;        // -1: none
++	char       relay[128];  // its name and port
++	netadr_t   relay_adr;
++	qboolean   relay_known;
++	uint32_t   flow;        // the host's control flow, or the guest's flow
++	uint8_t    key[32];
++	uint64_t   number;      // of the next packet out: one count for every flow of this end
++	double     next_hello;
++	double     heard;       // the last packet that verified
++} h9p_end_t;
++
++static struct
++{
++	h9p_end_t  host;
++	h9p_peer_t guests[H9P_GUESTS];
++	uint16_t   next_guest;  // 127.100.x.y
++
++	h9p_end_t  join;
++	h9p_peer_t server;
++	int        why;         // the reason of the relay's CLOSE
++} h9p = { .host.sock = -1, .join.sock = -1 };
++
++static CVAR_DEFINE( h9p2p_host, "_h9p2p_host", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: this game's relay session: 0 none, 1 no answer yet, 2 up, 3 lost (set by the engine, net_h9p2p.c)" );
++static CVAR_DEFINE( h9p2p_join, "_h9p2p_join", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the relay to the game this player joined: 0 none, 1 no answer yet, 2 up, 3 lost (set by the engine, net_h9p2p.c)" );
++static CVAR_DEFINE_AUTO( sv_h9_relayonly, "0", FCVAR_PRIVILEGED, "H9: 1: nobody joins this game but its own player and those who come through havoc9.org's relay (a ship in open space; the roleplay plugins set it)" );
++
++/*
++==============================================================================
++
++	PACKETS
++
++==============================================================================
++*/
++
++static void H9P_Put32( uint8_t *p, uint32_t v )
++{
++	p[0] = v >> 24;
++	p[1] = v >> 16;
++	p[2] = v >> 8;
++	p[3] = v;
++}
++
++static uint32_t H9P_Get32( const uint8_t *p )
++{
++	return ((uint32_t)p[0] << 24 ) | ((uint32_t)p[1] << 16 ) | ((uint32_t)p[2] << 8 ) | p[3];
++}
++
++static qboolean H9P_SameTag( const uint8_t *a, const uint8_t *b )
++{
++	uint8_t d = 0;
++
++	for( int i = 0; i < H9P_TAG; i++ )
++		d |= a[i] ^ b[i];
++	return d == 0;
++}
++
++static void H9P_FlowKey( const uint8_t session[32], uint32_t flow, uint8_t out[32] )
++{
++	uint8_t text[11];
++
++	memcpy( text, "h9p2p-h", 7 );
++	H9P_Put32( text + 7, flow );
++	H9_HmacSha256( session, 32, text, sizeof( text ), out );
++}
++
++static void H9P_Out( h9p_end_t *e, int type, uint32_t flow, const uint8_t key[32], const void *head, size_t headlen, const void *data, size_t len )
++{
++	uint8_t buf[H9P_PACKET], mac[32];
++	struct sockaddr_storage to = { 0 };
++	size_t n = H9P_HEADER;
++
++	if( e->sock < 0 || !e->relay_known || headlen + len > H9P_PART + 8 )
++		return;
++
++	buf[0] = H9P_MAGIC;
++	buf[1] = type;
++	buf[2] = e == &h9p.host ? H9P_F_HOST : 0;
++	buf[3] = 0;
++	H9P_Put32( buf + 4, flow );
++	H9P_Put32( buf + 8, (uint32_t)( e->number >> 32 ));
++	H9P_Put32( buf + 12, (uint32_t)e->number );
++	e->number++;
++	if( headlen )
++		memcpy( buf + n, head, headlen );
++	n += headlen;
++	if( len )
++		memcpy( buf + n, data, len );
++	n += len;
++	H9_HmacSha256( key, 32, buf, n, mac );
++	memcpy( buf + n, mac, H9P_TAG );
++	n += H9P_TAG;
++
++	NET_NetadrToSockadr( &e->relay_adr, &to );
++	sendto( e->sock, (const char *)buf, (int)n, 0, (const struct sockaddr *)&to, sizeof( struct sockaddr_in ));
++}
++
++static void H9P_SendHello( h9p_end_t *e )
++{
++	uint8_t pad[H9P_HELLO_SIZE - H9P_MIN] = { 0 };
++
++	H9P_Out( e, H9P_HELLO, e->flow, e->key, NULL, 0, pad, sizeof( pad ));
++}
++
++// whether the number is new, and it is noted
++static qboolean H9P_Fresh( h9p_peer_t *p, uint64_t n )
++{
++	if( !p->any || n > p->top )
++	{
++		if( !p->any || n - p->top >= H9P_WINDOW )
++			memset( p->bits, 0, sizeof( p->bits ));
++		else for( uint64_t i = p->top + 1; i <= n; i++ )
++			p->bits[( i % H9P_WINDOW ) / 8] &= ~( 1 << ( i % 8 ));
++		p->top = n;
++		p->any = true;
++	}
++	else if( p->top - n >= H9P_WINDOW || ( p->bits[( n % H9P_WINDOW ) / 8] & ( 1 << ( n % 8 ))))
++		return false;
++
++	p->bits[( n % H9P_WINDOW ) / 8] |= 1 << ( n % 8 );
++	return true;
++}
++
++static void H9P_Forget( h9p_peer_t *p )
++{
++	if( p->in_data )
++		free( p->in_data );
++	memset( p, 0, sizeof( *p ));
++}
++
++// The game packet in a payload: its size, or 0 while parts of it are missing. maxsize: what out takes
++static size_t H9P_Whole( h9p_peer_t *p, const uint8_t *in, size_t len, uint8_t *out, size_t maxsize )
++{
++	static const uint8_t mark[4] = { 0xF7, 0xFF, 0xFF, 0xFF }; // -9
++	const int part = len > 8 ? in[6] : 0, parts = len > 8 ? in[7] : 0;
++	const uint16_t id = len > 8 ? ( in[4] << 8 ) | in[5] : 0;
++
++	if( len < 4 || memcmp( in, mark, 4 ))
++	{
++		if( len > maxsize )
++			return 0;
++		memcpy( out, in, len );
++		return len;
++	}
++
++	in += 8;
++	if( len <= 8 || parts < 2 || parts > H9P_PARTS || part >= parts )
++		return 0;
++	len -= 8;
++	if( part == parts - 1 ? len > H9P_PART : len != H9P_PART )
++		return 0;
++	if( !p->in_data && !( p->in_data = malloc( H9P_PARTS * H9P_PART )))
++		return 0;
++
++	if( id != p->in_id || parts != p->in_parts )
++	{
++		p->in_id = id;
++		p->in_parts = parts;
++		p->in_have = 0;
++		p->in_size = 0;
++		memset( p->in_got, 0, sizeof( p->in_got ));
++	}
++	if( p->in_got[part] )
++		return 0;
++	p->in_got[part] = 1;
++	p->in_have++;
++	p->in_size += len;
++	memcpy( p->in_data + part * H9P_PART, in, len );
++	if( p->in_have < parts )
++		return 0;
++
++	p->in_parts = 0;
++	if( p->in_size > maxsize )
++		return 0;
++	memcpy( out, p->in_data, p->in_size );
++	return p->in_size;
++}
++
++static void H9P_SendGame( h9p_end_t *e, h9p_peer_t *p, const uint8_t *data, size_t len )
++{
++	uint8_t head[8] = { 0xF7, 0xFF, 0xFF, 0xFF };
++	const size_t parts = ( len + H9P_PART - 1 ) / H9P_PART;
++
++	if( len <= H9P_PART )
++	{
++		H9P_Out( e, H9P_DATA, p->flow, p->key, NULL, 0, data, len );
++		return;
++	}
++	if( parts > H9P_PARTS )
++		return;
++
++	p->out_id++;
++	head[4] = p->out_id >> 8;
++	head[5] = p->out_id & 255;
++	head[7] = (uint8_t)parts;
++	for( size_t i = 0; i < parts; i++ )
++	{
++		head[6] = (uint8_t)i;
++		H9P_Out( e, H9P_DATA, p->flow, p->key, head, sizeof( head ), data + i * H9P_PART, i == parts - 1 ? len - i * H9P_PART : H9P_PART );
++	}
++}
++
++/*
++==============================================================================
++
++	THE TWO ENDS
++
++==============================================================================
++*/
++
++static void H9P_State( h9p_end_t *e, int state )
++{
++	e->state = state;
++	Cvar_DirectFullSet( e == &h9p.host ? &h9p2p_host : &h9p2p_join, va( "%i", state ), FCVAR_PRIVILEGED|FCVAR_READ_ONLY );
++}
++
++static void H9P_End( h9p_end_t *e, int state )
++{
++	if( e->sock >= 0 )
++		closesocket( e->sock );
++	memset( e, 0, sizeof( *e ));
++	e->sock = -1;
++	if( e == &h9p.join )
++		H9P_Forget( &h9p.server );
++	else for( int i = 0; i < H9P_GUESTS; i++ )
++		H9P_Forget( &h9p.guests[i] );
++	H9P_State( e, state );
++}
++
++static qboolean H9P_Begin( h9p_end_t *e, const char *relay, uint32_t flow, const uint8_t key[32] )
++{
++	struct sockaddr_in any = { 0 };
++
++	H9P_End( e, H9P_OFF );
++	e->sock = (int)socket( PF_INET, SOCK_DGRAM, IPPROTO_UDP );
++	any.sin_family = AF_INET;
++	if( e->sock < 0 || !NET_MakeSocketNonBlocking( e->sock ) || bind( e->sock, (struct sockaddr *)&any, sizeof( any )))
++	{
++		Con_Printf( S_ERROR "no socket for HAVOC 9's relay\n" );
++		H9P_End( e, H9P_GONE );
++		return false;
++	}
++
++	Q_strncpy( e->relay, relay, sizeof( e->relay ));
++	e->flow = flow;
++	memcpy( e->key, key, 32 );
++	e->number = (uint64_t)time( NULL ) << 20; // above those of this game's last run, which the relay may still know
++	e->heard = host.realtime;
++	H9P_State( e, H9P_ASKING );
++	return true;
++}
++
++static h9p_peer_t *H9P_Guest( uint32_t flow )
++{
++	for( int i = 0; i < H9P_GUESTS; i++ )
++		if( h9p.guests[i].flow == flow )
++			return &h9p.guests[i];
++	return NULL;
++}
++
++static h9p_peer_t *H9P_NewGuest( uint32_t flow, const uint8_t key[32] )
++{
++	h9p_peer_t *p = H9P_Guest( 0 );
++
++	if( !p )
++		return NULL;
++
++	// never an address that somebody had a moment ago
++	if( !h9p.next_guest )
++		h9p.next_guest = 1 + COM_RandomLong( 0, 20000 );
++	p->flow = flow;
++	memcpy( p->key, key, 32 );
++	NET_NetadrSetType( &p->adr, NA_IP );
++	p->adr.ip[0] = 127;
++	p->adr.ip[1] = 100;
++	p->adr.ip[2] = h9p.next_guest >> 8;
++	p->adr.ip[3] = h9p.next_guest & 255;
++	p->adr.port = htons( 27005 );
++	if( ++h9p.next_guest >= 65000 )
++		h9p.next_guest = 1;
++	Con_Reportf( "relay: a guest, %s\n", NET_AdrToString( p->adr ));
++	return p;
++}
++
++// One packet from the relay. The size of the game packet it completes, or 0
++static size_t H9P_In( h9p_end_t *e, const uint8_t *buf, size_t len, h9p_peer_t **who, uint8_t *out, size_t maxsize )
++{
++	const qboolean ishost = e == &h9p.host;
++	uint8_t key[32], mac[32];
++	uint32_t flow;
++	uint64_t number;
++	h9p_peer_t *p;
++
++	// what comes from the host's side has the flag, and only the guest gets that
++	if( len < H9P_MIN || buf[0] != H9P_MAGIC || buf[3] || (( buf[2] & H9P_F_HOST ) != 0 ) == ishost )
++		return 0;
++
++	flow = H9P_Get32( buf + 4 );
++	number = ((uint64_t)H9P_Get32( buf + 8 ) << 32 ) | H9P_Get32( buf + 12 );
++	if( !flow || ( !ishost && flow != e->flow ))
++		return 0;
++
++	p = ishost ? ( flow == e->flow ? NULL : H9P_Guest( flow )) : &h9p.server;
++	if( p )
++		memcpy( key, p->key, 32 );
++	else if( flow == e->flow )
++		memcpy( key, e->key, 32 );
++	else H9P_FlowKey( e->key, flow, key );
++
++	H9_HmacSha256( key, 32, buf, len - H9P_TAG, mac );
++	if( !H9P_SameTag( mac, buf + len - H9P_TAG ))
++		return 0;
++
++	if( !p && flow != e->flow )
++	{
++		if( buf[1] != H9P_DATA || !( p = H9P_NewGuest( flow, key )))
++			return 0;
++	}
++	if( p && !H9P_Fresh( p, number ))
++		return 0;
++
++	e->heard = host.realtime;
++	if( e->state != H9P_UP )
++	{
++		H9P_State( e, H9P_UP );
++		e->next_hello = host.realtime + H9P_HELLO_KEEP;
++	}
++	if( !p )
++		return 0;
++
++	p->seen = host.realtime;
++	if( buf[1] == H9P_DATA )
++	{
++		*who = p;
++		return H9P_Whole( p, buf + H9P_HEADER, len - H9P_MIN, out, maxsize );
++	}
++	if( buf[1] == H9P_CLOSE )
++	{
++		if( ishost )
++			H9P_Forget( p );
++		else
++		{
++			h9p.why = len > H9P_MIN ? buf[H9P_HEADER] : 0;
++			H9P_End( e, H9P_GONE );
++		}
++	}
++	return 0;
++}
++
++// the key as 64 hex
++static qboolean H9P_Key( const char *s, uint8_t out[32] )
++{
++	if( Q_strlen( s ) != 64 || !H9_IsHex( s, 64 ))
++		return false;
++	for( int i = 0; i < 32; i++ )
++		out[i] = ( H9_HexValue( s[i * 2] ) << 4 ) | H9_HexValue( s[i * 2 + 1] );
++	return true;
++}
++
++/*
++==============================================================================
++
++	THE ENGINE'S SIDE
++
++==============================================================================
++*/
++
++/*
++====================
++NET_H9P2P_Get
++
++a game packet that came through the relay
++====================
++*/
++qboolean NET_H9P2P_Get( netsrc_t sock, netadr_t *from, byte *data, size_t *length, size_t maxsize )
++{
++	h9p_end_t *e = sock == NS_SERVER ? &h9p.host : &h9p.join;
++	uint8_t buf[2048];
++
++	while( e->sock >= 0 && e->relay_known )
++	{
++		struct sockaddr_storage addr = { 0 };
++		WSAsize_t addr_len = sizeof( addr );
++		int ret = recvfrom( e->sock, (char *)buf, sizeof( buf ), 0, (struct sockaddr *)&addr, &addr_len );
++		h9p_peer_t *who = NULL;
++		netadr_t a = { 0 };
++		size_t n;
++
++		if( NET_IsSocketError( ret ))
++		{
++			// Windows reports here that an earlier packet found nobody
++			if( WSAGetLastError() == WSAECONNRESET )
++				continue;
++			return false;
++		}
++		NET_SockadrToNetadr( &addr, &a );
++		if( !NET_CompareAdr( a, e->relay_adr ))
++			continue;
++
++		n = H9P_In( e, buf, ret, &who, data, maxsize );
++		if( n )
++		{
++			*from = who->adr;
++			*length = n;
++			return true;
++		}
++	}
++	return false;
++}
++
++/*
++====================
++NET_H9P2P_Send
++
++whether the packet is for somebody behind the relay
++====================
++*/
++qboolean NET_H9P2P_Send( netsrc_t sock, size_t length, const void *data, netadr_t to )
++{
++	if( NET_NetadrType( &to ) != NA_IP )
++		return false;
++
++	if( sock == NS_SERVER )
++	{
++		if( h9p.host.sock < 0 || to.ip[0] != 127 || to.ip[1] != 100 )
++			return false;
++		for( int i = 0; i < H9P_GUESTS; i++ )
++		{
++			if( h9p.guests[i].flow && NET_CompareAdr( h9p.guests[i].adr, to ))
++			{
++				H9P_SendGame( &h9p.host, &h9p.guests[i], data, length );
++				break;
++			}
++		}
++		return true;
++	}
++
++	if( to.ip[0] != 240 || to.ip[1] != 72 || to.ip[2] != 57 )
++		return false;
++	if( h9p.server.flow && NET_CompareAdr( h9p.server.adr, to ))
++		H9P_SendGame( &h9p.join, &h9p.server, data, length );
++	return true;
++}
++
++static void H9P_Frame( h9p_end_t *e )
++{
++	if( e->sock < 0 )
++		return;
++
++	if( !e->relay_known )
++	{
++		net_gai_state_t r = NET_StringToAdrNB( e->relay, &e->relay_adr, false );
++
++		if( r == NET_EAI_OK && NET_NetadrType( &e->relay_adr ) == NA_IP && e->relay_adr.port )
++			e->relay_known = true;
++		else if( r != NET_EAI_AGAIN )
++		{
++			Con_Printf( S_ERROR "HAVOC 9's relay is not found (%s)\n", e->relay );
++			H9P_End( e, H9P_GONE );
++			return;
++		}
++	}
++	if( host.realtime - e->heard > H9P_LOST )
++	{
++		H9P_End( e, H9P_GONE );
++		return;
++	}
++	if( e->relay_known && host.realtime >= e->next_hello )
++	{
++		H9P_SendHello( e );
++		e->next_hello = host.realtime + ( e->state == H9P_UP ? H9P_HELLO_KEEP : H9P_HELLO_WAIT );
++	}
++}
++
++/*
++====================
++NET_H9P2P_Frame
++====================
++*/
++void NET_H9P2P_Frame( void )
++{
++	H9P_Frame( &h9p.host );
++	H9P_Frame( &h9p.join );
++
++	for( int i = 0; i < H9P_GUESTS; i++ )
++		if( h9p.guests[i].flow && host.realtime - h9p.guests[i].seen > H9P_IDLE )
++			H9P_Forget( &h9p.guests[i] );
++}
++
++/*
++====================
++NET_H9P2P_Join
++
++The way to a game behind the relay: from now on packets to the address go there. relay: name:port, key: 64 hex,
++address: one of 240.72.57.0/24
++====================
++*/
++qboolean NET_H9P2P_Join( const char *relay, uint32_t flow, const char *key, const char *address )
++{
++	netadr_t a = { 0 };
++	uint8_t k[32];
++
++	if( !flow || !H9P_Key( key, k ) || !NET_StringToAdr( address, &a ) || NET_NetadrType( &a ) != NA_IP || a.ip[0] != 240 || a.ip[1] != 72 || a.ip[2] != 57 || !a.port )
++		return false;
++	NET_H9P2P_Leave();
++	if( !H9P_Begin( &h9p.join, relay, flow, k ))
++		return false;
++
++	h9p.why = 0;
++	h9p.server.flow = flow;
++	memcpy( h9p.server.key, k, 32 );
++	h9p.server.adr = a;
++	return true;
++}
++
++/*
++====================
++NET_H9P2P_Leave
++
++the guest is done with it
++====================
++*/
++void NET_H9P2P_Leave( void )
++{
++	if( h9p.join.sock >= 0 )
++		H9P_Out( &h9p.join, H9P_CLOSE, h9p.join.flow, h9p.join.key, NULL, 0, NULL, 0 );
++	H9P_End( &h9p.join, H9P_OFF );
++}
++
++/*
++====================
++NET_H9P2P_State
++
++the guest's way: 0 none, 1 no answer yet, 2 up, 3 lost. why: 2 when the host sent him away
++====================
++*/
++int NET_H9P2P_State( int *why )
++{
++	if( why )
++		*why = h9p.why;
++	return h9p.join.state;
++}
++
++/*
++====================
++NET_H9P2P_Refuses
++
++With sv_h9_relayonly 1 nobody joins but the player whose game it is, and the guests of the relay
++====================
++*/
++qboolean NET_H9P2P_Refuses( netadr_t from )
++{
++	if( !sv_h9_relayonly.value || NET_IsLocalAddress( from ))
++		return false;
++	for( int i = 0; i < H9P_GUESTS; i++ )
++		if( h9p.guests[i].flow && NET_CompareAdr( h9p.guests[i].adr, from ))
++			return false;
++	return true;
++}
++
++/*
++====================
++NET_H9P2P_Host_f
++
++h9_p2p_host <relay name:port> <flow> <64 hex> | off
++====================
++*/
++static void NET_H9P2P_Host_f( void )
++{
++	uint8_t key[32];
++	uint32_t flow;
++
++	if( Cmd_Argc() == 2 && !Q_stricmp( Cmd_Argv( 1 ), "off" ))
++	{
++		H9P_End( &h9p.host, H9P_OFF );
++		return;
++	}
++	flow = Cmd_Argc() == 4 ? (uint32_t)strtoul( Cmd_Argv( 2 ), NULL, 10 ) : 0;
++	if( !flow || !H9P_Key( Cmd_Argv( 3 ), key ))
++	{
++		Con_Printf( S_USAGE "h9_p2p_host <relay> <flow> <key> | off\n" );
++		return;
++	}
++	// the same session once more: nobody in it is disturbed
++	if( h9p.host.sock >= 0 && h9p.host.flow == flow && !memcmp( h9p.host.key, key, 32 ))
++		return;
++	H9P_Begin( &h9p.host, Cmd_Argv( 1 ), flow, key );
++}
++
++/*
++====================
++NET_H9P2P_Init
++====================
++*/
++void NET_H9P2P_Init( void )
++{
++	Cvar_RegisterVariable( &h9p2p_host );
++	Cvar_RegisterVariable( &h9p2p_join );
++	Cvar_RegisterVariable( &sv_h9_relayonly );
++	Cmd_AddRestrictedCommand( "h9_p2p_host", NET_H9P2P_Host_f, "H9: let players in through havoc9.org's relay (the roleplay plugins call it)" );
++}
++
++/*
++====================
++NET_H9P2P_ServerDown
++
++the game that was open to the relay has ended: the next one is not
++====================
++*/
++void NET_H9P2P_ServerDown( void )
++{
++	if( h9p.host.sock < 0 && !sv_h9_relayonly.value )
++		return;
++	H9P_End( &h9p.host, H9P_OFF );
++	Cvar_DirectSet( &sv_h9_relayonly, "0" );
++}
++
++/*
++====================
++NET_H9P2P_Shutdown
++====================
++*/
++void NET_H9P2P_Shutdown( void )
++{
++	NET_H9P2P_Leave();
++	H9P_End( &h9p.host, H9P_OFF );
++}
++
++#else // the browser build has the web relay of its own
++
++qboolean NET_H9P2P_Get( netsrc_t sock, netadr_t *from, byte *data, size_t *length, size_t maxsize ) { return false; }
++qboolean NET_H9P2P_Send( netsrc_t sock, size_t length, const void *data, netadr_t to ) { return false; }
++qboolean NET_H9P2P_Join( const char *relay, uint32_t flow, const char *key, const char *address ) { return false; }
++int NET_H9P2P_State( int *why ) { return 0; }
++qboolean NET_H9P2P_Refuses( netadr_t from ) { return false; }
++void NET_H9P2P_Leave( void ) { }
++void NET_H9P2P_Frame( void ) { }
++void NET_H9P2P_Init( void ) { }
++void NET_H9P2P_Shutdown( void ) { }
++void NET_H9P2P_ServerDown( void ) { }
++
++#endif
 diff --git a/engine/common/net_ws.c b/engine/common/net_ws.c
-index d139dff7..55a5360f 100644
+index d139dff7..476e2b19 100644
 --- a/engine/common/net_ws.c
 +++ b/engine/common/net_ws.c
 @@ -25,6 +25,10 @@ GNU General Public License for more details.
@@ -19993,11 +22293,33 @@ index d139dff7..55a5360f 100644
  #define NET_USE_FRAGMENTS
  
  #define MAX_LOOPBACK		4
+@@ -1422,6 +1426,10 @@ qboolean NET_GetPacket( netsrc_t sock, netadr_t *from, byte *data, size_t *lengt
+ 	{
+ 		return NET_LagPacket( true, sock, from, length, data );
+ 	}
++	else if( NET_H9P2P_Get( sock, from, data, length, NET_MAX_FRAGMENT - 1 )) // H9
++	{
++		return NET_LagPacket( true, sock, from, length, data );
++	}
+ 	else
+ 	{
+ 		// Round-robin the socket to prevent constant activity on one starving the other.
+@@ -1521,6 +1529,10 @@ void NET_SendPacketEx( netsrc_t sock, size_t length, const void *data, netadr_t
+ 		NET_SendLoopPacket( sock, length, data, to );
+ 		return;
+ 	}
++	else if( NET_H9P2P_Send( sock, length, data, to )) // H9
++	{
++		return;
++	}
+ 	else if( type == NA_BROADCAST || type == NA_IP )
+ 	{
+ 		net_socket = net.ip_sockets[sock];
 diff --git a/engine/common/net_ws.h b/engine/common/net_ws.h
-index d7cbec47..6e10baa7 100644
+index d7cbec47..c9003e57 100644
 --- a/engine/common/net_ws.h
 +++ b/engine/common/net_ws.h
-@@ -99,8 +99,15 @@ void HTTP_Shutdown( void );
+@@ -99,8 +99,29 @@ void HTTP_Shutdown( void );
  void HTTP_ResetProcessState( void );
  void HTTP_Init( void );
  void HTTP_Run( void );
@@ -20010,7 +22332,21 @@ index d7cbec47..6e10baa7 100644
 +#define HTTP_MEM_PUBLIC_ONLY BIT( 0 ) // connect only to a public address: the one it resolved, checked, is the one it uses
 +#define HTTP_MEM_VERIFY_TLS  BIT( 1 ) // https only with the server's certificate checked against a loaded CA bundle
 +qboolean HTTP_GetToMemoryEx( const char *url, http_memory_cb_t cb, void *userdata, int flags );
++// H9: the same as a POST of a JSON text. header: further lines, each with its CRLF, or NULL. Never redirected, never logged
++qboolean HTTP_PostToMemory( const char *url, const char *header, const char *json, http_memory_cb_t cb, void *userdata, int flags );
 +int HTTP_MemoryStatus( void ); // H9: inside an http_memory_cb_t, the HTTP status its answer had; 0 for none
++
++// H9: players' own games, through havoc9.org's relay (net_h9p2p.c)
++void NET_H9P2P_Init( void );
++void NET_H9P2P_Shutdown( void );
++void NET_H9P2P_Frame( void );
++void NET_H9P2P_ServerDown( void );
++qboolean NET_H9P2P_Get( netsrc_t sock, netadr_t *from, byte *data, size_t *length, size_t maxsize );
++qboolean NET_H9P2P_Send( netsrc_t sock, size_t length, const void *data, netadr_t to );
++qboolean NET_H9P2P_Join( const char *relay, uint32_t flow, const char *key, const char *address );
++void NET_H9P2P_Leave( void );
++int NET_H9P2P_State( int *why );
++qboolean NET_H9P2P_Refuses( netadr_t from );
 +
  #endif//NET_WS_H
 diff --git a/engine/common/protocol.h b/engine/common/protocol.h
@@ -20428,10 +22764,25 @@ index 00000000..922c0dcf
 +        Module.net?.getaddrinfo?.(hostnamePtr, restrictPrt, hintsPtr, addrinfoPtr) ?? -1,
 +});
 diff --git a/engine/platform/platform.h b/engine/platform/platform.h
-index b093ec90..68da7019 100644
+index b093ec90..a63ef829 100644
 --- a/engine/platform/platform.h
 +++ b/engine/platform/platform.h
-@@ -435,6 +435,9 @@ void SNDDMA_Shutdown( void );
+@@ -313,6 +313,14 @@ static inline void GAME_EXPORT Platform_GetMousePos( int *x, int *y )
+ }
+ #endif
+ 
++#if XASH_SDL == 2 && !XASH_EMSCRIPTEN
++qboolean Platform_H9Breathe( void );
++void Platform_H9DropKeys( void );
++#else
++static inline qboolean Platform_H9Breathe( void ) { return false; }
++static inline void Platform_H9DropKeys( void ) { }
++#endif
++
+ #if XASH_SDL || XASH_DOS
+ void Platform_RunEvents( void );
+ void Platform_MouseMove( float *x, float *y );
+@@ -435,6 +443,9 @@ void SNDDMA_Shutdown( void );
  void SNDDMA_BeginPainting( void );
  void SNDDMA_Submit( void );
  void SNDDMA_Activate( qboolean active ); // pause audio
@@ -20482,6 +22833,194 @@ index 3698d2e4..bc3e49c2 100644
  #ifdef XASH_ALLOW_SAVERESTORE_OFFSETS
  	return COM_OffsetNameForFunction( function );
  #else
+diff --git a/engine/platform/sdl2/host_sdl2.c b/engine/platform/sdl2/host_sdl2.c
+index fbcc883d..27fe1f16 100644
+--- a/engine/platform/sdl2/host_sdl2.c
++++ b/engine/platform/sdl2/host_sdl2.c
+@@ -433,11 +433,44 @@ void Platform_RunEvents( void )
+ 	while( host.status != HOST_CRASHED && !host.shutdown_issued && SDL_PollEvent( &event ) )
+ 		SDLash_EventHandler( &event );
+ 
++	SDLash_CheckCursors();
++
+ #if XASH_PSVITA
+ 	PSVita_InputUpdate();
+ #endif
+ }
+ 
++#if !XASH_EMSCRIPTEN
++/*
++=============
++Platform_H9Breathe
++
++H9: the window answers the system from inside a frame that runs long (cl_h9join.c). What the player did waits for
++Platform_RunEvents; true when ESC is in it
++=============
++*/
++qboolean Platform_H9Breathe( void )
++{
++	SDL_Event events[32];
++	int count;
++
++	SDL_PumpEvents();
++	count = SDL_PeepEvents( events, ARRAYSIZE( events ), SDL_PEEKEVENT, SDL_KEYDOWN, SDL_KEYDOWN );
++	for( int i = 0; i < count; i++ )
++	{
++		if( events[i].key.keysym.sym == SDLK_ESCAPE )
++			return true;
++	}
++	return false;
++}
++
++// H9: the ESC that ended a join is not the menu's as well
++void Platform_H9DropKeys( void )
++{
++	SDL_FlushEvent( SDL_KEYDOWN );
++}
++#endif // !XASH_EMSCRIPTEN
++
+ /*
+ ========================
+ Platform_PreCreateMove
+diff --git a/engine/platform/sdl2/in_sdl2.c b/engine/platform/sdl2/in_sdl2.c
+index 6d66e098..847a21e7 100644
+--- a/engine/platform/sdl2/in_sdl2.c
++++ b/engine/platform/sdl2/in_sdl2.c
+@@ -27,8 +27,12 @@ static struct
+ {
+ 	qboolean initialized;
+ 	SDL_Cursor *cursors[dc_last];
++	VGUI_DefaultCursor type; // the one that shows
++	int h9size;              // H9: pixels of the pictures in use, 0: the system's own
+ } cursors;
+ 
++extern convar_t h9_cursor;
++
+ static struct
+ {
+ 	int x, y;
+@@ -232,9 +236,98 @@ void SDLash_InitCursors( void )
+ 	cursors.cursors[dc_sizeall] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEALL);
+ 	cursors.cursors[dc_no] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NO);
+ 	cursors.cursors[dc_hand] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
++	cursors.type = dc_arrow;
++	cursors.h9size = 0;
+ 	cursors.initialized = true;
+ }
+ 
++/*
++========================
++SDLash_LoadCursor
++
++H9: gfx/h9/cursor_<name>_<size> as a cursor whose point is at x, y of a 32 pixel picture; NULL without the picture
++========================
++*/
++static SDL_Cursor *SDLash_LoadCursor( const char *name, int size, int x, int y )
++{
++	SDL_Cursor *cursor = NULL;
++	rgbdata_t *pic = FS_LoadImage( va( "gfx/h9/cursor_%s_%d", name, size ), NULL, 0 );
++
++	if( !pic )
++		return NULL;
++
++	if( pic->type == PF_RGBA_32 && pic->width == size && pic->height == size )
++	{
++		SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormatFrom( pic->buffer, size, size, 32, size * 4, SDL_PIXELFORMAT_RGBA32 );
++
++		if( surface )
++		{
++			cursor = SDL_CreateColorCursor( surface, x * size / 32, y * size / 32 );
++			SDL_FreeSurface( surface );
++		}
++	}
++	else Con_Printf( S_WARN "gfx/h9/cursor_%s_%d is not a %d x %d picture in true colour\n", name, size, size, size );
++
++	FS_FreeImage( pic );
++	return cursor;
++}
++
++/*
++========================
++SDLash_CheckCursors
++
++H9: every frame. h9_cursor or the height of the window may ask for other cursors than those in use
++========================
++*/
++void SDLash_CheckCursors( void )
++{
++	static const struct
++	{
++		VGUI_DefaultCursor type;
++		SDL_SystemCursor system;
++		const char *name;
++		int x, y;
++	} h9[] =
++	{
++	{ dc_arrow, SDL_SYSTEM_CURSOR_ARROW, "arrow", 2, 2 },
++	{ dc_up, SDL_SYSTEM_CURSOR_ARROW, "arrow", 2, 2 },
++	{ dc_hand, SDL_SYSTEM_CURSOR_HAND, "hand", 11, 2 },
++	{ dc_ibeam, SDL_SYSTEM_CURSOR_IBEAM, "beam", 16, 16 },
++	};
++	SDL_Cursor *old[ARRAYSIZE( h9 )];
++	int width = 0, height = 0, size = 0;
++
++	if( !cursors.initialized || !host.hWnd )
++		return;
++
++	if( h9_cursor.value )
++	{
++		SDL_GetWindowSize( host.hWnd, &width, &height );
++		size = height >= 1440 ? 48 : 32;
++	}
++
++	if( size == cursors.h9size )
++		return;
++	cursors.h9size = size;
++
++	for( int i = 0; i < ARRAYSIZE( h9 ); i++ )
++	{
++		SDL_Cursor *cursor = size ? SDLash_LoadCursor( h9[i].name, size, h9[i].x, h9[i].y ) : NULL;
++
++		old[i] = cursors.cursors[h9[i].type];
++		cursors.cursors[h9[i].type] = cursor ? cursor : SDL_CreateSystemCursor( h9[i].system );
++	}
++
++	// the one that shows is changed before it is freed
++	SDL_SetCursor( cursors.cursors[cursors.type] );
++
++	for( int i = 0; i < ARRAYSIZE( h9 ); i++ )
++	{
++		if( old[i] )
++			SDL_FreeCursor( old[i] );
++	}
++}
++
+ /*
+ ========================
+ SDLash_FreeCursors
+@@ -284,7 +377,10 @@ void Platform_SetCursorType( VGUI_DefaultCursor type )
+ 	if( host.mouse_visible )
+ 	{
+ 		if( cursors.initialized )
++		{
++			cursors.type = type;
+ 			SDL_SetCursor( cursors.cursors[type] );
++		}
+ 
+ 		SDL_ShowCursor( true );
+ 
+diff --git a/engine/platform/sdl2/platform_sdl2.h b/engine/platform/sdl2/platform_sdl2.h
+index 3670a9d7..f41980da 100644
+--- a/engine/platform/sdl2/platform_sdl2.h
++++ b/engine/platform/sdl2/platform_sdl2.h
+@@ -29,6 +29,7 @@ void VID_SaveWindowSize( int width, int height );
+ //
+ void SDLash_InitCursors( void );
+ void SDLash_FreeCursors( void );
++void SDLash_CheckCursors( void );
+ 
+ //
+ // joy_sdl.c
 diff --git a/engine/platform/sdl2/s_sdl2.c b/engine/platform/sdl2/s_sdl2.c
 index d216f6cd..dece0e47 100644
 --- a/engine/platform/sdl2/s_sdl2.c
@@ -20756,7 +23295,7 @@ index e85afd29..b16556b2 100644
  
  qboolean SW_CreateBuffer( int width, int height, uint *stride, uint *bpp, uint *r, uint *g, uint *b )
 diff --git a/engine/server/server.h b/engine/server/server.h
-index d61e51bd..bf1eaa6a 100644
+index d61e51bd..90094977 100644
 --- a/engine/server/server.h
 +++ b/engine/server/server.h
 @@ -60,6 +60,10 @@ extern int SV_UPDATE_BACKUP;
@@ -20797,7 +23336,15 @@ index d61e51bd..bf1eaa6a 100644
  
  	int ignorecmdtime_warns; // how many times client time was faster than server during this session
  	int userid;              // identifying number on server
-@@ -547,6 +556,7 @@ const char *SV_GetClientIDString( sv_client_t *cl );
+@@ -496,6 +505,7 @@ void SV_ActivateServer( int runPhysics );
+ qboolean SV_SpawnServer( const char *server, const char *startspot, qboolean background );
+ void SV_DeactivateServer( void );
+ void SV_FreeTestPacket( void );
++void SV_H9ShipName( void );
+ 
+ /*
+ ================
+@@ -547,6 +557,7 @@ const char *SV_GetClientIDString( sv_client_t *cl );
  sv_client_t *SV_ClientById( int id );
  sv_client_t *SV_ClientByName( const char *name );
  void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg );
@@ -20805,7 +23352,7 @@ index d61e51bd..bf1eaa6a 100644
  void SV_FullUpdateMovevars( sv_client_t *cl, sizebuf_t *msg );
  void SV_GetPlayerStats( sv_client_t *cl, int *ping, int *packet_loss );
  void SV_SendServerdata( sizebuf_t *msg, sv_client_t *cl );
-@@ -698,6 +708,7 @@ void SV_ClearGameState( void );
+@@ -698,6 +709,7 @@ void SV_ClearGameState( void );
  // sv_pmove.c
  //
  void SV_InitClientMove( void );
@@ -20814,7 +23361,7 @@ index d61e51bd..bf1eaa6a 100644
  
  //
 diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
-index c95ce9a7..c53c6fc3 100644
+index c95ce9a7..463ec621 100644
 --- a/engine/server/sv_client.c
 +++ b/engine/server/sv_client.c
 @@ -225,8 +225,8 @@ void SV_RejectConnection( netadr_t from, const char *fmt, ... )
@@ -20828,7 +23375,18 @@ index c95ce9a7..c53c6fc3 100644
  	Netchan_OutOfBandPrint( NS_SERVER, from, S2C_REJECT"\n" );
  }
  
-@@ -344,6 +344,106 @@ SV_ConnectClient
+@@ -268,6 +268,10 @@ Determine if client is outside appropriate address range
+ */
+ static int SV_CheckIPRestrictions( netadr_t from )
+ {
++	// H9: a ship in open space (net_h9p2p.c). sv_lan would also give every guest one id, ID_LAN, and the rate of sv_lan_rate
++	if( NET_H9P2P_Refuses( from ))
++		return 0;
++
+ 	if( sv_lan.value )
+ 	{
+ 		if( !NET_IsReservedAdr( from ))
+@@ -344,6 +348,106 @@ SV_ConnectClient
  A connection request that did not come from the master
  ==================
  */
@@ -20935,7 +23493,7 @@ index c95ce9a7..c53c6fc3 100644
  static void SV_ConnectClient( netadr_t from )
  {
  	char userinfo[MAX_INFO_STRING];
-@@ -402,6 +502,17 @@ static void SV_ConnectClient( netadr_t from )
+@@ -402,6 +506,17 @@ static void SV_ConnectClient( netadr_t from )
  	qport = Q_atoi( Info_ValueForKey( protinfo, "qport" ));
  	extensions = Q_atoi( Info_ValueForKey( protinfo, "ext" ));
  
@@ -20953,7 +23511,7 @@ index c95ce9a7..c53c6fc3 100644
  	if( FBitSet( extensions, NET_EXT_NETCHAN_COOKIE ))
  	{
  		const char *cookie_str = Info_ValueForKey( protinfo, "cookie" );
-@@ -433,6 +544,18 @@ static void SV_ConnectClient( netadr_t from )
+@@ -433,6 +548,18 @@ static void SV_ConnectClient( netadr_t from )
  
  	Q_strncpy( userinfo, s, sizeof( userinfo ));
  
@@ -20972,7 +23530,7 @@ index c95ce9a7..c53c6fc3 100644
  	// check connection password (don't verify local client)
  	if( !NET_IsLocalAddress( from ) && SV_HavePassword( ))
  	{
-@@ -508,7 +631,7 @@ static void SV_ConnectClient( netadr_t from )
+@@ -508,7 +635,7 @@ static void SV_ConnectClient( netadr_t from )
  
  	// HACKHACK: can hear all players by default to avoid issues
  	// with server.dll without voice game manager
@@ -20981,7 +23539,24 @@ index c95ce9a7..c53c6fc3 100644
  
  	// initailize netchan
  	if( !Host_IsLocalClient( ))
-@@ -711,8 +834,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+@@ -684,7 +811,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+ 
+ 		if( !FBitSet( cl->flags, FCL_FAKECLIENT ) )
+ 		{
+-			Netchan_TransmitBits( &cl->netchan, 0, NULL );
++			byte bye_buf[16];
++			sizebuf_t bye;
++
++			// H9: the disconnect goes beside the reliable stream as well, twice, as SV_FinalMessage's does: the stream keeps it
++			// back while an earlier message waits for its answer, and the channel is cleared below
++			MSG_Init( &bye, "Disconnect", bye_buf, sizeof( bye_buf ));
++			MSG_BeginServerCmd( &bye, svc_disconnect );
++			Netchan_TransmitBits( &cl->netchan, MSG_GetNumBitsWritten( &bye ), MSG_GetData( &bye ));
++			Netchan_TransmitBits( &cl->netchan, MSG_GetNumBitsWritten( &bye ), MSG_GetData( &bye ));
+ 		}
+ 	}
+ 
+@@ -711,8 +846,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
  	// don't send to other clients
  	cl->edict = NULL;
  
@@ -20999,7 +23574,7 @@ index c95ce9a7..c53c6fc3 100644
  
  	// if this was the last client on the server, send a heartbeat
  	// to the master so it is known the server is empty
-@@ -1048,10 +1178,31 @@ static void SV_Info( netadr_t from, int protocolVersion )
+@@ -1048,10 +1190,31 @@ static void SV_Info( netadr_t from, int protocolVersion )
  		Info_SetValueForKey( s, "team", svgame.globals->teamplay ? "1" : "0", sizeof( s ));
  		Info_SetValueForKey( s, "coop", svgame.globals->coop ? "1" : "0", sizeof( s ));
  		Info_SetValueForKeyf( s, "numcl", sizeof( s ), "%i", count );
@@ -21031,7 +23606,7 @@ index c95ce9a7..c53c6fc3 100644
  		// write host last so we can try to cut off too long hostnames
  		// TODO: value size limit for infostrings
  		remaining = sizeof( s ) - Q_strlen( s ) - sizeof( "\\host\\" ) - 1;
-@@ -1280,6 +1431,34 @@ static float SV_CalcClientTime( sv_client_t *cl )
+@@ -1280,6 +1443,34 @@ static float SV_CalcClientTime( sv_client_t *cl )
  	return 0.0f;
  }
  
@@ -21066,7 +23641,7 @@ index c95ce9a7..c53c6fc3 100644
  /*
  ===================
  SV_FullClientUpdate
-@@ -1289,7 +1468,7 @@ Writes all update values to a bitbuf
+@@ -1289,7 +1480,7 @@ Writes all update values to a bitbuf
  */
  void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  {
@@ -21075,7 +23650,7 @@ index c95ce9a7..c53c6fc3 100644
  	char		digest[16];
  	MD5Context_t	ctx;
  
-@@ -1298,8 +1477,18 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
+@@ -1298,8 +1489,18 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  
  	int i = cl - svs.clients;
  
@@ -21096,7 +23671,7 @@ index c95ce9a7..c53c6fc3 100644
  	MSG_WriteLong( msg, cl->userid );
  
  	if( cl->name[0] )
-@@ -1310,6 +1499,11 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
+@@ -1310,6 +1511,11 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  
  		// remove server passwords, etc.
  		Info_RemovePrefixedKeys( info, '_' );
@@ -21108,7 +23683,7 @@ index c95ce9a7..c53c6fc3 100644
  		MSG_WriteString( msg, info );
  
  		MD5Init( &ctx );
-@@ -3662,7 +3856,7 @@ static void SV_ParseVoiceData( sv_client_t *cl, sizebuf_t *msg )
+@@ -3662,7 +3868,7 @@ static void SV_ParseVoiceData( sv_client_t *cl, sizebuf_t *msg )
  			if( cur->state < cs_connected )
  				continue;
  
@@ -21320,10 +23895,20 @@ index 3ff8edbf..d9ddf3b0 100644
  	for( i = 0, cl = svs.clients; i < svs.maxclients; i++, cl++ )
  	{
 diff --git a/engine/server/sv_game.c b/engine/server/sv_game.c
-index 37e79df8..a6e44a3e 100644
+index 37e79df8..189ddd89 100644
 --- a/engine/server/sv_game.c
 +++ b/engine/server/sv_game.c
-@@ -2790,6 +2790,18 @@ pfnWriteCoord
+@@ -1291,6 +1291,9 @@ static int GAME_EXPORT pfnPrecacheModel( const char *s )
+ 	if( !optional )
+ 		SetBits( sv.model_precache_flags[i], RES_FATALIFMISSING );
+ 
++	if( sv.state == ss_loading )
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++
+ 	return i;
+ }
+ 
+@@ -2790,6 +2793,18 @@ pfnWriteCoord
  */
  static void GAME_EXPORT pfnWriteCoord( float flValue )
  {
@@ -21342,7 +23927,7 @@ index 37e79df8..a6e44a3e 100644
  	MSG_WriteCoord( &sv.multicast, flValue );
  	if( svgame.msg_trace ) Con_Printf( "\t^3%s( %f )\n", __func__, flValue );
  	svgame.msg_realsize += 2;
-@@ -3919,7 +3931,8 @@ static void GAME_EXPORT pfnSetClientKeyValue( int clientIndex, char *infobuffer,
+@@ -3919,7 +3934,8 @@ static void GAME_EXPORT pfnSetClientKeyValue( int clientIndex, char *infobuffer,
  
  	cl = &svs.clients[clientIndex];
  
@@ -21352,7 +23937,7 @@ index 37e79df8..a6e44a3e 100644
  	SetBits( cl->flags, FCL_RESEND_USERINFO );
  	cl->next_sendinfotime = 0.0;	// send immediately
  }
-@@ -4523,7 +4536,7 @@ static qboolean GAME_EXPORT pfnVoice_GetClientListening( int iReceiver, int iSen
+@@ -4523,7 +4539,7 @@ static qboolean GAME_EXPORT pfnVoice_GetClientListening( int iReceiver, int iSen
  	if( iReceiver < 0 || iReceiver >= svs.maxclients || iSender < 0 || iSender >= svs.maxclients )
  		return false;
  
@@ -21361,7 +23946,7 @@ index 37e79df8..a6e44a3e 100644
  }
  
  /*
-@@ -4540,8 +4553,8 @@ static qboolean GAME_EXPORT pfnVoice_SetClientListening( int iReceiver, int iSen
+@@ -4540,8 +4556,8 @@ static qboolean GAME_EXPORT pfnVoice_SetClientListening( int iReceiver, int iSen
  	if( iReceiver < 0 || iReceiver >= svs.maxclients || iSender < 0 || iSender >= svs.maxclients )
  		return false;
  
@@ -21372,12 +23957,73 @@ index 37e79df8..a6e44a3e 100644
  
  	return true;
  }
+@@ -5072,10 +5088,13 @@ static void SV_LoadFromFile( const char *mapname, char *entities )
+ 	if( !svgame.physFuncs.SV_LoadEntities || !svgame.physFuncs.SV_LoadEntities( mapname, entities ))
+ 	{
+ 		int inhibited = 0;
++		const char *start = entities;
++		const size_t length = Q_strlen( entities );
+ 
+ 		// parse ents
+ 		while(( entities = COM_ParseFile( entities, token, sizeof( token ))) != NULL )
+ 		{
++			CL_H9Join_Step( "Placing the map's entities", 20.0f + 15.0f * ( entities - start ) / Q_max( length, 1 )); // H9: the join screen's stage (cl_h9join.c)
+ 			if( token[0] != '{' )
+ 				Host_Error( "%s: found %s when expecting {\n", __func__, token );
+ 
 diff --git a/engine/server/sv_init.c b/engine/server/sv_init.c
-index 3df187a8..3ec7ebb3 100644
+index 3df187a8..ef14a085 100644
 --- a/engine/server/sv_init.c
 +++ b/engine/server/sv_init.c
-@@ -597,6 +597,12 @@ void SV_ActivateServer( int runPhysics )
+@@ -78,7 +78,7 @@ static void SV_SendSingleResource( const char *name, resourcetype_t type, int in
+ 	switch( type )
+ 	{
+ 	case t_model:
+-		nSize = ( name[0] != '*' ) ? FS_FileSize( name, false ) : 0;
++		nSize = !Q_strchr( name, '*' ) ? FS_FileSize( name, false ) : 0; // H9: "*N" and a sub-BSP's "maps/x.bsp*N" are no file
+ 		break;
+ 	case t_sound:
+ 		nSize = FS_FileSize( va( DEFAULT_SOUNDPATH "%s", name ), false );
+@@ -185,6 +185,7 @@ int GAME_EXPORT SV_SoundIndex( const char *filename )
+ 		SV_SendSingleResource( name, t_sound, i, 0 );
+ 		Con_Printf( S_WARN "late precache of %s\n", name );
+ 	}
++	else CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 
+ 	return i;
+ }
+@@ -269,6 +270,7 @@ int GAME_EXPORT SV_GenericIndex( const char *filename )
+ 		// send the update to everyone
+ 		SV_SendSingleResource( name, t_generic, i, RES_FATALIFMISSING );
+ 	}
++	else CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 
+ 	return i;
+ }
+@@ -407,6 +409,7 @@ static void SV_CreateResourceList( void )
+ 		{
+ 			nSize = FS_FileSize( va( DEFAULT_SOUNDPATH "%s", s ), false );
+ 			SV_AddResource( t_sound, s, nSize, 0, i );
++			CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 		}
+ 	}
+ 
+@@ -414,8 +417,9 @@ static void SV_CreateResourceList( void )
+ 	{
+ 		s = sv.model_precache[i];
+ 		if( COM_StringEmptyOrNULL( s )) break; // end of list
+-		nSize = ( s[0] != '*' ) ? FS_FileSize( s, false ) : 0;
++		nSize = !Q_strchr( s, '*' ) ? FS_FileSize( s, false ) : 0; // H9: see SV_AddResource
+ 		SV_AddResource( t_model, s, nSize, sv.model_precache_flags[i], i );
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 	}
+ 
+ 	// just send names
+@@ -595,8 +599,15 @@ void SV_ActivateServer( int runPhysics )
+ 
+ 	// Activate the DLL server code
  	svgame.globals->time = sv.time;
++	CL_H9Join_Step( "Starting the game", 36.0f ); // H9: the join screen's stage (cl_h9join.c)
  	svgame.dllFuncs.pfnServerActivate( svgame.edicts, svgame.numEntities, svs.maxclients );
  
 +	// H9: the per-map cfg from mapconfigs/, queued only after ServerActivate, where Metamod/AMX Mod X
@@ -21389,7 +24035,24 @@ index 3df187a8..3ec7ebb3 100644
  	SV_SetStringArrayMode( true );
  
  	// parse user-specified resources
-@@ -830,7 +836,13 @@ static void SV_SetupClients( void )
+@@ -624,12 +635,16 @@ void SV_ActivateServer( int runPhysics )
+ 
+ 	// run some frames to allow everything to settle
+ 	for( i = 0; i < numFrames; i++ )
++	{
+ 		SV_Physics();
++		CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
++	}
+ 
+ 	// create a baseline for more efficient communications
+ 	SV_CreateBaseline();
+ 
+ 	// collect all info from precached resources
++	CL_H9Join_Step( "Listing the game's files", 42.0f ); // H9: the join screen's stage (cl_h9join.c)
+ 	SV_CreateResourceList();
+ 
+ 	// check and count all files that marked by user as unmodified (typically is a player models etc)
+@@ -830,7 +845,13 @@ static void SV_SetupClients( void )
  #endif
  
  	svs.clients = Z_Realloc( svs.clients, sizeof( sv_client_t ) * svs.maxclients );
@@ -21404,7 +24067,28 @@ index 3df187a8..3ec7ebb3 100644
  	svs.packet_entities = Z_Realloc( svs.packet_entities, sizeof( entity_state_t ) * svs.num_client_entities );
  	Con_Reportf( "%s alloced by server packet entities\n", Q_memprint( sizeof( entity_state_t ) * svs.num_client_entities ));
  
-@@ -1036,6 +1048,34 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
+@@ -946,6 +967,7 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
+ 
+ 	if( !SV_InitGame( false ))
+ 		return false;
++	CL_H9Join_Pump(); // H9: the join screen goes on moving (cl_h9join.c)
+ 
+ 	Delta_Init(); // re-initialize delta
+ 
+@@ -970,6 +992,8 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
+ 
+ 	Cbuf_AddTextf( "exec maps/%s_load.cfg\n", mapname );
+ 
++	SV_H9ShipName();
++
+ 	// let's not have any servers with no name
+ 	if( COM_StringEmptyOrNULL( hostname.string ))
+ 		Cvar_Set( "hostname", svgame.dllFuncs.pfnGetGameDescription ? svgame.dllFuncs.pfnGetGameDescription() : FS_Title( ));
+@@ -1033,9 +1057,38 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
+ 
+ 	Q_snprintf( sv.model_precache[WORLD_INDEX], sizeof( sv.model_precache[0] ), "maps/%s.bsp", sv.name );
+ 	SetBits( sv.model_precache_flags[WORLD_INDEX], RES_FATALIFMISSING );
++	CL_H9Join_Step( "Loading the map", 5.0f ); // H9: the join screen's stage (cl_h9join.c)
  	sv.worldmodel = sv.models[WORLD_INDEX] = Mod_LoadWorld( sv.model_precache[WORLD_INDEX], true );
  	CRC32_MapFile( &sv.worldmapCRC, sv.model_precache[WORLD_INDEX], svs.maxclients > 1 );
  
@@ -21440,7 +24124,7 @@ index 3df187a8..3ec7ebb3 100644
  	{
  		file_t *f = FS_Open( "progs.dat", "rb", false );
 diff --git a/engine/server/sv_main.c b/engine/server/sv_main.c
-index 985e4388..7141d332 100644
+index 985e4388..fa19377d 100644
 --- a/engine/server/sv_main.c
 +++ b/engine/server/sv_main.c
 @@ -867,6 +867,10 @@ void SV_Init( void )
@@ -21462,6 +24146,61 @@ index 985e4388..7141d332 100644
  
  	Cvar_RegisterVariable( &sv_zmax );
  	Cvar_RegisterVariable( &sv_wateramp );
+@@ -1102,6 +1107,37 @@ static void SV_FreeClients( void )
+ 	}
+ }
+ 
++// H9: a game the menu starts for a ship in open space (menus/H9Ships.cpp) goes by the name in _h9_shipname.
++// The player's own name for servers comes back when it ends
++static struct
++{
++	qboolean on;
++	string   own, ship;
++} h9name;
++
++void SV_H9ShipName( void )
++{
++	const char *name = Cvar_VariableString( "_h9_shipname" );
++
++	if( !name[0] )
++		return;
++	if( !h9name.on )
++		Q_strncpy( h9name.own, hostname.string, sizeof( h9name.own ));
++	h9name.on = true;
++	Cvar_Set( "hostname", name );
++	Cvar_Set( "_h9_shipname", "" );
++	Q_strncpy( h9name.ship, hostname.string, sizeof( h9name.ship ));
++}
++
++static void SV_H9ShipNameEnd( void )
++{
++	if( !h9name.on )
++		return;
++	h9name.on = false;
++	if( !Q_strcmp( hostname.string, h9name.ship ))
++		Cvar_DirectFullSet( &hostname, h9name.own, hostname.flags ); // Cvar_Set makes the word "empty" of an empty name
++}
++
+ /*
+ ================
+ SV_Shutdown
+@@ -1122,6 +1158,8 @@ void SV_Shutdown( const char *finalmsg )
+ 		return;
+ 	}
+ 
++	SV_H9ShipNameEnd();
++
+ 	// don't forget to reset sv_background state
+ 	Cvar_DirectFullSet( &sv_background, "0", FCVAR_READ_ONLY );
+ 
+@@ -1140,6 +1178,7 @@ void SV_Shutdown( const char *finalmsg )
+ 	NET_Config( false, false );
+ 	SV_DeactivateServer();
+ 	CL_Drop();
++	NET_H9P2P_ServerDown(); // H9: the relay of players' own games
+ 
+ 	// free current level
+ 	memset( &sv, 0, sizeof( sv ));
 diff --git a/engine/server/sv_phys.c b/engine/server/sv_phys.c
 index bfd679b9..7c3b28bd 100644
 --- a/engine/server/sv_phys.c

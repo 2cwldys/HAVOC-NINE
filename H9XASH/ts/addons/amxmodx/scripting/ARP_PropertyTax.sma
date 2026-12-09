@@ -1760,6 +1760,47 @@ stock tax_evict(r,property)
 	tax_treasury_take(property,name)
 }
 
+// ARP_H9Ranks (callfunc): a fine goes to the treasury of a town. Returns the sum that was added, 0 when nothing was (no treasury, a full one, the database)
+public H9Tax_Credit(const town[],amount)
+{
+	if(amount < 1 || !town[0] || !tax_treasury())
+		return 0
+
+	new why[128]
+
+	return tax_treasury_add(town,amount,why,127) == 1 ? amount : 0
+}
+
+// ARP_H9Central: its owner is dead for good. It is for sale again as after an eviction. What is in a storage container there stays.
+public H9Tax_Vacate(property)
+{
+	if(!ARP_ValidProperty(property))
+		return 0
+
+	new name[66],owner[36]
+	ARP_PropertyGetInternalName(property,name,65)
+	ARP_PropertyGetOwnerAuth(property,owner,35)
+
+	new r = tax_row_find(name),i = tax_base_find(name),lock = r >= 0 && g_RowLock[r] >= 0 ? g_RowLock[r] : 1
+
+	ARP_PropertySetOwnerName(property,"")
+	ARP_PropertySetOwnerAuth(property,"")
+	ARP_PropertyClearAccess(property)
+	if(i >= 0 && g_BasePrice[i] > 0)
+		ARP_PropertySetPrice(property,g_BasePrice[i])
+	ARP_PropertySetLocked(property,lock)
+
+	if(r >= 0)
+	{
+		tax_row_blank(r)
+		tax_row_touch(r)
+	}
+	log_amx("[ARP] property tax: %s is for sale again: its owner %s is dead (it is %slocked and its price is $%d)",name,owner,lock ? "" : "un",ARP_PropertyGetPrice(property))
+	tax_treasury_take(property,name)
+
+	return 1
+}
+
 // a property's row after a toll added to it: its owner is warned when it has passed half or three quarters of its allowance, and the server takes it back when the allowance is used up,
 // but not in the first toll after the map began, and not while the database cannot be used (its owner's notice is written to it: the property goes at a later toll). Returns 1 when it was taken back.
 // A row whose owner is no longer the property's owner (it was sold while a payment was on its way) is left alone.

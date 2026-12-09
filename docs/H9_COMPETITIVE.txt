@@ -393,8 +393,8 @@
    POST /api/presence/compete/season/reset    { confirm: "RESET" }  (admins)
    POST /api/presence/compete/season/restart  { confirm: "SEASON 1" }  (admins)
    GET  /api/presence/compete/levels   (admins) the settings and the estimate
-   POST /api/presence/compete/levels  { matchXp, winXp, killXp, kdaMin,
-        kdaMax, eloMultMin, eloMultMax, xpBase, xpPower, showZero }  (admins)
+   POST /api/presence/compete/levels  { matchXp, winXp, killXp, characterXp,
+        kdaMin, kdaMax, eloMultMin, eloMultMax, xpBase, xpPower, showZero }  (admins)
    GET  /api/presence/compete/accounts/<name>   (moderators) a whole rank,
         its experience and its adjustments
    POST /api/presence/compete/accounts/<name>/adjust   (admins) { field:
@@ -422,6 +422,14 @@
                 cancelled) and lasted minSeconds (5 minutes)
    a DM map     each proven player there at its end who played minSeconds
                 of it
+   a character  a proven player's character that gains a level by play, on an
+                adventure (adv_) or a roleplay map: characterXp (10) x the
+                level reached, so level 2 gives 20 and level 10 gives 100.
+                Each level of a character (its name) counts once an account:
+                a character made again under the same name gives nothing
+                until it is past its old level. This is the one thing that
+                counts on roleplay maps too. Authenticated servers only, and
+                within the day's limit (xpPerDayMax)
  A match's or a map's experience is (matchXp 100, + winXp 50 for a result
  rated on the H9 ladder and won) x the kills-to-deaths factor ((kills + 1) /
  (deaths + 1), proven players only, kept between 0.5 and 2) x the rating
@@ -715,7 +723,7 @@
    h9_rank_command     1     .rank answers (0: left alone)
    h9_rank_cooldown    5     seconds between one player's asks (1 to 60)
  The level's settings (the admin panel's LEVELS tab, compete_config):
-   matchXp 100, winXp 50, killXp 1, kdaMin 0.5, kdaMax 2, eloMultMin 0.5,
+   matchXp 100, winXp 50, killXp 1, characterXp 10, kdaMin 0.5, kdaMax 2, eloMultMin 0.5,
    eloMultMax 2, xpBase 20, xpPower 2.3 (1 to 5), showZero on
  h9web settings, moduleSettings.presence.compete (each has a default):
    startElo 1000, killPoints 1, headshotPoints 1, bonusPer 100,

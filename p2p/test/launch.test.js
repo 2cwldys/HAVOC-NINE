@@ -3,6 +3,7 @@
 // Ports: HTTP 27385, UDP 27386, 27387 (the fake game), 27388 (a joiner's local address). Loopback only.
 //   node --test test/
 
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import dgram from "node:dgram";
@@ -350,7 +351,7 @@ test("stopHelper: no helper is not an error; a running one is asked to stop and 
 
 // ---- the command line, as the launchers run it --------------------------------------------------------------------------------------------
 
-const SCRIPT = new URL("../bin/h9p2p.js", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const SCRIPT = fileURLToPath(new URL("../bin/h9p2p.js", import.meta.url));
 
 // synchronous: for what needs nothing from this process (the in-process service cannot answer while a spawnSync blocks the loop)
 function runCli(args, env = {}) {

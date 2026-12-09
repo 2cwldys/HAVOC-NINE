@@ -1,0 +1,46 @@
+// H9: what each contextual animation looks and sounds like: one row a kind, in the order of common/h9_ctxanim_kinds.h.
+// h9_ctxanim_pose.h says what the numbers do; docs/CONTEXT_ANIMATIONS.txt how to add a row and look at it without the game.
+#pragma once
+
+#include "h9_ctxanim_kinds.h"
+#include "h9_ctxanim_pose.h"
+
+namespace h9ca
+{
+struct Kind
+{
+	const char* name;
+	float up, down;       // seconds the hand takes to come up and to go down
+	ViewPose view;
+	PlayerPose player;
+	int glow[3];          // the light on the wrist, 0 0 0 for none; the player's theme colour moves it (h9_theme.h)
+	float viewGlow;       // its size in first person and on a player, units
+	float playerGlow;
+	bool beam;            // a faint light from the wrist to the window
+	const char* soundUp;  // as the hand comes up and as it goes down; NULL for none
+	const char* soundDown;
+	float ownVolume;      // to the player himself
+	float volume;         // to the others, from where he stands, silent 1000 / attenuation units away
+	float attenuation;
+};
+
+static const Kind kKinds[H9CA_COUNT] = {
+	{},
+	{
+		"wrist", 0.34f, 0.28f,
+		{
+			{12.5f, 3.6f, -7.0f}, {0.50f, -0.74f, 0.40f}, {-0.80f, -0.10f, 0.60f}, 0.0f, {72, 98, 62},
+			{{0.75f, -0.45f, -0.45f}, {0.45f, 0.35f, -0.85f}, {0.10f, 0.90f, -0.45f}},
+			{4, 11, -26}, {11, 5.5f, -17},
+			{-1.0f, -1.2f, -2.6f}, 9, -9,
+		},
+		{
+			{0.50f, -0.34f, -0.05f}, {0.10f, 0.80f, -0.60f}, 14, {62, 78, 50}, 245,
+			{{0.75f, -0.45f, -0.45f}, {0.45f, 0.35f, -0.85f}, {0.10f, 0.90f, -0.45f}},
+			16, 6,
+		},
+		{150, 70, 225}, 3.0f, 5.5f, true,
+		"h9/ctx/wrist_up.wav", "h9/ctx/wrist_down.wav", 0.4f, 0.25f, 2.5f,
+	},
+};
+} // namespace h9ca

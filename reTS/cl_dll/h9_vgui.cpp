@@ -10,9 +10,11 @@
 #include "vgui_TeamFortressViewport.h"
 #include "h9_vgui.h"
 #include "h9_arpinv.h" // H9ArpInv_Wanted: the protocol a game says
+#include "h9_faction.h"
 #include "h9_arpctx.h" // H9ArpCtx_Wanted: and whether it has the context menu
 #include "vgui_H9Panel.h"
 #include "h9_theme.h" // the colour the player gives the panels: h9theme::Init makes the cvars
+#include "h9_windows.h" // where the panels lie: H9Win_Init makes cl_h9_windows
 #include "triangleapi.h" // WorldToScreen: a mark's place on the screen
 
 #include <string.h>
@@ -56,6 +58,8 @@ struct Twin
 Twin s_Pending;      // the TWIN waiting for its ShowMenu
 bool s_bSkinned;     // a menu panel stands for CHudMenu's menu now
 int s_iMenuOrder;    // when it opened, so ESC closes the newest thing
+int s_iMenuWin = -1; // H9Win_Add
+int s_iMenuX, s_iMenuY; // the menu panel's own place
 H9MenuDef s_Twinned; // the menu it shows
 
 // NOTICE and STATUS.
@@ -63,6 +67,8 @@ H9NoticeDef s_Notices[H9V_MAX_NOTICES];
 bool s_bNoticeDirty[H9V_MAX_NOTICES];
 int s_iNoticeOrder[H9V_MAX_NOTICES]; // when its slot first came: the stack's order, kept across updates
 int s_iNoticeLeft[H9V_MAX_NOTICES];  // the clock its panel shows, -1 for none
+int s_iNoticeWin[H9V_MAX_NOTICES];   // H9Win_Add, for one away from the top
+int s_iStackWin = -1;                // the stack at the top is one window
 
 // MARK: the points of the world the server shows, by slot 1-32.
 struct H9Mark
@@ -90,6 +96,8 @@ struct PanelSlot
 	bool dirty;
 	float opened;
 	int order;
+	int win;  // H9Win_Add
+	int x, y; // its own place
 	H9PanelDef live;
 	H9PanelDef build;
 };
@@ -110,6 +118,7 @@ int s_iRateCount = 0;
 bool s_bRateWarned = false;
 
 inline int Max(int a, int b) { return a > b ? a : b; }
+inline int Min(int a, int b) { return a < b ? a : b; }
 inline int Clamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 bool Enabled()
@@ -460,6 +469,12 @@ void StoreNotice(const char* slot, H9NoticeDef& n)
 	s_iNoticeLeft[at] = -2;
 	if (!replaces)
 		s_iNoticeOrder[at] = NextOrder();
+	if (n.anchor == H9V_C)
+	{
+		char key[h9win::KEY_LEN];
+		snprintf(key, sizeof(key), "n.%s", n.slot);
+		s_iNoticeWin[at] = H9Win_Add(key, h9win::NOTE);
+	}
 }
 
 // ---- panels -----------------------------------------------------------------------------------
@@ -705,6 +720,9 @@ void OpCommit()
 	p->committed = true;
 	p->shown = true;
 	p->dirty = true;
+	char key[h9win::KEY_LEN];
+	snprintf(key, sizeof(key), "p.%s", id);
+	p->win = H9Win_Add(key, h9win::MENU);
 }
 
 // MARK: BYTE slot (0 takes every mark down), BYTE owner (3 takes this one down), BYTE state, BYTE side, BYTE pct,
@@ -978,11 +996,12 @@ void SyncUserinfo()
 		return;
 	char want[8];
 	// the inventory window is Apollo RP's menu as a panel: a game that keeps those as text menus, or the inventory as text, says 5; the context menu comes with the
-	// inventory window (its Trade and Search are the window's), and a game that does not want it says 9
+	// inventory window (its Trade and Search are the window's), and a game that does not want it says 9; the faction window comes with both, and a game that does not want it says 10
 	const bool inventory = H9ArpInv_Wanted() && (!s_cvArp || s_cvArp->value != 0.0f);
-	snprintf(want, sizeof(want), "%d", Enabled() ? (inventory ? (H9ArpCtx_Wanted() ? H9V_PROTOCOL : H9V_PROTOCOL_NO_CTXMENU) : H9V_PROTOCOL_NO_INVENTORY) : 0);
+	snprintf(want, sizeof(want), "%d", Enabled() ? (inventory ? (H9ArpCtx_Wanted() ? (H9Faction_Wanted() ? H9V_PROTOCOL : H9V_PROTOCOL_NO_FACTION) : H9V_PROTOCOL_NO_CTXMENU) : H9V_PROTOCOL_NO_INVENTORY) : 0);
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set("_h9vgui", want);
+	H9Bank_Tell(Enabled() && (!s_cvArp || s_cvArp->value != 0.0f));
 	if (s_cvArp && s_cvArpInfo)
 	{
 		char arp[4];
@@ -1016,7 +1035,18 @@ void Frame()
 	if (s_bSkinned && !gHUD.m_Menu.m_fMenuDisplayed)
 		s_bSkinned = false;
 	if (s_bSkinned && resized)
+	{
 		s_pMenuPanel->Layout();
+		s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
+	}
+	if (shown && s_bSkinned)
+	{
+		int x = s_iMenuX, y = s_iMenuY, w, h;
+		s_pMenuPanel->getSize(w, h);
+		H9Win_Panel(s_iMenuWin, s_pMenuPanel);
+		H9Win_Show(s_iMenuWin, w, h, x, y);
+		s_pMenuPanel->setPos(x, y);
+	}
 	s_pMenuPanel->setVisible(shown && s_bSkinned);
 
 	// The notices: gone when faded; the ones at the top stack from the top of the safe area, the
@@ -1052,6 +1082,7 @@ void Frame()
 	H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
 	int stackY = sy0;
 	int stackEnd = 0; // the lowest edge of what shows in the top stack
+	int stackX0 = ScreenWidth, stackX1 = 0; // and its sides
 	bool first = true;
 	for (int k = 0; k < count; k++)
 	{
@@ -1101,11 +1132,39 @@ void Frame()
 			stackY = y + tall + 4;
 			first = false;
 		}
+		if (shown && !noHud && n.anchor == H9V_C)
+		{
+			H9Win_Panel(s_iNoticeWin[i], p);
+			H9Win_Show(s_iNoticeWin[i], wide, tall, x, y);
+		}
 		p->setPos(x, y);
 		p->SetAlpha(NoticeDrawAlpha(n, now));
 		p->setVisible(shown && !noHud);
 		if (shown && !noHud && n.anchor != H9V_C)
+		{
+			H9Win_Panel(s_iStackWin, p, i);
 			stackEnd = Max(stackEnd, y + tall);
+			stackX0 = Min(stackX0, x);
+			stackX1 = Max(stackX1, x + wide);
+		}
+	}
+	if (stackEnd > 0)
+	{
+		// the stack is moved as one; away from its own place it is no more what the rest of the top stands under
+		int x = stackX0, y = sy0;
+		H9Win_Show(s_iStackWin, stackX1 - stackX0, stackEnd - sy0, x, y);
+		if (x != stackX0 || y != sy0)
+		{
+			for (int k = 0; k < count; k++)
+			{
+				if (s_Notices[order[k]].anchor == H9V_C)
+					continue;
+				int px, py;
+				s_pNoticePanels[order[k]]->getPos(px, py);
+				s_pNoticePanels[order[k]]->setPos(px + x - stackX0, py + y - sy0);
+			}
+			stackEnd = 0;
+		}
 	}
 
 	// The server panels: their time out, then each where its anchor puts it.
@@ -1123,15 +1182,24 @@ void Frame()
 		if (s.dirty || resized)
 		{
 			p->SetDef(s.live);
+			p->getPos(s.x, s.y);
 			s.dirty = false;
 		}
 		// cl_h9_show_reinforce 0: the list of teammates waiting for the wave (the server's "tsm.wait" panel) stays hidden
 		const bool hidden = s_cvReinforce && s_cvReinforce->value == 0.0f && 0 == strcmp(s.live.id, "tsm.wait");
 		p->setVisible(shown && !noHud && s.shown && !hidden);
+		if (shown && !noHud && s.shown && !hidden)
+		{
+			int x = s.x, y = s.y, w, h;
+			p->getSize(w, h);
+			H9Win_Panel(s.win, p);
+			H9Win_Show(s.win, w, h, x, y);
+			p->setPos(x, y);
+		}
 		// A panel anchored along the top, still in the top quarter and reaching into the middle half of the screen, where the stack is
 		// centred, belongs to the top stack. One in a corner that stops short of the middle half (the Officer's waiting list at the top
 		// right) is beside the stack and pushes nothing down: the row of marks keeps its place as the list grows and shrinks.
-		if (shown && !noHud && s.shown && !hidden && s.live.anchor >= H9V_TL && s.live.anchor <= H9V_TR)
+		if (shown && !noHud && s.shown && !hidden && s.live.anchor >= H9V_TL && s.live.anchor <= H9V_TR && !H9Win_Placed(s.win))
 		{
 			int px, py, pw, ph;
 			p->getPos(px, py);
@@ -1336,6 +1404,9 @@ void H9Vgui_Init()
 	s_cvAim = CVAR_CREATE("cl_h9_aimplaque", "1", FCVAR_ARCHIVE);
 	gEngfuncs.pfnHookUserMsg("H9Vgui", __MsgFunc_H9Vgui);
 	gEngfuncs.pfnHookUserMsg("H9Look", __MsgFunc_H9Look);
+	H9Win_Init(); // cl_h9_windows and h9_windows_reset: where the player has put the windows (h9_windows.h)
+	s_iStackWin = H9Win_Add("notices", h9win::HUD);
+	s_iMenuWin = H9Win_Add("menu", h9win::MENU);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -1372,6 +1443,7 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 		return false;
 	s_Twinned = *m;
 	s_pMenuPanel->SetMenu(s_Twinned);
+	s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
 	s_bSkinned = true;
 	s_iMenuOrder = NextOrder();
 	return true;
@@ -1385,6 +1457,15 @@ void H9Vgui_MenuGone()
 bool H9Vgui_MenuSkinned()
 {
 	return s_bSkinned && Enabled();
+}
+
+bool H9Vgui_MenuWindow(int& x, int& y, int& w, int& h)
+{
+	if (!H9Vgui_MenuSkinned() || s_pMenuPanel == nullptr || !s_pMenuPanel->isVisible())
+		return false;
+	s_pMenuPanel->getPos(x, y);
+	s_pMenuPanel->getSize(w, h);
+	return true;
 }
 
 bool H9Vgui_KeyInput(bool down, int keynum)

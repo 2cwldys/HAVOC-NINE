@@ -201,7 +201,9 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 
 	char killedwith[32];
 	strcpy(killedwith, "d_");
-	strncat(killedwith, READ_STRING(), 32);
+	strncat(killedwith, READ_STRING(), sizeof(killedwith) - 3);
+	// H9: a 1 after the name: it is the name of a monster, which is the killer
+	const bool monster = READ_BYTE() == 1 && killer == 0;
 
 	if (gViewPort)
 		gViewPort->DeathMsg(killer, victim);
@@ -263,7 +265,14 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 	}
 	else
 	{
-		if (killer == victim || killer == 0)
+		if (monster)
+		{
+			strncpy(rgDeathNoticeList[i].szKiller, killedwith + 2, sizeof(rgDeathNoticeList[i].szKiller) - 1);
+			rgDeathNoticeList[i].szKiller[sizeof(rgDeathNoticeList[i].szKiller) - 1] = 0;
+			rgDeathNoticeList[i].KillerColor = g_ColorGrey;
+			killedwith[2] = 0; // no weapon: the skull stands between the two names
+		}
+		else if (killer == victim || killer == 0)
 			rgDeathNoticeList[i].iSuicide = true;
 
 		if (0 == strcmp(killedwith, "d_teammate"))
@@ -320,7 +329,7 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 			ConsolePrint(rgDeathNoticeList[i].szVictim);
 		}
 
-		if (killedwith && '\0' != *killedwith && (*killedwith > 13) && 0 != strcmp(killedwith, "d_world") && !rgDeathNoticeList[i].iTeamKill)
+		if (!monster && '\0' != *killedwith && (*killedwith > 13) && 0 != strcmp(killedwith, "d_world") && !rgDeathNoticeList[i].iTeamKill)
 		{
 			ConsolePrint(" with ");
 

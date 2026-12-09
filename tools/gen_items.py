@@ -9,7 +9,11 @@
 
 Read only: it reads the sources, it runs no game and writes only the file you name. Sources (all under --root):
     H9XASH\\ts\\addons\\amxmodx\\configs\\plugins.ini                      the order the server loads the ARP plugins in (build.bat's ARP_TARGETS must agree)
-    apollo-rp\\base\\addons\\amxmodx\\scripting\\ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_TalkArea, ARP_TS .sma   ARP_RegisterItem calls, the gun and ammunition tables
+    apollo-rp\\base\\addons\\amxmodx\\scripting\\ARP_*.sma, include\\*.inc  the ARP_RegisterItems of the plugins plugins.ini lists (ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_TalkArea, ARP_TS,
+                                                                           ARP_H9Ships, ARP_Inventory with ApolloRP_H9Gear.inc, ARP_Siege, ARP_Uniforms, ARP_H9Trash, ARP_H9Shielding,
+                                                                           ARP_H9Turrets, ARP_H9Cloak): the calls, the tables the loops read, the switches that guard them; the gun tables of ARP_TS
+    apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\arp.cfg                the switches (arp_h9_water, arp_h9_ships ...) and the numbers the lines of the catalogue quote; a cvar it does not set has its plugin's default
+    apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\uniforms.ini           ARP_Uniforms' items: one a section
     apollo-rp\\base\\addons\\amxmodx\\scripting\\ARP_NPCs.sma               how npcs.ini is read (the order of its keywords, the name -> item rule)
     apollo-rp\\base\\addons\\amxmodx\\configs\\arp\\maps\\<map>\\npcs.ini       the shops of h9_tsrp_hive and h9_tsrp_newbyzantium
     H9XASH\\ts\\addons\\amxmodx\\scripting\\include\\tsconst.inc              the names of TS's weapon numbers
@@ -39,7 +43,9 @@ TSCONST = os.path.join("H9XASH", "ts", "addons", "amxmodx", "scripting", "includ
 BUILD_BAT = "build.bat"
 DESC_LEN = 63          # the core keeps get_string(3, Description, 63)
 NAME_LEN = 32          # and get_string(1, Name, 32)
-ITEM_PLUGINS = ("ARP_HungerMod", "ARP_Items", "ARP_JailMod", "ARP_TalkArea", "ARP_TS")
+ARP_CFG = os.path.join("apollo-rp", "base", "addons", "amxmodx", "configs", "arp", "arp.cfg")
+INCLUDES = os.path.join(SCRIPTING, "include")
+UNIFORMS_INI = r"apollo-rp\base\addons\amxmodx\configs\arp\uniforms.ini"
 
 
 class GenError(Exception):
@@ -197,6 +203,7 @@ class Sources:
         self.root = root
         self.raw = {}
         self.code = {}
+        self.off = []            # items whose switch is 0 in arp.cfg: they are not registered
 
     def path(self, rel):
         return os.path.join(self.root, rel)
@@ -207,6 +214,21 @@ class Sources:
             self.raw[name] = read_text(p)
             self.code[name] = strip_source(self.raw[name])
         return self.code[name]
+
+    def include(self, name):
+        key = "include:" + name
+        if key not in self.code:
+            p = self.path(os.path.join(INCLUDES, name + ".inc"))
+            self.code[key] = strip_source(read_text(p)) if os.path.exists(p) else ""
+        return self.code[key]
+
+    def plugin_all(self, name):
+        """the plugin's code and the code of the include files of the scripting folder it uses (one level)"""
+        key = "all:" + name
+        if key not in self.code:
+            src = self.plugin(name)
+            self.code[key] = src + "\n" + "\n".join(self.include(n) for n in re.findall(r"(?m)^\s*#include\s*<(\w+)>", src))
+        return self.code[key]
 
     def file(self, rel):
         return read_text(self.path(rel))
@@ -226,23 +248,178 @@ def plugin_order(S):
     if not m:
         raise GenError("no ARP_TARGETS in build.bat")
     targets = m.group(1).split()
-    if [t for t in targets if t in listed] != listed:
-        raise GenError("plugins.ini and build.bat's ARP_TARGETS disagree:\n  plugins.ini %s\n  build.bat   %s" % (listed, targets))
+    # the game loads plugins.ini in its own order, and that order numbers the items; build.bat only appends what it does not list
     not_listed = [t for t in targets if t not in listed]
     return listed + not_listed, not_listed
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------------- registrations
+UNI_MAX = 12
+UNI_DEFAULT_DESC = "A uniform. Use it to put it on."
+UNI_FACTION = {"msr": "msr", "1": "msr", "middle sea republic": "msr", "republic": "msr", "ins": "ins", "2": "ins", "insurrection": "ins", "insurgent": "ins",
+               "pro": "pro", "3": "pro", "proletarians": "pro", "proletarian": "pro"}
+
+
+def parse_uniforms(S):
+    """the uniforms of uniforms.ini as ARP_Uniforms keeps them: a section is kept when it has a name (32 characters, no |), a faction and models and no uniform of that name above it;
+    at most UNI_MAX. Each is a dict: name, description (63 characters), faction msr, ins or pro, anyone 0 or 1."""
+    out = []
+    state = dict(cur=None)
+
+    def close():
+        c = state["cur"]
+        state["cur"] = None
+        if c is None:
+            return
+        if not c["name"] or "|" in c["name"] or (not c["custom"] and (c["faction"] is None or not c["models"])):
+            return
+        if any(o["name"].lower() == c["name"].lower() for o in out):
+            return
+        if not c["description"]:
+            c["description"] = UNI_DEFAULT_DESC
+        out.append(c)
+
+    for ln in S.file(UNIFORMS_INI).split("\n"):
+        s = ln.strip()
+        if not s or s[0] in ";#" or s.startswith("//"):
+            continue
+        if s[0] == "[":
+            close()
+            pos = s.find("]")
+            if pos < 2 or len(out) >= UNI_MAX:
+                continue
+            state["cur"] = dict(name=s[1:pos].strip()[:32], description="", faction=None, anyone=0, custom=0, models="")
+            continue
+        c = state["cur"]
+        if c is None:
+            continue
+        pos = s.find("=")
+        if pos < 1:
+            continue
+        key, value = s[:pos].strip().lower(), s[pos + 1:].strip()
+        if key == "description":
+            c["description"] = value[:63]
+        elif key == "faction":
+            c["faction"] = UNI_FACTION.get(value.lower())
+        elif key == "anyone":
+            c["anyone"] = 1 if str_to_num(value) else 0
+        elif key == "custom":
+            c["custom"] = 1 if str_to_num(value) else 0
+        elif key == "models":
+            c["models"] = value
+    close()
+    return out
+
+
+def cfg_value(S, name, default):
+    """what h9_cfg_num(name, default) answers: the last line of arp.cfg for the cvar (the number its second word starts with), else the default"""
+    value = default
+    for ln in S.file(ARP_CFG).split("\n"):
+        s = ln.strip()
+        if not s or s[0] in "/;":
+            continue
+        w = amx_parse(s)
+        if w and w[0].lower() == name.lower():
+            value = str_to_num(w[1]) if len(w) > 1 else 0
+    return value
+
+
+def cvar_default(S, plugin, name):
+    """the value register_cvar gives the cvar in the plugin (text), for a cvar arp.cfg does not set"""
+    m = re.search(r'register_cvar\s*\(\s*"' + re.escape(name) + r'"\s*,\s*"([^"]*)"', S.plugin_all(plugin))
+    return m.group(1) if m else None
+
+
+def cvar_text(S, plugin, name):
+    """the value of a cvar as the server runs it: the last line of arp.cfg for it, else the plugin's default"""
+    value = None
+    for ln in S.file(ARP_CFG).split("\n"):
+        s = ln.strip()
+        if not s or s[0] in "/;":
+            continue
+        w = amx_parse(s)
+        if w and w[0].lower() == name.lower():
+            value = w[1] if len(w) > 1 else ""
+    return value if value is not None else cvar_default(S, plugin, name)
+
+
+def find_table(src, name):
+    """`new [const] name[..]..[..] = { ... }` of a plugin (comments already stripped): a list of strings, or, when the rows are braces, a list of tuples of strings"""
+    m = re.search(r"new\s+(?:const\s+)?" + re.escape(name) + r"\s*(?:\[[^\]]*\]\s*)+=\s*\{", src)
+    if not m:
+        raise GenError("no table " + name)
+    j = src.find("{", m.end() - 1)
+    body = src[j + 1:match_close(src, j)]
+    lit = r'"(?:[^"^]|\^.)*"'
+    if "{" in body:
+        return [tuple(unescape(x) for x in re.findall(lit, row.group(1))) for row in re.finditer(r"\{((?:[^{}\"]|" + lit + r")*)\}", body)]
+    return [unescape(x) for x in re.findall(lit, body)]
+
+
+def loop_count(src, body, call_start, var):
+    """how many times the `for(new var;var < N;var++)` that holds the call at call_start runs: N is a number, a #define or `sizeof table`"""
+    for fm in reversed(list(re.finditer(r"for\s*\(\s*new\s+(\w+)\s*(?:=\s*0\s*)?;\s*(\w+)\s*<\s*([^;]+?)\s*;\s*(\w+)\s*\+\+\s*\)", body[:call_start]))):
+        if not (fm.group(1) == fm.group(2) == fm.group(4) == var):
+            continue
+        between = body[fm.end():call_start]
+        if ";" in between or "}" in between:
+            continue
+        bound = fm.group(3).strip()
+        if re.fullmatch(r"\d+", bound):
+            return int(bound)
+        ms = re.fullmatch(r"sizeof\s+(\w+)", bound)
+        if ms:
+            return len(find_table(src, ms.group(1)))
+        md = re.search(r"#define\s+" + re.escape(bound) + r"\s+(\d+)", src)
+        if md:
+            return int(md.group(1))
+        raise GenError("the bound of the loop over %s is %r: not a number, a #define or sizeof" % (var, bound))
+    raise GenError("no `for(new %s;%s < N;%s++)` holds the registration at hand" % (var, var, var))
+
+
+def define_text(src, arg):
+    """an argument that is the name of a `#define NAME "text"` is the text"""
+    if re.fullmatch(r"[A-Z][A-Z_0-9]*", arg):
+        m = re.search(r'(?m)^\s*#define\s+' + arg + r'\s+(\"(?:[^\"^]|\^.)*\")\s*$', src)
+        if m:
+            return m.group(1)
+    return arg
+
+
+def registration_body(src):
+    """the body of `public ARP_RegisterItems()`: in braces, or one statement with no braces (up to the next declaration at column 0)"""
+    m = re.search(r"public\s+ARP_RegisterItems\s*\(\s*\)", src)
+    k = m.end()
+    while src[k] in " \t\r\n":
+        k += 1
+    if src[k] == "{":
+        return src[k + 1:match_close(src, k)]
+    nl = src.find("\n", m.end())
+    mm = re.compile(r"(?m)^[^\s{}]").search(src, nl + 1)
+    return src[m.end():mm.start() if mm else len(src)]
+
+
+COND_RETURN = re.compile(r'if\s*\(\s*!\s*h9_cfg_num\s*\(\s*"(\w+)"\s*,\s*(-?\d+)\s*\)\s*\)\s*return\b')
+# on an adventure map (TeamAdventure(): arp_h9_adventure_on) ARP_TS registers only with arp_h9_gear or arp_h9_adventure_guns; the two roleplay maps are no adventure map
+ADVENTURE_GUARD = re.compile(r'if\s*\(\s*TeamAdventure\(\)\s*&&\s*!\s*h9_cfg_num\s*\(\s*"\w+"\s*,\s*-?\d+\s*\)\s*&&\s*!\s*h9_cfg_num\s*\(\s*"\w+"\s*,\s*-?\d+\s*\)\s*\)\s*return')
+COND_IF = re.compile(r'if\s*\(\s*h9_cfg_num\s*\(\s*"(\w+)"\s*,\s*(-?\d+)\s*\)\s*\)')
+
+
 def parse_registrations(S, plugin):
-    """ARP_RegisterItem calls of one plugin's ARP_RegisterItems, in order. A call under `if(h9_cfg_num("arp_h9_restraints",1))` carries cond 'arp_h9_restraints'; the table-driven
-    registration of ARP_TS (TSWeaponNames) is expanded row by row."""
-    src = S.code[plugin] if plugin in S.code else S.plugin(plugin)
+    """ARP_RegisterItem calls of one plugin's ARP_RegisterItems (in the plugin or in an include it uses), in order. The forms it reads:
+    a call with literal arguments; the table registration of ARP_TS (TSWeaponNames, expanded row by row); the loops of ARP_Uniforms (uniforms.ini), ARP_H9Shielding (g_Name[c], g_Desc[c])
+    and ARP_H9Trash (g_Junk[i][0], g_Junk[i][1]). A call under `if(h9_cfg_num("NAME",D))` or after `if(!h9_cfg_num("NAME",D)) return` exists only while arp.cfg gives NAME a number
+    that is not 0 (an item whose condition is off is left out and listed in S.off); arp_h9_restraints is the exception: the catalogue has both numberings, so such an item carries
+    cond 'arp_h9_restraints'. Every other condition that holds is in the item's 'conds'."""
+    src = S.plugin_all(plugin)
     if not re.search(r"public\s+ARP_RegisterItems\s*\(\s*\)", src):
         return []
-    body = func_body(src, r"public\s+ARP_RegisterItems\s*\(\s*\)")
+    body = registration_body(src)
     items = []
-    cond_spans = []          # (start, end, cond) in body offsets
-    for m in re.finditer(r'if\s*\(\s*h9_cfg_num\s*\(\s*"(arp_h9_restraints)"\s*,\s*1\s*\)\s*\)', body):
+    cond_spans = []          # (start, end, name, default) in body offsets
+    for m in COND_RETURN.finditer(body):
+        cond_spans.append((m.end(), len(body), m.group(1), int(m.group(2))))
+    for m in COND_IF.finditer(body):
         k = m.end()
         while body[k] in " \t\r\n":
             k += 1
@@ -251,9 +428,11 @@ def parse_registrations(S, plugin):
         else:
             c = body.find("ARP_RegisterItem(", k)
             if c < 0:
-                raise GenError("a condition with no registration after it")
+                raise GenError("a condition with no registration after it in %s" % plugin)
             end = match_close(body, body.find("(", c))
-        cond_spans.append((m.start(), end, m.group(1)))
+        cond_spans.append((m.start(), end, m.group(1), int(m.group(2))))
+    if len(re.findall(r"h9_cfg_num", body)) - 2 * len(ADVENTURE_GUARD.findall(body)) != len(cond_spans):
+        raise GenError("%s: ARP_RegisterItems reads a switch in a form this generator does not read" % plugin)
     tables = {}
     for m in re.finditer(r"new\s+(\w+)\s*\[[^\]]*\]\s*\[\s*2\s*\]\s*\[\s*\]\s*=\s*\{", body):
         j = body.find("{", m.start())
@@ -269,13 +448,10 @@ def parse_registrations(S, plugin):
             break
         op = body.find("(", m.start() + (len(m.group(1)) if m.group(1) else 0))
         cl = match_close(body, op)
-        args = split_args(body[op + 1:cl])
+        args = [define_text(src, a) for a in split_args(body[op + 1:cl])]
         pos = cl + 1
         var = re.match(r"(\w+)", m.group(1)).group(1) if m.group(1) else None
-        cond = None
-        for a, b, c in cond_spans:
-            if a <= m.start() <= b:
-                cond = c
+        conds = [(c, d) for a, b, c, d in cond_spans if a <= m.start() <= b]
         if len(args) not in (3, 4):
             raise GenError("ARP_RegisterItem with %d arguments in %s" % (len(args), plugin))
         disp = 0
@@ -283,18 +459,47 @@ def parse_registrations(S, plugin):
             if not re.fullmatch(r"\d+", args[3]):
                 raise GenError("the remove flag of a registration is not a number: %s" % args[3])
             disp = 1 if int(args[3]) else 0
+        made = []
         if args[0].startswith('"'):
-            items.append(dict(plugin=plugin, name=unescape(args[0]), handler=unescape(args[1]), description=unescape(args[2]), disposable=disp, cond=cond, var=var, ts_weapon=None))
-            continue
-        mt = re.fullmatch(r"(\w+)\[Count\]\[0\]", args[0])
-        if not mt or args[2] != mt.group(1) + "[Count][1]" or not args[1].startswith('"') or mt.group(1) not in tables:
-            raise GenError("an ARP_RegisterItem form this generator does not read: %s" % ", ".join(args))
-        guard = "if(%s[Count][0][0])" % mt.group(1)
-        if guard.replace(" ", "") not in re.sub(r"\s+", "", body[max(0, m.start() - 200):m.start()]):
-            raise GenError("the table registration of %s has no guard %s" % (mt.group(1), guard))
-        for idx, (n, d) in enumerate(tables[mt.group(1)]):
-            if n:
-                items.append(dict(plugin=plugin, name=n, handler=unescape(args[1]), description=d, disposable=disp, cond=cond, var=var, ts_weapon=idx))
+            made.append(dict(plugin=plugin, name=unescape(args[0]), handler=unescape(args[1]), description=unescape(args[2]), disposable=disp, var=var, ts_weapon=None))
+        elif plugin == "ARP_Uniforms" and args[:3] == ["g_UName[u]", '"_Uniform"', "g_UDesc[u]"]:
+            for un in parse_uniforms(S):
+                made.append(dict(plugin=plugin, name=un["name"], handler="_Uniform", description=un["description"], disposable=disp, var=None, ts_weapon=None, uniform=un))
+        else:
+            mt = re.fullmatch(r"(\w+)\[Count\]\[0\]", args[0])
+            if mt and args[2] == mt.group(1) + "[Count][1]" and args[1].startswith('"') and mt.group(1) in tables:
+                guard = "if(%s[Count][0][0])" % mt.group(1)
+                if guard.replace(" ", "") not in re.sub(r"\s+", "", body[max(0, m.start() - 200):m.start()]):
+                    raise GenError("the table registration of %s has no guard %s" % (mt.group(1), guard))
+                for idx, (n, d) in enumerate(tables[mt.group(1)]):
+                    if n:
+                        made.append(dict(plugin=plugin, name=n, handler=unescape(args[1]), description=d, disposable=disp, var=var, ts_weapon=idx))
+            else:
+                # the loop forms:  T[v], "handler", U[v]  (two lists of strings)  or  T[v][0], "handler", T[v][1]  (a list of pairs)
+                a0 = re.fullmatch(r"(\w+)\[(\w+)\](?:\[(\d)\])?", args[0])
+                a2 = re.fullmatch(r"(\w+)\[(\w+)\](?:\[(\d)\])?", args[2])
+                if not (a0 and a2 and a0.group(2) == a2.group(2) and args[1].startswith('"')):
+                    raise GenError("an ARP_RegisterItem form this generator does not read: %s" % ", ".join(args))
+                n = loop_count(src, body, m.start(), a0.group(2))
+                if a0.group(3) is None and a2.group(3) is None:
+                    names, descs = find_table(src, a0.group(1)), find_table(src, a2.group(1))
+                elif a0.group(1) == a2.group(1) and a0.group(3) == "0" and a2.group(3) == "1":
+                    rows = find_table(src, a0.group(1))
+                    names, descs = [r[0] for r in rows], [r[1] for r in rows]
+                else:
+                    raise GenError("an ARP_RegisterItem form this generator does not read: %s" % ", ".join(args))
+                if not (len(names) == len(descs) == n):
+                    raise GenError("the loop of %s runs %d times over tables of %d names and %d descriptions" % (plugin, n, len(names), len(descs)))
+                for nm, ds in zip(names, descs):
+                    made.append(dict(plugin=plugin, name=nm, handler=unescape(args[1]), description=ds, disposable=disp, var=var, ts_weapon=None))
+        off = [c for c, d in conds if c != "arp_h9_restraints" and cfg_value(S, c, d) == 0]
+        for it in made:
+            it["cond"] = "arp_h9_restraints" if any(c == "arp_h9_restraints" for c, d in conds) else None
+            it["conds"] = [c for c, d in conds if c != "arp_h9_restraints"]
+            if off:
+                S.off.append(dict(name=it["name"], plugin=plugin, switch=off[0]))
+            else:
+                items.append(it)
     return items
 
 
@@ -302,7 +507,7 @@ def collect_items(S, order):
     """every item in registration order, with both numberings"""
     items = []
     for p in order:
-        if p in ITEM_PLUGINS or re.search(r"public\s+ARP_RegisterItems", S.plugin(p)):
+        if re.search(r"public\s+ARP_RegisterItems", S.plugin_all(p)):
             items.extend(parse_registrations(S, p))
     seen = {}
     for it in items:
@@ -323,7 +528,7 @@ def collect_items(S, order):
         it["desc_full"] = it["description"]
         it["description"] = it["description"][:DESC_LEN]
         it["truncated"] = len(it["desc_full"]) > DESC_LEN
-        body_src = S.plugin(it["plugin"])
+        body_src = S.plugin_all(it["plugin"])
         it["handler_defined"] = re.search(r"(?m)^\s*(?:public\s+)?" + re.escape(it["handler"]) + r"\s*\(", body_src) is not None
     return items
 
@@ -423,7 +628,7 @@ def parse_npcs(path, items, mode):
     where = os.path.basename(os.path.dirname(path))
 
     def fresh():
-        return dict(name="", type="shop", model="", sells=[], heal=None, guns={0: [], 1: [], 2: []}, property="", line=0, seen=set())
+        return dict(name="", type="shop", model="", sells=[], gear=[], heal=None, guns={0: [], 1: [], 2: []}, property="", line=0, seen=set())
 
     cur = fresh()
     for lineno, raw in enumerate(read_text(path).split("\n"), 1):
@@ -432,6 +637,8 @@ def parse_npcs(path, items, mode):
             problems.append("%s:%d: a line of %d characters (ARP_NPCs reads 127 at a time and cuts a longer line in two)" % (where, lineno, len(buf)))
         if buf.startswith(";") or len(buf) == 0:
             continue
+        if re.match(r"(buy|spot)[ 	]", buf.strip(), re.I):
+            continue                                        # ARP_NPCs takes the buy and spot lines (mkt_line, move_line) before every other: they sell nothing
         if containi(buf, "[END]"):
             miss = [k for k in ("name", "type", "model", "origin") if k not in cur["seen"]]
             if miss:
@@ -467,6 +674,9 @@ def parse_npcs(path, items, mode):
             price = str_to_num(w2[1]) if len(w2) > 1 else 0
             if text == "0":
                 continue                                    # the legacy robbery lines: skipped by the reader
+            if w2 and "#" in w2[0]:                         # the adventure's gear is named by its key (ammo_special#0), and a third number is how many one purchase gives
+                cur["gear"].append(dict(key=w2[0], price=price, bundle=max(str_to_num(w2[2]), 1) if len(w2) > 2 else 1))
+                continue
             if re.fullmatch(r"-?\d+", text):                # a number is an item number
                 hit = [it for it in items if it[mode] == int(text)]
             else:
@@ -499,14 +709,15 @@ def parse_npcs(path, items, mode):
 # ---------------------------------------------------------------------------------------------------------------------------------------------------- roles
 # The shop roles of docs\ARP_CONTENT.txt, section 5 ("the same role sells the same list on both maps"), and the NPC names of the two maps that stand for each. A role is
 # a stock list: every NPC of a role must hold the same one (the generator says so when one does not), and an NPC with no role here stops the generator.
-ROLE_ORDER = ["General Store", "Cantina", "Tech Counter", "Black Market", "Ministry Quartermaster", "Ministry Licensing Clerk", "Pharmacy", "Hardware Counter",
+ROLE_ORDER = ["General Store", "Hive General Store", "Cantina", "Tech Counter", "Black Market", "Scrap Dealer", "Ministry Quartermaster", "Ministry Licensing Clerk", "Pharmacy", "Hardware Counter",
               "Luxury Goods", "Ammunition Counter", "Medical Officer", "Licensed Arms Dealer", "Bank Teller", "ATM Droid",
               "MSR Recruiting Office", "Insurrection Recruiting Office"]
 ROLE_OF = {
     # h9_tsrp_hive
     "Pawn Prawn Cantina": "Cantina", "Uncle Pikkys Pizzeria": "Cantina", "Green Dragon Cantina": "Cantina", "H&C Coffee Cantina": "Cantina", "Cafe Avalon Cantina": "Cantina",
-    "Snack Archive General Store": "General Store", "Xenon City Gear General Store": "General Store", "K-Line Super Store": "General Store",
-    "Amoeba Music Tech Counter": "Tech Counter", "Black Market": "Black Market",
+    # the hive's three general stores also sell Custom Clothing (uniforms.ini), so they are a role of their own: the other maps' general stores do not
+    "Snack Archive General Store": "Hive General Store", "Xenon City Gear General Store": "Hive General Store", "K-Line Super Store": "Hive General Store",
+    "Amoeba Music Tech Counter": "Tech Counter", "Black Market": "Black Market", "Scrap Dealer": "Scrap Dealer",
     "MSR Recruiting Officer": "MSR Recruiting Office", "Insurrection Recruiter": "Insurrection Recruiting Office",
     "XCCP Quartermaster": "Ministry Quartermaster", "XCCP Licensing Clerk": "Ministry Licensing Clerk",
     "Gear Guys Arms Dealer": "Licensed Arms Dealer", "Guns n Stuff Arms Dealer": "Licensed Arms Dealer",
@@ -529,6 +740,20 @@ GUN_MENU_NEEDS = {0: "Permitted License", 1: "Restricted License", 2: None}
 BANK_MENU = [("ATM Card", 10), ("Debit Card", 100)]
 
 
+# what a recruiter's menu sells to the members of its faction (ARP_NPCs, RecruiterMenu: the writ, the turret, the green shielding): (item, plugin that has the price, the cvar of the price)
+RECRUIT_SALE = (("Writ of Cassus Belli", "ARP_Siege", "arp_h9_siege_writ_cost"), ("Faction Turret", "ARP_H9Turrets", "arp_h9_turret_price"),
+                ("Combat Shielding (Green)", "ARP_H9Shielding", "arp_h9_shielding_price"))
+
+
+def recruit_sales(S, items):
+    names = {it["name"] for it in items}
+    out = []
+    for name, plugin, cvar in RECRUIT_SALE:
+        if name in names:
+            out.append((name, str_to_num(cvar_text(S, plugin, cvar) or "0")))
+    return out
+
+
 def build_shops(S, items, mode, warnings):
     """roles -> stock, with the NPCs of each map that stand for the role. mode 'no' (R1) or 'no_r0' (R0)."""
     roles = {}
@@ -542,8 +767,9 @@ def build_shops(S, items, mode, warnings):
                 warnings.append("%s: the model %s of %r is not in H9XASH\\ts: ARP_NPCs would leave the NPC out" % (mp, n["model"], n["name"]))
             role = ROLE_OF[n["name"]]
             sig = (n["type"], n["heal"], tuple((s["item"] or "BAD ITEM ID: " + s["text"], s["price"]) for s in n["sells"]),
-                   tuple(tuple((g["item"], g["price"]) for g in n["guns"][k]) for k in (0, 1, 2)))
-            r = roles.setdefault(role, dict(role=role, sig=sig, type=n["type"], heal=n["heal"], sells=sig[2], guns=sig[3], bank=list(BANK_MENU) if n["type"] == "bank" else [],
+                   tuple(tuple((g["item"], g["price"]) for g in n["guns"][k]) for k in (0, 1, 2)), tuple((g["key"], g["price"], g["bundle"]) for g in n["gear"]))
+            r = roles.setdefault(role, dict(role=role, sig=sig, type=n["type"], heal=n["heal"], sells=sig[2], guns=sig[3], gear=sig[4], bank=list(BANK_MENU) if n["type"] == "bank" else [],
+                                            recruit=recruit_sales(S, items) if n["type"] == "recruiter" else [],
                                             npcs={m: [] for m in MAPS}))
             if r["sig"] != sig:
                 raise GenError("the NPC %r of %s does not hold the stock of its role %s" % (n["name"], mp, role))
@@ -571,6 +797,9 @@ def sold_by(roles, item_name):
         for it, price in r["bank"]:
             if it == item_name:
                 out.append((role, price, "bank"))
+        for it, price in r["recruit"]:
+            if it == item_name:
+                out.append((role, price, "recruit"))
         for k in (0, 1, 2):
             for it, price in r["guns"][k]:
                 if it == item_name:
@@ -585,7 +814,7 @@ def build(root=DEFAULT_ROOT):
     order, not_listed = plugin_order(S)
     items = collect_items(S, order)
     by_name = {it["name"]: it for it in items}
-    cat = dict(root=root, plugin_order=order, not_listed=not_listed, items=items, warnings=warnings)
+    cat = dict(root=root, plugin_order=order, not_listed=not_listed, items=items, warnings=warnings, off=S.off)
     cat["register_order"] = [p for p in order if any(it["plugin"] == p for it in items)]
     cat["counts"] = {p: sum(1 for it in items if it["plugin"] == p) for p in cat["register_order"]}
     cat["total_r1"] = len(items)
@@ -663,7 +892,7 @@ def build(root=DEFAULT_ROOT):
     cat["S"] = S
     describe(cat, S)
     cat["md5"] = {rel: md5_of(S.path(rel)) for rel in
-                  [PLUGINS_INI, BUILD_BAT, TSCONST] + [os.path.join(SCRIPTING, p + ".sma") for p in cat["register_order"]] +
+                  [PLUGINS_INI, BUILD_BAT, TSCONST, ARP_CFG, UNIFORMS_INI, os.path.join(INCLUDES, "ApolloRP_H9Gear.inc")] + [os.path.join(SCRIPTING, p + ".sma") for p in cat["register_order"]] +
                   [os.path.join(SCRIPTING, "include", "ApolloRP_TS.inc")] + [os.path.join(MAPDIR, mp, "npcs.ini") for mp in MAPS]}
     return cat
 
@@ -682,8 +911,9 @@ def func_text(src, name):
 # What the "what it does" lines rest on: (plugin, function, [regular expressions the function's text must hold]). gen_items.py --facts runs them; one that fails says the line needs a second look.
 FACTS = [
     ("ARP_HungerMod", "_Food", [r"CurArray\[2\] = 5 Msg = \"drinking\"", r"You don't feel like %s this right now", r"ARP_SetUserSpeed\(id,Speed_Mul,0\.5\)", r"set_task\(1\.0,\"Eat\"",
-                                r"ARP_GetUserHunger\(id\) < CurArray\[2\] && !\(get_pcvar_num\(p_ThirstEnabled\) && g_Thirst\[id\] > 0 && \(ItemId == g_Soda \|\| ItemId == g_Milk\)\)"]),
-    ("ARP_HungerMod", "Eat", [r"Food > 5 && Hunger > 0", r"Food -= 5", r"ARP_SetUserHunger\(id,Hunger - 5\)", r"g_Thirst\[id\] = max\(g_Thirst\[id\] - 35,0\)", r"g_Thirst\[id\] = max\(g_Thirst\[id\] - 30,0\)"]),
+                                r"\(ItemId == g_Water \|\| ARP_GetUserHunger\(id\) < CurArray\[2\]\) && !\(get_pcvar_num\(p_ThirstEnabled\) && g_Thirst\[id\] > 0 && \(ItemId == g_Soda \|\| ItemId == g_Milk \|\| ItemId == g_Water\)\)",
+                                ]),
+    ("ARP_HungerMod", "Eat", [r"Food > 5 && Hunger > 0", r"Food -= 5", r"ARP_SetUserHunger\(id,Hunger - 5\)", r"g_Thirst\[id\] = max\(g_Thirst\[id\] - 35,0\)", r"g_Thirst\[id\] = max\(g_Thirst\[id\] - 30,0\)", r"g_Thirst\[id\] = max\(g_Thirst\[id\] - 40,0\)"]),
     ("ARP_Items", "_License", [r"ItemId == g_Restricted \? \"restricted\" : \"non-restricted\""]),
     ("ARP_Items", "_Smoke", [r"g_Smoking\[id\]\[TIME\] = Time", r"You put a %s in your mouth"]),
     ("ARP_Items", "_Lighter", [r"You do not have any tobacco products in your mouth", r"Health <= 10\.0", r"EV_FL_health,Health - 10\.0", r"set_task\(1\.0,\"SmokeItem\",id\)"]),
@@ -697,7 +927,7 @@ FACTS = [
     ("ARP_Items", "LockpickHandle", [r"You must be looking at a rotating door", r"get_user_aiming\(id,Index,Body,100\)", r"equali\(Classname,\"func_door_rotating\"\)"]),
     ("ARP_Items", "LockMenuHandle", [r"Key == random_num\(0,3\)", r"random_num\(1,6\) == 1", r"random_num\(1,30\) == 25", r"Your lock pick snapped", r"g_Pick\[id\] & \(1<<3\)"]),
     ("ARP_Items", "_ELockpick", [r"force_use\(id,Index\)", r"get_user_aiming\(id,Index,Body,100\)", r"You must be looking at a rotating door"]),
-    ("ARP_Items", "_Tazer", [r"get_user_aiming\(id,Index,Body,200\)", r"Time - g_LastTazer\[id\] < 60\.0", r"ARP_IsCop\(Index\)", r"random_num\(0,100\) == 50", r"fakedamage\(Index,\"Tazer\",10\.0,DMG_SHOCK",
+    ("ARP_Items", "_Tazer", [r"get_user_aiming\(id,Index,Body,200\)", r"Time - g_LastTazer\[id\] < 60\.0", r"ARP_IsCop\(Index\) && \(!h9_town_law\(id\) \|\| ARP_H9_SideOf\(Index\) == ARP_H9_SideOf\(id\)\)", r"random_num\(0,100\) == 50", r"fakedamage\(Index,\"Tazer\",10\.0,DMG_SHOCK",
                          r"ARP_SetUserSpeed\(Index,Speed_Mul,0\.5\)", r"set_task\(5\.0,\"Clear\",Index\)", r"weapon_%d;drop"]),
     ("ARP_Items", "CmdSay", [r"equali\(Args,\"/tazer\",6\)"]),
     ("ARP_Items", "_Heal", [r"get_user_aiming\(id,Index,Body,200\)", r"Health > 99\.0", r"Health < 50\.0", r"Health \+ 15\.0\),100\)", r"ARP_SetUserItemNum\(id,ItemId,ARP_GetUserItemNum\(id,ItemId\) - 1\)"]),
@@ -709,7 +939,7 @@ FACTS = [
     ("ARP_Items", "_Mushroom", [r"Health \+ 50\.0\),0,200\)", r"Count <= 25\.0", r"set_task\(26\.0,\"ClearEffects\"", r"ARP_SetUserSpeed\(id,Speed_Mul,2\.0\)"]),
     ("ARP_Items", "_Cocaine", [r"Health \+ 30\.0\),0,200\)", r"set_task\(7\.0,\"ClearEffects\"", r"ARP_SetUserSpeed\(id,Speed_Mul,0\.5\)"]),
     ("ARP_Items", "_Acid", [r"Health \+ 50\.0\),0,200\)", r"Count <= 180\.0", r"set_task\(181\.0,\"ClearEffects\"", r"ARP_SetUserSpeed\(id,Speed_Mul,2\.0\)"]),
-    ("ARP_Items", "_DoorBreaker", [r"!ARP_IsCop\(id\)", r"You are not a cop", r"get_user_aiming\(id,Index,Body,100\)", r"containi\(Classname,\"door\"\) == -1 && containi\(Classname,\"breakable\"\) == -1",
+    ("ARP_Items", "_DoorBreaker", [r"!h9_is_law\(id\)", r"You are not a cop", r"get_user_aiming\(id,Index,Body,100\)", r"containi\(Classname,\"door\"\) == -1 && containi\(Classname,\"breakable\"\) == -1",
                                    r"It has a 5 second fuse", r"set_task\(5\.0,\"DoorEffect\"", r"set_task\(10\.0,\"ReturnOrigin\""]),
     ("ARP_Items", "DoorEffect", [r"radius_damage\(Float:Params2,100,80\)", r"set_task\(5\.0,\"ReturnOrigin\""]),
     ("ARP_Items", "_Atm", [r"walk up to an ATM to use it"]),
@@ -721,8 +951,8 @@ FACTS = [
     ("ARP_Items", "_AssassinKnife", [r"g_AssassinKnife\[id\] = !g_AssassinKnife\[id\]"]),
     ("ARP_Items", "_Ham_TakeDamage", [r"vector_distance\(vOrigin,Origin\) > 100\.0", r"g_AssassinKnife\[Attacker\] = 0", r"is_in_viewcone\(id,Origin\)", r"SetHamParamFloat\(4,float\(get_user_health\(id\) \+ 1\)\)",
                                       r"Ham_TakeDamage on player is delivered here"]),
-    ("ARP_JailMod", "SayCuff", [r"!ARP_IsCop\(id\)", r"get_user_aiming\(id,Index,Body,200\)", r"You cannot cuff other cops", r"You are not a cop, and you have no Cuffs"]),
-    ("ARP_JailMod", "EventCuffed", [r"ARP_SetUserItemNum\(id,g_Cuffs,ARP_GetUserItemNum\(id,g_Cuffs\) - 1\)", r"ARP_SetUserItemNum\(id,g_Cuffs,ARP_GetUserItemNum\(id,g_Cuffs\) \+ 1\)", r"weapon_%d;drop", r"set_rendering\(Index,kRenderFxGlowShell,255,0,0,kRenderNormal,16\)"]),
+    ("ARP_JailMod", "SayCuff", [r"!h9_is_law\(id\)", r"get_user_aiming\(id,Index,Body,200\)", r"ARP_IsCop\(Index\) && \(!h9_town_law\(id\) \|\| ARP_H9_SideOf\(Index\) == ARP_H9_SideOf\(id\)\)", r"You cannot cuff other cops", r"You are not a cop, and you have no Cuffs"]),
+    ("ARP_JailMod", "EventCuffed", [r"ARP_SetUserItemNum\(id,g_Cuffs,ARP_GetUserItemNum\(id,g_Cuffs\) - 1\)", r"g_Cuffs && g_CuffItem\[Index\] && !h9_is_law\(id\)\) ARP_SetUserItemNum\(id,g_Cuffs,ARP_GetUserItemNum\(id,g_Cuffs\) \+ 1\)", r"weapon_%d;drop", r"set_rendering\(Index,kRenderFxGlowShell,255,0,0,kRenderNormal,16\)"]),
     ("ARP_JailMod", "_Cuffs", [r"SayCuff\(id,0,\"\"\)"]),
     ("ARP_JailMod", "client_PreThink", [r"g_MaxSpeed\[id\] / 2", r"~IN_ATTACK", r"~IN_USE"]),
     ("ARP_JailMod", "ARP_Salary", [r"\|\| g_MaxSpeed\[id\]\) return PLUGIN_HANDLED"]),
@@ -741,8 +971,37 @@ FACTS = [
     ("ARP_NPCs", "BankHandle", [r"1\. Withdraw/Deposit\^n2\. Buy ATM Card \(\$10\)\^n3\. Buy Debit Card \(\$100\)"]),
     ("ARP_NPCs", "BankMenuHandle", [r"ARP_FindItemId\(\"ATM Card\",Results,1\)", r"Cash < 10\)", r"ARP_SetUserWallet\(id,Cash - 10\)", r"ARP_FindItemId\(\"Debit Card\",Results,1\)", r"Cash < 100\)", r"ARP_SetUserWallet\(id,Cash - 100\)"]),
     ("ARP_NPCs", "GunshopMenuHandle2", [r"ARP_FindItemId\(g_ModeNames\[Key\],Results,1\)", r"!ARP_GetUserItemNum\(id,ItemId\)", r"You do not have a %s license", r"case 2 : ItemId = -1"]),
-    ("ARP_NPCs", "EdekaMenuHandle", [r"UserCash < g_Selling\[g_CurNpc\[id\]\]\[Item\]\[COST\]", r"ARP_SetUserWallet\(id,UserCash - g_Selling\[g_CurNpc\[id\]\]\[Item\]\[COST\]\)"]),
-    ("ARP_NPCs", "DoctorMenuHandle", [r"get_user_health\(id\) >= 100", r"Cash < g_Heal\[g_CurNpc\[id\]\]"]),
+    ("ARP_NPCs", "EdekaMenuHandle", [r"Cost = mkt_price\(g_CurNpc\[id\],g_Selling\[g_CurNpc\[id\]\]\[Item\]\[ITEMID\],g_Selling\[g_CurNpc\[id\]\]\[Item\]\[COST\]\)", r"UserCash < Cost", r"ARP_SetUserWallet\(id,UserCash - Cost\)"]),
+    ("ARP_NPCs", "DoctorHeal", [r"get_user_health\(id\) >= 100", r"Cash < g_Heal\[g_CurNpc\[id\]\]"]),
+    ("ARP_Siege", "_Writ", [r"writ_town\(id,why,95\)", r"siege_start\(t,clamp\(get_pcvar_num\(p_WritMinutes\),1,1440\),\"writ\",side\)", r"ARP_TakeUserItem\(id,item,1\)", r"siege_say\(id,why\)"]),
+    ("ARP_Siege", "writ_town", [r"The writ has no force on this server now", r"You must be alive to use the writ", r"cuffed or in jail", r"belong to no faction", r"You must stand in the town you want to besiege",
+                                r"is under siege already", r"Your own faction holds", r"An ally of your faction holds", r"get_pcvar_num\(p_WritWar\) && g_Holder\[t\] != ARP_H9_TEAM_PROLETARIAN && !at_war\(side,g_Holder\[t\]\)",
+                                r"g_WritAt\[t\] \+ max\(get_pcvar_num\(p_WritWait\),0\) \* 60", r"here = siege_holders_in\(t,g_Holder\[t\]\)\) < need"]),
+    ("ARP_Siege", "H9Writ_Refused", [r"writ_sold_to\(ARP_H9_SideOf\(id\),0\)", r"sold here only to members of a faction that has no recruiter"]),
+    ("ARP_Siege", "H9Writ_Buy", [r"The writ is for members\. Join first", r"cost - cash > max\(bank,0\)", r"ARP_SetUserItemNum\(id,g_Writ,have \+ 1\)"]),
+    ("ARP_H9Shielding", "Shield", [r"g_Next\[id\] = g_On\[id\] == item \? 0 : item", r"h9_shielding off", r"raise\(id,kind\)"]),
+    ("ARP_H9Shielding", "raise", [r"Combat shielding does not work here", r"colour == BLUE", r"rate = floatmax\(get_pcvar_float\(p_Rate\),0\.0\)", r"delay = floatmax\(get_pcvar_float\(p_Delay\),0\.0\)"]),
+    ("ARP_H9Shielding", "CmdShield", [r"You have no combat shielding", r"ARP_UserUseItem\(id,item \? item : g_KindItem\[best\]\)"]),
+    ("ARP_H9Shielding", "CmdEvent", [r"what == EV_BROKE", r"ARP_SetUserItemNum\(id,item,max\(ARP_GetUserItemNum\(id,item\) - 1,0\)\)"]),
+    ("ARP_H9Shielding", "item_for", [r"formatex\(key,32,\"%s%d\",g_Prefix\[colour\],points\)"]),
+    ("ARP_H9Shielding", "H9Shield_Buy", [r"Combat shielding is for members\. Join first", r"cost - cash > max\(bank,0\)", r"ARP_SetUserItemNum\(id,item,ARP_GetUserItemNum\(id,item\) \+ 1\)"]),
+    ("ARP_H9Turrets", "Turret", [r"side != ARP_H9_TEAM_MSR && side != ARP_H9_TEAM_INSURRECTION", r"Join one first", r"standing >= 1", r"You have a turret in the field already",
+                                 r"tsm_call\(\"TSM_RpTurretPlace\",id,side\) == 1\) ARP_SetUserItemNum\(id,item,max\(ARP_GetUserItemNum\(id,item\) - 1,0\)\)"]),
+    ("ARP_H9Turrets", "EventSave", [r"ARP_SetUserItemNum\(id,g_Item,ARP_GetUserItemNum\(id,g_Item\) \+ 1\)"]),
+    ("ARP_H9Turrets", "H9Turret_Foe", [r"his != side && \(his == ARP_H9_TEAM_MSR \|\| his == ARP_H9_TEAM_INSURRECTION\)", r"ARP_H9_Relation\(side,his\) == H9_REL_WAR", r"wanted_by\(id,side\) > 0"]),
+    ("ARP_H9Turrets", "H9Turret_Buy", [r"Faction turrets are for members\. Join first", r"cost - cash > max\(bank,0\)"]),
+    ("ARP_H9Cloak", "Cloak", [r"end\(id,\"Your cloak is off\.\"\)", r"The cloaking device does not work here", r"Your cloaking device is recharging", r"You are cloaked\. Dealing or taking damage ends it"]),
+    ("ARP_H9Cloak", "look", [r"floatclamp\(get_pcvar_float\(p_Opacity\),1\.0,255\.0\)"]),
+    ("ARP_H9Cloak", "Tick", [r"now - g_From\[id\] >= time", r"Your cloak has run out"]),
+    ("ARP_H9Cloak", "end", [r"g_Next\[id\] = get_gametime\(\) \+ floatmax\(get_pcvar_float\(p_Wait\),0\.0\)"]),
+    ("ARP_H9Cloak", "Hurt", [r"You were hit: your cloak is off", r"You attacked: your cloak is off"]),
+    ("ARP_H9Trash", "_Scrap", [r"A scrap dealer buys this"]),
+    ("ARP_H9Ships", "_Fuel", [r"A canister of ship fuel\. Pour it into a ship at its fuel port"]),
+    ("ARP_H9Ships", "_Transponder", [r"Have the Dock Master of a spaceport install it in a ship that is docked there"]),
+    ("ARP_H9Ships", "do_fit", [r"sh\[S_LAW\] \| LAW_FITTED \| LAW_QUIET", r"st_item\(id,g_Trans,have - 1\)", r"has one already"]),
+    ("ARP_H9Ships", "tank_takes", [r"get_pcvar_num\(p_FuelUnit\)"]),
+    ("ARP_H9Ships", "_Scrap", [r"Metal and parts of a ship that is no more"]),
+    ("ARP_Inventory", "GearRepair", [r"msscript_gear_repair %d %d", r"clamp\(get_pcvar_num\(p_GearRepair\),1,15\)", r"text\[0\] != '0'\) ARP_SetUserItemNum\(id,item,ARP_GetUserItemNum\(id,item\) \+ 1\)"]),
     ("ARP_NPCs", "AtmHandle", [r"ARP_FindItemId\(\"ATM Card\",Results,1\)", r"You don't have an ATM card"]),
     ("ARP_NPCs", "CmdSay", [r"ARP_FindItemId\(\"Debit Card\",ItemIds,1\)", r"Mode == 1 && ARP_ValidItemId\(ItemIds\[0\]\) && ARP_GetUserItemNum\(id,ItemIds\[0\]\)"]),
     ("ARP_Commands", "CmdChangeItems", [r"is_str_num\(Arg\) \? \(ItemId = str_to_num\(Arg\)\) : \(Num = ARP_FindItemId\(Arg,Results,2\)\)", r"Num > 1", r"Found more than one item with that name"]),
@@ -755,7 +1014,7 @@ def check_facts(S):
     seen = {}
     for plugin, func, regs in FACTS:
         try:
-            body = func_text(S.plugin(plugin), func)
+            body = func_text(S.plugin_all(plugin), func)
         except GenError as e:
             bad.append("%s %s: %s" % (plugin, func, e))
             continue
@@ -768,21 +1027,21 @@ def check_facts(S):
 
 
 # names that the doc says nothing reads: no plugin source or include of the masters may name them other than the registration (and the handler's definition) in the plugin that has them
-UNREAD = [("Subscription", "ARP_TalkArea.sma", 3), ("Prepaid", "ARP_TalkArea.sma", 1)]
+UNREAD = [("Subscription", {"ARP_TalkArea.sma": 3, "ARP_NPCs.sma": 1}), ("Prepaid", {"ARP_TalkArea.sma": 1, "ARP_Inventory.sma": 1})]
 
 
 def check_unread(S):
     bad = []
     d = S.path(SCRIPTING)
     files = [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".sma")] + [os.path.join(d, "include", f) for f in sorted(os.listdir(os.path.join(d, "include"))) if f.endswith(".inc")]
-    for word, home, nlines in UNREAD:
+    for word, expect in UNREAD:
         found = {}
         for f in files:
             n = sum(1 for ln in strip_source(read_text(f)).split("\n") if word in ln)
             if n:
                 found[os.path.basename(f)] = n
-        if found != {home: nlines}:
-            bad.append("something reads or names %r besides %s's %d line(s): %s" % (word, home, nlines, found))
+        if found != expect:
+            bad.append("something reads or names %r besides the lines of the doc (%s): %s" % (word, expect, found))
     return bad
 
 
@@ -798,6 +1057,8 @@ def food_facts(S, items):
     out = {}
     for m in re.finditer(r"ItemId == (g_\w+)\) (?:\{ )?CurArray\[2\] = (\d+)( Msg = \"drinking\")?", body):
         out[by_var[m.group(1)]] = dict(hunger=int(m.group(2)), thirst=0, drink=bool(m.group(3)))
+    for m in re.finditer(r"ItemId == (g_\w+)\) Msg = \"drinking\" CurArray\[3\]", body):
+        out[by_var[m.group(1)]] = dict(hunger=0, thirst=0, drink=True)         # the water: it heals no hunger
     for m in re.finditer(r"CurArray\[1\] == (g_\w+)\) g_Thirst\[id\] = max\(g_Thirst\[id\] - (\d+),0\)", eat):
         out[by_var[m.group(1)]]["thirst"] = int(m.group(2))
     return out
@@ -826,7 +1087,7 @@ DOES = {
     "Flashbang": "Flashes every player (bots excepted) within 600 units who has a clear line to the user: white screen, random view kick. Plays an explosion sound. Used up.",
     "Lockpick": "Lock picking on the rotating door (func_door_rotating) in view, within 100 units: a menu of Up, Down, Left, Right. A right key (1 in 4) adds a prong, a wrong one resets the lock 1 time in 6, and every try snaps the pick 1 time in 30 (one used up); with four prongs the menu offers Open Door. Sliding doors are refused.",
     "Electric Lockpick": "Opens the rotating door (func_door_rotating) in view, within 100 units, at once, and is not used up. Sliding doors are refused.",
-    "Tazer": "Stuns the living player in view within 200 units: 10 shock damage, half speed for 5 seconds, his weapons dropped. 60 seconds to recharge; not against police; 1 use in 101 short-circuits and the Tazer is used up. /tazer does the same.",
+    "Tazer": "Stuns the living player in view within 200 units: 10 shock damage, half speed for 5 seconds, his weapons dropped. 60 seconds to recharge; not against police (unless the user is the town's law and the cop is of another faction); 1 use in 101 short-circuits and the Tazer is used up. /tazer does the same.",
     "First Aid Kit": "Heals the player in view within 200 units, or the user, by 15 health up to 100. Refused above 99 health and under 50 (\"too badly wounded, get to a doctor\"). One is used up by the handler.",
     "Crack": "Halves the user's health at once and his speed for 12 seconds; blue screen pulses.",
     "Heroin": "Sets the user's health to 75 at once and doubles his speed for 12 seconds; magenta screen pulses.",
@@ -834,23 +1095,66 @@ DOES = {
     "Mushroom": "Adds 50 health at once (200 at most); for 25 seconds double speed, a blue glow and hallucinations.",
     "Cocaine": "Adds 30 health at once (200 at most); a white glow and half speed for 7 seconds.",
     "Acid": "Adds 50 health at once (200 at most); for 180 seconds double speed and hallucinations.",
-    "Steel Axe": "Police only (\"You are not a cop\"): smashes the door or breakable in view within 100 units, which is gone for 10 seconds.",
-    "Door C2": "Police only (\"You are not a cop\"): plants it on the door or breakable in view within 100 units; after 5 seconds it blows (an explosion that hurts players near it) and the door is gone for 5 seconds. Used up.",
+    "Steel Axe": "Police only (\"You are not a cop\"; where a faction holds the town the user stands in, its members are police too: arp_h9_town_law): smashes the door or breakable in view within 100 units, which is gone for 10 seconds.",
+    "Door C2": "Police only (\"You are not a cop\"; the same town law): plants it on the door or breakable in view within 100 units; after 5 seconds it blows (an explosion that hurts players near it) and the door is gone for 5 seconds. Used up.",
     "ATM Card": "Cannot be used (\"walk up to an ATM to use it\"). An ATM droid opens its menu only for a player who has one in /items.",
     "Debit Card": "Only says \"Say /withdraw to use this item\". With one in /items, /withdraw works anywhere and not only facing a teller.",
     "Chlorofoam": "Nothing at all: ARP_Items names a handler _Chlorofoam and defines none, so the core finds no function to run, tells the player nothing and leaves the item in his hands (not used up).",
     "Tape": "Gags the living player in view within 100 units: he cannot talk in chat or team chat, nor (arp_voice 1) in voice, until /removetape. One roll is used up.",
     "Rope": "Ties the living player in view within 100 units to the user: he is pulled toward the user when further than arp_h9_rope_length (150) units, and the rope snaps at four times that. Used on a tied player it frees him; so does /untie. Not used up.",
     "Assassin Knife": "Equips or puts away the knife (not used up). While it is equipped the next hit on a player within 100 units is an instant kill when the victim is not looking at the attacker, and \"missed an assassination\" when he is; either way it is put away. Works only if Ham_TakeDamage reaches the plugin: the plugin logs \"[ARP] Items: Ham_TakeDamage on player is delivered here\" at the first hit of a map when it does.",
-    "Cuffs": "Cuffs the player in view within 200 units: his weapons are dropped, he glows red, moves at half speed, cannot attack or use, and is paid no salary. Used on a cuffed player it frees him. Police need no Cuffs: /cuff. A civilian's cuffing uses up one Cuffs, which goes back to whoever frees him (not to police). A cop cannot be cuffed.",
+    "Cuffs": "Cuffs the player in view within 200 units: his weapons are dropped, he glows red, moves at half speed, cannot attack or use, and is paid no salary. Used on a cuffed player it frees him. Police and the town's law need no Cuffs: /cuff. A civilian's cuffing uses up one Cuffs, which goes back to whoever frees him (not to police or the town's law). A cop cannot be cuffed, unless the user is the town's law and the cop is of another faction.",
     "Motorola RAZR": "Opens the phone menu: Status (On, Invisible, Off), Ring (Ring, Vibrate, Silent) and Place Call, a phonebook of the other living players who carry one of the three phones; the other answers or ignores. The three phones are the same.",
     "Sony Ericsson": "The same as the Motorola RAZR.",
     "Nokia 6820": "The same as the Motorola RAZR.",
-    "Phone Subscription": "Cannot be used (\"Use a phone, instead\"). Nothing in any plugin reads it: calls need no subscription.",
-    "Phone Prepaid Card": "Cannot be used (\"Use a phone, instead\"). Nothing in any plugin reads it: calls need no card.",
+    "Phone Subscription": "Cannot be used (\"Use a phone, instead\"). Nothing in any plugin reads it: calls need no subscription. (ARP_NPCs names Subscription only in the market's list of fixed prices, arp_h9_market_fixed.)",
+    "Phone Prepaid Card": "Cannot be used (\"Use a phone, instead\"). Nothing in any plugin reads it: calls need no card. (ARP_Inventory's bot loot, arp_h9_botloot_items, may carry one.)",
     "Bug": "Bugs the living player in view within 100 units: the user then reads what that player says ([BUG] lines in chat) until a Bug Scanner clears it, the bugged player dies, or either of them leaves. Used up even when nobody is in view.",
+    "Scrap Metal": "Only says \"A scrap dealer buys this.\" Found in trash cans and dumpsters (ARP_H9Trash, configs\\arp\\trash.ini); the Scrap Dealer buys it.",
+    "Waste Oil": "The same as Scrap Metal.",
+    "Ship Scrap": "Only says \"Metal and parts of a ship that is no more.\" Made by scuttling a ship (arp_h9_ships_scuttle); the Scrap Dealer buys it.",
+    "Smuggler's Transponder": "Only says \"Have the Dock Master of a spaceport install it in a ship that is docked there.\" The Dock Master's port menu fits it (once to a ship, one used up): nobody but the "
+                              "ship's crew is then told of its landings and departures. Highly illegal.",
+    "Faction Turret": "Sets down a sentry turret of the user's faction (the Republic or the Insurrection: \"Join one first\" otherwise) and uses the item up; one turret in the field at a time. The use key on "
+                      "it, or .pickup, packs it up again: a turret in the field is saved as its item when the player is saved. It fires at the faction's enemies and at anyone wanted by the faction.",
+    "Repair Kit": "Mends the weapon in the user's hands, or what he wears, by arp_h9_gear_repair steps (5, at most 15): msscript does it. A kit that mended nothing is put back; any other is used up.",
     "Bug Scanner": "Scans the player in view within 100 units, or the user, for 5 seconds, then finds and removes every bug on him and tells both. Not used up.",
 }
+
+
+def special_does(S, items, by):
+    """the lines that carry a number of arp.cfg"""
+    def cv(plugin, name):
+        v = cvar_text(S, plugin, name)
+        return v if v is not None else "?"
+    if "Writ of Cassus Belli" in by:
+        by["Writ of Cassus Belli"]["does"] = (
+            "Used in the town whose zone the user stands in: puts it in siege for the user's faction for arp_h9_siege_writ_minutes (%s) minutes, and the writ is used up. Refused, writ kept, with the reason told: "
+            "the user is dead, cuffed or in jail, in no faction (or among the Proletarians) or in no town; the town is in siege already, or his faction or an ally holds it; its holder is not at war with his faction "
+            "(arp_h9_siege_writ_war %s); a writ was used on that town less than arp_h9_siege_writ_wait (%s) minutes ago; or fewer than arp_h9_siege_writ_holders (%s) of the holders are in it. "
+            "A recruiter sells it to its own members; a salesman's list (the Black Market) sells it only to the members of a faction that has no recruiter."
+            % (cv("ARP_Siege", "arp_h9_siege_writ_minutes"), cv("ARP_Siege", "arp_h9_siege_writ_war"), cv("ARP_Siege", "arp_h9_siege_writ_wait"), cv("ARP_Siege", "arp_h9_siege_writ_holders")))
+    shield = {"Combat Shielding (Yellow)": "yellow", "Combat Shielding (Green)": "green", "Combat Shielding (Blue)": "blue"}
+    for name, colour in shield.items():
+        if name in by:
+            extra = ""
+            if colour == "blue":
+                extra = " It comes back while it is on: arp_h9_shielding_recharge (%s) points a second after arp_h9_shielding_delay (%s) seconds without a hit." % (
+                    cv("ARP_H9Shielding", "arp_h9_shielding_recharge"), cv("ARP_H9Shielding", "arp_h9_shielding_delay"))
+            by[name]["does"] = (
+                "Switches the shielding on or off (/shield does it with the strongest the user has). On, it takes damage before armour and health: %s points (arp_h9_shielding_%s) as a full one. "
+                "What is left stays in the item (it turns into one that says so, shield:%s#<points>: made on demand, not in this catalogue), and one whose points are gone is used up.%s"
+                % (cv("ARP_H9Shielding", "arp_h9_shielding_" + colour), colour, colour, extra))
+    if "Cloaking Device" in by:
+        by["Cloaking Device"]["does"] = (
+            "Switches the cloak on or off (/cloak does it too): the user is a faint shimmer (opacity arp_h9_cloak_opacity, %s of 255) whom the bots, soldiers and citizens, neither look for nor attack. It ends by "
+            "itself after arp_h9_cloak_time (%s) seconds, when he deals or takes damage, and with death, cuffs, jail or the loss of the item; it can be switched on again arp_h9_cloak_wait (%s) seconds after it ended. Not used up."
+            % (cv("ARP_H9Cloak", "arp_h9_cloak_opacity"), cv("ARP_H9Cloak", "arp_h9_cloak_time"), cv("ARP_H9Cloak", "arp_h9_cloak_wait")))
+    if "Ship Fuel" in by:
+        by["Ship Fuel"]["does"] = (
+            "Only says \"A canister of ship fuel. Pour it into a ship at its fuel port.\" At the fuel port of a ship in its bay the menu loads canisters into the tank, arp_h9_ships_fuel_unit (%s) fuel each. "
+            "A spaceport's fuel counter sells canisters for arp_h9_ships_fuel_price (%s) credits each; no NPC's list has it."
+            % (cv("ARP_H9Ships", "arp_h9_ships_fuel_unit"), cv("ARP_H9Ships", "arp_h9_ships_fuel_price")))
 
 
 def describe(cat, S):
@@ -863,6 +1167,10 @@ def describe(cat, S):
     for name in food:
         f = food[name]
         verb = "Drinks" if f["drink"] else "Eats"
+        if not f["hunger"]:
+            by[name]["does"] = ("Drinks it: only while thirst is on (arp_thirst_enabled 1) and above 0, else refused and the item kept; a second later it takes %d off thirst and nothing off hunger, "
+                                "moving at half speed meanwhile." % f["thirst"])
+            continue
         extra = (" It also takes %d off thirst (arp_thirst_enabled 1)." % f["thirst"]) if f["thirst"] else ""
         refuse = "Refused, item kept, while hunger is under %d%s." % (f["hunger"], " and thirst is 0" if f["drink"] else "")
         by[name]["does"] = "%s it: takes %d off hunger at 5 a second, moving at half speed meanwhile.%s %s" % (verb, f["hunger"], extra, refuse)
@@ -892,6 +1200,18 @@ def describe(cat, S):
                 parts.append("%s %d" % (f["item"] if f["item"] else f["tsw"] + " (no item)", f["cap"]))
             it["does"] = "Refills the gun in hand to its cap when it takes this ammunition: %s. With any other gun in hand the item is kept." % ", ".join(parts)
     for it in items:
+        if it["handler"] == "_Scrap" and it["plugin"] == "ARP_H9Trash" and "does" not in it:
+            it["does"] = "Only says \"A scrap dealer buys this.\" Found in trash cans and dumpsters (ARP_H9Trash, configs\\arp\\trash.ini); the Scrap Dealer buys it."
+    special_does(S, items, by)
+    for it in items:
+        un = it.get("uniform")
+        if un and un["custom"]:
+            it["does"] = "Asks for a model's name (a folder of models\\player) and puts that model on, whatever the wearer's faction; used again, takes it off or asks for another. A model that is not installed, or that is in a faction's list, is refused. It is no disguise."
+        elif un:
+            who = {"msr": "the Middle Sea Republic", "ins": "the Insurrection", "pro": "the Proletarians"}.get(un["faction"].lower(), un["faction"])
+            it["does"] = "Opens a picker of the models of %s, then of the variants of the one picked, and puts it on; used again, takes it off. " % who
+            it["does"] += "Any faction may wear it while arp_h9_uniforms_disguise is 1." if un["anyone"] else "Its members only."
+    for it in items:
         if "does" not in it:
             raise GenError("no 'what it does' line for %s" % it["name"])
     # the notes
@@ -899,10 +1219,16 @@ def describe(cat, S):
         notes = []
         if it["cond"] == "arp_h9_restraints":
             notes.append("only while arp_h9_restraints is 1")
+        for c in it.get("conds", []):
+            notes.append("only while %s is 1" % c)
         if it.get("gun") and it["gun"]["weapon"] >= 39:
             notes.append("the gun is given only while h9_customweapons is 1")
         if not it["handler_defined"]:
             notes.append("no handler: using it does nothing")
+        if it.get("uniform"):
+            notes.append("worn only while arp_h9_uniforms is 1")
+            if it["uniform"]["custom"]:
+                notes.append("only while arp_h9_uniforms_custom is 1")
         if it["name"] in ("Phone Subscription", "Phone Prepaid Card"):
             notes.append("no code reads it")
         if it["name"] in ("Steel Axe", "Door C2"):
@@ -980,6 +1306,8 @@ def sold_text(it, cat):
             out.append("%s %d%s" % (role, price, tag))
         elif menu == "bank":
             out.append("%s %d (the bank menu)%s" % (role, price, tag))
+        elif menu == "recruit":
+            out.append("%s %d (its menu, to members)%s" % (role, price, tag))
         else:
             need = GUN_MENU_NEEDS[menu]
             out.append("%s %d (%s menu: %s)%s" % (role, price, GUN_MENU[menu], ("needs a " + need) if need else "no licence needed", tag))
@@ -992,6 +1320,14 @@ PLUGIN_TITLE = {
     "ARP_JailMod": "Cuffs",
     "ARP_TalkArea": "phones, subscriptions, bugs",
     "ARP_TS": "guns and ammunition",
+    "ARP_Uniforms": "uniforms",
+    "ARP_Siege": "the Writ of Cassus Belli",
+    "ARP_H9Ships": "ship fuel, the smuggler's transponder, ship scrap",
+    "ARP_H9Trash": "scrap from the trash cans",
+    "ARP_H9Shielding": "combat shielding",
+    "ARP_H9Turrets": "the faction turret",
+    "ARP_H9Cloak": "the cloaking device",
+    "ARP_Inventory": "the Repair Kit",
 }
 
 
@@ -1003,6 +1339,10 @@ def number_ranges(cat):
         b = [it["no_r0"] for it in cat["items"] if it["plugin"] == p and it["no_r0"] is not None]
         out[p] = ((min(a), max(a)), (min(b), max(b)) if b else None)
     return out
+
+
+NUMBER_WORD = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen", 14: "Fourteen",
+               15: "Fifteen", 16: "Sixteen", 17: "Seventeen", 18: "Eighteen", 19: "Nineteen", 20: "Twenty"}
 
 
 def span(t):
@@ -1062,9 +1402,13 @@ def section_shops(cat):
         if r["type"] == "atm":
             out.append("    needs an ATM Card in /items; withdraws or deposits 10, 20, 50, 100, 250, 500 or 1000")
         if r["type"] == "recruiter":
-            out.append("    sells nothing: its menu joins the faction (the job in its hirejob line) or leaves it (arp_h9_recruit)")
+            out.append("    its menu joins the faction (the job in its hirejob line) or leaves it (arp_h9_recruit)" + ("; to its members it also sells, paid from the wallet and then the bank:" if r["recruit"] else ""))
+            out.extend(entries(r["recruit"], 4))
         if r["sells"]:
             out.extend(entries([(n, p) for n, p in r["sells"]], 4))
+        if r["gear"]:
+            out.append("    Gear of the adventure (items made on demand by ARP_Inventory: not in this catalogue; docs\\ARP_INVENTORY.txt, section 12), its price and in brackets how many one purchase gives:")
+            out.extend(entries([(g[0], "%d (%d)" % (g[1], g[2])) for g in r["gear"]], 4))
         if r["type"] == "gunshop":
             out.append("    three menus; a menu opens only for a player who has the licence of its name in /items, and the Licenses menu opens for anyone")
             for k in (0, 1, 2):
@@ -1081,6 +1425,34 @@ NOT_SOLD_WHY = [
     ("the six guns with the class Prohibited that no gun shop line names", None),
     ("the ammunition of three of those guns (the M60E3 takes 5.56mm NATO Ammo, which is sold)", None),
 ]
+
+
+def page_commands(pages):
+    names = [("arp_itemlist %d" % k) if k else "arp_itemlist" for k in pages]
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else "".join(names)
+
+
+def own_guns(items):
+    """'39, 40 and 42': the TS weapon numbers of H9's own guns (from 39) that have an item"""
+    w = [str(it["gun"]["weapon"]) for it in items if it.get("gun") and it["gun"]["weapon"] >= 39]
+    return ", ".join(w[:-1]) + " and " + w[-1] if len(w) > 1 else "".join(w)
+
+
+def not_sold_groups(cat):
+    """[(label, names)] of the items no NPC sells, grouped; what no group takes is in Other"""
+    ns = [it for it in cat["items"] if not it["sold"]]
+    groups = [("Drugs", [it for it in ns if it["handler"] in ("_Crack", "_Heroin", "_PCP", "_Mushroom", "_Cocaine", "_Acid")]),
+              ("Uniforms", [it for it in ns if it.get("uniform")]),
+              ("Guns (Prohibited)", [it for it in ns if it.get("gun")]),
+              ("Their ammunition", [it for it in ns if it.get("ammo")]),
+              ("Scrap", [it for it in ns if it["handler"] == "_Scrap"]),
+              ("Ship fuel", [it for it in ns if it["handler"] == "_Fuel"])]
+    taken = {it["name"] for g in groups for it in g[1]}
+    out = [(label, [it["name"] for it in its]) for label, its in groups if its]
+    rest = [it["name"] for it in ns if it["name"] not in taken]
+    if rest:
+        out.insert(1, ("Other", rest))
+    return out
 
 
 def oddities(cat):
@@ -1123,7 +1495,8 @@ def render_doc(cat):
     L += para("Every item a character can carry on H9's two roleplay maps (h9_tsrp_hive and h9_tsrp_newbyzantium): its number, its name, what the game's own list prints for it, what using it does, and which shop "
               "sells it for how much. There are %d (%d with arp_h9_restraints 0). docs\\ARP_CONTENT.txt, section 5, has the counts and the shops in prose; this file is the catalogue." % (r1, r0))
     L += para("The tables are written by tools\\gen_items.py from the plugins' sources and the two npcs.ini files, and tools\\check_items.py compares them with what the game prints (arp_itemlist) and with "
-              "docs\\ARP_CONTENT.txt (section 12 says how to run both). Apollo RP's ARP_BCompat, ARP_CS and ARP_TFC register items for other games; H9 does not run them and they are not here.")
+              "docs\\ARP_CONTENT.txt (section 13 says how to run both). Apollo RP's ARP_BCompat, ARP_CS and ARP_TFC register items for other games; H9 does not run them and they are not here. "
+              "The adventure's gear (ammo_special#0 and the like) is made on demand and is no registered item: docs\\ARP_INVENTORY.txt, section 12, lists it.")
     add("")
     add("  CONTENTS")
     toc = ["Listing items in the game, and what the number is", "Giving an item (admins)", "How to read the tables"]
@@ -1146,10 +1519,9 @@ def render_doc(cat):
     add("")
     add("  In the game's console (the ~ key) any player can type")
     add("")
-    add("      arp_itemlist          items 1 to 30")
-    add("      arp_itemlist 30       items 31 to 60")
-    add("      arp_itemlist 60       items 61 to 90")
-    add("      arp_itemlist 90       items 91 to the last")
+    pages = list(range(0, r1, 30))
+    for k in pages:
+        add("      %s items %d to %s" % (("arp_itemlist" + (" %d" % k if k else "")).ljust(21), k + 1, "the last" if k == pages[-1] else str(k + 30)))
     add("")
     L += para("It is a command of a player's own console: it prints there, and the server's console does not know it (\"Unknown command\"). A page is arp_items_per_page items (30). The number after the command is the "
               "last item of the page before, and every page that is not the last ends with the command for the next one. A number past the last item answers \"No jobs to display at this area.\" "
@@ -1165,9 +1537,9 @@ def render_doc(cat):
     add("")
     L += para(", ".join(cat["plugin_order"]), indent=6)
     add("")
-    L += para("Five of them register items (ARP_PayScale and the others do not): %s. Moving a plugin in plugins.ini, a new plugin that registers items or a new item in one renumbers what follows. A character's "
+    L += para("%s of them register items (ARP_PayScale and the others do not): %s. Moving a plugin in plugins.ini, a new plugin that registers items or a new item in one renumbers what follows. A character's "
               "items are kept by name (the table arp_items holds \"<character key>|<item name>\"), so a renumbering moves nobody's things; but a number typed into arp_createitems, or noted down, then means another item."
-              % ", ".join("%s %s" % (p, span(rng[p][0])) for p in cat["register_order"]))
+              % (NUMBER_WORD.get(len(cat["register_order"]), str(len(cat["register_order"]))), ", ".join("%s %s" % (p, span(rng[p][0])) for p in cat["register_order"])))
     add("")
     gone = [it for it in items if it["no_r0"] is None]
     shifted = sorted({it["no"] - it["no_r0"] for it in items if it["no_r0"] is not None})
@@ -1182,6 +1554,21 @@ def render_doc(cat):
               "the number with the shipped 1, R0 the number with 0."
               % (", ".join("%s (%d)" % (it["name"], it["no"]) for it in gone[:-1]) + " and %s (%d)" % (gone[-1]["name"], gone[-1]["no"]), r0, [it for it in items if it["no"] == first_shift][0]["name"], first_shift,
                  "; ".join(firsts)))
+    add("")
+    by_switch = {}
+    for it in items:
+        for c in it.get("conds", []):
+            by_switch.setdefault(c, []).append(it["name"])
+    if by_switch:
+        L += para("Some items are registered only while a switch of arp.cfg is 1 (a change needs a map change). All of these are 1 as shipped, so all are in the tables: %s."
+                  % "; ".join("%s: %s" % (c, ", ".join(ns)) for c, ns in by_switch.items()))
+        add("")
+    if cat["off"]:
+        L += para("Items whose switch is 0 in arp.cfg are not registered and not in the tables: %s." % ", ".join("%s (%s)" % (o["name"], o["switch"]) for o in cat["off"]))
+        add("")
+    L += para("Not in the catalogue: ARP_H9Ships makes one item for every ship, \"Ship Deed H9-<number>\" (and one for the next ship), when it reads the ships' books in ARP_Init, after every item of this file, "
+              "so the deeds take the numbers after %d and there are as many as the database has ships. The adventure's gear (a key such as ammo_special#0, made on demand by ARP_Inventory) is not "
+              "registered at all; it is listed in docs\\ARP_INVENTORY.txt, section 12." % r1)
     add("")
     add("")
 
@@ -1213,7 +1600,7 @@ def render_doc(cat):
     add("    CUT           \"cut\" where the stored description is longer than the 63 characters the list prints; the whole text is in the next table.")
     add("    DESCRIPTION   as the list prints it, spelling and all.")
     add("    NOTE          what is special about the item.")
-    add("    SOLD BY       the shop role and its price in credits. A role is one stock: every NPC of a role, on both maps, sells the same things at the same prices (section 9 names the NPCs).")
+    add("    SOLD BY       the shop role and its price in credits. A role is one stock: every NPC of a role, on both maps, sells the same things at the same prices (section %d names the NPCs)." % (4 + len(cat["register_order"])))
     add("                  \"not sold by any NPC\": no shop line, gun shop line or bank menu names the item. An admin gives it (arp_createitems), or players hand it on.")
     add("                  A gun shop's price comes with the licence its menu asks for; a shop (the Black Market too) asks for none.")
     add("")
@@ -1235,8 +1622,10 @@ def render_doc(cat):
         L += section_items(cat, p)
         add("")
         if p == "ARP_TS":
-            L += para("The guns: the TS weapon number and name (H9's tsconst.inc; 39 and 40 are H9's own, of its reTS), the class the description gives, the ammunition item that refills the gun and the cap it refills to "
-                      "(g_AmmoTypes and g_WeaponAmmo of ARP_TS), and the attachments the menu offers (g_GunStats).")
+            L += para("On an adventure map (arp_h9_adventure_on) ARP_TS registers none of this unless arp_h9_gear or arp_h9_adventure_guns is 1; the two roleplay maps are not adventure maps.")
+            add("")
+            L += para("The guns: the TS weapon number and name (H9's tsconst.inc; %s are H9's own, of its reTS), the class the description gives, the ammunition item that refills the gun and the cap it refills to "
+                      "(g_AmmoTypes and g_WeaponAmmo of ARP_TS), and the attachments the menu offers (g_GunStats)." % own_guns(items))
             add("")
             L += section_guns(cat)
             add("")
@@ -1248,9 +1637,15 @@ def render_doc(cat):
     add("%d. WHAT EACH SHOP ROLE SELLS" % (secno))
     add("-" * len("%d. WHAT EACH SHOP ROLE SELLS" % (secno)))
     add("")
+    S = cat["S"]
+    if cfg_value(S, "arp_h9_market", 0):
+        L += para("These are the normal prices, the npcs.ini lines. With arp_h9_market 1 (as shipped) what a salesman asks, and what he pays where he buys, moves between %s and %s percent of them (it drifts, "
+                  "rises with each sale and falls with each purchase), except for an item whose name holds one of: %s."
+                  % (cvar_text(S, "ARP_NPCs", "arp_h9_market_min"), cvar_text(S, "ARP_NPCs", "arp_h9_market_max"), cvar_text(S, "ARP_NPCs", "arp_h9_market_fixed").replace(",", ", ")))
+        add("")
     L += para("Price in credits, as the npcs.ini lines say (an item by any part of its name: ARP takes the shortest name that holds the text). The same role sells the same list on both maps. Where a name has a "
               "number in brackets, that many NPCs of the map carry the name. With arp_h9_restraints 0 the sell lines for Tape, Rope and Cuffs name no item and the shop's menu shows "
-              "\"BAD ITEM ID: Contact admin\" for each (%s)." % "; ".join("%s: %s" % (role, ", ".join(sorted(n for n, rr in cat["bad_r0"] if rr == role))) for role in ROLE_ORDER if any(rr == role for n, rr in cat["bad_r0"])))
+              "\"BAD ITEM ID: Contact admin\" for each (%s). A salesman's buy lines (what he pays for goods) are not sales and are not listed." % "; ".join("%s: %s" % (role, ", ".join(sorted(n for n, rr in cat["bad_r0"] if rr == role))) for role in ROLE_ORDER if any(rr == role for n, rr in cat["bad_r0"])))
     add("")
     L += section_shops(cat)
     secno += 1
@@ -1263,14 +1658,11 @@ def render_doc(cat):
     ns = [it for it in items if not it["sold"]]
     L += para("%d items: no shop line, gun shop line or bank menu of either map names them." % len(ns))
     add("")
-    drugs = [it["name"] for it in ns if it["handler"] in ("_Crack", "_Heroin", "_PCP", "_Mushroom", "_Cocaine", "_Acid")]
-    other = [it["name"] for it in ns if it["handler"] == "_AssassinKnife"]
-    pguns = [it["name"] for it in ns if it.get("gun")]
-    pammo = [it["name"] for it in ns if it.get("ammo")]
-    add("    Drugs               %s" % ", ".join(drugs))
-    add("    Other               %s" % ", ".join(other))
-    add("    Guns (Prohibited)   %s" % ", ".join(pguns))
-    add("    Their ammunition    %s" % ", ".join(pammo))
+    for label, names in not_sold_groups(cat):
+        add("    %-20s%s" % (label, ", ".join(names)))
+    add("")
+    L += para("The Scrap Dealer buys Scrap Metal, Waste Oil, the six pieces of junk and Ship Scrap (his buy lines; a buy line is not a sale and is not listed in the shop tables); a spaceport's fuel "
+              "counter sells Ship Fuel (arp_h9_ships_fuel_price).")
     add("")
     secno += 1
     add("")
@@ -1291,15 +1683,15 @@ def render_doc(cat):
     add(t)
     add("-" * len(t))
     add("")
-    L += para("The tables are not typed: tools\\gen_items.py rebuilds them from the plugins' sources (the five plugins above, ARP_NPCs, the two npcs.ini files, plugins.ini and build.bat for the order, "
-              "tsconst.inc and ApolloRP_TS.inc for the TS weapons). After an item, a plugin's order, a shop line or a price changes (an NPC whose name no role knows stops the generator and says which: one line in ROLE_OF of gen_items.py gives it its role):")
+    L += para("The tables are not typed: tools\\gen_items.py rebuilds them from the plugins' sources (the plugins above and the include files they use, uniforms.ini, arp.cfg for the switches and numbers, ARP_NPCs, the two npcs.ini files, "
+              "plugins.ini and build.bat for the order, tsconst.inc and ApolloRP_TS.inc for the TS weapons). After an item, a plugin's order, a shop line or a price changes (an NPC whose name no role knows stops the generator and says which: one line in ROLE_OF of gen_items.py gives it its role):")
     add("")
     add("      python tools\\gen_items.py --doc docs\\ARP_ITEMS.txt         writes this file again")
     add("      python tools\\gen_items.py --facts                           checks the facts the \"what it does\" lines rest on against the plugins (%d patterns); one that fails names the line to read again" % (sum(len(f[2]) for f in FACTS) + len(UNREAD)))
     add("      python tools\\check_items.py                                 this file against the sources, against docs\\ARP_CONTENT.txt (section 5) and against arp_itemlist")
     add("")
-    L += para("check_items.py reads a capture of arp_itemlist: run arp_itemlist, arp_itemlist 30, arp_itemlist 60 and arp_itemlist 90 in a game's console, save the text (the pages may be pasted one after "
-              "the other) and give the file with --itemlist. With the shipped arp_h9_restraints it must show %d items, and with 0, %d; every name, disposable flag and description must be the table's." % (r1, r0))
+    L += para("check_items.py reads a capture of arp_itemlist: run %s in a game's console, save the text (the pages may be pasted one after "
+              "the other) and give the file with --itemlist. With the shipped arp_h9_restraints it must show %d items, and with 0, %d; every name, disposable flag and description must be the table's." % (page_commands(pages), r1, r0))
     for i, ln in enumerate(L):
         if len(ln) > LINE_MAX:
             raise GenError("a line of %d characters: %s" % (len(ln), ln[:80]))
@@ -1340,7 +1732,7 @@ def to_json(cat):
         items.append(d)
     shops = {}
     for role, r in cat["shops"].items():
-        shops[role] = dict(type=r["type"], heal=r["heal"], npcs=r["npcs"], sells=[list(x) for x in r["sells"]], bank=r["bank"], guns={GUN_MENU[k]: [list(x) for x in r["guns"][k]] for k in (0, 1, 2)})
+        shops[role] = dict(type=r["type"], heal=r["heal"], npcs=r["npcs"], sells=[list(x) for x in r["sells"]], bank=r["bank"], gear=[list(x) for x in r["gear"]], recruit=r["recruit"], guns={GUN_MENU[k]: [list(x) for x in r["guns"][k]] for k in (0, 1, 2)})
     return json.dumps(dict(plugin_order=cat["plugin_order"], total_r1=cat["total_r1"], total_r0=cat["total_r0"], items=items, shops=shops, not_sold=cat["not_sold"], warnings=cat["warnings"],
                            md5=cat["md5"]), indent=1, sort_keys=True)
 

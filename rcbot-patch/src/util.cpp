@@ -1765,8 +1765,20 @@ CBaseEntity* CreateEnt(char* szName, const Vector& vecOrigin, const Vector& vecA
 }
 //#endif
 
+// A monster of the adventure plugin's (msscript) that fights players: the plugin writes "ms_hostile" into its noise3, a field
+// only the server has, and takes it off a monster that is a friend (rcbot-patch CHANGE 16). A shopkeeper has no such mark.
+bool EntityIsHostileMonster(const edict_t* pEdict)
+{
+	return pEdict != nullptr && (pEdict->v.flags & FL_MONSTER) && pEdict->v.noise3 != 0 &&
+		std::strcmp(STRING(pEdict->v.noise3), "ms_hostile") == 0;
+}
+
 Vector EntityOrigin(const edict_t* pEdict)
 {
+	// its origin is at its feet, whatever its view_ofs: the middle of its box (CHANGE 16)
+	if (EntityIsHostileMonster(pEdict))
+		return pEdict->v.absmin + pEdict->v.size / 2;
+
 	//if ( pEdict->v.flags & FL_WORLDBRUSH )
 
 	if (/*gBotGlobals.m_iCurrentMod == MOD_SVENCOOP &&*/ pEdict->v.flags & FL_MONSTER)

@@ -49,7 +49,10 @@
 #include "h9_vgui.h" // H9 VGUI: ESC closes a server's panel
 #include "h9_arpinv.h" // H9 ARP inventory: the cursor while its window is up, its keys
 #include "h9_arpctx.h" // H9 ARP context menu: the cursor while it is up, its keys
+#include "h9_ctxanim.h" // H9ArpWindow_IsUp: the cursor while any ARP window is up
+#include "h9_faction.h" // H9 faction window: its keys
 #include "ms/ms_charsel.h" // H9 adventure: the character screen: the cursor while it is up, its keys
+#include "ms/objpanel.h" // H9: MSObjPanel_CharacterMap
 #include "demo.h"
 #include "demo_api.h"
 
@@ -1203,7 +1206,8 @@ void TeamFortressViewport::UpdateSpectatorPanel()
 	if (!m_pSpectatorPanel)
 		return;
 
-	if (0 != g_iUser1 && 0 == gHUD.m_pCvarNoHud->value && !gHUD.m_iIntermission) // don't draw in dev_overview mode (nohud == 0 = HUD on)
+	m_bCharSelUp = MSCharSel_IsUp(); // its buttons are where the bar would be
+	if (0 != g_iUser1 && !m_bCharSelUp && 0 == gHUD.m_pCvarNoHud->value && !gHUD.m_iIntermission) // don't draw in dev_overview mode (nohud == 0 = HUD on)
 	{
 		char bottomText[128];
 		char helpString2[128];
@@ -1576,6 +1580,13 @@ void TeamFortressViewport::HideVGUIMenu()
 	}
 }
 
+// H9: the welcome window (MOTD) goes, and only that one
+void TeamFortressViewport::HideWelcome()
+{
+	if (m_pCurrentMenu && m_pCurrentMenu->GetMenuID() == MENU_INTRO)
+		HideTopMenu();
+}
+
 // Remove the top VGUI menu, and bring up the next one
 void TeamFortressViewport::HideTopMenu()
 {
@@ -1683,7 +1694,7 @@ void TeamFortressViewport::UpdateCursorState()
 	// Need cursor if any VGUI window is up — OR the TS buy menu (HUD-drawn but mouse-clickable: the
 	// original lets you click entries, FUN_10038360; cont.69l). A free cursor lets the player click.
 	if (m_pSpectatorPanel->m_menuVisible || m_pCurrentMenu || m_pTeamMenu->isVisible() || GetClientVoiceMgr()->IsInSquelchMode() || gHUD.m_TSBuyMenu.IsUp() ||
-		H9ArpInv_IsUp() || H9ArpCtx_IsUp() || MSCharSel_IsUp())
+		H9ArpWindow_IsUp() || MSCharSel_IsUp())
 	{
 		g_iVisibleMouse = true;
 		App::getInstance()->setCursorOveride(App::getInstance()->getScheme()->getCursor(Scheme::scu_arrow));
@@ -1780,7 +1791,7 @@ void TeamFortressViewport::paintBackground()
 	}
 
 	// See if the Spectator Menu needs to be update
-	if ((g_iUser1 != m_iUser1 || g_iUser2 != m_iUser2) ||
+	if ((g_iUser1 != m_iUser1 || g_iUser2 != m_iUser2 || m_bCharSelUp != MSCharSel_IsUp()) ||
 		(m_flSpectatorPanelLastUpdated < gHUD.m_flTime))
 	{
 		UpdateSpectatorPanel();
@@ -1855,12 +1866,17 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 	if (H9ArpCtx_KeyInput(down, keynum))
 		return false;
 
+	// H9 faction window: while it is up it has ESC, the wheel, the arrows and the typing of a name (h9_faction.cpp).
+	if (H9Faction_KeyInput(down, keynum))
+		return false;
+
 	// H9 ARP inventory: while its window is up it has ESC, the wheel and the keys of its boxes (h9_arpinv.cpp).
-	if (H9ArpInv_KeyInput(down, keynum))
+	if (H9ArpInv_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// H9 adventure: while the character screen is up it has ESC, Enter, 1 to 3 and its name box's typing (ms/ms_charsel.cpp).
-	if (MSCharSel_KeyInput(down, keynum))
+	// A window in front of it, such as the server's welcome text, has the keys first, as it has the mouse (inputw32.cpp).
+	if ((keynum == K_SHIFT || !TS_VGUIMenuUp()) && MSCharSel_KeyInput(down, keynum))
 		return false;
 
 	// H9 VGUI: ESC closes the newest server panel first, and goes no further (h9_vgui.cpp).
@@ -1889,7 +1905,8 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 	// Enter gets out of Spectator Mode by bringing up the Team Menu
 	if (0 != m_iUser1 && 0 == gEngfuncs.Con_IsVisible())
 	{
-		if (down && (keynum == K_ENTER || keynum == K_KP_ENTER))
+		// H9: not on a roleplay or an adventure map, where nobody picks a team (ms/objpanel.cpp)
+		if (down && (keynum == K_ENTER || keynum == K_KP_ENTER) && !MSObjPanel_CharacterMap())
 			ShowVGUIMenu(H9CarMenu_RallyMode() ? MENU_INTRO : MENU_TEAM); // rally: HL Rally's main menu
 	}
 
@@ -2132,6 +2149,9 @@ bool TeamFortressViewport::MsgFunc_ScoreInfo(const char* pszName, int iSize, voi
 		if (g_PlayerExtraInfo[cl].teamnumber < 0)
 			g_PlayerExtraInfo[cl].teamnumber = 0;
 
+		if (H9Factions_Name(cl) && m_pScoreBoard) // H9 FACTIONS: the number says whether his faction's title counts
+			m_pScoreBoard->RebuildTeams();
+
 		UpdateOnPlayerInfo();
 	}
 
@@ -2310,8 +2330,9 @@ bool TeamFortressViewport::MsgFunc_TeamInfo(const char* pszName, int iSize, void
 	if (cl > 0 && cl <= MAX_PLAYERS_HUD)
 	{
 		// set the players team
-		strncpy(g_PlayerExtraInfo[cl].teamname, READ_STRING(), MAX_TEAM_NAME - 1);
-		g_PlayerExtraInfo[cl].teamname[MAX_TEAM_NAME - 1] = '\0';
+		strncpy(g_PlayerExtraInfo[cl].team_sent, READ_STRING(), MAX_TEAM_NAME - 1);
+		g_PlayerExtraInfo[cl].team_sent[MAX_TEAM_NAME - 1] = '\0';
+		H9Factions_Name(cl);
 	}
 
 	// rebuild the list of teams

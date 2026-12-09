@@ -56,11 +56,17 @@ const rets_interface_t *ReTS()
 
 	g_pReTS = getInterface(RETS_INTERFACE_VERSION);
 	if (!g_pReTS)
+		g_pReTS = getInterface(8);
+	if (!g_pReTS)
+		g_pReTS = getInterface(7);
+	if (!g_pReTS)
+		g_pReTS = getInterface(6);
+	if (!g_pReTS)
 		g_pReTS = getInterface(5);
 	if (g_pReTS)
 		MF_Log("The game library is reTS: player natives use its interface, version %d", g_pReTS->version);
 	else
-		MF_Log("The game library exports %s but serves neither version %d nor 5", RETS_GETINTERFACE_NAME, RETS_INTERFACE_VERSION);
+		MF_Log("The game library exports %s but serves neither version %d nor 8 to 5", RETS_GETINTERFACE_NAME, RETS_INTERFACE_VERSION);
 	return g_pReTS;
 }
 

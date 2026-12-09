@@ -16,10 +16,13 @@
 // hud_redraw.cpp
 //
 #include "hud.h"
+#include "ms/ms_charsel.h"
 #include "cl_util.h"
 
 #include "vgui_TeamFortressViewport.h"
 #include "h9_rallycar.h" // H9RallyCam_LocalIsCar
+#include "h9_ctxanim.h" // H9CtxAnim_DrawBeam
+#include "h9_weather.h" // H9Weather_DrawHud
 
 #define MAX_LOGO_FRAMES 56
 
@@ -174,6 +177,11 @@ bool CHud::Redraw(float flTime, bool intermission)
 	// if no redrawing is necessary
 	// return 0;
 
+	if (!intermission)
+		H9Weather_DrawHud(); // H9: the flash as the weather turns (h9_weather.cpp)
+	if (!intermission)
+		H9CtxAnim_DrawBeam(); // H9: the light from the wrist to the window, under every element (h9_ctxanim.cpp)
+
 	// draw all registered HUD elements. client.dll's Redraw (0x10021aa0) has no HUD-off gate: nohud is
 	// tested by the elements it hides (TSHud_NoHud, ts_hud.h).
 	{
@@ -192,7 +200,7 @@ bool CHud::Redraw(float flTime, bool intermission)
 				{
 					// H9 rally mode: the player is a car; TS's gun, health and stamina parts mean nothing in it (the race HUD, the
 					// chat and the messages stay)
-					if (!(rallyCar && IsRallyHidden(pList->p)))
+					if (!(rallyCar && IsRallyHidden(pList->p)) && !MSCharSel_IsUp())
 						pList->p->Draw(flTime);
 				}
 			}
@@ -205,6 +213,8 @@ bool CHud::Redraw(float flTime, bool intermission)
 			pList = pList->pNext;
 		}
 	}
+
+	MSCharSel_Draw(); // nothing else of the HUD while the character screen is up
 
 	// are we in demo mode? do we need to draw the logo in the top corner?
 	if (0 != m_iLogo)

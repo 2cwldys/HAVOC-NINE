@@ -7,8 +7,10 @@
 //
 // Server commands (also the route from AMXX: server_cmd("msscript_levelup %d", id)):
 //   msscript_levelup <player index|all> [<level>]      the level-up effect on a player
+//   msscript_skill <player index> <skill|all> <0-100>  sets a skill of the player's character (skillset.cpp)
 //   msscript_event <player index|all> <event> [params]  calls an event on a player's scripts
-//   msscript_spawn <monster script> [<player index>]    a monster where a player looks (default: the first player)
+//   msscript_spawn <monster script> [<player index>]    a monster in front of a player (default: the first player)
+//   msscript_monster_place <monster> [<player index>]   a monster on the spot a player looks at (place.cpp)
 //   msscript_after <seconds> <command...>              a server command later (a map config stages a test with it)
 #include "inc_weapondefs.h"
 #include "logfile.h"
@@ -32,9 +34,17 @@ bool MSSheet_Command(edict_t *pEdict);
 void MSSheet_Think();
 void MSSheet_Left(edict_t *pEdict);
 void MSInvWindow_MapStart();
-void MSInvWindow_Command(edict_t *pEdict);
+bool MSInvWindow_Command(edict_t *pEdict);
+void MSInvWindow_Register();
+void MSPickups_RegisterFuel();
+void MSPickups_RegisterGrenades();
+void MSPickups_RegisterFood();
 void MSInvWindow_Think();
 void MSInvWindow_Left(edict_t *pEdict);
+void MSGear_MapStart(); // gearshare.cpp: one inventory with Apollo RP
+void MSGear_Left(edict_t *pEdict);
+void MSGear_Think();
+void MSGear_Register();
 void MSEquip_Activate();
 void MSEquip_MapStart(); // MSSlots (equip.cpp)
 void MSEquip_Think();
@@ -56,14 +66,24 @@ void MSPickups_Activate();
 bool MSPickups_Touch(edict_t *pTouched, edict_t *pOther);
 void MSPickups_Think();
 void MSPickups_Frame();
+void MSBodies_Register(); // chests.cpp: how long a body that holds something lasts
 void MSPickups_CmdLoot(); // msscript_loot: a rolled drop in front of a player (pickups.cpp)
 void MSCharWin_MapStart();
 void MSCharWin_Think();
+bool MSCharWin_Stay(edict_t *pEdict);
+extern bool g_MSCharCentral; // character.h
+void MSCharLink_Attach();
+void MSCharLink_Think();
 void MSCharWin_Command(edict_t *pEdict, const char *pszKey);
 void MSCharWin_Left(edict_t *pEdict);
 void MSCharWin_Register();
+void MSCharWin_Attach(); // the cvar msscript_classes
 void MSCharWin_Select(edict_t *pEdict);
+void MSCentralChars_Attach(); // central.cpp
+void MSCentralChars_MapStart();
+void MSCentralChars_Think();
 void MSClassFx_Activate();
+void MSClassFx_MapStart(); // the characters' models
 void MSFx_SetMessages(int Shake, int Fade, int TSFade);
 void MSFx_Status();
 void MSClassFx_Think();
@@ -81,20 +101,59 @@ void MSStrike_MapEnd();
 void MSStrike_Left(edict_t *pEdict);
 void MSStrike_Register();
 void MSStrike_ShowObjective(edict_t *pEdict); // strike.cpp: the objective command
+void MSDialog_Register(); // dialog.cpp: conversations with NPCs, their window
+void MSDialog_MapStart();
+bool MSDialog_Command(edict_t *pEdict);
+void MSDialog_Left(edict_t *pEdict);
+void MSQuests_Register(); // quests.cpp: the stories a server plays, their NPCs and quests
+void MSSalesmen_Register(); // salesmen.cpp: Apollo RP's salesmen, alive
+void MSSalesmen_MapStart();
+void MSSalesmen_MapEnd();
+void MSSalesmen_Think();
+void MSQuests_MapStart();
+void MSQuests_MapEnd();
+void MSQuests_Think();
+bool MSQuests_Command(edict_t *pEdict);
+void MSQuests_Left(edict_t *pEdict);
+void MSTravel_MapStart(); // travel.cpp: the exits to other maps, their vote, the arrival and their light
+void MSTravel_Think();
+bool MSTravel_Command(edict_t *pEdict);
+void MSTravel_Left(edict_t *pEdict);
+void MSTravel_Register();
 void MSAmmo_MapStart(); // ammo.cpp: the ammo economy of adv_ maps
 void MSAmmo_Think();
 bool MSAmmo_Touch(edict_t *pTouched, edict_t *pOther);
 void MSAmmo_Left(edict_t *pEdict);
 void MSAmmo_Register();
+void MSAmmo_ReadSlowMotion();
 void MSDifficulty_Register(); // difficulty.cpp: msscript_difficulty
 void MSShield_MapStart(); // shield.cpp: the players' shield, its HUD message MSShield and msscript_shield
 void MSShield_Think();
 void MSEventLog_MapStart(); // eventlog.cpp: the event log, its HUD message MSLog, and the player's hits summed
 void MSEventLog_Think();
+void MSMartial_MapStart(); // martial.cpp: the bare hands' moves by the Martial Arts level
+void MSMartial_Think();
+void MSMartial_Register();
+void MSNpcVoice_MapStart(); // npcvoice.cpp: what NPCs say, in the event log and aloud
+void MSNpcVoice_Think();
+void MSNpcVoice_Register();
 void MSShield_MapEnd();
 void MSShield_Left(edict_t *pEdict);
 void MSShield_Register();
+void MSLurk_MapStart(const char *pszMap); // lurkers.cpp: mutants in a roleplay map's dark corners
+void MSLurk_Think();
+void MSLurk_Register();
+void MSBotFoes_MapStart(); // botfoes.cpp: the monsters RCBot's bots fight
+void MSBotFoes_Think();
+void MSStructures_MapStart(); // structures.cpp: the turrets monsters go for
+void MSStructures_Think();
+void MSBotFoes_Register();
+void MSKnock_Register(); // knockaway.cpp: a mutant's blow may knock the weapon out of a player's hands
 void MSProbe_Register(); // monprobe.cpp
+void MSSkillSet_Register(); // skillset.cpp
+void MSPlace_MapStart();	// place.cpp: monsters placed by an admin, and noclip
+void MSPlace_Think();
+void MSPlace_Register();
 extern bool g_MSCharSlotsOn;
 #include "../character/inventory.h"
 
@@ -144,7 +203,7 @@ static void MapEnd()
 // The game's functions, before and after TS's own
 //
 static int s_MsgAdv; // H9Adv (below, TellMode)
-static float s_TellModeAt[33];
+static float s_TellModeAt[MAXPLAYERS + 1];
 static int Spawn(edict_t *pent)
 {
 	if (pent && FStrEq(STRING(pent->v.classname), "worldspawn"))
@@ -153,17 +212,30 @@ static int Spawn(edict_t *pent)
 		MSDeath_MapStart(STRING(gpGlobals->mapname)); // its info_ms_checkpoint entities (death.cpp)
 		MSSheet_MapStart(); // H9Vgui, while the engine takes registrations
 		MSInvWindow_MapStart(); // H9Inv
+		MSGear_MapStart();
 		MSCharWin_Register(); // MSChar: the client's character screen (charwindow.cpp)
+		MSCentralChars_MapStart();
 		s_MsgAdv = REG_USER_MSG("H9Adv", 1);
 		memset(s_TellModeAt, 0, sizeof(s_TellModeAt));
 		MSHost_MapStart(STRING(gpGlobals->mapname));
 		MSPickups_MapStart(); // after the mode is decided
+		MSClassFx_MapStart(); // the characters' models (classplay.cpp)
 		MSAbility_MapStart(); // MSAbil and the abilities' precaches (abilities.cpp)
 		MSStrike_MapStart(); // MSBoss, the map's strike entities and their monsters' precaches (strike.cpp)
+		MSDialog_MapStart(); // dialog.cpp
+		MSQuests_MapStart(); // the stories and their NPCs' precaches (quests.cpp), after the mode is decided
+		MSSalesmen_MapStart(); // the salesman's script and his other models (salesmen.cpp)
+		MSTravel_MapStart(); // the map's exits and entrances (travel.cpp)
 		MSAmmo_MapStart(); // the ammo pickups' models (ammo.cpp)
 		MSShield_MapStart(); // MSShield and the break's sound (shield.cpp)
+		MSLurk_MapStart(STRING(gpGlobals->mapname)); // the map's dark spots (lurkers.cpp), after the mode is decided
+		MSBotFoes_MapStart(); // botfoes.cpp
+		MSPlace_MapStart(); // place.cpp
+		MSStructures_MapStart(); // structures.cpp
 		MSEquip_MapStart(); // MSSlots, the weapon bar's keys by slot (equip.cpp)
 		MSEventLog_MapStart(); // MSLog, the event log at the bottom left (eventlog.cpp)
+		MSMartial_MapStart(); // the level unlocks the bare hands' moves (martial.cpp)
+		MSNpcVoice_MapStart(); // npcvoice.cpp
 	}
 	else if (pent && MSHost_MapStarted())
 		MSPickups_Spawn(pent); // an entity with msscript_ keys: a spot for an item or a monster
@@ -184,6 +256,8 @@ static void ServerDeactivate()
 	MSClassFx_MapEnd(); // the players' own models back, and sv_maxspeed (classplay.cpp)
 	MSAbility_MapEnd(); // the shells' looks back (abilities.cpp)
 	MSStrike_MapEnd(); // strike.cpp
+	MSQuests_MapEnd(); // quests.cpp
+	MSSalesmen_MapEnd(); // salesmen.cpp
 	MSShield_MapEnd(); // shield.cpp
 	MapEnd();
 	RETURN_META(MRES_IGNORED);
@@ -206,7 +280,7 @@ static void ClientPutInServer_Post(edict_t *pEntity)
 		MSHost_PlayerJoined(pEntity);
 	TellMode(pEntity);
 	int idx = ENTINDEX(pEntity);
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 		s_TellModeAt[idx] = gpGlobals->time + 2.0f;
 	RETURN_META(MRES_IGNORED);
 }
@@ -242,8 +316,44 @@ static void ShowStats(CBasePlayer *pPlayer)
 // Apollo RP's test of a roleplay map (ARP_Core.sma, H9_RoleplayMap): on any other map it stands down, whatever
 // msscript_mode says
 static bool RoleplayMap() { return MSHost_RoleplayMapName(STRING(gpGlobals->mapname)); }
+// Normal chat is speech: the living monsters and NPCs nearby hear it, as Classic's hear its local chat (game_heardtext, and
+// the phrases their scripts wait for). The other chat key, say_team, is out of character and heard by nobody here
+static void Heard(CBasePlayer *pPlayer, const char *pszArgs)
+{
+	if (!pPlayer || !MSHost_Adventure() || pPlayer->m_CharacterState != CHARSTATE_LOADED || !pPlayer->IsAlive() || !pszArgs)
+		return;
+	char szText[192];
+	while (*pszArgs == '"' || *pszArgs == ' ')
+		pszArgs++;
+	_snprintf(szText, sizeof(szText) - 1, "%s", pszArgs);
+	szText[sizeof(szText) - 1] = 0;
+	for (int n = strlen(szText); n > 0 && (szText[n - 1] == '"' || szText[n - 1] == ' '); n--)
+		szText[n - 1] = 0;
+	if (!szText[0] || strchr("/.!@", szText[0]))
+		return; // a command
+	for (char *p = szText; *p; p++)
+		if (*p == ';' || *p == '"' || *p == '$' || *p == '(' || *p == ')' || *p == '%')
+			*p = ' '; // what a script would read as its own
+	for (int i = gpGlobals->maxClients + 1; i < MSHOST_MAX_ENTS && i < gpGlobals->maxEntities; i++)
+	{
+		CBaseEntity *pEnt = MSHost_Entity(i);
+		if (!pEnt || !pEnt->IsMSMonster() || pEnt->IsPlayer() || !pEnt->IsAlive() || (pEnt->pev->origin - pPlayer->pev->origin).Length() > SPEECH_LOCAL_RANGE)
+			continue;
+		CMSMonster *pMonster = (CMSMonster *)pEnt;
+		pMonster->StoreEntity(pPlayer, ENT_LASTSPOKE);
+		msstringlist Parameters;
+		Parameters.add(szText);
+		Parameters.add(EntToString(pPlayer));
+		pMonster->CallScriptEvent("game_heardtext", &Parameters);
+		pMonster->HearPhrase(pPlayer, szText);
+	}
+}
 static void ClientCommand(edict_t *pEntity)
 {
+	if (MSDialog_Command(pEntity))
+		RETURN_META(MRES_SUPERCEDE); // an answer to an NPC: h9vgui ms.talk, ms_answer (dialog.cpp), before the other ms.* windows
+	if (MSTravel_Command(pEntity))
+		RETURN_META(MRES_SUPERCEDE); // an answer to an exit's vote: h9vgui ms.travel, ms_travel, /yes, /no (travel.cpp), before the other ms.* windows
 	if (MSSheet_Command(pEntity))
 		RETURN_META(MRES_SUPERCEDE); // an answer from our own panel (h9vgui ms.*); any other id goes on to AMX Mod X
 	if (MSSpawnGate_Command(pEntity))
@@ -257,6 +367,8 @@ static void ClientCommand(edict_t *pEntity)
 	const char *pszCmd = CMD_ARGV(0);
 	bool Say = !stricmp(pszCmd, "say") || !stricmp(pszCmd, "say_team");
 	const char *pszWhat = Say ? CMD_ARGV(1) : pszCmd;
+	if (!stricmp(pszCmd, "say"))
+		Heard(Player(ENTINDEX(pEntity)), CMD_ARGS());
 	if (pszWhat && (!stricmp(pszWhat, "/stats") || !stricmp(pszWhat, "!stats") || !stricmp(pszWhat, "ts_stats") || !stricmp(pszWhat, "ms_stats")))
 	{
 		CBasePlayer *pPlayer = Player(ENTINDEX(pEntity));
@@ -273,11 +385,23 @@ static void ClientCommand(edict_t *pEntity)
 		MSStrike_ShowObjective(pEntity);
 		RETURN_META(Say ? MRES_IGNORED : MRES_SUPERCEDE);
 	}
+	if (MSQuests_Command(pEntity)) // /quests, ms_quests (quests.cpp)
+		RETURN_META(Say ? MRES_IGNORED : MRES_SUPERCEDE);
 	// The character window (charwindow.cpp): ts_character opens or closes it, ts_character <key> presses a key on it
 	if (pszWhat && (!stricmp(pszWhat, "/character") || !stricmp(pszWhat, "!character") || !stricmp(pszWhat, "ts_character") || !stricmp(pszWhat, "ms_character")))
 	{
 		MSCharWin_Command(pEntity, Say ? "" : CMD_ARGV(1));
 		RETURN_META(Say ? MRES_IGNORED : MRES_SUPERCEDE);
+	}
+	// /characters: the same. Central ones are ARP_H9Central's to list again first, which then opens it
+	if (Say && pszWhat && !stricmp(pszWhat, "/characters") && MSHost_Adventure())
+	{
+		if (MSCharWin_Stay(pEntity))
+			RETURN_META(MRES_SUPERCEDE);
+		if (g_MSCharCentral)
+			RETURN_META(MRES_IGNORED);
+		MSCharWin_Command(pEntity, "");
+		RETURN_META(MRES_SUPERCEDE);
 	}
 	// The client's character screen answers (charwindow.cpp): ms_charsel load|new|class|delete|close ...
 	if (!stricmp(pszCmd, "ms_charsel"))
@@ -285,19 +409,20 @@ static void ClientCommand(edict_t *pEntity)
 		MSCharWin_Select(pEntity);
 		RETURN_META(MRES_SUPERCEDE);
 	}
-	// H9's inventory key (cl_h9_inventory sends h9inv). On a roleplay map (ARP_Core's own test, H9_RoleplayMap) it goes
-	// on to ARP_Inventory untouched. On an adventure the window is ours (invwindow.cpp). On any other map nothing would
+	// H9's inventory key (cl_h9_inventory sends h9inv): the window is ours or ARP_Inventory's (invwindow.cpp decides). On a
+	// map that is neither an adventure nor roleplay (ARP_Core's own test, H9_RoleplayMap) nothing would
 	// answer it, and the engine would print "Unknown command" for each: said once in a while instead.
-	if (!stricmp(pszCmd, "h9inv") && !RoleplayMap() && MSHost_Adventure())
+	if (!stricmp(pszCmd, "h9inv") && MSHost_Adventure())
 	{
-		MSInvWindow_Command(pEntity);
+		if (!MSInvWindow_Command(pEntity))
+			RETURN_META(MRES_IGNORED);
 		RETURN_META(MRES_SUPERCEDE);
 	}
 	if (!stricmp(pszCmd, "h9inv") && !RoleplayMap())
 	{
-		static float s_NextSaid[33];
+		static float s_NextSaid[MAXPLAYERS + 1];
 		int idx = ENTINDEX(pEntity);
-		if (idx >= 1 && idx <= 32 && (gpGlobals->time >= s_NextSaid[idx] || gpGlobals->time < s_NextSaid[idx] - 5.0f))
+		if (idx >= 1 && idx <= MAXPLAYERS && (gpGlobals->time >= s_NextSaid[idx] || gpGlobals->time < s_NextSaid[idx] - 5.0f))
 		{
 			s_NextSaid[idx] = gpGlobals->time + 3.0f;
 			if (!stricmp(CMD_ARGV(1), "open"))
@@ -312,12 +437,16 @@ static void ClientDisconnect(edict_t *pEntity)
 	MSSheet_Left(pEntity);
 	MSInvWindow_Left(pEntity);
 	MSEquip_Left(pEntity);
+	MSGear_Left(pEntity);
 	MSCharWin_Left(pEntity);
 	MSSpawnGate_Left(pEntity);
 	MSDeath_Left(pEntity);
 	MSClassFx_Left(pEntity);
 	MSAbility_Left(pEntity);
 	MSStrike_Left(pEntity);
+	MSDialog_Left(pEntity);
+	MSQuests_Left(pEntity);
+	MSTravel_Left(pEntity);
 	MSAmmo_Left(pEntity);
 	MSShield_Left(pEntity);
 	MSHost_PlayerLeft(pEntity);
@@ -355,8 +484,8 @@ static void RunAfterCommands()
 #define MSPLUGIN_ATTACK_HEARD 384
 static void MakeNoise(CBasePlayer *pPlayer, int idx)
 {
-	static float s_NextNoise[33];
-	if (idx < 1 || idx > 32 || !pPlayer->IsAlive() || !FBitSet(pPlayer->pev->button, IN_ATTACK | IN_ATTACK2) || gpGlobals->time < s_NextNoise[idx])
+	static float s_NextNoise[MAXPLAYERS + 1];
+	if (idx < 1 || idx > MAXPLAYERS || !pPlayer->IsAlive() || !FBitSet(pPlayer->pev->button, IN_ATTACK | IN_ATTACK2) || gpGlobals->time < s_NextNoise[idx])
 		return;
 	s_NextNoise[idx] = gpGlobals->time + 0.3f;
 	CSoundEnt::InsertSound(pPlayer, "combat", pPlayer->pev->origin, MSPLUGIN_ATTACK_HEARD, 0.3f, 0);
@@ -369,19 +498,31 @@ static void StartFrame()
 		MSPlugin_CheckFreed(false);
 		MSHost_Frame();
 		MSSheet_Think();
+		MSCharLink_Think(); // before the gear: whose record Apollo RP has (charlink.cpp)
+		MSGear_Think(); // before the others: they work on the cells it keeps current (gearshare.cpp)
 		MSInvWindow_Think();
 		MSEquip_Think();
 		MSPickups_Think();
 		MSPickups_Frame();
+		MSCentralChars_Think(); // before it: whose characters the window offers
 		MSCharWin_Think();
 		MSSpawnGate_Think();
 		MSDeath_Think();
 		MSClassFx_Think();
 		MSAbility_Think();
 		MSStrike_Think(); // after death.cpp's, as a respawn is placed (strike.cpp)
+		MSQuests_Think(); // quests.cpp, and the conversations
+		MSSalesmen_Think(); // salesmen.cpp
+		MSTravel_Think(); // after both: an arrival is placed last (travel.cpp)
 		MSAmmo_Think(); // ammo.cpp
+		MSLurk_Think(); // lurkers.cpp
+		MSPlace_Think(); // place.cpp
+		MSBotFoes_Think(); // botfoes.cpp
+		MSStructures_Think(); // structures.cpp
 		MSShield_Think(); // the shield: after the monsters' blows and the classes (shield.cpp)
 		MSEventLog_Think(); // the player's hits summed, told once their window is over (eventlog.cpp)
+		MSMartial_Think(); // the moves each level has (martial.cpp)
+		MSNpcVoice_Think(); // after the monsters' scripts (npcvoice.cpp)
 		RunAfterCommands();
 		for (int i = 1; i <= gpGlobals->maxClients; i++)
 		{
@@ -393,7 +534,7 @@ static void StartFrame()
 				MSHost_PlayerJoined(pEdict);
 			else if (!InGame && Player(i))
 				MSHost_PlayerLeft(pEdict);
-			if (InGame && i <= 32 && s_TellModeAt[i] && gpGlobals->time >= s_TellModeAt[i])
+			if (InGame && i <= MAXPLAYERS && s_TellModeAt[i] && gpGlobals->time >= s_TellModeAt[i])
 			{
 				s_TellModeAt[i] = 0;
 				TellMode(pEdict);
@@ -417,7 +558,7 @@ static CBaseEntity *Ours(edict_t *pent)
 	if (!pent || ENTINDEX(pent) <= gpGlobals->maxClients)
 		return NULL;
 	CBaseEntity *pEnt = (CBaseEntity *)GET_PRIVATE(pent);
-	return (pEnt && !pEnt->IsPlayer()) ? pEnt : NULL;
+	return (pEnt && !pEnt->IsPlayer() && !pEnt->IsStructure()) ? pEnt : NULL; // a structure is the game's own (structures.cpp)
 }
 // The map's msscript_ keys (src/plugin/pickups.cpp), which the game never sees
 static void KeyValue(edict_t *pentKeyvalue, KeyValueData *pkvd)
@@ -462,6 +603,7 @@ static void Blocked(edict_t *pentBlocked, edict_t *pentOther)
 }
 static void OnFreeEntPrivateData(edict_t *pEdict)
 {
+	MSHost_EdictFreedSounds(pEdict); // while the entity is still whole
 	MSPlugin_EdictFreed(pEdict);
 	RETURN_META(MRES_IGNORED);
 }
@@ -593,7 +735,7 @@ static void Cmd_Spawn()
 		SERVER_PRINT("msscript_spawn: no player in game\n");
 		return;
 	}
-	if (!MSHost_Adventure())
+	if (!MSHost_Adventure() && !MSHost_Lurkers())
 	{
 		SERVER_PRINT(UTIL_VarArgs("msscript_spawn: %s has no adventure (an adv_ or roleplay map, or msscript_mode before the map loads)\n", STRING(gpGlobals->mapname)));
 		return;
@@ -686,6 +828,8 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	gpGamedllFuncs = pGamedllFuncs;
 	memcpy(pFunctionTable, &s_MetaFunctions, sizeof(META_FUNCTIONS));
 	MSHost_RegisterCvars();
+	MSAmmo_ReadSlowMotion(); // the players' slow motion, for the monsters (ammo.cpp, host/slowmo.cpp)
+	MSCharLink_Attach();
 	g_MSCharSlotsOn = true; // characters are chosen in the window (src/character/character.cpp)
 	REG_SVR_COMMAND("msscript_levelup", Cmd_LevelUp);
 	REG_SVR_COMMAND("msscript_event", Cmd_Event);
@@ -694,12 +838,31 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	REG_SVR_COMMAND("msscript_after", Cmd_After);
 	REG_SVR_COMMAND("msscript_give", Cmd_Give);
 	REG_SVR_COMMAND("msscript_loot", MSPickups_CmdLoot);
+	MSBodies_Register();
+	MSInvWindow_Register();
+	MSGear_Register();
+	MSPickups_RegisterFuel();
+	MSPickups_RegisterGrenades();
+	MSPickups_RegisterFood();
 	MSAbility_Register(); // msscript_ability (abilities.cpp)
 	MSStrike_Register(); // msscript_strike (strike.cpp)
+	MSDialog_Register(); // dialog.cpp
+	MSQuests_Register(); // msscript_stories, msscript_story (quests.cpp)
+	MSSalesmen_Register(); // msscript_salesmen (salesmen.cpp)
+	MSTravel_Register(); // msscript_travel, msscript_exits (travel.cpp)
 	MSAmmo_Register(); // msscript_ammo (ammo.cpp)
+	MSCharWin_Attach(); // the cvar msscript_classes (charwindow.cpp)
+	MSCentralChars_Attach(); // ARP_H9Central's commands (central.cpp)
 	MSDifficulty_Register(); // the cvar msscript_difficulty and msscript_difficulty_show (difficulty.cpp)
 	MSShield_Register(); // msscript_shield (shield.cpp)
+	MSLurk_Register(); // msscript_mutants (lurkers.cpp)
+	MSNpcVoice_Register(); // msscript_log (npcvoice.cpp)
+	MSBotFoes_Register(); // msscript_botfight (botfoes.cpp)
+	MSKnock_Register(); // msscript_knockaway (knockaway.cpp)
 	MSProbe_Register(); // msscript_probe, msscript_tp (monprobe.cpp)
+	MSSkillSet_Register(); // msscript_skill (skillset.cpp)
+	MSPlace_Register(); // msscript_monster_place, msscript_noclip_hide (place.cpp)
+	MSMartial_Register(); // msscript_martial, msscript_martial_show (martial.cpp)
 	SERVER_PRINT("msscript: Master Sword Classic's script engine loaded\n");
 	return TRUE;
 }

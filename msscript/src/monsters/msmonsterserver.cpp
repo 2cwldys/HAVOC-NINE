@@ -33,6 +33,8 @@
 #include "msworld.h" // the monster, the player and item stand-ins (GenericItem.h brings them in Classic)
 #include "Syntax.h"
 #include "msprojectile.h" // the items monsters toss (projectile.cpp)
+#include "storybook.h"	  // conversations and quests
+#include "shielding.h"	  // combat shielding
 #endif
 #include "logfile.h"
 
@@ -84,7 +86,7 @@ int CMSMonster::Classify()
 int CMSMonster::IRelationship(CBaseEntity *pTarget)
 {
 
-	if (!m_Race[0] || !pTarget || !pTarget->IsMSMonster())
+	if (!m_Race[0] || !pTarget || !pTarget->IsMSMonster() || MSHost_OutOfPlay(pTarget->pev))
 		return RELATIONSHIP_NO;
 
 	CMSMonster *pMonster = (CMSMonster *)pTarget;
@@ -1608,6 +1610,10 @@ void CMSMonster ::Talk()
 			m_Words.clear();
 	}
 }
+#ifdef MSSCRIPT // msscript: an NPC's words, and the script event they are said in; NULL in the harness
+void (*g_pfnMSSay)(CMSMonster *pMonster, const char *pszEvent, const char *pszText, bool Everyone, float Range) = NULL;
+const char *g_pszMSSayEvent = "";
+#endif
 //
 // Speak - Text speech for both NPCs and players
 // -----
@@ -1760,6 +1766,8 @@ void CMSMonster ::Speak(char *pszSentence, speech_type SpeechType)
 	if (IsPlayer())
 		g_engfuncs.pfnServerPrint(FinalSentence);
 #else
+	if (pszSentence && !IsPlayer() && g_pfnMSSay) // src/plugin/npcvoice.cpp
+		g_pfnMSSay(this, g_pszMSSayEvent, pszSentence, SpeechType != SPEECH_LOCAL, m_SayTextRange);
 #endif
 }
 
@@ -2018,6 +2026,14 @@ float CMSMonster::Give(givetype_e Type, float Amt)
 
 	if (Type == GIVE_HP)
 		Amt = HealAllowed(Amt); //sethealratio: every heal comes through here (givehp, potions, the player's own TakeHealth)
+#ifdef MSSCRIPT // msscript: health taken from a player meets his combat shielding as a blow does
+	if (Type == GIVE_HP && Amt < 0)
+	{
+		Amt = -MSShielding_Loss(this, NULL, -Amt);
+		if (Amt >= 0)
+			return 0;
+	}
+#endif
 
 	float AddAmount = min(Max - *Current, Amt); //Max amount that can be added
 	AddAmount = max(-*Current, AddAmount);		//Max health that can be taken
@@ -2196,6 +2212,9 @@ void CMSMonster::Attacked(CBaseEntity *pAttacker, damage_t &Damage)
 }
 
 //MiB MAR2008a multiple changes
+#ifdef MSSCRIPT // msscript: true when the plugin has shown the hit's blood (gore.cpp); NULL in the harness
+bool (*g_pfnMSBleed)(CMSMonster *pMonster, damage_t &Damage) = NULL;
+#endif
 float CMSMonster::TraceAttack(damage_t &Damage)
 {
 	startdbg;
@@ -2363,8 +2382,15 @@ float CMSMonster::TraceAttack(damage_t &Damage)
 	{
 		//if( IsAlive() ) StruckSound( CBaseEntity::Instance(Damage.pevInflictor), CBaseEntity::Instance(Damage.pevAttacker), Damage.flDamage, &Damage.outTraceResult, Damage.iDamageType );
 
+#ifndef MSSCRIPT // msscript: no blood from a player whose combat shielding is on
 		if (pev->health > 0 && pev->takedamage && !FBitSet(pev->flags, FL_GODMODE))
+#else
+		if (pev->health > 0 && pev->takedamage && !FBitSet(pev->flags, FL_GODMODE) && !MSShielding_On(this))
+#endif
 		{
+#ifdef MSSCRIPT
+			if (!g_pfnMSBleed || !g_pfnMSBleed(this, Damage))
+#endif
 			SpawnBlood(Damage.outTraceResult.vecEndPos, BloodColor(), Damage.flDamage); // a little surface blood.
 			TraceBleed(Damage.flDamage, (Damage.vecEnd - Damage.vecSrc).Normalize(), &Damage.outTraceResult, Damage.iDamageType);
 		}
@@ -2506,6 +2532,7 @@ void CMSMonster::CounterEffect(CBaseEntity *pInflictor, int iEffect, void *pExtr
 
 #ifdef MSSCRIPT // msscript: the host's word on a monster's death (the plugin's loot: pickups.cpp), once, as it dies
 void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker) = NULL;
+void (*g_pfnMSSalesmanDied)(CMSMonster *pMonster, entvars_t *pevAttacker) = NULL; // the plugin's salesmen.cpp: one of Apollo RP's salesmen is killed
 #endif
 void CMSMonster::Killed(entvars_t *pevAttacker, int iGib)
 {
@@ -2513,8 +2540,15 @@ void CMSMonster::Killed(entvars_t *pevAttacker, int iGib)
 	dbg("Begin");
 	BOOL DeleteMe = TRUE;
 #ifdef MSSCRIPT
-	if (pev->deadflag == DEAD_NO && g_pfnMSMonsterDied)
-		g_pfnMSMonsterDied(this, pevAttacker);
+	if (pev->deadflag == DEAD_NO)
+	{
+		MSHost_MonsterDiedSounds(this); // before game_death plays its cry
+		if (g_pfnMSMonsterDied)
+			g_pfnMSMonsterDied(this, pevAttacker);
+		if (g_pfnMSSalesmanDied)
+			g_pfnMSSalesmanDied(this, pevAttacker);
+		MSBook_Killed(this, pevAttacker);
+	}
 #endif
 
 	//NOV2014_21 Thothie - script side XP management option [begin]
@@ -2869,6 +2903,8 @@ void CMSMonster::SetSpeed()
 	if (SpeedPercent != 100.0f)
 		pev->maxspeed = SpeedPercent;
 
+	m_Framerate_Modifier *= MSSlow_Update(this); // msscript: TS's slow motion; the walk goes with the animation
+
 	//Can't move while a spell is preparing
 	//Thothie/Orochi APR2011_04 - undone
 	/*
@@ -2937,6 +2973,7 @@ void CMSMonster::OpenMenu(CBasePlayer *pPlayer)
 	pPlayer->InMenu = true;
 	enddbg;
 #else
+	MSTalk_Open(this, pPlayer, "game_menu_getoptions"); // talk.h
 #endif
 }
 void CMSMonster::UseMenuOption(CBasePlayer *pPlayer, int Option)
@@ -3066,6 +3103,27 @@ void CMSMonster::UseMenuOption(CBasePlayer *pPlayer, int Option)
 	}
 	Menuoptions.clearitems();
 #else
+	// Called by MSTalk_Answer once the answer was found good, and with -1 by MSTalk_Leave
+	mslist<menuoption_t> &Menuoptions = m_MenuOptions[pPlayer->entindex()];
+	msstringlist Params;
+	Params.add(EntToString(pPlayer));
+	if (Option < 0)
+		CallScriptEvent("game_menu_cancel", &Params);
+	if (Option < 0 || Option >= Menuoptions.size())
+		return;
+	menuoption_t MenuOption = Menuoptions[Option]; // the events may put another page in the list
+	Menuoptions.clearitems();
+	if (MenuOption.Type == MOT_DISABLED || MenuOption.Type == MOT_GREEN)
+		return;
+	bool PlayerCanPay = true;
+	if (MenuOption.Type == MOT_SAY)
+		HearPhrase(pPlayer, MenuOption.Data); // said to this NPC
+	else if (MenuOption.Type == MOT_PAYMENT)
+		PlayerCanPay = MSTalk_Payment(this, pPlayer, MenuOption.Data, MenuOption.SilentPayment);
+	Params.add(MenuOption.Data);
+	msstring CallbackEvent = PlayerCanPay ? MenuOption.CB_Name : MenuOption.CB_Failed_Name;
+	if (CallbackEvent.len())
+		CallScriptEvent(CallbackEvent, &Params);
 #endif
 }
 

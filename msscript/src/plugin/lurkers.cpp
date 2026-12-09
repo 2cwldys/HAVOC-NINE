@@ -1,0 +1,986 @@
+// msscript: mutants in the dark corners of a roleplay map, and in every other game mode as enemies of both teams. One turns up
+// at a spot a player may walk to, never where a person sees it come, and goes for the player it came for. Not on an adv_ map,
+// whose monsters are its own (strike.cpp). world.cpp's MSHost_Lurkers says which maps have them.
+//
+// THE SPOTS AND THE WAYS. addons/msscript/mutants/<map>.txt, which export-map/darkspots.mjs writes, has a roleplay map's: "spot
+// <x> <y> <z> [big]", a standing player's origin ("big" has room for the widest mutants), "way <x> <y> <z>", a point between spots, and
+// "link <a> <b>", a walk between two of these points. A roleplay map without the file has no mutants. Any other map without
+// it learns its points as it is played: the floor players and bots stand on, and their walks from one to the next.
+//
+// THREE SETS OF RATES. A roleplay map has few and rare ones (msscript_mutants, msscript_mutants_every). A match has many
+// (msscript_mutants_match, msscript_mutants_match_every): a third side both teams have to reckon with. Wave Survival (an h9_ws_ map,
+// tsm_mutants_mode 1) has waves of its own, so it has the roleplay map's rates.
+//
+//   msscript_mutants <n>            how many may be alive at once, 0 to 32 (default 3); 0: none come in any mode, and those here go
+//   msscript_mutants_every <s>      the seconds between two of them, on average (default 240)
+//   msscript_mutants_match <n>      a match: how many may be alive at once, 0 to 32 (default 12)
+//   msscript_mutants_match_every <s>  a match: the seconds between two of them, on average (default 5)
+//   msscript_mutants_spot <n>       how many of those alive may have come at one spot (default 1); 0: no limit. One that dies or
+//                                   goes makes room at its spot
+//   msscript_mutants_all 0|1        (default 1) 0: on roleplay maps only. Read as a map starts
+//   msscript_mutants_not <words>    (default "ts_") none on a map whose name begins with one of these words, divided by spaces;
+//                                   roleplay maps have theirs all the same. Read as a map starts
+//   msscript_mutants_log 0|1|2      (default 0) to the server's console: 1, each one that comes (what, where, for whom), dies (by whom)
+//                                   or goes (why), and why none comes; 2, every attempt with how many spots each rule refused
+//   msscript_mutants_show           the spots, the mutants alive, when the next one is due, and what came of the attempts so far
+//   msscript_mutants_now            the next one is due at once (a test)
+//   msscript_mutants_clear          those alive go (ts_matchmode, as a round starts)
+//
+// WHERE ONE COMES. The player it comes for is picked by chance. A spot will do when it is LURK_NEAR to LURK_FAR from him and no nearer to any
+// other person, when no person has a clear line to it, and when he can be walked to from it: one on his own floor first, then
+// one on another. Only when nobody stands on the net of ways is a spot taken by its distance alone. A match's players are close together,
+// so there the ring is wider (MATCH_NEAR, MATCH_FAR), a spot behind a person's back and MATCH_BACK away counts as unseen, and the
+// places the teams start from are kept clear.
+//
+// It goes again when for LURK_ALONE seconds nobody has seen it and nobody can be walked to, or when it has been stuck for LURK_STUCK seconds
+// unseen, so that an empty district does not fill the count.
+#include "inc_weapondefs.h"
+#include "logfile.h"
+#include "Global.h"
+#undef DLLEXPORT
+#define DLLEXPORT __declspec(dllexport)
+#include <meta_api.h>
+
+CBaseEntity *MSHost_Entity(int idx);
+void *MSHost_Private(edict_t *pent);
+bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
+
+#define LURK_NODES 4096 // the points: spots and ways (darkspots.mjs knows the number)
+#define LURK_LINKS 8
+#define LURK_MAX 32
+#define LURK_NEAR 600.0f
+#define LURK_FAR 2400.0f
+#define LURK_FLOOR 160.0f // no more than this up or down: the same floor
+#define LURK_WALK 4500.0f // a longer way than this is no way
+#define LURK_LEAVE 3000.0f
+#define LURK_ALONE 120.0f
+#define LURK_STUCK 45.0f
+#define LURK_RETRY 15.0f // no spot would do: looked at again this much later
+#define LURK_FEET 32.0f	 // a monster's origin is at its feet, a spot's 36 units over the floor
+#define LURK_PATH 48
+#define MATCH_NEAR 450.0f
+#define MATCH_FAR 4000.0f
+#define MATCH_BACK 800.0f
+#define MATCH_BOT 256.0f // a bot's eyes do not count, but nothing comes right beside it
+#define MATCH_RETRY 1.0f
+#define MATCH_ALONE 45.0f
+#define MATCH_STUCK 20.0f
+#define LEARN_EVERY 0.4f
+#define LEARN_APART 144.0f
+#define LEARN_SPOT 256.0f
+#define LEARN_LINK 400.0f
+#define LEARN_START 512.0f // a spot is this far from where players start; nearer where a map has hardly any such floor
+#define LEARN_LEAST 256.0f
+#define LEARN_STARTS 1024
+#define LEARN_ROOM 56.0f // a wide mutant's middle fits this far each way too (darkspots.mjs, BIG_ROOM)
+
+static cvar_t s_Most = {"msscript_mutants", "3", FCVAR_SERVER};
+static cvar_t s_Every = {"msscript_mutants_every", "240", 0};
+static cvar_t s_MatchMost = {"msscript_mutants_match", "12", FCVAR_SERVER};
+static cvar_t s_MatchEvery = {"msscript_mutants_match_every", "5", 0};
+static cvar_t s_PerSpot = {"msscript_mutants_spot", "1", 0};
+static cvar_t s_All = {"msscript_mutants_all", "1", FCVAR_SERVER};
+static cvar_t s_Not = {"msscript_mutants_not", "ts_", 0};
+static cvar_t s_Log = {"msscript_mutants_log", "0", 0};
+
+// How often each comes against the others, in a city (a roleplay map) and on any other map, 0: never there; the wide and tall
+// ones only at a big spot. One that comes on other maps must be in world.cpp's MSHOST_MUTANTS, in cities in MSHOST_MONSTERS
+struct lurkkind_t
+{
+	const char *Script;
+	int City, Other;
+	bool Big;
+};
+static const lurkkind_t s_Kinds[] = {
+	{"monsters/leaper_mutant", 12, 12, false},
+	{"monsters/crawler_mutant", 10, 10, false},
+	{"monsters/stealth_mutant", 8, 8, false},
+	{"monsters/zombie", 6, 0, false}, // the adventure maps' Mutant
+	{"monsters/burner_mutant", 0, 6, false},
+	{"monsters/crawler_mutant_toxic", 4, 4, false},
+	{"monsters/shambler_mutant", 4, 4, false},
+	{"monsters/stealth_mutant_toxic", 2, 2, false},
+	{"monsters/revenant_mutant", 0, 4, true},
+	{"monsters/brute_mutant", 0, 4, true},
+	{"monsters/brute_mutant_toxic", 0, 2, true},
+	{"monsters/ravager_mutant_acid", 0, 2, true},
+	{"monsters/ravager_mutant_alpha", 0, 1, true},
+};
+#define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
+
+struct lurknode_t
+{
+	Vector Origin;
+	float Start; // how far the nearest place players start from is (a learned point)
+	short Link[LURK_LINKS];
+	byte nLinks;
+	bool Spot, Big;
+};
+static lurknode_t s_Nodes[LURK_NODES];
+static int s_nNodes, s_nSpots, s_nLinks;
+
+static bool s_Learn; // no file: the points are learned
+static Vector s_Starts[LEARN_STARTS];
+static int s_nStarts; // -1: not looked for yet (the map's entities come after its start)
+static int s_WalkedFrom[MAXPLAYERS + 1]; // the point each player stood at last, -1: none
+static float s_NextLearn;
+
+struct lurker_t
+{
+	edict_t *pEdict;
+	void *pMonster; // to tell a freed and reused edict from ours
+	int Spot;		// where it came: into s_Nodes
+	int For;		// the player it came for, then whoever it can walk to
+	float Born, LastCompany;
+	float NextPath, NextTarget;
+	short Path[LURK_PATH]; // the points from it to its target
+	int nPath, At;
+	float Best, BestAt; // the shortest way it has had to its target, and when
+	bool Seen;			// a person has seen it
+	char Name[48];
+};
+static lurker_t s_Live[LURK_MAX];
+static float s_NextAt, s_NextThink, s_NextGuide;
+
+enum
+{
+	NO_SPOT, // no spot refused: one was taken
+	NO_TAKEN,
+	NO_NEAR,
+	NO_FAR,
+	NO_WAY,
+	NO_SEEN,
+	NO_START,
+	NO_ROOM,
+	NO_COUNT
+};
+static const char *s_No[NO_COUNT] = {"", "its own mutant still alive", "too near somebody", "too far", "no way to walk", "in a person's sight", "where a team starts", "no room"};
+static int s_Refused[NO_COUNT];						// of this attempt
+static int s_Tries, s_Came, s_Died, s_Went;			// of this map
+static float s_Since;
+static bool s_ToldNone;
+
+static int LogLevel() { return (int)CVAR_GET_FLOAT(s_Log.name); }
+static void Tell(int Level, const char *pszFormat, ...)
+{
+	if (LogLevel() < Level)
+		return;
+	char cText[512];
+	va_list Args;
+	va_start(Args, pszFormat);
+	int n = _snprintf(cText, sizeof(cText) - 1, "mutants %.0f: ", gpGlobals->time);
+	_vsnprintf(cText + n, sizeof(cText) - n - 2, pszFormat, Args);
+	va_end(Args);
+	cText[sizeof(cText) - 2] = 0;
+	strcat(cText, "\n");
+	SERVER_PRINT(cText);
+}
+
+// Wave Survival's waves are ts_survival's bots. Many mutants would kill them, and so clear its waves
+static bool WaveSurvival() { return !strnicmp(STRING(gpGlobals->mapname), "h9_ws_", 6) && CVAR_GET_FLOAT("tsm_mutants_mode") != 0; }
+static bool Match() { return MSHost_Mode() == MSMODE_OFF && !WaveSurvival(); }
+static int Most()
+{
+	int n = (int)CVAR_GET_FLOAT(s_Most.name);
+	if (n > 0 && Match())
+		n = (int)CVAR_GET_FLOAT(s_MatchMost.name);
+	return max(0, min(LURK_MAX, n));
+}
+static float Every() { return Match() ? max(1.0f, CVAR_GET_FLOAT(s_MatchEvery.name)) : max(10.0f, CVAR_GET_FLOAT(s_Every.name)); }
+static float Wait() { return Every() * RANDOM_FLOAT(0.5f, 1.5f); }
+
+static void Link(int a, int b)
+{
+	lurknode_t &N = s_Nodes[a];
+	for (int i = 0; i < N.nLinks; i++)
+		if (N.Link[i] == b)
+			return;
+	if (N.nLinks >= LURK_LINKS)
+		return;
+	N.Link[N.nLinks++] = (short)b;
+	s_nLinks++;
+}
+
+void MSLurk_MapStart(const char *pszMap)
+{
+	s_nNodes = s_nSpots = s_nLinks = 0;
+	memset(s_Live, 0, sizeof(s_Live));
+	s_NextThink = s_NextGuide = s_NextLearn = 0;
+	s_Since = gpGlobals->time;
+	s_Tries = s_Came = s_Died = s_Went = 0;
+	s_ToldNone = false;
+	memset(s_Refused, 0, sizeof(s_Refused));
+	for (int i = 0; i <= MAXPLAYERS; i++)
+		s_WalkedFrom[i] = -1;
+	s_NextAt = gpGlobals->time + Wait();
+	s_Learn = false;
+	s_nStarts = -1;
+	if (!MSHost_Lurkers())
+		return;
+	char cPath[128];
+	_snprintf(cPath, sizeof(cPath) - 1, "addons/msscript/mutants/%s.txt", pszMap);
+	cPath[sizeof(cPath) - 1] = 0;
+	int Size = 0;
+	byte *pFile = g_engfuncs.pfnLoadFileForMe(cPath, &Size);
+	if (!pFile)
+	{
+		s_Learn = MSHost_Mode() != MSMODE_RP;
+		return;
+	}
+	const char *p = (const char *)pFile, *End = p + Size;
+	while (p < End)
+	{
+		char Line[128];
+		int n = 0;
+		for (; p < End && *p != '\n'; p++)
+			if (n < (int)sizeof(Line) - 1 && *p != '\r')
+				Line[n++] = *p;
+		Line[n] = 0;
+		p++;
+		float x, y, z;
+		int a, b;
+		char Room[8] = "";
+		bool Spot = sscanf(Line, "spot %f %f %f %7s", &x, &y, &z, Room) >= 3;
+		if (Spot || sscanf(Line, "way %f %f %f", &x, &y, &z) == 3)
+		{
+			if (s_nNodes >= LURK_NODES)
+				continue;
+			lurknode_t &N = s_Nodes[s_nNodes++];
+			memset(&N, 0, sizeof(N));
+			N.Origin = Vector(x, y, z);
+			N.Start = 1e9f;
+			N.Spot = Spot;
+			N.Big = !stricmp(Room, "big");
+			s_nSpots += Spot;
+		}
+		else if (sscanf(Line, "link %d %d", &a, &b) == 2 && a >= 1 && b >= 1 && a <= s_nNodes && b <= s_nNodes)
+		{
+			Link(a - 1, b - 1);
+			Link(b - 1, a - 1);
+		}
+	}
+	g_engfuncs.pfnFreeFile(pFile);
+	ALERT(at_console, "msscript: %d spots for mutants on %s, %d points with %d links\n", s_nSpots, pszMap, s_nNodes, s_nLinks);
+}
+
+// A living player in play, bots too
+static CBasePlayer *Anyone(int idx)
+{
+	CBaseEntity *pEnt = idx >= 1 && idx <= gpGlobals->maxClients ? MSHost_Entity(idx) : NULL;
+	if (!pEnt || !pEnt->IsPlayer())
+		return NULL;
+	entvars_t *pev = pEnt->pev;
+	return pev->health > 0 && pev->deadflag == DEAD_NO && !MSHost_OutOfPlay(pev) ? (CBasePlayer *)pEnt : NULL;
+}
+// A person, or a bot in a test: whom the mutants come for on a roleplay map, and whose eyes count everywhere
+static CBasePlayer *Someone(int idx)
+{
+	CBasePlayer *pPlayer = Anyone(idx);
+	return pPlayer && (!FBitSet(pPlayer->pev->flags, FL_FAKECLIENT) || MSProbe_Bots()) ? pPlayer : NULL;
+}
+// A person is on the server, alive or not: a match among bots alone gets no mutants
+static bool AnyPerson()
+{
+	if (MSProbe_Bots())
+		return true;
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		edict_t *pEdict = INDEXENT(i);
+		if (pEdict && !pEdict->free && pEdict->pvPrivateData && FBitSet(pEdict->v.flags, FL_CLIENT) && !FBitSet(pEdict->v.flags, FL_FAKECLIENT))
+			return true;
+	}
+	return false;
+}
+// Whom one may come for: in a match either team's players, bots too
+static CBasePlayer *Quarry(int idx) { return Match() ? Anyone(idx) : Someone(idx); }
+
+static bool Roomy(const Vector &At)
+{
+	static const int s_Side[5][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+	for (int i = 0; i < 5; i++)
+	{
+		Vector Mid = At + Vector(s_Side[i][0] * LEARN_ROOM, s_Side[i][1] * LEARN_ROOM, 0);
+		TraceResult tr;
+		UTIL_TraceHull(Mid, Mid, ignore_monsters, large_hull, NULL, &tr);
+		if (tr.fStartSolid || tr.fAllSolid)
+			return false;
+	}
+	return true;
+}
+// A body gets from one point to the other in a straight line, over steps: both are a standing player's origin
+static bool Straight(const Vector &From, const Vector &To)
+{
+	TraceResult tr;
+	UTIL_TraceHull(From + Vector(0, 0, 4), To + Vector(0, 0, 4), ignore_monsters, head_hull, NULL, &tr);
+	return !tr.fStartSolid && !tr.fAllSolid && tr.flFraction >= 1.0f;
+}
+
+// The point a body standing there is at: the nearest on its floor it can walk straight to; -1: it is off the net
+static int NodeAt(const Vector &At, float Reach = 384.0f)
+{
+	int Best[4] = {-1, -1, -1, -1};
+	float Far[4] = {Reach, Reach, Reach, Reach};
+	for (int i = 0; i < s_nNodes; i++)
+	{
+		Vector D = s_Nodes[i].Origin - At;
+		if (fabs(D.z) > 72 || fabs(D.x) >= Far[3] || fabs(D.y) >= Far[3])
+			continue;
+		float Dist = D.Length();
+		for (int k = 0; k < 4; k++)
+			if (Dist < Far[k])
+			{
+				for (int m = 3; m > k; m--)
+				{
+					Far[m] = Far[m - 1];
+					Best[m] = Best[m - 1];
+				}
+				Far[k] = Dist;
+				Best[k] = i;
+				break;
+			}
+	}
+	for (int k = 0; k < 4; k++)
+		if (Best[k] >= 0 && (Far[k] < 40 || Straight(At, s_Nodes[Best[k]].Origin)))
+			return Best[k];
+	return -1;
+}
+
+// How far each point's walk to the one given is, in s_Walk: LURK_WALK or more, there is none
+static float s_Walk[LURK_NODES];
+static void WalkTo(int Node)
+{
+	static short s_Queue[LURK_NODES];
+	static bool s_In[LURK_NODES];
+	for (int i = 0; i < s_nNodes; i++)
+		s_Walk[i] = 1e9f;
+	if (Node < 0)
+		return;
+	memset(s_In, 0, sizeof(s_In));
+	int Head = 0, Count = 1;
+	s_Queue[0] = (short)Node;
+	s_Walk[Node] = 0;
+	while (Count > 0)
+	{
+		int n = s_Queue[Head];
+		Head = (Head + 1) % LURK_NODES;
+		Count--;
+		s_In[n] = false;
+		const lurknode_t &N = s_Nodes[n];
+		for (int i = 0; i < N.nLinks; i++)
+		{
+			int o = N.Link[i];
+			float Far = s_Walk[n] + (s_Nodes[o].Origin - N.Origin).Length();
+			if (Far >= s_Walk[o] || Far >= LURK_WALK)
+				continue;
+			s_Walk[o] = Far;
+			if (s_In[o])
+				continue;
+			s_In[o] = true;
+			s_Queue[(Head + Count++) % LURK_NODES] = (short)o;
+		}
+	}
+}
+
+// Where players start: the map's own places, and the ones ts_matchmode gives the teams (tsm_spawns_<map>.cfg)
+static void FindStarts()
+{
+	s_nStarts = 0;
+	static const char *s_Classes[] = {"info_player_start", "info_player_deathmatch", "info_player_team1", "info_player_team2", "info_player_team3", "info_player_team4"};
+	char cPath[128];
+	_snprintf(cPath, sizeof(cPath) - 1, "addons/amxmodx/configs/tsm_spawns_%s.cfg", STRING(gpGlobals->mapname));
+	cPath[sizeof(cPath) - 1] = 0;
+	int Size = 0;
+	if (byte *pFile = g_engfuncs.pfnLoadFileForMe(cPath, &Size))
+	{
+		const char *p = (const char *)pFile, *End = p + Size;
+		while (p < End && s_nStarts < LEARN_STARTS)
+		{
+			char Line[128];
+			int n = 0, Team;
+			for (; p < End && *p != '\n'; p++)
+				if (n < (int)sizeof(Line) - 1)
+					Line[n++] = *p;
+			Line[n] = 0;
+			p++;
+			Vector At;
+			if (sscanf(Line, "tsm_spawn %d %f %f %f", &Team, &At.x, &At.y, &At.z) == 4)
+				s_Starts[s_nStarts++] = At;
+		}
+		g_engfuncs.pfnFreeFile(pFile);
+	}
+	if (s_nStarts) // they take the place of the map's own
+		return;
+	for (int c = 0; c < 6; c++)
+		for (edict_t *p = FIND_ENTITY_BY_CLASSNAME(NULL, s_Classes[c]); !FNullEnt(p) && s_nStarts < LEARN_STARTS; p = FIND_ENTITY_BY_CLASSNAME(p, s_Classes[c]))
+			s_Starts[s_nStarts++] = p->v.origin;
+}
+
+// The floor each living player stands on, of the world itself (not of a lift, a door or a ship), and the walk there from where
+// he stood a moment ago
+static void Learn()
+{
+	if (s_nStarts < 0)
+		FindStarts();
+	for (int i = 1; i <= gpGlobals->maxClients && i <= MAXPLAYERS; i++)
+	{
+		int From = s_WalkedFrom[i];
+		CBasePlayer *pPlayer = Anyone(i);
+		entvars_t *pev = pPlayer ? pPlayer->pev : NULL;
+		if (!pev || pev->waterlevel || pev->movetype != MOVETYPE_WALK)
+		{
+			s_WalkedFrom[i] = -1;
+			continue;
+		}
+		if (!FBitSet(pev->flags, FL_ONGROUND) || FBitSet(pev->flags, FL_DUCKING)) // in the air for a moment: the walk goes on
+			continue;
+		if (pev->groundentity && ENTINDEX(pev->groundentity))
+		{
+			s_WalkedFrom[i] = -1;
+			continue;
+		}
+		Vector At = pev->origin;
+		int Here = -1;
+		float Best = LEARN_APART;
+		bool SpotNear = false;
+		for (int k = 0; k < s_nNodes; k++)
+		{
+			float Dist = (s_Nodes[k].Origin - At).Length();
+			if (Dist < Best)
+			{
+				Best = Dist;
+				Here = k;
+			}
+			if (Dist < LEARN_SPOT && s_Nodes[k].Spot)
+				SpotNear = true;
+		}
+		if (Here < 0)
+		{
+			if (s_nNodes >= LURK_NODES)
+				continue;
+			Here = s_nNodes++;
+			lurknode_t &N = s_Nodes[Here];
+			memset(&N, 0, sizeof(N));
+			N.Origin = At;
+			N.Start = 1e9f;
+			for (int k = 0; k < s_nStarts; k++)
+				N.Start = min(N.Start, (float)(At - s_Starts[k]).Length());
+			N.Spot = !SpotNear && N.Start >= LEARN_LEAST;
+			N.Big = N.Spot && Roomy(At);
+			s_nSpots += N.Spot;
+		}
+		if (From >= 0 && From != Here && (s_Nodes[From].Origin - s_Nodes[Here].Origin).Length() < LEARN_LINK && Straight(s_Nodes[From].Origin, s_Nodes[Here].Origin))
+		{
+			Link(From, Here);
+			if (s_Nodes[From].Origin.z - s_Nodes[Here].Origin.z < 64) // a long drop is no way back
+				Link(Here, From);
+		}
+		s_WalkedFrom[i] = Here;
+	}
+}
+
+// A person has a clear line to the body standing there. In a match one who looks the other way and is MATCH_BACK away does not see it
+static bool InSight(const Vector &Feet, bool Back)
+{
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		CBasePlayer *pPlayer = Someone(i);
+		if (!pPlayer)
+			continue;
+		Vector Eyes = pPlayer->pev->origin + pPlayer->pev->view_ofs, To = Feet + Vector(0, 0, 40) - Eyes;
+		if (Back && To.Length() > MATCH_BACK)
+		{
+			UTIL_MakeVectors(pPlayer->pev->v_angle);
+			if (DotProduct(To.Normalize(), gpGlobals->v_forward) < 0)
+				continue;
+		}
+		for (int h = 0; h < 3; h++)
+		{
+			TraceResult tr;
+			UTIL_TraceLine(Eyes, Feet + Vector(0, 0, 8 + h * 32), ignore_monsters, pPlayer->edict(), &tr);
+			if (tr.flFraction >= 1.0f)
+				return true;
+		}
+	}
+	return false;
+}
+
+static CMSMonster *Living(const lurker_t &L)
+{
+	if (!L.pEdict || L.pEdict->free || MSHost_Private(L.pEdict) != L.pMonster)
+		return NULL;
+	CBaseEntity *pNow = MSHost_Entity(ENTINDEX(L.pEdict));
+	if (!pNow || (void *)pNow != L.pMonster || !pNow->IsMSMonster() || !pNow->IsAlive())
+		return NULL;
+	return (CMSMonster *)pNow;
+}
+
+static int Weight(const lurkkind_t &K, bool Big)
+{
+	return K.Big && !Big ? 0 : MSHost_Mode() == MSMODE_RP ? K.City : K.Other;
+}
+static const char *PickKind(bool Big)
+{
+	int Sum = 0;
+	for (int i = 0; i < LURK_KINDS; i++)
+		Sum += Weight(s_Kinds[i], Big);
+	int Roll = RANDOM_LONG(1, Sum);
+	for (int i = 0; i < LURK_KINDS; i++)
+	{
+		int W = Weight(s_Kinds[i], Big);
+		if (W && (Roll -= W) <= 0)
+			return s_Kinds[i].Script;
+	}
+	return s_Kinds[0].Script;
+}
+
+// The living ones that came at this spot
+static int AtSpot(int Spot)
+{
+	int n = 0;
+	for (int i = 0; i < LURK_MAX; i++)
+		if (s_Live[i].pEdict && s_Live[i].Spot == Spot && Living(s_Live[i]))
+			n++;
+	return n;
+}
+
+// How far from a team's start a spot has to be: LEARN_START, or less on a map with hardly any floor that far from one
+static float StartRoom()
+{
+	for (float Room = LEARN_START; Room > LEARN_LEAST; Room -= 64)
+	{
+		int n = 0;
+		for (int i = 0; i < s_nNodes; i++)
+			n += s_Nodes[i].Spot && s_Nodes[i].Start >= Room;
+		if (n >= 8)
+			return Room;
+	}
+	return LEARN_LEAST;
+}
+
+// Which rule refuses a spot for this player, NO_SPOT: none. s_Walk has the walks to him when Net is set
+static int Refuse(int Node, CBasePlayer *pFor, bool Net, bool OwnFloor, float Room)
+{
+	const lurknode_t &S = s_Nodes[Node];
+	bool IsMatch = Match();
+	Vector Feet = S.Origin - Vector(0, 0, LURK_FEET), Off = S.Origin - pFor->pev->origin;
+	float Dist = Off.Length(), Near = IsMatch ? MATCH_NEAR : LURK_NEAR;
+	if (Dist > (IsMatch ? MATCH_FAR : LURK_FAR))
+		return NO_FAR;
+	if (Net && (s_Walk[Node] >= LURK_WALK || (OwnFloor && fabs(Off.z) >= LURK_FLOOR)))
+		return NO_WAY;
+	if (S.Start < Room)
+		return NO_START;
+	if (Dist < Near)
+		return NO_NEAR;
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+		if (CBasePlayer *pOther = IsMatch ? Anyone(i) : Someone(i))
+			if ((S.Origin - pOther->pev->origin).Length() < (Someone(i) ? Near : MATCH_BOT))
+				return NO_NEAR;
+	int PerSpot = (int)CVAR_GET_FLOAT(s_PerSpot.name);
+	if (PerSpot > 0 && AtSpot(Node) >= PerSpot)
+		return NO_TAKEN;
+	if (InSight(Feet, IsMatch))
+		return NO_SEEN;
+	CBaseEntity *pList[4]; // nobody and nothing stands there
+	return UTIL_EntitiesInBox(pList, 4, Feet - Vector(48, 48, 8), Feet + Vector(48, 48, 96), FL_MONSTER | FL_CLIENT) ? NO_ROOM : NO_SPOT;
+}
+
+static bool Place(lurker_t &L, int Node, int For, bool Net)
+{
+	const lurknode_t &S = s_Nodes[Node];
+	const char *pszKind = PickKind(S.Big);
+	CMSMonster *pMonster = MSHost_SpawnMonster(pszKind, S.Origin - Vector(0, 0, LURK_FEET), Vector(0, RANDOM_FLOAT(0, 360), 0));
+	if (!pMonster)
+	{
+		ALERT(at_console, "msscript: %s did not come (a script missing, or not precached: ms_dynamicnpc)\n", pszKind);
+		Tell(1, "%s could not be made: a script is missing, or it was not loaded as the map started (ms_dynamicnpc)", pszKind);
+		return false;
+	}
+	edict_t *pEdict = pMonster->edict();
+	DROP_TO_FLOOR(pEdict);
+	TraceResult tr;
+	TRACE_MONSTER_HULL(pEdict, pEdict->v.origin, pEdict->v.origin, ignore_monsters, pEdict, &tr);
+	if (tr.fStartSolid || tr.fAllSolid) // too narrow for this one
+	{
+		UTIL_Remove(pMonster);
+		return false;
+	}
+	memset(&L, 0, sizeof(L));
+	L.pEdict = pEdict;
+	L.pMonster = pMonster;
+	L.Born = L.LastCompany = L.BestAt = gpGlobals->time;
+	L.Best = 1e9f;
+	L.Spot = Node;
+	L.For = For;
+	L.NextTarget = gpGlobals->time + 1.0f; // its script has set itself up by then
+	strncpy(L.Name, pMonster->DisplayName(), sizeof(L.Name) - 1);
+	s_Came++;
+	CBasePlayer *pFor = Quarry(For);
+	const Vector &At = pEdict->v.origin;
+	float Dist = pFor ? (At - pFor->pev->origin).Length() : 0;
+	ALERT(at_console, "msscript: %s lurks at %.0f %.0f %.0f, %.0f units from the nearest player\n", L.Name, At.x, At.y, At.z, Dist);
+	Tell(1, "%s (#%d, hp %.0f) comes at %.0f %.0f %.0f (spot %d) for %s, %.0f units away, %s", L.Name, ENTINDEX(pEdict), pMonster->pev->health, At.x, At.y, At.z, Node + 1,
+		 pFor ? STRING(pFor->pev->netname) : "nobody", Dist, Net ? UTIL_VarArgs("a walk of %.0f", s_Walk[Node]) : "no way known");
+	return true;
+}
+
+// One mutant, for a player picked by chance, at a spot picked by chance among those that will do for him now
+static bool Come(lurker_t &L)
+{
+	memset(s_Refused, 0, sizeof(s_Refused));
+	s_Tries++;
+	static short s_Order[LURK_NODES];
+	int nSpots = 0, Who[MAXPLAYERS + 1], nWho = 0, Off = 0;
+	for (int i = 0; i < s_nNodes; i++)
+		if (s_Nodes[i].Spot)
+			s_Order[nSpots++] = (short)i;
+	for (int i = 1; i <= gpGlobals->maxClients && i <= MAXPLAYERS; i++)
+		if (Quarry(i))
+			Who[nWho++] = i;
+	for (int i = nWho - 1; i > 0; i--)
+	{
+		int j = RANDOM_LONG(0, i), k = Who[j];
+		Who[j] = Who[i];
+		Who[i] = k;
+	}
+	float Room = StartRoom();
+	int Rooms = 6; // the bodies tried for room in one attempt
+	// his own floor, then any floor he can be walked to from; the distance alone only when nobody is on the net
+	for (int Pass = 0; Pass < (Off >= min(nWho, 4) ? 3 : 2); Pass++)
+		for (int w = 0; w < nWho && (w < 4 || Pass == 2); w++)
+		{
+			CBasePlayer *pFor = Quarry(Who[w]);
+			bool Net = Pass < 2 && s_nLinks;
+			if (Net)
+			{
+				int Node = NodeAt(pFor->pev->origin);
+				if (Node < 0)
+				{
+					Off += !Pass;
+					continue;
+				}
+				WalkTo(Node);
+			}
+			else if (Pass < 2)
+			{
+				Off += !Pass;
+				continue;
+			}
+			for (int i = 0; i < nSpots; i++)
+			{
+				int j = RANDOM_LONG(i, nSpots - 1);
+				short k = s_Order[j];
+				s_Order[j] = s_Order[i];
+				s_Order[i] = k;
+				int No = Refuse(k, pFor, Net, Pass == 0, Room);
+				if (No == NO_SPOT)
+				{
+					if (Place(L, k, Who[w], Net))
+					{
+						Tell(2, "attempt %d: taken after %d spots refused", s_Tries, i);
+						s_ToldNone = false;
+						return true;
+					}
+					No = NO_ROOM;
+					if (--Rooms <= 0)
+						return false;
+				}
+				s_Refused[No]++;
+			}
+		}
+	int Level = s_ToldNone ? 2 : 1; // once for a row of attempts that fail, each of them at 2
+	s_ToldNone = true;
+	if (!nWho)
+		Tell(Level, "attempt %d: none comes, %s", s_Tries, Match() ? "nobody is alive" : "no person is alive");
+	else if (!nSpots)
+		Tell(Level, "attempt %d: none comes, no spots are known", s_Tries);
+	else
+	{
+		char cWhy[256] = "";
+		for (int i = 1; i < NO_COUNT; i++)
+			if (s_Refused[i])
+				_snprintf(cWhy + strlen(cWhy), sizeof(cWhy) - 1 - strlen(cWhy), ", %d %s", s_Refused[i], s_No[i]);
+		Tell(Level, "attempt %d: none comes, %d spots for %d players (%d of them off the net)%s", s_Tries, nSpots, nWho, Off, cWhy);
+	}
+	return false;
+}
+
+static void Goes(lurker_t &L, CMSMonster *pMonster, const char *pszWhy)
+{
+	s_Went++;
+	const Vector &At = pMonster->pev->origin;
+	Tell(1, "%s (#%d) goes after %.0f s at %.0f %.0f %.0f, hp %.0f: %s%s", L.Name, pMonster->entindex(), gpGlobals->time - L.Born, At.x, At.y, At.z, pMonster->pev->health, pszWhy,
+		 L.Seen ? "" : ", never seen by a person");
+	UTIL_Remove(pMonster);
+	L.pEdict = NULL;
+	L.pMonster = NULL;
+}
+
+// A monster's death, told to pickups.cpp first
+extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
+static void (*s_pfnNextDied)(CMSMonster *pMonster, entvars_t *pevAttacker);
+static void Died(CMSMonster *pMonster, entvars_t *pevAttacker)
+{
+	for (int i = 0; i < LURK_MAX && pMonster; i++)
+	{
+		lurker_t &L = s_Live[i];
+		if (!L.pEdict || L.pMonster != (void *)pMonster)
+			continue;
+		s_Died++;
+		const Vector &At = pMonster->pev->origin;
+		char cBy[160] = "nobody (the map, or its own doing)";
+		if (pevAttacker && pevAttacker != pMonster->pev && FBitSet(pevAttacker->flags, FL_CLIENT))
+			_snprintf(cBy, sizeof(cBy) - 1, "%s%s, %.0f units away", STRING(pevAttacker->netname), FBitSet(pevAttacker->flags, FL_FAKECLIENT) ? " (a bot)" : "", (pevAttacker->origin - At).Length());
+		else if (pevAttacker && pevAttacker != pMonster->pev)
+		{
+			CBaseEntity *pBy = pevAttacker->pContainingEntity ? MSHost_Entity(ENTINDEX(pevAttacker->pContainingEntity)) : NULL;
+			_snprintf(cBy, sizeof(cBy) - 1, "%s", pBy && pBy->IsMSMonster() ? ((CMSMonster *)pBy)->DisplayName() : STRING(pevAttacker->classname));
+		}
+		cBy[sizeof(cBy) - 1] = 0;
+		Tell(1, "%s (#%d) dies after %.0f s at %.0f %.0f %.0f, killed by %s%s", L.Name, pMonster->entindex(), gpGlobals->time - L.Born, At.x, At.y, At.z, cBy, L.Seen ? "" : "; no person saw it");
+		L.pEdict = NULL; // the spot is free again
+		L.pMonster = NULL;
+		break;
+	}
+	if (s_pfnNextDied)
+		s_pfnNextDied(pMonster, pevAttacker);
+}
+
+// Whom it goes for now: its script's own target when that is a player, else the one it came for, else the nearest it can walk to.
+// s_Walk has the walks to him afterwards
+static CBasePlayer *Hunted(lurker_t &L, CMSMonster *pMonster, int Node)
+{
+	const char *pszTarget = pMonster->GetFirstScriptVar("NPCATK_TARGET");
+	CBaseEntity *pTarget = pszTarget && *pszTarget && strcmp(pszTarget, "unset") && strcmp(pszTarget, "NPCATK_TARGET") ? pMonster->RetrieveEntity(pszTarget) : NULL;
+	if (pTarget && pTarget->IsPlayer() && Anyone(pTarget->entindex()))
+	{
+		WalkTo(NodeAt(pTarget->pev->origin));
+		if (Node >= 0 && s_Walk[Node] < LURK_WALK)
+			return (CBasePlayer *)pTarget;
+	}
+	CBasePlayer *pFor = Quarry(L.For);
+	if (pFor)
+	{
+		WalkTo(NodeAt(pFor->pev->origin));
+		if (Node >= 0 && s_Walk[Node] < LURK_WALK)
+			return pFor;
+	}
+	if (Node < 0)
+		return NULL;
+	WalkTo(Node); // from it to everybody: the links go both ways but for the long drops
+	int Best = 0;
+	float Far = LURK_WALK;
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+		if (CBasePlayer *pOther = Quarry(i))
+		{
+			int At = NodeAt(pOther->pev->origin);
+			if (At >= 0 && s_Walk[At] < Far)
+			{
+				Far = s_Walk[At];
+				Best = i;
+			}
+		}
+	if (!Best)
+		return NULL;
+	L.For = Best;
+	pFor = Quarry(Best);
+	WalkTo(NodeAt(pFor->pev->origin));
+	return s_Walk[Node] < LURK_WALK ? pFor : NULL;
+}
+
+// Its way to whom it goes for, over the net; false: there is none
+static bool FindPath(lurker_t &L, CMSMonster *pMonster)
+{
+	Vector At = pMonster->pev->origin + Vector(0, 0, 36);
+	int Node = NodeAt(At);
+	CBasePlayer *pFor = Hunted(L, pMonster, Node);
+	L.nPath = L.At = 0;
+	if (!pFor)
+		return false;
+	if (L.Best > s_Walk[Node] + 64)
+	{
+		L.Best = s_Walk[Node];
+		L.BestAt = gpGlobals->time;
+	}
+	for (int n = Node; L.nPath < LURK_PATH;)
+	{
+		L.Path[L.nPath++] = (short)n;
+		int Next = -1;
+		float Far = s_Walk[n];
+		for (int i = 0; i < s_Nodes[n].nLinks; i++)
+			if (s_Walk[s_Nodes[n].Link[i]] < Far)
+				Far = s_Walk[Next = s_Nodes[n].Link[i]];
+		if (Next < 0)
+			break;
+		n = Next;
+	}
+	while (L.At + 1 < L.nPath && L.At < 2 && Straight(At, s_Nodes[L.Path[L.At + 1]].Origin)) // not back to a point it has passed
+		L.At++;
+	return true;
+}
+
+// It is told whom to hunt, and while it does not see him its script walks to the next point of the way instead of straight at
+// where he was (base_npc_attack_new.script, NPC_LASTSEEN_POS)
+static void Guide(lurker_t &L, CMSMonster *pMonster)
+{
+	float Now = gpGlobals->time;
+	if (!s_nLinks || Now < L.NextTarget)
+		return;
+	if (!strcmp(pMonster->GetFirstScriptVar("SUSPEND_AI"), "1") || !strcmp(pMonster->GetFirstScriptVar("IS_FLEEING"), "1"))
+		return;
+	if (Now >= L.NextPath)
+	{
+		L.NextPath = Now + RANDOM_FLOAT(0.9f, 1.3f);
+		FindPath(L, pMonster);
+	}
+	if (!strcmp(pMonster->GetFirstScriptVar("NPCATK_TARGET"), "unset"))
+	{
+		CBasePlayer *pFor = Quarry(L.For);
+		if (!pFor || !L.nPath)
+			return;
+		msstringlist Params;
+		Params.add(EntToString(pFor));
+		Params.add("came_for");
+		pMonster->CallScriptEvent("npcatk_settarget", &Params);
+		L.NextTarget = Now + 0.5f;
+		return;
+	}
+	if (!L.nPath || !strcmp(pMonster->GetFirstScriptVar("NPC_CANSEE_TARGET"), "1"))
+		return;
+	Vector Feet = pMonster->pev->origin;
+	while (L.At < L.nPath)
+	{
+		Vector Off = s_Nodes[L.Path[L.At]].Origin - Vector(0, 0, 36) - Feet;
+		if (Off.Length2D() > 48 || fabs(Off.z) > 72)
+			break;
+		L.At++;
+	}
+	if (L.At >= L.nPath)
+		return; // at his own point: the script looks for him itself
+	Vector To = s_Nodes[L.Path[L.At]].Origin - Vector(0, 0, 36);
+	pMonster->SetScriptVar("NPC_LASTSEEN_POS", VecToString(To));
+}
+
+void MSLurk_Think()
+{
+	float Now = gpGlobals->time;
+	if (s_Learn && Now >= s_NextLearn)
+	{
+		s_NextLearn = Now + LEARN_EVERY;
+		Learn();
+	}
+	if (!s_nSpots)
+		return;
+	if (g_pfnMSMonsterDied != Died) // pickups.cpp sets its own as each map starts
+	{
+		s_pfnNextDied = g_pfnMSMonsterDied;
+		g_pfnMSMonsterDied = Died;
+	}
+	if (Now >= s_NextGuide)
+	{
+		s_NextGuide = Now + 0.2f;
+		for (int i = 0; i < LURK_MAX; i++)
+			if (s_Live[i].pEdict)
+				if (CMSMonster *pMonster = Living(s_Live[i]))
+					Guide(s_Live[i], pMonster);
+	}
+	if (Now < s_NextThink)
+		return;
+	s_NextThink = Now + 1.0f;
+	bool IsMatch = Match();
+	int Cap = Most(), Alive = 0, Free = -1;
+	for (int i = 0; i < LURK_MAX; i++)
+	{
+		lurker_t &L = s_Live[i];
+		CMSMonster *pMonster = Living(L);
+		if (pMonster)
+		{
+			bool Seen = InSight(pMonster->pev->origin, false), Near = Seen || (s_nLinks && L.nPath);
+			for (int p = 1; p <= gpGlobals->maxClients && !Near && !s_nLinks; p++)
+				if (CBasePlayer *pPlayer = Quarry(p))
+					Near = (pPlayer->pev->origin - pMonster->pev->origin).Length() <= LURK_LEAVE;
+			if (Seen && !L.Seen)
+				Tell(1, "%s (#%d) is seen for the first time, %.0f s after it came", L.Name, pMonster->entindex(), Now - L.Born);
+			L.Seen |= Seen;
+			if (Near)
+				L.LastCompany = Now;
+			if (Seen || !s_nLinks || !strcmp(pMonster->GetFirstScriptVar("NPC_CANSEE_TARGET"), "1")) // with somebody: it is not stuck
+			{
+				L.Best = 1e9f;
+				L.BestAt = Now;
+			}
+			if (Alive >= Cap)
+				Goes(L, pMonster, Cap ? "more are alive than may be" : "there are to be none");
+			else if (Now - L.LastCompany >= (IsMatch ? MATCH_ALONE : LURK_ALONE))
+				Goes(L, pMonster, "nobody it can walk to");
+			else if (Now - L.BestAt >= (IsMatch ? MATCH_STUCK : LURK_STUCK))
+				Goes(L, pMonster, "it came no nearer to anybody");
+			else
+			{
+				Alive++;
+				continue;
+			}
+		}
+		L.pEdict = NULL;
+		L.pMonster = NULL;
+		if (Free < 0)
+			Free = i;
+	}
+	if (!Cap || Now < s_NextAt)
+		return;
+	if (Alive >= Cap || Free < 0 || (IsMatch && !AnyPerson())) // the wait starts again once there is room
+		s_NextAt = Now + Wait();
+	else
+		s_NextAt = Now + (Come(s_Live[Free]) ? Wait() : IsMatch ? MATCH_RETRY : LURK_RETRY);
+}
+
+static void Cmd_Show()
+{
+	float Minutes = max(1.0f, gpGlobals->time - s_Since) / 60;
+	SERVER_PRINT(UTIL_VarArgs("mutants (%s): at most %d, one every %.0f s on average: %d %s spots on %s, %d points with %d links, the next one due in %.0f s\n",
+							  MSHost_Mode() == MSMODE_RP ? "roleplay" : WaveSurvival() ? "Wave Survival, the roleplay rates" : Match() ? "a match" : MSHost_ModeName(), Most(), Every(), s_nSpots,
+							  s_Learn ? "learned" : "dark", STRING(gpGlobals->mapname), s_nNodes, s_nLinks, max(0.0f, s_NextAt - gpGlobals->time)));
+	SERVER_PRINT(UTIL_VarArgs("  in %.1f minutes: %d attempts, %d came (%.1f a minute), %d killed, %d went by themselves\n", Minutes, s_Tries, s_Came, s_Came / Minutes, s_Died, s_Went));
+	for (int i = 0; i < LURK_MAX; i++)
+		if (CMSMonster *pMonster = Living(s_Live[i]))
+		{
+			const lurker_t &L = s_Live[i];
+			CBasePlayer *pFor = Quarry(L.For);
+			SERVER_PRINT(UTIL_VarArgs("  #%d %s, hp %.0f, at %.0f %.0f %.0f, came at spot %d %.0f s ago for %s, %s\n", pMonster->entindex(), pMonster->DisplayName(), pMonster->pev->health,
+									  pMonster->pev->origin.x, pMonster->pev->origin.y, pMonster->pev->origin.z, L.Spot + 1, gpGlobals->time - L.Born, pFor ? STRING(pFor->pev->netname) : "nobody",
+									  L.Seen ? "seen" : "not seen yet"));
+		}
+}
+static void Cmd_Now() { s_NextAt = 0; }
+static void Cmd_Clear()
+{
+	int n = 0;
+	for (int i = 0; i < LURK_MAX; i++)
+	{
+		if (CMSMonster *pMonster = Living(s_Live[i]))
+		{
+			UTIL_Remove(pMonster);
+			n++;
+		}
+		s_Live[i].pEdict = NULL;
+		s_Live[i].pMonster = NULL;
+	}
+	if (Match())
+		s_NextAt = gpGlobals->time + Wait();
+	Tell(1, "%d cleared", n);
+}
+
+void MSLurk_Register()
+{
+	CVAR_REGISTER(&s_Most);
+	CVAR_REGISTER(&s_Every);
+	CVAR_REGISTER(&s_MatchMost);
+	CVAR_REGISTER(&s_MatchEvery);
+	CVAR_REGISTER(&s_PerSpot);
+	CVAR_REGISTER(&s_All);
+	CVAR_REGISTER(&s_Not);
+	CVAR_REGISTER(&s_Log);
+	REG_SVR_COMMAND("msscript_mutants_show", Cmd_Show);
+	REG_SVR_COMMAND("msscript_mutants_now", Cmd_Now);
+	REG_SVR_COMMAND("msscript_mutants_clear", Cmd_Clear);
+}

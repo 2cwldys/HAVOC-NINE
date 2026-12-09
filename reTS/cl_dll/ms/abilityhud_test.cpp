@@ -143,6 +143,38 @@ static void TestView()
 	CHECK(!ViewOf(s, 7, 0).ready);
 }
 
+static void TestCarried()
+{
+	State s;
+	s.Clear();
+	Writer w;
+	w.Byte(OP_SHOW);
+	w.Byte(NO_CLASS);
+	w.MeterOf(FLAG_COUNTED, 60, 120, 3, 0);
+	w.MeterOf(0, 0, 0, 0, 0);
+	w.MeterOf(0, 0, 0, 0, 0);
+	CHECK(Decode(w.b, w.n, 10.0f, s) && s.cls == NO_CLASS);
+	View v = ViewOf(s, M_GRENADE, 10.0f);
+	CHECK(!v.ready && v.count == 3 && v.seconds == 6 && Near(v.fill, 0.5f));
+	v = ViewOf(s, M_GRENADE, 17.0f);
+	CHECK(v.ready && v.count == 3);
+	// the last one is gone: never ready, however long it waits
+	Writer e;
+	e.Byte(OP_SHOW);
+	e.Byte(NO_CLASS);
+	e.MeterOf(FLAG_COUNTED, 60, 120, 0, 0);
+	e.MeterOf(0, 0, 0, 0, 0);
+	e.MeterOf(0, 0, 0, 0, 0);
+	CHECK(Decode(e.b, e.n, 10.0f, s));
+	v = ViewOf(s, M_GRENADE, 30.0f);
+	CHECK(!v.ready && v.count == 0 && v.seconds == 0 && Near(v.fill, 0));
+	CHECK(Drawn(NO_CLASS, M_GRENADE) && !Drawn(NO_CLASS, M_CLASS) && !Drawn(NO_CLASS, M_SUPER) && Drawn(0, M_SUPER));
+	CHECK(Place(NO_CLASS, M_GRENADE) == 1 && Place(2, M_SUPER) == 2);
+	// a class's grenade without a count, as a server of protocol 1 sends it
+	Writer c = Show(0);
+	CHECK(Decode(c.b, c.n, 0, s) && ViewOf(s, M_GRENADE, 0).count == -1);
+}
+
 static void TestNames()
 {
 	CHECK(!strcmp(Name(0, M_GRENADE), "Grenade") && !strcmp(Name(2, M_GRENADE), "Grenade"));
@@ -236,6 +268,7 @@ int main()
 {
 	TestDecode();
 	TestView();
+	TestCarried();
 	TestNames();
 	TestLayout();
 	TestBinds();

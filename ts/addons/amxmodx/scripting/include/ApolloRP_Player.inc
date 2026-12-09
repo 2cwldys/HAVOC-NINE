@@ -44,6 +44,9 @@ native ARP_GetUserAccess(id)
 // you should use ARP_SetUserAccess(id,myflags|ARP_GetUserAccess(id))
 native ARP_SetUserAccess(id,access)
 
+// H9: a user's access without what their job gives: what ARP_SetUserAccess set
+native ARP_H9_OwnAccess(id)
+
 // called when a user's salary comes
 // return PLUGIN_HANDLED to block
 forward ARP_Salary(id)

@@ -1,7 +1,7 @@
 // HAVOC9 admin panel (admin/): the forum's report queue, removed threads and categories; accounts
 // (suspensions, posting on the forum, profile pictures, and for admins sign-outs, passwords, roles
 // and deletion); username changes; presence (flags, devices, and moving or resetting a player id,
-// for admins); the audit log. The panel shows what the account's role may do; the server checks
+// for admins); the central roleplay admins; the audit log. The panel shows what the account's role may do; the server checks
 // every request again (h9web's lib/admin.js, the forum module and the presence module, README.txt
 // sections 15 and 16, modules/presence/README.txt). Built with createElement and textContent
 // only. A password typed for a confirmation goes with that one request and is not kept.
@@ -118,15 +118,33 @@
 
   // ---- tabs --------------------------------------------------------------------------------------
 
-  const TABS = { reports: showReports, forum: showForum, accounts: showAccounts, needs: showNeeds, patchnotes: showPatchNotes, renames: showRenames, presence: showPresence, levels: showLevels, site: showSite, audit: showAudit };
+  const TABS = ["reports", "forum", "accounts", "needs", "patchnotes", "renames", "presence", "levels", "roleplay", "site", "audit"];
+  // the view of each tab, named in the code: the tab from the address picks one of these, never a property by its name
+  function tabView(tab) {
+    switch (tab) {
+      case "reports": return showReports;
+      case "forum": return showForum;
+      case "accounts": return showAccounts;
+      case "needs": return showNeeds;
+      case "patchnotes": return showPatchNotes;
+      case "renames": return showRenames;
+      case "presence": return showPresence;
+      case "levels": return showLevels;
+      case "roleplay": return showCentralAdmins;
+      case "site": return showSite;
+      case "audit": return showAudit;
+      default: return null;
+    }
+  }
   // the tabs the forum module serves: without it they are neither shown nor opened
   const FORUM_TABS = ["reports", "forum", "needs", "patchnotes"];
 
   function open(tab) {
-    if (!TABS[tab] || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
+    if (!tabView(tab) || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
     for (const b of $("panelTabs").querySelectorAll("button")) b.setAttribute("aria-selected", b.getAttribute("data-tab") === tab ? "true" : "false");
-    for (const name of Object.keys(TABS)) $("tab-" + name).hidden = name !== tab;
-    TABS[tab]($("tab-" + tab));
+    for (const name of TABS) $("tab-" + name).hidden = name !== tab;
+    const view = tabView(tab);
+    view($("tab-" + tab));
   }
 
   // ---- reports -------------------------------------------------------------------------------------
@@ -949,6 +967,7 @@
     ["matchXp", "XP A MATCH OR DEATHMATCH MAP PLAYED OUT"],
     ["winXp", "MORE FOR A RATED WIN"],
     ["killXp", "XP A KILL OF A PROVEN PLAYER"],
+    ["characterXp", "XP A CHARACTER'S NEW LEVEL, TIMES THE LEVEL"],
     ["kdaMin", "LOWEST KILLS-TO-DEATHS FACTOR"],
     ["kdaMax", "HIGHEST KILLS-TO-DEATHS FACTOR"],
     ["eloMultMin", "LOWEST RATING FACTOR"],
@@ -1090,6 +1109,52 @@
     return el("div", null, el("h3", { class: "forum-section", text: "BACK TO SEASON 1" }),
       el("p", { class: "forum-row-meta", text: "Every archived season goes, with its final standings, and the season under way" + (cur ? " (Season " + cur.number + ")" : "") + " becomes Season 1 from when it started: its tables, the levels and the career experience stay as they are. h9web copies its database into the data folder's backups first. It cannot be undone from here." }),
       el("div", { class: "panel-grid" }, field("CONFIRM", typed)), el("div", { class: "panel-actions" }, go), msg);
+  }
+
+  // ---- central admins -----------------------------------------------------------------------------------------
+
+  // Who has the ARP admin commands on every central roleplay server (h9web's modules/presence/arp.js). H9's site
+  // admins have them by their role.
+  async function showCentralAdmins(section, done = "") {
+    const res = await call("GET", "presence/arp/admins");
+    section.textContent = "";
+    if (res.status !== 200) return section.append(el("p", { class: "forum-error", text: problem(res) }));
+    const msg = note();
+    if (done) say(msg, { status: 200 }, done);
+    const set = async (method, name, body, okText) => {
+      const r = await call(method, "presence/arp/admins/" + encodeURIComponent(name), body);
+      if (say(msg, r, okText)) showCentralAdmins(section, okText);
+    };
+    const name = input({ maxlength: 20, placeholder: "havoc9.org username", "aria-label": "Username", list: "centralNames", autocomplete: "off" });
+    const names = el("datalist", { id: "centralNames" });
+    let timer = null;
+    name.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const typed = name.value.trim();
+        const r = typed ? await call("GET", "admin/accounts?sort=name&q=" + encodeURIComponent(typed)) : null;
+        if (!r || r.status !== 200 || name.value.trim() !== typed) return;
+        names.replaceChildren(...r.data.accounts.slice(0, 10).map((x) => el("option", { value: x.username })));
+      }, 250);
+    });
+    const form = el("form", { class: "panel-actions" }, name, names, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "MAKE CENTRAL ADMIN" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const who = name.value.trim();
+      if (who) set("PUT", who, { flags: "*" }, who + " is a central admin.");
+    });
+    const table = el("table", { class: "panel-table" }, el("tr", null, ["USERNAME", "RIGHTS", "ADDED", ""].map((h) => el("th", { text: h }))));
+    for (const x of res.data.site) table.append(el("tr", null, el("td", { text: x }), el("td", { text: "all" }), el("td", { text: "site admin" }), el("td")));
+    for (const x of res.data.admins.filter((a) => !res.data.site.includes(a.username))) {
+      table.append(el("tr", null, el("td", { text: x.username }), el("td", { text: x.flags === "*" ? "all" : "letters " + x.flags }),
+        el("td", { text: when(x.added) + (x.addedBy ? " by " + x.addedBy : "") }),
+        el("td", null, button("REMOVE", () => {
+          if (confirm("Take the central admin rights of " + x.username + " away?")) set("DELETE", x.username, {}, x.username + " is no central admin any more.");
+        }, "danger"))));
+    }
+    section.append(box("CENTRAL ADMINS",
+      el("p", { class: "forum-row-meta", text: "They have the roleplay admin commands on every server that uses the central database, and their characters do not die for good. Who is on this list has a CENTRAL ADMIN tag on the forum. A change reaches somebody who is playing within a minute or so. Site admins always have this." }),
+      form, msg, el("div", { class: "panel-wrap" }, table)));
   }
 
   // ---- the audit log ----------------------------------------------------------------------------------------

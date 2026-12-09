@@ -12,4 +12,6 @@
 void MSShieldBar_Init();
 // From CHud::VidInit, by name (the elements that register through AddHudElem are not walked there): a map starts, the bar goes.
 void MSShieldBar_VidInit();
+// Whether this player has a class shield now, so that its bar stands over the health box (h9_shielding.cpp places its own by it)
+bool MSShieldBar_Shown();
 // ---- end MS shield bar -----------------------------------------------------------------------------------------------------------

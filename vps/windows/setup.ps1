@@ -24,7 +24,8 @@
                                            in the firewall (docs\P2P_HOSTING.txt, README-WINDOWS.txt step 16)
     .\setup.ps1 -P2P standalone            the relay as a service of its own (havoc9-p2p), its settings in
                                            etc\p2p, and the same firewall rule; -P2PPort 27248 is the UDP port
-                                           (the one in its settings). Without -P2P nothing of it is touched.
+                                           (the one in its settings). Without -P2P a relay that h9web's module
+                                           runs is brought up to date, and nothing else of it is touched.
     .\setup.ps1 -WebFrom cloudflare        TCP 80 and 443 from Cloudflare's addresses only, so the site cannot be
                                            reached around Cloudflare (-WebFrom any undoes it); remembered for
                                            later runs. Only once the padlock shows and the orange cloud is on.
@@ -129,6 +130,8 @@ $ListData = Join-Path $Data 'serverlist'
 $Services = Join-Path $Root 'services'
 $P2PHome = Join-Path $Root 'p2p'
 $P2PEtc = Join-Path $Etc 'p2p'
+# the relay's code is there and no service of its own: h9web's module runs it, and its code has to be the same age as h9web's
+if (-not $P2P -and (Test-Path -LiteralPath (Join-Path $P2PHome 'lib\service.js')) -and -not (Get-Service -Name 'havoc9-p2p' -ErrorAction SilentlyContinue)) { $P2P = 'module' }
 $Logs = Join-Path $Root 'logs'
 $Downloads = Join-Path $Root 'downloads'
 $Config = Join-Path $Etc 'config.json'

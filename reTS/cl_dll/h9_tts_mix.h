@@ -53,6 +53,7 @@ struct Clip
 	unsigned arrived; // the clock, in milliseconds, when the line was received
 	int stream;       // 0 for a line that is whole; above 0 for a line that is still being made: more samples follow through Append (open)
 	bool open;        // a streamed line has more to come until Append says it is the last piece
+	bool kokoro;      // the line comes from the Kokoro voices (KokoroSounding)
 };
 
 class Mixer
@@ -207,6 +208,21 @@ public:
 		}
 	}
 
+	// One speaker's voice fades out (within kMixStopFrames) and his waiting line goes.
+	void StopSpeaker(int speaker)
+	{
+		RemoveWaiting(speaker);
+		for (int v = 0; v < kMixMaxVoices; v++)
+		{
+			Voice& vo = m_voice[v];
+			if (vo.active && !vo.stopping && vo.speaker == speaker)
+			{
+				vo.stopping = true;
+				vo.stopLeft = kMixStopFrames;
+			}
+		}
+	}
+
 	// Everything goes at once (no fade): for a platform that has lost its output.
 	void Clear()
 	{
@@ -241,6 +257,22 @@ public:
 		return m_nWait == 0 && Playing() == 0;
 	}
 
+	// Whether a line from the Kokoro voices is playing, or waits for a voice (a stopping one is not counted): the system voice does not speak over it.
+	bool KokoroSounding() const
+	{
+		for (int v = 0; v < kMixMaxVoices; v++)
+		{
+			if (m_voice[v].active && !m_voice[v].stopping && m_voice[v].kokoro)
+				return true;
+		}
+		for (int i = 0; i < m_nWait; i++)
+		{
+			if (m_wait[i].kokoro)
+				return true;
+		}
+		return false;
+	}
+
 	// How many voices this speaker has playing: 0 or 1, since his lines never overlap.
 	int VoicesOf(int speaker) const
 	{
@@ -273,6 +305,7 @@ private:
 		int stopLeft; // frames of the fade-out that are left, while stopping
 		int stream;   // the streamed line this voice plays (0: a whole line)
 		bool open;    // more pieces of the streamed line are still to come
+		bool kokoro;  // the line comes from the Kokoro voices
 	};
 
 	// buf (frames samples) gets add (n samples) after them: a new buffer holds both, the old two are let go of. False when there is no memory.
@@ -345,6 +378,7 @@ private:
 			vo.gainR = clip.gainR;
 			vo.stream = clip.stream;
 			vo.open = clip.open && clip.stream > 0;
+			vo.kokoro = clip.kokoro;
 			return;
 		}
 		H9TTS_MIX_FREE(clip.pcm); // not reached: no limit is above kMixMaxVoices

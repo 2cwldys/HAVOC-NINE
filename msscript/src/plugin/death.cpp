@@ -22,6 +22,7 @@
 #include "Global.h"
 #include "../character/character.h"
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
+void MSNote_Center(edict_t *pEdict, const char *pszText); // statsheet.cpp
 
 CBaseEntity *MSHost_Entity(int idx);
 bool ReadBSP(const char *pszMap, char **ppText, int *pLen, byte **ppFile); // spawngate.cpp
@@ -66,11 +67,11 @@ struct deathstate_t
 	int Cp;		  // the checkpoint reached (-1: none)
 	char Id[64];
 };
-static deathstate_t s_State[33];
+static deathstate_t s_State[MAXPLAYERS + 1];
 
 static CBasePlayer *DeathPlayer(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return (pEnt && pEnt->IsPlayer()) ? (CBasePlayer *)pEnt : NULL;
@@ -82,10 +83,10 @@ static bool Alive(CBasePlayer *pPlayer)
 	return pev->deadflag == DEAD_NO && pev->health > 0 && !pev->iuser1 && !(pev->effects & EF_NODRAW);
 }
 
-// Whether these rules are for this player: an adventure map and a human
+// Whether these rules are for this player: an adventure map and a human. Apollo RP's maps keep Apollo RP's respawns
 static bool Ours(CBasePlayer *pPlayer)
 {
-	return pPlayer && MSHost_Adventure() && !FBitSet(pPlayer->pev->flags, FL_FAKECLIENT);
+	return pPlayer && MSHost_Adventure() && MSHost_Mode() != MSMODE_RP && !FBitSet(pPlayer->pev->flags, FL_FAKECLIENT);
 }
 
 static deathmem_t *FindMem(const char *pszId, bool Make)
@@ -255,7 +256,7 @@ void MSDeath_Think()
 {
 	if (!MSHost_Adventure())
 		return;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = DeathPlayer(idx);
 		deathstate_t &S = s_State[idx];
@@ -270,7 +271,7 @@ void MSDeath_Think()
 		if (!Ours(pPlayer) || pPlayer->m_CharacterState != CHARSTATE_LOADED)
 		{
 			S.DiedAt = 0;
-			S.WasAlive = Alive(pPlayer);
+			S.WasAlive = pPlayer && Alive(pPlayer);
 			continue;
 		}
 		if (!S.Id[0]) // the id came after the join (the character is chosen now)
@@ -290,7 +291,7 @@ void MSDeath_Think()
 			S.DiedAt = gpGlobals->time;
 			S.NextCmd = gpGlobals->time + DEATH_RESPAWN_DELAY;
 			Save(pPlayer);
-			CLIENT_PRINTF(pPlayer->edict(), print_center, "You died. You will be back in a few seconds\n");
+			MSNote_Center(pPlayer->edict(), "You died. You will be back in a few seconds\n");
 			ALERT(at_console, "msscript: %s died, saved; back in %.0f s\n", STRING(pPlayer->pev->netname), DEATH_RESPAWN_DELAY);
 		}
 		else if (!S.WasAlive && Living)
@@ -325,7 +326,7 @@ bool MSDeath_Command(edict_t *pEdict)
 		return false;
 	int idx = ENTINDEX(pEdict);
 	CBasePlayer *pPlayer = DeathPlayer(idx);
-	if (!Ours(pPlayer) || idx > 32)
+	if (!Ours(pPlayer) || idx > MAXPLAYERS)
 		return false;
 	deathstate_t &S = s_State[idx];
 	if (!S.DiedAt || gpGlobals->time >= S.DiedAt + DEATH_RESPAWN_DELAY)
@@ -338,9 +339,15 @@ bool MSDeath_Command(edict_t *pEdict)
 	return true;
 }
 
+// For travel.cpp: whether this player has reached a checkpoint of this map
+bool MSDeath_HasCheckpoint(int idx)
+{
+	return idx >= 1 && idx <= MAXPLAYERS && s_State[idx].Cp >= 0 && s_State[idx].Cp < s_CpCount;
+}
+
 void MSDeath_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 		memset(&s_State[idx], 0, sizeof(deathstate_t));
 }

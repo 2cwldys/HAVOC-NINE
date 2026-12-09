@@ -200,6 +200,17 @@ int CSoundEnt :: IAllocSound( void )
 //Master Sword
 void CSoundEnt :: InsertSound( CBaseEntity *pSrcEntity, msstring_ref Type, const Vector &vecOrigin, int iVolume, float flDuration, float flDangerRadius )
 {
+	// msscript: the same noise again from the same place (a gun on automatic) keeps its one sound going
+	for ( int i = pSrcEntity ? ActiveList() : SOUNDLIST_EMPTY; i != SOUNDLIST_EMPTY; i = pSoundEnt->m_SoundPool[ i ].m_iNext )
+	{
+		CSound &Old = pSoundEnt->m_SoundPool[ i ];
+		if ( Old.m_iVolume != iVolume || Old.m_flExpireTime <= gpGlobals->time || Old.m_DangerRadius != flDangerRadius || Old.m_SrcEntity.Entity() != pSrcEntity ||
+			 Old.m_Type != Type || (Old.m_vecOrigin - vecOrigin).Length() > 128 )
+			continue;
+		Old.m_vecOrigin = vecOrigin;
+		Old.m_flExpireTime = max( Old.m_flExpireTime, gpGlobals->time + flDuration );
+		return;
+	}
 	int idx = InsertSound( bits_SOUND_WORLD, vecOrigin, iVolume, flDuration );
 	if( idx < 0 ) return;
 	
@@ -241,7 +252,6 @@ int CSoundEnt :: InsertSound ( int iType, const Vector &vecOrigin, int iVolume, 
 void CSoundEnt :: Initialize ( void )
 {
   	int i;
-	int iSound;
 
 	m_cLastActiveSounds;
 	m_iFreeSound = 0;
@@ -256,20 +266,7 @@ void CSoundEnt :: Initialize ( void )
 	m_SoundPool[ i - 1 ].m_iNext = SOUNDLIST_EMPTY;// terminate the list here.
 
 	
-	// now reserve enough sounds for each client
-	for ( i = 0 ; i < gpGlobals->maxClients ; i++ )
-	{
-		iSound = pSoundEnt->IAllocSound();
-
-		if ( iSound == SOUNDLIST_EMPTY )
-		{
-			ALERT ( at_console, "Could not AllocSound() for Client Reserve! (DLL)\n" );
-			return;
-		}
-
-		pSoundEnt->m_SoundPool[ iSound ].m_flExpireTime = SOUND_NEVER_EXPIRE;
-	}
-
+	// msscript: no sound is reserved for each client: nothing reads those, and 64 players' took the whole list
 	if ( CVAR_GET_FLOAT("displaysoundlist") == 1 )
 	{
 		m_fShowReport = TRUE;

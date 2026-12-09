@@ -11,9 +11,21 @@ client it was applied to.
 
 Deployed file : client.dll
 Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
-                (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45; and the build of 2026-11-30, target client alone: the siege banner's line colours, item 46; and the build of 2026-11-30 at night, target client alone: rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire, item 47; and the builds of 2026-12-01, target client alone: your own legs and lower body in first person (cl_h9_body), and the first-person hands, sleeves and kick legs baked from each player model's own texture on a worker thread, item 48; and the build of 2026-12-02, target client alone: a player's own weapon models over the server's custom hands copies (cl_h9_ownweapons), item 49; and the build of 2026-12-03, target client alone: standing up from a duck where the hulls disagree, item 50; and the builds of 2026-12-05, target client with the game library built beside it: the red laser MG42 and the prediction of its mount, items 51 to 54, arm gestures on players' models, item 55, and your own chat line over your own head, item 56; and the build of 2026-12-06 after the merge with upstream, both targets (cmake --build reTSuild-win32 --config Release): the adventure mode's client (msscript), item 57)
-Size          : 1628160 bytes
-SHA256        : 4403621B06A5D4DB74ADA902CA84ADDE7B57735FC03A4C565A5856D81D015C68
+                (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45; and the build of 2026-11-30, target client alone: the siege banner's line colours, item 46; and the build of 2026-11-30 at night, target client alone: rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire, item 47; and the builds of 2026-12-01, target client alone: your own legs and lower body in first person (cl_h9_body), and the first-person hands, sleeves and kick legs baked from each player model's own texture on a worker thread, item 48; and the build of 2026-12-02, target client alone: a player's own weapon models over the server's custom hands copies (cl_h9_ownweapons), item 49; and the build of 2026-12-03, target client alone: standing up from a duck where the hulls disagree, item 50; and the builds of 2026-12-05, target client with the game library built beside it: the red laser MG42 and the prediction of its mount, items 51 to 54, arm gestures on players' models, item 55, and your own chat line over your own head, item 56; and the build of 2026-12-06 after the merge with upstream, both targets (cmake --build reTS\build-win32 --config Release): the adventure mode's client (msscript), item 57)
+                the build of 2026-12-08 is both targets (items 58 to 72)
+                the build of 2026-12-08 19:01 is target client alone (items 73 to 79)
+                the build of 2026-12-08 19:40 is both targets (items 80 to 84)
+                the build of 2026-12-08 20:06 is target client alone (items 85 and 86)
+                the build of 2026-12-08 21:07 is both targets (items 87 to 89)
+                the build of 2026-12-08 21:35 is target client alone (item 90)
+                the build of 2026-12-08 22:05 is target client alone (item 91)
+                the build of 2026-12-08 22:12 is target client alone (item 92)
+                the build of 2026-12-08 22:29 is target client alone (item 93)
+                the build of 2026-12-09 00:35 is both targets (item 94)
+                the build of 2026-12-09 01:28 is both targets (item 95)
+                the build of 2026-12-09 02:18 is both targets (item 96)
+Size          : 2413056 bytes
+SHA256        : 948BAC6AD455A73CAF24E0B58A6901E823A011917875885189E6EA5DB1DA6368
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1320,3 +1332,332 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     sprites\h9_arpicons.txt is no longer drawn whole on the 1920x1080 and 2560x1440 screens (105 of 106 names whole).
 
     client.dll MD5 : cd8f026f913a509b51929477329b0ef6
+
+58. The character screen: up to eight characters, in H9's look (2026-12-08, after item 57)
+
+    cl_dll\ms\ms_charsel.cpp, ms_charsel.h, ms_charsel_calc.h, ms_charsel_figure.cpp, ms_charsel_font.h (message MSChar, userinfo
+    key _mschar, protocol 2); hud_redraw.cpp, tri.cpp, StudioModelRenderer.cpp, vgui_TeamFortressViewport.cpp.
+    - The server says how many slots there are, at most 8. With central characters the account's name is at the top right ("HAVOC
+      9 Central"), and a character in play on another server is marked and cannot be played.
+    - A new character is a man or a woman; where the server has classes (msscript_classes 1) it has a class in place of that.
+    - A click selects a figure, a second click or PLAY plays it. LEAVE THE WORLD sends "ms_charsel leave", DISCONNECT on the
+      slots' page leaves the server. An empty slot is a shape of violet light.
+    - The figures stand on pedestals in a dark room, lit from above. The letters are Rajdhani (SIL Open Font License), in the
+      sprite sprites\h9\charsel.spr with its table in ms_charsel_font.h.
+    - While it is up no other part of the HUD, no hands and no spectator bar are drawn. A window in front of it, such as the
+      server's welcome text, has the keys and the mouse first.
+    - The message H9Adv (a byte: 0 none, 1 adventure, 2 roleplay, 3 survival) says which of msscript's modes the map has.
+    Without MSChar there is no screen. Test: ms\ms_charsel_test.cpp.
+
+59. The faction window (2026-12-08, after item 58)
+
+    h9_faction.cpp, h9_faction.h, h9_faction_model.h, h9_faction_ui.h; h9_vgui.cpp, h9_vgui.h, inputw32.cpp,
+    vgui_TeamFortressViewport.cpp. The window of a player-made faction (docs\ARP_FACTIONS.txt): its members, ranks with their
+    rights and pay, invitations and the people who can be invited.
+    - The message H9FacWin (its first byte says what follows: the faction, a rank, members, invitations, people, a note, the end,
+      close) comes only to a game whose _h9vgui is 11 or more (H9V_PROTOCOL). The window answers with the client command "h9fac
+      ...".
+    - cl_h9_factionwin (1, saved): 0 says 10 in _h9vgui (H9V_PROTOCOL_NO_FACTION), and the faction is a text menu. The command
+      cl_h9_faction opens and closes the window.
+    - It is moved by its title bar and sized at its edges; cl_h9_faction_place (saved) keeps where. While it is up it has ESC, the
+      wheel, the arrows and, while a name is typed, the letters. It closes at a death, while spectating, at an intermission and on
+      a new map.
+    - It sends at most 7 commands a second and reads at most 160 messages a second.
+    Where the server sends no H9FacWin there is no window. Tests: tests\test_faction.cpp, tests\render_faction.cpp (pictures).
+
+60. Ship travel: the game goes to another server with the ship (2026-12-08, after item 59)
+
+    h9_travel.cpp, h9_travel.h, h9_travel_calc.h; cdll_int.cpp, vgui_TeamFortressViewport.cpp (HideWelcome). The message H9Go (two
+    strings, an address and a name) comes from Apollo RP's ARP_H9Ships when the ship a player is aboard leaves for another server.
+    - The game connects only to an address that havoc9.org authenticates, read from the engine's _h9srv after the list was asked
+      for again (h9_servers, 6 seconds at the most). Any other address is named in the console and the game stays.
+    - "h9_tsrp_space <number>" in the address's place is a ship in open space: the engine's h9_ship_join asks havoc9.org how this
+      account gets aboard. "aboard" shuts the welcome window and the weapon menu of a join.
+    - A second message within 20 seconds is not followed. _h9join_next tells the engine's join screen the name.
+    - cl_h9_shiptravel (1, saved): 0 stays on the server. The browser game does not follow.
+    Without H9Go nothing happens.
+
+61. The objective panel and the key list (2026-12-08, after item 60)
+
+    ms\objpanel.cpp, objpanel.h, objpanel_calc.h; hud.cpp, vgui_TeamFortressViewport.cpp.
+    - The message MSObj (userinfo key _msobj, protocol 1) brings an adventure's objectives: a panel, and a popup of 5 seconds for
+      a new, an updated and a completed one. cl_ms_objectives (saved): 1 the panel stays (default), 2 it shows for 12 seconds
+      after a change or the command objective, 0 the server's text instead.
+    - The key list shows what the player's own keys do on an adventure or roleplay map. It comes up by itself the first time such
+      a map is played in a run of the game, for 12 seconds (cl_h9_keyhelp 1, saved; 0 never), and with the command h9_keys.
+    - Three commands get a key once each, only where the player has left that key free: P ts_stats, O arp_storegun (roleplay
+      maps), J ms_ability grenade. cl_h9_freekeys (0, saved) remembers which were given.
+    - On those maps Enter does not open the team menu.
+    A map of any other mode has neither, and Enter is as before. Test: ms\objpanel_test.cpp.
+
+62. The grenade's meter alone, and Apollo RP's lines in the event log (2026-12-08, after item 61)
+
+    - ms\abilityhud.cpp, abilityhud.h, abilityhud_calc.h (MSAbil, _msabil, protocol 2): class 255 shows the grenade's meter
+      without the other two, with the number of grenades carried. A server that speaks protocol 1 gets the three meters as before.
+    - ms\eventlog.cpp, eventlog.h, eventlog_calc.h, text_message.cpp: a line of the server's that begins with "[ARP]" goes to the
+      event log, without that mark. cl_h9_arpfeed (1, saved): 0 leaves it in the chat. The log draws the credit sign (byte 0xA2).
+    Every other line stays in the chat. Tests: ms\abilityhud_test.cpp, ms\eventlog_test.cpp.
+
+63. Contextual animations: the wrist that shows a window (2026-12-08, after item 62)
+
+    h9_ctxanim.cpp, h9_ctxanim.h, h9_ctxanim_pose.h, h9_ctxanim_table.h, common\h9_ctxanim_kinds.h; h9_gestures.cpp,
+    h9_gestures.h, StudioModelRenderer.cpp, hud_redraw.cpp, tri.cpp, ev_ts.cpp, cdll_int.cpp. While an Apollo RP window or menu is
+    open the left wrist comes up (0.34 seconds; down 0.28) with a purple glow, and in the player's own view with a beam of light
+    to the window. The game says so with the client command h9anim <kind>, and sees the others' in their state's playerclass
+    (mp.dll item 31).
+    - cl_h9_wrist (1, saved): the player's own view. cl_h9_gestures (1, saved, item 55): the models of players.
+    - The hand is down while the player fires or reloads and where the server says it is blocked. Never for a Mech, nor for a
+      model without a hand the code can find.
+    - Files: sprites\h9_ctxglow.spr, sound\h9\ctx\wrist_up.wav, wrist_down.wav.
+    Without the physinfo key h9an (a server that has not turned the animations on) there is none of it and nothing is sent.
+    docs\CONTEXT_ANIMATIONS.txt. Test: tests\ctxanim_test.cpp.
+
+64. Voices for NPCs (2026-12-08, after item 63)
+
+    h9_tts.cpp, h9_tts_platform.h, h9_tts_win.cpp. Bit 3 of H9Tts's flags says that the speaker is an NPC (with slot 0: that this
+    server's NPCs speak). cl_h9_tts_npc_engine (auto, saved; system, auto, kokoro) is for them what cl_h9_tts_engine is for
+    players. An NPC has the voice the server names, never the one the player picked for himself. A line for a system voice does
+    not wait for the Kokoro helper to start. With cl_h9_tts 0 nothing is spoken, as before.
+
+65. The scoreboard: factions and characters' names (2026-12-08, after item 64)
+
+    vgui_ScorePanel.cpp, vgui_ScorePanel.h, hud.cpp, hud.h, global_consts.h, player_info.h, ts_reticle.cpp, ts_status.cpp,
+    vgui_TeamFortressViewport.cpp.
+    - H9Fac (byte slot, string title; mp.dll item 30): on the fourth team each player-made faction is a block of its own with its
+      title. The name at the crosshair and the team dots take only members of the same faction for teammates
+      (H9Factions_SameTeam). The scoreboard has room for 64 teams (MAX_SCOREBOARD_TEAMS; 5 before).
+    - MSName (byte slot, string name): the name of the character a player plays, in his row. cl_h9_charnames (saved): 1 the
+      character's name (default), 2 with the player's behind it, 0 the player's only.
+    Without these messages the scoreboard is as before.
+
+66. The inventory window: bags, bodies and containers (2026-12-08, after item 65)
+
+    h9_arpinv.cpp, h9_arpinv.h, h9_arpinv_draw.h, h9_arpinv_icons.h, h9_arpinv_model.h, h9_arpinv_ui.h; vgui_H9Panel.cpp
+    (H9ItemPicture).
+    - MSInv (_msinv, protocol 2) has two bags, changed with "h9inv bag <n>".
+    - The search window's flags: 2 a body, 4 a container one can put things into ("h9inv s put"), 8 all of it taken at once
+      ("h9inv s all"). Its reasons to close: 7 the body is gone, 8 the container is gone. The use key closes a search.
+    - 2048 kinds of items (192 before). The cells are shown in whole rows.
+    - A picture is found by the item's name without its grade (Worn, Sound, Fine, Prized, Singular) and without "(equipped)"; a
+      name in sprites\h9_arpicons.txt that ends in "*" stands for every name that begins so ("Ship Deed *").
+    A server that sends none of the new flags gets the window as it was, apart from the rows, the pictures and the use key. Test:
+    tests\test_arpinv.cpp.
+
+67. The WANTED panel (2026-12-08, after item 66)
+
+    h9_arphud.cpp. The lines of kind 17 to 19 of Apollo RP's second HUD are a panel of their own under it: for each faction that
+    wants the player its name, his level as five stars and the bounty, in red where its bots attack on sight. cl_h9_arphud_wanted
+    (1): 0 leaves the panel out. Without such lines there is no panel. docs\ARP_WANTED.txt.
+
+68. Long notices go on in the next row (2026-12-08, after item 67)
+
+    h9_notice_lines.h (Split), vgui_H9Panel.cpp, vgui_H9Panel.h. A notice's line that is wider than half the screen goes on in the
+    next row, in its own colour, over at most 6 rows. A shorter one is drawn as before. Test: tests\test_noticelines.cpp.
+
+69. A text menu ends with its map or server (2026-12-08, after item 68)
+
+    menu.cpp (InitHUDData). A text menu that was open at a map change or when the player went to another server is not drawn
+    there.
+
+70. Bodies, containers and monsters' names (2026-12-08, after item 69)
+
+    - StudioModelRenderer.cpp (H9BodyLook): a dead player's body keeps the model and the colours he had when the body was first
+      seen, whatever he changes to; 64 bodies are remembered.
+    - entity.cpp (H9ContainerGlow): an entity with renderfx 40, a container of Apollo RP's inventory, has a soft light over it in
+      its render colour. It fades from 600 units away and is gone at 900.
+    - death.cpp: a DeathMsg with a byte 1 after the weapon's name (mp.dll item 35) has a monster as the killer: its name in grey,
+      the skull, the victim. The copy of the weapon's name is held to the size of its buffer.
+
+71. The first-person body's kick, and the hands' sleeves (2026-12-08, after item 70)
+
+    - h9_body.cpp, h9_body.h (GhostKick): with a gun out, the legs of a kick follow the kick of the view model v_melee.
+    - h9_handsgen.cpp, h9_handsgen.h (UnderSleeve): what a sleeve covers is not read for the forearm of the hands made from a
+      player model. kVersion is 4, so every hands file kept from an older build is made again.
+
+72. Martial Arts: the locked moves predicted (2026-12-08, after item 71)
+
+    h9_martial.cpp, common\h9_martial.h. The prediction of the bare hands reads the physinfo key h9mv, as mp.dll item 32 does, and
+    makes the same move. Without the key every move is there.
+
+    Items 58 to 72 are one build, with the game library of mp.dll items 26 to 36. The code in cl_dll\ms\ is under the Half-Life
+    SDK licence, as the rest of reTS. The client.so is not rebuilt in this change (the Linux build has no client).
+
+    client.dll MD5 : 9bcc8f2b060b0a45dda912f5156fe04e
+
+73. The factions page and relations (2026-12-08, after item 72)
+
+    h9_faction.cpp and its headers. The page lists every faction the server has in its books, the Republic and the Insurgency first,
+    with Create on the same page, and a tab for war, peace and friends. A leader chooses the model of the faction's soldiers and
+    members there.
+
+74. The bank as a window (2026-12-08, after item 73)
+
+    h9_bank_ui.h, h9_faction.cpp. Wallet, account, an amount to deposit or withdraw, the cards. The game says _h9bank 1 and gets the
+    message H9BankWin; cl_h9_bankwin 0 keeps the menus.
+
+75. Windows and panels that are moved (2026-12-08, after item 74)
+
+    h9_windows.cpp, h9_windows.h and h9_windows_calc.h. With the mouse free, every H9 window and panel is dragged to another place and
+    stays there on this computer; the light of the wrist follows it. cl_h9_windows 0: they stay in their own places. h9_windows_reset
+    puts them back (the menu's Options > Reset windows, menu.dll).
+
+76. Stars over wanted players (2026-12-08, after item 75)
+
+    h9_chatbubble.cpp: a chat bubble stands over the stars that ARP_FactionMarks shows.
+
+77. The inventory names the quality (2026-12-08, after item 76)
+
+    h9_arpinv_draw.h. A rolled weapon's tile has its whole name ("Sound AK47") where that fits, and the panel of the selected item says
+    QUALITY before the word.
+
+78. The player's own hands with the blades of the adventure (2026-12-08, after item 77)
+
+    The knives and swords of the adventure are drawn with the hands of the player's model, as the guns are.
+
+79. The key list always has the grenade's key (2026-12-08, after item 78)
+
+    cl_dll\ms\objpanel*. It is listed with no grenade carried too.
+
+    Items 73 to 79 are one build. mp.dll is not rebuilt for it.
+
+    client.dll MD5 : 7c6a4ec53adb9d9e5b127902bf2c2970
+
+80. Gore, the client's half (2026-12-08, after item 79)
+
+    h9_gore.cpp with h9_gore_mesh.h, h9_gore_blood.h and h9_gore_fly.h. Limbs cut from the victim's own model, pools, streams, splats
+    and sounds. cl_h9_gore 0 nothing, 1 blood alone, 2 all. Nothing without a server that sends H9Gore.
+
+81. Weather (2026-12-08, after item 80)
+
+    h9_weather.cpp, h9_weather_calc.h and h9_weather_sky.h. Rain, snow, storms, clouds, fog, breath and their sounds under the open sky,
+    as the plugin h9_weather says (H9Weather, for games with _h9wx 1). cl_h9_weather, cl_h9_weather_volume, cl_h9_breath.
+
+82. Combat shielding (2026-12-08, after item 81)
+
+    h9_shielding.cpp and h9_shielding_calc.h: the field round the body, in its pose and height, its hits, its end, and the bar.
+
+83. The ranks of the Republic and the Insurrection as a window (2026-12-08, after item 82)
+
+    The recruiters' list of ranks, what each needs, and the promotion. The game says _h9rank 2. The menu is there without it.
+
+84. Removal from a side (2026-12-08, after item 83)
+
+    The entry of the use key's menu with which a higher rank removes a lower one, and the window's word on when the recruiters take
+    somebody back.
+
+    Items 80 to 84 are one build, with the mp.dll of its items 37 to 39.
+
+    client.dll MD5 : 0e959d71c4748d3bd62791725a156fa3
+
+85. What the weather leaves on the ground (2026-12-08, after item 84)
+
+    h9_weather_ground.inl and h9_weather_ground_calc.h, called from h9_weather.cpp: it tells the new renderer how much snow and water
+    lies (h9_nr_ground and what belongs to it, engine-h9-weather.patch), and makes footprints and wet steps there.
+
+86. The storage at the banks and ATMs (2026-12-08, after item 85)
+
+    h9_bank_ui.h: the button YOUR STORAGE in the bank's and the ATM's window, when the server says that there is one (ARP_H9Vault).
+
+    Items 85 and 86 are one build. mp.dll is not rebuilt for it.
+
+    client.dll MD5 : d558173fae905b49fd2b9c4eb5eb7e43
+
+87. Snow and water on people and creatures (2026-12-08, after item 86)
+
+    h9_weather_body.inl and h9_weather_body_calc.h, called from h9_weather.cpp; ts_particles.cpp tells it of a hit. How much of both is
+    on a body, for the new renderer (h9_nr_wetmodels, engine-h9-weather.patch), and what falls and drips off it.
+
+88. Sandstorms (2026-12-08, after item 87)
+
+    h9_weather_sand.inl and h9_weather_sand_calc.h, called from h9_weather.cpp: the flying sand, its fog and its sounds, when the plugin
+    h9_weather says sandstorm.
+
+89. Nothing over a cloaked player's head (2026-12-08, after item 88)
+
+    H9_IsCloaked in h9_chatbubble.cpp, asked by voice_status.cpp and h9_weather.cpp too: no speech bubble, no voice icon and no breath of
+    a player drawn in the cloak's look.
+
+    Items 87 to 89 are one build, with the mp.dll of its item 40.
+
+    client.dll MD5 : 039eae19996042346acbd4fc2ac7bd9d
+
+90. Snow, water and sand on glass (2026-12-08, after item 89)
+
+    h9_weather_glass.inl and h9_weather_glass_calc.h, called from h9_weather.cpp; ts_debris.cpp tells it of a pane that shatters. It finds
+    the map's glass, and when a pane breaks what lay on it falls and the weather comes in until the pane is back. The renderer draws what
+    lies on it (h9_nr_ground, engine-h9-weather.patch).
+
+    client.dll MD5 : 32eaf4b572ab04f376ddacebb5cb5dc1
+
+91. The weather finds the sky (2026-12-08, after item 90)
+
+    h9_weather.cpp: a line goes through the sky and ends at the solid behind it, so the sky is the first of the map's faces on the way.
+    Before, nothing fell where the map goes on behind its sky, as on h9_tsrp_hive. The clouds' dome is finer and stands behind everything.
+
+    client.dll MD5 : 7e5d0752f825e86f8b8a8ac90f134089
+
+92. The weather says when it turns (2026-12-08, after item 91)
+
+    h9_weather.cpp, h9_weather_calc.h, ms/eventlog.cpp, hud_redraw.cpp: a line in the event log and a short flash of the screen, on roleplay
+    and adventure maps with a sky (cl_h9_weather_notice).
+
+    client.dll MD5 : b505262af572d83532d646c19f0b88b7
+
+93. Rain and snow stay out of rooms and are seen from further away (2026-12-08, after item 92)
+
+    h9_weather.cpp, h9_weather_calc.h: the pictures of far rain are cut where a wall or a roof begins; rain and snow are drawn up to
+    2950 units away (it was 900); a part of a map whose sky is lower than the rest has its rain on the roofs.
+
+    client.dll MD5 : 5083d8c176d7c927a73c58fbd8420168
+
+94. A new choice in a conversation cuts the line that is being spoken (2026-12-09, after item 93)
+
+    h9_tts.cpp, h9_tts_platform.h, h9_tts_mix.h, h9_tts_win.cpp, h9_tts_web.cpp: a line sent with the flag 16 (the server's
+    h9_tts_replace, which the dialog of msscript uses) stops what that speaker is saying and what of his waits, and is spoken at once.
+
+    client.dll MD5 : 971f802918e204f3e8df255c7101f2eb
+
+95. The blood lasts half as long on a ts_ map (2026-12-09, after item 94)
+
+    h9_gore.cpp: the cvar cl_h9_gore_dm (default 50, saved): on a map whose name begins ts_, TS's own deathmatch, the gore's blood
+    marks, pools and streams (45 s) and lumps (30 s) last that many percent of their time. h9_gore_blood.h: BloodShow.life scales
+    them. Other maps as before. With mp.dll item 42 (the body).
+
+    client.dll MD5 : 514e289ccb7d456c5552a12f0467f7cf
+
+96. A body keeps the look its player had (2026-12-09, after item 95)
+
+    StudioModelRenderer.cpp: the user message H9Corpse (mp.dll item 44) gives a body's model name, colours, skin and body; H9BodyLook_Find
+    takes them for the body at its first drawing, so the body is drawn in that model whoever has its slot, or nobody. A note not used
+    in 90 s is dropped. The cvar _h9corpse (userinfo, 1) tells the server this game reads it. hud.cpp calls H9Corpse_Init.
+
+    client.dll MD5 : 7c617979b3d7452302aa574436e6cdd5
+
+97. The gate of a city starts the player's own game on an adventure map (2026-12-09, after item 96)
+
+    h9_travel.cpp, h9_travel_calc.h (h9go::AdvParse), tests/h9travel_test.cpp: the user message H9Go also carries "adv <map> <slot>"
+    (ARP_H9Gate). The client checks the map (it starts with adv_, a-z, 0-9 and _ only) and runs the engine command h9_adv_start <map> <slot>.
+    The cvar cl_h9_gatetravel (default 1, saved): 0 and the game stays, with a line in the console. The browser game cannot follow.
+    With xash.dll (engine-h9-ships.patch) and menu.dll (mainui-h9-ships.patch).
+
+    client.dll MD5 : 2d4b9509348330ede182e6dc8a6c09b7
+
+98. The system voice no longer speaks over a Kokoro line that is still playing (2026-12-09, after item 97)
+
+    h9_tts_fallback.h (new), h9_tts_kokoro.cpp/.h, h9_tts_kokoro_link.cpp, h9_tts_mix.h, h9_tts_win.cpp: with cl_h9_tts_engine auto, a line
+    goes to the system voice only once no Kokoro voice is sounding (6.5 s from its arrival at the most); a slow helper gets 4.5 s to start
+    a line instead of 3; a cancel that is still draining is waited for. Tests: tests/ttsfallback_test.cpp. Not heard in a game.
+
+    client.dll MD5 : 2d4b9509348330ede182e6dc8a6c09b7
+
+99. A body keeps its player's look after he leaves (2026-12-09, after item 98)
+
+    StudioModelRenderer.cpp: the server's H9Corpse note
+    (model, colours, skin, body) is no longer used up by the first draw. The look kept for a body (H9BodyLook) was keyed by the body's
+    animtime as well, so it was made again whenever that moved, and by then the slot was empty or another player's: the body of a bot
+    that left (the five-star hunters) turned into the default model after a while. Now a body whose key moves keeps the look it had a
+    moment ago, and the note stays for 30 minutes, is bound to the player whose body drew by it first, and is replaced by a newer note
+    for the same entity. Also h9_handsbake.cpp: the browser build has no worker thread and no exceptions, so the hands bake is off
+    there (#ifdef __EMSCRIPTEN__); the PC build is unchanged.
+
+    client.dll MD5 : 8cf810d95764187162701d4a4d12b583

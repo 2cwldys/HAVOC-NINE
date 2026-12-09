@@ -80,6 +80,10 @@ cvar_t h9_mechrocket_nodrop = {"h9_mechrocket_nodrop", "1", FCVAR_SERVER};
 cvar_t h9_mechrocket_selfdamage = {"h9_mechrocket_selfdamage", "0", FCVAR_SERVER};
 cvar_t h9_mechrocket_push = {"h9_mechrocket_push", "400", FCVAR_SERVER};
 cvar_t h9_mechrocket_lift = {"h9_mechrocket_lift", "250", FCVAR_SERVER};
+// 1: a blow of a player or a bot on a player is TS's own: the adventure's worn gear, difficulty, armour, class and shield leave it be (msscript reads it); combat shielding still takes it
+cvar_t h9_pvp_plain = {"h9_pvp_plain", "1", FCVAR_SERVER};
+// the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_); on every other map TS's 10 (player.cpp)
+cvar_t h9_corpse_dm = {"h9_corpse_dm", "5", FCVAR_SERVER};
 // Where a rocket leaves the Mech, sideways from the middle of it: the launcher is on its LEFT arm,
 // and the player's gun position is the eye, dead centre, so without this a rocket comes out of the
 // middle of its chest. Negative is the Mech's left, positive its right, 0 the centre as before.
@@ -253,8 +257,22 @@ static void cmd_saveweapons()
 		ALERT(at_console, "Couldn't write %s\n", file);
 }
 
+void H9SubBsp_Init(); // h9_subbsp.cpp
+void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command h9_anim
+void H9Gore_Init(); // h9_gore.cpp: what a blow takes off, the cvars h9_gore*
+void H9Factions_Init(); // h9_factions.cpp: factions that players make, the command h9_faction
+void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_shielding
+void H9Push_Init(); // func_break.cpp: h9_push_players
+void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
+
 void GameDLLInit()
 {
+	H9SubBsp_Init();
+	H9ShipTrip_Init();
+	H9CtxAnim_Init();
+	H9Factions_Init();
+	H9Shielding_Init();
+	H9Gore_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
 	g_engfuncs.pfnAddServerCommand("addcustombot", cmd_addcustombot);
@@ -299,6 +317,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&teammodels);
 	CVAR_REGISTER(&teammodels_force);
 	CVAR_REGISTER(&teamchange_spectate);
+	H9Push_Init();
 	CVAR_REGISTER(&h9_ppsh41);
 	CVAR_REGISTER(&h9_laserrifle);
 	CVAR_REGISTER(&h9_mg42);
@@ -317,6 +336,8 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_mechrocket_selfdamage);
 	CVAR_REGISTER(&h9_mechrocket_push);
 	CVAR_REGISTER(&h9_mechrocket_lift);
+	CVAR_REGISTER(&h9_pvp_plain);
+	CVAR_REGISTER(&h9_corpse_dm);
 	CVAR_REGISTER(&h9_mechrocket_side);
 	CVAR_REGISTER(&teamoverride);
 	CVAR_REGISTER(&defaultteam);

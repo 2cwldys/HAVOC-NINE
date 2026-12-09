@@ -84,38 +84,48 @@ static void TestLayout()
 	for (const auto& sz : sizes)
 	{
 		const int W = sz[0], H = sz[1];
-		const int lineH = H >= 1000 ? 18 : 12;
+		const Rect screen = {0, 0, W, H};
 		for (int page = 0; page < 3; page++)
-		{
-			const Layout L = BuildLayout(page, W, H, lineH, FakeW);
-			const Rect screen = {0, 0, W, H};
-			for (int i = 0; i < SLOTS; i++)
+			for (int n = 1; n <= (page == PAGE_SLOTS ? SLOTS : CLASSES); n++)
 			{
-				CHECK(Inside(L.col[i], screen));
-				CHECK(Inside(L.fig[i], L.col[i]));
-				CHECK(Inside(L.line[i][LINES - 1], L.col[i]));
-				CHECK(L.fig[i].h > H / 4);
-				if (i > 0)
-					CHECK(!Overlap(L.col[i - 1], L.col[i]));
+				const Layout L = BuildLayout(page, W, H, n);
+				for (int i = 0; i < n; i++)
+				{
+					CHECK(Inside(L.col[i], screen));
+					CHECK(L.fig[i].y >= 0 && L.fig[i].B() <= L.col[i].B());
+					CHECK(L.fig[i].h > 0);
+					if (i > 0)
+						CHECK(!Overlap(L.col[i - 1], L.col[i]));
+					CHECK(!Overlap(L.col[i], L.ok) && !Overlap(L.col[i], L.back));
+					if (page == PAGE_NEW)
+						CHECK(L.nameBox.B() <= L.fig[i].y);
+				}
+				// the columns stand in the middle
+				CHECK(abs((L.col[0].x + L.col[n - 1].R()) / 2 - W / 2) <= 2);
+				CHECK(Inside(L.ok, screen) && Inside(L.back, screen) && !Overlap(L.ok, L.back));
 				if (page == PAGE_SLOTS)
-					CHECK(Inside(L.del[i], L.col[i]));
-				// the text stays above the note and the buttons
-				CHECK(L.line[i][LINES - 1].B() <= L.note.y);
-				CHECK(!Overlap(L.col[i], L.ok));
+					CHECK(Inside(L.delBtn, screen) && !Overlap(L.delBtn, L.ok) && !Overlap(L.delBtn, L.back));
+				if (page == PAGE_SLOTS)
+				{
+					const Layout P = BuildLayout(page, W, H, n, true); // with a character in play
+					const Rect* const row[] = {&P.ok, &P.delBtn, &P.leave, &P.back};
+					for (int a = 0; a < 4; a++)
+					{
+						CHECK(Inside(*row[a], screen) && !Overlap(P.col[0], *row[a]) && !Overlap(P.col[n - 1], *row[a]));
+						if (a > 0)
+							CHECK(!Overlap(*row[a - 1], *row[a]));
+					}
+				}
+				CHECK(L.leave.w == 0);
+				CHECK(Inside(L.confirm, screen));
+				CHECK(Inside(L.yes, L.confirm) && Inside(L.no, L.confirm) && !Overlap(L.yes, L.no));
 			}
-			CHECK(Inside(L.ok, screen));
-			CHECK(L.title.B() <= L.fig[0].y);
-			CHECK(Inside(L.confirm, screen));
-			CHECK(Inside(L.yes, L.confirm) && Inside(L.no, L.confirm) && !Overlap(L.yes, L.no));
-			if (page == PAGE_NEW)
-			{
-				CHECK(Inside(L.nameBox, screen));
-				CHECK(L.nameBox.B() <= L.fig[0].y);
-				CHECK(L.info.B() <= L.nameBox.y);
-				CHECK(!Overlap(L.back, L.ok));
-			}
-		}
 	}
+}
+
+static int Mid(const Rect& r)
+{
+	return r.x + r.w / 2;
 }
 
 static void TestHits()
@@ -126,52 +136,69 @@ static void TestHits()
 	ui.Reset();
 	md.open = true;
 	md.page = PAGE_SLOTS;
-	md.slots[0].state = 1;           // a character
-	md.slots[1].state = 0;           // empty: Create New
-	md.slots[2].state = 2;           // unreadable
-	const Layout L = BuildLayout(PAGE_SLOTS, 1280, 720, 12, FakeW);
-	const Rect& c0 = L.col[0];
-	HitResult h = HitTest(L, md, ui, c0.x + c0.w / 2, c0.y + 20);
-	CHECK(h.what == HIT_COLUMN && h.index == 0);
-	h = HitTest(L, md, ui, L.col[1].x + 5, L.col[1].y + 5);
-	CHECK(h.what == HIT_COLUMN && h.index == 1); // an empty slot is clicked to make one
-	h = HitTest(L, md, ui, L.col[2].x + 5, L.col[2].y + 5);
-	CHECK(h.what == HIT_NONE); // an unreadable one is never chosen
-	h = HitTest(L, md, ui, L.del[0].x + 2, L.del[0].y + 2);
-	CHECK(h.what == HIT_DELETE && h.index == 0);
-	h = HitTest(L, md, ui, L.del[1].x + 2, L.del[1].y + 2);
-	CHECK(h.what == HIT_COLUMN); // no Delete on an empty slot
-	md.slots[0].flags = 1;               // being played
-	h = HitTest(L, md, ui, L.del[0].x + 2, L.del[0].y + 2);
-	CHECK(h.what == HIT_COLUMN);         // no Delete on the one being played
-	CHECK(!HasDelete(md, 0) && HasDelete(md, 2));
+	md.count = 4;
+	md.slots[0].state = 1; // a character
+	md.slots[1].state = 0; // empty
+	md.slots[2].state = 2; // unreadable
+	md.slots[3].state = 1; // in play on another server
+	md.slots[3].flags = 4;
+	const Layout L = BuildLayout(PAGE_SLOTS, 1280, 720, Columns(md));
+	for (int i = 0; i < 3; i++)
+	{
+		const HitResult c = HitTest(L, md, ui, Mid(L.col[i]), L.col[i].y + 20);
+		CHECK(c.what == HIT_COLUMN && c.index == i);
+	}
+	HitResult h = HitTest(L, md, ui, Mid(L.col[3]), L.col[3].y + 20);
+	CHECK(h.what == HIT_NONE); // another server holds it
+	CHECK(CanPlay(md, 0) && !CanPlay(md, 1) && !CanPlay(md, 2) && !CanPlay(md, 3) && !CanPlay(md, -1) && !CanPlay(md, 4));
+	CHECK(CanDelete(md, 0) && !CanDelete(md, 1) && CanDelete(md, 2) && !CanDelete(md, 3) && !CanDelete(md, -1));
+	md.slots[0].flags = 1; // being played
+	CHECK(CanPlay(md, 0) && !CanDelete(md, 0));
+	ui.selSlot = 2;
+	h = HitTest(L, md, ui, Mid(L.delBtn), L.delBtn.y + 2);
+	CHECK(h.what == HIT_DELETE && h.index == 2); // Delete is for the one picked
 	h = HitTest(L, md, ui, L.ok.x + 2, L.ok.y + 2);
 	CHECK(h.what == HIT_OK);
 	h = HitTest(L, md, ui, 1, 1);
 	CHECK(h.what == HIT_NONE);
+	md.flags = 1; // a character is in play
+	CHECK(CanLeave(md));
+	const Layout P = BuildLayout(PAGE_SLOTS, 1280, 720, Columns(md), true);
+	h = HitTest(P, md, ui, Mid(P.leave), P.leave.y + 2);
+	CHECK(h.what == HIT_LEAVE);
+	md.flags = 0;
+	CHECK(!CanLeave(md));
 	// the delete question takes every click
 	ui.confirmDel = 2;
-	h = HitTest(L, md, ui, c0.x + c0.w / 2, c0.y + 20);
+	h = HitTest(L, md, ui, Mid(L.col[0]), L.col[0].y + 20);
 	CHECK(h.what == HIT_NONE);
 	h = HitTest(L, md, ui, L.yes.x + 2, L.yes.y + 2);
 	CHECK(h.what == HIT_YES);
 	h = HitTest(L, md, ui, L.no.x + 2, L.no.y + 2);
 	CHECK(h.what == HIT_NO);
-	// the new character's page: the classes the server named, the name box, Back
+	// a new character: a man and a woman, the man picked until the other is clicked
 	ui.Reset();
 	md.page = PAGE_NEW;
-	md.classes[0].have = md.classes[1].have = true;
-	const Layout N = BuildLayout(PAGE_NEW, 1280, 720, 12, FakeW);
-	h = HitTest(N, md, ui, N.col[1].x + 5, N.col[1].y + 5);
+	CHECK(Columns(md) == GENDERS && Selected(md, ui) == 0);
+	const Layout N = BuildLayout(PAGE_NEW, 1280, 720, Columns(md));
+	h = HitTest(N, md, ui, Mid(N.col[1]), N.col[1].y + 20);
 	CHECK(h.what == HIT_COLUMN && h.index == 1);
-	h = HitTest(N, md, ui, N.col[2].x + 5, N.col[2].y + 5);
-	CHECK(h.what == HIT_NONE); // a class the server did not send
+	ui.gender = 1;
+	CHECK(Selected(md, ui) == 1);
+	CHECK(!strcmp(GenderModel(0), "proletarian_healthy") && !strcmp(GenderModel(1), "prole_fem"));
 	h = HitTest(N, md, ui, N.nameBox.x + 3, N.nameBox.y + 3);
 	CHECK(h.what == HIT_NAME);
 	h = HitTest(N, md, ui, N.back.x + 3, N.back.y + 3);
 	CHECK(h.what == HIT_BACK);
-	h = HitTest(N, md, ui, N.del[0].x + 2, N.del[0].y + 2);
-	CHECK(h.what != HIT_DELETE); // no Delete on a class
+	// while the server has classes: the ones it named
+	md.flags = 4;
+	md.classes[0].have = md.classes[1].have = true;
+	CHECK(Columns(md) == CLASSES && Selected(md, ui) == -1);
+	const Layout C = BuildLayout(PAGE_NEW, 1280, 720, Columns(md));
+	h = HitTest(C, md, ui, Mid(C.col[1]), C.col[1].y + 20);
+	CHECK(h.what == HIT_COLUMN && h.index == 1);
+	h = HitTest(C, md, ui, Mid(C.col[2]), C.col[2].y + 20);
+	CHECK(h.what == HIT_NONE); // a class the server did not send
 }
 
 static void TestName()
@@ -206,10 +233,10 @@ static void TestName()
 	CHECK((int)strlen(c) == NAME_LETTERS);
 
 	char cmd[160];
-	CmdNew(cmd, sizeof(cmd), 1, 2, "Bob the Brave");
-	CHECK(!strcmp(cmd, "ms_charsel new 2 2 \"Bob the Brave\""));
-	CmdNew(cmd, sizeof(cmd), 0, 0, "x\";rcon_password a;\"");
-	CHECK(!strcmp(cmd, "ms_charsel new 1 0 \"xrcon_password a\""));
+	CmdNew(cmd, sizeof(cmd), 1, 2, 0, "Bob the Brave");
+	CHECK(!strcmp(cmd, "ms_charsel new 2 2 0 \"Bob the Brave\""));
+	CmdNew(cmd, sizeof(cmd), 0, -1, 1, "x\";rcon_password a;\"");
+	CHECK(!strcmp(cmd, "ms_charsel new 1 -1 1 \"xrcon_password a\""));
 	CmdLoad(cmd, sizeof(cmd), 2);
 	CHECK(!strcmp(cmd, "ms_charsel load 3"));
 	CmdDelete(cmd, sizeof(cmd), 0);
@@ -302,7 +329,7 @@ int main(int argc, char** argv)
 	TestTextAndPaths();
 	if (argc > 1)
 	{
-		const char* models[] = {"repuheavyw_stripped", "RepuHeavyW", "repughillie", "repuheavy_recon", "RepuHeavyGld", "RepuHeavyGld_stripped"};
+		const char* models[] = {"repuheavyw_stripped", "RepuHeavyW", "repughillie", "repuheavy_recon", "RepuHeavyGld", "RepuHeavyGld_stripped", "proletarian_healthy", "prole_fem"};
 		for (const char* m : models)
 			TestModel(argv[1], m);
 	}

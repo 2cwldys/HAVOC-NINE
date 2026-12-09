@@ -111,14 +111,14 @@ struct hitplayer_t
 	void *pBound;
 	hitsum_t Sums[HIT_TARGETS];
 };
-static hitplayer_t s_Hit[33];
+static hitplayer_t s_Hit[MAXPLAYERS + 1];
 
 static hitplayer_t *HitPlayer(CBasePlayer *pPlayer)
 {
 	if (!pPlayer)
 		return NULL;
 	int idx = pPlayer->entindex();
-	if (idx < 1 || idx > 32 || idx > gpGlobals->maxClients)
+	if (idx < 1 || idx > MAXPLAYERS || idx > gpGlobals->maxClients)
 		return NULL;
 	hitplayer_t &H = s_Hit[idx];
 	if (H.pBound != (void *)pPlayer)
@@ -179,6 +179,9 @@ void MSHitLog_Hit(CBasePlayer *pPlayer, CMSMonster *pMonster, float Dealt, const
 {
 	if (Dealt <= 0)
 		return;
+	// Apollo RP's cloaking device (ARP_H9Cloak), known by its look, ends when its wearer hurts somebody
+	if (pPlayer && pPlayer->pev->rendermode == kRenderTransTexture && pPlayer->pev->rendercolor == Vector(40, 120, 255))
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_cloak_end %d\n", pPlayer->entindex()));
 	hitsum_t *S = Sum(pPlayer, pMonster);
 	if (!S)
 		return;
@@ -204,7 +207,7 @@ void MSHitLog_Miss(CBasePlayer *pPlayer, CMSMonster *pMonster)
 
 void MSHitLog_Flush(CMSMonster *pMonster)
 {
-	for (int idx = 1; idx <= 32 && idx <= gpGlobals->maxClients; idx++)
+	for (int idx = 1; idx <= MAXPLAYERS && idx <= gpGlobals->maxClients; idx++)
 		for (int i = 0; i < HIT_TARGETS; i++)
 			if (s_Hit[idx].Sums[i].pMonster == (void *)pMonster)
 				Tell(idx, s_Hit[idx].Sums[i]);
@@ -223,7 +226,7 @@ void MSEventLog_MapStart()
 void MSEventLog_Think()
 {
 	float Now = gpGlobals->time;
-	for (int idx = 1; idx <= 32 && idx <= gpGlobals->maxClients; idx++)
+	for (int idx = 1; idx <= MAXPLAYERS && idx <= gpGlobals->maxClients; idx++)
 		for (int i = 0; i < HIT_TARGETS; i++)
 		{
 			hitsum_t &S = s_Hit[idx].Sums[i];

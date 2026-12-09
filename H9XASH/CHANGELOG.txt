@@ -2,8 +2,406 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Not yet released (after build 1.70)
+Not yet released (after build 1.71)
 -----------------------------------
+  2026-12-09  39e1540f  Shield, deed and transponder models, sounds and sprites, with the scripts that make them
+  2026-12-09  30eb6c8a  ARP configs: the hive and city maps, gates, ports, fountains, trash, storage, ships, ranks, uniforms and item models
+  2026-12-09  99365956  model_generator and bmp_generator: new modules, self-test additions and the MODEL_GENERATOR doc
+  2026-12-09  398e25c4  Add h9_weather: the plugin, its calculations include and its configs
+  2026-12-09  25a668b0  Plugin source mirrors: the ARP plugins, roambots, compete, tts and their includes
+  2026-12-09  f28cd764  build.bat syncs tsfun.inc and h9_weather_calc.inc into the game's compile folder
+
+Build 1.71 (2026-12-09)
+-----------------------
+  2026-12-09  cfd909eb  Release 1.71: build number, join gate, presets, plugins and web client of the shipped build
+  2026-12-09  9932c94d  Central permanent death (ck) is on by default
+  2026-12-09  5459b680  Fix the PR 44 checks: unbiased random codes, a Map for the admin tabs, official presets rewritten for the shipped binaries
+  2026-12-09  6b89d879  Missing map titles in multiplayer
+  2026-12-09  b05a3a90  Update icons for new ammo types
+  2026-12-09  4ad5369e  Gate: Return to the hive from an adventure map
+  2026-12-09  1944a4aa  Build and install the gate: client.dll, xash.dll, menu.dll and the three plugins
+  2026-12-09  98c638e1  TEXT_TO_SPEECH.txt: keep the newer sections the Kokoro commit overwrote
+  2026-12-09  20366fc5  Stop the system voice from speaking over a Kokoro line that is still playing
+  2026-12-09  d90148e6  Put the Custom Clothing entries where they belong in COMMANDS.txt, H9Cfg.inc and the H9XASH arp.cfg
+  2026-12-09  c4a36fe4  Add the adventure gate of the hive (phase 1): pick a map, count down, go out to your own game
+  2026-12-09  18ec69b1  Add Custom Clothing: a uniform that puts on any model that belongs to no faction
+  2026-12-09  3c1810e2  Marks: a player his own faction wants on sight shows its members the red mark too, a teammate included (arp_h9_marks_wanted)
+  2026-12-09  e6d30f72  npcs.ini: the scrap dealer's comments fit the 127-character line ARP_NPCs reads
+  2026-12-09  4d5f6bd6  docs: ARP_ITEMS regenerated for all 122 items; the generator reads includes, table loops and uniforms.ini; ARP_CONTENT counts and shop roles brought up to date
+  2026-12-09  1d65260c  docs: the smuggler's transponder, step by step (item, install, who is told, the switch, where it is kept, what the law takes)
+  2026-12-09  5dfa030a  msscript: the adventure's own notices (body looked at, item picked up, skill raised, strike end, death, character window) as H9 VGUI banners
+  2026-12-09  ddbe5528  ARP: the throne room opens to Sergeant I and Squad Leader and above, reputation stops at 500, the adventure's special and heavy ammo are sold at the ammunition counters
+  2026-12-09  47dde4a2  ARP: ammo items for the PPSh-41, Laser Rifle and Red Laser MG42; the Black Market sells the ammunition of every prohibited gun; salesmen docs
+  2026-12-09  9bcc2bbc  ARP: Black Market bounty pay-off row (all bounties + 20%), demotion fine into a town treasury or faction bank
+  2026-12-09  1424a5db  Hunt and law notices as VGUI banners, yellow bots keep their team, a body keeps its look
+  2026-12-09  015ad6d2  Gore: shots hit a dead monster's body where it lies
+  2026-12-09  b23cbc46  Deathmatch (ts_ maps): bodies and blood last half as long
+  2026-12-09  6328aeff  ARP: living salesmen (msscript bodies that keep to their shops, flee, die and come back); five stars for killing one in a town
+  2026-12-09  dc91e538  Round 163: msscript_mm.dll item 18 (the Envoy on the floor, story NPC plaque mark) and ARP_Core (the story NPC plaque); note 17's path fixed
+  2026-12-09  e503e953  Story NPCs in player models stand on the floor (raised to the model's middle), and show a plaque with their name and 'press use to talk'
+  2026-12-09  7bbb18f0  docs: ARP_CENTRAL_ADM_COMMANDS.txt, the admin commands of Apollo RP on a central server and who has them
+  2026-12-09  e2202fec  msscript_mm.dll item 17: a player's or a bot's blow on a player is TS's own (h9_pvp_plain)
+  2026-12-09  25682ed9  h9_pvp_plain also in msscript: a player's or a bot's blow on a player skips the adventure's difficulty, armour, class and shield
+  2026-12-09  70e586b9  Plugins for rounds 159 and 161: faction turrets, recruiter menu, wanted beats team, TTS cut
+  2026-12-09  3234024a  Faction turret: setting it down uses the item, packing it up gives it back, one in the field per player; leaving, a map change or cleared turrets put it back in the inventory
+  2026-12-09  5925b598  DLLs for round 160: mp.dll 41 (h9_pvp_plain), client.dll 94 (a new dialog choice cuts the spoken line), msscript 16 (story NPCs on the floor, dialog lines replace)
+  2026-12-09  da97dca3  h9_pvp_plain (default 1): a player's or a bot's blow on a player is TS's own; worn adventure gear no longer lessens PvP damage (combat shielding still takes it)
+  2026-12-09  9baf433e  Regenerate commands.cfg and CVARS.md for the faction turrets
+  2026-12-09  d8f11fa0  Faction turrets at the recruiters (arp_h9_turrets, 10000 each); E on your turret packs it up or switches it off, .pickup too; recruiter menu: uniform and equipment together, turret beside the writ
+  2026-12-09  3d4e31b7  Story dialog speech is cut off by the next line: clicking on speaks the new line at once instead of queueing (h9_tts_replace, message flag 16, H9TtsPlat_Cut)
+  2026-12-09  37801fbc  Story NPCs stand on the floor under their spot (steps, raised floors): the Minister's Envoy no longer sinks into the throne room steps
+  2026-12-09  6186f0e0  Wanted beats team: a faction's bot attacks a player its faction wants on sight, his own team's too (tsrp_roambots_wanted)
+  2026-12-09  eee9079c  Regenerate commands.cfg and CVARS.md
+  2026-12-09  00fa842d  Recruiting offices follow the siege holder: a town's MSR offices recruit for whoever holds it (arp_h9_holder_recruit, siege.ini recruit and recruiter lines)
+  2026-12-09  68fd80d4  Town doors: the Medical Division opens the Ministry's doors; without team play a player-made faction's members and claimant still open the town it holds
+  2026-12-09  c5ac98b3  Five-star hunters come in waves: a beaten wave leaves, the next comes arp_h9_hunters_again (300) seconds later
+  2026-12-08  8321b9a6  The Minister's Envoy in Alexandria gives missions in the Lord Minister's name
+  2026-12-08  fc9b0a9c  Adventure maps: the Martial Arts level unlocks the moves of the bare hands (msscript_martial)
+  2026-12-08  0b8cac19  Dropped ship deeds and transponders have their own models (arp_h9_itemmodels); faction ranks are paid, at most 30000 (arp_h9_factions_pay)
+  2026-12-08  f81b7129  Rain fix and the ts_ maps without mutants built
+  2026-12-08  3e1b1ab3  Rain and snow stay out of closed rooms and are seen up to 2950 units away
+  2026-12-08  26585d9d  No mutants on ts_ maps (msscript_mutants_not)
+  2026-12-08  395ef565  Weather notice, flash and growing puddles built
+  2026-12-08  1e56ea88  Puddles and lying snow grow while the same weather lasts
+  2026-12-08  1b899bd6  The weather tells players as it turns: a line in the event log and a short flash
+  2026-12-08  4794bc60  Client, renderer and NPC voices built: weather under the hive's skies
+  2026-12-08  74cc6c9f  Rain, snow and sand fall on maps whose sky has space behind it, and the clouds blend smoothly
+  2026-12-08  776d5463  NPCs near each other speak one after another
+  2026-12-08  4e95712f  CVARS.md: every setting has a description; commands.cfg from the documentation
+  2026-12-08  b9647d56  Client and renderer built: snow, water and sand on glass
+  2026-12-08  720eaa5a  commands.cfg from the documentation
+  2026-12-08  d38f98de  Weather: snow, water and sand lie on glass, and fall through when it breaks; not built into a client yet
+  2026-12-08  76c56d0f  Ignore arp_h9_central_last.txt, which the game writes at a map change
+  2026-12-08  eb14a651  Plan: weather on glass, transparent pictures for image to model
+  2026-12-08  35b5fe26  Plugins built: bank and rank windows, arrivals, weather list, siege bots, cloak
+  2026-12-08  78650676  Game library, client and renderer built: sandstorms, weather on people, h9_push_players, nothing over a cloaked head
+  2026-12-08  62498b41  RCBot: the sides of a siege, built (CHANGE 22)
+  2026-12-08  997e5815  The sandstorm's number test builds with Visual Studio
+  2026-12-08  2e0639e1  commands.cfg from the documentation
+  2026-12-08  847bc698  The bank window and the rank window reach the player: their messages go out through the engine
+  2026-12-08  84b73968  Bots arrive in the transporter's light too
+  2026-12-08  4bb86956  Docs: how to add a map to the weather list, and the words in the list of map entities
+  2026-12-08  1017c8da  Weather's map list: a tab may stand between the map and its words, and a sand map that lists fog gets it; the year test finds the include in both layouts
+  2026-12-08  9b662e4f  Weather: one list says what each map can have, or off (h9_weather_maps.ini in place of the two lists before)
+  2026-12-08  294401d8  Documentation, the settings' index and the plan for tonight's additions; arp_h9 0 holds arp_h9_central_leavetime too
+  2026-12-08  6e7d02b6  A cloaked player has nothing over the head that gives them away: no voice icon, no handcuffs, no breath in the cold
+  2026-12-08  207465c0  Weather: sandstorms, on maps that turn them on; not built into a client yet
+  2026-12-08  cd9b3808  Whoever comes into the world arrives in the transporter's light, with its sound and in their own view; the transporter works on adventure maps; the menu of /characters waits 30 seconds too
+  2026-12-08  717ae740  h9_push_players: an object of a map that only real players can push; in the hive the dumpster before Golgotha's vent
+  2026-12-08  8d0c1bbf  Weather: h9_weather_fade, how fast snow and water go from the ground, three times as fast as in the world by default
+  2026-12-08  2c88f351  Weather: snow and water gather on people and creatures who are out in it (h9_nr_wetmodels); not built into a client yet
+  2026-12-08  66a48594  Sieges: the bots fight for the two sides, at places in the town in siege; .follow works as in the match modes (RCBot's part and the server test follow)
+  2026-12-08  f5785a2b  docs/WEATHER.txt: how the weather works, how a map asks for its own, and how to turn it off for one map
+  2026-12-08  b09aa435  Plan: the weather on the ground is built, the weather on player models is started
+  2026-12-08  cce2b424  The installed renderer and client with the weather's ground and the storage button, and the recruiters' fix
+  2026-12-08  57e20692  Shielding at the recruiters is sold again: it had the number of the ranks' entry
+  2026-12-08  baa1076c  Footprints and wet steps where snow or water lies
+  2026-12-08  98d75256  Weather in the new renderer: fog, snow and water on the ground (h9_nr_ground)
+  2026-12-08  aced4d5f  The installed plugins with the bank storage
+  2026-12-08  b9a87724  Storage for every character at the banks and ATMs (arp_h9_vault)
+  2026-12-08  0673e66a  Git copy: the other roleplay plugins built with the new switches
+  2026-12-08  4a17294d  Git copy: the penalty for leaving in a fight, the faction blacklist and removal by rank
+  2026-12-08  10157418  Git copy: travel, stories, NPC voices and fountains
+  2026-12-08  a6cac128  Git copy: combat shielding and the cloaking device
+  2026-12-08  eb55f2ad  Git copy: the weather plugin, and the server's country from havoc9.org
+  2026-12-08  fdf995fd  Git copy: the adventure plugin with travel, stories, food, voices and gore, and its scripts
+  2026-12-08  970ab6fb  Git copy: the client with gore, weather, combat shielding and the rank window
+  2026-12-08  33fc958e  Git copy: the game library with gore, combat shielding and the exits of adventure maps
+  2026-12-08  1b1823e4  Leaving in a fight with another player costs 10 percent of the bank and a level of three skills (arp_h9_combatlog)
+  2026-12-08  d50ade58  Adventure maps: travel, stories, shielding, cloak, spawn protection, ranks, fountains and NPC voices stay active there
+  2026-12-08  572ff5ef  Documentation: gore, weather, the NPCs' voices, the ways between maps; the plan's states and entity protection
+  2026-12-08  4aff45f3  Item pictures: the Water Bottle
+  2026-12-08  81b2daca  Combat shielding: its sprites, sounds and models in the game folder
+  2026-12-08  3629a516  Weather is on by its own config file; the host's debug settings are explained there (h9_weather.cfg)
+  2026-12-08  c8798c51  NPC voices are on in the roleplay settings and off with arp_h9 0
+  2026-12-08  5dbdd60d  Central faction blacklist: site admins bar a player from the Republic or the Insurgency, also in central_debug
+  2026-12-08  00ad5a40  Higher ranks of the Republic and the Insurgency remove members with the E menu; 7 days without the recruiter (arp_h9_ranks_remove)
+  2026-12-08  2d7dfdc1  Weather: the plugin is built and loaded; its commands and debug cvars are the server host's alone (h9_weather_debug*)
+  2026-12-08  5bfaf0bf  Combat shielding: its lines in the client's drawing
+  2026-12-08  900da33e  The recruiters' ranks and promotion in a window (arp_h9_ranks_window)
+  2026-12-08  46aa4649  Documents and build lists for combat shielding and the cloaking device
+  2026-12-08  b3ed12f8  The cloaking device: bots do not see its wearer (arp_h9_cloak)
+  2026-12-08  7ef0cf97  Combat shielding: three kinds, worn round the body, against every damage, also of adventure mode's monsters (arp_h9_shielding)
+  2026-12-08  d852fda2  Stories: conversations with NPCs and quests from the dialog maker (msscript_stories, arp_h9_stories)
+  2026-12-08  b4bebfd8  Mutants in dark places of every city, stealth mutants unseen while they hunt, and Apollo RP's NPCs speak (arp_h9_npcvoice)
+  2026-12-08  541a63b0  Weather by the season and the server's country: rain, snow, storms, fog, breath and their sounds (h9_weather, cl_h9_weather)
+  2026-12-08  e6c76843  Hunger and thirst are heard and hurt; drinking fountains in the hive's cities; food and water in adventure mode
+  2026-12-08  e3ea8065  Plan: patrols in adventure mode; grenades stay with the black market
+  2026-12-08  6126d224  Adventure maps: exits to other maps with a vote and a purple light; the travellers' ships wait in orbit (msscript_travel)
+  2026-12-08  6c91b27c  Gore: limbs and heads come off at a death or from a body, blood pools, streams and sounds (h9_gore, cl_h9_gore)
+  2026-12-08  5de4f8dd  Plan: faction turrets for roleplay and adventure mode
+  2026-12-08  cedb0632  Git copy: the roleplay plugins as their sources
+  2026-12-08  1c7b7077  Git copy: the roleplay settings
+  2026-12-08  c431dab5  Git copy: the jail's glass doors, the diner's furniture and the hive's salesmen
+  2026-12-08  228fabe7  Git copy: spawn protection and the recruiters' ranks, loaded after ARP_H9Beam
+  2026-12-08  098ae35a  Git copy: match mode plugin as its source
+  2026-12-08  643b9eb6  Git copy: text to speech on by default, no OOC speech
+  2026-12-08  90595a75  Git copy: the inventory's pictures
+  2026-12-08  1fa06211  Git copy: the adventure plugin with the quieter sounds through walls and the dropped items' notice
+  2026-12-08  df973bf1  Git copy: the menu with the movable windows
+  2026-12-08  0bf37711  Git copy: the client with the movable windows, the bank window and the inventory's quality wording
+  2026-12-08  dbba7a9e  Plan: logging out in a fight, removal from a faction, the faction blacklist, the medic's sign and backpacks
+  2026-12-08  d65e721b  Plan: the owner's answers about the bounty hunter device
+  2026-12-08  9156291b  Plan: the requests of the evening of 8 December with their state, and the bounty hunter device for later
+  2026-12-08  4e79fc81  Adventure items on the ground have the picture, the glow and the look-at notice of Apollo RP's dropped items
+  2026-12-08  c6b69d5e  Inventory: the quality's word is on the tile as in the panel, and the panel says it is the quality
+  2026-12-08  e0d95f89  Recruiters promote by faction reputation; killing innocents of one's own town costs the rank, then the place (arp_h9_ranks)
+  2026-12-08  de07bc72  Menu patch list: mainui-h9-windows.patch
+  2026-12-08  d47393c6  Negative amounts of credits are written with the credit sign
+  2026-12-08  850b2676  Windows and panels can be moved, keep their places, and the wrist light follows them (h9_windows_reset)
+  2026-12-08  9f276699  The Writ of Cassus Belli works on enemies' towns only, with defenders present, every 3 hours
+  2026-12-08  ae029b41  Gun shops and the Black Market buy the guns found in adventure mode
+  2026-12-08  0525a3a5  Wanted players: 1 to 5 stars over their head for the members of the faction that wants them
+  2026-12-08  3ae68d95  The faction that holds a town uses the police's door breakers and tazer rules there
+  2026-12-08  ae04ffdf  arp_opendoor: central admins open doors on roleplay and adventure maps
+  2026-12-08  52765713  Permanent death: everybody reads who died and of what, with a sound
+  2026-12-08  df957d56  Docs: the new renderer, first person, the tools and what was missing since 1.70
+  2026-12-08  5604d28d  central_debug: the page Central maps, and a command line
+  2026-12-08  84ed2254  Central: only the maps on its list play with central characters
+  2026-12-08  e9bcee7c  Factions: the leader chooses the model its soldiers and members wear
+  2026-12-08  00a5d667  Ships: a plugin can ask whether a player stands where a countdown clears
+  2026-12-08  7a754342  Ships: the faction that holds the port's town inspects ships there
+  2026-12-08  0a26125e  Text to speech is on by default
+  2026-12-08  8bb46327  15 seconds of spawn protection on roleplay and adventure maps
+  2026-12-08  d1edca77  The Scrap Dealers sell flashlights
+  2026-12-08  c7cc4157  Out of character chat is never spoken on roleplay maps
+  2026-12-08  aeca4752  Selling shows what you carry and this salesman buys
+  2026-12-08  1c59bd8b  The MSR Gate stays as its button set it: a key panel counts once a press
+  2026-12-08  7cc84901  The wooden doors behind the MSR Gate belong to the gate
+  2026-12-08  0b303152  The faction that holds a town cannot rob its shops and banks
+  2026-12-08  8e62e8b6  Killing a Proletarian bot in a town makes you wanted with the faction that holds it
+  2026-12-08  00ce6eea  Monsters are no longer heard through walls and floors from far away
+  2026-12-08  a1340ee7  The Scrap Dealer moves around the hive, as the Black Market does
+  2026-12-08  430a5ee7  The Scrap Dealer buys anything, for very little
+  2026-12-08  035fbe6e  The recruiters give members free equipment once in 30 minutes, the time kept with the character
+  2026-12-08  51adaeaf  The tables, chairs and bar of the Golgotha diner are solid
+  2026-12-08  fc817221  The glass doors of Alexandria's cells open for police and move with the cages
+  2026-12-08  2226e6be  Banks and ATMs open as a window: wallet, account, an amount to deposit or withdraw
+  2026-12-08  41aeba64  The ATMs at the steps of Alexandria's Ministry answer the use key
+  2026-12-08  9c30d558  The knives and swords of adventure mode show the player's own hands
+  2026-12-08  2cd5caa2  msscript: builds with Visual Studio's linker when LLVM's folder has no lld-link
+  2026-12-08  bd0d2a55  Key list: the grenade's key is always in it, also with no grenade carried
+  2026-12-08  de283931  Command list and cvar index: relations between factions, the level on the plaque in a disguise
+  2026-12-08  feacf594  Dialog maker: an NPC says the line that fits, not always the last one
+  2026-12-08  2c7231af  Central debug: what the Republic and the Insurgency are to a faction
+  2026-12-08  1e6177fe  Factions: war, peace and friends between factions, the Republic and the Insurgency (arp_h9_factions_relations)
+  2026-12-08  baa34936  Patrols stop people to search them a little less often (tsrp_roambots_halt 2)
+  2026-12-08  a2922c18  Plaque: a disguise does not hide the adventure level
+  2026-12-08  6c989c95  Factions page: every faction of the central books is in the list, with Create on the same page
+  2026-12-08  c14293c0  Command list and cvar index: the siege writ and the plaque's level
+  2026-12-08  285b1304  Plaque: a player's adventure level and title, "12 Gunslinger" (arp_h9_plaque_level)
+  2026-12-08  91c8c7be  Writ of Cassus Belli: an item with which a member of a faction starts the siege of a town (arp_h9_siege_writ)
+  2026-12-08  95280a94  Engine and menu built: HAVOC 9's cursor, and a main menu without Resume game once the game has ended
+  2026-12-08  3511f763  ARP_H9Central and ARP_H9Homes compiled: the central switch counts from arp.cfg at the map's start
+  2026-12-08  d653766a  Command list and cvar index: the cursor and the ships' light
+  2026-12-08  beff9352  tsx module: its note describes the file as it is
+  2026-12-08  ff531c2b  Renderer built: ships take the light of the place they are in, and faces have no hard edges of light
+  2026-12-08  7f4011ae  Client built: a wide notice goes on in the next row, and a text menu left open is gone on the next map
+  2026-12-08  425ff55b  Main menu: Resume game and Disconnect are gone once the game has ended
+  2026-12-08  eb939471  Renderer: no hard edges of light across faces and clothes with the new renderer
+  2026-12-08  c5b5772a  Renderer: a ship takes the light of the place it is in, also while it lands (h9_nr_ships)
+  2026-12-08  e101c473  Engine and menu: HAVOC 9's own mouse cursor in the menus and windows (h9_cursor)
+  2026-12-08  2a111deb  Command list and cvar index: races and rally cars, the values the game writes itself, and a description for every setting
+  2026-12-08  f9939a02  Docs: how to turn the central database off, and what happens to characters, ships, factions and admins
+  2026-12-08  14d40578  Central database: arp_h9_central counts only from arp.cfg at the map's start, so typing it during play loses nobody's progress
+  2026-12-08  cc9c1582  Command list and cvar index: searches, hunters, .follow and spoken NPCs
+  2026-12-08  3c529618  Wanted level, patrols and hunters compiled
+  2026-12-08  8912b16a  Patrols take what they fine for; five stars bring hunters; .follow has the soldiers of your faction come along
+  2026-12-08  0d3e5f9d  Text to speech: NPCs and soldiers on patrol speak, each with a voice of their own
+  2026-12-08  fc6d9872  RCBot: soldiers go with a player or hunt one (CHANGE 21), with the built DLL
+  2026-12-08  d1bc9a7e  Game library built: a kill with a weapon from the inventory no longer ends the server
+  2026-12-08  249953b1  msscript guide: classes are off by default, mutants on every map, up to eight characters
+  2026-12-08  94ce7f8a  Source comments: the grenade's key J, and the answer for a bay in open space
+  2026-12-08  45693202  reTS: where roleplay and adventure maps differ from TS 3.0 is written down, and the module interface is at version 10
+  2026-12-08  bf113c6d  Map editor: entries for placed ships and landing bays
+  2026-12-08  a2d5c364  Dialog maker: trying out a story with a kill step for a whole race of monsters works
+  2026-12-08  20f1b73f  Game library: a weapon from the inventory has no owner but the player, so a kill with it cannot crash the server
+  2026-12-08  ff8f1f03  ARP_H9Ships, ARP_H9Central and ARP_H9Trash compiled
+  2026-12-08  86093082  Trash: Waste Oil's text says only what it is for
+  2026-12-08  87b08514  Ships: the map of open space is for people with a ship there; without one the main menu says why
+  2026-12-08  8c5404ca  Ships: the engines run down after a trip, and the stars pass by only while the ship flies
+  2026-12-08  60a7fc8a  Ships: take somebody off the crew while the ship is on another server or in that player's game
+  2026-12-08  8f5fed5e  Site: somebody is taken off the crew of a ship that another server has
+  2026-12-08  accb9b70  Hive map: README and texture pack comment name the map as it is
+  2026-12-08  6e6734e4  Docs: the space and adventure plan says what is built, tested and waiting
+  2026-12-08  9c71cc56  CVARS.md covers msscript, and every plugin setting has a description
+  2026-12-08  59339470  Roambots config: the reload and resupply settings, with the plugin's own values
+  2026-12-08  21d0ddf1  COMMANDS.txt: the adventure's, the patrols' and the client's settings that were missing, and the game's copy of it
+  2026-12-08  ecf36f29  Docs: the height over the starport's pads, as measured in the map
+  2026-12-08  049423d1  NodeMod: a player's HAVOC 9 identity for NodeMod scripts, with its guide
+  2026-12-08  8f0c7d5e  Item pictures: the sources of the pictures in h9_arpicons.spr
+  2026-12-08  46618411  Maps: trashspots.mjs, which finds the places of a map's trash cans
+  2026-12-08  7297e7f4  Game library: the header with the bare hands' locked moves, which three sources include
+  2026-12-08  b6f358c8  Client: a notice wider than half the screen goes on in the next row
+  2026-12-08  b94c2e42  Client: a text menu left open is gone on the next map or server
+  2026-12-08  92f6a2df  Documentation: the hive's numbers with the starport, and the example of a landing pad
+  2026-12-08  2c70f108  Loading screen: a picture for each HAVOC 9 map and for open space
+  2026-12-08  52a2949d  Trash cans and dumpsters show their name when looked at
+  2026-12-08  636c9d1b  Recruiters refuse whoever has a bounty with their faction
+  2026-12-08  337e392c  Jail: whoever joins again before the old connection has ended keeps their saved jail data
+  2026-12-08  0caf9d38  Documentation: the hive's bays and the starport
+  2026-12-08  117d932d  h9_ship_devport: the hive is the default port
+  2026-12-08  2a82a7d6  The ships' test maps are gone: no rules for them in .gitignore and the packaging
+  2026-12-08  ff55856a  Mutant places: none in a ship's bay or beside a spaceport's people
+  2026-12-08  39b0dcab  Hive build: the starport is its last step, with its textures
+  2026-12-08  93417024  h9_tsrp_hive: the starport of Paradise City, with two bays for the largest ships, sky gates and the spacedock's people
+  2026-12-08  c983ae10  ARP_H9Ships and ARP_H9Central compiled
+  2026-12-08  d55d6ae8  Central: the notice where a character is kept waits until the player is in the world, and the status says when havoc9.org refuses the server
+  2026-12-08  62aec12d  Ships: a ship that brought people can be called back once its crew has left it
+  2026-12-08  e624cb55  Documentation: Return to ship, the transporter's light, and the ships' engine settings in CVARS.md
+  2026-12-08  537c87d2  Roleplay plugins compiled again from today's sources
+  2026-12-08  c35d9736  arp.cfg: the transporter's light and Return to ship, and arp_h9 0 turns both off
+  2026-12-08  d9bf7514  Ships: Return to ship in /menu, 30 seconds of standing still, in both modes (arp_h9_ships_return)
+  2026-12-08  155e4220  Changing character takes whoever waits in the transporter's light; moving ends it
+  2026-12-08  2e2746ab  The transporter's light: purple, with sounds of our own (ARP_H9Beam, arp_h9_beamfx)
+  2026-12-08  690600dd  Documentation: central_debug as the tool for all of central
+  2026-12-08  d3b3a8e3  central_debug 1.2: check and repair, who gained, all tables, pay, as it was, bring back
+  2026-12-08  076e30dc  Central: finds faults in the database and repairs them, shows every table, puts a character back to how it was
+  2026-12-08  f296c744  Discord test: long codes, so that random text in the log is never taken for one
+  2026-12-08  fe54bd52  Documentation: every setting and command, and the credits
+  2026-12-08  f1af3ea6  Documentation: the plan for ships and adventure
+  2026-12-08  2e5329c6  Staging and the VPS setup know the new files
+  2026-12-08  99f2c3b4  Keys: O stores the weapon in hand, P opens the character sheet
+  2026-12-08  79e0efb1  Dialog maker: conversations and stories for NPCs
+  2026-12-08  c091206d  central_debug: look at and change the central database
+  2026-12-08  b262ab10  Texture pack tool: clear glass
+  2026-12-08  180e8809  Weapon model tool: a simple first page and a texture editor
+  2026-12-08  919320a6  Player model tool: a simple first page and a texture editor
+  2026-12-08  4c14fb07  Texture generator: a simple first page, cut-outs, upscaling and arm poses
+  2026-12-08  7fffc589  Image to model: the guide and the licences
+  2026-12-08  fe236159  Image to model: texture, repair and checks
+  2026-12-08  51b958c8  Image to model: pose, skeleton and weights
+  2026-12-08  f3ecd04d  Image to model: depth from a picture with TripoSR
+  2026-12-08  06120fc2  Image to model: hands
+  2026-12-08  75be2016  Image to model: the body carved from the pictures
+  2026-12-08  86972c20  Image to model: a player model from a front and a back picture
+  2026-12-08  4c65c282  RepuHeavy, female and smashed: its animations are back
+  2026-12-08  b2b04067  Clear glass
+  2026-12-08  e5423800  Map: open space
+  2026-12-08  6e3cf3c0  Map parts: the cargo ship
+  2026-12-08  ef7e740d  Server plugins: match mode, chat bubbles, the plugin list and the build
+  2026-12-08  8668f1d4  Server plugins: patrols that stop and search people
+  2026-12-08  2168e557  Server plugins: shoving
+  2026-12-08  e3e07c48  Apollo RP: the core, its commands and settings
+  2026-12-08  7d0a43ce  Roleplay: hunger, talking range and props
+  2026-12-08  59b613bc  Roleplay: jail and cuffs
+  2026-12-08  19274bd2  Roleplay: town sieges with player-made factions
+  2026-12-08  e640493a  Roleplay: banks, shops, recruiters and dealers
+  2026-12-08  35c7bb7f  Roleplay: payday by the hour, and prices that move
+  2026-12-08  16b56bcd  Roleplay: /menu and the HUD
+  2026-12-08  b476c83f  Roleplay: one switch for every H9 addition (arp_h9)
+  2026-12-08  4a5a6afb  Roleplay: the inventory, searching bodies, trading and dropping
+  2026-12-08  6ec34589  Roleplay: item pictures
+  2026-12-08  09ea2e64  Roleplay: guns keep their ammunition and wear (ARP_H9Guns)
+  2026-12-08  ef5cc62a  Roleplay: trash bins to search (ARP_H9Trash)
+  2026-12-08  804386a1  Roleplay: property tax and eviction
+  2026-12-08  9efc31b9  Roleplay: a storage container in every owned home (ARP_H9Homes)
+  2026-12-08  82492afe  Roleplay: uniforms by faction, and disguises
+  2026-12-08  87e4af01  Roleplay: bounties and the wanted level (ARP_H9Wanted)
+  2026-12-08  4dd910bc  Roleplay: factions that players make (ARP_H9Factions)
+  2026-12-08  62758586  Roleplay: ships (ARP_H9Ships)
+  2026-12-08  6af40a98  Roleplay: characters of one's own, up to the limit (ARP_H9Chars)
+  2026-12-08  f321222e  Roleplay: central characters (ARP_H9Central)
+  2026-12-08  982088da  havoc9.org: the Central Admin tag, and the Communities link is hidden
+  2026-12-08  7ebe361a  havoc9.org: central admins on the admin page
+  2026-12-08  6bbc916f  havoc9.org service: the tables behind it, and which servers may use central
+  2026-12-08  5a071e0c  The relay: games that meet without open ports
+  2026-12-08  511d54da  havoc9.org service: the Central Admin tag on the forum
+  2026-12-08  33c7a1b3  havoc9.org service: career experience from character levels
+  2026-12-08  7240f8b3  havoc9.org service: site admins change factions and ships
+  2026-12-08  08a505f9  havoc9.org service: permanent death, off unless switched on
+  2026-12-08  a75ae156  havoc9.org service: factions that players make, their ranks and bank
+  2026-12-08  f6ba1f33  havoc9.org service: open space, orbit, guests and boarding from the menu
+  2026-12-08  e46db50a  havoc9.org service: ships fly from server to server
+  2026-12-08  5183d3df  havoc9.org service: central ships, crews, deeds and cargo
+  2026-12-08  0fa628d5  havoc9.org service: central characters, money and items
+  2026-12-08  e59128c0  RCBot: sources, the built DLL and the hive's routes
+  2026-12-08  3845aebd  RCBot: faces are read while the map loads
+  2026-12-08  28463b44  RCBot: the Republic's patrols stop, search and pursue
+  2026-12-08  f0a961c8  RCBot: bots fight monsters
+  2026-12-08  9c44e74f  msscript: the rest of the plugin, its guide and msscript_mm.dll
+  2026-12-08  f548f13f  msscript: scripts, sounds and effects of the ported monsters
+  2026-12-08  82442092  msscript: characters, skills and rolled gear
+  2026-12-08  90361627  msscript: martial arts, abilities, shield and the character sheet
+  2026-12-08  8439677b  msscript: monsters fight bots and turrets in every mode, and can knock a weapon away
+  2026-12-08  90f9ef31  msscript: mutants in the dark corners of the hive
+  2026-12-08  0b7bacf2  msscript: dead monsters and chests are searched like bodies
+  2026-12-08  ae93fdbb  msscript: gear is shared with Apollo RP's inventory
+  2026-12-08  b44e7566  msscript: central characters, chosen on one screen
+  2026-12-08  5427c0a5  Adventure: fuel for ships can be found
+  2026-12-08  6dd62254  Adventure: The Specialists' guns, blades and grenades as items
+  2026-12-08  f01d83d6  Adventure: the mutants, from Master Sword Classic's monsters
+  2026-12-08  2088999c  reTS: the game's side of it all, with client.dll and mp.dll
+  2026-12-08  50e53633  reTS: scoreboard, roleplay HUD, notices and window colours
+  2026-12-08  125b811b  reTS: NPCs and bots speak
+  2026-12-08  e84a62ce  reTS: the adventure's objectives, key list, abilities and event box
+  2026-12-08  184c760d  reTS: the character screen
+  2026-12-08  1381bf73  reTS: the faction window, and player-made factions as one team
+  2026-12-08  b2c3f959  Roleplay: what you can do with somebody or something, on E
+  2026-12-08  63234f77  reTS: one inventory window for roleplay and adventure
+  2026-12-08  fdea5611  reTS: the first-person body, and hands made from the player's own model
+  2026-12-08  0008a18a  Menus raise the left hand with a purple glow
+  2026-12-08  5763bf5c  reTS: travel between servers and the ship terminal's screen
+  2026-12-08  5c65cbac  reTS: ships land, take off and leave with the people aboard
+  2026-12-08  72aa6e96  TSX module: the game's new functions for plugins
+  2026-12-08  2a4cfd46  Metamod: the address a hooked function returns to
+  2026-12-08  1b590caa  Engine: xash.dll, menu.dll and ref_gl.dll built from these patches
+  2026-12-08  85baee09  Engine: the new renderer and the window font follow the patches above
+  2026-12-08  0ae39c5b  Engine: Board your ship in the multiplayer menu, and crews that meet through the relay
+  2026-12-08  52c5e6eb  Engine: the loading screen keeps moving while a map loads
+  2026-12-08  fdd206e1  Engine: one map loaded into another, with its doors, lights and glass
+  2026-12-06  3b532d45  adventure keys: Controls menu entries and COMMANDS.txt rows
+  2026-12-06  acc7709a  msscript tools: read the install list without a separate exists check
+  2026-12-06  817067d7  msscript tools: fix the three CodeQL alerts
+  2026-12-06  8bd7e230  SMAK submodule to 1.6.0, which releases the forge pack that builds adv_mars
+  2026-12-06  51e300f9  H9XASH: the adventure mode installed, with rebuilt client.dll, mp.dll and xash.dll
+  2026-12-06  b2f39b10  msscript: an adventure mode for adv_ maps, running Master Sword Classic's script engine
+  2026-12-06  e7d470a4  reTS: the adventure mode's HUD screens and map entities
+  2026-12-06  b3c96123  Engine: a dedicated server no longer crashes when it quits
+  2026-12-06  87086199  Bump actions/setup-node from 7.1.0 to 7.2.0
+  2026-12-06  ad48f78d  Patch notes: filesystem_stdio.dll's rebuild and the current client.dll and mp.dll hashes; the check reads each binary's own note
+  2026-12-05  f5f84a2c  Update maps.lst
+  2026-12-05  5ebdf6af  Engine build outputs (filesystem_stdio.dll, h9webview.dll, ENGINE.txt) from the map-titles build; MG42 cfg comments: steady only mounted (it fires unmounted, wildly)
+  2026-12-05  84e39aed  client.dll (6ee90038): your own chat bubble over your own head (cl_h9_chatbubble_own), with today's arm gestures
+  2026-12-05  b613f39b  Chat bubbles: cl_h9_chatbubble_own (1) shows your own line over your own head, drawn as other players' bubbles are (third person); the top-of-screen box is gone
+  2026-12-05  32f2dba1  MG42 reload in place, third-person gestures, kick legs in front of the world, map titles
+  2026-12-05  3a278435  h9_tsrp_hive: no waypoints on the harbour's sea bed (deep water is not a floor); the ts copy of its spawns file
+  2026-12-05  3cd0609b  New renderer: surface groups (coplanar faces share one probe and light list), own-lights-first shadow sets, shadow distance fade; ref_gl.dll and h9webview.dll from the same engine build
+  2026-12-05  63121b13  gitignore: the .dcm side files that come with downloaded player models
+  2026-12-05  8a237066  HeavyTengu: the chrome additive lens (RepuTengu's blue swirl) as the other Tengus
+  2026-12-05  df9e5494  New player model: HF_CyberOfficer (EnglishBob)
+  2026-12-05  fc202cde  Repu lenses: the clean variants (and dust/mud) get the chrome additive swirl in their own colour too, as the damaged ones; the face shows through
+  2026-12-05  8c5bd703  Credits: EnglishBob for the MG42 and the HF_Officer / HF_CyberOfficer player models
+  2026-12-05  85189b33  Playermodel tool: texture from pictures (--sheet/--front/..., MCP texture_from_pictures) through the bmp generator, its look check against the pictures and the self-repair on that path
+  2026-12-05  8b5f46c1  MG42 build: mp.dll (bea9aff3) and client.dll (62bc0801) with hip fire, gunbash, mounted poses, the new reload's sounds, caliber 16 ammo on buy
+  2026-12-05  fb85efc2  MG42: hip fire (wild), gunbash always, mounted third-person poses, energy-cell reload, ammo on buy; the new-weapon process
+  2026-12-05  00c9701f  Character from pictures: bmp_generator self-repair (poses, bend, head landmarks), look check against the pictures, --reuse/--state/--report, look command; docs\CHARACTER_FROM_PICTURES.txt
+  2026-12-05  65bc6eb4  Repu lenses: smashed lenses broken with the face showing (cracks in each variant's colour), damaged lenses get their chrome additive glow back, ghillie lenses see-through; RepuTengu CH/G/MR/O/P/R/W/W2/Y get the full damaged set (blooded, dust, mud, smashed, soot, soot_blood, stripped); HD textures upscaled for them
+  2026-12-05  a4dce6e5  MG42 p_ models turned round: the source held it backwards; 180 degrees about its up axis, the pistol grip in the hand as the M60's
+  2026-12-05  a4fb56ab  CVARS.md: regenerated (h9_mg42 and the rows that had fallen behind)
+  2026-12-05  3781c77f  Weapon 42: the red laser MG42 (mounted fire, bipod deploy, red energy cells)
+  2026-12-05  85a17277  bmp_generator sheet: dark figures on a flat backdrop cut cleanly (flatness test, edge matte, bridged backdrop left out)
+  2026-12-05  50a028f0  bmp_generator: texture sheets from AI character pictures (any pose, flat backdrop, several views; sides guessed incl. three quarter), make --sheet with pose matching, MCP server, SHEET tab
+  2026-12-05  4acd7303  gitignore: the model makers' and bmp_generator's virtual environments
+  2026-12-05  4a0be341  bmp_generator: a playermodel's textures from pictures of the character (cut-out, fit, projection, 3D fill, light evening, 8-bit BMP)
+  2026-12-05  eda81188  Repu lens: the B_Fix picture tiled where the lens UVs cover only its first 16 texels (it was stretched, showing only a corner)
+  2026-12-05  cfb83b29  Playermodel tool: look check, self-repair (texels, re-bake, upscale, texture repair model, shape), editors (paint, mesh, bones, animation), jobs in their own process, sharp-edge overlay, faster palette
+  2026-12-05  279e7636  Weapon model tool: jobs in their own process, look check, self-repair with optional upscale, paint editor
+  2026-12-05  5fa54983  New player and monster models
+  2026-12-05  33fc8473  RepuHeavy and RepuTengu: see-through lens shows the face (RepuHeavyB_Fix lens on every variant, damaged lenses dimmed)
+  2026-12-05  5f73a0d6  New player models: Kronhell, MCPD gunship, MGS Guard, Mobius private
+  2026-12-05  8c6ea1e2  RepuHeavy and RepuTengu models: lens colours
+  2026-12-05  c979ea67  Document .radio, h9_radio, h9_fallbackmodel and arp_h9_pro_anymodel
+  2026-12-05  20b50c24  Radio answers .radio on Apollo RP maps; h9_fallbackmodel picks the model drawn for a missing one (issues 37, 39)
+  2026-12-05  d3e3917c  h9_tsrp_hive: roam spots for the citizens, and a generator for any map's (issue 36)
+  2026-12-05  9921558c  Siege models: the MSR list holds every reputengu variant, Proletarians may keep any model (issue 38)
+  2026-12-05  90655b69  Upscaler: command line, MCP server, Reset to defaults, wrapping text
+  2026-12-05  7f6a0625  Playermodel Maker: borrowed stance, MCP server, Defaults buttons, wrapping text, faster preview
+  2026-12-05  d1ca81e0  Add the H9 Weapon Model Maker: any weapon mesh to Specialists v_, p_ and w_ models on a stock donor
+  2026-12-04  a1ec3122  Playermodel Maker: path B (SMD/QC and a bundled studiomdl, compared with the direct build), command line (h9pm + CLI.txt), packaging, licenses, self test, per-pane viewer cameras
+  2026-12-04  795e2b65  Playermodel Maker (work in progress): Meshy model to Specialists playermodel on the gordon skeleton, with a built in viewer
+  2026-12-04  c569fd1f  Add nodemod-goldsrc as a submodule
+  2026-12-04  5e4c8e9b  Changelog that ships with the client: tools/changelog.mjs writes H9XASH/CHANGELOG.txt from git, and the stage rewrites it on every ship
   2026-12-03  c4c5a3d3  Auto changelog generation js script
   2026-12-03  be4539bf  ORIGIN 67 and 68: the right date
   2026-12-03  427dbb32  Movement: a player can stand up where the map's standing and ducking hulls disagree (Alexandria MSR floor)

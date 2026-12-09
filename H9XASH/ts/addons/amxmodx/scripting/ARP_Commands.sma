@@ -5,6 +5,8 @@
 #include <ApolloRP>
 #include <ApolloRP_Chat>
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Pay>
+#include <ApolloRP_H9Wanted>
 
 new g_EmployMenu[] = "ARP_EmployMenu"
 new g_FineMenu[] = "ARP_FineMenu"
@@ -58,6 +60,10 @@ public plugin_init()
 	ARP_RegisterCmd("arp_addjob","CmdAddJob","(ADMIN) <name> <salary> <access> - adds job")
 	ARP_RegisterCmd("arp_deletejob","CmdDeleteJob","(ADMIN) <name> - deletes a job")
 	ARP_RegisterCmd("arp_setjobright","CmdSetJobRight","(ADMIN) <name> <rights> - sets user's job rights")
+	
+	// H9: a player's command only: the server's of the same name is msscript's own
+	ARP_AddCommand("msscript_monster_place","(ADMIN) <monster> - puts a monster where you look; without one: the monsters of this map")
+	register_clcmd("msscript_monster_place","CmdMonsterPlace",-1,"(ADMIN) <monster> - puts a monster where you look")
 	
 	register_menucmd(register_menuid(g_EmployMenu),MENU_KEY_1|MENU_KEY_2,"EmployHandle")
 	register_menucmd(register_menuid(g_FineMenu),MENU_KEY_1|MENU_KEY_2,"FineHandle")
@@ -210,7 +216,7 @@ public CmdAddJob(id,level,cid)
 	
 	if(ARP_AddJob(Arg,Salary,Access))
 	{
-		client_print(id,print_console,"Job %s added to database with salary $%d/hr and access %s.",Arg,Salary,AccessStr)
+		client_print(id,print_console,"Job %s added to database with salary $%d/hr and access %s.",Arg,ARP_H9_PerHour(Salary),AccessStr)
 		
 		new Name[33],Authid[36]
 		get_user_name(id,Name,32)
@@ -218,7 +224,7 @@ public CmdAddJob(id,level,cid)
 		
 		show_activity(id,Name,"Add job ^"%s^"",Arg)
 		
-		ARP_Log("Cmd: ^"%s<%d><%s> add job ^"%s^" (salary ^"$%d/hr^") (access ^"%s^")",Name,get_user_userid(id),Authid,Arg,Salary,AccessStr)
+		ARP_Log("Cmd: ^"%s<%d><%s> add job ^"%s^" (salary ^"$%d/hr^") (access ^"%s^")",Name,get_user_userid(id),Authid,Arg,ARP_H9_PerHour(Salary),AccessStr)
 	}
 	
 	return PLUGIN_HANDLED
@@ -270,6 +276,44 @@ public CmdDeleteJob(id,level,cid)
 	ARP_Log("Cmd: ^"%s<%d><%s> delete job ^"%s^"",Name,get_user_userid(id),Authid,JobName)
 	
 	show_activity(id,Name,"Delete job ^"%s^"",JobName)
+	
+	return PLUGIN_HANDLED
+}
+
+// H9: msscript puts the monster there and answers in the admin's console (msscript\src\plugin\place.cpp)
+public CmdMonsterPlace(id)
+{
+	if(!is_user_connected(id))
+		return PLUGIN_HANDLED
+	if(!ARP_IsAdmin(id))
+	{
+		client_print(id,print_console,"You have no access to this command")
+		return PLUGIN_HANDLED
+	}
+	if(!cvar_exists("msscript_noclip_hide"))
+	{
+		client_print(id,print_console,"This server does not run the adventure plugin, which has the monsters")
+		return PLUGIN_HANDLED
+	}
+	
+	new Args[64],Name[33],Authid[36]
+	read_args(Args,63)
+	trim(Args)
+	remove_quotes(Args)
+	for(new i;Args[i];i++)
+		if(!isalnum(Args[i]) && Args[i] != ' ' && Args[i] != '_' && Args[i] != '/')
+		{
+			client_print(id,print_console,"A monster's name has letters, digits and _")
+			return PLUGIN_HANDLED
+		}
+	
+	server_cmd("msscript_monster_place ^"%s^" %d",Args,id)
+	if(Args[0])
+	{
+		get_user_name(id,Name,32)
+		get_user_authid(id,Authid,35)
+		ARP_Log("Cmd: ^"%s<%d><%s><>^" placed a monster (%s)",Name,get_user_userid(id),Authid,Args)
+	}
 	
 	return PLUGIN_HANDLED
 }
@@ -983,7 +1027,7 @@ public CmdSay(id,Mode,Args[])
 	}
 	else if(equali(Args,"/fine",5))
 	{
-		if(!ARP_IsCop(id))
+		if(!h9_is_law(id))
 		{
 			client_print(id,print_chat,"[ARP] You have no access to this command.")
 			return PLUGIN_HANDLED
@@ -1141,7 +1185,7 @@ public CmdChangeMoney(id,level,cid)
 	read_argv(2,Arg,31)
 	Money = str_to_num(Arg)
 	
-	new Name[33],AdminName[33],Wallet = ARP_GetUserWallet(id)
+	new Name[33],AdminName[33],Wallet = ARP_GetUserWallet(Target)
 	get_user_name(Target,Name,32)
 	get_user_name(id,AdminName,32)
 	
@@ -1198,7 +1242,7 @@ public CmdChangeBank(id,level,cid)
 	read_argv(2,Arg,31)
 	Money = str_to_num(Arg)
 	
-	new Name[33],AdminName[33],Bank = ARP_GetUserBank(id)
+	new Name[33],AdminName[33],Bank = ARP_GetUserBank(Target)
 	get_user_name(Target,Name,32)
 	get_user_name(id,AdminName,32)
 	
@@ -1421,7 +1465,7 @@ public CmdEmploy(id,level,cid)
 	
 	ARP_Log("Cmd: ^"%s<%d><%s><>^" offer job ^"%s<%d><%s><>^" (job ^"%s^") (jobid ^"%d^")",AdminName,get_user_userid(id),AdminAuthid,Name,get_user_userid(Target),Authid,JobName,JobID)
 	
-	format(Menu,255,"ARP Employment Offer^n^n%s has offered you^na job:^n^nName: %s^nSalary: $%d/h^n^n1. Accept^n2. Decline",AdminName,JobName,Salary)
+	format(Menu,255,"ARP Employment Offer^n^n%s has offered you^na job:^n^nName: %s^nSalary: $%d/h^n^n1. Accept^n2. Decline",AdminName,JobName,ARP_H9_PerHour(Salary))
 	
 	g_JobID[Target] = JobID
 	g_Employer[Target] = id

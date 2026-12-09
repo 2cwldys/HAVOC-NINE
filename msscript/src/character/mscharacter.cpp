@@ -22,6 +22,7 @@
 #include "logfile.h"
 #include "MSCharacter.h"
 #include "Script.h"
+bool MSChar_CentralFile(CBasePlayer *pPlayer, char *pszOut, int Size); // character.cpp
 #endif
 
 #ifndef _WIN32
@@ -55,6 +56,8 @@ const char *GetSaveFileName(int iCharacter, CBasePlayer *pPlayer)
 	static char cFileName[MAX_PATH];
 
 #ifdef MSSCRIPT // msscript: a TS server's characters, in msscript/save, by the id MSHost_CharacterID gives the player
+	if (MSChar_CentralFile(pPlayer, cFileName, MAX_PATH)) // a central character's (character.cpp): never beside the server's own
+		return cFileName;
 	_snprintf(cFileName, MAX_PATH, "%s/msscript/save/%s_%i.char", EngineFunc::GetGameDir(), MSHost_CharacterID(pPlayer).c_str(), iCharacter + 1);
 	ReplaceChar(cFileName, ':', '-');
 #elif defined(VALVE_DLL)
@@ -200,7 +203,14 @@ bool chardata_t::ReadHeader1(byte DataID, CPlayer_DataBuffer &m_File)
 {
 	if (DataID == CHARDATA_HEADER1)
 	{
+#ifdef MSSCRIPT // msscript: a file that ends in its header is not read, and every text of the header ends
+		if (!m_File.Read(static_cast<savedata_t *>(this), sizeof(savedata_t)))
+			return false;
+		Name[sizeof(Name) - 1] = Race[sizeof(Race) - 1] = MapName[sizeof(MapName) - 1] = NextMap[sizeof(NextMap) - 1] = 0;
+		OldTrans[sizeof(OldTrans) - 1] = NewTrans[sizeof(NewTrans) - 1] = SteamID[sizeof(SteamID) - 1] = Party[sizeof(Party) - 1] = 0;
+#else
 		m_File.Read(this, sizeof(savedata_t)); //[HEADER}
+#endif
 
 		if (!IsValidCharVersion(Version))
 			return false;

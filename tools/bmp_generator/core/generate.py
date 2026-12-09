@@ -26,7 +26,7 @@ FULL = 0.25          # from this weight on a texel takes the pictures' colour al
 
 @dataclass
 class Options:
-    fill: str = "auto"            # auto, own, surface, mirror
+    fill: str = "auto"            # auto, own, surface, mirror, character (mirror, else surface: never the model's own picture)
     even_light: bool = True
     pad: int = -1                 # texels to grow the islands by; -1 = by the picture's size
     depth_px: int = 1024
@@ -139,7 +139,9 @@ def run(sub, pictures: list, opt: Options | None = None, log=print, progress=Non
         fcol = C / np.maximum(W, 1e-12)[:, None]
         fseen = W > 1e-6
         mode = opt.fill if opt.fill != "auto" else default_fill(s)
-        base_mode = mode if mode in ("own", "surface") else default_fill(s)
+        # "character": mirrored where the other side was seen, else spread from the character's own seen colours; the model's
+        # own picture is never kept (a stock model's coat must not show through the character's)
+        base_mode = "surface" if mode == "character" else (mode if mode in ("own", "surface") else default_fill(s))
         if base_mode == "own" and s.own is None:
             base_mode = "surface"
         blend_t = covered & (per < FULL)
@@ -147,7 +149,7 @@ def run(sub, pictures: list, opt: Options | None = None, log=print, progress=Non
         Fv = np.zeros((nf, 3))
         mirrored_f = np.zeros(nf, dtype=bool)
         if need.any() and fseen.any():
-            if mode == "mirror":
+            if mode in ("mirror", "character"):
                 mc, found = FL.mirror_fill(fr.P[fseen], fcol[fseen], W[fseen], fr.P[need], lo, hi, mid_x)
                 idx = np.nonzero(need)[0]
                 Fv[idx[found]] = mc[found]

@@ -40,6 +40,11 @@ place from the first second, on a Steam hlds server and on H9XASH alike.
   roleplay names         the game as it ships, whatever else the     deathmatch
                          name says: rp_ or tsrp_ at the start, or
                          _rp_ or _tsrp_ anywhere (h9_tsrp_hive)
+  adv_<name>             the adventure: characters, monsters and      its own
+                         strikes (msscript\README.md, MSSCRIPT.txt)
+
+Apollo RP runs on roleplay and adventure maps. Whether such a map plays with HAVOC 9's central
+characters is another list: ARP_CENTRAL.txt, "The central maps".
 
 CAPTURE THE BRIEFCASE AND CAPTURE THE FLAG are one game in TS. Its flag is the briefcase: a map carries
 two ts_briefcase entities, one a team (ownerteam 1 and 2), and whoever carries the enemy's to their own
@@ -518,6 +523,18 @@ Build and compile the map as for any TS map, then:
 
   8. THE DISCORD CARD shows a picture of the map when the HAVOC 9 Discord application has an
      art asset named after the map (docs\RICH_PRESENCE.txt).
+
+
+THE TITLE AND THE LOADING PICTURE
+
+  The map list shows a title beside each map. It is the "message" key of the map's worldspawn
+  (python tools\map_title.py <map.bsp> "<title>" sets it in a compiled map). A ts_ map is "The
+  Specialists 3.0". Any other map without one has the title ts\maptitles.txt gives it, one line
+  a map:  mymap "My Map".  A map that is not in there gets one made from its file name.
+
+  The loading screen shows ts\gfx\h9maps\<map>.png. For h9_<mode>_<place> a <place>.png does
+  for all its modes (hive.png). About the shape of the window is best: it fills the screen.
+  A map without a picture has the menu's background.
 
 
 4. PER-MAP CONFIGS

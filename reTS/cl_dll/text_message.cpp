@@ -31,6 +31,7 @@
 #include "parsemsg.h"
 
 #include "vgui_TeamFortressViewport.h"
+#include "ms/eventlog.h" // H9: MSEventLog_ArpLine
 
 DECLARE_MESSAGE(m_TextMessage, TextMsg);
 
@@ -229,7 +230,9 @@ bool CHudTextMessage::MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf
 
 	case HUD_PRINTTALK:
 		safe_sprintf(psz, MSG_BUF_SIZE, msg_text, sstr1, sstr2, sstr3, sstr4);
-		gHUD.m_SayText.SayTextPrint(ConvertCRtoNL(psz), 128);
+		ConvertCRtoNL(psz);
+		if (!MSEventLog_ArpLine(psz)) // H9: Apollo RP's own lines stand in the event log (ms/eventlog.cpp)
+			gHUD.m_SayText.SayTextPrint(psz, 128);
 		break;
 
 	case HUD_PRINTCONSOLE:

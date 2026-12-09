@@ -44,6 +44,17 @@ with this install -- with additive changes:
      the teams each is hostile to and the towns it keeps to in tsrp_roambots_factions, fight those teams
      whatever the insurgency is, never their own team (not even an attacker of it), fight armed, and walk
      to goals inside their towns (tsrp_roambots_town_boxes); a bot not listed is a citizen (see CHANGE 15)
+ 14. Monsters: a monster of the adventure plugin (msscript) that fights players is every bot's enemy, on every
+     map: a roleplay map's citizens and faction bots, a match's two sides, an adventure map's bots (see CHANGE 16)
+ 15. Less work in one frame: bots that died together respawn one after another, a joining bot opens one profile
+     and no reputation file twice, and the faces of a map's bots are loaded with the map (see CHANGES 17 to 19)
+ 16. Bots that join finished, orders and the law: tsrp_roambots settles a bot's name, face and team before it joins, sets a bot
+     on a player or has it walk up to him, and Apollo RP's ARP_H9Wanted says whom a faction's bots attack on sight and whom
+     nobody does (see CHANGE 20)
+ 17. Following and hunters: a faction's bot goes with the player tsrp_roambots names, and one that is set on a player and hostile
+     to no team runs to him and fights nobody else but its attackers (see CHANGE 21)
+ 18. The sides of a siege: a faction's bot tells the player-made factions apart, which share a team, by the side tsrp_roambots
+     gives for each client, and a bot in a siege goes to the waypoints behind the gates (see CHANGE 22)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -834,6 +845,137 @@ progress check and the unstick request, every other cvar.
 
 
 ===============================================================================
+CHANGE 16: MONSTERS (rcbot-ts-monsters.patch)
+===============================================================================
+
+    EntityIsHostileMonster, EntityOrigin -- util.cpp, bot.h
+    MonstersAbout, CBot::MonsterThink, CBot::IsEnemy, RoamWantsFight, RoamFightsArmed, SpawnInit, Think -- bot.cpp, bot.h
+    the inputs of the TS weapon choice -- bot.cpp
+
+The adventure plugin (msscript) puts monsters into a map: an adventure's own, and mutants on roleplay maps and in the other
+game modes. They attack bots as they attack players. RCBot takes a monster for an enemy only in the mods it knows monsters of,
+so a TS bot stood and was killed. The plugin knows which monster is hostile, so it says so and RCBot applies it:
+
+    noise3 of the monster      "ms_hostile" while it lives and fights players. The field is the server's alone, no client gets
+                               it. A shopkeeper, or a monster that is the players' friend, has no mark
+    msscript_hostiles          how many are marked now; read twice a second, so that a server with none does no work
+
+msscript_botfight 0 (the plugin's cvar) takes the marks away, and nothing here changes how any bot plays; nor does it without
+the plugin, whose cvar then reads 0.
+
+  - IsEnemy: a marked monster that lives, can be hurt and is drawn is an enemy. It comes ahead of the roamers' rules and of the
+    teams, so it holds for every bot.
+  - MonsterThink: a bot without an enemy that loses health to a marked monster, or to what one threw (the inflictor's owner),
+    turns to it. Its eyes and IsEnemy do the rest.
+  - RoamWantsFight: a roamer looks for a fight while any monster is marked.
+  - RoamFightsArmed: a citizen that holds a gun uses it on a monster; one with a hand weapon or its fists fights with those.
+  - EntityOrigin: a marked monster's is the middle of its box. Its own origin is at its feet, and a bot shot the floor.
+  - The weapon choice divided by the enemy's maxspeed, which a monster does not have: 320 then.
+
+Not touched: whom a bot takes for an enemy among players and turrets, the walk, every other mod.
+
+
+===============================================================================
+CHANGES 17 TO 19: LESS WORK IN ONE FRAME (rcbot-ts-load.patch)
+===============================================================================
+
+    CHANGE 17  Think -- bot.cpp; the profile of a new bot -- bot_commands.cpp
+    CHANGE 18  RepFile, AddLoadRep, WriteToFile -- bot_rep.cpp
+    CHANGE 19  CBotGlobals::LoadFaces -- globals.cpp, bot.h; the new bot's model -- bot_commands.cpp
+
+  17. TS bots asked for their respawn all in the frame their wait ended. One respawn and what the plugins do with it
+      cost the server 5 to 25 ms, so a wave was one long frame. After a respawn that worked the next bot waits 0.1 s.
+      A bot that joins opens the profile it has drawn, not every profile of the list.
+  18. A join read every bot's reputation file once for each player in the game. Each file is read once and kept; a
+      reputation the file already has is not written.
+  19. A player model that is not loaded with the map is read from the disk by every player's game, skin and all, in the
+      frame somebody who wears it is first seen. Where no teams are played (mp_teamplay 0) 12 of the bots' models, drawn
+      at random, are loaded at the map's start, and bots without a model of their own wear one of those. With teams the
+      game or a plugin dresses the bots.
+
+
+===============================================================================
+CHANGE 20: BOTS THAT JOIN FINISHED, ORDERS AND THE LAW (rcbot-ts-roam-law.patch)
+===============================================================================
+
+    BotFunc_AddBot -- bot_commands.cpp
+    RoamReadPairs, LawSpares, LawWants -- bot.cpp (CHANGE 8's settings, read once a second)
+    CBot::RoamLivingClient, RoamTarget, RoamWalkUp, RoamSeek, RoamIsEnemy, RoamWantsFight, RoamThink, IsEnemy -- bot.cpp, bot.h
+
+Joining. Every change of a player's name, model or team is told to every client. tsrp_roambots.sma (1.9) therefore settles what a bot is
+before it asks for it, in three cvars that RCBot takes for the next bot it makes, and empties, while tsrp_roambots_active is on:
+
+    tsrp_roambots_next_name    its name
+    tsrp_roambots_next_face    its model
+    tsrp_roambots_next_team    its team's name (the userinfo key "team", which TS reads when a player enters the game)
+
+Empty, as without the plugin, RCBot names and dresses the bot itself.
+
+Orders. Two cvars the plugin sets, "<bot>:<player>" edict indices with a space between:
+
+    tsrp_roambots_targets      the bot fights this player, whatever team either is on, and goes to him: a shoved bot, or a patrol whose
+                               order he walked away from. Off the list, he is let be
+    tsrp_roambots_walkup       the bot walks up to this player and stands before him, without a fight: a patrol that takes a weapon
+
+RoamSeek takes the waypoints to the player, and the last stretch straight when nothing is between them.
+
+The law. Two cvars Apollo RP's ARP_H9Wanted sets, for every TS bot, roaming or not:
+
+    arp_h9_wanted_for          "<player>:<teams>": the bots of those teams (bit 0 team 1, bit 1 team 2) attack him on sight
+    arp_h9_wanted_spare        the players no bot attacks: they are in cuffs or in jail
+
+LawSpares goes before everything, LawWants before the factions' rule (CHANGE 15) and the team test (CHANGE 1).
+
+Not touched: the walk, the pause, the attacker's memory, the factions' hostility and towns. With the cvars empty or not there, nothing here
+changes how any bot plays.
+
+
+===============================================================================
+CHANGE 21: FOLLOWING A PLAYER, AND HUNTERS (rcbot-ts-roam-follow.patch)
+===============================================================================
+
+    CBot::RoamLeader, RoamFollows, RoamStraightTo, RoamFollowOn, RoamHunts, RoamRuns -- bot.cpp, bot.h
+    CBot::RoamLookForNewTasks, RoamSeek, RoamNoteAttacker, RoamIsEnemy, the roamers' walk -- bot.cpp
+
+Following. A cvar tsrp_roambots.sma sets, "<bot>:<player>" edict indices with a space between:
+
+    tsrp_roambots_follow       the bot goes with this player, and fights as it does on its own
+
+It takes the waypoints to him, and goes straight when he is near and nothing is between them. Within 140 units of him it stands and looks
+about, beyond 200 it goes on, beyond 260 it runs. A fight, a target (tsrp_roambots_targets) and an errand (tsrp_roambots_walkup) go first.
+
+Hunters. A faction's bot that tsrp_roambots_factions makes hostile to no team and tsrp_roambots_targets sets on a player runs to him and
+fights him, and whoever attacks it, a bot too. It leaves the others alone whom ARP_H9Wanted has its team attack on sight.
+
+With tsrp_roambots_follow empty or not there, and no such bot, nothing here changes how any bot plays.
+
+
+===============================================================================
+CHANGE 22: THE SIDES OF A SIEGE (rcbot-ts-roam-sides.patch)
+===============================================================================
+
+    RoamSide -- bot.cpp
+    CBot::RoamIsEnemy, RoamNoteAttacker, RoamGoalIn -- bot.cpp
+
+All player-made factions of Apollo RP are on team 4, so the team field does not tell them apart. A cvar tsrp_roambots.sma sets,
+"<client>:<side>" with a space between, does:
+
+    tsrp_roambots_sides        the side of everybody on team 4: 5 to 30 a faction, 31 a side that is nobody's enemy
+
+RoamSide gives a client's side: his team, or on team 4 his number from that cvar. A faction roamer (CHANGE 15) compares sides where it
+compared teams, and the hostile bits of tsrp_roambots_factions are bit (side - 1). So two bots of one faction are friends, and two of
+different factions fight when the plugin says so. Who is on team 4 and not listed yet is nobody's enemy. While the citizens fight for the
+two sides of a siege the plugin lists them in tsrp_roambots_factions as well, and the rules of a faction roamer are theirs.
+
+THE PLACES. While a siege lasts the plugin keeps the bots of both sides to the town in siege, with the towns of tsrp_roambots_factions
+(CHANGE 15). To a bot in a siege it adds 256 (ROAM_SIEGE) to them: its goals may then be waypoints that "open later" too. Those stand behind
+the police gates, which are shut in peace, and export-map's siegespots.mjs lays them. No other roamer is sent there. A path still leads to
+one only while nothing shut is in between (bot_navigate.cpp, as before).
+
+With tsrp_roambots_sides empty or not there, and no town bits of 256, nothing here changes how any bot plays.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -853,12 +995,17 @@ REBUILDING
     git apply rcbot-ts-mech.patch
     git apply rcbot-ts-roam-teams.patch
     git apply rcbot-ts-roam-factions.patch
+    git apply rcbot-ts-monsters.patch
+    git apply rcbot-ts-load.patch
+    git apply rcbot-ts-roam-law.patch
+    git apply rcbot-ts-roam-follow.patch
+    git apply rcbot-ts-roam-sides.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirteen together give, file for file, the source in src\;
+In this order. The eighteen together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all thirteen, CHANGE 15, CHANGE 14 and CHANGE 13 included.
+all eighteen, CHANGE 22 included.
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

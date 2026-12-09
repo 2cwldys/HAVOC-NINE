@@ -1,0 +1,29 @@
+diff --git a/metamod/src/mem_utils.cpp b/metamod/src/mem_utils.cpp
+--- a/metamod/src/mem_utils.cpp
++++ b/metamod/src/mem_utils.cpp
+@@ -50,7 +50,8 @@ char *static_allocator::find_pattern(char *pattern, size_t len)
+ {
+ 	for (auto p : m_pages) {
+ 		for (char *c = (char *)p, *e = c + Pagesize - len; c < e; c++) {
+-			if (mem_compare(c, pattern, len))
++			// exact: the pattern holds an address, and a 2A byte in it is no wildcard here
++			if (!Q_memcmp(c, pattern, len))
+ 				return c;
+ 		}
+ 	}
+diff --git a/metamod/src/metamod.cpp b/metamod/src/metamod.cpp
+--- a/metamod/src/metamod.cpp
++++ b/metamod/src/metamod.cpp
+@@ -489,8 +489,11 @@ static void meta_collect_fix_data(uint32* const esp, std::vector<fixdata_t>& dat
+ 	do raddr--;
+ 	while (!mem_compare(raddr, pattern2, sizeof pattern2 - 1));
+ 
++	// 66 0F D6 0C 24               movq    mmword ptr [esp], xmm1 ; a backup at offset 0 has no displacement
+ 	uint32 mg_backup;
+-	if (raddr[3] == 0x4C)
++	if (raddr[3] == 0x0C)
++		mg_backup = 0;
++	else if (raddr[3] == 0x4C)
+ 		mg_backup = *(uint8 *)&raddr[sizeof pattern2 - 1];
+ 	else
+ 		mg_backup = *(uint32 *)&raddr[sizeof pattern2 - 1];

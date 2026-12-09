@@ -1,0 +1,120 @@
+CONTEXTUAL ANIMATIONS
+=====================
+
+A hand that does something because of what the player is doing. The player sees it on his view model, everyone else on
+his model. There is one so far, the WRIST: while a window or menu of Apollo RP is open for a player, his left forearm
+comes up as if to look at a watch, the fist closed, a purple light on the wrist and a faint beam of it to the window. It
+goes down when the last one closes. A soft sound goes with each way; the others hear it quietly from where he stands, up
+to about 400 units away.
+
+
+1. SWITCHES
+-----------
+
+  arp_h9_wrist      server (arp.cfg ships 1; 0 in the plugin, as stock Apollo RP). Read live. arp_h9 0 turns it off too.
+  cl_h9_wrist       client, 1, saved: my own view model and my own sounds. The others see mine either way.
+  cl_h9_gestures    client, 1, saved: the moves and sounds of the players I see (the MG42's reload and bipod as well).
+  h9_anim           server command, see 4. "h9_anim list" says who shows what and why not.
+
+The light's purple follows the player's theme colour (cl_h9_vgui_r, _g, _b), like the windows.
+
+
+2. WHEN THE WRIST IS UP
+-----------------------
+
+One rule, no list of menus: it is up while any of these is open, and stays up from one to the next.
+
+  a window the client draws itself   H9ArpWindow_IsUp() in cl_dll\h9_ctxanim.cpp: the inventory with its trade and search,
+                                     and the context menu
+  a menu of AMX Mod X                drawn as text or as an H9 panel, put up by a plugin that includes ApolloRP.inc:
+                                     shopkeepers, terminals, items, jobs, doors
+
+A menu of any other plugin (admin, vote, map chooser) does not raise it. A page shown with show_motd does not either: the
+server is never told when that is closed.
+
+It is down, and the window still opens as ever, for a Mech, a player who is dead, watching, driving, handcuffed, tied or in
+a stunt; for 1.2 seconds after a shot or a reload and 0.8 after a hit, after which it comes up again if the window is still
+open. What the others see changes at most every 0.4 seconds, whatever a client sends.
+
+A MECH shows none of these animations: no hand, no light, no beam, no sound, in either view. The match mode's mark
+(pev->fuser4, which the weapons read) stops it in the game library; the client also asks EV_ShooterIsMech (ev_ts.cpp, the
+test of the Mech's gun sounds), and reads the player model: one whose forearm ends in a gun or a claw has no hand to raise.
+That last test needs no name, so a new machine is covered by its shape.
+
+A NEW WINDOW GETS THE WRIST LIKE THIS
+  a menu in a plugin     nothing to do. Include ApolloRP.inc as every Apollo RP plugin does and use show_menu or
+                         menu_display: ApolloRP_H9Anim.inc, its first include, puts two functions in their place that show
+                         the menu and then tell ARP_H9Anim. A plugin compiled before that include existed must be compiled
+                         again.
+  a window in client.dll add its "is it open" to H9ArpWindow_IsUp(). The window needs that line for its mouse cursor
+                         anyway (TeamFortressViewport asks the same function). The beam goes to the window that is moved
+                         or in focus: the window says where it lies with H9Win_Show (h9_windows.h).
+
+
+3. HOW IT WORKS
+---------------
+
+FIRST PERSON. The view model's own left arm is posed again, after the engine has set its bones and before it is drawn, so
+there is never a third hand and the arm wears whatever h9_customhands gives the player. The arm leaves the weapon, sinks out
+of the picture and comes up as the pose; the weapon and the right hand turn a little aside. A second gun or a clip in the
+left hand stays out of sight meanwhile. One number, 0 to 1, runs the whole move, so a window closed half way turns it back
+from where it is. A view model with no left arm raises nothing.
+
+THIRD PERSON. The arm of the player's model is bent to a place given in arm lengths from the shoulder, on top of whatever
+the model does (walking, crouching, any weapon pose), and the hand is closed: by its finger bones, or where the hand is one
+stiff piece, by rolling its vertices into the palm for the time of the draw.
+
+Bones are found by the skeleton's shape, never by a name; h9_ctxanim_pose.h says how, and has no engine in it.
+
+THE NETWORK. The client sends "h9anim <number>" when its window opens or closes. What the others see is that number, after
+the server's rules, in the player's playerclass: 4 bits, sent when it changes and only about players in view. It is a state
+and not an event, so a late joiner or one who comes round the corner sees the arm up at once. On a rally map playerclass is
+the car's class; a car shows no animation. The player's own game reads the physinfo key h9an. A client without the feature
+ignores both; its player still raises the wrist for the others when he has a menu, for 30 seconds at most.
+
+  common\h9_ctxanim_kinds.h            the list of animations, the bits of h9an
+  cl_dll\h9_ctxanim_table.h            THE TABLE: one row an animation, with its poses, times, light and sounds
+  cl_dll\h9_ctxanim_pose.h             what a row does to the bones
+  cl_dll\h9_ctxanim.cpp                when the wrist is wanted, the progress, light, beam and sounds
+  dlls\h9_ctxanim.cpp                  the server's rules and h9_anim
+  ARP_H9Anim.sma, ApolloRP_H9Anim.inc  Apollo RP's menus, handcuffs and rope
+  sprites\h9_ctxglow.spr               the light (modelling\make-ctxglow-sprite.py)
+  sound\h9\ctx\wrist_up.wav, _down     the sounds (modelling\make-wrist-sounds.py)
+
+
+4. ADDING AN ANIMATION
+----------------------
+
+Two things: a row and a trigger. Say it is a phone held to the ear.
+
+  1. common\h9_ctxanim_kinds.h: add H9CA_PHONE before H9CA_COUNT (15 at most).
+  2. cl_dll\h9_ctxanim_table.h: add its row in the same place. Copy the wrist's and change:
+       up, down              seconds each way
+       view pose             the view model's space: x forward, y left, z up, the eye at 0. wrist is where the wrist comes to,
+                             along the way the forearm points, back the way the back of the hand faces; bend the hand to the
+                             palm; curl the fingers' three joints (0 0 0 is a flat hand, 72 98 62 a fist); thumb; side and
+                             rise two places out of the picture; then how the weapon turns aside
+       player pose           wrist from the shoulder in arm lengths, forward, left, up; elbow the side it bends to; bend, curl
+                             and thumb as above; fist the roll of a hand without finger bones (0 leaves it open, 245 closes
+                             it); nod and look turn the head
+       light, beam, sounds   0 0 0, false and NULL for none
+  3. The trigger, one of:
+       a plugin              server_cmd("h9_anim play %d %d %.1f", id, 2, 4.0): animation 2 for 4 seconds. Without the
+                             seconds it stays until "h9_anim play <slot> 0".
+       the client            let it ask in H9CA_ClientMayAsk, and want it in Mine() in h9_ctxanim.cpp.
+     The blocks of section 2, the Mech among them, hold for every animation with no further work.
+  4. Look at it without the game: build the target ctxanim_test, then
+       ctxanim_test view <game>\models                 every view model: the arm found, no jump in the sweep
+       ctxanim_test player <game>\models\player        every player model, and the file put back after the draw
+     and "ctxanim_test pose ..." writes one posed model for a picture (tests\ctxanim_test.cpp says the format).
+
+The server command:
+  h9_anim on <0|1>                   the animations on this map; a map starts with them off, ARP_H9Anim turns them on
+  h9_anim menu <slot> <0|1>          a menu of Apollo RP is on the player's screen
+  h9_anim hold <slot> <0|1>          his hands are not free
+  h9_anim play <slot> <kind> [secs]  start one; kind 0 ends it
+  h9_anim list                       who shows what
+
+Good next ones: a phone at the ear; the radio at the shoulder while ARP's radio is spoken into; a hand held out when goods
+or money change hands; the palm on a terminal; both the searched player's hands up. The last needs the right arm as well,
+which h9_ctxanim_pose.h does not move.

@@ -251,7 +251,13 @@ export function createPreset(deps) {
    * Whether rated play may count on a server: what it runs is the official preset. The call that asks is
    * signed with the server's key, so it is enrolled; a roleplay map is compete.js's own check.
    */
-  const rated = (server) => compliance(q.row.get(server)).ok;
+  const rated = (server) => official(server).ok;
+
+  /** Whether what a server runs is the official preset, on any map, a roleplay one too: { ok, why }. The central ARP database asks (arp.js). */
+  function official(server) {
+    const { ok, why } = compliance(q.row.get(server));
+    return { ok, why };
+  }
 
   /**
    * What a report says for the verdict: its "plugins" are kept (an unusable list is kept as unusable),
@@ -351,5 +357,5 @@ export function createPreset(deps) {
     }));
   }
 
-  return { verdict, rated, noteReport, publicText, adminView, registerAdmin, reload: load, size };
+  return { verdict, rated, official, noteReport, publicText, adminView, registerAdmin, reload: load, size };
 }

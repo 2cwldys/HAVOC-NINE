@@ -50,8 +50,9 @@ console.log(`${Object.keys(pack.files).length} installed file(s) from ${shas.len
 let copied = 0, missing = 0, bytes = 0;
 const sums = [];
 for (const sha of shas) {
-  const from = path.join(BLOBS, `${sha}.tga`);
-  if (!fs.existsSync(from)) { missing++; continue; }
+  // an upscale, or a picture made here (art.mjs)
+  const from = [BLOBS, path.join(WORK, "art")].map((d) => path.join(d, `${sha}.tga`)).find((f) => fs.existsSync(f));
+  if (!from) { missing++; continue; }
   const size = fs.statSync(from).size;
   bytes += size;
   sums.push(`${sha}  hd/${sha.slice(0, 2)}/${sha}.tga`);

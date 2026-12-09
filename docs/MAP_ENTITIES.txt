@@ -8,6 +8,24 @@
  TARGETNAME carries the meaning -- and in one place a spawnflag. Names match
  case-insensitively, but always as a WHOLE name.
 
+ Ships are the exception. They have two entities of their own, both in
+ ts_fgd.fgd, so a map editor shows their keys:
+   info_h9_dock      a landing pad: its middle, on the floor
+                     (SPACEDOCK_MEASUREMENTS.txt)
+   info_h9_subbsp    puts a second BSP, a ship or an area, at this point, with
+                     its own doors and lights. Its key "bsp" is the file, such
+                     as maps/ships/cargoship.bsp. "instance" is put before the
+                     names inside, so that two copies do not work each other's
+                     doors (ARP_SHIPS.txt)
+
+ A map can also say what weather it has (WEATHER.txt, 2 and 3):
+   worldspawn key h9_weather   what it can have, in words: rain storm snow
+                     blizzard fog sandstorm, all, clear, or off for none. The
+                     host's list configs\h9_weather_maps.ini goes before it
+   worldspawn key weather      "clear;rain;snow": always one of these
+   mstrig_weather    sets a weather when it is triggered
+   weatherchange_<name>        a targetname: used when that weather begins
+
  The matching cvars live in ts_matchmode.cfg; the matching commands (amx_tsm_obj,
  amx_tsm_siege) are documented in COMMANDS.txt.
 
@@ -291,3 +309,23 @@
    amx_tsm_siege_fuse     -- set the planted charge off at once
    amx_tsm_siege_alarm    -- the raid siren, forced on
    amx_tsm_siege_reset    -- everything back to zero
+
+
+ ===============================================================================
+  7. APOLLO RP: THE PLACES OF A TOWN'S SIEGE  --  targetname  siege_attack_<town>
+     and  siege_defend_<town>
+ ===============================================================================
+
+  On a roleplay map with towns (siege.ini) the bots of a siege appear at places
+  that export-map\siegespots.mjs finds by itself (ARP_SIEGE.txt, 16). To choose
+  places yourself, put an info_target there:
+
+    classname    info_target
+    targetname   siege_attack_pc   a place of the side that attacks the town pc
+                 siege_defend_pc   a place of the side that holds it
+    origin       where it is: the place is the bots' waypoint nearest to it
+
+  pc is the town's key in siege.ini. The tool takes these first, up to 16 for
+  each side, and fills the rest; it leaves out one that has no waypoint near it.
+  Only the tool reads them: run it again after the map is built. The game does
+  nothing with them.

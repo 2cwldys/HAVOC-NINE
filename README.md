@@ -100,6 +100,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 | **Race and Rally** | `rc_` | A map with a `race_rules` entity runs a race: a countdown, checkpoints in order, laps and places. In rally mode each player is a rally car, picked and tuned in the car menu, with chase, bonnet, TV and interior views. The kill key puts the car back at the last checkpoint. The test stage is `rc_rally01`. |
 | **The game as it ships** | `dm_`, `tdm_`, `ts_`, `h9_dm_`, `h9_tdm_`, `h9_ctb_`, `ctb_`, `ctf_` | The Specialists' own deathmatch, team deathmatch and Capture the Briefcase, left as TS plays them. A map with any other name plays the game as it ships too. |
 | **Roleplay** | `rp_`, `tsrp_` | Includes the Apollo RP scripts, played on the roleplay maps. It plays as normal Apollo RP or with H9's additions, by cvar. |
+| **Adventure** | `adv_` | Make a character and fight through a map of monsters, alone or with others: levels, skills, abilities and a recharging shield, locked arenas with waves, and a boss with a chest of rolled gear at the end. A fallen player comes back at the last checkpoint. The first strike is `adv_mars`. |
 | **EntMod** | `*entmap*` | An entity building sandbox: on any map whose name holds `entmap`, the EntMod and HookMod tools come on, to move, spawn, save and reload map entities. |
 
 ## What is in it
@@ -107,6 +108,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 | | |
 |---|---|
 | **Roleplay** | Includes the Apollo RP scripts. H9's own additions (teams by job, property tax and a town treasury, shops, jobs and ranks) each have an `arp_h9_` cvar with a stock off, so the server can play normal Apollo RP or the H9 version. [docs/ARP_H9_ADDITIONS.txt](docs/ARP_H9_ADDITIONS.txt) |
+| **One character everywhere** | On servers that havoc9.org authenticates, a character with its money, items, ship and faction is kept in HAVOC 9's central database and is the same on each of them. A server that wants its own sets `arp_h9_central "0"` in `arp.cfg` and changes the map. [docs/ARP_CENTRAL.txt](docs/ARP_CENTRAL.txt) |
 | **Engine** | Xash3D FWGS with the H9 patch chain (`xash3d-h9-patches/`), including the optional AMD FSR 1 upscaler. [docs/H9_UPSCALE.txt](docs/H9_UPSCALE.txt) |
 | **Mod code** | `reTS/`: the game and client libraries of the mod, rebuilt from the Half-Life SDK. |
 | **Bots** | A patched RCBot that plays the objectives and the roleplay maps. |

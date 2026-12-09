@@ -1,0 +1,259 @@
+// What lies on the ground and on people, the client's arithmetic without a game (h9_weather_ground_calc.h, h9_weather_body_calc.h): how much is covered, the
+// steps, how long a print lasts; how snow and water come to a body and leave it.
+#include "../h9_weather_ground_calc.h"
+#include "../h9_weather_body_calc.h"
+#include "../h9_weather_glass_calc.h"
+
+#include <stdio.h>
+
+using namespace wxground;
+
+static int bad = 0;
+static void Check(const char* what, bool ok)
+{
+	printf("  %s %s\n", ok ? "ok  " : "FAIL", what);
+	bad += !ok;
+}
+
+static float Life(float falling, float temp, bool match)
+{
+	Print p;
+	p.deep = 1;
+	float t = 0;
+	for (; p.Shows(match) > 0 && t < 2000; t += 0.02f)
+		p.Age(0.02f, falling, temp, match);
+	return t;
+}
+
+// Seconds of this at 50 frames a second.
+static void Live(wxbody::Body& b, float& t, V3& at, float seconds, float speed, bool open, float snow, float rain, float temp)
+{
+	b.around.snow = snow;
+	b.around.rain = rain;
+	b.around.temp = temp;
+	for (int i = 0; i < (int)(seconds * 50); i++)
+	{
+		t += 0.02f;
+		at.x += speed * 0.02f;
+		b.Go(at, t);
+		if (t - b.asked > 0.3f || !b.known)
+			b.Answer(open, t);
+	}
+}
+
+static void Bodies()
+{
+	wxbody::Body b;
+	float t = 10;
+	V3 at(0, 0, 36);
+	b.known = true; // somebody who has just come
+	Live(b, t, at, 10, 0, true, 1, 0, -5);
+	const float ten = b.cover.snow;
+	Live(b, t, at, 50, 0, true, 1, 0, -5);
+	const float minute = b.cover.snow;
+	b.flakes = 0;
+	Live(b, t, at, 10, 280, true, 1, 0, -5);
+	const float ran = b.cover.snow, flakes = b.flakes;
+	Live(b, t, at, 60, 0, true, 1, 0, -5);
+	const float frost = b.cover.snow;
+	Live(b, t, at, 60, 0, true, 0, 0, -5);
+	const float stays = b.cover.snow;
+	Live(b, t, at, 10, 0, false, 1, 0, -5);
+	const float roof10 = b.cover.snow, melted = b.cover.water;
+	Live(b, t, at, 50, 0, false, 1, 0, -5);
+	printf("  snow in a blizzard: %.2f after 10 s, %.2f after 60 s, %.2f after 10 s of running (%.0f flakes), %.2f after 10 s under a roof (water %.2f), %.2f after 60 s\n", ten, minute, ran, flakes, roof10, melted, b.cover.snow);
+	Check("it gathers, running shakes it off, the roof melts it", ten > 0.25f && minute > 0.9f && ran < 0.4f && flakes > 5 && roof10 < 0.5f * stays && b.cover.snow < 0.02f);
+	Check("in frost without snowfall it stays on one who stands", stays > frost - 0.02f);
+	Check("what melts is wet", melted > 0.1f);
+
+	Live(b, t, at, 20, 0, true, 1, 0, -5);
+	const float before = b.cover.snow;
+	for (int i = 0; i < 40; i++) // up at 250, down again
+	{
+		t += 0.02f;
+		at.z += i < 20 ? 5.0f : -5.0f;
+		b.Go(at, t);
+	}
+	printf("  a jump: %.2f to %.2f\n", before, b.cover.snow);
+	Check("a jump shakes a part off", b.cover.snow < 0.75f * before && b.cover.snow > 0.2f * before);
+	b.Go(at + V3(3000, 0, 0), t + 0.02f);
+	Check("none after a teleport", b.cover.snow == 0 && b.cover.water == 0);
+
+	at.x += 3000;
+	t += 0.02f;
+	Live(b, t, at, 10, 0, true, 0, 1, 6);
+	const float wet = b.cover.water;
+	Live(b, t, at, 60, 0, false, 0, 1, 6);
+	printf("  water in a storm: %.2f after 10 s, %.2f after a minute under a roof\n", wet, b.cover.water);
+	Check("rain wets at once and dries slowly", wet > 0.7f && b.cover.water < 0.35f * wet && b.cover.water > 0.02f);
+
+	wxbody::Cover one, many;
+	wxbody::Around a;
+	a.open = true;
+	a.snow = 0.6f;
+	one.Go(30, a);
+	for (int i = 0; i < 3000; i++)
+		many.Go(0.01f, a);
+	Check("half a minute out of sight is as half a minute in sight", fabsf(one.snow - many.snow) < 0.01f);
+	many.snow = 1;
+	many.water = 0.5f;
+	const int p = (int)many.Pack(1);
+	Check("the renderer's number", (p & 255) == 255 && p >> 8 == 128 && p < 65536);
+}
+
+// A house with a glass roof at 200, open ground round it, the sky at 2000.
+struct GlassHouse : Tracer
+{
+	bool whole = true;
+	static bool Under(const V3& p) { return fabsf(p.x) < 96 && fabsf(p.y) < 96; }
+	bool Trace(const V3& a, const V3& b, V3& hit, bool& sky, bool& inside) override
+	{
+		inside = false;
+		const bool up = b.z > a.z, roof = whole && Under(a) && (up ? a.z < 200 : a.z > 204);
+		hit = V3(a.x, a.y, up ? (roof ? 200.0f : 2000.0f) : (roof ? 204.0f : 0.0f));
+		sky = up && !roof;
+		return true;
+	}
+	bool Water(const V3&) override { return false; }
+};
+
+static void Glass()
+{
+	GlassHouse h;
+	static Field f;
+	f.Clear();
+	const V3 eye(10, 10, 64), in(32, 32, 100), over(32, 32, 260);
+	for (int i = 0; i < 200; i++)
+		f.Update(eye, (float)i, 8, h);
+	const bool dry = !f.Falls(in), lands = f.Falls(over) && f.At(32, 32)->floor == 204.0f;
+	Check("under whole glass it is dry, and on top of it the rain ends", dry && lands);
+	h.whole = false;
+	f.Ask(V3(-96, -96, 200), V3(96, 96, 204));
+	f.Update(eye, 300, 16, h);
+	Check("broken: the next look lets the rain in", f.Falls(in));
+	h.whole = true;
+	f.Ask(V3(-96, -96, 200), V3(96, 96, 204));
+	f.Update(eye, 301, 16, h);
+	Check("back again: dry", !f.Falls(in));
+
+	wxglass::Pane roof;
+	roof.index = 7;
+	roof.lo = V3(-96, -96, 200);
+	roof.hi = V3(96, 96, 204);
+	roof.open = true;
+	roof.flat = 1;
+	wxglass::Pane window = roof;
+	window.flat = 0;
+	window.lo = V3(0, 0, 40);
+	window.hi = V3(64, 4, 120);
+	Check("a roof lies, a window does not", roof.Lies() && !window.Lies());
+	float t = 10;
+	roof.Here(t, 0.1f, 1);
+	const int p = (int)roof.Pack(1, 0.5f, 0.25f);
+	Check("the renderer's number", (p & 255) == 255 && (p >> 8 & 255) == 128 && p >> 16 == 64 && (float)(int)roof.Pack(1, 1, 1) == 16777215.0f);
+	const int many = roof.Pieces(1), few = roof.Pieces(0.2f), pane = window.Pieces(1);
+	printf("  out of a roof of 192 by 192: %d pieces with all on it, %d with a fifth; out of a window %d\n", many, few, pane);
+	Check("more falls with more on it, little from a window, nothing from a clean one", many > few && few > 0 && pane > 0 && pane <= 5 && roof.Pieces(0) == 0);
+	Check("one lost look breaks nothing", !roof.Missing(t += 0.1f, 0.1f) && !roof.broken);
+	roof.Here(t += 0.1f, 0.1f, 1);
+	roof.Missing(t += 0.1f, 0.1f);
+	Check("gone for longer: broken, once", roof.Missing(t += 0.1f, 0.1f) && roof.broken && !roof.Missing(t += 0.1f, 0.1f) && roof.Pack(1, 1, 1) == 0);
+	window.told = t;
+	Check("what the game says shattered is broken at once", window.Missing(t + 0.05f, 0.05f));
+
+	roof.floor = 0;
+	const int n = wxglass::InHole(roof, wxglass::RAIN_THICK, 1);
+	bool inside = true, moves = false;
+	for (int k = 0; k < 400; k++)
+		for (int i = 0; i < n; i++)
+		{
+			const V3 d = wxglass::DropInHole(roof, i, 5000.0 + k * 0.01, wxglass::RAIN_SPEED, 3);
+			inside = inside && d.x >= -96 && d.x <= 96 && d.y >= -96 && d.y <= 96 && d.z >= 0 && d.z <= 200;
+			moves = moves || d.z < 60;
+		}
+	printf("  through that hole: %d drops, %d flakes, %d grains at a time\n", n, wxglass::InHole(roof, wxglass::SNOW_THICK, 1), wxglass::InHole(roof, wxglass::SAND_THICK, 1));
+	Check("the drops stay under the hole and reach the floor", n > 0 && inside && moves);
+
+	const bool back = roof.Here(t += 5, 0.1f, 1);
+	const float clean = roof.share;
+	for (int i = 0; i < 450; i++)
+		roof.Here(t += 0.1f, 0.1f, 1);
+	const float half = roof.share;
+	for (int i = 0; i < 600; i++)
+		roof.Here(t += 0.1f, 0.1f, 1);
+	Check("back: clean, half of it after 45 seconds, then all", back && clean == 0 && fabsf(half - 0.5f) < 0.02f && roof.share == 1);
+
+	float sand = 0, minute = 0;
+	for (int i = 0; i < 6000; i++)
+	{
+		sand = wxglass::SandLies(sand, 1, 0, 0.02f);
+		if (i == 2999)
+			minute = sand;
+	}
+	const float full = sand, later = wxglass::SandLies(sand, 0, 0, 120), washed = wxglass::SandLies(sand, 0, 1, 60);
+	printf("  sand in a storm: %.2f after a minute, %.2f after two; two minutes later %.2f, after a minute of rain %.2f\n", minute, full, later, washed);
+	Check("sand gathers, stays a while, and rain washes it off", minute > 0.6f && full > minute && later > 0.6f * full && washed < 0.1f);
+}
+
+int main()
+{
+	Bodies();
+	Glass();
+	float white[5], pud[5], last = -1, lastp = -1;
+	bool more = true, morep = true;
+	for (int i = 0; i < 5; i++)
+	{
+		const float v = i * 0.25f;
+		int n = 0, p = 0, all = 0;
+		for (float y = -6000; y < 6000; y += 37)
+			for (float x = -6000; x < 6000; x += 37, all++)
+			{
+				n += SnowAt(x, y, v) > 0.5f;
+				p += PuddleAt(x, y, v);
+			}
+		white[i] = 100.0f * n / all;
+		pud[i] = 100.0f * p / all;
+		printf("  lying %.2f: snow covers %.1f%%, puddles %.1f%%\n", v, white[i], pud[i]);
+		more = more && white[i] >= last;
+		morep = morep && pud[i] >= lastp;
+		last = white[i];
+		lastp = pud[i];
+	}
+	Check("no snow lies at 0, all is white at 1", white[0] == 0 && white[4] > 99.9f);
+	Check("more snow covers more", more);
+	Check("no puddles up to a quarter, 5 to 35% of the ground at 1", pud[0] == 0 && pud[1] == 0 && pud[4] > 5 && pud[4] < 35);
+	Check("more water, more puddles", morep);
+
+	Walker w;
+	Step s;
+	int steps = 0, left = 0;
+	float t = 10;
+	for (int i = 0; i <= 600; i++, t += 0.01f) // 6 seconds at 250 units a second
+		if (w.Go(V3(i * 2.5f, 0, 36), t, 1, s))
+		{
+			steps++;
+			left += s.left;
+			if (fabsf(s.yaw) > 0.01f || fabsf(fabsf(s.from.y) - 4.5f) > 0.01f || (s.from.y > 0) != s.left || fabsf(s.speed - 250) > 5)
+				bad++;
+		}
+	printf("  %d steps over 1500 units, %d left\n", steps, left);
+	Check("a step every 36 units, left and right in turn, beside his way", steps >= 40 && steps <= 42 && left >= steps / 2 && left <= steps / 2 + 1 && bad == 0);
+	Check("no step where he appears somewhere else", !w.Go(V3(5000, 0, 36), t, 1, s) && !w.Go(V3(5030, 0, 36), t + 0.01f, 1, s));
+	steps = 0;
+	for (int i = 0; i < 500; i++)
+		steps += w.Go(V3(5030, 0, 36), t + 0.02f + i * 0.01f, 1, s);
+	Check("no steps of one who stands", steps == 0);
+
+	const float still = Life(0, -5, false), blizzard = Life(1, -5, false), light = Life(0.3f, -2, false), thaw = Life(0, 6, false), match = Life(0, -5, true);
+	printf("  a print lasts %.0f s in frost, %.0f s in light snow, %.0f s in a blizzard, %.0f s at 6 degrees, %.0f s in a match\n", still, light, blizzard, thaw, match);
+	Check("it fills faster the more falls", blizzard < 45 && light > blizzard && still > light && still <= 601);
+	Check("it melts", thaw < still);
+	Check("in a match 12 seconds", match > 11.5f && match < 12.1f);
+
+	float v = 0;
+	for (int i = 0; i < 4500; i++)
+		v = Follow(v, 0.5f, 0.01f);
+	Check("half of it in 45 seconds, and it stays there", fabsf(v - 0.5f) < 0.01f && Follow(0.5f, 0.5f, 1) == 0.5f && Follow(1, 0, 9) < 0.91f);
+	printf(bad ? "FAILED\n" : "ALL PASSED\n");
+	return bad != 0;
+}

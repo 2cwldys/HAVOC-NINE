@@ -28,6 +28,7 @@
 #include "h9_rallycar.h" // H9RallySteer_*: rally mode's mouse
 #include "h9_arpinv.h" // H9 ARP inventory: its window takes the mouse buttons while the cursor is up
 #include "h9_arpctx.h" // H9 ARP context menu: it takes them before the inventory window
+#include "h9_faction.h" // H9 faction window: it takes them while it is up
 #include "ms/ms_charsel.h" // H9 adventure: the character screen takes them while it is up
 
 #include "PlatformHeaders.h"
@@ -506,6 +507,8 @@ void DLLEXPORT IN_MouseEvent(int mstate)
 		// the ARP inventory window takes the buttons the same way: a click it takes is not a shot; the context menu, which may stand over it, takes them first and leaves it none
 		if (H9ArpCtx_IsUp() && !TS_VGUIMenuUp())
 			H9ArpCtx_HandleMouse(mstate);
+		else if (H9Faction_IsUp() && !TS_VGUIMenuUp())
+			H9Faction_HandleMouse(mstate); // H9: the faction window (h9_faction.cpp), over the inventory window
 		else if (H9ArpInv_IsUp() && !TS_VGUIMenuUp())
 			H9ArpInv_HandleMouse(mstate);
 		else if (MSCharSel_IsUp() && !TS_VGUIMenuUp())

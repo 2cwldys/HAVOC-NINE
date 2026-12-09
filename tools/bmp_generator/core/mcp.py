@@ -89,8 +89,13 @@ def tools(work: str) -> list:
                 pics.append((a[side], side))
         if not pics:
             raise ValueError("give `sheet` (a NAME_sheet.json) or pictures as front/back/left/right")
+        if not a.get("model"):
+            from core import stock as ST
+            a["model"] = ST.path()
+            a.setdefault("fill", "character")
         r = cli.make(a["model"], pics, out, int(a.get("size", 512)), a.get("fill", "auto"), True, True, a.get("pose", "match"), "auto", True,
-                     True, False, a.get("name"), None, lines.append, repair=bool(a.get("repair", True)))
+                     True, False, a.get("name"), None, lines.append, repair=bool(a.get("repair", True)),
+                     upscale=bool(a.get("upscale", False)))
         rp = r["repair"]
         tail = ["self-repair: %s (fit score %.4f, was %.4f)" % ("kept " + ", ".join(rp["kept"]) if rp["kept"] else "nothing kept",
                                                                 rp["score"], rp["score_before"])] if rp else ["self-repair: off"]
@@ -112,13 +117,16 @@ def tools(work: str) -> list:
                    "pictures": {"type": "array", "items": S}, "name": S, "out": S, "size": {"type": "integer", "enum": [64, 128, 256, 512, 1024]},
                    "views": {"type": "string", "description": "the views left to right, e.g. front,left,back"},
                    "masked": {"type": "boolean"}, "dither": {"type": "boolean"}}}, sheet),
-        P.Tool("project", "The views of a sheet (or pictures by side) painted onto a model's textures (.mdl, .glb, .gltf, .obj, .fbx).",
-               {"type": "object", "required": ["model"], "properties": {
+        P.Tool("project", "The views of a sheet (or pictures by side) painted onto a TS playermodel's textures: the stock TS "
+                          "playermodel when no model is given, or a model of your own (.mdl, .glb, .gltf, .obj, .fbx).",
+               {"type": "object", "properties": {
                    "model": S, "sheet": S, "front": S, "back": S, "left": S, "right": S, "out": S, "name": S,
-                   "size": {"type": "integer"}, "fill": {"type": "string", "enum": ["auto", "own", "surface", "mirror"]},
+                   "size": {"type": "integer"}, "fill": {"type": "string", "enum": ["auto", "own", "surface", "mirror", "character"]},
                    "pose": {"type": "string", "description": "match (default), auto, rest or seq:N:FRAME"},
                    "repair": {"type": "boolean", "description": "the self-repair of the fit: other poses, the bend, head landmarks "
-                                                                "(default true)"}}}, project),
+                                                                "(default true)"},
+                   "upscale": {"type": "boolean", "description": "enlarge each picture a little first for sharper textures from "
+                                                                 "small figures (default false)"}}}, project),
         P.Tool("look", "A picture written by these tools (a sheet, a check picture), to look at.",
                {"type": "object", "required": ["path"], "properties": {"path": S, "size": {"type": "integer"}}}, look),
     ]

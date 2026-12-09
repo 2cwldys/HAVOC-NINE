@@ -528,6 +528,9 @@
    with any role, shows the name in purple with a DEVELOPER tag across the forum, and
    lets the account edit the "What we need" page. It gives no moderation powers.
 
+   CENTRAL ADMIN: a tag on the forum for who is on the list of the panel's CENTRAL ADMINS
+   tab (the roleplay admin commands on central servers). It gives nothing on the site.
+
    Signatures: a member sets a few lines under ACCOUNT, FORUM SIGNATURE; they show
    under each of their posts (not under removed ones, never in quotes), with bold,
    italic, links and a picture from the picture hosts. A new account's shows as plain

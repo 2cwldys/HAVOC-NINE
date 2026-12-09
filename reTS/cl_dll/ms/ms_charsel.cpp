@@ -25,7 +25,11 @@
 #include "vgui_TeamFortressViewport.h"
 #include "h9_theme.h" // the colour the player gives H9's panels
 #include "ms_charsel.h"
+#include "objpanel.h" // MSObjPanel_Mode
 #include "ms_charsel_calc.h"
+#include "ms_charsel_font.h"
+#include "triangleapi.h"
+#include <math.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,7 +45,7 @@ using namespace mscharsel;
 using mscharsel::Rect; // not vgui's (vgui_TeamFortressViewport.h opens its namespace)
 using mscharsel::Layout;
 
-const int PROTOCOL = 1;          // _mschar: msscript's MSCHAR_PROTOCOL
+const int PROTOCOL = 2;          // _mschar: msscript's MSCHAR_PROTOCOL
 const int MSG_MAX = 192;         // bytes a message of the server may have
 const float FIG_DIST = 6.0f;     // units in front of the eye a figure stands (Classic's 5, a little past the near plane's 4)
 const float FIG_HEIGHT = 72.0f;  // a TS player model's height
@@ -201,14 +205,30 @@ void UpdateFigures()
 		if (s_md.page == PAGE_SLOTS)
 		{
 			const SlotInfo& s = s_md.slots[i];
-			if (s.state == 1 && s.model[0])
+			if (i >= s_md.count)
+				s_fig[i].shown = false;
+			else if (s.state == 1 && s.model[0])
 				SetFigure(i, s.model, s.gun, s.hold);
 			else
-				s_fig[i].shown = false;
+				SetFigure(i, GenderModel(0), "", 0); // an empty slot: only its outline is drawn
+			const bool ghost = s.state != 1;
+			s_fig[i].ent.curstate.rendermode = ghost ? kRenderTransAdd : kRenderNormal;
+			s_fig[i].ent.curstate.renderamt = 255;
 		}
 		else
 		{
+			s_fig[i].shown = false;
+			if (i >= Columns(s_md))
+				continue;
+			if (!ClassPage(s_md))
+			{
+				SetFigure(i, GenderModel(i), "", 0);
+				s_fig[i].ent.curstate.rendermode = kRenderNormal;
+				continue;
+			}
 			const ClassInfo& c = s_md.classes[i];
+			s_fig[i].ent.curstate.rendermode = kRenderNormal;
+			s_fig[i].ent.curstate.renderamt = 255;
 			if (c.have && c.model[0])
 				SetFigure(i, c.model, c.gun, c.hold);
 			else
@@ -217,62 +237,9 @@ void UpdateFigures()
 	}
 }
 
-// ---- the canvas -----------------------------------------------------------------------------------------------------------------
-
-int TextW(const char* s)
-{
-	return TSHud_StringWidth(s);
-}
-
-int LineH()
-{
-	return gHUD.m_scrinfo.iCharHeight > 0 ? gHUD.m_scrinfo.iCharHeight : 12;
-}
-
-void Fill(int x, int y, int w, int h, int r, int g, int b, int a, bool tint = true)
-{
-	if (tint)
-		h9theme::Tint(r, g, b);
-	if (gEngfuncs.pfnFillRGBABlend)
-		gEngfuncs.pfnFillRGBABlend(x, y, w, h, r, g, b, a);
-	else
-		FillRGBA(x, y, w, h, r, g, b, a);
-}
-
-void Frame(const Rect& rc, int r, int g, int b, int a)
-{
-	Fill(rc.x, rc.y, rc.w, 1, r, g, b, a);
-	Fill(rc.x, rc.B() - 1, rc.w, 1, r, g, b, a);
-	Fill(rc.x, rc.y, 1, rc.h, r, g, b, a);
-	Fill(rc.R() - 1, rc.y, 1, rc.h, r, g, b, a);
-}
-
-void Text(int x, int y, int maxX, const char* s, int r, int g, int b)
-{
-	TSHud_DrawString(x, y, maxX, s, r, g, b);
-}
-
-void TextCentered(const Rect& rc, const char* s, int r, int g, int b)
-{
-	const int w = TextW(s);
-	const int x = w < rc.w ? rc.x + (rc.w - w) / 2 : rc.x;
-	Text(x, rc.y, rc.R(), s, r, g, b);
-}
-
-void Button(const Rect& rc, const char* label, bool hot, bool enabled = true)
-{
-	Fill(rc.x, rc.y, rc.w, rc.h, 0, 0, 0, hot && enabled ? 200 : 150, false);
-	if (hot && enabled)
-		Fill(rc.x + 1, rc.y + 1, rc.w - 2, rc.h - 2, 138, 66, 196, 90);
-	Frame(rc, 138, 66, 196, enabled ? 255 : 90);
-	const int c = enabled ? 255 : 120;
-	Rect t = {rc.x, rc.y + (rc.h - LineH()) / 2, rc.w, LineH()};
-	TextCentered(t, label, c, c, c);
-}
-
 Layout CurrentLayout()
 {
-	return BuildLayout(s_md.page, ScreenWidth, ScreenHeight, LineH(), TextW);
+	return BuildLayout(s_md.page, ScreenWidth, ScreenHeight, Columns(s_md), CanLeave(s_md));
 }
 
 // ---- commands ---------------------------------------------------------------------------------------------------------------------
@@ -320,6 +287,10 @@ void GoPage(int page, int slot)
 		DefaultName(s_ui.name, sizeof(s_ui.name)); // Classic: Gender_Name = the player's name
 		s_ui.nameFocus = true;
 	}
+	if (page == PAGE_SLOTS)
+		for (int i = s_md.count - 1; i >= 0; i--)
+			if (s_md.slots[i].state == 1 && ColumnLive(s_md, i))
+				s_ui.selSlot = i;
 	UpdateFigures();
 }
 
@@ -348,7 +319,8 @@ void Create()
 	char cmd[160];
 	if (s_md.page == PAGE_NEW)
 	{
-		if (s_ui.selClass < 0)
+		const bool classes = ClassPage(s_md);
+		if (classes && s_ui.selClass < 0)
 		{
 			ShowNote("Click one of the three classes");
 			return;
@@ -357,9 +329,9 @@ void Create()
 		CleanName(s_ui.name, name, sizeof(name));
 		if (!name[0])
 			DefaultName(name, sizeof(name));
-		CmdNew(cmd, sizeof(cmd), s_md.slot, s_ui.selClass, name);
+		CmdNew(cmd, sizeof(cmd), s_md.slot, classes ? s_ui.selClass : -1, s_ui.gender, name);
 		s_ui.nameFocus = false;
-		Choose(s_ui.selClass, cmd);
+		Choose(Selected(s_md, s_ui), cmd);
 	}
 	else if (s_md.page == PAGE_RECLASS)
 	{
@@ -383,12 +355,26 @@ void ClickColumn(int i)
 		const SlotInfo& s = s_md.slots[i];
 		if (s.state == 0)
 		{
-			GoPage(PAGE_NEW, i); // Classic's "Create New": the name and the class
+			GoPage(PAGE_NEW, i); // Classic's "Create New"
 			return;
 		}
+		if (s_ui.selSlot != i)
+		{
+			s_ui.selSlot = i; // a second click, or PLAY, plays it
+			return;
+		}
+		if (!CanPlay(s_md, i))
+			return; // one that could not be read: it can only be deleted
 		char cmd[64];
 		CmdLoad(cmd, sizeof(cmd), i);
 		Choose(i, cmd);
+		return;
+	}
+	if (!ClassPage(s_md))
+	{
+		if (s_ui.gender != i && s_fig[i].shown)
+			PlayAnim(s_fig[i], ANIM_HIGHLIGHT);
+		s_ui.gender = i; // the name box keeps the keys
 		return;
 	}
 	if (s_ui.selClass == i)
@@ -428,19 +414,26 @@ void Click(int mx, int my)
 		s_ui.confirmDel = -1;
 		return;
 	case HIT_OK:
-		if (s_md.page == PAGE_SLOTS)
-			CloseScreen(true);
-		else
+		if (s_md.page != PAGE_SLOTS)
 			Create();
+		else if (s_ui.selSlot >= 0)
+			ClickColumn(s_ui.selSlot);
 		return;
 	case HIT_BACK:
-		Back();
+		if (s_md.page == PAGE_SLOTS)
+			gEngfuncs.pfnClientCmd("disconnect\n");
+		else
+			Back();
+		return;
+	case HIT_LEAVE:
+		SendNow("ms_charsel leave"); // the server closes the screen
 		return;
 	case HIT_NAME:
 		s_ui.nameFocus = true;
 		return;
 	case HIT_DELETE:
-		s_ui.confirmDel = h.index;
+		if (CanDelete(s_md, h.index))
+			s_ui.confirmDel = h.index;
 		return;
 	case HIT_COLUMN:
 		ClickColumn(h.index);
@@ -457,6 +450,14 @@ void Click(int mx, int my)
 void CopyString(char* out, int size)
 {
 	snprintf(out, size, "%s", READ_STRING());
+}
+
+// msscript's word on the map's mode (a byte), for the key list (objpanel.cpp)
+int __MsgFunc_H9Adv(const char* pszName, int iSize, void* pbuf)
+{
+	if (iSize == 1 && pbuf)
+		MSObjPanel_Mode(*(const unsigned char*)pbuf);
+	return 1;
 }
 
 int __MsgFunc_MSChar(const char* pszName, int iSize, void* pbuf)
@@ -514,7 +515,9 @@ int __MsgFunc_MSChar(const char* pszName, int iSize, void* pbuf)
 		const int page = READ_BYTE();
 		s_md.flags = READ_BYTE();
 		const int slot = Clampi(READ_BYTE(), 0, SLOTS - 1);
+		s_md.count = Clampi(READ_BYTE(), 1, SLOTS);
 		CopyString(s_md.map, sizeof(s_md.map));
+		CopyString(s_md.account, sizeof(s_md.account));
 		const bool was = s_md.open;
 		s_md.open = true; // a note the server sent just before (a refusal) stays its five seconds
 		if (!was)
@@ -552,157 +555,425 @@ int __MsgFunc_MSChar(const char* pszName, int iSize, void* pbuf)
 	return 1;
 }
 
-// ---- drawing ----------------------------------------------------------------------------------------------------------------------
+// ---- drawing: the H9 look ---------------------------------------------------------------------------------------------------------
+// Behind the figures (MSCharSel_DrawBackdrop, from HUD_DrawNormalTriangles): a dark room, a pedestal for each column, a beam on the
+// one selected. Over them (DrawScreen, the HUD): the words and the buttons. Letters and fills share one sprite, sprites/h9/charsel.spr.
 
-const char* ClassName(int cls)
+enum Align
 {
-	if (cls < 0 || cls >= CLASSES)
-		return "(no class yet)";
-	return s_md.classes[cls].have && s_md.classes[cls].name[0] ? s_md.classes[cls].name : "?";
+	AL_LEFT,
+	AL_CENTER,
+	AL_RIGHT
+};
+struct Col
+{
+	float r, g, b; // 0 to 1
+};
+inline Col C255(int r, int g, int b)
+{
+	return {r / 255.0f, g / 255.0f, b / 255.0f};
+}
+const Col WHITE = C255(238, 235, 248), PURPLE = C255(190, 140, 255), GREY = C255(150, 146, 172), DARK = C255(96, 92, 116);
+
+HSPRITE s_hArt = 0;
+bool Art()
+{
+	if (s_hArt == 0)
+		s_hArt = SPR_Load("sprites/h9/charsel.spr");
+	struct model_s* m = s_hArt != 0 ? (struct model_s*)gEngfuncs.GetSpritePointer(s_hArt) : nullptr;
+	return m != nullptr && 0 != gEngfuncs.pTriAPI->SpriteTexture(m, 0);
+}
+void Mode(int mode)
+{
+	gEngfuncs.pTriAPI->CullFace(TRI_NONE);
+	gEngfuncs.pTriAPI->RenderMode(mode);
+}
+void SolidUV()
+{
+	gEngfuncs.pTriAPI->TexCoord2f(8.0f / CHARSEL_ATLAS, 8.0f / CHARSEL_ATLAS);
+}
+void Colour(const Col& c, float k = 1.0f)
+{
+	gEngfuncs.pTriAPI->Color4f(c.r * k, c.g * k, c.b * k, 1.0f);
+}
+// The soft shapes of the sprite
+struct Uv
+{
+	float x, y, w, h;
+};
+const Uv UV_BEAM = {2, 260, 120, 250}, UV_GLOW = {126, 260, 160, 160}, UV_RING = {290, 260, 220, 220}, UV_FADE = {126, 424, 16, 84};
+void TexAt(const Uv& t, float u, float v)
+{
+	gEngfuncs.pTriAPI->TexCoord2f((t.x + 1 + u * (t.w - 2)) / CHARSEL_ATLAS, (t.y + 1 + v * (t.h - 2)) / CHARSEL_ATLAS);
+}
+float K()
+{
+	return ScreenHeight / 720.0f;
 }
 
-void DrawSlotColumn(const Layout& L, int i, bool hot)
+// font 0: bold, 1: semibold. size: the height of the letters' box in 720-line pixels; y: the middle of the capitals
+float TextWidth(int font, float size, const char* s)
 {
-	const SlotInfo& s = s_md.slots[i];
-	const Rect& fig = L.fig[i];
-	char buf[96];
-	const bool dim = s_ui.chosen >= 0 && s_ui.chosen != i;
-	if (s.state == 0)
-	{
-		// Classic's "Create New" button where the figure would stand
-		Fill(fig.x + 8, fig.y + 8, fig.w - 16, fig.h - 16, 0, 0, 0, hot ? 150 : 90, false);
-		Frame({fig.x + 8, fig.y + 8, fig.w - 16, fig.h - 16}, 138, 66, 196, hot ? 255 : 140);
-		Rect t = {fig.x, fig.y + fig.h / 2 - LineH() / 2, fig.w, LineH()};
-		TextCentered(t, "Create New", 255, 255, 255);
-		snprintf(buf, sizeof(buf), "Slot %d", i + 1);
-		TextCentered(L.line[i][0], buf, 150, 150, 150);
+	const CharselFont& f = g_charselFonts[font];
+	float w = 0;
+	for (; *s; s++)
+		if (*s >= 32 && *s < 127)
+			w += f.g[*s - 32].advance;
+	return w * size * K() / f.px;
+}
+void Label(int font, float size, float x, float y, int align, const char* s, const Col& c)
+{
+	const CharselFont& f = g_charselFonts[font];
+	const float k = size * K() / f.px;
+	if (align != AL_LEFT)
+		x -= TextWidth(font, size, s) * (align == AL_CENTER ? 0.5f : 1.0f);
+	const float top = y - (f.capTop + f.capBottom) * 0.5f * k;
+	if (!Art())
 		return;
-	}
-	if (s.state == 2)
+	Mode(kRenderTransTexture);
+	gEngfuncs.pTriAPI->Begin(TRI_QUADS);
+	Colour(c);
+	for (; *s; s++)
 	{
-		TextCentered({fig.x, fig.y + fig.h / 2 - LineH() / 2, fig.w, LineH()}, "Could not be read", 220, 90, 90);
-		snprintf(buf, sizeof(buf), "Slot %d", i + 1);
-		TextCentered(L.line[i][0], buf, 150, 150, 150);
-		return;
+		if (*s < 32 || *s >= 127)
+			continue;
+		const CharselGlyph& g = f.g[*s - 32];
+		const float x0 = x + g.ox * k, y0 = top + g.oy * k, x1 = x0 + g.w * k, y1 = y0 + g.h * k;
+		const float u0 = (float)g.x / CHARSEL_ATLAS, v0 = (float)g.y / CHARSEL_ATLAS, u1 = (float)(g.x + g.w) / CHARSEL_ATLAS, v1 = (float)(g.y + g.h) / CHARSEL_ATLAS;
+		gEngfuncs.pTriAPI->TexCoord2f(u0, v0);
+		gEngfuncs.pTriAPI->Vertex3f(x0, y0, 0);
+		gEngfuncs.pTriAPI->TexCoord2f(u0, v1);
+		gEngfuncs.pTriAPI->Vertex3f(x0, y1, 0);
+		gEngfuncs.pTriAPI->TexCoord2f(u1, v1);
+		gEngfuncs.pTriAPI->Vertex3f(x1, y1, 0);
+		gEngfuncs.pTriAPI->TexCoord2f(u1, v0);
+		gEngfuncs.pTriAPI->Vertex3f(x1, y0, 0);
+		x += g.advance * k;
 	}
-	if (!s_fig[i].shown)
-		TextCentered({fig.x, fig.y + fig.h / 2 - LineH() / 2, fig.w, LineH()}, "(no picture)", 120, 120, 120);
-	const int k = dim ? 110 : 255;
-	TextCentered(L.line[i][0], s.name, dim ? 60 : 0, k, dim ? 60 : 0); // Classic's names are green (EnabledColor)
-	snprintf(buf, sizeof(buf), "Level %d %s", s.level, ClassName(s.cls));
-	TextCentered(L.line[i][1], buf, k * 9 / 10, k * 9 / 10, k * 9 / 10);
-	TextCentered(L.line[i][2], s.title, k * 3 / 4, k * 3 / 4, k * 3 / 4);
-	if (s.flags & 1)
-		TextCentered(L.line[i][3], "Playing now", 255, 200, 90);
-	else if (s.map[0])
-	{
-		char map[32];
-		MapTitle(s.map, map, sizeof(map));
-		snprintf(buf, sizeof(buf), "At %s", map);
-		TextCentered(L.line[i][3], buf, k * 3 / 5, k * 3 / 5, k * 3 / 5);
-	}
-	if (HasDelete(s_md, i))
-	{
-		int mx = 0, my = 0;
-		IN_GetMousePos(&mx, &my);
-		const bool delHot = L.del[i].In(mx, my) && s_ui.confirmDel < 0;
-		Text(L.del[i].x + 6, L.del[i].y + 1, L.del[i].R(), "Delete", delHot ? 255 : 200, delHot ? 120 : 90, delHot ? 120 : 90);
-	}
+	gEngfuncs.pTriAPI->End();
 }
 
-void DrawClassColumn(const Layout& L, int i, bool hot)
+void Flat(const Uv& t, float x, float y, float w, float h, const Col& c)
 {
-	const ClassInfo& c = s_md.classes[i];
-	if (!c.have)
+	gEngfuncs.pTriAPI->Begin(TRI_QUADS);
+	Colour(c);
+	for (int i = 0; i < 4; i++)
+	{
+		const float u = (i == 1 || i == 2) ? 1.0f : 0.0f, v = i >= 2 ? 1.0f : 0.0f;
+		TexAt(t, u, v);
+		gEngfuncs.pTriAPI->Vertex3f(x + u * w, y + v * h, 0);
+	}
+	gEngfuncs.pTriAPI->End();
+}
+// A box with round corners
+void RoundBox(const Rect& r, float rad, const Col& c)
+{
+	if (!Art())
 		return;
-	const bool sel = s_ui.selClass == i;
-	const bool dim = s_ui.chosen >= 0 && s_ui.chosen != i;
+	Mode(kRenderNormal);
+	gEngfuncs.pTriAPI->Begin(TRI_POLYGON);
+	Colour(c);
+	for (int q = 0; q < 4; q++)
+	{
+		const float cx = (q == 0 || q == 3) ? r.R() - rad : r.x + rad, cy = q < 2 ? r.y + rad : r.B() - rad;
+		for (int i = 0; i <= 6; i++)
+		{
+			const float a = (q + i / 6.0f) * 1.5707963f;
+			SolidUV();
+			gEngfuncs.pTriAPI->Vertex3f(cx + cosf(a) * rad, cy - sinf(a) * rad, 0);
+		}
+	}
+	gEngfuncs.pTriAPI->End();
+}
+void FootButton(const Rect& r, const char* label, const Col& edge, const Col& top, const Col& foot, const Col& text, bool hot)
+{
+	const float k = K(), b = 1.5f * k, up = hot ? 1.35f : 1.0f;
+	RoundBox(r, 6 * k, {edge.r * up, edge.g * up, edge.b * up});
+	RoundBox({(int)(r.x + b), (int)(r.y + b), (int)(r.w - 2 * b), (int)(r.h - 2 * b)}, 5 * k, {foot.r * up, foot.g * up, foot.b * up});
+	if (Art()) // lighter to its top
+	{
+		Mode(kRenderTransAdd);
+		Flat(UV_FADE, r.x + 5 * k, r.y + b, r.w - 10 * k, r.h - 2 * b, {(top.r - foot.r) * up, (top.g - foot.g) * up, (top.b - foot.b) * up});
+	}
+	Label(0, 19, r.x + r.w * 0.5f, r.y + r.h * 0.5f, AL_CENTER, label, text);
+}
+void Line(float x0, float x1, float y, const Col& c)
+{
+	if (!Art())
+		return;
+	Mode(kRenderTransAdd); // fades out to both ends
+	const Uv mid = {UV_GLOW.x, UV_GLOW.y + UV_GLOW.h * 0.5f - 2, UV_GLOW.w, 4};
+	Flat(mid, x0, y, x1 - x0, K() * 1.2f, c);
+}
+void DrawDone()
+{
+	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
+	gEngfuncs.pTriAPI->CullFace(TRI_FRONT);
+}
+
+// ---- behind the figures ---------------------------------------------------------------------------------------------------------
+
+float s_eye[3], s_up[3], s_right[3], s_fwd[3];
+Projection s_proj;
+void Put(float sx, float sy, float dist)
+{
+	float r, u, v[3];
+	ScreenToView(s_proj, ScreenWidth, ScreenHeight, sx, sy, dist, r, u);
+	for (int i = 0; i < 3; i++)
+		v[i] = s_eye[i] + s_fwd[i] * dist + s_right[i] * r + s_up[i] * u;
+	gEngfuncs.pTriAPI->Vertex3fv(v);
+}
+
+// A picture of the sprite at a place of the screen, behind the figures
+void Far(const Uv& t, float x, float y, float w, float h, float dist, const Col& c)
+{
+	gEngfuncs.pTriAPI->Begin(TRI_QUADS);
+	Colour(c);
+	for (int i = 0; i < 4; i++)
+	{
+		const float u = (i == 1 || i == 2) ? 1.0f : 0.0f, v = i >= 2 ? 1.0f : 0.0f;
+		TexAt(t, u, v);
+		Put(x + u * w, y + v * h, dist);
+	}
+	gEngfuncs.pTriAPI->End();
+}
+
+void Pedestal(const Layout& L, int i, bool sel, bool dead)
+{
+	const float k = L.scale * K(), cx = L.fig[i].x + L.fig[i].w * 0.5f, cy = (float)L.base, rx = 84 * k, ry = 15 * k, deep = 11 * k;
+	Mode(kRenderNormal);
+	gEngfuncs.pTriAPI->Begin(TRI_POLYGON); // the side, down to the floor
+	Colour(sel ? Col{0.13f, 0.09f, 0.24f} : Col{0.05f, 0.045f, 0.078f});
+	SolidUV();
+	for (int j = 0; j <= 32; j++)
+		Put(cx + cosf(j / 32.0f * 3.1415927f) * rx, cy + deep + sinf(j / 32.0f * 3.1415927f) * ry, 11.9f);
+	Put(cx - rx, cy, 11.9f);
+	Put(cx + rx, cy, 11.9f);
+	gEngfuncs.pTriAPI->End();
+	gEngfuncs.pTriAPI->Begin(TRI_POLYGON);
+	Colour(sel ? Col{0.2f, 0.145f, 0.34f} : Col{0.085f, 0.077f, 0.125f});
+	SolidUV();
+	for (int j = 0; j < 64; j++)
+		Put(cx + cosf(j / 64.0f * 6.2831853f) * rx, cy + sinf(j / 64.0f * 6.2831853f) * ry, 11.8f);
+	gEngfuncs.pTriAPI->End();
+	Mode(kRenderTransAdd);
+	const float qx = rx / 0.84f, qy = ry / 0.84f;
+	Far(UV_RING, cx - qx, cy - qy, qx * 2, qy * 2, 11.7f, sel ? Col{0.78f, 0.6f, 1.0f} : (dead ? Col{0.2f, 0.17f, 0.28f} : Col{0.42f, 0.36f, 0.6f}));
 	if (sel)
-		Frame(L.col[i], 255, 200, 90, 220);
-	const int k = dim ? 110 : 255;
-	TextCentered(L.line[i][0], c.name, sel ? 255 : k, sel ? 200 : k, sel ? 90 : k);
-	char lines[3][192];
-	int n = Wrap(c.desc, L.line[i][0].w, TextW, lines, 3);
-	int l = 1;
-	for (int j = 0; j < n && l < LINES; j++, l++)
-		TextCentered(L.line[i][l], lines[j], k * 4 / 5, k * 4 / 5, k * 4 / 5);
-	n = Wrap(c.numbers, L.line[i][0].w, TextW, lines, 3);
-	for (int j = 0; j < n && l < LINES; j++, l++)
-		TextCentered(L.line[i][l], lines[j], dim ? 70 : 140, dim ? 90 : 190, dim ? 110 : 230);
-	(void)hot;
+		Far(UV_GLOW, cx - rx * 2.3f, cy - ry * 2.6f, rx * 4.6f, ry * 6.0f, 11.6f, {0.34f, 0.23f, 0.6f}); // its light on the floor
+}
+
+void DrawBackdrop()
+{
+	if (!s_md.open || !Art())
+		return;
+	IEngineStudio.GetViewInfo(s_eye, s_up, s_right, s_fwd);
+	s_proj = MakeProjection(gHUD.m_iFOV > 0 ? (float)gHUD.m_iFOV : 80.0f, ScreenWidth, ScreenHeight);
+	const Layout L = CurrentLayout();
+	const float W = (float)ScreenWidth, H = (float)ScreenHeight, line = H * 0.686f;
+	const Uv solid = {0, 0, 14, 14};
+	gEngfuncs.pTriAPI->Fog(s_eye, 0, 0, 0);
+	Mode(kRenderNormal);
+	Far(solid, -W * 0.02f, -H * 0.02f, W * 1.04f, H * 1.04f, 12.0f, {0.022f, 0.019f, 0.038f});
+	Mode(kRenderTransAdd);
+	Far(UV_GLOW, -W * 0.12f, -H * 0.32f, W * 1.24f, H * 1.5f, 11.98f, {0.062f, 0.048f, 0.12f});      // the room's own light
+	Far(UV_FADE, -W * 0.02f, line, W * 1.04f, H * 0.33f, 11.97f, {0.05f, 0.042f, 0.085f});           // the floor, lighter at the wall
+	Far(UV_GLOW, W * 0.02f, line - H * 0.012f, W * 0.96f, H * 0.024f, 11.96f, {0.1f, 0.08f, 0.18f}); // where they meet
+	for (int i = -14; i <= 14; i++) // the floor's lines, running away from the eye
+	{
+		const float a = W * 0.5f + i * W * 0.034f, b = W * 0.5f + i * W * 0.105f, w = 0.8f * K();
+		gEngfuncs.pTriAPI->Begin(TRI_QUADS);
+		Colour({0.035f, 0.03f, 0.06f});
+		SolidUV();
+		Put(a - w * 0.5f, line, 11.95f);
+		Put(a + w * 0.5f, line, 11.95f);
+		Put(b + w, H * 1.01f, 11.95f);
+		Put(b - w, H * 1.01f, 11.95f);
+		gEngfuncs.pTriAPI->End();
+	}
+	const int n = Columns(s_md), lit = Selected(s_md, s_ui);
+	for (int i = 0; i < n; i++)
+		Pedestal(L, i, i == lit, s_md.page == PAGE_SLOTS && (s_md.slots[i].flags & 4) != 0);
+	if (lit >= 0)
+	{
+		const float k = L.scale * K(), cx = L.fig[lit].x + L.fig[lit].w * 0.5f, y0 = 92 * K();
+		Mode(kRenderTransAdd);
+		Far(UV_BEAM, cx - 104 * k, y0, 208 * k, L.base + 4 * k - y0, 11.5f, {0.4f, 0.29f, 0.7f});
+	}
+	DrawDone();
+}
+
+// ---- over the figures -----------------------------------------------------------------------------------------------------------
+
+void Upper(const char* in, char* out, int size, bool first)
+{
+	int n = 0;
+	for (; *in && n < size - 1 && !(first && *in == ' '); in++)
+		out[n++] = (*in >= 'a' && *in <= 'z') ? (char)(*in - 32) : *in;
+	out[n] = 0;
+}
+
+// A text under a column, cut into lines at its words; the y under the last
+int SmallWidth(const char* s)
+{
+	return (int)TextWidth(1, 16, s);
+}
+float Lines(float cx, float y, float w, const char* text, int most, const Col& c)
+{
+	char line[3][192];
+	const int n = Wrap(text, (int)w, SmallWidth, line, most < 3 ? most : 3);
+	for (int i = 0; i < n; i++, y += 17 * K())
+		Label(1, 16, cx, y, AL_CENTER, line[i], c);
+	return y;
 }
 
 void DrawScreen()
 {
 	const Layout L = CurrentLayout();
+	const float k = K(), W = (float)ScreenWidth, mid = W * 0.5f;
 	int mx = 0, my = 0;
 	IN_GetMousePos(&mx, &my);
 	const HitResult h = s_ui.pending[0] ? HitResult{HIT_NONE, -1} : HitTest(L, s_md, s_ui, mx, my);
 	char buf[160];
-
-	// the title band, as Classic's title label over its panel
-	Fill(0, L.title.y - 6, L.W, L.info.B() - L.title.y + 12, 0, 0, 0, 140, false);
-	Fill(0, L.info.B() + 6, L.W, 1, 138, 66, 196, 200);
-	const char* title = s_md.page == PAGE_SLOTS ? "Choose Character" : (s_md.page == PAGE_NEW ? "New Character" : "Choose a Class");
-	TextCentered(L.title, title, 255, 255, 255);
-	char map[32];
-	MapTitle(s_md.map, map, sizeof(map));
-	if (s_md.page == PAGE_NEW)
-		snprintf(buf, sizeof(buf), "Slot %d, entering %s", s_md.slot + 1, map);
-	else if (s_md.page == PAGE_RECLASS)
-		snprintf(buf, sizeof(buf), "%s was made before classes. Choose one for it", s_md.slots[s_md.slot].name[0] ? s_md.slots[s_md.slot].name : "This character");
-	else
-		snprintf(buf, sizeof(buf), "Entering: %s", map);
-	TextCentered(L.sub, buf, 220, 220, 220);
-	TextCentered(L.info, "Your characters are saved on this server", 160, 160, 160);
-
-	// the name box (Classic's Gender_NameTextPanel)
+	const bool slots = s_md.page == PAGE_SLOTS;
+	Label(0, 34, mid, 36 * k, AL_CENTER, slots ? "SELECT CHARACTER" : (s_md.page == PAGE_NEW ? "NEW CHARACTER" : "CHOOSE A CLASS"), WHITE);
+	snprintf(buf, sizeof(buf), "Entering %s", s_md.map);
+	Label(1, 18, mid, 65 * k, AL_CENTER, buf, GREY);
+	Line(mid - 240 * k, mid + 240 * k, 84 * k, {0.5f, 0.36f, 0.78f});
+	if (s_md.account[0])
+	{
+		Label(1, 20, W - 36 * k, 36 * k, AL_RIGHT, s_md.account, WHITE);
+		Label(1, 16, W - 36 * k, 58 * k, AL_RIGHT, "HAVOC 9 Central", C255(120, 214, 145));
+	}
+	const float small = L.scale < 0.8f ? 0.8f : L.scale;
+	const int n = Columns(s_md), lit = Selected(s_md, s_ui);
+	for (int i = 0; i < n; i++)
+	{
+		const float cx = L.fig[i].x + L.fig[i].w * 0.5f;
+		if (!slots && !ClassPage(s_md))
+		{
+			const bool over = h.what == HIT_COLUMN && h.index == i;
+			Label(0, 25, cx, L.base + 46 * k, AL_CENTER, i == 1 ? "FEMALE" : "MALE", i == lit ? WHITE : (over ? PURPLE : GREY));
+			continue;
+		}
+		if (!slots)
+		{
+			const ClassInfo& c = s_md.classes[i];
+			Upper(c.name, buf, sizeof(buf), false);
+			Label(0, 25, cx, L.base + 46 * k, AL_CENTER, buf, i == lit ? PURPLE : WHITE);
+			const float y = Lines(cx, L.base + 67 * k, (float)L.col[i].w, c.desc, 2, GREY);
+			Lines(cx, y, (float)L.col[i].w, c.numbers, 2, i == lit ? C255(150, 200, 235) : DARK);
+			continue;
+		}
+		const SlotInfo& s = s_md.slots[i];
+		if (s.state == 2)
+		{
+			Label(0, 22 * small, cx, L.base + 46 * k, AL_CENTER, "UNREADABLE", C255(242, 152, 152));
+			Label(1, 16, cx, L.base + 69 * k, AL_CENTER, "This save is damaged", DARK);
+			continue;
+		}
+		if (s.state != 1)
+		{
+			Label(0, 22 * small, cx, L.base + 46 * k, AL_CENTER, L.scale < 0.75f ? "NEW" : "NEW CHARACTER", h.what == HIT_COLUMN && h.index == i ? WHITE : PURPLE);
+			Label(1, 16, cx, L.base + 69 * k, AL_CENTER, "Empty slot", DARK);
+			continue;
+		}
+		const bool busy = (s.flags & 4) != 0;
+		Upper(s.name, buf, sizeof(buf), L.scale < 0.75f);
+		Label(0, 25 * small, cx, L.base + 46 * k, AL_CENTER, buf, busy ? GREY : WHITE);
+		Label(1, 18, cx, L.base + 70 * k, AL_CENTER, s.title, busy ? DARK : PURPLE);
+		Label(1, 16, cx, L.base + 91 * k, AL_CENTER, s.map, busy ? C255(255, 180, 90) : GREY);
+	}
 	if (s_md.page == PAGE_NEW)
 	{
-		Text(L.nameLabel.x, L.nameLabel.y, L.nameLabel.R(), "Name:", 255, 255, 255);
-		Fill(L.nameBox.x, L.nameBox.y, L.nameBox.w, L.nameBox.h, 0, 0, 0, 190, false);
-		Frame(L.nameBox, s_ui.nameFocus ? 255 : 138, s_ui.nameFocus ? 200 : 66, s_ui.nameFocus ? 90 : 196, 255);
-		snprintf(buf, sizeof(buf), "%s%s", s_ui.name, s_ui.nameFocus && ((int)(Now() * 2) & 1) ? "_" : "");
-		Text(L.nameBox.x + 6, L.nameBox.y + 3, L.nameBox.R() - 4, buf, 255, 255, 255);
+		const Rect& r = L.nameBox;
+		const Col e = s_ui.nameFocus ? Col{0.6f, 0.43f, 0.95f} : Col{0.3f, 0.26f, 0.42f};
+		RoundBox(r, 5 * k, e);
+		RoundBox({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 4 * k, {0.055f, 0.045f, 0.09f});
+		Label(1, 18, r.x - 12 * k, r.y + r.h * 0.5f, AL_RIGHT, "Name", GREY);
+		snprintf(buf, sizeof(buf), "%s%s", s_ui.name, s_ui.nameFocus ? "_" : "");
+		Label(1, 21, r.x + 12 * k, r.y + r.h * 0.5f, AL_LEFT, buf, WHITE);
 	}
-
-	// the columns
-	for (int i = 0; i < SLOTS; i++)
-	{
-		const bool hot = h.what == HIT_COLUMN && h.index == i;
-		if (hot && s_ui.confirmDel < 0)
-			Fill(L.col[i].x, L.line[i][0].y - 3, L.col[i].w, L.line[i][LINES - 1].B() - L.line[i][0].y + 6, 138, 66, 196, 40);
-		Fill(L.col[i].x, L.line[i][0].y - 3, L.col[i].w, L.line[i][LINES - 1].B() - L.line[i][0].y + 6, 0, 0, 0, 110, false);
-		if (s_md.page == PAGE_SLOTS)
-			DrawSlotColumn(L, i, hot);
-		else
-			DrawClassColumn(L, i, hot);
-	}
-
 	if (s_md.note[0] && Now() < s_md.noteUntil)
-		TextCentered(L.note, s_md.note, 255, 170, 80);
-
-	// the buttons at the foot
-	if (s_md.page == PAGE_SLOTS)
-		Button(L.ok, (s_md.flags & 1) ? "Close" : "Close (ESC)", h.what == HIT_OK);
+		Label(1, 18, mid, 618 * k, AL_CENTER, s_md.note, C255(255, 180, 90));
+	const Col edgeG = C255(84, 74, 116), topG = C255(34, 31, 48), footG = C255(22, 20, 32);
+	const bool go = slots ? CanPlay(s_md, lit) : lit >= 0;
+	const char* const okWord = slots ? "PLAY" : (s_md.page == PAGE_NEW ? "CREATE" : "CHOOSE");
+	if (go)
+		FootButton(L.ok, okWord, C255(164, 118, 250), C255(128, 84, 214), C255(88, 52, 160), {1, 1, 1}, h.what == HIT_OK);
 	else
-	{
-		Button(L.back, s_md.page == PAGE_NEW ? "Back" : "Later", h.what == HIT_BACK);
-		Button(L.ok, s_md.page == PAGE_NEW ? "Create character" : "Choose", h.what == HIT_OK, s_ui.selClass >= 0);
-	}
-
-	// the delete question (Classic's m_ConfirmPanel)
-	if (s_ui.confirmDel >= 0 && s_ui.confirmDel < SLOTS)
+		FootButton(L.ok, okWord, edgeG, topG, footG, DARK, false);
+	if (slots && !CanDelete(s_md, lit))
+		FootButton(L.delBtn, "DELETE", edgeG, topG, footG, DARK, false);
+	else if (slots)
+		FootButton(L.delBtn, "DELETE", C255(146, 62, 74), C255(58, 28, 38), C255(36, 18, 26), C255(242, 152, 152), h.what == HIT_DELETE);
+	if (L.leave.w > 0)
+		FootButton(L.leave, "LEAVE THE WORLD", edgeG, topG, footG, C255(176, 172, 196), h.what == HIT_LEAVE);
+	FootButton(L.back, slots ? "DISCONNECT" : (s_md.page == PAGE_NEW ? "BACK" : "LATER"), edgeG, topG, footG, C255(176, 172, 196), h.what == HIT_BACK);
+	if (s_ui.confirmDel >= 0)
 	{
 		const Rect& q = L.confirm;
-		Fill(q.x, q.y, q.w, q.h, 0, 0, 0, 230, false);
-		Frame(q, 255, 90, 90, 255);
-		snprintf(buf, sizeof(buf), "Delete %s, slot %d?", s_md.slots[s_ui.confirmDel].name, s_ui.confirmDel + 1);
-		TextCentered({q.x, q.y + 10, q.w, LineH()}, buf, 255, 255, 255);
-		TextCentered({q.x, q.y + 12 + LineH(), q.w, LineH()}, "This cannot be undone. Delete it?", 255, 170, 170);
-		Button(L.yes, "Delete", h.what == HIT_YES);
-		Button(L.no, "Keep", h.what == HIT_NO);
+		RoundBox(q, 8 * k, C255(146, 62, 74));
+		RoundBox({q.x + 2, q.y + 2, q.w - 4, q.h - 4}, 7 * k, C255(22, 18, 29));
+		snprintf(buf, sizeof(buf), "Delete %s?", s_md.slots[s_ui.confirmDel].state == 1 ? s_md.slots[s_ui.confirmDel].name : "this save");
+		Label(0, 24, mid, q.y + 34 * k, AL_CENTER, buf, WHITE);
+		Label(1, 17, mid, q.y + 60 * k, AL_CENTER, "This cannot be undone.", GREY);
+		FootButton(L.yes, "DELETE", C255(146, 62, 74), C255(58, 28, 38), C255(36, 18, 26), C255(242, 152, 152), h.what == HIT_YES);
+		FootButton(L.no, "KEEP", edgeG, topG, footG, WHITE, h.what == HIT_NO);
 	}
+	DrawDone();
+}
+
+// ---- the test command: the screen filled with sample characters, no server needed ---------------------------------------------------
+// h9_charsel_demo <slots 1-8> [1 = the new character page, 2 = with the woman picked]; 0 slots closes it
+void Sample(int i, const char* name, const char* role, const char* where, const char* model, int flags)
+{
+	SlotInfo& s = s_md.slots[i];
+	s.state = 1;
+	s.flags = flags;
+	snprintf(s.name, sizeof(s.name), "%s", name);
+	snprintf(s.title, sizeof(s.title), "%s", role);
+	snprintf(s.map, sizeof(s.map), "%s", where);
+	snprintf(s.model, sizeof(s.model), "%s", model);
+}
+void CmdDemo()
+{
+	const int n = gEngfuncs.Cmd_Argc() > 1 ? atoi(gEngfuncs.Cmd_Argv(1)) : 5;
+	if (n <= 0)
+	{
+		CloseScreen(false);
+		return;
+	}
+	HideFigures();
+	s_md.Clear();
+	s_md.count = Clampi(n, 1, SLOTS);
+	snprintf(s_md.map, sizeof(s_md.map), "h9_tsrp_hive");
+	snprintf(s_md.account, sizeof(s_md.account), "E2ETester");
+	Sample(0, "Thomas Anderson", "Engineer, Insurgents", "h9_tsrp_hive", "HF_Officer", 0);
+	if (n > 1)
+		Sample(1, "Mara Voss", "Doctor, MSR", "In play on Port B", "fem_nh_dust", 4);
+	if (n > 2)
+		Sample(2, "Dax Kerro", "Smuggler", "The Wandering Star", "RepuHeavy", 0);
+	static const char* const cls[CLASSES][4] = {{"Heavy", "RepuHeavy", "Slow, tough, big guns", "150 health"},
+		{"Recon", "fem_nh_dust", "Fast and quiet", "85 health, quick"}, {"Engineer", "HF_Officer", "Heals the people nearby", "100 health"}};
+	for (int i = 0; i < CLASSES; i++)
+	{
+		ClassInfo& c = s_md.classes[i];
+		c.have = true;
+		snprintf(c.name, sizeof(c.name), "%s", cls[i][0]);
+		snprintf(c.model, sizeof(c.model), "%s", cls[i][1]);
+		snprintf(c.desc, sizeof(c.desc), "%s", cls[i][2]);
+		snprintf(c.numbers, sizeof(c.numbers), "%s", cls[i][3]);
+	}
+	s_md.open = true;
+	const bool make = gEngfuncs.Cmd_Argc() > 2 && atoi(gEngfuncs.Cmd_Argv(2)) != 0;
+	GoPage(make ? PAGE_NEW : PAGE_SLOTS, 0);
+	if (make)
+	{
+		snprintf(s_ui.name, sizeof(s_ui.name), "Elena Marsh");
+		s_ui.gender = atoi(gEngfuncs.Cmd_Argv(2)) == 2 ? 1 : 0;
+	}
+	UpdateCursor();
 }
 
 // ---- the HUD element --------------------------------------------------------------------------------------------------------------
@@ -719,6 +990,7 @@ public:
 	{
 		// a new map: the server opens the screen again if it wants it; the models of the last map are not kept
 		const bool was = s_md.open;
+		s_hArt = 0;
 		s_md.Clear();
 		s_ui.Reset();
 		for (int i = 0; i < SLOTS; i++)
@@ -764,7 +1036,7 @@ public:
 			Figure& f = s_fig[i];
 			if (!f.shown)
 				continue;
-			const bool held = (i == s_ui.hover || i == s_ui.selClass) && s_ui.chosen < 0;
+			const bool held = (i == s_ui.hover || (ClassPage(s_md) && i == s_ui.selClass)) && s_ui.chosen < 0;
 			if (f.anim == ANIM_CHOSEN)
 				continue; // it keeps its last frame until the screen goes
 			if (f.anim == ANIM_HIGHLIGHT && held)
@@ -804,15 +1076,23 @@ void PoseFigures()
 		const Rect& r = L.fig[i];
 		pose.dist = FIG_DIST;
 		ScreenToView(p, ScreenWidth, ScreenHeight, r.x + r.w * 0.5f, r.y + r.h * 0.5f, FIG_DIST, pose.right, pose.up);
-		pose.scale = FigureScale(p, ScreenHeight, r.h * 0.95f, FIG_DIST, FIG_HEIGHT);
-		pose.yaw = (1 - i) * 15.0f; // the side ones turned a little to the middle
+		pose.scale = FigureScale(p, ScreenHeight, (float)r.h, FIG_DIST, FIG_HEIGHT);
+		const int n = Columns(s_md), sel = Selected(s_md, s_ui);
+		const bool busy = s_md.page == PAGE_SLOTS && (s_md.slots[i].flags & 4) != 0;
+		pose.ghost = s_md.page == PAGE_SLOTS && s_md.slots[i].state != 1;
+		pose.yaw = ((n - 1) * 0.5f - i) * 7.0f; // the side ones turned a little to the middle
 		const bool dim = s_ui.chosen >= 0 && s_ui.chosen != i;
-		const bool lit = (i == s_ui.hover || i == s_ui.selClass || i == s_ui.chosen) && !dim;
-		pose.ambient = dim ? 24.0f : (lit ? 96.0f : 60.0f); // Classic's MSRDR_LIGHT_DIM and _NORMAL, and brighter under the mouse
-		pose.shade = dim ? 48.0f : (lit ? 96.0f : 110.0f);
+		const bool lit = (i == s_ui.hover || i == sel || i == s_ui.chosen) && !dim;
+		pose.ambient = dim ? 24.0f : (lit ? 120.0f : 88.0f); // Classic's MSRDR_LIGHT_DIM and _NORMAL, and brighter under the mouse
+		pose.shade = dim ? 48.0f : (lit ? 130.0f : 120.0f);
+		if (busy)
+		{
+			pose.ambient = 14.0f;
+			pose.shade = 26.0f;
+		}
 		pose.gun = f.gun;
-		if (lit && s_ui.chosen < 0)
-			pose.yaw *= 0.3f; // it turns to the eye
+		if (i == sel && s_ui.chosen < 0)
+			pose.yaw = 14.0f * sinf(Now() * 0.6f); // the one selected turns slowly
 	}
 }
 } // namespace
@@ -828,6 +1108,8 @@ void MSCharSel_Init()
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
 	s_cvInfo = CVAR_CREATE("_mschar", want, FCVAR_USERINFO); // the server sends MSChar only to a game that says this
 	gEngfuncs.pfnHookUserMsg("MSChar", __MsgFunc_MSChar);
+	gEngfuncs.pfnHookUserMsg("H9Adv", __MsgFunc_H9Adv);
+	gEngfuncs.pfnAddCommand("h9_charsel_demo", CmdDemo);
 	s_md.Clear();
 	s_ui.Reset();
 	s_Hud.Init();
@@ -837,6 +1119,17 @@ void MSCharSel_Init()
 void MSCharSel_VidInit()
 {
 	s_Hud.VidInit();
+}
+
+void MSCharSel_DrawBackdrop()
+{
+	DrawBackdrop();
+}
+
+void MSCharSel_Draw()
+{
+	if (s_md.open)
+		DrawScreen();
 }
 
 bool MSCharSel_IsUp()
@@ -896,10 +1189,12 @@ bool MSCharSel_KeyInput(bool down, int keynum)
 			SendNow(cmd);
 			s_ui.confirmDel = -1;
 		}
-		else if (s_md.page != PAGE_SLOTS && s_ui.selClass >= 0)
+		else if (s_md.page != PAGE_SLOTS && Selected(s_md, s_ui) >= 0)
 			Create();
 		else if (typing)
 			s_ui.nameFocus = false; // Classic's Submit Name: on to the class
+		else if (s_md.page == PAGE_SLOTS && CanPlay(s_md, s_ui.selSlot))
+			ClickColumn(s_ui.selSlot);
 		return true;
 	}
 	if (typing)
@@ -914,8 +1209,8 @@ bool MSCharSel_KeyInput(bool down, int keynum)
 		}
 		return false;
 	}
-	// 1 to 3: a column, as Classic's SlotInput
-	if (keynum >= '1' && keynum <= '3')
+	// 1 to 8: a column, as Classic's SlotInput
+	if (keynum >= '1' && keynum < '1' + SLOTS)
 	{
 		if (down && !s_ui.pending[0] && s_ui.confirmDel < 0)
 			ClickColumn(keynum - '1');

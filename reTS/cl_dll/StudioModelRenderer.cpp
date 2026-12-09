@@ -21,9 +21,13 @@
 #include "StudioModelRenderer.h"
 #include "ts_gunanchor.h"
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
+#include "h9_ctxanim.h" // H9: the contextual animations (cl_h9_wrist, cl_h9_gestures)
+#include "h9_shielding.h" // H9: combat shielding
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
+#include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
+#include "parsemsg.h"
 
 Vector g_tsPlayerGunAtt[65][4];
 float g_tsPlayerGunAttTime[65];
@@ -39,6 +43,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 }
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
+#include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
 
 extern cvar_t* tfc_newmodels;
@@ -58,6 +63,149 @@ engine_studio_api_t IEngineStudio;
 
 /////////////////////
 // Implementation of CStudioModelRenderer.h
+
+// H9: the look of the dead players' bodies (kRenderFxDeadPlayer), by entity: a new body in the same entity has another player or another time of death
+struct H9BodyLook
+{
+	int entity;
+	int player;
+	float animtime;
+	float seen; // when it was last drawn: the one not seen for longest makes room
+	model_t* model;
+	int top, bottom;
+	bool noted; // the server said how the body looked (H9Corpse): that look is the body's, whoever has its slot
+	int skin, body;
+};
+static H9BodyLook s_bodyLooks[64];
+
+// What the server says of a body's look (H9Corpse), by entity, until the body is first drawn. The game draws a body as its slot's player, and
+// by the time it first sees the body the slot may be somebody else's, or empty
+struct H9CorpseNote
+{
+	int entity;
+	char model[32];
+	int top, bottom, skin, body;
+	float at;
+	int player; // the player whose body drew by it first (0 until then): the note is not another player's
+};
+static H9CorpseNote s_corpseNotes[16];
+// A note stays as long as a body of roleplay may lie (it carries what its player had, minutes): it is not used up by the first draw, because
+// the look kept for the body is built again whenever the body's draw key moves, and by then its slot may be nobody's
+const float CORPSE_NOTE_SECONDS = 1800.0f;
+
+static int MsgFunc_H9Corpse(const char* pszName, int iSize, void* pbuf)
+{
+	(void)pszName;
+	BEGIN_READ(pbuf, iSize);
+	H9CorpseNote n;
+	memset(&n, 0, sizeof(n));
+	n.entity = READ_SHORT();
+	const char* m = READ_STRING();
+	n.top = READ_BYTE();
+	n.bottom = READ_BYTE();
+	n.skin = READ_BYTE();
+	n.body = READ_BYTE();
+	n.at = gEngfuncs.GetClientTime();
+	// a model's name only: letters, digits, _ and -, as the server's userinfo has it
+	int k = 0;
+	for (; m != NULL && m[k] != 0 && k < 31; k++)
+	{
+		const char c = m[k];
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'))
+		{
+			k = 0;
+			break;
+		}
+		n.model[k] = c;
+	}
+	n.model[k] = 0;
+	if (n.entity <= 0 || n.model[0] == 0)
+		return 1;
+	H9CorpseNote* use = &s_corpseNotes[0];
+	for (H9CorpseNote& c : s_corpseNotes)
+	{
+		if (c.entity == n.entity)
+		{
+			use = &c;
+			break;
+		}
+		if (c.at < use->at)
+			use = &c;
+	}
+	*use = n;
+	return 1;
+}
+
+// from CHud::Init: the userinfo key that tells the server this game reads H9Corpse, and the message
+void H9Corpse_Init()
+{
+	CVAR_CREATE("_h9corpse", "1", FCVAR_USERINFO);
+	gEngfuncs.pfnHookUserMsg("H9Corpse", MsgFunc_H9Corpse);
+}
+static H9BodyLook* s_bodyLook; // the body that is being drawn
+
+static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now)
+{
+	H9BodyLook* use = &s_bodyLooks[0];
+	H9BodyLook was;
+	memset(&was, 0, sizeof(was));
+	for (H9BodyLook& b : s_bodyLooks)
+	{
+		if (b.entity == ent->index && b.player == player && b.animtime == ent->curstate.animtime)
+		{
+			b.seen = now;
+			return &b;
+		}
+		// the same body a moment ago, whose draw key has moved: it keeps the look it had
+		if (b.entity == ent->index && b.player == player && b.model != NULL && now - b.seen < 5.0f && b.seen >= was.seen)
+			was = b;
+		if (b.seen < use->seen)
+			use = &b;
+	}
+	use->entity = ent->index;
+	use->player = player;
+	use->animtime = ent->curstate.animtime;
+	use->seen = now;
+	use->model = NULL;
+	use->top = use->bottom = 0;
+	use->noted = false;
+	use->skin = use->body = 0;
+	if (was.model != NULL)
+	{
+		use->model = was.model;
+		use->top = was.top;
+		use->bottom = was.bottom;
+		use->skin = was.skin;
+		use->body = was.body;
+		use->noted = was.noted;
+		return use;
+	}
+	H9CorpseNote* note = NULL;
+	for (H9CorpseNote& n : s_corpseNotes)
+		if (n.entity == ent->index && n.model[0] != 0 && (note == NULL || n.at > note->at))
+			note = &n;
+	if (note != NULL && now - note->at < CORPSE_NOTE_SECONDS && (note->player == 0 || note->player == player))
+	{
+		char path[96];
+		snprintf(path, sizeof(path), "models/player/%s/%s.mdl", note->model, note->model);
+		use->model = IEngineStudio.Mod_ForName(path, false);
+		use->top = note->top;
+		use->bottom = note->bottom;
+		use->skin = note->skin;
+		use->body = note->body;
+		use->noted = use->model != NULL;
+		if (use->noted)
+			note->player = player;
+	}
+	return use;
+}
+
+// a new map: the models of the last one are gone
+void H9BodyLook_Clear()
+{
+	memset(s_bodyLooks, 0, sizeof(s_bodyLooks));
+	s_bodyLook = NULL;
+}
 
 /*
 ====================
@@ -1200,6 +1348,10 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	// H9 adventure: a figure of the character screen (ms/ms_charsel_figure.cpp)
 	if (MSCharSel_IsFigure(IEngineStudio.GetCurrentEntity()))
 		return StudioDrawMSFigure(flags);
+	if (H9Gore_IsLimb(IEngineStudio.GetCurrentEntity()))
+		return StudioDrawLimb(flags);
+	if (MSCharSel_IsUp() && IEngineStudio.GetCurrentEntity() == gEngfuncs.GetViewModel())
+		return false; // no hands over the character screen
 	if (IEngineStudio.GetCurrentEntity()->curstate.movetype == MOVETYPE_FOLLOW &&
 		H9Body_HidesFollower(IEngineStudio.GetCurrentEntity()->curstate.aiment))
 		return false;
@@ -1268,9 +1420,18 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		save_interp = m_fDoInterp;
 		m_fDoInterp = false;
 
+		// H9: the body keeps the model and colours its player had when it was first seen: he may be back in other clothes, or gone, while it still lies there
+		s_bodyLook = H9BodyLook_Find(m_pCurrentEntity, deadIdx, gEngfuncs.GetClientTime());
+		if (s_bodyLook != NULL && s_bodyLook->noted)
+		{
+			deadplayer.skin = s_bodyLook->skin;
+			deadplayer.body = s_bodyLook->body;
+		}
+
 		// draw as though it were a player
 		result = StudioDrawPlayer(flags, &deadplayer);
 
+		s_bodyLook = NULL;
 		m_fDoInterp = save_interp;
 		return result;
 	}
@@ -1308,7 +1469,12 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	}
 	// H9: the view model's own legs (v_melee's kick) in front of the eyes are a kick (h9_body.cpp)
 	if (m_pCurrentEntity == gEngfuncs.GetViewModel())
+	{
 		H9Body_NoteViewModel(m_pStudioHeader, *m_pbonetransform, m_nFrameCount, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
+		// H9: a contextual animation on: the left arm leaves the weapon for it (h9_ctxanim.cpp, cl_h9_wrist)
+		H9CtxAnim_View(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, *m_protationmatrix);
+	}
+	H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, false); // H9: a human out in the cold breathes (h9_weather.cpp)
 	StudioSaveBones();
 
 	// TS: attachments computed every draw (see StudioDrawPlayer note).
@@ -1350,9 +1516,14 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		const bool h9Hands = m_pCurrentEntity == gEngfuncs.GetViewModel();
 		if (h9Hands)
 			H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
+		else // H9: what a creature's body lacks, and its wounds (h9_gore.cpp)
+			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, 0, false, m_nTopColor, m_nBottomColor);
 		StudioRenderModel();
 		if (h9Hands)
+		{
 			H9Hands_End(m_pStudioHeader);
+			H9CtxAnim_ViewGlow();
+		}
 		if (h9HideLegs)
 			H9Body_HideViewLegs(m_pStudioHeader, false);
 
@@ -1618,11 +1789,22 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	}
 
 
-	m_pRenderModel = IEngineStudio.SetupPlayerModel(m_nPlayerIndex);
+	if (s_bodyLook != NULL && s_bodyLook->model != NULL)
+		m_pRenderModel = s_bodyLook->model;
+	else
+		m_pRenderModel = IEngineStudio.SetupPlayerModel(m_nPlayerIndex);
 
 
 	if (m_pRenderModel == NULL)
 		return false;
+
+	if (s_bodyLook != NULL && s_bodyLook->model == NULL)
+	{
+		const player_info_t* info = IEngineStudio.PlayerInfo(m_nPlayerIndex);
+		s_bodyLook->model = m_pRenderModel;
+		s_bodyLook->top = info->topcolor;
+		s_bodyLook->bottom = info->bottomcolor;
+	}
 
 	m_pStudioHeader = (studiohdr_t*)IEngineStudio.Mod_Extradata(m_pRenderModel);
 	IEngineStudio.StudioSetHeader(m_pStudioHeader);
@@ -1700,11 +1882,13 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 	m_pPlayerInfo = IEngineStudio.PlayerInfo(m_nPlayerIndex);
 	StudioSetupBones();
+	const bool h9Ctx = !m_bH9Body && s_bodyLook == NULL; // a living player's own model: the contextual animations may move it
 	// H9 first-person body: through a kick the hips and legs are posed from the view model's kick legs; the head, the
 	// neck, the arms, the spine over the cut and, while a sequence plays the legs, whatever comes near the eye fold
 	// away, found by the skeleton's shape (h9_body.cpp, cl_h9_body_cut)
 	if (m_bH9Body)
 	{
+		H9Shielding_Body(m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->origin); // where the wearer's own shell belongs, by the whole pose
 		const bool h9Follow = H9Body_Retarget(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
 		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, pplayer->gaitsequence == 0 && !h9Follow,
 			h9Follow);
@@ -1712,6 +1896,14 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	// H9: an arm gesture on (the MG42's reload or bipod, h9_gestures.cpp, cl_h9_gestures) added on top of the pose
 	else
 		H9Gestures_Apply(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
+	// H9: or a contextual animation (the wrist that comes up with an Apollo RP window, h9_ctxanim.cpp)
+	if (h9Ctx)
+	{
+		H9CtxAnim_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
+		H9Shielding_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->angles[YAW]); // where his shell belongs
+	}
+	if (h9Ctx)
+		H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, true); // H9: and breathes in the cold (h9_weather.cpp)
 	StudioSaveBones();
 	m_pPlayerInfo->renderframe = m_nFrameCount;
 
@@ -1760,8 +1952,8 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		m_pPlayerInfo = IEngineStudio.PlayerInfo(m_nPlayerIndex);
 
 		// get remap colors
-		m_nTopColor = m_pPlayerInfo->topcolor;
-		m_nBottomColor = m_pPlayerInfo->bottomcolor;
+		m_nTopColor = s_bodyLook != NULL ? s_bodyLook->top : m_pPlayerInfo->topcolor;
+		m_nBottomColor = s_bodyLook != NULL ? s_bodyLook->bottom : m_pPlayerInfo->bottomcolor;
 
 
 		// bounds check
@@ -1776,7 +1968,13 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
 
+		if (!m_bH9Body) // H9: what a dead player or his body lacks, and the wounds (h9_gore.cpp)
+			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, m_nPlayerIndex + 1, s_bodyLook != NULL, m_nTopColor, m_nBottomColor);
+		if (h9Ctx)
+			H9CtxAnim_FistBegin(m_pStudioHeader);
 		StudioRenderModel();
+		if (h9Ctx)
+			H9CtxAnim_FistEnd(m_pStudioHeader);
 		m_pPlayerInfo = NULL;
 
 		// (the first-person body holds no weapon model: the view model is the gun, the arms are folded away)
@@ -1833,7 +2031,7 @@ bool CStudioModelRenderer::StudioDrawBody(int flags)
 	IEngineStudio.GetTimes(&framecount, &now, &before);
 	model_t* model = IEngineStudio.SetupPlayerModel(body->index - 1);
 	const void* header = model != NULL ? IEngineStudio.Mod_Extradata(model) : NULL;
-	const bool kick = H9Body_KickFrame(framecount, header, body->curstate.sequence, pplayer->gaitsequence);
+	const bool kick = H9Body_KickFrame(framecount, header, body->curstate.sequence, pplayer->gaitsequence, body->curstate.frame);
 
 	m_bH9Body = true;
 	const bool drawn = StudioDrawPlayer(flags & ~(STUDIO_EVENTS | (kick ? STUDIO_RENDER : 0)), pplayer);

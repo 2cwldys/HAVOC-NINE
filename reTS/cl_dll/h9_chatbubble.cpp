@@ -70,7 +70,11 @@ const float DEFAULT_STAND = 36.0f;
 const float DEFAULT_DUCK = 22.0f;
 const char* const TYPING_SPRITE = "sprites/tsm_typing.spr";
 const float TYPING_HALF_H = 48.0f; // half the height of a frame of the typing sprite, in units at scale 1 (128 x 96 pixels, ts_floatchat's FC_SPR_HALF_H)
-const float MAX_LIFT = 64.0f;      // the most the typing sprite raises a box over the head, whatever the server's sprite says
+const char* const WANTED_SPRITE = "sprites/h9_wanted.spr"; // the stars over a wanted player and the red mark over an enemy (ARP_FactionMarks)
+const float WANTED_HALF_H = 14.0f;
+const char* const MARK_SPRITE = "sprites/tsm_obj_mark.spr";
+const float MARK_HALF_H = 32.0f;
+const float MAX_LIFT = 64.0f;      // the most a sprite raises a box over the head, whatever the server's sprite says
 const float INFO_GAP = 2.0f;       // seconds between two writes of _h9chatbubble: the server ignores a userinfo update that follows another within 0.6 s
 
 // H9's purples (vgui_H9Panel.cpp): the lit purple of titles, numbers and the art's brackets, and the rail's.
@@ -145,6 +149,8 @@ bool s_bShownNext[MAX_PLAYERS + 1];
 float s_flShownSince[MAX_PLAYERS + 1];
 int s_iAimed = 0; // the speaker the aimed box showed for last frame: a little more room to stay on him
 int s_iTypingEnt[MAX_PLAYERS + 1]; // the entity index of each player's typing sprite, as HUD_AddEntity last saw it drawn; 0 for none
+int s_iWantedEnt[MAX_PLAYERS + 1]; // of his wanted stars
+int s_iMarkEnt[MAX_PLAYERS + 1];   // and of the red mark over him
 float s_flInfoAt = -100.0f;        // client time of the last write of _h9chatbubble
 
 inline int Max(int a, int b) { return a > b ? a : b; }
@@ -316,12 +322,12 @@ Linger s_Linger[MAX_PLAYERS + 1];
 // packet when he is not writing. HUD_AddEntity notes the ones it lets through (H9ChatBubble_NoteEntity). This says whether the speaker's
 // sprite shows now, and if so how high its top edge is: the entity is still his (its index may have been reused), in this frame's
 // packet, not hidden, and the player still wants it drawn (cl_h9_chatbubble_typing).
-bool TypingSpriteTop(int slot, const cl_entity_t* lp, float& top)
+bool OneSpriteTop(int slot, const cl_entity_t* lp, int index, const char* name, float halfH, float& top)
 {
-	if (!On(s_cvTyping) || slot < 1 || slot > MAX_PLAYERS || s_iTypingEnt[slot] <= 0)
+	if (slot < 1 || slot > MAX_PLAYERS || index <= 0)
 		return false;
-	const cl_entity_t* spr = gEngfuncs.GetEntityByIndex(s_iTypingEnt[slot]);
-	if (!spr || spr->curstate.owner != slot || !spr->model || 0 != strcmp(spr->model->name, TYPING_SPRITE))
+	const cl_entity_t* spr = gEngfuncs.GetEntityByIndex(index);
+	if (!spr || spr->curstate.owner != slot || !spr->model || 0 != strcmp(spr->model->name, name))
 		return false;
 	if (spr->curstate.messagenum < lp->curstate.messagenum || 0 != (spr->curstate.effects & EF_NODRAW))
 		return false;
@@ -332,8 +338,26 @@ bool TypingSpriteTop(int slot, const cl_entity_t* lp, float& top)
 		scale = 1.0f;
 	else if (scale > 4.0f)
 		scale = 4.0f;
-	top = spr->origin.z + TYPING_HALF_H * scale;
+	top = spr->origin.z + halfH * scale;
 	return true;
+}
+
+// The highest of what the server shows over his head: the typing sprite, the wanted stars, the red mark
+bool TypingSpriteTop(int slot, const cl_entity_t* lp, float& top)
+{
+	if (slot < 1 || slot > MAX_PLAYERS)
+		return false;
+	bool any = false;
+	float t = 0.0f;
+	auto higher = [&](bool has) {
+		if (has && (!any || t > top))
+			top = t;
+		any = any || has;
+	};
+	higher(On(s_cvTyping) && OneSpriteTop(slot, lp, s_iTypingEnt[slot], TYPING_SPRITE, TYPING_HALF_H, t));
+	higher(OneSpriteTop(slot, lp, s_iWantedEnt[slot], WANTED_SPRITE, WANTED_HALF_H, t));
+	higher(OneSpriteTop(slot, lp, s_iMarkEnt[slot], MARK_SPRITE, MARK_HALF_H, t));
+	return any;
 }
 
 // The height a box rests at over a speaker: HEAD_GAP over the point just over his head (headZ already has it), or over the top of his typing
@@ -365,7 +389,7 @@ bool Locate(int slot, float stand, float duck, cl_entity_t* lp, const Vector& ey
 	// not in the packet of this frame (out of the PVS, or gone)
 	if (ent->curstate.messagenum < lp->curstate.messagenum)
 		return false;
-	if (0 != (ent->curstate.effects & EF_NODRAW) || (ent->curstate.rendermode != 0 && ent->curstate.renderamt <= 16) || TS_PlayerSpectating(slot))
+	if (0 != (ent->curstate.effects & EF_NODRAW) || H9_IsCloaked(ent->curstate) || TS_PlayerSpectating(slot))
 	{
 		// hidden, cloaked (drawn too faint to be seen) or spectating: his words do not stay where he was
 		if (hard)
@@ -1340,6 +1364,8 @@ public:
 	{
 		ClearLines(); // a new map, or a new server
 		memset(s_iTypingEnt, 0, sizeof(s_iTypingEnt));
+		memset(s_iWantedEnt, 0, sizeof(s_iWantedEnt));
+		memset(s_iMarkEnt, 0, sizeof(s_iMarkEnt));
 	}
 };
 CHudH9ChatBubble s_Hud;
@@ -1371,9 +1397,19 @@ bool H9ChatBubble_HideEntity(const char* modelname)
 
 void H9ChatBubble_NoteEntity(const struct cl_entity_s* ent, const char* modelname)
 {
-	if (!ent || !modelname || 0 != strcmp(modelname, TYPING_SPRITE))
+	if (!ent || !modelname)
+		return;
+	int* list = 0 == strcmp(modelname, TYPING_SPRITE) ? s_iTypingEnt : 0 == strcmp(modelname, WANTED_SPRITE) ? s_iWantedEnt : 0 == strcmp(modelname, MARK_SPRITE) ? s_iMarkEnt : nullptr;
+	if (!list)
 		return;
 	// The plugin sets the sprite's owner to the player it is over, and the game sends an entity's owner only when it is a player.
 	if (ent->curstate.owner >= 1 && ent->curstate.owner <= MAX_PLAYERS && ent->index > 0)
-		s_iTypingEnt[ent->curstate.owner] = ent->index;
+		list[ent->curstate.owner] = ent->index;
+}
+
+bool H9_IsCloaked(const struct entity_state_s& state)
+{
+	if (state.rendermode == kRenderNormal)
+		return false;
+	return state.renderamt <= 16 || (state.rendermode == kRenderTransTexture && state.rendercolor.r == 40 && state.rendercolor.g == 120 && state.rendercolor.b == 255);
 }

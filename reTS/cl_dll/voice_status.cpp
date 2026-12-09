@@ -17,6 +17,7 @@
 #include "voice_status.h"
 #include "r_efx.h"
 #include "entity_types.h"
+#include "h9_chatbubble.h" // H9_IsCloaked
 #include "VGUI_ActionSignal.h"
 #include "VGUI_Scheme.h"
 #include "VGUI_TextImage.h"
@@ -344,6 +345,10 @@ void CVoiceStatus::CreateEntities()
 
 		// Don't show an icon for dead or spectating players (ie: invisible entities).
 		if ((pClient->curstate.effects & EF_NODRAW) != 0)
+			continue;
+
+		// H9: nor for a cloaked one, whom it would give away.
+		if (H9_IsCloaked(pClient->curstate))
 			continue;
 
 		// Don't show an icon for the local player unless we're in thirdperson mode.

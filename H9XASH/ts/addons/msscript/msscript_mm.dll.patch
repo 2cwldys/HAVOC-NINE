@@ -17,21 +17,22 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2113024 bytes
-SHA256        : 1DB20B5437F15375E343B2DDE6BF3D7BA05F7E5109B67F508677BC75AB14428A
+Size          : 2377216 bytes
+SHA256        : 91C03527C4A72E40EBC5E7A087E6D790E2E5BB85BDF611880512BD1F5E979539
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
 What it does
 ------------
 
-On adv_ maps (msscript_mode auto, the default) it runs the adventure: a character screen, the Heavy, Recon and
-Engineer classes with their guns, shields, grenades, abilities and supers, monsters running Classic's scripts, strikes
-with waves, a boss and a chest of rolled gear, ammo drops, gun skill and critical hits,
-music, and the event log. On rp_ and tsrp_ maps it gives
-the character, class and abilities on TS's own rules; on any other map it loads and does nothing. TS itself is not
-changed. The client side is reTS's cl_dll\ms (client.dll.patch, item 57); each of its messages is sent only to a
-client that set the matching userinfo key. Commands and cvars: docs\COMMANDS.txt.
+On adv_ maps (msscript_mode auto, the default) it runs the adventure: a character screen, characters with guns, shields,
+skills and Martial Arts, monsters running Classic's scripts, strikes with waves, a boss and a chest of rolled gear, bodies
+that are searched, ammo drops, critical hits, music, and the event log. The Heavy, Recon and Engineer classes with their
+abilities and supers are there with msscript_classes 1 (default 0). On roleplay maps it gives the character on TS's own
+rules, in one inventory with Apollo RP where that shares it, and mutants in the dark corners. On any other map mutants
+turn up now and then (msscript_mutants, msscript_mutants_all; 0 for either, or msscript_mode off, and it does nothing
+there). TS itself is not changed. The client side is reTS's cl_dll\ms (client.dll.patch, items 57, 58, 61 and 62); each
+of its messages is sent only to a client that can read it. Commands and cvars: docs\COMMANDS.txt.
 
 History
 -------
@@ -39,10 +40,76 @@ History
 1. First build in H9XASH (2026-12-06). Tests: msscript\test\lang.mjs (Classic's language test), test\elements.mjs,
    msscript_strike test 43/43 on a dedicated server on adv_mars.
 
-    msscript_mm.dll MD5 : 3fa543bde9924580eb482a445e6160c7
+13. Gore, shielding, travel, food, stories, voices, the cloak (2026-12-08, after item 12)
 
-2. Built again on 2026-12-06 after the merge with upstream H9; msscript\src did not change. The new DLL differs from
-   the one committed before it only in its link time stamps (4 bytes). Tests: test\lang.mjs 72 of 72 lines,
-   test\elements.mjs 40 of 40, test\hitmath.mjs 50 of 50.
+    - plugin\gore.cpp: the monsters' part in the game library's gore; NPC_GORE in a script, toxic ones green, mutants yellow.
+    - host\shielding.cpp and what calls it: combat shielding takes the monsters' damage, and their scripts know that a shield is up.
+    - plugin\travel.cpp: exits from one adventure map to another, with a vote and a purple light (msscript_travel).
+    - food and water in chests and bodies; their scripts are items\food_*.
+    - stories made with the dialog maker: conversations, quests (msscript_stories).
+    - plugin\npcvoice.cpp: what NPCs say is spoken, with a recording or text to speech.
+    - stealth mutants are unseen while they hunt; mutants come in the dark places of every city.
+    - plugin\eventlog.cpp: what the wearer of a cloaking device does to a monster ends the cloak.
+    - plugin\skillset.cpp: msscript_skill_lose, the skills' part of the penalty for leaving in a fight (ARP_H9CombatLog).
 
-    msscript_mm.dll MD5 : 2d17cbd4e3bb2ced34fd4efab67f94fc
+    Item 13 is one build. No Linux build of the plugin is made.
+
+    msscript_mm.dll MD5 : 33f15135aa0c7e80fb21c9880625718b
+
+14. No mutants on ts_ maps (2026-12-08, after item 13)
+
+    host\world.cpp, plugin\lurkers.cpp: none on a map whose name begins with a word of msscript_mutants_not (default "ts_").
+
+    msscript_mm.dll MD5 : 1f3cdb6a785f693438ed874576d6fc9d
+
+15. The Martial Arts level unlocks the moves of the bare hands (2026-12-08, after item 14)
+
+    plugin\plugin.cpp runs plugin\martial.cpp, on adventure maps (msscript_martial).
+
+    msscript_mm.dll MD5 : 8b41bd8fdd2294bc1103d5cc32bc1b5d
+
+16. The NPCs of a story stand on the floor; a new choice cuts the spoken line (2026-12-09, after item 15)
+
+    plugin\quests.cpp: an NPC of a story is set on the floor under its spot (the Minister's aide on the steps). plugin\dialog.cpp:
+    the lines of a conversation go through h9_tts_replace, so a new choice is spoken at once. plugin\equip.cpp: worn gear lessens a
+    blow on a player only when the server's h9_pvp_plain is 0 (mp.dll item 41).
+
+    msscript_mm.dll MD5 : 0a462207fe67f69e39b684e4c61e676c
+
+17. A player's blow on a player is TS's own (2026-12-09, after item 16)
+
+    plugin\tsgame.cpp: MSHost_PlayerTakeDamage hands a blow of a player or a bot (or of what he owns) to TS as it is while the server's
+    h9_pvp_plain is 1 (mp.dll item 41): the difficulty, the character's armour, the class, the abilities and the adventure's shield weigh
+    only a monster's blow. Combat shielding takes it in TS's TakeDamage, as before.
+
+    msscript_mm.dll MD5 : 8b43e2ad1d2b7e70e52a381e0c23dbf1
+
+18. A story NPC in a player model stands on the floor, and has a plaque (2026-12-09, after item 17)
+
+    plugin\quests.cpp: a story NPC that wears a player model (whose origin is in its middle, 36 units above its feet) is raised by
+    that much, its box with it: the Minister's Envoy stood half in the steps. Other NPCs are as they were. Its noise1 says ms_talk,
+    and Apollo RP's plaque shows its name and 'press use to talk' (ARP_Core, H9_IsStoryNpc).
+
+    msscript_mm.dll MD5 : ae19e2d0e61af182ba42179870ac4673
+
+19. Apollo RP's salesmen, alive (2026-12-09, after item 18)
+
+    plugin\salesmen.cpp (new), scripts\h9\salesman.script (new): with Apollo RP's arp_h9_salesmen 1 every NPC of npcs.ini that wears
+    a player model, but the banks, ATMs, recruiters and terminals, gets a body that walks about his shop, looks at a player who comes
+    near, runs from blows, hostile monsters and gunfire, and is put back at his place unseen when too far or stuck. The NPC stays,
+    hidden and passable, where the body is (its iuser2 the body, -1 while dead; the body's noise1 ms_arp). Killed, he is back after
+    arp_h9_salesmen_respawn seconds, sometimes in another of arp_h9_salesmen_models; arp_h9_salesman_killed tells Apollo RP who did it.
+    monsters\msmonsterserver.cpp: Killed calls g_pfnMSSalesmanDied. plugin\plugin.cpp: the module's map start, end and think.
+    The server's console: msscript_salesmen.
+
+    msscript_mm.dll MD5 : 0d440ffeab75a176dda5f034d0932325
+
+20. The adventure's own notices as H9's panels (2026-12-09, after item 19)
+
+    plugin\statsheet.cpp, h9vgui.h: MSVgui_Notice, MSNote_Banner, MSNote_Center send h9_vgui.inc's notice (a banner of H9's panels, the
+    same look as the rest of H9's notices) to a game that draws H9 VGUI. The lines that stood in the middle of the screen go there:
+    a body looked at ("Body of ...", chests.cpp), a rolled item picked up (pickups.cpp, in its tier's colour), a skill raised
+    (character\playerskills_classic.cpp), the strike's end (strike.cpp), the death line (death.cpp), the character window's lines
+    (charwindow.cpp) and SendHUDMsg (host\msworld.cpp). A game without the panels gets what it got before.
+
+    msscript_mm.dll MD5 : 87ecfdce039dbdb3533a9156072de43b

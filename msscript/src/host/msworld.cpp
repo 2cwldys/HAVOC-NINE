@@ -5,6 +5,7 @@
 #include "studio.h"
 #include "Script.h"
 #include "Races.h"
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 Vector g_vecAttackDir;
 
@@ -28,12 +29,21 @@ CBasePlayer::CBasePlayer()
 	m_szAnimTorso[0] = m_szAnimLegs[0] = 0;
 	m_pAnimHandler = NULL;
 	m_ChosenArrow = NULL;
+	m_GearLinked = m_GearFresh = false;
+	m_GoldShared = 0;
 	memset(&m_ScoreInfoCache, 0, sizeof(m_ScoreInfoCache));
 	m_TimeTillSuicide = m_fNextSuicideTime = m_GaitFramerateGauge = 0;
 }
 int CBasePlayer::TakeDamage(entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
 {
 	return MSHost_PlayerTakeDamage(edict(), pevInflictor, pevAttacker, flDamage, bitsDamageType);
+}
+// A blow at a player is over, landed or not (the plugin's knockaway.cpp sets it)
+void (*g_pfnMSPlayerStruck)(CBasePlayer *pPlayer, CBaseEntity *pAttacker, damage_t &Damage) = NULL;
+void CBasePlayer::Attacked(CBaseEntity *pAttacker, damage_t &Damage)
+{
+	if (g_pfnMSPlayerStruck)
+		g_pfnMSPlayerStruck(this, pAttacker, Damage);
 }
 msstring CBasePlayer::AuthID()
 {
@@ -85,7 +95,8 @@ void CBasePlayer::SendHUDMsg(msstring_ref Title, msstring_ref Text)
 		g_pfnMSEventLine(edict(), HUDEVENT_NORMAL, Text);
 		return;
 	}
-	ClientPrint(pev, HUD_PRINTCENTER, UTIL_VarArgs("%s\n%s", Title, Text));
+	if (!MSNote_Banner(edict(), "ms.hud", UTIL_VarArgs("%s\n%s", Title, Text), 0xFFDC96, 4.0f, 300))
+		ClientPrint(pev, HUD_PRINTCENTER, UTIL_VarArgs("%s\n%s", Title, Text));
 }
 void CBasePlayer::SendInfoMsg(char *msg, ...)
 {

@@ -75,6 +75,7 @@
 //       step        its number: the objective line's order
 //     The running ones are a line on every player's HUD, top left (ObjectiveLine): sent when it changes, a second after
 //     a join or a spawn, and every ST_LINE_EVERY seconds; the player command objective (or /objective in chat) prints it.
+//     A game that says so (userinfo _msobj) gets them as H9's panel and popups in place of the text (MSObj, ObjTell).
 //     One with no message that feeds (target) one with a message reads as that one, with its count ("1 of 2 done") and
 //     the done words of the complete ones feeding it.
 //   info_ms_hold (a point and a radius) or func_ms_hold (a volume): a timed defence (default when: fired).
@@ -132,6 +133,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the strike's words in the event log
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 extern gamedll_funcs_t *gpGamedllFuncs;
 extern DLL_GLOBAL bool g_fInPrecache;
@@ -145,6 +147,8 @@ void MSAmmo_BossPhase(int Boss, void *pMonster, int Phase, const Vector &Center,
 int MSDifficulty_Count(int Count); // difficulty.cpp: a wave spot's count, by msscript_difficulty and the players
 void MSDeath_Signal(const char *pszName);								   // death.cpp: a "when fired" checkpoint of this name counts from now
 void MSDeath_StrikeReset();												   // death.cpp: the fired checkpoints wait again
+void MSTravel_Signal(const char *pszName);								   // travel.cpp: an exit that waits for this name is open
+void MSTravel_StrikeReset();											   // travel.cpp: the opened exits are shut again
 int MSAmmo_Topup(CBasePlayer *pPlayer);									   // ammo.cpp: a cache's ammo, one pickup's share for each class
 bool MSPickups_Place(const char *pszKind, int Count, const Vector &Origin); // pickups.cpp: an item lying here
 bool MSProbe_Bots(); // monprobe.cpp: msscript_probe_bots 1 lets bots count as players, for tests
@@ -199,6 +203,8 @@ bool MSProbe_Bots(); // monprobe.cpp: msscript_probe_bots 1 lets bots count as p
 #define ST_LINE_SPAWN 1.0f	// seconds after a join or a spawn before it is sent (the spawn's HUD reset comes first)
 #define ST_LINE_WRAP 48		// characters at most on one line of it
 #define ST_LINE_SIZE 512
+#define OBJ_PROTOCOL 1	// _msobj at least this: the client reads MSObj (its ms/objpanel_calc.h says the message)
+#define OBJ_PART 170	// a part of the list in one message, at most (a user message holds 192 bytes)
 #define ST_LINE_FALLBACK "Find a way forward" // a running objective with no message of its own or of the one it feeds
 // The end chest's tier odds, by weight (Worn, Sound, Fine, Prized, Singular); a kill's drop is 40, 32, 18, 8, 2 (rolls.cpp).
 // The player's power shifts them as it shifts a drop's
@@ -322,7 +328,7 @@ struct chest_t
 	Vector Origin, Angles;
 	edict_t *pEdict;
 	void *pPrivate;
-	share_t Shares[32];
+	share_t Shares[MAXPLAYERS];
 	int nShares;
 };
 static chest_t s_Chests[ST_CHESTS];
@@ -388,8 +394,10 @@ struct objline_t // a player's objective line
 	bool WasMember, WasAlive;
 	const char *pszWhy; // why it is due (the log's word)
 };
-static objline_t s_Line[33];
+static objline_t s_Line[MAXPLAYERS + 1];
 static char s_LineText[ST_LINE_SIZE]; // the line now (empty: no objective runs)
+static char s_ListText[ST_LINE_SIZE]; // the same for H9's panel: a row for each, its kind first (LineAdd)
+static int s_MsgObj;				  // MSObj
 static int s_LineSends;				  // lines sent since the map started (msscript_strike status)
 
 struct hold_t // info_ms_hold, func_ms_hold
@@ -414,7 +422,7 @@ struct cache_t // info_ms_cache
 	bool Ammo;
 	int State; // ST_IDLE not there, ST_RUNNING there, ST_CLEARED emptied
 	int Used;
-	char Ids[32][64];
+	char Ids[MAXPLAYERS][64];
 	int nIds;
 	edict_t *pEdict;
 	void *pPrivate;
@@ -456,8 +464,8 @@ struct barstate_t
 	char SentName[ST_NAME];
 	float SentAt;
 };
-static barstate_t s_Bar[33];
-static bool s_UseWasDown[33];
+static barstate_t s_Bar[MAXPLAYERS + 1];
+static bool s_UseWasDown[MAXPLAYERS + 1];
 
 static int s_FiredCps;	  // the map's checkpoints that wait for a fire (death.cpp keeps them; the strike's bus fires them)
 static bool s_Loaded;	  // the map's entities were read
@@ -476,7 +484,7 @@ static const char *s_ChestModelUsed;
 // The music (The music, above)
 static char s_MusicExplore[ST_MUSIC_SIZE];	   // worldspawn's ms_music
 static float s_MusicQuietUntil;				   // a fight with its own track ended well: quiet until then
-static char s_MusicSent[33][ST_MUSIC_SIZE];	   // each player's last command: the track looping, or empty (stopped, or nothing yet)
+static char s_MusicSent[MAXPLAYERS + 1][ST_MUSIC_SIZE];	   // each player's last command: the track looping, or empty (stopped, or nothing yet)
 static float s_MusicNext;					   // the next comparison
 static int s_MusicSends;					   // commands since the map started (msscript_strike status)
 
@@ -572,7 +580,7 @@ static bool InZone(const zone_t &Z, const Vector &P, float Margin)
 // A player in the strike: a human whose character is loaded, on an adventure map
 static CBasePlayer *Member(int idx)
 {
-	if (idx < 1 || idx > gpGlobals->maxClients || idx > 32)
+	if (idx < 1 || idx > gpGlobals->maxClients || idx > MAXPLAYERS)
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	if (!pEnt || !pEnt->IsPlayer())
@@ -592,7 +600,7 @@ static bool Alive(CBasePlayer *pPlayer)
 // Whether a living member stands in the zone
 static bool AnyoneIn(const zone_t &Z, float Margin)
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = Member(idx);
 		if (pPlayer && Alive(pPlayer) && InZone(Z, pPlayer->pev->origin, Margin))
@@ -630,7 +638,7 @@ static bool InFight(const zone_t &Z, CBasePlayer *pPlayer)
 // Whether a living member is still in a running fight (InFight)
 static bool AnyoneInFight(const zone_t &Z)
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = Member(idx);
 		if (pPlayer && Alive(pPlayer) && InFight(Z, pPlayer))
@@ -642,7 +650,7 @@ static bool AnyoneInFight(const zone_t &Z)
 // Whether any member is alive, anywhere (a fight that resets says why)
 static bool AnyoneAlive()
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = Member(idx);
 		if (pPlayer && Alive(pPlayer))
@@ -654,7 +662,7 @@ static bool AnyoneAlive()
 // Words to the members: in the zone only (pZone), or all
 static void Say(const zone_t *pZone, const char *pszText, const char *pszSound, bool Urgent = false)
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = Member(idx);
 		if (!pPlayer || (pZone && !InZone(*pZone, pPlayer->pev->origin, ST_ZONE_MARGIN + 256)))
@@ -1583,7 +1591,7 @@ static void BarName(boss_t &B, CMSMonster *pMonster, char *Out, int Size)
 
 static void BarsThink()
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBaseEntity *pEnt = MSHost_Entity(idx);
 		CBasePlayer *pPlayer = pEnt && pEnt->IsPlayer() ? (CBasePlayer *)pEnt : NULL;
@@ -1663,7 +1671,7 @@ static void ChestAppear(chest_t &C)
 	C.pEdict = pEdict;
 	C.pPrivate = pEdict->pvPrivateData;
 	C.nShares = 0;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32 && C.nShares < 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS && C.nShares < MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = Member(idx);
 		if (!pPlayer)
@@ -1754,7 +1762,7 @@ static void ChestUse(chest_t &C, CBasePlayer *pPlayer)
 static bool CachesUse(CBasePlayer *pPlayer, const Vector &Eyes); // the supply caches, below
 static void ChestsThink()
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		edict_t *pEdict = INDEXENT(idx);
 		bool Down = pEdict && !pEdict->free && (pEdict->v.button & IN_USE);
@@ -1797,13 +1805,15 @@ static void Complete(boss_t &B)
 	htp.fadeinTime = 0.3f;
 	htp.fadeoutTime = 1.5f;
 	htp.holdTime = 8.0f;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = Member(idx);
 		if (!pPlayer)
 			continue;
 		pPlayer->GiveGold(ST_CREDITS, false);
-		UTIL_HudMessage(pPlayer, htp, UTIL_VarArgs("Strike complete\nTime %d:%02d\nYou get %d credits", Minutes, Seconds, ST_CREDITS));
+		if (!MSNote_Banner(pPlayer->edict(), "ms.strike", UTIL_VarArgs("Strike complete\nTime %d:%02d\nYou get %d credits", Minutes, Seconds, ST_CREDITS),
+						   (g_MSTiers[MSTIER_SINGULAR].R << 16) | (g_MSTiers[MSTIER_SINGULAR].G << 8) | g_MSTiers[MSTIER_SINGULAR].B, 8.0f, 300))
+			UTIL_HudMessage(pPlayer, htp, UTIL_VarArgs("Strike complete\nTime %d:%02d\nYou get %d credits", Minutes, Seconds, ST_CREDITS));
 		CLIENT_PRINTF(pPlayer->edict(), print_console, UTIL_VarArgs("Strike complete. Time %d:%02d. You get %d credits.\n", Minutes, Seconds, ST_CREDITS));
 		EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_STATIC, s_SndDone, 1.0f, ATTN_NONE, 0, PITCH_NORM);
 		MSHost_CharacterSave(pPlayer);
@@ -1907,7 +1917,7 @@ static void BossThink(int b)
 // looks that way (the cosine of the angle off the middle of the view)
 static bool PlayerSees(const Vector &Point, float Reach, float Cone)
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = Member(idx);
 		if (!pPlayer || !Alive(pPlayer))
@@ -1932,7 +1942,7 @@ static bool PlayerSees(const Vector &Point, float Reach, float Cone)
 
 static bool AnyoneNear(const Vector &P, float Reach)
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		CBasePlayer *pPlayer = Member(idx);
 		if (pPlayer && Alive(pPlayer) && (pPlayer->pev->origin - P).Length() <= Reach)
@@ -2234,6 +2244,53 @@ static void PlacedThink(int m)
 }
 
 // Objectives
+enum // MSObj (the client's ms/objpanel_calc.h)
+{
+	OBJ_MSG_LIST = 1,  // byte part, string text
+	OBJ_MSG_POPUP = 2, // byte kind, byte have, byte need, string text
+	OBJ_POP_NEW = 1,
+	OBJ_POP_PROGRESS = 2,
+	OBJ_POP_DONE = 3,
+	OBJ_PART_ASKED = 0x40,
+	OBJ_PART_LAST = 0x80,
+};
+
+// The game draws H9's objective panel
+static bool ObjPanel(edict_t *pEdict)
+{
+	if (s_MsgObj <= 0 || !pEdict || pEdict->free || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
+		return false;
+	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
+	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msobj") : "";
+	return psz && atoi(psz) >= OBJ_PROTOCOL;
+}
+
+// An objective's news to every member: a popup where the game draws it, else the words as before (a count alone has none: the
+// line shows it)
+static void ObjTell(int Kind, const char *pszText, const char *pszSound, int Have = 0, int Need = 0)
+{
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
+	{
+		CBasePlayer *pPlayer = Member(idx);
+		if (!pPlayer)
+			continue;
+		if (ObjPanel(pPlayer->edict()))
+		{
+			MESSAGE_BEGIN(MSG_ONE, s_MsgObj, NULL, pPlayer->edict());
+			WRITE_BYTE(OBJ_MSG_POPUP);
+			WRITE_BYTE(Kind);
+			WRITE_BYTE(min(Have, 255));
+			WRITE_BYTE(min(Need, 255));
+			WRITE_STRING(pszText);
+			MESSAGE_END();
+		}
+		else if (Kind != OBJ_POP_PROGRESS)
+			MSEventLog_Notice(pPlayer->edict(), MSLOG_OBJECTIVE, pszText);
+		if (pszSound && pszSound[0])
+			EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_STATIC, pszSound, 1.0f, ATTN_NONE, 0, PITCH_NORM);
+	}
+}
+
 static void ObjectiveStep(int o, int Ev, const char *pszWhy)
 {
 	objective_t &O = s_Objectives[o];
@@ -2241,17 +2298,21 @@ static void ObjectiveStep(int o, int Ev, const char *pszWhy)
 	{
 		s_Dirty = true;
 		if (O.Message[0])
-			Say(NULL, O.Message, s_SndWave);
+			ObjTell(OBJ_POP_NEW, O.Message, s_SndWave, O.Have, O.Need);
 		ALERT(at_console, "msscript: objective %s starts (%s), %d of %d\n", O.Name, pszWhy, O.Have, O.Need);
 	}
 	if (Ev & OBJ_DONE)
 	{
-		Say(NULL, O.Done[0] ? O.Done : "Objective complete", s_SndClear);
+		ObjTell(OBJ_POP_DONE, O.Done[0] ? O.Done : "Objective complete", s_SndClear);
 		ALERT(at_console, "msscript: objective %s complete (%d of %d)\n", O.Name, O.Have, O.Need);
 		Fire(O.Target);
 	}
 	else if (!(Ev & OBJ_STARTED) && O.State == ST_RUNNING)
+	{
+		if (O.Message[0])
+			ObjTell(OBJ_POP_PROGRESS, O.Message, NULL, O.Have, O.Need);
 		ALERT(at_console, "msscript: objective %s, %d of %d (%s)\n", O.Name, O.Have, O.Need, pszWhy);
+	}
 }
 
 static void ObjectiveThink(int o)
@@ -2277,10 +2338,16 @@ static int ObjectiveByName(const objective_t *pObj, int n, const char *pszName, 
 }
 
 // Text added to the line on a line of its own: each sentence (". ") on its own line, and a line longer than
-// ST_LINE_WRAP broken at its last space
-static void LineAdd(char *Out, int Size, const char *pszText)
+// ST_LINE_WRAP broken at its last space. With a Kind it is a row of the panel's list instead: the kind, then the text whole
+static void LineAdd(char *Out, int Size, const char *pszText, char Kind = 0)
 {
 	int Len = (int)strlen(Out);
+	if (Kind)
+	{
+		if (Len + (int)strlen(pszText) + 3 <= Size) // a row that does not fit is left out
+			sprintf(Out + Len, "%s%c%s", Len ? "\n" : "", Kind, pszText);
+		return;
+	}
 	if (Len && Len < Size - 1)
 		Out[Len++] = '\n';
 	int Col = 0, Space = -1;
@@ -2314,8 +2381,9 @@ static void LineAdd(char *Out, int Size, const char *pszText)
 // sub-objectives (the two breakers feeding "power") read as their parent's line, whether the parent has started or not.
 // Each one once, by step (those with none last), then in the map's order. Under it, "1 of 2 done" when it needs more
 // than one fire, and the done words of the ones feeding it that are complete. A running objective with no message of its
-// own or of a parent reads ST_LINE_FALLBACK (once).
-static int ObjectiveLine(const objective_t *pObj, int n, char *Out, int Size)
+// own or of a parent reads ST_LINE_FALLBACK (once). List: the rows of the client's panel (O an objective, C its count "1/2",
+// D a complete one feeding it).
+static int ObjectiveLine(const objective_t *pObj, int n, char *Out, int Size, bool List = false)
 {
 	Out[0] = 0;
 	int Shown[ST_OBJECTIVES], nShown = 0;
@@ -2352,20 +2420,20 @@ static int ObjectiveLine(const objective_t *pObj, int n, char *Out, int Size)
 		if (!O.Message[0])
 		{
 			if (!Fallback)
-				LineAdd(Out, Size, ST_LINE_FALLBACK);
+				LineAdd(Out, Size, ST_LINE_FALLBACK, List ? 'O' : 0);
 			Fallback = true;
 			continue;
 		}
-		LineAdd(Out, Size, O.Message);
+		LineAdd(Out, Size, O.Message, List ? 'O' : 0);
 		if (O.Need > 1)
 		{
 			char Count[32];
-			_snprintf(Count, sizeof(Count) - 1, "%d of %d done", min(O.Have, O.Need), O.Need), Count[sizeof(Count) - 1] = 0;
-			LineAdd(Out, Size, Count);
+			_snprintf(Count, sizeof(Count) - 1, List ? "%d/%d" : "%d of %d done", min(O.Have, O.Need), O.Need), Count[sizeof(Count) - 1] = 0;
+			LineAdd(Out, Size, Count, List ? 'C' : 0);
 		}
 		for (int c = 0; c < n && O.Name[0]; c++)
 			if (c != Shown[i] && pObj[c].State == ST_CLEARED && pObj[c].Done[0] && !stricmp(pObj[c].Target, O.Name))
-				LineAdd(Out, Size, pObj[c].Done);
+				LineAdd(Out, Size, pObj[c].Done, List ? 'D' : 0);
 	}
 	return nShown;
 }
@@ -2379,10 +2447,56 @@ static void LineDue(objline_t &L, float Delay, const char *pszWhy)
 	L.pszWhy = pszWhy;
 }
 
+// The list to a game that draws the panel, in parts; empty when no objective runs
+const char *MSQuests_List(edict_t *pEdict, const char *pszObjectives); // quests.cpp: with the player's own quests below them
+static void ListSend(edict_t *pEdict, bool Asked)
+{
+	const char *p = MSQuests_List(pEdict, s_ListText);
+	for (int Part = 0;; Part++)
+	{
+		char Text[OBJ_PART + 1];
+		strncpy(Text, p, OBJ_PART);
+		Text[OBJ_PART] = 0;
+		p += strlen(Text);
+		MESSAGE_BEGIN(MSG_ONE, s_MsgObj, NULL, pEdict);
+		WRITE_BYTE(OBJ_MSG_LIST);
+		WRITE_BYTE(Part | (Asked ? OBJ_PART_ASKED : 0) | (*p ? 0 : OBJ_PART_LAST));
+		WRITE_STRING(Text);
+		MESSAGE_END();
+		if (!*p)
+			break;
+	}
+}
+
+// For a player's own quests (quests.cpp): the panel's list again, and a pop-up. False: the game draws no panel
+void MSStrike_ListTo(edict_t *pEdict)
+{
+	if (ObjPanel(pEdict))
+		ListSend(pEdict, false);
+}
+bool MSStrike_PopupTo(edict_t *pEdict, int Kind, const char *pszText, int Have, int Need)
+{
+	if (!ObjPanel(pEdict))
+		return false;
+	char Text[151];
+	Copy(Text, pszText, sizeof(Text));
+	MESSAGE_BEGIN(MSG_ONE, s_MsgObj, NULL, pEdict);
+	WRITE_BYTE(OBJ_MSG_POPUP);
+	WRITE_BYTE(Kind);
+	WRITE_BYTE(min(Have, 255));
+	WRITE_BYTE(min(Need, 255));
+	WRITE_STRING(Text);
+	MESSAGE_END();
+	return true;
+}
+
 // The line to one player, on the other channel than last time (see ST_LINE_CHAN_A); with no objective running, a blank
 // one that takes the old line's place and is gone at once
 static void LineSend(CBasePlayer *pPlayer, objline_t &L, bool Fade)
 {
+	bool Panel = ObjPanel(pPlayer->edict());
+	if (Panel)
+		ListSend(pPlayer->edict(), L.pszWhy && !strcmp(L.pszWhy, "command"));
 	hudtextparms_t htp;
 	memset(&htp, 0, sizeof(htp));
 	htp.x = ST_LINE_X;
@@ -2392,7 +2506,8 @@ static void LineSend(CBasePlayer *pPlayer, objline_t &L, bool Fade)
 	htp.fadeinTime = Fade ? 0.3f : 0.0f;
 	htp.fadeoutTime = s_LineText[0] ? 0.5f : 0.0f;
 	htp.holdTime = s_LineText[0] ? ST_LINE_HOLD : 0.0f;
-	UTIL_HudMessage(pPlayer, htp, s_LineText[0] ? s_LineText : " ");
+	if (!Panel)
+		UTIL_HudMessage(pPlayer, htp, s_LineText[0] ? s_LineText : " ");
 	L.Chan = htp.channel;
 	L.SentAt = gpGlobals->time;
 	L.DueAt = 0;
@@ -2413,6 +2528,7 @@ static void LineThink()
 	if (Changed)
 	{
 		strcpy(s_LineText, Now);
+		ObjectiveLine(s_Objectives, s_nObjectives, s_ListText, sizeof(s_ListText), true);
 		char Log[ST_LINE_SIZE];
 		strcpy(Log, Now);
 		for (char *p = Log; *p; p++)
@@ -2420,7 +2536,7 @@ static void LineThink()
 				*p = '|';
 		ALERT(at_console, "msscript: objective line now \"%s\"\n", Log);
 	}
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		objline_t &L = s_Line[idx];
 		CBasePlayer *pPlayer = Member(idx);
@@ -2470,8 +2586,9 @@ void MSStrike_ShowObjective(edict_t *pEdict)
 		return;
 	}
 	CLIENT_PRINTF(pEdict, print_console, UTIL_VarArgs("%s\n", s_LineText));
-	MSEventLog_Notice(pEdict, MSLOG_OBJECTIVE, s_LineText);
-	if (idx >= 1 && idx <= 32 && s_Line[idx].WasMember)
+	if (!ObjPanel(pEdict))
+		MSEventLog_Notice(pEdict, MSLOG_OBJECTIVE, s_LineText);
+	if (idx >= 1 && idx <= MAXPLAYERS && s_Line[idx].WasMember)
 		LineDue(s_Line[idx], 0, "command");
 }
 
@@ -2605,7 +2722,7 @@ static void CacheUse(cache_t &C, CBasePlayer *pPlayer)
 	if (C.Ammo)
 		Rounds = MSAmmo_Topup(pPlayer);
 	MSEventLog_Notice(pEdict, MSLOG_NORMAL, "You take the supplies");
-	if (C.nIds < 32)
+	if (C.nIds < MAXPLAYERS)
 		Copy(C.Ids[C.nIds++], Id.c_str(), sizeof(C.Ids[0]));
 	C.Used++;
 	s_Dirty = true;
@@ -2647,6 +2764,18 @@ static void CacheThink(int c)
 	cache_t &C = s_Caches[c];
 	if (C.State == ST_IDLE && C.When != ST_WHEN_FIRED && (C.When == ST_WHEN_START || WhenMet(C.When, C.Zone)))
 		CacheAppear(C, s_WhenName[C.When]); // start: from the map's start, no player needed
+}
+
+// For travel.cpp: whether the strike has an entity of this name ("strike": the strike itself), and whether that is done
+bool MSStrike_Named(const char *pszName, bool *pDone)
+{
+	if (!s_Loaded || !pszName || !pszName[0])
+		return false;
+	if (stricmp(pszName, "strike"))
+		return NameIsEntity(pszName, pDone);
+	if (pDone)
+		*pDone = s_Complete;
+	return true;
 }
 
 // The bridge: the map's named strike entities, and the fires reTS's CMSSignal counts on them (iuser4)
@@ -2747,6 +2876,7 @@ static void Signal(const char *pszName, const char *pszFrom)
 		if (s_Caches[c].State == ST_IDLE && !stricmp(s_Caches[c].Name, pszName))
 			CacheAppear(s_Caches[c], "fired");
 	MSDeath_Signal(pszName);
+	MSTravel_Signal(pszName);
 	s_SignalDepth--;
 }
 
@@ -2768,6 +2898,7 @@ static void ResetAll(const char *pszWhy)
 		s_Caches[c].Used = s_Caches[c].nIds = 0;
 	}
 	MSDeath_StrikeReset();
+	MSTravel_StrikeReset();
 	for (int a = 0; a < s_nArenas; a++)
 		ArenaReset(a, false);
 	for (int b = 0; b < s_nBosses; b++)
@@ -2910,7 +3041,7 @@ static void MusicThink()
 	s_MusicNext = gpGlobals->time + ST_MUSIC_EVERY;
 	char Why[ST_NAME + 16];
 	const char *pszTrack = MusicNow(Why, sizeof(Why)), *pszWhy = Why;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		edict_t *pEdict = INDEXENT(idx);
 		if (!pEdict || pEdict->free || !pEdict->pvPrivateData)
@@ -2929,7 +3060,7 @@ static void MusicThink()
 // The map ends: a looping track would go on into the next map (the client keeps its mp3 through a changelevel)
 static void MusicStopAll()
 {
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 	{
 		edict_t *pEdict = INDEXENT(idx);
 		if (s_MusicSent[idx][0] && pEdict && !pEdict->free && pEdict->pvPrivateData)
@@ -2945,6 +3076,7 @@ static void MusicStopAll()
 void MSStrike_MapStart()
 {
 	s_MsgBoss = REG_USER_MSG("MSBoss", -1);
+	s_MsgObj = REG_USER_MSG("MSObj", -1);
 	s_nArenas = s_nSpots = s_nBosses = s_nChests = s_nDoors = 0;
 	s_nSpawns = s_nPlaced = s_nObjectives = s_nHolds = s_nCaches = s_nWatch = s_FiredCps = 0;
 	s_WatchFound = false;
@@ -2959,7 +3091,7 @@ void MSStrike_MapStart()
 	memset(s_Bar, 0, sizeof(s_Bar));
 	memset(s_UseWasDown, 0, sizeof(s_UseWasDown));
 	memset(s_Line, 0, sizeof(s_Line));
-	s_LineText[0] = 0;
+	s_LineText[0] = s_ListText[0] = 0;
 	s_LineSends = 0;
 	s_MusicExplore[0] = 0;
 	s_MusicQuietUntil = s_MusicNext = 0;
@@ -2982,7 +3114,7 @@ void MSStrike_Think()
 	if (!s_DoorsFound)
 		FindDoors();
 	int Members = 0;
-	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 		Members += Member(idx) ? 1 : 0;
 	if (!Members)
 	{
@@ -3037,7 +3169,7 @@ void MSStrike_MapEnd()
 void MSStrike_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);
-	if (idx >= 1 && idx <= 32)
+	if (idx >= 1 && idx <= MAXPLAYERS)
 	{
 		memset(&s_Bar[idx], 0, sizeof(barstate_t));
 		s_UseWasDown[idx] = false;
@@ -3329,7 +3461,7 @@ static void Cmd_Strike()
 		const char *pszTrack = MusicNow(Why, sizeof(Why));
 		SERVER_PRINT(UTIL_VarArgs("msscript:   music: %s (%s), exploring %s, %d commands sent\n", pszTrack[0] ? pszTrack : "none", Why,
 								  s_MusicExplore[0] ? s_MusicExplore : "(none)", s_MusicSends));
-		for (int idx = 1; idx <= gpGlobals->maxClients && idx <= 32; idx++)
+		for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
 			if (s_MusicSent[idx][0])
 				SERVER_PRINT(UTIL_VarArgs("msscript:     %s hears %s\n", STRING(INDEXENT(idx)->v.netname), s_MusicSent[idx]));
 	}

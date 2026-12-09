@@ -4,9 +4,30 @@
 #include "Stats/statdefs.h"
 #include "Global.h"
 #include "logfile.h"
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
+// A character gained a level by play: h9_compete tells havoc9.org, which gives the player's account career experience. The
+// name goes through the server's console, so only plain characters of it do
+static void MSCareer_Level(CBasePlayer *pPlayer, int Level)
+{
+	if (pPlayer->m_CharacterState != CHARSTATE_LOADED || (MSHost_Mode() != MSMODE_ADVENTURE && MSHost_Mode() != MSMODE_RP))
+		return;
+	if (FBitSet(pPlayer->pev->flags, FL_FAKECLIENT) || CVAR_GET_FLOAT("h9_compete") <= 0)
+		return;
+	char Name[40];
+	int n = 0;
+	for (const char *p = pPlayer->m_DisplayName.c_str(); *p && n < (int)sizeof(Name) - 1; p++)
+		if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == ' ' || *p == '-' || *p == '_' || *p == '.')
+			Name[n++] = *p;
+	Name[n] = 0;
+	if (n)
+		SERVER_COMMAND(UTIL_VarArgs("h9_career_level %d %d \"%s\"\n", pPlayer->entindex(), Level, Name));
+}
+
 // From Classic's server/Player/playerstats.cpp:74
 bool CBasePlayer::LearnSkill(int iStat, int iStatType, int EnemySkillLevel)
 {
+	if (!MSHost_Adventure()) // a match with mutants in it: nobody has a character there
+		return false;
 	//A calling's passive (the Commoner's): so many hundredths more of all that is learnt. A part of a point is the
 	//chance of a whole one, as giveexp counts it: most of what is paid is a few points at a time
 	float Learn = CallingPassive("learn", iStat);
@@ -17,7 +38,10 @@ bool CBasePlayer::LearnSkill(int iStat, int iStatType, int EnemySkillLevel)
 		if (RANDOM_FLOAT(0, 1) < flMore - EnemySkillLevel)
 			EnemySkillLevel++;
 	}
+	int Level = SkillAvg();
 	bool fSuccess = CMSMonster::LearnSkill(iStat, iStatType, EnemySkillLevel);
+	if (fSuccess && SkillAvg() > Level)
+		MSCareer_Level(this, SkillAvg());
 	int iStatIdx = iStat - SKILL_FIRSTSKILL;
 
 	//Thoth DEC2008a level cap
@@ -53,12 +77,14 @@ bool CBasePlayer::LearnSkill(int iStat, int iStatType, int EnemySkillLevel)
 		if (!is_spell_stat)
 		{
 			SendInfoMsg("You become more adept at %s.\n", SkillStatList[iStatIdx].Name);
-			UTIL_HudMessage(this, htp, UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)));
+			if (!MSNote_Banner(edict(), "ms.skill", UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)), 0x78DC78, 3.0f, 600))
+				UTIL_HudMessage(this, htp, UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)));
 		}
 		else
 		{
 			SendInfoMsg("You become more adept at %s.\n", SkillStatList[iStatIdx].Name);
-			UTIL_HudMessage(this, htp, UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)));
+			if (!MSNote_Banner(edict(), "ms.skill", UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)), 0x78DC78, 3.0f, 600))
+				UTIL_HudMessage(this, htp, UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)));
 		}
 
 		dbg("game_learnskill");

@@ -49,7 +49,7 @@ if not exist "%PLUGINS%" (
 if not exist "%OUT%" mkdir "%OUT%"
 
 if "%~1"=="" (
-set "TARGETS=ts_matchmode ts_probe ts_advertise ts_floatchat ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf h9_presence h9_community h9_motd tsrp_roambots ts_rtv h9_compete h9_link h9_rank h9_msgstats h9_staticprops h9_tts h9_radio h9_fallbackmodel h9_p2p h9_shovemod"
+set "TARGETS=ts_matchmode ts_probe ts_advertise ts_floatchat ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf h9_presence h9_community h9_motd tsrp_roambots ts_rtv h9_compete h9_link h9_rank h9_msgstats h9_staticprops h9_tts h9_radio h9_fallbackmodel h9_p2p h9_shovemod h9_weather"
 ) else (
     if /i "%~1"=="all" (
         set "TARGETS="
@@ -100,6 +100,16 @@ if exist "%SRC%include\h9_clientid.inc" (
     copy /y "%SRC%include\h9_clientid.inc" "%SCRIPTING%\include\h9_clientid.inc" >nul
     if errorlevel 1 (echo [FAIL] could not sync include\h9_clientid.inc) else (echo   synced include\h9_clientid.inc)
     if exist "%SRC%AMXMODX\plugins\include" copy /y "%SRC%include\h9_clientid.inc" "%SRC%AMXMODX\plugins\include\h9_clientid.inc" >nul
+)
+REM The weather's calculations (include\h9_weather_calc.inc, h9_weather) and the game's tsfun.inc with the weapon-state
+REM natives (AMXMODX\plugins\include\tsfun.inc: TSWS_SIZE, ts_weaponstate, ts_takeweapon): ARP_TS and ARP_H9Guns compile against it.
+if exist "%SRC%include\h9_weather_calc.inc" (
+    copy /y "%SRC%include\h9_weather_calc.inc" "%SCRIPTING%\include\h9_weather_calc.inc" >nul
+    if errorlevel 1 (echo [FAIL] could not sync include\h9_weather_calc.inc) else (echo   synced include\h9_weather_calc.inc)
+)
+if exist "%SRC%AMXMODX\plugins\include\tsfun.inc" (
+    copy /y "%SRC%AMXMODX\plugins\include\tsfun.inc" "%SCRIPTING%\include\tsfun.inc" >nul
+    if errorlevel 1 (echo [FAIL] could not sync tsfun.inc) else (echo   synced tsfun.inc)
 )
 REM The account natives (include\h9_presence.inc, h9_presence 1.9): any plugin that gives a
 REM player rights by their havoc9.org account compiles against it. Refreshed on every build like
@@ -196,6 +206,11 @@ if exist "%SRC%h9_radio_stations.ini" (
     copy /y "%SRC%h9_radio_stations.ini" "%CONFIGS%\h9_radio_stations.ini" >nul
     if errorlevel 1 (echo [FAIL] could not sync h9_radio_stations.ini) else (echo   synced h9_radio_stations.ini)
 )
+REM h9_weather reads the countries' climates and what weather each map can have from two .ini files, synced the same way.
+for %%w in (h9_weather_regions h9_weather_maps) do if exist "%SRC%%%w.ini" (
+    copy /y "%SRC%%%w.ini" "%CONFIGS%\%%w.ini" >nul
+    if errorlevel 1 (echo [FAIL] could not sync %%w.ini) else (echo   synced %%w.ini)
+)
 
 REM ---- sounds into the live mod folder ---------------------------------------
 REM The wavs in sound\ are the ones the map plays and the two the plugin plays by name
@@ -263,6 +278,33 @@ REM so they must be under ts\sound\h9lift before the map loads.
 if exist "%SRC%sound\h9lift" (
     xcopy /y /q /i "%SRC%sound\h9lift\*.wav" "%TSROOT%\..\..\sound\h9lift\" >nul
     echo   synced sound\h9lift\*.wav
+)
+REM combat shielding (apollo-rp's ARP_H9Shielding)
+if exist "%SRC%sound\h9_shield" (
+    xcopy /y /q /i "%SRC%sound\h9_shield\*.wav" "%TSROOT%\..\..\sound\h9_shield\" >nul
+    xcopy /y /q /i "%SRC%sprites\h9_shield_*.spr" "%TSROOT%\..\..\sprites\" >nul
+    echo   synced sound\h9_shield\*.wav and sprites\h9_shield_*.spr
+)
+REM rummaging in trash cans and dumpsters (apollo-rp's ARP_H9Trash)
+if exist "%SRC%sound\h9\trash" (
+    xcopy /y /q /i "%SRC%sound\h9\trash\*.wav" "%TSROOT%\..\..\sound\h9\trash\" >nul
+    echo   synced sound\h9\trash\*.wav
+)
+REM drinking, a stomach and a dry mouth (apollo-rp's ARP_H9Fountains and ARP_HungerMod)
+if exist "%SRC%sound\h9\survival" (
+    xcopy /y /q /i "%SRC%sound\h9\survival\*.wav" "%TSROOT%\..\..\sound\h9\survival\" >nul
+    echo   synced sound\h9\survival\*.wav
+)
+REM a permanent death (apollo-rp's ARP_H9Central)
+if exist "%SRC%sound\h9\ck" (
+    xcopy /y /q /i "%SRC%sound\h9\ck\*.wav" "%TSROOT%\..\..\sound\h9\ck\" >nul
+    echo   synced sound\h9\ck\*.wav
+)
+REM the transporter's light and sounds (apollo-rp's ARP_H9Beam)
+if exist "%SRC%sprites\h9_beam.spr" copy /y "%SRC%sprites\h9_beam.spr" "%TSROOT%\..\..\sprites\" >nul
+if exist "%SRC%sound\h9\beam" (
+    xcopy /y /q /i "%SRC%sound\h9\beam\*.wav" "%TSROOT%\..\..\sound\h9\beam\" >nul
+    echo   synced sound\h9\beam\*.wav
 )
 REM ---- client UI assets into the live mod folder ------------------------------
 REM Menu/loading background tiles and the tracker colour scheme. Kept here so a
@@ -345,7 +387,7 @@ REM they stay loaded and do nothing there. Its configs (configs\arp\), models\ar
 REM sound\arp come along. Upstream's own plugins-arp.ini and modules.ini are not
 REM installed. Built by a plain build.bat, by "build.bat all" and by "build.bat apollo".
 set "ARP_SRC=%SRC%apollo-rp\base"
-set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank"
+set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Vault ARP_H9Chars ARP_H9NpcVoices ARP_H9Trash ARP_H9Stories ARP_H9Fountains ARP_H9Travel ARP_H9Beam ARP_H9Gate ARP_H9Shielding ARP_H9Turrets ARP_H9Cloak ARP_H9SpawnGuard ARP_H9Ranks ARP_H9CombatLog ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Anim ARP_H9Wanted ARP_H9Switch"
 set "BUILD_ARP="
 if "%~1"=="" set "BUILD_ARP=1"
 for %%a in (%*) do (

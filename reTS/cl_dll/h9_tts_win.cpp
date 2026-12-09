@@ -51,6 +51,7 @@
 #include "h9_tts_platform.h"
 #include "h9_tts_mix.h"
 #include "h9_tts_kokoro.h"
+#include "h9_tts_fallback.h"
 
 namespace
 {
@@ -97,6 +98,7 @@ struct Job
 	int engine;        // cl_h9_tts_engine: 0 the system voice only, 1 Kokoro when it is ready, 2 Kokoro only
 	int threads;       // cl_h9_tts_threads
 	int epoch;         // s_epoch when the line was queued: a Stop since then makes it stale
+	int cut;           // s_cut[speaker] when the line was queued: a Cut of the speaker since then makes it stale
 	unsigned arrived;  // GetTickCount() when the line was queued
 	signed char inPack; // ServeWaiting's look at the line pack: 0 not yet, 1 the pack holds the line, 2 it does not
 	float muffle;
@@ -113,6 +115,13 @@ bool s_bQuit = false;
 Job s_queue[kQueue];
 int s_iQueued = 0;
 std::atomic<int> s_epoch(0);        // raised by Stop
+std::atomic<int> s_cut[256];        // raised by a Cut of that speaker
+
+// Whether a Stop, or a Cut of its speaker, has overtaken a line.
+bool Stale(const Job& job)
+{
+	return job.epoch != s_epoch || job.cut != s_cut[job.speaker & 255];
+}
 std::atomic<bool> s_bBroken(false); // set by the speech thread once it knows there is no SAPI voice to be had
 std::atomic<int> s_iEngine(0);      // cl_h9_tts_engine as the game last said it: 0 the system voice only
 
@@ -676,8 +685,9 @@ void Resample(short*& pcm, int& count, double speed)
 // ---- the mixer and the sound card -------------------------------------------------------------------------------
 
 // Hands a rendered line (mono samples, taken over) to the mixer and wakes the audio thread. A line rendered before a Stop is let go. A line
-// that is still being made has a stream number and open: the rest of it comes through the mixer's Append.
-void SubmitClip(const Job& job, short* pcm, int frames, int stream = 0, bool open = false)
+// that is still being made has a stream number and open: the rest of it comes through the mixer's Append. kokoro marks a line of the Kokoro voices, which
+// the system voice does not speak over (KokoroSounding).
+void SubmitClip(const Job& job, short* pcm, int frames, int stream = 0, bool open = false, bool kokoro = false)
 {
 	h9tts::Clip clip;
 	memset(&clip, 0, sizeof(clip));
@@ -690,9 +700,10 @@ void SubmitClip(const Job& job, short* pcm, int frames, int stream = 0, bool ope
 	clip.arrived = job.arrived;
 	clip.stream = stream;
 	clip.open = open;
+	clip.kokoro = kokoro;
 	{
 		std::lock_guard<std::mutex> lock(s_mixMtx);
-		if (job.epoch != s_epoch)
+		if (Stale(job))
 			free(pcm);
 		else
 			s_mixer.Submit(clip, GetTickCount());
@@ -729,7 +740,7 @@ public:
 		if (first && last)
 		{
 			if (copy)
-				SubmitClip(m_job, copy, frames);
+				SubmitClip(m_job, copy, frames, 0, false, true);
 			return;
 		}
 		if (first)
@@ -737,7 +748,7 @@ public:
 			if (!copy)
 				return;
 			m_stream = ++s_streamCounter;
-			SubmitClip(m_job, copy, frames, m_stream, true);
+			SubmitClip(m_job, copy, frames, m_stream, true, true);
 			return;
 		}
 		if (m_stream == 0)
@@ -747,7 +758,7 @@ public:
 		}
 		{
 			std::lock_guard<std::mutex> lock(s_mixMtx);
-			if (m_job.epoch != s_epoch)
+			if (Stale(m_job))
 			{
 				free(copy);
 				m_gone = true;
@@ -760,7 +771,7 @@ public:
 
 	bool Cancelled() override
 	{
-		return m_gone || m_job.epoch != s_epoch;
+		return m_gone || Stale(m_job);
 	}
 
 	void Idle() override
@@ -948,18 +959,48 @@ void SpeakSystem(const Job& job)
 	SubmitClip(job, mono, count);
 }
 
+// Whether a Kokoro voice is sounding or about to: the helper is making a line, or a line of the Kokoro voices plays or waits in the mixer.
+bool KokoroActive()
+{
+	if (h9tts::kokoro::Making())
+		return true;
+	std::lock_guard<std::mutex> lock(s_mixMtx);
+	return s_mixer.KokoroSounding();
+}
+
+bool Quitting()
+{
+	std::lock_guard<std::mutex> lock(s_mtx);
+	return s_bQuit;
+}
+
+// A line the Kokoro voices did not give goes to the system voice, but not over a Kokoro voice that is sounding: it waits for that to end (h9_tts_fallback.h;
+// the speakers' own lines are in order in the mixer in any case). Until then the lines that wait behind it are looked at, as while the helper makes one.
+void HoldForKokoro(const Job& job)
+{
+	while (!Stale(job) && !Quitting() && !h9tts::SystemMayStart((int)(GetTickCount() - job.arrived), KokoroActive()))
+	{
+		ServeWaiting(job.speaker);
+		Sleep(10);
+	}
+}
+
 void SpeakJob(const Job& job)
 {
 	if (SpeakKokoro(job))
+		return;
+	if (job.engine != h9tts::kokoro::kEngineSystem)
+		HoldForKokoro(job);
+	if (Stale(job))
 		return;
 	SpeakSystem(job);
 }
 
 // The speech thread makes one line at a time, and a line the Kokoro helper is making takes seconds. While it waits for the helper's next piece it
-// looks at the lines that wait behind it: a line of the pack is played at once, and a line that has nearly used up the time it may take to start
-// (cl_h9_tts_engine auto) is given to the system voice now, not when the helper is done. One line a time, and none of the speaker whose line is being
-// made: a speaker's lines follow one another. kServeAfterMs leaves the system voice's render (0.1 to 0.3 s) inside the start budget.
-const int kServeAfterMs = h9tts::kokoro::kStartBudgetMs - 700;
+// looks at the lines that wait behind it: a line of the pack is played at once, and a line that has waited h9tts::kFallbackHoldMaxMs (cl_h9_tts_engine auto) is
+// given to the system voice now, over what Kokoro is saying, not when the helper is done; a younger one waits for its own turn with the helper, and the system
+// voice does not speak over a Kokoro voice (h9_tts_fallback.h). A line that is the system voice's anyway (engine system) does not wait at all. One line a time,
+// and none of the speaker whose line is being made: a speaker's lines follow one another.
 
 void ServeWaiting(int busySpeaker)
 {
@@ -971,19 +1012,20 @@ void ServeWaiting(int busySpeaker)
 		for (int i = 0; i < s_iQueued && !found; i++)
 		{
 			Job& q = s_queue[i];
-			if (q.speaker == busySpeaker || q.epoch != s_epoch || q.engine == h9tts::kokoro::kEngineSystem)
+			if (q.speaker == busySpeaker || Stale(q))
 				continue;
 			const int age = (int)(now - q.arrived);
 			if (age > kJobMaxAgeMs)
 				continue;
-			if (q.inPack == 0)
+			const bool system = q.engine == h9tts::kokoro::kEngineSystem;
+			if (q.inPack == 0 && !system)
 			{
 				h9tts::kokoro::Line line;
 				LineOf(q, line, true);
 				q.inPack = h9tts::kokoro::InPack(line) ? 1 : 2;
 			}
 			pack = q.inPack == 1;
-			if (!pack && !(q.engine == h9tts::kokoro::kEngineAuto && age >= kServeAfterMs))
+			if (!pack && !system && !(q.engine == h9tts::kokoro::kEngineAuto && age >= h9tts::kFallbackHoldMaxMs))
 				continue;
 			job = q;
 			memmove(&s_queue[i], &s_queue[i + 1], sizeof(Job) * (size_t)(s_iQueued - 1 - i));
@@ -999,7 +1041,8 @@ void ServeWaiting(int busySpeaker)
 		return;
 	}
 	SpeakSystem(job);
-	h9tts::kokoro::NoteSystemVoice();
+	if (job.engine != h9tts::kokoro::kEngineSystem)
+		h9tts::kokoro::NoteSystemVoice();
 }
 
 void WorkerMain()
@@ -1027,7 +1070,7 @@ void WorkerMain()
 			s_iQueued--;
 		}
 		// a line that waited too long for its turn, or that a Stop has overtaken, is not spoken
-		if (job.epoch != s_epoch || (int)(GetTickCount() - job.arrived) > kJobMaxAgeMs)
+		if (Stale(job) || (int)(GetTickCount() - job.arrived) > kJobMaxAgeMs)
 			continue;
 		SpeakJob(job);
 	}
@@ -1177,6 +1220,7 @@ void H9TtsPlat_Speak(const H9TtsLine& line)
 		job.engine = line.engine < 0 ? 0 : (line.engine > 2 ? 2 : line.engine);
 		job.threads = line.threads;
 		job.epoch = s_epoch;
+		job.cut = s_cut[speaker & 255];
 		job.arrived = GetTickCount();
 		job.inPack = 0;
 		job.muffle = line.muffle;
@@ -1201,6 +1245,25 @@ void H9TtsPlat_Stop()
 	}
 	std::lock_guard<std::mutex> lock(s_mixMtx);
 	s_mixer.StopAll();
+}
+
+void H9TtsPlat_Cut(int speaker)
+{
+	if (!s_pThread || speaker < 1 || speaker > 255)
+		return;
+	{
+		std::lock_guard<std::mutex> lock(s_mtx);
+		int keep = 0;
+		for (int i = 0; i < s_iQueued; i++)
+		{
+			if (s_queue[i].speaker != speaker)
+				s_queue[keep++] = s_queue[i];
+		}
+		s_iQueued = keep;
+		s_cut[speaker]++;
+	}
+	std::lock_guard<std::mutex> lock(s_mixMtx);
+	s_mixer.StopSpeaker(speaker);
 }
 
 void H9TtsPlat_KokoroStart(int engine, int threads, bool wanted)

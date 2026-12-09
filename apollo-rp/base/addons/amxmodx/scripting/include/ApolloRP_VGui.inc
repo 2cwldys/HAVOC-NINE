@@ -25,9 +25,10 @@
  *
  * In a paged menu an item named "<name> - $<price>" or "<name> x <count>" is drawn as the name with
  * "$<price>" or "x <count>" after it, in the smaller font; a name is cut to 31 characters on the panel.
+ * An item whose name starts with "\d" (the text menus' grey) is drawn grey on the panel, and its key does nothing.
  *
  * A player who is shown the credit sign (ApolloRP_Credits.inc: arp_h9_credits 1 and a game that says _h9vgui 7) gets it in the panel's text, in place of
- * each "$" that a digit follows, as the single byte 0xA2 that a panel draws; the text menu sent with the panel carries the same text.
+ * each "$" that a digit, or a minus and a digit, follows, as the single byte 0xA2 that a panel draws; the text menu sent with the panel carries the same text.
  */
 
 #if defined _ApolloRP_VGui_included
@@ -38,6 +39,7 @@
 
 #include <amxmodx>
 #include <fakemeta>
+#include <ApolloRP_H9Anim>
 #include <h9_vgui>
 #include <ApolloRP_Credits>
 
@@ -202,12 +204,18 @@ stock __arpvgui_page(id)
 	{
 		new access, callback, info[2], name[64], label[32], detail[32];
 		menu_item_getinfo(menu, first + k, access, info, charsmax(info), name, charsmax(name), callback);
-		__arpvgui_split(name, label, charsmax(label), detail, charsmax(detail));
+		new bool:off = name[0] == '\' && name[1] == 'd';
+		__arpvgui_split(name[off ? 2 : 0], label, charsmax(label), detail, charsmax(detail));
 		if (credit)
 		{
 			arp_credit_convert(detail, sizeof detail, false);
 		}
-		h9vgui_menu_row(k + 1, 0, label, detail);
+		h9vgui_menu_row(k + 1, off ? H9V_OFF : 0, label, detail);
+		if (off)
+		{
+			pos += formatex(text[pos], charsmax(text) - pos, "\d%d. %s  %s^n", k + 1, label, detail);
+			continue;
+		}
 		if (detail[0])
 		{
 			pos += formatex(text[pos], charsmax(text) - pos, "\y%d. \w%s  \d%s^n", k + 1, label, detail);

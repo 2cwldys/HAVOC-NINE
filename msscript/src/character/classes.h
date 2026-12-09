@@ -47,7 +47,13 @@ struct msclass_t
 };
 extern const msclass_t g_MSClasses[MSCLASSES];
 
+// Whether characters have classes (the plugin's cvar msscript_classes, off by default; the harness has them). Off: every
+// character is a plain one (MSCLASS_NONE everywhere) with the look of its gender; a class a character was saved with
+// stays in its save and counts again once they are on
+extern bool g_MSClassesOn;
 int MSClass_ById(const char *pszId); // MSCLASS_NONE when none is called that
+const char *MSClass_PlainModel(int Gender);		  // a plain character's player model, by gender_e
+const char *const *MSClass_Kit(int Class);		  // a class's starting items, or a plain character's; NULL ends them
 // The class a character carries: kept as one of its quests (h9_class), which Classic's character file already saves
 // and an older save simply lacks
 struct quest_t;
@@ -55,7 +61,7 @@ template <class T> class mslist;
 int MSClass_FromQuests(mslist<quest_t> &Quests);
 class CBasePlayer;
 int MSClass_Of(CBasePlayer *pPlayer);
-const char *MSClass_Model(CBasePlayer *pPlayer); // the class's model for the armour worn, "" without a class
+const char *MSClass_Model(CBasePlayer *pPlayer); // the class's model for the armour worn; classes off: the plain one; else ""
 void MSClass_Set(CBasePlayer *pPlayer, int Class);
 // Whether the character's weapon slots were filled from its class kit (equip.cpp MSEquip_FillKit), once
 bool MSClass_KitDone(CBasePlayer *pPlayer);

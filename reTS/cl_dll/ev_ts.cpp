@@ -131,7 +131,7 @@ static void TS_EvWeaponAnim(int anim, int body)
 static const float MECH_GUN_BURST_GAP = 0.30f; // seconds without a shot that end a burst
 static float s_mechGunLast[129];                // client time of each player slot's last Mech shot (slots 1 to 128)
 
-static bool EV_ShooterIsMech(int idx)
+bool EV_ShooterIsMech(int idx)
 {
 	cl_entity_t* ent = gEngfuncs.GetEntityByIndex(idx);
 	if (!ent)

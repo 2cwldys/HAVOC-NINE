@@ -4,12 +4,15 @@
 #include <ApolloRP>
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Ctx>
+#include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Teams>
+#include <ApolloRP_H9Wanted>
 
 // H9: ARP_H9Ctx -- the context menu of the use key on a player.
 //
 // The use key on a living player (ARP_Core's event Player_Use) used to mean one thing, the exchange of goods, and for a handcuffed player the search. With
 // arp_h9_ctxmenu 1 a player whose game draws the menu (_h9vgui 10, H9VGUI_CTXMENU_PROTOCOL) is shown a cursor menu of what he can do to that player instead:
-// Trade, Search, Cuff or Free, Tie or Untie, Tape or Remove tape, Fine (police), Give money and Show (a license or a card), and the entries other plugins add
+// Trade, Heal, Search, Cuff or Free, Tie or Untie, Tape or Remove tape, Fine (police), Give money and Show (a license or a card), and the entries other plugins add
 // (include\ApolloRP_H9Ctx.inc). An entry that does not apply now is listed and greyed with the reason; an entry whose feature is switched off on the server
 // (arp_h9_inv_window, arp_h9_search, arp_h9_restraints, or this plugin's own arp_h9_ctx_cuff, _fine and _give) is not listed. Every other player, and a server
 // with arp_h9_ctxmenu 0, has the use key as it was: ARP_Inventory asks this plugin (H9Ctx_Press) before it offers an exchange, and an answer of 0 leaves the press
@@ -25,6 +28,10 @@
 // The menu is the user message H9Ctx (server to client) and the client command "h9ctx pick <serial> <index>" and "h9ctx close <serial>"; docs\ARP_INVENTORY.txt,
 // 10, has the byte layout. Switches: arp_h9_ctxmenu, arp_h9_ctx_range, arp_h9_ctx_cuff, arp_h9_ctx_fine, arp_h9_ctx_give, arp_h9_ctx_fine_amounts and
 // arp_h9_ctx_give_amounts.
+//
+// Heal (arp_h9_heal) is an offer: the other player is asked and says yes or no. Somebody with a medical job (arp_medical_access) heals without any item and as
+// much as arp_h9_heal_medic says. Everybody else uses up one First Aid Kit, which does what it does when it is used: it helps a little, and not somebody who is
+// badly wounded.
 
 #pragma dynamic 8192
 
@@ -84,12 +91,19 @@
 #define RANGE_CUFF       200     // ARP_JailMod's SayCuff
 #define RANGE_MONEY      200     // ARP_Commands' /fine and /givemoney
 #define RANGE_RESTRAINT  100     // ARP_Items' rope and tape
+#define RANGE_HEAL       200     // ARP_Items' First Aid Kit
+
+#define HEAL_ASK         15      // seconds an offer to heal stands
+#define HEAL_KIT         15      // percent of the full health a First Aid Kit gives, and the percent below which it is of no use, as in ARP_Items
+#define HEAL_KIT_LEAST   50
 
 new p_On
 new p_Range
 new p_Cuff
 new p_Fine
 new p_Give
+new p_Heal
+new p_HealMedic
 new p_FineAmounts
 new p_GiveAmounts
 
@@ -127,6 +141,13 @@ new g_ItLooked
 new g_ItCuffs
 new g_ItRope
 new g_ItTape
+new g_ItKit
+
+// the offer to heal a player has before him: who made it, and until when it stands
+new g_HealBy[MAX_PLAYERS + 1]
+new Float:g_HealTill[MAX_PLAYERS + 1]
+new g_HealMenu[] = "ARP_H9Heal"
+new g_HealSound[] = "items/smallmedkit1.wav"
 
 // the aim that ctx_pin gave back at ctx_unpin
 new Float:g_AimSave[3]
@@ -146,6 +167,7 @@ public ARP_Error(const Reason[])
 public plugin_precache()
 {
 	arpvgui_precache()
+	precache_sound(g_HealSound)
 
 	// variable length (-1), registered here so every game learns it as it joins
 	g_MsgCtx = engfunc(EngFunc_RegUserMsg,"H9Ctx",-1)
@@ -162,6 +184,8 @@ public ARP_Init()
 	p_Cuff = register_cvar("arp_h9_ctx_cuff","1")
 	p_Fine = register_cvar("arp_h9_ctx_fine","1")
 	p_Give = register_cvar("arp_h9_ctx_give","1")
+	p_Heal = register_cvar("arp_h9_heal","0")
+	p_HealMedic = register_cvar("arp_h9_heal_medic","100")
 	p_FineAmounts = register_cvar("arp_h9_ctx_fine_amounts","50 100 250 500 1000")
 	p_GiveAmounts = register_cvar("arp_h9_ctx_give_amounts","10 50 100 500 1000")
 }
@@ -171,6 +195,7 @@ public plugin_init()
 	arpvgui_init("arpctx")
 
 	register_clcmd("h9ctx","CmdH9Ctx")
+	register_menucmd(register_menuid(g_HealMenu),MENU_KEY_1|MENU_KEY_2,"HealAnswer")
 
 	register_concmd("arp_h9_ctx_dump","CmdDump",_,"<user> [<target>] - lists the menu a player has up, or the one he would be shown on the target")
 
@@ -180,16 +205,25 @@ public plugin_init()
 }
 
 public client_putinserver(id)
+{
 	ctx_reset(id)
+	g_HealBy[id] = 0
+}
 
 public client_disconnect(id)
 {
 	ctx_reset(id)
+	g_HealBy[id] = 0
 
-	// a menu about him is over
+	// a menu about him is over, and what he offered
 	for(new i = 1;i <= MAX_PLAYERS;i++)
+	{
+		if(g_HealBy[i] == id)
+			g_HealBy[i] = 0
+
 		if(g_Serial[i] && g_Target[i] == id)
 			ctx_close(i,CTXC_TARGET)
+	}
 }
 
 public EventDeath()
@@ -279,6 +313,7 @@ stock ctx_items()
 	g_ItCuffs = ctx_find_item("Cuffs")
 	g_ItRope = ctx_find_item("Rope")
 	g_ItTape = ctx_find_item("Tape")
+	g_ItKit = ctx_find_item("First Aid Kit")
 }
 
 // the money as a row says it: the credit sign and the digits to a player who is shown the sign, "100 credits" in credits mode to one who is not, "$100" in cash mode
@@ -474,7 +509,7 @@ stock ctx_e_cuff(id,target)
 	if(!get_pcvar_num(p_Cuff))
 		return
 
-	new why[CTX_NOTE_LEN],cop = ARP_IsCop(id) ? 1 : 0,cuffed = ctx_cuffed(target)
+	new why[CTX_NOTE_LEN],cop = h9_is_law(id) ? 1 : 0,cuffed = ctx_cuffed(target)
 
 	if(!cop)
 	{
@@ -486,7 +521,7 @@ stock ctx_e_cuff(id,target)
 			copy(why,CTX_NOTE_LEN - 1,"You have no Cuffs")
 	}
 
-	if(!why[0] && ARP_IsCop(target))
+	if(!why[0] && ARP_IsCop(target) && (!h9_town_law(id) || ARP_H9_SideOf(target) == ARP_H9_SideOf(id)))
 		copy(why,CTX_NOTE_LEN - 1,"Police cannot be cuffed")
 
 	if(!why[0])
@@ -530,6 +565,140 @@ stock ctx_e_rope(id,target)
 		ctx_reach_why(id,target,RANGE_RESTRAINT,why,CTX_NOTE_LEN - 1)
 
 	ctx_add("tie","Tie",why)
+}
+
+// a player's full health: more than 100 for a character of the adventure who has grown
+stock Float:heal_full(id)
+{
+	new Float:full
+	pev(id,pev_max_health,full)
+
+	return full < 100.0 ? 100.0 : full
+}
+
+// why he cannot heal the other now; "" when he can
+stock heal_why(id,target,why[],len)
+{
+	new Float:health,Float:full = heal_full(target)
+	pev(target,pev_health,health)
+	why[0] = 0
+
+	if(health > full - 1.0)
+		copy(why,len,"Not wounded")
+	else if(ARP_IsMed(id))
+		ctx_reach_why(id,target,RANGE_HEAL,why,len)
+	else if(!g_ItKit || !ARP_GetUserItemNum(id,g_ItKit))
+		copy(why,len,"You have no First Aid Kit")
+	else if(health * 100.0 < full * HEAL_KIT_LEAST)
+		copy(why,len,"Badly wounded: needs a medic")
+	else
+		ctx_reach_why(id,target,RANGE_HEAL,why,len)
+}
+
+stock ctx_e_heal(id,target)
+{
+	if(!get_pcvar_num(p_Heal))
+		return
+
+	new why[CTX_NOTE_LEN]
+	heal_why(id,target,why,CTX_NOTE_LEN - 1)
+	if(!why[0] && g_HealBy[target] && get_gametime() < g_HealTill[target])
+		copy(why,CTX_NOTE_LEN - 1,g_HealBy[target] == id ? "Waiting for an answer" : "Somebody else has offered")
+
+	ctx_add("heal","Heal",why,0,ARP_IsMed(id) ? "medic" : "uses a First Aid Kit")
+}
+
+// the other is asked; a bot says yes
+stock heal_offer(id,target)
+{
+	if(is_user_bot(target))
+	{
+		heal_do(id,target)
+
+		return
+	}
+
+	g_HealBy[target] = id
+	g_HealTill[target] = get_gametime() + float(HEAL_ASK)
+
+	new name[33],text[160]
+	h9_seen_name(id,name,32)
+	formatex(text,159,"Medical help^n^n%s offers to treat your wounds.^n^n1. Accept^n2. Decline",name)
+	arpvgui_show_menu(target,MENU_KEY_1|MENU_KEY_2,text,HEAL_ASK,g_HealMenu,"arpctx.heal","Medical help")
+
+	h9_seen_name(target,name,32)
+	client_print(id,print_chat,"[ARP] You offer to treat %s.",name)
+}
+
+public HealAnswer(id,key)
+{
+	new by = g_HealBy[id]
+	g_HealBy[id] = 0
+
+	if(!by || !is_user_connected(by))
+		return PLUGIN_HANDLED
+
+	if(get_gametime() >= g_HealTill[id])
+	{
+		client_print(id,print_chat,"[ARP] That offer is over.")
+
+		return PLUGIN_HANDLED
+	}
+
+	if(key)
+	{
+		new name[33]
+		h9_seen_name(id,name,32)
+		client_print(by,print_chat,"[ARP] %s does not want to be treated.",name)
+
+		return PLUGIN_HANDLED
+	}
+
+	heal_do(by,id)
+
+	return PLUGIN_HANDLED
+}
+
+// the treatment itself: everything is looked at again, time has passed since the offer
+stock heal_do(id,target)
+{
+	if(!get_pcvar_num(p_Heal) || !is_user_alive(id) || !is_user_alive(target))
+		return
+
+	new why[CTX_NOTE_LEN],name[33],med = ARP_IsMed(id)
+	heal_why(id,target,why,CTX_NOTE_LEN - 1)
+	if(!why[0] && (ctx_restrained(id) || (ctx_rope(id) & ROPE_TIED)))
+		copy(why,CTX_NOTE_LEN - 1,"Your hands are tied")
+
+	if(why[0])
+	{
+		h9_seen_name(target,name,32)
+		client_print(id,print_chat,"[ARP] You cannot treat %s: %s.",name,why)
+		h9_seen_name(id,name,32)
+		client_print(target,print_chat,"[ARP] %s cannot treat you now.",name)
+
+		return
+	}
+
+	// the kit goes first: without it nobody is healed
+	if(!med)
+	{
+		new have = ARP_GetUserItemNum(id,g_ItKit)
+		ARP_SetUserItemNum(id,g_ItKit,have - 1)
+		if(ARP_GetUserItemNum(id,g_ItKit) != have - 1)
+			return
+	}
+
+	new Float:health,Float:full = heal_full(target)
+	pev(target,pev_health,health)
+	health += full * float(med ? clamp(get_pcvar_num(p_HealMedic),1,100) : HEAL_KIT) / 100.0
+	set_pev(target,pev_health,health > full ? full : float(floatround(health)))
+	emit_sound(target,CHAN_AUTO,g_HealSound,1.0,ATTN_NORM,0,PITCH_NORM)
+
+	h9_seen_name(id,name,32)
+	client_print(target,print_chat,"[ARP] %s has treated your wounds.",name)
+	h9_seen_name(target,name,32)
+	client_print(id,print_chat,"[ARP] You have treated %s%s.",name,med ? "" : " with a First Aid Kit")
 }
 
 // Tape mouth (the item, a roll is used up), or Remove tape when his mouth is taped (/removetape, no item)
@@ -602,7 +771,7 @@ stock ctx_fine_why(id,target,why[],len)
 	why[0] = 0
 	new amounts[CTX_AMOUNTS],n = ctx_amounts(p_FineAmounts,amounts)
 
-	if(!ARP_IsCop(id))
+	if(!h9_is_law(id))
 		copy(why,len,"Police only")
 	else if(!n)
 		copy(why,len,"No amounts are set")
@@ -761,7 +930,7 @@ stock ctx_page_amounts(id,target,page)
 		ctx_give_why(id,target,why,CTX_NOTE_LEN - 1)
 	}
 
-	get_user_name(target,text,23)
+	h9_seen_name(target,text,23)
 	ctx_clean(text,g_BSub,CTX_NAME_LEN)
 
 	for(new i;i < n;i++)
@@ -791,7 +960,7 @@ stock ctx_page_show(id,target)
 	new kinds[CTX_DOCS_MAX],n = ctx_docs(id,kinds),why[CTX_NOTE_LEN],name[33],key[CTX_KEY_LEN]
 
 	copy(g_BTitle,CTX_NAME_LEN,"SHOW")
-	get_user_name(target,name,32)
+	h9_seen_name(target,name,32)
 	ctx_clean(name,g_BSub,CTX_NAME_LEN)
 
 	ctx_inv_why(id,target,CTXW_SHOW,why,CTX_NOTE_LEN - 1)
@@ -826,10 +995,11 @@ stock ctx_build(id,target,page)
 		default:
 		{
 			new name[CTX_NAME_LEN]
-			get_user_name(target,name,CTX_NAME_LEN - 1)
+			h9_seen_name(target,name,CTX_NAME_LEN - 1)
 			ctx_clean(name,g_BTitle,CTX_NAME_LEN)
 
 			ctx_e_trade(id,target)
+			ctx_e_heal(id,target)
 			ctx_e_search(id,target)
 			ctx_e_cuff(id,target)
 			ctx_e_rope(id,target)
@@ -1194,6 +1364,13 @@ stock ctx_run(id,target,r)
 		callfunc_push_int(target)
 		callfunc_push_int(equal(key,"trade") ? CTXW_TRADE : CTXW_SEARCH)
 		callfunc_end()
+
+		return 1
+	}
+
+	if(equal(key,"heal"))
+	{
+		heal_offer(id,target)
 
 		return 1
 	}

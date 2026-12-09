@@ -37,9 +37,8 @@ import { queryRules as defaultQueryRules } from "./a2s.js";
 const ID_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 
 function randomText(n) {
-  const bytes = crypto.randomBytes(n);
   let s = "";
-  for (let i = 0; i < n; i++) s += ID_ALPHABET[bytes[i] % ID_ALPHABET.length];
+  for (let i = 0; i < n; i++) s += ID_ALPHABET[crypto.randomInt(ID_ALPHABET.length)];
   return s;
 }
 
@@ -222,6 +221,9 @@ export function createEnrollment(deps) {
     const r = q.row.get(server);
     return !!(r && r.listen === 1 && r.live_salt && !r.blocked);
   }
+
+  // The account that runs the listen server, or 0.
+  const listenOwner = (server) => (isListen(server) && (q.row.get(server) || {}).owner_id) || 0;
 
   function statusOf(row) {
     if (!row) return "unknown";
@@ -406,5 +408,5 @@ export function createEnrollment(deps) {
     return r && r.live_salt && !r.blocked ? { serverId: r.server_id, approved: approvedRow(r) } : null;
   }
 
-  return { reportKey, candidates, serverIdFor, markReport, enrolled, isListen, sweep, start, byServerId: (id) => q.byId.get(String(id)) || null };
+  return { reportKey, candidates, serverIdFor, markReport, enrolled, isListen, listenOwner, sweep, start, byServerId: (id) => q.byId.get(String(id)) || null };
 }

@@ -380,7 +380,7 @@
         store.set(KEY.userId, id);
       }
     }
-    own.set(gd + "/userid_resolved.cfg", "// Written by the web client from " + from + ".\ncl_h9_userid \"" + id + "\"\n");
+    own.set(gd + "/userid_resolved.cfg", "// Written by the web client from " + from + ".\ncl_h9_userid \"" + id + "\"\nsetinfo \"h9_web\" \"1\"\n");
     // the server browser's one master: the relay answers it with H9's servers. The engine's HTTP
     // server lists (addmasterstatic) cannot be fetched from a page.
     own.set(gd + "/networking_resolved.cfg", "clearmasters\naddmaster " + settings.master + "\n");

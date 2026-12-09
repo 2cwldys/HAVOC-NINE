@@ -204,7 +204,7 @@ test("a host that closes or goes silent is off the list and its code is dead", a
     assert.equal((await r.post("/v1/public/join", { session: la.json.id }, { "x-test-ip": "10.0.0.2" })).status, 404);
     assert.equal((await r.post("/v1/join/redeem", { v: 1, code: ja.json.code })).status, 404);
     assert.equal(r.svc._debug.publicById.size, 1, "the public id of the closed session is forgotten");
-    r.advance(50000); // Beta says nothing for 56 s: its session is idle and goes
+    r.advance(90000); // Beta says nothing for 96 s: its session is idle and goes
     r.svc.sweep();
     assert.equal((await r.get("/v1/public")).json.sessions.length, 0);
     assert.equal(r.svc._debug.sessions.size, 0);

@@ -28,8 +28,10 @@
 
 #include "cbase.h"
 #include "player.h"
+#include "h9_shielding.h" // H9: combat shielding
 #include "race.h"
 #include "h9_rally_srv.h"
+#include "h9_gore.h"
 #include "trains.h"
 #include "nodes.h"
 #include "weapons.h"
@@ -331,6 +333,13 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 		if (pAtt && pAtt->IsPlayer() && g_pGameRules->PlayerRelationship(pAtt, this) == GR_TEAMMATE &&
 			friendlyfire.value == 0)
 			return;
+
+		// A worn weapon of the attacker's (rets_api.h SetHitScale): its bullets and its blade, not kung fu (1 << 26).
+		// Not while h9_pvp_plain is on: a player's blow on a player is TS's own.
+		extern float g_flTSHitScale[MAX_PLAYERS + 1];
+		const int attacker = pAtt && pAtt->IsPlayer() ? pAtt->entindex() : 0;
+		if (h9_pvp_plain.value == 0.0f && attacker >= 1 && attacker <= MAX_PLAYERS && g_flTSHitScale[attacker] > 0 && (bitsDamageType & (DMG_BULLET | DMG_SLASH)) != 0 && (bitsDamageType & (1 << 26)) == 0)
+			flDamage *= g_flTSHitScale[attacker];
 	}
 #endif
 
@@ -373,6 +382,9 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 							 m_LastHitGroup >= HITGROUP_CHEST && m_LastHitGroup <= HITGROUP_RIGHTARM;
 
 #ifndef CLIENT_DLL
+	// H9: his combat shielding has this hit: it shows there, and there is no blood, no sound of flesh and no cry (h9_shielding.cpp)
+	const bool bShield = IsAlive() && H9Shielding_Trace(edict(), ptr->vecEndPos, bitsDamageType);
+
 	// A shot corpse twitches (RE decompile l.84–100): bullet-dance the body, and an
 	// airborne one drifts with the shot.
 	if (!IsAlive())
@@ -385,7 +397,7 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 	// The throttled feedback block — the PTakeDam wire report AND all the victim
 	// sounds live INSIDE the one 0.3 s gate (RE: one `m_flNextPTakeDamTime < time`
 	// test wraps message + hit sound + pain voice).
-	if (m_flNextPTakeDamTime < gpGlobals->time)
+	if (!bShield && m_flNextPTakeDamTime < gpGlobals->time)
 	{
 		m_flNextPTakeDamTime = gpGlobals->time + 0.3f;
 
@@ -398,6 +410,8 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 			enc = 127.0f;
 		if (bArmoredHit)
 			enc += 128.0f;
+		if (!H9Gore_MachineHit(this, ptr->vecEndPos, vecDir, flDamage, bArmoredHit)) // H9: a droid's oil, a mech's nothing (h9_gore.cpp)
+		{
 		MESSAGE_BEGIN(MSG_PVS, gmsgTSTakeDamage, pev->origin);
 		WRITE_COORD(ptr->vecEndPos.x);
 		WRITE_COORD(ptr->vecEndPos.y);
@@ -407,6 +421,7 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 		WRITE_COORD(vecDir.z);
 		WRITE_BYTE((int)enc);
 		MESSAGE_END();
+		}
 
 		// TS body-impact sound on the victim (CHAN_BODY; bullet/BLAST only — RE mask
 		// 0x42, not DMG_CLUB): a bullet-type headshot, kevlarhit off the vest
@@ -451,6 +466,8 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 	AddMultiDamage(pevAttacker, this, flDamage, bitsDamageType);
 
 #ifndef CLIENT_DLL
+	H9Gore_Hit(this, pevAttacker, flDamage, vecDir, ptr, bitsDamageType); // H9: where it landed and how hard (h9_gore.cpp)
+
 	// dmgreport (RE @0x80842): with cheats on (as the map started) and dmgreport set, log each hit.
 	if (g_flWeaponCheat != 0 && CVAR_GET_FLOAT("dmgreport") != 0)
 		ALERT(at_console, "%s damaged %s (%f hp)\n", STRING(pevAttacker->netname), STRING(pev->netname), flDamage);
@@ -514,6 +531,11 @@ bool CBasePlayer::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, fl
 		return false;
 	}
 
+	// H9: combat shielding takes it before the armour does; what is over goes on (h9_shielding.cpp)
+	flDamage = H9Shielding_Take(edict(), pevInflictor, pevAttacker, flDamage, bitsDamageType);
+	if (flDamage <= 0)
+		return false;
+
 	// keep track of amount of damage last sustained
 	m_lastDamageAmount = flDamage;
 
@@ -537,6 +559,9 @@ bool CBasePlayer::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, fl
 
 	// this cast to INT is critical!!! If a player ends up with 0.5 health, the engine will get that
 	// as an int (zero) and think the player is dead! (this will incite a clientside screentilt, etc)
+#ifndef CLIENT_DLL
+	H9Gore_Damage(this, pevInflictor, pevAttacker, flDamage, bitsDamageType); // H9: the blow as it counts (h9_gore.cpp)
+#endif
 	fTookDamage = CBaseMonster::TakeDamage(pevInflictor, pevAttacker, (int)flDamage, bitsDamageType);
 
 	// reset damage time countdown for each type of time based damage player just sustained
@@ -1082,6 +1107,8 @@ void CBasePlayer::Killed(entvars_t* pevAttacker, int iGib)
 	WRITE_BYTE(0);
 	MESSAGE_END();
 
+	H9Gore_Died(this); // H9: what the killing blow takes off (h9_gore.cpp); before GibMonster, which clears the model
+
 	// The body stays solid while it lingers (shots still hit it and make it dance), and the original
 	// plays no death sound (DeathSound has no caller).
 	if ((pev->health < -40 && iGib != GIB_NEVER) || iGib == GIB_ALWAYS)
@@ -1342,7 +1369,8 @@ void CBasePlayer::PlayerDeathThink()
 		{
 			{
 				extern CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime);
-				TSCreateDeadCorpse(this, 10.0f);
+				extern float TSCorpseLife(); // H9: h9_corpse_dm on a ts_ map, TS's 10 elsewhere
+				TSCreateDeadCorpse(this, TSCorpseLife());
 			}
 			TSEnterSpectate();   // observer + buy menu; fire-to-respawn via the respawn cmd
 			pev->nextthink = -1; // hand off to PlayerPreThink (the death think is done)

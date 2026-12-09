@@ -80,6 +80,7 @@ struct InvLayout
 	int scols, stotalRows, svisRows, sfirstRow; // the same of the search window's grid
 	// the inventory window
 	IRect win, xBtn, grid, info, status, hint, tidy, scrollUp, scrollDn;
+	IRect bag[2]; // an adventure's two bags, in the title's place (empty: there is no switch)
 	IRect act[ACT_BUTTONS];
 	// the exchange window
 	IRect twin, tx, offerMine, offerTheirs, myMoney, theirMoney, quick[4], sealBtn, withdrawBtn, mySeal, theirSeal, tstatus;
@@ -205,25 +206,49 @@ inline void ShiftWindow(IRect& win, IRect* const* parts, int nparts, int sw, int
 		ShiftRect(*parts[i], mx, my);
 }
 
-inline void ApplyOffsets(InvLayout& L, const WinOffsets& o)
+// Calls f(window, parts, how many) with one window's rectangles: 0 the inventory window, 1 the exchange window, 2 the search window
+template <class F>
+inline void WithParts(InvLayout& L, int which, F f)
 {
+	if (which == 0)
 	{
 		IRect* parts[] = {&L.xBtn, &L.grid, &L.info, &L.status, &L.hint, &L.tidy, &L.scrollUp, &L.scrollDn,
-						  &L.act[0], &L.act[1], &L.act[2], &L.act[3], &L.act[4]};
-		ShiftWindow(L.win, parts, (int)(sizeof(parts) / sizeof(parts[0])), L.sw, L.sh, o.dx[0], o.dy[0]);
+						  &L.act[0], &L.act[1], &L.act[2], &L.act[3], &L.act[4], &L.bag[0], &L.bag[1]};
+		f(L.win, parts, (int)(sizeof(parts) / sizeof(parts[0])));
 	}
-	if (L.trade)
+	else if (which == 1)
 	{
 		IRect* parts[] = {&L.tx, &L.offerMine, &L.offerTheirs, &L.myMoney, &L.theirMoney, &L.quick[0], &L.quick[1], &L.quick[2], &L.quick[3],
 						  &L.sealBtn, &L.withdrawBtn, &L.mySeal, &L.theirSeal, &L.tstatus};
-		ShiftWindow(L.twin, parts, (int)(sizeof(parts) / sizeof(parts[0])), L.sw, L.sh, o.dx[1], o.dy[1]);
+		f(L.twin, parts, (int)(sizeof(parts) / sizeof(parts[0])));
 	}
-	if (L.search)
+	else
 	{
 		IRect* parts[] = {&L.sx, &L.sgrid, &L.sscrollUp, &L.sscrollDn, &L.stakeOne, &L.stakeAll, &L.sclose, &L.sstatus, &L.shint,
 									  &L.smoney, &L.smoneyBtn[0], &L.smoneyBtn[1], &L.smoneyBtn[2]};
-		ShiftWindow(L.swin, parts, (int)(sizeof(parts) / sizeof(parts[0])), L.sw, L.sh, o.dx[2], o.dy[2]);
+		f(L.swin, parts, (int)(sizeof(parts) / sizeof(parts[0])));
 	}
+}
+
+inline void ApplyOffsets(InvLayout& L, const WinOffsets& o)
+{
+	for (int i = 0; i < 3; i++)
+		if (i == 0 || (i == 1 ? L.trade : L.search))
+			WithParts(L, i, [&](IRect& win, IRect* const* parts, int n) { ShiftWindow(win, parts, n, L.sw, L.sh, o.dx[i], o.dy[i]); });
+}
+
+// The layout as the mouse finds it at a point where the inventory window and the one beside it lie over each other: the lower one is not there
+inline InvLayout LayoutAt(const InvLayout& L, bool invFront, int x, int y)
+{
+	InvLayout T = L;
+	const IRect& other = L.trade ? L.twin : L.swin;
+	if (L.Compact() && L.win.Has(x, y) && other.Has(x, y))
+		WithParts(T, invFront ? (L.trade ? 1 : 2) : 0, [&](IRect& win, IRect* const* parts, int n) {
+			ShiftRect(win, 4 * L.sw, 0);
+			for (int i = 0; i < n; i++)
+				ShiftRect(*parts[i], 4 * L.sw, 0);
+		});
+	return T;
 }
 
 // The geometry for this model, screen and scroll. slots is the number of cells to lay out. off, when given, is where the player dragged the windows to.
@@ -245,6 +270,39 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	int scols = 6;
 	int invW = 0;
 	int swW = 0;
+
+	// whole rows first: the widest grids whose cells fill every row and that fit the screen; beside a search the two are kept alike
+	int whole = 0;
+	for (int c = 8; c >= (compact ? 3 : 4); c--)
+	{
+		if (md.slots > c && md.slots % c)
+			continue;
+		const int rest = sw - 8 - (m.pad * 2 + GridW(m, c) + (infoW ? m.gap * 2 + infoW : 0));
+		if (!L.search)
+		{
+			if (rest >= (L.trade ? 12 + twW : 0))
+			{
+				cols = c;
+				break;
+			}
+			continue;
+		}
+		for (int s = 8; s >= 3; s--)
+		{
+			if (md.search.cells % s || rest < 12 + m.pad * 2 + GridW(m, s))
+				continue;
+			// 48 cells stand in six columns, not in eight
+			const int worth = (c < s ? c : s) * 100 + c * 10 + (s == 8 && md.search.cells % 6 == 0 ? 0 : s);
+			if (worth > whole)
+			{
+				whole = worth;
+				cols = c;
+				scols = s;
+			}
+		}
+	}
+
+	// else as many columns as fit
 	for (;;)
 	{
 		invW = m.pad * 2 + GridW(m, cols) + (infoW ? m.gap * 2 + infoW : 0);
@@ -327,6 +385,12 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	L.win = IRect(wx, wy, invW, winH);
 	const int xs = m.ch + 8;
 	L.xBtn = IRect(L.win.R() - m.pad - xs + 6, L.win.y + 8, xs, xs);
+	if (md.ms.bags && !L.Compact())
+	{
+		const int bw = m.ch * 8 + 8;
+		L.bag[0] = IRect(L.win.x + m.pad, L.xBtn.y, bw, xs);
+		L.bag[1] = IRect(L.bag[0].R() + m.gap, L.xBtn.y, bw, xs);
+	}
 	L.grid = IRect(L.win.x + m.pad, L.win.y + m.titleH + 8, GridW(m, cols), gridH);
 	if (infoW)
 		L.info = IRect(L.grid.R() + m.gap * 2, L.grid.y, infoW, innerH);
@@ -523,6 +587,7 @@ struct Ui
 	// where the player dragged the windows to (kept while the game runs: Reset leaves it), and the window whose title bar is held, -1 for none
 	WinOffsets win;
 	int winDrag, winLastX, winLastY;
+	bool invFront; // the inventory window is drawn over the one beside it
 
 	Ui() { Reset(); }
 
@@ -559,6 +624,7 @@ struct Ui
 		popupTheirs = false;
 		winDrag = -1;
 		winLastX = winLastY = 0;
+		invFront = false;
 		nout = 0;
 		wantClose = false;
 		wantOpenTrade = false;
@@ -985,6 +1051,15 @@ struct Ui
 			down = false;
 			return;
 		}
+		for (int b = 0; b < 2; b++)
+		{
+			if (!L.bag[b].Has(x, y))
+				continue;
+			if (b != md.ms.bag)
+				Say("h9inv bag %d", b);
+			down = false;
+			return;
+		}
 		// the title bar of a window takes hold of it: the cursor drags it until the button is let go
 		const int held = TitleAt(L, x, y);
 		if (held >= 0)
@@ -1041,6 +1116,15 @@ struct Ui
 			if (L.stakeOne.Has(x, y) || L.stakeAll.Has(x, y))
 			{
 				down = false;
+				if (md.search.takeall && L.stakeAll.Has(x, y))
+				{
+					bool any = md.search.body && md.search.money > 0;
+					for (int i = 0; i < md.search.cells && i < MAX_CELLS && !any; i++)
+						any = md.search.theirs[i].kind != 0;
+					if (any)
+						Say("h9inv s all");
+					return;
+				}
 				if (sSelected >= 0 && sSelected < MAX_CELLS && md.search.theirs[sSelected].kind != 0)
 					Say("h9inv s take %d %d", sSelected, L.stakeOne.Has(x, y) ? 1 : md.search.theirs[sSelected].n);
 				return;
@@ -1227,6 +1311,11 @@ struct Ui
 				const int oc = L.OfferAt(0, x, y, md.trade.cells);
 				const int n = shift ? 1 : (c.n - c.reserved > 0 ? c.n - c.reserved : c.n);
 				Say("h9inv x offer %d %d %d", fromCell, n, (oc >= 0 && md.trade.mine[oc].kind == 0) ? oc : 255);
+				return;
+			}
+			if (L.search && md.search.store && L.swin.Has(x, y))
+			{
+				Say("h9inv s put %d %d", fromCell, shift ? 1 : c.n);
 				return;
 			}
 			const bool insideWindow = L.win.Has(x, y) || (L.trade && L.twin.Has(x, y)) || (L.search && L.swin.Has(x, y));

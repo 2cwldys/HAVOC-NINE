@@ -9,6 +9,7 @@
 #include "vgui_TeamFortressViewport.h"
 #include "eventlog.h"
 #include "eventlog_calc.h"
+#include "h9_windows.h" // where it lies among H9's windows
 
 #include <stdio.h>
 #include <string.h>
@@ -19,6 +20,7 @@ using namespace mslog;
 
 Log s_log;
 bool s_bInited = false;
+cvar_t* s_pArpFeed = nullptr;
 int s_top = 0; // the panel's top as last drawn; 0 before any draw (then the screen's height is said)
 float s_topAt = -1000;
 
@@ -44,6 +46,8 @@ int __MsgFunc_MSLog(const char* pszName, int iSize, void* pbuf)
 	}
 	return 1;
 }
+
+int s_iWin = -1; // H9Win_Add
 
 class CHudMSEventLog : public CHudBase
 {
@@ -79,7 +83,8 @@ public:
 		}
 		int hr, hg, hb;
 		TSHud_Color(hr, hg, hb);
-		const mslog::Box panel = mslog::Panel(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, n, widest);
+		mslog::Box panel = mslog::Panel(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, n, widest);
+		H9Win_Show(s_iWin, panel.w, panel.h, panel.x, panel.y);
 		for (int i = 0; i < n; i++)
 		{
 			const Line& l = s_log.lines[first + i];
@@ -92,7 +97,7 @@ public:
 			if (c.r > 0 || c.g > 0 || c.b > 0)
 				TSHud_DrawString(b.x + TEXT_X, b.y, b.x + b.w - 1, l.text, c.r, c.g, c.b);
 		}
-		s_top = panel.y;
+		s_top = H9Win_Placed(s_iWin) ? 0 : panel.y; // moved by the player, it is nothing the chat stands over
 		s_topAt = now;
 		return true;
 	}
@@ -108,8 +113,10 @@ void MSEventLog_Init()
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
 	CVAR_CREATE("_mslog", want, FCVAR_USERINFO); // the protocol of msscript's event log this game reads (MSLog); 0: the server sends none
+	s_pArpFeed = CVAR_CREATE("cl_h9_arpfeed", "1", FCVAR_ARCHIVE); // Apollo RP's lines to the player in the event log; 0: in the chat
 	gEngfuncs.pfnHookUserMsg("MSLog", __MsgFunc_MSLog);
 	s_log.Clear();
+	s_iWin = H9Win_Add("log", h9win::PART);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -117,6 +124,22 @@ void MSEventLog_Init()
 void MSEventLog_VidInit()
 {
 	s_Hud.VidInit();
+}
+
+bool MSEventLog_ArpLine(const char* text)
+{
+	static const char mark[] = "[ARP]";
+	if (!s_bInited || !s_pArpFeed || s_pArpFeed->value == 0 || !text || strncmp(text, mark, sizeof(mark) - 1) != 0)
+		return false;
+	ConsolePrint(text); // whole, as the chat does
+	Add(s_log, text + sizeof(mark) - 1, KIND_NORMAL, Now(), TextRoom(ScreenWidth), Width);
+	return true;
+}
+
+void MSEventLog_Line(const char* text)
+{
+	if (s_bInited && text)
+		Add(s_log, text, KIND_BLUE, Now(), TextRoom(ScreenWidth), Width);
 }
 
 int MSEventLog_Top()

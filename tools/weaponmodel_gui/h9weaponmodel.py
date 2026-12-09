@@ -42,7 +42,10 @@ def main():
             f.close()
         sys.exit(rc)
     import tkinter as tk
-    from ui.app import App
+    if "--advanced" in args:
+        from ui.app import App
+    else:
+        from ui.simple import SimpleApp as App
     root = tk.Tk()
     App(root)
     root.mainloop()

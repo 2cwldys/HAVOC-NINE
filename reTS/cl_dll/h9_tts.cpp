@@ -1,11 +1,15 @@
 // ---- H9 text to speech ------------------------------------------------------------------------------------------
 // The H9Tts message and the client's own limits on it. h9_tts.h is the outline; docs\TEXT_TO_SPEECH.txt the protocol.
 //
-//   byte    the speaker's slot, 1 to 255 (0: the server asking for this game's voice picks, see flags)
+//   byte    the speaker's slot, 1 to 255 (0: the server asking for this game's voice picks, see flags); an NPC has a number of its own
+//           above the players'
 //   byte    the voice: 0 man, 1 woman, 2 Mech, 3 bot
 //   byte    the volume, 0 to 100, from the distance to the speaker
 //   byte    flags: bit 0, a gas mask muffles the voice; bit 1, with slot 0: send h9_ttsvoice (cl_h9_tts_myvoice and _mydepth);
-//           bit 2, the line is global: sent to everyone whatever the distance, so it is heard from no direction
+//           bit 2, the line is global: sent to everyone whatever the distance, so it is heard from no direction;
+//           bit 3, the speaker is an NPC (with slot 0: this server's NPCs speak): cl_h9_tts_npc_engine says which voices it has, and its
+//           voice is the one the server names, never this player's pick for the kind; bit 4, what this speaker is saying is cut off for
+//           this line (a dialog's next line), which also comes sooner than H9TTS_MIN_GAP
 //   string  the words
 //   byte    the variant the speaker asked others to hear him with (0: none)         } after the words, from a server that
 //   char    the depth he asked for, -10 deeper to 10 higher                          } has them; an older message ends
@@ -48,6 +52,7 @@ cvar_t* s_cvMyDepth; // cl_h9_tts_mydepth: how deep (below 0) or high (above 0) 
 cvar_t* s_cvVoiceSet; // cl_h9_tts_voice_set: 1 once this player has a voice of his own, chosen or given at random the first time
 cvar_t* s_cvEngine;  // cl_h9_tts_engine: system (the machine's own voices), auto (the Kokoro voices when they are ready), kokoro (those only)
 cvar_t* s_cvThreads; // cl_h9_tts_threads: the threads the Kokoro helper synthesises with, 0 leaving it to the game
+cvar_t* s_cvNpcEngine; // cl_h9_tts_npc_engine: as cl_h9_tts_engine, for what NPCs say
 
 bool s_bInited = false;
 bool s_bWasEnabled = true; // cl_h9_tts as the last frame had it: turning it off stops what is playing
@@ -57,6 +62,7 @@ int s_iRateCount = 0;
 
 // This game's voice picks, sent to the server (h9_ttsvoice) when it asks for them and when they change. -1000: not sent yet.
 bool s_bServerAsked = false; // the server has asked on this map, so it has the plugin
+bool s_bNpcs = false;        // its NPCs speak on this map
 int s_iSentVariant = -1000;
 int s_iSentDepth = -1000;
 
@@ -137,10 +143,10 @@ void AssignVoiceOnce()
 	gEngfuncs.Cvar_Set("cl_h9_tts_voice_set", "1");
 }
 
-// cl_h9_tts_engine as a number: 0 system (the default), 1 auto, 2 kokoro. The first letter decides, and 0, 1 and 2 are taken as they are.
-int EngineMode()
+// An engine cvar as a number: 0 system, 1 auto, 2 kokoro. The first letter decides, and 0, 1 and 2 are taken as they are.
+int EngineOf(const cvar_t* cv, const char* fallback)
 {
-	const char* s = (s_cvEngine && s_cvEngine->string) ? s_cvEngine->string : "system";
+	const char* s = (cv && cv->string) ? cv->string : fallback;
 	switch (s[0])
 	{
 	case 'a':
@@ -154,6 +160,16 @@ int EngineMode()
 	default:
 		return 0;
 	}
+}
+
+int EngineMode()
+{
+	return EngineOf(s_cvEngine, "system");
+}
+
+int NpcEngine()
+{
+	return EngineOf(s_cvNpcEngine, "auto");
 }
 
 int ThreadsSetting()
@@ -249,8 +265,12 @@ int __MsgFunc_H9Tts(const char* pszName, int iSize, void* pbuf)
 			s_iSentVariant = -1000;
 			s_iSentDepth = -1000;
 		}
+		if (flags & 8)
+			s_bNpcs = true;
 		return 1;
 	}
+	const bool npc = (flags & 8) != 0;
+	s_bNpcs |= npc;
 
 	if (!Enabled() || !H9TtsPlat_Available())
 		return 1;
@@ -285,8 +305,12 @@ int __MsgFunc_H9Tts(const char* pszName, int iSize, void* pbuf)
 	if (iSize - used >= 4)
 		detail = READ_BYTE(); // 1: the bot voice is a droid's
 
-	// the server decides who is sent a line (the speaker too while h9_tts_self is 1); one speaker's lines come no closer than H9TTS_MIN_GAP
-	if (now >= s_flLast[slot] && now - s_flLast[slot] < H9TTS_MIN_GAP)
+	// the server decides who is sent a line (the speaker too while h9_tts_self is 1); one speaker's lines come no closer than H9TTS_MIN_GAP,
+	// unless the line cuts off what he is saying
+	const bool cut = (flags & 16) != 0;
+	if (cut)
+		H9TtsPlat_Cut(slot);
+	else if (now >= s_flLast[slot] && now - s_flLast[slot] < H9TTS_MIN_GAP)
 		return 1;
 
 	if (voice < H9TTS_VOICE_MAN || voice > H9TTS_VOICE_BOT)
@@ -318,7 +342,9 @@ int __MsgFunc_H9Tts(const char* pszName, int iSize, void* pbuf)
 	line.volume = level;
 	line.pan = (!line.global && CvarValue(s_cvPan, 1.0f) != 0.0f) ? pan / 100.0f : 0.0f;
 	line.text = text;
-	line.choice = Choice(voice);
+	line.choice = npc ? 0 : Choice(voice);
+	if (npc)
+		line.engine = NpcEngine();
 	line.variant = variant;
 	line.depth = ClampInt(depth, -H9TTS_DEPTH_MAX, H9TTS_DEPTH_MAX);
 
@@ -445,6 +471,7 @@ void CmdState()
 	static const char* names[3] = { "system", "auto", "kokoro" };
 	gEngfuncs.Con_Printf("text to speech: cl_h9_tts %d, cl_h9_tts_engine %s, cl_h9_tts_threads %d (0: the game chooses), the system voice %s\n",
 		Enabled() ? 1 : 0, names[EngineMode()], ThreadsSetting(), H9TtsPlat_Available() ? "can speak" : "cannot speak here");
+	gEngfuncs.Con_Printf("NPCs: cl_h9_tts_npc_engine %s, this server's NPCs %s\n", names[NpcEngine()], s_bNpcs ? "speak" : "have not spoken");
 	char out[2048];
 	if (H9TtsPlat_KokoroState(out, sizeof(out)) > 0)
 		gEngfuncs.Con_Printf("%s", out);
@@ -502,6 +529,7 @@ public:
 	{
 		// a new map is a new server state: the plugin starts without this game's picks and asks for them again
 		s_bServerAsked = false;
+		s_bNpcs = false;
 		s_iSentVariant = -1000;
 		s_iSentDepth = -1000;
 		return true;
@@ -512,7 +540,8 @@ public:
 		SyncUserinfo();
 		SyncVoicePrefs();
 		// the Kokoro voices: the engine the player chose, and the helper started ahead of the first line on a server that speaks
-		H9TtsPlat_KokoroStart(Enabled() ? EngineMode() : 0, ThreadsSetting(), s_bServerAsked);
+		const int engine = EngineMode();
+		H9TtsPlat_KokoroStart(!Enabled() ? 0 : (engine == 0 && s_bNpcs) ? NpcEngine() : engine, ThreadsSetting(), s_bServerAsked || s_bNpcs);
 		H9TtsPlat_KokoroFrame(gHUD.m_flTimeDelta);
 		// cl_h9_tts 0 is silence now: what is playing fades out and what waits goes
 		const bool enabled = Enabled();
@@ -547,6 +576,7 @@ void H9Tts_Init()
 	s_cvVoiceSet = CVAR_CREATE("cl_h9_tts_voice_set", "0", FCVAR_ARCHIVE);
 	s_cvEngine = CVAR_CREATE("cl_h9_tts_engine", "system", FCVAR_ARCHIVE);
 	s_cvThreads = CVAR_CREATE("cl_h9_tts_threads", "0", FCVAR_ARCHIVE);
+	s_cvNpcEngine = CVAR_CREATE("cl_h9_tts_npc_engine", "auto", FCVAR_ARCHIVE);
 	H9TtsPlat_Init();
 	s_cvInfo = CVAR_CREATE("_h9tts", (Enabled() && H9TtsPlat_Available()) ? "1" : "0", FCVAR_USERINFO);
 	gEngfuncs.pfnHookUserMsg("H9Tts", __MsgFunc_H9Tts);
@@ -607,6 +637,9 @@ void H9TtsPlat_Speak(const H9TtsLine&)
 {
 }
 void H9TtsPlat_Stop()
+{
+}
+void H9TtsPlat_Cut(int)
 {
 }
 #endif

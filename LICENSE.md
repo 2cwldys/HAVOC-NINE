@@ -95,6 +95,7 @@ component keeps its own license text beside it, and is not relicensed.
 | Apache 2.0 | **misaki**, the phoneme dictionaries and algorithm (hexgrad) | `h9tts/LICENSE-misaki-apache-2.0.txt`, `H9XASH/ts/h9tts/` |
 | Apache 2.0 | **hyperframes**, HTML-to-video rendering (git submodule of [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)) | `hyperframes/LICENSE`, `THIRD_PARTY_LICENSES/hyperframes-Apache-2.0.txt` |
 | MIT | **ES**, the command line for Everything (git submodule of [voidtools/ES](https://github.com/voidtools/ES)) | `ES/LICENSE`, `THIRD_PARTY_LICENSES/ES-MIT.txt` |
+| MIT | **TripoSR**, code and weights (Tripo AI and Stability AI), the optional 3D guess of H9 Model Generator: NOT in the repository, fetched by `tools/model_generator/setup.cmd` / `setup.sh` only after a yes (see below) | `THIRD_PARTY_LICENSES/TripoSR-MIT.txt`, `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_TRIPOSR.txt` |
 
 Other permissive files keep their notices beside them too: **AsmJit** (zlib license, `AMXMODX/extern/asmjit/`) and
 Microsoft's **WebView2** loader (`H9XASH/h9webview.WebView2-LICENSE.txt`).
@@ -137,6 +138,9 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 | `AMBuild-LICENSE.txt` | AMBuild (the Linux build) | AMBuild's license |
 | `Emscripten-LICENSE.txt` | Emscripten, the web client's compiler and runtime (`webclient-bin/`) | MIT and University of Illinois/NCSA |
 | `Emscripten-emsdk-MIT.txt` | emsdk, the Emscripten SDK scripts (`emsdk/`) | MIT |
+| `TripoSR-MIT.txt` | TripoSR's code and weights, fetched by H9 Model Generator's setup on request (`tools/model_generator/model/triposr/`) | MIT |
+| `H9_MODEL_GENERATOR_TRIPOSR.txt` | what H9 Model Generator's optional TripoSR step fetches: TripoSR, the DINO ViT-B/16 configuration, CPU torch and the Python packages, each with its licence and source | MIT, Apache License 2.0, BSD-3-Clause; PSF-2.0 for typing_extensions; Intel's redistributable terms for the OpenMP runtime inside the torch wheel; with an NVIDIA card, NVIDIA's CUDA EULA and cuDNN licence for the libraries inside the CUDA build of torch |
+| `H9_MODEL_GENERATOR_POSE.txt` | what H9 Model Generator's optional pose step fetches: Google's BlazePose model (pose_landmarker_full.task) and the LiteRT runtime that runs it; Google's MediaPipe library is not used | Apache License 2.0 |
 | `lmstudio-mcp-NOTICE.txt` | the local agent scripts (`agents/lmstudio-mcp/`): the npm packages their installer fetches, and LM Studio itself, which that installer offers to download from [lmstudio.ai](https://lmstudio.ai/) under its own [app terms](https://lmstudio.ai/app-terms) | MIT and Apache License 2.0 for the packages; LM Studio is not part of this repository and keeps its own terms |
 | `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the website's three typefaces (`havoc9.org/assets/fonts/`), served from the site | SIL Open Font License 1.1 |
 | `Asset-PPSh-41-ATTRIBUTION.txt` | PPSh-41 weapon models (zillious) | Creative Commons, attribution |
@@ -156,6 +160,20 @@ their own permissive licenses, which ship in the Emscripten release that `build-
   own license, and some are not free for commercial use. Nothing in `agents/` is needed to build, run or play HAVOC 9 --
   say no to the download and the rest of the project is unaffected. The npm packages the installer fetches are MIT and
   Apache-2.0 and are listed in `THIRD_PARTY_LICENSES/lmstudio-mcp-NOTICE.txt`.
+- **TripoSR in H9 Model Generator** (`tools/model_generator/`) is optional and not part of this repository. The tool's
+  `setup.cmd` / `setup.sh` ASK before they install it (about 3.0 GB): CPU torch and a few small packages from PyTorch's
+  index and PyPI into the tool's `.venv`, and TripoSR's code (at a pinned commit), weights and configs into
+  `tools/model_generator/model/triposr/`, each file checked by size and hash. TripoSR (code and weights) is MIT, the DINO
+  configuration Apache-2.0, the packages MIT or BSD, with two exceptions named in
+  `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_TRIPOSR.txt`: typing_extensions (PSF-2.0, permissive) and Intel's OpenMP runtime,
+  which the Windows torch wheel carries under Intel's redistributable terms and which this repository does not ship. On a
+  machine with an NVIDIA card setup takes torch's CUDA build, which carries NVIDIA's CUDA runtime libraries (NVIDIA CUDA
+  Toolkit EULA, redistributable components), cuDNN (NVIDIA's cuDNN licence) and zlib; those are not shipped here either. Say no
+  and the tool carves the body from the outlines alone; nothing else in the project needs it.
+- **The pose model in H9 Model Generator** (`tools/model_generator/`) is optional and not part of this repository either.
+  Setup asks before it installs Google's LiteRT runtime and the BlazePose model file (about 28 MB, Apache-2.0); it runs on
+  the processor and opens no network connection. Google's MediaPipe library, which reports usage to Google, is not used.
+  `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_POSE.txt` lists both.
 - **The website's fonts** (Orbitron, Rajdhani and Share Tech Mono, `havoc9.org/assets/fonts/`) are under the SIL Open Font License 1.1. It lets
   them be bundled and redistributed with software as separate files, and that is how they are used: data served beside the site, not part of
   its GPLv3 code, and not relicensed. Their license texts sit in that folder and in THIRD_PARTY_LICENSES/.

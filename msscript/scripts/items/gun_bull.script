@@ -1,0 +1,13 @@
+// HAVOC 9 adventure: Taurus Raging Bull, held as TS's own weapon 31: what Apollo RP's item of that weapon becomes when it is used
+// (src/plugin/gearshare.cpp). Read by msscript, not run; gun_ak47.script says what each constant is
+const TS_WEAPON 31
+const GUN_CLASS sidearm
+const GUN_ELEMENT pierce
+// no GUN_AMMO: a primary-slot gun never runs dry (src/plugin/equip.cpp)
+const MODEL_WORLD w_bull.mdl
+const ROLL_EXOTIC opening_shot
+
+{ game_spawn
+   name a|Taurus Raging Bull
+   desc A .454 revolver. Five rounds that end arguments.
+}

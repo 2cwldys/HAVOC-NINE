@@ -328,7 +328,7 @@
  blocks that key for blockSeconds, and every further block doubles it, up to maxBlockSeconds.
 
    sessionsTotal 200, sessionsPerAccount 2, flowsPerSession 16, flowsTotal 2000, invitesPerSession 16 (the host's own),
-   inviteTtlMax 900, inviteTtlDefault 600, usesMax 8, sessionIdleSeconds 45, flowIdleSeconds 30,
+   inviteTtlMax 900, inviteTtlDefault 600, usesMax 8, sessionIdleSeconds 90, flowIdleSeconds 90,
    flowMaxSeconds 28800, sessionMaxSeconds 43200, maxBody 4096, pollMaxSeconds 25
    openPerAccount 6 an hour; invitePerSession 30 an hour; redeemPerIp 10 a minute;
    redeemFailPerIp 5 a minute (then blocked 60 s, doubling to 6 h); redeemFailGlobalPerMinute 120 (past it

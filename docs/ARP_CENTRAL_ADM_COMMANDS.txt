@@ -1,0 +1,121 @@
+HAVOC 9: the admin commands of Apollo RP on a central server
+=============================================================
+
+Who is an admin
+---------------
+
+On a server that uses the central database (arp_h9_central 1, and havoc9.org authenticates it), ARP's admin
+rights come only from the central table. The server's own admins (users.ini, amx_ flags, ARP's config menu) have
+none: every 2 seconds each player's admin letters are set back to what the central table gave.
+
+  - Your linked havoc9.org account is the login. There is no password. The rights count once your character
+    is loaded (after the character screen).
+  - H9's site admins have every right.
+  - A site admin gives others rights on the Central admins page of tools\central_debug, or on havoc9.org's
+    admin page, as letters (a to z) or * for all of them. A change counts in the game within a minute.
+  - The letter that makes an ARP admin is the one arp_admin_access names: "z" in the shipped arp.cfg. Give an
+    account z (or *) and every command below is his.
+  - Central admins' characters do not die for good.
+
+Without the central database (arp_h9_central 0, or the server is not authenticated for this map) the same
+commands belong to the server's own admins again, and they change the server's local characters only.
+
+Type them in the console. <user> is a part of a name or #userid.
+
+
+Money
+-----
+
+  arp_createmoney <user> <n>          add n to his wallet
+  arp_removemoney <user> <n>          take n from his wallet
+  arp_setmoney    <user> <n>          set his wallet to n
+  arp_createbank  <user> <n>          add n to his bank
+  arp_removebank  <user> <n>          take n from his bank
+  arp_setbank     <user> <n>          set his bank to n
+
+
+Items
+-----
+
+  arp_itemlist                        the items and their numbers (anyone)
+  arp_createitems <user> <item> <n>   give n of an item; <item> is its number or a part of its name
+  arp_removeitems <user> <item> <n>   take n of it
+  arp_setitems    <user> <item> <n>   set how many he has
+
+What a central server creates is watched: a server whose saves create more than 5,000,000 money or 5,000 items
+in an hour (gold counts as money) is refused and flagged. Admin grants count too. The numbers are settings on
+the Central settings page of central_debug.
+
+
+Jobs and access
+---------------
+
+  arp_setjob      <user> <job id or name>       set his job
+  arp_employ      <user> <job id or name>       offer him a job
+  arp_fire        <user>                        fire him
+  arp_setaccess   <user> <letters>              set his access letters (admin letters are put back to the
+                                                central table's within 2 seconds)
+  arp_setjobright <name> <letters>              set his job rights
+  arp_addjob      <name> <salary> <letters>     add a job
+  arp_deletejob   <name>                        delete a job
+
+
+Property and doors
+------------------
+
+  arp_addproperty    <internal> <external> <owner> <authid> <price> <lock> <access> <profit>
+  arp_setproperty    the same fields; ! leaves one as it is
+  arp_deleteproperty                            delete the property you look at
+  arp_adddoor        <internal>                 join the door you look at to a property
+  arp_deletedoor                                take the door you look at off its property
+  arp_propertyaccess <letters>                  the access letters of the property you look at
+  arp_opendoor                                  open or shut the door you look at, locked or not
+                                                (arp_h9_opendoor 1)
+
+
+Players (central admins only)
+-----------------------------
+
+  arp_central_model <user> <model>              put a model on him, over his uniform and faction model; it stays
+                                                with his character
+  arp_central_model <user> off                  give him his own model back
+  arp_central_skill <user> <skill or all> <0-100>
+                                                set a skill of his character (adventure maps). Skills: sidearms,
+                                                primaries, specials, heavy, energy, swordsmanship, smallarms,
+                                                bluntarms, axehandling, othermelee, martialarts; the start of a
+                                                name is enough
+
+Each use of these two goes into the server's AMX log with both accounts.
+
+
+Law, factions and towns
+-----------------------
+
+  arp_wanted <user> [faction number] [bounty]   show his bounties, or set one
+  arp_h9_relation <1 Republic|2 Insurgency> <faction> <war|friends|peace|end|accept|refuse>
+                                                what a side is to a faction players made
+  arp_h9_siege_start <town|all> [minutes]       put a town in siege now        } in the game only while
+  arp_h9_siege_end   <town|all>                 end a town's siege              } arp_h9_siege_cmd is 1
+  arp_h9_siege_hand  <town> <msr|ins|pro|f<n>> [player]  give a town to a side } (shipped 0: the server
+                                                                                } console and rcon only)
+  arp_h9_siege_status                           each town's holder, claimant and siege
+
+
+Other
+-----
+
+  arp_addgun <weapon id> <ammo> <extra> <save 0/1>   put a gun on the wall where you look
+  msscript_monster_place <monster>                   put a monster where you look
+  arp_getinfo                                        everything ARP has now
+  arp_query <sql>                                    run an SQL query on the server's own database (never the
+                                                     central one)
+
+
+Not in the game
+---------------
+
+What a site admin does on central_debug (tools\central_debug\README.txt), not with a game command: characters
+(money, items, bank, skills, put a character back to a point of its log, bring a deleted one back), factions,
+ships, the central admins themselves, the character slots and the flood limits, blocking a server.
+
+See also: docs\ARP_CENTRAL.txt (section 4) and docs\ARP_COMMANDS.txt.

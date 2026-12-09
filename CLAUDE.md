@@ -188,6 +188,21 @@ comments and draws a plan PNG to look at). `node --test
 tools/assault-spawns/assault-spawns.test.mjs` runs its tests. The library is
 called from a map generator with `generateForMap()` (same guide, section 7).
 
+## Ships: the largest size, also with SMAK
+
+Before any work on a spaceship, its pad, its hangar or a map it flies in, read `docs\SPACEDOCK_MEASUREMENTS.txt`.
+
+- No ship is larger than 2,400 long (x), 1,056 wide (y) and 706 high (z), in map units. This is the owner's limit. It is
+  raised only on his word, never to make a design fit: make the design smaller.
+- It holds for the whole ship as it lands, doors and ramps shut: hull, wings, engines, antennas and every brush entity.
+  Leave it out of no sketch: the first SMAK plan (`smak sketch`, `carve`, `writeMap`) already keeps inside it.
+- SMAK does not know this limit. Its checks (`checkPlan`, `check`, `map-check`) pass a ship of any size.
+- After each compile run `node export-map\shipsize.mjs <ship.bsp>`. FAIL means the ship is not used, installed or shown as
+  finished. A build script calls `checkShip()` from that file and stops by itself. Without a name it checks every ship in
+  `H9XASH\ts\maps\ships`.
+- A pad or hangar for every ship is at least that large (`info_h9_dock`, size "2400 1056 706").
+- When SMAK work on a ship is given to another agent, these numbers and the check go into its task.
+
 ## General project rules
 
 - Test everything where able, and prefer a test that can fail over a claim that

@@ -104,5 +104,5 @@ struct Tuning
 Tuning& TuningRef();
 
 // The version of these rules, part of every generated file's key: a change to them makes every file again.
-static const unsigned int kVersion = 3;
+static const unsigned int kVersion = 4;
 } // namespace h9hg

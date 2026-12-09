@@ -1,0 +1,205 @@
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index c4855b9..a6b9828 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -411,7 +411,7 @@ int R_NewRenderStudioMaterial( const char *modelname, const char *texname, int f
+ const char *R_NewRenderMaterialName( int mat );
+ int R_NewRenderLightsAt( const vec3_t point, const vec3_t normal, int *out, int max );
+ qboolean R_NewRenderProbeAt( const vec3_t point, GLuint *cube, vec3_t origin, vec3_t boxmin, vec3_t boxmax );
+-qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboolean viewmodel );
++qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel );
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname );
+ void R_NewRenderStudioMeshEnd( void );
+ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index 27680cb..a7af487 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -448,7 +448,7 @@ typedef struct
+ 	GLint uMatF0, uMatA, uMatTint, uGlobal, uLight2, uMode, uLmTexel;
+ 	GLint uLightPos, uLightCol, uDlPos, uDlCol;
+ 	GLint uProbePos, uBoxMin, uBoxMax, uFog, uDebug;
+-	GLint uAmb, uEmit, uPrevDepth, uPrevColor, uPrevVP, uSSR, uRefBase;
++	GLint uEmit, uPrevDepth, uPrevColor, uPrevVP, uSSR, uRefBase;
+ 	GLint uShip, uHullMin, uHullMax;
+ 	GLint uLightShadow, uShadowParm, uShadowAtlas, uContact, uShadowL, uShadowI, uShadowI2, uShadowT;
+ } nr_surface_program_t;
+@@ -566,7 +566,7 @@ static const char nr_surface_vs[] =
+ 	"void main()\n"
+ 	"{\n"
+ 	"	gl_Position = ftransform();\n"
+-	"	vShip = uShip.x > 0.0 ? vec4(gl_MultiTexCoord4.xyz, gl_MultiTexCoord4.w * uShip.x) : vec4(1.0, 1.0, 1.0, 0.0);\n"
++	"	vShip = uShip.x > 0.0 ? vec4(gl_MultiTexCoord4.xyz, gl_MultiTexCoord4.w * uShip.x) : vec4(gl_MultiTexCoord4.xyz, 0.0);\n"
+ 	"	vTc = gl_MultiTexCoord0.xy;\n"
+ 	"	vLm = gl_MultiTexCoord1.xy;\n"
+ 	"	vPos = (uObj * gl_Vertex).xyz;\n"
+@@ -598,7 +598,6 @@ static const char nr_surface_fs[] =
+ 	"uniform vec3 uBoxMax;\n"
+ 	"uniform vec4 uFog;\n"       // x 0 none, 1 linear, 2 exp, 3 exp2; y density, z start, w end
+ 	"uniform vec4 uDebug;\n"     // x h9_nr_debug, yzw the material's colour for view 3
+-	"uniform vec4 uAmb;\n"       // a model's light where it stands (the model shader's lightmap)
+ 	"uniform vec4 uEmit;\n"      // x h9_nr_emitters
+ 	"uniform sampler2D uPrevDepth;\n"
+ 	"uniform sampler2D uPrevColor;\n"
+@@ -621,7 +620,7 @@ static const char nr_surface_fs[] =
+ 	"uniform vec4 uShip;\n"      // x a ship's faces: how far they go to the map's light (0 not a ship), yzw what a dark baked outside is lifted by
+ 	"uniform vec4 uHullMin[4];\n" // the ships over the map's ground: their boxes; max.w 0 none
+ 	"uniform vec4 uHullMax[4];\n"
+-	"varying vec4 vShip;\n"     // rgb the map's light here against the ship's baked average, a how much of it counts: 1 outside, 0 inside
++	"varying vec4 vShip;\n"     // rgb the map's light here against the ship's baked average, a how much of it counts: 1 outside, 0 inside; a model's: rgb its light at this vertex, a 0
+ 	"\n"
+ 	"float lum(vec3 c)\n"
+ 	"{\n"
+@@ -835,7 +834,7 @@ static const char nr_surface_fs[] =
+ 	"		Lg = normalize(N + vec3(0.0, 0.0, 0.6));\n"
+ 	"	}\n"
+ 	"#ifdef NR_MODEL\n"
+-	"	lm = uAmb.rgb;\n"
++	"	lm = vShip.rgb;\n"
+ 	"	Lg = normalize(N * 0.5 + vec3(0.0, 0.0, 1.0));\n"
+ 	"#else\n"
+ 	"	lm0 = lm;\n"
+@@ -879,9 +878,14 @@ static const char nr_surface_fs[] =
+ 	"			if (nlf > 0.0)\n"
+ 	"			{\n"
+ 	"				spec += brdf(Nb, V, l, f0, a, nv) * (share * sh.x / max(nlf, 0.25));\n"
++	"#ifndef NR_MODEL\n"
+ 	"				bump += clamp(max(dot(Nb, l), 0.0) / max(nlf, 0.25), 0.0, 2.0) * share;\n"
++	"#endif\n"
+ 	"			}\n"
+-	"			else bump += share;\n"
++	"#ifndef NR_MODEL\n"
++	"			else\n"
++	"#endif\n"
++	"				bump += share;\n"
+ 	// the lamp itself: a soft pool round it in its colour, an inverse square windowed to its range
+ 	"			float att = 0.5;\n"
+ 	"			if (isp > 0.5)\n"
+@@ -892,7 +896,12 @@ static const char nr_surface_fs[] =
+ 	"			}\n"
+ 	"			vec3 lc = mix(vec3(1.0), uLightCol[i].rgb, 0.6);\n"
+ 	"			lc = lc / max(lum(lc), 0.2);\n"
++	// a model is round: from the lit side to the one turned away without a step
++	"#ifdef NR_MODEL\n"
++	"			float shape = 0.5 + 0.5 * smoothstep(-0.3, 0.3, nlf);\n"
++	"#else\n"
+ 	"			float shape = (nlf > 0.0) ? clamp(max(dot(Nb, l), 0.0) / max(nlf, 0.25), 0.0, 2.0) : 0.5;\n"
++	"#endif\n"
+ 	"			direct += lc * (share * shape * (0.6 + 0.8 * att) * sh.x);\n"
+ 	"		}\n"
+ 	"	}\n"
+@@ -1562,7 +1571,6 @@ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *na
+ 	sp->uBoxMax = pglGetUniformLocationARB( p, "uBoxMax" );
+ 	sp->uFog = pglGetUniformLocationARB( p, "uFog" );
+ 	sp->uDebug = pglGetUniformLocationARB( p, "uDebug" );
+-	sp->uAmb = pglGetUniformLocationARB( p, "uAmb" );
+ 	sp->uEmit = pglGetUniformLocationARB( p, "uEmit" );
+ 	sp->uPrevDepth = pglGetUniformLocationARB( p, "uPrevDepth" );
+ 	sp->uPrevColor = pglGetUniformLocationARB( p, "uPrevColor" );
+@@ -8252,7 +8260,7 @@ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_renderta
+ ================
+ models
+ 
+-the studio renderer draws each mesh as before, then asks for the same pass over it: the model's light where it stands
++the studio renderer draws each mesh as before, then asks for the same pass over it: the light it drew each vertex with
+ stands in for the lightmap, the lights and the probe are those at its origin, and the material comes from the
+ texture's name and flags. h9_nr_viewmodel gates the view model, h9_nr_playermodels every other model.
+ ================
+@@ -8262,10 +8270,9 @@ static struct
+ 	int lights[NR_SURF_LIGHTS];
+ 	int numlights;
+ 	int probe;
+-	vec3_t amb;
+ } nrm;
+ 
+-qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboolean viewmodel )
++qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+ {
+ 	vec3_t origin;
+ 
+@@ -8281,7 +8288,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboole
+ 	VectorCopy( viewmodel ? RI.rvp.vieworigin : e->origin, origin );
+ 	origin[2] += viewmodel ? 0.0f : 32.0f;
+ 
+-	// inside a ship the map's lamps, sun and probes are behind its hull: the model keeps the ship's own light (lightcolor)
++	// inside a ship the map's lamps, sun and probes are behind its hull: the model keeps the ship's own light
+ 	if( R_InSubBsp( origin ))
+ 	{
+ 		nrm.numlights = 0;
+@@ -8292,7 +8299,6 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboole
+ 		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
+ 		nrm.probe = NR_FindProbe( origin, true );
+ 	}
+-	VectorCopy( lightcolor, nrm.amb );
+ 	return true;
+ }
+ 
+@@ -8327,7 +8333,6 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
+ 	NR_SetMaterial( mat, 0.0f, 0.0f );
+ 	NR_SetLights( nrm.lights, nrm.numlights );
+ 	NR_SetProbe( nrm.probe );
+-	pglUniform4fARB( nr.cur->uAmb, nrm.amb[0], nrm.amb[1], nrm.amb[2], 1.0f );
+ 	return true;
+ }
+ 
+@@ -8508,7 +8513,7 @@ qboolean R_NewRenderBrushBegin( cl_entity_t *e ) { (void)e; return false; }
+ void R_NewRenderDrawBrush( cl_entity_t *e ) { (void)e; }
+ qboolean R_NewRenderWantsSceneTarget( void ) { return false; }
+ qboolean R_NewRenderWantsHDR( void ) { return false; }
+-qboolean R_NewRenderStudioBegin( cl_entity_t *e, const float *lightcolor, qboolean viewmodel ) { (void)e; (void)lightcolor; (void)viewmodel; return false; }
++qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel ) { (void)e; (void)viewmodel; return false; }
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname ) { (void)flags; (void)modelname; (void)texname; return false; }
+ void R_NewRenderStudioMeshEnd( void ) { }
+ qboolean R_NewRenderSkyMask( void ) { return false; }
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+index 5624515..23b9fc6 100644
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -1979,10 +1979,10 @@ R_StudioDrawPoints
+ 
+ ===============
+ */
+-// H9: h9_newrenderer's pass over a mesh just drawn: the same vertices, their normals in world space and a tangent frame
++// H9: h9_newrenderer's pass over a mesh just drawn: the same vertices and their light, their normals in world space and a tangent frame
+ static vec3_t nr_studio_norms[MAXSTUDIOVERTS];
+ 
+-static void R_StudioDrawNewRender( short *ptricmds, float s, float t )
++static void R_StudioDrawNewRender( short *ptricmds, vec3_t *pstudionorms, float s, float t )
+ {
+ 	int i;
+ 
+@@ -1999,6 +1999,7 @@ static void R_StudioDrawNewRender( short *ptricmds, float s, float t )
+ 		{
+ 			const float *n = nr_studio_norms[ptricmds[1]];
+ 			vec3_t tan, bit, axis;
++			rgba_t light;
+ 
+ 			if( fabsf( n[2] ) < 0.9f )
+ 				VectorSet( axis, 0.0f, 0.0f, 1.0f );
+@@ -2010,6 +2011,8 @@ static void R_StudioDrawNewRender( short *ptricmds, float s, float t )
+ 			pglNormal3fv( n );
+ 			pglMultiTexCoord3f( GL_TEXTURE0_ARB + 2, tan[0], tan[1], tan[2] );
+ 			pglMultiTexCoord3f( GL_TEXTURE0_ARB + 3, bit[0], bit[1], bit[2] );
++			R_StudioSetColorArray( ptricmds, pstudionorms, light );
++			pglMultiTexCoord3f( GL_TEXTURE0_ARB + 4, light[0] / 255.0f, light[1] / 255.0f, light[2] / 255.0f );
+ 			if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
+ 				pglMultiTexCoord2f( GL_TEXTURE0_ARB, HalfToFloat( ptricmds[2] ), HalfToFloat( ptricmds[3] ));
+ 			else pglMultiTexCoord2f( GL_TEXTURE0_ARB, ptricmds[2] * s, ptricmds[3] * t );
+@@ -2130,7 +2133,7 @@ static void R_StudioDrawPoints( void )
+ 	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
+ 
+ 	// H9: h9_newrenderer lights and reflects this model too (gl_newrender.c): its normals in world space
+-	qboolean nr_model = !nr_casters_only && RI.currententity->curstate.renderfx != kRenderFxGlowShell && R_NewRenderStudioBegin( RI.currententity, g_studio.lightcolor, RI.currententity == tr.viewent );
++	qboolean nr_model = !nr_casters_only && RI.currententity->curstate.renderfx != kRenderFxGlowShell && R_NewRenderStudioBegin( RI.currententity, RI.currententity == tr.viewent );
+ 	if( nr_model )
+ 	{
+ 		byte *pnb = (byte *)m_pStudioHeader + m_pSubModel->norminfoindex;
+@@ -2218,7 +2221,7 @@ static void R_StudioDrawPoints( void )
+ 			R_NewRenderShadowCaster( ptricmds, g_studio.verts );
+ 		if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, RI.currentmodel ? RI.currentmodel->name : NULL, ptexture[pskinref[pmesh->skinref]].name ))
+ 		{
+-			R_StudioDrawNewRender( ptricmds, s, t );
++			R_StudioDrawNewRender( ptricmds, pstudionorms, s, t );
+ 			R_NewRenderStudioMeshEnd();
+ 		}
+ 		// msr-web, bloom: what is drawn additively goes a second time into the target that is blurred over the scene

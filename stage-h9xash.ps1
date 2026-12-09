@@ -223,6 +223,9 @@ $SkipPatterns = @('\.bak($|[._-])', '_resolved\.cfg$', '^user_id\.ini', '^device
 # A Wine prefix someone keeps inside H9XASH (its drive_c and dosdevices folders and its
 # registry files), and git's attribute file: never in a package.
 $SkipDirNames += @('drive_c', 'dosdevices')
+# What a server writes about its own ships, prices and central characters.
+$SkipDirPaths += @('ts\msscript\central')
+$SkipPatterns += @('^arp_h9_myships\.txt$', '^h9_central_ships\.txt$', '^h9_market_.*\.txt$')
 # H9XASH-Updater's own folder in an install it keeps (tools\updater): its record of the
 # installed files, its log, and the previous files it keeps for a rollback.
 $SkipDirNames += @('.h9xash-updater')

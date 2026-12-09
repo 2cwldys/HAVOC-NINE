@@ -39,7 +39,13 @@ native ARP_AddHudItem(id,channel,refresh,const item[],{Float,Sql,Result,_}:...)
 #define HUDK_PLAQUE_WARN    15   // "Restricted: <who>": the viewer lacks the access the door asks for
 #define HUDK_PLAQUE_HINT    16   // a hint under the rows ("Say /buy to purchase", "Press use (default e) to use")
 
-// ARP_AddHudItem for a line of a given kind (a HUDK_ value; any other is HUDK_EXTRA)
+// H9: a faction that has a bounty on the player, in the second HUD (HUD_SEC): "Wanted, <faction>: <1 to 5> of 5, $<bounty>", with ", on sight" at its end when its patrols
+// attack him on sight. An H9 game draws them as a panel of their own (cl_h9_arphud_wanted); any other shows the text
+#define HUDK_WANTED_MSR     17   // the Republic
+#define HUDK_WANTED_INS     18   // the Insurrection
+#define HUDK_WANTED_FAC     19   // a player-made faction
+
+// ARP_AddHudItem for a line of a given kind (HUDK_EXTRA to HUDK_NEED and the HUDK_WANTED ones; any other is HUDK_EXTRA)
 native ARP_AddHudItemKind(id,channel,refresh,kind,const item[],{Float,Sql,Result,_}:...)
 
 // A need's line for the second HUD (HUD_SEC, at the top right in the stock arp.cfg). An H9 player's game draws the needs of a HUD as a panel

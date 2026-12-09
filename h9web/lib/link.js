@@ -90,9 +90,8 @@ const iso = (t) => (t ? new Date(t * 1000).toISOString() : null);
 const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
 function newUserCode() {
-  const bytes = crypto.randomBytes(8);
   let code = "";
-  for (const b of bytes) code += ALPHABET[b % ALPHABET.length]; // 256 = 12 * 20 + 16: a 1.07 bias at most, on 34.6 bits
+  for (let i = 0; i < 8; i++) code += ALPHABET[crypto.randomInt(ALPHABET.length)]; // randomInt draws without bias
   return code;
 }
 
@@ -296,13 +295,18 @@ export function createLinks({ db, accounts, audit, config, events, log, clientId
     return { result: { status: "linked", account: account.username, token }, accountId };
   }
 
-  function status(token) {
+  // the account whose linked game holds the token, or null
+  function accountOf(token) {
     const row = TOKEN.test(String(token || "")) ? q.byToken.get(sha256(String(token))) : null;
-    if (!row) return { status: "unlinked" };
-    const account = accounts.getById(row.account_id);
-    if (!account) return { status: "unlinked" };
+    const account = row ? accounts.getById(row.account_id) : null;
+    if (!account) return null;
     q.touch.run(nowSeconds(), row.id);
-    return { status: "linked", account: account.username };
+    return account;
+  }
+
+  function status(token) {
+    const account = accountOf(token);
+    return account ? { status: "linked", account: account.username } : { status: "unlinked" };
   }
 
   // actor: who ended it (the account itself when left out), or null for no audit row; note: staff's
@@ -398,7 +402,7 @@ export function createLinks({ db, accounts, audit, config, events, log, clientId
     });
   }
 
-  return {
+  return { accountOf,
     start, poll, status, unlinkByToken, codeView, lookup, approve, deny, devices, revoke, revokeAll, sweep,
     adoptNonce, adopt, profilePath,
     pendingCount: () => byDevice.size,

@@ -28,6 +28,12 @@
 #include "SVGlobals.h"
 #include "Global.h"
 #include "MSCentral.h"
+#ifdef MSSCRIPT
+#include "../monsters/storybook.h" // msscript: the character's quest data
+#endif
+#ifdef MSSCRIPT
+#include "shielding.h" // msscript: combat shielding
+#endif
 #endif
 
 #undef SCRIPTVAR
@@ -277,10 +283,14 @@ msstring_ref CBaseEntity::GetProp(CBaseEntity *pTarget, msstring &FullParams, ms
 	else if (Prop == "exists")
 		fSuccess = true;
 	else if (Prop == "alive" || Prop == "isalive")
-		fSuccess = pTarget->IsAlive() ? true : false;
+		fSuccess = pTarget->IsAlive() && !MSHost_OutOfPlay(pTarget->pev); // a player out of play is no target any more
 	else if (Prop == "hp")
 		RETURN_FLOAT(pTarget->pev->health)
 #ifdef VALVE_DLL
+#ifdef MSSCRIPT
+	else if (Prop == "shielded") //msscript: a player whose combat shielding is on (host/shielding.cpp)
+		fSuccess = MSShielding_On(pTarget);
+#endif
 	else if (Prop == "healratio" && pMonster) //what sethealratio left of the health it is given: 1 when nothing holds
 		RETURN_FLOAT(pMonster->HealAllowed(1.0f))
 	else if ((Prop == "xp" || Prop == "skilllevel") && pMonster)
@@ -1223,6 +1233,13 @@ bool CScript::ScriptCmd_ApplyEffect(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstr
 
 		if (pEntity && pEntity->GetScripted())
 		{
+#ifdef MSSCRIPT // msscript: his combat shielding took the blow this comes with, so it does not take hold
+			if (MSShielding_Took(pEntity, m.pScriptedEnt))
+			{
+				ALERT(at_console, "msscript: %s's combat shielding keeps %s off\n", pEntity->DisplayName(), Params[1].c_str());
+				return true;
+			}
+#endif
 			IScripted *pScripted = pEntity->GetScripted();
 
 			//[begin] DEC2014_11 - allow passing of applyeffects to another mob
@@ -2581,6 +2598,12 @@ bool CScript::ScriptCmd_DrainHP(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringl
 		float Amt = -atof(Params[2]);
 		if (!pTarget)
 			return true; //target gone
+#ifdef MSSCRIPT // msscript: what a player's combat shielding takes is not drained
+		float Left = MSShielding_Loss(pTarget, pAttacker, -Amt);
+		if (Amt < 0 && Left <= 0)
+			return true;
+		Amt = -Left;
+#endif
 		pTarget->Give(GIVE_HP, Amt);
 		float targ_health = pTarget->pev->health;
 		targ_health += Amt;
@@ -3065,7 +3088,6 @@ bool CScript::ScriptCmd_GetPlayersNB(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msst
 //- gives player <amt> XP in <skill>
 bool CScript::ScriptCmd_GiveExp(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringlist &Params)
 {
-#ifndef MSSCRIPT // msscript: Master Sword's player, items or HUD; TS has none
 #ifdef VALVE_DLL
 	// Ex:    giveexp PLAYER axehandling.prof 200
 	//		  giveexp PLAYER bluntarms 100
@@ -3108,9 +3130,6 @@ bool CScript::ScriptCmd_GiveExp(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringl
 #endif
 
 	return true;
-#else
-	return true;
-#endif
 }
 
 //givehp [target] <amt>
@@ -4513,11 +4532,6 @@ bool CScript::ScriptCmd_PlaySound(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstrin
 			{
 				thoth_serversidesound = true;
 			}
-#ifdef MSSCRIPT // msscript: every sound on the entity's own channel, as the engine plays it. Classic's client sounds have
-				// no channel here (the host plays them where the entity was, from the world), so "playsound <chan> 0" could
-				// not stop one: a looped sound (the spider's latch) played on for ever
-			thoth_serversidesound = true;
-#endif
 
 			if (Cmd.Name() == "playrandomsound" || Cmd.Name() == "svplayrandomsound")
 			{
@@ -4540,6 +4554,17 @@ bool CScript::ScriptCmd_PlaySound(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstrin
 					sPitch = atof(Params[4]);
 				}
 			}
+
+#ifdef MSSCRIPT // msscript: every sound on the entity, through the host (host/sounds.cpp)
+			if (!FStrEq(pszSound, "none") && Volume > -1)
+			{
+				if (Volume)
+					MSHost_ScriptSound(m.pScriptedEnt, Event.Name ? (const char *)Event.Name : "", thoth_serversidesound, iChannel, pszSound, Volume, sAttn, sPitch);
+				else
+					MSHost_ScriptSoundStop(m.pScriptedEnt, iChannel);
+			}
+			return true;
+#endif
 
 			if (!FStrEq(pszSound, "none")) //skip over 'none'
 			{
@@ -4707,6 +4732,20 @@ bool CScript::ScriptCmd_Quest(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringlis
 
 	return true;
 #else
+	// set <player> <name> <data>, unset <player> <name>, dump <player>: the character's own list (storybook.h). The names H9
+	// keeps there itself (the character's id, its class, the stories' quests) are not changed by a script
+	if (Params.size() < 2 || (Params[0] != "dump" && Params.size() < 3) || (Params[0] == "set" && Params.size() < 4))
+	{
+		ERROR_MISSING_PARMS;
+		return true;
+	}
+	CBaseEntity *pEntity = m.pScriptedEnt ? m.pScriptedEnt->RetrieveEntity(Params[1]) : NULL;
+	CBasePlayer *pPlayer = (pEntity && pEntity->IsPlayer()) ? (CBasePlayer *)pEntity : NULL;
+	if (pPlayer && Params[0] == "dump")
+		for (int i = 0; i < pPlayer->m_Quests.size(); i++)
+			Print("#%i name: %s data: %s\n", i, pPlayer->m_Quests[i].Name.c_str(), pPlayer->m_Quests[i].Data.c_str());
+	else if (pPlayer && (Params[0] == "set" || Params[0] == "unset"))
+		MSBook_ScriptData(pPlayer, Params[2], Params[0] == "set" ? Params[3].c_str() : NULL);
 	return true;
 #endif
 }
@@ -6032,7 +6071,11 @@ bool CScript::ScriptCmd_SetProp(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringl
 			else if (PropName == "deadflag")
 				pEntity->pev->deadflag = Int;
 			else if (PropName == "health")
+#ifndef MSSCRIPT // msscript: a player's health set lower meets his combat shielding
 				pEntity->pev->health = Float;
+#else
+				pEntity->pev->health = MSShielding_Health(pEntity, Float);
+#endif
 			//else if( PropName == "friction" )	pEntity->pev->friction = Float; //Thothie MAY2011_04
 			else if (PropName == "aiment")
 			{
@@ -6938,6 +6981,7 @@ bool CScript::ScriptCmd_Velocity(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstring
 				abort_push = true;
 			if (pEntity && !abort_push) //[/thothie]
 			{
+				lVelAdjust = lVelAdjust * MSSlow_Rate(pEntity); // msscript: a leap in slow motion is slow too
 				if (Cmd.Name() == "setvelocity")
 					pEntity->pev->velocity = lVelAdjust; //StringToVec( Params[1] );
 				else

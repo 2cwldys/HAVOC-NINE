@@ -76,6 +76,14 @@
 	local L_DRINK $get_token(LOOT_DRINKS,$rand(0,3))
 	addstoreitem STORENAME L_DRINK $rand(1,2) 0
 
+	//Ship fuel, one roll in five, sometimes several canisters. It goes into the belongings (only where Apollo RP is on)
+	if ( $rand(1,100) <= 20 )
+	{
+		local L_FUEL 1
+		if ( $rand(1,100) <= 30 ) local L_FUEL $rand(2,5)
+		addstoreitem STORENAME ship_fuel L_FUEL 0
+	}
+
 	//Armour and a melee weapon, now and then
 	if ( $rand(1,100) <= 20 ) addstoreitem STORENAME armor_leather 1 0
 	if ( $rand(1,100) <= 25 )

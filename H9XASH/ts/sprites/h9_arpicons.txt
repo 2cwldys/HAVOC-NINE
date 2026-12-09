@@ -96,6 +96,48 @@ PPSh-41|92
 Laser Rifle|93
 Red Laser MG42|94
 Cuffs|95
+MSR Uniform|96
+Insurgent Uniform|97
+Smuggler's MSR Uniform|98
+Smuggler's Insurgent Uniform|99
+Ship Deed|100
+Ship Fuel|101
+Ship Scrap|102
+Scrap Metal|103
+Waste Oil|104
+Repair Kit|105
+Smuggler's Transponder|106
+Empty Can|107
+Broken Bottle|108
+Old Newspaper|109
+Dirty Rag|110
+Rotten Food|111
+Dead Battery|112
+Writ of Cassus Belli|113
+Combat Shielding (Yellow)|114
+Combat Shielding (Green)|115
+Combat Shielding (Blue)|116
+Cloaking Device|117
+Water Bottle|118
+7.62x25mm Ammo|119
+Plasma Cells Ammo|120
+Red Energy Cells Ammo|121
+Beretta 92F|122
+Bypass Tool|123
+Can of Beer|124
+Canteen of Rotgut|125
+Combat Machete|126
+Field Medkit|127
+Heavy Ammo|128
+Light Plate Carrier|129
+Mech Rocket|130
+Primary Ammo|131
+Ration Bar|132
+Shock Baton|133
+Special Ammo|134
+Stim Injector|135
+Thermal Shield Cell|136
+Trauma Kit|137
 PPSH-41|92
 PPSh41|92
 PPSH41|92
@@ -106,3 +148,13 @@ RED LASER MG42|94
 Red laser MG42|94
 RedLaserMG42|94
 MG42|94
+vz. 61 Skorpion|30
+AK47|18
+Barrett M82|1
+M60E3|29
+MP5SD|13
+UMP45|16
+Ship Deed *|100
+Combat Shielding (Yellow) *|114
+Combat Shielding (Green) *|115
+Combat Shielding (Blue) *|116

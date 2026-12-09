@@ -622,6 +622,7 @@ class App:
         f.pack(fill="x")
         ttk.Button(f, text="Paint the picture ...", command=self.open_paint).pack(side="left")
         ttk.Button(f, text="Back to the picture as loaded", command=self.drop_paint).pack(side="left", padx=6)
+        ttk.Button(t, text="Your own picture, or move and stretch the texture ...", command=self.open_texture).pack(fill="x", pady=(4, 0))
         ttk.Label(t, text="The paint editor opens in its own window: brush, eraser (back to the picture as loaded), pick colour, fill, "
                           "heal, clone and blur, on the flat picture or on the weapon in 3D. Apply makes it the weapon's picture for "
                           "every model; build again to see it. The self-repair never paints over it.", style="Muted.TLabel",
@@ -666,6 +667,20 @@ class App:
         s = min(1.0, self.PAINT_MAX / max(img.width, img.height))
         return (max(16, int(img.width * s)), max(16, int(img.height * s)))
 
+    def open_texture(self):
+        if self.weapon is None:
+            messagebox.showinfo("Texture", "Load a weapon first.")
+            return
+        if self.busy:
+            messagebox.showinfo("Texture", "Wait for the job that is running.")
+            return
+        from ui import texedit as TE
+        try:
+            TE.TextureEditor(self, self.edit_data("paint"))
+        except Exception as e:  # noqa: BLE001
+            messagebox.showerror("Texture", "The editor could not open:\n%s" % e)
+            print(traceback.format_exc(), file=sys.stderr)
+
     def open_paint(self):
         if self.weapon is None:
             messagebox.showinfo("Paint", "Load a weapon first.")
@@ -687,7 +702,7 @@ class App:
         base = (self.tex_loaded or img).convert("RGB").resize(size, Image.LANCZOS)
         v = self.wview
         return {"picture": np.asarray(img.resize(size, Image.LANCZOS)), "baked": np.asarray(base), "pos": v.pos, "uv": v.uv,
-                "faces": v.faces}
+                "faces": v.faces, "facing": "+x"}
 
     def edit_apply(self, kind, payload):
         from PIL import Image
@@ -816,7 +831,6 @@ class App:
         p = self.stock.get(label)
         if p:
             self.v_src.set(p)
-            self.v_tex.set("")
             self.v_name.set("".join(c for c in label.lower() if c.isalnum() or c in "_-")[:24] + "2")
             self.load_weapon()
 
@@ -824,6 +838,9 @@ class App:
         p = filedialog.askopenfilename(title="Picture", filetypes=[("Pictures", "*.png *.jpg *.jpeg *.bmp *.tga"), ("All", "*.*")])
         if p:
             self.v_tex.set(p)
+            # a weapon already loaded is loaded again, so the picture is on it at once
+            if self.v_src.get().strip() and os.path.isfile(self.v_src.get().strip()):
+                self.load_weapon()
 
     def pick_out(self):
         p = filedialog.askdirectory(title="Output folder")

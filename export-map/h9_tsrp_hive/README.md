@@ -3,7 +3,7 @@
 Three decompiled city maps merged into one `.map` and joined by travel zones. Built with SMAK 0.25's
 map model; the kit itself is only read.
 
-- `out/h9_tsrp_hive.map` — the merged map, 14.18 MB, 18,244 world brushes, 1,716 entities.
+- `out/h9_tsrp_hive.map` — the merged map, 16.09 MB, 19,736 world brushes, 1,880 entities.
 - `out/h9_tsrp_hive.bsp` — the compiled map (BSP2, Xash limits).
 - `out/tsm_spawns_h9_tsrp_hive.cfg` — 64 spawns for `ts_matchmode`: 32 per team, each team in its home city
   (team 1 Paradise City, team 2 Xenon City).
@@ -33,7 +33,7 @@ and adds a `NULL` cap, which puts all three cities inside the engine's ±4096 bo
 | Paradise City | -1488 .. 411 | +2077 |
 | Alexandria | -4040 .. -1488 | -2440 (slab cut at -1600) |
 
-World extents: `-3968 -4036 -4040` to `3792 4040 4040` (7760 × 8076 × 8080).
+World extents: `-3977 -4036 -4040` to `3792 4040 4040` (7769 × 8076 × 8080).
 
 `node merge.mjs --no-cut` keeps the cities whole (10,592 units tall, Alexandria's bunker and slab
 included). That layout needs the raised-limit compiler **and** an engine that writes coordinates wider than
@@ -61,6 +61,28 @@ The portals are the map's own: `portals.mjs` draws `sprites/h9_portal_<city>.spr
 additive, one loop every two seconds). A named `env_sprite` starts switched off unless spawnflag 1 is set,
 so every portal sets it.
 
+## The starport
+
+Behind the blast door upstairs of Uncle Pikky's in Paradise City: a hall with two pads for the largest ships, a terrace with the
+Dock Master's desk, a walk, a gallery, a round stair and two lifts. It stands in the empty rock inside Paradise's shell, so the
+cities stay as they are; only three sloped trims in the hall's west wall reach 9 units past them, to x -3977. `merge.mjs` adds it as its last step:
+
+| file | what it does |
+|---|---|
+| `starport.mjs` | the rooms: `starport()` returns their brushes, entities and texture lights, in the merged map's coordinates |
+| `starport_fit.mjs` | `addStarport(map)`: takes the painted door out, checks that nothing of the cities stands in the rooms, adds them |
+| `starport_tex.py`, `starport_wad.mjs` | draw its textures and write `wads/h9port.wad` (H9's own, nothing to license) |
+
+- The pads are `info_h9_dock` entities (bay 1 at -2712 2057 -1464, bay 2 at -2712 3206 -1464, size 2400 1056 706, class L):
+  `docs\SPACEDOCK_MEASUREMENTS.txt`. The ships the map takes are in `ts\maps\h9_tsrp_hive_subbsp.txt`.
+- Over each pad a sky gate, four `func_door` panels named `bay_gate_1` and `bay_gate_2`, slides into the west wall for a ship (the
+  dock's key `gate`).
+- The blast door is `port_door`, two `func_door` halves that a trigger opens. `h9_tsrp_hive.sql` makes it the state property
+  `h9_pc_starport_gate`, so that everybody walks through.
+- The Dock Master and the Ship Salesman stand in `configs\arp\maps\h9_tsrp_hive\ports.ini`.
+- `starport_fit.mjs` also puts faces of two places in Xenon and Alexandria that miss one another by a hair onto one plane
+  (`PLACES`): with the starport in the map hlbsp cuts the world in another order, and drops faces at such hairs.
+
 ## Bots
 
 `node waypoints.mjs` lays RCBot's waypoints over the three cities as one set (SMAK's `waypointsOf`, on the
@@ -80,7 +102,7 @@ city walks into a portal and goes on from where it lands.
 - Paradise's way down to its portal to Xenon is a jump over the railing at the end of a tunnel, 233 down;
   the walk takes it and SMAK's paths do not, so the script joins it along the walk's own route (a JUMP
   waypoint, and one where it lands).
-- 1,678 waypoints at a spacing of 160: more than stock RCBot's 1024 (which reads a longer file past the end
+- 1,917 waypoints at a spacing of 160: more than stock RCBot's 1024 (which reads a longer file past the end
   of its array), so the map needs the patched RCBot (`rcbot-patch`, CHANGE 6: 4096 a map).
 
 `node waypoints.mjs deploy` copies the `.rcw` into `<Half-Life>\rcbot\waypoints\ts\` and
@@ -89,7 +111,7 @@ city walks into a portal and goes on from where it lands.
 
 ## Compiling
 
-The map is far past BSP29's limits (122,132 faces; BSP29 allows 65,535 vertices) and SDHLT v1.2.0 has no
+The map is far past BSP29's limits (119,750 vertices and 82,810 faces; BSP29 allows 65,535 vertices) and SDHLT v1.2.0 has no
 BSP2 switch: its hlbsp stops at `Exceeded MAX_MAP_VERTS`. Xash's own limits accommodate it (524,288 verts,
 262,144 faces, 131,072 planes, 524,288 clipnodes), so it is compiled in SDHLT's Xash mode, which writes BSP2:
 
@@ -181,7 +203,7 @@ With 4.9 MB free on C: hlcsg ended in `Error: File write failure`; point `TEMP`/
   nothing here. The merged map carries one `info_texlights`: the cities' own keys, plus the emitters
   `texlights.mjs` finds in each city's original compile of the very source merged here (textures whose
   faces are lit at full brightness all over), at the kit's calibrated value where it has one and otherwise
-  at a starting value for its kind, scaled by what `calibrate.mjs` measured. 82 in all; a texture no face
+  at a starting value for its kind, scaled by what `calibrate.mjs` measured. 90 in all, 8 of them the starport's; a texture no face
   wears is left out. The originals are `alexandria_msr_b4v3.bsp` (Steam `ts_downloads`),
   `paradisecity_revival_final.bsp` and `xenoncity_true_b3v2.bsp` (the Specialists Archive's
   map-resources); a later release of a city is lit differently and is no measure of this one.
@@ -191,7 +213,7 @@ With 4.9 MB free on C: hlcsg ended in `Error: File write failure`; point `TEMP`/
   The shell stays thin because hlcsg lets the later brush win: a thicker one buries the real faces at a
   city's edge and opens see-through walls. The build stops if any drawn face lies inside a shell.
 
-`checkPlan` still reports 482 brushes with a zero-area face (decompiler leftovers). They are kept on
+`checkPlan` still reports 476 brushes with a zero-area face (decompiler leftovers). They are kept on
 purpose: those face planes bound their brushes, and hlcsg accepts them.
 
 ## Assets

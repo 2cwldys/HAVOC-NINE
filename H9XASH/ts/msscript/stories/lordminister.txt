@@ -1,0 +1,28 @@
+//dialog_maker lordminister 05fda75f941e179d: made from lordminister.json. Changed by hand it plays too; the maker then asks before it writes over it
+//What each line is: msscript/src/monsters/storybook.h
+story lordminister "Missions of the Lord Minister"
+
+npc envoy "Minister's Envoy"
+at envoy h9_tsrp_hive 216 -416 -2264 270
+place relay adv_mars 0 -1400 0 512 "the relay station on Mars"
+
+quest cleanse "Clean Streets"
+	repeat wait 3600
+	step kill kill any 3 "Kill 3 mutants"
+	step report talk envoy "Report to the Minister's Envoy in Alexandria"
+	reward credits 400
+	reward xp best 50
+
+quest fuel "Fuel for the Ministry"
+	repeat wait 86400
+	step fuel bring envoy ship_fuel 2 "Bring the Minister's Envoy 2 canisters of ship fuel"
+	reward credits 800
+	reward xp best 50
+
+quest mars "The Silent Station"
+	repeat wait 86400
+	step travel reach relay "Travel to the relay station on Mars"
+	step kill kill any 5 "Destroy 5 of those who hold it"
+	step report talk envoy "Report to the Minister's Envoy in Alexandria"
+	reward credits 1500
+	reward xp best 150

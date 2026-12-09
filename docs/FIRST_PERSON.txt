@@ -1,0 +1,54 @@
+FIRST PERSON: YOUR OWN BODY, HANDS AND WEAPONS
+==============================================
+
+What HAVOC 9's client changes in the view from your own eyes, and how to have it as in The Specialists 3.0.
+
+
+1. Your own body  (cl_h9_body)
+------------------------------
+
+Look down and you see your own player model: legs, hips and belly. It walks, crouches, dives and rolls as others see you
+do it. In a kick your own legs do the kicking.
+
+    cl_h9_body 0              off, as in TS 3.0 (default 1)
+    cl_h9_body_back 16        how far behind your eyes the body stands, in units
+    cl_h9_body_cut 14         how far under your eyes the body begins, in units
+    cl_h9_body_front 1        1: kicking legs are drawn in front of walls and players, as your weapon is; 0: in the world
+
+It shows while the server has custom hands on (h9_customhands 1 or 2). It does not show when you are dead, spectating, in
+third person or in a rally car.
+
+
+2. Hands  (h9_customhands, set by the server)
+---------------------------------------------
+
+    h9_customhands 1          your hands, sleeves and kicking legs are made from the texture of the model you wear (default)
+    h9_customhands 2          hand-made sets: gloves and sleeves in the colour of your side
+    h9_customhands 0          TS 3.0's own hands
+
+With 1 your game makes the pictures itself the first time you wear a model, and keeps them beside it:
+models\player\<model>\<model>_h9hands_*.bmp and _h9legs_*.bmp. They can be deleted; they are made again. A Mech and a
+droid keep their own sets. The knives and swords of adventure maps show your own hands too.
+docs\COMMANDS.txt (h9_customhands, tsm_rp_hands) has the sets.
+
+
+3. Your own weapon models  (cl_h9_ownweapons)
+---------------------------------------------
+
+You have put a v_*.mdl of your own into models. With custom hands on, the server sends its copies, which would hide
+yours.
+
+    cl_h9_ownweapons 1        your file is drawn when it is not the one the game came with (default)
+    cl_h9_ownweapons 0        the server's copies
+
+
+4. Shots near you and in water
+------------------------------
+
+    cl_h9_nearmiss 1          rounds that pass close to you whizz on their path; 0: TS 3.0's own sound
+    cl_h9_muzzlecrack 1       the crack of a weapon that is fired towards you; 0: none
+    cl_h9_muzzlecrack_dist 768   at this distance, in units, the crack is gone
+    cl_h9_watersounds 1       splashes, blasts in water, and the dull whizz under water; 0: none
+    cl_h9_watertrails 1       bubbles behind rounds and grenades under water; 0: none
+
+Everything in sections 1, 3 and 4 is your own setting, typed in the console. Nobody else sees a difference.

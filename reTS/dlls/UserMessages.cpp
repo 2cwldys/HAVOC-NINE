@@ -20,6 +20,9 @@
 #include "UserMessages.h"
 #include "race.h" // H9: RaceLinkUserMessages
 #include "h9_rally_srv.h" // H9: H9RallyLinkUserMessages
+#include "h9_factions.h"
+#include "h9_shielding.h"
+#include "h9_gore.h"
 
 // The TS gmsg globals are DEFINED in their original-file homes; they are all REGISTERED here,
 // centrally, exactly like the original's LinkUserMessages @0xc7db0 (star_LinkUserMessages.md):
@@ -126,6 +129,9 @@ void LinkUserMessages()
 	// H9: the race HUD's messages (race.cpp), after every one of the original's so that none of their numbers moves.
 	RaceLinkUserMessages();
 	H9RallyLinkUserMessages(); // H9RMoney, H9RParts, H9RCar (the rally car menu and shop)
+	H9Factions_Messages(); // H9Fac
+	H9Shielding_Messages(); // H9Shld
+	H9Gore_Messages(); // H9Gore
 }
 
 // Declared-only DEAD globals in the original (present in .data, ZERO references — no relocs,

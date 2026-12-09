@@ -1,0 +1,163 @@
+Spacedock pads: the entity, its keys and the sizes
+===================================================
+
+For anyone building a landing pad or a ship (maps\ships\*.bsp).
+All numbers are map units. x is the pad's length, y its width, z its height.
+A ship lands unturned, so its own x runs along the pad's x.
+
+In short
+  The entity                   info_h9_dock, one for each pad
+  Where it stands              the middle of the pad, exactly on its floor
+  The largest ship there is    2,400 long, 1,056 wide, 706 high
+  A pad for every ship         size "2400 1056 706" or more, maxclass "L"
+  To walk around the ship      leave at least 32 more on each side, 64 is better
+  Pads on one map              up to 32. Ships flying in from another map see 16.
+
+
+A. The entity info_h9_dock
+--------------------------
+
+A point entity. The game and the ship plugin find it by its class name.
+
+  Key         Example           What it does
+  ----------  ----------------  ------------------------------------------------------
+  bay         1                 The pad's number, 1 or more, different on every pad of
+                                the map. Menus and commands use it. Always needed.
+  size        2400 1056 1200    Length, width and height that are free over the pad.
+                                A larger ship does not land. Left out: any size.
+  maxclass    L                 The largest class of ship: S, M, L or XL. Left out: any.
+  exit        port_exit         The targetname of an entity. People who are moved off the
+                                pad are put there. Left out: the nearest free floor
+                                inside the size, beside the ship.
+  gate        bay_gate_1        The targetname of the doors of a roof over the pad. They open
+                                before a ship comes down or lifts off and shut after it.
+                                Left out: no gate, ships fly at once. See section D.
+  space       1                 Only for open space (h9_tsrp_space): the ship is there at
+                                once, with its doors shut. Never on a port's pad.
+
+  - The origin decides the height: the ship's lowest point is put at the entity's z.
+    Below the floor, the ship stands in the floor. Above it, the ship floats.
+  - The ship's middle is put over the entity.
+  - Angles do nothing. Build the pad along x.
+  - targetname is free to use (our maps have bay_1, bay_2). Nothing needs it.
+
+As it stands in a .map file:
+
+  {
+  "classname" "info_h9_dock"
+  "origin" "-2712 2057 -1464"
+  "bay" "1"
+  "size" "2400 1056 706"
+  "maxclass" "L"
+  "targetname" "bay_1"
+  "gate" "bay_gate_1"
+  }
+
+
+B. Building a pad, step by step
+-------------------------------
+
+  1. A flat floor, at least as long and wide as the size key, with nothing standing on it.
+  2. Open sky above it, so that the ship has room to come down. The descent starts 1,400
+     over the pad where there is room. For all of it, the largest ship needs the sky
+     2,122 over the pad (1,400 + 706 + 16). With less, the ship starts lower. The least
+     is 850 (128 + 706 + 16): under that it starts inside the sky.
+  3. Two pads side by side: at least 1,056 + 64 from middle to middle across y, so
+     that two of the widest ships do not touch. The starport has 1,149.
+  4. One info_h9_dock in the middle of each pad.
+  5. maps\<map>_subbsp.txt: one line for each ship the map takes, such as
+     maps/ships/cargoship.bsp. A ship that is not in the list cannot land there.
+  6. configs\arp\maps\<map>\ports.ini: the Dock Master (ARP_SHIPS.txt, 4).
+  7. In the game, in the server console:
+       h9_dock_show          draws every pad's size
+       h9_ship_land 1        lands a ship on pad 1
+       h9_ship_launch 1      and takes it off again
+
+A map that cannot be changed can have pads too: a section [bay 1] in ports.ini with
+origin, size, maxclass and exit makes the same entity when the map starts.
+
+
+C. The pads there are
+---------------------
+
+  Map                  Pad   Origin               size             maxclass
+  -------------------  ----  -------------------  ---------------  --------
+  h9_tsrp_hive         1     -2712 2057 -1464     2400 1056 706    L, gate bay_gate_1
+                       2     -2712 3206 -1464     2400 1056 706    L, gate bay_gate_2
+  h9_tsrp_space        1     -76 0 -260           2800 1400 1000   any, space 1
+
+
+D. A gate in the roof over a pad
+--------------------------------
+
+  1. Build the roof's moving parts as func_door (slides) or func_door_rotating (turns), one or
+     many, all with the same targetname, and shut where the map starts.
+  2. Write that targetname into the key gate of the pad's info_h9_dock.
+  3. Give the doors speed and lip as for any door. Their time is the time a ship waits.
+     The game makes them stay open, makes them harmless and gives them their sound.
+  4. Open, they must be out of the ship's way, all the way up: the game looks for the sky as if
+     they were not there. Doors that slide into the wall take no room in the hall.
+  5. Two pads can share one gate. It stays open until no ship flies at either of them.
+
+  What happens: a ship that is called waits unseen, then comes down when the last door has
+  arrived. A ship that leaves shuts its own doors first, waits, and lifts off. The gate shuts
+  when the ship stands, or when it is gone. To plugins a ship that waits is already landing or
+  taking off; h9_ship_list says "waiting for its gate". Seconds 0 (h9_ship_land 1 ... 0) puts a
+  ship there or takes it away without the gate.
+
+  h9_tsrp_hive has one gate of four panels for each pad. They slide under one another into
+  the west wall.
+
+
+1. The bays of h9_tsrp_hive
+---------------------------
+
+The starport of Paradise City has two pads in one hall, 1,149 apart from centre to centre.
+Each takes the largest ship there is: 2,400 long, 1,056 wide, 706 high. The hall is clear
+on both pads up to the sky gates, 1,268 over the pad, and above them up to the sky, 1,328
+over the pad. The cargo ship therefore starts its descent 608 over the pad.
+
+
+2. The ships
+------------
+
+                                   length     width    height
+  Cargo ship (cargoship.bsp)       1,968      1,056    706
+    with its ramp down             2,058      1,056    706
+  Design limit, largest class (L)  2,400      1,056    706
+
+The cargo ship fits both bays. Its width and height are
+the design limit: no ship is wider or taller.
+
+Check a ship after every compile. It ends with FAIL when the ship is over the limit:
+
+  node export-map\shipsize.mjs maps\ships\<ship>.bsp
+
+SMAK itself does not know the limit and builds a ship of any size, so keep to it from the
+first sketch on. Measured is the whole ship as it lands, with every door, ramp and wing.
+
+
+3. What the game checks today
+-----------------------------
+
+Checked when a ship lands (reTS\dlls\h9_subbsp.cpp): the bay exists and is free, nobody
+stands inside the ship's bounds, the height of the sky, which sets the start, and that the
+ship's length, width and height are not larger than the dock's size key.
+
+The ship plugin (ARP_H9Ships) checks the size and the maxclass key before it lands a player's
+ship. h9_ship_land from the server console does not look at maxclass.
+
+NOT checked: anything that stands inside the volume of the size key, such as stairs, masts or
+rounded corners. Keep it empty. The design limit in 2 is a rule for building ships, the game
+only compares a ship with the pad.
+
+The server command h9_dock_show [bay] [seconds] draws the bay's size for everybody: the
+volume in amber, a grid of 256 units on the floor in cyan.
+
+
+4. Where the numbers come from
+------------------------------
+
+The pads are the info_h9_dock entities of the compiled maps, built by
+export-map\h9_tsrp_hive\starport.mjs. The cargo ship was measured in ships\cargoship.bsp.
+Measure again whenever a pad or a ship changes.

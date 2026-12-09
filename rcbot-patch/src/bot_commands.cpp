@@ -1752,26 +1752,13 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
 					continue;
 				}
 
-				// Got the profile number
-				// now setup a string to hold the filename to the .ini
-				// file for this profile
-				std::strcat(szBotProfile, ".ini");
-
-				UTIL_BuildFileName(szBotProfilePath, "botprofiles", szBotProfile);
-
-				if (std::FILE* fp2 = std::fopen(szBotProfilePath, "r"))
-				{
-					CanUseIds.Add(iBotProfile);
-
-					std::fclose(fp2);
-				}
-				else
-					BotMessage(pEntity, 0, "Error: Bot Profile : %d.ini Expected, Profile Not Found", iBotProfile);
+				CanUseIds.Add(iBotProfile);
 			}
 
 			std::fclose(fp1);
 
-			if (!CanUseIds.IsEmpty())
+			// H9: only the profile drawn is opened, not every one of the list at each bot's join
+			while (!pProfileToOpen && !CanUseIds.IsEmpty())
 			{
 				iBotProfile = CanUseIds.Random();
 
@@ -1781,8 +1768,14 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
 
 				pProfileToOpen = std::fopen(szBotProfilePath, "r");
 
-				CanUseIds.Clear();
+				if (!pProfileToOpen)
+				{
+					BotMessage(pEntity, 0, "Error: Bot Profile : %d.ini Expected, Profile Not Found", iBotProfile);
+					CanUseIds.Remove(iBotProfile);
+				}
 			}
+
+			CanUseIds.Clear();
 		}
 
 		l_IdsInUse.Destroy();
@@ -1833,7 +1826,34 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
 		return BOT_CVAR_ERROR;
 	}
 
-	edict_t* pEdict = (*g_engfuncs.pfnCreateFakeClient)(gBotGlobals.m_Bots[iBotIndex].m_Profile.m_szBotName);
+	// A roaming citizen joins finished (CHANGE 20): its name, its face and the name of its team are what tsrp_roambots.sma wrote into
+	// these cvars before it asked for the bot, so nothing about it changes after the join. Each serves one bot and is emptied here.
+	char szNextName[32] = "";
+	char szNextFace[64] = "";
+	char szNextTeam[32] = "";
+
+	if (gBotGlobals.IsMod(MOD_TS) && CVAR_GET_FLOAT("tsrp_roambots_active") > 0.0f)
+	{
+		const auto take = [](const char* szCvar, char* szOut, const size_t iSize)
+		{
+			const char* szValue = CVAR_GET_STRING(szCvar);
+
+			if (szValue != nullptr && *szValue != 0)
+			{
+				snprintf(szOut, iSize, "%s", szValue);
+				CVAR_SET_STRING(szCvar, "");
+			}
+		};
+
+		take("tsrp_roambots_next_name", szNextName, sizeof(szNextName));
+		take("tsrp_roambots_next_face", szNextFace, sizeof(szNextFace));
+		take("tsrp_roambots_next_team", szNextTeam, sizeof(szNextTeam));
+	}
+
+	if (szNextName[0] != 0)
+		szName = szNextName;
+
+	edict_t* pEdict = (*g_engfuncs.pfnCreateFakeClient)(szNextName[0] != 0 ? szNextName : gBotGlobals.m_Bots[iBotIndex].m_Profile.m_szBotName);
 
 	if (FNullEnt(pEdict))
 	{
@@ -1931,6 +1951,16 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
 	{
 		c_skin = gBotGlobals.m_uaBotModels.Random();
 	}
+
+	if (gBotGlobals.m_iFaces > 0 && !pBot->m_Profile.m_szModel)
+		c_skin = gBotGlobals.m_szFaces[RANDOM_LONG(0, gBotGlobals.m_iFaces - 1)];
+
+	if (szNextFace[0] != 0)
+		c_skin = szNextFace;
+
+	// TS keeps a player on the team his "team" key names when he is put in the server
+	if (szNextTeam[0] != 0)
+		(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "team", szNextTeam);
 
 	(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "rate", "5000");
 	(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "cl_updaterate", "30");

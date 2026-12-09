@@ -575,7 +575,7 @@ describe("preset: migration 15 keeps every row on the shared list", () => {
       old.run("amxx", "a.amxx", hash("a"), "1.0", 0, "build 1");
       old.run("amxx", "mine.amxx", hash("mine"), null, 1, "an optional one");
       old.run("module", "m_amxx.dll", hash("m"), null, 0, null);
-      assert.deepEqual(migrate(t.app.db, "presence", MIGRATIONS, {}), [15]);
+      assert.deepEqual(migrate(t.app.db, "presence", MIGRATIONS, {}), MIGRATIONS.slice(14).map((m) => m.version));
       const rows = t.app.db.prepare("SELECT kind, file, game_mode, version, optional, note, added_at FROM presence_preset ORDER BY file").all().map((r) => ({ ...r }));
       assert.deepEqual(rows, [
         { kind: "amxx", file: "a.amxx", game_mode: "*", version: "1.0", optional: 0, note: "build 1", added_at: 5 },

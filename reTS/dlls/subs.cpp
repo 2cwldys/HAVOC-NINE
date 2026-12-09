@@ -108,6 +108,10 @@ LINK_ENTITY_TO_CLASS(info_ms_objective, CMSSignal);
 LINK_ENTITY_TO_CLASS(info_ms_hold, CMSSignal);
 LINK_ENTITY_TO_CLASS(func_ms_hold, CMSSignal);
 LINK_ENTITY_TO_CLASS(info_ms_cache, CMSSignal);
+// The exits to other maps and their entrances, with the names Master Sword's maps have (msscript's travel.cpp reads them the same
+// way). An exit is a volume or a point; a fire opens one that is shut
+LINK_ENTITY_TO_CLASS(msarea_transition, CMSSignal);
+LINK_ENTITY_TO_CLASS(ms_player_spawn, CPointEntity);
 
 bool CBaseDMStart::KeyValue(KeyValueData* pkvd)
 {

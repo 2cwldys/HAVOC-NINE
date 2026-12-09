@@ -1,0 +1,863 @@
+ARP in space, and adventure mode: the plan
+==========================================
+
+Everything asked for from 5 to 8 December 2026, what state it is in, and how to go on with
+it on the branch arp-ships. For whoever continues the work. Change this file whenever a
+request arrives or something changes state.
+
+  SEEN      seen working in a game
+  BUILT     made, not seen working in a game yet
+  STARTED   being made
+  TODO      not started
+  ASK       the owner has to decide something first
+  PROPOSED  a suggestion the owner has not agreed to
+  TESTED    BUILT, and tried with real games on one PC
+  TESTING   made, its tests are not finished
+  WAITING   written, not merged into this branch yet
+
+The newest state is at the end: "8 December" and "Evening of 8 December". Where it differs
+from a line above it, it is the one that counts.
+
+
+1. The goal
+-----------
+
+One HAVOC 9 world. A character, its money, gear, ship and faction go with the player
+between roleplay servers and adventure maps. One central database on havoc9.org keeps them,
+and a server or a player cannot cheat it. Ships are how people get around, instead of
+menus. Roleplay and adventure share one base; roleplay is the more roleplay-centred side
+(Apollo RP and its siege, as now).
+
+Main is not released until the two modes work together.
+
+
+2. Working on this branch without conflicts
+-------------------------------------------
+
+State on 8 December: arp-ships is 122 commits after e42b5d2b (head 049423d1). The owner has
+pushed up to 52a2949d; what comes after it is only on this PC.
+
+  1. Do not switch branches in this folder while it has uncommitted work. It would be
+     carried along or put into a stash.
+  2. The owner decides when something is committed, and pushes it.
+  3. Before each work session: git fetch. If main has moved, bring it into arp-ships at
+     once, while the difference is small. Uncommitted work has to be committed first.
+  4. Merge main itself. Never copy single files over from another branch.
+  5. Everything of this plan stays on arp-ships. Nothing of it goes to another branch.
+
+Where conflicts are likely:
+
+  msscript\src            25 files changed here; pull requests 41 and 42 came from there.
+                          Tell its author before a large change.
+  h9web                   The repository's copy is the newest. The TSM folder's copy is
+                          older (November): take nothing from it. Central is already merged
+                          into the repository's copy.
+  p2p                     The same: the repository's copy is the newest.
+  reTS, apollo-rp         Edited in the TSM folder, copied here before a commit. Compare with
+                          main first, so that a newer line of main is not overwritten.
+  xash.dll, mp.dll,       Never merge a built file. Merge the source, then build again.
+  client.dll, ref_gl.dll,
+  msscript_mm.dll, .amxx
+  docs\COMMANDS.txt and   Everybody adds lines here. Keep both sides, then generate the cvar
+  the cvar index          index again.
+  h9web migrations        The presence module's migrations go to 26, which is live on havoc9.org.
+                          27 is the crew feature (arp_ship_off): written, not live. Relations
+                          gets the next number. If main gets one of these numbers first, ours
+                          becomes the next free one.
+
+Files the game writes by itself (rcbot's .rld and profiles, settings.scr, user.scr,
+maps.lst) are never committed.
+
+
+3. Both modes together
+----------------------
+
+  SEEN      Going from a roleplay map to an adventure map (it froze).
+  SEEN      One character screen for both modes, in our own look, with the same character.
+  BUILT     Choice of male or female (proletarian_healthy, prole_fem). No classes for now.
+  BUILT     Up to 128 players in the adventure plugin.
+  BUILT     Monsters hear on servers with 64 or more slots.
+  BUILT     Apollo RP runs on adventure maps too (arp_h9_adventure). See the end of this file.
+  BUILT     The same central character in both modes, on servers havoc9.org authenticates,
+            adventure gear included. See the end of this file.
+  BUILT     ARP_H9Central's own character menu is replaced by the shared screen.
+  BUILT     A uniform or faction model goes before the adventure look, on adventure maps too.
+  BUILT     Career XP for the HAVOC 9 account when a character gains a level in adventure,
+            adjustable. The scoreboard shows career XP beside the character's name.
+  BUILT     Slow motion also slows the monsters a player sees and what they throw, as it
+            slows other players (msscript_slowmonsters).
+  BUILT     A short popup with the keys (12 seconds, once for each mode); h9_keys shows it again
+            (cl_h9_keyhelp).
+  BUILT     Roleplay and adventure maps do not ask the player to join a team: Enter, pressed
+            before the player was in play, opened the game's team window.
+  BUILT     Adventure objectives in a panel of their own, in the look of the H9 ARP panels: a
+            popup for a new objective, its progress, and one when it is done. The command
+            objective shows it again (cl_ms_objectives). A client without it keeps the text.
+  AGREED    The two modes are fully compatible: the same character, inventory and sides. Adventure
+            maps only have less roleplay and more open play (owner, 7 December).
+  ASK       The starting kit in adventure (Beretta, M3, knife) was chosen without asking.
+
+Windows: the character screen, the ARP inventory (adventure gear included), trade, and the
+ship and cargo windows are the same in both modes. Property, tax, jail, hunger, salary and siege
+belong to roleplay.
+
+Reaching others in adventure (PROPOSED): a map's exit asks central who runs the next map and
+has room (party, then HAVOC 9 server, then another player's open game). If nobody does, you
+host it. It is the same handover as travelling by ship, so it is built once.
+
+
+4. Mutants
+----------
+
+The models in models\monsters, with the logic Master Sword: Classic has for them. Our code
+uses our names. Classic's names stay in the credits and in the model files.
+
+  BUILT     All twelve: Stealth, Toxic Stealth, Crawler, Toxic Crawler, Leaper, Shambler, Burner,
+            Revenant, Brute, Toxic Brute, Acid Ravager, Alpha Ravager. The first four have fought
+            in the test copy of the game, the others in the test program only.
+  BUILT     Usable in adventure mode (the default list of ms_dynamicnpc).
+  BUILT     Credit and origin: creds_attribution.txt, msscript\CREDITS.md,
+            msscript\scripts-classic\README.txt.
+  BUILT     Mutants now and then in dark corners of h9_tsrp_hive (msscript_mutants): 61 dark spots,
+            3 alive at most, one about every 4 minutes near a player and out of sight. Several
+            in 15 minutes, as asked. Tested on a server with bots; to be seen in a game.
+  BUILT     Mutants attack RCBot's bots and the bots attack mutants, citizens and faction bots alike
+            (msscript_botfight; rcbot-patch, CHANGE 16). The rule holds on adventure maps too, so
+            bots as NPC teammates can use it if we ever have them. Tested on the hive: both sides
+            hurt and kill each other.
+  BUILT     Mutants in all the other game modes too, as side enemies that both teams attack
+            (msscript_mutants_all). A map learns its spots from where players walk. Tested on a server;
+            to be seen in a game.
+  BUILT     The .turret targets monsters, whichever team it belongs to, and monsters attack
+            turrets. Tested both ways on a server; to be seen in a game.
+
+
+5. Factions
+-----------
+
+Asked for: factions anyone can make, in place of a fixed job list. They take part in the
+game's team play. The Middle Sea Republic and the Insurrection stay built in.
+
+The owner's idea, and the way recommended here: all player-made factions share ONE team,
+with friendly fire on. Each shows its own title, in a category of its own.
+
+Why it breaks nothing:
+  - The game's team rules hold four teams and Apollo RP uses three: 1 Middle Sea Republic,
+    2 Insurrection, 3 Proletarians. Team 4 is free and the client already draws it green.
+  - Teams 1 to 3 keep their numbers, so siege, doors, uniforms, markers and the roaming bots
+    go on as they are.
+
+State on 8 December: installed, the central half too (docs\ARP_FACTIONS.txt).
+
+What it needs (PROPOSED in detail):
+  - Team 4, "Factions". A player is on it while a member of a player-made faction.
+  - The game asks one function whether two players are teammates
+    (CHalfLifeTeamplay::PlayerRelationship in reTS). On team 4 the answer becomes "only in the
+    same faction". Penalties for killing a teammate, aim help, voice and team chat follow it.
+  - The scoreboard groups team 4 by faction title.
+  - The code that checks for exactly three teams (ARP_H9_TEAMS, ARP_TS, ARP_FactionMarks and
+    the siege plugins) is gone through one by one.
+  - One setting turns it off. Off means three teams, exactly as now.
+  - Founding for a fee, a name, ranks, invitations, rights per rank (hire, bank, ships), a
+    bank. Kept in central, so it is the same in both modes.
+  - Player-made factions hold towns and take part in sieges, through the siege code there is.
+  WAITING   Allies: the Relations tab of the faction window (see "8 December").
+
+
+6. Ships
+--------
+
+Ships are .bsp files in maps\ships, placed into a running map (info_h9_subbsp). A port has
+landing bays (info_h9_dock). Sizes: SPACEDOCK_MEASUREMENTS.txt.
+
+Landing and the ship itself
+  SEEN      Landing and take-off.
+  BUILT     Corridor doors, railings, light on characters, the starfield outside.
+  TODO      Black doors without a texture (cause not known). Not verified on 8 December whether
+            they are still there.
+  BUILT     The jet sound while landing and taking off; dust and flames that fit the ship's size.
+  TODO      The lag while landing and taking off: not verified on 8 December.
+  BUILT     A docked ship stays docked after a server restart.
+  BUILT     The outside: a full hull with nacelles.
+  BUILT     h9_dock_show: shows a dock's grid and volume for a short time. A ship larger than
+            its dock is refused.
+  BUILT     The largest ship is 2,400 x 1,056 x 706, the size of the cargo ship. It is not to be
+            raised further.
+  BUILT     The hive's starport behind Paradise City's blast door, upstairs of Uncle Pikky's, with open
+            sky above it: two bays for the largest ships, the Dock Master and the Ship Salesman. It is
+            part of h9_tsrp_hive itself (93417024). When every bay is taken, a ship waits in orbit.
+  FIXED     Doors, signs, glass and portals gone on h9_tsrp_hive (2026-12-06 19:07 to 23:50): the engine
+            freed the map's own brush models when the map's format differed from the last one's
+            (Mod_LoadWorld, engine-h9-subbsp.patch). Every engine change is tested on the hive:
+            882 brush entities with a size, six portals (D:/temp/ships/doors_test.py).
+  BUILT     Roleplay bots reload, change an empty gun, use their fists when all are empty and get ammunition
+            again, as the bots of the match modes do (tsrp_roambots 1.8: tsrp_roambots_reload 5,
+            tsrp_roambots_resupply 20).
+
+Owning
+  BUILT     Ships cost 500,000 to 2,000,000, from a salesman, with a deed as an item. Whoever
+            holds the deed can rename and transfer the ship.
+  BUILT     Crew with rights per member, added and removed by HAVOC 9 account or xashid.
+  TESTED    Guests with a temporary pass, invited by havoc9.org username. Who is let aboard as a guest
+            can use the cargo too.
+  BUILT     Stash: the ship is saved and its bay is free. It comes back from ANY spacedock NPC
+            (with central on: on any authenticated server with a bay it fits).
+  BUILT     Force stash at any spacedock NPC, for a ship out of reach. Nobody may be aboard:
+            a countdown, everyone is moved off, the ship is checked, then it is stashed.
+  BUILT     The hold, the crates and the fuel are saved with the ship in one step and come
+            back as they were. Nothing is lost or doubled.
+  BUILT     Recall with a fee and a wait, automatic stash of an idle ship, scuttling.
+
+Travelling
+  BUILT     "Board your ship" in the multiplayer menu, under Create server: your own ships and those
+            you are crew on. One you can board opens at once, with more you pick, without one the
+            button is grey. It opens the map the ship is on as your own game. Nobody has seen the
+            page in a running game.
+  BUILT     The ship terminal flies the ship, for everybody in a game you host: to the ports on this
+            PC, to open space, to an adventure (/ship goes back aboard). 20 fuel a trip and a
+            10 second countdown are the lead's numbers.
+  BUILT     Fuel is sold at ports and found in adventure, not too common, sometimes in stacks.
+  TESTED    To another server with everybody aboard: the terminal lists the servers that HAVOC 9
+            authenticates and that have a free bay, the ship moves over in central in one step, each
+            game aboard connects by itself (cl_h9_shiptravel) and arrives on its place in the ship.
+            Three games on one PC.
+  TESTED    P2P: your crew and your guests join your ship in space, by Board your ship or an invitation.
+            The helper is inside the game. Three games on one PC. The relay is on havoc9.org since
+            7 December; two homes through it are still to be tried.
+  TESTED    Transport down and up, for a ship that cannot dock, for crew and guests. The ship waits in
+            orbit, saved in central. The first owner or crew member who goes up opens it again as it was.
+  BUILT     Shake near the pad, thruster and docking sounds, notices of departures and arrivals.
+  STARTED   The same on a trip, inside the ship: the departure is BUILT. The arrival has no slowing down
+            yet.
+
+Cargo and smuggling
+  BUILT     Cargo windows and crates, on one container system that saves.
+  BUILT     The smuggler's transponder: illegal, 200,000 from a black market NPC, installed
+            while docked, for leaving without a notice. Contraband, scans, seizure, impound.
+
+Trade
+  BUILT     Salesmen change their prices by themselves at different times, so that people buy low in
+            one place and sell high in another. Tested on the server, installed.
+            PROPOSED, built that way: shops also buy what they sell (today no shop buys anything), always below
+            their own price. Prices drift slowly and follow what players buy and sell there, each place
+            for itself: 70% to 140% of normal, a step every 10 minutes, shops pay 80% of their price.
+            Uniforms, deeds, fuel and smugglers' goods stay fixed. Gun shops pay 10% (owner: dirt
+            cheap), the black market dealer 40%.
+
+Later
+  TODO      Raiding without griefing, ship combat, very large ships, textures shared between
+            ships and maps.
+
+
+7. Central
+----------
+
+Setup on the VPS, before any release: ARP_CENTRAL.txt.
+
+  BUILT     The central service, its protection, central admins over local ones, and
+            arp_h9_central 0 to keep a server's own database.
+  BUILT     Merged into main's h9web on 6 December.
+  BUILT     tools\central_debug, and the number of character slots as a live setting.
+  BUILT     arp_central_model: a central admin sets a player's model, uniform or not.
+            Installed.
+  BUILT     NodeMod player identity (nodemod-h9, docs\NODEMOD_H9_IDENTITY.txt). NodeMod does not run on our
+            servers yet.
+  BUILT     ARP_H9Central is in plugins.ini and installed.
+  TESTED    The big test: a character goes from one authenticated server to another and has
+            everything it should have. On one PC; two homes are left.
+
+
+8. Other roleplay work
+----------------------
+
+  BUILT     Uniforms as items, and smuggler disguises (ARP_UNIFORMS.txt).
+  BUILT     The MSR and Insurgent uniforms come from the faction's recruiter, free, one each. The
+            faction's model comes with the uniform put on, not with joining (arp_h9_uniforms_only).
+            PROPOSED, built that way: on a map without a recruiter of the faction, its members have
+            the faction's model without a uniform.
+  BUILT     One switch that gives the original Apollo RP back: arp_h9 0 in arp.cfg (ARP_H9Switch;
+            APOLLO_RP.txt, 10). Fixes of stock bugs stay. tools\check_arp_docs.py fails when an
+            arp_h9_ setting is missing from its table. Ships, factions and corpse looting go into
+            the same table when they are made.
+  BUILT     Contextual animations, as a framework that takes more of them later. The first: opening
+            the inventory or any ARP menu raises the left forearm with a closed fist, as if looking
+            at a watch, with a purple glow that displays the menu. It lowers when the menus are
+            closed. Others see it in third person, as they see the bipod's moves.
+  BUILT     A disguise also hides name, job and faction, until the wearer attacks, is searched or
+            dies (arp_h9_uniforms_hide).
+  BUILT     In adventure mode the corpses of NPCs are looted in the same way: look at the body,
+            use key, the same window.
+  BUILT     On death everything carried, all wallet cash and deeds go into the corpse. It can
+            be looted for 150 seconds.
+            PROPOSED, built that way: on adventure maps a death takes nothing.
+  BUILT     Everything drops, transponders and deeds too, except items labelled "quest item".
+            A quest item goes only when its owner destroys it on purpose.
+
+
+9. The order of work
+--------------------
+
+The list of 6 December is done, except for seeing it in a game and the test with two homes. What is
+left:
+
+  1. Merge what is WAITING: the patrols' additions, the Writ of Cassus Belli, Relations with the list of
+     factions, the bank window, the mutants' part, the dialog maker's stories.
+  2. After the merges: the cvar index and the .cfg files again (10), then the trusted list on havoc9.org
+     for every plugin that changed.
+  3. The site with migration 27 and the one of Relations, before the plugins that need them.
+  4. See in a game what is BUILT above.
+  5. Two homes through the relay. A Linux build with the relay code.
+  6. Rank pay: its tests, then the switch.
+  7. Home containers in the central database. Models of their own for a dropped deed and transponder.
+     Slowing down when a ship arrives. The HAVOC 9 cursor.
+  8. What is listed under "Later".
+
+
+10. Before a commit, and before a release
+-----------------------------------------
+
+  Commit    only on the owner's word. The secret scan passes. The patch files of the engine
+            and the .patch notes beside changed DLLs are up to date. reTS, apollo-rp and
+            tools\central_debug are copied from the TSM folder. COMMANDS.txt, the .cfg files
+            and CVARS.md have every new setting and command (the last step of all). Files the game writes are left out.
+  Release   not before both modes work together. The site with central goes first, the game
+            servers after it (ARP_CENTRAL.txt, 7).
+
+
+The model tools (image to model, texture editing) are separate work on the same branch:
+MODEL_GENERATOR.txt.
+
+Notes of 2026-12-07
+-------------------
+  BUILT     Cities (the hive and every roleplay map) get only these mutants: Leaper, Crawler, Stealth,
+            Toxic Crawler, Shambler, Toxic Stealth (owner). The adventure maps' Mutant comes there too
+            (asked by the owner, added by the lead). Other modes keep the 12 as before.
+  BUILT     At most one living mutant from each spot (msscript_mutants_spot 1); a dead one frees it.
+  BUILT     The adventure feed box on roleplay maps: Apollo RP's "[ARP]" lines stand in it
+            (cl_h9_arpfeed 1; 0: in the chat as before).
+  BUILT     Roleplay bots had 3 spare bullets, not 3 magazines. Match mode's bots do start with theirs.
+            Plugins now read the gun in hand and its clip from the game (reTS interface 7, TSX), so an
+            empty gun is noticed in every mode.
+  DESIGN    The wrist menu also has an open and a close sound that people near hear quietly (owner).
+  BUILT     Hive starport behind Paradise City's blast door: two bays, the door opens WEST onto an arrival
+            terrace with the NPC, a walk and a covered gallery in the east wall to both bays, lifts and
+            stairs down, open sky over the bays. "Make it look good, textured, curved, no boxy nightmare",
+            "proper lighting in there too" (owner). In h9_tsrp_hive itself.
+  AGREED    Both pads full: the ship that has been empty longest is stashed after a 5 minute warning, even with
+            its owner online (owner). Boarding it cancels that. No empty ship: the arriving one waits (lead).
+  BUILT     Monsters' sounds: one voice at a time, silent once dead, heard less far (msscript_soundreach).
+  BUILT     No mutant in a property: the hive's 51 spots lie on ground everybody walks to.
+  BUILT     A mutant's melee blow now and then knocks the weapon out of your hands; never a shot, never bare
+            hands (owner: "rare and not really frequent"; 2 percent a blow and once a minute are the lead's
+            numbers: msscript_knockaway, msscript_knockaway_gap). On adventure maps it comes back after 8 s.
+  BUILT     Bots coming out of a portal stand side by side. No kick for team killing on roleplay and
+            adventure maps.
+  BUILT     Kicking with a gun in hand (jump at an enemy) moves your own legs in first person too.
+  BUILT     Weapon models: every metal part reflects, not only those whose texture names said so.
+  WORKING   Server freezes with many bots: respawns are spaced (one per 0.1 s), a joining bot opens one
+            profile and not all of them. A single respawn still costs 20 to 50 ms: being measured.
+  BUILT     "Your job puts you on the ... team" reaches the player (ARP_ClientPrint used the wrong call).
+  BUILT     The hive starport's inside, in h9_tsrp_hive itself.
+  BUILT     The wrist menu, as in the pictures the owner saw: inventory, terminals, shopkeepers, any ARP item
+            menu. Never on a mech's model (owner).
+  BUILT     Guns in hand at logout come back with the same rounds and attachments, and O (or /store) puts the
+            gun in hand into the inventory the same way (owner: both). ARP_H9Guns, arp_h9_guns.
+  AGREED    No travel zones to the starport: only the door in Paradise City (owner).
+  BUILT     Keys: P opens the skills on roleplay and adventure maps (Classic's key), O stores the gun. A player
+            who has an older config gets them once, only where the key is free. I is the inventory as in
+            Classic; J, L and N are the abilities. The character screen and the objectives had no key in
+            Classic and have none here.
+  BUILT     A rare server crash of Metamod's own (a plugin's answer sent to the wrong callback), found and fixed.
+  BUILT     One container system (owner asked 12-07): bodies, ship holds and crates use it. Things go in and
+            out, and every move is saved at once.
+  BUILT     Storage in homes (owner 12-07): a storage container model stands inside each owned property and opens
+            just like a ship's cargo. The owner and whoever has a key open it. What is in it stays in it until
+            somebody takes it out, also when the property is sold or taken back. ARP_H9Homes, arp_h9_homes; 48
+            cells each (the lead's number). 127 of the hive's 129 properties have a place (not the Xenon
+            elevator and the core controls), and all 30 of New Byzantium. A new map: export-map\homespots.mjs.
+  BUILT     A stored gun keeps its rounds and attachments in a home's container, a hold or a crate, also after a
+            server restart (ARP_H9Guns, table arp_h9_guns_box).
+  BUILT     Ships with their holds and crates in the central database.
+  TODO      Home containers in the central database.
+  BUILT     A glow on the containers (owner asked 12-07, "like in cargo bay"): arp_h9_boxglow.
+  BUILT     The starport of Paradise City is part of h9_tsrp_hive: the blast door upstairs of Uncle Pikky's, two pads
+            for the largest ships, sky gates, the Dock Master and the Ship Salesman.
+  BUILT     A ship's flight stays under the sky over its bay (h9_subbsp.cpp, FlightHeight): it started inside the
+            street above the starport and waited for whoever stood there.
+  BUILT     Lag when bots join, respawn or change sides on roleplay and adventure maps only (owner): their faces
+            were not loaded with the map. They are now: the lists' faces on roleplay maps, 12 random ones on maps
+            without teams (RCBot), the starting characters (msscript).
+
+Morning of 7 December, installed in the game at 10:12:
+
+  Shake          A landing or take-off shakes the screen near the pad and fades with
+                 distance (it shook the whole map). Tested on the server.
+  Container glow Crates, home containers and bodies glow as dropped items do
+                 (arp_h9_boxglow). Tested on the server.
+  Disguises      A smuggler's uniform also hides name, job and faction until its wearer
+                 attacks, is searched or dies (arp_h9_uniforms_hide). Tested on the server.
+  Ships          The ships package is merged: salesman, deed, crew and rights, fuel, stash,
+                 recall, force stash, hold and crates (docs\ARP_SHIPS.txt). Its prices and
+                 times are proposals.
+  Hull light     The ship's outside was partly black: light all round it. Compiled, tested on the server.
+  Adventure      Apollo RP runs on adventure maps (arp_h9_adventure): the same wallet, bank,
+                 items and ships; no pay, no jobs to take, and a death takes nothing. The
+                 inventory is one window for everything. Tested on the server.
+  Fuel as loot   Ship Fuel lies on 4% of small monsters, 10% of tough ones, 60% of bosses and
+                 in one supply chest in five, sometimes several (msscript_fuel scales it).
+                 The numbers are proposals.
+  Pictures       Ship Deed, Ship Fuel and Ship Scrap have item pictures.
+  Jail           Each bot has its own jail record (all bots shared one).
+  Wrist menu     Merged, see below.
+
+Later on 7 December, installed at 10:12 (Factions at 11:11, Central at 22:01):
+
+  Career XP      A character gaining a level gives the HAVOC 9 account career XP, 10 times the
+                 level (the lead's number). Needs the site's migration 17.
+  Names          The scoreboard shows the character's name (cl_h9_charnames).
+  Wrist menu     Merged (docs\CONTEXT_ANIMATIONS.txt). Nobody has seen it in a running game.
+  Take-off       The clamps clang and spark when a ship leaves, as when it lands.
+  Central        One character for both modes: gender, adventure save and level go to the central
+                 database, the shared character screen asks it. Needs migration 18. A character
+                 made in the window got a wrong name and the wrong gender: fixed, tested.
+  Chat commands  /commands of Apollo RP work on adventure maps. They were dead there, and three
+                 plugins stopped with them.
+  Disguises      Hurting somebody ends a disguise. It did not: the game never sends the message the
+                 plugin waited for. The whole disguise test passes.
+  Models         ARP_ForceModel overwrote its own texts with long model lists. Fixed. The released
+                 version has this fault too.
+  Fuel           Ship fuel taken out of a body in adventure was doubled. Fixed before the install, tested.
+  Factions       /faction: founding for a fee (100,000, the owner's number), ranks with rights,
+                 invitations, a bank, one shared team 4, towns and sieges, a faction in a ship's crew.
+                 Tested on the server.
+                 Alliances: the Relations tab, WAITING.
+
+Installed at 12:20 on 7 December:
+
+  Trips          The ship terminal, open space, adventures, /ship (docs\ARP_SHIPS.txt).
+  Menu           Board your ship.
+  Central        The code for ships and factions in central is in the plugins. ARP_H9Central, which it
+                 needs, was installed at 22:01.
+
+
+Afternoon of 7 December
+-----------------------
+
+Installed in the game since then, except what is marked WAITING or TODO. "Tested" means on the test
+server, with bots.
+
+One character, one inventory
+  BUILT     ONE inventory: adventure gear, loot of bodies and Apollo RP's items are in the same window,
+            with one wallet and the same dropped packs. No Gear and Belongings buttons. 64 cells
+            instead of 32 (the lead's number). Tested on the hive; on the adventure maps: not verified.
+  BUILT     Every character has its own Apollo RP record (money, items, job, ship), also without
+            central (arp_h9_chars). Tested.
+  BUILT     Leaving a character: /characters, then another character or "Leave the world". 30 seconds
+            of waiting, then the player is out of the world, invisible, and can pick or make another.
+            /characters again during the wait: stay. Tested.
+  BUILT     Permanent death, a switch of the central database (tools\central_debug), switched off:
+            a character killed for any reason is deleted and the player goes to the character screen.
+              - What was carried, the cash and the deed drop as on any death. The bank's money is gone.
+              - Ship: any crew member can claim it for 24 hours, at a spacedock NPC or the ship's
+                terminal. The first one is the owner and gets a new deed. Nobody: the ship is deleted
+                with what is in it, after everybody aboard has been moved off.
+              - Homes go back on sale; what is in their containers stays (the lead's reading).
+              - A faction goes to the next rank, and ends if nobody is left (the lead's reading).
+  BUILT     Full parity of items (owner): every item of Apollo RP works on adventure maps and every
+            adventure item on roleplay maps. Apollo RP's guns become gear with a grade, perks and a
+            condition when they are used; weapons wear and are mended with a Repair Kit; salesmen buy
+            them, worn ones for less. Ammunition, food and grenades work in both modes
+            (docs\ARP_INVENTORY.txt, 12). How fast things wear, the prices of the kit (400) and the
+            grenade (2,000, Black Market) are the lead's numbers.
+  BUILT     The grenade key (J) in both modes: each throw uses up one M61 Grenade of the inventory. On
+            roleplay maps it hurts players too.
+
+Factions, sides, the law
+  BUILT     The faction window: Members and Ranks as in the drawings the owner approved. The faction's
+            bank is at the normal bank terminals.
+  AGREED    Founding a faction costs 100,000.
+  BUILT     Ranks as jobs: every faction uses the same up to 6 rank levels. Each names its levels and
+            sets what each may do and its pay, which comes out of the faction's bank. The name is shown
+            wherever a job is ("Officer, Iron Wolves"). MSR and Insurrection keep their jobs. Rank pay is
+            switched off (arp_h9_factions_pay 0).
+  BUILT     Team play by faction on adventure maps as on roleplay maps.
+  BUILT     Wanted level by faction: rises when you go after a side's people, falls with time, can be
+            paid off to one of its members. High enough, they attack on sight. Jail clears it, and so
+            does being killed by that faction. Its members see it when they look at you.
+  BUILT     MSR bots now and then stop Proletarians: "Halt", a search, 500 for each unlicensed or illegal
+            item, also when that puts the bank below zero, "You're free to go". Weapons are fine with a
+            Permitted or Restricted License; black market goods never are. Who has a weapon out is
+            cuffed, loses it, is fined and let go. The additions of 8 December are WAITING.
+  BUILT     A roaming bot that is shoved attacks, for that life only. Killed ones leave a body to loot.
+  BUILT     Job ranks in Roman numerals. Locked doors of the Medical Division stay shut.
+  ASK       A recruiter for the Medical Division? Today an admin or an MSR sergeant hires.
+
+The world
+  BUILT     Trash cans and dumpsters are searched with the use key, with rummaging sounds: scrap metal,
+            waste oil (for making fuel later) and small things. A scrap dealer buys it. Cans are found
+            by their model on every map (arp_h9_trash). A can fills again after 15 minutes; chances and
+            prices are the lead's numbers.
+  BUILT     The black market dealer moves between ten places on the hive, about every 15 minutes, never
+            while somebody sees or trades with him (arp_h9_npcmove). No Rob at bank terminals.
+  BUILT     Healing with the E menu: First Aid Kit, or free for medical jobs; the other one accepts
+            (arp_h9_heal).
+  WAITING   Mutants: a log that shows whether they come, stealth ones that really hide, many more in the
+            match modes.
+  WAITING   NPCs and script dialogue are spoken live by Kokoro. A line may name a recorded sound, which
+            is played instead. What an NPC says also stands in the event log at the bottom left.
+  BUILT     Cuffs, /menu and the salesmen and bank terminals of a map's npcs.ini on adventure maps. No NPC
+            is placed on an adventure map yet.
+  BUILT     The wanted level as a panel on the screen.
+  WAITING   A HAVOC 9 mouse cursor: written, in no build yet.
+  BUILT     Rifles train Primaries, pistols Sidearms. Only local chat is heard by the scripts and shown
+            over the head, not OOC (U).
+  BUILT     Admins place monsters (msscript_monster_place); players in noclip are invisible.
+  BUILT     Martial Arts levels open the kicks and throws one after the other, on adventure maps.
+  BUILT     Starport: sign, lights and pillars, barrels, a gate in the sky over each bay, clearer glass.
+            Its blast door is open public property.
+  BUILT     The cash machines are solid. Port NPCs are reached over their counter.
+  BUILT     The loading screen shows a picture of the map.
+
+  BUILT     A dialog maker for the ms scripts, connected to the MCP: conversations, quests and missions
+            (tools\dialog_maker, 79e0efb1). The owner has approved the window in the game.
+  WAITING   Its game side, the stories.
+
+Ships
+  BUILT     Maps and scripts for ships keep to the largest size: export-map\shipsize.mjs checks it, and
+            CLAUDE.md tells whoever works with SMAK.
+  BUILT     Two ships of the same name are told apart by the number of their deeds. Long lines in the ship
+            menus are wrapped.
+  BUILT     Ship Fuel's picture is a greyish red barrel (installed).
+
+Central
+  BUILT     A server that havoc9.org does not authenticate, or whose plugins differ, falls back to its own
+            characters.
+  BUILT     Tested against a copy of the site: characters 37 of 38, ships 48, factions 35, authentication
+            29, all others passed.
+  BUILT     Money paid to a central character who is offline is owed to them and paid when they next play.
+  BUILT     A character's bounties go along between central servers.
+  TESTED    The site with its migrations on the VPS, ARP_H9Central in the plugin lists, and the big test
+            with two servers, on one PC.
+
+
+Night of 7 December
+-------------------
+
+Installed in the game (20:01, 22:01, 22:24 and 00:12). "Tested" means on the test server.
+
+  BUILT     One inventory, characters of their own, healing, trash, the moving dealer, item parity and the
+            rest of the afternoon's BUILT lines.
+  BUILT     Ships and central: ARP_H9Central is installed. Orbit of a server, the transporter down and up,
+            the smuggler's transponder, police inspections, impound (docs\ARP_SHIPS.txt). Tested, 166 checks.
+  BUILT     havoc9.org has the central database, up to migration 26. Players of 1.70 notice nothing of it.
+  BUILT     A server may use central only when every plugin it runs is on havoc9.org's trusted list. The
+            installed plugins of this branch were added to it on 8 December. After each later install the
+            changed ones have to be added too; until then that server uses local characters and ships.
+
+Installed at 00:12:
+
+  BUILT     A shoved bot attacks only who is of another side, or when both are Proletarians; a bot of one's
+            own faction is only pushed (owner). Tested.
+  BUILT     Bounties, crimes, patrols that stop, search and seize (docs\ARP_WANTED.txt). Tested.
+  BUILT     The WANTED panel on the screen. Not seen in a game.
+  BUILT     The faction window. Seen in pictures of the running client, not in a played game.
+  BUILT     Faction on plaques (owner): the leader's switch in the faction window, and each member's own in
+            /menu. The scoreboard always names the faction. Tested.
+  BUILT     The three teams on adventure maps as well (arp_h9_adventure_teams). Tested.
+
+Being made or tested that night; each line has its state of 8 December:
+
+  BUILT     Withdraw and deposit by a menu, a faction's bank at the bank terminals. Rank pay is installed and
+            switched off (arp_h9_factions_pay 0).
+  WAITING   Mutants in all modes, spoken NPCs, the event log.
+  WAITING   The stories of the dialog maker. The owner has approved the window.
+  BUILT     The loading screen, with the maps' pictures (2c70f108).
+  WAITING   The HAVOC 9 cursor: in no build yet.
+  BUILT     The starport's sign, sky gates, barrels and glass.
+
+  TODO      A test with two PCs through the relay. A Linux build with the relay code.
+  STARTED   Models of their own for a dropped deed and transponder. Today every dropped item is a backpack.
+  WAITING   A Relations tab in the faction window: war or friends with another faction, the same on every central
+            server and on adventure maps (owner). Written, being tested.
+
+
+8 December
+----------
+
+Where this part differs from a line above it, this part counts. "Tested" means on the test server or against a copy
+of the site.
+
+On havoc9.org now (players of 1.70 notice nothing of the central part):
+
+  BUILT     At most 2 characters for each account. Permanent death is there and switched off.
+  BUILT     Central admins: the list is on the site's admin page and in central_debug. They have a CENTRAL ADMIN
+            tag on the forum. Permanent death spares them and the site's admins. The plugin half is installed;
+            permanent death stays off by choice.
+  BUILT     The link to Communities is hidden in the site's menu (one rule in havoc9.org\styles.css).
+            central_debug has pages for factions and ships.
+  BUILT     central_debug checks the whole database and repairs what is wrong, shows who gained the most, every
+            table, and puts a character back to how it was.
+
+In the git copy, to try:
+
+  BUILT     Clear glass in ship and starport windows. The scrap dealer faces the street. Scrap sells for 10, waste
+            oil for 20. Scrap is rarer in bins.
+
+Ships, tested with three real games on one PC (nothing lost or doubled):
+
+  TESTED    Board your ship from the main menu. Port to port with three aboard. A port to open space, with the
+            pilot's game as the host. Orbit, down and up by the transporter. A crew member's game takes the ship over.
+            A landing ordered from inside that game.
+  TESTED    A server with a plugin that is not on the trusted list uses its own characters and ships.
+  TESTED    A crew member's game killed on the way: back aboard on the same place.
+  BUILT     The server a ship flies to closes and stays closed: the ship is in orbit of it after 90 seconds, and the
+            crew can board it. Tested on the site's side, not with real games. Whether it is on havoc9.org:
+            not verified.
+  TESTED    The host's game killed in space. A guest with an invitation.
+  BUILT     The new engine is installed. The owner dropped its map test.
+  TODO      Two homes through the relay.
+
+Committed, and set in the installed configs:
+
+  BUILT     Guns off the ground are items with a picture and a condition. T drops out of the inventory too. TAKE ALL.
+            Junk and empty bins.
+  BUILT     Withdraw and deposit by a menu at every bank, bank terminal and ATM. No robbery at the bank terminals.
+  BUILT     The faction that holds a town is the law there. It counts in place of the police for a robbery.
+  BUILT     Who kills a wanted player gets the bounty, on adventure maps too. The same killer is paid for the same
+            player once in 7 days (owner). A bot gets nothing. Recruiters refuse the wanted.
+  BUILT     Leaving the world counts every second on the screen, and moving stops it.
+  BUILT     The faction window is moved and sized with the mouse.
+  BUILT     A payday every 60 real minutes (arp_h9_payday 60). Rank pay stays off until its tests have passed.
+  BUILT     One Factions entry in /menu.
+
+Written after that:
+
+  WAITING   Patrols: searches take what is illegal, spoken lines, no search from 4 stars on. .follow for a faction's
+            bots. Hunters for who has 5 stars.
+  BUILT     The Writ of Cassus Belli (100,000): used in a town it starts a siege there. From the recruiter for his
+            faction, from black market dealers for player-made ones. Refused in the own or an allied faction's town.
+  BUILT     The list of factions behind the Factions entry: the Republic and the Insurgency first.
+  BUILT     Relations: war, neutral or friends with another faction. The red mark over an enemy's head follows them.
+            PROPOSED, built that way: one side declares war; friends and peace need both leaders; friends cannot
+            hurt each other; the Republic and the Insurgency are always at war.
+  BUILT     The bank as a window (arp_h9_bank_window). The owner has approved the pictures.
+  ASK       Do the Republic's or the Insurgency's soldiers attack a faction at war with them on sight?
+
+Evening of 8 December
+---------------------
+
+Where this part differs from a line above it, this part counts. BUILT here means committed on arp-ships. What is
+committed is in the owner's game only after the next install.
+
+Merged since the list above (it was WAITING there): the patrols' searches, .follow and hunters; the Writ of Cassus
+Belli; the list of factions; relations; the bank window.
+
+Central:
+
+  BUILT     A list of the roleplay maps and one of the adventure maps on which the central database is open. Kept in
+            central_debug, or with central_cli.py by an agent (ARP_CENTRAL.txt, "The central maps"). Needs the site's
+            migration 30, which comes after the factions' 29, before the new ARP_H9Central.
+            It begins with h9_tsrp_hive, h9_tsrp_newbyzantium, h9_tsrp_space and adv_mars.
+  ASK       Is h9_tsrp_spaceport_benchmark to be on it, when that map is made?
+  ASK       What becomes of the homes of a character that has died for good, and shall factions own property? Today
+            the homes are for sale again and what is in their containers stays; only persons own property.
+
+People, trade and the law:
+
+  BUILT     The plaque shows the adventure level and title, in a disguise too (arp_h9_plaque_level).
+  BUILT     The recruiters give members free equipment once in 30 minutes. The time is kept with the character
+            (arp_h9_enlist).
+  BUILT     The Scrap Dealer buys anything for very little, moves around the hive, and sells flashlights.
+  BUILT     The Sell menu shows what you carry and this salesman buys.
+  BUILT     The faction that holds a town cannot rob its shops and banks. Who kills a Proletarian bot in a town is
+            wanted with the faction that holds it, but not its own members.
+  BUILT     15 seconds of protection after a spawn (arp_h9_spawnprotect). PROPOSED, built that way: an attack ends it.
+  BUILT     Patrols stop people a little less often (tsrp_roambots_halt 2). They do take siege writs (owner).
+  BUILT     Storage at every bank and ATM, each player's own, safe from everybody, the same on every central server
+            (arp_h9_vault). PROPOSED: 32 cells. Not tried in a game yet.
+  BUILT     In a siege the bots are on the sides that really attack and defend, at places in that town. A player-made
+            faction's bots wear its model, which its leader picks in the Factions window. .follow in adventure and
+            sieges as in other modes. Not tried in a game yet; RCBot's own part is still to be built.
+  BUILT     Whoever comes into the world arrives in the transporter's purple light, with its sound and in their own
+            view (arp_h9_beamfx_spawn). Changing character takes 30 seconds everywhere and stops when you move. Not
+            seen in a game yet.
+  BUILT     Nothing over a cloaked player's head gives them away: no voice icon, handcuffs or breath either. Not seen
+            in a game yet.
+  TODO      Later (owner): a backup radio, an item that calls fighters of your faction who follow and defend you.
+
+The world and what is heard:
+
+  BUILT     The ATMs at the steps of Alexandria's Ministry work. The glass doors of its cells open for police. The
+            tables, chairs and bar of the Golgotha diner are solid. The MSR Gate stays as its button set it, and its
+            wooden doors belong to it.
+  BUILT     The dumpster in front of the Golgotha vent was pushed away by bots. Only real players can push it now
+            (h9_push_players). Not tried in a game yet.
+  BUILT     Monsters are no longer heard through walls and floors from far away (msscript_soundwalls). Not heard in a
+            game yet.
+  BUILT     Out of character chat is never spoken. Text to speech is on unless a server turns it off.
+  BUILT     The knives and swords of adventure maps show your own hands.
+
+Made by others and merged; not tried in a game yet:
+
+  BUILT     Combat shielding in yellow, green and blue (ARP_SHIELDING.txt), and the cloaking device (ARP_CLOAK.txt).
+  BUILT     Gore at deaths and on bodies: limbs, heads, pools; green or yellow for mutants, oil for droids, none for mechs
+            (COMMANDS.txt, GORE).
+  BUILT     Weather by season where the sky is open: rain, snow, breath, fog. Not in space (COMMANDS.txt, WEATHER).
+  BUILT     Snow and water that gather on the ground with the new renderer, and footprints (h9_nr_ground;
+            WEATHER.txt). Not seen in a game yet.
+  BUILT     Snow and water on player models: snow gathers on shoulders and head and comes off when they move, rain
+            wets them and splashes (h9_nr_wetmodels). Not seen in a game yet.
+  BUILT     Sandstorms, for the maps that turn them on. Not seen in a game yet.
+  BUILT     One list says what weather each map can have, or off (h9_weather_maps.ini). Snow and water go from the
+            ground three times as fast as in the world, or as the server sets it (h9_weather_fade).
+  BUILT     Water, snow and sand lie on glass too. When the glass breaks they fall onto the ground below, and it rains in.
+            Not seen in a game yet.
+  STARTED   Image to model: a picture with a transparent background is cut out by that, after a check for leftovers and
+            holes.
+  BUILT     Ways from one adventure map to another, after Master Sword Classic's, with a purple glow. A ship in orbit
+            stays yours.
+  STARTED   h9_tsrp_spaceport_benchmark: a map with its source that shows the limits for ships, with an NPC who explains.
+  BUILT     The stories of the dialog maker in the game (ARP_H9Stories).
+  BUILT     The NPCs of Apollo RP speak (arp_h9_npcvoice; TEXT_TO_SPEECH.txt, 3f).
+
+Asked for after 18:00 on 8 December
+-----------------------------------
+
+Where this part differs from a line above it, this part counts.
+
+People, trade and the law:
+
+  BUILT     Whoever holds a town inspects ships, breaks doors and cuffs there, as the police do (ARP_WANTED.txt).
+  BUILT     A wanted player's stars stand over his head, clear of the cuffs' icon (arp_h9_marks_stars).
+  BUILT     Central admins open and shut doors with arp_opendoor, in the place of tsm_opendoor on roleplay and
+            adventure maps (arp_h9_opendoor). Without central: the server's own admins with the right to change cvars.
+  BUILT     A character's permanent death is told to the whole server in red, with the cause and a low bell
+            (arp_h9_ck_notice).
+  BUILT     Gun shops and black markets buy the adventure's guns. PROPOSED: the prices.
+  BUILT     The Writ of Cassus Belli works only against a faction at war with yours, only while enough of the holders
+            are in the town, and once in 3 hours for each town. PROPOSED, built that way: 2 of the holders' players;
+            a town the Proletarians hold is open to every faction.
+  BUILT     Reputation with the Republic and the Insurrection from wanted foes and enemies eliminated. Their
+            recruiters offer the ranks it has reached. Killing innocents in a town of one's own faction costs a rank,
+            from the lowest the place in the faction for 3 days (arp_h9_ranks, configs\arp\ranks.ini). PROPOSED: all
+            numbers.
+  BUILT     The recruiters' ranks as a window (arp_h9_ranks_window). The menu works without it.
+  ASK       Does the rule about innocents count in player-made factions too?
+  ASK       May a faction own property, and may a member sign his over to it?
+
+Hunger and thirst:
+
+  BUILT     Noises and damage when one starves or dies of thirst (arp_h9_starve). Food and water are now and then in the
+            adventure's chests and bodies.
+  BUILT     Water fountains on walls in the three cities, outside homes and shops (arp_h9_fountains). A tool finds the places on any map.
+
+Sieges and shields:
+
+  STARTED   In a siege the bots go to the towns that are besieged, unless one faction besieges the whole map. A tool
+            finds the places on any map with towns.
+  BUILT     Combat shielding takes every kind of damage of the adventure, and its monsters know that a shield is up. It
+            follows the pose and the height of the body.
+
+Windows and items:
+
+  BUILT     Every window can be moved while the mouse is free, and stays where it was put on that computer. Options >
+            Reset windows, or h9_windows_reset, puts them back (cl_h9_windows).
+  BUILT     A rolled weapon has the same name on its tile as in the panel, and the panel says that the word is its quality.
+  BUILT     The adventure's items on the ground have the picture, the glow and the look-at notice of Apollo RP's.
+
+At the end of this round:
+
+  TODO      One test with arp_h9 0 and central off: that must be ordinary Apollo RP with no tie to the adventure.
+
+Planned for later (owner)
+-------------------------
+
+  BUILT     LOGGING OUT IN A FIGHT (arp_h9_combatlog; ARP_CENTRAL.txt). Who leaves the server within 30 seconds of fighting another player is punished the
+            next time they log in on central (owner). Not tried in a game yet.
+              * The bank: 10 percent of the credits in it, with the words "You logged out during PVP, you've been fined
+                (-10% loss) of your total credits in your bank."
+              * The skills: a small reduction, and the event log of adventure mode shows which. The skills exist on
+                adventure maps only, so this part waits until the character is on one. Proposed: three trained skills
+                lose one level each.
+              * Proposed: fighting is damage between two real players, for both of them. A death ends it. A map change or
+                the server's end is no logout, and bots and monsters do not count.
+  BUILT     REMOVING SOMEBODY FROM A FACTION WITH THE E MENU (arp_h9_ranks_remove). Who has a higher rank in the Republic or the Insurgency can
+            remove a member of their own side by looking at them and pressing E. The one removed cannot join by the
+            recruiter again for 7 days (owner).
+  BUILT     THE CENTRAL FACTION BLACKLIST (ARP_CENTRAL.txt; the site's migration 31). Central admins bar a player from joining the Republic or the Insurgency, also in
+            the debug tool (tools\central_debug: the page and the command line) (owner).
+  TODO      THE MEDIC'S SIGN. Who is in the medical division has the medic sprite of their faction over the head, as in the
+            match modes (owner). The match modes' sprite is sprites\tsm_class.spr; the faction marks over the heads are
+            ARP_FactionMarks. It must not cover the wanted stars, the cuffs or the faction mark.
+              * The Republic has a medical division on h9_tsrp_hive: M-Cadet, M-Enforcer I to III, M-Ensign (the job letter b,
+                arp_medical_access). The Insurgency has none, only medic models (ins_medic and its variants).
+  ASK       Should the Insurgency get medical ranks too, and what are they called?
+  TODO      FACTION TURRETS, an item of Apollo RP that works in roleplay and in adventure mode alike (owner). Planned, not
+            started.
+              * The turret of the match modes (ts_matchmode, .turret), bought at the recruiters for 10000 each.
+              * It follows the wanted logic by itself: it attacks whom its faction wants, and members of hostile factions.
+              * It leaves Proletarians alone, unless one has attacked a member of its faction in its sight. That one is a
+                target until they die; then it is forgiven.
+              * To build on: the bounties and who attacked whom are in ARP_H9Wanted, the relations in ARP_H9Factions, and
+                turrets and monsters fight each other already (msscript src\plugin\structures.cpp).
+  ASK       For the turrets, when they are made: how many a player or a faction may have standing, whether one stays after
+            its owner leaves, and whether player-made factions can buy them too (the black market dealers sell theirs the writ).
+  TODO      BACKPACKS, items that give more inventory slots (owner). Planned, not started.
+              * A worn backpack is seen on the character's player model, by everybody.
+              * The Republic's models that have a pack of their own (the _pack models) need a special case, so that no
+                second pack is drawn over theirs.
+  ASK       For the backpacks, when they are made: how many sizes and slots, who sells them, the prices, and whether a
+            backpack falls with what is in it at a death.
+  IDEA      GRENADES stay with the black market dealers: that keeps them rare and valuable (owner). Now and then a gun dealer
+            could have some too (owner: "maybe occasional gun dealer npcs can sell them?"). Proposed: each gun dealer has a
+            small chance for a few of them each time his prices change.
+  TODO      THE BOUNTY HUNTER DEVICE, an item sold by black market dealers.
+              * Using it lists the players with a bounty: wanted level, what they are worth, the server they are on,
+                and where. It can be used once in 10 minutes.
+              * Only players with 5 stars are listed. Who falls below 5 stars can no longer be found with a device.
+              * The user can sign up for a bounty as its hunter. The wanted player then sees the hostile mark over
+                that hunter's head and a bounty hunter icon beside it.
+              * The icon fades and the bounty goes away when they die.
+            What it needs: central must know who is wanted, for how much and where they are, which today each server
+            knows for itself; so it lists other servers only where central is on, and its own server without it.
+            The 10 minutes belong to the character in central, so that changing the server does not shorten them.
+              * A hunter who dies loses the contract too (owner).
+              * The device shows the location on the map and the server, both through the central database (owner).
+              * Pay (owner): "their total wanted level + accepting pay (10% of their total wanted level)". Read as: who
+                has signed up and eliminates them gets the whole bounty and 10 percent of it on top.
+  ASK       For the device, when it is made: is that reading right, or does the hunter PAY the 10 percent to sign up?
+            And the price of the device itself.
+  TODO      PATROLS IN ADVENTURE MODE, at the back of the line (owner). Not started.
+              * Bots of the Republic and of the Insurgency roam adventure maps as they roam h9_tsrp_hive, and the two sides
+                fight each other.
+              * They ignore Proletarians, unless one attacks them.
+              * They attack enemies nearby: monsters, but no msscript NPC that is not a monster.
+              * A map can forbid patrols with one line in its own cfg.
+              * To build on: tsrp_roambots (patrols), msscript_botfight (bots and monsters fight, only monsters that are
+                hostile to players are marked). A map needs waypoints for its bots to walk.
+  TODO      NO ENTITIES FROM OUTSIDE ON AUTHENTICATED SERVERS, at the back of the line (owner: "prevent stripper2 injection
+            with this mode or any form of placing or spawning entities once authenticated, extra layer security"). Not
+            started.
+              * While a server plays with central characters, nothing but the map and the trusted plugins may add or change
+                entities: no Stripper:Source or stripper2 files, no EntMod placing, no admin or console command that
+                spawns, gives or moves entities.
+              * To build on: the trusted list of plugins and modules that central checks already, and the local admin
+                commands that central turns off already.
+              * Proposed: a server on which such a module is loaded is not given central characters, and is told why.
+  TODO      SALESMEN THAT LIVE, at the back of the line (owner). Not started. Every Apollo RP salesman but the banks behaves as
+            an msscript NPC:
+              * He wanders about near his place, and goes back to the same spot and the same facing.
+              * He flees when he is attacked, and from mutants and gunfire, but only when that is pretty close to him.
+              * He speaks while he is robbed.
+              * He can be killed and comes back after a while.
+              * Now and then, at a new start, he has another model of his allowed list, as if it were somebody else.
+              * To build on: arp_h9_npcmove (walking in his zone), ARP_H9NpcVoices (what he says, the robbery too), the monsters'
+                walking and fleeing in msscript.
+  DONE      THE MINISTER'S ENVOY (owner). He stands to the left of the throne room's gate in Alexandria, a RepuTengu with a muffled
+            voice, and gives missions in the Lord Minister's name: tools\dialog_maker\stories\lordminister.json. The three missions,
+            their pay and their waits are proposed. Not seen in a game yet.
+  TODO      The backup radio (above).
+
+Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.
+
+Not to be released: 1.71 only on the owner's word.

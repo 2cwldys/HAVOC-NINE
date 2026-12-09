@@ -221,51 +221,76 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 96, all registered in code, none by this content:
+  what using it does. There are 123, all registered in code, none by this content:
+    9     ARP_HungerMod (food, and the Water Bottle while arp_h9_water is 1)
     33    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope)
-    8     ARP_HungerMod (food)
     1     ARP_JailMod (Cuffs)
     7     ARP_TalkArea (phones, subscriptions, bugs)
-    47    ARP_TS (34 guns, three of them H9's own, and 13 ammunition kinds)
+    50    ARP_TS (34 guns, three of them H9's own, and 16 ammunition kinds)
+    3     ARP_H9Ships (ship fuel, the smuggler's transponder and ship scrap, while arp_h9_ships is 1)
+    1     ARP_Inventory (the Repair Kit, while arp_h9_gear is 1)
+    1     ARP_Siege (the Writ of Cassus Belli, while arp_h9_siege_writ is 1)
+    5     ARP_Uniforms (two faction uniforms, the smugglers' copies and Custom Clothing, one a section of configs\arp\uniforms.ini; docs\ARP_UNIFORMS.txt)
+    8     ARP_H9Trash (scrap from the trash cans, while arp_h9_trash is 1)
+    3     ARP_H9Shielding (combat shielding in three colours, while arp_h9_shielding is 1)
+    1     ARP_H9Turrets (the faction turret, while arp_h9_turrets is 1)
+    1     ARP_H9Cloak (the cloaking device, while arp_h9_cloak is 1)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 93 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
+  The adventure's gear (ammo_special#0 and the like) is no registered item: ARP_Inventory makes it on demand, and docs\ARP_INVENTORY.txt, section 12, lists it. ARP_H9Ships
+  also makes one deed item for each ship (Ship Deed H9-0001 ...) after the items above; they are not counted here.
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 120 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
-  Restricted a Restricted License, Prohibited cannot be bought at a gun shop (AK-47, Barrett M82A1, M61 Grenade, M60E3, sawed-off, Contender).
+  Restricted a Restricted License, Prohibited cannot be bought at a gun shop (AK-47, Barrett M82A1, M61 Grenade, M60E3, sawed-off, Contender; the Black Market sells the M61 Grenade, $2,000).
   H9's own PPSh-41, Laser Rifle and Red Laser MG42 are items too, Prohibited, so no arms dealer sells them: the Black Market does, with no
   licence asked (PPSh-41 $4,500, Laser Rifle $8,000, Red Laser MG42 $9,500: above the dearest gun of an arms dealer, the Steyr AUG at $3,300,
   and under the Restricted License's $10,000), and an admin can give one (arp_createitems "<player>" "Laser Rifle" 1). They are weapons of
   H9's reTS and exist only while the server's h9_customweapons is 1: with 0, using the item gives it back and says so, and such a server
   should drop the three sell lines. The MG42 is steady only mounted (lying down, or rested on cover, and a right click); unmounted it fires wildly.
+  The ammunition of those three has items too, 7.62x25mm Ammo $120 (PPSh-41), Plasma Cells Ammo $260 (Laser Rifle) and Red Energy Cells Ammo $260 (Red Laser
+  MG42), and the Black Market sells and buys (four fifths) the ammunition of the other prohibited guns as well: 7.62mm Soviet $100 (AK-47), .50 BMG $220 (Barrett)
+  and 7.62mm NATO $120 (Contender). The ammunition counters, which sell the legal calibers, do not. Used with the gun in hand they refill it, as every ammo item does.
 
-  What each shop role sells (price in $). The same role sells the same list on both maps.
+  What each shop role sells (price in $). The same role sells the same list on both maps. These are the normal prices of the npcs.ini lines: with arp_h9_market 1 (as shipped)
+  a salesman's price moves between 70 and 140 percent of them, except for an item whose name holds Uniform, Deed, Fuel, Transponder, License, Card, Subscription, Writ,
+  Shielding or Cloaking. A buy line is what a salesman pays (arp_h9_shopbuy); it is not a sale and is not listed here.
 
   General Store (shop)
-    Soda 10, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10, Lighter
-    10, Zippo Lighter 50, Flashlight 40, Spray Can 50
+    Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10,
+    Lighter 10, Zippo Lighter 50, Flashlight 40, Spray Can 50
+
+  Hive General Store (shop)
+    Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10,
+    Lighter 10, Zippo Lighter 50, Flashlight 40, Spray Can 50, Custom Clothing 2500
 
   Cantina (shop)
-    Beer 20, Gin 30, Whiskey 40, Vodka 60, Hawk Miller Light 80, Soda 10, Fries 20, Hotdog 40, Pizza 50,
-    Hamburger 70, Steak 90
+    Beer 20, Gin 30, Whiskey 40, Vodka 60, Hawk Miller Light 80, Soda 10, Water Bottle 5, Fries 20, Hotdog 40,
+    Pizza 50, Hamburger 70, Steak 90
 
   Tech Counter (shop)
     Motorola RAZR 400, Sony Ericsson 500, Nokia 6820 200, Phone Prepaid Card 60, Phone Subscription 150,
     Flashlight 40, Bug Scanner 700
 
   Black Market (shop)
-    Flashbang 200, Tazer 500, Lockpick 1000, Electric Lockpick 2500, Chlorofoam 400, Tape 50, Rope 100, Bug
-    800, Spray Can 50, Permitted License 2000, Restricted License 10000, PPSh-41 4500, Laser Rifle 8000, Red Laser MG42 9500
+    Flashbang 200, Combat Shielding (Blue) 150000, Cloaking Device 500000, Tazer 500, Lockpick 1000,
+    Electric Lockpick 2500, Chlorofoam 400, Tape 50, Rope 100, Bug 800, Spray Can 50, Permitted License 2000,
+    Restricted License 10000, PPSh-41 4500, Laser Rifle 8000, Red Laser MG42 9500, 7.62x25mm Ammo 120,
+    Plasma Cells Ammo 260, Red Energy Cells Ammo 260, 7.62mm Soviet Ammo 100, .50 BMG Ammo 220, 7.62mm NATO Ammo 120,
+    Smuggler's MSR Uniform 200000, Smuggler's Transponder 200000, Writ of Cassus Belli 100000,
+    Smuggler's Insurgent Uniform 200000, M61 Grenade 2000
+
+  Scrap Dealer (shop)
+    Repair Kit 400, Flashlight 100
 
   Ministry Quartermaster (shop)
-    Cuffs 150, Tazer 400, Flashlight 30, Flashbang 150, Rope 80, Steel Axe 300, Door C2 800, First Aid Kit
-    120
+    Cuffs 150, Tazer 400, Flashlight 30, Flashbang 150, Rope 80, Steel Axe 300, Door C2 800, First Aid Kit 120
 
   Ministry Licensing Clerk (shop)
     Permitted License 1000, Restricted License 5000
 
   Pharmacy (shop)
-    First Aid Kit 120, Milk 30, Soda 10
+    First Aid Kit 120, Milk 30, Soda 10, Water Bottle 5
 
   Hardware Counter (shop)
     Flashlight 40, Rope 100, Tape 50, Spray Can 50, Lighter 10
@@ -275,17 +300,18 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   Ammunition Counter (shop)
     9mm Parabellum Ammo 40, 12 Gauge Shells Ammo 60, 5.56mm NATO Ammo 80, .45 ACP Ammo 60, .50 AE Ammo 100,
-    5.7mm FN Ammo 90, 10mm Auto Ammo 70, .22 Hornet Ammo 30, .454 Casull Ammo 110, .32 ACP Ammo 40
+    5.7mm FN Ammo 90, 10mm Auto Ammo 70, .22 Hornet Ammo 30, .454 Casull Ammo 110, .32 ACP Ammo 40, Repair Kit 400
+    Gear of the adventure (no registered items: docs\ARP_INVENTORY.txt, section 12), a price and in brackets how many a purchase gives: ammo_special#0 60 (20), ammo_heavy#0 100 (10)
 
   Medical Officer (doctor): Heal Me $100 (1 health a second until 100, the player cannot move), then
     First Aid Kit 150
 
   Licensed Arms Dealer (gunshop: three menus; Permitted and Restricted need that licence in /items, and the Licenses menu sells it)
     Permitted:
-      GLOCK-18 1000, Mini-Uzi 1500, H&K MP5K 1800, Akimbo Beretta 92Fs 1000, H&K SOCOM MK23 600, IMI Desert
-      Eagle 750, FN Five-seveN Tactical 400, Skorpion 1200, H&K MP7 1600, Golden Colt 1911A1s 1200,
-      GLOCK-20C 800, H&K UMP 1500, Combat Knife 100, Mossberg 500 1000, Ruger MK1 250, Katana 200, Seal
-      Knife 150
+      Combat Shielding (Yellow) 5000, GLOCK-18 1000, Mini-Uzi 1500, H&K MP5K 1800, Akimbo Beretta 92Fs 1000,
+      H&K SOCOM MK23 600, IMI Desert Eagle 750, FN Five-seveN Tactical 400, Skorpion 1200, H&K MP7 1600,
+      Golden Colt 1911A1s 1200, GLOCK-20C 800, H&K UMP 1500, Combat Knife 100, Mossberg 500 1000, Ruger MK1 250,
+      Katana 200, Seal Knife 150
     Restricted:
       Benelli M3 2000, Colt M4A1 3000, H&K MP5SDA5 2500, Daewoo USAS-12 3000, Steyr AUG 3300, SPAS-12 1800,
       Colt M16A4 2500, Taurus Raging Bull 1600
@@ -297,7 +323,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   Bank Terminal (bank) is that teller with no body: its model is the invisible one (models/player/Invisible/invisible.mdl), so there is nothing to see, only a name and a plaque to look at; it stands before the screen
   of a BANK kiosk, under the floating BANK sign (section 6).
 
-  Not sold by any NPC: Crack, Heroin, PCP, Mushroom, Cocaine, Acid, Assassin Knife, 7.62mm Soviet Ammo, .50 BMG Ammo, 7.62mm NATO Ammo and the six Prohibited guns above (AK-47, Barrett M82A1, M61 Grenade, M60E3, sawed-off, Contender).
+  The recruiting offices (MSR Recruiting Office, Insurrection Recruiting Office; the hive only) sell their members, besides the job, Writ of Cassus Belli $100000, Faction Turret $10000, Combat Shielding (Green) $20000: paid from the wallet, then the bank.
+
+  Not sold by any NPC: Crack, Heroin, PCP, Mushroom, Cocaine, Acid, Assassin Knife, MSR Uniform, Insurgent Uniform, Ship Fuel (a spaceport's fuel
+    counter sells it), Ship Scrap, Scrap Metal, Waste Oil, Empty Can, Broken Bottle, Old Newspaper, Dirty Rag, Rotten Food, Dead Battery (the Scrap
+    Dealer buys the scrap) and the five Prohibited guns that no shop sells (AK-47, Barrett M82A1, M60E3, sawed-off, Contender).
   A sell or addgun line names an item by any part of its name; ARP takes the shortest name that holds the text, which
   is the item itself. So Gin (also inside Taurus Raging Bull), Lighter, Lockpick and Bug (inside longer names) resolve
   to themselves, and the gun shop says Skorpion for vz. 61 "Skorpion", whose name has quotation marks that a line
@@ -385,7 +415,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Gone from the first layout, for want of a reachable building that fits: Xenon's bank teller, doctor and black market, Paradise's quartermaster, Alexandria's quartermaster, licensing clerk
     and bank teller. The Paradise bank building (door pc_bankdoor, north east, floor -5) and Xenon's upper floors (the Xenon Clinic and Sky Bar signs) cannot be reached from the walked
     floor, and the Ministry of Defense facility (south west, gate pc_mdfacgate) never opens, so the teller stands by the BANK kiosk and the Ministry's counters are the XCCP's.
-    The stock lists are unchanged: Pawn Prawn, Uncle Pikkys, the Green Dragon and H&C Coffee sell the Cantina's; Snack Archive, Xenon City Gear and the K-Line the General Store's; Amoeba Music
+    The stock lists are unchanged: Pawn Prawn, Uncle Pikkys, the Green Dragon and H&C Coffee sell the Cantina's; Snack Archive, Xenon City Gear and the K-Line the Hive General Store's (the General Store's and Custom Clothing at 2500); Amoeba Music
     the Tech Counter's; Gear Guys and Guns n Stuff the Licensed Arms Dealer's and the Ammunition Counter's; the two medical officers the Medical Officer's; the XCCP pair the Ministry
     Quartermaster's and Licensing Clerk's.
 
@@ -526,7 +556,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   npcs.ini (the player origin is 36 over the floor; ARP drops the NPC to the floor), and the angle you want it to face PLUS 180. Keep it
   off doors, 56 units of open floor round it, and off a spawn point. Copy a block of the same type, change what is different, end it
   with [END]. Restart the map. A sell line is  sell "Item_Name price"  (underscores for spaces; the name need only be unique in the
-  item list); heal "price" is a doctor's; addgun "Gun_Name price 0|1|2" is a gun shop's; property "<internal name>" is the property a shop or a gun shop earns its share of every sale for (section 6):
+  item list); buy "Item_Name price" has him buy the item for that price (arp_h9_shopbuy; the item's full name; it may be an item he does not sell); heal "price" is a doctor's; addgun "Gun_Name price 0|1|2" is a gun shop's; property "<internal name>" is the property a shop or a gun shop earns its share of every sale for (section 6):
   ARP_NPCs reads ANY line that holds the word property as that line (unless it holds name, type, model, angle, origin, sell, heal, addgun or zone, which win), so no other line of the block may hold the
   word, and the property's name must hold none of those nine words.
   A terminal with nothing to see (a Bank Terminal) is an NPC of type bank whose model is models/player/Invisible/invisible.mdl: its box is still 32 by 32 by 72, so it stops a player and the crosshair finds it
@@ -1003,7 +1033,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     al_labentbutton, a use-only door brush whose target is al_midgar.lab.gate.one.
     h9_al_detention: the prison gate, the armoury gate and the four glass doors of the cells (al_cell1d to al_cell4d, the doors in the cages; the
     cages themselves, al_cell1 to al_cell4, and the cells' wall panels are the jail's, h9_jail).
-    h9_al_throne_room: the throne room: the Lord Minister's own letter g.
+    h9_al_throne_room: the throne room: the Lord Minister's own letter g, opened by the head letters of siege.ini (d e f g for the Ministry, so every job from Sergeant I up, k l m n for the Insurrection, from Squad Leader up).
     h9_al_steakhouse: the steak house of the lower level, entrance and exit: a place to run.
     h9_al_golgotha1: an apartment of the Golgotha block.
     h9_al_golgotha2: an apartment of the Golgotha block.

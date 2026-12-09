@@ -1,0 +1,108 @@
+//Combat shielding's test (test/shielding.mjs): a thing that does nothing but hurt the player in every way a script can,
+//one after the other, and says each time what became of him: "SHIELDING <way> hp <health> on <1|0> poison <1|0>".
+#scope server
+{
+	setvard T_WAY none
+	setvard T_POISON 0
+}
+
+{ game_spawn
+	setmodel monsters/rat.mdl
+	hp 1000
+	width 32
+	height 32
+	name a|Striker
+	roam 0
+	fly 1
+	race demon
+	setvard T_P $get_token($get_tsphere(player,8192),0)
+	callevent 2 t_start
+	callevent 3 t_melee
+	callevent 4 t_area
+	callevent 5 t_direct
+	callevent 6 t_effect
+	callevent 10 t_drain
+	callevent 11 t_take
+	callevent 12 t_set
+	callevent 13 t_break
+	callevent 16 t_after
+}
+
+{ t_say
+	consolemsg T_P SHIELDING PARAM1 hp $get(T_P,hp) on $get(T_P,shielded) poison $get(T_P,haseffect,'DOT_poison')
+}
+
+//what comes with a blow: poison, as the crawler and the burner bring it
+{ game_dodamage
+	if T_POISON
+	setvard T_POISON 0
+	consolemsg T_P SHIELDING T_WAY hit PARAM1
+	applyeffect PARAM2 effects/dot_poison 2 $get(ent_me,id) 1 none
+}
+
+{ t_start
+	callevent t_say start
+	consolemsg T_P SHIELDING me on $get(ent_me,shielded)
+}
+
+{ t_melee
+	setvard T_WAY melee
+	setvard T_POISON 1
+	dodamage T_P 300 20 100 slash
+	callevent t_say melee
+}
+
+{ t_area
+	setvard T_WAY area
+	setvard T_POISON 1
+	xdodamage $get(T_P,origin) 300 10 0 ent_me ent_me none fire
+	callevent t_say area
+}
+
+{ t_direct
+	setvard T_WAY direct
+	setvard T_POISON 1
+	xdodamage T_P direct 10 100 ent_me ent_me none lightning
+	callevent t_say direct
+}
+
+//a cloud's: there is no blow
+{ t_effect
+	applyeffect T_P effects/dot_poison 2 $get(ent_me,id) 2 none
+	callevent t_say effect
+	callevent 3 t_effect_over
+}
+
+{ t_effect_over
+	callevent t_say effect_over
+}
+
+{ t_drain
+	drainhp T_P ent_me 5
+	callevent t_say drain
+}
+
+{ t_take
+	givehp T_P -5
+	callevent t_say take
+}
+
+{ t_set
+	local L_HP $get(T_P,hp)
+	subtract L_HP 5
+	setprop T_P health L_HP
+	callevent t_say set
+}
+
+//more than is left: the rest is his, and so is the poison
+{ t_break
+	setvard T_WAY break
+	setvard T_POISON 1
+	dodamage T_P direct 150 100 ent_me slash
+	callevent t_say break
+}
+
+{ t_after
+	dodamage T_P direct 5 100 ent_me slash
+	callevent t_say after
+}

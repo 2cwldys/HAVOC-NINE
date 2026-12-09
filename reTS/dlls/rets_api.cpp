@@ -12,6 +12,8 @@
 #include "ts_weapon_info.h"
 #include "ts_weapons.h" // TSKnifeThrower
 #include "ts_powerup.h"
+#include "ts_worldgun.h" // CTSWorldGun (KnockWeapon)
+#include "game.h" // H9_CustomWeaponsOn
 #include "rets_api.h"
 
 static CBasePlayer *RetsPlayer(edict_t *pEdict)
@@ -183,6 +185,213 @@ static void SetWeaponClip(edict_t *pEdict, int weapon, int clip)
 		pGun->m_iClip = clip;
 }
 
+static int GetActiveWeapon(edict_t *pEdict)
+{
+	CBasePlayer *pPlayer = RetsPlayer(pEdict);
+	CTSGun *pGun = pPlayer ? GetPlayerTSGun(pPlayer) : nullptr;
+	return pGun ? (int)pGun->m_weaponType : -1;
+}
+
+static edict_t *KnockWeapon(edict_t *pEdict)
+{
+	CBasePlayer *pPlayer = RetsPlayer(pEdict);
+	if (!pPlayer || !pPlayer->IsAlive() || !pPlayer->DropWeapon(-2, 1000.0f)) // past any weapon's threshold
+		return nullptr;
+
+	edict_t *pFound = nullptr;
+	float flNewest = 0;
+	CBaseEntity *pEnt = nullptr;
+	while ((pEnt = UTIL_FindEntityByClassname(pEnt, "WorldGun")) != nullptr)
+	{
+		CTSWorldGun *pGun = static_cast<CTSWorldGun *>(pEnt);
+		if (pGun->m_pDropper == pEdict && pGun->m_flUseCooldown > gpGlobals->time && pGun->m_flUseCooldown >= flNewest)
+		{
+			flNewest = pGun->m_flUseCooldown;
+			pFound = pGun->edict();
+		}
+	}
+	return pFound;
+}
+
+// the other weapon of a pair, or 0: of one that has an akimbo the akimbo, of an akimbo made of two singles the single
+static int AkimboOf(const s_weapon_info *wi)
+{
+	return (wi->iAkimboType >= 1 && wi->iAkimboType < TSW_COUNT) ? wi->iAkimboType : 0;
+}
+
+static int SingleOf(const s_weapon_info *wi)
+{
+	return (wi->iFireType == TSFT_AKIMBO && wi->iSingleType >= 1 && wi->iSingleType < TSW_COUNT) ? wi->iSingleType : 0;
+}
+
+static int WeaponState(edict_t *pEdict, int weapon, int *state)
+{
+	CTSGun *pGun;
+	TSItem *pItem = WeaponStatus(pEdict, weapon, &pGun);
+	if (!pItem || !state || weapon < 1 || !pItem->owned)
+		return 0;
+	pGun->SyncActiveToItem(); // the clip and the fire mode of the one in hand
+	const int caliber = get_weapon_info((tsweapon_t)weapon)->iCaliber;
+	state[RETS_WS_CLIP] = pItem->clip;
+	state[RETS_WS_LEFT] = pItem->leftClip;
+	state[RETS_WS_RIGHT] = pItem->rightClip;
+	state[RETS_WS_MODE] = pItem->mode;
+	state[RETS_WS_ATTACH] = pItem->attach;
+	state[RETS_WS_ACTIVE] = pItem->active;
+	state[RETS_WS_BARRELS] = pItem->barrelMask;
+	state[RETS_WS_RESERVE] = (caliber > 0 && caliber < TS_NUM_CALIBERS) ? pGun->m_ammoReserve[caliber] : 0;
+	return 1;
+}
+
+void TSBindWeapons(int player, unsigned long long weapons); // ts_gun.cpp
+bool TSWeaponBound(CBasePlayer *pPlayer, int type);
+
+static void BindWeapons(edict_t *pEdict, unsigned int low, unsigned int high)
+{
+	if (pEdict)
+		TSBindWeapons(ENTINDEX(pEdict), ((unsigned long long)high << 32) | low);
+}
+
+float g_flTSHitScale[MAX_PLAYERS + 1]; // player.cpp TraceAttack; 0: not set
+static void SetHitScale(edict_t *pEdict, float scale)
+{
+	const int player = pEdict ? ENTINDEX(pEdict) : 0;
+	if (player >= 1 && player <= MAX_PLAYERS)
+		g_flTSHitScale[player] = scale;
+}
+
+static int Spectate(edict_t *pEdict)
+{
+	CBasePlayer *pPlayer = RetsPlayer(pEdict);
+	if (!pPlayer || pPlayer->pev->iuser1 != 0)
+		return 0;
+	pPlayer->TSEnterSpectate(true);
+	return 1;
+}
+
+static int TakeWeapon(edict_t *pEdict, int weapon, int *state)
+{
+	CBasePlayer *pPlayer = RetsPlayer(pEdict);
+	if (!pPlayer || !pPlayer->IsAlive() || pPlayer->pev->fuser4 != 0.0f || weapon < 1 || weapon >= TSW_COUNT || weapon == TSW_FLAG)
+		return 0;
+	CTSGun *pGun = GetPlayerTSGun(pPlayer);
+	if (!pGun)
+		return 0;
+
+	const int akimbo = AkimboOf(get_weapon_info((tsweapon_t)weapon));
+	if (akimbo && pGun->m_items[akimbo].owned)
+		weapon = akimbo;
+	if (TSWeaponBound(pPlayer, weapon) || !WeaponState(pEdict, weapon, state))
+		return 0;
+
+	const s_weapon_info *wi = get_weapon_info((tsweapon_t)weapon);
+	const int single = SingleOf(wi);
+	const bool held = pGun->m_weaponType == weapon || (single && pGun->m_weaponType == single);
+	pGun->DropWeapon(weapon, false);
+	if (single)
+		pGun->DropWeapon(single, false);
+	// DropWeapon holsters and no more: the grip (the body's pose) and the view model's parts are still the weapon's. Deploying
+	// the bare hands resets both, as choosing them does
+	if (held && pGun->m_weaponType == TSW_MELEE)
+		pGun->Deploy();
+
+	if (wi->iCaliber > 0 && wi->iCaliber < TS_NUM_CALIBERS)
+	{
+		for (int i = 1; i < TSW_COUNT; i++)
+		{
+			if (pGun->m_items[i].owned && get_weapon_info((tsweapon_t)i)->iCaliber == wi->iCaliber)
+			{
+				state[RETS_WS_RESERVE] = 0;
+				break;
+			}
+		}
+		pGun->m_ammoReserve[wi->iCaliber] -= state[RETS_WS_RESERVE];
+	}
+	pPlayer->SetPlayerSpeed(GetSpeedBySlots(pPlayer));
+	return weapon;
+}
+
+static int PutWeapon(edict_t *pEdict, int weapon, const int *state, int flags)
+{
+	CBasePlayer *pPlayer = RetsPlayer(pEdict);
+	if (!pPlayer || !state || !pPlayer->IsAlive() || pPlayer->pev->fuser4 != 0.0f || weapon < 1 || weapon >= TSW_COUNT ||
+		weapon == TSW_FLAG || TS_IsRocketWeapon(weapon) || (TS_IsCustomWeapon(weapon) && !H9_CustomWeaponsOn()))
+		return 0;
+	CTSGun *pGun = GetPlayerTSGun(pPlayer);
+	const s_weapon_info *wi = get_weapon_info((tsweapon_t)weapon);
+	if (!pGun || !wi->pszViewModel)
+		return 0;
+
+	const bool asWas = (flags & RETS_PUT_ASWAS) != 0;
+	const int akimbo = AkimboOf(wi);
+	const int single = SingleOf(wi);
+	pGun->SyncActiveToItem();
+	if (!asWas && ((akimbo && pGun->m_items[akimbo].owned) || (single && pGun->m_items[single].owned)))
+		return 0;
+
+	const int most = 2 * (wi->iStackable ? wi->iPellets : wi->iClip); // the ammo powerup doubles a clip
+	const int clip = V_max(wi->iStackable ? 1 : 0, V_min(state[RETS_WS_CLIP], most));
+	int fill = weapon;
+	TSItem before = pGun->m_items[weapon];
+	TSItem beforeOther = pGun->m_items[akimbo ? akimbo : single];
+
+	if (!asWas && pGun->m_items[weapon].owned)
+	{
+		// the second of two singles: they become the pair, each with its own rounds
+		if (!akimbo || !pGun->TakeWeapon((tsweapon_t)weapon, nullptr, state[RETS_WS_ATTACH] & wi->attachSupported))
+			return 0;
+		fill = akimbo;
+		TSItem &pair = pGun->m_items[akimbo];
+		pair.rightClip = clip;
+		pair.clip = pair.leftClip + pair.rightClip;
+	}
+	else
+	{
+		TSItem item = TSItem(); // all of it zero: EHANDLE (hOwner) has no constructor
+		item.owned = true;
+		item.clip = clip;
+		item.leftClip = V_max(0, V_min(state[RETS_WS_LEFT], clip));
+		item.rightClip = V_max(0, V_min(state[RETS_WS_RIGHT], clip - item.leftClip));
+		item.mode = (state[RETS_WS_MODE] >= 0 && state[RETS_WS_MODE] < 31 && (wi->iFireModes & (1 << state[RETS_WS_MODE]))) ? state[RETS_WS_MODE] : TSDefaultFireMode(wi->iFireModes);
+		item.attach = (state[RETS_WS_ATTACH] | wi->attachBuiltin) & wi->attachSupported;
+		item.active = state[RETS_WS_ACTIVE] & item.attach;
+		item.barrelMask = state[RETS_WS_BARRELS] & 6;
+		pGun->m_items[weapon] = item;
+		if (single && !asWas)
+		{
+			item.clip = item.leftClip;
+			item.leftClip = item.rightClip = item.barrelMask = 0;
+			pGun->m_items[single] = item;
+		}
+	}
+
+	if (!asWas && TSPlayerFreeSlots(pPlayer) < 0)
+	{
+		pGun->m_items[weapon] = before;
+		if (akimbo || single)
+			pGun->m_items[akimbo ? akimbo : single] = beforeOther;
+		return 0;
+	}
+
+	if (asWas)
+	{
+		const int cal = wi->iCaliber;
+		if (cal > 0 && cal < TS_NUM_CALIBERS) // two weapons of one caliber name the same rounds
+			pGun->m_ammoReserve[cal] = V_max(pGun->m_ammoReserve[cal], V_min(state[RETS_WS_RESERVE], get_ammo_info(cal)->iMaxCarry));
+	}
+	else
+	{
+		pGun->AddAmmo(wi->iCaliber, state[RETS_WS_RESERVE]);
+		EMIT_SOUND_DYN(ENT(pPlayer->pev), CHAN_ITEM, "items/gunpickup2.wav", VOL_NORM, 0.8f, 0, PITCH_NORM);
+	}
+	pPlayer->SetPlayerSpeed(GetSpeedBySlots(pPlayer));
+	if (fill == pGun->m_weaponType)
+		pGun->LoadActiveFromItem();
+	else if (flags & RETS_PUT_HOLD)
+		pGun->SelectWeapon(fill);
+	return 1;
+}
+
 static rets_interface_t BuildInterface(int version)
 {
 	rets_interface_t i = {};
@@ -238,6 +447,14 @@ static rets_interface_t BuildInterface(int version)
 	i.GetAmmoMaxCarry = GetAmmoMaxCarry;
 	i.GetKnifeThrower = GetKnifeThrower;
 	i.PowerUpTouch = PowerUpTouch;
+	i.GetActiveWeapon = GetActiveWeapon;
+	i.KnockWeapon = KnockWeapon;
+	i.WeaponState = WeaponState;
+	i.TakeWeapon = TakeWeapon;
+	i.PutWeapon = PutWeapon;
+	i.BindWeapons = BindWeapons;
+	i.Spectate = Spectate;
+	i.SetHitScale = SetHitScale;
 	return i;
 }
 
@@ -249,10 +466,30 @@ static const rets_interface_t g_RetsInterface = BuildInterface(RETS_INTERFACE_VE
 // ReTS_GetInterface native silently returns null against a source-built mp.dll.
 static const rets_interface_t g_RetsInterfaceV5 = BuildInterface(5);
 
+// 6 is a strict prefix of 7, which appended GetActiveWeapon: for an H9 TSX module built before it
+static const rets_interface_t g_RetsInterfaceV6 = BuildInterface(6);
+
+// 7 is a strict prefix of 8, which appended KnockWeapon
+static const rets_interface_t g_RetsInterfaceV7 = BuildInterface(7);
+
+// 8 is a strict prefix of 9, which appended the weapon states
+static const rets_interface_t g_RetsInterfaceV8 = BuildInterface(8);
+
+// 9 is a strict prefix of 10, which appended BindWeapons, Spectate and SetHitScale
+static const rets_interface_t g_RetsInterfaceV9 = BuildInterface(9);
+
 extern "C" DLLEXPORT const rets_interface_t *ReTS_GetInterface(int version)
 {
 	if (version == RETS_INTERFACE_VERSION)
 		return &g_RetsInterface;
+	if (version == 9)
+		return &g_RetsInterfaceV9;
+	if (version == 8)
+		return &g_RetsInterfaceV8;
+	if (version == 7)
+		return &g_RetsInterfaceV7;
+	if (version == 6)
+		return &g_RetsInterfaceV6;
 	if (version == 5)
 		return &g_RetsInterfaceV5;
 	return nullptr;

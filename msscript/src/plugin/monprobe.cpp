@@ -6,11 +6,14 @@
 //   enemy, and whether its hull starts in solid (a monster-hull trace from its origin to its origin) and how far its
 //   feet are above the floor below it, its sequence and its body (setmodelbody's submodels).
 // msscript_probe_bots: see below.
+// msscript_probe_char <player index> [key | gold <n>]: the player's character, after the key was pressed in the character window as ts_character does it.
 // msscript_tp <player index> <x> <y> <z>: puts a player (a bot) there, to give monsters a target in a test.
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
 #include "Script.h"
+#include "../character/inventory.h"
+#include "../character/character.h"
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
@@ -91,7 +94,31 @@ static void Cmd_Tp()
 
 // msscript_probe_bots 1: bots count as the strike's players (strike.cpp's Member), so a dedicated test with bots wakes
 // placed monsters and is not reset as empty. Default 0: the strike is for humans with a character. A test cvar, not shown
-// in the server's info (no FCVAR_SERVER)
+// in the server's info (no FCVAR_SERVER). 2: they have characters too, kept as a player's are (character.cpp MSHost_CharacterID)
+void MSCharWin_Command(edict_t *pEdict, const char *pszKey);
+static void Cmd_Char()
+{
+	int idx = atoi(CMD_ARGV(1));
+	CBaseEntity *pEnt = idx >= 1 && idx <= gpGlobals->maxClients ? MSHost_Entity(idx) : NULL;
+	if (!pEnt || !pEnt->IsPlayer())
+	{
+		SERVER_PRINT("msprobe: no such player\n");
+		return;
+	}
+	CBasePlayer *pPlayer = (CBasePlayer *)pEnt;
+	if (CMD_ARGC() > 3)
+		pPlayer->m_Gold = atoi(CMD_ARGV(3));
+	else if (CMD_ARGC() > 2)
+		MSCharWin_Command(pPlayer->edict(), CMD_ARGV(2));
+	mscharcentral_t *pCentral = MSChar_Central(pPlayer);
+	SERVER_PRINT(UTIL_VarArgs("msprobe: char %d loaded=%d slot=%d level=%d gold=%d gender=%d central=%d keep=%d slots=%d cells=%d name=<%s>\n", idx, pPlayer->m_CharacterState == CHARSTATE_LOADED ? 1 : 0,
+		pPlayer->m_CharacterNum + 1, (int)pPlayer->SkillAvg(), (int)pPlayer->m_Gold, (int)pPlayer->m_Gender, pCentral ? 1 : 0, pCentral && pCentral->Keep ? 1 : 0, MSChar_Slots(pPlayer), (int)pPlayer->m_Inventory.size(), pPlayer->m_DisplayName.c_str()));
+	for (int s = 0; pCentral && s < MSChar_Slots(pPlayer); s++)
+		if (pCentral->Slot[s].Exists)
+			SERVER_PRINT(UTIL_VarArgs("msprobe:   slot %d <%s> level %d <%s> map <%s> in play on <%s> worn <%s> held %d hand <%s>\n", s + 1, pCentral->Slot[s].Name.c_str(), pCentral->Slot[s].Level, pCentral->Slot[s].Title.c_str(),
+				pCentral->Slot[s].Map.c_str(), pCentral->Where[s], pCentral->Slot[s].Worn.c_str(), (int)pCentral->Slot[s].Wielded.size(), pCentral->Slot[s].Hand.c_str()));
+}
+
 static cvar_t s_Bots = {"msscript_probe_bots", "0", 0};
 static cvar_t *s_pBots;
 bool MSProbe_Bots() { return (s_pBots ? s_pBots->value : CVAR_GET_FLOAT(s_Bots.name)) != 0; }
@@ -102,4 +129,5 @@ void MSProbe_Register()
 	s_pBots = CVAR_GET_POINTER(s_Bots.name);
 	REG_SVR_COMMAND("msscript_probe", Cmd_Probe);
 	REG_SVR_COMMAND("msscript_tp", Cmd_Tp);
+	REG_SVR_COMMAND("msscript_probe_char", Cmd_Char);
 }

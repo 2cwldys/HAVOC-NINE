@@ -10,6 +10,11 @@
 // the client's own limits, whatever a message says.
 #pragma once
 
+struct entity_state_s;
+// A cloaked player: drawn too faint to be seen, or in the cloak's own look (kRenderTransTexture in 40 120 255: Apollo RP's cloaking device and the Recon's). Nothing
+// that the client shows over a head, at the mouth or beside a name is shown for him.
+bool H9_IsCloaked(const struct entity_state_s& state);
+
 // From CHud::Init: hooks H9Say, registers the cl_h9_chatbubble_* cvars, the commands cl_h9_chatbubble_list and
 // cl_h9_chatbubble_test and the userinfo key _h9chatbubble, and adds the HUD element that places the boxes every frame.
 void H9ChatBubble_Init();

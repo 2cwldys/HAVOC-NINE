@@ -32,6 +32,7 @@
 #include <string.h>
 
 #include "h9_tts_catalogue.h"
+#include "h9_tts_fallback.h"
 #include "h9_tts_framewatch.h"
 #include "h9_tts_kokoro_link.h"
 #include "h9_tts_pack.h"
@@ -77,12 +78,13 @@ struct State
 	std::atomic<int> servedBySystem;  // lines the platform gave to the system voice itself while the helper made another (they never came to Speak)
 	std::atomic<int> lateRun;         // lines in a row whose first piece was late
 	std::atomic<unsigned> restUntil;  // GetTickCount() until which the helper is left alone (0: not resting)
+	std::atomic<unsigned> helperFreeAt; // GetTickCount() when the helper last finished with a line, whatever came of it (0: none yet)
 	std::atomic<int> lastToSinkMs;    // the last helper line: from asking to the first sound handed to the mixer
 	std::atomic<int> lastEngine;      // cl_h9_tts_engine as the last line had it
 	std::atomic<bool> helperBusy;     // the speech thread is waiting for the helper to make a line
 	std::atomic<int> threadCap;       // the most threads the game's frame time allows (0: no cap yet)
 	FrameWatch watch;                 // the game's thread only
-	State() : usable(false), lastLine(0), spoken(0), fromPack(0), fromHelper(0), unavailable(0), waitedTooLong(0), late(0), busy(0), resting(0), servedBySystem(0), lateRun(0), restUntil(0), lastToSinkMs(0), lastEngine(0), helperBusy(false), threadCap(0) {}
+	State() : usable(false), lastLine(0), spoken(0), fromPack(0), fromHelper(0), unavailable(0), waitedTooLong(0), late(0), busy(0), resting(0), servedBySystem(0), lateRun(0), restUntil(0), helperFreeAt(0), lastToSinkMs(0), lastEngine(0), helperBusy(false), threadCap(0) {}
 };
 
 State g;
@@ -387,6 +389,7 @@ void Reload()
 	g.threadCap = 0;
 	g.lateRun = 0;
 	g.restUntil = 0;
+	g.helperFreeAt = 0;
 	if (g.usable && g.helperFiles)
 		g.link.Reload(0);
 }
@@ -438,7 +441,7 @@ int Describe(char* out, int size)
 				"(%d waited too long for the speech thread, %d came late from the helper, %d refused as too busy, %d not asked while the helper rested; a line must start within %d ms), and %d more were given to the system voice while the helper made another line; "
 				"last helper line: first piece after %d ms (%d ms to the mixer), %d ms in all%s\n",
 				g.spoken.load(), g.fromPack.load(), g.fromHelper.load(), st.cacheHits, g.unavailable.load(), g.waitedTooLong.load(), g.late.load(), g.busy.load(), g.resting.load(),
-				kStartBudgetMs, g.servedBySystem.load(), st.lastFirstMs, g.lastToSinkMs.load(), st.lastTotalMs,
+				kStartBudgetMs + kLateGraceMs, g.servedBySystem.load(), st.lastFirstMs, g.lastToSinkMs.load(), st.lastTotalMs,
 				(g.restUntil && (int)(GetTickCount() - g.restUntil) < 0) ? "; THE HELPER IS RESTING (it was late with 3 lines in a row; cl_h9_tts_reload ends the rest)" : "");
 		}
 	}
@@ -451,6 +454,11 @@ int Describe(char* out, int size)
 void NoteSystemVoice()
 {
 	g.servedBySystem++;
+}
+
+bool Making()
+{
+	return g.helperBusy;
 }
 
 bool InPack(const Line& line)
@@ -513,9 +521,10 @@ Outcome Speak(const Line& line, Sink& sink)
 		g.resting++;
 		return kUnavailable;
 	}
-	// what is left of the time the line may take to start, counted from its arrival
+	// what is left of the time the line may take to start: counted from its arrival, or from the moment the helper was free when the line waited
+	// behind another line of the helper, and with the grace of a helper that is slow and not broken
 	const int budget = line.budgetMs > 0 ? line.budgetMs : kStartBudgetMs;
-	const int left = budget - (line.arrived ? (int)(GetTickCount() - line.arrived) : 0);
+	const int left = StartLeftMs(budget, WaitedMs(line.arrived, g.helperFreeAt, GetTickCount()));
 	if (left < kMinStartMs)
 	{
 		g.unavailable++;
@@ -542,6 +551,7 @@ Outcome Speak(const Line& line, Sink& sink)
 			return sink.Cancelled();
 		});
 	g.helperBusy = false;
+	g.helperFreeAt = GetTickCount();
 	if (streamOpen)
 		sink.Chunk(nullptr, 0, false, true); // the line ended early: its voice must not wait for pieces that will not come
 	if (anyPiece)

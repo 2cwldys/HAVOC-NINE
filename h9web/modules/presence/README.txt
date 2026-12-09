@@ -232,6 +232,9 @@
  admins), "member" (owner, admins and members). h9_presence 1.9 keeps both for
  other plugins (include\h9_presence.inc: h9p_account_name, h9p_roles), which may
  give a player admin rights by them.
+ country: "<two letters>", where the server's own reports come from as Cloudflare
+ has it (lib/http.js clientCountry; left out when not known), for the season of
+ the server's weather (h9_weather.sma). It is not stored.
  A game's link that ends (core's account-unlink, revoked or unlinked: h9_unlink in
  the game, REVOKE on the site) drops that account's proof from that device at
  once (its online rows read unverified), and a proof from it answering a nonce

@@ -67,12 +67,13 @@ struct Line
 	int threads;      // cl_h9_tts_threads, 0 automatic
 	bool packOnly;    // speak it from the line pack or not at all; the helper is not asked (for a line spoken while the helper is busy with another)
 	unsigned arrived; // GetTickCount() when the line reached the client (0: it has just come)
-	int budgetMs;     // how long after it arrived the line may take to start to sound (0: kStartBudgetMs)
+	int budgetMs;     // how long after it arrived the line may take to start to sound (0: kStartBudgetMs); the time it waited behind another helper line does not count, and a slow helper gets h9tts::kLateGraceMs more
 	const char* text; // UTF-8, cleaned
 };
 
-// A line must start to sound within this long of its arrival, or not by the helper: the platform speaks it with the system voice at once (cl_h9_tts_engine
-// auto) or drops it (kokoro). The time a line waited for the speech thread counts. A line of the pack is not held to it: it starts at once.
+// A line must start to sound within this long of its arrival (counted from the moment the helper was free when the line waited behind another line of
+// the helper, and with h9tts::kLateGraceMs more for a helper that is slow), or not by the helper: the platform speaks it with the system voice (cl_h9_tts_engine
+// auto), once no Kokoro voice is sounding (h9_tts_fallback.h), or drops it (kokoro). A line of the pack is not held to it: it starts at once.
 static const int kStartBudgetMs = 3000;
 
 // Reads the data (h9tts\voices.txt, chains.txt, the line pack) from the folder next to the client library's. outRate is the
@@ -84,6 +85,9 @@ void Shutdown();
 
 // The platform spoke a line itself with the system voice because it had waited too long behind the line the helper was making: cl_h9_tts_state counts it.
 void NoteSystemVoice();
+
+// Whether the speech thread is waiting for the helper to make a line now (any thread).
+bool Making();
 
 // Whether the line pack holds this line (as this speaker's variant has it): Speak with packOnly speaks it at once.
 bool InPack(const Line& line);

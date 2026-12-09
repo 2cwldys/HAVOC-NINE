@@ -119,6 +119,37 @@ test("publicUnicast refuses private, loopback, CGNAT, link-local, multicast", ()
   assert.equal(publicUnicast("127.0.0.1", true), true);
 });
 
+test("a game server the site knows: one session, one flow for each player, an address of its own", async () => {
+  const r = await rig();
+  try {
+    const { svc } = r;
+    const S = "203.0.113.7:27015";
+    const trinity = { id: 1, name: "Trinity" };
+    const neo = { id: 2, name: "Neo" };
+    assert.equal(svc.joinServer(S, neo), null);
+    const h = svc.openServer(S, trinity);
+    assert.match(h.alias, /^240[.]72[.]57[.][0-9]+:[0-9]+$/);
+    assert.match(h.key, /^[0-9a-f]{64}$/);
+    assert.deepEqual(svc.openServer(S, trinity), h); // asked again
+    assert.deepEqual([svc.carries(S), svc.aliasOf(S)], [true, h.alias]);
+    assert.deepEqual([svc.silent(S), svc.silent("203.0.113.99:27015")], [0, null]);
+    const j = svc.joinServer(S, neo, "Neo");
+    assert.equal(j.server, h.alias);
+    assert.notEqual(j.key, h.key);
+    const again = svc.joinServer(S, neo, "Neo"); // his first flow ends with it
+    assert.equal(svc._debug.flows.has(j.flow), false);
+    assert.equal(svc._debug.flows.has(again.flow), true);
+    // an account has one game here at a time
+    const other = svc.openServer("203.0.113.7:27016", trinity);
+    assert.notEqual(other.flow, h.flow);
+    assert.deepEqual([svc.carries(S), svc.aliasOf(S), svc.joinServer(S, neo)], [false, null, null]);
+    svc.closeServer("203.0.113.7:27016");
+    assert.equal(svc.carries("203.0.113.7:27016"), false);
+  } finally {
+    await r.stop();
+  }
+});
+
 test("relay: host opens, invites, a joiner redeems, the game answers through the service; the game sees a loopback alias, not the joiner", async () => {
   const r = await rig();
   try {
@@ -417,7 +448,7 @@ test("idle session and flow are swept; limits on sessions per account", async ()
     await assert.rejects(() => H({ service: BASE, token: "host-tok" }).open(), /refused: 429/);
     assert.equal(r.svc.stats().sessions, 2);
     // silence: the clock jumps past the idle limit and the sweep runs
-    clock += 60000;
+    clock += 100000;
     r.svc.sweep();
     assert.equal(r.svc.stats().sessions, 0);
   } finally { await r.stop(); }

@@ -32,10 +32,15 @@
 #include "h9_tts.h"         // H9 text to speech: H9Tts_Init
 #include "h9_chatbubble.h"  // H9 chat bubbles: H9ChatBubble_Init
 #include "h9_buywindow.h"   // H9 buy window: H9BuyWindow_Init, the loadout rework's window
+#include "h9_faction.h"     // H9 faction window: H9Faction_Init, the faction a player is in on an Apollo RP server
 #include "h9_arpinv.h"      // H9 ARP inventory: H9ArpInv_Init, Apollo RP's inventory and exchange windows
+#include "h9_travel.h" // H9: a ship flies to another server: H9Travel_Init, H9Travel_VidInit
+#include "h9_ctxanim.h" // H9 contextual animations: H9CtxAnim_Init, H9CtxAnim_VidInit
+#include "h9_shielding.h" // H9 combat shielding: H9Shielding_Init, H9Shielding_VidInit
 #include "h9_arpctx.h"      // H9 ARP context menu: H9ArpCtx_Init, the menu of the use key on a player
 #include "ms/ms_charsel.h" // H9 adventure: MSCharSel_Init, Master Sword's character screen
 #include "ms/abilityhud.h" // H9 adventure: MSAbilityHud_Init, the ability meters
+#include "ms/objpanel.h" // H9 adventure: MSObjPanel_Init, the objective panel and the key list
 #include "ms/bossbar.h" // H9 adventure: MSBossBar_Init, a strike boss's health bar
 #include "ms/shieldbar.h" // H9 adventure: MSShieldBar_Init, the player's shield bar
 #include "ms/eventlog.h" // H9 adventure: MSEventLog_Init, the event log at the bottom left
@@ -45,6 +50,7 @@
 #include "h9_racehud.h"     // H9 race HUD: H9RaceHud_Init, the race mode's HUD
 #include "h9_racefx.h"      // H9 race effects: H9RaceFx_Init, H9RaceFx_VidInit
 #include "h9_carmenu.h"     // H9 rally car menu: H9CarMenu_Init, H9CarMenu_VidInit
+#include "h9_weather.h"     // H9 weather: H9Weather_Init, H9Weather_VidInit
 #include "vgui_int.h"
 #include "vgui_TeamFortressViewport.h"
 
@@ -253,7 +259,9 @@ int __MsgFunc_ScoreInfo(const char* pszName, int iSize, void* pbuf)
 
 int __MsgFunc_H9Link(const char* pszName, int iSize, void* pbuf); // vgui_ScorePanel.cpp, H9 LINK ICONS
 int __MsgFunc_H9Level(const char* pszName, int iSize, void* pbuf); // vgui_ScorePanel.cpp, H9 LEVELS
+int __MsgFunc_MSName(const char* pszName, int iSize, void* pbuf); // vgui_ScorePanel.cpp, CHARACTERS' NAMES
 int __MsgFunc_H9Board(const char* pszName, int iSize, void* pbuf); // vgui_ScorePanel.cpp, H9 BOARD
+int __MsgFunc_H9Fac(const char* pszName, int iSize, void* pbuf); // vgui_ScorePanel.cpp, H9 FACTIONS
 
 int __MsgFunc_H9Assists(const char* pszName, int iSize, void* pbuf)
 {
@@ -354,7 +362,10 @@ void CHud::Init()
 	HOOK_MESSAGE(H9Class); // H9 CLASS ICONS: a player's class icon, for the scoreboard's class column
 	HOOK_MESSAGE(H9Pool); // H9: a side's pool of lives (a mode that keeps one), for the scoreboard's LIVES column
 	HOOK_MESSAGE(H9Board); // H9: the scoreboard's name for a list without teams ("Roleplay")
+	HOOK_MESSAGE(H9Fac); // H9: who is in which player-made faction, for the scoreboard's blocks and the team colours
 	HOOK_MESSAGE(H9Link); // H9: who is a proven havoc9.org account, for the scoreboard's link icons
+	HOOK_MESSAGE(MSName); // the character each player plays, on adventure and roleplay maps
+	CVAR_CREATE("cl_h9_charnames", "1", FCVAR_ARCHIVE); // the scoreboard: 1 the character's name, 2 the player's behind it, 0 the player's only
 	HOOK_MESSAGE(H9Level); // H9: each proven account's havoc9.org level, its badge by its name on the scoreboard
 	HOOK_MESSAGE(TeamScore);
 	HOOK_MESSAGE(TeamInfo);
@@ -377,9 +388,18 @@ void CHud::Init()
 		H9Body_Init(); // H9: cl_h9_body, cl_h9_body_back, your own legs and lower body in first person (h9_body.cpp)
 	}
 	{
+		extern void H9Gore_Init();
+		H9Gore_Init(); // H9: cl_h9_gore, limbs, wounds and blood (h9_gore.cpp)
+		extern void H9Corpse_Init(); // StudioModelRenderer.cpp
+		H9Corpse_Init(); // H9: a body keeps the look its player had (H9Corpse)
+	}
+	{
 		extern void H9Gestures_Init();
 		H9Gestures_Init(); // H9: cl_h9_gestures, the MG42's arm gestures on players' models (h9_gestures.cpp)
 	}
+	H9Travel_Init(); // H9: cl_h9_shiptravel, this game follows the ship it is aboard (h9_travel.cpp)
+	H9CtxAnim_Init(); // H9: cl_h9_wrist, the wrist that comes up with an Apollo RP window (h9_ctxanim.cpp)
+	H9Shielding_Init(); // H9: cl_h9_shield, the shells of combat shielding and the wearer's bar (h9_shielding.cpp)
 	{
 		extern void H9OwnWeapons_Init();
 		H9OwnWeapons_Init(); // H9: cl_h9_ownweapons, your own weapon models over the server's custom hands copies (h9_ownweapons.cpp)
@@ -470,15 +490,18 @@ void CHud::Init()
 	H9Keys_Init(); // H9: per-gamemode key layouts, cl_h9_keys_* (h9_keymap.cpp)
 	H9RallyCam_Init(); // H9: rally mode's cameras, cl_h9_rallycam* and the command h9_rallycam (h9_rallycar.cpp)
 	H9RaceFx_Init(); // H9: the race's visual effects, cl_h9_racefx* and cl_h9_raceweather (h9_racefx.cpp)
+	H9Weather_Init(); // H9: the weather under the open sky, H9Weather, cl_h9_weather*, cl_h9_breath and the userinfo key _h9wx (h9_weather.cpp)
 	H9RaceHud_Init(); // H9: the race mode's HUD, the H9R* messages, cl_h9_racehud and the userinfo key _h9race (h9_racehud.cpp)
 	H9CarMenu_Init(); // H9: rally mode's car menu and shop, the H9RMoney, H9RParts and H9RCar messages (h9_carmenu.cpp)
 	H9ArpInv_Init(); // H9: Apollo RP's inventory and exchange windows, H9Inv and H9Trade, cl_h9_arpinv, cl_h9_inventory (h9_arpinv.cpp)
 	H9ArpCtx_Init(); // H9: the menu of the use key on a player, H9Ctx, cl_h9_ctxmenu (h9_arpctx.cpp); after the inventory window, so that it is drawn over it
+	H9Faction_Init(); // H9: the faction window, H9FacWin, cl_h9_factionwin and cl_h9_faction (h9_faction.cpp)
 	MSCharSel_Init(); // H9 adventure: Master Sword's character screen, MSChar and the userinfo key _mschar (ms/ms_charsel.cpp)
 	MSAbilityHud_Init(); // H9 adventure: the ability meters, MSAbil, the userinfo key _msabil and cl_ms_abilitybinds (ms/abilityhud.cpp)
 	MSBossBar_Init(); // H9 adventure: a strike boss's health bar, MSBoss and the userinfo key _msboss (ms/bossbar.cpp)
 	MSShieldBar_Init(); // H9 adventure: the player's shield bar by the health, MSShield and the userinfo key _msshield (ms/shieldbar.cpp)
 	MSEventLog_Init(); // H9 adventure: the event log at the bottom left, MSLog and the userinfo key _mslog (ms/eventlog.cpp)
+	MSObjPanel_Init(); // H9 adventure: the objective panel and popups, MSObj and the userinfo key _msobj; the key list, h9_keys (ms/objpanel.cpp)
 
 	MsgFunc_ResetHUD(0, 0, NULL);
 
@@ -527,6 +550,10 @@ int CHud::GetSpriteIndex(const char* SpriteName)
 
 void CHud::VidInit()
 {
+	extern void H9BodyLook_Clear(); // StudioModelRenderer.cpp
+	H9BodyLook_Clear();
+	extern void H9Gore_VidInit(); // h9_gore.cpp
+	H9Gore_VidInit();
 	m_scrinfo.iSize = sizeof(m_scrinfo);
 	GetScreenInfo(&m_scrinfo);
 
@@ -641,18 +668,24 @@ void CHud::VidInit()
 	m_TSDebris.VidInit();
 	m_TSObjectives.VidInit();
 	H9ArpInv_VidInit(); // H9: the inventory window forgets the last map and reads the item pictures; the H9 elements are not members, and this does not walk the list (h9_arpinv.cpp)
+	H9Travel_VidInit(); // H9: another map, no ship is followed any more (h9_travel.cpp)
+	H9CtxAnim_VidInit(); // H9: the contextual animations forget the last map's players; the same bridge (h9_ctxanim.cpp)
+	H9Shielding_VidInit(); // H9: nobody has combat shielding on until the server says so; the same bridge (h9_shielding.cpp)
 	H9ArpCtx_VidInit(); // H9: the context menu forgets the last map; the same bridge (h9_arpctx.cpp)
+	H9Faction_VidInit(); // H9: the faction window goes with the last map; the same bridge (h9_faction.cpp)
 	MSCharSel_VidInit(); // H9 adventure: the character screen goes with the last map; the same bridge (ms/ms_charsel.cpp)
 	MSAbilityHud_VidInit(); // H9 adventure: the ability meters go with the last map; the same bridge (ms/abilityhud.cpp)
 	MSBossBar_VidInit(); // H9 adventure: the boss bar goes with the last map; the same bridge (ms/bossbar.cpp)
 	MSShieldBar_VidInit(); // H9 adventure: the shield bar goes with the last map; the same bridge (ms/shieldbar.cpp)
 	MSEventLog_VidInit(); // H9 adventure: the event log empties with the last map; the same bridge (ms/eventlog.cpp)
+	MSObjPanel_VidInit(); // H9 adventure: the objectives go with the last map; the same bridge (ms/objpanel.cpp)
 	TSParticles_Reset();     // drop stale per-map sprite handles (impact particle pool)
 	TSBullets_Reset();       // no round carries across a map (client.dll clears them on the FX root's first frame, 0x10056de3)
 	TS_Attachments_VidInit(); // drop stale per-map laser/flashlight sprite handles
 	H9Keys_VidInit();         // H9: the per-gamemode key layouts read again (h9_keymap.cpp)
 	H9RallyCam_VidInit();     // H9: rally mode: the car's model looked up again, no car remembered across a map
 	H9RaceFx_VidInit();       // H9: no mark, puff or flake carries across a map; sprite handles reloaded
+	H9Weather_VidInit();      // H9: the last map's weather is forgotten; the server sends this one's
 	H9CarMenu_VidInit();      // H9: the car, money and parts of the last map are forgotten; the showroom's model is asked for again
 	GetClientVoiceMgr()->VidInit();
 }

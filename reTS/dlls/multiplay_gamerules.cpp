@@ -788,6 +788,18 @@ static const char* s_pszKillWeapon = nullptr;
 static const char* TSKillWeaponName(CBasePlayer* pVictim, entvars_t* pKiller, entvars_t* pevInflictor);
 static void TSLogKill(CBasePlayer* pVictim, entvars_t* pKiller, const char* killer_weapon_name);
 
+// H9: a roleplay map, by the same rule as the plugins' roleplay_map(), or an adventure map (adv_)
+bool H9_StoryMap()
+{
+	const char* map = STRING(gpGlobals->mapname);
+	if (!strnicmp(map, "adv_", 4) || !strnicmp(map, "rp_", 3) || !strnicmp(map, "tsrp_", 5))
+		return true;
+	for (; *map; map++)
+		if (!strnicmp(map, "_rp_", 4) || !strnicmp(map, "_tsrp_", 6))
+			return true;
+	return false;
+}
+
 //=========================================================
 // PlayerKilled - someone/something killed this player
 //=========================================================
@@ -1064,8 +1076,9 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 		}
 
 		// @0x7ac7e: a team kill. Three within 30 s of each other (player+0x7c4, the count +0x7c8)
-		// kick the killer, or ban him for banfortk minutes when that is above 0.
-		if (pts == -1 && peKiller)
+		// kick the killer, or ban him for banfortk minutes when that is above 0. H9: not on a roleplay or adventure map, where a
+		// side is a job or a party and killing one's own is part of the play.
+		if (pts == -1 && peKiller && !H9_StoryMap())
 		{
 			if (peKiller->m_flTeamKillTime == 0.0f || peKiller->m_flTeamKillTime < gpGlobals->time)
 			{
@@ -1144,6 +1157,14 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 // before calling its 4-arg DeathNotice @0x78f7c (it hands the name over) and logs the kill with it
 // itself. reTS keeps the 3-arg DeathNotice (the T2Pc signature across the rules classes is parked
 // for the R1 gamerules session): PlayerKilled asks this for the name and DeathNotice reads it.
+//
+// H9: a monster of the adventure plugin's (msscript) has its name in its noise2 (the plugin's botfoes.cpp); the notice
+// names it as the killer. NULL for any other killer.
+static const char* H9MonsterName(entvars_t* pKiller)
+{
+	return (pKiller->flags & FL_MONSTER) != 0 && !FStringNull(pKiller->noise2) ? STRING(pKiller->noise2) : nullptr;
+}
+
 static const char* TSKillWeaponName(CBasePlayer* pVictim, entvars_t* pKiller, entvars_t* pevInflictor)
 {
 	static char killer_weapon_buf[64];
@@ -1202,6 +1223,8 @@ static const char* TSKillWeaponName(CBasePlayer* pVictim, entvars_t* pKiller, en
 			}
 		}
 	}
+	else if (const char* pszMonster = H9MonsterName(pKiller))
+		strncpy(killer_weapon_buf, pszMonster, sizeof(killer_weapon_buf) - 1);
 	else
 	{
 		// non-client killer: the inflictor's targetname first, else its classname (@0x79a47)
@@ -1245,6 +1268,8 @@ void CHalfLifeMultiplay::DeathNotice(CBasePlayer* pVictim, entvars_t* pKiller, e
 	WRITE_BYTE((pKiller->flags & FL_CLIENT) != 0 ? ENTINDEX(ENT(pKiller)) : 0); // the killer
 	WRITE_BYTE(ENTINDEX(pVictim->edict())); // the victim
 	WRITE_STRING(killer_weapon_name);		// what they were killed by (should this be a string?)
+	if (H9MonsterName(pKiller))
+		WRITE_BYTE(1); // H9: that is a monster's name, the killer's. A client that does not know the byte leaves it unread
 	MESSAGE_END();
 
 	MESSAGE_BEGIN(MSG_SPEC, SVC_DIRECTOR);
@@ -1623,9 +1648,49 @@ int CHalfLifeMultiplay::DeadPlayerAmmo(CBasePlayer* pPlayer)
 	return GR_PLR_DROP_AMMO_ACTIVE;
 }
 
+// H9: no living player that can be bumped into stands in the box of one who stands at `at`
+static bool H9_PlaceFree(CBasePlayer* pPlayer, const Vector& at)
+{
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		CBaseEntity* other = UTIL_PlayerByIndex(i);
+		if (!other || other == pPlayer || !other->IsAlive() || other->pev->solid == SOLID_NOT)
+			continue;
+		const Vector d = other->pev->origin - at;
+		if (fabs(d.x) < 34 && fabs(d.y) < 34 && fabs(d.z) < 74)
+			return false;
+	}
+	return true;
+}
+
+// H9: the spawn point is taken: the nearest free place round it that a player can walk to, on a floor of about its height
+static void H9_PlaceBeside(CBasePlayer* pPlayer)
+{
+	const Vector spot = pPlayer->pev->origin;
+	if (H9_PlaceFree(pPlayer, spot))
+		return;
+	for (int ring = 1; ring <= 5; ring++)
+		for (int k = 0; k < 8 * ring; k++)
+		{
+			const float a = k * (2 * 3.14159265f / (8 * ring));
+			TraceResult tr;
+			UTIL_TraceHull(spot, spot + Vector(cos(a), sin(a), 0) * (40.0f * ring), ignore_monsters, human_hull, pPlayer->edict(), &tr);
+			if (0 != tr.fAllSolid || 0 != tr.fStartSolid || tr.flFraction < 1.0f)
+				continue;
+			const Vector over = tr.vecEndPos;
+			UTIL_TraceHull(over, over - Vector(0, 0, 64), ignore_monsters, human_hull, pPlayer->edict(), &tr);
+			if (tr.flFraction >= 1.0f || 0 != tr.fStartSolid || !H9_PlaceFree(pPlayer, tr.vecEndPos + Vector(0, 0, 1)))
+				continue;
+			pPlayer->pev->origin = tr.vecEndPos + Vector(0, 0, 1);
+			return;
+		}
+}
+
 edict_t* CHalfLifeMultiplay::GetPlayerSpawnSpot(CBasePlayer* pPlayer)
 {
 	edict_t* pentSpawnSpot = CGameRules::GetPlayerSpawnSpot(pPlayer);
+	if (H9_StoryMap())
+		H9_PlaceBeside(pPlayer);
 	if (IsMultiplayer() && !FStringNull(pentSpawnSpot->v.target))
 	{
 		FireTargets(STRING(pentSpawnSpot->v.target), pPlayer, pPlayer, USE_TOGGLE, 0);

@@ -6,6 +6,7 @@
 ***/
 #include "hud.h"
 #include "cl_util.h"
+#include "h9_weather.h"
 #include "parsemsg.h" // TSPSys handler
 #include "const.h"
 #include "entity_state.h"
@@ -1307,6 +1308,7 @@ static void TSP_BloodLanded(TSParticle* p, struct pmtrace_s* tr)
 // inside solid ends the spray.
 void TSP_BloodSpray(const float* point, const float* dir, int encByte)
 {
+	H9Weather_Hit(point); // H9: the snow on him falls off (h9_weather_body.inl)
 	const Vector at(point[0], point[1], point[2]);
 	if (!TSP_Seen(at))
 		return;
@@ -1320,6 +1322,8 @@ void TSP_BloodSpray(const float* point, const float* dir, int encByte)
 		spray.z += gEngfuncs.pfnRandomFloat(-0.1f, 0.1f);
 		spray = spray.Normalize();
 		TSP_Puff(at, spray * 6.0f, "sprites/gun_smoke_add.spr", 5, 4, 0x14);
+		if (dmg == 0)
+			return; // H9: a machine's armour (dlls/h9_gore.cpp): the smoke and no blood
 		dmg = (int)(dmg * 0.5f);
 	}
 

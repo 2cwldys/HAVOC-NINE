@@ -21,14 +21,14 @@ H9's changes in it
           (Xash3D FWGS names its bots so); on GoldSrc the answer is unchanged.
   modules\ts\tsx\rets_api.h (new), tsx.h, moduleconfig.cpp, NBase.cpp, usermsg.cpp
           The reTS backend. When the game library exports ReTS_GetInterface (reTS), the natives
-          that read or write player state go through that interface (version 6, else 5) rather
+          that read or write player state go through that interface (version 9, else 8 to 5) rather
           than TS 3.0's member offsets, which reTS's layout does not keep: cash, free slots and
           the move speed that follows them, ammo reserves and stack counts, the status message,
           powerups, slow motion (ts_set_speed, the fake slow motion and slow pause), the bullet
           trail, kung fu and superjump, the powerup pickup, and the thrown knife's thrower in
           the stats. A native whose function a reTS leaves NULL refuses ("Native %s is not
-          supported by this reTS"), as reTSX does. rets_api.h is the same file as
-          reTS\dlls\rets_api.h. On TS 3.0 every native reads its members by gamedata, as before.
+          supported by this reTS"), as reTSX does. rets_api.h is reTS\dlls\rets_api.h as of version 9;
+          version 10 only appends entries this module does not call. On TS 3.0 every native reads its members by gamedata, as before.
   modules\ts\tsx\NBase.cpp
           A player native given a player not in game refuses with its error instead of going
           on to read him.
@@ -38,7 +38,7 @@ H9's changes in it
           kung fu's own stats slot moves from 39 to 40 and TSMAX_WEAPONS grows by one, so the custom
           weapons start at 41. On TS 3.0's own library the ammo natives refuse a weapon past 37
           ("Weapon %d is not in TS 3.0"), as it has none.
-  modules	s	sx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
+  modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp
           The laser rifle of H9's reTS, weapon 40, the same way: its name and stats slot (weaponData), the
           ammo tables (caliber 15) and a shot's weapon. Kung fu's own stats slot moves again, from 40 to 41,
           and TSMAX_WEAPONS grows by one, so the custom weapons start at 42 now.
@@ -48,15 +48,27 @@ H9's changes in it
           weapon (41 to 42 too). Kung fu's own stats slot moves from 41 to 43 and TSMAX_WEAPONS grows by two,
           so the custom weapons start at 44 now (tsconst.inc TSMAX_WEAPONS 49). Rank data kept by slot for the
           custom weapons and kung fu's stats moves with them.
+  modules\ts\tsx\NBase.cpp
+          The weapon in hand, its clip and its spare rounds (ts_getuserwpn, get_user_weapon) are asked of
+          reTS (interface 7, GetActiveWeapon) as they are now. The game's messages tell a new weapon a frame
+          late, and a clip only as the weapon or its reserve changes, so a gun shot empty read full. With
+          another game library or an older reTS they come from the messages, as before.
+  modules\ts\tsx\NBase.cpp, moduleconfig.cpp, rets_api.h
+          A weapon with its exact state (interface 9): ts_weaponstate(id, weapon, state[]) reads it,
+          ts_takeweapon(id, weapon, state[]) takes the weapon out of the player's hands and gear with it, and
+          ts_putweapon(id, weapon, state[], flags) gives it in that state. The state is 8 numbers: the clip,
+          a pair's left and right clip, the fire mode, what is mounted, what of it is on, a pair's barrels, the
+          spare rounds. Flags: 1 without the weight and duplicate rules, 2 into the hands. Each answers 0 when
+          it did nothing, also with another game library or a reTS before 9.
 
 Deployed file : tsx_amxx.dll
-Size          : 496128 bytes
-SHA256        : FD2815C7397E5ED5D463A1F704F42E98CC184F791B3F8F0AF1AB1D1BE4706769
-Built         : 2026-12-05 (the Mech launcher and the MG42; 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
+Size          : 496640 bytes
+SHA256        : EA83A18F15CCAB16A9FA47AA52DF1197F532C7F616DE4C222DE62E7CEEC55976
+Built         : 2026-12-07 (the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
                 alliedmodders/metamod-hl1 (18a10db6), with the project fixes H9-SOURCE.txt lists.
-Checked       : the build of 2026-11-05 before shipping (this one is not run: no test server in the MG42 work), on reTS through loadtest64-plugins.ps1 -Tsx h9 -Check: the
+Checked       : the build of 2026-11-05 before shipping (the build of 2026-12-05 was not run there), on reTS through loadtest64-plugins.ps1 -Tsx h9 -Check: the
                 natives H9's plugins call, set and read back on live players (TSXCHECK lines).
 
 Against the build it replaces

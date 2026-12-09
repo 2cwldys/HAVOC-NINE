@@ -109,6 +109,16 @@ about the first kind:
 | 60 | `engine-h9-hdsky.patch` | `client/dll_int/ref_common.c` (`R_SetupSky`) | with texture replacement on, a whole sky set under `materials/gfx/env` is used before the game's own `gfx/env` one; a missing or half set falls back to the game's |
 | 61 | `engine-h9-newrenderer.patch` | `ref/gl` (10 files; new `gl_newrender.c`, `gl_h9water.c`) | HAVOC 9's own renderer behind `h9_newrenderer` (0 = the old renderer, the default): per-pixel light from the map's lights, rev4's reflections on every surface (`h9_nr_reflect_base`), cube shadow maps (`h9_nr_shadows`), interactive water with planar reflection, refraction and player ripples (`h9_nr_water*`), the mcs1v post look (`h9_nr_post_look`), indirect light (`h9_nr_gi`), a halo on light fixtures (`h9_nr_glow`); the sky is left untouched. Applied last, after engine-h9-hdsky.patch. Not for the web client. |
 | 62 | `engine-h9-maptitles.patch` | `common/con_utils.c` (`Cmd_CheckMapsList_R`) | the titles in the `maps.lst` the engine writes (Create Game's map list): every `ts_` map is "The Specialists 3.0"; any other map whose worldspawn has no `message` gets the title `<gamedir>/maptitles.txt` gives it, else one made from its file name (a known mode prefix named after " -- ", version words at the end dropped, words capitalised); the file it writes starts with the line `// H9 maps.lst 1`, and a `maps.lst` without it is written again once |
+| 63 | `engine-h9-subbsp.patch` | `common/mod_bmodel.c` (`Mod_SetupSubmodels`), `common/model.c`, `server/sv_init.c`, `client/cl_custom.c`, `client/cl_h9warm.c`, `ref/gl/gl_rsurf.c` | sub-BSPs (Jedi Academy's misc_bsp, for HAVOC 9's ships): a BSP loaded as an entity's model names its submodels after its file (`maps/x.bsp*1`) instead of taking the world's `*1`..`*N`; every check that told a submodel by a leading `*` (model cache, resource sizes, the client's download and warm-up, the lightmap loops) knows that form too |
+| 64 | `engine-h9-ships.patch` | `client/cl_h9ships.c` (new), `common/net_h9p2p.c` (new), `client/cl_h9link.c` (`CL_H9Link_Post`), `client/cl_main.c`, `client/client.h`, `common/host.c`, `common/http/net_http_xash.c` (`HTTP_PostToMemory`), `common/net_chan.c` (`Netchan_Init`), `common/net_ws.c`, `common/net_ws.h`, `server/server.h`, `server/sv_client.c` (`SV_CheckIPRestrictions`), `server/sv_init.c`, `server/sv_main.c` | boarding a ship of the central roleplay store, from the menu or a port, and a player's own game reached through havoc9.org's relay (no open port); the game of a ship in open space goes by `_h9_shipname` and the player's own `hostname` comes back when it ends; `net_qport` also takes the clock's microseconds, so two games behind one address that start in the same second are two players |
+| 65 | `mainui-h9-ships.patch` | `3rdparty/mainui/menus/H9Ships.cpp`, `H9Ships.h` (new), `menus/ServerBrowser.cpp` | Board your ship in the server browser: the ships of the linked account, and starting this player's own game for one in open space |
+| 66 | `engine-h9-cursor.patch` | `client/input/input.c`, `platform/sdl2/in_sdl2.c`, `platform/sdl2/host_sdl2.c`, `platform/sdl2/platform_sdl2.h` | HAVOC 9's mouse cursor in menus and windows: arrow, hand and text beam from `gfx/h9/cursor_<name>_<size>.png`, 32 pixels, or 48 from a window height of 1440. `h9_cursor` 0, or a picture that is missing: the system's own |
+| 67 | `mainui-h9-cursor.patch` | `3rdparty/mainui/BaseMenu.cpp` (`UI_ClickCursor`), `controls/Action.h`, `BaseItem.h`, `CheckBox.h`, `DropDown.h`, `PicButton.h`, `Switch.h` | the main menu shows the hand over what can be clicked while `h9_cursor` is on, and the arrow as before with 0 |
+| 68 | `engine-h9-shiplight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_local.h`, `ref/gl/gl_context.c` (`R_NewMap`) | with `h9_newrenderer` 1, the outside of a ship (a sub-BSP) takes the light of the map it is in, changing as it moves, and shades the ground (`h9_nr_ships`, default 1). `R_NewRenderPrepare`: the new renderer's data of a map is made at the end of the map's load. With `h9_newrenderer` 0 nothing of it runs |
+| 69 | `engine-h9-modellight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | with `h9_newrenderer` 1, a model's light is the one each vertex was drawn with, not one value for the whole model, and a lamp's light goes over from the lit side to the other without a step. No switch of its own. After engine-h9-shiplight.patch, whose texture coordinate it shares |
+| 70 | `mainui-h9-mainmenu.patch` | `3rdparty/mainui/menus/Main.cpp` (`ListGame`, `Think`) | the main menu lists Resume game and Disconnect only while there is a game, also when that changes with the menu open |
+| 71 | `mainui-h9-windows.patch` | `3rdparty/mainui/menus/Configuration.cpp` | Options has Reset windows, which asks and then runs the client's `h9_windows_reset` |
+| 72 | `engine-h9-weather.patch` | `ref/gl/gl_triapi.c`, `ref/gl/gl_rmain.c` (the fog), `ref/gl/gl_nrground.c`, `ref/gl/gl_nrground.h` (new), `ref/gl/gl_newrender.c`, `ref/gl/gl_h9water.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | the renderer's half of the weather (`reTS/cl_dll/h9_weather.cpp`): a fog that is drawn whatever `gl_fog` says, and with `h9_newrenderer` 1 snow, sand, wet ground and puddles where the sky is over the ground, and the same on glass (`h9_nr_ground`, default 1) and on people and creatures (`h9_nr_wetmodels`, default 1). After engine-h9-modellight.patch |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2500,6 +2510,27 @@ No earlier patch touches `con_utils.c` (the dev tree's file equals upstream `e8d
 against it. Applied last, after engine-h9-newrenderer.patch. xash.dll only. The web client and the Linux build follow at
 the next parity step.
 
+### 2026-12-06 -- engine-h9-subbsp.patch (new): sub-BSPs, a BSP loaded into a running map with its own submodels
+
+For HAVOC 9's ships (docs\ARP_SHIPS.txt when written; the plan follows Jedi Academy's `misc_bsp`). A BSP precached as an entity's
+model (`maps/h9_tsrp_cargoship.bsp`) loads through the non-world path of `Mod_LoadBmodelLumps`. Upstream named its submodels `*1`..`*N`
+with `Mod_FindName`, which handed back the WORLD's `*1`..`*N` and overwrote them (server and client share `mod_known`): a sub-BSP with
+a door broke the host map's doors. `Mod_SetupSubmodels` now names a non-world BSP's submodels after its own file, `maps/x.bsp*1`,
+and the world's stay `*N`. Every place that told a submodel by `name[0] == '*'` now asks `Q_strchr( name, '*' )`, so it knows both
+forms: model.c (the colour in modellist, `Mod_FreeUserData`, `Mod_FreeModel`, `Mod_FindName` and `Mod_LoadModel` taking a submodel
+as present without a file, the cleanup at map change), sv_init.c (no file size for a submodel resource), cl_custom.c
+(`CL_CheckFile`: never download `maps/x.bsp*N`, it comes with its BSP), cl_h9warm.c (the warm-up skips it), gl_rsurf.c (the two
+lightmap loops in `GL_BuildLightmaps` skip it: its surfaces are the parent BSP's and get their lightmaps once with it). A file
+name never holds `*`, so a name with one is always a submodel.
+
+What the patch does not do, by design: the sub-BSP's own entities (doors, buttons, triggers) are spawned by the game library
+(reTS `info_h9_subbsp`), which also precaches the BSP and its submodels in order at map load (the parent first, so the client
+creates the submodels before it meets their names; and at map load, so the client builds their lightmaps at sign-on). Made with
+`tools\chain.cmd tree 69 --post --worktree` and a diff of the six files; `chain plan --last`: it applies after #69 and every link
+still applies (the tool's "fold into #68" advice was not taken: the new renderer is its own, larger work in progress, and these
+two gl_rsurf.c lines are unrelated to it). Needs the next engine build (xash.dll, ref_gl.dll); the web client and the Linux build
+follow at the next parity step.
+
 ### 2026-12-06 -- engine-h9-menubgvideo.patch: AVI_CloseVideo no longer calls FFmpeg that is not loaded (the crash on quit)
 
 A dedicated server crashed on every quit: `Crash: address 00000000`, from `Host_Shutdown` -> `CL_Shutdown` ->
@@ -2526,3 +2557,115 @@ above) into the branch with the engine-h9-menubgvideo.patch fix of the same day 
 on one side only). Checked: the whole chain, 69 links in `xash.bat` order, applied to a fresh clone of pristine `e8d773ea` by plain
 `git apply`, 0 rejects; xash.dll built from that tree and its note written by `xash.bat`'s own `:dllpatch` routine. The ref_gl.dll
 and filesystem_stdio.dll upstream shipped match that tree's diffs for `ref/gl` and `filesystem` exactly, so only xash.dll was rebuilt.
+
+### 2026-12-08 -- engine-h9-ships.patch and mainui-h9-ships.patch (new); engine-h9-joinscreen, mainui-h9-joinscreen, engine-h9-vguitype, engine-h9-newrenderer and engine-h9-subbsp regenerated
+
+The chain had fallen behind the source: the loading screen, the ships and the relay, the ships' light on models and a change of the new renderer
+were in no patch. Each change went to the patch that owns its lines; the ships are two new patches at the end of the chain.
+
+- engine-h9-ships.patch, mainui-h9-ships.patch: see rows 64 and 65. `_h9_shipname` is set by the menu (`H9Ships_Start`, which calls
+  `UI_H9Ships_Init` first: a ship also starts from a port, with the server browser never opened), taken by `SV_H9ShipName` and never saved.
+- engine-h9-joinscreen.patch, mainui-h9-joinscreen.patch: the join screen is up before the running game ends, also while this game's own
+  server starts (`CL_H9Join_Local`, `CL_H9Join_Step`) and through a map change; `CL_H9Join_Pump` keeps it moving from inside the long
+  steps of a load, and ESC ends the join there. A dropped player is told twice, beside the reliable stream (`SV_DropClient`).
+- engine-h9-vguitype.patch: the release of shift goes to the client DLL also when the press went to the game (`Key_Event`), so a text box
+  opened in between does not stay in capitals. A shift released while the console or the menu is open is still not told to it.
+- engine-h9-subbsp.patch: `refState.max_surfaces` only grows, so a ship that stays loaded over a map change is drawn whole; a BSP that is
+  not the world takes the world's clipnode format, and one kept from a map of the other format is loaded again; models and players
+  aboard are lit by the ship (`R_SubBspLight`, `R_InSubBsp`).
+- engine-h9-newrenderer.patch: gl_newrender.c, gl_local.h and gl_studio.c as the installed ref_gl.dll (2026-12-07 01:18) was built: a
+  texture's material also goes by the model it is on. The new renderer's light on ships (`h9_nr_ships`) and the join screen's steps
+  inside the new renderer's map setup (`R_NewRenderPrepare`) are in the source tree, in no patch and in no installed DLL.
+
+Proof, in index-only repositories on upstream e8d773ea and mainui bb47191c: all patches apply in xash.bat's order, and the last tree is the
+source xash.dll and menu.dll were built from, file for file. On a tree that is patched already these do not reverse, because a later patch has lines
+beside theirs: engine.patch, webwarm and upscale (as before), and now presence, autoconfig, motd, link, joinscreen, serverauth and
+mainui-h9-browser. Such a tree is built with H9_SKIP_PATCH_VERIFY=1; a fresh clone needs it unset.
+xash.dll and menu.dll. The web client and the Linux build follow at the next parity step.
+
+### 2026-12-08 -- engine-h9-cursor.patch and mainui-h9-cursor.patch (new)
+
+`h9_cursor` (default 1, saved). `SDLash_CheckCursors` runs once a frame and changes the cursors only when `h9_cursor` or the size that goes
+with the window's height asks for others. A picture that is missing, or is not a true colour picture of its size, leaves the system's
+cursor for that one. Nothing here grabs, moves or hides the mouse. The pictures are `ts/gfx/h9/cursor_{arrow,hand,beam}_{32,48}.png`.
+
+Needs xash.dll and menu.dll of one build; an older menu.dll shows the arrow everywhere. The sizing and "no" cursors stay the system's.
+Proof, in index-only repositories: both apply plainly at the end of the chain.
+Tested in a private game at 1280x720: the arrow in the main menu and the inventory window, the hand over the menu's buttons, the system's cursors
+with `h9_cursor` 0 and with the pictures missing, and back. Not tested: the beam in a game and the 48 pixel pictures.
+
+### 2026-12-08 -- engine-h9-shiplight.patch (new)
+
+A ship's lightmaps are baked away from the map it lands in. With the new renderer its inside keeps them; its outside goes to the light of the
+place where it is. What lamps, sun, sky and lit walls are worth is measured on the map's own lightmaps (`NR_FieldFit`), so no map needs data of
+its own, and a map with nothing to measure (open space) leaves ships as baked. `h9_nr_ships` 0 draws ships as before.
+
+`R_NewRenderPrepare` (from `R_NewMap`) makes the programs and the map's data outside any frame, where the join screen can move on. It does not
+depend on `h9_nr_ships`.
+
+Proof, in an index-only repository: it applies plainly after engine-h9-cursor.patch, and the result is the source tree's `ref/gl`, file for file.
+Tested on h9_tsrp_hive in a private game, with engine-h9-modellight.patch in the same DLL. `h9_newrenderer` 0: the map and a still model are the same pixel for pixel as with the
+DLL before; figures that breathe differ no more than two pictures of one DLL. `h9_newrenderer` 1: a ship docked and landing takes the bay's light, and `h9_nr_ships` 0 looks as
+before. `timerefresh`, best of ten, two runs each, in three places: 0.4 to 2.5 ms a frame more with `h9_nr_ships` 1 (of 7 to 17 ms); the times scatter.
+
+### 2026-12-08 -- engine-h9-modellight.patch (new)
+
+The new renderer's pass over a model used one light for the whole model, so faces came out flat or with hard steps. It now takes the light
+the studio renderer gave each vertex (`R_StudioSetColorArray`, texture coordinate 4), and for models a lamp's light is spread softly over the edge between lit and unlit.
+
+Proof, in an index-only repository: it applies plainly after engine-h9-shiplight.patch.
+Tested on h9_tsrp_hive in a private game: the hard edges across the Dock Master's face and coat are gone. Other models were not compared.
+
+### 2026-12-08 -- mainui-h9-mainmenu.patch (new)
+
+The main menu laid its column out only when it was opened. A message box about the end of a game can open it before the end is through: the
+plugins' `server_exec` while the server shuts down runs the rest of the line that ended it. Resume game and Disconnect then stayed in a
+menu without a game. `CMenuMain::Think` lays the column out again when the game's state is not the one it lists.
+
+Proof, in an index-only repository: it applies plainly after engine-h9-modellight.patch.
+Tested in a private game: the box for a player without a ship in open space, with the menu.dll before (both buttons stay after OK, Resume game ends in the console)
+and with this one (both are gone); the menu's own Disconnect. Not tested: a map change with the menu open.
+
+### 2026-12-08 -- mainui-h9-windows.patch (new)
+
+The Options page gets a button, Reset windows: it asks first, then runs `h9_windows_reset` (client.dll), which puts every HAVOC 9 window and panel
+the player moved back in its own place. No other patch touches `menus/Configuration.cpp`. Compiled, not seen in a game.
+
+### 2026-12-08 -- engine-h9-weather.patch (new)
+
+The fog: `TriFog` with `bOn` 2 is the weather's, linear, without the sky, and drawn whatever `gl_fog` says, so that every player sees equally far.
+Any other value does what it did.
+
+The ground, with `h9_newrenderer` 1 and `h9_nr_ground` 1 (default, saved): client.dll writes how much lies into `h9_nr_ground_weather`, `_snow`, `_water` and
+`_rain`; gl_nrground.c finds where the sky is over the ground from the map itself, in slices of 1.5 ms a frame, so no map needs data of its own. The
+world's programs are made a second time with `NR_GROUND` and used only while something lies. The weather's puddles do not need `h9_nr_puddles`. It uses texture
+units 7 and 8; a card with fewer has no snow. `h9_nr_ground_ready` tells client.dll that the ground is drawn, for its footprints. It is for the eye alone: nothing
+moves or collides by it. The GLES and web renderers have only the cvar `h9_nr_ground`, which does nothing there.
+
+People and creatures, with `h9_newrenderer` 1 and `h9_nr_wetmodels` 1 (default, saved): client.dll keeps how much snow and water is on each body
+(`reTS/cl_dll/h9_weather_body.inl`) and hands it over in `cl_entity_t::syncbase`, which nothing else uses: snow 0 to 255 plus 256 times water 0 to 255. The model
+program is made a second time with `NR_GROUND` and used only for a model with some on it. Snow lies on what faces up in the world; its pattern goes by the place on
+the model at rest, sent in texture coordinate 2, so it does not swim when the model moves. Only models drawn solid have it: none on a cloaked or translucent one, and
+none on a player's corpse, which the game draws translucent.
+
+Glass, with the same switch: a solid brush entity drawn translucent has what lies on the ground, on its flat and leaning faces; an upright pane has faint drops and a
+line at its lower edge. client.dll finds the panes and tells when one is gone or back (`reTS/cl_dll/h9_weather_glass.inl`); the ground below then gathers over 75
+seconds, as under any roof that goes away. Sand comes by `h9_nr_ground_sand`. Not seen in a game yet.
+
+Proof, in an index-only repository: it applies plainly at the end of the chain and back. Without `NR_GROUND` the shaders are those before, line for line, but for one
+local variable (`matRefl`) in place of `uMatA.y`.
+Tested in a private game on h9_tsrp_hive with the weather's plugin: the map loads, the programs with `NR_GROUND` build without an error (NVIDIA), and 39.4% of the map's cells
+are found under the sky (364 ms of work, spread over frames). Under a roof the pictures with `h9_nr_ground` 1 and 0 look the same (under 0.1% of the pixels differ by more than 24 of 255). Not seen in a game yet: snow, wet ground, puddles and
+footprints under the open sky. Not tested: a map change, other cards, the cost of a frame.
+
+
+### 2026-12-09 -- engine-h9-ships.patch and mainui-h9-ships.patch (the gate of a city)
+
+What changed: `engine/client/cl_h9ships.c` gets the restricted command `h9_adv_start <adv_map> [character slot]` (a map that starts with `adv_` and holds only
+a-z, 0-9 and _, at most 44 characters). It runs `menu_h9adv_start <map> <slot> <from>`, `<from>` being the server he leaves when that is a plain address, else `-`.
+mainui `menus/H9Ships.cpp`: `H9Ships_Start` takes a gate flag, a slot and a from; it sets the cvars `_h9_gate`, `_h9_gate_slot` and `_h9_gate_from`; the new menu command
+`menu_h9adv_start` checks the `adv_` prefix and that the game has the map, then starts his own game on it. The three cvars are registered in `UI_H9Ships_Init`.
+Why: ARP_H9Gate sends "adv <map> <slot>" (client.dll h9_travel.cpp, `h9go::AdvParse`); the engine had no way to start his own game on a named adventure map.
+Verified: h9chain regenerated both from edited worktrees; every link applies plain, no link is shadowed, the residual is no worse. Not built into a DLL yet; not tried in a game.
+old sha256 ace6ef1805e8b5927cbad1998ca7097d4cb9717bd626d6dff8d9be5e79d3d93c / new 5d02448ba61d4a1b3c69f7df95034335cf249da73380069a9bc2be57faa2466a (engine)
+old sha256 63aac88c2df16db4d7b1824994caf3133e890d4f540b0fb577547860be82c87b / new 9a84d626fbae1f6efc59f3569d3620b00c21825e9b123b2d6031a4ce6c148f89 (mainui)

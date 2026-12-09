@@ -1,0 +1,500 @@
+diff --git a/menus/H9Ships.cpp b/menus/H9Ships.cpp
+new file mode 100644
+index 0000000..0069367
+--- /dev/null
++++ b/menus/H9Ships.cpp
+@@ -0,0 +1,409 @@
++/*
++H9Ships.cpp - "Board your ship"
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++
++// The roleplay plugin ARP_H9Ships leaves the ships that this player may board in addons/amxmodx/data/arp_h9_myships.txt, a line for each:
++// "<number>" "<the map it is on, or nothing>" "<name>" "<where>" "<fuel>" "<1 his own, 0 crew>"
++// Boarding starts the player's own game on that map with the ship's number in _h9_board, and the plugin puts him aboard.
++//
++// A game that is linked to a HAVOC 9 account has the ships of its central characters too, and those it is invited to: the engine asks havoc9.org for them (h9_ships,
++// cl_h9ships.c) and leaves the answer in CENTRAL_FILE, with _h9ships 1. Boarding one of them is the engine's h9_ship_join. When the ship is to run in the player's own game,
++// the engine runs menu_h9ship_start.
++//
++// With one ship the button boards it. With more, or with one that cannot be boarded now, it opens the list. With none it is grey, and says why.
++
++#include "Framework.h"
++#include "Table.h"
++#include "PicButton.h"
++#include "YesNoMessageBox.h"
++#include "utlvector.h"
++#include "H9Ships.h"
++
++#define ART_BANNER   "gfx/shell/head_multi"
++#define SHIPS_FILE   "addons/amxmodx/data/arp_h9_myships.txt"
++#define CENTRAL_FILE "addons/amxmodx/data/h9_central_ships.txt"
++#define ASK_EVERY    10000   // milliseconds, while the list is on the screen
++
++struct h9ship_t
++{
++	int num;
++	char map[64];
++	char name[64];
++	char where[80];
++	char fuel[16];
++	char character[40];
++	int role;       // 0 his own, 1 crew, 2 guest
++	bool central;
++	bool join;      // havoc9.org: it can be boarded now
++	int slot;       // the character's
++
++	bool CanBoard( void ) const { return central ? join : map[0] && EngFuncs::IsMapValid( map ); }
++};
++
++class CMenuH9ShipsModel : public CMenuBaseModel, public CUtlVector<h9ship_t>
++{
++public:
++	void Update() override;
++	void Add( const h9ship_t &ship );
++	void Central( void );
++	int GetColumns() const override { return 5; }
++	int GetRows() const override { return Count(); }
++	const char *GetCellText( int line, int column ) override
++	{
++		switch( column )
++		{
++		case 0: return Element( line ).name;
++		case 1: return Element( line ).character;
++		case 2: return Element( line ).where;
++		case 3: return Element( line ).fuel;
++		case 4: return Element( line ).role == 0 ? L( "Owner" ) : Element( line ).role == 1 ? L( "Crew" ) : L( "Guest" );
++		}
++		return NULL;
++	}
++
++	int characters; // on havoc9.org; -1: not known
++};
++
++// his own first, then those he is crew of, then those he is invited to
++void CMenuH9ShipsModel::Add( const h9ship_t &ship )
++{
++	int at = Count();
++	while( at > 0 && Element( at - 1 ).role > ship.role )
++		at--;
++	InsertBefore( at, ship );
++}
++
++void CMenuH9ShipsModel::Central( void )
++{
++	characters = -1;
++	if( EngFuncs::GetCvarFloat( "_h9ships" ) != 1.0f )
++		return;
++
++	char *afile = (char *)EngFuncs::COM_LoadFile( CENTRAL_FILE, NULL );
++	if( !afile )
++		return;
++
++	char *p = afile;
++	char token[9][256];
++	characters = 0;
++	while(( p = EngFuncs::COM_ParseFile( p, token[0], sizeof( token[0] ))) != NULL )
++	{
++		int words = !strcmp( token[0], "ship" ) ? 9 : !strcmp( token[0], "character" ) ? 4 : !strcmp( token[0], "H9SHIPS" ) ? 3 : 0, i;
++		for( i = 1; i < words && p; i++ )
++			p = EngFuncs::COM_ParseFile( p, token[i], sizeof( token[i] ));
++		if( !p || !words )
++			break;
++		if( words == 4 )
++			characters++;
++		if( words != 9 )
++			continue;
++
++		h9ship_t ship;
++		memset( &ship, 0, sizeof( ship ));
++		ship.central = true;
++		ship.num = atoi( token[1] );
++		ship.slot = atoi( token[2] );
++		Q_strncpy( ship.character, token[3], sizeof( ship.character ));
++		ship.role = !strcmp( token[4], "owner" ) ? 0 : !strcmp( token[4], "crew" ) ? 1 : 2;
++		ship.join = !strcmp( token[5], "join" );
++		Q_strncpy( ship.name, token[6], sizeof( ship.name ));
++		Q_strncpy( ship.where, token[7], sizeof( ship.where ));
++		Q_strncpy( ship.fuel, token[8], sizeof( ship.fuel ));
++		if( ship.num > 0 )
++			Add( ship );
++	}
++	EngFuncs::COM_FreeFile( afile );
++}
++
++void CMenuH9ShipsModel::Update( void )
++{
++	RemoveAll();
++	Central();
++
++	char *afile = (char *)EngFuncs::COM_LoadFile( SHIPS_FILE, NULL );
++	if( !afile )
++		return;
++
++	char *p = afile;
++	char token[6][256];
++	while( true )
++	{
++		int i;
++		for( i = 0; i < 6 && p; i++ )
++			p = EngFuncs::COM_ParseFile( p, token[i], sizeof( token[i] ));
++		if( !p )
++			break;
++
++		h9ship_t ship;
++		memset( &ship, 0, sizeof( ship ));
++		ship.num = atoi( token[0] );
++		Q_strncpy( ship.map, token[1], sizeof( ship.map ));
++		Q_strncpy( ship.name, token[2], sizeof( ship.name ));
++		Q_strncpy( ship.where, token[3], sizeof( ship.where ));
++		Q_strncpy( ship.fuel, token[4], sizeof( ship.fuel ));
++		ship.role = atoi( token[5] ) ? 0 : 1;
++		Q_strncpy( ship.character, L( "On this PC" ), sizeof( ship.character ));
++		if( ship.num > 0 )
++			Add( ship );
++	}
++	EngFuncs::COM_FreeFile( afile );
++}
++
++class CMenuH9Ships : public CMenuFramework
++{
++public:
++	CMenuH9Ships() : CMenuFramework( "CMenuH9Ships" ) { }
++
++	void Show() override;
++	void Draw() override;
++	void Pick( void );
++	void Reload( void );
++	void Board( void );
++
++	CMenuH9ShipsModel model;
++
++private:
++	void _Init() override;
++	void _VidInit() override;
++
++	CMenuTable list;
++	CMenuPicButton *board;
++	CMenuYesNoMessageBox msgBox;
++	int askedAt;
++	char gen[16];
++};
++
++ADD_MENU( menu_h9ships, CMenuH9Ships, UI_H9Ships_Menu );
++
++// this player's own game on that map. num: the ship the local books have there, 0 for a central one
++static void H9Ships_Start( int num, const char *mapname, bool gate = false, int slot = 0, const char *from = "" )
++{
++	UI_H9Ships_Init(); // a ship also starts from a port, with the server browser never opened
++
++	// mapname can be a word of the command that runs now, which is gone once the settings file has run
++	char map[256];
++	Com_EscapeCommand( map, mapname, sizeof( map ));
++
++	if( EngFuncs::GetCvarFloat( "host_serverstate" ))
++		EngFuncs::HostEndGame( "boarding your ship" );
++
++	EngFuncs::CvarSetValue( "deathmatch", 1.0f );
++	EngFuncs::CvarSetValue( "public", 0.0f );
++	UI_LoadScriptConfig();
++	UI_ApplyServerSettings();
++	EngFuncs::PlayBackgroundTrack( NULL, NULL );
++
++	char cmd[1024];
++	snprintf( cmd, sizeof( cmd ), "exec %s\n", EngFuncs::GetCvarString( "lservercfgfile" ));
++	EngFuncs::ClientCmd( true, cmd );
++
++	int players = atoi( UI_GetScriptCvar( "maxplayers" ));
++	if( players < 2 || players > MAX_CLIENTS )
++		players = 64;
++
++	// that game's name; the engine gives him his own back when it ends (SV_H9ShipName)
++	EngFuncs::CvarSetStringF( "_h9_shipname", "%s's ship", EngFuncs::GetCvarString( "name" ));
++	// as CMenuCreateGame::Begin starts a map
++	EngFuncs::CvarSetValue( "_h9_board", num );
++	// the gate of a city: the plugin puts him on the far side of it, with the character of that slot, and knows the way back (ARP_H9Gate)
++	EngFuncs::CvarSetValue( "_h9_gate", gate ? 1.0f : 0.0f );
++	EngFuncs::CvarSetValue( "_h9_gate_slot", gate ? (float)slot : 0.0f );
++	EngFuncs::CvarSetString( "_h9_gate_from", gate ? from : "" );
++	snprintf( cmd, sizeof( cmd ), "disconnect;menu_connectionprogress localserver;wait;wait;wait;maxplayers %i;latch;map %s\n", players, map );
++	EngFuncs::ClientCmd( false, cmd );
++}
++
++// menu_h9ship_start <ship> <map>: havoc9.org says that the ship runs in this game (cl_h9ships.c)
++static void H9Ships_Start_f( void )
++{
++	const char *map = EngFuncs::CmdArgv( 2 );
++
++	if( atoi( EngFuncs::CmdArgv( 1 )) < 1 || !map[0] )
++		return;
++	if( !EngFuncs::CheckGameDll() || !EngFuncs::IsMapValid( map ))
++	{
++		UI_ShowMessageBox( L( "This game does not have the map for open space." ));
++		return;
++	}
++	H9Ships_Start( 0, map );
++}
++ADD_COMMAND( menu_h9ship_start, H9Ships_Start_f );
++
++// menu_h9adv_start <map>: the gate of a city sends this player to an adventure map of his own game (cl_h9ships.c, h9_adv_start)
++static void H9Adv_Start_f( void )
++{
++	const char *map = EngFuncs::CmdArgv( 1 );
++
++	const char *from = EngFuncs::CmdArgv( 3 );
++
++	if( strncmp( map, "adv_", 4 ))
++		return;
++	if( !EngFuncs::CheckGameDll() || !EngFuncs::IsMapValid( map ))
++	{
++		UI_ShowMessageBox( L( "This game does not have that adventure map." ));
++		return;
++	}
++	H9Ships_Start( 0, map, true, atoi( EngFuncs::CmdArgv( 2 )), strcmp( from, "-" ) ? from : "" );
++}
++ADD_COMMAND( menu_h9adv_start, H9Adv_Start_f );
++
++static void H9Ships_Go( const h9ship_t &ship )
++{
++	if( !ship.central )
++	{
++		EngFuncs::CvarSetStringF( "_h9join_next", "%s %s", L( "Boarding" ), ship.name ); // the join screen's head (menus/ConnectionProgress.cpp)
++		H9Ships_Start( ship.num, ship.map );
++		return;
++	}
++	char cmd[64];
++	snprintf( cmd, sizeof( cmd ), "h9_ship_join %d %d\n", ship.num, ship.slot );
++	EngFuncs::ClientCmd( false, cmd );
++}
++
++void CMenuH9Ships::Show( void )
++{
++	CMenuFramework::Show();
++	askedAt = 0;
++	Reload();
++	list.SetCurrentIndex( 0 );
++	Pick();
++}
++
++void CMenuH9Ships::Reload( void )
++{
++	int num = 0, i = list.GetCurrentIndex();
++	if( model.IsValidIndex( i ))
++		num = model[i].num;
++	Q_strncpy( gen, EngFuncs::GetCvarString( "_h9ships_gen" ), sizeof( gen ));
++	model.Update();
++	for( i = 0; num && i < model.Count(); i++ )
++	{
++		if( model[i].num == num )
++		{
++			list.SetCurrentIndex( i );
++			break;
++		}
++	}
++	Pick();
++}
++
++void CMenuH9Ships::Draw( void )
++{
++	if( !askedAt || uiStatic.realTime - askedAt > ASK_EVERY )
++	{
++		askedAt = uiStatic.realTime;
++		UI_H9Ships_Ask();
++	}
++	if( strcmp( gen, EngFuncs::GetCvarString( "_h9ships_gen" )))
++		Reload();
++
++	CMenuFramework::Draw();
++
++	const char *text = EngFuncs::GetCvarString( "_h9ship_text" );
++	if( text[0] )
++	{
++		int r, g, b;
++		UnpackRGB( r, g, b, uiColorHelp );
++		EngFuncs::DrawSetTextColor( r, g, b );
++		EngFuncs::DrawConsoleString( uiStatic.xOffset + 360 * uiStatic.scaleX, uiStatic.yOffset + 702 * uiStatic.scaleY, text );
++	}
++}
++
++void CMenuH9Ships::Pick( void )
++{
++	int i = list.GetCurrentIndex();
++	board->SetGrayed( !model.IsValidIndex( i ) || !model[i].CanBoard( ));
++}
++
++void CMenuH9Ships::Board( void )
++{
++	int i = list.GetCurrentIndex();
++	if( model.IsValidIndex( i ) && model[i].CanBoard( ))
++		H9Ships_Go( model[i] );
++}
++
++void CMenuH9Ships::_Init( void )
++{
++	banner.SetPicture( ART_BANNER );
++	AddItem( banner );
++
++	board = AddButton( L( "Board" ), L( "Go aboard the ship you picked. A stashed ship is brought out at a spaceport first" ), "gfx/shell/btn_h9_board", VoidCb( &CMenuH9Ships::Board ));
++	board->onReleasedClActive = msgBox.MakeOpenEvent();
++	AddButton( L( "Done" ), nullptr, PC_DONE, VoidCb( &CMenuH9Ships::Hide ));
++
++	msgBox.SetMessage( L( "Starting a new game will exit any current game, OK to exit?" ));
++	msgBox.onPositive = VoidCb( &CMenuH9Ships::Board );
++	msgBox.Link( this );
++
++	list.SetCharSize( QM_SMALLFONT );
++	list.SetupColumn( 0, L( "Ship" ), 0.26f );
++	list.SetupColumn( 1, L( "Character" ), 0.2f );
++	list.SetupColumn( 2, L( "Where" ), 0.34f );
++	list.SetupColumn( 3, L( "Fuel" ), 0.08f );
++	list.SetupColumn( 4, NULL, 0.12f );
++	list.SetModel( &model );
++	list.onChanged = VoidCb( &CMenuH9Ships::Pick );
++	AddItem( list );
++}
++
++void CMenuH9Ships::_VidInit( void )
++{
++	list.SetRect( 360, 230, -20, 465 );
++}
++
++void UI_H9Ships_Init( void )
++{
++	EngFuncs::CvarRegister( "_h9_board", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate_slot", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate_from", "", 0 );
++	EngFuncs::CvarRegister( "_h9_shipname", "", 0 );
++}
++
++// asks havoc9.org, when this engine can
++void UI_H9Ships_Ask( void )
++{
++	if( EngFuncs::GetCvarString( "_h9ships_gen" )[0] )
++		EngFuncs::ClientCmd( false, "h9_ships\n" );
++}
++
++int UI_H9Ships_Count( void )
++{
++	menu_h9ships->model.Update();
++	return menu_h9ships->model.Count();
++}
++
++// for the button when there is none
++const char *UI_H9Ships_Why( void )
++{
++	if( !EngFuncs::CheckGameDll( ))
++		return L( "This game cannot run a ship" );
++	if( menu_h9ships->model.characters == 0 )
++		return L( "You have no character yet. Make one on a roleplay server" );
++	if( menu_h9ships->model.characters > 0 )
++		return L( "None of your characters has a ship. Buy one at a spaceport" );
++	if( EngFuncs::GetCvarFloat( "_h9ships" ) == 3.0f )
++		return L( "havoc9.org does not answer, and you have no ship on this PC" );
++	return L( "You have no ship yet. Buy one at a spaceport" );
++}
++
++void UI_H9Ships_Board( void )
++{
++	bool one = UI_H9Ships_Count() == 1 && menu_h9ships->model[0].CanBoard( );
++	// the list says how it goes while havoc9.org is asked
++	if( !one || menu_h9ships->model[0].central )
++		UI_H9Ships_Menu();
++	if( one )
++		H9Ships_Go( menu_h9ships->model[0] );
++}
+diff --git a/menus/H9Ships.h b/menus/H9Ships.h
+new file mode 100644
+index 0000000..630e4bc
+--- /dev/null
++++ b/menus/H9Ships.h
+@@ -0,0 +1,9 @@
++// "Board your ship" (H9Ships.cpp)
++#pragma once
++
++void UI_H9Ships_Init( void );
++void UI_H9Ships_Menu( void );
++void UI_H9Ships_Board( void );
++int UI_H9Ships_Count( void );
++void UI_H9Ships_Ask( void );
++const char *UI_H9Ships_Why( void );
+diff --git a/menus/ServerBrowser.cpp b/menus/ServerBrowser.cpp
+index 4f7e1be..7323713 100644
+--- a/menus/ServerBrowser.cpp
++++ b/menus/ServerBrowser.cpp
+@@ -29,6 +29,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "SpinControl.h"
+ #include "StringArrayModel.h"
+ #include "DropDown.h"
++#include "H9Ships.h"
+ 
+ #define ART_BANNER_INET     "gfx/shell/head_inetgames"
+ #define ART_BANNER_LAN      "gfx/shell/head_lan"
+@@ -488,6 +489,9 @@ public:
+ 
+ 	CMenuPicButton *joinGame;
+ 	CMenuPicButton *createGame;
++	CMenuPicButton *boardShip;
++	void UpdateShips( void );
++	char m_szShipsGen[16]; // H9: _h9ships_gen as the button last saw it
+ 	CMenuPicButton *refresh;
+ 	CMenuPicButton *viewGameInfo;
+ 	CMenuPicButton *favorite;
+@@ -1230,8 +1234,19 @@ void CMenuServerBrowser::AddServer( void )
+ UI_Background_Ownerdraw
+ =================
+ */
++// H9: "Board your ship" is grey without a ship, and says why
++void CMenuServerBrowser::UpdateShips( void )
++{
++	Q_strncpy( m_szShipsGen, EngFuncs::GetCvarString( "_h9ships_gen" ), sizeof( m_szShipsGen ));
++	bool none = !UI_H9Ships_Count() || !EngFuncs::CheckGameDll();
++	boardShip->SetGrayed( none );
++	boardShip->szStatusText = none ? UI_H9Ships_Why() : NULL;
++}
++
+ void CMenuServerBrowser::Draw( void )
+ {
++	if( strcmp( m_szShipsGen, EngFuncs::GetCvarString( "_h9ships_gen" )))
++		UpdateShips();
+ 	CMenuFramework::Draw();
+ 
+ 	// H9: havoc9.org's list was read, or changed, after the rows were made (cl_h9auth.c)
+@@ -1275,6 +1290,7 @@ CMenuServerBrowser::Init
+ */
+ void CMenuServerBrowser::_Init( void )
+ {
++	UI_H9Ships_Init();
+ 	AddItem( banner );
+ 
+ 	joinGame = AddButton( L( "Join game" ), nullptr, PC_JOIN_GAME, VoidCb( &CMenuServerBrowser::JoinGame ), QMF_GRAYED );
+@@ -1290,6 +1306,10 @@ void CMenuServerBrowser::_Init( void )
+ 		UI_CreateGame_Menu();
+ 	});
+ 
++	// H9: his ships, on this PC and on havoc9.org (H9Ships.cpp)
++	boardShip = AddButton( L( "Board your ship" ), nullptr, "gfx/shell/btn_h9_board", UI_H9Ships_Board );
++	boardShip->onReleasedClActive = UI_H9Ships_Menu;
++
+ 	viewGameInfo = AddButton( L( "View game info" ), nullptr, PC_VIEW_GAME_INFO, VoidCb( &CMenuServerBrowser::ViewGameInfo ), QMF_GRAYED );
+ 	favorite = AddButton( L( "Favorite" ), nullptr, PC_FAVORITE, VoidCb( &CMenuServerBrowser::FavoriteServer ), 0, 'o' );
+ 	refresh = AddButton( L( "Refresh" ), nullptr, PC_REFRESH, VoidCb( &CMenuServerBrowser::RefreshList ) );
+@@ -1584,6 +1604,8 @@ void CMenuServerBrowser::Show()
+ 			ParseServerListFromFile( "history_servers.lst", historyList );
+ 	}
+ 
++	UI_H9Ships_Ask();
++	UpdateShips();
+ 	RealignButtons();
+ 
+ 	// clear out server table

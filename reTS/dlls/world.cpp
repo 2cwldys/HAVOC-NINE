@@ -503,6 +503,9 @@ void CWorld::Spawn()
 	g_flWeaponCheat = CVAR_GET_FLOAT("sv_cheats"); // @0xe448f: the cheat gates read this until the next map
 }
 
+void H9SubBsp_Precache(); // h9_subbsp.cpp
+void H9Push_MapStart(); // func_break.cpp
+
 void CWorld::Precache()
 {
 	// Flag this entity for removal if it's not the actual world entity.
@@ -511,6 +514,11 @@ void CWorld::Precache()
 		UTIL_Remove(this);
 		return;
 	}
+
+	H9Push_MapStart();
+
+	// H9: the sub-BSPs this map may place (ships, areas): precached now, so clients build their lightmaps at sign-on
+	H9SubBsp_Precache();
 
 	g_pLastSpawn = NULL;
 

@@ -200,6 +200,22 @@ inline CtxLayout BuildLayout(const Model& md, int sw, int sh, int charH, float u
 	return L;
 }
 
+// The menu away from its own place, by what the engine part says
+inline void ShiftLayout(CtxLayout& L, int dx, int dy)
+{
+	IRect* parts[] = {&L.panel, &L.title, &L.line};
+	for (IRect* r : parts)
+	{
+		r->x += dx;
+		r->y += dy;
+	}
+	for (int i = 0; i < L.n; i++)
+	{
+		L.row[i].x += dx;
+		L.row[i].y += dy;
+	}
+}
+
 // the keys the menu takes
 enum KeyId
 {
@@ -215,8 +231,9 @@ struct Ui
 	char out[4][40]; // commands to send
 	int nout;
 	bool wantClose;  // the player closed the menu: its command is in the queue and the engine part takes it down
+	int dx, dy;      // how far the menu is from its own place (Reset leaves it: a menu's next page lies where the last one did)
 
-	Ui() { Reset(); }
+	Ui() : dx(0), dy(0) { Reset(); }
 
 	void Reset()
 	{
@@ -335,6 +352,7 @@ struct Painter
 	Painter(CtxCanvas& c, const Model& m, const Ui& u, float t, const IRect& safe, float userScale) : cv(c), md(m), ui(u), now(t)
 	{
 		L = BuildLayout(m, c.Width(), c.Height(), c.CharH(), userScale, safe, true);
+		ShiftLayout(L, u.dx, u.dy);
 	}
 
 	void Txt(int x, int y, const char* s, const Col& c, int maxX) { cv.Text(x, y, maxX, s, c.r, c.g, c.b); }

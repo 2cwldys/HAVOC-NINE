@@ -1945,6 +1945,17 @@
 	message(string) : "Line when it starts" : : "Default: Hold this position for N seconds"
 	music(string) : "Music" : : "Its track while it runs (then quiet for 4 s when it is held, then the exploring track): an mp3 in sound/music (rachels_song.mp3), looped for every player in the strike; empty: the exploring track plays on"
 ]
+@SolidClass base(Targetname) = msarea_transition : "Adventure exit (msscript): a volume that leads to another map. It glows purple by itself. One player alone travels after a few seconds, several vote. Its name is also the name of the entrance here: ms_player_spawn"
+[
+	destname(string) : "Name of the place it leads to" : : "As players read it; empty: made from the map's name"
+	destmap(string) : "Map it leads to" : : "Without .bsp; empty: back to the map the players came from"
+	desttrans(string) : "Entrance there" : : "The message of the ms_player_spawn spots on that map"
+	master(string) : "Shut until" : : "strike: the strike is complete; the name of a strike entity: that one is done; any other name: it is fired. A fire of the exit's own name opens it too. Empty: always open"
+]
+@PointClass size(-16 -16 -36, 16 16 36) color(180 60 255) base(Angles) = ms_player_spawn : "Adventure entrance (msscript): a spot where players stand who came from another map. Place several with the same name, 48 units apart"
+[
+	message(string) : "Entrance it belongs to" : : "The desttrans of the exit on the other map; as a rule the name of the exit beside it"
+]
 @PointClass size(-16 -16 0, 16 16 32) color(80 220 120) base(Targetname, Target, Angles) = info_ms_cache : "Adventure supply cache (msscript): opened with USE, it gives health and ammo; its target fires when it is first opened"
 [
 	when(choices) : "Starts" : "start" : "What starts it besides a fire by its name (a trigger, a button or a door that targets it, or a strike entity's target)" =
@@ -1963,6 +1974,37 @@
 		0 : "No"
 	]
 	uses(string) : "Uses" : "player" : "player: once for each character; or a number of uses in all"
+]
+// Ships (docs\ARP_SHIPS.txt, docs\SPACEDOCK_MEASUREMENTS.txt). What has no class of its own:
+//   in the BSP that info_h9_subbsp places: the key h9_when on any entity: docked (only while the ship stands in a bay), sealed (in
+//   flight, or placed outside a bay), flight (in flight only). A name that begins with @ is one of the host map's
+//   in a ship's BSP: info_target named ship_terminal, ship_cargo, ship_fuel, ship_boarding, ship_crate_1 (_2 ... up to 16),
+//   ship_exhaust... (up to 4)
+//   in open space: func_conveyor whose name begins with stars_ (up to 8), seen only while the ship flies
+@PointClass size(-16 -16 -16, 16 16 16) color(160 110 255) base(Targetname, RenderFields) = info_h9_subbsp : "Second BSP (H9): places another BSP, a ship or an area, at this point, with its own entities. Firing it removes it and everything it placed. It cannot be turned"
+[
+	bsp(string) : "BSP file" : "maps/ships/cargoship.bsp" : "Required. One that a plugin or a command places later is listed in maps/<map>_subbsp.txt"
+	instance(string) : "Instance name" : : "Put before the names of the BSP's entities (ship_1 makes door ship_1_door), so that two copies do not trigger each other"
+]
+@PointClass size(-32 -32 0, 32 32 16) color(255 190 60) base(Targetname) = info_h9_dock : "Landing bay (H9): the middle of the pad, on its floor. A ship is centred over it, its lowest point at this height. Build the pad along x"
+[
+	bay(integer) : "Bay number" : 1 : "Required. 1 or more, different for every bay of the map"
+	size(string) : "Length width height" : : "What is free over the pad (2400 1056 706). A larger ship does not land; empty: any size"
+	maxclass(choices) : "Largest class" : "any" : "The largest class of ship the ship plugin lands here" =
+	[
+		"any" : "Any"
+		"S" : "S"
+		"M" : "M"
+		"L" : "L"
+		"XL" : "XL"
+	]
+	exit(target_destination) : "Exit" : : "An entity where people are put who are moved off the pad; empty: the nearest free floor beside the ship"
+	gate(target_destination) : "Gate" : : "The name of the doors (func_door, func_door_rotating) of a roof over the pad: they open before a ship comes down or lifts off and shut after it"
+	space(choices) : "Open space" : 0 : "Yes: no pad but a place in open space, where a ship is put at once, with its doors shut" =
+	[
+		0 : "No"
+		1 : "Yes"
+	]
 ]
 @PointClass size(-8 -8 0, 8 8 16) base(PlayerClass, Targetname) = info_teleport_destination : "Teleport destination" []
 

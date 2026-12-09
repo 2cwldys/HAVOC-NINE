@@ -61,7 +61,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
   * THE NEEDS, at the top right: the second HUD holds a line for each need that is on, for a living player whose
     character has loaded. ARP has two, hunger and thirst (ARP_HungerMod; arp_hunger_enabled and arp_thirst_enabled, 1 in the plugin
     and in the shipped arp.cfg): the text "Hunger: 42%" and "Thirst: 18%", 0 (fed, quenched) to 100, and from 90 the lines "Starving"
-    (hunger: no salary, as in stock ARP) and "Dehydrated" (thirst is only a meter) under them. Both come back when a character joins again: hunger is a column of ARP's users table, and thirst is
+    (hunger: no salary, as in stock ARP) and "Dehydrated" (thirst) under them; with arp_h9_starve 1 both at 100 hurt (docs\ARP_H9_ADDITIONS.txt, 3.5). Both come back when a character joins again: hunger is a column of ARP's users table, and thirst is
     kept in a table of its own, arp_h9_thirst, under the same key (arp_h9_thirst_keep, 1 in the plugin and in the shipped arp.cfg; 0 starts every join at 0); a death sets both to 0, and nothing
     counts the time a character was away. A player with panels sees a panel headed "Needs" at the top right (arp_hud2_x 1.0 and _y 0.0 put it
     there) with a row for each need: its label, a bar and the number. The bar fills to the value and is green at 0,
@@ -80,6 +80,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     cone of about 14 degrees from the eye, tried four times a second; the item nearest the middle of it wins, and nothing shows while the crosshair
     is on a player, an NPC or a property door (they name themselves): the world, a wall or a prop the crosshair is on does not hide it. The same for the items a map has
     put on the floor (ARP_Core.sma, H9_AimedItem, GetMsg).
+    The items of the adventure on the ground (msscript_item: what monsters, chests and players leave) are named the same way, by their whole name ("Sound AK47"), and "Press use" shows
+    from within 100 units. They also get the picture and the glow of the next two points (H9_GearSweep; ORIGIN 95). One that shines in the colour of its quality keeps that light.
     A game that says _h9vgui 7 and has the HUD as panels is also sent the item's picture, a line of the kind HUDK_ICON ("icon:<the item's name>"),
     and draws it above the notice (the sheet sprites/h9_arpicons.spr: docs\ARP_INVENTORY_WINDOW.txt, 4; cl_h9_arphud_icon 0 leaves it out).
     arp_h9_itemhover (1 by default) switches it: 0 is stock Apollo RP, which says nothing of a dropped item.
@@ -92,6 +94,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     every second and a half that fades out by itself, for arp_h9_itemglow_time (12) seconds, the last three of them shrinking, so that it shows in a dark corner and is easy to find and pick
     up. It is a message to the players who can see the pack (ARP_Core.sma, H9_ItemGlowStart, H9_ItemGlowBeat, H9_ItemGlowPulse; ORIGIN 28) and no entity, so it costs the entity table nothing;
     arp_h9_itemglow_radius (200 units) and arp_h9_itemglow_color ("180 60 255", red green blue) set the light. A pack a map places never glows. arp_h9_itemglow 0 is stock Apollo RP.
+    A dropped ship deed and a dropped smuggler's transponder have models of their own (arp_h9_itemmodels, configs\arp\itemmodels.ini); 0: the backpack.
   * WHAT A PLAYER LOOKS AT, THE PLAQUE (arp_h9_plaque, 1 by default). A property door, an NPC and a player each say what they are, within 100 units, as the look-at line always
     did. ARP_Core's GetMsg builds it each time the look-at runs and sends it in the notice HUD. A player with panels (arp_hud4_type 2, which the shipped arp.cfg sets) sees a
     PLAQUE: a plate of one width on H9's purple art in the notice's place (the middle of the screen, low, clear of the crosshair), its heading in upper case with a rail under it,
@@ -109,6 +112,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
       Minister, the M- ranks too), INSURGENCY for a letter of arp_h9_insurgent_access (i: the Insurrection's ranks hold it), ADMINISTRATION for the admin letter alone (an
       Administrator), anyone else CIVILIAN (PROLETARIAN while team play runs). A player who is not alive is not described. A bot, a roaming citizen of tsrp_roambots, has no job: while team play runs (below) its team field gives
       the line, PROLETARIAN for a citizen and INSURGENCY while an insurgency lasts; without team play it reads CIVILIAN as it always did.
+      With arp_h9_plaque_level 1 a LEVEL line stands after the job: the level and the title of the adventure character in play ("12 Gunslinger"), as msscript works them out from
+      the skills. A disguise, which hides the job, does not hide it. A bot has none.
     - STABILITY. A player who keeps looking at the same thing is left alone for a quarter of a second at a time, and the core sends the same lines again only every 1.5 seconds; every
       door of one property gives the same lines, so looking from one part of a door, or from one door of a property to another, changes nothing on the screen. A plaque that changes
       (another property, an owner who has just bought) is drawn again in place and does not fade out between. It stays 2.5 seconds after the last message and then fades. The game
@@ -238,21 +243,21 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
      one; .civilians puts them back. Hurt a citizen as a Proletarian: it fights back. arp_teamplay 0 and a map change give back the map as it was.
   9. Pay (ORIGIN item 49). arp_h9_pay_dump in the server's console prints one PAY line (the percent, the way: core, the file, how many job lines, how many jobs) and a JOB line for each job: its row,
      its pay.ini line ("-" for none), what it is paid and what the core says (the last two agree when the way is core). On h9_tsrp_hive with the live database: Unemployed row=5 ini=0 paid=0 core=0, and
-     the HUD of an Unemployed character says Salary: $0/hr and his bank does not move at a payday (every 60 seconds; the HUD's Payday counts the seconds down), while a Citizen's rises by 10. Type
-     arp_h9_pay_percent 50 in the server's console: within a few seconds a Citizen's HUD and arp_joblist say 5, and the next payday adds 5; 100 gives the 10 back. A line  "Citizen" 12  in pay.ini and a
-     map change: 12 on the HUD and 12 paid. A name that is no job (a typo) is one line in the AMX Mod X log, [ARP] pay: pay.ini line N: ..., and does nothing.
+     the HUD of an Unemployed character says Salary: $0/hr and his bank does not move at a payday, while a Citizen's HUD says $600/hr and, with arp_h9_payday 1, his bank rises by 10 every minute. Type
+     arp_h9_pay_percent 50 in the server's console: within a few seconds a Citizen's HUD says $300/hr and arp_joblist 5, and a minute earns 5; 100 gives the 10 back. A line  "Citizen" 12  in pay.ini and a
+     map change: $720/hr on the HUD and 12 for a minute. A name that is no job (a typo) is one line in the AMX Mod X log, [ARP] pay: pay.ini line N: ..., and does nothing.
 
 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 55
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 112
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
-  apollo-rp\H9.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
+  apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
                               H9-arpneeds.patch, H9-arpthirst.patch, H9-arpitemhover.patch, H9-arpinventory.patch, H9-arpitemicon.patch, H9-arpweapons.patch, H9-arpplaque.patch,
                               H9-arpitemworld.patch, H9-arpcuff.patch, H9-arpowner.patch, H9-arpiconfix.patch, H9-arpteams.patch, H9-arpteamnotice.patch, H9-arpitemglow.patch, H9-arppay.patch, H9-arpzones.patch, H9-arpthirstkeep.patch, H9-arpctx.patch, H9-arprecruit.patch,
-                              H9-arpsiege.patch
+                              H9-arpsiege.patch, H9-arpspace.patch
                               the changes as diffs against the files before each (the first against upstream)
   docs\ARP_CONTENT.txt        the setting, the jobs, the items and the NPCs of H9's maps (section 8: jobs by map)
   docs\H9_VGUI.txt, 1e        the panels
@@ -318,8 +323,10 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
       characters and items for that map). H9's maps do not use them, and nothing here has been run in a game.
 
   WHAT A JOB PAYS (ARP_PayScale; ORIGIN item 49)
-    A salary is the credits a job is paid into the BANK at each payday. ARP_Core's loop pays on every 60th pass and a pass takes 2 - arp_performance / 100 seconds, so every 60 seconds at the
-    shipped arp_performance 100: a salary of 10 is 10 a minute. The "$/hr" and "$/h" of the HUD, /menu and the employment offer are upstream's wording for it; nothing a player reads is renamed.
+    A salary is the credits a job earns in one minute: a salary of 10 is 600 an hour, and the HUD, /menu and the employment offer say $600/hr. The minutes are added up and go to the BANK
+    together at each payday, every arp_h9_payday minutes (configs\arp\arp.cfg, 60), which the HUD's "Payday: 60m" counts down in real minutes. A character that leaves the server, or is put
+    aside for another one, gets what was earned until then. If the server crashes, what was earned since the last payday is lost.
+    arp_h9_payday 0 is stock Apollo RP: a payday every 60th pass of ARP_Core's loop (60 seconds at the shipped arp_performance 100), counted as "60m", with "/hr" for what one of them pays.
     A job's row in the map's jobs table is its base salary. configs\arp\maps\<map>\pay.ini (else configs\arp\pay.ini), read when the map loads, may give a job another one:
         "Citizen" 12
     One job to a line, the name as arp_joblist lists it (compared whole and without regard to case), a whole number from 0 to 100000000. A line that starts with ; is a comment. Lines are read 127
@@ -408,6 +415,11 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
   and with all of them off the server plays stock ARP: the classic text menus for everybody, also for H9 clients, no cell limit or stacks, "$" and cash, no
   hover line. configs\arp\arp.cfg lists them with their shipped values; COMMANDS.txt describes each; ORIGIN.txt (the item in brackets) says what it changed.
 
+  ALL OF THEM AT ONCE: arp_h9 0 in configs\arp\arp.cfg and a map change (the plugin ARP_H9Switch, item 71). Every switch below is then held at its stock value, whatever else
+  sets it; arp_h9_state says which switches are not at theirs. The table it works from is in include\ApolloRP_H9Cfg.inc, and tools\check_arp_docs.py fails when an arp_h9_ cvar is
+  missing from it. Not touched: the mended faults (arp_h9_zonefix among them), hunger and the look-at line over players (stock Apollo RP has both), arp_account_wait (which
+  character is a player's own) and arp_mapsql_autoload (a map's jobs and properties).
+
     ADDITION (ORIGIN item)                           SWITCH (shipped value)                OFF GIVES
     ARP's menus as H9 panels (14, 29)                arp_h9_vgui (1), and the player's      the classic AMX Mod X text menu, for everybody
                                                      cl_h9_arpvgui, the server's h9_vgui
@@ -457,9 +469,29 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     solid props: an invisible box on every           arp_h9_propclip (1; the plugin's      0: stock: the file is not read and no entity is made; the
     ts_model prop that a map left with no            own default is 0), and the map's      props are points again, as the map made them
     collision (48)                                   propclip.ini (a file)
+    uniforms: items that put a faction's model on    arp_h9_uniforms (1; the plugin's       0: stock: the uniform items say so and do nothing; a worn one
+    through the model force (70)                     own default is 0), uniforms.ini;       comes off. arp_h9_uniforms_disguise 0: the smugglers' copies
+                                                     arp_h9_uniforms_disguise (1)           are their own faction's alone (docs\ARP_UNIFORMS.txt)
     team play: TS's team rules, three teams, a       arp_teamplay (0), a map change         stock: ARP touches no team and sets nothing of TS's: the map's rules,
     player on the team of his job (43)               arp_teamplay_on is its state, set by   team list and friendly fire stay as the server has them; the plaque
                                                      ARP_TS (not a switch)                  reads the job's letters alone, a citizen reads Civilian
+    a living player stays in play when his job       arp_h9_team_inplay (1; the plugin's    0: TS's own rule, out of play for the respawn time
+    moves him to another team                        own default is 0)
+    a red mark over an enemy faction's heads         arp_h9_marks (1; plugin 0),            0: no marks (docs\ARP_SIEGE.txt, 9)
+                                                     arp_h9_marks_height (52),
+                                                     arp_h9_marks_scale (0.25)
+    the stars of a wanted player over his head       arp_h9_marks_stars (1; plugin 0)       0: none (docs\ARP_WANTED.txt)
+    the red mark over one his own faction wants     arp_h9_marks_wanted (1; plugin 0)      0: hostile factions only (needs the stars)
+    each faction in its own models                   arp_h9_forcemodel (1; plugin 0),       0: everyone's own model (docs\ARP_SIEGE.txt, 8)
+                                                     arp_h9_models_msr, arp_h9_models_ins,
+                                                     arp_h9_models_pro (the lists),
+                                                     arp_h9_pro_anymodel (0)
+    the claimant of a Proletarian town leads its     arp_h9_claimant_job, and the letters   "" each: nothing is given (docs\ARP_SIEGE.txt, 7)
+    protection jobs                                  arp_h9_claimant_right (plugin "")
+    the job a bot's plaque names, by its team (67)   arp_h9_bot_jobs (plugin "")            "": bots show Unemployed
+    a box for props with no line of their own        arp_h9_propclip_auto (plugin "")       "": only the props propclip.ini names
+    characters in HAVOC 9's central database         arp_h9_central (1),                    0: the server's own database and its own admins
+                                                     arp_h9_central_debug (0)               (docs\ARP_CENTRAL.txt)
     the HUD as panels, the needs and notice (21, 26) arp_hud_panel (1)                      the text HUD (hudmessages) for everybody
     hunger (stock ARP) as a needs panel (26)         arp_hunger_enabled (1)                 no hunger
     thirst (27)                                      arp_thirst_enabled (1)                 no thirst
@@ -477,6 +509,13 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     recruiting offices (NPC type recruiter): a       arp_h9_recruit (1), arp_h9_recruit_wait   0: an office says it is not hiring; a player
     Proletarian joins the Republic or the            (300)                                 joins by an employment offer only
     Insurrection, a member leaves it (51)
+    the recruiting offices' free equipment for       arp_h9_enlist (30), arp_h9_enlist_kit   0: an office gives a uniform only
+    members, once in 30 minutes (87)
+    ARP_H9Ranks: reputation with the Republic and    arp_h9_ranks (0; arp.cfg 1) and        0: a recruiter offers his entry post alone; what
+    the Insurrection, and the ranks it opens at      arp_h9_ranks_*; ranks.ini              was earned stays saved
+    their recruiters (docs\ARP_FACTIONS.txt, 1b; 94)
+    a higher rank removes a lower one from his       arp_h9_ranks_remove (0; arp.cfg 1),   0: no such entry in the use key's menu; a time
+    side with the use key's menu (ARP_H9Ranks)       arp_h9_ranks_removed (7 days)         that runs already goes on
     what a job is paid: a percent for every          arp_h9_pay_percent (100), the map's   100 and no pay.ini: stock, every job is paid
     salary, a line of pay.ini for a job (49)         pay.ini (a file)                      what its row says; not listed in plugins.ini:
                                                                                            the same
@@ -487,6 +526,12 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     town is in siege, who holds it and who claimed   (0), arp_h9_town_hand (1); the map's   and their log stay as they are. Not listed in
     it (52)                                          siege.ini (a file)                     plugins.ini: no sieges, and ARP_SiegeClaim,
                                                                                             ARP_SiegeDoors and ARP_SiegeAlarm idle
+    ARP_Siege's Writ of Cassus Belli: an item with   arp_h9_siege_writ (1; plugin 0),       0: no such item, no row at the recruiters and the
+    which a member of a faction starts the siege of  arp_h9_siege_writ_cost (100000),       dealers; only the admins start sieges. Saved
+    the town he stands in; sold by the recruiters    arp_h9_siege_writ_minutes (30),        writs are kept (docs\ARP_SIEGE.txt, 15)
+    and the Black Market. Only on an enemy's town,   arp_h9_siege_writ_wait (180),
+    with enough of its holders there, every 3 hours  arp_h9_siege_writ_war (1),
+                                                     arp_h9_siege_writ_holders (2); npcs.ini
     ARP_SiegeClaim: the claim console of each town   arp_h9_claim (1),                      0: no console, prop, ring, hold or bar (all gone
     (siege.ini's claim lines): hold E on it under    arp_h9_claim_secs (30); siege.ini      within a second); nothing is written anywhere.
     an orange bar to claim a town in siege (52)                                             Not listed in plugins.ini: the same (a town then
@@ -498,15 +543,62 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     town hires (53)                                  arp_h9_holder_names (1),               cores' two questions get no answer (stock)
                                                      arp_h9_holder_hud (1),
                                                      arp_h9_holder_hire (1),
+                                                     arp_h9_holder_recruit (1),
                                                      arp_h9_cops_pro ("o"); siege.ini
     ARP_SiegeAlarm: the siege mode's siren and a     arp_h9_siege_alarm (1),                arp_h9_siege_alarm 0: no siren, no banner, no
     banner while a town is in siege; the roam        arp_h9_siege_alarm_vol (0.3),          task (a running one stops within a second).
-    citizens risen as insurgents for that time       arp_h9_siege_alarm_every (20),         arp_h9_siege_bots 0: the citizens are never
+    citizens armed for both sides for that time      arp_h9_siege_alarm_every (20),         arp_h9_siege_bots 0: the citizens are never
     (52)                                             arp_h9_siege_alarm_msg,                raised by a siege. Not in plugins.ini: both.
                                                      arp_h9_siege_alarm_scope (0),
                                                      arp_h9_siege_alarm_rgb,
                                                      arp_h9_siege_alarm_town_rgb,
-                                                     arp_h9_siege_bots (1)
+                                                     arp_h9_siege_bots (1),                 arp_h9_siege_places 0: the bots of a siege fight
+                                                     arp_h9_siege_places (1);               wherever they are in the city
+                                                     siege_spots.ini
+    ARP_H9Ships: ships players buy and fly           arp_h9_ships (1)                       0: no port NPCs, no items, no tables
+    (docs\ARP_SHIPS.txt)
+    ARP_H9Factions: factions that players make       arp_h9_factions (0; arp.cfg 1)         0: only the built-in sides; what was saved stays
+    (docs\ARP_FACTIONS.txt)
+    ARP_H9Wanted: bounties, crimes and the law of a  arp_h9_wanted, arp_h9_town_law         0: no bounties; only the police are the law
+    town (docs\ARP_WANTED.txt)                       (0; arp.cfg 1)
+    ARP_H9Central: characters, ships and factions    arp_h9_central (1)                     0: the server's own database, as stock
+    ARP_H9Stories: stories ask for jobs and factions arp_h9_stories (0; arp.cfg 1)          0: such a question is answered with no, and no item
+    and use Apollo RP's items (MSSCRIPT.txt, 8)                                             of Apollo RP is taken or given
+    of havoc9.org (docs\ARP_CENTRAL.txt)
+    ARP_H9Chars: a record for each character         arp_h9_chars (0; arp.cfg 1)            0: one record for each player, as stock
+    ARP_H9Guns: a stored gun keeps its rounds and    arp_h9_guns (0; arp.cfg 1)             0: a weapon item gives a new weapon, and a player
+    attachments, and guns are kept at leaving                                               who leaves loses the guns in his hands
+    ARP_H9Homes: a storage container in every owned  arp_h9_homes (0; arp.cfg 1),           0: no containers; what is in them stays saved
+    property                                         arp_h9_homes_slots (48)
+    ARP_H9Vault: every character's own storage at    arp_h9_vault (0; arp.cfg 1),           0: not offered; what is in it stays saved
+    the banks and ATMs                               arp_h9_vault_slots (32)
+    ARP_H9Trash: trash cans and dumpsters are        arp_h9_trash (0; arp.cfg 1)            0: the use key does nothing on them
+    searched (docs\ARP_H9_ADDITIONS.txt, 4.11)
+    ARP_H9Fountains: drinking fountains on public    arp_h9_fountains (0; arp.cfg 1)        0: no fountains
+    walls (docs\ARP_H9_ADDITIONS.txt, 3.4)
+    ARP_HungerMod: hunger and thirst are heard, and  arp_h9_starve (0; arp.cfg 1)           0: the needs hurt nobody
+    both at 100 hurt (docs\ARP_H9_ADDITIONS.txt, 3.5)
+    ARP_HungerMod: the Water Bottle                  arp_h9_water (0; arp.cfg 1)            0: there is no such item
+    ARP_H9Shielding: items that take damage before   arp_h9_shielding (0; arp.cfg 1)        0: no such items; what players have stays saved
+    armour and health (docs\ARP_SHIELDING.txt)
+    ARP_H9Turrets: a sentry turret the recruiters    arp_h9_turrets (0; arp.cfg 1),         0: none sold; the item does nothing
+    sell their members; E or .pickup packs it up     arp_h9_turret_price (10000)
+    ARP_H9Cloak: an item that hides its wearer from  arp_h9_cloak (0; arp.cfg 1)            0: no such item; what players have stays saved
+    the bots (docs\ARP_CLOAK.txt)
+    ARP_H9NpcVoices: the NPCs speak, with the lines  arp_h9_npcvoice (0; arp.cfg 1),        0: they say nothing
+    of npc_lines.txt (docs\TEXT_TO_SPEECH.txt, 3f)   arp_h9_npcvoice_idle (150)
+    ARP_H9Travel: characters and ships are saved     none: it works only when an exit of    nothing happens without the adventure plugin
+    before an adventure map's exit changes the map   the adventure plugin asks for it
+    ARP_H9Beam: light and sounds on whoever the      arp_h9_beamfx (0; arp.cfg 1)           0: none
+    transporter takes (docs\ARP_SHIPS.txt, 2), and  arp_h9_beamfx_spawn (0; arp.cfg 1)     0: none on who comes into the world
+    on whoever comes into the world
+    ARP_H9Gate: the gate of a city into the         arp_h9_gate (0; arp.cfg 1),             0: no gate
+    adventure matches (docs\ARP_GATE.txt)           arp_h9_gate_wait (10)                   the seconds to stand still
+                                                    arp_h9_logoff_spot (0; arp.cfg 1)       0: no return to the log-off place
+    ARP_H9SpawnGuard: nobody can hurt a player who   arp_h9_spawnprotect (0; arp.cfg 15)    0: no protection
+    has just come into the world
+    ARP_H9Anim: the arm raised for menus and the     arp_h9_wrist (0; arp.cfg 1)            0: no such moves
+    inventory (docs\CONTEXT_ANIMATIONS.txt)
 
   What has no switch, because it is what makes Apollo RP run on H9XASH and The Specialists or a mistake mended: roleplay maps only (1), the maps' tables (2),
   the SQL driver (3), 128 slots (4, 10), TS ammunition and weapon numbers (5, 6, 7), jobs and bots (8, 9, 17), the jails (11), the HUD's channels (12),
@@ -514,6 +606,33 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
   refusal to use an item the player no longer has (30).
   The two forwards of the siege, ARP_H9_DoorAsk in ARP_Core (a door's use key and plaque) and ARP_H9_JobRight in ARP_Commands (arp_employ and arp_fire), have no switch either: nothing
   answers them but ARP_SiegeDoors, and with it out of plugins.ini, paused or with its cvars at 0 the door test, the plaques and the two commands are stock ARP (item 55).
+    ARP_H9CombatLog: leaving in a fight with another  arp_h9_combatlog (0; arp.cfg 30)      0: no penalty; what is owed already is kept
+    player costs credits and skill (ARP_CENTRAL.txt)  and paid as long as the plugin runs
+
+ THE SETTINGS BEHIND THESE SWITCHES. configs\arp\arp.cfg says above each what it does; COMMANDS.txt has them too.
+    Ships: arp_h9_ships_announce, arp_h9_ships_autostash, arp_h9_ships_clear, arp_h9_ships_deed_fee, arp_h9_ships_flight, arp_h9_ships_fuel_price, arp_h9_ships_fuel_unit,
+    arp_h9_ships_impound, arp_h9_ships_near, arp_h9_ships_recall_fee, arp_h9_ships_recall_wait, arp_h9_ships_return, arp_h9_ships_room_wait, arp_h9_ships_scuttle, arp_h9_ships_scuttle_pct,
+    arp_h9_ships_scuttle_scrap, arp_h9_ships_smuggle, arp_h9_ships_travel, arp_h9_ships_trip_fuel, arp_h9_ships_trip_wait.
+    Factions and banks: arp_h9_bank_window, arp_h9_faction_models, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
+    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_innocent, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
+    arp_h9_ranks_wanted, arp_h9_ranks_window.
+    Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_civil, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
+    arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_payoff, arp_h9_wanted_payoff_pct, arp_h9_wanted_reward, arp_h9_wanted_sink.
+    Patrols' law: arp_h9_law_contraband, arp_h9_law_dealers, arp_h9_law_fine, arp_h9_law_maps, arp_h9_law_take.
+    Soldiers: arp_h9_follow, arp_h9_hunters, arp_h9_hunters_all, arp_h9_hunters_far, arp_h9_hunters_near, arp_h9_hunters_wait, arp_h9_hunters_again.
+    Prices: arp_h9_market, arp_h9_market_every, arp_h9_market_fixed, arp_h9_market_max, arp_h9_market_min, arp_h9_market_trade, arp_h9_npcmove, arp_h9_shopbuy.
+    Salesmen: arp_h9_salesmen, arp_h9_salesmen_models, arp_h9_salesmen_respawn.
+    Adventure: arp_h9_adventure, arp_h9_adventure_guns, arp_h9_adventure_teams.
+    Central: arp_h9_central_grace, arp_h9_central_leavetime, arp_h9_central_notice, arp_h9_webnote, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor.
+    Bodies: arp_h9_botloot, arp_h9_botloot_chance, arp_h9_botloot_items, arp_h9_botloot_max, arp_h9_botloot_min, arp_h9_deathloot, arp_h9_deathloot_time.
+    Containers: arp_h9_boxglow, arp_h9_trash_empty, arp_h9_trash_refill.
+    Needs: arp_h9_fountain_drink, arp_h9_fountain_pause, arp_h9_starve_damage, arp_h9_starve_every, arp_h9_starve_noise_max, arp_h9_starve_noise_min.
+    Combat shielding: arp_h9_shielding_blue, arp_h9_shielding_delay, arp_h9_shielding_fall, arp_h9_shielding_green, arp_h9_shielding_price, arp_h9_shielding_recharge,
+    arp_h9_shielding_yellow.
+    Cloaking device: arp_h9_cloak_opacity, arp_h9_cloak_time, arp_h9_cloak_wait.
+    Faction turrets: arp_h9_turret_price.
+    Uniforms: arp_h9_uniforms_custom, arp_h9_uniforms_custom_block, arp_h9_uniforms_hide, arp_h9_uniforms_only.
+    Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 
 11. THE PROPERTY TAX
 --------------------

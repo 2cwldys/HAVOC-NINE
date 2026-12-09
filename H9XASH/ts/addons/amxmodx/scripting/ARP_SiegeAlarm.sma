@@ -26,7 +26,8 @@
 // "%" is taken out of the text first. An empty message shows no banner, and the siren runs on.
 //
 // THE CITIZENS: while arp_h9_siege_bots is not 0, a town is in siege, Apollo RP's team play runs (arp_teamplay_on) and tsrp_roambots has citizens out (tsrp_roambots_active), the
-// citizens are raised as insurgents with tsrp_roambots' server command tsrp_roambots_insurgency_set 1 siege, and put down with ... 0 siege when that stops. Only an insurgency the
+// citizens are raised for the two sides of the siege, the attacker's and the holder's (ARP_H9_SiegeAttacker, ARP_H9_TownHolder; tsrp_roambots deals them out), with
+// tsrp_roambots' server command tsrp_roambots_insurgency_set 2 siege, and put down with ... 0 siege when that stops. Only an insurgency the
 // siege raised is put down: one that was on before (an admin's .insurgency) is left as it is. An admin's .civilians during a siege wins: the citizens stay civilians until the next
 // siege. When the map ends with the insurgency the siege raised, tsrp_roambots_insurgency is set back to 0.
 //
@@ -136,6 +137,8 @@ public plugin_init()
 	p_Rgb = register_cvar("arp_h9_siege_alarm_rgb","0 170 255")
 	p_TownRgb = register_cvar("arp_h9_siege_alarm_town_rgb","255 255 255")
 	p_Bots = register_cvar("arp_h9_siege_bots","0")
+	// 1: the bots of both sides are brought to the town in siege (0: they stay where they go without a siege). tsrp_roambots reads it and does it
+	register_cvar("arp_h9_siege_places","0")
 
 	g_Max = min(get_maxplayers(),MAX_PLAYERS)
 
@@ -661,7 +664,7 @@ bots_sync()
 
 bots_raise()
 {
-	server_cmd("tsrp_roambots_insurgency_set 1 siege")
+	server_cmd("tsrp_roambots_insurgency_set 2 siege")
 	server_exec()
 
 	g_BotsMine = get_cvar_num("tsrp_roambots_insurgency") > 0

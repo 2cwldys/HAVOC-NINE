@@ -1540,7 +1540,7 @@ describe("migration 14: every community that exists gets the proof switches on",
       ins.run("never-chose", "Never chose", owner, 0, 0);
       ins.run("chat-only", "Chat only", owner, 1, 0);
       ins.run("data-only", "Data only", owner, 0, 1);
-      assert.deepEqual(migrate(t.app.db, "presence", MIGRATIONS, {}), [14, 15], "the next migrations run");
+      assert.deepEqual(migrate(t.app.db, "presence", MIGRATIONS, {}), MIGRATIONS.slice(13).map((m) => m.version), "the next migrations run");
       const rows = t.app.db.prepare("SELECT slug, chat_proof, data_proof FROM presence_communities ORDER BY slug").all().map((r) => ({ ...r }));
       assert.deepEqual(rows, [
         { slug: "chat-only", chat_proof: 1, data_proof: 1 },

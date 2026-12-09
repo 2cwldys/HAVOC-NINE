@@ -1,0 +1,306 @@
+; npc_lines.txt -- what the NPCs of Apollo RP say (ARP_H9NpcVoices.amxx, arp_h9_npcvoice 1). Players near enough read a
+; line in their event log and hear it: spoken live by their own game (h9_tts_npcs 1), so a line can be changed here at will. arp_h9_npcvoice_reload reads the file again without a map
+; change. A map may have a file of its own, configs\arp\maps\<map>\npc_lines.txt, which then takes the place of this one.
+;
+;   [trade <trade>]   for every NPC of that trade: shop, bank, doctor, gunshop, atm, recruiter (the type of npcs.ini), port, fuel, terminal
+;   [name <words>]    for every NPC whose name holds these words, in any case. The longest match comes first, the trade last; an NPC
+;                     takes a word's lines from the first of its sections that has any.
+;
+;   voice = <kind>[:<number>[:<depth>]]   man, woman, msr_man, msr_woman (the two with a gas mask), mech, bot or droid; the number picks one
+;                     of the 12 men's or women's voices (3 for the machines), the depth is -10 deeper to 10 higher. Without this line the
+;                     kind comes from the NPC's model and the rest from its name, the same on every day.
+;
+;   greet   a player starts to talk to it          bye     he walks away
+;   sale    he has bought something                buy     he has sold it something (else a line of sale)
+;   poor    he has too little money                full    he has no room for it
+;   heal    he is being healed (else sale)         rob     he tries to rob it
+;   join    he has joined the faction (else sale)  leave   he has left it (else bye)
+;   idle    a remark now and then while somebody is near (arp_h9_npcvoice_idle)
+;
+; One line each, as many as you like, up to 399 characters. A long one is spoken sentence by sentence.
+;
+; A line may have a recording: the file's name under sound, between < and >, before the words, for example
+;     greet = <npc/shop_hello.wav> Come in, come in.
+; The recording then plays instead of the live voice. While the file is not in the game the line is spoken live. A new recording plays
+; from the next map start on.
+
+[trade shop]
+greet = Come in, come in. Credits first, stories later.
+greet = Welcome. Everything on the shelf is real. Mostly.
+greet = What do you need? Be quick, the curfew does not wait.
+greet = Ah, a customer who is still breathing. Good start.
+greet = Look all you like. Touching costs extra.
+sale = Good choice. No returns, no questions.
+sale = There you go. Do not tell the tax office.
+sale = Pleasure doing business in these hard times.
+sale = Keep it hidden on the way home.
+sale = Yours now. Use it in good health, if you can find any.
+buy = I can do something with this. Here are your credits.
+buy = Fine, fine. I will find somebody who wants it.
+buy = I have seen worse today. Deal.
+poor = That is not enough. The hive runs on credits, not on wishes.
+poor = Come back when your pockets are heavier.
+poor = No credit here. The Republic already owes me for last winter.
+poor = You are short. Try an honest job. Or any job.
+full = You cannot carry that. Empty your bag first.
+full = And where do you want to put it? Your bag is full.
+bye = Mind the dark corners out there.
+bye = Walk in the light, friend.
+bye = Come again, if the hive lets you.
+bye = Stay alive. I like repeat customers.
+rob = Are you out of your mind? The patrols know this shop!
+rob = Easy! Easy! I have a family on the lower levels!
+rob = You would rob a working man? The Republic does that already!
+rob = Put that down! They will hang us both for this!
+idle = Third power cut this week, and they still send the full bill.
+idle = They say something lives in the tunnels. I say lock your door.
+idle = Prices go up, rations go down. The Republic calls it progress.
+idle = I heard shooting two levels down. Nobody else heard a thing. Nobody ever does.
+idle = My grandfather saw the sky once. He said it was too bright.
+idle = If a patrol asks, this shop has always been loyal.
+
+[trade gunshop]
+greet = Looking for something to keep the dark away?
+greet = Welcome. Papers first, iron second.
+greet = Keep your hands where I can see them, and we will get along.
+greet = Everybody in this hive needs a friend. Mine are on the wall.
+sale = Clean, oiled and no history. Not any more.
+sale = Point it away from me. Good. Now it is yours.
+sale = She pulls a little to the left. So does half the hive.
+sale = If anybody asks, you found it.
+buy = This one has seen some nights. I will take it.
+buy = Still works. Here is your money.
+poor = Steel costs credits. You do not have enough of them.
+poor = For that money I can sell you a harsh word.
+poor = Come back with more, or try it with your fists.
+full = You carry too much iron already. Put something down first.
+bye = Aim low. They always duck.
+bye = Come back with all your fingers.
+bye = Shoot straight, or do not shoot at all.
+rob = You want to rob a gun shop? Count the barrels, genius!
+rob = Wrong wall, wrong shop, wrong day!
+rob = I sold you people those guns! Have some respect!
+idle = The Insurrection pays on time. I did not say that.
+idle = Things come out of the tunnels that do not stop at one bullet.
+idle = The Republic wants a licence for everything. Soon for breathing too.
+idle = A quiet night is a bad night for business.
+idle = Hear that? Somebody out there is out of ammunition.
+
+[trade bank]
+greet = Central bank of the Middle Sea Republic. State your business.
+greet = Your account is our concern. Please do not lean on the counter.
+greet = Next, please. Have your number ready.
+sale = Card issued. Do not bend it, do not lose it.
+sale = Done. The fee has been taken already.
+poor = Your balance does not allow that, citizen.
+poor = Insufficient funds. The Republic is disappointed in you.
+full = You have no room for it. Come back with an empty pocket.
+bye = The Republic thanks you for your trust.
+bye = Save today, citizen. Tomorrow is not guaranteed.
+rob = The vault is sealed, and the patrol is on its way!
+rob = Alarm! Alarm! Get down, everybody!
+rob = This is the money of the Republic! You will regret it!
+idle = Savings are patriotic. Withdrawals are noted.
+idle = Please wait behind the yellow line. There was a yellow line.
+idle = Interest rates are unchanged for the fortieth year.
+
+[trade atm]
+greet = Good day, citizen. Insert your card.
+greet = Cash service ready. This unit is watched.
+greet = Welcome. Cover your number. Trust nobody.
+sale = Transaction complete.
+poor = Declined. Your balance is too low.
+bye = Thank you for banking with the Republic.
+bye = Session closed. Walk safely.
+idle = This unit has been robbed zero times today.
+idle = Cash service here. Day and night.
+
+[trade doctor]
+greet = Sit down and show me where it hurts.
+greet = Next patient. Try not to bleed on the floor.
+greet = You look terrible. That is my professional opinion.
+greet = Still alive? Then there is something I can do.
+sale = Take it with water. Clean water, if you can find any.
+sale = One now, one tonight. If you glow, come back.
+sale = This helps. Do not ask what is in it.
+heal = Hold still. This will burn a little.
+heal = Deep breath. I have done this before. Twice.
+heal = Good as new. Well, good as used.
+buy = The clinic can use that. Thank you.
+poor = Medicine is not free. I wish it were.
+poor = You cannot pay for that. Press a clean rag on it and pray.
+full = Your bag is full. Make some room for your health.
+bye = Stay out of the tunnels, and out of my clinic.
+bye = Change the bandage tomorrow. Every day, do you hear?
+bye = Try not to undo my work before sunset.
+rob = You rob a doctor? And who will sew you up tomorrow?
+rob = These drugs are for the sick! Have you no shame?
+idle = Another one bitten last night. Those were not rats.
+idle = Cough, fever, green spots. It is the water, I keep telling them.
+idle = The Republic sends forms. I asked for bandages.
+idle = Wash your hands. It is the cheapest medicine we have.
+
+[trade recruiter]
+greet = You look strong enough. Want to serve?
+greet = Looking for a cause? You have found one.
+join = Welcome to the ranks. Make us proud.
+leave = So you walk away. Remember who fed you.
+bye = Think it over. But do not think too long.
+idle = We always need another pair of hands.
+
+[name MSR Recruiting]
+greet = Citizen! The Middle Sea Republic needs men and women of order.
+greet = Stand straight when you speak to the Republic.
+greet = Food, a uniform and a purpose. What else do you want?
+join = Welcome, cadet. The Republic is watching you with pride.
+join = Sign here. And here. Your old life ends at this desk.
+leave = Your discharge is noted. So is your name.
+leave = Return to the crowd, then. The Republic forgets nothing.
+bye = Order above all, citizen.
+bye = The Republic will still be here tomorrow. Will you?
+idle = Order is bread. Order is light. Join the Republic.
+idle = Report every suspicious person. Report yourself, if you must.
+idle = The Insurrection promises you freedom. Can you eat freedom?
+
+[name Insurrection Recruiter]
+greet = Keep your voice down. Are you with us or with them?
+greet = You have the look of somebody who has had enough.
+greet = The Republic took your bread. We can take it back.
+join = Welcome, comrade. From today you have no master.
+join = Good. Trust the one beside you, and nobody in a mask.
+leave = Go, then. You never saw this face.
+leave = Every fire loses a spark. Go in peace.
+bye = Stay in the shadows, friend.
+bye = When the sirens fall silent, you will know it was us.
+idle = They count our steps. We count their days.
+idle = One day the lower levels will rise, all at once.
+idle = A patrol passed an hour ago. The next one is late. Good.
+
+[trade port]
+greet = Welcome to the port. Cargo, fuel or trouble?
+greet = Dock control. Make it short, three ships are waiting.
+greet = Looking for a way out of here? Everybody is.
+sale = Approved. Your papers are in order, for once.
+sale = All settled. Keep your engines cold until you are cleared.
+poor = The port does not run on promises. You need more credits.
+bye = Clear skies, captain.
+bye = Bring the ship back in one piece.
+idle = Another freighter overdue. They will call it weather.
+idle = Keep the landing pads clear, please. The last one was hard to clean.
+idle = The Republic checks every crate. Almost every crate.
+
+[trade fuel]
+greet = Fuel port ready. No open flames.
+sale = Fuel transferred.
+poor = Payment refused.
+
+[trade terminal]
+greet = Terminal ready.
+greet = Identity accepted.
+sale = Order accepted.
+poor = Payment refused.
+
+[name Black Market]
+greet = Shh. You did not come here, and I am not here.
+greet = Did anybody follow you? Are you sure?
+greet = What the Republic forbids, I have in two colours.
+sale = This never happened. Put it under your coat.
+sale = Good. Now walk, do not run.
+buy = I will not ask where you got this.
+buy = Still warm. I like it. Here.
+poor = I risk my neck, and you bring small change?
+poor = No money, no secrets.
+bye = Take the back way.
+bye = If they catch you, you found it in the trash.
+rob = You rob me? Do you know who my friends are?
+rob = You are dead, do you hear me? You just do not know it yet!
+idle = Too many eyes tonight.
+idle = If you hear boots, look at the wall and whistle.
+idle = I am never in one place for long. It keeps me young.
+
+[name Cantina]
+greet = Sit down, take off the mask. What will it be?
+greet = Evening. Or morning. Who can tell down here?
+greet = Warm food, cold drinks, and nobody asks your name.
+sale = Enjoy. Better not ask what kind of meat it is.
+sale = Here you are. Drink slowly, it bites.
+sale = Fresh from the vat this morning.
+poor = No credits, no drink. House rule.
+poor = I cannot feed you for that, love. I wish I could.
+bye = Come back before curfew.
+bye = Get home safe. Stay out of the dark.
+rob = You would rob a kitchen? Are you that hungry?
+rob = Take your hands off my till! Somebody, help!
+idle = Soup of the day is the soup of yesterday.
+idle = Both sides drink here. Only outside they shoot at each other.
+idle = Who keeps taking my spoons?
+idle = Song requests cost one credit. Silence costs two.
+
+[name Coffee]
+greet = Coffee service. Please choose.
+greet = Good day, worker. Hot or very hot?
+sale = Please take your cup. Caution, hot.
+sale = Enjoy your synthetic coffee.
+poor = Insufficient credits. Please stay tired.
+bye = Work well, citizen.
+idle = Coffee makes the shift shorter.
+
+[name Pizz]
+greet = Welcome! Best pizza on this level. The only pizza on this level.
+greet = Hungry? Of course you are. Everybody is.
+sale = Hot out of the oven! Watch your fingers.
+sale = Extra cheese. Well, extra something.
+poor = For that money you may smell the oven.
+bye = Tell your friends! If they can pay.
+rob = My dough? You want my dough? Take the pizza, leave the money!
+idle = My uncle had real tomatoes once. He cried for a week.
+idle = The oven is the warmest place in the district.
+
+[name Ammunition]
+greet = Ammunition counter. Which calibre?
+greet = Running dry? We can fix that.
+sale = Count them. Then make every one count.
+sale = Keep them dry, and keep them hidden.
+poor = Bullets are not cheaper than bread any more. You need more credits.
+bye = Save the last one.
+idle = Everybody buys two boxes since the things in the tunnels came up.
+idle = Brass is worth more than the coin these days.
+
+[name Quartermaster]
+greet = Quartermaster. Name, rank, request.
+greet = Equipment is for those who serve. Do you serve?
+sale = Signed out to you. Bring it back clean.
+sale = One piece, as ordered. Next.
+poor = Your pay does not cover that, soldier.
+bye = Dismissed.
+bye = Keep your gear clean, and it will keep you alive.
+rob = You rob the Republic at its own counter? Guards!
+idle = Three helmets missing. Three! I will find them.
+idle = Inventory is the backbone of order.
+
+[name Licensing]
+greet = Licences and permits. Have your papers ready.
+greet = Form nine, two copies. What do you want to be allowed to do?
+sale = Stamped and valid, until we change the rules.
+sale = Approved. You are now legally dangerous.
+poor = The fee is not a suggestion, citizen.
+bye = Carry your papers at all times.
+idle = No stamp, no right. It is very simple.
+idle = The form for complaints is out of print.
+
+[name Tech Counter]
+greet = Hello. Looking for something with a plug?
+greet = If it blinks, I sell it.
+sale = Do not open the case. Really, do not.
+sale = It works. I tried it twice.
+poor = Good circuits cost good credits.
+bye = Keep it away from water, and from patrols.
+idle = There is only static on the old channels. Sometimes it answers.
+idle = Somebody is jamming the radio again.
+
+[name Cigarette]
+greet = Smokes? Real leaf, almost.
+sale = Here. One less worry, one more cough.
+poor = No credits, no smoke.
+bye = Keep it lit.
+idle = Everything in this hive kills you. This at least tastes good.

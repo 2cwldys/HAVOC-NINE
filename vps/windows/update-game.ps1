@@ -16,7 +16,8 @@
   the server first (or add -StopServer to end it), then start it again with h9xash_server.bat. Nothing here touches the site.
 
   The server's name is the +hostname on h9xash_server.bat's launch line, and the release ships that file with its own name. -Apply
-  reads the name before the update and puts it back after, so an update never renames the server.
+  reads the name before the update and puts it back after, so an update never renames the server. The same goes for the map on the
+  launch line (+map): the one the server starts on stays.
 #>
 param(
     [switch]$Apply,
@@ -53,9 +54,14 @@ $bat = Join-Path $Dir 'h9xash_server.bat'
 $latin1 = [Text.Encoding]::GetEncoding(28591)
 $nameRe = '\+hostname\s+"([^"]*)"'
 $keepName = $null
+$mapRe = '(-dedicated[^\r\n]*?\+map\s+)([^\s"]+)'
+$keepMap = $null
 if ($Apply -and -not $Rollback -and (Test-Path -LiteralPath $bat)) {
-    $m = [regex]::Match($latin1.GetString([IO.File]::ReadAllBytes($bat)), $nameRe)
+    $before = $latin1.GetString([IO.File]::ReadAllBytes($bat))
+    $m = [regex]::Match($before, $nameRe)
     if ($m.Success) { $keepName = $m.Groups[1].Value }
+    $m = [regex]::Match($before, $mapRe)
+    if ($m.Success) { $keepMap = $m.Groups[2].Value }
 }
 
 Write-Host "== H9XASH-Updater $($updaterArgs -join ' ')"
@@ -68,6 +74,15 @@ if ($null -ne $keepName -and (Test-Path -LiteralPath $bat)) {
         $text = $text.Substring(0, $m.Groups[1].Index) + $keepName + $text.Substring($m.Groups[1].Index + $m.Groups[1].Length)
         [IO.File]::WriteAllBytes($bat, $latin1.GetBytes($text))
         Write-Host "== kept this server's name: +hostname `"$keepName`" (the release's h9xash_server.bat says `"$($m.Groups[1].Value)`")"
+    }
+}
+if ($null -ne $keepMap -and (Test-Path -LiteralPath $bat)) {
+    $text = $latin1.GetString([IO.File]::ReadAllBytes($bat))
+    $m = [regex]::Match($text, $mapRe)
+    if ($m.Success -and $m.Groups[2].Value -ne $keepMap) {
+        $text = $text.Substring(0, $m.Groups[2].Index) + $keepMap + $text.Substring($m.Groups[2].Index + $m.Groups[2].Length)
+        [IO.File]::WriteAllBytes($bat, $latin1.GetBytes($text))
+        Write-Host "== kept this server's map: +map $keepMap (the release's h9xash_server.bat says $($m.Groups[2].Value))"
     }
 }
 if ($Apply) { Write-Host "== updated. Start the server with $Dir\h9xash_server.bat (it sets up the Visual C++ runtime on a PC that lacks it)." }

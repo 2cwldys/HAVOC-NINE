@@ -1,8 +1,8 @@
 diff --git a/BaseMenu.cpp b/BaseMenu.cpp
-index a070408..3d4d569 100644
+index 9571cf3..8131d44 100755
 --- a/BaseMenu.cpp
 +++ b/BaseMenu.cpp
-@@ -571,6 +571,12 @@ bool UI_StartBackGroundMap( void )
+@@ -569,6 +569,12 @@ bool UI_StartBackGroundMap( void )
  	if( CL_IsActive() || EngFuncs::GetCvarFloat( "cl_background" ) != 0.0f || gpGlobals->demoplayback )
  		return false;
  
@@ -15,11 +15,46 @@ index a070408..3d4d569 100644
  	int bgmapid = EngFuncs::RandomLong( 0, uiStatic.bgmaps.Count() - 1 );
  
  	char cmd[128];
+@@ -726,6 +732,10 @@ void UI_UpdateMenu( float flTime )
+ 	// draw cursor
+ 	UI_DrawMouseCursor();
+ 
++	// H9: the join screen draws alone, and no window under it thinks: the engine may be in the middle of loading a map
++	if( UI_ConnectionProgress_Update( ))
++		return;
++
+ 	// background doesn't need to be drawn with transparency
+ 	bool enableAlphaFactor = uiStatic.enableAlphaFactor;
+ 	uiStatic.enableAlphaFactor = false;
+diff --git a/Utils.h b/Utils.h
+index 5630b3e..a684101 100644
+--- a/Utils.h
++++ b/Utils.h
+@@ -64,6 +64,7 @@ void UI_ConnectionProgress_Precache( void );
+ void UI_ConnectionProgress_Connect( const char *server );
+ void UI_ConnectionProgress_ChangeLevel( void );
+ void UI_ConnectionProgress_ParseServerInfo( const char *server );
++bool UI_ConnectionProgress_Update( void ); // H9: the join screen, drawn alone (menus/ConnectionProgress.cpp)
+ 
+ // defined as exported to keep compatibility with old interface
+ extern "C" EXPORT void AddTouchButtonToList( const char *name, const char *texture, const char *command, unsigned char *color, int flags );
+diff --git a/controls/BackgroundBitmap.h b/controls/BackgroundBitmap.h
+index 749845c..1f85005 100644
+--- a/controls/BackgroundBitmap.h
++++ b/controls/BackgroundBitmap.h
+@@ -35,6 +35,7 @@ public:
+ 
+ 	bool bForceColor; // dialogs should set this
+ 
++	static bool HasPicture() { return s_state != DRAW_COLOR; } // H9: false for the plain colour
+ 	static void LoadBackground();
+ 	static bool ShouldDrawLogoMovie() { return s_bEnableLogoMovie; }
+ private:
 diff --git a/menus/ConnectionProgress.cpp b/menus/ConnectionProgress.cpp
-index 3581908..b50439d 100644
+index 3581908..d14d84e 100644
 --- a/menus/ConnectionProgress.cpp
 +++ b/menus/ConnectionProgress.cpp
-@@ -16,6 +16,19 @@ See the GNU General Public License for more details.
+@@ -16,6 +16,23 @@ See the GNU General Public License for more details.
  You should have received a copy of the GNU General Public License
  along with this program; if not, write to the Free Software
  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -31,15 +66,19 @@ index 3581908..b50439d 100644
 +with the mode that map plays and the server it joins under it, then the stage, the overall bar (scr_loading),
 +and while a file downloads the downloads together (the bytes done and to go, the time left) and the file's
 +line (the name, n of N, KB of KB) with its own bar. Until the map's name comes with the server info the
-+server itself heads the panel and the line under it stays away. The engine keeps all of it in read-only
-+cvars (_h9join, _h9join_server, _h9join_map, _h9join_mapnext, _h9join_mode, _h9join_stage, _h9join_total,
-+_h9join_file, _h9join_fileprog), read here each frame. CANCEL, or ESC, ends the join at once; the console key opens the console in its place.
++server itself heads the panel and the line under it stays away. A trip with a name of its own (_h9join_say: the ship
++boarded, the server picked in the browser) is headed by that, with the map, the mode and the server under it. A light runs along
++the overall bar all the time, so a stage that takes long never looks like a game that hangs. The engine keeps all of it in read-only
++cvars (_h9join, _h9join_say, _h9join_server, _h9join_map, _h9join_mapnext, _h9join_mode, _h9join_stage, _h9join_total,
++_h9join_file, _h9join_fileprog), read here each frame. The picture of the map that loads (_h9join_loads) is
++gfx/h9maps/<map>.png, or <place>.png for an h9_<mode>_<place>: one that has about the window's shape fills it,
++another stands whole above the panel with itself, darkened, behind; a map without one has the menu's background. CANCEL, or ESC, ends the join at once; the console key opens the console in its place.
 +A join, or a game, that ends with a reason (_h9_drop: refused, kicked, timed out, a file that could not
 +come) says it, with OK, over the menu's own screens.
  */
  #include "extdll_menu.h"
  #include "BaseMenu.h"
-@@ -26,22 +39,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -26,22 +43,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  #include "PicButton.h"
  #include "YesNoMessageBox.h"
  
@@ -59,12 +98,14 @@ index 3581908..b50439d 100644
 -	SOURCE_CREATEGAME
 -};
 -
++#define ART_PLAIN "gfx/shell/conback.tga" // the console's picture, in place of a menu background that is one plain colour
++#define ART_MAPS "gfx/h9maps/%s.png"
 +#define JOIN_W 640
-+#define JOIN_H 240
++#define JOIN_H 264
  
  class CMenuConnectionProgress : public CMenuBaseWindow
  {
-@@ -52,94 +51,34 @@ public:
+@@ -52,94 +57,41 @@ public:
  	void Draw() override;
  	bool DrawAnimation() override;
  	bool KeyDown( int key ) override;
@@ -134,6 +175,7 @@ index 3581908..b50439d 100644
 -	}
 +	void Begin();
 +	void End();
++	void LoadPicture();
  
 -	EState m_iState;
 -	ESource m_iSource;
@@ -147,6 +189,9 @@ index 3581908..b50439d 100644
 -	CMenuYesNoMessageBox dialog;
 +	void Cancel();
 +	void Refresh();
++	void DrawRunningLight();
++	void DrawPicture();
++	void DrawPictureAt( float scale, float middle, int shade );
 +
 +	CMenuBackgroundBitmap fullBackground; // the menu's own background, full screen (no parent: the whole screen)
 +	CMenuBackgroundBitmap panel;          // the panel, in the dialog colour
@@ -168,6 +213,8 @@ index 3581908..b50439d 100644
 +	char sStage[128];
 +	char sTotal[160];
 +	char sFile[512];
++	char sPicture[128]; // the picture's file, "" for none
++	HIMAGE hPicture;
  };
  
  CMenuConnectionProgress::CMenuConnectionProgress() : CMenuBaseWindow( "ConnectionProgress" )
@@ -175,11 +222,12 @@ index 3581908..b50439d 100644
 -	sDownloadString[0] = sCommonString[0] = sTitleString[0] = '\0';
 -	m_iSource = SOURCE_CONSOLE;
 -	m_iState = STATE_NONE;
-+	sTitle[0] = sUnder[0] = sStage[0] = sTotal[0] = sFile[0] = '\0';
++	sTitle[0] = sUnder[0] = sStage[0] = sTotal[0] = sFile[0] = sPicture[0] = '\0';
++	hPicture = 0;
  	szName = "ConnectionProgress";
  }
  
-@@ -147,171 +86,166 @@ bool CMenuConnectionProgress::KeyDown( int key )
+@@ -147,171 +99,199 @@ bool CMenuConnectionProgress::KeyDown( int key )
  {
  	if( UI::Key::IsEscape( key ))
  	{
@@ -225,10 +273,39 @@ index 3581908..b50439d 100644
 +void CMenuConnectionProgress::Begin()
 +{
 +	Refresh();
++	LoadPicture();
 +	if( !UI_IsVisible( ))
 +		UI_Main_Menu();
-+	if( !IsVisible( ))
++	if( uiStatic.menu.Current() != this )
 +		Show();
++}
++
++// the engine's hooks call this when the map that loads is known, before its load begins. One picture is kept
++void CMenuConnectionProgress::LoadPicture()
++{
++	const char *map = EngFuncs::GetCvarString( "_h9join_loads" );
++	char file[sizeof( sPicture )] = "";
++
++	if( map && map[0] && strlen( map ) < 64 && !strpbrk( map, "/\\:" ) && !strstr( map, ".." ))
+ 	{
+-		m_iState = STATE_NONE;
++		const char *place = !strnicmp( map, "h9_", 3 ) ? strchr( map + 3, '_' ) : NULL;
++
++		snprintf( file, sizeof( file ), ART_MAPS, map );
++		if( !EngFuncs::FileExists( file ) && place && place[1] )
++			snprintf( file, sizeof( file ), ART_MAPS, place + 1 );
++		if( !EngFuncs::FileExists( file ))
++			file[0] = '\0';
++	}
++	if( !strcmp( file, sPicture ))
+ 		return;
++
++	if( sPicture[0] )
++		EngFuncs::PIC_Free( sPicture );
++	Q_strncpy( sPicture, file, sizeof( sPicture ));
++	hPicture = sPicture[0] ? EngFuncs::PIC_Load( sPicture ) : 0;
++	if( IsVisible( ))
++		VidInit(); // the panel's place goes with the picture
 +}
 +
 +// the box a refusal for an out-of-date game gets: the server's own words, and a button that opens the page they name (a click only)
@@ -246,9 +323,7 @@ index 3581908..b50439d 100644
 +	Q_strncpy( msg, reason, sizeof( msg ));
 +
 +	if( !UI_IsVisible( ))
- 	{
--		m_iState = STATE_NONE;
--		return;
++	{
 +		UI_Main_Menu();
 +		UI_SetActiveMenu( true );
  	}
@@ -333,6 +408,7 @@ index 3581908..b50439d 100644
 -	consoleButton.bEnableTransitions = false;
 +	title.iFlags = QMF_INACTIVE|QMF_DROPSHADOW;
 +	title.eTextAlignment = QM_CENTER;
++	title.colorBase = uiPromptFocusColor; // the brightest of the menu's letters
 +	title.szName = sTitle;
  
 -	disconnectButton.SetPicture( PC_DISCONNECT );
@@ -375,6 +451,7 @@ index 3581908..b50439d 100644
 +	cancelButton.szName = L( "GameUI_Cancel" );
 +	cancelButton.onReleased = VoidCb( &CMenuConnectionProgress::Cancel );
 +	cancelButton.bEnableTransitions = false;
++	cancelButton.eTextAlignment = QM_CENTER;
  
 -	AddItem( background );
 -	AddItem( consoleButton );
@@ -400,9 +477,11 @@ index 3581908..b50439d 100644
 -	int dlg_h = ( m_iState == STATE_DOWNLOAD )?256:192;
 -	int dlg_y = 768 / 2 - dlg_h / 2;
 -	int cursor = dlg_h;
--
++	if( sPicture[0] )
++		hPicture = EngFuncs::PIC_Load( sPicture ); // the one that is loaded, or again after a change of the video mode
+ 
 -	SetRect( DLG_X + 192, dlg_y, 640, dlg_h );
-+	SetRect( ( 1024 - JOIN_W ) / 2, ( 768 - JOIN_H ) / 2, JOIN_W, JOIN_H );
++	SetRect( ( uiStatic.width - JOIN_W ) / 2, hPicture ? 768 - JOIN_H - 32 : ( 768 - JOIN_H ) / 2, JOIN_W, JOIN_H ); // the middle of a wide window too
  	pos.x += uiStatic.xOffset;
  	pos.y += uiStatic.yOffset;
  
@@ -410,28 +489,28 @@ index 3581908..b50439d 100644
 +
  	title.SetCharSize( QM_DEFAULTFONT );
 -	title.SetRect( 0, 16, 640, 20 );
-+	title.SetRect( 0, 12, JOIN_W, 24 );
++	title.SetRect( 0, 14, JOIN_W, 30 );
  
 -	cursor -= 44;
 -	consoleButton.SetRect( 188, cursor, UI_BUTTONS_WIDTH / 2, UI_BUTTONS_HEIGHT );
 -	disconnectButton.SetRect( 338, cursor, UI_BUTTONS_WIDTH / 2, UI_BUTTONS_HEIGHT );
 +	under.SetCharSize( QM_SMALLFONT );
-+	under.SetRect( 0, 36, JOIN_W, 18 );
++	under.SetRect( 0, 52, JOIN_W, 20 );
  
 -	if( gpGlobals->developer )
 -		consoleButton.Hide();
 +	stage.SetCharSize( QM_SMALLFONT );
-+	stage.SetRect( 0, 56, JOIN_W, 20 );
++	stage.SetRect( 0, 78, JOIN_W, 20 );
  
 -	cursor -= 30;
 -	commonProgress.SetRect( 20, cursor, 600, 20 );
-+	overall.SetRect( 20, 86, JOIN_W - 40, 20 );
++	overall.SetRect( 20, 106, JOIN_W - 40, 20 );
  
 -	cursor -= 50;
 -	commonText.SetCharSize( QM_SMALLFONT );
 -	commonText.SetRect( 20, cursor, 500, 40 );
 +	totalLine.SetCharSize( QM_SMALLFONT );
-+	totalLine.SetRect( 0, 108, JOIN_W, 18 );
++	totalLine.SetRect( 0, 134, JOIN_W, 20 );
  
 -	if( m_iState == STATE_DOWNLOAD )
 -	{
@@ -453,21 +532,22 @@ index 3581908..b50439d 100644
 -		downloadText.Hide();
 -	}
 +	fileLine.SetCharSize( QM_SMALLFONT );
-+	fileLine.SetRect( 0, 128, JOIN_W, 20 );
++	fileLine.SetRect( 0, 158, JOIN_W, 20 );
 +
-+	fileBar.SetRect( 20, 152, JOIN_W - 40, 12 );
++	fileBar.SetRect( 20, 184, JOIN_W - 40, 12 );
 +
-+	cancelButton.SetRect( ( JOIN_W - UI_BUTTONS_WIDTH / 2 ) / 2, JOIN_H - 50, UI_BUTTONS_WIDTH / 2, UI_BUTTONS_HEIGHT );
++	cancelButton.SetRect( ( JOIN_W - UI_BUTTONS_WIDTH / 2 ) / 2 - 7, JOIN_H - 50, UI_BUTTONS_WIDTH / 2, UI_BUTTONS_HEIGHT );
  
  	CalcPosition();
  	CalcSizes();
-@@ -323,121 +257,118 @@ bool CMenuConnectionProgress::DrawAnimation()
+@@ -323,121 +303,209 @@ bool CMenuConnectionProgress::DrawAnimation()
  	return true;
  }
  
 +// the engine's word, each frame
 +void CMenuConnectionProgress::Refresh( void )
 +{
++	const char *say = EngFuncs::GetCvarString( "_h9join_say" );
 +	const char *server = EngFuncs::GetCvarString( "_h9join_server" );
 +	const char *map = EngFuncs::GetCvarString( "_h9join_map" );
 +	const char *next = EngFuncs::GetCvarString( "_h9join_mapnext" );
@@ -484,7 +564,18 @@ index 3581908..b50439d 100644
 +	// the map heads the panel, both maps while a map change is on, with the mode and the server under it.
 +	// The engine knows the map from the server info on, so a join on its way heads the panel with the
 +	// server alone and keeps the line under it away rather than leaving a gap where the map will go
-+	if( map[0] )
++	if( say && say[0] )
++	{
++		char maps[160];
++
++		if( next[0] )
++			snprintf( maps, sizeof( maps ), "%s to %s", map, next );
++		else snprintf( maps, sizeof( maps ), "%s", map );
++
++		snprintf( sTitle, sizeof( sTitle ), "%.60s", say ); // as much as the panel holds
++		snprintf( sUnder, sizeof( sUnder ), "%s%s%s%s%s", maps, maps[0] && mode[0] ? "   " : "", mode, ( maps[0] || mode[0] ) && server[0] ? "   " : "", server );
++	}
++	else if( map[0] )
 +	{
 +		if( next[0] )
 +			snprintf( sTitle, sizeof( sTitle ), "%s to %s", map, next );
@@ -523,6 +614,62 @@ index 3581908..b50439d 100644
 +	}
 +}
 +
++// a light that runs along the overall bar, brighter over the part that is done
++void CMenuConnectionProgress::DrawRunningLight( void )
++{
++	const Point p = overall.GetRenderPosition();
++	const Size s = overall.GetRenderSize();
++	const int done = (int)( s.w * bound( 0.0f, EngFuncs::GetCvarFloat( "scr_loading" ) / 100.0f, 1.0f ));
++	const int steps = 16;
++	const int step = Q_max( 1, s.w / 96 );
++	const int width = steps * step;
++	const int left = (int)(( uiStatic.realTime % 1800 ) / 1800.0f * ( s.w + width )) - width;
++
++	for( int i = 0; i < steps; i++ )
++	{
++		const int x = left + i * step;
++
++		if( x < 1 || x + step > s.w - 1 )
++			continue;
++
++		const int strength = i < steps / 2 ? i + 1 : steps - i;
++		UI_FillRect( p.x + x, p.y + 1, step, s.h - 2, PackRGBA( 255, 255, 255, strength * ( x < done ? 14 : 5 )));
++	}
++}
++
++// the picture in its own proportions, its middle in the middle of the window and at the given height
++void CMenuConnectionProgress::DrawPictureAt( float scale, float middle, int shade )
++{
++	const int w = (int)ceil( EngFuncs::PIC_Width( hPicture ) * scale );
++	const int h = (int)ceil( EngFuncs::PIC_Height( hPicture ) * scale );
++
++	EngFuncs::PIC_Set( hPicture, shade, shade, shade );
++	EngFuncs::PIC_Draw(( ScreenWidth - w ) / 2, (int)middle - h / 2, w, h );
++}
++
++void CMenuConnectionProgress::DrawPicture( void )
++{
++	const float w = Q_max( 1, EngFuncs::PIC_Width( hPicture ));
++	const float h = Q_max( 1, EngFuncs::PIC_Height( hPicture ));
++	const float sx = ScreenWidth / w, sy = ScreenHeight / h;
++	const float fill = Q_max( sx, sy );
++	const float edge = 24 * uiStatic.scaleY;
++	const float room = GetRenderPosition().y - 2 * edge;
++
++	UI_FillRect( 0, 0, ScreenWidth, ScreenHeight, uiColorBlack );
++	if( Q_min( sx, sy ) >= fill * 0.8f || room < edge )
++	{
++		DrawPictureAt( fill, ScreenHeight * 0.5f, 255 );
++		return;
++	}
++
++	const float whole = Q_min( room / h, ( ScreenWidth - 2 * edge ) / w );
++
++	DrawPictureAt( fill, ScreenHeight * 0.5f, 60 );
++	UI_FillRect( (int)(( ScreenWidth - w * whole ) / 2 ) - 1, (int)( edge + ( room - h * whole ) / 2 ) - 1, (int)( w * whole ) + 3, (int)( h * whole ) + 3, uiInputFgColor );
++	DrawPictureAt( whole, edge + room * 0.5f, 255 );
++}
++
  void CMenuConnectionProgress::Draw( void )
  {
 -	if( ( m_iState != STATE_MENU && CL_IsActive() ) || ( m_iState == STATE_NONE && m_pStack->Current() == this ) )
@@ -535,8 +682,17 @@ index 3581908..b50439d 100644
  	}
 -	UI_FillRect( 0,0, gpGlobals->scrWidth, gpGlobals->scrHeight, m_iState == STATE_NONE ? 0xFF000000 : 0x40000000 );
 +	Refresh();
-+	fullBackground.Draw();
++	if( hPicture )
++		DrawPicture();
++	else if( CMenuBackgroundBitmap::HasPicture( ))
++		fullBackground.Draw();
++	else
++	{
++		UI_FillRect( 0, 0, ScreenWidth, ScreenHeight, uiColorBlack );
++		UI_DrawPic( 0, 0, ScreenWidth, ScreenHeight, uiColorWhite, ART_PLAIN );
++	}
  	CMenuBaseWindow::Draw();
++	DrawRunningLight();
  }
  
  ADD_MENU3( menu_connectionprogress, CMenuConnectionProgress, UI_ConnectionProgress_f );
@@ -606,11 +762,24 @@ index 3581908..b50439d 100644
  {
 -	if( menu_connectionprogress->m_iState == STATE_CONSOLE )
 -		return;
--
++	menu_connectionprogress->LoadPicture();
++}
+ 
 -	menu_connectionprogress->SetServer( server );
 -	menu_connectionprogress->m_iState = STATE_CONNECTING;
 -	menu_connectionprogress->SetCommonText( L( "GameUI_ParseServerInfo" ) );
 -	menu_connectionprogress->Show();
++// UI_UpdateMenu, each frame: true when the join screen is up and has drawn the whole window itself
++bool UI_ConnectionProgress_Update( void )
++{
++	if( !EngFuncs::GetCvarFloat( "_h9join" ) || !menu_connectionprogress->IsVisible( ))
++		return false;
++
++	if( uiStatic.menu.Current() != menu_connectionprogress )
++		menu_connectionprogress->Show();
++	menu_connectionprogress->Think();
++	menu_connectionprogress->Draw();
++	return true;
  }
  
  void UI_ConnectionProgress_f( void )
@@ -655,3 +824,15 @@ index 3581908..b50439d 100644
 +	else if( !strcmp( EngFuncs::CmdArgv( 1 ), "menu" ) || !strcmp( EngFuncs::CmdArgv( 1 ), "changelevel" ))
 +		menu_connectionprogress->Begin();
  }
+diff --git a/menus/ServerBrowser.cpp b/menus/ServerBrowser.cpp
+index ad194c2..4f7e1be 100644
+--- a/menus/ServerBrowser.cpp
++++ b/menus/ServerBrowser.cpp
+@@ -855,6 +855,7 @@ void CMenuServerBrowser::Connect( server_t &server )
+ 		}
+ 	}
+ 
++	EngFuncs::CvarSetString( "_h9join_next", server.name ); // H9: the join screen is headed by it (ConnectionProgress.cpp)
+ 	EngFuncs::ClientCmdF( false, "connect \"%s\" \"%s\"\n", sadr, prot );
+ 
+ 	UI_ConnectionProgress_Connect( "" );

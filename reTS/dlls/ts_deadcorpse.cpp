@@ -13,6 +13,8 @@
 #include "cbase.h"
 #include "player.h"
 #include "monsters.h"
+#include "h9_gore.h"
+#include "game.h" // h9_corpse_dm
 
 class CTSDeadCorpse : public CBaseAnimating
 {
@@ -44,6 +46,12 @@ void CTSDeadCorpse::Spawn()
 void CTSDeadCorpse::WaitThink()
 {
 	pev->nextthink = gpGlobals->time + 0.5f;
+	// H9: a plugin keeps the body until the game time in fuser1 (Apollo RP: what the dead player carried is in it); it fades over the last ten seconds then
+	if (pev->fuser1 > 0)
+	{
+		m_flRemoveTime = pev->fuser1;
+		m_flLifetime = 15.0f;
+	}
 	if (gpGlobals->time > m_flRemoveTime)
 	{
 		UTIL_Remove(this);
@@ -56,6 +64,46 @@ void CTSDeadCorpse::WaitThink()
 	if (amt > 255.0f)
 		amt = 255.0f;
 	pev->renderamt = amt;
+}
+
+// H9: how long a body lies: h9_corpse_dm seconds (at least one) on a map of TS's own deathmatch (ts_), TS's 10 everywhere else
+float TSCorpseLife()
+{
+	if (0 == strnicmp(STRING(gpGlobals->mapname), "ts_", 3))
+		return h9_corpse_dm.value < 1.0f ? 1.0f : h9_corpse_dm.value;
+	return 10.0f;
+}
+
+// H9: the look a body had, to the games that read it (the userinfo key _h9corpse): by the time one first sees the body, its slot may be
+// anybody's or nobody's, and the game draws a body as the slot's player
+int gmsgH9Corpse = 0; // registered in H9Gore_Messages
+
+static void TellLook(CBasePlayer *pPlayer, CBaseEntity *pBody)
+{
+	if (gmsgH9Corpse == 0)
+		return;
+	char *info = g_engfuncs.pfnGetInfoKeyBuffer(pPlayer->edict());
+	const char *model = g_engfuncs.pfnInfoKeyValue(info, "model");
+	if (model == NULL || model[0] == 0 || strlen(model) > 30)
+		return;
+	const int top = atoi(g_engfuncs.pfnInfoKeyValue(info, "topcolor")), bottom = atoi(g_engfuncs.pfnInfoKeyValue(info, "bottomcolor"));
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		CBaseEntity *pEnt = UTIL_PlayerByIndex(i);
+		if (pEnt == NULL || (pEnt->pev->flags & (FL_FAKECLIENT | FL_PROXY)) != 0)
+			continue;
+		const char *knows = g_engfuncs.pfnInfoKeyValue(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9corpse");
+		if (knows == NULL || knows[0] < '1')
+			continue;
+		MESSAGE_BEGIN(MSG_ONE, gmsgH9Corpse, NULL, pEnt->edict());
+		WRITE_SHORT(ENTINDEX(pBody->edict()));
+		WRITE_STRING(model);
+		WRITE_BYTE(top & 255);
+		WRITE_BYTE(bottom & 255);
+		WRITE_BYTE(pPlayer->pev->skin & 255);
+		WRITE_BYTE(pPlayer->pev->body & 255);
+		MESSAGE_END();
+	}
 }
 
 // @TSCreateDeadCorpse(player, lifetime) — spawn a corpse copying the player's death pose
@@ -96,5 +144,7 @@ CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime)
 	pBody->pev->animtime = pPlayer->pev->animtime;     // the anim state carries (no freeze)
 	UTIL_SetOrigin(pBody->pev, pPlayer->pev->origin);
 	UTIL_SetSize(pBody->pev, pPlayer->pev->mins, pPlayer->pev->maxs);
+	H9Gore_Corpse(pPlayer, pBody); // H9: it lacks what he lacks
+	TellLook(pPlayer, pBody);
 	return pBody;
 }

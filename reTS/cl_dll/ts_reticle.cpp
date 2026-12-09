@@ -92,7 +92,7 @@ void TS_AimNames()
 	{
 		const int idx = hit->index;
 		const char* name = g_PlayerInfoList[idx].name;
-		const bool enemy = gHUD.m_iTeamplay == 0 || g_PlayerExtraInfo[idx].teamnumber != g_PlayerExtraInfo[local].teamnumber;
+		const bool enemy = gHUD.m_iTeamplay == 0 || !H9Factions_SameTeam(idx, local);
 		if (name != nullptr)
 		{
 			// An H9 server may say it draws a teammate's name itself, as a plaque, or that no name is drawn at all (a roleplay map).

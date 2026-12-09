@@ -2,7 +2,7 @@ r"""Step 1, the matte: how much of each pixel of a picture is the character (1) 
 
 In order of preference:
 
-  * The picture's own alpha channel, when it has one that is not all solid.
+  * The picture's own alpha channel, when it has one that is not all solid. It is looked at first (core/alpha.py).
   * A local matting model, when onnxruntime can be imported AND a model file is in the model folder beside the program (model\*.onnx,
     the first by name). Nothing is ever downloaded. It is fed the picture as one 1x3xHxW float32 RGB tensor (0..1, then minus the
     mean and over the std per channel; ImageNet's by default, as U2-Net and IS-Net style models expect) and its first output is read
@@ -13,7 +13,7 @@ In order of preference:
     colour only along the bottom is more likely the character cut off there), a smooth gradient is fitted to them too, every pixel
     close to one of them and joined to the edge through such pixels is background, the largest remaining region is the character,
     and its holes are filled, except big ones of clear background colour (the gap between an arm and the body). Edges get a soft
-    alpha from the colour distance.
+    alpha from the colour distance. The result is then refined in passes by what the backdrop measures (core/cutout.py).
 
 The window's keep and remove brushes paint a layer over the result (0 = as computed, 1 = keep, 2 = remove).
 ASCII only.
@@ -215,12 +215,12 @@ def builtin_matte(rgb: np.ndarray, log=print):
 # ---- the whole step ---------------------------------------------------------------------------------------------------------------
 def split_alpha(img: Image.Image):
     """(rgb uint8 (H, W, 3), alpha float (H, W) or None when the picture has no real transparency)."""
+    from core import alpha as AL
+    if AL.usable(img):
+        rgb, a, _ = AL.read(img)
+        return AL.solid_colours(rgb, a) if a is not None else (rgb, None)
     if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
-        rgba = np.asarray(img.convert("RGBA"))
-        a = rgba[:, :, 3].astype(np.float32) / 255.0
-        if (a < 0.98).mean() > 0.01 and (a > 0.98).mean() > 0.01:
-            return np.ascontiguousarray(rgba[:, :, :3]), a
-        return np.ascontiguousarray(rgba[:, :, :3]), None
+        return np.ascontiguousarray(np.asarray(img.convert("RGBA"))[:, :, :3]), None
     return np.asarray(img.convert("RGB")), None
 
 
@@ -239,7 +239,13 @@ def make(rgb: np.ndarray, alpha: np.ndarray | None = None, use_model: bool = Tru
         except Exception as e:  # noqa: BLE001
             log("matte: the local model failed (%s); using the built in method" % e)
     m, info = builtin_matte(rgb, log)
-    return m, "built in (%d backdrop colour%s, tolerance %.0f)" % (info["colours"], "" if info["colours"] == 1 else "s", info["tol"])
+    how = "built in (%d backdrop colour%s, tolerance %.0f)" % (info["colours"], "" if info["colours"] == 1 else "s", info["tol"])
+    from core import cutout as CO
+    again = CO.refine(rgb, m)
+    if again is None:
+        return m, how + "; " + CO.describe(None)
+    log("matte: %s" % CO.describe(again.report))
+    return again.alpha, how + ", then %d measured pass%s" % (len(again.report["passes"]), "" if len(again.report["passes"]) == 1 else "es")
 
 
 def combine(auto: np.ndarray, layer: np.ndarray | None) -> np.ndarray:

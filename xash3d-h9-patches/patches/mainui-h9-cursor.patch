@@ -1,0 +1,90 @@
+diff --git a/BaseMenu.cpp b/BaseMenu.cpp
+index 36a30de..4a7cb4d 100644
+--- a/BaseMenu.cpp
++++ b/BaseMenu.cpp
+@@ -498,6 +498,11 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
+ 	return maxX;
+ }
+ 
++VGUI_DefaultCursor UI_ClickCursor( void )
++{
++	return EngFuncs::GetCvarFloat( "h9_cursor" ) ? dc_hand : dc_arrow;
++}
++
+ /*
+ =================
+ UI_DrawMouseCursor
+diff --git a/controls/Action.h b/controls/Action.h
+index 808bdb8..7bf223b 100644
+--- a/controls/Action.h
++++ b/controls/Action.h
+@@ -24,6 +24,7 @@ public:
+ 	typedef CMenuBaseItem BaseClass;
+ 
+ 	CMenuAction();
++	VGUI_DefaultCursor CursorAction() override { return onReleased || onPressed ? UI_ClickCursor() : dc_arrow; }
+ 
+ 	void VidInit( void ) override;
+ 	bool KeyUp( int key ) override;
+diff --git a/controls/BaseItem.h b/controls/BaseItem.h
+index dfff8f7..07ce3bf 100644
+--- a/controls/BaseItem.h
++++ b/controls/BaseItem.h
+@@ -19,6 +19,9 @@ GNU General Public License for more details.
+ #include "Color.h"
+ #include "cursor_type.h"
+ 
++// H9: the cursor over something to click, the hand of h9_cursor, or the arrow
++VGUI_DefaultCursor UI_ClickCursor( void );
++
+ class CMenuItemsHolder;
+ class CMenuBaseItem
+ {
+diff --git a/controls/CheckBox.h b/controls/CheckBox.h
+index 3f2c2a2..f68dccd 100644
+--- a/controls/CheckBox.h
++++ b/controls/CheckBox.h
+@@ -31,6 +31,7 @@ public:
+ 	typedef CMenuEditable BaseClass;
+ 
+ 	CMenuCheckBox();
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
+ 	void VidInit() override;
+ 	bool KeyUp( int key ) override;
+ 	bool KeyDown( int key ) override;
+diff --git a/controls/DropDown.h b/controls/DropDown.h
+index d514c21..b794414 100644
+--- a/controls/DropDown.h
++++ b/controls/DropDown.h
+@@ -93,6 +93,7 @@ public:
+ 
+ protected:
+ 	CMenuDropDown();
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
+ 
+ 	void Clear()
+ 	{
+diff --git a/controls/PicButton.h b/controls/PicButton.h
+index abd475f..b00d95c 100644
+--- a/controls/PicButton.h
++++ b/controls/PicButton.h
+@@ -34,6 +34,7 @@ public:
+ 	typedef CMenuBaseItem BaseClass;
+ 
+ 	CMenuPicButton();
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
+ 	bool KeyUp( int key ) override;
+ 	bool KeyDown( int key ) override;
+ 	void Draw( void ) override;
+diff --git a/controls/Switch.h b/controls/Switch.h
+index ed6df12..7ad4039 100644
+--- a/controls/Switch.h
++++ b/controls/Switch.h
+@@ -28,6 +28,7 @@ public:
+ 	typedef CMenuEditable BaseClass;
+ 
+ 	CMenuSwitch();
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
+ 
+ 	bool KeyDown( int key ) override;
+ 	bool KeyUp( int key ) override;

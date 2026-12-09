@@ -1,0 +1,102 @@
+H9 Model Generator -- notice for TripoSR, its optional 3D guess (tools/model_generator)
+
+tools/model_generator is H9's own code, under the GPLv3 like the rest of the tooling in this repository. TripoSR is
+optional: without it the tool carves the body from the pictures' outlines alone. None of what is listed here is committed
+to this repository or shipped in the standalone build (H9ModelGenerator, made by build.cmd / build.sh). setup.cmd and
+setup.sh fetch it on the machine that runs them, and only after a yes (or --with-triposr): the same arrangement as AMBuild
+and the local agent scripts (AMBuild-LICENSE.txt, lmstudio-mcp-NOTICE.txt in this folder). The setup states the size first
+(about 3.0 GB) and puts everything inside the tool's folder: the packages into tools/model_generator/.venv, TripoSR's files
+into tools/model_generator/model/triposr. Both folders are in .gitignore.
+
+------------------------------------------------------------------------------------------------
+
+1. TRIPOSR -- code and weights, MIT
+
+  By Tripo AI and Stability AI. Licence text: TripoSR-MIT.txt in this folder (a copy of the one setup fetches into
+  model/triposr/licenses/TripoSR-LICENSE).
+
+  Code    https://github.com/VAST-AI-Research/TripoSR, the files tsr/**/*.py at commit
+          107cefdc244c39106fa830359024f6a2f1c78871, unchanged, into model/triposr/code. H9's code imports them; it does not
+          copy or change them.
+  Weights https://huggingface.co/stabilityai/TripoSR at revision 5b521936b01fbe1890f6f9baed0254ab6351c04a: config.yaml and
+          model.ckpt (1,677,246,742 bytes, sha256 429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee),
+          unchanged, into model/triposr/weights. The model card gives the MIT licence.
+
+  Every file is checked by its size and hash (git's blob hash, or sha256) against tools/model_generator/mg/triposr_files.json
+  before it is kept.
+
+2. DINO ViT-B/16 configuration -- Apache License 2.0
+
+  TripoSR builds its image encoder from the configuration of facebook/dino-vitb16 (Meta AI; https://huggingface.co/facebook/
+  dino-vitb16 at revision f205d5d8e640a89a2b8ef0369670dfc37cc07fc2). setup fetches its config.json and its model card
+  (README.md, which states the Apache License 2.0) into model/triposr/weights/dino-vitb16, unchanged. The encoder's weights
+  themselves are inside TripoSR's model.ckpt. The licence text of Apache 2.0 is in this folder (Kokoro-Apache-2.0.txt holds
+  the same text).
+
+  The encoder's code is H9's own (mg/triposr.py, GPLv3): a ViT laid out like the one in Hugging Face transformers, written so
+  that transformers itself is not needed.
+
+3. PYTHON PACKAGES -- installed by pip into tools/model_generator/.venv
+
+  torch comes from PyTorch's own index (https://download.pytorch.org/whl/cu124 when setup finds an NVIDIA card, else
+  https://download.pytorch.org/whl/cpu), the rest from PyPI
+  (https://pypi.org). torch and the four TripoSR packages are pinned (setup.cmd / setup.sh, requirements-triposr.txt); the
+  packages torch pulls in are whatever pip picks, the versions below are those of the first install (December 2026).
+
+  package                   version     licence          what for
+  torch                     2.5.1+cu124 BSD-3-Clause     runs TripoSR (the graphics card's build; 2.5.1+cpu without a card)
+  einops                    0.8.0       MIT              TripoSR's code
+  omegaconf                 2.3.0       BSD-3-Clause     TripoSR's configuration
+  antlr4-python3-runtime    4.9.3       BSD-3-Clause     omegaconf's parser
+  PyYAML                    6.0.2       MIT              omegaconf
+  typing_extensions         4.16.0      PSF-2.0          torch (see 4)
+  sympy                     1.13.1      BSD-3-Clause     torch
+  mpmath                    1.3.0       BSD-3-Clause     sympy
+  networkx                  3.7         BSD-3-Clause     torch
+  jinja2                    3.1.6       BSD-3-Clause     torch
+  MarkupSafe                3.0.3       BSD-3-Clause     jinja2
+  fsspec                    2026.9.0    BSD-3-Clause     torch
+  filelock                  4.2.4       MIT              torch
+  setuptools                78.1.0      MIT              torch
+
+  Each package's licence text is installed with it, in .venv (its *.dist-info folder; torch also carries the notices of the
+  third-party code it contains).
+
+4. THE TWO PARTS THAT ARE NOT MIT, APACHE OR BSD
+
+  typing_extensions is under the Python Software Foundation License 2.0 (PSF-2.0): permissive, the licence of Python
+  itself; it asks that its copyright notice and licence stay with copies, which pip's install keeps in
+  typing_extensions-*.dist-info.
+
+  Intel OpenMP runtime: the Windows CPU build of torch carries Intel's OpenMP runtime (torch/lib/libiomp5md.dll and
+  libiompstubs5md.dll), which Intel lets others redistribute under its own redistributable terms. PyTorch redistributes it
+  inside its wheel, and setup fetches that wheel from PyTorch's index; this repository does not ship it, and nothing of H9's
+  links against it directly.
+
+4b. THE NVIDIA LIBRARIES IN THE CUDA BUILD OF TORCH
+
+  The Windows CUDA build (torch 2.5.1+cu124, 2.5 GB, from https://download.pytorch.org/whl/cu124) carries NVIDIA's runtime
+  libraries inside the wheel, in torch/lib. PyTorch redistributes them; setup fetches that wheel only on a machine with an
+  NVIDIA card and after a yes; this repository does not ship them and H9's code does not link against them directly.
+
+  NVIDIA CUDA Toolkit End User License Agreement, as redistributable components (its Attachment A):
+    cudart64_12.dll (CUDA runtime), cublas64_12.dll and cublasLt64_12.dll (cuBLAS), cufft64_11.dll and cufftw64_11.dll
+    (cuFFT), curand64_10.dll (cuRAND), cusolver64_11.dll and cusolverMg64_11.dll (cuSOLVER), cusparse64_12.dll (cuSPARSE),
+    nvrtc64_120_0.dll and nvrtc-builtins64_124.dll (NVRTC), nvJitLink_120_0.dll, cupti64_2024.1.0.dll (CUPTI),
+    nvToolsExt64_1.dll (NVTX).
+    https://docs.nvidia.com/cuda/eula/
+  NVIDIA cuDNN Software License Agreement (NVIDIA's own licence for cuDNN, which also allows it to be redistributed with an
+  application):
+    cudnn64_9.dll and cudnn_*64_9.dll (cuDNN 9).
+    https://docs.nvidia.com/deeplearning/cudnn/latest/reference/eula.html
+  zlib licence (permissive):
+    zlibwapi.dll (zlib).
+
+  The Linux CUDA build installs the same libraries as NVIDIA's own pip packages (nvidia-*-cu12), under the same terms.
+
+5. NOT INSTALLED ON PURPOSE
+
+  TripoSR's own requirements also name transformers, huggingface_hub, trimesh, imageio, rembg, torchmcubes and xatlas /
+  moderngl (texture baking). They are not installed: mg/triposr.py stands in for the imports TripoSR's code makes, and the
+  parts that need them (its mesh export, cut-out, videos and texture baking) are not used. The surface, the cut-out and the
+  painting are this tool's own and the H9 BMP Generator's.

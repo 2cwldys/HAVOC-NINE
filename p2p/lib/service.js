@@ -2,6 +2,8 @@
 //   * a JSON control plane (handleHttp, mounted on any node:http server or h9web's router): hosts open a session and mint
 //     invites, joiners redeem an invite, hosts long-poll for their joiners; a host may list its session publicly, and anybody
 //     may then ask the public list for a one-use, relay-only guest invite;
+//   * for the site that runs the service (openServer, joinServer): a session for a game server the site knows, and a
+//     player the site lets in gets a flow to that server at once, with no code;
 //   * ONE UDP port, the data plane: every packet is authenticated (lib/wire.js), nothing is answered unless it verifies, and
 //     a datagram is only ever passed between the two sides of one flow.
 // The calls, the limits and the threat model are in p2p/README.txt and docs/P2P_HOSTING.txt.
@@ -38,7 +40,7 @@ export const DEFAULTS = Object.freeze({
   limits: {
     sessionsTotal: 200, sessionsPerAccount: 2, flowsPerSession: 16, flowsTotal: 2000, invitesPerSession: 16,
     inviteTtlMax: 900, inviteTtlDefault: 600, usesMax: 8,
-    sessionIdleSeconds: 45, flowIdleSeconds: 30, flowMaxSeconds: 8 * 3600, sessionMaxSeconds: 12 * 3600,
+    sessionIdleSeconds: 90, flowIdleSeconds: 90, flowMaxSeconds: 8 * 3600, sessionMaxSeconds: 12 * 3600,
     maxBody: 4096, pollMaxSeconds: 25,
     openPerAccount: { max: 6, windowSeconds: 3600, blockSeconds: 60, maxBlockSeconds: 3600 },
     invitePerSession: { max: 30, windowSeconds: 3600, blockSeconds: 60, maxBlockSeconds: 3600 },
@@ -107,6 +109,8 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
   const flows = new Map(); // flow id -> flow
   const perAccountSessions = new Map(); // account id -> count
   const dailyRelay = new Map(); // account id -> { day, bytes }
+  const byServer = new Map(); // "a.b.c.d:port" -> the session that carries that server
+  const aliases = new Map(); // the address a server has for those who join it here -> session
   const publicById = new Map(); // public id -> session (a session that has been listed; the id is not the session's secret one)
   let publicCache = null; // { at, text }: GET /v1/public is computed at most once per publicListCacheSeconds
   const stats = {
@@ -153,10 +157,18 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
     for (const flowId of [...s.flows]) closeFlow(flows.get(flowId), reason, false);
     for (const h of s.invites) invites.delete(h);
     if (s.pub) publicById.delete(s.pub);
+    unbind(s);
     s.listing = null;
     perAccountSessions.set(s.accountId, Math.max(0, (perAccountSessions.get(s.accountId) || 1) - 1));
     if (s.waiter) s.waiter.resolve([{ t: "closed", reason }]);
     log("session.close", { session: s.id.slice(0, 6), reason });
+  }
+
+  function unbind(s) {
+    if (s.server && byServer.get(s.server) === s) byServer.delete(s.server);
+    if (s.alias) aliases.delete(s.alias);
+    s.server = null;
+    s.alias = null;
   }
 
   function closeFlow(f, reason, notifyHost = true) {
@@ -346,6 +358,28 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
     }
   }
 
+  function newSession(who, { name, direct, relay }) {
+    const id = randomToken(16);
+    const ctl = randomId32((n) => flows.has(n) || sessionsByCtl.has(n));
+    const s = {
+      id, ctl, hostKey: randomKey(), accountId: who.id, accountName: String(who.name || "").slice(0, 32),
+      name: String(name || who.name || "game").replace(/[^\x20-\x7e]/g, "?").slice(0, 40),
+      direct: direct && cfg.direct.enabled,
+      relay: relay && cfg.relay.enabled,
+      createdAt: now(), lastSeen: now(), hostEndpoint: null, hostWin: new ReplayWindow(), seqCtl: 1, unlatched: new TokenBucket(L.unlatchedPps, L.unlatchedBurst, now),
+      flows: new Set(), invites: new Set(), events: [], waiter: null, nonces: new Map(),
+      virtual: loopbackAlias(101, id),
+      publicInvites: new Set(), publicFlows: 0, canList: who.public !== false, pub: null, listing: null,
+      server: null, alias: null,
+    };
+    sessions.set(id, s);
+    sessionsByCtl.set(ctl, s);
+    perAccountSessions.set(who.id, (perAccountSessions.get(who.id) || 0) + 1);
+    stats.opened++;
+    log("session.open", { session: id.slice(0, 6), account: who.id, direct: s.direct, relay: s.relay });
+    return s;
+  }
+
   async function hostOpen(req, res, raw) {
     const body = parseJson(raw);
     if (!body) return reply(res, 400, { error: "bad json" });
@@ -355,25 +389,9 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
     const lim = limitOpen.hit("a" + who.id);
     if (!lim.ok) return reply(res, 429, { error: "slow down" }, { "Retry-After": String(lim.retryAfter) });
     if (sessions.size >= L.sessionsTotal || (perAccountSessions.get(who.id) || 0) >= L.sessionsPerAccount) return reply(res, 429, { error: "too many sessions" }, { "Retry-After": "30" });
-    const id = randomToken(16);
-    const ctl = randomId32((n) => flows.has(n) || sessionsByCtl.has(n));
-    const s = {
-      id, ctl, hostKey: randomKey(), accountId: who.id, accountName: String(who.name || "").slice(0, 32),
-      name: String(body.name || who.name || "game").replace(/[^\x20-\x7e]/g, "?").slice(0, 40),
-      direct: body.directAllowed !== false && cfg.direct.enabled,
-      relay: body.relayAllowed !== false && cfg.relay.enabled,
-      createdAt: now(), lastSeen: now(), hostEndpoint: null, hostWin: new ReplayWindow(), seqCtl: 1, unlatched: new TokenBucket(L.unlatchedPps, L.unlatchedBurst, now),
-      flows: new Set(), invites: new Set(), events: [], waiter: null, nonces: new Map(),
-      virtual: loopbackAlias(101, id),
-      publicInvites: new Set(), publicFlows: 0, canList: who.public !== false, pub: null, listing: null,
-    };
-    sessions.set(id, s);
-    sessionsByCtl.set(ctl, s);
-    perAccountSessions.set(who.id, (perAccountSessions.get(who.id) || 0) + 1);
-    stats.opened++;
-    log("session.open", { session: id.slice(0, 6), account: who.id, direct: s.direct, relay: s.relay });
+    const s = newSession(who, { name: body.name, direct: body.directAllowed !== false, relay: body.relayAllowed !== false });
     return reply(res, 200, {
-      v: 1, session: id, ctl, hostKey: b64(s.hostKey), udp: cfg.publicUdp, now: now(), virtual: s.virtual,
+      v: 1, session: s.id, ctl: s.ctl, hostKey: b64(s.hostKey), udp: cfg.publicUdp, now: now(), virtual: s.virtual,
       direct: s.direct, relay: s.relay,
       limits: { inviteTtlMax: L.inviteTtlMax, usesMax: L.usesMax, flowsPerSession: L.flowsPerSession, sessionIdleSeconds: L.sessionIdleSeconds },
     });
@@ -585,13 +603,20 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
     if (!sessions.has(s.id)) return refuse();
     inv.usesLeft--;
     if (inv.usesLeft <= 0) dropInvite(inv);
+    const answer = newFlow(s, { account, label: inv.label, invite: inv.id, direct: inv.direct && body.direct !== false, isPublic: inv.public === true });
+    log("redeem.ok", { flow: answer.flow, invite: inv.id, direct: answer.direct });
+    return reply(res, 200, answer);
+  }
+
+  // A joiner's flow: the host hears of it, and the answer is what the joiner's side needs.
+  function newFlow(s, { account, label, invite = "", direct, isPublic = false }) {
     const flowId = randomId32((n) => flows.has(n) || sessionsByCtl.has(n));
     const f = {
       id: flowId, session: s, kJ: randomKey(), kH: hostFlowKey(s.hostKey, flowId), pairKey: randomKey(),
       jEndpoint: null, jWin: new ReplayWindow(), hWin: new ReplayWindow(), seqToJ: 1, seqToH: 1,
-      direct: s.direct && inv.direct && body.direct !== false && cfg.direct.enabled,
+      direct: s.direct && direct && cfg.direct.enabled,
       account: account ? { id: account.id, name: String(account.name || "").slice(0, 32) } : null,
-      label: inv.label, public: inv.public === true, createdAt: now(), lastSeen: now(), closed: false, rx: 0, tx: 0,
+      label, public: isPublic, createdAt: now(), lastSeen: now(), closed: false, rx: 0, tx: 0,
       pps: new TokenBucket(L.flowPps, L.flowPpsBurst, now), bps: new TokenBucket(L.flowBps, L.flowBpsBurst, now),
       unlatched: new TokenBucket(L.unlatchedPps, L.unlatchedBurst, now),
     };
@@ -599,13 +624,65 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
     s.flows.add(flowId);
     if (f.public) s.publicFlows++;
     stats.redeemOk++;
-    pushEvent(s, { t: "joiner", flow: flowId, pairKey: b64(f.pairKey), label: f.label, invite: inv.id, account: f.account, direct: f.direct, at: now(), ...(f.public ? { public: true } : {}) });
-    log("redeem.ok", { flow: flowId, invite: inv.id, direct: f.direct });
-    return reply(res, 200, {
+    pushEvent(s, { t: "joiner", flow: flowId, pairKey: b64(f.pairKey), label: f.label, invite, account: f.account, direct: f.direct, at: now(), ...(f.public ? { public: true } : {}) });
+    return {
       v: 1, flow: flowId, jKey: b64(f.kJ), pairKey: b64(f.pairKey), udp: cfg.publicUdp, now: now(),
       host: { name: s.name }, virtual: s.virtual, direct: f.direct, relay: s.relay,
       expiresIn: Math.floor(L.flowMaxSeconds), idleSeconds: L.flowIdleSeconds,
-    });
+    };
+  }
+
+  // ---- the site's side: a session that carries a game server the site knows --------------------------------------
+
+  const udpName = () => cfg.publicUdp.host + ":" + cfg.publicUdp.port;
+
+  // The session of a game server that runs on a player's own PC: the site has checked whose it is. Asked again while it is open, the
+  // same one once more. The server gets an address of its own for those who join it here (240.72.57.x, which no network
+  // carries): a player's ids and proofs are made for that address, and the host's real one is told to nobody. null: no relay,
+  // or no room. An account has one server here at a time.
+  function openServer(server, account) {
+    if (!cfg.enabled || !cfg.relay.enabled) return null;
+    let s = sessionOf(server);
+    if (s && s.accountId !== account.id) {
+      closeSession(s, "taken-over");
+      s = null;
+    }
+    if (!s) {
+      for (const x of [...sessions.values()]) if (x.server && x.accountId === account.id) closeSession(x, "again");
+      if (sessions.size >= L.sessionsTotal) return null;
+      s = newSession({ id: account.id, name: account.name, public: false }, { name: account.name, direct: false, relay: true });
+      do { s.alias = "240.72.57." + crypto.randomInt(1, 255) + ":" + crypto.randomInt(1024, 65536); } while (aliases.has(s.alias));
+      aliases.set(s.alias, s);
+      byServer.set(server, s);
+      s.server = server;
+    }
+    return { udp: udpName(), flow: s.ctl, key: s.hostKey.toString("hex"), alias: s.alias };
+  }
+
+  function closeServer(server) {
+    const s = byServer.get(server);
+    if (s) closeSession(s, "host-closed");
+  }
+
+  const sessionOf = (server) => {
+    const s = byServer.get(server);
+    return s && sessions.has(s.id) && idleOk(s) && s.relay && cfg.relay.enabled ? s : null;
+  };
+
+  // A flow for an account the site lets into that server, and server, the address to connect to. One at a time per account: a
+  // new one ends the old. null: the server is not carried now, or full.
+  function joinServer(server, account, label = "") {
+    const s = sessionOf(server);
+    if (!s) return null;
+    for (const id of [...s.flows]) {
+      const f = flows.get(id);
+      if (f && f.bound && f.account && f.account.id === account.id) closeFlow(f, "again");
+    }
+    if (s.flows.size >= L.flowsPerSession || flows.size >= L.flowsTotal) return null;
+    const answer = newFlow(s, { account, label: printable(label, 32), direct: false });
+    flows.get(answer.flow).bound = true;
+    log("server.join", { flow: answer.flow, account: account.id });
+    return { udp: udpName(), flow: answer.flow, key: Buffer.from(answer.jKey, "base64url").toString("hex"), server: s.alias };
   }
 
   // ---- UDP -------------------------------------------------------------------------------------------------------
@@ -750,7 +827,11 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
   }
 
   return {
-    handleHttp, start, stop, sweep, closeAccountSessions,
+    handleHttp, start, stop, sweep, closeAccountSessions, openServer, closeServer, joinServer,
+    carries: (server) => !!sessionOf(server),
+    // seconds since the host's game was last heard of (it speaks every 8); null: not carried
+    silent: (server) => { const s = sessionOf(server); return s ? Math.floor((now() - s.lastSeen) / 1000) : null; },
+    aliasOf: (server) => { const s = sessionOf(server); return s ? s.alias : null; },
     config: cfg,
     stats: () => ({ ...stats, drops: { ...stats.drops }, sessions: sessions.size, flows: flows.size, invites: invites.size, listed: listedCount() }),
     // test hooks: read-only views

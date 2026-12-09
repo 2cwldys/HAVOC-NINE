@@ -23,6 +23,8 @@
  *     tsm_match_running). tsm_rtv_auto 1 starts a vote RTV_AUTO_DELAY seconds after a match is
  *     played to its end (ts_matchmode's tsm_match_complete), with this map kept as a choice, and
  *     a vote that nobody answers then picks one of its maps at random.
+ *   - On an adventure map (adv_ at the start of its name, and only that) .rtv, .unrtv, .nominate and the vote always work, whatever tsm_rtv_roleplay
+ *     says: it is the way out when the players find no transition.
  *   - tsm_rtv_roleplay 0 keeps the vote off a roleplay map (rp_ or tsrp_ at the start of its
  *     name, _rp_ or _tsrp_ inside it: ts_matchmode's roleplay_map rule): .rtv, .unrtv, .nominate
  *     and .unnominate are refused there with one line, and no vote starts, tsm_rtv_auto's included.
@@ -276,10 +278,17 @@ bool:roleplay_map(const name[])
 	return equali(name, "rp_", 3) || equali(name, "tsrp_", 5) || containi(name, "_rp_") != -1 || containi(name, "_tsrp_") != -1;
 }
 
-/// tsm_rtv_roleplay 0 on a roleplay map: no .rtv, no nomination and no vote on this map.
+/// An adventure map by its name: adv_ at the start (ts_matchmode's adventure_map rule), and nothing else.
+bool:adventure_map(const name[])
+{
+	return equali(name, "adv_", 4) != 0;
+}
+
+/// tsm_rtv_roleplay 0 on a roleplay map: no .rtv, no nomination and no vote on this map. An adventure map (adv_) is never closed: .rtv is the way
+/// out of one where the players find no transition.
 bool:rtv_closed()
 {
-	return !get_pcvar_num(g_cv_roleplay) && roleplay_map(g_mapname);
+	return !get_pcvar_num(g_cv_roleplay) && roleplay_map(g_mapname) && !adventure_map(g_mapname);
 }
 
 /// tsm_rtv_auto's vote is on its way: a match was played to its end less than RTV_AUTO_DELAY ago.

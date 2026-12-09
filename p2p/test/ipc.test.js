@@ -406,7 +406,7 @@ test("a path the service forgets is opened again by itself, and the friends and 
     await friend(r, a.code);
     await until(() => readOut(r.dir).find((l) => l.type === "joiner"));
     const b = await inviteCode(r);
-    clock += 70000; // the service's sweep sees a silent session; the helper's next poll is refused
+    clock += 100000; // the service's sweep sees a silent session; the helper's next poll is refused
     await until(() => outHas(r.dir, "error", /the relay forgot this path/), 12000);
     assert.ok(outHas(r.dir, "left", /^1 \w+$/), "the friend is told gone, with the reason the service or the helper had");
     assert.ok(outHas(r.dir, "invite-end", new RegExp("^" + b.id + " closed$")));

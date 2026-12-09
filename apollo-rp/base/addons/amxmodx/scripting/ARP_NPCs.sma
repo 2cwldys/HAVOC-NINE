@@ -8,6 +8,7 @@
 #include <tsfun>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Pay>
 
 #define NPC_TYPES 6
 #define GUNSHOP_MODES 3
@@ -125,6 +126,15 @@ new g_GunshopUseMenu[] = "ARP_GunshopUseMenu"
 
 // for ATM machines/gunshop
 new g_Mode[MAX_PLAYERS + 1]
+new bool:g_AtBank[MAX_PLAYERS + 1]          // H9: the cash menus were opened at a bank, where no card is needed
+new g_NpcType[MAX_NPCS]                      // H9: g_Npcs
+
+// H9: the bank window (the section after CashMove)
+new p_BankWindow
+new g_MsgBank                                // H9BankWin
+new bool:g_BankUp[MAX_PLAYERS + 1]
+new g_BankWas[MAX_PLAYERS + 1][5]            // what it shows
+new Float:g_BankCmd[MAX_PLAYERS + 1]         // the last command of it
 
 new g_ModeNames[GUNSHOP_MODES][] =
 {
@@ -148,6 +158,66 @@ new p_ProfitFraction
 new p_Recruit
 new p_RecruitWait
 new Float:g_RecruitAt[MAX_PLAYERS + 1]
+// H9: arp_h9_enlist, the minutes between two issues of the recruiting offices' equipment to one character (0: they have none), and arp_h9_enlist_kit, what it is:
+// "item;item:count", an item by its name or its key. When each player's character was last given it (get_systime; 0: never)
+new p_Enlist
+new p_EnlistKit
+new g_EnlistAt[MAX_PLAYERS + 1]
+new g_EnlistSeq[MAX_PLAYERS + 1]             // an answer of the database for an earlier character of this slot is not for him
+new bool:g_EnlistTable
+
+// H9: what the salesmen buy, and their prices (the section before FindNpc)
+enum _:MKT
+{
+	M_NPC = 0,
+	M_ITEM,
+	M_PAY,          // what npcs.ini has him pay for it; 0: he does not buy it
+	Float:M_LEVEL,  // the part of npcs.ini's prices that holds now
+	Float:M_GOAL    // where it drifts to
+}
+
+#define SELL_MOST 1000
+#define ANY_PAY 5            // a salesman who buys anything pays this for an item that no salesman of the map sells or buys
+
+new g_BuyAny[50]             // the percent of its price he pays for any item (npcs.ini:  buy "* percent" ), 0: he buys only what his block lists
+
+// H9: a salesman with  spot "x y z"  lines goes from one of his places to another (the section before FindNpc)
+enum _:PLACE
+{
+	P_NPC = 0,
+	Float:P_AT[3]
+}
+
+#define MOVE_NEAR 600.0      // nobody is this near to him, or to the place he goes to
+#define MOVE_SIGHT 2500.0    // or sees it from this far
+#define MOVE_OVERDUE 300     // seconds after which he goes although somebody sees him
+#define MOVE_TRADE 160.0     // but never from somebody who stands before him
+
+new Array:g_Places
+new g_MoveAt[50]             // when he goes; 0: as soon as nobody sees it
+new g_PlaceNow[50]
+new p_Move
+
+new Array:g_Mkt
+new Array:g_MktKeys
+new bool:g_MktUp
+new g_MktAt
+new p_ShopBuy
+new p_Market
+new p_MktMin
+new p_MktMax
+new p_MktEvery
+new p_MktTrade
+new p_MktFixed
+// the player's open menu: he came by the first menu with Buy and Sell; it is a doctor's; the prices of the list he sees; what he is selling
+new bool:g_Front[MAX_PLAYERS + 1]
+new g_PayRow[MAX_PLAYERS + 1]                    // what a Black Market dealer asks to pay off his bounties; 0 when the shop shows no such row
+new g_FrontDoc[MAX_PLAYERS + 1]
+new g_Shown[MAX_PLAYERS + 1][50]
+new g_SellRow[MAX_PLAYERS + 1]
+new g_SellGear[MAX_PLAYERS + 1]		// the adventure weapon that is offered as that row's item, 0: the item itself
+new g_SellNum[MAX_PLAYERS + 1][3]
+new g_SellFor[MAX_PLAYERS + 1][3]
 
 enum MODS
 {
@@ -162,8 +232,32 @@ public plugin_precache()
 	arpvgui_precache()
 }
 
+// H9: ARP_H9Factions' forward. Ent 0: whether the player has a faction with a bank, 1 or 0; a bank or an ATM: the faction's bank comes up there
+new g_FactionBank
+
+FactionBank(id,Ent)
+{
+	new Ret
+	ExecuteForward(g_FactionBank,Ret,id,Ent)
+	
+	return Ret
+}
+
+// H9: ARP_H9Vault's forward. Ent 0: whether there is a storage for the player, 1 or 0; a bank or an ATM: his own opens there
+new g_Vault
+
+Vault(id,Ent)
+{
+	new Ret
+	ExecuteForward(g_Vault,Ret,id,Ent)
+
+	return Ret
+}
+
 public plugin_init()
 {
+	g_FactionBank = CreateMultiForward("ARP_H9_FactionBank",ET_STOP2,FP_CELL,FP_CELL)
+	g_Vault = CreateMultiForward("ARP_H9_Vault",ET_STOP2,FP_CELL,FP_CELL)
 	arpvgui_init("arpnpc")
 	
 	register_menucmd(register_menuid(g_EdekaMenu),g_Keys,"EdekaMenuHandle")
@@ -177,11 +271,38 @@ public plugin_init()
 	//register_clcmd("say","CmdSay")
 	//ARP_RegisterEvent("Player_Say","CmdSay")
 	ARP_AddChat(_,"CmdSay")
+	register_clcmd("arp_bank_amount","CmdBankAmount")
+	register_clcmd("h9bank","CmdBankWindow")
+	p_BankWindow = register_cvar("arp_h9_bank_window","0")
+	g_MsgBank = engfunc(EngFunc_RegUserMsg,"H9BankWin",-1)
 	
 	p_FillCost = register_cvar("arp_ammofill_cost","50")
 	p_ProfitFraction = register_cvar("arp_profit_fraction","0.25")
 	p_Recruit = register_cvar("arp_h9_recruit","0")
 	p_RecruitWait = register_cvar("arp_h9_recruit_wait","0")
+	p_Enlist = register_cvar("arp_h9_enlist","0")
+	p_EnlistKit = register_cvar("arp_h9_enlist_kit","GLOCK-20C;armor_leather#0;10mm Auto Ammo:3;First Aid Kit:3")
+	ARP_RegisterEvent("Player_Ready","EventEnlistReady")
+	p_ShopBuy = register_cvar("arp_h9_shopbuy","0")
+	p_Market = register_cvar("arp_h9_market","0")
+	p_MktMin = register_cvar("arp_h9_market_min","70")
+	p_MktMax = register_cvar("arp_h9_market_max","140")
+	p_MktEvery = register_cvar("arp_h9_market_every","600")
+	p_MktTrade = register_cvar("arp_h9_market_trade","1")
+	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking")
+	p_Move = register_cvar("arp_h9_npcmove","0")
+	// msscript's living salesmen (its salesmen.cpp reads these): 1 and every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks
+	// as a body of msscript's that keeps to his shop, can be killed, and is back after arp_h9_salesmen_respawn seconds (a fifth more or less), at times wearing
+	// another of arp_h9_salesmen_models when his own is one of them. Who kills one in a town is wanted by its holder with five stars (ARP_H9Wanted)
+	register_cvar("arp_h9_salesmen","0")
+	register_cvar("arp_h9_salesmen_respawn","600")
+	register_cvar("arp_h9_salesmen_models","models/player/proletarian/proletarian.mdl;models/player/proletarian_healthy/proletarian_healthy.mdl;models/player/proletarian_dirty/proletarian_dirty.mdl;models/player/prole_fem/prole_fem.mdl;models/player/prole_bfem/prole_bfem.mdl")
+	register_srvcmd("arp_h9_npcmove_show","CmdMoveShow")
+	register_srvcmd("arp_h9_npcmove_now","CmdMoveNow")
+	set_task(10.0,"MoveTick",_,_,_,"b")
+	register_srvcmd("arp_h9_market_show","CmdMktShow")
+	register_srvcmd("arp_h9_market_step","CmdMktStep")
+	set_task(5.0,"MktTick",_,_,_,"b")
 	
 	//register_event("CurWeapon","EventCurWeapon","be")
 	
@@ -224,6 +345,10 @@ public ARP_Init()
 {
 	ARP_RegisterPlugin("NPCs",ARP_VERSION,"The Apollo RP Team","Adds basic NPCs")
 	
+	g_Mkt = ArrayCreate(MKT)
+	g_Places = ArrayCreate(PLACE)
+	arrayset(g_PlaceNow,-1,sizeof g_PlaceNow)
+
 	new FileName[128],ConfigsDir[64],Model[64],Float:Angle,Float:Origin[3],Cache[3][12],Type,Sell[64],Name[33],Temp[64],Zone,Property[64]
 	
 	new File = ARP_FileOpen("npcs.ini","r"),Buffer[128]
@@ -240,6 +365,10 @@ public ARP_Init()
 		
 		if(Buffer[End] == '^n') Buffer[End] = '^0'
 		
+		// H9: before the others, which take any line that holds their word
+		if(mkt_line(Buffer) || move_line(Buffer))
+			continue
+
 		if(containi(Buffer,"[END]") != -1)
 		{
 			if(!file_exists(Model))
@@ -248,6 +377,7 @@ public ARP_Init()
 			{
 				precache_model(Model)
 				
+				g_NpcType[g_NpcNum] = Type
 				g_NpcId[g_NpcNum++] = ARP_RegisterNpc(Name,Origin,Angle,Model,g_NpcHandlers[Type],Zone,Property)
 				Zone = 0
 				
@@ -311,10 +441,28 @@ public ARP_Init()
 			else
 			{
 				remove_quotes(FileName)
-				while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
 				
+				// H9: gear of the adventure (ApolloRP_H9Gear.inc) is named by its key, "ammo_special#0": the underscore stays and the item is the one of that key
 				new Results[1]
-				ARP_FindItemId(FileName,Results,1)
+				if(contain(FileName,"#") != -1)
+				{
+					Results[0] = ARP_ItemByKey(FileName)
+					if(Results[0] < 1)
+					{
+						ARP_Log("npcs.ini: a salesman sells %s, which is no gear (arp_h9_gear 1 makes it).",FileName)
+						continue
+					}
+				}
+				else
+				{
+					while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
+					
+					if(ARP_FindItemId(FileName,Results,1) < 1)
+					{
+						ARP_Log("npcs.ini: a salesman sells %s, which is no item.",FileName)
+						continue
+					}
+				}
 				g_Selling[g_NpcNum][g_ItemNum[g_NpcNum]][ITEMID] = Results[0]
 			}
 			
@@ -397,12 +545,35 @@ public ARP_Init()
 	}
 	
 	fclose(File)
+	mkt_sold()
+}
+
+// H9: what has happened between a player and the NPC he is with, as the event NPC_Tells (the player, the NPC, one of these), for ARP_H9NpcVoices
+enum
+{
+	TELL_SALE = 1,
+	TELL_POOR,
+	TELL_BUY,
+	TELL_HEAL,
+	TELL_JOIN,
+	TELL_LEAVE,
+	TELL_FULL
+}
+
+npc_tells(id,What)
+{
+	new Data[3]
+	Data[0] = id
+	Data[1] = g_CurNpcId[id]
+	Data[2] = What
+	ARP_CallEvent("NPC_Tells",Data,3)
 }
 
 public EdekaHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
-	Edeka(id,Ent)
+	g_Front[id] = mkt_buys(FindNpc(Ent))
+	g_Front[id] ? ShopFront(id,Ent,0) : Edeka(id,Ent)
 }
 
 Edeka(id,Ent)
@@ -412,8 +583,8 @@ Edeka(id,Ent)
 	g_CurNpc[id] = Npc
 	g_CurNpcId[id] = Ent
 	
-	new Menu = menu_create("ARP Shop","EdekaMenuHandle"),ItemName[33],ItemNum[10],Command[64]
-	if(g_RobProfile[Npc][0])
+	new Menu = menu_create("ARP Shop","EdekaMenuHandle"),ItemName[33],ItemNum[10],Command[64],Mark[10]
+	if(g_RobProfile[Npc][0] && !g_Front[id])
 	{
 		menu_additem(Menu,"* Rob","-1")
 		menu_addblank(Menu,0)
@@ -421,11 +592,21 @@ Edeka(id,Ent)
 	for(new Count = 1;Count < g_ItemNum[Npc];Count++)
 	{
 		ARP_ValidItemId(g_Selling[Npc][Count][ITEMID]) ? ARP_GetItemName(g_Selling[Npc][Count][ITEMID],ItemName,32) : copy(ItemName,32,"BAD ITEM ID: Contact admin")
-		format(Command,63,"%s - $%d",ItemName,g_Selling[Npc][Count][COST])
+		g_Shown[id][Count] = mkt_price(Npc,g_Selling[Npc][Count][ITEMID],g_Selling[Npc][Count][COST])
+		mkt_mark(Npc,g_Selling[Npc][Count][ITEMID],Mark,9)
+		format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
 		num_to_str(g_Selling[Npc][Count][ITEMID],ItemNum,9)
 		menu_additem(Menu,Command,ItemNum)
 	}
 	
+	// H9: a Black Market dealer pays off every bounty on him (ARP_H9Wanted, arp_h9_wanted_payoff): the last row
+	g_PayRow[id] = RecruitWrit("H9Wanted_PayOffCost",id,Ent,"ARP_H9Wanted.amxx")
+	if(g_PayRow[id] > 0)
+	{
+		format(Command,63,"* Pay off your bounties - $%d",g_PayRow[id])
+		menu_additem(Menu,Command,"-2")
+	}
+
 	arpvgui_menu_display(id,Menu,"arpnpc.shop","ARP Shop","EdekaMenuHandle")
 	
 	/*
@@ -471,22 +652,40 @@ public EdekaMenuHandle(id,Menu,Item)
 	//	return
 	//}
 	
-	if(!Item && g_RobProfile[g_CurNpc[id]][0])
+	// the row after the goods: Rob, when there is one, comes before them
+	if(g_PayRow[id] > 0 && Item == g_ItemNum[g_CurNpc[id]] - 1 + (g_RobProfile[g_CurNpc[id]][0] && !g_Front[id] ? 1 : 0))
 	{
-		new Data[34]
-		Data[0] = id
-		copy(Data[1],32,g_RobProfile[g_CurNpc[id]])
-		
-		ARP_CallEvent("Rob_Begin",Data,34)
-		
+		RecruitWrit("H9Wanted_PayOff",id,g_CurNpcId[id],"ARP_H9Wanted.amxx")
+		Edeka(id,g_CurNpcId[id])
+
 		return
 	}
-	
-	if(!g_RobProfile[g_CurNpc[id]][0]) Item++
-		
-	if(UserCash < g_Selling[g_CurNpc[id]][Item][COST])
+
+	if(!Item && g_RobProfile[g_CurNpc[id]][0] && !g_Front[id])
+	{
+		ShopRob(id)
+
+		return
+	}
+
+	if(!g_RobProfile[g_CurNpc[id]][0] || g_Front[id]) Item++
+
+	// the Writ of Cassus Belli is not for everybody
+	if(RecruitWrit("H9Writ_Refused",id,g_Selling[g_CurNpc[id]][Item][ITEMID]) == 1)
+		return
+
+	new Cost = mkt_price(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],g_Selling[g_CurNpc[id]][Item][COST])
+	if(Cost > g_Shown[id][Item])
+	{
+		client_print(id,print_chat,"[ARP] The price has just changed.")
+		Edeka(id,g_CurNpcId[id])
+		return
+	}
+
+	if(UserCash < Cost)
 	{
 		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
+		npc_tells(id,TELL_POOR)
 		return
 	}
 	
@@ -500,20 +699,25 @@ public EdekaMenuHandle(id,Menu,Item)
 	ARP_GetItemName(g_Selling[g_CurNpc[id]][Item][ITEMID],ItemName,32)
 	
 	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
-	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],1) < 1)
+	// H9: a sell line of adventure gear (its key, "ammo_special#0") may end in the number it is sold in: one purchase is that many, for the price of the line
+	new KeyText[2],Bundle = ARP_GetItemKey(g_Selling[g_CurNpc[id]][Item][ITEMID],KeyText,1) ? max(g_Selling[g_CurNpc[id]][Item][LICENSE],1) : 1
+	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],Bundle) < Bundle)
 	{
 		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		npc_tells(id,TELL_FULL)
 		return
 	}
 	
-	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + 1)
-	ARP_SetUserWallet(id,UserCash - g_Selling[g_CurNpc[id]][Item][COST])
+	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + Bundle)
+	ARP_SetUserWallet(id,UserCash - Cost)
+	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
 	
 	new Property = ARP_GetNpcProperty(g_CurNpcId[id])
 	if(ARP_ValidProperty(Property))
-		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + g_Selling[g_CurNpc[id]][Item][COST] * get_pcvar_float(p_ProfitFraction)))
+		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
 	
-	client_print(id,print_chat,"[ARP] You have bought 1 %s.",ItemName)
+	client_print(id,print_chat,"[ARP] You have bought %d %s.",Bundle,ItemName)
+	npc_tells(id,TELL_SALE)
 }
 
 public BankHandle(id,Ent)
@@ -522,8 +726,19 @@ public BankHandle(id,Ent)
 	
 	g_CurNpc[id] = Npc
 	g_CurNpcId[id] = Ent
+	g_AtBank[id] = true
+	if(BankOpen(id))
+		return
 	
-	copy(Menu,Len,"ARP Bank^n^n1. Withdraw/Deposit^n2. Buy ATM Card ($10)^n3. Buy Debit Card ($100)^n4. Rob^n^n0. Exit")
+	// H9: only a bank with a robprofile can be robbed
+	new Row = 3,Pos = copy(Menu,Len,"ARP Bank^n^n1. Withdraw/Deposit^n2. Buy ATM Card ($10)^n3. Buy Debit Card ($100)^n")
+	if(g_RobProfile[Npc][0])
+		Pos += formatex(Menu[Pos],Len - Pos,"%d. Rob^n",++Row)
+	if(FactionBank(id,0))
+		Pos += formatex(Menu[Pos],Len - Pos,"%d. The faction's bank^n",++Row)
+	if(Vault(id,0))
+		Pos += formatex(Menu[Pos],Len - Pos,"%d. Your storage^n",++Row)
+	copy(Menu[Pos],Len - Pos,"^n0. Exit")
 	arpvgui_show_menu(id,g_Keys,Menu,-1,g_BankMenu,"arpnpc.bank")	
 }
 
@@ -532,10 +747,24 @@ public BankMenuHandle(id,Key)
 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
 	
+	// H9: the rows after the last one of the bank
+	new Row = g_RobProfile[g_CurNpc[id]][0] ? 4 : 3
+	if(Key >= Row)
+	{
+		if(FactionBank(id,0) && Key == Row++)
+			FactionBank(id,g_CurNpcId[id])
+		else if(Key == Row)
+			Vault(id,g_CurNpcId[id])
+		return
+	}
+	
 	switch(Key)
 	{
 		case 0 :
-			client_print(id,print_chat,"[ARP] Type /withdraw or /deposit to withdraw/deposit.")
+		{
+			g_AtBank[id] = true
+			CashMenu(id)
+		}
 		case 1 :
 		{
 			new Results[1],Cash = ARP_GetUserWallet(id)
@@ -543,20 +772,22 @@ public BankMenuHandle(id,Key)
 			
 			if(!Results[0])
 			{
-				client_print(id,print_chat,"[ARP] Internal error: contact admin.")
+				BankSay(id,true,"Internal error: contact admin.")
 				return
 			}
 			
 			if(Cash < 10)
 			{
-				client_print(id,print_chat,"[ARP] You don't have enough money.")
+				BankSay(id,true,"You don't have enough money.")
+				npc_tells(id,TELL_POOR)
 				return
 			}
 			
 			// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
-				client_print(id,print_chat,"[ARP] Your inventory is full.")
+				BankSay(id,true,"Your inventory is full.")
+				npc_tells(id,TELL_FULL)
 				return
 			}
 	
@@ -566,7 +797,8 @@ public BankMenuHandle(id,Key)
 			new ItemName[33]
 			ARP_GetItemName(Results[0],ItemName,32)
 			
-			client_print(id,print_chat,"[ARP] You have purchased 1 %s.",ItemName)
+			BankSay(id,false,"You have purchased 1 %s.",ItemName)
+			npc_tells(id,TELL_SALE)
 		}
 		case 2 :
 		{
@@ -575,20 +807,22 @@ public BankMenuHandle(id,Key)
 			
 			if(!Results[0])
 			{
-				client_print(id,print_chat,"[ARP] Internal error: contact admin.")
+				BankSay(id,true,"Internal error: contact admin.")
 				return
 			}
 			
 			if(Cash < 100)
 			{
-				client_print(id,print_chat,"[ARP] You don't have enough money.")
+				BankSay(id,true,"You don't have enough money.")
+				npc_tells(id,TELL_POOR)
 				return
 			}
 			
 			// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
-				client_print(id,print_chat,"[ARP] Your inventory is full.")
+				BankSay(id,true,"Your inventory is full.")
+				npc_tells(id,TELL_FULL)
 				return
 			}
 	
@@ -598,7 +832,8 @@ public BankMenuHandle(id,Key)
 			new ItemName[33]
 			ARP_GetItemName(Results[0],ItemName,32)
 			
-			client_print(id,print_chat,"[ARP] You have purchased 1 %s.",ItemName)
+			BankSay(id,false,"You have purchased 1 %s.",ItemName)
+			npc_tells(id,TELL_SALE)
 		}
 		case 3 :
 		{
@@ -666,7 +901,14 @@ public CmdSay(id,Mode,Args[])
 		}
 	}
 	
-	client_print(id,print_chat,"[ARP] You are not looking at a Banker.")
+	// H9: a bank or a bank terminal he stands at, or an ATM with his card
+	if(Mode != 3 && BankNear(id))
+	{
+		Cash(id,Args,Mode)
+		return PLUGIN_HANDLED
+	}
+
+	client_print(id,print_chat,"[ARP] You are not at a bank or an ATM.")
 	
 	//Cash(id,Args,Mode)
 	
@@ -740,7 +982,8 @@ Cash(id,Args[],Mode)
 public DoctorHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
-	Doctor(id,Ent)
+	g_Front[id] = mkt_buys(FindNpc(Ent))
+	g_Front[id] ? ShopFront(id,Ent,1) : Doctor(id,Ent)
 }
 
 Doctor(id,Ent)
@@ -751,19 +994,21 @@ Doctor(id,Ent)
 	g_CurNpcId[id] = Ent
 	
 	new Menu = menu_create("ARP Doctor","DoctorMenuHandle"),ItemName[33],ItemNum[10]
-	if(g_Heal[Npc] >= 0) 
+	if(g_Heal[Npc] >= 0 && !g_Front[id])
 	{
 		new Heal[64]
 		format(Heal,63,"* Heal Me ($%d)",g_Heal[Npc])
 		menu_additem(Menu,Heal,"-1")
 		menu_addblank(Menu,0)
 	}
-	new Command[64]
+	new Command[64],Mark[10]
 	for(new Count = 1;Count < g_ItemNum[Npc];Count++)
 	{
 		ARP_ValidItemId(g_Selling[Npc][Count][ITEMID]) ? ARP_GetItemName(g_Selling[Npc][Count][ITEMID],ItemName,32) : copy(ItemName,32,"BAD ITEM ID: Contact admin")
 		num_to_str(g_Selling[Npc][Count][ITEMID],ItemNum,9)
-		format(Command,63,"%s - $%d",ItemName,g_Selling[Npc][Count][COST])
+		g_Shown[id][Count] = mkt_price(Npc,g_Selling[Npc][Count][ITEMID],g_Selling[Npc][Count][COST])
+		mkt_mark(Npc,g_Selling[Npc][Count][ITEMID],Mark,9)
+		format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
 		menu_additem(Menu,Command,ItemNum)
 	}
 	
@@ -794,56 +1039,30 @@ public DoctorMenuHandle(id,Menu,Item)
 	//	return
 	//}
 	
-	if(g_Heal[g_CurNpc[id]] < 0) Item++
-	
-	if(ARP_GetUserWallet(id) < g_Selling[g_CurNpc[id]][Item][COST])
+	if(g_Heal[g_CurNpc[id]] >= 0 && !g_Front[id] && !Item)
 	{
-		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
+		DoctorHeal(id)
 		return
 	}
-	
-	new ItemName[33]
-	if(g_Heal[g_CurNpc[id]] >= 0 && !Item)
+
+	if(g_Heal[g_CurNpc[id]] < 0 || g_Front[id]) Item++
+
+	new Cost = mkt_price(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],g_Selling[g_CurNpc[id]][Item][COST])
+	if(Cost > g_Shown[id][Item])
 	{
-		if(get_user_health(id) >= 100)
-		{
-			client_print(id,print_chat,"[ARP] You are not injured.")
-			return
-		}
-		
-		if(g_MaxSpeed[id])
-		{
-			client_print(id,print_chat,"[ARP] You are already being healed.")
-			return
-		}
-		
-		new Cash = ARP_GetUserWallet(id)
-		if(Cash < g_Heal[g_CurNpc[id]])
-		{
-			client_print(id,print_chat,"[ARP] You do not have enough money to be healed.")
-			return
-		}
-		
-		new Data[1]
-		Data[0] = id
-		if(ARP_CallEvent("Player_HealBegin",Data,1))
-			return
-		
-		g_MaxSpeed[id] = 1.0//entity_get_float(id,EV_FL_maxspeed)
-		
-		ARP_SetUserSpeed(id,Speed_Override,0.1)
-		
-		set_task(1.0,"HealUser",id)
-		
-		ARP_SetUserWallet(id,Cash - g_Heal[g_CurNpc[id]])
-		
-		client_print(id,print_chat,"[ARP] You are now being healed.")
-		
-		set_rendering(id,kRenderFxGlowShell,255,255,255,kRenderNormal,16)
-		
+		client_print(id,print_chat,"[ARP] The price has just changed.")
+		Doctor(id,g_CurNpcId[id])
 		return
-	}				
-	
+	}
+
+	if(Cash < Cost)
+	{
+		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
+		npc_tells(id,TELL_POOR)
+		return
+	}
+
+	new ItemName[33]
 	if(!ARP_ValidItemId(g_Selling[g_CurNpc[id]][Item][ITEMID]))
 	{
 		client_print(id,print_chat,"[ARP] This item is broken; please contact the administrator.")
@@ -856,13 +1075,57 @@ public DoctorMenuHandle(id,Menu,Item)
 	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],1) < 1)
 	{
 		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		npc_tells(id,TELL_FULL)
 		return
 	}
 	
 	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + 1)
-	ARP_SetUserWallet(id,Cash - g_Selling[g_CurNpc[id]][Item][COST])
+	ARP_SetUserWallet(id,Cash - Cost)
+	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
 	
 	client_print(id,print_chat,"[ARP] You have bought 1 %s.",ItemName)
+	npc_tells(id,TELL_SALE)
+}
+
+DoctorHeal(id)
+{
+	if(get_user_health(id) >= 100)
+	{
+		client_print(id,print_chat,"[ARP] You are not injured.")
+		return
+	}
+	
+	if(g_MaxSpeed[id])
+	{
+		client_print(id,print_chat,"[ARP] You are already being healed.")
+		return
+	}
+	
+	new Cash = ARP_GetUserWallet(id)
+	if(Cash < g_Heal[g_CurNpc[id]])
+	{
+		client_print(id,print_chat,"[ARP] You do not have enough money to be healed.")
+		npc_tells(id,TELL_POOR)
+		return
+	}
+	
+	new Data[1]
+	Data[0] = id
+	if(ARP_CallEvent("Player_HealBegin",Data,1))
+		return
+	
+	g_MaxSpeed[id] = 1.0//entity_get_float(id,EV_FL_maxspeed)
+	
+	ARP_SetUserSpeed(id,Speed_Override,0.1)
+	
+	set_task(1.0,"HealUser",id)
+	
+	ARP_SetUserWallet(id,Cash - g_Heal[g_CurNpc[id]])
+	
+	client_print(id,print_chat,"[ARP] You are now being healed.")
+	npc_tells(id,TELL_HEAL)
+	
+	set_rendering(id,kRenderFxGlowShell,255,255,255,kRenderNormal,16)
 }
 
 public HealUser(id)
@@ -908,13 +1171,49 @@ public AtmHandle(id,Ent)
 		return
 	}
 	
-	new Npc = FindNpc(Ent),Menu[512],Len = sizeof Menu - 1
-	
-	g_CurNpc[id] = Npc
+	g_CurNpc[id] = FindNpc(Ent)
 	g_CurNpcId[id] = Ent
-	
-	copy(Menu,Len,"ARP ATM^n^n1. Withdraw^n2. Deposit^n^n0. Exit")
-	arpvgui_show_menu(id,g_Keys,Menu,-1,g_AtmMenu,"arpnpc.atm")	
+	g_AtBank[id] = false
+	if(!BankOpen(id))
+		CashMenu(id)
+}
+
+// H9: withdraw or deposit, at an ATM and at a bank
+CashMenu(id)
+{
+	new Menu[512]
+	formatex(Menu,511,"ARP %s^n^nWallet: $%d^nBank account: $%d^n^n1. Withdraw^n2. Deposit^n%s%s^n0. Exit",g_AtBank[id] ? "Bank" : "ATM",ARP_GetUserWallet(id),ARP_GetUserBank(id),
+		FactionBank(id,0) ? "3. The faction's bank^n" : "",!Vault(id,0) ? "" : FactionBank(id,0) ? "4. Your storage^n" : "3. Your storage^n")
+	arpvgui_show_menu(id,g_Keys,Menu,-1,g_AtmMenu,"arpnpc.atm")
+}
+
+// H9: the bank or bank terminal he stands at, or an ATM when he has a card; 0: none
+BankNear(id)
+{
+	new Results[1],Card = ARP_FindItemId("ATM Card",Results,1) ? ARP_GetUserItemNum(id,Results[0]) : 0
+	for(new Npc;Npc < g_NpcNum;Npc++)
+		if((equal(g_Npcs[g_NpcType[Npc]],"bank") || (Card && equal(g_Npcs[g_NpcType[Npc]],"atm"))) && ARP_NpcDistance(id,g_NpcId[Npc]))
+			return g_NpcId[Npc]
+
+	return 0
+}
+
+// H9: the amount he typed for the menu
+public CmdBankAmount(id)
+{
+	new Args[16]
+	read_args(Args,15)
+	remove_quotes(Args)
+	trim(Args)
+
+	if(!is_user_alive(id) || !is_valid_ent(g_CurNpcId[id]) || !ARP_NpcDistance(id,g_CurNpcId[id]))
+		return PLUGIN_HANDLED
+
+	new Type = g_NpcType[g_CurNpc[id]]
+	if((equal(g_Npcs[Type],"bank") || equal(g_Npcs[Type],"atm")) && Args[0])
+		CashMove(id,is_str_num(Args) ? str_to_num(Args) : 0)
+
+	return PLUGIN_HANDLED
 }
 
 public AtmMenuHandle(id,Key)
@@ -922,10 +1221,16 @@ public AtmMenuHandle(id,Key)
 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
 	
+	if(Key == 2 && FactionBank(id,g_CurNpcId[id]))
+		return
+
+	if(Key == (FactionBank(id,0) ? 3 : 2) && Vault(id,g_CurNpcId[id]))
+		return
+	
 	if(Key != 0 && Key != 1)
 	{
 		if(Key != 9)
-			AtmHandle(id,g_CurNpcId[id])
+			CashMenu(id)
 		
 		return
 	}
@@ -935,7 +1240,7 @@ public AtmMenuHandle(id,Key)
 	new Menu[512],String[] = "Withdraw"
 	String = Key ? "Deposit" : "Withdraw"
 	
-	format(Menu,511,"ARP ATM %s^n^n1. %s $10^n2. %s $20^n3. %s $50^n4. %s $100^n5. %s $250^n6. %s $500^n7. %s $1000^n^n0. Exit",String,String,String,String,String,String,String,String)
+	format(Menu,511,"ARP ATM %s^n^n1. %s $10^n2. %s $20^n3. %s $50^n4. %s $100^n5. %s $250^n6. %s $500^n7. %s $1000^n8. All of it^n9. Another amount^n^n0. Exit",String,String,String,String,String,String,String,String)
 	
 	arpvgui_show_menu(id,g_Keys,Menu,-1,g_AtmUse,"arpnpc.atmuse")
 }
@@ -945,15 +1250,17 @@ public AtmUseMenuHandle(id,Key)
 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
 	
-	if(Key > 6)
+	if(Key == 9)
+		return
+
+	if(Key == 8)
 	{
-		if(Key != 9)
-			AtmMenuHandle(id,g_Mode[id])
-		
+		client_print(id,print_chat,"[ARP] Type the amount and press Enter.")
+		client_cmd(id,"messagemode arp_bank_amount")
 		return
 	}
 	
-	new Amount
+	new Amount = max(1,g_Mode[id] ? ARP_GetUserWallet(id) : ARP_GetUserBank(id))
 	switch(Key)
 	{
 		case 0 :
@@ -972,22 +1279,221 @@ public AtmUseMenuHandle(id,Key)
 		Amount = 1000
 	}
 	
+	CashMove(id,Amount)
+}
+
+// H9: between the wallet and the bank account, by g_Mode: 0 out of the bank, 1 into it
+CashMove(id,Amount)
+{
+	if(Amount < 1)
+	{
+		BankSay(id,true,"That is not an amount.")
+		return
+	}
+
 	new Cash = g_Mode[id] ? ARP_GetUserWallet(id) : ARP_GetUserBank(id) 
 	if(Amount > Cash)
 	{
-		client_print(id,print_chat,"[ARP] You don't have enough money in your %s.",g_Mode[id] ? "wallet" : "bank account")
+		BankSay(id,true,"You don't have enough money in your %s.",g_Mode[id] ? "wallet" : "bank account")
+		npc_tells(id,TELL_POOR)
 		return
 	}
 	
 	ARP_SetUserBank(id,g_Mode[id] ? ARP_GetUserBank(id) + Amount : ARP_GetUserBank(id) - Amount)
 	ARP_SetUserWallet(id,g_Mode[id] ? ARP_GetUserWallet(id) - Amount : ARP_GetUserWallet(id) + Amount)
 	
-	client_print(id,print_chat,"[ARP] You have %s $%d %s your bank account.",g_Mode[id] ? "deposited" : "withdrawn",Amount,g_Mode[id] ? "into" : "from")
+	BankSay(id,false,"You have %s $%d %s your bank account.",g_Mode[id] ? "deposited" : "withdrawn",Amount,g_Mode[id] ? "into" : "from")
+	npc_tells(id,TELL_SALE)
+}
+
+// ---- H9: the bank window (arp_h9_bank_window)
+//
+// A game that draws it (its userinfo key _h9bank is 1; reTS\cl_dll\h9_bank_ui.h) gets a bank or an ATM in the message H9BankWin and answers with the client command "h9bank". Every
+// other game has the menus. Both use the same functions for the money and the cards.
+// The message, its first byte the op:
+//   1 STATE  byte flags (1 an ATM, 2 the credit sign, 4 his faction has a bank, 8 this bank can be robbed, 16 the window comes up, 32 he has a storage), long wallet, long bank account, then for the
+//            ATM Card and the Debit Card: byte how many he has, short its price
+//   2 NOTE   byte (1: refused), string
+//   3 CLOSE
+// h9bank in|out <amount or all>, buy <1 the ATM Card, 2 the Debit Card>, store, faction, rob, close
+
+#define BANK_TASK 41900
+
+bool:BankUses(id)
+{
+	new Key[4]
+	if(g_MsgBank < 1 || !get_pcvar_num(p_BankWindow) || is_user_bot(id))
+		return false
+
+	get_user_info(id,"_h9bank",Key,3)
+
+	return str_to_num(Key) > 0
+}
+
+BankCards(id,Name[])
+{
+	new Results[1]
+
+	return ARP_FindItemId(Name,Results,1) ? ARP_GetUserItemNum(id,Results[0]) : 0
+}
+
+// Whether he still stands at the bank or the ATM of his window, with his card there
+bool:BankHere(id)
+{
+	if(!is_user_alive(id) || !is_valid_ent(g_CurNpcId[id]) || !ARP_NpcDistance(id,g_CurNpcId[id]))
+		return false
+
+	new Type = g_NpcType[g_CurNpc[id]]
+
+	return equal(g_Npcs[Type],"bank") || (equal(g_Npcs[Type],"atm") && BankCards(id,"ATM Card"))
+}
+
+// The window comes up with the bank or the ATM of g_CurNpc; false: his game has none
+bool:BankOpen(id)
+{
+	if(!BankUses(id))
+		return false
+
+	g_BankUp[id] = true
+	BankState(id,16)
+	remove_task(id + BANK_TASK)
+	set_task(1.0,"BankTick",id + BANK_TASK,_,_,"b")
+
+	return true
+}
+
+BankShut(id,bool:Tell)
+{
+	if(!g_BankUp[id])
+		return
+
+	g_BankUp[id] = false
+	remove_task(id + BANK_TASK)
+	if(!Tell || !is_user_connected(id))
+		return
+
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgBank,Float:{0.0,0.0,0.0},id)
+	write_byte(3)
+	message_end()
+}
+
+// What the window shows, when it is something else than before
+BankState(id,Flags)
+{
+	new Now[5]
+	Now[0] = Flags | (g_AtBank[id] ? 0 : 1) | (arp_credit_sign(id) ? 2 : 0) | (FactionBank(id,0) ? 4 : 0) | (g_AtBank[id] && g_RobProfile[g_CurNpc[id]][0] ? 8 : 0) | (Vault(id,0) ? 32 : 0)
+	Now[1] = ARP_GetUserWallet(id)
+	Now[2] = ARP_GetUserBank(id)
+	Now[3] = min(BankCards(id,"ATM Card"),255)
+	Now[4] = min(BankCards(id,"Debit Card"),255)
+	new Same
+	while(Same < sizeof(Now) && Now[Same] == g_BankWas[id][Same])
+		Same++
+	if(Same == sizeof(Now))
+		return
+
+	g_BankWas[id] = Now
+	g_BankWas[id][0] &= ~16
+
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgBank,Float:{0.0,0.0,0.0},id)
+	write_byte(1)
+	write_byte(Now[0])
+	write_long(Now[1])
+	write_long(Now[2])
+	write_byte(Now[3])
+	write_short(10)
+	write_byte(Now[4])
+	write_short(100)
+	message_end()
+}
+
+// What a bank has to say: in chat, and in the window
+BankSay(id,bool:Refused,const Text[],any:...)
+{
+	static Line[160]
+	vformat(Line,159,Text,4)
+	client_print(id,print_chat,"[ARP] %s",Line)
+	if(!g_BankUp[id])
+		return
+
+	if(arp_credit_sign(id))
+		arp_credit_convert(Line,160,false)
+
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgBank,Float:{0.0,0.0,0.0},id)
+	write_byte(2)
+	write_byte(Refused)
+	write_string(Line)
+	message_end()
+}
+
+// Once a second while the window is open: he has walked away, or his money has changed by something else
+public BankTick(Task)
+{
+	new id = Task - BANK_TASK
+	if(!BankHere(id) || !BankUses(id))
+		BankShut(id,true)
+	else
+		BankState(id,0)
+}
+
+public CmdBankWindow(id)
+{
+	if(!g_BankUp[id])
+		return PLUGIN_HANDLED
+
+	new What[12],Arg[16],Float:Now = get_gametime()
+	read_argv(1,What,11)
+	read_argv(2,Arg,15)
+	if(equal(What,"close"))
+	{
+		BankShut(id,false)
+		return PLUGIN_HANDLED
+	}
+
+	if(!BankHere(id))
+	{
+		BankShut(id,true)
+		return PLUGIN_HANDLED
+	}
+
+	// ten a second at most
+	if(Now - g_BankCmd[id] < 0.1 && Now >= g_BankCmd[id])
+		return PLUGIN_HANDLED
+
+	g_BankCmd[id] = Now
+	if(equal(What,"in") || equal(What,"out"))
+	{
+		g_Mode[id] = equal(What,"in") ? 1 : 0
+		CashMove(id,equal(Arg,"all") ? (g_Mode[id] ? ARP_GetUserWallet(id) : ARP_GetUserBank(id)) : strlen(Arg) < 10 && is_str_num(Arg) ? str_to_num(Arg) : 0)
+	}
+	else if(equal(What,"buy") && g_AtBank[id] && (equal(Arg,"1") || equal(Arg,"2")))
+		BankMenuHandle(id,str_to_num(Arg))
+	else if(equal(What,"store") && Vault(id,0))
+	{
+		BankShut(id,true)
+		Vault(id,g_CurNpcId[id])
+	}
+	else if(equal(What,"faction"))
+	{
+		BankShut(id,true)
+		FactionBank(id,g_CurNpcId[id])
+	}
+	else if(equal(What,"rob") && g_AtBank[id] && g_RobProfile[g_CurNpc[id]][0])
+	{
+		BankShut(id,true)
+		BankMenuHandle(id,3)
+	}
+
+	if(g_BankUp[id])
+		BankState(id,0)
+
+	return PLUGIN_HANDLED
 }
 
 public GunshopHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
+	g_Front[id] = mkt_buys(FindNpc(Ent))
 	Gunshop(id,Ent)
 }
 
@@ -1007,8 +1513,15 @@ Gunshop(id,Ent)
 			Keys |= (1<<Count)
 		}
 	}
+	if(g_Front[id])
+	{
+		new Line[32]
+		SellTitle(id,Line,31)
+		Pos += format(Menu[Pos],Len - Pos,"%d. %s^n",GUNSHOP_MODES + 1,Line)
+		Keys |= (1<<GUNSHOP_MODES)
+	}
 	Pos += format(Menu[Pos],Len - Pos,"^n0. Exit")
-	
+
 	arpvgui_show_menu(id,Keys,Menu,-1,g_GunshopMenu,"arpnpc.gunshop")
 }
 
@@ -1024,6 +1537,12 @@ GunshopMenuHandle2(id,Key)
 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
 	
+	if(Key == GUNSHOP_MODES && g_Front[id])
+	{
+		SellMenu(id)
+		return
+	}
+
 	if(Key >= GUNSHOP_MODES)
 	{
 		if(Key != 9)
@@ -1116,7 +1635,7 @@ GunshopMenuHandle2(id,Key)
 	//new Menu[512],Pos,Len = sizeof Menu - 1,CountNum
 	new Menu = menu_create("ARP Gunshop","GunshopUseMenuHandle")
 	
-	for(new Count,Command[64];Count < g_WeaponNum[g_CurNpc[id]][g_Mode[id]];Count++)
+	for(new Count,Command[64],Mark[10];Count < g_WeaponNum[g_CurNpc[id]][g_Mode[id]];Count++)
 	{
 		switch(g_Mode[id])
 		{
@@ -1124,7 +1643,9 @@ GunshopMenuHandle2(id,Key)
 				if(ARP_ValidItemId(g_NonRestricted[g_CurNpc[id]][Count][ITEMID]))
 				{	
 					ARP_GetItemName(g_NonRestricted[g_CurNpc[id]][Count][ITEMID],ItemName,32)
-					format(Command,63,"%s - $%d",ItemName,g_NonRestricted[g_CurNpc[id]][Count][COST])
+					g_Shown[id][Count] = mkt_price(g_CurNpc[id],g_NonRestricted[g_CurNpc[id]][Count][ITEMID],g_NonRestricted[g_CurNpc[id]][Count][COST])
+					mkt_mark(g_CurNpc[id],g_NonRestricted[g_CurNpc[id]][Count][ITEMID],Mark,9)
+					format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
 				}
 				else
 					format(Command,63,"BAD ITEM ID: Contact admin")
@@ -1132,7 +1653,9 @@ GunshopMenuHandle2(id,Key)
 				if(ARP_ValidItemId(g_Restricted[g_CurNpc[id]][Count][ITEMID]))
 				{
 					ARP_GetItemName(g_Restricted[g_CurNpc[id]][Count][ITEMID],ItemName,32)
-					format(Command,63,"%s - $%d",ItemName,g_Restricted[g_CurNpc[id]][Count][COST])
+					g_Shown[id][Count] = mkt_price(g_CurNpc[id],g_Restricted[g_CurNpc[id]][Count][ITEMID],g_Restricted[g_CurNpc[id]][Count][COST])
+					mkt_mark(g_CurNpc[id],g_Restricted[g_CurNpc[id]][Count][ITEMID],Mark,9)
+					format(Command,63,"%s - $%d%s",ItemName,g_Shown[id][Count],Mark)
 				}
 				else
 					format(Command,63,"BAD ITEM ID: Contact admin")
@@ -1186,11 +1709,23 @@ public GunshopUseMenuHandle(id,Menu,Item)
 		return
 	}
 	
+	if(g_Mode[id] < 2)
+	{
+		Cost = mkt_price(g_CurNpc[id],ItemId,Cost)
+		if(Cost > g_Shown[id][Item])
+		{
+			client_print(id,print_chat,"[ARP] The price has just changed.")
+			GunshopMenuHandle2(id,g_Mode[id])
+			return
+		}
+	}
+
 	new Money = ARP_GetUserWallet(id),Total = Money - Cost
-	
+
 	if(Total < 0)
 	{
 		client_print(id,print_chat,"[ARP] You do not have enough money for this item.")
+		npc_tells(id,TELL_POOR)
 		GunshopMenuHandle2(id,g_Mode[id])
 		return
 	}
@@ -1200,15 +1735,19 @@ public GunshopUseMenuHandle(id,Menu,Item)
 	if(ARP_InvRoom(id,ItemId,1) < 1)
 	{
 		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		npc_tells(id,TELL_FULL)
 		return
 	}
 	
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
 	
 	client_print(id,print_chat,"[ARP] You have purchased a %s.",ItemName)
+	npc_tells(id,TELL_SALE)
 	
 	ARP_SetUserWallet(id,Total)
-	
+	if(g_Mode[id] < 2)
+		mkt_traded(g_CurNpc[id],ItemId,1)
+
 	new Property = ARP_GetNpcProperty(g_CurNpcId[id])
 	if(ARP_ValidProperty(Property))
 		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
@@ -1260,6 +1799,161 @@ RecruitFactionName(Team,Name[],Len)
 		copy(Name,Len,"the Proletarians")
 }
 
+// ARP_ForceModel (callfunc): the factions that have an office on this map, a bit for each team; -1 while the jobs are not loaded
+public H9_Offices()
+{
+	if(!get_pcvar_num(p_Recruit))
+		return 0
+
+	new Results[1],Offices
+	for(new Npc;Npc < g_NpcNum;Npc++)
+	{
+		if(!g_HireJob[Npc][0])
+			continue
+		if(!ARP_FindJobId(g_HireJob[Npc],Results,1))
+			return -1
+		Offices |= 1<<RecruitTeamOf(ARP_GetJobAccess(Results[0]))
+	}
+
+	return Offices
+}
+
+// what this faction has on the player's head (ARP_H9Wanted), 0: he is not wanted by it
+RecruitBounty(id,Team)
+{
+	new Plugin = is_plugin_loaded("ARP_H9Wanted.amxx",true),Temp[2],Status[16],Text[256]
+	if(Plugin < 0)
+		return 0
+	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin("H9Wanted_List","ARP_H9Wanted.amxx") != 1)
+		return 0
+	callfunc_push_int(id)
+	callfunc_push_array(Text,sizeof Text,true)
+	callfunc_push_int(255)
+	callfunc_end()
+
+	// "side|faction|bounty|on sight", a line for each
+	for(new At,Next;Text[At];At = Next)
+	{
+		new Line[96],Part[3][40]
+		Next = At + copyc(Line,95,Text[At],'^n')
+		if(Text[Next])
+			Next++
+		for(new i,From;i < 3;i++)
+		{
+			From += copyc(Part[i],39,Line[From],'|')
+			if(Line[From])
+				From++
+		}
+		if(str_to_num(Part[0]) == Team)
+			return str_to_num(Part[2])
+	}
+
+	return 0
+}
+
+// the faction's uniform, for a member who has none (ARP_Uniforms gives it and says so)
+RecruitUniform(id,Team)
+{
+	if(is_plugin_loaded("ARP_Uniforms.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin("H9_UniformIssue","ARP_Uniforms.amxx") != 1)
+	{
+		client_print(id,print_chat,"[ARP] This office has no uniforms.")
+		return
+	}
+	callfunc_push_int(id)
+	callfunc_push_int(Team)
+	callfunc_end()
+}
+
+// the Writ of Cassus Belli (ARP_Siege) and combat shielding (ARP_H9Shielding): the answer of one of their functions, -1 when that plugin does not run
+RecruitWrit(const Func[],id = 0,Value = 0,const File[] = "ARP_Siege.amxx")
+{
+	new Plugin = is_plugin_loaded(File,true),Temp[2],Status[16]
+	if(Plugin < 0)
+		return -1
+	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin(Func,File) != 1)
+		return -1
+	if(id)
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(Value)
+	}
+
+	return callfunc_end()
+}
+
+// the ranks that reputation opens (ARP_H9Ranks): the answer of one of its functions, 0 when that plugin does not run
+RecruitRank(const Func[],id,Team)
+{
+	new Plugin = is_plugin_loaded("ARP_H9Ranks.amxx",true),Temp[2],Status[16]
+	if(Plugin < 0)
+		return 0
+	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin(Func,"ARP_H9Ranks.amxx") != 1)
+		return 0
+	callfunc_push_int(id)
+	callfunc_push_int(Team)
+
+	return callfunc_end()
+}
+
+// whether the faction takes him in (ARP_H9Ranks: H9Rank_Join); when not, Why has the reason. Without that plugin it does
+bool:RecruitTakes(id,Team,Why[128])
+{
+	new Plugin = is_plugin_loaded("ARP_H9Ranks.amxx",true),Temp[2],Status[16]
+	Why[0] = 0
+	if(Plugin < 0)
+		return true
+	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin("H9Rank_Join","ARP_H9Ranks.amxx") != 1)
+		return true
+	callfunc_push_int(id)
+	callfunc_push_int(Team)
+	callfunc_push_array(Why,sizeof Why,true)
+	callfunc_push_int(charsmax(Why))
+
+	return callfunc_end() != 0
+}
+
+// the job this office offers (Results[0]): npcs.ini's hirejob, or under a town's holder the holder's (ARP_SiegeDoors, arp_h9_holder_recruit). false: none, and he is told why
+bool:RecruitJob(id,Npc,Ent,Results[1])
+{
+	new Job[33],Why[128],Plugin = is_plugin_loaded("ARP_SiegeDoors.amxx",true),Temp[2],Status[16],Got
+	copy(Job,32,g_HireJob[Npc])
+
+	if(Plugin >= 0)
+	{
+		get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+		if((equal(Status,"running") || equal(Status,"debug")) && callfunc_begin("SD_RecruitJob","ARP_SiegeDoors.amxx") == 1)
+		{
+			new Theirs[33]
+			callfunc_push_int(Ent)
+			callfunc_push_array(Theirs,sizeof Theirs,true)
+			callfunc_push_int(charsmax(Theirs))
+			callfunc_push_array(Why,sizeof Why,true)
+			callfunc_push_int(charsmax(Why))
+			Got = callfunc_end()
+			if(Got == 1)
+				copy(Job,32,Theirs)
+		}
+	}
+
+	if(Got == 2)
+	{
+		client_print(id,print_chat,"[ARP] %s",Why)
+		return false
+	}
+
+	if(!Job[0] || !ARP_FindJobId(Job,Results,1))
+	{
+		client_print(id,print_chat,"[ARP] This office has no post to offer.")
+		return false
+	}
+
+	return true
+}
+
 public RecruiterHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
@@ -1280,26 +1974,66 @@ Recruiter(id,Ent)
 	}
 
 	new Results[1]
-	if(!g_HireJob[Npc][0] || !ARP_FindJobId(g_HireJob[Npc],Results,1))
-	{
-		client_print(id,print_chat,"[ARP] This office has no post to offer.")
+	if(!RecruitJob(id,Npc,Ent,Results))
 		return
-	}
 
 	// short lines: the menu panel cuts a line at about 30 characters
 	new JobName[33],Line[96]
 	ARP_GetJobName(Results[0],JobName,32)
 
 	new Menu = menu_create("ARP Recruiting","RecruiterMenuHandle")
-	format(Line,95,"Join as %s (%d/min)",JobName,ARP_GetJobSalary(Results[0]))
+	format(Line,95,"Join as %s ($%d/hr)",JobName,ARP_H9_PerHour(ARP_GetJobSalary(Results[0])))
 	menu_additem(Menu,Line,"1")
+	if(RecruitRank("H9Rank_Offers",id,RecruitTeamOf(ARP_GetJobAccess(Results[0]))))
+		menu_additem(Menu,"Ranks and promotion","6")
 	menu_additem(Menu,"Leave the faction","2")
+	// the free things together (uniform, equipment), then what is bought: the writ, the turret, the shielding
+	menu_additem(Menu,"Get your uniform (free)","3")
+
+	// grey until the time is up
+	if(get_pcvar_num(p_Enlist) > 0)
+	{
+		new Left = EnlistLeft(id)
+		if(Left > 0)
+			format(Line,95,"\dEquipment (in %d min)",(Left + 59) / 60)
+		else
+			copy(Line,95,"Enlistment equipment (free)")
+		menu_additem(Menu,Line,"5")
+	}
+
+	new Cost = RecruitWrit("H9Writ_Price")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Writ of Cassus Belli - $%d",Cost)
+		menu_additem(Menu,Line,"4")
+	}
+
+	Cost = RecruitWrit("H9Turret_Price",_,_,"ARP_H9Turrets.amxx")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Faction turret - $%d",Cost)
+		menu_additem(Menu,Line,"8")
+	}
+
+	Cost = RecruitWrit("H9Shield_Price",_,_,"ARP_H9Shielding.amxx")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Shielding (Green) - $%d",Cost)
+		menu_additem(Menu,Line,"7")
+	}
 
 	arpvgui_menu_display(id,Menu,"arpnpc.recruit","ARP Recruiting","RecruiterMenuHandle")
 }
 
 public RecruiterMenuHandle(id,Menu,Item)
 {
+	// the ranks, the writ and the equipment are not always in it: an entry is known by its number, not by its place
+	new Access,Info[4],Text[4],Callback
+	if(Item >= 0)
+	{
+		menu_item_getinfo(Menu,Item,Access,Info,3,Text,3,Callback)
+		Item = str_to_num(Info) - 1
+	}
 	menu_destroy(Menu)
 
 	if(Item == MENU_EXIT || !ARP_NpcDistance(id,g_CurNpcId[id]))
@@ -1312,9 +2046,49 @@ public RecruiterMenuHandle(id,Menu,Item)
 	}
 
 	new Npc = g_CurNpc[id],Results[1]
-	if(!g_HireJob[Npc][0] || !ARP_FindJobId(g_HireJob[Npc],Results,1))
+	if(!RecruitJob(id,Npc,g_CurNpcId[id],Results))
+		return
+
+	if(Item == 2)
 	{
-		client_print(id,print_chat,"[ARP] This office has no post to offer.")
+		new Team = RecruitTeamOf(ARP_GetJobAccess(Results[0]))
+		if(RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) == Team)
+			RecruitUniform(id,Team)
+		else
+			client_print(id,print_chat,"[ARP] Uniforms are for members. Join first.")
+		return
+	}
+
+	if(Item == 3)
+	{
+		RecruitWrit("H9Writ_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])))
+		return
+	}
+
+	if(Item == 5)
+	{
+		RecruitRank("H9Rank_Menu",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])))
+		return
+	}
+
+	if(Item == 6)
+	{
+		RecruitWrit("H9Shield_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Shielding.amxx")
+		return
+	}
+
+	if(Item == 7)
+	{
+		RecruitWrit("H9Turret_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Turrets.amxx")
+		return
+	}
+
+	if(Item == 4)
+	{
+		if(RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) == RecruitTeamOf(ARP_GetJobAccess(Results[0])))
+			EnlistGive(id)
+		else
+			client_print(id,print_chat,"[ARP] The equipment is for members. Join first.")
 		return
 	}
 
@@ -1326,7 +2100,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 	}
 
 	new Job = Results[0],NpcTeam = RecruitTeamOf(ARP_GetJobAccess(Job)),MyJob = ARP_GetUserJobId(id)
-	new MyTeam = RecruitTeamOf(ARP_GetJobAccess(MyJob)),Faction[40],Other[40],JobName[33],Name[33],Authid[36]
+	new MyTeam = RecruitTeamOf(ARP_GetJobAccess(MyJob)),Faction[40],Other[40],JobName[33],Name[33],Authid[36],Bounty,Why[128]
 	RecruitFactionName(NpcTeam,Faction,39)
 	ARP_GetJobName(Job,JobName,32)
 	get_user_name(id,Name,32)
@@ -1338,16 +2112,23 @@ public RecruiterMenuHandle(id,Menu,Item)
 		if(MyJob == Job)
 			client_print(id,print_chat,"[ARP] You are %s of %s already.",JobName,Faction)
 		else if(MyTeam == NpcTeam)
-			client_print(id,print_chat,"[ARP] You serve %s already. Your superiors give you your rank.",Faction)
+			client_print(id,print_chat,"[ARP] You serve %s already. Your rank comes from your superiors, or from your reputation: Ranks and promotion.",Faction)
 		else if(MyTeam != 3)
 		{
 			RecruitFactionName(MyTeam,Other,39)
 			client_print(id,print_chat,"[ARP] You serve %s. Leave that service first, at its own recruiting office.",Other)
 		}
+		else if((Bounty = RecruitBounty(id,NpcTeam)) > 0)
+			client_print(id,print_chat,"[ARP] You are wanted by %s (%d). Come back when that is settled: /paybounty, or wait until it is gone.",Faction,Bounty)
+		else if(!RecruitTakes(id,NpcTeam,Why))
+			client_print(id,print_chat,"[ARP] %s",Why)
 		else
 		{
 			ARP_SetUserJobId(id,Job)
 			client_print(id,print_chat,"[ARP] You have joined %s as %s.",Faction,JobName)
+			npc_tells(id,TELL_JOIN)
+			if(get_cvar_num("arp_h9_uniforms"))
+				client_print(id,print_chat,"[ARP] This office also has your uniform. It is free.")
 			ARP_Log("Recruit: ^"%s<%d><%s><>^" joins %s as %s",Name,get_user_userid(id),Authid,Faction,JobName)
 			g_RecruitAt[id] = Now + get_pcvar_float(p_RecruitWait)
 		}
@@ -1370,6 +2151,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 
 			ARP_SetUserJobId(id,Unemployed[0])
 			client_print(id,print_chat,"[ARP] You have left %s and are now unemployed.",Faction)
+			npc_tells(id,TELL_LEAVE)
 			ARP_Log("Recruit: ^"%s<%d><%s><>^" leaves %s",Name,get_user_userid(id),Authid,Faction)
 			g_RecruitAt[id] = Now + get_pcvar_float(p_RecruitWait)
 		}
@@ -1377,7 +2159,1147 @@ public RecruiterMenuHandle(id,Menu,Item)
 }
 
 public client_disconnected(id)
+{
 	g_RecruitAt[id] = 0.0
+	g_EnlistAt[id] = 0
+	g_EnlistSeq[id]++
+	BankShut(id,false)
+}
+
+// ---- H9: the recruiting offices' equipment ----------------------------------------------------------------------------------------------------------
+// The time of the last issue belongs to the character: in the central database with its other data (ARP_H9Central asks H9Central_EnlistGet at each save and
+// tells H9Central_EnlistLoad at each load), and in this server's table arp_h9_enlist for a local one.
+
+// the seconds until he may have it again. A clock that was set back never makes it longer than the whole time
+EnlistLeft(id)
+{
+	new Wait = get_pcvar_num(p_Enlist) * 60
+	if(Wait < 1 || !g_EnlistAt[id])
+		return 0
+
+	return clamp(g_EnlistAt[id] + Wait - get_systime(),0,Wait)
+}
+
+EnlistGive(id)
+{
+	if(get_pcvar_num(p_Enlist) < 1 || !is_user_alive(id))
+		return
+
+	new Left = EnlistLeft(id)
+	if(Left > 0)
+	{
+		client_print(id,print_chat,"[ARP] You can have new equipment in %d minutes.",(Left + 59) / 60)
+		return
+	}
+
+	// all of it or nothing
+	new Kit[256],One[64],Count[8],Items[12],Had[12],Num,bool:Full
+	get_pcvar_string(p_EnlistKit,Kit,255)
+	while(Kit[0] && Num < sizeof Items && !Full)
+	{
+		new Rest[256]
+		strtok(Kit,One,63,Rest,255,';')
+		copy(Kit,255,Rest)
+		new Colon = contain(One,":")
+		Count[0] = 0
+		if(Colon >= 0)
+		{
+			copy(Count,7,One[Colon + 1])
+			One[Colon] = 0
+		}
+		trim(One)
+		if(!One[0])
+			continue
+
+		new Item = ARP_ItemByKey(One),Give = max(1,str_to_num(Count))
+		if(Item < 1)
+		{
+			log_amx("[ARP] arp_h9_enlist_kit: this map has no item ^"%s^": it is left out",One)
+			continue
+		}
+		if(ARP_InvRoom(id,Item,Give) < Give)
+		{
+			Full = true
+			break
+		}
+
+		Items[Num] = Item
+		Had[Num] = ARP_GetUserItemNum(id,Item)
+		ARP_SetUserItemNum(id,Item,Had[Num] + Give)
+		if(ARP_GetUserItemNum(id,Item) != Had[Num] + Give)
+			Full = true
+		Num++
+	}
+
+	if(Full)
+	{
+		while(--Num >= 0)
+			ARP_SetUserItemNum(id,Items[Num],Had[Num])
+		client_print(id,print_chat,"[ARP] You have no room for the equipment. Make some in your inventory first.")
+		return
+	}
+	if(!Num)
+	{
+		client_print(id,print_chat,"[ARP] This office has no equipment.")
+		return
+	}
+
+	g_EnlistAt[id] = get_systime()
+	EnlistSave(id)
+	ARP_SaveUser(id)
+
+	new Name[33],Authid[36]
+	get_user_name(id,Name,32)
+	get_user_authid(id,Authid,35)
+	ARP_Log("Recruit: ^"%s<%d><%s><>^" is given the enlistment equipment",Name,get_user_userid(id),Authid)
+	client_print(id,print_chat,"[ARP] Your equipment is in your inventory. You can have more in %d minutes.",get_pcvar_num(p_Enlist))
+}
+
+// the key of his character in this server's tables, ready for a query; false for an authid ARP saves no character under
+bool:EnlistKey(id,Key[72])
+{
+	new Authid[36]
+	get_user_authid(id,Authid,35)
+	ARP_GetUserKey(id,Key,35)
+	if(!Key[0] || (equal(Key,Authid) && (containi(Authid,"PENDING") != -1 || containi(Authid,"LAN") != -1 || equali(Authid,"STEAM_0:0") || containi(Authid,"UNKNOWN") != -1)))
+		return false
+	ARP_SqlEscape(Key,71)
+
+	return true
+}
+
+EnlistTable()
+{
+	if(g_EnlistTable)
+		return
+
+	g_EnlistTable = true
+	ARP_CleverQuery(ARP_SqlHandle(),"EnlistDone","CREATE TABLE IF NOT EXISTS arp_h9_enlist (authid VARCHAR(36) NOT NULL PRIMARY KEY,given INT(11))")
+}
+
+EnlistSave(id)
+{
+	new Key[72],Query[200]
+	if(is_user_bot(id) || ARP_SqlHandle() == Empty_Handle || !EnlistKey(id,Key))
+		return
+
+	EnlistTable()
+	formatex(Query,199,"REPLACE INTO arp_h9_enlist VALUES ('%s','%d')",Key,g_EnlistAt[id])
+	ARP_CleverQuery(ARP_SqlHandle(),"EnlistDone",Query)
+}
+
+public EventEnlistReady(Name[],Data[],Len)
+{
+	new id = Data[0],Key[72],Query[200],Ask[2]
+	if(id < 1 || id > MAX_PLAYERS)
+		return PLUGIN_CONTINUE
+
+	g_EnlistAt[id] = 0
+	g_EnlistSeq[id]++
+	if(get_pcvar_num(p_Enlist) < 1 || !is_user_connected(id) || is_user_bot(id) || ARP_SqlHandle() == Empty_Handle || !EnlistKey(id,Key))
+		return PLUGIN_CONTINUE
+
+	EnlistTable()
+	formatex(Query,199,"SELECT given FROM arp_h9_enlist WHERE authid='%s'",Key)
+	Ask[0] = id
+	Ask[1] = g_EnlistSeq[id]
+	ARP_CleverQuery(ARP_SqlHandle(),"EnlistAnswer",Query,Ask,2)
+
+	return PLUGIN_CONTINUE
+}
+
+public EnlistAnswer(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+{
+	if(FailState != TQUERY_SUCCESS)
+	{
+		log_amx("[ARP] arp_h9_enlist: %s",Error)
+		return
+	}
+
+	new id = Data[0]
+	if(g_EnlistSeq[id] == Data[1] && SQL_NumResults(Query))
+		g_EnlistAt[id] = max(g_EnlistAt[id],SQL_ReadResult(Query,0))
+}
+
+public EnlistDone(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
+	if(FailState != TQUERY_SUCCESS)
+		log_amx("[ARP] arp_h9_enlist: %s",Error)
+
+// ARP_H9Central (callfunc)
+public H9Central_EnlistGet(id,Text[],Len)
+{
+	Text[0] = 0
+	if(id < 1 || id > MAX_PLAYERS || EnlistLeft(id) < 1)
+		return 0
+
+	return num_to_str(g_EnlistAt[id],Text,Len)
+}
+
+public H9Central_EnlistLoad(id,const Text[])
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	g_EnlistSeq[id]++
+	g_EnlistAt[id] = max(0,str_to_num(Text))
+
+	return 1
+}
+
+// ---- H9: what the salesmen buy, and their prices --------------------------------------------------------------------------------------------------
+// arp_h9_shopbuy: a salesman buys what his npcs.ini block lists with  buy "Item_Name price" , and his menu has Buy and Sell.
+// arp_h9_market: each item has a level at each salesman, a part of the prices npcs.ini gives, the same for both. It drifts between arp_h9_market_min and _max,
+// a purchase raises it, a sale lowers it. The levels are kept in data\h9_market_<map>.txt, and the time the map was away is made up for.
+
+mkt_add(Npc,Item,Pay)
+{
+	new Row[MKT],Index = mkt_row(Npc,Item)
+	if(Index >= 0)
+	{
+		ArrayGetArray(g_Mkt,Index,Row)
+		if(Pay)
+		{
+			Row[M_PAY] = Pay
+			ArraySetArray(g_Mkt,Index,Row)
+		}
+		return
+	}
+
+	Row[M_NPC] = Npc
+	Row[M_ITEM] = Item
+	Row[M_PAY] = Pay
+	Row[M_LEVEL] = _:1.0
+	Row[M_GOAL] = _:1.0
+	ArrayPushArray(g_Mkt,Row)
+}
+
+mkt_row(Npc,Item)
+{
+	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
+		if(ArrayGetCell(g_Mkt,i,M_NPC) == Npc && ArrayGetCell(g_Mkt,i,M_ITEM) == Item)
+			return i
+
+	return -1
+}
+
+// a line  buy "Item_Name price"  of npcs.ini, or  buy "* percent" : anything else, for that part of its price. All of that has one level, in the row of item 0.
+// False: it is another line
+bool:mkt_line(const Line[])
+{
+	new Text[128],Word[8],Item[40],Price[12]
+	copy(Text,127,Line)
+	trim(Text)
+	if(!equali(Text,"buy",3) || (Text[3] != ' ' && Text[3] != '^t'))
+		return false
+
+	parse(Text,Word,7,Text,127)
+	remove_quotes(Text)
+	parse(Text,Item,39,Price,11)
+	if(equal(Item,"*"))
+	{
+		g_BuyAny[g_NpcNum] = clamp(str_to_num(Price),0,50)
+		mkt_add(g_NpcNum,0,0)
+		return true
+	}
+	// H9: gear of the adventure is named by its key ("ammo_special#0"), which keeps its underscore
+	if(contain(Item,"#") != -1)
+	{
+		new Gear = ARP_ItemByKey(Item)
+		if(Gear < 1)
+			ARP_Log("npcs.ini: a salesman buys %s, which is no gear (arp_h9_gear 1 makes it).",Item)
+		else if(str_to_num(Price) > 0)
+			mkt_add(g_NpcNum,Gear,str_to_num(Price))
+
+		return true
+	}
+
+	while(replace(Item,39,"_"," ")) { }
+
+	// the item of exactly this name, or else the first whose name has it, as for what he sells: "Skorpion" is the vz. 61 "Skorpion"
+	new Results[32],Num = ARP_FindItemId(Item,Results,32),Name[33]
+	for(new i;i < min(Num,32);i++)
+	{
+		ARP_GetItemName(Results[i],Name,32)
+		if(equali(Name,Item))
+		{
+			if(str_to_num(Price) > 0)
+				mkt_add(g_NpcNum,Results[i],str_to_num(Price))
+			return true
+		}
+	}
+
+	if(Num < 1)
+		ARP_Log("npcs.ini: a salesman buys %s, which is no item.",Item)
+	else if(str_to_num(Price) > 0)
+		mkt_add(g_NpcNum,Results[0],str_to_num(Price))
+	return true
+}
+
+// what he sells has a level too; licences have none
+mkt_sold()
+{
+	for(new Npc;Npc < g_NpcNum;Npc++)
+	{
+		for(new i = 1;i < g_ItemNum[Npc];i++)
+			if(ARP_ValidItemId(g_Selling[Npc][i][ITEMID]))
+				mkt_add(Npc,g_Selling[Npc][i][ITEMID],0)
+		for(new i;i < g_WeaponNum[Npc][0];i++)
+			mkt_add(Npc,g_NonRestricted[Npc][i][ITEMID],0)
+		for(new i;i < g_WeaponNum[Npc][1];i++)
+			mkt_add(Npc,g_Restricted[Npc][i][ITEMID],0)
+	}
+}
+
+// an item whose name holds one of the words of arp_h9_market_fixed keeps its price
+bool:mkt_fixed(Item)
+{
+	new Words[192],Word[40],Name[33]
+	if(Item < 1)
+		return false
+	get_pcvar_string(p_MktFixed,Words,191)
+	ARP_GetItemName(Item,Name,32)
+	while(Words[0])
+	{
+		strtok(Words,Word,39,Words,191,',')
+		trim(Word)
+		trim(Words)
+		if(Word[0] && containi(Name,Word) != -1)
+			return true
+	}
+
+	return false
+}
+
+Float:mkt_min()
+	return floatclamp(get_pcvar_float(p_MktMin) / 100.0,0.05,1.0)
+
+Float:mkt_max()
+	return floatclamp(get_pcvar_float(p_MktMax) / 100.0,1.0,10.0)
+
+Float:mkt_level(Npc,Item)
+{
+	if(!g_MktUp || !get_pcvar_num(p_Market))
+		return 1.0
+
+	new Index = mkt_row(Npc,Item)
+	if(Index < 0 || mkt_fixed(Item))
+		return 1.0
+
+	return floatclamp(Float:ArrayGetCell(g_Mkt,Index,M_LEVEL),mkt_min(),mkt_max())
+}
+
+mkt_price(Npc,Item,Normal)
+	return Normal > 0 ? max(1,floatround(Normal * mkt_level(Npc,Item))) : Normal
+
+// a menu line's end, behind the price
+mkt_mark(Npc,Item,Mark[],Len)
+{
+	new Float:Level = mkt_level(Npc,Item)
+	copy(Mark,Len,Level >= 1.1 ? " (high)" : Level <= 0.9 ? " (low)" : "")
+}
+
+mkt_traded(Npc,Item,Num)
+{
+	new Index = mkt_row(Npc,Item)
+	if(Index < 0 || !g_MktUp || !get_pcvar_num(p_Market) || mkt_fixed(Item))
+		return
+
+	new Float:Level = mkt_level(Npc,Item) + Num * get_pcvar_float(p_MktTrade) / 100.0
+	ArraySetCell(g_Mkt,Index,_:floatclamp(Level,mkt_min(),mkt_max()),M_LEVEL)
+}
+
+// the lowest price npcs.ini has him sell it for, 0: he does not
+mkt_normal(Npc,Item)
+{
+	new Low
+	if(Item < 1)
+		return 0
+	for(new i = 1;i < g_ItemNum[Npc];i++)
+		if(g_Selling[Npc][i][ITEMID] == Item && (!Low || g_Selling[Npc][i][COST] < Low))
+			Low = max(1,g_Selling[Npc][i][COST])
+	for(new i;i < g_WeaponNum[Npc][0];i++)
+		if(g_NonRestricted[Npc][i][ITEMID] == Item && (!Low || g_NonRestricted[Npc][i][COST] < Low))
+			Low = max(1,g_NonRestricted[Npc][i][COST])
+	for(new i;i < g_WeaponNum[Npc][1];i++)
+		if(g_Restricted[Npc][i][ITEMID] == Item && (!Low || g_Restricted[Npc][i][COST] < Low))
+			Low = max(1,g_Restricted[Npc][i][COST])
+
+	return Low
+}
+
+// What he pays for Num of them now: each one sold lowers the price of the next. Never more than nine tenths of what he asks for it himself
+mkt_pay(Npc,Item,Num)
+{
+	new Index = mkt_row(Npc,Item)
+	if(Index < 0)
+		return 0
+
+	new Pay = ArrayGetCell(g_Mkt,Index,M_PAY),Normal = mkt_normal(Npc,Item),Total
+	new Float:Level = mkt_level(Npc,Item),Float:Step
+	if(g_MktUp && get_pcvar_num(p_Market) && !mkt_fixed(Item))
+		Step = get_pcvar_float(p_MktTrade) / 100.0
+
+	new Float:Low = floatmin(mkt_min(),Level)
+	for(new i;i < Num;i++)
+	{
+		new One = floatround(Pay * Level,floatround_floor)
+		if(Normal)
+			One = min(One,floatround(Normal * Level * 0.9,floatround_floor))
+		Total += One
+		Level = floatmax(Low,Level - Step)
+	}
+
+	return Total
+}
+
+// The weapon item a salesman takes one of the adventure's weapons for ("gun_m4#8f3a21bc-30" as a Colt M4A1), 0: it is none. Worth: the part of the price its
+// condition leaves, a fifth for a broken one
+mkt_gear(Item,&Float:Worth)
+{
+	new Key[64],Mark
+	Worth = 1.0
+	if(!ARP_GetItemKey(Item,Key,63) || (Mark = contain(Key,"#")) < 1)
+		return 0
+
+	new As = mkt_ask("H9_WeaponItem",mkt_ask("H9_WeaponKin",mkt_ask("H9_WeaponOfItem",Item)))
+	if(As < 1)
+		return 0
+
+	new Wear = contain(Key[Mark],"-")
+	if(Wear > 0)
+		Worth = 1.0 - 0.8 * ((strtol(Key[Mark + Wear + 1],_,16) >> 4) & 15) / 15.0
+
+	return As
+}
+
+mkt_ask(const Function[],Value)
+{
+	if(Value < 1 || is_plugin_loaded("ARP_TS.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin(Function,"ARP_TS.amxx") != 1)
+		return 0
+
+	callfunc_push_int(Value)
+	return callfunc_end()
+}
+
+// What an item is worth to a salesman who buys anything, before his percent: the lowest price a salesman of the map asks for it; when nobody sells it, the lowest
+// one pays for it. Part false: nobody does either, and the number is what he pays
+any_price(Item,&bool:Part)
+{
+	new Low
+	Part = true
+	for(new Npc;Npc < g_NpcNum;Npc++)
+	{
+		new Normal = mkt_normal(Npc,Item)
+		for(new i;i < g_WeaponNum[Npc][2];i++)
+			if(g_Licenses[Npc][i][ITEMID] == Item)
+				Normal = max(1,g_Licenses[Npc][i][COST])
+		if(Normal && (!Low || Normal < Low))
+			Low = Normal
+	}
+
+	for(new i,Num = Low ? 0 : ArraySize(g_Mkt);i < Num;i++)
+	{
+		new Pay = ArrayGetCell(g_Mkt,i,M_ITEM) == Item ? ArrayGetCell(g_Mkt,i,M_PAY) : 0
+		if(Pay && (!Low || Pay < Low))
+			Low = Pay
+	}
+	if(Low)
+		return Low
+
+	// a recruiter gives a uniform away
+	new Name[33]
+	Part = false
+	ARP_GetItemName(Item,Name,32)
+
+	return containi(Name,"Uniform") != -1 ? 1 : ANY_PAY
+}
+
+// anything but what stays with its owner (a quest item) and the title to a ship
+bool:any_takes(Npc,Item)
+{
+	if(!g_BuyAny[Npc] || !get_pcvar_num(p_ShopBuy) || !ARP_ValidItemId(Item))
+		return false
+
+	new Name[33]
+	ARP_GetItemName(Item,Name,32)
+	if(containi(Name,"Deed") != -1)
+		return false
+
+	if(is_plugin_loaded("ARP_Inventory.amxx",true) == INVALID_PLUGIN_ID || callfunc_begin("H9_QuestItem","ARP_Inventory.amxx") != 1)
+		return true
+	callfunc_push_int(Item)
+
+	return callfunc_end() == 0
+}
+
+// What he pays for Num of it now, at least 1 for each. An adventure weapon is worth what its kind is, less for its condition
+any_pay(Npc,Item,Num)
+{
+	new Float:Worth,As = mkt_gear(Item,Worth),bool:Part,Price = any_price(As ? As : Item,Part)
+	new Float:Level = mkt_level(Npc,0),Float:Low = floatmin(mkt_min(),Level),Float:Step,Total
+	if(g_MktUp && get_pcvar_num(p_Market))
+		Step = get_pcvar_float(p_MktTrade) / 100.0
+
+	for(new i;i < Num;i++)
+	{
+		Total += max(1,floatround(Price * Worth * Level * (Part ? g_BuyAny[Npc] / 100.0 : 1.0),floatround_floor))
+		Level = floatmax(Low,Level - Step)
+	}
+
+	return Total
+}
+
+bool:mkt_buys(Npc)
+{
+	if(!get_pcvar_num(p_ShopBuy))
+		return false
+
+	if(g_BuyAny[Npc])
+		return true
+
+	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
+		if(ArrayGetCell(g_Mkt,i,M_NPC) == Npc && ArrayGetCell(g_Mkt,i,M_PAY) > 0)
+			return true
+
+	return false
+}
+
+mkt_drift(Steps)
+{
+	new Float:Low = mkt_min(),Float:High = mkt_max()
+	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
+	{
+		new Float:Level = Float:ArrayGetCell(g_Mkt,i,M_LEVEL),Float:Goal = Float:ArrayGetCell(g_Mkt,i,M_GOAL)
+		for(new s;s < Steps;s++)
+		{
+			if(random_num(1,100) <= 15)
+				Goal = mkt_goal(Low,High)
+			Level += (Goal - Level) * 0.25
+		}
+		ArraySetCell(g_Mkt,i,_:floatclamp(Level,Low,High),M_LEVEL)
+		ArraySetCell(g_Mkt,i,_:Goal,M_GOAL)
+	}
+}
+
+// as often under the normal price as over it
+Float:mkt_goal(Float:Low,Float:High)
+	return random_num(0,1) ? random_float(1.0,High) : random_float(Low,1.0)
+
+public MktTick()
+{
+	if(!get_pcvar_num(p_Market) || !ArraySize(g_Mkt))
+		return
+
+	new Now = get_systime(),Every = max(10,get_pcvar_num(p_MktEvery))
+	if(!g_MktUp)
+	{
+		mkt_load()
+		g_MktUp = true
+	}
+	if(g_MktAt > Now)
+		g_MktAt = Now
+
+	new Steps = (Now - g_MktAt) / Every
+	if(Steps < 1)
+		return
+
+	g_MktAt += Steps * Every
+	mkt_drift(min(Steps,100))
+	mkt_save()
+}
+
+mkt_file(File[],Len)
+{
+	new Map[64]
+	get_mapname(Map,63)
+	get_datadir(File,Len)
+	format(File,Len,"%s/h9_market_%s.txt",File,Map)
+}
+
+// the salesman's name, which of that name he is on this map, and the item
+mkt_key(Index,Key[],Len)
+{
+	new Npc = ArrayGetCell(g_Mkt,Index,M_NPC),Name[33],Other[33],Item[33],Nth = 1
+	ARP_GetNpcName(g_NpcId[Npc],Name,32)
+	for(new i;i < Npc;i++)
+	{
+		ARP_GetNpcName(g_NpcId[i],Other,32)
+		if(equal(Name,Other))
+			Nth++
+	}
+	if(ArrayGetCell(g_Mkt,Index,M_ITEM))
+		ARP_GetItemName(ArrayGetCell(g_Mkt,Index,M_ITEM),Item,32)
+	else
+		copy(Item,32,"*")
+	formatex(Key,Len,"%s#%d|%s",Name,Nth,Item)
+	while(replace(Key,Len,"^"","")) { }
+}
+
+mkt_load()
+{
+	// kept for the save at the map's end, when the salesmen are gone
+	g_MktKeys = ArrayCreate(96)
+
+	new Trie:Keys = TrieCreate(),Key[96],Float:Low = mkt_min(),Float:High = mkt_max(),Num = ArraySize(g_Mkt)
+	for(new i;i < Num;i++)
+	{
+		mkt_key(i,Key,95)
+		ArrayPushString(g_MktKeys,Key)
+		TrieSetCell(Keys,Key,i)
+
+		// a new one starts anywhere
+		new Float:Goal = mkt_goal(Low,High)
+		ArraySetCell(g_Mkt,i,_:Goal,M_LEVEL)
+		ArraySetCell(g_Mkt,i,_:Goal,M_GOAL)
+	}
+	g_MktAt = get_systime()
+
+	new Path[128],Line[192],Level[16],Goal[16],Index
+	mkt_file(Path,127)
+	new File = fopen(Path,"rt")
+	if(File)
+	{
+		while(!feof(File))
+		{
+			fgets(File,Line,191)
+			trim(Line)
+			Level[0] = 0
+			Goal[0] = 0
+			parse(Line,Key,95,Level,15,Goal,15)
+			if(equal(Key,"at"))
+				g_MktAt = str_to_num(Level)
+			else if(Goal[0] && str_to_float(Level) > 0.0 && TrieGetCell(Keys,Key,Index))
+			{
+				ArraySetCell(g_Mkt,Index,_:floatclamp(str_to_float(Level),Low,High),M_LEVEL)
+				ArraySetCell(g_Mkt,Index,_:floatclamp(str_to_float(Goal),Low,High),M_GOAL)
+			}
+		}
+		fclose(File)
+	}
+	TrieDestroy(Keys)
+}
+
+mkt_save()
+{
+	new Path[128],Key[96]
+	mkt_file(Path,127)
+	new File = fopen(Path,"wt")
+	if(!File)
+		return
+
+	fprintf(File,"at %d^n",g_MktAt)
+	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
+	{
+		ArrayGetString(g_MktKeys,i,Key,95)
+		fprintf(File,"^"%s^" %.4f %.4f^n",Key,Float:ArrayGetCell(g_Mkt,i,M_LEVEL),Float:ArrayGetCell(g_Mkt,i,M_GOAL))
+	}
+	fclose(File)
+}
+
+public plugin_end()
+	if(g_MktUp)
+		mkt_save()
+
+// arp_h9_market_show [part of a salesman's name]
+public CmdMktShow()
+{
+	new Want[33],Name[33],Item[33]
+	read_args(Want,32)
+	trim(Want)
+	remove_quotes(Want)
+	trim(Want)
+	server_print("market: %s, %d prices, the salesmen %s",g_MktUp && get_pcvar_num(p_Market) ? "on" : "off",ArraySize(g_Mkt),get_pcvar_num(p_ShopBuy) ? "buy" : "do not buy")
+	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
+	{
+		new Npc = ArrayGetCell(g_Mkt,i,M_NPC),Id = ArrayGetCell(g_Mkt,i,M_ITEM)
+		ARP_GetNpcName(g_NpcId[Npc],Name,32)
+		if(Want[0] && containi(Name,Want) == -1)
+			continue
+		if(!Id)
+		{
+			server_print("%s: anything else level %d, pays %d percent of its price",Name,floatround(mkt_level(Npc,0) * 100.0),g_BuyAny[Npc])
+			continue
+		}
+		ARP_GetItemName(Id,Item,32)
+		new Normal = mkt_normal(Npc,Id)
+		server_print("%s: %s level %d, sells for %d (normal %d), pays %d (normal %d)",Name,Item,floatround(mkt_level(Npc,Id) * 100.0),mkt_price(Npc,Id,Normal),Normal,
+			mkt_pay(Npc,Id,1),ArrayGetCell(g_Mkt,i,M_PAY))
+	}
+
+	return PLUGIN_HANDLED
+}
+
+// arp_h9_market_step [how many]
+public CmdMktStep()
+{
+	new Arg[8]
+	read_argv(1,Arg,7)
+	MktTick()
+	if(!g_MktUp)
+		server_print("market: off")
+	else
+	{
+		mkt_drift(clamp(str_to_num(Arg),1,1000))
+		mkt_save()
+		server_print("market: the prices have moved")
+	}
+
+	return PLUGIN_HANDLED
+}
+
+// the first menu of a salesman who buys: 3 is what his own list starts with otherwise
+ShopFront(id,Ent,Doc)
+{
+	new Npc = FindNpc(Ent),Line[64]
+
+	g_CurNpc[id] = Npc
+	g_CurNpcId[id] = Ent
+	g_FrontDoc[id] = Doc
+
+	if(!Doc && g_ItemNum[Npc] < 2 && !g_RobProfile[Npc][0])
+	{
+		SellMenu(id)
+		return
+	}
+
+	new Menu = menu_create(Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
+	menu_additem(Menu,"Buy","1")
+	SellTitle(id,Line,63)
+	menu_additem(Menu,Line,"2")
+	if(Doc && g_Heal[Npc] >= 0)
+	{
+		format(Line,63,"* Heal Me ($%d)",g_Heal[Npc])
+		menu_additem(Menu,Line,"3")
+	}
+	else if(!Doc && g_RobProfile[Npc][0])
+		menu_additem(Menu,"* Rob","3")
+
+	arpvgui_menu_display(id,Menu,"arpnpc.front",Doc ? "ARP Doctor" : "ARP Shop","ShopFrontHandle")
+}
+
+public ShopFrontHandle(id,Menu,Item)
+{
+	menu_destroy(Menu)
+
+	if(Item == MENU_EXIT || !ARP_NpcDistance(id,g_CurNpcId[id]))
+		return
+
+	if(Item == 1)
+		SellMenu(id)
+	else if(Item == 0)
+		g_FrontDoc[id] ? Doctor(id,g_CurNpcId[id]) : Edeka(id,g_CurNpcId[id])
+	else if(g_FrontDoc[id])
+		DoctorHeal(id)
+	else
+		ShopRob(id)
+}
+
+ShopRob(id)
+{
+	new Data[34]
+	Data[0] = id
+	copy(Data[1],32,g_RobProfile[g_CurNpc[id]])
+
+	ARP_CallEvent("Rob_Begin",Data,34)
+}
+
+// the entry that leads to the list: how many of the things the player carries are bought here
+SellTitle(id,Out[],Len)
+{
+	new Rest,Rows = SellFill(id,-1,false,Rest)
+	if(Rows)
+		format(Out,Len,"Sell (%d)",Rows)
+	else
+		copy(Out,Len,"Sell (nothing of yours)")
+}
+
+// what the player carries and this salesman buys; All: what he buys and the player has none of, with its price. A player who has nothing for him sees that at once
+SellMenu(id,bool:All = false)
+{
+	new Rest,Line[64]
+	new Menu = menu_create("ARP Sell","SellMenuHandle"),Rows = SellFill(id,Menu,All,Rest)
+	if(!All && !Rows && Rest)
+	{
+		menu_destroy(Menu)
+		client_print(id,print_chat,"[ARP] You carry nothing that is bought here. These things are:")
+		SellMenu(id,true)
+		return
+	}
+
+	if(!All && Rest)
+	{
+		format(Line,63,"* What else is bought here (%d)",Rest)
+		menu_additem(Menu,Line,"all")
+	}
+
+	if(Rows)
+		arpvgui_menu_display(id,Menu,"arpnpc.sell","ARP Sell","SellMenuHandle")
+	else
+	{
+		menu_destroy(Menu)
+		client_print(id,print_chat,"[ARP] Nothing is bought here right now.")
+	}
+}
+
+// Puts the rows of a list into Menu and returns their number; with Menu -1 it only counts. Rest: how many things he buys that the player has none of
+SellFill(id,Menu,bool:All,&Rest)
+{
+	new Npc = g_CurNpc[id],Name[33],Line[64],Info[16],Mark[10],Rows
+
+	Rest = 0
+	for(new Gear = 1;!All && ARP_ValidItemId(Gear);Gear++)
+	{
+		new Float:Worth,As = ARP_GetUserItemNum(id,Gear) > 0 ? mkt_gear(Gear,Worth) : 0
+		new Row = As ? mkt_row(Npc,As) : -1
+		if(Row < 0 || !ArrayGetCell(g_Mkt,Row,M_PAY))
+			continue
+
+		new Pay = floatround(mkt_pay(Npc,As,1) * Worth + 0.01,floatround_floor)
+		if(Pay < 1)
+			continue
+
+		Rows++
+		if(Menu < 0)
+			continue
+
+		ARP_GetItemName(Gear,Name,32)
+		mkt_mark(Npc,As,Mark,9)
+		if(Worth < 1.0)
+			format(Line,63,"%.22s (worn) - $%d%s",Name,Pay,Mark)
+		else
+			format(Line,63,"%.22s (1) - $%d%s",Name,Pay,Mark)
+		format(Info,15,"%d %d",Row,Gear)
+		menu_additem(Menu,Line,Info)
+	}
+	for(new Pass;Pass < 2;Pass++)
+	{
+		// whoever buys anything: the rest of what the player has, before what he has none of
+		new Any = Pass && !All ? mkt_row(Npc,0) : -1
+		for(new Other = 1;Any >= 0 && ARP_ValidItemId(Other);Other++)
+		{
+			new Have = ARP_GetUserItemNum(id,Other),Float:Worth
+			if(Have < 1 || !any_takes(Npc,Other))
+				continue
+
+			new As = mkt_gear(Other,Worth),Own = mkt_row(Npc,As ? As : Other)
+			if(Own >= 0 && ArrayGetCell(g_Mkt,Own,M_PAY))
+				continue
+
+			Rows++
+			if(Menu < 0)
+				continue
+
+			ARP_GetItemName(Other,Name,32)
+			mkt_mark(Npc,0,Mark,9)
+			format(Line,63,"%.22s (%d) - $%d%s",Name,Have,any_pay(Npc,Other,1),Mark)
+			format(Info,15,"%d %d",Any,Other)
+			menu_additem(Menu,Line,Info)
+		}
+		for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
+		{
+			if(ArrayGetCell(g_Mkt,i,M_NPC) != Npc || !ArrayGetCell(g_Mkt,i,M_PAY))
+				continue
+
+			new Item = ArrayGetCell(g_Mkt,i,M_ITEM),Have = ARP_GetUserItemNum(id,Item),Pay = mkt_pay(Npc,Item,1)
+			if((Have > 0) != (Pass == 0) || Pay < 1)
+				continue
+			if(Pass)
+				Rest++
+			if(All != (Pass == 1))
+				continue
+
+			Rows++
+			if(Menu < 0)
+				continue
+
+			ARP_GetItemName(Item,Name,32)
+			mkt_mark(Npc,Item,Mark,9)
+			if(Have > 0)
+				format(Line,63,"%.22s (%d) - $%d%s",Name,Have,Pay,Mark)
+			else
+				format(Line,63,"%s - $%d%s",Name,Pay,Mark)
+			num_to_str(i,Info,15)
+			menu_additem(Menu,Line,Info)
+		}
+	}
+
+	return Rows
+}
+
+public SellMenuHandle(id,Menu,Item)
+{
+	new Access,Info[16],Name[4],Callback,Row[8],Gear[8]
+	if(Item >= 0)
+		menu_item_getinfo(Menu,Item,Access,Info,15,Name,3,Callback)
+	menu_destroy(Menu)
+
+	if(Item < 0 || !ARP_NpcDistance(id,g_CurNpcId[id]))
+		return
+
+	if(equal(Info,"all"))
+	{
+		SellMenu(id,true)
+		return
+	}
+
+	parse(Info,Row,7,Gear,7)
+	g_SellRow[id] = str_to_num(Row)
+	g_SellGear[id] = str_to_num(Gear)
+	SellAmount(id)
+}
+
+// what is sold in a row: its own item, or the adventure weapon that was picked; 0: that one is no longer what it was
+SellItem(id,Row,&Float:Worth)
+{
+	new Item = ArrayGetCell(g_Mkt,Row,M_ITEM)
+	Worth = 1.0
+	if(!Item)
+		return any_takes(ArrayGetCell(g_Mkt,Row,M_NPC),g_SellGear[id]) ? g_SellGear[id] : 0
+	if(!g_SellGear[id])
+		return Item
+
+	return ARP_ValidItemId(g_SellGear[id]) && mkt_gear(g_SellGear[id],Worth) == Item ? g_SellGear[id] : 0
+}
+
+SellPay(Row,Item,Num,Float:Worth)
+{
+	new Npc = ArrayGetCell(g_Mkt,Row,M_NPC),As = ArrayGetCell(g_Mkt,Row,M_ITEM)
+
+	return As ? floatround(mkt_pay(Npc,As,Num) * Worth + 0.01,floatround_floor) : any_pay(Npc,Item,Num)
+}
+
+SellAmount(id)
+{
+	new Row = g_SellRow[id],Npc = g_CurNpc[id]
+	if(Row < 0 || Row >= ArraySize(g_Mkt) || ArrayGetCell(g_Mkt,Row,M_NPC) != Npc || !get_pcvar_num(p_ShopBuy))
+		return
+
+	new Float:Worth,Item = SellItem(id,Row,Worth),Have = Item ? min(ARP_GetUserItemNum(id,Item),SELL_MOST) : 0,Name[33],Line[64]
+	if(!Item)
+	{
+		SellMenu(id)
+		return
+	}
+	ARP_GetItemName(Item,Name,32)
+	if(Have < 1)
+	{
+		client_print(id,print_chat,"[ARP] You have no %s.",Name)
+		SellMenu(id)
+		return
+	}
+
+	new Title[40]
+	format(Title,39,"Sell %s",Name)
+	new Menu = menu_create(Title,"SellAmountHandle")
+	g_SellNum[id][0] = 1
+	g_SellNum[id][1] = Have > 5 ? 5 : Have
+	g_SellNum[id][2] = Have
+	for(new i;i < 3;i++)
+	{
+		if(i && g_SellNum[id][i] == g_SellNum[id][i - 1])
+			break
+		g_SellFor[id][i] = SellPay(Row,Item,g_SellNum[id][i],Worth)
+		format(Line,63,"%s%d - $%d",g_SellNum[id][i] == Have && Have > 1 ? "All " : "",g_SellNum[id][i],g_SellFor[id][i])
+		menu_additem(Menu,Line,"")
+	}
+
+	arpvgui_menu_display(id,Menu,"arpnpc.sellnum",Title,"SellAmountHandle")
+}
+
+public SellAmountHandle(id,Menu,Pick)
+{
+	menu_destroy(Menu)
+
+	if(Pick < 0 || Pick > 2 || !ARP_NpcDistance(id,g_CurNpcId[id]) || !is_user_alive(id))
+		return
+
+	new Row = g_SellRow[id],Npc = g_CurNpc[id],Num = g_SellNum[id][Pick]
+	if(Row < 0 || Row >= ArraySize(g_Mkt) || ArrayGetCell(g_Mkt,Row,M_NPC) != Npc || !get_pcvar_num(p_ShopBuy))
+		return
+
+	new Float:Worth,Item = SellItem(id,Row,Worth),As = ArrayGetCell(g_Mkt,Row,M_ITEM),Have = Item ? ARP_GetUserItemNum(id,Item) : 0,Name[33]
+	if(Item)
+		ARP_GetItemName(Item,Name,32)
+	if(Num < 1 || Have < Num)
+	{
+		client_print(id,print_chat,"[ARP] You do not have that many any more.")
+		SellAmount(id)
+		return
+	}
+
+	new Total = SellPay(Row,Item,Num,Worth)
+	if(Total < g_SellFor[id][Pick])
+	{
+		client_print(id,print_chat,"[ARP] The price has just changed.")
+		SellAmount(id)
+		return
+	}
+
+	ARP_SetUserItemNum(id,Item,Have - Num)
+	if(ARP_GetUserItemNum(id,Item) != Have - Num)
+	{
+		client_print(id,print_chat,"[ARP] This cannot be sold right now.")
+		return
+	}
+	ARP_SetUserWallet(id,ARP_GetUserWallet(id) + Total)
+	mkt_traded(Npc,As,-Num)
+
+	client_print(id,print_chat,"[ARP] You have sold %d %s for $%d.",Num,Name,Total)
+	npc_tells(id,TELL_BUY)
+	SellMenu(id)
+}
+
+// ---- H9: salesmen who do not stay in one place ------------------------------------------------------------------------------------------------------
+// arp_h9_npcmove: the seconds a salesman with  spot "x y z"  lines in his npcs.ini block stays in one of these places, a little more or less each time. He goes
+// while nobody sees him go or come. 0: he stands where his block's origin is.
+
+// a line  spot "x y z"  of npcs.ini; false: it is another line
+bool:move_line(const Line[])
+{
+	new Text[128],Word[8],At[3][12],Row[PLACE]
+	copy(Text,127,Line)
+	trim(Text)
+	if(!equali(Text,"spot",4) || (Text[4] != ' ' && Text[4] != '^t'))
+		return false
+
+	parse(Text,Word,7,Text,127)
+	remove_quotes(Text)
+	parse(Text,At[0],11,At[1],11,At[2],11)
+	Row[P_NPC] = g_NpcNum
+	for(new i;i < 3;i++)
+		Row[P_AT][i] = _:str_to_float(At[i])
+	ArrayPushArray(g_Places,Row)
+
+	return true
+}
+
+// somebody is near the place or sees it
+bool:move_seen(const Float:At[3],Float:Near,Float:Sight)
+{
+	new Players[MAX_PLAYERS],Num,Float:Eyes[3],Float:Ofs[3],Float:End[3]
+	get_players(Players,Num,"ach")
+	for(new i;i < Num;i++)
+	{
+		entity_get_vector(Players[i],EV_VEC_origin,Eyes)
+		new Float:Far = vector_distance(Eyes,At)
+		if(Far <= Near)
+			return true
+		if(Far > Sight)
+			continue
+
+		entity_get_vector(Players[i],EV_VEC_view_ofs,Ofs)
+		for(new k;k < 3;k++)
+			Eyes[k] += Ofs[k]
+		trace_line(Players[i],Eyes,At,End)
+		if(vector_distance(End,At) < 40.0)
+			return true
+	}
+
+	return false
+}
+
+// He looks to where there is most room
+Float:move_yaw(Ent,const Float:At[3])
+{
+	new Float:End[3],Float:To[3],Float:Best,Float:Yaw
+	for(new Float:Try = 0.0;Try < 360.0;Try += 45.0)
+	{
+		To[0] = At[0] + 1024.0 * floatcos(Try,degrees)
+		To[1] = At[1] + 1024.0 * floatsin(Try,degrees)
+		To[2] = At[2]
+		trace_line(Ent,At,To,End)
+		new Float:Far = vector_distance(At,End)
+		if(Far > Best)
+		{
+			Best = Far
+			Yaw = Try
+		}
+	}
+
+	return Yaw
+}
+
+bool:move_npc(Npc)
+{
+	new Row[PLACE],Float:At[3],Float:Angles[3],Ent = g_NpcId[Npc],Num = ArraySize(g_Places),First = random(max(Num,1))
+	for(new i;i < Num;i++)
+	{
+		new Index = (First + i) % Num
+		ArrayGetArray(g_Places,Index,Row)
+		if(Row[P_NPC] != Npc || Index == g_PlaceNow[Npc])
+			continue
+
+		for(new k;k < 3;k++)
+			At[k] = Float:Row[P_AT][k]
+		At[2] += 2.0
+		if(trace_hull(At,HULL_HUMAN,Ent) || move_seen(At,MOVE_NEAR,MOVE_SIGHT))
+			continue
+
+		Angles[1] = move_yaw(Ent,At)
+		entity_set_origin(Ent,At)
+		entity_set_vector(Ent,EV_VEC_angles,Angles)
+		drop_to_floor(Ent)
+		g_PlaceNow[Npc] = Index
+
+		return true
+	}
+
+	return false
+}
+
+bool:move_has(Npc)
+{
+	for(new i,Num = ArraySize(g_Places);i < Num;i++)
+		if(ArrayGetCell(g_Places,i,P_NPC) == Npc)
+			return true
+
+	return false
+}
+
+public MoveTick()
+{
+	new Every = get_pcvar_num(p_Move),Now = get_systime(),Float:At[3]
+	if(Every < 1 || !g_Places || !ArraySize(g_Places))
+		return
+
+	for(new Npc;Npc < g_NpcNum;Npc++)
+	{
+		if(Now < g_MoveAt[Npc] || !is_valid_ent(g_NpcId[Npc]) || !move_has(Npc))
+			continue
+
+		new bool:Late = g_MoveAt[Npc] && Now > g_MoveAt[Npc] + MOVE_OVERDUE
+		entity_get_vector(g_NpcId[Npc],EV_VEC_origin,At)
+		if(move_seen(At,Late ? MOVE_TRADE : MOVE_NEAR,Late ? 0.0 : MOVE_SIGHT) || !move_npc(Npc))
+			continue
+
+		g_MoveAt[Npc] = Now + Every * random_num(70,130) / 100
+	}
+}
+
+// the server's console: where they are, and when they go
+public CmdMoveShow()
+{
+	new Name[33],Float:At[3],Every = get_pcvar_num(p_Move)
+	server_print("salesmen who move: %s, every %d seconds",Every > 0 ? "on" : "off",Every)
+	for(new Npc;Npc < g_NpcNum;Npc++)
+		if(is_valid_ent(g_NpcId[Npc]) && move_has(Npc))
+		{
+			entity_get_string(g_NpcId[Npc],EV_SZ_noise1,Name,32)
+			entity_get_vector(g_NpcId[Npc],EV_VEC_origin,At)
+			server_print("  %s at %.0f %.0f %.0f, place %d, goes in %d s",Name,At[0],At[1],At[2],g_PlaceNow[Npc],max(0,g_MoveAt[Npc] - get_systime()))
+		}
+
+	return PLUGIN_HANDLED
+}
+
+public CmdMoveNow()
+{
+	for(new Npc;Npc < g_NpcNum;Npc++)
+		if(is_valid_ent(g_NpcId[Npc]) && move_has(Npc))
+			move_npc(Npc)
+
+	return CmdMoveShow()
+}
 
 FindNpc(Ent)
 {

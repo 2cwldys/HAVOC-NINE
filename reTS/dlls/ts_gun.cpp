@@ -22,6 +22,7 @@
 #endif
 #include "ts_worldgun.h" // CTSWorldGun::CreateWeapon / CTSAmmoPack::CreateAmmoPack (drop side)
 #include "ts_shared.h"   // FixedSlowMul (DropKickback)
+#include "h9_martial.h"  // the bare hands' moves a player has not learned yet
 
 // WEAPON TIMING: the build defines CLIENT_WEAPONS (both targets), so UTIL_WeaponTimeBase() == 0 — a
 // 0-based RELATIVE clock that gets DECREMENTED each frame by gpGlobals->frametime, on the CLIENT by
@@ -46,6 +47,7 @@
 // barrel clips, and a single can be wielded/dropped independently of its akimbo pair.
 
 #include "ts_gun.h" // the CTSGun class (extracted so the client prediction harness can instantiate it)
+#include "h9_gore.h"
 #ifdef CLIENT_DLL
 #include "../cl_dll/ts_recoil.h" // TS_TriggerViewShake and TS_AddViewRecoil (client only)
 extern bool g_runfuncs;          // cl_dll/hl/hl_weapons.cpp: this run of the command is its first
@@ -407,6 +409,10 @@ void CTSGun::LoadActiveFromItem()
 // (CTSGun::SlotsUsed DELETED, fold-plan Y2: demoted to the file-static TSSlotsUsed above —
 // the original has no such method.)
 
+#ifndef CLIENT_DLL
+bool TSWeaponBound(CBasePlayer *pPlayer, int type);
+#endif
+
 bool CTSGun::TakeWeapon(tsweapon_t type, const TSItem *pStatus, int iAttach)
 {
 	if (type < 0 || type >= TSW_COUNT)
@@ -428,6 +434,11 @@ bool CTSGun::TakeWeapon(tsweapon_t type, const TSItem *pStatus, int iAttach)
 	int fill = type; // the item slot we will fill
 	if (m_items[type].owned)
 	{
+		// H9: one that belongs to an item of the inventory takes no second one: it would go back into the item with it
+#ifndef CLIENT_DLL
+		if (m_pPlayer && TSWeaponBound(m_pPlayer, type))
+			return false;
+#endif
 		// The STACKABLE merge (knife/sealknife/m61): an owned stack gains exactly ONE unit per
 		// take (@0x70b9b -> +1), gated on the carry cap — wi->iPellets (+0x24: knife 5,
 		// sealknife 10, m61 2) (@0x70a8e). Slot cost charges per unit through TSSlotsUsed.
@@ -1541,6 +1552,8 @@ void CTSGun::KnifeFire()
 		Vector vecEnd = vecSrc + gpGlobals->v_forward * 35.0f; // slash reach 35, hull-3 sweep
 		TraceResult tr;
 		m_pPlayer->CheckHull(vecSrc, vecEnd, tr, 3);
+		if (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO)
+			H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 70.0f, ppev, dmg, DMG_SLASH); // H9: at a body on the ground
 
 		bool whiff = true;
 		if (tr.flFraction < 1.0f)
@@ -1631,6 +1644,19 @@ void CTSGun::KnifeFire()
 	}
 }
 
+// H9: a move the player has not learned (an adventure map's Martial Arts level) becomes the best one he knows of its kind, a punch
+// or a kick, and takes as long as the move it stands for, so that a beginner does not strike faster. The client's prediction reads
+// the same value and picks the same move.
+static int MartialLocked(CBasePlayer *pPlayer)
+{
+#ifdef CLIENT_DLL
+	(void)pPlayer;
+	return H9Martial_Own();
+#else
+	return H9Martial_Parse(g_engfuncs.pfnGetPhysicsKeyValue(pPlayer->edict(), H9MARTIAL_KEY));
+#endif
+}
+
 // @ CCombatAttack__6CTSGun (@0x86078) — kung-fu (bare hands) contextual close-combat. The original
 // reads the player's movement BUTTONS + flags + speed (it has no active weapon item, gun+0xcc==0) and
 // dispatches one of ~13 attack ids, each with its own anim / damage / refire / forward-lunge. This is the
@@ -1689,6 +1715,7 @@ void CTSGun::CCombatAttack()
 	int bVar9 = movingBack ? 3 : 2;
 
 	const bool stunting = (ppev->iuser4 & 0x50c30) != 0; // mid dive/roll/slowmo/duck-active
+	const int  locked   = MartialLocked(m_pPlayer);      // H9MARTIAL_*, 0 outside an adventure
 
 	// per-branch outputs (defaults @preamble).
 	int   moveId = -1;      // gun+0xa04 m_lastMeleeAnim / iAnim; -1 (0xffffffff) = no 3rd-person body anim
@@ -1722,7 +1749,7 @@ void CTSGun::CCombatAttack()
 			moveId = 0x14; evAnim = 6; evCat = 2; reach = 45; lunge = 35; refire = 1.0f; whiffT = 0.35f;
 			bVar9 = 2; blockEnable = true; iuserSet = 4 | 1; setDuckView = true;
 		}
-		else if (bVar9 == 3)
+		else if (bVar9 == 3 && !(locked & H9MARTIAL_BACK))
 		{
 			// B2 — BACK / JUMP KICK (0x11 "backkick") — speed-scaled, reversed sweep
 			moveId = 0x11; evAnim = 7; evCat = 3; reach = 55;
@@ -1730,7 +1757,7 @@ void CTSGun::CCombatAttack()
 			refire = 1.35f; whiffT = 0.3f;
 			if (onGround) { refire = 1.0f; blockEnable = true; }
 		}
-		else if (!onGround && speed > 270.0f && (btn & IN_DUCK) && fwdDot > 0.5f)
+		else if (!onGround && speed > 270.0f && (btn & IN_DUCK) && fwdDot > 0.5f && !(locked & H9MARTIAL_SIDE))
 		{
 			// B3 — SIDE KICK (0x10 "sidekick") — fast forward air dive + duck
 			moveId = 0x10; evAnim = 8; evCat = 2; reach = 45;
@@ -1738,15 +1765,17 @@ void CTSGun::CCombatAttack()
 			refire = 1.0f; whiffT = 0.25f;
 			m_kickCombo = 0; unstunt = false; iuserSet = 4; setDuckView = true;
 		}
-		else if (onGround || speed <= 200.0f)
+		else if (onGround || speed <= 200.0f || (locked & H9MARTIAL_AIR))
 		{
+			bVar9 = 2; // a back kick not learned is a kick to the front
 			// B4 — GROUND KICK: basic-kick combo -> a spin finisher
 			evCat = 2; reach = 45;
 			// player+0x815&8 DECODED (cont.86): +0x814 is the stock m_afButtonPressed int (PreThink
 			// computes the pressed/released edge trio at +0x810/814/818), so byte+0x815 bit 3 =
 			// IN_ATTACK2 (0x800) freshly PRESSED — a spaced CLICK forces the finisher; a held/mashed
 			// re-fire (no fresh edge at the refire frame) walks the B4b combo chain instead.
-			if ((m_pPlayer->m_afButtonPressed & IN_ATTACK2) != 0 || m_kickCombo > 2)
+			const bool finisher = (m_pPlayer->m_afButtonPressed & IN_ATTACK2) != 0 || m_kickCombo > 2;
+			if (finisher && !(locked & H9MARTIAL_SPIN))
 			{
 				// B4a — KICK FINISHER (spin) — cycle 0xa/0xe/0xd/0xf, no repeat
 				switch (m_lastMeleeAnim)
@@ -1771,10 +1800,21 @@ void CTSGun::CCombatAttack()
 				}
 				evAnim = 9; lunge = 15; refire = 0.3f; whiffT = 0.2f;
 				m_kickCombo++; blockEnable = true;
+				if (finisher)
+				{
+					refire = 0.5f; // in the place of the spin kick
+					m_kickCombo = 0;
+				}
+			}
+			if (!onGround && speed > 200.0f)
+			{
+				refire = 0.75f; // in the place of an air kick, which does not root him either
+				blockEnable = false;
 			}
 		}
 		else
 		{
+			bVar9 = 2;
 			// B5 — AIR KICK (fast + airborne) — cycle 0xf/0x13/0x12, no repeat
 			switch (m_lastMeleeAnim)
 			{
@@ -1797,6 +1837,12 @@ void CTSGun::CCombatAttack()
 		{
 			// C — AIR PUNCH (0x18 "punchair")
 			moveId = 0x18; evAnim = 5; lunge = 25; refire = 0.5f; whiffT = 0.15f;
+			m_comboStep = 0;
+		}
+		else if ((m_comboStep > 2 || ((btn & IN_DUCK) && !gunDuck)) && (locked & H9MARTIAL_UPPERCUT))
+		{
+			// the straight right in the place of the uppercut
+			moveId = 0x17; evAnim = 4; lunge = 20; refire = 0.65f; whiffT = 0.15f;
 			m_comboStep = 0;
 		}
 		else if (m_comboStep > 2 || ((btn & IN_DUCK) && !gunDuck))
@@ -2300,6 +2346,8 @@ void CTSGun::KatanaFire()
 	Vector vecEnd = vecSrc + gpGlobals->v_forward * ((dmg < 0) ? -(float)reach : (float)reach);
 	TraceResult tr;
 	m_pPlayer->CheckHull(vecSrc, vecEnd, tr, (dmg < 0) ? 1 : 3);
+	if (dmg > 0 && (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO))
+		H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 80.0f, ppev, dmg, DMG_SLASH); // H9: at a body on the ground
 
 	bool whiff = true;
 	if (tr.flFraction < 1.0f)
@@ -3319,6 +3367,25 @@ static void TSMarkDropKeyGun(CTSWorldGun *pGun, CBasePlayer *pPlayer)
 	pGun->m_pDropper = pPlayer->edict();
 }
 
+// The weapons that belong to an item of the player's inventory (rets_api.cpp BindWeapons), a bit for each tsweapon_t. The item
+// is what is dropped, traded or lost: the weapon itself never lies on the ground
+static unsigned long long s_boundWeapons[MAX_PLAYERS + 1];
+void TSBindWeapons(int player, unsigned long long weapons)
+{
+	if (player >= 1 && player <= MAX_PLAYERS)
+		s_boundWeapons[player] = weapons;
+}
+bool TSWeaponBound(CBasePlayer *pPlayer, int type)
+{
+	const int player = pPlayer->entindex();
+	if (type < 1 || type >= TSW_COUNT || player < 1 || player > MAX_PLAYERS || !s_boundWeapons[player])
+		return false;
+	// a pair is bound when one of the two is
+	const s_weapon_info *wi = get_weapon_info((tsweapon_t)type);
+	const int single = wi->iFireType == TSFT_AKIMBO && wi->iSingleType >= 1 && wi->iSingleType < TSW_COUNT ? wi->iSingleType : type;
+	return ((s_boundWeapons[player] >> type) & 1) != 0 || ((s_boundWeapons[player] >> single) & 1) != 0;
+}
+
 // @0x84900 CBasePlayer::DropWeapon(tsweapon_t type, float damage) — the ONE drop entry point (RE'd
 // merge of our previously-split DropWeapon()/DropWeapon(int,float); dossier cont87/weapon_drop.md):
 //   type <  0  -> the ACTIVE weapon   (-1 = the "drop" key; -2 = disarm, gated by melee pressure)
@@ -3393,6 +3460,13 @@ bool CBasePlayer::DropWeapon(int type, float flDamage)
 
 	if (!pGun->m_items[a0].owned)
 		return false;
+	if (TSWeaponBound(this, a0))
+	{
+		if (IsAlive())
+			return false;
+		pGun->DropWeapon(a0, fThrow);
+		return true;
+	}
 	const s_weapon_info *wi = get_weapon_info((tsweapon_t)a0);
 	if (!wi->pszWorldModel) // kung-fu / katana &c. have no droppable world model
 		return false;

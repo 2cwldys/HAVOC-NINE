@@ -1,0 +1,13 @@
+// HAVOC 9 adventure: PPSh-41, held as TS's own weapon 39: what Apollo RP's item of that weapon becomes when it is used
+// (src/plugin/gearshare.cpp). Read by msscript, not run; gun_ak47.script says what each constant is
+const TS_WEAPON 39
+const GUN_CLASS primary
+const GUN_ELEMENT pierce
+// no GUN_AMMO: a primary-slot gun never runs dry (src/plugin/equip.cpp)
+const MODEL_WORLD h9/w_ppsh41.mdl
+const ROLL_EXOTIC bloodrush
+
+{ game_spawn
+   name a|PPSh-41
+   desc A submachine gun with a drum of seventy-one rounds.
+}

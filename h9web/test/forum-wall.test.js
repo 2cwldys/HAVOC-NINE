@@ -78,7 +78,7 @@ describe("profile walls", () => {
     const post = (await request(t.base, "GET", "/api/forum/threads/" + th.json.thread.id)).json.posts[0];
     const again = (await wall(t, "Neo", null)).json.comments.find((x) => x.id === w1.json.comment.id);
     assert.deepEqual(again.by, post.by);
-    assert.deepEqual(Object.keys(again.by).sort(), ["developer", "id", "joined", "likes", "picture", "posts", "role", "username"]);
+    assert.deepEqual(Object.keys(again.by).sort(), ["centralAdmin", "developer", "id", "joined", "likes", "picture", "posts", "role", "username"]);
     assert.equal(again.edited, null);
     assert.equal(again.removed, null);
   });

@@ -8,6 +8,7 @@
 #include "ms_charsel.h"
 #include "bossbar.h"
 #include "bossbar_calc.h"
+#include "h9_windows.h" // where it lies among H9's windows
 
 #include <stdio.h>
 #include <string.h>
@@ -38,6 +39,8 @@ void Fill(int x, int y, int w, int h, int r, int g, int b, int a)
 		FillRGBA(x, y, w, h, r, g, b, a);
 }
 
+int s_iWin = -1; // H9Win_Add
+
 class CHudMSBoss : public CHudBase
 {
 public:
@@ -64,6 +67,13 @@ public:
 		const int wR = 0xc3, wG = 0x2d, wB = 0x2d; // TS's red
 		Box name, bar;
 		Layout(ScreenWidth, ScreenHeight, name, bar);
+		const h9win::Box all = h9win::Around({name.x, name.y, name.w, name.h}, {bar.x, bar.y, bar.w, bar.h});
+		int px = all.x, py = all.y;
+		H9Win_Show(s_iWin, all.w, all.h, px, py);
+		name.x += px - all.x;
+		name.y += py - all.y;
+		bar.x += px - all.x;
+		bar.y += py - all.y;
 
 		// the words: the name at the left, the phase after it, the percent at the right
 		char right[16];
@@ -101,6 +111,7 @@ void MSBossBar_Init()
 	s_cvInfo = CVAR_CREATE("_msboss", want, FCVAR_USERINFO); // the protocol of msscript's boss bar this game reads (MSBoss); 0: the server sends none
 	gEngfuncs.pfnHookUserMsg("MSBoss", __MsgFunc_MSBoss);
 	s_state.Clear();
+	s_iWin = H9Win_Add("boss", h9win::PART);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }

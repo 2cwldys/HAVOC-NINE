@@ -1,0 +1,16 @@
+# TripoSR (optional): the packages its code needs, installed by setup.cmd / setup.sh --with-triposr (or after a yes).
+#
+# torch comes first, by itself, from PyTorch's CPU index (https://download.pytorch.org/whl/cpu): the CPU build, no CUDA. It
+# brings filelock, typing_extensions, sympy, mpmath, networkx, jinja2, MarkupSafe, fsspec and setuptools with it.
+# The rest come from PyPI. Their licences: THIRD_PARTY_LICENSES\H9_MODEL_GENERATOR_TRIPOSR.txt in the repository.
+#
+# Not installed on purpose: transformers, huggingface_hub, trimesh, imageio, rembg, torchmcubes. TripoSR's code imports them;
+# mg\triposr.py stands in for them (its image encoder is written there and reads TripoSR's own checkpoint).
+#
+# TripoSR's code, weights and configs are not packages: h9modelgen.py --fetch-triposr downloads them into model\triposr,
+# every file checked by size and hash against mg\triposr_files.json.
+
+einops==0.8.0
+omegaconf==2.3.0
+antlr4-python3-runtime==4.9.3
+PyYAML==6.0.2

@@ -14,3 +14,8 @@ laser rifle weapon models (view, player and world) - based on "sci-fi marksman r
 laser rifle sounds and sprites - made for havoc 9 team elimination mode
 red laser mg42 weapon models (view, player and world) - englishbob's mg42 (made on the m60), re-textured and given its bipod, mounted and energy-cell reload animations for havoc 9
 hf_officer and hf_cyberofficer player models - englishbob
+adventure mode (msscript, adv_ maps) - deoroot, with master sword classic's script engine; credits in msscript\CREDITS.md
+master sword and master sword classic - the master sword team and msrevive (github.com/msrevive); scripts from msrevive/mscscripts (licence pending with msrevive), models, sprites and sounds from msrevive/assets (gplv3)
+the twelve mutants (stealth, crawler, leaper, shambler, burner, revenant, brute and ravager) - scripts by the master sword classic team, thothie and greatguys1 among them (msrevive/mscscripts, licence pending with msrevive), renamed and rebalanced for havoc 9; models from msrevive/assets (gplv3)
+master sword classic source (gplv3), from which msscript's code is copied - as published by bernta (github.com/bernta/masterswordclassic)
+master sword rebirth client (half-life sdk licence), from which the adventure's character screen is ported - msrevive (github.com/msrevive/masterswordrebirth)

@@ -18,6 +18,7 @@
 #include "../character/classes.h"
 #include "../character/shield.h" // the players' shield: --class, and --watch prints it
 #include "../plugin/selftest.h"	 // --selftest: the hit's numbers and the hit log's sentences (plugin/hitmath.h, hitline.h)
+#include "shielding.h" // combat shielding: --shielding
 CBaseEntity *MSHost_Entity(int idx);
 
 void MSHost_Bind(edict_t *pEdict, CBaseEntity *pEnt);
@@ -40,7 +41,9 @@ static void AngleVectors(const Vector &a, float *f, float *r, float *u)
 static edict_t s_Edicts[MAX_EDICTS];
 static globalvars_t s_Globals;
 static msstringlist s_Dirs;
+static msstring s_GameDir; // --talk: where the files of a game's msscript folder are that are no scripts (stories.txt, stories/)
 static bool s_Verbose;
+int MSTalkTest_Run(CBasePlayer *pPlayer, const char *pszFile); // talktest.cpp
 
 // Its own formatting: UTIL_VarArgs is the interpreter's buffer, often the very text being sent
 static const char *Fmt(const char *fmt, ...)
@@ -108,11 +111,27 @@ edict_t *MSHost_GameEntity() { return CreateEntity(); } // the harness has no ga
 // The plugin's names for Classic items (plugin/itemmodels.cpp) are not in the harness: the scripts' own names
 bool MSItemModels_Text(const char *, const char **, const char **) { return false; }
 const char *MSItemModels_Element(const char *) { return NULL; }
+// --shielding <points>: the player's combat shielding (0: none, but blows with a radius find him), counted here as the game's library counts it (reTS dlls/h9_shielding.cpp)
+static float s_Shielding;
+static bool s_ShieldingTest;
+static float ShieldingPoints(edict_t *pPlayer) { return s_Shielding; }
+static float ShieldingAbsorb(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
+{
+	if (s_Shielding <= 0)
+		return flDamage;
+	float Before = s_Shielding, Taken = min(s_Shielding, flDamage);
+	s_Shielding -= Taken;
+	printf("HARNESS player's shielding takes %.1f of %.1f: %.1f -> %.1f%s\n", Taken, flDamage, Before, s_Shielding, s_Shielding <= 0 ? " (broken)" : "");
+	return flDamage - Taken < 1 ? 0 : flDamage - Taken;
+}
 // The harness's player takes a monster's damage on its health, and says so
 int MSHost_PlayerTakeDamage(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
 {
 	if (pPlayer->v.health <= 0 || flDamage <= 0)
 		return 0;
+	flDamage = MSShielding_Take(pPlayer, pevInflictor, pevAttacker, flDamage, bitsDamageType); // combat shielding comes before all else
+	if (flDamage <= 0)
+		return 1;
 	if (msshield_t *pShield = MSShield_Of((CBasePlayer *)MSHost_Entity(IndexOfEdict(pPlayer)))) // the shield first (shield.h)
 	{
 		float Before = pShield->Points, Blow = flDamage;
@@ -332,11 +351,12 @@ static void CVarSetString(const char *n, const char *v) { cvar_t *c = CVarGetPoi
 static byte *LoadFileForMe(char *path, int *len)
 {
 	const char *prefix = "msscript/scripts/";
-	if (strncmp(path, prefix, strlen(prefix)))
+	bool other = strncmp(path, prefix, strlen(prefix)) != 0;
+	if (other && (!s_GameDir.len() || strncmp(path, "msscript/", 9)))
 		return NULL;
-	for (int d = 0; d < s_Dirs.size(); d++)
+	for (int d = 0; d < (other ? 1 : s_Dirs.size()); d++)
 	{
-		msstring full = s_Dirs[d] + "/" + (path + strlen(prefix));
+		msstring full = other ? s_GameDir + "/" + (path + 9) : s_Dirs[d] + "/" + (path + strlen(prefix));
 		FILE *f = fopen(full.c_str(), "rb");
 		if (!f)
 			continue;
@@ -504,21 +524,30 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS *p)
 }
 
 // A run that has not ended after this many seconds of the wall clock is stuck: where the main thread is goes out as
-// a crash does (frames for llvm-symbolizer)
+// a crash does (frames for llvm-symbolizer). Written past the C library: the thread stopped here may hold stdout's lock
 static HANDLE s_MainThread;
+static void WatchdogSay(const char *pszFormat, unsigned Address)
+{
+	char Line[64];
+	DWORD Written;
+	wsprintfA(Line, pszFormat, Address);
+	WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), Line, lstrlenA(Line), &Written, NULL);
+}
 static DWORD WINAPI Watchdog(void *pSeconds)
 {
-	Sleep(DWORD(*(float *)pSeconds * 1000));
+	float &Seconds = *(float *)pSeconds; // --time raises it once the arguments are read
+	for (float Run = 0; Run < Seconds; Run += 1)
+		Sleep(1000);
 	SuspendThread(s_MainThread);
 	CONTEXT ctx = {};
 	ctx.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
 	GetThreadContext(s_MainThread, &ctx);
 	size_t base = (size_t)GetModuleHandleA(NULL);
-	printf("HARNESS stuck at exe+0x%x\n", (unsigned)(ctx.Eip - base));
+	WatchdogSay("\nHARNESS stuck at exe+0x%x\n", (unsigned)(ctx.Eip - base));
 	DWORD *ebp = (DWORD *)ctx.Ebp;
 	for (int i = 0; i < 24 && ebp && !IsBadReadPtr(ebp, 8); i++, ebp = (DWORD *)ebp[0])
-		printf("HARNESS frame exe+0x%x\n", (unsigned)(ebp[1] - base));
-	ExitProcess(5);
+		WatchdogSay("HARNESS frame exe+0x%x\n", (unsigned)(ebp[1] - base));
+	TerminateProcess(GetCurrentProcess(), 5);
 	return 0;
 }
 
@@ -622,6 +651,9 @@ static void SelfCheck(bool Ok, const char *pszWhat)
 	(Ok ? s_SelfPass : s_SelfFail)++;
 }
 
+static float s_SlowRate, s_PlayerHealth = 100;
+static void SlowReader(edict_t *pPlayer, float &Others, float &Own) { Others = s_SlowRate; }
+
 int main(int argc, char **argv)
 {
 	if (argc >= 2 && !strcmp(argv[1], "--selftest"))
@@ -634,7 +666,7 @@ int main(int argc, char **argv)
 	static float s_WatchdogSeconds = 30;
 	DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &s_MainThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
 	CreateThread(NULL, 0, Watchdog, &s_WatchdogSeconds, 0, NULL);
-	const char *script = NULL, *playerScript = NULL, *playerEvent = NULL, *playerParam = NULL;
+	const char *script = NULL, *playerScript = NULL, *playerEvent = NULL, *playerParam = NULL, *talk = NULL;
 	float seconds = 15, playerEventAt = 0;
 	float monsterAt = 96;	   // --at <units>: how far ahead of the player the monster stands
 	float shotAt = -1;		   // --shot <seconds> [silenced]: the player fires a gun then (monsters/hearing.cpp), aimed by --aim <yaw>
@@ -673,7 +705,23 @@ int main(int argc, char **argv)
 			continue;
 		}
 		if (!strcmp(argv[i], "--time") && i + 1 < argc)
+		{
 			seconds = atof(argv[++i]);
+			s_WatchdogSeconds = max(30.0f, seconds * 4); // a long run told in full (-v) takes about as long as it plays
+		}
+		else if (!strcmp(argv[i], "--slow") && i + 1 < argc) // --slow <rate>: the player's slow motion runs, others at this rate
+		{
+			s_SlowRate = atof(argv[++i]);
+			MSSlow_SetReader(SlowReader);
+		}
+		else if (!strcmp(argv[i], "--health") && i + 1 < argc) // --health <points>: the player's, to last through a long fight
+			s_PlayerHealth = atof(argv[++i]);
+		else if (!strcmp(argv[i], "--shielding") && i + 1 < argc) // --shielding <points>: the player has combat shielding on
+		{
+			s_Shielding = atof(argv[++i]);
+			s_ShieldingTest = true;
+			MSShielding_SetReader(ShieldingAbsorb, ShieldingPoints);
+		}
 		else if (!strcmp(argv[i], "--at") && i + 1 < argc)
 			monsterAt = atof(argv[++i]);
 		else if (!strcmp(argv[i], "--shot") && i + 1 < argc)
@@ -686,6 +734,12 @@ int main(int argc, char **argv)
 			shotYaw = atof(argv[++i]);
 		else if (!strcmp(argv[i], "--dir") && i + 1 < argc)
 			s_Dirs.add(argv[++i]);
+		else if (!strcmp(argv[i], "--talk") && i + 2 < argc) // --talk <commands> <msscript folder>: a conversation (talktest.cpp)
+		{
+			talk = argv[++i];
+			s_GameDir = argv[++i];
+			s_Dirs.add(s_GameDir + "/scripts");
+		}
 		else if (!strcmp(argv[i], "--models") && i + 1 < argc)
 			s_ModelDirs.add(argv[++i]);
 		else if (!strcmp(argv[i], "--player-script") && i + 1 < argc)
@@ -713,14 +767,15 @@ int main(int argc, char **argv)
 		else
 			script = argv[i];
 	}
-	if ((!script && !playerScript && !playerEvent && !gives.size()) || !s_Dirs.size())
+	if ((!script && !playerScript && !playerEvent && !gives.size() && !talk) || !s_Dirs.size())
 	{
 		printf("usage: msharness [<monster script>] --dir <scripts folder>... [--player-script <script>]\n"
 			   "                 [--player-event <seconds> <event> [<param>]] [--time <seconds>] [--models <folder>] [--watch] [-v]\n"
 			   "                 [--give <item script> <count>]... [--give-rolled <item script> <tier 0-4>]...\n"
 			   "                 [--at <units>] [--shot <seconds> [silenced]] [--aim <yaw>]\n"
-			   "                 [--class heavy|recon|engineer] [--fall <seconds> <damage>]\n"
-			   "                 [--takedmg] [--hit <seconds> <item script> bullet|blast|slash|club]...\n");
+			   "                 [--class heavy|recon|engineer] [--fall <seconds> <damage>] [--shielding <points>]\n"
+			   "                 [--takedmg] [--hit <seconds> <item script> bullet|blast|slash|club]...\n"
+			   "                 [--talk <commands> <msscript folder>]\n");
 		return 2;
 	}
 	setvbuf(stdout, NULL, _IONBF, 0);
@@ -737,11 +792,13 @@ int main(int argc, char **argv)
 	pPlayerEdict->v.flags = FL_CLIENT | FL_ONGROUND; // standing: a screenshake reaches it
 	pPlayerEdict->v.classname = AllocString("player");
 	pPlayerEdict->v.netname = AllocString("Harness");
-	pPlayerEdict->v.health = 100;
+	pPlayerEdict->v.health = s_PlayerHealth;
 	pPlayerEdict->v.takedamage = DAMAGE_AIM;
 	pPlayerEdict->v.solid = SOLID_SLIDEBOX; // a standing player's box, which swings and shots can hit
 	pPlayerEdict->v.mins = Vector(-16, -16, -36);
 	pPlayerEdict->v.maxs = Vector(16, 16, 36);
+	if (s_ShieldingTest)
+		pPlayerEdict->v.model = AllocString("models/player.mdl"); // a blow with a radius passes over whoever has no model
 	CBasePlayer *pPlayer = MSHost_PlayerJoined(pPlayerEdict);
 	if (className)
 	{
@@ -777,6 +834,9 @@ int main(int argc, char **argv)
 		MSInv_Tidy(pPlayer);
 		PrintInventory(pPlayer, "after tidy");
 	}
+
+	if (talk)
+		return MSTalkTest_Run(pPlayer, talk);
 
 	if (playerScript && !pPlayer->Script_Add(playerScript, pPlayer))
 		printf("HARNESS player script %s not found\n", playerScript);

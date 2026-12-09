@@ -1,0 +1,101 @@
+{
+  "story": "sample",
+  "title": "Sample Mission",
+  "about": "SAMPLE. Shows every kind of step on h9_tsrp_hive and on adv_test. It is in no game until somebody installs it.",
+  "npcs": {
+    "clerk": {
+      "name": "Sample Clerk",
+      "model": "player/prole_fem/prole_fem.mdl",
+      "voice": "woman",
+      "at": [{"map": "h9_tsrp_hive", "x": -468, "y": 1895, "z": -306, "yaw": 0}, {"map": "adv_test", "x": -360, "y": -100, "z": 0, "yaw": 180}],
+      "start": [
+        {"when": ["quest errand ready"], "line": "errand_ready"},
+        {"when": ["quest hunt ready"], "line": "hunt_ready"},
+        {"when": ["quest errand at lunch"], "line": "lunch"},
+        {"when": ["quest errand running"], "line": "errand_on"},
+        {"line": "hello"}
+      ],
+      "lines": {
+        "hello": {
+          "say": "This is a sample mission. I have an errand for you, and a hunt for later.",
+          "answers": [
+            {"say": "What is the errand?", "when": ["quest errand can start"], "to": "errand"},
+            {"say": "I will hunt for you.", "when": ["quest errand done", "quest hunt can start"], "do": ["quest hunt start"], "to": "hunt_on"},
+            {"say": "Goodbye.", "to": "end"}
+          ]
+        },
+        "errand": {
+          "say": "Walk to the sample marker, then open the sample crate, then bring me two ration bars. I pay 50 credits.",
+          "answers": [{"say": "I will do it.", "do": ["quest errand start"], "to": "errand_on"}, {"say": "Not now.", "to": "hello"}]
+        },
+        "errand_on": {
+          "say": "The panel on your screen says what comes next. Come back when you have opened the crate.",
+          "answers": [{"say": "I will.", "to": "end"}, {"say": "I do not want to do it any more.", "do": ["quest errand fail"], "to": "hello"}]
+        },
+        "lunch": {
+          "say": "Good, the crate is open. Now the two ration bars. There are some in my lunch box if you have none.",
+          "answers": [
+            {"say": "Show me the lunch box.", "do": ["open store lunchbox"], "to": "end", "refused": "lunch_empty"},
+            {"say": "I will find some.", "to": "end"}
+          ]
+        },
+        "lunch_empty": {
+          "say": "You have had what was in it. It is filled again in ten minutes.",
+          "answers": [{"say": "All right.", "to": "end"}]
+        },
+        "errand_ready": {
+          "say": "You have the ration bars. Do you give me two of them?",
+          "answers": [{"say": "Here they are.", "do": ["quest errand advance"], "to": "thanks"}, {"say": "I keep them for now.", "to": "end"}]
+        },
+        "thanks": {
+          "say": "Thank you. That was the sample errand.",
+          "answers": [{"say": "Is there more?", "to": "hello"}, {"say": "Goodbye.", "to": "end"}]
+        },
+        "hunt_on": {
+          "say": "Any two monsters will do. Come back when they are dead.",
+          "answers": [{"say": "I will.", "to": "end"}]
+        },
+        "hunt_ready": {
+          "say": "Two fewer of them. Here is your pay. You can hunt again in ten minutes.",
+          "answers": [{"say": "Thank you.", "do": ["quest hunt advance"], "to": "hello"}]
+        }
+      }
+    },
+    "crate": {
+      "name": "Sample Crate",
+      "model": "misc/treasure.mdl",
+      "thing": true,
+      "at": [{"map": "h9_tsrp_hive", "x": -300, "y": 1895, "z": -306, "yaw": 180}, {"map": "adv_test", "x": -360, "y": 100, "z": 0, "yaw": 180}]
+    }
+  },
+  "places": {
+    "marker": {
+      "name": "the sample marker",
+      "at": [{"map": "h9_tsrp_hive", "x": 838, "y": 1220, "z": -306, "radius": 120}, {"map": "adv_test", "x": 120, "y": 0, "z": 0, "radius": 96}]
+    }
+  },
+  "stores": {
+    "lunchbox": {"wait": 600, "items": ["health_apple 2"]}
+  },
+  "quests": {
+    "errand": {
+      "title": "Sample Errand",
+      "repeat": "once",
+      "steps": [
+        {"id": "walk", "kind": "reach", "place": "marker", "text": "Walk to the sample marker"},
+        {"id": "crate", "kind": "use", "thing": "crate", "text": "Open the sample crate"},
+        {"id": "lunch", "kind": "bring", "npc": "clerk", "item": "health_apple", "count": 2, "text": "Bring the Sample Clerk 2 ration bars"}
+      ],
+      "reward": ["credits 50", "xp best 20"]
+    },
+    "hunt": {
+      "title": "Sample Hunt",
+      "repeat": 600,
+      "steps": [
+        {"id": "kill", "kind": "kill", "monster": "any", "count": 2, "text": "Kill 2 monsters"},
+        {"id": "back", "kind": "talk", "npc": "clerk", "text": "Go back to the Sample Clerk"}
+      ],
+      "reward": ["credits 25", "item health_mpotion 1"]
+    }
+  }
+}

@@ -8,6 +8,7 @@
 #include <engine>
 #include <fun>
 
+#include <ApolloRP_H9Anim>
 #include <ApolloRP_Const>
 #include <ApolloRP_Edict>
 #include <ApolloRP_SQL>
