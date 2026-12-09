@@ -1791,6 +1791,10 @@ bool:pending()
 	return lost_waiting() || ships_next(-1) >= 0
 }
 
+// ARP_H9Travel, before the map changes. 1: the database has everything, or keeps nobody here
+public H9Central_Written()
+	return !central_set() || (!g_busy && !pending())
+
 public Commit()
 {
 	new Float:now = get_gametime()

@@ -338,6 +338,12 @@ bool MSDeath_Command(edict_t *pEdict)
 	return true;
 }
 
+// For travel.cpp: whether this player has reached a checkpoint of this map
+bool MSDeath_HasCheckpoint(int idx)
+{
+	return idx >= 1 && idx <= MAXPLAYERS && s_State[idx].Cp >= 0 && s_State[idx].Cp < s_CpCount;
+}
+
 void MSDeath_Left(edict_t *pEdict)
 {
 	int idx = ENTINDEX(pEdict);

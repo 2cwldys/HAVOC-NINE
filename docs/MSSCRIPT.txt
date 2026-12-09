@@ -278,6 +278,32 @@ A gun copies scripts\items\gun_ak47.script; its comments explain each line. A ne
     By an admin           msscript_monster_place shock crawler      on the spot you look at
     For a test            msscript_spawn monsters/shock_crawler     in front of you
 
+FROM MAP TO MAP. An exit leads the players to another adventure map, and an exit there leads them back. Two entities make it, with the names and keys Master
+Sword's maps have. Both are in ts_fgd.fgd.
+
+    msarea_transition     the exit, a volume: a doorway, the end of a tunnel
+      targetname            its name, for example to_tower
+      destname              the place it leads to, as players read it: The Tower
+      destmap               the map: adv_tower
+      desttrans             the entrance there: to_yard
+      master                shut until something is done: strike, or the name of an objective, arena, boss, hold or spawn, or a name that is fired
+    ms_player_spawn       a spot of an entrance, as many as you like
+      message               the entrance's name: to_yard
+      angles                the way the player looks
+
+    adv_yard:   msarea_transition to_tower   destmap adv_tower   desttrans to_yard       ms_player_spawn   message to_tower
+    adv_tower:  msarea_transition to_yard    destmap adv_yard    desttrans to_tower      ms_player_spawn   message to_yard
+
+ * The spots stand beside the exit, 48 units apart and off the walls. One inside the exit does no harm: an exit counts once the player has been out of it.
+ * The exit shows as a purple light in its own size, with a light on the floor and a hum. Nothing has to be placed for that. A shut one is dim and silent.
+ * An empty destmap leads back to the map and the entrance the players came from.
+ * A map that is not on the server is said to whoever walks in, and nothing happens.
+ * One player alone travels after msscript_travel_notice seconds, and stays when they walk out before. Several vote. Bots, and players who are loading or have no
+   character yet, do not count. Everybody comes along, also those who said no.
+ * The travellers keep their character, health, armour and shield. Until they reach a checkpoint of the new map the entrance is where they come back after a death.
+   Whoever joins later, or on another day, starts at the map's own starts.
+ * msscript_exits in the server console lists the exits, where they lead, whether they are open and who travelled.
+
 
 8. DIALOG AND QUESTS
 --------------------

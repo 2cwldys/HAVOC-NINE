@@ -100,6 +100,11 @@ void MSStrike_MapEnd();
 void MSStrike_Left(edict_t *pEdict);
 void MSStrike_Register();
 void MSStrike_ShowObjective(edict_t *pEdict); // strike.cpp: the objective command
+void MSTravel_MapStart(); // travel.cpp: the exits to other maps, their vote, the arrival and their light
+void MSTravel_Think();
+bool MSTravel_Command(edict_t *pEdict);
+void MSTravel_Left(edict_t *pEdict);
+void MSTravel_Register();
 void MSAmmo_MapStart(); // ammo.cpp: the ammo economy of adv_ maps
 void MSAmmo_Think();
 bool MSAmmo_Touch(edict_t *pTouched, edict_t *pOther);
@@ -196,6 +201,7 @@ static int Spawn(edict_t *pent)
 		MSClassFx_MapStart(); // the characters' models (classplay.cpp)
 		MSAbility_MapStart(); // MSAbil and the abilities' precaches (abilities.cpp)
 		MSStrike_MapStart(); // MSBoss, the map's strike entities and their monsters' precaches (strike.cpp)
+		MSTravel_MapStart(); // the map's exits and entrances (travel.cpp)
 		MSAmmo_MapStart(); // the ammo pickups' models (ammo.cpp)
 		MSShield_MapStart(); // MSShield and the break's sound (shield.cpp)
 		MSLurk_MapStart(STRING(gpGlobals->mapname)); // the map's dark spots (lurkers.cpp), after the mode is decided
@@ -316,6 +322,8 @@ static void Heard(CBasePlayer *pPlayer, const char *pszArgs)
 }
 static void ClientCommand(edict_t *pEntity)
 {
+	if (MSTravel_Command(pEntity))
+		RETURN_META(MRES_SUPERCEDE); // an answer to an exit's vote: h9vgui ms.travel, ms_travel, /yes, /no (travel.cpp), before the other ms.* windows
 	if (MSSheet_Command(pEntity))
 		RETURN_META(MRES_SUPERCEDE); // an answer from our own panel (h9vgui ms.*); any other id goes on to AMX Mod X
 	if (MSSpawnGate_Command(pEntity))
@@ -404,6 +412,7 @@ static void ClientDisconnect(edict_t *pEntity)
 	MSClassFx_Left(pEntity);
 	MSAbility_Left(pEntity);
 	MSStrike_Left(pEntity);
+	MSTravel_Left(pEntity);
 	MSAmmo_Left(pEntity);
 	MSShield_Left(pEntity);
 	MSHost_PlayerLeft(pEntity);
@@ -468,6 +477,7 @@ static void StartFrame()
 		MSClassFx_Think();
 		MSAbility_Think();
 		MSStrike_Think(); // after death.cpp's, as a respawn is placed (strike.cpp)
+		MSTravel_Think(); // after both: an arrival is placed last (travel.cpp)
 		MSAmmo_Think(); // ammo.cpp
 		MSLurk_Think(); // lurkers.cpp
 		MSPlace_Think(); // place.cpp
@@ -797,6 +807,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSPickups_RegisterGrenades();
 	MSAbility_Register(); // msscript_ability (abilities.cpp)
 	MSStrike_Register(); // msscript_strike (strike.cpp)
+	MSTravel_Register(); // msscript_travel, msscript_exits (travel.cpp)
 	MSAmmo_Register(); // msscript_ammo (ammo.cpp)
 	MSCharWin_Attach(); // the cvar msscript_classes (charwindow.cpp)
 	MSCentralChars_Attach(); // ARP_H9Central's commands (central.cpp)

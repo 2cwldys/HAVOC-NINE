@@ -966,6 +966,23 @@
      placed monsters and the strike is not reset as empty. Leave it at 0 in
      play.
 
+ msscript_travel 0|1                 (cvar, default 1)
+     The exits of adventure maps (docs\MSSCRIPT.txt, 7). 0: none does anything or shows
+ msscript_travel_vote <seconds>      (cvar, default 20)
+     How long the players can vote
+ msscript_travel_share <percent>     (cvar, default 60)
+     How many of the votes have to be yes
+ msscript_travel_wait <seconds>      (cvar, default 30)
+     How long an exit does not ask again after a no
+ msscript_travel_notice <seconds>    (cvar, default 5)
+     How long between the yes and the change of the map
+ msscript_travel_glow 0|1            (cvar, default 1)
+     0: exits have no light and no hum
+ msscript_exits
+     Server console: the exits of this map, the vote and who travelled
+ ms_travel yes|no
+     A player's answer to an exit's vote. /yes and /no in chat do the same
+
  msscript_difficulty <multiplier>   (cvar, default 1.0)
      Server cvar, how hard msscript's adventure (adv_ maps only) is
      (msscript\src\plugin\difficulty.cpp; its numbers are the table at the

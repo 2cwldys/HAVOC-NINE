@@ -146,6 +146,8 @@ void MSAmmo_BossPhase(int Boss, void *pMonster, int Phase, const Vector &Center,
 int MSDifficulty_Count(int Count); // difficulty.cpp: a wave spot's count, by msscript_difficulty and the players
 void MSDeath_Signal(const char *pszName);								   // death.cpp: a "when fired" checkpoint of this name counts from now
 void MSDeath_StrikeReset();												   // death.cpp: the fired checkpoints wait again
+void MSTravel_Signal(const char *pszName);								   // travel.cpp: an exit that waits for this name is open
+void MSTravel_StrikeReset();											   // travel.cpp: the opened exits are shut again
 int MSAmmo_Topup(CBasePlayer *pPlayer);									   // ammo.cpp: a cache's ammo, one pickup's share for each class
 bool MSPickups_Place(const char *pszKind, int Count, const Vector &Origin); // pickups.cpp: an item lying here
 bool MSProbe_Bots(); // monprobe.cpp: msscript_probe_bots 1 lets bots count as players, for tests
@@ -2738,6 +2740,18 @@ static void CacheThink(int c)
 		CacheAppear(C, s_WhenName[C.When]); // start: from the map's start, no player needed
 }
 
+// For travel.cpp: whether the strike has an entity of this name ("strike": the strike itself), and whether that is done
+bool MSStrike_Named(const char *pszName, bool *pDone)
+{
+	if (!s_Loaded || !pszName || !pszName[0])
+		return false;
+	if (stricmp(pszName, "strike"))
+		return NameIsEntity(pszName, pDone);
+	if (pDone)
+		*pDone = s_Complete;
+	return true;
+}
+
 // The bridge: the map's named strike entities, and the fires reTS's CMSSignal counts on them (iuser4)
 static void FindWatches()
 {
@@ -2836,6 +2850,7 @@ static void Signal(const char *pszName, const char *pszFrom)
 		if (s_Caches[c].State == ST_IDLE && !stricmp(s_Caches[c].Name, pszName))
 			CacheAppear(s_Caches[c], "fired");
 	MSDeath_Signal(pszName);
+	MSTravel_Signal(pszName);
 	s_SignalDepth--;
 }
 
@@ -2857,6 +2872,7 @@ static void ResetAll(const char *pszWhy)
 		s_Caches[c].Used = s_Caches[c].nIds = 0;
 	}
 	MSDeath_StrikeReset();
+	MSTravel_StrikeReset();
 	for (int a = 0; a < s_nArenas; a++)
 		ArenaReset(a, false);
 	for (int b = 0; b < s_nBosses; b++)

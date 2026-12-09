@@ -1945,6 +1945,17 @@
 	message(string) : "Line when it starts" : : "Default: Hold this position for N seconds"
 	music(string) : "Music" : : "Its track while it runs (then quiet for 4 s when it is held, then the exploring track): an mp3 in sound/music (rachels_song.mp3), looped for every player in the strike; empty: the exploring track plays on"
 ]
+@SolidClass base(Targetname) = msarea_transition : "Adventure exit (msscript): a volume that leads to another map. It glows purple by itself. One player alone travels after a few seconds, several vote. Its name is also the name of the entrance here: ms_player_spawn"
+[
+	destname(string) : "Name of the place it leads to" : : "As players read it; empty: made from the map's name"
+	destmap(string) : "Map it leads to" : : "Without .bsp; empty: back to the map the players came from"
+	desttrans(string) : "Entrance there" : : "The message of the ms_player_spawn spots on that map"
+	master(string) : "Shut until" : : "strike: the strike is complete; the name of a strike entity: that one is done; any other name: it is fired. A fire of the exit's own name opens it too. Empty: always open"
+]
+@PointClass size(-16 -16 -36, 16 16 36) color(180 60 255) base(Angles) = ms_player_spawn : "Adventure entrance (msscript): a spot where players stand who came from another map. Place several with the same name, 48 units apart"
+[
+	message(string) : "Entrance it belongs to" : : "The desttrans of the exit on the other map; as a rule the name of the exit beside it"
+]
 @PointClass size(-16 -16 0, 16 16 32) color(80 220 120) base(Targetname, Target, Angles) = info_ms_cache : "Adventure supply cache (msscript): opened with USE, it gives health and ammo; its target fires when it is first opened"
 [
 	when(choices) : "Starts" : "start" : "What starts it besides a fire by its name (a trigger, a button or a door that targets it, or a strike entity's target)" =

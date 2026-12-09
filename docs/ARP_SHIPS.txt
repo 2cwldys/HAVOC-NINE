@@ -135,6 +135,13 @@ IN ORBIT OF A SERVER. A ship whose size fits no bay there, or that finds them al
  - LANDING from the orbit costs no fuel, as soon as a bay is free. A trip to another server costs the fuel of a trip.
  - A ship in orbit or in open space can be recalled like one that is docked elsewhere.
 
+TRAVELLING ON FOOT. On an adventure the players walk from map to map (docs\MSSCRIPT.txt, 7). That changes nothing about a ship in orbit or in open space.
+ - A ship that stands in a bay of the map they leave goes into orbit when its owner, one of its crew or a guest of it travels. It costs no fuel and no fee, and
+   the ship is not stashed. Return to ship takes them aboard from the next map.
+ - Back on the map it stood on, it is in its bay again if the bay is free. A central ship stays in orbit until somebody lands it.
+ - On a server where Return to ship is off, or where no ship may change the map (arp_h9_ships_travel) and the ships are the server's own, it stays in its bay.
+ - The players cannot travel while a ship counts down to leave.
+
 RETURN TO SHIP. The entry in /menu is there for whoever has a ship or may board one as crew or guest.
  - On a server the ship has to be in orbit of it, with the crew aboard or empty. Otherwise the chat says where your ships are.
  - On an adventure map the ship can be anywhere in space. In the game that has the ship itself, somebody with the right "Launch" takes everybody

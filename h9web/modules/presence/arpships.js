@@ -254,7 +254,7 @@ export function createArpShips(c) {
     // docked means docked here; a ship that is recalled stays where it was until then
     const where = v.state === DOCKED ? server : v.state === RECALLED ? sh.server || server : null;
     // only a ship in open space is in orbit, and of a server that can be a port
-    let orbit = b.orbit === undefined ? sh.orbit : b.orbit === null ? null : text(b.orbit, 64, "orbit") || null;
+    let orbit = b.orbit === undefined ? sh.orbit : b.orbit === null ? null : b.orbit === "here" ? server : text(b.orbit, 64, "orbit") || null;
     if (v.state !== DOCKED || v.map !== SPACE || (orbit && orbit !== sh.orbit && !q.isPort.get(orbit))) orbit = null;
 
     // a game on a player's own PC switches the transponder, and no more: installing, seizing and impounding are done in a port

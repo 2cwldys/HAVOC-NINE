@@ -294,6 +294,7 @@ new g_MWay[MAX_PLAYERS + 1]                      // 0 to a port, 1 to an adventu
 new g_FShip                                      // the ship that is leaving, by number
 new g_FPilot                                     // the user id of the player who asked for it
 new g_FAt                                        // when it leaves (unix time)
+new bool:g_XGo                                   // everybody leaves this map by an exit
 new g_FGo                                        // since when the books are being written
 new g_FLeft                                      // since when the map should change
 new bool:g_FUp                                   // the ship is in space already, and everybody goes there
@@ -1521,6 +1522,7 @@ ships_place()
 	new docked,lost
 	for(new i,num = ArraySize(g_Ships);i < num;i++)
 		ship_place(i,docked,lost)
+	exit_after()
 
 	g_Placed = true
 	log_amx("[ARP] ships: %d kinds, %d bays, %d NPCs, %d ships, %d of them docked here%s%s",g_KNum,g_BNum,g_PNum,ArraySize(g_Ships),docked,lost ? " (some were stashed)" : "",
@@ -6867,6 +6869,11 @@ stars_show()
 
 trip_leave(now)
 {
+	if(g_XGo && !g_FGo)
+	{
+		trip_off("Everybody leaves this map. %s stays.")
+		return
+	}
 	if(g_FNet && g_FGo)
 	{
 		net_tick(now)
@@ -8643,6 +8650,217 @@ beam_tick(id,now)
 	client_print(id,print_center,"Beaming up to %s",sh[S_NAME])
 	beam_show(id)
 	net_send(id,sh[S_NUM],true,sh[S_NAME])
+}
+
+// ---- an exit of an adventure
+//
+// The players go to another map on foot (msscript's travel.cpp, ARP_H9Travel). A ship in space stays as it is. One that stands in a bay here, with its owner, its crew or
+// a guest among those who travel, goes into orbit instead of staying behind: without fuel, fee or stash, with its hold, crates and crew. Whoever may board it goes up by "Return to ship" as from
+// any orbit. When the players come back to the map it stood on it comes down into its bay again, if the bay is free and the ship is still this server's. A central ship is let
+// go on the next map, so that each of its crew can go up alone; it then stays in orbit until it is flown.
+// data\arp_h9_exit.txt has a line for each ship that went up this way: its number, the map, the bay.
+
+new g_XShip[SH_BAYS]                             // the ships that go up now, and the bays they stood in
+new g_XBay[SH_BAYS]
+new g_XNum
+
+exit_file(out[],len)
+{
+	get_datadir(out,len)
+	add(out,len,"/arp_h9_exit.txt")
+}
+
+// The notes, without those of the ships in g_XShip, and with one for each of them when put is set
+exit_note(bool:put)
+{
+	new file[128],line[96],word[3][40],Array:keep = ArrayCreate(96)
+	exit_file(file,charsmax(file))
+	new f = fopen(file,"rt")
+	while(f && fgets(f,line,charsmax(line)))
+	{
+		trim(line)
+		if(parse(line,word[0],39,word[1],39,word[2],39) != 3)
+			continue
+		new bool:mine
+		for(new x;x < g_XNum;x++)
+			mine = mine || g_XShip[x] == str_to_num(word[0])
+		if(!mine)
+			ArrayPushString(keep,line)
+	}
+	if(f)
+		fclose(f)
+	for(new x;put && x < g_XNum;x++)
+	{
+		formatex(line,charsmax(line),"%d %s %d",g_XShip[x],g_Map,g_XBay[x])
+		ArrayPushString(keep,line)
+	}
+	exit_put(file,keep)
+}
+
+exit_put(const file[],Array:keep)
+{
+	new line[96],num = ArraySize(keep),f = num ? fopen(file,"wt") : 0
+	if(!num && file_exists(file))
+		delete_file(file)
+	for(new i;f && i < num;i++)
+	{
+		ArrayGetString(keep,i,line,charsmax(line))
+		fprintf(f,"%s^n",line)
+	}
+	if(f)
+		fclose(f)
+	ArrayDestroy(keep)
+}
+
+bool:exit_travels(const sh[SHIP])
+{
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_connected(id) && g_StKnown[id] && (rights_of(id,sh) & RIGHT_BOARD))
+			return true
+
+	return false
+}
+
+// Everybody leaves this map. 0: a ship is about to leave, so nobody does
+public H9Ships_ExitGo()
+{
+	if(!g_Up || !g_Placed || g_Space)
+		return 1
+	if(g_FShip || g_XGo)
+		return 0
+
+	g_XGo = true
+	g_XNum = 0
+	// without a way up from the next map a ship is better off in its bay
+	if(!get_pcvar_num(p_On) || get_pcvar_num(p_Return) < 1 || (g_StCentral && !board_own_game() ? false : !travel_on() || !is_map_valid(SH_SPACE)))
+		return 1
+
+	for(new i = ArraySize(g_Ships) - 1;i >= 0 && g_XNum < SH_BAYS;i--)
+	{
+		new sh[SHIP]
+		ArrayGetArray(g_Ships,i,sh)
+		if(sh[S_STATE] != STATE_DOCKED || sh[S_AWAY] || sh[S_COUNT] || sh[S_LETGO] || !sh[S_ENT] || !equali(sh[S_MAP],g_Map) || !exit_travels(sh))
+			continue
+		g_XShip[g_XNum] = sh[S_NUM]
+		g_XBay[g_XNum++] = sh[S_BAY]
+		copy(sh[S_MAP],charsmax(sh[S_MAP]),SH_SPACE)
+		sh[S_BAY] = 1
+		sh[S_IDLE] = 0
+		sh[S_EMPTY] = 0
+		// the register puts this server's address in the place of "here"
+		if(g_StCentral && !board_own_game())
+			orbit_set(sh,"here","this server",1)
+		ArraySetArray(g_Ships,i,sh)
+		st_begin()
+		st_ship(i)
+		st_log(sh[S_NUM],"","went into orbit: its people travel on")
+		st_commit()
+	}
+	if(g_XNum)
+		exit_note(true)
+
+	return 1
+}
+
+// 1: the books have it, 0: not yet, 2: they could not be written
+public H9Ships_ExitWrote()
+{
+	if(!g_XGo)
+		return 1
+	if(!g_StCentral && g_StOut)
+		return 0
+	for(new x;x < g_XNum;x++)
+	{
+		new i = ship_find(g_XShip[x])
+		if(i < 0)
+			continue
+		if(g_StCentral && (ArrayGetCell(g_Ships,i,S_DIRTY) || ArrayGetCell(g_Ships,i,S_SENT)))
+			return 0
+		if(!g_StCentral && ArrayGetCell(g_Ships,i,S_RESAVE))
+			return 2
+	}
+
+	return 1
+}
+
+// The map does not change after all: each is in its bay, where it has stood all the time
+public H9Ships_ExitOff()
+{
+	if(!g_XGo)
+		return
+
+	g_XGo = false
+	for(new x;x < g_XNum;x++)
+	{
+		new i = ship_find(g_XShip[x]),sh[SHIP]
+		if(i < 0)
+			continue
+		ArrayGetArray(g_Ships,i,sh)
+		if(!in_space(sh))
+			continue
+		copy(sh[S_MAP],charsmax(sh[S_MAP]),g_Map)
+		sh[S_BAY] = g_XBay[x]
+		sh[S_ORBIT][0] = 0
+		ArraySetArray(g_Ships,i,sh)
+		st_begin()
+		st_ship(i)
+		st_log(sh[S_NUM],"","stays in its bay: nobody travelled")
+		st_commit()
+	}
+	if(g_XNum)
+		exit_note(false)
+	g_XNum = 0
+}
+
+// This map has begun: what becomes of the ships that went up
+exit_after()
+{
+	new file[128],line[96],word[3][40],sh[SHIP],answer[128],Array:keep = ArrayCreate(96),bool:any
+	exit_file(file,charsmax(file))
+	new f = fopen(file,"rt")
+	while(f && fgets(f,line,charsmax(line)))
+	{
+		trim(line)
+		new i = parse(line,word[0],39,word[1],39,word[2],39) == 3 ? ship_find(str_to_num(word[0])) : -1
+		if(i < 0)
+			continue
+		ArrayGetArray(g_Ships,i,sh)
+		// flown, recalled, let go, or its people are in it now: it is as any other
+		if(!in_space(sh) || (g_Space && sh[S_NUM] == g_AShip))
+			continue
+		if(equali(word[1],g_Map))
+		{
+			new bay = str_to_num(word[2])
+			answer[0] = 0
+			if(sh[S_KIND] >= 0 && !bay_taken(bay))
+				ship_cmd(answer,charsmax(answer),"h9_ship_land %d 0 ^"%s^" %d 1",bay,g_KBsp[sh[S_KIND]],sh[S_NUM])
+			if(equal(answer,"ok",2))
+			{
+				copy(sh[S_MAP],charsmax(sh[S_MAP]),g_Map)
+				sh[S_BAY] = bay
+				sh[S_ORBIT][0] = 0
+				sh[S_ENT] = ship_entity(sh[S_NUM])
+				ArraySetArray(g_Ships,i,sh)
+				st_begin()
+				st_ship(i)
+				st_log(sh[S_NUM],"","is in its bay again")
+				st_commit()
+				continue
+			}
+		}
+		else if(g_StCentral && !board_own_game())
+		{
+			ArraySetCell(g_Ships,i,1,S_LETGO)
+			any = true
+			continue
+		}
+		ArrayPushString(keep,line)
+	}
+	if(f)
+		fclose(f)
+	exit_put(file,keep)
+	if(any)
+		st_central(0)
 }
 
 // The map ends. A ship in open space is let go, unless everybody flies on with it: the next of its crew can have it at once
