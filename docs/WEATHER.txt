@@ -13,6 +13,7 @@ section 3 how a map asks for its own. The cvars and commands are listed in COMMA
  * Nothing falls where there is a roof overhead. A map where no player can stand under the sky shows no weather. Each game finds that out from
    the map file, so nothing has to be set for it.
  * Snow and water lie on the ground, with puddles and footprints, for players with h9_newrenderer 1 (h9_nr_ground; NEW_RENDERER.txt).
+ * They gather on people and creatures too, and come off when they move or go under a roof, for players with h9_newrenderer 1 (h9_nr_wetmodels).
  * It works on roleplay, adventure and match maps. In the match modes fewer flakes fall and footprints last 12 seconds.
 
  The whole server:   h9_weather 1 or 0, in configs\h9_weather.cfg. The plugin's own default is 0.
@@ -82,16 +83,17 @@ section 3 how a map asks for its own. The cvars and commands are listed in COMMA
 
 4. HOW LONG SNOW AND WATER LIE
 ------------------------------
- From all of it to none, by the temperature of the weather:
+ From all of it to none, by the temperature of the weather, with h9_weather_fade 3 (h9_weather.cfg), the default:
 
           temperature        snow                water, clear sky
-          0 C or colder      about 17 hours      about 80 minutes
-          1 C                about 90 minutes    about 75 minutes
-          5 C                about 30 minutes    about 50 minutes
-          10 C               about 18 minutes    about 35 minutes
-          20 C               about 10 minutes    about 25 minutes
+          0 C or colder      about 5.5 hours     about 27 minutes
+          1 C                about 30 minutes    about 25 minutes
+          5 C                about 10 minutes    about 17 minutes
+          10 C               about 6 minutes     about 12 minutes
+          20 C               about 3.5 minutes   about 8 minutes
 
- * Half as much goes in about half the time. Clouds make water dry more slowly. Rain takes snow away faster: heavy rain at 5 C in about 11 minutes.
+ * h9_weather_fade 1 is the pace of the real world, three times as long as in the table. 6 takes half as long as in the table. 0: they stay.
+ * Half as much goes in about half the time. Clouds make water dry more slowly. Rain takes snow away faster: heavy rain at 5 C in about 4 minutes.
  * Melting snow leaves the ground wet.
  * It takes about 25 minutes of a blizzard until all the snow lies, and about 5 minutes of heavy rain for the water.
  * When a map starts, the ground is worked out from the last 8 hours of the server's weather. What was set by hand on the map before is not in it.

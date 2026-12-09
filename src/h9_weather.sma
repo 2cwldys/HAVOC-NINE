@@ -91,7 +91,7 @@ new const g_fogs[LOOKS - WX_KINDS][] = { "fog_black", "fog_white", "fog_blue", "
 new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "continental", "mediterranean", "desert", "steppe",
 	"subtropical", "monsoon", "tropical" };
 
-new g_cv_on, g_cv_rate, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
+new g_cv_on, g_cv_rate, g_cv_fade, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
 new g_cv_debug, g_cv_dtemp, g_cv_dwind, g_cv_dsnow, g_cv_dwater, g_cv_dhours;
 new g_debugged[64];            // the debug values the games were last told with
 new g_msg;
@@ -166,6 +166,7 @@ public plugin_init()
 
 	g_cv_on       = register_cvar("h9_weather", "0");
 	g_cv_rate     = register_cvar("h9_weather_rate", "1.0");
+	g_cv_fade     = register_cvar("h9_weather_fade", "3.0");
 	g_cv_region   = register_cvar("h9_weather_region", "");
 	g_cv_force    = register_cvar("h9_weather_force", "");
 	g_cv_fog      = register_cvar("h9_weather_fog", "1.0");
@@ -446,7 +447,7 @@ public task_tick()
 		debug_log();
 		return;
 	}
-	Wx_Ground(next, TICK / 60.0, g_snow, g_wet);
+	Wx_Ground(next, TICK / 60.0, fade(), g_snow, g_wet);
 	debug_ground();
 
 	if (!differs(next, hand || get_systime() - g_sent_at >= SEND_GAP))
@@ -603,6 +604,12 @@ bool:differs(const next[WXO_SIZE], bool:small)
 		|| abs(next[WXO_FOG] - g_to[WXO_FOG]) >= 16 || abs(next[WXO_TEMP] - g_to[WXO_TEMP]) >= 2 || abs(next[WXO_WIND] - g_to[WXO_WIND]) >= 32);
 }
 
+/// How many times as fast as in the world the snow melts and the water dries.
+Float:fade()
+{
+	return Wx_Clamp(get_pcvar_float(g_cv_fade), 0.0, 60.0);
+}
+
 /// The snow and the water that lie now, from the weather of the eight hours before.
 ground_before(now)
 {
@@ -612,7 +619,7 @@ ground_before(now)
 	for (new t = now - 28800; t < now; t += 600)
 	{
 		weather_at(t, w);
-		Wx_Ground(w, 10.0, g_snow, g_wet);
+		Wx_Ground(w, 10.0, fade(), g_snow, g_wet);
 	}
 }
 

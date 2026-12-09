@@ -152,14 +152,14 @@ int main()
 	int b1[WXO_SIZE] = {WX_BLIZZARD, 255, 255, 0, -5, 0, 0, 0}, cold[WXO_SIZE] = {WX_CLEAR, 0, 0, 0, -5, 0, 0, 0}, mild[WXO_SIZE] = {WX_CLEAR, 0, 0, 0, 6, 0, 0, 0};
 	int st[WXO_SIZE] = {WX_STORM, 255, 255, 0, 18, 0, 0, 0}, sun[WXO_SIZE] = {WX_CLEAR, 0, 0, 0, 22, 0, 0, 0};
 	int up = 0, gone = 0, soaked = 0, dried = 0;
-	while (snow < 1 && up < 999) { Wx_Ground(b1, 1, snow, wet); up++; }
-	for (int i = 0; i < 60; i++) Wx_Ground(cold, 1, snow, wet);
+	while (snow < 1 && up < 999) { Wx_Ground(b1, 1, 1, snow, wet); up++; }
+	for (int i = 0; i < 60; i++) Wx_Ground(cold, 1, 1, snow, wet);
 	float kept = snow;
-	while (snow > 0 && gone < 999) { Wx_Ground(mild, 1, snow, wet); gone++; }
+	while (snow > 0 && gone < 999) { Wx_Ground(mild, 1, 1, snow, wet); gone++; }
 	float melted = wet;
 	wet = 0;
-	while (wet < 1 && soaked < 999) { Wx_Ground(st, 1, snow, wet); soaked++; }
-	while (wet > 0 && dried < 999) { Wx_Ground(sun, 1, snow, wet); dried++; }
+	while (wet < 1 && soaked < 999) { Wx_Ground(st, 1, 1, snow, wet); soaked++; }
+	while (wet > 0 && dried < 999) { Wx_Ground(sun, 1, 1, snow, wet); dried++; }
 	printf("  snow lies fully after %d minutes of blizzard, %.0f%% of it after an hour of frost, gone after %d minutes at 6 degrees;\n  water lies fully after %d minutes of storm and is dry after %d at 22 degrees\n", up, kept * 100, gone, soaked, dried);
 	check("what lies on the ground builds up over minutes, stays in the frost, melts to water, dries", up >= 20 && up <= 30 && kept > 0.9f && gone > 15 && gone < 60 && melted > 0.2f && soaked >= 3 && soaked <= 8 && dried > 10 && dried < 45);
 	printf("%s\n", bad ? "FAILED" : "ALL PASSED");

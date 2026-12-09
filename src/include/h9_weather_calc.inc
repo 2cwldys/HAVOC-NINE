@@ -319,7 +319,8 @@ stock Wx_At(zone, south, Float:longitude, unixtime, rate10, seed, out[WXO_SIZE])
 
 // What lies on the ground after `minutes` more of this weather, 0 to 1 each: snow is full after about 25 minutes of a blizzard and goes
 // in the warmth or under rain; water is full after a few minutes of hard rain and dries faster when it is warm and clear.
-stock Wx_Ground(const w[WXO_SIZE], Float:minutes, &Float:snow, &Float:wet)
+// `fade`: how many times as fast as that the snow melts and the water dries; 0, they stay.
+stock Wx_Ground(const w[WXO_SIZE], Float:minutes, Float:fade, &Float:snow, &Float:wet)
 {
 	new Float:strength = float(w[WXO_STRENGTH]) / 255.0;
 	new Float:temp = float(w[WXO_TEMP]);
@@ -340,6 +341,7 @@ stock Wx_Ground(const w[WXO_SIZE], Float:minutes, &Float:snow, &Float:wet)
 	{
 		melt = 0.001;
 	}
+	melt = melt * fade;
 	if (melt * minutes > snow)
 	{
 		melt = snow / minutes;
@@ -360,9 +362,9 @@ stock Wx_Ground(const w[WXO_SIZE], Float:minutes, &Float:snow, &Float:wet)
 	else
 	{
 		new Float:dry = 0.012 + Wx_Clamp(temp, 0.0, 35.0) * 0.0016 * (1.0 - 0.6 * float(w[WXO_COVER]) / 255.0);
-		wet = Wx_Clamp(wet - dry * minutes, target, 1.0);
+		wet = Wx_Clamp(wet - dry * fade * minutes, target, 1.0);
 	}
-	if (melt > 0.004 && wet < 0.6)
+	if (melt > 0.004 * fade && wet < 0.6)
 	{
 		wet = Wx_Clamp(wet + melt * minutes * 1.5, 0.0, 0.6);
 	}
