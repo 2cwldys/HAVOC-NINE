@@ -138,3 +138,8 @@ void MSShieldBar_VidInit()
 {
 	s_Hud.VidInit();
 }
+
+bool MSShieldBar_Shown()
+{
+	return Visible(s_state, Now());
+}

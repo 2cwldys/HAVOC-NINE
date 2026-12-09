@@ -625,16 +625,24 @@ public CmdGearTurn()
 	if(!id || !gear_key_ok(from) || !gear_key_ok(to) || equal(from,to))
 		return gear_answer(0)
 
-	new was = ARP_ItemByKey(from),now = was > 0 ? ARP_ItemByKey(to) : 0,cell = -1
-	if(now < 1 || now > INV_MAX_KINDS || was > INV_MAX_KINDS)
-		return gear_answer(0)
+	new was = ARP_ItemByKey(from)
+
+	return gear_answer(H9Inv_Turn(id,was,was > 0 ? ARP_ItemByKey(to) : 0))
+}
+
+// ARP_H9Shielding (callfunc) too: one of an item, alone in its cell, becomes one of another in the same cell; 1 when it did
+public H9Inv_Turn(id,was,now)
+{
+	new cell = -1
+	if(id < 1 || id > MAX_PLAYERS || !g_On[id] || was == now || was < 1 || now < 1 || now > INV_MAX_KINDS || was > INV_MAX_KINDS)
+		return 0
 
 	for(new c;c < INV_MAX_CELLS && cell < 0;c++)
 		if(g_CK[id][c] == was && g_CN[id][c] == 1 && !g_Res[id][c])
 			cell = c
 
 	if(cell < 0)
-		return gear_answer(0)
+		return 0
 
 	g_CK[id][cell] = now
 	for(new i;i < GEAR_MARKS;i++)
@@ -653,7 +661,7 @@ public CmdGearTurn()
 	inv_set_over(id)
 	inv_kick(id)
 
-	return gear_answer(1)
+	return 1
 }
 
 public CmdGearSave()

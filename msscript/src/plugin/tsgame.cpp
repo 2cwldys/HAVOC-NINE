@@ -15,9 +15,11 @@
 #include "Global.h"
 #include "Stats/Stats.h"
 #include "Stats/statdefs.h"
+#include "shielding.h" // combat shielding
 
 void *MSPlugin_PatchSlot(void **pVTable, int Slot, void *pNew);
 bool MSPlugin_ModuleIsReTS(const void *pAddress);
+void *MSPlugin_ModuleFunction(const void *pAddress, const char *pszName);
 void *MSHost_Private(edict_t *pent);
 float MSEquip_Protection(CBasePlayer *pPlayer);
 int MSEquip_HitSkill(CBasePlayer *pPlayer, int bitsDamageType);
@@ -285,6 +287,8 @@ static void HookClass(void *pObject)
 	s_TakeDamage = (TakeDamage_f)MSPlugin_PatchSlot(pVTable, s_Slots.TakeDamage, (void *)&Hook_TakeDamage);
 	s_Killed = (Killed_f)MSPlugin_PatchSlot(pVTable, s_Slots.Killed, (void *)&Hook_Killed);
 	s_Hooked = s_TraceAttack && s_TakeDamage && s_Killed;
+	// combat shielding (host/shielding.cpp): the game's library counts its points (reTS dlls/h9_shielding.cpp); one without it has no such functions
+	MSShielding_SetReader((shieldabsorb_f)MSPlugin_ModuleFunction(pVTable, "H9Shielding_Absorb"), (shieldpoints_f)MSPlugin_ModuleFunction(pVTable, "H9Shielding_Points"));
 	ALERT(at_console, "msscript: TS's info_target hooked (%s slots %d %d %d)%s\n", s_Slots.TraceAttack == s_SlotsReTS.TraceAttack ? "reTS" : "original TS",
 		s_Slots.TraceAttack, s_Slots.TakeDamage, s_Slots.Killed, s_Hooked ? "" : ": FAILED");
 }
@@ -370,6 +374,13 @@ int MSHost_PlayerTakeDamage(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t
 	// the character's armour takes its part of a monster's blow first (src/plugin/equip.cpp)
 	CBaseEntity *pVictim = (CBaseEntity *)MSHost_Private(pPlayer);
 	flDamage *= MSDifficulty_DamageToPlayer(); // the difficulty's part first (difficulty.cpp), then the cuts below
+	// combat shielding stands before all of them. Something is left only when the blow broke it, so TS's TakeDamage finds none on
+	if (flDamage > 0)
+	{
+		flDamage = MSShielding_Take(pPlayer, pevInflictor, pevAttacker, flDamage, bitsDamageType);
+		if (flDamage <= 0)
+			return 1;
+	}
 	float Protection = pVictim && pVictim->IsPlayer() && MSHost_Adventure() ? MSEquip_Protection((CBasePlayer *)pVictim) : 0;
 	flDamage *= 1 - Protection;
 	// then the class's part (classplay.cpp: the Heavy's)

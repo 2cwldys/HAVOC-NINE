@@ -276,7 +276,7 @@ public plugin_init()
 	p_MktMax = register_cvar("arp_h9_market_max","140")
 	p_MktEvery = register_cvar("arp_h9_market_every","600")
 	p_MktTrade = register_cvar("arp_h9_market_trade","1")
-	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ")
+	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding")
 	p_Move = register_cvar("arp_h9_npcmove","0")
 	register_srvcmd("arp_h9_npcmove_show","CmdMoveShow")
 	register_srvcmd("arp_h9_npcmove_now","CmdMoveNow")
@@ -1794,14 +1794,14 @@ RecruitUniform(id,Team)
 	callfunc_end()
 }
 
-// the Writ of Cassus Belli (ARP_Siege): the answer of one of its functions, -1 when that plugin does not run
-RecruitWrit(const Func[],id = 0,Value = 0)
+// the Writ of Cassus Belli (ARP_Siege) and combat shielding (ARP_H9Shielding): the answer of one of their functions, -1 when that plugin does not run
+RecruitWrit(const Func[],id = 0,Value = 0,const File[] = "ARP_Siege.amxx")
 {
-	new Plugin = is_plugin_loaded("ARP_Siege.amxx",true),Temp[2],Status[16]
+	new Plugin = is_plugin_loaded(File,true),Temp[2],Status[16]
 	if(Plugin < 0)
 		return -1
 	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
-	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin(Func,"ARP_Siege.amxx") != 1)
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin(Func,File) != 1)
 		return -1
 	if(id)
 	{
@@ -1872,6 +1872,13 @@ Recruiter(id,Ent)
 		menu_additem(Menu,Line,"4")
 	}
 
+	Cost = RecruitWrit("H9Shield_Price",_,_,"ARP_H9Shielding.amxx")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Shielding (Green) - $%d",Cost)
+		menu_additem(Menu,Line,"6")
+	}
+
 	// grey until the time is up
 	if(get_pcvar_num(p_Enlist) > 0)
 	{
@@ -1932,6 +1939,12 @@ public RecruiterMenuHandle(id,Menu,Item)
 	if(Item == 5)
 	{
 		RecruitRank("H9Rank_Menu",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])))
+		return
+	}
+
+	if(Item == 5)
+	{
+		RecruitWrit("H9Shield_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Shielding.amxx")
 		return
 	}
 

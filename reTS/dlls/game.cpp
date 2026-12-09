@@ -257,6 +257,7 @@ void H9SubBsp_Init(); // h9_subbsp.cpp
 void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command h9_anim
 void H9Gore_Init(); // h9_gore.cpp: what a blow takes off, the cvars h9_gore*
 void H9Factions_Init(); // h9_factions.cpp: factions that players make, the command h9_faction
+void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_shielding
 void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
 
 void GameDLLInit()
@@ -265,6 +266,7 @@ void GameDLLInit()
 	H9ShipTrip_Init();
 	H9CtxAnim_Init();
 	H9Factions_Init();
+	H9Shielding_Init();
 	H9Gore_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);

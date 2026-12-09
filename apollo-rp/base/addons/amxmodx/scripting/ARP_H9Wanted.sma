@@ -131,7 +131,7 @@ public plugin_init()
 	// .follow, which tsrp_roambots hears
 	register_cvar("arp_h9_follow","0")
 	p_Dealers = register_cvar("arp_h9_law_dealers","Black Market")
-	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade")
+	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade;Combat Shielding (Blue)")
 	p_Maps = register_cvar("arp_h9_law_maps","")
 
 	// set here, read by RCBot; they outlive a map
@@ -523,7 +523,19 @@ public HurtAfter(id,inflictor,by,Float:damage,bits)
 	new Float:now
 	pev(id,pev_health,now)
 	by = striker(by)
-	if(now >= g_Health || !by || by == id || !person(by) || (g_HitAt[by] > 0.0 && get_gametime() - g_HitAt[by] < 1.0))
+	if(now < g_Health)
+		blow(id,by)
+}
+
+// ARP_H9Shielding: a player's combat shielding took a blow of another's, which cost him no health or less
+public ARP_H9_ShieldTook(id,by)
+	if(get_pcvar_num(p_On))
+		blow(id,by)
+
+// a player was struck by another: at most one a second counts
+blow(id,by)
+{
+	if(!by || by == id || !person(by) || (g_HitAt[by] > 0.0 && get_gametime() - g_HitAt[by] < 1.0))
 		return
 
 	g_HitAt[by] = get_gametime()

@@ -9,6 +9,7 @@
 #include "stores.h" // msscript: our stores (stores.cpp), for chests
 #include "msprojectile.h" // msscript: tossprojectile's item (projectile.cpp)
 #include "talk.h"		  // msscript: talk.* and $talk
+#include "shielding.h"	  // msscript: combat shielding
 #endif
 #include "Stats/statdefs.h"
 #include "Stats/Stats.h"
@@ -241,9 +242,17 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 	else if (Cmd.Name() == "hp")
 	{
 		float flWasHP = m_HP;
+#ifdef MSSCRIPT // msscript: a player's health set lower meets his combat shielding
+		if (Params.size() >= 1 && MSShielding_On(this))
+		{
+			m_HP = pev->health = MSShielding_Health(this, atof(Params[0]));
+			pev->max_health = m_MaxHP = atof(Params[Params.size() >= 2 ? 1 : 0]);
+		}
+		else
+#endif
 		if (Params.size() == 1)
 			m_HP = pev->health = pev->max_health = m_MaxHP = atof(Params[0]);
-		if (Params.size() >= 2)
+		else if (Params.size() >= 2)
 		{
 			m_HP = pev->health = atof(Params[0]);
 			pev->max_health = m_MaxHP = atof(Params[1]);

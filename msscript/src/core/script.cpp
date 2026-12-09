@@ -914,6 +914,8 @@ msstring CScript::ScriptGetter_Func(msstring &FullName, msstring &ParserName, ms
 //-- invincible
 //-- dist/dist2D/range/range2D - returns target range from calling entity (bjorks if script has no model nor origin brush)
 //-- scriptvar,'<var>' - returns scriptvar on target script - desired scriptvar should always be in single quotes to avoid conflicts
+//-- shielded - returns 1 if target is a player whose combat shielding is on: what hits him costs its points and not his health, and what
+//-- comes with a blow it took whole (applyeffect in game_dodamage) does not take hold (msscript, host/shielding.cpp)
 //-- haseffect,<effect_id> - returns 1 if applyeffect with EFFECT_ID is attached to target (see removeeffect command for more information)
 //--
 //-- [shared by players and monsters]

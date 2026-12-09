@@ -4,6 +4,7 @@
 #include "Stats/statdefs.h"
 #include "logfile.h"
 #include "soundent.h"
+#include "shielding.h" // combat shielding
 const char *MSDamageWord(const char *pszType); // msworld.cpp: a damage type as the player reads it
 const char *MSGunWord(const char *pszType, bool Gun); // msworld.cpp: a gun's pierce as "ballistic"
 
@@ -571,6 +572,8 @@ CBaseEntity *DoDamage(damage_t &Damage, CBaseEntity *pTarget)
 					 _snprintf(sz, sizeof(sz),  "%s attacks you. %s %s%s",  							SPEECH::NPCName(pMonster, true),
 							//pEntityAttacker->DisplayName(),
 							szStats, szHitMiss, szDamage);
+					if (MSShielding_Took(pPlayer, pEntityAttacker))
+						strncat(sz, " Your shielding takes it.", sizeof(sz) - strlen(sz) - 1);
 					pPlayer->SendEventMsg(HUDEVENT_ATTACKED, sz);
 				}
 			} //endif Damage.flDamage > 0

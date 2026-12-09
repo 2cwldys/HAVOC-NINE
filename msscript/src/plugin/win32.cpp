@@ -24,6 +24,15 @@ bool MSPlugin_ModuleIsReTS(const void *pAddress)
 	return GetProcAddress(hModule, "ReTS_GetInterface") != NULL;
 }
 
+// A function that the module holding an address exports; NULL when it has none of that name
+void *MSPlugin_ModuleFunction(const void *pAddress, const char *pszName)
+{
+	HMODULE hModule = NULL;
+	if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)pAddress, &hModule))
+		return NULL;
+	return (void *)GetProcAddress(hModule, pszName);
+}
+
 // reTS's player-state interface (rets_api.h), from the game's library: NULL with the original TS. The library is
 // found by an address in it, one of the game's functions in Metamod's table (MSPlugin_GameFunction)
 struct rets_interface_s;

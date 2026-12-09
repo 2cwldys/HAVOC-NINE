@@ -18,6 +18,7 @@
 #include "../character/classes.h"
 #include "../character/shield.h" // the players' shield: --class, and --watch prints it
 #include "../plugin/selftest.h"	 // --selftest: the hit's numbers and the hit log's sentences (plugin/hitmath.h, hitline.h)
+#include "shielding.h" // combat shielding: --shielding
 CBaseEntity *MSHost_Entity(int idx);
 
 void MSHost_Bind(edict_t *pEdict, CBaseEntity *pEnt);
@@ -110,11 +111,27 @@ edict_t *MSHost_GameEntity() { return CreateEntity(); } // the harness has no ga
 // The plugin's names for Classic items (plugin/itemmodels.cpp) are not in the harness: the scripts' own names
 bool MSItemModels_Text(const char *, const char **, const char **) { return false; }
 const char *MSItemModels_Element(const char *) { return NULL; }
+// --shielding <points>: the player's combat shielding (0: none, but blows with a radius find him), counted here as the game's library counts it (reTS dlls/h9_shielding.cpp)
+static float s_Shielding;
+static bool s_ShieldingTest;
+static float ShieldingPoints(edict_t *pPlayer) { return s_Shielding; }
+static float ShieldingAbsorb(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
+{
+	if (s_Shielding <= 0)
+		return flDamage;
+	float Before = s_Shielding, Taken = min(s_Shielding, flDamage);
+	s_Shielding -= Taken;
+	printf("HARNESS player's shielding takes %.1f of %.1f: %.1f -> %.1f%s\n", Taken, flDamage, Before, s_Shielding, s_Shielding <= 0 ? " (broken)" : "");
+	return flDamage - Taken < 1 ? 0 : flDamage - Taken;
+}
 // The harness's player takes a monster's damage on its health, and says so
 int MSHost_PlayerTakeDamage(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType)
 {
 	if (pPlayer->v.health <= 0 || flDamage <= 0)
 		return 0;
+	flDamage = MSShielding_Take(pPlayer, pevInflictor, pevAttacker, flDamage, bitsDamageType); // combat shielding comes before all else
+	if (flDamage <= 0)
+		return 1;
 	if (msshield_t *pShield = MSShield_Of((CBasePlayer *)MSHost_Entity(IndexOfEdict(pPlayer)))) // the shield first (shield.h)
 	{
 		float Before = pShield->Points, Blow = flDamage;
@@ -699,6 +716,12 @@ int main(int argc, char **argv)
 		}
 		else if (!strcmp(argv[i], "--health") && i + 1 < argc) // --health <points>: the player's, to last through a long fight
 			s_PlayerHealth = atof(argv[++i]);
+		else if (!strcmp(argv[i], "--shielding") && i + 1 < argc) // --shielding <points>: the player has combat shielding on
+		{
+			s_Shielding = atof(argv[++i]);
+			s_ShieldingTest = true;
+			MSShielding_SetReader(ShieldingAbsorb, ShieldingPoints);
+		}
 		else if (!strcmp(argv[i], "--at") && i + 1 < argc)
 			monsterAt = atof(argv[++i]);
 		else if (!strcmp(argv[i], "--shot") && i + 1 < argc)
@@ -750,7 +773,7 @@ int main(int argc, char **argv)
 			   "                 [--player-event <seconds> <event> [<param>]] [--time <seconds>] [--models <folder>] [--watch] [-v]\n"
 			   "                 [--give <item script> <count>]... [--give-rolled <item script> <tier 0-4>]...\n"
 			   "                 [--at <units>] [--shot <seconds> [silenced]] [--aim <yaw>]\n"
-			   "                 [--class heavy|recon|engineer] [--fall <seconds> <damage>]\n"
+			   "                 [--class heavy|recon|engineer] [--fall <seconds> <damage>] [--shielding <points>]\n"
 			   "                 [--takedmg] [--hit <seconds> <item script> bullet|blast|slash|club]...\n"
 			   "                 [--talk <commands> <msscript folder>]\n");
 		return 2;
@@ -774,6 +797,8 @@ int main(int argc, char **argv)
 	pPlayerEdict->v.solid = SOLID_SLIDEBOX; // a standing player's box, which swings and shots can hit
 	pPlayerEdict->v.mins = Vector(-16, -16, -36);
 	pPlayerEdict->v.maxs = Vector(16, 16, 36);
+	if (s_ShieldingTest)
+		pPlayerEdict->v.model = AllocString("models/player.mdl"); // a blow with a radius passes over whoever has no model
 	CBasePlayer *pPlayer = MSHost_PlayerJoined(pPlayerEdict);
 	if (className)
 	{

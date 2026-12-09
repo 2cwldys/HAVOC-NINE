@@ -44,6 +44,7 @@
 #include "ts_worldgun.h"  // CTSWorldGun::m_pDropper (AddToFullPack's glow for the dropper)
 #include "h9_ctxanim.h" // the contextual animations
 #include "h9_factions.h" // factions that players make
+#include "h9_shielding.h" // combat shielding
 #include "h9_gore.h" // what a body lacks
 #include "h9_rally_car.h" // H9RallyCarPrecache
 #include "h9_rally_snd.h" // H9RallySoundStop
@@ -131,6 +132,7 @@ void ClientDisconnect(edict_t* pEntity)
 {
 	H9CtxAnim_Leave(ENTINDEX(pEntity)); // H9: the contextual animations (h9_ctxanim.cpp)
 	H9Factions_Leave(ENTINDEX(pEntity)); // H9: he is in no faction (h9_factions.cpp)
+	H9Shielding_Leave(ENTINDEX(pEntity)); // H9: his combat shielding goes with him (h9_shielding.cpp)
 	H9RallyShopLeave(ENTINDEX(pEntity)); // H9 rally: his money, car and parts go with him
 
 	// TS: drive the ts_playeramount relays (per-event counter -> disconnecttarget on == clients).
@@ -970,6 +972,7 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 	g_serveractive = 1;
 	H9CtxAnim_MapStart();
 	H9Factions_MapStart();
+	H9Shielding_MapStart();
 	H9Gore_MapStart();
 
 	// Clients have not been initialized yet
@@ -1057,6 +1060,7 @@ void StartFrame()
 {
 	H9ShipTrip_Frame();
 	H9CtxAnim_Frame();
+	H9Shielding_Frame();
 	if (g_pGameRules)
 		g_pGameRules->Think();
 

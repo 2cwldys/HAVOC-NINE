@@ -34,6 +34,7 @@
 #include "Syntax.h"
 #include "msprojectile.h" // the items monsters toss (projectile.cpp)
 #include "storybook.h"	  // conversations and quests
+#include "shielding.h"	  // combat shielding
 #endif
 #include "logfile.h"
 
@@ -2025,6 +2026,14 @@ float CMSMonster::Give(givetype_e Type, float Amt)
 
 	if (Type == GIVE_HP)
 		Amt = HealAllowed(Amt); //sethealratio: every heal comes through here (givehp, potions, the player's own TakeHealth)
+#ifdef MSSCRIPT // msscript: health taken from a player meets his combat shielding as a blow does
+	if (Type == GIVE_HP && Amt < 0)
+	{
+		Amt = -MSShielding_Loss(this, NULL, -Amt);
+		if (Amt >= 0)
+			return 0;
+	}
+#endif
 
 	float AddAmount = min(Max - *Current, Amt); //Max amount that can be added
 	AddAmount = max(-*Current, AddAmount);		//Max health that can be taken
@@ -2373,7 +2382,11 @@ float CMSMonster::TraceAttack(damage_t &Damage)
 	{
 		//if( IsAlive() ) StruckSound( CBaseEntity::Instance(Damage.pevInflictor), CBaseEntity::Instance(Damage.pevAttacker), Damage.flDamage, &Damage.outTraceResult, Damage.iDamageType );
 
+#ifndef MSSCRIPT // msscript: no blood from a player whose combat shielding is on
 		if (pev->health > 0 && pev->takedamage && !FBitSet(pev->flags, FL_GODMODE))
+#else
+		if (pev->health > 0 && pev->takedamage && !FBitSet(pev->flags, FL_GODMODE) && !MSShielding_On(this))
+#endif
 		{
 #ifdef MSSCRIPT
 			if (!g_pfnMSBleed || !g_pfnMSBleed(this, Damage))

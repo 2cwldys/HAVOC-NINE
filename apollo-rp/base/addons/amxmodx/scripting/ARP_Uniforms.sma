@@ -814,6 +814,10 @@ public HurtAfter(id,inflictor,by,Float:damage,bits)
 		uni_blow(by,"You hurt somebody")
 }
 
+// ARP_H9Shielding: a player's combat shielding took a blow of another's
+public ARP_H9_ShieldTook(id,by)
+	uni_blow(by,"You hurt somebody")
+
 public EventDeath()
 {
 	new by = read_data(1),id = read_data(2)

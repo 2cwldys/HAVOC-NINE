@@ -348,6 +348,11 @@ static bool PoseWorld(const studiohdr_t* hdr, int seq, int frame, float (*world)
 	return true;
 }
 
+bool H9Body_Pose(const void* studiohdr, int seq, int frame, float (*world)[3][4])
+{
+	return PoseWorld((const studiohdr_t*)studiohdr, seq, frame, world);
+}
+
 // the view model's meshes that hang on the legs' bones alone
 static void FindLegMeshes(const studiohdr_t* hdr, H9BodySkeleton& sk)
 {

@@ -84,6 +84,7 @@ target_sources(hl PRIVATE
 	h9_car.cpp
 	h9_ctxanim.cpp
 	h9_factions.cpp
+	h9_shielding.cpp
 	h9_gore.cpp
 	h9_shiptrip.cpp
 	h9_subbsp.cpp

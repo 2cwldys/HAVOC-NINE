@@ -117,6 +117,10 @@ struct H9BodySkeleton
 // studiohdr is a studiohdr_t*; NULL when the model has no bones or too many
 H9BodySkeleton* H9Body_Skeleton(const void* studiohdr);
 
+// every bone's world transform, in the model's own space, in a sequence's frame (world: H9BODY_MAXBONES); false for a
+// sequence in a file of its own (h9_shielding.cpp: the wearer's shell by his pose)
+bool H9Body_Pose(const void* studiohdr, int seq, int frame, float (*world)[3][4]);
+
 // The bone matrices just set up for the body (bones and light: the renderer's two transforms), folded: the head, the
 // neck, the arms and every spine bone standing above eye[2] - cl_h9_body_cut, gathered to one point at the top of
 // what is kept below it; with nearFold (the body's legs played by its sequence: a dive, a roll, a jump) also any part

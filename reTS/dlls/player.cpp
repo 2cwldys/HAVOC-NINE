@@ -28,6 +28,7 @@
 
 #include "cbase.h"
 #include "player.h"
+#include "h9_shielding.h" // H9: combat shielding
 #include "race.h"
 #include "h9_rally_srv.h"
 #include "h9_gore.h"
@@ -380,6 +381,9 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 							 m_LastHitGroup >= HITGROUP_CHEST && m_LastHitGroup <= HITGROUP_RIGHTARM;
 
 #ifndef CLIENT_DLL
+	// H9: his combat shielding has this hit: it shows there, and there is no blood, no sound of flesh and no cry (h9_shielding.cpp)
+	const bool bShield = IsAlive() && H9Shielding_Trace(edict(), ptr->vecEndPos, bitsDamageType);
+
 	// A shot corpse twitches (RE decompile l.84–100): bullet-dance the body, and an
 	// airborne one drifts with the shot.
 	if (!IsAlive())
@@ -392,7 +396,7 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 	// The throttled feedback block — the PTakeDam wire report AND all the victim
 	// sounds live INSIDE the one 0.3 s gate (RE: one `m_flNextPTakeDamTime < time`
 	// test wraps message + hit sound + pain voice).
-	if (m_flNextPTakeDamTime < gpGlobals->time)
+	if (!bShield && m_flNextPTakeDamTime < gpGlobals->time)
 	{
 		m_flNextPTakeDamTime = gpGlobals->time + 0.3f;
 
@@ -525,6 +529,11 @@ bool CBasePlayer::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, fl
 		// Refuse the damage
 		return false;
 	}
+
+	// H9: combat shielding takes it before the armour does; what is over goes on (h9_shielding.cpp)
+	flDamage = H9Shielding_Take(edict(), pevInflictor, pevAttacker, flDamage, bitsDamageType);
+	if (flDamage <= 0)
+		return false;
 
 	// keep track of amount of damage last sustained
 	m_lastDamageAmount = flDamage;

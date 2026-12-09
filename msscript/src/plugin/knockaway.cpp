@@ -12,6 +12,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "eventlog.h"
+#include "shielding.h"
 
 edict_t *MSEquip_KnockAway(CBasePlayer *pPlayer); // equip.cpp
 extern void (*g_pfnMSPlayerStruck)(CBasePlayer *pPlayer, CBaseEntity *pAttacker, damage_t &Damage); // host/msworld.cpp
@@ -46,6 +47,8 @@ static void Struck(CBasePlayer *pPlayer, CBaseEntity *pAttacker, damage_t &Damag
 	int idx = pPlayer->entindex();
 	if (Chance <= 0 || !Damage.AttackHit || Damage.flDamage <= 0 || !pAttacker || pAttacker->IsPlayer() || !pAttacker->IsMSMonster() || idx < 1 || idx > MAXPLAYERS)
 		return;
+	if (MSShielding_Took(pPlayer, pAttacker))
+		return; // his combat shielding took the blow: it never came to his hands
 	if (!IsMutant((CMSMonster *)pAttacker) || !IsMelee(pAttacker, Damage) || pPlayer->pev->health <= 0 || pPlayer->pev->deadflag != DEAD_NO)
 		return;
 	if (s_Last[idx] > gpGlobals->time) // a new map's clock

@@ -27,6 +27,7 @@
 #include "ts_gamerules.h" // R1: the standalone TSGameRules object (the TS-patched Teamplay reads it)
 #include "ts_utils.h"
 #include "h9_factions.h"
+#include "h9_shielding.h"
 
 //TODO: these should be members of CHalfLifeTeamplay
 static char team_names[MAX_TEAMS][MAX_TEAMNAME_LENGTH];
@@ -326,6 +327,7 @@ void CHalfLifeTeamplay::InitHUD(CBasePlayer* pPlayer)
 		}
 	}
 	H9Factions_Join(pPlayer->edict()); // H9: and who is in which player-made faction
+	H9Shielding_Join(pPlayer->edict()); // H9: and who has combat shielding on
 }
 
 
