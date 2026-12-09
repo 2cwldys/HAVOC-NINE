@@ -22,8 +22,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 22:12 is target client alone (item 92)
                 the build of 2026-12-08 22:29 is target client alone (item 93)
                 the build of 2026-12-09 00:35 is both targets (item 94)
-Size          : 2365440 bytes
-SHA256        : 9C8761D3D9AC30A1409FA0D4B100355EBC4F6180D9395EED9F52D9F7F7BC0C67
+                the build of 2026-12-09 01:28 is both targets (item 95)
+Size          : 2411008 bytes
+SHA256        : F0DE4AFB4763854DE34A221ECB94B850449843ECBFD7904ACB345F1199E78B23
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1614,3 +1615,11 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     h9_tts_replace, which the dialog of msscript uses) stops what that speaker is saying and what of his waits, and is spoken at once.
 
     client.dll MD5 : 971f802918e204f3e8df255c7101f2eb
+
+95. The blood lasts half as long on a ts_ map (2026-12-09, after item 94)
+
+    h9_gore.cpp: the cvar cl_h9_gore_dm (default 50, saved): on a map whose name begins ts_, TS's own deathmatch, the gore's blood
+    marks, pools and streams (45 s) and lumps (30 s) last that many percent of their time. h9_gore_blood.h: BloodShow.life scales
+    them. Other maps as before. With mp.dll item 42 (the body).
+
+    client.dll MD5 : 514e289ccb7d456c5552a12f0467f7cf

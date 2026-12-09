@@ -50,6 +50,7 @@ namespace
 cvar_t* s_cvGore;
 cvar_t* s_cvLog;  // cl_h9_gore_log 1: every message, every state and where each limb came to rest, in the console
 cvar_t* s_cvInfo; // _h9gore: the server sends H9Gore only to a game that says 1
+cvar_t* s_cvDm;   // cl_h9_gore_dm: the percent of its time the blood lasts on a map of TS's own deathmatch (ts_)
 
 const int MAX_LIMBS = 24, MAX_SHELLS = 21, MAX_HOLES = 64, HOLES_EACH = 4, LIMBS_DRAWN = 10;
 const float LIMB_LIFE = 45.0f, LIMB_SINKS = 3.0f, SHELL_LIFE = 30.0f, HOLE_LIFE = 60.0f;
@@ -277,6 +278,20 @@ float s_time, s_lastTime;
 bool s_gotGore; // this server has sent something: until then nothing is stepped or drawn
 
 V3 s_eye, s_right, s_up, s_fwd;
+
+// What share of its time the blood lasts: cl_h9_gore_dm percent (5 to 100) on a map whose name begins ts_, TS's own deathmatch, else all of it
+float DeathmatchLife()
+{
+	const char* level = gEngfuncs.pfnGetLevelName ? gEngfuncs.pfnGetLevelName() : nullptr;
+	if (level == nullptr)
+		return 1.0f;
+	const char* name = strrchr(level, '/');
+	name = name != nullptr ? name + 1 : level;
+	if ((name[0] != 't' && name[0] != 'T') || (name[1] != 's' && name[1] != 'S') || name[2] != '_')
+		return 1.0f;
+	const float pct = s_cvDm != nullptr ? s_cvDm->value : 50.0f;
+	return (pct < 5.0f ? 5.0f : pct > 100.0f ? 100.0f : pct) * 0.01f;
+}
 
 int Mode()
 {
@@ -848,6 +863,7 @@ void H9Gore_Init()
 {
 	s_cvGore = CVAR_CREATE("cl_h9_gore", "2", FCVAR_ARCHIVE); // 0 none, 1 blood only, 2 limbs too
 	s_cvLog = CVAR_CREATE("cl_h9_gore_log", "0", 0);
+	s_cvDm = CVAR_CREATE("cl_h9_gore_dm", "50", FCVAR_ARCHIVE);
 	s_cvInfo = CVAR_CREATE("_h9gore", Mode() > 0 ? "1" : "0", FCVAR_USERINFO);
 	gEngfuncs.pfnHookUserMsg("H9Gore", MsgFunc_H9Gore);
 	s_show.host = &s_host;
@@ -917,6 +933,7 @@ void H9Gore_CreateEntities()
 	const float step = dt < 0 ? 0 : (dt > 0.25f ? 0.25f : dt);
 	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
 	s_show.now = s_time;
+	s_show.life = DeathmatchLife();
 	s_show.Step(step);
 	NoteView();
 

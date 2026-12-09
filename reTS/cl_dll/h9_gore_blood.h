@@ -142,6 +142,7 @@ struct Lump
 class BloodShow
 {
 public:
+	float life = 1.0f; // what share of MARK_LIFE, POOL_LIFE and LUMP_LIFE the blood lasts (h9_gore.cpp: less on a deathmatch map)
 	Host* host = nullptr;
 	float now = 0;
 
@@ -477,7 +478,7 @@ public:
 		{
 			if (l.size <= 0)
 				continue;
-			if (now - l.born > LUMP_LIFE)
+			if (now - l.born > LUMP_LIFE * life)
 			{
 				l.size = 0;
 				continue;
@@ -502,13 +503,13 @@ public:
 			}
 		}
 		for (Mark& m : m_marks)
-			if (m.half > 0 && (now - m.born > MARK_LIFE || Moved(m)))
+			if (m.half > 0 && (now - m.born > MARK_LIFE * life || Moved(m)))
 				m.half = 0;
 		for (Stream& s : m_streams)
-			if (s.length > 0 && (now - s.born > MARK_LIFE || Moved(s)))
+			if (s.length > 0 && (now - s.born > MARK_LIFE * life || Moved(s)))
 				s.length = 0;
 		for (Pool& p : m_pools)
-			if (p.size > 0 && (now - p.kept > POOL_LIFE || Moved(p)))
+			if (p.size > 0 && (now - p.kept > POOL_LIFE * life || Moved(p)))
 				p.size = 0;
 	}
 
@@ -529,10 +530,10 @@ public:
 			{
 				if (m.half <= 0)
 					continue;
-				const float age = now - m.born, left = MARK_LIFE - age, k = age < m.spread ? 0.5f + 0.5f * age / m.spread : 1.0f;
+				const float age = now - m.born, left = MARK_LIFE * life - age, k = age < m.spread ? 0.5f + 0.5f * age / m.spread : 1.0f;
 				const V3 c = lit(BloodColour(m.blood, age, false), m.light);
 				quad(m.tex, c, left < FADE ? left / FADE : 1.0f, m.at, Mul(m.u, m.half * k), Mul(Cross(m.n, m.u), m.halfUp * k));
-				if (age < 40.0f && m.half >= 4.0f && left > FADE)
+				if (age < 40.0f * life && m.half >= 4.0f && left > FADE)
 					quad(BT_SHINE + m.tex, ShineColour(c, m.light, age), 1.0f, m.at, Mul(m.u, m.half * k), Mul(Cross(m.n, m.u), m.halfUp * k));
 			}
 			// after the splashes: a pool that grows covers them
@@ -540,7 +541,7 @@ public:
 			{
 				if (p.size <= 0)
 					continue;
-				const float age = now - p.born, left = POOL_LIFE - (now - p.kept), r = PoolSize(p, now) / 0.74f;
+				const float age = now - p.born, left = POOL_LIFE * life - (now - p.kept), r = PoolSize(p, now) / 0.74f;
 				const float alpha = left < FADE ? left / FADE : 1.0f;
 				const V3 c = lit(BloodColour(p.blood, age * 0.6f, false), p.light), v = Cross(p.n, p.u);
 				for (int i = 0; i < LID_POINTS; i++)
@@ -566,7 +567,7 @@ public:
 				if (s.length <= 0 || age <= 0)
 					continue;
 				// quick at first, then slower and slower
-				const float run = s.length * (1.0f - expf(-age * s.speed / s.length)), left = MARK_LIFE - age;
+				const float run = s.length * (1.0f - expf(-age * s.speed / s.length)), left = MARK_LIFE * life - age;
 				// the picture's lower end stays the heavy drop's: what is not there yet is cut off at the top
 				const float tall = s.length * 1.02f, v0 = 1.0f - run / tall, w = s.width * 2.2f;
 				const V3 c = lit(BloodColour(s.blood, age, false), s.light), bottom = Add(s.top, Mul(s.down, run));

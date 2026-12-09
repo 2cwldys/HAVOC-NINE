@@ -21,10 +21,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 19:39 is both (changes 37 to 39)
                 the build of 2026-12-08 21:07 is both (change 40)
                 the build of 2026-12-09 00:34 is both (change 41)
-Size          : 1247744 bytes
-SHA256        : 1CB287E0BEB7AE2E843CA7BFDDF8FCD1F04F3D58447C26A7D00EB8C6A452C82F
-client.dll    : 2365440 bytes (its own client.dll.patch)
-SHA256        : 9C8761D3D9AC30A1409FA0D4B100355EBC4F6180D9395EED9F52D9F7F7BC0C67
+                the build of 2026-12-09 01:28 is both (change 42)
+Size          : 1248256 bytes
+SHA256        : 160F9B69B613E00B689465CC55BE160F4610D0BE202C3B7981FC7D8A86CF4868
+client.dll    : 2411008 bytes (its own client.dll.patch)
+SHA256        : F0DE4AFB4763854DE34A221ECB94B850449843ECBFD7904ACB345F1199E78B23
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -555,6 +556,14 @@ What the source build contains, beyond the release DLL
    One build with the client of client.dll item 94. The Linux ts_i386.so is not rebuilt in this change.
 
     mp.dll MD5 : fc01e4aca3d9f65d6eeaa6520eba8194
+42. A body lies half as long on a ts_ map (2026-12-09, after item 41)
+
+   game.cpp and game.h: the cvar h9_corpse_dm (default 5). player.cpp: on a map whose name begins ts_, TS's own deathmatch,
+   the dead player's body (TSCreateDeadCorpse) lies that many seconds, at least one, in place of TS's 10. Other maps keep 10.
+
+   One build with the client of client.dll item 95 (the blood on the same maps). The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 867c77fd60f66c68f0bfffec46e40e7d
 
 Building and deploying
 ----------------------
