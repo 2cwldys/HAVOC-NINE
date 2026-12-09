@@ -118,15 +118,15 @@
 
   // ---- tabs --------------------------------------------------------------------------------------
 
-  const TABS = { reports: showReports, forum: showForum, accounts: showAccounts, needs: showNeeds, patchnotes: showPatchNotes, renames: showRenames, presence: showPresence, levels: showLevels, roleplay: showCentralAdmins, site: showSite, audit: showAudit };
+  const TABS = new Map(Object.entries({ reports: showReports, forum: showForum, accounts: showAccounts, needs: showNeeds, patchnotes: showPatchNotes, renames: showRenames, presence: showPresence, levels: showLevels, roleplay: showCentralAdmins, site: showSite, audit: showAudit }));
   // the tabs the forum module serves: without it they are neither shown nor opened
   const FORUM_TABS = ["reports", "forum", "needs", "patchnotes"];
 
   function open(tab) {
-    if (!TABS[tab] || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
+    if (!TABS.has(tab) || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
     for (const b of $("panelTabs").querySelectorAll("button")) b.setAttribute("aria-selected", b.getAttribute("data-tab") === tab ? "true" : "false");
-    for (const name of Object.keys(TABS)) $("tab-" + name).hidden = name !== tab;
-    TABS[tab]($("tab-" + tab));
+    for (const name of TABS.keys()) $("tab-" + name).hidden = name !== tab;
+    TABS.get(tab)($("tab-" + tab));
   }
 
   // ---- reports -------------------------------------------------------------------------------------

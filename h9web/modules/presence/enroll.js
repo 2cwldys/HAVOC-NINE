@@ -37,9 +37,8 @@ import { queryRules as defaultQueryRules } from "./a2s.js";
 const ID_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 
 function randomText(n) {
-  const bytes = crypto.randomBytes(n);
   let s = "";
-  for (let i = 0; i < n; i++) s += ID_ALPHABET[bytes[i] % ID_ALPHABET.length];
+  for (let i = 0; i < n; i++) s += ID_ALPHABET[crypto.randomInt(ID_ALPHABET.length)];
   return s;
 }
 

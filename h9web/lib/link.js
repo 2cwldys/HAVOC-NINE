@@ -90,9 +90,8 @@ const iso = (t) => (t ? new Date(t * 1000).toISOString() : null);
 const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
 function newUserCode() {
-  const bytes = crypto.randomBytes(8);
   let code = "";
-  for (const b of bytes) code += ALPHABET[b % ALPHABET.length]; // 256 = 12 * 20 + 16: a 1.07 bias at most, on 34.6 bits
+  for (let i = 0; i < 8; i++) code += ALPHABET[crypto.randomInt(ALPHABET.length)]; // randomInt draws without bias
   return code;
 }
 

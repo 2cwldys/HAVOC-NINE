@@ -46,79 +46,79 @@
     {
       "kind": "amxx",
       "file": "ARP_Commands.amxx",
-      "sha256": "68c9274d53dda432944a8e5520079a961f1e3c134f944462a16a0a36c6502771",
+      "sha256": "a46b91ec0f2358a235f408a5bc6318183a1d58d5a44f4d883a4539e5b32fc3bb",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_Config.amxx",
-      "sha256": "80f6347dda18fecce7aaf137875ebbf33eaa489c17ae9344f9dbed855164b231",
+      "sha256": "15675cfa6b1f03241112ac5fac81979e9dce70ae5b3817c55b7bd383ab32aebe",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "76cd86abfb53a892af62b095a754e8dc0da58a81ab109d8edbee084a2cce6233",
+      "sha256": "d016785b49610b4e047fa757e91518cd9a5d5e499a50e43e55fef0837aebb613",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_H9Menu.amxx",
-      "sha256": "cfca747062b389694ccfea24d8c04fbadb172e4999ff8cc46eaae30203bc6750",
+      "sha256": "967fb4cb92e85d58ed434cd1fa1c01575e8f3ac5e3829937033be640344bfcdd",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_HUD.amxx",
-      "sha256": "d73ee003710b8b0a2a5a8ad102861f674a0e77d43a8032d6d8686632ce33e1b0",
+      "sha256": "dbb51057196706f9354de2d8f5e13bc9688a0d2eeb04d45aa2a4c3ee04e8da81",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_HungerMod.amxx",
-      "sha256": "07078459b84206bee67d2cb5c50e43d037845d6c7452fba352bc2fc1fd52654b",
+      "sha256": "87cd9adc4f1b75959cb0e12830a67f5cebf8eb708e1436ef513c1ab4b8c972d7",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_Items.amxx",
-      "sha256": "7850465c7e26dcac940112734e3707622ab58dfa954d27da52d80e3234646e59",
+      "sha256": "a367b1a7721cdedbe5cc255fca802b4a751417f43c125d29247c5afb1e9a8064",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_JailMod.amxx",
-      "sha256": "ddd140c8da262530a04fa764bee628bf99d200b9b5cebdf3b0249c263958e124",
+      "sha256": "ed4f1c049bc88364406f83d6344c1a75b3516ec5ef273c4017e4f07c440dd884",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "080b7a2f62cba9ec7df15149373142e355640c70c462e65abd1c2ace27db1b1b",
+      "sha256": "267c7a1b5c443a8acd0d34b63e30cca04e83f7c8bd2b429fc8bf803fb6df618c",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_RobMod.amxx",
-      "sha256": "2c40cdb8665fbb00dfe2e2236f3dfb428093f283e0de54c8d34926c0a0c70f66",
+      "sha256": "d58d10f2c4203aef65e938d189c5da3f630b1e40439ba4df309139695acdaf18",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_TalkArea.amxx",
-      "sha256": "064fc90dd3ae34b835b08b9b765ad62d8213a36fd7c8a2be3b0acb045f5f9447",
+      "sha256": "5dc72cb1487a503f5eeeac3dcb40a22ef8695b7dbeb9a9c354180d49fb20db7c",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "5b9342f5e973cbbf26d4e872c4ce343aba7c7ba0d5ac416e209eab059356b33b",
+      "sha256": "71fb38682c3ba6d207319bc1184069d91a7e0f9013594b42f974c56b9cf10a24",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ARP_Zones.amxx",
-      "sha256": "51ad071ddb47decd0c4a99a609120e1efe21692e7dc96e086ec9eee589f67ff5",
+      "sha256": "f616f37a7a72b64eb626853af8edb96744c8ac08e4f0bea9087ea8e4453e4b79",
       "note": "build 1.70"
     },
     {
@@ -136,7 +136,7 @@
     {
       "kind": "amxx",
       "file": "h9_compete.amxx",
-      "sha256": "ebd40cc045f5167fb10e97a5b7eb384fe9be77cb803f63a0b8cb71917269dda6",
+      "sha256": "5818e18f3a98ddcc1ab2668bb0a44409a2256533d1c7310b77933d529013d9a5",
       "note": "build 1.70"
     },
     {
@@ -154,7 +154,7 @@
     {
       "kind": "amxx",
       "file": "h9_presence.amxx",
-      "sha256": "c668140be2296562718980488cf58e6bec587c16ba66c13e7a9f27b9b1fbed1a",
+      "sha256": "14d2f3e1ade0c7ad0e5497accb7a3196af92f513a93686649a1911f64721f2b5",
       "note": "build 1.70"
     },
     {
@@ -166,7 +166,7 @@
     {
       "kind": "amxx",
       "file": "h9_tts.amxx",
-      "sha256": "f55609bf3110d8dd305877d4d0b75c7b57c1716b9f8b4ceb170c4b21f2aff599",
+      "sha256": "7c03bf68599a65d115cd56743ecdd6180804f6fa2eae11247aaedbab73077fd1",
       "note": "build 1.70"
     },
     {
@@ -262,13 +262,13 @@
     {
       "kind": "amxx",
       "file": "ts_floatchat.amxx",
-      "sha256": "dda71f15ca5b5bb30bf1d0dd982c9bb3d3090d41e37673468cb645cad900606d",
+      "sha256": "99dda92fce037a040f92e00f71893c6004516d78213f71c673de0617c4799ac0",
       "note": "build 1.70"
     },
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "e7a21ec22eebc1ad1c9bae6ec1cc84c71fd6cace9aefc950c953fdaaa0920a50",
+      "sha256": "66d06edd5ef299c25026b47a88f6bf4d9b70bd219e79b3151974d4a5419f6a97",
       "note": "build 1.70"
     },
     {
@@ -298,7 +298,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "0b2fdabfc664488ff43866e625f37d3b9ccd38d27848eafa028496b425474039",
+      "sha256": "e10d02faa355f1cd103c7b679906159f2c8f29f351802399d7d37c9afe1c1203",
       "note": "build 1.70"
     },
     {
@@ -334,13 +334,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "1db20b5437f15375e343b2dde6bf3d7ba05f7e5109b67f508677bc75ab14428a",
+      "sha256": "91c03527c4a72e40ebc5e7a087e6d790e2e5bb85bdf611880512bd1f5e979539",
       "note": "build 1.70"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "11305ac0903c78bf55fa5dd6367f4207dfd5f534073d8c9bce3610b9d8d87ecc",
+      "sha256": "367c3071c6c22bfa6b9ba9fbeebf5c6a0dd73a9ed9bda067e7d72d96c2ed214d",
       "note": "build 1.70"
     },
     {
@@ -424,7 +424,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "fd2815c7397e5ed5d463a1f704f42e98cc184f791b3f8f0af1ab1d1be4706769",
+      "sha256": "ea83a18f15ccab16a9fa47aa52df1197f532c7f616de4c222de62e7ceec55976",
       "note": "build 1.70"
     }
   ]
