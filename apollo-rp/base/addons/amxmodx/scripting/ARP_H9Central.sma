@@ -107,6 +107,9 @@ new bool:g_naming[MAXPL], g_newSlot[MAXPL]
 
 new g_body[MAX_BODY], g_len, bool:g_full
 new g_guns[2560]
+#define WAIT_TASK 48200
+new p_leave
+new g_waitKey[MAXPL], g_waitLeft[MAXPL], Float:g_waitAt[MAXPL][3]   // who is about to leave by the plugin's own menu: the line picked, the seconds left, where he stood
 new bool:g_ms[MAXPL]               // msscript shows his characters and has the adventure part of the one in play
 new bool:g_advKeep[MAXPL]          // that part goes back at a save
 new g_token[MAXPL][20]             // the load msscript's file must name
@@ -183,6 +186,7 @@ public plugin_init()
 	set_task(1800.0, "Graves", 0, _, _, "b")
 	register_menucmd(register_menuid("ARP_H9Central_Screen"), 1023, "ScreenPick")
 	register_clcmd("arp_h9_charname", "CmdName")
+	p_leave = register_cvar("arp_h9_central_leavetime", "30")
 	ARP_RegisterChat("/characters", "CmdScreen", "- your central characters")
 	register_srvcmd("arp_h9_central_status", "CmdStatus")
 	register_srvcmd("arp_h9_central_pick", "SrvPick")
@@ -459,20 +463,87 @@ show_screen(id)
 	show_menu(id, keys, menu, -1, "ARP_H9Central_Screen")
 }
 
-public ScreenPick(id, key)
+pick(id, key)
 {
-	if ((g_state[id] != ST_SCREEN && g_state[id] != ST_LOADED) || key < 0 || key >= g_slots[id])
-		return PLUGIN_HANDLED
 	if (!g_names[id][key][0])
 	{
 		g_newSlot[id] = key + 1
 		g_naming[id] = true
 		client_print(id, print_chat, "[HAVOC 9] Type your new character's name in the line that opens, then press Enter.")
 		client_cmd(id, "messagemode arp_h9_charname")
-		return PLUGIN_HANDLED
+		return
 	}
 	choose(id, key + 1)
+}
+
+public ScreenPick(id, key)
+{
+	if ((g_state[id] != ST_SCREEN && g_state[id] != ST_LOADED) || key < 0 || key >= g_slots[id])
+		return PLUGIN_HANDLED
+	if (g_state[id] == ST_LOADED && key + 1 == g_slot[id])
+		return PLUGIN_HANDLED
+	if (g_state[id] == ST_LOADED && is_user_alive(id) && get_pcvar_num(p_leave) > 0)
+	{
+		wait_begin(id, key)
+		return PLUGIN_HANDLED
+	}
+	pick(id, key)
 	return PLUGIN_HANDLED
+}
+
+// ---- the wait before the character in play is left by this menu ------------------------------------------------------
+// arp_h9_central_leavetime seconds in the same place, with the transporter's light (ARP_H9Beam), as msscript's character screen has it (msscript_leavetime)
+
+wait_begin(id, key)
+{
+	g_waitKey[id] = key
+	g_waitLeft[id] = get_pcvar_num(p_leave)
+	pev(id, pev_origin, g_waitAt[id])
+	beam(id, g_waitLeft[id])
+	client_print(id, print_chat, "[HAVOC 9] You leave the world in %d seconds. Move to stay.", g_waitLeft[id])
+	remove_task(id + WAIT_TASK)
+	set_task(1.0, "WaitTick", id + WAIT_TASK, _, _, "b")
+}
+
+public WaitTick(task)
+{
+	new id = task - WAIT_TASK, Float:at[3]
+	if (!is_user_alive(id) || g_state[id] != ST_LOADED)
+	{
+		remove_task(task)
+		beam(id, 0)
+		return
+	}
+	pev(id, pev_origin, at)
+	at[2] = g_waitAt[id][2]
+	if (get_distance_f(at, g_waitAt[id]) > 24.0)
+	{
+		remove_task(task)
+		beam(id, 0)
+		client_print(id, print_center, "You stay in the world")
+		return
+	}
+	if (--g_waitLeft[id] > 0)
+	{
+		client_print(id, print_center, "Leaving the world in %d. Move to stay", g_waitLeft[id])
+		return
+	}
+	remove_task(task)
+	if (callfunc_begin("H9Beam_Flash", "ARP_H9Beam.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+	pick(id, g_waitKey[id])
+}
+
+beam(id, seconds)
+{
+	if (callfunc_begin("H9Beam_Hold", "ARP_H9Beam.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(seconds)
+	callfunc_end()
 }
 
 // He takes the character of that slot: at once, or once the one in play is saved and let go

@@ -232,6 +232,7 @@ and reads why. h9_ship_devtrip 1 leaves him there.
    arp_h9_ships_trip_wait 10        seconds from "Leave" to the departure
    arp_h9_ships_return 30           seconds to stand still for "Return to ship". 0: ships are reached at a spacedock only
    arp_h9_beamfx 1                  the transporter's light and sounds. 0: none
+   arp_h9_beamfx_spawn 1            whoever comes into the world arrives in that light. 0: no
    arp_h9_ships_smuggle 1           the transponder and the police's inspections. 0: neither
    arp_h9_ships_impound 25000       dollars for the release of an impounded ship. 0: the police cannot impound
 The transponder's price is in the Black Market's lines of npcs.ini:  sell "Smuggler's_Transponder 200000"

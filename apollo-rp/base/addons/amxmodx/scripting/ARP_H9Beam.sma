@@ -9,6 +9,9 @@
 // character leaves the world (msscript's character window). For that time a shimmer of violet light rises round him, faint at first and in the end all there is to see of
 // him, with a hum that climbs along. If he moves it breaks off and falls away. The one it has hold of sees his own view pulse in the same light.
 //
+// Whoever comes into the world arrives in it (arp_h9_beamfx_spawn 1): the light closes over the place with its sound, a shimmer stays on him and goes out, and his own view clears from
+// the same light. Coming into the world: alive after having been dead, not there, or an observer, which a player is until he has picked a character. Bots arrive without it.
+//
 //   H9Beam_Hold(id,seconds)    by callfunc: it takes hold of him and is done after that many seconds. 0: he is let go. Asked again for the same time it goes on as it is
 //   H9Beam_Flash(id)           he is taken, or has just arrived: the light closes over his place and goes out
 //   arp_h9_beam <player> <seconds|0|go [x y z]>   the same from the server console, for msscript. x y z: where he stood, when he is somewhere else already
@@ -19,6 +22,10 @@
 #define BEAM_TASK 48120
 #define FRAMES 12                // of the sprite
 #define SHELL 26.0               // the glow on him when it is done
+#define WATCH_TASK 48121
+#define WATCH 0.2
+#define SETTLE 0.3               // seconds from coming alive to the light: he is put in his place meanwhile
+#define COME 2.6                 // seconds the shimmer stays on who has arrived
 
 new const g_Sprite[] = "sprites/h9_beam.spr"
 enum
@@ -30,6 +37,7 @@ enum
 new const g_Sounds[][] = {"h9/beam/hold.wav","h9/beam/go.wav","h9/beam/lost.wav"}
 
 new p_On
+new p_Spawn
 new bool:g_Up
 new g_MsgFade
 new bool:g_Runs
@@ -48,6 +56,11 @@ new Float:g_Colour[MAX_PLAYERS + 1][3]
 
 new Float:g_GoneAt[MAX_PLAYERS + 1]          // the light over a place where somebody was taken, or has arrived
 new g_GoneEnt[MAX_PLAYERS + 1]
+
+new bool:g_Away[MAX_PLAYERS + 1]             // not in the world at the last look
+new Float:g_ComeAt[MAX_PLAYERS + 1]          // when he is to arrive, 0.0: he has
+new Float:g_Came[MAX_PLAYERS + 1]
+new g_ComeEnt[MAX_PLAYERS + 1]               // the shimmer on who has arrived
 
 public plugin_precache()
 {
@@ -74,8 +87,82 @@ public plugin_init()
 {
 	register_plugin("ARP - H9 Beam","1.0","HAVOC 9")
 	p_On = register_cvar("arp_h9_beamfx","0")
+	p_Spawn = register_cvar("arp_h9_beamfx_spawn","0")
 	register_srvcmd("arp_h9_beam","CmdBeam")
 	g_MsgFade = get_user_msgid("ScreenFade")
+
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		g_Away[id] = true
+	if(g_Up)
+		set_task(WATCH,"Watch",WATCH_TASK,"",0,"b")
+}
+
+public client_putinserver(id)
+{
+	g_Away[id] = true
+	g_ComeAt[id] = 0.0
+}
+
+public Watch()
+{
+	new Float:now = get_gametime(),last = min(get_maxplayers(),MAX_PLAYERS)
+	for(new id = 1;id <= last;id++)
+	{
+		if(!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+			continue
+		if(!is_user_alive(id) || pev(id,pev_iuser1))
+		{
+			g_Away[id] = true
+			g_ComeAt[id] = 0.0
+			continue
+		}
+		if(g_Away[id])
+		{
+			g_Away[id] = false
+			g_ComeAt[id] = now + SETTLE
+		}
+		if(g_ComeAt[id] > 0.0 && now >= g_ComeAt[id])
+		{
+			g_ComeAt[id] = 0.0
+			if(get_pcvar_num(p_Spawn))
+				arrive(id,now)
+		}
+	}
+}
+
+arrive(id,Float:now)
+{
+	// a ship has just set him down in the same light
+	if(!works() || g_GoneEnt[id] && now - g_GoneAt[id] < 1.4)
+		return
+
+	new Float:at[3]
+	pev(id,pev_origin,at)
+	flash(id,at)
+	come_end(id)
+	g_ComeEnt[id] = light_make(at)
+	g_Came[id] = now
+	tint(id,COME,235,true)
+}
+
+come_end(id)
+{
+	if(g_ComeEnt[id] && pev_valid(g_ComeEnt[id]))
+		engfunc(EngFunc_RemoveEntity,g_ComeEnt[id])
+	g_ComeEnt[id] = 0
+}
+
+// On him wherever he goes, fainter and fainter
+come_tick(id,Float:now)
+{
+	new Float:part = (now - g_Came[id]) / COME,Float:at[3]
+	if(part >= 1.0 || !is_user_alive(id) || !pev_valid(g_ComeEnt[id]))
+	{
+		come_end(id)
+		return
+	}
+	pev(id,pev_origin,at)
+	light_set(g_ComeEnt[id],at,255.0 * (1.0 - part) * (1.0 - part),0.46 - 0.1 * part,now)
 }
 
 public CmdBeam()
@@ -180,6 +267,8 @@ public client_disconnected(id)
 {
 	if(g_Held[id])
 		let_go(id,false)
+	come_end(id)
+	g_Away[id] = true
 }
 
 runs()
@@ -204,6 +293,11 @@ public Tick()
 		{
 			any = true
 			gone_tick(id,now)
+		}
+		if(g_ComeEnt[id])
+		{
+			any = true
+			come_tick(id,now)
 		}
 	}
 	if(!any)
@@ -349,12 +443,12 @@ shine(const Float:at[3],radius,tenths)
 }
 
 // His view in the transporter's light, and clear again after those seconds
-tint(id,Float:seconds,alpha)
+tint(id,Float:seconds,alpha,bool:sure = false)
 {
 	if(!g_MsgFade || is_user_bot(id))
 		return
 
-	message_begin(MSG_ONE_UNRELIABLE,g_MsgFade,_,id)
+	message_begin(sure ? MSG_ONE : MSG_ONE_UNRELIABLE,g_MsgFade,_,id)
 	write_short(floatround(seconds * 4096.0))
 	write_short(0)
 	write_short(0)

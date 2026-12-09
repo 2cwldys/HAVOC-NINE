@@ -342,7 +342,7 @@
    Cloak        arp_h9_cloak 1 (The Cloaking Device (ARP_H9Cloak). 1: an item that hides its wearer from the bots); arp_h9_cloak_time 30 (The seconds it lasts);
                 arp_h9_cloak_wait 30 (The seconds before the next time); arp_h9_cloak_opacity 12 (How much of him is seen). /cloak, chat, and arp_cloak, console: on or off.
                 arp_h9_cloak_list, the server's console: Who has it on. arp_h9_cloak_end <slot>: ends it. docs\ARP_CLOAK.txt.
-   Transporter  arp_h9_ships_return 30 ("Return to ship" in /menu: the seconds to stand still for it. 0: only at a spacedock); arp_h9_beamfx 1 (Its light and sounds. 0: none).
+   Transporter  arp_h9_ships_return 30 ("Return to ship" in /menu: the seconds to stand still for it. 0: only at a spacedock); arp_h9_beamfx 1 (Its light and sounds. 0: none); arp_h9_beamfx_spawn 1 (Whoever comes into the world arrives in it. 0: no).
                 arp_h9_beam <player's slot> <seconds|0|go [x y z]>, the server's console: the light by hand. docs\ARP_SHIPS.txt.
    Uniforms     arp_h9_uniforms_only 1 (1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only); arp_h9_uniforms_hide 1 (1: a disguise also
                 hides who wears it: people see the uniform's cover name and faction, and no job, until he hurts somebody, is searched or dies).  docs\ARP_UNIFORMS.txt.
