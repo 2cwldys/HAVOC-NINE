@@ -59,7 +59,7 @@ for fn, t in src.items():
 EXTRA_H9_CVARS = {"arp_h9", "arp_teamplay", "arp_teamplay_on", "arp_thirst_enabled", "arp_mapsql_autoload", "arp_account_wait", "arp_hunger_enabled"}
 # set by a plugin for another plugin, the engine module or a bot to read: not a setting
 INTERNAL = {"arp_teamplay_on", "arp_h9_additem_got", "arp_h9_adventure_on", "arp_h9_central_ck", "arp_h9_char_got", "arp_h9_char_why", "arp_h9_story_got", "arp_h9_travel_got",
-            "arp_h9_wanted_for", "arp_h9_wanted_spare", "arp_h9_wears"}
+            "arp_h9_wanted_for", "arp_h9_wanted_spare", "arp_h9_wears", "arp_h9_guard_foes"}
 h9cvars = {c: f for c, f in cvars.items() if c.startswith("arp_h9_") or c in EXTRA_H9_CVARS}
 
 cmds = {}

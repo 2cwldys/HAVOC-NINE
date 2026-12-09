@@ -3007,6 +3007,8 @@
    arp_h9_central_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. It comes again when
        that changes. 0 (the plugin's own default): no banner.
+   arp_h9_webnote  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       A player of the web client is told once, with a banner and a chat line, that roleplay and adventure are made for the full game (havoc9.org/downloads). 0: nothing.
    arp_h9_ck_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        With permanent death on: everybody in the server reads for 6 seconds, in red at the top of the screen, whose character is dead for good and who or what killed it (a player
        and the weapon, a monster, a fall, drowning, a door, a lift, a laser, an explosion), and hears a short sound. 0: nobody is told. The sound needs a map change after a 0.
@@ -3147,6 +3149,39 @@
        back; one stands at a time. When he leaves, at a map change or when the turrets are cleared, it goes back into his inventory; destroyed, it is gone. 0: stock ARP. The item is registered when a map starts.
    arp_h9_turret_price  (cvar, default 10000; configs\arp\arp.cfg)
        The price of a faction turret at the recruiters.
+ ITS FACTION GUARDS AND HUNTERS (ARP_H9Guards and msscript's soldiers; docs\ARP_GUARDS.txt).
+   arp_h9_guards  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: msscript's faction soldiers guard the recruiting offices and the posts of the map's guards.ini, for the side that holds the place (a siege flip changes it),
+       and may hunt the wanted (arp_h9_hunters_kind). They shoot the side's enemies, whoever it wants on sight, whoever hurt one of them, and the monsters, and go back
+       to their post after a chase. 0: none, and every soldier there is goes.
+   arp_h9_guards_auto  (cvar, default 1; configs\arp\arp.cfg)
+       Guards beside each recruiting office (1 to 4). 0: only the posts of guards.ini.
+   arp_h9_guard_range  (cvar, default 1200; configs\arp\arp.cfg)
+       How far a guard sees and shoots.
+   arp_h9_guard_chase  (cvar, default 900; configs\arp\arp.cfg)
+       How far from his post a guard follows a foe before he gives up and goes back.
+   arp_h9_guard_respawn  (cvar, default 300; configs\arp\arp.cfg)
+       The seconds before a killed guard is back, when nobody sees his post.
+   arp_h9_guard_damage  (cvar, default 14; configs\arp\arp.cfg)
+       The damage of one of a guard's bullets.
+   arp_h9_guard_damage_mode  (cvar, default 0; configs\arp\arp.cfg)
+       0: a guard's bullet hurts as a player's shot does (TS's own damage; combat shielding still takes it). 1: as a monster's blow, which the adventure's difficulty,
+       armour, class and shield lessen.
+   arp_h9_guard_gunmodel  (cvar, default 1; configs\arp\arp.cfg)
+       1: a guard carries a gun model in his hand. 0: none.
+   arp_h9_guard_gun  (cvar, default "models/p_ak47.mdl"; configs\arp\arp.cfg)
+       The gun model the guards carry. Read when a map starts.
+   arp_h9_hunters_kind  (cvar, default 1; configs\arp\arp.cfg ships "3")
+       Who hunts a player at five stars: 1 the faction's bots alone, 2 msscript's soldiers alone, 3 both, arp_h9_hunters_ms_share percent of each wave msscript's. On a
+       map without RCBot waypoints (most adventure maps) the whole wave is msscript's unless it is 1. msscript's soldiers need arp_h9_guards 1.
+   arp_h9_hunters_ms_share  (cvar, default 50; configs\arp\arp.cfg)
+       With arp_h9_hunters_kind 3: the percent of a wave that is msscript's soldiers.
+   arp_h9_marks_npcs  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: msscript's soldiers carry the red mark too (ARP_FactionMarks), seen by whoever they shoot at. Read when a map starts. Needs arp_h9_marks 1.
+   arp_h9_guards_show  (the server's console)
+       The guard posts of the map: where, their side and town, how many guards. msscript_guards lists the soldiers themselves.
+   arp_h9_guard_hurt, arp_h9_guard_killed, arp_h9_guard_gone  (the server's console)
+       msscript tells Apollo RP that a player hurt or killed a soldier, or that a hunter gave up. Not for people.
  WHAT ITS NPCs SAY (docs\TEXT_TO_SPEECH.txt, 3f).
    arp_h9_npcvoice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        The spoken lines of salesmen, bankers, doctors and recruiters (ARP_H9NpcVoices). 1: they greet, thank and remark with the lines of configs\arp\npc_lines.txt; the players near read them

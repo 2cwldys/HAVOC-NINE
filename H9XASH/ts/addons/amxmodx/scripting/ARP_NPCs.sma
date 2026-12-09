@@ -1818,6 +1818,28 @@ public H9_Offices()
 	return Offices
 }
 
+// ARP_H9Guards (callfunc): the side the recruiting office Ent serves now: its town's holder where ARP_SiegeDoors hands the office over (arp_h9_holder_recruit), else the faction of its
+// hirejob (1 the Republic, 2 the Insurrection, 3 the Proletarians, as RecruitTeamOf). 0 when Ent is no office or the jobs are not loaded
+public H9_OfficeSide(Ent)
+{
+	new Npc = FindNpc(Ent),Results[1]
+	if(Npc == FAILED || !g_HireJob[Npc][0])
+		return 0
+
+	if(is_plugin_loaded("ARP_SiegeDoors.amxx",true) >= 0 && callfunc_begin("SD_OfficeHolder","ARP_SiegeDoors.amxx") == 1)
+	{
+		callfunc_push_int(Ent)
+		new Holder = callfunc_end()
+		if(Holder > 0)
+			return Holder
+	}
+
+	if(!ARP_FindJobId(g_HireJob[Npc],Results,1))
+		return 0
+
+	return RecruitTeamOf(ARP_GetJobAccess(Results[0]))
+}
+
 // what this faction has on the player's head (ARP_H9Wanted), 0: he is not wanted by it
 RecruitBounty(id,Team)
 {

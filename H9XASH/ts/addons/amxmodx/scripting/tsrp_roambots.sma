@@ -576,6 +576,8 @@ new g_hunts[RB_SLOTS], Float:g_hunt_seen[RB_SLOTS];
 new bool:g_hunt_on[RB_SLOTS][2], bool:g_hunt_told[RB_SLOTS][2], Float:g_hunt_next[RB_SLOTS][2];
 // the hunters of the wave that are still to come for each player and faction; -1: no wave now, the next one comes at g_hunt_next
 new g_hunt_wave[RB_SLOTS][2];
+// whether the wave now has msscript's soldiers in it (ARP_H9Guards, arp_h9_hunters_kind)
+new bool:g_hunt_ms[RB_SLOTS][2];
 new g_hunt_want[RB_KINDS], bool:g_hunt_any;
 // FOLLOW: the player a bot goes with and when it saw him last, and what RCBot has been told
 new g_follow[RB_SLOTS], g_follow_now[RB_PAIRS_LEN];
@@ -6102,6 +6104,12 @@ law_end(id, bool:hush = true)
  * comes arp_h9_hunters_again seconds later, while he still has five stars. The hunt ends when he dies, is cuffed or jailed, puts on a disguise,
  * leaves, or has fewer stars: its hunters are ordinary bots of their faction again, and those beyond its count leave the same way. Back at
  * five stars or on his feet he has arp_h9_hunters_wait seconds before the next hunt.
+ *
+ * MSSCRIPT'S SOLDIERS (Apollo RP's arp_h9_hunters_kind: 1 the bots alone, 2 msscript's soldiers alone, 3 both, arp_h9_hunters_ms_share percent of a
+ * wave to msscript). As a wave begins its share goes to ARP_H9Guards (H9Guards_Hunt), whose soldiers come from out of his sight; the bots are the
+ * rest. On a map without waypoints for RCBot the whole wave is msscript's unless the kind is 1. The wave is beaten when its bots and its soldiers
+ * are all gone (H9Guards_HuntLeft), and the hunt's end sends the soldiers away (H9Guards_HuntEnd). Without ARP_H9Guards, or with arp_h9_guards 0,
+ * the bots hunt alone.
  */
 
 /// How many hunters of a faction are after a player.
@@ -6113,6 +6121,49 @@ hunt_count(player, kind)
 		n += g_hunts[id] == player && g_faction[id] == kind ? 1 : 0;
 	}
 	return n;
+}
+
+/// How many of a wave of this size go to msscript's soldiers (MSSCRIPT'S SOLDIERS, above).
+hunt_ms_share(size)
+{
+	new kind = get_cvar_num("arp_h9_hunters_kind");
+	if (kind <= 1 || size <= 0)
+	{
+		return 0;
+	}
+	if (kind == 2 || !g_wpt_count)
+	{
+		return size;
+	}
+	return (size * clamp(get_cvar_num("arp_h9_hunters_ms_share"), 0, 100) + 50) / 100;
+}
+
+/// A public of ARP_H9Guards about a player and a side (H9Guards_Hunt with a count, H9Guards_HuntEnd, H9Guards_HuntLeft); 0 when it does not run.
+guards_call(const func[], player, side, count = -1)
+{
+	if (!plugin_runs("ARP_H9Guards.amxx") || callfunc_begin(func, "ARP_H9Guards.amxx") != 1)
+	{
+		return 0;
+	}
+	callfunc_push_int(player);
+	callfunc_push_int(side);
+	if (count >= 0)
+	{
+		callfunc_push_int(count);
+	}
+	return callfunc_end();
+}
+
+/// The wave of a faction for a player is beaten: he is told, and the next comes after arp_h9_hunters_again seconds.
+hunt_beaten(player, side)
+{
+	g_hunt_wave[player][side] = -1;
+	g_hunt_ms[player][side] = false;
+	g_hunt_next[player][side] = get_gametime() + get_cvar_float("arp_h9_hunters_again");
+	if (is_user_connected(player))
+	{
+		rb_banner(player, side == 0 ? "You have beaten the Republic's hunters. They will come for you again." : "You have beaten the Insurrection's hunters. They will come for you again.", 120, 255, 120);
+	}
 }
 
 /// Whether no living player has a line from his eyes to somebody who stands at a point: to his chest, his head and his feet, through glass too.
@@ -6341,6 +6392,11 @@ hunt_over(player, kind)
 		pairs_publish();
 		factions_publish();
 	}
+	if (player >= 1 && player < RB_SLOTS && (g_hunt_ms[player][0] || g_hunt_ms[player][1]))
+	{
+		guards_call("H9Guards_HuntEnd", player, 0);
+		g_hunt_ms[player][0] = g_hunt_ms[player][1] = false;
+	}
 }
 
 /// A hunter has died. The last of a wave: the wave is beaten, and the next comes after arp_h9_hunters_again seconds.
@@ -6349,14 +6405,10 @@ hunt_down(id)
 	new player = g_hunts[id], kind = g_faction[id], side = kind - RB_FACTION_MSR;
 	g_hunts[id] = 0;
 	g_n_hunt_killed++;
-	if (side >= 0 && side < 2 && player >= 1 && player <= g_maxplayers && g_hunt_wave[player][side] == 0 && !hunt_count(player, kind))
+	if (side >= 0 && side < 2 && player >= 1 && player <= g_maxplayers && g_hunt_wave[player][side] == 0 && !hunt_count(player, kind)
+		&& (!g_hunt_ms[player][side] || !guards_call("H9Guards_HuntLeft", player, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR)))
 	{
-		g_hunt_wave[player][side] = -1;
-		g_hunt_next[player][side] = get_gametime() + get_cvar_float("arp_h9_hunters_again");
-		if (is_user_connected(player))
-		{
-			rb_banner(player, kind == RB_FACTION_MSR ? "You have beaten the Republic's hunters. They will come for you again." : "You have beaten the Insurrection's hunters. They will come for you again.", 120, 255, 120);
-		}
+		hunt_beaten(player, side);
 	}
 	factions_publish();
 }
@@ -6411,11 +6463,28 @@ hunt_tick()
 			left -= want;
 			if (g_hunt_wave[p][side] < 0 && now >= g_hunt_next[p][side])
 			{
-				g_hunt_wave[p][side] = max(want - have, 0); // a wave begins
+				// a wave begins: msscript's share of it comes at once (MSSCRIPT'S SOLDIERS), the bots are the rest
+				new size = max(want - have, 0), ms = hunt_ms_share(size);
+				if (ms > 0 && !guards_call("H9Guards_Hunt", p, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR, ms))
+				{
+					ms = 0;
+				}
+				g_hunt_wave[p][side] = size - ms;
+				g_hunt_ms[p][side] = ms > 0;
 				g_hunt_told[p][side] = false;
+				if (ms > 0)
+				{
+					g_hunt_told[p][side] = true;
+					g_n_hunts++;
+					rb_banner(p, side ? "The Insurrection is hunting you. Its insurgents come until you are dead." : "The Middle Sea Republic is hunting you. Its Enforcers come until you are dead.", 255, 90, 90);
+				}
+			}
+			else if (g_hunt_ms[p][side] && g_hunt_wave[p][side] == 0 && !have && !guards_call("H9Guards_HuntLeft", p, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR))
+			{
+				hunt_beaten(p, side);
 			}
 			// the bots of a wave, and those of the next one a little before it, so that they have joined by then
-			g_hunt_want[kind] += g_hunt_wave[p][side] >= 0 ? g_hunt_wave[p][side] + have : (now >= g_hunt_next[p][side] - RB_HUNT_EARLY ? want : have);
+			g_hunt_want[kind] += g_hunt_wave[p][side] >= 0 ? g_hunt_wave[p][side] + have : (now >= g_hunt_next[p][side] - RB_HUNT_EARLY ? want - hunt_ms_share(want) : have);
 			if (!moved && g_hunt_wave[p][side] > 0 && now >= g_hunt_next[p][side])
 			{
 				moved = hunt_start(p, kind);

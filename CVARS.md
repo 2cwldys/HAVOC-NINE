@@ -174,6 +174,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_ctxmenu` | `1` | the menu of the use key (E) on a player (1): a list of what you can do to him, with a cursor, in place of the exchange offer; greyed rows say why they cannot be chosen. | client library |
 | `cl_h9_faction_place` | (empty) | "": in the middle, as large as at first | client library |
 | `cl_h9_factionwin` | `1` | /faction as a window (1), where the server has it (arp_h9_faction_window); 0: its text menus. | client library |
+| `cl_h9_gatetravel` | `1` | your game goes through the gate of a city into an adventure match of its own (1); 0: it stays on this server. | client library |
 | `cl_h9_gestures` | `1` | the arm moves players' models show with the red laser MG42 (1): on a reload the left hand goes down to the drum and back, then up to the cover and back; when the bipod unfolds or | client library |
 | `cl_h9_gore` | `2` | what you see of a server's gore (2): 0 nothing, 1 blood alone, 2 limbs too. | client library |
 | `cl_h9_gore_dm` | `50` | how long the blood lasts on a map of TS's own deathmatch (its name begins ts_), in percent of its time elsewhere (50: marks and pools 22 seconds, lumps 15). | client library |
@@ -1062,12 +1063,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_FactionMarks
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_FactionMarks.sma`. Config: `arp.cfg`. 5 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_FactionMarks.sma`. Config: `arp.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_marks` | `0` | A red mark over the head of a player of a hostile faction, seen only by his enemies (ARP_FactionMarks; docs\ARP_SIEGE.txt, section 9): the Middle Sea Republic and the Insurrection mark each other always, and every faction marks ... |
 | `arp_h9_marks_height` | `52` | The mark's height over a player's origin (his hull's centre), in units, and its size. |
+| `arp_h9_marks_npcs` | `0` | 1: msscript's faction soldiers (arp_h9_guards) carry the red mark too, seen by whoever they shoot at. |
 | `arp_h9_marks_scale` | `0.25` | The mark's height over a player's origin (his hull's centre), in units, and its size. |
 | `arp_h9_marks_stars` | `0` | 1: the stars over a wanted player's head, for the members of the faction that wants him; arp.cfg has 1 |
 | `arp_h9_marks_wanted` | `0` | 1: and the red mark over one it wants on sight (four stars or more), a teammate too; needs arp_h9_marks_stars; arp.cfg has 1 |
@@ -1105,7 +1107,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Central
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 8 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1117,6 +1119,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_central_notice` | `0` | A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. |
 | `arp_h9_ck_notice` | `0` | With permanent death on (tools\central_debug, The dead): everybody in the server reads in red at the top of the screen whose character is dead for good and who or what killed it, and hears a short sound (sound\h9\ck\toll.wav). |
 | `arp_h9_opendoor` | `0` | 1: arp_opendoor (typed in the console, or bound to a key) opens or shuts the door one looks at, locked or not. |
+| `arp_h9_webnote` | `0` | A player of the browser game is told once, when his character is in play, that roleplay and adventure are made for the full game (havoc9.org/downloads) and that the other modes play in the browser. |
 
 #### ARP_H9Chars
 
@@ -1191,12 +1194,30 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Gate
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 2 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_gate` | `0` | 1: the gate works on a map that has a gates.ini. |
 | `arp_h9_gate_wait` | `10` | seconds to stand still before the game leaves |
+| `arp_h9_logoff_spot` | `0` | 1: a character that logs off alive comes back on the same map where it stood (7 days; the gate's arrival and a ship come first). |
+
+#### ARP_H9Guards
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 10 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_guard_chase` | `900` | how far from the post they follow a foe |
+| `arp_h9_guard_damage` | `14` | The damage of one of a guard's bullets |
+| `arp_h9_guard_damage_mode` | `0` | 0 a player's shot, 1 a monster's blow |
+| `arp_h9_guard_foes` | (empty) | set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at |
+| `arp_h9_guard_gun` | `models/p_ak47.mdl` | The gun model the guards carry (read when a map starts) |
+| `arp_h9_guard_gunmodel` | `1` | a gun model in the hand |
+| `arp_h9_guard_range` | `1200` | how far they see and shoot |
+| `arp_h9_guard_respawn` | `300` | seconds before a killed guard is back |
+| `arp_h9_guards` | `0` | Faction guards (ARP_H9Guards, docs/ARP_GUARDS.txt): msscript's soldiers stand beside each recruiting office and at the posts of the map's guards.ini, for the side that holds the place (a siege flip changes it). |
+| `arp_h9_guards_auto` | `1` | guards beside each recruiting office, 0: none |
 
 #### ARP_H9Guns
 
@@ -1349,7 +1370,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 30 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 32 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1358,6 +1379,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_hunters_again` | `300` | seconds from a beaten wave to the next one |
 | `arp_h9_hunters_all` | `6` | the most on the whole server |
 | `arp_h9_hunters_far` | `2000` | The way from where one appears to him, in units: at least and at most. |
+| `arp_h9_hunters_kind` | `1` | 1 bots, 2 msscript's soldiers, 3 both (arp.cfg 3) |
+| `arp_h9_hunters_ms_share` | `50` | with 3: the percent of a wave that is msscript's |
 | `arp_h9_hunters_near` | `800` | The way from where one appears to him, in units: at least and at most. |
 | `arp_h9_hunters_wait` | `60` | seconds before a hunt, at five stars again or back on his feet |
 | `arp_h9_law_contraband` | `Smuggler;M61 Grenade;Combat Shielding (Blue)` | more contraband: pieces of item names, ; between them ("Smuggler" holds the Smuggler's Transponder, which a Dock Master installs in a ship: docs\ARP_SHIPS.txt, "THE TRANSPONDER, STEP BY STEP") |

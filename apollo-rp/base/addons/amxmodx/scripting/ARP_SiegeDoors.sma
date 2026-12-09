@@ -1569,6 +1569,42 @@ public SD_RecruitJob(Ent,Job[],JLen,Why[],WLen)
 	return 0
 }
 
+// ARP_H9Guards (callfunc): the side a recruiting office serves under its town's holder (arp_h9_holder_recruit): that holder; 0 when the office keeps its own post
+public SD_OfficeHolder(Ent)
+{
+	if(!g_CvRecruit || !g_Init || g_NoSiege)
+		return 0
+
+	for(new i;i < g_Npcs;i++)
+		if(g_NpcEnt[i] == Ent && g_NpcRowRecruit[g_NpcRow[i]] && g_NpcTown[i] >= 0)
+			return g_Holder[g_NpcTown[i]]
+
+	return 0
+}
+
+// ARP_H9Guards (callfunc): the key of the town whose zone box holds the point, written to Key; 0 when the point is in no town
+public SD_TownAtPoint(Float:X,Float:Y,Float:Z,Key[],Len)
+{
+	Key[0] = 0
+	if(!g_Init || g_NoSiege)
+		return 0
+
+	for(new t,Box;t < g_Towns;t++)
+	{
+		Box = g_TownBox[t]
+		if(Box < 0)
+			continue
+
+		if(X > g_ZoneMin[Box][0] && Y > g_ZoneMin[Box][1] && Z > g_ZoneMin[Box][2] && X < g_ZoneMax[Box][0] && Y < g_ZoneMax[Box][1] && Z < g_ZoneMax[Box][2])
+		{
+			copy(Key,Len,g_TownKey[t])
+			return 1
+		}
+	}
+
+	return 0
+}
+
 // ---------------------------------------------------------------------------------------------------------------------- the HUD
 
 // "Held by: <name>" under the Location line, for the town whose zone the player is in

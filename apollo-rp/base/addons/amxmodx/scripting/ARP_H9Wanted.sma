@@ -133,6 +133,9 @@ public plugin_init()
 	register_cvar("arp_h9_hunters_far","2000")
 	register_cvar("arp_h9_hunters_wait","60")
 	register_cvar("arp_h9_hunters_again","300")
+	// who hunts: 1 the faction's bots (tsrp_roambots), 2 msscript's soldiers (ARP_H9Guards), 3 both, a wave split by arp_h9_hunters_ms_share percent to msscript
+	register_cvar("arp_h9_hunters_kind","1")
+	register_cvar("arp_h9_hunters_ms_share","50")
 
 	// .follow, which tsrp_roambots hears
 	register_cvar("arp_h9_follow","0")
@@ -646,6 +649,19 @@ civil_kill(by,id)
 	new holder = ARP_H9_TownHolder(town)
 	if(ARP_H9_SideOf(by) != holder)
 		bounty_add(by,holder,amount,true)
+}
+
+// ARP_H9Guards (callfunc): a player hurt (killed 0) or killed (1) a soldier of msscript's that stands for the side: a bounty with that side as for hurting or killing one of its
+// members (arp_h9_wanted_hit, arp_h9_wanted_kill), with the same exceptions (a war between the two, his own side with arp_h9_wanted_own 0). 1 when the bounty went up
+public H9Wanted_GuardBlow(by,side,killed)
+{
+	if(!get_pcvar_num(p_On) || !person(by) || !side_keeps(side))
+		return 0
+
+	new was = bounty_of(by,side)
+	bounty_add(by,side,get_pcvar_num(killed ? p_Kill : p_Hit))
+
+	return bounty_of(by,side) > was ? 1 : 0
 }
 
 // msscript's salesmen (arp_h9_salesmen): a player killed one. The faction that holds the town wants him at once with five stars: the shop's property says the town, else the place he

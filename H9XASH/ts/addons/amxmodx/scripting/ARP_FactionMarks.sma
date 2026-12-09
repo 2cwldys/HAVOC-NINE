@@ -80,6 +80,18 @@ new g_Side[MAX_PLAYERS + 1]                     // his side when the relations w
 new g_War[MAX_PLAYERS + 1][(MAX_PLAYERS >> 5) + 1]       // bit by bit, the players whose side is at war with his,
 new g_Friend[MAX_PLAYERS + 1][(MAX_PLAYERS >> 5) + 1]    // and those whose side is a friend
 
+// THE SOLDIERS' MARKS (arp_h9_marks_npcs): msscript's faction soldiers (ARP_H9Guards; the body's noise1 is ms_guard, its team field its side) carry the same red mark,
+// from FM_NPC_MARKS kept for them at precache. A soldier's mark goes only to a viewer that its side shoots at: one named for that side in arp_h9_guard_foes.
+#define FM_NPC_MARKS 32
+#define FM_NPC_SIDES 24
+new p_Npcs
+new p_GuardFoes
+new g_NpcMark[FM_NPC_MARKS]                     // the marks kept for the soldiers
+new g_NpcBody[FM_NPC_MARKS]                     // the soldier each is over, 0: none
+new g_NpcSlot[2048]                             // edict -> 1 + the index of the soldiers' mark it is, 0 for any other entity
+new g_FoeSide[FM_NPC_SIDES],g_FoeSides
+new g_FoeBits[FM_NPC_SIDES][(MAX_PLAYERS >> 5) + 1]
+
 public plugin_natives()
 	set_native_filter("marks_NativeFilter")
 
@@ -161,6 +173,19 @@ marks_precache()
 			break
 		}
 	}
+
+	if(!h9_cfg_num("arp_h9_marks_npcs",0))
+		return
+
+	for(new k;k < FM_NPC_MARKS;k++)
+	{
+		new ent = marks_make(0)
+		if(!ent)
+			break
+		g_NpcMark[k] = ent
+		if(ent < sizeof g_NpcSlot)
+			g_NpcSlot[ent] = k + 1
+	}
 }
 
 marks_make(id)
@@ -182,9 +207,12 @@ marks_make(id)
 	set_pev(ent,pev_frame,0.0)
 	set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
 
-	g_Mark[id] = ent
-	if(ent < sizeof g_Owner)
-		g_Owner[ent] = id
+	if(id)
+	{
+		g_Mark[id] = ent
+		if(ent < sizeof g_Owner)
+			g_Owner[ent] = id
+	}
 
 	return ent
 }
@@ -197,6 +225,8 @@ public plugin_init()
 
 	p_Stars = register_cvar("arp_h9_marks_stars","0")
 	p_Wanted = register_cvar("arp_h9_marks_wanted","0")
+	// 1: msscript's faction soldiers carry the red mark too (THE SOLDIERS' MARKS); read at the map's start
+	p_Npcs = register_cvar("arp_h9_marks_npcs","0")
 
 	// after every plugin's precache, so the marks are known to exist
 	if(g_MarkOk)
@@ -204,6 +234,11 @@ public plugin_init()
 		register_forward(FM_PlayerPostThink,"marks_PostThink",1)
 		register_forward(FM_AddToFullPack,"marks_AddToFullPack",0)
 		set_task(1.0,"marks_relations",_,_,_,"b")
+		if(g_NpcMark[0])
+		{
+			register_forward(FM_StartFrame,"npc_marks_frame",1)
+			set_task(0.5,"npc_marks_find",_,_,_,"b")
+		}
 	}
 	if(g_StarOk)
 	{
@@ -528,9 +563,150 @@ public marks_PostThink(id)
 	return FMRES_IGNORED
 }
 
-// a mark goes only to a viewer its player is hostile to
+// ---- the soldiers' marks
+
+npc_mark_hide(k)
+{
+	new ent = g_NpcMark[k]
+	if(ent > 0 && pev_valid(ent) && !(pev(ent,pev_effects) & FM_EF_NODRAW))
+		set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
+}
+
+bool:npc_body_fits(body)
+{
+	if(body <= 0 || !pev_valid(body) || pev(body,pev_deadflag) != 0 || Float:pev(body,pev_health) <= 0.0)
+		return false
+
+	new mark[12]
+	pev(body,pev_noise1,mark,11)
+
+	return equal(mark,"ms_guard") != 0
+}
+
+// arp_h9_guard_foes, "side:id,id;side:...", as one bit for each player a side shoots at
+npc_foes_read()
+{
+	g_FoeSides = 0
+	if(!p_GuardFoes)
+		p_GuardFoes = get_cvar_pointer("arp_h9_guard_foes")
+	if(!p_GuardFoes)
+		return
+
+	static text[1536],rest[1536],part[256],ids[256],idrest[256]
+	new word[12]
+	get_pcvar_string(p_GuardFoes,text,charsmax(text))
+	while(text[0] && g_FoeSides < FM_NPC_SIDES)
+	{
+		strtok(text,part,charsmax(part),rest,charsmax(rest),';',1)
+		copy(text,charsmax(text),rest)
+		new colon = contain(part,":")
+		if(colon < 1)
+			continue
+		copy(word,min(colon,11),part)
+		new s = g_FoeSides++
+		g_FoeSide[s] = str_to_num(word)
+		arrayset(g_FoeBits[s],0,sizeof(g_FoeBits[]))
+		copy(ids,charsmax(ids),part[colon + 1])
+		while(ids[0])
+		{
+			strtok(ids,word,11,idrest,charsmax(idrest),',',1)
+			copy(ids,charsmax(ids),idrest)
+			new id = str_to_num(word)
+			if(id >= 1 && id <= MAX_PLAYERS)
+				g_FoeBits[s][id >> 5] |= 1 << (id & 31)
+		}
+	}
+}
+
+bool:npc_shoots(side,viewer)
+{
+	for(new s;s < g_FoeSides;s++)
+		if(g_FoeSide[s] == side)
+			return (g_FoeBits[s][viewer >> 5] & (1 << (viewer & 31))) != 0
+
+	return false
+}
+
+// twice a second: the marks given to the soldiers that are about, and taken from those that are gone
+public npc_marks_find()
+{
+	if(!marks_on() || !get_pcvar_num(p_Npcs))
+	{
+		for(new k;k < FM_NPC_MARKS;k++)
+		{
+			g_NpcBody[k] = 0
+			npc_mark_hide(k)
+		}
+		g_FoeSides = 0
+		return
+	}
+
+	npc_foes_read()
+	for(new k;k < FM_NPC_MARKS;k++)
+		if(g_NpcBody[k] && !npc_body_fits(g_NpcBody[k]))
+		{
+			g_NpcBody[k] = 0
+			npc_mark_hide(k)
+		}
+
+	new body = -1
+	while((body = engfunc(EngFunc_FindEntityByString,body,"noise1","ms_guard")) > 0)
+	{
+		if(!npc_body_fits(body))
+			continue
+		new bool:has,free = -1
+		for(new k;k < FM_NPC_MARKS && !has;k++)
+		{
+			if(g_NpcBody[k] == body)
+				has = true
+			else if(!g_NpcBody[k] && g_NpcMark[k] && free < 0)
+				free = k
+		}
+		if(!has && free >= 0)
+			g_NpcBody[free] = body
+	}
+}
+
+// every frame: each soldier's mark over his head, hidden while he is not to be seen
+public npc_marks_frame()
+{
+	new Float:org[3],Float:height = get_pcvar_float(p_Height),Float:scale = floatclamp(get_pcvar_float(p_Scale),0.05,2.0)
+	for(new k,ent,body;k < FM_NPC_MARKS;k++)
+	{
+		body = g_NpcBody[k]
+		ent = g_NpcMark[k]
+		if(!body || ent <= 0)
+			continue
+		if(!pev_valid(body) || (pev(body,pev_effects) & FM_EF_NODRAW))
+		{
+			npc_mark_hide(k)
+			continue
+		}
+		pev(body,pev_origin,org)
+		org[2] += height
+		engfunc(EngFunc_SetOrigin,ent,org)
+		set_pev(ent,pev_scale,scale)
+		if(pev(ent,pev_effects) & FM_EF_NODRAW)
+			set_pev(ent,pev_effects,pev(ent,pev_effects) & ~FM_EF_NODRAW)
+	}
+}
+
+// a mark goes only to a viewer its player is hostile to; a soldier's only to one its side shoots at
 public marks_AddToFullPack(es,e,ent,host,hostflags,player,pSet)
 {
+	if(!player && ent > 0 && ent < sizeof g_NpcSlot && g_NpcSlot[ent])
+	{
+		new body = g_NpcBody[g_NpcSlot[ent] - 1]
+		if(!body || host < 1 || host > g_Max || !pev_valid(body) || !npc_shoots(pev(body,pev_team),host))
+		{
+			forward_return(FMV_CELL,0)
+
+			return FMRES_SUPERCEDE
+		}
+
+		return FMRES_IGNORED
+	}
+
 	if(player || ent <= 0 || ent >= sizeof g_Owner || !g_Owner[ent])
 		return FMRES_IGNORED
 

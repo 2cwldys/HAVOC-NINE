@@ -136,6 +136,7 @@ OVERRIDES = {
     "arp_h9_char_got": "the answer to arp_h9_char for msscript, not a setting: 1 the character's record is loaded, 0 not yet",
     "arp_h9_char_why": "the answer to arp_h9_char_del for msscript, not a setting: why a character cannot be deleted",
     "arp_h9_wanted_for": "set by the plugin for RCBot, not by hand: the players whom the bots of the Republic or the Insurrection attack on sight",
+    "arp_h9_guard_foes": "set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at",
     "arp_h9_wanted_spare": "set by the plugin for RCBot, not by hand: the players no bot attacks, because they are cuffed or in jail",
     "arp_h9_additem_got": "the answer to arp_h9_additem for other plugins, not a setting: how many of the items were given",
     "arp_h9_inv_persist": "1: the places a player gave his items in the inventory are kept between his visits; 0: they are packed anew at every join",

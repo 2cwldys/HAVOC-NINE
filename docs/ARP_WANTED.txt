@@ -144,6 +144,8 @@ In configs\arp\arp.cfg:
    arp_h9_hunters_near 800, arp_h9_hunters_far 2000   the way from where one appears to him, at least and at most
    arp_h9_hunters_wait 60       seconds before a hunt, at five stars again or back on his feet
    arp_h9_hunters_again 300     seconds from a beaten wave to the next one
+   arp_h9_hunters_kind 1        who hunts: 1 the faction's bots, 2 msscript's soldiers, 3 both (arp.cfg has 3); docs\ARP_GUARDS.txt, 2
+   arp_h9_hunters_ms_share 50   with 3: the percent of a wave that is msscript's soldiers
    arp_h9_follow 0              1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1
    arp_h9_wanted_own 1          1: hurting one's own faction counts as well; 0: it does not
    arp_h9_law_fine 500          the fine for each thing

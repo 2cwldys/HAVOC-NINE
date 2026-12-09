@@ -342,6 +342,11 @@
                 arp_h9_shield_ev, the server's console: the game library's word to the plugin, not for people. docs\ARP_SHIELDING.txt.
    Turrets      arp_h9_turrets 1 (Faction turrets (ARP_H9Turrets): the recruiters sell their members a sentry turret; use the item to set it down, .pickup or E on it to pack it up or switch it off);
                 arp_h9_turret_price 10000 (its price).
+   Guards       arp_h9_guards 1 (Faction guards (ARP_H9Guards): msscript's soldiers guard the recruiting offices and the posts of guards.ini for the side that holds the place);
+                arp_h9_guards_auto 1 (guards at each office); arp_h9_guard_range 1200, arp_h9_guard_chase 900, arp_h9_guard_respawn 300, arp_h9_guard_damage 14,
+                arp_h9_guard_damage_mode 0 (0 a player's shot, 1 a monster's blow), arp_h9_guard_gunmodel 1, arp_h9_guard_gun models/p_ak47.mdl; arp_h9_hunters_kind 3
+                (1 bots, 2 msscript's soldiers, 3 both), arp_h9_hunters_ms_share 50; arp_h9_marks_npcs 1 (the soldiers carry the red mark). The server's console:
+                arp_h9_guards_show; arp_h9_guard_hurt, arp_h9_guard_killed, arp_h9_guard_gone are msscript's, not for people. docs\ARP_GUARDS.txt.
    NPCs' words  arp_h9_npcvoice 1 (Salesmen, bankers, doctors and recruiters speak the lines of npc_lines.txt. 0: they say nothing); arp_h9_npcvoice_idle 150 (seconds between remarks).
                 The server's console: arp_h9_npcvoice_show (who has which voice), arp_h9_npcvoice_say <npc entity> <word>, arp_h9_npcvoice_reload. docs\TEXT_TO_SPEECH.txt, 3f.
                 arp_h9_travel, the server's console: the adventure plugin's word before an exit changes the map, not for people.
@@ -350,7 +355,7 @@
                 arp_h9_cloak_list, the server's console: Who has it on. arp_h9_cloak_end <slot>: ends it. docs\ARP_CLOAK.txt.
    Transporter  arp_h9_ships_return 30 ("Return to ship" and, from an adventure, "Return to the hive" in /menu: the seconds to stand still for it. 0: only at a spacedock; the hive at once); arp_h9_beamfx 1 (Its light and sounds. 0: none); arp_h9_beamfx_spawn 1 (Whoever comes into the world arrives in it. 0: no).
                 arp_h9_beam <player's slot> <seconds|0|go [x y z]>, the server's console: the light by hand. docs\ARP_SHIPS.txt.
-   Gate         arp_h9_gate 1 (plugin 0): a map with a gates.ini has the gate of a city into the adventure matches: E at it, pick a map, and the player's own game goes there; arp_h9_gate_wait 10 (The seconds to stand still first). docs\ARP_GATE.txt.
+   Gate         arp_h9_gate 1 (plugin 0): a map with a gates.ini has the gate of a city into the adventure matches: E at it, pick a map, and the player's own game goes there; arp_h9_gate_wait 10 (The seconds to stand still first); arp_h9_logoff_spot 1 (A character that logs off alive comes back where it stood). docs\ARP_GATE.txt.
    Uniforms     arp_h9_uniforms_only 1 (1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only); arp_h9_uniforms_hide 1 (1: a disguise also
                 hides who wears it: people see the uniform's cover name and faction, and no job, until he hurts somebody, is searched or dies); arp_h9_uniforms_custom 1 (1: Custom Clothing puts on any installed model that belongs to no faction; arp_h9_uniforms_custom_block adds names it refuses; arp_h9_clothes is the line the item opens, not for typing by hand).  docs\ARP_UNIFORMS.txt.
    Pay          /paybounty, chat: Pays the bounty that the faction of the person you look at has on you. docs\APOLLO_RP.txt.
