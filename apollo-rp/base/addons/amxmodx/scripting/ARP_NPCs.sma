@@ -1827,6 +1827,24 @@ RecruitRank(const Func[],id,Team)
 	return callfunc_end()
 }
 
+// whether the faction takes him in (ARP_H9Ranks: H9Rank_Join); when not, Why has the reason. Without that plugin it does
+bool:RecruitTakes(id,Team,Why[128])
+{
+	new Plugin = is_plugin_loaded("ARP_H9Ranks.amxx",true),Temp[2],Status[16]
+	Why[0] = 0
+	if(Plugin < 0)
+		return true
+	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin("H9Rank_Join","ARP_H9Ranks.amxx") != 1)
+		return true
+	callfunc_push_int(id)
+	callfunc_push_int(Team)
+	callfunc_push_array(Why,sizeof Why,true)
+	callfunc_push_int(charsmax(Why))
+
+	return callfunc_end() != 0
+}
+
 public RecruiterHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
@@ -1965,7 +1983,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 	}
 
 	new Job = Results[0],NpcTeam = RecruitTeamOf(ARP_GetJobAccess(Job)),MyJob = ARP_GetUserJobId(id)
-	new MyTeam = RecruitTeamOf(ARP_GetJobAccess(MyJob)),Faction[40],Other[40],JobName[33],Name[33],Authid[36],Bounty,Barred
+	new MyTeam = RecruitTeamOf(ARP_GetJobAccess(MyJob)),Faction[40],Other[40],JobName[33],Name[33],Authid[36],Bounty,Why[128]
 	RecruitFactionName(NpcTeam,Faction,39)
 	ARP_GetJobName(Job,JobName,32)
 	get_user_name(id,Name,32)
@@ -1985,8 +2003,8 @@ public RecruiterMenuHandle(id,Menu,Item)
 		}
 		else if((Bounty = RecruitBounty(id,NpcTeam)) > 0)
 			client_print(id,print_chat,"[ARP] You are wanted by %s (%d). Come back when that is settled: /paybounty, or wait until it is gone.",Faction,Bounty)
-		else if((Barred = RecruitRank("H9Rank_Refused",id,NpcTeam)) > 0)
-			client_print(id,print_chat,"[ARP] %s dismissed you for killing innocents. It may take you back in %d hours.",Faction,(Barred + 3599) / 3600)
+		else if(!RecruitTakes(id,NpcTeam,Why))
+			client_print(id,print_chat,"[ARP] %s",Why)
 		else
 		{
 			ARP_SetUserJobId(id,Job)

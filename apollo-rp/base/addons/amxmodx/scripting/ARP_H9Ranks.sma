@@ -6,6 +6,8 @@
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Pay>
+#include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Ctx>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 
@@ -18,6 +20,11 @@
 // (ARP_H9Wanted decides that, H9Rank_Kill). Every arp_h9_ranks_strikes of them cost him a rank, the lowest rank his place: he is dismissed, and this side's recruiters do not take him back
 // for arp_h9_ranks_days days. The count begins again when he has killed no innocent for that many days.
 //
+// With arp_h9_ranks_remove 1 a member removes one of a lower rank from his side with the menu of the use key (ARP_H9CtxBuild). The removed one keeps his reputation, and this side's
+// recruiters do not take him back for arp_h9_ranks_removed days.
+//
+// H9Rank_Join says whether a side takes a player in, and if not why: the recruiters, the list and the window ask it.
+//
 // It is kept with the character: in the table arp_h9_ranks of the server, or with its central data (H9Central_RankGet, H9Central_RankLoad).
 
 #define RK_MAX     64           // lines of ranks.ini
@@ -25,6 +32,7 @@
 #define RK_VICTIMS 8            // the players whose death last counted, for arp_h9_ranks_again
 #define RK_TEXT    224
 #define RK_MOST    1000000
+#define RK_DAYS    1000         // the longest time a side does not take somebody back
 
 enum _:RANK
 {
@@ -45,11 +53,14 @@ new p_Civil
 new p_Strikes
 new p_Days
 new p_Window
+new p_Remove
+new p_Removed
 
 new g_Rep[MAX_PLAYERS + 1][RK_SIDES + 1]
 new g_Strikes[MAX_PLAYERS + 1][RK_SIDES + 1]
 new g_StrikeAt[MAX_PLAYERS + 1][RK_SIDES + 1]           // when he last killed an innocent (get_systime)
 new g_Until[MAX_PLAYERS + 1][RK_SIDES + 1]              // the recruiters do not take him back before this
+new g_Why[MAX_PLAYERS + 1][RK_SIDES + 1]                // and why: JOIN_DISMISSED or JOIN_REMOVED
 new g_Victim[MAX_PLAYERS + 1][RK_VICTIMS]
 new g_VictimAt[MAX_PLAYERS + 1][RK_VICTIMS]             // in minutes of get_systime
 
@@ -62,6 +73,23 @@ new bool:g_TableMade
 new g_MenuSide[MAX_PLAYERS + 1]
 new Float:g_MenuFrom[MAX_PLAYERS + 1][3]                // where he stood when the list was opened: it is a recruiter's
 
+// what keeps a player from joining a side
+enum
+{
+	JOIN_FREE,
+	JOIN_DISMISSED,         // for killing innocents
+	JOIN_REMOVED,           // by a higher rank
+	JOIN_BARRED             // by ARP_H9Central
+}
+
+#define ASK_TIME 20.0           // seconds the question before a removal stands
+
+new g_AskMenu[] = "ARP_H9RankRemove"
+new g_AskTarget[MAX_PLAYERS + 1]                        // whom he is asked about, his userid, the side and until when
+new g_AskUser[MAX_PLAYERS + 1]
+new g_AskSide[MAX_PLAYERS + 1]
+new Float:g_AskTill[MAX_PLAYERS + 1]
+
 enum _:WIN
 {
 	W_FLAGS,
@@ -69,6 +97,7 @@ enum _:WIN
 	W_OWN,
 	W_STRIKES,
 	W_EVERY,
+	W_WHY,
 	W_HOURS,
 	W_JOB
 }
@@ -78,8 +107,15 @@ new bool:g_WinUp[MAX_PLAYERS + 1]
 new g_WinWas[MAX_PLAYERS + 1][WIN]                      // what his window shows
 new Float:g_WinCmd[MAX_PLAYERS + 1]
 
+public plugin_natives()
+	set_native_filter("ARP_H9CtxFilter")
+
+public plugin_precache()
+	arpvgui_precache()
+
 public plugin_init()
 {
+	arpvgui_init("arprank")
 	ARP_RegisterPlugin("H9 Ranks","1.0","H9","Reputation with the Republic and the Insurrection, and the ranks it opens")
 
 	p_On = register_cvar("arp_h9_ranks","0")
@@ -95,6 +131,10 @@ public plugin_init()
 	p_Days = register_cvar("arp_h9_ranks_days","3")
 	// 1: the ranks open as a window in a game that draws it. 0: the menu
 	p_Window = register_cvar("arp_h9_ranks_window","0")
+	// 1: a higher rank removes a lower one from his side with the use key's menu; the days in which the side's recruiters do not take the removed one back
+	p_Remove = register_cvar("arp_h9_ranks_remove","0")
+	p_Removed = register_cvar("arp_h9_ranks_removed","7")
+	register_menucmd(register_menuid(g_AskMenu),MENU_KEY_1|MENU_KEY_2,"RemoveAnswer")
 	g_MsgRank = engfunc(EngFunc_RegUserMsg,"H9RankWin",-1)
 	register_clcmd("h9rank","CmdRankWindow")
 
@@ -129,6 +169,7 @@ rank_clear(id)
 	g_CharKey[id][0] = 0
 	g_Saved[id][0] = 0
 	g_MenuSide[id] = 0
+	g_AskTarget[id] = 0
 	rank_zero(id)
 }
 
@@ -140,6 +181,7 @@ rank_zero(id)
 		g_Strikes[id][side] = 0
 		g_StrikeAt[id][side] = 0
 		g_Until[id][side] = 0
+		g_Why[id][side] = 0
 	}
 	arrayset(g_Victim[id],0,RK_VICTIMS)
 	arrayset(g_VictimAt[id],0,RK_VICTIMS)
@@ -147,6 +189,31 @@ rank_zero(id)
 
 bool:person(id)
 	return id >= 1 && id <= MAX_PLAYERS && is_user_connected(id) && !is_user_bot(id) && !is_user_hltv(id)
+
+// a plugin that is in the list and runs. A call into one that did not load would end the caller's function
+bool:runs(const file[])
+{
+	new plugin = is_plugin_loaded(file,true),t[2],status[16]
+	if(plugin < 0)
+		return false
+
+	get_plugin(plugin,t,1,t,1,t,1,t,1,status,15)
+
+	return bool:(equal(status,"running") || equal(status,"debug"))
+}
+
+// what a public function of another plugin answers for a player, 0 when it is not there. side 0: it takes the player alone
+ask(const file[],const func[],id,side = 0)
+{
+	if(!runs(file) || callfunc_begin(func,file) != 1)
+		return 0
+
+	callfunc_push_int(id)
+	if(side)
+		callfunc_push_int(side)
+
+	return callfunc_end()
+}
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- ranks.ini
 
@@ -371,21 +438,215 @@ demote(id,side)
 		return
 	}
 
-	if((job = job_by_name("Unemployed")) < 1)
+	new days = max(get_pcvar_num(p_Days),1)
+	if(!dismiss(id,side,days,JOIN_DISMISSED))
 		return
 
-	new days = max(get_pcvar_num(p_Days),1)
 	g_Rep[id][side] = 0
-	g_Until[id][side] = get_systime() + days * 86400
-	ARP_SetUserJobId(id,job)
-	ARP_SetUserJobRight(id,0)
 	ARP_ClientPrint(id,"You killed innocents whom your faction protects. You are dismissed from %s, and it does not take you back for %d days.",title,days)
 	ARP_Log("Ranks: ^"%s<%d><%s><>^" is dismissed from %s for %d days",name,get_user_userid(id),authid,title,days)
 }
 
+// he is no member any more: unemployed, without a job right; a uniform of the side comes off with the change of team (ARP_Uniforms). For days (0: none) the side's recruiters do not take
+// him back; a longer time that runs already stays
+bool:dismiss(id,side,days,why)
+{
+	new job = job_by_name("Unemployed"),until = get_systime() + min(days,RK_DAYS) * 86400
+	if(job < 1)
+		return false
+
+	if(days > 0 && until > g_Until[id][side])
+	{
+		g_Until[id][side] = until
+		g_Why[id][side] = why
+	}
+	ARP_SetUserJobId(id,job)
+	ARP_SetUserJobRight(id,0)
+
+	return true
+}
+
+// ARP_H9Central (callfunc): a member whom the side has barred loses his place and his reputation with it. The bar has its own end and its own words to him. 1: done
+public H9Rank_Dismiss(id,side)
+{
+	if(!person(id) || !ARP_PlayerReady(id) || side < 1 || side > RK_SIDES || side_of_access(ARP_GetJobAccess(ARP_GetUserJobId(id))) != side || !dismiss(id,side,0,0))
+		return 0
+
+	new name[33],authid[36],title[40]
+	g_Rep[id][side] = 0
+	rank_save(id)
+	ARP_SaveUser(id)
+	get_user_name(id,name,32)
+	get_user_authid(id,authid,35)
+	side_title(side,title,39)
+	ARP_Log("Ranks: ^"%s<%d><%s><>^" is dismissed from %s: barred",name,get_user_userid(id),authid,title)
+
+	return 1
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------- a member is removed
+
+// the side a job or a player's own letters put him on, as the core has it: the Republic 1, the Insurrection 2, 0 neither
+side_of_access(access)
+{
+	new letters[JOB_ACCESSES + 1],mask
+	get_cvar_string(g_PoliceAccessCvar,letters,JOB_ACCESSES)
+	mask = ARP_AccessToInt(letters)
+	get_cvar_string(g_MedicalAccessCvar,letters,JOB_ACCESSES)
+	mask |= ARP_AccessToInt(letters)
+	copy(letters,JOB_ACCESSES,"g")
+	if(access & (mask | ARP_AccessToInt(letters)))
+		return 1
+
+	get_cvar_string("arp_h9_insurgent_access",letters,JOB_ACCESSES)
+
+	return access & ARP_AccessToInt(letters) ? 2 : 0
+}
+
+// how many ranks of its ladder are below a line
+rank_rung(line)
+{
+	new rung
+	for(;line > 0 && g_Rank[line][RK_NEED] && g_Rank[line - 1][RK_SIDE] == g_Rank[line][RK_SIDE];line--)
+		rung++
+
+	return rung
+}
+
+// Whether his rank is above the other's, both members of the side. Two ranks of ranks.ini: by their places in their ladders, so the Ensign and the M-Ensign are equals. A rank that is not in
+// the file comes from superiors: by the pay of the two jobs, which rises with the rank. The same pay, or none: no order, and the answer is no
+bool:rank_above(id,target,side)
+{
+	new a = rank_of(id,side),b = rank_of(target,side)
+	if(a >= 0 && b >= 0)
+		return rank_rung(a) > rank_rung(b)
+
+	new high = ARP_GetJobSalary(ARP_GetUserJobId(id)),low = ARP_GetJobSalary(ARP_GetUserJobId(target))
+
+	return low > 0 && high > low
+}
+
+// The side he can remove the other from, 0 for none. Both have their place by their job: who is on a side by letters an administrator gave him has no rank, and would still be on it without
+// a job. A disguised player is never one to remove: he passes for a soldier or a citizen, who has no such entry either, whatever he is in truth
+remove_side(id,target)
+{
+	new name[33]
+	if(!get_pcvar_num(p_On) || !get_pcvar_num(p_Remove) || id == target || !person(id) || !person(target) || !is_user_alive(id) || !is_user_alive(target))
+		return 0
+
+	new side = ARP_H9_SideOf(id)
+	if(side < 1 || side > RK_SIDES || ARP_H9_SideOf(target) != side || !g_Loaded[id] || !g_Loaded[target] || !ARP_PlayerReady(id) || !ARP_PlayerReady(target) || h9_cover(target,name,32))
+		return 0
+
+	if(side_of_access(ARP_GetJobAccess(ARP_GetUserJobId(id))) != side || side_of_access(ARP_GetJobAccess(ARP_GetUserJobId(target))) != side || side_of_access(ARP_H9_OwnAccess(target)) == side)
+		return 0
+
+	return rank_above(id,target,side) ? side : 0
+}
+
+// near enough for the use key's menu (arp_h9_ctx_range; 150 where that sets no limit)
+bool:remove_near(id,target)
+{
+	new Float:a[3],Float:b[3],Float:range = cvar_exists("arp_h9_ctx_range") ? get_cvar_float("arp_h9_ctx_range") : 0.0
+	get_user_origin_f(id,a)
+	get_user_origin_f(target,b)
+
+	return get_distance_f(a,b) <= (range > 0.0 ? range : 150.0)
+}
+
+// the menu of the use key on a player (ARP_H9Ctx). An entry has room for 23 letters
+public ARP_H9CtxBuild(id,target)
+{
+	new side = remove_side(id,target),name[33]
+	if(!side)
+		return
+
+	if(h9_cover(id,name,32))
+		ARP_H9CtxAdd(side == 1 ? "Remove from MSR" : "Remove from Insurgency","CtxRemove",false,"You are disguised")
+	else
+		ARP_H9CtxAdd(side == 1 ? "Remove from MSR" : "Remove from Insurgency","CtxRemove")
+}
+
+// the one question before it is done
+public CtxRemove(id,target)
+{
+	new side = remove_side(id,target)
+	if(!side)
+		return
+
+	new text[256],name[33],job[33],title[40],wait[64],days = remove_days()
+	get_user_name(target,name,32)
+	ARP_GetJobName(ARP_GetUserJobId(target),job,32)
+	side_title(side,title,39)
+	if(days)
+		formatex(wait,63,"^nIts recruiters refuse him for %d day%s.",days,days == 1 ? "" : "s")
+	formatex(text,255,"Remove a member^n^nRemove %s (%s)^nfrom %s?%s^n^n1. Remove^n2. Cancel",name,job,title,wait)
+
+	g_AskTarget[id] = target
+	g_AskUser[id] = get_user_userid(target)
+	g_AskSide[id] = side
+	g_AskTill[id] = get_gametime() + ASK_TIME
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2,text,floatround(ASK_TIME),g_AskMenu,"arprank.remove","Remove a member")
+}
+
+remove_days()
+	return clamp(get_pcvar_num(p_Removed),0,RK_DAYS)
+
+// everything is looked at again: time has passed since the question
+public RemoveAnswer(id,key)
+{
+	new target = g_AskTarget[id],side = g_AskSide[id],cover[33]
+	g_AskTarget[id] = 0
+	if(key || !target)
+		return PLUGIN_HANDLED
+
+	if(get_gametime() > g_AskTill[id] || !is_user_connected(target) || get_user_userid(target) != g_AskUser[id] || remove_side(id,target) != side || h9_cover(id,cover,32)
+	|| !remove_near(id,target) || ask("ARP_JailMod.amxx","H9_Cuffed",id))
+	{
+		ARP_ClientPrint(id,"You cannot do that now.")
+
+		return PLUGIN_HANDLED
+	}
+
+	new name[33],authid[36],job[33],hisname[33],hisauthid[36],hisjob[33],title[40],wait[24]
+	get_user_name(id,name,32)
+	get_user_authid(id,authid,35)
+	ARP_GetJobName(ARP_GetUserJobId(id),job,32)
+	get_user_name(target,hisname,32)
+	get_user_authid(target,hisauthid,35)
+	ARP_GetJobName(ARP_GetUserJobId(target),hisjob,32)
+	side_title(side,title,39)
+
+	if(!dismiss(target,side,remove_days(),JOIN_REMOVED))
+	{
+		ARP_ClientPrint(id,"You cannot do that now.")
+
+		return PLUGIN_HANDLED
+	}
+	rank_save(target)
+	ARP_SaveUser(target)
+
+	new secs = refused(target,side)
+	if(secs)
+	{
+		time_text(secs,wait,23)
+		ARP_ClientPrint(id,"You removed %s from %s. Its recruiters may take him back in %s.",hisname,title,wait)
+		ARP_ClientPrint(target,"%s removed you from %s. Its recruiters may take you back in %s.",name,title,wait)
+	}
+	else
+	{
+		ARP_ClientPrint(id,"You removed %s from %s.",hisname,title)
+		ARP_ClientPrint(target,"%s removed you from %s.",name,title)
+	}
+	log_amx("[ARP] ranks: ^"%s<%d><%s><>^" (%s) removed ^"%s<%d><%s><>^" (%s) from %s, not taken back for %d hours",name,get_user_userid(id),authid,job,hisname,get_user_userid(target),hisauthid,hisjob,
+		title,(secs + 3599) / 3600)
+
+	return PLUGIN_HANDLED
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- the recruiter
 
-// ARP_NPCs (callfunc): whether this side's recruiter has ranks to offer, and the seconds until he takes a dismissed member back
+// ARP_NPCs (callfunc): whether this side's recruiter has ranks to offer
 public H9Rank_Offers(id,side)
 {
 	#pragma unused id
@@ -397,8 +658,54 @@ public H9Rank_Offers(id,side)
 	return 0
 }
 
-public H9Rank_Refused(id,side)
-	return get_pcvar_num(p_On) && person(id) && side >= 1 && side <= RK_SIDES ? clamp(g_Until[id][side] - get_systime(),0,max(get_pcvar_num(p_Days),1) * 86400) : 0
+// the seconds until the recruiters take him back. A clock that was set back never makes it longer than the longest time there is
+refused(id,side)
+	return get_pcvar_num(p_On) && person(id) && side >= 1 && side <= RK_SIDES ? clamp(g_Until[id][side] - get_systime(),0,min(max(max(get_pcvar_num(p_Days),1),remove_days()),RK_DAYS) * 86400) : 0
+
+// hours, and from two days on days
+time_text(secs,out[],len)
+{
+	new hours = (secs + 3599) / 3600
+	if(hours >= 48)
+		formatex(out,len,"%d days",(hours + 23) / 24)
+	else
+		formatex(out,len,"%d hour%s",hours,hours == 1 ? "" : "s")
+}
+
+// what keeps him from joining a side: JOIN_*. The bars are ARP_H9Central's (an older one has none) and do not need arp_h9_ranks
+join_why(id,side)
+{
+	if(side < 1 || side > RK_SIDES || !person(id))
+		return JOIN_FREE
+
+	if(ask("ARP_H9Central.amxx","H9Central_FactionBar",id,side) == 1)
+		return JOIN_BARRED
+
+	return !refused(id,side) ? JOIN_FREE : g_Why[id][side] == JOIN_REMOVED ? JOIN_REMOVED : JOIN_DISMISSED
+}
+
+// Whether the side takes him in: 1, or 0 with the reason for him in why. ARP_NPCs asks it by callfunc (why with callfunc_push_array), the list and the window here
+public H9Rank_Join(id,side,why[],len)
+{
+	new title[40],left[24],what = join_why(id,side)
+	why[0] = 0
+	if(what == JOIN_FREE)
+		return 1
+
+	side_title(side,title,39)
+	if(what == JOIN_BARRED)
+	{
+		formatex(why,len,"You are barred from %s.",title)
+
+		return 0
+	}
+
+	time_text(refused(id,side),left,23)
+	title[0] = 'T'
+	formatex(why,len,what == JOIN_REMOVED ? "%s removed you. It may take you back in %s." : "%s dismissed you for killing innocents. It may take you back in %s.",title,left)
+
+	return 0
+}
 
 // ARP_NPCs (callfunc): the ladder of this side, for a player who stands before its recruiter
 public H9Rank_Menu(id,side)
@@ -418,8 +725,18 @@ public H9Rank_Menu(id,side)
 	if(win_open(id))
 		return 1
 
-	new title[64],line[96],info[4],now = rank_of(id,side),bool:mine = ARP_H9_SideOf(id) == side
-	formatex(title,63,"Ranks - your reputation: %d",g_Rep[id][side])
+	new title[64],line[96],info[4],why[128],now = rank_of(id,side),bool:mine = ARP_H9_SideOf(id) == side
+	if(mine || H9Rank_Join(id,side,why,127))
+		formatex(title,63,"Ranks - your reputation: %d",g_Rep[id][side])
+	else if(join_why(id,side) == JOIN_BARRED)
+		copy(title,63,"Ranks - you are barred")
+	else
+	{
+		time_text(refused(id,side),line,95)
+		formatex(title,63,"Ranks - not before %s",line)
+	}
+	if(why[0])
+		ARP_ClientPrint(id,"%s",why)
 
 	new menu = menu_create(title,"RankMenuHandle")
 	for(new i;i < g_Ranks;i++)
@@ -499,9 +816,9 @@ rank_pick(id,pick)
 	if(pick < 0 || pick >= g_Ranks || !rank_here(id) || g_Rank[pick][RK_SIDE] != side)
 		return
 
-	new now = rank_of(id,side),job = job_by_name(g_Rank[pick][RK_JOB]),name[33],authid[36]
+	new now = rank_of(id,side),job = job_by_name(g_Rank[pick][RK_JOB]),name[33],authid[36],why[128]
 	if(ARP_H9_SideOf(id) != side)
-		rank_say(id,true,"The ranks are for members. Join first.")
+		rank_say(id,true,"%s",H9Rank_Join(id,side,why,127) ? "The ranks are for members. Join first." : why)
 	else if(now == pick)
 		rank_say(id,true,"You are %s already.",g_Rank[pick][RK_JOB])
 	else if(now < 0)
@@ -521,12 +838,12 @@ rank_pick(id,pick)
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- the window
 //
-// A game that draws it (its userinfo key _h9rank is 1; reTS\cl_dll\h9_rank_ui.h) gets the ladders in the message H9RankWin and answers with the client command "h9rank". Every other game
+// A game that draws it (its userinfo key _h9rank is 2; reTS\cl_dll\h9_rank_ui.h) gets the ladders in the message H9RankWin and answers with the client command "h9rank". Every other game
 // has the menu. Both take a rank with rank_pick. The message, its first byte the op:
 //   1 LINES   byte (1: the first of a new list), byte how many, then each: byte its line in ranks.ini, byte its ladder, long the reputation it needs, long its pay an hour, string the job
 //   2 LADDER  byte the ladder, string its name
 //   3 STATE   byte flags (1 the credit sign, 2 he is a member, 4 the window comes up), long reputation, byte the line that is his rank (255: none is), byte innocents killed, byte how many
-//             cost a rank (0: none do), short hours until a dismissed member is taken back, string the side, string his job
+//             cost a rank (0: none do), string the side, string his job, string why the side does not take him in (empty: it does, or he is a member)
 //   4 NOTE    byte (1: refused), string
 //   5 CLOSE
 // h9rank take <line>, close
@@ -542,7 +859,7 @@ bool:win_uses(id)
 
 	get_user_info(id,"_h9rank",key,3)
 
-	return str_to_num(key) > 0
+	return str_to_num(key) >= 2
 }
 
 // the window comes up with the side of g_MenuSide; false: his game has none
@@ -631,14 +948,15 @@ win_list(id,side)
 // what the window shows of him, when it is something else than before
 win_state(id,flags)
 {
-	new side = g_MenuSide[id],now[WIN],title[40],job[33],same
+	new side = g_MenuSide[id],now[WIN],title[40],job[33],why[112],same
 	new bool:member = ARP_H9_SideOf(id) == side,own = member ? rank_of(id,side) : -1
 	now[W_FLAGS] = flags | (arp_credit_sign(id) ? 1 : 0) | (member ? 2 : 0)
 	now[W_REP] = g_Rep[id][side]
 	now[W_OWN] = own < 0 ? 255 : own
 	now[W_STRIKES] = get_systime() - g_StrikeAt[id][side] >= max(get_pcvar_num(p_Days),1) * 86400 ? 0 : min(g_Strikes[id][side],255)
 	now[W_EVERY] = clamp(get_pcvar_num(p_Strikes),0,255)
-	now[W_HOURS] = min((H9Rank_Refused(id,side) + 3599) / 3600,32767)
+	now[W_WHY] = member ? JOIN_FREE : join_why(id,side)
+	now[W_HOURS] = now[W_WHY] ? (refused(id,side) + 3599) / 3600 : 0
 	now[W_JOB] = ARP_GetUserJobId(id)
 	while(same < WIN && now[same] == g_WinWas[id][same])
 		same++
@@ -649,6 +967,8 @@ win_state(id,flags)
 	g_WinWas[id][W_FLAGS] &= ~4
 	side_title(side,title,39)
 	ARP_GetJobName(now[W_JOB],job,32)
+	if(now[W_WHY])
+		H9Rank_Join(id,side,why,111)
 
 	message_begin(MSG_ONE,g_MsgRank,_,id)
 	write_byte(3)
@@ -657,9 +977,9 @@ win_state(id,flags)
 	write_byte(now[W_OWN])
 	write_byte(now[W_STRIKES])
 	write_byte(now[W_EVERY])
-	write_short(now[W_HOURS])
 	write_string(title)
 	write_string(job)
+	write_string(why)
 	message_end()
 }
 
@@ -735,14 +1055,18 @@ public SayRank(id,Mode,Args[])
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- what is kept
 
-// "<side>:<reputation>:<strikes>:<when the last>:<not before>" for each side that has something, then "k<victim>:<minute>" for each victim that still counts
+// "<side>:<reputation>:<strikes>:<when the last>:<not before>" for each side that has something, with ":<why>" behind it when he was removed (JOIN_REMOVED), then "k<victim>:<minute>" for each victim that still counts
 rank_text(id,out[],len)
 {
 	new at,now = get_systime(),again = get_pcvar_num(p_Again)
 	out[0] = 0
 	for(new side = 1;side <= RK_SIDES;side++)
 		if(g_Rep[id][side] || g_Strikes[id][side] || g_Until[id][side] > now)
+		{
 			at += formatex(out[at],len - at,"%s%d:%d:%d:%d:%d",at ? " " : "",side,g_Rep[id][side],g_Strikes[id][side],g_StrikeAt[id][side],g_Until[id][side])
+			if(g_Why[id][side] == JOIN_REMOVED && g_Until[id][side] > now)
+				at += formatex(out[at],len - at,":%d",JOIN_REMOVED)
+		}
 	for(new i;i < RK_VICTIMS && at < len - 20;i++)
 		if(g_Victim[id][i] && now / 60 - g_VictimAt[id][i] < again)
 			at += formatex(out[at],len - at,"%sk%x:%d",at ? " " : "",g_Victim[id][i],g_VictimAt[id][i])
@@ -750,14 +1074,14 @@ rank_text(id,out[],len)
 
 rank_take(id,const text[])
 {
-	new rest[RK_TEXT],carry[RK_TEXT],piece[64],part[5][16],victims
+	new rest[RK_TEXT],carry[RK_TEXT],piece[64],part[6][16],victims
 	rank_zero(id)
 	copy(rest,RK_TEXT - 1,text)
 	while(rest[0])
 	{
 		strtok(rest,piece,63,carry,RK_TEXT - 1,' ',1)
 		copy(rest,RK_TEXT - 1,carry)
-		for(new i,from;i < 5;i++)
+		for(new i,from;i < 6;i++)
 		{
 			from += copyc(part[i],15,piece[from],':')
 			if(piece[from])
@@ -781,6 +1105,7 @@ rank_take(id,const text[])
 		g_Strikes[id][side] = max(str_to_num(part[2]),0)
 		g_StrikeAt[id][side] = str_to_num(part[3])
 		g_Until[id][side] = str_to_num(part[4])
+		g_Why[id][side] = str_to_num(part[5])
 	}
 }
 

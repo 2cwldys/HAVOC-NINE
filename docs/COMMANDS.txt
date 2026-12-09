@@ -3198,6 +3198,9 @@
    arp_h9_ranks_window  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: "Ranks and promotion" opens as a window: rank, reputation, a bar to the next rank, and each ladder with its pay and what it needs. A player whose game has no such window gets the menu.
        0: the menu for everybody. Read at each use.
+   arp_h9_ranks_remove  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")  arp_h9_ranks_removed  (cvar, default 7)
+       1: the menu of the use key has "Remove from MSR" or "Remove from Insurgency" on a member of one's own side with a lower rank. It asks once. The removed one is unemployed, keeps his
+       reputation, and is not taken back by a recruiter of that side for arp_h9_ranks_removed days (0: at once). Needs arp_h9_ranks 1 and arp_h9_ctxmenu 1. 0: no such entry. Live.
    arp_h9_ranks_innocent  (cvar, default 5)  arp_h9_ranks_strikes  (cvar, default 3)  arp_h9_ranks_days  (cvar, default 3)
        The reputation an innocent costs; how many innocents cost a rank, from the lowest one the place (0: none is lost); the days a dismissed member is not taken back, and the days
        without another innocent after which the count begins again.

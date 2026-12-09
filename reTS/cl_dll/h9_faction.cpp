@@ -45,7 +45,7 @@ cvar_t* s_cvBankPlace;
 cvar_t* s_cvBankInfo; // _h9bank: the userinfo key the server reads, 1 or 0
 cvar_t* s_cvRank;
 cvar_t* s_cvRankPlace;
-cvar_t* s_cvRankInfo; // _h9rank: 1, or empty, which takes no room in the userinfo
+cvar_t* s_cvRankInfo; // _h9rank: 2, the message this game reads, or empty, which takes no room in the userinfo
 bool s_bInited = false;
 bool s_bShift = false;
 int s_iPrevButtons = 0;
@@ -495,7 +495,7 @@ void H9Bank_Tell(bool panels)
 	const char* want = panels && BankWanted() ? "1" : "0";
 	if (s_cvBankInfo && (!s_cvBankInfo->string || 0 != strcmp(s_cvBankInfo->string, want)))
 		gEngfuncs.Cvar_Set("_h9bank", want);
-	want = panels && RanksWanted() ? "1" : "";
+	want = panels && RanksWanted() ? "2" : "";
 	if (s_cvRankInfo && (!s_cvRankInfo->string || 0 != strcmp(s_cvRankInfo->string, want)))
 		gEngfuncs.Cvar_Set("_h9rank", want);
 }

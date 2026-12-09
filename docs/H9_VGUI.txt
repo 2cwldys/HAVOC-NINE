@@ -1456,8 +1456,9 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
  "Ranks and promotion" at a recruiter of the Republic or the Insurrection (docs\ARP_FACTIONS.txt, 1b) opens this window in place of its menu. It shows the
  side; the player's rank and reputation; a bar to the next rank of his ladder with the number it needs; and each ladder of that side from the lowest rank to
  the highest, with the pay an hour and the reputation. His own rank is marked, the ones he has reached have a live TAKE, the others are grey. A line says
- when innocents he killed put his rank at risk, and another why he can take none: he is no member, was dismissed, or has his rank from his superiors.
- WHO GETS IT: a player whose game says _h9rank 1 in its userinfo, on a server with arp_h9_ranks_window 1. The game says it with cl_h9_rankwin 1, cl_h9_vgui
+ when innocents he killed put his rank at risk, and another why he can take none: he is no member, has his rank from his superiors, or the server's
+ reason why the side does not take him in (dismissed, removed, barred).
+ WHO GETS IT: a player whose game says _h9rank 2 in its userinfo, on a server with arp_h9_ranks_window 1. The game says it with cl_h9_rankwin 1, cl_h9_vgui
  and cl_h9_arpvgui not 0 and h9_customvgui not 0. Everybody else has the menu.
  The server decides: the game sends "h9rank take <line of ranks.ini>" or "h9rank close", and ARP_H9Ranks looks at it with the same function as a choice in
  the menu (rank_pick). The window closes when he is more than 150 units from where he opened it, or dead. ESC and the X close it.

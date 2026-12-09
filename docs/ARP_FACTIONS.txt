@@ -96,6 +96,15 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    (arp_h9_ranks_strikes) costs him a rank, and the reputation above it. From the lowest rank he is dismissed: he is unemployed, his
    reputation is 0, and the side's recruiters do not take him back for 3 days (arp_h9_ranks_days). After 3 days without another
    innocent the count begins again. A superior or an administrator can still take him in.
+ * REMOVING A MEMBER (arp_h9_ranks_remove 1). The use key on a member of one's own side with a lower rank has the entry "Remove from MSR" or
+   "Remove from Insurgency". After one question he is unemployed and his uniform comes off. He keeps his reputation. The recruiters of that side
+   do not take him back for 7 days (arp_h9_ranks_removed); a longer time that runs already stays. Both are told, and the server's log has it.
+   Who is higher: two ranks of the list above by their places in their ladders, so an Ensign and an M-Ensign are equals. With a rank that is not
+   in the list (Captain, M-Sergeant I, Colonel) the job with the higher pay is higher. Equals cannot remove each other.
+   Who is on a side by letters an administrator gave him, and not by a job, removes nobody and is not removed.
+   A disguised player never has the entry on him: he passes for a soldier, who has none either. Who is disguised himself cannot remove anybody.
+ * WHO IS NOT TAKEN IN: the recruiter, the list and the window say why and for how long. Dismissed, removed, or barred by the central database
+   ("You are barred from the Middle Sea Republic."). A superior (arp_employ) or an administrator can still take in who was dismissed or removed.
  * It is kept with the character: in the central database, or in the server's table arp_h9_ranks.
  * Player-made factions have their own ranks (section 1): their people with that right promote and dismiss.
 
@@ -125,6 +134,8 @@ the moment he joins until he leaves. The ship still belongs to the person its de
    arp_h9_factions       0 / 1     the switch, read when a map loads
    arp_h9_faction_window 0 / 1     1: the faction window, 0: the menu for everybody
    arp_h9_ranks_window   0 / 1     1: the recruiters' rank window (1b), 0: the menu for everybody
+   arp_h9_ranks_remove   0 / 1     1: a higher rank of the Republic or the Insurrection removes a lower one (1b); 0: no such entry
+   arp_h9_ranks_removed  7         the days in which the side's recruiters do not take a removed member back; 0: at once
    arp_h9_factions_fee   100000    what creating one costs
    arp_h9_factions_pay   0         the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
    arp_h9_factions_relations 0     1: factions can be at war or friends; 0: no tab, no effect, and what was set is kept
@@ -147,6 +158,9 @@ model in arp_h9_factions is the faction's model, empty for none.
 arp_h9_faction_relations has a row for two sides that are not plain neutral: a and b (1 the Republic, 2 the Insurgency, 100 + a faction's
 number; a is the lower), state (0 neutral, 1 friends, 2 war), asked (the side that waits for an answer, or 0).
 For plugins: ARP_H9_Relation(sideA, sideB) and ARP_H9_Allied(sideA, sideB), ApolloRP_H9Teams.inc.
+H9Rank_Join(id, side, why[], len) of ARP_H9Ranks.amxx, by callfunc: 1 when the Republic (side 1) or the Insurrection (2) takes him in, 0 and the
+reason in why when not (why as out below). It asks H9Central_FactionBar(id, side) of ARP_H9Central.amxx: 1 is barred. H9Rank_Dismiss(id, side)
+takes a member's place and reputation without a time and without a word to him; 1 when it was done.
 H9Factions_Model(number, out[], len) of ARP_H9Factions.amxx, by callfunc: 1 and the name of the faction's model in out; 0 when none is chosen
 or it is not loaded on this map. len is the last cell of out. out goes in with callfunc_push_array(out, size, true): callfunc_push_str has
 only room for the text that is in it already. It reads memory alone, so it can be asked every second.

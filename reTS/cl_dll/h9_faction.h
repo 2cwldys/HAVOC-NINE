@@ -27,7 +27,7 @@ bool H9Faction_IsUp();
 bool H9Faction_Window(int& x, int& y, int& w, int& h);
 
 // From h9_vgui.cpp with its own userinfo keys. panels: the player wants Apollo RP's menus as panels. _h9bank says 1 when he wants the bank window too (cl_h9_bankwin),
-// _h9rank when he wants the rank window (cl_h9_rankwin) and h9_customvgui is not 0.
+// _h9rank says 2 when he wants the rank window (cl_h9_rankwin) and h9_customvgui is not 0.
 void H9Bank_Tell(bool panels);
 
 // cl_h9_factionwin is not 0: the game says in _h9vgui that it has the window (11) and not (10).

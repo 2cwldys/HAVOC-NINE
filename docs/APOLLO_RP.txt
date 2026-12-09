@@ -512,6 +512,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     ARP_H9Ranks: reputation with the Republic and    arp_h9_ranks (0; arp.cfg 1) and        0: a recruiter offers his entry post alone; what
     the Insurrection, and the ranks it opens at      arp_h9_ranks_*; ranks.ini              was earned stays saved
     their recruiters (docs\ARP_FACTIONS.txt, 1b; 94)
+    a higher rank removes a lower one from his       arp_h9_ranks_remove (0; arp.cfg 1),   0: no such entry in the use key's menu; a time
+    side with the use key's menu (ARP_H9Ranks)       arp_h9_ranks_removed (7 days)         that runs already goes on
     what a job is paid: a percent for every          arp_h9_pay_percent (100), the map's   100 and no pay.ini: stock, every job is paid
     salary, a line of pay.ini for a job (49)         pay.ini (a file)                      what its row says; not listed in plugins.ini:
                                                                                            the same
@@ -593,6 +595,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     arp_h9_ships_impound, arp_h9_ships_near, arp_h9_ships_recall_fee, arp_h9_ships_recall_wait, arp_h9_ships_return, arp_h9_ships_room_wait, arp_h9_ships_scuttle, arp_h9_ships_scuttle_pct,
     arp_h9_ships_scuttle_scrap, arp_h9_ships_smuggle, arp_h9_ships_travel, arp_h9_ships_trip_fuel, arp_h9_ships_trip_wait.
     Factions and banks: arp_h9_bank_window, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
+    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_innocent, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
+    arp_h9_ranks_wanted, arp_h9_ranks_window.
     Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_civil, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
     arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_reward, arp_h9_wanted_sink.
     Patrols' law: arp_h9_law_contraband, arp_h9_law_dealers, arp_h9_law_fine, arp_h9_law_maps, arp_h9_law_take.

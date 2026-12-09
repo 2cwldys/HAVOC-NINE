@@ -37,9 +37,9 @@ inline void RankList(h9fac::RankModel& m, const RankDefs* d, int n, int base, co
 		To(m, Msg().Byte(2).Byte((int)i).Str(names[i]));
 }
 
-inline h9fac::RankModel::Event RankState(h9fac::RankModel& m, int flags, int rep, int own, int strikes, int every, int hours, const char* side, const char* job)
+inline h9fac::RankModel::Event RankState(h9fac::RankModel& m, int flags, int rep, int own, int strikes, int every, const char* why, const char* side, const char* job)
 {
-	return To(m, Msg().Byte(3).Byte(flags).Long(rep).Byte(own).Byte(strikes).Byte(every).Short(hours).Str(side).Str(job));
+	return To(m, Msg().Byte(3).Byte(flags).Long(rep).Byte(own).Byte(strikes).Byte(every).Str(side).Str(job).Str(why));
 }
 inline void RankMsr(h9fac::RankModel& m) { RankList(m, RANKS_MSR, 13, 0, {"The Ministry", "Medical Division"}); }
 inline void RankIns(h9fac::RankModel& m) { RankList(m, RANKS_INS, 8, 13, {}); }

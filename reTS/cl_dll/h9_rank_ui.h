@@ -3,14 +3,14 @@
 // rank, and every ladder of that side from its lowest rank to its highest. With no engine: h9_faction.cpp gives it its panel, the mouse and
 // the keys, tests\test_ranks.cpp tests it. It is drawn, moved and sized as the bank window.
 //
-// The server (ARP_H9Ranks, arp_h9_ranks_window) sends the message H9RankWin to a game whose userinfo key _h9rank is 1 and takes the commands
+// The server (ARP_H9Ranks, arp_h9_ranks_window) sends the message H9RankWin to a game whose userinfo key _h9rank is 2 and takes the commands
 // "h9rank take <line>" and "h9rank close" back. "take" is a wish: the place, the membership and the reputation are looked at there. The
 // message, its first byte the op:
 //   1 LINES   byte (1: the first of a new list), byte how many, then each: byte its line, byte its ladder, long the reputation it needs,
 //             long its pay an hour, string the job. Lowest rank first, ladder after ladder
 //   2 LADDER  byte the ladder, string its name
 //   3 STATE   byte flags (RF_*), long reputation, byte the line that is his rank (255: none is), byte innocents killed, byte how many cost a
-//             rank (0: none do), short hours until a dismissed member is taken back, string the side, string his job
+//             rank (0: none do), string the side, string his job, string why the side does not take him in (empty: it does, or he is a member)
 //   4 NOTE    byte (1: it was refused), string: what the server has to say
 //   5 CLOSE
 #pragma once
@@ -42,8 +42,8 @@ struct RankModel
 	int lines;
 	RankLine list[RANK_LINES];
 	char ladder[RANK_LINES][RANK_NAME];
-	int flags, rep, own, strikes, every, hours;
-	char side[40], job[RANK_NAME];
+	int flags, rep, own, strikes, every;
+	char side[40], job[RANK_NAME], why[128];
 	char note[NOTE_LEN];
 	bool refused;
 	float noteAt;
@@ -125,10 +125,11 @@ struct RankModel
 		}
 		case 3:
 		{
-			char title[sizeof(side)], post[sizeof(job)];
-			const int f = r.Byte(), reputation = r.Long(), line = r.Byte(), killed = r.Byte(), cost = r.Byte(), wait = r.Short();
+			char title[sizeof(side)], post[sizeof(job)], reason[sizeof(why)];
+			const int f = r.Byte(), reputation = r.Long(), line = r.Byte(), killed = r.Byte(), cost = r.Byte();
 			r.String(title, sizeof(title));
 			r.String(post, sizeof(post));
+			r.String(reason, sizeof(reason));
 			if (r.Bad())
 				break;
 			const bool up = !open && (f & RF_OPEN) != 0;
@@ -137,9 +138,9 @@ struct RankModel
 			own = line;
 			strikes = killed;
 			every = cost;
-			hours = wait;
 			snprintf(side, sizeof(side), "%s", title);
 			snprintf(job, sizeof(job), "%s", post);
+			snprintf(why, sizeof(why), "%s", reason);
 			if (up)
 				note[0] = 0;
 			open = open || up;
@@ -255,7 +256,7 @@ public:
 		Label(28, half, "YOUR RANK", m.Member() ? m.job : "Not a member", m.Member() ? TXT : DET);
 		Label(40 + half, half, "YOUR REPUTATION", s, TXT);
 		if (Reason(m, s, sizeof(s)))
-			Strip(138, right, s, WARN);
+			Strip(132, right, s, WARN, 42);
 		else
 			Progress(m, right);
 
@@ -282,10 +283,8 @@ public:
 	// Why he can take none: in the place of the bar
 	static bool Reason(const RankModel& m, char* out, int size)
 	{
-		if (m.hours > 0 && !m.Member())
-			snprintf(out, size, "You were dismissed for killing innocents. The recruiters do not take you back for another %d hour%s.", m.hours, m.hours == 1 ? "" : "s");
-		else if (!m.Member())
-			snprintf(out, size, "The ranks are for members. Join first.");
+		if (!m.Member())
+			snprintf(out, size, "%s", m.why[0] ? m.why : "The ranks are for members. Join first.");
 		else if (m.own == RANK_NONE)
 			snprintf(out, size, "Your rank was given to you by your superiors. Only they can change it.");
 		else
@@ -383,10 +382,14 @@ private:
 		}
 	}
 
-	void Strip(float y, float right, const char* s, const Col& c)
+	// high 42: room for a text of two lines
+	void Strip(float y, float right, const char* s, const Col& c, float high = 28)
 	{
-		Box(28, y, right - 28, 28, NIGHT, 190, c);
-		Text(40, y + 6, s, c, F12, right - 52);
+		Box(28, y, right - 28, high, NIGHT, 190, c);
+		if (high > 28 && m_c->TextW(F12, s) > (int)((right - 52) * m_s))
+			Wrapped(40, y + 5, s, c, F12, right - 52, 16);
+		else
+			Text(40, y + high / 2 - 8, s, c, F12, right - 52);
 	}
 };
 } // namespace h9fac
