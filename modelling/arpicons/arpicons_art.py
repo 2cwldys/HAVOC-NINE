@@ -614,6 +614,20 @@ def ammo(p, label, case=GOLD, tip=(206, 116, 64), shell=False):
     p.text(16 - w / 2.0, 21.8, label, BLACK, 4.0)
 
 
+def cell_ammo(p, label, glow, hot):
+    """Energy cells (the laser rifle's plasma cells, the red laser MG42's cells): a crate of three capsules, lit in the kind's colour."""
+    p.rect(4, 16.4, 28, 29.5, (98, 114, 72), r=1.6)
+    p.rect(4, 16.4, 28, 19.6, (74, 88, 52), ol=OL, w=0.6)
+    for k in range(3):
+        x = 8 + k * 6.2
+        p.rect(x, 5.6, x + 4.4, 17, (52, 58, 72), r=1.2, ol=OL, w=0.6)
+        p.rect(x + 0.9, 7.2, x + 3.5, 15.4, glow, r=0.8, w=0.5)
+        p.rect(x + 1.5, 8.0, x + 2.9, 11.2, hot, r=0.5, w=0.4)
+    p.rect(7, 21, 25, 28, (232, 228, 202), ol=OL, w=0.5)
+    w = p.text_w(label, 4.0)
+    p.text(16 - w / 2.0, 21.8, label, BLACK, 4.0)
+
+
 ICONS = {
     # Ammunition
     ".22 Hornet Ammo": lambda p: ammo(p, ".22"),
@@ -1044,6 +1058,10 @@ LATER = {
     "Cloaking Device": cloaking_device,
     # Water (ARP_HungerMod, arp_h9_water)
     "Water Bottle": water_bottle,
+    # Ammunition of H9's guns (ARP_TS: calibers 14 to 16)
+    "7.62x25mm Ammo": lambda p: ammo(p, "7.62x25", tip=(206, 116, 64)),
+    "Plasma Cells Ammo": lambda p: cell_ammo(p, "PLASMA", (86, 190, 255), (220, 246, 255)),
+    "Red Energy Cells Ammo": lambda p: cell_ammo(p, "RED", (230, 52, 48), (255, 190, 170)),
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
