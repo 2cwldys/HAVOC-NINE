@@ -84,6 +84,7 @@ stock Float:Wx_Cos(Float:v)
 #define BLEND_SAND    60      // ... the same, into a sandstorm or out of one
 #define MAP_HOLDS     1200    // seconds a map's wish lasts, and one weather of its list, at h9_weather_rate 1
 #define SEND_GAP      60      // seconds between two messages about small changes
+#define LYING_STEP    0.04    // the snow or the water that lies has changed by this much: the games are told
 #define TASK_TICK     88100
 #define TASK_SEND     88200   // + slot
 #define TASK_TRIGGERS 88101
@@ -134,6 +135,7 @@ new g_place_key[40];          // what it was made from
 new g_from[WXO_SIZE], g_to[WXO_SIZE];
 new g_changed_at, g_blend, g_sent_at;
 new Float:g_snow, Float:g_wet;
+new Float:g_snow_sent, Float:g_wet_sent; // as the games were last told
 new g_hand = -1, g_hand_until; // a look set by command, and until when (0: until told otherwise)
 new g_wish = -1, g_wish_until; // ... the map or a script asked for
 new g_list[MAXLIST], g_list_num; // the looks of the worldspawn's list
@@ -398,6 +400,8 @@ send_all(seconds)
 		}
 	}
 	g_sent_at = get_systime();
+	g_snow_sent = g_snow;
+	g_wet_sent = g_wet;
 }
 
 /* ---- the weather --------------------------------------------------------- */
@@ -478,6 +482,13 @@ public task_tick()
 
 	if (!differs(next, hand || get_systime() - g_sent_at >= SEND_GAP))
 	{
+		// the weather stays, what lies on the ground does not
+		if (floatabs(g_snow - g_snow_sent) >= LYING_STEP || floatabs(g_wet - g_wet_sent) >= LYING_STEP)
+		{
+			new sent_at = g_sent_at;
+			send_all(max(g_blend - (get_systime() - g_changed_at), 0));
+			g_sent_at = sent_at;
+		}
 		return;
 	}
 	new current[WXO_SIZE];
