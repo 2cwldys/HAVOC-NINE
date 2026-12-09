@@ -696,7 +696,8 @@ Made by others and merged; not tried in a game yet:
   BUILT     Gore at deaths and on bodies: limbs, heads, pools; green or yellow for mutants, oil for droids, none for mechs
             (COMMANDS.txt, GORE).
   BUILT     Weather by season where the sky is open: rain, snow, breath, fog. Not in space (COMMANDS.txt, WEATHER).
-  STARTED   Snow and water that gather on the ground with the new renderer, and footprints.
+  BUILT     Snow and water that gather on the ground with the new renderer, and footprints (h9_nr_ground). Not seen in a game yet.
+  STARTED   Snow and water on player models: snow gathers on shoulders and head and comes off when they move, rain wets them and splashes.
   BUILT     Ways from one adventure map to another, after Master Sword Classic's, with a purple glow. A ship in orbit
             stays yours.
   STARTED   h9_tsrp_spaceport_benchmark: a map with its source that shows the limits for ships, with an NPC who explains.
