@@ -24,8 +24,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 00:35 is both targets (item 94)
                 the build of 2026-12-09 01:28 is both targets (item 95)
                 the build of 2026-12-09 02:18 is both targets (item 96)
-Size          : 2411520 bytes
-SHA256        : 6002A81AC13080510D9C1DCA719383AAADDFE7B6B4B58A2F0C73083C3EFB7E9A
+Size          : 2413056 bytes
+SHA256        : 948BAC6AD455A73CAF24E0B58A6901E823A011917875885189E6EA5DB1DA6368
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1649,3 +1649,15 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     a line instead of 3; a cancel that is still draining is waited for. Tests: tests/ttsfallback_test.cpp. Not heard in a game.
 
     client.dll MD5 : 2d4b9509348330ede182e6dc8a6c09b7
+
+99. A body keeps its player's look after he leaves (2026-12-09, after item 98)
+
+    StudioModelRenderer.cpp: the server's H9Corpse note
+    (model, colours, skin, body) is no longer used up by the first draw. The look kept for a body (H9BodyLook) was keyed by the body's
+    animtime as well, so it was made again whenever that moved, and by then the slot was empty or another player's: the body of a bot
+    that left (the five-star hunters) turned into the default model after a while. Now a body whose key moves keeps the look it had a
+    moment ago, and the note stays for 30 minutes, is bound to the player whose body drew by it first, and is replaced by a newer note
+    for the same entity. Also h9_handsbake.cpp: the browser build has no worker thread and no exceptions, so the hands bake is off
+    there (#ifdef __EMSCRIPTEN__); the PC build is unchanged.
+
+    client.dll MD5 : 8cf810d95764187162701d4a4d12b583

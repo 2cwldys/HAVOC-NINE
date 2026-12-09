@@ -86,9 +86,12 @@ struct H9CorpseNote
 	char model[32];
 	int top, bottom, skin, body;
 	float at;
+	int player; // the player whose body drew by it first (0 until then): the note is not another player's
 };
 static H9CorpseNote s_corpseNotes[16];
-const float CORPSE_NOTE_SECONDS = 90.0f; // a note not used by then belongs to a body that is gone
+// A note stays as long as a body of roleplay may lie (it carries what its player had, minutes): it is not used up by the first draw, because
+// the look kept for the body is built again whenever the body's draw key moves, and by then its slot may be nobody's
+const float CORPSE_NOTE_SECONDS = 1800.0f;
 
 static int MsgFunc_H9Corpse(const char* pszName, int iSize, void* pbuf)
 {
@@ -120,8 +123,15 @@ static int MsgFunc_H9Corpse(const char* pszName, int iSize, void* pbuf)
 		return 1;
 	H9CorpseNote* use = &s_corpseNotes[0];
 	for (H9CorpseNote& c : s_corpseNotes)
+	{
+		if (c.entity == n.entity)
+		{
+			use = &c;
+			break;
+		}
 		if (c.at < use->at)
 			use = &c;
+	}
 	*use = n;
 	return 1;
 }
@@ -137,6 +147,8 @@ static H9BodyLook* s_bodyLook; // the body that is being drawn
 static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now)
 {
 	H9BodyLook* use = &s_bodyLooks[0];
+	H9BodyLook was;
+	memset(&was, 0, sizeof(was));
 	for (H9BodyLook& b : s_bodyLooks)
 	{
 		if (b.entity == ent->index && b.player == player && b.animtime == ent->curstate.animtime)
@@ -144,6 +156,9 @@ static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now
 			b.seen = now;
 			return &b;
 		}
+		// the same body a moment ago, whose draw key has moved: it keeps the look it had
+		if (b.entity == ent->index && b.player == player && b.model != NULL && now - b.seen < 5.0f && b.seen >= was.seen)
+			was = b;
 		if (b.seen < use->seen)
 			use = &b;
 	}
@@ -155,23 +170,32 @@ static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now
 	use->top = use->bottom = 0;
 	use->noted = false;
 	use->skin = use->body = 0;
-	for (H9CorpseNote& n : s_corpseNotes)
+	if (was.model != NULL)
 	{
-		if (n.entity != ent->index || n.model[0] == 0)
-			continue;
-		if (now - n.at < CORPSE_NOTE_SECONDS)
-		{
-			char path[96];
-			snprintf(path, sizeof(path), "models/player/%s/%s.mdl", n.model, n.model);
-			use->model = IEngineStudio.Mod_ForName(path, false);
-			use->top = n.top;
-			use->bottom = n.bottom;
-			use->skin = n.skin;
-			use->body = n.body;
-			use->noted = use->model != NULL;
-		}
-		n.entity = 0;
-		break;
+		use->model = was.model;
+		use->top = was.top;
+		use->bottom = was.bottom;
+		use->skin = was.skin;
+		use->body = was.body;
+		use->noted = was.noted;
+		return use;
+	}
+	H9CorpseNote* note = NULL;
+	for (H9CorpseNote& n : s_corpseNotes)
+		if (n.entity == ent->index && n.model[0] != 0 && (note == NULL || n.at > note->at))
+			note = &n;
+	if (note != NULL && now - note->at < CORPSE_NOTE_SECONDS && (note->player == 0 || note->player == player))
+	{
+		char path[96];
+		snprintf(path, sizeof(path), "models/player/%s/%s.mdl", note->model, note->model);
+		use->model = IEngineStudio.Mod_ForName(path, false);
+		use->top = note->top;
+		use->bottom = note->bottom;
+		use->skin = note->skin;
+		use->body = note->body;
+		use->noted = use->model != NULL;
+		if (use->noted)
+			note->player = player;
 	}
 	return use;
 }
