@@ -57,6 +57,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_ground` | `1` | h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
 | `h9_nr_ground_rain` | `0` | h9_nr_ground: rain falling now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
 | `h9_nr_ground_ready` | `0` | h9_nr_ground: the ground is drawn with what lies on it (the renderer sets it) | `engine-h9-weather.patch` |
+| `h9_nr_ground_sand` | `0` | h9_nr_ground: sand lying now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
 | `h9_nr_ground_snow` | `0` | h9_nr_ground: snow lying now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
 | `h9_nr_ground_water` | `0` | h9_nr_ground: water lying now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
 | `h9_nr_ground_weather` | `0` | h9_nr_ground: this map has weather (the game sets it) | `engine-h9-weather.patch` |
