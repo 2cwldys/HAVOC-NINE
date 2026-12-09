@@ -19,10 +19,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-11-09 04:45 is both (changes 12 to 14); the build of 2026-11-09 05:49 is target hl alone (change 15); the build of 2026-11-09 07:42 is target hl alone (change 16); the build of 2026-11-10 01:16 is target hl alone (change 17); the build of 2026-11-14 is both (change 20); the build of 2026-12-01 is target hl alone (change 21); the build of 2026-12-03 is both (change 22); the builds of 2026-12-05 are both (changes 23 and 24); the build of 2026-12-06 after the merge with upstream is both, cmake --build reTS\build-win32 --config Release (change 25)
                 the build of 2026-12-08 is both (changes 26 to 36)
                 the build of 2026-12-08 19:39 is both (changes 37 to 39)
-Size          : 1247232 bytes
-SHA256        : D1A18D21B8513D10F61F406BAAD6CD29AB160DEE63C0A0CE44EC2626B4A4F192
-client.dll    : 2255360 bytes (its own client.dll.patch)
-SHA256        : F7C70E12C989DF95120336C98079924A2FADD960DBFC62C2155A26FE74EFBDFA
+                the build of 2026-12-08 21:07 is both (change 40)
+Size          : 1247744 bytes
+SHA256        : B906EE35B58A38184841BECB2CA2E05ED385A9F017A033CCF3B96FE509459618
+client.dll    : 2305024 bytes (its own client.dll.patch)
+SHA256        : B61354845535DB3C9F38487603E7EB85F9F78FE64CD1AD03D615CA28168DB98F
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -534,6 +535,16 @@ What the source build contains, beyond the release DLL
    Items 37 to 39 are one build, with the client of client.dll items 80 to 84. The Linux ts_i386.so is not rebuilt in this change.
 
     mp.dll MD5 : 9f9730c1714f75981c68a2d2957dc31d
+
+40. Objects only real players push (2026-12-08, after item 39)
+
+   dllsunc_break.cpp, with a call each in game.cpp and world.cpp: the cvar h9_push_players names places of a map, and the func_pushable
+   that stands over one when the map starts is moved by real players alone, not by bots or monsters. Empty at each map start: a map's own
+   config sets it. Empty, nothing changes.
+
+   One build with the client of client.dll items 87 to 89. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 1968a750e65f4bd2c38b154d39dd3a17
 
 Building and deploying
 ----------------------

@@ -16,8 +16,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 19:01 is target client alone (items 73 to 79)
                 the build of 2026-12-08 19:40 is both targets (items 80 to 84)
                 the build of 2026-12-08 20:06 is target client alone (items 85 and 86)
-Size          : 2267136 bytes
-SHA256        : 14F8583A788CD6BD544506379443E29733E9B569D72792EB6CA4B7F0FBBF342D
+                the build of 2026-12-08 21:07 is both targets (items 87 to 89)
+Size          : 2305024 bytes
+SHA256        : B61354845535DB3C9F38487603E7EB85F9F78FE64CD1AD03D615CA28168DB98F
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1553,3 +1554,22 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     Items 85 and 86 are one build. mp.dll is not rebuilt for it.
 
     client.dll MD5 : d558173fae905b49fd2b9c4eb5eb7e43
+
+87. Snow and water on people and creatures (2026-12-08, after item 86)
+
+    h9_weather_body.inl and h9_weather_body_calc.h, called from h9_weather.cpp; ts_particles.cpp tells it of a hit. How much of both is
+    on a body, for the new renderer (h9_nr_wetmodels, engine-h9-weather.patch), and what falls and drips off it.
+
+88. Sandstorms (2026-12-08, after item 87)
+
+    h9_weather_sand.inl and h9_weather_sand_calc.h, called from h9_weather.cpp: the flying sand, its fog and its sounds, when the plugin
+    h9_weather says sandstorm.
+
+89. Nothing over a cloaked player's head (2026-12-08, after item 88)
+
+    H9_IsCloaked in h9_chatbubble.cpp, asked by voice_status.cpp and h9_weather.cpp too: no speech bubble, no voice icon and no breath of
+    a player drawn in the cloak's look.
+
+    Items 87 to 89 are one build, with the mp.dll of its item 40.
+
+    client.dll MD5 : 039eae19996042346acbd4fc2ac7bd9d
