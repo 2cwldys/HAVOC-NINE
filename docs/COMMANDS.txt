@@ -3391,6 +3391,10 @@
        1: under a holder other than the Ministry the plaque of a cop property shows the holder's words (siege.ini): the heading of the properties of [names], "Affiliation: <affiliation>" and
        "Restricted: <who> only" (<headwho> at the throne room), and the two Xenon clerks of the [names] npc rows carry the holder's names. Under the Ministry the .sql's words stand.
        0: the .sql's words; the clerks get their own names back within a second.
+   arp_h9_holder_recruit  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: a town's recruiting offices (the [names] npc rows of siege.ini marked by a recruiter line: the three MSR Recruiting Officers of h9_tsrp_hive) recruit for the faction that
+       holds the town: the holder's name, the model and the job of its [faction] recruit line (the Insurrection: Recruit). Under the Proletarians the office says the town's claimant
+       hires; under a player-made faction, ask its leaders. The Insurrection's own hidden offices are not listed and always recruit for it. 0: every office recruits for its own faction.
    arp_h9_holder_hud  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: a player in a town reads "Held by: <the holder's name>" under the Location line of the HUD ("Ministry of Defense", "Insurgent Headquarters", "Labor Protection"), with " (sieged)"
        while the town is in siege. 0: no line.

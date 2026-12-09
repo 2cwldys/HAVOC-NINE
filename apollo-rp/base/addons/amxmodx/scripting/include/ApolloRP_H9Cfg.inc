@@ -102,6 +102,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_holder_names","0"},
 	{"arp_h9_holder_hud","0"},
 	{"arp_h9_holder_hire","0"},
+	{"arp_h9_holder_recruit","0"},
 	{"arp_h9_siege_alarm","0"},
 	{"arp_h9_siege_bots","0"},
 	{"arp_h9_stories","0"},

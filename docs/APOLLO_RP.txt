@@ -542,6 +542,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     town hires (53)                                  arp_h9_holder_names (1),               cores' two questions get no answer (stock)
                                                      arp_h9_holder_hud (1),
                                                      arp_h9_holder_hire (1),
+                                                     arp_h9_holder_recruit (1),
                                                      arp_h9_cops_pro ("o"); siege.ini
     ARP_SiegeAlarm: the siege mode's siren and a     arp_h9_siege_alarm (1),                arp_h9_siege_alarm 0: no siren, no banner, no
     banner while a town is in siege; the roam        arp_h9_siege_alarm_vol (0.3),          task (a running one stops within a second).

@@ -1876,6 +1876,44 @@ bool:RecruitTakes(id,Team,Why[128])
 	return callfunc_end() != 0
 }
 
+// the job this office offers (Results[0]): npcs.ini's hirejob, or under a town's holder the holder's (ARP_SiegeDoors, arp_h9_holder_recruit). false: none, and he is told why
+bool:RecruitJob(id,Npc,Ent,Results[1])
+{
+	new Job[33],Why[128],Plugin = is_plugin_loaded("ARP_SiegeDoors.amxx",true),Temp[2],Status[16],Got
+	copy(Job,32,g_HireJob[Npc])
+
+	if(Plugin >= 0)
+	{
+		get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+		if((equal(Status,"running") || equal(Status,"debug")) && callfunc_begin("SD_RecruitJob","ARP_SiegeDoors.amxx") == 1)
+		{
+			new Theirs[33]
+			callfunc_push_int(Ent)
+			callfunc_push_array(Theirs,sizeof Theirs,true)
+			callfunc_push_int(charsmax(Theirs))
+			callfunc_push_array(Why,sizeof Why,true)
+			callfunc_push_int(charsmax(Why))
+			Got = callfunc_end()
+			if(Got == 1)
+				copy(Job,32,Theirs)
+		}
+	}
+
+	if(Got == 2)
+	{
+		client_print(id,print_chat,"[ARP] %s",Why)
+		return false
+	}
+
+	if(!Job[0] || !ARP_FindJobId(Job,Results,1))
+	{
+		client_print(id,print_chat,"[ARP] This office has no post to offer.")
+		return false
+	}
+
+	return true
+}
+
 public RecruiterHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
@@ -1896,11 +1934,8 @@ Recruiter(id,Ent)
 	}
 
 	new Results[1]
-	if(!g_HireJob[Npc][0] || !ARP_FindJobId(g_HireJob[Npc],Results,1))
-	{
-		client_print(id,print_chat,"[ARP] This office has no post to offer.")
+	if(!RecruitJob(id,Npc,Ent,Results))
 		return
-	}
 
 	// short lines: the menu panel cuts a line at about 30 characters
 	new JobName[33],Line[96]
@@ -1963,11 +1998,8 @@ public RecruiterMenuHandle(id,Menu,Item)
 	}
 
 	new Npc = g_CurNpc[id],Results[1]
-	if(!g_HireJob[Npc][0] || !ARP_FindJobId(g_HireJob[Npc],Results,1))
-	{
-		client_print(id,print_chat,"[ARP] This office has no post to offer.")
+	if(!RecruitJob(id,Npc,g_CurNpcId[id],Results))
 		return
-	}
 
 	if(Item == 2)
 	{

@@ -189,6 +189,7 @@ Each feature has its own cvar. The plugin's own default is the stock off; the se
   arp_h9_holder_doors             0 / 1       the cop doors follow the town's holder and its claimant
   arp_h9_holder_names             0 / 1       the plaques and the two Xenon clerks name the holder
   arp_h9_holder_hud               0 / 1       the "Held by:" line on the HUD
+  arp_h9_holder_recruit           0 / 1       a town's recruiting offices recruit for its holder
   arp_h9_holder_hire              0 / 1       the claimant of a Proletarian town hires the eight jobs
   arp_h9_cops_pro                 "o" / "o"   the Proletarians' cop letters
   arp_h9_siege_alarm              0 / 1       the siren and the banner
