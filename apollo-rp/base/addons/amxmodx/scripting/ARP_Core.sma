@@ -3693,6 +3693,15 @@ H9_PlaqueDoor(id,Property,Door)
 		H9_PlaqueAdd(HUDK_PLAQUE_HINT,"Say /buy to purchase")
 }
 
+// H9: whether an entity is an NPC of an adventure story that talks (msscript's quests.cpp marks its noise1 ms_talk)
+H9_IsStoryNpc(Index)
+{
+	static Mark[8]
+	entity_get_string(Index,EV_SZ_noise1,Mark,7)
+
+	return equal(Mark,"ms_talk")
+}
+
 // An NPC: its name, its role from the handler its plugin gave it (ARP_NPCs: shop, bank, doctor, gun shop, ATM), and how to use it. The property its npcs.ini block names
 // takes the profit of its sales (ARP_GetNpcProperty) and is not on the plaque: an NPC has no owner.
 H9_PlaqueNpc(Index)
@@ -4362,6 +4371,27 @@ GetMsg(id,Index)
 			entity_get_string(Index,EV_SZ_noise1,Name,32)
 
 			format(Message,127,"%s^nPress use (default e) to use",Name)
+
+			UTIL_ARP_ClientPrint(id,"%s",Message)
+		}
+	}
+	// H9: an NPC of an adventure story (msscript: its noise1 says ms_talk, its noise2 is its name)
+	else if(equal(Classname,"info_target") && H9_IsStoryNpc(Index))
+	{
+		entity_get_string(Index,EV_SZ_noise2,Name,32)
+		if(Panel)
+		{
+			g_PlaqueNum = 0
+			H9_PlaqueAdd(HUDK_PLAQUE,"%s",Name)
+			H9_PlaqueAdd(HUDK_PLAQUE_HINT,"Press use (default e) to talk")
+			H9_PlaqueSend(id)
+
+			g_PlaqueKey[id] = Index
+			g_PlaqueAt[id] = get_gametime()
+		}
+		else
+		{
+			format(Message,127,"%s^nPress use (default e) to talk",Name)
 
 			UTIL_ARP_ClientPrint(id,"%s",Message)
 		}

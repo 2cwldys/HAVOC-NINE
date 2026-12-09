@@ -131,15 +131,33 @@ void MSQuests_Left(edict_t *pEdict)
 // Where an NPC's feet go: on the floor under its spot, found from up to FLOOR_REACH above (no higher than the ceiling) to as far below,
 // so that a spot written at the foot of steps or a raised floor still stands it on them; the spot itself when no floor is found
 #define FLOOR_REACH 96.0f
+static const char s_TalkMark[] = "ms_talk"; // in the noise1 of a story's NPC (MAKE_STRING: the plugin's own text, good on every map)
 static Vector OnFloor(const Vector &At)
 {
+	// a spot inside a step or a raised floor of the world: from the first open point above it
+	Vector Start = At;
+	for (float Lift = 8; Lift <= FLOOR_REACH && POINT_CONTENTS(Start) == CONTENTS_SOLID; Lift += 8)
+		Start = At + Vector(0, 0, Lift);
 	TraceResult Up, Down;
-	TRACE_LINE(At + Vector(0, 0, 1), At + Vector(0, 0, FLOOR_REACH), ignore_monsters, NULL, &Up);
+	TRACE_LINE(Start + Vector(0, 0, 1), At + Vector(0, 0, FLOOR_REACH), ignore_monsters, NULL, &Up);
 	Vector From = Up.vecEndPos - Vector(0, 0, 1);
 	TRACE_LINE(From, At - Vector(0, 0, FLOOR_REACH), ignore_monsters, NULL, &Down);
 	if (Down.fStartSolid || Down.fAllSolid || Down.flFraction >= 1.0f)
 		return At;
 	return Down.vecEndPos;
+}
+
+// A player model's origin is in its middle, PLAYER_MID above its feet, where a monster's is at its feet: an NPC that wears one is raised by
+// that much, its box with it, so that it stands on the floor and is not drawn half in it
+#define PLAYER_MID 36.0f
+static void StandOn(CMSMonster *pNPC, const Vector &Feet)
+{
+	const char *pszModel = pNPC->pev->model ? STRING(pNPC->pev->model) : "";
+	if (strnicmp(pszModel, "models/player/", 14))
+		return;
+	Vector Mins = pNPC->pev->mins, Maxs = pNPC->pev->maxs;
+	UTIL_SetSize(pNPC->pev, Vector(Mins.x, Mins.y, Mins.z - PLAYER_MID), Vector(Maxs.x, Maxs.y, Maxs.z - PLAYER_MID));
+	UTIL_SetOrigin(pNPC->pev, Feet + Vector(0, 0, PLAYER_MID));
 }
 
 // The map's NPCs, each put back where it belongs when it is gone. Nothing hurts them: their scripts say invincible, and the
@@ -154,7 +172,10 @@ static void Stand()
 		if (pEnt)
 			UTIL_Remove(pEnt);
 		msbookspot_t &Spot = g_MSBook.Spots[s_Here[i]];
-		CMSMonster *pNPC = MSHost_SpawnMonster(Spot.Script.c_str(), OnFloor(Spot.Origin), Vector(0, Spot.Yaw, 0));
+		Vector Feet = OnFloor(Spot.Origin);
+		CMSMonster *pNPC = MSHost_SpawnMonster(Spot.Script.c_str(), Feet, Vector(0, Spot.Yaw, 0));
+		if (pNPC)
+			StandOn(pNPC, Feet);
 		s_Standing[i].NPC = pNPC;
 		if (!pNPC)
 		{
@@ -169,6 +190,7 @@ static void Stand()
 		{
 			pEnt->pev->takedamage = DAMAGE_NO;
 			SetBits(pEnt->pev->flags, FL_GODMODE);
+			pEnt->pev->noise1 = MAKE_STRING(s_TalkMark); // Apollo RP's plaque: its name (noise2, botfoes.cpp) and "press use to talk"
 		}
 }
 
