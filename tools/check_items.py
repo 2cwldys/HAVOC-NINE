@@ -218,6 +218,14 @@ def entries_of(text, resolved=False):
     return out
 
 
+def without_gear(block):
+    """a shop's lines up to the note on the adventure's gear (ammo_special#0 and the like: no registered item), which ends the list"""
+    for k, b in enumerate(block):
+        if b.strip().startswith("Gear of the adventure"):
+            return block[:k]
+    return block
+
+
 def roles_of_content(lines):
     roles, i = {}, 0
     while i < len(lines):
@@ -233,7 +241,7 @@ def roles_of_content(lines):
             block.append(lines[j])
             j += 1
         if kind == "shop":
-            roles[role] = dict(kind=kind, sells=entries_of(" ".join(block), True))
+            roles[role] = dict(kind=kind, sells=entries_of(" ".join(without_gear(block)), True))
         elif kind == "doctor":
             text = " ".join([rest] + block)
             hm = re.search(r"Heal Me \$(\d+)", text)
@@ -274,7 +282,7 @@ def roles_of_doc(lines):
             block.append(sub[j])
             j += 1
         if kind == "shop":
-            roles[role] = dict(kind=kind, sells=entries_of(" ".join(block)))
+            roles[role] = dict(kind=kind, sells=entries_of(" ".join(without_gear(block))))
         elif kind == "doctor":
             hm = re.search(r"Heal Me \$(\d+)", " ".join(block))
             roles[role] = dict(kind=kind, heal=int(hm.group(1)) if hm else None, sells=entries_of(" ".join(b for b in block if not b.strip().startswith("Heal Me") and "then" not in b)))
@@ -328,7 +336,7 @@ for role in G.ROLE_ORDER:
 
 # not sold
 ns = cat["not_sold"]
-m = re.search(r"^\s+Not sold by any NPC:(.*)$", sec5, re.M)
+m = re.search(r"^\s+Not sold by any NPC:(.*(?:\n {4}\S.*)*)$", sec5, re.M)
 sentence = re.sub(r"\s+", " ", m.group(1)) if m else ""
 check(bool(sentence), "content: section 5 has a 'Not sold by any NPC' sentence")
 missing = [n for n in ns if n.lower() not in sentence.lower()]
@@ -339,7 +347,9 @@ check(not missing, "content: its 'Not sold by any NPC' sentence names all %d ite
 lead = [x.strip() for x in re.split(r",| and ", sentence.split("(")[0].replace("the six", ",")) if x.strip().rstrip(".")]
 extra = [x.rstrip(".") for x in lead if x.rstrip(".") and x.rstrip(".").lower() not in " ".join(ns).lower() and not x.lower().startswith("prohibited") and "gun" not in x.lower() and "above" not in x.lower()]
 check(not extra, "content: nothing in that sentence is sold by an NPC", ", ".join(extra))
-ND = [ln for ln in doc_lines if re.match(r"^    (Drugs|Other|Guns \(Prohibited\)|Their ammunition)\s", ln)]
+ns_start = next(i for i, ln in enumerate(doc_lines) if re.match(r"^\d+\. NOT SOLD BY ANY NPC$", ln))
+ns_end = next(i for i, ln in enumerate(doc_lines) if i > ns_start and re.match(r"^\d+\. ", ln))
+ND = [ln for ln in doc_lines[ns_start:ns_end] if re.match(r"^    \S.*?\s{2,}\S", ln)]
 doc_ns = []
 for ln in ND:
     doc_ns += [x.strip() for x in re.sub(r"^\s+\S.*?\s{2,}", "", ln).split(", ")]
