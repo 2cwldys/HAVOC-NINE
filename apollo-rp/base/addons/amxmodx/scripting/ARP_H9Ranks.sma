@@ -802,7 +802,7 @@ rank_say(id,bool:refused,const text[],any:...)
 	if(!g_WinUp[id])
 		return
 
-	message_begin(MSG_ONE,g_MsgRank,_,id)
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgRank,Float:{0.0,0.0,0.0},id)
 	write_byte(4)
 	write_byte(refused)
 	write_string(line)
@@ -887,7 +887,7 @@ win_shut(id,bool:tell)
 	if(!tell || !is_user_connected(id))
 		return
 
-	message_begin(MSG_ONE,g_MsgRank,_,id)
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgRank,Float:{0.0,0.0,0.0},id)
 	write_byte(5)
 	message_end()
 }
@@ -912,7 +912,7 @@ win_list(id,side)
 	for(new from;from < num || !from;from += WIN_LINES)
 	{
 		new to = min(from + WIN_LINES,num)
-		message_begin(MSG_ONE,g_MsgRank,_,id)
+		engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgRank,Float:{0.0,0.0,0.0},id)
 		write_byte(1)
 		write_byte(from ? 0 : 1)
 		write_byte(to - from)
@@ -937,7 +937,7 @@ win_list(id,side)
 		if(g_Rank[i][RK_NEED] || !g_Rank[i][RK_LADDER])
 			continue
 
-		message_begin(MSG_ONE,g_MsgRank,_,id)
+		engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgRank,Float:{0.0,0.0,0.0},id)
 		write_byte(2)
 		write_byte(at)
 		write_string(g_Rank[i][RK_LADDER])
@@ -970,7 +970,7 @@ win_state(id,flags)
 	if(now[W_WHY])
 		H9Rank_Join(id,side,why,111)
 
-	message_begin(MSG_ONE,g_MsgRank,_,id)
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgRank,Float:{0.0,0.0,0.0},id)
 	write_byte(3)
 	write_byte(now[W_FLAGS])
 	write_long(now[W_REP])

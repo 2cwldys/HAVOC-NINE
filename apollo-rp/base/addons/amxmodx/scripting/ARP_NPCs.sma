@@ -1332,7 +1332,7 @@ BankShut(id,bool:Tell)
 	if(!Tell || !is_user_connected(id))
 		return
 
-	message_begin(MSG_ONE,g_MsgBank,_,id)
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgBank,Float:{0.0,0.0,0.0},id)
 	write_byte(3)
 	message_end()
 }
@@ -1355,7 +1355,7 @@ BankState(id,Flags)
 	g_BankWas[id] = Now
 	g_BankWas[id][0] &= ~16
 
-	message_begin(MSG_ONE,g_MsgBank,_,id)
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgBank,Float:{0.0,0.0,0.0},id)
 	write_byte(1)
 	write_byte(Now[0])
 	write_long(Now[1])
@@ -1379,7 +1379,7 @@ BankSay(id,bool:Refused,const Text[],any:...)
 	if(arp_credit_sign(id))
 		arp_credit_convert(Line,160,false)
 
-	message_begin(MSG_ONE,g_MsgBank,_,id)
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgBank,Float:{0.0,0.0,0.0},id)
 	write_byte(2)
 	write_byte(Refused)
 	write_string(Line)
