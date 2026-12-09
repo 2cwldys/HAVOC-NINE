@@ -118,15 +118,33 @@
 
   // ---- tabs --------------------------------------------------------------------------------------
 
-  const TABS = new Map(Object.entries({ reports: showReports, forum: showForum, accounts: showAccounts, needs: showNeeds, patchnotes: showPatchNotes, renames: showRenames, presence: showPresence, levels: showLevels, roleplay: showCentralAdmins, site: showSite, audit: showAudit }));
+  const TABS = ["reports", "forum", "accounts", "needs", "patchnotes", "renames", "presence", "levels", "roleplay", "site", "audit"];
+  // the view of each tab, named in the code: the tab from the address picks one of these, never a property by its name
+  function tabView(tab) {
+    switch (tab) {
+      case "reports": return showReports;
+      case "forum": return showForum;
+      case "accounts": return showAccounts;
+      case "needs": return showNeeds;
+      case "patchnotes": return showPatchNotes;
+      case "renames": return showRenames;
+      case "presence": return showPresence;
+      case "levels": return showLevels;
+      case "roleplay": return showCentralAdmins;
+      case "site": return showSite;
+      case "audit": return showAudit;
+      default: return null;
+    }
+  }
   // the tabs the forum module serves: without it they are neither shown nor opened
   const FORUM_TABS = ["reports", "forum", "needs", "patchnotes"];
 
   function open(tab) {
-    if (!TABS.has(tab) || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
+    if (!tabView(tab) || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
     for (const b of $("panelTabs").querySelectorAll("button")) b.setAttribute("aria-selected", b.getAttribute("data-tab") === tab ? "true" : "false");
-    for (const name of TABS.keys()) $("tab-" + name).hidden = name !== tab;
-    TABS.get(tab)($("tab-" + tab));
+    for (const name of TABS) $("tab-" + name).hidden = name !== tab;
+    const view = tabView(tab);
+    view($("tab-" + tab));
   }
 
   // ---- reports -------------------------------------------------------------------------------------
