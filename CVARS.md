@@ -919,7 +919,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### tsrp_roambots
 
-`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 56 cvars.
+`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 57 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -978,6 +978,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_use` | `1` | 1: +use (E) on a citizen gets a murmur from it, and it faces you a moment |
 | `tsrp_roambots_use_cooldown` | `8` | seconds before that citizen, or that player, has another |
 | `tsrp_roambots_walkup` | (empty) | set by the plugin for RCBot, not by hand: which bot is on its way to which player, as bot:player |
+| `tsrp_roambots_wanted` | `0` | 1: a bot of the Republic or the Insurrection attacks a player its faction wants on sight (ARP_H9Wanted), whatever his team, his own faction's included, until he is |
 | `tsrp_roambots_weapons` | `0` | 0: unarmed, and nothing picked up; 1: armed by RCBot as usual; it fights only with its hands [h9_tsrp_newbyzantium 0] |
 
 ### Apollo RP
@@ -1312,6 +1313,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_travel_got` | `-1` | 1 everything is written, 0 not yet, 2 nobody can travel now |
+
+#### ARP_H9Turrets
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Turrets.sma`. Config: `arp.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_turret_price` | `10000` | Its price at the recruiters |
+| `arp_h9_turrets` | `0` | 1 item: map change; off: live |
 
 #### ARP_H9Vault
 
