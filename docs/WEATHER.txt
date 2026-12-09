@@ -1,13 +1,15 @@
 WEATHER -- how it works, and what a map can do with it
 ======================================================
 
-Rain, snow, storms, fog and wind where the sky is open, the same for everybody on the server. Section 2 says how to turn it off for one map,
-section 3 how a map asks for its own. The cvars and commands are listed in COMMANDS.txt under WEATHER.
+Rain, snow, storms, fog, wind and, on sand maps, sandstorms where the sky is open, the same for everybody on the server.
+Section 2 says how to turn it off for one map, section 3 how a map asks for its own and how it gets sandstorms.
+The cvars and commands are listed in COMMANDS.txt under WEATHER.
 
 1. WHAT IT DOES
 ---------------
  * The weather follows the date and the place of the server: snow in a cold winter, storms in a warm summer. It goes on over a map change.
- * The nine kinds: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard.
+ * The ten kinds: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm. A sandstorm comes by itself only on a map
+   that turned it on (section 3).
  * You see drops, flakes, splashes, clouds, the light of far lightning, fog, and breath in the cold. You hear rain, wind and thunder, muffled
    under a roof.
  * Nothing falls where there is a roof overhead. A map where no player can stand under the sky shows no weather. Each game finds that out from
@@ -17,7 +19,7 @@ section 3 how a map asks for its own. The cvars and commands are listed in COMMA
  * It works on roleplay, adventure and match maps. In the match modes fewer flakes fall and footprints last 12 seconds.
 
  The whole server:   h9_weather 1 or 0, in configs\h9_weather.cfg. The plugin's own default is 0.
- One player:         cl_h9_weather 0 no rain or snow, 1 a third of it, 2 all. Fog and clouds are the same for everybody.
+ One player:         cl_h9_weather 0 no rain, snow or sand in the air, 1 a third of it, 2 all. Fog and clouds are the same for everybody.
  A player whose game does not know the weather, such as version 1.70, can play as before and sees none.
 
 2. NO WEATHER ON A MAP
@@ -50,6 +52,20 @@ section 3 how a map asks for its own. The cvars and commands are listed in COMMA
           h9_weather_map rain            rain for about 20 minutes, then by itself again
  Do not use h9_weather_force for one map: it stays on for the maps after it.
 
+ Sandstorms. They are off on every map until it turns them on. Either one is enough:
+   - as the server's host: the map's name on a line of its own in configs\h9_weather_sand.ini, like h9_weather_off.ini. The file names the maps
+     that stand on sand, each behind a semicolon: take the semicolon away to turn one on;
+   - as the mapper: the worldspawn key  h9_sandstorm  with the value  1.
+ On such a map:
+   - a sandstorm comes when the wind is strong, most in warm and dry months. It lasts up to an hour, about half an hour as a rule, and comes and
+     goes within 80 seconds;
+   - the rest of the time the sky is clear, or hazy with sand. The season brings no rain and no snow;
+   - sand streaks past with the wind and drifts over the ground, the sky and the fog take its colour, and the wind hisses. Under a roof there is
+     none, and the sound is muffled;
+   - it hurts nobody and slows nobody. It dries the ground. No sand stays lying.
+ In the match modes the fog of a sandstorm is never thicker than the other fogs there, and less than half of the sand flies.
+ Who asks for  sandstorm  by its name (h9_weather_set, h9_weather_map, the worldspawn's list, mstrig_weather) gets it on any map with weather.
+
  Inside the map. The names are those of Master Sword Classic, so a map made for it needs no change.
 
    worldspawn key  weather
@@ -66,12 +82,12 @@ section 3 how a map asks for its own. The cvars and commands are listed in COMMA
           weather/make_<name>            begins with that weather        weather/no_weather    always clear
 
    An entity named  weatherchange_<name>  is used when the weather becomes that, for example to open a shelter or ring a bell:
-          weatherchange_clear, _rain, _storm, _snow, _fog, and _fog_black and the other fogs named below
+          weatherchange_clear, _rain, _storm, _snow, _sandstorm, _fog, and _fog_black and the other fogs named below
           Drizzle counts as rain, light snow and a blizzard as snow, an overcast sky as clear.
 
  A script of the adventure calls  game_set_weather <name|auto> [lock].
 
- Besides the nine kinds, a map, a script and the host can ask for a coloured fog:
+ Besides the ten kinds, a map, a script and the host can ask for a coloured fog:
           fog_black, fog_white, fog_blue, fog_green, fog_red, fog_brown, and fog_thick
 
  A map with rain or snow of its own (a ts_particle or a sprite with rain or snow in its picture's name) keeps it. It is then always raining, or
@@ -79,7 +95,7 @@ section 3 how a map asks for its own. The cvars and commands are listed in COMMA
  the sound of rain, the weather adds no second one.
 
  Who goes first when several ask: the host (h9_weather_set, then h9_weather_force), a trigger or script of the map, the worldspawn's list, and
- last the season. Section 2 goes before all of them.
+ last the season, with the sandstorms of a sand map. Section 2 goes before all of them.
 
 4. HOW LONG SNOW AND WATER LIE
 ------------------------------
@@ -113,8 +129,9 @@ section 3 how a map asks for its own. The cvars and commands are listed in COMMA
 ----------------
  In the server's console, in your own console when you host the game, or by rcon. Players and admins cannot use these.
 
-          h9_weather_info                  the place, the weather now, and what lies on the ground
+          h9_weather_info                  the place, the weather now, what lies on the ground, and whether the map has sandstorms
           h9_weather_set storm 30          a storm for 30 minutes
+          h9_weather_set sandstorm 10      a sandstorm for 10 minutes, on any map with weather
           h9_weather_set auto              by itself again
           h9_weather_debug_snow "100"      all the snow lies; "0" none; "" as the weather has it
           h9_weather_debug_water "100"     the same for water
@@ -127,5 +144,5 @@ section 3 how a map asks for its own. The cvars and commands are listed in COMMA
  h9_weather.sma, include\h9_weather_calc.inc      what the weather is; the plugin
  reTS\cl_dll\h9_weather*                          what falls, the sounds, the fog, footprints; client.dll
  engine-h9-weather.patch                          the fog, and the snow and water on the ground; ref_gl.dll
- configs\h9_weather.cfg, h9_weather_off.ini, h9_weather_regions.ini
+ configs\h9_weather.cfg, h9_weather_off.ini, h9_weather_sand.ini, h9_weather_regions.ini
  modelling\make-weather-art.py                    makes the pictures and the sounds

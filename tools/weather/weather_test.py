@@ -45,14 +45,14 @@ static float Wx_Cos(float v) { return cosf(v); }
 @CALC@
 static int bad = 0;
 static void check(const char* what, bool ok) { printf("  %s %s\n", ok ? "ok  " : "FAIL", what); if (!ok) bad++; }
-const char* KIND[] = {"clear","overcast","fog","drizzle","rain","storm","light snow","snow","blizzard"};
+const char* KIND[] = {"clear","overcast","fog","drizzle","rain","storm","light snow","snow","blizzard","sandstorm"};
 const char* ZONE[] = {"polar","cold","temperate","oceanic","continental","mediterranean","desert","steppe","subtropical","monsoon","tropical"};
 const int Y2027 = 1798761600; // 2027-01-01 00:00 UTC
 static const int MDAYS[12] = {31,28,31,30,31,30,31,31,30,31,30,31};
 
 struct Year { float share[12][WX_KINDS]; float temp[12]; int lo, hi; int messages; float meanrun; };
 
-static Year Run(int zone, int south, float lon, int seed, int rate10, int years)
+static Year Run(int zone, int south, float lon, int seed, int rate10, int years, bool sand = false)
 {
 	Year y; memset(&y, 0, sizeof y); y.lo = 99; y.hi = -99;
 	int prev[WXO_SIZE], runs = 0, kind = -1, n = 0; memset(prev, 0, sizeof prev);
@@ -67,6 +67,7 @@ static Year Run(int zone, int south, float lon, int seed, int rate10, int years)
 				{
 					int o[WXO_SIZE];
 					Wx_At(zone, south, lon, t, rate10, seed, o);
+					if (sand) Wx_Sand(zone, south, t, rate10, seed, o);
 					y.share[m][o[WXO_KIND]]++; y.temp[m] += o[WXO_TEMP]; c++; n++;
 					if (o[WXO_TEMP] < y.lo) y.lo = o[WXO_TEMP];
 					if (o[WXO_TEMP] > y.hi) y.hi = o[WXO_TEMP];
@@ -142,12 +143,52 @@ int main()
 	{
 		int o[WXO_SIZE] = {0, 0, 0, 0, t0, 60, 0, 0};
 		Wx_Make(k, o);
-		if (o[WXO_KIND] != k || (k >= 6 && o[WXO_TEMP] > 0) || (k >= 3 && k <= 5 && o[WXO_TEMP] < 1) || (k >= 3) != (o[WXO_STRENGTH] > 0)) ok = 0;
+		if (o[WXO_KIND] != k || (k >= 6 && k <= 8 && o[WXO_TEMP] > 0) || (k >= 3 && k <= 5 && o[WXO_TEMP] < 1) || (k >= 3) != (o[WXO_STRENGTH] > 0)) ok = 0;
 		int r[WXO_SIZE], s[WXO_SIZE]; memcpy(r, o, sizeof o); memcpy(s, o, sizeof o);
 		Wx_Hold(WX_HOLD_RAIN, r); Wx_Hold(WX_HOLD_SNOW, s);
-		if (r[WXO_KIND] < 3 || r[WXO_KIND] > 5 || s[WXO_KIND] < 6) ok = 0;
+		if (r[WXO_KIND] < 3 || r[WXO_KIND] > 5 || s[WXO_KIND] < 6 || s[WXO_KIND] > 8) ok = 0;
 	}
 	check("every kind can be set by hand; a map's own rain holds it to rain, its own snow to snow", ok);
+	printf("a sand map (sandstorms turned on): the share of the time, percent\n");
+	float all[WXZ_COUNT], warmest = 0, coldest = 0, other = 0, lasts = 0;
+	for (int z = 0; z < WXZ_COUNT; z++)
+	{
+		Year y = Run(z, 0, 0, 900 + z, 10, 8, true);
+		all[z] = 0;
+		for (int m = 0; m < 12; m++) { all[z] += y.share[m][WX_SANDSTORM] * 100 / 12; for (int k = 1; k < WX_SANDSTORM; k++) other += y.share[m][k]; }
+		printf("  %-14s storm %4.1f  in January %4.1f  in July %4.1f\n", ZONE[z], all[z], y.share[0][WX_SANDSTORM] * 100, y.share[6][WX_SANDSTORM] * 100);
+		if (z == WXZ_DESERT) { warmest = y.share[6][WX_SANDSTORM]; coldest = y.share[0][WX_SANDSTORM]; }
+	}
+	int starts = 0, len = 0, longest = 0, shorter = 0, mins = 0, plain = 0, weak = 0, hazy = 0, clearm = 0;
+	for (int t = Y2027; t < Y2027 + 86400 * 365; t += 60)
+	{
+		int o[WXO_SIZE];
+		Wx_At(WXZ_DESERT, 0, 46, t, 10, 77, o);
+		int wind = o[WXO_WIND], fell = o[WXO_KIND] >= WX_DRIZZLE;
+		Wx_Sand(WXZ_DESERT, 0, t, 10, 77, o);
+		if (o[WXO_KIND] == WX_SANDSTORM)
+		{
+			len++; mins++;
+			if (fell || o[WXO_THUNDER] || o[WXO_TINT] != WX_TINT_SAND || o[WXO_STRENGTH] < 100) plain++;
+			if (wind < 68 || o[WXO_WIND] < 200) weak++; // 0.60 * 0.60 * 0.75 of 255
+		}
+		else
+		{
+			if (len) { starts++; longest = len > longest ? len : longest; if (len < 5) shorter++; }
+			len = 0; clearm++; if (o[WXO_FOG] > 10) hazy++;
+		}
+	}
+	lasts = starts ? (float)mins / starts : 0;
+	printf("  in the desert: %d storms a year, %.0f minutes each, the longest %d, %d shorter than 5 minutes; hazy %d%% of the rest\n", starts, lasts, longest, shorter, hazy * 100 / clearm);
+	int rare = 1; for (int z = 0; z < WXZ_COUNT; z++) if (all[z] < 1.0f || all[z] > 8.0f) rare = 0;
+	check("sandstorms are rare everywhere (1 to 8% of the time), and nothing but them and a clear sky is there", rare && other == 0);
+	check("more of them in the desert's summer than in its winter", warmest > coldest);
+	check("one lasts 10 to 45 minutes on average and at most 60", lasts >= 10 && lasts <= 45 && longest <= 60);
+	check("only in a strong wind, never with rain or thunder", plain == 0 && weak == 0 && mins > 0);
+	int s1[WXO_SIZE] = {WX_SANDSTORM, 255, 255, 255, 22, 255, 0, 0, 7}, c1[WXO_SIZE] = {WX_CLEAR, 0, 0, 0, 22, 0, 0, 0, 0};
+	float sn = 0, we = 1, sn2 = 0, we2 = 1;
+	for (int i = 0; i < 5; i++) { Wx_Ground(s1, 1, 1, sn, we); Wx_Ground(c1, 1, 1, sn2, we2); }
+	check("a sandstorm lays no snow and dries faster than the sun", sn == 0 && we < we2);
 	float snow = 0, wet = 0;
 	int b1[WXO_SIZE] = {WX_BLIZZARD, 255, 255, 0, -5, 0, 0, 0}, cold[WXO_SIZE] = {WX_CLEAR, 0, 0, 0, -5, 0, 0, 0}, mild[WXO_SIZE] = {WX_CLEAR, 0, 0, 0, 6, 0, 0, 0};
 	int st[WXO_SIZE] = {WX_STORM, 255, 255, 0, 18, 0, 0, 0}, sun[WXO_SIZE] = {WX_CLEAR, 0, 0, 0, 22, 0, 0, 0};

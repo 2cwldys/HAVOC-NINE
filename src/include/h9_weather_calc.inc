@@ -10,6 +10,8 @@
  * table says what share of the month something falls: the top share of u is rain or snow, harder towards the top; the part
  * under it is cloud; the rest is clear. The temperature (the zone's month, the hour of the day, a noise of its own) decides
  * between rain and snow.
+ *
+ * Wx_Sand makes that weather the one of a sand map: dry, clear or hazy, with a sandstorm now and then when the wind is strong.
  */
 #if defined _h9_weather_calc_included
 	#endinput
@@ -25,7 +27,8 @@
 #define WX_SNOWLIGHT 6
 #define WX_SNOW      7
 #define WX_BLIZZARD  8
-#define WX_KINDS     9
+#define WX_SANDSTORM 9   // only where a map turned it on or somebody asks for it
+#define WX_KINDS     10
 
 // what Wx_At fills in
 #define WXO_KIND     0
@@ -38,6 +41,8 @@
 #define WXO_THUNDER  7   // 0 or 1
 #define WXO_TINT     8   // the fog's colour: 0 the sky's own, else one of the client's table
 #define WXO_SIZE     9
+
+#define WX_TINT_SAND 7   // the fog's colour of sand
 
 #define WXZ_POLAR         0
 #define WXZ_COLD          1
@@ -91,7 +96,7 @@ stock const WX_DAYSWING[WXZ_COUNT] = { 2, 4, 4, 3, 5, 5, 8, 7, 5, 5, 4 };
 stock const WX_TEMPSWING[WXZ_COUNT] = { 7, 8, 6, 4, 7, 4, 4, 7, 5, 3, 1 };
 
 // fog by kind, percent at full strength
-stock const WX_FOGOF[WX_KINDS] = { 0, 12, 80, 22, 32, 45, 30, 48, 85 };
+stock const WX_FOGOF[WX_KINDS] = { 0, 12, 80, 22, 32, 45, 30, 48, 85, 100 };
 
 // 32 mixed bits of three numbers
 stock Wx_Hash(a, b, c)
@@ -325,14 +330,14 @@ stock Wx_Ground(const w[WXO_SIZE], Float:minutes, Float:fade, &Float:snow, &Floa
 	new Float:strength = float(w[WXO_STRENGTH]) / 255.0;
 	new Float:temp = float(w[WXO_TEMP]);
 	new Float:melt = 0.0;
-	if (w[WXO_KIND] >= WX_SNOWLIGHT)
+	if (w[WXO_KIND] >= WX_SNOWLIGHT && w[WXO_KIND] <= WX_BLIZZARD)
 	{
 		snow = snow + strength * minutes / 25.0;
 	}
 	else if (temp > 0.0)
 	{
 		melt = 0.006 + temp * 0.005;
-		if (w[WXO_KIND] >= WX_DRIZZLE)
+		if (w[WXO_KIND] >= WX_DRIZZLE && w[WXO_KIND] <= WX_STORM)
 		{
 			melt = melt + strength * 0.06;
 		}
@@ -362,6 +367,10 @@ stock Wx_Ground(const w[WXO_SIZE], Float:minutes, Float:fade, &Float:snow, &Floa
 	else
 	{
 		new Float:dry = 0.012 + Wx_Clamp(temp, 0.0, 35.0) * 0.0016 * (1.0 - 0.6 * float(w[WXO_COVER]) / 255.0);
+		if (w[WXO_KIND] == WX_SANDSTORM)
+		{
+			dry = dry + 0.05 * strength;
+		}
 		wet = Wx_Clamp(wet - dry * fade * minutes, target, 1.0);
 	}
 	if (melt > 0.004 * fade && wet < 0.6)
@@ -409,15 +418,23 @@ stock Wx_Make(kind, out[WXO_SIZE])
 			wind = 180;
 		}
 	}
+	else if (kind == WX_SANDSTORM)
+	{
+		strength = 1.0;
+		if (wind < 215)
+		{
+			wind = 215;
+		}
+	}
 
-	if (kind >= WX_SNOWLIGHT)
+	if (kind >= WX_SNOWLIGHT && kind <= WX_BLIZZARD)
 	{
 		if (temp > -2)
 		{
 			temp = -2;
 		}
 	}
-	else if (kind >= WX_DRIZZLE && temp < 3)
+	else if (kind >= WX_DRIZZLE && kind <= WX_STORM && temp < 3)
 	{
 		temp = 3;
 	}
@@ -430,6 +447,49 @@ stock Wx_Make(kind, out[WXO_SIZE])
 	out[WXO_WIND] = wind;
 	out[WXO_THUNDER] = thunder;
 	out[WXO_TINT] = 0;
+	if (kind == WX_SANDSTORM)
+	{
+		out[WXO_TINT] = WX_TINT_SAND;
+	}
+}
+
+// The weather Wx_At gave, on a map that has sandstorms. No rain, no snow and no closed clouds: the sky is clear, hazy with sand when there is some wind. In
+// every two hours a front may pass: while the wind is strong (the same wind as Wx_At's, which turns over hours) it is a storm of 16 to 60 minutes, hardest in its
+// middle. The warmer and the drier the month, the more fronts there are. None while it would rain or snow elsewhere.
+stock Wx_Sand(zone, south, unixtime, rate10, seed, out[WXO_SIZE])
+{
+	new minute = ((unixtime - 1577836800) / 60) * rate10 / 10;
+	new Float:month = Wx_Month(unixtime, south);
+	new Float:windy = 0.5 + 0.5 * Wx_Noise(seed, 30, minute, 420);
+	new cell = minute / 120;
+	new Float:wide = 8.0 + 22.0 * Wx_Rand(seed, 51, cell);             // half of its minutes
+	new Float:middle = 35.0 + 50.0 * Wx_Rand(seed, 52, cell);
+	new Float:off = (float(minute % 120) - middle) / wide;             // -1 to 1 while it passes
+	new Float:season = Wx_Smooth(-5.0, 25.0, Wx_TempOf(zone, month)) * (1.0 - Wx_Clamp(Wx_WetOf(zone, month) * 2.0, 0.0, 0.6));
+	new Float:strength = 0.0;
+
+	if (out[WXO_KIND] < WX_DRIZZLE && windy > 0.60 && off > -1.0 && off < 1.0 && Wx_Rand(seed, 50, cell) < 0.20 + 0.35 * season)
+	{
+		strength = 1.0 - off * off;
+		if ((windy - 0.60) / 0.15 < strength)
+		{
+			strength = (windy - 0.60) / 0.15;
+		}
+		strength = 0.45 + 0.55 * Wx_Smooth(0.0, 0.8, strength);
+		Wx_Make(WX_SANDSTORM, out);
+		out[WXO_STRENGTH] = Wx_Byte(strength);
+		out[WXO_WIND] = Wx_Byte(0.70 + 0.30 * strength);
+		out[WXO_FOG] = Wx_Byte(Wx_FogOf(WX_SANDSTORM, strength, 1.0, 20));
+	}
+	else
+	{
+		out[WXO_KIND] = WX_CLEAR;
+		out[WXO_STRENGTH] = 0;
+		out[WXO_COVER] = out[WXO_COVER] * 35 / 100;
+		out[WXO_FOG] = Wx_Byte(0.22 * Wx_Smooth(0.35, 0.70, windy));
+		out[WXO_THUNDER] = 0;
+		out[WXO_TINT] = WX_TINT_SAND;
+	}
 }
 
 // A map with rain (or snow) of its own: the weather is of that sort whatever the season, and as hard as it would be.
@@ -438,7 +498,7 @@ stock Wx_Hold(hold, out[WXO_SIZE])
 	new kind = out[WXO_KIND];
 	if (hold == WX_HOLD_RAIN && (kind < WX_DRIZZLE || kind > WX_STORM))
 	{
-		if (kind >= WX_SNOWLIGHT)
+		if (kind >= WX_SNOWLIGHT && kind <= WX_BLIZZARD)
 		{
 			Wx_Make(kind - 3, out);
 		}
@@ -447,9 +507,9 @@ stock Wx_Hold(hold, out[WXO_SIZE])
 			Wx_Make(WX_RAIN, out);
 		}
 	}
-	else if (hold == WX_HOLD_SNOW && kind < WX_SNOWLIGHT)
+	else if (hold == WX_HOLD_SNOW && (kind < WX_SNOWLIGHT || kind > WX_BLIZZARD))
 	{
-		if (kind >= WX_DRIZZLE)
+		if (kind >= WX_DRIZZLE && kind <= WX_STORM)
 		{
 			Wx_Make(kind + 3, out);
 		}

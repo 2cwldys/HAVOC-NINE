@@ -54,6 +54,7 @@ enum Kind
 	SNOWLIGHT,
 	SNOW,
 	BLIZZARD,
+	SANDSTORM,
 	KINDS
 };
 
@@ -70,13 +71,14 @@ enum Flag
 const int MSG_BYTES = 13;
 
 // The colours a map can give its fog (the message's last byte; 0: the sky's own), 0 to 255 by day.
-const int TINTS = 7;
-const float TINT[TINTS][3] = {{0, 0, 0}, {10, 10, 12}, {205, 208, 212}, {70, 95, 150}, {80, 110, 60}, {130, 45, 35}, {110, 85, 55}};
+const int TINTS = 8;
+const int TINT_SAND = 7;
+const float TINT[TINTS][3] = {{0, 0, 0}, {10, 10, 12}, {205, 208, 212}, {70, 95, 150}, {80, 110, 60}, {130, 45, 35}, {110, 85, 55}, {188, 152, 104}};
 
 // What the weather is, as amounts that can be between two kinds.
 struct State
 {
-	float rain = 0, snow = 0; // 0 to 1
+	float rain = 0, snow = 0, sand = 0; // 0 to 1
 	float cover = 0, fog = 0; // 0 to 1
 	float temp = 15;          // degrees Celsius
 	float windX = 0, windY = 0; // units a second
@@ -107,6 +109,8 @@ inline Message Decode(const unsigned char b[MSG_BYTES])
 	m.lyingWater = b[11] / 255.0f;
 	if (kind >= DRIZZLE && kind <= STORM)
 		m.to.rain = strength;
+	else if (kind == SANDSTORM)
+		m.to.sand = strength;
 	else if (kind >= SNOWLIGHT)
 		m.to.snow = strength;
 	m.to.cover = b[2] / 255.0f;
@@ -131,6 +135,7 @@ inline State Blend(const State& a, const State& b, float t)
 	State s;
 	s.rain = Lerp(a.rain, b.rain, t);
 	s.snow = Lerp(a.snow, b.snow, t);
+	s.sand = Lerp(a.sand, b.sand, t);
 	s.cover = Lerp(a.cover, b.cover, t);
 	s.fog = Lerp(a.fog, b.fog, t);
 	s.temp = Lerp(a.temp, b.temp, t);
@@ -436,11 +441,12 @@ struct FogLine
 	float At(float dist) const { return On() ? Clamp((dist - start) / (end - start), 0.0f, 1.0f) : 0.0f; }
 };
 
-// amount 0 to 1; out of a match at most a third at 1300 units and all at 3700; in one at most a tenth at 1500 and a quarter at 3000
-inline FogLine WeatherFog(float amount, bool match, const float color[3])
+// amount 0 to 1; out of a match at most a third at 1300 units and all at 3700; in one at most a tenth at 1500 and a quarter at 3000. `sand`: how much of a
+// sandstorm it is, 0 to 1; out of a match that is thicker, all at 2000 units. In a match it is no different.
+inline FogLine WeatherFog(float amount, bool match, const float color[3], float sand = 0)
 {
 	FogLine f;
-	const float density = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f / 10000.0f : 1.0f / 3500.0f);
+	const float density = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f / 10000.0f : (1.0f + 0.92f * Clamp(sand, 0.0f, 1.0f)) / 3500.0f);
 	if (density < 1.0f / 200000.0f)
 		return f;
 	f.start = match ? 500.0f : 180.0f;

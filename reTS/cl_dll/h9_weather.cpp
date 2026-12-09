@@ -25,10 +25,12 @@
 #include "Exports.h"
 #include "ms/ms_charsel.h"
 
+#include "h9_chatbubble.h" // H9_IsCloaked
 #include "h9_weather.h"
 #include "h9_weather_body_calc.h"
 #include "h9_weather_calc.h"
 #include "h9_weather_ground_calc.h"
+#include "h9_weather_sand_calc.h"
 #include "h9_weather_sky.h"
 
 #include <ctype.h>
@@ -136,10 +138,11 @@ enum SprId
 	SPR_RING,
 	SPR_BREATH,
 	SPR_PRINT,
+	SPR_SAND,
 	SPR_N
 };
 const char* const SPR_PATH[SPR_N] = {"sprites/h9/wx_white.spr", "sprites/h9/wx_streak.spr", "sprites/h9/wx_rain.spr", "sprites/h9/wx_snow.spr",
-	"sprites/h9/wx_flake.spr", "sprites/h9/wx_splash.spr", "sprites/h9/wx_ring.spr", "sprites/h9/wx_breath.spr", "sprites/h9/wx_print.spr"};
+	"sprites/h9/wx_flake.spr", "sprites/h9/wx_splash.spr", "sprites/h9/wx_ring.spr", "sprites/h9/wx_breath.spr", "sprites/h9/wx_print.spr", "sprites/h9/wx_sand.spr"};
 struct
 {
 	int handle;
@@ -350,9 +353,12 @@ enum LoopId
 	LOOP_RAIN_IN,
 	LOOP_WIND,
 	LOOP_WIND_IN,
+	LOOP_SAND,
+	LOOP_SAND_IN,
 	LOOP_N
 };
-const char* const LOOP_PATH[LOOP_N] = {"h9/weather/rain.wav", "h9/weather/rain_heavy.wav", "h9/weather/rain_inside.wav", "h9/weather/wind.wav", "h9/weather/wind_inside.wav"};
+const char* const LOOP_PATH[LOOP_N] = {"h9/weather/rain.wav", "h9/weather/rain_heavy.wav", "h9/weather/rain_inside.wav", "h9/weather/wind.wav", "h9/weather/wind_inside.wav",
+	"h9/weather/sand.wav", "h9/weather/sand_inside.wav"};
 struct
 {
 	float vol;  // as the engine last had it; 0: not playing
@@ -414,6 +420,8 @@ void Listen(EngineTracer& tr)
 	s_through += (s_throughTo - s_through) * k;
 }
 
+void SandSounds(float vol, float out, float in, int pitch); // h9_weather_sand.inl
+
 double s_flashAt = -100, s_thunderDone = -1, s_flashDone = -1;
 
 void Sounds()
@@ -435,6 +443,7 @@ void Sounds()
 	const float wind = Smooth(70, 300, speed) * 0.55f * gust;
 	SetLoop(LOOP_WIND, vol * out * wind, pitch);
 	SetLoop(LOOP_WIND_IN, vol * in * wind * 0.7f, pitch);
+	SandSounds(vol, out, in, pitch);
 
 	double flash;
 	float delay, loud;
@@ -818,6 +827,7 @@ void DrawPuffs()
 }
 
 #include "h9_weather_ground.inl"
+#include "h9_weather_sand.inl"
 #include "h9_weather_body.inl"
 
 // Nothing to draw: no weather, the character screen, or a spectator's map from above (g_iUser1 5 and 6).
@@ -861,6 +871,7 @@ void Forget()
 	s_skeletons = 0;
 	ForgetGround();
 	ForgetBodies();
+	ForgetSand();
 	memset(s_spr, 0, sizeof(s_spr));
 	memset(s_loop, 0, sizeof(s_loop));
 }
@@ -968,10 +979,11 @@ void H9Weather_View(struct ref_params_s* pparams)
 
 	EngineTracer tr;
 	s_wet = tr.Water(s_eye);
-	const bool falls = (s_now.rain > 0.01f || s_now.snow > 0.01f) && !OthersFall();
+	const bool falls = (s_now.rain > 0.01f || s_now.snow > 0.01f || s_now.sand > 0.01f) && !OthersFall();
 	s_field.Update(s_eye, s_time, falls ? COLUMNS : COLUMNS_IDLE, tr);
 	Listen(tr);
 	BearSplashes(tr);
+	SandFrame(dt, tr);
 	GroundFrame(pparams, tr);
 	BodiesFrame(pparams, tr);
 	Sounds();
@@ -996,7 +1008,7 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 		float c[3];
 		FogColor(c);
 		// less of it from indoors: what is seen through a window is not behind a wall of it
-		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * Lerp(0.4f, 1.0f, s_exposed), (s_msg.flags & F_MATCH) != 0, c));
+		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * Lerp(0.4f, 1.0f, s_exposed), (s_msg.flags & F_MATCH) != 0, c, s_now.sand));
 	}
 	if (!both.On())
 		return on ? 1 : 0;
@@ -1042,7 +1054,7 @@ void H9Weather_DrawClouds()
 	for (int y = 0; y < ROWS; y++)
 	{
 		const float el = EL[y] * 0.0174533f, ce = cosf(el), se = sinf(el);
-		const float hz = haze * (1.0f - Smooth(3, 30, EL[y]));
+		const float hz = fmaxf(haze * (1.0f - Smooth(3, 30, EL[y])), SandVeil(EL[y]));
 		for (int x = 0; x <= COLS; x++)
 		{
 			P& p = g[y][x];
@@ -1104,6 +1116,7 @@ void H9Weather_Draw()
 		DrawSplashes();
 		DrawRain(level);
 		DrawFlakes(level);
+		DrawSand(level);
 	}
 	if (level > 0 && !s_wet)
 		DrawFlecks();
@@ -1126,7 +1139,7 @@ void H9Weather_Body(struct cl_entity_s* ent, const void* header, float (*bones)[
 		return;
 	if (ent->curstate.movetype == MOVETYPE_FOLLOW || (ent->curstate.effects & EF_NODRAW) != 0 || (ent->curstate.renderfx == kRenderFxDeadPlayer))
 		return;
-	if (player && (ent->curstate.solid == SOLID_NOT || EV_ShooterIsMech(ent->index)))
+	if (player && (H9_IsCloaked(ent->curstate) || ent->curstate.solid == SOLID_NOT || EV_ShooterIsMech(ent->index)))
 		return;
 	const studiohdr_t* h = (const studiohdr_t*)header;
 	const int head = FindHead(h);

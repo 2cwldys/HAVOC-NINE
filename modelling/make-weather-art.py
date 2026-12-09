@@ -131,6 +131,24 @@ def paw():
     return smooth(0.92, 0.5, np.hypot(x, y))
 
 
+def sheet_sand(rng):
+    """Sand in the wind: long soft bands with finer streaks in them, ragged ends. Nothing touches the edge."""
+    w, h = 128, 64
+    fy, fx = np.fft.fftfreq(h)[:, None] * h, np.fft.fftfreq(w)[None, :] * w
+
+    def bands(across, along):
+        s = (rng.normal(size=(h, w)) + 1j * rng.normal(size=(h, w))) * np.exp(-(fx / along) ** 2 - (fy / across) ** 2)
+        s[0, 0] = 0
+        v = np.fft.ifft2(s).real
+        return (v - v.min()) / (v.max() - v.min())
+    img = smooth(0.16, 0.86, 0.62 * bands(3.5, 1.6) + 0.38 * bands(15, 2.6)) * (0.8 + 0.2 * bands(30, 12))
+    x, y = grid(w, h)
+    end = 0.34 * (bands(8, 2) - 0.5)
+    img = img * (1 - smooth(0.35, 0.95, np.abs(x) + end)) * (1 - smooth(0.25, 0.95, np.abs(y) + end * 0.6))
+    img = img / img.max()
+    return img * (1 - smooth(0.9, 0.99, np.abs(x))) * (1 - smooth(0.88, 0.98, np.abs(y)))
+
+
 # ---- sounds --------------------------------------------------------------------------------------------------------------
 
 def band_noise(rng, n, shape):
@@ -202,6 +220,17 @@ def wind(rng):
     return x
 
 
+def sand(rng):
+    """A hard wind with grit in it: a low roar, and the hiss of grains that swells with the gusts."""
+    n = RATE * 11
+    gust = swell(rng, n, (1, 2, 3, 5, 8), 0.42)
+    x = band_noise(rng, n, lambda f: f ** -0.9 * high(45)(f) * low(520)(f)) * gust * 0.9
+    x += band_noise(rng, n, lambda f: f ** -0.1 * high(2400)(f) * low(9000)(f)) * gust ** 2 * 0.42
+    grit = np.abs(band_noise(rng, n, low(34)))
+    x += band_noise(rng, n, lambda f: high(3600)(f) * low(8000)(f)) * grit * gust ** 2 * 0.22
+    return x
+
+
 def thunder(rng, seconds, rolls):
     """Far away: no crack, a roll that comes and goes."""
     n = int(RATE * seconds)
@@ -255,6 +284,12 @@ def main():
     write_spr(os.path.join(spr, "wx_print.spr"), [shoe(), paw()])
     for k in (1, 2, 3):
         write_wav(os.path.join(snd, "step_wet%d.wav" % k), wet_step(rng), 0.6, False)
+
+    rng = np.random.default_rng(1208)
+    write_spr(os.path.join(spr, "wx_sand.spr"), [sheet_sand(rng) for _ in range(3)])
+    s = sand(rng)
+    write_wav(os.path.join(snd, "sand.wav"), s, 0.6, True)
+    write_wav(os.path.join(snd, "sand_inside.wav"), filter_loop(s, low(300)), 0.45, True)
 
 
 if __name__ == "__main__":

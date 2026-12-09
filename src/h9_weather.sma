@@ -17,12 +17,17 @@
  * space or stars, the worldspawn key h9_weather 0, or a line in configs/h9_weather_off.ini. A map with rain or snow of its
  * own (a ts_particle or a sprite named for it) is held to that sort, and the game draws no second set of drops there.
  *
+ * A SAND MAP. Sandstorms come by themselves only on a map that turned them on: the worldspawn key h9_sandstorm 1, or a line in
+ * configs/h9_weather_sand.ini. The season brings no rain and no snow there. Who asks for "sandstorm" by its name gets it on any
+ * map with weather. It is a look and a sound: it hurts nobody and slows nobody.
+ *
  * A MAP CAN ALSO ASK for its weather. The names of these entities and keys are those of Master Sword Classic's maps:
  *   worldspawn "weather" "clear;rain;snow"   the weather is one of these, another about every 20 minutes
  *   mstrig_weather, keys targetname, weather, options   triggered, it sets that weather: for about 20 minutes, with the
  *                                            option "lock" until the map asks for another; "auto" gives it free again
  *   ms_npc with the scriptfile weather/make_<name>, always_rain, always_snow, no_rain, no_snow, no_weather
- *   targetname weatherchange_<name>          is used when the weather becomes clear, rain, storm, snow, fog or fog_<colour>
+ *   targetname weatherchange_<name>          is used when the weather becomes clear, rain, storm, snow, sandstorm, fog or
+ *                                            fog_<colour>
  * Scripts and other plugins ask with the server command h9_weather_map <name|auto> [lock].
  * What the host sets (h9_weather_set, h9_weather_force) goes before all of it.
  *
@@ -71,6 +76,7 @@ stock Float:Wx_Cos(Float:v)
 #define BLEND_SELF    80      // seconds a change takes that comes by itself
 #define BLEND_HAND    12      // ... that an admin made
 #define BLEND_MAP     30      // ... that the map or a script asked for
+#define BLEND_SAND    60      // ... the same, into a sandstorm or out of one
 #define MAP_HOLDS     1200    // seconds a map's wish lasts, and one weather of its list, at h9_weather_rate 1
 #define SEND_GAP      60      // seconds between two messages about small changes
 #define TASK_TICK     88100
@@ -82,7 +88,7 @@ stock Float:Wx_Cos(Float:v)
 #define MAXLIST   16
 #define COUNT_REST 1000.0     // what a trigger's counter stands at until it is used
 
-new const g_kinds[WX_KINDS][] = { "clear", "overcast", "fog", "drizzle", "rain", "storm", "lightsnow", "snow", "blizzard" };
+new const g_kinds[WX_KINDS][] = { "clear", "overcast", "fog", "drizzle", "rain", "storm", "lightsnow", "snow", "blizzard", "sandstorm" };
 // what can be asked for: a kind, or after the kinds a fog of some colour. The colours are in the order of the client's table
 #define LOOK_FOG   WX_KINDS
 #define LOOK_THICK (WX_KINDS + 6)
@@ -98,6 +104,7 @@ new g_msg;
 new g_map[64];
 
 new g_off_why[48];            // why this map has none; empty: it has
+new g_sand_why[48];           // what turned the sandstorms on here; empty: they do not come by themselves
 new g_hold = WX_HOLD_NONE;
 new bool:g_mapsound;
 new bool:g_match;
@@ -181,7 +188,7 @@ public plugin_init()
 	g_cv_dwater   = register_cvar("h9_weather_debug_water", "");
 	g_cv_dhours   = register_cvar("h9_weather_debug_hours", "0");
 
-	register_srvcmd("h9_weather_set", "cmd_set", -1, "<clear|overcast|fog|drizzle|rain|storm|lightsnow|snow|blizzard|auto> [minutes] - sets the weather by hand");
+	register_srvcmd("h9_weather_set", "cmd_set", -1, "<clear|overcast|fog|drizzle|rain|storm|lightsnow|snow|blizzard|sandstorm|auto> [minutes] - sets the weather by hand");
 	register_srvcmd("h9_weather_map", "cmd_map", -1, "<name|auto> [lock] - the weather a map's script asks for");
 	register_srvcmd("h9_weather_info", "cmd_info", -1, "- the place, the season and the weather now");
 
@@ -314,10 +321,10 @@ between(out[WXO_SIZE], gone)
 	out[WXO_TINT] = t < 0.5 ? g_from[WXO_TINT] : g_to[WXO_TINT];
 }
 
-/// 1 rain, 2 snow, 0 neither
+/// 1 rain, 2 snow, 3 sand, 0 nothing
 family(kind)
 {
-	return kind >= WX_SNOWLIGHT ? 2 : kind >= WX_DRIZZLE ? 1 : 0;
+	return kind == WX_SANDSTORM ? 3 : kind >= WX_SNOWLIGHT ? 2 : kind >= WX_DRIZZLE ? 1 : 0;
 }
 
 send_state(id, const w[WXO_SIZE], seconds)
@@ -327,7 +334,7 @@ send_state(id, const w[WXO_SIZE], seconds)
 	if (g_hold != WX_HOLD_NONE)            { flags |= FL_MAPFALLS; }
 	if (g_mapsound)                        { flags |= FL_MAPSOUND; }
 	if (w[WXO_THUNDER])                    { flags |= FL_THUNDER; }
-	if (get_pcvar_num(g_cv_breath) != 0)   { flags |= FL_BREATH; }
+	if (get_pcvar_num(g_cv_breath) != 0 && w[WXO_KIND] != WX_SANDSTORM) { flags |= FL_BREATH; }
 	new Float:fog = float(w[WXO_FOG]) * Wx_Clamp(get_pcvar_float(g_match ? g_cv_matchfog : g_cv_fog), 0.0, 2.0);
 
 	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
@@ -432,6 +439,10 @@ public task_tick()
 	new next[WXO_SIZE];
 	new blend = weather_at(now, next);
 	new bool:hand = blend != BLEND_SELF;
+	if (blend == BLEND_MAP && (next[WXO_KIND] == WX_SANDSTORM || g_to[WXO_KIND] == WX_SANDSTORM))
+	{
+		blend = BLEND_SAND;
+	}
 	if (!g_on || moved)
 	{
 		// the ground starts from what the last hours were
@@ -552,6 +563,10 @@ weather_at(when, out[WXO_SIZE])
 	}
 	else
 	{
+		if (g_sand_why[0])
+		{
+			Wx_Sand(g_zone, g_south, when, rate, g_seed, out);
+		}
 		Wx_Hold(g_always, out);
 		new f = family(out[WXO_KIND]);
 		if ((f == 1 && g_no_rain) || (f == 2 && g_no_snow))
@@ -697,11 +712,11 @@ tell_map()
 	if (kind == WX_FOG)
 	{
 		new tint = g_to[WXO_TINT];
-		copy(name, charsmax(name), tint > 0 ? g_fogs[tint - 1] : g_to[WXO_FOG] == 255 ? g_fogs[LOOK_THICK - LOOK_FOG] : g_kinds[WX_FOG]);
+		copy(name, charsmax(name), tint > 0 && tint < WX_TINT_SAND ? g_fogs[tint - 1] : g_to[WXO_FOG] == 255 ? g_fogs[LOOK_THICK - LOOK_FOG] : g_kinds[WX_FOG]);
 	}
 	else
 	{
-		copy(name, charsmax(name), kind == WX_STORM ? "storm" : family(kind) == 1 ? "rain" : family(kind) == 2 ? "snow" : "clear");
+		copy(name, charsmax(name), kind == WX_SANDSTORM ? "sandstorm" : kind == WX_STORM ? "storm" : family(kind) == 1 ? "rain" : family(kind) == 2 ? "snow" : "clear");
 	}
 	if (equal(name, g_fired))
 	{
@@ -961,6 +976,7 @@ keep_country()
 read_map()
 {
 	g_off_why[0] = 0;
+	g_sand_why[0] = 0;
 	g_hold = WX_HOLD_NONE;
 	g_mapsound = false;
 	if (has_word(g_map, "space"))
@@ -968,19 +984,25 @@ read_map()
 		copy(g_off_why, charsmax(g_off_why), "its name says space");
 		return;
 	}
-	if (on_off_list())
+	if (listed("h9_weather_off.ini"))
 	{
 		copy(g_off_why, charsmax(g_off_why), "it is in h9_weather_off.ini");
 		return;
 	}
+	if (listed("h9_weather_sand.ini"))
+	{
+		copy(g_sand_why, charsmax(g_sand_why), "it is in h9_weather_sand.ini");
+	}
 	read_entities();
 }
 
-bool:on_off_list()
+/// Whether this map's name is a line of a file in configs.
+bool:listed(const file[])
 {
 	new path[128], line[64];
 	get_configsdir(path, charsmax(path));
-	add(path, charsmax(path), "/h9_weather_off.ini");
+	add(path, charsmax(path), "/");
+	add(path, charsmax(path), file);
 	new f = fopen(path, "rt");
 	if (!f)
 	{
@@ -1142,6 +1164,10 @@ read_entities()
 				{
 					copy(g_off_why, charsmax(g_off_why), "its worldspawn says h9_weather 0");
 				}
+				else if (world && equal(key, "h9_sandstorm") && str_to_num(g_tok) != 0)
+				{
+					copy(g_sand_why, charsmax(g_sand_why), "its worldspawn says h9_sandstorm 1");
+				}
 				value = !value;
 			}
 			else if (c == '"')
@@ -1219,7 +1245,7 @@ public cmd_set()
 	new kind = look_named(name);
 	if (kind < 0 && !equali(name, "auto"))
 	{
-		console_print(id, "[WEATHER] clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard or auto;");
+		console_print(id, "[WEATHER] clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm or auto;");
 		console_print(id, "[WEATHER] or fog_black, fog_white, fog_blue, fog_green, fog_red, fog_brown, fog_thick.");
 		return PLUGIN_HANDLED;
 	}
@@ -1291,6 +1317,7 @@ public cmd_info()
 		g_match ? 1 : 0, g_hand, floatround(g_snow * 100.0), floatround(g_wet * 100.0), knowing);
 	console_print(id, "[WEATHER] tint=%d map: wish=%d seconds=%d list=%d triggers=%d always=%d no_rain=%d no_snow=%d no_weather=%d", g_to[WXO_TINT], g_wish,
 		g_wish_until ? max(g_wish_until - get_systime(), 0) : 0, g_list_num, g_trig_num, g_always, g_no_rain ? 1 : 0, g_no_snow ? 1 : 0, g_no_weather ? 1 : 0);
+	console_print(id, "[WEATHER] sandstorms by themselves: %s%s", g_sand_why[0] ? "yes, " : "no", g_sand_why);
 	new said[64];
 	debug_values(said, charsmax(said));
 	console_print(id, "[WEATHER] debug (temp/wind/snow/water/hours): %s", said);
