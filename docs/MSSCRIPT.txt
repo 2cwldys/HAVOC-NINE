@@ -307,9 +307,6 @@ Sword's maps have. Both are in ts_fgd.fgd.
 
 8. DIALOG AND QUESTS
 --------------------
-STATE: the maker and its check are finished. The game's side (src\monsters\talk.*, storybook.*, src\plugin\dialog.cpp, quests.cpp and the plugin
-ARP_H9Stories) is written and waits for its server test. Until it is installed, stories can be made, checked and played through in the maker, not in the game.
-
 A story is a file with NPCs, what they say, places and quests. Make it in the window (tools\dialog_maker\run.cmd), by hand, or let an AI make it through the
 MCP server. h9dialog guide prints the whole form.
 
@@ -321,6 +318,9 @@ MCP server. h9dialog guide prints the whole form.
 
 A line with a recorded sound plays it. Without one it is spoken by text to speech. The text is always shown.
 
+The server reads its stories as a map starts: an installed or changed story is played from the next map on. msscript_stories 0 takes the NPCs and quests out of
+the running map and 1 brings them back. msscript_story on the server's console lists them; /quests in chat shows a player the running quests.
+
 A QUEST is a list of steps, done in order:
 
     reach    get to a place. Counts by itself
@@ -329,14 +329,22 @@ A QUEST is a list of steps, done in order:
     bring    give an NPC a number of an item: the fetch quest. The answer with "quest Q advance" takes the items
     talk     speak to an NPC: the answer with "quest Q advance"
 
+A kill counts for everybody who hurt the monster and has that step running, not only for the last hit.
+
 REWARDS: credits, items, XP. A reward that does not fit waits until there is room.
+
+AGAIN. "repeat" says whether a quest can be done once, always, or again after a time. "done" in a condition means finished at least once. A quest that was failed can be
+begun again, a "once" quest too.
+
+A CHEST of a story ("stores") has its own content for each character. It is filled again after its wait (a day, when the story does not say). What somebody leaves in it
+is gone when the map changes.
 
 WHAT AN ANSWER CAN ASK FOR ("when"): the state of a quest, an item, credits, level, a skill, the class, the job, team or faction of Apollo RP, the map,
 the mode, and notes the story made earlier. WHAT IT CAN DO ("do"): start, advance or end a quest, give and take items and credits, give XP, make a note, open
 a chest, run an event of the NPC's script. One quest opens the next with "when": ["quest first done"].
 
 APOLLO RP. Items of Apollo RP ("arp:NAME", and those with BELONGING such as ship_fuel), jobs, teams and factions need arp_h9_stories 1 in
-configs\arp\arp.cfg. It is 0 as it comes.
+configs\arp\arp.cfg. The plugin ARP_H9Stories has to be in plugins.ini. With arp_h9_stories 0 such a condition is never true and such an item is never taken or given.
 
 HOW MUCH A CHARACTER HOLDS. Quests and their states are part of the character's save. On a central server that save may be 12288 bytes long; a longer one
 is not saved, and the server's log says so. A new character has about 900.
@@ -345,17 +353,19 @@ WHERE TO PUT AN NPC. Stand at the place in the game and give msscript_story here
 
 LINK A QUEST TO A MONSTER. A kill step needs only the monster's script name. A new monster of section 5 is in the maker's list as soon as its
 script is in msscript\scripts\monsters. To have the NPC do something special, such as calling a boss, put an event into a script, name the script in the NPC's
-"include", and use "run event E" in an answer.
+"include", and use "run event E" in an answer. The maker does not copy that script: put it below ts\msscript\scripts by hand, on every server that plays the story.
 
 
 9. QUESTS OVER SEVERAL MAPS
 ---------------------------
 A quest belongs to the character, not to the map. What has been done is saved with the character and goes along over deaths, map changes and leaving
 the server. With a central character it goes to other central servers too. The other server must have the same story installed: without it the progress is kept but
-the quest does not move there.
+the quest does not move there. A server whose version of the story does not have the running step's id shows the quest at its first step. Characters that are kept on one
+server only do not go to others.
 
 GO TO A MAP. There is no step "change the map". A reach step does it: a place on the other map, where players arrive, with a radius that covers the
-arrival (16 to 4096 units). The step is done as the player gets there, by whatever way: ship, server browser or map change. The quest does not take the player
+arrival (16 to 4096 units, measured from the player's feet). The step is done as the player gets there, alive and with the character in play,
+by whatever way: ship, server browser or map change. The quest does not take the player
 there, so let the NPC or the step's text say where to go.
 
 REACH A LOCATION on a map is the same with a small radius (about 100). A place can have several spots, on one map or on several: any of them counts.
@@ -407,7 +417,7 @@ and the NPC on h9_tsrp_hive:
 
 "ready" comes first in "start": it is true when the player stands here at the bring step with the three canisters. Ship fuel is an item of Apollo RP, so this
 story needs arp_h9_stories 1.
-Try it without a game: h9dialog talk STORY, then use mechanic, 1, map adv_mars, reach mars, kill monsters/zombie 3, give ship_fuel 3, map h9_tsrp_hive, use mechanic.
+Try it without a game: h9dialog talk STORY, then use mechanic, 1, map adv_mars, reach mars, kill monsters/zombie 3, give ship_fuel 3, map h9_tsrp_hive, use mechanic, 1.
 
 An OBJECTIVE INSIDE ONE adv_ MAP (two switches open a door, hold a room) is the map's own: info_ms_objective and info_ms_hold, section 7. It starts over
 with the strike and is not saved with the character.

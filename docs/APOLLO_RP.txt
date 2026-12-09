@@ -555,6 +555,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     ARP_H9Wanted: bounties, crimes and the law of a  arp_h9_wanted, arp_h9_town_law         0: no bounties; only the police are the law
     town (docs\ARP_WANTED.txt)                       (0; arp.cfg 1)
     ARP_H9Central: characters, ships and factions    arp_h9_central (1)                     0: the server's own database, as stock
+    ARP_H9Stories: stories ask for jobs and factions arp_h9_stories (0; arp.cfg 1)          0: such a question is answered with no, and no item
+    and use Apollo RP's items (MSSCRIPT.txt, 8)                                             of Apollo RP is taken or given
     of havoc9.org (docs\ARP_CENTRAL.txt)
     ARP_H9Chars: a record for each character         arp_h9_chars (0; arp.cfg 1)            0: one record for each player, as stock
     ARP_H9Guns: a stored gun keeps its rounds and    arp_h9_guns (0; arp.cfg 1)             0: a weapon item gives a new weapon, and a player

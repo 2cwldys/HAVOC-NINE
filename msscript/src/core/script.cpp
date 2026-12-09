@@ -10,6 +10,9 @@
 #include "SVGlobals.h"
 #include "Global.h"
 #include "MSCentral.h"
+#ifdef MSSCRIPT
+#include "../monsters/storybook.h" // msscript: the character's quest data
+#endif
 bool GetModelBounds(CBaseEntity *pEntity, Vector Bounds[2]);
 #else
 #include "../client/MasterSword/CLGlobal.h"
@@ -1872,7 +1875,8 @@ msstring CScript::ScriptGetter_GetQuestData(msstring &FullName, msstring &Parser
 
 	return FullName;
 #else
-	return "0";
+	CBaseEntity *pEntity = m.pScriptedEnt && Params.size() >= 2 ? m.pScriptedEnt->RetrieveEntity(Params[0]) : NULL;
+	return MSBook_ScriptRead(pEntity && pEntity->IsPlayer() ? (CBasePlayer *)pEntity : NULL, Params.size() >= 2 ? Params[1].c_str() : "");
 #endif
 }
 

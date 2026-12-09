@@ -8,6 +8,7 @@
 #include "msworld.h"
 #include "stores.h" // msscript: our stores (stores.cpp), for chests
 #include "msprojectile.h" // msscript: tossprojectile's item (projectile.cpp)
+#include "talk.h"		  // msscript: talk.* and $talk
 #endif
 #include "Stats/statdefs.h"
 #include "Stats/Stats.h"
@@ -92,6 +93,9 @@ void CMSMonster::Script_Setup()
 		m_ScriptCommands.add(scriptcmdname_t("menu.autoopen"));
 		m_ScriptCommands.add(scriptcmdname_t("expadj"));   //NOV2014_21 - trying to make xp adjustment more managable
 		m_ScriptCommands.add(scriptcmdname_t("playanim")); //DEC2014_01 - Mib Said Add This to fix Hashes bug
+#ifdef MSSCRIPT
+		MSTalk_AddCommands([](const char *pszName) { m_ScriptCommands.add(scriptcmdname_t(pszName)); }); // msscript: conversations
+#endif
 
 		//NPC Conditions
 		m_ScriptCommands.add(scriptcmdname_t("see", true));
@@ -120,6 +124,24 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 
 	dbg(msstring("Command: ") + Cmd.Name());
 
+#ifdef MSSCRIPT // msscript: conversations (talk.h). A deal that cannot be made ends the event
+	if (MSTalk_IsCommand(Cmd.Name()))
+	{
+		bool Say = Cmd.Name() == "talk.say" || Cmd.Name() == "talk.sound"; // a page speaks to whom it is run for
+		if (Params.size() < 1)
+		{
+			ERROR_MISSING_PARMS;
+			return true;
+		}
+		CBaseEntity *pTarget = Say ? NULL : RetrieveEntity(Params[0]);
+		mswords_t Rest;
+		for (int i = Say ? 0 : 1; i < Params.size(); i++)
+			Rest.push_back(Params[i].c_str());
+		if (!MSTalk_Command(this, pTarget && pTarget->IsPlayer() ? (CBasePlayer *)pTarget : NULL, Cmd.Name(), Rest))
+			Event.bFullStop = true;
+		return true;
+	}
+#endif
 	//************************** SAY **************************
 	if (Cmd.Name() == "say")
 	{ //say <sound>[mouth open length]
@@ -1186,6 +1208,10 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 		else
 			ERROR_MISSING_PARMS;
 #else
+		// Opened once this event is over
+		CBaseEntity *pTarget = Params.size() >= 1 ? RetrieveEntity(Params[0]) : NULL;
+		if (pTarget && pTarget->IsPlayer())
+			MSTalk_Command(this, (CBasePlayer *)pTarget, "talk.goto", mswords_t(1, "game_menu_getoptions"));
 #endif
 	}
 	//*************************** MENU.AUTOOPEN **************************
@@ -1940,6 +1966,17 @@ bool CMSMonster::GetScriptVar(msstring &ParserName, msstringlist &Params, CScrip
 {
 #ifdef VALVE_DLL
 	//msstring FullText = pszText;
+#ifdef MSSCRIPT // msscript: $talk(<player>,<question>[,<name>]), talk.h
+	if (ParserName == "$talk" && Params.size() >= 2)
+	{
+		CBaseEntity *pTarget = RetrieveEntity(Params[0]);
+		std::string Answer = "0";
+		if (pTarget && pTarget->IsPlayer())
+			MSTalk_Ask(this, (CBasePlayer *)pTarget, Params[1], Params.size() >= 3 ? Params[2].c_str() : "", Answer);
+		Return = Answer.c_str();
+		return true;
+	}
+#endif
 	if (ParserName == "$cansee" && Params.size() >= 1)
 	{
 		msstring &Name = Params[0];

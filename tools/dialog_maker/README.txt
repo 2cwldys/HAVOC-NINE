@@ -52,7 +52,7 @@ the event log at the bottom left. It is heard as its recorded sound, or spoken l
 with that character: it survives death, a map change and leaving the server.
 The server decides everything. NPCs of stories cannot be hurt.
 
-    msscript_stories 1       0: no NPCs and no quests of stories, at once; 1 again: from the next map on
+    msscript_stories 1       0: no NPCs and no quests of stories. 0 and 1 work at once, also on a running server
     arp_h9_stories 0         1: stories may ask for a player's job, team and faction and give and take Apollo RP's own items (ARP_H9Stories)
     msscript_story           on the server's console: the stories, quests and NPCs of the map
     msscript_story here P    where player P stands, for the "at" of an NPC or a place

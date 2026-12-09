@@ -324,6 +324,9 @@
    Containers   arp_h9_trash 1 (Trash cans and dumpsters (ARP_H9Trash). 1: the use key searches them); arp_h9_trash_refill 900 (The seconds until a can that was searched is
                 filled again); arp_h9_trash_empty 45 (How many of 100 cans have nothing in them when they are filled). arp_h9_trash_list, the server's console: The trash cans
                 and dumpsters of the map and what is in them. docs\ARP_INVENTORY.txt.
+   Stories      arp_h9_stories 1 (1: the stories of msscript may ask for a player's job, team and faction, and count, take and give items of Apollo RP (ARP_H9Stories)).
+                arp_h9_story_ask <player> <job|team|faction|count|take|give> <count> <name>, not typed: msscript asks with it; the answer is in arp_h9_story_got.
+                MSSCRIPT.txt, 8.
    Transporter  arp_h9_ships_return 30 ("Return to ship" in /menu: the seconds to stand still for it. 0: only at a spacedock); arp_h9_beamfx 1 (Its light and sounds. 0: none).
                 arp_h9_beam <player's slot> <seconds|0|go [x y z]>, the server's console: the light by hand. docs\ARP_SHIPS.txt.
    Uniforms     arp_h9_uniforms_only 1 (1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only); arp_h9_uniforms_hide 1 (1: a disguise also

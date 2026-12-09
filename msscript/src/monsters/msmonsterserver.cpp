@@ -33,6 +33,7 @@
 #include "msworld.h" // the monster, the player and item stand-ins (GenericItem.h brings them in Classic)
 #include "Syntax.h"
 #include "msprojectile.h" // the items monsters toss (projectile.cpp)
+#include "storybook.h"	  // conversations and quests
 #endif
 #include "logfile.h"
 
@@ -2530,6 +2531,7 @@ void CMSMonster::Killed(entvars_t *pevAttacker, int iGib)
 		MSHost_MonsterDiedSounds(this); // before game_death plays its cry
 		if (g_pfnMSMonsterDied)
 			g_pfnMSMonsterDied(this, pevAttacker);
+		MSBook_Killed(this, pevAttacker);
 	}
 #endif
 
@@ -2955,6 +2957,7 @@ void CMSMonster::OpenMenu(CBasePlayer *pPlayer)
 	pPlayer->InMenu = true;
 	enddbg;
 #else
+	MSTalk_Open(this, pPlayer, "game_menu_getoptions"); // talk.h
 #endif
 }
 void CMSMonster::UseMenuOption(CBasePlayer *pPlayer, int Option)
@@ -3084,6 +3087,27 @@ void CMSMonster::UseMenuOption(CBasePlayer *pPlayer, int Option)
 	}
 	Menuoptions.clearitems();
 #else
+	// Called by MSTalk_Answer once the answer was found good, and with -1 by MSTalk_Leave
+	mslist<menuoption_t> &Menuoptions = m_MenuOptions[pPlayer->entindex()];
+	msstringlist Params;
+	Params.add(EntToString(pPlayer));
+	if (Option < 0)
+		CallScriptEvent("game_menu_cancel", &Params);
+	if (Option < 0 || Option >= Menuoptions.size())
+		return;
+	menuoption_t MenuOption = Menuoptions[Option]; // the events may put another page in the list
+	Menuoptions.clearitems();
+	if (MenuOption.Type == MOT_DISABLED || MenuOption.Type == MOT_GREEN)
+		return;
+	bool PlayerCanPay = true;
+	if (MenuOption.Type == MOT_SAY)
+		HearPhrase(pPlayer, MenuOption.Data); // said to this NPC
+	else if (MenuOption.Type == MOT_PAYMENT)
+		PlayerCanPay = MSTalk_Payment(this, pPlayer, MenuOption.Data, MenuOption.SilentPayment);
+	Params.add(MenuOption.Data);
+	msstring CallbackEvent = PlayerCanPay ? MenuOption.CB_Name : MenuOption.CB_Failed_Name;
+	if (CallbackEvent.len())
+		CallScriptEvent(CallbackEvent, &Params);
 #endif
 }
 

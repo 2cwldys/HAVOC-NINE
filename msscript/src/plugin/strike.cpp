@@ -2445,9 +2445,10 @@ static void LineDue(objline_t &L, float Delay, const char *pszWhy)
 }
 
 // The list to a game that draws the panel, in parts; empty when no objective runs
+const char *MSQuests_List(edict_t *pEdict, const char *pszObjectives); // quests.cpp: with the player's own quests below them
 static void ListSend(edict_t *pEdict, bool Asked)
 {
-	const char *p = s_ListText;
+	const char *p = MSQuests_List(pEdict, s_ListText);
 	for (int Part = 0;; Part++)
 	{
 		char Text[OBJ_PART + 1];
@@ -2462,6 +2463,28 @@ static void ListSend(edict_t *pEdict, bool Asked)
 		if (!*p)
 			break;
 	}
+}
+
+// For a player's own quests (quests.cpp): the panel's list again, and a pop-up. False: the game draws no panel
+void MSStrike_ListTo(edict_t *pEdict)
+{
+	if (ObjPanel(pEdict))
+		ListSend(pEdict, false);
+}
+bool MSStrike_PopupTo(edict_t *pEdict, int Kind, const char *pszText, int Have, int Need)
+{
+	if (!ObjPanel(pEdict))
+		return false;
+	char Text[151];
+	Copy(Text, pszText, sizeof(Text));
+	MESSAGE_BEGIN(MSG_ONE, s_MsgObj, NULL, pEdict);
+	WRITE_BYTE(OBJ_MSG_POPUP);
+	WRITE_BYTE(Kind);
+	WRITE_BYTE(min(Have, 255));
+	WRITE_BYTE(min(Need, 255));
+	WRITE_STRING(Text);
+	MESSAGE_END();
+	return true;
 }
 
 // The line to one player, on the other channel than last time (see ST_LINE_CHAN_A); with no objective running, a blank

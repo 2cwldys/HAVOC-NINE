@@ -101,6 +101,16 @@ void MSStrike_MapEnd();
 void MSStrike_Left(edict_t *pEdict);
 void MSStrike_Register();
 void MSStrike_ShowObjective(edict_t *pEdict); // strike.cpp: the objective command
+void MSDialog_Register(); // dialog.cpp: conversations with NPCs, their window
+void MSDialog_MapStart();
+bool MSDialog_Command(edict_t *pEdict);
+void MSDialog_Left(edict_t *pEdict);
+void MSQuests_Register(); // quests.cpp: the stories a server plays, their NPCs and quests
+void MSQuests_MapStart();
+void MSQuests_MapEnd();
+void MSQuests_Think();
+bool MSQuests_Command(edict_t *pEdict);
+void MSQuests_Left(edict_t *pEdict);
 void MSTravel_MapStart(); // travel.cpp: the exits to other maps, their vote, the arrival and their light
 void MSTravel_Think();
 bool MSTravel_Command(edict_t *pEdict);
@@ -205,6 +215,8 @@ static int Spawn(edict_t *pent)
 		MSClassFx_MapStart(); // the characters' models (classplay.cpp)
 		MSAbility_MapStart(); // MSAbil and the abilities' precaches (abilities.cpp)
 		MSStrike_MapStart(); // MSBoss, the map's strike entities and their monsters' precaches (strike.cpp)
+		MSDialog_MapStart(); // dialog.cpp
+		MSQuests_MapStart(); // the stories and their NPCs' precaches (quests.cpp), after the mode is decided
 		MSTravel_MapStart(); // the map's exits and entrances (travel.cpp)
 		MSAmmo_MapStart(); // the ammo pickups' models (ammo.cpp)
 		MSShield_MapStart(); // MSShield and the break's sound (shield.cpp)
@@ -235,6 +247,7 @@ static void ServerDeactivate()
 	MSClassFx_MapEnd(); // the players' own models back, and sv_maxspeed (classplay.cpp)
 	MSAbility_MapEnd(); // the shells' looks back (abilities.cpp)
 	MSStrike_MapEnd(); // strike.cpp
+	MSQuests_MapEnd(); // quests.cpp
 	MSShield_MapEnd(); // shield.cpp
 	MapEnd();
 	RETURN_META(MRES_IGNORED);
@@ -327,6 +340,8 @@ static void Heard(CBasePlayer *pPlayer, const char *pszArgs)
 }
 static void ClientCommand(edict_t *pEntity)
 {
+	if (MSDialog_Command(pEntity))
+		RETURN_META(MRES_SUPERCEDE); // an answer to an NPC: h9vgui ms.talk, ms_answer (dialog.cpp), before the other ms.* windows
 	if (MSTravel_Command(pEntity))
 		RETURN_META(MRES_SUPERCEDE); // an answer to an exit's vote: h9vgui ms.travel, ms_travel, /yes, /no (travel.cpp), before the other ms.* windows
 	if (MSSheet_Command(pEntity))
@@ -360,6 +375,8 @@ static void ClientCommand(edict_t *pEntity)
 		MSStrike_ShowObjective(pEntity);
 		RETURN_META(Say ? MRES_IGNORED : MRES_SUPERCEDE);
 	}
+	if (MSQuests_Command(pEntity)) // /quests, ms_quests (quests.cpp)
+		RETURN_META(Say ? MRES_IGNORED : MRES_SUPERCEDE);
 	// The character window (charwindow.cpp): ts_character opens or closes it, ts_character <key> presses a key on it
 	if (pszWhat && (!stricmp(pszWhat, "/character") || !stricmp(pszWhat, "!character") || !stricmp(pszWhat, "ts_character") || !stricmp(pszWhat, "ms_character")))
 	{
@@ -417,6 +434,8 @@ static void ClientDisconnect(edict_t *pEntity)
 	MSClassFx_Left(pEntity);
 	MSAbility_Left(pEntity);
 	MSStrike_Left(pEntity);
+	MSDialog_Left(pEntity);
+	MSQuests_Left(pEntity);
 	MSTravel_Left(pEntity);
 	MSAmmo_Left(pEntity);
 	MSShield_Left(pEntity);
@@ -482,6 +501,7 @@ static void StartFrame()
 		MSClassFx_Think();
 		MSAbility_Think();
 		MSStrike_Think(); // after death.cpp's, as a respawn is placed (strike.cpp)
+		MSQuests_Think(); // quests.cpp, and the conversations
 		MSTravel_Think(); // after both: an arrival is placed last (travel.cpp)
 		MSAmmo_Think(); // ammo.cpp
 		MSLurk_Think(); // lurkers.cpp
@@ -814,6 +834,8 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSPickups_RegisterFood();
 	MSAbility_Register(); // msscript_ability (abilities.cpp)
 	MSStrike_Register(); // msscript_strike (strike.cpp)
+	MSDialog_Register(); // dialog.cpp
+	MSQuests_Register(); // msscript_stories, msscript_story (quests.cpp)
 	MSTravel_Register(); // msscript_travel, msscript_exits (travel.cpp)
 	MSAmmo_Register(); // msscript_ammo (ammo.cpp)
 	MSCharWin_Attach(); // the cvar msscript_classes (charwindow.cpp)

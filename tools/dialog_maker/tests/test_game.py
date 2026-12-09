@@ -66,7 +66,7 @@ def can_talk():
 
 @unittest.skipUnless(can_talk(), "no harness with --talk: " + EXE)
 class Same(unittest.TestCase):
-    def same(self, s, commands):
+    def harness(self, s, commands):
         with tempfile.TemporaryDirectory() as top:
             files = os.path.join(top, "msscript")
             build.write(story.form(s), files)
@@ -77,7 +77,13 @@ class Same(unittest.TestCase):
             p = subprocess.run([EXE, "--talk", os.path.join(top, "commands.txt"), files, "--dir", os.path.join(TOP, "scripts"), "--dir", os.path.join(TOP, "scripts-classic")],
                                cwd=top, capture_output=True, timeout=300, creationflags=0x08000000 if os.name == "nt" else 0)
             said = p.stdout.decode("latin-1").replace("\r\n", "\n").splitlines()
+        return [r.rstrip() for r in said]
+
+    def same(self, s, commands, keys=False):
+        said = self.harness(s, [c.replace("answer ", "key ") if keys else c for c in commands])
         game = [r.rstrip() for r in said if r.startswith("TALK")]
+        if keys:
+            game = [r.replace("TALK > key ", "TALK > answer ") for r in game]
         mine = [r.rstrip() for r in play.run(s, commands, NAMES) if r.startswith("TALK")]
         self.maxDiff = None
         self.assertEqual(mine, game, "\n".join(said[-15:]))
@@ -89,6 +95,21 @@ class Same(unittest.TestCase):
                            "use " + s("crate"), "show", "use " + s("clerk"), "answer 1", "use " + s("clerk"), "answer 1", "leave", "give health_apple 2", "use " + s("clerk"), "walk",
                            "back", "use " + s("clerk"), "answer 1", "show", "answer 1", "answer 1", "kill monsters/giantrat 1", "show", "rejoin", "show", "kill monsters/zombie 1", "full",
                            "use " + s("clerk"), "answer 1", "show", "rejoin", "show", "roomy", "show", "use " + s("clerk"), "die", "use " + s("clerk"), "live", "use " + s("clerk"), "answer 1"])
+
+    def test_keys(self):
+        """The whole errand with the key command of the window, up to its reward."""
+        clerk, crate = "use sample/clerk", "use sample/crate"
+        said = self.same(SAMPLE, ["map h9_tsrp_hive", clerk, "answer 1", "answer 1", "answer 1", "reach sample/marker", crate, "give health_apple 2", clerk, "answer 1", "answer 1", "show"], True)
+        said = [r.rstrip() for r in said]
+        for row in ("TALK state sample.errand done, finished 1", "TALK credits 50", "TALK item health_apple 0"):
+            self.assertIn(row, said)
+
+    def test_key_out_of_reach(self):
+        """The answer that begins the errand, pressed as the player is gone from there, or dead."""
+        for how in ("far 1", "dead 1"):
+            said = self.harness(SAMPLE, ["map h9_tsrp_hive", "use sample/clerk", "answer 1", how, "show"])
+            at = said.index("TALK > " + how)
+            self.assertEqual(said[at + 1:at + 4], ["TALK closed", "TALK > show", "TALK state sample.errand none, finished 0"])
 
     def test_words(self):
         ann = "use words/ann"

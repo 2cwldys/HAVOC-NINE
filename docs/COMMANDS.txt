@@ -1162,6 +1162,34 @@
      Server console: the mutants alive go. ts_matchmode runs it as a round
      starts.
 
+ msscript_stories <0|1>   (cvar, default 1)
+     Server cvar: the NPCs and quests of the stories in
+     ts\msscript\stories.txt, made with tools\dialog_maker
+     (docs\MSSCRIPT.txt, 8). 0 takes them out of the running map, 1 brings
+     them back; what a character has begun and done is kept either way.
+
+ msscript_story
+     Server console: the stories the server plays, their quests, and the
+     NPCs of this map.
+ msscript_story here <player index>
+     The map and where the player stands, for an NPC's or a place's "at".
+ msscript_story talk <player index>
+     What the NPC has said to the player, and the answers on offer.
+ msscript_story quests <player index>
+     Each quest, its state for the player's character, the running step, and
+     how often it was finished.
+ msscript_story <start|finish|fail|forget> <player index> <story.quest>
+     Changes a quest of the player's character. finish gives the reward;
+     forget takes every trace of the quest from the character. (msscript_story
+     use and type are test tools and need msscript_probe_bots.)
+
+ ms_quests   (also /quests or !quests in chat)
+     Your character's running quests, in words.
+
+ ms_answer <1 to 9|bye>
+     Answers the NPC you talk to, or ends the conversation, for a game that
+     does not draw the window. With the window, the keys 1 to 9 and ESC do it.
+
  msscript_mode <auto|adventure|rp|survival|off>   (cvar, default auto)
      Server cvar, which of msscript's modes a map plays
      (msscript\src\host\world.cpp). auto, the default: by the map's name,
@@ -2938,6 +2966,12 @@
    arp_h9_boxglow  (cvar, default 1; configs\arp\arp.cfg)
        1: containers that stay (a home's storage, a ship's crates) have a soft light in the colour above, drawn by an up-to-date HAVOC 9 game. 0: none.
    arp_h9_homes  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+ ITS PART OF THE STORIES (docs\MSSCRIPT.txt, 8).
+   arp_h9_stories  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: the stories of msscript (NPCs and quests) may ask for a player's job, team and faction, and count, take and give items of Apollo RP (ARP_H9Stories). 0: every such
+       question is answered with no, and no item is taken or given. msscript_stories turns the stories themselves on and off.
+   arp_h9_story_ask <player> <job|team|faction|count|take|give> <count> <name>  (not typed)
+       msscript asks with it; the answer is in arp_h9_story_got.
        Home storage (ARP_H9Homes). 1: a storage container stands in every property that has an owner. The owner and everybody with a key open it with the use key and put things
        in or take them out. What is in it stays there until somebody takes it out, also when the property is sold or taken back. Needs ARP's SQLite database and a storage.ini
        of the map (export-map\homespots.mjs writes it). 0: stock ARP. The plugin's own default is 0. Read when a map starts.

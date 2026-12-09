@@ -40,7 +40,9 @@ static void AngleVectors(const Vector &a, float *f, float *r, float *u)
 static edict_t s_Edicts[MAX_EDICTS];
 static globalvars_t s_Globals;
 static msstringlist s_Dirs;
+static msstring s_GameDir; // --talk: where the files of a game's msscript folder are that are no scripts (stories.txt, stories/)
 static bool s_Verbose;
+int MSTalkTest_Run(CBasePlayer *pPlayer, const char *pszFile); // talktest.cpp
 
 // Its own formatting: UTIL_VarArgs is the interpreter's buffer, often the very text being sent
 static const char *Fmt(const char *fmt, ...)
@@ -332,11 +334,12 @@ static void CVarSetString(const char *n, const char *v) { cvar_t *c = CVarGetPoi
 static byte *LoadFileForMe(char *path, int *len)
 {
 	const char *prefix = "msscript/scripts/";
-	if (strncmp(path, prefix, strlen(prefix)))
+	bool other = strncmp(path, prefix, strlen(prefix)) != 0;
+	if (other && (!s_GameDir.len() || strncmp(path, "msscript/", 9)))
 		return NULL;
-	for (int d = 0; d < s_Dirs.size(); d++)
+	for (int d = 0; d < (other ? 1 : s_Dirs.size()); d++)
 	{
-		msstring full = s_Dirs[d] + "/" + (path + strlen(prefix));
+		msstring full = other ? s_GameDir + "/" + (path + 9) : s_Dirs[d] + "/" + (path + strlen(prefix));
 		FILE *f = fopen(full.c_str(), "rb");
 		if (!f)
 			continue;
@@ -646,7 +649,7 @@ int main(int argc, char **argv)
 	static float s_WatchdogSeconds = 30;
 	DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &s_MainThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
 	CreateThread(NULL, 0, Watchdog, &s_WatchdogSeconds, 0, NULL);
-	const char *script = NULL, *playerScript = NULL, *playerEvent = NULL, *playerParam = NULL;
+	const char *script = NULL, *playerScript = NULL, *playerEvent = NULL, *playerParam = NULL, *talk = NULL;
 	float seconds = 15, playerEventAt = 0;
 	float monsterAt = 96;	   // --at <units>: how far ahead of the player the monster stands
 	float shotAt = -1;		   // --shot <seconds> [silenced]: the player fires a gun then (monsters/hearing.cpp), aimed by --aim <yaw>
@@ -708,6 +711,12 @@ int main(int argc, char **argv)
 			shotYaw = atof(argv[++i]);
 		else if (!strcmp(argv[i], "--dir") && i + 1 < argc)
 			s_Dirs.add(argv[++i]);
+		else if (!strcmp(argv[i], "--talk") && i + 2 < argc) // --talk <commands> <msscript folder>: a conversation (talktest.cpp)
+		{
+			talk = argv[++i];
+			s_GameDir = argv[++i];
+			s_Dirs.add(s_GameDir + "/scripts");
+		}
 		else if (!strcmp(argv[i], "--models") && i + 1 < argc)
 			s_ModelDirs.add(argv[++i]);
 		else if (!strcmp(argv[i], "--player-script") && i + 1 < argc)
@@ -735,14 +744,15 @@ int main(int argc, char **argv)
 		else
 			script = argv[i];
 	}
-	if ((!script && !playerScript && !playerEvent && !gives.size()) || !s_Dirs.size())
+	if ((!script && !playerScript && !playerEvent && !gives.size() && !talk) || !s_Dirs.size())
 	{
 		printf("usage: msharness [<monster script>] --dir <scripts folder>... [--player-script <script>]\n"
 			   "                 [--player-event <seconds> <event> [<param>]] [--time <seconds>] [--models <folder>] [--watch] [-v]\n"
 			   "                 [--give <item script> <count>]... [--give-rolled <item script> <tier 0-4>]...\n"
 			   "                 [--at <units>] [--shot <seconds> [silenced]] [--aim <yaw>]\n"
 			   "                 [--class heavy|recon|engineer] [--fall <seconds> <damage>]\n"
-			   "                 [--takedmg] [--hit <seconds> <item script> bullet|blast|slash|club]...\n");
+			   "                 [--takedmg] [--hit <seconds> <item script> bullet|blast|slash|club]...\n"
+			   "                 [--talk <commands> <msscript folder>]\n");
 		return 2;
 	}
 	setvbuf(stdout, NULL, _IONBF, 0);
@@ -799,6 +809,9 @@ int main(int argc, char **argv)
 		MSInv_Tidy(pPlayer);
 		PrintInventory(pPlayer, "after tidy");
 	}
+
+	if (talk)
+		return MSTalkTest_Run(pPlayer, talk);
 
 	if (playerScript && !pPlayer->Script_Add(playerScript, pPlayer))
 		printf("HARNESS player script %s not found\n", playerScript);

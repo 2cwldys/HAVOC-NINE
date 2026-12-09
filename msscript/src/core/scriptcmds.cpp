@@ -28,6 +28,9 @@
 #include "SVGlobals.h"
 #include "Global.h"
 #include "MSCentral.h"
+#ifdef MSSCRIPT
+#include "../monsters/storybook.h" // msscript: the character's quest data
+#endif
 #endif
 
 #undef SCRIPTVAR
@@ -3065,7 +3068,6 @@ bool CScript::ScriptCmd_GetPlayersNB(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msst
 //- gives player <amt> XP in <skill>
 bool CScript::ScriptCmd_GiveExp(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringlist &Params)
 {
-#ifndef MSSCRIPT // msscript: Master Sword's player, items or HUD; TS has none
 #ifdef VALVE_DLL
 	// Ex:    giveexp PLAYER axehandling.prof 200
 	//		  giveexp PLAYER bluntarms 100
@@ -3108,9 +3110,6 @@ bool CScript::ScriptCmd_GiveExp(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringl
 #endif
 
 	return true;
-#else
-	return true;
-#endif
 }
 
 //givehp [target] <amt>
@@ -4713,6 +4712,20 @@ bool CScript::ScriptCmd_Quest(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstringlis
 
 	return true;
 #else
+	// set <player> <name> <data>, unset <player> <name>, dump <player>: the character's own list (storybook.h). The names H9
+	// keeps there itself (the character's id, its class, the stories' quests) are not changed by a script
+	if (Params.size() < 2 || (Params[0] != "dump" && Params.size() < 3) || (Params[0] == "set" && Params.size() < 4))
+	{
+		ERROR_MISSING_PARMS;
+		return true;
+	}
+	CBaseEntity *pEntity = m.pScriptedEnt ? m.pScriptedEnt->RetrieveEntity(Params[1]) : NULL;
+	CBasePlayer *pPlayer = (pEntity && pEntity->IsPlayer()) ? (CBasePlayer *)pEntity : NULL;
+	if (pPlayer && Params[0] == "dump")
+		for (int i = 0; i < pPlayer->m_Quests.size(); i++)
+			Print("#%i name: %s data: %s\n", i, pPlayer->m_Quests[i].Name.c_str(), pPlayer->m_Quests[i].Data.c_str());
+	else if (pPlayer && (Params[0] == "set" || Params[0] == "unset"))
+		MSBook_ScriptData(pPlayer, Params[2], Params[0] == "set" ? Params[3].c_str() : NULL);
 	return true;
 #endif
 }
