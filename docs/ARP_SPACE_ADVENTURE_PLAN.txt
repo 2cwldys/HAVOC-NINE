@@ -710,6 +710,9 @@ Made by others and merged; not tried in a game yet:
   BUILT     Sandstorms, for the maps that turn them on. Not seen in a game yet.
   BUILT     One list says what weather each map can have, or off (h9_weather_maps.ini). Snow and water go from the
             ground three times as fast as in the world, or as the server sets it (h9_weather_fade).
+  STARTED   Water, snow and sand lie on glass too. When the glass breaks they fall onto the ground below, and it rains in.
+  STARTED   Image to model: a picture with a transparent background is cut out by that, after a check for leftovers and
+            holes.
   BUILT     Ways from one adventure map to another, after Master Sword Classic's, with a purple glow. A ship in orbit
             stays yours.
   STARTED   h9_tsrp_spaceport_benchmark: a map with its source that shows the limits for ships, with an NPC who explains.
