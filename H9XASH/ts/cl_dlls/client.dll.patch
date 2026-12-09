@@ -19,8 +19,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 21:07 is both targets (items 87 to 89)
                 the build of 2026-12-08 21:35 is target client alone (item 90)
                 the build of 2026-12-08 22:05 is target client alone (item 91)
-Size          : 2332160 bytes
-SHA256        : 680042AAD8225B9B40E22596C1C43148FB4038887D32C44C47E4E088D5B7454E
+                the build of 2026-12-08 22:12 is target client alone (item 92)
+Size          : 2334720 bytes
+SHA256        : 974F183F76D2DD12207A038A35E45829DF0A34AC354D2D0346504575A88296B7
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1590,3 +1591,10 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     Before, nothing fell where the map goes on behind its sky, as on h9_tsrp_hive. The clouds' dome is finer and stands behind everything.
 
     client.dll MD5 : 7e5d0752f825e86f8b8a8ac90f134089
+
+92. The weather says when it turns (2026-12-08, after item 91)
+
+    h9_weather.cpp, h9_weather_calc.h, ms/eventlog.cpp, hud_redraw.cpp: a line in the event log and a short flash of the screen, on roleplay
+    and adventure maps with a sky (cl_h9_weather_notice).
+
+    client.dll MD5 : b505262af572d83532d646c19f0b88b7
