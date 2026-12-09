@@ -772,6 +772,16 @@ Planned for later (owner)
               * The Republic has a medical division on h9_tsrp_hive: M-Cadet, M-Enforcer I to III, M-Ensign (the job letter b,
                 arp_medical_access). The Insurgency has none, only medic models (ins_medic and its variants).
   ASK       Should the Insurgency get medical ranks too, and what are they called?
+  TODO      FACTION TURRETS, an item of Apollo RP that works in roleplay and in adventure mode alike (owner). Planned, not
+            started.
+              * The turret of the match modes (ts_matchmode, .turret), bought at the recruiters for 10000 each.
+              * It follows the wanted logic by itself: it attacks whom its faction wants, and members of hostile factions.
+              * It leaves Proletarians alone, unless one has attacked a member of its faction in its sight. That one is a
+                target until they die; then it is forgiven.
+              * To build on: the bounties and who attacked whom are in ARP_H9Wanted, the relations in ARP_H9Factions, and
+                turrets and monsters fight each other already (msscript src\plugin\structures.cpp).
+  ASK       For the turrets, when they are made: how many a player or a faction may have standing, whether one stays after
+            its owner leaves, and whether player-made factions can buy them too (the black market dealers sell theirs the writ).
   TODO      BACKPACKS, items that give more inventory slots (owner). Planned, not started.
               * A worn backpack is seen on the character's player model, by everybody.
               * The Republic's models that have a pack of their own (the _pack models) need a special case, so that no
