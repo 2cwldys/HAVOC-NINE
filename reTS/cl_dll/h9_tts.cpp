@@ -8,7 +8,8 @@
 //   byte    flags: bit 0, a gas mask muffles the voice; bit 1, with slot 0: send h9_ttsvoice (cl_h9_tts_myvoice and _mydepth);
 //           bit 2, the line is global: sent to everyone whatever the distance, so it is heard from no direction;
 //           bit 3, the speaker is an NPC (with slot 0: this server's NPCs speak): cl_h9_tts_npc_engine says which voices it has, and its
-//           voice is the one the server names, never this player's pick for the kind
+//           voice is the one the server names, never this player's pick for the kind; bit 4, what this speaker is saying is cut off for
+//           this line (a dialog's next line), which also comes sooner than H9TTS_MIN_GAP
 //   string  the words
 //   byte    the variant the speaker asked others to hear him with (0: none)         } after the words, from a server that
 //   char    the depth he asked for, -10 deeper to 10 higher                          } has them; an older message ends
@@ -304,8 +305,12 @@ int __MsgFunc_H9Tts(const char* pszName, int iSize, void* pbuf)
 	if (iSize - used >= 4)
 		detail = READ_BYTE(); // 1: the bot voice is a droid's
 
-	// the server decides who is sent a line (the speaker too while h9_tts_self is 1); one speaker's lines come no closer than H9TTS_MIN_GAP
-	if (now >= s_flLast[slot] && now - s_flLast[slot] < H9TTS_MIN_GAP)
+	// the server decides who is sent a line (the speaker too while h9_tts_self is 1); one speaker's lines come no closer than H9TTS_MIN_GAP,
+	// unless the line cuts off what he is saying
+	const bool cut = (flags & 16) != 0;
+	if (cut)
+		H9TtsPlat_Cut(slot);
+	else if (now >= s_flLast[slot] && now - s_flLast[slot] < H9TTS_MIN_GAP)
 		return 1;
 
 	if (voice < H9TTS_VOICE_MAN || voice > H9TTS_VOICE_BOT)
@@ -632,6 +637,9 @@ void H9TtsPlat_Speak(const H9TtsLine&)
 {
 }
 void H9TtsPlat_Stop()
+{
+}
+void H9TtsPlat_Cut(int)
 {
 }
 #endif

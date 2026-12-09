@@ -6424,6 +6424,10 @@
  h9_tts_say <entity> <voice> <text>   (server command) an entity says something;
                                       voice "" is the one its model and name give
                                       it (docs\TEXT_TO_SPEECH.txt)
+ h9_tts_replace <entity> <voice> <text>  (server command) the same in place of
+                                      what it is saying: its waiting words go, the
+                                      words it is at are cut off in the players'
+                                      games, these come at once (story dialog)
  h9_texttospeech [0|1]     (command)  in a player's console: prints the state
  h9_tts [0|1]                         (the server's switch; whether this game can
                                       speak, _h9tts; whether he hears himself); an

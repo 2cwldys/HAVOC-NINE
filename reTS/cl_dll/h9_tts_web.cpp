@@ -218,4 +218,14 @@ void H9TtsPlat_Stop()
 		emscripten_run_script("Module.h9ttsStop()");
 }
 
+// The page's speech may have a cut of one speaker (Module.h9ttsCut); without it the line waits its turn as before.
+void H9TtsPlat_Cut(int speaker)
+{
+	char call[96];
+	if (!s_bReady || speaker < 1 || speaker > 255)
+		return;
+	snprintf(call, sizeof(call), "if(Module.h9ttsCut)Module.h9ttsCut(%d)", speaker);
+	emscripten_run_script(call);
+}
+
 #endif // __EMSCRIPTEN__

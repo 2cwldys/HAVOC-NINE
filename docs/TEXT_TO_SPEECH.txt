@@ -645,6 +645,11 @@
                                              its model and name give it
      H9Tts_Say(speaker, const voice[], const text[])   the same, a public function
                                              of h9_tts.amxx for callfunc_begin
+     h9_tts_replace <entity> <voice> "<words>"   the same in place of what the entity
+                                             is saying: what it has yet to say goes,
+                                             what it is saying is cut off, these words
+                                             come at once (a dialog's next line)
+     H9Tts_Replace(speaker, const voice[], const text[])   the same, a public function
      msscript_log <player> <kind> "<words>"  a line in one player's event log, at
                                              most 180 characters; kind 5 is blue
 
@@ -674,7 +679,8 @@
        byte     the volume, 0 to 100
        byte     flags: bit 0 (1), a gas mask muffles the voice; bit 2 (4), the line is global (section 2):
                 volume 100, pan 0, heard from no direction; bit 1 (2) is the hello message's; bit 3 (8), the
-                speaker is an NPC (3f), with slot 0: this server's NPCs speak; the rest 0
+                speaker is an NPC (3f), with slot 0: this server's NPCs speak; bit 4 (16), what this speaker
+                is saying is cut off and this line is spoken at once (h9_tts_replace); the rest 0
        string   the words, at most h9_tts_maxchars (150 at the most), NUL ended
        byte     the variant the speaker asked others to hear him with (0 none, 1 to 99)    } the tail: a client reads
        char     the depth he asked for, -10 to 10                                          } it only when the message

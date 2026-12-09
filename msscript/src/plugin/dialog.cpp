@@ -153,7 +153,8 @@ static void Speak(CMSMonster *pNPC, const char *pszText)
 			Sum = Sum * 31 + (unsigned char)*p;
 		Voice = UTIL_VarArgs("%s:%u:%d", pNPC->m_Gender == GENDER_FEMALE ? "woman" : "man", 1 + Sum / 8 % 12, (int)(Sum / 512 % 5) - 2);
 	}
-	std::string Line = std::string(UTIL_VarArgs("h9_tts_say %d ", pNPC->entindex())) + Voice.substr(0, 20) + " \"" + Text + "\"\n";
+	// a page in place of what the NPC is still saying: the player has clicked on, so the new words come at once (h9_tts_replace)
+	std::string Line = std::string(UTIL_VarArgs("h9_tts_replace %d ", pNPC->entindex())) + Voice.substr(0, 20) + " \"" + Text + "\"\n";
 	SERVER_COMMAND((char *)Line.c_str());
 }
 

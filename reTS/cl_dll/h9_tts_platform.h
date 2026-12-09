@@ -72,6 +72,9 @@ void H9TtsPlat_Speak(const H9TtsLine& line);
 // Silences everything: the voices fade out and the lines that wait go.
 void H9TtsPlat_Stop();
 
+// Silences one speaker: his voice fades out, his lines that wait go, and a line of his being made is let go when it is done.
+void H9TtsPlat_Cut(int speaker);
+
 // The Kokoro voices, where the platform has them (H9TTS_HAVE_KOKORO; the others answer as if there were none).
 // Called every frame with the player's settings: engine is cl_h9_tts_engine (0: the system voice only, and nothing is started) and
 // threads cl_h9_tts_threads. wanted says speech is to be expected on this server (it has the plugin and has asked for the game's

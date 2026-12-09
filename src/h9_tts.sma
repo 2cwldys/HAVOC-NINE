@@ -36,7 +36,8 @@
  *
  * NPCs (h9_tts_npcs 1, whatever h9_texttospeech says): another plugin has one speak with H9Tts_Say (callfunc), another module with
  * the server command h9_tts_say. An NPC has a voice of its own from its model and its name, is heard from where it stands, and says a
- * long text sentence by sentence.
+ * long text sentence by sentence. H9Tts_Replace and h9_tts_replace (a dialog's answer, msscript) drop what it has yet to say and cut off the
+ * piece it is at in the players' games (TTS_F_CUT), so the new words are heard at once.
  */
 #include <amxmodx>
 #include <amxmisc>
@@ -57,6 +58,7 @@
 #define TTS_F_MUFFLED  1
 #define TTS_F_GLOBAL   4        // bit 1 (2) is the hello message's
 #define TTS_F_NPC      8        // with slot 0: this server's NPCs speak
+#define TTS_F_CUT      16       // what this speaker is saying is cut off for this line (H9Tts_Replace)
 #define TTS_F_DROID    128      // not sent: voice_of says the bot is a droid (the tail byte)
 
 #define TTS_EF_NODRAW  128      // From the HL SDK.
@@ -96,6 +98,7 @@ new g_npc_count[NPC_SPEAKERS];
 new Float:g_npc_until[NPC_SPEAKERS][NPC_QUEUE]; // when each piece that waits is out of date (0.0: never)
 new g_npc_range[NPC_SPEAKERS];          // how far he is heard, 0: h9_tts_npc_range
 new Float:g_npc_next[NPC_SPEAKERS];     // when the next piece may be sent
+new bool:g_npc_cut[NPC_SPEAKERS];       // the next piece sent cuts off what the speaker is saying (TTS_F_CUT)
 new g_npc_voice[NPC_SPEAKERS], g_npc_flags[NPC_SPEAKERS], g_npc_variant[NPC_SPEAKERS], g_npc_depth[NPC_SPEAKERS];
 new Float:g_npc_credit[MAX_PLAYERS + 1], Float:g_npc_credit_at[MAX_PLAYERS + 1]; // as g_credit, for the lines of NPCs
 new Float:g_last[MAX_PLAYERS + 1];      // when each player was last spoken
@@ -165,6 +168,7 @@ public plugin_init()
 	// 1: each line of an NPC is written to the AMX Mod X log, with its voice; 2: and who is sent it, how loudly and from which side.
 	g_cv_npclog   = register_cvar("h9_tts_npc_log", "0");
 	register_srvcmd("h9_tts_say", "cmd_npc_say", -1, "<entity> <voice or ^"^"> <text> - an entity says something (docs/TEXT_TO_SPEECH.txt)");
+	register_srvcmd("h9_tts_replace", "cmd_npc_replace", -1, "<entity> <voice or ^"^"> <text> - an entity says something in place of what it is saying");
 
 	register_clcmd("say",      "cmd_say");
 	register_clcmd("say_team", "cmd_say");
@@ -782,14 +786,21 @@ speak_near(id, const text[], bool:team_only)
 /// 1 when it will be spoken, 0 when it is not (h9_tts_npcs 0, no such entity, nothing to say, or he has too much to say already).
 public H9Tts_Say(speaker, const voice[], const text[])
 {
-	return npc_say(speaker, voice, text, 0, 0);
+	return npc_say(speaker, voice, text, 0, 0, false);
+}
+
+/// H9Tts_Say in place of what the speaker is saying: what he has yet to say is dropped, the piece he is at is cut off in the players' games, and these
+/// words are sent at once (a dialog's next line, which the player has clicked on to).
+public H9Tts_Replace(speaker, const voice[], const text[])
+{
+	return npc_say(speaker, voice, text, 0, 0, true);
 }
 
 /// H9Tts_Say for what soon is out of date, an order: heard from range units (0: h9_tts_npc_range), and what has waited longer than
 /// this many seconds for the speaker's voice is dropped (0: never).
 public H9Tts_Order(speaker, const voice[], const text[], range, seconds)
 {
-	return npc_say(speaker, voice, text, range, seconds);
+	return npc_say(speaker, voice, text, range, seconds, false);
 }
 
 /// What a speaker has yet to say is dropped; the piece he is at is spoken to its end. How many pieces went.
@@ -807,7 +818,7 @@ public H9Tts_Hush(speaker)
 	return 0;
 }
 
-npc_say(speaker, const voice[], const text[], range, seconds)
+npc_say(speaker, const voice[], const text[], range, seconds, bool:replace)
 {
 	if (!g_msg || !get_pcvar_num(g_cv_npcs) || !pev_valid(speaker))
 	{
@@ -821,6 +832,12 @@ npc_say(speaker, const voice[], const text[], range, seconds)
 	}
 	new Float:now = get_gametime();
 	new n = npc_speaker(speaker, now);
+	if (n >= 0 && replace && g_npc_ent[n] == speaker)
+	{
+		g_npc_count[n] = 0;
+		g_npc_next[n] = 0.0;
+		g_npc_cut[n] = true;
+	}
 	if (n < 0 || g_npc_count[n] + count > NPC_QUEUE)
 	{
 		return 0;
@@ -851,6 +868,21 @@ public cmd_npc_say()
 	if (get_pcvar_num(g_cv_npclog))
 	{
 		server_print("[TTS] h9_tts_say %s: %s", arg, done ? "spoken" : "not spoken");
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// h9_tts_replace <entity> <voice> "<text>": H9Tts_Replace
+public cmd_npc_replace()
+{
+	new arg[12], voice[24], text[NPC_TEXT];
+	read_argv(1, arg, charsmax(arg));
+	read_argv(2, voice, charsmax(voice));
+	read_argv(3, text, charsmax(text));
+	new done = H9Tts_Replace(str_to_num(arg), voice, text);
+	if (get_pcvar_num(g_cv_npclog))
+	{
+		server_print("[TTS] h9_tts_replace %s: %s", arg, done ? "spoken" : "not spoken");
 	}
 	return PLUGIN_HANDLED;
 }
@@ -1124,6 +1156,7 @@ bool:npc_run(Float:now)
 			if (g_npc_count[n])
 			{
 				npc_send(n, now);
+				g_npc_cut[n] = false;
 				g_npc_next[n] = now + 0.5 + strlen(g_npc_text[n][0]) * NPC_PER_CHAR;
 				npc_shift(n);
 			}
@@ -1199,7 +1232,7 @@ npc_send(n, Float:now)
 		write_byte(NPC_SLOT + n);
 		write_byte(g_npc_voice[n]);
 		write_byte(vol);
-		write_byte((g_npc_flags[n] & ~TTS_F_DROID) | TTS_F_NPC);
+		write_byte((g_npc_flags[n] & ~TTS_F_DROID) | TTS_F_NPC | (g_npc_cut[n] ? TTS_F_CUT : 0));
 		write_string(g_npc_text[n][0]);
 		write_byte(g_npc_variant[n]);
 		write_char(g_npc_depth[n]);

@@ -97,6 +97,7 @@ struct Job
 	int engine;        // cl_h9_tts_engine: 0 the system voice only, 1 Kokoro when it is ready, 2 Kokoro only
 	int threads;       // cl_h9_tts_threads
 	int epoch;         // s_epoch when the line was queued: a Stop since then makes it stale
+	int cut;           // s_cut[speaker] when the line was queued: a Cut of the speaker since then makes it stale
 	unsigned arrived;  // GetTickCount() when the line was queued
 	signed char inPack; // ServeWaiting's look at the line pack: 0 not yet, 1 the pack holds the line, 2 it does not
 	float muffle;
@@ -113,6 +114,13 @@ bool s_bQuit = false;
 Job s_queue[kQueue];
 int s_iQueued = 0;
 std::atomic<int> s_epoch(0);        // raised by Stop
+std::atomic<int> s_cut[256];        // raised by a Cut of that speaker
+
+// Whether a Stop, or a Cut of its speaker, has overtaken a line.
+bool Stale(const Job& job)
+{
+	return job.epoch != s_epoch || job.cut != s_cut[job.speaker & 255];
+}
 std::atomic<bool> s_bBroken(false); // set by the speech thread once it knows there is no SAPI voice to be had
 std::atomic<int> s_iEngine(0);      // cl_h9_tts_engine as the game last said it: 0 the system voice only
 
@@ -692,7 +700,7 @@ void SubmitClip(const Job& job, short* pcm, int frames, int stream = 0, bool ope
 	clip.open = open;
 	{
 		std::lock_guard<std::mutex> lock(s_mixMtx);
-		if (job.epoch != s_epoch)
+		if (Stale(job))
 			free(pcm);
 		else
 			s_mixer.Submit(clip, GetTickCount());
@@ -747,7 +755,7 @@ public:
 		}
 		{
 			std::lock_guard<std::mutex> lock(s_mixMtx);
-			if (m_job.epoch != s_epoch)
+			if (Stale(m_job))
 			{
 				free(copy);
 				m_gone = true;
@@ -760,7 +768,7 @@ public:
 
 	bool Cancelled() override
 	{
-		return m_gone || m_job.epoch != s_epoch;
+		return m_gone || Stale(m_job);
 	}
 
 	void Idle() override
@@ -971,7 +979,7 @@ void ServeWaiting(int busySpeaker)
 		for (int i = 0; i < s_iQueued && !found; i++)
 		{
 			Job& q = s_queue[i];
-			if (q.speaker == busySpeaker || q.epoch != s_epoch)
+			if (q.speaker == busySpeaker || Stale(q))
 				continue;
 			const int age = (int)(now - q.arrived);
 			if (age > kJobMaxAgeMs)
@@ -1029,7 +1037,7 @@ void WorkerMain()
 			s_iQueued--;
 		}
 		// a line that waited too long for its turn, or that a Stop has overtaken, is not spoken
-		if (job.epoch != s_epoch || (int)(GetTickCount() - job.arrived) > kJobMaxAgeMs)
+		if (Stale(job) || (int)(GetTickCount() - job.arrived) > kJobMaxAgeMs)
 			continue;
 		SpeakJob(job);
 	}
@@ -1179,6 +1187,7 @@ void H9TtsPlat_Speak(const H9TtsLine& line)
 		job.engine = line.engine < 0 ? 0 : (line.engine > 2 ? 2 : line.engine);
 		job.threads = line.threads;
 		job.epoch = s_epoch;
+		job.cut = s_cut[speaker & 255];
 		job.arrived = GetTickCount();
 		job.inPack = 0;
 		job.muffle = line.muffle;
@@ -1203,6 +1212,25 @@ void H9TtsPlat_Stop()
 	}
 	std::lock_guard<std::mutex> lock(s_mixMtx);
 	s_mixer.StopAll();
+}
+
+void H9TtsPlat_Cut(int speaker)
+{
+	if (!s_pThread || speaker < 1 || speaker > 255)
+		return;
+	{
+		std::lock_guard<std::mutex> lock(s_mtx);
+		int keep = 0;
+		for (int i = 0; i < s_iQueued; i++)
+		{
+			if (s_queue[i].speaker != speaker)
+				s_queue[keep++] = s_queue[i];
+		}
+		s_iQueued = keep;
+		s_cut[speaker]++;
+	}
+	std::lock_guard<std::mutex> lock(s_mixMtx);
+	s_mixer.StopSpeaker(speaker);
 }
 
 void H9TtsPlat_KokoroStart(int engine, int threads, bool wanted)

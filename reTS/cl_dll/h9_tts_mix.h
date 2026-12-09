@@ -207,6 +207,21 @@ public:
 		}
 	}
 
+	// One speaker's voice fades out (within kMixStopFrames) and his waiting line goes.
+	void StopSpeaker(int speaker)
+	{
+		RemoveWaiting(speaker);
+		for (int v = 0; v < kMixMaxVoices; v++)
+		{
+			Voice& vo = m_voice[v];
+			if (vo.active && !vo.stopping && vo.speaker == speaker)
+			{
+				vo.stopping = true;
+				vo.stopLeft = kMixStopFrames;
+			}
+		}
+	}
+
 	// Everything goes at once (no fade): for a platform that has lost its output.
 	void Clear()
 	{
