@@ -305,3 +305,23 @@
    amx_tsm_siege_fuse     -- set the planted charge off at once
    amx_tsm_siege_alarm    -- the raid siren, forced on
    amx_tsm_siege_reset    -- everything back to zero
+
+
+ ===============================================================================
+  7. APOLLO RP: THE PLACES OF A TOWN'S SIEGE  --  targetname  siege_attack_<town>
+     and  siege_defend_<town>
+ ===============================================================================
+
+  On a roleplay map with towns (siege.ini) the bots of a siege appear at places
+  that export-map\siegespots.mjs finds by itself (ARP_SIEGE.txt, 16). To choose
+  places yourself, put an info_target there:
+
+    classname    info_target
+    targetname   siege_attack_pc   a place of the side that attacks the town pc
+                 siege_defend_pc   a place of the side that holds it
+    origin       where it is: the place is the bots' waypoint nearest to it
+
+  pc is the town's key in siege.ini. The tool takes these first, up to 16 for
+  each side, and fills the rest; it leaves out one that has no waypoint near it.
+  Only the tool reads them: run it again after the map is built. The game does
+  nothing with them.

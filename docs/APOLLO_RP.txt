@@ -544,12 +544,14 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
                                                      arp_h9_cops_pro ("o"); siege.ini
     ARP_SiegeAlarm: the siege mode's siren and a     arp_h9_siege_alarm (1),                arp_h9_siege_alarm 0: no siren, no banner, no
     banner while a town is in siege; the roam        arp_h9_siege_alarm_vol (0.3),          task (a running one stops within a second).
-    citizens risen as insurgents for that time       arp_h9_siege_alarm_every (20),         arp_h9_siege_bots 0: the citizens are never
+    citizens armed for both sides for that time      arp_h9_siege_alarm_every (20),         arp_h9_siege_bots 0: the citizens are never
     (52)                                             arp_h9_siege_alarm_msg,                raised by a siege. Not in plugins.ini: both.
                                                      arp_h9_siege_alarm_scope (0),
                                                      arp_h9_siege_alarm_rgb,
                                                      arp_h9_siege_alarm_town_rgb,
-                                                     arp_h9_siege_bots (1)
+                                                     arp_h9_siege_bots (1),                 arp_h9_siege_places 0: the bots of a siege fight
+                                                     arp_h9_siege_places (1);               wherever they are in the city
+                                                     siege_spots.ini
     ARP_H9Ships: ships players buy and fly           arp_h9_ships (1)                       0: no port NPCs, no items, no tables
     (docs\ARP_SHIPS.txt)
     ARP_H9Factions: factions that players make       arp_h9_factions (0; arp.cfg 1)         0: only the built-in sides; what was saved stays

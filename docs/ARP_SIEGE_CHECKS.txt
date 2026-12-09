@@ -31,9 +31,10 @@ B. THE SIEGE BEGINS: arp_h9_siege "pc"
   8. arp_h9_siege "pc xe": a third row "XENON CITY" in white within a second; still one siren. With two timed sieges each row
      counts its own time, and when one ends its row goes while the other row keeps counting. Wrong: a second siren, a row that stays
      after its siege ended, the box gone while a town is still in siege.
-  9. The roaming citizens take up arms within a few seconds, one every tsrp_roambots_pace seconds (red on the scoreboard, AK47 and
-     Glock); they fire on Proletarian and Ministry players and spare an Insurrection player. They never reach the detention halls
-     (no waypoint there): the fight is in the streets around them. Wrong: they stay civilians, or shoot an insurgent player.
+  9. The roaming citizens take up arms within a few seconds, one every tsrp_roambots_pace seconds, half for the attacker and half for
+     the holder (an admin's siege of a Republic town: the Insurrection and the Republic). Each side fires on the other and spares its
+     own players and every side that is not in the siege. They never reach the detention halls (no waypoint there): the fight is in
+     the streets around them. Wrong: they stay civilians, all are on one side, or one shoots a player of its own side.
  10. As an admin, .civilians during the siege: the citizens lay down their arms and stay down (no re-raise) until the next siege.
  11. arp_h9_siege_alarm_scope 1: only a player standing in a town in siege (Location on the HUD) hears the siren.
 
@@ -62,7 +63,7 @@ D. THE CLAIM
      "You hold the keys of Paradise City's doors for as long as you are its claimant."; the console disappears; arp_h9_siege no
      longer names pc. A player named with a "%" claims the same way and the line shows his name without it (no client fault).
  21. The siren stops at once (when no other town is in siege) and the citizens lay down their arms one by one and come back as
-     citizens. Wrong: a siren that goes on, insurgents left after the last siege.
+     citizens. Wrong: a siren that goes on, armed citizens left after the last siege.
  22. The doors the siege left open shut by themselves within about 6 s; a player standing in a doorway keeps that door open until
      he steps away (the next run, 3 s later). Look once at pc_mdelescreen1 after a siege (the lift's own manager also moves it).
 
@@ -78,8 +79,8 @@ E3. THE MODELS AND A RECRUIT (arp_h9_forcemodel 1, arp_h9_team_inplay 1)
      no 5 s wait), your team turns blue and your model becomes one of the MSR list. Fired back to Proletarian (arp_fire, or an
      admin's arp_setjob "Citizen"), you wear your own proletarian model again. Wrong: a respawn, a model left on the wrong side.
  22d. As an Insurgent, setinfo model XCCPRurik: kept. setinfo model RepuTengu: replaced at once by an Insurrection model, and the
-     next arp_h9_forcemodel 0 gives RepuTengu back. During a siege the insurgent citizens wear Insurrection models, and their own
-     again when they stand down.
+     next arp_h9_forcemodel 0 gives RepuTengu back. During a siege the armed citizens wear models of the side they fight for, and
+     their own again when they stand down.
 
 E4. THE PROLETARIAN CLAIMANT'S RANK (arp_h9_claimant_job "Chief of Protection", arp_h9_claimant_right "pqr")
  22e. A Proletarian claims a town: within a second he reads that he is Chief of Protection, his job is Chief of Protection and

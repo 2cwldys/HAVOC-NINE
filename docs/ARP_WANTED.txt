@@ -94,7 +94,15 @@ there. In a town a player-made faction holds no soldier stops anybody.
    both Proletarians. A bot of your own faction is only pushed.
  * FOLLOW (arp_h9_follow). Say .follow (or .squad) and the living soldiers of your faction, the Republic or the Insurrection, go with you
    until you say .unfollow (or .dismiss), one of you dies, or you are not of that faction any more. Those who go with somebody else stay
-   with him. They stop and search nobody meanwhile. A faction that attacks you on sight does not follow you.
+   with him, and you are told how many. They stop and search nobody meanwhile. A faction that attacks you on sight does not follow you.
+   In a siege the armed citizens of your side follow too, until it ends.
+   They keep to you as an Officer's squad does in the match modes, with the same cvars: beyond tsm_squad_dist (160 units) they are pulled
+   to you at tsm_squad_speed, when nothing is between you; whoever is out of formation for 5 seconds, or stuck, is put beside you; beyond
+   tsm_squad_warp (1200) at once, seen or not. So they come through the portals between the cities and aboard a ship with you.
+   .unstick moves those off you that stand within 56 units, once in 3 seconds. tsm_squad_steer 0: they only walk.
+   They are not put beside you in a jail cell, in a ship you have no right to, in a ship or a landing bay that is being cleared, or in a
+   locked property you may not open. They come when you are out of it.
+   On adventure maps the bots that are in the game follow whoever says it.
 For all of these you are what you pass for: in a disguise, the side of the disguise.
 A bot that fights you for a shove or a halt stops when you join its faction. Putting on a disguise does not stop it.
 
@@ -126,7 +134,7 @@ In configs\arp\arp.cfg:
    arp_h9_hunters_all 6         the most on the whole server
    arp_h9_hunters_near 800, arp_h9_hunters_far 2000   the way from where one appears to him, at least and at most
    arp_h9_hunters_wait 60       seconds before the next ones
-   arp_h9_follow 0              1: .follow and .unfollow command the soldiers of one's own faction; arp.cfg has 1
+   arp_h9_follow 0              1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1
    arp_h9_wanted_own 1          1: hurting one's own faction counts as well; 0: it does not
    arp_h9_law_fine 500          the fine for each thing
    arp_h9_law_take 0            1: the search takes what it fines for; arp.cfg has 1

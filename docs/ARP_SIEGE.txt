@@ -30,9 +30,10 @@ of its switches needs them.
     started with minutes ("PARADISE CITY - 29:41", counting down; each town its own, and a town leaves the box when its siege ends
     while the others go on). An older H9 game gets the box every 20 seconds for 5 seconds, and a game that draws no H9 panels the
     same rows as a centre print every 20 seconds.
- 3. The roaming citizens (the TSRP bots) take up arms as insurgents, one every tsrp_roambots_pace seconds (1.0): red, AK47 and
-    Glock. They leave insurgent players alone and shoot everybody else. An admin's .civilians puts them down until the next siege.
-    The bots of the Middle Sea Republic and of the Insurrection (section 14) turn on both other factions, the Proletarians too.
+ 3. The roaming citizens (the TSRP bots) take up arms, one every tsrp_roambots_pace seconds (1.0): half of them for the side that
+    attacks the town, half for the side that holds it (section 14, "The sides of a siege"). They shoot the other side, players and
+    bots, and never their own. They come to the town in siege and fight for it there (section 16). An admin's .civilians puts them
+    down until the next siege.
  4. The Ministry's and the Civil Protection's doors of that town (section 4) open to anybody who presses E. Walking into a door
     does not open it. The plaque of such a door says "Status: Unlocked" and has no Restricted line.
  5. In the Ministry's detention area of that town the console wakes up: it glows orange and an orange ring lies on the floor
@@ -44,7 +45,7 @@ of its switches needs them.
     ("Claim interrupted."), and the next press starts again from nothing. The first to fill the bar takes the town.
  7. Everyone reads "The Insurrection now holds Paradise City, claimed by <name>." and the claimant reads "You hold the keys of
     Paradise City's doors for as long as you are its claimant.". That ENDS the siege: the siren stops (when no other town is in
-    siege), the insurgent citizens lay down their arms one by one, the doors the siege left open shut again within about 6 seconds
+    siege), the armed citizens lay down their arms one by one, the doors the siege left open shut again within about 6 seconds
     (one that a player stands in waits until he steps away), and the doors now answer to the new holder's cop jobs, its leaders and
     the claimant, not the old holder's. The console disappears until the town's next siege.
 A siege also ends when the admin types  arp_h9_siege_end pc , takes the town out of arp_h9_siege (arp_h9_siege "0" ends them
@@ -197,7 +198,8 @@ Each feature has its own cvar. The plugin's own default is the stock off; the se
   arp_h9_siege_alarm_scope        0 / 0       1: only the players inside a town in siege hear the siren
   arp_h9_siege_alarm_rgb          "0 170 255"     the colour of the banner's message rows (blue)
   arp_h9_siege_alarm_town_rgb     "255 255 255"   the colour of its town rows (white)
-  arp_h9_siege_bots               0 / 1       the citizens rise as insurgents during a siege (needs team play and the TSRP bots out)
+  arp_h9_siege_bots               0 / 1       the citizens fight for the two sides of a siege (needs team play and the TSRP bots out)
+  arp_h9_siege_places             0 / 1       the bots of both sides are in the town in siege (section 16)
   arp_h9_marks                    0 / 1       the red mark over hostile players (section 8; needs team play)
   arp_h9_marks_height             52 / 52     the mark's height over a player's origin, in units
   arp_h9_marks_scale              0.25 / 0.25 the mark's size
@@ -236,7 +238,7 @@ hostile players), ARP_ForceModel.sma (the factions' models), ARP_ClaimantRank.sm
 (their natives and forwards), configs\arp\maps\h9_tsrp_hive\siege.ini (the towns, the console spots, the factions' words, the shut
 doors, the names: docs\ARP_CONTENT.txt, section 10), sprites\h9_claim_ring.spr (the ring). Two hooks in ARP_Core and ARP_Commands
 answer the doors and the hiring (apollo-rp\H9-arpsiege.patch); the eight jobs are in h9_tsrp_hive.sql and pay.ini; tsrp_roambots
-1.6 has the server command the alarm raises the citizens with, and 1.7 the factions' bots (section 14); the banner's two colours are drawn by H9's client (include\h9_vgui_lines.inc;
+has the server command the alarm raises the citizens with, the sides they fight for and the factions' bots (section 14); the banner's two colours are drawn by H9's client (include\h9_vgui_lines.inc;
 docs\H9_VGUI.txt, 4b). apollo-rp\ORIGIN.txt items 54, 55 and 57 to 62 say what changed.
 
 13. KNOWN LIMITS, AND WHAT COMES LATER
@@ -265,8 +267,8 @@ before the citizens, from the same room (tsrp_roambots_reserve slots stay free f
 factions' forced models as the players do. They need the rcbot_mm.dll of rcbot-patch CHANGE 15.
  * Whom they fight. A Republic's bot is always hostile to the Insurrection (its players, its bots and the insurgent citizens) and
    friendly to the Proletarians, players and citizens, unless one hurts it: then that one, for that life. An Insurrection's bot is
-   always hostile to the Republic and friendly to the Proletarians the same way. While any town is in siege each turns on both other
-   factions, as ARP_FactionMarks marks them; when no town is, they go back. Neither ever fights its own team.
+   always hostile to the Republic and friendly to the Proletarians the same way. In a siege their side is in, each also fights the
+   other side of it. A siege their side is not in does not concern them. Neither ever fights its own team.
  * Where they go. Each faction's bots keep to the towns their faction holds (ARP_H9_TownHolder): with a new server the Republic's patrol
    all three, and the Insurrection's, which hold nothing, roam the whole city. Once a claim gives a town to the Insurrection its bots
    keep to that town (and to any other it holds), and the Republic's keep to what the Republic still holds. A town is the box of its
@@ -274,8 +276,26 @@ factions' forced models as the players do. They need the rcbot_mm.dll of rcbot-p
    none) each time it is back on its feet, at one of RCBot's waypoints there, out of the players' sight where it can; RCBot then sends it only to places inside them, so one
    that a portal or a long path took out walks back. They cannot be fenced in. tsrp_roambots_patrol 0: they go anywhere.
  * A bot cannot press E: the factions' bots never claim a console and never stop a claim, they only fight around it.
-amx_roambots shows the factions' bots, the towns with their holders, and what RCBot is told. COMMANDS.txt (ROAMING CITIZENS) has the
-cvars.
+THE SIDES OF A SIEGE. The holder of the town defends it. The attacker is the faction that used the writ (section 15). A siege that an
+admin starts names no attacker: it is the Insurrection's, or the Republic's when the Insurrection holds the town (H9's proposal).
+arp_h9_siege_status shows the attacker. Who may claim the town does not depend on it.
+ * The citizens are split evenly between the two sides (H9's proposal); with an odd number the attacker has one more. With more than one
+   town in siege each citizen fights for a side of one of them. When a siege begins or ends they are dealt out again.
+ * Each is on its side's team: 1 the Republic, 2 the Insurrection, 3 the Proletarians, 4 for every player-made faction. Its plaque names
+   its side; for a player-made faction it reads "Soldier" and the faction's title.
+ * Faces. The Republic's and the Insurrection's are those of their bots and insurgents, or of the forced lists (arp_h9_forcemodel 1). A
+   player-made faction's bots wear the model that faction has chosen; without one, the insurgent version of their own face. Who fights
+   for the Proletarians keeps its own face.
+ * Weapons. The Republic's carry tsrp_roambots_msr_weapons, all others tsrp_roambots_insurgent_weapons.
+ * Whom they fight: the other side of a siege their side is in, the Republic and the Insurrection each other, and who hurts them. Never
+   their own side, and not two sides that are friends (docs\ARP_FACTIONS.txt). Two player-made factions are told apart although they
+   share a team. Where they are: section 16.
+ * When the last siege ends they come back as citizens. .insurgency still raises all of them for the Insurrection: one that was on
+   before the siege stays as it is.
+ * They need the rcbot_mm.dll of rcbot-patch CHANGE 22. An older one takes all player-made factions for one side that nobody fights.
+
+amx_roambots shows the factions' bots, the towns with their holders, the sides of each siege with the number of their citizens, and what
+RCBot is told. COMMANDS.txt (ROAMING CITIZENS) has the cvars.
 
 15. THE WRIT OF CASSUS BELLI
 ----------------------------
@@ -289,7 +309,7 @@ be dropped, given away, stored, and taken in a search, and it stays with the cha
  * How it is used. A member of a faction stands in the town and picks USE on the writ in his inventory. The town he is in goes into
    siege for arp_h9_siege_writ_minutes, as with arp_h9_siege_start, and the writ is used up. Everyone reads "The Insurrection has
    declared the siege of Paradise City. ..." From then on it is a siege like any other (section 2): whoever claims the town has it,
-   whether his faction declared the siege or not.
+   whether his faction declared the siege or not. Half of the citizens fight for the faction that declared it (section 14).
  * When it is refused. He reads one sentence that says why, and keeps the writ: he stands in no town, or the map has none; his own
    faction or an allied one (friends in the factions' relations) holds the town; his faction is not at war with the one that holds it;
    fewer than arp_h9_siege_writ_holders living players of the holder are in the town; the town is in siege already; he has no faction (a
@@ -310,3 +330,51 @@ be dropped, given away, stored, and taken in a search, and it stays with the cha
 The Black Market sells the writ and no other shop does, so the law's patrols and ship inspections count it as contraband
 (arp_h9_law_dealers). A patrol that searches somebody fines him for it and, with arp_h9_law_take 1, takes it. The patrols do not
 search the members of the Republic and of the Insurrection, unless one is disguised as somebody else.
+
+16. WHERE THE BOTS OF A SIEGE ARE, AND A NEW MAP STEP BY STEP
+-------------------------------------------------------------
+With arp_h9_siege_places 1 the bots of both sides are in the town in siege: the armed citizens, and the bots of the Republic and of the
+Insurrection when their faction is a side of it.
+ * The attackers come in at the town's edge: its entrances, or the far end of a level that only a lift goes to. The defenders stand
+   round the claim console and before its gate. Both fight for the ground round the console, and a dead bot comes back at a place of its
+   side in the same town.
+ * With several towns in siege they are shared out between them. With every town of the map in siege they are all over the map, as
+   without this. On a map with one town they come to it, unless its zone is the whole map.
+ * Nobody sees them come or go. A bot is moved, one a second, only where no player sees it, and to where none does. A citizen somebody
+   looks at takes up arms when he looks away; until then it is an ordinary citizen. A bot that fights, or that follows somebody
+   (.follow), is not moved.
+ * The gate. A police gate between the attackers and the console is shut in peace. While arp_h9_siege_doors is 1 an attacking bot that
+   stands at it opens it. It opens those gates alone, in the town in siege, and only doors the siege has opened to everybody: no home,
+   no shop, no bank, no cell.
+ * When the siege ends the citizens lay down their arms and the patrols go back to their rounds, where no player sees it.
+ * amx_roambots shows for each town its places, how many bots attack and defend it, how many of them are there, and the gates opened.
+ * 0 (the plugin's own default): they fight wherever they are in the city. Read live.
+
+THE FILE. configs\arp\maps\<map>\siege_spots.ini, written by export-map\siegespots.mjs, may be edited by hand:
+  [pc]                                  the town's key in siege.ini
+  front "<x y z>" "<x y z>"             two corners of the box the bots of its siege walk in; without it the town's zone
+  gate <targetname>                     a door an attacking bot opens, at most 8
+  attack <x> <y> <z> <yaw>              a place of the attackers, the origin of a standing player (the floor + 36), at most 32
+  defend <x> <y> <z> <yaw>              a place of the defenders
+A changed file is read at the next map start. Without the file, or for a town it does not name, the bots are put at waypoints anywhere in
+the town's zone, where no player sees them.
+
+A NEW MAP, STEP BY STEP. h9_tsrp_hive is the example for every file; they go into configs\arp\maps\<map>\.
+  1. The map. A room for the claim console in each town, behind a police gate or open. Places for the bots of your own, if you want them:
+     info_target entities named siege_attack_<key> and siege_defend_<key> (docs\MAP_ENTITIES.txt, 7).
+  2. zones.ini: a zone for each town, a name and two corners. It has to hold the whole town: the HUD, the writ and the bots go by it.
+  3. siege.ini: a [town <key>] section for each, with its name, its zone line and a claim line, the place of the console. Then the
+     factions' words, and under [doors] what a siege keeps shut, the cells first (docs\ARP_CONTENT.txt, section 10).
+  4. The properties (<map>.sql): the police's are state property, locked, with a police letter. Their doors are what a siege opens.
+  5. npcs.ini: a recruiter for the Republic and one for the Insurrection, so that people can join a side and buy the writ, and a Black
+     Market for the player-made factions.
+  6. The bots' waypoints, rcbot\waypoints\ts\<map>.rcw, on the streets, with the .rcv2 file RCBot makes of them (tools\waypoints). In the
+     map's mapconfig tsrp_roambots 1.
+  7. node export-map\siegespots.mjs <map> --plan=<folder>  writes the places, the waypoints that are missing on the way to each console,
+     and a picture of each town from above: red the attackers, blue the defenders, a yellow ring the console, a yellow box the front,
+     green rings the entrances. It names what it could not find. Look at the pictures.
+     node export-map\siegespots.mjs <map> deploy  puts the files where the game reads them. Run it again after a change of the map, of the
+     waypoints, of zones.ini or of siege.ini; a siege_spots.ini that was edited by hand is kept unless you add --force.
+  8. On the server: arp_h9_siege_start <key>, then amx_roambots. arp_h9_siege_end <key>.
+The waypoints the tool adds are marked "opens later": only the bots of a siege are sent there, so nobody strolls through the police
+station in peace. The ones that were there keep their numbers.

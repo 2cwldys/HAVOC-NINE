@@ -448,7 +448,8 @@ CONTENTS
 5.2a SOLDIERS THAT FOLLOW, AND HUNTERS  [docs\ARP_WANTED.txt 2 and 4; tsrp_roambots, RCBot's CHANGE 21]
      What     the bots of the Republic and of the Insurrection go with a player of their faction who tells them to, and hunt a player who has five
               stars with them.
-     You see  .follow (or .squad) in the chat: the living soldiers of your faction come with you; .unfollow (or .dismiss) lets them go. At five stars
+     You see  .follow (or .squad) in the chat: the living soldiers of your faction come with you; .unfollow (or .dismiss) lets them go. Far away, behind
+              a portal or stuck they are put beside you, as in the match modes; .unstick moves them off you. On adventure maps the bots there follow. At five stars
               you are told once that you are hunted: soldiers appear near you, out of sight, and come for you until you are dead, held or have
               fewer stars.
      Switch   arp_h9_follow (plugin 0, arp.cfg 1), arp_h9_hunters (plugin 0 = none, arp.cfg 3), arp_h9_hunters_all, _near, _far, _wait. Live.

@@ -99,6 +99,18 @@
  * <1|0> [who] (rcon, or a plugin's server_cmd): Apollo RP's siege calls it while a siege lasts, and leaves a
  * hand-typed .civilians the last word.
  *
+ * SIEGES. tsrp_roambots_insurgency_set 2 (Apollo RP's siege sends it; the cvar then reads 2) raises the citizens for the two sides of
+ * the towns in siege in place of the Insurrection: the side that attacks (ARP_Siege's ARP_H9_SiegeAttacker) and the one that holds the
+ * town. With a siege in more than one town each citizen has a side of one of them. They are dealt out evenly (siege_deal), again when a
+ * siege begins or ends. A side is 1 the Middle Sea Republic, 2 the Insurrection, 3 the Proletarians, or 100 and the number of a
+ * player-made faction, which are all on team 4: the core and the game library are told of which one the bot is (faction_tell).
+ * A citizen raised so is on its side's team. It wears, for the Republic, a face of tsrp_roambots_msr_models; for a player-made faction
+ * the model that faction has chosen (ARP_H9Factions' H9Factions_Model), or without one the insurgent version of its own; for the
+ * Insurrection the insurgent version; for the Proletarians its own (while Apollo RP forces the factions' models, model_now has the last
+ * word for the first three teams). The Republic's carry tsrp_roambots_msr_weapons, all others tsrp_roambots_insurgent_weapons. It fights
+ * the other side of a siege its side is in, and nobody else but who hurts it (HOSTILITY OF THE FACTIONS). The rest is the insurgency's:
+ * the pace, the deaths, .civilians, and how they are put down. Without team play, or with no town in siege, 2 is 1.
+ *
  * TEAMS. With Apollo RP's team play running -- arp_teamplay 1 and TS running its list of three teams, the server
  * cvar arp_teamplay_on, which ARP_TS sets -- a citizen is on the Proletarians' team (team 3) and, while an
  * insurgency lasts, on the Insurrection team (2), in its team field (what RCBot compares) and in TS. A bot joins
@@ -135,8 +147,10 @@
  * always hostile to the Insurrection (team 2: its players, its bots and the citizens raised as insurgents), and friendly to
  * the Proletarians, players and citizens, unless one of them hurts it: he is then its enemy for that life, as a citizen's
  * attacker is (HOSTILITY ENDS WITH THE LIFE). A bot of the Insurrection is always hostile to the Republic (team 1) and, the
- * same way, friendly to the Proletarians unless attacked. While any town is in siege (ARP_Siege's ARP_H9_SiegeAny) each
- * faction's bot is hostile to both other factions, as ARP_FactionMarks marks them. A faction's bot never fights one of its own
+ * same way, friendly to the Proletarians unless attacked. While a town is in siege the two sides of that siege (SIEGES, above) are
+ * hostile to each other as well, whoever they are, unless they are friends (ARP_H9Factions' relations); a side that is in no siege
+ * is drawn into none. Player-made factions share team 4, so RCBot is told the side of everybody on it (tsrp_roambots_sides,
+ * rcbot-patch CHANGE 22). A faction's bot never fights one of its own
  * team, not even one who hurt it, unless it is set on him (SET ON A PLAYER) or its faction wants him (Apollo RP's ARP_H9Wanted,
  * arp_h9_wanted_for). The citizens keep their own rules (TEAMS, INSURGENCY).
  *
@@ -151,6 +165,9 @@
  * (rcbot\waypoints\ts\<map>.rcw beside the game folder), out of every real player's sight where it can be. tsrp_roambots_patrol 0: they
  * go anywhere and are placed as the citizens are. Without siege.ini there are no towns and they go anywhere; without ARP_Siege the Republic holds every town and
  * no town is ever in siege.
+ *
+ * THE PLACES OF A SIEGE. While Apollo RP's arp_h9_siege_places is 1 the bots of both sides of a siege are in the town in siege, at the places of the map's siege_spots.ini, unless every
+ * town of the map is in siege (the comment over places_on() has the rules).
  *
  * HUNTERS. A player at five stars with a faction is hunted by bots of it until he is dead (Apollo RP's arp_h9_hunters, 0 for none; the
  * comment over hunt_count() has the rules).
@@ -190,8 +207,8 @@
  *                                that were hostile to him are sent away and replaced
  *   tsrp_roambots_talk     40    percent chance that two citizens who meet stop to talk
  *   tsrp_roambots_talk_range 150 how close two citizens are when they stop to talk
- *   tsrp_roambots_insurgency 0|1 1: the citizens are insurgents (.insurgency and .civilians set it;
- *                                read by RCBot)
+ *   tsrp_roambots_insurgency 0|1|2 1: the citizens are insurgents (.insurgency and .civilians set it;
+ *                                read by RCBot); 2: they fight for the two sides of a siege (SIEGES)
  *   tsrp_roambots_insurgent_models  "proletarian_healthy:ins_prole_helm;proletarian:ins_proletarian;
  *                                prole_fem:ins_prole_fem;prole_bfem:ins_prole_bfem" (one line)
  *   tsrp_roambots_insurgent_weapons "13:3,22:2"   TS weapon id:spare magazines, as the class lines
@@ -229,14 +246,14 @@
  *   tsrp_roambots_seize_range 700 how far it sees one
  *   tsrp_roambots_targets, tsrp_roambots_walkup, tsrp_roambots_follow, tsrp_roambots_next_name, _next_face, _next_team  (set by this plugin, read by RCBot)
  *   tsrp_roambots_active   (set by this plugin, read by RCBot: 1 while citizens run)
- *   tsrp_roambots_factions, tsrp_roambots_town_boxes  (set by this plugin, read by RCBot: HOSTILITY OF THE FACTIONS, PATROL)
+ *   tsrp_roambots_factions, tsrp_roambots_sides, tsrp_roambots_town_boxes  (set by this plugin, read by RCBot: HOSTILITY OF THE FACTIONS, PATROL)
  *
  * amx_roambots (server console or an admin with ADMIN_CFG): what it is doing and every counter, the factions and the towns.
  * amx_roamhostile (the same): which citizen is hostile to which player, and when it ends.
  * .insurgency and .civilians (chat, an admin with tsrp_roambots_admin_flag): INSURGENCY, above.
- * .follow and .unfollow (chat, a member of the Republic or the Insurrection; Apollo RP's arp_h9_follow 1): FOLLOW, over follow_kind().
+ * .follow, .unfollow and .unstick (chat, roleplay and adventure maps; Apollo RP's arp_h9_follow 1): FOLLOW, over follow_side().
  * tsrp_roambots_unstick <entity index> (server command, sent by RCBot): GETTING STUCK, above.
- * tsrp_roambots_insurgency_set <1|0> [who] (server command): INSURGENCY, above.
+ * tsrp_roambots_insurgency_set <2|1|0> [who] (server command): INSURGENCY and SIEGES, above.
  *
  * ASCII only, braces on every block, no backslash escapes in strings.
  */
@@ -371,13 +388,39 @@
 #define RB_HUNT_TRIES 40
 #define RB_HUNT_LOST 30.0
 #define RB_HUNT_AGAIN 5.0
-// FOLLOW: how far its player may be, the seconds without a sight of him before a bot is put near him, and the least way to him from there
-#define RB_FOLLOW_FAR 1200.0
-#define RB_FOLLOW_LOST 10.0
-#define RB_FOLLOW_PUT 200.0
+// FOLLOW, the numbers ts_matchmode has in its code: the steps of a second; the seconds out of formation after which a bot is put beside its player, and how far from
+// him; within how many units of him it is pushed away, how fast and for how long; the reach of .unstick and the seconds between two
+#define RB_TASK_FOLLOW 73425
+#define RB_FOLLOW_STEP 0.1
+#define RB_FOLLOW_LEASH 5.0
+#define RB_FOLLOW_RING 40.0
+#define RB_FOLLOW_TIGHT 40.0
+#define RB_FOLLOW_PUSH 260.0
+#define RB_FOLLOW_PUSH_SECS 0.7
+#define RB_FOLLOW_OFF 56.0
+#define RB_FOLLOW_OFF_AGAIN 3.0
+// The least seconds between two times a bot is put beside its player
+#define RB_FOLLOW_AGAIN 1.0
+// WHERE THEY DO NOT COME: half the width and height of a jail cell round its place in jailmod.ini; the steps in which the room round a player is walked through, the
+// way from him that is out in the open, and the most steps
+#define RB_CELLS 20
+#define RB_CELL_WIDE 128.0
+#define RB_CELL_HIGH 100.0
+#define RB_ROOM_STEP 32.0
+#define RB_ROOM_FAR 800.0
+#define RB_ROOM_MOST 1200
+#define RB_ROOM_HALF 28
 #define RB_WPT_NOT ((1<<31)|(1<<28)|(1<<27)|(1<<26)|(1<<23)|(1<<21)|(1<<19)|(1<<17)|(1<<14)|(1<<5)|(1<<4)|(1<<3))
 // tsrp_roambots_factions: "<slot>:<hostile>:<towns>" for each faction bot, a space between
 #define RB_FACTIONS_LEN 1600
+// THE PLACES OF A SIEGE: the most places of a side and the most gates in a town, how near a gate a bot stands that opens it, and RCBot's mark of a bot in a siege among its town bits
+#define RB_SIEGE_SPOTS 32
+#define RB_GATES 8
+#define RB_GATE_REACH 160.0
+#define RB_SIEGE_BIT (1 << RB_TOWNS)
+#define RB_IN_ATTACK (1<<0)
+// The lists of pairs for RCBot, "<slot>:<number>" with a space between
+#define RB_PAIRS_LEN 1200
 
 new const RB_DEFAULT_MODELS[] = "proletarian_healthy:m;proletarian:m;prole_fem:f;prole_bfem:f";
 new const RB_DEFAULT_INS_MODELS[] = "proletarian_healthy:ins_prole_helm;proletarian:ins_proletarian;prole_fem:ins_prole_fem;prole_bfem:ins_prole_bfem";
@@ -392,6 +435,32 @@ new const RB_DEFAULT_MSR_WEAPONS[] = "5:3,22:2";
 // ARP_Siege they are left unbound (native_filter) and never called: no town is ever in siege, and the Middle Sea Republic holds every town.
 native ARP_H9_SiegeAny();
 native ARP_H9_TownHolder(const town[]);
+// The sides of the sieges and of the player-made factions (SIEGES, above): ARP_Siege's and the core's. One that is missing: no siege has sides (g_no_sides).
+native ARP_H9_SiegeOn(const town[]);
+native ARP_H9_SiegeAttacker(const town[]);
+native ARP_H9_FactionOf(id);
+native ARP_H9_FactionSet(id, num, rights);
+native ARP_H9_FactionRank(id, const rank[], pay);
+native ARP_H9_FactionTitle(num, title[], len);
+native ARP_H9_Relation(a, b);
+// Where a bot that follows may not be put (FOLLOW): the core's doors and letters (g_no_props without them) and ARP_H9Ships' rights (g_no_ships)
+native ARP_PropertyMatch(targetname[] = "", entid = 0, internalname[] = "");
+native ARP_PropertyGetLocked(property);
+native ARP_PropertyGetAccess(property);
+native ARP_GetUserAccess(id);
+native ARP_H9_PropertyKey(property, id);
+native ARP_ShipRight(id, ship);
+
+// A player-made faction's side is this and its number (ApolloRP_H9Teams.inc: ARP_H9_SIDE_BASE); two sides that are friends (H9_REL_FRIENDS)
+#define RB_SIDE_BASE 100
+#define RB_REL_FRIENDS 1
+// RCBot's numbers of the sides: 1 to 3 the teams, RB_SIDE_FIRST and up the player-made factions that are in the game, as many as a cell has bits for; RB_SIDE_NOBODY is
+// nobody's enemy. 4, the team those share, is who RCBot has not been told of yet: no bot is hostile to it.
+#define RB_SIDE_FIRST 5
+#define RB_SIDE_FACS 26
+#define RB_SIDE_NOBODY 31
+// What the plaque calls a bot that fights for a player-made faction, before the faction's title
+#define RB_SIEGE_RANK "Soldier"
 
 // A model's gender, and the name list it draws from (NAMES MATCH FACES).
 #define RB_NEUTRAL 0
@@ -440,6 +509,23 @@ new g_cv_tsm_enabled;
 // and whether this life of a faction's bot has been armed.
 new g_cv_msr_count, g_cv_ins_count, g_cv_msr_models, g_cv_insbot_models, g_cv_msr_weapons, g_cv_patrol, g_cv_factions, g_cv_town_boxes;
 new g_factions_now[RB_FACTIONS_LEN];
+
+// SIEGES: the two sides of each town in siege (0 for a town that is in none); what each citizen is dealt, town * 2 + 1 for the attacker and + 2 for the
+// holder, 0 for nothing, and the side that is; the player-made faction the core and the game library have it in. Slot 0 is the bot about to be asked for.
+new bool:g_no_sides;
+new g_cv_sides, g_sides_now[RB_PAIRS_LEN];
+new g_siege_att[RB_TOWNS], g_siege_def[RB_TOWNS], g_sieges;
+new g_siege_place[RB_SLOTS], g_siege_side[RB_SLOTS], g_fac_told[RB_SLOTS];
+new g_side_fac[RB_SIDE_FACS];
+// THE PLACES OF A SIEGE. Of each town: its front and its gates; of each side of it (town * 2, and 1 more for the holder's) its places
+new bool:g_front_on[RB_TOWNS], Float:g_front_min[RB_TOWNS][3], Float:g_front_max[RB_TOWNS][3], g_gate[RB_TOWNS * RB_GATES][RB_NAME_LEN + 1], g_gates[RB_TOWNS];
+new Float:g_siege_spot[RB_TOWNS * 2 * RB_SIEGE_SPOTS][3], Float:g_siege_yaw[RB_TOWNS * 2 * RB_SIEGE_SPOTS], g_siege_spots[RB_TOWNS * 2];
+// of each bot: its town in siege (+ 1), whether it was put in one, when it fired last
+new g_siege_town[RB_SLOTS], bool:g_siege_in[RB_SLOTS], Float:g_fired_at[RB_SLOTS];
+new bool:g_siege_quiet;		// the siege itself ended the insurgency: nobody sees them stand down
+new bool:g_hidden_only;		// spot_clear takes only a spot no player sees
+new g_boxes_now[RB_TOWNS * 72];
+new g_n_siege_put, g_n_siege_wpt, g_n_siege_none, g_n_siege_moved, g_n_siege_home, g_n_gates;
 new bool:g_no_siege;
 new g_fmodels[2][RB_MODELS_MAX][RB_NAME_LEN];
 new g_fmodel_gender[2][RB_MODELS_MAX];
@@ -470,7 +556,6 @@ new g_n_finished;
 #define RB_LAW_HALT 1
 #define RB_LAW_GO 2
 #define RB_LAW_CUFF 3
-#define RB_PAIRS_LEN 1200
 new g_cv_targets, g_cv_follow, g_cv_walkup, g_cv_shove, g_cv_halt, g_cv_halt_range, g_cv_halt_time, g_cv_halt_again, g_cv_seize, g_cv_seize_range;
 new g_target[RB_SLOTS];
 new g_target_side[RB_SLOTS];		// the side of the player a bot is set on, a disguise aside, at the last look
@@ -485,8 +570,15 @@ new g_hunts[RB_SLOTS], Float:g_hunt_seen[RB_SLOTS];
 new bool:g_hunt_on[RB_SLOTS][2], bool:g_hunt_told[RB_SLOTS][2], Float:g_hunt_next[RB_SLOTS][2];
 new g_hunt_want[RB_KINDS], bool:g_hunt_any;
 // FOLLOW: the player a bot goes with and when it saw him last, and what RCBot has been told
-new g_follow[RB_SLOTS], Float:g_follow_seen[RB_SLOTS], g_follow_now[RB_PAIRS_LEN];
-new g_n_follows, g_n_follow_put;
+new g_follow[RB_SLOTS], g_follow_now[RB_PAIRS_LEN];
+new g_n_follows, g_n_follow_put, g_n_follow_kept;
+// when it was first seen out of formation, when it may be put beside him again, until when it is pushed away from him and where to, its team field before (an adventure map)
+new Float:g_follow_lag[RB_SLOTS], Float:g_follow_next[RB_SLOTS], Float:g_push_until[RB_SLOTS], Float:g_push_dir[RB_SLOTS][2], g_follow_was[RB_SLOTS];
+new Float:g_unstick_next[RB_SLOTS];
+// where a player was asked about last (follow_kept_out), when, and the answer
+new Float:g_kept_at[RB_SLOTS][3], Float:g_kept_when[RB_SLOTS], g_kept_why[RB_SLOTS];
+new bool:g_adv_map, bool:g_no_props, bool:g_no_ships, g_fw_door = -1;
+new Float:g_cell_at[RB_CELLS][3], g_cells;
 new g_n_hunts, g_n_hunters, g_n_hunt_placed, g_n_hunt_no_place, g_n_hunt_killed;
 new g_targets_now[RB_PAIRS_LEN], g_walkup_now[RB_PAIRS_LEN];
 new bool:g_law_runs;
@@ -773,6 +865,7 @@ public plugin_init()
 	}
 	get_mapname(g_mapname, charsmax(g_mapname));
 	g_rp_map = roleplay_map(g_mapname);
+	g_adv_map = !g_rp_map && equali(g_mapname, "adv_", 4);
 
 	// Registered on every map, so a mapconfig line naming one is never an unknown command.
 	g_cv_on      = register_cvar("tsrp_roambots",         "0");
@@ -825,6 +918,7 @@ public plugin_init()
 	// Ours to set, RCBot's to read. FCVAR_SPONLY: no client changes it.
 	g_cv_active  = register_cvar("tsrp_roambots_active",  "0", FCVAR_SPONLY);
 	g_cv_factions   = register_cvar("tsrp_roambots_factions",   "", FCVAR_SPONLY);
+	g_cv_sides      = register_cvar("tsrp_roambots_sides",      "", FCVAR_SPONLY);
 	g_cv_town_boxes = register_cvar("tsrp_roambots_town_boxes", "", FCVAR_SPONLY);
 	g_cv_next_name  = register_cvar("tsrp_roambots_next_name",  "", FCVAR_SPONLY);
 	g_cv_next_face  = register_cvar("tsrp_roambots_next_face",  "", FCVAR_SPONLY);
@@ -847,6 +941,13 @@ public plugin_init()
 	// Apollo RP's siege, or rcon: the insurgency on or off without an admin (INSURGENCY, above).
 	register_srvcmd("tsrp_roambots_insurgency_set", "cmd_insurgency_set");
 
+	if (g_adv_map)
+	{
+		// FOLLOW is all this plugin does on an adventure map
+		register_forward(FM_ClientDisconnect, "fw_client_gone");
+		register_clcmd("say", "hook_say");
+		register_clcmd("say_team", "hook_say");
+	}
 	if (!g_rp_map)
 	{
 		return;
@@ -945,6 +1046,7 @@ public plugin_cfg()
 	load_spots();
 	load_towns();
 	load_waypoints();
+	load_siege_spots();
 
 	log_amx("[ROAMBOTS] %s is a roleplay map: citizens %s by its config (tsrp_roambots %d), %d spots in %d districts, %d towns, %d waypoints in them.",
 		g_mapname, get_pcvar_num(g_cv_on) ? "asked for" : "not asked for", get_pcvar_num(g_cv_on),
@@ -971,9 +1073,23 @@ public plugin_natives()
 public native_filter(const name[], index, trap)
 {
 	#pragma unused index
+	if (equal(name, "ARP_ShipRight"))
+	{
+		g_no_ships = true;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "ARP_Property", 12) || equal(name, "ARP_GetUserAccess") || equal(name, "ARP_H9_PropertyKey"))
+	{
+		g_no_props = true;
+		return PLUGIN_HANDLED;
+	}
 	if (equal(name, "ARP_H9_", 7))
 	{
-		g_no_siege = true;
+		g_no_sides = true;
+		if (equal(name, "ARP_H9_SiegeAny") || equal(name, "ARP_H9_TownHolder"))
+		{
+			g_no_siege = true;
+		}
 		return PLUGIN_HANDLED;
 	}
 	return trap ? PLUGIN_CONTINUE : PLUGIN_HANDLED;
@@ -1146,6 +1262,7 @@ public task_tick()
 	if (g_active)
 	{
 		refresh_lists();
+		sieges_tick();
 		keep_count();
 		look_after();
 		pair_talkers();
@@ -1153,6 +1270,8 @@ public task_tick()
 		hostile_expire();
 		replace_flush();
 		factions_publish();
+		siege_move();
+		siege_gates();
 		law_tick();
 		hunt_tick();
 		follow_tick();
@@ -1204,6 +1323,7 @@ stop_citizens()
 		}
 		law_end(id);
 		g_target[id] = 0;
+		follow_free(id);
 	}
 
 	factions_clear();
@@ -1356,7 +1476,7 @@ forget(id)
 	law_end(id);
 	g_target[id] = 0;
 	g_hunts[id] = 0;
-	g_follow[id] = 0;
+	follow_free(id);
 	g_fresh[id] = false;
 	g_insurgent[id] = false;
 	g_talk_ready[id] = 0.0;
@@ -1378,6 +1498,11 @@ forget(id)
 	g_dismissed[id] = false;
 	g_held[id][0] = 0;
 	g_armed[id] = false;
+	g_siege_place[id] = 0;
+	g_siege_side[id] = 0;
+	g_siege_town[id] = 0;
+	g_siege_in[id] = false;
+	g_fired_at[id] = 0.0;
 	hostile_citizen_gone(id);
 	if (g_active)
 	{
@@ -1402,6 +1527,13 @@ next_bot()
 	if (g_faction[0] == RB_FACTION_CITIZEN)
 	{
 		pick_model(0, false, false);
+		g_siege_place[0] = g_siege_side[0] = 0;
+		if (siege_fight() && g_sieges)
+		{
+			new count[RB_TOWNS * 2];
+			siege_counts(count);
+			siege_give(0, count);
+		}
 		if (insurgency())
 		{
 			insurgent_pair(0);
@@ -1484,6 +1616,12 @@ adopt(id)
 	g_citizen[id] = true;
 	g_faction[id] = finished ? g_faction[0] : new_faction(id);
 	g_fresh[id] = finished;
+	g_siege_place[id] = finished ? g_siege_place[0] : 0;
+	g_siege_side[id] = finished ? g_siege_side[0] : 0;
+	if (siege_fight() && g_sieges)
+	{
+		siege_deal(false);
+	}
 	g_team_tries[id] = 0;
 	// its team move a step after its face and name (tsrp_roambots_join_pace): two userinfo changes never in one frame
 	g_team_try_at[id] = get_gametime() + join_step();
@@ -2302,6 +2440,10 @@ public fw_postthink_post(id)
 		g_insurgent[id] = false;
 		g_dismissed[id] = false;
 		g_armed[id] = false;
+		if (!siege_fight())
+		{
+			g_siege_side[id] = 0;
+		}
 		hostile_new_life(id);
 	}
 	else if (!alive && g_was_alive[id] && (g_insurgent[id] || g_armed[id]))
@@ -2329,7 +2471,7 @@ public fw_postthink_post(id)
 		}
 		if (g_follow[id])
 		{
-			g_follow[id] = 0;
+			follow_free(id);
 			pairs_publish();
 		}
 		if (g_target[id])
@@ -2347,6 +2489,10 @@ public fw_postthink_post(id)
 	{
 		// the gun in its hands, for the death that leaves only that (insurgent_down)
 		pev(id, pev_weaponmodel, g_held[id], charsmax(g_held[]));
+		if (pev(id, pev_button) & RB_IN_ATTACK)
+		{
+			g_fired_at[id] = get_gametime();
+		}
 	}
 
 	if (g_place_at[id] > 0.0 && get_gametime() >= g_place_at[id])
@@ -2354,9 +2500,9 @@ public fw_postthink_post(id)
 		g_place_at[id] = 0.0;
 		g_life_health[id] = Float:pev(id, pev_health);
 		// a new face for whoever it is now, of the gender its name is (an insurgent's while the
-		// insurgency lasts, a faction's for a faction's bot); then somewhere else: a faction's bot in a town its faction holds
+		// insurgency lasts, a faction's for a faction's bot); then somewhere else: a bot of a siege in that town, a faction's bot in a town its faction holds
 		dress(id);
-		if (!place_faction(id))
+		if (!place_siege(id) && !place_faction(id))
 		{
 			place_citizen(id);
 		}
@@ -2574,7 +2720,7 @@ bool:spot_clear(const Float:spot[3], skip, bool:unseen)
 	{
 		return false;
 	}
-	return true;
+	return !g_hidden_only || hunt_hidden(spot, skip);
 }
 
 move_to(id, const Float:spot[3])
@@ -2623,22 +2769,35 @@ dress(id)
  * RCBot's ask (rcbot-patch CHANGE 8): citizen <entity index> has got nowhere for about 12 seconds.
  * It is moved as after a death, without one: to another district, with a new face -- once no real
  * player near it can see it go. Until then it stays, and RCBot asks again every 2 seconds. A hunter is put near its player again (HUNTERS), and
- * so is one that goes with a player (FOLLOW).
+ * one that goes with a player is put beside him at once (FOLLOW).
  */
 public cmd_unstick()
 {
+	new arg[12];
+	read_argv(1, arg, charsmax(arg));
+	new id = str_to_num(arg);
+	if (g_adv_map && id >= 1 && id <= g_maxplayers && g_follow[id] && is_user_alive(id))
+	{
+		follow_put(id, g_follow[id], RB_FOLLOW_RING);
+		return PLUGIN_HANDLED;
+	}
 	if (!g_rp_map || !g_active)
 	{
 		return PLUGIN_HANDLED;
 	}
-	new arg[12];
-	read_argv(1, arg, charsmax(arg));
-	new id = str_to_num(arg);
 	if (id < 1 || id > g_maxplayers || !g_citizen[id] || !is_user_alive(id) || g_place_at[id] > 0.0 || g_talk_with[id] || g_heed_with[id])
 	{
 		return PLUGIN_HANDLED;
 	}
 	g_n_unstick_asked++;
+	if (g_follow[id])
+	{
+		if (follow_put(id, g_follow[id], RB_FOLLOW_RING))
+		{
+			g_n_unstuck++;
+		}
+		return PLUGIN_HANDLED;
+	}
 	if (seen_by_person(id))
 	{
 		g_n_unstick_seen++;
@@ -2652,16 +2811,7 @@ public cmd_unstick()
 		}
 		return PLUGIN_HANDLED;
 	}
-	if (g_follow[id])
-	{
-		if (hunt_unseen(id) && place_near(id, g_follow[id], RB_FOLLOW_PUT, RB_FOLLOW_FAR, true))
-		{
-			g_follow_seen[id] = get_gametime();
-			g_n_unstuck++;
-		}
-		return PLUGIN_HANDLED;
-	}
-	if (place_faction(id) || place_citizen(id) || place_at_spawn(id))
+	if (place_siege(id) || place_faction(id) || place_citizen(id) || place_at_spawn(id))
 	{
 		dress(id);
 		g_n_unstuck++;
@@ -2986,6 +3136,351 @@ bool:insurgency()
 	return get_pcvar_num(g_cv_insurgency) > 0;
 }
 
+/// Whether the insurgency is a siege's: the citizens fight for its two sides (SIEGES, above).
+bool:siege_fight()
+{
+	return get_pcvar_num(g_cv_insurgency) == 2 && !g_no_siege && !g_no_sides && teams_on();
+}
+
+/// The side a raised citizen fights for: the one it was dealt in a siege, else the Insurrection.
+fights_for(id)
+{
+	return siege_fight() && g_siege_side[id] ? g_siege_side[id] : RB_TEAM_INSURRECTION;
+}
+
+/// The team of a side: the player-made factions share one.
+side_team(side)
+{
+	return side > RB_SIDE_BASE ? RB_TEAM_FACTIONS : side;
+}
+
+/// The side somebody is on: his team, or his player-made faction's own on the team those share (0 for none).
+side_of(id)
+{
+	new team = pev(id, pev_team);
+	if (team != RB_TEAM_FACTIONS || g_no_sides)
+	{
+		return team;
+	}
+	new num = ARP_H9_FactionOf(id);
+	return num > 0 ? RB_SIDE_BASE + num : 0;
+}
+
+/// The side of a place of siege_deal (town * 2, and 1 more for the holder's): 0 while that town is not in siege.
+siege_place_side(place)
+{
+	return place & 1 ? g_siege_def[place / 2] : g_siege_att[place / 2];
+}
+
+/// The sieges as ARP_Siege has them now: true when a town, or a side of one, is not what it was.
+bool:sieges_read()
+{
+	new bool:changed = false;
+	g_sieges = 0;
+	for (new t = 0; t < RB_TOWNS; t++)
+	{
+		new att = 0, def = 0;
+		if (t < g_town_count && !g_no_siege && !g_no_sides && ARP_H9_SiegeOn(g_town_key[t]))
+		{
+			att = ARP_H9_SiegeAttacker(g_town_key[t]);
+			def = town_holder(t);
+			// no such team on this map: that town's siege has no sides
+			if (att < 1 || def < 1 || att == def || (g_team_count && max(side_team(att), side_team(def)) > g_team_count))
+			{
+				att = def = 0;
+			}
+		}
+		if (att != g_siege_att[t] || def != g_siege_def[t])
+		{
+			g_siege_att[t] = att;
+			g_siege_def[t] = def;
+			changed = true;
+		}
+		if (att)
+		{
+			g_sieges++;
+		}
+	}
+	return changed;
+}
+
+/// Once a second, and as a siege raises the citizens: the sieges read, each citizen given its side, and the core and the game library told of it. Between
+/// the end of the last siege and the order to stand down they keep what they have.
+sieges_tick()
+{
+	new bool:changed = sieges_read();
+	if (siege_fight() && g_sieges)
+	{
+		siege_deal(changed);
+	}
+	else if (!siege_fight())
+	{
+		arrayset(g_siege_place, 0, sizeof(g_siege_place));
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (g_citizen[id] && is_user_connected(id))
+		{
+			faction_tell(id);
+		}
+	}
+	siege_towns();
+}
+
+/// How many citizens have each place.
+siege_counts(count[RB_TOWNS * 2])
+{
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_citizen(id) && g_siege_place[id])
+		{
+			count[g_siege_place[id] - 1]++;
+		}
+	}
+}
+
+/// A citizen gets the place that has the fewest: of two with as many, one of the side it is on already.
+siege_give(id, count[RB_TOWNS * 2])
+{
+	new best = -1;
+	for (new p = 0; p < RB_TOWNS * 2; p++)
+	{
+		new side = siege_place_side(p);
+		if (side && (best < 0 || count[p] < count[best] || (count[p] == count[best] && side == g_siege_side[id] && siege_place_side(best) != side)))
+		{
+			best = p;
+		}
+	}
+	if (best >= 0)
+	{
+		count[best]++;
+		g_siege_place[id] = best + 1;
+		siege_side_set(id, siege_place_side(best));
+	}
+}
+
+/// The citizens dealt out to the sides of the sieges. A citizen keeps its place while that town is in siege; with all (a siege began or ended) only as many
+/// keep one as an even share is, and the rest are dealt again.
+siege_deal(bool:all)
+{
+	new count[RB_TOWNS * 2], kept[RB_TOWNS * 2], citizens = 0;
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_citizen(id))
+		{
+			citizens++;
+		}
+	}
+	new share = (citizens + g_sieges * 2 - 1) / (g_sieges * 2);
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_citizen(id) || !g_siege_place[id])
+		{
+			continue;
+		}
+		new p = g_siege_place[id] - 1, side = siege_place_side(p);
+		if (!side || (all && kept[p] >= share))
+		{
+			g_siege_place[id] = 0;
+			continue;
+		}
+		kept[p]++;
+		siege_side_set(id, side);
+	}
+	siege_counts(count);
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_citizen(id) && !g_siege_place[id])
+		{
+			siege_give(id, count);
+		}
+	}
+}
+
+/// The side of a citizen. Another team it goes to at the insurgency's pace (may_rise). From one player-made faction to another it stays on the team those share,
+/// so a raised one is dressed for the new one here.
+siege_side_set(id, side)
+{
+	new was = g_siege_side[id];
+	if (was == side)
+	{
+		return;
+	}
+	g_siege_side[id] = side;
+	if (!id)
+	{
+		return;
+	}
+	faction_tell(id);
+	if (was > RB_SIDE_BASE && side > RB_SIDE_BASE && g_insurgent[id] && is_user_alive(id))
+	{
+		pick_model(id, true, false);
+		insurgent_face(id);
+	}
+}
+
+/// The core (its side, its plaque, the mark over its head) and the game library (who is its teammate on the team the player-made factions share) told of which of
+/// them a citizen is, when that changed.
+faction_tell(id)
+{
+	new side = siege_fight() && is_citizen(id) ? g_siege_side[id] : 0;
+	new num = side > RB_SIDE_BASE ? side - RB_SIDE_BASE : 0;
+	if (num == g_fac_told[id])
+	{
+		return;
+	}
+	new title[33];
+	title[0] = 0;
+	if (num)
+	{
+		ARP_H9_FactionTitle(num, title, charsmax(title));
+	}
+	g_fac_told[id] = num;
+	ARP_H9_FactionSet(id, num, 0);
+	if (num)
+	{
+		ARP_H9_FactionRank(id, RB_SIEGE_RANK, 0);
+	}
+	if (cvar_exists("h9_factions"))
+	{
+		server_cmd("h9_faction %d %d ^"%s^"", id, num, title);
+	}
+}
+
+/// The model a player-made faction has chosen, one that was loaded with the map (ARP_H9Factions' H9Factions_Model): its length, 0 for none, and out is as it was.
+faction_model(num, out[], len)
+{
+	if (!plugin_runs("ARP_H9Factions.amxx") || callfunc_begin("H9Factions_Model", "ARP_H9Factions.amxx") != 1)
+	{
+		return 0;
+	}
+	new name[RB_NAME_LEN];
+	name[0] = 0;
+	callfunc_push_int(num);
+	callfunc_push_array(name, sizeof(name));
+	callfunc_push_int(charsmax(name));
+	if (callfunc_end() < 1)
+	{
+		return 0;
+	}
+	return copy(out, len, name);
+}
+
+/// Whether two sides fight each other wherever they meet: the Republic and the Insurrection always, and the two sides of a siege unless they are friends.
+bool:sides_fight(a, b)
+{
+	if (a < 1 || b < 1 || a == b)
+	{
+		return false;
+	}
+	if (a + b == RB_TEAM_MSR + RB_TEAM_INSURRECTION)
+	{
+		return true;
+	}
+	for (new t = 0; t < g_town_count; t++)
+	{
+		if (g_siege_att[t] && ((g_siege_att[t] == a && g_siege_def[t] == b) || (g_siege_att[t] == b && g_siege_def[t] == a)))
+		{
+			return ARP_H9_Relation(a, b) != RB_REL_FRIENDS;
+		}
+	}
+	return false;
+}
+
+/// RCBot's number of a side: the first three are their own; a player-made faction has the one it got when it came into the game, RB_SIDE_NOBODY when there is none left.
+side_number(side)
+{
+	if (side <= RB_SIDE_BASE)
+	{
+		return side > 0 ? side : RB_SIDE_NOBODY;
+	}
+	new free = -1;
+	for (new i = RB_SIDE_FACS - 1; i >= 0; i--)
+	{
+		if (g_side_fac[i] == side)
+		{
+			return RB_SIDE_FIRST + i;
+		}
+		if (!g_side_fac[i])
+		{
+			free = i;
+		}
+	}
+	if (free < 0)
+	{
+		return RB_SIDE_NOBODY;
+	}
+	g_side_fac[free] = side;
+	return RB_SIDE_FIRST + free;
+}
+
+/// tsrp_roambots_sides for RCBot: "<slot>:<number>" for everybody on the team the player-made factions share, a space between. Written when it changes.
+sides_publish()
+{
+	new out[RB_PAIRS_LEN], len = 0, side[RB_SLOTS];
+	out[0] = 0;
+	if (teams_on() && !g_no_sides)
+	{
+		new bool:here[RB_SIDE_FACS];
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			side[id] = is_user_connected(id) && pev(id, pev_team) == RB_TEAM_FACTIONS ? side_of(id) : -1;
+		}
+		for (new i = 0; i < RB_SIDE_FACS; i++)
+		{
+			for (new id = 1; id <= g_maxplayers && g_side_fac[i] && !here[i]; id++)
+			{
+				here[i] = side[id] == g_side_fac[i];
+			}
+			for (new t = 0; t < RB_TOWNS && g_side_fac[i] && !here[i]; t++)
+			{
+				here[i] = g_siege_att[t] == g_side_fac[i] || g_siege_def[t] == g_side_fac[i];
+			}
+			if (!here[i])
+			{
+				g_side_fac[i] = 0;
+			}
+		}
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			if (side[id] >= 0)
+			{
+				len += formatex(out[len], charsmax(out) - len, "%s%d:%d", len ? " " : "", id, side_number(side[id]));
+			}
+		}
+	}
+	if (!equal(out, g_sides_now))
+	{
+		copy(g_sides_now, charsmax(g_sides_now), out);
+		set_pcvar_string(g_cv_sides, out);
+	}
+}
+
+/// The sides a bot of this side is hostile to, for tsrp_roambots_factions: bit (RCBot's number - 1).
+side_bits(side)
+{
+	new bits = 0;
+	for (new s = RB_TEAM_MSR; s <= RB_TEAM_PROLETARIAN; s++)
+	{
+		if (sides_fight(side, s))
+		{
+			bits |= team_bit(s);
+		}
+	}
+	for (new t = 0; t < RB_TOWNS; t++)
+	{
+		for (new k = 0; k < 2; k++)
+		{
+			new s = k ? g_siege_def[t] : g_siege_att[t];
+			if (s > RB_SIDE_BASE && sides_fight(side, s) && side_number(s) != RB_SIDE_NOBODY)
+			{
+				bits |= team_bit(side_number(s));
+			}
+		}
+	}
+	return bits;
+}
+
 /// A citizen: a bot of this plugin whose faction is the roaming civilians, the one kind the insurgency changes (FACTIONS, above).
 bool:is_citizen(id)
 {
@@ -2999,7 +3494,8 @@ bool:is_faction_bot(id)
 }
 
 /// A living, placed citizen that is not an insurgent yet: one to arm while the insurgency is on. With team play, one that TS does not
-/// have on the Insurrection team yet (and that has not refused its move RB_TEAM_TRIES times).
+/// have on the team it fights for yet (and that has not refused its move RB_TEAM_TRIES times), or, in a siege the Proletarians are in, one that fights for them
+/// and has no arms yet.
 bool:may_rise(id)
 {
 	if (!is_citizen(id) || !is_user_alive(id) || g_place_at[id] > 0.0)
@@ -3008,13 +3504,18 @@ bool:may_rise(id)
 	}
 	if (teams_on())
 	{
-		return g_ts_team[id] && g_ts_team[id] != RB_TEAM_INSURRECTION && move_due(id);
+		new team = rb_team_of(id);
+		if (g_ts_team[id] == team)
+		{
+			return siege_fight() && team == RB_TEAM_PROLETARIAN && !g_insurgent[id];
+		}
+		return g_ts_team[id] && move_due(id);
 	}
 	return !g_insurgent[id];
 }
 
 /// A living insurgent .civilians has not put down yet: one to put down once the insurgency is off. With team play, a citizen that TS
-/// does not have on the Proletarians' team yet.
+/// does not have on the Proletarians' team yet, or one that fought for them in a siege.
 bool:may_stand_down(id)
 {
 	if (!is_citizen(id) || !is_user_alive(id))
@@ -3023,9 +3524,19 @@ bool:may_stand_down(id)
 	}
 	if (teams_on())
 	{
+		if (fought_for_pro(id))
+		{
+			return g_was_alive[id] && g_place_at[id] <= 0.0 && !g_dismissed[id];
+		}
 		return g_ts_team[id] && g_ts_team[id] != RB_TEAM_PROLETARIAN && move_due(id);
 	}
 	return g_insurgent[id] && !g_dismissed[id];
+}
+
+/// A citizen with arms that fights, or fought, for the Proletarians in a siege: it is on their team already, so no change of team takes its arms.
+bool:fought_for_pro(id)
+{
+	return g_insurgent[id] && g_siege_side[id] == RB_TEAM_PROLETARIAN && g_ts_team[id] == RB_TEAM_PROLETARIAN;
 }
 
 /// How many citizens the insurgency still has to change: to arm while it is on, to put down once it is off.
@@ -3073,12 +3584,12 @@ public task_pace()
 	new bool:rise = insurgency();
 	for (new id = 1; g_active && id <= g_maxplayers; id++)
 	{
-		if (rise && may_rise(id))
+		if (rise && may_rise(id) && siege_out_of_sight(id, true))
 		{
 			rise_up(id);
 			return;
 		}
-		if (!rise && may_stand_down(id))
+		if (!rise && may_stand_down(id) && siege_out_of_sight(id, false))
 		{
 			stand_down(id);
 			return;
@@ -3098,10 +3609,10 @@ rise_up(id)
 	{
 		end_heed(id);
 	}
-	if (teams_on())
+	if (teams_on() && g_ts_team[id] != rb_team_of(id))
 	{
-		// it changes sides first: TS takes it out of play, and it comes back armed, as the Insurrection's (dress)
-		move_bot(id, RB_TEAM_INSURRECTION);
+		// it changes sides first: TS takes it out of play, and it comes back armed, as its new side's (dress)
+		move_bot(id, rb_team_of(id));
 		return;
 	}
 	make_insurgent(id);
@@ -3111,11 +3622,11 @@ rise_up(id)
  * An insurgent put down by .civilians: TS's own suicide, which TS carries out a second later, and
  * a death that leaves nothing on the ground (insurgent_down). It comes back a citizen. With team play it
  * changes sides instead: TS takes it out of play with its arms taken from it (nothing is thrown down),
- * and it comes back a citizen of the Proletarians' team.
+ * and it comes back a citizen of the Proletarians' team; one that is on it already (fought_for_pro) is put down as without team play.
  */
 stand_down(id)
 {
-	if (teams_on())
+	if (teams_on() && !fought_for_pro(id))
 	{
 		if (move_bot(id, RB_TEAM_PROLETARIAN))
 		{
@@ -3155,14 +3666,14 @@ new_faction(id)
 }
 
 /// The team a bot of this faction is on at this moment, while team play runs: a citizen is a Proletarian, and of the Insurrection while an insurgency
-/// lasts; a bot of the Middle Sea Republic is on its team, a bot of the Insurrection on its. 0 for a bot that is none of ours.
+/// lasts, or in a siege of the side it fights for; a bot of the Middle Sea Republic is on its team, a bot of the Insurrection on its. 0 for a bot that is none of ours.
 rb_team_of(id)
 {
 	switch (g_faction[id])
 	{
 		case RB_FACTION_CITIZEN:
 		{
-			return insurgency() ? RB_TEAM_INSURRECTION : RB_TEAM_PROLETARIAN;
+			return insurgency() ? side_team(fights_for(id)) : RB_TEAM_PROLETARIAN;
 		}
 		case RB_FACTION_MSR:
 		{
@@ -3257,10 +3768,10 @@ public msg_teaminfo(msgid, dest, ent)
 	return PLUGIN_CONTINUE;
 }
 
-/// A bot's team field (what RCBot compares) set to the team of its faction: the team, or 0 for a bot that is none of ours.
+/// A bot's team field (what RCBot compares) set to the team of its faction: the team, or 0 for a bot that is none of ours. A citizen that waits to rise (siege_waits) is a Proletarian.
 team_field(id)
 {
-	new want = rb_team_of(id);
+	new want = siege_waits(id) ? RB_TEAM_PROLETARIAN : rb_team_of(id);
 	if (want && pev(id, pev_team) != want)
 	{
 		set_pev(id, pev_team, want);
@@ -3271,7 +3782,7 @@ team_field(id)
 
 /// A bot's team: its team field kept on the team of its faction and, with move, its team in TS moved to that team. A bot that has just
 /// joined is out of play (TS holds it in spectate until its respawn time is up) on whatever team TS gave it by the count of players, and is
-/// moved at no cost. A living citizen that is on the team of the citizens or of the insurgents is moved by the insurgency's pace (rise_up,
+/// moved at no cost. A living citizen that is on the team of the citizens or of the insurgents, or that a siege has raised, is moved by the insurgency's pace (rise_up,
 /// stand_down); a living bot on any other team spawned before it was seen, and is moved now at the cost of its respawn. With team play
 /// off, a team field this plugin wrote is taken back. True when a move is due now (and, with move, was asked).
 bool:team_upkeep(id, bool:move)
@@ -3292,7 +3803,7 @@ bool:team_upkeep(id, bool:move)
 	}
 	if (is_user_alive(id))
 	{
-		if (is_citizen(id) && (g_ts_team[id] == RB_TEAM_INSURRECTION || g_ts_team[id] == RB_TEAM_PROLETARIAN))
+		if (is_citizen(id) && (g_ts_team[id] == RB_TEAM_INSURRECTION || g_ts_team[id] == RB_TEAM_PROLETARIAN || g_insurgent[id] || siege_fight()))
 		{
 			return false;
 		}
@@ -3398,14 +3909,14 @@ insurgent_down(id)
 	}
 }
 
-/// An insurgent: the insurgent version of its face, and -- once in each life -- the insurgents' weapons.
+/// An insurgent: the insurgent version of its face, and -- once in each life -- the insurgents' weapons; in a siege the face and the weapons of the side it fights for.
 make_insurgent(id)
 {
 	insurgent_face(id);
 	if (!g_insurgent[id])
 	{
 		g_insurgent[id] = true;
-		arm_with(id, g_cv_ins_weapons);
+		arm_with(id, fights_for(id) == RB_TEAM_MSR ? g_cv_msr_weapons : g_cv_ins_weapons);
 		g_n_armed++;
 	}
 }
@@ -3430,9 +3941,39 @@ insurgent_face(id)
 	write_model(id);
 }
 
-/// A citizen's pick changed for its insurgent version; one with no pair stays.
+/// A citizen's pick changed for its insurgent version; one with no pair stays. In a siege for a face of the side it fights for (SIEGES, above).
 insurgent_pair(id)
 {
+	new side = fights_for(id);
+	if (side == RB_TEAM_PROLETARIAN)
+	{
+		return;
+	}
+	if (side == RB_TEAM_MSR)
+	{
+		// one it joined with stays
+		refresh_faction_models(0);
+		for (new i = 0; i < g_fmodel_count[0]; i++)
+		{
+			if (equali(g_model_pick[id], g_fmodels[0][i]))
+			{
+				return;
+			}
+		}
+		for (new i = force_list(RB_TEAM_MSR) - 1; i >= 0; i--)
+		{
+			if (equali(g_model_pick[id], g_force_models[RB_TEAM_MSR][i]))
+			{
+				return;
+			}
+		}
+		pick_faction_model(id, true, false, 0);
+		return;
+	}
+	if (side > RB_SIDE_BASE && faction_model(side - RB_SIDE_BASE, g_model_pick[id], RB_NAME_LEN - 1))
+	{
+		return;
+	}
 	refresh_insurgent_models();
 	for (new i = 0; i < g_ins_count; i++)
 	{
@@ -3587,8 +4128,13 @@ public hook_say(id)
 	remove_quotes(args);
 	trim(args);
 
-	if (g_active && get_cvar_num("arp_h9_follow") > 0)
+	if ((g_active || g_adv_map) && get_cvar_num("arp_h9_follow") > 0)
 	{
+		if (equali(args, ".unstick"))
+		{
+			cmd_follow_off(id);
+			return PLUGIN_HANDLED;
+		}
 		if (equali(args, ".follow") || equali(args, ".squad"))
 		{
 			cmd_follow(id);
@@ -3602,7 +4148,7 @@ public hook_say(id)
 	}
 
 	new bool:rise = equali(args, ".insurgency") != 0;
-	if (!rise && !equali(args, ".civilians"))
+	if (g_adv_map || (!rise && !equali(args, ".civilians")))
 	{
 		return PLUGIN_CONTINUE;
 	}
@@ -3651,14 +4197,29 @@ cmd_insurgency(id, bool:rise)
 }
 
 /// The insurgency on (rise) or off, by whom the log names: every citizen's team field at once, then the pace; the log line and the
-/// line to every player. False, and nothing changed, when it is so already.
-bool:insurgency_set(bool:rise, const by[])
+/// line to every player. siege: on for the sides of the sieges (SIEGES, above). False, and nothing changed, when it is on, or off, already.
+bool:insurgency_set(bool:rise, const by[], bool:siege = false)
 {
 	if (rise == insurgency())
 	{
 		return false;
 	}
-	if (rise)
+	new bool:was_siege = siege_fight();
+	g_siege_quiet = was_siege && equal(by, "siege") != 0;
+	if (rise && siege)
+	{
+		set_pcvar_num(g_cv_insurgency, 2);
+		sieges_tick();
+		teams_sync_now();
+		// RCBot reads the switch and the lists together: they are right in the same frame
+		factions_publish();
+		new n = insurgency_due();
+		pace_insurgency();
+		log_amx("[ROAMBOTS] %s raised the citizens of %s for the sides of %d siege%s: %d take up arms, one every %.2f seconds.",
+			by, g_mapname, g_sieges, g_sieges == 1 ? "" : "s", n, pace_step());
+		client_print(0, print_chat, "[CITY] The citizens are taking up arms, for both sides of the siege.");
+	}
+	else if (rise)
 	{
 		set_pcvar_num(g_cv_insurgency, 1);
 		teams_sync_now();
@@ -3671,20 +4232,23 @@ bool:insurgency_set(bool:rise, const by[])
 	else
 	{
 		set_pcvar_num(g_cv_insurgency, 0);
+		sieges_tick();
 		teams_sync_now();
+		factions_publish();
 		new n = insurgency_due();
 		pace_insurgency();
 		log_amx("[ROAMBOTS] %s ended the insurgency on %s: %d insurgents put down, one every %.2f seconds, to come back as citizens.",
 			by, g_mapname, n, pace_step());
-		client_print(0, print_chat, "[CITY] The insurgency is over: the citizens lay down their arms.");
+		client_print(0, print_chat, was_siege ? "[CITY] The citizens lay down their arms." : "[CITY] The insurgency is over: the citizens lay down their arms.");
 	}
 	return true;
 }
 
 /*
- * tsrp_roambots_insurgency_set <1|0> [who] (server command): the insurgency on (a number above 0) or off, as .insurgency and
+ * tsrp_roambots_insurgency_set <2|1|0> [who] (server command): the insurgency on (a number above 0) or off, as .insurgency and
  * .civilians switch it, without their admin flag and tsrp_roambots_commands; who is the name the log gives ("the server" when
- * none). Apollo RP's siege sends it with "siege".
+ * none). 2: for the sides of the sieges (SIEGES, above), the same as 1 without team play or with no town in siege. Apollo RP's siege sends
+ * it with "siege".
  */
 public cmd_insurgency_set()
 {
@@ -3700,8 +4264,13 @@ public cmd_insurgency_set()
 	{
 		copy(by, charsmax(by), "the server");
 	}
-	new bool:rise = str_to_num(arg) > 0;
-	if (!insurgency_set(rise, by))
+	new bool:rise = str_to_num(arg) > 0, bool:siege = false;
+	if (str_to_num(arg) == 2 && teams_on())
+	{
+		sieges_read();
+		siege = g_sieges > 0;
+	}
+	if (!insurgency_set(rise, by, siege))
 	{
 		if (rise)
 		{
@@ -3776,9 +4345,9 @@ hostile_citizen_frame(id)
 	{
 		return;
 	}
-	if (is_faction_bot(id) && teams_on() && pev(who, pev_team) == pev(id, pev_team))
+	if ((is_faction_bot(id) || siege_fight()) && teams_on() && side_of(who) == side_of(id))
 	{
-		// a faction's bot takes no one of its own team for an attacker (RCBot's rule, HOSTILITY OF THE FACTIONS)
+		// a faction's bot, and a citizen in a siege, takes no one of its own side for an attacker (RCBot's rule, HOSTILITY OF THE FACTIONS)
 		return;
 	}
 	if (g_host_hurt[id][who] <= 0.0)
@@ -3859,6 +4428,12 @@ public fw_client_disconnect(id)
 	hostile_end(id, "left the server", false);
 	hostile_citizen_gone(id);
 	targets_off(id);
+	if (g_fac_told[id])
+	{
+		// the slot may be a player's next; the game library forgets it by itself
+		g_fac_told[id] = 0;
+		ARP_H9_FactionSet(id, 0, 0);
+	}
 	if (g_law_by[id])
 	{
 		law_end(g_law_by[id]);
@@ -4227,11 +4802,12 @@ refresh_faction_models(l)
 /*
  * A face for a faction's bot from its faction's list, written to its "model" key as pick_model writes a citizen's: with same_gender one of
  * its own gender (a new life, so its name still fits), else any, and it takes that face's gender. A faction whose list has no installed
- * model wears the citizens' faces. While Apollo RP forces the factions' models, model_now gives it one of that list instead.
+ * model wears the citizens' faces. While Apollo RP forces the factions' models, model_now gives it one of that list instead. list: 0 the Republic's, 1 the
+ * Insurrection's, -1 its own faction's.
  */
-pick_faction_model(id, bool:same_gender, bool:store = true)
+pick_faction_model(id, bool:same_gender, bool:store = true, list = -1)
 {
-	new l = g_faction[id] == RB_FACTION_MSR ? 0 : 1;
+	new l = list >= 0 ? list : (g_faction[id] == RB_FACTION_MSR ? 0 : 1);
 	refresh_faction_models(l);
 	if (!g_fmodel_count[l])
 	{
@@ -4613,7 +5189,7 @@ bool:siege_any()
 	return !g_no_siege && ARP_H9_SiegeAny() > 0;
 }
 
-/// A team's bit in tsrp_roambots_factions: 1 the Middle Sea Republic, 2 the Insurrection, 4 the Proletarians.
+/// A side's bit in tsrp_roambots_factions, by RCBot's number of it (side_number): 1 the Middle Sea Republic, 2 the Insurrection, 4 the Proletarians.
 team_bit(team)
 {
 	return 1 << (team - 1);
@@ -4691,36 +5267,56 @@ bool:place_faction(id)
 	return false;
 }
 
-/// tsrp_roambots_town_boxes for RCBot: each town's box, "x1 y1 z1 x2 y2 z2", ";" between, in siege.ini's order (a town with no box: all 0).
+/// tsrp_roambots_town_boxes for RCBot: each town's box, "x1 y1 z1 x2 y2 z2", ";" between, in siege.ini's order (a town with no box: all 0). A town in siege with a front is its front
+/// (THE PLACES OF A SIEGE): it is nobody's but the two sides' then. Written when it changes.
 towns_publish()
 {
-	new out[RB_TOWNS * 72], len = 0;
+	new out[RB_TOWNS * 72], len = 0, Float:lo[3], Float:hi[3];
+	new bool:fronts = g_sieges > 0 && places_on() && !siege_all();
 	for (new t = 0; t < g_town_count; t++)
 	{
+		lo = g_town_min[t];
+		hi = g_town_max[t];
+		if (fronts && g_siege_att[t] && g_front_on[t])
+		{
+			lo = g_front_min[t];
+			hi = g_front_max[t];
+		}
 		len += formatex(out[len], charsmax(out) - len, "%s%d %d %d %d %d %d", t ? ";" : "",
-			floatround(g_town_min[t][0]), floatround(g_town_min[t][1]), floatround(g_town_min[t][2]),
-			floatround(g_town_max[t][0]), floatround(g_town_max[t][1]), floatround(g_town_max[t][2]));
+			floatround(lo[0]), floatround(lo[1]), floatround(lo[2]), floatround(hi[0]), floatround(hi[1]), floatround(hi[2]));
 	}
-	set_pcvar_string(g_cv_town_boxes, out);
+	if (!equal(out, g_boxes_now))
+	{
+		copy(g_boxes_now, charsmax(g_boxes_now), out);
+		set_pcvar_string(g_cv_town_boxes, out);
+	}
 }
 
 /*
  * tsrp_roambots_factions for RCBot, once a second and when a bot of ours goes: "<slot>:<hostile>:<towns>" for each faction's bot, a space
- * between (HOSTILITY OF THE FACTIONS, PATROL, above). hostile is the teams it is hostile to (team_bit): the Republic's bot the Insurrection,
- * the Insurrection's bot the Republic, and both the Proletarians and the player-made factions too while any town is in siege. towns is the towns its faction holds (bit t),
- * 0 with tsrp_roambots_patrol 0. A hunter is hostile to no team and keeps to no town (HUNTERS). Written only when it changes; empty without team play.
+ * between (HOSTILITY OF THE FACTIONS, PATROL, above), and for each citizen while they fight for the sides of a siege. hostile is the sides it is hostile
+ * to (side_bits): the Republic's bot the Insurrection, the Insurrection's bot the Republic, and who is on the other side of a siege. towns is the towns its faction holds (bit t),
+ * 0 with tsrp_roambots_patrol 0 and for a citizen, and for a bot in a siege that town (siege_bits). tsrp_roambots_sides goes first (sides_publish). A hunter is hostile to no team and keeps to no town (HUNTERS). Written only when it changes; empty without team play.
  */
 factions_publish()
 {
+	sides_publish();
+	towns_publish();
 	new out[RB_FACTIONS_LEN], len = 0;
 	if (teams_on())
 	{
-		new pro = siege_any() ? team_bit(RB_TEAM_PROLETARIAN) | team_bit(RB_TEAM_FACTIONS) : 0;
+		new bool:fight = siege_fight();
+		new bits_msr = side_bits(RB_TEAM_MSR), bits_ins = side_bits(RB_TEAM_INSURRECTION);
 		new bool:patrol = get_pcvar_num(g_cv_patrol) > 0;
 		new towns_msr = patrol ? held_towns(RB_TEAM_MSR) : 0;
 		new towns_ins = patrol ? held_towns(RB_TEAM_INSURRECTION) : 0;
 		for (new id = 1; id <= g_maxplayers; id++)
 		{
+			if (fight && is_citizen(id) && is_user_connected(id))
+			{
+				len += formatex(out[len], charsmax(out) - len, "%s%d:%d:%d", len ? " " : "", id, siege_waits(id) ? 0 : side_bits(fights_for(id)), siege_bits(id));
+				continue;
+			}
 			if (!is_faction_bot(id) || !is_user_connected(id))
 			{
 				continue;
@@ -4732,7 +5328,7 @@ factions_publish()
 			}
 			new bool:msr = g_faction[id] == RB_FACTION_MSR;
 			len += formatex(out[len], charsmax(out) - len, "%s%d:%d:%d", len ? " " : "", id,
-				(msr ? team_bit(RB_TEAM_INSURRECTION) : team_bit(RB_TEAM_MSR)) | pro, msr ? towns_msr : towns_ins);
+				msr ? bits_msr : bits_ins, siege_town(id) >= 0 ? siege_bits(id) : (msr ? towns_msr : towns_ins));
 		}
 	}
 	if (!equal(out, g_factions_now))
@@ -4742,11 +5338,14 @@ factions_publish()
 	}
 }
 
-/// Both cvars RCBot reads for the factions emptied: no bot of a faction, no towns.
+/// The cvars RCBot reads for the factions emptied: no bot of a faction, no towns.
 factions_clear()
 {
 	g_factions_now[0] = 0;
 	set_pcvar_string(g_cv_factions, "");
+	g_sides_now[0] = 0;
+	set_pcvar_string(g_cv_sides, "");
+	g_boxes_now[0] = 0;
 	set_pcvar_string(g_cv_town_boxes, "");
 	g_targets_now[0] = 0;
 	set_pcvar_string(g_cv_targets, "");
@@ -5737,25 +6336,69 @@ hunt_tick()
 }
 
 /*
- * FOLLOW (arp_h9_follow 1). .follow or .squad in the chat, as ts_matchmode's Officer says it: every living bot of the player's faction, the Republic's or
- * the Insurrection's, goes with him; .unfollow or .dismiss stands them down. His faction is the one he is taken for (side_seen: a disguise counts).
- * A bot that goes with somebody else is left to him, and so is a hunter to its hunt. Who is wanted by that faction on sight has nobody to command.
+ * FOLLOW (arp_h9_follow 1). .follow or .squad in the chat, as ts_matchmode's Officer says it: every living bot on the player's side goes with him; .unfollow or
+ * .dismiss stands them down, and .unstick moves those that stand on him off him. On a roleplay map his side is the one he is taken for (side_seen: a disguise
+ * counts), and its bots are the patrols of the Republic and the Insurrection and, while the citizens fight (INSURGENCY, SIEGES), those that fight for his side. A bot that
+ * goes with somebody else is left to him, and so is a hunter to its hunt. Who is wanted by that faction on sight has nobody to command.
  *
- * RCBot takes the bot to him and keeps it beside him (tsrp_roambots_follow, rcbot-patch CHANGE 21), and it fights as it does on its own. It stops and
- * searches nobody meanwhile; one that is at it finishes that first. One that has lost him (RB_FOLLOW_FAR units away, or RB_FOLLOW_LOST seconds without a
- * sight of him) is put near him, out of every player's sight; after twice that time where there is room. The order ends with either one's
- * death, when he leaves, and when he is not of its faction any more.
+ * On an adventure map, where this plugin runs no bots, they are the bots that are there, if their team field is his or they have none. While one follows, RCBot takes
+ * every bot there for a roamer (tsrp_roambots_active): they fight the monsters and who hurts them. One that follows has its player's team field, and the Republic's and
+ * the Insurrection's fight each other.
+ *
+ * RCBot takes the bot to its player and keeps it beside him (tsrp_roambots_follow, rcbot-patch CHANGE 21), and it fights as it does on its own. Over that runs
+ * ts_matchmode's loop (task_squad), ten times a second, with its cvars: within tsm_squad_dist the bot is RCBot's, and is pushed off when it stands on him; beyond it, it is
+ * pulled towards him at tsm_squad_speed (on a roleplay map only with nothing between them: RCBot knows the way round a corner); after RB_FOLLOW_LEASH seconds
+ * out there (tsm_squad_leash), and at once beyond tsm_squad_warp, it is put beside him, in sight or not. So it comes with him through a portal and into a docked ship.
+ * tsm_squad_steer 0: RCBot alone. A bot of the law that is at a search, or set on somebody, finishes that first.
+ *
+ * WHERE THEY DO NOT COME (follow_kept_out): into a jail cell, a ship he has no right to board or that is not at rest, a place a ship's countdown is clearing, or a room all of whose
+ * ways out are locked doors he may not open. They stay where they are until he is out of it. Beside him is never behind a wall, nor in a portal.
+ *
+ * The order ends with either one's death, when he leaves, and when the bot is not of his side any more. RCBot then sends it on its round again.
  */
 
-/// The kind of bots a player may command, RB_FACTION_NONE for none.
-follow_kind(player)
+/// A number of ts_matchmode's squad.
+squad_num(const cvar[], otherwise)
 {
-	new side = side_seen(player);
-	if ((side != RB_TEAM_MSR && side != RB_TEAM_INSURRECTION) || law_ask("H9Law_OnSight", player, side))
+	return cvar_exists(cvar) ? get_cvar_num(cvar) : otherwise;
+}
+
+/// The side whose bots a player may command, 0 for none; on an adventure map his team field.
+follow_side(player)
+{
+	if (g_adv_map)
 	{
-		return RB_FACTION_NONE;
+		return pev(player, pev_team);
 	}
-	return side == RB_TEAM_MSR ? RB_FACTION_MSR : RB_FACTION_INS;
+	new side = side_seen(player);
+	if (side == RB_TEAM_FACTIONS)
+	{
+		side = side_of(player);
+	}
+	return side > 0 && (side > RB_TEAM_INSURRECTION || !law_ask("H9Law_OnSight", player, side)) ? side : 0;
+}
+
+/// Whether a bot is one that a player of this side may command.
+bool:follow_fits(bot, side)
+{
+	if (!is_user_alive(bot))
+	{
+		return false;
+	}
+	if (g_adv_map)
+	{
+		new team = g_follow[bot] ? g_follow_was[bot] : pev(bot, pev_team);
+		return is_user_bot(bot) && (team < 1 || side < 1 || team == side);
+	}
+	if (!g_citizen[bot] || g_hunts[bot] || side < 1)
+	{
+		return false;
+	}
+	if (is_faction_bot(bot))
+	{
+		return rb_team_of(bot) == side;
+	}
+	return g_insurgent[bot] && insurgency() && teams_on() && fights_for(bot) == side;
 }
 
 cmd_follow(id)
@@ -5764,16 +6407,10 @@ cmd_follow(id)
 	{
 		return;
 	}
-	new kind = follow_kind(id), took = 0, have = 0, owned = 0;
-	if (kind == RB_FACTION_NONE)
-	{
-		client_print(id, print_chat, "[CITY] You have no soldiers to command: they follow members of the Republic and of the Insurrection who are not wanted by them.");
-		client_print(id, print_center, "No soldiers follow you.");
-		return;
-	}
+	new side = follow_side(id), took = 0, have = 0, owned = 0;
 	for (new bot = 1; bot <= g_maxplayers; bot++)
 	{
-		if (!g_citizen[bot] || g_faction[bot] != kind || !is_user_alive(bot) || g_hunts[bot])
+		if (bot == id || !follow_fits(bot, side))
 		{
 			continue;
 		}
@@ -5784,7 +6421,13 @@ cmd_follow(id)
 			continue;
 		}
 		g_follow[bot] = id;
-		g_follow_seen[bot] = get_gametime();
+		g_follow_lag[bot] = 0.0;
+		g_follow_next[bot] = 0.0;
+		if (g_adv_map)
+		{
+			g_follow_was[bot] = pev(bot, pev_team);
+			set_pev(bot, pev_team, side);
+		}
 		took++;
 	}
 	if (!took)
@@ -5799,21 +6442,47 @@ cmd_follow(id)
 			client_print(id, print_chat, "[CITY] %d %s already being commanded by somebody else.", owned, owned == 1 ? "is" : "are");
 			client_print(id, print_center, "%d %s commanded by somebody else.", owned, owned == 1 ? "is" : "are");
 		}
+		else if (!g_adv_map && side != RB_TEAM_MSR && side != RB_TEAM_INSURRECTION)
+		{
+			client_print(id, print_chat, "[CITY] You have no soldiers to command: they follow members of the Republic and of the Insurrection who are not wanted by them, and in a siege its two sides.");
+			client_print(id, print_center, "No soldiers follow you.");
+		}
 		else
 		{
-			client_print(id, print_chat, "[CITY] No soldiers available on your side.");
-			client_print(id, print_center, "No soldiers on your side to command.");
+			client_print(id, print_chat, "[CITY] No %s available on your side.", g_adv_map ? "bots" : "soldiers");
+			client_print(id, print_center, "No %s on your side to command.", g_adv_map ? "bots" : "soldiers");
 		}
 		return;
 	}
 	g_n_follows += took;
 	client_print(id, print_chat, "[CITY] %d on you. Squad is now %d under command. Type .unfollow to stand them down.", took, have + took);
 	client_print(id, print_center, "%d on you: %d under command.", took, have + took);
+	if (owned)
+	{
+		client_print(id, print_chat, "[CITY] %d more %s already being commanded by somebody else.", owned, owned == 1 ? "is" : "are");
+	}
+	// his side is told, unless he only passes for one of it
+	if (g_adv_map || side_real(id) == side_seen(id))
+	{
+		new name[32];
+		get_user_name(id, name, charsmax(name));
+		for (new p = 1; p <= g_maxplayers; p++)
+		{
+			if (p != id && is_user_connected(p) && !is_user_bot(p) && (g_adv_map ? pev(p, pev_team) : side_of(p)) == side)
+			{
+				client_print(p, print_chat, "[CITY] %s has taken %d under command.", name, took);
+			}
+		}
+	}
 	if (get_pcvar_num(g_cv_debug))
 	{
 		log_amx("[ROAMBOTS] player %d took %d under command, %d in all, %d are somebody else's.", id, took, have + took, owned);
 	}
-	pairs_publish();
+	follow_publish();
+	if (!task_exists(RB_TASK_FOLLOW))
+	{
+		set_task(RB_FOLLOW_STEP, "task_follow", RB_TASK_FOLLOW, "", 0, "b");
+	}
 }
 
 cmd_unfollow(id)
@@ -5831,6 +6500,61 @@ cmd_unfollow(id)
 	}
 }
 
+/// .unstick: the player's own bots that stand on him moved off him.
+cmd_follow_off(id)
+{
+	if (!is_user_alive(id))
+	{
+		client_print(id, print_chat, "[CITY] You are not in the game.");
+		return;
+	}
+	new Float:now = get_gametime(), Float:at[3], Float:to[3], moved = 0;
+	if (g_unstick_next[id] > now && g_unstick_next[id] <= now + RB_FOLLOW_OFF_AGAIN)
+	{
+		client_print(id, print_chat, "[CITY] Give that a second.");
+		client_print(id, print_center, "Give that a second.");
+		return;
+	}
+	g_unstick_next[id] = now + RB_FOLLOW_OFF_AGAIN;
+	pev(id, pev_origin, to);
+	for (new bot = 1; bot <= g_maxplayers; bot++)
+	{
+		if (g_follow[bot] != id || !is_user_alive(bot))
+		{
+			continue;
+		}
+		pev(bot, pev_origin, at);
+		new Float:dx = at[0] - to[0], Float:dy = at[1] - to[1];
+		if (dx * dx + dy * dy < RB_FOLLOW_OFF * RB_FOLLOW_OFF && follow_ring(bot, id, floatatan2(dy, dx, degrees), RB_FOLLOW_OFF))
+		{
+			moved++;
+		}
+	}
+	if (moved)
+	{
+		client_print(id, print_chat, "[CITY] Moved %d bot%s off you.", moved, moved == 1 ? "" : "s");
+		client_print(id, print_center, "Moved %d bot%s off you.", moved, moved == 1 ? "" : "s");
+	}
+	else
+	{
+		client_print(id, print_chat, "[CITY] Nothing to move off you.");
+		client_print(id, print_center, "Nothing to move off you.");
+	}
+}
+
+/// A bot goes with nobody any more. RCBot is told by the caller (follow_publish, pairs_publish).
+follow_free(bot)
+{
+	if (g_follow[bot] && g_adv_map && is_user_connected(bot))
+	{
+		set_pev(bot, pev_team, g_follow_was[bot]);
+	}
+	g_follow[bot] = 0;
+	g_follow_was[bot] = 0;
+	g_follow_lag[bot] = 0.0;
+	g_push_until[bot] = 0.0;
+}
+
 /// The bots that go with a player are let go; how many.
 follow_over(player)
 {
@@ -5839,7 +6563,7 @@ follow_over(player)
 	{
 		if (g_follow[id] == player)
 		{
-			g_follow[id] = 0;
+			follow_free(id);
 			n++;
 		}
 	}
@@ -5849,16 +6573,61 @@ follow_over(player)
 		{
 			log_amx("[ROAMBOTS] %d stand down from player %d.", n, player);
 		}
-		pairs_publish();
+		follow_publish();
 	}
 	return n;
 }
 
-/// Once a second: the orders that have ended, and the bots that have lost their player (FOLLOW, above).
+/// RCBot told who follows whom; on an adventure map also that its bots are roamers while one does, and whom those that follow fight.
+follow_publish()
+{
+	pairs_publish();
+	if (!g_adv_map)
+	{
+		return;
+	}
+	new out[RB_FACTIONS_LEN], len = 0;
+	out[0] = 0;
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (g_follow[id])
+		{
+			new team = pev(id, pev_team);
+			len += formatex(out[len], charsmax(out) - len, "%s%d:%d:0", len ? " " : "", id,
+				team == RB_TEAM_MSR ? team_bit(RB_TEAM_INSURRECTION) : (team == RB_TEAM_INSURRECTION ? team_bit(RB_TEAM_MSR) : 0));
+		}
+	}
+	if (!equal(out, g_factions_now))
+	{
+		copy(g_factions_now, charsmax(g_factions_now), out);
+		set_pcvar_string(g_cv_factions, out);
+	}
+	set_pcvar_num(g_cv_active, len ? 1 : 0);
+}
+
+/// Somebody leaves an adventure map.
+public fw_client_gone(id)
+{
+	if (id >= 1 && id <= g_maxplayers)
+	{
+		new bool:followed = g_follow[id] != 0;
+		follow_free(id);
+		if (!follow_over(id) && followed)
+		{
+			follow_publish();
+		}
+		g_kept_when[id] = 0.0;
+		g_unstick_next[id] = 0.0;
+	}
+	return FMRES_IGNORED;
+}
+
+/// Once a second: the orders that have ended (FOLLOW, above).
 follow_tick()
 {
-	new bool:on = get_cvar_num("arp_h9_follow") > 0, Float:now = get_gametime(), Float:at[3], Float:to[3], bool:moved = false;
-	new asked[RB_SLOTS] = {-1, ...};   // the kind each player may command, asked once
+	new bool:on = get_cvar_num("arp_h9_follow") > 0, bool:any = false;
+	new asked[RB_SLOTS] = {-1, ...};   // the side each player commands, asked once
+	new bool:told[RB_SLOTS];
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
 		new p = g_follow[id];
@@ -5868,41 +6637,977 @@ follow_tick()
 		}
 		if (asked[p] < 0)
 		{
-			asked[p] = on && is_user_alive(p) ? follow_kind(p) : RB_FACTION_NONE;
-			if (asked[p] != g_faction[id])
-			{
-				if (is_user_alive(p))
-				{
-					client_print(p, print_chat, "[CITY] Your soldiers stand down.");
-				}
-				follow_over(p);
-				continue;
-			}
+			asked[p] = on && is_user_alive(p) ? max(follow_side(p), 0) : 0;
 		}
+		if (on && is_user_alive(p) && follow_fits(id, asked[p]))
+		{
+			if (g_adv_map && pev(id, pev_team) != asked[p])
+			{
+				set_pev(id, pev_team, asked[p]);
+				any = true;
+			}
+			continue;
+		}
+		if (is_user_alive(p) && is_user_alive(id) && !told[p])
+		{
+			told[p] = true;
+			client_print(p, print_chat, "[CITY] Your soldiers stand down.");
+		}
+		follow_free(id);
+		any = true;
+	}
+	if (any)
+	{
+		follow_publish();
+	}
+}
+
+/// Ten times a second while a bot follows: ts_matchmode's loop (FOLLOW, above).
+public task_follow()
+{
+	static Float:tick_at;
+	new Float:now = get_gametime(), bool:any = false;
+	if (g_adv_map && (now >= tick_at || tick_at > now + 1.0))
+	{
+		tick_at = now + 1.0;
+		follow_tick();
+	}
+
+	new bool:steer = squad_num("tsm_squad_steer", 1) > 0;
+	new Float:want = float(squad_num("tsm_squad_dist", 160)), Float:warp = float(squad_num("tsm_squad_warp", 1200));
+	new Float:speed = float(squad_num("tsm_squad_speed", 240)), Float:leash = floatmin(float(squad_num("tsm_squad_leash", 50)), warp);
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		new p = g_follow[id];
+		if (!p)
+		{
+			continue;
+		}
+		any = true;
+		if (!is_user_alive(id) || !is_user_alive(p))
+		{
+			continue;
+		}
+		new Float:vel[3];
+		if (g_push_until[id] > now)
+		{
+			pev(id, pev_velocity, vel);
+			vel[0] = g_push_dir[id][0] * RB_FOLLOW_PUSH;
+			vel[1] = g_push_dir[id][1] * RB_FOLLOW_PUSH;
+			set_pev(id, pev_velocity, vel);
+		}
+		if (!steer || g_law[id] || g_target[id] || g_place_at[id] > 0.0)
+		{
+			g_follow_lag[id] = 0.0;
+			continue;
+		}
+
+		new Float:at[3], Float:to[3];
 		pev(id, pev_origin, at);
 		pev(p, pev_origin, to);
 		new Float:d = get_distance_f(at, to);
-		if (g_law[id] || g_target[id] || g_place_at[id] > 0.0 || (d <= RB_FOLLOW_FAR && law_sees(id, p, false)))
+		if (d <= want)
 		{
-			g_follow_seen[id] = now;
+			g_follow_lag[id] = 0.0;
+			if (d > 1.0 && d < RB_FOLLOW_TIGHT)
+			{
+				g_push_dir[id][0] = (at[0] - to[0]) / d;
+				g_push_dir[id][1] = (at[1] - to[1]) / d;
+				g_push_until[id] = now + RB_FOLLOW_PUSH_SECS;
+			}
 			continue;
 		}
-		new Float:lost = now - g_follow_seen[id];
-		if (moved || lost < (d > RB_FOLLOW_FAR ? 2.0 : RB_FOLLOW_LOST))
+
+		if (d > warp)
+		{
+			if (follow_put(id, p, RB_FOLLOW_RING))
+			{
+				continue;
+			}
+		}
+		else if (d <= leash)
+		{
+			g_follow_lag[id] = 0.0;
+		}
+		else if (g_follow_lag[id] <= 0.0 || g_follow_lag[id] > now)
+		{
+			g_follow_lag[id] = now;
+		}
+		else if (now - g_follow_lag[id] >= RB_FOLLOW_LEASH)
+		{
+			g_follow_lag[id] = now;
+			if (follow_put(id, p, RB_FOLLOW_RING))
+			{
+				continue;
+			}
+		}
+
+		if (g_rp_map && !law_sees(id, p, false))
 		{
 			continue;
 		}
-		new bool:unseen = lost < 2.0 * RB_FOLLOW_LOST;
-		if (unseen && !hunt_unseen(id))
+		pev(id, pev_velocity, vel);
+		vel[0] = (to[0] - at[0]) / d * speed;
+		vel[1] = (to[1] - at[1]) / d * speed;
+		set_pev(id, pev_velocity, vel);
+	}
+	if (!any)
+	{
+		remove_task(RB_TASK_FOLLOW);
+	}
+}
+
+/// A bot is put beside the player it follows, behind him first. False where it may not be, or with no room there.
+bool:follow_put(id, player, Float:radius)
+{
+	new Float:now = get_gametime(), Float:angles[3];
+	if (g_follow_next[id] > now && g_follow_next[id] <= now + RB_FOLLOW_AGAIN)
+	{
+		return false;
+	}
+	g_follow_next[id] = now + RB_FOLLOW_AGAIN;
+	new why = follow_kept_out(player);
+	if (why)
+	{
+		g_n_follow_kept++;
+		return false;
+	}
+	pev(player, pev_v_angle, angles);
+	if (!follow_ring(id, player, angles[1] + 180.0, radius))
+	{
+		return false;
+	}
+	g_follow_lag[id] = 0.0;
+	g_n_follow_put++;
+	if (get_pcvar_num(g_cv_debug))
+	{
+		log_amx("[ROAMBOTS] bot %d put beside player %d.", id, player);
+	}
+	return true;
+}
+
+/// A bot on the first clear place of eight round a player, at this yaw first (ts_matchmode's step_bot_to_ring); none that is behind a wall or in a portal.
+bool:follow_ring(id, player, Float:yaw, Float:radius)
+{
+	new const Float:turn[8] = {0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0};
+	new Float:mid[3], Float:from[3], Float:to[3], Float:frac, Float:o[3];
+	pev(player, pev_origin, mid);
+	for (new i = 0; i < 8; i++)
+	{
+		from[0] = mid[0] + floatcos(yaw + turn[i], degrees) * radius;
+		from[1] = mid[1] + floatsin(yaw + turn[i], degrees) * radius;
+		from[2] = mid[2];
+		engfunc(EngFunc_TraceLine, mid, from, RB_IGNORE_MONSTERS, player, 0);
+		get_tr2(0, TR_flFraction, frac);
+		if (frac < 1.0)
 		{
 			continue;
 		}
-		moved = true;
-		if (place_near(id, p, RB_FOLLOW_PUT, RB_FOLLOW_FAR, unseen))
+		to[0] = from[0];
+		to[1] = from[1];
+		to[2] = from[2] - 128.0;
+		from[2] += 8.0;
+		engfunc(EngFunc_TraceHull, from, to, RB_IGNORE_MONSTERS, RB_HULL_HUMAN, id, 0);
+		get_tr2(0, TR_flFraction, frac);
+		if (get_tr2(0, TR_StartSolid) || frac >= 1.0)
 		{
-			g_follow_seen[id] = now;
-			g_n_follow_put++;
+			continue;
 		}
+		get_tr2(0, TR_vecEndPos, to);
+		new bool:taken = in_portal(to);
+		for (new p = 1; p <= g_maxplayers && !taken; p++)
+		{
+			if (p != id && is_user_alive(p))
+			{
+				pev(p, pev_origin, o);
+				taken = (o[0] - to[0]) * (o[0] - to[0]) + (o[1] - to[1]) * (o[1] - to[1]) < 1296.0 && floatabs(o[2] - to[2]) < 200.0;
+			}
+		}
+		if (taken)
+		{
+			continue;
+		}
+		new Float:still[3];
+		engfunc(EngFunc_SetOrigin, id, to);
+		set_pev(id, pev_velocity, still);
+		return true;
+	}
+	return false;
+}
+
+/// Whether a standing body at this place touches a portal of the map.
+bool:in_portal(const Float:at[3])
+{
+	new e = -1, Float:lo[3], Float:hi[3];
+	while ((e = engfunc(EngFunc_FindEntityByString, e, "classname", "trigger_teleport")) > 0)
+	{
+		pev(e, pev_absmin, lo);
+		pev(e, pev_absmax, hi);
+		if (at[0] + 16.0 >= lo[0] && at[0] - 16.0 <= hi[0] && at[1] + 16.0 >= lo[1] && at[1] - 16.0 <= hi[1] && at[2] + 36.0 >= lo[2] && at[2] - 36.0 <= hi[2])
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Why no bot is put beside a player where he is (WHERE THEY DO NOT COME, above): 0 it may, 1 a cell, 2 a ship, 3 a place that is being cleared, 4 a locked room. The
+/// answer holds for a second, and while he stays there for five.
+follow_kept_out(player)
+{
+	new Float:now = get_gametime(), Float:at[3];
+	pev(player, pev_origin, at);
+	new Float:old = now - g_kept_when[player];
+	if (g_kept_when[player] > 0.0 && old >= 0.0 && (old < 1.0 || (old < 5.0 && g_kept_why[player] == 0 && get_distance_f(at, g_kept_at[player]) < 32.0)))
+	{
+		return g_kept_why[player];
+	}
+	g_kept_when[player] = now;
+	g_kept_at[player] = at;
+	new why = 0;
+	if (in_cell(at))
+	{
+		why = 1;
+	}
+	else if (in_strange_ship(player, at))
+	{
+		why = 2;
+	}
+	else if (plugin_runs("ARP_H9Ships.amxx") && callfunc_begin("H9Ships_Clearing", "ARP_H9Ships.amxx") == 1)
+	{
+		callfunc_push_int(player);
+		why = callfunc_end() ? 3 : 0;
+	}
+	if (!why && shut_in(player, at))
+	{
+		why = 4;
+	}
+	if (why != g_kept_why[player] && get_pcvar_num(g_cv_debug))
+	{
+		log_amx("[ROAMBOTS] player %d: his bots %s (%d).", player, why ? "do not come to where he is" : "come to him again", why);
+	}
+	g_kept_why[player] = why;
+	return why;
+}
+
+/// Whether a place is in a cell of the map's jail: round one of the origins of its jailmod.ini, read once.
+bool:in_cell(const Float:at[3])
+{
+	if (!g_cells)
+	{
+		g_cells = -1;
+		new path[160], line[128], key[16], value[64], x[16], y[16], z[16], n = 0;
+		new f = arp_map_file("jailmod.ini", path, charsmax(path)) ? fopen(path, "rt") : 0;
+		while (f && !feof(f) && n < RB_CELLS)
+		{
+			fgets(f, line, charsmax(line));
+			trim(line);
+			if (parse(line, key, charsmax(key), value, charsmax(value)) == 2 && equali(key, "origin") && parse(value, x, charsmax(x), y, charsmax(y), z, charsmax(z)) == 3)
+			{
+				g_cell_at[n][0] = str_to_float(x);
+				g_cell_at[n][1] = str_to_float(y);
+				g_cell_at[n][2] = str_to_float(z);
+				n++;
+			}
+		}
+		if (f)
+		{
+			fclose(f);
+		}
+		if (n)
+		{
+			g_cells = n;
+		}
+	}
+	for (new i = 0; i < g_cells; i++)
+	{
+		if (floatabs(at[0] - g_cell_at[i][0]) < RB_CELL_WIDE && floatabs(at[1] - g_cell_at[i][1]) < RB_CELL_WIDE && floatabs(at[2] - g_cell_at[i][2]) < RB_CELL_HIGH)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Whether a player is in a ship (reTS' info_h9_subbsp: iuser1 its number, iuser2 0 at rest) that he has no right to board, or that lands or takes off.
+bool:in_strange_ship(player, const Float:at[3])
+{
+	new e = -1, Float:lo[3], Float:hi[3];
+	while ((e = engfunc(EngFunc_FindEntityByString, e, "classname", "info_h9_subbsp")) > 0)
+	{
+		new num = pev(e, pev_iuser1);
+		if (num < 1)
+		{
+			continue;
+		}
+		pev(e, pev_absmin, lo);
+		pev(e, pev_absmax, hi);
+		if (at[0] < lo[0] || at[0] > hi[0] || at[1] < lo[1] || at[1] > hi[1] || at[2] < lo[2] || at[2] > hi[2])
+		{
+			continue;
+		}
+		if (pev(e, pev_iuser2) || g_no_ships || !(ARP_ShipRight(player, num) & 1))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+ * Whether a player is in a room all of whose ways out are locked doors of properties he may not open. Nothing in the map says where a property is, so the room is walked through from him in
+ * steps of RB_ROOM_STEP: a shut door he may open is no wall, one he may not is. RB_ROOM_FAR away from him it is out in the open. It goes straight on as long as it
+ * can, so in the open that takes some dozen steps.
+ */
+bool:shut_in(player, const Float:at[3])
+{
+	if (g_no_props)
+	{
+		return false;
+	}
+	static Float:spot[RB_ROOM_MOST][3], cell[RB_ROOM_MOST][2], seen[RB_ROOM_HALF * 2 + 1][RB_ROOM_HALF * 2 + 1], stamp;
+	static const way[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+	new n = 1, made = 1, bool:barred = false, Float:to[3], Float:from[3];
+	stamp++;
+	spot[0] = at;
+	cell[0][0] = cell[0][1] = RB_ROOM_HALF;
+	seen[RB_ROOM_HALF][RB_ROOM_HALF] = stamp;
+	while (n > 0)
+	{
+		n--;
+		new cx = cell[n][0], cy = cell[n][1];
+		from = spot[n];
+		for (new w = 0; w < 4; w++)
+		{
+			new x = cx + way[w][0], y = cy + way[w][1];
+			if (x < 0 || y < 0 || x > RB_ROOM_HALF * 2 || y > RB_ROOM_HALF * 2)
+			{
+				return false;
+			}
+			if (seen[x][y] == stamp)
+			{
+				continue;
+			}
+			to[0] = from[0] + way[w][0] * RB_ROOM_STEP;
+			to[1] = from[1] + way[w][1] * RB_ROOM_STEP;
+			to[2] = from[2];
+			if (!room_step(player, from, to, barred))
+			{
+				continue;
+			}
+			if (get_distance_f(at, to) > RB_ROOM_FAR || ++made > RB_ROOM_MOST || n >= RB_ROOM_MOST)
+			{
+				return false;
+			}
+			seen[x][y] = stamp;
+			spot[n] = to;
+			cell[n][0] = x;
+			cell[n][1] = y;
+			n++;
+		}
+	}
+	return barred;
+}
+
+/// One step of shut_in: whether a body gets from one place to the next, over a stair too; to comes down to the floor. barred: a door that he may not open was in the way.
+bool:room_step(player, const Float:from[3], Float:to[3], &bool:barred)
+{
+	new Float:a[3], Float:b[3], Float:frac, name[33];
+	for (new lift = 0; lift < 2; lift++)
+	{
+		new skip = player;
+		a = from;
+		b[0] = to[0];
+		b[1] = to[1];
+		a[2] = from[2] + 32.0 * lift;
+		b[2] = a[2];
+		for (new doors = 0; doors < 3; doors++)
+		{
+			engfunc(EngFunc_TraceLine, a, b, RB_IGNORE_MONSTERS, skip, 0);
+			get_tr2(0, TR_flFraction, frac);
+			if (frac >= 1.0)
+			{
+				b[2] = a[2] - 200.0;
+				a[0] = to[0];
+				a[1] = to[1];
+				engfunc(EngFunc_TraceLine, a, b, RB_IGNORE_MONSTERS, player, 0);
+				get_tr2(0, TR_flFraction, frac);
+				if (frac >= 1.0)
+				{
+					return false;
+				}
+				get_tr2(0, TR_vecEndPos, to);
+				to[2] += 36.0;
+				return true;
+			}
+			new hit = get_tr2(0, TR_pHit);
+			if (hit <= g_maxplayers || !pev_valid(hit))
+			{
+				break;
+			}
+			pev(hit, pev_classname, name, charsmax(name));
+			if (contain(name, "door") == -1)
+			{
+				break;
+			}
+			if (door_barred(player, hit))
+			{
+				barred = true;
+				return false;
+			}
+			skip = hit;
+		}
+	}
+	return false;
+}
+
+/// Whether a door is one of a locked property that a player may not open: the core's own test of the use key (its H9_DoorUse).
+bool:door_barred(player, door)
+{
+	new name[33], none[1];
+	none[0] = 0;
+	pev(door, pev_targetname, name, charsmax(name));
+	new property = ARP_PropertyMatch(name, door, "");
+	if (property < 1 || !ARP_PropertyGetLocked(property) || ARP_H9_PropertyKey(property, player))
+	{
+		return false;
+	}
+	if (g_fw_door == -1)
+	{
+		g_fw_door = CreateMultiForward("ARP_H9_DoorAsk", ET_STOP2, FP_CELL, FP_CELL, FP_CELL, FP_CELL, FP_ARRAY, FP_CELL);
+	}
+	new answer = 0;
+	if (g_fw_door > 0 && ExecuteForward(g_fw_door, answer, player, property, door, 1, PrepareArray(none, 1, 0), 1) && answer >= 1 && answer <= 3)
+	{
+		return answer == 3;
+	}
+	return !(ARP_PropertyGetAccess(property) & ARP_GetUserAccess(player));
+}
+
+/*
+ * THE PLACES OF A SIEGE (Apollo RP's arp_h9_siege_places; 0: the bots of a siege go where they went before it). The bots of both sides are in the town in siege: the raised citizens in
+ * the town whose side they were dealt (siege_deal), the Republic's and the Insurrection's bots, when their faction is a side of a siege, shared out evenly over the towns where it is
+ * one (siege_towns). With every town of the map in siege nothing is bound to a town (siege_all).
+ *
+ * siege_spots.ini (configs\arp\maps\<map>\, written by export-map\siegespots.mjs from the map, its waypoints, zones.ini and siege.ini; hand edits are welcome) has for each town:
+ *     [<town>]                       its key in siege.ini
+ *     front "<x y z>" "<x y z>"      the box RCBot's goals for them lie in, round the claim console; without it the town's zone
+ *     gate <targetname>              a police gate on the way to the console, at most RB_GATES
+ *     attack <x> <y> <z> <yaw>       a place of the side that attacks, a standing player's origin, at most RB_SIEGE_SPOTS
+ *     defend <x> <y> <z> <yaw>       a place of the side that holds the town
+ * A bot back on its feet, or stuck, is put at a place of its side that is free and that no player sees; with none, or no file, at a waypoint of the town that no player sees; else as
+ * outside a siege. Once a second at most one bot that should be in a town in siege and is not, or that was in one and has none any more, is moved the same way (siege_move): only when it
+ * has nothing on its hands (siege_free: it fights nobody, follows nobody) and no player sees it. For the same reason the citizens take up arms and lay them down only when no player sees
+ * it (siege_out_of_sight); one that still waits to rise is a Proletarian and nobody's enemy (siege_waits). .insurgency and .civilians wait for nobody.
+ *
+ * A GATE is shut in peace. A bot of the side that attacks opens a shut gate of the town in siege it stands at (siege_gates), while arp_h9_siege_doors is on and ARP_SiegeDoors says that
+ * the siege has opened that door to everybody: it says so of the police doors of that town alone, never of a home, a shop, a bank or a door siege.ini keeps shut.
+ */
+
+/// arp_h9_siege_places, which ARP_SiegeAlarm registers: 0 without it.
+bool:places_on()
+{
+	return get_cvar_num("arp_h9_siege_places") > 0;
+}
+
+/// siege_spots.ini of this map. A town it does not name has no places.
+load_siege_spots()
+{
+	for (new t = 0; t < RB_TOWNS; t++)
+	{
+		g_front_on[t] = false;
+		g_gates[t] = 0;
+		g_siege_spots[t * 2] = 0;
+		g_siege_spots[t * 2 + 1] = 0;
+	}
+	new path[160];
+	if (!g_town_count || !arp_map_file("siege_spots.ini", path, charsmax(path)))
+	{
+		return;
+	}
+	new f = fopen(path, "rt");
+	if (!f)
+	{
+		return;
+	}
+	new line[160], word[16], a[48], b[48], c[16], d[16], t = -1, n = 0;
+	while (!feof(f))
+	{
+		fgets(f, line, charsmax(line));
+		trim(line);
+		if (!line[0] || line[0] == ';')
+		{
+			continue;
+		}
+		if (line[0] == '[')
+		{
+			replace(line, charsmax(line), "]", "");
+			t = -1;
+			for (new k = 0; k < g_town_count; k++)
+			{
+				if (equali(g_town_key[k], line[1]))
+				{
+					t = k;
+				}
+			}
+			if (t < 0)
+			{
+				log_amx("[ROAMBOTS] %s: siege.ini has no town %s.", path, line[1]);
+			}
+			continue;
+		}
+		a[0] = b[0] = c[0] = d[0] = 0;
+		parse(line, word, charsmax(word), a, charsmax(a), b, charsmax(b), c, charsmax(c), d, charsmax(d));
+		if (t < 0 || !a[0])
+		{
+			continue;
+		}
+		if (equali(word, "front"))
+		{
+			new Float:p[3], Float:q[3];
+			if (point_of(a, p) && point_of(b, q))
+			{
+				for (new k = 0; k < 3; k++)
+				{
+					g_front_min[t][k] = floatmin(p[k], q[k]);
+					g_front_max[t][k] = floatmax(p[k], q[k]);
+				}
+				g_front_on[t] = true;
+			}
+		}
+		else if (equali(word, "gate"))
+		{
+			if (g_gates[t] < RB_GATES)
+			{
+				copy(g_gate[t * RB_GATES + g_gates[t]++], RB_NAME_LEN, a);
+			}
+		}
+		else if ((equali(word, "attack") || equali(word, "defend")) && c[0])
+		{
+			new list = t * 2 + (equali(word, "defend") ? 1 : 0);
+			if (g_siege_spots[list] < RB_SIEGE_SPOTS)
+			{
+				new s = list * RB_SIEGE_SPOTS + g_siege_spots[list]++;
+				g_siege_spot[s][0] = str_to_float(a);
+				g_siege_spot[s][1] = str_to_float(b);
+				g_siege_spot[s][2] = str_to_float(c);
+				g_siege_yaw[s] = str_to_float(d);
+				n++;
+			}
+		}
+	}
+	fclose(f);
+	log_amx("[ROAMBOTS] %s: %d places for the bots of a siege.", path, n);
+}
+
+/// "x y z" read into a point; false for anything else.
+bool:point_of(const text[], Float:at[3])
+{
+	new x[16], y[16], z[16];
+	if (parse(text, x, charsmax(x), y, charsmax(y), z, charsmax(z)) != 3)
+	{
+		return false;
+	}
+	at[0] = str_to_float(x);
+	at[1] = str_to_float(y);
+	at[2] = str_to_float(z);
+	return true;
+}
+
+/// The side one of our bots is on in a siege: what a citizen fights for, else its faction.
+siege_side_of(id)
+{
+	return is_citizen(id) ? fights_for(id) : rb_team_of(id);
+}
+
+/// Whether a bot's side attacks a town.
+bool:siege_attacks(id, t)
+{
+	return g_siege_att[t] && siege_side_of(id) == g_siege_att[t];
+}
+
+/// Whether the whole map is in siege: every town that has a box. On a map with one town only when no waypoint lies outside its zone.
+bool:siege_all()
+{
+	new towns = 0;
+	for (new t = 0; t < g_town_count; t++)
+	{
+		if (g_town_boxed[t])
+		{
+			if (!g_siege_att[t])
+			{
+				return false;
+			}
+			towns++;
+		}
+	}
+	if (towns != 1)
+	{
+		return towns > 1;
+	}
+	for (new s = 0; s < g_wpt_count; s++)
+	{
+		if (g_wpt_town[s] < 0)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+/// Each of our bots' town in siege (g_siege_town, the town's number + 1, 0 for none), once a second. A faction's bot keeps its town while no more than an even share of its faction's
+/// are there; the others go where the fewest are.
+siege_towns()
+{
+	new bool:on = g_active && g_sieges > 0 && places_on() && !siege_all(), bool:fight = siege_fight();
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!g_citizen[id] || !is_faction_bot(id) || !on)
+		{
+			new t = on && fight && is_citizen(id) && g_siege_place[id] ? (g_siege_place[id] - 1) / 2 : -1;
+			g_siege_town[id] = t >= 0 && (g_town_boxed[t] || g_front_on[t]) ? t + 1 : 0;
+		}
+	}
+	for (new kind = RB_FACTION_MSR; on && kind <= RB_FACTION_INS; kind++)
+	{
+		new side = kind == RB_FACTION_MSR ? RB_TEAM_MSR : RB_TEAM_INSURRECTION;
+		new kept[RB_TOWNS], bots = 0, towns = 0, mask = 0;
+		for (new t = 0; t < g_town_count; t++)
+		{
+			if (g_siege_att[t] && (g_siege_att[t] == side || g_siege_def[t] == side) && (g_town_boxed[t] || g_front_on[t]))
+			{
+				mask |= 1 << t;
+				towns++;
+			}
+		}
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			bots += g_citizen[id] && g_faction[id] == kind && !g_hunts[id] ? 1 : 0;
+		}
+		new share = towns ? (bots + towns - 1) / towns : 0;
+		for (new pass = 0; pass < 2; pass++)
+		{
+			for (new id = 1; id <= g_maxplayers; id++)
+			{
+				if (!g_citizen[id] || g_faction[id] != kind)
+				{
+					continue;
+				}
+				new t = g_siege_town[id] - 1;
+				if (pass == 0)
+				{
+					if (t >= 0 && (g_hunts[id] || !(mask & (1 << t)) || kept[t] >= share))
+					{
+						g_siege_town[id] = t = 0;
+						continue;
+					}
+					if (t >= 0)
+					{
+						kept[t]++;
+					}
+				}
+				else if (t < 0 && !g_hunts[id])
+				{
+					for (new k = 0; k < g_town_count; k++)
+					{
+						if ((mask & (1 << k)) && (t < 0 || kept[k] < kept[t]))
+						{
+							t = k;
+						}
+					}
+					if (t >= 0)
+					{
+						g_siege_town[id] = t + 1;
+						kept[t]++;
+					}
+				}
+			}
+		}
+	}
+}
+
+/// The town in siege a bot is in now, -1 for none: a citizen has one once it is raised.
+siege_town(id)
+{
+	return g_siege_town[id] && (!is_citizen(id) || g_insurgent[id]) ? g_siege_town[id] - 1 : -1;
+}
+
+/// What tsrp_roambots_factions says of a bot in a siege: its town, and RCBot's mark for it, with which the waypoints behind the gates are goals too (rcbot-patch CHANGE 22). 0 for none.
+siege_bits(id)
+{
+	new t = siege_town(id);
+	return t >= 0 ? (1 << t) | RB_SIEGE_BIT : 0;
+}
+
+/// A citizen that is to fight for another side and has not risen, because somebody may see it: until then it is what it was.
+bool:siege_waits(id)
+{
+	return siege_fight() && is_citizen(id) && is_user_alive(id) && !g_insurgent[id] && g_ts_team[id] == RB_TEAM_PROLETARIAN && places_on();
+}
+
+/// Whether a citizen may change now: in a siege, and after one, only where no player sees it.
+bool:siege_out_of_sight(id, bool:rise)
+{
+	return !places_on() || !(rise ? siege_fight() : g_siege_quiet) || hunt_unseen(id);
+}
+
+/// Whether a bot is in its town in siege: in the town's zone, or in its front.
+bool:siege_there(id, t)
+{
+	new Float:at[3];
+	pev(id, pev_origin, at);
+	return (g_town_boxed[t] && point_in(at, g_town_min[t], g_town_max[t])) || (g_front_on[t] && point_in(at, g_front_min[t], g_front_max[t]));
+}
+
+bool:point_in(const Float:at[3], const Float:lo[3], const Float:hi[3])
+{
+	return at[0] >= lo[0] && at[0] <= hi[0] && at[1] >= lo[1] && at[1] <= hi[1] && at[2] >= lo[2] && at[2] <= hi[2];
+}
+
+/// A bot that may be moved: nothing on its hands (bot_free), in no talk, and it has not fired for RB_LAW_CALM seconds.
+bool:siege_free(id, Float:now)
+{
+	return bot_free(id, g_faction[id], now) && !g_talk_with[id] && !g_heed_with[id]
+		&& (g_fired_at[id] <= 0.0 || now < g_fired_at[id] || now - g_fired_at[id] > RB_LAW_CALM);
+}
+
+/// A bot of a siege is put at a place of its side in its town, else at a waypoint of the town, where no player sees it. False, and it is where it was, for any other bot or when there is none.
+bool:place_siege(id)
+{
+	new t = siege_town(id);
+	if (t < 0)
+	{
+		g_siege_in[id] = false;
+		return false;
+	}
+	new bool:att = siege_attacks(id, t), list = t * 2 + (att ? 0 : 1), n = g_siege_spots[list];
+	new start = n ? random_num(0, n - 1) : 0;
+	for (new k = 0; k < n; k++)
+	{
+		new s = list * RB_SIEGE_SPOTS + (start + k) % n;
+		if (spot_clear(g_siege_spot[s], id, false) && hunt_hidden(g_siege_spot[s], id))
+		{
+			move_to(id, g_siege_spot[s]);
+			new Float:face[3];
+			face[1] = g_siege_yaw[s];
+			set_pev(id, pev_angles, face);
+			set_pev(id, pev_v_angle, face);
+			siege_placed(id, t, att, g_siege_spot[s], "its side's place");
+			g_n_siege_put++;
+			return true;
+		}
+	}
+	for (new tries = 0; tries < RB_HUNT_TRIES && g_wpt_in[t] > 0; tries++)
+	{
+		new s = g_wpt_by_town[g_wpt_first[t] + random_num(0, g_wpt_in[t] - 1)];
+		if (spot_clear(g_wpt[s], id, false) && hunt_hidden(g_wpt[s], id))
+		{
+			move_to(id, g_wpt[s]);
+			siege_placed(id, t, att, g_wpt[s], "a waypoint");
+			g_n_siege_wpt++;
+			return true;
+		}
+	}
+	g_n_siege_none++;
+	return false;
+}
+
+siege_placed(id, t, bool:att, const Float:at[3], const what[])
+{
+	g_siege_in[id] = true;
+	if (get_pcvar_num(g_cv_debug))
+	{
+		log_amx("[ROAMBOTS] siege: bot %d (side %d, %s) put in %s at %s (%d %d %d).", id, siege_side_of(id), att ? "attacks" : "defends", g_town_key[t], what,
+			floatround(at[0]), floatround(at[1]), floatround(at[2]));
+	}
+}
+
+/// Once a second: one bot that belongs in a town in siege and is elsewhere, or that was in one and has none any more, is moved where no player sees it go or come. A citizen whose siege
+/// is over comes home as it lays down its arms.
+siege_move()
+{
+	static last;
+	new Float:now = get_gametime();
+	for (new k = 1; k <= g_maxplayers; k++)
+	{
+		new id = (last + k - 1) % g_maxplayers + 1;
+		if (!g_citizen[id] || !is_user_alive(id))
+		{
+			continue;
+		}
+		new t = siege_town(id);
+		if (t >= 0)
+		{
+			if (siege_there(id, t))
+			{
+				g_siege_in[id] = true;
+				continue;
+			}
+		}
+		else if (!g_siege_in[id] || (is_citizen(id) && (!g_sieges || !siege_fight())))
+		{
+			continue;
+		}
+		if (!siege_free(id, now) || !hunt_unseen(id))
+		{
+			continue;
+		}
+		last = id;
+		if (t >= 0)
+		{
+			if (place_siege(id))
+			{
+				g_n_siege_moved++;
+			}
+			return;
+		}
+		g_hidden_only = true;
+		if (place_faction(id) || place_citizen(id) || place_at_spawn(id))
+		{
+			g_siege_in[id] = false;
+			g_n_siege_home++;
+			if (get_pcvar_num(g_cv_debug))
+			{
+				log_amx("[ROAMBOTS] siege: bot %d is home again.", id);
+			}
+		}
+		g_hidden_only = false;
+		return;
+	}
+}
+
+/// Once a second: a shut gate of a town in siege is opened by a bot that attacks the town and stands at it (A GATE, above).
+siege_gates()
+{
+	if (g_no_props || !g_sieges || !places_on() || get_cvar_num("arp_h9_siege_doors") <= 0)
+	{
+		return;
+	}
+	for (new t = 0; t < g_town_count; t++)
+	{
+		for (new g = 0; g_siege_att[t] && g < g_gates[t]; g++)
+		{
+			new door = -1;
+			while ((door = engfunc(EngFunc_FindEntityByString, door, "targetname", g_gate[t * RB_GATES + g])) > 0)
+			{
+				new by = gate_shut(door) ? gate_attacker(door, t) : 0;
+				if (by && gate_open_to_all(door, g_gate[t * RB_GATES + g], by))
+				{
+					dllfunc(DLLFunc_Use, door, by);
+					g_n_gates++;
+					if (get_pcvar_num(g_cv_debug))
+					{
+						log_amx("[ROAMBOTS] siege: bot %d opens the gate %s of %s.", by, g_gate[t * RB_GATES + g], g_town_key[t]);
+					}
+				}
+			}
+		}
+	}
+}
+
+/// Whether an entity is a door at rest where the map has it shut: a brush door's origin is how far it has moved, and a turning one's angles.
+bool:gate_shut(door)
+{
+	new cls[24], Float:v[3];
+	pev(door, pev_classname, cls, charsmax(cls));
+	if (!equal(cls, "func_door") && !equal(cls, "func_door_rotating"))
+	{
+		return false;
+	}
+	pev(door, pev_velocity, v);
+	new Float:moves = vector_length(v);
+	pev(door, pev_avelocity, v);
+	moves += vector_length(v);
+	pev(door, pev_origin, v);
+	if (equal(cls, "func_door_rotating"))
+	{
+		pev(door, pev_angles, v);
+	}
+	return moves <= 0.0 && vector_length(v) <= 1.0;
+}
+
+/// A living bot of the side that attacks a town, in that siege, within RB_GATE_REACH of a door; 0 for none.
+gate_attacker(door, t)
+{
+	new Float:lo[3], Float:hi[3], Float:at[3];
+	pev(door, pev_absmin, lo);
+	pev(door, pev_absmax, hi);
+	for (new k = 0; k < 3; k++)
+	{
+		lo[k] -= k == 2 ? 36.0 : RB_GATE_REACH;
+		hi[k] += k == 2 ? 36.0 : RB_GATE_REACH;
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (g_citizen[id] && is_user_alive(id) && siege_town(id) == t && siege_attacks(id, t))
+		{
+			pev(id, pev_origin, at);
+			if (point_in(at, lo, hi))
+			{
+				return id;
+			}
+		}
+	}
+	return 0;
+}
+
+/// Whether ARP_SiegeDoors says that a siege has opened a door to everybody (2, its ARP_H9_DoorAsk). It answers about people it saw come in, so after the bot everybody is asked for.
+bool:gate_open_to_all(door, name[], bot)
+{
+	new property = ARP_PropertyMatch(name, door, "");
+	if (property < 1 || !plugin_runs("ARP_SiegeDoors.amxx"))
+	{
+		return false;
+	}
+	for (new p = 0; p <= g_maxplayers; p++)
+	{
+		new who = p ? p : bot;
+		if (!is_user_connected(who) || callfunc_begin("ARP_H9_DoorAsk", "ARP_SiegeDoors.amxx") != 1)
+		{
+			continue;
+		}
+		callfunc_push_int(who);
+		callfunc_push_int(property);
+		callfunc_push_int(door);
+		callfunc_push_int(1);
+		callfunc_push_str("");
+		callfunc_push_int(0);
+		new answer = callfunc_end();
+		if (answer)
+		{
+			return answer == 2;
+		}
+	}
+	return false;
+}
+
+/// amx_roambots: the places of the sieges.
+places_status(id)
+{
+	console_print(id, "  siege places (arp_h9_siege_places %d, arp_h9_siege_doors %d)%s: put at a place %d, at a waypoint %d, none free and unseen %d; brought in %d, home %d, gates opened %d",
+		get_cvar_num("arp_h9_siege_places"), get_cvar_num("arp_h9_siege_doors"), g_sieges && siege_all() ? ", the whole map is in siege" : "", g_n_siege_put, g_n_siege_wpt, g_n_siege_none,
+		g_n_siege_moved, g_n_siege_home, g_n_gates);
+	for (new t = 0; t < g_town_count; t++)
+	{
+		new att = 0, def = 0, there = 0;
+		for (new b = 1; b <= g_maxplayers; b++)
+		{
+			if (!g_citizen[b] || !is_user_connected(b) || siege_town(b) != t)
+			{
+				continue;
+			}
+			if (siege_attacks(b, t))
+			{
+				att++;
+			}
+			else
+			{
+				def++;
+			}
+			there += is_user_alive(b) && siege_there(b, t) ? 1 : 0;
+		}
+		console_print(id, "  %s: %d places to attack from, %d to defend, %d gates, %s; %d bots attack, %d defend, %d of them there", g_town_key[t], g_siege_spots[t * 2],
+			g_siege_spots[t * 2 + 1], g_gates[t], g_front_on[t] ? "a front" : "no front", att, def, there);
 	}
 }
 
@@ -5927,6 +7632,18 @@ factions_status(id)
 	console_print(id, "  hunters wanted: %d of the Republic, %d of the Insurrection; hunts %d  hunters %d  put near %d  no place %d  killed %d  (%d waypoints, %d paths)",
 		g_hunt_want[RB_FACTION_MSR], g_hunt_want[RB_FACTION_INS], g_n_hunts, g_n_hunters, g_n_hunt_placed, g_n_hunt_no_place, g_n_hunt_killed,
 		g_wpt_count, g_way_count);
-	console_print(id, "  .follow: %d taken under command, put near their player %d  tsrp_roambots_follow: %s", g_n_follows, g_n_follow_put, g_follow_now[0] ? g_follow_now : "(empty)");
+	console_print(id, "  .follow: %d taken under command, put beside their player %d, kept out where he was %d  tsrp_roambots_follow: %s", g_n_follows, g_n_follow_put, g_n_follow_kept,
+		g_follow_now[0] ? g_follow_now : "(empty)");
 	console_print(id, "  tsrp_roambots_factions: %s", g_factions_now[0] ? g_factions_now : "(empty)");
+	console_print(id, "  tsrp_roambots_sides: %s", g_sides_now[0] ? g_sides_now : "(empty)");
+	for (new t = 0; t < g_town_count; t++)
+	{
+		if (g_siege_att[t])
+		{
+			new count[RB_TOWNS * 2];
+			siege_counts(count);
+			console_print(id, "  siege of %s: side %d attacks with %d citizens, side %d holds it with %d", g_town_key[t], g_siege_att[t], count[t * 2], g_siege_def[t], count[t * 2 + 1]);
+		}
+	}
+	places_status(id);
 }

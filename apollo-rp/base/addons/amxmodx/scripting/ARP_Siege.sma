@@ -33,6 +33,9 @@ native ARP_GetUserZone(id,zone[],len)
 // uses the writ up; a refusal is one sentence, and he keeps the writ. Each is a row of arp_h9_holderlog: how 'writ', the holder, the side that declared it, and who used it. arp_h9_siege_writ_wait counts
 // from that row, so a map change does not end the wait. The item is registered when arp.cfg has the switch on as the map loads; a switch turned off later ends the sale and the use.
 //
+// THE SIDES of a siege: the town's holder defends it, and the side that declared it with a writ attacks. A siege that nobody declared (the cvar, the command) is the Insurrection's, or the Republic's
+// when the Insurrection holds the town. ARP_H9_SiegeAttacker tells the attacker to who asks (tsrp_roambots raises the citizens for both sides). Who claims the town does not depend on it.
+//
 // THE HOLDER of a town is a faction (1 Middle Sea Republic, 2 Insurrection, 3 Proletarians), the Republic's until a row says otherwise. It lives in the column faction of the table arp_h9_treasury (the
 // town treasuries' table of ARP_PropertyTax, whose balance this plugin never touches) and the audit trail in the table arp_h9_holderlog: one row for each change, with how it came about
 // ('claim' a player at a console, 'admin' arp_h9_siege_hand, 'event' another plugin's native), who and when. The claimant of a town is the claimant of its newest log row that is no writ's. Both tables
@@ -117,6 +120,7 @@ new g_FKey[SG_FACTIONS + 1][] = {"","msr","ins","pro"}
 // what is going on in each town: memory only (a siege is never saved; the holder and the claimant are the database's)
 new bool:g_Open[SG_TOWNS]
 new Float:g_OpenAt[SG_TOWNS]
+new g_Declared[SG_TOWNS]                         // the side that declared the siege, 0 for nobody
 new Float:g_Until[SG_TOWNS]                     // the map time a timed siege runs out, 0.0 for none
 new g_Holder[SG_TOWNS]                          // a side: 1 msr, 2 ins, 3 pro, ARP_H9_SIDE_BASE + n for the player-made faction n
 new g_CKey[SG_TOWNS][36]                        // the claimant's character key, "" for none
@@ -181,6 +185,7 @@ public plugin_natives()
 	register_native("ARP_H9_TownKey","_ARP_H9_TownKey")
 	register_native("ARP_H9_TownName","_ARP_H9_TownName")
 	register_native("ARP_H9_TownHolder","_ARP_H9_TownHolder")
+	register_native("ARP_H9_SiegeAttacker","_ARP_H9_SiegeAttacker")
 	register_native("ARP_H9_TownClaimant","_ARP_H9_TownClaimant")
 	register_native("ARP_H9_TownClaimantId","_ARP_H9_TownClaimantId")
 	register_native("ARP_H9_TownOfProperty","_ARP_H9_TownOfProperty")
@@ -997,6 +1002,20 @@ stock siege_poll()
 
 // ---------------------------------------------------------------------------------------------------------------------- begin and end
 
+// the side that attacks a town in siege, never its holder (THE SIDES, above)
+stock siege_attacker(t)
+{
+	new side = g_Declared[t],title[33]
+
+	if(side > ARP_H9_SIDE_BASE && !ARP_H9_FactionTitle(side - ARP_H9_SIDE_BASE,title,32))
+		side = 0
+
+	if(!side || side == g_Holder[t])
+		side = g_Holder[t] == ARP_H9_HOLDER_INS ? ARP_H9_HOLDER_MSR : ARP_H9_HOLDER_INS
+
+	return side
+}
+
 // a town enters siege. how: "cvar", "cmd" or "writ", side the one that declared it (0: nobody did). Idempotent: a town in siege is left alone (false).
 stock bool:siege_begin(t,const how[],side = 0)
 {
@@ -1008,6 +1027,7 @@ stock bool:siege_begin(t,const how[],side = 0)
 	g_Open[t] = true
 	g_OpenAt[t] = get_gametime()
 	g_Until[t] = 0.0
+	g_Declared[t] = side
 
 	if(side)
 	{
@@ -1025,7 +1045,7 @@ stock bool:siege_begin(t,const how[],side = 0)
 
 	siege_say_all(text)
 
-	log_amx("[SIEGE] %s: siege begun (%s)",g_TName[t],how)
+	log_amx("[SIEGE] %s: siege begun (%s), attacker %s, holder %s",g_TName[t],how,siege_word(siege_attacker(t)),siege_word(g_Holder[t]))
 
 	if(g_FwdSiege > 0)
 		ExecuteForward(g_FwdSiege,g_Ret,g_TKey[t],1,how)
@@ -2327,6 +2347,24 @@ public _ARP_H9_TownHolder(Plugin,Params)
 	return g_Holder[t]
 }
 
+// the side that attacks the town, 0 while it is not in siege
+public _ARP_H9_SiegeAttacker(Plugin,Params)
+{
+	if(Params != 1)
+	{
+		siege_native_args(Plugin,Params,1)
+
+		return 0
+	}
+
+	new town[16],t
+
+	get_string(1,town,15)
+	t = siege_find(town)
+
+	return t >= 0 && g_Open[t] && !siege_idle() ? siege_attacker(t) : 0
+}
+
 // the character key of the town's claimant, "" for none; returns its length
 public _ARP_H9_TownClaimant(Plugin,Params)
 {
@@ -2700,10 +2738,10 @@ public CmdStatus(id,level,cid)
 			if(g_Until[t] > 0.0)
 			{
 				left = floatround((g_Until[t] - now) / 60.0,floatround_ceil)
-				formatex(when,95,"IN SIEGE for %d s, %d min left",secs,left > 0 ? left : 0)
+				formatex(when,95,"IN SIEGE by %s for %d s, %d min left",siege_word(siege_attacker(t)),secs,left > 0 ? left : 0)
 			}
 			else
-				formatex(when,95,"IN SIEGE for %d s",secs)
+				formatex(when,95,"IN SIEGE by %s for %d s",siege_word(siege_attacker(t)),secs)
 		}
 		else
 			copy(when,95,"closed")

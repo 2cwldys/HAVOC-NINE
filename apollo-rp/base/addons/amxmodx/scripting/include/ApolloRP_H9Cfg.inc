@@ -105,6 +105,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_siege_bots","0"},
 	{"arp_h9_stories","0"},
 	{"arp_h9_npcvoice","0"},
+	{"arp_h9_siege_places","0"},
 	{"arp_h9_uniforms","0"},
 	{"arp_h9_guns","0"},
 	{"arp_h9_homes","0"},

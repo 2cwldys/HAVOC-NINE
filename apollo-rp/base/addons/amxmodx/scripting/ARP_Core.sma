@@ -3532,12 +3532,16 @@ bool:H9_FactionSeen(Viewer,Index)
 	return g_H9Faction[Index] && (!Viewer || !g_H9FactionHide[Index] || g_H9Faction[Viewer] == g_H9Faction[Index])
 
 // The affiliation of the player another one looks at: the letters of his job say it; a bot has no job, so while team play runs its team field does (a citizen is of the
-// Proletarians, which the plaque calls Proletarian, an insurgent of tsrp_roambots of the Insurrection, which it calls Insurgency).
+// Proletarians, which the plaque calls Proletarian, an insurgent of tsrp_roambots of the Insurrection, which it calls Insurgency; one that fights for a player-made faction
+// in a siege has that faction's title).
 // A faction that Viewer does not see (H9_FactionSeen) is not named.
 H9_AffiliationOfPlayer(Viewer,Index,Out[],Len)
 {
 	if(is_user_bot(Index) && H9_TeamsLive())
-		H9_TeamAffiliation(H9_PlayerTeam(Index),Out,Len)
+	{
+		if(H9_PlayerTeam(Index) != ARP_H9_TEAM_FACTIONS || !H9_FactionTitle(g_H9Faction[Index],Out,Len))
+			H9_TeamAffiliation(H9_PlayerTeam(Index),Out,Len)
+	}
 	else if(!H9_FactionSeen(Viewer,Index) || H9_TeamOfAccess(g_Access[Index]) != ARP_H9_TEAM_PROLETARIAN || !H9_FactionTitle(g_H9Faction[Index],Out,Len))
 		H9_PlayerAffiliation(g_Access[Index],Out,Len)
 }

@@ -45,8 +45,9 @@
    /tazer                 fires a tazer you carry at the player you look at (the item Tazer; it needs the item).
    /removetape            takes the tape off the mouth of the player you look at (within 100 units); see Tape below.
    /untie                 frees the player you look at from his rope (within 100 units).
-   .follow, .squad        the living soldiers (bots) of your faction, the Republic or the Insurrection, go with you (arp_h9_follow 1). docs\ARP_WANTED.txt 4.
+   .follow, .squad        the living soldiers (bots) of your faction, the Republic or the Insurrection, go with you and are put beside you when you are far away (arp_h9_follow 1). On adventure maps: the bots that are there. docs\ARP_WANTED.txt 4.
    .unfollow, .dismiss    they go back to what they did.
+   .unstick               moves the bots that follow you off you.
    /cuff                  cuffs, or frees, the player you look at (200 units). Police need no item; anyone else needs one Cuffs, which the cuffing
                           uses up and which goes back to whoever frees him unless police took them off. Cops cannot be cuffed.
    The use key (E) on a player: offers him an exchange of goods; on a handcuffed or jailed player it searches him instead, and you can take his
@@ -194,8 +195,8 @@
                 arp_h9_cops_pro "o" (the Proletarians' cop letters).
    Siege alarm  arp_h9_siege_alarm 1 (the siege mode's siren and a banner while a town is in siege), arp_h9_siege_alarm_vol 0.3, arp_h9_siege_alarm_every 20 (seconds between
                 pops of the banner), arp_h9_siege_alarm_msg "SIEGE ENABLED|{town}", arp_h9_siege_alarm_scope 0 (1: only players inside a town in siege hear it),
-                arp_h9_siege_alarm_rgb "0 170 255" and arp_h9_siege_alarm_town_rgb "255 255 255" (the banner's colours), arp_h9_siege_bots 1 (the roam citizens rise as insurgents
-                for the siege).
+                arp_h9_siege_alarm_rgb "0 170 255" and arp_h9_siege_alarm_town_rgb "255 255 255" (the banner's colours), arp_h9_siege_bots 1 (the roam citizens fight for
+                the two sides of the siege), arp_h9_siege_places 1 (the bots of both sides are in the town in siege; docs\ARP_SIEGE.txt, 16).
    Needs        arp_hunger_enabled 1, arp_thirst_enabled 1, arp_h9_thirst_keep 1 (thirst is kept in the database, as hunger is, and comes back when a character joins again; 0 starts every join at 0).
                 arp_h9_starve 1 (above 90 a need is heard, and both at 100 hurt until you eat or drink; roleplay maps only): arp_h9_starve_damage 2 every arp_h9_starve_every 5
                 seconds, a noise every arp_h9_starve_noise_min 25 to arp_h9_starve_noise_max 45 seconds. arp_h9_water 1 (the Water Bottle).
@@ -230,7 +231,7 @@
                 arp_h9_pro_anymodel 1 lets a Proletarian wear any. docs\ARP_SIEGE.txt 8.
    Marks        arp_h9_marks 1 (plugin 0): a red mark over the heads of a hostile faction, arp_h9_marks_height 52 units up, arp_h9_marks_scale 0.25 in size. arp_h9_marks_stars 1 (plugin 0): the stars of a wanted player over his head, for those his bounty is with. docs\ARP_SIEGE.txt 9.
    Searches     arp_h9_law_take 1 (plugin 0): a patrol's search takes what it fines for, unlicensed weapons and contraband. docs\ARP_WANTED.txt 4.
-   Soldiers     arp_h9_follow 1 (plugin 0): .follow and .unfollow. arp_h9_hunters 3 (plugin 0: none): how many soldiers at once hunt a player with five stars;
+   Soldiers     arp_h9_follow 1 (plugin 0): .follow, .unfollow and .unstick, with tsm_squad_* of the match modes. arp_h9_hunters 3 (plugin 0: none): how many soldiers at once hunt a player with five stars;
                 arp_h9_hunters_all 6 on the whole server, from arp_h9_hunters_near 800 to arp_h9_hunters_far 2000 units of way off, again after
                 arp_h9_hunters_wait 60 seconds. docs\ARP_WANTED.txt.
    Claimant     arp_h9_claimant_job "Chief of Protection", arp_h9_claimant_right "pqr" (plugin "" each): the job and the hiring letters of whoever claimed a town the Proletarians hold.

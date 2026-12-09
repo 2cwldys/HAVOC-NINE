@@ -31,6 +31,8 @@ Maps
   tools\propclip_tool.py    solid boxes for props                             docs\APOLLO_RP.txt
   export-map\darkspots.mjs  the dark places where mutants come, for a map     docs\COMMANDS.txt, msscript_mutants
   export-map\trashspots.mjs a map's dumpsters and its scrap dealer            docs\COMMANDS.txt, arp_h9_trash
+  export-map\siegespots.mjs where the bots of a siege appear in each town, and the waypoints to its console
+                                                                              docs\ARP_SIEGE.txt, 16
 
 
 Sound, textures, the rest of the game's files

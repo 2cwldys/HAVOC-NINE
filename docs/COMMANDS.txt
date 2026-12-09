@@ -2020,6 +2020,16 @@
  a portal may take it out, and its next goal brings it back. A bot that is
  not listed is a citizen, and ROAM MODE and ROAM TEAMS are its rules.
 
+ SIDES OF A SIEGE (rcbot-patch CHANGE 22, rcbot-ts-roam-sides.patch). All
+ player-made factions of Apollo RP are on team 4. So that a faction roamer can
+ tell them apart, tsrp_roambots.amxx gives the side of everybody on that team
+ in the cvar tsrp_roambots_sides: "<slot>:<side>", a space between, 5 to 30
+ for a faction, 31 for one that is nobody's enemy. The hostile number of
+ tsrp_roambots_factions then means sides: 16 is side 5, 32 side 6, and so on.
+ While the citizens fight for the sides of a siege the plugin lists them in
+ tsrp_roambots_factions too, with no towns. Somebody on team 4 who is not
+ listed yet is nobody's enemy.
+
  POWERUPS (rcbot-patch CHANGE 10, rcbot-ts-powerups.patch). A bot walks to a
  powerup it can see, and sets off the one it carries when it sights an
  enemy. While the match mode is on, tsm_bot_powerups 0 stops both, whatever
@@ -2266,6 +2276,14 @@
  insurgency (tsrp_roambots_insurgency 1) or switch both commands off
  (tsrp_roambots_commands 0).
 
+ SIEGES. A siege of Apollo RP (arp_h9_siege_bots 1) raises the citizens for
+ its two sides in place of the Insurrection (tsrp_roambots_insurgency 2): half
+ for the side that attacks the town, half for the one that holds it. Each is
+ on its side's team, wears a face of its side and fights the other side only,
+ and who hurts it. docs\ARP_SIEGE.txt, section 14, has the rules. Without team
+ play, or with no town in siege, 2 is the same as 1. With arp_h9_siege_places 1
+ the bots of both sides are in the town in siege (section 16 there).
+
  TEAM PLAY AND FACTIONS. With Apollo RP's team play running (arp_teamplay 1
  and TS running its team list: arp_teamplay_on 1) a citizen is on the
  Proletarians' team (team 3) and, while an insurgency lasts, on the
@@ -2314,10 +2332,11 @@
  one of them hurts it: that one is its enemy for that life, as a citizen's
  attacker is. A bot of the Insurrection is always hostile to the Republic
  (team 1) and, the same way, friendly to the Proletarians unless attacked.
- While any town is in siege (Apollo RP's ARP_Siege) each faction's bot is
- hostile to both other factions, as ARP_FactionMarks marks them. Neither
+ While a town is in siege (Apollo RP's ARP_Siege) the two sides of that siege
+ are hostile to each other as well, unless they are friends; a side that is
+ in no siege is drawn into none. Neither
  ever fights one of its own team, not even one who hurt it. The citizens
- keep their own rules (INSURGENCY, above).
+ keep their own rules (INSURGENCY and SIEGES, above).
 
  PATROL. A faction's bot keeps to the towns its faction holds (ARP_Siege:
  the Republic holds every town until a siege is won; the Insurrection holds
@@ -2339,13 +2358,14 @@
                                    default; empty: anyone)
      Start the insurgency, or end it. Everyone is told in chat.
 
- tsrp_roambots_insurgency_set <1|0> [who]  (server command: the server console,
+ tsrp_roambots_insurgency_set <2|1|0> [who]  (server command: the server console,
                                    rcon, or a plugin's server_cmd)
      The insurgency on (a number above 0) or off, the same switch as
      .insurgency and .civilians, with the same lines in the log and in chat,
      but no admin flag and no tsrp_roambots_commands; who is the name the log
-     gives ("the server" when none). Apollo RP's siege (ARP_SiegeAlarm) sends
-     it with "siege". "already" and "no citizens run on this map" are one
+     gives ("the server" when none). 2 raises the citizens for the sides of the
+     towns in siege (SIEGES, above). Apollo RP's siege (ARP_SiegeAlarm) sends
+     2 and 0 with "siege". "already" and "no citizens run on this map" are one
      line in the server console.
 
  amx_roambots                      (server console, or an admin)
@@ -2364,7 +2384,8 @@
      patrol switch, whether a town is in siege and whether ARP_Siege is
      loaded, faction bots armed, placed in a town and not placed, each town
      (its key, zone, box, holder and how many waypoints it has for a
-     placement) and what tsrp_roambots_factions holds. On a map that is not
+     placement), what tsrp_roambots_factions and tsrp_roambots_sides hold, and
+     the two sides of each siege with the number of their citizens. On a map that is not
      a roleplay map it says it does nothing there.
 
  amx_roamhostile                   (server console, or an admin)
@@ -2866,11 +2887,17 @@
    arp_h9_hunters_wait  (cvar, default 60; configs\arp\arp.cfg)
        Seconds before the next ones come when he has killed one, and before a hunt when he is back on his feet.
    arp_h9_follow  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
-       1: .follow and .unfollow command the soldiers of one's own faction. 0: they are ordinary words. The plugin's own default is 0.
+       1: .follow, .unfollow and .unstick command the soldiers of one's own faction, and the bots of an adventure map. 0: they are ordinary words. The plugin's own default is 0.
    .follow, .squad  (chat)
-       The living soldiers (bots) of your faction, the Republic or the Insurrection, go with you.
+       The living soldiers (bots) of your faction, the Republic or the Insurrection, go with you as an Officer's squad does in the match modes, with the same cvars:
+       tsm_squad_dist, tsm_squad_leash, tsm_squad_warp, tsm_squad_speed and tsm_squad_steer. Beyond tsm_squad_warp (1200 units) they are put beside you at once, seen or not, also
+       when you went through a portal or boarded a ship; one that is out of formation for 5 seconds, or stuck, is put beside you too. In a siege the armed citizens of your side
+       come as well. They do not come into a jail cell, a ship you have no right to, a ship or landing bay that is being cleared, or a locked property you may not open: they
+       wait, and come when you are out. On adventure maps (adv_) the bots that are in the game follow whoever says it.
    .unfollow, .dismiss  (chat)
        They go back to what they did.
+   .unstick  (chat)
+       Moves the bots that follow you and stand within 56 units of you to a free place beside you, once in 3 seconds.
  ITS TOWN LAW (docs\ARP_WANTED.txt).
    arp_h9_town_law  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the faction that holds a town is the law there. Its members cuff without a pair of Cuffs, send to jail and fine as police do, and it is no crime; a place that asks
@@ -3354,8 +3381,8 @@
  was started with minutes (its own time left). An H9 game that draws a status gets it as the status siege.alarm, which stays on the screen while any town is in siege, is sent again
  when its text changes (once a second while a timed siege runs) and is cleared when the last town leaves siege; an older H9 game gets it as a notice that pops at the first beat and
  then every arp_h9_siege_alarm_every seconds, any other game as a centre print at the same times. When the last town
- leaves siege (or arp_h9_siege_alarm is 0) the siren stops within a second, and each player who heard it gets one stopsound. While arp_h9_siege_bots is 1 the roam citizens rise as
- insurgents for the same time (tsrp_roambots_insurgency_set 1 siege) and are put down after (... 0 siege); an insurgency typed by an admin before the siege is left on, and an
+ leaves siege (or arp_h9_siege_alarm is 0) the siren stops within a second, and each player who heard it gets one stopsound. While arp_h9_siege_bots is 1 the roam citizens fight
+ for the two sides of the siege for the same time (tsrp_roambots_insurgency_set 2 siege) and are put down after (... 0 siege); an insurgency typed by an admin before the siege is left on, and an
  admin's .civilians during a siege wins until the next siege. Without ARP_Siege it says so once in the AMX Mod X log and does nothing.
    arp_h9_siege_alarm  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: the siren and the banner while a town is in siege. 0: none; a running alarm stops within a second (one stopsound to each who heard it).
@@ -3375,8 +3402,12 @@
    arp_h9_siege_alarm_town_rgb  (cvar, plugin default "255 255 255"; configs\arp\arp.cfg ships the same)
        "r g b": the colour of the banner's {town} rows (white). Read at each pop.
    arp_h9_siege_bots  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
-       1: the roam citizens rise as insurgents while a town is in siege and are put down when none is (only what the siege raised). Needs team play (arp_teamplay_on 1) and
+       1: the roam citizens take up arms for the attacker and the holder of a town in siege, half each, and are put down when none is (only what the siege raised). Needs team play (arp_teamplay_on 1) and
        citizens out (tsrp_roambots_active 1), else one log line and nothing. 0: never; an insurgency the siege raised is put down within a second.
+   arp_h9_siege_places  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: the bots of both sides of a siege are in the town in siege, at the places of configs\arp\maps\<map>\siege_spots.ini (node export-map\siegespots.mjs <map> deploy writes it),
+       attackers at its entrances, defenders at the console; they are moved only where no player sees it, and attackers open the police gates on their way while arp_h9_siege_doors is 1.
+       With every town in siege they are all over the map. 0: they fight wherever they are. docs\ARP_SIEGE.txt, section 16. Read live.
    arp_h9_marks  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: ARP_FactionMarks puts a red reticle (sprites\tsm_obj_mark.spr, the siege objective's attack mark) over the head of a player of a hostile faction, sent only to
        his enemies and drawn with the depth test (a wall hides it). A faction is the player's team field while Apollo RP's team play runs (ARP_TS writes the team of his job,
@@ -5265,7 +5296,7 @@
  tsm_cloak_opacity         12.0       how solid a cloaked Recon looks, 0-255
                                       [cfg 10.0]
 
- -- Officer
+ -- Officer (tsm_squad_* also: .follow on roleplay and adventure maps)
  tsm_scan_radius           1024       how far .scan reaches
  tsm_scan_cooldown         30.0       seconds between scans
  tsm_scan_time             10.0       seconds a scanned enemy stays exposed
@@ -5819,7 +5850,9 @@
                                       stop to talk (units)
  tsrp_roambots_insurgency  0          1: the citizens are insurgents; set by
                                       .insurgency and .civilians, or by a
-                                      mapconfig (RCBot reads it)
+                                      mapconfig (RCBot reads it); 2: they fight
+                                      for the two sides of a siege, set by
+                                      Apollo RP's siege
  tsrp_roambots_insurgent_models  proletarian_healthy:ins_prole_helm;proletarian:ins_proletarian;prole_fem:ins_prole_fem;prole_bfem:ins_prole_bfem
                                       "civilian:insurgent" faces, ";" between
  tsrp_roambots_insurgent_weapons  13:3,22:2
@@ -5914,6 +5947,10 @@
  tsrp_roambots_factions    (empty)    set by the plugin, not by hand: each
                                       faction's bot as "slot:hostile:towns"
                                       (RCBot reads it)
+ tsrp_roambots_sides       (empty)    set by the plugin, not by hand: the side
+                                      of everybody on the player-made
+                                      factions' team, "slot:side" (RCBot
+                                      reads it)
  tsrp_roambots_town_boxes  (empty)    set by the plugin, not by hand: the
                                       towns' boxes, "x1 y1 z1 x2 y2 z2", ";"
                                       between (RCBot reads it)

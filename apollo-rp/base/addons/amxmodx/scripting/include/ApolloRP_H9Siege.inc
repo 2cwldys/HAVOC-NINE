@@ -29,6 +29,9 @@ native ARP_H9_TownKey(index, key[], len);
 native ARP_H9_TownName(const town[], name[], len);
 // the side that holds the town: 1, 2, 3, or a player-made faction's (1 for an unknown town)
 native ARP_H9_TownHolder(const town[]);
+// the side that attacks the town while it is in siege, never its holder: the one that declared the siege with a writ; for a siege that nobody declared (the cvar, the command), or whose faction is
+// no more, the Insurrection, or the Republic when the Insurrection holds the town. 0 while the town is not in siege
+native ARP_H9_SiegeAttacker(const town[]);
 // the character key of the town's claimant, "" for none; returns its length
 native ARP_H9_TownClaimant(const town[], key[], len);
 // the player index of the town's claimant while he is in the game with his character loaded, else 0
