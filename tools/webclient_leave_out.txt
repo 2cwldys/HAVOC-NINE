@@ -2,3 +2,8 @@
 # by tools/make_webclient_game.py: <SHA-1> <path under the game root>. A listed file goes into
 # the package again once H9 replaces it, as its SHA-1 then differs. Written by
 # make_webclient_game.py --hl-valve <Half-Life's valve folder> --write-leave-out.
+d8c9d42f86ee8ee6e322426c5f64d2cc28242b52 ts/models/null.mdl
+5e4733830ccef35b8571ecff9ec4ab99a552dd4c ts/sound/body/flesh1.wav
+84b0b7b2124dd294d627f28df8820bac716d4302 ts/sound/body/flesh2.wav
+9effb0f693022f6addac3b85c170db62697cb679 ts/sound/body/flesh3.wav
+c16f896edce38bf7e16769b54c888de38581ed89 ts/sound/monsters/spider/spideridle.wav
