@@ -5961,6 +5961,11 @@
                                       licence for walks up, cuffs him, takes
                                       it, fines him and lets him go [cfg 1]
  tsrp_roambots_seize_range 700        how far off it sees that weapon (units)
+ tsrp_roambots_wanted      0          1: a bot of the Republic or the Insurrection
+                                      attacks a player its faction wants on
+                                      sight (ARP_H9Wanted), whatever his team,
+                                      his own faction's included, until he is
+                                      wanted no more [cfg 1]
  tsrp_roambots_insurgent_drop  1      what a dying insurgent leaves on the
                                       ground: 1 the gun in its hands, 0
                                       nothing

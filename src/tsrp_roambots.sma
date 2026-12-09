@@ -244,6 +244,7 @@
  *   tsrp_roambots_halt_again 300 seconds before the same player is stopped again
  *   tsrp_roambots_seize    0|1   1: a bot of the Republic takes a weapon a Proletarian holds without a licence for it (STOP AND SEARCH)
  *   tsrp_roambots_seize_range 700 how far it sees one
+ *   tsrp_roambots_wanted   0|1   1: a bot of the Republic or the Insurrection attacks a player its faction wants on sight, whatever his team (WANTED ON SIGHT)
  *   tsrp_roambots_targets, tsrp_roambots_walkup, tsrp_roambots_follow, tsrp_roambots_next_name, _next_face, _next_team  (set by this plugin, read by RCBot)
  *   tsrp_roambots_active   (set by this plugin, read by RCBot: 1 while citizens run)
  *   tsrp_roambots_factions, tsrp_roambots_sides, tsrp_roambots_town_boxes  (set by this plugin, read by RCBot: HOSTILITY OF THE FACTIONS, PATROL)
@@ -389,6 +390,7 @@
 #define RB_HUNT_LOST 30.0
 #define RB_HUNT_AGAIN 5.0
 #define RB_HUNT_EARLY 20.0 // seconds before a wave its bots are asked for
+#define RB_WANTED_SEE 1500.0   // how far a bot sees a player its faction wants on sight (WANTED ON SIGHT)
 // FOLLOW, the numbers ts_matchmode has in its code: the steps of a second; the seconds out of formation after which a bot is put beside its player, and how far from
 // him; within how many units of him it is pushed away, how fast and for how long; the reach of .unstick and the seconds between two
 #define RB_TASK_FOLLOW 73425
@@ -559,6 +561,8 @@ new g_n_finished;
 #define RB_LAW_CUFF 3
 new g_cv_targets, g_cv_follow, g_cv_walkup, g_cv_shove, g_cv_halt, g_cv_halt_range, g_cv_halt_time, g_cv_halt_again, g_cv_seize, g_cv_seize_range;
 new g_target[RB_SLOTS];
+new bool:g_by_wanted[RB_SLOTS];   // set on its target by WANTED ON SIGHT: let off him when he is wanted no more
+new g_cv_wanted;
 new g_target_side[RB_SLOTS];		// the side of the player a bot is set on, a disguise aside, at the last look
 new g_law[RB_SLOTS], g_law_with[RB_SLOTS], g_law_gun[RB_SLOTS];
 new Float:g_law_since[RB_SLOTS], Float:g_law_at[RB_SLOTS][3], Float:g_law_health[RB_SLOTS];
@@ -918,6 +922,7 @@ public plugin_init()
 	g_cv_halt_again   = register_cvar("tsrp_roambots_halt_again",  "300");
 	g_cv_seize        = register_cvar("tsrp_roambots_seize",       "0");
 	g_cv_seize_range  = register_cvar("tsrp_roambots_seize_range", "700");
+	g_cv_wanted       = register_cvar("tsrp_roambots_wanted",      "0");
 	// Ours to set, RCBot's to read. FCVAR_SPONLY: no client changes it.
 	g_cv_active  = register_cvar("tsrp_roambots_active",  "0", FCVAR_SPONLY);
 	g_cv_factions   = register_cvar("tsrp_roambots_factions",   "", FCVAR_SPONLY);
@@ -1025,6 +1030,7 @@ public plugin_cfg()
 	set_pcvar_num(g_cv_halt_again, 300);
 	set_pcvar_num(g_cv_seize, 0);
 	set_pcvar_num(g_cv_seize_range, 700);
+	set_pcvar_num(g_cv_wanted, 0);
 	g_df_set = false;
 	hostile_reset();
 
@@ -5449,7 +5455,7 @@ targets_check()
 			continue;
 		}
 		g_target_side[id] = side;
-		if (side && side != RB_TEAM_PROLETARIAN && side == side_real(id))
+		if (side && side != RB_TEAM_PROLETARIAN && side == side_real(id) && !(g_by_wanted[id] && law_ask("H9Law_OnSight", g_target[id], rb_team_of(id))))
 		{
 			if (get_pcvar_num(g_cv_debug))
 			{
@@ -5735,6 +5741,7 @@ law_tick()
 	}
 
 	targets_check();
+	wanted_tick();
 	pairs_publish();   // somebody they are set on may have cloaked himself, or be seen again
 
 	new halt = get_pcvar_num(g_cv_halt);
@@ -5783,6 +5790,81 @@ law_tick()
 				if (subject > 0 && random_num(1, 100) <= halt && law_sees(id, p, false))
 				{
 					law_start(id, p, RB_LAW_HALT, 0);
+				}
+			}
+		}
+	}
+}
+
+/*
+ * WANTED ON SIGHT, WHATEVER HIS TEAM (tsrp_roambots_wanted 1, with Apollo RP's ARP_H9Wanted and team play). RCBot keeps a bot from fighting one of its own team, and the
+ * patrols stop only Proletarians, so a player of the Republic or the Insurrection that his own faction wants could walk past its bots. Once a second every free bot of the
+ * Republic or the Insurrection that sees, before it and within RB_WANTED_SEE units, a player its faction attacks on sight (H9Law_OnSight: the stars of the WANTED panel, as
+ * arp_h9_wanted_attack sets; nobody cuffed, jailed or disguised) is set on him (SET ON A PLAYER), whatever team either is on. It is let off him once he is wanted on sight
+ * no more (paid, cuffed, jailed, disguised), and stays on him when he changes team while wanted.
+ */
+wanted_tick()
+{
+	new bool:any = false;
+	new bool:on = g_law_runs && teams_on() && get_pcvar_num(g_cv_wanted) > 0;
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!g_by_wanted[id])
+		{
+			continue;
+		}
+		if (!g_target[id] || !on || !is_user_connected(g_target[id]) || !law_ask("H9Law_OnSight", g_target[id], rb_team_of(id)))
+		{
+			if (g_target[id])
+			{
+				g_target[id] = 0;
+				any = true;
+			}
+			g_by_wanted[id] = false;
+		}
+	}
+	if (any)
+	{
+		pairs_publish();
+	}
+	if (!on)
+	{
+		return;
+	}
+
+	new Float:now = get_gametime(), Float:at[3], Float:to[3];
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (!is_user_alive(p) || is_user_bot(p) || g_citizen[p] || cloaked(p))
+		{
+			continue;
+		}
+		pev(p, pev_origin, to);
+		new sight[2] = {-1, -1};   // asked once for each faction, when a bot of it is free
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			new kind = g_faction[id];
+			if ((kind != RB_FACTION_MSR && kind != RB_FACTION_INS) || !bot_free(id, kind, now))
+			{
+				continue;
+			}
+			new s = kind == RB_FACTION_INS ? 1 : 0;
+			if (sight[s] < 0)
+			{
+				sight[s] = law_ask("H9Law_OnSight", p, s ? RB_TEAM_INSURRECTION : RB_TEAM_MSR);
+			}
+			if (sight[s] <= 0)
+			{
+				continue;
+			}
+			pev(id, pev_origin, at);
+			if (get_distance_f(at, to) <= RB_WANTED_SEE && law_sees(id, p, true))
+			{
+				target_set(id, p);
+				g_by_wanted[id] = true;
+				if (get_pcvar_num(g_cv_debug))
+				{
+					log_amx("[ROAMBOTS] bot %d sees player %d, whom its faction wants on sight.", id, p);
 				}
 			}
 		}
