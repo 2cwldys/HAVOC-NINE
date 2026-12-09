@@ -112,7 +112,9 @@ namespace
 	constexpr float ROAM_MOVED_AWAY = 256.0f;        // farther than this in one frame is a teleport
 	constexpr float ROAM_FISTS_AGAIN = 2.0f;         // how often a citizen fighting back asks for its fists
 	constexpr float ROAM_DEFEND_TIME = 30.0f;        // how long it fights its attacker without being hurt again
+	constexpr int ROAM_TEAM_SHARED = 4;              // the team all player-made factions are on (CHANGE 22)
 	constexpr int ROAM_TOWNS = 8;                    // the most towns tsrp_roambots_town_boxes lists (CHANGE 15)
+	constexpr int ROAM_SIEGE = 1 << ROAM_TOWNS;      // among a roamer's town bits: it is in a siege, and "opens later" waypoints are goals too (CHANGE 22)
 	constexpr float ROAM_WALKUP_NEAR = 72.0f;        // this near the player it was sent to, a roamer stands and faces him (CHANGE 20)
 	constexpr float ROAM_WALKUP_STRAIGHT = 600.0f;   // nearer than this, with nothing between, it walks straight at him
 	constexpr float ROAM_WALKUP_HURRY = 1.7f;        // how many times its walk it goes on such an errand
@@ -145,6 +147,7 @@ namespace
 		int iTarget[MAX_PLAYERS + 1] = {};
 		int iWalkUp[MAX_PLAYERS + 1] = {};
 		int iFollow[MAX_PLAYERS + 1] = {}; // the player it follows (CHANGE 21)
+		int iSide[MAX_PLAYERS + 1] = {};   // by edict index, the side of who is on the team the player-made factions share (CHANGE 22)
 
 		// The wanted (CHANGE 20), by the player's edict index: the teams whose bots attack him on sight, bit (team - 1); and whom no bot attacks.
 		int iWanted[MAX_PLAYERS + 1] = {};
@@ -198,8 +201,9 @@ namespace
 	// FACTION ROAMERS (CHANGE 15). tsrp_roambots.sma runs, beside its citizens, bots of the Middle Sea Republic and of the
 	// Insurrection, and says what each may fight and where it keeps to in two cvars it sets, read here once a second:
 	//   tsrp_roambots_factions     "<edict index>:<hostile>:<towns>" for each faction roamer, a space between: hostile is the
-	//                              teams it is hostile to, bit (team - 1) (1 the Middle Sea Republic, 2 the Insurrection, 4 the
-	//                              Proletarians); towns the towns of tsrp_roambots_town_boxes it keeps to, bit (town), 0 anywhere
+	//                              sides it is hostile to, bit (side - 1) (1 the Middle Sea Republic, 2 the Insurrection, 4 the
+	//                              Proletarians; a side is the team, or RoamSide, CHANGE 22); towns the towns of tsrp_roambots_town_boxes it keeps to, bit (town), 0 anywhere;
+	//                              with ROAM_SIEGE added the bot is in a siege of them (CHANGE 22)
 	//   tsrp_roambots_town_boxes   "x1 y1 z1 x2 y2 z2" for each town, ";" between, two corners of its box
 	// A bot that is not listed is a citizen, and CHANGE 8 and 14's rules are its own. Without the plugin both cvars read "".
 	void RoamReadFactions(RoamSettings& roam)
@@ -318,6 +322,7 @@ namespace
 			RoamReadPairs("tsrp_roambots_targets", g_Roam.iTarget, g_Roam.bOn);
 			RoamReadPairs("tsrp_roambots_walkup", g_Roam.iWalkUp, g_Roam.bOn);
 			RoamReadPairs("tsrp_roambots_follow", g_Roam.iFollow, g_Roam.bOn);
+			RoamReadPairs("tsrp_roambots_sides", g_Roam.iSide, g_Roam.bOn);
 			RoamReadPairs("arp_h9_wanted_for", g_Roam.iWanted, gBotGlobals.IsMod(MOD_TS));
 			RoamReadPairs("arp_h9_wanted_spare", g_Roam.iSpared, gBotGlobals.IsMod(MOD_TS));
 
@@ -327,6 +332,19 @@ namespace
 		}
 
 		return g_Roam;
+	}
+
+	// The side a client is on (CHANGE 22): his team; on the team all player-made factions share, his faction's own number, which
+	// tsrp_roambots.sma gives in tsrp_roambots_sides, "<edict index>:<side>" with a space between, 5 to 30, or 31 for a side that is
+	// nobody's enemy. Who is not listed yet has the team's number, which no roamer is hostile to.
+	int RoamSide(edict_t* pClient)
+	{
+		const int iSlot = ENTINDEX(pClient);
+
+		if (pClient->v.team == ROAM_TEAM_SHARED && iSlot >= 1 && iSlot <= MAX_PLAYERS && RoamNow().iSide[iSlot] > 0)
+			return RoamNow().iSide[iSlot];
+
+		return pClient->v.team;
 	}
 
 	// Whether no bot may attack this client (arp_h9_wanted_spare, CHANGE 20).
@@ -5001,6 +5019,8 @@ void CBot::Think()
 // it never fights one of its own team. It fights with its weapons, never with its hands, and reloads.
 // Its goals are waypoints inside the towns the plugin gives it (RoamGoalIn), so it walks back to them
 // when it stands outside; with none, or no waypoint it may use in them, it goes anywhere.
+// While a siege lasts the plugin lists the citizens too, for the side each fights for, and keeps the
+// bots of both sides to the town in siege (CHANGE 22).
 
 // MONSTERS (CHANGE 16)
 //
@@ -5114,7 +5134,8 @@ int CBot::RoamGoal()
 
 // A random waypoint 512 to 3072 units away, any distance when 64 tries find none; with towns (bits of
 // tsrp_roambots_town_boxes) only one inside them, looked for through every waypoint when the tries find
-// none there. -1 for none.
+// none there. -1 for none. A bot in a siege (ROAM_SIEGE) is sent to waypoints that "open later" as well: those behind a town's
+// police gates, which are shut in peace (CHANGE 22). Its way there still goes only through what is open (bot_navigate.cpp).
 int CBot::RoamGoalIn(const int iTowns)
 {
 	extern int num_waypoints;
@@ -5125,7 +5146,8 @@ int CBot::RoamGoalIn(const int iTowns)
 	const RoamSettings& roam = RoamNow();
 
 	const int iNotGoal = W_FL_DELETED | W_FL_LADDER | W_FL_LIFT | W_FL_JUMP | W_FL_CROUCH | W_FL_TELEPORT |
-		W_FL_UNREACHABLE | W_FL_AIMING | W_FL_WAIT_FOR_LIFT | W_FL_FLY | W_FL_HUMAN_TOWER | W_FL_OPENS_LATER;
+		W_FL_UNREACHABLE | W_FL_AIMING | W_FL_WAIT_FOR_LIFT | W_FL_FLY | W_FL_HUMAN_TOWER |
+		((iTowns & ROAM_SIEGE) ? 0 : W_FL_OPENS_LATER);
 
 	int iAnyDistance = -1;
 
@@ -5520,8 +5542,8 @@ void CBot::RoamNoteAttacker(edict_t* pInflictor)
 	if ((pAttacker->v.flags & FL_FAKECLIENT) && !RoamHunts())
 		return;
 
-	// a faction roamer takes no one of its own team for an attacker (CHANGE 15)
-	if (RoamFactionHostile() >= 0 && pev->team > 0 && pAttacker->v.team == pev->team)
+	// a faction roamer takes no one of its own side for an attacker (CHANGES 15 and 22)
+	if (RoamFactionHostile() >= 0 && pev->team > 0 && RoamSide(pAttacker) == RoamSide(m_pEdict))
 		return;
 
 	if (pAttacker != m_pRoamAttacker && m_pEnemy == nullptr)
@@ -5563,20 +5585,22 @@ bool CBot::RoamIsEnemy(edict_t* pEntity) const
 	if (pEntity == RoamTarget() || (!RoamHunts() && LawWants(pEntity, pev->team)))
 		return true;
 
-	// A faction roamer (CHANGE 15) never fights one of its own team, its attacker included; its enemies are its attacker and
-	// the players and bots of the teams the plugin gives it, whatever the insurgency is. A client no team is set on yet is
+	// A faction roamer (CHANGE 15) never fights one of its own side (RoamSide, CHANGE 22), its attacker included; its enemies are its
+	// attacker and the players and bots of the sides the plugin gives it, whatever the insurgency is. A client no team is set on yet is
 	// nobody's enemy.
 	const int iFactionHostile = RoamFactionHostile();
 
 	if (iFactionHostile >= 0)
 	{
-		if (pEntity->v.team <= 0 || (pev->team > 0 && pEntity->v.team == pev->team))
+		const int iHis = RoamSide(pEntity);
+
+		if (iHis <= 0 || (pev->team > 0 && iHis == RoamSide(m_pEdict)))
 			return false;
 
 		if (pEntity == RoamAttacker())
 			return true;
 
-		return pEntity->v.team <= 30 && (iFactionHostile & (1 << (pEntity->v.team - 1))) != 0;
+		return iHis <= 30 && (iFactionHostile & (1 << (iHis - 1))) != 0;
 	}
 
 	if (pEntity == RoamAttacker())

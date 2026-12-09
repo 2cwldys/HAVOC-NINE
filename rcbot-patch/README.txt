@@ -53,6 +53,8 @@ with this install -- with additive changes:
      nobody does (see CHANGE 20)
  17. Following and hunters: a faction's bot goes with the player tsrp_roambots names, and one that is set on a player and hostile
      to no team runs to him and fights nobody else but its attackers (see CHANGE 21)
+ 18. The sides of a siege: a faction's bot tells the player-made factions apart, which share a team, by the side tsrp_roambots
+     gives for each client, and a bot in a siege goes to the waypoints behind the gates (see CHANGE 22)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -949,6 +951,31 @@ With tsrp_roambots_follow empty or not there, and no such bot, nothing here chan
 
 
 ===============================================================================
+CHANGE 22: THE SIDES OF A SIEGE (rcbot-ts-roam-sides.patch)
+===============================================================================
+
+    RoamSide -- bot.cpp
+    CBot::RoamIsEnemy, RoamNoteAttacker, RoamGoalIn -- bot.cpp
+
+All player-made factions of Apollo RP are on team 4, so the team field does not tell them apart. A cvar tsrp_roambots.sma sets,
+"<client>:<side>" with a space between, does:
+
+    tsrp_roambots_sides        the side of everybody on team 4: 5 to 30 a faction, 31 a side that is nobody's enemy
+
+RoamSide gives a client's side: his team, or on team 4 his number from that cvar. A faction roamer (CHANGE 15) compares sides where it
+compared teams, and the hostile bits of tsrp_roambots_factions are bit (side - 1). So two bots of one faction are friends, and two of
+different factions fight when the plugin says so. Who is on team 4 and not listed yet is nobody's enemy. While the citizens fight for the
+two sides of a siege the plugin lists them in tsrp_roambots_factions as well, and the rules of a faction roamer are theirs.
+
+THE PLACES. While a siege lasts the plugin keeps the bots of both sides to the town in siege, with the towns of tsrp_roambots_factions
+(CHANGE 15). To a bot in a siege it adds 256 (ROAM_SIEGE) to them: its goals may then be waypoints that "open later" too. Those stand behind
+the police gates, which are shut in peace, and export-map's siegespots.mjs lays them. No other roamer is sent there. A path still leads to
+one only while nothing shut is in between (bot_navigate.cpp, as before).
+
+With tsrp_roambots_sides empty or not there, and no town bits of 256, nothing here changes how any bot plays.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -972,12 +999,13 @@ REBUILDING
     git apply rcbot-ts-load.patch
     git apply rcbot-ts-roam-law.patch
     git apply rcbot-ts-roam-follow.patch
+    git apply rcbot-ts-roam-sides.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The seventeen together give, file for file, the source in src\;
+In this order. The eighteen together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all seventeen, CHANGE 21 included.
+all eighteen, CHANGE 22 included.
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll
