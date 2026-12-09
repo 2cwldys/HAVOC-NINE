@@ -18,4 +18,6 @@ int MSEventLog_Top();
 // A chat line of the server's own (TextMsg): true when it was one of Apollo RP's to this player ("[ARP] ...") and went into the log
 // without that mark; the caller prints it as chat otherwise. cl_h9_arpfeed 0: never
 bool MSEventLog_ArpLine(const char* text);
+// A line of this game's own, in the log's blue (the weather's, h9_weather.cpp).
+void MSEventLog_Line(const char* text);
 // ---- end MS event log ------------------------------------------------------------------------------------------------------------

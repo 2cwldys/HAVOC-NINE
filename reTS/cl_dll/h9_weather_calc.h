@@ -89,6 +89,7 @@ struct State
 struct Message
 {
 	State to;
+	int kind = CLEAR;
 	float seconds = 0; // until it is so
 	int flags = F_OFF;
 	uint32_t seed = 0;
@@ -105,6 +106,7 @@ inline Message Decode(const unsigned char b[MSG_BYTES])
 	m.seconds = (float)b[7];
 	if (m.flags & F_OFF)
 		return m;
+	m.kind = kind;
 	m.lyingSnow = b[10] / 255.0f;
 	m.lyingWater = b[11] / 255.0f;
 	if (kind >= DRIZZLE && kind <= STORM)
@@ -128,6 +130,42 @@ inline Message Decode(const unsigned char b[MSG_BYTES])
 	}
 	return m;
 }
+
+// 1 rain, 2 snow, 3 sand, 0 nothing that falls or flies
+inline int Family(int kind) { return kind == SANDSTORM ? 3 : kind >= SNOWLIGHT ? 2 : kind >= DRIZZLE ? 1 : 0; }
+
+// What a player reads as one kind turns into another; null: nothing.
+inline const char* Notice(int from, int to)
+{
+	if (from == to)
+		return nullptr;
+	const int was = Family(from), is = Family(to);
+	if (is != 0 && is == was && to < from)
+		return from == STORM ? "The storm is weakening." : from == BLIZZARD ? "The blizzard is weakening." : is == 1 ? "The rain is easing." : "The snowfall is easing.";
+	switch (to)
+	{
+	case DRIZZLE: return "A light drizzle sets in.";
+	case RAIN: return was == 1 ? "The rain is getting heavier." : "Dark clouds gather. It is about to rain.";
+	case STORM: return "A storm is brewing.";
+	case SNOWLIGHT: return "The first snowflakes are in the air.";
+	case SNOW: return was == 2 ? "The snow is getting thicker." : "The air turns cold. It is about to snow.";
+	case BLIZZARD: return "A blizzard is brewing.";
+	case SANDSTORM: return "A sandstorm is brewing.";
+	default: break;
+	}
+	if (was != 0)
+		return was == 1 ? "The rain is stopping." : was == 2 ? "The snowfall is stopping." : "The sandstorm is passing.";
+	return to == FOG ? "Fog is rolling in." : to == OVERCAST ? "Clouds are gathering." : from == FOG ? "The fog is lifting." : "The sky is clearing.";
+}
+
+// Whether something begins to fall or fly, or turns into a storm: the screen flashes once.
+inline bool Flashes(int from, int to)
+{
+	return Family(to) != 0 && (Family(to) != Family(from) || (to > from && (to == STORM || to == BLIZZARD)));
+}
+
+// The flash, 0 to 1, so many seconds after it began: up in a quarter of a second, gone after two and a half.
+inline float FlashAt(float t) { return t < 0 || t > 2.5f ? 0.0f : t < 0.25f ? Smooth(0, 0.25f, t) : 1.0f - Smooth(0.25f, 2.5f, t); }
 
 inline State Blend(const State& a, const State& b, float t)
 {

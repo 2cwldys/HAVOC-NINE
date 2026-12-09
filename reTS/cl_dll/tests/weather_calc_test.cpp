@@ -66,6 +66,16 @@ int main()
 		Check("snow: amount, temperature, wind, time and flags come out as they went in", fabsf(m.to.snow - 0.6f) < 0.01f && m.to.rain == 0 && m.to.temp == -7 && fabsf(m.to.windX) < 0.1f &&
 			fabsf(m.to.windY - 320) < 0.1f && m.seconds == 90 && m.flags == (F_BREATH | F_MATCH) && m.seed == 9 && m.lyingSnow == 1 && fabsf(m.lyingWater - 0.2f) < 0.01f);
 		unsigned char o[MSG_BYTES] = {STORM, 255, 255, 255, 70, 9, 9, 3, F_OFF, 1, 255, 255, 5};
+		{
+			bool all = true;
+			for (int a = 0; a < KINDS; a++)
+				for (int c = 0; c < KINDS; c++)
+					all = all && (Notice(a, c) != nullptr) == (a != c);
+			Check("every turn of the weather has its words, and none when it stays", all);
+			Check("it flashes as rain, snow or sand begins and as a storm comes up, not as it ends or eases", Flashes(CLEAR, DRIZZLE) && Flashes(RAIN, SNOW) && Flashes(FOG, SANDSTORM) &&
+				Flashes(RAIN, STORM) && !Flashes(STORM, RAIN) && !Flashes(RAIN, OVERCAST) && !Flashes(DRIZZLE, RAIN) && !Flashes(CLEAR, FOG));
+			Check("the flash comes up fast, fades and ends", FlashAt(-1) == 0 && FlashAt(0.25f) > 0.99f && FlashAt(1.0f) > FlashAt(2.0f) && FlashAt(3.0f) == 0);
+		}
 		Check("off: nothing falls, no cloud, no fog", Decode(o).to.rain == 0 && Decode(o).to.cover == 0 && Decode(o).to.fog == 0);
 		State a, c;
 		a.rain = 1;

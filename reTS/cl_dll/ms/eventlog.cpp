@@ -136,6 +136,12 @@ bool MSEventLog_ArpLine(const char* text)
 	return true;
 }
 
+void MSEventLog_Line(const char* text)
+{
+	if (s_bInited && text)
+		Add(s_log, text, KIND_BLUE, Now(), TextRoom(ScreenWidth), Width);
+}
+
 int MSEventLog_Top()
 {
 	// drawn in this frame or the last (the chat may be drawn before the log in a frame)

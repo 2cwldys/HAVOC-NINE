@@ -4450,6 +4450,12 @@
  cl_h9_weather_volume <0-1>      how loud rain, wind, sand and thunder are (0.8).
                                  Saved
  cl_h9_breath 0|1                breath in the cold (1). Saved
+ cl_h9_weather_notice 0|1|2      as the weather turns, a line in the event log
+                                 ("A storm is brewing.") and a short blue flash
+                                 of the screen when rain or snow begins, sand
+                                 coloured for a sandstorm (1); 2: the line
+                                 alone; 0: neither. Roleplay and adventure maps
+                                 with a sky, not the match modes. Saved
  cl_h9_tts 0|1                   spoken chat (1): when a server has
                                  h9_texttospeech 1, what players near you say
                                  is read out by your own voices (Windows SAPI;

@@ -34,6 +34,7 @@
 #include "h9_weather_ground_calc.h"
 #include "h9_weather_sand_calc.h"
 #include "h9_weather_sky.h"
+#include "ms/eventlog.h" // MSEventLog_Line
 
 #include <ctype.h>
 #include <string.h>
@@ -78,6 +79,9 @@ const Fall SNOW_FAR = {900, 350, 550, 75, 0.3f, 0};
 cvar_t* s_cvOn;     // cl_h9_weather: 0 no particles, 1 a third of them, 2 all
 cvar_t* s_cvVolume; // cl_h9_weather_volume
 cvar_t* s_cvBreath; // cl_h9_breath
+cvar_t* s_cvNotice; // cl_h9_weather_notice: 1 a line and a flash as the weather turns, 2 the line alone, 0 neither
+float s_tintAt = -100; // when the flash began
+bool s_tintSand = false;
 cvar_t* s_cvRace;   // cl_h9_raceweather (h9_racefx.cpp): the race's own snow or rain
 
 // ---- what is known of the weather and the map -------------------------------------------------------------------------------------------------------
@@ -886,6 +890,7 @@ void Forget()
 	s_level[0] = 0;
 	s_fog.on = false;
 	s_flashAt = -100;
+	s_tintAt = -100;
 	s_flashDone = s_thunderDone = -1;
 	for (Splash& s : s_splash)
 		s = Splash();
@@ -902,6 +907,23 @@ void Forget()
 	memset(s_loop, 0, sizeof(s_loop));
 }
 
+// The weather turns: a line in the event log, and a short flash of the screen as something begins to fall. Not in the match modes, nor where no sky is.
+void Tell(const Message& was, const Message& is)
+{
+	const int how = s_cvNotice != nullptr ? (int)s_cvNotice->value : 0;
+	if (how <= 0 || !s_sky || ((was.flags | is.flags) & (F_OFF | F_MATCH)) != 0 || MSCharSel_IsUp())
+		return;
+	const char* text = Notice(was.kind, is.kind);
+	if (text == nullptr)
+		return;
+	MSEventLog_Line(text);
+	if (how == 1 && Flashes(was.kind, is.kind))
+	{
+		s_tintAt = gEngfuncs.GetClientTime();
+		s_tintSand = is.kind == SANDSTORM;
+	}
+}
+
 int MsgFunc_H9Weather(const char* name, int size, void* buf)
 {
 	if (size < MSG_BYTES)
@@ -909,6 +931,8 @@ int MsgFunc_H9Weather(const char* name, int size, void* buf)
 	const Message m = Decode((const unsigned char*)buf);
 	if ((m.flags & F_OFF) && !s_have)
 		return 1;
+	if (s_have && m.seconds > 0)
+		Tell(s_msg, m);
 	s_from = s_now;
 	if (!s_have)
 		s_from = m.to;
@@ -929,6 +953,7 @@ void H9Weather_Init()
 	s_cvOn = CVAR_CREATE("cl_h9_weather", "2", FCVAR_ARCHIVE);
 	s_cvVolume = CVAR_CREATE("cl_h9_weather_volume", "0.8", FCVAR_ARCHIVE);
 	s_cvBreath = CVAR_CREATE("cl_h9_breath", "1", FCVAR_ARCHIVE);
+	s_cvNotice = CVAR_CREATE("cl_h9_weather_notice", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("_h9wx", "1", FCVAR_USERINFO); // the server sends H9Weather only to a game that says it knows it
 	gEngfuncs.pfnHookUserMsg("H9Weather", MsgFunc_H9Weather);
 	Forget();
@@ -1049,6 +1074,20 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 	s_fog.end = end;
 	s_fog.how = on ? 1 : 2;
 	return s_fog.how;
+}
+
+void H9Weather_DrawHud()
+{
+	const float now = gEngfuncs.GetClientTime();
+	if (s_tintAt < 0 || Hidden() || gEngfuncs.pfnFillRGBABlend == nullptr)
+		return;
+	const int a = (int)(72.0f * FlashAt(now - s_tintAt));
+	if (a <= 0)
+		return;
+	if (s_tintSand)
+		gEngfuncs.pfnFillRGBABlend(0, 0, ScreenWidth, ScreenHeight, 200, 150, 80, a);
+	else
+		gEngfuncs.pfnFillRGBABlend(0, 0, ScreenWidth, ScreenHeight, 60, 110, 255, a);
 }
 
 void H9Weather_DrawClouds()

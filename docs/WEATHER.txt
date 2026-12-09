@@ -18,6 +18,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  * They gather on people and creatures too, and come off when they move or go under a roof, for players with h9_newrenderer 1 (h9_nr_wetmodels).
  * Snow, water and sand lie on glass too, such as skylights and glass roofs (h9_newrenderer 1, h9_nr_ground). Windows only get drops and a thin line at
    the sill. When a pane breaks, what lay on it falls down, and it rains, snows or blows in until the pane is back.
+ * On roleplay and adventure maps players are told as it turns: a line in the event log ("A storm is brewing.", "The rain is stopping.") and a short
+   flash of the screen as something begins to fall. Each player's own setting: cl_h9_weather_notice (1 both, 2 the line alone, 0 neither).
  * It works on roleplay, adventure and match maps. In the match modes fewer flakes fall and footprints last 12 seconds.
 
  The whole server:   h9_weather 1 or 0, in configs\h9_weather.cfg. The plugin's own default is 0.
