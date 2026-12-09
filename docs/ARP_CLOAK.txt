@@ -20,7 +20,8 @@ The switch is arp_h9_cloak: 0 in the plugin (stock Apollo RP), 1 in configs\arp\
    up to a second to find you again when it ends.
  * A patrol does not stop you, and one that was stopping you lets you go.
  * A bot that was after you goes after you again when you are seen.
- * Players see a shimmer. They do not see your name when they look at you, the mark and the stars over your head, or your speech bubble.
+ * Players see a shimmer. They do not see your name when they look at you, and nothing over your head: no mark, no stars, no handcuffs, no speech or
+   typing bubble, no sign that you speak by voice. Your breath in the cold is not seen either. Your words are still in the chat.
  * The monsters of the adventure and the mutants of the towns see you as ever.
 
 With combat shielding on (docs\ARP_SHIELDING.txt) its field is not seen on you either until it is hit, and a hit ends the cloak.
@@ -36,7 +37,7 @@ What you do under it is a crime as ever. It hides you from sight and is no disgu
                             With 0 at the start of a map the item does not exist there. What players have stays in the database.
    arp_h9_cloak_time        30   seconds it lasts; 0: until it is switched off
    arp_h9_cloak_wait        30   seconds before it can be switched on again
-   arp_h9_cloak_opacity     12   how much of you is seen, 1 to 255. Over 16 the speech bubble is drawn too
+   arp_h9_cloak_opacity     12   how much of you is seen, 1 to 255
    arp_h9_cloak_list        in the server's console: who has it on, and the players no bot attacks
    arp_h9_cloak_end <slot>  in the server's console: ends somebody's cloak as an attack does (msscript says it when he hurts a monster)
 

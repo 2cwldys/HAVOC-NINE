@@ -158,6 +158,20 @@ look(id)
 	set_pev(id,pev_renderamt,floatclamp(get_pcvar_float(p_Opacity),1.0,255.0))
 	set_pev(id,pev_renderfx,kRenderFxNone)
 	set_pev(id,pev_rendercolor,H9_CLOAK_COLOUR)
+	cuffs(id,true)
+}
+
+// the handcuffs over his head (ARP_JailMod) are hidden with him
+cuffs(id,bool:hide)
+{
+	new ent = -1
+	while((ent = engfunc(EngFunc_FindEntityByString,ent,"classname","h9_cuffed")) > 0)
+		if(pev(ent,pev_aiment) == id)
+		{
+			new now = pev(ent,pev_effects),want = hide ? now | EF_NODRAW : now & ~EF_NODRAW
+			if(now != want)
+				set_pev(ent,pev_effects,want)
+		}
 }
 
 plain(id)
@@ -202,6 +216,7 @@ end(id,const why[] = "")
 	if(is_user_connected(id))
 	{
 		plain(id)
+		cuffs(id,false)
 		if(why[0])
 		{
 			show(id,g_OffSound[random(2)])
@@ -280,6 +295,8 @@ public Tick()
 			end(id,"Your cloak is off.")
 		else if(!h9_cloaked(id))
 			look(id)                 // something else gave him a look of its own
+		if(g_On[id])
+			cuffs(id,true)           // put on him since
 
 		g_Health[id] = health
 	}

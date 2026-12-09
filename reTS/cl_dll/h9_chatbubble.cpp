@@ -389,7 +389,7 @@ bool Locate(int slot, float stand, float duck, cl_entity_t* lp, const Vector& ey
 	// not in the packet of this frame (out of the PVS, or gone)
 	if (ent->curstate.messagenum < lp->curstate.messagenum)
 		return false;
-	if (0 != (ent->curstate.effects & EF_NODRAW) || (ent->curstate.rendermode != 0 && ent->curstate.renderamt <= 16) || TS_PlayerSpectating(slot))
+	if (0 != (ent->curstate.effects & EF_NODRAW) || H9_IsCloaked(ent->curstate) || TS_PlayerSpectating(slot))
 	{
 		// hidden, cloaked (drawn too faint to be seen) or spectating: his words do not stay where he was
 		if (hard)
@@ -1405,4 +1405,11 @@ void H9ChatBubble_NoteEntity(const struct cl_entity_s* ent, const char* modelnam
 	// The plugin sets the sprite's owner to the player it is over, and the game sends an entity's owner only when it is a player.
 	if (ent->curstate.owner >= 1 && ent->curstate.owner <= MAX_PLAYERS && ent->index > 0)
 		list[ent->curstate.owner] = ent->index;
+}
+
+bool H9_IsCloaked(const struct entity_state_s& state)
+{
+	if (state.rendermode == kRenderNormal)
+		return false;
+	return state.renderamt <= 16 || (state.rendermode == kRenderTransTexture && state.rendercolor.r == 40 && state.rendercolor.g == 120 && state.rendercolor.b == 255);
 }
