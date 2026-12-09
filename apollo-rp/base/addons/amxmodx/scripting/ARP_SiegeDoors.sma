@@ -22,8 +22,10 @@
 // THE DECISION (what 1 of ARP_H9_DoorAsk), in this order: no answer for a door of no class; arp_h9_siege_doors and an OPEN door of a town in siege (every town, with arp_h9_siege_doors_scope 1)
 // answer 2, the property stands open to everyone; arp_h9_holder_doors 0 ends here; the claimant of the town, while his team is the holder's faction, passes every door of the town but a leadership
 // room (a Proletarian claimant leads, so that room too); the holder's cop letters (head letters for a leadership room) pass; under any holder but the Ministry whoever else asks is told 3, his
-// letters do not open it (the rows' letters are the Ministry's and are void there). Under the Ministry the answer is 0 wherever the stock test passes him, so a town the Ministry holds is
-// exactly today's. The ask reads arrays and two natives (ARP_H9_TeamOf, ARP_GetUserAccess).
+// letters do not open it (the rows' letters are the Ministry's and are void there). Under the Ministry the answer is 0 wherever the stock test passes him, and 1 for a member of the Ministry's
+// Medical Division (the medical letter) at every door but a leadership room's. The ask reads arrays and a few natives (ARP_H9_SideOf, ARP_H9_FactionOf, ARP_GetUserAccess).
+// A player's side is ARP_H9_SideOf's while team play runs; without it (the core answers 0 for everyone) the same rule is made here from his job's letters and his faction
+// (sd_side), so that a town a player-made faction holds still opens to its members and claimant, and the Medical Division still passes.
 //
 // THE WORDS (what 2, 3 and 4), behind arp_h9_holder_names and only while a faction other than the Ministry holds the town: the heading of the properties of siege.ini's [names], the
 // "Affiliation:" word of every cop property and the "Restricted:" word (a door's, or the head's for a leadership room). The two Xenon clerks' names (the [names] npc rows) follow the holder and
@@ -107,6 +109,8 @@ new g_CvAny
 // the letters: the cop letters of each faction (1 Middle Sea Republic, 2 Insurrection, 3 Proletarians), all three together, and the head letters
 new g_CopMask[ARP_H9_HOLDER_PRO + 1]
 new g_CopAll
+new g_GMask	// the Lord Minister's letter g: the Ministry's side, as the core counts it
+new g_MedMask	// the medical letter (arp_medical_access): the Medical Division's ranks are the Ministry's as much as its police
 new g_HeadMask[ARP_H9_HOLDER_PRO + 1]
 new g_HeadAll
 
@@ -647,6 +651,11 @@ sd_cvars()
 	get_pcvar_string(p_CopsPro,Letters,JOB_ACCESSES)
 	g_CopMask[ARP_H9_HOLDER_PRO] = ARP_AccessToInt(Letters)
 
+	get_cvar_string("arp_medical_access",Letters,JOB_ACCESSES)
+	g_MedMask = ARP_AccessToInt(Letters)
+	copy(Letters,JOB_ACCESSES,"g")
+	g_GMask = ARP_AccessToInt(Letters)
+
 	g_CopAll = g_CopMask[ARP_H9_HOLDER_MSR] | g_CopMask[ARP_H9_HOLDER_INS] | g_CopMask[ARP_H9_HOLDER_PRO]
 	g_HeadAll = g_HeadMask[ARP_H9_HOLDER_MSR] | g_HeadMask[ARP_H9_HOLDER_INS] | g_HeadMask[ARP_H9_HOLDER_PRO]
 }
@@ -1023,7 +1032,26 @@ sd_class(door,prop)
 	return SD_C_NONE
 }
 
-// what 1: memory and two natives
+// The side a player stands on: ARP_H9_SideOf while team play runs. Without it the core's rule from here: a police, medical or g letter is the Ministry's, a letter of
+// arp_h9_insurgent_access the Insurrection's (the job comes first), else his player-made faction's, else the Proletarians'
+stock sd_side(id)
+{
+	new Side = ARP_H9_SideOf(id)
+	if(Side)
+		return Side
+
+	new Access = ARP_GetUserAccess(id)
+	if(Access & (g_CopMask[ARP_H9_HOLDER_MSR] | g_MedMask | g_GMask))
+		return ARP_H9_HOLDER_MSR
+	if(Access & g_CopMask[ARP_H9_HOLDER_INS])
+		return ARP_H9_HOLDER_INS
+
+	new Faction = ARP_H9_FactionOf(id)
+
+	return Faction ? ARP_H9_SIDE_BASE + Faction : ARP_H9_HOLDER_PRO
+}
+
+// what 1: memory and a few natives
 sd_pass(id,property,door)
 {
 	if(!g_Built || (!g_CvSiege && !g_CvHolder) || id < 1 || id > MAX_PLAYERS || !g_Here[id])
@@ -1045,17 +1073,20 @@ sd_pass(id,property,door)
 	if(!g_CvHolder)
 		return 0
 
-	if(g_Claim[Town] == id && ARP_H9_SideOf(id) == Holder && (Cls != SD_C_LEAD || Holder == ARP_H9_HOLDER_PRO))
+	new Side = sd_side(id)
+
+	if(g_Claim[Town] == id && Side == Holder && (Cls != SD_C_LEAD || Holder == ARP_H9_HOLDER_PRO))
 		return 1
 
-	// the Ministry's own letters are the property rows' letters: the core's test passes whoever has them
+	// the Ministry's own letters are the property rows' letters: the core's test passes whoever has them. Its Medical Division (the medical letter, no police letter)
+	// passes the same doors, but no leadership room
 	if(Holder == ARP_H9_HOLDER_MSR)
-		return 0
+		return (Cls != SD_C_LEAD && g_MedMask && (ARP_GetUserAccess(id) & g_MedMask) && Side == ARP_H9_HOLDER_MSR) ? 1 : 0
 
 	// a player-made faction has no letters: its members pass, and the leader's rooms are the claimant's and the ranks' that have the right
 	if(Holder > ARP_H9_SIDE_BASE)
 	{
-		if(ARP_H9_SideOf(id) != Holder)
+		if(Side != Holder)
 			return 3
 
 		return (Cls != SD_C_LEAD || g_Claim[Town] == id || (ARP_H9_FactionRights(id) & FACTION_TOWN)) ? 1 : 3
@@ -1139,7 +1170,7 @@ public ARP_H9_JobRight(id,jobid)
 	get_pcvar_string(p_CopsPro,Letters,JOB_ACCESSES)
 	new Mask = ARP_AccessToInt(Letters)
 
-	if(!Mask || !(ARP_GetJobAccess(jobid) & Mask) || !sd_towns() || ARP_H9_TeamOf(id) != ARP_H9_HOLDER_PRO)
+	if(!Mask || !(ARP_GetJobAccess(jobid) & Mask) || !sd_towns() || sd_side(id) != ARP_H9_HOLDER_PRO)
 		return 0
 
 	for(new t;t < g_Towns;t++)
