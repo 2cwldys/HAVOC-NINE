@@ -3515,6 +3515,15 @@
    arp_uniform_off, say /takeoff  (console and chat; a player)
        Takes off the uniform he wears; his model from before comes back.
    arp_h9_uniforms_list  (console command: the server's console or rcon)
+   arp_h9_uniforms_custom  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: custom clothing ([Custom Clothing] in uniforms.ini, sold by the hive's general stores for 2500) can be worn: using it asks for a model's name and puts that
+       model on, for a member of any faction, as a uniform that comes off like the others. It is no disguise. A model that is not installed, or that is in arp_h9_models_msr,
+       _ins or _pro or in arp_h9_uniforms_custom_block, is refused. Needs arp_h9_uniforms 1 and the force's rule. 0: the item says so and does nothing; a worn one comes off
+       within a second. Read live. docs\ARP_UNIFORMS.txt.
+   arp_h9_uniforms_custom_block  (cvar, plugin default ""; configs\arp\arp.cfg ships "")
+       More models custom clothing may not put on: names (folders of models\player) split by ";". Empty: only the factions' lists are refused. Read live.
+   arp_h9_clothes  (console command, used by the chat line the item opens; a player)
+       The model's name, as typed after using Custom Clothing. Not for typing by hand: it does nothing unless the item asked for it.
        The switches, whether the force's rule holds, each uniform (item number, faction, anyone, its models by base and variant as parsed) and who wears or keeps what.
    arp_h9_bot_jobs  (cvar, plugin default ""; configs\arp\arp.cfg ships "Soldier;Insurgent;Laborer")
        Bots have no job of their own, so their plaque says Unemployed. While Apollo RP's team play runs, a bot's plaque names the job this gives its team: three

@@ -271,7 +271,7 @@ def parse_uniforms(S):
         state["cur"] = None
         if c is None:
             return
-        if not c["name"] or "|" in c["name"] or c["faction"] is None or not c["models"]:
+        if not c["name"] or "|" in c["name"] or (not c["custom"] and (c["faction"] is None or not c["models"])):
             return
         if any(o["name"].lower() == c["name"].lower() for o in out):
             return
@@ -288,7 +288,7 @@ def parse_uniforms(S):
             pos = s.find("]")
             if pos < 2 or len(out) >= UNI_MAX:
                 continue
-            state["cur"] = dict(name=s[1:pos].strip()[:32], description="", faction=None, anyone=0, models="")
+            state["cur"] = dict(name=s[1:pos].strip()[:32], description="", faction=None, anyone=0, custom=0, models="")
             continue
         c = state["cur"]
         if c is None:
@@ -303,6 +303,8 @@ def parse_uniforms(S):
             c["faction"] = UNI_FACTION.get(value.lower())
         elif key == "anyone":
             c["anyone"] = 1 if str_to_num(value) else 0
+        elif key == "custom":
+            c["custom"] = 1 if str_to_num(value) else 0
         elif key == "models":
             c["models"] = value
     close()
@@ -707,13 +709,14 @@ def parse_npcs(path, items, mode):
 # ---------------------------------------------------------------------------------------------------------------------------------------------------- roles
 # The shop roles of docs\ARP_CONTENT.txt, section 5 ("the same role sells the same list on both maps"), and the NPC names of the two maps that stand for each. A role is
 # a stock list: every NPC of a role must hold the same one (the generator says so when one does not), and an NPC with no role here stops the generator.
-ROLE_ORDER = ["General Store", "Cantina", "Tech Counter", "Black Market", "Scrap Dealer", "Ministry Quartermaster", "Ministry Licensing Clerk", "Pharmacy", "Hardware Counter",
+ROLE_ORDER = ["General Store", "Hive General Store", "Cantina", "Tech Counter", "Black Market", "Scrap Dealer", "Ministry Quartermaster", "Ministry Licensing Clerk", "Pharmacy", "Hardware Counter",
               "Luxury Goods", "Ammunition Counter", "Medical Officer", "Licensed Arms Dealer", "Bank Teller", "ATM Droid",
               "MSR Recruiting Office", "Insurrection Recruiting Office"]
 ROLE_OF = {
     # h9_tsrp_hive
     "Pawn Prawn Cantina": "Cantina", "Uncle Pikkys Pizzeria": "Cantina", "Green Dragon Cantina": "Cantina", "H&C Coffee Cantina": "Cantina", "Cafe Avalon Cantina": "Cantina",
-    "Snack Archive General Store": "General Store", "Xenon City Gear General Store": "General Store", "K-Line Super Store": "General Store",
+    # the hive's three general stores also sell Custom Clothing (uniforms.ini), so they are a role of their own: the other maps' general stores do not
+    "Snack Archive General Store": "Hive General Store", "Xenon City Gear General Store": "Hive General Store", "K-Line Super Store": "Hive General Store",
     "Amoeba Music Tech Counter": "Tech Counter", "Black Market": "Black Market", "Scrap Dealer": "Scrap Dealer",
     "MSR Recruiting Officer": "MSR Recruiting Office", "Insurrection Recruiter": "Insurrection Recruiting Office",
     "XCCP Quartermaster": "Ministry Quartermaster", "XCCP Licensing Clerk": "Ministry Licensing Clerk",
@@ -1202,7 +1205,9 @@ def describe(cat, S):
     special_does(S, items, by)
     for it in items:
         un = it.get("uniform")
-        if un:
+        if un and un["custom"]:
+            it["does"] = "Asks for a model's name (a folder of models\\player) and puts that model on, whatever the wearer's faction; used again, takes it off or asks for another. A model that is not installed, or that is in a faction's list, is refused. It is no disguise."
+        elif un:
             who = {"msr": "the Middle Sea Republic", "ins": "the Insurrection", "pro": "the Proletarians"}.get(un["faction"].lower(), un["faction"])
             it["does"] = "Opens a picker of the models of %s, then of the variants of the one picked, and puts it on; used again, takes it off. " % who
             it["does"] += "Any faction may wear it while arp_h9_uniforms_disguise is 1." if un["anyone"] else "Its members only."
@@ -1222,6 +1227,8 @@ def describe(cat, S):
             notes.append("no handler: using it does nothing")
         if it.get("uniform"):
             notes.append("worn only while arp_h9_uniforms is 1")
+            if it["uniform"]["custom"]:
+                notes.append("only while arp_h9_uniforms_custom is 1")
         if it["name"] in ("Phone Subscription", "Phone Prepaid Card"):
             notes.append("no code reads it")
         if it["name"] in ("Steel Axe", "Door C2"):

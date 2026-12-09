@@ -2,7 +2,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 ==========================================
 
   Every item a character can carry on H9's two roleplay maps (h9_tsrp_hive and h9_tsrp_newbyzantium): its number, its name, what the game's own list prints for it, what
-  using it does, and which shop sells it for how much. There are 122 (119 with arp_h9_restraints 0). docs\ARP_CONTENT.txt, section 5, has the counts and the shops in
+  using it does, and which shop sells it for how much. There are 123 (120 with arp_h9_restraints 0). docs\ARP_CONTENT.txt, section 5, has the counts and the shops in
   prose; this file is the catalogue.
   The tables are written by tools\gen_items.py from the plugins' sources and the two npcs.ini files, and tools\check_items.py compares them with what the game prints
   (arp_itemlist) and with docs\ARP_CONTENT.txt (section 13 says how to run both). Apollo RP's ARP_BCompat, ARP_CS and ARP_TFC register items for other games; H9 does not
@@ -21,7 +21,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
     9. ARP_H9Ships: ship fuel, the smuggler's transponder, ship scrap (3)
     10. ARP_Inventory: the Repair Kit (1)
     11. ARP_Siege: the Writ of Cassus Belli (1)
-    12. ARP_Uniforms: uniforms (4)
+    12. ARP_Uniforms: uniforms (5)
     13. ARP_H9Trash: scrap from the trash cans (8)
     14. ARP_H9Shielding: combat shielding (3)
     15. ARP_H9Turrets: the faction turret (1)
@@ -59,16 +59,16 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
       ARP_Core, ARP_Commands, ARP_Config, ARP_HUD, ARP_HungerMod, ARP_Items, ARP_JailMod, ARP_NPCs, ARP_RobMod, ARP_TalkArea, ARP_Zones, ARP_TS, ARP_H9Menu, ARP_H9Homes,
       ARP_H9Vault, ARP_H9Factions, ARP_H9Ships, ARP_Inventory, ARP_PropertyTax, ARP_PayScale, ARP_H9Ctx, ARP_PropClip, ARP_Siege, ARP_SiegeClaim, ARP_SiegeDoors,
       ARP_SiegeAlarm, ARP_FactionMarks, ARP_ForceModel, ARP_ClaimantRank, ARP_H9Guns, ARP_H9Central, ARP_Uniforms, ARP_H9Anim, ARP_H9Wanted, ARP_H9Chars, ARP_H9NpcVoices,
-      ARP_H9Trash, ARP_H9Stories, ARP_H9Fountains, ARP_H9Travel, ARP_H9Beam, ARP_H9Shielding, ARP_H9Turrets, ARP_H9Cloak, ARP_H9SpawnGuard, ARP_H9Ranks, ARP_H9CombatLog,
-      ARP_H9Switch
+      ARP_H9Trash, ARP_H9Stories, ARP_H9Fountains, ARP_H9Travel, ARP_H9Beam, ARP_H9Gate, ARP_H9Shielding, ARP_H9Turrets, ARP_H9Cloak, ARP_H9SpawnGuard, ARP_H9Ranks,
+      ARP_H9CombatLog, ARP_H9Switch
 
   Thirteen of them register items (ARP_PayScale and the others do not): ARP_HungerMod 1 to 9, ARP_Items 10 to 42, ARP_JailMod 43, ARP_TalkArea 44 to 50, ARP_TS 51 to 100,
-  ARP_H9Ships 101 to 103, ARP_Inventory 104, ARP_Siege 105, ARP_Uniforms 106 to 109, ARP_H9Trash 110 to 117, ARP_H9Shielding 118 to 120, ARP_H9Turrets 121, ARP_H9Cloak
-  122. Moving a plugin in plugins.ini, a new plugin that registers items or a new item in one renumbers what follows. A character's items are kept by name (the table
+  ARP_H9Ships 101 to 103, ARP_Inventory 104, ARP_Siege 105, ARP_Uniforms 106 to 110, ARP_H9Trash 111 to 118, ARP_H9Shielding 119 to 121, ARP_H9Turrets 122, ARP_H9Cloak
+  123. Moving a plugin in plugins.ini, a new plugin that registers items or a new item in one renumbers what follows. A character's items are kept by name (the table
   arp_items holds "<character key>|<item name>"), so a renumbering moves nobody's things; but a number typed into arp_createitems, or noted down, then means another item.
 
   arp_h9_restraints (configs\arp\arp.cfg, 1 as shipped) decides whether Tape (40), Rope (41) and Cuffs (43) exist; ARP_Items and ARP_JailMod read it from arp.cfg when the
-  items are registered, so a change needs a map change. With 0 there are 119 items: those before Assassin Knife (42) keep their numbers, and a later one is lower by the
+  items are registered, so a change needs a map change. With 0 there are 120 items: those before Assassin Knife (42) keep their numbers, and a later one is lower by the
   number of those missing before it (from Assassin Knife (42) on, 2 lower; from Motorola RAZR (44) on, 3 lower). Both numbers are in the tables: NO is the number with the
   shipped 1, R0 the number with 0.
 
@@ -78,7 +78,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   Shielding (Yellow), Combat Shielding (Green), Combat Shielding (Blue); arp_h9_turrets: Faction Turret; arp_h9_cloak: Cloaking Device.
 
   Not in the catalogue: ARP_H9Ships makes one item for every ship, "Ship Deed H9-<number>" (and one for the next ship), when it reads the ships' books in ARP_Init, after
-  every item of this file, so the deeds take the numbers after 122 and there are as many as the database has ships. The adventure's gear (a key such as ammo_special#0,
+  every item of this file, so the deeds take the numbers after 123 and there are as many as the database has ships. The adventure's gear (a key such as ammo_special#0,
   made on demand by ARP_Inventory) is not registered at all; it is listed in docs\ARP_INVENTORY.txt, section 12.
 
 
@@ -132,27 +132,28 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-    1  Soda                          Drinks it: takes 5 off hunger at 5 a second, moving at half speed meanwhile. It     General Store 10; Cantina 10; Pharmacy 10 [New
-                                     also takes 35 off thirst (arp_thirst_enabled 1). Refused, item kept, while hunger   Byzantium only]
-                                     is under 5 and thirst is 0.
-    2  Fries                         Eats it: takes 10 off hunger at 5 a second, moving at half speed meanwhile.         General Store 20; Cantina 20
-                                     Refused, item kept, while hunger is under 10.
-    3  Milk                          Drinks it: takes 15 off hunger at 5 a second, moving at half speed meanwhile. It    General Store 30; Pharmacy 30 [New Byzantium only]
-                                     also takes 30 off thirst (arp_thirst_enabled 1). Refused, item kept, while hunger
-                                     is under 15 and thirst is 0.
-    4  Hotdog                        Eats it: takes 25 off hunger at 5 a second, moving at half speed meanwhile.         General Store 40; Cantina 40
-                                     Refused, item kept, while hunger is under 25.
-    5  Pizza                         Eats it: takes 30 off hunger at 5 a second, moving at half speed meanwhile.         General Store 50; Cantina 50
-                                     Refused, item kept, while hunger is under 30.
-    6  Hamburger                     Eats it: takes 40 off hunger at 5 a second, moving at half speed meanwhile.         General Store 70; Cantina 70
-                                     Refused, item kept, while hunger is under 40.
-    7  Pasta                         Eats it: takes 50 off hunger at 5 a second, moving at half speed meanwhile.         General Store 80
-                                     Refused, item kept, while hunger is under 50.
-    8  Steak                         Eats it: takes 80 off hunger at 5 a second, moving at half speed meanwhile.         General Store 90; Cantina 90; Luxury Goods 120 [New
-                                     Refused, item kept, while hunger is under 80.                                       Byzantium only]
-    9  Water Bottle                  Drinks it: only while thirst is on (arp_thirst_enabled 1) and above 0, else         General Store 5; Cantina 5; Pharmacy 5 [New
-                                     refused and the item kept; a second later it takes 40 off thirst and nothing off    Byzantium only]
-                                     hunger, moving at half speed meanwhile.
+    1  Soda                          Drinks it: takes 5 off hunger at 5 a second, moving at half speed meanwhile. It     General Store 10 [New Byzantium only]; Hive General
+                                     also takes 35 off thirst (arp_thirst_enabled 1). Refused, item kept, while hunger   Store 10 [hive only]; Cantina 10; Pharmacy 10 [New
+                                     is under 5 and thirst is 0.                                                         Byzantium only]
+    2  Fries                         Eats it: takes 10 off hunger at 5 a second, moving at half speed meanwhile.         General Store 20 [New Byzantium only]; Hive General
+                                     Refused, item kept, while hunger is under 10.                                       Store 20 [hive only]; Cantina 20
+    3  Milk                          Drinks it: takes 15 off hunger at 5 a second, moving at half speed meanwhile. It    General Store 30 [New Byzantium only]; Hive General
+                                     also takes 30 off thirst (arp_thirst_enabled 1). Refused, item kept, while hunger   Store 30 [hive only]; Pharmacy 30 [New Byzantium
+                                     is under 15 and thirst is 0.                                                        only]
+    4  Hotdog                        Eats it: takes 25 off hunger at 5 a second, moving at half speed meanwhile.         General Store 40 [New Byzantium only]; Hive General
+                                     Refused, item kept, while hunger is under 25.                                       Store 40 [hive only]; Cantina 40
+    5  Pizza                         Eats it: takes 30 off hunger at 5 a second, moving at half speed meanwhile.         General Store 50 [New Byzantium only]; Hive General
+                                     Refused, item kept, while hunger is under 30.                                       Store 50 [hive only]; Cantina 50
+    6  Hamburger                     Eats it: takes 40 off hunger at 5 a second, moving at half speed meanwhile.         General Store 70 [New Byzantium only]; Hive General
+                                     Refused, item kept, while hunger is under 40.                                       Store 70 [hive only]; Cantina 70
+    7  Pasta                         Eats it: takes 50 off hunger at 5 a second, moving at half speed meanwhile.         General Store 80 [New Byzantium only]; Hive General
+                                     Refused, item kept, while hunger is under 50.                                       Store 80 [hive only]
+    8  Steak                         Eats it: takes 80 off hunger at 5 a second, moving at half speed meanwhile.         General Store 90 [New Byzantium only]; Hive General
+                                     Refused, item kept, while hunger is under 80.                                       Store 90 [hive only]; Cantina 90; Luxury Goods 120
+                                                                                                                         [New Byzantium only]
+    9  Water Bottle                  Drinks it: only while thirst is on (arp_thirst_enabled 1) and above 0, else         General Store 5 [New Byzantium only]; Hive General
+                                     refused and the item kept; a second later it takes 40 off thirst and nothing off    Store 5 [hive only]; Cantina 5; Pharmacy 5 [New
+                                     hunger, moving at half speed meanwhile.                                             Byzantium only]
 
 
 5. ARP_Items: licences, tobacco, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope, the Assassin Knife (33)
@@ -206,20 +207,23 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
                                                                                                                          needed)
    12  Cuban Cigar                   Puts it in the mouth for 60 seconds of smoke; a Lighter or Zippo Lighter lights     Luxury Goods 40 [New Byzantium only]
                                      it. Used up.
-   13  Cigarette                     Puts it in the mouth for 30 seconds of smoke; a Lighter or Zippo Lighter lights     General Store 10
-                                     it. Used up.
+   13  Cigarette                     Puts it in the mouth for 30 seconds of smoke; a Lighter or Zippo Lighter lights     General Store 10 [New Byzantium only]; Hive General
+                                     it. Used up.                                                                        Store 10 [hive only]
    14  Tobacco Pipe                  Puts it in the mouth for 90 seconds of smoke; a Lighter or Zippo Lighter lights     Luxury Goods 60 [New Byzantium only]
                                      it. Used up.
-   15  Lighter                       Lights the tobacco in the user's mouth (use a smoke first): costs 10 health, needs  General Store 10; Hardware Counter 10 [New Byzantium
-                                     more than 10, and puffs of smoke show for as many seconds as the tobacco lasts.     only]
-   16  Zippo Lighter                 The same as the Lighter: the two lighters share one handler.                        General Store 50; Luxury Goods 80 [New Byzantium
+   15  Lighter                       Lights the tobacco in the user's mouth (use a smoke first): costs 10 health, needs  General Store 10 [New Byzantium only]; Hive General
+                                     more than 10, and puffs of smoke show for as many seconds as the tobacco lasts.     Store 10 [hive only]; Hardware Counter 10 [New
+                                                                                                                         Byzantium only]
+   16  Zippo Lighter                 The same as the Lighter: the two lighters share one handler.                        General Store 50 [New Byzantium only]; Hive General
+                                                                                                                         Store 50 [hive only]; Luxury Goods 80 [New Byzantium
                                                                                                                          only]
-   17  Flashlight                    Switches a light on or off that follows the point the user aims at (a white         General Store 40; Tech Counter 40; Scrap Dealer 100;
-                                     dynamic light, 10 times a second). The flashlight key (impulse 100) switches it     Ministry Quartermaster 30; Hardware Counter 40 [New
-                                     too and says "You do not have a flashlight" without the item.                       Byzantium only]
-   18  Spray Can                     Sprays the player's logo (impulse 201). Each spray, by this item or by the key,     General Store 50; Black Market 50; Hardware Counter
-                                     uses up one can ("You need a spray can to use your spray"): the handler is not      50 [New Byzantium only]
-                                     marked disposable, the spray is what takes it.
+   17  Flashlight                    Switches a light on or off that follows the point the user aims at (a white         General Store 40 [New Byzantium only]; Hive General
+                                     dynamic light, 10 times a second). The flashlight key (impulse 100) switches it     Store 40 [hive only]; Tech Counter 40; Scrap Dealer
+                                     too and says "You do not have a flashlight" without the item.                       100; Ministry Quartermaster 30; Hardware Counter 40
+                                                                                                                         [New Byzantium only]
+   18  Spray Can                     Sprays the player's logo (impulse 201). Each spray, by this item or by the key,     General Store 50 [New Byzantium only]; Hive General
+                                     uses up one can ("You need a spray can to use your spray"): the handler is not      Store 50 [hive only]; Black Market 50; Hardware
+                                     marked disposable, the spray is what takes it.                                      Counter 50 [New Byzantium only]
    19  Flashbang                     Flashes every player (bots excepted) within 600 units who has a clear line to the   Black Market 200; Ministry Quartermaster 150
                                      user: white screen, random view kick. Plays an explosion sound. Used up.
    20  Lockpick                      Lock picking on the rotating door (func_door_rotating) in view, within 100 units:   Black Market 1000
@@ -623,10 +627,10 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
                                      has no recruiter.
 
 
-12. ARP_Uniforms: uniforms (4)
+12. ARP_Uniforms: uniforms (5)
 ------------------------------
 
-  Numbers 106 to 109 (with arp_h9_restraints 0: 103 to 106).
+  Numbers 106 to 110 (with arp_h9_restraints 0: 103 to 107).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
@@ -636,6 +640,8 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
                                                                                                                       any NPC
   108  105  Smuggler's MSR Uniform        No         A smuggled Republic uniform: a disguise anyone can wear.         worn only while arp_h9_uniforms is 1
   109  106  Smuggler's Insurgent Uniform  No         A smuggled Insurrection uniform: a disguise for anyone.          worn only while arp_h9_uniforms is 1
+  110  107  Custom Clothing               No         Clothes of your own choosing: use it, type a model's name, wear  worn only while arp_h9_uniforms is 1; only while
+                                                                                                                      arp_h9_uniforms_custom is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
@@ -649,67 +655,71 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   109  Smuggler's Insurgent Uniform  Opens a picker of the models of the Insurrection, then of the variants of the one   Black Market 200000
                                      picked, and puts it on; used again, takes it off. Any faction may wear it while
                                      arp_h9_uniforms_disguise is 1.
+  110  Custom Clothing               Asks for a model's name (a folder of models\player) and puts that model on,         Hive General Store 2500 [hive only]
+                                     whatever the wearer's faction; used again, takes it off or asks for another. A
+                                     model that is not installed, or that is in a faction's list, is refused. It is no
+                                     disguise.
 
 
 13. ARP_H9Trash: scrap from the trash cans (8)
 ----------------------------------------------
 
-  Numbers 110 to 117 (with arp_h9_restraints 0: 107 to 114).
+  Numbers 111 to 118 (with arp_h9_restraints 0: 108 to 115).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  110  107  Scrap Metal                   No         Bent metal from the trash. A scrap dealer buys it.               only while arp_h9_trash is 1; not sold by any NPC
-  111  108  Waste Oil                     No         A can of dirty oil. A scrap dealer buys it.                      only while arp_h9_trash is 1; not sold by any NPC
-  112  109  Empty Can                     No         A crushed drink can. A scrap dealer buys it.                     only while arp_h9_trash is 1; not sold by any NPC
-  113  110  Broken Bottle                 No         The neck of a bottle. A scrap dealer buys it.                    only while arp_h9_trash is 1; not sold by any NPC
-  114  111  Old Newspaper                 No         Last month's news. A scrap dealer buys it.                       only while arp_h9_trash is 1; not sold by any NPC
-  115  112  Dirty Rag                     No         It was a shirt once. A scrap dealer buys it.                     only while arp_h9_trash is 1; not sold by any NPC
-  116  113  Rotten Food                   No         Nobody should eat this. A scrap dealer buys it.                  only while arp_h9_trash is 1; not sold by any NPC
-  117  114  Dead Battery                  No         It has no charge left. A scrap dealer buys it.                   only while arp_h9_trash is 1; not sold by any NPC
+  111  108  Scrap Metal                   No         Bent metal from the trash. A scrap dealer buys it.               only while arp_h9_trash is 1; not sold by any NPC
+  112  109  Waste Oil                     No         A can of dirty oil. A scrap dealer buys it.                      only while arp_h9_trash is 1; not sold by any NPC
+  113  110  Empty Can                     No         A crushed drink can. A scrap dealer buys it.                     only while arp_h9_trash is 1; not sold by any NPC
+  114  111  Broken Bottle                 No         The neck of a bottle. A scrap dealer buys it.                    only while arp_h9_trash is 1; not sold by any NPC
+  115  112  Old Newspaper                 No         Last month's news. A scrap dealer buys it.                       only while arp_h9_trash is 1; not sold by any NPC
+  116  113  Dirty Rag                     No         It was a shirt once. A scrap dealer buys it.                     only while arp_h9_trash is 1; not sold by any NPC
+  117  114  Rotten Food                   No         Nobody should eat this. A scrap dealer buys it.                  only while arp_h9_trash is 1; not sold by any NPC
+  118  115  Dead Battery                  No         It has no charge left. A scrap dealer buys it.                   only while arp_h9_trash is 1; not sold by any NPC
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  110  Scrap Metal                   Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  111  Scrap Metal                   Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  111  Waste Oil                     The same as Scrap Metal.                                                            not sold by any NPC
-  112  Empty Can                     Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  112  Waste Oil                     The same as Scrap Metal.                                                            not sold by any NPC
+  113  Empty Can                     Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  113  Broken Bottle                 Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  114  Broken Bottle                 Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  114  Old Newspaper                 Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  115  Old Newspaper                 Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  115  Dirty Rag                     Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  116  Dirty Rag                     Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  116  Rotten Food                   Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  117  Rotten Food                   Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  117  Dead Battery                  Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  118  Dead Battery                  Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
 
 
 14. ARP_H9Shielding: combat shielding (3)
 -----------------------------------------
 
-  Numbers 118 to 120 (with arp_h9_restraints 0: 115 to 117).
+  Numbers 119 to 121 (with arp_h9_restraints 0: 116 to 118).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  118  115  Combat Shielding (Yellow)     No         A field that stops damage. Use it to switch it on or off.        only while arp_h9_shielding is 1
-  119  116  Combat Shielding (Green)      No         A strong field that stops damage. Use it: on or off.             only while arp_h9_shielding is 1
-  120  117  Combat Shielding (Blue)       No         The strongest field. It recharges while on. Illegal.             only while arp_h9_shielding is 1
+  119  116  Combat Shielding (Yellow)     No         A field that stops damage. Use it to switch it on or off.        only while arp_h9_shielding is 1
+  120  117  Combat Shielding (Green)      No         A strong field that stops damage. Use it: on or off.             only while arp_h9_shielding is 1
+  121  118  Combat Shielding (Blue)       No         The strongest field. It recharges while on. Illegal.             only while arp_h9_shielding is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  118  Combat Shielding (Yellow)     Switches the shielding on or off (/shield does it with the strongest the user       Licensed Arms Dealer 5000 (Permitted menu: needs a
+  119  Combat Shielding (Yellow)     Switches the shielding on or off (/shield does it with the strongest the user       Licensed Arms Dealer 5000 (Permitted menu: needs a
                                      has). On, it takes damage before armour and health: 100 points                      Permitted License)
                                      (arp_h9_shielding_yellow) as a full one. What is left stays in the item (it turns
                                      into one that says so, shield:yellow#<points>: made on demand, not in this
                                      catalogue), and one whose points are gone is used up.
-  119  Combat Shielding (Green)      Switches the shielding on or off (/shield does it with the strongest the user       MSR Recruiting Office 20000 (its menu, to members)
+  120  Combat Shielding (Green)      Switches the shielding on or off (/shield does it with the strongest the user       MSR Recruiting Office 20000 (its menu, to members)
                                      has). On, it takes damage before armour and health: 200 points                      [hive only]; Insurrection Recruiting Office 20000
                                      (arp_h9_shielding_green) as a full one. What is left stays in the item (it turns    (its menu, to members) [hive only]
                                      into one that says so, shield:green#<points>: made on demand, not in this
                                      catalogue), and one whose points are gone is used up.
-  120  Combat Shielding (Blue)       Switches the shielding on or off (/shield does it with the strongest the user       Black Market 150000
+  121  Combat Shielding (Blue)       Switches the shielding on or off (/shield does it with the strongest the user       Black Market 150000
                                      has). On, it takes damage before armour and health: 350 points
                                      (arp_h9_shielding_blue) as a full one. What is left stays in the item (it turns
                                      into one that says so, shield:blue#<points>: made on demand, not in this
@@ -721,15 +731,15 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 15. ARP_H9Turrets: the faction turret (1)
 -----------------------------------------
 
-  Number 121 (with arp_h9_restraints 0: 118).
+  Number 122 (with arp_h9_restraints 0: 119).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  121  118  Faction Turret                No    cut  A sentry turret for your faction. Use it to set it down; the us  only while arp_h9_turrets is 1
+  122  119  Faction Turret                No    cut  A sentry turret for your faction. Use it to set it down; the us  only while arp_h9_turrets is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  121  Faction Turret                Sets down a sentry turret of the user's faction (the Republic or the Insurrection:  MSR Recruiting Office 10000 (its menu, to members)
+  122  Faction Turret                Sets down a sentry turret of the user's faction (the Republic or the Insurrection:  MSR Recruiting Office 10000 (its menu, to members)
                                      "Join one first" otherwise) and uses the item up; one turret in the field at a      [hive only]; Insurrection Recruiting Office 10000
                                      time. The use key on it, or .pickup, packs it up again: a turret in the field is    (its menu, to members) [hive only]
                                      saved as its item when the player is saved. It fires at the faction's enemies and
@@ -741,15 +751,15 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 16. ARP_H9Cloak: the cloaking device (1)
 ----------------------------------------
 
-  Number 122 (with arp_h9_restraints 0: 119).
+  Number 123 (with arp_h9_restraints 0: 120).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  122  119  Cloaking Device               No    cut  Hides you from soldiers and citizens. Use it: on or off. Highly  only while arp_h9_cloak is 1
+  123  120  Cloaking Device               No    cut  Hides you from soldiers and citizens. Use it: on or off. Highly  only while arp_h9_cloak is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  122  Cloaking Device               Switches the cloak on or off (/cloak does it too): the user is a faint shimmer      Black Market 500000
+  123  Cloaking Device               Switches the cloak on or off (/cloak does it too): the user is a faint shimmer      Black Market 500000
                                      (opacity arp_h9_cloak_opacity, 12 of 255) whom the bots, soldiers and citizens,
                                      neither look for nor attack. It ends by itself after arp_h9_cloak_time (30)
                                      seconds, when he deals or takes damage, and with death, cuffs, jail or the loss of
@@ -771,10 +781,14 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   salesman's buy lines (what he pays for goods) are not sales and are not listed.
 
   General Store (shop)
-    hive: Snack Archive General Store, Xenon City Gear General Store, K-Line Super Store
     New Byzantium: General Store, Uncle Pikkys General Store, Stacks General Store
     Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10, Lighter 10, Zippo Lighter 50, Flashlight 40,
     Spray Can 50
+
+  Hive General Store (shop)
+    hive: Snack Archive General Store, Xenon City Gear General Store, K-Line Super Store
+    Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10, Lighter 10, Zippo Lighter 50, Flashlight 40,
+    Spray Can 50, Custom Clothing 2500
 
   Cantina (shop)
     hive: Pawn Prawn Cantina, Uncle Pikkys Pizzeria, Green Dragon Cantina, H&C Coffee Cantina, Cafe Avalon Cantina
@@ -911,5 +925,5 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
       python tools\check_items.py                                 this file against the sources, against docs\ARP_CONTENT.txt (section 5) and against arp_itemlist
 
   check_items.py reads a capture of arp_itemlist: run arp_itemlist, arp_itemlist 30, arp_itemlist 60, arp_itemlist 90 and arp_itemlist 120 in a game's console, save the
-  text (the pages may be pasted one after the other) and give the file with --itemlist. With the shipped arp_h9_restraints it must show 122 items, and with 0, 119; every
+  text (the pages may be pasted one after the other) and give the file with --itemlist. With the shipped arp_h9_restraints it must show 123 items, and with 0, 120; every
   name, disposable flag and description must be the table's.

@@ -65,6 +65,16 @@ see its cover name ("Republic soldier", "Insurgent"), its affiliation and no job
   Not hidden: the scoreboard, out of character chat, the phone, the police radio, logs, the bots' choice of enemies and the doors. His team stays
   his own. With arp_h9_uniforms_hide 0 a disguise changes the model only.
 
+CUSTOM CLOTHING (arp_h9_uniforms_custom 1). A section of uniforms.ini with "custom=1" is clothes of the wearer's own choosing; the hive's general
+stores sell "Custom Clothing" for 2500. Using it asks for a model's name (the chat line opens; the name is a folder of models\player, letters, digits,
+_ and -). That model is put on through ARP_ForceModel like any uniform's, by a member of any faction, and it comes off the same ways: the item
+again (Take it off, Type another model), arp_uniform_off, say /takeoff, or the item leaving him. It is no disguise: it hides nobody. It is kept with the
+character and put on again as a uniform is.
+  Refused: a model that is not installed on this server (models\player\<name>\<name>.mdl), a name in a faction's list (arp_h9_models_msr, _ins and
+  _pro: those are worn by the faction's uniform) and a name in arp_h9_uniforms_custom_block. A model that a player-made faction's leader chose is
+  not refused unless it is also in one of those lists: put it in arp_h9_uniforms_custom_block. It needs the same rule as every uniform (section 2).
+  The model must be on the player's own computer too, as any player model: one he lacks shows as the default model to him.
+
 4. WEARING AND TAKING OFF
 -------------------------
 PUTTING IT ON. Use the item. The picker lists the base models of the uniform's list (a base with variants shows how many, "RepuHeavyGld (8)"; the
@@ -99,6 +109,7 @@ loads (ARP registers its items then): a change counts at the next map. The keys:
   description   the item's description, at most 63 characters (ARP cuts the rest)
   faction       msr, ins or pro (also 1, 2, 3 or the team's name): who may wear it
   anyone        1: a disguise (section 3). No line: 0.
+  custom        1: custom clothing (section 3): no faction, models, variants or cover lines are needed; it asks for a model's name. No line: 0.
   cover         the name a disguised wearer passes for. No line: Republic soldier, Insurgent or Citizen, by the faction.
   models        a cvar that holds a list (arp_h9_models_msr, arp_h9_models_ins, arp_h9_models_pro: read live, so the uniform follows
                 the force's list), or a list of its own: model names, the folders of models\player, split by ";". A model that is not
@@ -167,6 +178,10 @@ CVARS (plugin default / configs\arp\arp.cfg)
   arp_h9_uniforms_only        0 / 1    1: the Republic's and the Insurrection's models come with a worn uniform only (section 1). 0: every
                                        member wears a model of his faction's list, uniform or not. Read live.
   arp_h9_uniforms_hide        1 / 0    1: a disguise also hides name, job and faction (section 3). 0: the model only. Read live.
+  arp_h9_uniforms_custom      0 / 1    1: custom clothing can be worn (section 3). 0: the item says so and does nothing, and a worn one comes off
+                                       within a second. Read live.
+  arp_h9_uniforms_custom_block "" / ;  more models custom clothing may not put on: names split by ";". Empty: only the factions' lists
+                                       are refused. Read live.
   The force's own: arp_h9_forcemodel, arp_h9_models_msr, arp_h9_models_ins, arp_h9_models_pro, arp_h9_pro_anymodel (COMMANDS.txt).
 
 9. TROUBLESHOOTING
@@ -177,6 +192,9 @@ CVARS (plugin default / configs\arp\arp.cfg)
   "Only the Middle Sea Republic may wear the MSR Uniform."    his team is another faction's.
   "Disguises are switched off ..."  a smuggler's copy while arp_h9_uniforms_disguise is 0.
   "None of the ... models is installed on this server."  every model of the list is missing from models\player.
+  "Custom clothing is switched off on this server."     arp_h9_uniforms_custom is 0.
+  "That model is not installed on this server."         no models\player\<name>\<name>.mdl here (the name is case sensitive on a Linux server).
+  "That model belongs to a faction ..."                 the name is in arp_h9_models_msr, _ins or _pro.
   A base or a variant is missing from the picker: the picker shows the uniform's list only. Many variants are installed but not in
       arp_h9_models_msr (the RepuTenguCH, G, MR, O, P, R, W, W2 and Y skins, repuheavy_dust and the other repuheavy and fem skins):
       add them to the list (the force then allows them too) or give the uniform a list of its own.

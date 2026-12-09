@@ -34,6 +34,11 @@
 // talk, the use menu and trades call him by the uniform's cover name, without a job, and no faction mark is over his head (include\ApolloRP_H9Cover.inc). It ends when he
 // hurts another player, when he is searched or when he dies. He keeps the clothes on, and putting the uniform on again hides him again.
 //
+// CUSTOM CLOTHING: a section of uniforms.ini with "custom 1" is clothes of the wearer's own choosing. Using it asks for the name of a model (a folder of models\player,
+// typed in the chat line), and that model is put on through ARP_ForceModel as for any uniform. Anyone may wear it, whatever his faction, and it hides nobody: it is not a
+// disguise. It is worn only while arp_h9_uniforms_custom is 1. A model that is not installed here, or that belongs to a faction (a name in arp_h9_models_msr, _ins or _pro, or
+// in arp_h9_uniforms_custom_block), is refused: those are worn only by the faction's uniform. It comes off as any uniform does, and is kept with the character as one is.
+//
 // KEPT: the uniform he wears and its model are kept with his character: in the table arp_h9_uniforms under ARP's character key, written when ARP saves him
 // (Player_Save) and read when ARP has loaded him (Player_Ready); and, with ARP_H9Central, in the central character's data (it calls H9Central_UniformGet and
 // H9Central_UniformLoad below). A kept uniform is put on again once ARP_TS has placed him on his team and the rule holds; while the rule does not hold it stays
@@ -54,6 +59,8 @@
 new p_On
 new p_Disguise
 new p_Hide
+new p_Custom
+new p_CustomBlock
 
 new bool:g_HaveForce
 new bool:g_Loaded
@@ -64,6 +71,7 @@ new g_UName[UNI_MAX][UNI_ITEM]
 new g_UDesc[UNI_MAX][64]                         // ARP keeps 63 characters of a description
 new g_UFaction[UNI_MAX]
 new g_UAnyone[UNI_MAX]
+new g_UCustom[UNI_MAX]                           // 1: clothes of his own choosing (a model typed in), no faction, no disguise
 new g_UCover[UNI_MAX][33]                        // the name a disguised wearer passes for
 new bool:g_Cover[MAX_PLAYERS + 1]                // his disguise has not been seen through
 new Float:g_Health                               // of who is being hurt, before the blow
@@ -93,6 +101,7 @@ new Float:g_PendSince[MAX_PLAYERS + 1]
 new bool:g_Placed[MAX_PLAYERS + 1]               // ARP_TS has placed him on a team since he joined
 new g_PickU[MAX_PLAYERS + 1]                     // the picker he has open
 new g_PickHash[MAX_PLAYERS + 1]
+new g_Ask[MAX_PLAYERS + 1]                       // the custom clothing he was asked a model for, plus one (0: none)
 
 // the table
 new g_DbKey[MAX_PLAYERS + 1][36]
@@ -107,6 +116,8 @@ forward bool:uni_can_use(id,u,bool:say)
 forward bool:uni_rule()
 forward bool:uni_hidden(id)
 forward bool:uni_db_ready()
+forward bool:uni_custom_ok(const model[],why[],len)
+forward bool:uni_in_list(const list[],const model[])
 
 // ---------------------------------------------------------------------------------------------------------------------- the plugin
 
@@ -134,6 +145,8 @@ public ARP_Init()
 	p_On = register_cvar("arp_h9_uniforms","0")
 	p_Disguise = register_cvar("arp_h9_uniforms_disguise","0")
 	p_Hide = register_cvar("arp_h9_uniforms_hide","1")
+	p_Custom = register_cvar("arp_h9_uniforms_custom","0")
+	p_CustomBlock = register_cvar("arp_h9_uniforms_custom_block","")
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
@@ -157,6 +170,7 @@ public plugin_init()
 	ARP_RegisterChat("/uniform","CmdUniform","- the menu of the uniform you wear")
 	ARP_RegisterChat("/takeoff","CmdUniformOff","- takes off the uniform you wear")
 	register_srvcmd("arp_h9_uniforms_list","CmdList")
+	register_clcmd("arp_h9_clothes","CmdClothes")
 	RegisterHam(Ham_TakeDamage,"player","HurtBefore")
 	RegisterHam(Ham_TakeDamage,"player","HurtAfter",1)
 	register_event("DeathMsg","EventDeath","a")
@@ -195,6 +209,7 @@ public client_putinserver(id)
 	g_PendName[id][0] = 0
 	g_PendModel[id][0] = 0
 	g_Placed[id] = false
+	g_Ask[id] = 0
 	g_DbKey[id][0] = 0
 	g_DbSaved[id][0] = 0
 	g_DbSeq[id]++
@@ -316,6 +331,7 @@ uni_load()
 			g_UDesc[u][0] = 0
 			g_UFaction[u] = 0
 			g_UAnyone[u] = 0
+			g_UCustom[u] = 0
 			g_USrc[u][0] = 0
 			copy(g_UClean[u],UNI_VAR - 1,"Clean")
 			g_UVarNum[u] = 0
@@ -347,6 +363,8 @@ uni_load()
 			g_UFaction[u] = uni_faction(value)
 		else if(equali(key,"anyone"))
 			g_UAnyone[u] = str_to_num(value) ? 1 : 0
+		else if(equali(key,"custom"))
+			g_UCustom[u] = str_to_num(value) ? 1 : 0
 		else if(equali(key,"cover"))
 			copy(g_UCover[u],32,value)
 		else if(equali(key,"models"))
@@ -376,9 +394,9 @@ uni_close(u)
 
 	if(!g_UName[u][0] || contain(g_UName[u],"|") != -1)
 		copy(why,63,"its name is empty or holds a |")
-	else if(g_UFaction[u] < ARP_H9_TEAM_FIRST || g_UFaction[u] > ARP_H9_TEAMS)
+	else if(!g_UCustom[u] && (g_UFaction[u] < ARP_H9_TEAM_FIRST || g_UFaction[u] > ARP_H9_TEAMS))
 		copy(why,63,"no faction (msr, ins or pro)")
-	else if(!g_USrc[u][0])
+	else if(!g_UCustom[u] && !g_USrc[u][0])
 		copy(why,63,"no models")
 	else
 	{
@@ -393,6 +411,10 @@ uni_close(u)
 		g_UNum--
 		return
 	}
+
+	// custom clothing is no disguise
+	if(g_UCustom[u])
+		g_UAnyone[u] = 0
 
 	if(!g_UCover[u][0])
 		copy(g_UCover[u],32,g_UFaction[u] == ARP_H9_TEAM_MSR ? "Republic soldier" : g_UFaction[u] == ARP_H9_TEAM_INSURRECTION ? "Insurgent" : "Citizen")
@@ -624,6 +646,9 @@ bool:uni_rule()
 // whether a member of team may wear the uniform: its own faction; a disguise ("anyone") any faction while arp_h9_uniforms_disguise is 1
 bool:uni_allowed(u,team)
 {
+	if(g_UCustom[u])
+		return true
+
 	if(team < ARP_H9_TEAM_FIRST || team > ARP_H9_TEAMS)
 		return false
 
@@ -643,6 +668,13 @@ bool:uni_can_use(id,u,bool:say)
 	{
 		if(say)
 			client_print(id,print_chat,"[ARP] Uniforms are switched off on this server.")
+		return false
+	}
+
+	if(g_UCustom[u] && !get_pcvar_num(p_Custom))
+	{
+		if(say)
+			client_print(id,print_chat,"[ARP] Custom clothing is switched off on this server.")
 		return false
 	}
 
@@ -685,7 +717,7 @@ bool:uni_can_use(id,u,bool:say)
 		return false
 	}
 
-	if(!uni_parse(u))
+	if(!g_UCustom[u] && !uni_parse(u))
 	{
 		if(say)
 			client_print(id,print_chat,"[ARP] None of the %s's models is installed on this server.",g_UName[u])
@@ -844,6 +876,141 @@ uni_off(id)
 	return 1
 }
 
+// ---------------------------------------------------------------------------------------------------------------------- custom clothing
+
+// asks him for a model: the chat line opens, and what he types comes to CmdClothes
+uni_ask(id,u)
+{
+	g_PickU[id] = u
+	g_Ask[id] = u + 1
+
+	client_print(id,print_chat,"[ARP] Type the name of the model you want to wear (a folder of models/player), then press Enter. A faction's own models are not allowed.")
+	client_cmd(id,"messagemode arp_h9_clothes")
+}
+
+public CmdClothes(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !g_Ask[id])
+		return PLUGIN_HANDLED
+
+	new u = g_Ask[id] - 1,model[64],why[96]
+	g_Ask[id] = 0
+
+	read_args(model,63)
+	remove_quotes(model)
+	trim(model)
+
+	if(!model[0] || u < 0 || u >= g_UNum || !g_UCustom[u] || !uni_can_use(id,u,true))
+		return PLUGIN_HANDLED
+
+	if(!uni_custom_ok(model,why,95))
+	{
+		client_print(id,print_chat,"[ARP] %s",why)
+		return PLUGIN_HANDLED
+	}
+
+	uni_wear_custom(id,u,model,false)
+
+	return PLUGIN_HANDLED
+}
+
+// whether the model may be worn as custom clothing: a model folder of this server that belongs to no faction; why: what is wrong with it
+bool:uni_custom_ok(const model[],why[],len)
+{
+	new n = strlen(model)
+	if(n < 1 || n >= UNI_NAME)
+	{
+		copy(why,len,"That is not the name of a model.")
+		return false
+	}
+
+	for(new i;i < n;i++)
+		if(!isalnum(model[i]) && model[i] != '_' && model[i] != '-')
+		{
+			copy(why,len,"A model's name holds letters, digits, _ and - only.")
+			return false
+		}
+
+	new path[96]
+	formatex(path,95,"models/player/%s/%s.mdl",model,model)
+	if(!file_exists(path))
+	{
+		copy(why,len,"That model is not installed on this server.")
+		return false
+	}
+
+	static list[UNI_LIST]
+	new const names[][] = {"arp_h9_models_msr","arp_h9_models_ins","arp_h9_models_pro"}
+
+	for(new i;i < sizeof(names);i++)
+	{
+		get_cvar_string(names[i],list,UNI_LIST - 1)
+		if(uni_in_list(list,model))
+		{
+			copy(why,len,"That model belongs to a faction: only its uniform puts it on.")
+			return false
+		}
+	}
+
+	get_pcvar_string(p_CustomBlock,list,UNI_LIST - 1)
+	if(uni_in_list(list,model))
+	{
+		copy(why,len,"That model is not allowed here.")
+		return false
+	}
+
+	return true
+}
+
+// whether a name is in a list of names split by ";" (letter case does not matter)
+bool:uni_in_list(const list[],const model[])
+{
+	static rest[UNI_LIST],carry[UNI_LIST]
+	new piece[UNI_NAME]
+
+	copy(rest,UNI_LIST - 1,list)
+
+	while(rest[0])
+	{
+		strtok(rest,piece,UNI_NAME - 1,carry,UNI_LIST - 1,';')
+		copy(rest,UNI_LIST - 1,carry)
+		trim(piece)
+
+		if(piece[0] && equali(piece,model))
+			return true
+	}
+
+	return false
+}
+
+uni_wear_custom(id,u,const model[],bool:quiet)
+{
+	new put[UNI_NAME],prev = g_Worn[id]
+	copy(put,UNI_NAME - 1,model)
+
+	if(!ARP_H9_UniformModelOn(id,put))
+	{
+		if(!quiet)
+			client_print(id,print_chat,"[ARP] The %s cannot be worn now.",g_UName[u])
+		return 0
+	}
+
+	g_Worn[id] = u + 1
+	g_Cover[id] = false
+	copy(g_WornModel[id],UNI_NAME - 1,put)
+	g_PendName[id][0] = 0
+	g_PendModel[id][0] = 0
+
+	if(quiet)
+		client_print(id,print_chat,"[ARP] You are wearing your %s: %s.",g_UName[u],put)
+	else if(prev && prev != u + 1)
+		client_print(id,print_chat,"[ARP] You take off the %s and put on the %s: %s.",g_UName[prev - 1],g_UName[u],put)
+	else
+		client_print(id,print_chat,"[ARP] You put on the %s: %s.",g_UName[u],put)
+
+	return 1
+}
+
 // the item's handler: the picker, or the menu of the uniform he wears
 public _Uniform(id,ItemId)
 {
@@ -869,6 +1036,12 @@ uni_base_menu(id,u)
 {
 	g_PickU[id] = u
 	g_PickHash[id] = g_UHash[u]
+
+	if(g_UCustom[u])
+	{
+		uni_ask(id,u)
+		return
+	}
 
 	// one base: straight to its variants
 	if(g_UBCount[u] == 1)
@@ -1013,7 +1186,9 @@ uni_worn_menu(id)
 
 	new menu = menu_create(title,"UniWornHandle")
 	menu_additem(menu,"Take it off","0")
-	if(uni_parse(u) > 1)
+	if(g_UCustom[u])
+		menu_additem(menu,"Type another model","1")
+	else if(uni_parse(u) > 1)
 		menu_additem(menu,"Pick another model","1")
 
 	arpvgui_menu_display(id,menu,"arpuni.worn",g_UName[u],"UniWornHandle")
@@ -1100,6 +1275,12 @@ public CmdList()
 
 	for(new u;u < g_UNum;u++)
 	{
+		if(g_UCustom[u])
+		{
+			server_print("  %s (item %d): custom clothing, any model that is installed and belongs to no faction (arp_h9_uniforms_custom %d)",g_UName[u],g_UItem[u],get_pcvar_num(p_Custom))
+			continue
+		}
+
 		ARP_H9_TeamName(g_UFaction[u],faction,39)
 		uni_parse(u)
 		server_print("  %s (item %d): %s%s, %d models in %d bases, from %s",g_UName[u],g_UItem[u],faction,g_UAnyone[u] ? ", anyone (disguise)" : "",g_UMCount[u],g_UBCount[u],
@@ -1183,6 +1364,11 @@ public uni_tick()
 				uni_off(id)
 				client_print(id,print_chat,"[ARP] Uniforms are off now: you take off the %s.",g_UName[u])
 			}
+			else if(g_UCustom[u] && !get_pcvar_num(p_Custom))
+			{
+				uni_off(id)
+				client_print(id,print_chat,"[ARP] Custom clothing is off now: you take off the %s.",g_UName[u])
+			}
 			else if(ARP_GetUserItemNum(id,g_UItem[u]) < 1)
 			{
 				uni_off(id)
@@ -1212,10 +1398,18 @@ public uni_tick()
 			continue
 		}
 
-		new m = uni_model_index(u,g_PendModel[id])
+		new m,why[64]
+		if(g_UCustom[u])
+			m = uni_custom_ok(g_PendModel[id],why,63) ? 0 : -1
+		else
+			m = uni_model_index(u,g_PendModel[id])
+
 		if(m >= 0 && uni_can_use(id,u,false))
 		{
-			uni_wear(id,u,m,true)
+			if(g_UCustom[u])
+				uni_wear_custom(id,u,g_PendModel[id],true)
+			else
+				uni_wear(id,u,m,true)
 			continue
 		}
 
