@@ -762,11 +762,12 @@ Planned for later (owner)
             What it needs: central must know who is wanted, for how much and where they are, which today each server
             knows for itself; so it lists other servers only where central is on, and its own server without it.
             The 10 minutes belong to the character in central, so that changing the server does not shorten them.
-  ASK       For the device, when it is made:
-              * "when they die": the wanted player (the bounty is paid and gone), or the hunter too (he is off that
-                bounty and must sign up again)?
-              * "Where": the town, or the exact place? PROPOSED: the town.
-              * Its price.
+              * A hunter who dies loses the contract too (owner).
+              * The device shows the location on the map and the server, both through the central database (owner).
+              * Pay (owner): "their total wanted level + accepting pay (10% of their total wanted level)". Read as: who
+                has signed up and eliminates them gets the whole bounty and 10 percent of it on top.
+  ASK       For the device, when it is made: is that reading right, or does the hunter PAY the 10 percent to sign up?
+            And the price of the device itself.
   TODO      The backup radio (above).
 
 Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.
