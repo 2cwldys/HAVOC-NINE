@@ -283,8 +283,31 @@ public:
 		if (!Falls(p))
 			return false;
 		const float fx = p.x / SIZE - floorf(p.x / SIZE) - 0.5f, fy = p.y / SIZE - floorf(p.y / SIZE) - 0.5f;
-		return (fabsf(fx) < 0.05f || Beyond(p, fx > 0 ? SIZE : -SIZE, 0)) && (fabsf(fy) < 0.05f || Beyond(p, 0, fy > 0 ? SIZE : -SIZE));
+		const float dx = fabsf(fx) < 0.05f ? 0.0f : fx > 0 ? SIZE : -SIZE, dy = fabsf(fy) < 0.05f ? 0.0f : fy > 0 ? SIZE : -SIZE;
+		return (dx == 0 || Beyond(p, dx, 0)) && (dy == 0 || Beyond(p, 0, dy)) && (dx == 0 || dy == 0 || Beyond(p, dx, dy));
 	}
+
+	// The same for something tall: at this place the rain is in the air between `lo` and `hi`. False: nowhere, or not known yet.
+	bool Span(float x, float y, float& lo, float& hi) const
+	{
+		const float fx = x / SIZE - floorf(x / SIZE) - 0.5f, fy = y / SIZE - floorf(y / SIZE) - 0.5f;
+		const float dx = fx > 0 ? SIZE : -SIZE, dy = fy > 0 ? SIZE : -SIZE;
+		const Cell* near4[4] = {At(x, y), At(x + dx, y), At(x, y + dy), At(x + dx, y + dy)};
+		lo = -1e9f;
+		hi = 1e9f;
+		for (const Cell* c : near4)
+		{
+			if (c == nullptr || !c->open)
+				return false;
+			lo = fmaxf(lo, c->floor);
+			hi = fminf(hi, c->top);
+		}
+		return lo < hi;
+	}
+
+	// The i-th cell from the eye outwards, for a field of as many cells.
+	int OrderX(int i) const { return Off(m_order[i] & 255); }
+	int OrderY(int i) const { return Off(m_order[i] >> 8); }
 
 	// How the rain is heard where no rain is: the way to the nearest place it falls at, and how far under it the ear is.
 	struct Near
@@ -386,7 +409,13 @@ private:
 		c.cx = cx;
 		c.cy = cy;
 		c.when = now;
-		const float x = (cx + 0.5f) * SIZE, y = (cy + 0.5f) * SIZE;
+		Look(c, (cx + 0.5f) * SIZE, (cy + 0.5f) * SIZE, eye, tr);
+	}
+
+public:
+	// Between which heights the rain falls at this place: `open`, `floor`, `top` and `water` of the cell.
+	void Look(Cell& c, float x, float y, const V3& eye, Tracer& tr)
+	{
 		V3 hit;
 		bool sky = false, inside = false, hitAny = false;
 		float ceiling = eye.z;
@@ -412,13 +441,106 @@ private:
 		// A roof, or the solid: what falls on top of it, from the height of the sky as it was last seen.
 		if (m_top < ceiling + 16.0f)
 			return;
-		const V3 a(x, y, m_top - 4.0f);
+		V3 a(x, y, m_top - 4.0f);
 		hitAny = Go(tr, a, V3(x, y, a.z + REACH), hit, sky, inside);
-		if (inside || !hitAny || !sky)
+		if (inside)
 			return;
+		if (!hitAny || !sky || hit.z - a.z < 1.0f)
+		{
+			// The sky is lower here and this began in it: from its underside, if that is over the roof.
+			if (!Go(tr, a, V3(x, y, ceiling), hit, sky, inside) || inside || !sky)
+				return;
+			a.z = hit.z - 6.0f;
+			if (a.z < ceiling + 16.0f || !Go(tr, a, V3(x, y, a.z + REACH), hit, sky, inside) || inside || !sky || hit.z - a.z < 1.0f)
+				return;
+		}
 		c.top = hit.z;
 		c.open = true;
 		Ground(c, a, tr);
+	}
+};
+
+// Further away than the field reaches: one place in each square of FAR_SIZE, good for a picture of rain FAR_WIDE to each side whichever way it is turned.
+const float FAR_SIZE = 192.0f, FAR_WIDE = 80.0f;
+
+class FarField
+{
+public:
+	static const int N = Field::N;
+
+	void Clear()
+	{
+		for (Cell& c : m_cell)
+			c = Cell();
+		m_turn = 0;
+	}
+
+	// As Field::Update. A square with a part that has no sky over it is left out.
+	void Update(const V3& eye, float now, int cells, Field& field, Tracer& tr)
+	{
+		const int ex = (int)floorf(eye.x / FAR_SIZE), ey = (int)floorf(eye.y / FAR_SIZE);
+		for (int i = 0; i < N * N && cells > 0; i++)
+		{
+			const int cx = ex + field.OrderX(i), cy = ey + field.OrderY(i);
+			const Cell& c = m_cell[Index(cx, cy)];
+			if (c.cx == cx && c.cy == cy)
+				continue;
+			Find(cx, cy, eye, now, field, tr);
+			cells--;
+		}
+		for (; cells > 0; cells--)
+		{
+			const int i = m_turn;
+			m_turn = (m_turn + 1) % (N * N);
+			Find(ex + field.OrderX(i), ey + field.OrderY(i), eye, now, field, tr);
+		}
+	}
+
+	// The i-th square from the eye outwards: its place, and the heights the rain is in the air between. False: none there.
+	bool Place(int i, const V3& eye, const Field& field, V3& at, float& lo, float& hi) const
+	{
+		const int cx = (int)floorf(eye.x / FAR_SIZE) + field.OrderX(i), cy = (int)floorf(eye.y / FAR_SIZE) + field.OrderY(i);
+		const Cell& c = m_cell[Index(cx, cy)];
+		if (c.cx != cx || c.cy != cy || !c.open)
+			return false;
+		at = Middle(cx, cy);
+		lo = c.floor;
+		hi = c.top;
+		return true;
+	}
+
+private:
+	Cell m_cell[N * N];
+	int m_turn = 0;
+
+	static int Index(int cx, int cy) { return (cy & (N - 1)) * N + (cx & (N - 1)); }
+	static V3 Middle(int cx, int cy) // not in rows
+	{
+		return V3((cx + 0.5f) * FAR_SIZE + 60.0f * (Rand(0x77u, (uint32_t)cx, (uint32_t)cy) - 0.5f), (cy + 0.5f) * FAR_SIZE + 60.0f * (Rand(0x78u, (uint32_t)cx, (uint32_t)cy) - 0.5f), 0);
+	}
+
+	void Find(int cx, int cy, const V3& eye, float now, Field& field, Tracer& tr)
+	{
+		Cell& c = m_cell[Index(cx, cy)];
+		c = Cell();
+		c.cx = cx;
+		c.cy = cy;
+		c.when = now;
+		const V3 m = Middle(cx, cy);
+		float lo = -1e9f, hi = 1e9f;
+		for (int i = 0; i < 5; i++)
+		{
+			const float d = i == 4 ? 0.0f : FAR_WIDE * 0.8f;
+			Cell one;
+			field.Look(one, m.x + (i & 1 ? d : -d), m.y + (i & 2 ? d : -d), eye, tr);
+			if (!one.open)
+				return;
+			lo = fmaxf(lo, one.floor);
+			hi = fminf(hi, one.top);
+		}
+		c.open = lo < hi;
+		c.floor = lo;
+		c.top = hi;
 	}
 };
 

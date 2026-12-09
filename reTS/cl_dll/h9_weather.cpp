@@ -56,6 +56,7 @@ const int COLUMNS_IDLE = 3;    // ... while nothing does
 const int MAX_RAIN = 650;
 const int MAX_FLAKES = 900;
 const int MAX_SHEETS = 150;    // far away: pictures of many drops
+const int FAR_SQUARES = 2;     // squares of the furthest rain found a frame, five columns each
 const int MAX_SPLASHES = 128;
 const int SPLASH_BIRTHS = 4;   // a frame, one trace each
 const int MAX_PUFFS = 96;
@@ -106,6 +107,7 @@ bool s_sky = false;  // a player can stand under the sky here
 float s_share = 0;   // of the places, so many are under it
 
 Field s_field;
+FarField s_far;
 V3 s_eye, s_fwd, s_right, s_up;
 float s_zmax = 4096;
 bool s_wet = false;       // the camera is under water
@@ -757,6 +759,21 @@ void DrawFlakes(int level)
 	}
 }
 
+// An upright picture from `from` to `to` of its width (-1 to 1) and `high` up and down, cut off at the heights `lo` and `hi`.
+void Strip(const V3& c, const V3& side, float from, float to, float high, float lo, float hi)
+{
+	lo = fmaxf(lo, c.z - high);
+	hi = fminf(hi, c.z + high);
+	if (hi - lo < 4.0f)
+		return;
+	const V3 l = c + side * from, r = c + side * to;
+	const float s0 = from * 0.5f + 0.5f, s1 = to * 0.5f + 0.5f, t0 = (c.z + high - hi) / (2.0f * high), t1 = (c.z + high - lo) / (2.0f * high);
+	Vtx(V3(l.x, l.y, hi), s0, t0);
+	Vtx(V3(r.x, r.y, hi), s1, t0);
+	Vtx(V3(r.x, r.y, lo), s1, t1);
+	Vtx(V3(l.x, l.y, lo), s0, t1);
+}
+
 // Beyond the single drops: upright pictures of many.
 void DrawFar(int spr, const Fall& fall, double t, float amount, float alpha, int level)
 {
@@ -776,11 +793,59 @@ void DrawFar(int spr, const Fall& fall, double t, float amount, float alpha, int
 			const Drop d = DropAt(fall, s_msg.seed ^ 0x3c, (uint32_t)i, t, s_windX, s_windY, s_eye);
 			const V3 to = d.pos - s_eye;
 			const float dist = sqrtf(to.x * to.x + to.y * to.y);
-			if (dist < 260.0f || to.Dot(s_fwd) < 0 || !s_field.Shows(d.pos))
+			if (dist < 260.0f || to.Dot(s_fwd) < 0)
 				continue;
 			Color(col, alpha * EdgeFade(d.pos, fall.half) * Smooth(260, 450, dist));
+			// in strips, each only where the rain is in the air: a whole one would reach through a wall or a roof beside it
 			const V3 side(-to.y / dist * 70.0f, to.x / dist * 70.0f, 0);
-			Quad(d.pos, side, V3(0, 0, 90));
+			float lo[5], hi[5];
+			bool open[5];
+			for (int k = 0; k < 5; k++)
+				open[k] = s_field.Span(d.pos.x + side.x * (k * 0.5f - 1.0f), d.pos.y + side.y * (k * 0.5f - 1.0f), lo[k], hi[k]);
+			for (int k = 0; k < 4; k++)
+				if (open[k] && open[k + 1])
+					Strip(d.pos, side, k * 0.5f - 1.0f, k * 0.5f - 0.5f, 90.0f, fmaxf(lo[k], lo[k + 1]), fminf(hi[k], hi[k + 1]));
+		}
+		tri->End();
+	}
+}
+
+// Further still, as it is seen over a square or through a window: two tall pictures in each square of s_far, falling past the height of the eye.
+void DrawFurthest(int spr, double fallen, float amount, float alpha, int level)
+{
+	if (level <= 0 || amount <= 0.05f)
+		return;
+	const float HIGH = 210.0f, BELOW = 900.0f, ROOM = 2100.0f;
+	triangleapi_t* tri = gEngfuncs.pTriAPI;
+	float col[3];
+	AirColor(col, 1.1f);
+	for (int f = 0; f < 3; f++)
+	{
+		if (!Bind(spr, f))
+			return;
+		tri->Begin(TRI_QUADS);
+		for (int i = f; i < FarField::N * FarField::N; i += level == 1 ? 9 : 3)
+		{
+			V3 at;
+			float lo, hi;
+			if (!s_far.Place(i, s_eye, s_field, at, lo, hi))
+				continue;
+			const float x = at.x - s_eye.x, y = at.y - s_eye.y, dist = sqrtf(x * x + y * y);
+			if (dist < 620.0f || x * s_fwd.x + y * s_fwd.y < 0)
+				continue;
+			const float a = alpha * Smooth(0.05f, 0.5f, amount) * Smooth(620, 900, dist) * (1.0f - Smooth(2200, 2950, dist));
+			if (a < 0.004f)
+				continue;
+			Color(col, a);
+			const V3 side(-y / dist * FAR_WIDE, x / dist * FAR_WIDE, 0);
+			const uint32_t h = Hash(0x2fu, (uint32_t)(int)at.x, (uint32_t)(int)at.y);
+			for (int k = 0; k < 2; k++)
+			{
+				const double z = (h & 1023) / 1023.0 * ROOM + k * ROOM * 0.5 - fallen * (0.9 + 0.2 * ((h >> 10) & 255) / 255.0);
+				const double from = (double)s_eye.z - BELOW;
+				at.z = (float)(z - ROOM * floor((z - from) / ROOM));
+				Strip(at, side, -1.0f, 1.0f, HIGH, lo, hi);
+			}
 		}
 		tri->End();
 	}
@@ -885,6 +950,7 @@ void Forget()
 	s_sky = false;
 	s_share = 0;
 	s_field.Clear();
+	s_far.Clear();
 	s_exposed = s_through = s_exposedTo = s_throughTo = s_nextEar = 0;
 	s_skyName[0] = 0;
 	s_level[0] = 0;
@@ -1033,6 +1099,8 @@ void H9Weather_View(struct ref_params_s* pparams)
 	s_wet = tr.Water(s_eye);
 	const bool falls = (s_now.rain > 0.01f || s_now.snow > 0.01f || s_now.sand > 0.01f) && !OthersFall();
 	s_field.Update(s_eye, s_time, falls ? COLUMNS : COLUMNS_IDLE, tr);
+	if (falls && (s_now.rain > 0.01f || s_now.snow > 0.01f))
+		s_far.Update(s_eye, s_time, FAR_SQUARES, s_field, tr);
 	Listen(tr);
 	BearSplashes(tr);
 	SandFrame(dt, tr);
@@ -1179,6 +1247,8 @@ void H9Weather_Draw()
 	if (level > 0 && !s_wet && !OthersFall())
 	{
 		const float most = (s_msg.flags & F_MATCH) ? MATCH_SNOW : 1.0f;
+		DrawFurthest(SPR_RAIN, s_rainT * RAIN_FAR.speed, s_now.rain, 0.15f, level);
+		DrawFurthest(SPR_SNOW, s_snowT * SNOW_FAR.speed, s_now.snow * most, 0.24f, level);
 		DrawFar(SPR_RAIN, RAIN_FAR, s_rainT, s_now.rain, 0.16f, level);
 		DrawFar(SPR_SNOW, SNOW_FAR, s_snowT, s_now.snow * most, 0.30f, level);
 		DrawSplashes();
