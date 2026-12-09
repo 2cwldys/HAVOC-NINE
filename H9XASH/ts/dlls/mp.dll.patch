@@ -20,10 +20,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 is both (changes 26 to 36)
                 the build of 2026-12-08 19:39 is both (changes 37 to 39)
                 the build of 2026-12-08 21:07 is both (change 40)
+                the build of 2026-12-09 00:34 is both (change 41)
 Size          : 1247744 bytes
-SHA256        : B906EE35B58A38184841BECB2CA2E05ED385A9F017A033CCF3B96FE509459618
-client.dll    : 2364928 bytes (its own client.dll.patch)
-SHA256        : 91E89294812A8DD3D8F5837C1DBAAA6764BFF9EE2DC495B83E0815ACDFAF46AF
+SHA256        : 1CB287E0BEB7AE2E843CA7BFDDF8FCD1F04F3D58447C26A7D00EB8C6A452C82F
+client.dll    : 2365440 bytes (its own client.dll.patch)
+SHA256        : 9C8761D3D9AC30A1409FA0D4B100355EBC4F6180D9395EED9F52D9F7F7BC0C67
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -545,6 +546,15 @@ What the source build contains, beyond the release DLL
    One build with the client of client.dll items 87 to 89. The Linux ts_i386.so is not rebuilt in this change.
 
     mp.dll MD5 : 1968a750e65f4bd2c38b154d39dd3a17
+41. A player's blow on a player is TS's own (2026-12-09, after item 40)
+
+   game.cpp and game.h: the cvar h9_pvp_plain (default 1). player.cpp: while it is 1, the worn weapon of an adventure character
+   (rets_api.h SetHitScale) no longer lessens what its bullets and blade do to a player or a bot. Combat shielding takes the blow
+   as before. 0: as before this change.
+
+   One build with the client of client.dll item 94. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : fc01e4aca3d9f65d6eeaa6520eba8194
 
 Building and deploying
 ----------------------

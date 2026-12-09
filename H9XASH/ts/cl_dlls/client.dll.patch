@@ -21,8 +21,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 22:05 is target client alone (item 91)
                 the build of 2026-12-08 22:12 is target client alone (item 92)
                 the build of 2026-12-08 22:29 is target client alone (item 93)
-Size          : 2364928 bytes
-SHA256        : 91E89294812A8DD3D8F5837C1DBAAA6764BFF9EE2DC495B83E0815ACDFAF46AF
+                the build of 2026-12-09 00:35 is both targets (item 94)
+Size          : 2365440 bytes
+SHA256        : 9C8761D3D9AC30A1409FA0D4B100355EBC4F6180D9395EED9F52D9F7F7BC0C67
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1606,3 +1607,10 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     2950 units away (it was 900); a part of a map whose sky is lower than the rest has its rain on the roofs.
 
     client.dll MD5 : 5083d8c176d7c927a73c58fbd8420168
+
+94. A new choice in a conversation cuts the line that is being spoken (2026-12-09, after item 93)
+
+    h9_tts.cpp, h9_tts_platform.h, h9_tts_mix.h, h9_tts_win.cpp, h9_tts_web.cpp: a line sent with the flag 16 (the server's
+    h9_tts_replace, which the dialog of msscript uses) stops what that speaker is saying and what of his waits, and is spoken at once.
+
+    client.dll MD5 : 971f802918e204f3e8df255c7101f2eb

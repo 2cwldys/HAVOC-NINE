@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2353664 bytes
-SHA256        : A60B1B7AD3DB60EF6108BCFE25547B77400BA3BA769CE93C862C8158E8F15E02
+Size          : 2354176 bytes
+SHA256        : E208F0EF74D683D2FB69F127F1633A10E34C70E0BD133B53640FE445B727426C
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -67,3 +67,11 @@ History
     plugin\plugin.cpp runs plugin\martial.cpp, on adventure maps (msscript_martial).
 
     msscript_mm.dll MD5 : 8b41bd8fdd2294bc1103d5cc32bc1b5d
+
+16. The NPCs of a story stand on the floor; a new choice cuts the spoken line (2026-12-09, after item 15)
+
+    plugin\quests.cpp: an NPC of a story is set on the floor under its spot (the Minister's aide on the steps). plugin\dialog.cpp:
+    the lines of a conversation go through h9_tts_replace, so a new choice is spoken at once. plugin\equip.cpp: worn gear lessens a
+    blow on a player only when the server's h9_pvp_plain is 0 (mp.dll item 41).
+
+    msscript_mm.dll MD5 : 0a462207fe67f69e39b684e4c61e676c
