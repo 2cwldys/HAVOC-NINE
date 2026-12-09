@@ -131,7 +131,7 @@ export const ARP_DEFAULTS = Object.freeze({
   ownItemsPerHour: 1000,
   ownLevelsPerHour: 100,
   // permanent death (arpdeaths.js)
-  ck: 0, // 1: a character that dies is deleted
+  ck: 1, // 1: a character that dies is deleted (0: off, in tools\central_debug, The dead)
   ckClaimHours: 24, // how long the crew of its ship can claim the ship, before it is removed
   mapList: 1, // 1: only on the maps of the central lists (arpmaps.js); 0: on every map
 });

@@ -289,7 +289,7 @@ There is no switch that turns the central database off for every server at once.
 Permanent death
 ---------------
 
-Off unless you turn it on: tools\central_debug, The dead. It is one switch for every central
+On unless you turn it off: tools\central_debug, The dead. It is one switch for every central
 server, and each hears of it within a minute (the cvar arp_h9_central_ck shows it there, and
 setting that cvar changes nothing). While it is on, a character that dies for any reason, on
 any map, is deleted, and its player is at the character screen.

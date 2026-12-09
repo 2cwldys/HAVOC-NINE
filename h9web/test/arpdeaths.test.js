@@ -66,7 +66,8 @@ describe("permanent death", () => {
     await t.close();
   });
 
-  test("off by default: a death changes nothing", async () => {
+  test("off when it is switched off: a death changes nothing", async () => {
+    assert.equal((await set({ ck: 0 })).status, 200);
     assert.equal((await claim("Neo", A)).json.ck, 0);
     const r = await commit(A, [save("Neo", 5, 6, { Soda: 1 }, { dead: "c" + who.Neo.ch.id })]);
     assert.equal(r.status, 200, r.text);
