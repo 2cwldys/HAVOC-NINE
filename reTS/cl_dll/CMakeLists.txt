@@ -581,6 +581,13 @@ add_executable(windows_test EXCLUDE_FROM_ALL
 	h9_windows_calc.h)
 target_include_directories(windows_test PRIVATE .)
 
+# The words h9_travel.cpp reads alone (h9_travel_calc.h): an address, a ship, a gate's adventure map.
+#   cmake --build <dir> --target h9travel_test --config Release, then run h9travel_test
+add_executable(h9travel_test EXCLUDE_FROM_ALL
+	tests/h9travel_test.cpp
+	h9_travel_calc.h)
+target_include_directories(h9travel_test PRIVATE .)
+
 # The gore without a game: the rule, the state's word, the flight, and which parts each model file gives (gore_test rules; gore_test models <folder>...);
 # and pictures of limbs, wounds and blood (gore_pic, its arguments are in the file).
 #   cmake --build <dir> --target gore_test gore_pic --config Release

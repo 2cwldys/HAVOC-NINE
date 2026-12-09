@@ -41,10 +41,10 @@ index 2fefe58af..9729d1538 100644
  #endif
 diff --git a/engine/client/cl_h9ships.c b/engine/client/cl_h9ships.c
 new file mode 100644
-index 000000000..7a6f05e25
+index 000000000..2e18d234f
 --- /dev/null
 +++ b/engine/client/cl_h9ships.c
-@@ -0,0 +1,347 @@
+@@ -0,0 +1,375 @@
 +/*
 +cl_h9ships.c - H9: boarding a ship of havoc9.org's central roleplay store from this game (docs/ARP_CENTRAL.txt)
 +Copyright (C) 2026 HAVOC 9
@@ -73,6 +73,10 @@ index 000000000..7a6f05e25
 +                                wait until the pilot's game is up, and ask again.
 +  h9_ship_join cancel
 +      _h9ship_text  what it is doing, in words; empty when it does nothing
++
++  h9_adv_start <adv_map> [slot] the gate of a city (ARP_H9Gate): this player's own game on an adventure map, the
++                                character of that slot kept (the menu's menu_h9adv_start sets _h9_gate, _h9_gate_slot
++                                and _h9_gate_from, the server he came from)
 +
 +Neither can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
 +for open space, and for a guest who presses Join on an invite (cl_dll/h9_travel.cpp).
@@ -344,6 +348,29 @@ index 000000000..7a6f05e25
 +
 +/*
 +==============
++the gate of a city
++
++A server names an adventure map of this player's own game (cl_dll/h9_travel.cpp, "adv <map>"); the menu starts it as his own game
++with _h9_gate set, and the plugin puts him at the gate's far side. Only a map that starts with adv_ goes.
++==============
++*/
++static void H9Ships_AdvStart_f( void )
++{
++	const char *map = Cmd_Argv( 1 );
++	int slot = Cmd_Argc() > 2 ? Q_atoi( Cmd_Argv( 2 )) : 0;
++
++	if( Cmd_Argc() < 2 || Cmd_Argc() > 3 || Q_strncmp( map, "adv_", 4 ) || Q_strlen( map ) > 44 || strspn( map, "abcdefghijklmnopqrstuvwxyz0123456789_" ) != Q_strlen( map ))
++	{
++		Con_Printf( S_USAGE "h9_adv_start <adv_map> [character slot]\n" );
++		return;
++	}
++	// the server this player leaves, for the way back (a plain address only; the way back is checked again when it is used)
++	Cbuf_AddTextf( "menu_h9adv_start %s %d %s\n", map, bound( 0, slot, 99 ), cls.state == ca_active && H9Ships_Address( cls.servername ) ? cls.servername : "-" );
++	Cvar_Set( "_h9join_next", "Through the gate" ); // the head of the join screen (cl_h9join.c)
++}
++
++/*
++==============
 +CL_H9Ships_Frame
 +==============
 +*/
@@ -379,6 +406,7 @@ index 000000000..7a6f05e25
 +	Cvar_RegisterVariable( &cl_h9ship_text );
 +	Cmd_AddRestrictedCommand( "h9_ships", H9Ships_List_f, "H9: ask havoc9.org which ships your characters may board (the menu runs it)" );
 +	Cmd_AddRestrictedCommand( "h9_ship_join", H9Ships_Join_f, "H9: go aboard a ship: h9_ship_join <ship> [character slot] | cancel" );
++	Cmd_AddRestrictedCommand( "h9_adv_start", H9Ships_AdvStart_f, "H9: the gate of a city: start this player's own game on an adventure map: h9_adv_start <adv_map> [character slot]" );
 +}
 +
 +#else // the browser's game reaches the server of its own page and no other

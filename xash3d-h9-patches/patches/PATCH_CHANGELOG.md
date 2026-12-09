@@ -2657,3 +2657,15 @@ local variable (`matRefl`) in place of `uMatA.y`.
 Tested in a private game on h9_tsrp_hive with the weather's plugin: the map loads, the programs with `NR_GROUND` build without an error (NVIDIA), and 39.4% of the map's cells
 are found under the sky (364 ms of work, spread over frames). Under a roof the pictures with `h9_nr_ground` 1 and 0 look the same (under 0.1% of the pixels differ by more than 24 of 255). Not seen in a game yet: snow, wet ground, puddles and
 footprints under the open sky. Not tested: a map change, other cards, the cost of a frame.
+
+
+### 2026-12-09 -- engine-h9-ships.patch and mainui-h9-ships.patch (the gate of a city)
+
+What changed: `engine/client/cl_h9ships.c` gets the restricted command `h9_adv_start <adv_map> [character slot]` (a map that starts with `adv_` and holds only
+a-z, 0-9 and _, at most 44 characters). It runs `menu_h9adv_start <map> <slot> <from>`, `<from>` being the server he leaves when that is a plain address, else `-`.
+mainui `menus/H9Ships.cpp`: `H9Ships_Start` takes a gate flag, a slot and a from; it sets the cvars `_h9_gate`, `_h9_gate_slot` and `_h9_gate_from`; the new menu command
+`menu_h9adv_start` checks the `adv_` prefix and that the game has the map, then starts his own game on it. The three cvars are registered in `UI_H9Ships_Init`.
+Why: ARP_H9Gate sends "adv <map> <slot>" (client.dll h9_travel.cpp, `h9go::AdvParse`); the engine had no way to start his own game on a named adventure map.
+Verified: h9chain regenerated both from edited worktrees; every link applies plain, no link is shadowed, the residual is no worse. Not built into a DLL yet; not tried in a game.
+old sha256 ace6ef1805e8b5927cbad1998ca7097d4cb9717bd626d6dff8d9be5e79d3d93c / new 5d02448ba61d4a1b3c69f7df95034335cf249da73380069a9bc2be57faa2466a (engine)
+old sha256 63aac88c2df16db4d7b1824994caf3133e890d4f540b0fb577547860be82c87b / new 9a84d626fbae1f6efc59f3569d3620b00c21825e9b123b2d6031a4ce6c148f89 (mainui)

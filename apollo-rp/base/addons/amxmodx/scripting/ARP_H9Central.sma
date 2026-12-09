@@ -1496,6 +1496,10 @@ vault_guns_get(id, guns[], len)
 	return callfunc_end() > 0 ? 1 : 0
 }
 
+// ARP_H9Gate: the slot of the character in play, 0 when there is none
+public H9Central_Slot(id)
+	return id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && !g_dead[id] ? g_slot[id] : 0
+
 // ARP_H9Vault: this character is loaded, and may be changed
 public H9Central_InPlay(id)
 	return id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && !g_dead[id] ? 1 : 0
@@ -4216,6 +4220,18 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				{
 					if (ships_do("H9Ships_Books") == 2)
 						ask_here(false)
+					claim(id, slot)
+					return
+				}
+			}
+			// he came through the gate of a city into his own game: the character that went through it, without asking (the menu leaves its slot in _h9_gate_slot)
+			if (!g_asked[id] && g_state[id] == ST_SCREEN && id == 1 && !is_dedicated_server() && cvar_exists("_h9_gate_slot"))
+			{
+				slot = get_cvar_num("_h9_gate_slot")
+				set_cvar_num("_h9_gate_slot", 0)
+				if (slot >= 1 && slot <= SLOTS && g_names[id][slot - 1][0])
+				{
+					g_asked[id] = true
 					claim(id, slot)
 					return
 				}

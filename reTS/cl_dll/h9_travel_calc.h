@@ -54,6 +54,37 @@ inline int ShipOf(const char* s)
 	return value;
 }
 
+// "adv adv_somemap" or "adv adv_somemap 3": a map of the player's own game, for the gate on a city map, and the slot of the character that goes
+// (0: none, he is asked). false when it is no such word. The map is copied: it becomes part of a console command
+inline bool AdvParse(const char* s, char* map, size_t size, int* slot)
+{
+	static const char word[] = "adv adv_";
+	size_t n = 0;
+	if (!s || !map || !slot || size < 8 || strncmp(s, word, sizeof(word) - 1) != 0)
+		return false;
+	s += 4; // the map starts with its own adv_
+	for (; (s[n] >= 'a' && s[n] <= 'z') || (s[n] >= '0' && s[n] <= '9') || s[n] == '_'; n++)
+		if (n > 40 || n + 1 >= size)
+			return false;
+	if (n <= 4)
+		return false;
+	memcpy(map, s, n);
+	map[n] = 0;
+	*slot = 0;
+	if (!s[n])
+		return true;
+	if (s[n] != ' ' || !s[n + 1])
+		return false;
+	int digits = 0;
+	for (s += n + 1; *s; s++)
+	{
+		if (*s < '0' || *s > '9' || ++digits > 2)
+			return false;
+		*slot = *slot * 10 + *s - '0';
+	}
+	return true;
+}
+
 // list: the engine's _h9srv, " <address>=<c> <address>=<c> " (cl_h9auth.c). o and r are authenticated, m is not
 inline bool Authenticated(const char* list, const char* address)
 {

@@ -13,7 +13,11 @@ aboard (cl_h9ships.c), so a server can name any ship and opens none with it.
 On the other side H9Go says "aboard": the player comes into play by himself, and the welcome window and the weapon menu that a
 join puts up are shut.
 
+A gate on a city map (ARP_H9Gate) sends "adv <map>": an adventure map that this game starts as its own, with the character kept
+(h9_adv_start, cl_h9ships.c). A server names a map of the player's own game and never an address.
+
 cl_h9_shiptravel (1; 0 = my game stays on the server when the ship I am aboard leaves for another one)
+cl_h9_gatetravel (1; 0 = my game stays on the server when a gate sends me out to an adventure map)
 */
 
 #include "hud.h"
@@ -29,6 +33,7 @@ const float ASK = 6.0f;   // seconds havoc9.org's list has to come in; after tha
 const float AGAIN = 20.0f; // a second message this soon is not followed
 
 cvar_t* s_cvTravel;
+cvar_t* s_cvGate;
 char s_address[64];
 char s_name[64];
 float s_until;
@@ -57,6 +62,32 @@ int __MsgFunc_H9Go(const char* pszName, int iSize, void* pbuf)
 	}
 
 	const float now = gEngfuncs.GetAbsoluteTime();
+
+	// the gate of a city: an adventure map of this player's own game, never an address
+	char adv[48];
+	int advSlot = 0;
+	if (h9go::AdvParse(address, adv, sizeof(adv), &advSlot))
+	{
+		if (now - s_last < AGAIN)
+			return 1;
+		if (!s_cvGate || s_cvGate->value == 0.0f)
+		{
+			gEngfuncs.Con_Printf("The gate opens on %s. cl_h9_gatetravel is 0: this game stays here.\n", adv);
+			return 1;
+		}
+#ifdef __EMSCRIPTEN__
+		gEngfuncs.Con_Printf("The gate opens on %s. The browser game cannot follow it.\n", adv);
+		return 1;
+#else
+		s_last = now;
+		char cmd[96];
+		snprintf(cmd, sizeof(cmd), "h9_adv_start %s %d\n", adv, advSlot);
+		gEngfuncs.Con_Printf("Through the gate, to %s.\n", adv);
+		gEngfuncs.pfnClientCmd(cmd);
+		return 1;
+#endif
+	}
+
 	const int ship = h9go::ShipOf(address);
 	if ((!ship && !h9go::AddressOk(address)) || now - s_last < AGAIN)
 		return 1;
@@ -91,6 +122,7 @@ int __MsgFunc_H9Go(const char* pszName, int iSize, void* pbuf)
 void H9Travel_Init()
 {
 	s_cvTravel = CVAR_CREATE("cl_h9_shiptravel", "1", FCVAR_ARCHIVE);
+	s_cvGate = CVAR_CREATE("cl_h9_gatetravel", "1", FCVAR_ARCHIVE);
 	gEngfuncs.pfnHookUserMsg("H9Go", __MsgFunc_H9Go);
 }
 

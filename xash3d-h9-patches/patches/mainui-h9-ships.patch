@@ -1,9 +1,9 @@
 diff --git a/menus/H9Ships.cpp b/menus/H9Ships.cpp
 new file mode 100644
-index 0000000..2e214b7
+index 0000000..0069367
 --- /dev/null
 +++ b/menus/H9Ships.cpp
-@@ -0,0 +1,384 @@
+@@ -0,0 +1,409 @@
 +/*
 +H9Ships.cpp - "Board your ship"
 +Copyright (C) 2026 HAVOC 9
@@ -193,7 +193,7 @@ index 0000000..2e214b7
 +ADD_MENU( menu_h9ships, CMenuH9Ships, UI_H9Ships_Menu );
 +
 +// this player's own game on that map. num: the ship the local books have there, 0 for a central one
-+static void H9Ships_Start( int num, const char *mapname )
++static void H9Ships_Start( int num, const char *mapname, bool gate = false, int slot = 0, const char *from = "" )
 +{
 +	UI_H9Ships_Init(); // a ship also starts from a port, with the server browser never opened
 +
@@ -222,6 +222,10 @@ index 0000000..2e214b7
 +	EngFuncs::CvarSetStringF( "_h9_shipname", "%s's ship", EngFuncs::GetCvarString( "name" ));
 +	// as CMenuCreateGame::Begin starts a map
 +	EngFuncs::CvarSetValue( "_h9_board", num );
++	// the gate of a city: the plugin puts him on the far side of it, with the character of that slot, and knows the way back (ARP_H9Gate)
++	EngFuncs::CvarSetValue( "_h9_gate", gate ? 1.0f : 0.0f );
++	EngFuncs::CvarSetValue( "_h9_gate_slot", gate ? (float)slot : 0.0f );
++	EngFuncs::CvarSetString( "_h9_gate_from", gate ? from : "" );
 +	snprintf( cmd, sizeof( cmd ), "disconnect;menu_connectionprogress localserver;wait;wait;wait;maxplayers %i;latch;map %s\n", players, map );
 +	EngFuncs::ClientCmd( false, cmd );
 +}
@@ -241,6 +245,24 @@ index 0000000..2e214b7
 +	H9Ships_Start( 0, map );
 +}
 +ADD_COMMAND( menu_h9ship_start, H9Ships_Start_f );
++
++// menu_h9adv_start <map>: the gate of a city sends this player to an adventure map of his own game (cl_h9ships.c, h9_adv_start)
++static void H9Adv_Start_f( void )
++{
++	const char *map = EngFuncs::CmdArgv( 1 );
++
++	const char *from = EngFuncs::CmdArgv( 3 );
++
++	if( strncmp( map, "adv_", 4 ))
++		return;
++	if( !EngFuncs::CheckGameDll() || !EngFuncs::IsMapValid( map ))
++	{
++		UI_ShowMessageBox( L( "This game does not have that adventure map." ));
++		return;
++	}
++	H9Ships_Start( 0, map, true, atoi( EngFuncs::CmdArgv( 2 )), strcmp( from, "-" ) ? from : "" );
++}
++ADD_COMMAND( menu_h9adv_start, H9Adv_Start_f );
 +
 +static void H9Ships_Go( const h9ship_t &ship )
 +{
@@ -349,6 +371,9 @@ index 0000000..2e214b7
 +void UI_H9Ships_Init( void )
 +{
 +	EngFuncs::CvarRegister( "_h9_board", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate_slot", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate_from", "", 0 );
 +	EngFuncs::CvarRegister( "_h9_shipname", "", 0 );
 +}
 +

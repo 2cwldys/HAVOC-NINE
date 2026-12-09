@@ -251,7 +251,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 109
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 111
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -592,6 +592,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     ARP_H9Beam: light and sounds on whoever the      arp_h9_beamfx (0; arp.cfg 1)           0: none
     transporter takes (docs\ARP_SHIPS.txt, 2), and  arp_h9_beamfx_spawn (0; arp.cfg 1)     0: none on who comes into the world
     on whoever comes into the world
+    ARP_H9Gate: the gate of a city into the         arp_h9_gate (0; arp.cfg 1),             0: no gate
+    adventure matches (docs\ARP_GATE.txt)           arp_h9_gate_wait (10)                   the seconds to stand still
     ARP_H9SpawnGuard: nobody can hurt a player who   arp_h9_spawnprotect (0; arp.cfg 15)    0: no protection
     has just come into the world
     ARP_H9Anim: the arm raised for menus and the     arp_h9_wrist (0; arp.cfg 1)            0: no such moves
@@ -628,7 +630,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     arp_h9_shielding_yellow.
     Cloaking device: arp_h9_cloak_opacity, arp_h9_cloak_time, arp_h9_cloak_wait.
     Faction turrets: arp_h9_turret_price.
-    Uniforms: arp_h9_uniforms_hide, arp_h9_uniforms_only.
+    Uniforms: arp_h9_uniforms_custom, arp_h9_uniforms_custom_block, arp_h9_uniforms_hide, arp_h9_uniforms_only.
     Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 
 11. THE PROPERTY TAX

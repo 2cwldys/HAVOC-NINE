@@ -1189,6 +1189,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_fountain_pause` | `3` | The seconds a player waits between two drinks. |
 | `arp_h9_fountains` | `0` | 1 at the map's start; 0 live |
 
+#### ARP_H9Gate
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_gate` | `0` | 1: the gate works on a map that has a gates.ini. |
+| `arp_h9_gate_wait` | `10` | seconds to stand still before the game leaves |
+
 #### ARP_H9Guns
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guns.sma`. Config: `arp.cfg`. 1 cvars.
@@ -1596,11 +1605,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Uniforms
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 3 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_uniforms` | `0` | 1 live, within a second |
+| `arp_h9_uniforms_custom` | `0` | 1: custom clothing (the item of that name in uniforms.ini, sold by the hive's general stores): using it asks for a model's name, and that model is put on whatever the wearer's faction, as a uniform that comes off like the others. |
+| `arp_h9_uniforms_custom_block` | (empty) | more models custom clothing may not put on: names (folders of models/player) split by ";". |
 | `arp_h9_uniforms_disguise` | `0` | 1 live, within a second |
 | `arp_h9_uniforms_hide` | `1` | 1: a disguise also hides who wears it: people see the uniform's cover name and faction, and no job, until he hurts somebody, is searched or dies. |
 

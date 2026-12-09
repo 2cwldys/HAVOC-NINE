@@ -2817,6 +2817,11 @@
        Needs arp_h9_beamfx 1. 0: he is just there.
    arp_h9_beamfx  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        The transporter's light and sounds (ARP_H9Beam), on whoever waits to be taken: up to a ship, down from one, or out of the world to change the character. 0: none.
+   arp_h9_gate  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: a map with a configs\arp\maps\<map>\gates.ini has the gate of a city into the adventure matches (ARP_H9Gate): E at it, pick an adventure map, and the player's own game
+       goes there, with his character. 0: no gate. docs\ARP_GATE.txt.
+   arp_h9_gate_wait  (cvar, plugin default 10; configs\arp\arp.cfg ships "10")
+       The seconds he stands still in the transporter's light before his game leaves. Whoever moves stays.
    arp_h9_beam <player's slot> <seconds|0|go [x y z]>  (the server's console)
        The same light by hand: for that many seconds, let go, or taken. msscript uses it when a character leaves the world.
    arp_h9_ships_smuggle  (cvar, default 1; configs\arp\arp.cfg)
@@ -4164,6 +4169,10 @@
                                  authenticates only; 0: it stays on this
                                  server. H9's client.dll; saved
                                  (docs\ARP_SHIPS.txt)
+ cl_h9_gatetravel 0|1           your game goes through the gate of a city
+                                 into an adventure match of its own (1);
+                                 0: it stays on this server. H9's client.dll;
+                                 saved (docs\ARP_GATE.txt)
  cl_h9_avatars 0|1               players' havoc9.org pictures on the
                                  scoreboard (1); 0, the silhouette for all
  h9_profile <slot>               open the havoc9.org profile of the player in
