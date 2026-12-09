@@ -351,6 +351,8 @@ target_sources(client PRIVATE
 	h9_keymap_calc.h
 	h9_weather.h
 	h9_weather_calc.h
+	h9_weather_ground.inl
+	h9_weather_ground_calc.h
 	h9_weather_sky.h
 	h9_rallysnd.h
 	h9_rallysnd_calc.h
@@ -506,7 +508,11 @@ add_executable(weather_calc_test EXCLUDE_FROM_ALL
 add_executable(weather_sky_test EXCLUDE_FROM_ALL
 	tests/weather_sky_test.cpp
 	h9_weather_sky.h)
-set_target_properties(weather_calc_test weather_sky_test PROPERTIES CXX_STANDARD 17)
+add_executable(weather_ground_test EXCLUDE_FROM_ALL
+	tests/weather_ground_test.cpp
+	h9_weather_calc.h
+	h9_weather_ground_calc.h)
+set_target_properties(weather_calc_test weather_sky_test weather_ground_test PROPERTIES CXX_STANDARD 17)
 
 # The race's visual effects' arithmetic alone (tyre marks on a snow circle, none in the air, the ring, the fade, the spray's budget).
 #   cmake --build <dir> --target racefx_test --config Release, then run racefx_test

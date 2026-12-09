@@ -115,6 +115,22 @@ def puff(rng):
     return np.clip(f / f.max(), 0, 1) ** 1.15 * (1 - smooth(0.6, 0.97, np.hypot(x, y)))
 
 
+def shoe():
+    """The print of a right shoe, the toe up: the sole, the heel, a gap between them."""
+    x, y = grid(32, 64)
+    side = x - 0.10 * np.cos(y * 1.6)
+    sole = smooth(1.0, 0.72, np.hypot(side / 0.74, (y + 0.36) / 0.60))
+    heel = smooth(1.0, 0.70, np.hypot((side + 0.05) / 0.56, (y - 0.66) / 0.30))
+    tread = 0.86 + 0.14 * np.cos(y * 34)
+    return np.clip(np.maximum(sole, heel) * tread, 0, 1) * (1 - smooth(0.9, 0.99, np.abs(x))) * (1 - smooth(0.93, 1.0, np.abs(y)))
+
+
+def paw():
+    """A round foot, in a picture as large as the shoe's."""
+    x, y = grid(32, 64)
+    return smooth(0.92, 0.5, np.hypot(x, y))
+
+
 # ---- sounds --------------------------------------------------------------------------------------------------------------
 
 def band_noise(rng, n, shape):
@@ -199,6 +215,19 @@ def thunder(rng, seconds, rolls):
     return x * np.minimum(1, t / 0.15) * np.minimum(1, (seconds - t) / 1.2)
 
 
+def wet_step(rng):
+    """A foot into shallow water: a slap, then the drops it throws."""
+    n = int(RATE * 0.32)
+    t = np.arange(n) / RATE
+    x = band_noise(rng, n, lambda f: f ** -0.7 * high(180)(f) * low(3200)(f)) * np.exp(-t * 38) * np.minimum(1, t / 0.004)
+    x += band_noise(rng, n, lambda f: f ** -0.2 * high(1400)(f) * low(7000)(f)) * np.exp(-((t - 0.07) / 0.045) ** 2) * 0.30
+    for _ in range(7):
+        m = int(RATE * 0.03)
+        at, k = rng.integers(int(RATE * 0.05), n - m), np.arange(m) / RATE
+        x[at:at + m] += np.sin(2 * np.pi * (rng.uniform(700, 1900) * k + 9000 * k * k)) * np.exp(-k * 160) * rng.uniform(0.1, 0.35)
+    return x * np.minimum(1, (t[-1] - t) / 0.05)
+
+
 def main():
     root = sys.argv[1]
     spr, snd = os.path.join(root, "sprites", "h9"), os.path.join(root, "sound", "h9", "weather")
@@ -222,6 +251,10 @@ def main():
     write_wav(os.path.join(snd, "wind_inside.wav"), filter_loop(w, low(260)), 0.45, True)
     for k, (seconds, rolls) in enumerate(((7.0, 5), (8.5, 7), (6.0, 3)), 1):
         write_wav(os.path.join(snd, "thunder%d.wav" % k), thunder(rng, seconds, rolls), 0.75, False)
+
+    write_spr(os.path.join(spr, "wx_print.spr"), [shoe(), paw()])
+    for k in (1, 2, 3):
+        write_wav(os.path.join(snd, "step_wet%d.wav" % k), wet_step(rng), 0.6, False)
 
 
 if __name__ == "__main__":

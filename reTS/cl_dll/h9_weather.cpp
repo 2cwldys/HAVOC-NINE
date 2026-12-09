@@ -5,7 +5,8 @@
 //   1. a few columns of the ground round it are asked how far down the rain falls (wx::Field: traces, at most COLUMNS a frame);
 //   2. the drops and flakes are where the seed and the time say, and drawn where their column is open;
 //   3. the sounds go by how near the open air is: outside, through a door, through a roof, or not at all deep inside;
-//   4. clouds over the map's sky, the fog, the breath of people out in the cold.
+//   4. clouds over the map's sky, the fog, the breath of people out in the cold;
+//   5. the new renderer is told how much snow and water lies, and feet leave prints in it (h9_weather_ground.inl).
 // Every array is fixed, nothing is allocated in a frame. The fog is the same for every player whatever his settings: only the particles can be turned down.
 #include "hud.h"
 #include "cl_util.h"
@@ -25,6 +26,7 @@
 
 #include "h9_weather.h"
 #include "h9_weather_calc.h"
+#include "h9_weather_ground_calc.h"
 #include "h9_weather_sky.h"
 
 #include <ctype.h>
@@ -131,10 +133,11 @@ enum SprId
 	SPR_SPLASH,
 	SPR_RING,
 	SPR_BREATH,
+	SPR_PRINT,
 	SPR_N
 };
 const char* const SPR_PATH[SPR_N] = {"sprites/h9/wx_white.spr", "sprites/h9/wx_streak.spr", "sprites/h9/wx_rain.spr", "sprites/h9/wx_snow.spr",
-	"sprites/h9/wx_flake.spr", "sprites/h9/wx_splash.spr", "sprites/h9/wx_ring.spr", "sprites/h9/wx_breath.spr"};
+	"sprites/h9/wx_flake.spr", "sprites/h9/wx_splash.spr", "sprites/h9/wx_ring.spr", "sprites/h9/wx_breath.spr", "sprites/h9/wx_print.spr"};
 struct
 {
 	int handle;
@@ -809,6 +812,8 @@ void DrawPuffs()
 	}
 }
 
+#include "h9_weather_ground.inl"
+
 // Nothing to draw: no weather, the character screen, or a spectator's map from above (g_iUser1 5 and 6).
 bool Hidden() { return !s_have || !s_sky || MSCharSel_IsUp() || g_iUser1 >= 5; }
 
@@ -848,6 +853,7 @@ void Forget()
 	for (Person& p : s_people)
 		p = Person();
 	s_skeletons = 0;
+	ForgetGround();
 	memset(s_spr, 0, sizeof(s_spr));
 	memset(s_loop, 0, sizeof(s_loop));
 }
@@ -886,6 +892,7 @@ void H9Weather_Init()
 
 void H9Weather_VidInit()
 {
+	FindGround();
 	// the window has another size: the same map goes on, only what the engine gave is given anew
 	const char* level = gEngfuncs.pfnGetLevelName();
 	const float now = gEngfuncs.GetClientTime();
@@ -936,6 +943,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	if ((s_msg.flags & F_OFF) && t >= 1.0f)
 	{
 		StopSounds();
+		ForgetGround();
 		s_have = false;
 		return;
 	}
@@ -955,6 +963,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	s_field.Update(s_eye, s_time, falls ? COLUMNS : COLUMNS_IDLE, tr);
 	Listen(tr);
 	BearSplashes(tr);
+	GroundFrame(pparams, tr);
 	Sounds();
 	UpdatePuffs();
 	OwnBreath();
@@ -1074,6 +1083,9 @@ void H9Weather_Draw()
 	tri->RenderMode(kRenderTransAlpha);
 	tri->CullFace(TRI_NONE);
 	const int level = Level();
+	DrawPrints();
+	if (level > 0 && !s_wet && OthersFall())
+		DrawSplashes(); // a foot's, in a puddle
 	if (level > 0 && !s_wet && !OthersFall())
 	{
 		const float most = (s_msg.flags & F_MATCH) ? MATCH_SNOW : 1.0f;
@@ -1092,6 +1104,7 @@ void H9Weather_Draw()
 
 void H9Weather_Body(struct cl_entity_s* ent, const void* header, float (*bones)[3][4], bool player)
 {
+	GroundBody(ent, player);
 	const float show = BreathNow();
 	if (show <= 0 || ent == nullptr || header == nullptr || ent->index <= 0 || ent == gEngfuncs.GetViewModel())
 		return;
