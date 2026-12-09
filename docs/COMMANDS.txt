@@ -3195,6 +3195,9 @@
        The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. 0: none.
    arp_h9_ranks_again  (cvar, default 1440)
        The minutes in which the death of the same player counts once.
+   arp_h9_ranks_window  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: "Ranks and promotion" opens as a window: rank, reputation, a bar to the next rank, and each ladder with its pay and what it needs. A player whose game has no such window gets the menu.
+       0: the menu for everybody. Read at each use.
    arp_h9_ranks_innocent  (cvar, default 5)  arp_h9_ranks_strikes  (cvar, default 3)  arp_h9_ranks_days  (cvar, default 3)
        The reputation an innocent costs; how many innocents cost a rank, from the lowest one the place (0: none is lost); the days a dismissed member is not taken back, and the days
        without another innocent after which the count begins again.
@@ -4186,11 +4189,11 @@
                                  While the mouse cursor is up (the inventory,
                                  the faction, the bank, the use key's menu)
                                  drag a panel with the left button; a window by
-                                 its title bar. The faction's and the bank's
-                                 places are in their own two cvars below.
+                                 its title bar. The faction's, the bank's and
+                                 the ranks' places are in their own cvars below.
                                  H9's client.dll; saved (docs\H9_VGUI.txt 4m)
  h9_windows_reset                puts every window and panel back in its own
-                                 place, those two windows too. Also in the main
+                                 place, those three windows too. Also in the main
                                  menu: Options, Reset windows
  cl_h9_factionwin 0|1            /faction as a window (1), where the server has
                                  it (arp_h9_faction_window); 0: its text menus.
@@ -4203,6 +4206,12 @@
                                  server has it (arp_h9_bank_window); 0: their
                                  text menus. H9's client.dll; saved
  cl_h9_bank_place                where you put that window; the game writes it.
+                                 Empty: in the middle. Saved
+ cl_h9_rankwin 0|1               a recruiter's "Ranks and promotion" as a window
+                                 (1), where the server has it
+                                 (arp_h9_ranks_window); 0: its menu, as with
+                                 h9_customvgui 0. H9's client.dll; saved
+ cl_h9_rank_place                where you put that window; the game writes it.
                                  Empty: in the middle. Saved
  cl_h9_arpinv 0|1               Apollo RP's inventory, the exchange of goods
                                  and the search of a handcuffed player as

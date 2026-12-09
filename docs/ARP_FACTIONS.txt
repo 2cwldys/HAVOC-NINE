@@ -80,11 +80,15 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    /rank says the reputation and what the next rank needs.
  * PROMOTION. At any recruiter of one's side, "Ranks and promotion" lists the ranks. One that the reputation has reached is taken with a
    click; the others are grey and say what they need. The Medical Division is in the Republic's list.
+   With arp_h9_ranks_window 1 the list is a window: the rank, the reputation and a bar to the next rank, and each ladder from its lowest rank
+   to its highest with the pay an hour. It says when innocents put the rank at risk, and how long a dismissed member has to wait. A player
+   without H9's game, with cl_h9_rankwin 0 or with h9_customvgui 0 has the menu (docs\H9_VGUI.txt, 4n).
        reputation    0         10             25              50               90         150            230            350
        Republic      Cadet     Enforcer I     Enforcer II     Enforcer III     Ensign     Sergeant I     Sergeant II    Lieutenant
        Medical       M-Cadet   M-Enforcer I   M-Enforcer II   M-Enforcer III   M-Ensign
        Insurrection  Recruit   Rebel I        Rebel II        Rebel III        Partisan   Squad Leader   Cell Leader    Section Leader
-   configs\arp\ranks.ini has this list; a map can have its own (configs\arp\maps\<map>\ranks.ini). The ranks above come from superiors
+   configs\arp\ranks.ini has this list; a map can have its own (configs\arp\maps\<map>\ranks.ini). A name in quotes behind the 0 of a
+   ladder's first line is the ladder's heading in the window; without one it says "Ranks". The ranks above come from superiors
    (arp_employ, with the job right) and administrators (arp_setjob). Both can give every rank, whatever the reputation; who has a rank
    that is not in the list cannot change it at a recruiter.
  * INNOCENTS. Whoever's side holds a town protects its people. A Proletarian, player or bot, whom the side does not want, killed by a
@@ -120,6 +124,7 @@ the moment he joins until he leaves. The ship still belongs to the person its de
 -----------------
    arp_h9_factions       0 / 1     the switch, read when a map loads
    arp_h9_faction_window 0 / 1     1: the faction window, 0: the menu for everybody
+   arp_h9_ranks_window   0 / 1     1: the recruiters' rank window (1b), 0: the menu for everybody
    arp_h9_factions_fee   100000    what creating one costs
    arp_h9_factions_pay   0         the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
    arp_h9_factions_relations 0     1: factions can be at war or friends; 0: no tab, no effect, and what was set is kept

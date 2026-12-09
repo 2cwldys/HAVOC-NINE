@@ -108,7 +108,125 @@ struct BankModel
 	}
 };
 
-class BankUi : private Ui
+// A window that has no lists and grows as a whole, in steps of the size it has at first: the bank window and the rank window (h9_rank_ui.h).
+// wide and high are its size in the units of 1280 x 720.
+class WholeUi : protected Ui
+{
+public:
+	using Ui::ax;
+	using Ui::ay;
+	using Ui::cmd;
+	using Ui::hit;
+	using Ui::hits;
+	using Ui::hold;
+	using Ui::OffScreen;
+	using Ui::place;
+	using Ui::placed;
+	using Ui::Release;
+	using Ui::Reset;
+	using Ui::wantClose;
+
+protected:
+	static constexpr int STEPS = 12;
+	static constexpr float BASE = 560; // place.w is for a window this wide: one whose width changes keeps the size of its letters
+
+	// Where it lies on a screen: never off it
+	arpinv::IRect WholeRect(float wide, float high, int sw, int sh) const
+	{
+		const float s = Size(wide, high, sw, sh), f = place.sw ? Scale(sw, sh) / Scale(place.sw, place.sh) : 1.0f;
+		const int w = (int)(wide * s), h = (int)(high * s);
+		arpinv::IRect r((sw - w) / 2, (sh - h) / 2, w, h);
+		arpinv::ShiftWindow(r, nullptr, 0, sw, sh, place.sw ? (int)(place.dx * f) : ax, place.sw ? (int)(place.dy * f) : ay);
+		return r;
+	}
+
+	// The nearest step to a size that the screen has the room for
+	static float Step(float s, float wide, float high, int sw, int sh)
+	{
+		const float one = Scale(sw, sh) / STEPS, a = sw / wide, b = sh / high, most = a < b ? a : b;
+		const int n = Clamp((int)(s / one + 0.5f), (int)(Least(sw, sh) / one + 0.999f), (int)(most / one + 0.001f));
+		return n * one;
+	}
+
+	float Size(float wide, float high, int sw, int sh) const
+	{
+		const float s = Scale(sw, sh);
+		return place.w ? Step(place.w / BASE * s / Scale(place.sw, place.sh), wide, high, sw, sh) : s;
+	}
+
+	int WholeHoldAt(float wide, float high, int x, int y) const { return m_sw ? HoldIn(WholeRect(wide, high, m_sw, m_sh), x, y) : 0; }
+
+	void WholeMove(float wide, float high, int x, int y)
+	{
+		mx = x;
+		my = y;
+		if (hold)
+			HoldTo(wide, high, x, y);
+	}
+
+	// What is clicked; nullptr: nothing, and an edge or the title bar may be held from now on
+	const Hit* WholePress(float wide, float high, int x, int y)
+	{
+		mx = x;
+		my = y;
+		for (int i = hits - 1; i >= 0; i--)
+			if (In(hit[i], x, y))
+				return &hit[i];
+		hold = WholeHoldAt(wide, high, x, y);
+		m_holdX = x;
+		m_holdY = y;
+		m_from = WholeRect(wide, high, m_sw, m_sh);
+		return nullptr;
+	}
+
+	// The window's place and size for this frame, and its background
+	void WholeBegin(Canvas& c, float wide, float high)
+	{
+		m_c = &c;
+		hits = 0;
+		m_sw = c.Width();
+		m_sh = c.Height();
+		m_s = c.scale = Size(wide, high, m_sw, m_sh);
+		const arpinv::IRect r = WholeRect(wide, high, m_sw, m_sh);
+		m_ox = (float)r.x;
+		m_oy = (float)r.y;
+		m_dw = wide - 1000;
+		m_dh = high - 580;
+		Ui::Back(hold ? hold : WholeHoldAt(wide, high, mx, my));
+	}
+
+private:
+	// The held window follows the cursor. The edge or corner across from the held one stays.
+	void HoldTo(float wide, float high, int x, int y)
+	{
+		const int ddx = x - m_holdX, ddy = y - m_holdY;
+		arpinv::IRect r = m_from;
+		if (hold != HOLD_ALL)
+		{
+			const float a = (r.w + (hold & HOLD_RIGHT ? ddx : -ddx)) / wide, b = (r.h + (hold & HOLD_LOW ? ddy : -ddy)) / high;
+			const bool across = (hold & (HOLD_LEFT | HOLD_RIGHT)) != 0, down = (hold & (HOLD_TOP | HOLD_LOW)) != 0;
+			const float s = Step(across && down ? (a > b ? a : b) : across ? a : b, wide, high, m_sw, m_sh);
+			const int w = (int)(wide * s), h = (int)(high * s);
+			r = arpinv::IRect(hold & HOLD_LEFT ? r.R() - w : r.x, hold & HOLD_TOP ? r.B() - h : r.y, w, h);
+		}
+		arpinv::ShiftWindow(r, nullptr, 0, m_sw, m_sh, hold == HOLD_ALL ? ddx : 0, hold == HOLD_ALL ? ddy : 0);
+		const arpinv::IRect now = WholeRect(wide, high, m_sw, m_sh);
+		if (r.x == now.x && r.y == now.y && r.w == now.w)
+			return;
+		if (hold != HOLD_ALL || place.w)
+		{
+			place.w = (int)(r.w * (BASE / wide) + 0.5f);
+			place.h = r.h;
+		}
+		place.dx = r.x - (m_sw - r.w) / 2;
+		place.dy = r.y - (m_sh - r.h) / 2;
+		place.sw = m_sw;
+		place.sh = m_sh;
+		placed = true;
+	}
+};
+
+class BankUi : public WholeUi
 {
 public:
 	enum
@@ -122,19 +240,7 @@ public:
 		B_CLOSE
 	};
 
-	using Ui::ax;
-	using Ui::ay;
-	using Ui::cmd;
-	using Ui::hit;
-	using Ui::hits;
-	using Ui::hold;
-	using Ui::OffScreen;
-	using Ui::place;
-	using Ui::placed;
-	using Ui::Release;
-	using Ui::Reset;
 	using Ui::typed; // the amount
-	using Ui::wantClose;
 
 	static float High(const BankModel& m)
 	{
@@ -142,28 +248,12 @@ public:
 		return m.flags & BF_ATM ? (m.flags & BF_FACTION ? 416.0f : 372.0f) : (more ? 480.0f : 436.0f);
 	}
 
-	void MouseMove(const BankModel& m, int x, int y)
-	{
-		mx = x;
-		my = y;
-		if (hold)
-			HoldTo(m, x, y);
-	}
+	void MouseMove(const BankModel& m, int x, int y) { WholeMove(WIDE, High(m), x, y); }
 
 	void Press(const BankModel& m, int x, int y)
 	{
-		mx = x;
-		my = y;
-		for (int i = hits - 1; i >= 0; i--)
-			if (In(hit[i], x, y))
-			{
-				Do(hit[i].act, hit[i].arg);
-				return;
-			}
-		hold = HoldAt(m, x, y);
-		m_holdX = x;
-		m_holdY = y;
-		m_from = Rect(m, m_sw, m_sh);
+		if (const Hit* k = WholePress(WIDE, High(m), x, y))
+			Do(k->act, k->arg);
 	}
 
 	void Char(int c)
@@ -184,19 +274,8 @@ public:
 	void Draw(Canvas& c, const BankModel& m, float now)
 	{
 		const float high = High(m);
-		m_c = &c;
-		hits = 0;
-		m_sw = c.Width();
-		m_sh = c.Height();
-		m_s = c.scale = Size(high, m_sw, m_sh);
-		const arpinv::IRect r = Rect(m, m_sw, m_sh);
-		m_ox = (float)r.x;
-		m_oy = (float)r.y;
-		m_dw = WIDE - 1000;
-		m_dh = high - 580;
-
 		const bool atm = (m.flags & BF_ATM) != 0, credits = (m.flags & BF_CREDITS) != 0;
-		Ui::Back(hold ? hold : HoldAt(m, mx, my));
+		WholeBegin(c, WIDE, high);
 		Text(28, 18, atm ? "ATM" : "BANK", LIT, F21B);
 		Button(504, 18, 28, 28, "X", true, TXT, B_CLOSE);
 		HLine(28, 532, 58, RAIL);
@@ -239,65 +318,10 @@ public:
 		Text(28, high - 34, "TYPE AN AMOUNT OR CLICK ONE     ESC CLOSES", DET, F11);
 	}
 
-	// Where it lies on a screen: never off it
-	arpinv::IRect Rect(const BankModel& m, int sw, int sh) const
-	{
-		const float high = High(m), s = Size(high, sw, sh), f = place.sw ? Scale(sw, sh) / Scale(place.sw, place.sh) : 1.0f;
-		const int w = (int)(WIDE * s), h = (int)(high * s);
-		arpinv::IRect r((sw - w) / 2, (sh - h) / 2, w, h);
-		arpinv::ShiftWindow(r, nullptr, 0, sw, sh, place.sw ? (int)(place.dx * f) : ax, place.sw ? (int)(place.dy * f) : ay);
-		return r;
-	}
+	arpinv::IRect Rect(const BankModel& m, int sw, int sh) const { return WholeRect(WIDE, High(m), sw, sh); }
 
 private:
 	static constexpr float WIDE = 560;
-	static constexpr int STEPS = 12; // of the size it has at first
-
-	// The nearest step to a size that the screen has the room for
-	static float Step(float s, float high, int sw, int sh)
-	{
-		const float one = Scale(sw, sh) / STEPS, a = sw / WIDE, b = sh / high, most = a < b ? a : b;
-		const int n = Clamp((int)(s / one + 0.5f), (int)(Least(sw, sh) / one + 0.999f), (int)(most / one + 0.001f));
-		return n * one;
-	}
-
-	float Size(float high, int sw, int sh) const
-	{
-		const float s = Scale(sw, sh);
-		return place.w ? Step(place.w / WIDE * s / Scale(place.sw, place.sh), high, sw, sh) : s;
-	}
-
-	int HoldAt(const BankModel& m, int x, int y) const { return m_sw ? HoldIn(Rect(m, m_sw, m_sh), x, y) : 0; }
-
-	// The held window follows the cursor. The edge or corner across from the held one stays.
-	void HoldTo(const BankModel& m, int x, int y)
-	{
-		const int ddx = x - m_holdX, ddy = y - m_holdY;
-		const float high = High(m);
-		arpinv::IRect r = m_from;
-		if (hold != HOLD_ALL)
-		{
-			const float a = (r.w + (hold & HOLD_RIGHT ? ddx : -ddx)) / WIDE, b = (r.h + (hold & HOLD_LOW ? ddy : -ddy)) / high;
-			const bool across = (hold & (HOLD_LEFT | HOLD_RIGHT)) != 0, down = (hold & (HOLD_TOP | HOLD_LOW)) != 0;
-			const float s = Step(across && down ? (a > b ? a : b) : across ? a : b, high, m_sw, m_sh);
-			const int w = (int)(WIDE * s), h = (int)(high * s);
-			r = arpinv::IRect(hold & HOLD_LEFT ? r.R() - w : r.x, hold & HOLD_TOP ? r.B() - h : r.y, w, h);
-		}
-		arpinv::ShiftWindow(r, nullptr, 0, m_sw, m_sh, hold == HOLD_ALL ? ddx : 0, hold == HOLD_ALL ? ddy : 0);
-		const arpinv::IRect now = Rect(m, m_sw, m_sh);
-		if (r.x == now.x && r.y == now.y && r.w == now.w)
-			return;
-		if (hold != HOLD_ALL || place.w)
-		{
-			place.w = r.w;
-			place.h = r.h;
-		}
-		place.dx = r.x - (m_sw - r.w) / 2;
-		place.dy = r.y - (m_sh - r.h) / 2;
-		place.sw = m_sw;
-		place.sh = m_sh;
-		placed = true;
-	}
 
 	void Do(int act, int arg)
 	{

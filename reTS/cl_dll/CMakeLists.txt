@@ -335,6 +335,7 @@ target_sources(client PRIVATE
 	h9_faction_model.h
 	h9_faction_ui.h
 	h9_bank_ui.h
+	h9_rank_ui.h
 	h9_windows.h
 	h9_windows_calc.h
 	h9_arpinv_draw.h

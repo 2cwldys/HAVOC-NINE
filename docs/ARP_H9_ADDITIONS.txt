@@ -125,7 +125,7 @@ CONTENTS
               The post of an office is the line  hirejob "<job>"  of its npcs.ini block.
      Ranks    "Ranks and promotion" at an office: the faction's ranks, opened by the reputation a member earns by killing who it wants and its enemies. Killing innocents in a town of
               one's own faction costs a rank, then the place, for 3 days (docs\ARP_FACTIONS.txt, 1b; ORIGIN 94; ARP_H9Ranks).
-     Switch   arp_h9_ranks (plugin 0, arp.cfg 1), arp_h9_ranks_*, configs\arp\ranks.ini.
+     Switch   arp_h9_ranks (plugin 0, arp.cfg 1), arp_h9_ranks_*, configs\arp\ranks.ini. arp_h9_ranks_window 0 or a player's cl_h9_rankwin 0: the menu, not the window.
 
 2. MONEY AND PROPERTY
 ---------------------
@@ -644,6 +644,7 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_ranks_innocent     5                      5                      live
   arp_h9_ranks_strikes      3                      3                      live
   arp_h9_ranks_days         3                      3                      live
+  arp_h9_ranks_window       0                      1                      live, at each use
   arp_h9_siege_writ         0                      1                      0 live; 1 from the next map (ARP_SIEGE.txt 15)
   arp_h9_siege_writ_cost    100000                 100000                 live
   arp_h9_siege_writ_minutes 30                     30                     live, for the next writ

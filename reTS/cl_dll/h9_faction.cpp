@@ -13,6 +13,7 @@
 #include "h9_faction.h"
 #include "h9_faction_ui.h"
 #include "h9_bank_ui.h"
+#include "h9_rank_ui.h"
 #include "h9_arpinv.h"
 #include "h9_windows.h" // where the window lies among H9's others, and which of them is in front
 
@@ -35,16 +36,21 @@ Model s_md;
 Ui s_ui;
 BankModel s_bank;
 BankUi s_bankUi;
+RankModel s_rank;
+RankUi s_rankUi;
 cvar_t* s_cvWant;
 cvar_t* s_cvPlace;
 cvar_t* s_cvBank;
 cvar_t* s_cvBankPlace;
 cvar_t* s_cvBankInfo; // _h9bank: the userinfo key the server reads, 1 or 0
+cvar_t* s_cvRank;
+cvar_t* s_cvRankPlace;
+cvar_t* s_cvRankInfo; // _h9rank: 1, or empty, which takes no room in the userinfo
 bool s_bInited = false;
 bool s_bShift = false;
 int s_iPrevButtons = 0;
 int s_iIgnoreButtons = 0;
-int s_iWin = -1, s_iBankWin = -1; // H9Win_Add
+int s_iWin = -1, s_iBankWin = -1, s_iRankWin = -1; // H9Win_Add
 float s_flMsgStart = 0.0f;
 int s_iMsgCount = 0;
 float s_flCmdStart = 0.0f;
@@ -113,6 +119,8 @@ protected:
 	{
 		if (s_bank.open)
 			s_bankUi.Draw(*this, s_bank, gHUD.m_flTime);
+		else if (s_rank.open)
+			s_rankUi.Draw(*this, s_rank, gHUD.m_flTime);
 		else
 			s_ui.Draw(*this, s_md, gHUD.m_flTime);
 	}
@@ -144,6 +152,11 @@ bool BankWanted()
 	return s_cvBank == nullptr || s_cvBank->value != 0.0f;
 }
 
+bool RanksWanted()
+{
+	return (s_cvRank == nullptr || s_cvRank->value != 0.0f) && !h9customvgui::Stock();
+}
+
 void SendNow(const char* text)
 {
 	char cmd[128];
@@ -173,6 +186,15 @@ void KeepPlaces()
 {
 	KeepPlace(s_ui, "cl_h9_faction_place");
 	KeepPlace(s_bankUi, "cl_h9_bank_place");
+	KeepPlace(s_rankUi, "cl_h9_rank_place");
+}
+
+void ReleaseAll()
+{
+	s_ui.Release();
+	s_bankUi.Release();
+	s_rankUi.Release();
+	KeepPlaces();
 }
 
 // Where the open window lies among the others. One the player has put nowhere, or where this screen is not, finds its room itself.
@@ -197,22 +219,38 @@ void Lay(T& ui, int win)
 // The inventory window is open too, and in front of this one: the mouse and the keys are its
 bool InventoryFirst()
 {
-	return H9ArpInv_IsUp() && H9ArpInv_Over(s_bank.open ? s_iBankWin : s_iWin);
+	return H9ArpInv_IsUp() && H9ArpInv_Over(s_bank.open ? s_iBankWin : s_rank.open ? s_iRankWin : s_iWin);
 }
 
-// Neither window is open any more
+// None of the windows is open any more
 void Gone()
 {
-	s_md.open = s_bank.open = false;
-	s_ui.Release();
-	s_bankUi.Release();
-	KeepPlaces();
+	s_md.open = s_bank.open = s_rank.open = false;
+	ReleaseAll();
 	s_ui.Reset();
 	s_bankUi.Reset();
+	s_rankUi.Reset();
 	s_iPrevButtons = 0;
 	s_iIgnoreButtons = 0;
 	ShowPanel(false);
 	UpdateCursor();
+}
+
+// One window is open at a time: the others close for the one that comes up
+void CloseOthers(const bool& stays)
+{
+	struct
+	{
+		bool& open;
+		const char* cmd;
+	} const all[] = {{s_md.open, "h9fac close"}, {s_bank.open, "h9bank close"}, {s_rank.open, "h9rank close"}};
+	ReleaseAll();
+	for (const auto& k : all)
+		if (k.open && &k.open != &stays)
+		{
+			SendNow(k.cmd);
+			k.open = false;
+		}
 }
 
 // A window comes up
@@ -226,13 +264,13 @@ void Up()
 
 void ProcessUi()
 {
-	if (s_bank.open ? s_bankUi.wantClose : s_ui.wantClose)
+	if (s_bank.open ? s_bankUi.wantClose : s_rank.open ? s_rankUi.wantClose : s_ui.wantClose)
 	{
-		SendNow(s_bank.open ? "h9bank close" : "h9fac close");
+		SendNow(s_bank.open ? "h9bank close" : s_rank.open ? "h9rank close" : "h9fac close");
 		Gone();
 		return;
 	}
-	char* cmd = s_bank.open ? s_bankUi.cmd : s_ui.cmd;
+	char* cmd = s_bank.open ? s_bankUi.cmd : s_rank.open ? s_rankUi.cmd : s_ui.cmd;
 	if (!cmd[0])
 		return;
 	const float now = gHUD.m_flTime;
@@ -267,18 +305,36 @@ int __MsgFunc_H9BankWin(const char* pszName, int iSize, void* pbuf)
 	switch (s_bank.OnMessage(pbuf, iSize, gHUD.m_flTime))
 	{
 	case BankModel::EV_OPEN:
-		if (s_md.open)
-		{
-			SendNow("h9fac close");
-			Gone();
-			s_bank.open = true;
-		}
+		CloseOthers(s_bank.open);
 		s_bankUi.Reset();
 		s_bankUi.place.Read(s_cvBankPlace ? s_cvBankPlace->string : "");
 		Up();
 		break;
 	case BankModel::EV_CLOSE:
-		if (!s_md.open)
+		if (!H9Faction_IsUp())
+			Gone();
+		break;
+	default:
+		break;
+	}
+	return 1;
+}
+
+int __MsgFunc_H9RankWin(const char* pszName, int iSize, void* pbuf)
+{
+	if (!RanksWanted() || !Takes(iSize))
+		return 1;
+	switch (s_rank.OnMessage(pbuf, iSize, gHUD.m_flTime))
+	{
+	case RankModel::EV_OPEN:
+		CloseOthers(s_rank.open);
+		s_rankUi.Reset();
+		s_rankUi.place.Read(s_cvRankPlace ? s_cvRankPlace->string : "");
+		s_rankUi.Open(s_rank);
+		Up();
+		break;
+	case RankModel::EV_CLOSE:
+		if (!H9Faction_IsUp())
 			Gone();
 		break;
 	default:
@@ -294,13 +350,7 @@ int __MsgFunc_H9FacWin(const char* pszName, int iSize, void* pbuf)
 	switch (s_md.OnMessage(pbuf, iSize, gHUD.m_flTime))
 	{
 	case Model::EV_OPEN:
-		if (s_bank.open)
-		{
-			SendNow("h9bank close");
-			s_bankUi.Release();
-			KeepPlaces();
-			s_bank.open = false;
-		}
+		CloseOthers(s_md.open);
 		s_ui.Reset();
 		s_ui.place.Read(s_cvPlace ? s_cvPlace->string : "");
 		s_ui.Follow(s_md);
@@ -312,7 +362,7 @@ int __MsgFunc_H9FacWin(const char* pszName, int iSize, void* pbuf)
 		s_ui.Follow(s_md);
 		break;
 	case Model::EV_CLOSE:
-		if (!s_bank.open)
+		if (!H9Faction_IsUp())
 			Gone();
 		break;
 	default:
@@ -334,9 +384,10 @@ public:
 	bool VidInit() override
 	{
 		// a new map is a new server: no window carries over
-		const bool wasOpen = s_md.open || s_bank.open;
+		const bool wasOpen = H9Faction_IsUp();
 		s_md.Clear();
 		s_bank.Clear();
+		s_rank.Clear();
 		if (wasOpen)
 			Gone();
 		return true;
@@ -347,9 +398,9 @@ public:
 		if (!H9Faction_IsUp())
 			return;
 		// the window is not for the dead, the spectators or an intermission
-		if (TSHud_PlayerPartsHidden() || gHUD.m_iIntermission || (s_bank.open && !BankWanted()))
+		if (TSHud_PlayerPartsHidden() || gHUD.m_iIntermission || (s_bank.open && !BankWanted()) || (s_rank.open && !RanksWanted()))
 		{
-			s_ui.wantClose = s_bankUi.wantClose = true;
+			s_ui.wantClose = s_bankUi.wantClose = s_rankUi.wantClose = true;
 			ProcessUi();
 			return;
 		}
@@ -357,13 +408,20 @@ public:
 		int mx = 0, my = 0;
 		IN_GetMousePos(&mx, &my);
 		if (s_bank.open)
+		{
 			s_bankUi.MouseMove(s_bank, mx, my);
-		else
-			s_ui.MouseMove(s_md, mx, my);
-		if (s_bank.open)
 			Lay(s_bankUi, s_iBankWin);
+		}
+		else if (s_rank.open)
+		{
+			s_rankUi.MouseMove(s_rank, mx, my);
+			Lay(s_rankUi, s_iRankWin);
+		}
 		else
+		{
+			s_ui.MouseMove(s_md, mx, my);
 			Lay(s_ui, s_iWin);
+		}
 	}
 	bool Draw(float flTime) override { return true; }
 };
@@ -394,11 +452,16 @@ void H9Faction_Init()
 	s_cvBank = CVAR_CREATE("cl_h9_bankwin", "1", FCVAR_ARCHIVE);
 	s_cvBankPlace = CVAR_CREATE("cl_h9_bank_place", "", FCVAR_ARCHIVE);
 	s_cvBankInfo = CVAR_CREATE("_h9bank", "0", FCVAR_USERINFO);
+	s_cvRank = CVAR_CREATE("cl_h9_rankwin", "1", FCVAR_ARCHIVE);
+	s_cvRankPlace = CVAR_CREATE("cl_h9_rank_place", "", FCVAR_ARCHIVE);
+	s_cvRankInfo = CVAR_CREATE("_h9rank", "", FCVAR_USERINFO);
 	gEngfuncs.pfnHookUserMsg("H9BankWin", __MsgFunc_H9BankWin);
 	gEngfuncs.pfnHookUserMsg("H9FacWin", __MsgFunc_H9FacWin);
+	gEngfuncs.pfnHookUserMsg("H9RankWin", __MsgFunc_H9RankWin);
 	gEngfuncs.pfnAddCommand("cl_h9_faction", CmdToggle);
 	s_iWin = H9Win_Add("faction", h9win::WINDOW, h9win::GRIP_OWN);
 	s_iBankWin = H9Win_Add("bank", h9win::WINDOW, h9win::GRIP_OWN);
+	s_iRankWin = H9Win_Add("ranks", h9win::WINDOW, h9win::GRIP_OWN);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -412,16 +475,19 @@ void H9Faction_ResetPlaces()
 {
 	s_ui.Release();
 	s_bankUi.Release();
+	s_rankUi.Release();
 	s_ui.place.Clear();
 	s_bankUi.place.Clear();
-	s_ui.placed = s_bankUi.placed = false;
+	s_rankUi.place.Clear();
+	s_ui.placed = s_bankUi.placed = s_rankUi.placed = false;
 	gEngfuncs.Cvar_Set("cl_h9_faction_place", "");
 	gEngfuncs.Cvar_Set("cl_h9_bank_place", "");
+	gEngfuncs.Cvar_Set("cl_h9_rank_place", "");
 }
 
 bool H9Faction_IsUp()
 {
-	return s_md.open || s_bank.open;
+	return s_md.open || s_bank.open || s_rank.open;
 }
 
 void H9Bank_Tell(bool panels)
@@ -429,13 +495,16 @@ void H9Bank_Tell(bool panels)
 	const char* want = panels && BankWanted() ? "1" : "0";
 	if (s_cvBankInfo && (!s_cvBankInfo->string || 0 != strcmp(s_cvBankInfo->string, want)))
 		gEngfuncs.Cvar_Set("_h9bank", want);
+	want = panels && RanksWanted() ? "1" : "";
+	if (s_cvRankInfo && (!s_cvRankInfo->string || 0 != strcmp(s_cvRankInfo->string, want)))
+		gEngfuncs.Cvar_Set("_h9rank", want);
 }
 
 bool H9Faction_Window(int& x, int& y, int& w, int& h)
 {
-	if (s_bank.open)
+	if (s_bank.open || s_rank.open)
 	{
-		const arpinv::IRect r = s_bankUi.Rect(s_bank, ScreenWidth, ScreenHeight);
+		const arpinv::IRect r = s_bank.open ? s_bankUi.Rect(s_bank, ScreenWidth, ScreenHeight) : s_rankUi.Rect(s_rank, ScreenWidth, ScreenHeight);
 		x = r.x;
 		y = r.y;
 		w = r.w;
@@ -461,9 +530,7 @@ void H9Faction_HandleMouse(int buttons)
 	if (InventoryFirst())
 	{
 		s_iPrevButtons = buttons;
-		s_ui.Release();
-		s_bankUi.Release();
-		KeepPlaces();
+		ReleaseAll();
 		H9ArpInv_Buttons(buttons);
 		return;
 	}
@@ -477,13 +544,11 @@ void H9Faction_HandleMouse(int buttons)
 	int mx = 0, my = 0;
 	IN_GetMousePos(&mx, &my);
 	if (!(buttons & 1))
-	{
-		s_ui.Release();
-		s_bankUi.Release();
-		KeepPlaces();
-	}
+		ReleaseAll();
 	if (pressed && s_bank.open)
 		s_bankUi.Press(s_bank, mx, my);
+	else if (pressed && s_rank.open)
+		s_rankUi.Press(s_rank, mx, my);
 	else if (pressed)
 		s_ui.Press(s_md, mx, my);
 	ProcessUi();
@@ -516,6 +581,17 @@ bool H9Faction_KeyInput(bool down, int keynum)
 				s_bankUi.Back();
 			else
 				s_bankUi.wantClose = true;
+			ProcessUi();
+		}
+		return true;
+	}
+	if (s_rank.open)
+	{
+		if (keynum != K_ESCAPE)
+			return false;
+		if (down)
+		{
+			s_rankUi.wantClose = true;
 			ProcessUi();
 		}
 		return true;

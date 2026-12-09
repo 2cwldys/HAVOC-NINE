@@ -1,5 +1,6 @@
 #include <amxmodx>
 #include <amxmisc>
+#include <fakemeta>
 #include <sqlx>
 #include <ApolloRP>
 #include <ApolloRP_Chat>
@@ -29,7 +30,8 @@ enum _:RANK
 {
 	RK_SIDE,
 	RK_NEED,
-	RK_JOB[33]
+	RK_JOB[33],
+	RK_LADDER[33]           // on a line that begins a ladder: its name, or nothing
 }
 
 new g_Rank[RK_MAX][RANK],g_Ranks
@@ -42,6 +44,7 @@ new p_Again
 new p_Civil
 new p_Strikes
 new p_Days
+new p_Window
 
 new g_Rep[MAX_PLAYERS + 1][RK_SIDES + 1]
 new g_Strikes[MAX_PLAYERS + 1][RK_SIDES + 1]
@@ -59,6 +62,22 @@ new bool:g_TableMade
 new g_MenuSide[MAX_PLAYERS + 1]
 new Float:g_MenuFrom[MAX_PLAYERS + 1][3]                // where he stood when the list was opened: it is a recruiter's
 
+enum _:WIN
+{
+	W_FLAGS,
+	W_REP,
+	W_OWN,
+	W_STRIKES,
+	W_EVERY,
+	W_HOURS,
+	W_JOB
+}
+
+new g_MsgRank                                           // H9RankWin
+new bool:g_WinUp[MAX_PLAYERS + 1]
+new g_WinWas[MAX_PLAYERS + 1][WIN]                      // what his window shows
+new Float:g_WinCmd[MAX_PLAYERS + 1]
+
 public plugin_init()
 {
 	ARP_RegisterPlugin("H9 Ranks","1.0","H9","Reputation with the Republic and the Insurrection, and the ranks it opens")
@@ -74,6 +93,10 @@ public plugin_init()
 	p_Civil = register_cvar("arp_h9_ranks_innocent","5")
 	p_Strikes = register_cvar("arp_h9_ranks_strikes","3")
 	p_Days = register_cvar("arp_h9_ranks_days","3")
+	// 1: the ranks open as a window in a game that draws it. 0: the menu
+	p_Window = register_cvar("arp_h9_ranks_window","0")
+	g_MsgRank = engfunc(EngFunc_RegUserMsg,"H9RankWin",-1)
+	register_clcmd("h9rank","CmdRankWindow")
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
@@ -93,10 +116,14 @@ public client_putinserver(id)
 	rank_clear(id)
 
 public client_disconnected(id)
+{
+	win_shut(id,false)
 	rank_clear(id)
+}
 
 rank_clear(id)
 {
+	win_shut(id,true)
 	g_Seq[id]++
 	g_Loaded[id] = false
 	g_CharKey[id][0] = 0
@@ -123,7 +150,8 @@ bool:person(id)
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- ranks.ini
 
-// the map's own file, or the one for every map:  republic "Enforcer I" 10  and  insurgency "Rebel I" 10, the lowest rank of a ladder first; a line that needs 0 begins a ladder
+// the map's own file, or the one for every map:  republic "Enforcer I" 10  and  insurgency "Rebel I" 10, the lowest rank of a ladder first; a line that needs 0 begins a ladder,
+// and a fourth word there is the ladder's name
 ranks_read()
 {
 	new dir[128],map[64],path[200]
@@ -138,7 +166,7 @@ ranks_read()
 	if(!file)
 		return
 
-	new line[160],word[16],job[33],need[16]
+	new line[160],word[16],job[33],need[16],ladder[33]
 	while(!feof(file) && g_Ranks < RK_MAX)
 	{
 		line[0] = 0
@@ -150,7 +178,8 @@ ranks_read()
 		word[0] = 0
 		job[0] = 0
 		need[0] = 0
-		new side = parse(line,word,15,job,32,need,15) < 3 || !is_str_num(need) ? 0 : equali(word,"republic") ? 1 : equali(word,"insurgency") ? 2 : 0
+		ladder[0] = 0
+		new side = parse(line,word,15,job,32,need,15,ladder,32) < 3 || !is_str_num(need) ? 0 : equali(word,"republic") ? 1 : equali(word,"insurgency") ? 2 : 0
 		if(!side)
 		{
 			log_amx("[ARP] ranks.ini: this line is left out: %s",line)
@@ -160,6 +189,7 @@ ranks_read()
 		g_Rank[g_Ranks][RK_SIDE] = side
 		g_Rank[g_Ranks][RK_NEED] = clamp(str_to_num(need),0,RK_MOST)
 		copy(g_Rank[g_Ranks][RK_JOB],32,job)
+		copy(g_Rank[g_Ranks][RK_LADDER],32,ladder[0] == ';' ? "" : ladder)
 		g_Ranks++
 	}
 	fclose(file)
@@ -383,6 +413,11 @@ public H9Rank_Menu(id,side)
 		return 0
 	}
 
+	g_MenuSide[id] = side
+	get_user_origin_f(id,g_MenuFrom[id])
+	if(win_open(id))
+		return 1
+
 	new title[64],line[96],info[4],now = rank_of(id,side),bool:mine = ARP_H9_SideOf(id) == side
 	formatex(title,63,"Ranks - your reputation: %d",g_Rep[id][side])
 
@@ -403,8 +438,6 @@ public H9Rank_Menu(id,side)
 		menu_additem(menu,line,info)
 	}
 
-	g_MenuSide[id] = side
-	get_user_origin_f(id,g_MenuFrom[id])
 	arpvgui_menu_display(id,menu,"arprank.list",title,"RankMenuHandle")
 
 	return 1
@@ -426,33 +459,250 @@ public RankMenuHandle(id,menu,item)
 		pick = str_to_num(info)
 	}
 	menu_destroy(menu)
+	rank_pick(id,pick)
 
-	new side = g_MenuSide[id],Float:at[3]
-	if(pick < 0 || pick >= g_Ranks || !person(id) || !is_user_alive(id) || !get_pcvar_num(p_On) || g_Rank[pick][RK_SIDE] != side)
-		return PLUGIN_HANDLED
+	return PLUGIN_HANDLED
+}
 
+// whether he still stands where the list was opened for him
+bool:rank_here(id)
+{
+	if(!get_pcvar_num(p_On) || !person(id) || !is_user_alive(id) || !g_MenuSide[id])
+		return false
+
+	new Float:at[3]
 	get_user_origin_f(id,at)
-	if(get_distance_f(at,g_MenuFrom[id]) > 150.0)
-		return PLUGIN_HANDLED
+
+	return get_distance_f(at,g_MenuFrom[id]) <= 150.0
+}
+
+// what the list has to say: in chat, and in the window
+rank_say(id,bool:refused,const text[],any:...)
+{
+	new line[160]
+	vformat(line,159,text,4)
+	ARP_ClientPrint(id,"%s",line)
+	if(!g_WinUp[id])
+		return
+
+	message_begin(MSG_ONE,g_MsgRank,_,id)
+	write_byte(4)
+	write_byte(refused)
+	write_string(line)
+	message_end()
+}
+
+// he wants the rank of this line of ranks.ini, from the menu or from the window
+rank_pick(id,pick)
+{
+	new side = g_MenuSide[id]
+	if(pick < 0 || pick >= g_Ranks || !rank_here(id) || g_Rank[pick][RK_SIDE] != side)
+		return
 
 	new now = rank_of(id,side),job = job_by_name(g_Rank[pick][RK_JOB]),name[33],authid[36]
 	if(ARP_H9_SideOf(id) != side)
-		ARP_ClientPrint(id,"The ranks are for members. Join first.")
+		rank_say(id,true,"The ranks are for members. Join first.")
 	else if(now == pick)
-		ARP_ClientPrint(id,"You are %s already.",g_Rank[pick][RK_JOB])
+		rank_say(id,true,"You are %s already.",g_Rank[pick][RK_JOB])
 	else if(now < 0)
-		ARP_ClientPrint(id,"Your rank was given to you by your superiors. Only they can change it.")
+		rank_say(id,true,"Your rank was given to you by your superiors. Only they can change it.")
 	else if(g_Rep[id][side] < g_Rank[pick][RK_NEED])
-		ARP_ClientPrint(id,"%s needs a reputation of %d. Yours is %d. Kill who your faction wants, and its enemies.",g_Rank[pick][RK_JOB],g_Rank[pick][RK_NEED],g_Rep[id][side])
+		rank_say(id,true,"%s needs a reputation of %d. Yours is %d. Kill who your faction wants, and its enemies.",g_Rank[pick][RK_JOB],g_Rank[pick][RK_NEED],g_Rep[id][side])
 	else if(job > 0)
 	{
 		ARP_SetUserJobId(id,job)
 		ARP_SaveUser(id)
 		get_user_name(id,name,32)
 		get_user_authid(id,authid,35)
-		ARP_ClientPrint(id,"You are %s now.",g_Rank[pick][RK_JOB])
+		rank_say(id,false,"You are %s now.",g_Rank[pick][RK_JOB])
 		ARP_Log("Ranks: ^"%s<%d><%s><>^" becomes %s (reputation ^"%d^")",name,get_user_userid(id),authid,g_Rank[pick][RK_JOB],g_Rep[id][side])
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------- the window
+//
+// A game that draws it (its userinfo key _h9rank is 1; reTS\cl_dll\h9_rank_ui.h) gets the ladders in the message H9RankWin and answers with the client command "h9rank". Every other game
+// has the menu. Both take a rank with rank_pick. The message, its first byte the op:
+//   1 LINES   byte (1: the first of a new list), byte how many, then each: byte its line in ranks.ini, byte its ladder, long the reputation it needs, long its pay an hour, string the job
+//   2 LADDER  byte the ladder, string its name
+//   3 STATE   byte flags (1 the credit sign, 2 he is a member, 4 the window comes up), long reputation, byte the line that is his rank (255: none is), byte innocents killed, byte how many
+//             cost a rank (0: none do), short hours until a dismissed member is taken back, string the side, string his job
+//   4 NOTE    byte (1: refused), string
+//   5 CLOSE
+// h9rank take <line>, close
+
+#define WIN_TASK 42700
+#define WIN_LINES 4             // in a message: it has 192 bytes, a line at most 43
+
+bool:win_uses(id)
+{
+	new key[4]
+	if(g_MsgRank < 1 || !get_pcvar_num(p_Window) || !person(id))
+		return false
+
+	get_user_info(id,"_h9rank",key,3)
+
+	return str_to_num(key) > 0
+}
+
+// the window comes up with the side of g_MenuSide; false: his game has none
+bool:win_open(id)
+{
+	if(!win_uses(id))
+		return false
+
+	win_list(id,g_MenuSide[id])
+	g_WinUp[id] = true
+	win_state(id,4)
+	remove_task(id + WIN_TASK)
+	set_task(1.0,"WinTick",id + WIN_TASK,_,_,"b")
+
+	return true
+}
+
+win_shut(id,bool:tell)
+{
+	if(!g_WinUp[id])
+		return
+
+	g_WinUp[id] = false
+	remove_task(id + WIN_TASK)
+	if(!tell || !is_user_connected(id))
+		return
+
+	message_begin(MSG_ONE,g_MsgRank,_,id)
+	write_byte(5)
+	message_end()
+}
+
+// the ranks of a side that this map has
+win_list(id,side)
+{
+	new line[RK_MAX],ladder[RK_MAX],pay[RK_MAX],num,at = -1
+	for(new i,job;i < g_Ranks;i++)
+	{
+		if(g_Rank[i][RK_SIDE] != side)
+			continue
+		if(at < 0 || !g_Rank[i][RK_NEED] || g_Rank[i - 1][RK_SIDE] != side)
+			at++
+		if((job = job_by_name(g_Rank[i][RK_JOB])) < 1)
+			continue
+		line[num] = i
+		ladder[num] = at
+		pay[num++] = ARP_H9_PerHour(ARP_GetJobSalary(job))
+	}
+
+	for(new from;from < num || !from;from += WIN_LINES)
+	{
+		new to = min(from + WIN_LINES,num)
+		message_begin(MSG_ONE,g_MsgRank,_,id)
+		write_byte(1)
+		write_byte(from ? 0 : 1)
+		write_byte(to - from)
+		for(new i = from;i < to;i++)
+		{
+			write_byte(line[i])
+			write_byte(ladder[i])
+			write_long(g_Rank[line[i]][RK_NEED])
+			write_long(pay[i])
+			write_string(g_Rank[line[i]][RK_JOB])
+		}
+		message_end()
+	}
+
+	at = -1
+	for(new i;i < g_Ranks;i++)
+	{
+		if(g_Rank[i][RK_SIDE] != side)
+			continue
+		if(at < 0 || !g_Rank[i][RK_NEED] || g_Rank[i - 1][RK_SIDE] != side)
+			at++
+		if(g_Rank[i][RK_NEED] || !g_Rank[i][RK_LADDER])
+			continue
+
+		message_begin(MSG_ONE,g_MsgRank,_,id)
+		write_byte(2)
+		write_byte(at)
+		write_string(g_Rank[i][RK_LADDER])
+		message_end()
+	}
+}
+
+// what the window shows of him, when it is something else than before
+win_state(id,flags)
+{
+	new side = g_MenuSide[id],now[WIN],title[40],job[33],same
+	new bool:member = ARP_H9_SideOf(id) == side,own = member ? rank_of(id,side) : -1
+	now[W_FLAGS] = flags | (arp_credit_sign(id) ? 1 : 0) | (member ? 2 : 0)
+	now[W_REP] = g_Rep[id][side]
+	now[W_OWN] = own < 0 ? 255 : own
+	now[W_STRIKES] = get_systime() - g_StrikeAt[id][side] >= max(get_pcvar_num(p_Days),1) * 86400 ? 0 : min(g_Strikes[id][side],255)
+	now[W_EVERY] = clamp(get_pcvar_num(p_Strikes),0,255)
+	now[W_HOURS] = min((H9Rank_Refused(id,side) + 3599) / 3600,32767)
+	now[W_JOB] = ARP_GetUserJobId(id)
+	while(same < WIN && now[same] == g_WinWas[id][same])
+		same++
+	if(same == WIN)
+		return
+
+	g_WinWas[id] = now
+	g_WinWas[id][W_FLAGS] &= ~4
+	side_title(side,title,39)
+	ARP_GetJobName(now[W_JOB],job,32)
+
+	message_begin(MSG_ONE,g_MsgRank,_,id)
+	write_byte(3)
+	write_byte(now[W_FLAGS])
+	write_long(now[W_REP])
+	write_byte(now[W_OWN])
+	write_byte(now[W_STRIKES])
+	write_byte(now[W_EVERY])
+	write_short(now[W_HOURS])
+	write_string(title)
+	write_string(job)
+	message_end()
+}
+
+// once a second while the window is open: he has walked away, or something has changed
+public WinTick(task)
+{
+	new id = task - WIN_TASK
+	if(!rank_here(id) || !win_uses(id))
+		win_shut(id,true)
+	else
+		win_state(id,0)
+}
+
+public CmdRankWindow(id)
+{
+	if(!g_WinUp[id])
+		return PLUGIN_HANDLED
+
+	new what[8],arg[8],Float:now = get_gametime()
+	read_argv(1,what,7)
+	read_argv(2,arg,7)
+	if(equal(what,"close"))
+	{
+		win_shut(id,false)
+
+		return PLUGIN_HANDLED
+	}
+
+	if(!rank_here(id))
+	{
+		win_shut(id,true)
+
+		return PLUGIN_HANDLED
+	}
+
+	// ten a second at most
+	if(!equal(what,"take") || !arg[0] || !is_str_num(arg) || (now - g_WinCmd[id] < 0.1 && now >= g_WinCmd[id]))
+		return PLUGIN_HANDLED
+
+	g_WinCmd[id] = now
+	rank_pick(id,str_to_num(arg))
+	if(g_WinUp[id])
+		win_state(id,0)
 
 	return PLUGIN_HANDLED
 }
