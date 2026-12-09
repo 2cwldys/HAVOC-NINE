@@ -141,6 +141,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_hunters_near",H9OFF_DETAIL},
 	{"arp_h9_hunters_far",H9OFF_DETAIL},
 	{"arp_h9_hunters_wait",H9OFF_DETAIL},
+	{"arp_h9_hunters_again",H9OFF_DETAIL},
 	{"arp_h9_claim_secs",H9OFF_DETAIL},
 	{"arp_h9_cops_pro",H9OFF_DETAIL},
 	{"arp_h9_deathloot_time",H9OFF_DETAIL},

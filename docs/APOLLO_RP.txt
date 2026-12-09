@@ -612,7 +612,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_civil, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
     arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_reward, arp_h9_wanted_sink.
     Patrols' law: arp_h9_law_contraband, arp_h9_law_dealers, arp_h9_law_fine, arp_h9_law_maps, arp_h9_law_take.
-    Soldiers: arp_h9_follow, arp_h9_hunters, arp_h9_hunters_all, arp_h9_hunters_far, arp_h9_hunters_near, arp_h9_hunters_wait.
+    Soldiers: arp_h9_follow, arp_h9_hunters, arp_h9_hunters_all, arp_h9_hunters_far, arp_h9_hunters_near, arp_h9_hunters_wait, arp_h9_hunters_again.
     Prices: arp_h9_market, arp_h9_market_every, arp_h9_market_fixed, arp_h9_market_max, arp_h9_market_min, arp_h9_market_trade, arp_h9_npcmove, arp_h9_shopbuy.
     Adventure: arp_h9_adventure, arp_h9_adventure_guns, arp_h9_adventure_teams.
     Central: arp_h9_central_grace, arp_h9_central_leavetime, arp_h9_central_notice, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor.

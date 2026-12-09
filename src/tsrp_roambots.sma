@@ -388,6 +388,7 @@
 #define RB_HUNT_TRIES 40
 #define RB_HUNT_LOST 30.0
 #define RB_HUNT_AGAIN 5.0
+#define RB_HUNT_EARLY 20.0 // seconds before a wave its bots are asked for
 // FOLLOW, the numbers ts_matchmode has in its code: the steps of a second; the seconds out of formation after which a bot is put beside its player, and how far from
 // him; within how many units of him it is pushed away, how fast and for how long; the reach of .unstick and the seconds between two
 #define RB_TASK_FOLLOW 73425
@@ -568,6 +569,8 @@ new Float:g_hurt_at[RB_SLOTS];
 // Insurrection) whether he is hunted, has been told, and when the next hunters may come; the hunters wanted of each kind of bot
 new g_hunts[RB_SLOTS], Float:g_hunt_seen[RB_SLOTS];
 new bool:g_hunt_on[RB_SLOTS][2], bool:g_hunt_told[RB_SLOTS][2], Float:g_hunt_next[RB_SLOTS][2];
+// the hunters of the wave that are still to come for each player and faction; -1: no wave now, the next one comes at g_hunt_next
+new g_hunt_wave[RB_SLOTS][2];
 new g_hunt_want[RB_KINDS], bool:g_hunt_any;
 // FOLLOW: the player a bot goes with and when it saw him last, and what RCBot has been told
 new g_follow[RB_SLOTS], g_follow_now[RB_PAIRS_LEN];
@@ -4444,6 +4447,7 @@ public fw_client_disconnect(id)
 	for (new side = 0; side < 2; side++)
 	{
 		g_hunt_on[id][side] = false;
+		g_hunt_wave[id][side] = -1;
 	}
 	g_halt_ready[id] = 0.0;
 	g_seize_ready[id] = 0.0;
@@ -6000,10 +6004,11 @@ law_end(id, bool:hush = true)
  * to him, and fights him and whoever attacks it. One that has not seen him for RB_HUNT_LOST seconds, is left far behind or is stuck is put near
  * him again, unseen. He is told once, by the first one.
  *
- * Killed, a hunter comes back as any bot of its faction, and the next ones come arp_h9_hunters_wait seconds later. The hunt ends when he dies, is
- * cuffed or jailed, puts on a disguise, leaves, or has fewer stars: its hunters are ordinary bots of their faction again, and those beyond its
- * count leave when nobody sees them, at once when players need the slots (keep_count). Back at five stars or on his feet he has
- * arp_h9_hunters_wait seconds before the next hunt.
+ * They come in WAVES of arp_h9_hunters. Killed, a hunter comes back as any bot of its faction and nobody takes his place. When he has killed
+ * the whole wave he is told, the bots that came for it are no longer wanted and leave when nobody sees them (keep_count), and the next wave
+ * comes arp_h9_hunters_again seconds later, while he still has five stars. The hunt ends when he dies, is cuffed or jailed, puts on a disguise,
+ * leaves, or has fewer stars: its hunters are ordinary bots of their faction again, and those beyond its count leave the same way. Back at
+ * five stars or on his feet he has arp_h9_hunters_wait seconds before the next hunt.
  */
 
 /// How many hunters of a faction are after a player.
@@ -6193,6 +6198,11 @@ bool:hunt_start(player, kind)
 	}
 	g_hunts[pick] = player;
 	g_n_hunters++;
+	new w = kind - RB_FACTION_MSR;
+	if (g_hunt_wave[player][w] > 0)
+	{
+		g_hunt_wave[player][w]--;
+	}
 	target_set(pick, player);
 	factions_publish();
 
@@ -6240,15 +6250,20 @@ hunt_over(player, kind)
 	}
 }
 
-/// A hunter has died: the next ones come after arp_h9_hunters_wait seconds.
+/// A hunter has died. The last of a wave: the wave is beaten, and the next comes after arp_h9_hunters_again seconds.
 hunt_down(id)
 {
-	new player = g_hunts[id], side = g_faction[id] - RB_FACTION_MSR, Float:now = get_gametime();
+	new player = g_hunts[id], kind = g_faction[id], side = kind - RB_FACTION_MSR;
 	g_hunts[id] = 0;
 	g_n_hunt_killed++;
-	if (side >= 0 && side < 2 && now >= g_hunt_next[player][side])
+	if (side >= 0 && side < 2 && player >= 1 && player <= g_maxplayers && g_hunt_wave[player][side] == 0 && !hunt_count(player, kind))
 	{
-		g_hunt_next[player][side] = now + get_cvar_float("arp_h9_hunters_wait");
+		g_hunt_wave[player][side] = -1;
+		g_hunt_next[player][side] = get_gametime() + get_cvar_float("arp_h9_hunters_again");
+		if (is_user_connected(player))
+		{
+			client_print(player, print_center, kind == RB_FACTION_MSR ? "You have beaten the Republic's hunters.^nThey will come for you again." : "You have beaten the Insurrection's hunters.^nThey will come for you again.");
+		}
 	}
 	factions_publish();
 }
@@ -6285,6 +6300,10 @@ hunt_tick()
 				// not at once when he is back on his feet
 				g_hunt_next[p][side] = now + wait;
 			}
+			if (on != g_hunt_on[p][side])
+			{
+				g_hunt_wave[p][side] = -1;
+			}
 			if (on && !g_hunt_on[p][side])
 			{
 				g_hunt_told[p][side] = false;
@@ -6295,10 +6314,16 @@ hunt_tick()
 			{
 				continue;
 			}
-			new want = max(min(most, left), 0);
+			new want = max(min(most, left), 0), have = hunt_count(p, kind);
 			left -= want;
-			g_hunt_want[kind] += want;
-			if (!moved && now >= g_hunt_next[p][side] && hunt_count(p, kind) < want)
+			if (g_hunt_wave[p][side] < 0 && now >= g_hunt_next[p][side])
+			{
+				g_hunt_wave[p][side] = max(want - have, 0); // a wave begins
+				g_hunt_told[p][side] = false;
+			}
+			// the bots of a wave, and those of the next one a little before it, so that they have joined by then
+			g_hunt_want[kind] += g_hunt_wave[p][side] >= 0 ? g_hunt_wave[p][side] + have : (now >= g_hunt_next[p][side] - RB_HUNT_EARLY ? want : have);
+			if (!moved && g_hunt_wave[p][side] > 0 && now >= g_hunt_next[p][side])
 			{
 				moved = hunt_start(p, kind);
 			}

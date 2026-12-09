@@ -128,6 +128,7 @@ public plugin_init()
 	register_cvar("arp_h9_hunters_near","800")
 	register_cvar("arp_h9_hunters_far","2000")
 	register_cvar("arp_h9_hunters_wait","60")
+	register_cvar("arp_h9_hunters_again","300")
 
 	// .follow, which tsrp_roambots hears
 	register_cvar("arp_h9_follow","0")

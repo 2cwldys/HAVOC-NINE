@@ -234,7 +234,7 @@
    Searches     arp_h9_law_take 1 (plugin 0): a patrol's search takes what it fines for, unlicensed weapons and contraband. docs\ARP_WANTED.txt 4.
    Soldiers     arp_h9_follow 1 (plugin 0): .follow, .unfollow and .unstick, with tsm_squad_* of the match modes. arp_h9_hunters 3 (plugin 0: none): how many soldiers at once hunt a player with five stars;
                 arp_h9_hunters_all 6 on the whole server, from arp_h9_hunters_near 800 to arp_h9_hunters_far 2000 units of way off, again after
-                arp_h9_hunters_wait 60 seconds. docs\ARP_WANTED.txt.
+                arp_h9_hunters_wait 60 seconds, in waves, the next arp_h9_hunters_again 300 seconds after one is beaten. docs\ARP_WANTED.txt.
    Claimant     arp_h9_claimant_job "Chief of Protection", arp_h9_claimant_right "pqr" (plugin "" each): the job and the hiring letters of whoever claimed a town the Proletarians hold.
    Bots         arp_h9_bot_jobs "Soldier;Insurgent;Laborer" (plugin "": Unemployed): the job a bot's plaque names, by its team. Display only.
    Central      arp_h9_central 1: characters and ARP admins of HAVOC 9's central database, on a server havoc9.org authenticates; 0 is the server's own (docs\ARP_CENTRAL.txt).

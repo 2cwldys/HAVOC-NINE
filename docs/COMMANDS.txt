@@ -2905,7 +2905,10 @@
    arp_h9_hunters_far  (cvar, default 2000; configs\arp\arp.cfg)
        The most way from where a hunter appears to him.
    arp_h9_hunters_wait  (cvar, default 60; configs\arp\arp.cfg)
-       Seconds before the next ones come when he has killed one, and before a hunt when he is back on his feet.
+       Seconds before a hunt begins when he has five stars again or is back on his feet.
+   arp_h9_hunters_again  (cvar, default 300; configs\arp\arp.cfg)
+       The hunters come in waves of arp_h9_hunters. When he has killed a whole wave its bots leave, and the next wave comes so many seconds
+       later, while he still has five stars.
    arp_h9_follow  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: .follow, .unfollow and .unstick command the soldiers of one's own faction, and the bots of an adventure map. 0: they are ordinary words. The plugin's own default is 0.
    .follow, .squad  (chat)

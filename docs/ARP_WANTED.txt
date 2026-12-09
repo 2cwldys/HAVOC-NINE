@@ -53,7 +53,8 @@ What is no crime:
    They do not stop, search or cuff you any more then, whatever you do: they shoot. A search that is under way when your bounty gets that
    high ends at once.
  * At five stars with the Republic or the Insurrection its soldiers hunt you (arp_h9_hunters): they appear near you, out of sight, run to
-   you and fight until you are dead. You are told once. Kill one and the next comes after arp_h9_hunters_wait seconds. It ends when
+   you and fight until you are dead. You are told once. They come in waves: kill the whole wave and you are told, the soldiers that came
+   for it leave, and the next wave comes arp_h9_hunters_again seconds later. It ends when
    you die, are cuffed or jailed, put on a disguise, or have fewer than five stars.
  * A disguise hides you from all of this.
  * While you are cuffed or in jail no bot attacks you, and the faction that holds you, or has a bounty on you, cannot hurt you.
@@ -133,7 +134,8 @@ In configs\arp\arp.cfg:
    arp_h9_hunters 0             how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3
    arp_h9_hunters_all 6         the most on the whole server
    arp_h9_hunters_near 800, arp_h9_hunters_far 2000   the way from where one appears to him, at least and at most
-   arp_h9_hunters_wait 60       seconds before the next ones
+   arp_h9_hunters_wait 60       seconds before a hunt, at five stars again or back on his feet
+   arp_h9_hunters_again 300     seconds from a beaten wave to the next one
    arp_h9_follow 0              1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1
    arp_h9_wanted_own 1          1: hurting one's own faction counts as well; 0: it does not
    arp_h9_law_fine 500          the fine for each thing
