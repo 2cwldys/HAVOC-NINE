@@ -172,4 +172,13 @@ describe("central ships that travel", () => {
     assert.ok(r.json.ships.some((x) => x.id === sh.id && x.bay === 1));
     assert.deepEqual(r.json.trips, []);
   });
+
+  test("the servers that are open, for the way back from an adventure", async () => {
+    await on(B);
+    assert.equal((await port(B)).status, 200);
+    const r = await call(t, "arp/servers", A, { id: id("Neo", A), slot: 1 });
+    assert.equal(r.status, 200, r.text);
+    assert.ok(r.json.servers.some((x) => x.server === B && x.name === "Port" && x.map === MAP));
+    assert.ok(!r.json.servers.some((x) => x.server === A));
+  });
 });

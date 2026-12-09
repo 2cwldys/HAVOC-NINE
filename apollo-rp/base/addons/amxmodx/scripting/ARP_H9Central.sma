@@ -156,7 +156,7 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS }
 
 public plugin_precache()
 {
@@ -3376,6 +3376,61 @@ public H9Central_Ports(id, ship, const json[])
 	ports_end(id, ship, 0)
 }
 
+// The roleplay servers he may go to from here (the servers havoc9.org lists as open ports): the gate's "Return" asks for them (ARP_H9Gate). H9Gate_ServersEnd(id, code) when it has answered.
+public H9Central_Servers(id)
+{
+	if (ship_call(id))
+	{
+		app_raw("}")
+		if (post_call(id, CALL_SERVERS, "/arp/servers"))
+			return
+	}
+	servers_end(id, 0)
+}
+
+bool:gate_begin(const func[])
+	return runs("ARP_H9Gate.amxx") && callfunc_begin(func, "ARP_H9Gate.amxx") == 1
+
+servers_end(id, code)
+{
+	if (!id || !gate_begin("H9Gate_ServersEnd"))
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(code)
+	callfunc_end()
+}
+
+servers_answer(id, EzJSON:root)
+{
+	new address[32], name[48], map[33], n[2]
+	if (gate_begin("H9Gate_ServersBegin"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+	new EzJSON:list = ezjson_object_get_value(root, "servers")
+	new count = ezjson_array_get_count(list)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:p = ezjson_array_get_value(list, i)
+		ezjson_object_get_string(p, "server", address, charsmax(address))
+		ezjson_object_get_string(p, "name", name, charsmax(name))
+		ezjson_object_get_string(p, "map", map, charsmax(map))
+		n[0] = ezjson_object_get_number(p, "humans")
+		n[1] = ezjson_object_get_number(p, "max")
+		ezjson_free(p)
+		if (!gate_begin("H9Gate_ServersAdd"))
+			continue
+		callfunc_push_int(id)
+		callfunc_push_str(address, false)
+		callfunc_push_str(name, false)
+		callfunc_push_str(map, false)
+		callfunc_push_array(n, sizeof(n), false)
+		callfunc_end()
+	}
+	ezjson_free(list)
+}
+
 ports_end(id, ship, code)
 {
 	if (!id || !ships_begin("H9Ships_PortsEnd"))
@@ -3720,6 +3775,12 @@ ship_answer(id, what, code, const err[], EzJSON:root, a, b)
 			if (id && code == 200)
 				ports_answer(id, root)
 			ports_end(id, a, code)
+		}
+		case CALL_SERVERS:
+		{
+			if (id && code == 200)
+				servers_answer(id, root)
+			servers_end(id, code)
 		}
 		case CALL_DEPART:
 			departed(a, code, err)

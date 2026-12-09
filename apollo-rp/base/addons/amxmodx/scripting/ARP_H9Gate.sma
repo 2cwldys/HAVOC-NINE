@@ -16,6 +16,12 @@
 //
 // It is the way into an adventure match from a city, as a ship is, without the ship. The adventure maps go on from one to the next as they always did.
 //
+// THE WAY BACK. In his own game on an adventure map that he came to by a gate (the menu sets _h9_gate and _h9_gate_from, the server he left), /menu has "Return to the hive". It asks
+// havoc9.org for the roleplay servers that are open (ARP_H9Central: H9Central_Servers) and lists them, the one he left first; he picks one and stands still for arp_h9_ships_return
+// seconds in the transporter's light, as for "Return to ship" (that one is ARP_H9Ships' and stays in /menu beside it). Then his game goes to that server (the user message H9Go with
+// its address, which his game follows only for a server havoc9.org authenticates). He arrives where any character does. Where the gate that sent him out is, he comes out at its
+// [arrive] spot in the transporter's light, unless a ship brings him: the server notes who went through the gate (data\arp_h9_gate.txt, three days).
+//
 // gates.ini, one gate for each map:
 //   [gate]      name = Adventure Gate    origin = x y z    angle = degrees
 //   [arrive]    origin = x y z           angle = degrees   where those come out who return from an adventure (the way back is a later part)
@@ -28,6 +34,24 @@
 #define GLOW_NEAR 1500.0                 // who is sent the light
 #define GATE_REACH 150.0                 // how far from the gate he may be to confirm and to wait
 #define STILL 24.0                       // how far he may move while he waits
+#define OUT_DAYS 3                       // how long a note of somebody who went through the gate counts
+#define CAME_TASK 48198
+#define CAME_GIVE 90.0                   // seconds a returning character is waited for
+
+enum _:SRV
+{
+	V_ADDRESS[32],
+	V_NAME[40],
+	V_MAP[32],
+	V_HUMANS,
+	V_MAX
+}
+
+enum
+{
+	MODE_OUT = 0,                        // through the gate, to an adventure map
+	MODE_BACK                            // from an adventure map, to a roleplay server
+}
 
 new p_On
 new p_Wait
@@ -50,6 +74,23 @@ new bool:g_Go[MAX_PLAYERS + 1]           // he waits to go
 new Float:g_GoTill[MAX_PLAYERS + 1]
 new Float:g_GoFrom[MAX_PLAYERS + 1][3]
 new g_GoLeft[MAX_PLAYERS + 1]
+new g_GoWait[MAX_PLAYERS + 1]
+
+new bool:g_Adv                           // this is an adventure map
+new bool:g_Up                            // the gate is on, here or as the way back from an adventure map
+new p_Return                             // arp_h9_ships_return, the seconds of the stand-still hold (ARP_H9Ships)
+
+new g_Mode[MAX_PLAYERS + 1]
+new g_BackTo[MAX_PLAYERS + 1][32]
+new g_BackName[MAX_PLAYERS + 1][40]
+new Array:g_Srv[MAX_PLAYERS + 1]         // SRV: the servers he was shown
+new g_SrvAsk[MAX_PLAYERS + 1]
+
+new Array:g_OutKey                       // the characters that went through the gate, and when
+new Array:g_OutAt
+new bool:g_Came[MAX_PLAYERS + 1]
+new Float:g_CameSince[MAX_PLAYERS + 1]
+new Float:g_CameWake[MAX_PLAYERS + 1]
 
 new g_Sprite
 new g_MsgGo
@@ -74,18 +115,39 @@ public plugin_init()
 	register_menucmd(register_menuid(g_MenuName),1023,"GateKey")
 	g_MsgGo = engfunc(EngFunc_RegUserMsg,"H9Go",-1)
 
-	if(!g_Has || !h9_cfg_num("arp_h9_gate",0))
+	new map[8]
+	get_mapname(map,charsmax(map))
+	g_Adv = equali(map,"adv_",4) != 0
+
+	if(!h9_cfg_num("arp_h9_gate",0) || (!g_Has && !g_Adv))
 		return
 
+	g_Up = true
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		g_Srv[id] = ArrayCreate(SRV)
+
+	if(!g_Has)
+		return
+
+	out_load()
+	set_task(0.1,"CameTick",CAME_TASK,_,_,"b")
 	maps_scan()
 	g_Ent = ARP_RegisterNpc(g_Name,g_At,g_Angle,"","_Gate",1)
 	set_task(GLOW_EVERY,"Glow",GLOW_TASK,_,_,"b")
+}
+
+public ARP_Init()
+{
+	ARP_RegisterPlugin("H9 Gate",ARP_VERSION,"H9","The gate of a city into the adventure matches, and the way back")
+	ARP_RegisterEvent("Menu_Display","EventMenu")
+	ARP_RegisterEvent("Player_Ready","EventReady")
 }
 
 public client_disconnected(id)
 {
 	g_Go[id] = false
 	g_Pick[id] = -1
+	g_Came[id] = false
 	remove_task(GATE_TASK + id)
 }
 
@@ -93,6 +155,7 @@ public client_putinserver(id)
 {
 	g_Go[id] = false
 	g_Pick[id] = -1
+	g_Came[id] = false
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the file
@@ -398,6 +461,7 @@ public GateKey(id,key)
 	}
 
 	new wait = max(1,get_pcvar_num(p_Wait))
+	g_Mode[id] = MODE_OUT
 	g_Go[id] = true
 	g_GoTill[id] = get_gametime() + float(wait)
 	g_GoLeft[id] = wait
@@ -441,7 +505,10 @@ central_slot(id)
 wait_say(id,left,wait)
 {
 	new text[96]
-	formatex(text,charsmax(text),"Through the gate in %d^nMove to stay",left)
+	if(g_Mode[id] == MODE_BACK)
+		formatex(text,charsmax(text),"Beaming back in %d^nMove to stay",left)
+	else
+		formatex(text,charsmax(text),"Through the gate in %d^nMove to stay",left)
 	h9vgui_notice_bar(id,"gate.beam",text,left * 1000 / max(1,wait),1.6,200,160,255,-1.0,0.3)
 }
 
@@ -464,7 +531,7 @@ public GoTick(task)
 	}
 	if(!is_user_alive(id))
 	{
-		go_off(id,"The gate has lost you",255,200,120)
+		go_off(id,g_Mode[id] == MODE_BACK ? "The transporter has lost you" : "The gate has lost you",255,200,120)
 		return
 	}
 
@@ -481,12 +548,15 @@ public GoTick(task)
 		if(left != g_GoLeft[id])
 		{
 			g_GoLeft[id] = left
-			wait_say(id,left,max(1,get_pcvar_num(p_Wait)))
+			wait_say(id,left,g_Mode[id] == MODE_BACK ? max(1,g_GoWait[id]) : max(1,get_pcvar_num(p_Wait)))
 		}
 		return
 	}
 
-	go(id)
+	if(g_Mode[id] == MODE_BACK)
+		back(id)
+	else
+		go(id)
 }
 
 // His game goes to the adventure map, with the character he plays
@@ -508,9 +578,390 @@ go(id)
 	beam_flash(id)
 	client_print(id,print_center,"Through the gate to %s",g_Title[m])
 	log_amx("[ARP] gate: %N goes to %s (slot %d)",id,g_Map[m],slot)
+	out_mark(id)
 
 	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
 	write_string(to)
 	write_string(g_Title[m])
 	message_end()
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the way back
+
+// His own game, on an adventure map, which he came to by a gate (the menu left _h9_gate and _h9_gate_from)
+bool:return_ok(id)
+{
+	if(!g_Up || !g_Adv || id != 1 || is_dedicated_server() || !is_user_connected(id) || is_user_bot(id))
+		return false
+
+	return cvar_exists("_h9_gate") && get_cvar_num("_h9_gate") == 1
+}
+
+// The server he left, "" when the menu did not know one
+gate_from(out[],len)
+{
+	out[0] = 0
+	if(cvar_exists("_h9_gate_from"))
+		get_cvar_string("_h9_gate_from",out,len)
+	if(equal(out,"-"))
+		out[0] = 0
+}
+
+back_seconds()
+{
+	if(!p_Return)
+		p_Return = get_cvar_pointer("arp_h9_ships_return")
+
+	return p_Return ? max(0,get_pcvar_num(p_Return)) : 30
+}
+
+public EventMenu(const name[],const data[],len)
+{
+	#pragma unused name,len
+
+	new id = data[0]
+	if(id >= 1 && id <= MAX_PLAYERS && return_ok(id))
+		ARP_AddMenuItem(id,"Return to the hive","CmdReturn")
+
+	return PLUGIN_CONTINUE
+}
+
+// /menu, Return to the hive: havoc9.org says which servers are open
+public CmdReturn(id)
+{
+	if(!return_ok(id) || !is_user_alive(id))
+		return PLUGIN_HANDLED
+
+	if(g_Go[id])
+	{
+		say(id,"You are on your way. Move to stay.")
+		return PLUGIN_HANDLED
+	}
+
+	new now = get_systime()
+	if(now < g_SrvAsk[id])
+	{
+		say(id,"One moment.")
+		return PLUGIN_HANDLED
+	}
+
+	g_SrvAsk[id] = now + 3
+	ArrayClear(g_Srv[id])
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Servers","ARP_H9Central.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+		say(id,"Asking HAVOC 9 which servers are open...")
+	}
+	else
+		H9Gate_ServersEnd(id,0)
+
+	return PLUGIN_HANDLED
+}
+
+// ARP_H9Central: the answer begins, and is given one server at a time
+public H9Gate_ServersBegin(id)
+{
+	if(id >= 1 && id <= MAX_PLAYERS && g_Up)
+		ArrayClear(g_Srv[id])
+}
+
+public H9Gate_ServersAdd(id,const address[],const name[],const map[],const n[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !address[0])
+		return
+
+	new s[SRV]
+	copy(s[V_ADDRESS],charsmax(s[V_ADDRESS]),address)
+	copy(s[V_NAME],charsmax(s[V_NAME]),name[0] ? name : address)
+	copy(s[V_MAP],charsmax(s[V_MAP]),map)
+	s[V_HUMANS] = n[0]
+	s[V_MAX] = n[1]
+	ArrayPushArray(g_Srv[id],s)
+}
+
+// 200: the list is complete. 0: nobody answered, and the one he left is all there is
+public H9Gate_ServersEnd(id,code)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !is_user_alive(id) || !return_ok(id))
+		return
+
+	new from[32],s[SRV],count = ArraySize(g_Srv[id])
+	gate_from(from,charsmax(from))
+
+	if(!count && !from[0])
+	{
+		say(id,code == 200 ? "No roleplay server is open now." : "HAVOC 9's register does not answer. Try again in a moment.")
+		return
+	}
+
+	new menu = menu_create("Return to the hive","ServerMenu"),bool:known
+	for(new i;i < count;i++)
+	{
+		ArrayGetArray(g_Srv[id],i,s)
+		if(from[0] && equal(s[V_ADDRESS],from))
+		{
+			known = true
+			server_item(menu,i,s,true)
+		}
+	}
+
+	// the one he left, when the list does not have it
+	if(from[0] && !known)
+		menu_additem(menu,"The server you came from","o")
+
+	for(new i;i < count;i++)
+	{
+		ArrayGetArray(g_Srv[id],i,s)
+		if(!from[0] || !equal(s[V_ADDRESS],from))
+			server_item(menu,i,s,false)
+	}
+
+	arpvgui_menu_display(id,menu,"arpgate.back","Return to the hive","ServerMenu")
+}
+
+server_item(menu,i,const s[SRV],bool:home)
+{
+	new info[8],text[96]
+	num_to_str(i,info,charsmax(info))
+	formatex(text,charsmax(text),"%s%s  %d/%d",s[V_NAME],home ? " (you came from here)" : "",s[V_HUMANS],s[V_MAX])
+	menu_additem(menu,text,info)
+}
+
+public ServerMenu(id,menu,item)
+{
+	if(item == MENU_EXIT || !is_user_alive(id) || !return_ok(id))
+	{
+		menu_destroy(menu)
+		return PLUGIN_HANDLED
+	}
+
+	new access,info[8],text[3],callback
+	menu_item_getinfo(menu,item,access,info,charsmax(info),text,2,callback)
+	menu_destroy(menu)
+
+	if(g_Go[id])
+		return PLUGIN_HANDLED
+
+	if(info[0] == 'o')
+	{
+		gate_from(g_BackTo[id],31)
+		copy(g_BackName[id],39,"the server you came from")
+	}
+	else
+	{
+		new s[SRV],i = str_to_num(info)
+		if(i < 0 || i >= ArraySize(g_Srv[id]))
+			return PLUGIN_HANDLED
+		ArrayGetArray(g_Srv[id],i,s)
+		copy(g_BackTo[id],31,s[V_ADDRESS])
+		copy(g_BackName[id],39,s[V_NAME])
+	}
+
+	if(!g_BackTo[id][0])
+		return PLUGIN_HANDLED
+
+	back_begin(id)
+
+	return PLUGIN_HANDLED
+}
+
+// He stands still for the seconds of "Return to ship", in the transporter's light
+back_begin(id)
+{
+	new wait = back_seconds()
+	if(wait < 1)
+	{
+		back(id)
+		return
+	}
+
+	g_Mode[id] = MODE_BACK
+	g_Go[id] = true
+	g_GoWait[id] = wait
+	g_GoTill[id] = get_gametime() + float(wait)
+	g_GoLeft[id] = wait
+	pev(id,pev_origin,g_GoFrom[id])
+	beam_fx(id,wait)
+	wait_say(id,wait,wait)
+	set_task(0.2,"GoTick",GATE_TASK + id,_,_,"b")
+}
+
+// His game goes to that server
+back(id)
+{
+	g_Go[id] = false
+	remove_task(GATE_TASK + id)
+	if(!is_user_connected(id) || !g_BackTo[id][0])
+		return
+
+	beam_flash(id)
+	client_print(id,print_center,"Beaming to %s",g_BackName[id])
+	log_amx("[ARP] gate: %N returns to %s (%s)",id,g_BackName[id],g_BackTo[id])
+
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
+	write_string(g_BackTo[id])
+	write_string(g_BackName[id])
+	message_end()
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- who went through the gate
+
+datadir_note(out[],len)
+{
+	get_datadir(out,len)
+	add(out,len,"/arp_h9_gate.txt")
+}
+
+// The characters that went through the gate, with the time, from the file. Notes older than OUT_DAYS are dropped
+out_load()
+{
+	g_OutKey = ArrayCreate(40)
+	g_OutAt = ArrayCreate(1)
+
+	new path[128],line[96],key[40],when[16]
+	datadir_note(path,charsmax(path))
+	new f = fopen(path,"rt")
+	if(!f)
+		return
+
+	new now = get_systime()
+	while(fgets(f,line,charsmax(line)))
+	{
+		trim(line)
+		if(!line[0])
+			continue
+		parse(line,key,charsmax(key),when,charsmax(when))
+		new at = str_to_num(when)
+		if(!key[0] || at + OUT_DAYS * 86400 < now)
+			continue
+		ArrayPushString(g_OutKey,key)
+		ArrayPushCell(g_OutAt,at)
+	}
+	fclose(f)
+}
+
+out_save()
+{
+	new path[128],key[40]
+	datadir_note(path,charsmax(path))
+	new f = fopen(path,"wt")
+	if(!f)
+		return
+
+	for(new i,n = ArraySize(g_OutKey);i < n;i++)
+	{
+		ArrayGetString(g_OutKey,i,key,charsmax(key))
+		fprintf(f,"^"%s^" %d^n",key,ArrayGetCell(g_OutAt,i))
+	}
+	fclose(f)
+}
+
+out_find(const key[])
+{
+	new have[40]
+	for(new i = ArraySize(g_OutKey) - 1;i >= 0;i--)
+	{
+		ArrayGetString(g_OutKey,i,have,charsmax(have))
+		if(equal(have,key))
+			return i
+	}
+
+	return -1
+}
+
+// He goes through the gate
+out_mark(id)
+{
+	new key[40]
+	ARP_GetUserKey(id,key,charsmax(key))
+	if(!key[0] || !g_OutKey)
+		return
+
+	new at = out_find(key)
+	if(at >= 0)
+	{
+		ArrayDeleteItem(g_OutKey,at)
+		ArrayDeleteItem(g_OutAt,at)
+	}
+	ArrayPushString(g_OutKey,key)
+	ArrayPushCell(g_OutAt,get_systime())
+	out_save()
+}
+
+// He is here again: true when he went through the gate of this server and came back
+bool:out_take(const key[])
+{
+	new at = out_find(key)
+	if(at < 0)
+		return false
+
+	new when = ArrayGetCell(g_OutAt,at)
+	ArrayDeleteItem(g_OutKey,at)
+	ArrayDeleteItem(g_OutAt,at)
+	out_save()
+
+	return when + OUT_DAYS * 86400 >= get_systime()
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the arrival
+
+public EventReady(const name[],const data[],len)
+{
+	#pragma unused name,len
+
+	new id = data[0]
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Has || !g_Arrive || !g_OutKey || !get_pcvar_num(p_On) || is_user_bot(id))
+		return PLUGIN_CONTINUE
+
+	new key[40]
+	ARP_GetUserKey(id,key,charsmax(key))
+	if(!key[0] || !out_take(key))
+		return PLUGIN_CONTINUE
+
+	g_Came[id] = true
+	g_CameSince[id] = get_gametime()
+	g_CameWake[id] = g_CameSince[id] + 2.5
+	return PLUGIN_CONTINUE
+}
+
+// A ship brings him aboard (ARP_H9Ships)
+bool:riding(id)
+{
+	if(is_plugin_loaded("ARP_H9Ships.amxx",true) < 0 || callfunc_begin("H9Ships_Riding","ARP_H9Ships.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	return callfunc_end() != 0
+}
+
+// He is alive and has been placed by the game: he comes out at the gate
+public CameTick()
+{
+	new Float:now = get_gametime()
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!g_Came[id])
+			continue
+		if(!is_user_connected(id) || now - g_CameSince[id] > CAME_GIVE)
+		{
+			g_Came[id] = false
+			continue
+		}
+		if(now < g_CameWake[id] || !is_user_alive(id))
+			continue
+
+		g_Came[id] = false
+		if(riding(id))
+			continue
+
+		new Float:zero[3]
+		engfunc(EngFunc_SetOrigin,id,g_ArriveAt)
+		set_pev(id,pev_velocity,zero)
+		set_pev(id,pev_v_angle,zero)
+		new Float:angles[3]
+		angles[1] = g_ArriveAngle
+		set_pev(id,pev_angles,angles)
+		set_pev(id,pev_fixangle,1)
+		beam_flash(id)
+	}
 }

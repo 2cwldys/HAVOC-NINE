@@ -3,6 +3,7 @@
 //
 //   POST /api/presence/arp/ships/port    { map, kinds: [bsp], bays: [[bay, class, x, y, z]], closed }   this server's map, as a port
 //   POST /api/presence/arp/ships/ports   { id, slot, ship, kind: { bsp, class, size: [x, y, z] } }      where that ship can go from here
+//   POST /api/presence/arp/servers       { id, slot }                                                    the open servers (the way back from an adventure)
 //   POST /api/presence/arp/ships/depart  { id, slot, ship, rev, to, kind, fuel, orbit, riders: [[member, place, x, y, z, pitch, yaw]] }
 //
 // A port is a server that havoc9.org authenticates and lists, that plays the map it named here, and that has no password.
@@ -145,6 +146,18 @@ export function createArpTravel(c) {
     // those with a free bay first, and of them the fullest
     out.sort((x, y) => (y.free > 0) - (x.free > 0) || y.humans - x.humans || (x.name < y.name ? -1 : 1));
     rc.json(200, { ok: true, ports: out.slice(0, 48) });
+  }, { csrf: false });
+
+  // The roleplay servers that are open as ports, as a list for the way back from an adventure (ARP_H9Gate): no ship, no bay, only who is there
+  router.post("/api/presence/arp/servers", async (req, res, rc) => {
+    const { server } = await serverCall(req, rc, { write: false });
+    const out = [];
+    for (const p of q.all.all(server)) {
+      const v = openPort(p);
+      if (v) out.push(v);
+    }
+    out.sort((x, y) => y.humans - x.humans || (x.name < y.name ? -1 : 1));
+    rc.json(200, { ok: true, servers: out.slice(0, 48) });
   }, { csrf: false });
 
   router.post("/api/presence/arp/ships/depart", async (req, res, rc) => {

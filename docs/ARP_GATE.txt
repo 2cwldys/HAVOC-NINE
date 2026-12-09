@@ -15,6 +15,14 @@ The adventure maps themselves go on from one to the next as they always did; the
  * It is your own game: a server can name a map of your own game and never an address. cl_h9_gatetravel 0 keeps your game on the server when the gate
    sends you out (the console says so). The browser game cannot follow.
  * With arp_h9_gate 0 the gate is not there and E at its place does nothing.
+ * THE WAY BACK. In your own game on an adventure map that you came to by the gate, /menu has "Return to the hive" (next to "Return to ship", which stays
+   ARP_H9Ships'). It asks havoc9.org which roleplay servers are open and lists them with how many are on: the one you left first, marked. Pick one and
+   stand still for arp_h9_ships_return seconds (30; 0 = at once) in the transporter's light, with the same bar as at the gate. Move, or die, and you stay.
+   At the end your game leaves for that server (only a server havoc9.org authenticates: the client refuses any other address). If havoc9.org does not
+   answer, the list holds the server you left and nothing else.
+ * THE ARRIVAL. Come back to the server that sent you out, and you stand at the gate's [arrive] spot, in the transporter's light, instead of the usual
+   place. The server remembers who went through its gate for three days (datarp_h9_gate.txt, one line a character). A ship that brings you aboard comes
+   first: you are where it puts you. Any other server places you as it always does.
 
 2. HOW IT GOES, FOR A SERVER AND A PLUGIN
 -----------------------------------------
@@ -38,19 +46,20 @@ configs\arp\maps\<map>\gates.ini. A map without one has no gate.
    [gate]     name = Adventure Gate     the name of the place, which is what its NPC is called
               origin = x y z            where it stands (a player's showpos origin works)
               angle = degrees
-   [arrive]   origin = x y z            where those come out who return from an adventure: read now, used by the way back (see 4)
+   [arrive]   origin = x y z            where those come out who return from an adventure to this server (a player's showpos origin works)
               angle = degrees
 The hive's file has both at the owner's measured spot.
 
 4. WHAT COMES AFTER (not built yet)
 -----------------------------------
- Tags (people who follow you through), "Join random", "Return to the hive" and the arrival at [arrive] are written in the plan and not in the game yet.
- This file will say so when they are.
+ Tags (people who follow you through) and "Join random" are written in the plan and not in the game yet. This file will say so when they are.
+ The way back takes you alone.
 
 5. SETTINGS (configs\arp\arp.cfg)
 ---------------------------------
    arp_h9_gate 0              1: the gate works on a map that has a gates.ini. The plugin's default is 0 (stock Apollo RP); arp.cfg has 1
    arp_h9_gate_wait 10        seconds to stand still before the game leaves
+ The way back needs no cvar of its own: it runs on adventure maps where arp_h9_gate is on, with the hold of arp_h9_ships_return (ARP_SHIPS.txt).
  Client: cl_h9_gatetravel 1 (0: your game stays when a gate sends you out). Saved.
  Engine: h9_adv_start <adv_map> [slot], restricted, run by the client DLL only.
  Tests: reTS\cl_dll\tests\h9travel_test.cpp (the words h9_travel.cpp reads: g++ -std=c++17 -I. tests/h9travel_test.cpp, or the CMake target h9travel_test).
@@ -58,3 +67,4 @@ The hive's file has both at the owner's measured spot.
 6. WHAT THE LOG SAYS
 --------------------
    [ARP] gate: <player> goes to <map> (slot <n>)       he went through
+   [ARP] gate: <player> returns to <name> (<address>)   he went back to a server

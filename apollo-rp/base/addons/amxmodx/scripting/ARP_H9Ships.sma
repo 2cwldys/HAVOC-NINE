@@ -5514,6 +5514,10 @@ public H9Ships_Has(num)
 	return i >= 0 && ship_ours(i) ? 1 : 0
 }
 
+// ARP_H9Gate: a ship is putting him aboard on this map, so the gate leaves his place to it
+public H9Ships_Riding(id)
+	return id >= 1 && id <= MAX_PLAYERS && rider_find(id) >= 0 ? 1 : 0
+
 // How many ships this server has: their holds are kept
 public H9Ships_Held()
 {
