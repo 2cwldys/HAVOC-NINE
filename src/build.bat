@@ -196,6 +196,11 @@ if exist "%SRC%h9_radio_stations.ini" (
     copy /y "%SRC%h9_radio_stations.ini" "%CONFIGS%\h9_radio_stations.ini" >nul
     if errorlevel 1 (echo [FAIL] could not sync h9_radio_stations.ini) else (echo   synced h9_radio_stations.ini)
 )
+REM h9_weather reads the countries' climates and the maps without weather from two .ini files, synced the same way.
+for %%w in (h9_weather_regions h9_weather_off) do if exist "%SRC%%%w.ini" (
+    copy /y "%SRC%%%w.ini" "%CONFIGS%\%%w.ini" >nul
+    if errorlevel 1 (echo [FAIL] could not sync %%w.ini) else (echo   synced %%w.ini)
+)
 
 REM ---- sounds into the live mod folder ---------------------------------------
 REM The wavs in sound\ are the ones the map plays and the two the plugin plays by name

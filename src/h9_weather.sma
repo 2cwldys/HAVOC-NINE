@@ -193,6 +193,15 @@ public plugin_init()
 /// The map is read before its triggers go off; where the config turns the weather on later, at the first tick after it.
 public plugin_cfg()
 {
+	// configs/h9_weather.cfg: the server's own settings
+	new file[160];
+	get_configsdir(file, charsmax(file));
+	add(file, charsmax(file), "/h9_weather.cfg");
+	if (file_exists(file))
+	{
+		server_cmd("exec %s", file);
+		server_exec();
+	}
 	if (get_pcvar_num(g_cv_on) != 0)
 	{
 		learn_map();
