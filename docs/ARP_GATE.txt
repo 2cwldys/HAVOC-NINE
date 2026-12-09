@@ -59,6 +59,8 @@ The hive's file has both at the owner's measured spot.
 ---------------------------------
    arp_h9_gate 0              1: the gate works on a map that has a gates.ini. The plugin's default is 0 (stock Apollo RP); arp.cfg has 1
    arp_h9_gate_wait 10        seconds to stand still before the game leaves
+   arp_h9_logoff_spot 0       1: a character that logs off alive comes back on the same map where it stood (7 days; the gate's
+                              arrival and a ship come first). The plugin's default is 0; arp.cfg has 1
  The way back needs no cvar of its own: it runs on adventure maps where arp_h9_gate is on, with the hold of arp_h9_ships_return (ARP_SHIPS.txt).
  Client: cl_h9_gatetravel 1 (0: your game stays when a gate sends you out). Saved.
  Engine: h9_adv_start <adv_map> [slot], restricted, run by the client DLL only.

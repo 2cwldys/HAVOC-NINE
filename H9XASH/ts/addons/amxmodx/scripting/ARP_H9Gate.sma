@@ -37,6 +37,9 @@
 #define OUT_DAYS 3                       // how long a note of somebody who went through the gate counts
 #define CAME_TASK 48198
 #define CAME_GIVE 90.0                   // seconds a returning character is waited for
+#define SPOT_TASK 48197
+#define SPOT_DAYS 7                      // how long the place he logged off at is kept
+#define SPOT_MAX 512
 
 enum _:SRV
 {
@@ -55,6 +58,15 @@ enum
 
 new p_On
 new p_Wait
+new p_Spot                               // arp_h9_logoff_spot
+new bool:g_SpotOn
+new Array:g_SpotKey                      // where each character stood when he logged off: his key, the map, the place, the time
+new Array:g_SpotMap
+new Array:g_SpotAt
+new Array:g_SpotWhen
+new bool:g_Spotted[MAX_PLAYERS + 1]
+new Float:g_SpotSince[MAX_PLAYERS + 1]
+new Float:g_SpotTo[MAX_PLAYERS + 1][4]
 
 new bool:g_Has                           // this map has a gate
 new Float:g_At[3]
@@ -119,6 +131,14 @@ public plugin_init()
 	get_mapname(map,charsmax(map))
 	g_Adv = equali(map,"adv_",4) != 0
 
+	p_Spot = register_cvar("arp_h9_logoff_spot","0")
+	g_SpotOn = h9_cfg_num("arp_h9_logoff_spot",0) != 0
+	if(g_SpotOn)
+	{
+		spot_load()
+		set_task(0.5,"SpotTick",SPOT_TASK,_,_,"b")
+	}
+
 	if(!h9_cfg_num("arp_h9_gate",0) || (!g_Has && !g_Adv))
 		return
 
@@ -145,6 +165,8 @@ public ARP_Init()
 
 public client_disconnected(id)
 {
+	spot_leave(id)
+	g_Spotted[id] = false
 	g_Go[id] = false
 	g_Pick[id] = -1
 	g_Came[id] = false
@@ -153,6 +175,7 @@ public client_disconnected(id)
 
 public client_putinserver(id)
 {
+	g_Spotted[id] = false
 	g_Go[id] = false
 	g_Pick[id] = -1
 	g_Came[id] = false
@@ -911,6 +934,7 @@ public EventReady(const name[],const data[],len)
 	#pragma unused name,len
 
 	new id = data[0]
+	spot_ready(id)
 	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Has || !g_Arrive || !g_OutKey || !get_pcvar_num(p_On) || is_user_bot(id))
 		return PLUGIN_CONTINUE
 
@@ -932,6 +956,205 @@ bool:riding(id)
 		return false
 	callfunc_push_int(id)
 	return callfunc_end() != 0
+}
+
+// A ship is bringing his character here, or the transporter is taking him to one (ARP_H9Ships)
+bool:coming(id)
+{
+	if(is_plugin_loaded("ARP_H9Ships.amxx",true) < 0 || callfunc_begin("H9Ships_Bringing","ARP_H9Ships.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	return callfunc_end() != 0
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- where he logged off
+
+spot_path(out[],len)
+{
+	get_datadir(out,len)
+	add(out,len,"/arp_h9_spot.txt")
+}
+
+spot_load()
+{
+	g_SpotKey = ArrayCreate(40)
+	g_SpotMap = ArrayCreate(32)
+	g_SpotAt = ArrayCreate(3)
+	g_SpotWhen = ArrayCreate(1)
+
+	new path[128],line[200],key[40],map[32],x[16],y[16],z[16],yaw[16],when[16]
+	spot_path(path,charsmax(path))
+	new f = fopen(path,"rt")
+	if(!f)
+		return
+
+	new now = get_systime()
+	while(fgets(f,line,charsmax(line)))
+	{
+		trim(line)
+		if(!line[0])
+			continue
+		parse(line,key,charsmax(key),map,charsmax(map),x,15,y,15,z,15,yaw,15,when,15)
+		new at = str_to_num(when)
+		if(!key[0] || !map[0] || at + SPOT_DAYS * 86400 < now)
+			continue
+		new Float:p[3]
+		p[0] = floatstr(x)
+		p[1] = floatstr(y)
+		p[2] = floatstr(z)
+		ArrayPushString(g_SpotKey,key)
+		ArrayPushString(g_SpotMap,map)
+		ArrayPushArray(g_SpotAt,p)
+		ArrayPushCell(g_SpotWhen,at)
+		// the yaw rides in the time's place of a second cell: kept with the place
+		ArrayPushCell(g_SpotWhen,str_to_num(yaw))
+	}
+	fclose(f)
+}
+
+spot_save()
+{
+	new path[128],key[40],map[32]
+	spot_path(path,charsmax(path))
+	new f = fopen(path,"wt")
+	if(!f)
+		return
+
+	for(new i,n = ArraySize(g_SpotKey);i < n;i++)
+	{
+		new Float:p[3]
+		ArrayGetString(g_SpotKey,i,key,charsmax(key))
+		ArrayGetString(g_SpotMap,i,map,charsmax(map))
+		ArrayGetArray(g_SpotAt,i,p)
+		fprintf(f,"^"%s^" ^"%s^" %d %d %d %d %d^n",key,map,floatround(p[0]),floatround(p[1]),floatround(p[2]),ArrayGetCell(g_SpotWhen,i * 2 + 1),ArrayGetCell(g_SpotWhen,i * 2))
+	}
+	fclose(f)
+}
+
+spot_find(const key[])
+{
+	new have[40]
+	for(new i = ArraySize(g_SpotKey) - 1;i >= 0;i--)
+	{
+		ArrayGetString(g_SpotKey,i,have,charsmax(have))
+		if(equal(have,key))
+			return i
+	}
+
+	return -1
+}
+
+spot_drop(at)
+{
+	ArrayDeleteItem(g_SpotKey,at)
+	ArrayDeleteItem(g_SpotMap,at)
+	ArrayDeleteItem(g_SpotAt,at)
+	ArrayDeleteItem(g_SpotWhen,at * 2 + 1)
+	ArrayDeleteItem(g_SpotWhen,at * 2)
+}
+
+// He logs off: where he stands is kept, unless he is dead, on his way through the gate or aboard a ship, which have their own places for him
+spot_leave(id)
+{
+	if(!g_SpotOn || !g_SpotKey || !get_pcvar_num(p_Spot) || is_user_bot(id) || !is_user_connected(id))
+		return
+
+	new key[40]
+	ARP_GetUserKey(id,key,charsmax(key))
+	if(!key[0])
+		return
+
+	new at = spot_find(key)
+	if(at >= 0)
+		spot_drop(at)
+
+	if(!is_user_alive(id) || g_Go[id] || g_Came[id] || riding(id) || coming(id))
+	{
+		spot_save()
+		return
+	}
+
+	new map[32],Float:p[3],Float:angles[3]
+	get_mapname(map,charsmax(map))
+	pev(id,pev_origin,p)
+	pev(id,pev_angles,angles)
+	while(ArraySize(g_SpotKey) >= SPOT_MAX)
+		spot_drop(0)
+	ArrayPushString(g_SpotKey,key)
+	ArrayPushString(g_SpotMap,map)
+	ArrayPushArray(g_SpotAt,p)
+	ArrayPushCell(g_SpotWhen,get_systime())
+	ArrayPushCell(g_SpotWhen,floatround(angles[1]))
+	spot_save()
+}
+
+// His character is in play: if it logged off on this map, he is put back there when the game has placed him
+spot_ready(id)
+{
+	if(!g_SpotOn || !g_SpotKey || !get_pcvar_num(p_Spot) || id < 1 || id > MAX_PLAYERS || is_user_bot(id))
+		return
+
+	new key[40]
+	ARP_GetUserKey(id,key,charsmax(key))
+	new at = key[0] ? spot_find(key) : -1
+	if(at < 0)
+		return
+
+	new map[32],have[32]
+	get_mapname(map,charsmax(map))
+	ArrayGetString(g_SpotMap,at,have,charsmax(have))
+	new when = ArrayGetCell(g_SpotWhen,at * 2)
+	new yaw = ArrayGetCell(g_SpotWhen,at * 2 + 1)
+	new Float:p[3]
+	ArrayGetArray(g_SpotAt,at,p)
+	spot_drop(at)
+	spot_save()
+	if(!equal(have,map) || when + SPOT_DAYS * 86400 < get_systime())
+		return
+
+	g_SpotTo[id][0] = p[0]
+	g_SpotTo[id][1] = p[1]
+	g_SpotTo[id][2] = p[2]
+	g_SpotTo[id][3] = float(yaw)
+	g_Spotted[id] = true
+	g_SpotSince[id] = get_gametime()
+}
+
+public SpotTick()
+{
+	new Float:now = get_gametime()
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!g_Spotted[id])
+			continue
+		if(!is_user_connected(id) || now - g_SpotSince[id] > CAME_GIVE)
+		{
+			g_Spotted[id] = false
+			continue
+		}
+		// the gate and the ships place him first: give them their time, then see
+		if(now - g_SpotSince[id] < 4.0 || !is_user_alive(id))
+			continue
+
+		g_Spotted[id] = false
+		if(g_Came[id] || g_Go[id] || riding(id) || coming(id) || !get_pcvar_num(p_Spot))
+			continue
+
+		new Float:p[3],Float:zero[3],Float:angles[3]
+		p[0] = g_SpotTo[id][0]
+		p[1] = g_SpotTo[id][1]
+		p[2] = g_SpotTo[id][2]
+		// not into a wall: a hull at the place must be free
+		engfunc(EngFunc_TraceHull,p,p,IGNORE_MONSTERS,HULL_HUMAN,id,0)
+		if(get_tr2(0,TR_StartSolid) || get_tr2(0,TR_AllSolid))
+			continue
+
+		engfunc(EngFunc_SetOrigin,id,p)
+		set_pev(id,pev_velocity,zero)
+		angles[1] = g_SpotTo[id][3]
+		set_pev(id,pev_angles,angles)
+		set_pev(id,pev_fixangle,1)
+	}
 }
 
 // He is alive and has been placed by the game: he comes out at the gate

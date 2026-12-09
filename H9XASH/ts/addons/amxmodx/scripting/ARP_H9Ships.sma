@@ -5518,6 +5518,10 @@ public H9Ships_Has(num)
 public H9Ships_Riding(id)
 	return id >= 1 && id <= MAX_PLAYERS && rider_find(id) >= 0 ? 1 : 0
 
+// ARP_H9Gate: his character is on its way aboard a ship (it came with one, or the transporter takes it up), so his log-off place is not used
+public H9Ships_Bringing(id)
+	return id >= 1 && id <= MAX_PLAYERS && (g_SShip[id] || g_BShip[id]) ? 1 : 0
+
 // How many ships this server has: their holds are kept
 public H9Ships_Held()
 {

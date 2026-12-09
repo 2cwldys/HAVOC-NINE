@@ -102,6 +102,10 @@ What a player sees:
     database, or not and kept on this server only. It comes again when that changes, and says
     so when the connection is lost, or when the map isn't on the central list
     (arp_h9_central_notice 0: no banner).
+  - A player of the web client is told once, when his character has come into play, that roleplay
+    and adventure are made for the full game and that the other modes play in the browser (a banner
+    and a chat line; arp_h9_webnote 0: nobody is told). The page marks its players with h9_web 1
+    in their userinfo.
   - The character screen of the adventure plugin, on roleplay and adventure maps alike,
     with the characters of the central database. A server without that plugin has a
     text menu instead.
@@ -289,7 +293,7 @@ There is no switch that turns the central database off for every server at once.
 Permanent death
 ---------------
 
-On unless you turn it off: tools\central_debug, The dead. It is one switch for every central
+Off unless you turn it on: tools\central_debug, The dead. It is one switch for every central
 server, and each hears of it within a minute (the cvar arp_h9_central_ck shows it there, and
 setting that cvar changes nothing). While it is on, a character that dies for any reason, on
 any map, is deleted, and its player is at the character screen.

@@ -2824,6 +2824,10 @@
        still for arp_h9_ships_return seconds as for "Return to ship", and his game goes there. He comes out at the gate's [arrive] spot if he returns to the server that sent him.
    arp_h9_gate_wait  (cvar, plugin default 10; configs\arp\arp.cfg ships "10")
        The seconds he stands still in the transporter's light before his game leaves. Whoever moves stays.
+   arp_h9_logoff_spot  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: a character that logs off alive keeps the place it stood at (data\arp_h9_spot.txt, 7 days), and the next time it comes into play on that map it is put back
+       there, a few seconds after the game has placed it. Not when it died, went through the gate, or comes with a ship (aboard, or the transporter), which have their
+       own places, and not into a wall. 0: everybody comes into the world where the map puts him.
    arp_h9_beam <player's slot> <seconds|0|go [x y z]>  (the server's console)
        The same light by hand: for that many seconds, let go, or taken. msscript uses it when a character leaves the world.
    arp_h9_ships_smuggle  (cvar, default 1; configs\arp\arp.cfg)
@@ -3639,6 +3643,9 @@
  mode's own rule, so h9_tsrp_hive is one -- has no map vote at all: .rtv,
  .unrtv, .nominate and .unnominate are answered "Rock the vote is off on
  roleplay maps.", and no vote starts there, the one after a match included.
+ An adventure map (adv_ at the start of its name, and only that) is never one:
+ .rtv, .unrtv, .nominate and the vote work there whatever tsm_rtv_roleplay
+ says, as the way out when the players find no transition.
 
  THE VOTE. Everyone gets a menu of tsm_rtv_maps maps (6) for 20 seconds; the
  number keys vote, 0 passes, and .rtv brings the menu back if a TS panel took

@@ -147,7 +147,7 @@ new bool:g_ending
 // what the banner at the top of his screen said last
 enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_MAP, SAID_CENTRAL, SAID_REFUSED }
 #define WAIT_KEY 60   // seconds it says "connecting" while h9_presence has no key yet
-new p_notice, g_said[MAXPL], g_waitFrom[MAXPL]
+new p_notice, g_said[MAXPL], g_waitFrom[MAXPL], p_webnote, bool:g_webSaid[MAXPL]
 new g_hereAt, g_hereTries          // the list of this server's ships was asked for
 new bool:g_checking                // because a commit was refused for a ship
 new g_shipGuns[12289]
@@ -176,6 +176,7 @@ public plugin_init()
 	map_read()
 	p_debug = register_cvar("arp_h9_central_debug", "0")
 	p_notice = register_cvar("arp_h9_central_notice", "0")
+	p_webnote = register_cvar("arp_h9_webnote", "0")
 	h9vgui_init("arpcentral")
 	p_grace = register_cvar("arp_h9_central_grace", "300")   // seconds havoc9.org may refuse this server before those in play get their local characters
 	p_ck = register_cvar("arp_h9_central_ck", "0", FCVAR_SPONLY)
@@ -353,6 +354,7 @@ public client_putinserver(id)
 		g_rekey[id] = false
 		g_state[id] = ST_NONE
 		g_said[id] = SAID_NONE
+		g_webSaid[id] = false
 		g_waitFrom[id] = 0
 		g_dead[id] = false
 		unload(id)
@@ -4470,6 +4472,29 @@ Notices()
 	}
 }
 
+// A player of the browser game (the page puts h9_web 1 into his userinfo) is told once, when his character has come into play, that roleplay
+// and adventure are made for the full game. arp_h9_webnote 0 (the plugin's own default): nobody is told.
+WebNotices()
+{
+	if (!get_pcvar_num(p_webnote))
+		return
+	for (new id = 1; id < MAXPL; id++)
+	{
+		if (g_webSaid[id] || !is_user_connected(id) || is_user_bot(id))
+			continue
+		new web[4]
+		get_user_info(id, "h9_web", web, charsmax(web))
+		if (web[0] != '1')
+			continue
+		new where = kept_where(id)
+		if (where == SAID_NONE || where == SAID_WAIT)
+			continue
+		g_webSaid[id] = true
+		h9vgui_notice(id, "arpweb", H9V_NOTICE_BANNER, "ROLEPLAY AND ADVENTURE ARE MADE FOR THE FULL GAME^nDownload it at havoc9.org/downloads, or enjoy the other modes here in the browser", 14.0, 0.8, 255, 220, 140, -1.0, 0.14)
+		client_print(id, print_chat, "[HAVOC 9] Roleplay and Adventure are made for the full game. Download it at havoc9.org/downloads, or enjoy the other modes here in the browser.")
+	}
+}
+
 notice(id, const text[], Float:hold, r, g, b)
 	h9vgui_notice(id, "central", H9V_NOTICE_BANNER, text, hold, 0.8, r, g, b, -1.0, 0.04)
 
@@ -4480,6 +4505,7 @@ public Enforce()
 	ms_tell_mode()
 	map_close_look()
 	Notices()
+	WebNotices()
 	if (!central_on())
 		return
 	for (new id = 1; id < MAXPL; id++)   // a spawn lets him loose
