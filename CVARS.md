@@ -1785,6 +1785,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_mutants_log` | `0` | 0/1/2 (default 0) to the server's console: 1, each one that comes (what, where, for whom), dies (by whom) | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_match` | `12` | &lt;n&gt; a match: how many may be alive at once, 0 to 32 (default 12) | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_match_every` | `5` | &lt;s&gt; a match: the seconds between two of them, on average (default 5) | `msscript/src/plugin/lurkers.cpp` |
+| `msscript_mutants_not` | `ts_` | &lt;words&gt; (default "ts_") none on a map whose name begins with one of these words, divided by spaces; | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_spot` | `1` | how many of the mutants alive may have come at the same spot; 0: no limit | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_noclip_hide` | `1` | 1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever | `msscript/src/plugin/place.cpp` |
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |

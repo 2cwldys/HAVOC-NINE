@@ -18,6 +18,8 @@
 //   msscript_mutants_spot <n>       how many of those alive may have come at one spot (default 1); 0: no limit. One that dies or
 //                                   goes makes room at its spot
 //   msscript_mutants_all 0|1        (default 1) 0: on roleplay maps only. Read as a map starts
+//   msscript_mutants_not <words>    (default "ts_") none on a map whose name begins with one of these words, divided by spaces;
+//                                   roleplay maps have theirs all the same. Read as a map starts
 //   msscript_mutants_log 0|1|2      (default 0) to the server's console: 1, each one that comes (what, where, for whom), dies (by whom)
 //                                   or goes (why), and why none comes; 2, every attempt with how many spots each rule refused
 //   msscript_mutants_show           the spots, the mutants alive, when the next one is due, and what came of the attempts so far
@@ -78,6 +80,7 @@ static cvar_t s_MatchMost = {"msscript_mutants_match", "12", FCVAR_SERVER};
 static cvar_t s_MatchEvery = {"msscript_mutants_match_every", "5", 0};
 static cvar_t s_PerSpot = {"msscript_mutants_spot", "1", 0};
 static cvar_t s_All = {"msscript_mutants_all", "1", FCVAR_SERVER};
+static cvar_t s_Not = {"msscript_mutants_not", "ts_", 0};
 static cvar_t s_Log = {"msscript_mutants_log", "0", 0};
 
 // How often each comes against the others, in a city (a roleplay map) and on any other map, 0: never there; the wide and tall
@@ -975,6 +978,7 @@ void MSLurk_Register()
 	CVAR_REGISTER(&s_MatchEvery);
 	CVAR_REGISTER(&s_PerSpot);
 	CVAR_REGISTER(&s_All);
+	CVAR_REGISTER(&s_Not);
 	CVAR_REGISTER(&s_Log);
 	REG_SVR_COMMAND("msscript_mutants_show", Cmd_Show);
 	REG_SVR_COMMAND("msscript_mutants_now", Cmd_Now);

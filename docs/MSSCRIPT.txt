@@ -27,7 +27,8 @@ abilities, strikes, loot, quests). The map's name decides what it does:
 
     adv_...                                 adventure: everything
     rp_..., tsrp_..., ..._rp_..., ..._tsrp_...   roleplay: characters, gear, mutants in dark corners, quests. Apollo RP runs beside it
-    any other map                           only the mutants that turn up now and then (msscript_mutants_all 0 turns them off)
+    any other map                           only the mutants that turn up now and then (msscript_mutants_all 0 turns them off);
+                                            none on ts_ maps (msscript_mutants_not)
 
 msscript_mode (adventure, rp, survival, off) overrides the name. Set it before the map loads.
 

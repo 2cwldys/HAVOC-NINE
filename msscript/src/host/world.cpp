@@ -58,13 +58,26 @@ static msmode_e DecideMode(const char *pszMap)
 }
 msmode_e MSHost_Mode() { return s_Mode; }
 // Mutants now and then: on a roleplay map, and with msscript_mutants_all on every other map too, as a third side in its game.
-// Not on an adv_ map, which has monsters of its own, nor where msscript_mode is off
-static bool DecideLurkers()
+// Not on an adv_ map, which has monsters of its own, nor where msscript_mode is off, nor on a map whose name begins with a
+// word of msscript_mutants_not
+static bool NotHere(const char *pszMap)
+{
+	const char *psz = CVAR_GET_STRING("msscript_mutants_not");
+	while (psz && *psz)
+	{
+		size_t n = strcspn(psz, " ,;");
+		if (n && !strnicmp(pszMap, psz, n))
+			return true;
+		psz += n + (psz[n] ? 1 : 0);
+	}
+	return false;
+}
+static bool DecideLurkers(const char *pszMap)
 {
 	if (s_Mode == MSMODE_RP)
 		return true;
 	const char *pszSet = CVAR_GET_STRING("msscript_mode");
-	return s_Mode != MSMODE_ADVENTURE && !(pszSet && !stricmp(pszSet, "off")) && CVAR_GET_FLOAT("msscript_mutants") >= 1 && CVAR_GET_FLOAT("msscript_mutants_all") != 0;
+	return s_Mode != MSMODE_ADVENTURE && !NotHere(pszMap) && !(pszSet && !stricmp(pszSet, "off")) && CVAR_GET_FLOAT("msscript_mutants") >= 1 && CVAR_GET_FLOAT("msscript_mutants_all") != 0;
 }
 bool MSHost_Lurkers() { return s_Lurkers; }
 bool MSHost_OutOfPlay(entvars_t *pev)
@@ -85,7 +98,7 @@ void MSHost_MapStart(const char *pszMapName)
 		return;
 	s_MapStarted = true;
 	s_Mode = DecideMode(pszMapName);
-	s_Lurkers = DecideLurkers();
+	s_Lurkers = DecideLurkers(pszMapName);
 	ALERT(at_console, "msscript: %s plays %s\n", pszMapName, s_Mode == MSMODE_OFF ? "no adventure (msscript_mode, or adv_, rp_, tsrp_ maps)" : MSHost_ModeName());
 	g_fInPrecache = true;
 	s_Loaded.clear();
