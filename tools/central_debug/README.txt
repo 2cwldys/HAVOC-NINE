@@ -4,7 +4,7 @@ CENTRAL_DEBUG
 A window for HAVOC 9's central ARP database. It finds what is wrong in it and repairs it; it changes characters,
 factions, ships, admins, server blocks and settings; it reads the log, puts a character back to how it was, and hands a
 problem to a CLI agent. The database is h9web's (h9web\modules\presence\arp.js; its header comment is the design).
-central_cli.py does the reading, and the lists of maps, on the command line: THE COMMAND LINE below.
+central_cli.py does the reading, the lists of maps and the faction bars on the command line: THE COMMAND LINE below.
 
     central_debug.bat                        open the window (Python 3 from python.org; nothing else to install)
     central_debug.bat --local FILE           start with that database file picked
@@ -84,6 +84,11 @@ folder and the h9web log file.
                     note and checksums; "From a file..." reads the checksum of a .bsp, and then only that file of the
                     map is let in. Remove asks for the name typed; who is in play there is still saved.
                     docs\ARP_CENTRAL.txt, "The central maps", says what a server does on a map that is not listed.
+  Faction bars      accounts that may not serve the Republic or the Insurrection, with any character, on any central
+                    server. Type the account, or Find... it by a character's name; pick the side or both; a reason,
+                    which the player is told; until when (12h, 7d, or a date in UTC; empty is for good). Bar / change
+                    counts within a minute, and a member leaves the faction. Grey rows are over. Remove asks for the
+                    account's name typed. docs\ARP_CENTRAL.txt, "Faction bars".
   Log               arp_log filtered by account, action, character id and time (15m, 24h, 7d, a date, unix seconds).
                     Open the character; bring a deleted character back with what it had (only deletions logged since
                     the log keeps a deleted character's items); save the lines as a JSON file.
@@ -95,8 +100,8 @@ folder and the h9web log file.
                     the hourly caps, mapList (1: the lists of maps count; 0: central is open on every map). A box left empty uses the fallback. In force within a second, no restart. The
                     window's own checks (money limit, data size) follow what is in force.
 
-A LOCAL FILE shows every page but Check and repair and Who gained, and changes characters, admins, servers, maps and
-settings only. Repairs, Pay, going back and bringing back are done by the running service: REMOTE.
+A LOCAL FILE shows every page but Check and repair and Who gained, and changes characters, admins, servers, maps,
+faction bars and settings only. Repairs, Pay, going back and bringing back are done by the running service: REMOTE.
 
 
 LIVE EDITS: THE RULES
@@ -114,7 +119,7 @@ LIVE EDITS: THE RULES
     "Changed since you read it". Reload and do it again.
   * Every change is in arp_log (action admin_edit: who, what, before, after) and in the audit log
     (arp.character.edit/items/release/delete, arp.admin.set/remove, arp.server.block/unblock, arp.settings.set,
-    arp.map.add/change/remove).
+    arp.map.add/change/remove, arp.bar.add/change/remove).
   * Settings edited as a LOCAL FILE are copied first to backups\arp-settings-<time>.json; the service writes
     "arp.settings_loaded" in its log when it takes them, or "arp.settings_rejected" with why (it keeps the last good
     ones). In LOCAL FILE mode the fallback column shows the defaults only: a moduleSettings.presence.arp in the
@@ -153,6 +158,9 @@ but it opens no window.
     py -3 central_cli.py maps add adv_mymap --yes      does it
     py -3 central_cli.py maps add adv_mymap --file D:\maps\adv_mymap.bsp --yes    only that file of the map
     py -3 central_cli.py maps remove adv_mymap --yes   takes it off
+    py -3 central_cli.py bars                          who is barred from the Republic or the Insurrection
+    py -3 central_cli.py bars add NAME republic --reason "Sold the keys" --until 7d --yes    bars an account
+    py -3 central_cli.py bars remove NAME republic --yes
     py -3 central_cli.py servers                       what each server made in the last hour, and whether it is blocked
     py -3 central_cli.py characters [text]             and: character ID, factions [text], faction ID, ships [text], ship ID
     py -3 central_cli.py log --action admin_edit --since 24h
@@ -163,12 +171,16 @@ but it opens no window.
 maps add has more: --note "text", --sum SHA256, --keep-sums (the new checksum beside the old ones, while an update of the
 map goes out), --any-file (no checksum any more). "maps add" on a map that is listed changes its entry.
 
+bars: NAME is the havoc9.org account ("characters TEXT" finds it by a character's name). The side is republic, insurrection
+or both. --until takes 12h, 7d or a date (UTC); a new bar without it is for good. A new bar needs --reason, and the player
+reads it. "bars add" on an account that is barred changes its bar: what is not given stays, and --for-good takes the end away.
+
   --json         prints JSON, for a script
   --remote URL   another site, such as a test site on this PC: http://127.0.0.1:<port>
   --local FILE   a database file in place of a site; needs no sign-in
   --user NAME    the username; the password is always typed
 
-Only "maps add" and "maps remove" change anything. Both print first what they will change, and do it only with --yes.
+Only add and remove, of maps and of bars, change anything. They print first what they will change, and do it only with --yes.
 
 Exit status: 0 done. 1 refused, or it failed. 2 wrong arguments. 3 nothing changed, because --yes was missing. 4 not signed in.
 
@@ -180,9 +192,9 @@ there, every program of this Windows user can do with central_cli what that admi
 FOR AN AGENT. You cannot sign in, and must not ask for the password.
   1. Run  py -3 tools\central_debug\central_cli.py whoami . Status 4: ask the person to run "login" in a console of their own.
   2. Read with --json. Reading changes nothing.
-  3. To add or remove a map, run the command without --yes and show the person what it printed. Run it with --yes only when
+  3. To add or remove a map or a bar, run the command without --yes and show the person what it printed. Run it with --yes only when
      they have asked for that change.
-  4. Run "maps" again and say what it shows now.
+  4. Run "maps" or "bars" again and say what it shows now.
 Characters, factions and ships are changed in the window, by a person.
 
 
@@ -201,6 +213,7 @@ THE SITE ROUTES IT USES (all H9 site admin, CSRF-checked, audited)
     GET    /api/presence/arp/admins, PUT/DELETE /api/presence/arp/admins/:username
     GET    /api/presence/arp/servers, PUT /api/presence/arp/servers/:server
     GET    /api/presence/arp/maps, PUT /api/presence/arp/maps/:map   { sums?, note? }, DELETE .../maps/:map   { map }
+    GET    /api/presence/arp/bars, PUT /api/presence/arp/bars/:username/:side   { reason?, until? }, DELETE (the same)   { username }
     GET    /api/presence/arp/log?account=&action=&character=&since=&until=&limit=
     GET    /api/presence/arp/settings, PUT /api/presence/arp/settings   { settings }
     GET    /api/presence/arp/admin/graves?q=<text>, POST /api/presence/arp/admin/graves/:id/restore
@@ -210,4 +223,4 @@ THE SITE ROUTES IT USES (all H9 site admin, CSRF-checked, audited)
     GET    /api/presence/arp/admin/characters/:id/past?log=, POST .../characters/:id/past   { log, rev }
     POST   /api/presence/arp/admin/log/:id/back, POST /api/presence/arp/admin/owed   { member, amount, why }
     DELETE /api/presence/arp/admin/flow/:server
-Tests: h9web\test\arp.test.js, arpadmin.test.js, arpdeaths.test.js, arpcheck.test.js, arpmaps.test.js.
+Tests: h9web\test\arp.test.js, arpadmin.test.js, arpdeaths.test.js, arpcheck.test.js, arpmaps.test.js, arpbars.test.js.

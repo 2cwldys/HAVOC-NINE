@@ -11,13 +11,16 @@ must be done before any release whose game servers use it.
 
   h9web\modules\presence\arp.js           the central service: every call and its rules
   h9web\modules\presence\arpmaps.js       the maps it is open on (section "The central maps")
+  h9web\modules\presence\arpbars.js       who may not serve the Republic or the Insurrection
+                                          (section "Faction bars")
   h9web\modules\presence\arpsettings.js   its settings file, read live
   h9web\modules\presence\migrations.js    the tables (version 16: arp_characters,
                                           arp_containers, arp_items, arp_admins,
                                           arp_log, arp_servers, arp_flow; version 18:
                                           the levels in arp_flow; version 30: arp_maps
-                                          and arp_stays)
-  h9web\test\arp.test.js                  its tests (the maps': arpmaps.test.js)
+                                          and arp_stays; version 31: arp_bars)
+  h9web\test\arp.test.js                  its tests (the maps': arpmaps.test.js, the bars':
+                                          arpbars.test.js)
   tools\central_debug\                    a window to look at it and fix a character, and
                                           central_cli.py, the same on the command line
   apollo-rp\base\addons\amxmodx\scripting\ARP_H9Central.sma
@@ -185,6 +188,45 @@ and after) and in the site's audit log.
 
 If the lists themselves are ever the trouble: Central settings, mapList 0 opens central on every map, as
 it was before them; 1 is the default.
+
+
+Faction bars
+------------
+
+H9's site admins can bar a havoc9.org account from the Republic, the Insurrection, or both. The bar is of
+the account: it counts for all its characters, those made later too, on every central server. It has a
+reason, which the player is told, and an end, or it is for good.
+
+BAR SOMEBODY, in one of two ways:
+
+  in the window   tools\central_debug, REMOTE, the page Faction bars: the account (Find... searches by a
+                  character's name too), the side, the reason, until when; Bar / change
+  in a console    central_cli.py bars add <account> republic --reason "..." --until 7d --yes
+                  (tools\central_debug\README.txt, THE COMMAND LINE)
+
+A server hears of it with its next renewal, within a minute, or as it loads a character. The same for a
+change, a removal and a bar whose time is over. No restart.
+
+WHAT A BAR DOES:
+  - The recruiters of that side do not take the player in (ARP_H9Ranks, docs\ARP_FACTIONS.txt).
+  - PROPOSED, built that way: a barred player who is a member leaves the faction at once. The character is
+    unemployed, its reputation with that side is 0, and the chat says "You are dismissed. The Republic bars
+    you: <reason> (until <time>)". On an adventure map it is a Proletarian from then on, and
+    keeps the reputation.
+  - Somebody who takes a barred player in all the same (arp_employ, arp_setjob): the player is out again
+    within a minute.
+
+WHAT IT DOES NOT DO. When it ends or is removed, the rank does not come back; the player joins again as
+anybody does. Player-made factions are not concerned. Nor is who stands on a side by access letters that an
+administrator gave him, and not by a job: take the letters away. A server on its own database knows no bars.
+
+A bar whose time is over does nothing more. It stays on the list, grey, until somebody removes it.
+
+Every change is in the log of that account (action admin_edit, "bar add", "bar change", "bar remove": who,
+when, before and after) and in the site's audit log.
+
+The site has to have this before the game servers do, but nothing breaks in between: a server with an older
+plugin does not look at the bars, and with an older site nobody is barred.
 
 
 Turning it off
@@ -369,7 +411,7 @@ leave before you stop a server.
 
   [ ] node --test test/arp.test.js test/arpships.test.js test/arpdeaths.test.js
       test/arpfactions.test.js test/arptravel.test.js test/arpspace.test.js
-      test/arpmaps.test.js passes
+      test/arpmaps.test.js test/arpbars.test.js passes
   [ ] backup made on the VPS, free disk space checked
   [ ] site delivered and started before any game server is updated
   [ ] central_debug connects (REMOTE) and shows the settings

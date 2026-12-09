@@ -14,7 +14,7 @@ Both ways change the database the same way the site's admin routes do: every edi
 it, so a server that holds the character gets 409 conflict on its next save instead of writing its old copy over the
 edit, and every change goes into arp_log as "admin_edit" (with who, before and after) and into the audit log.
 
-central_cli.py beside this file has the reading and the map lists on the command line.
+central_cli.py beside this file has the reading, the map lists and the faction bars on the command line.
 
 "Ask an agent" writes a debug bundle (the records, the log, the lease, the h9web log tail when local) to a folder and
 opens a console there running the Claude Code CLI on it. central_debug itself sends nothing anywhere.
@@ -61,6 +61,8 @@ MAP = re.compile(r"^[a-z0-9_][a-z0-9_.+-]{0,63}$")
 SUM = re.compile(r"^[0-9a-f]{64}$")
 SPACE = "h9_tsrp_space"  # where the ships are that are in open space
 MAX_SUMS = 8
+SIDES = ("republic", "insurrection")  # the two global factions, as arpbars.js names them: 1 and 2
+MAX_REASON = 100  # bytes
 ACTIONS = ["", "admin_edit", "save", "claim", "release", "move", "create", "delete", "death", "owed", "deed_refused", "ship_new", "ship_save", "ship_claim",
            "ship_depart", "ship_open", "ship_over", "ship_down", "ship_invite", "ship_uninvite", "ship_refused", "ship_unclaimed", "faction"]
 
@@ -177,6 +179,23 @@ def parse_when(text):
         except ValueError:
             pass
     raise ValueError("A time is 15m, 24h, 7d, unix seconds, or a date such as 2026-12-01 or 2026-12-01 18:30 (UTC).")
+
+
+def parse_until(text):
+    """When a bar ends: '24h' or '7d' from now, or a date/time (UTC): unix seconds; None, for good, when empty."""
+    text = (text or "").strip()
+    m = re.fullmatch(r"(\d{1,6})\s*([mhd])", text, re.I)
+    if m:
+        return (int(time.time()) + int(m.group(1)) * {"m": 60, "h": 3600, "d": 86400}[m.group(2).lower()]) // 60 * 60
+    try:
+        return parse_when(text)
+    except ValueError:
+        raise ApiError(400, "bad_until", "Until is 12h or 7d from now, or a date such as 2027-01-31 or 2027-01-31 18:30 (UTC); empty is for good.")
+
+
+def until_text(value):
+    """An entry's until as it is read, and as parse_until takes it."""
+    return value[:16].replace("T", " ") if value else ""
 
 
 class ApiError(Exception):
@@ -776,6 +795,66 @@ class LocalBackend:
             return {}
         return self._tx(go)
 
+    # -- accounts barred from the Republic or the Insurrection (h9web modules/presence/arpbars.js) --
+
+    BARS = "SELECT x.*, a.username, b.username AS by_name FROM arp_bars x JOIN accounts a ON a.id = x.account_id LEFT JOIN accounts b ON b.id = x.by_id "
+
+    def _bar(self, username, side):
+        """(the account, the side's number, its row or None)"""
+        if "arp_bars" not in self._names():
+            raise ApiError(0, "no_bars", "This database has no faction bars yet (arp_bars): the site makes them when it starts with migration 31.")
+        a = self.db.execute("SELECT id, username FROM accounts WHERE username_key = ?", ((username or "").strip().lower(),)).fetchone()
+        if not a:
+            raise ApiError(404, "not_found", "No such account.")
+        if side not in SIDES:
+            raise ApiError(400, "bad_side", "side: republic or insurrection.")
+        n = SIDES.index(side) + 1
+        return a, n, self.db.execute(self.BARS + "WHERE x.account_id = ? AND x.side = ?", (a["id"], n)).fetchone()
+
+    @staticmethod
+    def _bar_view(r):
+        return {"username": r["username"], "side": SIDES[r["side"] - 1], "reason": r["reason"], "until": iso(r["until"]), "on": r["until"] is None or r["until"] > time.time(),
+                "by": r["by_name"], "at": iso(r["at"])}
+
+    def _bar_note(self, what, a, side, before, after):
+        self.db.execute("INSERT INTO arp_log (account_id, character_id, server, action, detail, at) VALUES (?, NULL, NULL, 'admin_edit', ?, ?)",
+                        (a["id"], compact({"by": self.actor, "what": "bar " + what, "username": a["username"], "side": side, "before": before, "after": after}), int(time.time())))
+        self._audit("arp.bar." + what, a["id"], a["username"], compact({"side": side, "before": before, "after": after}))
+
+    def bars(self):
+        if "arp_bars" not in self._names():
+            return []
+        return [self._bar_view(r) for r in self.db.execute(self.BARS + "ORDER BY a.username_key, x.side").fetchall()]
+
+    def set_bar(self, username, side, reason, until):
+        reason = " ".join((reason or "").split())
+        if not reason or len(reason.encode("utf-8")) > MAX_REASON:
+            raise ApiError(400, "bad_reason", "A bar needs a reason of at most %d characters. The player is told it." % MAX_REASON)
+
+        def go():
+            a, n, r = self._bar(username, side)
+            before = {"reason": r["reason"], "until": iso(r["until"])} if r else None
+            after = {"reason": reason, "until": iso(until)}
+            if before != after:
+                if until is not None and until <= time.time():
+                    raise ApiError(400, "bad_until", "until: that time is over.")
+                self.db.execute("""INSERT INTO arp_bars (account_id, side, reason, until, by_id, at) VALUES (?, ?, ?, ?, NULL, ?)
+                    ON CONFLICT (account_id, side) DO UPDATE SET reason = excluded.reason, until = excluded.until, by_id = excluded.by_id, at = excluded.at""",
+                                (a["id"], n, reason, until, int(time.time())))
+                self._bar_note("change" if r else "add", a, side, before, after)
+            return {"changed": before != after, "added": not r, "entry": self._bar_view(self._bar(username, side)[2])}
+        return self._tx(go)
+
+    def remove_bar(self, username, side):
+        def go():
+            a, n, r = self._bar(username, side)
+            if not r:
+                raise ApiError(404, "not_found", a["username"] + " isn't barred from that side.")
+            self.db.execute("DELETE FROM arp_bars WHERE account_id = ? AND side = ?", (a["id"], n))
+            self._bar_note("remove", a, side, {"reason": r["reason"], "until": iso(r["until"])}, None)
+            return {}
+        return self._tx(go)
+
     # -- the central settings file (read live by the service) --
 
     def settings_file(self):
@@ -1132,6 +1211,15 @@ class RemoteBackend:
     def remove_map(self, name):
         name = map_name(name)
         return self._req("DELETE", "/api/presence/arp/maps/" + name, {"map": name})
+
+    def bars(self):
+        return self._req("GET", "/api/presence/arp/bars")["bars"]
+
+    def set_bar(self, username, side, reason, until):
+        return self._req("PUT", "/api/presence/arp/bars/%s/%s" % (urllib.parse.quote(username.strip(), safe=""), side), {"reason": reason, "until": iso(until)})
+
+    def remove_bar(self, username, side):
+        return self._req("DELETE", "/api/presence/arp/bars/%s/%s" % (urllib.parse.quote(username.strip(), safe=""), side), {"username": username.strip()})
 
     def arp_settings(self):
         return self._req("GET", "/api/presence/arp/settings")
@@ -2216,6 +2304,104 @@ class MapsView(ttk.Frame):
             return self.app.error("Central maps", e)
         self.refresh()
         self.app.status("%s is off the list." % name)
+
+
+class BarsView(ttk.Frame):
+    """Accounts that may not serve the Republic or the Insurrection."""
+
+    BOTH = "both"
+
+    def __init__(self, app):
+        super().__init__(app.body)
+        self.app = app
+        self.rows = {}
+        ttk.Label(self, text="Faction bars", style="Title.TLabel").pack(anchor="w", padx=10, pady=(10, 0))
+        ttk.Label(self, text="These accounts may not serve the Republic or the Insurrection, with any of their characters, on any central server. A member who is barred leaves the faction, and "
+                             "is told the reason. A change counts within a minute. Grey: its time is over.", style="Muted.TLabel", wraplength=1280, justify="left").pack(anchor="w", padx=10)
+        f, self.t = tree(self, [("username", "Account"), ("side", "Barred from"), ("until", "Until (UTC)"), ("reason", "Reason"), ("by", "By"), ("at", "When (UTC)")],
+                         [200, 120, 150, 460, 140, 170], 18)
+        self.t.tag_configure("over", foreground=MUTED)
+        f.pack(fill="both", expand=True, padx=10, pady=8)
+        self.t.bind("<<TreeviewSelect>>", self.picked)
+        row = ttk.Frame(self)
+        row.pack(fill="x", padx=10, pady=(0, 10))
+        self.user = tk.StringVar()
+        self.side = tk.StringVar(value=SIDES[0])
+        self.reason = tk.StringVar()
+        self.until = tk.StringVar()
+        ttk.Label(row, text="Account").pack(side="left")
+        ttk.Entry(row, textvariable=self.user, width=20).pack(side="left", padx=4)
+        ttk.Button(row, text="Find...", command=self.find).pack(side="left", padx=(0, 10))
+        ttk.Combobox(row, textvariable=self.side, values=SIDES + (self.BOTH,), state="readonly", width=12).pack(side="left", padx=(0, 10))
+        for label, var, width in (("Reason", self.reason, 40), ("Until (7d, a date; empty: for good)", self.until, 17)):
+            ttk.Label(row, text=label).pack(side="left")
+            ttk.Entry(row, textvariable=var, width=width).pack(side="left", padx=(4, 10))
+        row = ttk.Frame(self)
+        row.pack(fill="x", padx=10, pady=(0, 10))
+        ttk.Button(row, text="Bar / change", style="Accent.TButton", command=self.set).pack(side="left")
+        ttk.Button(row, text="Remove...", style="Danger.TButton", command=self.remove).pack(side="left", padx=6)
+        ttk.Button(row, text="Refresh", command=self.refresh).pack(side="right")
+
+    def refresh(self):
+        try:
+            got = self.app.backend.bars()
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Faction bars", e)
+        self.t.delete(*self.t.get_children())
+        self.rows = {self.t.insert("", "end", tags=() if b["on"] else ("over",), values=(b["username"], b["side"], until_text(b["until"]) or "for good", b["reason"], b.get("by") or "", b["at"])): b
+                     for b in got}
+        self.app.status("%d faction bar%s in force." % (sum(b["on"] for b in got), "" if sum(b["on"] for b in got) == 1 else "s"))
+
+    def picked(self, _e=None):
+        sel = self.t.selection()
+        if sel:
+            b = self.rows[sel[0]]
+            for var, value in ((self.user, b["username"]), (self.side, b["side"]), (self.reason, b["reason"]), (self.until, until_text(b["until"]))):
+                var.set(value)
+
+    def find(self):
+        r = pick_character(self, "Whose account? Search by account or character")
+        if r:
+            self.user.set(r["account"])
+
+    def sides(self):
+        return SIDES if self.side.get() == self.BOTH else (self.side.get(),)
+
+    def set(self):
+        user = self.user.get().strip()
+        if not user:
+            return self.app.status("Type an account, or find one.")
+        try:
+            until = parse_until(self.until.get())
+            if not self.app.backend.prepare_write(self.app.ask):
+                return
+            done = [self.app.backend.set_bar(user, side, self.reason.get(), until) for side in self.sides()]
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Faction bars", e)
+        self.refresh()
+        self.app.status("%s: %s." % (done[0]["entry"]["username"], ", ".join(r["entry"]["side"] + (" barred" if r["added"] else " changed" if r["changed"] else " as it was") for r in done)))
+
+    def remove(self):
+        user = self.user.get().strip()
+        there = [b for b in self.rows.values() if b["username"].lower() == user.lower() and b["side"] in self.sides()]
+        if not there:
+            return self.app.status("Pick a bar first.")
+        name = there[0]["username"]
+        got = simpledialog.askstring("Remove a bar", "%s may serve again: %s. The rank he had does not come back by itself.\n\nType the account's name to go on:" % (
+            name, ", ".join(b["side"] for b in there)), parent=self)
+        if got is None:
+            return
+        if got.strip().lower() != name.lower():
+            return messagebox.showerror("Faction bars", "That is not its name. Nothing has changed.", parent=self)
+        if not self.app.backend.prepare_write(self.app.ask):
+            return
+        try:
+            for b in there:
+                self.app.backend.remove_bar(name, b["side"])
+        except (ApiError, sqlite3.Error) as e:
+            return self.app.error("Faction bars", e)
+        self.refresh()
+        self.app.status("%s: removed." % name)
 
 
 class LogView(ttk.Frame):
@@ -3463,6 +3649,7 @@ class TablesView(ttk.Frame):
 
 
 PAGES = (("check", "Check and repair", CheckView), ("characters", "Characters", CharactersView), ("factions", "Factions", FactionsView), ("ships", "Ships", ShipsView), ("servers", "Servers", ServersView), ("maps", "Central maps", MapsView),
+         ("bars", "Faction bars", BarsView),
          ("gains", "Who gained", GainsView), ("log", "Log", LogView), ("dead", "The dead", DeadView), ("admins", "Central admins", AdminsView), ("tables", "All tables", TablesView),
          ("settings", "Central settings", SettingsView))
 

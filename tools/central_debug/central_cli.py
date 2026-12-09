@@ -8,6 +8,9 @@ or a database file (--local). README.txt beside this file, "THE COMMAND LINE", i
     py -3 central_cli.py maps                         the two lists, and unlisted maps that are being played
     py -3 central_cli.py maps add adv_mymap --yes     put a map on its list
     py -3 central_cli.py maps remove adv_mymap --yes  take it off
+    py -3 central_cli.py bars                         who may not serve the Republic or the Insurrection
+    py -3 central_cli.py bars add NAME republic --reason "..." --until 7d --yes
+    py -3 central_cli.py bars remove NAME republic --yes
     py -3 central_cli.py servers | characters [text] | character ID | factions [text] | faction ID | ships [text] | ship ID
     py -3 central_cli.py log [--action admin_edit] [--since 24h] | check | admins | settings
     py -3 central_cli.py logout
@@ -171,6 +174,10 @@ def maps_text(got):
     return "\n".join(out).rstrip()
 
 
+def until(value):
+    return c.until_text(value) or "for good"
+
+
 SHIPS = [("number", lambda r: r["id"]), ("name", lambda r: r["name"]), ("kind", lambda r: r["kind"]), ("owner", lambda r: r.get("ownerName")), ("where", lambda r: c.ship_place(r)),
          ("held by", held), ("fuel", lambda r: r["fuel"]), ("updated", lambda r: r.get("updated"))]
 
@@ -211,6 +218,10 @@ def read(b, args):
     elif do == "settings":
         d = b.arp_settings()
         return d, "\n".join("%-20s %-18s %s" % (k, v, "(in the file)" if k in d["fileSettings"] else "") for k, v in d["settings"].items()).replace(" \n", "\n").rstrip()
+    elif do == "bars":
+        d = b.bars()
+        return d, table(d, [("account", lambda r: r["username"]), ("barred from", lambda r: r["side"]), ("until (UTC)", lambda r: until(r["until"]) + ("" if r["on"] else " (over)")),
+                            ("reason", lambda r: r["reason"]), ("by", lambda r: r["by"]), ("when", lambda r: r["at"])]) if d else "Nobody is barred."
     else:
         d = b.maps()
         return d, maps_text(d)
@@ -222,6 +233,56 @@ def read(b, args):
 
 def files(sums):
     return "only the file " + ", ".join(sums) if sums else "any file of that name"
+
+
+def write(b, args, say, change):
+    """change() once --yes is there and the database can be written: (exit status, what the change answers)"""
+    if not args.yes:
+        say("Nothing has been changed. The same command with --yes does it.")
+        return NO_YES, {"changed": False, "needs": "--yes"}
+    if not b.prepare_write(lambda title, _text: print(title + ": not written. Use the site, not its file.", file=sys.stderr)):
+        return FAILED, {"changed": False}
+    r = change()
+    say("Done.")
+    return OK, dict({"changed": True}, **r)
+
+
+def bars_change(b, args, say):
+    name = args.name.strip()
+    sides = c.SIDES if args.side == "both" else (args.side,)
+    now = {x["side"]: x for x in b.bars() if x["username"].lower() == name.lower()}
+    if args.do == "remove":
+        there = [s for s in sides if s in now]
+        if not there:
+            raise c.ApiError(404, "not_found", "%s isn't barred from that side." % name)
+        for s in there:
+            say("REMOVE the bar of %s from the %s (%s, until: %s)." % (now[s]["username"], s, now[s]["reason"], until(now[s]["until"])))
+
+        def remove():
+            for s in there:
+                b.remove_bar(name, s)
+            return {}
+        return write(b, args, say, remove)
+    plan = []
+    for s in sides:
+        old = now.get(s)
+        reason = " ".join(args.reason.split()) if args.reason is not None else old["reason"] if old else ""
+        if not reason:
+            raise c.ApiError(400, "bad_reason", "A new bar needs --reason \"...\". The player is told it.")
+        end = c.parse_until(args.until) if args.until is not None else None if args.for_good or not old else c.parse_when(old["until"])
+        if old and (old["reason"], old["until"]) == (reason, c.iso(end)):
+            say("%s is barred from the %s already (%s, until: %s)." % (old["username"], s, reason, until(old["until"])))
+            continue
+        if old:
+            say("CHANGE the bar of %s from the %s:" % (old["username"], s))
+            say("  reason: %s  ->  %s" % (old["reason"], reason))
+            say("  until:  %s  ->  %s" % (until(old["until"]), until(c.iso(end))))
+        else:
+            say("BAR %s from the %s, with all characters, on every central server. Reason: %s. Until: %s. A member leaves the faction." % (name, s, reason, until(c.iso(end))))
+        plan.append((s, reason, end))
+    if not plan:
+        return OK, {"changed": False, "entries": [now[s] for s in sides]}
+    return write(b, args, say, lambda: {"entries": [b.set_bar(name, *p)["entry"] for p in plan]})
 
 
 def maps_change(b, args, say):
@@ -256,14 +317,11 @@ def maps_change(b, args, say):
             say("  note: %s  ->  %s" % (now["note"] or "none", after["note"] or "none"))
         else:
             say("ADD %s to the %s list: central characters can be used there, with %s." % (name, c.map_kind(name), files(sums)))
-    if not args.yes:
-        say("Nothing has been changed. The same command with --yes does it.")
-        return NO_YES, {"changed": False, "needs": "--yes"}
-    if not b.prepare_write(lambda title, _text: print(title + ": not written. Use the site, not its file.", file=sys.stderr)):
-        return FAILED, {"changed": False}
-    r = b.remove_map(name) if args.do == "remove" else b.set_map(name, sums, args.note)
-    say("Done.")
-    return OK, dict({"changed": True}, **{k: v for k, v in r.items() if k in ("added", "entry")})
+
+    def change():
+        r = b.remove_map(name) if args.do == "remove" else b.set_map(name, sums, args.note)
+        return {k: v for k, v in r.items() if k in ("added", "entry")}
+    return write(b, args, say, change)
 
 
 # ---- the command line --------------------------------------------------------------------------------------------
@@ -297,6 +355,19 @@ def arguments():
     r.add_argument("map")
     for x in (m, r):
         x.add_argument("--yes", action="store_true", help="do it; without this it is only said")
+    p = add("bars", "accounts barred from the Republic or the Insurrection: list, add, remove")
+    p.set_defaults(do=None)
+    s2 = p.add_subparsers(dest="do", metavar="add|remove")
+    m = s2.add_parser("add", help="bar an account, or change its bar", parents=[every])
+    r = s2.add_parser("remove", help="remove a bar", parents=[every])
+    for x in (m, r):
+        x.add_argument("name", help="the havoc9.org account; \"characters TEXT\" finds it by a character's name")
+        x.add_argument("side", choices=c.SIDES + ("both",))
+        x.add_argument("--yes", action="store_true", help="do it; without this it is only said")
+    m.add_argument("--reason", help="a short text, which the player is told; a new bar needs one")
+    end = m.add_mutually_exclusive_group()
+    end.add_argument("--until", metavar="WHEN", help="12h or 7d from now, or a date (UTC); a new bar without it is for good")
+    end.add_argument("--for-good", action="store_true", help="no end any more")
     add("servers", "each server's last hour against the caps, and the blocked ones")
     for name, text in (("characters", "characters by account or name"), ("factions", "factions players made"), ("ships", "ships by name, kind or owner")):
         add(name, text).add_argument("what", nargs="?", metavar="TEXT")
@@ -349,8 +420,8 @@ def run(args):
 
     b, own = connect(args)
     try:
-        if args.command == "maps" and args.do:
-            status, data = maps_change(b, args, say)
+        if args.command in ("maps", "bars") and args.do:
+            status, data = (maps_change if args.command == "maps" else bars_change)(b, args, say)
             if args.json:
                 print(json.dumps(data, indent=2))
             return status

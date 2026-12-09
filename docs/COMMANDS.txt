@@ -2705,6 +2705,7 @@
        server's own database and its own admins. To turn it off: write arp_h9_central "0" in configs\arp\arp.cfg and change the map. Typed in the console it does not
        count. Central characters and ships are kept as they were last saved. docs\ARP_CENTRAL.txt, Turning it off.
        Only on the maps of havoc9.org's two lists, roleplay and adventure: on another map the server uses its own database (docs\ARP_CENTRAL.txt, The central maps).
+       H9's site admins can bar an account from the Republic or the Insurrection on every such server (docs\ARP_CENTRAL.txt, Faction bars). There is no command for it in the game.
    arp_h9_central_debug  (cvar, default 0)
        1: says in the server's console what the plugin asks the central database and what comes back.
    arp_h9_central_status  (the server's console)

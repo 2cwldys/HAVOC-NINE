@@ -32,6 +32,7 @@
 //   GET    /api/presence/arp/settings                   the settings in force, and where each comes from
 //   PUT    /api/presence/arp/settings                   { settings }: arp-settings.json, in force at once
 //   GET, PUT, DELETE /api/presence/arp/maps...          the maps on which it is open (arpmaps.js)
+//   GET, PUT, DELETE /api/presence/arp/bars...          accounts barred from the Republic or the Insurrection (arpbars.js)
 // and H9's site admins' live edits (the site, tools\central_debug):
 //   GET    /api/presence/arp/admin/characters?q=<text>        characters whose account or name has the text in it
 //   GET    /api/presence/arp/admin/characters/:id             one character: containers, items, lease, its log
@@ -103,6 +104,7 @@ import { createArpAdmin } from "./arpadmin.js";
 import { createArpDeaths } from "./arpdeaths.js";
 import { createArpCheck } from "./arpcheck.js";
 import { createArpMaps } from "./arpmaps.js";
+import { createArpBars } from "./arpbars.js";
 
 const ITEM = /^[\x20-\x7e]{1,48}$/;
 const NAME = /^[\x20-\x7e]{1,32}$/;
@@ -475,7 +477,7 @@ export function createArp(deps) {
       q.lease.run(server, t + s.leaseSeconds, server, ch.id);
       if (!holder) record(account, ch, server, "claim", { slot, money: ch.money, bank: ch.bank, rev: ch.rev });
       out = { status: 200, body: { ok: true, leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ck: s.ck, character: characterView(q.byId.get(ch.id), t, true),
-        member: "c" + ch.id, account: "a" + account.id, ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...factions.of(ch) } };
+        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...factions.of(ch) } };
     });
     rc.json(out.status, out.body);
   }, { csrf: false });
@@ -484,7 +486,8 @@ export function createArp(deps) {
     const { server, body, on } = await serverCall(req, rc, { write: true, player: false, maxBytes: 8192 });
     const t = now();
     const r = q.renew.run(t + s.leaseSeconds, server, server);
-    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: q.held.all(server, t).map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...factions.news(body.factions) });
+    const held = q.held.all(server, t);
+    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...factions.news(body.factions) });
   }, { csrf: false });
 
   // A save: the character's money, bank, data and adventure, and its containers' items, each named with the rev it read.
@@ -681,6 +684,8 @@ export function createArp(deps) {
   });
 
   const maps = createArpMaps({ db, router, tx, HttpError, s, now, iso, record, siteAdmin, audit, serverName });
+
+  const bars = createArpBars({ db, router, tx, HttpError, accounts, now, iso, record, siteAdmin, audit });
 
   const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall });
 

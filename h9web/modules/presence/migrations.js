@@ -1180,4 +1180,22 @@ export const MIGRATIONS = [
       for (const map of ["h9_tsrp_hive", "h9_tsrp_newbyzantium", "h9_tsrp_space", "adv_mars"]) add.run(map, Math.floor(Date.now() / 1000));
     },
   },
+  {
+    version: 31,
+    description: "arp: accounts barred from the Republic or the Insurrection (arpbars.js)",
+    up(db) {
+      // side: 1 the Republic, 2 the Insurrection. until: when it ends, NULL for good
+      db.exec(`
+        CREATE TABLE arp_bars (
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          side INTEGER NOT NULL CHECK (side IN (1, 2)),
+          reason TEXT NOT NULL,
+          until INTEGER,
+          by_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+          at INTEGER NOT NULL,
+          PRIMARY KEY (account_id, side)
+        );
+      `);
+    },
+  },
 ];

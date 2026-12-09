@@ -108,6 +108,14 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
  * It is kept with the character: in the central database, or in the server's table arp_h9_ranks.
  * Player-made factions have their own ranks (section 1): their people with that right promote and dismiss.
 
+1c. WHO MAY NOT SERVE THE REPUBLIC OR THE INSURRECTION
+------------------------------------------------------
+With the central database H9's site admins can bar a player's account from either side, with a reason, for a time or for good. It counts
+for all his characters on every central server. The side's recruiters do not take him in, and a member leaves it within a minute
+(PROPOSED, built that way). He is told the reason. How it is done: docs\ARP_CENTRAL.txt, "Faction bars".
+For plugins, by callfunc in ARP_H9Central.amxx: H9Central_FactionBar(id, side), side 1 the Republic, 2 the Insurrection: 1 when he is
+barred, else 0. H9Central_FactionBarText(id, side, out[], len) writes the line that says why, and returns its length.
+
 2. THE TEAM
 -----------
 With team play (arp_teamplay 1) all player-made factions share one team, the fourth, "Factions". On the scoreboard each faction is a

@@ -29,6 +29,8 @@
  *     only to an account the central table names (H9's site admins have them all). Local admins have no ARP admin rights,
  *     and every 2 seconds each player's admin letters are set back to exactly what the central table gave, so no local
  *     way of granting them (ARP's config menu, a command, a job's access) lasts.
+ *   - Accounts that H9's site admins bar from the Republic or the Insurrection (h9web modules/presence/arpbars.js) cannot serve there with any character.
+ *     The bars come with each load and each renewal. A barred member leaves the faction then and is told why; the recruiters ask H9Central_FactionBar.
  *   - A player whose game cannot prove his havoc9.org account is held at the screen and told to link his game.
  *   - Permanent death, when the central database has it on (its setting ck; arp_h9_central_ck shows it here): a character that dies, for any reason and on
  *     any map, is sent with what its body did not take, and buried there. Its player is at the character screen again. Its homes on this server go back on
@@ -113,6 +115,7 @@ new bool:g_asked[MAXPL]            // he has had the list once since he joined
 new g_gender[MAXPL], g_newName[MAXPL][33]
 new g_job[MAXPL][33], g_jobHere[MAXPL]   // a central job this map does not offer, and the one he has here instead
 new Array:g_keep[MAXPL]            // the items this map does not have
+new g_bar[MAXPL][3][144]           // why the Republic (1) and the Insurrection (2) do not take the character in play, "": they do
 new Trie:g_last                    // player id -> the slot he had in play as the last map ended
 new g_lastFile[128]
 new g_adv[ADV_MAX + 8], g_advLevel, g_advGold, g_advTitle[41], g_advMap[33], g_advWorn[65], g_advHeld[160]
@@ -1631,6 +1634,110 @@ admins_of(EzJSON:root)
 	ezjson_free(list)
 }
 
+// ---- who is barred from the Republic or the Insurrection -------------------------------------------------------------
+
+// ARP_NPCs, ARP_H9Ranks (callfunc): 1 when the side, 1 the Republic or 2 the Insurrection, may not take him, else 0
+public H9Central_FactionBar(id, side)
+	return id >= 1 && id < MAXPL && (side == 1 || side == 2) && g_state[id] == ST_LOADED && g_bar[id][side][0] ? 1 : 0
+
+// the same, with the line that tells him why: its length, 0 when he is not barred
+public H9Central_FactionBarText(id, side, out[], len)
+{
+	out[0] = 0
+	return H9Central_FactionBar(id, side) ? formatex(out, len, "The %s bars you: %s", side == 1 ? "Republic" : "Insurrection", g_bar[id][side]) : 0
+}
+
+// [[member, side, reason, until]] with a claim (its player) and with every renewal (0: everybody in play here). A site that has no bars says nothing of them
+bars_of(EzJSON:root, player)
+{
+	new bool:has = bool:ezjson_object_has_value(root, "bars", EzJSONArray)
+	if (!has && !player)
+		return
+	for (new id = 1; id < MAXPL; id++)
+		if (!player || id == player)
+			g_bar[id][1][0] = g_bar[id][2][0] = 0
+	if (!has)
+		return
+
+	new EzJSON:list = ezjson_object_get_value(root, "bars"), count = ezjson_array_get_count(list), member[24], why[104], until[24]
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:k = ezjson_array_get_value(list, i), side = ezjson_array_get_number(k, 1)
+		ezjson_array_get_string(k, 0, member, charsmax(member))
+		ezjson_array_get_string(k, 2, why, charsmax(why))
+		ezjson_array_get_string(k, 3, until, charsmax(until))
+		ezjson_free(k)
+		if (side != 1 && side != 2)
+			continue
+		replace_string(why, charsmax(why), "%", "")   // a chat line is a format for the game
+		for (new id = 1; id < MAXPL; id++)
+			if ((!player || id == player) && g_state[id] == ST_LOADED && equal(g_member[id], member))
+				formatex(g_bar[id][side], charsmax(g_bar[][]), until[0] ? "%s (until %s)" : "%s", why[0] ? why : "no reason given", until)
+	}
+	ezjson_free(list)
+
+	for (new id = 1; id < MAXPL; id++)
+		for (new side = 1; side <= 2; side++)
+			if ((!player || id == player) && H9Central_FactionBar(id, side) && is_user_connected(id) && serves(id, side))
+				bar_dismiss(id, side)
+}
+
+// Whether he is a member of that side: by his job, and on an adventure map, which knows no jobs, by the faction he brought
+bool:serves(id, side)
+{
+	if (get_cvar_num("arp_h9_adventure_on") > 0)
+	{
+		new model[64]
+		return faction_get(id, model, charsmax(model)) == side
+	}
+	new job = ARP_GetUserJobId(id)
+	if (job < 1)
+		return false
+	new access = ARP_GetJobAccess(job)
+	if (access & (letters_of(g_PoliceAccessCvar) | letters_of(g_MedicalAccessCvar) | ARP_AccessToInt("g")))
+		return side == 1
+	return side == 2 && access & letters_of("arp_h9_insurgent_access")
+}
+
+letters_of(const cvar[])
+{
+	new letters[32]
+	get_cvar_string(cvar, letters, charsmax(letters))
+	return ARP_AccessToInt(letters)
+}
+
+// A barred member leaves: he is Unemployed, and a Proletarian
+bar_dismiss(id, side)
+{
+	new job = job_by_name("Unemployed"), line[192]
+	if (get_cvar_num("arp_h9_adventure_on") > 0)
+	{
+		faction_load(id, 3, "")
+		copy(g_job[id], charsmax(g_job[]), "Unemployed")   // the job he left on a roleplay map
+	}
+	else if (!rank_dismiss(id, side))
+	{
+		if (job < 1)
+			return
+		ARP_SetUserJobId(id, job)
+		ARP_SetUserJobRight(id, 0)
+	}
+	want(id, W_SAVE)
+	H9Central_FactionBarText(id, side, line, charsmax(line))
+	client_print(id, print_chat, "[HAVOC 9] You are dismissed. %s", line)
+	log_amx("[arp_h9_central] %s is dismissed. %s", g_cid[id], line)
+}
+
+// ARP_H9Ranks dismisses him, and his reputation with that side goes too (callfunc); false without that plugin
+bool:rank_dismiss(id, side)
+{
+	if (!runs("ARP_H9Ranks.amxx") || callfunc_begin("H9Rank_Dismiss", "ARP_H9Ranks.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	callfunc_push_int(side)
+	return callfunc_end() == 1
+}
+
 admin_mask()
 {
 	new letters[32]
@@ -1685,6 +1792,8 @@ app_save_fields(id, bool:adventure)
 		app_raw(",^"job^":")
 		app_str(job)
 	}
+	else if (equal(g_job[id], "Unemployed"))   // dismissed on a map without jobs (bar_dismiss)
+		app_raw(",^"job^":^"Unemployed^"")
 	new text[64], model[64], has = faction_get(id, model, charsmax(model))
 	if (has > 0)
 	{
@@ -3694,6 +3803,7 @@ public Answer(EzHttpRequest:request)
 				g_renewSeconds = max(15, ezjson_object_get_number(root, "renewSeconds"))
 			ck_of(root)
 			admins_of(root)
+			bars_of(root, 0)
 			off_answer(root)
 			wanted_answer(root)
 			claims_answer(root)
@@ -3947,6 +4057,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 					ezjson_free(f)
 				}
 				facs_ready(id)
+				bars_of(root, id)
 				ask_admin(id)
 				client_print(id, print_chat, "[HAVOC 9] Loaded from HAVOC 9's central database.")
 				if (g_ms[id])

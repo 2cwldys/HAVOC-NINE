@@ -8,8 +8,9 @@ used.
 Windows you open
 ----------------
 
-  tools\central_debug       HAVOC 9's central database: look, repair, the lists of central maps. central_cli.py is the
-                            same on the command line, for agents              README.txt there; docs\ARP_CENTRAL.txt
+  tools\central_debug       HAVOC 9's central database: look, repair, the lists of central maps, who is barred from the
+                            Republic or the Insurrection. central_cli.py is the same on the command line, for agents
+                                                                              README.txt there; docs\ARP_CENTRAL.txt
   tools\dialog_maker        conversations and stories for NPCs                README.txt, CLI.txt; docs\MSSCRIPT.txt, 8
   tools\playermodel_gui     a player model from any character mesh            README.txt, CLI.txt
   tools\weaponmodel_gui     the three models of a weapon (v_, p_, w_) from any weapon mesh, placed into the hands by
