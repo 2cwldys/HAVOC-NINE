@@ -481,6 +481,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
                                                      arp_h9_marks_height (52),
                                                      arp_h9_marks_scale (0.25)
     the stars of a wanted player over his head       arp_h9_marks_stars (1; plugin 0)       0: none (docs\ARP_WANTED.txt)
+    the red mark over one his own faction wants     arp_h9_marks_wanted (1; plugin 0)      0: hostile factions only (needs the stars)
     each faction in its own models                   arp_h9_forcemodel (1; plugin 0),       0: everyone's own model (docs\ARP_SIEGE.txt, 8)
                                                      arp_h9_models_msr, arp_h9_models_ins,
                                                      arp_h9_models_pro (the lists),

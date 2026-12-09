@@ -90,6 +90,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_panels","0"},
 	{"arp_h9_spawnprotect","0"},
 	{"arp_h9_marks","0"},
+	{"arp_h9_marks_wanted",H9OFF_DETAIL},
 	{"arp_h9_marks_stars","0"},
 	{"arp_h9_forcemodel","0"},
 	{"arp_h9_bot_jobs",""},

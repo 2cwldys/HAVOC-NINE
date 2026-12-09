@@ -3478,6 +3478,9 @@
    arp_h9_marks_stars  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the members of a faction that has a bounty on a player see 1 to 5 stars over his head: how wanted he is with their own faction, as his WANTED panel shows it. They stand above
        the red mark, the handcuff symbol and the typing bubble. None over a disguised player. 0: no stars. A change from 0 to 1 needs a map change.
+   arp_h9_marks_wanted  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: a player whose own faction wants him on sight (four stars or more with it, as his WANTED panel counts) shows the members of that faction the red mark too, a teammate
+       included, as an enemy would. Needs arp_h9_marks_stars 1. None over a disguised player. 0: the mark is for hostile factions only. Read live.
    arp_h9_marks_height  (cvar, plugin default 52; configs\arp\arp.cfg ships 52)
        The mark's height over a player's origin (his hull's centre), in units: 52 is about 88 over his feet. Read live.
    arp_h9_marks_scale  (cvar, plugin default 0.25; configs\arp\arp.cfg ships 0.25)

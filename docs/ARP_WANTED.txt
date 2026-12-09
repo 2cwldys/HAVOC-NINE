@@ -72,6 +72,8 @@ What is no crime:
    members cannot rob the shops and banks of the town. Outside the towns, and in a town the Proletarians hold, the police are the law.
  * OVER YOUR HEAD the members of a faction that wants you see 1 to 5 stars (arp_h9_marks_stars): how wanted you are with THEIR faction.
    Others see nothing, and a disguise hides them.
+ * A RED MARK over the head of a player whose own faction wants him on sight (four stars or more with it): its members see him as they would an enemy, a teammate
+   included (arp_h9_marks_wanted). Others see nothing, and a disguise hides it.
  * PAY IT to a member of the faction, player or bot: look at him and say /paybounty, or press E on him and take "Pay your bounty". The
    money comes from the wallet, then from the bank. A player who is paid keeps it (arp_h9_wanted_payee).
  * PAY IT OFF at a Black Market dealer (arp_h9_wanted_payoff 1; the dealers are the names of arp_h9_law_dealers): the last row of his shop is "Pay off
@@ -136,6 +138,7 @@ In configs\arp\arp.cfg:
    arp_h9_wanted_again 7        the days until the same killer is paid for the same player again; 0: every time
    arp_h9_town_law 0            1: the faction that holds a town is the law there (section 1); arp.cfg has 1
    arp_h9_marks_stars 0         1: the stars over a wanted player's head, for the members of the faction that wants him; arp.cfg has 1
+   arp_h9_marks_wanted 0        1: and the red mark over one it wants on sight (four stars or more), a teammate too; needs arp_h9_marks_stars; arp.cfg has 1
    arp_h9_hunters 0             how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3
    arp_h9_hunters_all 6         the most on the whole server
    arp_h9_hunters_near 800, arp_h9_hunters_far 2000   the way from where one appears to him, at least and at most

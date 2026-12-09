@@ -148,6 +148,8 @@ enemies and hidden by walls as he is. The Middle Sea Republic and the Insurrecti
 is in siege every faction is hostile to the other two, the roaming citizens included (their team is their faction).
 With arp_h9_factions_relations 1 two factions at war are hostile always, and two friends never, not even in a siege: player-made ones
 with each other and with the Republic or the Insurrection, their bots included (docs\ARP_FACTIONS.txt). A change shows within a second.
+A player whose own faction wants him on sight (arp_h9_marks_wanted 1: four stars or more with it, as the WANTED panel counts, docs\ARP_WANTED.txt) is marked too, for the members
+of that faction, whatever team he is on: a wanted teammate is a hostile one to them. A disguise, a pair of cuffs or no bounty show nothing. It needs arp_h9_marks_stars 1.
 
 Each faction wears its own models (ARP_ForceModel, arp_h9_forcemodel): a player's model must be one of his faction's list
 (arp_h9_models_msr, _ins, _pro; by default the match modes' side models and the citizens' models). A model in the list is kept;
@@ -204,6 +206,7 @@ Each feature has its own cvar. The plugin's own default is the stock off; the se
   arp_h9_marks                    0 / 1       the red mark over hostile players (section 8; needs team play)
   arp_h9_marks_height             52 / 52     the mark's height over a player's origin, in units
   arp_h9_marks_scale              0.25 / 0.25 the mark's size
+  arp_h9_marks_wanted             0 / 1       the red mark over a player his own faction wants on sight (needs arp_h9_marks_stars)
   arp_h9_forcemodel               0 / 1       each faction wears a model of its list (section 8; needs team play)
   arp_h9_models_msr, _ins, _pro   lists       the models each faction may wear, split by ";"
   arp_h9_pro_anymodel             0 / 0       1: a Proletarian wears any model he picks, custom ones too (the lists still hold the other two factions)

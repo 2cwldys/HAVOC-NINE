@@ -27,6 +27,10 @@
 // AddToFullPack gives each viewer the frame of his own faction, and the height: just over the head, or above the red mark when he sees that one, above the handcuff symbol, and above the
 // typing bubble.
 //
+// A WANTED PLAYER OF ONE'S OWN FACTION is marked too (arp_h9_marks_wanted): somebody whose faction wants him on sight (four stars or more with it, the bounty at which its
+// bots shoot him: arp_h9_wanted_attack) shows its members the red mark whatever his side is, a teammate included, as an enemy would. The stars decide, so a disguise, a pair of cuffs
+// or a faction with no bounty on him show nothing. It needs arp_h9_marks_stars 1: the stars are what is looked at.
+//
 // Its cvars: arp_h9_marks 0 (stock Apollo RP: no marks; arp.cfg ships 1), arp_h9_marks_height 52 (units over the origin, which is the hull's centre: about 88 over the feet),
 // arp_h9_marks_scale 0.25. All read live. Without the sprite the plugin says so once and makes no mark; without ARP_Siege a siege is never on, and only the Middle Sea Republic
 // and the Insurrection mark each other.
@@ -41,6 +45,8 @@
 #define FM_MARK_HALF 32.0                       // half the height of the red mark's picture, at a scale of 1
 
 #define FM_TYPING_HALF 48.0                     // and half the typing bubble's
+
+#define FM_WANTED_STARS 4                       // the stars at which a faction's bots shoot a player on sight (h9_stars)
 
 #define FM_EF_NODRAW 128
 #define FM_MOVETYPE_NOCLIP 8
@@ -57,6 +63,7 @@ new g_Mark[MAX_PLAYERS + 1]                     // the mark entity of each playe
 new g_Owner[2048]                               // edict -> the player slot whose mark it is, 0 for any other entity
 new bool:g_MarkOk                               // the sprite is installed and precached
 new p_Stars
+new p_Wanted
 new g_StarEnt[MAX_PLAYERS + 1]                  // the stars of each player slot
 new g_StarOwner[2048]                           // edict -> the player slot whose stars they are
 new bool:g_StarOk
@@ -189,6 +196,7 @@ public plugin_init()
 	p_Scale = register_cvar("arp_h9_marks_scale","0.25")
 
 	p_Stars = register_cvar("arp_h9_marks_stars","0")
+	p_Wanted = register_cvar("arp_h9_marks_wanted","0")
 
 	// after every plugin's precache, so the marks are known to exist
 	if(g_MarkOk)
@@ -454,7 +462,14 @@ public marks_relations()
 // whether the sides a and b of the players one and two are hostile: the Republic and the Insurrection always, two at war always, two friends never, any other two while a town is in siege
 bool:marks_hostile(one,two,a,b)
 {
-	if(a == ARP_H9_TEAM_NONE || b == ARP_H9_TEAM_NONE || a == b)
+	if(a == ARP_H9_TEAM_NONE || b == ARP_H9_TEAM_NONE)
+		return false
+
+	// his own faction wants him on sight: he is its enemy, whatever team he is on
+	if(one != two && g_Stars[one][two] >= FM_WANTED_STARS && get_pcvar_num(p_Wanted) > 0)
+		return true
+
+	if(a == b)
 		return false
 
 	if((a == ARP_H9_TEAM_MSR && b == ARP_H9_TEAM_INSURRECTION) || (a == ARP_H9_TEAM_INSURRECTION && b == ARP_H9_TEAM_MSR))
