@@ -390,18 +390,23 @@ CONTENTS
      Off      arp_h9_marks_stars 0.
 
 
-4.15 COMBAT SHIELDING  [docs\ARP_SHIELDING.txt; ORIGIN 94; ARP_H9Shielding]
+4.15 COMBAT SHIELDING  [docs\ARP_SHIELDING.txt; ORIGIN 96; ARP_H9Shielding]
      What     three items that put a field around you, which takes damage before armour and health: yellow 100 points, green 200, blue 350.
      You see  the field in its colour, red at every hit, and a bar with what is left. At nothing it breaks and the item is used up. Use the item or
               say /shield: on and off. What is left stays with the item. Only blue comes back. Gun shops sell yellow, the recruiters green to
               their members, black markets blue, which is illegal except for the Republic.
      Switch   arp_h9_shielding (plugin 0, arp.cfg 1). Points, recharge and price: arp_h9_shielding_*.
 
-4.16 THE CLOAKING DEVICE  [docs\ARP_CLOAK.txt; ORIGIN 95; ARP_H9Cloak]
+4.16 THE CLOAKING DEVICE  [docs\ARP_CLOAK.txt; ORIGIN 97; ARP_H9Cloak]
      What     an item of the black markets that makes you a shimmer whom no bot attacks or stops.
      You see  30 seconds of it, then 30 seconds of waiting. Dealing or taking damage ends it. Use the item or say /cloak. Players see no name and no
               marks of yours. Monsters see you as ever.
      Switch   arp_h9_cloak (plugin 0, arp.cfg 1), arp_h9_cloak_time, arp_h9_cloak_wait, arp_h9_cloak_opacity.
+
+4.17 THE NPCs SPEAK  [docs\TEXT_TO_SPEECH.txt 3f; ORIGIN 98; ARP_H9NpcVoices]
+     What     salesmen, bankers, doctors and recruiters greet you, thank you, refuse you and remark on things.
+     You see  their words in the event log, and you hear them as a recording or by text to speech.
+     Switch   arp_h9_npcvoice (plugin 0, arp.cfg 1), arp_h9_npcvoice_idle (150 seconds).
 
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
@@ -728,6 +733,8 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_cloak_time         30                     30                     live
   arp_h9_cloak_wait         30                     30                     live
   arp_h9_cloak_opacity      12                     12                     live, when one is switched on
+  arp_h9_npcvoice           0                      1                      live
+  arp_h9_npcvoice_idle      150                    150                    live
 
   THE LARGE PARTS have their switches in their own guides: ships docs\ARP_SHIPS.txt, factions ARP_FACTIONS.txt, bounties,
   patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.

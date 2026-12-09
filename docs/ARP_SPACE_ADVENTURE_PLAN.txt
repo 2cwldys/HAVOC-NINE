@@ -689,16 +689,18 @@ The world and what is heard:
   BUILT     Out of character chat is never spoken. Text to speech is on unless a server turns it off.
   BUILT     The knives and swords of adventure maps show your own hands.
 
-Being made by others; nothing of it is in this branch, and it is described when it is:
+Made by others and merged; not tried in a game yet:
 
-  STARTED   Combat shielding in yellow, green and blue. After it a cloaking device that bots do not see.
-  STARTED   Gore at deaths and on bodies: limbs, heads, pools; green or yellow for mutants, oil for droids, none for mechs.
-  STARTED   Weather by season where the sky is open: rain, snow, breath, fog. Not in space. Then snow and water that
-            gather with the new renderer, and footprints.
-  STARTED   Ways from one adventure map to another, after Master Sword Classic's, with a purple glow. A ship in orbit
+  BUILT     Combat shielding in yellow, green and blue (ARP_SHIELDING.txt), and the cloaking device (ARP_CLOAK.txt).
+  BUILT     Gore at deaths and on bodies: limbs, heads, pools; green or yellow for mutants, oil for droids, none for mechs
+            (COMMANDS.txt, GORE).
+  BUILT     Weather by season where the sky is open: rain, snow, breath, fog. Not in space (COMMANDS.txt, WEATHER).
+  STARTED   Snow and water that gather on the ground with the new renderer, and footprints.
+  BUILT     Ways from one adventure map to another, after Master Sword Classic's, with a purple glow. A ship in orbit
             stays yours.
   STARTED   h9_tsrp_spaceport_benchmark: a map with its source that shows the limits for ships, with an NPC who explains.
-  WAITING   The stories of the dialog maker in the game (ARP_H9Stories).
+  BUILT     The stories of the dialog maker in the game (ARP_H9Stories).
+  BUILT     The NPCs of Apollo RP speak (arp_h9_npcvoice; TEXT_TO_SPEECH.txt, 3f).
 
 Asked for after 18:00 on 8 December
 -----------------------------------
@@ -721,21 +723,21 @@ People, trade and the law:
             recruiters offer the ranks it has reached. Killing innocents in a town of one's own faction costs a rank,
             from the lowest the place in the faction for 3 days (arp_h9_ranks, configs\arp\ranks.ini). PROPOSED: all
             numbers.
-  STARTED   The recruiters' ranks as a window. The menu works without it.
+  BUILT     The recruiters' ranks as a window (arp_h9_ranks_window). The menu works without it.
   ASK       Does the rule about innocents count in player-made factions too?
   ASK       May a faction own property, and may a member sign his over to it?
 
 Hunger and thirst:
 
-  STARTED   Noises and damage when one starves or dies of thirst, with a switch. Food and water are now and then in the
+  BUILT     Noises and damage when one starves or dies of thirst (arp_h9_starve). Food and water are now and then in the
             adventure's chests and bodies.
-  STARTED   Water fountains on walls in the three cities, outside homes and shops. A tool finds the places on any map.
+  BUILT     Water fountains on walls in the three cities, outside homes and shops (arp_h9_fountains). A tool finds the places on any map.
 
 Sieges and shields:
 
   STARTED   In a siege the bots go to the towns that are besieged, unless one faction besieges the whole map. A tool
             finds the places on any map with towns.
-  STARTED   Combat shielding takes every kind of damage of the adventure, and its monsters know that a shield is up. It
+  BUILT     Combat shielding takes every kind of damage of the adventure, and its monsters know that a shield is up. It
             follows the pose and the height of the body.
 
 Windows and items:
@@ -761,10 +763,10 @@ Planned for later (owner)
                 lose one level each.
               * Proposed: fighting is damage between two real players, for both of them. A death ends it. A map change or
                 the server's end is no logout, and bots and monsters do not count.
-  WORK      REMOVING SOMEBODY FROM A FACTION WITH THE E MENU. Who has a higher rank in the Republic or the Insurgency can
+  BUILT     REMOVING SOMEBODY FROM A FACTION WITH THE E MENU (arp_h9_ranks_remove). Who has a higher rank in the Republic or the Insurgency can
             remove a member of their own side by looking at them and pressing E. The one removed cannot join by the
             recruiter again for 7 days (owner).
-  WORK      THE CENTRAL FACTION BLACKLIST. Central admins bar a player from joining the Republic or the Insurgency, also in
+  BUILT     THE CENTRAL FACTION BLACKLIST (ARP_CENTRAL.txt; the site's migration 31). Central admins bar a player from joining the Republic or the Insurgency, also in
             the debug tool (tools\central_debug: the page and the command line) (owner).
   TODO      THE MEDIC'S SIGN. Who is in the medical division has the medic sprite of their faction over the head, as in the
             match modes (owner). The match modes' sprite is sprites\tsm_class.spr; the faction marks over the heads are
@@ -815,6 +817,15 @@ Planned for later (owner)
               * A map can forbid patrols with one line in its own cfg.
               * To build on: tsrp_roambots (patrols), msscript_botfight (bots and monsters fight, only monsters that are
                 hostile to players are marked). A map needs waypoints for its bots to walk.
+  TODO      NO ENTITIES FROM OUTSIDE ON AUTHENTICATED SERVERS, at the back of the line (owner: "prevent stripper2 injection
+            with this mode or any form of placing or spawning entities once authenticated, extra layer security"). Not
+            started.
+              * While a server plays with central characters, nothing but the map and the trusted plugins may add or change
+                entities: no Stripper:Source or stripper2 files, no EntMod placing, no admin or console command that
+                spawns, gives or moves entities.
+              * To build on: the trusted list of plugins and modules that central checks already, and the local admin
+                commands that central turns off already.
+              * Proposed: a server on which such a module is loaded is not given central characters, and is told why.
   TODO      The backup radio (above).
 
 Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.

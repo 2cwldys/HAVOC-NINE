@@ -266,7 +266,7 @@
                 and use ships together); arp_h9_factions_fee 100000 (What founding one costs, in dollars);
                 arp_h9_factions_relations 1 (plugin 0; war and friends between factions, the Republic and the Insurgency; arp_h9_relation, the server's console or an ARP admin: what those two
                 are to a faction); arp_h9_factions_pay 0 (The most a faction's leader can give a rank as
-                its pay); arp_h9_faction_window 1 (1: /faction opens the faction window (members, ranks and what each may do)). /faction, chat: Your faction: its people, ranks
+                its pay); arp_h9_faction_models (the player models a leader can choose from; "": none); arp_h9_faction_window 1 (1: /faction opens the faction window (members, ranks and what each may do)). /faction, chat: Your faction: its people, ranks
                 and bank, or founding one (docs\ARP_FACTIONS.txt). arp_h9_faction <list | rename | end> [number] ["name"], the server's console: Lists the player-made factions,
                 renames one or ends one. With the central books, renaming and ending are done by a site admin. docs\ARP_FACTIONS.txt.
    Bounties     arp_h9_wanted 1 (Bounties (ARP_H9Wanted, docs\ARP_WANTED.txt). 1: the Middle Sea Republic, the Insurrection and each player-made faction put a bounty on who
@@ -332,6 +332,9 @@
                 without a hit before it does); arp_h9_shielding_fall 0 (1: falls too); arp_h9_shielding_price 20000 (The green one at the recruiters). /shield, chat, and
                 arp_shield, console: on or off. arp_h9_shield_list, the server's console: The kinds, and who has one on.
                 arp_h9_shield_ev, the server's console: the game library's word to the plugin, not for people. docs\ARP_SHIELDING.txt.
+   NPCs' words  arp_h9_npcvoice 1 (Salesmen, bankers, doctors and recruiters speak the lines of npc_lines.txt. 0: they say nothing); arp_h9_npcvoice_idle 150 (seconds between remarks).
+                The server's console: arp_h9_npcvoice_show (who has which voice), arp_h9_npcvoice_say <npc entity> <word>, arp_h9_npcvoice_reload. docs\TEXT_TO_SPEECH.txt, 3f.
+                arp_h9_travel, the server's console: the adventure plugin's word before an exit changes the map, not for people.
    Cloak        arp_h9_cloak 1 (The Cloaking Device (ARP_H9Cloak). 1: an item that hides its wearer from the bots); arp_h9_cloak_time 30 (The seconds it lasts);
                 arp_h9_cloak_wait 30 (The seconds before the next time); arp_h9_cloak_opacity 12 (How much of him is seen). /cloak, chat, and arp_cloak, console: on or off.
                 arp_h9_cloak_list, the server's console: Who has it on. arp_h9_cloak_end <slot>: ends it. docs\ARP_CLOAK.txt.

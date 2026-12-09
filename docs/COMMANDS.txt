@@ -3037,6 +3037,22 @@
        Every kind of shielding the map knows, and who has one on.
    arp_h9_shield_ev  (the server's console)
        The game library tells the plugin of hits with it. Not for people.
+ WHAT ITS NPCs SAY (docs\TEXT_TO_SPEECH.txt, 3f).
+   arp_h9_npcvoice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       The spoken lines of salesmen, bankers, doctors and recruiters (ARP_H9NpcVoices). 1: they greet, thank and remark with the lines of configs\arp\npc_lines.txt; the players near read them
+       in the event log and hear them, as a recording if the line has one, else with text to speech (h9_tts_npcs). 0: they say nothing.
+   arp_h9_npcvoice_idle  (cvar, default 150; configs\arp\arp.cfg)
+       About every how many seconds one of them remarks on something while somebody is near. 0: never.
+   arp_h9_npcvoice_reload  (the server's console)
+       Reads npc_lines.txt again.
+   arp_h9_npcvoice_show  (the server's console)
+       The NPCs, their trades and voices, and how many lines each has.
+   arp_h9_npcvoice_say <npc entity> <word>  (the server's console)
+       One of them says one of its lines: greet, sale, poor, buy, heal, join, leave, full, bye, rob or idle.
+ ITS WAYS BETWEEN ADVENTURE MAPS (docs\MSSCRIPT.txt).
+   arp_h9_travel go <map> | ask | off  (the server's console)
+       The adventure plugin's word to ARP_H9Travel before an exit changes the map: the characters are saved and their ships put into orbit first. The answer is in the cvar arp_h9_travel_got.
+       Not for people.
  ITS CLOAKING DEVICE (docs\ARP_CLOAK.txt).
    /cloak  (chat), arp_cloak  (your console)
        Switches your cloaking device on or off.
@@ -3252,10 +3268,10 @@
        The minutes the siege of a writ lasts when nobody claims the town.
    arp_h9_siege_writ_wait  (cvar, default 180; configs\arp\arp.cfg)
        The minutes from the use of a writ on a town until the next one can be used on the same town, also over a restart of the server. 0: no wait.
-   arp_h9_siege_writ_war  (cvar, default 1; configsrprp.cfg)
+   arp_h9_siege_writ_war  (cvar, default 1; configs\arp\arp.cfg)
        1: a writ works on a faction's town only when that faction and the player's are at war (the Republic and the Insurrection always are), and on a town the Proletarians hold.
        0: on every town but the own one and an ally's.
-   arp_h9_siege_writ_holders  (cvar, default 2; configsrprp.cfg)
+   arp_h9_siege_writ_holders  (cvar, default 2; configs\arp\arp.cfg)
        How many living players of the side that holds the town must be in it when the writ is used. Bots do not count. 0: none.
    arp_h9_siege_start <town|all> [minutes]  (console command: the server's, or an ARP admin's with arp_h9_siege_cmd 1)
        Puts the town (or every town) into arp_h9_siege and in siege at once. With minutes (1 to 1440) the siege ends by itself after that many minutes; without, it lasts until a claim, an end or
@@ -4357,6 +4373,14 @@
                                  of the screen: 0 for 1.5% of the height (16
                                  px at 1080); TS's own notices stand beneath
                                  the panels at the top (0)
+ cl_h9_gore 0|1|2                what you see of a server's gore (2): 0 nothing, 1
+                                 blood alone, 2 limbs too. Saved. H9's client.dll
+ cl_h9_gore_log 0|1              each of its messages in the console (0)
+ cl_h9_weather 0|1|2             how much falls (2): 0 no rain or snow, 1 a third
+                                 of it, 2 all. Fog and clouds are the server's and
+                                 stay. Saved. H9's client.dll
+ cl_h9_weather_volume <0-1>      how loud rain, wind and thunder are (0.8). Saved
+ cl_h9_breath 0|1                breath in the cold (1). Saved
  cl_h9_tts 0|1                   spoken chat (1): when a server has
                                  h9_texttospeech 1, what players near you say
                                  is read out by your own voices (Windows SAPI;
@@ -6146,6 +6170,92 @@
 
  tsrp_roambots_follow   (cvar, default empty)
      Set by tsrp_roambots for RCBot: which soldier goes with which player, as bot:player.
+
+
+ GORE  (the game library; server.cfg or the server console)
+
+ h9_gore                   1          1: a killing blow, or hits on a body, can
+                                      take off a head, an arm or a leg, of players,
+                                      bots and the adventure's monsters. 0: TS 3.0's
+                                      own deaths. Nobody alive loses anything. A
+                                      body that can be searched can be searched as
+                                      long as before
+ h9_gore_chance            1          times every chance below
+ h9_gore_blade             40         percent for a blade, at the damage it needs
+ h9_gore_blade_damage      25         (the line below); a harder blow has more. The
+                                      same holds for the pairs that follow
+ h9_gore_heavy             30         a heavy calibre
+ h9_gore_heavy_damage      45
+ h9_gore_heavy_from        60         a gun whose bullet does this much damage is one
+ h9_gore_shotgun           35         a shotgun close up
+ h9_gore_shotgun_damage    40
+ h9_gore_shotgun_range     300        units that count as close up
+ h9_gore_blast             50         grenades, rockets and other explosions; less
+ h9_gore_blast_damage      50         with the distance
+ h9_gore_blast_parts       3          at most so many parts of one body by one blast
+ h9_gore_other             5          every other gun
+ h9_gore_other_damage      30
+ h9_gore_head              15         a killing shot in the head bursts it
+ h9_gore_head_damage       30
+ h9_gore_droid             2          times every chance for a droid (oil, no blood).
+                                      Mechs and turrets lose nothing
+ h9_gore_corpse            50         percent of the chances above for a body on the
+                                      ground
+ h9_gore_corpse_most       25         and at most this many percent for one hit
+ h9_gore_corpse_parts      5          parts that can come off after the death
+ h9_gore_corpse_limb       100        after this much damage a part of a body comes
+                                      off for certain. 0: by chance alone
+ h9_gore_corpse_pile       500        after this much damage a body is a pile of
+                                      gore, searched like the body. 0: never
+ h9_gore_drips             30         a player with this much health or less leaves
+                                      drops of blood. 0: nobody does
+ h9_gore_log               0          1: every decision in the server's console
+
+ A monster's script can set NPC_GORE, a number that times the chances for it (0:
+ never). What a player sees is his own choice: cl_h9_gore.
+
+
+ WEATHER  (h9_weather.amxx; h9_weather.cfg sets its cvars)
+
+ h9_weather                0 [cfg 1]  1: weather under the open sky: rain, snow,
+                                      storms and fog by the season and the place of
+                                      the server, the same for everybody on it. 0:
+                                      none. Maps in space and maps without a sky
+                                      have none, and those in
+                                      configs\h9_weather_off.ini
+ h9_weather_rate           1.0        how fast it changes; 10 is ten times as fast
+ h9_weather_region         ""         the place: a country ("DE") or a climate
+                                      ("desert", "cold south"; both are in
+                                      configs\h9_weather_regions.ini). "": the
+                                      country havoc9.org gives the server, else the
+                                      one most of its players come from
+ h9_weather_country        ""         that country of havoc9.org. h9_presence sets it
+ h9_weather_fog            1.0        how thick fog gets, 0 none to 1
+ h9_weather_matchfog       1.0        the same on the maps of the match modes
+ h9_weather_breath         1          1: breath is seen in the cold. 0: never
+ h9_weather_force          ""         one weather all the time: clear, overcast, fog,
+                                      drizzle, rain, storm, lightsnow, snow,
+                                      blizzard. "": none is forced
+ For the host, to try it out (the server's console, his own console in a game he
+ hosts, or rcon; players and admins cannot use them):
+ h9_weather_info           (command)  the place, the season and the weather now
+ h9_weather_set <kind|auto> [minutes] (command) this weather for so long; auto ends
+                                      it. The kinds are those of h9_weather_force
+ h9_weather_map <name|auto> [lock]    (command) the weather a map's script asks for,
+                                      for about 20 minutes, with lock for good
+ h9_weather_debug          0          1: every change goes to the log
+ h9_weather_debug_temp     ""         the temperature, in degrees Celsius. "": the
+                                      one worked out, and so for the next three
+ h9_weather_debug_wind     ""         the wind, in percent
+ h9_weather_debug_snow     ""         the snow that lies, in percent
+ h9_weather_debug_water    ""         the water that lies, in percent
+ h9_weather_debug_hours    0          the weather's clock so many hours ahead
+
+ A map can ask for its weather: the worldspawn key weather ("clear;rain;snow"), an
+ entity mstrig_weather (targetname, weather, options), or h9_weather 0 in its
+ worldspawn for none at all. An entity named weatherchange_rain, _snow, _storm, _fog
+ or _clear is used when the weather becomes that. A script of the adventure calls
+ game_set_weather <name|auto> [lock].
 
 
  TEXT TO SPEECH  (h9_tts.amxx; h9_tts.cfg sets its cvars; docs\TEXT_TO_SPEECH.txt)
