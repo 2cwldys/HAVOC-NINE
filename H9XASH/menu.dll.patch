@@ -21,6 +21,7 @@ The main menu, mainui. engine-mainui.patch (webassembly), mainui-h9-gamestartup.
 The main menu, mainui. engine-mainui.patch (webassembly), mainui-h9-gamestartup.patch (a track a config started keeps playing), mainui-h9-sprayui.patch (the Customize screen's logo picker: resyncs with console-side `spray` changes instead of going stale after the first visit each session, saves a colored pick back to the shelf file itself instead of a now-unread `remapped.*`, and adds a `none` row for keeping a hand-dropped tempdecal.wad as-is), mainui-h9-hover.patch (a sound, launch_move1.wav, when the pointer or the arrow keys move onto another item), mainui-h9-slots128.patch (Create Game takes up to 128 players, the engine's MAX_CLIENTS), mainui-h9-link.patch (Link your Account and Unlink your Account in the main menu, below Change Game, with the scoreboard's chain beside it, green and whole when linked, red and broken when not, its dialogs naming the site the engine talks to; not in the browser build), mainui-h9-default64.patch (Create Game's Max players starts at 64), mainui-h9-browser.patch (the server browser shows people and bots apart, 1/64 (+63 bots), counts a server with bots on it as not empty and its bots against its slots, marks a server for havoc9.org accounts only with an account icon, gfx/shell/h9_account, and draws a chain column: green when havoc9.org vouches for the server, red when it does not, from the engine's _h9srv cvar), mainui-h9-joinscreen.patch (the join screen: the connection progress over the menu's background, with the stage, the bars, CANCEL and why a join ended; no background map while a join is on its way), and ui_background_video: a looping video background layered in ahead of the WON/Steam/color background, on by default, falling back to it cleanly if disabled, the asset is missing, or FFmpeg isn't available. ui_background_video_file names the file (h9xash.bat picks one at random from ts\menu_bg_videos.txt, same as it already does for menu music).
 mainui-h9-joinscreen.patch (the join screen drawn alone, with the map's picture and name), mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space)
 mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1) and mainui-h9-mainmenu.patch (Resume game and Disconnect are listed only while there is a game, also when that changes with the menu open). Ship it with the xash.dll of the same build.
+mainui-h9-windows.patch (Options > Reset windows puts every HAVOC 9 window and panel that was moved back in its own place: client.dll's h9_windows_reset)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:19.26, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -920,6 +921,9 @@ Generated Tue 12/08/2026 15:11, upstream FWGS master e8d773ea with the patches o
 Lines of the previous diff that this build replaced, kept here:
  	VidInit( false );
 Diff sha256 56e7811242f23d40a0d61915d6de31ed97730a5af14b7279933da61eea95325b, the diff below.
+
+Generated Tue 12/08/2026 19:01, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, mainui-h9-windows.patch last. The menu alone: xash.dll is the one of the build before.
+Diff sha256 2bf7bcf9b40648822f4afffb673c9c308e446c28a55b74d396320b0653b100df, the diff below.
 
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
 old mode 100755
@@ -3590,3 +3594,37 @@ index c91f5e6..d02d86e 100644
  #elif XASH_DOS4GW
  	#define XASH_PLATFORM PLATFORM_DOS4GW
  #elif XASH_HAIKU
+diff --git a/3rdparty/mainui/menus/Configuration.cpp b/3rdparty/mainui/menus/Configuration.cpp
+index 6e0a981..8235dac 100644
+--- a/3rdparty/mainui/menus/Configuration.cpp
++++ b/3rdparty/mainui/menus/Configuration.cpp
+@@ -38,6 +38,9 @@ public:
+ 
+ 	// update dialog
+ 	CMenuYesNoMessageBox msgBox;
++
++	// H9: the windows back in their own places
++	CMenuYesNoMessageBox windowsBox;
+ };
+ 
+ /*
+@@ -54,6 +57,10 @@ void CMenuOptions::_Init( void )
+ 
+ 	msgBox.Link( this );
+ 
++	windowsBox.SetMessage( L( "Put every HAVOC 9 window and panel back in its own place?" ) );
++	SET_EVENT( windowsBox.onPositive, EngFuncs::ClientCmd( false, "h9_windows_reset\n" ) );
++	windowsBox.Link( this );
++
+ 	AddItem( banner );
+ 	AddButton( L( "Controls" ), L( "Change keyboard and mouse settings" ),
+ 		PC_CONTROLS, UI_Controls_Menu, QMF_NOTIFY );
+@@ -67,6 +74,8 @@ void CMenuOptions::_Init( void )
+ 		PC_GAMEPAD, UI_GamePad_Menu, QMF_NOTIFY, 'g' );
+ 	AddButton( L( "Update" ), L( "Check for updates" ),
+ 		PC_UPDATE, msgBox.MakeOpenEvent(), QMF_NOTIFY );
++	AddButton( L( "Reset windows" ), L( "Put every HAVOC 9 window and panel you moved back in its own place" ),
++		"gfx/shell/btn_h9_windows", windowsBox.MakeOpenEvent(), QMF_NOTIFY );
+ 	AddButton( L( "Done" ), L( "Go back to the Main menu" ),
+ 		PC_DONE, VoidCb( &CMenuOptions::Hide ), QMF_NOTIFY );
+ }
