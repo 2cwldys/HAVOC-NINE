@@ -340,7 +340,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "11305ac0903c78bf55fa5dd6367f4207dfd5f534073d8c9bce3610b9d8d87ecc",
+      "sha256": "367c3071c6c22bfa6b9ba9fbeebf5c6a0dd73a9ed9bda067e7d72d96c2ed214d",
       "note": "build 1.71"
     },
     {
@@ -424,7 +424,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "fd2815c7397e5ed5d463a1f704f42e98cc184f791b3f8f0af1ab1d1be4706769",
+      "sha256": "ea83a18f15ccab16a9fa47aa52df1197f532c7f616de4c222de62e7ceec55976",
       "note": "build 1.71"
     }
   ]
