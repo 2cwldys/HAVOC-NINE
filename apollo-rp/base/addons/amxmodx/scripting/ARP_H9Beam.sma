@@ -10,7 +10,7 @@
 // him, with a hum that climbs along. If he moves it breaks off and falls away. The one it has hold of sees his own view pulse in the same light.
 //
 // Whoever comes into the world arrives in it (arp_h9_beamfx_spawn 1): the light closes over the place with its sound, a shimmer stays on him and goes out, and his own view clears from
-// the same light. Coming into the world: alive after having been dead, not there, or an observer, which a player is until he has picked a character. Bots arrive without it.
+// the same light. Coming into the world: alive after having been dead, not there, or an observer, which a player is until he has picked a character. Bots arrive in it too.
 //
 //   H9Beam_Hold(id,seconds)    by callfunc: it takes hold of him and is done after that many seconds. 0: he is let go. Asked again for the same time it goes on as it is
 //   H9Beam_Flash(id)           he is taken, or has just arrived: the light closes over his place and goes out
@@ -108,7 +108,7 @@ public Watch()
 	new Float:now = get_gametime(),last = min(get_maxplayers(),MAX_PLAYERS)
 	for(new id = 1;id <= last;id++)
 	{
-		if(!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+		if(!is_user_connected(id) || is_user_hltv(id))
 			continue
 		if(!is_user_alive(id) || pev(id,pev_iuser1))
 		{

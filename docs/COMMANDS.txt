@@ -2791,7 +2791,7 @@
        "Return to ship" in /menu, and /ship: the seconds somebody stands still before the transporter takes him up to his ship, or that of his crew. The ship has to be in
        orbit of this server; from an adventure map it can be anywhere in space. Whoever moves starts again. At a spacedock it is 5 seconds. 0: only at a spacedock.
    arp_h9_beamfx_spawn  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
-       Whoever comes into the world, by picking a character or after a death, arrives in the transporter's light, with its sound, and his own view clears from it. Not bots.
+       Whoever comes into the world, by picking a character or after a death, arrives in the transporter's light, with its sound, and his own view clears from it. Bots too.
        Needs arp_h9_beamfx 1. 0: he is just there.
    arp_h9_beamfx  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        The transporter's light and sounds (ARP_H9Beam), on whoever waits to be taken: up to a ship, down from one, or out of the world to change the character. 0: none.
