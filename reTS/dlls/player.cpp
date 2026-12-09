@@ -334,10 +334,11 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 			friendlyfire.value == 0)
 			return;
 
-		// A worn weapon of the attacker's (rets_api.h SetHitScale): its bullets and its blade, not kung fu (1 << 26)
+		// A worn weapon of the attacker's (rets_api.h SetHitScale): its bullets and its blade, not kung fu (1 << 26).
+		// Not while h9_pvp_plain is on: a player's blow on a player is TS's own.
 		extern float g_flTSHitScale[MAX_PLAYERS + 1];
 		const int attacker = pAtt && pAtt->IsPlayer() ? pAtt->entindex() : 0;
-		if (attacker >= 1 && attacker <= MAX_PLAYERS && g_flTSHitScale[attacker] > 0 && (bitsDamageType & (DMG_BULLET | DMG_SLASH)) != 0 && (bitsDamageType & (1 << 26)) == 0)
+		if (h9_pvp_plain.value == 0.0f && attacker >= 1 && attacker <= MAX_PLAYERS && g_flTSHitScale[attacker] > 0 && (bitsDamageType & (DMG_BULLET | DMG_SLASH)) != 0 && (bitsDamageType & (1 << 26)) == 0)
 			flDamage *= g_flTSHitScale[attacker];
 	}
 #endif

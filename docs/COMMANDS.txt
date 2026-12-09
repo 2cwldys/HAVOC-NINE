@@ -4825,6 +4825,11 @@
                                       more than 1000 units a second
  h9_mechrocket_lift        250        how much it throws them up, in units a
                                       second, with the same falloff
+ h9_pvp_plain              1          1: a player's or a bot's blow on a player
+                                      is TS's own in every mode: worn adventure
+                                      gear does not lessen it. Combat shielding
+                                      takes it either way. 0: worn gear does
+                                      less to players too
 
  TS MATCH MODE  (ts_matchmode.amxx, configs\ts_matchmode.cfg)
 

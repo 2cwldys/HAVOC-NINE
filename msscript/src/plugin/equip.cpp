@@ -36,7 +36,8 @@
 // what is in a gun that is put away goes back to them.
 // Gear wears (m_GearLinked: it is Apollo RP's item, whose key has its state, inventory.h MSSTATE_*): guns by the rounds they
 // fire, blades by their hits, armour by the blows it takes; msscript_wear says how fast. Down to half of its condition it is as
-// good as new, below that it does less, half as much when broken. Other players feel that too (rets_api.h SetHitScale), but
+// good as new, below that it does less, half as much when broken. Other players feel that too (rets_api.h SetHitScale) only
+// when the server's h9_pvp_plain is 0 (by default a blow on a player is TS's own), but
 // not the grade, which is for monsters.
 #include "inc_weapondefs.h"
 #include "logfile.h"
