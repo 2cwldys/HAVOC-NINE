@@ -8,6 +8,7 @@
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Cloak>
 #include <ApolloRP_H9Ctx>
 #include <ApolloRP_H9Siege>
 #include <ApolloRP_H9Wanted>
@@ -782,7 +783,7 @@ public wanted_tick()
 }
 
 // RCBot's lists, written when they change: "<player>:<teams>" of those whom the patrols of a faction attack on sight (bit 0 the Republic's, bit 1 the Insurrection's), and the
-// players nobody attacks
+// players nobody attacks: the held and the cloaked
 wanted_publish()
 {
 	new list[512],spare[512],a,b,name[33],attack = get_pcvar_num(p_Attack),last = min(get_maxplayers(),MAX_PLAYERS)
@@ -791,7 +792,7 @@ wanted_publish()
 		if(!person(id))
 			continue
 
-		if(g_Held[id])
+		if(g_Held[id] || h9_cloaked(id))
 		{
 			b += formatex(spare[b],511 - b,"%s%d",b ? " " : "",id)
 			continue
@@ -816,6 +817,10 @@ wanted_publish()
 		set_pcvar_string(p_Spare,spare)
 	}
 }
+
+// ARP_H9Cloak (callfunc): somebody's cloak went on or off
+public H9Wanted_Publish()
+	wanted_publish()
 
 // ARP_Core's plaque (callfunc): the bounty that the viewer's faction has on the player he looks at, 0 for none, for a disguised one and for a viewer of no faction
 public H9Wanted_Seen(viewer,id)

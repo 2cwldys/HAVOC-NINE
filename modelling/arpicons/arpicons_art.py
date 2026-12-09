@@ -822,6 +822,58 @@ def transponder(p):
         p.rect(x, 25, x + 2.4, 27, GRAY, w=0.4)
 
 
+def cloaking_device(p):
+    """The cloaking device: a wrist unit with its strap, and in its window a figure of which one half is only an outline."""
+    blue, pale = (70, 140, 250), (170, 212, 255)
+    p.rect(10, 1.6, 22, 30.4, BLACK, r=1.2)
+    for y in (3.2, 27.4):
+        p.rect(12, y, 20, y + 1.4, GRAY, ol=None)
+    p.rect(4, 6, 28, 26, DGRAY, r=2.6)
+    p.rect(5.6, 7.2, 26.4, 8.2, GRAY, ol=None)
+    p.rect(6.6, 9.2, 22, 23.4, (10, 18, 40), r=0.8, w=0.5)
+    p.ell(12.2, 10, 16.4, 14.2, blue, ol=None)
+    p.rect(10.8, 14.8, 17.8, 22.6, blue, r=1.2, ol=None)
+    p.rect(14.3, 9.8, 21.4, 23, (10, 18, 40), ol=None)
+    p.path([(14.3, 10.2), (16, 11), (16.2, 13), (14.3, 14.2)], 0.7, pale)
+    p.path([(14.3, 14.9), (17.4, 15.2), (17.6, 22.4), (14.3, 22.4)], 0.7, pale)
+    for x, y in ((19, 12), (20, 16.4), (19.2, 20.6)):
+        p.rect(x, y, x + 0.9, y + 0.9, pale, ol=None)
+    p.ell(23.2, 10, 26.4, 13.2, blue, w=0.5)
+    for y in (15.4, 18.6):
+        p.rect(23.4, y, 26.2, y + 1.8, SILV, w=0.4)
+
+
+def shielding(p, col, cells):
+    """Combat shielding: a belt emitter, its lens lit in the kind's colour under the dome it throws, and one lit cell for each step of strength."""
+    dark = shade(col, 0.42)
+    p.pie(3, 2, 29, 28, 180, 360, dark, ol=col, w=1.1)
+    p.pie(6.4, 5.4, 25.6, 24.6, 180, 360, shade(col, 0.62), ol=None)
+    for x0, y0, x1, y1 in ((16, 3, 16, 9), (16, 9, 10, 12.4), (16, 9, 22, 12.4), (10, 12.4, 5, 10.4), (22, 12.4, 27, 10.4)):
+        p.line(x0, y0, x1, y1, 0.7, col)
+    p.path([(6.6, 9.4), (9.4, 6.2), (12.6, 4.6)], 1.0, WHITE)
+    p.rect(2.6, 18.4, 29.4, 25.6, BLACK, r=1.2)
+    p.rect(6, 15.4, 26, 29, DGRAY, r=2)
+    p.rect(7.4, 16.6, 24.6, 17.8, GRAY, ol=None)
+    p.ell(11, 13.4, 21, 23.4, BLACK, w=0.6)
+    p.ell(12.6, 15, 19.4, 21.8, col, w=0.5)
+    p.ell(14, 16.2, 16.8, 19, WHITE, ol=None)
+    for k in range(3):
+        x = 9.4 + k * 4.6
+        p.rect(x, 24.8, x + 3.6, 27.4, col if k < cells else BLACK, w=0.5)
+
+
+def shielding_yellow(p):
+    shielding(p, YEL, 1)
+
+
+def shielding_green(p):
+    shielding(p, (84, 214, 112), 2)
+
+
+def shielding_blue(p):
+    shielding(p, (84, 156, 250), 3)
+
+
 def scrap_metal(p):
     """Scrap metal: a crushed can, a bent bar and a big nut."""
     ax = Axis((3.5, 25.5), (27.5, 12))
@@ -944,6 +996,18 @@ def writ(p):
     star(p, 20.8, 22.3, 2.2, shade(RED, 1.35), ol=None)
 
 
+def water_bottle(p):
+    """A clear bottle of water with a blue cap and a drop on its label."""
+    water, clear = (96, 178, 236), (190, 222, 244)
+    p.rect(12.8, 2.6, 19.2, 6.6, BLU, r=0.8)
+    p.poly([(13.4, 6.6), (18.6, 6.6), (19, 9), (22.4, 12.4), (22.4, 28), (21, 29.4), (11, 29.4), (9.6, 28), (9.6, 12.4), (13, 9)], clear)
+    p.poly([(10.4, 13.4), (21.6, 13.4), (21.6, 27.6), (20.6, 28.6), (11.4, 28.6), (10.4, 27.6)], water, ol=None)
+    p.rect(9.6, 15.6, 22.4, 24, WHITE, ol=OL)
+    p.poly([(16, 16.4), (18.2, 20), (16, 22.8), (13.8, 20)], BLU, ol=None)
+    p.ell(13.8, 18.6, 18.2, 23, BLU, ol=None)
+    p.line(12, 25.6, 12, 27.6, 0.9, WHITE)
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -972,10 +1036,18 @@ LATER = {
     "Dead Battery": dead_battery,
     # Sieges (ARP_Siege)
     "Writ of Cassus Belli": writ,
+    # Combat shielding (ARP_H9Shielding)
+    "Combat Shielding (Yellow)": shielding_yellow,
+    "Combat Shielding (Green)": shielding_green,
+    "Combat Shielding (Blue)": shielding_blue,
+    # The cloaking device (ARP_H9Cloak)
+    "Cloaking Device": cloaking_device,
+    # Water (ARP_HungerMod, arp_h9_water)
+    "Water Bottle": water_bottle,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.
-STARTS = ["Ship Deed"]
+STARTS = ["Ship Deed", "Combat Shielding (Yellow)", "Combat Shielding (Green)", "Combat Shielding (Blue)"]
 # other spellings of a picture's name: the adventure's weapons (msscript/scripts/items), whose names hold no quotation marks
 ALSO = {
     "vz. 61 Skorpion": 'vz. 61 "Skorpion"',

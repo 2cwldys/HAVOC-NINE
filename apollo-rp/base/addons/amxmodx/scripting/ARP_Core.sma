@@ -24,6 +24,7 @@
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Cloak>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 #if defined ARRAYX
@@ -4204,6 +4205,10 @@ H9_ItemLook(id)
 
 GetMsg(id,Index)
 {
+	// H9: a cloaked player (ARP_H9Cloak) is looked through
+	if(Index >= 1 && Index <= MAX_PLAYERS && h9_cloaked(Index))
+		Index = 0
+
 	// H9: nothing is aimed at (the world: a pack on the floor is too small for the crosshair) or the crosshair is on the pack itself: a dropped item the player
 	// looks toward names itself, and a plaque that was held for a door is forgotten
 	if(!Index || (is_valid_ent(Index) && H9_IsItemPack(Index)))

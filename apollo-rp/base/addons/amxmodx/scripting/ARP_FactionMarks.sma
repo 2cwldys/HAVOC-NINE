@@ -5,6 +5,7 @@
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Siege>
 #include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Cloak>
 #include <ApolloRP_H9Wanted>
 
 // H9: ARP_FactionMarks -- a red mark over the head of a player of a hostile faction, seen only by his enemies (docs\ARP_SIEGE.txt, 9).
@@ -315,7 +316,7 @@ public stars_PostThink(id)
 	if(ent <= 0 || !pev_valid(ent))
 		return FMRES_IGNORED
 
-	if(!g_StarAny[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0))
+	if(!g_StarAny[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0) || h9_cloaked(id))
 	{
 		stars_hide(id)
 
@@ -481,7 +482,7 @@ public marks_PostThink(id)
 	if(ent <= 0 || !pev_valid(ent))
 		return FMRES_IGNORED
 
-	new bool:unseen = (pev(id,pev_effects) & FM_EF_NODRAW) != 0 || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0)
+	new bool:unseen = (pev(id,pev_effects) & FM_EF_NODRAW) != 0 || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0) || h9_cloaked(id)
 
 	new Float:now = get_gametime()
 	if(now >= g_CoverNext[id] || g_CoverNext[id] > now + 1.0)

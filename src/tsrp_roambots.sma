@@ -4892,6 +4892,10 @@ pairs_publish()
 		{
 			c += formatex(with[c], charsmax(with) - c, "%s%d:%d", c ? " " : "", id, g_follow[id]);
 		}
+		if (g_target[id] && is_user_connected(g_target[id]) && cloaked(g_target[id]))
+		{
+			continue;   // it goes after him again when he is seen
+		}
 		if (g_target[id])
 		{
 			a += formatex(set[a], charsmax(set) - a, "%s%d:%d", a ? " " : "", id, g_target[id]);
@@ -5066,6 +5070,18 @@ bool:bot_free(id, kind, Float:now)
 		&& (g_hurt_at[id] <= 0.0 || now < g_hurt_at[id] || now - g_hurt_at[id] > RB_LAW_CALM) && (pev(id, pev_flags) & RB_FL_ONGROUND) != 0;
 }
 
+/// Whether a player is under Apollo RP's cloaking device (ARP_H9Cloak): its look is the sign, as in ApolloRP_H9Cloak.inc. No bot takes notice of him.
+bool:cloaked(player)
+{
+	if (pev(player, pev_rendermode) != 2)
+	{
+		return false;
+	}
+	new Float:colour[3];
+	pev(player, pev_rendercolor, colour);
+	return colour[0] == 40.0 && colour[1] == 120.0 && colour[2] == 255.0;
+}
+
 /// Whether nothing solid is between a bot's eyes and a player; with ahead, only when he is before it, not behind its back.
 bool:law_sees(bot, player, bool:ahead)
 {
@@ -5116,6 +5132,7 @@ law_tick()
 	}
 
 	targets_check();
+	pairs_publish();   // somebody they are set on may have cloaked himself, or be seen again
 
 	new halt = get_pcvar_num(g_cv_halt);
 	new bool:seize = get_pcvar_num(g_cv_seize) > 0;
@@ -5127,7 +5144,7 @@ law_tick()
 	new Float:at[3], Float:to[3];
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (!is_user_alive(p) || is_user_bot(p) || g_citizen[p] || g_law_by[p])
+		if (!is_user_alive(p) || is_user_bot(p) || g_citizen[p] || g_law_by[p] || cloaked(p))
 		{
 			continue;
 		}
@@ -5217,7 +5234,7 @@ law_upkeep(id, bool:alive)
 	new player = g_law_with[id];
 	new Float:now = get_gametime(), Float:passed = now - g_law_since[id], Float:health;
 	pev(id, pev_health, health);
-	if (!alive || !g_active || !is_user_alive(player) || health < g_law_health[id] || g_target[id] || passed < 0.0)
+	if (!alive || !g_active || !is_user_alive(player) || health < g_law_health[id] || g_target[id] || passed < 0.0 || cloaked(player))
 	{
 		law_end(id);
 		return;
@@ -5701,7 +5718,7 @@ hunt_tick()
 		{
 			target_set(id, p);
 		}
-		if (law_sees(id, p, false))
+		if (cloaked(p) || law_sees(id, p, false))
 		{
 			g_hunt_seen[id] = now;
 			continue;

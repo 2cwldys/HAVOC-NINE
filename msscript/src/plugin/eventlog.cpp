@@ -179,6 +179,9 @@ void MSHitLog_Hit(CBasePlayer *pPlayer, CMSMonster *pMonster, float Dealt, const
 {
 	if (Dealt <= 0)
 		return;
+	// Apollo RP's cloaking device (ARP_H9Cloak), known by its look, ends when its wearer hurts somebody
+	if (pPlayer && pPlayer->pev->rendermode == kRenderTransTexture && pPlayer->pev->rendercolor == Vector(40, 120, 255))
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_cloak_end %d\n", pPlayer->entindex()));
 	hitsum_t *S = Sum(pPlayer, pMonster);
 	if (!S)
 		return;

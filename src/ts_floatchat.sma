@@ -273,6 +273,13 @@ bool:may_talk(id)
 	{
 		return tsm_shown(id) != 0;
 	}
+	// Apollo RP's cloaking device (ARP_H9Cloak), known by its look
+	if (pev(id, pev_rendermode) == 2)
+	{
+		new Float:colour[3];
+		pev(id, pev_rendercolor, colour);
+		return !(colour[0] == 40.0 && colour[1] == 120.0 && colour[2] == 255.0);
+	}
 	return true;
 }
 
