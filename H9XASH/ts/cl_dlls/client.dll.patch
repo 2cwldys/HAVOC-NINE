@@ -15,8 +15,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 is both targets (items 58 to 72)
                 the build of 2026-12-08 19:01 is target client alone (items 73 to 79)
                 the build of 2026-12-08 19:40 is both targets (items 80 to 84)
-Size          : 2255360 bytes
-SHA256        : F7C70E12C989DF95120336C98079924A2FADD960DBFC62C2155A26FE74EFBDFA
+                the build of 2026-12-08 20:06 is target client alone (items 85 and 86)
+Size          : 2267136 bytes
+SHA256        : 14F8583A788CD6BD544506379443E29733E9B569D72792EB6CA4B7F0FBBF342D
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1539,3 +1540,16 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     Items 80 to 84 are one build, with the mp.dll of its items 37 to 39.
 
     client.dll MD5 : 0e959d71c4748d3bd62791725a156fa3
+
+85. What the weather leaves on the ground (2026-12-08, after item 84)
+
+    h9_weather_ground.inl and h9_weather_ground_calc.h, called from h9_weather.cpp: it tells the new renderer how much snow and water
+    lies (h9_nr_ground and what belongs to it, engine-h9-weather.patch), and makes footprints and wet steps there.
+
+86. The storage at the banks and ATMs (2026-12-08, after item 85)
+
+    h9_bank_ui.h: the button YOUR STORAGE in the bank's and the ATM's window, when the server says that there is one (ARP_H9Vault).
+
+    Items 85 and 86 are one build. mp.dll is not rebuilt for it.
+
+    client.dll MD5 : d558173fae905b49fd2b9c4eb5eb7e43

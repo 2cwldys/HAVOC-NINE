@@ -19,6 +19,7 @@ The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scen
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client.
 engine-h9-shiplight.patch (with h9_newrenderer 1: the map's light on a ship's outside, changing as it moves, and its shade on the ground, h9_nr_ships; a map's data for the new renderer is made while the map loads) and engine-h9-modellight.patch (with h9_newrenderer 1: a model lit vertex by vertex). With h9_newrenderer 0 neither does anything.
+engine-h9-weather.patch (the weather's fog, drawn whatever gl_fog says; with h9_newrenderer 1 the snow and water that lie on the ground, h9_nr_ground).
 == Patch history ==
 Generated Wed 10/21/2026 23:42:17.30, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -1620,6 +1621,44 @@ Lines of the previous diff that this build replaced, kept here:
 +			R_StudioDrawNewRender( ptricmds, s, t );
 Diff sha256 ad0a2b25c53f3e8718f5a6f88b5dd38e80aab1bdf1c7c8deb3e866008fbc44f6, the diff below.
 
+Generated Tue 12/08/2026 20:02, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, engine-h9-weather.patch last.
+Lines of the previous diff that this build replaced, kept here:
++               ground, the nearest probe's reflection, and the ripples of whoever walks through them.
++	GLint pScene, pRip, pCube, pInv, pEye, pTime, pRipO, pProbe, pPrbO, pPrbMin, pPrbMax, pPud;
++	model_t    *pud_world;
++	w.prog_water = w.prog_sim = w.prog_puddle = 0;
++#define PU( x, n ) w.x = pglGetUniformLocationARB( w.prog_puddle, n )
++	return h9_newrenderer.value >= 1.0f && ( h9_nr_water.value >= 1.0f || h9_nr_puddles.value >= 1.0f ) && !w.failed;
++	return Water_On() && h9_nr_puddles.value >= 1.0f;
++// once a map: the world's upward floors, named as ground, under the sky
++	if( w.pud_world == world )
++	w.pud_world = world;
++		if( n[2] < 0.97f || !Pud_Ground( surf->texinfo->texture->name ))
++		if( !Pud_UnderSky( c ))
++	if( !Water_Puddles() || !w.pud_num || Pud_Field( x, y ) < PUDDLE_THRESHOLD + PUDDLE_RIM * 0.5f )
++	if( !Water_Puddles() || !w.pud_num || !w.copy_ok || w.pud_world != WORLDMODEL )
++	pglUseProgramObjectARB( w.prog_puddle );
++	pglUniform1iARB( w.pScene, 1 );
++	pglUniform1iARB( w.pRip, 3 );
++	pglUniform1iARB( w.pCube, 5 );
++	pglUniform2fARB( w.pInv, 1.0f / Q_max( 1, sw ), 1.0f / Q_max( 1, sh ));
++	pglUniform3fARB( w.pEye, w.eye[0], w.eye[1], w.eye[2] );
++	pglUniform4fARB( w.pTime, gp_cl->time, 0.0f, WATER_RIP_GAIN / ( 2.0f * WATER_RIP_TEXEL ), 1.0f / WATER_RIP_SIZE );
++	pglUniform4fARB( w.pRipO, w.rip_ox, w.rip_oy, 1.0f / ( WATER_RIP_SIZE * WATER_RIP_TEXEL ), w.rip_valid && h9_nr_water_ripples.value > 0.0f ? 1.0f : 0.0f );
++	pglUniform4fARB( w.pPud, PUDDLE_SCALE, PUDDLE_THRESHOLD, PUDDLE_RIM, PUDDLE_REFLECT );
++		if( surf->visframe != tr.framecount )
++		pglUniform4fARB( w.pProbe, probe ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f );
++			pglUniform3fARB( w.pPrbO, po[0], po[1], po[2] );
++			pglUniform3fARB( w.pPrbMin, pmin[0], pmin[1], pmin[2] );
++			pglUniform3fARB( w.pPrbMax, pmax[0], pmax[1], pmax[2] );
++	"			* max(uMatA.y, 0.9 * rb) * uGlobal.z * clamp(1.3 - rr * 2.0, 0.0, 1.0);\n"
++	"		float amount = uMatA.y * uGlobal.z;\n"
++	"		env = env * Fr * (occ * max(uMatA.y, 0.9 * rb) * uGlobal.z);\n"
++		nr.cur = &nr.split;
++atmosphere, so it is drawn whatever gl_fog says.
++	return gl_fog.value || ( RI.fogEnabled && gp_movevars->fog_settings );
+Diff sha256 3ce4b8cfdc43baa2f1861c38e6583fb416eb4ded0430feb512bf8ad92233cdfa, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bfd..8ecdcad15 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -2147,10 +2186,10 @@ index 4d063a627..ca2243c8b 100644
  		}
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 new file mode 100644
-index 000000000..135202661
+index 000000000..0b1d1c4de
 --- /dev/null
 +++ b/ref/gl/gl_h9water.c
-@@ -0,0 +1,2139 @@
+@@ -0,0 +1,2267 @@
 +/*
 +gl_h9water.c - h9_newrenderer's water: reflections, refraction, ripples made by whoever moves through it
 +Copyright (C) 2026 Project HAVOC 9
@@ -2198,7 +2237,9 @@ index 000000000..135202661
 +               reflection, the refraction and the texture, shades the water, and the crests catch a highlight.
 +puddles        (h9_nr_puddles, off by default) outdoor floors of the world (upward, the sky straight above, a texture
 +               named as ground) get shallow puddles where a domain-warped noise in world units is high: wet, darker
-+               ground, the nearest probe's reflection, and the ripples of whoever walks through them.
++               ground, the nearest probe's reflection, and the ripples of whoever walks through them. While the
++               weather's water lies (gl_nrground.c) every floor under the sky gets them, whatever h9_nr_puddles says:
++               more and larger ones with more water, and the rain's rings in them and on the water under the sky.
 +
 +The look is ported from Deoroot's water on branch primext-hive-remaster-review (commit 9410b6b0, scene_bmodel_fp.glsl
 +and cubemap.h of the PrimeXT renderer, GPL-3.0-or-later): the thickness tint and opaque void, the screen offset of
@@ -2210,6 +2251,7 @@ index 000000000..135202661
 +
 +#include "gl_local.h"
 +#include "xash3d_mathlib.h"
++#include "gl_nrground.h"
 +
 +#ifndef GL_UNSIGNED_INT_24_8
 +#define GL_UNSIGNED_INT_24_8 0x84FA
@@ -2246,6 +2288,9 @@ index 000000000..135202661
 +#define PUDDLE_RIM        0.035f    // the soft edge
 +#define PUDDLE_REFLECT    0.85f
 +#define PUDDLE_MAX        4096
++#define PUDDLE_RAIN       0.25f     // the weather's puddles begin at this much water ...
++#define PUDDLE_RAIN_FIRST 0.74f     // ... with this threshold ...
++#define PUDDLE_RAIN_FULL  0.58f     // ... and end at this one
 +
 +typedef struct
 +{
@@ -2279,6 +2324,11 @@ index 000000000..135202661
 +	float   feet;
 +	int     index;
 +} water_ent_t;
++
++typedef struct
++{
++	GLint pScene, pRip, pCube, pInv, pEye, pTime, pRipO, pProbe, pPrbO, pPrbMin, pPrbMax, pPud, pFog;
++} pud_program_t;
 +
 +static struct
 +{
@@ -2341,12 +2391,17 @@ index 000000000..135202661
 +
 +	// puddles: the world's outdoor floors that may hold one, found once a map
 +	GLhandleARB prog_puddle;
-+	GLint pScene, pRip, pCube, pInv, pEye, pTime, pRipO, pProbe, pPrbO, pPrbMin, pPrbMax, pPud;
++	GLhandleARB prog_rain;   // the same for the weather's (NR_GROUND)
++	qboolean   rain_failed;
++	pud_program_t puddle, rain;
 +	msurface_t **pud_faces;
 +	vec4_t     *pud_bounds; // min x, min y, max x, max y
 +	float      *pud_z;
 +	int        pud_num;
-+	model_t    *pud_world;
++	msurface_t *pud_world;   // the map they are of: its faces and its name
++	char       pud_name[64];
++	qboolean   *pud_named;   // a floor for h9_nr_puddles; the others are for the weather alone
++	qboolean   pud_all;      // the weather's are in the list
 +
 +	// probe cache
 +	struct { msurface_t *surf; GLuint cube; vec3_t o, mn, mx; double when; qboolean ok; } probes[512];
@@ -2597,6 +2652,10 @@ index 000000000..135202661
 +	"uniform vec4 uPud;\n"     // noise scale, threshold, rim width, reflection strength
 +	"varying vec3 vWorld;\n"
 +	PUDDLE_GLSL_NOISE
++	NR_GROUND_DECL
++	"#ifdef NR_GROUND\n"
++	"uniform vec4 uPudFog;\n"   // x 1 / the fog's depth, y its end
++	"#endif\n"
 +	"vec3 BoxRay( vec3 R, vec3 P )\n"
 +	"{\n"
 +	"	vec3 ins = min( P - uPrbMin, uPrbMax - P );\n"
@@ -2615,6 +2674,12 @@ index 000000000..135202661
 +	"	if( damp <= 0.0 ) discard;\n"
 +	"	vec3 toEye = uEye - vWorld;\n"
 +	"	float dist = length( toEye );\n"
++	"#ifdef NR_GROUND\n"
++	"	float open = max( gndOpen( vWorld + vec3( 0.0, 0.0, 1.0 )), uProbe.y ) * clamp(( uPudFog.y - dist ) * uPudFog.x, 0.0, 1.0 );\n"
++	"	wet *= open;\n"
++	"	damp *= 0.35 * open;\n" // the ground round them is wet already
++	"	if( damp <= 0.0 ) discard;\n"
++	"#endif\n"
 +	"	vec3 V = toEye / max( dist, 0.001 );\n"
 +	"	vec2 g = vec2( 0.0 );\n"
 +	"	if( uRipO.w > 0.5 )\n"
@@ -2785,7 +2850,9 @@ index 000000000..135202661
 +		pglDeleteObjectARB( w.prog_sim );
 +	if( w.prog_puddle )
 +		pglDeleteObjectARB( w.prog_puddle );
-+	w.prog_water = w.prog_sim = w.prog_puddle = 0;
++	if( w.prog_rain )
++		pglDeleteObjectARB( w.prog_rain );
++	w.prog_water = w.prog_sim = w.prog_puddle = w.prog_rain = 0;
 +	w.init = false;
 +}
 +
@@ -2794,6 +2861,15 @@ index 000000000..135202661
 +	GLenum status = pglCheckFramebufferStatus( GL_FRAMEBUFFER );
 +
 +	return status == GL_FRAMEBUFFER_COMPLETE;
++}
++
++static void Pud_Uniforms( pud_program_t *u, GLhandleARB program )
++{
++#define PU( x, n ) u->x = pglGetUniformLocationARB( program, n )
++	PU( pScene, "uScene" ); PU( pRip, "uRip" ); PU( pCube, "uCube" ); PU( pInv, "uInv" ); PU( pEye, "uEye" ); PU( pTime, "uTime" );
++	PU( pRipO, "uRipO" ); PU( pProbe, "uProbe" ); PU( pPrbO, "uPrbO" ); PU( pPrbMin, "uPrbMin" ); PU( pPrbMax, "uPrbMax" ); PU( pPud, "uPud" );
++	PU( pFog, "uPudFog" );
++#undef PU
 +}
 +
 +// the programs and the ripple field, once; false: the water is drawn as before
@@ -2832,19 +2908,22 @@ index 000000000..135202661
 +	w.sInfo = pglGetUniformLocationARB( w.prog_sim, "uInfo" );
 +	w.sDrop = pglGetUniformLocationARB( w.prog_sim, "uDrop" );
 +	w.sNumDrops = pglGetUniformLocationARB( w.prog_sim, "uNumDrops" );
-+#define PU( x, n ) w.x = pglGetUniformLocationARB( w.prog_puddle, n )
-+	PU( pScene, "uScene" ); PU( pRip, "uRip" ); PU( pCube, "uCube" ); PU( pInv, "uInv" ); PU( pEye, "uEye" ); PU( pTime, "uTime" );
-+	PU( pRipO, "uRipO" ); PU( pProbe, "uProbe" ); PU( pPrbO, "uPrbO" ); PU( pPrbMin, "uPrbMin" ); PU( pPrbMax, "uPrbMax" ); PU( pPud, "uPud" );
-+#undef PU
++	Pud_Uniforms( &w.puddle, w.prog_puddle );
 +
 +	w.init = true;
 +	gEngfuncs.Con_Reportf( "h9_nr_water: programs built\n" );
 +	return true;
 +}
 +
++// the weather's puddles: how far they have come, 0 none
++static float Pud_Rain( void )
++{
++	return w.rain_failed ? 0.0f : bound( 0.0f, ( R_GroundWater() - PUDDLE_RAIN ) / ( 1.0f - PUDDLE_RAIN ), 1.0f );
++}
++
 +static qboolean Water_On( void )
 +{
-+	return h9_newrenderer.value >= 1.0f && ( h9_nr_water.value >= 1.0f || h9_nr_puddles.value >= 1.0f ) && !w.failed;
++	return h9_newrenderer.value >= 1.0f && ( h9_nr_water.value >= 1.0f || h9_nr_puddles.value >= 1.0f || Pud_Rain() > 0.0f ) && !w.failed;
 +}
 +
 +static qboolean Water_Water( void )
@@ -2854,7 +2933,7 @@ index 000000000..135202661
 +
 +static qboolean Water_Puddles( void )
 +{
-+	return Water_On() && h9_nr_puddles.value >= 1.0f;
++	return Water_On() && ( h9_nr_puddles.value >= 1.0f || Pud_Rain() > 0.0f );
 +}
 +
 +/*
@@ -3178,6 +3257,9 @@ index 000000000..135202661
 +	if( w.pud_faces ) Mem_Free( w.pud_faces );
 +	if( w.pud_bounds ) Mem_Free( w.pud_bounds );
 +	if( w.pud_z ) Mem_Free( w.pud_z );
++	if( w.pud_named ) Mem_Free( w.pud_named );
++	w.pud_named = NULL;
++	w.pud_all = false;
 +	w.pud_faces = NULL;
 +	w.pud_bounds = NULL;
 +	w.pud_z = NULL;
@@ -3185,30 +3267,41 @@ index 000000000..135202661
 +	w.pud_world = NULL;
 +}
 +
-+// once a map: the world's upward floors, named as ground, under the sky
++static qboolean Pud_Found( void )
++{
++	return WORLDMODEL && w.pud_world == WORLDMODEL->surfaces && !Q_strcmp( w.pud_name, WORLDMODEL->name );
++}
++
++// once a map, and again when the weather first needs them: the world's upward floors, named as ground, under the sky; for
++// the weather every one with the sky over some of it
 +static void Pud_Find( void )
 +{
++	const qboolean all = Pud_Rain() > 0.0f;
 +	model_t *world = WORLDMODEL;
 +	int first, count;
 +
-+	if( w.pud_world == world )
++	if( Pud_Found() && ( w.pud_all || !all ))
 +		return;
 +
 +	Pud_Free();
-+	w.pud_world = world;
 +	if( !world )
 +		return;
++	w.pud_world = world->surfaces;
++	w.pud_all = all;
++	Q_strncpy( w.pud_name, world->name, sizeof( w.pud_name ));
 +
 +	first = world->firstmodelsurface;
 +	count = world->nummodelsurfaces;
 +	w.pud_faces = Mem_Calloc( r_temppool, sizeof( *w.pud_faces ) * PUDDLE_MAX );
 +	w.pud_bounds = Mem_Calloc( r_temppool, sizeof( *w.pud_bounds ) * PUDDLE_MAX );
 +	w.pud_z = Mem_Calloc( r_temppool, sizeof( *w.pud_z ) * PUDDLE_MAX );
++	w.pud_named = Mem_Calloc( r_temppool, sizeof( *w.pud_named ) * PUDDLE_MAX );
 +
 +	for( int i = 0; i < count && w.pud_num < PUDDLE_MAX; i++ )
 +	{
 +		msurface_t *surf = &world->surfaces[first + i];
 +		vec3_t n, mins, maxs, c;
++		qboolean named;
 +
 +		if( !surf->polys || !surf->plane || !surf->texinfo || !surf->texinfo->texture )
 +			continue;
@@ -3218,7 +3311,8 @@ index 000000000..135202661
 +		VectorCopy( surf->plane->normal, n );
 +		if( FBitSet( surf->flags, SURF_PLANEBACK ))
 +			VectorNegate( n, n );
-+		if( n[2] < 0.97f || !Pud_Ground( surf->texinfo->texture->name ))
++		named = Pud_Ground( surf->texinfo->texture->name );
++		if( n[2] < 0.97f || ( !named && ( !all || surf->texinfo->texture->name[0] == '{' )))
 +			continue;
 +
 +		ClearBounds( mins, maxs );
@@ -3230,9 +3324,11 @@ index 000000000..135202661
 +
 +		VectorAverage( mins, maxs, c );
 +		c[2] = maxs[2] + 2.0f;
-+		if( !Pud_UnderSky( c ))
++		named = named && Pud_UnderSky( c );
++		if( !named && ( !all || !R_GroundOpenIn( mins, maxs )))
 +			continue;
 +
++		w.pud_named[w.pud_num] = named;
 +		w.pud_faces[w.pud_num] = surf;
 +		Vector4Set( w.pud_bounds[w.pud_num], mins[0], mins[1], maxs[0], maxs[1] );
 +		w.pud_z[w.pud_num] = ( mins[2] + maxs[2] ) * 0.5f;
@@ -3242,15 +3338,33 @@ index 000000000..135202661
 +	gEngfuncs.Con_Reportf( "h9_nr_puddles: %d outdoor floors may hold puddles\n", w.pud_num );
 +}
 +
++// where the field makes a puddle on this floor; above 1 none
++static float Pud_Threshold( int i )
++{
++	const float rain = Pud_Rain();
++	float t = rain > 0.0f ? PUDDLE_RAIN_FIRST + ( PUDDLE_RAIN_FULL - PUDDLE_RAIN_FIRST ) * rain : 2.0f;
++
++	return w.pud_named[i] && h9_nr_puddles.value >= 1.0f ? Q_min( t, PUDDLE_THRESHOLD ) : t;
++}
++
 +// a puddle under this point: the floor's height
 +static qboolean Pud_At( float x, float y, float feet, float *z )
 +{
-+	if( !Water_Puddles() || !w.pud_num || Pud_Field( x, y ) < PUDDLE_THRESHOLD + PUDDLE_RIM * 0.5f )
++	float field;
++
++	if( !Water_Puddles() || !w.pud_num || !Pud_Found( ))
++		return false;
++
++	field = Pud_Field( x, y ) - PUDDLE_RIM * 0.5f;
++	if( field < PUDDLE_RAIN_FULL )
 +		return false;
 +
 +	for( int i = 0; i < w.pud_num; i++ )
 +	{
 +		const float *b = w.pud_bounds[i];
++
++		if( field < Pud_Threshold( i ) || ( !( w.pud_named[i] && h9_nr_puddles.value >= 1.0f ) && !R_GroundOpenAt( x, y, w.pud_z[i] + 1.0f )))
++			continue;
 +
 +		if( x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && fabs( w.pud_z[i] - feet ) < 6.0f )
 +		{
@@ -3393,6 +3507,26 @@ index 000000000..135202661
 +
 +			Water_Body( e->index, e->origin, lo, hi, size );
 +		}
++	}
++}
++
++// the rain's rings, round the eye: in puddles and on the water with the sky over it
++static void Water_Rain( void )
++{
++	static double due;
++	const float rain = R_GroundRain();
++
++	if( rain <= 0.0f )
++		return;
++
++	due = Q_min( due + bound( 0.0, gp_cl->time - w.rip_lasttime, 0.1 ) * 180.0 * rain, 8.0 );
++	for( ; due >= 1.0; due -= 1.0 )
++	{
++		const float x = w.eye[0] + gEngfuncs.COM_RandomFloat( -320.0f, 320.0f ), y = w.eye[1] + gEngfuncs.COM_RandomFloat( -320.0f, 320.0f );
++		const water_face_t *f = Water_FaceAt( x, y, 0.0f, w.eye[2] - 2048.0f, w.eye[2] + 64.0f );
++
++		if( !f || R_GroundOpenAt( x, y, f->z + 40.0f ))
++			Water_AddDrop( x, y, 3.0f, gEngfuncs.COM_RandomFloat( 0.2f, 0.45f ));
 +	}
 +}
 +
@@ -3738,6 +3872,7 @@ index 000000000..135202661
 +	{
 +		Water_Bodies();
 +		Water_Flashes();
++		Water_Rain();
 +		Water_StepRipples( rvp->vieworigin );
 +	}
 +	else if( h9_nr_water_ripples.value <= 0.0f )
@@ -4152,30 +4287,61 @@ index 000000000..135202661
 +	GL_Cull( oldcull );
 +}
 +
++// the puddles' program for the weather, made when it is first needed; false: none this time
++static qboolean Pud_RainProgram( void )
++{
++	static const char version[] = "#version 110\n";
++	char *src;
++
++	if( w.prog_rain )
++		return true;
++
++	src = Mem_Malloc( r_temppool, sizeof( puddle_fs ) + 64 );
++	Q_snprintf( src, sizeof( puddle_fs ) + 64, "%s#define NR_GROUND 1\n%s", version, puddle_fs + sizeof( version ) - 1 );
++	w.prog_rain = Water_Link( puddle_vs, src );
++	Mem_Free( src );
++	if( !w.prog_rain )
++	{
++		w.rain_failed = true;
++		return false;
++	}
++
++	Pud_Uniforms( &w.rain, w.prog_rain );
++	return true;
++}
++
 +// the visible floors that may hold a puddle, over the scene's copy
 +static void Water_DrawPuddles( void )
 +{
++	const qboolean rain = Pud_Rain() > 0.0f;
++	const pud_program_t *u = rain ? &w.rain : &w.puddle;
 +	GLboolean depthmask, blend;
 +	int oldcull = glState.faceCull;
 +	int sw = 1, sh = 1;
 +	int drawn = 0;
 +
-+	if( !Water_Puddles() || !w.pud_num || !w.copy_ok || w.pud_world != WORLDMODEL )
++	if( !Water_Puddles() || !w.pud_num || !w.copy_ok || !Pud_Found() || ( rain && !Pud_RainProgram( )))
 +		return;
 +
 +	pglGetBooleanv( GL_DEPTH_WRITEMASK, &depthmask );
 +	blend = pglIsEnabled( GL_BLEND );
 +	GL_GetSceneTargetSize( &sw, &sh );
 +
-+	pglUseProgramObjectARB( w.prog_puddle );
-+	pglUniform1iARB( w.pScene, 1 );
-+	pglUniform1iARB( w.pRip, 3 );
-+	pglUniform1iARB( w.pCube, 5 );
-+	pglUniform2fARB( w.pInv, 1.0f / Q_max( 1, sw ), 1.0f / Q_max( 1, sh ));
-+	pglUniform3fARB( w.pEye, w.eye[0], w.eye[1], w.eye[2] );
-+	pglUniform4fARB( w.pTime, gp_cl->time, 0.0f, WATER_RIP_GAIN / ( 2.0f * WATER_RIP_TEXEL ), 1.0f / WATER_RIP_SIZE );
-+	pglUniform4fARB( w.pRipO, w.rip_ox, w.rip_oy, 1.0f / ( WATER_RIP_SIZE * WATER_RIP_TEXEL ), w.rip_valid && h9_nr_water_ripples.value > 0.0f ? 1.0f : 0.0f );
-+	pglUniform4fARB( w.pPud, PUDDLE_SCALE, PUDDLE_THRESHOLD, PUDDLE_RIM, PUDDLE_REFLECT );
++	pglUseProgramObjectARB( rain ? w.prog_rain : w.prog_puddle );
++	pglUniform1iARB( u->pScene, 1 );
++	pglUniform1iARB( u->pRip, 3 );
++	pglUniform1iARB( u->pCube, 5 );
++	pglUniform2fARB( u->pInv, 1.0f / Q_max( 1, sw ), 1.0f / Q_max( 1, sh ));
++	pglUniform3fARB( u->pEye, w.eye[0], w.eye[1], w.eye[2] );
++	pglUniform4fARB( u->pTime, gp_cl->time, 0.0f, WATER_RIP_GAIN / ( 2.0f * WATER_RIP_TEXEL ), 1.0f / WATER_RIP_SIZE );
++	pglUniform4fARB( u->pRipO, w.rip_ox, w.rip_oy, 1.0f / ( WATER_RIP_SIZE * WATER_RIP_TEXEL ), w.rip_valid && h9_nr_water_ripples.value > 0.0f ? 1.0f : 0.0f );
++	if( rain )
++	{
++		const qboolean fog = pglIsEnabled( GL_FOG ) && RI.fogEnd > RI.fogStart;
++
++		pglUniform4fARB( u->pFog, fog ? 1.0f / ( RI.fogEnd - RI.fogStart ) : 1.0f, fog ? RI.fogEnd : 65536.0f, 0.0f, 0.0f );
++		R_GroundBind( w.prog_rain );
++	}
 +
 +	Water_SaveUnits();
 +	Water_BindRaw( 1, GL_TEXTURE_2D, w.copy_tex );
@@ -4198,7 +4364,7 @@ index 000000000..135202661
 +		GLuint cube = 0;
 +		qboolean probe;
 +
-+		if( surf->visframe != tr.framecount )
++		if( surf->visframe != tr.framecount || Pud_Threshold( i ) > 1.0f )
 +			continue;
 +
 +		mins[0] = w.pud_bounds[i][0]; mins[1] = w.pud_bounds[i][1]; mins[2] = w.pud_z[i] - 1.0f;
@@ -4207,13 +4373,14 @@ index 000000000..135202661
 +			continue;
 +
 +		probe = Water_ProbeAt( surf, mins, maxs, &cube, po, pmin, pmax );
-+		pglUniform4fARB( w.pProbe, probe ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f );
++		pglUniform4fARB( u->pPud, PUDDLE_SCALE, Pud_Threshold( i ), PUDDLE_RIM, PUDDLE_REFLECT );
++		pglUniform4fARB( u->pProbe, probe ? 1.0f : 0.0f, w.pud_named[i] && h9_nr_puddles.value >= 1.0f ? 1.0f : 0.0f, 0.0f, 0.0f );
 +		if( probe )
 +		{
 +			Water_BindRaw( 5, GL_TEXTURE_CUBE_MAP_ARB, cube );
-+			pglUniform3fARB( w.pPrbO, po[0], po[1], po[2] );
-+			pglUniform3fARB( w.pPrbMin, pmin[0], pmin[1], pmin[2] );
-+			pglUniform3fARB( w.pPrbMax, pmax[0], pmax[1], pmax[2] );
++			pglUniform3fARB( u->pPrbO, po[0], po[1], po[2] );
++			pglUniform3fARB( u->pPrbMin, pmin[0], pmin[1], pmin[2] );
++			pglUniform3fARB( u->pPrbMax, pmax[0], pmax[1], pmax[2] );
 +		}
 +
 +		for( glpoly2_t *p = surf->polys; p; p = p->next )
@@ -4455,10 +4622,10 @@ index 1e4d23e98..a6b982846 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 000000000..a7af48798
+index 000000000..f9e18aac5
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,8534 @@
+@@ -0,0 +1,8588 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -4477,6 +4644,7 @@ index 000000000..a7af48798
 +#include "gl_local.h"
 +#include "xash3d_mathlib.h"
 +#include "studio.h"
++#include "gl_nrground.h"
 +
 +/*
 +================
@@ -4577,6 +4745,7 @@ index 000000000..a7af48798
 +{
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ships );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_newrenderer );
++	R_GroundRegisterCvars();
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_specular );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_reflections );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_bump );
@@ -5083,6 +5252,7 @@ index 000000000..a7af48798
 +	"uniform vec4 uHullMax[4];\n"
 +	"varying vec4 vShip;\n"     // rgb the map's light here against the ship's baked average, a how much of it counts: 1 outside, 0 inside; a model's: rgb its light at this vertex, a 0
 +	"\n"
++	NR_GROUND_DECL
 +	"float lum(vec3 c)\n"
 +	"{\n"
 +	"	return dot(c, vec3(0.2126, 0.7152, 0.0722));\n"
@@ -5278,6 +5448,8 @@ index 000000000..a7af48798
 +	"	float metal = uMatA.x;\n"
 +	"	vec3 tinted = mix(clamp(base.rgb * 1.35, 0.0, 1.0), uMatTint.rgb, uMatTint.a);\n"
 +	"	vec3 f0 = mix(uMatF0.rgb, tinted, metal);\n"
++	"	float matRefl = uMatA.y;\n"
++	NR_GROUND_SURFACE
 +	"\n"
 +	"	vec3 lm = vec3(0.75);\n"
 +	"	vec3 lm0 = lm;\n"
@@ -5467,7 +5639,7 @@ index 000000000..a7af48798
 +	"		float rr = mix(rough, min(rough, 0.18), clamp(rb, 0.0, 1.0) * (1.0 - metal));\n"
 +	"		env = textureCube(uEnv, dir, max(rr, rough * 0.6) * 7.0).rgb;\n"
 +	"		float sw = lum(f0 + (max(vec3(1.0 - rr), f0) - f0) * pow(1.0 - nv, 5.0)) * clamp(lum(lm) / uGlobal.x * 2.5, 0.15, 1.0)\n"
-+	"			* max(uMatA.y, 0.9 * rb) * uGlobal.z * clamp(1.3 - rr * 2.0, 0.0, 1.0);\n"
++	"			* max(matRefl, 0.9 * rb) * uGlobal.z * clamp(1.3 - rr * 2.0, 0.0, 1.0);\n"
 +	"		if (uSSR.x > 0.5 && rr < 0.65 && sw > 0.004)\n"
 +	"		{\n"
 +	"			float conf;\n"
@@ -5477,8 +5649,8 @@ index 000000000..a7af48798
 +	"		vec3 F = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);\n"
 +	"		vec3 Fr = f0 + (max(vec3(1.0 - rr), f0) - f0) * pow(1.0 - nv, 5.0);\n"
 +	"		float occ = clamp(lum(lm) / uGlobal.x * 2.5, 0.15, 1.0);\n"
-+	"		float amount = uMatA.y * uGlobal.z;\n"
-+	"		env = env * Fr * (occ * max(uMatA.y, 0.9 * rb) * uGlobal.z);\n"
++	"		float amount = matRefl * uGlobal.z;\n"
++	"		env = env * Fr * (occ * max(matRefl, 0.9 * rb) * uGlobal.z);\n"
 +	"		fe = lum(F) * clamp(amount, 0.0, 1.0);\n"
 +	// the room's light, blurred to its average round the normal: what the walls throw back onto the surface
 +	"		irr = textureCube(uEnv, Nb, 9.0).rgb;\n"
@@ -5552,6 +5724,7 @@ index 000000000..a7af48798
 +	"		albx += (keep - 1.0) * lm;\n"
 +	"		keep = 1.0;\n"
 +	"	}\n"
++	NR_GROUND_LIGHT
 +	"	vec3 add = nonalb + base.rgb * albx;\n"
 +	"	if (uMode.x > 0.5)\n"
 +	"	{\n"
@@ -5952,8 +6125,20 @@ index 000000000..a7af48798
 +	memset( fx, 0, sizeof( *fx ));
 +}
 +
++// surf and split again with NR_GROUND, each made when a pass first asks for it
++static nr_surface_program_t nr_ground[2];
++static qboolean nr_ground_failed;
++
 +static void NR_FreePrograms( void )
 +{
++	for( int i = 0; i < 2; i++ )
++	{
++		if( nr_ground[i].program )
++			pglDeleteObjectARB( nr_ground[i].program );
++	}
++	memset( nr_ground, 0, sizeof( nr_ground ));
++	nr_ground_failed = false;
++	R_GroundFree();
 +	if( nr.surf.program )
 +		pglDeleteObjectARB( nr.surf.program );
 +	if( nr.model.program )
@@ -6050,6 +6235,28 @@ index 000000000..a7af48798
 +	sp->uHullMin = pglGetUniformLocationARB( p, "uHullMin" );
 +	sp->uHullMax = pglGetUniformLocationARB( p, "uHullMax" );
 +	return true;
++}
++
++static qboolean NR_BuildGround( int i )
++{
++	static const char *defines[2] = { "#define NR_GROUND 1\n", "#define NR_GROUND 1\n#define NR_SPLIT 1\n" };
++	const qboolean failed = nr.failed;
++
++	if( !nr_ground[i].program && !nr_ground_failed && !NR_BuildSurfaceProgram( &nr_ground[i], "ground", defines[i] ))
++	{
++		nr.failed = failed; // the rest goes on without it
++		nr_ground_failed = true;
++	}
++
++	return !nr_ground_failed;
++}
++
++// the program for a pass: sp, or while something lies on the ground the one that draws it too
++static nr_surface_program_t *NR_WithGround( nr_surface_program_t *sp )
++{
++	const int i = sp == &nr.split;
++
++	return R_GroundOn() && NR_BuildGround( i ) ? &nr_ground[i] : sp;
 +}
 +
 +static qboolean NR_BuildPrograms( void )
@@ -10374,7 +10581,10 @@ index 000000000..a7af48798
 +	int maxprobes, size;
 +
 +	if( !NR_On( ) || !WORLDMODEL )
++	{
++		R_GroundFrame( NULL );
 +		return;
++	}
 +
 +	if( !FBitSet( rvp->flags, RF_DRAW_WORLD ) || FBitSet( rvp->flags, RF_DRAW_CUBEMAP|RF_DRAW_OVERVIEW|RF_ONLY_CLIENTDRAW ))
 +		return;
@@ -10403,6 +10613,12 @@ index 000000000..a7af48798
 +
 +	NR_BuildPendingTextures();
 +	NR_UpdateShips();
++	R_GroundFrame( rvp );
++	if( R_GroundSoon( )) // before they are needed, as soon as the map is known to have weather
++	{
++		NR_BuildGround( 0 );
++		NR_BuildGround( 1 );
++	}
 +
 +	NR_RenderShadows( rvp );
 +
@@ -11855,6 +12071,8 @@ index 000000000..a7af48798
 +
 +	NR_BeginPass( glass, alphatest, haslightmap );
 +	NR_SetShips();
++	if( nr.cur >= nr_ground && nr.cur < nr_ground + 2 )
++		R_GroundBind( nr.cur->program );
 +	NR_ArraysBegin();
 +
 +	for( int i = 0; i < nr.numtex; i++ )
@@ -12280,7 +12498,7 @@ index 000000000..a7af48798
 +
 +	if( NR_ShadeBegin( ))
 +	{
-+		nr.cur = &nr.split;
++		nr.cur = NR_WithGround( &nr.split );
 +		pglUseProgramObjectARB( nr.cur->program );
 +		NR_SetObjectMatrix( identity );
 +		nr.splitpass = true;
@@ -12291,9 +12509,11 @@ index 000000000..a7af48798
 +	}
 +	else
 +	{
++		nr.cur = NR_WithGround( &nr.surf );
 +		pglUseProgramObjectARB( nr.cur->program );
 +		NR_SetObjectMatrix( identity );
 +		NR_DrawList( nr.numframesurfs, false, false );
++		nr.cur = &nr.surf;
 +	}
 +	nr.numframesurfs = 0;
 +
@@ -12330,7 +12550,7 @@ index 000000000..a7af48798
 +
 +	nrsub_cur = NR_FindSub( e->model );
 +	nrship_cur = nrsub_cur && nrsub_cur->vbo && glConfig.max_texture_coords > 4 ? NR_ShipOf( e, nrsub_cur ) : NULL;
-+	nr.cur = &nr.surf;
++	nr.cur = NR_WithGround( &nr.surf );
 +	pglUseProgramObjectARB( nr.cur->program );
 +	NR_SetObjectMatrix( RI.objectMatrix );
 +	if( VectorIsNull( e->angles ))
@@ -12347,6 +12567,7 @@ index 000000000..a7af48798
 +	// what is not solid gets its light and reflection added on top, as glass
 +	NR_DrawList( nr.numframesurfs, mode != kRenderNormal && mode != kRenderTransAlpha, mode == kRenderTransAlpha );
 +	nr.numframesurfs = 0;
++	nr.cur = &nr.surf;
 +	nrsub_cur = NULL;
 +	nrship_cur = NULL;
 +}
@@ -12993,6 +13214,766 @@ index 000000000..a7af48798
 +}
 +
 +#endif // !XASH_GLES
+diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
+new file mode 100644
+index 000000000..f5cd43b60
+--- /dev/null
++++ b/ref/gl/gl_nrground.c
+@@ -0,0 +1,620 @@
++/*
++gl_nrground.c - h9_newrenderer: snow and water that lie on the ground
++Copyright (C) 2026 Project HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++
++/*
++How much lies is the game's: its client library writes h9_nr_ground_snow, _water and _rain, and h9_nr_ground_weather 1 on a map
++with weather (cl_dll/h9_weather_ground.inl): from then on the grid and the programs are made, before anything lies. Without
++weather, or with h9_nr_ground or h9_newrenderer 0, nothing here is made or drawn. This file answers where:
++
++the map        once a map, in slices of GROUND_SLICE seconds a frame: a grid over the whole map, at most GROUND_N cells a
++               side. Straight down through the middle of each cell the BSP gives the stretches of open air that begin at
++               the sky; the two highest are kept, each as its floor and its top. A point is under the sky when it is in
++               one of them, or on its floor. Over water the floor is a little above the water: nothing lies in a pool.
++               The sky is a leaf of its own or, on maps with the solid right behind it, only a face: the sky's faces are
++               drawn into the same grid first, and a ceiling at one of them is the sky.
++near the view  what is no part of the map (a door, a lift, a hull): GROUND_NEAR_N x GROUND_NEAR_N cells of 32 units that go
++               along with the view, GROUND_TRACES of them asked again each frame with a trace from the sky down. What
++               it meets more than GROUND_ROOF units over the floor is a roof, so people and cars are none.
++
++It is for the eye alone: nothing that moves or collides asks this file. h9_nr_ground_ready tells the client library that the
++ground is drawn this way now (it draws footprints only then); the OpenGL ES and WebGL renderers have none of these.
++*/
++
++#include "gl_local.h"
++#include "xash3d_mathlib.h"
++#include "pm_defs.h"
++#include "gl_nrground.h"
++
++#define GROUND_N        512
++#define GROUND_CELL     16.0f    // the finest cell
++#define GROUND_SLICE    0.0015   // seconds a frame while the map's grid is made
++#define GROUND_SKY      3        // sky faces kept over one cell
++#define GROUND_LOW      40.0f    // a stretch lower than this is a gap, not a place
++#define GROUND_NEAR_N   64
++#define GROUND_NEAR     32.0f
++#define GROUND_TRACES   16
++#define GROUND_ROOF     80.0f
++#define GROUND_UNIT     7        // the texture units: this one and the next
++#define GROUND_PROGRAMS 8
++#define GROUND_POOL     32.0f    // the floor over water; at least Ground_Under
++
++extern convar_t h9_newrenderer;
++
++CVAR_DEFINE_AUTO( h9_nr_ground, "1", FCVAR_ARCHIVE, "h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on)" );
++
++#if !XASH_GLES
++
++static CVAR_DEFINE_AUTO( h9_nr_ground_ready, "0", 0, "h9_nr_ground: the ground is drawn with what lies on it (the renderer sets it)" );
++static CVAR_DEFINE_AUTO( h9_nr_ground_weather, "0", 0, "h9_nr_ground: this map has weather (the game sets it)" );
++static CVAR_DEFINE_AUTO( h9_nr_ground_snow, "0", 0, "h9_nr_ground: snow lying now, 0 to 1 (the game sets it)" );
++static CVAR_DEFINE_AUTO( h9_nr_ground_water, "0", 0, "h9_nr_ground: water lying now, 0 to 1 (the game sets it)" );
++static CVAR_DEFINE_AUTO( h9_nr_ground_rain, "0", 0, "h9_nr_ground: rain falling now, 0 to 1 (the game sets it)" );
++
++typedef struct
++{
++	GLhandleARB program;
++	GLint map, near_, box, nearbox, z, gnd;
++} ground_program_t;
++
++static struct
++{
++	const model_t *world;
++	char name[64];
++	int numsurfaces;
++
++	int n;                  // cells a side
++	float cell;
++	float x, y;             // the corner
++	float z, range;         // the height of 0 and of 65535 over it
++	word *data;             // n * n * 4: floor and top, twice; 65535 and 0: none
++	short *sky;             // n * n * GROUND_SKY heights of sky faces, while the grid is made
++	int next;               // the next sky face, then the next cell
++	int skyfaces;           // sky faces gone through; -1: all
++	int open;               // cells with any open air
++	qboolean ready;
++	float fade;             // 0 to 1 after it is ready
++	double took;
++
++	GLuint tex, neartex;
++	word near_[GROUND_NEAR_N * GROUND_NEAR_N];
++	int nearx[GROUND_NEAR_N * GROUND_NEAR_N], neary[GROUND_NEAR_N * GROUND_NEAR_N];
++	int nearnext;
++	qboolean nearchanged;
++	vec3_t eye;
++
++	double time;
++	ground_program_t programs[GROUND_PROGRAMS];
++	int numprograms;
++} g;
++
++void R_GroundRegisterCvars( void )
++{
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_ready );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_weather );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_snow );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_water );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_rain );
++}
++
++void R_GroundFree( void )
++{
++	if( g.data ) Mem_Free( g.data );
++	if( g.sky ) Mem_Free( g.sky );
++	if( g.tex ) pglDeleteTextures( 1, &g.tex );
++	if( g.neartex ) pglDeleteTextures( 1, &g.neartex );
++	memset( &g, 0, sizeof( g ));
++	h9_nr_ground_ready.value = 0.0f;
++}
++
++static float Ground_Value( const convar_t *cv )
++{
++	return bound( 0.0f, cv->value, 1.0f );
++}
++
++qboolean R_GroundSoon( void )
++{
++	return h9_newrenderer.value >= 1.0f && h9_nr_ground.value > 0.0f && h9_nr_ground_weather.value > 0.0f;
++}
++
++static qboolean Ground_Wanted( void )
++{
++	return R_GroundSoon() && ( h9_nr_ground_snow.value > 0.005f || h9_nr_ground_water.value > 0.005f );
++}
++
++qboolean R_GroundOn( void )
++{
++	return g.ready && g.open && g.fade > 0.0f && g.world == WORLDMODEL && Ground_Wanted();
++}
++
++float R_GroundWater( void )
++{
++	return R_GroundOn() ? Ground_Value( &h9_nr_ground_water ) * ( 1.0f - Ground_Value( &h9_nr_ground_snow )) * g.fade : 0.0f;
++}
++
++float R_GroundRain( void )
++{
++	return R_GroundOn() ? Ground_Value( &h9_nr_ground_rain ) : 0.0f;
++}
++
++/*
++================
++the map's grid
++================
++*/
++static word Ground_Pack( float z )
++{
++	return (word)bound( 0.0f, ( z - g.z ) / g.range * 65535.0f + 0.5f, 65535.0f );
++}
++
++static float Ground_Unpack( word v )
++{
++	return g.z + v * ( g.range / 65535.0f );
++}
++
++// how far under its floor a point still is on it: a slope across the cell
++static float Ground_Under( void )
++{
++	return Q_min( 8.0f + 0.75f * g.cell, GROUND_POOL );
++}
++
++static void Ground_Begin( void )
++{
++	const model_t *world = WORLDMODEL;
++	float size;
++
++	R_GroundFree();
++	g.world = world;
++	Q_strncpy( g.name, world->name, sizeof( g.name ));
++	g.numsurfaces = world->numsurfaces;
++
++	size = Q_max( world->maxs[0] - world->mins[0], world->maxs[1] - world->mins[1] ) + 2.0f * GROUND_CELL;
++	g.cell = Q_max( GROUND_CELL, size / GROUND_N );
++	g.n = GROUND_N;
++	g.x = ( world->mins[0] + world->maxs[0] - g.cell * g.n ) * 0.5f;
++	g.y = ( world->mins[1] + world->maxs[1] - g.cell * g.n ) * 0.5f;
++	g.z = world->mins[2] - 64.0f;
++	g.range = world->maxs[2] - world->mins[2] + 128.0f;
++	g.data = Mem_Calloc( r_temppool, sizeof( word ) * g.n * g.n * 4 );
++	g.sky = Mem_Malloc( r_temppool, sizeof( short ) * g.n * g.n * GROUND_SKY );
++	for( int i = 0; i < g.n * g.n * GROUND_SKY; i++ )
++		g.sky[i] = -32768;
++	for( int i = 0; i < GROUND_NEAR_N * GROUND_NEAR_N; i++ )
++		g.nearx[i] = g.neary[i] = 0x7fffffff;
++}
++
++// one sky face that is a ceiling: its height into every cell whose middle it is over; false: it is none
++static qboolean Ground_SkyFace( const msurface_t *surf )
++{
++	vec3_t n;
++
++	if( !FBitSet( surf->flags, SURF_DRAWSKY ) || !surf->plane )
++		return false;
++
++	VectorCopy( surf->plane->normal, n );
++	if( FBitSet( surf->flags, SURF_PLANEBACK ))
++		VectorNegate( n, n );
++	if( n[2] > -0.05f )
++		return false;
++
++	for( const glpoly2_t *p = surf->polys; p; p = p->next )
++	{
++		float lo[2] = { 1e9f, 1e9f }, hi[2] = { -1e9f, -1e9f };
++
++		for( int i = 0; i < p->numverts; i++ )
++		{
++			for( int k = 0; k < 2; k++ )
++			{
++				lo[k] = Q_min( lo[k], p->verts[i][k] );
++				hi[k] = Q_max( hi[k], p->verts[i][k] );
++			}
++		}
++
++		int x0 = Q_max( 0, (int)(( lo[0] - g.x ) / g.cell )), x1 = Q_min( g.n - 1, (int)(( hi[0] - g.x ) / g.cell ));
++		int y0 = Q_max( 0, (int)(( lo[1] - g.y ) / g.cell )), y1 = Q_min( g.n - 1, (int)(( hi[1] - g.y ) / g.cell ));
++
++		for( int cy = y0; cy <= y1; cy++ )
++		{
++			float y = g.y + ( cy + 0.5f ) * g.cell;
++
++			for( int cx = x0; cx <= x1; cx++ )
++			{
++				float x = g.x + ( cx + 0.5f ) * g.cell;
++				qboolean in = false;
++				short *s = &g.sky[( cy * g.n + cx ) * GROUND_SKY];
++
++				for( int i = 0, j = p->numverts - 1; i < p->numverts; j = i++ )
++				{
++					const float *a = p->verts[i], *b = p->verts[j];
++
++					if(( a[1] > y ) != ( b[1] > y ) && x < ( b[0] - a[0] ) * ( y - a[1] ) / ( b[1] - a[1] ) + a[0] )
++						in = !in;
++				}
++				if( !in )
++					continue;
++
++				float z = surf->polys->verts[0][2] - ( n[0] * ( x - surf->polys->verts[0][0] ) + n[1] * ( y - surf->polys->verts[0][1] )) / n[2];
++
++				for( int k = 0; k < GROUND_SKY; k++ )
++				{
++					if( s[k] == -32768 )
++					{
++						s[k] = (short)bound( -32767.0f, z, 32767.0f );
++						break;
++					}
++				}
++			}
++		}
++	}
++
++	return true;
++}
++
++typedef struct
++{
++	const short *sky;
++	int above;        // what the last leaf was
++	qboolean open;    // in a stretch that began at the sky
++	qboolean wet;     // it has come to water: the floor stays there
++	float top, floor;
++	int num;
++	word *out;
++} ground_column_t;
++
++static void Ground_End( ground_column_t *c )
++{
++	if( c->open && c->top - c->floor >= GROUND_LOW && c->num < 2 )
++	{
++		c->out[c->num * 2] = Ground_Pack( c->floor );
++		c->out[c->num * 2 + 1] = Ground_Pack( c->top );
++		c->num++;
++	}
++	c->open = false;
++}
++
++// the leaves on the way straight down, in their order
++static void Ground_Leaf( ground_column_t *c, int contents, float top, float bottom )
++{
++	if( contents == CONTENTS_SOLID || contents == CONTENTS_SKY )
++		Ground_End( c );
++	else
++	{
++		if( c->above == CONTENTS_SOLID || c->above == CONTENTS_SKY )
++		{
++			c->open = c->above == CONTENTS_SKY;
++			for( int k = 0; k < GROUND_SKY && !c->open && c->sky[k] != -32768; k++ )
++				c->open = fabsf( c->sky[k] - top ) <= 3.0f;
++			c->wet = false;
++			c->top = top;
++		}
++		if( !c->wet && contents <= CONTENTS_WATER && contents >= CONTENTS_LAVA )
++		{
++			c->wet = true;
++			c->floor = top + GROUND_POOL;
++		}
++		if( !c->wet )
++			c->floor = bottom;
++	}
++	c->above = contents;
++}
++
++static void Ground_Down( ground_column_t *c, const mnode_t *node, float x, float y, float top, float bottom )
++{
++	while( node->contents >= 0 )
++	{
++		const mplane_t *p = node->plane;
++		float side = p->normal[0] * x + p->normal[1] * y - p->dist;
++		float d1 = side + p->normal[2] * top, d2 = side + p->normal[2] * bottom;
++		float mid;
++
++		if( d1 >= 0.0f && d2 >= 0.0f )
++			node = node_child( node, 0, WORLDMODEL );
++		else if( d1 < 0.0f && d2 < 0.0f )
++			node = node_child( node, 1, WORLDMODEL );
++		else
++		{
++			mid = top + ( bottom - top ) * ( d1 / ( d1 - d2 ));
++			Ground_Down( c, node_child( node, d1 < 0.0f, WORLDMODEL ), x, y, top, mid );
++			node = node_child( node, d1 >= 0.0f, WORLDMODEL );
++			top = mid;
++		}
++	}
++
++	Ground_Leaf( c, node->contents, top, bottom );
++}
++
++static GLuint Ground_Texture( int size, const word *data, GLenum internal, GLenum format )
++{
++	GLuint tex = 0;
++
++	pglGenTextures( 1, &tex );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + GROUND_UNIT );
++	pglBindTexture( GL_TEXTURE_2D, tex );
++	pglTexImage2D( GL_TEXTURE_2D, 0, internal, size, size, 0, format, GL_UNSIGNED_SHORT, data );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, size == GROUND_NEAR_N ? GL_REPEAT : GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, size == GROUND_NEAR_N ? GL_REPEAT : GL_CLAMP_TO_EDGE );
++	pglBindTexture( GL_TEXTURE_2D, 0 );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++	return tex;
++}
++
++static void Ground_Make( void )
++{
++	double start = gEngfuncs.pfnTime();
++	const model_t *world = WORLDMODEL;
++	float top = world->maxs[2] + 32.0f, bottom = world->mins[2] - 32.0f;
++
++	while( g.skyfaces >= 0 )
++	{
++		if( g.skyfaces >= world->nummodelsurfaces )
++		{
++			g.skyfaces = -1;
++			break;
++		}
++		if( !Ground_SkyFace( &world->surfaces[world->firstmodelsurface + g.skyfaces++] ))
++			continue;
++		if( gEngfuncs.pfnTime() - start > GROUND_SLICE )
++		{
++			g.took += gEngfuncs.pfnTime() - start;
++			return;
++		}
++	}
++
++	while( g.next < g.n * g.n )
++	{
++		ground_column_t c;
++
++		memset( &c, 0, sizeof( c ));
++		c.sky = &g.sky[g.next * GROUND_SKY];
++		c.out = &g.data[g.next * 4];
++		c.out[0] = c.out[2] = 65535;
++		c.above = CONTENTS_SOLID;
++		Ground_Down( &c, world->nodes, g.x + ( g.next % g.n + 0.5f ) * g.cell, g.y + ( g.next / g.n + 0.5f ) * g.cell, top, bottom );
++		// a stretch with no floor ends over nothing: no place of this map
++		g.open += c.num > 0;
++		g.next++;
++		if( !( g.next & 31 ) && gEngfuncs.pfnTime() - start > GROUND_SLICE )
++		{
++			g.took += gEngfuncs.pfnTime() - start;
++			return;
++		}
++	}
++
++	Mem_Free( g.sky );
++	g.sky = NULL;
++	if( g.open )
++	{
++		g.tex = Ground_Texture( g.n, g.data, GL_RGBA16, GL_RGBA );
++		g.neartex = Ground_Texture( GROUND_NEAR_N, g.near_, GL_LUMINANCE16, GL_LUMINANCE );
++	}
++	g.ready = true;
++	g.took += gEngfuncs.pfnTime() - start;
++	gEngfuncs.Con_Reportf( "h9_nr_ground: %s: %.1f%% of %d x %d cells of %.0f units are under the sky, %.0f ms over the last frames\n", g.name,
++		100.0f * g.open / ( g.n * g.n ), g.n, g.n, g.cell, g.took * 1000.0 );
++}
++
++static const word *Ground_Cell( float x, float y )
++{
++	int cx = (int)floorf(( x - g.x ) / g.cell ), cy = (int)floorf(( y - g.y ) / g.cell );
++
++	return cx < 0 || cy < 0 || cx >= g.n || cy >= g.n ? NULL : &g.data[( cy * g.n + cx ) * 4];
++}
++
++static qboolean Ground_In( const word *c, float lo, float hi )
++{
++	for( int k = 0; c && k < 4; k += 2 )
++	{
++		if( c[k] < c[k + 1] && hi >= Ground_Unpack( c[k] ) - Ground_Under() && lo <= Ground_Unpack( c[k + 1] ))
++			return true;
++	}
++	return false;
++}
++
++qboolean R_GroundOpenAt( float x, float y, float z )
++{
++	return g.ready && Ground_In( Ground_Cell( x, y ), z, z );
++}
++
++qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs )
++{
++	if( !g.ready )
++		return false;
++
++	for( float y = mins[1]; ; y = Q_min( y + g.cell, maxs[1] ))
++	{
++		for( float x = mins[0]; ; x = Q_min( x + g.cell, maxs[0] ))
++		{
++			if( Ground_In( Ground_Cell( x, y ), mins[2], maxs[2] ))
++				return true;
++			if( x >= maxs[0] )
++				break;
++		}
++		if( y >= maxs[1] )
++			return false;
++	}
++}
++
++/*
++================
++what is no part of the map, near the view
++================
++*/
++static qboolean Ground_Seen( int ent )
++{
++	const physent_t *pe = gEngfuncs.EV_GetPhysent( ent );
++	const cl_entity_t *e = pe ? CL_GetEntityByIndex( pe->info ) : NULL;
++
++	return e && !FBitSet( e->curstate.effects, EF_NODRAW ) && ( e->curstate.rendermode == kRenderNormal || e->curstate.renderamt >= 16 );
++}
++
++static void Ground_AskNear( int i, int cx, int cy )
++{
++	float x = ( cx + 0.5f ) * GROUND_NEAR, y = ( cy + 0.5f ) * GROUND_NEAR;
++	const word *c = Ground_Cell( x, y );
++	word roof = 0;
++
++	// the stretch the view is in, else the one over it
++	if( c && c[2] < c[3] && Ground_Unpack( c[1] ) > g.eye[2] && Ground_Unpack( c[0] ) > g.eye[2] + 256.0f )
++		c += 2;
++
++	if( c && c[0] < c[1] )
++	{
++		vec3_t from = { x, y, Ground_Unpack( c[1] ) - 4.0f }, to = { x, y, Ground_Unpack( c[0] ) + GROUND_ROOF };
++
++		if( from[2] > to[2] )
++		{
++			const pmtrace_t *tr = gEngfuncs.PM_TraceLine( from, to, PM_TRACELINE_PHYSENTSONLY, 2, -1 );
++
++			if( tr && tr->fraction < 1.0f && tr->ent > 0 && !tr->startsolid && Ground_Seen( tr->ent ))
++				roof = Ground_Pack( tr->endpos[2] );
++		}
++	}
++
++	if( g.near_[i] != roof )
++		g.nearchanged = true;
++	g.near_[i] = roof;
++	g.nearx[i] = cx;
++	g.neary[i] = cy;
++}
++
++static void Ground_Near( void )
++{
++	int ex = (int)floorf( g.eye[0] / GROUND_NEAR ), ey = (int)floorf( g.eye[1] / GROUND_NEAR );
++	int left = GROUND_TRACES;
++
++	g.nearchanged = false;
++	for( int dy = -GROUND_NEAR_N / 2; dy < GROUND_NEAR_N / 2; dy++ )
++	{
++		for( int dx = -GROUND_NEAR_N / 2; dx < GROUND_NEAR_N / 2; dx++ )
++		{
++			int cx = ex + dx, cy = ey + dy, i = ( cy & ( GROUND_NEAR_N - 1 )) * GROUND_NEAR_N + ( cx & ( GROUND_NEAR_N - 1 ));
++
++			if( g.nearx[i] == cx && g.neary[i] == cy )
++				continue;
++			// another place than it was for: open until it is asked, new ones before old ones
++			if( left > GROUND_TRACES / 4 )
++			{
++				Ground_AskNear( i, cx, cy );
++				left--;
++			}
++			else if( g.near_[i] )
++			{
++				g.near_[i] = 0;
++				g.nearchanged = true;
++			}
++		}
++	}
++
++	for( ; left > 0; left-- )
++	{
++		int dx = g.nearnext % GROUND_NEAR_N - GROUND_NEAR_N / 2, dy = g.nearnext / GROUND_NEAR_N - GROUND_NEAR_N / 2;
++		int cx = ex + dx, cy = ey + dy;
++
++		g.nearnext = ( g.nearnext + 1657 ) % ( GROUND_NEAR_N * GROUND_NEAR_N ); // all of them in turn, spread out
++		Ground_AskNear(( cy & ( GROUND_NEAR_N - 1 )) * GROUND_NEAR_N + ( cx & ( GROUND_NEAR_N - 1 )), cx, cy );
++	}
++
++	if( g.nearchanged )
++	{
++		pglActiveTextureARB( GL_TEXTURE0_ARB + GROUND_UNIT );
++		pglBindTexture( GL_TEXTURE_2D, g.neartex );
++		pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, GROUND_NEAR_N, GROUND_NEAR_N, GL_LUMINANCE, GL_UNSIGNED_SHORT, g.near_ );
++		pglBindTexture( GL_TEXTURE_2D, 0 );
++		pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++	}
++}
++
++/*
++================
++the frame
++================
++*/
++void R_GroundFrame( const ref_viewpass_t *rvp )
++{
++	double now = gEngfuncs.pfnTime(), dt = bound( 0.0, now - g.time, 0.1 );
++
++	h9_nr_ground_ready.value = 0.0f;
++	if( !rvp || !R_GroundSoon() || !WORLDMODEL || GL_MaxTextureUnits() < GROUND_UNIT + 2 )
++		return;
++
++	if( g.world != WORLDMODEL || g.numsurfaces != WORLDMODEL->numsurfaces || Q_strcmp( g.name, WORLDMODEL->name ))
++		Ground_Begin();
++
++	g.time = now;
++	VectorCopy( rvp->vieworigin, g.eye );
++	if( !g.ready )
++		Ground_Make();
++	else if( g.open && Ground_Wanted( ))
++	{
++		Ground_Near();
++		g.fade = Q_min( 1.0f, g.fade + (float)dt * 0.5f );
++		h9_nr_ground_ready.value = g.fade;
++	}
++}
++
++void R_GroundBind( GLhandleARB program )
++{
++	ground_program_t *p = NULL;
++
++	for( int i = 0; i < g.numprograms; i++ )
++	{
++		if( g.programs[i].program == program )
++			p = &g.programs[i];
++	}
++	if( !p )
++	{
++		p = &g.programs[g.numprograms < GROUND_PROGRAMS ? g.numprograms++ : 0];
++		p->program = program;
++		p->map = pglGetUniformLocationARB( program, "uGndMap" );
++		p->near_ = pglGetUniformLocationARB( program, "uGndNear" );
++		p->box = pglGetUniformLocationARB( program, "uGndBox" );
++		p->nearbox = pglGetUniformLocationARB( program, "uGndNearBox" );
++		p->z = pglGetUniformLocationARB( program, "uGndZ" );
++		p->gnd = pglGetUniformLocationARB( program, "uGnd" );
++	}
++
++	pglUniform1iARB( p->map, GROUND_UNIT );
++	pglUniform1iARB( p->near_, GROUND_UNIT + 1 );
++	pglUniform4fARB( p->box, g.x, g.y, 1.0f / g.cell, 1.0f / g.n );
++	pglUniform4fARB( p->nearbox, g.eye[0], g.eye[1], 1.0f / GROUND_NEAR, ( GROUND_NEAR_N / 2 - 2 ) * GROUND_NEAR );
++	pglUniform4fARB( p->z, g.z, g.range, Ground_Under(), 0.0f );
++	pglUniform4fARB( p->gnd, Ground_Value( &h9_nr_ground_snow ) * g.fade, Ground_Value( &h9_nr_ground_water ) * g.fade, 0.0f, 0.0f );
++
++	pglActiveTextureARB( GL_TEXTURE0_ARB + GROUND_UNIT );
++	pglBindTexture( GL_TEXTURE_2D, g.tex );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + GROUND_UNIT + 1 );
++	pglBindTexture( GL_TEXTURE_2D, g.neartex );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
++#else // XASH_GLES
++
++void R_GroundRegisterCvars( void )
++{
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground );
++}
++void R_GroundFree( void ) { }
++void R_GroundFrame( const ref_viewpass_t *rvp ) { (void)rvp; }
++qboolean R_GroundSoon( void ) { return false; }
++qboolean R_GroundOn( void ) { return false; }
++float R_GroundWater( void ) { return 0.0f; }
++float R_GroundRain( void ) { return 0.0f; }
++qboolean R_GroundOpenAt( float x, float y, float z ) { (void)x; (void)y; (void)z; return false; }
++qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ) { (void)mins; (void)maxs; return false; }
++void R_GroundBind( GLhandleARB program ) { (void)program; }
++
++#endif // !XASH_GLES
+diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
+new file mode 100644
+index 000000000..d76f9adcf
+--- /dev/null
++++ b/ref/gl/gl_nrground.h
+@@ -0,0 +1,128 @@
++/*
++gl_nrground.h - h9_newrenderer: snow and water that lie on the ground
++Copyright (C) 2026 Project HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef GL_NRGROUND_H
++#define GL_NRGROUND_H
++
++void R_GroundRegisterCvars( void );
++void R_GroundFree( void );                          // the new renderer goes off
++void R_GroundFrame( const ref_viewpass_t *rvp );    // once a frame before the main view (NULL: the new renderer does not draw)
++qboolean R_GroundSoon( void );                      // the map has weather: the programs may be asked for at any time
++qboolean R_GroundOn( void );                        // something lies on this map: the faces take the programs with NR_GROUND
++float R_GroundWater( void );                        // how much water lies, 0 to 1; 0 while the ground is off
++float R_GroundRain( void );                         // how hard it rains, 0 to 1
++qboolean R_GroundOpenAt( float x, float y, float z ); // the sky is over this point
++qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ); // ... over some of the floor in this box
++void R_GroundBind( GLhandleARB program );           // the values and textures of a program with NR_GROUND, which is in use
++
++/*
++The parts of the shaders under NR_GROUND: gndOpen for the surfaces (gl_newrender.c) and the puddles (gl_h9water.c), the
++other two for the surfaces alone.
++
++Where a face looks up and the sky is over it, snow lies in patches that close as it gets more, thinner towards a roof's
++edge and on slopes; water darkens and smooths.
++*/
++#define NR_GROUND_DECL \
++	"#ifdef NR_GROUND\n" \
++	"uniform sampler2D uGndMap;\n"   /* the open air over each cell, twice: its floor and its top */ \
++	"uniform sampler2D uGndNear;\n"  /* near the view: the top of what is over the ground and no part of the map */ \
++	"uniform vec4 uGndBox;\n"        /* xy the map's corner, z 1 / a cell, w 1 / the cells a side */ \
++	"uniform vec4 uGndNearBox;\n"    /* xy the view, z 1 / a cell, w how far it goes */ \
++	"uniform vec4 uGndZ;\n"          /* x the height of 0, y of 1 over it, z how far under the floor counts as on it */ \
++	"uniform vec4 uGnd;\n"           /* x snow, y water, 0 to 1 */ \
++	"float gndHash(vec2 p)\n" \
++	"{\n" \
++	"	p = fract(p * vec2(0.1031, 0.1030));\n" \
++	"	p += dot(p, p.yx + 33.33);\n" \
++	"	return fract((p.x + p.y) * p.x);\n" \
++	"}\n" \
++	"float gndNoise(vec2 p)\n" \
++	"{\n" \
++	"	vec2 i = floor(p);\n" \
++	"	vec2 f = p - i;\n" \
++	"	f = f * f * (3.0 - 2.0 * f);\n" \
++	"	return mix(mix(gndHash(i), gndHash(i + vec2(1.0, 0.0)), f.x), mix(gndHash(i + vec2(0.0, 1.0)), gndHash(i + vec2(1.0, 1.0)), f.x), f.y);\n" \
++	"}\n" \
++	"float gndCell(vec2 c, float z)\n" \
++	"{\n" \
++	"	vec4 m = texture2D(uGndMap, (c + 0.5) * uGndBox.w) * uGndZ.y + uGndZ.x;\n" \
++	"	return max(step(m.x - uGndZ.z, z) * step(z, m.y), step(m.z - uGndZ.z, z) * step(z, m.w));\n" \
++	"}\n" \
++	"float gndRoof(vec2 c, float z)\n" \
++	"{\n" \
++	"	return step(texture2D(uGndNear, (c + 0.5) / 64.0).r * uGndZ.y + uGndZ.x - 12.0, z);\n" \
++	"}\n" \
++	"float gndOpen(vec3 p)\n" \
++	"{\n" \
++	"	vec2 q = (p.xy - uGndBox.xy) * uGndBox.z - 0.5;\n" \
++	"	vec2 i = floor(q);\n" \
++	"	vec2 f = q - i;\n" \
++	"	float o = mix(mix(gndCell(i, p.z), gndCell(i + vec2(1.0, 0.0), p.z), f.x), mix(gndCell(i + vec2(0.0, 1.0), p.z), gndCell(i + vec2(1.0, 1.0), p.z), f.x), f.y);\n" \
++	"	vec2 d = abs(p.xy - uGndNearBox.xy);\n" \
++	"	if (o > 0.0 && max(d.x, d.y) < uGndNearBox.w)\n" \
++	"	{\n" \
++	"		q = p.xy * uGndNearBox.z - 0.5;\n" \
++	"		i = floor(q);\n" \
++	"		f = q - i;\n" \
++	"		o *= mix(mix(gndRoof(i, p.z), gndRoof(i + vec2(1.0, 0.0), p.z), f.x), mix(gndRoof(i + vec2(0.0, 1.0), p.z), gndRoof(i + vec2(1.0, 1.0), p.z), f.x), f.y);\n" \
++	"	}\n" \
++	"	return o;\n" \
++	"}\n" \
++	"#endif\n"
++
++// after the roughness, the metalness and F0 of the face are known; matRefl is how strongly it reflects
++#define NR_GROUND_SURFACE \
++	"#ifdef NR_GROUND\n" \
++	"	float gSnow = 0.0;\n" \
++	"	float gWet = 0.0;\n" \
++	"	if (N.z > 0.3 && uMode.x + uMode.y < 0.5)\n" \
++	"	{\n" \
++	"		float open = gndOpen(vPos);\n" \
++	"		if (uShip.x > 0.0)\n" /* a ship's own faces: its outside */ \
++	"			open *= clamp(vShip.a / uShip.x, 0.0, 1.0);\n" \
++	"		if (open > 0.0)\n" \
++	"		{\n" \
++	"			vec2 gp = vec2(0.8 * vPos.x - 0.6 * vPos.y, 0.6 * vPos.x + 0.8 * vPos.y);\n" \
++	"			float grain = 0.5 * gndNoise(gp * 0.019) + 0.28 * gndNoise(vPos.xy * 0.083) + 0.22 * gndNoise(gp * 0.31);\n" \
++	"			grain = (grain - 0.5) * 1.8 + 0.5;\n" \
++	"			gSnow = clamp((uGnd.x * 1.4 * open * smoothstep(0.35, 0.8, N.z) - grain) * 3.2, 0.0, 1.0) * min(uGnd.x * 10.0, 1.0);\n" \
++	"			gWet = clamp(uGnd.y * 1.4 * open - 0.25 * grain, 0.0, 1.0) * (1.0 - gSnow);\n" \
++	"			Nb = normalize(mix(Nb, N, 0.85 * gSnow));\n" \
++	"			nv = clamp(dot(Nb, V), 1.0e-3, 1.0);\n" \
++	"			rough = mix(mix(rough, min(rough, 0.40), gWet), 0.85, gSnow);\n" \
++	"			a = max(rough * rough, 0.01);\n" \
++	"			metal *= 1.0 - gSnow;\n" \
++	"			f0 = mix(f0, vec3(0.025), gSnow);\n" \
++	"			matRefl = mix(max(matRefl, gWet * 0.35), 0.0, gSnow);\n" \
++	"		}\n" \
++	"	}\n" \
++	"#endif\n"
++
++// when keep (what stays of the scene, at most 1), albx (light the texture scales) and nonalb (light it does not) are
++// known. Snow adds what the texture lacks of white to the scene that is there, so a stain on the ground stays one.
++#define NR_GROUND_LIGHT \
++	"#ifdef NR_GROUND\n" \
++	"	if (gSnow + gWet > 0.0)\n" \
++	"	{\n" \
++	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.90 + 0.10 * gndNoise(vPos.xy * 0.035) + 0.06 * gndNoise(vPos.xy * 0.45));\n" \
++	"		vec3 up = snow / max(base.rgb, vec3(0.02));\n" \
++	"		float k = min(min(up.r, min(up.g, up.b)), 1.0);\n" \
++	"		float g = mix(1.0 - 0.32 * gWet, k, gSnow);\n" \
++	"		nonalb = nonalb * (1.0 - gSnow) + max(lm * keep + albx, vec3(0.0)) * (snow - base.rgb * k) * gSnow;\n" \
++	"		albx *= g;\n" \
++	"		keep *= g;\n" \
++	"	}\n" \
++	"#endif\n"
++
++#endif // GL_NRGROUND_H
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
 index f05a3ddf7..a8d51bd5a 100644
 --- a/ref/gl/gl_opengl.c
@@ -13069,7 +14050,7 @@ index f05a3ddf7..a8d51bd5a 100644
  #if !XASH_GLES && !XASH_GL_STATIC
  	GL2_ShimShutdown();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 97b121190..da1ad5e63 100644
+index 97b121190..1f72f1bf1 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -39,11 +39,28 @@ static int R_RankForRenderMode( int rendermode )
@@ -13085,12 +14066,12 @@ index 97b121190..da1ad5e63 100644
 +gives an existing cvar the default of whoever registers it again, so gl_fog reads 0
 +whenever no config sets it back after client.dll has loaded. The server's fog
 +(movevars fog_settings: sudden death's bog) belongs to the game, not to a map's
-+atmosphere, so it is drawn whatever gl_fog says.
++atmosphere, so it is drawn whatever gl_fog says. So is the weather's (TriFog with bOn 2).
 +=============
 +*/
 +qboolean R_FogAllowed( void )
 +{
-+	return gl_fog.value || ( RI.fogEnabled && gp_movevars->fog_settings );
++	return gl_fog.value || RI.fogCustom == 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
 +}
 +
  void R_AllowFog( qboolean allowed )
@@ -13793,6 +14774,47 @@ index 39873fb4b..23b9fc649 100644
  	}
  }
  
+diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
+index 1b9748c7b..15e374c13 100644
+--- a/ref/gl/gl_triapi.c
++++ b/ref/gl/gl_triapi.c
+@@ -261,12 +261,16 @@ int TriSpriteTexture( model_t *pSpriteModel, int frame )
+ TriFog
+ 
+ enables global fog on the level
++
++H9: bOn 2 is fog that belongs to the game (the weather's, cl_dll/h9_weather.cpp), not a map's
++atmosphere: it is drawn whatever gl_fog says (R_FogAllowed), always linear, and the sky is
++left out of it.
+ =============
+ */
+ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+ {
+ 	// overrided by internal fog
+-	if( RI.fogEnabled || !gl_fog.value ) return;
++	if( RI.fogEnabled || ( !gl_fog.value && bOn != 2 && RI.fogCustom != 2 )) return;
+ 	RI.fogCustom = bOn;
+ 
+ 	// check for invalid parms
+@@ -281,6 +285,9 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+ 		pglEnable( GL_FOG );
+ 	else pglDisable( GL_FOG );
+ 
++	if( bOn == 2 )
++		RI.fogDensity = 0.0f; // what a swim has left there
++
+ 	// copy fog params
+ 	RI.fogColor[0] = flFogColor[0] / 255.0f;
+ 	RI.fogColor[1] = flFogColor[1] / 255.0f;
+@@ -298,7 +305,7 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+ 	else
+ 	{
+ 		pglFogi( GL_FOG_MODE, GL_LINEAR );
+-		RI.fogSkybox = true;
++		RI.fogSkybox = ( bOn != 2 );
+ 	}
+ 
+ 	pglFogfv( GL_FOG_COLOR, RI.fogColor );
 diff --git a/ref/gl/gl_upscale.c b/ref/gl/gl_upscale.c
 new file mode 100644
 index 000000000..25792bf52
