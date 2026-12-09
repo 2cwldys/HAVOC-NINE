@@ -752,6 +752,32 @@ At the end of this round:
 Planned for later (owner)
 -------------------------
 
+  OPEN      LOGGING OUT IN A FIGHT. Who leaves the server within 30 seconds of fighting another player is punished the
+            next time they log in on central (owner). Not written yet.
+              * The bank: 10 percent of the credits in it, with the words "You logged out during PVP, you've been fined
+                (-10% loss) of your total credits in your bank."
+              * The skills: a small reduction, and the event log of adventure mode shows which. The skills exist on
+                adventure maps only, so this part waits until the character is on one. Proposed: three trained skills
+                lose one level each.
+              * Proposed: fighting is damage between two real players, for both of them. A death ends it. A map change or
+                the server's end is no logout, and bots and monsters do not count.
+  WORK      REMOVING SOMEBODY FROM A FACTION WITH THE E MENU. Who has a higher rank in the Republic or the Insurgency can
+            remove a member of their own side by looking at them and pressing E. The one removed cannot join by the
+            recruiter again for 7 days (owner).
+  WORK      THE CENTRAL FACTION BLACKLIST. Central admins bar a player from joining the Republic or the Insurgency, also in
+            the debug tool (tools\central_debug: the page and the command line) (owner).
+  TODO      THE MEDIC'S SIGN. Who is in the medical division has the medic sprite of their faction over the head, as in the
+            match modes (owner). The match modes' sprite is sprites\tsm_class.spr; the faction marks over the heads are
+            ARP_FactionMarks. It must not cover the wanted stars, the cuffs or the faction mark.
+              * The Republic has a medical division on h9_tsrp_hive: M-Cadet, M-Enforcer I to III, M-Ensign (the job letter b,
+                arp_medical_access). The Insurgency has none, only medic models (ins_medic and its variants).
+  ASK       Should the Insurgency get medical ranks too, and what are they called?
+  TODO      BACKPACKS, items that give more inventory slots (owner). Planned, not started.
+              * A worn backpack is seen on the character's player model, by everybody.
+              * The Republic's models that have a pack of their own (the _pack models) need a special case, so that no
+                second pack is drawn over theirs.
+  ASK       For the backpacks, when they are made: how many sizes and slots, who sells them, the prices, and whether a
+            backpack falls with what is in it at a death.
   TODO      THE BOUNTY HUNTER DEVICE, an item sold by black market dealers.
               * Using it lists the players with a bounty: wanted level, what they are worth, the server they are on,
                 and where. It can be used once in 10 minutes.
