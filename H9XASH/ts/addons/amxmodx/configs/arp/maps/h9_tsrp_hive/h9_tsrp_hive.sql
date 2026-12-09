@@ -352,6 +352,8 @@ INSERT OR IGNORE INTO arp_doors VALUES ('t|pc_MSRGATEUP','h9_pc_msr_gate');
 INSERT OR IGNORE INTO arp_doors VALUES ('t|pc_MSRGATEDOWN','h9_pc_msr_gate');
 -- MSR Gate: the inner key panels (both named pc_MSRGATEKEY), hooked to the MSR property; they drive pc_MSRGATESEQ and so the two gate halves above.
 INSERT OR IGNORE INTO arp_doors VALUES ('t|pc_MSRGATEKEY','h9_pc_msr_gate');
+-- MSR Gate: the wooden double door at the end of the yard behind the gate (pc_heavensgate, two halves that shut by themselves after 6 s); the button in the room behind it opens it too.
+INSERT OR IGNORE INTO arp_doors VALUES ('t|pc_heavensgate','h9_pc_msr_gate');
 
 -- Xenon City
 -- Guns n Stuff: the back door at the end of the back hall (shut in the map)
