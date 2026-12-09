@@ -113,22 +113,27 @@ Old Newspaper|109
 Dirty Rag|110
 Rotten Food|111
 Dead Battery|112
-Beretta 92F|113
-Bypass Tool|114
-Can of Beer|115
-Canteen of Rotgut|116
-Combat Machete|117
-Field Medkit|118
-Heavy Ammo|119
-Light Plate Carrier|120
-Mech Rocket|121
-Primary Ammo|122
-Ration Bar|123
-Shock Baton|124
-Special Ammo|125
-Stim Injector|126
-Thermal Shield Cell|127
-Trauma Kit|128
+Writ of Cassus Belli|113
+Combat Shielding (Yellow)|114
+Combat Shielding (Green)|115
+Combat Shielding (Blue)|116
+Cloaking Device|117
+Beretta 92F|118
+Bypass Tool|119
+Can of Beer|120
+Canteen of Rotgut|121
+Combat Machete|122
+Field Medkit|123
+Heavy Ammo|124
+Light Plate Carrier|125
+Mech Rocket|126
+Primary Ammo|127
+Ration Bar|128
+Shock Baton|129
+Special Ammo|130
+Stim Injector|131
+Thermal Shield Cell|132
+Trauma Kit|133
 PPSH-41|92
 PPSh41|92
 PPSH41|92
@@ -146,3 +151,6 @@ M60E3|29
 MP5SD|13
 UMP45|16
 Ship Deed *|100
+Combat Shielding (Yellow) *|114
+Combat Shielding (Green) *|115
+Combat Shielding (Blue) *|116
