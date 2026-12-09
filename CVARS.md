@@ -161,7 +161,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_arphud_shrink` | `1` | the first panel in a smaller size while TS's weapon select (the five columns at the top left) is open (1), its own size again when the select shuts; 0 leaves it as it is all the | client library |
 | `cl_h9_arpinv` | `1` | Apollo RP's inventory, the exchange of goods and the search of a handcuffed player as windows you click and drag (1); 0 keeps the text inventory, and the game tells servers so | client library |
 | `cl_h9_arpvgui` | `1` | Apollo RP's menus as panels (1); 0: its text menus, the other panels as they are. | client library |
-| `cl_h9_bank_place` | (empty) | (no description yet) | client library |
+| `cl_h9_bank_place` | (empty) | where the player put the bank window; the game writes it | client library |
 | `cl_h9_bankwin` | `1` | a bank and an ATM as a window (1), where the server has it (arp_h9_bank_window); 0: their text menus. | client library |
 | `cl_h9_body` | `1` | your own legs and lower body when you look down in first person (1); 0: none, as in TS 3.0. | client library |
 | `cl_h9_body_back` | `16` | how far behind your eyes your first-person body stands (16) | client library |
@@ -205,7 +205,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_rallyfx_skidtime` | `45` | HL Rally's rally_skidmarktime, as its config and manual have it | client library |
 | `cl_h9_rallysnd_3dchannels` | `4` | (HL Rally's rally_sound_3dchannels, 4); cl_h9_racefx_marks (the marks' switch, HL Rally's rally_skid) | client library |
 | `cl_h9_rallyview` | `4` | 0 chase, 2 bonnet, 3 side, 4 interior; a new map sets it to 4 (HL Rally: chase) | client library |
-| `cl_h9_rank_place` | (empty) | (no description yet) | client library |
+| `cl_h9_rank_place` | (empty) | where the player put the rank window; the game writes it | client library |
 | `cl_h9_rankwin` | `1` | a recruiter's "Ranks and promotion" as a window (1), where the server has it (arp_h9_ranks_window); 0: its menu, as with h9_customvgui 0. | client library |
 | `cl_h9_scoreboard_scroll` | `1` | a scoreboard column too long for the board even at its shortest rows scrolls (1): the mouse wheel, or PgUp/PgDn, while the board is held open -- the column under the pointer, | client library |
 | `cl_h9_shield` | `1` | H9: the shells of combat shielding are drawn | client library |
@@ -246,10 +246,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
 | `h9_gore` | `1` | 1: a killing blow, or hits on a body, can take off a head, an arm or a leg, of players, bots and the adventure's monsters. | server library |
-| `h9_gore_blade` | `40` | percent for a blade, at the damage it needs | server library |
-| `h9_gore_blade_damage` | `25` | (the line below); a harder blow has more. | server library |
+| `h9_gore_blade` | `40` | percent for a limb to come off by a killing blow of a blade, at the damage of h9_gore_blade_damage; a harder blow has more | server library |
+| `h9_gore_blade_damage` | `25` | the damage at which h9_gore_blade holds | server library |
 | `h9_gore_blast` | `50` | grenades, rockets and other explosions; less | server library |
-| `h9_gore_blast_damage` | `50` | (no description yet) | server library |
+| `h9_gore_blast_damage` | `50` | the damage at which h9_gore_blast holds | server library |
 | `h9_gore_blast_parts` | `3` | at most so many parts of one body by one blast | server library |
 | `h9_gore_chance` | `1` | times every chance below | server library |
 | `h9_gore_corpse` | `50` | percent of the chances above for a body on the ground | server library |
@@ -260,15 +260,15 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_gore_drips` | `30` | a player with this much health or less leaves drops of blood. | server library |
 | `h9_gore_droid` | `2` | times every chance for a droid (oil, no blood). | server library |
 | `h9_gore_head` | `15` | a killing shot in the head bursts it | server library |
-| `h9_gore_head_damage` | `30` | (no description yet) | server library |
-| `h9_gore_heavy` | `30` | (no description yet) | server library |
-| `h9_gore_heavy_damage` | `45` | (no description yet) | server library |
+| `h9_gore_head_damage` | `30` | the damage at which h9_gore_head holds | server library |
+| `h9_gore_heavy` | `30` | percent for a limb to come off by a killing shot of a heavy calibre, at the damage of h9_gore_heavy_damage; more damage has more | server library |
+| `h9_gore_heavy_damage` | `45` | the damage at which h9_gore_heavy holds | server library |
 | `h9_gore_heavy_from` | `60` | a gun whose bullet does this much damage is one | server library |
 | `h9_gore_log` | `0` | 1: every decision in the server's console | server library |
-| `h9_gore_other` | `5` | (no description yet) | server library |
-| `h9_gore_other_damage` | `30` | (no description yet) | server library |
+| `h9_gore_other` | `5` | percent for a limb to come off by a killing shot of any other gun, up to the damage of h9_gore_other_damage; more above it | server library |
+| `h9_gore_other_damage` | `30` | the damage at which h9_gore_other holds | server library |
 | `h9_gore_shotgun` | `35` | a shotgun close up | server library |
-| `h9_gore_shotgun_damage` | `40` | (no description yet) | server library |
+| `h9_gore_shotgun_damage` | `40` | the damage at which h9_gore_shotgun holds | server library |
 | `h9_gore_shotgun_range` | `300` | units that count as close up | server library |
 | `h9_laserrifle` | `1` | the same for the laser rifle (weapon 40) | server library |
 | `h9_mechrocket` | `1` | present and 1 when the game library has the Mech rocket launcher (weapon 41), so a plugin can give a library without it another gun. | server library |
@@ -292,7 +292,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_rally` | `0` | 1 to 10: every player drives, in the car of that number, on any map. | server library |
 | `h9_rally_debug` | `0` | 1: each driver's movement prints a line every half second to the server's console. | server library |
 | `h9_rally_log` | `0` | 1: every command of every car is written to rallylog\srv_&lt;map&gt;_&lt;time&gt;.txt. | server library |
-| `h9_shielding_lib` | `1` | (no description yet) | server library |
+| `h9_shielding_lib` | `1` | says that this game library has combat shielding, for ARP_H9Shielding: do not change it | server library |
 | `h9_ship_answer` | (empty) | What the last h9_ship_ command answered; ARP_H9Ships reads it. | server library |
 | `h9_ship_devport` | `h9_tsrp_hive` | The port h9_ship_dock goes to when the ship did not come from one. | server library |
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
@@ -1283,7 +1283,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_stories` | `0` | Stories (ARP_H9Stories): the NPCs and quests made with the dialog maker (docs\MSSCRIPT.txt, 8). |
-| `arp_h9_story_got` | `0` | (no description yet) |
+| `arp_h9_story_got` | `0` | the answer of arp_h9_story_ask, for the stories' scripts: nothing to set |
 
 #### ARP_H9Switch
 

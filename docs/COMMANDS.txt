@@ -6268,18 +6268,18 @@
  h9_gore_blade_damage      25         (the line below); a harder blow has more. The
                                       same holds for the pairs that follow
  h9_gore_heavy             30         a heavy calibre
- h9_gore_heavy_damage      45
+ h9_gore_heavy_damage      45         the damage it needs
  h9_gore_heavy_from        60         a gun whose bullet does this much damage is one
  h9_gore_shotgun           35         a shotgun close up
- h9_gore_shotgun_damage    40
+ h9_gore_shotgun_damage    40         the damage it needs
  h9_gore_shotgun_range     300        units that count as close up
  h9_gore_blast             50         grenades, rockets and other explosions; less
  h9_gore_blast_damage      50         with the distance
  h9_gore_blast_parts       3          at most so many parts of one body by one blast
  h9_gore_other             5          every other gun
- h9_gore_other_damage      30
+ h9_gore_other_damage      30         the damage it needs
  h9_gore_head              15         a killing shot in the head bursts it
- h9_gore_head_damage       30
+ h9_gore_head_damage       30         the damage it needs
  h9_gore_droid             2          times every chance for a droid (oil, no blood).
                                       Mechs and turrets lose nothing
  h9_gore_corpse            50         percent of the chances above for a body on the
