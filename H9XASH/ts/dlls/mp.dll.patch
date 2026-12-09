@@ -22,8 +22,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 21:07 is both (change 40)
 Size          : 1247744 bytes
 SHA256        : B906EE35B58A38184841BECB2CA2E05ED385A9F017A033CCF3B96FE509459618
-client.dll    : 2305024 bytes (its own client.dll.patch)
-SHA256        : B61354845535DB3C9F38487603E7EB85F9F78FE64CD1AD03D615CA28168DB98F
+client.dll    : 2331648 bytes (its own client.dll.patch)
+SHA256        : 3C5524E0A90007660E0B38EB2A2013E5F62F572092A7769795451278A58F3D5E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
