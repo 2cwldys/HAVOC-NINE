@@ -9,7 +9,8 @@
  *   byte    the speaker's slot
  *   byte    the voice: 0 a man, 1 a woman, 2 a Mech, 3 a bot
  *   byte    the volume, 0 to 100: full within a quarter of h9_tts_range, fading to nothing at the range
- *   byte    flags: bit 0 (1) says a gas mask muffles the voice; bit 2 (4) says the line is global
+ *   byte    flags: bit 0 (1) says a gas mask muffles the voice; bit 2 (4) says the line is global; bit 3 (8) says the
+ *           speaker is an NPC, whose slot is a number above the players'
  *   string  the words, at most h9_tts_maxchars of them
  *   byte    the variant the speaker asked others to hear him with   } the tail: a game that does not know
  *   char    the depth he asked for                                  } it reads the message as it was
@@ -18,7 +19,8 @@
  *
  * A LISTENER is a living human whose game says it can speak: the userinfo key _h9tts is 1 (H9's client
  * sets it while cl_h9_tts is 1 and the machine has a voice). A game without the key is sent nothing.
- * Walls do not matter, distance does. say_team is heard by the speaker's team only.
+ * Walls do not matter, distance does. say_team is heard by the speaker's team only. On a roleplay map say_team is out of
+ * character chat (ARP_TalkArea) and is never spoken, to the speaker either; nor is a line that begins with two brackets.
  *
  * GLOBAL (h9_tts_global 1): a line is heard by every human whose game speaks, wherever he is and alive or not, at full volume
  * and from no direction (flag bit 2 says so). It changes whom the SPEECH is sent to and nothing about the chat text, and
@@ -31,6 +33,11 @@
  * is a Mech; "droid", "robo" or "_bot" a bot; "fem", "woman", "women", "girl" or "lady" a woman; the rest
  * a man. A man's or a woman's voice is muffled when the model is on the gas-masked list, h9_tts_gasmask.cfg
  * in the configs folder: one model name a line, in any case.
+ *
+ * NPCs (h9_tts_npcs 1, whatever h9_texttospeech says): another plugin has one speak with H9Tts_Say (callfunc), another module with
+ * the server command h9_tts_say. An NPC has a voice of its own from its model and its name, is heard from where it stands, and says a
+ * long text sentence by sentence. H9Tts_Replace and h9_tts_replace (a dialog's answer, msscript) drop what it has yet to say and cut off the
+ * piece it is at in the players' games (TTS_F_CUT), so the new words are heard at once.
  */
 #include <amxmodx>
 #include <amxmisc>
@@ -40,7 +47,7 @@
 #include <h9_community>
 
 #define PLUGIN  "H9 Text To Speech"
-#define VERSION "1.2"
+#define VERSION "1.3"
 #define AUTHOR  "H9"
 
 // The voices of the H9Tts message, and its flags.
@@ -50,6 +57,8 @@
 #define TTS_BOT        3
 #define TTS_F_MUFFLED  1
 #define TTS_F_GLOBAL   4        // bit 1 (2) is the hello message's
+#define TTS_F_NPC      8        // with slot 0: this server's NPCs speak
+#define TTS_F_CUT      16       // what this speaker is saying is cut off for this line (H9Tts_Replace)
 #define TTS_F_DROID    128      // not sent: voice_of says the bot is a droid (the tail byte)
 
 #define TTS_EF_NODRAW  128      // From the HL SDK.
@@ -63,6 +72,18 @@
 #define TTS_VARIANT_MAX 99      // the highest voice variant a speaker may ask for
 #define TTS_DEPTH_MAX  10       // how far, either way, a speaker may move his voice
 
+#define NPC_SPEAKERS   32       // NPCs that may speak at once
+#define NPC_SLOT       200      // the slot of the first of them: above every player's
+#define NPC_QUEUE      6        // pieces of text one may have waiting
+#define NPC_PIECE      140      // the longest piece: the message stays under the 192 bytes a game takes
+#define NPC_JOIN       90       // short sentences are spoken together up to this many characters
+#define NPC_TEXT       512      // the longest text one may be given
+#define NPC_VARIANTS   12       // the voices for a man and for a woman that the names are spread over (h9tts\voices.txt)
+#define NPC_PER_CHAR   0.062    // seconds a character of speech takes
+#define NPC_LISTENER_GAP 1.0    // seconds that give a listener one more line of an NPC, from all of them together
+#define NPC_LISTENER_BURST 3    // lines of NPCs he may be sent at once before that rate holds
+#define NPC_TASK       7300
+
 new const g_mech_words[][]  = { "mech", "ed209" };
 new const g_bot_words[][]   = { "droid", "robo", "_bot" };
 new const g_droid_words[][] = { "droid" };
@@ -70,6 +91,16 @@ new const g_woman_words[][] = { "fem", "woman", "women", "girl", "lady" };
 
 new g_msg;                              // the H9Tts user message
 new g_cv_on, g_cv_range, g_cv_maxchars, g_cv_gap, g_cv_self, g_cv_global;
+new g_cv_npcs, g_cv_npcrange, g_cv_npclog;
+new g_npc_ent[NPC_SPEAKERS];            // the entity each NPC speaker stands for
+new g_npc_text[NPC_SPEAKERS][NPC_QUEUE][NPC_PIECE + 1]; // what it has yet to say
+new g_npc_count[NPC_SPEAKERS];
+new Float:g_npc_until[NPC_SPEAKERS][NPC_QUEUE]; // when each piece that waits is out of date (0.0: never)
+new g_npc_range[NPC_SPEAKERS];          // how far he is heard, 0: h9_tts_npc_range
+new Float:g_npc_next[NPC_SPEAKERS];     // when the next piece may be sent
+new bool:g_npc_cut[NPC_SPEAKERS];       // the next piece sent cuts off what the speaker is saying (TTS_F_CUT)
+new g_npc_voice[NPC_SPEAKERS], g_npc_flags[NPC_SPEAKERS], g_npc_variant[NPC_SPEAKERS], g_npc_depth[NPC_SPEAKERS];
+new Float:g_npc_credit[MAX_PLAYERS + 1], Float:g_npc_credit_at[MAX_PLAYERS + 1]; // as g_credit, for the lines of NPCs
 new Float:g_last[MAX_PLAYERS + 1];      // when each player was last spoken
 new Trie:g_masked;                      // the gas-masked model names, lower case
 new Trie:g_unmasked;                    // the models the mask list takes out again (a line !name)
@@ -116,8 +147,8 @@ public plugin_init()
 
 	g_maxplayers = min(get_maxplayers(), MAX_PLAYERS);
 
-	// 1: chat is spoken to the players near the speaker. 0: nothing is sent (the default).
-	g_cv_on       = register_cvar("h9_texttospeech", "0");
+	// 1: chat is spoken to the players near the speaker (the default). 0: nothing is sent.
+	g_cv_on       = register_cvar("h9_texttospeech", "1");
 	// Units from the speaker out to which a line is heard; the volume fades out to it.
 	g_cv_range    = register_cvar("h9_tts_range", "800");
 	// The most characters of a line that are spoken (8 to 150); a longer one is cut.
@@ -129,6 +160,15 @@ public plugin_init()
 	// 1: a line is heard by every human with text to speech, wherever he is, at full volume and from no direction (never by more than
 	// the text reaches: say_team stays with the speaker's team, and a roleplay map keeps its talk area). 0: the players within the range.
 	g_cv_global   = register_cvar("h9_tts_global", "0", FCVAR_SERVER);
+
+	// 1: what NPCs say is spoken to the players near them. 0: nothing is sent (the default).
+	g_cv_npcs     = register_cvar("h9_tts_npcs", "0");
+	// Units from an NPC out to which it is heard, half of it through a wall.
+	g_cv_npcrange = register_cvar("h9_tts_npc_range", "500");
+	// 1: each line of an NPC is written to the AMX Mod X log, with its voice; 2: and who is sent it, how loudly and from which side.
+	g_cv_npclog   = register_cvar("h9_tts_npc_log", "0");
+	register_srvcmd("h9_tts_say", "cmd_npc_say", -1, "<entity> <voice or ^"^"> <text> - an entity says something (docs/TEXT_TO_SPEECH.txt)");
+	register_srvcmd("h9_tts_replace", "cmd_npc_replace", -1, "<entity> <voice or ^"^"> <text> - an entity says something in place of what it is saying");
 
 	register_clcmd("say",      "cmd_say");
 	register_clcmd("say_team", "cmd_say");
@@ -174,6 +214,8 @@ public client_putinserver(id)
 		g_last[id] = 0.0;
 		g_credit[id] = float(TTS_LISTENER_BURST);
 		g_credit_at[id] = 0.0;
+		g_npc_credit[id] = float(NPC_LISTENER_BURST);
+		g_npc_credit_at[id] = 0.0;
 		g_pref_variant[id] = 0;
 		g_pref_depth[id] = 0;
 		// a few seconds on, when the game is up, it is asked for its voice picks (h9_ttsvoice)
@@ -197,7 +239,7 @@ public task_hello(id)
 	write_byte(0);
 	write_byte(0);
 	write_byte(0);
-	write_byte(2);
+	write_byte(get_pcvar_num(g_cv_npcs) ? 2 | TTS_F_NPC : 2);
 	write_string("");
 	message_end();
 }
@@ -309,6 +351,16 @@ public cmd_say(id)
 		return PLUGIN_CONTINUE;
 	}
 
+	new cmd[12];
+	read_argv(0, cmd, charsmax(cmd));
+	new bool:team = equali(cmd, "say_team") != 0;
+
+	// On a roleplay map say_team is out of character: nobody's voice says it.
+	if (team && g_roleplay)
+	{
+		return PLUGIN_CONTINUE;
+	}
+
 	new Float:now = get_gametime();
 	if (now - g_last[id] < get_pcvar_float(g_cv_gap) || !may_speak(id))
 	{
@@ -325,15 +377,18 @@ public cmd_say(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
+	// (( so is this, by the custom of roleplay ))
+	if (g_roleplay && text[0] == '(' && text[1] == '(')
+	{
+		return PLUGIN_CONTINUE;
+	}
 	if (!tts_clean(text))
 	{
 		return PLUGIN_CONTINUE;
 	}
 
-	new cmd[12];
-	read_argv(0, cmd, charsmax(cmd));
 	g_last[id] = now;
-	speak_near(id, text, equal(cmd, "say_team") != 0);
+	speak_near(id, text, team);
 	return PLUGIN_CONTINUE;
 }
 
@@ -534,7 +589,12 @@ voice_of(id, &flags)
 		key[n++] = c;
 	}
 	key[n] = 0;
+	return voice_of_model(key, flags);
+}
 
+/// The voice of a model by its lower-case name, and in flags whether a gas mask muffles it.
+voice_of_model(const key[], &flags)
+{
 	new voice = TTS_MAN;
 	if (has_word(key, g_mech_words, sizeof g_mech_words))
 	{
@@ -714,5 +774,482 @@ speak_near(id, const text[], bool:team_only)
 		write_char(pan);
 		write_byte(detail);
 		message_end();
+	}
+}
+
+/* ---- what the NPCs say ------------------------------------------------------------------------ */
+
+/// Another plugin has an entity say something: a shopkeeper, a monster of msscript, a bot on patrol. speaker is its entity index.
+/// voice is "" for the one its model and its name give it, or a kind with, if wanted, a variant and a depth behind colons:
+/// man, woman, mech, bot or droid, msr_man and msr_woman for the gas-masked ones (woman:3:-2 is the third woman's voice, two
+/// steps deeper). The text may be long: it is spoken sentence by sentence, and what the same speaker is given meanwhile follows.
+/// 1 when it will be spoken, 0 when it is not (h9_tts_npcs 0, no such entity, nothing to say, or he has too much to say already).
+public H9Tts_Say(speaker, const voice[], const text[])
+{
+	return npc_say(speaker, voice, text, 0, 0, false);
+}
+
+/// H9Tts_Say in place of what the speaker is saying: what he has yet to say is dropped, the piece he is at is cut off in the players' games, and these
+/// words are sent at once (a dialog's next line, which the player has clicked on to).
+public H9Tts_Replace(speaker, const voice[], const text[])
+{
+	return npc_say(speaker, voice, text, 0, 0, true);
+}
+
+/// H9Tts_Say for what soon is out of date, an order: heard from range units (0: h9_tts_npc_range), and what has waited longer than
+/// this many seconds for the speaker's voice is dropped (0: never).
+public H9Tts_Order(speaker, const voice[], const text[], range, seconds)
+{
+	return npc_say(speaker, voice, text, range, seconds, false);
+}
+
+/// What a speaker has yet to say is dropped; the piece he is at is spoken to its end. How many pieces went.
+public H9Tts_Hush(speaker)
+{
+	for (new n = 0; n < NPC_SPEAKERS; n++)
+	{
+		if (g_npc_ent[n] == speaker)
+		{
+			new count = g_npc_count[n];
+			g_npc_count[n] = 0;
+			return count;
+		}
+	}
+	return 0;
+}
+
+npc_say(speaker, const voice[], const text[], range, seconds, bool:replace)
+{
+	if (!g_msg || !get_pcvar_num(g_cv_npcs) || !pev_valid(speaker))
+	{
+		return 0;
+	}
+	static pieces[NPC_QUEUE][NPC_PIECE + 1];
+	new count = npc_split(text, pieces);
+	if (!count)
+	{
+		return 0;
+	}
+	new Float:now = get_gametime();
+	new n = npc_speaker(speaker, now);
+	if (n >= 0 && replace && g_npc_ent[n] == speaker)
+	{
+		g_npc_count[n] = 0;
+		g_npc_next[n] = 0.0;
+		g_npc_cut[n] = true;
+	}
+	if (n < 0 || g_npc_count[n] + count > NPC_QUEUE)
+	{
+		return 0;
+	}
+	npc_voice(n, speaker, voice);
+	g_npc_range[n] = range;
+	for (new i = 0; i < count; i++)
+	{
+		g_npc_until[n][g_npc_count[n]] = seconds > 0 ? now + float(seconds) : 0.0;
+		copy(g_npc_text[n][g_npc_count[n]++], NPC_PIECE, pieces[i]);
+	}
+	npc_run(now);
+	if (!task_exists(NPC_TASK))
+	{
+		set_task(0.2, "task_npcs", NPC_TASK, _, _, "b");
+	}
+	return 1;
+}
+
+/// h9_tts_say <entity> <voice> "<text>", from the server's console or another module (msscript): H9Tts_Say
+public cmd_npc_say()
+{
+	new arg[12], voice[24], text[NPC_TEXT];
+	read_argv(1, arg, charsmax(arg));
+	read_argv(2, voice, charsmax(voice));
+	read_argv(3, text, charsmax(text));
+	new done = H9Tts_Say(str_to_num(arg), voice, text);
+	if (get_pcvar_num(g_cv_npclog))
+	{
+		server_print("[TTS] h9_tts_say %s: %s", arg, done ? "spoken" : "not spoken");
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// h9_tts_replace <entity> <voice> "<text>": H9Tts_Replace
+public cmd_npc_replace()
+{
+	new arg[12], voice[24], text[NPC_TEXT];
+	read_argv(1, arg, charsmax(arg));
+	read_argv(2, voice, charsmax(voice));
+	read_argv(3, text, charsmax(text));
+	new done = H9Tts_Replace(str_to_num(arg), voice, text);
+	if (get_pcvar_num(g_cv_npclog))
+	{
+		server_print("[TTS] h9_tts_replace %s: %s", arg, done ? "spoken" : "not spoken");
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// The number of the NPC speaker that stands for this entity: the one it has, else the one that has been silent longest. -1: all of
+/// them have something to say.
+npc_speaker(ent, Float:now)
+{
+	new best = -1;
+	new Float:oldest = now;
+	for (new n = 0; n < NPC_SPEAKERS; n++)
+	{
+		if (g_npc_ent[n] == ent)
+		{
+			return n;
+		}
+		if (!g_npc_count[n] && g_npc_next[n] < oldest)
+		{
+			oldest = g_npc_next[n];
+			best = n;
+		}
+	}
+	if (best >= 0)
+	{
+		g_npc_ent[best] = ent;
+	}
+	return best;
+}
+
+/// Cuts a text into the pieces that are spoken one after another: whole sentences together up to NPC_JOIN characters, a longer sentence
+/// at a comma or a space. How many; 0 when there is nothing to say or too much.
+npc_split(const text[], pieces[NPC_QUEUE][NPC_PIECE + 1])
+{
+	new clean[NPC_TEXT], n = 0, speakable = 0;
+	for (new i = 0; text[i] && n < charsmax(clean); i++)
+	{
+		new c = text[i];
+		if ((c >= 0 && c <= 32) || c == 127 || c == '^"')
+		{
+			if (n > 0 && clean[n - 1] != ' ')
+			{
+				clean[n++] = ' ';
+			}
+			continue;
+		}
+		clean[n++] = c;
+		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c > 127 || c < 0)
+		{
+			speakable++;
+		}
+	}
+	while (n > 0 && clean[n - 1] == ' ')
+	{
+		n--;
+	}
+	clean[n] = 0;
+	if (!speakable)
+	{
+		return 0;
+	}
+
+	new count = 0, at = 0;
+	while (at < n)
+	{
+		if (count >= NPC_QUEUE)
+		{
+			return 0;
+		}
+		new end = 0, comma = 0, space = 0;
+		for (new i = at; i < n && i - at < NPC_PIECE; i++)
+		{
+			new bool:last = i + 1 == n;
+			if (!last && clean[i + 1] != ' ')
+			{
+				continue;
+			}
+			space = i + 1;
+			if (last || clean[i] == '.' || clean[i] == '!' || clean[i] == '?')
+			{
+				if (end && i + 1 - at > NPC_JOIN)
+				{
+					break;
+				}
+				end = i + 1;
+			}
+			else if (clean[i] == ',' || clean[i] == ';' || clean[i] == ':')
+			{
+				comma = i + 1;
+			}
+		}
+		if (!end)
+		{
+			end = comma ? comma : space ? space : min(n, at + NPC_PIECE);
+		}
+		new len = min(end - at, NPC_PIECE);
+		copy(pieces[count], len, clean[at]);
+		count++;
+		at += len;
+		while (at < n && clean[at] == ' ')
+		{
+			at++;
+		}
+	}
+	return count;
+}
+
+/// The voice of an NPC speaker. Its kind comes from what was asked, else from the entity's model as a player's does (an invisible
+/// model is a terminal and speaks as a droid). Its variant and depth come from its name, so it has the same voice on every map load;
+/// a player or a bot has the one his chat is heard with.
+npc_voice(n, ent, const voice[])
+{
+	new kind[24], rest[24], variant[8], depth[8];
+	strtok(voice, kind, charsmax(kind), rest, charsmax(rest), ':');
+	strtok(rest, variant, charsmax(variant), depth, charsmax(depth), ':');
+
+	new key[40], name[64], flags = 0, v;
+	npc_model(ent, key, charsmax(key));
+	npc_name(ent, name, charsmax(name));
+	new bool:asked = true;
+	if (equal(kind, "man") || equal(kind, "msr_man"))
+	{
+		v = TTS_MAN;
+	}
+	else if (equal(kind, "woman") || equal(kind, "msr_woman"))
+	{
+		v = TTS_WOMAN;
+	}
+	else if (equal(kind, "mech"))
+	{
+		v = TTS_MECH;
+	}
+	else if (equal(kind, "bot") || equal(kind, "droid"))
+	{
+		v = TTS_BOT;
+		flags = kind[0] == 'd' ? TTS_F_DROID : 0;
+	}
+	else
+	{
+		asked = false;
+		v = voice_of_model(key, flags);
+		if (contain(key, "invisible") != -1 || !key[0])
+		{
+			v = TTS_BOT;
+			flags = TTS_F_DROID;
+		}
+	}
+	if (asked && equal(kind, "msr_", 4))
+	{
+		flags |= TTS_F_MUFFLED;
+	}
+
+	if (1 <= ent <= g_maxplayers)
+	{
+		g_npc_variant[n] = g_pref_variant[ent];
+		g_npc_depth[n] = g_pref_depth[ent];
+		if (!g_npc_variant[n]) // the game's own rule for a player who asked for none (h9_tts.cpp, IndividualVoice)
+		{
+			g_npc_variant[n] = 1 + (ent * 5 + 3) % 7;
+			g_npc_depth[n] += (ent * 7) % 9 - 4;
+		}
+	}
+	else
+	{
+		new sum = 7;
+		for (new i = 0; name[i]; i++)
+		{
+			sum = (sum * 31 + name[i]) & 0xFFFFFF;
+		}
+		g_npc_variant[n] = 1 + (sum >> 3) % (v <= TTS_WOMAN ? NPC_VARIANTS : 3);
+		g_npc_depth[n] = (sum >> 9) % 5 - 2;
+	}
+	if (variant[0])
+	{
+		g_npc_variant[n] = clamp(str_to_num(variant), 1, TTS_VARIANT_MAX);
+		g_npc_depth[n] = 0;
+	}
+	if (depth[0])
+	{
+		g_npc_depth[n] = str_to_num(depth);
+	}
+	g_npc_depth[n] = clamp(g_npc_depth[n], -TTS_DEPTH_MAX, TTS_DEPTH_MAX);
+	g_npc_voice[n] = v;
+	g_npc_flags[n] = flags;
+}
+
+/// The lower-case name of an entity's model, without its folder and its ending: a player's from his userinfo
+npc_model(ent, key[], len)
+{
+	new model[128];
+	if (1 <= ent <= g_maxplayers)
+	{
+		get_user_info(ent, "model", model, charsmax(model));
+	}
+	else
+	{
+		pev(ent, pev_model, model, charsmax(model));
+	}
+	new from = 0, n = 0;
+	for (new i = 0; model[i]; i++)
+	{
+		if (model[i] == '/' || model[i] == '\')
+		{
+			from = i + 1;
+		}
+	}
+	for (new i = from; model[i] && model[i] != '.' && n < len; i++)
+	{
+		key[n++] = lower_case(model[i]);
+	}
+	key[n] = 0;
+}
+
+lower_case(c)
+{
+	return (c >= 'A' && c <= 'Z') ? c + 32 : c;
+}
+
+/// What an NPC is called: an Apollo RP one has its name in noise1
+npc_name(ent, name[], len)
+{
+	name[0] = 0;
+	new class[32];
+	pev(ent, pev_classname, class, charsmax(class));
+	if (equal(class, "arp_", 4))
+	{
+		pev(ent, pev_noise1, name, len);
+	}
+	if (!name[0])
+	{
+		pev(ent, pev_netname, name, len);
+	}
+	if (!name[0])
+	{
+		pev(ent, pev_model, name, len);
+	}
+}
+
+public task_npcs()
+{
+	if (!npc_run(get_gametime()))
+	{
+		remove_task(NPC_TASK);
+	}
+}
+
+/// Sends each NPC speaker's next piece once the one before it has had its time. Whether any has more to say.
+bool:npc_run(Float:now)
+{
+	new bool:more = false;
+	for (new n = 0; n < NPC_SPEAKERS; n++)
+	{
+		if (!g_npc_count[n])
+		{
+			continue;
+		}
+		if (!pev_valid(g_npc_ent[n]))
+		{
+			g_npc_count[n] = 0;
+			continue;
+		}
+		if (now >= g_npc_next[n])
+		{
+			while (g_npc_count[n] && g_npc_until[n][0] > 0.0 && now > g_npc_until[n][0])
+			{
+				if (get_pcvar_num(g_cv_npclog))
+				{
+					log_amx("[TTS] NPC %d, speaker %d, out of date, not spoken: %s", g_npc_ent[n], NPC_SLOT + n, g_npc_text[n][0]);
+				}
+				npc_shift(n);
+			}
+			if (g_npc_count[n])
+			{
+				npc_send(n, now);
+				g_npc_cut[n] = false;
+				g_npc_next[n] = now + 0.5 + strlen(g_npc_text[n][0]) * NPC_PER_CHAR;
+				npc_shift(n);
+			}
+		}
+		more |= g_npc_count[n] > 0;
+	}
+	return more;
+}
+
+/// The first piece of an NPC speaker is done with.
+npc_shift(n)
+{
+	g_npc_count[n]--;
+	for (new i = 0; i < g_npc_count[n]; i++)
+	{
+		copy(g_npc_text[n][i], NPC_PIECE, g_npc_text[n][i + 1]);
+		g_npc_until[n][i] = g_npc_until[n][i + 1];
+	}
+}
+
+/// Sends the first piece of an NPC speaker to the living humans within h9_tts_npc_range (H9Tts_Order: its own range), as speak_near does a player's line, with flag
+/// TTS_F_NPC and a slot above the players'. Through a wall it carries half as far. The NPCs have credits of their own for each
+/// listener, so what they say never takes the place of a player's line.
+npc_send(n, Float:now)
+{
+	new ent = g_npc_ent[n];
+	new Float:low[3], Float:high[3], Float:org[3], Float:there[3], Float:view[3], Float:eyes[3];
+	pev(ent, pev_absmin, low);
+	pev(ent, pev_absmax, high);
+	for (new i = 0; i < 3; i++)
+	{
+		org[i] = (low[i] + high[i]) * 0.5;
+	}
+	new Float:range = floatmax(g_npc_range[n] > 0 ? float(g_npc_range[n]) : get_pcvar_float(g_cv_npcrange), 50.0);
+	new sent = 0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (p == ent || !is_user_connected(p) || is_user_bot(p) || !is_user_alive(p) || !hears(p))
+		{
+			continue;
+		}
+		pev(p, pev_origin, there);
+		new Float:dist = get_distance_f(org, there);
+		if (dist >= range)
+		{
+			continue;
+		}
+		pev(p, pev_view_ofs, eyes);
+		for (new i = 0; i < 3; i++)
+		{
+			eyes[i] += there[i];
+		}
+		new Float:open;
+		engfunc(EngFunc_TraceLine, eyes, org, IGNORE_MONSTERS, p, 0);
+		get_tr2(0, TR_flFraction, open);
+		new Float:far = open < 1.0 && get_tr2(0, TR_pHit) != ent ? range * 0.5 : range;
+		new Float:close = far * 0.25;
+		new vol = dist <= close ? 100 : floatround(100.0 * (1.0 - (dist - close) / (far - close)));
+		if (vol < 4)
+		{
+			continue;
+		}
+		new Float:credit = floatmin(g_npc_credit[p] + floatmax(now - g_npc_credit_at[p], 0.0) / NPC_LISTENER_GAP, float(NPC_LISTENER_BURST));
+		g_npc_credit_at[p] = now;
+		g_npc_credit[p] = credit;
+		if (credit < 1.0)
+		{
+			continue;
+		}
+		g_npc_credit[p] = credit - 1.0;
+		pev(p, pev_v_angle, view);
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, p);
+		write_byte(NPC_SLOT + n);
+		write_byte(g_npc_voice[n]);
+		write_byte(vol);
+		write_byte((g_npc_flags[n] & ~TTS_F_DROID) | TTS_F_NPC | (g_npc_cut[n] ? TTS_F_CUT : 0));
+		write_string(g_npc_text[n][0]);
+		write_byte(g_npc_variant[n]);
+		write_char(g_npc_depth[n]);
+		write_char(pan_of(org, there, view, dist));
+		write_byte((g_npc_flags[n] & TTS_F_DROID) ? 1 : 0);
+		message_end();
+		sent++;
+		if (get_pcvar_num(g_cv_npclog) > 1)
+		{
+			log_amx("[TTS]   to player %d: %.0f units, volume %d, pan %d%s", p, dist, vol, pan_of(org, there, view, dist), far < range ? ", through a wall" : "");
+		}
+	}
+	if (get_pcvar_num(g_cv_npclog))
+	{
+		new name[64], kinds[4][] = { "man", "woman", "mech", "bot" };
+		npc_name(ent, name, charsmax(name));
+		log_amx("[TTS] NPC %d (%s), speaker %d, %s%s voice %d depth %d, to %d: %s", ent, name, NPC_SLOT + n, (g_npc_flags[n] & TTS_F_MUFFLED) ? "masked " : "",
+			(g_npc_flags[n] & TTS_F_DROID) ? "droid" : kinds[g_npc_voice[n]], g_npc_variant[n], g_npc_depth[n], sent, g_npc_text[n][0]);
 	}
 }

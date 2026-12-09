@@ -273,6 +273,13 @@ bool:may_talk(id)
 	{
 		return tsm_shown(id) != 0;
 	}
+	// Apollo RP's cloaking device (ARP_H9Cloak), known by its look
+	if (pev(id, pev_rendermode) == 2)
+	{
+		new Float:colour[3];
+		pev(id, pev_rendercolor, colour);
+		return !(colour[0] == 40.0 && colour[1] == 120.0 && colour[2] == 255.0);
+	}
 	return true;
 }
 
@@ -997,6 +1004,14 @@ public cmd_say(id)
 		return PLUGIN_CONTINUE;
 	}
 
+	// Team chat is ARP's out-of-character chat where ARP runs (ARP_TalkArea): nobody says it, so it is not over his head.
+	new verb[12];
+	read_argv(0, verb, charsmax(verb));
+	if (equali(verb, "say_team") && fc_arp_chat())
+	{
+		return PLUGIN_CONTINUE;
+	}
+
 	// Commands are not conversation. ts_matchmode's .ready, .team and the rest start with
 	// a dot and would otherwise be broadcast over the speaker's head.
 	if (!said[0] || said[0] == '.' || said[0] == '/')
@@ -1043,6 +1058,12 @@ bool:fc_roleplay_map()
 	get_mapname(map, charsmax(map));
 	strtolower(map);
 	return (equal(map, "rp_", 3) || equal(map, "tsrp_", 5) || contain(map, "_rp_") != -1 || contain(map, "_tsrp_") != -1) ? true : false;
+}
+
+/// Whether ARP takes the chat on this map: a roleplay map, or an adventure map that ARP plays on (ARP sets arp_h9_adventure_on).
+bool:fc_arp_chat()
+{
+	return (cvar_exists("arp_version") && (fc_roleplay_map() || get_cvar_num("arp_h9_adventure_on") > 0)) ? true : false;
 }
 
 /// What the player said, made fit to float over a head, into out, cut to maxc characters; lines is 1 or 2 and

@@ -84,6 +84,9 @@ native ARP_PropertyRemoveAccess(property,authid[])
 
 native ARP_PropertyClearAccess(property)
 
+// H9: 1 when the player owns the property or has a key to it
+native ARP_H9_PropertyKey(property,id)
+
 // called when someone buys a property
 // return PLUGIN_HANDLED to stop
 forward ARP_BuyProperty(id,doorid,const targetname[])

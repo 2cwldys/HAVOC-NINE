@@ -3,6 +3,7 @@
 #include <ApolloRP>
 #include <fakemeta>
 #include <engine>
+#include <ApolloRP_H9Wanted>
 
 #define MAX_PROFILES 20
 #define MAX_STEPS 30
@@ -436,7 +437,16 @@ public ARP_Event(Name[],Data[],Len)
 		return PLUGIN_CONTINUE
 	}
 	
-	if(ARP_CopNum() < g_RobProfile[g_RobCurProfile][MINCOPS][0])
+	// H9: in a town a faction holds its members are counted in place of the police (arp_h9_town_law); who is refused there has been told why
+	new Law = h9_wanted_call("H9Law_Rob",id,g_RobProfile[g_RobCurProfile][MINCOPS][0],0,-1,-1)
+	if(!Law)
+	{
+		g_RobCurProfile = 0
+
+		return PLUGIN_CONTINUE
+	}
+
+	if(Law < 0 && ARP_CopNum() < g_RobProfile[g_RobCurProfile][MINCOPS][0])
 	{
 		g_RobCurProfile = 0
 		client_print(Data[0],print_chat,"[ARP] There are not enough cops in the server to rob this place.")
@@ -449,6 +459,7 @@ public ARP_Event(Name[],Data[],Len)
 	get_user_authid(id,Authid,35)
 	
 	ARP_Log("Rob: ^"%s<%d><%s><>^" begins robbing the %s",Name,get_user_userid(id),Authid,g_RobProfile[g_RobCurProfile][NAME])
+	h9_crime_town(id,0,H9_CRIME_ROB)
 	
 	new Message[128]
 	copy(Message,127,g_RobProfile[g_RobCurProfile][START])

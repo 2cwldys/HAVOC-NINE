@@ -93,6 +93,34 @@ native ts_getuserlastfrag( index );
 
 native ts_giveweapon( index,weapon,clips,extra );
 
+/* One weapon exactly as it is: its rounds, fire mode, attachments and spare rounds. All three answer 0 with a game library other than
+ * H9's reTS (interface 9). */
+enum
+{
+	TSWS_CLIP = 0,	// rounds in it (of a pair, both together; of a grenade or a knife, how many)
+	TSWS_LEFT,	// a pair's left and right clip
+	TSWS_RIGHT,
+	TSWS_MODE,	// the fire mode
+	TSWS_ATTACH,	// what is mounted (TSA_*)
+	TSWS_ACTIVE,	// what of it is switched on
+	TSWS_BARRELS,	// a pair's barrels in use
+	TSWS_RESERVE,	// spare rounds of its caliber
+	TSWS_SIZE
+}
+
+#define TSPUT_ASWAS	1	// without the weight and duplicate rules, for a loadout handed back whole
+#define TSPUT_HOLD	2	// and into the hands
+
+/* 1 and the state of a weapon the player carries, or 0. */
+native ts_weaponstate( index,weapon,info[TSWS_SIZE] );
+
+/* Takes the weapon from the player, with none on the ground; a pair goes whole. Its spare rounds go with it when no other weapon the player
+ * carries fires them. The weapon taken (the pair's number for a pair), or 0. */
+native ts_takeweapon( index,weapon,info[TSWS_SIZE] );
+
+/* Gives the player the weapon in that state. 0 and nothing changed when the player has it already, has no room, or it is not on this server. */
+native ts_putweapon( index,weapon,const info[TSWS_SIZE],flags = 0 );
+
 native ts_getuserpwup( index );
 
 stock ts_has_slowmo(id) {

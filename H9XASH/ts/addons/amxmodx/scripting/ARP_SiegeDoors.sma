@@ -22,12 +22,18 @@
 // THE DECISION (what 1 of ARP_H9_DoorAsk), in this order: no answer for a door of no class; arp_h9_siege_doors and an OPEN door of a town in siege (every town, with arp_h9_siege_doors_scope 1)
 // answer 2, the property stands open to everyone; arp_h9_holder_doors 0 ends here; the claimant of the town, while his team is the holder's faction, passes every door of the town but a leadership
 // room (a Proletarian claimant leads, so that room too); the holder's cop letters (head letters for a leadership room) pass; under any holder but the Ministry whoever else asks is told 3, his
-// letters do not open it (the rows' letters are the Ministry's and are void there). Under the Ministry the answer is 0 wherever the stock test passes him, so a town the Ministry holds is
-// exactly today's. The ask reads arrays and two natives (ARP_H9_TeamOf, ARP_GetUserAccess).
+// letters do not open it (the rows' letters are the Ministry's and are void there). Under the Ministry the answer is 0 wherever the stock test passes him, and 1 for a member of the Ministry's
+// Medical Division (the medical letter) at every door but a leadership room's. The ask reads arrays and a few natives (ARP_H9_SideOf, ARP_H9_FactionOf, ARP_GetUserAccess).
+// A player's side is ARP_H9_SideOf's while team play runs; without it (the core answers 0 for everyone) the same rule is made here from his job's letters and his faction
+// (sd_side), so that a town a player-made faction holds still opens to its members and claimant, and the Medical Division still passes.
 //
 // THE WORDS (what 2, 3 and 4), behind arp_h9_holder_names and only while a faction other than the Ministry holds the town: the heading of the properties of siege.ini's [names], the
 // "Affiliation:" word of every cop property and the "Restricted:" word (a door's, or the head's for a leadership room). The two Xenon clerks' names (the [names] npc rows) follow the holder and
 // are put back by the Ministry, by arp_h9_holder_names 0, by ARP_Error and at the end of the map. arp_h9_holder_hud adds "Held by: <name>" (and " (sieged)") to the Location line's HUD.
+//
+// THE RECRUITERS (arp_h9_holder_recruit): the NPCs of a [names] npc row marked by a `recruiter` line are a town's recruiting office. Under a holder other than the Ministry the office wears
+// the model of the holder's [faction] `recruit` line and offers its job (ARP_NPCs asks SD_RecruitJob when someone uses it); a faction with no job there (the Proletarians: their claimant
+// hires) and a player-made faction offer none and say who does. A model is put on only when another NPC of the map already wears it (so it is precached); else the office keeps its own.
 //
 // THE CLOSE-UP PASS (arp_h9_siege_doors_close). A toggle door that someone opened during a siege stays open when it ends. When a siege ends, every OPEN door of that town that stands open at rest
 // is used once (force_use, the call the core makes for a use key), at once and again 3 s and 6 s later; a door still moving, or with a living player near it, is left to the next run. With
@@ -93,6 +99,7 @@ new p_Names
 new p_Hud
 new p_Hire
 new p_CopsPro
+new p_Recruit
 
 // the switches as the last beat read them: the ask reads these, never the cvars
 new g_CvSiege
@@ -102,11 +109,14 @@ new g_CvHolder
 new g_CvNames
 new g_CvHud
 new g_CvHire
+new g_CvRecruit
 new g_CvAny
 
 // the letters: the cop letters of each faction (1 Middle Sea Republic, 2 Insurrection, 3 Proletarians), all three together, and the head letters
 new g_CopMask[ARP_H9_HOLDER_PRO + 1]
 new g_CopAll
+new g_GMask	// the Lord Minister's letter g: the Ministry's side, as the core counts it
+new g_MedMask	// the medical letter (arp_medical_access): the Medical Division's ranks are the Ministry's as much as its police
 new g_HeadMask[ARP_H9_HOLDER_PRO + 1]
 new g_HeadAll
 
@@ -115,6 +125,8 @@ new g_FacName[ARP_H9_HOLDER_PRO + 1][SD_CELL]
 new g_FacAff[ARP_H9_HOLDER_PRO + 1][SD_CELL]
 new g_FacWho[ARP_H9_HOLDER_PRO + 1][SD_CELL]
 new g_FacHeadWho[ARP_H9_HOLDER_PRO + 1][SD_CELL]
+new g_FacRecJob[ARP_H9_HOLDER_PRO + 1][33]
+new g_FacRecModel[ARP_H9_HOLDER_PRO + 1][65]
 new g_IniTownKey[SD_TOWNS][8]
 new g_IniTownZone[SD_TOWNS][SD_CELL]
 new g_IniTowns
@@ -130,6 +142,7 @@ new g_RowNum
 new g_NpcRowName[SD_NPCROWS][SD_CELL]
 new g_NpcRowCell[SD_NPCROWS][3][SD_CELL]
 new g_NpcRowHit[SD_NPCROWS]
+new g_NpcRowRecruit[SD_NPCROWS]
 new g_NpcRowNum
 new g_IniLines
 
@@ -173,6 +186,7 @@ new g_NpcRow[SD_NPCS]
 new g_NpcOrig[SD_NPCS][SD_CELL]
 new g_NpcTown[SD_NPCS]
 new g_NpcCur[SD_NPCS]
+new g_NpcModel[SD_NPCS][65]
 new g_Npcs
 new g_NpcBeat
 
@@ -237,7 +251,7 @@ public plugin_init()
 	// 0 is stock Apollo RP for each of these. arp_h9_siege_doors: a siege opens the open doors of its town to everyone; arp_h9_siege_doors_scope 1: of every town while any siege runs;
 	// arp_h9_siege_doors_close: when a siege ends the doors it left open are shut; arp_h9_holder_doors: the doors follow the holder of the town; arp_h9_holder_names: the plaque and the two
 	// clerks name the holder; arp_h9_holder_hud: the "Held by:" line; arp_h9_holder_hire: the claimant of a town the Proletarians hold hires their cop jobs. arp_h9_cops_pro: the letters
-	// of those jobs
+	// of those jobs. arp_h9_holder_recruit: a town's recruiting offices recruit for its holder
 	p_Siege = register_cvar("arp_h9_siege_doors","0")
 	p_Scope = register_cvar("arp_h9_siege_doors_scope","0")
 	p_Close = register_cvar("arp_h9_siege_doors_close","0")
@@ -246,6 +260,7 @@ public plugin_init()
 	p_Hud = register_cvar("arp_h9_holder_hud","0")
 	p_Hire = register_cvar("arp_h9_holder_hire","0")
 	p_CopsPro = register_cvar("arp_h9_cops_pro","o")
+	p_Recruit = register_cvar("arp_h9_holder_recruit","0")
 
 	set_task(SD_BEAT,"sd_Beat",SD_TASK_BEAT,_,_,"b")
 }
@@ -464,6 +479,12 @@ sd_ini_load()
 					else
 						sd_cut(g_FacHeadWho[Fac],V1,"a headwho")
 				}
+				else if(equali(Key,"recruit"))
+				{
+					// recruit "<model>" "<job>": "" is no model (the office keeps its own), no job or "" (the office hires nobody under this holder)
+					copy(g_FacRecModel[Fac],64,V1)
+					copy(g_FacRecJob[Fac],32,Num >= 2 ? V2 : "")
+				}
 				else if(!equali(Key,"full"))
 					log_amx("[SIEGE] siege.ini: unknown key '%s' in [faction %s] is ignored",Key,SectKey)
 			}
@@ -517,6 +538,19 @@ sd_ini_load()
 						else
 							log_amx("[SIEGE] siege.ini: [names] holds %d npc rows at most, '%s' is ignored",SD_NPCROWS,V1)
 					}
+				}
+				else if(equali(Key,"recruiter"))
+				{
+					// recruiter "<npc name>": the npc row of that name is a recruiting office
+					new Found = -1
+					for(new r;r < g_NpcRowNum;r++)
+						if(equali(g_NpcRowName[r],V1))
+							Found = r
+
+					if(Num < 1 || Found < 0)
+						log_amx("[SIEGE] siege.ini: recruiter '%s' in [names] is no npc row above it and is ignored",V1)
+					else
+						g_NpcRowRecruit[Found] = 1
 				}
 				else
 					log_amx("[SIEGE] siege.ini: unknown key '%s' in [names] is ignored",Key)
@@ -633,7 +667,8 @@ sd_cvars()
 	g_CvNames = get_pcvar_num(p_Names) != 0
 	g_CvHud = get_pcvar_num(p_Hud) != 0
 	g_CvHire = get_pcvar_num(p_Hire) != 0
-	g_CvAny = g_CvSiege || g_CvClose || g_CvHolder || g_CvNames || g_CvHud || g_CvHire
+	g_CvRecruit = get_pcvar_num(p_Recruit) != 0
+	g_CvAny = g_CvSiege || g_CvClose || g_CvHolder || g_CvNames || g_CvHud || g_CvHire || g_CvRecruit
 
 	if(!g_CvAny)
 		return
@@ -646,6 +681,11 @@ sd_cvars()
 	g_CopMask[ARP_H9_HOLDER_INS] = ARP_AccessToInt(Letters)
 	get_pcvar_string(p_CopsPro,Letters,JOB_ACCESSES)
 	g_CopMask[ARP_H9_HOLDER_PRO] = ARP_AccessToInt(Letters)
+
+	get_cvar_string("arp_medical_access",Letters,JOB_ACCESSES)
+	g_MedMask = ARP_AccessToInt(Letters)
+	copy(Letters,JOB_ACCESSES,"g")
+	g_GMask = ARP_AccessToInt(Letters)
 
 	g_CopAll = g_CopMask[ARP_H9_HOLDER_MSR] | g_CopMask[ARP_H9_HOLDER_INS] | g_CopMask[ARP_H9_HOLDER_PRO]
 	g_HeadAll = g_HeadMask[ARP_H9_HOLDER_MSR] | g_HeadMask[ARP_H9_HOLDER_INS] | g_HeadMask[ARP_H9_HOLDER_PRO]
@@ -674,7 +714,7 @@ public sd_Beat()
 	if(g_CvSiege || g_CvHolder || g_CvNames || g_CvClose)
 		sd_props()
 
-	if(g_CvNames)
+	if(g_CvNames || g_CvRecruit)
 	{
 		// the NPCs are looked for again every few beats: they are made by another plugin
 		if(!(g_NpcBeat++ % SD_NPC_EVERY))
@@ -740,7 +780,27 @@ sd_town_state()
 }
 
 stock sd_holder_of(Faction)
-	return (Faction >= ARP_H9_HOLDER_MSR && Faction <= ARP_H9_HOLDER_PRO) ? Faction : ARP_H9_HOLDER_MSR
+	return (Faction > ARP_H9_SIDE_BASE || (Faction >= ARP_H9_HOLDER_MSR && Faction <= ARP_H9_HOLDER_PRO)) ? Faction : ARP_H9_HOLDER_MSR
+
+// whose column of siege.ini a holder has: a player-made faction has none of its own and takes the Proletarians', with its title where a name stands
+stock sd_col(Holder)
+	return Holder > ARP_H9_SIDE_BASE ? ARP_H9_HOLDER_PRO : Holder
+
+// siege.ini's words for the Proletarians, with the title of the player-made faction that holds the town in place of their "who" ("Labor Protection Gate": "Iron Wolves Gate")
+stock sd_titled(Holder,Text[],Len)
+{
+	new Title[33]
+
+	if(Holder <= ARP_H9_SIDE_BASE || !ARP_H9_FactionTitle(Holder - ARP_H9_SIDE_BASE,Title,32))
+		return
+
+	for(new i;Title[i];i++)
+		if(Title[i] == '%')
+			Title[i] = '?'
+
+	if(g_FacWho[ARP_H9_HOLDER_PRO][0])
+		replace(Text,Len,g_FacWho[ARP_H9_HOLDER_PRO],Title)
+}
 
 stock sd_claimant_of(Id)
 	return (Id >= 1 && Id <= MAX_PLAYERS && g_Here[Id]) ? Id : 0
@@ -1003,7 +1063,26 @@ sd_class(door,prop)
 	return SD_C_NONE
 }
 
-// what 1: memory and two natives
+// The side a player stands on: ARP_H9_SideOf while team play runs. Without it the core's rule from here: a police, medical or g letter is the Ministry's, a letter of
+// arp_h9_insurgent_access the Insurrection's (the job comes first), else his player-made faction's, else the Proletarians'
+stock sd_side(id)
+{
+	new Side = ARP_H9_SideOf(id)
+	if(Side)
+		return Side
+
+	new Access = ARP_GetUserAccess(id)
+	if(Access & (g_CopMask[ARP_H9_HOLDER_MSR] | g_MedMask | g_GMask))
+		return ARP_H9_HOLDER_MSR
+	if(Access & g_CopMask[ARP_H9_HOLDER_INS])
+		return ARP_H9_HOLDER_INS
+
+	new Faction = ARP_H9_FactionOf(id)
+
+	return Faction ? ARP_H9_SIDE_BASE + Faction : ARP_H9_HOLDER_PRO
+}
+
+// what 1: memory and a few natives
 sd_pass(id,property,door)
 {
 	if(!g_Built || (!g_CvSiege && !g_CvHolder) || id < 1 || id > MAX_PLAYERS || !g_Here[id])
@@ -1025,12 +1104,24 @@ sd_pass(id,property,door)
 	if(!g_CvHolder)
 		return 0
 
-	if(g_Claim[Town] == id && ARP_H9_TeamOf(id) == Holder && (Cls != SD_C_LEAD || Holder == ARP_H9_HOLDER_PRO))
+	new Side = sd_side(id)
+
+	if(g_Claim[Town] == id && Side == Holder && (Cls != SD_C_LEAD || Holder == ARP_H9_HOLDER_PRO))
 		return 1
 
-	// the Ministry's own letters are the property rows' letters: the core's test passes whoever has them
+	// the Ministry's own letters are the property rows' letters: the core's test passes whoever has them. Its Medical Division (the medical letter, no police letter)
+	// passes the same doors, but no leadership room
 	if(Holder == ARP_H9_HOLDER_MSR)
-		return 0
+		return (Cls != SD_C_LEAD && g_MedMask && (ARP_GetUserAccess(id) & g_MedMask) && Side == ARP_H9_HOLDER_MSR) ? 1 : 0
+
+	// a player-made faction has no letters: its members pass, and the leader's rooms are the claimant's and the ranks' that have the right
+	if(Holder > ARP_H9_SIDE_BASE)
+	{
+		if(Side != Holder)
+			return 3
+
+		return (Cls != SD_C_LEAD || g_Claim[Town] == id || (ARP_H9_FactionRights(id) & FACTION_TOWN)) ? 1 : 3
+	}
 
 	new Letters = (Cls == SD_C_LEAD) ? g_HeadMask[Holder] : g_CopMask[Holder]
 
@@ -1066,13 +1157,17 @@ sd_words(property,door,what,text[],len)
 		case 2:
 		{
 			new Row = g_PropRow[property] - 1
-			if(Row < 0 || !g_RowCell[Row][Holder - 1][0])
+			if(Row < 0 || !g_RowCell[Row][sd_col(Holder) - 1][0])
 				return 0
 
-			copy(text,len - 1,g_RowCell[Row][Holder - 1])
+			copy(text,len - 1,g_RowCell[Row][sd_col(Holder) - 1])
+			sd_titled(Holder,text,len - 1)
 		}
 		case 3:
 		{
+			if(Holder > ARP_H9_SIDE_BASE)
+				return ARP_H9_FactionTitle(Holder - ARP_H9_SIDE_BASE,text,len - 1) ? 1 : 0
+
 			if(!g_FacAff[Holder][0])
 				return 0
 
@@ -1080,6 +1175,11 @@ sd_words(property,door,what,text[],len)
 		}
 		default:
 		{
+			if(Holder > ARP_H9_SIDE_BASE && Kind != SD_K_LEAD)
+				return ARP_H9_FactionTitle(Holder - ARP_H9_SIDE_BASE,text,len - 1) ? 1 : 0
+
+			Holder = sd_col(Holder)
+
 			new Word = (Kind == SD_K_LEAD) ? g_FacHeadWho[Holder][0] : g_FacWho[Holder][0]
 			if(!Word)
 				return 0
@@ -1101,7 +1201,7 @@ public ARP_H9_JobRight(id,jobid)
 	get_pcvar_string(p_CopsPro,Letters,JOB_ACCESSES)
 	new Mask = ARP_AccessToInt(Letters)
 
-	if(!Mask || !(ARP_GetJobAccess(jobid) & Mask) || !sd_towns() || ARP_H9_TeamOf(id) != ARP_H9_HOLDER_PRO)
+	if(!Mask || !(ARP_GetJobAccess(jobid) & Mask) || !sd_towns() || sd_side(id) != ARP_H9_HOLDER_PRO)
 		return 0
 
 	for(new t;t < g_Towns;t++)
@@ -1322,7 +1422,8 @@ sd_npc_scan()
 				g_NpcRow[g_Npcs] = r
 				copy(g_NpcOrig[g_Npcs],SD_CELL - 1,Name)
 				g_NpcTown[g_Npcs] = sd_npc_town(Ent)
-				g_NpcCur[g_Npcs] = ARP_H9_HOLDER_MSR
+				g_NpcCur[g_Npcs] = 0
+				entity_get_string(Ent,EV_SZ_model,g_NpcModel[g_Npcs],64)
 				g_Npcs++
 			}
 
@@ -1331,44 +1432,141 @@ sd_npc_scan()
 	}
 }
 
-// each NPC has the name of the holder of its town, the Ministry's (its own) when the switch is off
+// what an NPC wears now: 0 its own name and model, else the holder times 4 plus 1 for the holder's name and 2 for a recruiter's model
+stock sd_npc_want(i)
+{
+	new Holder = (g_NpcTown[i] >= 0) ? g_Holder[g_NpcTown[i]] : ARP_H9_HOLDER_MSR
+	if(Holder == ARP_H9_HOLDER_MSR)
+		return 0
+
+	new Flags = (g_CvNames ? 1 : 0) | ((g_CvRecruit && g_NpcRowRecruit[g_NpcRow[i]]) ? 2 : 0)
+
+	return Flags ? Holder * 4 + Flags : 0
+}
+
+// whether an NPC of the map wears the model, so that it is precached and may be put on another
+stock sd_model_worn(const Model[])
+{
+	new Ent,Worn[65]
+	while((Ent = find_ent_by_class(Ent,"arp_npc")))
+	{
+		Worn[0] = 0
+		entity_get_string(Ent,EV_SZ_model,Worn,64)
+		if(equali(Worn,Model))
+			return 1
+	}
+
+	return 0
+}
+
+// puts a model on an NPC and keeps its size (setting a model may set the box)
+stock sd_npc_model(Ent,const Model[])
+{
+	new Float:Min[3],Float:Max[3],Now[65]
+	entity_get_string(Ent,EV_SZ_model,Now,64)
+	if(equali(Now,Model))
+		return
+
+	entity_get_vector(Ent,EV_VEC_mins,Min)
+	entity_get_vector(Ent,EV_VEC_maxs,Max)
+	entity_set_model(Ent,Model)
+	entity_set_size(Ent,Min,Max)
+}
+
+// each NPC has the name (and a recruiter the model) of the holder of its town, its own under the Ministry and when the switches are off
 sd_npc_beat()
 {
-	new Want,Row
+	new Want,Holder,Col,Row,Name[64]
 
 	for(new i;i < g_Npcs;i++)
 	{
 		if(!is_valid_ent(g_NpcEnt[i]))
 			continue
 
-		Want = (g_NpcTown[i] >= 0) ? g_Holder[g_NpcTown[i]] : ARP_H9_HOLDER_MSR
+		Want = sd_npc_want(i)
 		if(Want == g_NpcCur[i])
 			continue
 
 		Row = g_NpcRow[i]
+		Holder = Want / 4
+		Col = Holder ? sd_col(Holder) : 0
 
-		if(Want == ARP_H9_HOLDER_MSR || !g_NpcRowCell[Row][Want - 1][0])
+		if(!(Want & 1) || !g_NpcRowCell[Row][Col - 1][0])
 			entity_set_string(g_NpcEnt[i],EV_SZ_noise1,g_NpcOrig[i])
 		else
-			entity_set_string(g_NpcEnt[i],EV_SZ_noise1,g_NpcRowCell[Row][Want - 1])
+		{
+			copy(Name,charsmax(Name),g_NpcRowCell[Row][Col - 1])
+			sd_titled(Holder,Name,charsmax(Name))
+			entity_set_string(g_NpcEnt[i],EV_SZ_noise1,Name)
+		}
+
+		if((Want & 2) && g_FacRecModel[Col][0] && sd_model_worn(g_FacRecModel[Col]))
+			sd_npc_model(g_NpcEnt[i],g_FacRecModel[Col])
+		else if(g_NpcModel[i][0])
+			sd_npc_model(g_NpcEnt[i],g_NpcModel[i])
 
 		g_NpcCur[i] = Want
 	}
 }
 
-// every NPC that has another name than its own gets it back
+// every NPC that has another name or model than its own gets it back
 sd_npc_restore()
 {
 	for(new i;i < g_Npcs;i++)
 	{
-		if(g_NpcCur[i] == ARP_H9_HOLDER_MSR)
+		if(!g_NpcCur[i])
 			continue
 
 		if(is_valid_ent(g_NpcEnt[i]))
+		{
 			entity_set_string(g_NpcEnt[i],EV_SZ_noise1,g_NpcOrig[i])
+			if(g_NpcModel[i][0])
+				sd_npc_model(g_NpcEnt[i],g_NpcModel[i])
+		}
 
-		g_NpcCur[i] = ARP_H9_HOLDER_MSR
+		g_NpcCur[i] = 0
 	}
+}
+
+// ARP_NPCs (callfunc), when someone uses a recruiting office: 0 the office offers its own job; 1 it offers Job (the holder's); 2 it offers none, Why says who hires
+public SD_RecruitJob(Ent,Job[],JLen,Why[],WLen)
+{
+	if(!g_CvRecruit || !g_Init || g_NoSiege)
+		return 0
+
+	for(new i;i < g_Npcs;i++)
+	{
+		if(g_NpcEnt[i] != Ent || !g_NpcRowRecruit[g_NpcRow[i]] || g_NpcTown[i] < 0)
+			continue
+
+		new Holder = g_Holder[g_NpcTown[i]]
+		if(Holder == ARP_H9_HOLDER_MSR)
+			return 0
+
+		if(Holder > ARP_H9_SIDE_BASE)
+		{
+			new Title[33]
+			if(!ARP_H9_FactionTitle(Holder - ARP_H9_SIDE_BASE,Title,32))
+				copy(Title,32,"another faction")
+			formatex(Why,WLen,"This office serves %s now. Ask its leaders to join.",Title)
+			return 2
+		}
+
+		if(!g_FacRecJob[Holder][0])
+		{
+			new Who[SD_CELL]
+			copy(Who,SD_CELL - 1,g_FacHeadWho[Holder][0] ? g_FacHeadWho[Holder] : "its head")
+			if(Who[0] >= 'a' && Who[0] <= 'z')
+				Who[0] -= 32
+			formatex(Why,WLen,"This office serves %s now. %s hires.",g_FacWho[Holder][0] ? g_FacWho[Holder] : g_FacName[Holder],Who)
+			return 2
+		}
+
+		copy(Job,JLen,g_FacRecJob[Holder])
+		return 1
+	}
+
+	return 0
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the HUD
@@ -1395,8 +1593,14 @@ public sd_EventHud(const name[],const data[],len)
 		if(!g_TownZone[t][0] || !equali(Zone,g_TownZone[t]))
 			continue
 
-		if(g_FacName[g_Holder[t]][0])
-			ARP_AddHudItem(id,HUD_PRIM,0,"Held by: %s%s",g_FacName[g_Holder[t]],g_Siege[t] ? " (sieged)" : "")
+		new Held[64]
+		if(g_Holder[t] <= ARP_H9_SIDE_BASE)
+			copy(Held,charsmax(Held),g_FacName[g_Holder[t]])
+		else
+			ARP_H9_FactionTitle(g_Holder[t] - ARP_H9_SIDE_BASE,Held,charsmax(Held))
+
+		if(Held[0])
+			ARP_AddHudItem(id,HUD_PRIM,0,"Held by: %s%s",Held,g_Siege[t] ? " (sieged)" : "")
 
 		return
 	}

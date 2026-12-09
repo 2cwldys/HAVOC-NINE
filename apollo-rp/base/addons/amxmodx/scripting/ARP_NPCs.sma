@@ -441,13 +441,27 @@ public ARP_Init()
 			else
 			{
 				remove_quotes(FileName)
-				while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
 				
+				// H9: gear of the adventure (ApolloRP_H9Gear.inc) is named by its key, "ammo_special#0": the underscore stays and the item is the one of that key
 				new Results[1]
-				if(ARP_FindItemId(FileName,Results,1) < 1)
+				if(contain(FileName,"#") != -1)
 				{
-					ARP_Log("npcs.ini: a salesman sells %s, which is no item.",FileName)
-					continue
+					Results[0] = ARP_ItemByKey(FileName)
+					if(Results[0] < 1)
+					{
+						ARP_Log("npcs.ini: a salesman sells %s, which is no gear (arp_h9_gear 1 makes it).",FileName)
+						continue
+					}
+				}
+				else
+				{
+					while(replace(FileName,63,"_"," ") || replace(FileName,63,"^n","")) { }
+					
+					if(ARP_FindItemId(FileName,Results,1) < 1)
+					{
+						ARP_Log("npcs.ini: a salesman sells %s, which is no item.",FileName)
+						continue
+					}
 				}
 				g_Selling[g_NpcNum][g_ItemNum[g_NpcNum]][ITEMID] = Results[0]
 			}
@@ -685,14 +699,16 @@ public EdekaMenuHandle(id,Menu,Item)
 	ARP_GetItemName(g_Selling[g_CurNpc[id]][Item][ITEMID],ItemName,32)
 	
 	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
-	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],1) < 1)
+	// H9: a sell line of adventure gear (its key, "ammo_special#0") may end in the number it is sold in: one purchase is that many, for the price of the line
+	new KeyText[2],Bundle = ARP_GetItemKey(g_Selling[g_CurNpc[id]][Item][ITEMID],KeyText,1) ? max(g_Selling[g_CurNpc[id]][Item][LICENSE],1) : 1
+	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],Bundle) < Bundle)
 	{
 		client_print(id,print_chat,"[ARP] Your inventory is full.")
 		npc_tells(id,TELL_FULL)
 		return
 	}
 	
-	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + 1)
+	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + Bundle)
 	ARP_SetUserWallet(id,UserCash - Cost)
 	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
 	
@@ -700,7 +716,7 @@ public EdekaMenuHandle(id,Menu,Item)
 	if(ARP_ValidProperty(Property))
 		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
 	
-	client_print(id,print_chat,"[ARP] You have bought 1 %s.",ItemName)
+	client_print(id,print_chat,"[ARP] You have bought %d %s.",Bundle,ItemName)
 	npc_tells(id,TELL_SALE)
 }
 
@@ -2385,6 +2401,18 @@ bool:mkt_line(const Line[])
 		mkt_add(g_NpcNum,0,0)
 		return true
 	}
+	// H9: gear of the adventure is named by its key ("ammo_special#0"), which keeps its underscore
+	if(contain(Item,"#") != -1)
+	{
+		new Gear = ARP_ItemByKey(Item)
+		if(Gear < 1)
+			ARP_Log("npcs.ini: a salesman buys %s, which is no gear (arp_h9_gear 1 makes it).",Item)
+		else if(str_to_num(Price) > 0)
+			mkt_add(g_NpcNum,Gear,str_to_num(Price))
+
+		return true
+	}
+
 	while(replace(Item,39,"_"," ")) { }
 
 	// the item of exactly this name, or else the first whose name has it, as for what he sells: "Skorpion" is the vz. 61 "Skorpion"

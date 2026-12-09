@@ -4,7 +4,7 @@
 #include <ApolloRP_H9Ctx>
 
 #define PLUGIN "Shove Mod"
-#define VERSION "1.1"
+#define VERSION "1.2"
 #define AUTHOR "Styles / H9"
 
 new cShove, cCooldown, cInUse
@@ -95,6 +95,18 @@ do_shove(id, target)
 	client_print(id, print_chat, "[Shove Mod] You have just shoved %s!", tName)
 	client_print(target, print_chat, "[Shove Mod] You have just been shoved by %s!", pName)
 	gLastShove[id] = get_systime()
+
+	// a roaming bot may take it for an attack (tsrp_roambots_shove); asked only of a plugin that runs
+	new plugin = is_plugin_loaded("tsrp_roambots.amxx", true), t[2], status[16]
+	if(plugin < 0)
+		return
+	get_plugin(plugin, t, 1, t, 1, t, 1, t, 1, status, charsmax(status))
+	if((equal(status, "running") || equal(status, "debug")) && callfunc_begin("tsrp_roambots_shoved", "tsrp_roambots.amxx") == 1)
+	{
+		callfunc_push_int(target)
+		callfunc_push_int(id)
+		callfunc_end()
+	}
 }
 
 // ---- ARP context menu (the use key on a player) : offer "Shove" ----

@@ -692,7 +692,7 @@ claim_tell(c,quarter)
 		if(!is_user_connected(p))
 			continue
 
-		if(ARP_H9_TeamOf(p) == Holder || get_entity_distance(p,g_Body[c]) <= CL_TELL)
+		if(ARP_H9_SideOf(p) == Holder || get_entity_distance(p,g_Body[c]) <= CL_TELL)
 			client_print(p,print_chat,"[ARP] The console of %s is being claimed (%d per cent).",Town,quarter * 25)
 	}
 }
