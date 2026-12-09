@@ -1925,7 +1925,7 @@ Recruiter(id,Ent)
 	if(Cost >= 0)
 	{
 		format(Line,95,"Shielding (Green) - $%d",Cost)
-		menu_additem(Menu,Line,"6")
+		menu_additem(Menu,Line,"7")
 	}
 
 	// grey until the time is up
@@ -1991,7 +1991,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 		return
 	}
 
-	if(Item == 5)
+	if(Item == 6)
 	{
 		RecruitWrit("H9Shield_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Shielding.amxx")
 		return
