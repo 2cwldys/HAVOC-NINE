@@ -28,6 +28,10 @@
 #define IDLE_DIST 350.0      // a remark needs a living player this near
 #define IDLE_QUIET 20.0      // seconds after its last word before an NPC remarks on something
 #define IDLE_APART 6.0       // seconds between the remarks of any two
+#define TURN_DIST 1000.0     // NPCs this near each other speak one after another: twice the distance a voice carries
+#define TURN_LATE 12.0       // a line that has waited longer than this for its turn is not said
+#define TURN_CHAR 0.062      // seconds a spoken character takes, and what comes before the voice starts and after it ends
+#define TURN_REST 2.0
 
 enum
 {
@@ -70,6 +74,9 @@ new bool:g_Started                // the map runs: nothing can be precached any 
 new g_Npc[NPCS]                   // the entities
 new Float:g_NextIdle[NPCS]
 new Float:g_Spoke[NPCS]
+new Float:g_Until[NPCS]           // when its voice ends
+new g_Wait[NPCS]                  // the word it says once the others near it are done, from 1
+new Float:g_WaitAt[NPCS]
 new g_Last[NPCS][W_COUNT]         // the line it said last for each word, from 1
 new g_Npcs
 new Float:g_LookAt
@@ -105,6 +112,7 @@ public ARP_Init()
 	ARP_RegisterEvent("NPC_Tells","EventTells")
 	ARP_RegisterEvent("Rob_Begin","EventRob")
 	set_task(TICK,"Tick",_,_,_,"b")
+	set_task(0.5,"TurnTick",_,_,_,"b")
 }
 
 public ARP_Error(const Reason[])
@@ -238,13 +246,16 @@ word_of(const Key[])
 
 npcs_look()
 {
-	new Old[NPCS],Float:Idle[NPCS],Float:Spoke[NPCS],Count = g_Npcs,Float:Now = get_gametime()
+	new Old[NPCS],Float:Idle[NPCS],Float:Spoke[NPCS],Float:Until[NPCS],Wait[NPCS],Float:WaitAt[NPCS],Count = g_Npcs,Float:Now = get_gametime()
 	static Last[NPCS][W_COUNT]
 	for(new n;n < Count;n++)
 	{
 		Old[n] = g_Npc[n]
 		Idle[n] = g_NextIdle[n]
 		Spoke[n] = g_Spoke[n]
+		Until[n] = g_Until[n]
+		Wait[n] = g_Wait[n]
+		WaitAt[n] = g_WaitAt[n]
 		for(new w;w < W_COUNT;w++)
 			Last[n][w] = g_Last[n][w]
 	}
@@ -261,6 +272,9 @@ npcs_look()
 				k++
 			g_NextIdle[i] = k < Count ? Idle[k] : Now + random_float(10.0,60.0)
 			g_Spoke[i] = k < Count ? Spoke[k] : 0.0
+			g_Until[i] = k < Count ? Until[k] : 0.0
+			g_Wait[i] = k < Count ? Wait[k] : 0
+			g_WaitAt[i] = k < Count ? WaitAt[k] : 0.0
 			for(new w;w < W_COUNT;w++)
 				g_Last[i][w] = k < Count ? Last[k][w] : 0
 		}
@@ -347,6 +361,52 @@ npc_line(n,Word)
 	return -1
 }
 
+// whether another NPC near this one is still speaking
+bool:npc_others(n)
+{
+	new Float:Now = get_gametime()
+	for(new o;o < g_Npcs;o++)
+		if(o != n && Now < g_Until[o] && is_valid_ent(g_Npc[o]) && entity_range(g_Npc[o],g_Npc[n]) < TURN_DIST)
+			return true
+	return false
+}
+
+// Says a line of the word, or keeps the word until the others near it are done. A remark and a goodbye are not kept, a robbery's line does not wait.
+bool:npc_turn(Ent,Word)
+{
+	new n = npc_index(Ent)
+	if(n < 0)
+		return false
+	if(Word == W_ROB || !npc_others(n))
+	{
+		g_Wait[n] = 0
+		return npc_say(Ent,Word)
+	}
+	if(Word == W_IDLE || Word == W_BYE)
+		return false
+	g_Wait[n] = Word + 1
+	g_WaitAt[n] = get_gametime()
+	return true
+}
+
+public TurnTick()
+{
+	new Float:Now = get_gametime()
+	for(new n;n < g_Npcs;n++)
+	{
+		if(!g_Wait[n])
+			continue
+		if(!get_pcvar_num(p_On) || !is_valid_ent(g_Npc[n]) || Now - g_WaitAt[n] > TURN_LATE)
+			g_Wait[n] = 0
+		else if(!npc_others(n))
+		{
+			new Word = g_Wait[n] - 1
+			g_Wait[n] = 0
+			npc_say(g_Npc[n],Word)
+		}
+	}
+}
+
 bool:npc_say(Ent,Word)
 {
 	new n = npc_index(Ent)
@@ -362,6 +422,7 @@ bool:npc_say(Ent,Word)
 		copy(Voice,23,g_SectVoice[Sects[s]])
 
 	g_Spoke[n] = get_gametime()
+	g_Until[n] = floatmax(g_Until[n],g_Spoke[n]) + TURN_REST + strlen(Text) * TURN_CHAR
 	npc_text(Ent,Text)
 	if(g_LineSound[Line])
 	{
@@ -434,7 +495,7 @@ public EventUse(Name[],Data[],Len)
 	new bool:Again = g_Met[id] == Ent && Now - g_MetAt[id] < GREET_AGAIN
 	g_With[id] = Ent
 	g_WithAt[id] = Now
-	if(!Again && npc_say(Ent,W_GREET))
+	if(!Again && npc_turn(Ent,W_GREET))
 	{
 		g_Met[id] = Ent
 		g_MetAt[id] = Now
@@ -453,7 +514,7 @@ public EventTells(Name[],Data[],Len)
 	// one who buys ten of a thing is thanked once in a while, not ten times
 	new n = npc_index(Ent)
 	if(n >= 0 && get_gametime() - g_Spoke[n] >= 2.5)
-		npc_say(Ent,Word)
+		npc_turn(Ent,Word)
 	return PLUGIN_CONTINUE
 }
 
@@ -462,7 +523,7 @@ public EventRob(Name[],Data[],Len)
 	new id = Data[0]
 	if(get_pcvar_num(p_On) && is_user_connected(id) && g_With[id] && is_valid_ent(g_With[id]) && entity_range(id,g_With[id]) < BYE_DIST)
 	{
-		npc_say(g_With[id],W_ROB)
+		npc_turn(g_With[id],W_ROB)
 		g_With[id] = 0
 	}
 	return PLUGIN_CONTINUE
@@ -486,7 +547,7 @@ public Tick()
 		{
 			g_With[id] = 0
 			if(entity_range(id,Ent) < BYE_DIST * 2.5)
-				npc_say(Ent,W_BYE)
+				npc_turn(Ent,W_BYE)
 		}
 	}
 
@@ -507,7 +568,7 @@ public Tick()
 		if(!Near)
 			continue
 		g_NextIdle[n] = Now + Every * random_float(0.6,1.4)
-		if(npc_say(g_Npc[n],W_IDLE))
+		if(npc_turn(g_Npc[n],W_IDLE))
 		{
 			g_LastIdle = Now
 			return

@@ -405,6 +405,7 @@ CONTENTS
 
 4.17 THE NPCs SPEAK  [docs\TEXT_TO_SPEECH.txt 3f; ORIGIN 98; ARP_H9NpcVoices]
      What     salesmen, bankers, doctors and recruiters greet you, thank you, refuse you and remark on things.
+              NPCs within 1000 units of each other speak one after another.
      You see  their words in the event log, and you hear them as a recording or by text to speech.
      Switch   arp_h9_npcvoice (plugin 0, arp.cfg 1), arp_h9_npcvoice_idle (150 seconds).
 
