@@ -1632,3 +1632,20 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     in 90 s is dropped. The cvar _h9corpse (userinfo, 1) tells the server this game reads it. hud.cpp calls H9Corpse_Init.
 
     client.dll MD5 : 7c617979b3d7452302aa574436e6cdd5
+
+97. The gate of a city starts the player's own game on an adventure map (2026-12-09, after item 96)
+
+    h9_travel.cpp, h9_travel_calc.h (h9go::AdvParse), tests/h9travel_test.cpp: the user message H9Go also carries "adv <map> <slot>"
+    (ARP_H9Gate). The client checks the map (it starts with adv_, a-z, 0-9 and _ only) and runs the engine command h9_adv_start <map> <slot>.
+    The cvar cl_h9_gatetravel (default 1, saved): 0 and the game stays, with a line in the console. The browser game cannot follow.
+    With xash.dll (engine-h9-ships.patch) and menu.dll (mainui-h9-ships.patch).
+
+    client.dll MD5 : 2d4b9509348330ede182e6dc8a6c09b7
+
+98. The system voice no longer speaks over a Kokoro line that is still playing (2026-12-09, after item 97)
+
+    h9_tts_fallback.h (new), h9_tts_kokoro.cpp/.h, h9_tts_kokoro_link.cpp, h9_tts_mix.h, h9_tts_win.cpp: with cl_h9_tts_engine auto, a line
+    goes to the system voice only once no Kokoro voice is sounding (6.5 s from its arrival at the most); a slow helper gets 4.5 s to start
+    a line instead of 3; a cancel that is still draining is waited for. Tests: tests/ttsfallback_test.cpp. Not heard in a game.
+
+    client.dll MD5 : 2d4b9509348330ede182e6dc8a6c09b7

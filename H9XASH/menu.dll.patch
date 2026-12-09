@@ -22,6 +22,7 @@ The main menu, mainui. engine-mainui.patch (webassembly), mainui-h9-gamestartup.
 mainui-h9-joinscreen.patch (the join screen drawn alone, with the map's picture and name), mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space)
 mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1) and mainui-h9-mainmenu.patch (Resume game and Disconnect are listed only while there is a game, also when that changes with the menu open). Ship it with the xash.dll of the same build.
 mainui-h9-windows.patch (Options > Reset windows puts every HAVOC 9 window and panel that was moved back in its own place: client.dll's h9_windows_reset)
+mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:19.26, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -925,10 +926,42 @@ Diff sha256 56e7811242f23d40a0d61915d6de31ed97730a5af14b7279933da61eea95325b, th
 Generated Tue 12/08/2026 19:01, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, mainui-h9-windows.patch last. The menu alone: xash.dll is the one of the build before.
 Diff sha256 2bf7bcf9b40648822f4afffb673c9c308e446c28a55b74d396320b0653b100df, the diff below.
 
-diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
+Generated Wed 12/09/2026  3:57:48.32, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+4eef104 2026-10-20 h9: webassembly support (engine-mainui.patch)
+e9fb24e 2026-10-20 h9: ask for media/gamestartup only when the game has one
+Lines of the previous diff that this build replaced, kept here:
 old mode 100755
 new mode 100644
-index 7b727eb..4a7cb4d
++static void H9Ships_Start( int num, const char *mapname )
+Diff sha256 da8c07536d285c5d13e45ed1bb914b57f0d83a891fffde680220f84adedb4c9b, the diff below.
+
+diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
+index 7b727eb..4a7cb4d 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
 @@ -36,6 +36,8 @@ cvar_t		*ui_show_window_stack;
@@ -1391,6 +1424,40 @@ index 36326cf..748aaf1 100644
  	static inline bool GetRenderers( int num, char *sz1, size_t s1, char *sz2, size_t s2 )
  	{
  		return textfuncs.pfnGetRenderers( num, sz1, s1, sz2, s2 ) != 0;
+diff --git a/3rdparty/mainui/menus/Configuration.cpp b/3rdparty/mainui/menus/Configuration.cpp
+index 6e0a981..8235dac 100644
+--- a/3rdparty/mainui/menus/Configuration.cpp
++++ b/3rdparty/mainui/menus/Configuration.cpp
+@@ -38,6 +38,9 @@ public:
+ 
+ 	// update dialog
+ 	CMenuYesNoMessageBox msgBox;
++
++	// H9: the windows back in their own places
++	CMenuYesNoMessageBox windowsBox;
+ };
+ 
+ /*
+@@ -54,6 +57,10 @@ void CMenuOptions::_Init( void )
+ 
+ 	msgBox.Link( this );
+ 
++	windowsBox.SetMessage( L( "Put every HAVOC 9 window and panel back in its own place?" ) );
++	SET_EVENT( windowsBox.onPositive, EngFuncs::ClientCmd( false, "h9_windows_reset\n" ) );
++	windowsBox.Link( this );
++
+ 	AddItem( banner );
+ 	AddButton( L( "Controls" ), L( "Change keyboard and mouse settings" ),
+ 		PC_CONTROLS, UI_Controls_Menu, QMF_NOTIFY );
+@@ -67,6 +74,8 @@ void CMenuOptions::_Init( void )
+ 		PC_GAMEPAD, UI_GamePad_Menu, QMF_NOTIFY, 'g' );
+ 	AddButton( L( "Update" ), L( "Check for updates" ),
+ 		PC_UPDATE, msgBox.MakeOpenEvent(), QMF_NOTIFY );
++	AddButton( L( "Reset windows" ), L( "Put every HAVOC 9 window and panel you moved back in its own place" ),
++		"gfx/shell/btn_h9_windows", windowsBox.MakeOpenEvent(), QMF_NOTIFY );
+ 	AddButton( L( "Done" ), L( "Go back to the Main menu" ),
+ 		PC_DONE, VoidCb( &CMenuOptions::Hide ), QMF_NOTIFY );
+ }
 diff --git a/3rdparty/mainui/menus/ConnectionProgress.cpp b/3rdparty/mainui/menus/ConnectionProgress.cpp
 index 3581908..d14d84e 100644
 --- a/3rdparty/mainui/menus/ConnectionProgress.cpp
@@ -2180,10 +2247,10 @@ index 00deec5..a1e5623 100644
  	});
 diff --git a/3rdparty/mainui/menus/H9Ships.cpp b/3rdparty/mainui/menus/H9Ships.cpp
 new file mode 100644
-index 0000000..2e214b7
+index 0000000..0069367
 --- /dev/null
 +++ b/3rdparty/mainui/menus/H9Ships.cpp
-@@ -0,0 +1,384 @@
+@@ -0,0 +1,409 @@
 +/*
 +H9Ships.cpp - "Board your ship"
 +Copyright (C) 2026 HAVOC 9
@@ -2373,7 +2440,7 @@ index 0000000..2e214b7
 +ADD_MENU( menu_h9ships, CMenuH9Ships, UI_H9Ships_Menu );
 +
 +// this player's own game on that map. num: the ship the local books have there, 0 for a central one
-+static void H9Ships_Start( int num, const char *mapname )
++static void H9Ships_Start( int num, const char *mapname, bool gate = false, int slot = 0, const char *from = "" )
 +{
 +	UI_H9Ships_Init(); // a ship also starts from a port, with the server browser never opened
 +
@@ -2402,6 +2469,10 @@ index 0000000..2e214b7
 +	EngFuncs::CvarSetStringF( "_h9_shipname", "%s's ship", EngFuncs::GetCvarString( "name" ));
 +	// as CMenuCreateGame::Begin starts a map
 +	EngFuncs::CvarSetValue( "_h9_board", num );
++	// the gate of a city: the plugin puts him on the far side of it, with the character of that slot, and knows the way back (ARP_H9Gate)
++	EngFuncs::CvarSetValue( "_h9_gate", gate ? 1.0f : 0.0f );
++	EngFuncs::CvarSetValue( "_h9_gate_slot", gate ? (float)slot : 0.0f );
++	EngFuncs::CvarSetString( "_h9_gate_from", gate ? from : "" );
 +	snprintf( cmd, sizeof( cmd ), "disconnect;menu_connectionprogress localserver;wait;wait;wait;maxplayers %i;latch;map %s\n", players, map );
 +	EngFuncs::ClientCmd( false, cmd );
 +}
@@ -2421,6 +2492,24 @@ index 0000000..2e214b7
 +	H9Ships_Start( 0, map );
 +}
 +ADD_COMMAND( menu_h9ship_start, H9Ships_Start_f );
++
++// menu_h9adv_start <map>: the gate of a city sends this player to an adventure map of his own game (cl_h9ships.c, h9_adv_start)
++static void H9Adv_Start_f( void )
++{
++	const char *map = EngFuncs::CmdArgv( 1 );
++
++	const char *from = EngFuncs::CmdArgv( 3 );
++
++	if( strncmp( map, "adv_", 4 ))
++		return;
++	if( !EngFuncs::CheckGameDll() || !EngFuncs::IsMapValid( map ))
++	{
++		UI_ShowMessageBox( L( "This game does not have that adventure map." ));
++		return;
++	}
++	H9Ships_Start( 0, map, true, atoi( EngFuncs::CmdArgv( 2 )), strcmp( from, "-" ) ? from : "" );
++}
++ADD_COMMAND( menu_h9adv_start, H9Adv_Start_f );
 +
 +static void H9Ships_Go( const h9ship_t &ship )
 +{
@@ -2529,6 +2618,9 @@ index 0000000..2e214b7
 +void UI_H9Ships_Init( void )
 +{
 +	EngFuncs::CvarRegister( "_h9_board", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate_slot", "0", 0 );
++	EngFuncs::CvarRegister( "_h9_gate_from", "", 0 );
 +	EngFuncs::CvarRegister( "_h9_shipname", "", 0 );
 +}
 +
@@ -3594,37 +3686,3 @@ index c91f5e6..d02d86e 100644
  #elif XASH_DOS4GW
  	#define XASH_PLATFORM PLATFORM_DOS4GW
  #elif XASH_HAIKU
-diff --git a/3rdparty/mainui/menus/Configuration.cpp b/3rdparty/mainui/menus/Configuration.cpp
-index 6e0a981..8235dac 100644
---- a/3rdparty/mainui/menus/Configuration.cpp
-+++ b/3rdparty/mainui/menus/Configuration.cpp
-@@ -38,6 +38,9 @@ public:
- 
- 	// update dialog
- 	CMenuYesNoMessageBox msgBox;
-+
-+	// H9: the windows back in their own places
-+	CMenuYesNoMessageBox windowsBox;
- };
- 
- /*
-@@ -54,6 +57,10 @@ void CMenuOptions::_Init( void )
- 
- 	msgBox.Link( this );
- 
-+	windowsBox.SetMessage( L( "Put every HAVOC 9 window and panel back in its own place?" ) );
-+	SET_EVENT( windowsBox.onPositive, EngFuncs::ClientCmd( false, "h9_windows_reset\n" ) );
-+	windowsBox.Link( this );
-+
- 	AddItem( banner );
- 	AddButton( L( "Controls" ), L( "Change keyboard and mouse settings" ),
- 		PC_CONTROLS, UI_Controls_Menu, QMF_NOTIFY );
-@@ -67,6 +74,8 @@ void CMenuOptions::_Init( void )
- 		PC_GAMEPAD, UI_GamePad_Menu, QMF_NOTIFY, 'g' );
- 	AddButton( L( "Update" ), L( "Check for updates" ),
- 		PC_UPDATE, msgBox.MakeOpenEvent(), QMF_NOTIFY );
-+	AddButton( L( "Reset windows" ), L( "Put every HAVOC 9 window and panel you moved back in its own place" ),
-+		"gfx/shell/btn_h9_windows", windowsBox.MakeOpenEvent(), QMF_NOTIFY );
- 	AddButton( L( "Done" ), L( "Go back to the Main menu" ),
- 		PC_DONE, VoidCb( &CMenuOptions::Hide ), QMF_NOTIFY );
- }

@@ -22,6 +22,7 @@ engine-h9-shiplight.patch (with h9_newrenderer 1: the map's light on a ship's ou
 engine-h9-weather.patch (the weather's fog, drawn whatever gl_fog says; with h9_newrenderer 1 the snow and water that lie on the ground, h9_nr_ground).
 engine-h9-weather.patch (the weather's fog, drawn whatever gl_fog says; with h9_newrenderer 1 the snow and water that lie on the ground, h9_nr_ground, and on people and creatures, h9_nr_wetmodels).
 engine-h9-weather.patch (the weather's fog, drawn whatever gl_fog says; with h9_newrenderer 1 the snow and water that lie on the ground, h9_nr_ground, on glass too, and on people and creatures, h9_nr_wetmodels).
+engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground).
 == Patch history ==
 Generated Wed 10/21/2026 23:42:17.30, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -1719,8 +1720,33 @@ Diff sha256 52ac4d86d174310eb0f09ba1372662a48be85941b5ee0e4a6b0b72b1d4e27025, th
 Generated Tue 12/08/2026 22:05, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, engine-h9-weather.patch last.
 Diff sha256 1efdae4487dcbc862f207d5dbc2b9159f43cc2a264ecf7a84a054e72739035fc, the diff below.
 
+Generated Wed 12/09/2026  3:57:44.11, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Diff sha256 74e6643b2f0ebe0a8c73be81d414c7d0ce7c11e377d7a5281c4e9fa00c4f0a6b, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
-index 803bc2bfd..8ecdcad15 100644
+index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
 +++ b/ref/gl/gl2_shim/fragment.glsl.inc
 @@ -25,6 +25,7 @@
@@ -1745,7 +1771,7 @@ index 803bc2bfd..8ecdcad15 100644
  "#endif\n"
  "oFragColor = c;\n"
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index 91541c9bc..1de458af5 100644
+index 91541c9b..1de458af 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
 +++ b/ref/gl/gl2_shim/gl2_shim.c
 @@ -69,6 +69,7 @@ typedef struct
@@ -1840,7 +1866,7 @@ index 91541c9bc..1de458af5 100644
  	GL2_OVERRIDE_PTR_B( DrawRangeElements )
  	GL2_OVERRIDE_PTR_B( DrawElements )
 diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
-index d32a43214..7f2872c91 100644
+index d32a4321..7f2872c9 100644
 --- a/ref/gl/gl_context.c
 +++ b/ref/gl/gl_context.c
 @@ -432,6 +432,8 @@ static void R_NewMap( void )
@@ -1853,7 +1879,7 @@ index d32a43214..7f2872c91 100644
  
  static void R_FillRenderAPI( render_api_t *api )
 diff --git a/ref/gl/gl_decals.c b/ref/gl/gl_decals.c
-index 1b3fc6dfe..929e9b93b 100644
+index 1b3fc6df..929e9b93 100644
 --- a/ref/gl/gl_decals.c
 +++ b/ref/gl/gl_decals.c
 @@ -733,6 +733,9 @@ static void R_DecalNode( model_t *model, mnode_t *node, decalinfo_t *decalinfo )
@@ -1867,7 +1893,7 @@ index 1b3fc6dfe..929e9b93b 100644
  	{
  		gEngfuncs.Con_Printf( S_ERROR "Decal has invalid texture!\n" );
 diff --git a/ref/gl/gl_draw.c b/ref/gl/gl_draw.c
-index f831be038..0f7ec6776 100644
+index f831be03..0f7ec677 100644
 --- a/ref/gl/gl_draw.c
 +++ b/ref/gl/gl_draw.c
 @@ -131,6 +131,10 @@ void R_Set2DMode( qboolean enable )
@@ -1891,7 +1917,7 @@ index f831be038..0f7ec6776 100644
  		glState.in2DMode = false;
  
 diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
-index 4d063a627..ca2243c8b 100644
+index 4d063a62..ca2243c8 100644
 --- a/ref/gl/gl_fbo.c
 +++ b/ref/gl/gl_fbo.c
 @@ -62,12 +62,12 @@ static qboolean GL_CreateRenderTarget( gl_rendertarget_t *rt, const char *name,
@@ -2246,7 +2272,7 @@ index 4d063a627..ca2243c8b 100644
  		}
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 new file mode 100644
-index 000000000..0b1d1c4de
+index 00000000..0b1d1c4d
 --- /dev/null
 +++ b/ref/gl/gl_h9water.c
 @@ -0,0 +1,2267 @@
@@ -4518,7 +4544,7 @@ index 000000000..0b1d1c4de
 +	w.mainview = w.mirroring = w.mir_valid = false;
 +}
 diff --git a/ref/gl/gl_image.c b/ref/gl/gl_image.c
-index fb0af14fb..9b7b25301 100644
+index fb0af14f..9b7b2530 100644
 --- a/ref/gl/gl_image.c
 +++ b/ref/gl/gl_image.c
 @@ -2125,6 +2125,22 @@ qboolean R_SearchForTextureReplacement( char *out, size_t size, const char *mode
@@ -4545,7 +4571,7 @@ index fb0af14fb..9b7b25301 100644
  		return true;
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 1e4d23e98..17df0c156 100644
+index 1e4d23e9..17df0c15 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
@@ -4683,7 +4709,7 @@ index 1e4d23e98..17df0c156 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 000000000..00bfdc84d
+index 00000000..00bfdc84
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
 @@ -0,0 +1,8816 @@
@@ -13505,7 +13531,7 @@ index 000000000..00bfdc84d
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 000000000..6a038c2ba
+index 00000000..6a038c2b
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
 @@ -0,0 +1,783 @@
@@ -14294,7 +14320,7 @@ index 000000000..6a038c2ba
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
 new file mode 100644
-index 000000000..99c2833a8
+index 00000000..99c2833a
 --- /dev/null
 +++ b/ref/gl/gl_nrground.h
 @@ -0,0 +1,178 @@
@@ -14477,7 +14503,7 @@ index 000000000..99c2833a8
 +
 +#endif // GL_NRGROUND_H
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index f05a3ddf7..a8d51bd5a 100644
+index f05a3ddf..a8d51bd5 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
 @@ -11,6 +11,8 @@ CVAR_DEFINE_AUTO( gl_texture_lodbias, "0.0", FCVAR_GLCONFIG, "LOD bias for mipma
@@ -14552,7 +14578,7 @@ index f05a3ddf7..a8d51bd5a 100644
  #if !XASH_GLES && !XASH_GL_STATIC
  	GL2_ShimShutdown();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 97b121190..8ad4b24c4 100644
+index 97b12119..8ad4b24c 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -39,11 +39,28 @@ static int R_RankForRenderMode( int rendermode )
@@ -14691,7 +14717,7 @@ index 97b121190..8ad4b24c4 100644
  	R_SetupRefParams( rvp );
  
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 18dea0627..8604e3af5 100644
+index 18dea062..8604e3af 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -1511,6 +1511,10 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
@@ -14818,7 +14844,7 @@ index 18dea0627..8604e3af5 100644
  	if( r_showhull->value > 0.0f )
  	{
  		GL_PushPolygonOffset( 1.0f, 2.0f );
-@@ -3530,6 +3619,10 @@ loc0:
+@@ -3530,6 +3619,10 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
  		if( R_CullSurface( surf, &RI.frustum, clipflags ))
  			continue;
  
@@ -14910,7 +14936,7 @@ index 18dea0627..8604e3af5 100644
  
  		for( int j = 0; j < m->numsurfaces; j++ )
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4b..50d7354d3 100644
+index 39873fb4..50d7354d 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -15339,7 +15365,7 @@ index 39873fb4b..50d7354d3 100644
  }
  
 diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
-index 1b9748c7b..15e374c13 100644
+index 1b9748c7..15e374c1 100644
 --- a/ref/gl/gl_triapi.c
 +++ b/ref/gl/gl_triapi.c
 @@ -261,12 +261,16 @@ int TriSpriteTexture( model_t *pSpriteModel, int frame )
@@ -15381,7 +15407,7 @@ index 1b9748c7b..15e374c13 100644
  	pglFogfv( GL_FOG_COLOR, RI.fogColor );
 diff --git a/ref/gl/gl_upscale.c b/ref/gl/gl_upscale.c
 new file mode 100644
-index 000000000..25792bf52
+index 00000000..25792bf5
 --- /dev/null
 +++ b/ref/gl/gl_upscale.c
 @@ -0,0 +1,632 @@
@@ -16018,7 +16044,7 @@ index 000000000..25792bf52
 +
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
-index a80b878d5..0258e94d3 100644
+index a80b878d..0258e94d 100644
 --- a/ref/gl/gl_warp.c
 +++ b/ref/gl/gl_warp.c
 @@ -302,6 +302,8 @@ R_DrawSkybox
@@ -16061,7 +16087,7 @@ index a80b878d5..0258e94d3 100644
  		R_AllowFog( true );
  
 diff --git a/ref/gl/wscript b/ref/gl/wscript
-index c6503a6ae..152082531 100644
+index c6503a6a..15208253 100644
 --- a/ref/gl/wscript
 +++ b/ref/gl/wscript
 @@ -61,6 +61,11 @@ def build(bld):

@@ -39,6 +39,7 @@ engine-h9-png.patch, engine-h9-radio.patch, engine-h9-hdsky.patch
 engine-h9-png.patch, engine-h9-radio.patch, engine-h9-hdsky.patch, engine-h9-maptitles.patch
 engine-h9-subbsp.patch (a BSP loaded into a running map: a ship), engine-h9-joinscreen.patch (the join screen also while this game's own server starts and through a map change, moving while the map loads, ESC ends it), engine-h9-ships.patch (boarding a ship from the menu or a port; a player's own game reached through havoc9.org's relay, no open port needed; the ship's game goes by _h9_shipname and the player's own hostname comes back after it; two games started in the same second get different net_qport), engine-h9-vguitype.patch (the release of shift reaches the client DLL's text boxes)
 engine-h9-cursor.patch (HAVOC 9's mouse cursor in menus and windows, h9_cursor; ts\gfx\h9\cursor_*.png, the system's own where a picture is missing). Ship it with the menu.dll of the same build.
+engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships and -cursor.patch (PATCH_CHANGELOG.md)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -6542,8 +6543,101 @@ Diff sha256 72b2d2c9d2eaf88d6a39491a8d87becf7c7806a45c8438b2f5524fa44c7c2dbf, th
 Generated Tue 12/08/2026 15:11, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, mainui-h9-mainmenu.patch last.
 Diff sha256 31eedbb16572fe14fb58701877b43950cfc1d559da8708d866382b3ffc794997, the diff below.
 
+Generated Wed 12/09/2026  3:57:40.42, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 7555f091a5fafb7c6c7ad0b938daeb6dd0a64350fafb39de1e436ab6df111c1b, the diff below.
+
 diff --git a/common/const.h b/common/const.h
-index f6189d030..68b2fcc50 100644
+index f6189d03..68b2fcc5 100644
 --- a/common/const.h
 +++ b/common/const.h
 @@ -123,6 +123,7 @@
@@ -6555,7 +6649,7 @@ index f6189d030..68b2fcc50 100644
  //
  // temp entity events
 diff --git a/common/port.h b/common/port.h
-index 61c764d9b..da6465459 100644
+index 61c764d9..da646545 100644
 --- a/common/port.h
 +++ b/common/port.h
 @@ -32,7 +32,11 @@ GNU General Public License for more details.
@@ -6572,7 +6666,7 @@ index 61c764d9b..da6465459 100644
  #elif XASH_WIN32
  	#define HSPRITE WINAPI_HSPRITE
 diff --git a/common/xash3d_types.h b/common/xash3d_types.h
-index 9b9826408..bed4c69e5 100644
+index 9b982640..bed4c69e 100644
 --- a/common/xash3d_types.h
 +++ b/common/xash3d_types.h
 @@ -17,8 +17,8 @@
@@ -6587,7 +6681,7 @@ index 9b9826408..bed4c69e5 100644
  // platform-specific alignment for types, to not break ABI
  #if XASH_PSP
 diff --git a/engine/client/avi/avi_ffmpeg.c b/engine/client/avi/avi_ffmpeg.c
-index 70f4b2f52..46eddf839 100644
+index 70f4b2f5..46eddf83 100644
 --- a/engine/client/avi/avi_ffmpeg.c
 +++ b/engine/client/avi/avi_ffmpeg.c
 @@ -18,6 +18,7 @@ GNU General Public License for more details.
@@ -7112,7 +7206,7 @@ index 70f4b2f52..46eddf839 100644
  {
  	return &avi[num];
 diff --git a/engine/client/avi/avi_ffmpeg.h b/engine/client/avi/avi_ffmpeg.h
-index c62effb53..476d9fdf5 100644
+index c62effb5..476d9fdf 100644
 --- a/engine/client/avi/avi_ffmpeg.h
 +++ b/engine/client/avi/avi_ffmpeg.h
 @@ -60,6 +60,7 @@ F( av_seek_frame );
@@ -7141,7 +7235,7 @@ index c62effb53..476d9fdf5 100644
  #define pavcodec_version               avcodec_version
 diff --git a/engine/client/cl_avatar.c b/engine/client/cl_avatar.c
 new file mode 100644
-index 000000000..25791653a
+index 00000000..25791653
 --- /dev/null
 +++ b/engine/client/cl_avatar.c
 @@ -0,0 +1,691 @@
@@ -7837,7 +7931,7 @@ index 000000000..25791653a
 +	av.named_userid[slot] = cl.players[slot - 1].userid;
 +}
 diff --git a/engine/client/cl_custom.c b/engine/client/cl_custom.c
-index cd66d44f0..b1db08a9f 100644
+index cd66d44f..b1db08a9 100644
 --- a/engine/client/cl_custom.c
 +++ b/engine/client/cl_custom.c
 @@ -74,6 +74,9 @@ qboolean CL_CheckFile( sizebuf_t *msg, resource_t *pResource )
@@ -7851,7 +7945,7 @@ index cd66d44f0..b1db08a9f 100644
  	}
  
 diff --git a/engine/client/cl_frame.c b/engine/client/cl_frame.c
-index aace8cff0..be50a276f 100644
+index aace8cff..be50a276 100644
 --- a/engine/client/cl_frame.c
 +++ b/engine/client/cl_frame.c
 @@ -616,8 +616,14 @@ void CL_ProcessPacket( frame_t *frame )
@@ -7871,7 +7965,7 @@ index aace8cff0..be50a276f 100644
  		ent->curstate = *state;
 diff --git a/engine/client/cl_h9auth.c b/engine/client/cl_h9auth.c
 new file mode 100644
-index 000000000..0b1c1435d
+index 00000000..0b1c1435
 --- /dev/null
 +++ b/engine/client/cl_h9auth.c
 @@ -0,0 +1,257 @@
@@ -8134,7 +8228,7 @@ index 000000000..0b1c1435d
 +}
 diff --git a/engine/client/cl_h9join.c b/engine/client/cl_h9join.c
 new file mode 100644
-index 000000000..caa3a1850
+index 00000000..caa3a185
 --- /dev/null
 +++ b/engine/client/cl_h9join.c
 @@ -0,0 +1,879 @@
@@ -9019,7 +9113,7 @@ index 000000000..caa3a1850
 +}
 diff --git a/engine/client/cl_h9link.c b/engine/client/cl_h9link.c
 new file mode 100644
-index 000000000..9729d1538
+index 00000000..9729d153
 --- /dev/null
 +++ b/engine/client/cl_h9link.c
 @@ -0,0 +1,1836 @@
@@ -10861,7 +10955,7 @@ index 000000000..9729d1538
 +#endif
 diff --git a/engine/client/cl_h9listen.c b/engine/client/cl_h9listen.c
 new file mode 100644
-index 000000000..27324d174
+index 00000000..27324d17
 --- /dev/null
 +++ b/engine/client/cl_h9listen.c
 @@ -0,0 +1,200 @@
@@ -11067,10 +11161,10 @@ index 000000000..27324d174
 +#endif // XASH_EMSCRIPTEN
 diff --git a/engine/client/cl_h9ships.c b/engine/client/cl_h9ships.c
 new file mode 100644
-index 000000000..7a6f05e25
+index 00000000..2e18d234
 --- /dev/null
 +++ b/engine/client/cl_h9ships.c
-@@ -0,0 +1,347 @@
+@@ -0,0 +1,375 @@
 +/*
 +cl_h9ships.c - H9: boarding a ship of havoc9.org's central roleplay store from this game (docs/ARP_CENTRAL.txt)
 +Copyright (C) 2026 HAVOC 9
@@ -11099,6 +11193,10 @@ index 000000000..7a6f05e25
 +                                wait until the pilot's game is up, and ask again.
 +  h9_ship_join cancel
 +      _h9ship_text  what it is doing, in words; empty when it does nothing
++
++  h9_adv_start <adv_map> [slot] the gate of a city (ARP_H9Gate): this player's own game on an adventure map, the
++                                character of that slot kept (the menu's menu_h9adv_start sets _h9_gate, _h9_gate_slot
++                                and _h9_gate_from, the server he came from)
 +
 +Neither can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
 +for open space, and for a guest who presses Join on an invite (cl_dll/h9_travel.cpp).
@@ -11370,6 +11468,29 @@ index 000000000..7a6f05e25
 +
 +/*
 +==============
++the gate of a city
++
++A server names an adventure map of this player's own game (cl_dll/h9_travel.cpp, "adv <map>"); the menu starts it as his own game
++with _h9_gate set, and the plugin puts him at the gate's far side. Only a map that starts with adv_ goes.
++==============
++*/
++static void H9Ships_AdvStart_f( void )
++{
++	const char *map = Cmd_Argv( 1 );
++	int slot = Cmd_Argc() > 2 ? Q_atoi( Cmd_Argv( 2 )) : 0;
++
++	if( Cmd_Argc() < 2 || Cmd_Argc() > 3 || Q_strncmp( map, "adv_", 4 ) || Q_strlen( map ) > 44 || strspn( map, "abcdefghijklmnopqrstuvwxyz0123456789_" ) != Q_strlen( map ))
++	{
++		Con_Printf( S_USAGE "h9_adv_start <adv_map> [character slot]\n" );
++		return;
++	}
++	// the server this player leaves, for the way back (a plain address only; the way back is checked again when it is used)
++	Cbuf_AddTextf( "menu_h9adv_start %s %d %s\n", map, bound( 0, slot, 99 ), cls.state == ca_active && H9Ships_Address( cls.servername ) ? cls.servername : "-" );
++	Cvar_Set( "_h9join_next", "Through the gate" ); // the head of the join screen (cl_h9join.c)
++}
++
++/*
++==============
 +CL_H9Ships_Frame
 +==============
 +*/
@@ -11405,6 +11526,7 @@ index 000000000..7a6f05e25
 +	Cvar_RegisterVariable( &cl_h9ship_text );
 +	Cmd_AddRestrictedCommand( "h9_ships", H9Ships_List_f, "H9: ask havoc9.org which ships your characters may board (the menu runs it)" );
 +	Cmd_AddRestrictedCommand( "h9_ship_join", H9Ships_Join_f, "H9: go aboard a ship: h9_ship_join <ship> [character slot] | cancel" );
++	Cmd_AddRestrictedCommand( "h9_adv_start", H9Ships_AdvStart_f, "H9: the gate of a city: start this player's own game on an adventure map: h9_adv_start <adv_map> [character slot]" );
 +}
 +
 +#else // the browser's game reaches the server of its own page and no other
@@ -11420,7 +11542,7 @@ index 000000000..7a6f05e25
 +#endif
 diff --git a/engine/client/cl_h9warm.c b/engine/client/cl_h9warm.c
 new file mode 100644
-index 000000000..e1adb14cf
+index 00000000..e1adb14c
 --- /dev/null
 +++ b/engine/client/cl_h9warm.c
 @@ -0,0 +1,262 @@
@@ -11688,7 +11810,7 @@ index 000000000..e1adb14cf
 +}
 diff --git a/engine/client/cl_idproof.c b/engine/client/cl_idproof.c
 new file mode 100644
-index 000000000..d88a23a2a
+index 00000000..d88a23a2
 --- /dev/null
 +++ b/engine/client/cl_idproof.c
 @@ -0,0 +1,374 @@
@@ -12067,7 +12189,7 @@ index 000000000..d88a23a2a
 +#endif // XASH_EMSCRIPTEN
 +#endif // H9_IDPROOF_SELFTEST
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 39e4f9c2d..4eb848c0d 100644
+index 39e4f9c2..4eb848c0 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -12936,7 +13058,7 @@ index 39e4f9c2d..4eb848c0d 100644
  	IN_Shutdown ();
 diff --git a/engine/client/cl_motd.c b/engine/client/cl_motd.c
 new file mode 100644
-index 000000000..cdcfbf896
+index 00000000..cdcfbf89
 --- /dev/null
 +++ b/engine/client/cl_motd.c
 @@ -0,0 +1,2213 @@
@@ -15155,7 +15277,7 @@ index 000000000..cdcfbf896
 +}
 diff --git a/engine/client/cl_motd.h b/engine/client/cl_motd.h
 new file mode 100644
-index 000000000..c019dcaad
+index 00000000..c019dcaa
 --- /dev/null
 +++ b/engine/client/cl_motd.h
 @@ -0,0 +1,80 @@
@@ -15241,7 +15363,7 @@ index 000000000..c019dcaad
 +#endif // CL_MOTD_H
 diff --git a/engine/client/cl_presence.c b/engine/client/cl_presence.c
 new file mode 100644
-index 000000000..718e56063
+index 00000000..718e5606
 --- /dev/null
 +++ b/engine/client/cl_presence.c
 @@ -0,0 +1,786 @@
@@ -16032,7 +16154,7 @@ index 000000000..718e56063
 +#endif
 +}
 diff --git a/engine/client/cl_scrn.c b/engine/client/cl_scrn.c
-index 602ee24ce..74a90fb12 100644
+index 602ee24c..74a90fb1 100644
 --- a/engine/client/cl_scrn.c
 +++ b/engine/client/cl_scrn.c
 @@ -496,7 +496,8 @@ void SCR_BeginLoadingPlaque( qboolean is_background )
@@ -16062,7 +16184,7 @@ index 602ee24ce..74a90fb12 100644
  
  /*
 diff --git a/engine/client/cl_sprite.c b/engine/client/cl_sprite.c
-index 291856596..0ff1d53de 100644
+index 29185659..0ff1d53d 100644
 --- a/engine/client/cl_sprite.c
 +++ b/engine/client/cl_sprite.c
 @@ -40,6 +40,12 @@ mspriteframe_t *R_GetSpriteFrame( const model_t *pModel, int frame, float yaw )
@@ -16113,7 +16235,7 @@ index 291856596..0ff1d53de 100644
  		return true;
  
 diff --git a/engine/client/cl_steam.c b/engine/client/cl_steam.c
-index 51b5def6a..36e678223 100644
+index 51b5def6..36e67822 100644
 --- a/engine/client/cl_steam.c
 +++ b/engine/client/cl_steam.c
 @@ -484,6 +484,11 @@ void SteamBroker_TerminateGameConnection( void )
@@ -16129,7 +16251,7 @@ index 51b5def6a..36e678223 100644
  	{
  		ClearBits( cl_ticket_generator.flags, FCVAR_CHANGED );
 diff --git a/engine/client/cl_tent.c b/engine/client/cl_tent.c
-index 95c85f7c1..2a3feba4e 100644
+index 95c85f7c..2a3feba4 100644
 --- a/engine/client/cl_tent.c
 +++ b/engine/client/cl_tent.c
 @@ -2982,6 +2982,18 @@ int GAME_EXPORT CL_DecalIndex( int id )
@@ -16153,7 +16275,7 @@ index 95c85f7c1..2a3feba4e 100644
  					gl_texturenum = ref.dllFuncs.GL_LoadTexture( decalname, NULL, 0, TF_DECAL );
 diff --git a/engine/client/cl_travel.c b/engine/client/cl_travel.c
 new file mode 100644
-index 000000000..804f78e51
+index 00000000..804f78e5
 --- /dev/null
 +++ b/engine/client/cl_travel.c
 @@ -0,0 +1,553 @@
@@ -16711,7 +16833,7 @@ index 000000000..804f78e51
 +	H9UI_AddPanel( &h9t_panel );
 +}
 diff --git a/engine/client/cl_video.c b/engine/client/cl_video.c
-index d5c8fd2bc..f65317f59 100644
+index d5c8fd2b..f65317f5 100644
 --- a/engine/client/cl_video.c
 +++ b/engine/client/cl_video.c
 @@ -27,6 +27,12 @@ AVI PLAYING
@@ -16790,7 +16912,7 @@ index d5c8fd2bc..f65317f59 100644
  	cin_texture = ref.dllFuncs.GL_CreateTexture( "*cintexture", 64, 64, NULL, TF_NOMIPMAP|TF_CLAMP );
  }
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index c1b3ef133..c6e08258e 100644
+index c1b3ef13..c6e08258 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
 @@ -21,6 +21,7 @@ GNU General Public License for more details.
@@ -16880,7 +17002,7 @@ index c1b3ef133..c6e08258e 100644
  
  	switch( cls.scrshot_action )
 diff --git a/engine/client/client.h b/engine/client/client.h
-index e5db2dac2..6472c187c 100644
+index e5db2dac..6472c187 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
 @@ -145,6 +145,11 @@ typedef struct
@@ -17078,7 +17200,7 @@ index e5db2dac2..6472c187c 100644
  //
  // titles.c
 diff --git a/engine/client/console.c b/engine/client/console.c
-index f4cb6806d..361ff0ecd 100644
+index f4cb6806..361ff0ec 100644
 --- a/engine/client/console.c
 +++ b/engine/client/console.c
 @@ -25,6 +25,7 @@ GNU General Public License for more details.
@@ -17209,7 +17331,7 @@ index f4cb6806d..361ff0ecd 100644
  		*w = refState.width - *x;
  		return true;
 diff --git a/engine/client/dll_int/cl_game.c b/engine/client/dll_int/cl_game.c
-index 495245d76..8723bad0d 100644
+index 495245d7..8723bad0 100644
 --- a/engine/client/dll_int/cl_game.c
 +++ b/engine/client/dll_int/cl_game.c
 @@ -1413,8 +1413,15 @@ int EXPORT pfnSPR_Frames( HSPRITE hPic );
@@ -17349,7 +17471,7 @@ index 495245d76..8723bad0d 100644
  	pfnDrawConsoleStringLen,
  	pfnConsolePrint,
 diff --git a/engine/client/dll_int/cl_gameui.c b/engine/client/dll_int/cl_gameui.c
-index 993304fa9..a495f4329 100644
+index 993304fa..a495f432 100644
 --- a/engine/client/dll_int/cl_gameui.c
 +++ b/engine/client/dll_int/cl_gameui.c
 @@ -50,7 +50,8 @@ void UI_UpdateMenu( float realtime )
@@ -17491,7 +17613,7 @@ index 993304fa9..a495f4329 100644
  
  void UI_UnloadProgs( void )
 diff --git a/engine/client/dll_int/ref_common.c b/engine/client/dll_int/ref_common.c
-index 8ea38dc50..f6861ddf3 100644
+index 8ea38dc5..f6861ddf 100644
 --- a/engine/client/dll_int/ref_common.c
 +++ b/engine/client/dll_int/ref_common.c
 @@ -103,10 +103,11 @@ static qboolean CheckSkybox( const char *name, char out[SKYBOX_MAX_SIDES][MAX_ST
@@ -17557,7 +17679,7 @@ index 8ea38dc50..f6861ddf3 100644
  		"GLES3 (gl2_shim)",
  #endif
 diff --git a/engine/client/identification.c b/engine/client/identification.c
-index dd28842e2..5919703e6 100644
+index dd28842e..5919703e 100644
 --- a/engine/client/identification.c
 +++ b/engine/client/identification.c
 @@ -13,6 +13,9 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
@@ -17630,7 +17752,7 @@ index dd28842e2..5919703e6 100644
  		id = ID_GenerateRawId();
  
 diff --git a/engine/client/input/in_keys.c b/engine/client/input/in_keys.c
-index 5ebae8b8e..14f49aeb5 100644
+index 5ebae8b8..14f49aeb 100644
 --- a/engine/client/input/in_keys.c
 +++ b/engine/client/input/in_keys.c
 @@ -18,6 +18,7 @@ GNU General Public License for more details.
@@ -17755,7 +17877,7 @@ index 5ebae8b8e..14f49aeb5 100644
  
  /*
 diff --git a/engine/client/input/input.c b/engine/client/input/input.c
-index 09dfa2a05..81be53ab6 100644
+index 09dfa2a0..81be53ab 100644
 --- a/engine/client/input/input.c
 +++ b/engine/client/input/input.c
 @@ -25,6 +25,7 @@ GNU General Public License for more details.
@@ -17867,7 +17989,7 @@ index 09dfa2a05..81be53ab6 100644
 +	Key_H9TypingFrame();
  }
 diff --git a/engine/client/parse/cl_parse.c b/engine/client/parse/cl_parse.c
-index 29acaf73b..b905f5935 100644
+index 29acaf73..b905f593 100644
 --- a/engine/client/parse/cl_parse.c
 +++ b/engine/client/parse/cl_parse.c
 @@ -21,6 +21,7 @@ GNU General Public License for more details.
@@ -18033,7 +18155,7 @@ index 29acaf73b..b905f5935 100644
  			CL_ParseSoundPacket( msg, true );
  			cl.frames[cl.parsecountmod].graphdata.sound += MSG_GetNumBytesRead( msg ) - bufStart;
 diff --git a/engine/client/parse/cl_parse_gs.c b/engine/client/parse/cl_parse_gs.c
-index 7103b84ac..441662057 100644
+index 7103b84a..44166205 100644
 --- a/engine/client/parse/cl_parse_gs.c
 +++ b/engine/client/parse/cl_parse_gs.c
 @@ -584,7 +584,10 @@ void CL_ParseGoldSrcServerMessage( sizebuf_t *msg )
@@ -18048,7 +18170,7 @@ index 7103b84ac..441662057 100644
  			Host_AbortCurrentFrame ();
  			break;
 diff --git a/engine/client/sound/s_load.c b/engine/client/sound/s_load.c
-index 25e1e8853..c05ca8eaa 100644
+index 25e1e885..c05ca8ea 100644
 --- a/engine/client/sound/s_load.c
 +++ b/engine/client/sound/s_load.c
 @@ -293,6 +293,7 @@ void S_EndRegistration( void )
@@ -18060,7 +18182,7 @@ index 25e1e8853..c05ca8eaa 100644
  	s_registering = false;
  }
 diff --git a/engine/client/sound/s_main.c b/engine/client/sound/s_main.c
-index 2cd7030bb..0be3c3745 100644
+index 2cd7030b..0be3c374 100644
 --- a/engine/client/sound/s_main.c
 +++ b/engine/client/sound/s_main.c
 @@ -1443,6 +1443,9 @@ static void S_ClearBuffer( void )
@@ -18100,7 +18222,7 @@ index 2cd7030bb..0be3c3745 100644
  
  	if((int)(endtime - snd.soundtime) > samps )
 diff --git a/engine/client/sound/s_stream.c b/engine/client/sound/s_stream.c
-index e74a4d26b..f352ff500 100644
+index e74a4d26..f352ff50 100644
 --- a/engine/client/sound/s_stream.c
 +++ b/engine/client/sound/s_stream.c
 @@ -121,7 +121,9 @@ void S_StartBackgroundTrack( const char *introTrack, const char *mainTrack, int
@@ -18134,7 +18256,7 @@ index e74a4d26b..f352ff500 100644
  
 diff --git a/engine/client/soundlib/snd_http.c b/engine/client/soundlib/snd_http.c
 new file mode 100644
-index 000000000..c1e125b69
+index 00000000..c1e125b6
 --- /dev/null
 +++ b/engine/client/soundlib/snd_http.c
 @@ -0,0 +1,1272 @@
@@ -19411,7 +19533,7 @@ index 000000000..c1e125b69
 +
 +#endif // !XASH_WIN32
 diff --git a/engine/client/soundlib/snd_main.c b/engine/client/soundlib/snd_main.c
-index 5daf06766..1526583eb 100644
+index 5daf0676..1526583e 100644
 --- a/engine/client/soundlib/snd_main.c
 +++ b/engine/client/soundlib/snd_main.c
 @@ -163,6 +163,12 @@ stream_t *FS_OpenStream( const char *filename )
@@ -19428,7 +19550,7 @@ index 5daf06766..1526583eb 100644
  
  	if( !COM_StringEmpty( ext ))
 diff --git a/engine/client/vgui/vgui_draw.c b/engine/client/vgui/vgui_draw.c
-index e57f56120..07cf00616 100644
+index e57f5612..07cf0061 100644
 --- a/engine/client/vgui/vgui_draw.c
 +++ b/engine/client/vgui/vgui_draw.c
 @@ -259,7 +259,9 @@ static void GAME_EXPORT *VGUI_EngineMalloc( size_t size )
@@ -19443,7 +19565,7 @@ index e57f56120..07cf00616 100644
  
  static void GAME_EXPORT VGUI_GetMousePos( int *_x, int *_y )
 diff --git a/engine/common/cmd.c b/engine/common/cmd.c
-index d640a9915..92a8c81e4 100644
+index d640a991..92a8c81e 100644
 --- a/engine/common/cmd.c
 +++ b/engine/common/cmd.c
 @@ -22,9 +22,15 @@ GNU General Public License for more details.
@@ -19518,7 +19640,7 @@ index d640a9915..92a8c81e4 100644
  	Cmd_ExecuteStringWithPrivilegeCheck( text, true );
  }
 diff --git a/engine/common/common.h b/engine/common/common.h
-index 8d471f11c..612b18013 100644
+index 8d471f11..612b1801 100644
 --- a/engine/common/common.h
 +++ b/engine/common/common.h
 @@ -118,6 +118,7 @@ typedef enum instance_e
@@ -19550,7 +19672,7 @@ index 8d471f11c..612b18013 100644
  void SCR_Shutdown( void );
  void Con_Print( const char *txt );
 diff --git a/engine/common/con_utils.c b/engine/common/con_utils.c
-index 4766a7cde..e4a54cffe 100644
+index 4766a7cd..e4a54cff 100644
 --- a/engine/common/con_utils.c
 +++ b/engine/common/con_utils.c
 @@ -847,13 +847,170 @@ static qboolean Cmd_GetCDList( const char *s, char *completedname, int length, q
@@ -19782,7 +19904,7 @@ index 4766a7cde..e4a54cffe 100644
  		if( buffer ) Mem_Free( buffer );
  
 diff --git a/engine/common/cvar.c b/engine/common/cvar.c
-index 0084a31fc..332c9e87b 100644
+index 0084a31f..332c9e87 100644
 --- a/engine/common/cvar.c
 +++ b/engine/common/cvar.c
 @@ -150,7 +150,7 @@ static qboolean Cvar_UpdateInfo( convar_t *var, const char *value, qboolean noti
@@ -19817,7 +19939,7 @@ index 0084a31fc..332c9e87b 100644
  	// fill it cls.userinfo, svs.serverinfo
  	if( !Cvar_UpdateInfo( var, fixed_string, true ))
 diff --git a/engine/common/dedicated.c b/engine/common/dedicated.c
-index 4be46bd4e..70764c2b7 100644
+index 4be46bd4..70764c2b 100644
 --- a/engine/common/dedicated.c
 +++ b/engine/common/dedicated.c
 @@ -106,6 +106,11 @@ void CL_Disconnect( void )
@@ -19856,7 +19978,7 @@ index 4be46bd4e..70764c2b7 100644
  
 diff --git a/engine/common/h9_overflowlog.c b/engine/common/h9_overflowlog.c
 new file mode 100644
-index 000000000..56a49581c
+index 00000000..56a49581
 --- /dev/null
 +++ b/engine/common/h9_overflowlog.c
 @@ -0,0 +1,224 @@
@@ -20086,7 +20208,7 @@ index 000000000..56a49581c
 +}
 diff --git a/engine/common/h9_release.c b/engine/common/h9_release.c
 new file mode 100644
-index 000000000..044abaa92
+index 00000000..044abaa9
 --- /dev/null
 +++ b/engine/common/h9_release.c
 @@ -0,0 +1,58 @@
@@ -20149,7 +20271,7 @@ index 000000000..044abaa92
 +	return release;
 +}
 diff --git a/engine/common/host.c b/engine/common/host.c
-index 81ac9c389..d77350cc5 100644
+index 81ac9c38..d77350cc 100644
 --- a/engine/common/host.c
 +++ b/engine/common/host.c
 @@ -672,7 +672,9 @@ void Host_Frame( double time )
@@ -20226,7 +20348,7 @@ index 81ac9c389..d77350cc5 100644
  	HTTP_Shutdown();
  	Host_FreeCommon();
 diff --git a/engine/common/host_state.c b/engine/common/host_state.c
-index a10185a92..cd2042ddf 100644
+index a10185a9..cd2042dd 100644
 --- a/engine/common/host_state.c
 +++ b/engine/common/host_state.c
 @@ -165,12 +165,16 @@ static void Host_RunFrame( double time )
@@ -20247,7 +20369,7 @@ index a10185a92..cd2042ddf 100644
  		Host_SetState( GameState->nextstate, true );
  		break;
 diff --git a/engine/common/http/net_http_tls.c b/engine/common/http/net_http_tls.c
-index 0e929a7e4..0be1dbb91 100644
+index 0e929a7e..0be1dbb9 100644
 --- a/engine/common/http/net_http_tls.c
 +++ b/engine/common/http/net_http_tls.c
 @@ -160,6 +160,12 @@ qboolean HTTP_TlsAvailable( void )
@@ -20264,7 +20386,7 @@ index 0e929a7e4..0be1dbb91 100644
  {
  	if( !g_tls.inited )
 diff --git a/engine/common/http/net_http_tls.h b/engine/common/http/net_http_tls.h
-index 3b34ce1aa..8e10aceb4 100644
+index 3b34ce1a..8e10aceb 100644
 --- a/engine/common/http/net_http_tls.h
 +++ b/engine/common/http/net_http_tls.h
 @@ -31,6 +31,7 @@ enum
@@ -20284,7 +20406,7 @@ index 3b34ce1aa..8e10aceb4 100644
  static inline void HTTP_TlsFree( tlsctx_t *ctx ) { }
  static inline int HTTP_TlsHandshake( tlsctx_t *ctx ) { return HTTP_TLS_ERROR; }
 diff --git a/engine/common/http/net_http_xash.c b/engine/common/http/net_http_xash.c
-index 2f26bd930..4db8061fb 100644
+index 2f26bd93..4db8061f 100644
 --- a/engine/common/http/net_http_xash.c
 +++ b/engine/common/http/net_http_xash.c
 @@ -159,7 +159,10 @@ typedef struct httpfile_s
@@ -20619,7 +20741,7 @@ index 2f26bd930..4db8061fb 100644
  
  	if( file->redirects_followed >= http_max_redirects.value )
 diff --git a/engine/common/infostring.c b/engine/common/infostring.c
-index 7b8c44c6a..9dc60c8f7 100644
+index 7b8c44c6..9dc60c8f 100644
 --- a/engine/common/infostring.c
 +++ b/engine/common/infostring.c
 @@ -166,7 +166,8 @@ void Info_WriteVars( file_t *f )
@@ -20679,7 +20801,7 @@ index 7b8c44c6a..9dc60c8f7 100644
  		// no more room in buffer to add key/value
  		if( Info_IsKeyImportant( key ))
 diff --git a/engine/common/mod_bmodel.c b/engine/common/mod_bmodel.c
-index d1fe48e26..c82a4b752 100644
+index d1fe48e2..c82a4b75 100644
 --- a/engine/common/mod_bmodel.c
 +++ b/engine/common/mod_bmodel.c
 @@ -2154,6 +2154,8 @@ static void Mod_SetupSubmodels( model_t *mod, dbspmodel_t *bmod )
@@ -20901,7 +21023,7 @@ index d1fe48e26..c82a4b752 100644
  	if( isworld )
  	{
 diff --git a/engine/common/model.c b/engine/common/model.c
-index b93b896ae..56f807980 100644
+index b93b896a..56f80798 100644
 --- a/engine/common/model.c
 +++ b/engine/common/model.c
 @@ -72,7 +72,7 @@ static void Mod_Modellist_f( void )
@@ -20993,7 +21115,7 @@ index b93b896ae..56f807980 100644
  
 diff --git a/engine/common/msr_webauth.h b/engine/common/msr_webauth.h
 new file mode 100644
-index 000000000..629696e0d
+index 00000000..629696e0
 --- /dev/null
 +++ b/engine/common/msr_webauth.h
 @@ -0,0 +1,215 @@
@@ -21213,7 +21335,7 @@ index 000000000..629696e0d
 +
 +#endif // MSR_WEBAUTH_H
 diff --git a/engine/common/net_buffer.c b/engine/common/net_buffer.c
-index 287ef3b29..9b0d66cce 100644
+index 287ef3b2..9b0d66cc 100644
 --- a/engine/common/net_buffer.c
 +++ b/engine/common/net_buffer.c
 @@ -261,8 +261,8 @@ const char *const svc_strings[svc_lastmsg+1] =
@@ -21228,7 +21350,7 @@ index 287ef3b29..9b0d66cce 100644
  	"svc_querycvarvalue",
  	"svc_querycvarvalue2",
 diff --git a/engine/common/net_chan.c b/engine/common/net_chan.c
-index bd54e905c..b2f7d8ec1 100644
+index bd54e905..b2f7d8ec 100644
 --- a/engine/common/net_chan.c
 +++ b/engine/common/net_chan.c
 @@ -166,8 +166,10 @@ void Netchan_Init( void )
@@ -21245,7 +21367,7 @@ index bd54e905c..b2f7d8ec1 100644
  
  	Cvar_RegisterVariable( &net_showpackets );
 diff --git a/engine/common/net_encode.c b/engine/common/net_encode.c
-index 64bc35e78..a91ca9d44 100644
+index 64bc35e7..a91ca9d4 100644
 --- a/engine/common/net_encode.c
 +++ b/engine/common/net_encode.c
 @@ -620,6 +620,62 @@ static void Delta_WriteTableField( sizebuf_t *msg, int tableIndex, const delta_t
@@ -21394,7 +21516,7 @@ index 64bc35e78..a91ca9d44 100644
  
 diff --git a/engine/common/net_h9p2p.c b/engine/common/net_h9p2p.c
 new file mode 100644
-index 000000000..eebd83426
+index 00000000..eebd8342
 --- /dev/null
 +++ b/engine/common/net_h9p2p.c
 @@ -0,0 +1,758 @@
@@ -22157,7 +22279,7 @@ index 000000000..eebd83426
 +
 +#endif
 diff --git a/engine/common/net_ws.c b/engine/common/net_ws.c
-index d139dff74..476e2b19d 100644
+index d139dff7..476e2b19 100644
 --- a/engine/common/net_ws.c
 +++ b/engine/common/net_ws.c
 @@ -25,6 +25,10 @@ GNU General Public License for more details.
@@ -22194,7 +22316,7 @@ index d139dff74..476e2b19d 100644
  	{
  		net_socket = net.ip_sockets[sock];
 diff --git a/engine/common/net_ws.h b/engine/common/net_ws.h
-index d7cbec47d..c9003e570 100644
+index d7cbec47..c9003e57 100644
 --- a/engine/common/net_ws.h
 +++ b/engine/common/net_ws.h
 @@ -99,8 +99,29 @@ void HTTP_Shutdown( void );
@@ -22228,7 +22350,7 @@ index d7cbec47d..c9003e570 100644
 +
  #endif//NET_WS_H
 diff --git a/engine/common/protocol.h b/engine/common/protocol.h
-index ac16815e2..821e0a433 100644
+index ac16815e..821e0a43 100644
 --- a/engine/common/protocol.h
 +++ b/engine/common/protocol.h
 @@ -73,8 +73,8 @@ GNU General Public License for more details.
@@ -22266,7 +22388,7 @@ index ac16815e2..821e0a433 100644
  
  // Master Server protocol
 diff --git a/engine/common/soundlib/snd_utils.c b/engine/common/soundlib/snd_utils.c
-index 19a74e2b4..595fea381 100644
+index 19a74e2b..595fea38 100644
 --- a/engine/common/soundlib/snd_utils.c
 +++ b/engine/common/soundlib/snd_utils.c
 @@ -74,6 +74,10 @@ void Sound_Init( void )
@@ -22281,7 +22403,7 @@ index 19a74e2b4..595fea381 100644
  
  void Sound_Shutdown( void )
 diff --git a/engine/common/soundlib/soundlib.h b/engine/common/soundlib/soundlib.h
-index 0e20c8c75..5cc6d5326 100644
+index 0e20c8c7..5cc6d532 100644
 --- a/engine/common/soundlib/soundlib.h
 +++ b/engine/common/soundlib/soundlib.h
 @@ -144,4 +144,8 @@ int Stream_SetPosOggOpus( stream_t *stream, int newpos );
@@ -22294,7 +22416,7 @@ index 0e20c8c75..5cc6d5326 100644
 +
  #endif//SOUNDLIB_H
 diff --git a/engine/common/sys_con.c b/engine/common/sys_con.c
-index b4e5bb26e..bacf1ef6e 100644
+index b4e5bb26..bacf1ef6 100644
 --- a/engine/common/sys_con.c
 +++ b/engine/common/sys_con.c
 @@ -27,6 +27,10 @@ GNU General Public License for more details.
@@ -22382,7 +22504,7 @@ index b4e5bb26e..bacf1ef6e 100644
  	va_start( args, szFmt );
  	Con_Printfv( false, szFmt, args );
 diff --git a/engine/common/system.c b/engine/common/system.c
-index d36dcde35..58c9afe7e 100644
+index d36dcde3..58c9afe7 100644
 --- a/engine/common/system.c
 +++ b/engine/common/system.c
 @@ -50,6 +50,10 @@ GNU General Public License for more details.
@@ -22414,7 +22536,7 @@ index d36dcde35..58c9afe7e 100644
  
  /*
 diff --git a/engine/menu_int.h b/engine/menu_int.h
-index a83a58a34..a7f52b185 100644
+index a83a58a3..a7f52b18 100644
 --- a/engine/menu_int.h
 +++ b/engine/menu_int.h
 @@ -201,7 +201,7 @@ typedef struct
@@ -22442,7 +22564,7 @@ index a83a58a34..a7f52b185 100644
  // deprecated export from old engine
 diff --git a/engine/platform/emscripten/cxx_anchor.cpp b/engine/platform/emscripten/cxx_anchor.cpp
 new file mode 100644
-index 000000000..64c8eb5ce
+index 00000000..64c8eb5c
 --- /dev/null
 +++ b/engine/platform/emscripten/cxx_anchor.cpp
 @@ -0,0 +1,3 @@
@@ -22451,7 +22573,7 @@ index 000000000..64c8eb5ce
 +extern "C" int XashSpike_CxxAnchor(void) { try { throw 1; } catch (int v) { return v; } }
 diff --git a/engine/platform/emscripten/lib_emscripten.c b/engine/platform/emscripten/lib_emscripten.c
 new file mode 100644
-index 000000000..be42ccd13
+index 00000000..be42ccd1
 --- /dev/null
 +++ b/engine/platform/emscripten/lib_emscripten.c
 @@ -0,0 +1,36 @@
@@ -22493,7 +22615,7 @@ index 000000000..be42ccd13
 +}
 diff --git a/engine/platform/emscripten/lib_emscripten.h b/engine/platform/emscripten/lib_emscripten.h
 new file mode 100644
-index 000000000..405902229
+index 00000000..40590222
 --- /dev/null
 +++ b/engine/platform/emscripten/lib_emscripten.h
 @@ -0,0 +1,23 @@
@@ -22523,7 +22645,7 @@ index 000000000..405902229
 \ No newline at end of file
 diff --git a/engine/platform/emscripten/net_emscripten.h b/engine/platform/emscripten/net_emscripten.h
 new file mode 100644
-index 000000000..4add79010
+index 00000000..4add7901
 --- /dev/null
 +++ b/engine/platform/emscripten/net_emscripten.h
 @@ -0,0 +1,56 @@
@@ -22585,7 +22707,7 @@ index 000000000..4add79010
 +#endif // NET_EMSCRIPTEN_H
 diff --git a/engine/platform/emscripten/net_emscripten.js b/engine/platform/emscripten/net_emscripten.js
 new file mode 100644
-index 000000000..922c0dcfa
+index 00000000..922c0dcf
 --- /dev/null
 +++ b/engine/platform/emscripten/net_emscripten.js
 @@ -0,0 +1,52 @@
@@ -22642,7 +22764,7 @@ index 000000000..922c0dcfa
 +        Module.net?.getaddrinfo?.(hostnamePtr, restrictPrt, hintsPtr, addrinfoPtr) ?? -1,
 +});
 diff --git a/engine/platform/platform.h b/engine/platform/platform.h
-index b093ec907..a63ef8294 100644
+index b093ec90..a63ef829 100644
 --- a/engine/platform/platform.h
 +++ b/engine/platform/platform.h
 @@ -313,6 +313,14 @@ static inline void GAME_EXPORT Platform_GetMousePos( int *x, int *y )
@@ -22671,7 +22793,7 @@ index b093ec907..a63ef8294 100644
  // void SNDDMA_LockSound( void ); // unused
  // void SNDDMA_UnlockSound( void ); // unused
 diff --git a/engine/platform/posix/lib_posix.c b/engine/platform/posix/lib_posix.c
-index 3698d2e49..bc3e49c25 100644
+index 3698d2e4..bc3e49c2 100644
 --- a/engine/platform/posix/lib_posix.c
 +++ b/engine/platform/posix/lib_posix.c
 @@ -31,11 +31,15 @@ GNU General Public License for more details.
@@ -22712,7 +22834,7 @@ index 3698d2e49..bc3e49c25 100644
  	return COM_OffsetNameForFunction( function );
  #else
 diff --git a/engine/platform/sdl2/host_sdl2.c b/engine/platform/sdl2/host_sdl2.c
-index fbcc883d8..27fe1f16f 100644
+index fbcc883d..27fe1f16 100644
 --- a/engine/platform/sdl2/host_sdl2.c
 +++ b/engine/platform/sdl2/host_sdl2.c
 @@ -433,11 +433,44 @@ void Platform_RunEvents( void )
@@ -22761,7 +22883,7 @@ index fbcc883d8..27fe1f16f 100644
  ========================
  Platform_PreCreateMove
 diff --git a/engine/platform/sdl2/in_sdl2.c b/engine/platform/sdl2/in_sdl2.c
-index 6d66e098a..847a21e75 100644
+index 6d66e098..847a21e7 100644
 --- a/engine/platform/sdl2/in_sdl2.c
 +++ b/engine/platform/sdl2/in_sdl2.c
 @@ -27,8 +27,12 @@ static struct
@@ -22888,7 +23010,7 @@ index 6d66e098a..847a21e75 100644
  		SDL_ShowCursor( true );
  
 diff --git a/engine/platform/sdl2/platform_sdl2.h b/engine/platform/sdl2/platform_sdl2.h
-index 3670a9d7f..f41980da7 100644
+index 3670a9d7..f41980da 100644
 --- a/engine/platform/sdl2/platform_sdl2.h
 +++ b/engine/platform/sdl2/platform_sdl2.h
 @@ -29,6 +29,7 @@ void VID_SaveWindowSize( int width, int height );
@@ -22900,7 +23022,7 @@ index 3670a9d7f..f41980da7 100644
  //
  // joy_sdl.c
 diff --git a/engine/platform/sdl2/s_sdl2.c b/engine/platform/sdl2/s_sdl2.c
-index d216f6cd7..dece0e47b 100644
+index d216f6cd..dece0e47 100644
 --- a/engine/platform/sdl2/s_sdl2.c
 +++ b/engine/platform/sdl2/s_sdl2.c
 @@ -24,6 +24,92 @@ GNU General Public License for more details.
@@ -23143,7 +23265,7 @@ index d216f6cd7..dece0e47b 100644
  ===========
  SDL_SoundInputCallback
 diff --git a/engine/platform/sdl2/vid_sdl2.c b/engine/platform/sdl2/vid_sdl2.c
-index e85afd296..b16556b25 100644
+index e85afd29..b16556b2 100644
 --- a/engine/platform/sdl2/vid_sdl2.c
 +++ b/engine/platform/sdl2/vid_sdl2.c
 @@ -26,6 +26,10 @@ GNU General Public License for more details.
@@ -23173,7 +23295,7 @@ index e85afd296..b16556b25 100644
  
  qboolean SW_CreateBuffer( int width, int height, uint *stride, uint *bpp, uint *r, uint *g, uint *b )
 diff --git a/engine/server/server.h b/engine/server/server.h
-index d61e51bdf..90094977a 100644
+index d61e51bd..90094977 100644
 --- a/engine/server/server.h
 +++ b/engine/server/server.h
 @@ -60,6 +60,10 @@ extern int SV_UPDATE_BACKUP;
@@ -23239,7 +23361,7 @@ index d61e51bdf..90094977a 100644
  
  //
 diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
-index c95ce9a74..463ec621a 100644
+index c95ce9a7..463ec621 100644
 --- a/engine/server/sv_client.c
 +++ b/engine/server/sv_client.c
 @@ -225,8 +225,8 @@ void SV_RejectConnection( netadr_t from, const char *fmt, ... )
@@ -23571,7 +23693,7 @@ index c95ce9a74..463ec621a 100644
  		}
  
 diff --git a/engine/server/sv_frame.c b/engine/server/sv_frame.c
-index 3ff8edbf0..d9ddf3b06 100644
+index 3ff8edbf..d9ddf3b0 100644
 --- a/engine/server/sv_frame.c
 +++ b/engine/server/sv_frame.c
 @@ -488,7 +488,12 @@ static void SV_EmitPings( sizebuf_t *msg )
@@ -23773,7 +23895,7 @@ index 3ff8edbf0..d9ddf3b06 100644
  	for( i = 0, cl = svs.clients; i < svs.maxclients; i++, cl++ )
  	{
 diff --git a/engine/server/sv_game.c b/engine/server/sv_game.c
-index 37e79df85..189ddd891 100644
+index 37e79df8..189ddd89 100644
 --- a/engine/server/sv_game.c
 +++ b/engine/server/sv_game.c
 @@ -1291,6 +1291,9 @@ static int GAME_EXPORT pfnPrecacheModel( const char *s )
@@ -23850,7 +23972,7 @@ index 37e79df85..189ddd891 100644
  				Host_Error( "%s: found %s when expecting {\n", __func__, token );
  
 diff --git a/engine/server/sv_init.c b/engine/server/sv_init.c
-index 3df187a89..ef14a0859 100644
+index 3df187a8..ef14a085 100644
 --- a/engine/server/sv_init.c
 +++ b/engine/server/sv_init.c
 @@ -78,7 +78,7 @@ static void SV_SendSingleResource( const char *name, resourcetype_t type, int in
@@ -24002,7 +24124,7 @@ index 3df187a89..ef14a0859 100644
  	{
  		file_t *f = FS_Open( "progs.dat", "rb", false );
 diff --git a/engine/server/sv_main.c b/engine/server/sv_main.c
-index 985e43880..fa19377da 100644
+index 985e4388..fa19377d 100644
 --- a/engine/server/sv_main.c
 +++ b/engine/server/sv_main.c
 @@ -867,6 +867,10 @@ void SV_Init( void )
@@ -24080,7 +24202,7 @@ index 985e43880..fa19377da 100644
  	// free current level
  	memset( &sv, 0, sizeof( sv ));
 diff --git a/engine/server/sv_phys.c b/engine/server/sv_phys.c
-index bfd679b9a..7c3b28bd3 100644
+index bfd679b9..7c3b28bd 100644
 --- a/engine/server/sv_phys.c
 +++ b/engine/server/sv_phys.c
 @@ -1771,6 +1771,78 @@ static void SV_RunLightStyles( void )
@@ -24172,7 +24294,7 @@ index bfd679b9a..7c3b28bd3 100644
  
  	svgame.globals->time = sv.time;
 diff --git a/engine/studio.h b/engine/studio.h
-index 22b903089..167b3b1d2 100644
+index 22b90308..167b3b1d 100644
 --- a/engine/studio.h
 +++ b/engine/studio.h
 @@ -83,6 +83,7 @@ Studio models are position independent, so the cache manager can move them.
@@ -24184,7 +24306,7 @@ index 22b903089..167b3b1d2 100644
  #define STUDIO_NF_NODRAW		(1U<<16)	// failed to create shader for this mesh
  #define STUDIO_NF_NODLIGHT		(1U<<17)	// failed to create dlight shader for this mesh
 diff --git a/engine/wscript b/engine/wscript
-index 9bb462717..92142d7c4 100644
+index 9bb46271..92142d7c 100644
 --- a/engine/wscript
 +++ b/engine/wscript
 @@ -238,14 +238,26 @@ def build(bld):
