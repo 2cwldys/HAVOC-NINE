@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2375168 bytes
-SHA256        : 29562A4CFAA1E429B517204A9B85CCFEF7F9D6209757E3FFE85E2D0640A06D7C
+Size          : 2377216 bytes
+SHA256        : 91C03527C4A72E40EBC5E7A087E6D790E2E5BB85BDF611880512BD1F5E979539
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -103,3 +103,13 @@ History
     The server's console: msscript_salesmen.
 
     msscript_mm.dll MD5 : 0d440ffeab75a176dda5f034d0932325
+
+20. The adventure's own notices as H9's panels (2026-12-09, after item 19)
+
+    plugin\statsheet.cpp, h9vgui.h: MSVgui_Notice, MSNote_Banner, MSNote_Center send h9_vgui.inc's notice (a banner of H9's panels, the
+    same look as the rest of H9's notices) to a game that draws H9 VGUI. The lines that stood in the middle of the screen go there:
+    a body looked at ("Body of ...", chests.cpp), a rolled item picked up (pickups.cpp, in its tier's colour), a skill raised
+    (character\playerskills_classic.cpp), the strike's end (strike.cpp), the death line (death.cpp), the character window's lines
+    (charwindow.cpp) and SendHUDMsg (host\msworld.cpp). A game without the panels gets what it got before.
+
+    msscript_mm.dll MD5 : 87ecfdce039dbdb3533a9156072de43b

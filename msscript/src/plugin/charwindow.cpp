@@ -612,7 +612,7 @@ static void Show(CBasePlayer *pPlayer, charwin_t &Win)
 					Text += msstring("        ") + Row.Detail[d] + "\n";
 		}
 		CLIENT_PRINTF(pEdict, print_console, Text.c_str());
-		CLIENT_PRINTF(pEdict, print_center, "Choose your character in the console\n");
+		MSNote_Center(pEdict, "Choose your character in the console\n");
 		return;
 	}
 	MSSheet_Close(pPlayer); // the window opens where the sheet stands
@@ -681,7 +681,7 @@ static void Said(CBasePlayer *pPlayer, const char *pszSaid)
 {
 	msstring Text = pszSaid; // often UTIL_VarArgs's own buffer, written again below
 	const char *pszText = Text.c_str();
-	CLIENT_PRINTF(pPlayer->edict(), print_center, UTIL_VarArgs("%s\n", pszText));
+	MSNote_Center(pPlayer->edict(), UTIL_VarArgs("%s\n", pszText));
 	CLIENT_PRINTF(pPlayer->edict(), print_console, UTIL_VarArgs("msscript: %s\n", pszText));
 	if (NewScreen(pPlayer->edict()))
 		Note(pPlayer, pszText); // in the screen too, while it is up
@@ -960,7 +960,7 @@ bool MSCharWin_Stay(edict_t *pEdict)
 	Beam(pEdict, "0");
 	CLIENT_PRINTF(pEdict, print_chat, "You stay in the world\n");
 	if (!MSVgui_NoticeBar(pEdict, "ms.leave", "You stay in the world", 0, 2.0f, 300, 0x96DC96))
-		CLIENT_PRINTF(pEdict, print_center, "You stay in the world\n");
+		MSNote_Center(pEdict, "You stay in the world\n");
 	return true;
 }
 // central.cpp: ARP_H9Central has saved it and let it go. True: the character chosen meanwhile has been asked for
@@ -995,14 +995,14 @@ void MSCharWin_Command(edict_t *pEdict, const char *pszKey)
 		return;
 	if (!MSHost_Adventure())
 	{
-		CLIENT_PRINTF(pEdict, print_center, "Your character is kept on adventure maps\n");
+		MSNote_Center(pEdict, "Your character is kept on adventure maps\n");
 		return;
 	}
 	if (!Chooses(pPlayer) || MSCharWin_Stay(pEdict))
 		return;
 	if (Waits(pPlayer))
 	{
-		CLIENT_PRINTF(pEdict, print_center, "Your characters are being fetched from havoc9.org\n");
+		MSNote_Center(pEdict, "Your characters are being fetched from havoc9.org\n");
 		return;
 	}
 	charwin_t &Win = s_Win[pPlayer->entindex()];
@@ -1270,7 +1270,7 @@ void MSCharWin_Think()
 		if (gpGlobals->time >= Win.NextRemind || Win.NextRemind > gpGlobals->time + CHARWIN_REMIND)
 		{
 			Win.NextRemind = gpGlobals->time + CHARWIN_REMIND;
-			CLIENT_PRINTF(pPlayer->edict(), print_center, HasCharacter(pPlayer) ? "Your character has no class yet. Type ts_character in the console\n"
+			MSNote_Center(pPlayer->edict(), HasCharacter(pPlayer) ? "Your character has no class yet. Type ts_character in the console\n"
 																				  : "You have no character yet, so nothing is saved. Type ts_character in the console\n");
 		}
 	}

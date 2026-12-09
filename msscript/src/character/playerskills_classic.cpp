@@ -4,6 +4,7 @@
 #include "Stats/statdefs.h"
 #include "Global.h"
 #include "logfile.h"
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 // A character gained a level by play: h9_compete tells havoc9.org, which gives the player's account career experience. The
 // name goes through the server's console, so only plain characters of it do
 static void MSCareer_Level(CBasePlayer *pPlayer, int Level)
@@ -76,12 +77,14 @@ bool CBasePlayer::LearnSkill(int iStat, int iStatType, int EnemySkillLevel)
 		if (!is_spell_stat)
 		{
 			SendInfoMsg("You become more adept at %s.\n", SkillStatList[iStatIdx].Name);
-			UTIL_HudMessage(this, htp, UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)));
+			if (!MSNote_Banner(edict(), "ms.skill", UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)), 0x78DC78, 3.0f, 600))
+				UTIL_HudMessage(this, htp, UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)));
 		}
 		else
 		{
 			SendInfoMsg("You become more adept at %s.\n", SkillStatList[iStatIdx].Name);
-			UTIL_HudMessage(this, htp, UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)));
+			if (!MSNote_Banner(edict(), "ms.skill", UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)), 0x78DC78, 3.0f, 600))
+				UTIL_HudMessage(this, htp, UTIL_VarArgs("%s %s +1\n", SkillStatList[iStatIdx].Name, GetSubSkillName(iStat, iStatType)));
 		}
 
 		dbg("game_learnskill");

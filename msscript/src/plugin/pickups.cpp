@@ -22,6 +22,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 CBaseEntity *MSHost_Entity(int idx);
 void *MSHost_Private(edict_t *pent);
@@ -578,7 +579,8 @@ void MSPickups_AnnounceRolled(CBasePlayer *pPlayer, const msitemkind_t *pKind, u
 	htp.fadeinTime = 0.05f;
 	htp.fadeoutTime = 0.8f;
 	htp.holdTime = Tier >= MSTIER_PRIZED ? 4.0f : 2.5f;
-	UTIL_HudMessage(pPlayer, htp, Text.c_str());
+	if (!MSNote_Banner(pPlayer->edict(), "ms.pickup", Text.c_str(), (T.R << 16) | (T.G << 8) | T.B, htp.holdTime, 620))
+		UTIL_HudMessage(pPlayer, htp, Text.c_str());
 	if (MSEventLog_Supported(pPlayer->edict())) // the event log keeps it too (the tier's flash above stays for every game)
 		MSEventLog_Send(pPlayer->edict(), Tier >= MSTIER_PRIZED ? MSLOG_BLUE : MSLOG_NORMAL, Text.c_str());
 	CLIENT_PRINTF(pPlayer->edict(), print_console, (Text + ". " + MSRoll_Desc(pKind, Roll) + "\n").c_str());

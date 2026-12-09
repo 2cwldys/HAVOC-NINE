@@ -134,6 +134,57 @@ bool MSVgui_NoticeBar(edict_t *pEdict, const char *pszSlot, const char *pszText,
 	MESSAGE_END();
 	return true;
 }
+bool MSVgui_Notice(edict_t *pEdict, const char *pszSlot, int Style, const char *pszText, float Hold, float Fade, int Colour, int y)
+{
+	if (!MSSheet_Supported(pEdict))
+		return false;
+	char Cut[160];
+	strncpy(Cut, pszText ? pszText : "", sizeof(Cut) - 1);
+	Cut[sizeof(Cut) - 1] = 0;
+	MSVgui_Begin(pEdict, 20, pszSlot); // H9V_OP_NOTICE
+	WRITE_BYTE(Style);
+	WRITE_BYTE(y >= 380 ? 4 : 1); // H9V_C, H9V_T
+	WRITE_SHORT(y);
+	WRITE_BYTE((Colour >> 16) & 255);
+	WRITE_BYTE((Colour >> 8) & 255);
+	WRITE_BYTE(Colour & 255);
+	WRITE_BYTE(max(0, min((int)(Hold * 10), 250)));
+	WRITE_BYTE(max(0, min((int)(Fade * 10), 250)));
+	WRITE_SHORT(-1);
+	WRITE_STRING(Cut);
+	MESSAGE_END();
+	return true;
+}
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y)
+{
+	if (!pszText || !MSSheet_Supported(pEdict))
+		return false;
+	char Line[160];
+	int n = 0;
+	for (const char *p = pszText; *p && n < (int)sizeof(Line) - 4; p++)
+	{
+		if (*p == '\n' || *p == '\r')
+		{
+			if (!p[1] || (p[1] == '\n' && !p[2]))
+				break; // a line break at the end is no dash
+			if (n && Line[n - 1] != ' ')
+			{
+				Line[n++] = ' ';
+				Line[n++] = '-';
+				Line[n++] = ' ';
+			}
+			continue;
+		}
+		Line[n++] = *p;
+	}
+	Line[n] = 0;
+	return MSVgui_Notice(pEdict, pszSlot, 1, Line, Hold, 0.5f, Colour, y); // H9V_NOTICE_BANNER
+}
+void MSNote_Center(edict_t *pEdict, const char *pszText)
+{
+	if (!MSNote_Banner(pEdict, "ms.say", pszText, 0xEBEBEB, 3.0f, 300))
+		CLIENT_PRINTF(pEdict, print_center, pszText);
+}
 static void Begin(edict_t *pEdict, int Op, const char *pszId) { MSVgui_Begin(pEdict, Op, pszId); }
 
 static void Ctrl(edict_t *pEdict, int Ctl, int Type, int x, int y, int w, int h, int Font, int Align, int Key, const char *pszText, bool Hidden, int Colour)

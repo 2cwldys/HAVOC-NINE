@@ -133,6 +133,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the strike's words in the event log
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 extern gamedll_funcs_t *gpGamedllFuncs;
 extern DLL_GLOBAL bool g_fInPrecache;
@@ -1810,7 +1811,9 @@ static void Complete(boss_t &B)
 		if (!pPlayer)
 			continue;
 		pPlayer->GiveGold(ST_CREDITS, false);
-		UTIL_HudMessage(pPlayer, htp, UTIL_VarArgs("Strike complete\nTime %d:%02d\nYou get %d credits", Minutes, Seconds, ST_CREDITS));
+		if (!MSNote_Banner(pPlayer->edict(), "ms.strike", UTIL_VarArgs("Strike complete\nTime %d:%02d\nYou get %d credits", Minutes, Seconds, ST_CREDITS),
+						   (g_MSTiers[MSTIER_SINGULAR].R << 16) | (g_MSTiers[MSTIER_SINGULAR].G << 8) | g_MSTiers[MSTIER_SINGULAR].B, 8.0f, 300))
+			UTIL_HudMessage(pPlayer, htp, UTIL_VarArgs("Strike complete\nTime %d:%02d\nYou get %d credits", Minutes, Seconds, ST_CREDITS));
 		CLIENT_PRINTF(pPlayer->edict(), print_console, UTIL_VarArgs("Strike complete. Time %d:%02d. You get %d credits.\n", Minutes, Seconds, ST_CREDITS));
 		EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_STATIC, s_SndDone, 1.0f, ATTN_NONE, 0, PITCH_NORM);
 		MSHost_CharacterSave(pPlayer);

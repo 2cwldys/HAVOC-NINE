@@ -5,6 +5,7 @@
 #include "studio.h"
 #include "Script.h"
 #include "Races.h"
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 Vector g_vecAttackDir;
 
@@ -94,7 +95,8 @@ void CBasePlayer::SendHUDMsg(msstring_ref Title, msstring_ref Text)
 		g_pfnMSEventLine(edict(), HUDEVENT_NORMAL, Text);
 		return;
 	}
-	ClientPrint(pev, HUD_PRINTCENTER, UTIL_VarArgs("%s\n%s", Title, Text));
+	if (!MSNote_Banner(edict(), "ms.hud", UTIL_VarArgs("%s\n%s", Title, Text), 0xFFDC96, 4.0f, 300))
+		ClientPrint(pev, HUD_PRINTCENTER, UTIL_VarArgs("%s\n%s", Title, Text));
 }
 void CBasePlayer::SendInfoMsg(char *msg, ...)
 {

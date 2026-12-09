@@ -22,6 +22,7 @@
 #include "Global.h"
 #include "../character/character.h"
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
+void MSNote_Center(edict_t *pEdict, const char *pszText); // statsheet.cpp
 
 CBaseEntity *MSHost_Entity(int idx);
 bool ReadBSP(const char *pszMap, char **ppText, int *pLen, byte **ppFile); // spawngate.cpp
@@ -290,7 +291,7 @@ void MSDeath_Think()
 			S.DiedAt = gpGlobals->time;
 			S.NextCmd = gpGlobals->time + DEATH_RESPAWN_DELAY;
 			Save(pPlayer);
-			CLIENT_PRINTF(pPlayer->edict(), print_center, "You died. You will be back in a few seconds\n");
+			MSNote_Center(pPlayer->edict(), "You died. You will be back in a few seconds\n");
 			ALERT(at_console, "msscript: %s died, saved; back in %.0f s\n", STRING(pPlayer->pev->netname), DEATH_RESPAWN_DELAY);
 		}
 		else if (!S.WasAlive && Living)

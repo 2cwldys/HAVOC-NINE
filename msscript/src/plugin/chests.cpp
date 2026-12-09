@@ -20,6 +20,7 @@
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
 #include "studio.h"
 #include "gearshare.h"
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 CBaseEntity *MSHost_Entity(int idx);
 void *MSHost_Private(edict_t *pent);
@@ -837,7 +838,9 @@ static void BodiesThink()
 		if (Now && (Now != s_LookedAt[idx] || gpGlobals->time >= s_NextLook[idx]))
 		{
 			s_NextLook[idx] = gpGlobals->time + BODY_SAY;
-			CLIENT_PRINTF(pPlayer->edict(), print_center, UTIL_VarArgs("%s\nPress use (default e) to search\n", Clean(BodyName(MonsterOf(*pBody)).c_str(), 64).c_str()));
+			const char *pszLook = UTIL_VarArgs("%s\nPress use (default e) to search\n", Clean(BodyName(MonsterOf(*pBody)).c_str(), 64).c_str());
+			if (!MSNote_Banner(pPlayer->edict(), "ms.body", pszLook, 0xE6E6E6, BODY_SAY + 0.4f, 620))
+				CLIENT_PRINTF(pPlayer->edict(), print_center, pszLook);
 		}
 		s_LookedAt[idx] = Now;
 	}
