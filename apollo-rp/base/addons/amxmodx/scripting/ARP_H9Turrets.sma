@@ -8,24 +8,26 @@
 #include <ApolloRP_H9Cfg>
 
 // H9: ARP_H9Turrets -- a faction's sentry turret (arp_h9_turrets 1). The Republic's and the Insurrection's recruiters sell one to their members for arp_h9_turret_price;
-// using the item sets it down before the player, and .pickup (ts_matchmode) packs it up again while he looks at it. The turret is ts_matchmode's sentry turret
+// using the item sets it down before the player, and the use key on it or .pickup (ts_matchmode) packs it up again. The turret is ts_matchmode's sentry turret
 // (TSM_RpTurretPlace), blue for the Republic and red for the Insurrection.
 //
-// THE ITEM stays in the inventory while its turret stands: a player has as many turrets standing as he has items at most, so a turret goes when its item is sold, given
-// away or dropped (checked each second, TSM_RpTurretTrim), and when he leaves the server (the item stays his). A destroyed turret takes one item with it (H9Turret_Lost).
+// THE ITEM is used up when its turret is set down, and one turret of a player stands at a time. Whenever the turret goes without being destroyed (packed up, he leaves,
+// ts_matchmode clears the turrets) the item comes back (H9Turret_Back). A save while it stands counts it as the item (EventSave), so a map change or a crash leaves
+// it in his inventory. Destroyed, it is gone.
 //
 // WHOM IT FIRES AT (H9Turret_Foe): the other of the two sides; a side at war with its own (ARP_H9Factions' relations); a player its side wants on sight (ARP_H9Wanted's
 // H9Law_OnSight), whatever team he is on, its own included; and the monsters (ts_matchmode). Never its own side otherwise, and nobody of its side hurts it.
 //
-// OTHER PLUGINS: ARP_NPCs calls H9Turret_Price and H9Turret_Buy for the recruiters' sale; ts_matchmode calls H9Turret_Side, H9Turret_Foe and H9Turret_Lost.
+// OTHER PLUGINS: ARP_NPCs calls H9Turret_Price and H9Turret_Buy for the recruiters' sale; ts_matchmode calls H9Turret_Side, H9Turret_Foe and H9Turret_Back.
 
 #define TU_NAME "Faction Turret"
-#define TU_DESC "A sentry turret for your faction. Use it to set it down; .pickup packs it up."
-#define TU_BEAT 1.0
+#define TU_DESC "A sentry turret for your faction. Use it to set it down; the use key on it or .pickup packs it up. One in the field at a time."
+#define TU_LEND_TASK 6230
 
 new p_On
 new p_Price
 new g_Item
+new bool:g_Lent[MAX_PLAYERS + 1]   // an item given for a save while his turret stands, taken back right after
 
 public plugin_init()
 {
@@ -34,12 +36,19 @@ public plugin_init()
 	// 1: the recruiters of the Republic and the Insurrection sell faction turrets to their members. 0: none are sold or set down (stock ARP)
 	p_On = register_cvar("arp_h9_turrets","0")
 	p_Price = register_cvar("arp_h9_turret_price","10000")
-
-	set_task(TU_BEAT,"Tick",_,_,_,"b")
 }
 
 public ARP_Init()
+{
 	ARP_RegisterPlugin("H9 Turrets","1.0","HAVOC 9","Faction sentry turrets")
+	ARP_RegisterEvent("Player_Save","EventSave")
+}
+
+public client_disconnect(id)
+{
+	remove_task(TU_LEND_TASK + id)
+	g_Lent[id] = false
+}
 
 public ARP_Error(const Reason[])
 	pause("d")
@@ -125,34 +134,45 @@ public Turret(id,item)
 		ARP_ClientPrint(id,"Turrets cannot be set down on this server.")
 		return
 	}
-	if(standing >= ARP_GetUserItemNum(id,item))
+	if(standing >= 1)
 	{
-		ARP_ClientPrint(id,"Every turret you carry is set down already. .pickup, or the use key on one, packs it up.")
+		ARP_ClientPrint(id,"You have a turret in the field already. Pack it up first: the use key on it, or .pickup.")
 		return
 	}
 
-	tsm_call("TSM_RpTurretPlace",id,side)
+	if(tsm_call("TSM_RpTurretPlace",id,side) == 1)
+		ARP_SetUserItemNum(id,item,max(ARP_GetUserItemNum(id,item) - 1,0))
 }
 
-// a player has no more turrets standing than items
-public Tick()
+// ARP saves him (its timer, a map's end, his leaving): a turret of his in the field is saved as its item. The item is taken back a moment later, unless he is
+// leaving or the map is ending, when the turret goes with it.
+public EventSave(Name[],Data[],Len)
 {
-	if(!g_Item)
+	#pragma unused Name,Len
+
+	new id = Data[0]
+	if(!g_Item || id < 1 || id > MAX_PLAYERS || g_Lent[id] || tsm_call("TSM_RpTurretCount",id,0) < 1)
+		return PLUGIN_CONTINUE
+
+	ARP_SetUserItemNum(id,g_Item,ARP_GetUserItemNum(id,g_Item) + 1)
+	if(!Data[1])
+	{
+		g_Lent[id] = true
+		set_task(0.1,"Unlend",TU_LEND_TASK + id)
+	}
+
+	return PLUGIN_CONTINUE
+}
+
+public Unlend(task)
+{
+	new id = task - TU_LEND_TASK
+	if(!g_Lent[id])
 		return
 
-	new players[MAX_PLAYERS],num,id,have,standing
-	get_players(players,num)
-	for(new i;i < num;i++)
-	{
-		id = players[i]
-		standing = tsm_call("TSM_RpTurretCount",id,0)
-		if(standing <= 0)
-			continue
-
-		have = get_pcvar_num(p_On) ? max(ARP_GetUserItemNum(id,g_Item),0) : 0
-		if(standing > have && tsm_call("TSM_RpTurretTrim",id,have) > 0 && is_user_connected(id) && !is_user_bot(id))
-			ARP_ClientPrint(id,"A turret of yours is gone with its item.")
-	}
+	g_Lent[id] = false
+	if(is_user_connected(id))
+		ARP_SetUserItemNum(id,g_Item,max(ARP_GetUserItemNum(id,g_Item) - 1,0))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- ts_matchmode (callfunc)
@@ -179,16 +199,14 @@ public H9Turret_Foe(side,id)
 	return !is_user_bot(id) && wanted_by(id,side) > 0 ? 1 : 0
 }
 
-// its owner's turret was destroyed: one item goes with it
-public H9Turret_Lost(id,unused)
+// its owner's turret went without being destroyed (packed up, he leaves, the turrets were cleared): its item comes back
+public H9Turret_Back(id,unused)
 {
 	#pragma unused unused
-	if(!g_Item || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+	if(!g_Item || id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id))
 		return 0
 
-	new have = ARP_GetUserItemNum(id,g_Item)
-	if(have > 0)
-		ARP_SetUserItemNum(id,g_Item,have - 1)
+	ARP_SetUserItemNum(id,g_Item,ARP_GetUserItemNum(id,g_Item) + 1)
 
 	return 1
 }
@@ -232,7 +250,7 @@ public H9Turret_Buy(id,office)
 	if(cost > cash)
 		ARP_SetUserBank(id,bank - (cost - cash))
 
-	ARP_ClientPrint(id,"You have purchased a %s. Use it to set it down; .pickup packs it up again.",TU_NAME)
+	ARP_ClientPrint(id,"You have purchased a %s. Use it to set it down; the use key on it or .pickup packs it up again.",TU_NAME)
 
 	return 1
 }

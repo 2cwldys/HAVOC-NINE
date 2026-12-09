@@ -18095,6 +18095,10 @@ turrets_clear(owner = 0)
 	{
 		if (g_turret[t] && (!owner || g_turret_owner[t] == owner))
 		{
+			if (g_turret_rp[t])
+			{
+				rp_call("H9Turret_Back", g_turret_owner[t], 0);   // a faction's turret goes back into its owner's inventory
+			}
 			turret_remove(t);
 		}
 	}
@@ -18645,10 +18649,6 @@ turret_damage(t, attacker, Float:damage)
 	{
 		client_print(owner, print_chat, g_turret_rp[t] ? "[ARP] Your turret was destroyed." : "[TSM] Your turret was destroyed.");
 	}
-	if (g_turret_rp[t] && is_user_connected(owner))
-	{
-		rp_call("H9Turret_Lost", owner, 0);
-	}
 	turret_destroy(t);
 }
 
@@ -18934,8 +18934,9 @@ turret_place(id, side, bool:rp)
  * FACTION TURRETS. Apollo RP's ARP_H9Turrets sells a turret at a faction's recruiter and stands it up with TSM_RpTurretPlace when its item is used: the same
  * sentry turret, of side 1 (the Republic, blue) or 2 (the Insurrection, red), outside any match. It fires at whom ARP_H9Turrets names its side's enemies
  * (H9Turret_Foe: the other side, a faction at war, a player that side wants on sight) and at the monsters; its own side does not hurt it. It does not go
- * down with its owner, stays through rounds, and goes when he leaves (the item stays his). Its owner packs it up with .pickup (health kept, as an
- * engineer's), or presses the use key on it for a menu: pack it up, or switch it off and on (off, it fires at nobody). Destroyed, it costs him the item (H9Turret_Lost). ARP_H9Turrets keeps a player's standing turrets to the items he has (TSM_RpTurretTrim).
+ * down with its owner. Its owner packs it up with .pickup (health kept, as an engineer's), or presses the use key on it for a menu: pack it up, or switch
+ * it off and on (off, it fires at nobody). Setting it down uses its item; whenever it goes without being destroyed (packed up, its owner leaves, the turrets
+ * are cleared) the item goes back into his inventory (H9Turret_Back). Destroyed, it is gone.
  */
 
 /// A public of ARP_H9Turrets, 0 when it does not run.
@@ -19025,7 +19026,8 @@ rp_pack(id, t)
 	engfunc(EngFunc_EmitAmbientSound, 0, org, TSM_TURRET_DEPLOY, 1.0, ATTN_NORM, 0, 92);
 	remove_task(TSM_TASK_TURRET + 1 + t);
 	turret_remove(t);
-	client_print(id, print_chat, "[ARP] Turret packed up (%.0f / %.0f). Use the item to set it down again.", g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
+	rp_call("H9Turret_Back", id, 0);
+	client_print(id, print_chat, "[ARP] Turret packed up (%.0f / %.0f): it is back in your inventory.", g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
 	center_tell(id, "Turret packed up: %.0f / %.0f.", g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
 }
 
@@ -19102,21 +19104,6 @@ public TSM_RpTurretCount(id, unused)
 		}
 	}
 	return n;
-}
-
-/// ARP_H9Turrets (callfunc): his faction turrets beyond keep go (he has fewer items now). How many went.
-public TSM_RpTurretTrim(id, keep)
-{
-	new n = 0, gone = 0;
-	for (new t = 0; t < TSM_TURRET_MAX; t++)
-	{
-		if (g_turret[t] && g_turret_rp[t] && g_turret_owner[t] == id && ++n > keep)
-		{
-			turret_remove(t);
-			gone++;
-		}
-	}
-	return gone;
 }
 
 /// pickup in the console: the same as .pickup.
