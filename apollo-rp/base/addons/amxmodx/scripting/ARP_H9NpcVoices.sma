@@ -410,7 +410,8 @@ public TurnTick()
 bool:npc_say(Ent,Word)
 {
 	new n = npc_index(Ent)
-	if(n < 0)
+	// a salesman of msscript's (arp_h9_salesmen) who is dead: iuser2 -1 until he is back
+	if(n < 0 || entity_get_int(Ent,EV_INT_iuser2) < 0)
 		return false
 	new Line = npc_line(n,Word)
 	if(Line < 0)

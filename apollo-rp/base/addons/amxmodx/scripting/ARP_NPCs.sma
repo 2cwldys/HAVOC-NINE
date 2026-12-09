@@ -290,6 +290,12 @@ public plugin_init()
 	p_MktTrade = register_cvar("arp_h9_market_trade","1")
 	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking")
 	p_Move = register_cvar("arp_h9_npcmove","0")
+	// msscript's living salesmen (its salesmen.cpp reads these): 1 and every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks
+	// as a body of msscript's that keeps to his shop, can be killed, and is back after arp_h9_salesmen_respawn seconds (a fifth more or less), at times wearing
+	// another of arp_h9_salesmen_models when his own is one of them. Who kills one in a town is wanted by its holder with five stars (ARP_H9Wanted)
+	register_cvar("arp_h9_salesmen","0")
+	register_cvar("arp_h9_salesmen_respawn","600")
+	register_cvar("arp_h9_salesmen_models","models/player/proletarian/proletarian.mdl;models/player/proletarian_healthy/proletarian_healthy.mdl;models/player/proletarian_dirty/proletarian_dirty.mdl;models/player/prole_fem/prole_fem.mdl;models/player/prole_bfem/prole_bfem.mdl")
 	register_srvcmd("arp_h9_npcmove_show","CmdMoveShow")
 	register_srvcmd("arp_h9_npcmove_now","CmdMoveNow")
 	set_task(10.0,"MoveTick",_,_,_,"b")

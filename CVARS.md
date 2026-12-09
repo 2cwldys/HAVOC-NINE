@@ -1444,7 +1444,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_NPCs
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 15 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 18 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1461,6 +1461,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_npcmove` | `0` | A salesman whose block of npcs.ini has spot "x y z" lines (the hive's Black Market and Scrap Dealer) does not stay in one place: the seconds he stays, 30 percent more or less each time. |
 | `arp_h9_recruit` | `0` | 1 live, at each use |
 | `arp_h9_recruit_wait` | `0` | 300 live, at each use |
+| `arp_h9_salesmen` | `0` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
+| `arp_h9_salesmen_models` | `models/player/proletarian/proletarian.mdl;models/player/proletarian_healthy/proletarian_healthy.mdl;models/player/proletarian_dirty/proletarian_dirty.mdl;models/player/prole_fem/prole_fem.mdl;models/player/prole_bfem/prole_bfem.mdl` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
+| `arp_h9_salesmen_respawn` | `600` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
 | `arp_h9_shopbuy` | `0` | 1 live, at each use |
 | `arp_profit_fraction` | `0.25` | How much money of an item sold goes to profit |
 

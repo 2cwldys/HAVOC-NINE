@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2355200 bytes
-SHA256        : 026DAC33193E1DA5F0B588758520634FDCF2885733711FD4CEE56B21C39E5CA5
+Size          : 2375168 bytes
+SHA256        : 29562A4CFAA1E429B517204A9B85CCFEF7F9D6209757E3FFE85E2D0640A06D7C
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -91,3 +91,15 @@ History
     and Apollo RP's plaque shows its name and 'press use to talk' (ARP_Core, H9_IsStoryNpc).
 
     msscript_mm.dll MD5 : ae19e2d0e61af182ba42179870ac4673
+
+19. Apollo RP's salesmen, alive (2026-12-09, after item 18)
+
+    plugin\salesmen.cpp (new), scripts\h9\salesman.script (new): with Apollo RP's arp_h9_salesmen 1 every NPC of npcs.ini that wears
+    a player model, but the banks, ATMs, recruiters and terminals, gets a body that walks about his shop, looks at a player who comes
+    near, runs from blows, hostile monsters and gunfire, and is put back at his place unseen when too far or stuck. The NPC stays,
+    hidden and passable, where the body is (its iuser2 the body, -1 while dead; the body's noise1 ms_arp). Killed, he is back after
+    arp_h9_salesmen_respawn seconds, sometimes in another of arp_h9_salesmen_models; arp_h9_salesman_killed tells Apollo RP who did it.
+    monsters\msmonsterserver.cpp: Killed calls g_pfnMSSalesmanDied. plugin\plugin.cpp: the module's map start, end and think.
+    The server's console: msscript_salesmen.
+
+    msscript_mm.dll MD5 : 0d440ffeab75a176dda5f034d0932325

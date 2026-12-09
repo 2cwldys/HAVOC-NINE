@@ -106,6 +106,10 @@ void MSDialog_MapStart();
 bool MSDialog_Command(edict_t *pEdict);
 void MSDialog_Left(edict_t *pEdict);
 void MSQuests_Register(); // quests.cpp: the stories a server plays, their NPCs and quests
+void MSSalesmen_Register(); // salesmen.cpp: Apollo RP's salesmen, alive
+void MSSalesmen_MapStart();
+void MSSalesmen_MapEnd();
+void MSSalesmen_Think();
 void MSQuests_MapStart();
 void MSQuests_MapEnd();
 void MSQuests_Think();
@@ -220,6 +224,7 @@ static int Spawn(edict_t *pent)
 		MSStrike_MapStart(); // MSBoss, the map's strike entities and their monsters' precaches (strike.cpp)
 		MSDialog_MapStart(); // dialog.cpp
 		MSQuests_MapStart(); // the stories and their NPCs' precaches (quests.cpp), after the mode is decided
+		MSSalesmen_MapStart(); // the salesman's script and his other models (salesmen.cpp)
 		MSTravel_MapStart(); // the map's exits and entrances (travel.cpp)
 		MSAmmo_MapStart(); // the ammo pickups' models (ammo.cpp)
 		MSShield_MapStart(); // MSShield and the break's sound (shield.cpp)
@@ -252,6 +257,7 @@ static void ServerDeactivate()
 	MSAbility_MapEnd(); // the shells' looks back (abilities.cpp)
 	MSStrike_MapEnd(); // strike.cpp
 	MSQuests_MapEnd(); // quests.cpp
+	MSSalesmen_MapEnd(); // salesmen.cpp
 	MSShield_MapEnd(); // shield.cpp
 	MapEnd();
 	RETURN_META(MRES_IGNORED);
@@ -506,6 +512,7 @@ static void StartFrame()
 		MSAbility_Think();
 		MSStrike_Think(); // after death.cpp's, as a respawn is placed (strike.cpp)
 		MSQuests_Think(); // quests.cpp, and the conversations
+		MSSalesmen_Think(); // salesmen.cpp
 		MSTravel_Think(); // after both: an arrival is placed last (travel.cpp)
 		MSAmmo_Think(); // ammo.cpp
 		MSLurk_Think(); // lurkers.cpp
@@ -841,6 +848,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSStrike_Register(); // msscript_strike (strike.cpp)
 	MSDialog_Register(); // dialog.cpp
 	MSQuests_Register(); // msscript_stories, msscript_story (quests.cpp)
+	MSSalesmen_Register(); // msscript_salesmen (salesmen.cpp)
 	MSTravel_Register(); // msscript_travel, msscript_exits (travel.cpp)
 	MSAmmo_Register(); // msscript_ammo (ammo.cpp)
 	MSCharWin_Attach(); // the cvar msscript_classes (charwindow.cpp)

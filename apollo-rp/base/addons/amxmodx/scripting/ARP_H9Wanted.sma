@@ -20,7 +20,7 @@ native ARP_GetUserZone(id,zone[],len)
 //
 // BOUNTIES (arp_h9_wanted 1, while team play runs). Who hurts or kills the bots and the players of a faction has a bounty with it: the Middle Sea Republic, the Insurrection and
 // each player-made faction keep their own (ARP_H9_SideOf); the Proletarians are no faction and keep none. So has who cuffs, ties or gags them, takes things from them in a
-// search, or robs a shop or picks a lock in a town they hold (H9Wanted_Crime), or kills a Proletarian bot there without being of the Republic (civil_kill). It sinks with the time he plays. From arp_h9_wanted_attack on the bots of
+// search, or robs a shop or picks a lock in a town they hold (H9Wanted_Crime), or kills a Proletarian bot there without being of the Republic (civil_kill), or kills one of its salesmen there (arp_h9_salesmen: five stars at once). It sinks with the time he plays. From arp_h9_wanted_attack on the bots of
 // that faction attack him on sight (RCBot reads arp_h9_wanted_for: rcbot-patch CHANGE 20), and its members see it when they look at him (H9Wanted_Seen, which ARP_Core's plaque asks).
 // A disguise hides him from both. It is gone when
 //   he pays it to a member of the faction, player or bot, with /paybounty or the entry of the context menu on him;
@@ -152,6 +152,7 @@ public plugin_init()
 
 	ARP_AddCommand("arp_wanted","(ADMIN) <player> [faction number] [bounty] - shows a player's bounties, or sets one (1 the Republic, 2 the Insurrection, 100 and the number of a player-made one)")
 	register_concmd("arp_wanted","CmdWanted",_,"<player> [faction number] [bounty] - shows a player's bounties, or sets one")
+	register_srvcmd("arp_h9_salesman_killed","CmdSalesmanKilled",-1,"<npc entity> <killer> - msscript's word that a salesman of Apollo RP was killed (arp_h9_salesmen)")
 
 	RegisterHam(Ham_TakeDamage,"player","HurtBefore")
 	RegisterHam(Ham_TakeDamage,"player","HurtAfter",1)
@@ -534,10 +535,12 @@ public ARP_H9_ShieldTook(id,by)
 	if(get_pcvar_num(p_On))
 		blow(id,by)
 
-// a player was struck by another: at most one a second counts
+// a player was struck by another: at most one a second counts. Nobody is blamed for striking one whom his own faction wants, as nobody is for killing him (EventDeath)
 blow(id,by)
 {
 	if(!by || by == id || !person(by) || (g_HitAt[by] > 0.0 && get_gametime() - g_HitAt[by] < 1.0))
+		return
+	if(person(id) && bounty_of(id,ARP_H9_SideOf(id)) > 0)
 		return
 
 	g_HitAt[by] = get_gametime()
@@ -639,6 +642,44 @@ civil_kill(by,id)
 	new holder = ARP_H9_TownHolder(town)
 	if(ARP_H9_SideOf(by) != holder)
 		bounty_add(by,holder,amount,true)
+}
+
+// msscript's salesmen (arp_h9_salesmen): a player killed one. The faction that holds the town wants him at once with five stars: the shop's property says the town, else the place he
+// stands in. Nobody wants him for it outside the towns, in a town the Proletarians hold, or when he is of that faction and arp_h9_wanted_own is 0
+public CmdSalesmanKilled()
+{
+	new arg[12]
+	read_argv(1,arg,11)
+	new npc = str_to_num(arg)
+	read_argv(2,arg,11)
+	new by = str_to_num(arg)
+	if(!get_pcvar_num(p_On) || !person(by) || npc <= MAX_PLAYERS || !pev_valid(npc) || !runs("ARP_Siege.amxx"))
+		return PLUGIN_HANDLED
+
+	new prop[64],town[16],name[33]
+	pev(npc,pev_noise2,prop,63)
+	new property = prop[0] ? ARP_PropertyMatch("",0,prop) : 0
+	if((property < 1 || !ARP_H9_TownOfProperty(property,town,15)) && !town_at(by,town,15))
+		return PLUGIN_HANDLED
+
+	new side = ARP_H9_TownHolder(town),attack = get_pcvar_num(p_Attack)
+	if(!side_keeps(side))
+		return PLUGIN_HANDLED
+	if(attack < 1)
+		attack = 1000
+
+	new was = bounty_of(by,side)
+	bounty_add(by,side,attack * 5 - was,true)
+	if(bounty_of(by,side) > was)
+	{
+		new title[40],place[64]
+		side_title(side,title,39)
+		pev(npc,pev_noise1,name,32)
+		ARP_H9_TownName(town,place,63)
+		ARP_ClientPrint(by,"You killed %s in %s. %s wants you: five stars.",name,place[0] ? place : town,title)
+	}
+
+	return PLUGIN_HANDLED
 }
 
 // Whether he killed somebody innocent whom his faction protects: a Proletarian it does not want, in a town it holds that is not in siege

@@ -2532,6 +2532,7 @@ void CMSMonster::CounterEffect(CBaseEntity *pInflictor, int iEffect, void *pExtr
 
 #ifdef MSSCRIPT // msscript: the host's word on a monster's death (the plugin's loot: pickups.cpp), once, as it dies
 void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker) = NULL;
+void (*g_pfnMSSalesmanDied)(CMSMonster *pMonster, entvars_t *pevAttacker) = NULL; // the plugin's salesmen.cpp: one of Apollo RP's salesmen is killed
 #endif
 void CMSMonster::Killed(entvars_t *pevAttacker, int iGib)
 {
@@ -2544,6 +2545,8 @@ void CMSMonster::Killed(entvars_t *pevAttacker, int iGib)
 		MSHost_MonsterDiedSounds(this); // before game_death plays its cry
 		if (g_pfnMSMonsterDied)
 			g_pfnMSMonsterDied(this, pevAttacker);
+		if (g_pfnMSSalesmanDied)
+			g_pfnMSSalesmanDied(this, pevAttacker);
 		MSBook_Killed(this, pevAttacker);
 	}
 #endif

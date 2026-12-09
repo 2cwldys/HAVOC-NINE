@@ -3061,6 +3061,7 @@ public client_PreThink(id)
 	
 	new Index,Body,EntList[50]
 	get_user_aiming(id,Index,Body,100)
+	Index = H9_SalesmanShop(Index)
 	new Aimed = Index
 
 	static Classname[33],Data[3]
@@ -3069,6 +3070,7 @@ public client_PreThink(id)
 	if(!Index && entity_get_int(id,EV_INT_button) & IN_USE && !(entity_get_int(id,EV_INT_oldbuttons) & IN_USE))
 	{
 		get_user_aiming(id,Index,Body,400)
+		Index = H9_SalesmanShop(Index)
 		if(Index <= MAX_PLAYERS || !is_valid_ent(Index))
 			Index = 0
 		else
@@ -3181,7 +3183,7 @@ public client_PreThink(id)
 		Index = 0
 		while((Index = find_ent_by_class(Index,g_NpcClassname)))
 		{
-			if(entity_get_int(Index,EV_INT_solid) != SOLID_NOT)
+			if(entity_get_int(Index,EV_INT_solid) != SOLID_NOT || entity_get_int(Index,EV_INT_iuser2))
 				continue
 			
 			if(get_entity_distance(id,Index) > 100 || !fm_is_ent_visible(id,Index))
@@ -3691,6 +3693,26 @@ H9_PlaqueDoor(id,Property,Door)
 
 	if(Price)
 		H9_PlaqueAdd(HUDK_PLAQUE_HINT,"Say /buy to purchase")
+}
+
+// H9: msscript's living salesmen (arp_h9_salesmen, its salesmen.cpp): the NPC is hidden and passable and follows a body that walks, whose noise1 says ms_arp; the
+// NPC's iuser2 is that body's entity, -1 while he is dead and the shop closed, 0 for an NPC that stands as Apollo RP made it. The body aimed at is its NPC
+H9_SalesmanShop(Index)
+{
+	if(Index <= MAX_PLAYERS || !is_valid_ent(Index))
+		return Index
+
+	static Mark[8]
+	entity_get_string(Index,EV_SZ_noise1,Mark,7)
+	if(!equal(Mark,"ms_arp"))
+		return Index
+
+	new Npc
+	while((Npc = find_ent_by_class(Npc,g_NpcClassname)))
+		if(entity_get_int(Npc,EV_INT_iuser2) == Index)
+			return Npc
+
+	return Index
 }
 
 // H9: whether an entity is an NPC of an adventure story that talks (msscript's quests.cpp marks its noise1 ms_talk)

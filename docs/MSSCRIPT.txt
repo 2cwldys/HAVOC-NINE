@@ -365,6 +365,10 @@ LINK A QUEST TO A MONSTER. A kill step needs only the monster's script name. A n
 script is in msscript\scripts\monsters. To have the NPC do something special, such as calling a boss, put an event into a script, name the script in the NPC's
 "include", and use "run event E" in an answer. The maker does not copy that script: put it below ts\msscript\scripts by hand, on every server that plays the story.
 
+APOLLO RP'S SALESMEN. With arp_h9_salesmen 1 (configs\arp\arp.cfg) the salesmen of Apollo RP's npcs.ini are msscript bodies: src\plugin\salesmen.cpp spawns
+scripts\h9\salesman.script beside each, gives it the NPC's model and name, walks it, and keeps the NPC (hidden, passable) where the body is, so that the shop,
+the plaque and the voice lines go on as before. They are not talked to like the NPCs above: the use key opens the shop. msscript_salesmen lists them.
+
 
 9. QUESTS OVER SEVERAL MAPS
 ---------------------------

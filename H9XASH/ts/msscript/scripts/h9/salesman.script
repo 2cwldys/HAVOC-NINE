@@ -1,0 +1,27 @@
+//One of Apollo RP's salesmen, alive (arp_h9_salesmen). src/plugin/salesmen.cpp spawns him beside the salesman ARP made, gives him that one's model and
+//name, walks him, and puts him back after his death. The model here is the one he is spawned with, before the plugin changes it
+#scope server
+
+{ game_spawn
+	name |Salesman
+	hp 100
+	invincible 0
+	race human
+	nopush 1
+	gold 0
+	width 32
+	height 72
+	roam 0
+	setmodel player/proletarian/proletarian.mdl
+	setidleanim standard_idle
+	setmoveanim walk2
+	setvard IMMUNE_PUSH 1
+}
+
+{ game_death
+	local L_FALL $rand(1,4)
+	if ( L_FALL == 1 ) playanim critical die_back
+	if ( L_FALL == 2 ) playanim critical normal_die1
+	if ( L_FALL == 3 ) playanim critical normal_die2
+	if ( L_FALL == 4 ) playanim critical die_spin
+}

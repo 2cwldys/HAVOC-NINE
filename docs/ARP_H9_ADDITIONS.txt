@@ -225,6 +225,14 @@ CONTENTS
               He sells Repair Kits (400) and Flashlights (100).
               The Scrap Dealer moves the same way between eleven alleys and side streets of the three cities, some of them at the dumpsters.
               The server's console: arp_h9_npcmove_show says where he is, arp_h9_npcmove_now sends him on.
+              Living salesmen (arp_h9_salesmen, needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals,
+              is a body of msscript's that walks. He stands at his place facing his counter, now and then takes a few steps about it, looks at a player who
+              comes near until he goes, and runs from a blow, a hostile monster or gunfire near him; when it has been quiet for six seconds he walks back.
+              Too far from his place or stuck, he is put back there while nobody sees it. The NPC of ARP_NPCs stays, hidden, and goes with him: his menu,
+              plaque, robbery and voice lines are as before, and a move of arp_h9_npcmove moves his place. Killed, his shop is closed and he says nothing;
+              after arp_h9_salesmen_respawn seconds (600, a fifth more or less) he is back, one time in two in another of arp_h9_salesmen_models when his own
+              is one of them. Who kills him in a town is wanted at once with five stars by the faction that holds the town (ARP_H9Wanted; the shop's
+              property says the town, else where the killer stands). The server's console: msscript_salesmen lists them.
      Switch   arp_h9_shopbuy (plugin 0, arp.cfg 1; live), arp_h9_market (plugin 0, arp.cfg 1; live), arp_h9_market_min, _max, _every, _trade, _fixed.
               The server's console: arp_h9_market_show [salesman] lists every price, arp_h9_market_step [n] moves them on.
 
