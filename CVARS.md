@@ -1001,7 +1001,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 40 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 41 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1023,6 +1023,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_itemicon` | `1` | 1 0 live; 1 needs a map change |
 | `arp_h9_itemicon_max` | `64` | 64 live, for the next pack |
 | `arp_h9_itemicon_scale` | `0.6` | 0.6 live, for the next pack |
+| `arp_h9_itemmodels` | `0` | 1 0 live, 1 at the next map |
 | `arp_h9_panels` | `0` | 1: a key panel (a func_door of a hand's size that shuts by itself, as the MSR Gate's) moves its gate once a press. |
 | `arp_h9_payday` | `0` | Minutes from one payday to the next, 1 to 1440, real minutes: the HUD's "Payday: 60m" counts them. |
 | `arp_h9_plaque` | `1` | 1: what a player looks at (a property door, an NPC, a player) says what it is and whose side it is on; 0: stock Apollo RP's text |

@@ -145,7 +145,7 @@ the moment he joins until he leaves. The ship still belongs to the person its de
    arp_h9_ranks_remove   0 / 1     1: a higher rank of the Republic or the Insurrection removes a lower one (1b); 0: no such entry
    arp_h9_ranks_removed  7         the days in which the side's recruiters do not take a removed member back; 0: at once
    arp_h9_factions_fee   100000    what creating one costs
-   arp_h9_factions_pay   0         the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
+   arp_h9_factions_pay   30000     the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
    arp_h9_factions_relations 0     1: factions can be at war or friends; 0: no tab, no effect, and what was set is kept
    arp_h9_faction_models ""        the models a leader can choose from, read when a map loads; "": no such setting, and what was chosen is kept
                                    Names of folders in models\player split by ";", at most 24, each of at most 31 letters, digits, "_" and "-".

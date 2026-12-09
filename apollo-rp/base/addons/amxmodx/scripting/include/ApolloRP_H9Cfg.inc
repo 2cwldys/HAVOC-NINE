@@ -41,6 +41,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_itemhover","0"},
 	{"arp_h9_itemicon","0"},
 	{"arp_h9_itemglow","0"},
+	{"arp_h9_itemmodels","0"},
 	{"arp_h9_toast","0"},
 	{"arp_h9_hidenames","0"},
 	{"arp_h9_hideteamdots","0"},

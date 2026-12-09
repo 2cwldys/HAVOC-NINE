@@ -94,6 +94,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     every second and a half that fades out by itself, for arp_h9_itemglow_time (12) seconds, the last three of them shrinking, so that it shows in a dark corner and is easy to find and pick
     up. It is a message to the players who can see the pack (ARP_Core.sma, H9_ItemGlowStart, H9_ItemGlowBeat, H9_ItemGlowPulse; ORIGIN 28) and no entity, so it costs the entity table nothing;
     arp_h9_itemglow_radius (200 units) and arp_h9_itemglow_color ("180 60 255", red green blue) set the light. A pack a map places never glows. arp_h9_itemglow 0 is stock Apollo RP.
+    A dropped ship deed and a dropped smuggler's transponder have models of their own (arp_h9_itemmodels, configs\arp\itemmodels.ini); 0: the backpack.
   * WHAT A PLAYER LOOKS AT, THE PLAQUE (arp_h9_plaque, 1 by default). A property door, an NPC and a player each say what they are, within 100 units, as the look-at line always
     did. ARP_Core's GetMsg builds it each time the look-at runs and sends it in the notice HUD. A player with panels (arp_hud4_type 2, which the shipped arp.cfg sets) sees a
     PLAQUE: a plate of one width on H9's purple art in the notice's place (the middle of the screen, low, clear of the crosshair), its heading in upper case with a rail under it,
@@ -250,7 +251,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 105
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 106
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,

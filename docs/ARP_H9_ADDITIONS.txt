@@ -638,6 +638,7 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_itemglow_time      12                     12                     live
   arp_h9_itemglow_radius    200                    200                    live
   arp_h9_itemglow_color     "180 60 255"           "180 60 255"           live
+  arp_h9_itemmodels         0                      1                      0 live, 1 at the next map
   arp_h9_toast              1                      1                      live
   arp_h9_hidenames          1                      (none)                 live, within a second
   arp_h9_hideteamdots       1                      (none)                 live, within a second

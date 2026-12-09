@@ -206,6 +206,7 @@
    arp_h9_apply is the plugin's own, run after arp.cfg).
    H9 additions (each has a stock "off"; docs\APOLLO_RP.txt has the table): arp_h9_vgui 1 (ARP's menus as H9 panels), arp_h9_itemhover 1, arp_h9_itemicon 1 (a picture floats over a dropped pack: arp_h9_itemicon_max 64 at a time, arp_h9_itemicon_scale 0.6, 1.0 being 32 units across),
                 arp_h9_itemglow 1 (a dropped pack glows for arp_h9_itemglow_time 12 seconds, as far as arp_h9_itemglow_radius 200 units, in arp_h9_itemglow_color 180 60 255, a purple),
+                arp_h9_itemmodels 1 (a dropped item has the model itemmodels.ini gives it),
                 arp_h9_inv_window 1, arp_h9_inv_slots 32, arp_h9_inv_stack 20, arp_h9_inv_persist 1, arp_h9_credits 1, arp_h9_trade_range 250,
                 arp_h9_trade_timeout 120, arp_h9_search 1, arp_h9_search_range 150, arp_h9_search_money 1 (take money in a search),
                 arp_h9_restraints 1 (Cuffs, Tape and Rope exist; a change needs a map change), arp_h9_rope_length 150, arp_h9_cuffsprite 1 (the
@@ -266,7 +267,7 @@
    Factions     arp_h9_factions 1 (Factions that players make (ARP_H9Factions, docs/ARP_FACTIONS.txt): 1: /faction founds and runs one; they share the fourth team, take towns
                 and use ships together); arp_h9_factions_fee 100000 (What founding one costs, in dollars);
                 arp_h9_factions_relations 1 (plugin 0; war and friends between factions, the Republic and the Insurgency; arp_h9_relation, the server's console or an ARP admin: what those two
-                are to a faction); arp_h9_factions_pay 0 (The most a faction's leader can give a rank as
+                are to a faction); arp_h9_factions_pay 30000 (The most a faction's leader can give a rank as
                 its pay); arp_h9_faction_models (the player models a leader can choose from; "": none); arp_h9_faction_window 1 (1: /faction opens the faction window (members, ranks and what each may do)). /faction, chat: Your faction: its people, ranks
                 and bank, or founding one (docs\ARP_FACTIONS.txt). arp_h9_faction <list | rename | end> [number] ["name"], the server's console: Lists the player-made factions,
                 renames one or ends one. With the central books, renaming and ending are done by a site admin. docs\ARP_FACTIONS.txt.

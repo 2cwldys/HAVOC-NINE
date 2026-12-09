@@ -302,6 +302,10 @@ new g_ItemsOptions[] = "ARP_ItemsOptions"
 new g_ItemClassname[] = "arp_item"
 new g_GearClassname[] = "msscript_item"	// H9: an item of the adventure on the ground (msscript, pickups.cpp): noise its name in the picture list, noise1 what it is called, iuser2 how many
 new g_ItemModel[] = "models/arp/w_backpack.mdl"
+// H9: the models of dropped items that are no backpack (arp_h9_itemmodels, H9_ItemModelsPrecache, H9_ItemModel): an item's name in lower case -> its model, as configs\arp\itemmodels.ini
+// gives it. Only models that are precached are in it; 0 when there is none.
+new Trie:g_ItemModels
+new p_H9ItemModels
 new g_BoxClassname[] = "arp_h9_box"	// H9: a container in the world (ARP_Inventory)
 new Float:g_H9ItemScan[MAX_PLAYERS + 1]	// H9: when a player's look at the dropped items was last tried (GetMsg)
 
@@ -1108,6 +1112,8 @@ public plugin_precache()
 	p_H9ItemGlowTime = register_cvar("arp_h9_itemglow_time","12")
 	p_H9ItemGlowRadius = register_cvar("arp_h9_itemglow_radius","200")
 	p_H9ItemGlowColor = register_cvar("arp_h9_itemglow_color","180 60 255")
+	// H9: 1 gives a dropped item the model configs\arp\itemmodels.ini names for it (H9_ItemModel); 0 is stock ARP: every one is the backpack
+	p_H9ItemModels = register_cvar("arp_h9_itemmodels","0")
 	// H9: what Apollo RP prints in chat (the lines that start with [ARP]) as a popup over the crosshair that fades, to the games that draw H9 panels:
 	// 0 chat as stock ARP, 1 the popup in place of the chat line, 2 both
 	p_Toast = register_cvar("arp_h9_toast","1")
@@ -1264,6 +1270,7 @@ public plugin_precache()
 		UTIL_ARP_ThrowError(0,0,g_Query,0)
 	}
 
+	H9_ItemModelsPrecache()
 	H9_ItemIconPrecache()
 	
 	g_ItemsArray = array_create()
@@ -2939,8 +2946,16 @@ H9_MakePack(id,ItemId,Num)
 	if(get_pcvar_num(p_Performance) <= 10 || Num < 1 || !UTIL_ARP_ValidItemId(ItemId))
 		return 0
 
-	new Name[33]
+	new Name[33],Shown[33],Model[64]
 	H9_ItemKey(ItemId,Name,32)
+
+	// what the item looks like goes by its name, or by the picture's name for gear
+	if(H9_IsGear(ItemId))
+		array_get_string(array_get_int(g_ItemsArray,ItemId),H9_ITEM_PICTURE,Shown,32)
+	else
+		copy(Shown,32,Name)
+
+	H9_ItemModel(Shown,Model,63)
 
 	new Ent = create_entity("info_target"),Float:Origin[3]
 	if(!Ent)
@@ -2950,7 +2965,7 @@ H9_MakePack(id,ItemId,Num)
 	//	using this because it stores the info using names rather than ids
 	entity_get_vector(id,EV_VEC_origin,Origin)
 	entity_set_string(Ent,EV_SZ_classname,g_ItemClassname)
-	entity_set_model(Ent,g_ItemModel)
+	entity_set_model(Ent,Model)
 	entity_set_origin(Ent,Origin)
 	entity_set_string(Ent,EV_SZ_noise,Name)
 	//entity_set_int(Ent,EV_INT_iuser1,ItemId)
@@ -2961,10 +2976,7 @@ H9_MakePack(id,ItemId,Num)
 	drop_to_floor(Ent)
 	entity_set_origin(id,Origin)
 
-	if(H9_IsGear(ItemId))
-		array_get_string(array_get_int(g_ItemsArray,ItemId),H9_ITEM_PICTURE,Name,32)
-
-	H9_ItemIconMake(Ent,Name)
+	H9_ItemIconMake(Ent,Shown)
 	H9_ItemGlowStart(Ent)
 
 	return Ent
@@ -3830,6 +3842,80 @@ public H9_GearSweep()
 		if(entity_get_int(Ent,EV_INT_renderfx) != kRenderFxGlowShell)
 			H9_ItemGlowStart(Ent)
 	}
+}
+
+// H9: reads configs\arp\itemmodels.ini ("<item>" "<model>") and precaches the models that are on the server, unless arp.cfg says arp_h9_itemmodels 0 (read from the file: the server
+// executes arp.cfg after the precache, so a change to 1 needs a map change). A model that is missing is named in the log, and its item stays the backpack.
+H9_ItemModelsPrecache()
+{
+	if(!h9_cfg_num("arp_h9_itemmodels",0))
+		return
+
+	new Path[128]
+	get_configsdir(Path,127)
+	add(Path,127,"/arp/itemmodels.ini")
+
+	new File = fopen(Path,"rt")
+	if(!File)
+	{
+		log_amx("[ARP] arp_h9_itemmodels is 1 but %s is not there: every dropped item is the backpack.",Path)
+		return
+	}
+
+	g_ItemModels = TrieCreate()
+
+	new Line[160],Name[33],Model[64]
+	while(!feof(File))
+	{
+		Line[0] = 0
+		fgets(File,Line,159)
+		trim(Line)
+
+		if(!Line[0] || Line[0] == ';' || Line[0] == '/')
+			continue
+
+		Name[0] = 0
+		Model[0] = 0
+		parse(Line,Name,32,Model,63)
+		strtolower(Name)
+
+		if(!Name[0] || !Model[0])
+			log_amx("[ARP] itemmodels.ini: not an item and a model: %s",Line)
+		else if(!file_exists(Model))
+			log_amx("[ARP] itemmodels.ini: %s is not on this server: ^"%s^" stays the backpack.",Model,Name)
+		else
+		{
+			precache_model(Model)
+			TrieSetString(g_ItemModels,Name,Model)
+		}
+	}
+	fclose(File)
+}
+
+// H9: the model of an item's pack: the one itemmodels.ini has for its name, else the one of the longest start of the name that has a line with a star ("Ship Deed *"), else the backpack
+H9_ItemModel(const ItemName[],Model[],Len)
+{
+	copy(Model,Len,g_ItemModel)
+
+	if(!g_ItemModels || !get_pcvar_num(p_H9ItemModels))
+		return
+
+	new Key[35]
+	copy(Key,32,ItemName)
+	strtolower(Key)
+
+	if(TrieGetString(g_ItemModels,Key,Model,Len))
+		return
+
+	for(new Cut = strlen(Key) - 1;Cut > 0;Cut--)
+		if(Key[Cut] == ' ')
+		{
+			Key[Cut + 1] = '*'
+			Key[Cut + 2] = 0
+
+			if(TrieGetString(g_ItemModels,Key,Model,Len))
+				return
+		}
 }
 
 // H9: reads the list of the picture sheet and precaches the sheet, unless arp.cfg says arp_h9_itemicon 0 (read from the file: the server executes arp.cfg after the precache, so a change
