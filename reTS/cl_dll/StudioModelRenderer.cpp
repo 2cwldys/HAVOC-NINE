@@ -23,6 +23,7 @@
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
 #include "h9_ctxanim.h" // H9: the contextual animations (cl_h9_wrist, cl_h9_gestures)
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
+#include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
 
@@ -1243,6 +1244,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	// H9 adventure: a figure of the character screen (ms/ms_charsel_figure.cpp)
 	if (MSCharSel_IsFigure(IEngineStudio.GetCurrentEntity()))
 		return StudioDrawMSFigure(flags);
+	if (H9Gore_IsLimb(IEngineStudio.GetCurrentEntity()))
+		return StudioDrawLimb(flags);
 	if (MSCharSel_IsUp() && IEngineStudio.GetCurrentEntity() == gEngfuncs.GetViewModel())
 		return false; // no hands over the character screen
 	if (IEngineStudio.GetCurrentEntity()->curstate.movetype == MOVETYPE_FOLLOW &&
@@ -1403,6 +1406,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		const bool h9Hands = m_pCurrentEntity == gEngfuncs.GetViewModel();
 		if (h9Hands)
 			H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
+		else // H9: what a creature's body lacks, and its wounds (h9_gore.cpp)
+			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, 0, false, m_nTopColor, m_nBottomColor);
 		StudioRenderModel();
 		if (h9Hands)
 		{
@@ -1847,6 +1852,8 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
 
+		if (!m_bH9Body) // H9: what a dead player or his body lacks, and the wounds (h9_gore.cpp)
+			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, m_nPlayerIndex + 1, s_bodyLook != NULL, m_nTopColor, m_nBottomColor);
 		if (h9Ctx)
 			H9CtxAnim_FistBegin(m_pStudioHeader);
 		StudioRenderModel();

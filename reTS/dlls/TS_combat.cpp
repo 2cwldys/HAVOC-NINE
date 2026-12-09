@@ -15,6 +15,7 @@
 #include "ts_bullet.h"    // g_BulletManager + UTIL_TraceLine_Expanded
 #include "ts_gamerules.h" // CTSGameRules::m_iSrvRealBullet (the realbullet cache, rules+0x578)
 #include "game.h"         // g_flWeaponCheat (sv_cheats as the map started)
+#include "h9_gore.h"
 
 // @ ShootBulletsPlayer__11CBasePlayerUcG6VectorN22fiii (@0x5f69c, decompile-exact) — fire cShots
 // pellets with the TS spread/falloff/penetration model. Returns the LAST pellet's spread offsets
@@ -119,6 +120,7 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 				const float dmgMult = CVAR_GET_FLOAT("damagemult");
 				if (dmgMult > 0.0f && g_flWeaponCheat != 0) // @0x5fdf7
 					flDamageAdjust = dmgMult;
+				H9Gore_Line(vecSrc, tr.vecEndPos, pev, flDamageAmount * flDamageAdjust, DMG_BULLET); // H9: a body on its way
 				const int dmgFlags = (iMode == 1)
 					? (DMG_BULLET | DMG_NEVERGIB | (1 << 25)) // mode-1 bit (no shipping caller)
 					: (DMG_BULLET | DMG_NEVERGIB);

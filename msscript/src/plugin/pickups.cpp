@@ -331,8 +331,10 @@ static void GrenadeDrop(CMSMonster *pMonster)
 // and ammo for the special and heavy slots (ammo.cpp on an adv_ map; else the item drops at the end: special one kill in
 // four, heavy one in ten). Off an adv_ map a kill still drops rolled gear now and then (rolls.cpp's MSRoll_PickDrop)
 extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
+void MSGore_Died(CMSMonster *pMonster); // gore.cpp
 static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 {
+	MSGore_Died(pMonster);
 	if (!MSHost_Adventure() || !pMonster)
 		return;
 	bool First = MSBodies_Died(pMonster);

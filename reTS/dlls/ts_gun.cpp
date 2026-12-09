@@ -47,6 +47,7 @@
 // barrel clips, and a single can be wielded/dropped independently of its akimbo pair.
 
 #include "ts_gun.h" // the CTSGun class (extracted so the client prediction harness can instantiate it)
+#include "h9_gore.h"
 #ifdef CLIENT_DLL
 #include "../cl_dll/ts_recoil.h" // TS_TriggerViewShake and TS_AddViewRecoil (client only)
 extern bool g_runfuncs;          // cl_dll/hl/hl_weapons.cpp: this run of the command is its first
@@ -1551,6 +1552,8 @@ void CTSGun::KnifeFire()
 		Vector vecEnd = vecSrc + gpGlobals->v_forward * 35.0f; // slash reach 35, hull-3 sweep
 		TraceResult tr;
 		m_pPlayer->CheckHull(vecSrc, vecEnd, tr, 3);
+		if (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO)
+			H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 70.0f, ppev, dmg, DMG_SLASH); // H9: at a body on the ground
 
 		bool whiff = true;
 		if (tr.flFraction < 1.0f)
@@ -2343,6 +2346,8 @@ void CTSGun::KatanaFire()
 	Vector vecEnd = vecSrc + gpGlobals->v_forward * ((dmg < 0) ? -(float)reach : (float)reach);
 	TraceResult tr;
 	m_pPlayer->CheckHull(vecSrc, vecEnd, tr, (dmg < 0) ? 1 : 3);
+	if (dmg > 0 && (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO))
+		H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 80.0f, ppev, dmg, DMG_SLASH); // H9: at a body on the ground
 
 	bool whiff = true;
 	if (tr.flFraction < 1.0f)

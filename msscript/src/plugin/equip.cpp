@@ -62,6 +62,7 @@ const rets_interface_t *MSPlugin_ReTS();
 extern gamedll_funcs_t *gpGamedllFuncs;
 float MSClassFx_DamageDealt(CBasePlayer *pPlayer, int bitsDamageType);
 float MSHost_TypedDamage(CBasePlayer *pBy, CMSMonster *pMonster, float flDamage, int bitsDamageType, const char *pszType); // tsgame.cpp
+void MSGore_Blast(const Vector &At, float flDamage, float flInner, float flOuter); // gore.cpp
 
 #define TSW_KUNGFU 0
 #define TSW_FLAG 29 // TS's briefcase, an objective's: never taken
@@ -1233,6 +1234,7 @@ void MSEquip_OnKill(CBasePlayer *pPlayer, CMSMonster *pMonster)
 		MESSAGE_END();
 		s_Bursting++;
 		float Burst = St->LastDamage * 0.4f;
+		MSGore_Blast(Where, Burst, 128, 128);
 		int Hit = 0;
 		for (int i = gpGlobals->maxClients + 1; i < MSHOST_MAX_ENTS && i < gpGlobals->maxEntities; i++)
 		{

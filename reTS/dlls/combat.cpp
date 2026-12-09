@@ -29,6 +29,7 @@
 #include "animation.h"
 #include "weapons.h"
 #include "func_break.h"
+#include "h9_gore.h"
 
 extern Vector VecBModelOrigin(entvars_t* pevBModel);
 
@@ -1051,6 +1052,9 @@ void RadiusDamage(Vector vecSrc, entvars_t* pevInflictor, entvars_t* pevAttacker
 
 	if (!pevAttacker)
 		pevAttacker = pevInflictor;
+
+	if ((bitsDamageType & DMG_BLAST) != 0 && flDamage > 0 && flRadius > 0)
+		H9Gore_Blast(vecSrc, flDamage, 0, flRadius); // H9: where it was, and the bodies near it (h9_gore.cpp)
 
 	// iterate on all entities in the vicinity.
 	while ((pEntity = UTIL_FindEntityInSphere(pEntity, vecSrc, flRadius)) != NULL)

@@ -2196,6 +2196,9 @@ void CMSMonster::Attacked(CBaseEntity *pAttacker, damage_t &Damage)
 }
 
 //MiB MAR2008a multiple changes
+#ifdef MSSCRIPT // msscript: true when the plugin has shown the hit's blood (gore.cpp); NULL in the harness
+bool (*g_pfnMSBleed)(CMSMonster *pMonster, damage_t &Damage) = NULL;
+#endif
 float CMSMonster::TraceAttack(damage_t &Damage)
 {
 	startdbg;
@@ -2365,6 +2368,9 @@ float CMSMonster::TraceAttack(damage_t &Damage)
 
 		if (pev->health > 0 && pev->takedamage && !FBitSet(pev->flags, FL_GODMODE))
 		{
+#ifdef MSSCRIPT
+			if (!g_pfnMSBleed || !g_pfnMSBleed(this, Damage))
+#endif
 			SpawnBlood(Damage.outTraceResult.vecEndPos, BloodColor(), Damage.flDamage); // a little surface blood.
 			TraceBleed(Damage.flDamage, (Damage.vecEnd - Damage.vecSrc).Normalize(), &Damage.outTraceResult, Damage.iDamageType);
 		}

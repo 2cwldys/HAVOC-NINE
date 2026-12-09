@@ -40,6 +40,8 @@ public:
 	bool m_bH9Body = false;
 	// H9 adventure: a figure of the character screen, in front of the view (ms/ms_charsel_figure.cpp)
 	bool StudioDrawMSFigure(int flags);
+	// H9: a severed limb (h9_gore.cpp, cl_h9_gore)
+	bool StudioDrawLimb(int flags);
 
 public:
 	// Local interfaces

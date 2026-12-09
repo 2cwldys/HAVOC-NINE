@@ -32,6 +32,7 @@ void MSAbility_Dealt(CBasePlayer *pPlayer, float flDealt);								  // the super
 float MSShield_Absorb(CBasePlayer *pPlayer, float Damage);								  // shield.h: what is left for the health
 float MSDifficulty_DamageToPlayer();													  // difficulty.cpp: msscript_difficulty
 float MSDifficulty_HitOnMonster(CMSMonster *pMonster);
+void MSGore_Hit(CMSMonster *pMonster, entvars_t *pevInflictor, entvars_t *pevAttacker, TraceResult *ptr, const Vector *pDir, float flDamage, int bitsDamageType); // gore.cpp
 #include "eventlog.h" // MSHitLog_: the player's own hits, told in the event log
 #include "hitmath.h"  // CRIT_WEAPON_MULT
 
@@ -195,6 +196,7 @@ static void __fastcall Hook_TraceAttack(void *pThis, void *, entvars_t *pevAttac
 			MSHitLog_Flush(pMonster);
 	}
 	float HPBefore = pMonster->pev->health;
+	MSGore_Hit(pMonster, pevAttacker, pevAttacker, ptr, &Dir, flDealt, bitsDamageType);
 	ApplyMultiDamage(pevAttacker, pevAttacker);
 	ALERT(at_console, "msscript: %s hit by %s for %.0f (TS's %.0f, %s%s): hp %.0f -> %.0f\n", pMonster->DisplayName(), pevAttacker ? STRING(pevAttacker->netname) : "?", flDamage, TSDamage,
 		Damage.sDamageType.c_str(), Crit ? ", critical" : "", HPBefore, pMonster->pev->health);
@@ -221,6 +223,7 @@ static bool __fastcall Hook_TakeDamage(void *pThis, void *, entvars_t *pevInflic
 		if (flDamage >= pMonster->pev->health)
 			MSHitLog_Flush(pMonster);
 	}
+	MSGore_Hit(pMonster, pevInflictor, pevAttacker, NULL, NULL, flDamage, bitsDamageType);
 	return pMonster->TakeDamage(pevInflictor, pevAttacker, flDamage, bitsDamageType) != 0;
 }
 
@@ -259,6 +262,7 @@ float MSHost_TypedDamage(CBasePlayer *pBy, CMSMonster *pMonster, float flDamage,
 		if (Dmg >= HPBefore)
 			MSHitLog_Flush(pMonster);
 	}
+	MSGore_Hit(pMonster, pBy ? pBy->pev : NULL, pBy ? pBy->pev : NULL, NULL, NULL, Dmg, bitsDamageType);
 	pMonster->TakeDamage(pBy ? pBy->pev : NULL, pBy ? pBy->pev : NULL, Dmg, bitsDamageType);
 	ALERT(at_console, "msscript: %s takes %.0f %s (%.0f x %.2f) from %s: hp %.0f -> %.0f\n", pMonster->DisplayName(), Dmg, pszType ? pszType : "generic", flDamage,
 		Factor, pBy ? STRING(pBy->pev->netname) : "?", HPBefore, pMonster->pev->health);

@@ -65,7 +65,9 @@ struct render_api_s
 	void* GL_LoadTextureArray;
 	void* GL_CreateTextureArray;
 	void (*GL_FreeTexture)(unsigned int texnum);
-	// the rest of the table (decals, video, GL state, files, memory) is not used
+	void* decalsAndVideo[13];
+	void (*GL_Bind)(int tmu, unsigned int texnum);
+	// the rest of the table (GL state, files, memory) is not used
 };
 struct render_interface_s;
 
@@ -82,6 +84,26 @@ extern "C" int DLLEXPORT HUD_GetRenderInterface(int version, struct render_api_s
 		return 0;
 	s_api = renderfuncs;
 	return 1;
+}
+
+// for h9_gore.cpp
+int H9Render_FindTexture(const char* name)
+{
+	return s_api != nullptr && s_api->GL_FindTexture != nullptr ? s_api->GL_FindTexture(name) : 0;
+}
+
+int H9Render_MakeTexture(const char* name, int width, int height, const void* rgba, bool clamp)
+{
+	const int TF_CLAMP = 1 << 11;
+	return s_api != nullptr && s_api->GL_CreateTexture != nullptr ? s_api->GL_CreateTexture(name, width, height, rgba, TF_HAS_ALPHA | (clamp ? TF_CLAMP : 0)) : 0;
+}
+
+bool H9Render_Bind(int texture)
+{
+	if (texture <= 0 || s_api == nullptr || s_api->GL_Bind == nullptr)
+		return false;
+	s_api->GL_Bind(0, texture);
+	return true;
 }
 
 namespace

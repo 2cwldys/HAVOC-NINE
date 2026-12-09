@@ -26,6 +26,7 @@
 #include "ts_bullets.h"     // the client bullet simulation
 #include "ts_emitter.h" // TS map fog
 #include "h9_racefx.h" // H9: the race cars' tyre marks, spray, shadow and brake lights, and the race weather
+#include "h9_gore.h" // H9: wounds, pieces and blood
 #include "h9_ctxanim.h" // H9: the contextual animations' glow
 #include "h9_carmenu.h" // H9: the rally car menu's showroom shadow
 extern IParticleMan* g_pParticleMan;
@@ -45,6 +46,7 @@ void DLLEXPORT HUD_DrawNormalTriangles()
 	// DrawOverview draws only in the map camera modes.
 	gHUD.m_Spectator.DrawOverview();
 	MSCharSel_DrawBackdrop();
+	H9Gore_DrawSolid(); // H9: wounds, pieces, blood on walls and floors (h9_gore.cpp); nothing when cl_h9_gore is 0
 }
 
 
@@ -69,6 +71,7 @@ void DLLEXPORT HUD_DrawTransparentTriangles()
 	TS_Attachments_Draw();
 	TSParticles_Update();
 	H9RaceFx_Draw(); // H9: the race's visual effects (h9_racefx.cpp); nothing when cl_h9_racefx is 0
+	H9Gore_DrawTransparent(); // H9: blood in the air
 	H9CtxAnim_DrawGlows(); // H9: the light on the wrists of the players drawn (h9_ctxanim.cpp)
 	H9CarMenu_Draw(); // H9: the car menu's showroom car's shadow (nothing while no rally menu shows a car)
 

@@ -44,6 +44,7 @@
 #include "ts_worldgun.h"  // CTSWorldGun::m_pDropper (AddToFullPack's glow for the dropper)
 #include "h9_ctxanim.h" // the contextual animations
 #include "h9_factions.h" // factions that players make
+#include "h9_gore.h" // what a body lacks
 #include "h9_rally_car.h" // H9RallyCarPrecache
 #include "h9_rally_snd.h" // H9RallySoundStop
 #include "h9_rally_srv.h" // H9RallyClientData, H9RallyIsCar
@@ -969,6 +970,7 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 	g_serveractive = 1;
 	H9CtxAnim_MapStart();
 	H9Factions_MapStart();
+	H9Gore_MapStart();
 
 	// Clients have not been initialized yet
 	for (i = 0; i < edictCount; i++)
@@ -1602,6 +1604,8 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 		state->eflags |= EFLAG_FLESH_SOUND;
 	else
 		state->eflags &= ~EFLAG_FLESH_SOUND;
+
+	state->iuser4 = H9Gore_Word(ent, 0 != player); // H9: what a body lacks (h9_gore.cpp); the entity's own iuser4 is never sent
 
 	return 1;
 }

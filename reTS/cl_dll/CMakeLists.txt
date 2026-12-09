@@ -206,6 +206,7 @@ target_sources(client PRIVATE
 	ms/objpanel.cpp
 	ms/weaponslots.cpp
 	h9_body.cpp
+	h9_gore.cpp
 	h9_gestures.cpp
 	h9_ctxanim.cpp
 	h9_travel.cpp
@@ -542,6 +543,13 @@ add_executable(windows_test EXCLUDE_FROM_ALL
 	tests/windows_test.cpp
 	h9_windows_calc.h)
 target_include_directories(windows_test PRIVATE .)
+
+# The gore without a game: the rule, the state's word, the flight, and which parts each model file gives (gore_test rules; gore_test models <folder>...);
+# and pictures of limbs, wounds and blood (gore_pic, its arguments are in the file).
+#   cmake --build <dir> --target gore_test gore_pic --config Release
+add_executable(gore_test EXCLUDE_FROM_ALL tests/gore_test.cpp tests/gore_rule_checks.h h9_gore_fly.h ../dlls/h9_gore_rule.h ../dlls/h9_gore_parts.h)
+add_executable(gore_pic EXCLUDE_FROM_ALL tests/gore_pic.cpp h9_gore_blood.h h9_gore_mesh.h h9_gore_fly.h)
+set_target_properties(gore_test gore_pic PROPERTIES CXX_STANDARD 17)
 
 # The per-gamemode key layouts' logic alone: key names against keydefs.h, bind-line parsing, press, repeat and release, held keys, the shipped files.
 #   cmake --build <dir> --target keymap_test --config Release, then run keymap_test

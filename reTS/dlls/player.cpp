@@ -30,6 +30,7 @@
 #include "player.h"
 #include "race.h"
 #include "h9_rally_srv.h"
+#include "h9_gore.h"
 #include "trains.h"
 #include "nodes.h"
 #include "weapons.h"
@@ -404,6 +405,8 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 			enc = 127.0f;
 		if (bArmoredHit)
 			enc += 128.0f;
+		if (!H9Gore_MachineHit(this, ptr->vecEndPos, vecDir, flDamage, bArmoredHit)) // H9: a droid's oil, a mech's nothing (h9_gore.cpp)
+		{
 		MESSAGE_BEGIN(MSG_PVS, gmsgTSTakeDamage, pev->origin);
 		WRITE_COORD(ptr->vecEndPos.x);
 		WRITE_COORD(ptr->vecEndPos.y);
@@ -413,6 +416,7 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 		WRITE_COORD(vecDir.z);
 		WRITE_BYTE((int)enc);
 		MESSAGE_END();
+		}
 
 		// TS body-impact sound on the victim (CHAN_BODY; bullet/BLAST only — RE mask
 		// 0x42, not DMG_CLUB): a bullet-type headshot, kevlarhit off the vest
@@ -457,6 +461,8 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 	AddMultiDamage(pevAttacker, this, flDamage, bitsDamageType);
 
 #ifndef CLIENT_DLL
+	H9Gore_Hit(this, pevAttacker, flDamage, vecDir, ptr, bitsDamageType); // H9: where it landed and how hard (h9_gore.cpp)
+
 	// dmgreport (RE @0x80842): with cheats on (as the map started) and dmgreport set, log each hit.
 	if (g_flWeaponCheat != 0 && CVAR_GET_FLOAT("dmgreport") != 0)
 		ALERT(at_console, "%s damaged %s (%f hp)\n", STRING(pevAttacker->netname), STRING(pev->netname), flDamage);
@@ -543,6 +549,9 @@ bool CBasePlayer::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, fl
 
 	// this cast to INT is critical!!! If a player ends up with 0.5 health, the engine will get that
 	// as an int (zero) and think the player is dead! (this will incite a clientside screentilt, etc)
+#ifndef CLIENT_DLL
+	H9Gore_Damage(this, pevInflictor, pevAttacker, flDamage, bitsDamageType); // H9: the blow as it counts (h9_gore.cpp)
+#endif
 	fTookDamage = CBaseMonster::TakeDamage(pevInflictor, pevAttacker, (int)flDamage, bitsDamageType);
 
 	// reset damage time countdown for each type of time based damage player just sustained
@@ -1087,6 +1096,8 @@ void CBasePlayer::Killed(entvars_t* pevAttacker, int iGib)
 	MESSAGE_BEGIN(MSG_ONE, gmsgSetFOV, NULL, pev);
 	WRITE_BYTE(0);
 	MESSAGE_END();
+
+	H9Gore_Died(this); // H9: what the killing blow takes off (h9_gore.cpp); before GibMonster, which clears the model
 
 	// The body stays solid while it lingers (shots still hit it and make it dance), and the original
 	// plays no death sound (DeathSound has no caller).

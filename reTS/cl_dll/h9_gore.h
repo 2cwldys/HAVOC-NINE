@@ -1,0 +1,30 @@
+// H9 gore on the client (h9_gore.cpp, cl_h9_gore): limbs that come off with the killing blow or from a body, burst heads, wounds, blood.
+// The server decides (dlls/h9_gore.cpp, h9_gore); with a server that has none of it nothing here runs.
+#pragma once
+
+struct cl_entity_s;
+struct model_s;
+
+void H9Gore_Init();    // CHud::Init: cl_h9_gore, the userinfo key _h9gore, the message H9Gore
+void H9Gore_VidInit(); // CHud::VidInit: the last map's are gone, the pictures are loaded
+
+// HUD_ProcessPlayerState: what a player's entity state says he lacks (the local player's own is overwritten later by his client data)
+void H9Gore_NotePlayer(int player, int word, int solid);
+
+// HUD_CreateEntities: one step of everything in the air, and the limbs into the frame
+void H9Gore_CreateEntities();
+
+// a limb H9Gore_CreateEntities added; drawn by CStudioModelRenderer::StudioDrawLimb (h9_gore.cpp)
+bool H9Gore_IsLimb(const struct cl_entity_s* ent);
+
+// Right before a model is drawn, its bones in the world: what its state says is gone is folded away, and its wounds are noted for the
+// triangles. player: whose model it is (1..), his own or his body on the ground (corpse); 0 for anything else
+void H9Gore_Pose(struct cl_entity_s* ent, struct model_s* model, void* header, float bones[][3][4], int player, bool corpse, int top, int bottom);
+
+void H9Gore_DrawSolid();       // HUD_DrawNormalTriangles: wounds, pieces, and the blood on walls and floors
+void H9Gore_DrawTransparent(); // HUD_DrawTransparentTriangles: the wounds of bodies that fade, and what is in the air
+
+// h9_hands.cpp, which has the engine's render interface: a texture of this picture (0: none), the one that has this name, and use it
+int H9Render_MakeTexture(const char* name, int width, int height, const void* rgba, bool clamp);
+int H9Render_FindTexture(const char* name);
+bool H9Render_Bind(int texture);

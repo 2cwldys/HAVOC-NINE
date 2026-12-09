@@ -30,6 +30,7 @@
 CBaseEntity *MSHost_Entity(int idx);
 void MSShield_Heal(CBasePlayer *pPlayer, float Amount); // shield.h
 float MSHost_TypedDamage(CBasePlayer *pBy, CMSMonster *pMonster, float flDamage, int bitsDamageType, const char *pszType); // tsgame.cpp
+void MSGore_Blast(const Vector &At, float flDamage, float flInner, float flOuter); // gore.cpp
 
 //
 // The numbers
@@ -465,6 +466,7 @@ static void GrenadesThink()
 		CBasePlayer *pBy = AbPlayer(g.Owner);
 		TSBoom(At);
 		Shake(At, 8.0f, 1.0f, AB_GRENADE_RADIUS * 2);
+		MSGore_Blast(At, AB_GRENADE_DAMAGE, AB_GRENADE_INNER, AB_GRENADE_RADIUS);
 		int Hit = pBy ? Blast(pBy, At, AB_GRENADE_DAMAGE, AB_GRENADE_INNER, AB_GRENADE_RADIUS, 0.0f, 0, 0, true, "fire") : 0;
 		if (MSHost_Mode() == MSMODE_RP)
 			BlastPlayers(g.pEdict, pBy, At);
@@ -634,6 +636,7 @@ static void Shockwave(CBasePlayer *pPlayer)
 	Light(At, 30, 140, 190, 255, 4, 80);
 	Shake(At, 10.0f, 1.0f, AB_SHOCK_RADIUS * 2);
 	Sound(pPlayer->edict(), CHAN_STATIC, s_SndShock);
+	MSGore_Blast(At, AB_SHOCK_DAMAGE, AB_SHOCK_INNER, AB_SHOCK_RADIUS);
 	int Hit = Blast(pPlayer, At, AB_SHOCK_DAMAGE, AB_SHOCK_INNER, AB_SHOCK_RADIUS, 0.3f, AB_SHOCK_PUSH, AB_SHOCK_LIFT, false, "lightning");
 	ALERT(at_console, "msscript: %s's shockwave, %d monster(s) hit\n", STRING(pPlayer->pev->netname), Hit);
 }

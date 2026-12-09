@@ -386,6 +386,10 @@ void CHud::Init()
 		H9Body_Init(); // H9: cl_h9_body, cl_h9_body_back, your own legs and lower body in first person (h9_body.cpp)
 	}
 	{
+		extern void H9Gore_Init();
+		H9Gore_Init(); // H9: cl_h9_gore, limbs, wounds and blood (h9_gore.cpp)
+	}
+	{
 		extern void H9Gestures_Init();
 		H9Gestures_Init(); // H9: cl_h9_gestures, the MG42's arm gestures on players' models (h9_gestures.cpp)
 	}
@@ -542,6 +546,8 @@ void CHud::VidInit()
 {
 	extern void H9BodyLook_Clear(); // StudioModelRenderer.cpp
 	H9BodyLook_Clear();
+	extern void H9Gore_VidInit(); // h9_gore.cpp
+	H9Gore_VidInit();
 	m_scrinfo.iSize = sizeof(m_scrinfo);
 	GetScreenInfo(&m_scrinfo);
 

@@ -13,6 +13,7 @@
 #include "cbase.h"
 #include "player.h"
 #include "monsters.h"
+#include "h9_gore.h"
 
 class CTSDeadCorpse : public CBaseAnimating
 {
@@ -102,5 +103,6 @@ CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime)
 	pBody->pev->animtime = pPlayer->pev->animtime;     // the anim state carries (no freeze)
 	UTIL_SetOrigin(pBody->pev, pPlayer->pev->origin);
 	UTIL_SetSize(pBody->pev, pPlayer->pev->mins, pPlayer->pev->maxs);
+	H9Gore_Corpse(pPlayer, pBody); // H9: it lacks what he lacks
 	return pBody;
 }
