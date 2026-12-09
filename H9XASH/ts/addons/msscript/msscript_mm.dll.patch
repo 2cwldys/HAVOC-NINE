@@ -18,7 +18,7 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
 Size          : 2354176 bytes
-SHA256        : E208F0EF74D683D2FB69F127F1633A10E34C70E0BD133B53640FE445B727426C
+SHA256        : 30D008AD28D52CDEED98A4E70ED287BB2C0BD227D45AE6F5DA2678F58FE27B95
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -75,3 +75,11 @@ History
     blow on a player only when the server's h9_pvp_plain is 0 (mp.dll item 41).
 
     msscript_mm.dll MD5 : 0a462207fe67f69e39b684e4c61e676c
+
+17. A player's blow on a player is TS's own (2026-12-09, after item 16)
+
+    plugin	sgame.cpp: MSHost_PlayerTakeDamage hands a blow of a player or a bot (or of what he owns) to TS as it is while the server's
+    h9_pvp_plain is 1 (mp.dll item 41): the difficulty, the character's armour, the class, the abilities and the adventure's shield weigh
+    only a monster's blow. Combat shielding takes it in TS's TakeDamage, as before.
+
+    msscript_mm.dll MD5 : 8b43e2ad1d2b7e70e52a381e0c23dbf1
