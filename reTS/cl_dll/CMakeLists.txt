@@ -353,6 +353,8 @@ target_sources(client PRIVATE
 	h9_weather_body.inl
 	h9_weather_body_calc.h
 	h9_weather_calc.h
+	h9_weather_glass.inl
+	h9_weather_glass_calc.h
 	h9_weather_ground.inl
 	h9_weather_ground_calc.h
 	h9_weather_sand.inl
@@ -516,6 +518,7 @@ add_executable(weather_ground_test EXCLUDE_FROM_ALL
 	tests/weather_ground_test.cpp
 	h9_weather_body_calc.h
 	h9_weather_calc.h
+	h9_weather_glass_calc.h
 	h9_weather_ground_calc.h)
 add_executable(weather_sand_test EXCLUDE_FROM_ALL
 	tests/weather_sand_test.cpp

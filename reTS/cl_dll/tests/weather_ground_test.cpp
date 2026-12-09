@@ -2,6 +2,7 @@
 // steps, how long a print lasts; how snow and water come to a body and leave it.
 #include "../h9_weather_ground_calc.h"
 #include "../h9_weather_body_calc.h"
+#include "../h9_weather_glass_calc.h"
 
 #include <stdio.h>
 
@@ -100,9 +101,104 @@ static void Bodies()
 	Check("the renderer's number", (p & 255) == 255 && p >> 8 == 128 && p < 65536);
 }
 
+// A house with a glass roof at 200, open ground round it, the sky at 2000.
+struct GlassHouse : Tracer
+{
+	bool whole = true;
+	static bool Under(const V3& p) { return fabsf(p.x) < 96 && fabsf(p.y) < 96; }
+	bool Trace(const V3& a, const V3& b, V3& hit, bool& sky, bool& inside) override
+	{
+		inside = false;
+		const bool up = b.z > a.z, roof = whole && Under(a) && (up ? a.z < 200 : a.z > 204);
+		hit = V3(a.x, a.y, up ? (roof ? 200.0f : 2000.0f) : (roof ? 204.0f : 0.0f));
+		sky = up && !roof;
+		return true;
+	}
+	bool Water(const V3&) override { return false; }
+};
+
+static void Glass()
+{
+	GlassHouse h;
+	static Field f;
+	f.Clear();
+	const V3 eye(10, 10, 64), in(32, 32, 100), over(32, 32, 260);
+	for (int i = 0; i < 200; i++)
+		f.Update(eye, (float)i, 8, h);
+	const bool dry = !f.Falls(in), lands = f.Falls(over) && f.At(32, 32)->floor == 204.0f;
+	Check("under whole glass it is dry, and on top of it the rain ends", dry && lands);
+	h.whole = false;
+	f.Ask(V3(-96, -96, 200), V3(96, 96, 204));
+	f.Update(eye, 300, 16, h);
+	Check("broken: the next look lets the rain in", f.Falls(in));
+	h.whole = true;
+	f.Ask(V3(-96, -96, 200), V3(96, 96, 204));
+	f.Update(eye, 301, 16, h);
+	Check("back again: dry", !f.Falls(in));
+
+	wxglass::Pane roof;
+	roof.index = 7;
+	roof.lo = V3(-96, -96, 200);
+	roof.hi = V3(96, 96, 204);
+	roof.open = true;
+	roof.flat = 1;
+	wxglass::Pane window = roof;
+	window.flat = 0;
+	window.lo = V3(0, 0, 40);
+	window.hi = V3(64, 4, 120);
+	Check("a roof lies, a window does not", roof.Lies() && !window.Lies());
+	float t = 10;
+	roof.Here(t, 0.1f, 1);
+	const int p = (int)roof.Pack(1, 0.5f, 0.25f);
+	Check("the renderer's number", (p & 255) == 255 && (p >> 8 & 255) == 128 && p >> 16 == 64 && (float)(int)roof.Pack(1, 1, 1) == 16777215.0f);
+	const int many = roof.Pieces(1), few = roof.Pieces(0.2f), pane = window.Pieces(1);
+	printf("  out of a roof of 192 by 192: %d pieces with all on it, %d with a fifth; out of a window %d\n", many, few, pane);
+	Check("more falls with more on it, little from a window, nothing from a clean one", many > few && few > 0 && pane > 0 && pane <= 5 && roof.Pieces(0) == 0);
+	Check("one lost look breaks nothing", !roof.Missing(t += 0.1f, 0.1f) && !roof.broken);
+	roof.Here(t += 0.1f, 0.1f, 1);
+	roof.Missing(t += 0.1f, 0.1f);
+	Check("gone for longer: broken, once", roof.Missing(t += 0.1f, 0.1f) && roof.broken && !roof.Missing(t += 0.1f, 0.1f) && roof.Pack(1, 1, 1) == 0);
+	window.told = t;
+	Check("what the game says shattered is broken at once", window.Missing(t + 0.05f, 0.05f));
+
+	roof.floor = 0;
+	const int n = wxglass::InHole(roof, wxglass::RAIN_THICK, 1);
+	bool inside = true, moves = false;
+	for (int k = 0; k < 400; k++)
+		for (int i = 0; i < n; i++)
+		{
+			const V3 d = wxglass::DropInHole(roof, i, 5000.0 + k * 0.01, wxglass::RAIN_SPEED, 3);
+			inside = inside && d.x >= -96 && d.x <= 96 && d.y >= -96 && d.y <= 96 && d.z >= 0 && d.z <= 200;
+			moves = moves || d.z < 60;
+		}
+	printf("  through that hole: %d drops, %d flakes, %d grains at a time\n", n, wxglass::InHole(roof, wxglass::SNOW_THICK, 1), wxglass::InHole(roof, wxglass::SAND_THICK, 1));
+	Check("the drops stay under the hole and reach the floor", n > 0 && inside && moves);
+
+	const bool back = roof.Here(t += 5, 0.1f, 1);
+	const float clean = roof.share;
+	for (int i = 0; i < 450; i++)
+		roof.Here(t += 0.1f, 0.1f, 1);
+	const float half = roof.share;
+	for (int i = 0; i < 600; i++)
+		roof.Here(t += 0.1f, 0.1f, 1);
+	Check("back: clean, half of it after 45 seconds, then all", back && clean == 0 && fabsf(half - 0.5f) < 0.02f && roof.share == 1);
+
+	float sand = 0, minute = 0;
+	for (int i = 0; i < 6000; i++)
+	{
+		sand = wxglass::SandLies(sand, 1, 0, 0.02f);
+		if (i == 2999)
+			minute = sand;
+	}
+	const float full = sand, later = wxglass::SandLies(sand, 0, 0, 120), washed = wxglass::SandLies(sand, 0, 1, 60);
+	printf("  sand in a storm: %.2f after a minute, %.2f after two; two minutes later %.2f, after a minute of rain %.2f\n", minute, full, later, washed);
+	Check("sand gathers, stays a while, and rain washes it off", minute > 0.6f && full > minute && later > 0.6f * full && washed < 0.1f);
+}
+
 int main()
 {
 	Bodies();
+	Glass();
 	float white[5], pud[5], last = -1, lastp = -1;
 	bool more = true, morep = true;
 	for (int i = 0; i < 5; i++)

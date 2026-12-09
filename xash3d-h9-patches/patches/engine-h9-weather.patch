@@ -413,7 +413,7 @@ index a6b9828..17df0c1 100644
  void R_NewRenderStudioMeshEnd( void );
  void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
-index a7af487..33d8004 100644
+index a7af487..00bfdc8 100644
 --- a/ref/gl/gl_newrender.c
 +++ b/ref/gl/gl_newrender.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -477,10 +477,13 @@ index a7af487..33d8004 100644
  	"	vec3 add = nonalb + base.rgb * albx;\n"
  	"	if (uMode.x > 0.5)\n"
  	"	{\n"
-@@ -1491,8 +1497,20 @@ static void NR_FreeFx( nr_fx_program_t *fx )
+@@ -1491,8 +1497,24 @@ static void NR_FreeFx( nr_fx_program_t *fx )
  	memset( fx, 0, sizeof( *fx ));
  }
  
++static void NR_FreePane( void );
++static qboolean NR_BuildPane( void );
++
 +// surf, split and model again with NR_GROUND, each made when a pass first asks for it
 +static nr_surface_program_t nr_ground[3];
 +static qboolean nr_ground_failed[3];
@@ -494,11 +497,12 @@ index a7af487..33d8004 100644
 +	}
 +	memset( nr_ground, 0, sizeof( nr_ground ));
 +	memset( nr_ground_failed, 0, sizeof( nr_ground_failed ));
++	NR_FreePane();
 +	R_GroundFree();
  	if( nr.surf.program )
  		pglDeleteObjectARB( nr.surf.program );
  	if( nr.model.program )
-@@ -1591,6 +1609,28 @@ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *na
+@@ -1591,6 +1613,28 @@ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *na
  	return true;
  }
  
@@ -527,7 +531,7 @@ index a7af487..33d8004 100644
  static qboolean NR_BuildPrograms( void )
  {
  
-@@ -5913,7 +5953,10 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
+@@ -5913,7 +5957,10 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
  	int maxprobes, size;
  
  	if( !NR_On( ) || !WORLDMODEL )
@@ -538,7 +542,7 @@ index a7af487..33d8004 100644
  
  	if( !FBitSet( rvp->flags, RF_DRAW_WORLD ) || FBitSet( rvp->flags, RF_DRAW_CUBEMAP|RF_DRAW_OVERVIEW|RF_ONLY_CLIENTDRAW ))
  		return;
-@@ -5942,6 +5985,14 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
+@@ -5942,6 +5989,15 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
  
  	NR_BuildPendingTextures();
  	NR_UpdateShips();
@@ -547,13 +551,14 @@ index a7af487..33d8004 100644
 +	{
 +		NR_BuildGround( 0 );
 +		NR_BuildGround( 1 );
++		NR_BuildPane();
 +	}
 +	if( R_BodiesSoon( ))
 +		NR_BuildGround( 2 );
  
  	NR_RenderShadows( rvp );
  
-@@ -7394,6 +7445,8 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+@@ -7394,6 +7450,8 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
  
  	NR_BeginPass( glass, alphatest, haslightmap );
  	NR_SetShips();
@@ -562,7 +567,7 @@ index a7af487..33d8004 100644
  	NR_ArraysBegin();
  
  	for( int i = 0; i < nr.numtex; i++ )
-@@ -7819,7 +7872,7 @@ void R_NewRenderDrawWorld( void )
+@@ -7819,7 +7877,7 @@ void R_NewRenderDrawWorld( void )
  
  	if( NR_ShadeBegin( ))
  	{
@@ -571,7 +576,7 @@ index a7af487..33d8004 100644
  		pglUseProgramObjectARB( nr.cur->program );
  		NR_SetObjectMatrix( identity );
  		nr.splitpass = true;
-@@ -7830,9 +7883,11 @@ void R_NewRenderDrawWorld( void )
+@@ -7830,15 +7888,224 @@ void R_NewRenderDrawWorld( void )
  	}
  	else
  	{
@@ -583,7 +588,220 @@ index a7af487..33d8004 100644
  	}
  	nr.numframesurfs = 0;
  
-@@ -7869,7 +7924,7 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
+ 	NR_DrawHalos();
+ }
+ 
++/*
++================
++NR_DrawPane
++
++what lies on a pane of glass (gl_nrground.c), over the glass after everything else of it is drawn. Lying and sloped panes are covered as the
++ground is, and seen from below the cover is darker: the light comes through it. On an upright pane, seen from either side, there are only
++drops and a thin line at the sill: one can always see through a window.
++================
++*/
++static struct
++{
++	GLhandleARB program;
++	GLint uObj, uEye, uFog, uPaneLight, uPane;
++	qboolean failed;
++} nr_pane;
++
++static const char nr_pane_vs[] =
++	"#version 110\n"
++	"uniform mat4 uObj;\n"
++	"varying vec3 vPos;\n"
++	"varying vec3 vN;\n"
++	"void main()\n"
++	"{\n"
++	"	gl_Position = ftransform();\n"
++	"	vPos = (uObj * gl_Vertex).xyz;\n"
++	"	vN = (uObj * vec4(gl_Normal, 0.0)).xyz;\n"
++	"}\n";
++
++static const char nr_pane_fs[] =
++	"#version 110\n"
++	"uniform vec3 uEye;\n"
++	"uniform vec4 uFog;\n"
++	"uniform vec3 uPaneLight;\n"  // the light on its upper side
++	"uniform vec4 uPane;\n"       // x the height of its lower edge
++	"varying vec3 vPos;\n"
++	"varying vec3 vN;\n"
++	NR_GROUND_DECL
++	// drops on a grid: x how much of one is here, y from its dark side to its bright one
++	"vec2 paneDrops(vec2 p, float amount)\n"
++	"{\n"
++	"	vec2 c = floor(p);\n"
++	"	float h = gndHash(c + 17.0);\n"
++	"	vec2 d = p - c - 0.5 - 0.5 * (vec2(gndHash(c + 3.0), gndHash(c + 71.0)) - 0.5);\n"
++	"	float r = 0.10 + 0.13 * gndHash(c + 129.0);\n"
++	"	return vec2((1.0 - smoothstep(0.7 * r, r, length(d))) * step(h, amount), clamp(0.5 - d.y / r * 0.5, 0.0, 1.0));\n"
++	"}\n"
++	"void main()\n"
++	"{\n"
++	"	vec3 N = normalize(vN);\n"
++	"	float up = abs(N.z);\n"
++	"	float vdist = length(uEye - vPos);\n"
++	"	float close = 1.0 - smoothstep(250.0, 600.0, vdist);\n"
++	"	float snow = 0.0;\n"
++	"	float sand = 0.0;\n"
++	"	float film = 0.0;\n"
++	"	vec2 drop = vec2(0.0);\n"
++	"	if (up > 0.3)\n"
++	"	{\n"
++	"		float open = gndOpen(vPos + vec3(0.0, 0.0, N.z > 0.0 ? 10.0 : 20.0));\n"
++	"		float grain = gndGrain(vPos.xy);\n"
++	"		snow = gndCover(uGnd.x * open, up, grain) * min(uGnd.x * 10.0, 1.0);\n"
++	"		sand = gndCover(uGnd.z * open, up, gndGrain(vPos.yx + 311.0)) * min(uGnd.z * 10.0, 1.0) * 0.85 * (1.0 - snow);\n"
++	"		float wet = clamp(uGnd.y * open, 0.0, 1.0) * (1.0 - snow - sand);\n"
++	"		film = 0.14 * wet;\n"
++	"		drop = paneDrops(vPos.xy * 0.22, 0.75 * wet);\n"
++	"		drop.x *= 0.34 * close;\n"
++	"	}\n"
++	"	else\n"
++	"	{\n"
++	"		float open = max(gndOpen(vPos + N * 20.0), gndOpen(vPos - N * 28.0));\n"
++	"		vec2 side = normalize(vec2(-N.y, N.x) + vec2(1.0e-4, 0.0));\n"
++	"		float u = dot(vPos.xy, side);\n"
++	"		float sill = vPos.z - uPane.x;\n"
++	"		float line = (1.0 - smoothstep(0.6, 1.0, sill / (1.2 + 2.0 * gndNoise(vec2(u * 0.16, 5.0))))) * open;\n"
++	"		snow = line * min(uGnd.x * 1.6, 1.0);\n"
++	"		sand = line * min(uGnd.z * 1.6, 1.0) * (1.0 - snow);\n"
++	"		drop = paneDrops(vec2(u, vPos.z) * 0.30, 0.55 * clamp(uGnd.y, 0.0, 1.0) * open);\n"
++	"		drop.x *= 0.22 * close * (1.0 - snow - sand);\n"
++	"	}\n"
++	"	float lies = snow + sand;\n"
++	"	float a = 0.94 * lies + max(film, drop.x);\n"
++	"	if (a < 0.004)\n"
++	"		discard;\n"
++	"	vec3 body = (gndSnowColor(vPos.xy) * snow + gndSandColor(vPos.xy) * sand) / max(lies, 0.001) * uPaneLight * (N.z < -0.3 ? 0.42 : 1.0);\n"
++	"	vec3 wetc = uPaneLight * (drop.x > film ? mix(0.18, 0.95, drop.y) : 0.25);\n"
++	"	vec3 c = mix(wetc, body, 0.94 * lies / a);\n"
++	"	float fogv = 1.0;\n"
++	"	if (uFog.x > 2.5)\n"
++	"		fogv = exp(-(uFog.y * vdist) * (uFog.y * vdist));\n"
++	"	else if (uFog.x > 1.5)\n"
++	"		fogv = exp(-uFog.y * vdist);\n"
++	"	else if (uFog.x > 0.5)\n"
++	"		fogv = clamp((uFog.w - vdist) / max(uFog.w - uFog.z, 1.0), 0.0, 1.0);\n"
++	"	gl_FragColor = vec4(mix(gl_Fog.color.rgb, c, fogv), min(a, 1.0));\n"
++	"}\n";
++
++static void NR_FreePane( void )
++{
++	if( nr_pane.program )
++		pglDeleteObjectARB( nr_pane.program );
++	memset( &nr_pane, 0, sizeof( nr_pane ));
++}
++
++static qboolean NR_BuildPane( void )
++{
++	const qboolean failed = nr.failed;
++
++	if( nr_pane.program || nr_pane.failed )
++		return !nr_pane.failed;
++
++	nr_pane.program = NR_LinkEx( "glass cover", nr_pane_vs, nr_pane_fs, "#define NR_GROUND 1\n" );
++	if( !nr_pane.program )
++	{
++		nr.failed = failed; // the rest goes on without it
++		nr_pane.failed = true;
++		return false;
++	}
++	nr_pane.uObj = pglGetUniformLocationARB( nr_pane.program, "uObj" );
++	nr_pane.uEye = pglGetUniformLocationARB( nr_pane.program, "uEye" );
++	nr_pane.uFog = pglGetUniformLocationARB( nr_pane.program, "uFog" );
++	nr_pane.uPaneLight = pglGetUniformLocationARB( nr_pane.program, "uPaneLight" );
++	nr_pane.uPane = pglGetUniformLocationARB( nr_pane.program, "uPane" );
++	return true;
++}
++
++// the baked light of the pane's upper faces, as the screen shows it; of its brightest face when none looks up
++static void NR_PaneLight( const model_t *mod, vec3_t light )
++{
++	float best = -1.0f;
++
++	VectorSet( light, 0.5f, 0.5f, 0.5f );
++	for( int i = 0; i < mod->nummodelsurfaces && i < 64; i++ )
++	{
++		const msurface_t *surf = &mod->surfaces[mod->firstmodelsurface + i];
++		float up = FBitSet( surf->flags, SURF_PLANEBACK ) ? -surf->plane->normal[2] : surf->plane->normal[2], score;
++		int size, num, step, n = 0;
++		vec3_t sum = { 0.0f, 0.0f, 0.0f };
++
++		if( !surf->samples || !surf->info || surf->styles[0] == 255 || FBitSet( surf->flags, SURF_DRAWTILED|SURF_DRAWSKY|SURF_DRAWTURB ))
++			continue;
++
++		size = gEngfuncs.Mod_SampleSizeForFace( surf );
++		num = ( surf->info->lightextents[0] / size + 1 ) * ( surf->info->lightextents[1] / size + 1 );
++		step = Q_max( 1, num / 16 );
++		for( int k = 0; k < num; k += step, n++ )
++		{
++			sum[0] += surf->samples[k].r;
++			sum[1] += surf->samples[k].g;
++			sum[2] += surf->samples[k].b;
++		}
++		score = ( sum[0] + sum[1] + sum[2] ) / n + ( up > 0.3f ? 1000.0f : 0.0f );
++		if( score <= best )
++			continue;
++		best = score;
++		for( int k = 0; k < 3; k++ )
++			light[k] = NR_LightShown( sum[k] / n ) * ( gl_overbright.value ? 2.0f : 1.0f );
++	}
++}
++
++static void NR_DrawPane( cl_entity_t *e, int count )
++{
++	vec3_t cover, light;
++
++	if( !R_PaneCover( e, cover ) || !NR_BuildPane( ))
++		return;
++
++	NR_PaneLight( e->model, light );
++	pglUseProgramObjectARB( nr_pane.program );
++	R_PaneBind( nr_pane.program, cover );
++	pglUniformMatrix4fvARB( nr_pane.uObj, 1, GL_TRUE, (const GLfloat *)RI.objectMatrix );
++	pglUniform3fARB( nr_pane.uEye, RI.rvp.vieworigin[0], RI.rvp.vieworigin[1], RI.rvp.vieworigin[2] );
++	pglUniform4fvARB( nr_pane.uFog, 1, nr.fog );
++	pglUniform3fARB( nr_pane.uPaneLight, light[0], light[1], light[2] );
++	pglUniform4fARB( nr_pane.uPane, e->origin[2] + e->model->mins[2], 0.0f, 0.0f, 0.0f );
++	pglEnable( GL_BLEND );
++	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++	pglDepthMask( GL_FALSE );
++	pglDepthFunc( GL_LEQUAL );
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE );
++
++	for( int i = 0; i < count; i++ )
++	{
++		const msurface_t *surf = nr.framesurfs[i];
++		vec3_t normal;
++
++		if( FBitSet( surf->flags, SURF_DRAWTURB|SURF_DRAWSKY ))
++			continue;
++
++		VectorCopy( surf->plane->normal, normal );
++		if( FBitSet( surf->flags, SURF_PLANEBACK ))
++			VectorNegate( normal, normal );
++		pglNormal3fv( normal );
++		for( const glpoly2_t *p = surf->polys; p; p = p->next )
++		{
++			pglBegin( GL_POLYGON );
++			for( int k = 0; k < p->numverts; k++ )
++				pglVertex3fv( p->verts[k] );
++			pglEnd();
++		}
++	}
++
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
++	pglUseProgramObjectARB( 0 );
++	pglDisable( GL_BLEND );
++	pglDepthMask( GL_TRUE );
++}
++
+ /*
+ ================
+ R_NewRenderBrushBegin, R_NewRenderDrawBrush
+@@ -7869,7 +8136,7 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
  
  	nrsub_cur = NR_FindSub( e->model );
  	nrship_cur = nrsub_cur && nrsub_cur->vbo && glConfig.max_texture_coords > 4 ? NR_ShipOf( e, nrsub_cur ) : NULL;
@@ -592,15 +810,18 @@ index a7af487..33d8004 100644
  	pglUseProgramObjectARB( nr.cur->program );
  	NR_SetObjectMatrix( RI.objectMatrix );
  	if( VectorIsNull( e->angles ))
-@@ -7886,6 +7941,7 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
+@@ -7885,7 +8152,10 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
+ 
  	// what is not solid gets its light and reflection added on top, as glass
  	NR_DrawList( nr.numframesurfs, mode != kRenderNormal && mode != kRenderTransAlpha, mode == kRenderTransAlpha );
++	if( mode != kRenderNormal && mode != kRenderTransAlpha )
++		NR_DrawPane( e, nr.numframesurfs );
  	nr.numframesurfs = 0;
 +	nr.cur = &nr.surf;
  	nrsub_cur = NULL;
  	nrship_cur = NULL;
  }
-@@ -8270,6 +8326,8 @@ static struct
+@@ -8270,6 +8540,8 @@ static struct
  	int lights[NR_SURF_LIGHTS];
  	int numlights;
  	int probe;
@@ -609,7 +830,7 @@ index a7af487..33d8004 100644
  } nrm;
  
  qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
-@@ -8299,9 +8357,16 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+@@ -8299,9 +8571,16 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
  		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
  		nrm.probe = NR_FindProbe( origin, true );
  	}
@@ -626,7 +847,7 @@ index a7af487..33d8004 100644
  // false: this mesh is not drawn again (it glows, additively)
  qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname )
  {
-@@ -8324,8 +8389,10 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
+@@ -8324,8 +8603,10 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
  	if( mat == NR_MAT_LIGHT )
  		mat = NR_MAT_PLASTIC;
  
@@ -638,7 +859,7 @@ index a7af487..33d8004 100644
  	Matrix4x4_LoadIdentity( identity );
  	NR_SetObjectMatrix( identity );
  	GL_Bind( XASH_TEXTURE2, tr.grayTexture );
-@@ -8515,6 +8582,7 @@ qboolean R_NewRenderWantsSceneTarget( void ) { return false; }
+@@ -8515,6 +8796,7 @@ qboolean R_NewRenderWantsSceneTarget( void ) { return false; }
  qboolean R_NewRenderWantsHDR( void ) { return false; }
  qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel ) { (void)e; (void)viewmodel; return false; }
  qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname ) { (void)flags; (void)modelname; (void)texname; return false; }
@@ -648,12 +869,12 @@ index a7af487..33d8004 100644
  qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen )
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 0000000..aa6dc06
+index 0000000..6a038c2
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
-@@ -0,0 +1,665 @@
+@@ -0,0 +1,783 @@
 +/*
-+gl_nrground.c - h9_newrenderer: snow and water that lie on the ground
++gl_nrground.c - h9_newrenderer: snow, water and sand that lie on the ground and on glass
 +Copyright (C) 2026 Project HAVOC 9
 +
 +This program is free software: you can redistribute it and/or modify
@@ -668,7 +889,7 @@ index 0000000..aa6dc06
 +*/
 +
 +/*
-+How much lies is the game's: its client library writes h9_nr_ground_snow, _water and _rain, and h9_nr_ground_weather 1 on a map
++How much lies is the game's: its client library writes h9_nr_ground_snow, _water, _sand and _rain, and h9_nr_ground_weather 1 on a map
 +with weather (cl_dll/h9_weather_ground.inl): from then on the grid and the programs are made, before anything lies. Without
 +weather, or with h9_nr_ground or h9_newrenderer 0, nothing here is made or drawn. This file answers where:
 +
@@ -680,7 +901,9 @@ index 0000000..aa6dc06
 +               drawn into the same grid first, and a ceiling at one of them is the sky.
 +near the view  what is no part of the map (a door, a lift, a hull): GROUND_NEAR_N x GROUND_NEAR_N cells of 32 units that go
 +               along with the view, GROUND_TRACES of them asked again each frame with a trace from the sky down. What
-+               it meets more than GROUND_ROOF units over the floor is a roof, so people and cars are none.
++               it meets more than GROUND_ROOF units over the floor is a roof, so people and cars are none. Glass is one too. Where a roof
++               went away the ground gathers from then on, over GROUND_GATHER seconds; under glass that broke it begins with GROUND_FELL,
++               what fell through. One pane a frame is asked again, so that all the cells under a broken one follow at once.
 +
 +It is for the eye alone: nothing that moves or collides asks this file. h9_nr_ground_ready tells the client library that the
 +ground is drawn this way now (it draws footprints only then); the OpenGL ES and WebGL renderers have none of these.
@@ -688,6 +911,9 @@ index 0000000..aa6dc06
 +models         (h9_nr_wetmodels) client.dll keeps how much snow and water is on each body (cl_dll/h9_weather_body.inl) and leaves it in the
 +               entity's syncbase, which nothing else uses: snow + 256 * water, each a whole number up to 255. A model that is not drawn
 +               solid shows none.
++
++glass          solid brushes drawn translucent have their own amounts, again in syncbase (cl_dll/h9_weather_glass.inl): snow + 256 * water +
++               65536 * sand. gl_newrender.c draws them over the pane (NR_DrawPane).
 +*/
 +
 +#include "gl_local.h"
@@ -706,6 +932,9 @@ index 0000000..aa6dc06
 +#define GROUND_ROOF     80.0f
 +#define GROUND_UNIT     7        // the texture units: this one and the next
 +#define GROUND_PROGRAMS 8
++#define GROUND_GATHER   75.0f
++#define GROUND_FELL     0.5f
++#define GROUND_PANES    32       // panes asked in turn
 +#define GROUND_POOL     32.0f    // the floor over water; at least Ground_Under
 +
 +extern convar_t h9_newrenderer;
@@ -720,6 +949,7 @@ index 0000000..aa6dc06
 +static CVAR_DEFINE_AUTO( h9_nr_ground_weather, "0", 0, "h9_nr_ground: this map has weather (the game sets it)" );
 +static CVAR_DEFINE_AUTO( h9_nr_ground_snow, "0", 0, "h9_nr_ground: snow lying now, 0 to 1 (the game sets it)" );
 +static CVAR_DEFINE_AUTO( h9_nr_ground_water, "0", 0, "h9_nr_ground: water lying now, 0 to 1 (the game sets it)" );
++static CVAR_DEFINE_AUTO( h9_nr_ground_sand, "0", 0, "h9_nr_ground: sand lying now, 0 to 1 (the game sets it)" );
 +static CVAR_DEFINE_AUTO( h9_nr_ground_rain, "0", 0, "h9_nr_ground: rain falling now, 0 to 1 (the game sets it)" );
 +
 +typedef struct
@@ -748,7 +978,12 @@ index 0000000..aa6dc06
 +	double took;
 +
 +	GLuint tex, neartex;
-+	word near_[GROUND_NEAR_N * GROUND_NEAR_N];
++	word near_[GROUND_NEAR_N * GROUND_NEAR_N][2];       // the roof's height, 0 none; how much has gathered under the sky, 65535 all
++	int nearent[GROUND_NEAR_N * GROUND_NEAR_N];         // the pane of glass that is the roof, 0: none or something else
++	float nearbegan[GROUND_NEAR_N * GROUND_NEAR_N];     // with how much it began when the roof went; 1: all the time
++	double nearsince[GROUND_NEAR_N * GROUND_NEAR_N];
++	struct { int ent, cell; } panes[GROUND_PANES];
++	int numpanes, panenext;
 +	int nearx[GROUND_NEAR_N * GROUND_NEAR_N], neary[GROUND_NEAR_N * GROUND_NEAR_N];
 +	int nearnext;
 +	qboolean nearchanged;
@@ -767,6 +1002,7 @@ index 0000000..aa6dc06
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_weather );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_snow );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_water );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_sand );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_rain );
 +}
 +
@@ -792,7 +1028,7 @@ index 0000000..aa6dc06
 +
 +static qboolean Ground_Wanted( void )
 +{
-+	return R_GroundSoon() && ( h9_nr_ground_snow.value > 0.005f || h9_nr_ground_water.value > 0.005f );
++	return R_GroundSoon() && ( h9_nr_ground_snow.value > 0.005f || h9_nr_ground_water.value > 0.005f || h9_nr_ground_sand.value > 0.005f );
 +}
 +
 +qboolean R_GroundOn( void )
@@ -853,7 +1089,11 @@ index 0000000..aa6dc06
 +	for( int i = 0; i < g.n * g.n * GROUND_SKY; i++ )
 +		g.sky[i] = -32768;
 +	for( int i = 0; i < GROUND_NEAR_N * GROUND_NEAR_N; i++ )
++	{
 +		g.nearx[i] = g.neary[i] = 0x7fffffff;
++		g.near_[i][1] = 65535;
++		g.nearbegan[i] = 1.0f;
++	}
 +}
 +
 +// one sky face that is a ceiling: its height into every cell whose middle it is over; false: it is none
@@ -1060,7 +1300,7 @@ index 0000000..aa6dc06
 +	if( g.open )
 +	{
 +		g.tex = Ground_Texture( g.n, g.data, GL_RGBA16, GL_RGBA );
-+		g.neartex = Ground_Texture( GROUND_NEAR_N, g.near_, GL_LUMINANCE16, GL_LUMINANCE );
++		g.neartex = Ground_Texture( GROUND_NEAR_N, &g.near_[0][0], GL_LUMINANCE16_ALPHA16, GL_LUMINANCE_ALPHA );
 +	}
 +	g.ready = true;
 +	g.took += gEngfuncs.pfnTime() - start;
@@ -1114,19 +1354,31 @@ index 0000000..aa6dc06
 +what is no part of the map, near the view
 +================
 +*/
-+static qboolean Ground_Seen( int ent )
++static qboolean Ground_Glass( const cl_entity_t *e )
++{
++	return e->model && e->model->type == mod_brush && ( e->curstate.rendermode == kRenderTransTexture || e->curstate.rendermode == kRenderTransAdd );
++}
++
++// false: not seen, no roof. pane: the entity when it is of glass, else 0
++static qboolean Ground_Seen( int ent, int *pane )
 +{
 +	const physent_t *pe = gEngfuncs.EV_GetPhysent( ent );
 +	const cl_entity_t *e = pe ? CL_GetEntityByIndex( pe->info ) : NULL;
 +
-+	return e && !FBitSet( e->curstate.effects, EF_NODRAW ) && ( e->curstate.rendermode == kRenderNormal || e->curstate.renderamt >= 16 );
++	if( !e || FBitSet( e->curstate.effects, EF_NODRAW ) || ( e->curstate.rendermode != kRenderNormal && e->curstate.renderamt < 16 ))
++		return false;
++
++	*pane = Ground_Glass( e ) ? pe->info : 0;
++	return true;
 +}
 +
 +static void Ground_AskNear( int i, int cx, int cy )
 +{
 +	float x = ( cx + 0.5f ) * GROUND_NEAR, y = ( cy + 0.5f ) * GROUND_NEAR;
 +	const word *c = Ground_Cell( x, y );
-+	word roof = 0;
++	const qboolean same = g.nearx[i] == cx && g.neary[i] == cy;
++	word roof = 0, gathered = 65535;
++	int pane = 0;
 +
 +	// the stretch the view is in, else the one over it
 +	if( c && c[2] < c[3] && Ground_Unpack( c[1] ) > g.eye[2] && Ground_Unpack( c[0] ) > g.eye[2] + 256.0f )
@@ -1140,16 +1392,73 @@ index 0000000..aa6dc06
 +		{
 +			const pmtrace_t *tr = gEngfuncs.PM_TraceLine( from, to, PM_TRACELINE_PHYSENTSONLY, 2, -1 );
 +
-+			if( tr && tr->fraction < 1.0f && tr->ent > 0 && !tr->startsolid && Ground_Seen( tr->ent ))
++			if( tr && tr->fraction < 1.0f && tr->ent > 0 && !tr->startsolid && Ground_Seen( tr->ent, &pane ))
 +				roof = Ground_Pack( tr->endpos[2] );
 +		}
 +	}
 +
-+	if( g.near_[i] != roof )
++	if( roof || !same )
++		g.nearbegan[i] = 1.0f;
++	else if( g.near_[i][0] )
++	{
++		g.nearbegan[i] = g.nearent[i] ? GROUND_FELL : 0.0f;
++		g.nearsince[i] = g.time;
++	}
++	if( g.nearbegan[i] < 1.0f )
++	{
++		float a = g.nearbegan[i] + (float)( g.time - g.nearsince[i] ) / GROUND_GATHER;
++
++		if( a >= 1.0f || a < 0.0f )
++			g.nearbegan[i] = 1.0f;
++		else gathered = (word)( a * 65535.0f );
++	}
++
++	if( pane && ( !same || g.nearent[i] != pane ))
++	{
++		int k;
++
++		for( k = 0; k < g.numpanes && g.panes[k].ent != pane; k++ );
++		if( k < GROUND_PANES )
++		{
++			g.panes[k].ent = pane;
++			g.panes[k].cell = i;
++			g.numpanes = Q_max( g.numpanes, k + 1 );
++		}
++	}
++	g.nearent[i] = pane;
++
++	if( g.near_[i][0] != roof || g.near_[i][1] != gathered )
 +		g.nearchanged = true;
-+	g.near_[i] = roof;
++	g.near_[i][0] = roof;
++	g.near_[i][1] = gathered;
 +	g.nearx[i] = cx;
 +	g.neary[i] = cy;
++}
++
++// one pane a frame: whether it is still there. If not, every cell it was the roof of is asked now
++static void Ground_AskPane( void )
++{
++	int ent, cell;
++
++	if( !g.numpanes )
++		return;
++
++	g.panenext = ( g.panenext + 1 ) % g.numpanes;
++	ent = g.panes[g.panenext].ent;
++	cell = g.panes[g.panenext].cell;
++	if( g.nearent[cell] == ent )
++		Ground_AskNear( cell, g.nearx[cell], g.neary[cell] );
++	if( g.nearent[cell] == ent )
++		return;
++
++	g.panes[g.panenext] = g.panes[--g.numpanes];
++	for( int i = 0, left = 256; i < GROUND_NEAR_N * GROUND_NEAR_N && left > 0; i++ )
++	{
++		if( g.nearent[i] != ent )
++			continue;
++		Ground_AskNear( i, g.nearx[i], g.neary[i] );
++		left--;
++	}
 +}
 +
 +static void Ground_Near( void )
@@ -1158,6 +1467,7 @@ index 0000000..aa6dc06
 +	int left = GROUND_TRACES;
 +
 +	g.nearchanged = false;
++	Ground_AskPane();
 +	for( int dy = -GROUND_NEAR_N / 2; dy < GROUND_NEAR_N / 2; dy++ )
 +	{
 +		for( int dx = -GROUND_NEAR_N / 2; dx < GROUND_NEAR_N / 2; dx++ )
@@ -1172,9 +1482,11 @@ index 0000000..aa6dc06
 +				Ground_AskNear( i, cx, cy );
 +				left--;
 +			}
-+			else if( g.near_[i] )
++			else if( g.near_[i][0] || g.near_[i][1] != 65535 )
 +			{
-+				g.near_[i] = 0;
++				g.near_[i][0] = 0;
++				g.near_[i][1] = 65535;
++				g.nearent[i] = 0;
 +				g.nearchanged = true;
 +			}
 +		}
@@ -1193,7 +1505,7 @@ index 0000000..aa6dc06
 +	{
 +		pglActiveTextureARB( GL_TEXTURE0_ARB + GROUND_UNIT );
 +		pglBindTexture( GL_TEXTURE_2D, g.neartex );
-+		pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, GROUND_NEAR_N, GROUND_NEAR_N, GL_LUMINANCE, GL_UNSIGNED_SHORT, g.near_ );
++		pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, GROUND_NEAR_N, GROUND_NEAR_N, GL_LUMINANCE_ALPHA, GL_UNSIGNED_SHORT, g.near_ );
 +		pglBindTexture( GL_TEXTURE_2D, 0 );
 +		pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
 +	}
@@ -1259,7 +1571,7 @@ index 0000000..aa6dc06
 +	pglUniform4fARB( p->box, g.x, g.y, 1.0f / g.cell, 1.0f / g.n );
 +	pglUniform4fARB( p->nearbox, g.eye[0], g.eye[1], 1.0f / GROUND_NEAR, ( GROUND_NEAR_N / 2 - 2 ) * GROUND_NEAR );
 +	pglUniform4fARB( p->z, g.z, g.range, Ground_Under(), 0.0f );
-+	pglUniform4fARB( p->gnd, Ground_Value( &h9_nr_ground_snow ) * g.fade, Ground_Value( &h9_nr_ground_water ) * g.fade, 0.0f, 0.0f );
++	pglUniform4fARB( p->gnd, Ground_Value( &h9_nr_ground_snow ) * g.fade, Ground_Value( &h9_nr_ground_water ) * g.fade, Ground_Value( &h9_nr_ground_sand ) * g.fade, 0.0f );
 +
 +	pglActiveTextureARB( GL_TEXTURE0_ARB + GROUND_UNIT );
 +	pglBindTexture( GL_TEXTURE_2D, g.tex );
@@ -1296,6 +1608,31 @@ index 0000000..aa6dc06
 +	pglUniform4fARB( Ground_Program( program )->gnd, snow, water, 0.0f, 0.0f );
 +}
 +
++/*
++================
++glass
++================
++*/
++qboolean R_PaneCover( const cl_entity_t *e, vec3_t cover )
++{
++	int v;
++
++	if( !R_GroundOn() || !Ground_Glass( e ) || e->curstate.solid != SOLID_BSP || !( e->syncbase >= 1.0f && e->syncbase < 16777216.0f ))
++		return false;
++
++	v = (int)e->syncbase;
++	cover[0] = ( v & 255 ) / 255.0f * g.fade;
++	cover[1] = (( v >> 8 ) & 255 ) / 255.0f * g.fade;
++	cover[2] = ( v >> 16 ) / 255.0f * g.fade;
++	return true;
++}
++
++void R_PaneBind( GLhandleARB program, const vec3_t cover )
++{
++	R_GroundBind( program );
++	pglUniform4fARB( Ground_Program( program )->gnd, cover[0], cover[1], cover[2], 0.0f );
++}
++
 +#else // XASH_GLES
 +
 +void R_GroundRegisterCvars( void )
@@ -1315,16 +1652,18 @@ index 0000000..aa6dc06
 +qboolean R_BodiesSoon( void ) { return false; }
 +qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ) { (void)e; (void)snow; (void)water; return false; }
 +void R_BodyBind( GLhandleARB program, float snow, float water ) { (void)program; (void)snow; (void)water; }
++qboolean R_PaneCover( const cl_entity_t *e, vec3_t cover ) { (void)e; (void)cover; return false; }
++void R_PaneBind( GLhandleARB program, const vec3_t cover ) { (void)program; (void)cover; }
 +
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
 new file mode 100644
-index 0000000..547fb18
+index 0000000..99c2833
 --- /dev/null
 +++ b/ref/gl/gl_nrground.h
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,178 @@
 +/*
-+gl_nrground.h - h9_newrenderer: snow and water that lie on the ground
++gl_nrground.h - h9_newrenderer: snow, water and sand that lie on the ground and on glass
 +Copyright (C) 2026 Project HAVOC 9
 +
 +This program is free software: you can redistribute it and/or modify
@@ -1353,25 +1692,27 @@ index 0000000..547fb18
 +qboolean R_BodiesSoon( void );                      // the map has weather and models show it (h9_nr_wetmodels)
 +qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ); // what client.dll says is on this model; false: nothing
 +void R_BodyBind( GLhandleARB program, float snow, float water ); // ... for a program with NR_GROUND and NR_MODEL, which is in use
++qboolean R_PaneCover( const cl_entity_t *e, vec3_t cover );      // the snow, water and sand client.dll says are on this pane of glass; false: nothing
++void R_PaneBind( GLhandleARB program, const vec3_t cover );      // R_GroundBind with these amounts in place of the ground's
 +
 +/*
 +The parts of the shaders under NR_GROUND: gndOpen for the surfaces (gl_newrender.c) and the puddles (gl_h9water.c), the
 +other two for the surfaces and, with NR_MODEL, for the models.
 +
 +Where a face looks up and the sky is over it, snow lies in patches that close as it gets more, thinner towards a roof's
-+edge and on slopes; water darkens and smooths. On a model uGnd is its own (R_BodyBind), and the pattern goes by vS, the place on the model at
++edge and on slopes; sand does the same where no snow is, never whole; water darkens and smooths. On a model uGnd is its own (R_BodyBind), and the pattern goes by vS, the place on the model at
 +rest, so it stays on the body while that moves.
 +*/
 +#define NR_GROUND_DECL \
 +	"#ifdef NR_GROUND\n" \
 +	"#ifndef NR_MODEL\n" \
 +	"uniform sampler2D uGndMap;\n"   /* the open air over each cell, twice: its floor and its top */ \
-+	"uniform sampler2D uGndNear;\n"  /* near the view: the top of what is over the ground and no part of the map */ \
++	"uniform sampler2D uGndNear;\n"  /* near the view: r the top of what is over the ground and no part of the map, a how much has gathered since a roof went */ \
 +	"uniform vec4 uGndBox;\n"        /* xy the map's corner, z 1 / a cell, w 1 / the cells a side */ \
 +	"uniform vec4 uGndNearBox;\n"    /* xy the view, z 1 / a cell, w how far it goes */ \
 +	"uniform vec4 uGndZ;\n"          /* x the height of 0, y of 1 over it, z how far under the floor counts as on it */ \
 +	"#endif\n" \
-+	"uniform vec4 uGnd;\n"           /* x snow, y water, 0 to 1 */ \
++	"uniform vec4 uGnd;\n"           /* x snow, y water, z sand, 0 to 1 */ \
 +	"float gndHash(vec2 p)\n" \
 +	"{\n" \
 +	"	p = fract(p * vec2(0.1031, 0.1030));\n" \
@@ -1385,7 +1726,24 @@ index 0000000..547fb18
 +	"	f = f * f * (3.0 - 2.0 * f);\n" \
 +	"	return mix(mix(gndHash(i), gndHash(i + vec2(1.0, 0.0)), f.x), mix(gndHash(i + vec2(0.0, 1.0)), gndHash(i + vec2(1.0, 1.0)), f.x), f.y);\n" \
 +	"}\n" \
++	"float gndCover(float amount, float nz, float grain)\n" \
++	"{\n" \
++	"	return clamp((amount * 1.4 * smoothstep(0.35, 0.8, nz) - grain) * 3.2, 0.0, 1.0);\n" \
++	"}\n" \
 +	"#ifndef NR_MODEL\n" \
++	"float gndGrain(vec2 p)\n" \
++	"{\n" \
++	"	vec2 gp = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);\n" \
++	"	return (0.5 * gndNoise(gp * 0.019) + 0.28 * gndNoise(p * 0.083) + 0.22 * gndNoise(gp * 0.31) - 0.5) * 1.8 + 0.5;\n" \
++	"}\n" \
++	"vec3 gndSnowColor(vec2 p)\n" \
++	"{\n" \
++	"	return vec3(0.80, 0.82, 0.85) * (0.90 + 0.10 * gndNoise(p * 0.035) + 0.06 * gndNoise(p * 0.45));\n" \
++	"}\n" \
++	"vec3 gndSandColor(vec2 p)\n" \
++	"{\n" \
++	"	return vec3(0.62, 0.50, 0.35) * (0.86 + 0.12 * gndNoise(vec2(p.x * 0.05 + p.y * 0.02, p.y * 0.21)) + 0.10 * gndNoise(p * 0.9));\n" \
++	"}\n" \
 +	"float gndCell(vec2 c, float z)\n" \
 +	"{\n" \
 +	"	vec4 m = texture2D(uGndMap, (c + 0.5) * uGndBox.w) * uGndZ.y + uGndZ.x;\n" \
@@ -1393,7 +1751,8 @@ index 0000000..547fb18
 +	"}\n" \
 +	"float gndRoof(vec2 c, float z)\n" \
 +	"{\n" \
-+	"	return step(texture2D(uGndNear, (c + 0.5) / 64.0).r * uGndZ.y + uGndZ.x - 12.0, z);\n" \
++	"	vec4 m = texture2D(uGndNear, (c + 0.5) / 64.0);\n" \
++	"	return step(m.r * uGndZ.y + uGndZ.x - 12.0, z) * m.a;\n" \
 +	"}\n" \
 +	"float gndOpen(vec3 p)\n" \
 +	"{\n" \
@@ -1418,6 +1777,7 @@ index 0000000..547fb18
 +#define NR_GROUND_SURFACE \
 +	"#ifdef NR_GROUND\n" \
 +	"	float gSnow = 0.0;\n" \
++	"	float gSand = 0.0;\n" \
 +	"	float gWet = 0.0;\n" \
 +	"#ifdef NR_MODEL\n" \
 +	"	if (uMode.x < 0.5)\n" \
@@ -1434,24 +1794,26 @@ index 0000000..547fb18
 +	"		{\n" \
 +	"#ifdef NR_MODEL\n" \
 +	"			vec2 gp = vec2(vS.x + 0.6 * vS.z, vS.y - 0.5 * vS.z);\n" \
-+	"			float grain = 0.45 * gndNoise(gp * 0.22) + 0.30 * gndNoise(vec2(vS.z - 0.4 * vS.x, vS.y + 0.7 * vS.x) * 0.55) + 0.25 * gndNoise(gp * 1.9);\n" \
++	"			float grain = (0.45 * gndNoise(gp * 0.22) + 0.30 * gndNoise(vec2(vS.z - 0.4 * vS.x, vS.y + 0.7 * vS.x) * 0.55) + 0.25 * gndNoise(gp * 1.9) - 0.5) * 1.8 + 0.5;\n" \
 +	"#else\n" \
-+	"			vec2 gp = vec2(0.8 * vPos.x - 0.6 * vPos.y, 0.6 * vPos.x + 0.8 * vPos.y);\n" \
-+	"			float grain = 0.5 * gndNoise(gp * 0.019) + 0.28 * gndNoise(vPos.xy * 0.083) + 0.22 * gndNoise(gp * 0.31);\n" \
++	"			float grain = gndGrain(vPos.xy);\n" \
 +	"#endif\n" \
-+	"			grain = (grain - 0.5) * 1.8 + 0.5;\n" \
-+	"			gSnow = clamp((uGnd.x * 1.4 * open * smoothstep(0.35, 0.8, N.z) - grain) * 3.2, 0.0, 1.0) * min(uGnd.x * 10.0, 1.0);\n" \
++	"			gSnow = gndCover(uGnd.x * open, N.z, grain) * min(uGnd.x * 10.0, 1.0);\n" \
 +	"#ifdef NR_MODEL\n" \
 +	"			gSnow *= 0.88;\n" \
++	"#else\n" \
++	"			if (uGnd.z > 0.0)\n" \
++	"				gSand = gndCover(uGnd.z * open, N.z, gndGrain(vPos.yx + 311.0)) * min(uGnd.z * 10.0, 1.0) * 0.8 * (1.0 - gSnow);\n" \
 +	"#endif\n" \
-+	"			gWet = clamp(uGnd.y * 1.4 * open - 0.25 * grain, 0.0, 1.0) * (1.0 - gSnow);\n" \
-+	"			Nb = normalize(mix(Nb, N, 0.85 * gSnow));\n" \
++	"			float lies = gSnow + gSand;\n" \
++	"			gWet = clamp(uGnd.y * 1.4 * open - 0.25 * grain, 0.0, 1.0) * (1.0 - lies);\n" \
++	"			Nb = normalize(mix(Nb, N, 0.85 * lies));\n" \
 +	"			nv = clamp(dot(Nb, V), 1.0e-3, 1.0);\n" \
-+	"			rough = mix(mix(rough, min(rough, 0.40), gWet), 0.85, gSnow);\n" \
++	"			rough = mix(mix(rough, min(rough, 0.40), gWet), 0.85, lies);\n" \
 +	"			a = max(rough * rough, 0.01);\n" \
-+	"			metal *= 1.0 - gSnow;\n" \
-+	"			f0 = mix(f0, vec3(0.025), gSnow);\n" \
-+	"			matRefl = mix(max(matRefl, gWet * 0.35), 0.0, gSnow);\n" \
++	"			metal *= 1.0 - lies;\n" \
++	"			f0 = mix(f0, vec3(0.025), lies);\n" \
++	"			matRefl = mix(max(matRefl, gWet * 0.35), 0.0, lies);\n" \
 +	"		}\n" \
 +	"	}\n" \
 +	"#endif\n"
@@ -1460,17 +1822,18 @@ index 0000000..547fb18
 +// known. Snow adds what the texture lacks of white to the scene that is there, so a stain on the ground stays one.
 +#define NR_GROUND_LIGHT \
 +	"#ifdef NR_GROUND\n" \
-+	"	if (gSnow + gWet > 0.0)\n" \
++	"	if (gSnow + gSand + gWet > 0.0)\n" \
 +	"	{\n" \
 +	"#ifdef NR_MODEL\n" \
 +	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.93 + 0.07 * gndNoise(vS.xy * 0.9 + vS.z));\n" \
 +	"#else\n" \
-+	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.90 + 0.10 * gndNoise(vPos.xy * 0.035) + 0.06 * gndNoise(vPos.xy * 0.45));\n" \
++	"		vec3 snow = mix(gndSnowColor(vPos.xy), gndSandColor(vPos.xy), gSand / max(gSnow + gSand, 0.001));\n" \
 +	"#endif\n" \
++	"		float lies = gSnow + gSand;\n" \
 +	"		vec3 up = snow / max(base.rgb, vec3(0.02));\n" \
 +	"		float k = min(min(up.r, min(up.g, up.b)), 1.0);\n" \
-+	"		float g = mix(1.0 - 0.32 * gWet, k, gSnow);\n" \
-+	"		nonalb = nonalb * (1.0 - gSnow) + max(lm * keep + albx, vec3(0.0)) * (snow - base.rgb * k) * gSnow;\n" \
++	"		float g = mix(1.0 - 0.32 * gWet, k, lies);\n" \
++	"		nonalb = nonalb * (1.0 - lies) + max(lm * keep + albx, vec3(0.0)) * (snow - base.rgb * k) * lies;\n" \
 +	"		albx *= g;\n" \
 +	"		keep *= g;\n" \
 +	"	}\n" \

@@ -118,7 +118,7 @@ about the first kind:
 | 69 | `engine-h9-modellight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | with `h9_newrenderer` 1, a model's light is the one each vertex was drawn with, not one value for the whole model, and a lamp's light goes over from the lit side to the other without a step. No switch of its own. After engine-h9-shiplight.patch, whose texture coordinate it shares |
 | 70 | `mainui-h9-mainmenu.patch` | `3rdparty/mainui/menus/Main.cpp` (`ListGame`, `Think`) | the main menu lists Resume game and Disconnect only while there is a game, also when that changes with the menu open |
 | 71 | `mainui-h9-windows.patch` | `3rdparty/mainui/menus/Configuration.cpp` | Options has Reset windows, which asks and then runs the client's `h9_windows_reset` |
-| 72 | `engine-h9-weather.patch` | `ref/gl/gl_triapi.c`, `ref/gl/gl_rmain.c` (the fog), `ref/gl/gl_nrground.c`, `ref/gl/gl_nrground.h` (new), `ref/gl/gl_newrender.c`, `ref/gl/gl_h9water.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | the renderer's half of the weather (`reTS/cl_dll/h9_weather.cpp`): a fog that is drawn whatever `gl_fog` says, and with `h9_newrenderer` 1 snow, wet ground and puddles where the sky is over the ground (`h9_nr_ground`, default 1) and on people and creatures (`h9_nr_wetmodels`, default 1). After engine-h9-modellight.patch |
+| 72 | `engine-h9-weather.patch` | `ref/gl/gl_triapi.c`, `ref/gl/gl_rmain.c` (the fog), `ref/gl/gl_nrground.c`, `ref/gl/gl_nrground.h` (new), `ref/gl/gl_newrender.c`, `ref/gl/gl_h9water.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | the renderer's half of the weather (`reTS/cl_dll/h9_weather.cpp`): a fog that is drawn whatever `gl_fog` says, and with `h9_newrenderer` 1 snow, sand, wet ground and puddles where the sky is over the ground, and the same on glass (`h9_nr_ground`, default 1) and on people and creatures (`h9_nr_wetmodels`, default 1). After engine-h9-modellight.patch |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2647,6 +2647,10 @@ People and creatures, with `h9_newrenderer` 1 and `h9_nr_wetmodels` 1 (default, 
 program is made a second time with `NR_GROUND` and used only for a model with some on it. Snow lies on what faces up in the world; its pattern goes by the place on
 the model at rest, sent in texture coordinate 2, so it does not swim when the model moves. Only models drawn solid have it: none on a cloaked or translucent one, and
 none on a player's corpse, which the game draws translucent.
+
+Glass, with the same switch: a solid brush entity drawn translucent has what lies on the ground, on its flat and leaning faces; an upright pane has faint drops and a
+line at its lower edge. client.dll finds the panes and tells when one is gone or back (`reTS/cl_dll/h9_weather_glass.inl`); the ground below then gathers over 75
+seconds, as under any roof that goes away. Sand comes by `h9_nr_ground_sand`. Not seen in a game yet.
 
 Proof, in an index-only repository: it applies plainly at the end of the chain and back. Without `NR_GROUND` the shaders are those before, line for line, but for one
 local variable (`matRefl`) in place of `uMatA.y`.

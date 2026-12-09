@@ -195,6 +195,20 @@ public:
 		return c.cx == cx && c.cy == cy ? &c : nullptr;
 	}
 
+	// What stood in this box is gone, or is back: its cells are found anew, before all others.
+	void Ask(const V3& lo, const V3& hi)
+	{
+		const int x0 = (int)floorf(lo.x / SIZE), y0 = (int)floorf(lo.y / SIZE);
+		const int nx = (int)floorf(hi.x / SIZE) - x0, ny = (int)floorf(hi.y / SIZE) - y0;
+		for (int y = 0; y <= ny && y < N; y++)
+			for (int x = 0; x <= nx && x < N; x++)
+			{
+				Cell& c = m_cell[Index(x0 + x, y0 + y)];
+				if (c.cx == x0 + x && c.cy == y0 + y)
+					c = Cell();
+			}
+	}
+
 	// Finds at most `cells` cells, the unknown ones nearest to the eye first, then the known ones in turn.
 	void Update(const V3& eye, float now, int cells, Tracer& tr)
 	{

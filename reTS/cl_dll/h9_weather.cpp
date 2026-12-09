@@ -7,7 +7,8 @@
 //   3. the sounds go by how near the open air is: outside, through a door, through a roof, or not at all deep inside;
 //   4. clouds over the map's sky, the fog, the breath of people out in the cold;
 //   5. the new renderer is told how much snow and water lies, and feet leave prints in it (h9_weather_ground.inl);
-//   6. ... and how much of both is on each body (h9_weather_body.inl).
+//   6. ... and how much of both is on each body (h9_weather_body.inl);
+//   7. ... and on each pane of glass, and what falls through when it breaks (h9_weather_glass.inl).
 // Every array is fixed, nothing is allocated in a frame. The fog is the same for every player whatever his settings: only the particles can be turned down.
 #include "hud.h"
 #include "cl_util.h"
@@ -29,6 +30,7 @@
 #include "h9_weather.h"
 #include "h9_weather_body_calc.h"
 #include "h9_weather_calc.h"
+#include "h9_weather_glass_calc.h"
 #include "h9_weather_ground_calc.h"
 #include "h9_weather_sand_calc.h"
 #include "h9_weather_sky.h"
@@ -829,6 +831,7 @@ void DrawPuffs()
 #include "h9_weather_ground.inl"
 #include "h9_weather_sand.inl"
 #include "h9_weather_body.inl"
+#include "h9_weather_glass.inl"
 
 // Nothing to draw: no weather, the character screen, or a spectator's map from above (g_iUser1 5 and 6).
 bool Hidden() { return !s_have || !s_sky || MSCharSel_IsUp() || g_iUser1 >= 5; }
@@ -871,6 +874,7 @@ void Forget()
 	s_skeletons = 0;
 	ForgetGround();
 	ForgetBodies();
+	ForgetGlass();
 	ForgetSand();
 	memset(s_spr, 0, sizeof(s_spr));
 	memset(s_loop, 0, sizeof(s_loop));
@@ -964,6 +968,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 		StopSounds();
 		ForgetGround();
 		ForgetBodies();
+		ForgetGlass();
 		s_have = false;
 		return;
 	}
@@ -986,6 +991,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	SandFrame(dt, tr);
 	GroundFrame(pparams, tr);
 	BodiesFrame(pparams, tr);
+	GlassFrame(tr);
 	Sounds();
 	UpdatePuffs();
 	OwnBreath();
@@ -1117,9 +1123,13 @@ void H9Weather_Draw()
 		DrawRain(level);
 		DrawFlakes(level);
 		DrawSand(level);
+		DrawHoles();
 	}
 	if (level > 0 && !s_wet)
+	{
 		DrawFlecks();
+		DrawFallen();
+	}
 	if (s_cvBreath != nullptr && s_cvBreath->value >= 0.5f)
 		DrawPuffs();
 	tri->Color4f(1, 1, 1, 1);
@@ -1179,4 +1189,10 @@ void H9Weather_Hit(const float* point)
 {
 	if (BodiesShown())
 		HitBody(V3(point[0], point[1], point[2]));
+}
+
+void H9Weather_Shatter(const float* middle)
+{
+	if (s_have)
+		GlassShatters(V3(middle[0], middle[1], middle[2]));
 }

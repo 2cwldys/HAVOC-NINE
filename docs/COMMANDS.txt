@@ -4390,10 +4390,10 @@
                                  baked light. Nothing with h9_newrenderer 0.
                                  Live; saved. The renderer's
                                  (engine-h9-shiplight.patch)
- h9_nr_ground 0|1                with h9_newrenderer 1: the weather's snow and
-                                 water lie on the ground under the open sky,
-                                 with puddles and footprints (1); 0 leaves the
-                                 ground as it is. Nothing without weather or
+ h9_nr_ground 0|1                with h9_newrenderer 1: the weather's snow,
+                                 water and sand lie on the ground and on glass
+                                 under the open sky, with puddles and
+                                 footprints (1); 0 leaves both as they are. Nothing without weather or
                                  with h9_newrenderer 0. Live; saved. The
                                  renderer's (engine-h9-weather.patch)
  h9_nr_wetmodels 0|1             with h9_newrenderer 1: the weather's snow and

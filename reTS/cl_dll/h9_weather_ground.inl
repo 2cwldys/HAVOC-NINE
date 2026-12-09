@@ -13,9 +13,10 @@ const float WET_STEP_SPEED = 170.0f; // who goes slower is not heard in a puddle
 
 struct
 {
-	cvar_t *weather, *snow, *water, *rain, *ready;
+	cvar_t *weather, *snow, *water, *sand, *rain, *ready;
 } s_gnd; // null in a renderer without them
-float s_lieSnow = 0, s_lieWater = 0; // as they are shown
+float s_lieSnow = 0, s_lieWater = 0, s_lieSand = 0; // as they are shown
+float s_sandOut = 0; // the sand before a match makes less of it
 bool s_lieKnown = false;
 
 wxground::Print s_print[MAX_PRINTS];
@@ -27,7 +28,7 @@ int s_steps = 0;
 bool IsMatch() { return (s_msg.flags & F_MATCH) != 0; }
 bool GroundShown() { return s_gnd.ready != nullptr && s_gnd.ready->value > 0.5f; }
 
-void TellRenderer(bool here, float snow, float water, float rain)
+void TellRenderer(bool here, float snow, float water, float sand, float rain)
 {
 	if (s_gnd.weather == nullptr || s_gnd.snow == nullptr || s_gnd.water == nullptr || s_gnd.rain == nullptr)
 		return;
@@ -35,6 +36,8 @@ void TellRenderer(bool here, float snow, float water, float rain)
 	s_gnd.snow->value = snow;
 	s_gnd.water->value = water;
 	s_gnd.rain->value = rain;
+	if (s_gnd.sand != nullptr)
+		s_gnd.sand->value = sand;
 }
 
 void FindGround()
@@ -42,14 +45,15 @@ void FindGround()
 	s_gnd.weather = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_weather");
 	s_gnd.snow = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_snow");
 	s_gnd.water = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_water");
+	s_gnd.sand = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_sand");
 	s_gnd.rain = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_rain");
 	s_gnd.ready = gEngfuncs.pfnGetCvarPointer("h9_nr_ground_ready");
 }
 
 void ForgetGround()
 {
-	TellRenderer(false, 0, 0, 0);
-	s_lieSnow = s_lieWater = 0;
+	TellRenderer(false, 0, 0, 0, 0);
+	s_lieSnow = s_lieWater = s_lieSand = s_sandOut = 0;
 	s_lieKnown = false;
 	s_steps = 0;
 	for (auto& p : s_print)
@@ -170,8 +174,10 @@ void GroundFrame(const struct ref_params_s* pparams, EngineTracer& tr)
 	const float water = s_msg.lyingWater * (IsMatch() ? wxground::MATCH_LYING_WATER : 1.0f);
 	s_lieSnow = s_lieKnown ? wxground::Follow(s_lieSnow, snow, s_dt) : snow;
 	s_lieWater = s_lieKnown ? wxground::Follow(s_lieWater, water, s_dt) : water;
+	s_sandOut = s_lieKnown ? wxglass::SandLies(s_sandOut, s_now.sand, s_now.rain, s_dt) : 0.6f * s_now.sand; // who joins in a storm: it has blown for a while
+	s_lieSand = s_sandOut * (IsMatch() ? wxground::MATCH_LYING_SNOW : 1.0f);
 	s_lieKnown = true;
-	TellRenderer(true, s_lieSnow, s_lieWater, OthersFall() && s_now.rain <= 0 ? 0.0f : s_now.rain);
+	TellRenderer(true, s_lieSnow, s_lieWater, s_lieSand, OthersFall() && s_now.rain <= 0 ? 0.0f : s_now.rain);
 
 	if (!GroundShown())
 	{

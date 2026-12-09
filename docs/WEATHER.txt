@@ -14,8 +14,10 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    under a roof.
  * Nothing falls where there is a roof overhead. A map where no player can stand under the sky shows no weather. Each game finds that out from
    the map file, so nothing has to be set for it.
- * Snow and water lie on the ground, with puddles and footprints, for players with h9_newrenderer 1 (h9_nr_ground; NEW_RENDERER.txt).
+ * Snow, water and sand lie on the ground, with puddles and footprints, for players with h9_newrenderer 1 (h9_nr_ground; NEW_RENDERER.txt).
  * They gather on people and creatures too, and come off when they move or go under a roof, for players with h9_newrenderer 1 (h9_nr_wetmodels).
+ * Snow, water and sand lie on glass too, such as skylights and glass roofs (h9_newrenderer 1, h9_nr_ground). Windows only get drops and a thin line at
+   the sill. When a pane breaks, what lay on it falls down, and it rains, snows or blows in until the pane is back.
  * It works on roleplay, adventure and match maps. In the match modes fewer flakes fall and footprints last 12 seconds.
 
  The whole server:   h9_weather 1 or 0, in configs\h9_weather.cfg. The plugin's own default is 0.
@@ -44,7 +46,7 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    the map stays, and so does what the host sets by hand: h9_weather_set and h9_weather_force.
 
  To add or change a map:
-   1. Open tsddonsmxmodx\configs\h9_weather_maps.ini in a text editor.
+   1. Open ts\addons\amxmodx\configs\h9_weather_maps.ini in a text editor.
    2. Write the map's name and its words on a line of their own, with a space or a tab between them. What stands behind a semicolon is not read.
       A line for one map goes above a line with * that would fit it too.
    3. Start the map again and type  h9_weather_info  in the server's console: it says what the map can have and where that comes from. A word that is

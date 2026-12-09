@@ -22,3 +22,5 @@ void H9Weather_Draw();
 void H9Weather_Body(struct cl_entity_s* ent, const void* header, float (*bones)[3][4], bool player);
 // From TSP_BloodSpray: a blow at this place shakes the snow off whoever stands there.
 void H9Weather_Hit(const float* point);
+// From the TSFrags message: a pane of glass with its middle here has shattered.
+void H9Weather_Shatter(const float* middle);
