@@ -193,6 +193,8 @@ void Color(const float c[3], float a)
 
 // ---- traces ------------------------------------------------------------------------------------------------------------------------------------------
 
+float s_skyZ = 0; // the height of the sky last found
+
 // Against the map and whatever of brushes stands in it (doors, ships), not against people. Only between Push and Pop.
 struct EngineTracer : Tracer
 {
@@ -222,23 +224,43 @@ struct EngineTracer : Tracer
 		hit = V3(tr.endpos[0], tr.endpos[1], tr.endpos[2]);
 		if (inside)
 			return true;
-		if (tr.fraction >= 1.0f)
-			return false;
-		if (tr.ent != 0)
-			return true; // a door, a ship: a roof
-		// the sky's leaf, or on maps with the solid right behind it, its face
+		// A line goes through the sky and ends at the solid somewhere behind it, so the sky is the first of the map's faces on the way. Of a door or a ship
+		// the line ends at, only what is before it counts; of the map itself, the face it ends at too.
 		const V3 d = b - a;
-		const V3 step = d * (2.0f / (d.Len() + 0.001f));
-		Vector in(hit.x + step.x * 0.25f, hit.y + step.y * 0.25f, hit.z + step.z * 0.25f);
-		if (gEngfuncs.PM_PointContents((float*)&in, nullptr) == CONTENTS_SKY)
-			sky = true;
-		else
+		const float whole = d.Len();
+		const V3 dir = d * (1.0f / (whole + 0.001f));
+		float far = (hit - a).Len() + (tr.fraction < 1.0f && tr.ent == 0 ? 2.0f : 0.0f);
+		if (!SkyWithin(a, dir, far))
+			return tr.fraction < 1.0f;
+		sky = true;
+		// where it begins: most often as high as the last one
+		float near = 0;
+		const float guess = dir.z != 0 ? (s_skyZ - a.z) / dir.z : -1.0f;
+		if (guess > 1.0f && guess + 1.0f < far)
 		{
-			Vector s(hit.x - step.x, hit.y - step.y, hit.z - step.z), e(hit.x + step.x, hit.y + step.y, hit.z + step.z);
-			const char* tex = gEngfuncs.pEventAPI->EV_TraceTexture(tr.ent, (float*)&s, (float*)&e);
-			sky = tex != nullptr && strnicmp(tex, "sky", 3) == 0;
+			if (SkyWithin(a, dir, guess + 1.0f))
+				far = guess + 1.0f;
+			else
+				near = guess + 1.0f;
+			if (near == 0 && !SkyWithin(a, dir, guess - 1.0f))
+				near = guess - 1.0f;
 		}
+		while (far - near > 2.5f)
+		{
+			const float mid = (near + far) * 0.5f;
+			(SkyWithin(a, dir, mid) ? far : near) = mid;
+		}
+		hit = a + dir * near;
+		s_skyZ = a.z + dir.z * (near + far) * 0.5f;
 		return true;
+	}
+
+	// The first face of the map on the way from `a`, up to this far, is the sky's.
+	static bool SkyWithin(const V3& a, const V3& dir, float dist)
+	{
+		Vector s(a.x, a.y, a.z), e(a.x + dir.x * dist, a.y + dir.y * dist, a.z + dir.z * dist);
+		const char* tex = gEngfuncs.pEventAPI->EV_TraceTexture(0, (float*)&s, (float*)&e);
+		return tex != nullptr && strnicmp(tex, "sky", 3) == 0;
 	}
 
 	bool Water(const V3& p) override
@@ -1040,8 +1062,9 @@ void H9Weather_DrawClouds()
 	if (!Bind(SPR_WHITE, 0))
 		return;
 
-	const int ROWS = 10, COLS = 48;
-	static const float EL[ROWS] = {-30, -8, 1, 6, 13, 22, 33, 47, 66, 90};
+	// the renderer blends the colours between the corners (gl_rmain.c, before HUD_DrawNormalTriangles)
+	const int ROWS = 18, COLS = 96;
+	static const float EL[ROWS] = {-30, -8, 1, 3.5f, 6, 9, 13, 17, 22, 27, 33, 40, 47, 56, 66, 74, 82, 90};
 	struct P
 	{
 		V3 p;
@@ -1056,7 +1079,7 @@ void H9Weather_DrawClouds()
 		low[k] = (low[k] + 14.0f * flash) / 255.0f;
 		high[k] = (Lerp(s_high[k], l, 0.8f) * dark + 4.0f) / 255.0f;
 	}
-	const float radius = s_zmax * 0.84f;
+	const float radius = s_zmax * 1.7f; // behind everything: the renderer draws as far as 1.73 times zmax
 	for (int y = 0; y < ROWS; y++)
 	{
 		const float el = EL[y] * 0.0174533f, ce = cosf(el), se = sinf(el);

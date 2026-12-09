@@ -1841,7 +1841,7 @@ index 0000000..99c2833
 +
 +#endif // GL_NRGROUND_H
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index da1ad5e..1f72f1b 100644
+index da1ad5e..8ad4b24 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -48,12 +48,12 @@ registers a gl_fog of its own (default 0: its switch for a map's ts_fog), and th
@@ -1859,6 +1859,17 @@ index da1ad5e..1f72f1b 100644
  }
  
  void R_AllowFog( qboolean allowed )
+@@ -916,7 +916,10 @@ static void R_DrawEntitiesOnList( void )
+ 	GL_CheckForErrors();
+ 
+ 	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
++	{
++		pglShadeModel( GL_SMOOTH ); // H9: the weather's clouds have a colour at each corner; a model drawn before leaves flat shading
+ 		gEngfuncs.pfnDrawNormalTriangles();
++	}
+ 
+ 	GL_CheckForErrors();
+ 
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
 index 23b9fc6..50d7354 100644
 --- a/ref/gl/gl_studio.c
