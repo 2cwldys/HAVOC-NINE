@@ -350,6 +350,8 @@ target_sources(client PRIVATE
 	h9_keymap.h
 	h9_keymap_calc.h
 	h9_weather.h
+	h9_weather_body.inl
+	h9_weather_body_calc.h
 	h9_weather_calc.h
 	h9_weather_ground.inl
 	h9_weather_ground_calc.h
@@ -510,6 +512,7 @@ add_executable(weather_sky_test EXCLUDE_FROM_ALL
 	h9_weather_sky.h)
 add_executable(weather_ground_test EXCLUDE_FROM_ALL
 	tests/weather_ground_test.cpp
+	h9_weather_body_calc.h
 	h9_weather_calc.h
 	h9_weather_ground_calc.h)
 set_target_properties(weather_calc_test weather_sky_test weather_ground_test PROPERTIES CXX_STANDARD 17)

@@ -17,6 +17,8 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end);
 void H9Weather_DrawClouds();
 // From HUD_DrawTransparentTriangles: what falls, the splashes, the breath.
 void H9Weather_Draw();
-// From the studio renderer, with the bones of a model about to be drawn: a human out in the cold breathes. `header` is the studiohdr_t, `bones` its
+// From the studio renderer, with the bones of a model about to be drawn: a human out in the cold breathes, and snow and rain gather on him. `header` is the studiohdr_t, `bones` its
 // bones in the world. `player`: a living player's own model.
 void H9Weather_Body(struct cl_entity_s* ent, const void* header, float (*bones)[3][4], bool player);
+// From TSP_BloodSpray: a blow at this place shakes the snow off whoever stands there.
+void H9Weather_Hit(const float* point);

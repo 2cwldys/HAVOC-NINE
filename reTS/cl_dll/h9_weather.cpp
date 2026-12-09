@@ -6,7 +6,8 @@
 //   2. the drops and flakes are where the seed and the time say, and drawn where their column is open;
 //   3. the sounds go by how near the open air is: outside, through a door, through a roof, or not at all deep inside;
 //   4. clouds over the map's sky, the fog, the breath of people out in the cold;
-//   5. the new renderer is told how much snow and water lies, and feet leave prints in it (h9_weather_ground.inl).
+//   5. the new renderer is told how much snow and water lies, and feet leave prints in it (h9_weather_ground.inl);
+//   6. ... and how much of both is on each body (h9_weather_body.inl).
 // Every array is fixed, nothing is allocated in a frame. The fog is the same for every player whatever his settings: only the particles can be turned down.
 #include "hud.h"
 #include "cl_util.h"
@@ -25,6 +26,7 @@
 #include "ms/ms_charsel.h"
 
 #include "h9_weather.h"
+#include "h9_weather_body_calc.h"
 #include "h9_weather_calc.h"
 #include "h9_weather_ground_calc.h"
 #include "h9_weather_sky.h"
@@ -49,7 +51,7 @@ const int COLUMNS_IDLE = 3;    // ... while nothing does
 const int MAX_RAIN = 650;
 const int MAX_FLAKES = 900;
 const int MAX_SHEETS = 150;    // far away: pictures of many drops
-const int MAX_SPLASHES = 64;
+const int MAX_SPLASHES = 128;
 const int SPLASH_BIRTHS = 4;   // a frame, one trace each
 const int MAX_PUFFS = 96;
 const int MAX_PEOPLE = 64;
@@ -478,6 +480,7 @@ struct Splash
 	V3 pos;
 	float born = -10;
 	bool ring = false;
+	float size = 1;
 };
 Splash s_splash[MAX_SPLASHES];
 int s_splashNext = 0;
@@ -504,6 +507,7 @@ void BearSplashes(EngineTracer& tr)
 			s.pos = V3(x, y, c->floor + 0.5f);
 			s.born = s_time;
 			s.ring = true;
+			s.size = 1;
 			continue;
 		}
 		const V3 from(x, y, fminf(c->floor + 96.0f, c->top - 1.0f));
@@ -517,6 +521,7 @@ void BearSplashes(EngineTracer& tr)
 		s.pos = V3(t.endpos[0], t.endpos[1], t.endpos[2] + 0.5f);
 		s.born = s_time;
 		s.ring = false;
+		s.size = 1;
 	}
 }
 
@@ -775,7 +780,7 @@ void DrawSplashes()
 				else
 				{
 					Color(col, 0.5f * (1.0f - 0.6f * t));
-					Quad(s.pos + V3(0, 0, 2.2f), s_right * 2.6f, V3(0, 0, 2.2f));
+					Quad(s.pos + V3(0, 0, 2.2f * s.size), s_right * (2.6f * s.size), V3(0, 0, 2.2f * s.size));
 				}
 			}
 			if (begun)
@@ -813,6 +818,7 @@ void DrawPuffs()
 }
 
 #include "h9_weather_ground.inl"
+#include "h9_weather_body.inl"
 
 // Nothing to draw: no weather, the character screen, or a spectator's map from above (g_iUser1 5 and 6).
 bool Hidden() { return !s_have || !s_sky || MSCharSel_IsUp() || g_iUser1 >= 5; }
@@ -854,6 +860,7 @@ void Forget()
 		p = Person();
 	s_skeletons = 0;
 	ForgetGround();
+	ForgetBodies();
 	memset(s_spr, 0, sizeof(s_spr));
 	memset(s_loop, 0, sizeof(s_loop));
 }
@@ -893,6 +900,7 @@ void H9Weather_Init()
 void H9Weather_VidInit()
 {
 	FindGround();
+	FindBodies();
 	// the window has another size: the same map goes on, only what the engine gave is given anew
 	const char* level = gEngfuncs.pfnGetLevelName();
 	const float now = gEngfuncs.GetClientTime();
@@ -944,6 +952,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	{
 		StopSounds();
 		ForgetGround();
+		ForgetBodies();
 		s_have = false;
 		return;
 	}
@@ -964,6 +973,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	Listen(tr);
 	BearSplashes(tr);
 	GroundFrame(pparams, tr);
+	BodiesFrame(pparams, tr);
 	Sounds();
 	UpdatePuffs();
 	OwnBreath();
@@ -1095,6 +1105,8 @@ void H9Weather_Draw()
 		DrawRain(level);
 		DrawFlakes(level);
 	}
+	if (level > 0 && !s_wet)
+		DrawFlecks();
 	if (s_cvBreath != nullptr && s_cvBreath->value >= 0.5f)
 		DrawPuffs();
 	tri->Color4f(1, 1, 1, 1);
@@ -1105,6 +1117,7 @@ void H9Weather_Draw()
 void H9Weather_Body(struct cl_entity_s* ent, const void* header, float (*bones)[3][4], bool player)
 {
 	GroundBody(ent, player);
+	CoverBody(ent, header, bones, player);
 	const float show = BreathNow();
 	if (show <= 0 || ent == nullptr || header == nullptr || ent->index <= 0 || ent == gEngfuncs.GetViewModel())
 		return;
@@ -1147,4 +1160,10 @@ void H9Weather_Body(struct cl_entity_s* ent, const void* header, float (*bones)[
 	const V3 out(cosf(yaw), sinf(yaw), -0.1f);
 	float (*m)[4] = bones[head];
 	Breathe(*p, V3(m[0][3], m[1][3], m[2][3] + 2.5f) + out * 7.0f, out, show, false);
+}
+
+void H9Weather_Hit(const float* point)
+{
+	if (BodiesShown())
+		HitBody(V3(point[0], point[1], point[2]));
 }

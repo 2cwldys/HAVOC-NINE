@@ -400,8 +400,20 @@ index 1352026..0b1d1c4 100644
  		}
  
  		for( glpoly2_t *p = surf->polys; p; p = p->next )
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index a6b9828..17df0c1 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -412,6 +412,7 @@ const char *R_NewRenderMaterialName( int mat );
+ int R_NewRenderLightsAt( const vec3_t point, const vec3_t normal, int *out, int max );
+ qboolean R_NewRenderProbeAt( const vec3_t point, GLuint *cube, vec3_t origin, vec3_t boxmin, vec3_t boxmax );
+ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel );
++qboolean R_NewRenderStudioCover( void );
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname );
+ void R_NewRenderStudioMeshEnd( void );
+ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
-index a7af487..f9e18aa 100644
+index a7af487..33d8004 100644
 --- a/ref/gl/gl_newrender.c
 +++ b/ref/gl/gl_newrender.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -469,19 +481,19 @@ index a7af487..f9e18aa 100644
  	memset( fx, 0, sizeof( *fx ));
  }
  
-+// surf and split again with NR_GROUND, each made when a pass first asks for it
-+static nr_surface_program_t nr_ground[2];
-+static qboolean nr_ground_failed;
++// surf, split and model again with NR_GROUND, each made when a pass first asks for it
++static nr_surface_program_t nr_ground[3];
++static qboolean nr_ground_failed[3];
 +
  static void NR_FreePrograms( void )
  {
-+	for( int i = 0; i < 2; i++ )
++	for( int i = 0; i < 3; i++ )
 +	{
 +		if( nr_ground[i].program )
 +			pglDeleteObjectARB( nr_ground[i].program );
 +	}
 +	memset( nr_ground, 0, sizeof( nr_ground ));
-+	nr_ground_failed = false;
++	memset( nr_ground_failed, 0, sizeof( nr_ground_failed ));
 +	R_GroundFree();
  	if( nr.surf.program )
  		pglDeleteObjectARB( nr.surf.program );
@@ -492,16 +504,16 @@ index a7af487..f9e18aa 100644
  
 +static qboolean NR_BuildGround( int i )
 +{
-+	static const char *defines[2] = { "#define NR_GROUND 1\n", "#define NR_GROUND 1\n#define NR_SPLIT 1\n" };
++	static const char *defines[3] = { "#define NR_GROUND 1\n", "#define NR_GROUND 1\n#define NR_SPLIT 1\n", "#define NR_GROUND 1\n#define NR_MODEL 1\n" };
 +	const qboolean failed = nr.failed;
 +
-+	if( !nr_ground[i].program && !nr_ground_failed && !NR_BuildSurfaceProgram( &nr_ground[i], "ground", defines[i] ))
++	if( !nr_ground[i].program && !nr_ground_failed[i] && !NR_BuildSurfaceProgram( &nr_ground[i], i == 2 ? "wet model" : "ground", defines[i] ))
 +	{
 +		nr.failed = failed; // the rest goes on without it
-+		nr_ground_failed = true;
++		nr_ground_failed[i] = true;
 +	}
 +
-+	return !nr_ground_failed;
++	return !nr_ground_failed[i];
 +}
 +
 +// the program for a pass: sp, or while something lies on the ground the one that draws it too
@@ -526,7 +538,7 @@ index a7af487..f9e18aa 100644
  
  	if( !FBitSet( rvp->flags, RF_DRAW_WORLD ) || FBitSet( rvp->flags, RF_DRAW_CUBEMAP|RF_DRAW_OVERVIEW|RF_ONLY_CLIENTDRAW ))
  		return;
-@@ -5942,6 +5985,12 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
+@@ -5942,6 +5985,14 @@ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp )
  
  	NR_BuildPendingTextures();
  	NR_UpdateShips();
@@ -536,10 +548,12 @@ index a7af487..f9e18aa 100644
 +		NR_BuildGround( 0 );
 +		NR_BuildGround( 1 );
 +	}
++	if( R_BodiesSoon( ))
++		NR_BuildGround( 2 );
  
  	NR_RenderShadows( rvp );
  
-@@ -7394,6 +7443,8 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+@@ -7394,6 +7445,8 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
  
  	NR_BeginPass( glass, alphatest, haslightmap );
  	NR_SetShips();
@@ -548,7 +562,7 @@ index a7af487..f9e18aa 100644
  	NR_ArraysBegin();
  
  	for( int i = 0; i < nr.numtex; i++ )
-@@ -7819,7 +7870,7 @@ void R_NewRenderDrawWorld( void )
+@@ -7819,7 +7872,7 @@ void R_NewRenderDrawWorld( void )
  
  	if( NR_ShadeBegin( ))
  	{
@@ -557,7 +571,7 @@ index a7af487..f9e18aa 100644
  		pglUseProgramObjectARB( nr.cur->program );
  		NR_SetObjectMatrix( identity );
  		nr.splitpass = true;
-@@ -7830,9 +7881,11 @@ void R_NewRenderDrawWorld( void )
+@@ -7830,9 +7883,11 @@ void R_NewRenderDrawWorld( void )
  	}
  	else
  	{
@@ -569,7 +583,7 @@ index a7af487..f9e18aa 100644
  	}
  	nr.numframesurfs = 0;
  
-@@ -7869,7 +7922,7 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
+@@ -7869,7 +7924,7 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
  
  	nrsub_cur = NR_FindSub( e->model );
  	nrship_cur = nrsub_cur && nrsub_cur->vbo && glConfig.max_texture_coords > 4 ? NR_ShipOf( e, nrsub_cur ) : NULL;
@@ -578,7 +592,7 @@ index a7af487..f9e18aa 100644
  	pglUseProgramObjectARB( nr.cur->program );
  	NR_SetObjectMatrix( RI.objectMatrix );
  	if( VectorIsNull( e->angles ))
-@@ -7886,6 +7939,7 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
+@@ -7886,6 +7941,7 @@ void R_NewRenderDrawBrush( cl_entity_t *e )
  	// what is not solid gets its light and reflection added on top, as glass
  	NR_DrawList( nr.numframesurfs, mode != kRenderNormal && mode != kRenderTransAlpha, mode == kRenderTransAlpha );
  	nr.numframesurfs = 0;
@@ -586,12 +600,58 @@ index a7af487..f9e18aa 100644
  	nrsub_cur = NULL;
  	nrship_cur = NULL;
  }
+@@ -8270,6 +8326,8 @@ static struct
+ 	int lights[NR_SURF_LIGHTS];
+ 	int numlights;
+ 	int probe;
++	qboolean cover;     // the weather is on this model: so much snow and water
++	float snow, water;
+ } nrm;
+ 
+ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+@@ -8299,9 +8357,16 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+ 		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
+ 		nrm.probe = NR_FindProbe( origin, true );
+ 	}
++	nrm.cover = R_BodyCover( e, &nrm.snow, &nrm.water ) && NR_BuildGround( 2 );
+ 	return true;
+ }
+ 
++// true: the pass takes the place on the model at rest as texture coordinate 2
++qboolean R_NewRenderStudioCover( void )
++{
++	return nrm.cover;
++}
++
+ // false: this mesh is not drawn again (it glows, additively)
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname )
+ {
+@@ -8324,8 +8389,10 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
+ 	if( mat == NR_MAT_LIGHT )
+ 		mat = NR_MAT_PLASTIC;
+ 
+-	nr.cur = &nr.model;
++	nr.cur = nrm.cover ? &nr_ground[2] : &nr.model;
+ 	NR_BeginPass( glass, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
++	if( nrm.cover )
++		R_BodyBind( nr.cur->program, nrm.snow, nrm.water );
+ 	Matrix4x4_LoadIdentity( identity );
+ 	NR_SetObjectMatrix( identity );
+ 	GL_Bind( XASH_TEXTURE2, tr.grayTexture );
+@@ -8515,6 +8582,7 @@ qboolean R_NewRenderWantsSceneTarget( void ) { return false; }
+ qboolean R_NewRenderWantsHDR( void ) { return false; }
+ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel ) { (void)e; (void)viewmodel; return false; }
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname ) { (void)flags; (void)modelname; (void)texname; return false; }
++qboolean R_NewRenderStudioCover( void ) { return false; }
+ void R_NewRenderStudioMeshEnd( void ) { }
+ qboolean R_NewRenderSkyMask( void ) { return false; }
+ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen )
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 0000000..f5cd43b
+index 0000000..aa6dc06
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
-@@ -0,0 +1,620 @@
+@@ -0,0 +1,665 @@
 +/*
 +gl_nrground.c - h9_newrenderer: snow and water that lie on the ground
 +Copyright (C) 2026 Project HAVOC 9
@@ -624,6 +684,10 @@ index 0000000..f5cd43b
 +
 +It is for the eye alone: nothing that moves or collides asks this file. h9_nr_ground_ready tells the client library that the
 +ground is drawn this way now (it draws footprints only then); the OpenGL ES and WebGL renderers have none of these.
++
++models         (h9_nr_wetmodels) client.dll keeps how much snow and water is on each body (cl_dll/h9_weather_body.inl) and leaves it in the
++               entity's syncbase, which nothing else uses: snow + 256 * water, each a whole number up to 255. A model that is not drawn
++               solid shows none.
 +*/
 +
 +#include "gl_local.h"
@@ -647,6 +711,8 @@ index 0000000..f5cd43b
 +extern convar_t h9_newrenderer;
 +
 +CVAR_DEFINE_AUTO( h9_nr_ground, "1", FCVAR_ARCHIVE, "h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on)" );
++
++CVAR_DEFINE_AUTO( h9_nr_wetmodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: snow and rain on people and creatures in the weather (0 off, 1 on)" );
 +
 +#if !XASH_GLES
 +
@@ -696,6 +762,7 @@ index 0000000..f5cd43b
 +void R_GroundRegisterCvars( void )
 +{
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_wetmodels );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_ready );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_weather );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_snow );
@@ -1160,7 +1227,7 @@ index 0000000..f5cd43b
 +	}
 +}
 +
-+void R_GroundBind( GLhandleARB program )
++static const ground_program_t *Ground_Program( GLhandleARB program )
 +{
 +	ground_program_t *p = NULL;
 +
@@ -1180,6 +1247,12 @@ index 0000000..f5cd43b
 +		p->z = pglGetUniformLocationARB( program, "uGndZ" );
 +		p->gnd = pglGetUniformLocationARB( program, "uGnd" );
 +	}
++	return p;
++}
++
++void R_GroundBind( GLhandleARB program )
++{
++	const ground_program_t *p = Ground_Program( program );
 +
 +	pglUniform1iARB( p->map, GROUND_UNIT );
 +	pglUniform1iARB( p->near_, GROUND_UNIT + 1 );
@@ -1195,11 +1268,40 @@ index 0000000..f5cd43b
 +	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
 +}
 +
++/*
++================
++models
++================
++*/
++qboolean R_BodiesSoon( void )
++{
++	return h9_newrenderer.value >= 1.0f && h9_nr_wetmodels.value > 0.0f && h9_nr_ground_weather.value > 0.0f;
++}
++
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water )
++{
++	int v;
++
++	if( !R_BodiesSoon() || e->curstate.rendermode != kRenderNormal || tr.blend < 1.0f || !( e->syncbase >= 1.0f && e->syncbase < 65536.0f ))
++		return false;
++
++	v = (int)e->syncbase;
++	*snow = ( v & 255 ) / 255.0f;
++	*water = ( v >> 8 ) / 255.0f;
++	return true;
++}
++
++void R_BodyBind( GLhandleARB program, float snow, float water )
++{
++	pglUniform4fARB( Ground_Program( program )->gnd, snow, water, 0.0f, 0.0f );
++}
++
 +#else // XASH_GLES
 +
 +void R_GroundRegisterCvars( void )
 +{
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_wetmodels );
 +}
 +void R_GroundFree( void ) { }
 +void R_GroundFrame( const ref_viewpass_t *rvp ) { (void)rvp; }
@@ -1210,14 +1312,17 @@ index 0000000..f5cd43b
 +qboolean R_GroundOpenAt( float x, float y, float z ) { (void)x; (void)y; (void)z; return false; }
 +qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ) { (void)mins; (void)maxs; return false; }
 +void R_GroundBind( GLhandleARB program ) { (void)program; }
++qboolean R_BodiesSoon( void ) { return false; }
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ) { (void)e; (void)snow; (void)water; return false; }
++void R_BodyBind( GLhandleARB program, float snow, float water ) { (void)program; (void)snow; (void)water; }
 +
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
 new file mode 100644
-index 0000000..d76f9ad
+index 0000000..547fb18
 --- /dev/null
 +++ b/ref/gl/gl_nrground.h
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,154 @@
 +/*
 +gl_nrground.h - h9_newrenderer: snow and water that lie on the ground
 +Copyright (C) 2026 Project HAVOC 9
@@ -1245,21 +1350,27 @@ index 0000000..d76f9ad
 +qboolean R_GroundOpenAt( float x, float y, float z ); // the sky is over this point
 +qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ); // ... over some of the floor in this box
 +void R_GroundBind( GLhandleARB program );           // the values and textures of a program with NR_GROUND, which is in use
++qboolean R_BodiesSoon( void );                      // the map has weather and models show it (h9_nr_wetmodels)
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ); // what client.dll says is on this model; false: nothing
++void R_BodyBind( GLhandleARB program, float snow, float water ); // ... for a program with NR_GROUND and NR_MODEL, which is in use
 +
 +/*
 +The parts of the shaders under NR_GROUND: gndOpen for the surfaces (gl_newrender.c) and the puddles (gl_h9water.c), the
-+other two for the surfaces alone.
++other two for the surfaces and, with NR_MODEL, for the models.
 +
 +Where a face looks up and the sky is over it, snow lies in patches that close as it gets more, thinner towards a roof's
-+edge and on slopes; water darkens and smooths.
++edge and on slopes; water darkens and smooths. On a model uGnd is its own (R_BodyBind), and the pattern goes by vS, the place on the model at
++rest, so it stays on the body while that moves.
 +*/
 +#define NR_GROUND_DECL \
 +	"#ifdef NR_GROUND\n" \
++	"#ifndef NR_MODEL\n" \
 +	"uniform sampler2D uGndMap;\n"   /* the open air over each cell, twice: its floor and its top */ \
 +	"uniform sampler2D uGndNear;\n"  /* near the view: the top of what is over the ground and no part of the map */ \
 +	"uniform vec4 uGndBox;\n"        /* xy the map's corner, z 1 / a cell, w 1 / the cells a side */ \
 +	"uniform vec4 uGndNearBox;\n"    /* xy the view, z 1 / a cell, w how far it goes */ \
 +	"uniform vec4 uGndZ;\n"          /* x the height of 0, y of 1 over it, z how far under the floor counts as on it */ \
++	"#endif\n" \
 +	"uniform vec4 uGnd;\n"           /* x snow, y water, 0 to 1 */ \
 +	"float gndHash(vec2 p)\n" \
 +	"{\n" \
@@ -1274,6 +1385,7 @@ index 0000000..d76f9ad
 +	"	f = f * f * (3.0 - 2.0 * f);\n" \
 +	"	return mix(mix(gndHash(i), gndHash(i + vec2(1.0, 0.0)), f.x), mix(gndHash(i + vec2(0.0, 1.0)), gndHash(i + vec2(1.0, 1.0)), f.x), f.y);\n" \
 +	"}\n" \
++	"#ifndef NR_MODEL\n" \
 +	"float gndCell(vec2 c, float z)\n" \
 +	"{\n" \
 +	"	vec4 m = texture2D(uGndMap, (c + 0.5) * uGndBox.w) * uGndZ.y + uGndZ.x;\n" \
@@ -1299,6 +1411,7 @@ index 0000000..d76f9ad
 +	"	}\n" \
 +	"	return o;\n" \
 +	"}\n" \
++	"#endif\n" \
 +	"#endif\n"
 +
 +// after the roughness, the metalness and F0 of the face are known; matRefl is how strongly it reflects
@@ -1306,17 +1419,31 @@ index 0000000..d76f9ad
 +	"#ifdef NR_GROUND\n" \
 +	"	float gSnow = 0.0;\n" \
 +	"	float gWet = 0.0;\n" \
++	"#ifdef NR_MODEL\n" \
++	"	if (uMode.x < 0.5)\n" \
++	"	{\n" \
++	"		float open = clamp(0.7 + 0.5 * N.z, 0.0, 1.0);\n" \
++	"#else\n" \
 +	"	if (N.z > 0.3 && uMode.x + uMode.y < 0.5)\n" \
 +	"	{\n" \
 +	"		float open = gndOpen(vPos);\n" \
 +	"		if (uShip.x > 0.0)\n" /* a ship's own faces: its outside */ \
 +	"			open *= clamp(vShip.a / uShip.x, 0.0, 1.0);\n" \
++	"#endif\n" \
 +	"		if (open > 0.0)\n" \
 +	"		{\n" \
++	"#ifdef NR_MODEL\n" \
++	"			vec2 gp = vec2(vS.x + 0.6 * vS.z, vS.y - 0.5 * vS.z);\n" \
++	"			float grain = 0.45 * gndNoise(gp * 0.22) + 0.30 * gndNoise(vec2(vS.z - 0.4 * vS.x, vS.y + 0.7 * vS.x) * 0.55) + 0.25 * gndNoise(gp * 1.9);\n" \
++	"#else\n" \
 +	"			vec2 gp = vec2(0.8 * vPos.x - 0.6 * vPos.y, 0.6 * vPos.x + 0.8 * vPos.y);\n" \
 +	"			float grain = 0.5 * gndNoise(gp * 0.019) + 0.28 * gndNoise(vPos.xy * 0.083) + 0.22 * gndNoise(gp * 0.31);\n" \
++	"#endif\n" \
 +	"			grain = (grain - 0.5) * 1.8 + 0.5;\n" \
 +	"			gSnow = clamp((uGnd.x * 1.4 * open * smoothstep(0.35, 0.8, N.z) - grain) * 3.2, 0.0, 1.0) * min(uGnd.x * 10.0, 1.0);\n" \
++	"#ifdef NR_MODEL\n" \
++	"			gSnow *= 0.88;\n" \
++	"#endif\n" \
 +	"			gWet = clamp(uGnd.y * 1.4 * open - 0.25 * grain, 0.0, 1.0) * (1.0 - gSnow);\n" \
 +	"			Nb = normalize(mix(Nb, N, 0.85 * gSnow));\n" \
 +	"			nv = clamp(dot(Nb, V), 1.0e-3, 1.0);\n" \
@@ -1335,7 +1462,11 @@ index 0000000..d76f9ad
 +	"#ifdef NR_GROUND\n" \
 +	"	if (gSnow + gWet > 0.0)\n" \
 +	"	{\n" \
++	"#ifdef NR_MODEL\n" \
++	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.93 + 0.07 * gndNoise(vS.xy * 0.9 + vS.z));\n" \
++	"#else\n" \
 +	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.90 + 0.10 * gndNoise(vPos.xy * 0.035) + 0.06 * gndNoise(vPos.xy * 0.45));\n" \
++	"#endif\n" \
 +	"		vec3 up = snow / max(base.rgb, vec3(0.02));\n" \
 +	"		float k = min(min(up.r, min(up.g, up.b)), 1.0);\n" \
 +	"		float g = mix(1.0 - 0.32 * gWet, k, gSnow);\n" \
@@ -1365,6 +1496,77 @@ index da1ad5e..1f72f1b 100644
  }
  
  void R_AllowFog( qboolean allowed )
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+index 23b9fc6..50d7354 100644
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -1982,8 +1982,55 @@ R_StudioDrawPoints
+ // H9: h9_newrenderer's pass over a mesh just drawn: the same vertices and their light, their normals in world space and a tangent frame
+ static vec3_t nr_studio_norms[MAXSTUDIOVERTS];
+ 
++// the bones of this model as its file has them at rest; kept for the last models asked for
++static const matrix3x4 *R_StudioRestBones( void )
++{
++	static struct
++	{
++		const studiohdr_t *header;
++		int length;
++		char name[64];
++		matrix3x4 bones[MAXSTUDIOBONES];
++	} rest[8];
++	static int next;
++	const mstudiobone_t *b = (const mstudiobone_t *)((const byte *)m_pStudioHeader + m_pStudioHeader->boneindex);
++	int i;
++
++	for( i = 0; i < ARRAYSIZE( rest ); i++ )
++	{
++		if( rest[i].header == m_pStudioHeader && rest[i].length == m_pStudioHeader->length && !memcmp( rest[i].name, m_pStudioHeader->name, sizeof( rest[i].name )))
++			return (const matrix3x4 *)rest[i].bones;
++	}
++
++	i = next;
++	next = ( next + 1 ) % ARRAYSIZE( rest );
++	rest[i].header = m_pStudioHeader;
++	rest[i].length = m_pStudioHeader->length;
++	memcpy( rest[i].name, m_pStudioHeader->name, sizeof( rest[i].name ));
++	for( int k = 0; k < m_pStudioHeader->numbones && k < MAXSTUDIOBONES; k++ )
++	{
++		vec3_t pos, angles;
++		vec4_t q;
++		matrix3x4 m;
++
++		VectorCopy( b[k].value, pos );
++		VectorCopy( b[k].value + 3, angles );
++		AngleQuaternion( angles, q, true );
++		Matrix3x4_FromOriginQuat( m, q, pos );
++		if( b[k].parent < 0 )
++			Matrix3x4_Copy( rest[i].bones[k], m );
++		else Matrix3x4_ConcatTransforms( rest[i].bones[k], rest[i].bones[b[k].parent], m );
++	}
++	return (const matrix3x4 *)rest[i].bones;
++}
++
+ static void R_StudioDrawNewRender( short *ptricmds, vec3_t *pstudionorms, float s, float t )
+ {
++	const qboolean cover = R_NewRenderStudioCover();
++	const qboolean weights = FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ) && m_pSubModel->blendvertinfoindex != 0;
++	const matrix3x4 *rest = cover && !weights ? R_StudioRestBones() : NULL;
++	const byte *vertbone = (const byte *)m_pStudioHeader + m_pSubModel->vertinfoindex;
++	const vec3_t *verts = (const vec3_t *)((const byte *)m_pStudioHeader + m_pSubModel->vertindex);
+ 	int i;
+ 
+ 	while(( i = *( ptricmds++ )))
+@@ -2009,6 +2056,10 @@ static void R_StudioDrawNewRender( short *ptricmds, vec3_t *pstudionorms, float
+ 			CrossProduct( n, tan, bit );
+ 
+ 			pglNormal3fv( n );
++			if( rest ) // the weather's snow goes by the place on the model, and the tangents do nothing without relief
++				Matrix3x4_VectorTransform( rest[vertbone[ptricmds[0]]], verts[ptricmds[0]], tan );
++			else if( cover )
++				VectorCopy( verts[ptricmds[0]], tan );
+ 			pglMultiTexCoord3f( GL_TEXTURE0_ARB + 2, tan[0], tan[1], tan[2] );
+ 			pglMultiTexCoord3f( GL_TEXTURE0_ARB + 3, bit[0], bit[1], bit[2] );
+ 			R_StudioSetColorArray( ptricmds, pstudionorms, light );
 diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
 index 1b9748c..15e374c 100644
 --- a/ref/gl/gl_triapi.c

@@ -1,5 +1,7 @@
-// What lies on the ground, the client's arithmetic without a game (h9_weather_ground_calc.h): how much is covered, the steps, how long a print lasts.
+// What lies on the ground and on people, the client's arithmetic without a game (h9_weather_ground_calc.h, h9_weather_body_calc.h): how much is covered, the
+// steps, how long a print lasts; how snow and water come to a body and leave it.
 #include "../h9_weather_ground_calc.h"
+#include "../h9_weather_body_calc.h"
 
 #include <stdio.h>
 
@@ -22,8 +24,85 @@ static float Life(float falling, float temp, bool match)
 	return t;
 }
 
+// Seconds of this at 50 frames a second.
+static void Live(wxbody::Body& b, float& t, V3& at, float seconds, float speed, bool open, float snow, float rain, float temp)
+{
+	b.around.snow = snow;
+	b.around.rain = rain;
+	b.around.temp = temp;
+	for (int i = 0; i < (int)(seconds * 50); i++)
+	{
+		t += 0.02f;
+		at.x += speed * 0.02f;
+		b.Go(at, t);
+		if (t - b.asked > 0.3f || !b.known)
+			b.Answer(open, t);
+	}
+}
+
+static void Bodies()
+{
+	wxbody::Body b;
+	float t = 10;
+	V3 at(0, 0, 36);
+	b.known = true; // somebody who has just come
+	Live(b, t, at, 10, 0, true, 1, 0, -5);
+	const float ten = b.cover.snow;
+	Live(b, t, at, 50, 0, true, 1, 0, -5);
+	const float minute = b.cover.snow;
+	b.flakes = 0;
+	Live(b, t, at, 10, 280, true, 1, 0, -5);
+	const float ran = b.cover.snow, flakes = b.flakes;
+	Live(b, t, at, 60, 0, true, 1, 0, -5);
+	const float frost = b.cover.snow;
+	Live(b, t, at, 60, 0, true, 0, 0, -5);
+	const float stays = b.cover.snow;
+	Live(b, t, at, 10, 0, false, 1, 0, -5);
+	const float roof10 = b.cover.snow, melted = b.cover.water;
+	Live(b, t, at, 50, 0, false, 1, 0, -5);
+	printf("  snow in a blizzard: %.2f after 10 s, %.2f after 60 s, %.2f after 10 s of running (%.0f flakes), %.2f after 10 s under a roof (water %.2f), %.2f after 60 s\n", ten, minute, ran, flakes, roof10, melted, b.cover.snow);
+	Check("it gathers, running shakes it off, the roof melts it", ten > 0.25f && minute > 0.9f && ran < 0.4f && flakes > 5 && roof10 < 0.5f * stays && b.cover.snow < 0.02f);
+	Check("in frost without snowfall it stays on one who stands", stays > frost - 0.02f);
+	Check("what melts is wet", melted > 0.1f);
+
+	Live(b, t, at, 20, 0, true, 1, 0, -5);
+	const float before = b.cover.snow;
+	for (int i = 0; i < 40; i++) // up at 250, down again
+	{
+		t += 0.02f;
+		at.z += i < 20 ? 5.0f : -5.0f;
+		b.Go(at, t);
+	}
+	printf("  a jump: %.2f to %.2f\n", before, b.cover.snow);
+	Check("a jump shakes a part off", b.cover.snow < 0.75f * before && b.cover.snow > 0.2f * before);
+	b.Go(at + V3(3000, 0, 0), t + 0.02f);
+	Check("none after a teleport", b.cover.snow == 0 && b.cover.water == 0);
+
+	at.x += 3000;
+	t += 0.02f;
+	Live(b, t, at, 10, 0, true, 0, 1, 6);
+	const float wet = b.cover.water;
+	Live(b, t, at, 60, 0, false, 0, 1, 6);
+	printf("  water in a storm: %.2f after 10 s, %.2f after a minute under a roof\n", wet, b.cover.water);
+	Check("rain wets at once and dries slowly", wet > 0.7f && b.cover.water < 0.35f * wet && b.cover.water > 0.02f);
+
+	wxbody::Cover one, many;
+	wxbody::Around a;
+	a.open = true;
+	a.snow = 0.6f;
+	one.Go(30, a);
+	for (int i = 0; i < 3000; i++)
+		many.Go(0.01f, a);
+	Check("half a minute out of sight is as half a minute in sight", fabsf(one.snow - many.snow) < 0.01f);
+	many.snow = 1;
+	many.water = 0.5f;
+	const int p = (int)many.Pack(1);
+	Check("the renderer's number", (p & 255) == 255 && p >> 8 == 128 && p < 65536);
+}
+
 int main()
 {
+	Bodies();
 	float white[5], pud[5], last = -1, lastp = -1;
 	bool more = true, morep = true;
 	for (int i = 0; i < 5; i++)
