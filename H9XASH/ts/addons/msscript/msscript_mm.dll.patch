@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2354176 bytes
-SHA256        : 30D008AD28D52CDEED98A4E70ED287BB2C0BD227D45AE6F5DA2678F58FE27B95
+Size          : 2355200 bytes
+SHA256        : 026DAC33193E1DA5F0B588758520634FDCF2885733711FD4CEE56B21C39E5CA5
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -78,8 +78,16 @@ History
 
 17. A player's blow on a player is TS's own (2026-12-09, after item 16)
 
-    plugin	sgame.cpp: MSHost_PlayerTakeDamage hands a blow of a player or a bot (or of what he owns) to TS as it is while the server's
+    plugin\tsgame.cpp: MSHost_PlayerTakeDamage hands a blow of a player or a bot (or of what he owns) to TS as it is while the server's
     h9_pvp_plain is 1 (mp.dll item 41): the difficulty, the character's armour, the class, the abilities and the adventure's shield weigh
     only a monster's blow. Combat shielding takes it in TS's TakeDamage, as before.
 
     msscript_mm.dll MD5 : 8b43e2ad1d2b7e70e52a381e0c23dbf1
+
+18. A story NPC in a player model stands on the floor, and has a plaque (2026-12-09, after item 17)
+
+    plugin\quests.cpp: a story NPC that wears a player model (whose origin is in its middle, 36 units above its feet) is raised by
+    that much, its box with it: the Minister's Envoy stood half in the steps. Other NPCs are as they were. Its noise1 says ms_talk,
+    and Apollo RP's plaque shows its name and 'press use to talk' (ARP_Core, H9_IsStoryNpc).
+
+    msscript_mm.dll MD5 : ae19e2d0e61af182ba42179870ac4673
