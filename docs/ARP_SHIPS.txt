@@ -58,6 +58,28 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
  * A SMUGGLER'S TRANSPONDER is an item of the Black Market. The Dock Master installs it in a ship that is docked at his port ("Install a
    smuggler's transponder"), for whoever has the right "Launch" and has the item with him. It is then part of the ship. While it is on, only
    the crew and the people aboard are told of the ship's landings and departures. The terminal in the cockpit switches it on and off.
+ * THE TRANSPONDER, STEP BY STEP (ARP_H9Ships.sma, "smugglers and the police"; arp_h9_ships_smuggle 1).
+     The item     "Smuggler's Transponder", sold by the Black Market for $200000 (its price never drifts: arp_h9_market_fixed holds the word
+                  Transponder). Using it only says to go to a Dock Master. A dropped one has a model of its own (arp_h9_itemmodels).
+                  It is contraband by name ("Smuggler" is in arp_h9_law_contraband), so a patrol that searches its carrier takes it and
+                  fines him like any other contraband (docs\ARP_WANTED.txt, 4).
+     Installing   At a Dock Master, with the ship docked in a bay that his port reaches and nothing happening to it, for a player with the right
+                  "Launch" who has the item with him. One item is used up, in the same database step as the ship's change, and the log says
+                  "transponder installed". A ship has one: a second is refused ("... has one already"). A fresh one is ON.
+     What it does While it is ON, ship_news tells landings ("is landing at Bay N", "has docked", "has left Bay N"), departures ("leaves for X in
+                  N seconds", "has left for X") and the other lines of a trip only to (1) every player whose character has any right in
+                  the ship (owner and crew) and (2) whoever stands inside the ship's hull on this map. Everybody else hears nothing, whatever
+                  arp_h9_ships_announce is. OFF, or with arp_h9_ships_smuggle 0, the ship is announced like any other.
+     The switch   The terminal in the cockpit has the row "Transponder: on, nobody is told where it goes / off". It is there while one is
+                  installed and arp_h9_ships_smuggle is 1; it works for the right "Launch" and is dim for everybody else.
+     Where it is  A sum in the ship's law field (1 installed, 2 on, 4 impounded). It is written with the ship (arp_h9_ship_law on a server's own
+                  books, "law" in a central ship's record), so it is the same after a restart, on another map and on another server that a
+                  ship flies to. A player's own game can switch it, never install or remove it.
+     The law      An inspector (the police, or a member of the faction that holds the town of the port) sees "A smuggler's transponder is
+                  installed" and the contraband in the hold and the crates. "Take what is illegal" destroys the transponder together with
+                  the contraband: the ship is then announced like any other, and a new one must be bought. "Impound" does the same and
+                  puts the ship away until the release fee is paid (arp_h9_ships_impound). A ship is inspected only while it is docked in a
+                  bay and nothing is happening to it; the people aboard and the crew are told who inspects and what was taken.
  * THE LAW inspects any ship that is docked at a port: Dock Master, "Police: inspect a ship". That is the police, and while a faction holds
    the town the port lies in, every member of that faction ("The law here: inspect a ship"; arp_h9_town_law 1, docs\ARP_WANTED.txt). The
    hive's starport lies in Paradise City. When the town changes hands in a siege, so does this. The people aboard and the crew are told.
@@ -83,7 +105,7 @@ The tables, in ARP's SQLite database (addons\amxmodx\data\sqlite3\arp.sq3):
    arp_h9_ship_people   who has played here: key, account, name. This is how people who are away are found
    arp_h9_ship_meta     the three letters in this database's deeds
    arp_h9_ship_log      who did what to which ship
-   arp_h9_ship_law      a sum: 1 a transponder is installed, 2 it is on, 4 impounded. No row: nothing of it
+   arp_h9_ship_law      a sum: 1 a transponder is installed, 2 it is on, 4 impounded. No row: nothing of it (what it does: section 1, "THE TRANSPONDER, STEP BY STEP")
 MySQL is not supported: without SQLite there are no ships, and the log says so.
 Two servers must not use the same database file.
 

@@ -146,7 +146,8 @@ In configs\arp\arp.cfg:
    arp_h9_law_fine 500          the fine for each thing
    arp_h9_law_take 0            1: the search takes what it fines for; arp.cfg has 1
    arp_h9_law_dealers "Black Market"                  the dealers whose goods are contraband: a piece of their names
-   arp_h9_law_contraband "Smuggler;M61 Grenade"       more contraband: pieces of item names, ; between them
+   arp_h9_law_contraband "Smuggler;M61 Grenade"       more contraband: pieces of item names, ; between them ("Smuggler" holds the Smuggler's Transponder,
+                                                      which a Dock Master installs in a ship: docs\ARP_SHIPS.txt, "THE TRANSPONDER, STEP BY STEP")
    arp_h9_law_maps ""           the maps whose shops and dealers count on every map, ; between them; arp.cfg has "h9_tsrp_hive"
 arp_h9_wanted_for and arp_h9_wanted_spare are written by the plugin for RCBot. Do not set them.
 
