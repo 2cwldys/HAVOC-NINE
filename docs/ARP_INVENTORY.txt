@@ -599,3 +599,25 @@ DEATH. On a roleplay map gear is left in the body with everything else (section 
 
 CHECKING. msscript_gear_show <player slot> prints msscript's copy of a character's gear; msscript_gear_wear <player slot> <cell> <0 to 15> sets the wear of one (a test). The commands
 between the two plugins are listed at the head of include\ApolloRP_H9Gear.inc.
+
+
+13. STORAGE AT THE BANK  (arp_h9_vault; ARP_H9Vault.sma; ORIGIN.txt item 101)
+
+Every character has a storage at the banks and ATMs. "Your storage" in their window or menu
+opens it beside the inventory, and things are dragged across as with any container. A game
+without the window has a menu. An ATM needs the ATM Card, for this as for the money.
+
+  Whose it is       the character's alone. Who picks the option at the same terminal sees his own.
+                    It is the same storage at every bank and ATM.
+  It is safe        nobody can open, search, seize or loot it. A death, jail or a patrol's search
+                    leaves it alone.
+  Its size          arp_h9_vault_slots, 32 cells, with the stack sizes of the inventory. Made
+                    smaller, it still shows and gives back everything that is in it.
+  What goes in      everything but quest items. Weapons keep their rounds, attachments and condition.
+  An item this      map does not have stays in it, is not shown, and is there again where it exists.
+
+Where it is kept: with a central character (docs\ARP_CENTRAL.txt) in the central database, as the
+container "bank" of that character, written in one step with the inventory; permanent death takes
+it with the character. Else in the table arp_h9_vault of ARP's own database, by the character's key.
+
+arp_h9_vault_list in the server's console lists the storages of the players who are here.

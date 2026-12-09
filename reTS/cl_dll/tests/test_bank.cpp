@@ -146,6 +146,14 @@ static void TestButtons()
 	To(m, State(BF_ATM | BF_FACTION | BF_ROB, 5000, 5000));
 	t = Paint(ui, m);
 	CHECK(t.find("ATM\n") == 0 && t.find("Card") == std::string::npos && Click(ui, m, BankUi::B_ROB) == "-" && Click(ui, m, BankUi::B_CARD, 0) == "-" && Click(ui, m, BankUi::B_FACTION) == "h9bank faction");
+	// the storage, at both
+	CHECK(Click(ui, m, BankUi::B_STORE) == "-" && BankUi::High(m) == 416.0f);
+	To(m, State(BF_ATM | BF_STORE, 0, 0));
+	CHECK(Click(ui, m, BankUi::B_STORE) == "h9bank store" && BankUi::High(m) == 416.0f);
+	To(m, State(BF_ATM | BF_STORE | BF_FACTION, 0, 0));
+	CHECK(Click(ui, m, BankUi::B_STORE) == "h9bank store" && Click(ui, m, BankUi::B_FACTION) == "h9bank faction" && BankUi::High(m) == 416.0f);
+	To(m, State(BF_STORE | BF_FACTION | BF_ROB, 5000, 5000));
+	CHECK(Click(ui, m, BankUi::B_STORE) == "h9bank store" && Click(ui, m, BankUi::B_FACTION) == "h9bank faction" && Click(ui, m, BankUi::B_ROB) == "h9bank rob" && BankUi::High(m) == 524.0f);
 	// the server's words, for a while
 	To(m, Msg().Byte(2).Byte(1).Str("No such sum."), 20.0f);
 	CHECK(Paint(ui, m, 21.0f).find("No such sum.") != std::string::npos && Paint(ui, m, 33.0f).find("No such sum.") == std::string::npos);
@@ -167,7 +175,7 @@ static void Drag(BankUi& ui, const BankModel& m, int x, int y, int dx, int dy, i
 static void TestPlace()
 {
 	const int screens[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 720}, {1280, 1024}, {1920, 1080}, {2560, 1080}, {3840, 2160}};
-	const int kinds[] = {0, BF_ROB, BF_FACTION | BF_ROB, BF_ATM, BF_ATM | BF_FACTION};
+	const int kinds[] = {0, BF_ROB, BF_FACTION | BF_ROB, BF_ATM, BF_ATM | BF_FACTION, BF_STORE, BF_STORE | BF_FACTION | BF_ROB, BF_ATM | BF_STORE | BF_FACTION};
 	for (auto& s : screens)
 		for (int kind : kinds)
 		{

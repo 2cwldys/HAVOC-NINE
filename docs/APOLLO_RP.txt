@@ -250,7 +250,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 100
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 101
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -565,6 +565,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     attachments, and guns are kept at leaving                                               who leaves loses the guns in his hands
     ARP_H9Homes: a storage container in every owned  arp_h9_homes (0; arp.cfg 1),           0: no containers; what is in them stays saved
     property                                         arp_h9_homes_slots (48)
+    ARP_H9Vault: every character's own storage at    arp_h9_vault (0; arp.cfg 1),           0: not offered; what is in it stays saved
+    the banks and ATMs                               arp_h9_vault_slots (32)
     ARP_H9Trash: trash cans and dumpsters are        arp_h9_trash (0; arp.cfg 1)            0: the use key does nothing on them
     searched (docs\ARP_H9_ADDITIONS.txt, 4.11)
     ARP_H9Fountains: drinking fountains on public    arp_h9_fountains (0; arp.cfg 1)        0: no fountains

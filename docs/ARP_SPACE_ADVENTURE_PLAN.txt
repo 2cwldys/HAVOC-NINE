@@ -628,19 +628,19 @@ Committed, and set in the installed configs:
   BUILT     Leaving the world counts every second on the screen, and moving stops it.
   BUILT     The faction window is moved and sized with the mouse.
   BUILT     A payday every 60 real minutes (arp_h9_payday 60). Rank pay stays off until its tests have passed.
-  BUILT     One Factions entry in /menu. The list of factions behind it is WAITING.
+  BUILT     One Factions entry in /menu.
 
-Written and being tested, not merged into this branch:
+Written after that:
 
   WAITING   Patrols: searches take what is illegal, spoken lines, no search from 4 stars on. .follow for a faction's
             bots. Hunters for who has 5 stars.
-  WAITING   The Writ of Cassus Belli (100,000): used in a town it starts a siege there. From the recruiter for his
+  BUILT     The Writ of Cassus Belli (100,000): used in a town it starts a siege there. From the recruiter for his
             faction, from black market dealers for player-made ones. Refused in the own or an allied faction's town.
-  WAITING   The list of factions behind the Factions entry: the Republic and the Insurgency first.
-  WAITING   Relations: war, neutral or friends with another faction. The red mark over an enemy's head follows them.
+  BUILT     The list of factions behind the Factions entry: the Republic and the Insurgency first.
+  BUILT     Relations: war, neutral or friends with another faction. The red mark over an enemy's head follows them.
             PROPOSED, built that way: one side declares war; friends and peace need both leaders; friends cannot
             hurt each other; the Republic and the Insurgency are always at war.
-  WAITING   The bank as a window. The owner has approved the pictures.
+  BUILT     The bank as a window (arp_h9_bank_window). The owner has approved the pictures.
   ASK       Do the Republic's or the Insurgency's soldiers attack a faction at war with them on sight?
 
 Evening of 8 December
@@ -673,7 +673,8 @@ People, trade and the law:
             wanted with the faction that holds it, but not its own members.
   BUILT     15 seconds of protection after a spawn (arp_h9_spawnprotect). PROPOSED, built that way: an attack ends it.
   BUILT     Patrols stop people a little less often (tsrp_roambots_halt 2). They do take siege writs (owner).
-  WAITING   Storage at every bank and ATM, each player's own, safe from everybody, the same on every central server.
+  BUILT     Storage at every bank and ATM, each player's own, safe from everybody, the same on every central server
+            (arp_h9_vault). PROPOSED: 32 cells. Not tried in a game yet.
   WAITING   In a siege the bots are on the sides that really attack and defend. A player-made faction's bots wear its
             model, which its leader picks in the Factions window. .follow in adventure and sieges as in other modes.
   TODO      Later (owner): a backup radio, an item that calls fighters of your faction who follow and defend you.

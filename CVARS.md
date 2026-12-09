@@ -1304,6 +1304,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `arp_h9_travel_got` | `-1` | 1 everything is written, 0 not yet, 2 nobody can travel now |
 
+#### ARP_H9Vault
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Vault.sma`. Config: `arp.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_vault` | `0` | Bank storage (ARP_H9Vault). |
+| `arp_h9_vault_slots` | `32` | 32 live, when it is opened |
+
 #### ARP_H9Wanted
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 27 cvars.

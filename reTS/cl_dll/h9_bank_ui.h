@@ -22,7 +22,8 @@ enum
 	BF_CREDITS = 2, // money has the credit sign
 	BF_FACTION = 4, // the player's faction has a bank
 	BF_ROB = 8,     // this bank can be robbed
-	BF_OPEN = 16    // the window comes up
+	BF_OPEN = 16,   // the window comes up
+	BF_STORE = 32   // the player has a storage here
 };
 
 const int CARDS = 2;
@@ -235,6 +236,7 @@ public:
 		B_OUT,
 		B_QUICK,  // arg: its place in QUICK
 		B_CARD,   // arg: 0 the ATM Card, 1 the Debit Card
+		B_STORE,
 		B_FACTION,
 		B_ROB,
 		B_CLOSE
@@ -244,8 +246,9 @@ public:
 
 	static float High(const BankModel& m)
 	{
-		const bool more = (m.flags & (BF_FACTION | BF_ROB)) != 0;
-		return m.flags & BF_ATM ? (m.flags & BF_FACTION ? 416.0f : 372.0f) : (more ? 480.0f : 436.0f);
+		const bool atm = (m.flags & BF_ATM) != 0;
+		const int more = (m.flags & BF_STORE ? 1 : 0) + (m.flags & BF_FACTION ? 1 : 0) + (!atm && (m.flags & BF_ROB) ? 1 : 0);
+		return (atm ? 372.0f : 436.0f) + (more + 1) / 2 * 44.0f;
 	}
 
 	void MouseMove(const BankModel& m, int x, int y) { WholeMove(WIDE, High(m), x, y); }
@@ -311,10 +314,18 @@ public:
 			Card(286, y + 14, "Debit Card", m, 1);
 			y += 70;
 		}
+		// two in a row
+		int n = 0;
+		auto more = [&](const char* text, Col col, int act) {
+			Button(n & 1 ? 286.0f : 28.0f, y + n / 2 * 44.0f, 246, 32, text, true, col, act);
+			n++;
+		};
+		if (m.flags & BF_STORE)
+			more("YOUR STORAGE ...", TXT, B_STORE);
 		if (m.flags & BF_FACTION)
-			Button(28, y, 246, 32, "THE FACTION'S BANK ...", true, TXT, B_FACTION);
+			more("THE FACTION'S BANK ...", TXT, B_FACTION);
 		if (!atm && (m.flags & BF_ROB))
-			Button(m.flags & BF_FACTION ? 286.0f : 28.0f, y, 246, 32, "ROB THE BANK", true, BAD, B_ROB);
+			more("ROB THE BANK", BAD, B_ROB);
 		Text(28, high - 34, "TYPE AN AMOUNT OR CLICK ONE     ESC CLOSES", DET, F11);
 	}
 
@@ -331,6 +342,7 @@ private:
 		case B_OUT: snprintf(cmd, sizeof(cmd), "h9bank %s %s", act == B_IN ? "in" : "out", arg ? "all" : typed); break;
 		case B_QUICK: snprintf(typed, sizeof(typed), "%d", QUICK[arg]); break;
 		case B_CARD: snprintf(cmd, sizeof(cmd), "h9bank buy %d", arg + 1); break;
+		case B_STORE: snprintf(cmd, sizeof(cmd), "h9bank store"); break;
 		case B_FACTION: snprintf(cmd, sizeof(cmd), "h9bank faction"); break;
 		case B_ROB: snprintf(cmd, sizeof(cmd), "h9bank rob"); break;
 		case B_CLOSE: wantClose = true; break;

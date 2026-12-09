@@ -2976,13 +2976,14 @@
  ITS CONTAINERS (docs\ARP_INVENTORY.txt).
    arp_h9_boxglow  (cvar, default 1; configs\arp\arp.cfg)
        1: containers that stay (a home's storage, a ship's crates) have a soft light in the colour above, drawn by an up-to-date HAVOC 9 game. 0: none.
-   arp_h9_homes  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
  ITS PART OF THE STORIES (docs\MSSCRIPT.txt, 8).
    arp_h9_stories  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the stories of msscript (NPCs and quests) may ask for a player's job, team and faction, and count, take and give items of Apollo RP (ARP_H9Stories). 0: every such
        question is answered with no, and no item is taken or given. msscript_stories turns the stories themselves on and off.
    arp_h9_story_ask <player> <job|team|faction|count|take|give> <count> <name>  (not typed)
        msscript asks with it; the answer is in arp_h9_story_got.
+ MORE OF ITS CONTAINERS (docs\ARP_INVENTORY.txt).
+   arp_h9_homes  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        Home storage (ARP_H9Homes). 1: a storage container stands in every property that has an owner. The owner and everybody with a key open it with the use key and put things
        in or take them out. What is in it stays there until somebody takes it out, also when the property is sold or taken back. Needs ARP's SQLite database and a storage.ini
        of the map (export-map\homespots.mjs writes it). 0: stock ARP. The plugin's own default is 0. Read when a map starts.
@@ -2990,6 +2991,13 @@
        The cells of one container.
    arp_h9_homes_list  (the server's console)
        The storage containers of the map's properties, their owners and how many stacks each holds.
+   arp_h9_vault  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Bank storage (ARP_H9Vault). 1: "Your storage" at every bank and ATM. Each character has one, the same at every terminal, and on every central server for a central character.
+       Nobody else can open, search, seize or loot it, and a death leaves it alone. 0: stock ARP; what is in it stays saved. Live.
+   arp_h9_vault_slots  (cvar, default 32; configs\arp\arp.cfg)
+       The cells of one storage, 1 to 96.
+   arp_h9_vault_list  (the server's console)
+       The players who are here and what is in the storage of each.
    arp_h9_trash  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        Trash cans and dumpsters (ARP_H9Trash). 1: the use key searches them. They hold scrap and small things (configs\arp\trash.ini says what and how often); a scrap dealer
        buys the scrap. Cans are found by their model's name on every map, dumpsters by the map's trash.ini (export-map\trashspots.mjs writes it). 0: stock ARP. The plugin's own

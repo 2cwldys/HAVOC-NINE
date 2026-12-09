@@ -4729,6 +4729,10 @@ stock inv_quest(kind)
 public H9_QuestItem(kind)
 	return inv_quest(kind) ? 1 : 0
 
+// ARP_H9Vault (callfunc): how many of an item one cell holds
+public H9Inv_Stack(kind)
+	return inv_stackmax(kind)
+
 // Item_Give: the player, the other, the item, the count
 public EventItemGive(Name[],Data[],Len)
 {

@@ -100,6 +100,7 @@ new bool:g_rekey[MAXPL]  // ARP loads him under the key of his central character
 new const KEY[] = "H9:"  // in front of a central character's key in this server's database: what it has here (its home) is never a local character's
 
 new g_state[MAXPL], g_slot[MAXPL], g_rev[MAXPL], g_inv[MAXPL], g_invRev[MAXPL]
+new g_bank[MAXPL], g_bankRev[MAXPL]   // the container of the kind bank (ARP_H9Vault), 0: he has none
 new g_cid[MAXPL][40], g_adminBits[MAXPL], g_tries[MAXPL]
 new g_names[MAXPL][SLOTS][33], g_money[MAXPL][SLOTS], g_bankm[MAXPL][SLOTS], g_where[MAXPL][SLOTS][48], g_slots[MAXPL]
 new bool:g_naming[MAXPL], g_newSlot[MAXPL]
@@ -1127,6 +1128,7 @@ apply_character(id, EzJSON:ch)
 	if (g_keep[id] == Invalid_Array)
 		g_keep[id] = ArrayCreate(64, 8)
 	ArrayClear(g_keep[id])
+	g_bank[id] = 0
 	new EzJSON:list = ezjson_object_get_value(ch, "containers")
 	if (list != EzInvalid_JSON)
 	{
@@ -1158,6 +1160,8 @@ apply_character(id, EzJSON:ch)
 					ezjson_free(items)
 				}
 			}
+			else if (equal(kind, "bank"))
+				vault_load(id, k)
 			ezjson_free(k)
 		}
 		ezjson_free(list)
@@ -1171,6 +1175,11 @@ apply_character(id, EzJSON:ch)
 	uniform_load(id, uniform, uniformModel)
 
 	guns_load(id, g_guns)
+
+	g_guns[0] = 0
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "vault_guns", EzJSONString))
+		ezjson_object_get_string(data, "vault_guns", g_guns, charsmax(g_guns))
+	vault_guns_load(id, g_guns)
 
 	new wanted[160]
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "wanted", EzJSONString))
@@ -1314,6 +1323,111 @@ fled_get(id, text[], len)
 	callfunc_push_int(len)
 	return callfunc_end()
 }
+
+// ARP_H9Vault: the character's storage at the banks, a container of its own (callfunc). What this map does not have is kept there by its name
+bool:vault_begin(const func[])
+	return runs("ARP_H9Vault.amxx") && callfunc_begin(func, "ARP_H9Vault.amxx") == 1
+
+vault_off(id)
+{
+	if (!vault_begin("H9Vault_Off"))
+		return
+	callfunc_push_int(id)
+	callfunc_end()
+}
+
+vault_load(id, EzJSON:k)
+{
+	g_bank[id] = ezjson_object_get_number(k, "id")
+	g_bankRev[id] = ezjson_object_get_number(k, "rev")
+	vault_off(id)
+	new EzJSON:items = ezjson_object_get_value(k, "items")
+	if (items != EzInvalid_JSON)
+	{
+		new n = ezjson_object_get_count(items), name[64]
+		for (new j = 0; j < n; j++)
+		{
+			ezjson_object_get_name(items, j, name, charsmax(name))
+			new num = ezjson_object_get_number(items, name)
+			if (!vault_begin("H9Vault_Put"))
+				continue
+			callfunc_push_int(id)
+			callfunc_push_str(name, false)
+			callfunc_push_int(num)
+			callfunc_end()
+		}
+		ezjson_free(items)
+	}
+	if (!vault_begin("H9Vault_On"))
+		return
+	callfunc_push_int(id)
+	callfunc_end()
+}
+
+// How many kinds are in it; -1: not known here
+vault_count(id)
+{
+	if (!g_bank[id] || !vault_begin("H9Vault_Count"))
+		return -1
+	callfunc_push_int(id)
+	return callfunc_end()
+}
+
+app_vault(id)
+{
+	new count = vault_count(id), name[64], first = 1
+	if (count < 0)
+		return
+	app_raw(",{^"id^":")
+	app_num(g_bank[id])
+	app_raw(",^"rev^":")
+	app_num(g_bankRev[id])
+	app_raw(",^"items^":{")
+	for (new r = 0; r < count; r++)
+	{
+		if (!vault_begin("H9Vault_At"))
+			continue
+		callfunc_push_int(id)
+		callfunc_push_int(r)
+		callfunc_push_array(name, sizeof(name), true)
+		callfunc_push_int(charsmax(name))
+		new num = callfunc_end()
+		if (num < 1)
+			continue
+		if (!first)
+			app_raw(",")
+		first = 0
+		app_str(name)
+		app_raw(":")
+		app_num(num)
+	}
+	app_raw("}}")
+}
+
+// ARP_H9Guns keeps the states of the weapons in it as those of a ship with the number -id
+vault_guns_load(id, const guns[])
+{
+	if (!runs("ARP_H9Guns.amxx") || callfunc_begin("H9Guns_ShipLoad", "ARP_H9Guns.amxx") != 1)
+		return
+	callfunc_push_int(-id)
+	callfunc_push_str(guns, false)
+	callfunc_end()
+}
+
+vault_guns_get(id, guns[], len)
+{
+	guns[0] = 0
+	if (vault_count(id) < 0 || !runs("ARP_H9Guns.amxx") || callfunc_begin("H9Guns_ShipText", "ARP_H9Guns.amxx") != 1)
+		return -1
+	callfunc_push_int(-id)
+	callfunc_push_array(guns, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end() > 0 ? 1 : 0
+}
+
+// ARP_H9Vault: this character is loaded, and may be changed
+public H9Central_InPlay(id)
+	return id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && !g_dead[id] ? 1 : 0
 
 // ARP_NPCs: when a recruiting office last gave this character its equipment (callfunc)
 enlist_load(id, const text[])
@@ -1842,6 +1956,8 @@ app_save_fields(id, bool:adventure)
 	app_field("staff_model", has, model)
 	has = guns_get(id, g_guns, charsmax(g_guns))
 	app_field("guns", has, g_guns)
+	has = vault_guns_get(id, g_guns, charsmax(g_guns))
+	app_field("vault_guns", has, g_guns)
 	new wanted[160]
 	has = wanted_get(id, wanted, charsmax(wanted))
 	app_field("wanted", has, wanted)
@@ -1887,7 +2003,9 @@ app_save_fields(id, bool:adventure)
 		}
 		app_raw("]")
 	}
-	app_raw("}]")
+	app_raw("}")
+	app_vault(id)
+	app_raw("]")
 }
 
 // ---- saving --------------------------------------------------------------------------------------------------------
@@ -2350,6 +2468,8 @@ bool:save_answer(number, const cid[], const why[], bool:skipped, EzJSON:a)
 			new EzJSON:k = ezjson_array_get_value(list, i)
 			if (ezjson_object_get_number(k, "id") == g_inv[id])
 				g_invRev[id] = ezjson_object_get_number(k, "rev")
+			else if (ezjson_object_get_number(k, "id") == g_bank[id])
+				g_bankRev[id] = ezjson_object_get_number(k, "rev")
 			ezjson_free(k)
 		}
 		ezjson_free(list)
@@ -2519,6 +2639,7 @@ unload(id)
 	g_next[id] = 0
 	g_skip[id] = 0.0
 	g_op[id][0] = 0
+	vault_off(id)
 	ships_gone(id)
 	if (facs_begin("H9Factions_Gone"))
 	{

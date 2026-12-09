@@ -322,6 +322,8 @@
    Containers   arp_h9_homes 1 (Home storage (ARP_H9Homes). 1: a storage container stands in every property that has an owner); arp_h9_homes_slots 48 (The cells of one
                 container). arp_h9_homes_list, the server's console: The storage containers of the map's properties, their owners and how many stacks each holds.
                 docs\ARP_INVENTORY.txt.
+   Containers   arp_h9_vault 1 (Bank storage (ARP_H9Vault): every character's own, at every bank and ATM); arp_h9_vault_slots 32 (The cells of one storage).
+                arp_h9_vault_list, the server's console: The players who are here and what is in the storage of each.  docs\ARP_INVENTORY.txt.
    Containers   arp_h9_trash 1 (Trash cans and dumpsters (ARP_H9Trash). 1: the use key searches them); arp_h9_trash_refill 900 (The seconds until a can that was searched is
                 filled again); arp_h9_trash_empty 45 (How many of 100 cans have nothing in them when they are filled). arp_h9_trash_list, the server's console: The trash cans
                 and dumpsters of the map and what is in them. docs\ARP_INVENTORY.txt.

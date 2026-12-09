@@ -414,6 +414,12 @@ CONTENTS
               Central characters alone. A map change, a death or an admin's kick is no logout.
      Switch   arp_h9_combatlog (plugin 0, arp.cfg 30), arp_h9_combatlog_bank (10), arp_h9_combatlog_skills (3).
 
+4.19 STORAGE AT THE BANK  [docs\ARP_INVENTORY.txt 13; ORIGIN 101; ARP_H9Vault]
+     What     every character has a storage of 32 cells at the banks and ATMs, the same one at each of them.
+     You see  "Your storage" in the bank's and the ATM's window or menu. It opens beside your inventory. Two players at one terminal each see their own, and nobody else can
+              get at it: no search, no patrol, no death. A central character has it on every central server.
+     Switch   arp_h9_vault (plugin 0, arp.cfg 1), arp_h9_vault_slots (32).
+
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
 
@@ -744,6 +750,8 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_combatlog          0                      30                     live
   arp_h9_combatlog_bank     10                     10                     live, when it is paid
   arp_h9_combatlog_skills   3                      3                      live, when it is paid
+  arp_h9_vault              0                      1                      live
+  arp_h9_vault_slots        32                     32                     live, when it is opened
 
   THE LARGE PARTS have their switches in their own guides: ships docs\ARP_SHIPS.txt, factions ARP_FACTIONS.txt, bounties,
   patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.

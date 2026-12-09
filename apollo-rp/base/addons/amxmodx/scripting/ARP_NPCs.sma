@@ -242,9 +242,21 @@ FactionBank(id,Ent)
 	return Ret
 }
 
+// H9: ARP_H9Vault's forward. Ent 0: whether there is a storage for the player, 1 or 0; a bank or an ATM: his own opens there
+new g_Vault
+
+Vault(id,Ent)
+{
+	new Ret
+	ExecuteForward(g_Vault,Ret,id,Ent)
+
+	return Ret
+}
+
 public plugin_init()
 {
 	g_FactionBank = CreateMultiForward("ARP_H9_FactionBank",ET_STOP2,FP_CELL,FP_CELL)
+	g_Vault = CreateMultiForward("ARP_H9_Vault",ET_STOP2,FP_CELL,FP_CELL)
 	arpvgui_init("arpnpc")
 	
 	register_menucmd(register_menuid(g_EdekaMenu),g_Keys,"EdekaMenuHandle")
@@ -679,7 +691,14 @@ public BankHandle(id,Ent)
 		return
 	
 	// H9: only a bank with a robprofile can be robbed
-	format(Menu,Len,"ARP Bank^n^n1. Withdraw/Deposit^n2. Buy ATM Card ($10)^n3. Buy Debit Card ($100)^n%s%s^n0. Exit",g_RobProfile[Npc][0] ? "4. Rob^n" : "",!FactionBank(id,0) ? "" : g_RobProfile[Npc][0] ? "5. The faction's bank^n" : "4. The faction's bank^n")
+	new Row = 3,Pos = copy(Menu,Len,"ARP Bank^n^n1. Withdraw/Deposit^n2. Buy ATM Card ($10)^n3. Buy Debit Card ($100)^n")
+	if(g_RobProfile[Npc][0])
+		Pos += formatex(Menu[Pos],Len - Pos,"%d. Rob^n",++Row)
+	if(FactionBank(id,0))
+		Pos += formatex(Menu[Pos],Len - Pos,"%d. The faction's bank^n",++Row)
+	if(Vault(id,0))
+		Pos += formatex(Menu[Pos],Len - Pos,"%d. Your storage^n",++Row)
+	copy(Menu[Pos],Len - Pos,"^n0. Exit")
 	arpvgui_show_menu(id,g_Keys,Menu,-1,g_BankMenu,"arpnpc.bank")	
 }
 
@@ -688,10 +707,14 @@ public BankMenuHandle(id,Key)
 	if(!ARP_NpcDistance(id,g_CurNpcId[id]))
 		return
 	
-	// H9: the row after the last one of the bank
-	if(Key == (g_RobProfile[g_CurNpc[id]][0] ? 4 : 3))
+	// H9: the rows after the last one of the bank
+	new Row = g_RobProfile[g_CurNpc[id]][0] ? 4 : 3
+	if(Key >= Row)
 	{
-		FactionBank(id,g_CurNpcId[id])
+		if(FactionBank(id,0) && Key == Row++)
+			FactionBank(id,g_CurNpcId[id])
+		else if(Key == Row)
+			Vault(id,g_CurNpcId[id])
 		return
 	}
 	
@@ -1119,8 +1142,8 @@ public AtmHandle(id,Ent)
 CashMenu(id)
 {
 	new Menu[512]
-	formatex(Menu,511,"ARP %s^n^nWallet: $%d^nBank account: $%d^n^n1. Withdraw^n2. Deposit^n%s^n0. Exit",g_AtBank[id] ? "Bank" : "ATM",ARP_GetUserWallet(id),ARP_GetUserBank(id),
-		FactionBank(id,0) ? "3. The faction's bank^n" : "")
+	formatex(Menu,511,"ARP %s^n^nWallet: $%d^nBank account: $%d^n^n1. Withdraw^n2. Deposit^n%s%s^n0. Exit",g_AtBank[id] ? "Bank" : "ATM",ARP_GetUserWallet(id),ARP_GetUserBank(id),
+		FactionBank(id,0) ? "3. The faction's bank^n" : "",!Vault(id,0) ? "" : FactionBank(id,0) ? "4. Your storage^n" : "3. Your storage^n")
 	arpvgui_show_menu(id,g_Keys,Menu,-1,g_AtmMenu,"arpnpc.atm")
 }
 
@@ -1159,6 +1182,9 @@ public AtmMenuHandle(id,Key)
 		return
 	
 	if(Key == 2 && FactionBank(id,g_CurNpcId[id]))
+		return
+
+	if(Key == (FactionBank(id,0) ? 3 : 2) && Vault(id,g_CurNpcId[id]))
 		return
 	
 	if(Key != 0 && Key != 1)
@@ -1245,11 +1271,11 @@ CashMove(id,Amount)
 // A game that draws it (its userinfo key _h9bank is 1; reTS\cl_dll\h9_bank_ui.h) gets a bank or an ATM in the message H9BankWin and answers with the client command "h9bank". Every
 // other game has the menus. Both use the same functions for the money and the cards.
 // The message, its first byte the op:
-//   1 STATE  byte flags (1 an ATM, 2 the credit sign, 4 his faction has a bank, 8 this bank can be robbed, 16 the window comes up), long wallet, long bank account, then for the
+//   1 STATE  byte flags (1 an ATM, 2 the credit sign, 4 his faction has a bank, 8 this bank can be robbed, 16 the window comes up, 32 he has a storage), long wallet, long bank account, then for the
 //            ATM Card and the Debit Card: byte how many he has, short its price
 //   2 NOTE   byte (1: refused), string
 //   3 CLOSE
-// h9bank in|out <amount or all>, buy <1 the ATM Card, 2 the Debit Card>, faction, rob, close
+// h9bank in|out <amount or all>, buy <1 the ATM Card, 2 the Debit Card>, store, faction, rob, close
 
 #define BANK_TASK 41900
 
@@ -1315,7 +1341,7 @@ BankShut(id,bool:Tell)
 BankState(id,Flags)
 {
 	new Now[5]
-	Now[0] = Flags | (g_AtBank[id] ? 0 : 1) | (arp_credit_sign(id) ? 2 : 0) | (FactionBank(id,0) ? 4 : 0) | (g_AtBank[id] && g_RobProfile[g_CurNpc[id]][0] ? 8 : 0)
+	Now[0] = Flags | (g_AtBank[id] ? 0 : 1) | (arp_credit_sign(id) ? 2 : 0) | (FactionBank(id,0) ? 4 : 0) | (g_AtBank[id] && g_RobProfile[g_CurNpc[id]][0] ? 8 : 0) | (Vault(id,0) ? 32 : 0)
 	Now[1] = ARP_GetUserWallet(id)
 	Now[2] = ARP_GetUserBank(id)
 	Now[3] = min(BankCards(id,"ATM Card"),255)
@@ -1402,6 +1428,11 @@ public CmdBankWindow(id)
 	}
 	else if(equal(What,"buy") && g_AtBank[id] && (equal(Arg,"1") || equal(Arg,"2")))
 		BankMenuHandle(id,str_to_num(Arg))
+	else if(equal(What,"store") && Vault(id,0))
+	{
+		BankShut(id,true)
+		Vault(id,g_CurNpcId[id])
+	}
 	else if(equal(What,"faction"))
 	{
 		BankShut(id,true)
