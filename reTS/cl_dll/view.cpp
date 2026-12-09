@@ -21,6 +21,7 @@
 #include "Exports.h"
 
 int CL_IsThirdPerson();
+#include "h9_weather.h" // H9Weather_View: the camera for the weather
 #include "h9_rallycar.h" // H9RallyCam_Apply: rally mode's two cameras
 #include "h9_rallyhud.h" // H9RallyHud_NoteView: the camera for the countdown's numerals
 #include "h9_carmenu.h" // H9CarMenu_ApplyCamera: the rally menus' camera
@@ -2181,6 +2182,7 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 	}
 
 	// client.dll's last call here (0x10069e29): the fog pass, FUN_10056c20 (cl_dll/ts_emitter.cpp)
+	H9Weather_View(pparams); // H9: the weather's frame, from the camera as it will be drawn (h9_weather.cpp)
 	TS_ApplyFog();
 
 	/*

@@ -22,6 +22,10 @@ the repository's root has the same in its table ("The adventure mode"), and the 
   GPLv3). Five of the adventure's monsters are re-skins of its models (`models/NOTICE.txt`), and `tools/package.mjs`
   installs the files the scripts ask for from a Master Sword Classic install. Its license text:
   `../THIRD_PARTY_LICENSES/MSRevive-assets-GPLv3.txt`.
+- **The weather's names for maps**: the entity `mstrig_weather`, the worldspawn key `weather`, the `weather/` helpers, the
+  fog names and the target `weatherchange_<name>` are Master Sword Classic's, so that a map made for it works. The weather
+  itself (`h9_weather.sma`, `reTS/cl_dll/h9_weather*`) is H9's own code; none of Classic's code, scripts, sprites or sounds
+  is in it.
 
 ## Master Sword's scripts: license pending
 

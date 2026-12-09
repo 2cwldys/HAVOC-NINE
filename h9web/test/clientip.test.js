@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clientIp } from "../lib/http.js";
+import { clientCountry, clientIp } from "../lib/http.js";
 
 const req = (peer, headers = {}) => ({ socket: { remoteAddress: peer }, headers });
 
@@ -32,6 +32,16 @@ test("clientIp: tunnel topology reads the one header the edge sets, never X-Real
 
 test("clientIp: an unknown header name is refused", () => {
   assert.throws(() => clientIp(req("127.0.0.1", { "x-evil": "198.51.100.7" }), "x-evil"), /trustProxy/);
+});
+
+test("clientCountry: the edge's two letters, from loopback in the tunnel topology only", () => {
+  const t = "cf-connecting-ip";
+  assert.equal(clientCountry(req("127.0.0.1", { "cf-ipcountry": "DE" }), t), "DE");
+  assert.equal(clientCountry(req("203.0.113.9", { "cf-ipcountry": "DE" }), t), "");
+  assert.equal(clientCountry(req("127.0.0.1", { "cf-ipcountry": "DE" }), true), "");
+  assert.equal(clientCountry(req("127.0.0.1", { "cf-ipcountry": "DE" }), false), "");
+  for (const bad of ["XX", "T1", "de", "DEU", "", "<b"]) assert.equal(clientCountry(req("127.0.0.1", { "cf-ipcountry": bad }), t), "");
+  assert.equal(clientCountry(req("127.0.0.1"), t), "");
 });
 
 import { resolveConfig } from "../lib/config.js";

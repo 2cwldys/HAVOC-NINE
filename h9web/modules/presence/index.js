@@ -1138,6 +1138,8 @@ export function createPresence(deps) {
     // the slots that proved an account, for an accounts-only server's check (h9_require_account)
     reply.proven = slots.filter((e) => e.slot && e.proven).map((e) => e.slot);
     if (community.membersOnly(server)) reply.members = true;
+    // the country the server itself reports from, for its weather's season (h9_weather.sma); not stored
+    if (rc.country) reply.country = rc.country;
     if (withNames && s.inGameNames && verifyIdProof) reply.names = nameDecisions(players, owns, index, sightings, server);
     rc.json(200, reply);
   }

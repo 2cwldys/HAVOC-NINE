@@ -8,6 +8,7 @@
 // Triangle rendering, if any
 
 #include "hud.h"
+#include "h9_weather.h" // H9: the weather under the open sky
 #include "ms/ms_charsel.h"
 #include "cl_util.h"
 
@@ -41,6 +42,7 @@ Non-transparent triangles-- add them here
 void DLLEXPORT HUD_DrawNormalTriangles()
 {
 	//	RecClDrawNormalTriangles();
+	H9Weather_DrawClouds(); // H9: over the map's sky, behind all else (h9_weather.cpp); nothing without weather
 
 	// client.dll runs the stock spectator overview here (it keeps the overview parser, 0x10022da0);
 	// DrawOverview draws only in the map camera modes.
@@ -79,6 +81,7 @@ void DLLEXPORT HUD_DrawTransparentTriangles()
 	// client.dll's HUD_DrawTransparentTriangles too (FUN_10034e60 at 0x10056e59, after the
 	// particle pool and before the fog is switched off).
 	TSBullets_Update();
+	H9Weather_Draw(); // H9: rain, snow, splashes, breath (h9_weather.cpp); nothing without weather
 
 	// client.dll's FX root (FUN_10056dd0) ends with glDisable(GL_FOG): the fog the V_CalcRefdef tail
 	// turned on covers the world and the transparent pass, not what is drawn after it.

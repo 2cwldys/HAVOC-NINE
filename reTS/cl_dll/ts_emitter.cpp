@@ -12,6 +12,7 @@
 #include "r_studioint.h"
 #include "ts_particles.h"
 #include "ts_emitter.h"
+#include "h9_weather.h" // H9: H9Weather_Fog
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -624,8 +625,9 @@ void TS_ApplyFog()
 	if (tri == NULL || tri->Fog == NULL)
 		return;
 
-	float color[3];
-	float start, end;
+	float color[3] = {0, 0, 0};
+	float start = 0, end = 0;
+	bool own = true;
 	// gl_fog 2, single player only: the user's fog from the gl_fog_* cvars.
 	if (gEngfuncs.GetMaxClients() == 1 && gEngfuncs.pfnGetCvarFloat("gl_fog") == 2.0f)
 	{
@@ -645,9 +647,12 @@ void TS_ApplyFog()
 		end = g_fog.farDist;
 	}
 	else
-		return;
+		own = false;
 
-	tri->Fog(color, start, end, 1);
+	const int how = H9Weather_Fog(own, color, start, end); // H9: with the weather's fog, if there is any (h9_weather.cpp)
+	if (how == 0)
+		return;
+	tri->Fog(color, start, end, how);
 	g_fogOnThisFrame = true;
 }
 

@@ -158,6 +158,14 @@ export function clientIp(req, trustProxy) {
   return address;
 }
 
+// The country of the client's address as Cloudflare's edge gives it (CF-IPCountry), two capital letters, or "" when it is not
+// known. Believed exactly when the edge's address header is: from this machine, with trustProxy "cf-connecting-ip".
+export function clientCountry(req, trustProxy) {
+  if (proxyHeaderFor(trustProxy) !== "cf-connecting-ip" || !isLoopback((req.socket && req.socket.remoteAddress) || "")) return "";
+  const code = String(req.headers["cf-ipcountry"] || "");
+  return /^[A-Z]{2}$/.test(code) && code !== "XX" ? code : "";
+}
+
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 function compile(pattern) {
@@ -259,7 +267,7 @@ export class Router {
     const { route, params } = found;
     const rc = {
       req, res, url, path: url.pathname, params, query: url.searchParams,
-      ip: clientIp(req, this.trustProxy), log: this.log, account: null, session: null,
+      ip: clientIp(req, this.trustProxy), country: clientCountry(req, this.trustProxy), log: this.log, account: null, session: null,
       body: (o) => readJson(req, o),
       json: (status, body, headers) => sendJson(res, status, body, headers),
       send: (status, body, contentType = "text/plain; charset=utf-8", headers = {}) => {

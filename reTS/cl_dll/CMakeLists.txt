@@ -180,6 +180,7 @@ target_sources(client PRIVATE
 	flashlight.cpp
 	GameStudioModelRenderer.cpp
 	geiger.cpp
+	h9_weather.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
 	h9_arpinv.cpp
@@ -344,6 +345,9 @@ target_sources(client PRIVATE
 	h9_rallycar.h
 	h9_keymap.h
 	h9_keymap_calc.h
+	h9_weather.h
+	h9_weather_calc.h
+	h9_weather_sky.h
 	h9_rallysnd.h
 	h9_rallysnd_calc.h
 	h9_rallycam_calc.h
@@ -488,6 +492,17 @@ add_executable(racehud_test EXCLUDE_FROM_ALL
 	h9_rallyhud_draw.h
 	../dlls/race.h)
 target_include_directories(racehud_test PRIVATE ../dlls)
+
+# The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
+# whether a player can stand under its sky.
+#   cmake --build <dir> --target weather_calc_test weather_sky_test --config Release, then run weather_calc_test and weather_sky_test <maps folder>
+add_executable(weather_calc_test EXCLUDE_FROM_ALL
+	tests/weather_calc_test.cpp
+	h9_weather_calc.h)
+add_executable(weather_sky_test EXCLUDE_FROM_ALL
+	tests/weather_sky_test.cpp
+	h9_weather_sky.h)
+set_target_properties(weather_calc_test weather_sky_test PROPERTIES CXX_STANDARD 17)
 
 # The race's visual effects' arithmetic alone (tyre marks on a snow circle, none in the air, the ring, the fade, the spray's budget).
 #   cmake --build <dir> --target racefx_test --config Release, then run racefx_test

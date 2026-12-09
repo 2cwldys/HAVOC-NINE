@@ -41,6 +41,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 }
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
+#include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
 
 extern cvar_t* tfc_newmodels;
@@ -1365,6 +1366,7 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		// H9: a contextual animation on: the left arm leaves the weapon for it (h9_ctxanim.cpp, cl_h9_wrist)
 		H9CtxAnim_View(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, *m_protationmatrix);
 	}
+	H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, false); // H9: a human out in the cold breathes (h9_weather.cpp)
 	StudioSaveBones();
 
 	// TS: attachments computed every draw (see StudioDrawPlayer note).
@@ -1788,6 +1790,8 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	// H9: or a contextual animation (the wrist that comes up with an Apollo RP window, h9_ctxanim.cpp)
 	if (h9Ctx)
 		H9CtxAnim_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
+	if (h9Ctx)
+		H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, true); // H9: and breathes in the cold (h9_weather.cpp)
 	StudioSaveBones();
 	m_pPlayerInfo->renderframe = m_nFrameCount;
 
