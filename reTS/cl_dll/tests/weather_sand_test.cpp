@@ -67,6 +67,20 @@ static float Sand(float far_, int look, bool match)
 	return out;
 }
 
+// The highest of the lowest twentieth of `n` numbers, which are moved to the front.
+static float Worst(float* v, int n)
+{
+	for (int i = 0; i < n / 20; i++)
+		for (int j = i + 1; j < n; j++)
+			if (v[j] < v[i])
+			{
+				const float x = v[i];
+				v[i] = v[j];
+				v[j] = x;
+			}
+	return v[n / 20 - 1];
+}
+
 int main()
 {
 	printf("the message\n");
@@ -110,18 +124,7 @@ int main()
 			s += sand[i] = Sand(far_, i, true);
 			f += free_[i] = Sand(far_, i, false);
 		}
-		auto worst = [](float* v) {
-			for (int i = 0; i < N / 20; i++) // the lowest twentieth to the front
-				for (int j = i + 1; j < N; j++)
-					if (v[j] < v[i])
-					{
-						const float x = v[i];
-						v[i] = v[j];
-						v[j] = x;
-					}
-			return v[N / 20 - 1];
-		};
-		const float ws = worst(snow), wd = worst(sand), wf = worst(free_);
+		const float ws = Worst(snow, N), wd = Worst(sand, N), wf = Worst(free_, N);
 		printf("  %4.0f units: blizzard %.3f / %.3f   sandstorm %.3f / %.3f   (outside a match %.3f / %.3f)\n", far_, a / N, ws, s / N, wd, f / N, wf);
 		Check("the sand in the air hides at most 3 percent of him", s / N > 0.97);
 		Check("and at the worst a tenth", wd > 0.90f);
