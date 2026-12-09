@@ -18,8 +18,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 20:06 is target client alone (items 85 and 86)
                 the build of 2026-12-08 21:07 is both targets (items 87 to 89)
                 the build of 2026-12-08 21:35 is target client alone (item 90)
-Size          : 2331648 bytes
-SHA256        : 3C5524E0A90007660E0B38EB2A2013E5F62F572092A7769795451278A58F3D5E
+                the build of 2026-12-08 22:05 is target client alone (item 91)
+Size          : 2332160 bytes
+SHA256        : 680042AAD8225B9B40E22596C1C43148FB4038887D32C44C47E4E088D5B7454E
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1582,3 +1583,10 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     lies on it (h9_nr_ground, engine-h9-weather.patch).
 
     client.dll MD5 : 32eaf4b572ab04f376ddacebb5cb5dc1
+
+91. The weather finds the sky (2026-12-08, after item 90)
+
+    h9_weather.cpp: a line goes through the sky and ends at the solid behind it, so the sky is the first of the map's faces on the way.
+    Before, nothing fell where the map goes on behind its sky, as on h9_tsrp_hive. The clouds' dome is finer and stands behind everything.
+
+    client.dll MD5 : 7e5d0752f825e86f8b8a8ac90f134089

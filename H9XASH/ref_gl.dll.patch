@@ -1716,6 +1716,9 @@ Lines of the previous diff that this build replaced, kept here:
 +	"		nonalb = nonalb * (1.0 - gSnow) + max(lm * keep + albx, vec3(0.0)) * (snow - base.rgb * k) * gSnow;\n" \
 Diff sha256 52ac4d86d174310eb0f09ba1372662a48be85941b5ee0e4a6b0b72b1d4e27025, the diff below.
 
+Generated Tue 12/08/2026 22:05, upstream FWGS master e8d773ea with the patches of xash3d-h9-patches\patches in xash.bat's order, engine-h9-weather.patch last.
+Diff sha256 1efdae4487dcbc862f207d5dbc2b9159f43cc2a264ecf7a84a054e72739035fc, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bfd..8ecdcad15 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -14549,7 +14552,7 @@ index f05a3ddf7..a8d51bd5a 100644
  #if !XASH_GLES && !XASH_GL_STATIC
  	GL2_ShimShutdown();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 97b121190..1f72f1bf1 100644
+index 97b121190..8ad4b24c4 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -39,11 +39,28 @@ static int R_RankForRenderMode( int rendermode )
@@ -14655,7 +14658,18 @@ index 97b121190..1f72f1bf1 100644
  	GL_CheckForErrors();
  
  	// quake-specific feature
-@@ -1056,6 +1102,7 @@ void R_BeginFrame( qboolean clearScene )
+@@ -870,7 +916,10 @@ static void R_DrawEntitiesOnList( void )
+ 	GL_CheckForErrors();
+ 
+ 	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
++	{
++		pglShadeModel( GL_SMOOTH ); // H9: the weather's clouds have a colour at each corner; a model drawn before leaves flat shading
+ 		gEngfuncs.pfnDrawNormalTriangles();
++	}
+ 
+ 	GL_CheckForErrors();
+ 
+@@ -1056,6 +1105,7 @@ void R_BeginFrame( qboolean clearScene )
  	}
  
  	R_CheckCvars();
@@ -14663,7 +14677,7 @@ index 97b121190..1f72f1bf1 100644
  
  	R_Set2DMode( true );
  
-@@ -1094,6 +1141,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
+@@ -1094,6 +1144,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
  	if( r_norefresh->value )
  		return;
  
