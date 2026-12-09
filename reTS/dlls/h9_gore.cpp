@@ -317,6 +317,37 @@ static V3 BoneAt(edict_t* ed, int bone)
 	return From(at);
 }
 
+// The frame the players see. The client runs a sequence on from animtime at framerate; the server's bones follow pev->frame, which
+// moves only when the entity thinks. A dead msscript monster thinks once early in its fall, so without this its body would still
+// stand in the server's eyes while it lies on the floor in the players'
+static float SeenFrame(edict_t* ed)
+{
+	const unsigned char* data = (const unsigned char*)GET_MODEL_PTR(ed);
+	if (data == nullptr || ed->v.framerate == 0 || ed->v.animtime <= 0 || gpGlobals->time <= ed->v.animtime)
+		return ed->v.frame;
+	int length;
+	memcpy(&length, data + HDR_LENGTH, 4);
+	const Bytes d{data, length};
+	if (!d.Has(0, HDR_SIZE) || ed->v.sequence < 0 || ed->v.sequence >= d.I32(HDR_NUMSEQ))
+		return ed->v.frame;
+	const int seq = d.I32(HDR_SEQS) + ed->v.sequence * SEQ_SIZE;
+	if (!d.Has(seq, SEQ_SIZE))
+		return ed->v.frame;
+	const int frames = d.I32(seq + SEQ_NUMFRAMES);
+	if (frames <= 1)
+		return ed->v.frame;
+	float f = ed->v.frame * (frames - 1) / 256.0f + (gpGlobals->time - ed->v.animtime) * ed->v.framerate * d.F32(seq + SEQ_FPS);
+	if ((d.I32(seq + SEQ_FLAGS) & 1) != 0) // STUDIO_LOOPING
+	{
+		f -= (int)(f / (frames - 1)) * (frames - 1);
+		if (f < 0)
+			f += frames - 1;
+	}
+	else
+		f = f < 0 ? 0 : (f > frames - 1.001f ? frames - 1.001f : f);
+	return f * 256.0f / (frames - 1);
+}
+
 static const Places* PlacesOf(edict_t* ed)
 {
 	static Places s_last[4];
@@ -328,6 +359,8 @@ static const Places* PlacesOf(edict_t* ed)
 	const Skel* s = SkeletonOf(ed);
 	if (s == nullptr)
 		return nullptr;
+	const float frame = ed->v.frame;
+	ed->v.frame = SeenFrame(ed);
 	Places& p = s_last[s_turn++ & 3];
 	p.e = e;
 	p.time = gpGlobals->time;
@@ -358,6 +391,7 @@ static const Places* PlacesOf(edict_t* ed)
 			p.end[k] = Add(p.near1[k], Mul(up, 0.11f * s->height * p.scale));
 		}
 	}
+	ed->v.frame = frame;
 	return &p;
 }
 

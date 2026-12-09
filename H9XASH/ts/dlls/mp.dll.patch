@@ -22,8 +22,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 21:07 is both (change 40)
                 the build of 2026-12-09 00:34 is both (change 41)
                 the build of 2026-12-09 01:28 is both (change 42)
+                the build of 2026-12-09 01:34 is target hl alone (change 43)
 Size          : 1248256 bytes
-SHA256        : 160F9B69B613E00B689465CC55BE160F4610D0BE202C3B7981FC7D8A86CF4868
+SHA256        : 489E449FE6491C96690B791EAFEA385CC35D2092A0A7161702973E417B6E0460
 client.dll    : 2411008 bytes (its own client.dll.patch)
 SHA256        : F0DE4AFB4763854DE34A221ECB94B850449843ECBFD7904ACB345F1199E78B23
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -564,6 +565,17 @@ What the source build contains, beyond the release DLL
    One build with the client of client.dll item 95 (the blood on the same maps). The Linux ts_i386.so is not rebuilt in this change.
 
     mp.dll MD5 : 867c77fd60f66c68f0bfffec46e40e7d
+43. A shot hits a dead monster's body where it lies (2026-12-09, after item 42)
+
+   h9_gore.cpp: SeenFrame, used by PlacesOf, puts the bones where the players see them: the frame the client draws, run on
+   from animtime at framerate (looping sequences wrap, the others stop at their last frame), in place of pev->frame, which
+   moves only when the entity thinks. A dead msscript monster thinks once early in its fall and never again, so its bones
+   stayed standing while the body lay on the floor, and H9Gore_Line's shots at the body missed. Every monster and msscript
+   NPC is covered. h9_gore_parts.h: SEQ_FPS and SEQ_FLAGS, the places of the sequence's fps and flags.
+
+   Target hl alone; the client is unchanged. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 64339e4a78bc7603b1bd56cba7915ba9
 
 Building and deploying
 ----------------------
