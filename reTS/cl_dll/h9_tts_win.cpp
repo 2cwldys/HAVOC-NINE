@@ -51,6 +51,7 @@
 #include "h9_tts_platform.h"
 #include "h9_tts_mix.h"
 #include "h9_tts_kokoro.h"
+#include "h9_tts_fallback.h"
 
 namespace
 {
@@ -684,8 +685,9 @@ void Resample(short*& pcm, int& count, double speed)
 // ---- the mixer and the sound card -------------------------------------------------------------------------------
 
 // Hands a rendered line (mono samples, taken over) to the mixer and wakes the audio thread. A line rendered before a Stop is let go. A line
-// that is still being made has a stream number and open: the rest of it comes through the mixer's Append.
-void SubmitClip(const Job& job, short* pcm, int frames, int stream = 0, bool open = false)
+// that is still being made has a stream number and open: the rest of it comes through the mixer's Append. kokoro marks a line of the Kokoro voices, which
+// the system voice does not speak over (KokoroSounding).
+void SubmitClip(const Job& job, short* pcm, int frames, int stream = 0, bool open = false, bool kokoro = false)
 {
 	h9tts::Clip clip;
 	memset(&clip, 0, sizeof(clip));
@@ -698,6 +700,7 @@ void SubmitClip(const Job& job, short* pcm, int frames, int stream = 0, bool ope
 	clip.arrived = job.arrived;
 	clip.stream = stream;
 	clip.open = open;
+	clip.kokoro = kokoro;
 	{
 		std::lock_guard<std::mutex> lock(s_mixMtx);
 		if (Stale(job))
@@ -737,7 +740,7 @@ public:
 		if (first && last)
 		{
 			if (copy)
-				SubmitClip(m_job, copy, frames);
+				SubmitClip(m_job, copy, frames, 0, false, true);
 			return;
 		}
 		if (first)
@@ -745,7 +748,7 @@ public:
 			if (!copy)
 				return;
 			m_stream = ++s_streamCounter;
-			SubmitClip(m_job, copy, frames, m_stream, true);
+			SubmitClip(m_job, copy, frames, m_stream, true, true);
 			return;
 		}
 		if (m_stream == 0)
@@ -956,18 +959,48 @@ void SpeakSystem(const Job& job)
 	SubmitClip(job, mono, count);
 }
 
+// Whether a Kokoro voice is sounding or about to: the helper is making a line, or a line of the Kokoro voices plays or waits in the mixer.
+bool KokoroActive()
+{
+	if (h9tts::kokoro::Making())
+		return true;
+	std::lock_guard<std::mutex> lock(s_mixMtx);
+	return s_mixer.KokoroSounding();
+}
+
+bool Quitting()
+{
+	std::lock_guard<std::mutex> lock(s_mtx);
+	return s_bQuit;
+}
+
+// A line the Kokoro voices did not give goes to the system voice, but not over a Kokoro voice that is sounding: it waits for that to end (h9_tts_fallback.h;
+// the speakers' own lines are in order in the mixer in any case). Until then the lines that wait behind it are looked at, as while the helper makes one.
+void HoldForKokoro(const Job& job)
+{
+	while (!Stale(job) && !Quitting() && !h9tts::SystemMayStart((int)(GetTickCount() - job.arrived), KokoroActive()))
+	{
+		ServeWaiting(job.speaker);
+		Sleep(10);
+	}
+}
+
 void SpeakJob(const Job& job)
 {
 	if (SpeakKokoro(job))
+		return;
+	if (job.engine != h9tts::kokoro::kEngineSystem)
+		HoldForKokoro(job);
+	if (Stale(job))
 		return;
 	SpeakSystem(job);
 }
 
 // The speech thread makes one line at a time, and a line the Kokoro helper is making takes seconds. While it waits for the helper's next piece it
-// looks at the lines that wait behind it: a line of the pack is played at once, and a line that has nearly used up the time it may take to start
-// (cl_h9_tts_engine auto) is given to the system voice now, not when the helper is done. A line that is the system voice's anyway (a player's, while the
-// helper makes an NPC's) does not wait at all. One line a time, and none of the speaker whose line is being made: a speaker's lines follow one another. kServeAfterMs leaves the system voice's render (0.1 to 0.3 s) inside the start budget.
-const int kServeAfterMs = h9tts::kokoro::kStartBudgetMs - 700;
+// looks at the lines that wait behind it: a line of the pack is played at once, and a line that has waited h9tts::kFallbackHoldMaxMs (cl_h9_tts_engine auto) is
+// given to the system voice now, over what Kokoro is saying, not when the helper is done; a younger one waits for its own turn with the helper, and the system
+// voice does not speak over a Kokoro voice (h9_tts_fallback.h). A line that is the system voice's anyway (engine system) does not wait at all. One line a time,
+// and none of the speaker whose line is being made: a speaker's lines follow one another.
 
 void ServeWaiting(int busySpeaker)
 {
@@ -992,7 +1025,7 @@ void ServeWaiting(int busySpeaker)
 				q.inPack = h9tts::kokoro::InPack(line) ? 1 : 2;
 			}
 			pack = q.inPack == 1;
-			if (!pack && !system && !(q.engine == h9tts::kokoro::kEngineAuto && age >= kServeAfterMs))
+			if (!pack && !system && !(q.engine == h9tts::kokoro::kEngineAuto && age >= h9tts::kFallbackHoldMaxMs))
 				continue;
 			job = q;
 			memmove(&s_queue[i], &s_queue[i + 1], sizeof(Job) * (size_t)(s_iQueued - 1 - i));

@@ -15,12 +15,7 @@
      already shows. Each listener's own machine speaks it, with the voices
      installed on that machine, and speakers who talk at the same moment are
      heard together, mixed (section 5).
-   * On a roleplay map say_team is out of character chat (OOC). It is never
-     spoken, not even to the player who wrote it, and neither is a line that
-     begins with (( there.
-   * It is on. A server turns it off with h9_texttospeech 0 (default 1), and a
-     player for himself with cl_h9_tts 0.
-   * NPCs can speak too, with a switch of their own (h9_tts_npcs, section 3f).
+   * It is off. A server turns it on with h9_texttospeech 1 (default 0).
    * It needs H9's client.dll or the H9 web client (Windows SAPI on a native
      game, the browser's speech synthesis in the web client; a native game
      can also use the Kokoro neural voices, which each player turns on for
@@ -46,7 +41,7 @@
      (H9XASH\presets) so the plugin is in every preset.
    * h9_tts.cfg (the plugin executes it on every map) holds:
 
-       h9_texttospeech   1     1: chat is spoken. 0: nothing is sent
+       h9_texttospeech   0     1: chat is spoken. 0: nothing is sent
        h9_tts_range      800   units from the speaker out to which a line is
                                heard
        h9_tts_maxchars   96    the most characters spoken of a line (8 to 150)
@@ -88,8 +83,7 @@
    A listener, with h9_tts_global 0: a living human whose game says it speaks
    (the userinfo key _h9tts is 1), within h9_tts_range units of the speaker,
    who is himself one while h9_tts_self is 1, walls or no walls. For
-   say_team, only a player of the speaker's team (get_user_team); on a
-   roleplay map, where it is out of character, nobody. The volume
+   say_team, only a player of the speaker's team (get_user_team). The volume
    sent is 100 within a quarter of the range (200 units at 800) and falls in a
    straight line to 0 at the range; under 4 is not sent. A listener is sent up
    to 4 lines at once and then one every 0.3 s, from all speakers together
@@ -109,7 +103,6 @@
        a dead, hidden or muted speaker      not spoken, as with global 0
        a gagged player                      not spoken: the line never reaches the plugin (plugins.ini order)
        a command (. / ! @), or no words     not spoken, as with global 0
-       OOC on a roleplay map                not spoken, as with global 0 (say_team, or a line that begins with "((")
        a listener with cl_h9_tts 0          nothing is sent to him: his own switch decides
        any line on a roleplay map           global 0 applies: the talk area decides (below)
 
@@ -383,30 +376,48 @@
       the one before it ends. A line the helper made before comes back from
       its cache (24 MB) in about 15 ms.
    4. The start rule. A line must START to sound within 3 seconds of its
-      arrival in the client (kStartBudgetMs, h9_tts_kokoro.h); the time it
-      waited for the speech thread counts. When the helper cannot do it:
+      arrival in the client (kStartBudgetMs, h9_tts_kokoro.h), and a helper
+      that is only slow gets 1.5 seconds more (kLateGraceMs,
+      h9_tts_fallback.h) before the line is given up: 4.5 s in all. The time
+      a line waited behind another line of the helper does not count: its
+      time runs from the moment the helper was free. When the helper cannot
+      do it:
         * its first piece is not there in the time that is left (less 0.25 s
           for the system voice's own render): the line is cancelled at the
           helper (which stays up: slow is not dead), whatever it still sends
           for the line is thrown away, and the system voice speaks the line
-          at once (engine auto; engine kokoro drops it). With less than 1.2 s
-          left the helper is not asked at all
+          (engine auto; engine kokoro drops it) as soon as no Kokoro voice is
+          sounding (see the end of this item). With less than 1.2 s left the
+          helper is not asked at all
         * the helper has worked more than half of the last 10 seconds: it
-          declines the line (DONE busy) and the system voice speaks it at once.
-          A line that has been started is never paused between its phrases
+          declines the line (DONE busy) and the system voice speaks it (as
+          above). A line that has been started is never paused between its
+          phrases. A line that comes while the helper is still finishing a
+          line that was cancelled waits for it, when it has the time (the
+          first piece needs 1 s of what is left), and is not called busy
         * the helper was late with three lines in a row: it is too slow for
           this machine just now, and it is not asked for a minute
           (cl_h9_tts_state says it is resting), so that a slow machine hears
-          the system voice at once and not 3 s late. cl_h9_tts_reload ends
+          the system voice and not a line 4.5 s late. cl_h9_tts_reload ends
           the rest
         * the helper is not ready (loading its model, 2 to 3.5 seconds after
           the server's hello; restarting after a failure): the system voice
         * a line waits for the speech thread, which makes one line at a time:
           while the helper makes a line, the speech thread looks at the
           lines that wait behind it every 10 ms. A line of the pack is played
-          at once, and a line that has waited 2.3 seconds goes to the system
-          voice (engine auto) without waiting for the helper to be done. Not
-          the speaker's own next line: a speaker's lines follow one another
+          at once, and a line that has waited 6.5 seconds (kFallbackHoldMaxMs;
+          a line that waited 8 is not spoken at all) goes to the system voice
+          (engine auto) without waiting for the helper to be done. A younger
+          line waits for its own turn at the helper. Not the speaker's own
+          next line: a speaker's lines follow one another
+      The system voice does not speak over Kokoro. A line that is the system
+      voice's (every case above) waits while a Kokoro voice is sounding: the
+      helper is making a line, or a line of Kokoro's (a piece of one, a line of
+      the pack) plays or waits for a voice at the mixer. It speaks when that
+      has ended; until then the lines behind it are looked at as above. A line
+      that has waited 6.5 s speaks anyway, over the Kokoro voice, so that a
+      busy chat does not lose a line to the wait. With engine system nothing
+      of this applies.
       The system voice itself needs 0.1 to 0.3 seconds for a line (Desktop
       voices; the first line of a voice more), and the lines are rendered one
       after the other, so in a crowd (the queue holds 8) the last line of a
@@ -540,7 +551,9 @@
        changed; partly derived from CMUdict), ONNX Runtime (Microsoft, MIT).
        espeak-ng (GPL) is not used.
        Client:  reTS\cl_dll\h9_tts_kokoro.h, h9_tts_kokoro.cpp (the voices,
-                the shaping, the pack, the start rule), h9_tts_kokoro_link.h,
+                the shaping, the pack, the start rule), h9_tts_fallback.h
+                (when the system voice may speak and the helper's time; test:
+                reTS\cl_dll\tests\ttsfallback_test.cpp), h9_tts_kokoro_link.h,
                 h9_tts_kokoro_link.cpp (the process, the pipe, the checks),
                 h9_tts_proto.h (the wire protocol), h9_tts_pack.h (the line
                 pack), h9_tts_catalogue.h, h9_tts_chains.h, h9_tts_fx.h (the
@@ -590,75 +603,6 @@
          system voice (see the start rule), so two speakers in a quick
          exchange can sound like two different engines
 
- 3f. WHAT NPCs SAY
- -----------------
-
-   An NPC's words are read and heard.
-
-   Read: the players near enough to hear them have them in their event log (the
-   adventure plugin's, at the bottom left), as "Name: words" in blue. A game or a
-   server without the log has them in the chat. The text is there whether the
-   voices are on or not.
-
-   Heard, the first of these that can be had:
-     1. the recorded sound the line names, when its file is in the game;
-     2. the live voice of each listener's own game (h9_tts_npcs 1).
-   No recordings come with H9. They are an option for whoever makes some; a file
-   that is missing means the live voice, not an error.
-
-   THE SWITCHES (server, all off as they come)
-     h9_tts_npcs 0          1: NPCs have live voices. Not tied to h9_texttospeech
-     h9_tts_npc_range 500   how far they carry, in units; half through a wall
-     h9_tts_npc_log 0       1: each line in the AMXX log, 2: and who heard it
-     arp_h9_npcvoice 0      1: the NPCs of Apollo RP say the lines of npc_lines.txt
-     arp_h9_npcvoice_idle 150   about every how many seconds one of them remarks
-                            on something while somebody is near; 0 never
-   A player's cl_h9_tts and cl_h9_tts_volume hold for NPCs as well.
-   cl_h9_tts_npc_engine (auto; system, auto or kokoro) is cl_h9_tts_engine for
-   what NPCs say: with auto they have the Kokoro voices where the game has them
-   (3e). The voices players have are chosen as before.
-
-   THE VOICE of an NPC comes from its model (man, woman, machine) and its name,
-   so it is the same on every day. It can be given: <kind>[:<number>[:<depth>]],
-   the kind one of man, woman, msr_man, msr_woman (both with a gas mask), mech,
-   bot, droid.
-
-   APOLLO RP: configs\arp\npc_lines.txt, by trade or by name; its head says how
-   it is written. A recording stands before the words, named under sound\:
-       greet = <npc/shop_hello.wav> Come in, come in.
-   arp_h9_npcvoice_reload reads the file again; a new recording plays from the
-   next map start on. arp_h9_npcvoice_show lists the NPCs with their voices,
-   arp_h9_npcvoice_say <npc entity> <word> has one say a line.
-
-   ADVENTURE SCRIPTS: what an NPC says with saytext, answers to phrases it
-   catches in the chat (catchspeech) included. Its recording is in the same
-   event, before or after the words:
-       say hello1[0.8]                   sound\npc\hello1.wav, the mouth 0.8 s open
-       playsound 2 10 voices/hello1.wav  on the voice channel (2), or any file in
-                                         sound\npc or sound\voices
-   When one word of a say is missing, none of it is played and the line has its
-   live voice. Other noises in the event do not count as a recording. The
-   constant TALK_VOICE gives the NPC a voice as above.
-
-   OTHER PLUGINS
-     h9_tts_say <entity> <voice> "<words>"   a server command; "" for the voice
-                                             its model and name give it
-     H9Tts_Say(speaker, const voice[], const text[])   the same, a public function
-                                             of h9_tts.amxx for callfunc_begin
-     h9_tts_replace <entity> <voice> "<words>"   the same in place of what the entity
-                                             is saying: what it has yet to say goes,
-                                             what it is saying is cut off, these words
-                                             come at once (a dialog's next line)
-     H9Tts_Replace(speaker, const voice[], const text[])   the same, a public function
-     msscript_log <player> <kind> "<words>"  a line in one player's event log, at
-                                             most 180 characters; kind 5 is blue
-
-   LIMITS: 32 NPCs speak at a time, each has a queue of 6 pieces; a long text (up
-   to 511 characters) is cut at its sentences into pieces of at most 140. NPCs
-   have a listener's credits of their own (3 pieces at once, then one a second),
-   so what they say never takes the place of a player's line. Volume and side are
-   worked out when a piece is sent, not while it plays.
-
  4. THE PROTOCOL
  ---------------
 
@@ -674,13 +618,11 @@
    reliable channel is spared by sending a listener up to 4 lines at once and
    then one every 0.3 s at most, from all speakers together.
 
-       byte     the speaker's slot (1 to 128; an NPC has one from 200 to 231)
+       byte     the speaker's slot (1 to 128)
        byte     the voice: 0 man, 1 woman, 2 Mech, 3 bot
        byte     the volume, 0 to 100
        byte     flags: bit 0 (1), a gas mask muffles the voice; bit 2 (4), the line is global (section 2):
-                volume 100, pan 0, heard from no direction; bit 1 (2) is the hello message's; bit 3 (8), the
-                speaker is an NPC (3f), with slot 0: this server's NPCs speak; bit 4 (16), what this speaker
-                is saying is cut off and this line is spoken at once (h9_tts_replace); the rest 0
+                volume 100, pan 0, heard from no direction; bit 1 (2) is the hello message's; the rest 0
        string   the words, at most h9_tts_maxchars (150 at the most), NUL ended
        byte     the variant the speaker asked others to hear him with (0 none, 1 to 99)    } the tail: a client reads
        char     the depth he asked for, -10 to 10                                          } it only when the message
@@ -768,8 +710,10 @@
    the Kokoro layer first: the line pack, then the helper, a second process.
    While the thread waits for the helper's pieces (it looks every 10 ms) it
    serves the lines that queue behind the one being made: a line of the pack
-   at once, and, with engine auto, a line that has waited 2.3 s by the system
-   voice. A line made in pieces goes to the mixer as an open voice: the first
+   at once, and, with engine auto, a line that has waited 6.5 s by the system
+   voice (a younger line waits for its turn at the helper; the system voice
+   does not start while a Kokoro voice sounds: h9_tts_fallback.h, the mixer's
+   KokoroSounding). A line made in pieces goes to the mixer as an open voice: the first
    piece starts it, the others are appended as they come, a late piece leaves
    it silent for a moment, the last piece closes it, and a line that ends early
    (the helper died) is closed so that its speaker's voice is not left waiting.
@@ -808,8 +752,9 @@
                     a line that waited more than 8 s is not spoken
      a message      about 100 bytes, reliable, to listeners within range only
                     (every listener with h9_tts_global 1)
-     kokoro         a line must start to sound within 3 s of its arrival, else
-                    the system voice speaks it (engine kokoro: nothing); one
+     kokoro         a line must start to sound within 3 s of its arrival (4.5 s
+                    for a slow helper), else the system voice speaks it once no
+                    Kokoro voice sounds (engine kokoro: nothing); one
                     line is made at a time, 3 wait at the helper; no new line
                     while the helper has worked more than half of the last
                     10 s; the helper is let go of after 20 minutes without a
@@ -958,13 +903,18 @@
       more than 3), the rest follows with no pause worth the name on 8
       threads (0.4 s on average at 4); type the same line again:
       it sounds within 0.1 s (the helper's cache). A wrong result: nothing for
-      3 s and then the system voice (cl_h9_tts_state: "came late"), a line
+      4.5 s and then the system voice (cl_h9_tts_state: "came late"), a line
       spoken twice, a clipped start, or a long silence in the middle of a line.
   26. The start rule. Two players type long lines one right after the other:
-      the first is Kokoro, the second is the system voice about 2.5 s after it
-      was typed (not 5 s or more). A bot's fixed line during a long line plays
-      at once. Look at the speakers: a speaker's own two lines in a row
-      follow one another whatever made them.
+      the first is Kokoro, and the second is Kokoro too, made when the helper
+      is free and heard when the first has nearly ended, or, when the helper
+      is busy or late, the system voice AFTER the first has ended, never over
+      it (not 8 s or more after it was typed). A bot's fixed line during a
+      long line plays at once. Look at the speakers: a speaker's own two lines
+      in a row follow one another whatever made them. A wrong result: the
+      system voice speaking while a Kokoro voice is, or the system voice
+      reading a line when the Kokoro line typed just after it is the one that
+      should be heard.
   27. The cost. While lines are made, the game's frame rate does not change
       noticeably (cl_showfps, or the scoreboard's fps), and cl_h9_tts_state's
       frame watch says "lowered 0 time(s)"; on a slow machine it may lower the
@@ -993,8 +943,6 @@
 
    Server:  h9_tts.sma (-> h9_tts.amxx)   h9_tts.cfg   h9_tts_gasmask.cfg
             (all in the TSM folder; build.bat copies the cfgs to configs\)
-   NPCs:    ARP_H9NpcVoices.sma, configs\arp\npc_lines.txt (Apollo RP);
-            msscript\src\plugin\npcvoice.cpp (adventure scripts)
    Client:  reTS\cl_dll\h9_tts.cpp, h9_tts.h, h9_tts_platform.h,
             h9_tts_mix.h (the mixer: no platform code), h9_tts_win.cpp,
             h9_tts_web.cpp; CMakeLists.txt lists them and

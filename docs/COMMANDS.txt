@@ -4600,9 +4600,10 @@
                                  the web client). auto: the Kokoro voices, neural
                                  ones made by a helper program the game starts
                                  (ts\h9tts\bin\h9kokoro64.exe, Windows only),
-                                 with the system voice, at once, for a line the
-                                 helper cannot start within 3 s of its arrival
-                                 (or while it is not ready); a line the game has
+                                 with the system voice, once no Kokoro voice is
+                                 sounding, for a line the helper cannot start
+                                 within 3 s of its arrival (4.5 s for a slow
+                                 helper; or while it is not ready); a line the game has
                                  made ahead of time (the bots' fixed chat) is
                                  heard at once. kokoro: those only, a line they
                                  cannot start in time is dropped. Saved
