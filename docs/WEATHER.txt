@@ -22,27 +22,39 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  One player:         cl_h9_weather 0 no rain, snow or sand in the air, 1 a third of it, 2 all. Fog and clouds are the same for everybody.
  A player whose game does not know the weather, such as version 1.70, can play as before and sees none.
 
-2. NO WEATHER ON A MAP
-----------------------
- Any one of these is enough.
+2. WHAT A MAP CAN HAVE, OR NONE
+-------------------------------
+ One file says it for every map: configs\h9_weather_maps.ini. A line is the map's name, without .bsp, and what it can have:
 
- As the server's host, without changing the map:
-   a) Put the map's name on a line of its own in configs\h9_weather_off.ini, without .bsp:
-          adv_mars
-      The whole name has to match; there are no wildcards. It counts from the next start of that map.
-   b) Put this in ts\mapconfigs\<map>.cfg:
-          h9_weather 0
-      The next map has weather again, because h9_weather.cfg sets it to 1 on every map.
+          adv_mars off                     no weather at all
+          h9_te_example rain storm fog     these and nothing else
+          h9_te_other clear                sun and clouds, nothing falls
+          h9_*_wasteland sandstorm         every map whose name fits; * stands for any letters
 
- As the mapper, inside the map:
-   c) The worldspawn key  h9_weather  with the value  0.
+          rain        drizzle and rain               fog         fog
+          storm       thunderstorms                  sandstorm   sandstorms, only on maps that say so
+          snow        light snow and snow            all         rain, storm, snow, blizzard and fog
+          blizzard    blizzards                      clear       none of them
+                                                     off         no weather at all
+
+ * The first line that fits the map counts, from the next start of that map. A map without a line can have "all". A last line  * rain fog  would be
+   for every map that has none of its own.
+ * What the season would bring and the map cannot have becomes the milder sort it can have: a storm becomes rain, a blizzard snow. Else there are clouds.
+ * What the map itself asks for (section 3) is held to its line too; a map without a line gets whatever it asks for. Rain or snow that is built into the map stays, and so does what the host sets by
+   hand: h9_weather_set and h9_weather_force.
+
+ As the mapper, inside the map: the worldspawn key  h9_weather  with the same words, for example  rain fog  or  off. 0 means off as well. A line in the
+ file goes before it.
+
+ For one map from its ts\mapconfigs\<map>.cfg:  h9_weather 0. The next map has weather again, because h9_weather.cfg sets it to 1 on every map.
 
  By itself, there is none on a map in space:
    - "space" is a word of the map's name: h9_tsrp_space, but not h9_tsrp_spaceport;
    - or the name of its sky has space, star, nebula, galaxy, cosmos or orbit in it, or is neb with a number.
 
- h9_weather_info in the server's console says whether a map has weather, and why not:
-          [WEATHER] off: it is in h9_weather_off.ini
+ h9_weather_info in the server's console says what the map can have, or why it has none:
+          [WEATHER] this map can have: rain storm snow blizzard fog (not listed)
+          [WEATHER] off: h9_weather_maps.ini says off
  It cannot tell that a map has no open sky, as that is found by the players' games.
 
 3. A MAP WITH ITS OWN WEATHER
@@ -52,14 +64,12 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
           h9_weather_map rain            rain for about 20 minutes, then by itself again
  Do not use h9_weather_force for one map: it stays on for the maps after it.
 
- Sandstorms. They are off on every map until it turns them on. Either one is enough:
-   - as the server's host: the map's name on a line of its own in configs\h9_weather_sand.ini, like h9_weather_off.ini. The file names the maps
-     that stand on sand, each behind a semicolon: take the semicolon away to turn one on;
-   - as the mapper: the worldspawn key  h9_sandstorm  with the value  1.
+ Sandstorms. They come only on a map that has the word  sandstorm  in h9_weather_maps.ini or in its worldspawn key (section 2). The file names the maps
+ that stand on sand, each behind a semicolon: take the semicolon away to turn one on.
  On such a map:
    - a sandstorm comes when the wind is strong, most in warm and dry months. It lasts up to an hour, about half an hour as a rule, and comes and
      goes within 80 seconds;
-   - the rest of the time the sky is clear, or hazy with sand. The season brings no rain and no snow;
+   - the rest of the time the sky is clear, or hazy with sand. With rain or snow in its list as well, the season brings those in between;
    - sand streaks past with the wind and drifts over the ground, the sky and the fog take its colour, and the wind hisses. Under a roof there is
      none, and the sound is muffled;
    - it hurts nobody and slows nobody. It dries the ground. No sand stays lying.
@@ -95,7 +105,7 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  the sound of rain, the weather adds no second one.
 
  Who goes first when several ask: the host (h9_weather_set, then h9_weather_force), a trigger or script of the map, the worldspawn's list, and
- last the season, with the sandstorms of a sand map. Section 2 goes before all of them.
+ last the season, with the sandstorms of a sand map. What section 2 says a map can have goes before all of them but the host.
 
 4. HOW LONG SNOW AND WATER LIE
 ------------------------------
@@ -144,5 +154,5 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  h9_weather.sma, include\h9_weather_calc.inc      what the weather is; the plugin
  reTS\cl_dll\h9_weather*                          what falls, the sounds, the fog, footprints; client.dll
  engine-h9-weather.patch                          the fog, and the snow and water on the ground; ref_gl.dll
- configs\h9_weather.cfg, h9_weather_off.ini, h9_weather_sand.ini, h9_weather_regions.ini
+ configs\h9_weather.cfg, h9_weather_maps.ini, h9_weather_regions.ini
  modelling\make-weather-art.py                    makes the pictures and the sounds

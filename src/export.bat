@@ -277,7 +277,7 @@ REM h9_p2p.cfg is a host's own settings, so only its template travels (build.bat
 copy /y "%~dp0h9_p2p.cfg.example" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\h9_p2p.cfg.example
 copy /y "%~dp0h9_p2p.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
 copy /y "%~dp0h9_radio_stations.ini" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\h9_radio_stations.ini
-for %%w in (h9_weather.cfg h9_weather_regions.ini h9_weather_off.ini h9_weather_sand.ini) do copy /y "%~dp0%%w" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\%%w
+for %%w in (h9_weather.cfg h9_weather_regions.ini h9_weather_maps.ini) do copy /y "%~dp0%%w" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\%%w
 copy /y "%~dp0h9_weather.sma" "%EX%\ts\addons\amxmodx\scripting\" >nul
 for %%m in (ts_uplink ts_survival ts_mechwarrior ts_assault ts_ctf) do (
     copy /y "%~dp0%%m.cfg" "%EX%\ts\addons\amxmodx\configs\" >nul && echo   configs\%%m.cfg

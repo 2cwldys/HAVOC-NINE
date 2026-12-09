@@ -196,8 +196,8 @@ if exist "%SRC%h9_radio_stations.ini" (
     copy /y "%SRC%h9_radio_stations.ini" "%CONFIGS%\h9_radio_stations.ini" >nul
     if errorlevel 1 (echo [FAIL] could not sync h9_radio_stations.ini) else (echo   synced h9_radio_stations.ini)
 )
-REM h9_weather reads the countries' climates, the maps without weather and the maps with sandstorms from three .ini files, synced the same way.
-for %%w in (h9_weather_regions h9_weather_off h9_weather_sand) do if exist "%SRC%%%w.ini" (
+REM h9_weather reads the countries' climates and what weather each map can have from two .ini files, synced the same way.
+for %%w in (h9_weather_regions h9_weather_maps) do if exist "%SRC%%%w.ini" (
     copy /y "%SRC%%%w.ini" "%CONFIGS%\%%w.ini" >nul
     if errorlevel 1 (echo [FAIL] could not sync %%w.ini) else (echo   synced %%w.ini)
 )

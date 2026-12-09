@@ -14,12 +14,17 @@
  * Only a country's two letters are kept, never an address, and nothing here asks anybody outside.
  *
  * THE MAP. No weather on a map in space: "space" as a word of its name (h9_tsrp_space, not a spaceport), a sky named for
- * space or stars, the worldspawn key h9_weather 0, or a line in configs/h9_weather_off.ini. A map with rain or snow of its
- * own (a ts_particle or a sprite named for it) is held to that sort, and the game draws no second set of drops there.
+ * space or stars, or "off" in one of the two lists below. A map with rain or snow of its own (a ts_particle or a sprite named
+ * for it) is held to that sort, and the game draws no second set of drops there.
  *
- * A SAND MAP. Sandstorms come by themselves only on a map that turned them on: the worldspawn key h9_sandstorm 1, or a line in
- * configs/h9_weather_sand.ini. The season brings no rain and no snow there. Who asks for "sandstorm" by its name gets it on any
- * map with weather. It is a look and a sound: it hurts nobody and slows nobody.
+ * WHAT A MAP CAN HAVE: configs/h9_weather_maps.ini, a line "<map> <words>" for a map, or the same words in the worldspawn key
+ * h9_weather; the file goes before the key. The words: rain, storm, snow, blizzard, fog, sandstorm, all (the first five), clear
+ * (none of them) and off (no weather at all). Without either a map can have all. What the season or the map itself would bring
+ * and the map cannot have becomes the milder sort it can have, else clouds. The host's own h9_weather_set and h9_weather_force
+ * are not held to it.
+ *
+ * Sandstorms come by themselves only where the list says so. With no rain and no snow beside them the sky is clear or hazy with
+ * sand the rest of the time. A sandstorm is a look and a sound: it hurts nobody and slows nobody.
  *
  * A MAP CAN ALSO ASK for its weather. The names of these entities and keys are those of Master Sword Classic's maps:
  *   worldspawn "weather" "clear;rain;snow"   the weather is one of these, another about every 20 minutes
@@ -93,6 +98,15 @@ new const g_kinds[WX_KINDS][] = { "clear", "overcast", "fog", "drizzle", "rain",
 #define LOOK_FOG   WX_KINDS
 #define LOOK_THICK (WX_KINDS + 6)
 #define LOOKS      (WX_KINDS + 7)
+#define CAN_RAIN     1
+#define CAN_STORM    2
+#define CAN_SNOW     4
+#define CAN_BLIZZARD 8
+#define CAN_FOG      16
+#define CAN_SAND     32
+#define CAN_ALL      31
+#define CAN_FALL     15
+new const g_can_words[][] = { "rain", "storm", "snow", "blizzard", "fog", "sandstorm" }; // in the order of the bits
 new const g_fogs[LOOKS - WX_KINDS][] = { "fog_black", "fog_white", "fog_blue", "fog_green", "fog_red", "fog_brown", "fog_thick" };
 new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "continental", "mediterranean", "desert", "steppe",
 	"subtropical", "monsoon", "tropical" };
@@ -104,7 +118,8 @@ new g_msg;
 new g_map[64];
 
 new g_off_why[48];            // why this map has none; empty: it has
-new g_sand_why[48];           // what turned the sandstorms on here; empty: they do not come by themselves
+new g_can;                    // what the map can have, CAN_*
+new g_can_why[48];            // who said so; empty: nobody, it can have all
 new g_hold = WX_HOLD_NONE;
 new bool:g_mapsound;
 new bool:g_match;
@@ -533,7 +548,7 @@ weather_at(when, out[WXO_SIZE])
 	{
 		g_wish = -1;
 	}
-	new look = g_hand, blend = BLEND_HAND;
+	new look = g_hand, blend = BLEND_HAND, bool:host = true;
 	if (look < 0)
 	{
 		new name[16];
@@ -542,6 +557,7 @@ weather_at(when, out[WXO_SIZE])
 	}
 	if (look < 0)
 	{
+		host = false;
 		look = g_wish;
 		blend = BLEND_MAP;
 	}
@@ -563,9 +579,15 @@ weather_at(when, out[WXO_SIZE])
 	}
 	else
 	{
-		if (g_sand_why[0])
+		if (g_can & CAN_SAND)
 		{
+			new season[WXO_SIZE];
+			season = out;
 			Wx_Sand(g_zone, g_south, when, rate, g_seed, out);
+			if (out[WXO_KIND] != WX_SANDSTORM && (g_can & CAN_FALL))
+			{
+				out = season;
+			}
 		}
 		Wx_Hold(g_always, out);
 		new f = family(out[WXO_KIND]);
@@ -573,6 +595,10 @@ weather_at(when, out[WXO_SIZE])
 		{
 			Wx_Make(WX_OVERCAST, out);
 		}
+	}
+	if (!host && g_can_why[0])
+	{
+		can_have(out);
 	}
 	Wx_Hold(g_hold, out);
 
@@ -588,6 +614,36 @@ weather_at(when, out[WXO_SIZE])
 		out[WXO_WIND] = clamp(str_to_num(v), 0, 100) * 255 / 100;
 	}
 	return blend;
+}
+
+/// The weather made to be one this map can have.
+can_have(out[WXO_SIZE])
+{
+	new kind = out[WXO_KIND];
+	if (kind == WX_STORM && !(g_can & CAN_STORM))
+	{
+		kind = WX_RAIN;
+	}
+	if ((kind == WX_RAIN || kind == WX_DRIZZLE) && !(g_can & CAN_RAIN))
+	{
+		kind = WX_OVERCAST;
+	}
+	if (kind == WX_BLIZZARD && !(g_can & CAN_BLIZZARD))
+	{
+		kind = WX_SNOW;
+	}
+	if ((kind == WX_SNOW || kind == WX_SNOWLIGHT) && !(g_can & CAN_SNOW))
+	{
+		kind = WX_OVERCAST;
+	}
+	if ((kind == WX_FOG && !(g_can & CAN_FOG)) || (kind == WX_SANDSTORM && !(g_can & CAN_SAND)))
+	{
+		kind = WX_OVERCAST;
+	}
+	if (kind != out[WXO_KIND])
+	{
+		Wx_Make(kind, out);
+	}
 }
 
 make_look(look, out[WXO_SIZE])
@@ -972,11 +1028,12 @@ keep_country()
 
 /* ---- the map ------------------------------------------------------------- */
 
-/// What this map says about weather: by its name, the off list, and its entities' text.
+/// What this map says about weather: by its name, the list of maps, and its entities' text.
 read_map()
 {
 	g_off_why[0] = 0;
-	g_sand_why[0] = 0;
+	g_can = CAN_ALL;
+	g_can_why[0] = 0;
 	g_hold = WX_HOLD_NONE;
 	g_mapsound = false;
 	if (has_word(g_map, "space"))
@@ -984,38 +1041,144 @@ read_map()
 		copy(g_off_why, charsmax(g_off_why), "its name says space");
 		return;
 	}
-	if (listed("h9_weather_off.ini"))
+	read_maps();
+	if (!g_off_why[0])
 	{
-		copy(g_off_why, charsmax(g_off_why), "it is in h9_weather_off.ini");
-		return;
+		read_entities();
 	}
-	if (listed("h9_weather_sand.ini"))
-	{
-		copy(g_sand_why, charsmax(g_sand_why), "it is in h9_weather_sand.ini");
-	}
-	read_entities();
 }
 
-/// Whether this map's name is a line of a file in configs.
-bool:listed(const file[])
+/// The first line of h9_weather_maps.ini that this map's name fits.
+read_maps()
 {
-	new path[128], line[64];
+	new path[128], line[192], name[64];
 	get_configsdir(path, charsmax(path));
-	add(path, charsmax(path), "/");
-	add(path, charsmax(path), file);
+	add(path, charsmax(path), "/h9_weather_maps.ini");
 	new f = fopen(path, "rt");
 	if (!f)
 	{
-		return false;
+		return;
 	}
-	new bool:found = false;
-	while (!found && fgets(f, line, charsmax(line)))
+	while (fgets(f, line, charsmax(line)))
 	{
+		new cut = contain(line, ";");
+		if (cut != -1)
+		{
+			line[cut] = 0;
+		}
 		trim(line);
-		found = line[0] && line[0] != ';' && equali(line, g_map);
+		strtok2(line, name, charsmax(name), line, charsmax(line), ' ', TRIM_FULL);
+		if (name[0] && fits(name, g_map))
+		{
+			read_can(line, "h9_weather_maps.ini");
+			break;
+		}
 	}
 	fclose(f);
-	return found;
+}
+
+/// Whether a name fits a pattern, in which * stands for any letters or none.
+bool:fits(const pattern[], const name[])
+{
+	new p = 0, n = 0, star = -1, from = 0;
+	while (name[n])
+	{
+		if (pattern[p] == '*')
+		{
+			star = p++;
+			from = n;
+		}
+		else if (pattern[p] && tolower(pattern[p]) == tolower(name[n]))
+		{
+			p++;
+			n++;
+		}
+		else if (star != -1)
+		{
+			p = star + 1;
+			n = ++from;
+		}
+		else
+		{
+			return false;
+		}
+	}
+	while (pattern[p] == '*')
+	{
+		p++;
+	}
+	return !pattern[p];
+}
+
+/// What the map can have, in words: of its line in the list, or of its worldspawn. The first that says something counts.
+read_can(const words[], const who[])
+{
+	if (g_can_why[0])
+	{
+		return;
+	}
+	new word[16], n = 0, can = 0, bool:any = false;
+	for (new i = 0; ; i++)
+	{
+		if (words[i] > ' ' && words[i] != ',')
+		{
+			if (n < charsmax(word))
+			{
+				word[n++] = words[i];
+			}
+			continue;
+		}
+		word[n] = 0;
+		if (n > 0)
+		{
+			n = 0;
+			new bit = can_named(word);
+			if (bit < 0)
+			{
+				formatex(g_off_why, charsmax(g_off_why), "%s says off", who);
+				return;
+			}
+			if (bit == 0 && !equali(word, "clear"))
+			{
+				log_amx("[WEATHER] %s, %s: ^"%s^" is no word for what a map can have.", who, g_map, word);
+			}
+			else
+			{
+				any = true;
+				can |= bit;
+			}
+		}
+		if (!words[i])
+		{
+			break;
+		}
+	}
+	if (any)
+	{
+		g_can = can;
+		copy(g_can_why, charsmax(g_can_why), who);
+	}
+}
+
+/// The bits of a word; -1: no weather at all; 0: it has none
+can_named(const word[])
+{
+	if (equali(word, "off") || equal(word, "0"))
+	{
+		return -1;
+	}
+	if (equali(word, "all") || equal(word, "1"))
+	{
+		return CAN_ALL;
+	}
+	for (new i = 0; i < sizeof g_can_words; i++)
+	{
+		if (equali(word, g_can_words[i]))
+		{
+			return 1 << i;
+		}
+	}
+	return 0;
 }
 
 /// Whether `word` stands in a name as a word of its own: between anything that is no letter, so "rain" is in "h9_drain_rain"
@@ -1160,13 +1323,9 @@ read_entities()
 				{
 					formatex(g_off_why, charsmax(g_off_why), "its sky is ^"%s^"", g_tok);
 				}
-				else if (world && equal(key, "h9_weather") && str_to_num(g_tok) == 0)
+				else if (world && equal(key, "h9_weather"))
 				{
-					copy(g_off_why, charsmax(g_off_why), "its worldspawn says h9_weather 0");
-				}
-				else if (world && equal(key, "h9_sandstorm") && str_to_num(g_tok) != 0)
-				{
-					copy(g_sand_why, charsmax(g_sand_why), "its worldspawn says h9_sandstorm 1");
+					read_can(g_tok, "its worldspawn");
 				}
 				value = !value;
 			}
@@ -1317,7 +1476,16 @@ public cmd_info()
 		g_match ? 1 : 0, g_hand, floatround(g_snow * 100.0), floatround(g_wet * 100.0), knowing);
 	console_print(id, "[WEATHER] tint=%d map: wish=%d seconds=%d list=%d triggers=%d always=%d no_rain=%d no_snow=%d no_weather=%d", g_to[WXO_TINT], g_wish,
 		g_wish_until ? max(g_wish_until - get_systime(), 0) : 0, g_list_num, g_trig_num, g_always, g_no_rain ? 1 : 0, g_no_snow ? 1 : 0, g_no_weather ? 1 : 0);
-	console_print(id, "[WEATHER] sandstorms by themselves: %s%s", g_sand_why[0] ? "yes, " : "no", g_sand_why);
+	new can[64];
+	for (new i = 0; i < sizeof g_can_words; i++)
+	{
+		if (g_can & (1 << i))
+		{
+			add(can, charsmax(can), " ");
+			add(can, charsmax(can), g_can_words[i]);
+		}
+	}
+	console_print(id, "[WEATHER] this map can have:%s (%s)", can[0] ? can : " clear", g_can_why[0] ? g_can_why : "not listed");
 	new said[64];
 	debug_values(said, charsmax(said));
 	console_print(id, "[WEATHER] debug (temp/wind/snow/water/hours): %s", said);
