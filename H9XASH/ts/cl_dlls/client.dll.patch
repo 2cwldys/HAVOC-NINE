@@ -13,8 +13,9 @@ Deployed file : client.dll
 Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 (CMake, Win32, Release; target client; the builds of 2026-11-09 09:03 and 13:45 are target client alone: the player's own lines spoken, and the voices to pick, item 28; the build of 2026-11-09 after that is target client alone too: the chat bubbles, item 29; and the next, the Apollo RP HUD as panels, item 30; and the build of 2026-11-09 in the evening, target client alone, the voices, the gas mask and the pan of the speech, item 28; and the build of 2026-11-09 at 21:32, target client alone, the float chat's own line and the lift of the box over the typing sprite, item 29; and the build of 2026-11-10 at 07:17, target client with the game library built beside it: the loadout rework's buy window, item 31, the mixed voices and the global speech, item 28, the float chat's linger, item 29, the needs panel and the weapon bar's clearance, item 30, and the Mech rocket launcher's salvo, item 32; and the build of 2026-11-10 at 17:31, target client alone: the aim plaque and the names of the aimed player, item 33, and Apollo RP's inventory and exchange windows, item 34; and the build of 2026-11-10 at 18:25, target client alone: the item pictures, the credit sign and no GIVE TO, item 34; and the build of 2026-11-10 at 19:11, target client alone: the picture above a dropped item's notice, item 34; and the build of 2026-11-10 at 19:42, target client alone: the first panel of Apollo RP's HUD smaller while the weapon select is open, item 30, and the colour of the panels, item 35; and the build of 2026-11-10 at 22:34, target client alone: the search of a handcuffed player, item 34; and the build of 2026-11-11 at 14:56, target client alone: the item pictures of the inventory window and CREDITS in its header, item 38; and the build of 2026-11-13 at 11:20, target client alone: the context menu of the use key on a player, item 42; and the build of 2026-11-14, both targets: race and rally mode's client, item 43; and the build of 2026-11-25, target client alone: h9_customvgui, H9's purple or TS 3.0's own colours, item 45; and the build of 2026-11-25 at 22:02, target client alone: the panels grey-blue with white text in place of orange, item 45; and the build of 2026-11-30, target client alone: the siege banner's line colours, item 46; and the build of 2026-11-30 at night, target client alone: rounds and blasts in water, bubble trails, the near-miss whizz and the crack of incoming fire, item 47; and the builds of 2026-12-01, target client alone: your own legs and lower body in first person (cl_h9_body), and the first-person hands, sleeves and kick legs baked from each player model's own texture on a worker thread, item 48; and the build of 2026-12-02, target client alone: a player's own weapon models over the server's custom hands copies (cl_h9_ownweapons), item 49; and the build of 2026-12-03, target client alone: standing up from a duck where the hulls disagree, item 50; and the builds of 2026-12-05, target client with the game library built beside it: the red laser MG42 and the prediction of its mount, items 51 to 54, arm gestures on players' models, item 55, and your own chat line over your own head, item 56; and the build of 2026-12-06 after the merge with upstream, both targets (cmake --build reTS\build-win32 --config Release): the adventure mode's client (msscript), item 57)
                 the build of 2026-12-08 is both targets (items 58 to 72)
-Size          : 1797120 bytes
-SHA256        : C2E52FEA2D64B8392BD956D83469F80E6A45984468BB4DE591F0385A398FC671
+                the build of 2026-12-08 19:01 is target client alone (items 73 to 79)
+Size          : 1979392 bytes
+SHA256        : 7731949D97BFFA5F80F657A6433CF3711F3E6FACB4F0561DE27E4B1732511976
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1472,3 +1473,41 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     SDK licence, as the rest of reTS. The client.so is not rebuilt in this change (the Linux build has no client).
 
     client.dll MD5 : 9bcc8f2b060b0a45dda912f5156fe04e
+
+73. The factions page and relations (2026-12-08, after item 72)
+
+    h9_faction.cpp and its headers. The page lists every faction the server has in its books, the Republic and the Insurgency first,
+    with Create on the same page, and a tab for war, peace and friends. A leader chooses the model of the faction's soldiers and
+    members there.
+
+74. The bank as a window (2026-12-08, after item 73)
+
+    h9_bank_ui.h, h9_faction.cpp. Wallet, account, an amount to deposit or withdraw, the cards. The game says _h9bank 1 and gets the
+    message H9BankWin; cl_h9_bankwin 0 keeps the menus.
+
+75. Windows and panels that are moved (2026-12-08, after item 74)
+
+    h9_windows.cpp, h9_windows.h and h9_windows_calc.h. With the mouse free, every H9 window and panel is dragged to another place and
+    stays there on this computer; the light of the wrist follows it. cl_h9_windows 0: they stay in their own places. h9_windows_reset
+    puts them back (the menu's Options > Reset windows, menu.dll).
+
+76. Stars over wanted players (2026-12-08, after item 75)
+
+    h9_chatbubble.cpp: a chat bubble stands over the stars that ARP_FactionMarks shows.
+
+77. The inventory names the quality (2026-12-08, after item 76)
+
+    h9_arpinv_draw.h. A rolled weapon's tile has its whole name ("Sound AK47") where that fits, and the panel of the selected item says
+    QUALITY before the word.
+
+78. The player's own hands with the blades of the adventure (2026-12-08, after item 77)
+
+    The knives and swords of the adventure are drawn with the hands of the player's model, as the guns are.
+
+79. The key list always has the grenade's key (2026-12-08, after item 78)
+
+    cl_dll\ms\objpanel*. It is listed with no grenade carried too.
+
+    Items 73 to 79 are one build. mp.dll is not rebuilt for it.
+
+    client.dll MD5 : 7c6a4ec53adb9d9e5b127902bf2c2970
