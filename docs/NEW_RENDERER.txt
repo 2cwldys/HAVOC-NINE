@@ -89,6 +89,8 @@ What it is drawn on
   h9_nr_viewmodel            1           metal and lighting on the view model (0 drawn as before)
   h9_nr_ships                1           the map's light on ships, changing as they move, and their shade on the
                                          ground (0 off: drawn as baked, 1 on, between: part of it)
+  h9_nr_ground               1           snow and water that lie on the ground in the weather, where the sky is over
+                                         it (0 off, 1 on)
 
 The whole picture
 
@@ -121,4 +123,5 @@ Looking for faults
                                          texture
 
 
-The code is the engine's patches engine-h9-newrenderer.patch and engine-h9-shiplight.patch (xash3d-h9-patches\patches).
+The code is the engine's patches engine-h9-newrenderer.patch, engine-h9-shiplight.patch and engine-h9-weather.patch
+(xash3d-h9-patches\patches).

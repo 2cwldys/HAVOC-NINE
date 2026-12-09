@@ -118,6 +118,7 @@ about the first kind:
 | 69 | `engine-h9-modellight.patch` | `ref/gl/gl_newrender.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | with `h9_newrenderer` 1, a model's light is the one each vertex was drawn with, not one value for the whole model, and a lamp's light goes over from the lit side to the other without a step. No switch of its own. After engine-h9-shiplight.patch, whose texture coordinate it shares |
 | 70 | `mainui-h9-mainmenu.patch` | `3rdparty/mainui/menus/Main.cpp` (`ListGame`, `Think`) | the main menu lists Resume game and Disconnect only while there is a game, also when that changes with the menu open |
 | 71 | `mainui-h9-windows.patch` | `3rdparty/mainui/menus/Configuration.cpp` | Options has Reset windows, which asks and then runs the client's `h9_windows_reset` |
+| 72 | `engine-h9-weather.patch` | `ref/gl/gl_triapi.c`, `ref/gl/gl_rmain.c` (the fog), `ref/gl/gl_nrground.c`, `ref/gl/gl_nrground.h` (new), `ref/gl/gl_newrender.c`, `ref/gl/gl_h9water.c` | the renderer's half of the weather (`reTS/cl_dll/h9_weather.cpp`): a fog that is drawn whatever `gl_fog` says, and with `h9_newrenderer` 1 snow, wet ground and puddles where the sky is over the ground (`h9_nr_ground`, default 1). After engine-h9-modellight.patch |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2629,3 +2630,20 @@ and with this one (both are gone); the menu's own Disconnect. Not tested: a map 
 
 The Options page gets a button, Reset windows: it asks first, then runs `h9_windows_reset` (client.dll), which puts every HAVOC 9 window and panel
 the player moved back in its own place. No other patch touches `menus/Configuration.cpp`. Compiled, not seen in a game.
+
+### 2026-12-08 -- engine-h9-weather.patch (new)
+
+The fog: `TriFog` with `bOn` 2 is the weather's, linear, without the sky, and drawn whatever `gl_fog` says, so that every player sees equally far.
+Any other value does what it did.
+
+The ground, with `h9_newrenderer` 1 and `h9_nr_ground` 1 (default, saved): client.dll writes how much lies into `h9_nr_ground_weather`, `_snow`, `_water` and
+`_rain`; gl_nrground.c finds where the sky is over the ground from the map itself, in slices of 1.5 ms a frame, so no map needs data of its own. The
+world's programs are made a second time with `NR_GROUND` and used only while something lies. The weather's puddles do not need `h9_nr_puddles`. It uses texture
+units 7 and 8; a card with fewer has no snow. `h9_nr_ground_ready` tells client.dll that the ground is drawn, for its footprints. It is for the eye alone: nothing
+moves or collides by it. The GLES and web renderers have only the cvar `h9_nr_ground`, which does nothing there.
+
+Proof, in an index-only repository: it applies plainly at the end of the chain and back. Without `NR_GROUND` the shaders are those before, line for line, but for one
+local variable (`matRefl`) in place of `uMatA.y`.
+Tested in a private game on h9_tsrp_hive with the weather's plugin: the map loads, the programs with `NR_GROUND` build without an error (NVIDIA), and 39.4% of the map's cells
+are found under the sky (364 ms of work, spread over frames). Under a roof the pictures with `h9_nr_ground` 1 and 0 look the same (under 0.1% of the pixels differ by more than 24 of 255). Not seen in a game yet: snow, wet ground, puddles and
+footprints under the open sky. Not tested: a map change, other cards, the cost of a frame.
