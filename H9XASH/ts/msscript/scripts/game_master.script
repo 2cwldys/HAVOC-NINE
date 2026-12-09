@@ -98,3 +98,15 @@
 
 { [server] gm_april_fools_spawn_add
 }
+
+//The weather a map or a script asks for: game_set_weather <name|auto> [lock]. The plugin h9_weather runs it
+{ [server] game_set_weather
+	if ( PARAM2 startswith PARAM )
+	{
+		servercmd h9_weather_map PARAM1
+	}
+	else
+	{
+		servercmd h9_weather_map PARAM1 PARAM2
+	}
+}
