@@ -11,7 +11,8 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INC = os.path.join(HERE, "..", "..", "include", "h9_weather_calc.inc")
+# beside tools in the plugins' own folder, under src in the repository
+INC = next((p for p in (os.path.join(HERE, "..", "..", *d, "include", "h9_weather_calc.inc") for d in ((), ("src",))) if os.path.exists(p)), None)
 
 
 def to_cpp(t):
@@ -210,6 +211,8 @@ int main()
 
 
 def main():
+    if INC is None:
+        sys.exit("h9_weather_calc.inc is neither in include nor in src/include")
     cxx = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else HERE
     src, exe = os.path.join(out, "weather_test.cpp"), os.path.join(out, "weather_test.exe")

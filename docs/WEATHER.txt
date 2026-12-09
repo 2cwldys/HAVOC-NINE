@@ -74,7 +74,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
      none, and the sound is muffled;
    - it hurts nobody and slows nobody. It dries the ground. No sand stays lying.
  In the match modes the fog of a sandstorm is never thicker than the other fogs there, and less than half of the sand flies.
- Who asks for  sandstorm  by its name (h9_weather_set, h9_weather_map, the worldspawn's list, mstrig_weather) gets it on any map with weather.
+ Who asks for  sandstorm  by its name (h9_weather_set, h9_weather_map, the worldspawn's list, mstrig_weather) gets it on any
+ map with weather that has no line in the list. On a map with a line only the host gets it, unless the line has the word.
 
  Inside the map. The names are those of Master Sword Classic, so a map made for it needs no change.
 

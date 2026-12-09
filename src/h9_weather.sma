@@ -584,7 +584,7 @@ weather_at(when, out[WXO_SIZE])
 			new season[WXO_SIZE];
 			season = out;
 			Wx_Sand(g_zone, g_south, when, rate, g_seed, out);
-			if (out[WXO_KIND] != WX_SANDSTORM && (g_can & CAN_FALL))
+			if (out[WXO_KIND] != WX_SANDSTORM && ((g_can & CAN_FALL) || (season[WXO_KIND] == WX_FOG && (g_can & CAN_FOG))))
 			{
 				out = season;
 			}
@@ -1067,6 +1067,7 @@ read_maps()
 			line[cut] = 0;
 		}
 		trim(line);
+		replace_string(line, charsmax(line), "^t", " ");
 		strtok2(line, name, charsmax(name), line, charsmax(line), ' ', TRIM_FULL);
 		if (name[0] && fits(name, g_map))
 		{
