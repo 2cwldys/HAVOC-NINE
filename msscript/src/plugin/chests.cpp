@@ -28,6 +28,7 @@ bool MSInvWindow_Ensure(CBasePlayer *pPlayer);
 void MSInvWindow_Kinds(CBasePlayer *pPlayer, const int *pNumbers, int nNumbers);
 void MSInvWindow_Note(CBasePlayer *pPlayer, const char *pszText);
 void MSPickups_AnnounceRolled(CBasePlayer *pPlayer, const msitemkind_t *pKind, unsigned Roll);
+void MSPickups_ChestFood(msstore_t *pStore);
 
 #define SEARCH_OPEN 1
 #define SEARCH_SLOTS 2
@@ -297,6 +298,9 @@ static bool Offer(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor, 
 		MSEventLog_Notice(pPlayer->edict(), MSLOG_UNABLE, "Trading comes in a later version");
 		return false;
 	}
+	if (!pStore->Opened && pVendor->IsAlive()) // a chest, whatever its script: a body had its food when it died
+		MSPickups_ChestFood(pStore);
+	pStore->Opened = true;
 	chestwindow_t &Win = s_Chest[idx];
 	if (Win.Open && (Win.pVendor != pVendor->edict() || stricmp(Win.Store, pStore->Name)))
 		MSChests_Close(pPlayer, -1); // another chest's window: this one replaces it, as a new search replaces one

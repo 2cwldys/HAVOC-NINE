@@ -27,6 +27,7 @@ msstore_t *MSStore_Create(const char *pszName)
 	pStore->Name = pszName;
 	pStore->Gold = 0;
 	pStore->Changes = 0;
+	pStore->Opened = false;
 	s_Stores.add(pStore);
 	return pStore;
 }

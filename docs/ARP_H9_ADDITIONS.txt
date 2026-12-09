@@ -237,8 +237,9 @@ CONTENTS
 3.2  THIRST  [docs\APOLLO_RP.txt 2; ORIGIN 27]
      What     a second need beside hunger.
      You see  a Thirst row under Hunger. It rises about a point every 45 seconds. Only a drink quenches it: Soda by
-              35 and Milk by 30. From 90 a red "Dehydrated" row shows. Thirst slows nobody, costs no salary and sends
-              no message. A thirsty player may drink with no hunger to heal.
+              35 and Milk by 30, a Water Bottle by 40 and a fountain by 20 (3.4). From 90 a red "Dehydrated" row shows.
+              Thirst slows nobody and costs no salary; together with hunger it can kill (3.5). A thirsty player may
+              drink with no hunger to heal.
      Switch   arp_thirst_enabled (plugin 1, arp.cfg 1; 0 = no thirst, as stock; live).
 
 3.3  THIRST IS KEPT  [ORIGIN 27, the last paragraph]
@@ -246,6 +247,25 @@ CONTENTS
               0, and nothing counts the time he was away.
      Switch   arp_h9_thirst_keep (plugin 1, arp.cfg 1; 0 = every join starts at 0; read at each load and save). The
               table is arp_h9_thirst.
+
+3.4  WATER: FOUNTAINS AND BOTTLES  [docs\ARP_CONTENT.txt 5 and 7; ARP_H9Fountains, ARP_HungerMod]
+     What     drinking fountains on the walls of public places, and the Water Bottle, an item.
+     You see  a steel basin under a lit sign "WATER". Look at it and press the use key: the water runs, people nearby hear you
+              drink, and your thirst goes down by 20. It costs nothing; you can drink again after 3 seconds. h9_tsrp_hive has
+              15: 5 in Alexandria, 5 in Paradise City, 5 in Xenon City.
+              A Water Bottle stills 40 thirst. Shops that sell Soda sell it at half the price of a Soda, a trash can has one now and
+              then, and on an adventure map it is found on bodies and in chests, with other food.
+     Switch   arp_h9_fountains (plugin 0, arp.cfg 1), arp_h9_fountain_drink (20), arp_h9_fountain_pause (3 seconds); arp_h9_water
+              (plugin 0, arp.cfg 1). The adventure: msscript_food (100; 0 = none).
+
+3.5  HUNGER AND THIRST THAT MATTER  [ARP_HungerMod]
+     What     who neither eats nor drinks gets into trouble, on roleplay maps.
+     You see  above 90 of Hunger your stomach growls, above 90 of Thirst your mouth is dry: a quiet noise every 25 to 45 seconds, which
+              only who stands right beside you hears too. With both at 100 the screen flashes red and you lose 2 health every 5 seconds,
+              until you eat or drink, or die. Armour and shielding do not help. It spares you in cuffs, in jail and while nobody can
+              hurt you after a spawn.
+     Switch   arp_h9_starve (plugin 0, arp.cfg 1), arp_h9_starve_damage (2), arp_h9_starve_every (5), arp_h9_starve_noise_min (25),
+              arp_h9_starve_noise_max (45). It does nothing on adventure maps: hunger and thirst do not grow there.
 
 
 4. LAW AND INVENTORY
@@ -668,6 +688,15 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_trash              0                      1                      live
   arp_h9_trash_refill       900                    900                    live, when a can is filled
   arp_h9_trash_empty        45                     45                     live, when a can is filled
+  arp_h9_fountains          0                      1                      at the map's start; 0 live
+  arp_h9_fountain_drink     20                     20                     live
+  arp_h9_fountain_pause     3                      3                      live
+  arp_h9_starve             0                      1                      live; its sounds at the map's start
+  arp_h9_starve_damage      2                      2                      live
+  arp_h9_starve_every       5                      5                      live
+  arp_h9_starve_noise_min   25                     25                     live
+  arp_h9_starve_noise_max   45                     45                     live
+  arp_h9_water              0                      1                      at the map's start
 
   THE LARGE PARTS have their switches in their own guides: ships docs\ARP_SHIPS.txt, factions ARP_FACTIONS.txt, bounties,
   patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.

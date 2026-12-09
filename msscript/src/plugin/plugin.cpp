@@ -38,6 +38,7 @@ bool MSInvWindow_Command(edict_t *pEdict);
 void MSInvWindow_Register();
 void MSPickups_RegisterFuel();
 void MSPickups_RegisterGrenades();
+void MSPickups_RegisterFood();
 void MSInvWindow_Think();
 void MSInvWindow_Left(edict_t *pEdict);
 void MSGear_MapStart(); // gearshare.cpp: one inventory with Apollo RP
@@ -805,6 +806,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSGear_Register();
 	MSPickups_RegisterFuel();
 	MSPickups_RegisterGrenades();
+	MSPickups_RegisterFood();
 	MSAbility_Register(); // msscript_ability (abilities.cpp)
 	MSStrike_Register(); // msscript_strike (strike.cpp)
 	MSTravel_Register(); // msscript_travel, msscript_exits (travel.cpp)

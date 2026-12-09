@@ -1033,6 +1033,15 @@
      and grenades on 3, 10 and 50. 0: never. They are items of Apollo RP: where
      it does not run there are none (msscript\src\plugin\pickups.cpp).
 
+ msscript_food <percent>   (cvar, default 100)
+     Server cvar: how often food or water is found on an adventure map, in
+     percent of the usual chance. At 100 it is on 6 of 100 monsters that a
+     player killed, and in 25 of 100 chests (one or two). Half of it is a Water
+     Bottle (while arp_h9_water is 1), the rest Soda, Fries, a Hotdog or a
+     Hamburger. 0: never. They are items of Apollo RP and come along to the
+     roleplay maps; where it does not run there are none
+     (msscript\src\plugin\pickups.cpp).
+
  msscript_gear <0|1>   (cvar, default 1)
      Server cvar: 1, msscript shares one inventory and one wallet with Apollo
      RP where arp_h9_gear is 1 too. 0: the adventure keeps its own items and
@@ -2409,14 +2418,16 @@
  HUD's place, and "Starving" (a HUDK_STATUS line) under it from 90.
  ARP_HungerMod adds hunger while arp_hunger_enabled is 1 and thirst while
  arp_thirst_enabled is 1 (the plugin's defaults, which the shipped arp.cfg
- keeps), a row each, for a living player whose character has loaded. Thirst is a
- meter and nothing more: it rises about twice as fast as hunger (a point about
+ keeps), a row each, for a living player whose character has loaded. Thirst
+ rises about twice as fast as hunger (a point about
  every 45 seconds), is kept in the database as hunger is (a table of its own,
  arp_h9_thirst; arp_h9_thirst_keep), so a player who joins again has the thirst
  he left with, and one who dies starts again at 0, as with hunger, and only a
  drink quenches it: Soda by 35 and
  Milk by 30, which still heal their hunger (a thirsty player may drink with no
- hunger to heal). It slows nobody and costs no salary; from 90 a status line
+ hunger to heal), a Water Bottle by 40 (arp_h9_water) and a drinking fountain by
+ 20 (arp_h9_fountains). With arp_h9_starve 1 hunger and thirst are heard above
+ 90, and both at 100 kill. By itself thirst slows nobody and costs no salary; from 90 a status line
  "Dehydrated" shows under the bars, and hunger's effects at 75 and 90 are
  hunger's alone.
 
@@ -2944,6 +2955,32 @@
        How many of 100 cans have nothing in them when they are filled.
    arp_h9_trash_list  (the server's console)
        The trash cans and dumpsters of the map and what is in them.
+   arp_h9_fountains  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Drinking fountains (ARP_H9Fountains). 1: fountains hang on walls in public places, and the use key drinks from one, for nothing; people nearby hear it. Where they hang is
+       in the map's fountains.ini (export-map\fountainspots.mjs writes it); a map without the file has none. 0: stock ARP. The plugin's own default is 0. Read when a map starts;
+       0 also takes them away at once.
+   arp_h9_fountain_drink  (cvar, default 20; configs\arp\arp.cfg)
+       How much thirst one drink takes away, of 100.
+   arp_h9_fountain_pause  (cvar, default 3; configs\arp\arp.cfg)
+       The seconds a player waits between two drinks.
+   arp_h9_fountains_list  (the server's console)
+       The fountains of the map and where they hang.
+   arp_h9_starve  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Hunger and thirst that matter (ARP_HungerMod). 1: above 90 of a need the player's stomach (hunger) or dry mouth (thirst) is heard now and then, by him and faintly by who
+       stands right beside him, and with both at 100 he takes damage until he eats or drinks, or dies. Neither armour nor combat shielding stops it, as with drowning. Never in
+       god mode, under the protection after a spawn, in cuffs or in jail. Nobody has a kill or a bounty of it; the log's cause is "starvation". With one of the two needs switched
+       off the other counts alone. On roleplay maps only: on an adventure map the needs do not grow, and it does nothing there. 0: stock ARP: the needs hurt nobody. Live; the
+       sounds are there when arp.cfg has 1 as the map starts.
+   arp_h9_starve_damage  (cvar, default 2; configs\arp\arp.cfg)
+       The damage each time. Under 1: none, only the noises.
+   arp_h9_starve_every  (cvar, default 5; configs\arp\arp.cfg)
+       The seconds between two damages.
+   arp_h9_starve_noise_min  (cvar, default 25; configs\arp\arp.cfg)
+   arp_h9_starve_noise_max  (cvar, default 45; configs\arp\arp.cfg)
+       The seconds between two noises: a random time from the first to the second.
+   arp_h9_water  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       The Water Bottle, an item that stills 40 thirst and no hunger. 1: the shops that sell Soda sell it (npcs.ini), trash cans have one now and then (trash.ini), and so do
+       bodies and chests of an adventure (msscript_food). 0: stock ARP, there is no such item; bottles that characters have are not shown until it is back. Read when a map starts.
  ITS UNIFORMS (docs\ARP_UNIFORMS.txt).
    arp_h9_uniforms_only  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only. A faction's recruiter gives its members their uniform, free, one each. Without

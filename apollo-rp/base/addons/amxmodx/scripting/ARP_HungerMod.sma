@@ -2,6 +2,9 @@
 #include <amxmisc>
 #include <ApolloRP>
 #include <engine>
+#include <fakemeta>
+#include <hamsandwich>
+#include <ApolloRP_H9Cfg>
 
 new g_Soda
 new g_Fries
@@ -11,6 +14,7 @@ new g_Pizza
 new g_Hamburger
 new g_Pasta
 new g_Steak
+new g_Water	// H9: the Water Bottle (arp_h9_water), 0: there is none
 
 new p_HungerEnabled
 new p_ThirstEnabled
@@ -36,6 +40,19 @@ new Float:g_ThirstFailUntil	// after a query failed nothing is tried before this
 new g_Starving[MAX_PLAYERS + 1]
 new g_Eating[MAX_PLAYERS + 1]
 
+// H9: hunger and thirst that are felt and that kill (arp_h9_starve, Starve below)
+new const g_StomachSounds[][] = {"h9/survival/stomach1.wav","h9/survival/stomach2.wav","h9/survival/stomach3.wav"}
+new const g_MouthSounds[][] = {"h9/survival/mouth1.wav","h9/survival/mouth2.wav","h9/survival/mouth3.wav"}
+new p_Starve
+new p_StarveDamage
+new p_StarveEvery
+new p_StarveNoiseMin
+new p_StarveNoiseMax
+new bool:g_StarveHeard	// the sounds are there
+new g_StarveEnt	// what hurts a starving player: its class is the cause in the log
+new Float:g_NoiseAt[MAX_PLAYERS + 1]	// when his belly or his mouth is heard next, 0.0: he is neither hungry nor thirsty enough
+new Float:g_HurtAt[MAX_PLAYERS + 1]	// when he is hurt next, 0.0: he is not starving to death
+
 public ARP_Init()
 {
 	ARP_RegisterPlugin("Hunger Mod",ARP_VERSION,"The Apollo RP Team","Creates hunger-related items and settings")
@@ -53,6 +70,34 @@ public ARP_Init()
 	set_task(15.0,"SetHunger",_,_,_,"b")
 	set_task(1.0,"CheckHunger",_,_,_,"b")
 	set_task(15.0,"SetThirst",_,_,_,"b")
+
+	// H9: 1: a belly or a dry mouth is heard above 90 of the need, and with both needs at 100 a player is hurt until he eats or drinks; 0: stock ARP, needs harm nobody
+	p_Starve = register_cvar("arp_h9_starve","0")
+	p_StarveDamage = register_cvar("arp_h9_starve_damage","2")
+	p_StarveEvery = register_cvar("arp_h9_starve_every","5")
+	p_StarveNoiseMin = register_cvar("arp_h9_starve_noise_min","25")
+	p_StarveNoiseMax = register_cvar("arp_h9_starve_noise_max","45")
+	register_cvar("arp_h9_water","0")
+	set_task(1.0,"Starve",_,_,_,"b")
+}
+
+public plugin_precache()
+{
+	if(!h9_cfg_num("arp_h9_starve",0)) return
+
+	new Path[96]
+	g_StarveHeard = true
+	for(new Count;Count < sizeof g_StomachSounds + sizeof g_MouthSounds;Count++)
+	{
+		formatex(Path,95,"sound/%s",Count < sizeof g_StomachSounds ? g_StomachSounds[Count] : g_MouthSounds[Count - sizeof g_StomachSounds])
+		if(file_exists(Path,true)) continue
+
+		log_amx("[ARP] hunger: %s is missing: no hunger or thirst is heard",Path)
+		g_StarveHeard = false
+		return
+	}
+	for(new Count;Count < sizeof g_StomachSounds;Count++) precache_sound(g_StomachSounds[Count])
+	for(new Count;Count < sizeof g_MouthSounds;Count++) precache_sound(g_MouthSounds[Count])
 }
 
 public plugin_init() register_event("DeathMsg","EventDeathMsg","a")
@@ -86,14 +131,129 @@ public CheckHunger()
 			client_print(id,print_chat,"[ARP] You are starving. You will no longer receive a salary until you eat.")
 			g_Starving[id] = 2
 		}
-		else if(g_Starving[id] && Hunger < 90)
-			g_Starving[id] = 1
 		else if(g_Starving[id] && Hunger < 75)
 		{
 			ARP_SetUserSpeed(id,Speed_Mul,1.0/0.75)
 			g_Starving[id] = 0
 		}
+		else if(g_Starving[id] == 2 && Hunger < 90)
+			g_Starving[id] = 1
 	}
+}
+
+// H9: once a second (arp_h9_starve 1, roleplay maps only). Above 90 of a need the belly or the dry mouth is heard now and then, by the player and faintly by who stands right beside him.
+// With every need that is switched on at 100 he is hurt arp_h9_starve_damage every arp_h9_starve_every seconds, until he eats or drinks or is dead.
+public Starve()
+{
+	if(!get_pcvar_num(p_Starve) || !HungerHere()) return
+
+	new Hungry = get_pcvar_num(p_HungerEnabled),Thirsty = get_pcvar_num(p_ThirstEnabled)
+	if(!Hungry && !Thirsty) return
+
+	new Players[MAX_PLAYERS],Playersnum,id,Float:Now = get_gametime()
+	get_players(Players,Playersnum,"ach")
+
+	for(new Count;Count < Playersnum;Count++)
+	{
+		id = Players[Count]
+
+		// not loaded, or in the character screen
+		if(!ARP_PlayerReady(id) || pev(id,pev_iuser1) || (Thirsty && g_ThirstKnown[id] == 1)) continue
+
+		new Hunger = Hungry ? ARP_GetUserHunger(id) : 0,Thirst = Thirsty ? g_Thirst[id] : 0
+
+		if(Hunger <= 90 && Thirst <= 90)
+			g_NoiseAt[id] = 0.0
+		else if(g_NoiseAt[id] <= 0.0)
+			g_NoiseAt[id] = Now + random_float(2.0,8.0)
+		else if(Now >= g_NoiseAt[id])
+		{
+			new Float:Least = floatmax(5.0,get_pcvar_float(p_StarveNoiseMin))
+			g_NoiseAt[id] = Now + random_float(Least,floatmax(Least + 0.1,get_pcvar_float(p_StarveNoiseMax)))
+			StarveNoise(id,Hunger > 90 && (Thirst <= 90 || random_num(0,1)))
+		}
+
+		if((Hungry && Hunger < 100) || (Thirsty && Thirst < 100))
+			g_HurtAt[id] = 0.0
+		else if(g_HurtAt[id] <= 0.0)
+		{
+			g_HurtAt[id] = Now + floatmax(1.0,get_pcvar_float(p_StarveEvery))
+			client_print(id,print_chat,"[ARP] You are dying of %s. Find something to eat or drink.",!Thirsty ? "hunger" : !Hungry ? "thirst" : "hunger and thirst")
+		}
+		else if(Now >= g_HurtAt[id] && StarveMay(id))
+		{
+			g_HurtAt[id] = Now + floatmax(1.0,get_pcvar_float(p_StarveEvery))
+			StarveHurt(id,Hungry ? "Starved to death" : "Died of thirst")
+		}
+	}
+}
+
+StarveNoise(id,Stomach)
+{
+	if(!g_StarveHeard) return
+
+	// ATTN 4 is gone at 250 units
+	if(Stomach) emit_sound(id,CHAN_STATIC,g_StomachSounds[random_num(0,sizeof g_StomachSounds - 1)],0.45,4.0,0,random_num(92,106))
+	else emit_sound(id,CHAN_STATIC,g_MouthSounds[random_num(0,sizeof g_MouthSounds - 1)],0.45,4.0,0,random_num(95,106))
+}
+
+// a plugin that is in the list and runs
+bool:Runs(const File[])
+{
+	new Plugin = is_plugin_loaded(File,true),Temp[2],Status[16]
+	if(Plugin < 0) return false
+
+	get_plugin(Plugin,Temp,1,Temp,1,Temp,1,Temp,1,Status,15)
+	return equal(Status,"running") || equal(Status,"debug")
+}
+
+// Nobody is starved in god mode, under the protection after a spawn (ARP_H9SpawnGuard takes his takedamage), in cuffs or in a jail
+bool:StarveMay(id)
+{
+	new Float:Takes
+	pev(id,pev_takedamage,Takes)
+	if(Takes == 0.0 || pev(id,pev_flags) & FL_GODMODE) return false
+
+	if(!Runs("ARP_JailMod.amxx") || callfunc_begin("H9_Restrained","ARP_JailMod.amxx") != 1) return true
+	callfunc_push_int(id)
+	return callfunc_end() ? false : true
+}
+
+// The game's own damage, with its red flash on every side, for what hurts him is where he is. It comes from within, as drowning does: neither armour nor a combat shielding stops it.
+// No player is behind it, so nobody has a kill or a bounty of it
+StarveHurt(id,const Cause[])
+{
+	if(get_pcvar_float(p_StarveDamage) < 1.0) return
+
+	if(!pev_valid(g_StarveEnt))
+	{
+		g_StarveEnt = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+		if(!pev_valid(g_StarveEnt)) return
+		set_pev(g_StarveEnt,pev_classname,"starvation")
+	}
+
+	new Float:Origin[3]
+	pev(id,pev_origin,Origin)
+	engfunc(EngFunc_SetOrigin,g_StarveEnt,Origin)
+
+	// what the notice at a permanent death says of him
+	if(Runs("ARP_H9Central.amxx") && callfunc_begin("H9Central_DeathBy","ARP_H9Central.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_str(Cause,false)
+		callfunc_end()
+	}
+
+	ExecuteHamB(Ham_TakeDamage,id,g_StarveEnt,g_StarveEnt,get_pcvar_float(p_StarveDamage),DMG_DROWN)
+}
+
+// H9: ARP_H9Fountains: a player drinks water that is no item. What is left of his thirst; -1: he is not thirsty; -2: there is no thirst here
+public H9Hunger_Drink(id,Amount)
+{
+	if(!get_pcvar_num(p_ThirstEnabled) || g_ThirstKnown[id] == 1) return -2
+	if(g_Thirst[id] <= 0) return -1
+
+	return g_Thirst[id] = max(g_Thirst[id] - max(Amount,0),0)
 }
 
 public SetHunger()
@@ -112,7 +272,7 @@ public SetHunger()
 	}
 }
 
-// Thirst is a second need beside hunger, and only a meter: it rises faster than hunger and only a drink quenches it; it changes nothing else.
+// Thirst is a second need beside hunger: it rises faster than hunger and only a drink quenches it. It harms nobody by itself; with arp_h9_starve 1 both together do (Starve).
 // Switched by arp_thirst_enabled; kept in the database, as hunger is, while arp_h9_thirst_keep is 1 (the kept thirst, below).
 public SetThirst()
 {
@@ -140,11 +300,16 @@ public client_putinserver(id)
 	g_ThirstKey[id][0] = 0
 	g_ThirstKnown[id] = 0
 	g_ThirstSeq[id]++
+	g_NoiseAt[id] = g_HurtAt[id] = 0.0
 }
 
 public EventDeathMsg()
 {
 	new id = read_data(2)
+
+	// H9: he is fed again, and as fast as before
+	if(g_Starving[id] && is_user_connected(id)) ARP_SetUserSpeed(id,Speed_Mul,1.0/0.75)
+	g_NoiseAt[id] = g_HurtAt[id] = 0.0
 
 	// a death quenches the thirst, as ARP_Core's own death handler feeds the hunger
 	g_Thirst[id] = 0
@@ -410,6 +575,7 @@ public ARP_RegisterItems()
 	g_Hamburger = ARP_RegisterItem("Hamburger","_Food","A hamburger made of beef, heals 40 hunger.",1)
 	g_Pasta = ARP_RegisterItem("Pasta","_Food","A plate of pasta with tomato sauce, heals 50 hunger.",1)
 	g_Steak = ARP_RegisterItem("Steak","_Food","A long well cooked piece of beef, heals 80 hunger.",1)
+	if(h9_cfg_num("arp_h9_water",0)) g_Water = ARP_RegisterItem("Water Bottle","_Food","A bottle of clean water, with thirst on heals 40 thirst.",1)
 }
 
 //public client_PreThink(id)
@@ -450,11 +616,13 @@ public _Food(id,ItemId)
 		CurArray[2] = 50
 	else if(ItemId == g_Steak)
 		CurArray[2] = 80
-	
-	CurArray[3] = Msg[0] == 'e' ? 1 : 0
+	else if(ItemId == g_Water)
+		Msg = "drinking"
+
+	CurArray[3] = Msg[0] == 'd' ? 1 : 0
 	
 	// a drink also quenches thirst, so a thirsty player may drink with no hunger to heal
-	if(ARP_GetUserHunger(id) < CurArray[2] && !(get_pcvar_num(p_ThirstEnabled) && g_Thirst[id] > 0 && (ItemId == g_Soda || ItemId == g_Milk)))
+	if((ItemId == g_Water || ARP_GetUserHunger(id) < CurArray[2]) && !(get_pcvar_num(p_ThirstEnabled) && g_Thirst[id] > 0 && (ItemId == g_Soda || ItemId == g_Milk || ItemId == g_Water)))
 	{
 		ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
 		return client_print(id,print_chat,"[ARP] You don't feel like %s this right now.",Msg)
@@ -471,8 +639,8 @@ public _Food(id,ItemId)
 	g_Eating[id] = 1
 	
 	ARP_ItemSet(id)
-	
-	set_task(1.0,"Eat",_,CurArray,3)
+
+	set_task(1.0,"Eat",_,CurArray,4)
 	
 	return PLUGIN_CONTINUE
 }
@@ -487,8 +655,8 @@ public Eat(CurArray[4])
 		ARP_SetUserHunger(id,Hunger - 5)
 		
 		CurArray[2] = Food
-		
-		set_task(1.0,"Eat",_,CurArray,3)
+
+		set_task(1.0,"Eat",_,CurArray,4)
 	}
 	else
 	{
@@ -496,6 +664,7 @@ public Eat(CurArray[4])
 		
 		if(CurArray[1] == g_Soda) g_Thirst[id] = max(g_Thirst[id] - 35,0)
 		else if(CurArray[1] == g_Milk) g_Thirst[id] = max(g_Thirst[id] - 30,0)
+		else if(CurArray[1] == g_Water) g_Thirst[id] = max(g_Thirst[id] - 40,0)
 		
 		new ItemName[33]
 		ARP_GetItemName(CurArray[1],ItemName,32)
@@ -503,13 +672,6 @@ public Eat(CurArray[4])
 		client_print(id,print_chat,"[ARP] You are done %s the %s.",CurArray[3] ? "drinking" : "eating",ItemName)
 		
 		ARP_ItemDone(id)
-		
-		if(g_Starving[id])
-			switch(Hunger)
-			{
-				case 75 .. 90 : g_Starving[id] = 1
-				case 0 .. 74 : g_Starving[id] = 0
-			}
 		
 		if(HungerHere())
 			ARP_SetUserSpeed(id,Speed_Mul,2.0)

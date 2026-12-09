@@ -14,6 +14,7 @@ struct msstore_t
 	mslist<msstoreitem_t> Items;
 	int Gold;	 // Classic's gold pouches (addstoreitem <store> gold_pouch_<n> <bags>): n gold a bag
 	int Changes; // counted up at each change, for a window showing it
+	bool Opened; // offered to a player before
 };
 
 // As Classic's offerstore flags (Store.h STORE_BUY, STORE_SELL, STORE_INV)

@@ -197,6 +197,10 @@
                 arp_h9_siege_alarm_rgb "0 170 255" and arp_h9_siege_alarm_town_rgb "255 255 255" (the banner's colours), arp_h9_siege_bots 1 (the roam citizens rise as insurgents
                 for the siege).
    Needs        arp_hunger_enabled 1, arp_thirst_enabled 1, arp_h9_thirst_keep 1 (thirst is kept in the database, as hunger is, and comes back when a character joins again; 0 starts every join at 0).
+                arp_h9_starve 1 (above 90 a need is heard, and both at 100 hurt until you eat or drink; roleplay maps only): arp_h9_starve_damage 2 every arp_h9_starve_every 5
+                seconds, a noise every arp_h9_starve_noise_min 25 to arp_h9_starve_noise_max 45 seconds. arp_h9_water 1 (the Water Bottle).
+   Fountains    arp_h9_fountains 1 (drinking fountains on public walls: the use key drinks, free); arp_h9_fountain_drink 20 (the thirst one drink takes away);
+                arp_h9_fountain_pause 3 (seconds between two drinks). arp_h9_fountains_list, the server's console: the fountains of the map. docs\ARP_CONTENT.txt, 7.
    H9 additions, all of them: arp_h9 1 (0 is original Apollo RP, whatever the switches below say; set it in arp.cfg and change the map; arp_h9_state lists what is on;
    arp_h9_apply is the plugin's own, run after arp.cfg).
    H9 additions (each has a stock "off"; docs\APOLLO_RP.txt has the table): arp_h9_vgui 1 (ARP's menus as H9 panels), arp_h9_itemhover 1, arp_h9_itemicon 1 (a picture floats over a dropped pack: arp_h9_itemicon_max 64 at a time, arp_h9_itemicon_scale 0.6, 1.0 being 32 units across),

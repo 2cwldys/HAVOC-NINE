@@ -16,6 +16,7 @@
 #include "../character/inventory.h"
 #include "../character/rolls.h"
 #include "in_buttons.h"
+#include "stores.h"
 #include "itemmodels.h" // our own ground models for some items
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
@@ -327,6 +328,33 @@ static void GrenadeDrop(CMSMonster *pMonster)
 	MSBodies_Add(pMonster, "m61_grenade", Kind == 2 ? 2 : 1);
 }
 
+// Food and water (items/food_*: Apollo RP's, which still hunger and thirst on a roleplay map), in a body or a chest, as the
+// fuel: 6 bodies of 100 have one, and 25 chests of 100 one or two. msscript_food scales the chances (100: these, 0: never).
+// Half of it is water, where Apollo RP has the Water Bottle (arp_h9_water)
+static cvar_t s_Food = {"msscript_food", "100", FCVAR_SERVER};
+void MSPickups_RegisterFood() { CVAR_REGISTER(&s_Food); } // plugin.cpp
+static const char *FoodPick(float Percent)
+{
+	static const char *s_Kinds[] = {"food_soda", "food_fries", "food_hotdog", "food_hamburger"};
+	if (RANDOM_FLOAT(0, 100) >= Percent * CVAR_GET_FLOAT("msscript_food") / 100)
+		return NULL;
+	if (CVAR_GET_FLOAT("arp_h9_water") && RANDOM_LONG(0, 1))
+		return "food_water";
+	return s_Kinds[RANDOM_LONG(0, ARRAYSIZE(s_Kinds) - 1)];
+}
+static void FoodDrop(CMSMonster *pMonster)
+{
+	if (const char *pszFood = FoodPick(6))
+		MSBodies_Add(pMonster, pszFood, 1);
+}
+// A chest's store that is opened for the first time (chests.cpp)
+void MSPickups_ChestFood(msstore_t *pStore)
+{
+	msstring Why;
+	if (const char *pszFood = FoodPick(25))
+		MSStore_AddItem(pStore, pszFood, RANDOM_LONG(1, 2), Why);
+}
+
 // A monster a player killed: the killer's perks and super, a strike boss's gear, a health item now and then (difficulty.cpp),
 // and ammo for the special and heavy slots (ammo.cpp on an adv_ map; else the item drops at the end: special one kill in
 // four, heavy one in ten). Off an adv_ map a kill still drops rolled gear now and then (rolls.cpp's MSRoll_PickDrop)
@@ -368,6 +396,7 @@ static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 	{
 		FuelDrop(pMonster);
 		GrenadeDrop(pMonster);
+		FoodDrop(pMonster);
 	}
 	if (MSAmmo_MonsterDied(pMonster, pevAttacker)) // an adv_ map's ammo is ammo.cpp's; the drop below stays on the others
 		return;

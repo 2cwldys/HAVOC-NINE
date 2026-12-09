@@ -41,6 +41,7 @@ const ITEMS = ["health_apple", "health_lpotion", "health_mpotion", "health_spoti
   "armor_leather", "gun_beretta", "gun_ak47", "gun_m3", "gun_laserrifle", "gun_m60", "ammo_special",
   "ammo_heavy"];
 ITEMS.push("ship_fuel", "m61_grenade"); // items of Apollo RP's that monsters carry (src/plugin/pickups.cpp)
+ITEMS.push("food_water", "food_soda", "food_fries", "food_hotdog", "food_hamburger"); // and Apollo RP's food, in bodies and chests
 ITEMS.push("ammo_primary"); // the ammo economy (src/plugin/ammo.cpp): a gun naming it is fed from it; its pickups are TS's own models
 ITEMS.push("gun_glock18", "gun_uzi", "gun_m4", "gun_mp5k", "gun_berettas", "gun_mk23", "gun_usas", "gun_deagle", "gun_fiveseven", "gun_aug", "gun_skorpion", "gun_mp7", "gun_spas12", "gun_colts", "gun_glock20", "gun_mossberg", "gun_m16", "gun_ruger", "gun_bull", "gun_sawedoff", "gun_contender", "gun_ppsh41", "gun_mg42", "blade_combatknife", "blade_katana", "blade_sealknife"); // Apollo RP's weapons (src/plugin/gearshare.cpp)
 ITEMS.push("gun_mp5sd", "gun_m82", "gun_ump45", "gun_mechrocket"); // the class kits' guns (src/character/classes.cpp)

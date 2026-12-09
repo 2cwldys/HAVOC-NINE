@@ -220,15 +220,15 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 100, all registered in code, none by this content:
+  what using it does. There are 101, all registered in code, none by this content:
     33    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope)
-    8     ARP_HungerMod (food)
+    9     ARP_HungerMod (food, and the Water Bottle while arp_h9_water is 1)
     1     ARP_JailMod (Cuffs)
     7     ARP_TalkArea (phones, subscriptions, bugs)
     47    ARP_TS (34 guns, three of them H9's own, and 13 ammunition kinds)
     4     ARP_Uniforms (two faction uniforms and the smugglers' copies, one a section of configs\arp\uniforms.ini; docs\ARP_UNIFORMS.txt)
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 97 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 98 and the shops' sell lines for the three say "BAD ITEM ID: Contact admin").
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
@@ -245,11 +245,11 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   What each shop role sells (price in $). The same role sells the same list on both maps.
 
   General Store (shop)
-    Soda 10, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10, Lighter
-    10, Zippo Lighter 50, Flashlight 40, Spray Can 50
+    Soda 10, Water Bottle 5, Fries 20, Milk 30, Hotdog 40, Pizza 50, Hamburger 70, Pasta 80, Steak 90, Cigarette 10,
+    Lighter 10, Zippo Lighter 50, Flashlight 40, Spray Can 50
 
   Cantina (shop)
-    Beer 20, Gin 30, Whiskey 40, Vodka 60, Hawk Miller Light 80, Soda 10, Fries 20, Hotdog 40, Pizza 50,
+    Beer 20, Gin 30, Whiskey 40, Vodka 60, Hawk Miller Light 80, Soda 10, Water Bottle 5, Fries 20, Hotdog 40, Pizza 50,
     Hamburger 70, Steak 90
 
   Tech Counter (shop)
@@ -269,7 +269,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Permitted License 1000, Restricted License 5000
 
   Pharmacy (shop)
-    First Aid Kit 120, Milk 30, Soda 10
+    First Aid Kit 120, Milk 30, Soda 10, Water Bottle 5
 
   Hardware Counter (shop)
     Flashlight 40, Rope 100, Tape 50, Spray Can 50, Lighter 10
@@ -563,6 +563,29 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   A prop a player walks through (a ts_model: a bookcase, a couch, a table): add its line to the map's propclip.ini, which only the hive has so far. python tools\propclip_tool.py lines <map> --model
   "<part of the model's name>" prints the lines (docs\APOLLO_RP.txt, section 12); for New Byzantium python tools\propclip_tool.py write h9_tsrp_newbyzantium --model "<part of the name>" --out <the
   file> makes the file, and the file goes in its folder of configs\arp\maps.
+  The drinking fountains (ARP_H9Fountains, arp_h9_fountains) hang where the map's fountains.ini says: a line "<x> <y> <z> <yaw>" for each, the place on the floor at the wall and
+  where its front looks (0 east, 90 north, 180 west, 270 south). To give ANY map fountains, or after a map has changed:
+      node export-map\fountainspots.mjs <map> [each=5] [look=<folder>]      writes export-map\<map>\out\<map>_fountains.ini, and with look= a picture of each place
+      node export-map\fountainspots.mjs <map> deploy                        copies it to configs\arp\maps\<map>\fountains.ini as well
+  and a map change. The tool reads the compiled map, its property doors, zones.ini and every place the map's files name. It takes `each` places for each zone, on ground that everyone
+  walks with the property doors shut: a flat wall, lit and paved floor, 112 units free before it, away from doors, lifts, ladders, buttons, triggers, starts, bays, consoles and NPCs, and
+  not in a salesman's sight. At most 64 are read. h9_tsrp_hive has 15:
+    city             no. place                    looks
+    Alexandria       1   -1152 -1568 -2360        east (0)
+    Alexandria       2   -1856 1344 -3336         west (180)
+    Alexandria       3   -128 2672 -2568          south (270)
+    Alexandria       4   2072 -1184 -2288         east (0)
+    Alexandria       5   128 -2920 -2360          north (90)
+    Paradise City    1   1803 880 -375            west (180)
+    Paradise City    2   -1808 -101 -984          south (270)
+    Paradise City    3   -1559 1888 -91           east (0)
+    Paradise City    4   1840 3261 -564           north (90)
+    Paradise City    5   -240 -812 -803           south (270)
+    Xenon City       1   -1226 -64 3101           east (0)
+    Xenon City       2   1396 -80 3101            west (180)
+    Xenon City       3   -368 1719 2033           north (90)
+    Xenon City       4   272 -528 979             north (90)
+    Xenon City       5   208 -717 2033            south (270)
   The H9 content files are written by the tools that placed the NPCs; edit the files by hand from here on.
 
 
