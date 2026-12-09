@@ -844,6 +844,18 @@ Planned for later (owner)
               * To build on: the trusted list of plugins and modules that central checks already, and the local admin
                 commands that central turns off already.
               * Proposed: a server on which such a module is loaded is not given central characters, and is told why.
+  TODO      SALESMEN THAT LIVE, at the back of the line (owner). Not started. Every Apollo RP salesman but the banks behaves as
+            an msscript NPC:
+              * He wanders about near his place, and goes back to the same spot and the same facing.
+              * He flees when he is attacked, and from mutants and gunfire, but only when that is pretty close to him.
+              * He speaks while he is robbed.
+              * He can be killed and comes back after a while.
+              * Now and then, at a new start, he has another model of his allowed list, as if it were somebody else.
+              * To build on: arp_h9_npcmove (walking in his zone), ARP_H9NpcVoices (what he says, the robbery too), the monsters'
+                walking and fleeing in msscript.
+  DONE      THE MINISTER'S ENVOY (owner). He stands to the left of the throne room's gate in Alexandria, a RepuTengu with a muffled
+            voice, and gives missions in the Lord Minister's name: tools\dialog_maker\stories\lordminister.json. The three missions,
+            their pay and their waits are proposed. Not seen in a game yet.
   TODO      The backup radio (above).
 
 Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.

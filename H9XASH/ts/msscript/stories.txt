@@ -1,0 +1,2 @@
+//The stories this server plays, one a line. // before a line leaves the story out
+lordminister

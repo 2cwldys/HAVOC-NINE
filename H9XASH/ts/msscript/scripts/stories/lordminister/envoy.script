@@ -1,0 +1,374 @@
+//dialog_maker lordminister db2f0d86d665234d: made from lordminister.json. Changed by hand it plays too; the maker then asks before it writes over it
+//Missions of the Lord Minister: Minister's Envoy
+//talk.* and $talk are explained in msscript/src/monsters/talk.h
+#scope server
+{
+	const TALK_VOICE msr_man
+}
+
+{ game_spawn
+	name |Minister's Envoy
+	hp 100
+	invincible 1
+	race beloved
+	nopush 1
+	gold 0
+	width 32
+	height 72
+	setmodel player/RepuTengu/RepuTengu.mdl
+	setidleanim standard_idle
+	setvard PLAYING_DEAD 1
+	setvard IMMUNE_PUSH 1
+}
+
+{ game_playerused
+	menu.open PARAM1
+}
+
+//The line the conversation begins with: the first one whose conditions hold
+{ game_menu_getoptions
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.cleanse) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		talk.goto PARAM1 line_cleanse_ready
+		exitevent
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.fuel) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		talk.goto PARAM1 line_fuel_ready
+		exitevent
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,ready,lordminister.mars) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		talk.goto PARAM1 line_mars_ready
+		exitevent
+	}
+	talk.goto PARAM1 line_hello
+}
+
+{ line_hello
+	talk.say "Halt. Behind this gate sits the Lord Minister. He receives nobody, but he has work for those who serve Alexandria. I speak for him."
+	local reg.mitem.title "What does the Lord Minister need?"
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_hello_1
+	menuitem.register
+	local L_OK 1
+	if ( $talk(PARAM1,state,lordminister.cleanse) isnot active ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "What about the mission I have?"
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_hello_2
+		menuitem.register
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,state,lordminister.fuel) isnot active ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "What about the fuel?"
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_hello_3
+		menuitem.register
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,state,lordminister.mars) isnot active ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "What about Mars?"
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_hello_4
+		menuitem.register
+	}
+	local reg.mitem.title "Who is the Lord Minister?"
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_hello_5
+	menuitem.register
+	local reg.mitem.title "Goodbye."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_hello_6
+	menuitem.register
+}
+{ answer_hello_1
+	talk.goto PARAM1 line_work
+}
+{ answer_hello_2
+	talk.goto PARAM1 line_cleanse_on
+}
+{ answer_hello_3
+	talk.goto PARAM1 line_fuel_on
+}
+{ answer_hello_4
+	talk.goto PARAM1 line_mars_on
+}
+{ answer_hello_5
+	talk.goto PARAM1 line_who
+}
+{ answer_hello_6
+	talk.end PARAM1
+}
+
+{ line_who
+	talk.say "The head of the Ministry and the first servant of the Middle Sea Republic in this city. His word is law here. Mine is only his word, carried to the door."
+	local reg.mitem.title "I see."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_who_1
+	menuitem.register
+}
+{ answer_who_1
+	talk.goto PARAM1 line_hello
+}
+
+{ line_work
+	talk.say "These are his orders today. Each one is paid from the Ministry's own purse. Finish one and he has it again for you another day."
+	local L_OK 1
+	if ( $talk(PARAM1,canstart,lordminister.cleanse) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "Clear the dark places of the city."
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_work_1
+		menuitem.register
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,canstart,lordminister.fuel) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "Bring fuel for the Ministry's ships."
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_work_2
+		menuitem.register
+	}
+	local L_OK 1
+	if ( $talk(PARAM1,times,lordminister.cleanse) < 1 ) local L_OK 0
+	if ( $talk(PARAM1,canstart,lordminister.mars) != 1 ) local L_OK 0
+	if ( L_OK == 1 )
+	{
+		local reg.mitem.title "Go to the relay station on Mars."
+		local reg.mitem.type callback
+		local reg.mitem.callback answer_work_3
+		menuitem.register
+	}
+	local reg.mitem.title "Something else."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_work_4
+	menuitem.register
+	local reg.mitem.title "Not today."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_work_5
+	menuitem.register
+}
+{ answer_work_1
+	talk.goto PARAM1 line_cleanse
+}
+{ answer_work_2
+	talk.goto PARAM1 line_fuel
+}
+{ answer_work_3
+	talk.goto PARAM1 line_mars
+}
+{ answer_work_4
+	talk.goto PARAM1 line_hello
+}
+{ answer_work_5
+	talk.end PARAM1
+}
+
+{ line_cleanse
+	talk.say "Mutants come up from the dark corners of the hive. The Lord Minister will not have them in his streets. Kill three of them and report to me."
+	local reg.mitem.title "It will be done."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_cleanse_1
+	menuitem.register
+	local reg.mitem.title "Let me think about it."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_cleanse_2
+	menuitem.register
+}
+{ answer_cleanse_1
+	talk.quest PARAM1 start lordminister.cleanse
+	talk.deal PARAM1 line_cleanse
+	talk.goto PARAM1 line_cleanse_on
+}
+{ answer_cleanse_2
+	talk.goto PARAM1 line_work
+}
+
+{ line_cleanse_on
+	talk.say "Look where there is little light, in any of the three cities, and do not go unarmed. Three of them, then come back to me."
+	local reg.mitem.title "I am on my way."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_cleanse_on_1
+	menuitem.register
+	local reg.mitem.title "I give this mission up."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_cleanse_on_2
+	menuitem.register
+}
+{ answer_cleanse_on_1
+	talk.end PARAM1
+}
+{ answer_cleanse_on_2
+	talk.quest PARAM1 fail lordminister.cleanse
+	talk.deal PARAM1 line_cleanse_on
+	talk.goto PARAM1 line_given_up
+}
+
+{ line_cleanse_ready
+	talk.say "Three fewer. The Lord Minister has heard of it already. He does not say thank you, he pays."
+	local reg.mitem.title "I take the pay."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_cleanse_ready_1
+	menuitem.register
+}
+{ answer_cleanse_ready_1
+	talk.quest PARAM1 advance lordminister.cleanse
+	talk.deal PARAM1 line_cleanse_ready
+	talk.goto PARAM1 line_paid
+}
+
+{ line_fuel
+	talk.say "The Ministry's ships stand dry and the Lord Minister does not like to wait. Bring me two canisters of ship fuel. He pays more than the docks ask for them."
+	local reg.mitem.title "You will have them."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_fuel_1
+	menuitem.register
+	local reg.mitem.title "Let me think about it."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_fuel_2
+	menuitem.register
+}
+{ answer_fuel_1
+	talk.quest PARAM1 start lordminister.fuel
+	talk.deal PARAM1 line_fuel
+	talk.goto PARAM1 line_fuel_on
+}
+{ answer_fuel_2
+	talk.goto PARAM1 line_work
+}
+
+{ line_fuel_on
+	talk.say "Two canisters of ship fuel. The spacedock sells them, and some lie about where nobody looks. I do not ask where yours come from."
+	local reg.mitem.title "I will get them."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_fuel_on_1
+	menuitem.register
+	local reg.mitem.title "I give this mission up."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_fuel_on_2
+	menuitem.register
+}
+{ answer_fuel_on_1
+	talk.end PARAM1
+}
+{ answer_fuel_on_2
+	talk.quest PARAM1 fail lordminister.fuel
+	talk.deal PARAM1 line_fuel_on
+	talk.goto PARAM1 line_given_up
+}
+
+{ line_fuel_ready
+	talk.say "I smell fuel. Two canisters, as he ordered. Do you hand them over?"
+	local reg.mitem.title "Here they are."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_fuel_ready_1
+	menuitem.register
+	local reg.mitem.title "I keep them for now."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_fuel_ready_2
+	menuitem.register
+}
+{ answer_fuel_ready_1
+	talk.quest PARAM1 advance lordminister.fuel
+	talk.deal PARAM1 line_fuel_ready
+	talk.goto PARAM1 line_paid
+}
+{ answer_fuel_ready_2
+	talk.end PARAM1
+}
+
+{ line_mars
+	talk.say "You have done well, so he trusts you with more. The relay station on Mars has gone silent. Go there, destroy five of whatever holds it, and bring me word."
+	local reg.mitem.title "I will go to Mars."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_mars_1
+	menuitem.register
+	local reg.mitem.title "Let me think about it."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_mars_2
+	menuitem.register
+}
+{ answer_mars_1
+	talk.quest PARAM1 start lordminister.mars
+	talk.deal PARAM1 line_mars
+	talk.goto PARAM1 line_mars_on
+}
+{ answer_mars_2
+	talk.goto PARAM1 line_work
+}
+
+{ line_mars_on
+	talk.say "The relay station on Mars. Take a ship, and take friends with you if you have any. Five of them, then come back here."
+	local reg.mitem.title "I am on my way."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_mars_on_1
+	menuitem.register
+	local reg.mitem.title "I give this mission up."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_mars_on_2
+	menuitem.register
+}
+{ answer_mars_on_1
+	talk.end PARAM1
+}
+{ answer_mars_on_2
+	talk.quest PARAM1 fail lordminister.mars
+	talk.deal PARAM1 line_mars_on
+	talk.goto PARAM1 line_given_up
+}
+
+{ line_mars_ready
+	talk.say "So the station was overrun. The Lord Minister will send his soldiers. You went there first, and he does not forget that."
+	local reg.mitem.title "I take the pay."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_mars_ready_1
+	menuitem.register
+}
+{ answer_mars_ready_1
+	talk.quest PARAM1 advance lordminister.mars
+	talk.deal PARAM1 line_mars_ready
+	talk.goto PARAM1 line_paid
+}
+
+{ line_paid
+	talk.say "It is paid. Serve well and there will be more."
+	local reg.mitem.title "What else does he need?"
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_paid_1
+	menuitem.register
+	local reg.mitem.title "Goodbye."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_paid_2
+	menuitem.register
+}
+{ answer_paid_1
+	talk.goto PARAM1 line_work
+}
+{ answer_paid_2
+	talk.end PARAM1
+}
+
+{ line_given_up
+	talk.say "I will tell him that somebody else has to do it. You can ask me for it again."
+	local reg.mitem.title "Goodbye."
+	local reg.mitem.type callback
+	local reg.mitem.callback answer_given_up_1
+	menuitem.register
+}
+{ answer_given_up_1
+	talk.end PARAM1
+}
