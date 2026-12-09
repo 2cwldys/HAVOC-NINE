@@ -1064,7 +1064,8 @@
  msscript_knockaway <percent>   (cvar, default 2)
      Server cvar: the chance that a mutant's blow knocks the weapon out of a
      player's hands. Only a blow of its own body that does harm counts, not
-     what it throws or spits. The bare hands and the briefcase stay, and so
+     what it throws or spits, and not one that his combat shielding took
+     (docs\ARP_SHIELDING.txt). The bare hands and the briefcase stay, and so
      does a weapon that is an item of the inventory on a roleplay map. On an
      adventure map a slot's weapon comes back by itself after 8 seconds. 0:
      never (msscript\src\plugin\knockaway.cpp).
@@ -3015,6 +3016,42 @@
    arp_h9_water  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        The Water Bottle, an item that stills 40 thirst and no hunger. 1: the shops that sell Soda sell it (npcs.ini), trash cans have one now and then (trash.ini), and so do
        bodies and chests of an adventure (msscript_food). 0: stock ARP, there is no such item; bottles that characters have are not shown until it is back. Read when a map starts.
+ ITS COMBAT SHIELDING (docs\ARP_SHIELDING.txt).
+   /shield  (chat), arp_shield  (your console)
+       Switches your combat shielding on or off: off, or on with the strongest you carry.
+   arp_h9_shielding  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Combat shielding (ARP_H9Shielding). 1: the items Combat Shielding (Yellow), (Green) and (Blue) make a field around the player that takes damage before armour and health.
+       At nothing left the item is used up. 0: stock ARP. The items are registered when a map starts.
+   arp_h9_shielding_yellow, arp_h9_shielding_green, arp_h9_shielding_blue  (cvars, default 100, 200, 350; configs\arp\arp.cfg)
+       The points of damage a full one takes.
+   arp_h9_shielding_recharge  (cvar, default 5; configs\arp\arp.cfg)
+       The points a second that blue gains while it is on. 0: never. The other two never do.
+   arp_h9_shielding_delay  (cvar, default 12; configs\arp\arp.cfg)
+       The seconds without a hit before blue gains any.
+   arp_h9_shielding_fall  (cvar, default 0; configs\arp\arp.cfg)
+       1: the damage of a fall is taken too.
+   arp_h9_shielding_price  (cvar, default 20000; configs\arp\arp.cfg)
+       The price of the green one at the recruiters.
+   arp_h9_shield_list  (the server's console)
+       Every kind of shielding the map knows, and who has one on.
+   arp_h9_shield_ev  (the server's console)
+       The game library tells the plugin of hits with it. Not for people.
+ ITS CLOAKING DEVICE (docs\ARP_CLOAK.txt).
+   /cloak  (chat), arp_cloak  (your console)
+       Switches your cloaking device on or off.
+   arp_h9_cloak  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       The Cloaking Device (ARP_H9Cloak). 1: an item that makes its wearer a faint shimmer whom no bot attacks, until he deals or takes damage. 0: stock ARP. The item is
+       registered when a map starts.
+   arp_h9_cloak_time  (cvar, default 30; configs\arp\arp.cfg)
+       The seconds it lasts. 0: until it is switched off.
+   arp_h9_cloak_wait  (cvar, default 30; configs\arp\arp.cfg)
+       The seconds before it can be switched on again.
+   arp_h9_cloak_opacity  (cvar, default 12; configs\arp\arp.cfg)
+       How much of the wearer is seen, 1 to 255.
+   arp_h9_cloak_list  (the server's console)
+       Who has it on, and the players no bot attacks.
+   arp_h9_cloak_end <slot>  (the server's console)
+       Ends a player's cloak, as an attack does.
  ITS UNIFORMS (docs\ARP_UNIFORMS.txt).
    arp_h9_uniforms_only  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only. A faction's recruiter gives its members their uniform, free, one each. Without

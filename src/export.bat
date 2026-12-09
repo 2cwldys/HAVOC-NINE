@@ -803,6 +803,10 @@ if exist "%SRC%sound\turret" (
     echo   ts\sound\turret\ ^(sentry turret^)
 )
 REM h9_siege_lift's sounds.
+if exist "%SRC%sound\h9_shield" (
+    xcopy /y /i /q "%SRC%sound\h9_shield\*.wav" "%EX%\ts\sound\h9_shield\" >nul
+    echo   ts\sound\h9_shield\ ^(combat shielding^)
+)
 if exist "%SRC%sound\h9lift" (
     xcopy /y /i /q "%SRC%sound\h9lift\*.wav" "%EX%\ts\sound\h9lift\" >nul
     echo   ts\sound\h9lift\ ^(the skylift^)

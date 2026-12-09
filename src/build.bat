@@ -264,6 +264,12 @@ if exist "%SRC%sound\h9lift" (
     xcopy /y /q /i "%SRC%sound\h9lift\*.wav" "%TSROOT%\..\..\sound\h9lift\" >nul
     echo   synced sound\h9lift\*.wav
 )
+REM combat shielding (apollo-rp's ARP_H9Shielding)
+if exist "%SRC%sound\h9_shield" (
+    xcopy /y /q /i "%SRC%sound\h9_shield\*.wav" "%TSROOT%\..\..\sound\h9_shield\" >nul
+    xcopy /y /q /i "%SRC%sprites\h9_shield_*.spr" "%TSROOT%\..\..\sprites\" >nul
+    echo   synced sound\h9_shield\*.wav and sprites\h9_shield_*.spr
+)
 REM rummaging in trash cans and dumpsters (apollo-rp's ARP_H9Trash)
 if exist "%SRC%sound\h9\trash" (
     xcopy /y /q /i "%SRC%sound\h9\trash\*.wav" "%TSROOT%\..\..\sound\h9\trash\" >nul

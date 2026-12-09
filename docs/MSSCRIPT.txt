@@ -190,6 +190,15 @@ BUILDING BLOCKS that are there already. The file is where to see one at work.
     get up once more after death                                                                revenant_mutant
     phases by its health                                                                        boss_mech
 
+COMBAT SHIELDING (docs\ARP_SHIELDING.txt) is an item that a player can have on. A script has nothing to do for it: every damage meets it, dodamage and
+xdodamage as well as drainhp, givehp with a negative number and setprop health. What comes with a blow belongs into game_dodamage or
+game_projectile_hitnpc, as in the files above: applyeffect does nothing there while his shielding took that blow whole, and PARAM1 is 1, a hit.
+An applyeffect without a blow (a cloud, a breath) takes hold, and its damage meets the shielding. A script that wants to know:
+
+    if ( $get(PARAM2,shielded) )         1: a player whose shielding is on. 0 for everybody else and for monsters
+
+This is not the shield that the classes of the adventure have. setprop health with 0 goes past it: he dies whatever he has on.
+
 A sound, sprite, model or script that is used later must be known as the map starts: precache FILE in the first block, or
 precachefile SCRIPT in { game_precache. What a tossprojectile names is loaded by itself.
 
@@ -435,7 +444,8 @@ Try a script without a game. It prints the sounds, the hits and, with --takedmg,
 
     build\msharness.exe monsters/shock_crawler --time 40 --at 100 --takedmg --health 5000 --dir scripts --dir scripts-classic
 
-    --at: how far the player stands from it. -v says everything. --watch prints where it is each second.
+    --at: how far the player stands from it. -v says everything. --watch prints where it is each second. --shielding 200: the player has combat
+    shielding of 200 points on.
 
 Install into a test copy of the game, never into one that is running:
 

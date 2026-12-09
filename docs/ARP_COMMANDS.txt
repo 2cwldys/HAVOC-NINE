@@ -327,6 +327,14 @@
    Stories      arp_h9_stories 1 (1: the stories of msscript may ask for a player's job, team and faction, and count, take and give items of Apollo RP (ARP_H9Stories)).
                 arp_h9_story_ask <player> <job|team|faction|count|take|give> <count> <name>, not typed: msscript asks with it; the answer is in arp_h9_story_got.
                 MSSCRIPT.txt, 8.
+   Shielding    arp_h9_shielding 1 (Combat shielding (ARP_H9Shielding). 1: items that take damage before armour and health); arp_h9_shielding_yellow 100,
+                arp_h9_shielding_green 200, arp_h9_shielding_blue 350 (The points of a full one); arp_h9_shielding_recharge 5 (The points a second that blue gains); arp_h9_shielding_delay 12 (The seconds
+                without a hit before it does); arp_h9_shielding_fall 0 (1: falls too); arp_h9_shielding_price 20000 (The green one at the recruiters). /shield, chat, and
+                arp_shield, console: on or off. arp_h9_shield_list, the server's console: The kinds, and who has one on.
+                arp_h9_shield_ev, the server's console: the game library's word to the plugin, not for people. docs\ARP_SHIELDING.txt.
+   Cloak        arp_h9_cloak 1 (The Cloaking Device (ARP_H9Cloak). 1: an item that hides its wearer from the bots); arp_h9_cloak_time 30 (The seconds it lasts);
+                arp_h9_cloak_wait 30 (The seconds before the next time); arp_h9_cloak_opacity 12 (How much of him is seen). /cloak, chat, and arp_cloak, console: on or off.
+                arp_h9_cloak_list, the server's console: Who has it on. arp_h9_cloak_end <slot>: ends it. docs\ARP_CLOAK.txt.
    Transporter  arp_h9_ships_return 30 ("Return to ship" in /menu: the seconds to stand still for it. 0: only at a spacedock); arp_h9_beamfx 1 (Its light and sounds. 0: none).
                 arp_h9_beam <player's slot> <seconds|0|go [x y z]>, the server's console: the light by hand. docs\ARP_SHIPS.txt.
    Uniforms     arp_h9_uniforms_only 1 (1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only); arp_h9_uniforms_hide 1 (1: a disguise also
