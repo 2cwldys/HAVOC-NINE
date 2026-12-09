@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2377216 bytes
-SHA256        : 91C03527C4A72E40EBC5E7A087E6D790E2E5BB85BDF611880512BD1F5E979539
+Size          : 2420736 bytes
+SHA256        : 324DB3B9F24260835FC3B04FC33ABFABDDCE5671569DE4303A59CFAEEFAE8E0D
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -113,3 +113,21 @@ History
     (charwindow.cpp) and SendHUDMsg (host\msworld.cpp). A game without the panels gets what it got before.
 
     msscript_mm.dll MD5 : 87ecfdce039dbdb3533a9156072de43b
+
+21. Apollo RP's soldiers: guards at posts and hunters (2026-12-09, after item 20)
+
+    plugin\guards.cpp (new), guards_calc.h (new), scripts\h9\soldier.script (new): Apollo RP's msscript_guard_post sets up to 64 posts
+    of up to 4 soldiers each in a side's player model, and msscript_hunt sends soldiers, unseen, after a wanted player (msscript_hunt_end
+    calls them off). Each soldier shoots the nearest foe of arp_h9_guard_foes for its side that it sees within arp_h9_guard_range
+    (its script's H9_FOE and npcatk_settarget; the script drops any other player), gives up beyond arp_h9_guard_chase and walks back,
+    fights the mutants by itself (race hguard), carries arp_h9_guard_gun (MOVETYPE_FOLLOW) and is back after arp_h9_guard_respawn
+    seconds once its post is unseen. A round that hits a player is msscript_guard_shot: arp_h9_guard_damage by TS's own damage, or
+    with arp_h9_guard_damage_mode 1 as a monster's blow. Apollo RP hears arp_h9_guard_hurt, arp_h9_guard_killed and
+    arp_h9_guard_gone. The bodies: noise1 ms_guard, team the side, iuser3 the post, iuser4 a hunter's player. The sides' models
+    (arp_h9_models_msr, _ins, _pro) and the gun are precached as a map starts. plugin\lurkers.cpp, lurkers.h (new): the net of points,
+    its walks and the persons' eyes lent to the hunters; the floor is learned for them where the mutants do not learn it.
+    plugin\pickups.cpp: a soldier's death drops nothing and gives the killer nothing. plugin\plugin.cpp: the module's map start, end,
+    think and commands. plugin\selftest.h: guards_calc.h's checks. The server's console: msscript_guards.
+    Built, not installed: the msscript_mm.dll beside this note is still item 20's; Size and SHA256 above are this build's.
+
+    msscript_mm.dll MD5 : 0588c9f62b387f9fcc3906ef97f870bf

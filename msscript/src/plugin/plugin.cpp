@@ -143,6 +143,10 @@ void MSShield_Register();
 void MSLurk_MapStart(const char *pszMap); // lurkers.cpp: mutants in a roleplay map's dark corners
 void MSLurk_Think();
 void MSLurk_Register();
+void MSGuards_Register(); // guards.cpp: Apollo RP's soldiers, guards at posts and hunters
+void MSGuards_MapStart();
+void MSGuards_MapEnd();
+void MSGuards_Think();
 void MSBotFoes_MapStart(); // botfoes.cpp: the monsters RCBot's bots fight
 void MSBotFoes_Think();
 void MSStructures_MapStart(); // structures.cpp: the turrets monsters go for
@@ -229,6 +233,7 @@ static int Spawn(edict_t *pent)
 		MSAmmo_MapStart(); // the ammo pickups' models (ammo.cpp)
 		MSShield_MapStart(); // MSShield and the break's sound (shield.cpp)
 		MSLurk_MapStart(STRING(gpGlobals->mapname)); // the map's dark spots (lurkers.cpp), after the mode is decided
+		MSGuards_MapStart(); // the soldier's script, the sides' models and the gun (guards.cpp), after pickups.cpp's death hook
 		MSBotFoes_MapStart(); // botfoes.cpp
 		MSPlace_MapStart(); // place.cpp
 		MSStructures_MapStart(); // structures.cpp
@@ -258,6 +263,7 @@ static void ServerDeactivate()
 	MSStrike_MapEnd(); // strike.cpp
 	MSQuests_MapEnd(); // quests.cpp
 	MSSalesmen_MapEnd(); // salesmen.cpp
+	MSGuards_MapEnd(); // guards.cpp
 	MSShield_MapEnd(); // shield.cpp
 	MapEnd();
 	RETURN_META(MRES_IGNORED);
@@ -516,6 +522,7 @@ static void StartFrame()
 		MSTravel_Think(); // after both: an arrival is placed last (travel.cpp)
 		MSAmmo_Think(); // ammo.cpp
 		MSLurk_Think(); // lurkers.cpp
+		MSGuards_Think(); // guards.cpp, after lurkers.cpp: the net it learns
 		MSPlace_Think(); // place.cpp
 		MSBotFoes_Think(); // botfoes.cpp
 		MSStructures_Think(); // structures.cpp
@@ -856,6 +863,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSDifficulty_Register(); // the cvar msscript_difficulty and msscript_difficulty_show (difficulty.cpp)
 	MSShield_Register(); // msscript_shield (shield.cpp)
 	MSLurk_Register(); // msscript_mutants (lurkers.cpp)
+	MSGuards_Register(); // msscript_guard_post, msscript_hunt, msscript_hunt_end, msscript_guards (guards.cpp)
 	MSNpcVoice_Register(); // msscript_log (npcvoice.cpp)
 	MSBotFoes_Register(); // msscript_botfight (botfoes.cpp)
 	MSKnock_Register(); // msscript_knockaway (knockaway.cpp)

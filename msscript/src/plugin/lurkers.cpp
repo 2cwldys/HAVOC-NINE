@@ -40,6 +40,7 @@
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
+#include "lurkers.h"
 
 CBaseEntity *MSHost_Entity(int idx);
 void *MSHost_Private(edict_t *pent);
@@ -120,6 +121,8 @@ static lurknode_t s_Nodes[LURK_NODES];
 static int s_nNodes, s_nSpots, s_nLinks;
 
 static bool s_Learn; // no file: the points are learned
+static bool s_File;	 // the map has the file
+static float s_NextAlso; // MSLurk_LearnAlso's next look
 static Vector s_Starts[LEARN_STARTS];
 static int s_nStarts; // -1: not looked for yet (the map's entities come after its start)
 static int s_WalkedFrom[MAXPLAYERS + 1]; // the point each player stood at last, -1: none
@@ -214,6 +217,8 @@ void MSLurk_MapStart(const char *pszMap)
 		s_WalkedFrom[i] = -1;
 	s_NextAt = gpGlobals->time + Wait();
 	s_Learn = false;
+	s_File = false;
+	s_NextAlso = 0;
 	s_nStarts = -1;
 	if (!MSHost_Lurkers())
 		return;
@@ -260,6 +265,7 @@ void MSLurk_MapStart(const char *pszMap)
 		}
 	}
 	g_engfuncs.pfnFreeFile(pFile);
+	s_File = true;
 	ALERT(at_console, "msscript: %d spots for mutants on %s, %d points with %d links\n", s_nSpots, pszMap, s_nNodes, s_nLinks);
 }
 
@@ -464,7 +470,7 @@ static void Learn()
 			N.Start = 1e9f;
 			for (int k = 0; k < s_nStarts; k++)
 				N.Start = min(N.Start, (float)(At - s_Starts[k]).Length());
-			N.Spot = !SpotNear && N.Start >= LEARN_LEAST;
+			N.Spot = s_Learn && !SpotNear && N.Start >= LEARN_LEAST; // learned for MSLurk_LearnAlso only: no spot of the mutants'
 			N.Big = N.Spot && Roomy(At);
 			s_nSpots += N.Spot;
 		}
@@ -983,4 +989,45 @@ void MSLurk_Register()
 	REG_SVR_COMMAND("msscript_mutants_show", Cmd_Show);
 	REG_SVR_COMMAND("msscript_mutants_now", Cmd_Now);
 	REG_SVR_COMMAND("msscript_mutants_clear", Cmd_Clear);
+}
+
+// What lurkers.h lends to others: the net, its walks and the persons' eyes, as the mutants use them
+int MSLurk_Points() { return s_nNodes; }
+Vector MSLurk_Point(int Node) { return Node >= 0 && Node < s_nNodes ? s_Nodes[Node].Origin : g_vecZero; }
+int MSLurk_PointAt(const Vector &At) { return NodeAt(At); }
+void MSLurk_WalksTo(int Node) { WalkTo(Node); }
+float MSLurk_WalkOf(int Node) { return Node >= 0 && Node < s_nNodes ? s_Walk[Node] : 1e9f; }
+bool MSLurk_Straight(const Vector &From, const Vector &To) { return Straight(From, To); }
+bool MSLurk_InSight(const Vector &Feet, bool Back) { return InSight(Feet, Back); }
+int MSLurk_Path(const Vector &From, const Vector &To, short *pPath, int Max, float &Walk)
+{
+	Walk = 1e9f;
+	int Node = NodeAt(From), Goal = NodeAt(To);
+	if (Node < 0 || Goal < 0)
+		return 0;
+	WalkTo(Goal);
+	if (s_Walk[Node] >= LURK_WALK)
+		return 0;
+	Walk = s_Walk[Node];
+	int n = 0;
+	for (int At = Node; n < Max;)
+	{
+		pPath[n++] = (short)At;
+		int Next = -1;
+		float Far = s_Walk[At];
+		for (int i = 0; i < s_Nodes[At].nLinks; i++)
+			if (s_Walk[s_Nodes[At].Link[i]] < Far)
+				Far = s_Walk[Next = s_Nodes[At].Link[i]];
+		if (Next < 0)
+			break;
+		At = Next;
+	}
+	return n;
+}
+void MSLurk_LearnAlso()
+{
+	if (s_Learn || s_File || gpGlobals->time < s_NextAlso)
+		return;
+	s_NextAlso = gpGlobals->time + LEARN_EVERY;
+	Learn();
 }

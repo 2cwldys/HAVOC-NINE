@@ -361,10 +361,11 @@ void MSPickups_ChestFood(msstore_t *pStore)
 // four, heavy one in ten). Off an adv_ map a kill still drops rolled gear now and then (rolls.cpp's MSRoll_PickDrop)
 extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
 void MSGore_Died(CMSMonster *pMonster); // gore.cpp
+bool MSGuards_IsSoldier(CMSMonster *pMonster); // guards.cpp: Apollo RP's soldiers drop nothing and give the killer nothing
 static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 {
 	MSGore_Died(pMonster);
-	if (!MSHost_Adventure() || !pMonster)
+	if (!MSHost_Adventure() || !pMonster || MSGuards_IsSoldier(pMonster))
 		return;
 	bool First = MSBodies_Died(pMonster);
 	if (!pevAttacker || !(pevAttacker->flags & FL_CLIENT))
