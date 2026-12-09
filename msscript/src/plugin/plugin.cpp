@@ -127,6 +127,9 @@ void MSShield_MapStart(); // shield.cpp: the players' shield, its HUD message MS
 void MSShield_Think();
 void MSEventLog_MapStart(); // eventlog.cpp: the event log, its HUD message MSLog, and the player's hits summed
 void MSEventLog_Think();
+void MSMartial_MapStart(); // martial.cpp: the bare hands' moves by the Martial Arts level
+void MSMartial_Think();
+void MSMartial_Register();
 void MSNpcVoice_MapStart(); // npcvoice.cpp: what NPCs say, in the event log and aloud
 void MSNpcVoice_Think();
 void MSNpcVoice_Register();
@@ -226,6 +229,7 @@ static int Spawn(edict_t *pent)
 		MSStructures_MapStart(); // structures.cpp
 		MSEquip_MapStart(); // MSSlots, the weapon bar's keys by slot (equip.cpp)
 		MSEventLog_MapStart(); // MSLog, the event log at the bottom left (eventlog.cpp)
+		MSMartial_MapStart(); // the level unlocks the bare hands' moves (martial.cpp)
 		MSNpcVoice_MapStart(); // npcvoice.cpp
 	}
 	else if (pent && MSHost_MapStarted())
@@ -510,6 +514,7 @@ static void StartFrame()
 		MSStructures_Think(); // structures.cpp
 		MSShield_Think(); // the shield: after the monsters' blows and the classes (shield.cpp)
 		MSEventLog_Think(); // the player's hits summed, told once their window is over (eventlog.cpp)
+		MSMartial_Think(); // the moves each level has (martial.cpp)
 		MSNpcVoice_Think(); // after the monsters' scripts (npcvoice.cpp)
 		RunAfterCommands();
 		for (int i = 1; i <= gpGlobals->maxClients; i++)
@@ -849,6 +854,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSProbe_Register(); // msscript_probe, msscript_tp (monprobe.cpp)
 	MSSkillSet_Register(); // msscript_skill (skillset.cpp)
 	MSPlace_Register(); // msscript_monster_place, msscript_noclip_hide (place.cpp)
+	MSMartial_Register(); // msscript_martial, msscript_martial_show (martial.cpp)
 	SERVER_PRINT("msscript: Master Sword Classic's script engine loaded\n");
 	return TRUE;
 }

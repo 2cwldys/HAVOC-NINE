@@ -18,7 +18,7 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
 Size          : 2353664 bytes
-SHA256        : 7D2C42EDEEBCBFC3E98B7B71AB80E753C599C6A3DC745B6C765537A45809CE1F
+SHA256        : A60B1B7AD3DB60EF6108BCFE25547B77400BA3BA769CE93C862C8158E8F15E02
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -61,3 +61,9 @@ History
     host\world.cpp, plugin\lurkers.cpp: none on a map whose name begins with a word of msscript_mutants_not (default "ts_").
 
     msscript_mm.dll MD5 : 1f3cdb6a785f693438ed874576d6fc9d
+
+15. The Martial Arts level unlocks the moves of the bare hands (2026-12-08, after item 14)
+
+    plugin\plugin.cpp runs plugin\martial.cpp, on adventure maps (msscript_martial).
+
+    msscript_mm.dll MD5 : 8b41bd8fdd2294bc1103d5cc32bc1b5d
