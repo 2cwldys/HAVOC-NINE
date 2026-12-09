@@ -788,6 +788,9 @@ Planned for later (owner)
                 second pack is drawn over theirs.
   ASK       For the backpacks, when they are made: how many sizes and slots, who sells them, the prices, and whether a
             backpack falls with what is in it at a death.
+  IDEA      GRENADES stay with the black market dealers: that keeps them rare and valuable (owner). Now and then a gun dealer
+            could have some too (owner: "maybe occasional gun dealer npcs can sell them?"). Proposed: each gun dealer has a
+            small chance for a few of them each time his prices change.
   TODO      THE BOUNTY HUNTER DEVICE, an item sold by black market dealers.
               * Using it lists the players with a bounty: wanted level, what they are worth, the server they are on,
                 and where. It can be used once in 10 minutes.
@@ -804,6 +807,14 @@ Planned for later (owner)
                 has signed up and eliminates them gets the whole bounty and 10 percent of it on top.
   ASK       For the device, when it is made: is that reading right, or does the hunter PAY the 10 percent to sign up?
             And the price of the device itself.
+  TODO      PATROLS IN ADVENTURE MODE, at the back of the line (owner). Not started.
+              * Bots of the Republic and of the Insurgency roam adventure maps as they roam h9_tsrp_hive, and the two sides
+                fight each other.
+              * They ignore Proletarians, unless one attacks them.
+              * They attack enemies nearby: monsters, but no msscript NPC that is not a monster.
+              * A map can forbid patrols with one line in its own cfg.
+              * To build on: tsrp_roambots (patrols), msscript_botfight (bots and monsters fight, only monsters that are
+                hostile to players are marked). A map needs waypoints for its bots to walk.
   TODO      The backup radio (above).
 
 Last of all (owner): a film of everything since 1.70, made and kept here. It is not a yes to a release.
