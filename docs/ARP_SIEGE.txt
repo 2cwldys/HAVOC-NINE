@@ -82,8 +82,8 @@ doors. In a siege of a town, 35 of them open to everyone in that town; 9 stay sh
               Cyber Lab (2), the Data Centre (3), the generator (2), the lab control (2)
   Alexandria  9: the detention gates al_armorygate and al_prisongate, the Aurora labs (4),    the Throne Room (al_thronegate's
               maps room and annex, the Golgotha armoury                                       two doors and al_throneroom)
-The cells stay shut because an open cell would free its prisoner. The Throne Room opens to the holder's leader letter (g under
-the Ministry, n under the Insurrection) and to a Proletarian claimant, never to a siege. The jail's four wall panels (h9_jail)
+The cells stay shut because an open cell would free its prisoner. The Throne Room opens to the holder's leader letters (d e f g under
+the Ministry: Sergeant I and every rank above it, the Lord Minister's own among them; k l m n under the Insurrection: Squad Leader and above) and to a Proletarian claimant, never to a siege. The jail's four wall panels (h9_jail)
 are never touched. Outside a siege the MSR gate and its key panels follow the town's holder like every cop door (under the
 Ministry only its letter a opens them).
 arp_h9_siege_doors_scope 1 makes a siege of any town open every town's 35 doors, for as long as any siege runs.

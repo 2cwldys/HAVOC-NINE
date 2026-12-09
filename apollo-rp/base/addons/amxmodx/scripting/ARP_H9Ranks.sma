@@ -33,7 +33,7 @@
 #define RK_SIDES   2            // the Republic 1, the Insurrection 2: ARP_H9_SideOf's numbers
 #define RK_VICTIMS 8            // the players whose death last counted, for arp_h9_ranks_again
 #define RK_TEXT    224
-#define RK_MOST    1000000
+#define RK_MOST    500
 #define RK_DAYS    1000         // the longest time a side does not take somebody back
 
 enum _:RANK

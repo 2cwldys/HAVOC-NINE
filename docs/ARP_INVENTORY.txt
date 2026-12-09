@@ -592,6 +592,14 @@ grenade, in the hand, on a roleplay map. The Black Market sells them; monsters c
 
 FOOD AND DRINK work in both modes. On an adventure map hunger and thirst do not grow; what is eaten there still counts.
 
+ADVENTURE AMMUNITION IN THE SHOPS. The adventure's own rounds, Special Ammo (shells, slugs and cells for special weapons) and Heavy Ammo (belts and rockets), are
+sold at the ammunition counters beside the ARP calibers, and bought back there: npcs.ini names gear by its key, which keeps its underscore:
+    sell "ammo_special#0 60 20"     the price, and the number a purchase gives (one purchase is 20 rounds for $60; no number: 1)
+    buy "ammo_special#0 2"          what he pays for one
+The item is made when the shop is read (arp_h9_gear 1; without it the log says the line is no gear and the line is left out). Used on an adventure map
+they are the rounds a gun naming them is fed from; a gun that is fed from them reloads from the count, so a purchase is that many rounds in the reserve.
+Primary Ammo is not sold: primary guns never run out there.
+
 SALES. A salesman who buys a weapon buys the gear it became too, for the same price, less for a worn one (a broken one brings a fifth).
 
 DEATH. On a roleplay map gear is left in the body with everything else (section 11). On an adventure map a death takes nothing, unless central's permanent death is on
