@@ -1,0 +1,129 @@
+WEATHER -- how it works, and what a map can do with it
+======================================================
+
+Rain, snow, storms, fog and wind where the sky is open, the same for everybody on the server. Section 2 says how to turn it off for one map,
+section 3 how a map asks for its own. The cvars and commands are listed in COMMANDS.txt under WEATHER.
+
+1. WHAT IT DOES
+---------------
+ * The weather follows the date and the place of the server: snow in a cold winter, storms in a warm summer. It goes on over a map change.
+ * The nine kinds: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard.
+ * You see drops, flakes, splashes, clouds, the light of far lightning, fog, and breath in the cold. You hear rain, wind and thunder, muffled
+   under a roof.
+ * Nothing falls where there is a roof overhead. A map where no player can stand under the sky shows no weather. Each game finds that out from
+   the map file, so nothing has to be set for it.
+ * Snow and water lie on the ground, with puddles and footprints, for players with h9_newrenderer 1 (h9_nr_ground; NEW_RENDERER.txt).
+ * It works on roleplay, adventure and match maps. In the match modes fewer flakes fall and footprints last 12 seconds.
+
+ The whole server:   h9_weather 1 or 0, in configs\h9_weather.cfg. The plugin's own default is 0.
+ One player:         cl_h9_weather 0 no rain or snow, 1 a third of it, 2 all. Fog and clouds are the same for everybody.
+ A player whose game does not know the weather, such as version 1.70, can play as before and sees none.
+
+2. NO WEATHER ON A MAP
+----------------------
+ Any one of these is enough.
+
+ As the server's host, without changing the map:
+   a) Put the map's name on a line of its own in configs\h9_weather_off.ini, without .bsp:
+          adv_mars
+      The whole name has to match; there are no wildcards. It counts from the next start of that map.
+   b) Put this in ts\mapconfigs\<map>.cfg:
+          h9_weather 0
+      The next map has weather again, because h9_weather.cfg sets it to 1 on every map.
+
+ As the mapper, inside the map:
+   c) The worldspawn key  h9_weather  with the value  0.
+
+ By itself, there is none on a map in space:
+   - "space" is a word of the map's name: h9_tsrp_space, but not h9_tsrp_spaceport;
+   - or the name of its sky has space, star, nebula, galaxy, cosmos or orbit in it, or is neb with a number.
+
+ h9_weather_info in the server's console says whether a map has weather, and why not:
+          [WEATHER] off: it is in h9_weather_off.ini
+ It cannot tell that a map has no open sky, as that is found by the players' games.
+
+3. A MAP WITH ITS OWN WEATHER
+-----------------------------
+ Without changing the map, in ts\mapconfigs\<map>.cfg:
+          h9_weather_map snow lock       snow on this map, always
+          h9_weather_map rain            rain for about 20 minutes, then by itself again
+ Do not use h9_weather_force for one map: it stays on for the maps after it.
+
+ Inside the map. The names are those of Master Sword Classic, so a map made for it needs no change.
+
+   worldspawn key  weather
+          "clear;rain;snow"              always one of these, another about every 20 minutes. One name alone: always that one.
+
+   mstrig_weather                        an entity that changes the weather when it is triggered
+          targetname                     what triggers it
+          weather                        the weather it sets; auto: by itself again
+          options                        lock: until the map asks for another. Without it: about 20 minutes
+
+   ms_npc  with the key  scriptfile
+          weather/always_rain            it always rains                 weather/no_rain       it never rains
+          weather/always_snow            it always snows                 weather/no_snow       it never snows
+          weather/make_<name>            begins with that weather        weather/no_weather    always clear
+
+   An entity named  weatherchange_<name>  is used when the weather becomes that, for example to open a shelter or ring a bell:
+          weatherchange_clear, _rain, _storm, _snow, _fog, and _fog_black and the other fogs named below
+          Drizzle counts as rain, light snow and a blizzard as snow, an overcast sky as clear.
+
+ A script of the adventure calls  game_set_weather <name|auto> [lock].
+
+ Besides the nine kinds, a map, a script and the host can ask for a coloured fog:
+          fog_black, fog_white, fog_blue, fog_green, fog_red, fog_brown, and fog_thick
+
+ A map with rain or snow of its own (a ts_particle or a sprite with rain or snow in its picture's name) keeps it. It is then always raining, or
+ always snowing, whatever is asked for, and the weather draws no second set of drops over the map's own. If the map has an ambient_generic with
+ the sound of rain, the weather adds no second one.
+
+ Who goes first when several ask: the host (h9_weather_set, then h9_weather_force), a trigger or script of the map, the worldspawn's list, and
+ last the season. Section 2 goes before all of them.
+
+4. HOW LONG SNOW AND WATER LIE
+------------------------------
+ From all of it to none, by the temperature of the weather:
+
+          temperature        snow                water, clear sky
+          0 C or colder      about 17 hours      about 80 minutes
+          1 C                about 90 minutes    about 75 minutes
+          5 C                about 30 minutes    about 50 minutes
+          10 C               about 18 minutes    about 35 minutes
+          20 C               about 10 minutes    about 25 minutes
+
+ * Half as much goes in about half the time. Clouds make water dry more slowly. Rain takes snow away faster: heavy rain at 5 C in about 11 minutes.
+ * Melting snow leaves the ground wet.
+ * It takes about 25 minutes of a blizzard until all the snow lies, and about 5 minutes of heavy rain for the water.
+ * When a map starts, the ground is worked out from the last 8 hours of the server's weather. What was set by hand on the map before is not in it.
+ * Footprints are gone after 10 minutes at the latest, and after about 40 seconds in a blizzard.
+ * h9_weather_rate changes how often the weather changes, not how fast the ground dries.
+
+5. WHERE THE SERVER IS
+----------------------
+ The first of these that is known:
+   1. h9_weather_region in h9_weather.cfg: a country ("DE") or a climate ("desert", "cold south");
+   2. the country havoc9.org gives the server;
+   3. the country most of its players come from;
+   4. otherwise a temperate climate in the north.
+ configs\h9_weather_regions.ini lists the countries and the climates. Only a country's two letters are kept, never an address.
+
+6. TRYING IT OUT
+----------------
+ In the server's console, in your own console when you host the game, or by rcon. Players and admins cannot use these.
+
+          h9_weather_info                  the place, the weather now, and what lies on the ground
+          h9_weather_set storm 30          a storm for 30 minutes
+          h9_weather_set auto              by itself again
+          h9_weather_debug_snow "100"      all the snow lies; "0" none; "" as the weather has it
+          h9_weather_debug_water "100"     the same for water
+          h9_weather_debug_temp "-10"      the temperature; "" as the weather has it
+
+ What lies on the ground takes about 90 seconds to follow. Set the debug cvars back to "" when you are done, or the ground stays as you set it.
+
+7. THE FILES
+------------
+ h9_weather.sma, include\h9_weather_calc.inc      what the weather is; the plugin
+ reTS\cl_dll\h9_weather*                          what falls, the sounds, the fog, footprints; client.dll
+ engine-h9-weather.patch                          the fog, and the snow and water on the ground; ref_gl.dll
+ configs\h9_weather.cfg, h9_weather_off.ini, h9_weather_regions.ini
+ modelling\make-weather-art.py                    makes the pictures and the sounds

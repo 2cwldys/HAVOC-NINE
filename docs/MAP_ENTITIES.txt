@@ -18,6 +18,10 @@
                      names inside, so that two copies do not work each other's
                      doors (ARP_SHIPS.txt)
 
+ A map can also say what weather it has, or that it has none: the worldspawn
+ keys h9_weather and weather, the entity mstrig_weather, and entities named
+ weatherchange_<name> (WEATHER.txt, 2 and 3).
+
  The matching cvars live in ts_matchmode.cfg; the matching commands (amx_tsm_obj,
  amx_tsm_siege) are documented in COMMANDS.txt.
 

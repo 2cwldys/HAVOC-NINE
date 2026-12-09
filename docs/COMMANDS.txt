@@ -6238,7 +6238,7 @@
  never). What a player sees is his own choice: cl_h9_gore.
 
 
- WEATHER  (h9_weather.amxx; h9_weather.cfg sets its cvars)
+ WEATHER  (h9_weather.amxx; h9_weather.cfg sets its cvars; docs\WEATHER.txt)
 
  h9_weather                0 [cfg 1]  1: weather under the open sky: rain, snow,
                                       storms and fog by the season and the place of
@@ -6279,6 +6279,9 @@
  worldspawn for none at all. An entity named weatherchange_rain, _snow, _storm, _fog
  or _clear is used when the weather becomes that. A script of the adventure calls
  game_set_weather <name|auto> [lock].
+
+ No weather on one map: its name in configs\h9_weather_off.ini, h9_weather 0 in
+ ts\mapconfigs\<map>.cfg, or the worldspawn key. docs\WEATHER.txt has all of it.
 
 
  TEXT TO SPEECH  (h9_tts.amxx; h9_tts.cfg sets its cvars; docs\TEXT_TO_SPEECH.txt)
