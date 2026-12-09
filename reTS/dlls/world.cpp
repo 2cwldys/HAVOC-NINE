@@ -504,6 +504,7 @@ void CWorld::Spawn()
 }
 
 void H9SubBsp_Precache(); // h9_subbsp.cpp
+void H9Push_MapStart(); // func_break.cpp
 
 void CWorld::Precache()
 {
@@ -513,6 +514,8 @@ void CWorld::Precache()
 		UTIL_Remove(this);
 		return;
 	}
+
+	H9Push_MapStart();
 
 	// H9: the sub-BSPs this map may place (ships, areas): precached now, so clients build their lightmaps at sign-on
 	H9SubBsp_Precache();

@@ -258,6 +258,7 @@ void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command
 void H9Gore_Init(); // h9_gore.cpp: what a blow takes off, the cvars h9_gore*
 void H9Factions_Init(); // h9_factions.cpp: factions that players make, the command h9_faction
 void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_shielding
+void H9Push_Init(); // func_break.cpp: h9_push_players
 void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
 
 void GameDLLInit()
@@ -312,6 +313,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&teammodels);
 	CVAR_REGISTER(&teammodels_force);
 	CVAR_REGISTER(&teamchange_spectate);
+	H9Push_Init();
 	CVAR_REGISTER(&h9_ppsh41);
 	CVAR_REGISTER(&h9_laserrifle);
 	CVAR_REGISTER(&h9_mg42);

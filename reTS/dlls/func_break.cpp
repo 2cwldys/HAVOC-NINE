@@ -1015,7 +1015,47 @@ public:
 	int m_lastSound; // no need to save/restore, just keeps the same sound from playing twice in a row
 	float m_maxSpeed;
 	float m_soundTime;
+
+	Vector m_h9HomeMin, m_h9HomeMax; // H9: the box it stood in when the map started
 };
+
+// H9: h9_push_players "<x y z>[, <x y z> ...]": the pushable that stood over such a place when the map started is moved by real players alone, not by bots, monsters or
+// anything else that touches it. It is a map's setting (mapconfigs/<map>.cfg): empty again at each map start.
+static cvar_t h9_push_players = {"h9_push_players", "", FCVAR_SERVER};
+
+void H9Push_Init()
+{
+	CVAR_REGISTER(&h9_push_players);
+}
+
+void H9Push_MapStart()
+{
+	CVAR_SET_STRING("h9_push_players", "");
+}
+
+static bool H9Push_PlayersOnly(const Vector& lo, const Vector& hi)
+{
+	float v[3];
+	int n = 0;
+	for (const char* p = h9_push_players.string; p != nullptr && *p != '\0';)
+	{
+		char* end;
+		const double d = strtod(p, &end);
+		if (end == p)
+		{
+			p++;
+			continue;
+		}
+		p = end;
+		v[n++] = (float)d;
+		if (n < 3)
+			continue;
+		n = 0;
+		if (v[0] >= lo.x && v[0] <= hi.x && v[1] >= lo.y && v[1] <= hi.y && v[2] >= lo.z && v[2] <= hi.z)
+			return true;
+	}
+	return false;
+}
 
 TYPEDESCRIPTION CPushable::m_SaveData[] =
 	{
@@ -1050,6 +1090,8 @@ void CPushable::Spawn()
 
 	pev->origin.z += 1; // Pick up off of the floor
 	UTIL_SetOrigin(pev, pev->origin);
+	m_h9HomeMin = pev->absmin;
+	m_h9HomeMax = pev->absmax;
 
 	// Multiply by area of the box's cross-section (assume 1000 units^3 standard volume)
 	pev->skin = (pev->skin * (pev->maxs.x - pev->mins.x) * (pev->maxs.y - pev->mins.y)) * 0.0005;
@@ -1133,6 +1175,9 @@ void CPushable::Move(CBaseEntity* pOther, bool push)
 {
 	entvars_t* pevToucher = pOther->pev;
 	bool playerTouch = false;
+
+	if ((!pOther->IsPlayer() || (pevToucher->flags & FL_FAKECLIENT) != 0) && H9Push_PlayersOnly(m_h9HomeMin, m_h9HomeMax)) // H9
+		return;
 
 	// @0xb1c71: TS moves the pushable by a copy of the toucher's velocity, at 0.3 of it while a
 	// player holds +use (so a pull drags it slower than he walks).
