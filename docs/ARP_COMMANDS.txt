@@ -304,7 +304,7 @@
                 docs\ARP_INVENTORY.txt.
    Central      arp_h9_combatlog 30 (the seconds after a fight with another player in which leaving is punished; 0: never), arp_h9_combatlog_bank 10 (percent of the bank),
                 arp_h9_combatlog_skills 3 (skills that lose a level); arp_h9_ck_notice 1 (Everybody is told of a permanent death, in red, with a sound); arp_h9_central_notice 1 (A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this
-                server only); arp_h9_central_grace 300 (How long havoc9.org may refuse this server while central characters are in play, in seconds). arp_h9_central_pick
+                server only); arp_h9_central_grace 300 (How long havoc9.org may refuse this server while central characters are in play, in seconds); arp_h9_central_leavetime 30 (Seconds to stand still before the menu of /characters changes the character, without the adventure plugin). arp_h9_central_pick
                 <player> <slot>, not typed: The character screen: plays the character of that slot. arp_h9_central_new <player> <slot> <gender> <name>, not typed: The character
                 screen: a new central character. arp_h9_central_del <player> <slot>, not typed: The character screen: deletes the character of that slot. arp_h9_central_leave
                 <player>, not typed: The character screen: saves the character and leaves the world. docs\ARP_CENTRAL.txt.

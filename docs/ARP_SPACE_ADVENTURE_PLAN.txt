@@ -675,8 +675,14 @@ People, trade and the law:
   BUILT     Patrols stop people a little less often (tsrp_roambots_halt 2). They do take siege writs (owner).
   BUILT     Storage at every bank and ATM, each player's own, safe from everybody, the same on every central server
             (arp_h9_vault). PROPOSED: 32 cells. Not tried in a game yet.
-  WAITING   In a siege the bots are on the sides that really attack and defend. A player-made faction's bots wear its
-            model, which its leader picks in the Factions window. .follow in adventure and sieges as in other modes.
+  BUILT     In a siege the bots are on the sides that really attack and defend, at places in that town. A player-made
+            faction's bots wear its model, which its leader picks in the Factions window. .follow in adventure and
+            sieges as in other modes. Not tried in a game yet; RCBot's own part is still to be built.
+  BUILT     Whoever comes into the world arrives in the transporter's purple light, with its sound and in their own
+            view (arp_h9_beamfx_spawn). Changing character takes 30 seconds everywhere and stops when you move. Not
+            seen in a game yet.
+  BUILT     Nothing over a cloaked player's head gives them away: no voice icon, handcuffs or breath either. Not seen
+            in a game yet.
   TODO      Later (owner): a backup radio, an item that calls fighters of your faction who follow and defend you.
 
 The world and what is heard:
@@ -684,7 +690,8 @@ The world and what is heard:
   BUILT     The ATMs at the steps of Alexandria's Ministry work. The glass doors of its cells open for police. The
             tables, chairs and bar of the Golgotha diner are solid. The MSR Gate stays as its button set it, and its
             wooden doors belong to it.
-  STARTED   The dumpster in front of the Golgotha vent is gone in play, though it is in the map: the cause is looked for.
+  BUILT     The dumpster in front of the Golgotha vent was pushed away by bots. Only real players can push it now
+            (h9_push_players). Not tried in a game yet.
   BUILT     Monsters are no longer heard through walls and floors from far away (msscript_soundwalls). Not heard in a
             game yet.
   BUILT     Out of character chat is never spoken. Text to speech is on unless a server turns it off.
@@ -698,9 +705,11 @@ Made by others and merged; not tried in a game yet:
   BUILT     Weather by season where the sky is open: rain, snow, breath, fog. Not in space (COMMANDS.txt, WEATHER).
   BUILT     Snow and water that gather on the ground with the new renderer, and footprints (h9_nr_ground;
             WEATHER.txt). Not seen in a game yet.
-  STARTED   Snow and water on player models: snow gathers on shoulders and head and comes off when they move, rain
-            wets them and splashes.
-  STARTED   Sandstorms, for the maps that turn them on.
+  BUILT     Snow and water on player models: snow gathers on shoulders and head and comes off when they move, rain
+            wets them and splashes (h9_nr_wetmodels). Not seen in a game yet.
+  BUILT     Sandstorms, for the maps that turn them on. Not seen in a game yet.
+  BUILT     One list says what weather each map can have, or off (h9_weather_maps.ini). Snow and water go from the
+            ground three times as fast as in the world, or as the server sets it (h9_weather_fade).
   BUILT     Ways from one adventure map to another, after Master Sword Classic's, with a purple glow. A ship in orbit
             stays yours.
   STARTED   h9_tsrp_spaceport_benchmark: a map with its source that shows the limits for ships, with an NPC who explains.

@@ -96,6 +96,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_water_reflect` | `2` | h9_newrenderer: water reflections (0 none, 1 the reflection probes only, 2 a mirror of the scene on the main water plane in view) | `engine-h9-newrenderer.patch` |
 | `h9_nr_water_refract` | `1` | h9_newrenderer: see through water to what lies under it, tinted with depth (0 the water's texture as before, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_water_ripples` | `1` | h9_newrenderer: rings on water where players, NPCs and objects move, land or are hit (0 off, 1 on) | `engine-h9-newrenderer.patch` |
+| `h9_nr_wetmodels` | `1` | h9_newrenderer: snow and rain on people and creatures in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
 | `h9_radio_buffer` | `4` | H9: internet radio, the seconds of audio it holds (2 to 15) | `engine-h9-radio.patch` |
 | `h9_radio_debug` | `0` | H9: internet radio, each step of the connection in the console | `engine-h9-radio.patch` |
 | `h9_radio_lan` | `0` | H9: 1 lets internet radio play a station on a loopback or private address (a server cannot set it) | `engine-h9-radio.patch` |
@@ -236,7 +237,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_watersounds` | `1` | splashes, blasts in water, and the whizz under water (1) | client library |
 | `cl_h9_watertrails` | `1` | bubbles behind rounds and grenades under water (1) | client library |
 | `cl_h9_weather` | `2` | how much falls (2): 0 no rain or snow, 1 a third of it, 2 all. | client library |
-| `cl_h9_weather_volume` | `0.8` | how loud rain, wind and thunder are (0.8). | client library |
+| `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
 | `h9_ctxanim` | `1` | Says that this game library has the contextual animations; ARP_H9Anim looks for it. | server library |
@@ -286,6 +287,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_mechrocket_stagger` | `0.12` | seconds between two rockets of a salvo (0.03 to 1). | server library |
 | `h9_mg42` | `1` | the same for the red laser MG42 (weapon 42) | server library |
 | `h9_ppsh41` | `1` | present and 1 when the game library has the PPSh-41 (weapon 39), so a plugin can give a library without it another gun. | server library |
+| `h9_push_players` | (empty) | "&lt;x y z&gt;[, &lt;x y z&gt; ...]": the func_pushable that stands over such a place when the map starts is moved by real players alone, not by bots or monsters. | server library |
 | `h9_rally` | `0` | 1 to 10: every player drives, in the car of that number, on any map. | server library |
 | `h9_rally_debug` | `0` | 1: each driver's movement prints a line every half second to the server's console. | server library |
 | `h9_rally_log` | `0` | 1: every command of every car is written to rallylog\srv_&lt;map&gt;_&lt;time&gt;.txt. | server library |
@@ -458,7 +460,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_weather
 
-`src/h9_weather.sma`. Config: `h9_weather.cfg`. 14 cvars.
+`src/h9_weather.sma`. Config: `h9_weather.cfg`. 15 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -471,8 +473,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_weather_debug_temp` | (empty) | the temperature, in degrees Celsius. |
 | `h9_weather_debug_water` | (empty) | the water that lies, in percent |
 | `h9_weather_debug_wind` | (empty) | the wind, in percent |
+| `h9_weather_fade` | `3.0` | how fast snow melts and water dries on the ground: 1 as in the world, 3 three times as fast, 0 they stay; at most 60 |
 | `h9_weather_fog` | `1.0` | how thick fog gets, 0 none to 1 |
-| `h9_weather_force` | (empty) | one weather all the time: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard. |
+| `h9_weather_force` | (empty) | one weather all the time: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm. |
 | `h9_weather_matchfog` | `1.0` | the same on the maps of the match modes |
 | `h9_weather_rate` | `1.0` | how fast it changes; 10 is ten times as fast |
 | `h9_weather_region` | (empty) | the place: a country ("DE") or a climate ("desert", "cold south"; both are in configs\h9_weather_regions.ini). |
@@ -914,7 +917,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### tsrp_roambots
 
-`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 55 cvars.
+`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 56 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -938,7 +941,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_ins_count` | `0` | bots of the Insurrection, the same [cfg 3] |
 | `tsrp_roambots_ins_models` | `XCCPRurik:m;XCCPRurik_scuffed:m;XCCPsgts:m;XCCPsgts_helmet_off:m;XCCPSoldier-wartorn:m;ins_proletarian:m;ins_prole_helm:m;ins_prole_fem:f;ins_prole_bfem:f` | Their faces while Apollo RP does not force the factions' models (arp_h9_forcemodel 0), as tsrp_roambots_models: ";" between, each with its gender. |
 | `tsrp_roambots_ins_name` | (empty) | the name of the Insurrection's bots, numbered (Insurgent 1); empty: names of the citizens' lists |
-| `tsrp_roambots_insurgency` | `0` | 1: the citizens are insurgents; set by .insurgency and .civilians, or by a mapconfig (RCBot reads it) |
+| `tsrp_roambots_insurgency` | `0` | 1: the citizens are insurgents; set by .insurgency and .civilians, or by a mapconfig (RCBot reads it); 2: they fight for the two sides of a siege, set by |
 | `tsrp_roambots_insurgent_drop` | `1` | what a dying insurgent leaves on the ground: 1 the gun in its hands, 0 nothing |
 | `tsrp_roambots_insurgent_models` | `proletarian_healthy:ins_prole_helm;proletarian:ins_proletarian;prole_fem:ins_prole_fem;prole_bfem:ins_prole_bfem` | "civilian:insurgent" pairs of faces, ";" between them. |
 | `tsrp_roambots_insurgent_team` | `0` | 0: insurgents are set on every player who is not a bot; with team play on every player and every bot that is not on their own team; a team number: only |
@@ -964,6 +967,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_seize` | `0` | 1: a bot of the Republic that sees a Proletarian hold a weapon he has no licence for walks up, cuffs him, takes it, fines him and lets him go [cfg 1] |
 | `tsrp_roambots_seize_range` | `700` | how far off a bot of the Republic sees an unlicensed weapon in a Proletarian's hands, in units |
 | `tsrp_roambots_shove` | `0` | 1: a bot you shove attacks you, unless it is of your own faction; two Proletarians count as strangers; 0: never [cfg 1] |
+| `tsrp_roambots_sides` | (empty) | set by the plugin, not by hand: the side of everybody on the player-made factions' team, "slot:side" (RCBot reads it) |
 | `tsrp_roambots_speed` | `120` | the walk, units a second (RCBot reads it) |
 | `tsrp_roambots_talk` | `40` | percent chance that two citizens who meet stop to talk; 0: never |
 | `tsrp_roambots_talk_range` | `150` | how close two citizens are when they stop to talk (units) |
@@ -1083,15 +1087,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Beam
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Beam.sma`. Config: `arp.cfg`. 1 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Beam.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_beamfx` | `0` | the transporter's light and sounds. |
+| `arp_h9_beamfx_spawn` | `0` | whoever comes into the world arrives in that light. |
 
 #### ARP_H9Central
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 7 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 8 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1099,6 +1104,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_central_ck` | `0` | set by the plugin, not by hand: 1 while HAVOC 9's central database has permanent death on |
 | `arp_h9_central_debug` | `0` | more lines in the server console |
 | `arp_h9_central_grace` | `300` | seconds havoc9.org may refuse this server in the middle of a map before the players go on with their local characters |
+| `arp_h9_central_leavetime` | `30` | How many seconds somebody stands still before he leaves his character for another by the menu of /characters on a server without the adventure plugin. |
 | `arp_h9_central_notice` | `0` | A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. |
 | `arp_h9_ck_notice` | `0` | With permanent death on (tools\central_debug, The dead): everybody in the server reads in red at the top of the screen whose character is dead for good and who or what killed it, and hears a short sound (sound\h9\ck\toll.wav). |
 | `arp_h9_opendoor` | `0` | 1: arp_opendoor (typed in the console, or bound to a key) opens or shuts the door one looks at, locked or not. |
@@ -1120,7 +1126,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_cloak` | `0` | 1 item: map change; off: live |
-| `arp_h9_cloak_opacity` | `12` | how much of you is seen, 1 to 255. |
+| `arp_h9_cloak_opacity` | `12` | how much of you is seen, 1 to 255 |
 | `arp_h9_cloak_time` | `30` | seconds it lasts; 0: until it is switched off |
 | `arp_h9_cloak_wait` | `30` | seconds before it can be switched on again |
 | `arp_h9_wanted_spare` | (empty) | set by the plugin for RCBot, not by hand: the players no bot attacks, because they are cuffed or in jail |
@@ -1319,7 +1325,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_h9_follow` | `0` | 1: .follow and .unfollow command the soldiers of one's own faction; arp.cfg has 1 |
+| `arp_h9_follow` | `0` | 1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1 |
 | `arp_h9_hunters` | `0` | how many soldiers at once hunt a player at five stars; 0: none; arp.cfg has 3 |
 | `arp_h9_hunters_all` | `6` | the most on the whole server |
 | `arp_h9_hunters_far` | `2000` | The way from where one appears to him, in units: at least and at most. |
@@ -1494,7 +1500,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_SiegeAlarm
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeAlarm.sma`. Config: `arp.cfg`. 8 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeAlarm.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1505,7 +1511,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_siege_alarm_scope` | `0` | 0: every player hears the siren; 1: only the players inside a town in siege. |
 | `arp_h9_siege_alarm_town_rgb` | `255 255 255` | the colour of its town rows (white) |
 | `arp_h9_siege_alarm_vol` | `0.3` | The siren's volume, 0.0 to 1.0. |
-| `arp_h9_siege_bots` | `0` | 1: the roam citizens (tsrp_roambots) rise as insurgents while a town is in siege and are put down after; needs team play and citizens out. |
+| `arp_h9_siege_bots` | `0` | 1: the roam citizens (tsrp_roambots) take up arms for the attacker and the holder of a town in siege, half each, and are put down after; needs team play and citizens out. |
+| `arp_h9_siege_places` | `0` | 1: the bots of both sides of a siege are in the town in siege, at the places of the map's siege_spots.ini (docs\ARP_SIEGE.txt, section 16). |
 
 #### ARP_SiegeClaim
 

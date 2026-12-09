@@ -118,6 +118,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_cloak","0"},
 	{"arp_h9_beamfx","0"},
 	{"arp_h9_beamfx_spawn","0"},
+	{"arp_h9_central_leavetime","0"},
 	{"arp_h9_wanted","0"},
 	{"arp_h9_town_law","0"},
 	{"arp_h9_law_fine","0"},

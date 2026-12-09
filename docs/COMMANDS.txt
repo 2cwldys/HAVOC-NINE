@@ -2790,6 +2790,9 @@
    arp_h9_ships_return  (cvar, default 30; configs\arp\arp.cfg)
        "Return to ship" in /menu, and /ship: the seconds somebody stands still before the transporter takes him up to his ship, or that of his crew. The ship has to be in
        orbit of this server; from an adventure map it can be anywhere in space. Whoever moves starts again. At a spacedock it is 5 seconds. 0: only at a spacedock.
+   arp_h9_beamfx_spawn  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Whoever comes into the world, by picking a character or after a death, arrives in the transporter's light, with its sound, and his own view clears from it. Not bots.
+       Needs arp_h9_beamfx 1. 0: he is just there.
    arp_h9_beamfx  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        The transporter's light and sounds (ARP_H9Beam), on whoever waits to be taken: up to a ship, down from one, or out of the world to change the character. 0: none.
    arp_h9_beam <player's slot> <seconds|0|go [x y z]>  (the server's console)
@@ -2972,6 +2975,9 @@
        The character screen: a new central character.
    arp_h9_central_del <player> <slot>  (not typed)
        The character screen: deletes the character of that slot.
+   arp_h9_central_leavetime  (cvar, default 30; configs\arp\arp.cfg)
+       How many seconds somebody stands still before he leaves his character for another by the menu of /characters, on a server without the adventure plugin; with it the
+       character screen counts msscript_leavetime seconds. Whoever moves stays. 0: at once.
    arp_h9_central_leave <player>  (not typed)
        The character screen: saves the character and leaves the world.
  ITS CHARACTERS (docs\ARP_CENTRAL.txt).
@@ -4390,6 +4396,13 @@
                                  ground as it is. Nothing without weather or
                                  with h9_newrenderer 0. Live; saved. The
                                  renderer's (engine-h9-weather.patch)
+ h9_nr_wetmodels 0|1             with h9_newrenderer 1: the weather's snow and
+                                 water gather on people and creatures who are
+                                 out in it, and come off when they move, are hit
+                                 or go under a roof (1); 0: on nobody. None on a
+                                 translucent or cloaked one, nor on a player's
+                                 corpse. Live; saved. The renderer's
+                                 (engine-h9-weather.patch)
  h9_upscale 0|1                  the 3D scene drawn to the window by AMD's
                                  FSR 1 (an edge adaptive upsampling, then a
                                  sharpening) in place of the plain blit (0).
@@ -4431,9 +4444,11 @@
                                  blood alone, 2 limbs too. Saved. H9's client.dll
  cl_h9_gore_log 0|1              each of its messages in the console (0)
  cl_h9_weather 0|1|2             how much falls (2): 0 no rain or snow, 1 a third
-                                 of it, 2 all. Fog and clouds are the server's and
+                                 of it, 2 all. So for the sand of a sandstorm.
+                                 Fog and clouds are the server's and
                                  stay. Saved. H9's client.dll
- cl_h9_weather_volume <0-1>      how loud rain, wind and thunder are (0.8). Saved
+ cl_h9_weather_volume <0-1>      how loud rain, wind, sand and thunder are (0.8).
+                                 Saved
  cl_h9_breath 0|1                breath in the cold (1). Saved
  cl_h9_tts 0|1                   spoken chat (1): when a server has
                                  h9_texttospeech 1, what players near you say
@@ -6234,6 +6249,14 @@
 
  GORE  (the game library; server.cfg or the server console)
 
+ h9_push_players           ""         "<x y z>[, <x y z> ...]": the func_pushable
+                                      that stands over such a place when the map
+                                      starts is moved by real players alone, not by
+                                      bots or monsters. For a map's own
+                                      mapconfigs\<map>.cfg: it is empty again at
+                                      each map start (reTS dlls\func_break.cpp).
+                                      h9_tsrp_hive: the dumpster before the vent in
+                                      Golgotha
  h9_gore                   1          1: a killing blow, or hits on a body, can
                                       take off a head, an arm or a leg, of players,
                                       bots and the adventure's monsters. 0: TS 3.0's
@@ -6281,9 +6304,12 @@
                                       storms and fog by the season and the place of
                                       the server, the same for everybody on it. 0:
                                       none. Maps in space and maps without a sky
-                                      have none, and those in
-                                      configs\h9_weather_off.ini
+                                      have none. configs\h9_weather_maps.ini says
+                                      what each map can have
  h9_weather_rate           1.0        how fast it changes; 10 is ten times as fast
+ h9_weather_fade           3.0        how fast snow melts and water dries on the
+                                      ground: 1 as in the world, 3 three times as
+                                      fast, 0 they stay; at most 60
  h9_weather_region         ""         the place: a country ("DE") or a climate
                                       ("desert", "cold south"; both are in
                                       configs\h9_weather_regions.ini). "": the
@@ -6295,7 +6321,7 @@
  h9_weather_breath         1          1: breath is seen in the cold. 0: never
  h9_weather_force          ""         one weather all the time: clear, overcast, fog,
                                       drizzle, rain, storm, lightsnow, snow,
-                                      blizzard. "": none is forced
+                                      blizzard, sandstorm. "": none is forced
  For the host, to try it out (the server's console, his own console in a game he
  hosts, or rcon; players and admins cannot use them):
  h9_weather_info           (command)  the place, the season and the weather now
@@ -6312,13 +6338,16 @@
  h9_weather_debug_hours    0          the weather's clock so many hours ahead
 
  A map can ask for its weather: the worldspawn key weather ("clear;rain;snow"), an
- entity mstrig_weather (targetname, weather, options), or h9_weather 0 in its
- worldspawn for none at all. An entity named weatherchange_rain, _snow, _storm, _fog
- or _clear is used when the weather becomes that. A script of the adventure calls
+ entity mstrig_weather (targetname, weather, options). An entity named weatherchange_rain, _snow, _storm, _fog,
+ _sandstorm or _clear is used when the weather becomes that. A script of the adventure calls
  game_set_weather <name|auto> [lock].
 
- No weather on one map: its name in configs\h9_weather_off.ini, h9_weather 0 in
- ts\mapconfigs\<map>.cfg, or the worldspawn key. docs\WEATHER.txt has all of it.
+ What a map can have: a line "<map> <words>" in configs\h9_weather_maps.ini, or the
+ words in its worldspawn key h9_weather. The words: rain, storm, snow, blizzard, fog,
+ sandstorm; all (the first five), clear (none of them), off (no weather at all). A map
+ without a line can have all. Sandstorms come only where the list says so; they hurt
+ nobody and slow nobody. h9_weather_set and h9_weather_force are not held to the list.
+ docs\WEATHER.txt has all of it.
 
 
  TEXT TO SPEECH  (h9_tts.amxx; h9_tts.cfg sets its cvars; docs\TEXT_TO_SPEECH.txt)
