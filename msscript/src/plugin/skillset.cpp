@@ -3,7 +3,11 @@
 // <skill>: a name as the skill sheet has it or its start, with or without the space ("martial", "Martial Arts", "martialarts"),
 // or all. Without a level it only shows the character's skills. Adventure maps only: a character has its skills there.
 //
-// A server command: the console, rcon and the server's plugins give it, never a player. ARP_H9Central's arp_central_skill is
+// msscript_skill_lose <player index> <levels>: takes a level from so many of his trained skills, picked by chance, each at most
+// once while others are left. His event log says which, and the character is saved. ARP_H9CombatLog gives it to a character
+// that left in the middle of a fight. The answer: 1 done, 0 he has no trained skill, -1 and -2 as below.
+//
+// Server commands: the console, rcon and the server's plugins give them, never a player. ARP_H9Central's arp_central_skill is
 // the players' way, for central admins. The answer for a plugin is in msscript_skill_got: 1 done, 0 no such skill, -1 no
 // character in play, -2 not an adventure map, -3 not a level.
 #include "inc_weapondefs.h"
@@ -12,6 +16,7 @@
 #include "Stats/Stats.h"
 #include "Stats/statdefs.h"
 #include "../character/character.h"
+#include "eventlog.h"
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
@@ -37,6 +42,79 @@ static bool Starts(const char *pszName, const char *pszStart)
 }
 static void Answer(int Got) { CVAR_SET_FLOAT(s_Got.name, (float)Got); }
 
+static CBasePlayer *InPlay(int idx)
+{
+	CBaseEntity *pEnt = idx >= 1 && idx <= gpGlobals->maxClients ? MSHost_Entity(idx) : NULL;
+	CBasePlayer *pPlayer = pEnt && pEnt->IsPlayer() ? (CBasePlayer *)pEnt : NULL;
+	return pPlayer && pPlayer->m_CharacterState == CHARSTATE_LOADED ? pPlayer : NULL;
+}
+
+static void Cmd_SkillLose()
+{
+	if (CMD_ARGC() < 3)
+	{
+		SERVER_PRINT("usage: msscript_skill_lose <player index> <levels>\n");
+		return;
+	}
+	int idx = atoi(CMD_ARGV(1)), Levels = atoi(CMD_ARGV(2));
+	if (!MSHost_Adventure())
+	{
+		Answer(-2);
+		return;
+	}
+	CBasePlayer *pPlayer = InPlay(idx);
+	if (!pPlayer)
+	{
+		Answer(-1);
+		return;
+	}
+	int Was[SKILL_MAX_STATS], Lost = 0;
+	bool Used[SKILL_MAX_STATS] = {};
+	for (int i = 0; i < SKILL_MAX_STATS; i++)
+		Was[i] = SkillIsShown(SKILL_FIRSTSKILL + i) && pPlayer->FindStat(SKILL_FIRSTSKILL + i) ? pPlayer->GetSkillStat(SKILL_FIRSTSKILL + i) : 0;
+	for (Levels = Levels > 50 ? 50 : Levels; Lost < Levels;)
+	{
+		int List[SKILL_MAX_STATS], Count = 0;
+		for (int Round = 0; Round < 2 && !Count; Round++)
+		{
+			for (int i = 0; i < SKILL_MAX_STATS; i++)
+				if (Was[i] > 0 && !Used[i] && pPlayer->GetSkillStat(SKILL_FIRSTSKILL + i) > 0)
+					List[Count++] = i;
+			if (!Count)
+				memset(Used, 0, sizeof(Used));
+		}
+		if (!Count)
+			break;
+		int Pick = List[RANDOM_LONG(0, Count - 1)];
+		CStat *pStat = pPlayer->FindStat(SKILL_FIRSTSKILL + Pick);
+		for (int r = 0; r < (signed)pStat->m_SubStats.size(); r++)
+			if ((int)pStat->m_SubStats[r].Value > 0)
+			{
+				pStat->m_SubStats[r].Value = (int)pStat->m_SubStats[r].Value - 1;
+				pStat->m_SubStats[r].Exp = 0;
+			}
+		Used[Pick] = true;
+		Lost++;
+	}
+	if (Lost)
+	{
+		MSEventLog_Send(pPlayer->edict(), MSLOG_UNABLE, "You logged out during PVP. You have lost skill:");
+		for (int i = 0; i < SKILL_MAX_STATS; i++)
+		{
+			int Now = Was[i] > 0 ? pPlayer->GetSkillStat(SKILL_FIRSTSKILL + i) : 0;
+			if (Now == Was[i])
+				continue;
+			char szLine[96];
+			_snprintf(szLine, sizeof(szLine) - 1, "%s: %d, was %d", GetSkillName(SKILL_FIRSTSKILL + i), Now, Was[i]);
+			szLine[sizeof(szLine) - 1] = 0;
+			MSEventLog_Send(pPlayer->edict(), MSLOG_UNABLE, szLine);
+			SERVER_PRINT(UTIL_VarArgs("msscript_skill_lose: %s: %s\n", pPlayer->m_DisplayName.c_str(), szLine));
+		}
+		MSHost_CharacterSave(pPlayer);
+	}
+	Answer(Lost ? 1 : 0);
+}
+
 static void Cmd_Skill()
 {
 	char szSkill[32], szLevel[16]; // the arguments do not outlive another command
@@ -54,10 +132,8 @@ static void Cmd_Skill()
 		Answer(-2);
 		return;
 	}
-	int idx = atoi(CMD_ARGV(1));
-	CBaseEntity *pEnt = idx >= 1 && idx <= gpGlobals->maxClients ? MSHost_Entity(idx) : NULL;
-	CBasePlayer *pPlayer = pEnt && pEnt->IsPlayer() ? (CBasePlayer *)pEnt : NULL;
-	if (!pPlayer || pPlayer->m_CharacterState != CHARSTATE_LOADED)
+	CBasePlayer *pPlayer = InPlay(atoi(CMD_ARGV(1)));
+	if (!pPlayer)
 	{
 		SERVER_PRINT("msscript_skill: that player has no character in play\n");
 		Answer(-1);
@@ -108,4 +184,5 @@ void MSSkillSet_Register()
 {
 	CVAR_REGISTER(&s_Got);
 	REG_SVR_COMMAND("msscript_skill", Cmd_Skill);
+	REG_SVR_COMMAND("msscript_skill_lose", Cmd_SkillLose);
 }

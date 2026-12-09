@@ -54,6 +54,12 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_exposure` | `1` | h9_newrenderer: exposure of the scene (0.25 to 4, 1 as the map was lit) | `engine-h9-newrenderer.patch` |
 | `h9_nr_gi` | `1` | h9_newrenderer: indirect light, the room's light bounced off what is round a surface, from the reflection probes (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_glow` | `0.3` | h9_newrenderer: a faint halo at real light fixtures (texture lights, not signs, screens or neon), drawn over them only, no light on walls or floors (0 off, up to 2) | `engine-h9-newrenderer.patch` |
+| `h9_nr_ground` | `1` | h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
+| `h9_nr_ground_rain` | `0` | h9_nr_ground: rain falling now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
+| `h9_nr_ground_ready` | `0` | h9_nr_ground: the ground is drawn with what lies on it (the renderer sets it) | `engine-h9-weather.patch` |
+| `h9_nr_ground_snow` | `0` | h9_nr_ground: snow lying now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
+| `h9_nr_ground_water` | `0` | h9_nr_ground: water lying now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
+| `h9_nr_ground_weather` | `0` | h9_nr_ground: this map has weather (the game sets it) | `engine-h9-weather.patch` |
 | `h9_nr_hdr` | `1` | h9_newrenderer: draw the scene in half floats, so bright light does not clip (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_lighting` | `2.2` | h9_newrenderer: per-pixel light from the map's lamps on every surface, a pool in each lamp's colour (0 off, 2.2 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_materials` | `1` | h9_newrenderer: materials from sound/materials.txt and texture names (0 every texture is concrete) | `engine-h9-newrenderer.patch` |
@@ -1118,6 +1124,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_cloak_time` | `30` | seconds it lasts; 0: until it is switched off |
 | `arp_h9_cloak_wait` | `30` | seconds before it can be switched on again |
 | `arp_h9_wanted_spare` | (empty) | set by the plugin for RCBot, not by hand: the players no bot attacks, because they are cuffed or in jail |
+
+#### ARP_H9CombatLog
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9CombatLog.sma`. Config: `arp.cfg`. 3 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_combatlog` | `0` | Leaving in a fight (ARP_H9CombatLog; central characters). |
+| `arp_h9_combatlog_bank` | `10` | 10 live, when it is paid |
+| `arp_h9_combatlog_skills` | `3` | 3 live, when it is paid |
 
 #### ARP_H9Ctx
 

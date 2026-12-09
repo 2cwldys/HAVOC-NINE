@@ -250,7 +250,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 99
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 100
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -593,6 +593,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
   refusal to use an item the player no longer has (30).
   The two forwards of the siege, ARP_H9_DoorAsk in ARP_Core (a door's use key and plaque) and ARP_H9_JobRight in ARP_Commands (arp_employ and arp_fire), have no switch either: nothing
   answers them but ARP_SiegeDoors, and with it out of plugins.ini, paused or with its cvars at 0 the door test, the plaques and the two commands are stock ARP (item 55).
+    ARP_H9CombatLog: leaving in a fight with another  arp_h9_combatlog (0; arp.cfg 30)      0: no penalty; what is owed already is kept
+    player costs credits and skill (ARP_CENTRAL.txt)  and paid as long as the plugin runs
 
  THE SETTINGS BEHIND THESE SWITCHES. configs\arp\arp.cfg says above each what it does; COMMANDS.txt has them too.
     Ships: arp_h9_ships_announce, arp_h9_ships_autostash, arp_h9_ships_clear, arp_h9_ships_deed_fee, arp_h9_ships_flight, arp_h9_ships_fuel_price, arp_h9_ships_fuel_unit,
@@ -607,7 +609,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Soldiers: arp_h9_follow, arp_h9_hunters, arp_h9_hunters_all, arp_h9_hunters_far, arp_h9_hunters_near, arp_h9_hunters_wait.
     Prices: arp_h9_market, arp_h9_market_every, arp_h9_market_fixed, arp_h9_market_max, arp_h9_market_min, arp_h9_market_trade, arp_h9_npcmove, arp_h9_shopbuy.
     Adventure: arp_h9_adventure, arp_h9_adventure_guns, arp_h9_adventure_teams.
-    Central: arp_h9_central_grace, arp_h9_central_notice, arp_h9_ck_notice, arp_h9_opendoor.
+    Central: arp_h9_central_grace, arp_h9_central_notice, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor.
     Bodies: arp_h9_botloot, arp_h9_botloot_chance, arp_h9_botloot_items, arp_h9_botloot_max, arp_h9_botloot_min, arp_h9_deathloot, arp_h9_deathloot_time.
     Containers: arp_h9_boxglow, arp_h9_trash_empty, arp_h9_trash_refill.
     Needs: arp_h9_fountain_drink, arp_h9_fountain_pause, arp_h9_starve_damage, arp_h9_starve_every, arp_h9_starve_noise_max, arp_h9_starve_noise_min.

@@ -136,6 +136,7 @@ new g_aboard[MAXPL], g_place[MAXPL][6], g_aboardCid[MAXPL][40]   // the ship he 
 new bool:g_renewNow
 new g_commit, g_busy, Float:g_busyAt, Float:g_notBefore   // the last commit's number, the one on its way
 new g_solo                         // so many commits have one player each
+new g_leaving                      // while a last save is written: 1 the player disconnects, 2 he takes another character
 new g_seqSec, g_seqNum, g_seqAhead
 new bool:g_ending
 
@@ -1186,6 +1187,15 @@ apply_character(id, EzJSON:ch)
 		ezjson_object_get_string(data, "ranks", service, charsmax(service))
 	rank_load(id, service)
 
+	new fled[16]
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "fled", EzJSONString))
+		ezjson_object_get_string(data, "fled", fled, charsmax(fled))
+	if (fled_load(id, fled))
+	{
+		g_want[id] |= W_SAVE
+		soon(1.0)
+	}
+
 	ms_load(id, ch, data)
 	if (data != EzInvalid_JSON)
 		ezjson_free(data)
@@ -1281,6 +1291,28 @@ rank_get(id, text[], len)
 	callfunc_push_array(text, len + 1, true)
 	callfunc_push_int(len)
 	return callfunc_end() == 1 ? (text[0] ? 1 : 0) : -1
+}
+
+// ARP_H9CombatLog: what a leave in the middle of a fight costs this character (callfunc). 1: the bank paid, and that is to be saved
+fled_load(id, const text[])
+{
+	if (!runs("ARP_H9CombatLog.amxx") || callfunc_begin("H9Central_FledLoad", "ARP_H9CombatLog.amxx") != 1)
+		return 0
+	callfunc_push_int(id)
+	callfunc_push_str(text, false)
+	return callfunc_end()
+}
+
+fled_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9CombatLog.amxx") || callfunc_begin("H9Central_FledGet", "ARP_H9CombatLog.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_int(g_leaving)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
 }
 
 // ARP_NPCs: when a recruiting office last gave this character its equipment (callfunc)
@@ -1818,6 +1850,8 @@ app_save_fields(id, bool:adventure)
 	new service[224]
 	has = rank_get(id, service, charsmax(service))
 	app_field("ranks", has, service)
+	has = fled_get(id, text, charsmax(text))
+	app_field("fled", has, text)
 	app_raw("}")
 	if (adventure)
 		app_adventure()
@@ -1875,6 +1909,13 @@ public H9Central_Save(id)
 {
 	if (id >= 1 && id < MAXPL)
 		want(id, W_SAVE)
+}
+
+// ARP_H9CombatLog: the same with the adventure part of the character
+public H9Central_SaveAll(id)
+{
+	if (id >= 1 && id < MAXPL)
+		want(id, W_SAVE | W_ADV)
 }
 
 want(id, what)
@@ -1951,7 +1992,10 @@ commit(leaver, bool:gone)
 	from = g_len
 	if (leaver)
 	{
-		if (!put_save(leaver, whole, true, number, n, MAX_BODY - 400) && !put_save(leaver, false, true, number, n, MAX_BODY - 400))
+		g_leaving = g_ending ? 0 : gone ? 1 : 2
+		new bool:put = put_save(leaver, whole, true, number, n, MAX_BODY - 400) || put_save(leaver, false, true, number, n, MAX_BODY - 400)
+		g_leaving = 0
+		if (!put)
 		{
 			log_amx("[arp_h9_central] %s's last save is too long to be sent", g_cid[leaver])
 			if (!gone)
@@ -3725,6 +3769,7 @@ go_local()
 			wanted_load(p, "")
 			enlist_load(p, "")
 			rank_load(p, "")
+			fled_load(p, "")
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")

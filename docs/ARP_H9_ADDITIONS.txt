@@ -408,6 +408,12 @@ CONTENTS
      You see  their words in the event log, and you hear them as a recording or by text to speech.
      Switch   arp_h9_npcvoice (plugin 0, arp.cfg 1), arp_h9_npcvoice_idle (150 seconds).
 
+4.18 LEAVING IN A FIGHT  [docs\ARP_CENTRAL.txt; ORIGIN 100; ARP_H9CombatLog]
+     What     who logs out within 30 seconds of fighting another player pays when the character is next in play.
+     You see  10 percent of the bank is gone, and on the next adventure map three skills are one level lower; the event log names them.
+              Central characters alone. A map change, a death or an admin's kick is no logout.
+     Switch   arp_h9_combatlog (plugin 0, arp.cfg 30), arp_h9_combatlog_bank (10), arp_h9_combatlog_skills (3).
+
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
 
@@ -735,6 +741,9 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_cloak_opacity      12                     12                     live, when one is switched on
   arp_h9_npcvoice           0                      1                      live
   arp_h9_npcvoice_idle      150                    150                    live
+  arp_h9_combatlog          0                      30                     live
+  arp_h9_combatlog_bank     10                     10                     live, when it is paid
+  arp_h9_combatlog_skills   3                      3                      live, when it is paid
 
   THE LARGE PARTS have their switches in their own guides: ships docs\ARP_SHIPS.txt, factions ARP_FACTIONS.txt, bounties,
   patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.

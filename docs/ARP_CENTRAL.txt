@@ -268,6 +268,7 @@ Which switch do you want? All of them are lines in arp.cfg, and count after a ma
   no Apollo RP on adventure maps              arp_h9_adventure "0"
   no banner about the central database        arp_h9_central_notice "0"
   no notice of a permanent death              arp_h9_ck_notice "0"
+  no penalty for leaving in a fight           arp_h9_combatlog "0"
   original Apollo RP, none of H9's additions  arp_h9 "0"   (central is off as well)
 
 Patrols that stop and search people have theirs in configs\tsrp_roambots.cfg:
@@ -317,6 +318,29 @@ the player waits at the screen until it does.
 
 The dead are listed in central_debug. Bring back gives a character as it was buried, with the
 ships nobody has claimed. What others took from the body stays theirs.
+
+
+Leaving in a fight
+------------------
+
+Who logs out within 30 seconds of fighting another player pays for it the next time that
+character is in play, on whatever central server that is (arp_h9_combatlog, ARP_H9CombatLog):
+
+  The bank          loses 10 percent of its credits. The player reads: "You logged out during
+                    PVP, you've been fined (-10% loss) of your total credits in your bank."
+                    A bank with nothing in it, or a debt, stays as it is.
+  The skills        three trained skills, picked by chance, lose one level each. Skills exist on
+                    adventure maps only, so this happens on the first one the character comes
+                    to. The event log there names each of them.
+
+  A fight is        damage between two real players, to health or to combat shielding. It counts
+                    for both. Bots and monsters do not count. A death ends it.
+  Leaving is        a disconnect, also by a lost connection, and the change to another character.
+  It is not         a map change, the server's end, or a kick or ban by an admin (amx_kick, amx_ban).
+                    The console's own command kick looks like a disconnect: use amx_kick.
+
+What is owed is in the character's data as "fled": "<bank> <fights whose skills are still to be
+lost>". central_debug shows it with the rest; taking the field out forgives it.
 
 
 4. Central admins in the game

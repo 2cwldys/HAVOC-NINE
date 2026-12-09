@@ -754,8 +754,8 @@ At the end of this round:
 Planned for later (owner)
 -------------------------
 
-  OPEN      LOGGING OUT IN A FIGHT. Who leaves the server within 30 seconds of fighting another player is punished the
-            next time they log in on central (owner). Not written yet.
+  BUILT     LOGGING OUT IN A FIGHT (arp_h9_combatlog; ARP_CENTRAL.txt). Who leaves the server within 30 seconds of fighting another player is punished the
+            next time they log in on central (owner). Not tried in a game yet.
               * The bank: 10 percent of the credits in it, with the words "You logged out during PVP, you've been fined
                 (-10% loss) of your total credits in your bank."
               * The skills: a small reduction, and the event log of adventure mode shows which. The skills exist on

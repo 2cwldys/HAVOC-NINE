@@ -2928,6 +2928,15 @@
    arp_h9_ck_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        With permanent death on: everybody in the server reads for 6 seconds, in red at the top of the screen, whose character is dead for good and who or what killed it (a player
        and the weapon, a monster, a fall, drowning, a door, a lift, a laser, an explosion), and hears a short sound. 0: nobody is told. The sound needs a map change after a 0.
+   arp_h9_combatlog  (cvar, plugin default 0; configs\arp\arp.cfg ships "30")
+       Leaving in a fight (ARP_H9CombatLog). Who leaves the server, or changes to another character, within this many seconds of fighting another player is punished when the character is next in
+       play on any central server. Damage between two real players counts, for both; a death ends it. 0: no penalty. Live.
+   arp_h9_combatlog_bank  (cvar, default 10; configs\arp\arp.cfg)
+       What it costs: this many percent of the credits in the bank.
+   arp_h9_combatlog_skills  (cvar, default 3; configs\arp\arp.cfg)
+       And one level of so many skills, picked by chance, the next time the character is on an adventure map. The event log there says which. 0: none.
+   msscript_skill_lose <player index> <levels>  (the server's console; the adventure plugin)
+       Takes a level from so many of a character's trained skills. ARP_H9CombatLog gives it. The answer is in msscript_skill_got.
    arp_h9_central_grace  (cvar, default 300; configs\arp\arp.cfg)
        How long havoc9.org may refuse this server while central characters are in play, in seconds. After that those in play get their characters of this server. The same time passes when the map they play is taken off the central list.
    arp_h9_central_pick <player> <slot>  (not typed)
@@ -4336,6 +4345,12 @@
                                  baked light. Nothing with h9_newrenderer 0.
                                  Live; saved. The renderer's
                                  (engine-h9-shiplight.patch)
+ h9_nr_ground 0|1                with h9_newrenderer 1: the weather's snow and
+                                 water lie on the ground under the open sky,
+                                 with puddles and footprints (1); 0 leaves the
+                                 ground as it is. Nothing without weather or
+                                 with h9_newrenderer 0. Live; saved. The
+                                 renderer's (engine-h9-weather.patch)
  h9_upscale 0|1                  the 3D scene drawn to the window by AMD's
                                  FSR 1 (an edge adaptive upsampling, then a
                                  sharpening) in place of the plain blit (0).
