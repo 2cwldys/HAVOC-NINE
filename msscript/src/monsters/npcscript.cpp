@@ -100,6 +100,11 @@ void CMSMonster::Script_Setup()
 	m_pScriptCommands = &m_ScriptCommands;
 }
 
+#ifdef MSSCRIPT // msscript: an NPC's words and its recorded lines (src/plugin/npcvoice.cpp)
+extern const char *g_pszMSSayEvent;											// msmonsterserver.cpp
+extern void (*g_pfnMSRecorded)(CBaseEntity *pEntity, const char *pszEvent); // host/sounds.cpp
+extern bool (*g_pfnMSHasSound)(const char *pszSample);
+#endif
 #ifdef MSSCRIPT // msscript: the host is told what a monster's script gives it to carry (giveitem); NULL in the harness
 void (*g_pfnMSGiveItem)(CMSMonster *pMonster, const char *pszItem, int Count) = NULL;
 #endif
@@ -120,6 +125,21 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 	{ //say <sound>[mouth open length]
 		if (Params.size() >= 1)
 		{
+#ifdef MSSCRIPT // msscript: a recorded line plays when every file of it is there (src/plugin/npcvoice.cpp)
+			bool Named = false, Missing = false;
+			for (int i = 0; i < Params.size() && g_pfnMSHasSound; i++)
+			{
+				if (Params[i].find("[") == msstring_error) // only a word with its seconds is played
+					continue;
+				msstring Word = Params[i].thru_char("[");
+				if (!Word.len() || Word == "*" || Word.starts_with("RND"))
+					continue;
+				Named = true;
+				Missing |= !g_pfnMSHasSound(msstring("npc/") + Word + ".wav");
+			}
+			if (Named && !Missing && g_pfnMSRecorded)
+				g_pfnMSRecorded(this, Event.Name ? (const char *)Event.Name : "");
+#endif
 			for (int i = 0; i < Params.size(); i++)
 			{
 				float fDuration = 0.2;
@@ -144,6 +164,10 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 					SayText += ".wav";
 				}
 				//ALERT( at_console,"saytext %s",SayText.c_str());
+#ifdef MSSCRIPT
+				if (Missing)
+					SayText = ""; // the mouth moves all the same
+#endif
 				Say(SayText, fDuration);
 			}
 		}
@@ -744,6 +768,9 @@ bool CMSMonster::Script_ExecuteCmd(CScript *Script, SCRIPT_EVENT &Event, scriptc
 				sTemp += Params[i];
 			}
 
+#ifdef MSSCRIPT
+			g_pszMSSayEvent = Event.Name ? (const char *)Event.Name : "";
+#endif
 			Speak(sTemp, SPEECH_LOCAL);
 		}
 		else

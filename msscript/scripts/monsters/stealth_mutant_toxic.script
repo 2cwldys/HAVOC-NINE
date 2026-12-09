@@ -1,8 +1,9 @@
-// HAVOC 9: the TOXIC STEALTH MUTANT: the stealth mutant, tougher; it throws spore sacks and bursts with poison as it fades.
+// HAVOC 9: the TOXIC STEALTH MUTANT: the stealth mutant, tougher; it throws spore sacks and bursts with poison as it vanishes.
 // Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts a1dbaff3; which one: scripts-classic/README.txt). Classic's numbers: "was X".
 {
 	const PROJECTILE_SCRIPT proj_spore
 	setvard SPORE_POISON_DMG 2 //was 60
+	setvard NEXT_BURST 0
 
 	const DMG_SWIPE $rand(18,30) //was 80-200
 
@@ -79,6 +80,8 @@
 }
 
 { [override] do_fireball
+	callevent uncloak
+	callevent 1.2 cloak_again
 	playsound 0 10 SOUND_FIREBALL
 	setvard FIREBALL_TOSS 1
 	playanim critical ANIM_ATTACK
@@ -91,14 +94,11 @@
 }
 
 
-{ [override] do_fade
+//a burst every ten seconds at the most
+{ [override] vanish_fx
+	playsound 0 6 SOUND_UNFADE
+	if game.time > NEXT_BURST
+	setvard NEXT_BURST game.time
+	add NEXT_BURST 10.0
 	createnpc monsters/summon/poison_burst $get(ent_me,origin) $get(ent_me,id) 128 1 10 1.5 //was 100 damage and 30 a second
-	callevent npcatk_flee NPCATK_TARGET 2048 3.0
-	setvard FADE_TARGET NPCATK_TARGET
-	setvard DOING_FADE 1
-	callevent npcatk_suspend_ai 2.0
-	setmoveanim ANIM_RUN
-	setvard WAS_STRUCK 0
-	callevent 0.1 do_fade2
-	callevent 1.0 resume_attack
 }

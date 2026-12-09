@@ -1608,6 +1608,10 @@ void CMSMonster ::Talk()
 			m_Words.clear();
 	}
 }
+#ifdef MSSCRIPT // msscript: an NPC's words, and the script event they are said in; NULL in the harness
+void (*g_pfnMSSay)(CMSMonster *pMonster, const char *pszEvent, const char *pszText, bool Everyone, float Range) = NULL;
+const char *g_pszMSSayEvent = "";
+#endif
 //
 // Speak - Text speech for both NPCs and players
 // -----
@@ -1760,6 +1764,8 @@ void CMSMonster ::Speak(char *pszSentence, speech_type SpeechType)
 	if (IsPlayer())
 		g_engfuncs.pfnServerPrint(FinalSentence);
 #else
+	if (pszSentence && !IsPlayer() && g_pfnMSSay) // src/plugin/npcvoice.cpp
+		g_pfnMSSay(this, g_pszMSSayEvent, pszSentence, SpeechType != SPEECH_LOCAL, m_SayTextRange);
 #endif
 }
 

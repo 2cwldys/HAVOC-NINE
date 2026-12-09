@@ -117,6 +117,9 @@ void MSShield_MapStart(); // shield.cpp: the players' shield, its HUD message MS
 void MSShield_Think();
 void MSEventLog_MapStart(); // eventlog.cpp: the event log, its HUD message MSLog, and the player's hits summed
 void MSEventLog_Think();
+void MSNpcVoice_MapStart(); // npcvoice.cpp: what NPCs say, in the event log and aloud
+void MSNpcVoice_Think();
+void MSNpcVoice_Register();
 void MSShield_MapEnd();
 void MSShield_Left(edict_t *pEdict);
 void MSShield_Register();
@@ -211,6 +214,7 @@ static int Spawn(edict_t *pent)
 		MSStructures_MapStart(); // structures.cpp
 		MSEquip_MapStart(); // MSSlots, the weapon bar's keys by slot (equip.cpp)
 		MSEventLog_MapStart(); // MSLog, the event log at the bottom left (eventlog.cpp)
+		MSNpcVoice_MapStart(); // npcvoice.cpp
 	}
 	else if (pent && MSHost_MapStarted())
 		MSPickups_Spawn(pent); // an entity with msscript_ keys: a spot for an item or a monster
@@ -486,6 +490,7 @@ static void StartFrame()
 		MSStructures_Think(); // structures.cpp
 		MSShield_Think(); // the shield: after the monsters' blows and the classes (shield.cpp)
 		MSEventLog_Think(); // the player's hits summed, told once their window is over (eventlog.cpp)
+		MSNpcVoice_Think(); // after the monsters' scripts (npcvoice.cpp)
 		RunAfterCommands();
 		for (int i = 1; i <= gpGlobals->maxClients; i++)
 		{
@@ -816,6 +821,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSDifficulty_Register(); // the cvar msscript_difficulty and msscript_difficulty_show (difficulty.cpp)
 	MSShield_Register(); // msscript_shield (shield.cpp)
 	MSLurk_Register(); // msscript_mutants (lurkers.cpp)
+	MSNpcVoice_Register(); // msscript_log (npcvoice.cpp)
 	MSBotFoes_Register(); // msscript_botfight (botfoes.cpp)
 	MSKnock_Register(); // msscript_knockaway (knockaway.cpp)
 	MSProbe_Register(); // msscript_probe, msscript_tp (monprobe.cpp)

@@ -169,6 +169,12 @@ static void Stop(edict_t *pEdict, const playing_t &P)
 	Log("stop", pEdict, P.Channel, P.Sample.c_str(), "");
 }
 
+extern void (*g_pfnMSRecorded)(CBaseEntity *pEntity, const char *pszEvent);
+extern bool (*g_pfnMSHasSound)(const char *pszSample);
+static const char *s_pszEvent = ""; // the script event whose sound is being started, and whose it is
+static CBaseEntity *s_pEmitter;
+static bool SpeechFolder(const char *pszSample) { return !strnicmp(pszSample, "npc/", 4) || !strnicmp(pszSample, "voices/", 7); }
+
 static void Emit(edict_t *pEdict, source_t &S, int Channel, const char *pszSample, float Volume, float Attn, float Pitch, bool Loop)
 {
 	const wavinfo_t &Info = WavInfo(pszSample);
@@ -187,6 +193,8 @@ static void Emit(edict_t *pEdict, source_t &S, int Channel, const char *pszSampl
 	}
 	pLast->Sample = pszSample;
 	pLast->Until = gpGlobals->time + Info.Seconds;
+	if (g_pfnMSRecorded && g_pfnMSHasSound && (Channel == CHAN_VOICE || SpeechFolder(pszSample)) && g_pfnMSHasSound(pszSample))
+		g_pfnMSRecorded(s_pEmitter, s_pszEvent);
 	float Walls = CVAR_GET_FLOAT("msscript_soundwalls");
 	if (Loop || Attn <= 0 || Walls >= 1 || !FBitSet(pEdict->v.flags, FL_MONSTER))
 		EMIT_SOUND_DYN(pEdict, Channel, pszSample, Volume, Attn, Loop ? 0 : SND_PLAY_ONCE, Pitch);
@@ -203,13 +211,28 @@ static void StopAll(edict_t *pEdict, source_t &S)
 	S.VoiceUntil = 0;
 }
 
+// Recorded speech (src/plugin/npcvoice.cpp): an entity started a sound in this script event, and whether a sound's file is in the
+// game. NULL in the harness
+void (*g_pfnMSRecorded)(CBaseEntity *pEntity, const char *pszEvent) = NULL;
+bool (*g_pfnMSHasSound)(const char *pszSample) = NULL;
+
+// A file of recorded speech, which the game need not have
+bool MSHost_MissingSpeech(const char *pszSample)
+{
+	return SpeechFolder(pszSample) && g_pfnMSHasSound && !g_pfnMSHasSound(pszSample);
+}
+
 void MSHost_ScriptSound(CBaseEntity *pEntity, const char *pszEvent, bool Loop, int Channel, const char *pszSample, float Volume, float Attn, float Pitch)
 {
 	if (!strchr(pszSample, '.')) // a script's sound variable that was never set is its own name
 		return;
+	if (MSHost_MissingSpeech(pszSample))
+		return;
 	edict_t *pEdict = pEntity->edict();
 	source_t &S = Source(pEdict);
 	float Now = gpGlobals->time;
+	s_pszEvent = pszEvent;
+	s_pEmitter = pEntity;
 	if (pEntity->IsPlayer() || !pEntity->MyMonsterPointer())
 	{
 		Emit(pEdict, S, Channel, pszSample, Volume, Attn, Pitch, Loop);

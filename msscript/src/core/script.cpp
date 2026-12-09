@@ -20,6 +20,9 @@ bool GetModelBounds(CBaseEntity *pEntity, Vector Bounds[2]);
 #include "studio.h" // msscript: was ../engine/studio.h
 #include "logfile.h"
 #include "time.h"
+#ifdef MSSCRIPT
+bool MSHost_MissingSpeech(const char *pszSample);
+#endif
 
 #undef SCRIPTVAR
 #define SCRIPTVAR GetVar													//A script-wide or global variable
@@ -4912,6 +4915,9 @@ int CScript::ParseLine(const char *pszCommandLine /*in*/, int LineNum /*in*/, SC
 #ifndef MSSCRIPT
 				if (stricmp(TestCommand, "precache"))
 #endif // msscript: a TS client plays only the sounds the server precached, so "precache" precaches sounds too
+#ifdef MSSCRIPT
+				if (!MSHost_MissingSpeech(pszGlobalPointer)) // host/sounds.cpp
+#endif
 					PRECACHE_SOUND(pszGlobalPointer); //Thothie MAR2012_27 - no longer precahing sounds from here, using client side sounds wherever possible
 				break;
 			case pctype_sprite:

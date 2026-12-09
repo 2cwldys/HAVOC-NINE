@@ -515,6 +515,27 @@ public ARP_Init()
 	mkt_sold()
 }
 
+// H9: what has happened between a player and the NPC he is with, as the event NPC_Tells (the player, the NPC, one of these), for ARP_H9NpcVoices
+enum
+{
+	TELL_SALE = 1,
+	TELL_POOR,
+	TELL_BUY,
+	TELL_HEAL,
+	TELL_JOIN,
+	TELL_LEAVE,
+	TELL_FULL
+}
+
+npc_tells(id,What)
+{
+	new Data[3]
+	Data[0] = id
+	Data[1] = g_CurNpcId[id]
+	Data[2] = What
+	ARP_CallEvent("NPC_Tells",Data,3)
+}
+
 public EdekaHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
@@ -614,6 +635,7 @@ public EdekaMenuHandle(id,Menu,Item)
 	if(UserCash < Cost)
 	{
 		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
+		npc_tells(id,TELL_POOR)
 		return
 	}
 	
@@ -630,6 +652,7 @@ public EdekaMenuHandle(id,Menu,Item)
 	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],1) < 1)
 	{
 		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		npc_tells(id,TELL_FULL)
 		return
 	}
 	
@@ -642,6 +665,7 @@ public EdekaMenuHandle(id,Menu,Item)
 		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
 	
 	client_print(id,print_chat,"[ARP] You have bought 1 %s.",ItemName)
+	npc_tells(id,TELL_SALE)
 }
 
 public BankHandle(id,Ent)
@@ -692,6 +716,7 @@ public BankMenuHandle(id,Key)
 			if(Cash < 10)
 			{
 				BankSay(id,true,"You don't have enough money.")
+				npc_tells(id,TELL_POOR)
 				return
 			}
 			
@@ -699,6 +724,7 @@ public BankMenuHandle(id,Key)
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
 				BankSay(id,true,"Your inventory is full.")
+				npc_tells(id,TELL_FULL)
 				return
 			}
 	
@@ -709,6 +735,7 @@ public BankMenuHandle(id,Key)
 			ARP_GetItemName(Results[0],ItemName,32)
 			
 			BankSay(id,false,"You have purchased 1 %s.",ItemName)
+			npc_tells(id,TELL_SALE)
 		}
 		case 2 :
 		{
@@ -724,6 +751,7 @@ public BankMenuHandle(id,Key)
 			if(Cash < 100)
 			{
 				BankSay(id,true,"You don't have enough money.")
+				npc_tells(id,TELL_POOR)
 				return
 			}
 			
@@ -731,6 +759,7 @@ public BankMenuHandle(id,Key)
 			if(ARP_InvRoom(id,Results[0],1) < 1)
 			{
 				BankSay(id,true,"Your inventory is full.")
+				npc_tells(id,TELL_FULL)
 				return
 			}
 	
@@ -741,6 +770,7 @@ public BankMenuHandle(id,Key)
 			ARP_GetItemName(Results[0],ItemName,32)
 			
 			BankSay(id,false,"You have purchased 1 %s.",ItemName)
+			npc_tells(id,TELL_SALE)
 		}
 		case 3 :
 		{
@@ -965,6 +995,7 @@ public DoctorMenuHandle(id,Menu,Item)
 	if(Cash < Cost)
 	{
 		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
+		npc_tells(id,TELL_POOR)
 		return
 	}
 
@@ -981,6 +1012,7 @@ public DoctorMenuHandle(id,Menu,Item)
 	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],1) < 1)
 	{
 		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		npc_tells(id,TELL_FULL)
 		return
 	}
 	
@@ -989,6 +1021,7 @@ public DoctorMenuHandle(id,Menu,Item)
 	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
 	
 	client_print(id,print_chat,"[ARP] You have bought 1 %s.",ItemName)
+	npc_tells(id,TELL_SALE)
 }
 
 DoctorHeal(id)
@@ -1009,6 +1042,7 @@ DoctorHeal(id)
 	if(Cash < g_Heal[g_CurNpc[id]])
 	{
 		client_print(id,print_chat,"[ARP] You do not have enough money to be healed.")
+		npc_tells(id,TELL_POOR)
 		return
 	}
 	
@@ -1026,6 +1060,7 @@ DoctorHeal(id)
 	ARP_SetUserWallet(id,Cash - g_Heal[g_CurNpc[id]])
 	
 	client_print(id,print_chat,"[ARP] You are now being healed.")
+	npc_tells(id,TELL_HEAL)
 	
 	set_rendering(id,kRenderFxGlowShell,255,255,255,kRenderNormal,16)
 }
@@ -1194,6 +1229,7 @@ CashMove(id,Amount)
 	if(Amount > Cash)
 	{
 		BankSay(id,true,"You don't have enough money in your %s.",g_Mode[id] ? "wallet" : "bank account")
+		npc_tells(id,TELL_POOR)
 		return
 	}
 	
@@ -1201,6 +1237,7 @@ CashMove(id,Amount)
 	ARP_SetUserWallet(id,g_Mode[id] ? ARP_GetUserWallet(id) - Amount : ARP_GetUserWallet(id) + Amount)
 	
 	BankSay(id,false,"You have %s $%d %s your bank account.",g_Mode[id] ? "deposited" : "withdrawn",Amount,g_Mode[id] ? "into" : "from")
+	npc_tells(id,TELL_SALE)
 }
 
 // ---- H9: the bank window (arp_h9_bank_window)
@@ -1617,6 +1654,7 @@ public GunshopUseMenuHandle(id,Menu,Item)
 	if(Total < 0)
 	{
 		client_print(id,print_chat,"[ARP] You do not have enough money for this item.")
+		npc_tells(id,TELL_POOR)
 		GunshopMenuHandle2(id,g_Mode[id])
 		return
 	}
@@ -1626,12 +1664,14 @@ public GunshopUseMenuHandle(id,Menu,Item)
 	if(ARP_InvRoom(id,ItemId,1) < 1)
 	{
 		client_print(id,print_chat,"[ARP] Your inventory is full.")
+		npc_tells(id,TELL_FULL)
 		return
 	}
 	
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
 	
 	client_print(id,print_chat,"[ARP] You have purchased a %s.",ItemName)
+	npc_tells(id,TELL_SALE)
 	
 	ARP_SetUserWallet(id,Total)
 	if(g_Mode[id] < 2)
@@ -1938,6 +1978,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 		{
 			ARP_SetUserJobId(id,Job)
 			client_print(id,print_chat,"[ARP] You have joined %s as %s.",Faction,JobName)
+			npc_tells(id,TELL_JOIN)
 			if(get_cvar_num("arp_h9_uniforms"))
 				client_print(id,print_chat,"[ARP] This office also has your uniform. It is free.")
 			ARP_Log("Recruit: ^"%s<%d><%s><>^" joins %s as %s",Name,get_user_userid(id),Authid,Faction,JobName)
@@ -1962,6 +2003,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 
 			ARP_SetUserJobId(id,Unemployed[0])
 			client_print(id,print_chat,"[ARP] You have left %s and are now unemployed.",Faction)
+			npc_tells(id,TELL_LEAVE)
 			ARP_Log("Recruit: ^"%s<%d><%s><>^" leaves %s",Name,get_user_userid(id),Authid,Faction)
 			g_RecruitAt[id] = Now + get_pcvar_float(p_RecruitWait)
 		}
@@ -2943,6 +2985,7 @@ public SellAmountHandle(id,Menu,Pick)
 	mkt_traded(Npc,As,-Num)
 
 	client_print(id,print_chat,"[ARP] You have sold %d %s for $%d.",Num,Name,Total)
+	npc_tells(id,TELL_BUY)
 	SellMenu(id)
 }
 

@@ -20,6 +20,7 @@ void MSHost_PlaySoundAll(const char *Sample, const Vector &Origin, int Channel, 
 class CBaseEntity;
 void MSHost_ScriptSound(CBaseEntity *pEntity, const char *pszEvent, bool Loop, int Channel, const char *pszSample, float Volume, float Attn, float Pitch);
 void MSHost_ScriptSoundStop(CBaseEntity *pEntity, int Channel);
+bool MSHost_MissingSpeech(const char *pszSample); // a recorded line whose file the game does not have: not precached, not played
 void MSHost_MonsterDiedSounds(CBaseEntity *pEntity);
 void MSHost_EdictFreedSounds(edict_t *pEdict);
 void MSHost_SoundsMapEnd();
