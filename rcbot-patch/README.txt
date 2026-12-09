@@ -55,6 +55,8 @@ with this install -- with additive changes:
      to no team runs to him and fights nobody else but its attackers (see CHANGE 21)
  18. The sides of a siege: a faction's bot tells the player-made factions apart, which share a team, by the side tsrp_roambots
      gives for each client, and a bot in a siege goes to the waypoints behind the gates (see CHANGE 22)
+ 19. Apollo RP's soldiers: a bot fights a soldier of the adventure plugin's (a guard at a town's post, a hunter) that hurt it, and a
+     faction's bot the soldiers of the sides it is hostile to; built, not installed (see CHANGE 23)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -976,6 +978,42 @@ With tsrp_roambots_sides empty or not there, and no town bits of 256, nothing he
 
 
 ===============================================================================
+CHANGE 23: APOLLO RP'S SOLDIERS (rcbot-ts-soldiers.patch)
+===============================================================================
+
+    EntityIsSoldier, EntityOrigin -- util.cpp, bot.h
+    SoldierFoesNow, SoldierShoots, CBot::SoldierIsEnemy, SoldierOwnSide, SoldierNoteAttacker, SoldierAttacker -- bot.cpp, bot.h
+    CBot::MonsterThink, IsEnemy, RoamWantsFight, RoamFightsArmed, SpawnInit -- bot.cpp
+
+The adventure plugin (msscript, guards.cpp) puts Apollo RP's soldiers into a roleplay map: guards at the posts of a town and hunters
+sent after a wanted player. They shoot players and bots. Their race is no enemy of players, so they carry no ms_hostile mark (CHANGE 16),
+and a bot stood while one shot it. A soldier is told by:
+
+    noise1 of the monster      "ms_guard" (FL_MONSTER)
+    team of the monster        its side: 1 the Middle Sea Republic, 2 the Insurrection, 3 the Proletarians, 100 and over a
+                               player-made faction
+    arp_h9_guard_foes          Apollo RP's cvar, "<side>:<edict index>,<edict index>;..." for each side: whom its soldiers
+                               shoot; read once a second
+
+A soldier is a bot's enemy:
+  - when it hurt the bot in the last 30 seconds of this life (MonsterThink notes it, whatever msscript_hostiles is, and a bot not
+    fighting yet turns to it): any bot, a citizen too, which fights no other soldier. RoamWantsFight is true for a roamer while it has one.
+  - for a faction roamer (CHANGE 15), when the soldier's side 1 to 3 is among the sides the roamer is hostile to (tsrp_roambots_factions).
+    A soldier of a player-made faction (100 and over), whose number among CHANGE 22's sides RCBot is not told (tsrp_roambots_sides gives
+    the clients' sides, not the factions'), when arp_h9_guard_foes lists the roamer among the foes of the soldier's side.
+  - never when it is of the bot's own side: a soldier of side 1 to 3 and a bot whose side (RoamSide, CHANGE 22) is the same; its blow
+    makes no attacker either.
+IsEnemy asks this ahead of the roamers' rules and the teams, after CHANGE 16's monsters. A soldier is fought as a monster is: aimed at the
+middle of its box (EntityOrigin), which is its origin, as a player's is; a citizen with a gun in hand uses it (RoamFightsArmed).
+
+Not touched: the ms_hostile monsters (MonsterThink still turns a bot to one only while msscript_hostiles is above 0 and the bot has no
+enemy), the players, the turrets, the roamers' attackers. With no soldier on the map, nothing here changes how any bot plays.
+
+Built, not installed: the build of the nineteen patches is D:\temp\rcbot23\dlls\HPB_bot___Win32_MetaMod_Release\rcbot_mm.dll (the
+scratch checkout the chain was replayed in). The rcbot_mm.dll beside this README is still CHANGE 22's build.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1000,12 +1038,14 @@ REBUILDING
     git apply rcbot-ts-roam-law.patch
     git apply rcbot-ts-roam-follow.patch
     git apply rcbot-ts-roam-sides.patch
+    git apply rcbot-ts-soldiers.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The eighteen together give, file for file, the source in src\;
+In this order. The nineteen together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all eighteen, CHANGE 22 included.
+the first eighteen, CHANGE 22 included; the build of all nineteen, CHANGE 23
+included, is not installed yet (CHANGE 23).
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll
