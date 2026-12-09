@@ -2,8 +2,18 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.71
-----------
+Not yet released (after build 1.71)
+-----------------------------------
+  2026-12-09  39e1540f  Shield, deed and transponder models, sounds and sprites, with the scripts that make them
+  2026-12-09  30eb6c8a  ARP configs: the hive and city maps, gates, ports, fountains, trash, storage, ships, ranks, uniforms and item models
+  2026-12-09  99365956  model_generator and bmp_generator: new modules, self-test additions and the MODEL_GENERATOR doc
+  2026-12-09  398e25c4  Add h9_weather: the plugin, its calculations include and its configs
+  2026-12-09  25a668b0  Plugin source mirrors: the ARP plugins, roambots, compete, tts and their includes
+  2026-12-09  f28cd764  build.bat syncs tsfun.inc and h9_weather_calc.inc into the game's compile folder
+
+Build 1.71 (2026-12-09)
+-----------------------
+  2026-12-09  cfd909eb  Release 1.71: build number, join gate, presets, plugins and web client of the shipped build
   2026-12-09  9932c94d  Central permanent death (ck) is on by default
   2026-12-09  5459b680  Fix the PR 44 checks: unbiased random codes, a Map for the admin tabs, official presets rewritten for the shipped binaries
   2026-12-09  6b89d879  Missing map titles in multiplayer
