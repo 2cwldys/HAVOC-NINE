@@ -40,8 +40,16 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  * The first line that fits the map counts, from the next start of that map. A map without a line can have "all". A last line  * rain fog  would be
    for every map that has none of its own.
  * What the season would bring and the map cannot have becomes the milder sort it can have: a storm becomes rain, a blizzard snow. Else there are clouds.
- * What the map itself asks for (section 3) is held to its line too; a map without a line gets whatever it asks for. Rain or snow that is built into the map stays, and so does what the host sets by
-   hand: h9_weather_set and h9_weather_force.
+ * What the map itself asks for (section 3) is held to its line too; a map without a line gets whatever it asks for. Rain or snow that is built into
+   the map stays, and so does what the host sets by hand: h9_weather_set and h9_weather_force.
+
+ To add or change a map:
+   1. Open tsddonsmxmodx\configs\h9_weather_maps.ini in a text editor.
+   2. Write the map's name and its words on a line of their own, with a space or a tab between them. What stands behind a semicolon is not read.
+      A line for one map goes above a line with * that would fit it too.
+   3. Start the map again and type  h9_weather_info  in the server's console: it says what the map can have and where that comes from. A word that is
+      not in the table above is named in the AMX Mod X log.
+ The two files before it, h9_weather_off.ini and h9_weather_sand.ini, are not read any more.
 
  As the mapper, inside the map: the worldspawn key  h9_weather  with the same words, for example  rain fog  or  off. 0 means off as well. A line in the
  file goes before it.
