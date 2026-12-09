@@ -101,6 +101,16 @@ if exist "%SRC%include\h9_clientid.inc" (
     if errorlevel 1 (echo [FAIL] could not sync include\h9_clientid.inc) else (echo   synced include\h9_clientid.inc)
     if exist "%SRC%AMXMODX\plugins\include" copy /y "%SRC%include\h9_clientid.inc" "%SRC%AMXMODX\plugins\include\h9_clientid.inc" >nul
 )
+REM The weather's calculations (include\h9_weather_calc.inc, h9_weather) and the game's tsfun.inc with the weapon-state
+REM natives (AMXMODX\plugins\include\tsfun.inc: TSWS_SIZE, ts_weaponstate, ts_takeweapon): ARP_TS and ARP_H9Guns compile against it.
+if exist "%SRC%include\h9_weather_calc.inc" (
+    copy /y "%SRC%include\h9_weather_calc.inc" "%SCRIPTING%\include\h9_weather_calc.inc" >nul
+    if errorlevel 1 (echo [FAIL] could not sync include\h9_weather_calc.inc) else (echo   synced include\h9_weather_calc.inc)
+)
+if exist "%SRC%AMXMODX\plugins\include\tsfun.inc" (
+    copy /y "%SRC%AMXMODX\plugins\include\tsfun.inc" "%SCRIPTING%\include\tsfun.inc" >nul
+    if errorlevel 1 (echo [FAIL] could not sync tsfun.inc) else (echo   synced tsfun.inc)
+)
 REM The account natives (include\h9_presence.inc, h9_presence 1.9): any plugin that gives a
 REM player rights by their havoc9.org account compiles against it. Refreshed on every build like
 REM tsm_api.inc.
@@ -377,7 +387,7 @@ REM they stay loaded and do nothing there. Its configs (configs\arp\), models\ar
 REM sound\arp come along. Upstream's own plugins-arp.ini and modules.ini are not
 REM installed. Built by a plain build.bat, by "build.bat all" and by "build.bat apollo".
 set "ARP_SRC=%SRC%apollo-rp\base"
-set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Vault ARP_H9Chars ARP_H9NpcVoices ARP_H9Trash ARP_H9Stories ARP_H9Fountains ARP_H9Travel ARP_H9Beam ARP_H9Shielding ARP_H9Cloak ARP_H9SpawnGuard ARP_H9Ranks ARP_H9CombatLog ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Anim ARP_H9Wanted ARP_H9Switch"
+set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Vault ARP_H9Chars ARP_H9NpcVoices ARP_H9Trash ARP_H9Stories ARP_H9Fountains ARP_H9Travel ARP_H9Beam ARP_H9Gate ARP_H9Shielding ARP_H9Turrets ARP_H9Cloak ARP_H9SpawnGuard ARP_H9Ranks ARP_H9CombatLog ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Anim ARP_H9Wanted ARP_H9Switch"
 set "BUILD_ARP="
 if "%~1"=="" set "BUILD_ARP=1"
 for %%a in (%*) do (
