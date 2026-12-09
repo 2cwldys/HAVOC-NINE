@@ -170,6 +170,13 @@ void RemoveEntityFromSlowedArray(CBaseEntity *pEnt)
 // CallCheckDeads — a disconnect can END a team round (the last enemy left).
 void TSPlayerDisconnect(CBasePlayer *pPlayer)
 {
+	// H9: somebody who leaves dead before his body was made (the death camera lasts 3 s) leaves it behind, as if he had waited
+	if (pPlayer->pev->deadflag != DEAD_NO && pPlayer->pev->iuser1 == 0 && pPlayer->pev->modelindex != 0)
+	{
+		extern CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime);
+		extern float TSCorpseLife();
+		TSCreateDeadCorpse(pPlayer, TSCorpseLife());
+	}
 	pPlayer->DropFlag(false);
 	CTSGameRules *pRules = TSGameRules; // @0x8f98c: TSGameRules+0x684
 	// the leaver's vote block, at his ENTINDEX (none past 31); the owner is cleared too

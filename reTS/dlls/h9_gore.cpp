@@ -149,6 +149,8 @@ void H9Gore_Init()
 void H9Gore_Messages()
 {
 	gmsgH9Gore = REG_USER_MSG("H9Gore", -1);
+	extern int gmsgH9Corpse; // ts_deadcorpse.cpp
+	gmsgH9Corpse = REG_USER_MSG("H9Corpse", -1);
 }
 
 static void Forget(Victim& v)

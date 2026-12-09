@@ -263,6 +263,7 @@
 #include <amxmisc>
 #include <fakemeta>
 #include <tsfun>
+#include <h9_vgui>
 
 // The model and name lists are parsed in buffers of a few hundred cells each.
 #pragma dynamic 16384
@@ -749,6 +750,7 @@ bool:roleplay_map(const name[])
  */
 public plugin_precache()
 {
+	h9vgui_precache(); // the hunt and law notices (rb_banner)
 	new map[64];
 	get_mapname(map, charsmax(map));
 	if (!roleplay_map(map))
@@ -864,6 +866,7 @@ bool:face_loaded(const name[])
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
+	h9vgui_init("rb");
 
 	g_maxplayers = get_maxplayers();
 	if (g_maxplayers > RB_SLOTS - 1)
@@ -3491,6 +3494,12 @@ side_bits(side)
 }
 
 /// A citizen: a bot of this plugin whose faction is the roaming civilians, the one kind the insurgency changes (FACTIONS, above).
+/// A line on a player's screen: a banner in a game that draws H9 VGUI, the stock hud message in any other (h9_vgui.inc)
+rb_banner(id, const text[], r, g, b)
+{
+	h9vgui_notice(id, "rbnote", H9V_NOTICE_BANNER, text, 6.0, 1.0, r, g, b, -1.0, 0.30);
+}
+
 bool:is_citizen(id)
 {
 	return g_citizen[id] && g_faction[id] == RB_FACTION_CITIZEN;
@@ -3812,7 +3821,9 @@ bool:team_upkeep(id, bool:move)
 	}
 	if (is_user_alive(id))
 	{
-		if (is_citizen(id) && (g_ts_team[id] == RB_TEAM_INSURRECTION || g_ts_team[id] == RB_TEAM_PROLETARIAN || g_insurgent[id] || siege_fight()))
+		// a Proletarian one on the Insurrection's team in peace (a name in the wrong colour) is the exception: it is moved to its own
+		new bool:stray = want == RB_TEAM_PROLETARIAN && g_ts_team[id] == RB_TEAM_INSURRECTION && !g_insurgent[id] && !siege_fight();
+		if (!stray && is_citizen(id) && (g_ts_team[id] == RB_TEAM_INSURRECTION || g_ts_team[id] == RB_TEAM_PROLETARIAN || g_insurgent[id] || siege_fight()))
 		{
 			return false;
 		}
@@ -5890,7 +5901,7 @@ law_start(id, player, what, gun)
 		g_n_halts++;
 		g_halt_ready[player] = now + get_pcvar_float(g_cv_halt_again);
 		law_say(id, "Halt! Stand still and be searched.");
-		client_print(player, print_center, "Stand still: you are being searched.^nWalking away is taken for resistance.");
+		rb_banner(player, "Stand still: you are being searched. Walking away is taken for resistance.", 255, 200, 60);
 	}
 	else
 	{
@@ -5899,7 +5910,7 @@ law_start(id, player, what, gun)
 		// it has said its order and goes
 		set_pev(id, pev_flags, pev(id, pev_flags) & ~RB_FL_FROZEN);
 		law_say(id, "You there! That weapon is not licensed. Stand still!");
-		client_print(player, print_center, "Stand still: your weapon is being seized.^nRunning is taken for resistance.");
+		rb_banner(player, "Stand still: your weapon is being seized. Running is taken for resistance.", 255, 200, 60);
 		pairs_publish();
 	}
 }
@@ -6296,12 +6307,12 @@ bool:hunt_start(player, kind)
 		if (kind == RB_FACTION_MSR)
 		{
 			law_say(pick, "We have found you! The Republic wants you dead!", player);
-			client_print(player, print_center, "The Middle Sea Republic is hunting you.^nIts Enforcers come until you are dead.");
+			rb_banner(player, "The Middle Sea Republic is hunting you. Its Enforcers come until you are dead.", 255, 90, 90);
 		}
 		else
 		{
 			law_say(pick, "We have found you! The Insurrection wants you dead!", player);
-			client_print(player, print_center, "The Insurrection is hunting you.^nIts insurgents come until you are dead.");
+			rb_banner(player, "The Insurrection is hunting you. Its insurgents come until you are dead.", 255, 90, 90);
 		}
 	}
 	return true;
@@ -6344,7 +6355,7 @@ hunt_down(id)
 		g_hunt_next[player][side] = get_gametime() + get_cvar_float("arp_h9_hunters_again");
 		if (is_user_connected(player))
 		{
-			client_print(player, print_center, kind == RB_FACTION_MSR ? "You have beaten the Republic's hunters.^nThey will come for you again." : "You have beaten the Insurrection's hunters.^nThey will come for you again.");
+			rb_banner(player, kind == RB_FACTION_MSR ? "You have beaten the Republic's hunters. They will come for you again." : "You have beaten the Insurrection's hunters. They will come for you again.", 120, 255, 120);
 		}
 	}
 	factions_publish();

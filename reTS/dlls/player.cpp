@@ -1369,11 +1369,8 @@ void CBasePlayer::PlayerDeathThink()
 		{
 			{
 				extern CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime);
-				// H9: on a map of TS's own deathmatch (ts_) the body lies h9_corpse_dm seconds, at least one; TS's 10 everywhere else
-				float life = 10.0f;
-				if (0 == strnicmp(STRING(gpGlobals->mapname), "ts_", 3))
-					life = h9_corpse_dm.value < 1.0f ? 1.0f : h9_corpse_dm.value;
-				TSCreateDeadCorpse(this, life);
+				extern float TSCorpseLife(); // H9: h9_corpse_dm on a ts_ map, TS's 10 elsewhere
+				TSCreateDeadCorpse(this, TSCorpseLife());
 			}
 			TSEnterSpectate();   // observer + buy menu; fire-to-respawn via the respawn cmd
 			pev->nextthink = -1; // hand off to PlayerPreThink (the death think is done)

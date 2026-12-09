@@ -23,8 +23,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-08 22:29 is target client alone (item 93)
                 the build of 2026-12-09 00:35 is both targets (item 94)
                 the build of 2026-12-09 01:28 is both targets (item 95)
-Size          : 2411008 bytes
-SHA256        : F0DE4AFB4763854DE34A221ECB94B850449843ECBFD7904ACB345F1199E78B23
+                the build of 2026-12-09 02:18 is both targets (item 96)
+Size          : 2411520 bytes
+SHA256        : 6002A81AC13080510D9C1DCA719383AAADDFE7B6B4B58A2F0C73083C3EFB7E9A
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1623,3 +1624,11 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     them. Other maps as before. With mp.dll item 42 (the body).
 
     client.dll MD5 : 514e289ccb7d456c5552a12f0467f7cf
+
+96. A body keeps the look its player had (2026-12-09, after item 95)
+
+    StudioModelRenderer.cpp: the user message H9Corpse (mp.dll item 44) gives a body's model name, colours, skin and body; H9BodyLook_Find
+    takes them for the body at its first drawing, so the body is drawn in that model whoever has its slot, or nobody. A note not used
+    in 90 s is dropped. The cvar _h9corpse (userinfo, 1) tells the server this game reads it. hud.cpp calls H9Corpse_Init.
+
+    client.dll MD5 : 7c617979b3d7452302aa574436e6cdd5

@@ -27,6 +27,7 @@
 #include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
+#include "parsemsg.h"
 
 Vector g_tsPlayerGunAtt[65][4];
 float g_tsPlayerGunAttTime[65];
@@ -72,8 +73,65 @@ struct H9BodyLook
 	float seen; // when it was last drawn: the one not seen for longest makes room
 	model_t* model;
 	int top, bottom;
+	bool noted; // the server said how the body looked (H9Corpse): that look is the body's, whoever has its slot
+	int skin, body;
 };
 static H9BodyLook s_bodyLooks[64];
+
+// What the server says of a body's look (H9Corpse), by entity, until the body is first drawn. The game draws a body as its slot's player, and
+// by the time it first sees the body the slot may be somebody else's, or empty
+struct H9CorpseNote
+{
+	int entity;
+	char model[32];
+	int top, bottom, skin, body;
+	float at;
+};
+static H9CorpseNote s_corpseNotes[16];
+const float CORPSE_NOTE_SECONDS = 90.0f; // a note not used by then belongs to a body that is gone
+
+static int MsgFunc_H9Corpse(const char* pszName, int iSize, void* pbuf)
+{
+	(void)pszName;
+	BEGIN_READ(pbuf, iSize);
+	H9CorpseNote n;
+	memset(&n, 0, sizeof(n));
+	n.entity = READ_SHORT();
+	const char* m = READ_STRING();
+	n.top = READ_BYTE();
+	n.bottom = READ_BYTE();
+	n.skin = READ_BYTE();
+	n.body = READ_BYTE();
+	n.at = gEngfuncs.GetClientTime();
+	// a model's name only: letters, digits, _ and -, as the server's userinfo has it
+	int k = 0;
+	for (; m != NULL && m[k] != 0 && k < 31; k++)
+	{
+		const char c = m[k];
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'))
+		{
+			k = 0;
+			break;
+		}
+		n.model[k] = c;
+	}
+	n.model[k] = 0;
+	if (n.entity <= 0 || n.model[0] == 0)
+		return 1;
+	H9CorpseNote* use = &s_corpseNotes[0];
+	for (H9CorpseNote& c : s_corpseNotes)
+		if (c.at < use->at)
+			use = &c;
+	*use = n;
+	return 1;
+}
+
+// from CHud::Init: the userinfo key that tells the server this game reads H9Corpse, and the message
+void H9Corpse_Init()
+{
+	CVAR_CREATE("_h9corpse", "1", FCVAR_USERINFO);
+	gEngfuncs.pfnHookUserMsg("H9Corpse", MsgFunc_H9Corpse);
+}
 static H9BodyLook* s_bodyLook; // the body that is being drawn
 
 static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now)
@@ -95,6 +153,26 @@ static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now
 	use->seen = now;
 	use->model = NULL;
 	use->top = use->bottom = 0;
+	use->noted = false;
+	use->skin = use->body = 0;
+	for (H9CorpseNote& n : s_corpseNotes)
+	{
+		if (n.entity != ent->index || n.model[0] == 0)
+			continue;
+		if (now - n.at < CORPSE_NOTE_SECONDS)
+		{
+			char path[96];
+			snprintf(path, sizeof(path), "models/player/%s/%s.mdl", n.model, n.model);
+			use->model = IEngineStudio.Mod_ForName(path, false);
+			use->top = n.top;
+			use->bottom = n.bottom;
+			use->skin = n.skin;
+			use->body = n.body;
+			use->noted = use->model != NULL;
+		}
+		n.entity = 0;
+		break;
+	}
 	return use;
 }
 
@@ -1320,6 +1398,11 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 
 		// H9: the body keeps the model and colours its player had when it was first seen: he may be back in other clothes, or gone, while it still lies there
 		s_bodyLook = H9BodyLook_Find(m_pCurrentEntity, deadIdx, gEngfuncs.GetClientTime());
+		if (s_bodyLook != NULL && s_bodyLook->noted)
+		{
+			deadplayer.skin = s_bodyLook->skin;
+			deadplayer.body = s_bodyLook->body;
+		}
 
 		// draw as though it were a player
 		result = StudioDrawPlayer(flags, &deadplayer);

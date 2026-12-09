@@ -23,10 +23,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 00:34 is both (change 41)
                 the build of 2026-12-09 01:28 is both (change 42)
                 the build of 2026-12-09 01:34 is target hl alone (change 43)
-Size          : 1248256 bytes
-SHA256        : 489E449FE6491C96690B791EAFEA385CC35D2092A0A7161702973E417B6E0460
-client.dll    : 2411008 bytes (its own client.dll.patch)
-SHA256        : F0DE4AFB4763854DE34A221ECB94B850449843ECBFD7904ACB345F1199E78B23
+                the build of 2026-12-09 02:18 is both (change 44)
+Size          : 1248768 bytes
+SHA256        : 19ACF8CC49AA856D0F50ACFB0CFEFE9E1B08ED01A11B7A19DF00D5F6E917B138
+client.dll    : 2411520 bytes (its own client.dll.patch)
+SHA256        : 6002A81AC13080510D9C1DCA719383AAADDFE7B6B4B58A2F0C73083C3EFB7E9A
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -576,6 +577,17 @@ What the source build contains, beyond the release DLL
    Target hl alone; the client is unchanged. The Linux ts_i386.so is not rebuilt in this change.
 
     mp.dll MD5 : 64339e4a78bc7603b1bd56cba7915ba9
+44. A body keeps its look, and a leaver's body stays (2026-12-09, after item 43)
+
+   ts_deadcorpse.cpp: TSCorpseLife (h9_corpse_dm on a ts_ map, TS's 10 elsewhere; player.cpp uses it). TellLook: the user message
+   H9Corpse (entity, the model's name, top and bottom colour, skin, body) to every game whose userinfo says _h9corpse 1, when a
+   body is made; registered in H9Gore_Messages. The game draws a body as the player of its slot, so a slot that was left or given
+   to somebody else drew it as the default model, or not at all. TS_util.cpp TSPlayerDisconnect: somebody who leaves dead before
+   his body was made (the death camera lasts 3 s) leaves it behind.
+
+   One build with the client of client.dll item 96. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 8674fa5710a4bca69c535f3f331dd554
 
 Building and deploying
 ----------------------
