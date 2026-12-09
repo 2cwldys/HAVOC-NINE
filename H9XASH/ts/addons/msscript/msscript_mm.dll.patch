@@ -17,21 +17,22 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2113024 bytes
-SHA256        : 1DB20B5437F15375E343B2DDE6BF3D7BA05F7E5109B67F508677BC75AB14428A
+Size          : 2057728 bytes
+SHA256        : A670C35D6687A75F0A7EA0F179DE112A7882F693805BEF938DCE6C236E5F9C4B
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
 What it does
 ------------
 
-On adv_ maps (msscript_mode auto, the default) it runs the adventure: a character screen, the Heavy, Recon and
-Engineer classes with their guns, shields, grenades, abilities and supers, monsters running Classic's scripts, strikes
-with waves, a boss and a chest of rolled gear, ammo drops, gun skill and critical hits,
-music, and the event log. On rp_ and tsrp_ maps it gives
-the character, class and abilities on TS's own rules; on any other map it loads and does nothing. TS itself is not
-changed. The client side is reTS's cl_dll\ms (client.dll.patch, item 57); each of its messages is sent only to a
-client that set the matching userinfo key. Commands and cvars: docs\COMMANDS.txt.
+On adv_ maps (msscript_mode auto, the default) it runs the adventure: a character screen, characters with guns, shields,
+skills and Martial Arts, monsters running Classic's scripts, strikes with waves, a boss and a chest of rolled gear, bodies
+that are searched, ammo drops, critical hits, music, and the event log. The Heavy, Recon and Engineer classes with their
+abilities and supers are there with msscript_classes 1 (default 0). On roleplay maps it gives the character on TS's own
+rules, in one inventory with Apollo RP where that shares it, and mutants in the dark corners. On any other map mutants
+turn up now and then (msscript_mutants, msscript_mutants_all; 0 for either, or msscript_mode off, and it does nothing
+there). TS itself is not changed. The client side is reTS's cl_dll\ms (client.dll.patch, items 57, 58, 61 and 62); each
+of its messages is sent only to a client that can read it. Commands and cvars: docs\COMMANDS.txt.
 
 History
 -------
@@ -46,3 +47,100 @@ History
    test\elements.mjs 40 of 40, test\hitmath.mjs 50 of 50.
 
     msscript_mm.dll MD5 : 2d17cbd4e3bb2ced34fd4efab67f94fc
+
+3. Mutants, on roleplay maps and in every other mode (2026-12-08, after item 2)
+
+   Twelve scripts of Classic's monsters: the stealth, crawler and brute mutants, each also toxic, the leaper, shambler, burner and
+   revenant mutants, the acid and the alpha ravager (docs\MSSCRIPT_MONSTERS.txt). plugin\lurkers.cpp brings one now and then to a
+   spot no living player sees. The spots of a map are in addons\msscript\mutants\<map>.txt; a roleplay map without the file has no
+   mutants, any other map learns its spots from where players and bots have stood. An adv_ map has its own monsters and none of
+   these.
+   - msscript_mutants 3 (0 to 16 alive at once; 0 none), msscript_mutants_spot 1 (of one spot; 0 no limit), msscript_mutants_every
+     240 (seconds between two, on average), msscript_mutants_all 1 (0: on roleplay maps only; read as a map starts).
+   - Server commands: msscript_mutants_show, msscript_mutants_now, msscript_mutants_clear.
+   With msscript_mutants 0 or msscript_mode off, a match loads no monster.
+
+4. Monsters fight bots and turrets, and can knock a weapon away (2026-12-08, after item 3)
+
+   - plugin\botfoes.cpp: a living monster that is an enemy of players carries "ms_hostile" in pev->noise3, by which the patched
+     RCBot takes it for an enemy, and its name in pev->noise2, for the death notice (mp.dll item 35). msscript_botfight 1 (0:
+     nothing is marked); msscript_hostiles is the number marked now.
+   - plugin\structures.cpp: monsters see ts_matchmode's turrets, go for them and damage them.
+   - plugin\knockaway.cpp: a mutant's own blow may knock the weapon out of a player's hands (rets_api 8, KnockWeapon):
+     msscript_knockaway 2 (percent of the blows that land, 0 never), msscript_knockaway_gap 60 (seconds between two for one
+     player). Never the bare hands, the briefcase or a Mech's weapons.
+
+5. Monsters' sounds and TS's slow motion (2026-12-08, after item 4)
+
+   - host\sounds.cpp, host\msscript_sounds.h: a monster has one voice at a time, the stronger cry over the weaker; only the
+     scripts' looping commands loop; all it plays stops at its death or removal; each kind of sound has its reach.
+     msscript_soundreach 1 multiplies the reach (0: as the scripts have it), msscript_soundlog 1 writes every sound to the console
+     (default 0).
+   - host\slowmo.cpp: a player's slow motion slows the monsters he sees and what they throw, as it slows players.
+     msscript_slowmonsters 1 (0: not). A script's timers run on.
+
+6. Characters: a man or a woman, leaving the world, central characters (2026-12-08, after item 5)
+
+   plugin\charwindow.cpp, central.cpp, charlink.cpp, character\character.h. The character screen is _mschar protocol 2 (client.dll
+   item 58).
+   - A new character has a gender. Classes are there with msscript_classes 1 (default 0).
+   - Who changes characters or leaves the world (ms_charsel leave) stands in the world for msscript_leavetime seconds (30) first,
+     in the transporter's light where Apollo RP's ARP_H9Beam runs (arp_h9_beamfx); walking ends it. The character is then saved
+     and the player spectates (rets_api 10, Spectate).
+   - Central characters: up to 8 slots that ARP_H9Central tells of with the msscript_central commands; the adventure's part of one
+     goes through the files msscript\central\p<player>.in and .txt and is never in msscript\save (docs\ARP_CENTRAL.txt).
+   - Where the plugin ARP_H9Chars runs, each of the server's own characters has its own record in Apollo RP. msscript_char is a
+     test's command.
+   - The message MSName tells the games the name of the character each player plays. A level gained by play goes to h9_compete
+     (h9_career_level) where that is on.
+
+7. One inventory with Apollo RP, and gear that wears (2026-12-08, after item 6)
+
+   plugin\gearshare.cpp, equip.cpp. Where ARP_Inventory runs with arp_h9_gear 1, a character's items lie in Apollo RP's cells and
+   its wallet is his gold; msscript keeps a copy to equip from. msscript_gear 1 (0: not shared). The msscript_gear_* commands and
+   msscript_wallet are the plugin's half of it (apollo-rp's include\ApolloRP_H9Gear.inc lists them).
+   - On a roleplay map an equipped weapon is given beside TS's own and bound (rets_api 10, BindWeapons): it is the item that is
+     dropped, traded or lost, and the weapon goes with it.
+   - Shared gear wears: guns by the rounds fired, blades by their hits, armour by the blows it takes. msscript_wear 100 (full
+     clips from new to broken; 0: nothing wears), msscript_found_wear "3 12" (how worn a weapon off the ground is, 0 as new, 15
+     broken). Down to half its condition it is as good as new, broken it does half; other players feel that too (SetHitScale).
+   Without that plugin a character's items are msscript's own, as before.
+
+8. Bodies that are searched, fuel and grenades (2026-12-08, after item 7)
+
+   plugin\chests.cpp, pickups.cpp, abilities.cpp. What a monster carries lies in its body: its credits, its items and the health
+   item of a kill. The use key shows it in the search window. A body that holds something lasts msscript_bodytime seconds (150).
+   msscript_body lists the bodies. Where Apollo RP is on the map a body may hold ship fuel (msscript_fuel 100) and M61 grenades
+   (msscript_grenades 100): percent of the chances in the code, 0 never. With the shared inventory every character has the
+   grenade, with or without a class, and each throw takes one out of it (_msabil protocol 2).
+
+9. Martial Arts levels and skills set by an admin (2026-12-08, after item 8)
+
+   - plugin\martial.cpp, on adventure maps: the level of a character's Martial Arts unlocks moves of the bare hands: 5 the
+     uppercut and the spin kick, 10 the back kick, 15 the air kicks, 25 the flying side kick. It writes the locked ones to the
+     physinfo key h9mv (mp.dll item 32). msscript_martial 1 (0: every move from the start), msscript_martial_show.
+   - plugin\skillset.cpp: the server command msscript_skill <player> <skill> <level>; its answer for a plugin is in
+     msscript_skill_got.
+
+10. Monsters placed by an admin, and noclip unseen (2026-12-08, after item 9)
+
+    plugin\place.cpp. msscript_monster_place <monster> [<player>] puts one where that player looks; without a monster it lists
+    those the map has loaded. msscript_noclip_hide 1: a living player in noclip is not drawn for others, not hit, and left alone
+    by monsters and bots (0: as any player).
+
+11. Objectives for the client's panel (2026-12-08, after item 10)
+
+    plugin\strike.cpp. A game that says _msobj 1 gets a strike's objectives in the message MSObj (client.dll item 61), any other
+    one the text.
+
+    plugin\win32.cpp asks the game library for rets_api 10, then 9, 8 and 6; what needs a newer one is left out with an older
+    library. Items 3 to 11 are in one build. No Linux build of the plugin is made.
+
+12. Plaque, sounds behind walls, items on the ground (2026-12-08, after item 11)
+
+    - plugin\charlink.cpp: the character's level and title for Apollo RP's plaque (arp_h9_plaque_level).
+    - host\sounds.cpp: a monster's sound behind walls or floors reaches msscript_soundwalls (0.35) of its way; 1: as in the open.
+    - plugin\pickups.cpp: an item on the ground says in pev->noise, noise1 and iuser2 what it is, by which Apollo RP's core gives it the
+      picture, the glow and the look-at notice of its own dropped items.
+
+    msscript_mm.dll MD5 : 63825ddb5f1fe97805d07f564d080ace
