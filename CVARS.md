@@ -150,6 +150,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 |---|---|---|---|
 | `_h9arpvgui` | `1` | the userinfo key through which the server learns whether this game draws Apollo RP's menus as panels (set from cl_h9_arpvgui) | client library |
 | `_h9bank` | `0` | the userinfo key the server reads, 1 or 0 | client library |
+| `_h9corpse` | `1` | (no description yet) | client library |
 | `_h9race` | `0` | the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud) | client library |
 | `_h9rank` | (empty) | 2, the message this game reads, or empty, which takes no room in the userinfo | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
@@ -1215,7 +1216,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ranks
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 11 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 12 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1223,6 +1224,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ranks_again` | `1440` | The same player's death counts once in this many minutes. |
 | `arp_h9_ranks_days` | `3` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
 | `arp_h9_ranks_enemy` | `5` | The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. |
+| `arp_h9_ranks_fine` | `0` | the percent of his bank that a demotion costs (arp.cfg has 5); 0: none |
 | `arp_h9_ranks_innocent` | `5` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
 | `arp_h9_ranks_remove` | `0` | 1: in the menu of the use key on a player (arp_h9_ctxmenu 1) a member of the Republic or the Insurrection can remove one of a lower rank from their side, after one question. |
 | `arp_h9_ranks_removed` | `7` | the days in which the side's recruiters do not take a removed member back; 0: at once |
@@ -1337,7 +1339,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 28 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 30 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1366,6 +1368,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_wanted_own` | `1` | 1: hurting one's own faction counts as well; 0: it does not |
 | `arp_h9_wanted_pay` | `100` | what paying costs, in percent of the bounty |
 | `arp_h9_wanted_payee` | `1` | 1: the player who is paid gets the money; 0: nobody does |
+| `arp_h9_wanted_payoff` | `0` | 1: a Black Market dealer sells the pay-off of every bounty; arp.cfg has 1 |
+| `arp_h9_wanted_payoff_pct` | `20` | what the pay-off costs above the sum of the bounties, in percent |
 | `arp_h9_wanted_reward` | `0` | what the killer of a wanted player gets, in percent of all the bounties on him; arp.cfg has 100 |
 | `arp_h9_wanted_sink` | `100` | how much each sinks a minute; 0: never |
 | `arp_h9_wanted_spare` | (empty) | set by the plugin for RCBot, not by hand: the players no bot attacks, because they are cuffed or in jail |

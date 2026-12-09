@@ -2873,6 +2873,9 @@
    arp_h9_wanted_pay  (cvar, default 100; configs\arp\arp.cfg)
    arp_h9_wanted_payee  (cvar, default 1; configs\arp\arp.cfg)
        What paying costs, in percent of the bounty. 1: the player who is paid gets the money; 0: nobody does.
+   arp_h9_wanted_payoff  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")  arp_h9_wanted_payoff_pct  (cvar, default 20)
+       1: a Black Market dealer (arp_h9_law_dealers) has the last row "Pay off your bounties" in his shop: every bounty on you, of every faction, is gone for their sum and
+       arp_h9_wanted_payoff_pct percent more, from the wallet, then the bank. 0: no such row. Live.
    arp_h9_wanted_reward  (cvar, plugin default 0; configs\arp\arp.cfg ships "100")
        Who kills a wanted player gets this percentage of all the bounties on him into his wallet, and they are gone; a bot that kills him gets nothing. On adventure maps too.
        0: nobody is paid. The plugin's own default is 0.
@@ -3317,6 +3320,9 @@
    arp_h9_ranks_innocent  (cvar, default 5)  arp_h9_ranks_strikes  (cvar, default 3)  arp_h9_ranks_days  (cvar, default 3)
        The reputation an innocent costs; how many innocents cost a rank, from the lowest one the place (0: none is lost); the days a dismissed member is not taken back, and the days
        without another innocent after which the count begins again.
+   arp_h9_ranks_fine  (cvar, plugin default 0; configs\arp\arp.cfg ships "5")
+       The percent of his bank that a demotion or a dismissal costs him (the innocents above; a faction of players' manager who demotes a member). It is paid into the treasury of a
+       town his side holds (the one he stands in, else the first), or into the faction's bank; with no treasury it is gone. 0: no fine. Live.
    /rank  (chat)
        Your rank, your reputation with your side and what the next rank needs.
    arp_h9_pay_percent  (cvar, plugin default 100; configs\arp\arp.cfg ships 100)

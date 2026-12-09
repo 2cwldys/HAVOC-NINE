@@ -8,6 +8,8 @@
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Ctx>
+#include <ApolloRP_H9Siege>
+#include <ApolloRP_Zone>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 
@@ -55,6 +57,7 @@ new p_Days
 new p_Window
 new p_Remove
 new p_Removed
+new p_Fine
 
 new g_Rep[MAX_PLAYERS + 1][RK_SIDES + 1]
 new g_Strikes[MAX_PLAYERS + 1][RK_SIDES + 1]
@@ -134,6 +137,8 @@ public plugin_init()
 	// 1: a higher rank removes a lower one from his side with the use key's menu; the days in which the side's recruiters do not take the removed one back
 	p_Remove = register_cvar("arp_h9_ranks_remove","0")
 	p_Removed = register_cvar("arp_h9_ranks_removed","7")
+	// the percent of his bank that a demotion or a dismissal costs; the fine goes to the treasury of a town of the side (0: no fine)
+	p_Fine = register_cvar("arp_h9_ranks_fine","0")
 	register_menucmd(register_menuid(g_AskMenu),MENU_KEY_1|MENU_KEY_2,"RemoveAnswer")
 	g_MsgRank = engfunc(EngFunc_RegUserMsg,"H9RankWin",-1)
 	register_clcmd("h9rank","CmdRankWindow")
@@ -434,6 +439,7 @@ demote(id,side)
 		ARP_SetUserJobRight(id,0)
 		ARP_ClientPrint(id,"You killed innocents whom your faction protects. You are demoted to %s.",g_Rank[down][RK_JOB])
 		ARP_Log("Ranks: ^"%s<%d><%s><>^" is demoted to %s by %s",name,get_user_userid(id),authid,g_Rank[down][RK_JOB],title)
+		fine_pay(id,side,title)
 
 		return
 	}
@@ -445,6 +451,67 @@ demote(id,side)
 	g_Rep[id][side] = 0
 	ARP_ClientPrint(id,"You killed innocents whom your faction protects. You are dismissed from %s, and it does not take you back for %d days.",title,days)
 	ARP_Log("Ranks: ^"%s<%d><%s><>^" is dismissed from %s for %d days",name,get_user_userid(id),authid,title,days)
+	fine_pay(id,side,title)
+}
+
+// the fine of a demotion: arp_h9_ranks_fine percent of his bank, taken from it and paid into the treasury of a town that his side holds (the one he stands in, else the first). With no
+// treasury to take it the money leaves the game.
+fine_pay(id,side,const title[])
+{
+	new pct = clamp(get_pcvar_num(p_Fine),0,100),bank = ARP_GetUserBank(id),fine
+	if(pct < 1 || bank < 1)
+		return
+
+	fine = bank / 100 * pct + bank % 100 * pct / 100
+	if(fine < 1)
+		return
+
+	new town[16],paid
+	if(fine_town(id,side,town,15) && runs("ARP_PropertyTax.amxx") && callfunc_begin("H9Tax_Credit","ARP_PropertyTax.amxx") == 1)
+	{
+		callfunc_push_str(town)
+		callfunc_push_int(fine)
+		paid = callfunc_end()
+	}
+
+	ARP_SetUserBank(id,bank - fine)
+	ARP_ClientPrint(id,paid > 0 ? "The fine is $%d, %d%% of your bank. It goes to the treasury of %s." : "The fine is $%d, %d%% of your bank.",fine,pct,title)
+	ARP_Log("Ranks: a fine of $%d (%d%% of the bank) from %d, %s",fine,pct,get_user_userid(id),paid > 0 ? town : "no treasury")
+}
+
+// the town whose treasury takes a side's fine: one the side holds, the one he stands in when it is. False when the side holds none or the game has no towns
+bool:fine_town(id,side,town[],len)
+{
+	if(!runs("ARP_Siege.amxx"))
+		return false
+
+	new zone[64],name[64],key[16],count = ARP_H9_TownCount(),first = -1
+
+	if(runs("ARP_Zones.amxx"))
+		ARP_GetUserZone(id,zone,63)
+
+	for(new i;i < count;i++)
+	{
+		ARP_H9_TownKey(i,key,15)
+		if(ARP_H9_TownHolder(key) != side)
+			continue
+
+		if(first < 0)
+		{
+			first = i
+			copy(town,len,key)
+		}
+
+		ARP_H9_TownName(key,name,63)
+		if(zone[0] && equali(zone,name))
+		{
+			copy(town,len,key)
+
+			return true
+		}
+	}
+
+	return first >= 0
 }
 
 // he is no member any more: unemployed, without a job right; a uniform of the side comes off with the change of team (ARP_Uniforms). For days (0: none) the side's recruiters do not take

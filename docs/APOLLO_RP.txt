@@ -251,7 +251,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 108
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 109
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -610,10 +610,10 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     arp_h9_ships_impound, arp_h9_ships_near, arp_h9_ships_recall_fee, arp_h9_ships_recall_wait, arp_h9_ships_return, arp_h9_ships_room_wait, arp_h9_ships_scuttle, arp_h9_ships_scuttle_pct,
     arp_h9_ships_scuttle_scrap, arp_h9_ships_smuggle, arp_h9_ships_travel, arp_h9_ships_trip_fuel, arp_h9_ships_trip_wait.
     Factions and banks: arp_h9_bank_window, arp_h9_faction_models, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
-    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_innocent, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
+    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_innocent, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
     arp_h9_ranks_wanted, arp_h9_ranks_window.
     Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_civil, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
-    arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_reward, arp_h9_wanted_sink.
+    arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_payoff, arp_h9_wanted_payoff_pct, arp_h9_wanted_reward, arp_h9_wanted_sink.
     Patrols' law: arp_h9_law_contraband, arp_h9_law_dealers, arp_h9_law_fine, arp_h9_law_maps, arp_h9_law_take.
     Soldiers: arp_h9_follow, arp_h9_hunters, arp_h9_hunters_all, arp_h9_hunters_far, arp_h9_hunters_near, arp_h9_hunters_wait, arp_h9_hunters_again.
     Prices: arp_h9_market, arp_h9_market_every, arp_h9_market_fixed, arp_h9_market_max, arp_h9_market_min, arp_h9_market_trade, arp_h9_npcmove, arp_h9_shopbuy.

@@ -1760,6 +1760,17 @@ stock tax_evict(r,property)
 	tax_treasury_take(property,name)
 }
 
+// ARP_H9Ranks (callfunc): a fine goes to the treasury of a town. Returns the sum that was added, 0 when nothing was (no treasury, a full one, the database)
+public H9Tax_Credit(const town[],amount)
+{
+	if(amount < 1 || !town[0] || !tax_treasury())
+		return 0
+
+	new why[128]
+
+	return tax_treasury_add(town,amount,why,127) == 1 ? amount : 0
+}
+
 // ARP_H9Central: its owner is dead for good. It is for sale again as after an eviction. What is in a storage container there stays.
 public H9Tax_Vacate(property)
 {

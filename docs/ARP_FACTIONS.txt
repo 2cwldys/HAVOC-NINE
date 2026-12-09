@@ -96,6 +96,9 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    (arp_h9_ranks_strikes) costs him a rank, and the reputation above it. From the lowest rank he is dismissed: he is unemployed, his
    reputation is 0, and the side's recruiters do not take him back for 3 days (arp_h9_ranks_days). After 3 days without another
    innocent the count begins again. A superior or an administrator can still take him in.
+   A demotion or a dismissal costs a fine of arp_h9_ranks_fine percent of his bank (0: none; arp.cfg has 5). It is paid into the treasury of a town
+   his side holds (the one he stands in, else the first one it holds; ARP_PropertyTax), and when there is no treasury the money is gone. The same
+   fine is taken from a member of a faction of players whom a manager demotes with the faction window, and goes into the faction's bank.
  * REMOVING A MEMBER (arp_h9_ranks_remove 1). The use key on a member of one's own side with a lower rank has the entry "Remove from MSR" or
    "Remove from Insurgency". After one question he is unemployed and his uniform comes off. He keeps his reputation. The recruiters of that side
    do not take him back for 7 days (arp_h9_ranks_removed); a longer time that runs already stays. Both are told, and the server's log has it.
@@ -144,6 +147,7 @@ the moment he joins until he leaves. The ship still belongs to the person its de
    arp_h9_ranks_window   0 / 1     1: the recruiters' rank window (1b), 0: the menu for everybody
    arp_h9_ranks_remove   0 / 1     1: a higher rank of the Republic or the Insurrection removes a lower one (1b); 0: no such entry
    arp_h9_ranks_removed  7         the days in which the side's recruiters do not take a removed member back; 0: at once
+   arp_h9_ranks_fine     0         the percent of his bank that a demotion costs (arp.cfg has 5); 0: none
    arp_h9_factions_fee   100000    what creating one costs
    arp_h9_factions_pay   30000     the most a rank can be paid on a payday; 0: no rank is paid, and what was set is kept
    arp_h9_factions_relations 0     1: factions can be at war or friends; 0: no tab, no effect, and what was set is kept

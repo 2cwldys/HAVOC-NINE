@@ -62,6 +62,7 @@ new p_On,p_Hit,p_Kill,p_Max,p_Sink,p_Attack,p_Pay,p_Payee,p_Own
 new p_Crime,p_Civil,p_TownLaw,p_Reward,p_Again
 new p_For,p_Spare
 new p_Fine,p_Take,p_Dealers,p_Contraband,p_Maps
+new p_Payoff,p_PayoffPct                          // the Black Market pays off every bounty (payoff_cost)
 
 new g_Side[MAX_PLAYERS + 1][W_SIDES]
 new g_Bounty[MAX_PLAYERS + 1][W_SIDES]
@@ -114,6 +115,9 @@ public plugin_init()
 	p_Sink = register_cvar("arp_h9_wanted_sink","100")
 	p_Attack = register_cvar("arp_h9_wanted_attack","1000")
 	p_Pay = register_cvar("arp_h9_wanted_pay","100")
+	// a Black Market dealer pays off every bounty on a player at once for their sum and this many percent more; 0 for none
+	p_Payoff = register_cvar("arp_h9_wanted_payoff","0")
+	p_PayoffPct = register_cvar("arp_h9_wanted_payoff_pct","20")
 	p_Payee = register_cvar("arp_h9_wanted_payee","1")
 	p_Own = register_cvar("arp_h9_wanted_own","1")
 	p_TownLaw = register_cvar("arp_h9_town_law","0")
@@ -941,6 +945,79 @@ public SayWanted(id,Mode,Args[])
 	ARP_ClientPrint(id,"A faction puts one on who hurts or kills its people%s.",get_pcvar_num(p_Crime) > 0 ? ", cuffs, ties or gags them, takes things from them, or robs a shop or picks a lock in its towns" : "")
 
 	return PLUGIN_HANDLED
+}
+
+// THE BLACK MARKET'S SERVICE (arp_h9_wanted_payoff 1): at a dealer (the names of arp_h9_law_dealers) a player pays off every bounty on him at once, for the sum of
+// them all and arp_h9_wanted_payoff_pct (20) percent more. The wallet pays first, then the bank, as for /pay. ARP_NPCs shows the row and calls these two.
+payoff_cost(id)
+{
+	new total
+	for(new i;i < W_SIDES;i++)
+		if(g_Side[id][i])
+			total += g_Bounty[id][i]
+
+	if(total < 1)
+		return 0
+
+	return max(floatround(float(total) * float(100 + max(get_pcvar_num(p_PayoffPct),0)) / 100.0,floatround_ceil),1)
+}
+
+bool:payoff_dealer(ent)
+{
+	new name[33],dealers[64]
+	get_pcvar_string(p_Dealers,dealers,63)
+	if(!dealers[0] || !pev_valid(ent))
+		return false
+
+	pev(ent,pev_noise1,name,32)
+
+	return name[0] && containi(name,dealers) != -1
+}
+
+// what the dealer asks of him, 0 when he has none to offer: the switches are off, this is no dealer, or nobody has a bounty on him
+public H9Wanted_PayOffCost(id,ent)
+{
+	if(!get_pcvar_num(p_On) || !get_pcvar_num(p_Payoff) || !person(id) || !payoff_dealer(ent))
+		return 0
+
+	return payoff_cost(id)
+}
+
+// 1 when every bounty on him is gone
+public H9Wanted_PayOff(id,ent)
+{
+	new cost = H9Wanted_PayOffCost(id,ent)
+	if(!cost)
+	{
+		ARP_ClientPrint(id,"Nobody has a bounty on you.")
+		return 0
+	}
+
+	new wallet = ARP_GetUserWallet(id),bank = ARP_GetUserBank(id)
+	if(cost > wallet + max(bank,0))
+	{
+		ARP_ClientPrint(id,"Paying off your bounties costs $%d, which you do not have.",cost)
+		return 0
+	}
+
+	new cash = min(cost,max(wallet,0))
+	ARP_SetUserWallet(id,wallet - cash)
+	if(cost > cash)
+		ARP_SetUserBank(id,bank - (cost - cash))
+
+	for(new i;i < W_SIDES;i++)
+		g_Side[id][i] = g_Bounty[id][i] = 0
+
+	new name[33],authid[36]
+	get_user_authid(id,authid,35)
+	get_user_name(id,name,32)
+	ARP_ClientPrint(id,"You paid $%d: nobody has a bounty on you any more.",cost)
+	ARP_Log("Wanted: ^"%s<%d><%s><>^" paid off every bounty at a dealer (money ^"%d^")",name,get_user_userid(id),authid,cost)
+
+	wanted_save(id)
+	wanted_publish()
+
+	return 1
 }
 
 public SayPay(id,Mode,Args[])

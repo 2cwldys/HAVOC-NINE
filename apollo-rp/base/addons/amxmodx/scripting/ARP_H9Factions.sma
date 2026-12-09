@@ -1974,8 +1974,8 @@ do_dismiss(id)
 
 do_rank(id,step)
 {
-	new f[FAC],m[MEM],rank,rights
-	if(mine(id,f,rank,rights) < 0)
+	new f[FAC],m[MEM],rank,rights,fac = mine(id,f,rank,rights)
+	if(fac < 0)
 		return
 	new k = other(id,f,m)
 	if(k < 0 || !(rights & FACTION_PEOPLE) || m[M_RANK] <= rank || m[M_RANK] + step <= rank || m[M_RANK] + step >= f[F_RANKS])
@@ -1987,16 +1987,35 @@ do_rank(id,step)
 		return
 	}
 
+	new who = player_of(m[M_KEY]),fine,bank,pct = clamp(get_cvar_num("arp_h9_ranks_fine"),0,100)
+	if(step > 0 && who && pct > 0)
+	{
+		bank = ARP_GetUserBank(who)
+		fine = min(bank / 100 * pct + bank % 100 * pct / 100,FC_BANK - f[F_BANK])
+	}
+
 	m[M_RANK] += step
 	ArraySetArray(g_Mems,k,m)
 	st_begin()
 	st_mem(m)
+	if(fine > 0)
+	{
+		f[F_BANK] += fine
+		ArraySetArray(g_Facs,fac,f)
+		st_fac(fac)
+		st_money(who,bank - fine,ARP_GetUserWallet(who))
+	}
 	st_line(f[F_NUM],g_StKey[id],"%s is now %s",m[M_KEY],f[F_RNAMES + m[M_RANK] * FC_RNAME])
+	if(fine > 0)
+		st_line(f[F_NUM],g_StKey[id],"%s paid a fine of %d, the bank has %d",m[M_KEY],fine,f[F_BANK])
 	st_commit()
 
-	new who = player_of(m[M_KEY])
+	if(fine > 0)
+		ARP_SetUserBank(who,bank - fine)
 	if(who)
 		tell(who)
+	if(fine > 0)
+		say(who,"Your demotion costs you a fine of $%d, which goes to the faction's bank.",fine)
 	say_fac(f[F_NUM],"%s is now %s of %s.",m[M_NAME],f[F_RNAMES + m[M_RANK] * FC_RNAME],f[F_NAME])
 	menu_member(id)
 }

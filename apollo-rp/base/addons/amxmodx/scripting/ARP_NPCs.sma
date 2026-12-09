@@ -211,6 +211,7 @@ new p_MktTrade
 new p_MktFixed
 // the player's open menu: he came by the first menu with Buy and Sell; it is a doctor's; the prices of the list he sees; what he is selling
 new bool:g_Front[MAX_PLAYERS + 1]
+new g_PayRow[MAX_PLAYERS + 1]                    // what a Black Market dealer asks to pay off his bounties; 0 when the shop shows no such row
 new g_FrontDoc[MAX_PLAYERS + 1]
 new g_Shown[MAX_PLAYERS + 1][50]
 new g_SellRow[MAX_PLAYERS + 1]
@@ -584,6 +585,14 @@ Edeka(id,Ent)
 		menu_additem(Menu,Command,ItemNum)
 	}
 	
+	// H9: a Black Market dealer pays off every bounty on him (ARP_H9Wanted, arp_h9_wanted_payoff): the last row
+	g_PayRow[id] = RecruitWrit("H9Wanted_PayOffCost",id,Ent,"ARP_H9Wanted.amxx")
+	if(g_PayRow[id] > 0)
+	{
+		format(Command,63,"* Pay off your bounties - $%d",g_PayRow[id])
+		menu_additem(Menu,Command,"-2")
+	}
+
 	arpvgui_menu_display(id,Menu,"arpnpc.shop","ARP Shop","EdekaMenuHandle")
 	
 	/*
@@ -629,6 +638,15 @@ public EdekaMenuHandle(id,Menu,Item)
 	//	return
 	//}
 	
+	// the row after the goods: Rob, when there is one, comes before them
+	if(g_PayRow[id] > 0 && Item == g_ItemNum[g_CurNpc[id]] - 1 + (g_RobProfile[g_CurNpc[id]][0] && !g_Front[id] ? 1 : 0))
+	{
+		RecruitWrit("H9Wanted_PayOff",id,g_CurNpcId[id],"ARP_H9Wanted.amxx")
+		Edeka(id,g_CurNpcId[id])
+
+		return
+	}
+
 	if(!Item && g_RobProfile[g_CurNpc[id]][0] && !g_Front[id])
 	{
 		ShopRob(id)

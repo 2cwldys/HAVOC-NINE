@@ -74,6 +74,9 @@ What is no crime:
    Others see nothing, and a disguise hides them.
  * PAY IT to a member of the faction, player or bot: look at him and say /paybounty, or press E on him and take "Pay your bounty". The
    money comes from the wallet, then from the bank. A player who is paid keeps it (arp_h9_wanted_payee).
+ * PAY IT OFF at a Black Market dealer (arp_h9_wanted_payoff 1; the dealers are the names of arp_h9_law_dealers): the last row of his shop is "Pay off
+   your bounties" with the price: the sum of every bounty on you, of every faction, and arp_h9_wanted_payoff_pct percent more (20). It comes from the
+   wallet, then from the bank, and every bounty is gone. The row is not there while nobody has a bounty on you.
  * Somebody of the faction kills you: that faction's bounty is gone.
  * A faction that has a bounty on you cuffs or jails you. When you are let out, EVERY bounty on you is gone.
 The bounties are saved with the character.
@@ -127,6 +130,8 @@ In configs\arp\arp.cfg:
    arp_h9_wanted_attack 1000    from here on its bots attack on sight; 0: never
    arp_h9_wanted_pay 100        what paying costs, in percent of the bounty
    arp_h9_wanted_payee 1        1: the player who is paid gets the money; 0: nobody does
+   arp_h9_wanted_payoff 0       1: a Black Market dealer sells the pay-off of every bounty; arp.cfg has 1
+   arp_h9_wanted_payoff_pct 20  what the pay-off costs above the sum of the bounties, in percent
    arp_h9_wanted_reward 0       what the killer of a wanted player gets, in percent of all the bounties on him; arp.cfg has 100
    arp_h9_wanted_again 7        the days until the same killer is paid for the same player again; 0: every time
    arp_h9_town_law 0            1: the faction that holds a town is the law there (section 1); arp.cfg has 1
