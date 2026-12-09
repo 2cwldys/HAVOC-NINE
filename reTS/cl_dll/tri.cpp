@@ -29,6 +29,7 @@
 #include "h9_racefx.h" // H9: the race cars' tyre marks, spray, shadow and brake lights, and the race weather
 #include "h9_gore.h" // H9: wounds, pieces and blood
 #include "h9_ctxanim.h" // H9: the contextual animations' glow
+#include "h9_shielding.h" // H9: combat shielding
 #include "h9_carmenu.h" // H9: the rally car menu's showroom shadow
 extern IParticleMan* g_pParticleMan;
 
@@ -75,6 +76,7 @@ void DLLEXPORT HUD_DrawTransparentTriangles()
 	H9RaceFx_Draw(); // H9: the race's visual effects (h9_racefx.cpp); nothing when cl_h9_racefx is 0
 	H9Gore_DrawTransparent(); // H9: blood in the air
 	H9CtxAnim_DrawGlows(); // H9: the light on the wrists of the players drawn (h9_ctxanim.cpp)
+	H9Shielding_Draw(); // H9: the shells of combat shielding (h9_shielding.cpp); nothing while nobody has one on
 	H9CarMenu_Draw(); // H9: the car menu's showroom car's shadow (nothing while no rally menu shows a car)
 
 	// The client bullet simulation: step every queued round, draw them in slow motion. Last in

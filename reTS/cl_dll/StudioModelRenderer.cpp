@@ -22,6 +22,7 @@
 #include "ts_gunanchor.h"
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
 #include "h9_ctxanim.h" // H9: the contextual animations (cl_h9_wrist, cl_h9_gestures)
+#include "h9_shielding.h" // H9: combat shielding
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
 #include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
@@ -1780,6 +1781,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	// away, found by the skeleton's shape (h9_body.cpp, cl_h9_body_cut)
 	if (m_bH9Body)
 	{
+		H9Shielding_Body(m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->origin); // where the wearer's own shell belongs, by the whole pose
 		const bool h9Follow = H9Body_Retarget(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
 		H9Body_FoldUpper(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_vRenderOrigin, pplayer->gaitsequence == 0 && !h9Follow,
 			h9Follow);
@@ -1789,7 +1791,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		H9Gestures_Apply(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
 	// H9: or a contextual animation (the wrist that comes up with an Apollo RP window, h9_ctxanim.cpp)
 	if (h9Ctx)
+	{
 		H9CtxAnim_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
+		H9Shielding_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->angles[YAW]); // where his shell belongs
+	}
 	if (h9Ctx)
 		H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, true); // H9: and breathes in the cold (h9_weather.cpp)
 	StudioSaveBones();

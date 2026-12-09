@@ -36,6 +36,7 @@
 #include "h9_arpinv.h"      // H9 ARP inventory: H9ArpInv_Init, Apollo RP's inventory and exchange windows
 #include "h9_travel.h" // H9: a ship flies to another server: H9Travel_Init, H9Travel_VidInit
 #include "h9_ctxanim.h" // H9 contextual animations: H9CtxAnim_Init, H9CtxAnim_VidInit
+#include "h9_shielding.h" // H9 combat shielding: H9Shielding_Init, H9Shielding_VidInit
 #include "h9_arpctx.h"      // H9 ARP context menu: H9ArpCtx_Init, the menu of the use key on a player
 #include "ms/ms_charsel.h" // H9 adventure: MSCharSel_Init, Master Sword's character screen
 #include "ms/abilityhud.h" // H9 adventure: MSAbilityHud_Init, the ability meters
@@ -396,6 +397,7 @@ void CHud::Init()
 	}
 	H9Travel_Init(); // H9: cl_h9_shiptravel, this game follows the ship it is aboard (h9_travel.cpp)
 	H9CtxAnim_Init(); // H9: cl_h9_wrist, the wrist that comes up with an Apollo RP window (h9_ctxanim.cpp)
+	H9Shielding_Init(); // H9: cl_h9_shield, the shells of combat shielding and the wearer's bar (h9_shielding.cpp)
 	{
 		extern void H9OwnWeapons_Init();
 		H9OwnWeapons_Init(); // H9: cl_h9_ownweapons, your own weapon models over the server's custom hands copies (h9_ownweapons.cpp)
@@ -666,6 +668,7 @@ void CHud::VidInit()
 	H9ArpInv_VidInit(); // H9: the inventory window forgets the last map and reads the item pictures; the H9 elements are not members, and this does not walk the list (h9_arpinv.cpp)
 	H9Travel_VidInit(); // H9: another map, no ship is followed any more (h9_travel.cpp)
 	H9CtxAnim_VidInit(); // H9: the contextual animations forget the last map's players; the same bridge (h9_ctxanim.cpp)
+	H9Shielding_VidInit(); // H9: nobody has combat shielding on until the server says so; the same bridge (h9_shielding.cpp)
 	H9ArpCtx_VidInit(); // H9: the context menu forgets the last map; the same bridge (h9_arpctx.cpp)
 	H9Faction_VidInit(); // H9: the faction window goes with the last map; the same bridge (h9_faction.cpp)
 	MSCharSel_VidInit(); // H9 adventure: the character screen goes with the last map; the same bridge (ms/ms_charsel.cpp)

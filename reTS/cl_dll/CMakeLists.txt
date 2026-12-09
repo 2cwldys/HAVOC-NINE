@@ -210,6 +210,7 @@ target_sources(client PRIVATE
 	h9_gore.cpp
 	h9_gestures.cpp
 	h9_ctxanim.cpp
+	h9_shielding.cpp
 	h9_travel.cpp
 	h9_handsgen.cpp
 	h9_handsbake.cpp
@@ -328,6 +329,8 @@ target_sources(client PRIVATE
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
 	h9_ctxanim.h
+	h9_shielding.h
+	h9_shielding_calc.h
 	h9_ctxanim_pose.h
 	h9_ctxanim_table.h
 	h9_arpinv.h
