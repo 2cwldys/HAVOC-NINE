@@ -2,8 +2,17 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.72
-----------
+Not yet released (after build 1.72)
+-----------------------------------
+  2026-12-10  9d7b4e48  Updater: Update Game's relaunch goes through h9xash.bat; HD from the menu offers the account link
+  2026-12-10  bdcb73c4  ARP_Uniforms as the master build compiled it, and the command list with arp_h9_uniform_of
+  2026-12-10  f13708f0  Deploy: leave the host package out when the host already runs that exact package
+  2026-12-10  3663adcc  The character screen's figure of the character being played wears the Apollo RP uniform worn or kept (arp_h9_uniform_of, msscript_uniform_got; msscript_mm.dll item 32)
+
+Build 1.72 (2026-12-10)
+-----------------------
+  2026-12-10  ba53dc85  Release 1.72, with its shadow patch: build number, join gate, presets, plugins, changelog and the server egg
+  2026-12-10  32d131dc  Engine and web client of build 1.72: h9webview.dll and its note, ENGINE.txt, the browser build (xash.wasm, client, menu) from webclient-sync
   2026-12-10  31cde12f  msscript: tiles move inside a body's or a chest's window (h9inv s move, search flag 16; msscript_mm.dll item 31)
   2026-12-10  08056d04  Docs: bank storage cells, facing terminals, the ship ramp, sand on bodies; ORIGIN items 126 and 127
   2026-12-10  2ddb8b24  Apollo RP: bank storage keeps each stack's cell, terminals only when faced, the ship ramp switch
