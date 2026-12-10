@@ -715,7 +715,7 @@ export function createArp(deps) {
   const squads = createArpSquads({ db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, serverName });
   const space = createArpSpace({ squads, offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
-  const follow = createArpFollow({ db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, accounts, limit, ipKey,
+  const follow = createArpFollow({ relayPassword: (server) => space.relayPassword(server), db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
 
   const desk = createArpAdmin({ db, router, tx, HttpError, s, q, accounts, now, whole, record, siteAdmin, audit, leasedBy, serverName, factions, ships, ITEM });

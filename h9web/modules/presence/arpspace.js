@@ -7,7 +7,8 @@
 //
 // The game servers' calls, signed as all of arp.js's:
 //   POST /api/presence/arp/space/open      { id, slot, ship }          the player who runs this game takes that ship into it
-//   POST /api/presence/arp/space/relay     { id }                      the relay's side for this game: { udp, flow, key }, flow as text: a plugin has no number that long
+//   POST /api/presence/arp/space/relay     { id, password }            the relay's side for this game: { udp, flow, key }, flow as text: a plugin has no number that long.
+//                                                                      password: the game's own while it runs a ship (ARP_H9Ships, arp_h9_ships_password)
 //   POST /api/presence/arp/space/invite    { id, slot, ship, guest | text }   a guest pass: a player here, or an account by its name
 //   POST /api/presence/arp/space/uninvite  { id, slot, ship, member }
 //   POST /api/presence/arp/space/down      { id, slot, ship }          a player aboard goes down to the server the ship is over
@@ -19,7 +20,7 @@
 //       "ship" "<number>" "<slot, 0 for a guest>" "<character>" "<owner|crew|guest>" "<join|none>" "<name>" "<where>" "<fuel>"
 //   POST /api/presence/arp/my/join    { ship, slot }
 //       "H9JOIN" "1" "connect" "<address>" "<server's name>"    it is docked there
-//       "H9JOIN" "1" "relay" "<relay>" "<flow>" "<key>" "<address>" "<whose game>"   it is in space, in that player's game
+//       "H9JOIN" "1" "relay" "<relay>" "<flow>" "<key>" "<address>" "<whose game>" ["<password>"]   it is in space, in that player's game
 //       "H9JOIN" "1" "host" "<number>" "<map>"                  it is in space with nobody: run it yourself
 //       "H9JOIN" "1" "wait" "<seconds>" "<why>"                 ask again then
 //       "H9JOIN" "1" "no" "<why>"
@@ -34,6 +35,11 @@
 // needs no bay, arptravel.js). Its crew and guests go down by the transporter: their games connect to that server and the
 // claim says aboard with place 2, which is not a place in the ship but the server's transporter. From there up it is the
 // same way as from the menu (my/join). The ship waits in orbit when everybody is down.
+//
+// THE PASSWORD of a ship's game. A player's own game that runs his ship has a password of its own (ARP_H9Ships), so that nobody who finds
+// it elsewhere gets in. It comes with the call that opens the relay and is kept here, in memory only, while the relay carries that game;
+// it is never written to the database or the log. The answer that lets somebody in through the relay carries it as its last word, here
+// and in arpfollow.js, and only then: whoever else asks is told "no" or "wait" as before.
 //
 // Two people of the crew who want the same empty ship at once: the first is told to run it and the other to wait (a trip to
 // SPACE with the first as its pilot). His game has no address before it is up, so his place in it waits under OWN. The trip
@@ -84,6 +90,17 @@ export function createArpSpace(c) {
   };
 
   const inSpace = (sh) => sh.state === DOCKED && sh.map === SPACE;
+  const passwords = new Map(); // server -> the password of a ship's game, while the relay carries it
+  const PASSWORD = /^[A-Za-z0-9]{8,32}$/;
+  // the password of that game for one who is let in through the relay, empty when it has none
+  function relayPassword(server) {
+    if (!passwords.has(server)) return "";
+    if (!peers || !peers.carries(server)) {
+      passwords.delete(server);
+      return "";
+    }
+    return passwords.get(server);
+  }
   const accountName = (id) => (accounts.getById(id) || {}).username || "somebody";
 
   // ---- the game servers' calls ----------------------------------------------------------------------------------------
@@ -130,10 +147,13 @@ export function createArpSpace(c) {
   }, { csrf: false });
 
   router.post("/api/presence/arp/space/relay", async (req, res, rc) => {
-    const { server, account } = await serverCall(req, rc, { write: true });
+    const { server, account, body } = await serverCall(req, rc, { write: true });
     ownGame(server, account);
+    if (body.password !== undefined && (typeof body.password !== "string" || !PASSWORD.test(body.password))) throw new HttpError(400, "bad_request", "password: 8 to 32 letters and digits.");
     const r = peers ? peers.openServer(server, { id: account.id, name: account.username }) : null;
     if (!r) throw new HttpError(503, "no_relay", "havoc9.org's relay is not running, or is full.");
+    if (body.password === undefined) passwords.delete(server);
+    else passwords.set(server, body.password);
     rc.json(200, { ok: true, udp: r.udp, flow: String(r.flow), key: r.key });
   }, { csrf: false });
 
@@ -305,7 +325,8 @@ export function createArpSpace(c) {
       const r = peers && peers.carries(holder) ? peers.joinServer(holder, { id: account.id, name: account.username }, account.username) : null;
       if (!r) return ["wait", 5, "Waiting for " + accountName(host) + "'s game"];
       aboard(holder);
-      return ["relay", r.udp, r.flow, r.key, r.server, accountName(host)];
+      const pw = relayPassword(holder);
+      return ["relay", r.udp, r.flow, r.key, r.server, accountName(host), ...(pw ? [pw] : [])];
     }
     if (trip && trip.to_server === SPACE && trip.pilot !== account.id) return ["wait", 5, "Waiting for " + accountName(trip.pilot) + "'s game"];
     if (!ch) return no("Nobody of the crew is aboard " + sh.name + " now.");
@@ -337,6 +358,7 @@ export function createArpSpace(c) {
 
   return {
     beam,
+    relayPassword,
     // for a ship as the calls answer it: who has a pass
     guests: (sh, t) => q.guests.all(sh.id, t).map((g) => ["a" + g.account_id, accountName(g.account_id), g.until - t]),
     // for the list of characters: the one that was picked in the menu for this server

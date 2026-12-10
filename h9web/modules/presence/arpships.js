@@ -117,7 +117,7 @@ export function createArpShips(c) {
     deedNumbers: db.prepare("SELECT num FROM arp_ship_deeds WHERE ship_id IS NULL AND custody = ? ORDER BY num LIMIT ?"),
     deedNumber: db.prepare("INSERT INTO arp_ship_deeds (custody) VALUES (?)"),
     put: db.prepare(`UPDATE arp_ships SET kind = ?, name = ?, owner = ?, owner_name = ?, deed = ?, state = ?, server = ?, map = ?, bay = ?, fuel = ?, due = ?, price = ?, empty = ?, guns = ?, orbit = ?, law = ?,
-      rev = rev + 1, updated_at = ? WHERE id = ?`),
+      way = ?, rev = rev + 1, updated_at = ? WHERE id = ?`),
     isPort: db.prepare("SELECT 1 FROM arp_ports WHERE server = ?"),
     claimed: db.prepare("UPDATE arp_ships SET claim_until = NULL WHERE id = ?"),
     guestsGone: db.prepare("DELETE FROM arp_ship_guests WHERE ship_id = ?"),
@@ -159,6 +159,7 @@ export function createArpShips(c) {
       guests: c.guests(sh, t), // [a<account>, name, seconds]: with a pass to come aboard (arpspace.js)
       law: sh.law, // 1 a transponder is installed, 2 it is on, 4 impounded
       orbit: sh.orbit ? { server: sh.orbit, name: serverName(sh.orbit) } : null, // in open space, over that server
+      way: sh.way ? JSON.parse(sh.way) : null, // in open space: the place it waits over, or the course it is on (wayOf)
       held: held ? { server: held, name: serverName(held), seconds: sh.lease_until - t } : null,
     };
   }
@@ -228,6 +229,23 @@ export function createArpShips(c) {
     return v;
   }
 
+  // Where a ship in open space waits, or is going (ARP_H9Ships, arp_h9_ships_keep_course), as text to keep:
+  //   { over: 1 an adventure map of that game, 2 an adventure server, to: the map or the address, name }
+  //   { course: 1 to 6 (a port or an adventure of that game, Join random's server, a port of another server, its orbit, its
+  //     orbit and the transporter), until: when its cruise ends (unix time), paid: whether its fuel is paid, to, name }
+  function wayOf(w) {
+    const bad = () => new HttpError(400, "bad_ship", "way: { over: 1 or 2, to, name } or { course: 1 to 6, until, paid, to, name }.");
+    if (!w || typeof w !== "object" || Array.isArray(w)) throw bad();
+    const to = text(w.to, 32, "way.to"), name = text(w.name === undefined ? "" : w.name, 40, "way.name");
+    if (!to) throw bad();
+    if (w.over !== undefined) {
+      if (![1, 2].includes(w.over) || w.course !== undefined) throw bad();
+      return JSON.stringify({ over: w.over, to, name });
+    }
+    if (![1, 2, 3, 4, 5, 6].includes(w.course) || !whole(w.until, 2 ** 40) || typeof w.paid !== "boolean") throw bad();
+    return JSON.stringify({ course: w.course, until: w.until, paid: w.paid, to, name });
+  }
+
   // A ship's part of a commit, checked: what it creates and the function that writes it.
   function prepareShip(server, b, seq, t) {
     const sh = b && Number.isSafeInteger(b.id) ? q.byId.get(b.id) : null;
@@ -256,6 +274,9 @@ export function createArpShips(c) {
     // only a ship in open space is in orbit, and of a server that can be a port
     let orbit = b.orbit === undefined ? sh.orbit : b.orbit === null ? null : b.orbit === "here" ? server : text(b.orbit, 64, "orbit") || null;
     if (v.state !== DOCKED || v.map !== SPACE || (orbit && orbit !== sh.orbit && !q.isPort.get(orbit))) orbit = null;
+    // and only a ship in open space waits over a place or is on a course; a server that does not send it leaves it as it is
+    let way = b.way === undefined ? sh.way : b.way === null ? null : wayOf(b.way);
+    if (v.state !== DOCKED || v.map !== SPACE) way = null;
 
     // a game on a player's own PC switches the transponder, and no more: installing, seizing and impounding are done in a port
     let law = b.law === undefined ? sh.law : number(b.law, 7, "law");
@@ -309,7 +330,7 @@ export function createArpShips(c) {
       write() {
         if (credit) q.owe.run(sh.owner, credit, "scuttled " + sh.name, t);
         const changed = {};
-        for (const [k, a, z] of [["name", sh.name, v.name], ["owner", sh.owner, v.owner], ["deed", sh.deed, v.deed], ["state", sh.state, v.state], ["server", sh.server, where], ["bay", sh.bay, v.bay], ["fuel", sh.fuel, v.fuel], ["orbit", sh.orbit, orbit], ["law", sh.law, law]]) if (a !== z) changed[k] = [a, z];
+        for (const [k, a, z] of [["name", sh.name, v.name], ["owner", sh.owner, v.owner], ["deed", sh.deed, v.deed], ["state", sh.state, v.state], ["server", sh.server, where], ["bay", sh.bay, v.bay], ["fuel", sh.fuel, v.fuel], ["orbit", sh.orbit, orbit], ["law", sh.law, law], ["way", sh.way, way]]) if (a !== z) changed[k] = [a, z];
         if (v.deed !== sh.deed) {
           q.deedUse.run(sh.id, v.deed);
           q.deedVoid.run(sh.id, v.deed);
@@ -336,7 +357,7 @@ export function createArpShips(c) {
           q.cargoClear.run(sh.id);
           for (const k of cargo) q.cargoAdd.run(sh.id, k[0], k[1], k[2], k[3]);
         }
-        q.put.run(v.kind, v.name, v.owner, v.ownerName, v.deed, v.state, where, v.map, v.bay, v.fuel, v.due, v.price, v.empty, v.guns, orbit, law, t, sh.id);
+        q.put.run(v.kind, v.name, v.owner, v.ownerName, v.deed, v.state, where, v.map, v.bay, v.fuel, v.due, v.price, v.empty, v.guns, orbit, law, way, t, sh.id);
         if (v.state === GONE || b.release === true) q.unlease.run(sh.id);
         else if (fresh) q.lease.run(server, t + s.leaseSeconds, 0, sh.id); // 0: the same commit again still follows
         wrote("s" + sh.id, server, seq);

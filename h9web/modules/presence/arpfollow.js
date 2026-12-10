@@ -11,7 +11,8 @@
 //   POST /api/presence/arp/my/follow  {}
 //       A follower's own game asks with its link token (lib\link.js) as a Bearer. It answers 200 and plain text, a line of quoted
 //       words, those of my/join (arpspace.js), which the engine reads the same way (cl_h9ships.c):
-//       "H9JOIN" "1" "relay" "<relay>" "<flow>" "<key>" "<address>" "<whose game>"   the leader's game is up: in through the relay
+//       "H9JOIN" "1" "relay" "<relay>" "<flow>" "<key>" "<address>" "<whose game>" ["<password>"]   the leader's game is up: in through the relay,
+//       with the password of that game when it runs a ship (arpspace.js)
 //       "H9JOIN" "1" "wait" "<seconds>" "<why>"                                      not yet: ask again then
 //       "H9JOIN" "1" "no" "<why>"
 //     or "H9LINK" "1" "no": the token is nobody's.
@@ -99,7 +100,8 @@ export function createArpFollow(c) {
     const r = peers && peers.carries(holder) ? peers.joinServer(holder, { id: account.id, name: account.username }, account.username) : null;
     if (!r) return ["wait", 5, "Waiting for " + leader + "'s game to let you in"];
     record(account, q.character.get(f.character_id), holder, "follow_join", { leader: f.leader_id });
-    return ["relay", r.udp, r.flow, r.key, r.server, leader];
+    const pw = c.relayPassword ? c.relayPassword(holder) : "";
+    return ["relay", r.udp, r.flow, r.key, r.server, leader, ...(pw ? [pw] : [])];
   }
 
   router.post("/api/presence/arp/my/follow", async (req, res, rc) => {

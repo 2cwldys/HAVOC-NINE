@@ -52,7 +52,7 @@ export function createArpTravel(c) {
     all: db.prepare("SELECT * FROM arp_ports WHERE server <> ? ORDER BY server"),
     taken: db.prepare("SELECT bay FROM arp_ships WHERE server = ? AND map = ? AND state IN (1, 2)"),
     ship: db.prepare("SELECT * FROM arp_ships WHERE id = ?"),
-    go: db.prepare(`UPDATE arp_ships SET state = 1, server = ?, map = ?, bay = ?, orbit = ?, fuel = ?, due = 0, empty = 0, rev = rev + 1, lease_rev = rev + 1, lease_server = NULL, lease_until = NULL,
+    go: db.prepare(`UPDATE arp_ships SET state = 1, server = ?, map = ?, bay = ?, orbit = ?, way = NULL, fuel = ?, due = 0, empty = 0, rev = rev + 1, lease_rev = rev + 1, lease_server = NULL, lease_until = NULL,
       wanted_by = NULL, wanted_until = NULL, updated_at = ? WHERE id = ?`),
     trip: db.prepare("INSERT INTO arp_trips (ship_id, from_server, to_server, until, pilot, course) VALUES (?, ?, ?, ?, ?, ?)"),
     gone: db.prepare("SELECT * FROM arp_trips WHERE ship_id = ? AND from_server = ? AND to_server = ? AND until >= ?"),

@@ -1266,4 +1266,12 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 36,
+    description: "arp: where a ship in open space waits, or the course it is on (arpships.js)",
+    up(db) {
+      // way: JSON { over, to, name } (it waits over that place) or { course, until, paid, to, name } (it is under way there); NULL none
+      db.exec(`ALTER TABLE arp_ships ADD COLUMN way TEXT;`);
+    },
+  },
 ];
