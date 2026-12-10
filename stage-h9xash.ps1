@@ -225,7 +225,7 @@ $SkipPatterns = @('\.bak($|[._-])', '_resolved\.cfg$', '^user_id\.ini', '^device
 $SkipDirNames += @('drive_c', 'dosdevices')
 # What a server writes about its own ships, prices and central characters.
 $SkipDirPaths += @('ts\msscript\central')
-$SkipPatterns += @('^arp_h9_myships\.txt$', '^h9_central_ships\.txt$', '^h9_market_.*\.txt$')
+$SkipPatterns += @('^arp_h9_myships\.txt$', '^h9_central_ships\.txt$', '^h9_market_.*\.txt$', '^arp_h9_central_last\.txt$', '^arp_h9_spot\.txt$')
 # H9XASH-Updater's own folder in an install it keeps (tools\updater): its record of the
 # installed files, its log, and the previous files it keeps for a rollback.
 $SkipDirNames += @('.h9xash-updater')
