@@ -26,6 +26,7 @@ EntMod4 - now valve employee Drunken_F00l
 shovemod source - Styles
 goldsrc asset toolkit (tools\goldsrc_toolkit) - Aurora
 adventure mode (msscript, adv_ maps) - deoroot, with master sword classic's script engine; credits in msscript\CREDITS.md
+msscript's script engine (the script language and its interpreter, the monster, character and item code it runs) - the master sword classic team, from master sword classic's source (gplv3)
 master sword and master sword classic - the master sword team and msrevive (github.com/msrevive); scripts from msrevive/mscscripts (licence pending with msrevive), models, sprites and sounds from msrevive/assets (gplv3)
 the twelve mutants (stealth, crawler, leaper, shambler, burner, revenant, brute and ravager) - scripts by the master sword classic team, thothie and greatguys1 among them (msrevive/mscscripts, licence pending with msrevive), renamed and rebalanced for havoc 9; models from msrevive/assets (gplv3)
 master sword classic source (gplv3), from which msscript's code is copied - as published by bernta (github.com/bernta/masterswordclassic)
