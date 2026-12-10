@@ -1763,7 +1763,10 @@ def hd_account_ok(args, install, interactive):
     if state == 'linked':
         LOG.say('  account: %s' % detail)
         return True
-    if not interactive:
+    # Started from the game's menu (--launch) somebody is at the screen even with --yes: the link needs no typing (the
+    # browser opens, the code is shown, the updater waits), so it is offered there; not linked, the textures are skipped
+    # and the game starts again with no error. Anything else without a person to ask stops as before.
+    if not interactive and not getattr(args, 'launch', False):
         raise UpdaterError('the HD textures need a linked havoc9.org account: run '
                            '%s --link first, then --hd' % exe_name())
     print()
@@ -1958,19 +1961,38 @@ def game_running(install):
     return any(os.path.basename(p).lower() == GAME_EXE.lower() for _, p in processes_in(install))
 
 
+GAME_LAUNCHER = 'h9xash.bat' if os.name == 'nt' else 'h9xash.sh'
+
+
+def launch_command(install):
+    """How the game is started again: through its launcher (h9xash.bat, h9xash.sh), as a player starts it, which runs the
+    folder's setup scripts and gives the game its arguments (-game ts, -console, the port). The game's file alone would load
+    the engine's default game folder, which H9XASH has not, and stop with an engine error. Without a launcher: the game's
+    file with -game ts. (command, Windows creation flags), or (None, 0) when neither is there."""
+    launcher = os.path.join(install, GAME_LAUNCHER)
+    if os.path.isfile(launcher):
+        if os.name == 'nt':
+            # its own console window, as a double-click gives it; CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP
+            return [os.environ.get('ComSpec') or 'cmd.exe', '/c', launcher], 0x00000010 | 0x00000200
+        return ['/bin/sh', launcher], 0
+    exe = os.path.join(install, GAME_EXE)
+    if os.path.isfile(exe):
+        return [exe, '-game', 'ts'], (0x00000008 | 0x00000200 if os.name == 'nt' else 0)  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    return None, 0
+
+
 def launch_game(install):
     """Starts the game again from the folder (--launch), apart from this program, which then ends."""
-    exe = os.path.join(install, GAME_EXE)
-    if not os.path.isfile(exe):
-        LOG.say('%s is not in %s: start the game yourself.' % (GAME_EXE, install), 'warn')
+    cmd, flags = launch_command(install)
+    if not cmd:
+        LOG.say('Neither %s nor %s is in %s: start the game yourself.' % (GAME_LAUNCHER, GAME_EXE, install), 'warn')
         return
     if game_running(install):
         LOG.say('The game is still running: it is not started a second time.')
         return
-    LOG.say('Starting the game...')
-    flags = 0x00000008 | 0x00000200 if os.name == 'nt' else 0  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    LOG.say('Starting the game (%s)...' % os.path.basename(cmd[-1] if cmd[-1] != 'ts' else cmd[0]))
     try:
-        subprocess.Popen([exe], cwd=install, creationflags=flags, close_fds=True)
+        subprocess.Popen(cmd, cwd=install, creationflags=flags, close_fds=True)
     except OSError as e:
         LOG.say('The game did not start (%s): start it yourself.' % e, 'warn')
 
