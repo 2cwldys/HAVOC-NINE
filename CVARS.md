@@ -180,16 +180,18 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_ctxmenu` | `1` | the menu of the use key (E) on a player (1): a list of what you can do to him, with a cursor, in place of the exchange offer; greyed rows say why they cannot be chosen. | client library |
 | `cl_h9_faction_place` | (empty) | "": in the middle, as large as at first | client library |
 | `cl_h9_factionwin` | `1` | /faction as a window (1), where the server has it (arp_h9_faction_window); 0: its text menus. | client library |
-| `cl_h9_gatetravel` | `1` | your game goes through the gate of a city into an adventure match of its own (1); 0: it stays on this server. | client library |
+| `cl_h9_gatetravel` | `1` | your game goes through the gate of a city into an adventure match of its own (1), and follows the leader you are tagged to into his own game; 0: it stays on this server. | client library |
 | `cl_h9_gestures` | `1` | the arm moves players' models show with the red laser MG42 (1): on a reload the left hand goes down to the drum and back, then up to the cover and back; when the bipod unfolds or | client library |
 | `cl_h9_gore` | `2` | what you see of a server's gore (2): 0 nothing, 1 blood alone, 2 limbs too. | client library |
 | `cl_h9_gore_dm` | `50` | how long the blood lasts on a map of TS's own deathmatch (its name begins ts_), in percent of its time elsewhere (50: marks and pools 22 seconds, lumps 15). | client library |
+| `cl_h9_gore_gibscale` | `0.5` | the size of a burst head's gibs (1: Half-Life's own) | client library |
 | `cl_h9_gore_headgibs` | `8` | the gibs a burst head throws besides its own pieces (8): a skull, bones and meat. | client library |
 | `cl_h9_gore_log` | `0` | each of its messages in the console (0) | client library |
 | `cl_h9_keys_rally` | `rally` | The key layout while driving: the file ts\h9\keys\&lt;name&gt;.txt. | client library |
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
+| `cl_h9_minimize` | `1` | a "_" on ARP menus and on the faction, bank and rank windows (1): it hides the window, which stays open, and the inventory window shows a strip that brings it back; 0: none, | client library |
 | `cl_h9_muzzlecrack` | `1` | the crack of a weapon fired towards you (1) | client library |
 | `cl_h9_muzzlecrack_dist` | `768` | the distance at which the crack of a weapon fired towards you is gone (768) | client library |
 | `cl_h9_nearmiss` | `1` | rounds that pass close to you whizz on their path (1); 0: TS's own sound | client library |
@@ -246,6 +248,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_vgui_r` | `138` | the red part (0 to 255) of the colour of H9's panels; 138 66 196 is the default purple | client library |
 | `cl_h9_vgui_scale` | `1` | the panels' size (1; the panels are a quarter smaller than they were before 2026-11-05, and 1.33 is that size again) | client library |
 | `cl_h9_vgui_top` | `0` | how far down panels may start, from the top of the screen: 0 for 1.5% of the height (16 px at 1080); TS's own notices stand beneath the panels at the top (0) | client library |
+| `cl_h9_viewlog` | `0` | (no description yet) | client library |
 | `cl_h9_watersounds` | `1` | splashes, blasts in water, and the whizz under water (1) | client library |
 | `cl_h9_watertrails` | `1` | bubbles behind rounds and grenades under water (1) | client library |
 | `cl_h9_weather` | `2` | how much falls (2): 0 no rain or snow, 1 a third of it, 2 all. | client library |
@@ -253,6 +256,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
+| `h9_attach_answer` | (empty) | (no description yet) | server library |
 | `h9_corpse_dm` | `5` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
 | `h9_ctxanim` | `1` | Says that this game library has the contextual animations; ARP_H9Anim looks for it. | server library |
 | `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
@@ -321,6 +325,14 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 AMX Mod X plugins. Each section is one plugin, with the config file that carries its defaults and comments.
 
 ### H9 plugins
+
+#### h9_attachments
+
+`src/h9_attachments.sma`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `h9_attachments` | `1` | 1: /attachment changes the attachments of the held weapon. |
 
 #### h9_community
 
@@ -1016,7 +1028,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 42 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 44 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1042,9 +1054,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_npc_reach` | `0` | How far the use key reaches a salesman or any other NPC over his counter, in units (stock ARP: 100). |
 | `arp_h9_panels` | `0` | 1: a key panel (a func_door of a hand's size that shuts by itself, as the MSR Gate's) moves its gate once a press. |
 | `arp_h9_payday` | `0` | Minutes from one payday to the next, 1 to 1440, real minutes: the HUD's "Payday: 60m" counts them. |
+| `arp_h9_payday_clock` | `0` | 1: paydays fall on the real clock (every arp_h9_payday minutes from midnight UTC), the same moment on every HAVOC 9 server, so the countdown follows a player wherever he goes. |
 | `arp_h9_plaque` | `1` | 1: what a player looks at (a property door, an NPC, a player) says what it is and whose side it is on; 0: stock Apollo RP's text |
 | `arp_h9_plaque_level` | `0` | 1: a player's plaque also has the level and the title of his adventure character ("12 Gunslinger"), on roleplay and on adventure maps. |
 | `arp_h9_toast` | `1` | Apollo RP's [ARP] chat lines as popups over the crosshair, for games that draw H9's panels: 0 chat only, 1 the popup in place of the chat line, 2 both |
+| `arp_h9_zone_hint` | `0` | 1: a terminal without a body (a zone NPC: a ship's terminal and fuel port) is named, with "Press use", only within the use key's reach (100 units). |
 | `arp_hover_message` | `1` | 1: looking at a player shows who he is; 0: it does not |
 | `arp_hud4_type` | `1` | Auxilary HUD This HUD is used for messages such as telling a user they have loaded up on ammo, they can't target something, etc. |
 | `arp_hud_panel` | `1` | 1: Apollo RP's HUD goes as panels to the games that draw them; 0: everyone gets the text HUD |
@@ -1204,22 +1218,24 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Gate
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 3 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Gate.sma`. Config: `arp.cfg`. 4 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_autospawn` | `0` | 1: on roleplay and adventure maps nobody presses Fire to play: he is brought into play as soon as his character is (TS's respawn gate first; not in a round-based mode's wait, not for bots). |
 | `arp_h9_gate` | `0` | 1: the gate works on a map that has a gates.ini. |
 | `arp_h9_gate_wait` | `10` | seconds to stand still before the game leaves |
-| `arp_h9_logoff_spot` | `0` | 1: a character that logs off alive comes back on the same map where it stood (7 days; the gate's arrival and a ship come first). |
+| `arp_h9_logoff_spot` | `0` | 1: a character that logs off alive comes back on the same map where it stood (7 days; the gate's arrival and a ship come first), in the frame it comes into the world, never where it cannot stand. |
 
 #### ARP_H9Guards
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 16 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 20 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_civilians` | `0` | Citizens on foot (msscript): this many walk the map's roam spots, stop to talk to each other and run from a fight; hurting or killing one is a crime against the Proletarians. |
 | `arp_h9_factionai` | `0` | Faction AI (ARP_H9Guards, docs/ARP_GUARDS.txt 3): the base the guards stand on. |
+| `arp_h9_factionai_defend` | `0` | 1: holding fire, it fights back at an enemy who hurt it or its commander (arp.cfg 1) |
 | `arp_h9_factionai_follow_far` | `800` | a follower this far behind is put behind its leader |
 | `arp_h9_factionai_help` | `20` | seconds a member's attacker stays a foe |
 | `arp_h9_guard_chase` | `900` | how far from the post they follow a foe |
@@ -1232,8 +1248,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_guard_respawn` | `300` | seconds before a killed guard is back |
 | `arp_h9_guards` | `0` | Faction guards (ARP_H9Guards, docs/ARP_GUARDS.txt): msscript's soldiers stand beside each recruiting office and at the posts of the map's guards.ini, for the side that holds the place (a siege flip changes it). |
 | `arp_h9_guards_auto` | `1` | guards beside each recruiting office, 0: none |
+| `arp_h9_npc_footing` | `0` | 1: no citizen or soldier comes at a place in water; msscript's citizens and soldiers walk the map's net of points and never step into water or off a ledge, and a roam bot (tsrp_roambots) that stands in deep water is put elsewhere ... |
+| `arp_h9_npc_spread` | `0` | 1: the citizens (msscript's and tsrp_roambots') are dealt out over the towns evenly, and the roam citizens are moved, unseen, from the fullest town to the emptiest. |
 | `arp_h9_patrols` | `0` | soldiers of the holder in each town (arp.cfg 2) |
 | `arp_h9_patrols_every` | `60` | seconds between two looks for fallen patrol soldiers |
+| `arp_h9_patrols_towns` | `0` | 1: each town has its own patrol, arp_h9_patrols soldiers of the side that holds it, who walk the roam spots of that town only; when the town changes hands they walk off and the new holder's come. |
 
 #### ARP_H9Guns
 
@@ -1251,6 +1270,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `arp_h9_homes` | `0` | Home storage (ARP_H9Homes). |
 | `arp_h9_homes_slots` | `48` | The cells of one container. |
+
+#### ARP_H9Logout
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Logout.sma`. Config: `arp.cfg`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_logout_wait` | `0` | Seconds a player stands still in the transporter's light before a disconnect leaves the server (ARP_H9Logout), as before the character screen. |
 
 #### ARP_H9NpcVoices
 
@@ -1297,10 +1324,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ships
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 23 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 34 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `_h9_shippw` | (empty) | (no description yet) |
+| `_h9_shippw_was` | (empty) | (no description yet) |
 | `arp_h9_ships` | `1` | Ships that players own (ARP_H9Ships, docs/ARP_SHIPS.txt): 1: on. |
 | `arp_h9_ships_ambience` | `0` | The quiet air of open space aboard (sounds\h9\space_ambience.wav), everywhere on that map: its volume in percent. |
 | `arp_h9_ships_announce` | `1` | who is told of landings, departures and scuttled ships: 0 nobody, 1 everybody, 2 people near |
@@ -1309,10 +1338,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ships_cruise` | `0` | A flight through open space (ARP_H9Ships, docs\ARP_SHIPS.txt): for so many seconds the engines burn, the ship shakes a little and the stars rush past, and no map changes; at its end the thrusters cut out with a jolt, and the ship ... |
 | `arp_h9_ships_deed_fee` | `5000` | dollars for a new deed |
 | `arp_h9_ships_flight` | `12` | seconds a landing and a take-off last |
+| `arp_h9_ships_flight_sounds` | `0` | 1: a take-off and a landing that fly play their own sound once, from the ship (sound\h9\ship_takeoff.wav and ship_landing.wav), as far as arp_h9_ships_sound_reach carries the engines. |
+| `arp_h9_ships_from_sky` | `0` | 1: where a bay is under the sky, a landing comes down through the sky and a take-off goes up into it, the whole ship over the sky's brush. |
 | `arp_h9_ships_fuel_price` | `250` | dollars for a canister |
 | `arp_h9_ships_fuel_unit` | `10` | fuel in a canister |
 | `arp_h9_ships_impound` | `25000` | dollars for the release of an impounded ship. |
+| `arp_h9_ships_keep_course` | `0` | 1: the central books keep where a ship in open space waits (over an adventure, or the server Join random found) or the course it is on with the time its cruise ends; when it is boarded again it is back there, and a course flies ... |
 | `arp_h9_ships_near` | `3000` | how near that is, in units from a port NPC or a bay |
+| `arp_h9_ships_own_game` | `0` | 1: in a player's own game the terminal says that "Fly to a port" lands at a map of his own game, as no server is open for it, and everybody is told when that landing loads the map. |
+| `arp_h9_ships_password` | `0` | 1: a player's own game that runs his ship in open space gets a password of its own, 16 letters and digits, which havoc9.org gives only to those it lets in through its relay (crew, guests, squad, those who follow him); the ... |
 | `arp_h9_ships_recall_fee` | `5000` | dollars for a recall |
 | `arp_h9_ships_recall_wait` | `180` | seconds until a recalled ship is stashed |
 | `arp_h9_ships_return` | `30` | seconds to stand still for "Return to ship". |
@@ -1320,7 +1354,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ships_scuttle` | `1` | 0 nothing, 1 money for the owner, 2 scrap in the bay |
 | `arp_h9_ships_scuttle_pct` | `10` | per cent of the price that was paid (for 1) |
 | `arp_h9_ships_scuttle_scrap` | `20` | pieces of Ship Scrap (for 2) |
+| `arp_h9_ships_shake` | `100` | How hard the ship shakes while this plugin runs its engines (the countdown before a take-off, the cruise, the slow-down after it) and in the jolt at the end of a cruise, in percent of the game DLL's. |
 | `arp_h9_ships_smuggle` | `1` | the transponder and the police's inspections. |
+| `arp_h9_ships_sound_reach` | `0` | How far a ship's engines are heard, in units: while it lands and takes off, the countdown before a take-off, the cruise and the slow-down after it, and the thrusters cutting out at the end of a cruise. |
+| `arp_h9_ships_space_fuel` | `-1` | The fuel of a trip to open space alone, as landing from orbit takes none (a cruise on to a port or an adventure takes arp_h9_ships_trip_fuel). |
+| `arp_h9_ships_stash_space` | `0` | 1: the Dock Master stashes a ship that is in open space or in orbit at once, for nothing, when nobody uses it; a ship of the central books that this server does not have is fetched first. |
 | `arp_h9_ships_travel` | `1` | ships fly: 0 nowhere, 1 in a player's own game, 2 on a dedicated server too. |
 | `arp_h9_ships_trip_fuel` | `20` | Fuel for a trip, and the seconds from "Leave" to the departure. |
 | `arp_h9_ships_trip_wait` | `10` | seconds from "Leave" to the departure |
@@ -1398,7 +1436,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 32 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 34 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1412,9 +1450,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_hunters_near` | `800` | The way from where one appears to him, in units: at least and at most. |
 | `arp_h9_hunters_wait` | `60` | seconds before a hunt, at five stars again or back on his feet |
 | `arp_h9_law_contraband` | `Smuggler;M61 Grenade;Combat Shielding (Blue)` | more contraband: pieces of item names, ; between them ("Smuggler" holds the Smuggler's Transponder, which a Dock Master installs in a ship: docs\ARP_SHIPS.txt, "THE TRANSPONDER, STEP BY STEP") |
+| `arp_h9_law_contraband_stars` | `0` | Stars of a bounty with the town's holder when a search finds contraband: a patrol's, an NPC cop's, or a search by a member of the side that holds the town where he stands (once a minute at most). |
 | `arp_h9_law_dealers` | `Black Market` | the dealers whose goods are contraband: a piece of their names |
 | `arp_h9_law_fine` | `500` | the fine for each thing |
 | `arp_h9_law_maps` | (empty) | the maps whose shops and dealers count on every map, ; between them; arp.cfg has "h9_tsrp_hive" |
+| `arp_h9_law_player_seize` | `0` | 1: a search by a member of the side that holds the town fines and takes what a patrol's would, as it opens. |
 | `arp_h9_law_take` | `0` | 1: the search takes what it fines for; arp.cfg has 1 |
 | `arp_h9_town_law` | `0` | 1: the faction that holds a town is the law there (section 1); arp.cfg has 1 |
 | `arp_h9_wanted` | `0` | 1: the factions keep bounties |
@@ -1615,7 +1655,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_cops_pro` | `o` | The Proletarians' cop letters (the eight Labor Protection jobs of h9_tsrp_hive hold o). |
-| `arp_h9_doors_autoclose` | `0` | The doors of the towns' faction buildings (every cop property, the Lord Minister's rooms too) shut this many seconds after they came to rest open, unless somebody stands in them. |
+| `arp_h9_doors_autoclose` | `0` | The doors of the towns' state property (the buildings a siege claims, the Lord Minister's rooms too) and siege.ini's autoclose doors shut this many seconds after they came to rest open, unless somebody stands in them. |
 | `arp_h9_holder_doors` | `0` | 1: the cop doors follow the faction that holds the town (its cop letters, its head letters, the town's claimant); under the Ministry ARP's own test decides. |
 | `arp_h9_holder_hire` | `0` | 1: the claimant of a town the Proletarians hold may offer and take back the jobs of arp_h9_cops_pro while he is on team 3. |
 | `arp_h9_holder_hud` | `0` | 1: "Held by: &lt;faction&gt;" (and " (siege)") on the HUD under the Location line. |
@@ -1657,10 +1697,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Uniforms
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 5 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_uniform_sounds` | `0` | 1: a uniform is heard going on and coming off (a rustle and a buckle, an unzip; sound/h9/uniform_on.wav, uniform_off.wav). |
 | `arp_h9_uniforms` | `0` | 1 live, within a second |
 | `arp_h9_uniforms_custom` | `0` | 1: custom clothing (the item of that name in uniforms.ini, sold by the hive's general stores): using it asks for a model's name, and that model is put on whatever the wearer's faction, as a uniform that comes off like the others. |
 | `arp_h9_uniforms_custom_block` | (empty) | more models custom clothing may not put on: names (folders of models/player) split by ";". |
@@ -1848,6 +1889,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `ms_pklevel` | `0` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
 | `ms_serverchar` | `1` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
 | `ms_version` | `NOV2015a` | the version Classic's scripts check themselves against: do not change it | `msscript/src/host/host.cpp` |
+| `msscript_body_hitbox` | `1` | a solid dead body's box over where its bones lie, low, with a margin: what a shot traces against is where it is seen | `msscript/src/plugin/chests.cpp` |
 | `msscript_bodytime` | `150` | seconds the body of a dead monster lies there while something is left on it to take, at least 20 | `msscript/src/plugin/chests.cpp` |
 | `msscript_boss_loot` | `1` | a strike boss's gear on an adventure map. | `msscript/src/plugin/pickups.cpp` |
 | `msscript_botfight` | `1` | 1: RCBot's bots fight the monsters that fight players; 0: they leave them alone | `msscript/src/plugin/botfoes.cpp` |
@@ -1876,6 +1918,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_mutants_not` | `ts_` | &lt;words&gt; (default "ts_") none on a map whose name begins with one of these words, divided by spaces; | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_spot` | `1` | how many of the mutants alive may have come at the same spot; 0: no limit | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_noclip_hide` | `1` | 1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever | `msscript/src/plugin/place.cpp` |
+| `msscript_patrols_alive` | (empty) | (no description yet) | `msscript/src/plugin/guards.cpp` |
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |
 | `msscript_skill_got` | `0` | the answer to msscript_skill for Apollo RP's plugin, not a setting | `msscript/src/plugin/skillset.cpp` |
 | `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |

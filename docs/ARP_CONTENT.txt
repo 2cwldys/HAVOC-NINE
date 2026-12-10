@@ -1341,7 +1341,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
    ARP_SiegeDoors reads, in the same siege.ini: [town <key>]  zone "<the HUD zone of the town, zones.ini's name>"  (the "Held by:" line is shown to a player in that zone; an NPC's town is
    the zones.ini box that holds it); [faction msr|ins|pro]  name "<the Held by: name>"  affiliation "<the plaque's Affiliation: word>"  who "<the Restricted: word of a cop door>"  headwho
    "<the same at the leadership room>"  head "<the letters that open the leadership room, "" for none>"; [doors]  shut "<property internal name or door targetname>"  (repeatable: the holder
-   governs it, a siege does not open it) and  never "<...>"  (repeatable: not governed at all); [names]  property "<internal name>" "<the Ministry's heading>" "<the Insurrection's>"
+   governs it, a siege does not open it),  never "<...>"  (repeatable: not governed at all, never auto-closed) and  autoclose "<...>"
+   (repeatable: arp_h9_doors_autoclose shuts it too, a door with no property included; the towns' state property needs no line); [names]  property "<internal name>" "<the Ministry's heading>" "<the Insurrection's>"
    "<the Proletarians'>"  and  npc "<the NPC's npcs.ini name>" "<msr>" "<ins>" "<pro>"  (each cell 32 characters at most; the Ministry's cell must be the .sql's or npcs.ini's own name, and the
    log says so once at the map start when it is not). A name of [doors] or [names] that matches nothing on the map is said once in the log. A line longer than 254 characters is skipped
    (a comment without a word, any other line with one log line); the line after it is read as usual.

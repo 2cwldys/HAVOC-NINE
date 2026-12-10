@@ -91,8 +91,11 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    ladder's first line is the ladder's heading in the window; without one it says "Ranks". The ranks above come from superiors
    (arp_employ, with the job right) and administrators (arp_setjob). Both can give every rank, whatever the reputation; who has a rank
    that is not in the list cannot change it at a recruiter.
- * INNOCENTS. Whoever's side holds a town protects its people. A Proletarian, player or bot, whom the side does not want, killed by a
-   member in a town it holds and that is not in siege, costs him 5 reputation (arp_h9_ranks_innocent). Every third one
+ * INNOCENTS. Whoever's side holds a town protects its people. A Proletarian, player or bot, whom no side wants (one with a bounty of
+   any side on him is never an innocent, and the killer is paid his own side's bounty as before), a citizen on
+   foot (msscript) or a salesman of the town, killed by a member in a town it holds and that is not in siege, is an unlawful kill: it
+   costs him 5 reputation (arp_h9_ranks_innocent), and a notice in the middle of his screen says his reputation now and how many
+   unlawful kills are left before he is demoted. Every third one
    (arp_h9_ranks_strikes) costs him a rank, and the reputation above it. Reputation stops at 500, whatever a kill gives; a ranks.ini line that needs more is read as 500. From the lowest rank he is dismissed: he is unemployed, his
    reputation is 0, and the side's recruiters do not take him back for 3 days (arp_h9_ranks_days). After 3 days without another
    innocent the count begins again. A superior or an administrator can still take him in.

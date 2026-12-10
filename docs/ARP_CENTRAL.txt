@@ -112,6 +112,11 @@ What a player sees:
   - ts_character (or /characters) opens it again. Picking another character saves the
     one in play and lets it go first.
   - After a map change the character in play is loaded again without asking.
+  - Where a character left a map is in its data as "spot:<map>", with the SHA-256 of the map's
+    file: the next time it comes into play on that map, on any server with that file, it comes
+    out there (arp_h9_logoff_spot; ARP_H9Gate). Places on other maps older than 7 days are
+    taken out at a save. With arp_h9_autospawn 1 the player is brought into play as soon as
+    the character he picks, or had in play, is loaded: no Fire to press.
   - A name and a gender are chosen when a character is made, and the gender stays.
 
 What a map does not know stays in the database as it is: an item it does not have, a job

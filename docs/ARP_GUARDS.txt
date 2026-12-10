@@ -54,7 +54,15 @@ whoever hurt one of its people (ARP_H9Wanted tells ARP_H9Guards of every blow on
 death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_marks_npcs) and RCBot fights it as a guard.
  * PATROLS. arp_h9_patrols free soldiers for each town, of the side that holds it, walk its streets. Every arp_h9_patrols_every seconds
    ARP_H9Guards reads msscript_soldiers_alive and makes up those that fell, at most 4 at a time, at a citizen's roam spot of the town
-   (configs\tsrp_roamspots_<map>.cfg) that no player is within 900 units of.
+   (configs\tsrp_roamspots_<map>.cfg) that no player is within 900 units of. With arp_h9_patrols_towns 1 each town's patrol is its own:
+   ARP_H9Guards counts it by town (msscript_patrols_alive, "town:side:count;..."), sends each one with msscript_patrol <town> <side> <x> <y> <z>
+   and the box of the town's spots, and the soldier walks from spot to spot of that box along the map's net of points instead of its AI's
+   walk about. When the town changes hands ARP_H9Guards sends msscript_patrol_end <town>: the old patrol walks off and goes once nobody sees
+   it, and the new holder's comes at once.
+ * FOOTING AND SPREAD. With arp_h9_npc_footing 1 msscript asks before every step of a soldier or citizen (noise1 ms_guard or ms_civ) where it
+   would stand: not in water over its knees, not over a fall of more than 72 units; its walk turns aside or stops (one already in such water
+   may step anywhere, to get out). No patrol soldier or citizen comes at a roam spot in water. With arp_h9_npc_spread 1 msscript's citizens
+   come in the town with the fewest of them and walk that town's spots only.
  * ORDERS. The use key (E) on a free soldier of one's own side opens its orders (ARP_H9Guards; msscript says arp_h9_soldier_used):
    Follow me / Stop following me, Stay here / Walk about, Hold fire / Engage the enemy (msscript_soldier_order). One that follows keeps close
    and still fights unless it holds fire; farther than arp_h9_factionai_follow_far behind, or out of his sight 6 seconds, it is put behind
@@ -95,3 +103,4 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
    arp_h9_patrols            0           soldiers of the holder in each town (arp.cfg 2)
    arp_h9_patrols_every      60          seconds between two looks for fallen patrol soldiers
    arp_h9_factionai_follow_far 800       a follower this far behind is put behind its leader
+   arp_h9_factionai_defend    0          1: holding fire, it fights back at an enemy who hurt it or its commander (arp.cfg 1)

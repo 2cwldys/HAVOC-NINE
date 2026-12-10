@@ -36,7 +36,7 @@ mg42\, each with a README and build\ scripts) are the worked examples.
       then the weapon's own: pszName, pszViewModel / pszPlayerModel / pszWorldModel (models/h9/), pszPlayerModelSil
       nullptr, pszFireSound, pszAltSound, pszShellModel and iShellSetback, iClip, flFireRate, iFireModes, iCaliber,
       slotCost (what slows its carrier: the speed is the free slots', GetSpeedBySlots), iPrice, zoom and
-      attachments, iAkimboType -1, iSingleType itself; a stance of its own: iHoldChange, iHoldRechange,
+      attachments (attachSupported is also what /attachment offers), iAkimboType -1, iSingleType itself; a stance of its own: iHoldChange, iHoldRechange,
       iHoldFireAnim, iHoldReloadAnim, iIdleAnimHold and animBlockHold[29] (sequence numbers of its v_ model); then
       SetSpartaWeapon(TSW_<NAME>, spread, view kick, recoil, damage). The tables before it (kCaliber, kSlotCost ...)
       stop at 37 on purpose: an H9 row is set whole in its own block.

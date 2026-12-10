@@ -123,6 +123,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
       "Affiliation:" line before the status or after the job. A game of H9's that does not know the plaque (an older client.dll) draws its lines as plain lines of the notice,
       each of which reads on its own ("Owner: State property"). The player's cl_h9_arphud_plaque 0 does the same on a game that has it. arp_h9_plaque 0 is stock Apollo RP: the
       text it always had, no Affiliation line and no plaque.
+    - A TERMINAL WITHOUT A BODY (a zone NPC: a ship's terminal, its fuel port) is named with "Press use" only within the use key's reach, 100 units, with arp_h9_zone_hint 1
+      (arp.cfg). 0 is stock Apollo RP, which names it wherever it is in sight, however far.
     - THE DATA. docs\ARP_CONTENT.txt, section 9, is the properties of H9's two maps (each door by its name in the map; a property has all the doors of its building, which show one
       plaque and share one lock). A door the map did not name cannot be bound by the file.
   * TEAM PLAY (arp_teamplay: 0 in the plugin, 1 as the shipped arp.cfg sets it). With 1 a roleplay map plays on TS's team rules with three teams, which the scoreboard shows as three groups in this order: MIDDLE SEA REPUBLIC (team 1,
@@ -251,7 +253,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 118
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 125
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -324,7 +326,10 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 
   WHAT A JOB PAYS (ARP_PayScale; ORIGIN item 49)
     A salary is the credits a job earns in one minute: a salary of 10 is 600 an hour, and the HUD, /menu and the employment offer say $600/hr. The minutes are added up and go to the BANK
-    together at each payday, every arp_h9_payday minutes (configs\arp\arp.cfg, 60), which the HUD's "Payday: 60m" counts down in real minutes. A character that leaves the server, or is put
+    together at each payday, every arp_h9_payday minutes (configs\arp\arp.cfg, 60), which the HUD's "Payday: 60m" counts down in real minutes. With arp_h9_payday_clock 1 (arp.cfg) the paydays fall on the real clock, every
+    arp_h9_payday minutes from midnight UTC, so every server pays at the same moment and the countdown follows a player between servers and maps.
+    arp_h9_uniform_sounds (arp.cfg 1): uniforms are heard going on and off. arp_h9_law_contraband_stars (arp.cfg 1): contraband a search finds is a star of a bounty too. arp_h9_law_player_seize (arp.cfg 1): a player cop's search fines and takes as a patrol's does. arp_h9_logout_wait (arp.cfg 30, ARP_H9Logout): a player who disconnects stands that long in the transporter's light first, as before the
+    character screen; moving keeps him here. A character that leaves the server, or is put
     aside for another one, gets what was earned until then. If the server crashes, what was earned since the last payday is lost.
     arp_h9_payday 0 is stock Apollo RP: a payday every 60th pass of ARP_Core's loop (60 seconds at the shipped arp_performance 100), counted as "60m", with "/hr" for what one of them pays.
     A job's row in the map's jobs table is its base salary. configs\arp\maps\<map>\pay.ini (else configs\arp\pay.ini), read when the map loads, may give a job another one:
@@ -599,6 +604,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     ARP_H9Gate: the gate of a city into the         arp_h9_gate (0; arp.cfg 1),             0: no gate
     adventure matches (docs\ARP_GATE.txt)           arp_h9_gate_wait (10)                   the seconds to stand still
                                                     arp_h9_logoff_spot (0; arp.cfg 1)       0: no return to the log-off place
+                                                    arp_h9_autospawn (0; arp.cfg 1)         0: Fire to play, as in TS
     ARP_H9Tags: players tagged to a leader go with   arp_h9_tags (0; arp.cfg 1),             0: no tags
     him through gates and transporters              arp_h9_tags_max (7),                    players tagged to one leader
     (docs\ARP_TAGS.txt)                             arp_h9_tags_ask (30)                    seconds the question waits
@@ -620,7 +626,9 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Ships: arp_h9_ships_announce, arp_h9_ships_autostash, arp_h9_ships_clear, arp_h9_ships_deed_fee, arp_h9_ships_flight, arp_h9_ships_fuel_price, arp_h9_ships_fuel_unit,
     arp_h9_ships_impound, arp_h9_ships_near, arp_h9_ships_recall_fee, arp_h9_ships_recall_wait, arp_h9_ships_return, arp_h9_ships_room_wait, arp_h9_ships_scuttle, arp_h9_ships_scuttle_pct,
     arp_h9_ships_scuttle_scrap, arp_h9_ships_smuggle, arp_h9_ships_travel, arp_h9_ships_trip_fuel, arp_h9_ships_trip_wait, arp_h9_ships_cruise,
-    arp_h9_ships_ambience.
+    arp_h9_ships_ambience, arp_h9_ships_flight_sounds (the sounds of a take-off and a landing), arp_h9_ships_sound_reach (how far the engines are heard), arp_h9_ships_shake (how hard they shake the ship), arp_h9_ships_from_sky (landings through the sky), arp_h9_ships_space_fuel (the fuel to open space), arp_h9_ships_stash_space
+    (the Dock Master stashes a ship in space), arp_h9_ships_own_game (the terminal names the player's own game), arp_h9_ships_keep_course (the central books keep
+    where a ship in space waits or goes), arp_h9_ships_password (a ship's own game has a password); docs\ARP_SHIPS.txt.
     Factions and banks: arp_h9_bank_window, arp_h9_faction_models, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
     Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_innocent, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
     arp_h9_ranks_wanted, arp_h9_ranks_window.
@@ -641,7 +649,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Faction turrets: arp_h9_turret_price.
     Faction guards: arp_h9_guards_auto, arp_h9_guard_range, arp_h9_guard_chase, arp_h9_guard_respawn, arp_h9_guard_damage, arp_h9_guard_damage_mode, arp_h9_guard_gunmodel,
     arp_h9_guard_gun, arp_h9_hunters_kind, arp_h9_hunters_ms_share, arp_h9_marks_npcs.
-    Faction AI: arp_h9_factionai_help, arp_h9_patrols, arp_h9_patrols_every, arp_h9_factionai_follow_far. Citizens on foot: arp_h9_civilians. NPCs over a counter: arp_h9_npc_reach. Faction buildings' doors shut by themselves: arp_h9_doors_autoclose.
+    Faction AI: arp_h9_factionai_help, arp_h9_patrols, arp_h9_patrols_every, arp_h9_patrols_towns, arp_h9_factionai_follow_far, arp_h9_factionai_defend. Citizens on foot: arp_h9_civilians.
+    Citizens and soldiers out of the water, over every town: arp_h9_npc_footing, arp_h9_npc_spread. NPCs over a counter: arp_h9_npc_reach. Faction buildings' doors shut by themselves: arp_h9_doors_autoclose.
     Uniforms: arp_h9_uniforms_custom, arp_h9_uniforms_custom_block, arp_h9_uniforms_hide, arp_h9_uniforms_only.
     Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 

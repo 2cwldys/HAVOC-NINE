@@ -1828,3 +1828,29 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
    before\export-mdl_*.png, after\export-mdl_*.png   the generator's PNGs
    before\tsm_panel.spr, tsm_banner.spr, tsm_typing.spr   the originals
    before\make-menu-panel.mjs.orig   the script as it was
+
+ 10. MINIMIZED WINDOWS (client.dll: h9_minimize.h, h9_minimize_calc.h)
+
+ An ARP window that the server opened can be put away without closing it, and brought back from the inventory window.
+
+   WHAT HAS A "_"   The ARP menus (the H9 MENU twin of a text menu: arpvgui_show_menu and h9vgui_show_menu, so the ship
+                    terminal, the gate, the squad, soldier orders, a tag's question, the recruiter...), in the right of their
+                    title's row; and the faction, bank and rank windows, left of their X, framed as the X is and lit under the
+                    mouse as it is. A menu has no cursor of its own: its "_" works with the mouse while the cursor is up (the
+                    inventory or another window of the mouse is open). The command h9_minimize minimizes the newest ARP window or
+                    menu that is up; it is unbound, and Options, Controls lists it as "Minimize the newest ARP window". Notices,
+                    the plaque, the HUD panels and the inventory window itself have none.
+   MINIMIZED        The window is hidden and its server still has it open. A menu's number keys go back to the weapons; the
+                    mouse goes back to the game when no other window of the mouse is open.
+   THE STRIP        Under the inventory window (over it where the screen ends there), while anything is minimized: one button
+                    each, oldest first, with the window's title ("Bank", "ATM", "Faction", "Ranks", a menu's own title). A
+                    press restores that window where it was; a restored menu answers its number keys again. Eight at most;
+                    the ones that do not fit the window's width are not drawn until others are restored.
+   THE SERVER       A minimized window that its server closes (a menu whose time runs out, one answered elsewhere or replaced by
+                    another menu, a window the server closes) goes off the strip. A newer window from the server in the same
+                    place (a new menu, the bank window opened again) is shown as any other, and the minimized one is gone.
+   cl_h9_minimize   1 (saved). 0: no "_", no strip, and whatever was minimized is shown again.
+
+ Tests: reTS\cl_dll\tests\minimize_test.cpp (the cmake target minimize_test): what is on the strip and in what order, a full
+ strip, a new menu in the place of a minimized one, and that the strip's buttons stay inside the width they are given on every
+ screen size.
