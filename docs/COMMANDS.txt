@@ -4712,7 +4712,8 @@
                                  alone; 0: neither. Roleplay and adventure maps
                                  with a sky, not the match modes. Saved
  cl_h9_tts 0|1                   spoken chat (1): when a server has
-                                 h9_texttospeech 1, what players near you say
+                                 h9_texttospeech on (by default on roleplay and
+                                 adventure maps), what players near you say
                                  is read out by your own voices (Windows SAPI;
                                  the browser's in the web client). 0: silence
                                  for you at once (what plays fades out, what
@@ -6638,10 +6639,13 @@
 
  TEXT TO SPEECH  (h9_tts.amxx; h9_tts.cfg sets its cvars; docs\TEXT_TO_SPEECH.txt)
 
- h9_texttospeech           1          1: what a player says in chat is spoken to
+ h9_texttospeech           auto       1: what a player says in chat is spoken to
                                       the players near him, by their own game
                                       (Windows SAPI; the browser's speech in the
-                                      web client). 0: nothing is sent
+                                      web client). 0: nothing is sent. auto: on
+                                      roleplay and adventure maps, off on every
+                                      other, worked out on each map. A 0 or 1 set
+                                      by hand counts on every map
  h9_tts_range              800        units from the speaker out to which a line
                                       is heard: full volume within a quarter of
                                       it, fading to nothing at the range. Walls
@@ -6679,7 +6683,7 @@
                                       what it is saying: its waiting words go, the
                                       words it is at are cut off in the players'
                                       games, these come at once (story dialog)
- h9_texttospeech [0|1]     (command)  in a player's console: prints the state
+ h9_texttospeech [0|1|auto] (command) in a player's console: prints the state
  h9_tts [0|1]                         (the server's switch; whether this game can
                                       speak, _h9tts; whether he hears himself); an
                                       admin with the cvar flag gives 1 or 0 to

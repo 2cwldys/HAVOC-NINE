@@ -111,6 +111,7 @@ new g_pref_depth[MAX_PLAYERS + 1];      // how deep (below 0) or high (above 0) 
 new Float:g_credit[MAX_PLAYERS + 1];    // lines each listener may still be sent at once (up to TTS_LISTENER_BURST); one comes back every TTS_LISTENER_GAP
 new Float:g_credit_at[MAX_PLAYERS + 1]; // when g_credit was last worked out
 new bool:g_roleplay;                    // this map is a roleplay map (roleplay_map), where the talk area decides who hears
+new bool:g_adventure;                   // this map is an adventure (adv_): with h9_texttospeech auto, chat is spoken here too
 new bool:g_have_presence = true;        // h9_presence's natives are bound (native_filter)
 new g_maxplayers;
 
@@ -147,8 +148,10 @@ public plugin_init()
 
 	g_maxplayers = min(get_maxplayers(), MAX_PLAYERS);
 
-	// 1: chat is spoken to the players near the speaker (the default). 0: nothing is sent.
-	g_cv_on       = register_cvar("h9_texttospeech", "1");
+	// 1: chat is spoken to the players near the speaker. 0: nothing is sent. auto (the default): on roleplay and adventure maps,
+	// off on every other; it is worked out again on each map. A 0 or 1 set by hand (a cfg, the console, an admin's command) is
+	// what counts, on every map, until auto is set again.
+	g_cv_on       = register_cvar("h9_texttospeech", "auto");
 	// Units from the speaker out to which a line is heard; the volume fades out to it.
 	g_cv_range    = register_cvar("h9_tts_range", "800");
 	// The most characters of a line that are spoken (8 to 150); a longer one is cut.
@@ -182,6 +185,7 @@ public plugin_init()
 	new map[64];
 	get_mapname(map, charsmax(map));
 	g_roleplay = roleplay_map(map);
+	g_adventure = equali(map, "adv_", 4) != 0;
 
 	g_masked = TrieCreate();
 	g_unmasked = TrieCreate();
@@ -191,6 +195,25 @@ public plugin_init()
 bool:roleplay_map(const name[])
 {
 	return equali(name, "rp_", 3) || equali(name, "tsrp_", 5) || containi(name, "_rp_") != -1 || containi(name, "_tsrp_") != -1;
+}
+
+/// Whether chat is spoken on this map: h9_texttospeech as it was set (0 or 1), or with auto, its default, on roleplay and adventure
+/// maps only
+bool:tts_on()
+{
+	new v[8];
+	get_pcvar_string(g_cv_on, v, charsmax(v));
+	trim(v);
+	if (tts_auto(v))
+	{
+		return g_roleplay || g_adventure;
+	}
+	return str_to_num(v) != 0;
+}
+
+bool:tts_auto(const v[])
+{
+	return !v[0] || equali(v, "auto") || equal(v, "-1");
 }
 
 public plugin_cfg()
@@ -346,7 +369,7 @@ bool:is_masked(const key[])
 
 public cmd_say(id)
 {
-	if (!g_msg || !get_pcvar_num(g_cv_on) || id < 1 || id > g_maxplayers)
+	if (!g_msg || !tts_on() || id < 1 || id > g_maxplayers)
 	{
 		return PLUGIN_CONTINUE;
 	}
@@ -404,23 +427,33 @@ public cmd_tts(id)
 			console_print(id, "[TTS] Only an admin can switch text to speech.");
 			return PLUGIN_HANDLED;
 		}
-		new arg[8];
+		new arg[8], name[32];
 		read_argv(1, arg, charsmax(arg));
-		new on = (equal(arg, "1") || equali(arg, "on")) ? 1 : 0;
-		if (!on && !equal(arg, "0") && !equali(arg, "off"))
-		{
-			console_print(id, "[TTS] Say 1 (or on) to speak chat, 0 (or off) to stop.");
-			return PLUGIN_HANDLED;
-		}
-		set_pcvar_num(g_cv_on, on);
-		new name[32];
 		get_user_name(id, name, charsmax(name));
-		log_amx("[TTS] %s set h9_texttospeech to %d.", name, on);
+		if (equali(arg, "auto"))
+		{
+			set_pcvar_string(g_cv_on, "auto");
+			log_amx("[TTS] %s set h9_texttospeech to auto.", name);
+		}
+		else
+		{
+			new on = (equal(arg, "1") || equali(arg, "on")) ? 1 : 0;
+			if (!on && !equal(arg, "0") && !equali(arg, "off"))
+			{
+				console_print(id, "[TTS] Say 1 (or on) to speak chat, 0 (or off) to stop, auto for roleplay and adventure maps only.");
+				return PLUGIN_HANDLED;
+			}
+			set_pcvar_num(g_cv_on, on);
+			log_amx("[TTS] %s set h9_texttospeech to %d.", name, on);
+		}
 	}
 
-	new v[4];
+	new v[4], sv[8];
 	get_user_info(id, "_h9tts", v, charsmax(v));
-	console_print(id, "[TTS] Server: text to speech is %s (h9_texttospeech %d).", get_pcvar_num(g_cv_on) ? "ON" : "OFF", get_pcvar_num(g_cv_on));
+	get_pcvar_string(g_cv_on, sv, charsmax(sv));
+	trim(sv);
+	console_print(id, "[TTS] Server: text to speech is %s (h9_texttospeech %s%s).", tts_on() ? "ON" : "OFF", sv[0] ? sv : "auto",
+		tts_auto(sv) ? ": on for roleplay and adventure maps" : "");
 	console_print(id, "[TTS] Your game: %s (_h9tts %s). It speaks while cl_h9_tts is not 0 and this machine has a voice.", v[0] == '1' ? "can speak" : "will not speak", v[0] ? v : "0");
 	new kinds[4][] = { "a man's", "a woman's", "a Mech's", "a bot's" };
 	new vflags, model[40];
