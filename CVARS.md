@@ -925,7 +925,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### tsrp_roambots
 
-`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 57 cvars.
+`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 58 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -934,6 +934,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots` | `0` | 1: citizens on this roleplay map [h9_tsrp_newbyzantium and h9_tsrp_hive 1] |
 | `tsrp_roambots_active` | `0` | set by the plugin, not by hand: 1 while citizens run (RCBot reads it) |
 | `tsrp_roambots_admin_flag` | `h` | the admin flags .insurgency and .civilians need; empty: anyone |
+| `tsrp_roambots_by_towns` | `1` | 1: those two follow who holds the towns: a faction that holds none while the other holds one has no bots out (its hunters still come); |
 | `tsrp_roambots_commands` | `1` | 0: .insurgency and .civilians do nothing on this map (for a mapconfig) |
 | `tsrp_roambots_count` | `12` | how many at most; fewer when real players need the slots [h9_tsrp_newbyzantium and h9_tsrp_hive 32] |
 | `tsrp_roambots_debug` | `0` | 1: log placements, refused pickups and dropped weapons |
@@ -1205,10 +1206,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Guards
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 15 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_civilians` | `0` | Citizens on foot (msscript): this many walk the map's roam spots, stop to talk to each other and run from a fight; hurting or killing one is a crime against the Proletarians. |
 | `arp_h9_factionai` | `0` | Faction AI (ARP_H9Guards, docs/ARP_GUARDS.txt 3): the base the guards stand on. |
 | `arp_h9_factionai_follow_far` | `800` | a follower this far behind is put behind its leader |
 | `arp_h9_factionai_help` | `20` | seconds a member's attacker stays a foe |
@@ -1855,6 +1857,8 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |
 | `msscript_skill_got` | `0` | the answer to msscript_skill for Apollo RP's plugin, not a setting | `msscript/src/plugin/skillset.cpp` |
 | `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |
+| `msscript_soldier_disarm` | `35` | percent of the near blows of bare hands or a blade that knock its weapon away | `msscript/src/plugin/guards.cpp` |
+| `msscript_soldier_melee` | `25` | the melee weapon after the guns (TS's number: 25 the knife, 34 the katana); 0: the fists | `msscript/src/plugin/guards.cpp` |
 | `msscript_soldiers_alive` | (empty) | a cvar: "side:count;side:count", the living ones, once a second | `msscript/src/plugin/guards.cpp` |
 | `msscript_soundlog` | `0` | a test tool: 1, every sound a script starts or stops is said on the console | `msscript/src/host/host.cpp` |
 | `msscript_soundreach` | `1` | how far monsters are heard, times the normal reach; 0: as their scripts have it | `msscript/src/host/host.cpp` |

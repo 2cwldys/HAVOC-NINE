@@ -1025,6 +1025,17 @@
      20 seconds. At most 32 bodies are kept this way; then the oldest goes
      (msscript\src\plugin\chests.cpp).
 
+ msscript_boss_loot 0|1   (cvar, default 1)
+     Server cvar: a strike boss's gear on an adventure map. 1 instanced: the
+     final boss's pieces, one for each player rated for that player, lie in its
+     body each its player's alone, and the mini-boss's piece is its killer's;
+     the search window shows another player's piece as an empty cell and
+     refuses it, and on the ground (a body that went before its time) nobody
+     else picks it up. A piece whose player left the server is anyone's.
+     0 shared: anyone takes any piece. A kill's occasional rolled piece off an
+     adventure map is anyone's either way (msscript\src\plugin\pickups.cpp,
+     chests.cpp).
+
  msscript_fuel <percent>   (cvar, default 100)
  msscript_grenades <percent>   (cvar, default 100)
      Server cvars: how often a monster that a player killed has ship fuel, or
@@ -1074,11 +1085,11 @@
      Server cvar: a player loses a weapon that way at most once in this time.
 
  msscript_martial <0|1>   (cvar, default 1)
-     Server cvar, adventure maps: 1, a character's Martial Arts level unlocks
+     Server cvar, adventure and roleplay maps: 1, a character's Martial Arts level unlocks
      the moves of the bare hands. From the start there are the punches, the
      plain kick and the duck kick; at 5 come the uppercut and the spin kick, at
      10 the back kick, at 15 the air kicks, at 25 the flying side kick. 0:
-     every move from the start, as on every other map
+     every move from the start, as on every other map (a match mode)
      (msscript\src\plugin\martial.cpp).
 
  msscript_martial_show
@@ -2331,6 +2342,13 @@
  room the citizens use (the server's slots less real players and
  tsrp_roambots_reserve): the factions first, a slot each in turn, then the
  citizens in what is left, so when people join the citizens leave first.
+ Who holds the towns decides whether they are out (tsrp_roambots_by_towns 1,
+ the default): when the Republic holds a town and the Insurrection none, no
+ bots of the Insurrection are out, and the other way round; when each holds
+ at least one, both are out and fight; towns held by the Proletarians or a
+ player-made faction count for neither, and while any town is in siege both
+ are out. A faction's hunters come for their player all the same. Its bots
+ walk off unseen when it loses its last town and come back when it takes one.
  Each wears a face of its faction's list (tsrp_roambots_msr_models,
  tsrp_roambots_ins_models; with Apollo RP's arp_h9_forcemodel 1, one of
  arp_h9_models_msr or arp_h9_models_ins), the name of its side with a number
@@ -2874,7 +2892,8 @@
    arp_h9_wanted_crime  (cvar, plugin default 100; configs\arp\arp.cfg ships "200")
        What hurting (at most once a second), killing and each of the other crimes put on him. The other crimes count once a minute for the same victim; 0: they are none.
    arp_h9_wanted_civil  (cvar, plugin default 0; configs\arp\arp.cfg ships "750")
-       What killing a Proletarian bot in a town puts on him, with the faction that holds the town. Members of that faction and of the Republic are free of it, and nobody is
+       What killing a Proletarian bot or one of msscript's citizens in a town puts on him, with the faction that holds the town, whoever he is (his own side as
+       arp_h9_wanted_own says, as for a blow on one of its own); nobody is
        wanted for it outside the towns, in a town the Proletarians hold or during a siege. 0: it is no crime.
    arp_h9_wanted_max  (cvar, default 10000; configs\arp\arp.cfg)
    arp_h9_wanted_sink  (cvar, default 100; configs\arp\arp.cfg)
@@ -2984,6 +3003,9 @@
    arp_h9_salesmen_models  (cvar, default the five Proletarian models of the hive's shopkeepers)
        Models a salesman may come back in, separated by ; . Only a salesman whose own model is in the list changes, one time in two. A model the map did not load at its
        start (msscript loads the list's models as the map starts, the value it had then) is not used.
+   arp_h9_civilian_killed <x> <y> <z> <killer>  (the server's console)
+       msscript's word that a player killed one of its citizens on foot there (arp_h9_civilians): ARP_H9Wanted takes it as a Proletarian
+       bot's death (arp_h9_wanted_civil, and an innocent for ARP_H9Ranks). Not for people.
    arp_h9_salesman_killed <npc entity> <killer>  (the server's console)
        msscript's word that a salesman was killed; ARP_H9Wanted gives the five stars. Not for admins.
    arp_h9_shopbuy  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
@@ -3188,6 +3210,15 @@
        arp_h9_factionai. 0: none.
    arp_h9_patrols_every  (cvar, default 60; configs\arp\arp.cfg)
        The seconds between two looks for the patrol soldiers that fell.
+   arp_h9_civilians  (cvar, plugin default 0; configs\arp\arp.cfg ships "12")
+       Citizens on foot (msscript's civilians.cpp, scripts\h9\civilian.script): this many walk the map's roam spots (the Proletarian
+       roambots' configs\tsrp_roamspots_<map>.cfg) in the Proletarians' models, stop now and then, stop to talk when two meet, and run
+       from a blow, a hostile monster or a shot near them, as the salesmen do. They come where nobody sees them; one that falls is made up
+       later elsewhere. Killing one: the town's holder puts arp_h9_wanted_civil on the killer, whoever he is (his own side as
+       arp_h9_wanted_own says, as for a blow on one of its own), and a member of the faction that holds the town in peace has killed an innocent
+       (ARP_H9Ranks: reputation, and a demotion after enough); not outside the towns, in a siege or an insurgency. Hurting one makes the
+       Proletarians' soldiers angry with him a while. They drop nothing. A map with no roam spots has none. msscript_civilians (the
+       server's console) lists them. 0: none.
    arp_h9_factionai_follow_far  (cvar, default 800; configs\arp\arp.cfg)
        The use key (E) on a free soldier of your own side opens its orders: follow me, stay here, walk about, hold fire, engage. One that follows
        and falls this many units behind is put behind its leader. Guards and hunters take no orders.
@@ -3197,6 +3228,17 @@
        The guard posts of the map: where, their side and town, how many guards. msscript_guards lists the soldiers themselves.
    arp_h9_guard_hurt, arp_h9_guard_killed, arp_h9_guard_gone  (the server's console)
        msscript tells Apollo RP that a player hurt or killed a soldier, or that a hunter gave up. Not for people.
+   msscript_soldier_weapons_msr, _ins, _pro  (msscript cvars, defaults "", "", "22")
+       The weapons of the soldiers of the Republic, the Insurrection and any other side, as TS's weapon numbers ("5,22", or the bots'
+       "5:3,22:2"), at most 4, the first in their hands. "": the bots' own (tsrp_roambots_msr_weapons, tsrp_roambots_insurgent_weapons). Read
+       when a map starts. A soldier fires each with its own sound, burst and stance, one-handed or two-handed.
+   msscript_soldier_melee  (msscript cvar, default 25)
+       The melee weapon a soldier takes after its guns, as TS's number (25 the combat knife, 34 the katana, 35 the seal knife), when its
+       loadout has none. 0: its fists. Each gun carries its magazine (TS's) times one plus the loadout's spare magazines ("5:3": the M4A1
+       with 3 spare); a soldier out of rounds puts it away and takes the next: the rifle, then the pistol, then the blade, then its fists.
+   msscript_soldier_disarm  (msscript cvar, default 35)
+       The percent of the blows of a player's bare hands or blade, from near, that knock a soldier's weapon out of its hands: it lies on the
+       ground for anybody to take (two minutes), and the soldier takes its next one; with none left it fights with its fists. 0: never.
  WHAT ITS NPCs SAY (docs\TEXT_TO_SPEECH.txt, 3f).
    arp_h9_npcvoice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        The spoken lines of salesmen, bankers, doctors and recruiters (ARP_H9NpcVoices). 1: they greet, thank and remark with the lines of configs\arp\npc_lines.txt; the players near read them
@@ -4390,6 +4432,13 @@
  cl_h9_arpfeed 0|1               what Apollo RP tells you (its [ARP] lines) in
                                  the event log at the bottom left (1); 0: in
                                  the chat. H9's client.dll; saved
+ cl_h9_log_keys 0|1              PgUp and PgDn look back through the event log at
+                                 the bottom left (1): PgUp shows older lines a page
+                                 at a time (the first press brings back the newest
+                                 if they had faded), PgDn newer ones, and PgDn at the
+                                 newest ends it; untouched for 20 seconds it ends by
+                                 itself. 100 lines are kept. 0: the keys keep their
+                                 binds (+lookup, +lookdown). H9's client.dll; saved
  cl_h9_charnames 0|1|2           the scoreboard on roleplay and adventure maps:
                                  the name of the character (1), the player's
                                  name behind it as well (2), the player's name
@@ -4587,6 +4636,14 @@
  cl_h9_gore_headgibs <count>    the gibs a burst head throws besides its own
                                  pieces (8): a skull, bones and meat. 0 none, at
                                  most 16. Saved. H9's client.dll
+ cl_h9_npc_gait 0|1              a soldier or other creature in a TS player
+                                 model that walks or runs with a weapon in its
+                                 hand: its legs walk and its upper body holds
+                                 the weapon as a player's does (TS's aim pose of
+                                 the weapon's grip; a knife or a katana held
+                                 ready), instead of walking with its arms at its
+                                 sides (1, the default). 0: as the server plays
+                                 it. Saved. H9's client.dll
  cl_h9_weather 0|1|2             how much falls (2): 0 no rain or snow, 1 a third
                                  of it, 2 all. So for the sand of a sandstorm.
                                  Fog and clouds are the server's and
@@ -6044,6 +6101,13 @@
                                       citizens in the same slots [cfg 3]
  tsrp_roambots_ins_count   0          bots of the Insurrection, the same
                                       [cfg 3]
+ tsrp_roambots_by_towns    1          1: those two follow who holds the
+                                      towns: a faction that holds none
+                                      while the other holds one has no
+                                      bots out (its hunters still come);
+                                      both out while each holds one, or
+                                      while a town is in siege. 0: always
+                                      out
  tsrp_roambots_msr_models  RepuTengu:m;reputengu_dust:m;reputengu_soot:m;reputengu_mud:m;repuheavy_pack:m;RepuHeavyM:m;repuheavy_fem:f;repuheavy_fem_pack:f
                                       the Republic's bots' faces, as
                                       tsrp_roambots_models (with

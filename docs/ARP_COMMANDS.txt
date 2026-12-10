@@ -351,6 +351,7 @@
                 attackers are their side's foes); arp_h9_factionai_help 20 (seconds); arp_h9_patrols 2 (soldiers of the holder in each town),
                 arp_h9_patrols_every 60; arp_h9_factionai_follow_far 800 (E on your side's free soldier: follow me, stay here, walk about, hold
                 fire, engage; a follower this far behind is put behind you). arp_h9_soldier_used is msscript's, not for people. docs\ARP_GUARDS.txt, 3.
+   Citizens     arp_h9_civilians 12 (msscript's citizens on foot walk the roam spots, talk, run from fights; killing one is killing a Proletarian bot: arp_h9_civilian_killed, the server's console, msscript's word). docs\ARP_GUARDS.txt.
    NPCs' words  arp_h9_npcvoice 1 (Salesmen, bankers, doctors and recruiters speak the lines of npc_lines.txt. 0: they say nothing); arp_h9_npcvoice_idle 150 (seconds between remarks).
                 The server's console: arp_h9_npcvoice_show (who has which voice), arp_h9_npcvoice_say <npc entity> <word>, arp_h9_npcvoice_reload. docs\TEXT_TO_SPEECH.txt, 3f.
                 arp_h9_travel, the server's console: the adventure plugin's word before an exit changes the map, not for people.

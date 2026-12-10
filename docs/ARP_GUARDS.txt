@@ -17,8 +17,12 @@ of it off: arp_h9_guards 0 in configs\arp\arp.cfg (and arp_h9 0, which holds eve
  * WHOSE. A post pinned with side serves that side. An office's post serves the side the office recruits for (under arp_h9_holder_recruit
    the holder of its town). Any other post serves the holder of the town it stands in: its town word, else the town whose zone box holds it.
    A post in no town and with no side has no guards. When a town changes hands the guards of its posts take the new side and its model.
- * WHAT THEY WEAR. A player-made faction's model (its leader's choice), else one of the side's list: arp_h9_models_msr, _ins, _pro. A gun
-   model in the hand (arp_h9_guard_gunmodel, arp_h9_guard_gun). They stand to shoot: a TS player model has no running fire.
+ * WHAT THEY WEAR. One of the side's list: arp_h9_models_msr, _ins, _pro (msscript loads up to six of each list, picked at random, as the
+   map starts). A player-made faction's soldiers wear its leader's model only when it is one of those loaded; else a Proletarian one. Their
+   weapons are their side's loadout (msscript_soldier_weapons_*, else the bots' own: the Republic the M4A1 and the Glock 20, the Insurrection
+   the AK-47 and the Glock 20); a near blow of bare hands or a blade may knock one away (msscript_soldier_disarm), then they take the next,
+   and fight with their fists when none is left. Out of rounds they take the next too: the rifle, the pistol, a blade
+   (msscript_soldier_melee), the fists. The weapon's model is in the hand (arp_h9_guard_gunmodel, arp_h9_guard_gun). They stand to shoot: a TS player model has no running fire.
  * WHOM THEY SHOOT. Of another side: the other one of the Republic and the Insurrection; a side at war with theirs; the side that besieges
    a town of theirs, or whose town they besiege. Whoever their side wants on sight: the Republic and the Insurrection from the bounty at which
    their bots attack (arp_h9_wanted_attack), a player-made faction from four stars, their own people too. For 20 seconds whoever hurt one of
@@ -55,6 +59,9 @@ death is a bounty with its side, as a guard's. It carries the red mark (arp_h9_m
    Follow me / Stop following me, Stay here / Walk about, Hold fire / Engage the enemy (msscript_soldier_order). One that follows keeps close
    and still fights unless it holds fire; farther than arp_h9_factionai_follow_far behind, or out of his sight 6 seconds, it is put behind
    him. It stops following when he dies or leaves. Guards and hunters take no orders. Someone of another side is told it takes no orders from him.
+ * CITIZENS. Beside the soldiers, arp_h9_civilians citizens on foot walk the map's roam spots (msscript's civilians.cpp): they stop now
+   and then, stop to talk when two meet, and run from a fight as the salesmen do. Killing one is killing a Proletarian bot (the town
+   holder's bounty, an innocent for the holder's own members); hurting one angers the Proletarians' soldiers. msscript_civilians lists them.
  * The server's console (msscript): msscript_soldier <side> <x> <y> <z> [count] ["model"] puts free soldiers somewhere;
    msscript_soldiers_clear [side] takes them away; msscript_guards lists them with the guards.
 
