@@ -1692,7 +1692,14 @@ static void Cmd_Guards()
 // pickups.cpp: a soldier's body drops nothing
 bool MSGuards_IsSoldier(CMSMonster *pMonster)
 {
-	return pMonster && pMonster->pev->noise1 && !strcmp(STRING(pMonster->pev->noise1), GD_MARK);
+	if (!pMonster)
+		return false;
+	if (pMonster->pev->noise1 && !strcmp(STRING(pMonster->pev->noise1), GD_MARK))
+		return true;
+	// a faction soldier that died before it was taken up (within a second of a map's or a story's spawn)
+	std::string Name = pMonster->m_ScriptName.c_str();
+	std::replace(Name.begin(), Name.end(), '\\', '/');
+	return !stricmp(Name.c_str(), FA_SCRIPT);
 }
 
 void MSGuards_Register()

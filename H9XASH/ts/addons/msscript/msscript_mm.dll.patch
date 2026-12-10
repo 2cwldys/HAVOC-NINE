@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2443264 bytes
-SHA256        : 29B342BF5ADC9CAE8DA8A6671FBF1B2C5E872E6A62A4D32D93CD208F7408BF5F
+Size          : 2444800 bytes
+SHA256        : 2FCB3F094851F0CFCCB6F34F7094217E8D98B18DC04D4FA241F96DE44A40D7D2
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -143,6 +143,6 @@ History
     msscript_soldier_order makes it follow a player (put behind him when farther than arp_h9_factionai_follow_far or out of his sight
     for 6 s), stay, walk about again, disengage or engage. msscript_soldier and msscript_soldiers_clear make and remove them; the cvar
     msscript_soldiers_alive counts the living of each side. msscript_guards lists them, with where each stands. guards_calc.h: the count's text and the group's
-    places, with their checks. plugin\pickups.cpp: a map's msscript_side key. The msscript_mm.dll beside this note is this build.
+    places, with their checks. plugin\pickups.cpp: a map's msscript_side key; a faction soldier killed before it is taken up drops nothing either. The msscript_mm.dll beside this note is this build.
 
-    msscript_mm.dll MD5 : 26082b62d0c2f661e5008b6ab79f1d91
+    msscript_mm.dll MD5 : ab8e3cd725bf3a3c44afb13030207822
