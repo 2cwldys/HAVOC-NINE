@@ -129,6 +129,6 @@ History
     its walks and the persons' eyes lent to the hunters; the floor is learned for them where the mutants do not learn it.
     plugin\pickups.cpp: a soldier's death drops nothing and gives the killer nothing. plugin\plugin.cpp: the module's map start, end,
     think and commands. plugin\selftest.h: guards_calc.h's checks. The server's console: msscript_guards.
-    Built, not installed: the msscript_mm.dll beside this note is still item 20's; Size and SHA256 above are this build's.
+    The msscript_mm.dll beside this note is this build.
 
     msscript_mm.dll MD5 : 110bde468d5a1027b6706a764a2150ec

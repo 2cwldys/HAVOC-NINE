@@ -91,13 +91,15 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
                                   the adventure plugin's (noise1 ms_guard, its side
                                   in team) that hurt it, and a faction's bot the
                                   soldiers of the sides it is hostile to, never
-                                  one of its own side. Built, not installed: not
-                                  in the DLL this note describes (CHANGE 23 at the
-                                  end, below)
+                                  one of its own side (this build's diff against the
+                                  build before is the last below)
 
-Size   : 499200 bytes
-SHA256 : 367C3071C6C22BFA6B9BA9FBEEBF5C6A0DD73A9ED9BDA067E7D72D96C2ED214D
-Built  : 2026-12-08 21:09, from the eighteen patches as rcbot-patch\src now has them. The build before it
+Size   : 501248 bytes
+SHA256 : AE0E64880F6A9A70DAC8BAC60EBD14C33EF834A1B0B18B1DEBD4DDD50B58FB35
+Built  : 2026-12-09, from the nineteen patches as rcbot-patch\src now has them. The build before it
+         (2026-12-08 21:09, 499200 bytes, SHA256
+         367C3071C6C22BFA6B9BA9FBEEBF5C6A0DD73A9ED9BDA067E7D72D96C2ED214D, the eighteen patches) is kept as
+         rcbot_mm.dll.bak_pre_soldiers beside this one in rcbot-patch\; the build before that
          (2026-12-08 06:34, 498688 bytes, SHA256
          4B572CC3C9AC8D279826A74568EBE06F0DB304C5DD9EF96D97267ADF6063DAF4, the seventeen patches) is kept as
          rcbot_mm.dll.bak_pre_sides beside this one in rcbot-patch\; the build before that
@@ -7137,10 +7139,8 @@ diff --git a/dlls/bot.cpp b/dlls/bot.cpp
  
  	if (pEntity == RoamAttacker())
 
-CHANGE 23, built, not installed (README.txt, CHANGE 23): against the source of the build above, the eighteen patches.
-The build of the nineteen patches (2026-12-09, 501248 bytes, SHA256
-AE0E64880F6A9A70DAC8BAC60EBD14C33EF834A1B0B18B1DEBD4DDD50B58FB35, MD5 347fd0050158fc7ef6365f34eb613e4a) is
-D:\temp\rcbot23\dlls\HPB_bot___Win32_MetaMod_Release\rcbot_mm.dll; the rcbot_mm.dll beside this note is still the build above.
+CHANGE 23 (README.txt, CHANGE 23): against the source of the build before, the eighteen patches. The rcbot_mm.dll beside this
+note is the build of the nineteen patches (2026-12-09, 501248 bytes, MD5 347fd0050158fc7ef6365f34eb613e4a).
 
 diff --git a/dlls/bot.cpp b/dlls/bot.cpp
 --- a/dlls/bot.cpp

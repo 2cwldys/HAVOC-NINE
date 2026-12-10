@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "248b554e5fcc5aca35ede94b74895e177862f7f5deeb0a1955f3beb7b47fdcb4",
+      "sha256": "cf5f42254a39e2de4acede04283d9fb0fc86e2301fccf77748e0972013c7e4b4",
       "note": "build 1.71"
     },
     {
@@ -299,7 +299,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "7c2c8b173842369ef123cde8d01d9bf9dc53ed491b33a0343307d852ed1b5dc8",
+      "sha256": "51eeed08f35548c3370373e8b598f3113fee3f29db5e5320f7200332c3e0aa0c",
       "note": "build 1.71"
     },
     {
@@ -335,13 +335,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "91c03527c4a72e40ebc5e7a087e6d790e2e5bb85bdf611880512bd1f5e979539",
+      "sha256": "428b56a203de434a1844026e50712b4284b724d329533d62deed480865a75ad7",
       "note": "build 1.71"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "367c3071c6c22bfa6b9ba9fbeebf5c6a0dd73a9ed9bda067e7d72d96c2ed214d",
+      "sha256": "ae0e64880f6a9a70dac8bac60ebd14c33ef834a1b0b18b1debd4ddd50b58fb35",
       "note": "build 1.71"
     },
     {
