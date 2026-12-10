@@ -49,6 +49,7 @@
 #include <meta_api.h>
 #include <string>
 #include <vector>
+#include <algorithm>
 #include "lurkers.h"
 #include "guards_calc.h"
 
@@ -80,6 +81,8 @@ extern DLL_GLOBAL bool g_fInPrecache;
 #define GD_STRUCK 15.0f		// seconds one who hurt a hunter is its foe
 #define GD_PATH 48
 #define GD_FOES 128
+#define GD_LOOKS 6			// models of each side precached on a map
+#define GD_ARPCFG "addons/amxmodx/configs/arp/arp.cfg"
 
 enum
 {
@@ -178,12 +181,41 @@ static bool FileThere(const char *pszPath)
 	return true;
 }
 
-// A model list of Apollo RP's (arp_h9_models_msr...): folder names under models/player, divided by ; , or spaces
+// A setting of Apollo RP's arp.cfg, as the file has it: for the server's first map, whose precache comes before Apollo RP registers its cvars
+static std::string ArpCfgValue(const char *pszName)
+{
+	int Size = 0;
+	byte *pFile = LOAD_FILE_FOR_ME((char *)GD_ARPCFG, &Size);
+	if (!pFile)
+		return "";
+	std::string Text((const char *)pFile, Size), Value;
+	FREE_FILE(pFile);
+	size_t Len = strlen(pszName), At = 0;
+	while (At < Text.size())
+	{
+		size_t End = Text.find('\n', At);
+		if (End == std::string::npos)
+			End = Text.size();
+		if (!Text.compare(At, Len, pszName) && At + Len < End && (Text[At + Len] == ' ' || Text[At + Len] == '\t'))
+		{
+			size_t Open = Text.find('"', At + Len), Close = Open == std::string::npos ? Open : Text.find('"', Open + 1);
+			if (Close != std::string::npos && Close < End)
+				Value = Text.substr(Open + 1, Close - Open - 1);
+		}
+		At = End + 1;
+	}
+	return Value;
+}
+
+// A model list of Apollo RP's (arp_h9_models_msr...): folder names under models/player, divided by ; , or spaces. The cvar's value, or arp.cfg's
+// while the cvar is not there yet
 static std::vector<std::string> ListedModels(const char *pszCvar)
 {
 	std::vector<std::string> List;
-	std::string Now;
-	for (const char *p = CvarText(pszCvar, "");; p++)
+	std::string Now, Text = CvarText(pszCvar, "");
+	if (Text.empty())
+		Text = ArpCfgValue(pszCvar);
+	for (const char *p = Text.c_str();; p++)
 	{
 		if (!*p || *p == ';' || *p == ',' || *p == ' ')
 		{
@@ -952,8 +984,11 @@ void MSGuards_MapStart()
 	static const char *s_Lists[3] = {"arp_h9_models_msr", "arp_h9_models_ins", "arp_h9_models_pro"};
 	for (int l = 0; l < 3; l++)
 	{
+		// GD_LOOKS of the list, picked at random, so that a long list does not fill the engine's table of models
 		std::vector<std::string> List = ListedModels(s_Lists[l]);
-		for (size_t i = 0; i < List.size(); i++)
+		for (size_t i = List.size(); i > 1; i--)
+			std::swap(List[i - 1], List[RANDOM_LONG(0, (int)i - 1)]);
+		for (size_t i = 0; i < List.size() && s_Models[l].size() < GD_LOOKS; i++)
 		{
 			if (Precached(List[i]) || !FileThere(List[i].c_str()))
 			{
@@ -965,7 +1000,11 @@ void MSGuards_MapStart()
 			s_Models[l].push_back(List[i]);
 		}
 	}
-	std::string Gun = CvarText("arp_h9_guard_gun", "models/p_ak47.mdl");
+	std::string Gun = CvarText("arp_h9_guard_gun", "");
+	if (Gun.empty())
+		Gun = ArpCfgValue("arp_h9_guard_gun");
+	if (Gun.empty())
+		Gun = "models/p_ak47.mdl";
 	if (FileThere(Gun.c_str()))
 	{
 		PRECACHE_MODEL((char *)STRING(ALLOC_STRING(Gun.c_str())));
@@ -1098,11 +1137,18 @@ static void Cmd_Shot()
 			continue;
 		edict_t *pVictim = LivePlayer(Him);
 		if (!pVictim || Him != S.Target || (pVictim->v.origin - pBody->pev->origin).Length() > CvarNum("arp_h9_guard_range", 1200) * 2)
+		{
+			ALERT(at_console, "msscript: soldier #%d's round on %d is not counted (%s)\n", Me, Him, !pVictim ? "no living player" : Him != S.Target ? "not its foe" : "too far");
 			return;
-		if (CvarNum("arp_h9_guard_damage_mode", 0) != 0)
-			MSHost_PlayerTakeDamage(pVictim, pBody->pev, pBody->pev, Damage(), DMG_BULLET);
-		else
+		}
+		bool Plain = CvarNum("arp_h9_guard_damage_mode", 0) == 0;
+		float Before = pVictim->v.health;
+		if (Plain)
 			MSHost_PlayerHurt(pVictim, pBody->pev, pBody->pev, Damage(), DMG_BULLET);
+		else
+			MSHost_PlayerTakeDamage(pVictim, pBody->pev, pBody->pev, Damage(), DMG_BULLET);
+		ALERT(at_console, "msscript: soldier #%d hits %s for %.0f (%s): hp %.0f -> %.0f\n", Me, STRING(pVictim->v.netname), Damage(), Plain ? "a player's shot" : "a monster's blow",
+			  Before, pVictim->v.health);
 		return;
 	}
 }
@@ -1125,12 +1171,32 @@ static void Cmd_Guards()
 		soldier_t &S = s_Men[i];
 		CMSMonster *pBody = BodyOf(S);
 		edict_t *pTarget = S.Target ? INDEXENT(S.Target) : NULL;
-		const char *pszWho = S.Post ? UTIL_VarArgs("post %d.%d", S.Post, S.Slot + 1) : UTIL_VarArgs("hunter of %d", S.Hunted);
-		if (pBody)
-			SERVER_PRINT(UTIL_VarArgs("  #%d %s, side %d: %s, hp %.0f, %.0f from its place, target %s, %s\n", pBody->entindex(), pszWho, S.Side, s_StateName[S.State], pBody->pev->health,
-									  (pBody->pev->origin - S.Home).Length(), pTarget ? STRING(pTarget->v.netname) : Fighting(pBody) ? "a monster" : "none", S.Wears.c_str()));
+		char szWho[32];
+		if (S.Post)
+			_snprintf(szWho, sizeof(szWho) - 1, "post %d.%d", S.Post, S.Slot + 1);
 		else
-			SERVER_PRINT(UTIL_VarArgs("  %s, side %d: dead, back in %.0f s once unseen\n", pszWho, S.Side, max(S.Until - gpGlobals->time, 0.0f)));
+			_snprintf(szWho, sizeof(szWho) - 1, "hunter of %d", S.Hunted);
+		szWho[sizeof(szWho) - 1] = 0;
+		if (pBody)
+		{
+			// the foes of its side's list that are in play, within arp_h9_guard_range, and in its sight
+			int Ids[GD_FOES], n = MSGuard_Foes(CvarText("arp_h9_guard_foes", ""), S.Side, Ids, GD_FOES), nListed = 0, nNear = 0, nSeen = 0;
+			float Range = CvarNum("arp_h9_guard_range", 1200);
+			for (int f = 0; f < n; f++)
+				if (CBaseEntity *pFoe = Foe(Ids[f]))
+				{
+					nListed++;
+					if ((pFoe->pev->origin - pBody->pev->origin).Length() > Range)
+						continue;
+					nNear++;
+					nSeen += Sees(pBody->pev->origin + Vector(0, 0, 28), EyesOf(pFoe), pBody->edict());
+				}
+			SERVER_PRINT(UTIL_VarArgs("  #%d %s, side %d: %s, hp %.0f, %.0f from its place, target %s, foes %d listed %d near %d seen, %s\n", pBody->entindex(), szWho, S.Side,
+									  s_StateName[S.State], pBody->pev->health, (pBody->pev->origin - S.Home).Length(),
+									  pTarget ? STRING(pTarget->v.netname) : Fighting(pBody) ? "a monster" : "none", nListed, nNear, nSeen, S.Wears.c_str()));
+		}
+		else
+			SERVER_PRINT(UTIL_VarArgs("  %s, side %d: dead, back in %.0f s once unseen\n", szWho, S.Side, max(S.Until - gpGlobals->time, 0.0f)));
 	}
 }
 
