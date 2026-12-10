@@ -387,7 +387,7 @@ REM they stay loaded and do nothing there. Its configs (configs\arp\), models\ar
 REM sound\arp come along. Upstream's own plugins-arp.ini and modules.ini are not
 REM installed. Built by a plain build.bat, by "build.bat all" and by "build.bat apollo".
 set "ARP_SRC=%SRC%apollo-rp\base"
-set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Vault ARP_H9Chars ARP_H9NpcVoices ARP_H9Trash ARP_H9Stories ARP_H9Fountains ARP_H9Travel ARP_H9Beam ARP_H9Gate ARP_H9Tags ARP_H9Shielding ARP_H9Turrets ARP_H9Guards ARP_H9Cloak ARP_H9SpawnGuard ARP_H9Ranks ARP_H9CombatLog ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Logout ARP_H9Anim ARP_H9Wanted ARP_H9Switch"
+set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Vault ARP_H9Chars ARP_H9NpcVoices ARP_H9Trash ARP_H9Stories ARP_H9Fountains ARP_H9Travel ARP_H9Beam ARP_H9Gate ARP_H9Tags ARP_H9Shielding ARP_H9Turrets ARP_H9Guards ARP_H9Cloak ARP_H9SpawnGuard ARP_H9Ranks ARP_H9CombatLog ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Logout ARP_H9Stuck ARP_H9Anim ARP_H9Wanted ARP_H9Switch"
 set "BUILD_ARP="
 if "%~1"=="" set "BUILD_ARP=1"
 for %%a in (%*) do (

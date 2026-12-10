@@ -171,6 +171,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_ck_notice","0"},
 	{"arp_h9_combatlog","0"},
 	{"arp_h9_opendoor","0"},
+	{"arp_h9_stuck","0"},
 	// the rest only shape an addition whose switch is above
 	{"arp_h9_central_debug",H9OFF_DETAIL},
 	{"arp_h9_combatlog_bank",H9OFF_DETAIL},
@@ -271,6 +272,8 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_enlist","0"},
 	{"arp_h9_enlist_kit",H9OFF_DETAIL},
 	{"arp_h9_ranks","0"},
+	{"arp_h9_ranks_mutant","0"},
+	{"arp_h9_ranks_boss","0"},
 	{"arp_h9_ranks_wanted",H9OFF_DETAIL},
 	{"arp_h9_ranks_enemy",H9OFF_DETAIL},
 	{"arp_h9_ranks_soldier",H9OFF_DETAIL},
@@ -298,6 +301,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_wanted_again",H9OFF_DETAIL},
 	{"arp_h9_wanted_attack",H9OFF_DETAIL},
 	{"arp_h9_wanted_civil",H9OFF_DETAIL},
+	{"arp_h9_wanted_civil_people","0"},
 	{"arp_h9_wanted_crime",H9OFF_DETAIL},
 	{"arp_h9_wanted_for",H9OFF_DETAIL},
 	{"arp_h9_wanted_hit",H9OFF_DETAIL},
@@ -337,6 +341,9 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_tax_percent",H9OFF_DETAIL},
 	{"arp_h9_trade_range",H9OFF_DETAIL},
 	{"arp_h9_trade_timeout",H9OFF_DETAIL},
+	{"arp_h9_stuck_time",H9OFF_DETAIL},
+	{"arp_h9_stuck_combat",H9OFF_DETAIL},
+	{"arp_h9_stuck_cooldown",H9OFF_DETAIL},
 	// mends a fault of stock Apollo RP (a map's zones and trigger_multiple doors): it stays
 	{"arp_h9_zonefix",H9OFF_DETAIL}
 }
