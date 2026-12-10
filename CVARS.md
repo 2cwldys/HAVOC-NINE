@@ -187,6 +187,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_muzzlecrack` | `1` | the crack of a weapon fired towards you (1) | client library |
 | `cl_h9_muzzlecrack_dist` | `768` | the distance at which the crack of a weapon fired towards you is gone (768) | client library |
 | `cl_h9_nearmiss` | `1` | rounds that pass close to you whizz on their path (1); 0: TS's own sound | client library |
+| `cl_h9_npc_gait` | `1` | (no description yet) | client library |
 | `cl_h9_ownweapons` | `1` | your own weapon models: with a server's custom hands on (h9_customhands), a models\v_*.mdl of your own that is not the stock file is drawn in place of the server's hands copy (1, saved); | client library |
 | `cl_h9_racefx` | `1` | 0: none of the cars' effects below are drawn. | client library |
 | `cl_h9_racefx_debug` | `0` | 1: once a second, what the effects see (cars this frame, marks kept, the dark sprite, a car's bytes) | client library |
@@ -1009,7 +1010,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 41 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 42 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1032,6 +1033,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_itemicon_max` | `64` | 64 live, for the next pack |
 | `arp_h9_itemicon_scale` | `0.6` | 0.6 live, for the next pack |
 | `arp_h9_itemmodels` | `0` | 1 0 live, 1 at the next map |
+| `arp_h9_npc_reach` | `0` | How far the use key reaches a salesman or any other NPC over his counter, in units (stock ARP: 100). |
 | `arp_h9_panels` | `0` | 1: a key panel (a func_door of a hand's size that shuts by itself, as the MSR Gate's) moves its gate once a press. |
 | `arp_h9_payday` | `0` | Minutes from one payday to the next, 1 to 1440, real minutes: the HUD's "Payday: 60m" counts them. |
 | `arp_h9_plaque` | `1` | 1: what a player looks at (a property door, an NPC, a player) says what it is and whose side it is on; 0: stock Apollo RP's text |
@@ -1828,6 +1830,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `ms_serverchar` | `1` | Classic's, for its scripts; msscript's own code does not read it | `msscript/src/host/host.cpp` |
 | `ms_version` | `NOV2015a` | the version Classic's scripts check themselves against: do not change it | `msscript/src/host/host.cpp` |
 | `msscript_bodytime` | `150` | seconds the body of a dead monster lies there while something is left on it to take, at least 20 | `msscript/src/plugin/chests.cpp` |
+| `msscript_boss_loot` | `1` | a strike boss's gear on an adventure map. | `msscript/src/plugin/pickups.cpp` |
 | `msscript_botfight` | `1` | 1: RCBot's bots fight the monsters that fight players; 0: they leave them alone | `msscript/src/plugin/botfoes.cpp` |
 | `msscript_central` | `0` | set by Apollo RP's plugin, not by hand: 1 while the characters are HAVOC 9's central ones | `msscript/src/plugin/central.cpp` |
 | `msscript_central_got` | `0` | the answer to the msscript_central commands for Apollo RP's plugin, not a setting | `msscript/src/plugin/central.cpp` |

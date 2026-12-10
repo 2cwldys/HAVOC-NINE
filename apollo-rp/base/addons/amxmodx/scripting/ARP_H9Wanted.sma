@@ -791,6 +791,24 @@ rank_kill(by,id)
 	callfunc_end()
 }
 
+soldier_revenge(id)
+{
+	new who = pev(id,pev_dmg_inflictor)
+	if(who <= get_maxplayers() || !pev_valid(who))
+		return
+	static mark[10]
+	pev(who,pev_noise1,mark,9)
+	new side = pev(who,pev_team)
+	if(!equal(mark,"ms_guard") || !side_keeps(side) || !bounty_of(id,side))
+		return
+
+	new title[40]
+	side_title(side,title,39)
+	bounty_set(id,side,0)
+	ARP_ClientPrint(id,"%s has had its revenge: its bounty on you is gone.",title)
+	wanted_publish()
+}
+
 public EventDeath()
 {
 	new by = read_data(1),id = read_data(2)
@@ -800,6 +818,11 @@ public EventDeath()
 	g_Held[id] = false
 	g_HeldBy[id] = 0
 	g_HeldLaw[id] = false
+
+	// H9: one of msscript's soldiers killed him (ARP_H9Guards: noise1 ms_guard, team its side), which the death message names as nobody: the
+	// blow's maker is his last damage's inflictor. As a bot of its faction, that faction's bounty on him is gone
+	if((by < 1 || by > get_maxplayers()) && person(id))
+		soldier_revenge(id)
 
 	if(by < 1 || by > MAX_PLAYERS || by == id || !is_user_connected(by))
 		return

@@ -171,6 +171,8 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_patrols",H9OFF_DETAIL},
 	{"arp_h9_patrols_every",H9OFF_DETAIL},
 	{"arp_h9_civilians",H9OFF_DETAIL},
+	{"arp_h9_npc_reach",H9OFF_DETAIL},
+	{"arp_h9_doors_autoclose",H9OFF_DETAIL},
 	{"arp_h9_factionai_follow_far",H9OFF_DETAIL},
 	{"arp_h9_claim_secs",H9OFF_DETAIL},
 	{"arp_h9_cops_pro",H9OFF_DETAIL},

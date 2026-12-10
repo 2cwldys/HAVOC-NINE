@@ -107,6 +107,9 @@ new Float:g_CameWake[MAX_PLAYERS + 1]
 new g_Sprite
 new g_MsgGo
 new Float:g_RingAt
+// the transporter's field standing at the gate at all times: the violet sprite of ARP_H9Beam's light, animated by the game (env_sprite)
+new const g_FieldSprite[] = "sprites/h9_beam.spr"
+new bool:g_FieldPrecached
 new const g_MenuName[] = "ARP_H9Gate_Menu"
 
 public plugin_precache()
@@ -114,6 +117,33 @@ public plugin_precache()
 	arpvgui_precache()
 	gates_load()
 	g_Sprite = precache_model("sprites/white.spr")
+	if(g_Has && h9_cfg_num("arp_h9_gate",0) && file_exists(g_FieldSprite))
+	{
+		precache_model(g_FieldSprite)
+		g_FieldPrecached = true
+	}
+}
+
+// The field: an env_sprite of the beam's sprite at the gate, its frames run by the game, added light over it. The sprite faces the viewer, so it stands as a
+// column of violet light from every side
+field_make(const Float:at[3])
+{
+	if(!g_FieldPrecached)
+		return 0
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"env_sprite"))
+	if(!pev_valid(ent))
+		return 0
+	set_pev(ent,pev_model,engfunc(EngFunc_AllocString,g_FieldSprite))
+	set_pev(ent,pev_framerate,10.0)
+	set_pev(ent,pev_rendermode,kRenderTransAdd)
+	set_pev(ent,pev_renderamt,190.0)
+	set_pev(ent,pev_rendercolor,Float:{255.0,255.0,255.0})
+	set_pev(ent,pev_scale,0.9)
+	set_pev(ent,pev_spawnflags,1)
+	engfunc(EngFunc_SetOrigin,ent,at)
+	dllfunc(DLLFunc_Spawn,ent)
+
+	return ent
 }
 
 public plugin_init()
@@ -154,6 +184,7 @@ public plugin_init()
 	maps_scan()
 	g_Ent = ARP_RegisterNpc(g_Name,g_At,g_Angle,"","_Gate",1)
 	set_task(GLOW_EVERY,"Glow",GLOW_TASK,_,_,"b")
+	field_make(g_At)
 }
 
 public ARP_Init()
@@ -283,7 +314,8 @@ maps_scan()
 		if(len < 9 || !equali(name,"adv_",4) || !equali(name[len - 4],".bsp"))
 			continue
 		name[len - 4] = 0
-		if(g_MapNum >= GATE_MAPS || strlen(name) > 39)
+		// a test map (adv_test, adv_signal_test: _test in its name) is no adventure to offer
+		if(g_MapNum >= GATE_MAPS || strlen(name) > 39 || containi(name,"_test") != -1)
 			continue
 
 		new at = g_MapNum

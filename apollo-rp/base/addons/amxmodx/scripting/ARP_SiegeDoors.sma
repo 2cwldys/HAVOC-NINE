@@ -167,6 +167,9 @@ new g_Here[MAX_PLAYERS + 1]
 new g_DoorProp[SD_ENTS]
 new g_DoorFlag[SD_ENTS]
 new g_DoorTurns[SD_ENTS]
+new Float:g_DoorShut[SD_ENTS][3]	// a rotating door's angles shut, as the map made it (the auto-close tells it open by them)
+new Float:g_DoorOpenAt[SD_ENTS]	// since when it stands open at rest, 0: it does not (the auto-close)
+new p_AutoClose
 new g_PropKind[SD_PROPS + 1]
 new g_PropTown[SD_PROPS + 1]
 new g_PropFlag[SD_PROPS + 1]
@@ -255,6 +258,10 @@ public plugin_init()
 	p_Siege = register_cvar("arp_h9_siege_doors","0")
 	p_Scope = register_cvar("arp_h9_siege_doors_scope","0")
 	p_Close = register_cvar("arp_h9_siege_doors_close","0")
+	// arp_h9_doors_autoclose: the doors of the towns' faction buildings (every cop property, the Lord Minister's rooms too) shut that many seconds after they came to
+	// rest open, unless a living player stands in them; 0: they keep the map's own behaviour (stock)
+	p_AutoClose = register_cvar("arp_h9_doors_autoclose","0")
+	set_task(1.0,"sd_AutoClose",SD_TASK_BEAT + 1,_,_,"b")
 	p_Holder = register_cvar("arp_h9_holder_doors","0")
 	p_Names = register_cvar("arp_h9_holder_names","0")
 	p_Hud = register_cvar("arp_h9_holder_hud","0")
@@ -929,6 +936,8 @@ sd_map_doors(Num,Doors)
 
 			g_DoorProp[Ent] = Prop
 			g_DoorTurns[Ent] = c
+			entity_get_vector(Ent,EV_VEC_angles,g_DoorShut[Ent])
+			g_DoorOpenAt[Ent] = 0.0
 
 			for(new i;i < g_ListNum;i++)
 				if(equali(g_ListName[i],Tn))
@@ -1253,6 +1262,63 @@ public ARP_H9_SiegeChanged(const town[],on,const why[])
 	}
 	else
 		sd_pass_start(t)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the auto-close
+
+// Once a second: a door of a cop property (a faction's building of a town, the Lord Minister's rooms among them) that has stood open at rest for
+// arp_h9_doors_autoclose seconds, with nobody in it, is used once, which shuts it. A brush door is open when its origin is off its shut place, a rotating one when
+// its angles are off the map's; one still moving waits. A door that shuts by itself first is simply seen shut
+public sd_AutoClose()
+{
+	new Secs = get_pcvar_num(p_AutoClose)
+	if(Secs < 1 || !g_Built)
+		return
+
+	new By = sd_presser(-1)
+	if(!By)
+		return
+
+	new Float:Now = get_gametime(),Float:Org[3],Float:Vel[3],Float:Ang[3],bool:Open
+	for(new e = 1;e < SD_ENTS;e++)
+	{
+		if(!g_DoorProp[e] || !is_valid_ent(e))
+			continue
+
+		entity_get_vector(e,EV_VEC_origin,Org)
+		if(g_DoorTurns[e])
+		{
+			entity_get_vector(e,EV_VEC_avelocity,Vel)
+			entity_get_vector(e,EV_VEC_angles,Ang)
+			Open = floatabs(Ang[0] - g_DoorShut[e][0]) + floatabs(Ang[1] - g_DoorShut[e][1]) + floatabs(Ang[2] - g_DoorShut[e][2]) > 1.0
+		}
+		else
+		{
+			entity_get_vector(e,EV_VEC_velocity,Vel)
+			Open = vector_length(Org) > 1.0
+		}
+
+		if(!Open || vector_length(Vel) > 0.0)
+		{
+			g_DoorOpenAt[e] = 0.0
+			continue
+		}
+		if(g_DoorOpenAt[e] == 0.0)
+		{
+			g_DoorOpenAt[e] = Now
+			continue
+		}
+		if(Now - g_DoorOpenAt[e] < float(Secs))
+			continue
+		// a rotating door's origin says nothing of how far it turned: its box where it stands is where it is
+		if(g_DoorTurns[e])
+			Org[0] = Org[1] = Org[2] = 0.0
+		if(sd_player_near(e,Org))
+			continue
+
+		g_DoorOpenAt[e] = 0.0
+		force_use(By,e)
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the close-up pass

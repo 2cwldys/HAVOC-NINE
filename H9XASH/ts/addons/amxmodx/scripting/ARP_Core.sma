@@ -159,6 +159,7 @@ new p_Welcome[3]
 new p_HoverMessage
 new p_H9ItemHover	// H9: arp_h9_itemhover, 1 gives the look-at line of a dropped item (GetMsg), 0 none
 new p_Toast	// H9: arp_h9_toast, 0 chat as stock, 1 [ARP] chat lines as popups over the crosshair, 2 both (H9_Toast)
+new p_H9NpcReach	// H9: arp_h9_npc_reach, how far the use key reaches any NPC over a counter (0: stock ARP's 100, or what its plugin wrote)
 new p_H9Plaque	// H9: arp_h9_plaque, 1 says what a property door, an NPC and a player is when it is looked at (GetMsg, H9_Plaque*), 0 is stock ARP's text
 new p_H9Teamplay	// H9: arp_teamplay, 1 asks for team play on a roleplay map: TS's team rules, three teams, a player's team from his job (H9_TeamsPrecache, ARP_TS)
 new p_H9TeamplayOn	// H9: arp_teamplay_on, set by ARP_TS: 1 while TS reports ARP's three teams on this map (H9_TeamsLive)
@@ -1121,6 +1122,8 @@ public plugin_precache()
 	// (from the access letters), whether it is locked and whether the player may use it. A game that draws the HUD as panels (arp_hud4_type 2) gets a plaque
 	// panel, every other game the text with an Affiliation line. 0 is stock ARP's text.
 	p_H9Plaque = register_cvar("arp_h9_plaque","1")
+	// H9: the use key reaches an NPC (a salesman behind his counter) this far, or as far as its own plugin wrote (fuser4), whichever is more; 0: stock ARP
+	p_H9NpcReach = register_cvar("arp_h9_npc_reach","0")
 	p_H9PlaqueLevel = register_cvar("arp_h9_plaque_level","0")
 	register_srvcmd("arp_h9_level","H9_CmdLevel")
 	// H9: 1 sends the HUD as a panel to the games that draw it, 0 sends everyone the text HUD; the seconds before a HUD that
@@ -3066,7 +3069,7 @@ public client_PreThink(id)
 
 	static Classname[33],Data[3]
 
-	// H9: an NPC behind a counter is reached from further away: its plugin wrote how far into fuser4
+	// H9: an NPC behind a counter is reached from further away: arp_h9_npc_reach for any, or how far its plugin wrote into fuser4
 	if(!Index && entity_get_int(id,EV_INT_button) & IN_USE && !(entity_get_int(id,EV_INT_oldbuttons) & IN_USE))
 	{
 		get_user_aiming(id,Index,Body,400)
@@ -3076,7 +3079,7 @@ public client_PreThink(id)
 		else
 		{
 			entity_get_string(Index,EV_SZ_classname,Classname,32)
-			if(!equal(Classname,g_NpcClassname) || get_entity_distance(id,Index) > floatround(entity_get_float(Index,EV_FL_fuser4)))
+			if(!equal(Classname,g_NpcClassname) || get_entity_distance(id,Index) > max(floatround(entity_get_float(Index,EV_FL_fuser4)),get_pcvar_num(p_H9NpcReach)))
 				Index = 0
 		}
 	}
@@ -3724,6 +3727,34 @@ H9_IsSoldier(Index)
 	return equal(Mark,"ms_guard") && entity_get_float(Index,EV_FL_health) > 0.0
 }
 
+// H9: whether an entity is one of msscript's living citizens on foot (civilians.cpp marks its noise1 ms_civ)
+H9_IsCitizen(Index)
+{
+	static Mark[10]
+	entity_get_string(Index,EV_SZ_noise1,Mark,9)
+
+	return equal(Mark,"ms_civ") && entity_get_float(Index,EV_FL_health) > 0.0
+}
+
+// A citizen: his name, his health of its most, his role (a laborer) and his affiliation (the Proletarians)
+H9_PlaqueCitizen(Index)
+{
+	static Name[33],Affil[96]
+	entity_get_string(Index,EV_SZ_netname,Name,32)
+	if(!Name[0])
+		copy(Name,32,"Citizen")
+
+	new Health = floatround(entity_get_float(Index,EV_FL_health),floatround_ceil)
+	new Most = max(floatround(entity_get_float(Index,EV_FL_max_health),floatround_ceil),Health)
+
+	g_PlaqueNum = 0
+	H9_PlaqueAdd(HUDK_PLAQUE,"%s",Name)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Health: %d / %d",Health,Most)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Role: Laborer")
+	H9_TeamAffiliation(ARP_H9_TEAM_PROLETARIAN,Affil,95)
+	H9_PlaqueAdd(HUDK_PLAQUE_TAG,"Affiliation: %s",Affil)
+}
+
 // A soldier: its name, its health of its most, what it does (a guard at a post, a hunter, a soldier) and its side
 H9_PlaqueSoldier(Index)
 {
@@ -3855,6 +3886,15 @@ H9_PlaquePlayer(Viewer,Index)
 	// in a disguise too: it is the player's own
 	if(g_H9Level[Index] >= 0 && get_pcvar_num(p_H9PlaqueLevel))
 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Level: %d %s",g_H9Level[Index],g_H9LevelTitle[Index])
+
+	// a medic (a job with the medical letter) sees how he is: his health, and whether he needs healing
+	if(Viewer != Index && (g_Access[Viewer] & H9_AccessMask(g_MedicalAccessCvar)) && is_user_alive(Index))
+	{
+		new Health = get_user_health(Index)
+		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Health: %d / 100",Health)
+		if(Health < 100)
+			H9_PlaqueAdd(HUDK_PLAQUE_WARN,"Needs healing")
+	}
 
 	if(Cover)
 		H9_TeamAffiliation(Cover,Affil,95)
@@ -4455,6 +4495,23 @@ GetMsg(id,Index)
 			format(Message,127,"%s^nPress use (default e) to talk",Name)
 
 			UTIL_ARP_ClientPrint(id,"%s",Message)
+		}
+	}
+	// H9: a citizen on foot of msscript: as a soldier is shown
+	else if(H9_IsCitizen(Index))
+	{
+		if(Panel)
+		{
+			H9_PlaqueCitizen(Index)
+			H9_PlaqueSend(id)
+
+			g_PlaqueKey[id] = Index
+			g_PlaqueAt[id] = get_gametime()
+		}
+		else
+		{
+			entity_get_string(Index,EV_SZ_netname,Name,32)
+			UTIL_ARP_ClientPrint(id,"%s^nRole: Laborer^nHealth: %d",Name[0] ? Name : "Citizen",floatround(entity_get_float(Index,EV_FL_health),floatround_ceil))
 		}
 	}
 	// H9: a faction soldier or guard of msscript, as a player is shown, with its health

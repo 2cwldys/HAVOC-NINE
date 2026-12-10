@@ -3210,6 +3210,12 @@
        arp_h9_factionai. 0: none.
    arp_h9_patrols_every  (cvar, default 60; configs\arp\arp.cfg)
        The seconds between two looks for the patrol soldiers that fell.
+   arp_h9_doors_autoclose  (cvar, plugin default 0; configs\arp\arp.cfg ships "5")
+       The doors of the towns' faction buildings (every cop property of ARP_SiegeDoors, the Lord Minister's rooms too) shut this many seconds
+       after they came to rest open, unless a living player stands in one. A door that shuts by itself sooner does. 0: the map's own behaviour.
+   arp_h9_npc_reach  (cvar, plugin default 0; configs\arp\arp.cfg ships "180")
+       How far the use key reaches a salesman or any other NPC of Apollo RP over his counter, in units, or as far as the NPC's own plugin
+       says (a port's), whichever is more. 0: stock ARP (100).
    arp_h9_civilians  (cvar, plugin default 0; configs\arp\arp.cfg ships "12")
        Citizens on foot (msscript's civilians.cpp, scripts\h9\civilian.script): this many walk the map's roam spots (the Proletarian
        roambots' configs\tsrp_roamspots_<map>.cfg) in the Proletarians' models, stop now and then, stop to talk when two meet, and run

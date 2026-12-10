@@ -6,6 +6,8 @@
 #include <ApolloRP_H9Siege>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Cloak>
+#define ARPVGUI_PAGED
+#include <ApolloRP_VGui>
 
 #pragma dynamic 32768
 
@@ -75,9 +77,14 @@ new bool:g_FoesOn,Float:g_PatrolNext
 new g_Spots,Float:g_SpotAt[GU_SPOTS][3],g_SpotTown[GU_SPOTS][16]
 new g_HuntLeft[MAX_PLAYERS + 1][2]  // msscript's hunters still after a player, of the Republic [0] and the Insurrection [1]
 
+// H9's panels (ApolloRP_VGui): the soldiers' orders are a panel as Apollo RP's other menus are
+public plugin_precache()
+	arpvgui_precache()
+
 public plugin_init()
 {
 	register_plugin("ARP - H9 Guards","1.0","HAVOC 9")
+	arpvgui_init("arpguard")
 
 	// 1: msscript's soldiers guard the recruiting offices and the posts of guards.ini, and may hunt the wanted (arp_h9_hunters_kind). 0: none (stock Apollo RP)
 	p_On = register_cvar("arp_h9_guards","0")
@@ -707,7 +714,7 @@ orders_show(id)
 	menu_additem(menu,g_OrderStay[id] ? "Walk about" : "Stay here","2")
 	menu_additem(menu,g_OrderEngaged[id] ? "Hold fire" : "Engage the enemy","3")
 	menu_setprop(menu,MPROP_EXITNAME,"Close")
-	menu_display(id,menu,0)
+	arpvgui_menu_display(id,menu,"arpguard.orders","Soldier: your orders","OrdersPick")
 }
 
 public OrdersPick(id,menu,item)

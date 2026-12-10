@@ -637,7 +637,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Faction turrets: arp_h9_turret_price.
     Faction guards: arp_h9_guards_auto, arp_h9_guard_range, arp_h9_guard_chase, arp_h9_guard_respawn, arp_h9_guard_damage, arp_h9_guard_damage_mode, arp_h9_guard_gunmodel,
     arp_h9_guard_gun, arp_h9_hunters_kind, arp_h9_hunters_ms_share, arp_h9_marks_npcs.
-    Faction AI: arp_h9_factionai_help, arp_h9_patrols, arp_h9_patrols_every, arp_h9_factionai_follow_far. Citizens on foot: arp_h9_civilians.
+    Faction AI: arp_h9_factionai_help, arp_h9_patrols, arp_h9_patrols_every, arp_h9_factionai_follow_far. Citizens on foot: arp_h9_civilians. NPCs over a counter: arp_h9_npc_reach. Faction buildings' doors shut by themselves: arp_h9_doors_autoclose.
     Uniforms: arp_h9_uniforms_custom, arp_h9_uniforms_custom_block, arp_h9_uniforms_hide, arp_h9_uniforms_only.
     Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 
