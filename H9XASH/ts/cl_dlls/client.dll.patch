@@ -25,8 +25,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 01:28 is both targets (item 95)
                 the build of 2026-12-09 02:18 is both targets (item 96)
                 the build of 2026-12-09 21:44 is both targets, 21:51 target client alone (items 102 and 103)
-Size          : 2460672 bytes
-SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
+                the build of 2026-12-10 01:29 is target client alone (items 104 and 105)
+Size          : 2477568 bytes
+SHA256        : F3896E35AABADAA669CEBABA43012EDE89C4C166B2AB725F05C376A9ED3E386A
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
