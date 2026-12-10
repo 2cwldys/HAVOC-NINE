@@ -33,6 +33,9 @@ public EventMenuDisplay(Name[],Data[],Len)
 	get_mapname(Map,7)
 	if(!equali(Map,"adv_",4))
 		ARP_AddMenuItem(id,"Jobs on this map","MenuJobs")
+	// the attachments of the weapon in his hands (h9_attachments, while its cvar h9_attachments is on)
+	if(cvar_exists("h9_attachments") && get_cvar_num("h9_attachments"))
+		ARP_AddMenuItem(id,"Weapon attachments","MenuAttachments")
 	ARP_AddMenuItem(id,"Commands","MenuCommands")
 
 	// a handler's return value is the event's veto: a non-zero one stops the core showing the menu it has just been given
@@ -44,6 +47,9 @@ public MenuInventory(id)
 
 public MenuJobs(id)
 	client_cmd(id,"arp_joblist")
+
+public MenuAttachments(id)
+	client_cmd(id,"attachment")
 
 public MenuCommands(id)
 	client_cmd(id,"arp_help")

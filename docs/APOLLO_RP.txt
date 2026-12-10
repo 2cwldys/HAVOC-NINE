@@ -227,8 +227,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
      off. cl_h9_arphud_list says what the game holds and why. A player on any other client is a TEXT HUD in arp_hudstate.
   3. With content: /items and /menu show their entries, each NPC opens its menu, as H9 panels with cl_h9_arpvgui 1 and as
      text menus with 0 (the other H9 panels unchanged), and h9_vgui 0 on the server gives text menus to everyone.
-  3a. arp_menu (or say /menu) opens the ARP Client Menu with four entries: Inventory (runs say /items), My money and job (a chat
-     line with wallet, bank, job, salary and the payday), Jobs on this map (arp_joblist) and Commands (arp_help). Leaving the
+  3a. arp_menu (or say /menu) opens the ARP Client Menu: Inventory (runs say /items), My money and job (a chat
+     line with wallet, bank, job, salary and the payday), Jobs on this map (arp_joblist; not on an adventure map), Weapon
+     attachments (the /attachment menu of the weapon in your hands, while h9_attachments is on) and Commands (arp_help). Leaving the
      game and joining again brings the items back (say /items), and /items lists what was bought at a shop NPC.
   4. Earn money, leave and join again: it is there. Change the map: it is still there.
   5. Identity, on a COPY of the database: after the proof arp_ids holds the authid with the account; set one arp_users
