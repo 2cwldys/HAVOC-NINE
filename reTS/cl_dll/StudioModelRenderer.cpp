@@ -1900,6 +1900,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 			// H9: the body out of view has still stepped the gait this frame; the self-shadow pass does not again
 			if (m_bH9Body)
 				IEngineStudio.PlayerInfo(m_nPlayerIndex)->renderframe = m_nFrameCount;
+			m_pPlayerInfo = NULL; // H9: the next model drawn (the view model among them) is set up as no player's
 			return false;
 		}
 
@@ -1907,7 +1908,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		(*m_pStudioModelCount)++; // render data cache cookie
 
 		if (m_pStudioHeader->numbodyparts == 0)
+		{
+			m_pPlayerInfo = NULL;
 			return true;
+		}
 	}
 
 	m_pPlayerInfo = IEngineStudio.PlayerInfo(m_nPlayerIndex);

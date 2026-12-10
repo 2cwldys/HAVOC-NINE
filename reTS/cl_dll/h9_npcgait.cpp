@@ -142,7 +142,10 @@ const Seqs* SeqsOf(model_t* m, const studiohdr_t* hdr)
 }
 } // namespace
 
-void H9NpcGait_Init() { s_cvOn = CVAR_CREATE("cl_h9_npc_gait", "1", FCVAR_ARCHIVE); }
+void H9NpcGait_Init()
+{
+	s_cvOn = CVAR_CREATE("cl_h9_npc_gait", "1", FCVAR_ARCHIVE); // a creature in a TS player model that walks with a weapon holds it with its upper body (0: as the server plays it)
+}
 
 void H9NpcGait_NoteEntity(const cl_entity_t* ent)
 {

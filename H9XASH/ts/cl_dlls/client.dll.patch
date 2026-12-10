@@ -1697,3 +1697,23 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     player models carry the split). This build also has mp.dll item 46's ts_gun.cpp (a holster clears the grip). Not seen in a game.
 
     client.dll MD5 : e134fee7fa901433907fd9574e65dbc4
+
+104. The search plaque comes back (2026-12-10, after item 103)
+
+    h9_windows_calc.h, tests/windows_test.cpp: the "press use to search" bar returns to its place when the inventory window that pushed
+    it closes. Desk::Decide sent a pushed panel home only when it was one of the HUD's; the plaque is a note, so it kept the offset it
+    was pushed to. A note now goes home too once the room is free. windows_test checks it (297 checks: a note pushed by a window is back
+    at its own box 120 frames after the window closes; the old rules fail it). This build also has StudioDrawPlayer forgetting the player it
+    was drawing (m_pPlayerInfo) when it culls one or draws one with no body parts, and the cl_h9_npc_gait comment that
+    tools\gen_cvar_index.py reads.
+
+    client.dll MD5 : 2ce77ae722ee736e2660d821607a1764
+
+105. Chat bubbles stand over the group arrow (2026-12-10, after item 104)
+
+    h9_chatbubble.cpp: the box over a speaker rises above sprites/h9_tag.spr (TAG_SPRITE, half height 16 at scale 1; ARP_FactionMarks'
+    arp_tag_arrow over a player tagged to a group, ARP_H9Tags) as it does over the typing sprite, the wanted stars and the red mark: the
+    arrow's entity is noted per player slot in H9ChatBubble_NoteEntity and forgotten in InitHUDData. Not seen in a game. The build of
+    item 104.
+
+    client.dll MD5 : 2ce77ae722ee736e2660d821607a1764
