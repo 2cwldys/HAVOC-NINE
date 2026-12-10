@@ -91,7 +91,7 @@ What it is drawn on
                                          ground (0 off: drawn as baked, 1 on, between: part of it)
   h9_nr_ground               1           snow, water and sand that lie on the ground and on glass in the weather,
                                          where the sky is over them (0 off, 1 on)
-  h9_nr_wetmodels            1           snow and water on people and creatures who are out in the weather (0 off, 1 on)
+  h9_nr_wetmodels            1           snow, water and sand on people and creatures who are out in the weather (0 off, 1 on)
 
 The whole picture
 

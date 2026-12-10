@@ -435,7 +435,8 @@ CONTENTS
      What     every character has a storage of 32 cells at the banks and ATMs, the same one at each of them.
      You see  "Your storage" in the bank's and the ATM's window or menu. It opens beside your inventory. Two players at one terminal each see their own, and nobody else can
               get at it: no search, no patrol, no death. A central character has it on every central server.
-     Switch   arp_h9_vault (plugin 0, arp.cfg 1), arp_h9_vault_slots (32).
+              Each stack stays on the cell you put it on, after a reconnect and on another server (arp_h9_vault_cells).
+     Switch   arp_h9_vault (plugin 0, arp.cfg 1), arp_h9_vault_slots (32), arp_h9_vault_cells (plugin 0, arp.cfg 1).
 
 5. TEAMS, DOORS AND THE WORLD
 -----------------------------
@@ -773,6 +774,7 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_combatlog_skills   3                      3                      live, when it is paid
   arp_h9_vault              0                      1                      live
   arp_h9_vault_slots        32                     32                     live, when it is opened
+  arp_h9_vault_cells        0                      1                      live
 
   THE LARGE PARTS have their switches in their own guides: ships docs\ARP_SHIPS.txt, factions ARP_FACTIONS.txt, bounties,
   patrols and the law of a town ARP_WANTED.txt, the central database ARP_CENTRAL.txt, sieges ARP_SIEGE.txt.

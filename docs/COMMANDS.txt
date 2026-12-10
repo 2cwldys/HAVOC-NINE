@@ -2626,6 +2626,10 @@
    arp_h9_zone_hint  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: a terminal without a body (a zone NPC: a ship's terminal, its fuel port) is named with "Press use" only within the use key's reach, 100 units. 0: stock ARP, which
        names it wherever it is in sight, however far.
+   arp_h9_zone_face  (cvar, plugin default 0; configs\arp\arp.cfg ships 50)
+       A terminal without a body (a ship's terminal, its fuel port) is named with "Press use", and the use key works it, only while the
+       player faces it within this many degrees of where he looks, so one near and in sight through a doorway beside or behind him (a
+       ship's engine room) is not. 0: stock ARP, any way he faces.
    arp_h9_level <player> <level> "<title>"  (the server's console; the adventure plugin gives it)
        What the player's character has reached, for the plaque. -1: no character in play. With the player alone it prints what is known.
    arp_h9_zonefix  (cvar, default 1; configs\arp\arp.cfg; the zones are read from the file's line when the map loads, so a change needs a map change)
@@ -2863,6 +2867,10 @@
        1: where a bay is under the sky, a landing begins and a take-off ends with the whole ship over the sky's brush (4096 units over the pad at
        most), so it comes down through the sky and goes up into it. A bay with no sky over it is as before. 0: the flight begins and ends under
        the sky, as high as there is room (1400 units at most). The game DLL reads it (reTS\dlls\h9_subbsp.cpp).
+   arp_h9_ships_ramp  (cvar, plugin default 0; configs\arp\arp.cfg ships "2")
+       Seconds the ramp of a ship that has come down into a bay (what its BSP places only while docked and is a fixed wall) takes to
+       slide out of the hull onto the pad, with the sound of a door. It is solid once it is out, and whoever stands there is set on top.
+       0: it is there at once. At most 10. The game DLL reads it (reTS\dlls\h9_subbsp.cpp, mp.dll item 51).
    arp_h9_ships_stash_space  (cvar, plugin default 0; configs\arp\arp.cfg ships "0": a ship that is away is fetched for the fee)
        1: "Stash it" at the Dock Master for a ship in open space or in orbit: stashed at once, for nothing, when nobody uses it (a ship of the central books that this
        server does not have is fetched first). 0: such a ship is recalled for arp_h9_ships_recall_fee.
@@ -3173,6 +3181,9 @@
        Nobody else can open, search, seize or loot it, and a death leaves it alone. 0: stock ARP; what is in it stays saved. Live.
    arp_h9_vault_slots  (cvar, default 32; configs\arp\arp.cfg)
        The cells of one storage, 1 to 96.
+   arp_h9_vault_cells  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: every stack in the bank storage stays on the cell it was put or moved to, after a reconnect and on another server (the central database or ARP's own keeps the
+       cells). 0: the cells are laid out anew each time the storage opens, the kinds one after another. Live.
    arp_h9_vault_list  (the server's console)
        The players who are here and what is in the storage of each.
    arp_h9_trash  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")

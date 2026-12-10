@@ -30,6 +30,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `cl_h9_avatars` | `1` | H9: show players' havoc9.org pictures on the scoreboard (cl_avatar.c) | `engine-h9-avatars.patch` |
 | `cl_h9_cloakfix` | `1` | H9: show a server-side cloak on your own model instead of the client dll's own third person transparency | `engine-h9-cloak.patch` |
 | `cl_h9_joinscreen` | `1` | H9: the menu's join screen while a server is joined (0: the console, as upstream) | `engine-h9-joinscreen.patch` |
+| `cl_h9_menuversion` | `0` | H9: the engine's own version line in the main menu's corner (0 hidden: the menu shows the game's build there; 1 drawn, under scr_drawversion) | `engine-h9-menuversion.patch` |
 | `cl_h9_motd` | `1` | H9: show a server's splash MOTD (a picture or a web page) in place of its text MOTD: 1 = on, 0 = the text MOTD | `engine-h9-motd.patch` |
 | `cl_h9_motd_debug` | `0` | H9: 1 writes what the splash MOTD's web page does, with the time, to h9_motd_debug.log in the game folder | `engine-h9-motd.patch` |
 | `cl_h9_motd_wine` | `0` | H9: under Wine or Proton, show a server's web page inside the game with Edge WebView2, without Chromium's sandbox: 0 = no, its picture or text and OPEN PAGE; 1 = yes; 2 = yes, with the GPU off | `engine-h9-motd.patch` |
@@ -114,6 +115,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | Cvar | Default | What it holds | Patch |
 |---|---|---|---|
 | `_h9_drop` | (empty) | H9: why the last join or game ended (set by the engine) | `engine-h9-joinscreen.patch` |
+| `_h9_logout_wait` | `0` | H9: seconds this server counts down before a disconnect leaves it (set by the server, ARP_H9Logout) | `engine-h9-logout.patch` |
 | `_h9idl` | `0` | H9: 1 in a game that answers its own listen server's h9_idlisten (set by the engine, cl_h9listen.c) | `engine-h9-listen.patch` |
 | `_h9idv` | `0` | H9: 1 while this game can answer the presence ID proof (set by the engine, cl_idproof.c) | `engine-h9-idproof.patch` |
 | `_h9join` | `0` | H9: 1 while the join screen is up (set by the engine) | `engine-h9-joinscreen.patch` |
@@ -1028,7 +1030,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 44 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 45 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1058,6 +1060,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_plaque` | `1` | 1: what a player looks at (a property door, an NPC, a player) says what it is and whose side it is on; 0: stock Apollo RP's text |
 | `arp_h9_plaque_level` | `0` | 1: a player's plaque also has the level and the title of his adventure character ("12 Gunslinger"), on roleplay and on adventure maps. |
 | `arp_h9_toast` | `1` | Apollo RP's [ARP] chat lines as popups over the crosshair, for games that draw H9's panels: 0 chat only, 1 the popup in place of the chat line, 2 both |
+| `arp_h9_zone_face` | `0` | A terminal without a body (a ship's terminal, its fuel port) is named with "Press use", and used, only while the player faces it within this many degrees of where he looks (50), so one in sight through a doorway beside or behind ... |
 | `arp_h9_zone_hint` | `0` | 1: a terminal without a body (a zone NPC: a ship's terminal and fuel port) is named, with "Press use", only within the use key's reach (100 units). |
 | `arp_hover_message` | `1` | 1: looking at a player shows who he is; 0: it does not |
 | `arp_hud4_type` | `1` | Auxilary HUD This HUD is used for messages such as telling a user they have loaded up on ammo, they can't target something, etc. |
@@ -1324,7 +1327,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ships
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 34 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 35 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1347,6 +1350,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ships_near` | `3000` | how near that is, in units from a port NPC or a bay |
 | `arp_h9_ships_own_game` | `0` | 1: in a player's own game the terminal says that "Fly to a port" lands at a map of his own game, as no server is open for it, and everybody is told when that landing loads the map. |
 | `arp_h9_ships_password` | `0` | 1: a player's own game that runs his ship in open space gets a password of its own, 16 letters and digits, which havoc9.org gives only to those it lets in through its relay (crew, guests, squad, those who follow him); the ... |
+| `arp_h9_ships_ramp` | `0` | Seconds the ramp of a ship that has come down (what its BSP places only while docked, a fixed wall) takes to slide out of the hull onto the pad, with the sound of a door; it is solid once it is out, and whoever stands there is ... |
 | `arp_h9_ships_recall_fee` | `5000` | dollars for a recall |
 | `arp_h9_ships_recall_wait` | `180` | seconds until a recalled ship is stashed |
 | `arp_h9_ships_return` | `30` | seconds to stand still for "Return to ship". |
@@ -1427,11 +1431,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Vault
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Vault.sma`. Config: `arp.cfg`. 2 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Vault.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_vault` | `0` | Bank storage (ARP_H9Vault). |
+| `arp_h9_vault_cells` | `0` | 1: every stack stays on the cell it was put or moved to, after a reconnect and on another server (the central database or ARP's own keeps the cells). |
 | `arp_h9_vault_slots` | `32` | 32 live, when it is opened |
 
 #### ARP_H9Wanted

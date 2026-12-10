@@ -124,7 +124,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
       each of which reads on its own ("Owner: State property"). The player's cl_h9_arphud_plaque 0 does the same on a game that has it. arp_h9_plaque 0 is stock Apollo RP: the
       text it always had, no Affiliation line and no plaque.
     - A TERMINAL WITHOUT A BODY (a zone NPC: a ship's terminal, its fuel port) is named with "Press use" only within the use key's reach, 100 units, with arp_h9_zone_hint 1
-      (arp.cfg). 0 is stock Apollo RP, which names it wherever it is in sight, however far.
+      (arp.cfg). 0 is stock Apollo RP, which names it wherever it is in sight, however far. With arp_h9_zone_face 50 (arp.cfg) it is named and used only
+      while the player faces it within 50 degrees, not through a doorway beside or behind him (a ship's engine room); 0 is stock.
     - THE DATA. docs\ARP_CONTENT.txt, section 9, is the properties of H9's two maps (each door by its name in the map; a property has all the doors of its building, which show one
       plaque and share one lock). A door the map did not name cannot be bound by the file.
   * TEAM PLAY (arp_teamplay: 0 in the plugin, 1 as the shipped arp.cfg sets it). With 1 a roleplay map plays on TS's team rules with three teams, which the scoreboard shows as three groups in this order: MIDDLE SEA REPUBLIC (team 1,
@@ -253,7 +254,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 125
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 127
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -576,7 +577,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     ARP_H9Homes: a storage container in every owned  arp_h9_homes (0; arp.cfg 1),           0: no containers; what is in them stays saved
     property                                         arp_h9_homes_slots (48)
     ARP_H9Vault: every character's own storage at    arp_h9_vault (0; arp.cfg 1),           0: not offered; what is in it stays saved
-    the banks and ATMs                               arp_h9_vault_slots (32)
+    the banks and ATMs                               arp_h9_vault_slots (32),               arp_h9_vault_cells 0: laid out anew at
+                                                     arp_h9_vault_cells (0; arp.cfg 1)      each opening, the kinds in a row
     ARP_H9Trash: trash cans and dumpsters are        arp_h9_trash (0; arp.cfg 1)            0: the use key does nothing on them
     searched (docs\ARP_H9_ADDITIONS.txt, 4.11)
     ARP_H9Fountains: drinking fountains on public    arp_h9_fountains (0; arp.cfg 1)        0: no fountains
@@ -626,7 +628,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Ships: arp_h9_ships_announce, arp_h9_ships_autostash, arp_h9_ships_clear, arp_h9_ships_deed_fee, arp_h9_ships_flight, arp_h9_ships_fuel_price, arp_h9_ships_fuel_unit,
     arp_h9_ships_impound, arp_h9_ships_near, arp_h9_ships_recall_fee, arp_h9_ships_recall_wait, arp_h9_ships_return, arp_h9_ships_room_wait, arp_h9_ships_scuttle, arp_h9_ships_scuttle_pct,
     arp_h9_ships_scuttle_scrap, arp_h9_ships_smuggle, arp_h9_ships_travel, arp_h9_ships_trip_fuel, arp_h9_ships_trip_wait, arp_h9_ships_cruise,
-    arp_h9_ships_ambience, arp_h9_ships_flight_sounds (the sounds of a take-off and a landing), arp_h9_ships_sound_reach (how far the engines are heard), arp_h9_ships_shake (how hard they shake the ship), arp_h9_ships_from_sky (landings through the sky), arp_h9_ships_space_fuel (the fuel to open space), arp_h9_ships_stash_space
+    arp_h9_ships_ambience, arp_h9_ships_flight_sounds (the sounds of a take-off and a landing), arp_h9_ships_sound_reach (how far the engines are heard), arp_h9_ships_shake (how hard they shake the ship), arp_h9_ships_from_sky (landings through the sky), arp_h9_ships_ramp (the ramp slides out after touchdown), arp_h9_ships_space_fuel (the fuel to open space), arp_h9_ships_stash_space
     (the Dock Master stashes a ship in space), arp_h9_ships_own_game (the terminal names the player's own game), arp_h9_ships_keep_course (the central books keep
     where a ship in space waits or goes), arp_h9_ships_password (a ship's own game has a password); docs\ARP_SHIPS.txt.
     Factions and banks: arp_h9_bank_window, arp_h9_faction_models, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.

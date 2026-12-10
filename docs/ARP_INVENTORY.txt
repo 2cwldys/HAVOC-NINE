@@ -635,11 +635,19 @@ without the window has a menu. An ATM needs the ATM Card, for this as for the mo
                     leaves it alone.
   Its size          arp_h9_vault_slots, 32 cells, with the stack sizes of the inventory. Made
                     smaller, it still shows and gives back everything that is in it.
+  Where it lies     arp_h9_vault_cells 1 (arp.cfg): every stack stays on the cell it was put
+                    or dragged to, after a reconnect, a restart and on another central server.
+                    What the kept cells do not hold (an admin changed a count) goes onto the
+                    first free cells. 0: the kinds are laid out one after another each time
+                    it opens, in the order of the last move.
   What goes in      everything but quest items. Weapons keep their rounds, attachments and condition.
   An item this      map does not have stays in it, is not shown, and is there again where it exists.
 
 Where it is kept: with a central character (docs\ARP_CENTRAL.txt) in the central database, as the
 container "bank" of that character, written in one step with the inventory; permanent death takes
 it with the character. Else in the table arp_h9_vault of ARP's own database, by the character's key.
+The cells (arp_h9_vault_cells 1) go with the counts: the central container's cells (h9web
+migration 37), or the table arp_h9_vault_cells. They only place the items; the counts decide what
+is in it.
 
 arp_h9_vault_list in the server's console lists the storages of the players who are here.

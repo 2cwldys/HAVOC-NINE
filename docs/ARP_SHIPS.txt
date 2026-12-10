@@ -80,6 +80,10 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
  * FROM THE SKY (arp_h9_ships_from_sky, 1 in arp.cfg). Where a bay is under the sky, a landing begins with the whole ship over the
    sky's brush and comes down through it, and a take-off goes up into it (4096 units over the pad at most). A bay under a roof
    is as before.
+ * THE RAMP (arp_h9_ships_ramp, 2 in arp.cfg). At touchdown the ship's stern door and ramp are placed (what its BSP marks h9_when
+   docked). The ramp, a fixed wall, starts inside the hull and slides out onto the pad over that many seconds, with the sound of a door;
+   it is solid once it is out and whoever stands there is set on top. 0: it is there at once. The stern door opens when an owner, crew
+   member or guest walks into it, and shuts again after 4 seconds.
  * WHERE IT WAITS OR GOES, KEPT (arp_h9_ships_keep_course, 1 in arp.cfg; central books only). The central books keep, with the ship,
    the place it waits over after a cruise (an adventure, or the server Join random found) and the course of a cruise it is on, with
    the time that cruise ends. When the game that has it ends and somebody boards it again, from the menu or from an adventure, it is
