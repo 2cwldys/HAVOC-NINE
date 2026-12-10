@@ -210,3 +210,38 @@ History
     this build.
 
     msscript_mm.dll MD5 : 2573364525baf0e6075b0e2699f00907
+
+27. Take all on a monster's body, and soldiers that fight back while they hold fire (2026-12-10, after item 26)
+
+    plugin\chests.cpp: "h9inv s all" in a body's or chest's search window takes every piece the player may take that fits (another player's
+    boss loot stays) and the credits; the window's OPEN flags say Take all is known (8). plugin\guards.cpp: a free soldier that holds its fire
+    fights back, with arp_h9_factionai_defend 1, at a foe of its side who hurt it or hurt the player who told it to hold, for GD_STRUCK
+    seconds (its script's H9_HOLDFIRE off while it does). The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : (superseded by item 28)
+
+28. Citizens and soldiers keep their footing, spread over the towns, and patrol the town their side holds (2026-12-10, after item 27)
+
+    monsters/msmonsterserver.cpp: MoveExecute asks g_pfnMSMonsterFooting before each step. plugin/guards.cpp: Footing refuses, for
+    ms_guard and ms_civ bodies (arp_h9_npc_footing 1), a step that lands in water over the knees or over a drop of more than 72 units;
+    msscript_patrol <town> <side> <xyz> <box> and msscript_patrol_end <town>, msscript_patrols_alive. plugin/civilians.cpp: wet spots
+    skipped, the town with the fewest citizens first (arp_h9_npc_spread 1), walks along the mutant net. plugin/lurkers.cpp and .h:
+    MSLurk_WayPoint. Item 27's changes are in it too. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : (superseded by item 29)
+
+29. A player comes in as soon as his character is in (2026-12-10, after item 28)
+
+    plugin/spawngate.cpp: when the hold for a character is released and arp_h9_autospawn is on, the player is spawned (H9Go "aboard",
+    then respawn, every half second for up to 40 s) unless the character window is up or the round waits (reTS GetAward 1).
+    plugin/charwindow.cpp: MSCharWin_Up. Items 27 and 28 are in it too. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : (superseded by item 30)
+
+30. A dead body is hit where it lies (2026-12-10, after item 29)
+
+    plugin/chests.cpp: FitBody, with msscript_body_hitbox 1 (the default): a solid dead body's box is fitted over where its bones lie
+    (the corpse's points, read as for searching), low and with a margin, so shots and gore reach a body its death animation threw from
+    its origin. Items 27 to 29 are in it too. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : f2c9fa24e28dee7194ece3f84ce0b20b

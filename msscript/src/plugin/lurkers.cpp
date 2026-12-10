@@ -1024,6 +1024,20 @@ int MSLurk_Path(const Vector &From, const Vector &To, short *pPath, int Max, flo
 	}
 	return n;
 }
+Vector MSLurk_WayPoint(const Vector &From, const Vector &To, const short *pPath, int nPath, int &AtPath)
+{
+	while (AtPath < nPath)
+	{
+		int Node = pPath[AtPath];
+		if (Node < 0 || Node >= s_nNodes)
+			break;
+		Vector Off = s_Nodes[Node].Origin - From;
+		if (Off.Length2D() > 48 || fabs(Off.z) > 72)
+			return s_Nodes[Node].Origin;
+		AtPath++;
+	}
+	return To;
+}
 void MSLurk_LearnAlso()
 {
 	if (s_Learn || s_File || gpGlobals->time < s_NextAlso)

@@ -4,6 +4,10 @@
 // that meet while one stands stop, face each other and talk a while. A blow, a hostile monster (botfoes.cpp's mark) or a shot near one sends it
 // running away, as the salesmen run (salesmen.cpp); once it has been quiet for CV_CALM seconds it walks on. One that is stuck where nobody sees
 // it is put at another spot. They come where nobody sees them, and one that falls is made up later at another spot.
+// arp_h9_npc_footing 1: no spot in water is used, a walk goes along the map's net of points (lurkers.h) where it has one, and a step
+// into water or off a ledge is refused (guards.cpp's footing, for every citizen and soldier). arp_h9_npc_spread 1: a new one comes in
+// the town with the fewest citizens (a town: the district names of the spots file before their last _<number>), in a district of it
+// picked first so that a big one does not draw them all, and it walks the spots of its own town only.
 // Hurting one makes the Proletarians' soldiers angry with the player (arp_h9_guard_hurt 3 <player>); killing one is told as arp_h9_civilian_killed
 // <x> <y> <z> <killer>, which ARP_H9Wanted takes as a Proletarian bot's death: the town holder's bounty, and an innocent's strike for its own members
 // (ARP_H9Ranks). They drop nothing (pickups.cpp asks MSGuards_IsSoldier, which knows this script).
@@ -24,6 +28,7 @@
 
 extern DLL_GLOBAL bool g_fInPrecache;
 std::string MSGuards_Model(int Side); // guards.cpp: a precached model of the side's list
+bool MSGuards_Wet(const Vector &At);	// guards.cpp: a body standing there (a standing player's origin) would wade too deep
 
 #define CV_SCRIPT "h9/civilian"
 #define CV_MARK "ms_civ"
@@ -50,6 +55,7 @@ std::string MSGuards_Model(int Side); // guards.cpp: a precached model of the si
 #define CV_TURN 25.0f
 #define CV_COME_FAR 500.0f	 // a new one comes no nearer than this to any player
 #define CV_TELL 3.0f		 // arp_h9_guard_hurt at most once in this long for an attacker
+#define CV_PATH 48			 // the points of a way along the net
 
 enum
 {
@@ -69,10 +75,24 @@ struct civilian_t
 	int LastBy;	 // the last player who hurt it
 	float ToldAt;
 	bool Remove;
+	int Town;			 // its town (s_Towns), -1: none
+	short Path[CV_PATH]; // its way to Dest along the net (arp_h9_npc_footing), nPath points, AtPath the next
+	int nPath, AtPath;
 };
 
 static std::vector<civilian_t> s_Civ;
 static std::vector<Vector> s_Spots, s_Hostile, s_Shots;
+// Each spot's town; the towns' names; each town's spots, and each district's (Town, the town it is in)
+static std::vector<int> s_SpotTown;
+static std::vector<std::string> s_Towns;
+static std::vector<std::vector<int> > s_TownSpots;
+struct district_t
+{
+	std::string Name;
+	int Town;
+	std::vector<int> Spots;
+};
+static std::vector<district_t> s_Districts;
 static bool s_Ready;
 static float s_NextTick, s_NextAdd;
 static string_t s_Mark, s_Name; // its mark, and its name for Apollo RP's plaque (ARP_Core H9_PlaqueCitizen): made again on each map
@@ -151,9 +171,53 @@ static void TurnTo(CMSMonster *pBody, float Yaw)
 }
 
 // The map's roam spots: "roamspot <name> <x> <y> <z>", where a standing player's origin would be
+static bool Footing() { return CvarNum("arp_h9_npc_footing", 0) != 0; }
+static bool Spread() { return CvarNum("arp_h9_npc_spread", 0) != 0; }
+
+// A spot a body may be put at or walk to: with arp_h9_npc_footing none in water
+static bool Usable(int Spot) { return !Footing() || !MSGuards_Wet(s_Spots[Spot]); }
+
+// A district's town: its name before the last _<number> ("al_3": al), else the whole name
+static std::string TownOfDistrict(const std::string &Name)
+{
+	size_t Cut = Name.rfind('_');
+	if (Cut == std::string::npos || Cut == 0 || Cut + 1 >= Name.size())
+		return Name;
+	for (size_t i = Cut + 1; i < Name.size(); i++)
+		if (Name[i] < '0' || Name[i] > '9')
+			return Name;
+	return Name.substr(0, Cut);
+}
+
+static int DistrictOf(const std::string &Name)
+{
+	for (size_t d = 0; d < s_Districts.size(); d++)
+		if (s_Districts[d].Name == Name)
+			return (int)d;
+	district_t D;
+	D.Name = Name;
+	std::string Town = TownOfDistrict(Name);
+	D.Town = -1;
+	for (size_t t = 0; t < s_Towns.size() && D.Town < 0; t++)
+		if (s_Towns[t] == Town)
+			D.Town = (int)t;
+	if (D.Town < 0)
+	{
+		D.Town = (int)s_Towns.size();
+		s_Towns.push_back(Town);
+		s_TownSpots.push_back(std::vector<int>());
+	}
+	s_Districts.push_back(D);
+	return (int)s_Districts.size() - 1;
+}
+
 static void LoadSpots()
 {
 	s_Spots.clear();
+	s_SpotTown.clear();
+	s_Towns.clear();
+	s_TownSpots.clear();
+	s_Districts.clear();
 	int Size = 0;
 	byte *pFile = LOAD_FILE_FOR_ME(UTIL_VarArgs(CV_SPOTS, STRING(gpGlobals->mapname)), &Size);
 	if (!pFile)
@@ -173,45 +237,139 @@ static void LoadSpots()
 		char Name[64];
 		float x, y, z;
 		if (sscanf(Line.c_str() + 9, "%63s %f %f %f", Name, &x, &y, &z) == 4)
+		{
+			int d = DistrictOf(Name), Spot = (int)s_Spots.size();
 			s_Spots.push_back(Vector(x, y, z));
+			s_SpotTown.push_back(s_Districts[d].Town);
+			s_Districts[d].Spots.push_back(Spot);
+			s_TownSpots[s_Districts[d].Town].push_back(Spot);
+		}
 	}
 }
 
+// The town with the fewest citizens, ties broken at random; -1: the spots have no towns
+static int EmptiestTown()
+{
+	if (s_Towns.empty())
+		return -1;
+	std::vector<int> Count(s_Towns.size(), 0);
+	for (size_t i = 0; i < s_Civ.size(); i++)
+		if (!s_Civ[i].Remove && s_Civ[i].Town >= 0 && s_Civ[i].Town < (int)Count.size())
+			Count[s_Civ[i].Town]++;
+	int n = (int)s_Towns.size(), Start = RANDOM_LONG(0, n - 1), Best = -1;
+	for (int k = 0; k < n; k++)
+	{
+		int t = (Start + k) % n;
+		if (!s_TownSpots[t].empty() && (Best < 0 || Count[t] < Count[Best]))
+			Best = t;
+	}
+	return Best;
+}
+
+// A spot of the town, in a district of it picked first; -1: none
+static int SpotOfTown(int Town)
+{
+	std::vector<int> In;
+	for (size_t d = 0; d < s_Districts.size(); d++)
+		if (s_Districts[d].Town == Town && !s_Districts[d].Spots.empty())
+			In.push_back((int)d);
+	if (In.empty())
+		return -1;
+	const std::vector<int> &Spots = s_Districts[In[RANDOM_LONG(0, (int)In.size() - 1)]].Spots;
+	return Spots[RANDOM_LONG(0, (int)Spots.size() - 1)];
+}
+
+// The spots a walk may go to: with arp_h9_npc_spread those of its town, else all (NULL)
+static const std::vector<int> *WalkSpots(int Town)
+{
+	return Spread() && Town >= 0 && Town < (int)s_TownSpots.size() && !s_TownSpots[Town].empty() ? &s_TownSpots[Town] : NULL;
+}
+
 // A spot to walk to from here: CV_NEAR_SPOT to CV_FAR_SPOT off, else any other
-static bool NextSpot(const Vector &From, Vector &To)
+static bool NextSpot(const Vector &From, Vector &To, int Town)
 {
 	if (s_Spots.empty())
 		return false;
+	const std::vector<int> *pIn = WalkSpots(Town);
+	int n = pIn ? (int)pIn->size() : (int)s_Spots.size();
 	for (int Try = 0; Try < 12; Try++)
 	{
-		const Vector &S = s_Spots[RANDOM_LONG(0, (int)s_Spots.size() - 1)];
+		int i = RANDOM_LONG(0, n - 1);
+		i = pIn ? (*pIn)[i] : i;
+		const Vector &S = s_Spots[i];
 		float Far = (S - From).Length();
-		if (Far >= CV_NEAR_SPOT && Far <= CV_FAR_SPOT)
+		if (Far >= CV_NEAR_SPOT && Far <= CV_FAR_SPOT && Usable(i))
 		{
 			To = S;
 			return true;
 		}
 	}
-	To = s_Spots[RANDOM_LONG(0, (int)s_Spots.size() - 1)];
-	return (To - From).Length() > CV_ARRIVE;
+	int i = RANDOM_LONG(0, n - 1);
+	i = pIn ? (*pIn)[i] : i;
+	To = s_Spots[i];
+	return (To - From).Length() > CV_ARRIVE && Usable(i);
 }
 
 // A spot nobody sees and no player is near, where one fits; false: none now
-static bool HiddenSpot(Vector &At)
+// With arp_h9_npc_spread, in the town with the fewest citizens (Town: the one it is in)
+static bool HiddenSpot(Vector &At, int &Town)
 {
+	int Want = Spread() ? EmptiestTown() : -1;
 	for (int Try = 0; Try < 16 && !s_Spots.empty(); Try++)
 	{
-		const Vector &S = s_Spots[RANDOM_LONG(0, (int)s_Spots.size() - 1)];
+		int Spot = Want >= 0 ? SpotOfTown(Want) : RANDOM_LONG(0, (int)s_Spots.size() - 1);
+		if (Spot < 0)
+			break;
+		const Vector &S = s_Spots[Spot];
 		bool Near = false;
 		for (int i = 1; i <= gpGlobals->maxClients && !Near; i++)
 			if (edict_t *pPlayer = LivePlayer(i))
 				Near = (pPlayer->v.origin - S).Length() < CV_COME_FAR;
-		if (Near || !Free(S) || Seen(S))
+		if (Near || !Usable(Spot) || !Free(S) || Seen(S))
 			continue;
 		At = S;
+		Town = s_SpotTown[Spot];
 		return true;
 	}
 	return false;
+}
+
+// guards.cpp's patrols: a spot inside the box, Near to Far from From where one is, else any in it; false: none
+bool MSCivilians_SpotIn(const Vector &Min, const Vector &Max, const Vector &From, float Near, float Far, Vector &To)
+{
+	std::vector<int> In;
+	for (size_t i = 0; i < s_Spots.size(); i++)
+	{
+		const Vector &S = s_Spots[i];
+		if (S.x >= Min.x && S.y >= Min.y && S.z >= Min.z && S.x <= Max.x && S.y <= Max.y && S.z <= Max.z && Usable((int)i))
+			In.push_back((int)i);
+	}
+	if (In.empty())
+		return false;
+	for (int Try = 0; Try < 16; Try++)
+	{
+		const Vector &S = s_Spots[In[RANDOM_LONG(0, (int)In.size() - 1)]];
+		float Off = (S - From).Length();
+		if (Off >= Near && Off <= Far)
+		{
+			To = S;
+			return true;
+		}
+	}
+	To = s_Spots[In[RANDOM_LONG(0, (int)In.size() - 1)]];
+	return true;
+}
+
+// Its walk to Dest: along the net's way with arp_h9_npc_footing where the map has a net, else straight
+static void WalkOn(civilian_t &C, CMSMonster *pBody)
+{
+	C.nPath = C.AtPath = 0;
+	if (Footing() && MSLurk_Points())
+	{
+		float Way = 1e9f;
+		C.nPath = MSLurk_Path(pBody->pev->origin, C.Dest, C.Path, CV_PATH, Way);
+	}
+	Walk(pBody, MSLurk_WayPoint(pBody->pev->origin, C.Dest, C.Path, C.nPath, C.AtPath), false);
 }
 
 static void SetOff(civilian_t &C, CMSMonster *pBody)
@@ -221,10 +379,11 @@ static void SetOff(civilian_t &C, CMSMonster *pBody)
 	C.Partner = -1;
 	C.Since = gpGlobals->time;
 	C.Best = 1e9f;
-	if (NextSpot(pBody->pev->origin, To))
+	C.nPath = C.AtPath = 0;
+	if (NextSpot(pBody->pev->origin, To, C.Town))
 	{
 		C.Dest = To;
-		Walk(pBody, To, false);
+		WalkOn(C, pBody);
 	}
 	else
 	{
@@ -430,12 +589,24 @@ static void Step(int Me)
 	case CV_WALKING:
 	{
 		float Far = (pBody->pev->origin - C.Dest).Length();
-		if (Far < CV_ARRIVE || !Walking(pBody))
+		bool OnWay = C.AtPath < C.nPath; // points of its way still ahead
+		if (Far < CV_ARRIVE || (!Walking(pBody) && !OnWay))
 		{
 			Halt(pBody);
 			C.State = CV_STAYING;
 			C.Until = Time + RANDOM_FLOAT(CV_STAY_MIN, CV_STAY_MAX);
 			break;
+		}
+		if (OnWay)
+		{
+			Vector Next = MSLurk_WayPoint(pBody->pev->origin, C.Dest, C.Path, C.nPath, C.AtPath);
+			if (C.AtPath >= C.nPath && C.nPath >= CV_PATH) // a long way: the next stretch of it
+			{
+				WalkOn(C, pBody);
+				Next = pBody->m_MoveDest.Origin;
+			}
+			if (!Walking(pBody) || (pBody->m_MoveDest.Origin - Next).Length() > 1.0f)
+				Walk(pBody, Next, false);
 		}
 		if (Far < C.Best - 16.0f)
 		{
@@ -449,7 +620,7 @@ static void Step(int Me)
 			if (!C.StuckAt)
 				C.StuckAt = Time;
 			Vector At;
-			if (Time - C.StuckAt > CV_LOST && !Seen(pBody->pev->origin) && HiddenSpot(At))
+			if (Time - C.StuckAt > CV_LOST && !Seen(pBody->pev->origin) && HiddenSpot(At, C.Town))
 			{
 				UTIL_SetOrigin(pBody->pev, At);
 				C.StuckAt = 0;
@@ -512,10 +683,11 @@ void MSCivilians_MapStart()
 	s_NextTick = s_NextAdd = 0;
 	s_Mark = ALLOC_STRING(CV_MARK);
 	s_Name = ALLOC_STRING("Citizen");
-	if (!MSHost_RoleplayMapName(STRING(gpGlobals->mapname)) || CvarNum("arp_h9_civilians", 1) == 0)
+	s_Spots.clear();
+	if (!MSHost_RoleplayMapName(STRING(gpGlobals->mapname)))
 		return;
-	LoadSpots();
-	if (s_Spots.empty())
+	LoadSpots(); // guards.cpp's patrols walk them too
+	if (CvarNum("arp_h9_civilians", 1) == 0 || s_Spots.empty())
 		return;
 	g_fInPrecache = true;
 	MSHost_SpawnMonster(CV_SCRIPT, g_vecZero, g_vecZero);
@@ -584,7 +756,9 @@ void MSCivilians_Think()
 		C.Until = C.Since = C.Best = C.Health = C.TalkedAt = C.StuckAt = C.ToldAt = 0;
 		C.LastBy = 0;
 		C.Remove = false;
-		if (HiddenSpot(At) && Spawn(C, At))
+		C.Town = -1;
+		C.nPath = C.AtPath = 0;
+		if (HiddenSpot(At, C.Town) && Spawn(C, At))
 			s_Civ.push_back(C);
 	}
 }
@@ -608,6 +782,13 @@ static void Cmd_List()
 	static const char *s_State[] = {"walking", "staying", "talking", "fleeing"};
 	SERVER_PRINT(UTIL_VarArgs("msscript: %d citizens (arp_h9_civilians %g), %d roam spots%s\n", (int)s_Civ.size(), CvarNum("arp_h9_civilians", 0),
 							  (int)s_Spots.size(), s_Ready ? "" : " (none on this map)"));
+	for (size_t t = 0; t < s_Towns.size(); t++)
+	{
+		int n = 0;
+		for (size_t i = 0; i < s_Civ.size(); i++)
+			n += !s_Civ[i].Remove && s_Civ[i].Town == (int)t;
+		SERVER_PRINT(UTIL_VarArgs("  town %s: %d spots, %d citizens\n", s_Towns[t].c_str(), (int)s_TownSpots[t].size(), n));
+	}
 	for (size_t i = 0; i < s_Civ.size(); i++)
 	{
 		CMSMonster *pBody = BodyOf(s_Civ[i]);

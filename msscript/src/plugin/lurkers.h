@@ -14,6 +14,9 @@ bool MSLurk_Straight(const Vector &From, const Vector &To); // a body gets from 
 bool MSLurk_InSight(const Vector &Feet, bool Back); // a person has a clear line to a body whose feet are there
 // The points from one place to the other, the first where the body is; 0: there is no way. Walk: how long the way is
 int MSLurk_Path(const Vector &From, const Vector &To, short *pPath, int Max, float &Walk);
+// A walker on such a way (guards.cpp's patrols, civilians.cpp): the place it walks to now. The points it has come to (within 48 sideways
+// and 72 up or down) are passed, AtPath the next; To itself once every point is behind it
+Vector MSLurk_WayPoint(const Vector &From, const Vector &To, const short *pPath, int nPath, int &AtPath);
 // The floor players stand on is learned on this map too, where the mutants do not learn it (a roleplay map without the file):
 // points and ways only, never a spot of theirs. Called while something else needs the net
 void MSLurk_LearnAlso();

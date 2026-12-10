@@ -44,6 +44,20 @@
 //   msscript_soldiers_clear [side]                         every faction soldier (of the side) goes at once
 //   msscript_soldier_order <soldier> <order> <player>       follow, stay, free, disengage, engage (ORDERS, below)
 //   msscript_soldiers_alive                                 a cvar: "side:count;side:count", the living ones, once a second
+//   msscript_patrol <town> <side> <x> <y> <z> <x1> <y1> <z1> <x2> <y2> <z2> ["model"]   a patrol soldier (PATROLS, below)
+//   msscript_patrol_end <town>                              the town's patrol soldiers walk off and go once nobody sees them
+//   msscript_patrols_alive                                  a cvar: "town:side:count;...", the living patrol soldiers not walking off
+//
+// PATROLS (Apollo RP's arp_h9_patrols_towns). A patrol soldier is a faction soldier that belongs to a town: it does not walk about as
+// its AI does but from one roam spot of its town to another (civilians.cpp's spots inside the box msscript_patrol gives, PA_NEAR to
+// PA_FAR on, a stay of PA_STAY_MIN to PA_STAY_MAX at each), along the map's net of points (lurkers.h) where it has one. After a fight
+// it walks on from where it stands; with no headway for PA_STUCK seconds it takes another spot, and after PA_LOST of them, unseen,
+// it is put at a spot of its town nobody sees. Its orders are a faction soldier's; free puts it back on its rounds.
+//
+// FOOTING (Apollo RP's arp_h9_npc_footing). msmonsterserver.cpp asks before each step of a monster's walk (Footing): every body that
+// carries the mark of a soldier or of a citizen (civilians.cpp) does not step where it would stand over a fall deeper than GD_DROP or
+// in water deeper than GD_WADE over the floor; its walk turns aside as from a wall, or stops. One that stands in such water already
+// may step anywhere, so that it can get out. Every other monster walks as before.
 //
 // The server's console: msscript_guards lists the posts, the soldiers and the faction soldiers.
 #include "inc_weapondefs.h"
@@ -65,6 +79,7 @@ const rets_interface_t *MSPlugin_ReTS(); // plugin.cpp: reTS's table, NULL witho
 
 CBaseEntity *MSHost_Entity(int idx);
 extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
+extern bool (*g_pfnMSMonsterFooting)(CMSMonster *pMonster, const Vector &To); // msmonsterserver.cpp: FOOTING, below
 extern DLL_GLOBAL bool g_fInPrecache;
 
 #define GD_SCRIPT "h9/soldier"
@@ -105,6 +120,14 @@ extern DLL_GLOBAL bool g_fInPrecache;
 #define FA_CLOSE 150.0f		// a follower this near its leader stands
 #define FA_BEHIND 80.0f		// a follower left behind is put this far behind him
 #define FA_LOST 6.0f		// seconds a follower may be out of its leader's sight before it is put behind him
+#define PA_NEAR 300.0f		// a patrol soldier's next spot is this far on at least (PATROLS, below)
+#define PA_FAR 1500.0f		// and at most, where its town has one
+#define PA_STAY_MIN 2.0f	// seconds it stands at a spot
+#define PA_STAY_MAX 8.0f
+#define PA_STUCK 12.0f		// seconds without headway: another spot
+#define PA_LOST 3			// spots given up in a row: it is put at one of its town unseen
+#define GD_DROP 72.0f		// FOOTING: no step over a fall deeper than this
+#define GD_WADE 24.0f		// nor into water deeper than this over the floor
 
 enum
 {
@@ -167,8 +190,17 @@ struct soldier_t
 	float LeaderSaw; // when it last saw him
 	bool Staying;	 // a faction soldier holds where it stands
 	bool HoldFire;	 // a faction soldier fights nobody (disengaged)
+	int HoldBy;		 // the player who gave that order, 0: none
+	float HoldByHealth; // his health at the last step, to see him hurt
+	bool Defending;	 // held fire, it fights back now (arp_h9_factionai_defend): its script fights while this is so
 	short Path[GD_PATH];
 	int nPath, AtPath;
+	std::string Town;	   // a patrol soldier's town (PATROLS), "": none
+	Vector BoxMin, BoxMax; // the box of its town's spots
+	Vector Goal;		   // the spot it walks to, when HasGoal
+	bool HasGoal, RoamOff; // RoamOff: its AI's own walk about is off
+	float GoalSince, GoalBest, StayUntil;
+	int Stucks;			   // spots given up in a row
 	float HurtAt[MAXPLAYERS + 1];	// when each attacker was told
 	float StruckAt[MAXPLAYERS + 1]; // when each last hurt it
 };
@@ -533,6 +565,38 @@ static bool Free(const Vector &At, edict_t *pIgnore)
 	return !tr.fStartSolid && !tr.fAllSolid;
 }
 
+// FOOTING (above). Water, slime or lava at the point
+static bool Wade(const Vector &At)
+{
+	int Contents = POINT_CONTENTS(At);
+	return Contents == CONTENTS_WATER || Contents == CONTENTS_SLIME || Contents == CONTENTS_LAVA;
+}
+
+// A body standing there (a standing player's origin) would be in water deeper than GD_WADE: civilians.cpp's spots too
+bool MSGuards_Wet(const Vector &At) { return Wade(At - Vector(0, 0, GD_MID - GD_WADE)); }
+
+// msmonsterserver.cpp's question before a step: false, the body does not go there
+static bool Footing(CMSMonster *pMonster, const Vector &To)
+{
+	if (!pMonster->pev->noise1)
+		return true;
+	const char *pszMark = STRING(pMonster->pev->noise1);
+	if (strcmp(pszMark, GD_MARK) && strcmp(pszMark, "ms_civ"))
+		return true;
+	if (CvarNum("arp_h9_npc_footing", 0) == 0)
+		return true;
+	float Feet = pMonster->pev->mins.z;
+	if (Wade(pMonster->pev->origin + Vector(0, 0, Feet + GD_WADE)))
+		return true; // in the water already: any step, so that it gets out
+	if (Wade(To + Vector(0, 0, Feet + GD_WADE)))
+		return false;
+	TraceResult tr;
+	UTIL_TraceLine(To, To + Vector(0, 0, Feet - GD_DROP), ignore_monsters, pMonster->edict(), &tr);
+	if (tr.flFraction >= 1.0f)
+		return false;
+	return !Wade(tr.vecEndPos + Vector(0, 0, GD_WADE));
+}
+
 static void Walk(CMSMonster *pBody, const Vector &To, bool Run)
 {
 	pBody->m_MoveAnim = Run ? "run2" : "walk2";
@@ -795,8 +859,15 @@ static soldier_t NewSoldier(int Post, int Slot, int Hunted, int Side, const std:
 	S.Fresh = true;
 	S.Leader = 0;
 	S.LeaderSaw = 0;
-	S.Staying = S.HoldFire = false;
+	S.Staying = S.HoldFire = S.Defending = false;
+	S.HoldBy = 0;
+	S.HoldByHealth = 0;
 	S.nPath = S.AtPath = 0;
+	S.Town = "";
+	S.BoxMin = S.BoxMax = S.Goal = g_vecZero;
+	S.HasGoal = S.RoamOff = false;
+	S.GoalSince = S.GoalBest = S.StayUntil = 0;
+	S.Stucks = 0;
 	memset(S.HurtAt, 0, sizeof(S.HurtAt));
 	memset(S.StruckAt, 0, sizeof(S.StruckAt));
 	return S;
@@ -1363,9 +1434,13 @@ static int Place(int Player, int Side, int Count, const std::string &Model)
 //              fight up farther from him than that. It follows until he dies or leaves, or another order
 //   stay       it holds where it stands (its script's H9_HOLD: no walk of its AI's), fighting from there; no following
 //   free       it walks about again, as it came
-//   disengage  it fights nobody, monsters neither (its script's H9_HOLDFIRE), until engage; it still follows or stays
+//   disengage  it fights nobody, monsters neither (its script's H9_HOLDFIRE), until engage; it still follows or stays.
+//              With arp_h9_factionai_defend 1 it fights back: a foe of its side (arp_h9_guard_foes) who hurt it, or hurt the
+//              player who gave this order, in the last GD_STRUCK seconds, is fought as an engaged soldier would; then it
+//              holds its fire again
 //   engage     it fights again
 static cvar_t s_Alive = {"msscript_soldiers_alive", "", 0};
+static cvar_t s_PatrolsAlive = {"msscript_patrols_alive", "", 0}; // PATROLS (above)
 static float s_NextFree, s_NextLook, s_NextAlive;
 
 static bool FactionOn()
@@ -1496,17 +1571,23 @@ static bool Order(soldier_t &S, CMSMonster *pBody, const char *pszOrder, int Pla
 		S.Staying = false;
 		pBody->SetScriptVar("H9_HOLD", "0");
 		pBody->SetScriptVar("NPC_NO_MOVE", "0");
-		Roam(pBody, true);
+		Roam(pBody, S.Town.empty()); // a patrol soldier goes back to its rounds (PatrolStep)
+		S.HasGoal = false;
 	}
 	else if (!stricmp(pszOrder, "disengage"))
 	{
+		edict_t *pBy = LivePlayer(Player);
 		S.HoldFire = true;
+		S.Defending = false;
+		S.HoldBy = pBy ? Player : 0;
+		S.HoldByHealth = pBy ? pBy->v.health : 0;
 		pBody->SetScriptVar("H9_HOLDFIRE", "1");
 		Drop(S, pBody, "h9_disengage");
 	}
 	else if (!stricmp(pszOrder, "engage"))
 	{
-		S.HoldFire = false;
+		S.HoldFire = S.Defending = false;
+		S.HoldBy = 0;
 		pBody->SetScriptVar("H9_HOLDFIRE", "0");
 	}
 	else
@@ -1565,6 +1646,74 @@ static void FollowStep(soldier_t &S, CMSMonster *pBody, edict_t *pLeader)
 	Walk(pBody, pLeader->v.origin - Vector(cos(Yaw), sin(Yaw), 0) * (FA_CLOSE * 0.6f), Far > FA_CLOSE * 2);
 }
 
+// PATROLS (above). A way to its spot along the net, where the map has one; else none and it walks straight
+bool MSCivilians_SpotIn(const Vector &Min, const Vector &Max, const Vector &From, float Near, float Far, Vector &To); // civilians.cpp
+
+static void PatrolWay(soldier_t &S, CMSMonster *pBody)
+{
+	S.nPath = S.AtPath = 0;
+	if (MSLurk_Points())
+	{
+		float Way = 1e9f;
+		S.nPath = MSLurk_Path(pBody->pev->origin, S.Goal, S.Path, GD_PATH, Way);
+	}
+}
+
+// Its rounds, while it has no fight, no leader and no order to stay
+static void PatrolStep(soldier_t &S, CMSMonster *pBody)
+{
+	float Time = gpGlobals->time;
+	if (!S.RoamOff)
+	{
+		Roam(pBody, false);
+		S.RoamOff = true;
+	}
+	Vector Here = pBody->pev->origin;
+	if (S.HasGoal && (Here - S.Goal).Length() < GD_HOME)
+	{
+		S.HasGoal = false;
+		S.Stucks = 0;
+		S.StayUntil = Time + RANDOM_FLOAT(PA_STAY_MIN, PA_STAY_MAX);
+		Halt(pBody);
+	}
+	if (!S.HasGoal)
+	{
+		if (Time < S.StayUntil || !MSCivilians_SpotIn(S.BoxMin, S.BoxMax, Here, PA_NEAR, PA_FAR, S.Goal))
+			return;
+		S.HasGoal = true;
+		S.GoalSince = Time;
+		S.GoalBest = (Here - S.Goal).Length();
+		PatrolWay(S, pBody);
+	}
+	float Far = (Here - S.Goal).Length();
+	if (Far < S.GoalBest - 16.0f)
+	{
+		S.GoalBest = Far;
+		S.GoalSince = Time;
+	}
+	else if (Time - S.GoalSince > PA_STUCK)
+	{
+		// no headway: another spot; after PA_LOST of them, put at one of its town where nobody sees it
+		S.HasGoal = false;
+		Vector At;
+		if (++S.Stucks >= PA_LOST && !Seen(Here) && MSCivilians_SpotIn(S.BoxMin, S.BoxMax, Here, 0, 1e9f, At) && Free(At, pBody->edict()) && !Seen(At))
+		{
+			Halt(pBody);
+			UTIL_SetOrigin(pBody->pev, At);
+			S.Stucks = 0;
+		}
+		return;
+	}
+	Vector Next = MSLurk_WayPoint(Here, S.Goal, S.Path, S.nPath, S.AtPath);
+	if (S.AtPath >= S.nPath && S.nPath >= GD_PATH) // a long way: the next stretch of it
+	{
+		PatrolWay(S, pBody);
+		Next = MSLurk_WayPoint(Here, S.Goal, S.Path, S.nPath, S.AtPath);
+	}
+	if (!Walking(pBody) || (pBody->m_MoveDest.Origin - Next).Length() > 1.0f)
+		Walk(pBody, Next, false);
+}
+
 static void FreeStep(soldier_t &S, CMSMonster *pBody)
 {
 	float Time = gpGlobals->time, Range = CvarNum("arp_h9_guard_range", 1200), Chase = CvarNum("arp_h9_guard_chase", 900);
@@ -1585,14 +1734,36 @@ static void FreeStep(soldier_t &S, CMSMonster *pBody)
 	if (pLeader && (S.Target || Fighting(pBody)) && (pBody->pev->origin - pLeader->v.origin).Length() > Chase)
 		Drop(S, pBody, "h9_leash"); // no fight farther from him than arp_h9_guard_chase
 	int Pick = 0;
-	if (!S.HoldFire)
+	// held fire: who hurt the player who gave that order counts as one who hurt it (a player's own hurt: TS's dmg_inflictor)
+	const bool Defend = S.HoldFire && CvarNum("arp_h9_factionai_defend", 0) > 0;
+	if (Defend && S.HoldBy)
+	{
+		edict_t *pBy = LivePlayer(S.HoldBy);
+		if (!pBy)
+			S.HoldBy = 0;
+		else
+		{
+			if (pBy->v.health < S.HoldByHealth - 0.5f && pBy->v.dmg_inflictor)
+			{
+				edict_t *pWho = pBy->v.dmg_inflictor;
+				if (!FBitSet(pWho->v.flags, FL_CLIENT) && pWho->v.owner)
+					pWho = pWho->v.owner;
+				int idx = ENTINDEX(pWho);
+				if (FBitSet(pWho->v.flags, FL_CLIENT) && idx >= 1 && idx <= MAXPLAYERS && idx != S.HoldBy)
+					S.StruckAt[idx] = Time;
+			}
+			S.HoldByHealth = pBy->v.health;
+		}
+	}
+	if (!S.HoldFire || Defend)
 	{
 		int Ids[GD_FOES], n = MSGuard_Foes(CvarText("arp_h9_guard_foes", ""), S.Side, Ids, GD_FOES);
 		msguardfoe_t Foes[GD_FOES];
 		int m = 0;
 		for (int i = 0; i < n; i++)
 			if (CBaseEntity *pFoe = Foe(Ids[i]))
-				if ((pFoe->pev->origin - pBody->pev->origin).Length() <= Range * 1.5f)
+				if ((pFoe->pev->origin - pBody->pev->origin).Length() <= Range * 1.5f
+					&& (!S.HoldFire || (Ids[i] >= 1 && Ids[i] <= MAXPLAYERS && S.StruckAt[Ids[i]] && Time - S.StruckAt[Ids[i]] < GD_STRUCK)))
 				{
 					Foes[m] = FoeOf(S, pBody, pFoe, Ids[i]);
 					if (pLeader)
@@ -1601,11 +1772,21 @@ static void FreeStep(soldier_t &S, CMSMonster *pBody)
 				}
 		Pick = MSGuard_Pick(Foes, m, S.Target, Time - S.LastSaw, Range, pLeader ? Chase : 0, pLeader != NULL);
 	}
+	// held fire: its script fights only while it defends
+	if (S.HoldFire && (Pick != 0) != S.Defending)
+	{
+		S.Defending = Pick != 0;
+		pBody->SetScriptVar("H9_HOLDFIRE", S.Defending ? "0" : "1");
+	}
 	Aim(S, pBody, Pick);
 	bool Busy = S.Target || Fighting(pBody);
 	S.State = Busy ? GD_FIGHTING : GD_GUARDING;
 	if (pLeader && !Busy)
 		FollowStep(S, pBody, pLeader);
+	else if (!S.Town.empty() && !Busy && !pLeader && !S.Staying)
+		PatrolStep(S, pBody);
+	else if (!S.Town.empty() && Busy)
+		S.HasGoal = false; // after the fight, a way from where it is then
 }
 
 // msscript_soldiers_alive, when it changes
@@ -1619,6 +1800,30 @@ static void TellAlive()
 	MSGuard_AliveText(Sides.empty() ? NULL : &Sides[0], (int)Sides.size(), Text, sizeof(Text));
 	if (strcmp(CVAR_GET_STRING(s_Alive.name), Text))
 		CVAR_SET_STRING(s_Alive.name, Text);
+	// msscript_patrols_alive: "town:side:count", ";" between
+	std::vector<std::string> Towns;
+	std::vector<int> PSides, Counts;
+	for (size_t i = 0; i < s_Free.size(); i++)
+	{
+		const soldier_t &S = s_Free[i];
+		if (S.Remove || S.Town.empty() || S.State == GD_LEAVING || !BodyOf(s_Free[i]))
+			continue;
+		size_t k = 0;
+		while (k < Towns.size() && (Towns[k] != S.Town || PSides[k] != S.Side))
+			k++;
+		if (k == Towns.size())
+		{
+			Towns.push_back(S.Town);
+			PSides.push_back(S.Side);
+			Counts.push_back(0);
+		}
+		Counts[k]++;
+	}
+	std::string Patrols;
+	for (size_t k = 0; k < Towns.size(); k++)
+		Patrols += std::string(k ? ";" : "") + Towns[k] + ":" + UTIL_VarArgs("%d:%d", PSides[k], Counts[k]);
+	if (strcmp(CVAR_GET_STRING(s_PatrolsAlive.name), Patrols.c_str()))
+		CVAR_SET_STRING(s_PatrolsAlive.name, Patrols.c_str());
 }
 
 static void FactionThink()
@@ -1656,6 +1861,18 @@ static void FactionThink()
 			}
 			Arm(S, pBody);
 			Hurt(S, pBody);
+			if (S.State == GD_LEAVING) // a patrol soldier sent off (msscript_patrol_end)
+			{
+				if (Time >= S.Until)
+					Remove(S, false);
+				else if (Time >= S.NextLook)
+				{
+					S.NextLook = Time + GD_LOOK_SEEN;
+					if (!Seen(pBody->pev->origin))
+						Remove(S, false);
+				}
+				continue;
+			}
 			if (Time >= S.NextAim)
 			{
 				S.NextAim = Time + GD_AIM;
@@ -1712,6 +1929,56 @@ static void Cmd_Soldier()
 		Made++;
 	}
 	ALERT(at_console, "msscript: %d of %d faction soldiers of side %d at %.0f %.0f %.0f\n", Made, Count, Side, At.x, At.y, At.z);
+}
+
+// msscript_patrol <town> <side> <x> <y> <z> <x1> <y1> <z1> <x2> <y2> <z2> ["model"]: a patrol soldier of the side and the town at the point (PATROLS)
+static void Cmd_Patrol()
+{
+	if (CMD_ARGC() < 12)
+	{
+		SERVER_PRINT("msscript_patrol <town> <side> <x> <y> <z> <x1> <y1> <z1> <x2> <y2> <z2> [\"model\"]\n");
+		return;
+	}
+	if (!FactionOn())
+	{
+		SERVER_PRINT("msscript: no patrol soldiers: faction soldiers are off (arp_h9_factionai), or their script was not loaded as the map started\n");
+		return;
+	}
+	int Side = atoi(CMD_ARGV(2));
+	Vector At(atof(CMD_ARGV(3)), atof(CMD_ARGV(4)), atof(CMD_ARGV(5)));
+	Vector A(atof(CMD_ARGV(6)), atof(CMD_ARGV(7)), atof(CMD_ARGV(8))), B(atof(CMD_ARGV(9)), atof(CMD_ARGV(10)), atof(CMD_ARGV(11)));
+	std::string Model = CMD_ARGC() >= 13 ? CMD_ARGV(12) : "";
+	if (!Free(At, NULL))
+		return;
+	CMSMonster *pBody = MSHost_SpawnMonster(FA_SCRIPT, At - Vector(0, 0, GD_MID), Vector(0, RANDOM_FLOAT(0, 360), 0));
+	if (!pBody)
+	{
+		ALERT(at_console, "msscript: the faction soldiers have no script %s\n", FA_SCRIPT);
+		return;
+	}
+	pBody->SetScriptVar("H9_SIDE", Side);
+	Adopt(pBody, Model);
+	soldier_t &S = s_Free.back();
+	S.Town = CMD_ARGV(1);
+	S.BoxMin = Vector(min(A.x, B.x), min(A.y, B.y), min(A.z, B.z));
+	S.BoxMax = Vector(max(A.x, B.x), max(A.y, B.y), max(A.z, B.z));
+	ALERT(at_console, "msscript: a patrol soldier of side %d for %s at %.0f %.0f %.0f\n", Side, S.Town.c_str(), At.x, At.y, At.z);
+}
+
+// msscript_patrol_end <town>: its patrol soldiers walk off and go once nobody sees them
+static void Cmd_PatrolEnd()
+{
+	if (CMD_ARGC() < 2)
+		return;
+	for (size_t i = 0; i < s_Free.size(); i++)
+	{
+		soldier_t &S = s_Free[i];
+		if (S.Remove || S.State == GD_LEAVING || S.Town != CMD_ARGV(1))
+			continue;
+		S.Leader = 0;
+		S.Staying = false;
+		Leave(S, true);
+	}
 }
 
 // msscript_soldiers_clear [side]
@@ -1781,6 +2048,8 @@ void MSGuards_MapStart()
 		s_pfnNextDied = g_pfnMSMonsterDied;
 		g_pfnMSMonsterDied = Died;
 	}
+	g_pfnMSMonsterFooting = Footing; // FOOTING
+	CVAR_SET_STRING(s_PatrolsAlive.name, "");
 	s_Cvars.clear();
 	if (CvarNum("arp_h9_guards", 1) == 0 && CvarNum("arp_h9_factionai", 1) == 0)
 		return;
@@ -2083,12 +2352,12 @@ static void Cmd_Guards()
 		if (pLeader)
 			_snprintf(szOrder, sizeof(szOrder) - 1, "follow %s", STRING(pLeader->v.netname));
 		else
-			_snprintf(szOrder, sizeof(szOrder) - 1, "%s", S.Staying ? "staying" : "free");
+			_snprintf(szOrder, sizeof(szOrder) - 1, "%s%s", S.Staying ? "staying" : S.Town.empty() ? "free" : "patrol of ", S.Staying ? "" : S.Town.c_str());
 		szOrder[sizeof(szOrder) - 1] = 0;
 		int nListed, nNear, nSeen;
 		FoeCounts(S, pBody, nListed, nNear, nSeen);
 		SERVER_PRINT(UTIL_VarArgs("  #%d side %d: %s, %s, %s, hp %.0f, at %.0f %.0f %.0f, target %s, foes %d listed %d near %d seen, %s\n", pBody->entindex(), S.Side,
-								  S.State == GD_FIGHTING ? "fighting" : "not fighting", szOrder, S.HoldFire ? "disengaged" : "engaged", pBody->pev->health,
+								  S.State == GD_FIGHTING ? "fighting" : S.State == GD_LEAVING ? "walking off" : "not fighting", szOrder, S.HoldFire ? "disengaged" : "engaged", pBody->pev->health,
 								  pBody->pev->origin.x, pBody->pev->origin.y, pBody->pev->origin.z,
 								  pTarget ? STRING(pTarget->v.netname) : Fighting(pBody) ? "a monster" : "none", nListed, nNear, nSeen, S.Wears.c_str()));
 	}
@@ -2122,6 +2391,9 @@ void MSGuards_Register()
 	REG_SVR_COMMAND("msscript_guard_shot", Cmd_Shot);
 	REG_SVR_COMMAND("msscript_guards", Cmd_Guards);
 	CVAR_REGISTER(&s_Alive); // FACTION AI
+	CVAR_REGISTER(&s_PatrolsAlive); // PATROLS
+	REG_SVR_COMMAND("msscript_patrol", Cmd_Patrol);
+	REG_SVR_COMMAND("msscript_patrol_end", Cmd_PatrolEnd);
 	REG_SVR_COMMAND("msscript_soldier", Cmd_Soldier);
 	REG_SVR_COMMAND("msscript_soldiers_clear", Cmd_SoldiersClear);
 	REG_SVR_COMMAND("msscript_soldier_used", Cmd_SoldierUsed);

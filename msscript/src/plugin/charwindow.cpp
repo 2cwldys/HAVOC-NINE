@@ -1169,6 +1169,9 @@ void MSCharWin_CentralLoaded(CBasePlayer *pPlayer, bool New)
 
 void MSCharWin_CentralNote(CBasePlayer *pPlayer, const char *pszText) { Said(pPlayer, pszText); }
 
+// spawngate.cpp: the window is up (a class to pick), and the player is not brought into play under it
+bool MSCharWin_Up(CBasePlayer *pPlayer) { return s_Win[pPlayer->entindex()].Open; }
+
 // The characters' names for everybody's scoreboard: a change goes to all, and one who joined is told those there are, a few a
 // frame
 struct nametold_t

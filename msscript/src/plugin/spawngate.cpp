@@ -7,27 +7,41 @@
 //     info_player_deathmatch (or info_player_start) at eye height. The spectator is put in roaming mode at the spot and
 //     frozen (FL_FROZEN: the engine zeroes a frozen player's buttons, so jump cannot cycle the observer modes and
 //     fire does not move him), and his origin is put back every frame if anything moved it.
-//   - Once the character is loaded the hold is let go and he is told to press fire.
+//   - Once the character is loaded the hold is let go and he is told to press fire. With Apollo RP's arp_h9_autospawn on (ARP_H9Gate.sma)
+//     he is brought into play instead: TS's "respawn" is sent for him every SPAWNGATE_WAKE seconds until he is in play (TS takes it once
+//     its respawn gate has passed), with H9Go "aboard", which shuts the welcome window and the weapon menu (reTS cl_dll/h9_travel.cpp).
+//     Not while the character window is up (a class to pick), and never while TS holds him for the next round (reTS's award byte 1).
 // Bots are never gated. A player already alive without a character (the plugin loaded mid-game) is left alone; one whose
 // character leaves the world is put into spectate as it goes (charwindow.cpp).
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
 #include "../character/character.h"
+#include "rets_api.h"
+#undef DLLEXPORT
+#define DLLEXPORT __declspec(dllexport)
+#include <meta_api.h>
 
 CBaseEntity *MSHost_Entity(int idx);
+const rets_interface_t *MSPlugin_ReTS();
+bool MSCharWin_Up(CBasePlayer *pPlayer); // charwindow.cpp
 
 #define SPAWNGATE_CLASS "info_ms_charselect"
 #define SPAWNGATE_EYE 28.0f // a start's origin is the middle of the player's hull
 #define OBS_ROAMING_MODE 3 // pm_shared.h OBS_ROAMING
+#define SPAWNGATE_WAKE 0.5f // seconds between two "respawn" commands to a player brought into play
+#define SPAWNGATE_WAKE_GIVE 40.0f // for this long at most
 
 struct gate_t
 {
 	void *pBound; // the stand-in this state is for: a new one (a join, a map) starts afresh
 	bool Held;	  // our hold is on this player (FL_FROZEN set by us)
 	float NextSay;
+	float WakeUntil; // arp_h9_autospawn: he is brought into play until then (0: he is not)
+	float NextWake;
 };
 static gate_t s_Gate[MAXPLAYERS + 1];
+static int s_MsgGo;
 
 static bool s_HaveSpot;
 static bool s_SpotFromMap;
@@ -158,6 +172,7 @@ void MSSpawnGate_MapStart(const char *pszMap)
 {
 	s_HaveSpot = s_SpotFromMap = false;
 	memset(s_Gate, 0, sizeof(s_Gate));
+	s_MsgGo = 0;
 	FindMapSpot(pszMap);
 }
 
@@ -215,15 +230,58 @@ static void Hold(CBasePlayer *pPlayer, gate_t &G)
 		UTIL_SetOrigin(pev, s_SpotOrigin);
 }
 
+// Apollo RP's arp_h9_autospawn (ARP_H9Gate.sma): 0, or not there, and the player presses fire himself
+static bool AutoSpawn()
+{
+	cvar_t *pCvar = CVAR_GET_POINTER("arp_h9_autospawn");
+	return pCvar && pCvar->value != 0;
+}
+
 static void Release(CBasePlayer *pPlayer, gate_t &G)
 {
 	if (!G.Held)
 		return;
 	G.Held = false;
 	pPlayer->pev->flags &= ~FL_FROZEN;
-	if (pPlayer->pev->iuser1) // still a spectator: told what is left to do
+	if (pPlayer->pev->iuser1 && AutoSpawn()) // still a spectator: brought into play (Wake)
+	{
+		G.WakeUntil = gpGlobals->time + SPAWNGATE_WAKE_GIVE;
+		G.NextWake = 0;
+	}
+	else if (pPlayer->pev->iuser1) // told what is left to do
 		CLIENT_PRINTF(pPlayer->edict(), print_center, "Press Fire to play\n");
 	ALERT(at_console, "msscript: spawn gate: %s has a character, the view is free\n", STRING(pPlayer->pev->netname));
+}
+
+// TS's "respawn", the command fire sends, for a player whose character has just been chosen, until he is in play
+static void Wake(CBasePlayer *pPlayer, gate_t &G)
+{
+	if (!G.WakeUntil)
+		return;
+	if (!pPlayer->pev->iuser1 || gpGlobals->time > G.WakeUntil || !AutoSpawn())
+	{
+		G.WakeUntil = 0;
+		return;
+	}
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	if (pReTS && pReTS->GetAward && pReTS->GetAward(pPlayer->edict()) == 1) // TS holds him until the next round
+	{
+		G.WakeUntil = 0;
+		return;
+	}
+	if (gpGlobals->time < G.NextWake || MSCharWin_Up(pPlayer))
+		return;
+	G.NextWake = gpGlobals->time + SPAWNGATE_WAKE;
+	if (!s_MsgGo)
+		s_MsgGo = GET_USER_MSG_ID(PLID, "H9Go", NULL);
+	if (s_MsgGo > 0)
+	{
+		MESSAGE_BEGIN(MSG_ONE, s_MsgGo, NULL, pPlayer->edict());
+		WRITE_STRING("aboard");
+		WRITE_STRING("");
+		MESSAGE_END();
+	}
+	CLIENT_COMMAND(pPlayer->edict(), "respawn\n");
 }
 
 // Every frame
@@ -248,7 +306,10 @@ void MSSpawnGate_Think()
 		if (Gated(pPlayer) && pPlayer->pev->iuser1)
 			Hold(pPlayer, G);
 		else
+		{
 			Release(pPlayer, G);
+			Wake(pPlayer, G);
+		}
 	}
 }
 

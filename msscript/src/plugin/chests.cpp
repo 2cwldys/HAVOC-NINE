@@ -53,6 +53,7 @@ bool MSLoot_MayTake(int Owner, CBasePlayer *pPlayer); // pickups.cpp: a boss's p
 #define CLOSED_PLAYER_DEAD 5
 #define CLOSED_BODY_GONE 7
 #define SEARCH_FLAG_BODY 2 // OPEN's flags: what is searched is a body
+#define SEARCH_FLAG_ALL 8	// and "h9inv s all" is known: the window shows Take all
 
 struct chestwindow_t
 {
@@ -366,7 +367,7 @@ static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CM
 	Win.Cells = (max(pStore->Items.size(), 2 * SEARCH_ROW) + SEARCH_ROW - 1) / SEARCH_ROW * SEARCH_ROW;
 	Win.Cells = min(Win.Cells, SEARCH_CELLS_MAX);
 	Begin(pPlayer->edict(), SEARCH_OPEN);
-	WRITE_BYTE(Win.Body ? SEARCH_FLAG_BODY : 0); // flags: within its limit
+	WRITE_BYTE((Win.Body ? SEARCH_FLAG_BODY : 0) | SEARCH_FLAG_ALL); // flags: within its limit, Take all known
 	WRITE_SHORT(Win.Cells);
 	WRITE_STRING(Clean(Win.Body ? BodyName(pVendor).c_str() : pVendor->DisplayName(), 32));
 	MESSAGE_END();
@@ -379,8 +380,8 @@ static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CM
 		Note(pPlayer, "It is empty.", 0);
 }
 
-// "h9inv s take <cell> <n>", "h9inv s money <n>", "h9inv s close" (invwindow.cpp passes them on). Every argument is
-// checked; a refusal changes nothing and is said in the search window's status row
+// "h9inv s take <cell> <n>", "h9inv s money <n>", "h9inv s all", "h9inv s close" (invwindow.cpp passes them on). Every
+// argument is checked; a refusal changes nothing and is said in the search window's status row
 void MSChests_Command(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer->entindex();
@@ -410,6 +411,48 @@ void MSChests_Command(CBasePlayer *pPlayer)
 		MSChests_Close(pPlayer, CLOSED_OUT_OF_RANGE);
 		return;
 	}
+	edict_t *pEdict = pPlayer->edict();
+	// Take all: every piece this player may take that fits (another player's boss loot stays), and the credits
+	if (!stricmp(pszOp, "all"))
+	{
+		int Took = 0, Kept = 0;
+		for (int i = 0; i < Win.Cells && i < (int)pStore->Items.size(); i++)
+		{
+			msstoreitem_t &Item = pStore->Items[i];
+			const msitemkind_t *pKind = Item.Count > 0 ? MSItem_Kind(Item.Kind) : NULL;
+			if (!pKind)
+				continue;
+			if (!MSLoot_MayTake(Item.Owner, pPlayer))
+				continue;
+			int Got = GiveFromChest(pPlayer, pKind, Item.Kind, Item.Count, Item.Roll, Item.State);
+			if (Got < Item.Count)
+				Kept++;
+			if (Got > 0)
+			{
+				Item.Count -= Got;
+				Took += Got;
+				pStore->Changes++;
+			}
+		}
+		int Gold = TakeGold(pStore, pVendor, 0x7fffffff);
+		if (Gold)
+			pPlayer->GiveGold(Gold, false);
+		if (!Took && !Gold)
+		{
+			Note(pPlayer, Kept ? "Your inventory is full." : "There is nothing here you may take.");
+			return;
+		}
+		msstring Said = Took ? msstring(UTIL_VarArgs("You took %d item%s", Took, Took == 1 ? "" : "s")) : msstring("You took");
+		if (Gold)
+			Said += UTIL_VarArgs("%s%d credits", Took ? " and " : " ", Gold);
+		Said += Kept ? ". The rest does not fit." : ".";
+		Note(pPlayer, Said.c_str(), 0);
+		EMIT_SOUND_DYN2(pEdict, CHAN_ITEM, "items/9mmclip1.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM);
+		SendSlots(pPlayer, Win, pStore);
+		if (Gold)
+			SendMoney(pPlayer, Win, pStore, pVendor);
+		return;
+	}
 	bool Take = !stricmp(pszOp, "take"), Money = !stricmp(pszOp, "money");
 	const char *pszCount = CMD_ARGV(Take ? 4 : 3);
 	if ((!Take && !Money) || CMD_ARGC() < (Take ? 5 : 4))
@@ -423,7 +466,6 @@ void MSChests_Command(CBasePlayer *pPlayer)
 		return;
 	}
 	int Want = atoi(pszCount);
-	edict_t *pEdict = pPlayer->edict();
 	if (Money)
 	{
 		int Gold = TakeGold(pStore, pVendor, Want);
@@ -632,12 +674,16 @@ static float s_NextBodies;
 static int s_LookedAt[MAXPLAYERS + 1];
 static float s_NextLook[MAXPLAYERS + 1];
 static cvar_t s_BodyTime = {"msscript_bodytime", "150", FCVAR_SERVER};
+// 1: a dead body's box is fitted over where its bones lie (a death animation throws it from its origin), so shots and gore reach it where
+// it is seen; 0: the box stays where it died
+static cvar_t s_BodyHitbox = {"msscript_body_hitbox", "1", FCVAR_SERVER};
 
 bool MSProbe_Bots(); // monprobe.cpp: a test, with bots as the players
 static void Cmd_Body();
 void MSBodies_Register() // plugin.cpp
 {
 	CVAR_REGISTER(&s_BodyTime);
+	CVAR_REGISTER(&s_BodyHitbox);
 	REG_SVR_COMMAND("msscript_body", Cmd_Body);
 }
 
@@ -685,6 +731,37 @@ static void FindCorpse(body_t &B, CMSMonster *pMonster)
 	else
 		B.Middle = B.Middle / (float)B.nPoints;
 }
+// msscript_body_hitbox: a solid dead body's box over where its bones lie, low, with a margin: what a shot traces against is where it is seen
+static void FitBody(body_t &B, CMSMonster *pMonster)
+{
+	const cvar_t *pOn = CVAR_GET_POINTER(s_BodyHitbox.name);
+	entvars_t *pev = pMonster->pev;
+	if (!(pOn ? pOn->value : s_BodyHitbox.value) || pev->solid == SOLID_NOT || pev->solid == SOLID_TRIGGER)
+		return;
+	FindCorpse(B, pMonster);
+	if (B.nPoints < 2)
+		return;
+	Vector Lo = B.Points[0], Hi = B.Points[0];
+	for (int i = 1; i < B.nPoints; i++)
+		for (int k = 0; k < 3; k++)
+		{
+			Lo[k] = min(Lo[k], B.Points[i][k]);
+			Hi[k] = max(Hi[k], B.Points[i][k]);
+		}
+	Vector Mins = Lo - pev->origin - Vector(12, 12, 4), Maxs = Hi - pev->origin + Vector(12, 12, 8);
+	// as far as a body can be thrown, and never taller than it was alive
+	for (int k = 0; k < 2; k++)
+	{
+		Mins[k] = max(Mins[k], -256.0f);
+		Maxs[k] = min(Maxs[k], 256.0f);
+	}
+	Mins.z = max(Mins.z, -16.0f);
+	Maxs.z = min(max(Maxs.z, Mins.z + 8.0f), 64.0f);
+	if ((pev->mins - Mins).Length() < 2.0f && (pev->maxs - Maxs).Length() < 2.0f)
+		return;
+	UTIL_SetSize(pev, Mins, Maxs);
+}
+
 static body_t *BodyOf(CMSMonster *pMonster, bool Make);
 // What the window's distance is measured to: the middle of a corpse, or the chest
 static Vector PlaceOf(CMSMonster *pVendor)
@@ -899,6 +976,7 @@ static void BodiesThink()
 		B.Origin = pMonster->pev->origin;
 		if (B.Died <= 0 || B.Going || pMonster->pev->deadflag != DEAD_DEAD)
 			continue;
+		FitBody(B, pMonster);
 		if (pMonster->m_pfnThink != static_cast<void (CBaseEntity::*)(void)>(&CBaseEntity::SUB_StartFadeOut))
 		{
 			B.Going = true; // it fades

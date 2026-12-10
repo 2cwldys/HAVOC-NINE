@@ -744,6 +744,9 @@ void CMSMonster ::Think()
 
 	return iReturn;
 }*/
+#ifdef MSSCRIPT // msscript: the plugin's word on a walker's step, by the place it would stand (false: it does not go); NULL in the harness
+bool (*g_pfnMSMonsterFooting)(CMSMonster *pMonster, const Vector &To) = NULL;
+#endif
 bool CMSMonster ::MoveExecute(moveexec_t &MoveExec)
 {
 	Vector OrigOrigin = pev->origin;
@@ -847,6 +850,16 @@ bool CMSMonster ::MoveExecute(moveexec_t &MoveExec)
 
 	pev->flags = OrigFlags;
 	pev->movetype = OrigMovetype;
+
+#ifdef MSSCRIPT
+	// msscript: the plugin may refuse a walker's step for where it lands (guards.cpp: water, a ledge); refused, it is blocked
+	if (fSuccess && !fIsFlying && g_pfnMSMonsterFooting && !g_pfnMSMonsterFooting(this, CurrentPos))
+	{
+		pev->origin = OrigOrigin;
+		pev->angles = OrigAngles;
+		fSuccess = false;
+	}
+#endif
 
 	if (fSuccess && !MoveExec.fTestMove)
 	{
