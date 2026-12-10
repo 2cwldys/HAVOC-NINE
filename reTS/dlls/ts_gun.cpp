@@ -639,6 +639,9 @@ void CTSGun::HolsterWeapon()
 	Unzoom();
 #endif
 	m_pPlayer->m_szAnimOverride[0] = 0; // player+0x478 (+0xb58 twin byte) — drop the blade idle override
+	// H9: and the grip: bare hands have none (Deploy writes "" for kung-fu). A disarm holsters with no deploy after it, so the grip of the gun
+	// knocked away stayed and the body kept holding it (idle_/aim_twohanded, no weapon); every other holster is followed by a deploy that sets it
+	m_pPlayer->m_szAnimExtention[0] = 0;
 	m_pPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5f; // player+0x12c — the switch delay
 	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 3.0f;
 

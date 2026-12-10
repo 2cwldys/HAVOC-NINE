@@ -10,6 +10,7 @@
 #include "eventlog.h"
 #include "eventlog_calc.h"
 #include "h9_windows.h" // where it lies among H9's windows
+#include "keydefs.h"		// K_PGUP, K_PGDN
 
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +22,8 @@ using namespace mslog;
 Log s_log;
 bool s_bInited = false;
 cvar_t* s_pArpFeed = nullptr;
+cvar_t* s_pKeys = nullptr; // cl_h9_log_keys: PgUp and PgDn look back through the log
+const char HINT[] = "PgUp: older  PgDn: newer";
 int s_top = 0; // the panel's top as last drawn; 0 before any draw (then the screen's height is said)
 float s_topAt = -1000;
 
@@ -68,14 +71,14 @@ public:
 		(void)flTime;
 		s_top = 0;
 		const float now = Now();
-		const int first = FirstShown(s_log, now);
-		const int n = s_log.count - first;
+		const mslog::Shown shown = mslog::Showing(s_log, now);
+		const int first = shown.first, n = shown.n;
 		if (n <= 0 || gHUD.m_iIntermission || (gHUD.m_iHideHUDDisplay & HIDEHUD_ALL) || MSCharSel_IsUp())
 			return true;
 		if (gViewPort && !gViewPort->AllowedToPrintText())
 			return true;
-		int widest = 0;
-		for (int i = first; i < s_log.count; i++)
+		int widest = shown.scrolled ? Width(HINT) : 0;
+		for (int i = first; i < first + n; i++)
 		{
 			const int w = Width(s_log.lines[i].text);
 			if (w > widest)
@@ -83,19 +86,27 @@ public:
 		}
 		int hr, hg, hb;
 		TSHud_Color(hr, hg, hb);
-		mslog::Box panel = mslog::Panel(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, n, widest);
+		const int strips = n + (shown.scrolled ? 1 : 0);
+		mslog::Box panel = mslog::Panel(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, strips, widest);
 		H9Win_Show(s_iWin, panel.w, panel.h, panel.x, panel.y);
 		for (int i = 0; i < n; i++)
 		{
 			const Line& l = s_log.lines[first + i];
-			const float s = Strength(l, now);
+			const float s = shown.scrolled ? 1.0f : Strength(l, now);
 			const mslog::Box b = mslog::Strip(panel, i);
-			const int a = StripAlpha(l.kind, i == n - 1, s);
+			const int a = StripAlpha(l.kind, !shown.scrolled && i == n - 1, s);
 			if (a > 0)
 				FillRGBA(b.x, b.y, b.w, b.h, hr, hg, hb, a);
 			const mslog::Colour c = mslog::Faded(mslog::KindColour(l.kind, hr, hg, hb), s);
 			if (c.r > 0 || c.g > 0 || c.b > 0)
 				TSHud_DrawString(b.x + TEXT_X, b.y, b.x + b.w - 1, l.text, c.r, c.g, c.b);
+		}
+		if (shown.scrolled) // the line under them: how to go on
+		{
+			const mslog::Box b = mslog::Strip(panel, n);
+			FillRGBA(b.x, b.y, b.w, b.h, hr, hg, hb, mslog::ALPHA_NEW);
+			const mslog::Colour c = mslog::KindColour(mslog::KIND_UNABLE, hr, hg, hb);
+			TSHud_DrawString(b.x + TEXT_X, b.y, b.x + b.w - 1, HINT, c.r, c.g, c.b);
 		}
 		s_top = H9Win_Placed(s_iWin) ? 0 : panel.y; // moved by the player, it is nothing the chat stands over
 		s_topAt = now;
@@ -114,6 +125,7 @@ void MSEventLog_Init()
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
 	CVAR_CREATE("_mslog", want, FCVAR_USERINFO); // the protocol of msscript's event log this game reads (MSLog); 0: the server sends none
 	s_pArpFeed = CVAR_CREATE("cl_h9_arpfeed", "1", FCVAR_ARCHIVE); // Apollo RP's lines to the player in the event log; 0: in the chat
+	s_pKeys = CVAR_CREATE("cl_h9_log_keys", "1", FCVAR_ARCHIVE);	 // PgUp and PgDn look back through the event log; 0: they keep their binds
 	gEngfuncs.pfnHookUserMsg("MSLog", __MsgFunc_MSLog);
 	s_log.Clear();
 	s_iWin = H9Win_Add("log", h9win::PART);
@@ -140,6 +152,17 @@ void MSEventLog_Line(const char* text)
 {
 	if (s_bInited && text)
 		Add(s_log, text, KIND_BLUE, Now(), TextRoom(ScreenWidth), Width);
+}
+
+bool MSEventLog_Key(int down, int keynum)
+{
+	if (!s_bInited || !s_pKeys || s_pKeys->value == 0 || (keynum != K_PGUP && keynum != K_PGDN))
+		return false;
+	if (gHUD.m_iIntermission || (gHUD.m_iHideHUDDisplay & HIDEHUD_ALL) || MSCharSel_IsUp())
+		return false;
+	if (down)
+		mslog::Scroll(s_log, keynum == K_PGUP, Now());
+	return true; // the key's bind (+lookup, +lookdown) is not run, its release neither
 }
 
 int MSEventLog_Top()

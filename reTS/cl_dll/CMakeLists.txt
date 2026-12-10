@@ -208,6 +208,7 @@ target_sources(client PRIVATE
 	ms/weaponslots.cpp
 	h9_body.cpp
 	h9_gore.cpp
+	h9_npcgait.cpp
 	h9_gestures.cpp
 	h9_ctxanim.cpp
 	h9_shielding.cpp
@@ -594,6 +595,11 @@ target_include_directories(h9travel_test PRIVATE .)
 add_executable(gore_test EXCLUDE_FROM_ALL tests/gore_test.cpp tests/gore_rule_checks.h h9_gore_fly.h ../dlls/h9_gore_rule.h ../dlls/h9_gore_parts.h)
 add_executable(gore_pic EXCLUDE_FROM_ALL tests/gore_pic.cpp h9_gore_blood.h h9_gore_mesh.h h9_gore_fly.h)
 set_target_properties(gore_test gore_pic PROPERTIES CXX_STANDARD 17)
+
+# Armed walkers (h9_npcgait.h): a weapon's grip and pose, the walking sequences, the spine, and the split of the legs' pose from the
+# upper body's.   cmake --build <dir> --target npcgait_test --config Release, then run npcgait_test
+add_executable(npcgait_test EXCLUDE_FROM_ALL tests/npcgait_test.cpp h9_npcgait.h)
+set_target_properties(npcgait_test PROPERTIES CXX_STANDARD 17)
 
 # The per-gamemode key layouts' logic alone: key names against keydefs.h, bind-line parsing, press, repeat and release, held keys, the shipped files.
 #   cmake --build <dir> --target keymap_test --config Release, then run keymap_test

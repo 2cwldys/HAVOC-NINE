@@ -25,6 +25,7 @@
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
 #include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
+#include "h9_npcgait.h" // H9: a creature in a TS player model walks with its legs and holds its weapon with its upper body (cl_h9_npc_gait)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
 #include "parsemsg.h"
@@ -206,6 +207,9 @@ void H9BodyLook_Clear()
 	memset(s_bodyLooks, 0, sizeof(s_bodyLooks));
 	s_bodyLook = NULL;
 }
+
+// H9: an armed walker (h9_npcgait.cpp) being drawn: the sequence its upper body is in, and its spine bone; -1 none
+static int s_h9NpcAim = -1, s_h9NpcSpine = -1;
 
 /*
 ====================
@@ -1171,6 +1175,27 @@ void CStudioModelRenderer::StudioSetupBones()
 		}
 	}
 
+	// H9: an armed walker (h9_npcgait.cpp, cl_h9_npc_gait): the legs keep the walk, the upper body is the weapon's aim pose, its frame
+	// running on at its own speed and its blend from blending[0], split at the spine as a player's gait is above
+	if (s_h9NpcAim >= 0 && s_h9NpcAim < m_pStudioHeader->numseq && m_pPlayerInfo == NULL)
+	{
+		mstudioseqdesc_t* aimdesc = (mstudioseqdesc_t*)((byte*)m_pStudioHeader + m_pStudioHeader->seqindex) + s_h9NpcAim;
+		mstudioanim_t* aimanim = StudioGetAnim(m_pRenderModel, aimdesc);
+		const float aimframe = aimdesc->numframes > 1 && aimdesc->fps > 0 ? (float)fmod(m_clTime * aimdesc->fps, (double)(aimdesc->numframes - 1)) : 0.0f;
+		StudioCalcRotations(pos2, q2, aimdesc, aimanim, aimframe);
+		if (aimdesc->numblends > 1)
+		{
+			aimanim += m_pStudioHeader->numbones;
+			StudioCalcRotations(pos3, q3, aimdesc, aimanim, aimframe);
+			const float dadt = StudioEstimateInterpolant();
+			const float s = (m_pCurrentEntity->curstate.blending[0] * dadt + m_pCurrentEntity->latched.prevblending[0] * (1.0 - dadt)) / 255.0;
+			StudioSlerpBones(q2, pos2, q3, pos3, s);
+		}
+		h9npcgait::Split(
+			m_pStudioHeader->numbones, s_h9NpcSpine, pos, q, pos2, q2, [](float* quat, float* angles) { QuaternionAngles(quat, angles); },
+			[](float* angles, float* quat) { AngleQuaternion(angles, quat); });
+	}
+
 	// H9 rally: the local car's suspension (HL Rally, StudioModelRenderer.cpp:896-915): four bones found by their names get the trace's offset along z
 	if (m_carShockOn)
 	{
@@ -1446,6 +1471,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 
 	StudioSetUpTransform(false);
 
+	// H9: a creature (h9_npcgait.cpp): never the view model or what follows
+	const bool h9Creature = m_pCurrentEntity != gEngfuncs.GetViewModel() && m_pCurrentEntity->curstate.movetype != MOVETYPE_FOLLOW;
 	if ((flags & STUDIO_RENDER) != 0)
 	{
 		// see if the bounding box lets us trivially reject, also sets
@@ -1465,7 +1492,10 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	}
 	else
 	{
+		// H9: a creature in a TS player model that walks with a weapon: its upper body holds it (h9_npcgait.cpp)
+		s_h9NpcAim = h9Creature ? H9NpcGait_Upper(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, &s_h9NpcSpine) : -1;
 		StudioSetupBones();
+		s_h9NpcAim = -1;
 	}
 	// H9: the view model's own legs (v_melee's kick) in front of the eyes are a kick (h9_body.cpp)
 	if (m_pCurrentEntity == gEngfuncs.GetViewModel())

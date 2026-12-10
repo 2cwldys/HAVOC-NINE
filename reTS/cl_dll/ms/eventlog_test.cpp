@@ -126,14 +126,66 @@ static void TestWrap()
 	// no width function: one line as it comes
 	log.Clear();
 	CHECK(Add(log, t, KIND_NORMAL, 0, 10, nullptr) == 1 && strcmp(log.lines[0].text, t) == 0);
-	// a very long text keeps the newest KEEP pieces
+	// a very long text: every piece is kept, KEEP of them show
 	log.Clear();
 	char longText[400];
 	memset(longText, 0, sizeof(longText));
 	for (int i = 0; i < 40; i++)
 		strcat(longText, "word ");
-	Add(log, longText, KIND_NORMAL, 0, 60, TextW);
-	CHECK(log.count == KEEP);
+	const int pieces = Add(log, longText, KIND_NORMAL, 0, 60, TextW);
+	CHECK(pieces > KEEP && log.count == pieces);
+	const Shown sh = Showing(log, 0);
+	CHECK(sh.n == KEEP && sh.first == log.count - KEEP && !sh.scrolled);
+}
+
+static void TestScroll()
+{
+	Log log;
+	log.Clear();
+	CHECK(!Scroll(log, true, 0) && !log.scrolled); // nothing to look back at
+	for (int i = 0; i < 20; i++)
+	{
+		char t[32];
+		snprintf(t, sizeof(t), "line %d", i);
+		Add(log, t, KIND_NORMAL, (float)i, 1000, TextW);
+	}
+	CHECK(log.count == 20);
+	// at 20 s KEEP lines still show: the first PgUp goes a page back
+	CHECK(Scroll(log, true, 20) && log.scrolled && log.back == KEEP - 1);
+	Shown s = Showing(log, 20);
+	CHECK(s.scrolled && s.n == KEEP && s.first == 20 - (KEEP - 1) - KEEP);
+	// as far back as there is, no further
+	for (int i = 0; i < 10; i++)
+		Scroll(log, true, 21);
+	CHECK(log.back == 20 - KEEP);
+	s = Showing(log, 21);
+	CHECK(s.first == 0 && s.n == KEEP);
+	// a new line while looking back: the same lines stay in view
+	Add(log, "new", KIND_NORMAL, 22, 1000, TextW);
+	s = Showing(log, 22);
+	CHECK(s.first == 0 && s.n == KEEP && strcmp(log.lines[s.first].text, "line 0") == 0);
+	// PgDn back to the newest, then once more: the log is as it was
+	for (int i = 0; i < 10 && log.back > 0; i++)
+		Scroll(log, false, 23);
+	CHECK(log.scrolled && log.back == 0);
+	s = Showing(log, 23);
+	CHECK(s.first + s.n == log.count && s.n == KEEP);
+	Scroll(log, false, 23);
+	CHECK(!log.scrolled);
+	// long after every line faded: the first PgUp shows the newest again; untouched for SCROLL_IDLE it ends
+	CHECK(Showing(log, 200).n == 0);
+	CHECK(Scroll(log, true, 200) && log.back == 0);
+	s = Showing(log, 200);
+	CHECK(s.scrolled && s.n == KEEP && s.first + s.n == log.count);
+	CHECK(!Showing(log, 200 + SCROLL_IDLE + 1).scrolled && !log.scrolled);
+	// the history holds HISTORY lines, the oldest goes
+	log.Clear();
+	for (int i = 0; i < HISTORY + 5; i++)
+		Add(log, "x", KIND_NORMAL, 0, 1000, TextW);
+	CHECK(log.count == HISTORY);
+	// a map change empties it
+	log.Clear();
+	CHECK(log.count == 0 && !log.scrolled);
 }
 
 static void TestKeepAndFade()
@@ -146,8 +198,8 @@ static void TestKeepAndFade()
 		snprintf(t, sizeof(t), "line %d", i);
 		Add(log, t, KIND_NORMAL, (float)i, 1000, TextW);
 	}
-	CHECK(log.count == KEEP);
-	CHECK(strcmp(log.lines[0].text, "line 3") == 0 && strcmp(log.lines[KEEP - 1].text, "line 8") == 0);
+	CHECK(log.count == KEEP + 3); // all kept (HISTORY), KEEP show
+	CHECK(Showing(log, KEEP + 2).first == 3 && strcmp(log.lines[3].text, "line 3") == 0 && strcmp(log.lines[KEEP + 2].text, "line 8") == 0);
 	// strength: full, fading, gone
 	Line l;
 	l.at = 100;
@@ -155,9 +207,9 @@ static void TestKeepAndFade()
 	CHECK(fabsf(Strength(l, 100 + LIFE - FADE / 2) - 0.5f) < 0.01f);
 	CHECK(Strength(l, 100 + LIFE) == 0 && Strength(l, 50) == 0);
 	// the first shown: the old ones gone
-	CHECK(FirstShown(log, 8 + LIFE + 0.1f) == KEEP);
-	CHECK(FirstShown(log, 3 + LIFE + 0.1f) == 1);
-	CHECK(FirstShown(log, 8) == 0);
+	CHECK(FirstShown(log, 8 + LIFE + 0.1f) == KEEP + 3);
+	CHECK(FirstShown(log, 3 + LIFE + 0.1f) == 4);
+	CHECK(FirstShown(log, 8) == 0 && Showing(log, 8).first == 3);
 	// a strip's alpha and a faded colour
 	CHECK(StripAlpha(KIND_NORMAL, false, 1) == ALPHA_LINE && StripAlpha(KIND_NORMAL, true, 1) == ALPHA_NEW);
 	CHECK(StripAlpha(KIND_OBJECTIVE, false, 1) == ALPHA_NEW && StripAlpha(KIND_NORMAL, false, 0) == 0);
@@ -273,6 +325,7 @@ int main(int argc, char** argv)
 	TestBad();
 	TestWrap();
 	TestKeepAndFade();
+	TestScroll();
 	TestColours();
 	TestLayout();
 	printf("eventlog_test: %d passed, %d failed\n", s_pass, s_fail);

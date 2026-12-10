@@ -1,5 +1,5 @@
 // H9: the bare hands' moves a player has not learned yet, as the game library and the client's prediction both read them. On an
-// adventure map the Martial Arts level of the character unlocks the moves; msscript (src/plugin/martial.cpp) has the levels and
+// adventure or roleplay map the Martial Arts level of the character unlocks the moves; msscript (src/plugin/martial.cpp) has the levels and
 // writes the moves that are still locked into the player's physinfo under this key, which the engine sends to his own game.
 // No key, or 0: every move, as on every other map. The values are the same in msscript.
 #pragma once

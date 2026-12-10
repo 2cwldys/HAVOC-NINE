@@ -24,10 +24,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 01:28 is both (change 42)
                 the build of 2026-12-09 01:34 is target hl alone (change 43)
                 the build of 2026-12-09 02:18 is both (change 44)
-Size          : 1248768 bytes
-SHA256        : 19ACF8CC49AA856D0F50ACFB0CFEFE9E1B08ED01A11B7A19DF00D5F6E917B138
-client.dll    : 2411520 bytes (its own client.dll.patch)
-SHA256        : 6002A81AC13080510D9C1DCA719383AAADDFE7B6B4B58A2F0C73083C3EFB7E9A
+                the build of 2026-12-09 21:44 is both (change 45)
+Size          : 1249280 bytes
+SHA256        : 00EAFBDCA14DD37646039D38C928E9CF7FF0EDD802FB41B4A9C7323499EA9ADF
+client.dll    : 2460672 bytes (its own client.dll.patch)
+SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -542,7 +543,7 @@ What the source build contains, beyond the release DLL
 
 40. Objects only real players push (2026-12-08, after item 39)
 
-   dllsunc_break.cpp, with a call each in game.cpp and world.cpp: the cvar h9_push_players names places of a map, and the func_pushable
+   dlls\func_break.cpp, with a call each in game.cpp and world.cpp: the cvar h9_push_players names places of a map, and the func_pushable
    that stands over one when the map starts is moved by real players alone, not by bots or monsters. Empty at each map start: a map's own
    config sets it. Empty, nothing changes.
 
@@ -588,6 +589,15 @@ What the source build contains, beyond the release DLL
    One build with the client of client.dll item 96. The Linux ts_i386.so is not rebuilt in this change.
 
     mp.dll MD5 : 8674fa5710a4bca69c535f3f331dd554
+45. Not used (2026-12-09, after item 44)
+
+46. A disarmed player stands bare-handed (2026-12-09, after item 45)
+
+   ts_gun.cpp HolsterWeapon: the grip (m_szAnimExtention) is cleared with the weapon model, as bare hands have none. A disarm holsters
+   with no deploy after it, so the grip of the gun knocked away stayed and the body kept the pose of holding it (idle_/aim_twohanded with
+   nothing in the hands), for players and bots alike; every other holster is followed by a deploy that sets the grip. Built with the client of client.dll item 103.
+
+    mp.dll MD5 : 497d5ec39cb58d4aaecb1f7c1e2de1c6
 
 Building and deploying
 ----------------------

@@ -24,8 +24,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 00:35 is both targets (item 94)
                 the build of 2026-12-09 01:28 is both targets (item 95)
                 the build of 2026-12-09 02:18 is both targets (item 96)
-Size          : 2414080 bytes
-SHA256        : AC552D94A93A9562F1D9838DE3F533CFA137453F2B673E26A6457A0B9C91BEBD
+                the build of 2026-12-09 21:44 is both targets, 21:51 target client alone (items 102 and 103)
+Size          : 2460672 bytes
+SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1669,3 +1670,30 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     engine's R_BreakModel with the sounds of flesh. Nothing for a droid's oil or a bloodless body, or when the game has no such model.
 
     client.dll MD5 : 4783bc13e91933ede93c0c47c4a7496d
+
+101. Not used (2026-12-09, after item 100)
+
+102. The event log looks back: PgUp and PgDn (2026-12-09, after item 101)
+
+    ms/eventlog.cpp, eventlog.h, eventlog_calc.h, eventlog_test.cpp, input.cpp: the event log at the bottom left keeps its last 100
+    lines. PgUp shows older ones a page at a time (the first press brings back the newest when they had faded), PgDn newer ones, and
+    PgDn at the newest ends it; untouched for 20 seconds it ends by itself. While it looks back every line shows at full strength and a
+    line under them says "PgUp: older  PgDn: newer". cl_h9_log_keys (default 1, saved): 0 gives PgUp and PgDn their binds back
+    (+lookup, +lookdown). Tests: eventlog_test (777 checks). This is the build of item 103.
+
+    client.dll MD5 : e134fee7fa901433907fd9574e65dbc4
+
+103. Armed walkers (2026-12-09, after item 102)
+
+    h9_npcgait.cpp and h9_npcgait.h (new), StudioModelRenderer.cpp, entity.cpp, hud.cpp, CMakeLists.txt: a creature of the server's
+    in a TS player model (msscript's soldiers, faction AI) is played one sequence for its whole body, walk2 or run2 while it goes, its
+    arms at its sides. When a TS weapon follows it (an entity of this frame with MOVETYPE_FOLLOW, aiment its number and a p_ model of
+    ts_weapon_info's table, silenced and mounted ones too), its legs keep the walk and its upper body is that weapon's pose:
+    aim_onehanded, aim_twohanded or aim_akimbo by the weapon's anim extension, knife_idle for a blade, katana_idle for the katana. The
+    split is TS's own for a player's gait (StudioSetupBones): the bones before Bip01 Spine (Bip01 Dorso) from the walk, the spine and
+    every bone after it from the pose, its blend from blending[0] and its frame running on at its own speed, the spine's roll given the
+    pose's root yaw less the walk's. Standing, idle and unarmed creatures, players and the view model are drawn as before.
+    cl_h9_npc_gait (default 1, saved): 0 draws them as the server plays them. Tests: tests/npcgait_test.cpp (18 checks; 215 of 219
+    player models carry the split). This build also has mp.dll item 46's ts_gun.cpp (a holster clears the grip). Not seen in a game.
+
+    client.dll MD5 : e134fee7fa901433907fd9574e65dbc4

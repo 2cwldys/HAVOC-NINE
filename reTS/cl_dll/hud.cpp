@@ -392,6 +392,8 @@ void CHud::Init()
 		H9Gore_Init(); // H9: cl_h9_gore, limbs, wounds and blood (h9_gore.cpp)
 		extern void H9Corpse_Init(); // StudioModelRenderer.cpp
 		H9Corpse_Init(); // H9: a body keeps the look its player had (H9Corpse)
+		extern void H9NpcGait_Init();
+		H9NpcGait_Init(); // H9: cl_h9_npc_gait, a creature in a TS player model walks holding its weapon (h9_npcgait.cpp)
 	}
 	{
 		extern void H9Gestures_Init();
