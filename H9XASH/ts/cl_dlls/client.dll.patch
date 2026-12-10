@@ -1831,3 +1831,14 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     seen in a game.
 
     client.dll MD5 : 7a0132b1faf4ae01f5366c031b9ed991
+
+115. A rolled-up HUD panel ends at the rail under its title (2026-12-10, after item 114)
+
+    h9_arphud.cpp: a panel with its art had the art's corners as its least height (twice the corner, about the height of a small
+    panel such as the needs or the OOC panel), so rolling it up left it as tall as before. Rolled up, the panel now ends just below
+    the rail under its title row: it keeps the width and the art it has rolled down, and paintBackground draws that art at the
+    rolled-down height, which the surface's clip (the panel's own box) cuts at the rail. The panels under it move up by what it
+    gave back. Without the art (a plain box) it is the title row as before. The triangle shows how the panel is: point down while
+    it is rolled down, point up while it is rolled up (item 114 had them the other way). Not seen in a game.
+
+    client.dll MD5 : 55217efb0dfa2fedd03c7b75a3f6ed47

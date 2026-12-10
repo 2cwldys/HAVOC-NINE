@@ -777,7 +777,7 @@ class CH9ArpHudPanel : public CH9Surface
 public:
 	explicit CH9ArpHudPanel(bool notice)
 		: m_bPlaque(false), m_bLabelCut(false), m_iPRows(0), m_iLabelW(0), m_iGap(0), m_iPad(0), m_bNotice(notice), m_pFont(nullptr), m_iRowTall(16), m_iRows(0),
-		  m_iNeedLabelW(0), m_iNeedNumW(0), m_iNeedGap(0), m_iNeedBar(0), m_bRolled(false), m_bButton(false), m_bRollHot(false)
+		  m_iNeedLabelW(0), m_iNeedNumW(0), m_iNeedGap(0), m_iNeedBar(0), m_bRolled(false), m_bButton(false), m_bRollHot(false), m_iFullTall(0)
 	{
 		m_bPlainBox = !notice; // the art missing: a dark box behind a HUD, nothing but a shadow behind a notice
 		memset(m_Rows, 0, sizeof(m_Rows));
@@ -789,7 +789,7 @@ public:
 	// of its first row (h9_minimize.h); rolled: rolled up, it is its title row alone (h9min::RolledRows), as wide as it is rolled down.
 	bool Setup(const Seg* segs, int count, int& stickyWide, bool shrunk, bool rolled, bool button);
 
-	// Its "^" (a "V" while it is rolled up), in its own pixels; false while it has none
+	// Its "^" (a "V" while it is rolled down), in its own pixels; false while it has none
 	bool RollBox(int& x0, int& y0, int& x1, int& y1)
 	{
 		if (!m_bButton || m_bPlaque || m_bNotice || m_iRows <= 0)
@@ -811,6 +811,8 @@ public:
 
 protected:
 	void paint() override;
+	// rolled up with its art: the art at the height it has rolled down, which the panel's own box cuts below the title's rail
+	void paintBackground() override;
 
 private:
 	struct Row
@@ -952,6 +954,7 @@ private:
 	bool m_bRolled;  // laid out rolled up
 	bool m_bButton;  // with its "^"
 	bool m_bRollHot; // the mouse is on it
+	int m_iFullTall; // its height rolled down (what its art is drawn at while it is rolled up)
 };
 
 // A text as rows no wider than availW: at the spaces, and a word wider than a row cut where the row ends. The first row has the
@@ -1151,26 +1154,44 @@ bool CH9ArpHudPanel::Setup(const Seg* segs, int count, int& stickyWide, bool shr
 		else if (m_Rows[i].style != ROW_GAP)
 			widest = Max(widest, TextWide(m_pFont, m_Rows[i].text) + (i == 0 && m_bButton ? m_iRowTall / 2 + Max(8, m_iRowTall - 2) : 0));
 	}
-	// rolled up: the title row alone, at the width it has rolled down
+	// the height of rows that tall: at least the art's corners, in steps of 8
+	auto tallFor = [&](int rowsTall) {
+		int t = rowsTall + inT + inB;
+		if (art)
+			t = Max(t, 2 * corner + 4);
+		return Min((t + 7) / 8 * 8, Max(t, ScreenHeight * 60 / 100));
+	};
+	m_iFullTall = tallFor(Height());
+	int tall = m_iFullTall;
+
+	// rolled up: the title row alone, at the width it has rolled down. With the art the panel ends at the rail under the title (the art
+	// keeps its rolled-down height and the panel's box cuts it there, paintBackground), so a small panel rolls up too: the art's corners
+	// would hold the whole panel at about its rolled-down height.
 	if (m_bRolled)
 	{
 		bool title[H9ARP_MAX_ROWS];
 		for (int i = 0; i < m_iRows; i++)
 			title[i] = m_Rows[i].style == ROW_TITLE;
 		m_iRows = h9min::RolledRows(title, m_iRows);
+		if (art)
+		{
+			const int line = Max(1, m_iRowTall / 14);
+			int cut = inT;
+			for (int i = 0; i + 1 < m_iRows; i++)
+				cut += RowHeight(i);
+			const int last = m_iRows - 1;
+			cut += RowHeight(last) > m_iRowTall ? m_iRowTall + m_iRowTall / 8 + line : RowHeight(last) + line;
+			tall = Min(m_iFullTall, cut);
+		}
+		else
+			tall = tallFor(Height());
 	}
-	need = Height();
 	int wide = widest + inL + inR + 2;
-	int tall = need + inT + inB;
 	if (art)
-	{
 		wide = Max(wide, 2 * corner + 8);
-		tall = Max(tall, 2 * corner + 4);
-	}
 	wide = Min((wide + 15) / 16 * 16, Max(wide, maxWide));
 	wide = Max(wide, Min(stickyWide, maxWide));
 	stickyWide = wide;
-	tall = Min((tall + 7) / 8 * 8, Max(tall, ScreenHeight * 60 / 100));
 	setSize(Max(8, wide), Max(8, tall));
 	return true;
 }
@@ -1461,6 +1482,24 @@ void CH9ArpHudPanel::PaintWanted(const Row& r, int x0, int x1, int y)
 	Text(m_pFont, x1 - WantedEnd() - TextWide(m_pFont, sum), y + m_iRowTall + pad, sum, DET_R, DET_G, DET_B);
 }
 
+void CH9ArpHudPanel::paintBackground()
+{
+	int wide, tall;
+	getSize(wide, tall);
+	if (m_bRolled && !m_bPlaque && m_pArt && m_iFullTall > tall)
+	{
+		CH9ArtBitmap* bitmap = H9ArtBitmap(m_pArt, wide, m_iFullTall, m_flScale);
+		if (bitmap)
+		{
+			bitmap->SetAlpha(m_iAlpha);
+			bitmap->setPos(0, 0);
+			bitmap->doPaint(this); // the surface clips it to the panel: it ends at the rail
+			return;
+		}
+	}
+	CH9Surface::paintBackground();
+}
+
 void CH9ArpHudPanel::paint()
 {
 	if (m_bPlaque)
@@ -1475,8 +1514,8 @@ void CH9ArpHudPanel::paint()
 	const int fontTall = H9FontTall(m_pFont);
 	const int line = Max(1, m_iRowTall / 14);
 
-	// the "^" at the right of the first row, framed as a menu's is, brighter under the mouse: a triangle, its point up (rolls it up) or
-	// down (rolls it down), as the fonts have no caret
+	// the "^" at the right of the first row, framed as a menu's is, brighter under the mouse: a triangle that shows how the panel is, its
+	// point down while it is rolled down and up while it is rolled up, as the fonts have no caret
 	int bx0, by0, bx1, by1;
 	if (RollBox(bx0, by0, bx1, by1))
 	{
@@ -1489,7 +1528,7 @@ void CH9ArpHudPanel::paint()
 		const int cx = (bx0 + bx1) / 2, top = (by0 + by1 - th) / 2;
 		for (int row = 0; row < th; row++)
 		{
-			const int k = m_bRolled ? th - 1 - row : row, half = (tw / 2) * (k + 1) / th;
+			const int k = m_bRolled ? row : th - 1 - row, half = (tw / 2) * (k + 1) / th;
 			Box(cx - half, top + row, cx + half + 1, top + row + 1, tr, tg, tb, 255);
 		}
 	}
