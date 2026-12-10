@@ -128,6 +128,13 @@
  * change and put back at once when changed in game, and anyone else using an account's name
  * (look-alikes included) plays as "Player 1234". One short chat line says why. Off by default.
  *
+ * THE DEVELOPER KEY. addons/amxmodx/data/h9_presence_dev.key, when there is one (64 hex, made by h9web's
+ * bin/dev-key.js on the developer's own PC; git, the stager and every package leave *.key files out), puts
+ * "dev": HMAC-SHA256(the key, "dev|<server>|<ts>") in each report. h9web holds the same key in its own
+ * data (dev-keys) and then takes the server for one that runs the official preset, whatever this build
+ * is, so the central services (Apollo RP's characters, factions, ships) work on a work in progress. The
+ * report is still signed and enrolled as any other; the key only answers "what does it run".
+ *
  * WHY THE PLUGIN HAS ITS OWN SHA-256. AMXX's hash_string takes text up to its first zero byte, and
  * the second half of an HMAC hashes raw bytes. sha_* below is FIPS 180-4 SHA-256 over bytes held
  * one per cell; it checks itself against the FIPS and RFC 4231 test vectors and against
@@ -261,6 +268,7 @@ new g_scratch[300];
 // pair this server enrolled with, kept with its server id and the enrollment's state in
 // data/h9_presence.key across map changes and restarts.
 new g_key[72], g_server[48], g_serverid[16], g_code[24];
+new g_devkey[72];                        // data/h9_presence_dev.key: the developer key, "" without one
 new bool:g_manual = false;
 #define ES_NONE     0    // no key: enroll
 #define ES_PROOF    1    // a key, inactive: the code is in h9_presence_enroll until h9web has seen it
@@ -413,6 +421,7 @@ check_release()
 
 public plugin_cfg()
 {
+	load_devkey(); // the developer key, whichever way this server reports
 	// AMXX only execs amxx.cfg by itself; server_exec() runs the queued commands now, so the
 	// cvars are set before anything reads them. h9_presence.cfg is optional: without one a
 	// dedicated server enrolls by itself.
@@ -1302,6 +1311,15 @@ build_report(const reason[], const server[])
 		app_raw(",^"preset^":");
 		app_str(preset);
 	}
+	// the developer key's proof for this report (THE DEVELOPER KEY)
+	if (g_devkey[0])
+	{
+		new msg[96], proof[65];
+		formatex(msg, charsmax(msg), "dev|%s|%d", server, ts);
+		hmac_sha256(g_devkey, strlen(g_devkey), msg, strlen(msg), proof, charsmax(proof));
+		app_raw(",^"dev^":");
+		app_str(proof);
+	}
 	if (g_comp_due && g_comp_n > 0)
 	{
 		app_components();
@@ -1767,6 +1785,33 @@ state_path(out[], len)
 	else
 	{
 		formatex(out, len, "%s/h9_presence.key", dir);
+	}
+}
+
+// The developer key (THE DEVELOPER KEY above): its first line, 64 hex, or nothing
+load_devkey()
+{
+	new dir[64], path[128], line[96];
+	g_devkey[0] = 0;
+	get_datadir(dir, charsmax(dir));
+	formatex(path, charsmax(path), "%s/h9_presence_dev.key", dir);
+	new f = fopen(path, "rt");
+	if (!f)
+	{
+		return;
+	}
+	fgets(f, line, charsmax(line));
+	fclose(f);
+	trim(line);
+	strtolower(line);
+	if (strlen(line) == 64 && hex_ok(line))
+	{
+		copy(g_devkey, charsmax(g_devkey), line);
+		log_amx("[PRESENCE] a developer key is set: reports prove it.");
+	}
+	else
+	{
+		log_amx("[PRESENCE] h9_presence_dev.key is not 64 hex characters -- ignored.");
 	}
 }
 

@@ -199,6 +199,12 @@ export function createPreset(deps) {
     return bad;
   }
 
+  // Servers whose last report proved a developer key (index.js devProven), and when: held in memory, as long as a verdict holds. The key
+  // answers the central ARP database's question alone (official, arp.js): the browser's chain and rated play still judge what the
+  // server runs, so a developer's build never rates a match.
+  const devAt = new Map();
+  const devFresh = (server) => devAt.has(server) && now() - devAt.get(server) <= s.authHoldSeconds;
+
   /** Whether a server's last plugin list is the official preset: { ok, why, bad, judgedAs }. With no preset kept there is nothing to judge. */
   function compliance(row) {
     if (row && row.opted_out === 1) return { ok: false, why: "its operator set h9_authenticated 0", bad: [], judgedAs: null };
@@ -251,13 +257,21 @@ export function createPreset(deps) {
    * Whether rated play may count on a server: what it runs is the official preset. The call that asks is
    * signed with the server's key, so it is enrolled; a roleplay map is compete.js's own check.
    */
-  const rated = (server) => official(server).ok;
+  const rated = (server) => compliance(q.row.get(server)).ok;
 
-  /** Whether what a server runs is the official preset, on any map, a roleplay one too: { ok, why }. The central ARP database asks (arp.js). */
+  /**
+   * Whether what a server runs is the official preset, on any map, a roleplay one too: { ok, why }. The central ARP database asks (arp.js).
+   * A server whose reports prove a developer key passes, unless it opted out with h9_authenticated 0.
+   */
   function official(server) {
-    const { ok, why } = compliance(q.row.get(server));
+    const row = q.row.get(server);
+    if (row && row.opted_out !== 1 && devFresh(server)) return { ok: true, why: "a developer key" };
+    const { ok, why } = compliance(row);
     return { ok, why };
   }
+
+  /** Whether the server's reports prove a developer key now (official). */
+  const developer = (server) => devFresh(server);
 
   /**
    * What a report says for the verdict: its "plugins" are kept (an unusable list is kept as unusable),
@@ -265,7 +279,9 @@ export function createPreset(deps) {
    * out, and "preset" is the game mode whose list it asks to be judged by (none: every list). A report that
    * names no preset, as every report of an older h9_presence, leaves the server judged against every list.
    */
-  function noteReport(server, raw, authenticated, t, presetName) {
+  function noteReport(server, raw, authenticated, t, presetName, dev) {
+    if (dev) devAt.set(server, t);
+    else devAt.delete(server);
     q.setOptedOut.run(authenticated === false ? 1 : 0, server);
     q.setPreset.run(readPresetName(presetName), server);
     if (raw === undefined) return;
@@ -357,5 +373,5 @@ export function createPreset(deps) {
     }));
   }
 
-  return { verdict, rated, official, noteReport, publicText, adminView, registerAdmin, reload: load, size };
+  return { verdict, rated, official, developer, noteReport, publicText, adminView, registerAdmin, reload: load, size };
 }

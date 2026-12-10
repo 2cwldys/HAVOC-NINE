@@ -250,6 +250,40 @@ export function loadNetKey(dir, log) {
   return key;
 }
 
+// The developer keys: <module data>/dev-keys (data\modules\presence\dev-keys), one 64-hex key a line (# starts a comment), kept on the site alone, never in git or a
+// config. A server whose signed report proves one ("dev": HMAC-SHA256(the key as its 64 characters, "dev|<server>|<ts>")) is judged
+// to run the official preset whatever it runs (preset.js), so the owner's own server keeps the central services on any build. No file:
+// no developer keys. Read at the start.
+export function loadDevKeys(dir, log) {
+  const file = path.join(dir, "dev-keys");
+  let text;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (e) {
+    if (e.code === "ENOENT") return [];
+    throw e;
+  }
+  const keys = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, "").trim();
+    if (!line) continue;
+    if (/^[0-9a-f]{64}$/.test(line)) keys.push(line);
+    else if (log) log.warn("presence.dev_key_unreadable", { file });
+  }
+  return keys;
+}
+
+// Whether a report proves a developer key (loadDevKeys)
+export function devProven(keys, server, body) {
+  const proof = typeof body.dev === "string" ? body.dev.trim().toLowerCase() : "";
+  if (!keys.length || !/^[0-9a-f]{64}$/.test(proof) || !Number.isInteger(body.ts)) return false;
+  const got = Buffer.from(proof, "hex");
+  return keys.some((k) => {
+    const want = crypto.createHmac("sha256", k).update("dev|" + server + "|" + body.ts).digest();
+    return crypto.timingSafeEqual(want, got);
+  });
+}
+
 // The privacy switches: [name in the API, column in presence_settings].
 const PRIVACY = [["game", "show_game"], ["where", "show_where"], ["web", "show_web"], ["site", "show_site"],
   ["playtime", "show_playtime"], ["lastSeen", "show_last_seen"]];
@@ -357,6 +391,7 @@ export function createPresence(deps) {
   const PICTURE_EXT = { "image/png": "png", "image/gif": "gif" };
   const gamePictures = new Map(); // "<account>/<version>" -> PNG bytes, the newest 256
   let netKey = null;
+  let devKeys = []; // loadDevKeys, at the start
 
   const limiters = {};
   for (const [k, v] of Object.entries(s.limits)) limiters[k] = new RateLimiter(v);
@@ -1058,7 +1093,7 @@ export function createPresence(deps) {
     tx(() => {
       store.putServer(server, { map, mode, detail, lastReport: t, lastTs: body.ts });
       store.serverInfo(server, cleanText(body.name, 64) || null, whole(body.humans) ? Math.min(body.humans, 255) : null, whole(body.max) ? Math.min(body.max, 255) : null);
-      preset.noteReport(server, body.plugins, body.authenticated, t, body.preset);
+      preset.noteReport(server, body.plugins, body.authenticated, t, body.preset, devProven(devKeys, server, body));
       enrollment.markReport(server, t);
       for (const [accountId, kind, about, f] of refusals) raise(accountId, kind, about, f, t);
       // the first device that proves an account's id is bound to it; any other is refused
@@ -1787,6 +1822,8 @@ export function createPresence(deps) {
     if (!lastActive || !activeSince) log.warn("presence.core_hook_missing", { hook: "auth.lastActive/activeSince", effect: "nobody shows as on the site" });
     if (!confirmAdmin) log.warn("presence.core_hook_missing", { hook: "auth.confirmAdmin", effect: "move-id and reset-id answer 503" });
     netKey = loadNetKey(deps.dataDir, log);
+    devKeys = loadDevKeys(deps.dataDir, log);
+    if (devKeys.length) log.info("presence.dev_keys", { count: devKeys.length });
     // the site's server board (/api/servers) leaves out what presence keeps private (lib/modules.js)
     // a Create Game is private (its host did not ask to be listed); one that announced itself to the H9 server list asked to be shown,
     // and only a private community's server stays off the board then

@@ -216,6 +216,7 @@ def make_base(T):
     # left out by the skip rules
     for rel in ("logs/a.txt", "ts/logs/b.txt", "ts/save/x.sav", "ts/Save/y.dat", "ts/screenshots/s.tga",
                 "ts/user_id.ini", "device_id.ini", "ts/h9_presence.cfg", "ts/h9_presence.key", "ts/listip.cfg",
+                "ts/addons/amxmodx/data/h9_presence_dev.key",
                 "ts/foo.cfg.bak_2", "ts/Foo.BAK", "ts/userconfig.cfg.bak", "ts/x_resolved.cfg", "ts/y.log",
                 "ts/downloads/d.txt", ".gitattributes", "Thumbs.db", "system.reg", "drive_c/windows/x.txt",
                 ".h9xash-updater/state.json", "webview2/data/cache.bin", "webview2/runtime/rt.dll",
@@ -607,7 +608,7 @@ def rules_windows_zip(label, path):
 def skipped_names_absent(label, ms):
     names = set(m["name"] for m in ms)
     leak_names = ("user_id.ini", "device_id.ini", "listip.cfg", "video.cfg", "mail.env", "thumbs.db", "system.reg",
-                  ".gitattributes", ".xash_id", "custom.hpk", "h9_presence.cfg", "h9_presence.key", "x_resolved.cfg")
+                  ".gitattributes", ".xash_id", "custom.hpk", "h9_presence.cfg", "h9_presence.key", "h9_presence_dev.key", "x_resolved.cfg")
     leak_dirs = ("logs", "save", "screenshots", "downloads", "node_modules", "drive_c", "userconfig.d", ".h9xash-updater",
                  "ts_downloads", "sqlite3")
     leak_ext = (".log", ".bak", ".bak_2", ".env", ".key", ".dem", ".sav", ".tmp", ".orig", ".pid",

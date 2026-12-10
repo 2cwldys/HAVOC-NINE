@@ -1,0 +1,57 @@
+HAVOC 9 DEVELOPER KEY -- central services on a work-in-progress build
+=======================================================================
+
+WHAT IT IS FOR
+--------------
+havoc9.org lets a game server use the central services (Apollo RP's central characters, factions, ships, travel) only while it runs
+the official preset: every plugin and module it reports must be on the trust list. A build in progress has new plugin hashes, so
+central refuses it ("NOT CONNECTED TO THE CENTRAL DATABASE") until a trust round adds them. The developer key lets the owner's own
+server keep central on ANY build, without a trust round.
+
+WHAT IT DOES NOT DO
+-------------------
+ * It does not make the server green in the game's server browser: the chain still shows what the server really runs.
+ * It does not rate matches: rated play still needs the official preset (compete.js answers not_rated).
+ * It does not skip enrollment or the report signature: the server must be enrolled and every report signed with its own key, as
+   any server's.
+ * h9_authenticated 0 still opts the server out, key or not.
+
+THE TWO HALVES (never in git, never in a package)
+---------------------------------------------------
+ 1. Your PC: H9XASH\ts\addons\amxmodx\data\h9_presence_dev.key (64 hex characters, one line).
+      - git ignores every *.key file (.gitignore).
+      - stage-h9xash.ps1 leaves out every .key file (SkipExt and the ^h9_presence.*\.key$ pattern); tools\stage_h9xash_test.py puts
+        this very file in its fixture and fails if a package carries it.
+      - the web client package takes nothing from addons\ and no .key file (tools\make_webclient_game.py).
+      - export.bat copies only named files of TSM's tree, not the data folder.
+ 2. havoc9.org's host: <h9web data>\modules\presence\dev-keys (one key a line, # starts a comment). It is in h9web's own data
+    folder, which no deploy sends or replaces.
+
+HOW IT WORKS
+------------
+h9_presence.amxx reads the file as the map starts. Each report it sends then carries
+    "dev": HMAC-SHA256(the key, "dev|<server address>|<report ts>")
+The proof is bound to the server's address and to the report's time stamp, which must rise with every report (an old report cannot be
+sent again), and the report as a whole is signed with the server's enrollment key. h9web (modules\presence\index.js devProven) checks
+the proof against every key in dev-keys with a constant-time compare; preset.js then answers official = yes ("a developer key") for
+that server, which is what the central ARP database asks (arp.js). A report without the proof takes it back at once.
+
+MAKING A KEY
+------------
+ 1. On your PC, from the git copy:
+        node h9web\modules\presence\bin\dev-key.js new "<your H9XASH>\ts\addons\amxmodx\data"
+    It writes h9_presence_dev.key and prints one line: the key and the date.
+ 2. On the host, append that line to <h9web data>\modules\presence\dev-keys and restart h9web (its log says presence.dev_keys with the
+    count). Do not paste the key into chat, an issue, a commit or a document.
+ 3. Start your server or change the map. Central works on whatever build it runs.
+ node dev-key.js show <folder> prints the line again from the file you have.
+
+TAKING IT BACK
+--------------
+Delete its line from dev-keys on the host and restart h9web; delete h9_presence_dev.key on the PC. A key that may have leaked is taken
+back the same way, and a new one made with  dev-key.js new <folder> --force.
+
+SEE ALSO
+--------
+docs\H9_PRESENCE.txt (section 4d, THE DEVELOPER KEY), h9web\test\presence-devkey.test.js and test\presence-preset.test.js
+("preset: a developer key").

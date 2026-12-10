@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// A developer key (modules/presence/index.js loadDevKeys, h9_presence.sma THE DEVELOPER KEY): a server that proves it in its
+// reports is taken for one that runs the official preset, whatever build it runs, so the central services work on a work in
+// progress. Two halves of one secret, and neither may ever be in git or a package:
+//
+//   node dev-key.js new <the game's addons\amxmodx\data folder> [--force]
+//       makes 32 random bytes, writes them as 64 hex to <folder>\h9_presence_dev.key (the game reads it as a map starts; git's
+//       *.key rule and the stager's .key rule leave it out), and prints the line for the site
+//   node dev-key.js show <the game's addons\amxmodx\data folder>
+//       prints that line again
+//
+// The site's half: the printed line, appended to <h9web data>\modules\presence\dev-keys on the site's machine (one key a line, # a
+// comment), then h9web restarted. To take a key back, delete its line there and restart.
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const [what, dir, ...rest] = process.argv.slice(2);
+const usage = () => {
+  console.error("usage: node dev-key.js new|show <addons\\amxmodx\\data folder> [--force]");
+  process.exit(2);
+};
+if (!dir || (what !== "new" && what !== "show")) usage();
+const file = path.join(dir, "h9_presence_dev.key");
+if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+  console.error("no such folder: " + dir);
+  process.exit(1);
+}
+
+let key;
+if (what === "new") {
+  if (fs.existsSync(file) && !rest.includes("--force")) {
+    console.error(file + " exists already (--force makes a new one; the old one stops working once the site forgets it)");
+    process.exit(1);
+  }
+  key = crypto.randomBytes(32).toString("hex");
+  fs.writeFileSync(file, key + "\n", { mode: 0o600 });
+  console.log("wrote " + file);
+} else {
+  key = fs.readFileSync(file, "utf8").trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(key)) {
+    console.error(file + " is not 64 hex characters");
+    process.exit(1);
+  }
+}
+const stamp = new Date().toISOString().slice(0, 10);
+console.log("the line for the site's <h9web data>\\modules\\presence\\dev-keys (then restart h9web):");
+console.log(key + "  # " + stamp);

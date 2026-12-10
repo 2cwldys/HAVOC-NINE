@@ -232,7 +232,9 @@ export function createArp(deps) {
   // on a roleplay map whatever the server runs; here what it runs is asked on every map.
   function authentic(server) {
     const v = preset.verdict(server);
-    if (!AUTHENTIC.includes(v.code)) return { ok: false, why: v.why };
+    // a developer's server (preset.js official) is in on any central map: "mod" there is only what its build lists
+    const developer = v.code === "mod" && preset.developer && preset.developer(server);
+    if (!AUTHENTIC.includes(v.code) && !developer) return { ok: false, why: v.why };
     return preset.official(server);
   }
 
