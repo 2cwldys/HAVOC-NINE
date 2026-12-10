@@ -80,6 +80,9 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    With a linked havoc9.org account the list has the central ships of all your characters, and those you are a guest of. A ship docked at a
    server: your game connects there. A ship in space that somebody has in his game: yours joins that game through havoc9.org's relay.
    In space with nobody aboard: it opens in your game (not for a guest). What cannot be boarded is grey and says why.
+   THE OWNER'S SQUAD ARE GUESTS (docs\ARP_TAGS.txt): whoever is in the same squad as a ship's owner is its guest, as with a guest pass: the
+   ship is in his list, he comes aboard from the menu and plays in the game that has it in space, and in the game he may board it and use
+   its hold, but not fly it. Leaving the squad ends it. The crew are on the deed, kept by havoc9.org, as before.
    It knows the ships of the games that were played on this PC. They are in addons\amxmodx\data\arp_h9_myships.txt.
  * A SMUGGLER'S TRANSPONDER is an item of the Black Market. The Dock Master installs it in a ship that is docked at his port ("Install a
    smuggler's transponder"), for whoever has the right "Launch" and has the item with him. It is then part of the ship. While it is on, only

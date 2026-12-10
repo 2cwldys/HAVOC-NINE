@@ -139,6 +139,20 @@ public H9Tags_Count(leader)
 	return n
 }
 
+// ARP_H9Ships: whether he is in the same squad as that member (a ship's owner, not he himself). A ship's guests are its owner's squad
+public H9Tags_InSquad(id,const member[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !tags_on() || !member[0] || equal(member,g_TagKey[id]))
+		return 0
+	if(sq_on(id))
+		return sq_has(id,member) ? 1 : 0
+	// this server's group: the owner plays here, and one leads the other or both go with the same leader
+	new p = key_player(member)
+	if(!p)
+		return 0
+	return (g_Lead[id] == p || g_Lead[p] == id || (g_Lead[id] && g_Lead[id] == g_Lead[p])) ? 1 : 0
+}
+
 public H9Tags_Untag(id)
 {
 	if(id >= 1 && id <= MAX_PLAYERS)

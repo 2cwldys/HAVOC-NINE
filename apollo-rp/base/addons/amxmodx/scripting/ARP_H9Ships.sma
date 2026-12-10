@@ -968,7 +968,17 @@ bool:has_deed(id,const sh[SHIP])
 	return g_StKnown[id] && sh[S_ITEM] && ARP_GetUserItemNum(id,sh[S_ITEM]) > 0
 
 rights_of(id,const sh[SHIP])
-	return crew_rights(id,sh) | (guest_has(id,sh[S_NUM]) ? RIGHT_BOARD | RIGHT_CARGO : 0)
+	return crew_rights(id,sh) | (guest_has(id,sh[S_NUM]) || squad_guest(id,sh) ? RIGHT_BOARD | RIGHT_CARGO : 0)
+
+// In the same squad as the ship's owner (ARP_H9Tags): a guest, as with a pass. The crew are on the deed
+bool:squad_guest(id,const sh[SHIP])
+{
+	if(!sh[S_OWNER][0] || id < 1 || id > MAX_PLAYERS || is_plugin_loaded("ARP_H9Tags.amxx",true) < 0 || callfunc_begin("H9Tags_InSquad","ARP_H9Tags.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	callfunc_push_str(sh[S_OWNER],false)
+	return callfunc_end() > 0
+}
 
 // Without what a guest pass gives him
 crew_rights(id,const sh[SHIP])
