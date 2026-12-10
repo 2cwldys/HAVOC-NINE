@@ -507,7 +507,7 @@ void DLLEXPORT IN_MouseEvent(int mstate)
 			gHUD.m_TSBuyMenu.HandleMouse(mstate);
 		// the ARP inventory window takes the buttons the same way: a click it takes is not a shot; the context menu, which may stand over it, takes them first and leaves it none
 		if (H9Vgui_MinClick(mstate))
-			; // H9: the "_" of an ARP menu minimized it (h9_minimize.h)
+			; // H9: a tab of a minimized window, or the "_" or "^" of an ARP menu, took it (h9_minimize.h)
 		else if (H9ArpCtx_IsUp() && !TS_VGUIMenuUp())
 			H9ArpCtx_HandleMouse(mstate);
 		else if (H9Faction_IsUp() && !TS_VGUIMenuUp())

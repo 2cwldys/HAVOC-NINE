@@ -1,11 +1,19 @@
-// ---- H9 minimized windows: the engine's part -------------------------------------------------------------------------------------------
-// h9_minimize.h is the outline, h9_minimize_calc.h the rules.
+// ---- H9 minimized and rolled-up windows: the engine's part ----------------------------------------------------------------------------
+// h9_minimize.h is the outline, h9_minimize_calc.h the rules. The tabs at the top of the screen are drawn by a HUD element of their own,
+// with FillRGBA and the HUD font as the inventory window is, in the colour the player gives H9's panels.
 
 #include "hud.h"
 #include "cl_util.h"
+#include "ts_hud.h"
+#include "h9_theme.h"
 #include "h9_minimize.h"
 
+#include <ctype.h>
+#include <stdio.h>
 #include <string.h>
+
+void IN_GetMousePos(int* mx, int* my);
+extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
 
 namespace
 {
@@ -13,39 +21,183 @@ h9min::Shelf s_Shelf;
 H9MinOwner s_Owners[h9min::KINDS];
 cvar_t* s_cvOn;
 
-// what came up last, of each kind, for h9_minimize: when, and which one
+// what came up last, of each kind, for h9_minimize and h9_rollup: when, and which one
 int s_iOpened[h9min::KINDS];
 char s_szOpened[h9min::KINDS][h9min::ID_LEN];
 int s_iClock = 0;
+
+// the tabs as they were drawn last, for a click on one
+h9min::Rect s_Tabs[h9min::MAX];
+int s_iTabs = 0;
+float s_flTabsAt = -100.0f;
 
 void Copy(char* out, int size, const char* in)
 {
 	h9min::CopyText(out, size, in ? in : "");
 }
 
-// h9_minimize: the newest window that is up and not minimized
+bool Up(int k)
+{
+	const H9MinOwner& o = s_Owners[k];
+	return o.up && s_iOpened[k] && o.up(s_szOpened[k]) && !s_Shelf.Has(k, s_szOpened[k]);
+}
+
+// h9_minimize: the newest window that is up, not minimized, and can be
 void CmdMinimize()
 {
 	if (!H9Min_On())
 		return;
-	int best = 0;
+	bool can[h9min::KINDS] = {};
 	for (int k = 1; k < h9min::KINDS; k++)
-	{
-		const H9MinOwner& o = s_Owners[k];
-		if (!o.up || !s_iOpened[k] || !o.up(s_szOpened[k]) || s_Shelf.Has(k, s_szOpened[k]))
-			continue;
-		if (!best || s_iOpened[k] > s_iOpened[best])
-			best = k;
-	}
-	if (best)
+		can[k] = s_Owners[k].show && Up(k);
+	const int best = h9min::Newest(s_iOpened, can, h9min::KINDS);
+	if (best != h9min::NONE)
 		H9Min_Minimize(best, s_szOpened[best]);
 }
+
+// h9_rollup: the newest window that is up and not minimized is rolled up, or down when it is rolled up
+void CmdRollup()
+{
+	if (!H9Min_On())
+		return;
+	bool can[h9min::KINDS] = {};
+	for (int k = 1; k < h9min::KINDS; k++)
+		can[k] = s_Owners[k].roll && s_Owners[k].rolled && Up(k);
+	const int best = h9min::Newest(s_iOpened, can, h9min::KINDS);
+	if (best != h9min::NONE)
+		s_Owners[best].roll(s_szOpened[best], !s_Owners[best].rolled(s_szOpened[best]));
+}
+
+// h9_restore: the window minimized last is shown again
+void CmdRestore()
+{
+	if (H9Min_On() && s_Shelf.Newest() >= 0)
+		H9Min_Restore(s_Shelf.Newest());
+}
+
+// ---- the tabs at the top of the screen -------------------------------------------------------------------------------------------
+
+void Fill(int x, int y, int w, int h, int r, int g, int b, int a)
+{
+	if (w <= 0 || h <= 0)
+		return;
+	h9theme::Tint(r, g, b);
+	if (gEngfuncs.pfnFillRGBABlend)
+		gEngfuncs.pfnFillRGBABlend(x, y, w, h, r, g, b, a);
+	else
+		FillRGBA(x, y, w, h, r, g, b, a);
+}
+
+void Frame(const h9min::Rect& r, int cr, int cg, int cb, int a)
+{
+	Fill(r.x, r.y, r.w, 1, cr, cg, cb, a);
+	Fill(r.x, r.y + r.h - 1, r.w, 1, cr, cg, cb, a);
+	Fill(r.x, r.y, 1, r.h, cr, cg, cb, a);
+	Fill(r.x + r.w - 1, r.y, 1, r.h, cr, cg, cb, a);
+}
+
+// A text in the middle of a box, cut with ".." where it is wider than room
+void Words(const h9min::Rect& r, const char* s, int room, int cr, int cg, int cb, int ch)
+{
+	char t[h9min::TITLE_LEN + 40];
+	snprintf(t, sizeof(t), "%s", s);
+	for (int len = (int)strlen(t); len > 2 && TSHud_StringWidth(t) > room; len--)
+	{
+		t[len - 2] = '.';
+		t[len - 1] = '.';
+		t[len] = 0;
+	}
+	int x = r.x + (r.w - TSHud_StringWidth(t)) / 2;
+	if (x < r.x)
+		x = r.x;
+	h9theme::Tint(cr, cg, cb);
+	TSHud_DrawString(x, r.y + (r.h - ch) / 2, r.x + r.w, t, cr, cg, cb);
+}
+
+// The key bound to h9_restore, in capitals; false when none is
+bool RestoreKey(char* out, int size)
+{
+	const char* k = gEngfuncs.Key_LookupBinding ? gEngfuncs.Key_LookupBinding("h9_restore") : nullptr;
+	if (!k || !k[0] || !strcmp(k, "<NOT BOUND>"))
+		return false;
+	int i = 0;
+	for (; k[i] && i + 1 < size; i++)
+		out[i] = (char)toupper((unsigned char)k[i]);
+	out[i] = 0;
+	return true;
+}
+
+void DrawTabs()
+{
+	s_iTabs = 0;
+	const int n = H9Min_Count() < h9min::MAX ? H9Min_Count() : h9min::MAX;
+	if (!n || gHUD.m_iIntermission)
+		return;
+	const int ch = gHUD.m_scrinfo.iCharHeight > 0 ? gHUD.m_scrinfo.iCharHeight : 12;
+	const int h = ch + 8, pad = 8, gap = 4;
+	int want[h9min::MAX];
+	for (int i = 0; i < n; i++)
+		want[i] = TSHud_StringWidth(H9Min_Title(i)) + pad * 2;
+
+	// without a cursor the tabs cannot be clicked: the words after them name the key that brings the newest back
+	char hint[64] = "", key[24];
+	if (!g_iVisibleMouse)
+	{
+		if (RestoreKey(key, sizeof(key)))
+			snprintf(hint, sizeof(hint), "%s RESTORES", key);
+		else
+			snprintf(hint, sizeof(hint), "BIND A KEY TO h9_restore");
+	}
+	const int hintW = hint[0] ? TSHud_StringWidth(hint) + pad * 2 : 0;
+	int hidden = 0;
+	h9min::Rect hr;
+	s_iTabs = h9min::TabLayout(ScreenWidth, 2, h, want, n, ch * 4, ScreenWidth / 5, gap, 8, hintW, s_Tabs, &hidden, &hr);
+	s_flTabsAt = gHUD.m_flTime;
+
+	int mx = 0, my = 0;
+	IN_GetMousePos(&mx, &my);
+	for (int i = 0; i < s_iTabs; i++)
+	{
+		const h9min::Rect& r = s_Tabs[i];
+		const bool hot = g_iVisibleMouse && mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h;
+		Fill(r.x, r.y, r.w, r.h, 16, 12, 28, 200);
+		Fill(r.x, r.y, r.w, r.h, 133, 98, 178, hot ? 120 : 60);
+		Frame(r, 182, 145, 234, hot ? 255 : 200);
+		Words(r, H9Min_Title(i), r.w - pad * 2, 235, 230, 245, ch);
+	}
+	if (hr.w > 0)
+	{
+		Fill(hr.x, hr.y, hr.w, hr.h, 16, 12, 28, 200);
+		Words(hr, hint, hr.w, 166, 154, 192, ch);
+	}
+}
+
+class CHudH9MinTabs : public CHudBase
+{
+public:
+	bool Init() override
+	{
+		m_iFlags |= HUD_ACTIVE;
+		return true;
+	}
+	bool VidInit() override { return true; }
+	bool Draw(float flTime) override
+	{
+		DrawTabs();
+		return true;
+	}
+};
+CHudH9MinTabs s_Hud;
 } // namespace
 
 void H9Min_Init()
 {
-	s_cvOn = CVAR_CREATE("cl_h9_minimize", "1", FCVAR_ARCHIVE); // the "_" on ARP windows and menus, and the inventory's strip of minimized windows (0: none)
+	s_cvOn = CVAR_CREATE("cl_h9_minimize", "1", FCVAR_ARCHIVE); // the "_" and "^" on ARP windows and menus, and the tabs of minimized windows (0: none)
 	gEngfuncs.pfnAddCommand("h9_minimize", CmdMinimize);
+	gEngfuncs.pfnAddCommand("h9_rollup", CmdRollup);
+	gEngfuncs.pfnAddCommand("h9_restore", CmdRestore);
+	s_Hud.Init();
+	gHUD.AddHudElem(&s_Hud);
 }
 
 void H9Min_Register(int kind, const H9MinOwner& owner)
@@ -97,8 +249,13 @@ void H9Min_GoneKind(int kind)
 
 void H9Min_Frame()
 {
-	while (!H9Min_On() && s_Shelf.n > 0)
+	if (H9Min_On())
+		return;
+	while (s_Shelf.n > 0)
 		H9Min_Restore(0);
+	for (int k = 1; k < h9min::KINDS; k++)
+		if (s_Owners[k].roll && s_Owners[k].rolled && s_Owners[k].rolled(s_szOpened[k]))
+			s_Owners[k].roll(s_szOpened[k], false);
 }
 
 int H9Min_Count()
@@ -124,4 +281,22 @@ void H9Min_Restore(int i)
 	H9Min_Opened(kind, id);
 	if (s_Owners[kind].show)
 		s_Owners[kind].show(id, true);
+}
+
+bool H9Min_TabPress(int mx, int my)
+{
+	// the tabs answer only as they were drawn in this frame or the last
+	if (!H9Min_On() || !g_iVisibleMouse || gHUD.m_flTime - s_flTabsAt > 0.5f || gHUD.m_flTime < s_flTabsAt)
+		return false;
+	for (int i = 0; i < s_iTabs; i++)
+	{
+		const h9min::Rect& r = s_Tabs[i];
+		if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h)
+		{
+			s_iTabs = 0; // laid out again in the next frame
+			H9Min_Restore(i);
+			return true;
+		}
+	}
+	return false;
 }

@@ -1786,3 +1786,29 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
     client.dll MD5 : 733f94af987c8aecbc07dbe3dfe2f02f
 
+113. ARP windows roll up in place, and minimized ones come back from tabs at the top of the screen (2026-12-10, after item 112)
+
+    h9_minimize.h, h9_minimize.cpp, h9_minimize_calc.h: every ARP window has a "^" left of its "_" (the inventory window and the
+    window beside it, which have no "_", left of their X). It rolls the window up to its title bar where it stands; the window stays
+    open and keeps working, and the "^" turns to a "V" that rolls it down. Minimized windows show as tabs along the top of the
+    screen, oldest first: a click on one restores it while a cursor is up, and without a cursor the tabs end in the key bound to
+    h9_restore ("BIND A KEY TO h9_restore" while none is). The inventory window's strip stays. New unbound commands: h9_rollup (the
+    newest ARP window or menu up or down; the inventory and the one beside it together) and h9_restore (the one minimized last);
+    h9_minimize as before. Options, Controls lists the three (gfx\shell\kb_act.lst). Mouse look is not changed.
+    h9_faction.cpp, h9_faction_ui.h, h9_bank_ui.h, h9_rank_ui.h: the faction, bank and rank windows' "^"; rolled up, only the title
+    bar is drawn and clicked, its bar still moves it, it cannot be sized, and it takes ESC alone (the number keys and the wheel are
+    the game's).
+    vgui_H9Panel.cpp/.h, h9_vgui.cpp/.h, inputw32.cpp: the ARP menus (NPC menus, the dock master, the ship terminal, /attachment):
+    the "^" in the title's row; a rolled-up menu is its title's row alone and does NOT answer its number keys (they are the
+    weapons') until it is rolled down; ESC closes it; its time running out or a new menu ends it. A press on a tab goes through
+    H9Vgui_MinClick.
+    h9_arpinv.cpp, h9_arpinv_ui.h, h9_arpinv_draw.h: the inventory window, the search or container window and the exchange window
+    each roll up to their title bar (X, "^", drag and an adventure's bags kept).
+    cl_h9_minimize 0 (saved): no "_", no "^", no tabs, and whatever was minimized or rolled up comes back whole. A window that
+    closes forgets that it was rolled up.
+    tests\minimize_test.cpp (CXX_STANDARD 17 in CMakeLists.txt): 3969 passed, 0 failed (the tabs on every screen size, the
+    newest window each command acts on, the menu's number-key rule, the faction, bank, rank, inventory, search and exchange
+    windows rolled up and down). Not seen in a game.
+
+    client.dll MD5 : b9b521457e17e86a3e7094c251627ca3
+

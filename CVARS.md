@@ -193,7 +193,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
-| `cl_h9_minimize` | `1` | a "_" on ARP menus and on the faction, bank and rank windows (1): it hides the window, which stays open, and the inventory window shows a strip that brings it back; 0: none, | client library |
+| `cl_h9_minimize` | `1` | the "_" and "^" on ARP windows and menus, and the tabs of minimized windows (0: none) | client library |
 | `cl_h9_muzzlecrack` | `1` | the crack of a weapon fired towards you (1) | client library |
 | `cl_h9_muzzlecrack_dist` | `768` | the distance at which the crack of a weapon fired towards you is gone (768) | client library |
 | `cl_h9_nearmiss` | `1` | rounds that pass close to you whizz on their path (1); 0: TS's own sound | client library |
@@ -1940,5 +1940,6 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_travel_share` | `60` | 60 percent of the votes that have to be yes | `msscript/src/plugin/travel.cpp` |
 | `msscript_travel_vote` | `20` | 20 seconds to vote | `msscript/src/plugin/travel.cpp` |
 | `msscript_travel_wait` | `30` | 30 seconds before an exit asks again after a no | `msscript/src/plugin/travel.cpp` |
+| `msscript_uniform_got` | (empty) | ARP_Uniforms' answer to arp_h9_uniform_of (UniformOf) | `msscript/src/plugin/charwindow.cpp` |
 | `msscript_wear` | `100` | how many full clips a gun fires from new to broken; 0: nothing wears (only with the inventory shared with Apollo RP) | `msscript/src/plugin/equip.cpp` |
 

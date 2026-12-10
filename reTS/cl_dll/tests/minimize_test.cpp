@@ -1,6 +1,11 @@
-// ---- H9 minimized windows: the rules alone (h9_minimize_calc.h), with no engine ------------------------------------------------------
+// ---- H9 minimized and rolled-up windows: the rules alone (h9_minimize_calc.h), with no engine -------------------------------------------
+// And the "^" of the windows that are drawn with no engine: the faction, bank and rank windows (h9_faction_ui.h, h9_bank_ui.h, h9_rank_ui.h)
+// and the inventory window with the one beside it (h9_arpinv_ui.h).
 //   cmake --build <dir> --target minimize_test --config Release, then run minimize_test
 #include "h9_minimize_calc.h"
+#include "h9_faction_ui.h"
+#include "h9_bank_ui.h"
+#include "h9_rank_ui.h"
 
 #include <stdio.h>
 
@@ -110,11 +115,292 @@ static void Strip()
 	}
 }
 
+static void Commands()
+{
+	// h9_minimize and h9_rollup: the newest that can be acted on
+	int opened[KINDS] = {};
+	bool can[KINDS] = {};
+	CHECK(Newest(opened, can, KINDS) == NONE);
+	opened[MENU] = 3;
+	opened[FACTION] = 5;
+	opened[INVENTORY] = 7;
+	can[MENU] = can[FACTION] = true;
+	CHECK(Newest(opened, can, KINDS) == FACTION);
+	can[INVENTORY] = true;
+	CHECK(Newest(opened, can, KINDS) == INVENTORY);
+	can[INVENTORY] = can[FACTION] = false;
+	CHECK(Newest(opened, can, KINDS) == MENU);
+	// a kind that never came up is never the newest, whatever it says
+	opened[MENU] = 0;
+	CHECK(Newest(opened, can, KINDS) == NONE);
+
+	// h9_restore: the one minimized last, wherever it stands on the strip
+	Shelf s;
+	CHECK(s.Newest() == -1);
+	s.Add(MENU, "", "Menu");
+	s.Add(BANK, "", "Bank");
+	s.Add(RANK, "", "Ranks");
+	CHECK(s.Newest() == 2);
+	s.Add(MENU, "", "Menu again"); // it keeps its place, and is not minimized anew
+	CHECK(s.Newest() == 2);
+	s.Remove(RANK, "");
+	CHECK(s.Newest() == 1 && s.At(1)->kind == BANK);
+}
+
+static void Rules()
+{
+	// rolled up, a window is its title bar alone
+	CHECK(RolledTall(400, 30) == 30);
+	CHECK(RolledTall(20, 30) == 20);
+	CHECK(RolledTall(400, 0) == 400);
+	// a menu answers its number keys only while its rows are seen
+	CHECK(MenuTakesKeys(true, false, false));
+	CHECK(!MenuTakesKeys(true, true, false));
+	CHECK(!MenuTakesKeys(true, false, true));
+	CHECK(!MenuTakesKeys(false, false, false));
+	// the "_" and the "^" left of the X: the same row and size, apart
+	const Rect x = {500, 10, 20, 20};
+	const Rect m = ChromeBox(x, 1, 4), r = ChromeBox(x, 2, 4);
+	CHECK(m.y == x.y && r.y == x.y && m.w == x.w && r.h == x.h);
+	CHECK(m.x + m.w + 4 == x.x && r.x + r.w + 4 == m.x);
+}
+
+static void Tabs()
+{
+	Rect r[8], hint;
+	int hidden = -1;
+	// in the middle of the top of the screen, as wide as their titles, the hint after them
+	const int want[] = {100, 200, 30};
+	int fit = TabLayout(1280, 2, 20, want, 3, 48, 256, 4, 8, 150, r, &hidden, &hint);
+	CHECK(fit == 3 && hidden == 0);
+	CHECK(r[0].w == 100 && r[1].w == 200 && r[2].w == 48);
+	CHECK(r[0].y == 2 && r[0].h == 20 && hint.y == 2 && hint.h == 20);
+	CHECK(r[1].x == r[0].x + 104 && r[2].x == r[1].x + 204);
+	CHECK(hint.w == 150 && hint.x == r[2].x + r[2].w + 4);
+	const int left = r[0].x, right = 1280 - (hint.x + hint.w);
+	CHECK(left - right >= -1 && left - right <= 1);
+	// with a cursor up there is no hint
+	fit = TabLayout(1280, 2, 20, want, 3, 48, 256, 4, 8, 0, r, &hidden, &hint);
+	CHECK(fit == 3 && hint.w == 0);
+	CHECK(r[0].x - (1280 - (r[2].x + r[2].w)) >= -1 && r[0].x - (1280 - (r[2].x + r[2].w)) <= 1);
+	// where the tabs and the hint do not all fit, the hint goes first
+	fit = TabLayout(400, 2, 20, want, 3, 48, 256, 4, 8, 150, r, &hidden, &hint);
+	CHECK(fit == 3 && hidden == 0 && hint.w == 0);
+	// a hint wider than the screen is never drawn
+	fit = TabLayout(100, 2, 20, want, 0, 48, 256, 4, 8, 150, r, &hidden, &hint);
+	CHECK(fit == 0 && hint.w == 0);
+	// nothing minimized, a hint alone stays where it fits
+	fit = TabLayout(1280, 2, 20, want, 0, 48, 256, 4, 8, 150, r, &hidden, &hint);
+	CHECK(fit == 0 && hint.w == 150 && hint.x >= 8);
+	// on every screen size the tabs and the hint stay on it and apart, and none is lost uncounted
+	for (int w = 120; w <= 3840; w += 97)
+	{
+		const int many[] = {300, 120, 80, 300, 60, 200, 300, 90};
+		for (int k = 0; k <= 8; k++)
+		{
+			fit = TabLayout(w, 2, 20, many, k, 48, w / 5, 4, 8, 140, r, &hidden, &hint);
+			CHECK(fit + hidden == k);
+			for (int i = 0; i < fit; i++)
+			{
+				CHECK(r[i].x >= 8 && r[i].x + r[i].w <= w - 8);
+				if (i)
+					CHECK(r[i].x >= r[i - 1].x + r[i - 1].w + 4);
+			}
+			if (hint.w > 0)
+			{
+				CHECK(hint.x >= 8 && hint.x + hint.w <= w - 8);
+				CHECK(!fit || hint.x >= r[fit - 1].x + r[fit - 1].w + 4);
+				CHECK(fit == k); // a hint only where every tab fits
+			}
+		}
+	}
+}
+
+// ---- the faction, bank and rank windows --------------------------------------------------------------------------------------------
+
+struct NullCanvas : h9fac::Canvas
+{
+	void Fill(int, int, int, int, const h9fac::Col&, int) override {}
+	void Text(int, int, int, const char*, const h9fac::Col&) override {}
+	int TextW(int, const char* s) override { return (int)strlen(s) * 7; }
+	int Width() override { return 1280; }
+	int Height() override { return 720; }
+};
+
+template <class U>
+static const h9fac::Hit* FindAct(const U& u, int act)
+{
+	for (int i = 0; i < u.hits; i++)
+		if (u.hit[i].act == act)
+			return &u.hit[i];
+	return nullptr;
+}
+
+template <class U>
+static bool AllAbove(const U& u, int y)
+{
+	for (int i = 0; i < u.hits; i++)
+		if (u.hit[i].y >= y)
+			return false;
+	return true;
+}
+
+static void FactionWindows()
+{
+	NullCanvas c;
+	{
+		h9fac::Model m;
+		h9fac::Ui u;
+		u.Draw(c, m, 0);
+		CHECK(!FindAct(u, h9fac::ACT_ROLL) && !FindAct(u, h9fac::ACT_MIN)); // cl_h9_minimize 0
+		u.minimizable = true;
+		u.Draw(c, m, 0);
+		const h9fac::Hit* roll = FindAct(u, h9fac::ACT_ROLL);
+		const h9fac::Hit* min = FindAct(u, h9fac::ACT_MIN);
+		const h9fac::Hit* x = FindAct(u, h9fac::ACT_CLOSE);
+		CHECK(roll && min && x && c.stopY == 0);
+		if (!roll || !min || !x)
+			return;
+		CHECK(roll->y == min->y && roll->x + roll->w <= min->x && min->x + min->w <= x->x);
+		const int hitsWhole = u.hits;
+		int wx, wy, ww, wh;
+		u.Window(1280, 720, wx, wy, ww, wh);
+		CHECK(u.Tall(wh) == wh);
+		// "^": rolled up where it stands
+		u.Press(m, roll->x + roll->w / 2, roll->y + roll->h / 2);
+		CHECK(u.rolled);
+		u.Draw(c, m, 0);
+		CHECK(c.stopY > wy && c.stopY < wy + wh);
+		CHECK(AllAbove(u, c.stopY) && u.hits < hitsWhole);
+		CHECK(FindAct(u, h9fac::ACT_ROLL) && FindAct(u, h9fac::ACT_MIN) && FindAct(u, h9fac::ACT_CLOSE));
+		int rx, ry, rw, rh;
+		u.Window(1280, 720, rx, ry, rw, rh);
+		CHECK(rx == wx && ry == wy && rw == ww);
+		CHECK(u.Tall(wh) == c.stopY - wy);
+		// its title bar still moves it; below the bar is not the window's, and it has no edge to size it by
+		CHECK(u.HoldAt(wx + ww / 2, wy + 4 + (c.stopY - wy) / 2) == h9fac::HOLD_ALL);
+		CHECK(u.HoldAt(wx + ww / 2, c.stopY + 20) == 0);
+		CHECK(u.HoldAt(wx + 1, wy + wh - 2) == 0);
+		// "V": rolled down, all of it again
+		const h9fac::Hit* v = FindAct(u, h9fac::ACT_ROLL);
+		u.Press(m, v->x + v->w / 2, v->y + v->h / 2);
+		CHECK(!u.rolled);
+		u.Draw(c, m, 0);
+		CHECK(c.stopY == 0 && u.hits == hitsWhole);
+		// a window that closes forgets it was rolled up
+		u.Roll(true);
+		u.Reset();
+		CHECK(!u.rolled);
+	}
+	{
+		h9fac::BankModel m;
+		h9fac::BankUi u;
+		u.minimizable = true;
+		u.Draw(c, m, 0);
+		const h9fac::Hit* roll = FindAct(u, h9fac::BankUi::B_ROLL);
+		const h9fac::Hit* min = FindAct(u, h9fac::BankUi::B_MIN);
+		CHECK(roll && min && c.stopY == 0);
+		if (!roll || !min)
+			return;
+		CHECK(roll->y == min->y && roll->x + roll->w <= min->x);
+		const arpinv::IRect whole = u.Rect(m, 1280, 720);
+		u.Press(m, roll->x + roll->w / 2, roll->y + roll->h / 2);
+		CHECK(u.rolled);
+		u.Draw(c, m, 0);
+		CHECK(c.stopY > whole.y && c.stopY < whole.B() && AllAbove(u, c.stopY));
+		CHECK(u.Tall(whole.h) < whole.h && FindAct(u, h9fac::BankUi::B_CLOSE));
+		u.Reset();
+		CHECK(!u.rolled);
+	}
+	{
+		h9fac::RankModel m;
+		h9fac::RankUi u;
+		u.minimizable = true;
+		u.Draw(c, m, 0);
+		const h9fac::Hit* roll = FindAct(u, h9fac::RankUi::R_ROLL);
+		CHECK(roll && FindAct(u, h9fac::RankUi::R_MIN));
+		if (!roll)
+			return;
+		u.Press(m, roll->x + roll->w / 2, roll->y + roll->h / 2);
+		CHECK(u.rolled);
+		u.Draw(c, m, 0);
+		CHECK(c.stopY > 0 && AllAbove(u, c.stopY) && FindAct(u, h9fac::RankUi::R_ROLL));
+	}
+}
+
+// ---- the inventory window and the one beside it ------------------------------------------------------------------------------------
+
+static void Inventory()
+{
+	arpinv::Model md;
+	md.open = true;
+	md.slots = 16;
+	arpinv::Ui ui;
+	// no "^" with cl_h9_minimize 0
+	arpinv::InvLayout L = arpinv::BuildLayout(md, 1280, 720, 12, 0, 0, &ui.win);
+	CHECK(L.roll[0].w == 0);
+	ui.win.rollable = true;
+	L = arpinv::BuildLayout(md, 1280, 720, 12, 0, 0, &ui.win);
+	const arpinv::IRect& r = L.roll[0];
+	CHECK(r.w > 0 && r.y == L.xBtn.y && r.h == L.xBtn.h && r.R() <= L.xBtn.x);
+	CHECK(r.x >= L.win.x && r.B() <= L.win.y + L.m.titleH);
+	// a press on it rolls the window up to its title bar where it stands
+	ui.MouseDown(md, L, 0, r.x + r.w / 2, r.y + r.h / 2, 0);
+	CHECK(ui.win.rolled[0] && !ui.wantClose && ui.winDrag < 0);
+	arpinv::InvLayout R = arpinv::BuildLayout(md, 1280, 720, 12, 0, 0, &ui.win);
+	CHECK(R.win.x == L.win.x && R.win.y == L.win.y && R.win.w == L.win.w && R.win.h == L.m.titleH);
+	CHECK(R.xBtn.w > 0 && R.roll[0].w > 0 && R.grid.w == 0 && R.tidy.w == 0 && R.info.w == 0);
+	CHECK(R.CellAt(L.grid.x + 4, L.grid.y + 4, md.slots) == -1);
+	// its title bar still drags it
+	ui.MouseDown(md, R, 0, R.win.x + 40, R.win.y + 4, 0);
+	CHECK(ui.winDrag == 0);
+	ui.MouseUp(md, R, 0, R.win.x + 40, R.win.y + 4, 0);
+	ui.MouseMove(md, R, R.win.x + 40, R.win.y + 4);
+	// the "V" rolls it down
+	ui.MouseDown(md, R, 0, R.roll[0].x + 2, R.roll[0].y + 2, 0);
+	CHECK(!ui.win.rolled[0]);
+	R = arpinv::BuildLayout(md, 1280, 720, 12, 0, 0, &ui.win);
+	CHECK(R.win.h == L.win.h && R.grid.w == L.grid.w);
+
+	// the search window beside it has its own
+	md.search.open = true;
+	md.search.cells = 12;
+	L = arpinv::BuildLayout(md, 1280, 720, 12, 0, 0, &ui.win);
+	CHECK(L.search && L.roll[2].w > 0 && L.roll[2].R() <= L.sx.x && L.roll[1].w == 0);
+	ui.Roll(2, true);
+	R = arpinv::BuildLayout(md, 1280, 720, 12, 0, 0, &ui.win);
+	CHECK(R.swin.h == R.m.titleH && R.sgrid.w == 0 && R.sclose.w == 0 && R.sx.w > 0 && R.win.h == L.win.h);
+	CHECK(R.SCellAt(L.sgrid.x + 4, L.sgrid.y + 4, md.search.cells) == -1);
+	// a window that has closed forgets it was rolled up
+	ui.Roll(0, true);
+	ui.win.Forget(true, false, true);
+	CHECK(ui.win.rolled[0] && ui.win.rolled[2]);
+	ui.win.Forget(true, false, false);
+	CHECK(ui.win.rolled[0] && !ui.win.rolled[2]);
+	ui.win.Forget(false, false, false);
+	CHECK(!ui.win.rolled[0]);
+	// the exchange window rolls up as well
+	md.search.open = false;
+	md.trade.open = true;
+	md.trade.cells = 8;
+	L = arpinv::BuildLayout(md, 1280, 720, 12, 0, 0, &ui.win);
+	CHECK(L.trade && L.roll[1].w > 0);
+	ui.MouseDown(md, L, 0, L.roll[1].x + 2, L.roll[1].y + 2, 0);
+	CHECK(ui.win.rolled[1]);
+	R = arpinv::BuildLayout(md, 1280, 720, 12, 0, 0, &ui.win);
+	CHECK(R.twin.h == R.m.titleH && R.offerMine.w == 0 && R.sealBtn.w == 0 && R.tx.w > 0);
+}
+
 int main()
 {
 	Shelving();
 	Full();
 	Strip();
+	Commands();
+	Rules();
+	Tabs();
+	FactionWindows();
+	Inventory();
 	printf("%d passed, %d failed\n", s_pass, s_fail);
 	return s_fail ? 1 : 0;
 }

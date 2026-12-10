@@ -1829,28 +1829,52 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
    before\tsm_panel.spr, tsm_banner.spr, tsm_typing.spr   the originals
    before\make-menu-panel.mjs.orig   the script as it was
 
- 10. MINIMIZED WINDOWS (client.dll: h9_minimize.h, h9_minimize_calc.h)
+ 10. MINIMIZED AND ROLLED-UP WINDOWS (client.dll: h9_minimize.h, h9_minimize_calc.h)
 
- An ARP window that the server opened can be put away without closing it, and brought back from the inventory window.
+ An ARP window that the server opened can be put away without closing it and brought back from a tab at the top of the screen,
+ or rolled up to its title bar where it stands.
 
-   WHAT HAS A "_"   The ARP menus (the H9 MENU twin of a text menu: arpvgui_show_menu and h9vgui_show_menu, so the ship
-                    terminal, the gate, the squad, soldier orders, a tag's question, the recruiter...), in the right of their
-                    title's row; and the faction, bank and rank windows, left of their X, framed as the X is and lit under the
-                    mouse as it is. A menu has no cursor of its own: its "_" works with the mouse while the cursor is up (the
-                    inventory or another window of the mouse is open). The command h9_minimize minimizes the newest ARP window or
-                    menu that is up; it is unbound, and Options, Controls lists it as "Minimize the newest ARP window". Notices,
-                    the plaque, the HUD panels and the inventory window itself have none.
+   WHAT HAS A "_"   The ARP menus (the H9 MENU twin of a text menu: arpvgui_show_menu and h9vgui_show_menu, so the NPC menus,
+                    the dock master, the ship terminal, /attachment, the gate, the squad, soldier orders, a tag's question, the
+                    recruiter...), in the right of their title's row; and the faction, bank and rank windows, left of their X,
+                    framed as the X is and lit under the mouse as it is. Notices, the plaque, the HUD panels, the E menu and the
+                    inventory window have none.
+   WHAT HAS A "^"   Every one of those, left of its "_", and the inventory window and the window beside it (the search, the
+                    container, the exchange), left of their X. "^" rolls the window up to its title bar where it stands: it
+                    stays open and keeps working, and the "^" turns to a "V" that rolls it down again. Its title bar still
+                    moves it; it cannot be sized while it is rolled up.
+   NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the
+                    inventory or another window of the mouse is open). How the mouse looks around is not changed; the keys
+                    do it all instead. The three commands below are unbound; Options, Controls lists them:
+                      h9_minimize   "Minimize the newest ARP window": the newest ARP window or menu that is up
+                      h9_rollup     "Roll up the newest ARP window": rolls the newest ARP window or menu up, or down when
+                                    it is rolled up (the inventory window and the one beside it go together)
+                      h9_restore    "Restore the last minimized ARP window": brings back the one minimized last
+                    No key is bound for anyone: a saved config is the player's.
    MINIMIZED        The window is hidden and its server still has it open. A menu's number keys go back to the weapons; the
                     mouse goes back to the game when no other window of the mouse is open.
-   THE STRIP        Under the inventory window (over it where the screen ends there), while anything is minimized: one button
-                    each, oldest first, with the window's title ("Bank", "ATM", "Faction", "Ranks", a menu's own title). A
-                    press restores that window where it was; a restored menu answers its number keys again. Eight at most;
-                    the ones that do not fit the window's width are not drawn until others are restored.
+   ROLLED UP        The window is its title bar alone and is still open. A rolled-up menu does NOT answer its number keys
+                    (its rows are hidden): they are the weapons' until it is rolled down, and then they answer it again. A
+                    rolled-up faction, bank, rank or inventory window takes ESC alone, which closes it; the number keys and
+                    the wheel are the game's. A window that closes, a menu whose time runs out or that another takes the
+                    place of, forgets that it was rolled up; a new one comes up whole. Minimized while rolled up, a window
+                    comes back rolled up.
+   THE TABS         Along the top of the screen, in its middle, while anything is minimized: one tab each, oldest first,
+                    with the window's title ("Bank", "ATM", "Faction", "Ranks", a menu's own title). While a cursor is up
+                    (the inventory or any window of the mouse is open) a click on a tab restores that window where it was;
+                    a restored menu answers its number keys again. With no cursor the tabs end in the key to press ("K
+                    RESTORES", or "BIND A KEY TO h9_restore" while none is bound). Eight at most; those that do not fit the
+                    screen are not drawn until others are restored, and the words with the key go before any tab does.
+   THE STRIP        Under the inventory window (over it where the screen ends there) the same buttons as the tabs stay, a
+                    press on one restoring its window as well.
    THE SERVER       A minimized window that its server closes (a menu whose time runs out, one answered elsewhere or replaced by
-                    another menu, a window the server closes) goes off the strip. A newer window from the server in the same
-                    place (a new menu, the bank window opened again) is shown as any other, and the minimized one is gone.
-   cl_h9_minimize   1 (saved). 0: no "_", no strip, and whatever was minimized is shown again.
+                    another menu, a window the server closes) goes off the tabs and the strip. A newer window from the server
+                    in the same place (a new menu, the bank window opened again) is shown as any other, and the minimized one
+                    is gone.
+   cl_h9_minimize   1 (saved). 0: no "_", no "^", no tabs, no strip, and whatever was minimized or rolled up comes back whole.
 
  Tests: reTS\cl_dll\tests\minimize_test.cpp (the cmake target minimize_test): what is on the strip and in what order, a full
- strip, a new menu in the place of a minimized one, and that the strip's buttons stay inside the width they are given on every
- screen size.
+ strip, a new menu in the place of a minimized one, that the strip's buttons and the tabs stay inside the width they are given on
+ every screen size, the newest window each command acts on, that a rolled-up menu takes no number keys, the "^" of the faction,
+ bank and rank windows (where it is, that rolled up only the title bar is drawn and clicked, that a closed window forgets it), and
+ the "^" of the inventory window, the search and the exchange (the title bar alone, the X and the drag kept, forgotten on close).

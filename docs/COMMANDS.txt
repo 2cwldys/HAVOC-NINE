@@ -4444,13 +4444,26 @@
                                  (docs\ARP_TAGS.txt)
  cl_h9_minimize 0|1              a "_" on ARP menus and on the faction, bank
                                  and rank windows (1): it hides the window,
-                                 which stays open, and the inventory window
-                                 shows a strip that brings it back; 0: none,
-                                 and what was minimized comes back. Saved.
-                                 H9's client.dll (docs\H9_VGUI.txt, 10)
+                                 which stays open, and a tab at the top of
+                                 the screen (and the inventory window's
+                                 strip) brings it back; and a "^" on every
+                                 ARP window that rolls it up to its title
+                                 bar, a "V" that rolls it down; 0: none of
+                                 it, and what was minimized or rolled up
+                                 comes back. Saved. H9's client.dll
+                                 (docs\H9_VGUI.txt, 10)
  h9_minimize                     minimize the newest ARP window or menu that
                                  is up; unbound, Options, Controls lists it
                                  as "Minimize the newest ARP window"
+ h9_rollup                       roll the newest ARP window or menu up to its
+                                 title bar, or down again (the inventory and
+                                 the window beside it together); a rolled-up
+                                 menu takes no number keys until it is rolled
+                                 down. Unbound, Options, Controls lists it as
+                                 "Roll up the newest ARP window"
+ h9_restore                      bring back the ARP window minimized last;
+                                 unbound, Options, Controls lists it as
+                                 "Restore the last minimized ARP window"
  cl_h9_avatars 0|1               players' havoc9.org pictures on the
                                  scoreboard (1); 0, the silhouette for all
  h9_profile <slot>               open the havoc9.org profile of the player in

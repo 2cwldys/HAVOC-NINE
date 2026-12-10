@@ -8,7 +8,7 @@
 #include "vgui_H9Panel.h"
 #include "h9_arpinv_icons.h" // IconList::PlainName: an item's name without its grade
 #include "h9_theme.h" // the colour the player gives the panels in place of the purple
-#include "h9_minimize.h" // the menu's "_"
+#include "h9_minimize.h" // the menu's "_" and "^"
 
 #include <string.h>
 #include <stdio.h>
@@ -766,7 +766,7 @@ void CH9MenuPanel::Layout()
 
 	// Wider when a row needs it: text is never squeezed. In steps of 8 px, so a menu whose counts
 	// change makes few sizes of art.
-	int widest = H9TextWide(m_pFont, m_Def.title) + (H9Min_On() ? m_iRowTall + m_iRowTall / 2 : 0); // the "_" beside the title
+	int widest = H9TextWide(m_pFont, m_Def.title) + (H9Min_On() ? 2 * m_iRowTall + m_iRowTall / 2 : 0); // the "^" and the "_" beside the title
 	for (int i = 0; i < m_Def.numRows; i++)
 	{
 		const H9MenuRow& r = m_Def.rows[i];
@@ -789,6 +789,30 @@ void CH9MenuPanel::Layout()
 		y = H9Max(sy0, sy1 - tall);
 	Place(x, y, wide, tall);
 	setPos(x, y);
+	m_iFullTall = tall;
+	if (m_bRolled)
+		setSize(wide, RolledTall());
+}
+
+int CH9MenuPanel::RolledTall()
+{
+	// the insets of the art above and below the content, and the title's row between them
+	int wide, tall, cx0, cy0, cx1, cy1;
+	getSize(wide, tall);
+	ContentBox(cx0, cy0, cx1, cy1);
+	return h9min::RolledTall(m_iFullTall, cy0 + m_iRowTall + (tall - cy1));
+}
+
+void CH9MenuPanel::SetRolled(bool rolled)
+{
+	if (rolled == m_bRolled)
+		return;
+	int wide, tall;
+	getSize(wide, tall);
+	if (rolled)
+		m_iFullTall = tall;
+	m_bRolled = rolled;
+	setSize(wide, rolled ? RolledTall() : (m_iFullTall > 0 ? m_iFullTall : tall));
 }
 
 bool CH9MenuPanel::MinBox(int& x0, int& y0, int& x1, int& y1)
@@ -805,6 +829,19 @@ bool CH9MenuPanel::MinBox(int& x0, int& y0, int& x1, int& y1)
 	return true;
 }
 
+bool CH9MenuPanel::RollBox(int& x0, int& y0, int& x1, int& y1)
+{
+	int mx0, my0, mx1, my1;
+	if (!MinBox(mx0, my0, mx1, my1))
+		return false;
+	const h9min::Rect r = h9min::ChromeBox({mx0, my0, mx1 - mx0, my1 - my0}, 1, H9Max(2, (mx1 - mx0) / 4));
+	x0 = r.x;
+	y0 = r.y;
+	x1 = r.x + r.w;
+	y1 = r.y + r.h;
+	return true;
+}
+
 void CH9MenuPanel::paint()
 {
 	int x0, y0, x1, y1;
@@ -814,17 +851,33 @@ void CH9MenuPanel::paint()
 	const int fontTall = H9FontTall(m_pFont);
 	const int line = H9Max(1, m_iRowTall / 14);
 
-	// the "_" at the right of the title's row: framed as the windows' X is, brighter under the mouse
+	// the "_" at the right of the title's row and the "^" left of it: framed as the windows' X is, brighter under the mouse
+	auto frame = [&](int bx0, int by0, int bx1, int by1, bool hot) {
+		Box(bx0, by0, bx1, by1, RAIL_R, RAIL_G, RAIL_B, hot ? 110 : 40);
+		Box(bx0, by0, bx1, by0 + line, LIT_R, LIT_G, LIT_B, 220);
+		Box(bx0, by1 - line, bx1, by1, LIT_R, LIT_G, LIT_B, 220);
+		Box(bx0, by0, bx0 + line, by1, LIT_R, LIT_G, LIT_B, 220);
+		Box(bx1 - line, by0, bx1, by1, LIT_R, LIT_G, LIT_B, 220);
+	};
 	int mx0, my0, mx1, my1;
 	if (MinBox(mx0, my0, mx1, my1))
 	{
-		Box(mx0, my0, mx1, my1, RAIL_R, RAIL_G, RAIL_B, m_bMinHot ? 110 : 40);
-		Box(mx0, my0, mx1, my0 + line, LIT_R, LIT_G, LIT_B, 220);
-		Box(mx0, my1 - line, mx1, my1, LIT_R, LIT_G, LIT_B, 220);
-		Box(mx0, my0, mx0 + line, my1, LIT_R, LIT_G, LIT_B, 220);
-		Box(mx1 - line, my0, mx1, my1, LIT_R, LIT_G, LIT_B, 220);
+		frame(mx0, my0, mx1, my1, m_bMinHot);
 		const int bar = H9Max(2, (my1 - my0) / 7), pad = (mx1 - mx0) / 4;
 		Box(mx0 + pad, my1 - pad - bar, mx1 - pad, my1 - pad, tr, tg, tb, 255);
+	}
+	if (RollBox(mx0, my0, mx1, my1))
+	{
+		frame(mx0, my0, mx1, my1, m_bRollHot);
+		const char* sign = m_bRolled ? "V" : "^";
+		Text(m_pFont, mx0 + (mx1 - mx0 - H9TextWide(m_pFont, sign)) / 2, my0 + (my1 - my0 - fontTall) / 2 + (m_bRolled ? 0 : fontTall / 6), sign, tr, tg, tb);
+	}
+
+	// rolled up: the title's row alone
+	if (m_bRolled)
+	{
+		Text(m_pFont, x0, y0 + (m_iRowTall - fontTall) / 2, m_Def.title[0] ? m_Def.title : "MENU", LIT_R, LIT_G, LIT_B);
+		return;
 	}
 
 	int y = y0;

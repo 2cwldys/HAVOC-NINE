@@ -584,12 +584,14 @@ add_executable(windows_test EXCLUDE_FROM_ALL
 	h9_windows_calc.h)
 target_include_directories(windows_test PRIVATE .)
 
-# Minimized windows alone (h9_minimize_calc.h): what is on the strip and in what order, and where its buttons lie.
+# Minimized and rolled-up windows alone (h9_minimize_calc.h): what is on the strip and the tabs and in what order, where their buttons
+# lie, and the "^" of the faction, bank, rank and inventory windows, which are drawn with no engine.
 #   cmake --build <dir> --target minimize_test --config Release, then run minimize_test
 add_executable(minimize_test EXCLUDE_FROM_ALL
 	tests/minimize_test.cpp
 	h9_minimize_calc.h)
 target_include_directories(minimize_test PRIVATE .)
+set_target_properties(minimize_test PROPERTIES CXX_STANDARD 17)
 
 # The words h9_travel.cpp reads alone (h9_travel_calc.h): an address, a ship, a gate's adventure map.
 #   cmake --build <dir> --target h9travel_test --config Release, then run h9travel_test

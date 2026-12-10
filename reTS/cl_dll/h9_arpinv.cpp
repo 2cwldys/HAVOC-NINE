@@ -19,7 +19,7 @@
 #include "h9_arpinv_draw.h"
 #include "h9_arpinv_icons.h"
 #include "h9_windows.h" // where the windows lie among H9's others
-#include "h9_minimize.h" // the strip of minimized windows under the window
+#include "h9_minimize.h" // the strip of minimized windows under the window, and the "^" that rolls a window up
 #include "h9_theme.h" // the colour the player gives H9's panels in place of the purple
 
 #include <stdio.h>
@@ -186,7 +186,8 @@ void PlaceWindows()
 		}
 		return;
 	}
-	const InvLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll);
+	InvLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll);
+	ApplyRolls(L, s_ui.win); // a window rolled up takes the room of its title bar alone
 	const int other = Beside(L);
 	const IRect own[2] = {L.win, WindowOf(L, other)};
 	IRect at[2] = {own[0], own[1]};
@@ -282,6 +283,7 @@ void CloseWindow(bool tell)
 	s_md.open = false;
 	s_md.ClearSearch();
 	s_ui.Reset();
+	s_ui.win.Forget(false, false, false);
 	s_iPrevButtons = 0;
 	s_iIgnoreButtons = 0;
 	UpdateCursor();
@@ -331,6 +333,8 @@ int __MsgFunc_H9Inv(const char* pszName, int iSize, void* pbuf)
 	if (opened && !wasOpen)
 	{
 		s_ui.Reset();
+		s_ui.win.Forget(false, false, false);
+		H9Min_Opened(h9min::INVENTORY, "");
 		s_iPrevButtons = mouse_oldbuttonstate;
 		s_iIgnoreButtons = mouse_oldbuttonstate; // a button that was down when the window came up is not a click on it
 		UpdateCursor();
@@ -338,6 +342,7 @@ int __MsgFunc_H9Inv(const char* pszName, int iSize, void* pbuf)
 	else if (wasOpen && !s_md.open)
 	{
 		s_ui.Reset();
+		s_ui.win.Forget(false, false, false);
 		UpdateCursor();
 	}
 	return 1;
@@ -524,6 +529,7 @@ public:
 		EndTest();
 		s_md.Clear();
 		s_ui.Reset();
+		s_ui.win.Forget(false, false, false);
 		s_iPrevButtons = 0;
 		s_iIgnoreButtons = 0;
 		s_iDescAsked = 0;
@@ -537,12 +543,18 @@ public:
 		const bool wasOpen = s_md.open;
 		s_md.Clear();
 		s_ui.Reset();
+		s_ui.win.Forget(false, false, false);
 		if (wasOpen)
 			UpdateCursor();
 	}
 	void Think() override
 	{
 		const float now = gHUD.m_flTime;
+		// the "^" with cl_h9_minimize; without it nothing is rolled up, and a window that has gone forgets it was
+		s_ui.win.rollable = H9Min_On();
+		if (!H9Min_On())
+			s_ui.win.Forget(false, false, false);
+		s_ui.win.Forget(s_md.open, s_md.trade.open && !s_md.search.open, s_md.search.open);
 		if (s_md.open)
 		{
 			// the window is not for the dead, the spectators or an intermission
@@ -596,6 +608,32 @@ public:
 	}
 };
 CHudH9ArpInv s_Hud;
+
+// ---- rolled up (h9_minimize.h): h9_rollup rolls the inventory window and the one beside it together --------------------------------
+
+bool RollUp(const char* id)
+{
+	return s_md.open;
+}
+
+bool RollIs(const char* id)
+{
+	return s_md.open && s_ui.win.rolled[0];
+}
+
+void RollTo(const char* id, bool rolled)
+{
+	if (!s_md.open)
+		return;
+	s_ui.Roll(0, rolled);
+	s_ui.Roll(1, rolled && s_md.trade.open && !s_md.search.open);
+	s_ui.Roll(2, rolled && s_md.search.open);
+}
+
+const char* RollTitle(const char* id)
+{
+	return "Inventory";
+}
 
 // ---- the commands -----------------------------------------------------------------------------------------------------------------
 
@@ -826,6 +864,8 @@ void H9ArpInv_Init()
 	s_iWins[0] = H9Win_Add("inv", h9win::WINDOW, h9win::GRIP_OWN, 1);
 	s_iWins[1] = H9Win_Add("trade", h9win::WINDOW, h9win::GRIP_OWN, 1);
 	s_iWins[2] = H9Win_Add("search", h9win::WINDOW, h9win::GRIP_OWN, 1);
+	const H9MinOwner inv = {nullptr, RollUp, RollTitle, RollIs, RollTo}; // rolled up, never minimized
+	H9Min_Register(h9min::INVENTORY, inv);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -922,6 +962,11 @@ bool H9ArpInv_KeyInput(bool down, int keynum, const char* binding)
 		return false; // the game sees shift as well
 	}
 	if (!s_md.open)
+		return false;
+
+	// rolled up with the window beside it, it takes ESC alone, which closes it; the number keys and the wheel are the game's
+	const bool besideRolled = (s_md.search.open || s_md.trade.open) ? (s_md.search.open ? s_ui.win.rolled[2] : s_ui.win.rolled[1]) : true;
+	if (s_ui.win.rolled[0] && besideRolled && s_ui.popup == POP_NONE && keynum != K_ESCAPE)
 		return false;
 
 	// the use key opened the body, the container or the search: pressed again it closes the window

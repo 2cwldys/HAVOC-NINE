@@ -128,6 +128,9 @@ public:
 	using Ui::wantClose;
 	using Ui::wantMin;
 	using Ui::minimizable;
+	using Ui::rolled;
+	using Ui::Roll;
+	using Ui::Tall;
 
 protected:
 	static constexpr int STEPS = 12;
@@ -195,6 +198,7 @@ protected:
 		m_oy = (float)r.y;
 		m_dw = wide - 1000;
 		m_dh = high - 580;
+		c.stopY = rolled ? Y(BAR) : 0;
 		Ui::Back(hold ? hold : WholeHoldAt(wide, high, mx, my));
 	}
 
@@ -242,7 +246,8 @@ public:
 		B_FACTION,
 		B_ROB,
 		B_CLOSE,
-		B_MIN // the window is minimized (h9_minimize.h)
+		B_MIN, // the window is minimized (h9_minimize.h)
+		B_ROLL // it is rolled up to its title bar, or down again
 	};
 
 	using Ui::typed; // the amount
@@ -284,7 +289,10 @@ public:
 		WholeBegin(c, WIDE, high);
 		Text(28, 18, atm ? "ATM" : "BANK", LIT, F21B);
 		if (minimizable)
+		{
+			RollButton(440, B_ROLL);
 			Button(472, 18, 28, 28, "_", true, TXT, B_MIN);
+		}
 		Button(504, 18, 28, 28, "X", true, TXT, B_CLOSE);
 		HLine(28, 532, 58, RAIL);
 		Sum(28, "WALLET", m.wallet, credits);
@@ -332,6 +340,7 @@ public:
 		if (!atm && (m.flags & BF_ROB))
 			more("ROB THE BANK", BAD, B_ROB);
 		Text(28, high - 34, "TYPE AN AMOUNT OR CLICK ONE     ESC CLOSES", DET, F11);
+		EndBar(WIDE);
 	}
 
 	arpinv::IRect Rect(const BankModel& m, int sw, int sh) const { return WholeRect(WIDE, High(m), sw, sh); }
@@ -352,6 +361,7 @@ private:
 		case B_ROB: snprintf(cmd, sizeof(cmd), "h9bank rob"); break;
 		case B_CLOSE: wantClose = true; break;
 		case B_MIN: wantMin = true; break;
+		case B_ROLL: Roll(!rolled); break;
 		}
 	}
 

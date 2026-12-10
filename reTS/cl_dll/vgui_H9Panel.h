@@ -102,6 +102,12 @@ public:
 	// H9: its "_" in the title's row (h9_minimize.h), in the panel's own pixels; false while it has none (cl_h9_minimize 0)
 	bool MinBox(int& x0, int& y0, int& x1, int& y1);
 	void SetMinHot(bool hot) { m_bMinHot = hot; }
+	// H9: its "^" left of the "_", a "V" while it is rolled up; false while it has none (cl_h9_minimize 0)
+	bool RollBox(int& x0, int& y0, int& x1, int& y1);
+	void SetRollHot(bool hot) { m_bRollHot = hot; }
+	// Rolled up, the panel is its title's row alone, where it stands; rolled down, all of it again
+	void SetRolled(bool rolled);
+	bool Rolled() const { return m_bRolled; }
 
 protected:
 	void paint() override;
@@ -115,6 +121,10 @@ private:
 	int m_iNumberWide;
 	bool m_bFooter;
 	bool m_bMinHot = false; // the mouse is on its "_"
+	bool m_bRollHot = false; // on its "^"
+	bool m_bRolled = false;
+	int m_iFullTall = 0;     // its height rolled down
+	int RolledTall();
 };
 
 // A notice: one to six lines on the banner art, plain, large (a flash) or over a progress bar.

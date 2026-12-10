@@ -1,8 +1,9 @@
 // ---- H9 minimized windows: the rules alone, with no engine ---------------------------------------------------------------------
-// An ARP window that the server opened can be minimized with the "_" beside its X: it is hidden, and its server still has it open. The
-// inventory window shows a strip of what is minimized, one button each with the window's title, and a press on one restores it where it
-// was. The server closing a minimized window (its time ran out, it was answered elsewhere, another window took its place) takes it off the
-// strip, and a newer window in the same place is shown as any other. h9_minimize.cpp is the engine's part; tests\minimize_test.cpp tests
+// An ARP window that the server opened can be minimized with the "_" beside its X: it is hidden, and its server still has it open. Tabs
+// along the top of the screen, and a strip in the inventory window, show what is minimized, one each with the window's title, and a press
+// on one restores it where it was. The server closing a minimized window (its time ran out, it was answered elsewhere, another window took
+// its place) takes it off, and a newer window in the same place is shown as any other. The "^" left of the "_" rolls a window up to its
+// title bar where it stands, and the "V" it then shows rolls it down. h9_minimize.cpp is the engine's part; tests\minimize_test.cpp tests
 // this file.
 #pragma once
 
@@ -21,6 +22,7 @@ enum Kind
 	RANK,    // a recruiter's rank window
 	TRADE,   // the exchange of goods
 	SEARCH,  // the search of a handcuffed player
+	INVENTORY, // the inventory window and the one beside it: rolled up, never minimized
 	KINDS
 };
 
@@ -114,12 +116,54 @@ struct Shelf
 
 	// The strip's button at position i, oldest first; null past the end.
 	const Entry* At(int i) const { return i >= 0 && i < n ? &e[i] : nullptr; }
+
+	// h9_restore: the place of the one minimized last, -1 with none
+	int Newest() const
+	{
+		int best = -1;
+		for (int i = 0; i < n; i++)
+			if (best < 0 || e[i].order > e[best].order)
+				best = i;
+		return best;
+	}
 };
+
+// h9_minimize and h9_rollup act on the newest window they can: opened[k] is when a window of kind k came up last (0: never), can[k] whether
+// one is up now and the command may act on it. NONE when there is none.
+inline int Newest(const int* opened, const bool* can, int kinds)
+{
+	int best = NONE;
+	for (int k = NONE + 1; k < kinds; k++)
+		if (can[k] && opened[k] > 0 && (best == NONE || opened[k] > opened[best]))
+			best = k;
+	return best;
+}
+
+// A rolled-up window is its title bar alone: as tall as the bar, never taller than the whole window.
+inline int RolledTall(int full, int bar)
+{
+	return bar > 0 && bar < full ? bar : full;
+}
+
+// An ARP menu answers its number keys only while its rows are seen: rolled up or minimized, the keys are the weapons' again.
+inline bool MenuTakesKeys(bool up, bool rolled, bool minimized)
+{
+	return up && !rolled && !minimized;
+}
 
 struct Rect
 {
 	int x, y, w, h;
 };
+
+// The buttons of a title bar from the right: last is the rightmost (the X), and the box k places to its left (1 the "_", 2 the "^") has its
+// size, a gap between two.
+inline Rect ChromeBox(const Rect& last, int k, int gap)
+{
+	Rect r = last;
+	r.x = last.x - k * (last.w + gap);
+	return r;
+}
 
 // The strip in a row from x across w: each button as wide as its title wants (want[i], in pixels) within [minW, maxW], gap between two.
 // Those that do not fit are left out from the newest on. out[] gets the places of those that fit; *hidden how many are left out. Returns
@@ -141,6 +185,35 @@ inline int StripLayout(int x, int y, int w, int h, const int* want, int n, int m
 	}
 	if (hidden)
 		*hidden = n - fit;
+	return fit;
+}
+
+// The tabs along the top of the screen, one for each minimized window, oldest first: a row at y as tall as h, in the middle of a screen sw
+// wide, margin in from its sides, each tab as wide as its title wants within [minW, maxW]. hintW: the room for the words after the tabs
+// that name the key to press (0: none); *hint gets its place, w 0 when there is none. Where not all fit, the hint goes first, then the tabs
+// from the newest on. Returns how many tabs fit.
+inline int TabLayout(int sw, int y, int h, const int* want, int n, int minW, int maxW, int gap, int margin, int hintW, Rect* out, int* hidden, Rect* hint)
+{
+	const int room = sw - 2 * margin;
+	if (hint)
+		*hint = Rect{0, y, 0, h};
+	if (hintW > room)
+		hintW = 0;
+	int fit = StripLayout(0, y, room - (hintW > 0 ? hintW + gap : 0), h, want, n, minW, maxW, gap, out, hidden);
+	if (hintW > 0 && fit < n)
+	{
+		hintW = 0; // the hint gives its room to the tabs
+		fit = StripLayout(0, y, room, h, want, n, minW, maxW, gap, out, hidden);
+	}
+	const int tabs = fit ? out[fit - 1].x + out[fit - 1].w : 0;
+	const int all = tabs + (hintW > 0 ? (fit ? gap : 0) + hintW : 0);
+	int x0 = (sw - all) / 2;
+	if (x0 < margin)
+		x0 = margin;
+	for (int i = 0; i < fit; i++)
+		out[i].x += x0;
+	if (hint && hintW > 0)
+		*hint = Rect{x0 + tabs + (fit ? gap : 0), y, hintW, h};
 	return fit;
 }
 } // namespace h9min

@@ -461,16 +461,29 @@ struct InvPainter
 	}
 
 	// ---- the windows
-	void DrawTitle(const IRect& win, const IRect& xBtn, const char* title, const char* right)
+	// The left of the buttons in a window's title bar: its "^" where it has one, else its X. which: 0 the inventory, 1 the exchange, 2 the search
+	int ChromeX(int which, const IRect& xBtn) const { return L.roll[which].w > 0 ? L.roll[which].x : xBtn.x; }
+
+	void DrawTitle(const IRect& win, const IRect& xBtn, const char* title, const char* right, int which)
 	{
 		const InvMetrics& m = L.m;
 		TxtBold(win.x + m.pad, win.y + 10, title, LIT);
 		if (right && right[0])
-			TxtRight(xBtn.x - 12, win.y + 11, right, DET);
-		cv.Fill(win.x + m.pad, win.y + m.titleH - 4, win.w - m.pad * 2, 1, RAIL.r, RAIL.g, RAIL.b, 200);
+			TxtRight(ChromeX(which, xBtn) - 12, win.y + 11, right, DET);
+		if (!ui.win.rolled[which])
+			cv.Fill(win.x + m.pad, win.y + m.titleH - 4, win.w - m.pad * 2, 1, RAIL.r, RAIL.g, RAIL.b, 200);
 		FillBox(xBtn, RAIL, 40);
 		FrameBox(xBtn, LIT, 220);
 		TxtCentre(xBtn, "X", TXT);
+		// the "^" that rolls the window up to this bar, a "V" while it is rolled up
+		const IRect& r = L.roll[which];
+		if (r.w > 0)
+		{
+			const bool hot = r.Has(ui.mx, ui.my) && ui.popup == POP_NONE;
+			FillBox(r, RAIL, hot ? 110 : 40);
+			FrameBox(r, LIT, 220);
+			TxtCentre(r, ui.win.rolled[which] ? "V" : "^", TXT);
+		}
 	}
 
 	// The panel of the selected item on an adventure (MSInv), for an item that is rolled or equipped: its name in its tier's colour, what is in hand and
@@ -607,7 +620,7 @@ struct InvPainter
 		const char* title = bags ? "" : "INVENTORY";
 		const int countX = bags ? L.bag[1].R() + 14 : L.win.x + m.pad + cv.TextW(title) + 14;
 		const int titleEnd = countX + cv.TextW(count) + 16;
-		DrawTitle(L.win, L.xBtn, title, FitText(ropts, 4, L.xBtn.x - 12 - titleEnd));
+		DrawTitle(L.win, L.xBtn, title, FitText(ropts, 4, ChromeX(0, L.xBtn) - 12 - titleEnd), 0);
 		for (int b = 0; bags && b < 2; b++)
 		{
 			const bool on = b == md.ms.bag;
@@ -616,6 +629,8 @@ struct InvPainter
 			TxtCentre(L.bag[b], md.ms.bagName[b], on ? LIT : DET);
 		}
 		Txt(countX, L.win.y + 11, count, full ? WARN : DET);
+		if (ui.win.rolled[0])
+			return; // rolled up: the title bar alone
 
 		// the cells
 		const bool dragging = ui.dragging && ui.dragCell >= 0;
@@ -722,8 +737,10 @@ struct InvPainter
 		const char* ropts[2] = {s.name, ""};
 		const char* title = s.store ? "STORAGE" : "SEARCHING";
 		const int titleEnd = L.swin.x + m.pad + cv.TextW(title) + 14 + cv.TextW(count) + 16;
-		DrawTitle(L.swin, L.sx, title, FitText(ropts, 2, L.sx.x - 12 - titleEnd));
+		DrawTitle(L.swin, L.sx, title, FitText(ropts, 2, ChromeX(2, L.sx) - 12 - titleEnd), 2);
 		Txt(L.swin.x + m.pad + cv.TextW(title) + 14, L.swin.y + 11, count, s.over ? WARN : DET);
+		if (ui.win.rolled[2])
+			return; // rolled up: the title bar alone
 
 		// his cells
 		const bool dragging = ui.dragging && ui.sDragCell >= 0;
@@ -805,7 +822,9 @@ struct InvPainter
 		snprintf(who, sizeof(who), "%s <-> %s", md.name, t.partner);
 		snprintf(with, sizeof(with), "WITH %s", t.partner);
 		const char* wopts[3] = {who, with, ""};
-		DrawTitle(L.twin, L.tx, "EXCHANGE OF GOODS", FitText(wopts, 3, L.tx.x - 12 - (L.twin.x + m.pad + cv.TextW("EXCHANGE OF GOODS") + 16)));
+		DrawTitle(L.twin, L.tx, "EXCHANGE OF GOODS", FitText(wopts, 3, ChromeX(1, L.tx) - 12 - (L.twin.x + m.pad + cv.TextW("EXCHANGE OF GOODS") + 16)), 1);
+		if (ui.win.rolled[1])
+			return; // rolled up: the title bar alone
 
 		Txt(L.offerMine.x, L.offerMine.y - m.ch - 4, "YOUR OFFER", DET);
 		Txt(L.offerTheirs.x, L.offerTheirs.y - m.ch - 4, "THEIR OFFER", DET);
