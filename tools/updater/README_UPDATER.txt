@@ -49,6 +49,11 @@ Options (H9XASH-Updater.exe --help lists them all):
   --hd               also install the optional HD textures, or update them (section 9)
   --no-hd            do not ask about the HD textures and do not update them
   --hd-remove        take the HD textures back out again
+  --hd-only          the HD textures alone, not the game (the game menu's Update Game: HD textures)
+  --wait-pid <pid>   first wait until that process has ended (the game that started the update), 120 s at most
+  --launch           start the game from the folder when it is over, whether the update worked or not
+                     The game menu's Update Game button runs: --dir <folder> --yes --no-pause --skip-link
+                     --wait-pid <the game> --launch, and --no-hd, --hd-only or --hd for the game, HD or both.
   --hd-url <url>     where the HD textures are published (default: hd/ under --web-url)
 
 

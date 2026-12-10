@@ -1856,16 +1856,65 @@ def parse_args(argv):
                    help='do not ask about the HD textures and do not update them')
     p.add_argument('--hd-remove', action='store_true',
                    help='remove the HD textures this updater installed')
+    p.add_argument('--hd-only', action='store_true',
+                   help='install or update the HD textures alone, not the game (the game menu\'s Update Game: HD textures)')
+    p.add_argument('--wait-pid', type=int, default=0,
+                   help='first wait until this process has ended (the game that started the update), at most 120 seconds')
+    p.add_argument('--launch', action='store_true',
+                   help='start the game from the folder when the update is over, whether it worked or not')
     p.add_argument('--hd-url', default=None,
                    help='where the HD textures are published (default: hd/ under --web-url)')
     p.add_argument('--version', action='version', version='H9XASH-Updater ' + VERSION)
     return p.parse_args(argv)
 
 
+def wait_for_pid(pid, seconds=120):
+    """Waits until the process has ended (the game that started this update closes itself), at most `seconds`."""
+    if pid <= 0:
+        return
+    LOG.say('Waiting for the game to close...')
+    if os.name == 'nt':
+        try:
+            SYNCHRONIZE = 0x00100000
+            handle = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE, False, pid)
+            if handle:
+                ctypes.windll.kernel32.WaitForSingleObject(handle, int(seconds * 1000))
+                ctypes.windll.kernel32.CloseHandle(handle)
+            return
+        except (AttributeError, OSError):
+            pass
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return
+        time.sleep(0.5)
+
+
+def launch_game(install):
+    """Starts the game again from the folder (--launch), apart from this program, which then ends."""
+    exe = os.path.join(install, GAME_EXE)
+    if not os.path.isfile(exe):
+        LOG.say('%s is not in %s: start the game yourself.' % (GAME_EXE, install), 'warn')
+        return
+    LOG.say('Starting the game...')
+    flags = 0x00000008 | 0x00000200 if os.name == 'nt' else 0  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    try:
+        subprocess.Popen([exe], cwd=install, creationflags=flags, close_fds=True)
+    except OSError as e:
+        LOG.say('The game did not start (%s): start it yourself.' % e, 'warn')
+
+
 def run(args):
     interactive = not args.yes and sys.stdin is not None and sys.stdin.isatty()
     print(paint('H9XASH-Updater %s' % VERSION, 'head'))
     print()
+    if args.hd_only:
+        args.hd = True
+        args.no_hd = False
+    if args.wait_pid:
+        wait_for_pid(args.wait_pid)
     install, cache = choose_install_dir(args, interactive)
     state_dir = os.path.join(install, STATE_DIR)
     if (args.status or args.rollback or args.hd_remove) and not os.path.isdir(state_dir):
@@ -1891,7 +1940,7 @@ def run(args):
             return hd_remove(args, install, cache, state_dir, interactive)
         account_step(args, install, state_dir, interactive)
         LOG.say()
-        rc = run_update(args, install, cache, state_dir, interactive)
+        rc = 0 if args.hd_only else run_update(args, install, cache, state_dir, interactive)
         if rc == 0:
             # after the client, so a fresh install has its ts folder before the textures
             # land in it, and so a failure here never leaves the game itself half updated
@@ -1912,6 +1961,7 @@ def main(argv=None):
     args = parse_args(argv)
     h9color.enable(not args.no_color)
     pause = pause and not args.no_pause
+    install_for_launch = None
     try:
         rc = run(args)
     except UpdaterError as e:
@@ -1927,6 +1977,13 @@ def main(argv=None):
         LOG.say('Stopped by an unexpected error:', 'err')
         LOG.say(traceback.format_exc().rstrip())
         rc = 2
+    if args.launch:
+        try:
+            install_for_launch, _ = choose_install_dir(args, False)
+        except Exception:
+            install_for_launch = None
+        if install_for_launch:
+            launch_game(install_for_launch)
     LOG.close()
     if pause:
         try:
