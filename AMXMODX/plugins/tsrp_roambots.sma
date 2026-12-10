@@ -169,6 +169,12 @@
  * THE PLACES OF A SIEGE. While Apollo RP's arp_h9_siege_places is 1 the bots of both sides of a siege are in the town in siege, at the places of the map's siege_spots.ini, unless every
  * town of the map is in siege (the comment over places_on() has the rules).
  *
+ * BY TOWNS. While tsrp_roambots_by_towns is 1 (the default) and the map has towns, the two counts above follow who holds them: when
+ * the Republic holds a town and the Insurrection none, the Insurrection's bots are not out, and the other way round; when each holds at
+ * least one, both are out and fight. A town held by the Proletarians or a player-made faction counts for neither. While any town is in
+ * siege both are out. A faction's HUNTERS come for their player all the same. The bots of a faction that has no place left walk off where
+ * nobody sees them (one a second, as when team play ends) and come back when it takes a town. tsrp_roambots_by_towns 0: always out.
+ *
  * HUNTERS. A player at five stars with a faction is hunted by bots of it until he is dead (Apollo RP's arp_h9_hunters, 0 for none; the
  * comment over hunt_count() has the rules).
  *
@@ -225,6 +231,7 @@
  *   tsrp_roambots_use_cooldown 8  seconds before that citizen, or that player, does it again
  *   tsrp_roambots_msr_count 0    bots of the Middle Sea Republic always out while team play runs (FACTIONS)
  *   tsrp_roambots_ins_count 0    bots of the Insurrection always out while team play runs
+ *   tsrp_roambots_by_towns 1     1: those two counts follow who holds the towns (BY TOWNS); 0: always out
  *   tsrp_roambots_msr_models "RepuTengu:m;reputengu_dust:m;reputengu_soot:m;reputengu_mud:m;repuheavy_pack:m;RepuHeavyM:m;
  *                                repuheavy_fem:f;repuheavy_fem_pack:f" (one line)  the Republic's bots' faces, as tsrp_roambots_models
  *   tsrp_roambots_ins_models "XCCPRurik:m;XCCPRurik_scuffed:m;XCCPsgts:m;XCCPsgts_helmet_off:m;XCCPSoldier-wartorn:m;
@@ -511,6 +518,7 @@ new g_cv_tsm_enabled;
 // The factions' bots (FACTIONS, PATROL, above): their cvars, the two this plugin sets for RCBot, what tsrp_roambots_factions was last set to,
 // whether ARP_Siege's natives are missing, the faces of each faction's list (index 0 the Republic's, 1 the Insurrection's) as last parsed,
 // and whether this life of a faction's bot has been armed.
+new g_cv_by_towns; // tsrp_roambots_by_towns: a faction that holds no town while the other holds one has no bots out (BY TOWNS)
 new g_cv_msr_count, g_cv_ins_count, g_cv_msr_models, g_cv_insbot_models, g_cv_msr_weapons, g_cv_patrol, g_cv_factions, g_cv_town_boxes;
 new g_factions_now[RB_FACTIONS_LEN];
 
@@ -912,6 +920,7 @@ public plugin_init()
 	g_cv_forget_cmd  = register_cvar("tsrp_rb_forget_cmd",        "0");
 	g_cv_msr_count    = register_cvar("tsrp_roambots_msr_count",   "0");
 	g_cv_ins_count    = register_cvar("tsrp_roambots_ins_count",   "0");
+	g_cv_by_towns     = register_cvar("tsrp_roambots_by_towns",    "1");
 	g_cv_msr_models   = register_cvar("tsrp_roambots_msr_models",  RB_DEFAULT_MSR_MODELS);
 	g_cv_insbot_models = register_cvar("tsrp_roambots_ins_models", RB_DEFAULT_INSBOT_MODELS);
 	g_cv_msr_weapons  = register_cvar("tsrp_roambots_msr_weapons", RB_DEFAULT_MSR_WEAPONS);
@@ -2087,14 +2096,49 @@ count_bots(have[RB_KINDS], &pending, skip = 0)
 }
 
 /*
+ * BY TOWNS (above): a faction that holds no town while the other holds one is not out, unless a town is in siege. The towns held by
+ * anybody else count for neither. A map with no towns, or tsrp_roambots_by_towns 0, keeps both counts.
+ */
+towns_rule(&msrOut, &insOut)
+{
+	if (!get_pcvar_num(g_cv_by_towns) || g_town_count <= 0 || siege_any())
+	{
+		return;
+	}
+	new msrHeld, insHeld;
+	for (new t = 0; t < g_town_count; t++)
+	{
+		new holder = town_holder(t);
+		if (holder == RB_TEAM_MSR)
+		{
+			msrHeld++;
+		}
+		else if (holder == RB_TEAM_INSURRECTION)
+		{
+			insHeld++;
+		}
+	}
+	if (msrHeld > 0 && insHeld == 0)
+	{
+		insOut = 0;
+	}
+	else if (insHeld > 0 && msrHeld == 0)
+	{
+		msrOut = 0;
+	}
+}
+
+/*
  * How many of each kind are wanted in room slots: the factions' first with their HUNTERS (FACTIONS, above: only while team play runs), the Republic's and the
  * Insurrection's taking a slot each in turn, then the citizens in what is left.
  */
 kinds_wanted(room, want[RB_KINDS])
 {
 	arrayset(want, 0, RB_KINDS);
-	new msr = teams_on() ? max(get_pcvar_num(g_cv_msr_count), 0) + g_hunt_want[RB_FACTION_MSR] : 0;
-	new ins = teams_on() ? max(get_pcvar_num(g_cv_ins_count), 0) + g_hunt_want[RB_FACTION_INS] : 0;
+	new msrOut = max(get_pcvar_num(g_cv_msr_count), 0), insOut = max(get_pcvar_num(g_cv_ins_count), 0);
+	towns_rule(msrOut, insOut);
+	new msr = teams_on() ? msrOut + g_hunt_want[RB_FACTION_MSR] : 0;
+	new ins = teams_on() ? insOut + g_hunt_want[RB_FACTION_INS] : 0;
 	new left = room;
 	while (left > 0 && (want[RB_FACTION_MSR] < msr || want[RB_FACTION_INS] < ins))
 	{
