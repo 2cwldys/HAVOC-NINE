@@ -30,12 +30,15 @@ if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
 
 let key;
 if (what === "new") {
-  if (fs.existsSync(file) && !rest.includes("--force")) {
+  key = crypto.randomBytes(32).toString("hex");
+  // one step: "wx" creates the file only when it is not there, so nothing can slip in between a check and the write
+  try {
+    fs.writeFileSync(file, key + "\n", { mode: 0o600, flag: rest.includes("--force") ? "w" : "wx" });
+  } catch (e) {
+    if (e.code !== "EEXIST") throw e;
     console.error(file + " exists already (--force makes a new one; the old one stops working once the site forgets it)");
     process.exit(1);
   }
-  key = crypto.randomBytes(32).toString("hex");
-  fs.writeFileSync(file, key + "\n", { mode: 0o600 });
   console.log("wrote " + file);
 } else {
   key = fs.readFileSync(file, "utf8").trim().toLowerCase();
