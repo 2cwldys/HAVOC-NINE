@@ -430,6 +430,9 @@ H9Search, server to client, registered like H9Inv and sent only to a game that s
               sent after the snapshot and again whenever his wallet changes (looked at every second and after a take). A game that has not been sent it has no money row.
   The command "h9inv s all" (TAKE ALL) takes every item that fits, and of a body or a trash can the money too; of a player in handcuffs the items alone. Quest items stay. One NOTE says
   how much it was, and whether something did not fit. A server that knows the command sets bit 3 of OPEN's flags, and the window has the button only then.
+  The command "h9inv s move <from> <to>" moves a stack from one cell of the searched container to another (bit 4 of OPEN's flags says it is known): the
+  homes' storage, the bank's, the trash cans and a ship's hold and crates keep the cells; a body's or a chest's window in an adventure (msscript) moves
+  it onto an empty cell, joins it to the same plain kind, or trades places, and another player's boss piece neither moves nor is moved onto.
   The command "h9inv s money <n>" takes min(n, his wallet) from his wallet into the searcher's (n at least 1; the same range and ending rules as a take of a cell; the answer is a
   MONEY and a NOTE, he is told in chat, and one log line says who took what from whom).
   The command "h9inv s move <from> <to>" moves inside a container that things go into (bit 2), as MOVE does in his own grid: an empty cell takes the whole cell, a

@@ -54,6 +54,7 @@ bool MSLoot_MayTake(int Owner, CBasePlayer *pPlayer); // pickups.cpp: a boss's p
 #define CLOSED_BODY_GONE 7
 #define SEARCH_FLAG_BODY 2 // OPEN's flags: what is searched is a body
 #define SEARCH_FLAG_ALL 8	// and "h9inv s all" is known: the window shows Take all
+#define SEARCH_FLAG_MOVE 16 // and "h9inv s move" is known: a tile is dragged to another cell of the window
 
 struct chestwindow_t
 {
@@ -367,7 +368,7 @@ static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CM
 	Win.Cells = (max(pStore->Items.size(), 2 * SEARCH_ROW) + SEARCH_ROW - 1) / SEARCH_ROW * SEARCH_ROW;
 	Win.Cells = min(Win.Cells, SEARCH_CELLS_MAX);
 	Begin(pPlayer->edict(), SEARCH_OPEN);
-	WRITE_BYTE((Win.Body ? SEARCH_FLAG_BODY : 0) | SEARCH_FLAG_ALL); // flags: within its limit, Take all known
+	WRITE_BYTE((Win.Body ? SEARCH_FLAG_BODY : 0) | SEARCH_FLAG_ALL | SEARCH_FLAG_MOVE); // flags: within its limit, Take all and moves known
 	WRITE_SHORT(Win.Cells);
 	WRITE_STRING(Clean(Win.Body ? BodyName(pVendor).c_str() : pVendor->DisplayName(), 32));
 	MESSAGE_END();
@@ -380,7 +381,7 @@ static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CM
 		Note(pPlayer, "It is empty.", 0);
 }
 
-// "h9inv s take <cell> <n>", "h9inv s money <n>", "h9inv s all", "h9inv s close" (invwindow.cpp passes them on). Every
+// "h9inv s take <cell> <n>", "h9inv s money <n>", "h9inv s all", "h9inv s move <from> <to>", "h9inv s close" (invwindow.cpp passes them on). Every
 // argument is checked; a refusal changes nothing and is said in the search window's status row
 void MSChests_Command(CBasePlayer *pPlayer)
 {
@@ -451,6 +452,46 @@ void MSChests_Command(CBasePlayer *pPlayer)
 		SendSlots(pPlayer, Win, pStore);
 		if (Gold)
 			SendMoney(pPlayer, Win, pStore, pVendor);
+		return;
+	}
+	// A stack dragged to another cell of a body or a chest: onto an empty cell it goes there, onto the same plain kind it joins it, onto
+	// anything else the two trade places. Another player's boss piece stays where it is, and nothing goes onto it.
+	if (!stricmp(pszOp, "move"))
+	{
+		const char *pszFrom = CMD_ARGV(3), *pszTo = CMD_ARGV(4);
+		if (CMD_ARGC() < 5 || !isdigit((unsigned char)pszFrom[0]) || !isdigit((unsigned char)pszTo[0]))
+		{
+			Note(pPlayer, "That cannot be done.");
+			return;
+		}
+		const int From = atoi(pszFrom), To = atoi(pszTo);
+		if (From == To || From >= Win.Cells || To >= Win.Cells || From >= (int)pStore->Items.size() || pStore->Items[From].Count <= 0)
+		{
+			Note(pPlayer, "That cell is empty.");
+			return;
+		}
+		if (!MSLoot_MayTake(pStore->Items[From].Owner, pPlayer) ||
+			(To < (int)pStore->Items.size() && pStore->Items[To].Count > 0 && !MSLoot_MayTake(pStore->Items[To].Owner, pPlayer)))
+		{
+			Note(pPlayer, "That is another player's.");
+			return;
+		}
+		while ((int)pStore->Items.size() <= To)
+			pStore->Items.add_blank(); // an empty cell: Count 0
+		msstoreitem_t &f = pStore->Items[From], &t = pStore->Items[To];
+		if (t.Count > 0 && t.Kind == f.Kind.c_str() && !t.Roll && !f.Roll && t.State == f.State && t.Owner == f.Owner)
+		{
+			t.Count += f.Count;
+			f.Count = 0;
+		}
+		else
+		{
+			const msstoreitem_t Was = t;
+			t = f;
+			f = Was;
+		}
+		pStore->Changes++;
+		SendSlots(pPlayer, Win, pStore);
 		return;
 	}
 	bool Take = !stricmp(pszOp, "take"), Money = !stricmp(pszOp, "money");

@@ -242,6 +242,16 @@ History
 
     plugin/chests.cpp: FitBody, with msscript_body_hitbox 1 (the default): a solid dead body's box is fitted over where its bones lie
     (the corpse's points, read as for searching), low and with a margin, so shots and gore reach a body its death animation threw from
-    its origin. Items 27 to 29 are in it too. The msscript_mm.dll beside this note is this build.
+    its origin. Items 27 to 29 are in it too.
 
     msscript_mm.dll MD5 : f2c9fa24e28dee7194ece3f84ce0b20b
+
+31. Tiles move inside a body's or a chest's window (2026-12-10, after item 30)
+
+    plugin/chests.cpp: "h9inv s move <from> <to>" and the search OPEN flag 16 (SEARCH_FLAG_MOVE), which tells the inventory window
+    the server knows it. A stack dragged onto an empty cell goes there, onto the same plain kind (no roll, same state and owner) it
+    joins it, onto anything else the two trade places; another player's boss piece (msscript_boss_loot 1) neither moves nor is moved
+    onto. The store's entry list grows with empty entries up to the target cell. Item 30 is in it too. The msscript_mm.dll beside
+    this note is this build. Not seen in a game.
+
+    msscript_mm.dll MD5 : d244f6afba7a8413408bc46e26fbeaba
