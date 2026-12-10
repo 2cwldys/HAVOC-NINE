@@ -3715,6 +3715,45 @@ H9_SalesmanShop(Index)
 	return Index
 }
 
+// H9: whether an entity is a living faction soldier or guard of msscript (guards.cpp marks its noise1 ms_guard, its team is its side)
+H9_IsSoldier(Index)
+{
+	static Mark[10]
+	entity_get_string(Index,EV_SZ_noise1,Mark,9)
+
+	return equal(Mark,"ms_guard") && entity_get_float(Index,EV_FL_health) > 0.0
+}
+
+// A soldier: its name, its health of its most, what it does (a guard at a post, a hunter, a soldier) and its side
+H9_PlaqueSoldier(Index)
+{
+	static Name[33],Affil[96]
+	entity_get_string(Index,EV_SZ_netname,Name,32)
+	if(!Name[0])
+		copy(Name,32,"Soldier")
+
+	new Health = floatround(entity_get_float(Index,EV_FL_health),floatround_ceil)
+	new Most = floatround(entity_get_float(Index,EV_FL_max_health),floatround_ceil)
+	if(Most < Health)
+		Most = Health
+
+	g_PlaqueNum = 0
+	H9_PlaqueAdd(HUDK_PLAQUE,"%s",Name)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Health: %d / %d",Health,Most)
+
+	new Post = entity_get_int(Index,EV_INT_iuser3)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Role: %s",Post > 0 ? "Guard" : (entity_get_int(Index,EV_INT_iuser4) > 0 ? "Hunter" : "Soldier"))
+
+	new Side = entity_get_int(Index,EV_INT_team)
+	if(Side <= ARP_H9_SIDE_BASE || !H9_FactionTitle(Side - ARP_H9_SIDE_BASE,Affil,95))
+		H9_TeamAffiliation(Side,Affil,95)
+	H9_PlaqueAdd(HUDK_PLAQUE_TAG,"Affiliation: %s",Affil)
+
+	// a soldier of the faction AI (no post) takes orders from its own side's people (ARP_H9Guards)
+	if(Post < 0)
+		H9_PlaqueAdd(HUDK_PLAQUE_HINT,"Press use (default e) to give orders")
+}
+
 // H9: whether an entity is an NPC of an adventure story that talks (msscript's quests.cpp marks its noise1 ms_talk)
 H9_IsStoryNpc(Index)
 {
@@ -4416,6 +4455,24 @@ GetMsg(id,Index)
 			format(Message,127,"%s^nPress use (default e) to talk",Name)
 
 			UTIL_ARP_ClientPrint(id,"%s",Message)
+		}
+	}
+	// H9: a faction soldier or guard of msscript, as a player is shown, with its health
+	else if(H9_IsSoldier(Index))
+	{
+		if(Panel)
+		{
+			H9_PlaqueSoldier(Index)
+			H9_PlaqueSend(id)
+
+			g_PlaqueKey[id] = Index
+			g_PlaqueAt[id] = get_gametime()
+		}
+		else
+		{
+			entity_get_string(Index,EV_SZ_netname,Name,32)
+			UTIL_ARP_ClientPrint(id,"%s^nHealth: %d / %d",Name[0] ? Name : "Soldier",floatround(entity_get_float(Index,EV_FL_health),floatround_ceil),
+				max(floatround(entity_get_float(Index,EV_FL_max_health),floatround_ceil),floatround(entity_get_float(Index,EV_FL_health),floatround_ceil)))
 		}
 	}
 	else if(equali(Classname,"func_door") || equali(Classname,"func_door_rotating"))

@@ -72,7 +72,7 @@ new g_His[MAX_PLAYERS + 1],bool:g_Spare[MAX_PLAYERS + 1]
 new p_FactionAI,p_Help,p_Patrols,p_PatrolsEvery
 new g_OrderSoldier[MAX_PLAYERS + 1],g_OrderSide[MAX_PLAYERS + 1],g_OrderLeader[MAX_PLAYERS + 1],bool:g_OrderStay[MAX_PLAYERS + 1],bool:g_OrderEngaged[MAX_PLAYERS + 1]
 new bool:g_FoesOn,Float:g_PatrolNext
-new g_Spots,Float:g_SpotAt[GU_SPOTS][3],g_SpotTown[GU_SPOTS][8]
+new g_Spots,Float:g_SpotAt[GU_SPOTS][3],g_SpotTown[GU_SPOTS][16]
 new g_HuntLeft[MAX_PLAYERS + 1][2]  // msscript's hunters still after a player, of the Republic [0] and the Insurrection [1]
 
 public plugin_init()
@@ -99,6 +99,8 @@ public plugin_init()
 	// free soldiers of the holder's side walking each town (needs arp_h9_factionai); 0: none
 	p_Patrols = register_cvar("arp_h9_patrols","0")
 	p_PatrolsEvery = register_cvar("arp_h9_patrols_every","60")
+	// citizens on foot of msscript walking the map's roam spots, talking and running from fights (msscript civilians.cpp reads it); 0: none
+	register_cvar("arp_h9_civilians","0")
 	// how far a free soldier that follows may fall behind before it is put behind its leader (msscript reads it)
 	register_cvar("arp_h9_factionai_follow_far","800")
 	register_srvcmd("arp_h9_soldier_used","CmdSoldierUsed")
@@ -681,7 +683,7 @@ public CmdSoldierUsed()
 		a[i] = str_to_num(arg)
 	}
 	new id = a[1]
-	if(!get_pcvar_num(p_FactionAI) || id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || is_user_bot(id) || a[0] <= MAX_PLAYERS || !pev_valid(a[0]))
+	if(!get_pcvar_num(p_FactionAI) || id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || is_user_bot(id) || a[0] <= get_maxplayers() || !pev_valid(a[0]))
 		return PLUGIN_HANDLED
 	if(side_of(id) != a[2])
 	{
@@ -719,7 +721,7 @@ public OrdersPick(id,menu,item)
 	menu_item_getinfo(menu,item,access,info,3,name,1,cb)
 	menu_destroy(menu)
 	new soldier = g_OrderSoldier[id],order[12]
-	if(!is_user_alive(id) || soldier <= MAX_PLAYERS || !pev_valid(soldier) || pev(soldier,pev_team) != g_OrderSide[id])
+	if(!is_user_alive(id) || soldier <= get_maxplayers() || !pev_valid(soldier) || pev(soldier,pev_team) != g_OrderSide[id])
 		return PLUGIN_HANDLED
 	switch(str_to_num(info))
 	{
@@ -773,7 +775,7 @@ spots_load()
 		g_SpotAt[i][0] = str_to_float(x)
 		g_SpotAt[i][1] = str_to_float(y)
 		g_SpotAt[i][2] = str_to_float(z)
-		if(town_at_point(g_SpotAt[i],g_SpotTown[i],7))
+		if(town_at_point(g_SpotAt[i],g_SpotTown[i],15))
 			g_Spots++
 	}
 	fclose(file)

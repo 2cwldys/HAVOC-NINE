@@ -308,6 +308,21 @@ rank_next(id,side)
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- a death
 
+// ARP_H9Wanted (callfunc): a player of either side killed one of msscript's citizens on foot (arp_h9_civilians) in a town his faction holds in peace: an innocent
+public H9Rank_Innocent(by)
+{
+	if(!get_pcvar_num(p_On) || !person(by) || !g_Loaded[by])
+		return 0
+
+	new side = ARP_H9_SideOf(by)
+	if(side < 1 || side > RK_SIDES)
+		return 0
+
+	strike(by,side)
+
+	return 1
+}
+
 // ARP_H9Wanted (callfunc): a player of either side killed somebody. wanted: his faction had a bounty on the victim. innocent: the victim was a Proletarian his faction did not want, in a
 // town it holds in peace
 public H9Rank_Kill(by,id,wanted,innocent)

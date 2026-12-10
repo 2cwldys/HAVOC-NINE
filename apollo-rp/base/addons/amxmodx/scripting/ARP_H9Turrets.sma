@@ -6,6 +6,7 @@
 #include <ApolloRP_Player>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Cfg>
+#include <h9_vgui>
 
 // H9: ARP_H9Turrets -- a faction's sentry turret (arp_h9_turrets 1). The Republic's and the Insurrection's recruiters sell one to their members for arp_h9_turret_price;
 // using the item sets it down before the player, and the use key on it or .pickup (ts_matchmode) packs it up again. The turret is ts_matchmode's sentry turret
@@ -229,6 +230,7 @@ public H9Turret_Buy(id,office)
 	if(side_of(id) != office)
 	{
 		ARP_ClientPrint(id,"Faction turrets are for members. Join first.")
+		h9vgui_notice(id,"arp.recruit",H9V_NOTICE_BANNER,"Faction turrets are for members. Join first.",4.0,0.5,255,190,120,-1.0,0.45)
 		return 0
 	}
 

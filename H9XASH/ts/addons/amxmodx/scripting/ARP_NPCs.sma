@@ -9,6 +9,7 @@
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Pay>
+#include <ApolloRP_H9Teams>
 
 #define NPC_TYPES 6
 #define GUNSHOP_MODES 3
@@ -1976,6 +1977,28 @@ bool:RecruitJob(id,Npc,Ent,Results[1])
 	return true
 }
 
+// H9: what a recruiter says to a player: a banner on his screen (h9vgui_notice) and the line in his log
+RecruitSay(id,const Fmt[],any:...)
+{
+	new Text[160]
+	vformat(Text,159,Fmt,3)
+	if(Text[0] >= 'a' && Text[0] <= 'z')
+		Text[0] -= 32
+	client_print(id,print_chat,"[ARP] %s",Text)
+	h9vgui_notice(id,"arp.recruit",H9V_NOTICE_BANNER,Text,4.0,0.5,255,190,120,-1.0,0.45)
+}
+
+// H9: whether the player stands on a side the office's is against: the other one of the Republic and the Insurrection, or a side at war with it
+bool:RecruitEnemy(id,Team)
+{
+	new Side = ARP_H9_SideOf(id)
+	if(Side <= 0 || Side == Team || Team < 1 || Team > 2)
+		return false
+	if((Side == 1 || Side == 2) && Side != Team)
+		return true
+	return ARP_H9_Relation(Side,Team) == H9_REL_WAR
+}
+
 public RecruiterHandle(id,Ent)
 {
 	g_MenuPage[id] = 0
@@ -2000,13 +2023,28 @@ Recruiter(id,Ent)
 		return
 
 	// short lines: the menu panel cuts a line at about 30 characters
-	new JobName[33],Line[96]
+	new JobName[33],Line[96],Faction[40]
 	ARP_GetJobName(Results[0],JobName,32)
+
+	// an enemy is sent away; one who is not a member is offered the post alone, a member everything the office gives its own
+	new Team = RecruitTeamOf(ARP_GetJobAccess(Results[0]))
+	RecruitFactionName(Team,Faction,39)
+	if(RecruitEnemy(id,Team))
+	{
+		RecruitSay(id,"%s does not deal with its enemies.",Faction)
+		return
+	}
+	new bool:Member = RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) == Team
 
 	new Menu = menu_create("ARP Recruiting","RecruiterMenuHandle")
 	format(Line,95,"Join as %s ($%d/hr)",JobName,ARP_H9_PerHour(ARP_GetJobSalary(Results[0])))
 	menu_additem(Menu,Line,"1")
-	if(RecruitRank("H9Rank_Offers",id,RecruitTeamOf(ARP_GetJobAccess(Results[0]))))
+	if(!Member)
+	{
+		arpvgui_menu_display(id,Menu,"arpnpc.recruit","ARP Recruiting","RecruiterMenuHandle")
+		return
+	}
+	if(RecruitRank("H9Rank_Offers",id,Team))
 		menu_additem(Menu,"Ranks and promotion","6")
 	menu_additem(Menu,"Leave the faction","2")
 	// the free things together (uniform, equipment), then what is bought: the writ, the turret, the shielding
@@ -2071,13 +2109,27 @@ public RecruiterMenuHandle(id,Menu,Item)
 	if(!RecruitJob(id,Npc,g_CurNpcId[id],Results))
 		return
 
+	// H9: the side may have changed since the menu opened: an enemy is sent away, the rest is for members (the join itself is not)
+	new Office = RecruitTeamOf(ARP_GetJobAccess(Results[0])),Named[40]
+	RecruitFactionName(Office,Named,39)
+	if(RecruitEnemy(id,Office))
+	{
+		RecruitSay(id,"%s does not deal with its enemies.",Named)
+		return
+	}
+	if(Item != 0 && Item != 1 && RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) != Office)
+	{
+		RecruitSay(id,"That is for members of %s. Join first.",Named)
+		return
+	}
+
 	if(Item == 2)
 	{
 		new Team = RecruitTeamOf(ARP_GetJobAccess(Results[0]))
 		if(RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) == Team)
 			RecruitUniform(id,Team)
 		else
-			client_print(id,print_chat,"[ARP] Uniforms are for members. Join first.")
+			RecruitSay(id,"Uniforms are for members. Join first.")
 		return
 	}
 
@@ -2110,7 +2162,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 		if(RecruitTeamOf(ARP_GetJobAccess(ARP_GetUserJobId(id))) == RecruitTeamOf(ARP_GetJobAccess(Results[0])))
 			EnlistGive(id)
 		else
-			client_print(id,print_chat,"[ARP] The equipment is for members. Join first.")
+			RecruitSay(id,"The equipment is for members. Join first.")
 		return
 	}
 
@@ -2130,20 +2182,27 @@ public RecruiterMenuHandle(id,Menu,Item)
 
 	if(Item == 0)
 	{
-		// joining: a Proletarian only; a member of the other faction leaves it first, at its own office
+		// joining: a Proletarian only; a member of the other faction leaves it first, at its own office, and a member of a player-made faction leaves that
+		new Mine = ARP_H9_FactionOf(id),Title[33]
 		if(MyJob == Job)
-			client_print(id,print_chat,"[ARP] You are %s of %s already.",JobName,Faction)
+			RecruitSay(id,"You are %s of %s already.",JobName,Faction)
 		else if(MyTeam == NpcTeam)
-			client_print(id,print_chat,"[ARP] You serve %s already. Your rank comes from your superiors, or from your reputation: Ranks and promotion.",Faction)
+			RecruitSay(id,"You serve %s already. Your rank comes from your superiors, or from your reputation: Ranks and promotion.",Faction)
 		else if(MyTeam != 3)
 		{
 			RecruitFactionName(MyTeam,Other,39)
-			client_print(id,print_chat,"[ARP] You serve %s. Leave that service first, at its own recruiting office.",Other)
+			RecruitSay(id,"You serve %s. Leave that service first, at its own recruiting office.",Other)
+		}
+		else if(Mine > 0)
+		{
+			if(!ARP_H9_FactionTitle(Mine,Title,32))
+				copy(Title,32,"your faction")
+			RecruitSay(id,"You are a member of %s. Leave it first, then come back.",Title)
 		}
 		else if((Bounty = RecruitBounty(id,NpcTeam)) > 0)
-			client_print(id,print_chat,"[ARP] You are wanted by %s (%d). Come back when that is settled: /paybounty, or wait until it is gone.",Faction,Bounty)
+			RecruitSay(id,"You are wanted by %s (%d). Come back when that is settled: /paybounty, or wait until it is gone.",Faction,Bounty)
 		else if(!RecruitTakes(id,NpcTeam,Why))
-			client_print(id,print_chat,"[ARP] %s",Why)
+			RecruitSay(id,"%s",Why)
 		else
 		{
 			ARP_SetUserJobId(id,Job)
@@ -2574,8 +2633,9 @@ mkt_pay(Npc,Item,Num)
 	return Total
 }
 
-// The weapon item a salesman takes one of the adventure's weapons for ("gun_m4#8f3a21bc-30" as a Colt M4A1), 0: it is none. Worth: the part of the price its
-// condition leaves, a fifth for a broken one
+// The weapon item a salesman takes one of the adventure's weapons for ("gun_m4#8f3a21bc-30" as a Colt M4A1), 0: it is none. Worth: the part of that item's price
+// the piece is worth, by its rating and its condition, as msscript works it out (msscript_gear_worth: from 0.6 for a low rating to 2.2 for the best, times its
+// condition, a fifth for a broken one); without msscript the condition alone
 mkt_gear(Item,&Float:Worth)
 {
 	new Key[64],Mark
@@ -2587,11 +2647,37 @@ mkt_gear(Item,&Float:Worth)
 	if(As < 1)
 		return 0
 
+	if(mkt_worth(Key,Worth))
+		return As
+
 	new Wear = contain(Key[Mark],"-")
 	if(Wear > 0)
 		Worth = 1.0 - 0.8 * ((strtol(Key[Mark + Wear + 1],_,16) >> 4) & 15) / 15.0
 
 	return As
+}
+
+// What msscript says a piece of gear is worth against the plain item (msscript_gear_worth, its gearshare.cpp and salecalc.h): false when it says nothing
+bool:mkt_worth(const Key[],&Float:Worth)
+{
+	static Got
+	if(!Got)
+		Got = get_cvar_pointer("msscript_gear_got")
+	if(!Got)
+		return false
+
+	set_pcvar_string(Got,"")
+	server_cmd("msscript_gear_worth ^"%s^"",Key)
+	server_exec()
+
+	new Said[16]
+	get_pcvar_string(Got,Said,15)
+	new Num = str_to_num(Said)
+	if(Num <= 0)
+		return false
+
+	Worth = Num / 1000.0
+	return true
 }
 
 mkt_ask(const Function[],Value)

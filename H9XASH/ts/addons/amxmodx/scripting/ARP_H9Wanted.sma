@@ -20,7 +20,7 @@ native ARP_GetUserZone(id,zone[],len)
 //
 // BOUNTIES (arp_h9_wanted 1, while team play runs). Who hurts or kills the bots and the players of a faction has a bounty with it: the Middle Sea Republic, the Insurrection and
 // each player-made faction keep their own (ARP_H9_SideOf); the Proletarians are no faction and keep none. So has who cuffs, ties or gags them, takes things from them in a
-// search, or robs a shop or picks a lock in a town they hold (H9Wanted_Crime), or kills a Proletarian bot there without being of the Republic (civil_kill), or kills one of its salesmen there (arp_h9_salesmen: five stars at once). It sinks with the time he plays. From arp_h9_wanted_attack on the bots of
+// search, or robs a shop or picks a lock in a town they hold (H9Wanted_Crime), or kills a Proletarian bot or a citizen of msscript's there (civil_kill, CmdCivilianKilled), or kills one of its salesmen there (arp_h9_salesmen: five stars at once). It sinks with the time he plays. From arp_h9_wanted_attack on the bots of
 // that faction attack him on sight (RCBot reads arp_h9_wanted_for: rcbot-patch CHANGE 20), and its members see it when they look at him (H9Wanted_Seen, which ARP_Core's plaque asks).
 // A disguise hides him from both. It is gone when
 //   he pays it to a member of the faction, player or bot, with /paybounty or the entry of the context menu on him;
@@ -160,6 +160,7 @@ public plugin_init()
 	ARP_AddCommand("arp_wanted","(ADMIN) <player> [faction number] [bounty] - shows a player's bounties, or sets one (1 the Republic, 2 the Insurrection, 100 and the number of a player-made one)")
 	register_concmd("arp_wanted","CmdWanted",_,"<player> [faction number] [bounty] - shows a player's bounties, or sets one")
 	register_srvcmd("arp_h9_salesman_killed","CmdSalesmanKilled",-1,"<npc entity> <killer> - msscript's word that a salesman of Apollo RP was killed (arp_h9_salesmen)")
+	register_srvcmd("arp_h9_civilian_killed","CmdCivilianKilled",-1,"<x> <y> <z> <killer> - msscript's word that a citizen on foot was killed (arp_h9_civilians)")
 
 	RegisterHam(Ham_TakeDamage,"player","HurtBefore")
 	RegisterHam(Ham_TakeDamage,"player","HurtAfter",1)
@@ -649,19 +650,69 @@ reward(by,id)
 	return 1
 }
 
-// A Proletarian bot was killed by a player: the faction that holds the town puts arp_h9_wanted_civil on him, unless he is of that faction or of the Republic. Nobody does outside the
+// A Proletarian bot was killed by a player: the faction that holds the town puts arp_h9_wanted_civil on him, whoever he is (his own side as arp_h9_wanted_own says, as for a
+// blow on one of its own). Nobody does outside the
 // towns, in a town the Proletarians hold, and in a siege, when citizens fight in the whole city (tsrp_roambots_insurgency)
 civil_kill(by,id)
 {
 	new amount = get_pcvar_num(p_Civil),town[16]
-	if(amount < 1 || !is_user_bot(id) || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(by) == ARP_H9_TEAM_MSR)
+	if(amount < 1 || !is_user_bot(id) || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN)
 		return
 	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
 		return
 
-	new holder = ARP_H9_TownHolder(town)
-	if(ARP_H9_SideOf(by) != holder)
+	bounty_add(by,ARP_H9_TownHolder(town),amount,true)
+}
+
+// msscript's citizens on foot (arp_h9_civilians): a player killed one at x y z. The faction that holds the town puts arp_h9_wanted_civil on him, whoever he is (his
+// own side as arp_h9_wanted_own says, as for a blow on one of its own), and a member of the faction that holds it in peace killed an innocent (ARP_H9Ranks:
+// his reputation, and a demotion after enough). Nobody minds it outside the towns, in a town in siege, or in an insurgency
+public CmdCivilianKilled()
+{
+	new arg[16],Float:at[3]
+	for(new i;i < 3;i++)
+	{
+		read_argv(i + 1,arg,15)
+		at[i] = str_to_float(arg)
+	}
+	read_argv(4,arg,15)
+	new by = str_to_num(arg)
+	if(!get_pcvar_num(p_On) || !person(by))
+		return PLUGIN_HANDLED
+
+	new town[16]
+	if(!civil_town(at,town,15) && !town_at(by,town,15))
+		return PLUGIN_HANDLED
+	if(ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
+		return PLUGIN_HANDLED
+
+	new holder = ARP_H9_TownHolder(town),side = ARP_H9_SideOf(by),amount = get_pcvar_num(p_Civil)
+	// whoever he is, the Republic and the holder's own people too: bounty_add keeps the own side's rule (arp_h9_wanted_own), as for a blow on one of its own
+	if(amount > 0)
 		bounty_add(by,holder,amount,true)
+	if(side >= 1 && side != ARP_H9_TEAM_PROLETARIAN && holder == side && runs("ARP_H9Ranks.amxx") && callfunc_begin("H9Rank_Innocent","ARP_H9Ranks.amxx") == 1)
+	{
+		callfunc_push_int(by)
+		callfunc_end()
+	}
+
+	return PLUGIN_HANDLED
+}
+
+// the town a point is in (ARP_SiegeDoors' zone boxes, as ARP_H9Guards asks), false: none
+bool:civil_town(const Float:at[3],town[],len)
+{
+	town[0] = 0
+	if(!runs("ARP_SiegeDoors.amxx") || callfunc_begin("SD_TownAtPoint","ARP_SiegeDoors.amxx") != 1)
+		return false
+	callfunc_push_float(at[0])
+	callfunc_push_float(at[1])
+	callfunc_push_float(at[2])
+	callfunc_push_array(town,len + 1,true)
+	callfunc_push_int(len)
+	callfunc_end()
+
+	return town[0] != 0
 }
 
 // ARP_H9Guards (callfunc): a player hurt (killed 0) or killed (1) a soldier of msscript's that stands for the side: a bounty with that side as for hurting or killing one of its
