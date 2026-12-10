@@ -218,9 +218,8 @@ cvar_t* s_cvVgui;                     // cl_h9_vgui
 
 bool s_bInited = false;
 HudSlot s_Huds[H9ARP_PANELS];
-h9min::RollSet s_Rolls;               // the panels rolled up to their title row, by what each is (h9_minimize_calc.h)
 bool s_bRollable = false;             // they have their "^": cl_h9_minimize
-const float ROLL_SETTLE = 60.0f;      // seconds of a shown HUD after a map change for a panel rolled up to come back before it is forgotten
+int s_iRollGen = -1;                  // the memo of what is rolled up (cl_h9_minimized) as the panels were last laid out by it
 float s_flLastDraw = -100.0f;
 float s_flLastThink = 0.0f;
 float s_flRateStart = 0.0f;
@@ -2004,10 +2003,11 @@ void Frame()
 	const float scale = UserScale();
 	const unsigned int switches = Switches();
 	const bool rollable = H9Min_On();
-	if (!rollable)
-		s_Rolls.Clear();
-	const bool relayout = ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall || scale != s_flScale || switches != s_uiSwitches || rollable != s_bRollable;
+	const int rollGen = H9Min_MemoGen(); // a panel rolled up or down here, h9_windows_reset, or the config read
+	const bool relayout = ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall || scale != s_flScale || switches != s_uiSwitches || rollable != s_bRollable ||
+		rollGen != s_iRollGen;
 	s_bRollable = rollable;
+	s_iRollGen = rollGen;
 	s_iScreenWide = ScreenWidth;
 	s_iScreenTall = ScreenHeight;
 	s_flScale = scale;
@@ -2019,7 +2019,6 @@ void Frame()
 	const bool board = gViewPort->IsScoreBoardVisible();
 	const bool shown = Enabled() && hudDrawn && !board && !TSHud_NoHud() && !gHUD.m_TSBuyMenu.IsUp();
 	const bool menu = gHUD.m_Menu.m_fMenuDisplayed;
-	s_Rolls.Settle(shown ? dt : 0.0f); // after a map change, a panel rolled up that has not come back is forgotten
 
 	// The weapon select open and drawn: the panel at the top of the left column stands in its smaller size meanwhile (the tests of the bar's
 	// own Draw are in DrawnBottom: nothing is drawn while dead, spectating, with nohud or under a buy window).
@@ -2083,9 +2082,7 @@ void Frame()
 				const int n = Collect(i, segs, MAX_SEGS);
 				const bool button = rollable && i != H9ARP_NOTICE;
 				h9min::PanelKey(n > 0 && segs[0].style == SEG_TITLE ? segs[0].text : "", i, s.key, sizeof(s.key));
-				s.rolled = button && s_Rolls.Has(s.key);
-				if (n > 0)
-					s_Rolls.Seen(s.key);
+				s.rolled = button && H9Min_Remembered(h9min::MARK_HUD, s.key);
 				s.laidOut = n > 0 && p->Setup(segs, n, s.stickyWide[s.shrunk ? 1 : 0], s.shrunk, s.rolled, button);
 			}
 			s.dirty = false;
@@ -2230,9 +2227,8 @@ public:
 	}
 	void InitHUDData() override
 	{
-		// a new map, or a new server: the server sends everything again, and a panel rolled up is rolled up again if it comes back
+		// a new map, or a new server: the server sends everything again, and a panel the player rolled up comes back rolled up (cl_h9_minimized)
 		ClearAll();
-		s_Rolls.MapChange(ROLL_SETTLE);
 		s_iMsgs = 0;
 		s_iDropped = 0;
 		s_flLastMsg = -1.0f;
@@ -2257,7 +2253,7 @@ bool H9ArpHud_RollClick(int mx, int my)
 		p->getPos(px, py);
 		if (mx < px + x0 || mx >= px + x1 || my < py + y0 || my >= py + y1)
 			continue;
-		s_Rolls.Set(s.key, !s_Rolls.Has(s.key));
+		H9Min_Remember(h9min::MARK_HUD, s.key, !H9Min_Remembered(h9min::MARK_HUD, s.key));
 		s.dirty = true;
 		return true;
 	}

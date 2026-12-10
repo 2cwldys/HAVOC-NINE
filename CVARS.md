@@ -194,6 +194,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
 | `cl_h9_minimize` | `1` | the "_" and "^" on ARP windows and menus, and the tabs of minimized windows (0: none) | client library |
+| `cl_h9_minimized` | (empty) | what is kept rolled up or minimized, on every server and in later games: HUD panels by title, windows by kind and title; empty keeps nothing. | client library |
 | `cl_h9_muzzlecrack` | `1` | the crack of a weapon fired towards you (1) | client library |
 | `cl_h9_muzzlecrack_dist` | `768` | the distance at which the crack of a weapon fired towards you is gone (768) | client library |
 | `cl_h9_nearmiss` | `1` | rounds that pass close to you whizz on their path (1); 0: TS's own sound | client library |

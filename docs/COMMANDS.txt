@@ -4477,11 +4477,14 @@
                                  strip) brings it back; and a "^" on every
                                  ARP window and ARP HUD panel that rolls it
                                  up to its title bar or row, a "V" that
-                                 rolls it down (a HUD panel stays rolled up
-                                 by its title while the game runs); 0: none
-                                 of it, and what was minimized or rolled up
-                                 comes back. Saved. H9's client.dll
-                                 (docs\H9_VGUI.txt, 10)
+                                 rolls it down; 0: none of it, and what was
+                                 minimized or rolled up comes back. Saved.
+                                 H9's client.dll (docs\H9_VGUI.txt, 10)
+ cl_h9_minimized "<text>"        what is kept rolled up or minimized, on every
+                                 server and in later games: HUD panels by
+                                 title, windows by kind and title; empty keeps
+                                 nothing. Written by the game. Saved. H9's
+                                 client.dll (docs\H9_VGUI.txt, 10, KEPT)
  h9_minimize                     minimize the newest ARP window or menu that
                                  is up; unbound, Options, Controls lists it
                                  as "Minimize the newest ARP window"
@@ -4672,8 +4675,9 @@
                                  the ranks' places are in their own cvars below.
                                  H9's client.dll; saved (docs\H9_VGUI.txt 4m)
  h9_windows_reset                puts every window and panel back in its own
-                                 place, those three windows too. Also in the main
-                                 menu: Options, Reset windows
+                                 place, those three windows too, and forgets what
+                                 is kept rolled up or minimized (cl_h9_minimized).
+                                 Also in the main menu: Options, Reset windows
  cl_h9_factionwin 0|1            /faction as a window (1), where the server has
                                  it (arp_h9_faction_window); 0: its text menus.
                                  H9's client.dll; saved (docs\ARP_FACTIONS.txt)

@@ -417,48 +417,71 @@ static void HudPanels()
 	const bool d[] = {true, true};
 	CHECK(RolledRows(d, 2) == 2);
 
-	RollSet s;
-	CHECK(!s.Has("Needs") && !s.Has("") && !s.Has(nullptr));
-	CHECK(s.Set("<< Havoc 9 Server >>", true) && s.Set("Needs", true));
-	CHECK(s.Has("<< Havoc 9 Server >>") && s.Has("Needs") && !s.Has("WANTED"));
-	CHECK(s.Set("Needs", true) && s.n == 2); // once
-	CHECK(!s.Set("", true) && s.n == 2);
-	CHECK(s.Set("Needs", false) && !s.Has("Needs") && s.Has("<< Havoc 9 Server >>"));
-	CHECK(s.Set("WANTED", false) && s.n == 1); // rolling down what is not rolled up is nothing
-	// no settling without a map change
-	CHECK(s.Settle(100.0f) == 0 && s.n == 1);
+	// what the player leaves rolled up or minimized, kept in cl_h9_minimized
+	Memo m;
+	CHECK(!m.Has(MARK_HUD, "Needs") && !m.Has(MARK_HUD, "") && !m.Has(MARK_HUD, nullptr));
+	CHECK(m.Set(MARK_HUD, "<< Havoc 9 Server >>", true) && m.Set(MARK_HUD, "Needs", true));
+	CHECK(m.Has(MARK_HUD, "<< Havoc 9 Server >>") && m.Has(MARK_HUD, "Needs") && !m.Has(MARK_HUD, "WANTED"));
+	CHECK(!m.Has(MARK_ROLLED, "Needs")); // a mark of its own
+	CHECK(m.Set(MARK_HUD, "Needs", true) && m.n == 2); // once
+	CHECK(!m.Set(MARK_HUD, "", true) && !m.Set('x', "Needs", true) && m.n == 2);
+	CHECK(m.Set(MARK_HUD, "Needs", false) && !m.Has(MARK_HUD, "Needs") && m.Has(MARK_HUD, "<< Havoc 9 Server >>"));
+	CHECK(m.Set(MARK_HUD, "WANTED", false) && m.n == 1); // forgetting what is not kept is nothing
 
-	// a map change: what comes back stays rolled up, what does not is forgotten when the wait runs out
-	s.Set("Needs", true);
-	s.Set("WANTED", true);
-	s.MapChange(60.0f);
-	CHECK(s.Has("Needs") && s.Has("WANTED")); // still, while it waits
-	s.Seen("<< Havoc 9 Server >>");
-	s.Seen("Needs");
-	CHECK(s.Settle(30.0f) == 0 && s.n == 3);
-	CHECK(s.Settle(0.0f) == 0 && s.n == 3); // the HUD not shown: the wait does not run
-	CHECK(s.Settle(31.0f) == 1);
-	CHECK(s.Has("<< Havoc 9 Server >>") && s.Has("Needs") && !s.Has("WANTED"));
-	CHECK(s.Settle(100.0f) == 0 && s.n == 2);
-	// a map change with nothing rolled up waits for nothing
-	RollSet e;
-	e.MapChange(60.0f);
-	CHECK(e.settle == 0.0f);
-	// rolled up after the map change, it is seen
-	s.MapChange(60.0f);
-	s.Set("Third", true);
-	CHECK(s.Settle(61.0f) == 2 && s.Has("Third") && !s.Has("Needs"));
-	// cl_h9_minimize 0 rolls every panel down
-	s.Clear();
-	CHECK(s.n == 0 && !s.Has("Third"));
-	// a full set keeps the ones it has
-	for (int i = 0; i < RollSet::MAX; i++)
+	// a window's key: its kind and its title
+	char wk[MEMO_KEY];
+	WindowKey(BANK, "ATM", wk, sizeof(wk));
+	CHECK(!strcmp(wk, "4/ATM"));
+	WindowKey(MENU, "", wk, sizeof(wk));
+	CHECK(!strcmp(wk, "1/Window"));
+	CHECK(m.Set(MARK_MINIMIZED, "4/ATM", true) && m.Set(MARK_ROLLED, "1/Dock Master", true));
+
+	// what a config line or the text would take for something else is left out of a key, the same way when it is looked for
+	MemoKey("a \"b\"; c|d\\e\tf", wk, sizeof(wk));
+	CHECK(!strcmp(wk, "a b cdef"));
+	CHECK(m.Set(MARK_HUD, "[ARP \"OOC\"]", true) && m.Has(MARK_HUD, "[ARP OOC]") && m.Has(MARK_HUD, "[ARP \"OOC\"]"));
+
+	// the cvar's text, and back: the same entries, in the same order
+	char text[MEMO_TEXT];
+	m.Write(text, sizeof(text));
+	CHECK(!strcmp(text, "h:<< Havoc 9 Server >>|m:4/ATM|r:1/Dock Master|h:[ARP OOC]"));
+	Memo back;
+	back.Read(text);
+	CHECK(back.n == 4 && back.Has(MARK_HUD, "<< Havoc 9 Server >>") && back.Has(MARK_MINIMIZED, "4/ATM") && back.Has(MARK_ROLLED, "1/Dock Master") &&
+		  back.Has(MARK_HUD, "[ARP OOC]"));
+	char again[MEMO_TEXT];
+	back.Write(again, sizeof(again));
+	CHECK(!strcmp(text, again));
+	// a text somebody typed: what is not an entry is passed over
+	back.Read("h:Needs||x:No|m:|r|m:4/Faction|h:Needs");
+	CHECK(back.n == 2 && back.Has(MARK_HUD, "Needs") && back.Has(MARK_MINIMIZED, "4/Faction"));
+	back.Read("");
+	CHECK(back.n == 0);
+	back.Read(nullptr);
+	CHECK(back.n == 0);
+	// a text with no room writes what fits, entry by entry
+	char small[20];
+	m.Write(small, sizeof(small));
+	CHECK(!strcmp(small, ""));
+	char room[40];
+	m.Write(room, sizeof(room));
+	CHECK(!strcmp(room, "h:<< Havoc 9 Server >>|m:4/ATM"));
+
+	// h9_windows_reset forgets it all
+	m.Clear();
+	CHECK(m.n == 0 && !m.Has(MARK_HUD, "<< Havoc 9 Server >>"));
+	// a full memo keeps the ones it has, and the whole of it fits the cvar's text
+	for (int i = 0; i < MEMO_MAX; i++)
 	{
-		char key[8];
-		snprintf(key, sizeof(key), "p%d", i);
-		CHECK(s.Set(key, true));
+		char key[MEMO_KEY];
+		snprintf(key, sizeof(key), "p%02d %s", i, "a title as long as a key may be, and on, and on, and");
+		CHECK(m.Set(MARK_ROLLED, key, true));
 	}
-	CHECK(!s.Set("one more", true) && s.n == RollSet::MAX && s.Has("p0") && s.Has("p15"));
+	CHECK(!m.Set(MARK_HUD, "one more", true) && m.n == MEMO_MAX);
+	char full[MEMO_TEXT];
+	m.Write(full, sizeof(full));
+	back.Read(full);
+	CHECK(back.n == MEMO_MAX);
 }
 
 int main()

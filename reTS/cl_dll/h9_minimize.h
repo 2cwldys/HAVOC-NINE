@@ -9,12 +9,14 @@
 // Every ARP window also has a "^" left of the "_" (the inventory window and the one beside it, which have no "_", left of their X): it
 // rolls the window up to its title bar where it stands, open and working, and turns to a "V" that rolls it down. h9_rollup does it to the
 // newest window (the inventory and the one beside it together). A rolled-up menu does not answer its number keys until it is rolled down.
-// A window that closes forgets that it was rolled up.
 // The ARP HUD panels (h9_arphud.cpp: the server's panel with the wallet and the job, the needs, the bounties, the third HUD) have a "^" at
-// the right of their title row, clicked while a cursor is up, which rolls the panel up to that row; a panel stays rolled up by its title
-// while the game runs, and h9_rollup leaves the panels alone. The short notices and the plaque have none.
-// cl_h9_minimize 0: no "_", no "^", no tabs, no strip, and nothing minimized or rolled up. h9_minimize_calc.h holds the rules
-// (tests\minimize_test.cpp).
+// the right of their title row, clicked while a cursor is up, which rolls the panel up to that row; h9_rollup leaves the panels alone.
+// The short notices and the plaque have none.
+// What the player leaves rolled up or minimized is kept in the archived cvar cl_h9_minimized (h9min::Memo): a HUD panel by its title, a
+// window by its kind and title. It holds on every server, through map changes and in later games: a panel comes up rolled up, and a window
+// that comes up is minimized (to its tab) or rolled up at once, until the player rolls it down or restores it. h9_windows_reset forgets it.
+// cl_h9_minimize 0: no "_", no "^", no tabs, no strip, and nothing minimized or rolled up (the memo is kept for when it is 1 again).
+// h9_minimize_calc.h holds the rules (tests\minimize_test.cpp).
 #pragma once
 
 #include "h9_minimize_calc.h"
@@ -63,4 +65,11 @@ void H9Min_Restore(int i);
 // A press of the left button while the cursor is up, at a point of the screen: true when it was on one of the tabs at the top, which
 // restored its window.
 bool H9Min_TabPress(int mx, int my);
+
+// The memo (cl_h9_minimized): whether a key is kept under a mark (h9min::MARK_HUD, MARK_MINIMIZED, MARK_ROLLED), keeping or forgetting one,
+// forgetting all (h9_windows_reset), and a count that changes whenever the memo does, for what lays itself out by it.
+bool H9Min_Remembered(char mark, const char* key);
+void H9Min_Remember(char mark, const char* key, bool on);
+void H9Min_Forget();
+int H9Min_MemoGen();
 // ---- end H9 minimized and rolled-up windows ------------------------------------------------------------------------------------------

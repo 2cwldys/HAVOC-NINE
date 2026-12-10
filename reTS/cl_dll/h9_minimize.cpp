@@ -31,9 +31,101 @@ h9min::Rect s_Tabs[h9min::MAX];
 int s_iTabs = 0;
 float s_flTabsAt = -100.0f;
 
+// what the player left rolled up or minimized (h9min::Memo), as cl_h9_minimized last read or wrote it, and a count of its changes
+h9min::Memo s_Memo;
+cvar_t* s_cvMemo;
+char s_szMemo[h9min::MEMO_TEXT];
+int s_iMemoGen = 0;
+
+// each kind's window as H9Min_Frame saw it last: the opening it has applied the memo to, up then, and rolled up then
+int s_iApplied[h9min::KINDS];
+bool s_bWasUp[h9min::KINDS];
+bool s_bWasRolled[h9min::KINDS];
+
 void Copy(char* out, int size, const char* in)
 {
 	h9min::CopyText(out, size, in ? in : "");
+}
+
+// cl_h9_minimized's text, when it is not what was read or written last (the config sets it after the client's Init)
+void MemoRead()
+{
+	const char* now = s_cvMemo && s_cvMemo->string ? s_cvMemo->string : "";
+	if (!strcmp(now, s_szMemo))
+		return;
+	Copy(s_szMemo, sizeof(s_szMemo), now);
+	s_Memo.Read(s_szMemo);
+	s_iMemoGen++;
+}
+
+void MemoWrite()
+{
+	s_Memo.Write(s_szMemo, sizeof(s_szMemo));
+	gEngfuncs.Cvar_Set("cl_h9_minimized", s_szMemo);
+	s_iMemoGen++;
+}
+
+// A window's key in the memo: its kind and its title now
+void KeyOf(int kind, const char* id, char* out, int size)
+{
+	const H9MinOwner& o = s_Owners[kind];
+	h9min::WindowKey(kind, o.title ? o.title(id ? id : "") : "", out, size);
+}
+
+// The one at i on the strip is shown again; forget: the player restored it (not cl_h9_minimize 0), so it is no longer kept minimized
+void RestoreAt(int i, bool forget)
+{
+	const h9min::Entry* e = s_Shelf.At(i);
+	if (!e)
+		return;
+	const int kind = e->kind;
+	char id[h9min::ID_LEN], key[h9min::MEMO_KEY];
+	Copy(id, sizeof(id), e->id);
+	h9min::WindowKey(kind, e->title, key, sizeof(key));
+	s_Shelf.Remove(kind, id);
+	if (forget)
+		H9Min_Remember(h9min::MARK_MINIMIZED, key, false);
+	H9Min_Opened(kind, id);
+	if (s_Owners[kind].show)
+		s_Owners[kind].show(id, true);
+}
+
+// Every frame: a window that has come up is minimized or rolled up as the memo keeps it; a window the player rolls up or down is kept so
+void ApplyMemo()
+{
+	for (int k = h9min::NONE + 1; k < h9min::KINDS; k++)
+	{
+		const H9MinOwner& o = s_Owners[k];
+		const char* id = s_szOpened[k];
+		const bool up = s_iOpened[k] && o.up && o.up(id) && !s_Shelf.Has(k, id);
+		if (!up)
+		{
+			s_bWasUp[k] = false;
+			continue;
+		}
+		char key[h9min::MEMO_KEY];
+		KeyOf(k, id, key, sizeof(key));
+		if (!s_bWasUp[k] || s_iApplied[k] != s_iOpened[k])
+		{
+			s_bWasUp[k] = true;
+			s_iApplied[k] = s_iOpened[k];
+			if (o.show && s_Memo.Has(h9min::MARK_MINIMIZED, key) && H9Min_Minimize(k, id))
+			{
+				s_bWasUp[k] = false;
+				continue;
+			}
+			if (o.roll && o.rolled && s_Memo.Has(h9min::MARK_ROLLED, key) && !o.rolled(id))
+				o.roll(id, true);
+			s_bWasRolled[k] = o.rolled && o.rolled(id);
+			continue;
+		}
+		const bool rolled = o.rolled && o.rolled(id);
+		if (rolled != s_bWasRolled[k])
+		{
+			s_bWasRolled[k] = rolled;
+			H9Min_Remember(h9min::MARK_ROLLED, key, rolled);
+		}
+	}
 }
 
 bool Up(int k)
@@ -193,6 +285,7 @@ CHudH9MinTabs s_Hud;
 void H9Min_Init()
 {
 	s_cvOn = CVAR_CREATE("cl_h9_minimize", "1", FCVAR_ARCHIVE); // the "_" and "^" on ARP windows and menus, and the tabs of minimized windows (0: none)
+	s_cvMemo = CVAR_CREATE("cl_h9_minimized", "", FCVAR_ARCHIVE); // what is kept rolled up or minimized (h9min::Memo); "": nothing
 	gEngfuncs.pfnAddCommand("h9_minimize", CmdMinimize);
 	gEngfuncs.pfnAddCommand("h9_rollup", CmdRollup);
 	gEngfuncs.pfnAddCommand("h9_restore", CmdRestore);
@@ -228,6 +321,9 @@ bool H9Min_Minimize(int kind, const char* id)
 	const char* title = s_Owners[kind].title ? s_Owners[kind].title(id ? id : "") : "";
 	if (!s_Shelf.Add(kind, id ? id : "", title))
 		return false;
+	char key[h9min::MEMO_KEY];
+	h9min::WindowKey(kind, title, key, sizeof(key));
+	H9Min_Remember(h9min::MARK_MINIMIZED, key, true);
 	s_Owners[kind].show(id ? id : "", false);
 	return true;
 }
@@ -249,10 +345,15 @@ void H9Min_GoneKind(int kind)
 
 void H9Min_Frame()
 {
+	MemoRead();
 	if (H9Min_On())
+	{
+		ApplyMemo();
 		return;
+	}
+	// cl_h9_minimize 0: everything shown and rolled down, and the memo kept for when it is 1 again
 	while (s_Shelf.n > 0)
-		H9Min_Restore(0);
+		RestoreAt(0, false);
 	for (int k = 1; k < h9min::KINDS; k++)
 		if (s_Owners[k].roll && s_Owners[k].rolled && s_Owners[k].rolled(s_szOpened[k]))
 			s_Owners[k].roll(s_szOpened[k], false);
@@ -271,16 +372,35 @@ const char* H9Min_Title(int i)
 
 void H9Min_Restore(int i)
 {
-	const h9min::Entry* e = s_Shelf.At(i);
-	if (!e)
+	RestoreAt(i, true);
+}
+
+bool H9Min_Remembered(char mark, const char* key)
+{
+	MemoRead();
+	return s_Memo.Has(mark, key);
+}
+
+void H9Min_Remember(char mark, const char* key, bool on)
+{
+	MemoRead();
+	if (s_Memo.Has(mark, key) == on)
 		return;
-	const int kind = e->kind;
-	char id[h9min::ID_LEN];
-	Copy(id, sizeof(id), e->id);
-	s_Shelf.Remove(kind, id);
-	H9Min_Opened(kind, id);
-	if (s_Owners[kind].show)
-		s_Owners[kind].show(id, true);
+	s_Memo.Set(mark, key, on);
+	MemoWrite();
+}
+
+void H9Min_Forget()
+{
+	MemoRead();
+	s_Memo.Clear();
+	MemoWrite();
+}
+
+int H9Min_MemoGen()
+{
+	MemoRead();
+	return s_iMemoGen;
 }
 
 bool H9Min_TabPress(int mx, int my)

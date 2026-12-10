@@ -7,6 +7,7 @@
 // this file.
 #pragma once
 
+#include <stdio.h>
 #include <string.h>
 
 namespace h9min
@@ -243,40 +244,82 @@ inline int RolledRows(const bool* title, int rows)
 	return k ? k : (rows > 0 ? 1 : 0);
 }
 
-// The HUD panels that are rolled up, by key, for as long as the game runs. A map change takes every panel down, and the server sends
-// them again: what is rolled up waits the given seconds of the HUD's frames for its panel to come back, and one that has not by then is
-// forgotten. A panel that comes back is rolled up as it was.
-struct RollSet
-{
-	static const int MAX = 16;
-	char key[MAX][PANEL_KEY_LEN] = {};
-	bool seen[MAX] = {};
-	int n = 0;
-	float settle = 0.0f; // seconds left to wait after a map change, 0 while none is waited for
+// ---- what the player left rolled up or minimized, kept for the next time -------------------------------------------------------------
+// The archived cvar cl_h9_minimized keeps it, as cl_h9_windows keeps where the windows lie, so it holds on every server, through map
+// changes and in later games, until the player rolls it down or restores it; h9_windows_reset forgets it all. Three marks:
+//   MARK_HUD       a HUD panel rolled up, by its key (PanelKey)
+//   MARK_MINIMIZED a window minimized, by its kind and title (WindowKey): when one of that kind and title comes up, it is minimized at once
+//   MARK_ROLLED    a window rolled up, by its kind and title: when one comes up, it is rolled up at once
+// The cvar's text: the entries apart by '|', each its mark, ':' and its key ("h:Needs|m:4/Bank"). A key keeps the printable characters but
+// '"', ';', '|' and '\', which a config line or this text would take for something else.
+const char MARK_HUD = 'h', MARK_MINIMIZED = 'm', MARK_ROLLED = 'r';
+const int MEMO_MAX = 32;
+const int MEMO_KEY = PANEL_KEY_LEN;
+const int MEMO_TEXT = MEMO_MAX * (MEMO_KEY + 3) + 1;
 
-	int Find(const char* k) const
+inline bool MemoMark(char m)
+{
+	return m == MARK_HUD || m == MARK_MINIMIZED || m == MARK_ROLLED;
+}
+
+// A key as it is kept: the characters that may be in it, at most MEMO_KEY - 1 of them
+inline void MemoKey(const char* in, char* out, int size)
+{
+	int n = 0;
+	for (int i = 0; in && in[i] && n + 1 < size; i++)
 	{
+		const char c = in[i];
+		if (c >= 32 && c < 127 && c != '"' && c != ';' && c != '|' && c != '\\')
+			out[n++] = c;
+	}
+	if (size > 0)
+		out[n] = 0;
+}
+
+// A window's key: its kind and its title ("4/Bank"); "Window" for one with no title
+inline void WindowKey(int kind, const char* title, char* out, int size)
+{
+	char k[MEMO_KEY + 8];
+	const int n = snprintf(k, sizeof(k), "%d/", kind);
+	CopyText(k + n, (int)sizeof(k) - n, title && title[0] ? title : "Window");
+	MemoKey(k, out, size);
+}
+
+struct Memo
+{
+	char mark[MEMO_MAX] = {};
+	char key[MEMO_MAX][MEMO_KEY] = {};
+	int n = 0;
+
+	int Find(char m, const char* k) const
+	{
+		char c[MEMO_KEY];
+		MemoKey(k, c, sizeof(c));
+		if (!c[0])
+			return -1;
 		for (int i = 0; i < n; i++)
-			if (!strncmp(key[i], k ? k : "", PANEL_KEY_LEN - 1))
+			if (mark[i] == m && !strcmp(key[i], c))
 				return i;
 		return -1;
 	}
-	bool Has(const char* k) const { return k && k[0] && Find(k) >= 0; }
+	bool Has(char m, const char* k) const { return Find(m, k) >= 0; }
 
-	// Rolled up or down. False when it cannot be kept: no key, or MAX already rolled up.
-	bool Set(const char* k, bool rolled)
+	// Kept (on) or forgotten. False when it cannot be kept: no mark or no key, or MEMO_MAX kept already.
+	bool Set(char m, const char* k, bool on)
 	{
-		if (!k || !k[0])
+		char c[MEMO_KEY];
+		MemoKey(k, c, sizeof(c));
+		if (!MemoMark(m) || !c[0])
 			return false;
-		const int i = Find(k);
-		if (!rolled)
+		const int i = Find(m, c);
+		if (!on)
 		{
 			if (i >= 0)
 			{
 				for (int j = i; j + 1 < n; j++)
 				{
-					memcpy(key[j], key[j + 1], PANEL_KEY_LEN);
-					seen[j] = seen[j + 1];
+					mark[j] = mark[j + 1];
+					memcpy(key[j], key[j + 1], MEMO_KEY);
 				}
 				n--;
 			}
@@ -284,55 +327,52 @@ struct RollSet
 		}
 		if (i >= 0)
 			return true;
-		if (n >= MAX)
+		if (n >= MEMO_MAX)
 			return false;
-		CopyText(key[n], PANEL_KEY_LEN, k);
-		seen[n] = true;
+		mark[n] = m;
+		CopyText(key[n], MEMO_KEY, c);
 		n++;
 		return true;
 	}
 
-	void Clear()
-	{
-		n = 0;
-		settle = 0.0f;
-	}
+	void Clear() { n = 0; }
 
-	// A new map: every panel rolled up waits to come back
-	void MapChange(float wait)
+	// The cvar's text; what does not fit in size is left out, entry by entry
+	void Write(char* out, int size) const
 	{
+		int len = 0;
+		if (size > 0)
+			out[0] = 0;
 		for (int i = 0; i < n; i++)
-			seen[i] = false;
-		settle = n ? wait : 0.0f;
+		{
+			const int need = (len ? 1 : 0) + 2 + (int)strlen(key[i]);
+			if (len + need + 1 > size)
+				break;
+			len += snprintf(out + len, size - len, "%s%c:%s", len ? "|" : "", mark[i], key[i]);
+		}
 	}
 
-	// Its panel is there again
-	void Seen(const char* k)
+	// From the cvar's text: what is not an entry is passed over
+	void Read(const char* text)
 	{
-		const int i = Find(k);
-		if (i >= 0)
-			seen[i] = true;
-	}
-
-	// Every frame of the HUD, dt seconds after the last: when the wait has run out, what has not come back is forgotten. How many were.
-	int Settle(float dt)
-	{
-		if (settle <= 0.0f)
-			return 0;
-		settle -= dt;
-		if (settle > 0.0f)
-			return 0;
-		settle = 0.0f;
-		int gone = 0;
-		for (int i = n - 1; i >= 0; i--)
-			if (!seen[i])
+		Clear();
+		const char* p = text ? text : "";
+		while (*p)
+		{
+			const char* end = strchr(p, '|');
+			const int len = end ? (int)(end - p) : (int)strlen(p);
+			if (len > 2 && p[1] == ':' && MemoMark(p[0]))
 			{
-				char k[PANEL_KEY_LEN];
-				memcpy(k, key[i], PANEL_KEY_LEN);
-				Set(k, false);
-				gone++;
+				char k[MEMO_KEY];
+				const int kl = len - 2 < MEMO_KEY - 1 ? len - 2 : MEMO_KEY - 1;
+				memcpy(k, p + 2, kl);
+				k[kl] = 0;
+				Set(p[0], k, true);
 			}
-		return gone;
+			p += len;
+			if (*p == '|')
+				p++;
+		}
 	}
 };
 } // namespace h9min

@@ -1842,3 +1842,16 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     it is rolled down, point up while it is rolled up (item 114 had them the other way). Not seen in a game.
 
     client.dll MD5 : 55217efb0dfa2fedd03c7b75a3f6ed47
+
+116. What is left rolled up or minimized is kept for the next time (2026-12-10, after item 115)
+
+    h9_minimize.cpp/.h, h9_minimize_calc.h, h9_arphud.cpp, h9_windows.cpp: the archived cvar cl_h9_minimized keeps what the player
+    leaves rolled up or minimized (h9min::Memo), as cl_h9_windows keeps where the windows lie: a HUD panel by its title, a window by
+    its kind and title ("h:Needs|m:4/Bank|r:1/Dock Master"; 32 at most). It holds on every server, through map changes and in later
+    games: a HUD panel comes up rolled up; a window kept minimized goes to its tab as the server opens it (H9Min_Frame, ApplyMemo), and
+    one kept rolled up comes up rolled up, until the player restores it from its tab or rolls it down. The HUD panels' in-memory set
+    that forgot a panel a minute after a map change (h9min::RollSet) is gone. h9_windows_reset forgets the memo with the places.
+    cl_h9_minimize 0 shows everything and keeps the memo. tests\minimize_test.cpp: 4034 passed, 0 failed (the marks, a window's key,
+    what a key leaves out, the text and back, a typed text, a short text, a full memo). Not seen in a game.
+
+    client.dll MD5 : e2a3ded21d8bb8a9d557b179f10f4a48
