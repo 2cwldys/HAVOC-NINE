@@ -1226,4 +1226,44 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 34,
+    description: "arp: players tagged to a leader follow him into his own game (arpfollow.js)",
+    up(db) {
+      // one follow for each follower's account: the character he played, the leader's account and character, the server they left
+      db.exec(`
+        CREATE TABLE arp_follows (
+          account_id INTEGER PRIMARY KEY,
+          character_id INTEGER NOT NULL REFERENCES arp_characters(id) ON DELETE CASCADE,
+          leader_id INTEGER NOT NULL,
+          leader_character INTEGER NOT NULL REFERENCES arp_characters(id) ON DELETE CASCADE,
+          from_server TEXT NOT NULL,
+          until INTEGER NOT NULL
+        );
+        CREATE INDEX arp_follows_leader ON arp_follows(leader_id);
+      `);
+    },
+  },
+  {
+    version: 35,
+    description: "arp: a squad goes on when its leader's character is gone for good (a CK), and a squad of one is no more",
+    up(db) {
+      // a character is deleted when it dies for good (arpdeaths.js bury) or an admin deletes it: its own row in a squad goes with it
+      // (ON DELETE CASCADE). As leader the squad went too; now the member of longest standing leads it. Whenever a member goes, a
+      // squad left with fewer than two is removed.
+      db.exec(`
+        CREATE TRIGGER arp_squad_leader_gone BEFORE DELETE ON arp_characters
+        WHEN EXISTS (SELECT 1 FROM arp_squads WHERE leader_id = OLD.id)
+        BEGIN
+          UPDATE arp_squads SET leader_id = (SELECT m.character_id FROM arp_squad_members m WHERE m.squad_id = arp_squads.id AND
+            m.character_id <> OLD.id ORDER BY m.at, m.character_id LIMIT 1)
+          WHERE leader_id = OLD.id AND EXISTS (SELECT 1 FROM arp_squad_members m WHERE m.squad_id = arp_squads.id AND m.character_id <> OLD.id);
+        END;
+        CREATE TRIGGER arp_squad_one_left AFTER DELETE ON arp_squad_members
+        BEGIN
+          DELETE FROM arp_squads WHERE id = OLD.squad_id AND (SELECT COUNT(*) FROM arp_squad_members WHERE squad_id = OLD.squad_id) < 2;
+        END;
+      `);
+    },
+  },
 ];

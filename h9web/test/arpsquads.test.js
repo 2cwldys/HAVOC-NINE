@@ -106,4 +106,21 @@ describe("central squads", () => {
     // leaving when in none is no error
     assert.equal((await sq("Neo", "/leave")).status, 200);
   });
+
+  test("a character gone for good (a CK) leaves its squad: as leader, the member of longest standing leads on; one left ends it", async () => {
+    await on(A, "Neo", "Smith", "Morpheus");
+    assert.equal((await claim("Smith", A)).status, 200);
+    assert.equal((await sq("Neo", "/join", { leader: who.Morpheus })).status, 200);
+    assert.equal((await sq("Smith", "/join", { leader: who.Morpheus })).status, 200);
+    const db = t.app.db;
+    const gone = (member) => db.prepare("DELETE FROM arp_characters WHERE id = ?").run(Number(member.slice(1)));
+    gone(who.Morpheus);
+    let r = await sq("Neo");
+    assert.equal(r.json.squad.leader, who.Neo);
+    assert.deepEqual(names(r), ["Neo One@here", "Smith One@here"]);
+    gone(who.Neo);
+    assert.equal((await sq("Smith")).json.squad, null);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM arp_squads").get().n, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM arp_squad_members").get().n, 0);
+  });
 });

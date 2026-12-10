@@ -101,6 +101,7 @@ import { createArpShips } from "./arpships.js";
 import { createArpTravel } from "./arptravel.js";
 import { createArpSquads } from "./arpsquads.js";
 import { createArpSpace } from "./arpspace.js";
+import { createArpFollow } from "./arpfollow.js";
 import { createArpAdmin } from "./arpadmin.js";
 import { createArpDeaths } from "./arpdeaths.js";
 import { createArpCheck } from "./arpcheck.js";
@@ -401,7 +402,7 @@ export function createArp(deps) {
     const t = now();
     const list = q.list.all(account.id);
     if (on.why && !list.some((ch) => ch.lease_server === server)) throw offList(on, server, t);
-    const picked = space.coming(account, server, t);
+    const picked = space.coming(account, server, t) || follow.coming(account, server, t);
     const aboard = list.find((ch) => travel.coming(ch, server, t)) || list.find((ch) => ch.id === picked); // it comes by ship: it is the one that plays here
     rc.json(200, { ok: true, account: account.username, slots: s.slots, renewSeconds: s.renewSeconds, ...(aboard ? { aboard: aboard.slot } : {}),
       characters: list.map((ch) => characterView(ch, t, false)) });
@@ -477,10 +478,12 @@ export function createArp(deps) {
       const menu = space.arrive(account, server, t);
       const aboard = travel.arrive(ch, server, t) || menu;
       factions.arrive(ch);
+      follow.arrive(account, server, t);
+      const followers = listenOwner(server) === account.id ? follow.expected(server, t) : 0;
       q.lease.run(server, t + s.leaseSeconds, server, ch.id);
       if (!holder) record(account, ch, server, "claim", { slot, money: ch.money, bank: ch.bank, rev: ch.rev });
       out = { status: 200, body: { ok: true, leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ck: s.ck, character: characterView(q.byId.get(ch.id), t, true),
-        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...factions.of(ch) } };
+        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...(followers ? { follow: followers } : {}), ...factions.of(ch) } };
     });
     rc.json(out.status, out.body);
   }, { csrf: false });
@@ -490,7 +493,7 @@ export function createArp(deps) {
     const t = now();
     const r = q.renew.run(t + s.leaseSeconds, server, server);
     const held = q.held.all(server, t);
-    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...factions.news(body.factions) });
+    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...(follow.expected(server, t) ? { follows: follow.expected(server, t) } : {}), ...factions.news(body.factions) });
   }, { csrf: false });
 
   // A save: the character's money, bank, data and adventure, and its containers' items, each named with the rev it read.
@@ -709,8 +712,10 @@ export function createArp(deps) {
     return v && maps.listed(v.map) ? v : null;
   };
   const travel = createArpTravel({ beam: (...a) => space.beam(...a), db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, reachable, listenOwner, s });
-  createArpSquads({ db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, serverName });
-  const space = createArpSpace({ offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
+  const squads = createArpSquads({ db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, serverName });
+  const space = createArpSpace({ squads, offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
+    peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
+  const follow = createArpFollow({ db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
 
   const desk = createArpAdmin({ db, router, tx, HttpError, s, q, accounts, now, whole, record, siteAdmin, audit, leasedBy, serverName, factions, ships, ITEM });
@@ -982,6 +987,7 @@ export function createArp(deps) {
       travel.sweep(now());
       deaths.sweep(now());
       space.sweep(now());
+      follow.sweep(now());
       q.logPrune.run(now() - s.logDays * 86400);
       q.flowPrune.run(now() - 7200);
     } catch (e) {

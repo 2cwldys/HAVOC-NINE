@@ -14,6 +14,9 @@
 // Each answers { ok, squad }: null, or { leader, members: [[member, name, where]] } in the order they joined, the leader among them.
 // where: "" logged off, "here" held by the server that asks, or the name of the server that holds it. A member is "c" and the
 // character's number, as in every central ARP call. Each change is one transaction, with its line in arp_log.
+//
+// A SHIP OF THE SQUAD. Whoever is in the same squad as a ship's owner is its guest, as with a guest pass (arpspace.js): he may come
+// aboard it from the game's menu and play in the game that has it in open space. Its crew are on its deed, as before.
 
 const MAX_SQUAD = 8;
 const MEMBER = /^c([1-9]\d{0,14})$/;
@@ -31,6 +34,12 @@ export function createArpSquads({ db, router, tx, HttpError, now, record, server
     lead: db.prepare("UPDATE arp_squads SET leader_id = ? WHERE id = ?"),
     drop: db.prepare("DELETE FROM arp_squads WHERE id = ?"),
     character: db.prepare("SELECT * FROM arp_characters WHERE id = ?"),
+    accountIn: db.prepare(`SELECT 1 FROM arp_squad_members m JOIN arp_characters c ON c.id = m.character_id WHERE c.account_id = ? AND m.squad_id = ?
+      LIMIT 1`),
+    // the ships whose owners are in a squad with a character of this account, not his own
+    shipsOf: db.prepare(`SELECT s.* FROM arp_ships s WHERE s.state < 8 AND s.owner IN (SELECT 'c' || o.character_id FROM arp_squad_members m
+      JOIN arp_characters c ON c.id = m.character_id JOIN arp_squad_members o ON o.squad_id = m.squad_id WHERE c.account_id = ?)
+      AND s.owner NOT IN (SELECT 'c' || id FROM arp_characters WHERE account_id = ?) ORDER BY s.id`),
   };
 
   const squadOf = (ch) => {
@@ -158,5 +167,12 @@ export function createArpSquads({ db, router, tx, HttpError, now, record, server
     rc.json(200, { ok: true, squad: out });
   }, { csrf: false });
 
-  return { squadOf, view };
+  // Whether a character of this account is in the same squad as that member (a ship's owner)
+  function sharesSquad(accountId, member) {
+    const m = MEMBER.exec(String(member || ""));
+    const r = m ? q.of.get(Number(m[1])) : null;
+    return !!(r && q.accountIn.get(accountId, r.squad_id));
+  }
+
+  return { squadOf, view, sharesSquad, shipsOf: (accountId) => q.shipsOf.all(accountId, accountId) };
 }

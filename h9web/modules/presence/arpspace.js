@@ -25,7 +25,7 @@
 //       "H9JOIN" "1" "no" "<why>"
 //   or "H9LINK" "1" "no": the token is nobody's.
 //
-// Who may come aboard: the owner, crew with the right to board, and guests with a pass. A pass is an account's, for
+// Who may come aboard: the owner, crew with the right to board, guests with a pass, and whoever is in the owner's squad (arpsquads.js), as a guest. A pass is an account's, for
 // GUEST_SECONDS, and is good for the hold too. A guest comes aboard only where somebody already has the ship. Whoever joins
 // a game whose map is open space and is none of these, nor was aboard when it took off, gets no character there (gate). On an
 // adventure the same game is open to anybody, while its ship waits in space.
@@ -48,6 +48,8 @@ const GUEST_SECONDS = 21600, MAX_GUESTS = 32, BOARD_SECONDS = 300, HOST_SECONDS 
 
 export function createArpSpace(c) {
   const { db, router, tx, HttpError, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey, peers, listenOwner, banned, s } = c;
+  // in the same squad as the ship's owner: a guest, as with a pass
+  const squadGuest = (account, sh) => !!(c.squads && c.squads.sharesSquad(account.id, sh.owner));
   const q = {
     ship: db.prepare("SELECT * FROM arp_ships WHERE id = ?"),
     characters: db.prepare("SELECT * FROM arp_characters WHERE account_id = ? ORDER BY slot"),
@@ -242,8 +244,9 @@ export function createArpSpace(c) {
       }
       out += line("character", ch.slot, ch.name, has);
     }
-    for (const sh of q.guestOf.all(account.id, t)) {
+    for (const sh of [...q.guestOf.all(account.id, t), ...(c.squads ? c.squads.shipsOf(account.id) : [])]) {
       if (seen.has(sh.id) || n++ >= MAX_LIST) continue;
+      seen.add(sh.id);
       const [where, can] = place(sh, t, true);
       add(sh, 0, "", "guest", can ? "join" : "none", where);
     }
@@ -272,7 +275,7 @@ export function createArpSpace(c) {
       sh = q.ship.get(ship);
     }
     const ride = q.rides.get(sh.id, account.id, t);
-    if (!ch && !ride && !q.guest.get(sh.id, account.id, t)) return no("This is " + (sh.owner_name || "somebody") + "'s ship, and you're not crew. Ask the owner for an invite.");
+    if (!ch && !ride && !q.guest.get(sh.id, account.id, t) && !squadGuest(account, sh)) return no("This is " + (sh.owner_name || "somebody") + "'s ship, and you're not crew. Ask the owner for an invite.");
     if (sh.state === STASHED) return no(sh.name + " is stashed. Bring it out at a spacedock first.");
     if (sh.state !== DOCKED) return no(sh.name + " is being recalled. Meet it at the spacedock.");
 
@@ -354,7 +357,7 @@ export function createArpSpace(c) {
     gate(account, ch, server, t) {
       const list = q.spaceAt.all(server, server, SPACE);
       if (!list.length || listenOwner(server) === account.id) return;
-      if (list.some((sh) => ships.may(ch, sh, RIGHT_BOARD) || q.guest.get(sh.id, account.id, t) || q.rides.get(sh.id, account.id, t))) return;
+      if (list.some((sh) => ships.may(ch, sh, RIGHT_BOARD) || q.guest.get(sh.id, account.id, t) || q.rides.get(sh.id, account.id, t) || squadGuest(account, sh))) return;
       record(account, ch, server, "ship_refused", { ship: list[0].id });
       throw new HttpError(403, "not_invited", "This is " + (list[0].owner_name || "somebody") + "'s ship, and you're not crew. Ask the owner for an invite.");
     },
