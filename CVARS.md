@@ -158,7 +158,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 |---|---|---|---|
 | `_h9arpvgui` | `1` | the userinfo key through which the server learns whether this game draws Apollo RP's menus as panels (set from cl_h9_arpvgui) | client library |
 | `_h9bank` | `0` | the userinfo key the server reads, 1 or 0 | client library |
-| `_h9corpse` | `1` | (no description yet) | client library |
+| `_h9corpse` | `1` | His game says it draws a dead player's body with the look its player had (H9Corpse): the server sends the look to games that say 1 (reTS dlls\ts_deadcorpse.cpp). | client library |
 | `_h9race` | `0` | the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud) | client library |
 | `_h9rank` | (empty) | 2, the message this game reads, or empty, which takes no room in the userinfo | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
@@ -227,7 +227,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_shield_own` | `1` | H9: how strongly I see my own in first person (0 to 2) | client library |
 | `cl_h9_shiptravel` | `1` | your game goes along when the ship you are aboard flies to another server or to open space (1); 0: it stays on this server | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
-| `cl_h9_tts` | `1` | (no description yet) | client library |
+| `cl_h9_tts` | `1` | Text to speech: 1 the players' chat and the game's lines are spoken (docs\TEXT_TO_SPEECH.txt); 0 never. | client library |
 | `cl_h9_tts_engine` | `system` | which voices speak (saved) | client library |
 | `cl_h9_tts_individual` | `1` | 1 gives a speaker who asked for no voice of his own one from his slot: another voice of his kind and a small step off its pitch (1), so a room of players does not sound alike. | client library |
 | `cl_h9_tts_maxvoices` | `4` | the most voices that speak at once | client library |
@@ -250,7 +250,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_vgui_r` | `138` | the red part (0 to 255) of the colour of H9's panels; 138 66 196 is the default purple | client library |
 | `cl_h9_vgui_scale` | `1` | the panels' size (1; the panels are a quarter smaller than they were before 2026-11-05, and 1.33 is that size again) | client library |
 | `cl_h9_vgui_top` | `0` | how far down panels may start, from the top of the screen: 0 for 1.5% of the height (16 px at 1080); TS's own notices stand beneath the panels at the top (0) | client library |
-| `cl_h9_viewlog` | `0` | (no description yet) | client library |
+| `cl_h9_viewlog` | `0` | 1: the console logs the view model against the camera when they part; 2: every tenth of a second. | client library |
 | `cl_h9_watersounds` | `1` | splashes, blasts in water, and the whizz under water (1) | client library |
 | `cl_h9_watertrails` | `1` | bubbles behind rounds and grenades under water (1) | client library |
 | `cl_h9_weather` | `2` | how much falls (2): 0 no rain or snow, 1 a third of it, 2 all. | client library |
@@ -258,7 +258,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
-| `h9_attach_answer` | (empty) | (no description yet) | server library |
+| `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
 | `h9_corpse_dm` | `5` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
 | `h9_ctxanim` | `1` | Says that this game library has the contextual animations; ARP_H9Anim looks for it. | server library |
 | `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
@@ -1333,8 +1333,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `_h9_shippw` | (empty) | (no description yet) |
-| `_h9_shippw_was` | (empty) | (no description yet) |
+| `_h9_shippw` | (empty) | The password of a player's own game while it runs his ship (ARP_H9Ships); havoc9.org gives it only to those it lets in. |
+| `_h9_shippw_was` | (empty) | The password the game had before it ran a ship; it comes back as soon as the game plays any other map. |
 | `arp_h9_ships` | `1` | Ships that players own (ARP_H9Ships, docs/ARP_SHIPS.txt): 1: on. |
 | `arp_h9_ships_ambience` | `0` | The quiet air of open space aboard (sounds\h9\space_ambience.wav), everywhere on that map: its volume in percent. |
 | `arp_h9_ships_announce` | `1` | who is told of landings, departures and scuttled ships: 0 nobody, 1 everybody, 2 people near |
@@ -1937,7 +1937,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_mutants_not` | `ts_` | &lt;words&gt; (default "ts_") none on a map whose name begins with one of these words, divided by spaces; | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_mutants_spot` | `1` | how many of the mutants alive may have come at the same spot; 0: no limit | `msscript/src/plugin/lurkers.cpp` |
 | `msscript_noclip_hide` | `1` | 1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever | `msscript/src/plugin/place.cpp` |
-| `msscript_patrols_alive` | (empty) | (no description yet) | `msscript/src/plugin/guards.cpp` |
+| `msscript_patrols_alive` | (empty) | The towns' patrols of soldiers that stand now, for Apollo RP's guards (ARP_H9Guards) to read. | `msscript/src/plugin/guards.cpp` |
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |
 | `msscript_skill_got` | `0` | the answer to msscript_skill for Apollo RP's plugin, not a setting | `msscript/src/plugin/skillset.cpp` |
 | `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |

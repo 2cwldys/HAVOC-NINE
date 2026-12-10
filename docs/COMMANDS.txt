@@ -3432,7 +3432,9 @@
    arp_h9_logout_wait  (cvar, plugin default 0; configs\arp\arp.cfg ships "30")
        Seconds a player stands still in the transporter's light before a disconnect (the menu's Disconnect, or disconnect typed) leaves the
        server, as before the character screen (ARP_H9Logout); his character is saved first. Moving keeps him on the server. Dead, he leaves
-       at once; quitting the game is never held. Needs the engine of engine-h9-logout.patch: an older game leaves at once. 0: no wait.
+       at once; quitting the game is never held. A player who hosts the game himself waits too, and his game ends when the countdown is
+       over. Each server decides: his game learns the seconds as he joins (_h9_logout_wait, set by the server, back to 0 at every
+       disconnect). Needs the engine of engine-h9-logout.patch: an older game leaves at once. 0: no wait.
    arp_h9_payday_clock  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: paydays fall on the real clock, every arp_h9_payday minutes counted from midnight UTC: every server pays at the same moment and
        the countdown follows a player between servers and maps. 0: each server counts its own minutes.
@@ -4473,9 +4475,11 @@
                                  which stays open, and a tab at the top of
                                  the screen (and the inventory window's
                                  strip) brings it back; and a "^" on every
-                                 ARP window that rolls it up to its title
-                                 bar, a "V" that rolls it down; 0: none of
-                                 it, and what was minimized or rolled up
+                                 ARP window and ARP HUD panel that rolls it
+                                 up to its title bar or row, a "V" that
+                                 rolls it down (a HUD panel stays rolled up
+                                 by its title while the game runs); 0: none
+                                 of it, and what was minimized or rolled up
                                  comes back. Saved. H9's client.dll
                                  (docs\H9_VGUI.txt, 10)
  h9_minimize                     minimize the newest ARP window or menu that
@@ -6906,3 +6910,23 @@
                        and a resonance, loudness kept; cl_h9_tts_muffle sets
                        the strength); the web client can only approximate it
                        with a quieter, lower, slower voice.
+
+INTERNAL VALUES (set by the game, a server or a plugin, not settings to change)
+-----------------------------------------------------------------------------
+   _h9corpse  (cvar, default 1; client library, sent with the player's info)
+       His game says it draws a dead player's body with the look its player had (H9Corpse): the server sends the look to games
+       that say 1 (reTS dlls\ts_deadcorpse.cpp).
+   cl_h9_tts  (cvar, default 1; client library, saved)
+       Text to speech: 1 the players' chat and the game's lines are spoken (docs\TEXT_TO_SPEECH.txt); 0 never.
+   cl_h9_viewlog  (cvar, default 0; client library, not saved)
+       1: the console logs the view model against the camera when they part; 2: every tenth of a second. For finding a view
+       model that drifts (h9_viewlog.cpp).
+   h9_attach_answer  (cvar, default empty; server library)
+       The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the
+       weapon's attachments, or why not (off, noplayer, dead, nogun, busy).
+   _h9_shippw  (cvar, default empty; Apollo RP's ships, kept by the engine across a map change)
+       The password of a player's own game while it runs his ship (ARP_H9Ships); havoc9.org gives it only to those it lets in.
+   _h9_shippw_was  (cvar, default empty; as above)
+       The password the game had before it ran a ship; it comes back as soon as the game plays any other map.
+   msscript_patrols_alive  (cvar, default empty; msscript, written, not read)
+       The towns' patrols of soldiers that stand now, for Apollo RP's guards (ARP_H9Guards) to read.

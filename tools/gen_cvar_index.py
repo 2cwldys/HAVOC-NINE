@@ -295,7 +295,7 @@ def doc_entries(names):
     An entry that several cvars share describes none of them by itself and is left out."""
     found = {}
     lines = text_of(ROOT / "docs" / "COMMANDS.txt").split("\n")
-    head = re.compile(r"^( {1,3})([a-z][a-z0-9_]{3,})\s.*\(cvar\b")
+    head = re.compile(r"^( {1,3})([a-z_][a-z0-9_]{3,})\s.*\(cvar\b")  # _name: a value the game or a plugin sets
     for i, line in enumerate(lines):
         m = head.match(line)
         if not m or m.group(2) not in names or m.group(2) in found or head.match(lines[i - 1]):
