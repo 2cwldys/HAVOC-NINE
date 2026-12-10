@@ -1,0 +1,179 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 020732b..e171b85 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -471,6 +471,22 @@ private:
+ 	// buttons on top right. Maybe should be drawn if fullscreen == 1?
+ 	CMenuBitmap	minimizeBtn;
+ 	CMenuBitmap	quitButton;
++#if !defined( __EMSCRIPTEN__ )
++	// H9: the link buttons left of them (H9LinksInit)
++	enum { H9LINK_GITHUB, H9LINK_DISCORD, H9LINK_WEBSITE, H9LINKS };
++	CMenuBitmap	h9linkBtn[H9LINKS];
++	char	h9linkUrl[H9LINKS][256] = {};
++	char	h9linkHint[H9LINKS][300] = {};
++	char	h9linkPic[H9LINKS][3][48] = {}; // its pictures' names, which CMenuBitmap keeps as they are given
++	char	h9linkAsk[320] = "";
++	int	h9linkPick = -1;
++	void H9LinksInit();
++	void H9LinksPlace();
++	void H9LinkOpen();
++public:
++	void H9LinkAsk( int i );
++private:
++#endif
+ 
+ 	// quit dialog
+ 	CMenuYesNoMessageBox dialog;
+@@ -501,6 +517,131 @@ void CMenuMain::QuitDialogCb()
+ 	dialog.Show();
+ }
+ 
++#if !defined( __EMSCRIPTEN__ )
++/*
++=================
++H9: the link buttons
++
++Small buttons at the top right, left of minimize and close with a gap: the game's repository on GitHub, its Discord
++server and its website. The links are the game folder's h9_links.ini ([links] github=, discord=, website=); a link that
++is missing, empty or not http:// or https:// has no button, and the others close up toward minimize. Each names its
++link in the hint line. A click asks first, in the menu's own box, "Open <link> in your browser?", and only Yes opens it,
++in the system browser. The pictures are gfx/shell/h9_github_n/_f/_d.tga, h9_discord_* and h9_website_*
++(tools\make_link_buttons.py). The browser build has none of it.
++=================
++*/
++static const char *const s_h9LinkKey[] = { "github", "discord", "website" };
++static const char *const s_h9LinkName[] = { "GitHub", "Discord", "Website" };
++
++// a link a button may open: http:// or https://, printable, no spaces or quotes
++static bool H9LinkUsable( const char *url )
++{
++	if( strnicmp( url, "https://", 8 ) && strnicmp( url, "http://", 7 ))
++		return false;
++	for( const char *p = url; *p; p++ )
++	{
++		if( *p <= ' ' || *p > '~' || *p == '"' || *p == '\'' || *p == '<' || *p == '>' || *p == '\\' || *p == '`' )
++			return false;
++	}
++	return strlen( url ) > 8;
++}
++
++static char *H9LinkTrim( char *s )
++{
++	while( *s == ' ' || *s == '\t' )
++		s++;
++	char *e = s + strlen( s );
++	while( e > s && ( e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r' ))
++		*--e = 0;
++	return s;
++}
++
++void CMenuMain::H9LinksInit()
++{
++	char *file = (char *)EngFuncs::COM_LoadFile( "h9_links.ini", NULL );
++	bool inLinks = false;
++
++	for( char *line = file; line && *line; )
++	{
++		char *end = strchr( line, '\n' );
++		if( end )
++			*end = 0;
++
++		char *s = H9LinkTrim( line );
++		if( s[0] == '[' )
++			inLinks = !strnicmp( s, "[links]", 7 );
++		else if( inLinks && s[0] && s[0] != ';' && s[0] != '#' )
++		{
++			char *eq = strchr( s, '=' );
++			if( eq )
++			{
++				*eq = 0;
++				const char *key = H9LinkTrim( s ), *url = H9LinkTrim( eq + 1 );
++				for( int i = 0; i < H9LINKS; i++ )
++				{
++					if( !stricmp( key, s_h9LinkKey[i] ) && strlen( url ) < sizeof( h9linkUrl[i] ) && H9LinkUsable( url ))
++						snprintf( h9linkUrl[i], sizeof( h9linkUrl[i] ), "%s", url );
++				}
++			}
++		}
++		line = end ? end + 1 : NULL;
++	}
++	if( file )
++		EngFuncs::COM_FreeFile( file );
++
++	for( int i = 0; i < H9LINKS; i++ )
++	{
++		if( !h9linkUrl[i][0] )
++			continue;
++		for( int k = 0; k < 3; k++ )
++			snprintf( h9linkPic[i][k], sizeof( h9linkPic[i][k] ), "gfx/shell/h9_%s_%c", s_h9LinkKey[i], "nfd"[k] );
++		h9linkBtn[i].SetPicture( h9linkPic[i][0], h9linkPic[i][1], h9linkPic[i][2] );
++		h9linkBtn[i].iFlags = QMF_MOUSEONLY;
++		h9linkBtn[i].eFocusAnimation = QM_HIGHLIGHTIFFOCUS;
++		snprintf( h9linkHint[i], sizeof( h9linkHint[i] ), "%s: %s", s_h9LinkName[i], h9linkUrl[i] );
++		h9linkBtn[i].szStatusText = h9linkHint[i];
++		h9linkBtn[i].onReleased.pExtra = (void *)(intptr_t)i;
++		SET_EVENT_MULTI( h9linkBtn[i].onReleased,
++		{
++			((CMenuMain *)pSelf->Parent())->H9LinkAsk( (int)(intptr_t)pExtra );
++		});
++		AddItem( h9linkBtn[i] );
++	}
++}
++
++// the buttons there are, from the right, a fair gap left of minimize
++void CMenuMain::H9LinksPlace()
++{
++	int x = uiStatic.width - 72 - 24;
++	for( int i = H9LINKS - 1; i >= 0; i-- )
++	{
++		if( !h9linkUrl[i][0] )
++			continue;
++		x -= 32;
++		h9linkBtn[i].SetRect( x, 13, 32, 32 );
++		x -= 4;
++	}
++}
++
++void CMenuMain::H9LinkAsk( int i )
++{
++	if( i < 0 || i >= H9LINKS || !h9linkUrl[i][0] )
++		return;
++	h9linkPick = i;
++	snprintf( h9linkAsk, sizeof( h9linkAsk ), "Open %s in your browser?", h9linkUrl[i] );
++	dialog.SetMessage( h9linkAsk );
++	dialog.onPositive = VoidCb( &CMenuMain::H9LinkOpen );
++	dialog.Show();
++}
++
++void CMenuMain::H9LinkOpen()
++{
++	if( h9linkPick >= 0 && h9linkPick < H9LINKS && H9LinkUsable( h9linkUrl[h9linkPick] ))
++		EngFuncs::ShellExecute( h9linkUrl[h9linkPick], NULL, false );
++	h9linkPick = -1;
++}
++#endif // !__EMSCRIPTEN__
++
+ void CMenuMain::DisconnectCb()
+ {
+ 	EngFuncs::ClientCmd( false, "disconnect\n" );
+@@ -762,6 +903,9 @@ void CMenuMain::_Init( void )
+ 	AddItem( quit );
+ 	AddItem( minimizeBtn );
+ 	AddItem( quitButton );
++#if !defined( __EMSCRIPTEN__ )
++	H9LinksInit(); // H9: the link buttons beside them
++#endif
+ 
+ #if !defined( __EMSCRIPTEN__ )
+ 	// H9: Link your Account / Unlink your Account (CMenuH9LinkButton above); hidden until the engine
+@@ -803,6 +947,9 @@ void CMenuMain::VidInit( bool connected )
+ 	// statically positioned items
+ 	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
+ 	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
++#if !defined( __EMSCRIPTEN__ )
++	H9LinksPlace();
++#endif
+ 
+ 	// A game that is played on servers only has nothing to start or load, and Previews is an
+ 	// advertisement of Half-Life's publisher: such a game's menu leaves the three out.

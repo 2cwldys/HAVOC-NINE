@@ -39,6 +39,18 @@
     "engine-h9-upscale.patch": {
       "status": "native-only",
       "why": "The upscaler (h9_upscale, AMD FSR 1 as GLSL 1.10 shaders through the ARB shader objects) is desktop OpenGL code. ref/gl/gl_upscale.c compiles to a stand-in for the OpenGL ES and WebGL renderers (#if XASH_GLES): h9_upscale and h9_upscale_sharp are registered in every build, so a config line never errors, and h9_upscale 1 says once that this renderer has no upscaler and the plain blit stays. A WebGL port of the shaders is not part of this patch."
+    },
+    "engine-h9-update.patch": {
+      "status": "native-only",
+      "why": "The update check and h9_update start H9XASH-Updater, which updates a game folder on the player's computer and starts it again. The browser build is served by the site itself and is always its current build, so there is nothing to check or update in it; the menu's Update Game row is not in it either."
+    },
+    "mainui-h9-update.patch": {
+      "status": "native-only",
+      "why": "Update Game, its question and the build in the corner belong to the installed game (engine-h9-update.patch); the browser build is always the site's current build and has none of them."
+    },
+    "mainui-h9-links.patch": {
+      "status": "native-only",
+      "why": "The GitHub, Discord and website buttons open the system browser; a game inside a browser page has its own links on the page, so the browser build leaves the buttons out."
     }
   }
 }

@@ -41,6 +41,7 @@ engine-h9-subbsp.patch (a BSP loaded into a running map: a ship), engine-h9-join
 engine-h9-cursor.patch (HAVOC 9's mouse cursor in menus and windows, h9_cursor; ts\gfx\h9\cursor_*.png, the system's own where a picture is missing). Ship it with the menu.dll of the same build.
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships and -cursor.patch (PATCH_CHANGELOG.md)
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor and -update.patch (PATCH_CHANGELOG.md)
+engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update and -follow.patch (PATCH_CHANGELOG.md)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -6731,6 +6732,109 @@ In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb0
 e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
 Diff sha256 300565fea0aad8dd511715d2cd9cb746c8f40590bc6fc5a6e1877a9fbd4dd35b, the diff below.
 
+Generated Thu 12/10/2026  2:59:33.27, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Lines of the previous diff that this build replaced, kept here:
++Neither can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
++for open space, and for a guest who presses Join on an invite (cl_dll/h9_travel.cpp).
++	if( !hs.ship || (int)(intptr_t)userdata != hs.ask )
++		Con_Printf( "H9 SHIPS: it is in %s's game\n", word[7] );
++		Cvar_Set( "_h9join_next", va( "Boarding in %s's game", word[7] ));
++			H9Ships_End( "The other game did not come up. Try again in the multiplayer menu." );
++	if( !hs.ship || hs.asking || host.realtime < hs.next_ask )
++	if( !CL_H9Link_Post( "/api/presence/arp/my/join", va( "{\"ship\":%d,\"slot\":%d}", hs.ship, hs.slot ), H9Ships_Joined, (void *)(intptr_t)hs.ask ))
+Diff sha256 9680813c1768779d1806641813fece4aac69740c5267fa06cd1a0857b7b4ce63, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -11256,10 +11360,10 @@ index 00000000..27324d17
 +#endif // XASH_EMSCRIPTEN
 diff --git a/engine/client/cl_h9ships.c b/engine/client/cl_h9ships.c
 new file mode 100644
-index 00000000..2e18d234
+index 00000000..1362a907
 --- /dev/null
 +++ b/engine/client/cl_h9ships.c
-@@ -0,0 +1,375 @@
+@@ -0,0 +1,418 @@
 +/*
 +cl_h9ships.c - H9: boarding a ship of havoc9.org's central roleplay store from this game (docs/ARP_CENTRAL.txt)
 +Copyright (C) 2026 HAVOC 9
@@ -11289,12 +11393,19 @@ index 00000000..2e18d234
 +  h9_ship_join cancel
 +      _h9ship_text  what it is doing, in words; empty when it does nothing
 +
++  h9_follow_join                follow the leader this player is tagged to into the leader's own game (ARP_H9Gate,
++                                docs/ARP_TAGS.txt): the server they both left told havoc9.org who follows him, and
++                                the site says how (arpfollow.js): through the relay once his game is up and lets
++                                them in, or wait and ask again. The answers are those of h9_ship_join.
++  h9_follow_join cancel
++
 +  h9_adv_start <adv_map> [slot] the gate of a city (ARP_H9Gate): this player's own game on an adventure map, the
 +                                character of that slot kept (the menu's menu_h9adv_start sets _h9_gate, _h9_gate_slot
 +                                and _h9_gate_from, the server he came from)
 +
-+Neither can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
-+for open space, and for a guest who presses Join on an invite (cl_dll/h9_travel.cpp).
++None can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
++for open space, and for a guest who presses Join on an invite, and h9_follow_join when a gate takes this
++player's leader into his own game (cl_dll/h9_travel.cpp).
 +*/
 +
 +#include "common.h"
@@ -11321,6 +11432,7 @@ index 00000000..2e18d234
 +	uint32_t crc;         // of the last list
 +
 +	int ship;             // the one to go aboard, 0: none
++	qboolean follow;      // or: into the game of the leader this player follows
 +	int slot;
 +	int ask;              // counts the questions: an answer to an older one is none
 +	qboolean asking;
@@ -11444,6 +11556,7 @@ index 00000000..2e18d234
 +static void H9Ships_End( const char *why )
 +{
 +	hs.ship = 0;
++	hs.follow = false;
 +	hs.asking = false;
 +	H9Ships_Text( "" );
 +	if( !why )
@@ -11479,7 +11592,7 @@ index 00000000..2e18d234
 +	char text[1024], *word[H9SHIPS_WORDS] = { 0 };
 +	int n;
 +
-+	if( !hs.ship || (int)(intptr_t)userdata != hs.ask )
++	if(( !hs.ship && !hs.follow ) || (int)(intptr_t)userdata != hs.ask )
 +		return;
 +	hs.asking = false;
 +
@@ -11507,15 +11620,15 @@ index 00000000..2e18d234
 +	}
 +	else if( !Q_strcmp( word[2], "relay" ) && n >= 8 && H9Ships_Address( word[6] ))
 +	{
-+		Con_Printf( "H9 SHIPS: it is in %s's game\n", word[7] );
++		Con_Printf( hs.follow ? "H9 FOLLOW: into %s's game\n" : "H9 SHIPS: it is in %s's game\n", word[7] );
 +		if( !NET_H9P2P_Join( word[3], (uint32_t)strtoul( word[4], NULL, 10 ), word[5], word[6] ))
 +		{
 +			H9Ships_End( "havoc9.org's relay cannot be reached." );
 +			return;
 +		}
++		Cvar_Set( "_h9join_next", va( hs.follow ? "Following %s into their game" : "Boarding in %s's game", word[7] ));
 +		H9Ships_End( NULL );
 +		hs.left_at = host.realtime + 30.0;
-+		Cvar_Set( "_h9join_next", va( "Boarding in %s's game", word[7] ));
 +		Cbuf_AddTextf( "connect %s\n", word[6] );
 +	}
 +	else if( !Q_strcmp( word[2], "host" ) && n >= 5 && Q_atoi( word[3] ) > 0 && strspn( word[4], "abcdefghijklmnopqrstuvwxyz0123456789_" ) == Q_strlen( word[4] ))
@@ -11529,7 +11642,7 @@ index 00000000..2e18d234
 +	{
 +		if( host.realtime >= hs.until )
 +		{
-+			H9Ships_End( "The other game did not come up. Try again in the multiplayer menu." );
++			H9Ships_End( hs.follow ? "Your leader's game did not let you in. You stay here." : "The other game did not come up. Try again in the multiplayer menu." );
 +			return;
 +		}
 +		hs.next_ask = host.realtime + bound( 2, Q_atoi( word[3] ), 30 );
@@ -11554,7 +11667,39 @@ index 00000000..2e18d234
 +	}
 +
 +	hs.ship = Q_atoi( Cmd_Argv( 1 ));
++	hs.follow = false;
 +	hs.slot = Cmd_Argc() > 2 ? Q_atoi( Cmd_Argv( 2 )) : 0;
++	hs.until = host.realtime + H9SHIPS_WAIT;
++	hs.next_ask = 0.0;
++	hs.asking = false;
++	H9Ships_Text( "Asking havoc9.org" );
++}
++
++/*
++==============
++following a leader into his own game
++
++The server that this player and his leader left told havoc9.org who follows the leader (ARP_H9Gate, arpfollow.js); the site lets
++him in through the relay once the leader's game is up and has opened it. The server only says "follow": which game it is, and
++whether he may come in, is the site's word.
++==============
++*/
++static void H9Ships_Follow_f( void )
++{
++	if( Cmd_Argc() == 2 && !Q_stricmp( Cmd_Argv( 1 ), "cancel" ))
++	{
++		H9Ships_End( NULL );
++		return;
++	}
++	if( Cmd_Argc() != 1 )
++	{
++		Con_Printf( S_USAGE "h9_follow_join | h9_follow_join cancel\n" );
++		return;
++	}
++
++	hs.ship = 0;
++	hs.follow = true;
++	hs.slot = 0;
 +	hs.until = host.realtime + H9SHIPS_WAIT;
 +	hs.next_ask = 0.0;
 +	hs.asking = false;
@@ -11600,12 +11745,13 @@ index 00000000..2e18d234
 +			NET_H9P2P_Leave();
 +	}
 +
-+	if( !hs.ship || hs.asking || host.realtime < hs.next_ask )
++	if(( !hs.ship && !hs.follow ) || hs.asking || host.realtime < hs.next_ask )
 +		return;
 +
 +	hs.asking = true;
 +	hs.ask++;
-+	if( !CL_H9Link_Post( "/api/presence/arp/my/join", va( "{\"ship\":%d,\"slot\":%d}", hs.ship, hs.slot ), H9Ships_Joined, (void *)(intptr_t)hs.ask ))
++	if( hs.follow ? !CL_H9Link_Post( "/api/presence/arp/my/follow", "{}", H9Ships_Joined, (void *)(intptr_t)hs.ask )
++		: !CL_H9Link_Post( "/api/presence/arp/my/join", va( "{\"ship\":%d,\"slot\":%d}", hs.ship, hs.slot ), H9Ships_Joined, (void *)(intptr_t)hs.ask ))
 +		H9Ships_End( "This game is not linked to a HAVOC 9 account. Link it in the main menu first." );
 +}
 +
@@ -11621,6 +11767,7 @@ index 00000000..2e18d234
 +	Cvar_RegisterVariable( &cl_h9ship_text );
 +	Cmd_AddRestrictedCommand( "h9_ships", H9Ships_List_f, "H9: ask havoc9.org which ships your characters may board (the menu runs it)" );
 +	Cmd_AddRestrictedCommand( "h9_ship_join", H9Ships_Join_f, "H9: go aboard a ship: h9_ship_join <ship> [character slot] | cancel" );
++	Cmd_AddRestrictedCommand( "h9_follow_join", H9Ships_Follow_f, "H9: follow the leader you are tagged to into his own game (the client DLL runs it when a gate takes him there): h9_follow_join | cancel" );
 +	Cmd_AddRestrictedCommand( "h9_adv_start", H9Ships_AdvStart_f, "H9: the gate of a city: start this player's own game on an adventure map: h9_adv_start <adv_map> [character slot]" );
 +}
 +

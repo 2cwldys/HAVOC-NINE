@@ -122,6 +122,8 @@ about the first kind:
 | 73 | `engine-h9-update.patch` | `engine/client/cl_h9update.c` (new), `engine/client/cl_main.c`, `engine/client/client.h` | the main menu's Update Game: in a game linked to havoc9.org (`_h9lnk` 1), `h9_update_check [open]` reads the build `https://havoc9.org/files/manifest.json` publishes and compares it with `h9_release.txt` (`_h9upd` 0 current, 1 newer, 2 not reached, 3 off; `_h9upd_build`, `_h9upd_have`; `cl_h9_updatecheck`, default 1); `h9_update <game|hd|both>` starts the game folder's updater (`updater\h9xash-update.exe`, else `H9XASH-Updater.exe`) and quits, or says why not (`_h9upd_msg`, `_h9upd_msgn`). Not in the browser build |
 | 74 | `mainui-h9-update.patch` | `3rdparty/mainui/menus/Main.cpp` | in the row above Link your Account: Link to Update (grey, not linked), Checking for updates, Up to Date (grey), Update Game with a waving purple gauntlet (`gfx/vgui/h9_wave0-7.tga`, `tools/make_wave_hand.py`), Unreachable (grey) or Updates Off (grey), each with its hint; an update that cannot start in red in the hint's place for six seconds; the question game / HD textures / both / cancel; the build (`H9XASH 1.71`) with the H9 helmet (`gfx/vgui/h9_helmet.tga`, `tools/make_menu_helmet.py`) in the bottom right corner. After mainui-h9-windows.patch |
 | 75 | `mainui-h9-medal.patch` | `3rdparty/mainui/menus/ServerBrowser.cpp`, `3rdparty/mainui/controls/Table.h` | the server browser shows a server's name as it gives it (no "[UNRANKED: roleplay]"); a medal column after the chain: gold when ranked play counts there (havoc9.org's ok), the same medal greyed for anything else (`gfx/vgui/h9_medal.tga`, `h9_medal_off.tga`, `tools/make_rank_medal.py`), with a hint in the hint line over it. After mainui-h9-update.patch |
+| 76 | `mainui-h9-links.patch` | `3rdparty/mainui/menus/Main.cpp` | three small buttons left of minimize and close: GitHub, Discord and the website, from the game folder's `h9_links.ini` (`[links] github= discord= website=`; a missing or empty link has no button); a click asks "Open <link> in your browser?" and only Yes opens it; pictures `gfx/shell/h9_github|discord|website_n|f|d.tga` (`tools/make_link_buttons.py`). Not in the browser build. After mainui-h9-medal.patch |
+| 77 | `engine-h9-follow.patch` | `engine/client/cl_h9ships.c` | `h9_follow_join [cancel]`: the client DLL runs it when a gate takes the leader this player is tagged to into the leader's own game (H9Go "follow"); it asks havoc9.org (`/api/presence/arp/my/follow`, arpfollow.js) with the link token, and comes in through the relay once the leader's game is up and lets him in, as `h9_ship_join` does. After engine-h9-ships.patch |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2716,3 +2718,34 @@ Verified: cut from the T tree; applies forward to the tree before it and reverse
 the private rig with three local servers answering its query (an ok one, a roleplay one, one havoc9.org does not name): gold medal and
 green chain, grey medal and green chain with the name as given, grey medal and red chain, at 1280 x 720 and 1920 x 1080.
 Not tested: the hint over a medal (the rig never moves the mouse), a real havoc9.org list.
+
+### 2026-12-10 -- mainui-h9-links.patch (new)
+
+What changed: `menus/Main.cpp`: three small buttons at the top right, a gap to the left of minimize and close and sized like them:
+GitHub, Discord and the website, in that order from the left. The links are the game folder's `h9_links.ini` (`ts\h9_links.ini`,
+`[links]` with `github=`, `discord=` and `website=`; the overlay ships https://github.com/2cwldys/HAVOC-NINE,
+https://discord.gg/b76pqqVsNY and https://havoc9.org). A link that is missing, empty, not http:// or https://, or holds a space or a
+quote has no button, and the others close up toward minimize. Each names its link in the hint line. A click asks first in the menu's
+own box, "Open <link> in your browser?", and only Yes opens it with the system browser (`EngFuncs::ShellExecute`, as Custom game's
+web site does). The pictures are `gfx/shell/h9_github_n/_f/_d.tga`, `h9_discord_*` and `h9_website_*`, drawn in the close button's
+purples by `tools/make_link_buttons.py` (Pillow, no other art). The browser build leaves them out (WEB_PARITY.json).
+Why: the owner asked for the repository, the Discord server and the website one click from the main menu.
+Verified: cut from the T tree; applies forward to the tree before it and reverses on the tree with it; on the pristine replay it
+applies at the end of the chain (tools\h9chain plan --last), shadowing earlier Main.cpp links as the update patch does, so the dev
+tree builds with H9_SKIP_PATCH_VERIFY=1 as before. The stager keeps `h9_links.ini` as it is: no line in it is a secret, an id or an
+address by its scrub rules.
+
+### 2026-12-10 -- engine-h9-follow.patch (new)
+
+What changed: `engine/client/cl_h9ships.c`: the command `h9_follow_join [cancel]`, restricted. The client DLL runs it when a city's gate
+takes the leader this player is tagged to into the leader's own game: the server they left sends H9Go "follow" and the leader's name
+(ARP_H9Gate), and names no game and no address. It asks `<site>/api/presence/arp/my/follow` with this game's link token (h9web
+arpfollow.js: the leaving server told the site who follows whom, for five minutes) every few seconds for at most three minutes, and reads
+the answer as `h9_ship_join` reads its own: relay (`NET_H9P2P_Join`, then connect to the leader's game, with "Following <name> into their
+game" over the join screen), wait (the leader's game is not up, or has not opened the relay yet), or no. It shares `h9_ship_join`'s
+state: one way into somebody's game at a time.
+Why: the owner asked that tagged players follow their leader into his own game, not only to a server.
+Verified: cut from the T tree (LF, as the chain makes the file); applies forward to the file before it and reverses on the file with it;
+on the pristine replay it applies at the end of the chain (tools\h9chain plan --last). The site's side passes its own test
+(h9web test/arpfollow.test.js) and the whole suite.
+Not tested: a build of xash.dll with it and a follow in a game (the heavy lock was held by another render while this was written).
