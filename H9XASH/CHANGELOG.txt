@@ -4,6 +4,16 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Not yet released (after build 1.72)
 -----------------------------------
+  2026-12-10  66ff4776  The 1.72 shadow patch as shipped at 16:51 UTC: official presets, the web client build and h9webview.dll
+  2026-12-10  af282bdc  Updater: Update Game relaunches through h9xash_raiselimits.bat (h9xash.bat when it is missing)
+  2026-12-10  4a6e3f86  Docs: every cvar in CVARS.md has a description (the internal values in COMMANDS.txt; the index reads _names too); the disconnect countdown on a hosted game
+  2026-12-10  3bf88b38  ARP HUD panels roll up to their title row (a drawn triangle at the right of the title; client.dll item 114, 7a0132b1; minimize_test 4012 passed)
+  2026-12-10  919246b1  Engine: the disconnect countdown runs on a game the player hosts too (engine-h9-logout.patch; xash.dll bbed56bd)
+  2026-12-10  310a6eda  /stuck, reputation for mutants and bosses, and a bounty for killing a Proletarian player
+  2026-12-10  83c9f70e  ARP windows draw their roll-up and scroll arrows as triangles (the fonts have no caret: it showed as a dot or nothing); ARP_H9Ranks with the unlawful kill popup
+  2026-12-10  24fc383b  /attachment works on roleplay maps, and /attachments and /attach too; unlawful kills in their own popup
+  2026-12-10  92d0edd4  Official presets of the 1.72 shadow patch: msscript_mm.dll, and rcbot_mm.dll and tsx_amxx.dll as shipped (the master tree had older copies)
+  2026-12-10  20afc972  ARP windows roll up in place, and minimized ones come back from tabs at the top of the screen
   2026-12-10  9d7b4e48  Updater: Update Game's relaunch goes through h9xash.bat; HD from the menu offers the account link
   2026-12-10  bdcb73c4  ARP_Uniforms as the master build compiled it, and the command list with arp_h9_uniform_of
   2026-12-10  f13708f0  Deploy: leave the host package out when the host already runs that exact package
