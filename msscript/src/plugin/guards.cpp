@@ -59,6 +59,9 @@
 #include <algorithm>
 #include "lurkers.h"
 #include "guards_calc.h"
+#include "rets_api.h"
+
+const rets_interface_t *MSPlugin_ReTS(); // plugin.cpp: reTS's table, NULL without it
 
 CBaseEntity *MSHost_Entity(int idx);
 extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
@@ -81,6 +84,7 @@ extern DLL_GLOBAL bool g_fInPrecache;
 #define GD_NEAR_EYES 300.0f // a person this near sees it, wall or not
 #define GD_HUNT_EACH 6		// hunters one msscript_hunt sends
 #define GD_HUNT_MAX 32		// hunters alive at once
+#define GD_LOOK_SEEN 1.0f	// how often a dead guard waiting to come back, or a soldier walking off, asks whether anybody sees it
 #define GD_HUNT_NEAR 700.0f // where a hunter comes: this far from its player at least
 #define GD_HUNT_FAR 2400.0f // and at most
 #define GD_HUNT_ALONE 120.0f // seconds a hunter may be unseen and unable to reach anybody
@@ -90,6 +94,11 @@ extern DLL_GLOBAL bool g_fInPrecache;
 #define GD_FOES 128
 #define GD_LOOKS 6			// models of each side precached on a map
 #define GD_ARPCFG "addons/amxmodx/configs/arp/arp.cfg"
+#define GD_BOTSCFG "addons/amxmodx/configs/tsrp_roambots.cfg"
+#define GD_GUNS 4			  // weapons a soldier carries at the most
+#define GD_DISARM_REACH 110.0f // a blow of a player's bare hands or blade from this near may knock its weapon away
+#define GD_DROP_LIFE 120.0f	  // seconds a knocked-away weapon lies on the ground for somebody to take
+#define GD_PUNCH 12.0f		  // a bare-handed soldier's punch on a player
 #define FA_SCRIPT "h9/faction_soldier" // a faction soldier (FACTION AI, below)
 #define FA_EACH 6			// faction soldiers one msscript_soldier makes
 #define FA_LOOK 1.0f		// between two looks for bodies of faction soldiers to take up
@@ -138,6 +147,13 @@ struct soldier_t
 	float Health;	 // at the last step
 	float NextAim;	 // its next look for foes
 	float NextPath;	 // a hunter's next way
+	float NextLook;	 // its next look whether anybody sees it (a dead guard waiting, a soldier walking off)
+	int Guns[GD_GUNS]; // its weapons (TS's numbers), its side's loadout; the first in its hands
+	int Ammo[GD_GUNS]; // each one's rounds left, -1 a melee weapon's (no end)
+	int nGuns, Gun;	   // how many it has; the one in its hands (an index), -1 its bare hands
+	bool GunsSet;	   // given its loadout
+	int GunShown;	   // the weapon its script was last set for (0 the bare hands, -1 none yet)
+	std::string GunModel; // the model of the gun entity in its hand
 	float LastSaw;	 // when it last saw its foe
 	float Company;	 // a hunter: when it was last seen or could reach somebody
 	float BestWalk, BestAt; // a hunter: the shortest way it has had, and when
@@ -165,17 +181,42 @@ static bool s_Ready;						 // the script was precached on this map
 static bool s_Was, s_Told;
 static float s_NextTick;
 static string_t s_Mark;
+static string_t s_Names[4]; // the soldiers' names (Dress), made again on each map: the engine's strings go with the map
 static void (*s_pfnNextDied)(CMSMonster *pMonster, entvars_t *pevAttacker);
+
+// A cvar, found once: CVAR_GET_POINTER walks the engine's whole list. One not there yet is asked for again next time.
+struct known_cvar_t
+{
+	std::string Name;
+	cvar_t *pCvar;
+};
+static std::vector<known_cvar_t> s_Cvars;
+
+static cvar_t *CvarFind(const char *pszName)
+{
+	for (size_t i = 0; i < s_Cvars.size(); i++)
+		if (s_Cvars[i].Name == pszName)
+			return s_Cvars[i].pCvar;
+	cvar_t *pCvar = CVAR_GET_POINTER(pszName);
+	if (pCvar)
+	{
+		known_cvar_t K;
+		K.Name = pszName;
+		K.pCvar = pCvar;
+		s_Cvars.push_back(K);
+	}
+	return pCvar;
+}
 
 static float CvarNum(const char *pszName, float Default)
 {
-	cvar_t *pCvar = CVAR_GET_POINTER(pszName);
+	cvar_t *pCvar = CvarFind(pszName);
 	return pCvar ? pCvar->value : Default;
 }
 
 static const char *CvarText(const char *pszName, const char *pszDefault)
 {
-	cvar_t *pCvar = CVAR_GET_POINTER(pszName);
+	cvar_t *pCvar = CvarFind(pszName);
 	return pCvar && pCvar->string && *pCvar->string ? pCvar->string : pszDefault;
 }
 
@@ -200,10 +241,14 @@ static bool FileThere(const char *pszPath)
 }
 
 // A setting of Apollo RP's arp.cfg, as the file has it: for the server's first map, whose precache comes before Apollo RP registers its cvars
-static std::string ArpCfgValue(const char *pszName)
+static std::string CfgValue(const char *pszPath, const char *pszName);
+static std::string ArpCfgValue(const char *pszName) { return CfgValue(GD_ARPCFG, pszName); }
+
+// A cvar's value as a config file sets it ("<name> "<value>""), "" when it does not: for a server's first map, before the plugin has its cvars
+static std::string CfgValue(const char *pszPath, const char *pszName)
 {
 	int Size = 0;
-	byte *pFile = LOAD_FILE_FOR_ME((char *)GD_ARPCFG, &Size);
+	byte *pFile = LOAD_FILE_FOR_ME((char *)pszPath, &Size);
 	if (!pFile)
 		return "";
 	std::string Text((const char *)pFile, Size), Value;
@@ -223,6 +268,162 @@ static std::string ArpCfgValue(const char *pszName)
 		At = End + 1;
 	}
 	return Value;
+}
+
+// THE WEAPONS. TS's own table (reTS dlls\ts_weapon_info.cpp): the model in a player's hand, its sound, how it is held (0 a melee weapon,
+// 1 one hand, 2 two, 3 a pair), the damage of a round or a blow, a magazine's rounds; Rounds: a soldier's burst. The grenade is not a soldier's
+struct gdweapon_t
+{
+	int Id;
+	const char *Model, *Sound;
+	int Hands;
+	float Damage;
+	int Rounds;
+	int Clip;
+};
+static const gdweapon_t s_Weapons[] = {
+	{1, "models/p_glock18.mdl", "weapons/glock/glock-fire.wav", 1, 24, 3, 17},
+	{2, "models/p_beretta.mdl", "weapons/beretta/fire.wav", 1, 29, 2, 15},
+	{3, "models/p_uzi.mdl", "weapons/uzi/uzi-fire.wav", 1, 22, 4, 32},
+	{4, "models/p_m3.mdl", "weapons/m3/m3-fire.wav", 2, 12.5f, 1, 7},
+	{5, "models/p_m4.mdl", "weapons/m4/m4-fire.wav", 2, 34, 3, 30},
+	{6, "models/p_mp5sd.mdl", "weapons/mp5sd/mp5sd-fire.wav", 2, 18, 4, 30},
+	{7, "models/p_mp5k.mdl", "weapons/mp5k/mp5k-fire.wav", 2, 28, 4, 30},
+	{9, "models/p_mk23.mdl", "weapons/mk23/mk23-fire.wav", 1, 36, 2, 12},
+	{11, "models/p_usas.mdl", "weapons/usas/usas-fire.wav", 2, 7, 2, 20},
+	{12, "models/p_desert.mdl", "weapons/deagle/fire.wav", 1, 55, 1, 7},
+	{13, "models/p_ak47.mdl", "weapons/ak47/fire.wav", 2, 36, 3, 30},
+	{14, "models/p_fnh.mdl", "weapons/fnh/fnh-fire.wav", 1, 21, 2, 20},
+	{15, "models/p_aug.mdl", "weapons/aug/aug-fire.wav", 2, 30, 3, 30},
+	{16, "models/p_uzi_akimbo.mdl", "weapons/uzi/uzi-fire.wav", 3, 22, 5, 64},
+	{17, "models/p_skorpion.mdl", "weapons/tmp/fire.wav", 1, 16, 4, 20},
+	{18, "models/p_m82.mdl", "weapons/barrett/fire.wav", 2, 210, 1, 5},
+	{19, "models/p_pdw.mdl", "weapons/pdw/fire.wav", 1, 16, 4, 40},
+	{20, "models/p_spas12.mdl", "weapons/spas12/spas12-fire.wav", 2, 12, 1, 8},
+	{21, "models/p_gold.mdl", "weapons/gold/gold-fire.wav", 3, 37, 2, 16},
+	{22, "models/p_glock22.mdl", "weapons/glock22/glock22-fire.wav", 1, 41, 2, 15},
+	{23, "models/p_ump.mdl", "weapons/ump/ump-fire.wav", 2, 30, 3, 25},
+	{26, "models/p_mossberg.mdl", "weapons/mossberg/fire.wav", 2, 16, 1, 8},
+	{27, "models/p_m16.mdl", "weapons/m16/fire.wav", 2, 40, 3, 18},
+	{28, "models/p_ruger.mdl", "weapons/ruger/fire.wav", 1, 16, 2, 17},
+	{30, "models/p_fnh_akimbo.mdl", "weapons/fnh/fnh-fire.wav", 3, 21, 4, 40},
+	{31, "models/p_bull.mdl", "weapons/bull/fire01.wav", 1, 85, 1, 5},
+	{32, "models/p_m60.mdl", "weapons/m60/m60-fire.wav", 2, 39, 5, 100},
+	{33, "models/p_sawedoff.mdl", "weapons/sawedoff/fire.wav", 2, 23, 1, 2},
+	{36, "models/p_contender.mdl", "weapons/contender/fire.wav", 1, 95, 1, 1},
+	{37, "models/p_skorpion_ak.mdl", "weapons/tmp/fire.wav", 3, 16, 5, 40},
+	{25, "models/p_knife.mdl", "", 0, 30, 0, 0}, // the melee weapons: no rounds, no end
+	{34, "models/p_katana.mdl", "", 0, 45, 0, 0},
+	{35, "models/p_sealknife.mdl", "", 0, 20, 0, 0},
+};
+static const gdweapon_t *WeaponOf(int Id)
+{
+	for (size_t i = 0; i < ARRAYSIZE(s_Weapons); i++)
+		if (s_Weapons[i].Id == Id)
+			return &s_Weapons[i];
+	return NULL;
+}
+
+// The loadouts: [0] the Republic's, [1] the Insurrection's, [2] any other side's. Read as the map starts, their models and sounds
+// precached: msscript_soldier_weapons_msr, _ins, _pro, else the bots' own (tsrp_roambots_msr_weapons, _insurgent_weapons), else these
+static std::vector<int> s_Loadout[3], s_Mags[3]; // the weapons, and each one's spare magazines (the bots' "id:magazines"; 3 when it says none)
+static cvar_t s_Melee = {"msscript_soldier_melee", "25", FCVAR_SERVER}; // the melee weapon after the guns (TS's number: 25 the knife, 34 the katana); 0: the fists
+static cvar_t s_LoadoutCvar[3] = {{"msscript_soldier_weapons_msr", "", FCVAR_SERVER}, {"msscript_soldier_weapons_ins", "", FCVAR_SERVER},
+	{"msscript_soldier_weapons_pro", "22", FCVAR_SERVER}};
+static cvar_t s_Disarm = {"msscript_soldier_disarm", "35", FCVAR_SERVER}; // percent of the near blows of bare hands or a blade that knock its weapon away
+static int LoadoutOf(int Side) { return Side == 1 ? 0 : Side == 2 ? 1 : 2; }
+
+// "id:magazines,id:magazines" (the bots' form) or "id,id": the weapons in it this table has, at most GD_GUNS
+static std::vector<int> ParseLoadout(const std::string &Text, std::vector<int> *pMags = NULL)
+{
+	std::vector<int> List;
+	if (pMags)
+		pMags->clear();
+	for (const char *p = Text.c_str(); *p && List.size() < GD_GUNS;)
+	{
+		while (*p && (*p < '0' || *p > '9'))
+			p++;
+		if (!*p)
+			break;
+		int Id = atoi(p);
+		while (*p >= '0' && *p <= '9')
+			p++;
+		int Mags = 3;
+		if (*p == ':')
+		{
+			Mags = atoi(p + 1);
+			for (p++; *p >= '0' && *p <= '9'; p++)
+				;
+		}
+		if (WeaponOf(Id) && std::find(List.begin(), List.end(), Id) == List.end())
+		{
+			List.push_back(Id);
+			if (pMags)
+				pMags->push_back(Mags < 0 ? 0 : Mags);
+		}
+	}
+	return List;
+}
+
+static void LoadLoadouts()
+{
+	static const char *s_Bots[3] = {"tsrp_roambots_msr_weapons", "tsrp_roambots_insurgent_weapons", NULL};
+	static const char *s_Default[3] = {"5,22", "13,22", "22"};
+	for (int l = 0; l < 3; l++)
+	{
+		std::string Text = CvarText(s_LoadoutCvar[l].name, "");
+		if (Text.empty() && s_Bots[l])
+		{
+			Text = CvarText(s_Bots[l], "");
+			if (Text.empty())
+				Text = CfgValue(GD_BOTSCFG, s_Bots[l]);
+		}
+		s_Loadout[l] = ParseLoadout(Text, &s_Mags[l]);
+		if (s_Loadout[l].empty())
+			s_Loadout[l] = ParseLoadout(s_Default[l], &s_Mags[l]);
+		// the melee weapon after the guns, when the loadout has none and room for it
+		const gdweapon_t *pMelee = WeaponOf((int)CvarNum(s_Melee.name, 25));
+		bool HasMelee = false;
+		for (size_t i = 0; i < s_Loadout[l].size(); i++)
+			HasMelee = HasMelee || WeaponOf(s_Loadout[l][i])->Hands == 0;
+		if (pMelee && pMelee->Hands == 0 && !HasMelee && s_Loadout[l].size() < GD_GUNS)
+		{
+			s_Loadout[l].push_back(pMelee->Id);
+			s_Mags[l].push_back(0);
+		}
+		for (size_t i = 0; i < s_Loadout[l].size(); i++)
+		{
+			const gdweapon_t *pW = WeaponOf(s_Loadout[l][i]);
+			if (FileThere(pW->Model))
+				PRECACHE_MODEL((char *)pW->Model);
+			if (*pW->Sound)
+				PRECACHE_SOUND((char *)pW->Sound);
+		}
+	}
+}
+
+// Its weapons knocked away and lying there, until taken (TS hides a ground weapon that was taken, to bring it back later) or GD_DROP_LIFE
+struct gddropped_t
+{
+	edict_t *pEdict;
+	int Serial;
+	float Until;
+};
+static std::vector<gddropped_t> s_Dropped;
+
+static void DroppedThink()
+{
+	for (size_t i = 0; i < s_Dropped.size(); i++)
+	{
+		gddropped_t &D = s_Dropped[i];
+		bool Here = D.pEdict && !D.pEdict->free && D.pEdict->serialnumber == D.Serial;
+		if (Here && gpGlobals->time < D.Until && !FBitSet(D.pEdict->v.effects, EF_NODRAW))
+			continue;
+		if (Here)
+			SetBits(D.pEdict->v.flags, FL_KILLME);
+		s_Dropped.erase(s_Dropped.begin() + i);
+		i--;
+	}
 }
 
 // A model list of Apollo RP's (arp_h9_models_msr...): folder names under models/player, divided by ; , or spaces. The cvar's value, or arp.cfg's
@@ -371,19 +572,130 @@ static void Disarm(soldier_t &S)
 	S.pGun = NULL;
 }
 
-// The gun in its hand: an entity that follows the body (the client fits the p_ model's bones to the player model's)
+static float Damage(const soldier_t &S); // below, with the guards' damage
+
+// Its side's loadout once; then whenever the weapon in its hands changes, its script is told how to fire it and how to stand
+static void Equip(soldier_t &S, CMSMonster *pBody)
+{
+	if (!S.GunsSet)
+	{
+		S.GunsSet = true;
+		const std::vector<int> &L = s_Loadout[LoadoutOf(S.Side)], &Mags = s_Mags[LoadoutOf(S.Side)];
+		S.nGuns = 0;
+		for (size_t i = 0; i < L.size() && S.nGuns < GD_GUNS; i++)
+		{
+			const gdweapon_t *pL = WeaponOf(L[i]);
+			S.Ammo[S.nGuns] = pL->Hands == 0 ? -1 : pL->Clip * (1 + (i < Mags.size() ? Mags[i] : 3));
+			S.Guns[S.nGuns++] = L[i];
+		}
+		S.Gun = S.nGuns ? 0 : -1;
+	}
+	const gdweapon_t *pW = S.Gun >= 0 && S.Gun < S.nGuns ? WeaponOf(S.Guns[S.Gun]) : NULL;
+	int Id = pW ? pW->Id : 0;
+	if (Id == S.GunShown)
+		return;
+	S.GunShown = Id;
+	if (!pW || pW->Hands == 0)
+	{
+		// its fists, or a blade: the script closes in and strikes; then how (the event sets the fists first)
+		pBody->m_IdleAnim = !pW ? "combat_idle" : pW->Id == 34 ? "katana_idle" : "knife_idle";
+		pBody->CallScriptEvent("h9_unarmed");
+		pBody->SetScriptVar("H9_MELEE_KIND", pW ? 2 : 1);
+		pBody->SetScriptVar("H9_MELEE_ANIM", !pW ? "punchright" : pW->Id == 34 ? "katana1" : "knife1");
+		pBody->SetScriptVar("H9_MELEE_DMG", pW ? Damage(S) : GD_PUNCH);
+		pBody->SetScriptVar("ANIM_IDLE", pBody->m_IdleAnim.c_str());
+		return;
+	}
+	static const char *s_Idle[4] = {"", "idle_onehanded", "idle_twohanded", "idle_akimbo"};
+	static const char *s_Aim[4] = {"", "aim_onehanded", "aim_twohanded", "aim_akimbo"};
+	static const char *s_Shoot[4] = {"", "shoot_onehanded", "shoot_twohanded", "shoot_akimbo_left"};
+	int h = pW->Hands >= 1 && pW->Hands <= 3 ? pW->Hands : 2;
+	pBody->m_IdleAnim = s_Idle[h];
+	pBody->SetScriptVar("H9_GUN_SOUND", pW->Sound);
+	pBody->SetScriptVar("H9_GUN_ROUNDS", pW->Rounds);
+	pBody->SetScriptVar("H9_GUN_IDLE", s_Idle[h]);
+	pBody->SetScriptVar("H9_GUN_AIM", s_Aim[h]);
+	pBody->SetScriptVar("H9_GUN_SHOOT", s_Shoot[h]);
+	pBody->CallScriptEvent("h9_armed");
+}
+
+// The weapon in its hands out of its loadout (knocked away, or out of rounds): the next one in its hands, or its fists
+static void Holster(soldier_t &S)
+{
+	if (S.Gun < 0 || S.Gun >= S.nGuns)
+		return;
+	for (int i = S.Gun; i + 1 < S.nGuns; i++)
+	{
+		S.Guns[i] = S.Guns[i + 1];
+		S.Ammo[i] = S.Ammo[i + 1];
+	}
+	S.nGuns--;
+	S.Gun = S.nGuns > 0 ? 0 : -1;
+}
+
+// Its weapon knocked out of its hands: on the ground for whoever takes it (a ground weapon of TS's, once), and the next of its loadout
+// in its hands, or its bare hands
+static void KnockGun(soldier_t &S, CMSMonster *pBody)
+{
+	if (S.Gun < 0 || S.Gun >= S.nGuns)
+		return;
+	int Id = S.Guns[S.Gun];
+	edict_t *pGround = CREATE_NAMED_ENTITY(ALLOC_STRING("ts_groundweapon"));
+	if (!FNullEnt(pGround) && pGround->pvPrivateData)
+	{
+		KeyValueData kvd;
+		kvd.szClassName = (char *)"ts_groundweapon";
+		kvd.szKeyName = (char *)"tsweaponid";
+		kvd.szValue = (char *)UTIL_VarArgs("%d", Id);
+		kvd.fHandled = FALSE;
+		gpGamedllFuncs->dllapi_table->pfnKeyValue(pGround, &kvd);
+		pGround->v.origin = pBody->pev->origin + Vector(0, 0, 8);
+		gpGamedllFuncs->dllapi_table->pfnSpawn(pGround);
+		pGround->v.velocity = Vector(RANDOM_FLOAT(-90, 90), RANDOM_FLOAT(-90, 90), 160);
+		gddropped_t D = {pGround, pGround->serialnumber, gpGlobals->time + GD_DROP_LIFE};
+		s_Dropped.push_back(D);
+	}
+	Holster(S);
+	EMIT_SOUND_DYN2(pBody->edict(), CHAN_ITEM, "items/9mmclip1.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM);
+	ALERT(at_console, "msscript: soldier #%d is disarmed of TS weapon %d: %s\n", pBody->entindex(), Id, S.Gun >= 0 ? "it takes the next" : "its bare hands");
+}
+
+// A player's blow: his bare hands or a blade from near enough knocks its weapon away now and then, as a melee blow disarms a player
+static void MeleeKnock(soldier_t &S, CMSMonster *pBody, edict_t *pWho)
+{
+	if (S.Gun < 0)
+		return;
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	int Weapon = pReTS && pReTS->version >= 7 && pReTS->GetActiveWeapon ? pReTS->GetActiveWeapon(pWho) : -1;
+	bool Melee = Weapon == 0 || Weapon == 25 || Weapon == 34 || Weapon == 35; // kung fu, the knife, the katana, the seal knife
+	if (!Melee || (pWho->v.origin - pBody->pev->origin).Length() > GD_DISARM_REACH)
+		return;
+	if (RANDOM_FLOAT(0, 100) >= CVAR_GET_FLOAT(s_Disarm.name))
+		return;
+	KnockGun(S, pBody);
+}
+
+// The gun in its hand: an entity that follows the body (the client fits the p_ model's bones to the player model's); and its look ahead
 static void Arm(soldier_t &S, CMSMonster *pBody)
 {
-	bool Want = !s_Gun.empty() && CvarNum("arp_h9_guard_gunmodel", 1) != 0;
+	// a TS player model aims its upper body by the first blend (0 is straight down): it looks ahead
+	pBody->pev->blending[0] = 128;
+	Equip(S, pBody);
+	const gdweapon_t *pW = S.Gun >= 0 && S.Gun < S.nGuns ? WeaponOf(S.Guns[S.Gun]) : NULL;
+	std::string Model = pW ? pW->Model : "";
+	if (pW && !FileThere(pW->Model))
+		Model = s_Gun; // a model the map could not load: the gun of arp_h9_guard_gun
+	bool Want = !Model.empty() && CvarNum("arp_h9_guard_gunmodel", 1) != 0;
 	edict_t *pGun = GunOf(S);
-	if (!Want || (pGun && pGun->v.aiment != pBody->edict()))
+	if (!Want || (pGun && (pGun->v.aiment != pBody->edict() || S.GunModel != Model)))
 		Disarm(S);
 	if (!Want || GunOf(S))
 		return;
 	pGun = CREATE_NAMED_ENTITY(ALLOC_STRING("info_target"));
 	if (FNullEnt(pGun))
 		return;
-	SET_MODEL(pGun, s_Gun.c_str());
+	SET_MODEL(pGun, STRING(ALLOC_STRING(Model.c_str())));
+	S.GunModel = Model;
 	pGun->v.movetype = MOVETYPE_FOLLOW;
 	pGun->v.aiment = pBody->edict();
 	pGun->v.owner = pBody->edict();
@@ -402,9 +714,24 @@ static void Dress(soldier_t &S, CMSMonster *pBody)
 	UTIL_SetSize(pBody->pev, Vector(-16, -16, -GD_MID), Vector(16, 16, GD_MID));
 	pBody->m_DisplayName = SideName(S.Side);
 	pBody->pev->team = S.Side;
+	// its name and its most health for Apollo RP's look-at plaque (ARP_Core H9_PlaqueSoldier); one string a side for the map
+	int k = S.Side >= 1 && S.Side <= 3 ? S.Side : 0;
+	if (!s_Names[k])
+		s_Names[k] = ALLOC_STRING(SideName(S.Side));
+	pBody->pev->netname = s_Names[k];
+	float Most = max((float)pBody->MaxHP(), pBody->pev->health);
+	if (pBody->pev->max_health < Most)
+		pBody->pev->max_health = Most;
 }
 
 static float Damage() { return max(CvarNum("arp_h9_guard_damage", 14), 0.0f); }
+
+// A round of the weapon in its hands: arp_h9_guard_damage is the AK-47's, the others by TS's damage against it
+static float Damage(const soldier_t &S)
+{
+	const gdweapon_t *pW = S.Gun >= 0 && S.Gun < S.nGuns ? WeaponOf(S.Guns[S.Gun]) : NULL;
+	return pW ? Damage() * pW->Damage / 36.0f : Damage();
+}
 
 static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 {
@@ -424,7 +751,7 @@ static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 	pBody->pev->noise1 = s_Mark;
 	pBody->pev->iuser3 = S.Post;
 	pBody->pev->iuser4 = S.Hunted;
-	pBody->SetScriptVar("H9_GUN_DMG", Damage());
+	pBody->SetScriptVar("H9_GUN_DMG", Damage(S));
 	S.Body = pBody;
 	S.Health = pBody->pev->health;
 	S.State = S.Post ? GD_GUARDING : GD_HUNTING;
@@ -437,6 +764,8 @@ static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 	S.nPath = S.AtPath = 0;
 	memset(S.HurtAt, 0, sizeof(S.HurtAt));
 	memset(S.StruckAt, 0, sizeof(S.StruckAt));
+	S.GunsSet = false; // its loadout whole again, after a death
+	S.GunShown = -1;
 	Arm(S, pBody);
 	return true;
 }
@@ -456,6 +785,11 @@ static soldier_t NewSoldier(int Post, int Slot, int Hunted, int Side, const std:
 	S.Home = g_vecZero;
 	S.Yaw = 0;
 	S.Until = S.Since = S.Best = S.Away = S.Health = S.NextAim = S.NextPath = S.LastSaw = S.Company = S.BestWalk = S.BestAt = 0;
+	S.NextLook = 0;
+	S.nGuns = 0;
+	S.Gun = -1;
+	S.GunsSet = false;
+	S.GunShown = -1;
 	S.Target = 0;
 	S.Woke = S.Returning = S.Ended = S.Remove = false;
 	S.Fresh = true;
@@ -486,7 +820,7 @@ static void Remove(soldier_t &S, bool Tell)
 static void RemoveAll()
 {
 	for (size_t i = 0; i < s_Men.size(); i++)
-		Remove(s_Men[i], false);
+		Remove(s_Men[i], !s_Men[i].Remove);
 	s_Men.clear();
 }
 
@@ -700,6 +1034,7 @@ static void Hurt(soldier_t &S, CMSMonster *pBody)
 		return;
 	float Time = gpGlobals->time;
 	S.StruckAt[idx] = Time;
+	MeleeKnock(S, pBody, pWho);
 	if (!MSGuard_MayTell(Time, S.HurtAt[idx], GD_TELL))
 		return;
 	S.HurtAt[idx] = Time;
@@ -844,8 +1179,16 @@ static void Step(soldier_t &S)
 			S.State = GD_DEAD;
 			S.Until = Time + max(CvarNum("arp_h9_guard_respawn", 300), 5.0f);
 		}
-		if (Time < S.Until || (!S.Fresh && Seen(S.Home)) || !Free(S.Home, NULL))
+		if (Time < S.Until || !Free(S.Home, NULL))
 			return;
+		if (!S.Fresh)
+		{
+			if (Time < S.NextLook)
+				return;
+			S.NextLook = Time + GD_LOOK_SEEN;
+			if (Seen(S.Home))
+				return;
+		}
 		if (!Spawn(S, S.Home, S.Yaw))
 			S.Until = Time + 60.0f;
 		return;
@@ -854,14 +1197,20 @@ static void Step(soldier_t &S)
 	Hurt(S, pBody);
 	if (S.State == GD_LEAVING)
 	{
-		if (Time >= S.Until || !Seen(pBody->pev->origin))
+		if (Time >= S.Until)
 			Remove(S, !S.Ended);
+		else if (Time >= S.NextLook)
+		{
+			S.NextLook = Time + GD_LOOK_SEEN;
+			if (!Seen(pBody->pev->origin))
+				Remove(S, !S.Ended);
+		}
 		return;
 	}
 	if (Time < S.NextAim)
 		return;
 	S.NextAim = Time + GD_AIM;
-	pBody->SetScriptVar("H9_GUN_DMG", Damage());
+	pBody->SetScriptVar("H9_GUN_DMG", Damage(S));
 	if (!S.Woke)
 	{
 		S.Woke = true;
@@ -902,6 +1251,7 @@ static void FactionThink(); // FACTION AI, below
 
 void MSGuards_Think()
 {
+	DroppedThink(); // the weapons knocked away
 	FactionThink(); // the faction soldiers, on arp_h9_factionai
 	if (!On())
 	{
@@ -1068,7 +1418,7 @@ static void Adopt(CMSMonster *pBody, const std::string &Model)
 	pBody->pev->iuser3 = -1;
 	pBody->pev->iuser4 = 0;
 	pBody->SetScriptVar("H9_SIDE", Side);
-	pBody->SetScriptVar("H9_GUN_DMG", Damage());
+	pBody->SetScriptVar("H9_GUN_DMG", Damage(S));
 	S.Body = pBody;
 	S.Health = pBody->pev->health;
 	S.State = GD_GUARDING;
@@ -1228,7 +1578,7 @@ static void FreeStep(soldier_t &S, CMSMonster *pBody)
 			Drop(S, pBody, "h9_new_side");
 	}
 	pBody->pev->noise1 = s_Mark;
-	pBody->SetScriptVar("H9_GUN_DMG", Damage());
+	pBody->SetScriptVar("H9_GUN_DMG", Damage(S));
 	edict_t *pLeader = S.Leader ? LivePlayer(S.Leader) : NULL;
 	if (S.Leader && !pLeader) // its leader died or left: it walks about again
 		Order(S, pBody, "free", 0);
@@ -1424,11 +1774,16 @@ void MSGuards_MapStart()
 	s_Ready = s_Was = s_Told = false;
 	s_NextTick = 0;
 	s_Mark = ALLOC_STRING(GD_MARK);
+	s_Dropped.clear();
+	memset(s_Names, 0, sizeof(s_Names));
 	if (g_pfnMSMonsterDied != Died) // pickups.cpp's, set as the map started; lurkers.cpp puts its own before this one later
 	{
 		s_pfnNextDied = g_pfnMSMonsterDied;
 		g_pfnMSMonsterDied = Died;
 	}
+	s_Cvars.clear();
+	if (CvarNum("arp_h9_guards", 1) == 0 && CvarNum("arp_h9_factionai", 1) == 0)
+		return;
 	if (!MSHost_RoleplayMapName(STRING(gpGlobals->mapname)) && MSHost_Mode() != MSMODE_ADVENTURE && CvarNum("arp_h9_guards", 0) == 0 &&
 		CvarNum("arp_h9_factionai", 0) == 0)
 		return;
@@ -1458,6 +1813,7 @@ void MSGuards_MapStart()
 			s_Models[l].push_back(List[i]);
 		}
 	}
+	LoadLoadouts(); // the sides' weapons, their models and sounds
 	std::string Gun = CvarText("arp_h9_guard_gun", "");
 	if (Gun.empty())
 		Gun = ArpCfgValue("arp_h9_guard_gun");
@@ -1468,6 +1824,18 @@ void MSGuards_MapStart()
 		PRECACHE_MODEL((char *)STRING(ALLOC_STRING(Gun.c_str())));
 		s_Gun = Gun;
 	}
+}
+
+// A player left: a newcomer in the slot is nobody's attacker
+void MSGuards_Left(edict_t *pEntity)
+{
+	int idx = pEntity ? ENTINDEX(pEntity) : 0;
+	if (idx < 1 || idx > MAXPLAYERS)
+		return;
+	for (size_t i = 0; i < s_Men.size(); i++)
+		s_Men[i].HurtAt[idx] = s_Men[i].StruckAt[idx] = 0;
+	for (size_t i = 0; i < s_Free.size(); i++)
+		s_Free[i].HurtAt[idx] = s_Free[i].StruckAt[idx] = 0;
 }
 
 void MSGuards_MapEnd()
@@ -1549,26 +1917,38 @@ static void Cmd_Post()
 	}
 }
 
+// Apollo RP counts the hunters it asked for until each is killed or gone: one never made is told gone at once
+static void TellNotMade(int Player, int Side, int Asked, int Made)
+{
+	for (int i = Made; i < Asked; i++)
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_guard_gone %d %d\n", Side, Player));
+}
+
 static void Cmd_Hunt()
 {
 	int Player = atoi(CMD_ARGV(1)), Side = atoi(CMD_ARGV(2)), Count = atoi(CMD_ARGV(3));
 	std::string Model = CMD_ARGV(4);
+	int Asked = min(max(Count, 1), 64); // every one asked for is answered, made or not
 	if (CMD_ARGC() < 5 || !LivePlayer(Player))
 	{
 		SERVER_PRINT("msscript_hunt <living player> <side> <count> <model>\n");
+		if (CMD_ARGC() >= 5)
+			TellNotMade(Player, Side, Asked, 0);
 		return;
 	}
 	if (!On())
 	{
 		SERVER_PRINT("msscript: no hunters: the soldiers are off (arp_h9_guards), or their script was not loaded as the map started\n");
+		TellNotMade(Player, Side, Asked, 0);
 		return;
 	}
 	int Alive = 0;
 	for (size_t i = 0; i < s_Men.size(); i++)
 		Alive += !s_Men[i].Post && !s_Men[i].Remove;
-	Count = min(min(max(Count, 1), GD_HUNT_EACH), GD_HUNT_MAX - Alive);
+	Count = min(min(Asked, GD_HUNT_EACH), GD_HUNT_MAX - Alive);
 	int Made = Count > 0 ? Place(Player, Side, Count, Model) : 0;
-	ALERT(at_console, "msscript: %d of %d hunters of side %d come for %s\n", Made, Count, Side, STRING(INDEXENT(Player)->v.netname));
+	TellNotMade(Player, Side, Asked, Made);
+	ALERT(at_console, "msscript: %d of %d hunters of side %d come for %s\n", Made, Asked, Side, STRING(INDEXENT(Player)->v.netname));
 }
 
 static void Cmd_HuntEnd()
@@ -1585,6 +1965,28 @@ static void Cmd_HuntEnd()
 }
 
 // A round of a soldier's that hit the player it fights (soldier.script): a guard's, a hunter's or a faction soldier's
+// msscript_soldier_fired <soldier> <rounds>: its script fired a burst; out of rounds it puts that weapon away and takes the next
+static void Cmd_Fired()
+{
+	int Me = atoi(CMD_ARGV(1)), Rounds = atoi(CMD_ARGV(2));
+	for (size_t i = 0; i < s_Men.size() + s_Free.size(); i++)
+	{
+		soldier_t &S = i < s_Men.size() ? s_Men[i] : s_Free[i - s_Men.size()];
+		CMSMonster *pBody = BodyOf(S);
+		if (!pBody || pBody->entindex() != Me)
+			continue;
+		if (S.Gun < 0 || S.Gun >= S.nGuns || S.Ammo[S.Gun] < 0)
+			return;
+		S.Ammo[S.Gun] -= max(Rounds, 1);
+		if (S.Ammo[S.Gun] > 0)
+			return;
+		int Id = S.Guns[S.Gun];
+		Holster(S);
+		ALERT(at_console, "msscript: soldier #%d is out of rounds for TS weapon %d: %s\n", Me, Id, S.Gun >= 0 ? "it takes the next" : "its fists");
+		return;
+	}
+}
+
 static void Cmd_Shot()
 {
 	int Me = atoi(CMD_ARGV(1)), Him = atoi(CMD_ARGV(2));
@@ -1601,11 +2003,14 @@ static void Cmd_Shot()
 			return;
 		}
 		bool Plain = CvarNum("arp_h9_guard_damage_mode", 0) == 0;
+		int Melee = CMD_ARGC() > 3 ? atoi(CMD_ARGV(3)) : 0; // 1 its fists, 2 its blade
+		float Dmg = Melee == 1 ? GD_PUNCH : Damage(S);
+		int Type = Melee == 1 ? DMG_CLUB : Melee == 2 ? DMG_SLASH : DMG_BULLET;
 		float Before = pVictim->v.health;
 		if (Plain)
-			MSHost_PlayerHurt(pVictim, pBody->pev, pBody->pev, Damage(), DMG_BULLET);
+			MSHost_PlayerHurt(pVictim, pBody->pev, pBody->pev, Dmg, Type);
 		else
-			MSHost_PlayerTakeDamage(pVictim, pBody->pev, pBody->pev, Damage(), DMG_BULLET);
+			MSHost_PlayerTakeDamage(pVictim, pBody->pev, pBody->pev, Dmg, Type);
 		ALERT(at_console, "msscript: soldier #%d hits %s for %.0f (%s): hp %.0f -> %.0f\n", Me, STRING(pVictim->v.netname), Damage(), Plain ? "a player's shot" : "a monster's blow",
 			  Before, pVictim->v.health);
 		return;
@@ -1690,10 +2095,17 @@ static void Cmd_Guards()
 }
 
 // pickups.cpp: a soldier's body drops nothing
+bool MSCivilians_Is(CMSMonster *pMonster); // civilians.cpp
+
+// A precached model of the side's list (PickModel), for civilians.cpp's citizens
+std::string MSGuards_Model(int Side) { return PickModel(Side, ""); }
+
 bool MSGuards_IsSoldier(CMSMonster *pMonster)
 {
 	if (!pMonster)
 		return false;
+	if (MSCivilians_Is(pMonster)) // a citizen drops nothing either
+		return true;
 	if (pMonster->pev->noise1 && !strcmp(STRING(pMonster->pev->noise1), GD_MARK))
 		return true;
 	// a faction soldier that died before it was taken up (within a second of a map's or a story's spawn)
@@ -1714,4 +2126,9 @@ void MSGuards_Register()
 	REG_SVR_COMMAND("msscript_soldiers_clear", Cmd_SoldiersClear);
 	REG_SVR_COMMAND("msscript_soldier_used", Cmd_SoldierUsed);
 	REG_SVR_COMMAND("msscript_soldier_order", Cmd_SoldierOrder);
+	for (int l = 0; l < 3; l++)
+		CVAR_REGISTER(&s_LoadoutCvar[l]);
+	CVAR_REGISTER(&s_Melee);
+	REG_SVR_COMMAND("msscript_soldier_fired", Cmd_Fired);
+	CVAR_REGISTER(&s_Disarm);
 }

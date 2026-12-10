@@ -112,9 +112,21 @@ What was built:
 - Effects (equip.cpp): damage x the rating's scale x (1 + damage stat), on guns' bullets and melee items' blows, then the
   perks; armour protection x the scale x (1 + protection stat), capped at 90%; regen from armour; the kill perks from
   pickups.cpp's MonsterDied (MSEquip_OnKill).
-- Loot: a monster a player kills drops a rolled piece on 12% of kills, from the drop table, near the killer's power;
-  a chest's weapon or armour is rolled as it is taken (each copy on its own, near the taker's power), so chests and
-  stores (stores.cpp) are unchanged and show the plain kind until then.
+- Loot: a monster a player kills has a rolled piece on 12% of kills, from the drop table, near the killer's power; a strike
+  boss's pieces the same. They go into the killed monster's body (pickups.cpp DropRolled, chests.cpp MSBodies_AddRolled), to
+  be searched for, and only when the body cannot hold them onto the ground as before. A store entry (stores.h msstoreitem_t)
+  has a Roll and a State: a rolled copy is an entry of its own (MSStore_AddRolled, never added to another), the search window
+  gives it as it is (GiveFromChest), and a body that goes before its time leaves it on the ground as it is
+  (MSPickups_PlaceRolled). In Apollo RP's window (arp_h9_gear) the cell shows its grade, perks and condition (its key has the
+  roll and the state); in msscript's own window the plain kind's name until it is taken.
+- Boss loot (msscript_boss_loot, 1): instanced. A strike boss's pieces (BossDrops: the final boss's one for each player, the
+  mini-boss's for its killer) carry their player's userid as an Owner (store entry and pickup_t): another player sees the cell
+  empty, is refused it ("That is another player's") and does not pick it up off the ground; once the owner is not on the
+  server it is anyone's (MSLoot_MayTake). 0: shared, anyone takes any. A kill's rolled piece off an adv_ map has no owner. A chest's plain weapon or armour is
+  rolled as it is taken (each copy on its own, near the taker's power), as before.
+- Sale: a salesman of Apollo RP who buys a weapon buys the gear it became for that weapon's price times its worth
+  (salecalc.h, asked by ARP_NPCs as msscript_gear_worth): the rating's factor, 1 + (rating - 80) / 160 held between 0.6 and
+  2.2, times the condition's, 1 as new to a fifth broken; then his own price as for anything.
 - On the ground (pickups.cpp): the glow shell from Sound up, a dynamic light from Fine up and a 120-unit beam for Prized
   and Singular, the last two re-sent each second; taking one shows "You pick up the Fine AK47 (112)" as a HUD message in
   the tier's colour, the description in the console, and plays the tier's sound.

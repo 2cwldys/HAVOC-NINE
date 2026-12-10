@@ -30,6 +30,8 @@ void MSInvWindow_Kinds(CBasePlayer *pPlayer, const int *pNumbers, int nNumbers);
 void MSInvWindow_Note(CBasePlayer *pPlayer, const char *pszText);
 void MSPickups_AnnounceRolled(CBasePlayer *pPlayer, const msitemkind_t *pKind, unsigned Roll);
 void MSPickups_ChestFood(msstore_t *pStore);
+bool MSPickups_PlaceRolled(const char *pszKind, unsigned Roll, unsigned State, const Vector &Origin, int Owner); // pickups.cpp
+bool MSLoot_MayTake(int Owner, CBasePlayer *pPlayer); // pickups.cpp: a boss's piece that is another player's (msscript_boss_loot 1) is not his
 
 #define SEARCH_OPEN 1
 #define SEARCH_SLOTS 2
@@ -174,10 +176,14 @@ static void SendSlots(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStor
 	int Numbers[SEARCH_CELLS_MAX], Counts[SEARCH_CELLS_MAX];
 	for (int i = 0; i < Win.Cells; i++)
 	{
-		const msitemkind_t *pKind = i < pStore->Items.size() && pStore->Items[i].Count > 0 ? MSItem_Kind(pStore->Items[i].Kind) : NULL;
-		// in Apollo RP's window an item has Apollo RP's number, which it tells the window itself
+		// another player's piece (msscript_boss_loot 1) is an empty cell to him
+		const bool Mine = i < pStore->Items.size() && MSLoot_MayTake(pStore->Items[i].Owner, pPlayer);
+		const msitemkind_t *pKind = Mine && pStore->Items[i].Count > 0 ? MSItem_Kind(pStore->Items[i].Kind) : NULL;
+		// in Apollo RP's window an item has Apollo RP's number, which it tells the window itself (a rolled copy's key has its roll and
+		// state, so the window shows its grade, perks and condition)
 		if (pKind && pPlayer->m_GearLinked)
-			Numbers[i] = MSGear_Ask(UTIL_VarArgs("arp_h9_gear_kind %d \"%s\"", pPlayer->entindex(), MSGear_Key(const_cast<msitemkind_t *>(pKind)->Script).c_str()));
+			Numbers[i] = MSGear_Ask(UTIL_VarArgs("arp_h9_gear_kind %d \"%s\"", pPlayer->entindex(),
+				MSGear_Key(const_cast<msitemkind_t *>(pKind)->Script, pStore->Items[i].Roll, pStore->Items[i].State).c_str()));
 		else
 			Numbers[i] = pKind && pKind->Number < 1024 ? pKind->Number : 0;
 		Counts[i] = Numbers[i] ? min(pStore->Items[i].Count, 32767) : 0;
@@ -230,10 +236,19 @@ void MSChests_Close(CBasePlayer *pPlayer, int Reason)
 		pVendor->CallScriptEvent(Callback + "_done");
 }
 
-// Items out of a chest into the character's cells: a weapon or armour that rolls (rolls.h) is rolled as it is taken, each
-// copy on its own near the player's power level, and said in its tier's colour; anything else as MSInv_Give. How many fit
-static int GiveFromChest(CBasePlayer *pPlayer, const msitemkind_t *pKind, const char *pszKind, int Count)
+// Items out of a chest into the character's cells: a rolled copy (the store entry's Roll and State) as it is, said in its tier's
+// colour; a weapon or armour that rolls (rolls.h) is rolled as it is taken, each copy on its own near the player's power level;
+// anything else as MSInv_Give. How many fit
+static int GiveFromChest(CBasePlayer *pPlayer, const msitemkind_t *pKind, const char *pszKind, int Count, unsigned Roll = 0, unsigned State = 0)
 {
+	if (Roll || State)
+	{
+		if (Count < 1 || MSInv_GiveRolled(pPlayer, pszKind, Roll, State) < 0)
+			return 0;
+		if (Roll)
+			MSPickups_AnnounceRolled(pPlayer, pKind, Roll);
+		return 1;
+	}
 	if (!MSRoll_Rollable(pKind))
 		return MSInv_Give(pPlayer, pszKind, Count);
 	int Got = 0;
@@ -255,10 +270,10 @@ static void GiveAll(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor
 	for (int i = 0; i < pStore->Items.size(); i++)
 	{
 		msstoreitem_t &Item = pStore->Items[i];
-		const msitemkind_t *pKind = Item.Count > 0 ? MSItem_Kind(Item.Kind) : NULL;
+		const msitemkind_t *pKind = Item.Count > 0 && MSLoot_MayTake(Item.Owner, pPlayer) ? MSItem_Kind(Item.Kind) : NULL;
 		if (!pKind)
 			continue;
-		int n = GiveFromChest(pPlayer, pKind, Item.Kind, Item.Count);
+		int n = GiveFromChest(pPlayer, pKind, Item.Kind, Item.Count, Item.Roll, Item.State);
 		Full = Full || n < Item.Count;
 		if (!n)
 			continue;
@@ -426,6 +441,11 @@ void MSChests_Command(CBasePlayer *pPlayer)
 	int Cell = atoi(CMD_ARGV(3));
 	msstoreitem_t *pItem = Cell >= 0 && Cell < Win.Cells && Cell < pStore->Items.size() ? &pStore->Items[Cell] : NULL;
 	const msitemkind_t *pKind = pItem && pItem->Count > 0 ? MSItem_Kind(pItem->Kind) : NULL;
+	if (pKind && !MSLoot_MayTake(pItem->Owner, pPlayer))
+	{
+		Note(pPlayer, "That is another player's.");
+		return;
+	}
 	if (!pKind)
 	{
 		Note(pPlayer, "That cell is empty.");
@@ -436,7 +456,7 @@ void MSChests_Command(CBasePlayer *pPlayer)
 		Note(pPlayer, "There are not that many.");
 		return;
 	}
-	int Got = GiveFromChest(pPlayer, pKind, pItem->Kind, Want);
+	int Got = GiveFromChest(pPlayer, pKind, pItem->Kind, Want, pItem->Roll, pItem->State);
 	if (!Got)
 	{
 		Note(pPlayer, "Your inventory is full.");
@@ -697,7 +717,9 @@ static void Forget(body_t &B)
 	msstore_t *pStore = MSStore_Get(Name);
 	if (pStore && B.Died > 0 && !B.Going)
 		for (int i = 0; i < pStore->Items.size(); i++)
-			if (pStore->Items[i].Count > 0)
+			if (pStore->Items[i].Count > 0 && (pStore->Items[i].Roll || pStore->Items[i].State))
+				MSPickups_PlaceRolled(pStore->Items[i].Kind, pStore->Items[i].Roll, pStore->Items[i].State, B.Origin + Vector(0, 0, 16), pStore->Items[i].Owner);
+			else if (pStore->Items[i].Count > 0)
 				MSPickups_Place(pStore->Items[i].Kind, pStore->Items[i].Count, B.Origin + Vector(0, 0, 16));
 	MSStore_Deactivate(Name);
 	B.pEdict = NULL;
@@ -759,6 +781,14 @@ bool MSBodies_Add(CMSMonster *pMonster, const char *pszItem, int Count)
 {
 	msstring Why;
 	return BodyOf(pMonster, false) && MSStore_AddItem(MSStore_Create(StoreName(pMonster->edict())), pszItem, Count, Why);
+}
+
+// A kill's rolled piece of gear, into the body as it is (its roll and state; a cell of its own in the search window), Owner's alone
+// when not 0 (a userid: a boss's piece, msscript_boss_loot 1). False when it cannot lie there
+bool MSBodies_AddRolled(CMSMonster *pMonster, const char *pszItem, unsigned Roll, unsigned State, int Owner)
+{
+	msstring Why;
+	return BodyOf(pMonster, false) && MSStore_AddRolled(MSStore_Create(StoreName(pMonster->edict())), pszItem, Roll, State, Why, Owner);
 }
 
 // The body this player looks at, within reach and in sight, that they may search; one that holds something first

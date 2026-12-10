@@ -10,6 +10,7 @@
 #include "hitline.h"
 #include "travelrules.h"
 #include "guards_calc.h"
+#include "salecalc.h"
 #include "../host/msscript_sounds.h"
 
 static inline bool MSSelfTest_Near(float a, float b) { return fabs(a - b) < 0.0005f; }
@@ -19,6 +20,7 @@ static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
 	char What[256];
 	MSTravel_SelfTest(Check); // the exits' vote and light (travelrules.h)
 	MSGuard_SelfTest(Check);  // the soldiers' foes, chase, posts and models (guards_calc.h)
+	MSSale_SelfTest(Check);   // what a salesman pays for gear by its rating and condition (salecalc.h)
 #define MSST_NUM(got, want, text)                                                                                       \
 	do                                                                                                                  \
 	{                                                                                                                   \

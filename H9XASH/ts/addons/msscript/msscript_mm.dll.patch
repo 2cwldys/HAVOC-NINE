@@ -143,6 +143,60 @@ History
     msscript_soldier_order makes it follow a player (put behind him when farther than arp_h9_factionai_follow_far or out of his sight
     for 6 s), stay, walk about again, disengage or engage. msscript_soldier and msscript_soldiers_clear make and remove them; the cvar
     msscript_soldiers_alive counts the living of each side. msscript_guards lists them, with where each stands. guards_calc.h: the count's text and the group's
-    places, with their checks. plugin\pickups.cpp: a map's msscript_side key; a faction soldier killed before it is taken up drops nothing either. The msscript_mm.dll beside this note is this build.
+    places, with their checks. plugin\pickups.cpp: a map's msscript_side key; a faction soldier killed before it is taken up drops nothing either. 
 
     msscript_mm.dll MD5 : ab8e3cd725bf3a3c44afb13030207822
+
+23. Faction AI review fixes, the soldiers' plaque, Martial Arts on roleplay maps (2026-12-09, after item 22)
+
+    plugin\guards.cpp: msscript_hunt answers for every hunter Apollo RP asked for: one it does not make (no room, no unseen floor, the
+    soldiers off, a cap) is told gone at once (arp_h9_guard_gone), and hunters removed when arp_h9_guards goes to 0 are told gone, so a
+    wave can always be beaten. A dead guard waiting to come back, and a soldier walking off, ask whether anybody sees it once a second,
+    not every step. The cvars are looked up once each. The soldiers' scripts, models and gun are not precached when Apollo RP has both
+    arp_h9_guards and arp_h9_factionai at 0. A player who leaves is nobody's attacker any more (plugin.cpp's ClientDisconnect). Every
+    soldier carries its side's name in netname and its most health in max_health, for Apollo RP's look-at plaque.
+    plugin\martial.cpp: the Martial Arts level unlocks the bare hands' moves on roleplay maps too (Apollo RP's characters are the
+    adventure's), not on adventure maps alone.
+    plugin\guards.cpp, scripts\h9\soldier.script: a soldier carries its side's loadout (msscript_soldier_weapons_msr, _ins, _pro, else the
+    bots' tsrp_roambots_msr_weapons and _insurgent_weapons), each weapon with TS's model, sound and damage (arp_h9_guard_damage is the
+    AK-47's round), its own burst and stance (one-handed, two-handed, a pair); the models and sounds are precached as the map starts. A near
+    blow of a player's bare hands or blade knocks the weapon away now and then (msscript_soldier_disarm, 35 percent): a ts_groundweapon
+    lies there for two minutes or until taken, the soldier takes the next, and with none left it punches (msscript_guard_shot's third
+    word). It looks ahead (the first blend 128), not at the floor. plugin\pickups.cpp: a kill's special and heavy ammo goes into the
+    body, to be searched for, off an adventure map; thrown up from it only when the body cannot hold it.
+    Each gun carries its TS magazine times one plus the loadout's spare magazines; the script tells each burst (msscript_soldier_fired),
+    and a soldier out of rounds puts the gun away and takes the next: the rifle, the pistol, a blade (msscript_soldier_melee, 25 the
+    combat knife), its fists; a blade strikes with knife1 or katana1 by TS's damage. plugin\civilians.cpp (new), scripts\h9\civilian.script
+    (new): Apollo RP's arp_h9_civilians citizens on foot walk the map's roam spots (tsrp_roamspots_<map>.cfg) in the Proletarians'
+    models, stop, talk when two meet, run from a blow, a hostile monster or a shot near them, come where nobody sees them; hurting
+    one angers the Proletarians' soldiers (arp_h9_guard_hurt 3); killing one is arp_h9_civilian_killed <x> <y> <z> <killer>, which Apollo RP
+    takes as a Proletarian bot's death (the town holder's bounty, an innocent for its members); they drop nothing.
+    msscript_civilians lists them.
+
+    msscript_mm.dll MD5 : ce805652de2f69875a575fb954734aef
+
+24. Rolled gear in the bodies, and what a salesman pays for it (2026-12-09, after item 23)
+
+    src\monsters\stores.h, stores.cpp: a store's entry keeps a rolled copy's roll and state (its wear and attachments); a rolled copy is an
+    entry of its own (MSStore_AddRolled) and is never added to another. plugin\chests.cpp: a body holds rolled gear (MSBodies_AddRolled);
+    the search window gives it as it is, with its grade, perks and condition (in Apollo RP's window its cell shows them: its key has the
+    roll and the state); a body that goes before its time leaves it on the ground as it is. plugin\pickups.cpp: the rolled piece a kill
+    has (now and then off an adventure map, a strike boss's on one) goes into the killed monster's body, to be searched for, and onto the
+    ground only when the body cannot hold it. plugin\salecalc.h (new), gearshare.cpp: msscript_gear_worth "key" answers what a piece of
+    gear is worth against the plain item, in thousandths: its rating's factor (1 + (rating - 80) / 160, from 0.6 to 2.2) times its
+    condition's (1 as new, a fifth broken); Apollo RP's salesmen (ARP_NPCs) pay a weapon's price times it, then their own price. The
+    checks are in the self test (selftest.h).
+
+    msscript_mm.dll MD5 : 801d6312bff8012d290fcd22a1bd0c86
+
+25. Instanced or shared boss loot (2026-12-09, after item 24)
+
+    plugin\pickups.cpp, chests.cpp, src\monsters\stores.h, stores.cpp: msscript_boss_loot (default 1) decides a strike boss's gear. 1
+    instanced: the final boss's pieces (one for each player, rated for that player) lie in its body each its player's alone, and the
+    mini-boss's piece is its killer's. A store entry and a piece on the ground carry their owner's userid: another player sees the cell
+    empty in the search window (msscript's and Apollo RP's), is refused it ("That is another player's"), takes nothing of it with all,
+    and does not pick it up off the ground (a body that went before its time leaves it there, still its owner's). A piece whose owner
+    left the server is anyone's. 0 shared: anyone takes any piece. A kill's occasional rolled piece off an adventure map is anyone's
+    either way. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : 4462da78c58c1d4cd4e001d7647621ba

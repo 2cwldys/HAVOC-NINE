@@ -41,6 +41,9 @@ bool MSChests_UseCloses(CBasePlayer *pPlayer);
 void MSBodies_Use(CBasePlayer *pPlayer, const Vector &Eyes); // chests.cpp: what dead monsters carried
 bool MSBodies_Died(CMSMonster *pMonster);
 bool MSBodies_Add(CMSMonster *pMonster, const char *pszItem, int Count);
+bool MSBodies_AddRolled(CMSMonster *pMonster, const char *pszItem, unsigned Roll, unsigned State, int Owner);
+int MSLoot_OwnerFor(CBasePlayer *pPlayer);			  // below: a boss's piece for this player is his alone (msscript_boss_loot 1)
+bool MSLoot_MayTake(int Owner, CBasePlayer *pPlayer); // and who may take one
 int MSAmmo_KindOf(CMSMonster *pMonster); // ammo.cpp: 0 fodder, 1 tough, 2 boss
 extern DLL_GLOBAL bool g_fInPrecache;
 
@@ -56,6 +59,7 @@ struct pickup_t
 	int Count;
 	unsigned Roll; // a rolled copy's (rolls.h; Count 1), 0: plain
 	unsigned State; // its wear and attachments (inventory.h MSSTATE_*; Count 1)
+	int Owner;		// the only player who may take it while it lies here (MSLoot_MayTake): his userid; 0 anyone
 	float NoPickupUntil; // for its dropper, a moment after the drop
 	int Dropper;
 	int Spot; // the map's spot it lies on, or -1
@@ -264,6 +268,7 @@ static pickup_t *NewPickup(const char *pszKind, int Count, const Vector &Origin,
 	p->Count = Roll ? 1 : Count;
 	p->Roll = Roll;
 	p->State = 0;
+	p->Owner = 0;
 	p->NoPickupUntil = 0;
 	p->Dropper = 0;
 	p->Spot = -1;
@@ -275,24 +280,33 @@ static pickup_t *NewPickup(const char *pszKind, int Count, const Vector &Origin,
 
 static bool Gone(pickup_t &p) { return !p.pEdict || p.pEdict->free || p.pEdict->pvPrivateData != p.pPrivate || (p.pEdict->v.flags & FL_KILLME); }
 
-// A rolled piece of gear of this kind thrown up from a body, rated near the player's power level
-static void DropRolled(CMSMonster *pMonster, const char *pszDrop, CBasePlayer *pFor, const Vector &Velocity)
+// A rolled piece of gear of this kind, rated near the player's power level: in the killed monster's body, to be searched for (the
+// search window gives it with its roll); thrown up from the body only when the body cannot hold it
+// Owner: the only player who may take it (MSLoot_OwnerFor), 0 anyone
+static void DropRolled(CMSMonster *pMonster, const char *pszDrop, CBasePlayer *pFor, const Vector &Velocity, int Owner = 0)
 {
 	const msitemkind_t *pKind = pszDrop ? MSItem_Kind(pszDrop) : NULL;
 	unsigned Roll = pKind ? MSRoll_New(pKind, MSRoll_Power(pFor)) : 0;
-	if (Roll && NewPickup(pszDrop, 1, pMonster->pev->origin + Vector(0, 0, 16), Velocity, Roll))
-		ALERT(at_console, "msscript: %s drops a %s (rating %d) for %s\n", pMonster->DisplayName(), MSRoll_Name(pKind, Roll).c_str(),
-			  MSRoll_Rating(pKind, Roll), STRING(pFor->pev->netname));
+	if (!Roll)
+		return;
+	bool InBody = MSBodies_AddRolled(pMonster, pszDrop, Roll, 0, Owner);
+	pickup_t *p = InBody ? NULL : NewPickup(pszDrop, 1, pMonster->pev->origin + Vector(0, 0, 16), Velocity, Roll);
+	if (p)
+		p->Owner = Owner;
+	if (InBody || p)
+		ALERT(at_console, "msscript: %s %s a %s (rating %d) for %s\n", pMonster->DisplayName(), InBody ? "has on the body" : "drops",
+			  MSRoll_Name(pKind, Roll).c_str(), MSRoll_Rating(pKind, Roll), STRING(pFor->pev->netname));
 }
 
 // A strike boss's gear (strike.cpp's info_ms_boss), on an adventure map, where an ordinary kill drops none: a mini-boss
 // (final 0) one rolled piece for its killer; the final boss one for each player in the adventure, each rated by that
-// player's power, thrown around the body
+// player's power, all in its body (DropRolled; thrown around it only when the body cannot hold them). With msscript_boss_loot 1
+// (instanced) each piece is its player's alone, the mini-boss's its killer's; 0 (shared): anyone takes any
 static void BossDrops(CMSMonster *pMonster, CBasePlayer *pKiller)
 {
 	int Boss = MSStrike_BossKind(pMonster);
 	if (Boss == 0)
-		DropRolled(pMonster, MSRoll_PickDropKind(), pKiller, Vector(RANDOM_FLOAT(-50, 50), RANDOM_FLOAT(-50, 50), 180));
+		DropRolled(pMonster, MSRoll_PickDropKind(), pKiller, Vector(RANDOM_FLOAT(-50, 50), RANDOM_FLOAT(-50, 50), 180), MSLoot_OwnerFor(pKiller));
 	if (Boss != 1)
 		return;
 	int n = 0;
@@ -303,14 +317,38 @@ static void BossDrops(CMSMonster *pMonster, CBasePlayer *pKiller)
 		if (!pPlayer || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT) || pPlayer->m_CharacterState != CHARSTATE_LOADED)
 			continue;
 		float Yaw = (n++ * 77.0f) * (M_PI / 180.0f); // spread round the body, so the drops do not lie on one another
-		DropRolled(pMonster, MSRoll_PickDropKind(), pPlayer, Vector(cos(Yaw) * 110, sin(Yaw) * 110, 200));
+		DropRolled(pMonster, MSRoll_PickDropKind(), pPlayer, Vector(cos(Yaw) * 110, sin(Yaw) * 110, 200), MSLoot_OwnerFor(pPlayer));
 	}
 }
 
 // Ship fuel (items/ship_fuel), in the body: seldom, and sometimes several canisters. msscript_fuel scales the chances (100 as
 // below, 0 never). Nothing where Apollo RP is not on the map: MSStore_AddItem leaves it out
 static cvar_t s_Fuel = {"msscript_fuel", "100", FCVAR_SERVER};
-void MSPickups_RegisterFuel() { CVAR_REGISTER(&s_Fuel); } // plugin.cpp
+// A strike boss's gear (BossDrops): 1 instanced, each piece its player's alone (the final boss's one for each player, the mini-boss's
+// its killer's); 0 shared, anyone takes any. Registered with msscript_fuel
+static cvar_t s_BossLoot = {"msscript_boss_loot", "1", FCVAR_SERVER};
+void MSPickups_RegisterFuel() // plugin.cpp
+{
+	CVAR_REGISTER(&s_Fuel);
+	CVAR_REGISTER(&s_BossLoot);
+}
+
+// The owner of a boss's piece for this player: his userid with msscript_boss_loot 1, so a new player in his slot is not him; 0 anyone
+int MSLoot_OwnerFor(CBasePlayer *pPlayer) { return s_BossLoot.value != 0 && pPlayer ? GETPLAYERUSERID(pPlayer->edict()) : 0; }
+
+// Whether this player may take a piece that is Owner's (a userid; 0 anyone's): its owner, or anyone once he is not on the server
+bool MSLoot_MayTake(int Owner, CBasePlayer *pPlayer)
+{
+	if (Owner <= 0 || (pPlayer && GETPLAYERUSERID(pPlayer->edict()) == Owner))
+		return true;
+	for (int idx = 1; idx <= gpGlobals->maxClients; idx++)
+	{
+		edict_t *pEdict = INDEXENT(idx);
+		if (pEdict && !pEdict->free && (pEdict->v.flags & FL_CLIENT) && GETPLAYERUSERID(pEdict) == Owner)
+			return false;
+	}
+	return true;
+}
 static void FuelDrop(CMSMonster *pMonster)
 {
 	static const int s_Chance[3] = {4, 10, 60}; // percent of kills: fodder, tough, boss (MSAmmo_KindOf)
@@ -360,8 +398,8 @@ void MSPickups_ChestFood(msstore_t *pStore)
 }
 
 // A monster a player killed: the killer's perks and super, a strike boss's gear, a health item now and then (difficulty.cpp),
-// and ammo for the special and heavy slots (ammo.cpp on an adv_ map; else the item drops at the end: special one kill in
-// four, heavy one in ten). Off an adv_ map a kill still drops rolled gear now and then (rolls.cpp's MSRoll_PickDrop)
+// and ammo for the special and heavy slots (ammo.cpp on an adv_ map; else the item goes into the body at the end: special one kill in
+// four, heavy one in ten). Off an adv_ map a kill still has rolled gear now and then (rolls.cpp's MSRoll_PickDrop), in its body
 extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
 void MSGore_Died(CMSMonster *pMonster); // gore.cpp
 bool MSGuards_IsSoldier(CMSMonster *pMonster); // guards.cpp: Apollo RP's soldiers drop nothing and give the killer nothing
@@ -374,7 +412,7 @@ static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 	if (!pevAttacker || !(pevAttacker->flags & FL_CLIENT))
 		return;
 	// The killer's rolled gear's perks (equip.cpp), then on an adv_ map a strike boss's gear; elsewhere now and then a
-	// rolled piece of gear (rolls.cpp's drop table), rated near the killer's power level
+	// rolled piece of gear (rolls.cpp's drop table), rated near the killer's power level: in the body (DropRolled)
 	CBaseEntity *pKiller = pevAttacker->pContainingEntity ? (CBaseEntity *)MSHost_Private(pevAttacker->pContainingEntity) : NULL;
 	bool Adventure = MSHost_Mode() == MSMODE_ADVENTURE; // an adv_ map: a kill drops no gear (below)
 	if (pKiller && pKiller->IsPlayer())
@@ -412,8 +450,12 @@ static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 	} Drops[] = {{"ammo_special", 25, 6, 12}, {"ammo_heavy", 10, 30, 60}};
 	for (int i = 0; i < 2; i++)
 		if (RANDOM_LONG(1, 100) <= Drops[i].Chance)
-			NewPickup(Drops[i].Kind, RANDOM_LONG(Drops[i].Least, Drops[i].Most), pMonster->pev->origin + Vector(0, 0, 16),
-					  Vector(RANDOM_FLOAT(-60, 60), RANDOM_FLOAT(-60, 60), 160));
+		{
+			// in the body, to be searched for; thrown up from it only when the body cannot hold it
+			int Count = RANDOM_LONG(Drops[i].Least, Drops[i].Most);
+			if (!First || !MSBodies_Add(pMonster, Drops[i].Kind, Count))
+				NewPickup(Drops[i].Kind, Count, pMonster->pev->origin + Vector(0, 0, 16), Vector(RANDOM_FLOAT(-60, 60), RANDOM_FLOAT(-60, 60), 160));
+		}
 }
 
 // A spot's item or monster, now
@@ -603,6 +645,11 @@ static void Take(pickup_t *p, CBasePlayer *pPlayer)
 {
 	edict_t *pEdict = pPlayer->edict();
 	const msitemkind_t *pKind = MSItem_Kind(p->Kind);
+	if (!MSLoot_MayTake(p->Owner, pPlayer))
+	{
+		MSEventLog_Notice(pEdict, MSLOG_UNABLE, "That is another player's");
+		return;
+	}
 	if (p->Roll || p->State)
 	{
 		if (!pKind || MSInv_GiveRolled(pPlayer, p->Kind, p->Roll, p->State) < 0)
@@ -652,7 +699,10 @@ bool MSPickups_Touch(edict_t *pTouched, edict_t *pOther)
 		return true;
 	s_NextHint[idx] = gpGlobals->time + 3.0f;
 	const msitemkind_t *pKind = MSItem_Kind(p->Kind);
-	if (pKind)
+	CBasePlayer *pToucher = Taker(pOther);
+	if (pKind && !MSLoot_MayTake(p->Owner, pToucher))
+		CLIENT_PRINTF(pOther, print_center, UTIL_VarArgs("%s: another player's\n", MSRoll_Name(pKind, p->Roll).c_str()));
+	else if (pKind)
 		CLIENT_PRINTF(pOther, print_center, p->Count > 1 ? UTIL_VarArgs("%d %s: USE to pick up\n", p->Count, NameOf(pKind)) : UTIL_VarArgs("%s: USE to pick up\n", MSRoll_Name(pKind, p->Roll).c_str()));
 	return true;
 }
@@ -681,7 +731,7 @@ void MSPickups_Frame()
 		for (int i = 0; i < MAX_PICKUPS; i++)
 		{
 			pickup_t &p = s_Pickups[i];
-			if (!p.pEdict || Gone(p) || (idx == p.Dropper && gpGlobals->time < p.NoPickupUntil))
+			if (!p.pEdict || Gone(p) || (idx == p.Dropper && gpGlobals->time < p.NoPickupUntil) || !MSLoot_MayTake(p.Owner, pPlayer))
 				continue;
 			Vector To = p.pEdict->v.origin + Vector(0, 0, 4) - Eyes;
 			float Dist = To.Length();
@@ -710,6 +760,15 @@ void MSPickups_Frame()
 bool MSPickups_Place(const char *pszKind, int Count, const Vector &Origin)
 {
 	return NewPickup(pszKind, Count, Origin, Vector(0, 0, 120)) != NULL;
+}
+
+// chests.cpp: a rolled copy left in a body that went before its time, as it is, and still its owner's alone (0 anyone's)
+bool MSPickups_PlaceRolled(const char *pszKind, unsigned Roll, unsigned State, const Vector &Origin, int Owner)
+{
+	pickup_t *p = NewPickup(pszKind, 1, Origin, Vector(0, 0, 120), Roll);
+	if (p)
+		p->State = State, p->Owner = Owner;
+	return p != NULL;
 }
 
 // "h9inv drop <cell> <count>": the items fall in front of the player

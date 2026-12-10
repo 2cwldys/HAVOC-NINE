@@ -110,6 +110,10 @@ void MSSalesmen_Register(); // salesmen.cpp: Apollo RP's salesmen, alive
 void MSSalesmen_MapStart();
 void MSSalesmen_MapEnd();
 void MSSalesmen_Think();
+void MSCivilians_Register(); // civilians.cpp: citizens on foot
+void MSCivilians_MapStart();
+void MSCivilians_MapEnd();
+void MSCivilians_Think();
 void MSQuests_MapStart();
 void MSQuests_MapEnd();
 void MSQuests_Think();
@@ -147,6 +151,7 @@ void MSGuards_Register(); // guards.cpp: Apollo RP's soldiers, guards at posts a
 void MSGuards_MapStart();
 void MSGuards_MapEnd();
 void MSGuards_Think();
+void MSGuards_Left(edict_t *pEntity);
 void MSBotFoes_MapStart(); // botfoes.cpp: the monsters RCBot's bots fight
 void MSBotFoes_Think();
 void MSStructures_MapStart(); // structures.cpp: the turrets monsters go for
@@ -234,6 +239,7 @@ static int Spawn(edict_t *pent)
 		MSShield_MapStart(); // MSShield and the break's sound (shield.cpp)
 		MSLurk_MapStart(STRING(gpGlobals->mapname)); // the map's dark spots (lurkers.cpp), after the mode is decided
 		MSGuards_MapStart(); // the soldier's script, the sides' models and the gun (guards.cpp), after pickups.cpp's death hook
+		MSCivilians_MapStart(); // the citizens' script and roam spots (civilians.cpp), after the Proletarians' models
 		MSBotFoes_MapStart(); // botfoes.cpp
 		MSPlace_MapStart(); // place.cpp
 		MSStructures_MapStart(); // structures.cpp
@@ -263,6 +269,7 @@ static void ServerDeactivate()
 	MSStrike_MapEnd(); // strike.cpp
 	MSQuests_MapEnd(); // quests.cpp
 	MSSalesmen_MapEnd(); // salesmen.cpp
+	MSCivilians_MapEnd(); // civilians.cpp
 	MSGuards_MapEnd(); // guards.cpp
 	MSShield_MapEnd(); // shield.cpp
 	MapEnd();
@@ -452,6 +459,7 @@ static void ClientDisconnect(edict_t *pEntity)
 	MSStrike_Left(pEntity);
 	MSDialog_Left(pEntity);
 	MSQuests_Left(pEntity);
+	MSGuards_Left(pEntity); // guards.cpp
 	MSTravel_Left(pEntity);
 	MSAmmo_Left(pEntity);
 	MSShield_Left(pEntity);
@@ -519,6 +527,7 @@ static void StartFrame()
 		MSStrike_Think(); // after death.cpp's, as a respawn is placed (strike.cpp)
 		MSQuests_Think(); // quests.cpp, and the conversations
 		MSSalesmen_Think(); // salesmen.cpp
+		MSCivilians_Think(); // civilians.cpp
 		MSTravel_Think(); // after both: an arrival is placed last (travel.cpp)
 		MSAmmo_Think(); // ammo.cpp
 		MSLurk_Think(); // lurkers.cpp
@@ -856,6 +865,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSDialog_Register(); // dialog.cpp
 	MSQuests_Register(); // msscript_stories, msscript_story (quests.cpp)
 	MSSalesmen_Register(); // msscript_salesmen (salesmen.cpp)
+	MSCivilians_Register(); // msscript_civilians (civilians.cpp)
 	MSTravel_Register(); // msscript_travel, msscript_exits (travel.cpp)
 	MSAmmo_Register(); // msscript_ammo (ammo.cpp)
 	MSCharWin_Attach(); // the cvar msscript_classes (charwindow.cpp)

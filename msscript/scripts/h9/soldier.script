@@ -7,7 +7,9 @@
 //any other player the AI would take (one who struck him, one an ally pointed at). Leaving his post or the chase is npcatk_clear_targets; going home
 //is base_monster_shared's NPC_RETURN_HOME, to NPC_HOME_LOC, which the plugin keeps at his post.
 //
-//The gun: in sight of his target and with no wall between, he stands, faces him and fires a burst of SHOT_ROUNDS, once every SHOT_FREQ seconds.
+//The gun: in sight of his target and with no wall between, he stands, faces him and fires a burst, once every SHOT_FREQ seconds. The weapon is his
+//side's loadout's (guards.cpp Equip, h9_armed): its sound H9_GUN_SOUND, its burst H9_GUN_ROUNDS, its stance H9_GUN_IDLE, H9_GUN_AIM, H9_GUN_SHOOT.
+//Knocked out of his hands by a near blow of bare hands or a blade, he takes the next; with none left he fights with his fists (h9_unarmed).
 //A round that hits a player is the plugin's (servercmd msscript_guard_shot <soldier> <player>): it hurts him by arp_h9_guard_damage, the way
 //arp_h9_guard_damage_mode says. A round that hits a monster is dodamage here, of H9_GUN_DMG (the same cvar, set by the plugin).
 #scope server
@@ -39,6 +41,12 @@
 	setvard RETALIATE_CHANCE 100
 	setvard H9_FOE none
 	setvard H9_GUN_DMG 14
+	setvard H9_GUN_SOUND SOUND_SHOT
+	setvard H9_GUN_ROUNDS SHOT_ROUNDS
+	setvard H9_GUN_IDLE idle_twohanded
+	setvard H9_GUN_AIM aim_twohanded
+	setvard H9_GUN_SHOOT shoot_twohanded
+	setvard H9_ARMED 1
 	setvard SHOT_READY 1
 }
 
@@ -87,11 +95,64 @@
 
 { npcatk_clear_targets
 	setvard NPC_NO_MOVE 0
-	setidleanim idle_twohanded
+	setidleanim ANIM_IDLE
+}
+
+//The plugin: a weapon in his hands (its variables are set)
+{ h9_armed
+	setvard H9_ARMED 1
+	setvard NPC_NO_ATTACK 1
+	setvard MOVE_RANGE SHOT_STANDOFF
+	setvard ATTACK_MOVERANGE SHOT_STANDOFF
+	setvard ATTACK_RANGE 64
+	setvard ATTACK_HITRANGE 96
+	setvard ANIM_ATTACK H9_GUN_SHOOT
+	setvard ANIM_IDLE H9_GUN_IDLE
+	setidleanim H9_GUN_IDLE
+}
+
+//The plugin: no gun left: his blade (H9_MELEE_KIND 2, the plugin sets it after this) or his fists (1): he closes in and strikes
+{ h9_unarmed
+	setvard H9_ARMED 0
+	setvard NPC_NO_ATTACK 0
+	setvard NPC_NO_MOVE 0
+	setvard MOVE_RANGE 48
+	setvard ATTACK_MOVERANGE 48
+	setvard ATTACK_RANGE 64
+	setvard ATTACK_HITRANGE 90
+	setvard ANIM_ATTACK punchright
+	setvard ANIM_IDLE combat_idle
+	setidleanim combat_idle
+	setvard H9_MELEE_KIND 1
+	setvard H9_MELEE_ANIM punchright
+	setvard H9_MELEE_DMG 12
+}
+
+//A punch: left or right, its blow a moment into it (a player model has no events for it)
+{ npc_selectattack
+	if !H9_ARMED
+	local L_SIDE $rand(1,2)
+	if ( L_SIDE == 1 ) setvard ANIM_ATTACK punchleft
+	if ( L_SIDE == 2 ) setvard ANIM_ATTACK punchright
+	if ( H9_MELEE_KIND == 2 ) setvard ANIM_ATTACK H9_MELEE_ANIM
+	callevent 0.25 h9_punch_hit
+}
+
+{ h9_punch_hit
+	if !H9_ARMED
+	if $get(ent_me,isalive)
+	if NPCATK_TARGET isnot unset
+	if $get(NPCATK_TARGET,isalive)
+	if $get(NPCATK_TARGET,range) < ATTACK_HITRANGE
+	if ( $get(NPCATK_TARGET,isplayer) ) servercmd msscript_guard_shot $get(ent_me,index) $get(NPCATK_TARGET,index) H9_MELEE_KIND
+	if !$get(NPCATK_TARGET,isplayer)
+	if ( H9_MELEE_KIND == 2 ) dodamage NPCATK_TARGET direct H9_MELEE_DMG 100% ent_me slash
+	if ( H9_MELEE_KIND != 2 ) dodamage NPCATK_TARGET direct H9_MELEE_DMG 100% ent_me blunt
 }
 
 //THE BURST. npc_targetsighted comes every think while the target is in sight
 { npc_targetsighted
+	if H9_ARMED
 	if SHOT_READY
 	if $get(ent_me,isalive)
 	if $get(PARAM1,isalive)
@@ -102,10 +163,11 @@
 	local L_TRACE $get_traceline(SHOT_FROM,SHOT_AT,worldonly)
 	if $dist(L_TRACE,SHOT_AT) < 16
 	setvard SHOT_READY 0
-	setvard SHOTS_LEFT SHOT_ROUNDS
+	setvard SHOTS_LEFT H9_GUN_ROUNDS
+	servercmd msscript_soldier_fired $get(ent_me,index) H9_GUN_ROUNDS
 	setvard NPC_NO_MOVE 1
 	setmovedest SHOT_TARGET 9999
-	setidleanim aim_twohanded
+	setidleanim H9_GUN_AIM
 	callevent SHOT_FREQ shot_ready
 	callevent SHOT_BURST shot_done
 	callevent shot_round
@@ -122,14 +184,15 @@
 }
 
 { shot_round
+	if H9_ARMED
 	if SHOTS_LEFT > 0
 	if $get(ent_me,isalive)
 	add SHOTS_LEFT -1
 	if ( SHOTS_LEFT > 0 ) callevent SHOT_GAP shot_round
 	if $get(SHOT_TARGET,isalive)
 	setmovedest SHOT_TARGET 9999
-	playanim once shoot_twohanded
-	playsound game.sound.weapon game.sound.maxvol SOUND_SHOT
+	playanim once H9_GUN_SHOOT
+	playsound game.sound.weapon game.sound.maxvol H9_GUN_SOUND
 	effect glow ent_me (255,210,120) 40 0.1 0.05
 	callevent shot_aim
 	local L_TRACE $get_traceline(SHOT_FROM,SHOT_AT,worldonly)
@@ -154,6 +217,8 @@
 
 { shot_done
 	setvard NPC_NO_MOVE 0
+	if H9_ARMED
+	setidleanim H9_GUN_IDLE
 }
 
 { shot_ready

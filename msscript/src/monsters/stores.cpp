@@ -1,6 +1,6 @@
 // msscript: Classic's stores, as Store.cpp keeps them (CStore::m_gStores: by name, an item added again adds to its count).
-// Ours, host-free (see stores.h). Only what a chest needs is kept of an entry: its kind and how many; prices, sell
-// ratios and bundles are a vendor's, later
+// Ours, host-free (see stores.h). Only what a chest needs is kept of an entry: its kind and how many, and a rolled copy's roll
+// and state (an entry of its own); prices, sell ratios and bundles are a vendor's, later
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -55,7 +55,7 @@ bool MSStore_AddItem(msstore_t *pStore, const char *pszItem, int Count, msstring
 		return true;
 	pStore->Changes++;
 	for (int i = 0; i < pStore->Items.size(); i++)
-		if (!stricmp(pStore->Items[i].Kind, const_cast<msitemkind_t *>(pKind)->Script.c_str()))
+		if (!pStore->Items[i].Roll && !pStore->Items[i].State && !pStore->Items[i].Owner && !stricmp(pStore->Items[i].Kind, const_cast<msitemkind_t *>(pKind)->Script.c_str()))
 		{
 			pStore->Items[i].Count += Count;
 			return true;
@@ -63,6 +63,31 @@ bool MSStore_AddItem(msstore_t *pStore, const char *pszItem, int Count, msstring
 	msstoreitem_t Item;
 	Item.Kind = const_cast<msitemkind_t *>(pKind)->Script;
 	Item.Count = Count;
+	Item.Roll = Item.State = 0;
+	Item.Owner = 0;
+	pStore->Items.add(Item);
+	return true;
+}
+
+bool MSStore_AddRolled(msstore_t *pStore, const char *pszItem, unsigned Roll, unsigned State, msstring &Why, int Owner)
+{
+	if (!Roll && !State && !Owner)
+		return MSStore_AddItem(pStore, pszItem, 1, Why);
+	if (!pStore || !pszItem)
+		return false;
+	const msitemkind_t *pKind = MSItem_Kind(pszItem);
+	if (!pKind)
+	{
+		Why = msstring("non-existant item ") + pszItem;
+		return false;
+	}
+	pStore->Changes++;
+	msstoreitem_t Item;
+	Item.Kind = const_cast<msitemkind_t *>(pKind)->Script;
+	Item.Count = 1;
+	Item.Roll = Roll;
+	Item.State = State;
+	Item.Owner = Owner;
 	pStore->Items.add(Item);
 	return true;
 }

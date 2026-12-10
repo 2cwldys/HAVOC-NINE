@@ -23,6 +23,8 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "gearshare.h"
+#include "salecalc.h"
+static_assert(MSSALE_PLAIN_RATING == MSROLL_PLAIN_RATING && MSSALE_WEAR_STEPS == MSSTATE_WEAR_MAX, "salecalc.h names rolls.h's and inventory.h's numbers");
 
 CBaseEntity *MSHost_Entity(int idx);
 bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said);
@@ -566,6 +568,20 @@ static void Cmd_Repair()
 	msstring Name = MSRoll_Name(MSItem_Kind(pPlayer->m_Inventory[Cell].Kind), pPlayer->m_Inventory[Cell].Roll);
 	Answer(UTIL_VarArgs("0 You repair the %s: condition %d%%.", Name.c_str(), MSState_Condition(State)));
 }
+// "msscript_gear_worth "key"" (ARP_NPCs, a salesman who buys gear): what the item is worth against the plain item it is, by its
+// rating and its condition (salecalc.h), in thousandths: "1000" plain and as new; "" no gear of ours
+static void Cmd_Worth()
+{
+	gearitem_t Item;
+	const msitemkind_t *pKind = CMD_ARGC() >= 2 && ReadKey(CMD_ARGV(1), Item) ? MSItem_Kind(Item.Kind) : NULL;
+	if (!pKind)
+	{
+		Answer("");
+		return;
+	}
+	const int Rating = Item.Roll ? MSRoll_Rating(pKind, Item.Roll) : MSROLL_PLAIN_RATING;
+	Answer(UTIL_VarArgs("%d", (int)(MSSale_Worth(Rating, (int)MSSTATE_WEAR(Item.State)) * 1000.0f + 0.5f)));
+}
 // "msscript_gear_wear P cell steps": a test
 static void Cmd_Wear()
 {
@@ -670,6 +686,7 @@ void MSGear_Register()
 	REG_SVR_COMMAND("msscript_gear_throw", Cmd_Throw);
 	REG_SVR_COMMAND("msscript_gear_repair", Cmd_Repair);
 	REG_SVR_COMMAND("msscript_gear_wear", Cmd_Wear);
+	REG_SVR_COMMAND("msscript_gear_worth", Cmd_Worth);
 	REG_SVR_COMMAND("msscript_wallet", Cmd_Wallet);
 	REG_SVR_COMMAND("msscript_gear_show", Cmd_Show);
 	g_pfnMSGearGive = Give;
