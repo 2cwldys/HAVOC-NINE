@@ -251,7 +251,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 113
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 115
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -599,6 +599,9 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     ARP_H9Gate: the gate of a city into the         arp_h9_gate (0; arp.cfg 1),             0: no gate
     adventure matches (docs\ARP_GATE.txt)           arp_h9_gate_wait (10)                   the seconds to stand still
                                                     arp_h9_logoff_spot (0; arp.cfg 1)       0: no return to the log-off place
+    ARP_H9Tags: players tagged to a leader go with   arp_h9_tags (0; arp.cfg 1),             0: no tags
+    him through gates and transporters              arp_h9_tags_max (7),                    players tagged to one leader
+    (docs\ARP_TAGS.txt)                             arp_h9_tags_ask (30)                    seconds the question waits
     ARP_H9SpawnGuard: nobody can hurt a player who   arp_h9_spawnprotect (0; arp.cfg 15)    0: no protection
     has just come into the world
     ARP_H9Anim: the arm raised for menus and the     arp_h9_wrist (0; arp.cfg 1)            0: no such moves
@@ -616,7 +619,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
  THE SETTINGS BEHIND THESE SWITCHES. configs\arp\arp.cfg says above each what it does; COMMANDS.txt has them too.
     Ships: arp_h9_ships_announce, arp_h9_ships_autostash, arp_h9_ships_clear, arp_h9_ships_deed_fee, arp_h9_ships_flight, arp_h9_ships_fuel_price, arp_h9_ships_fuel_unit,
     arp_h9_ships_impound, arp_h9_ships_near, arp_h9_ships_recall_fee, arp_h9_ships_recall_wait, arp_h9_ships_return, arp_h9_ships_room_wait, arp_h9_ships_scuttle, arp_h9_ships_scuttle_pct,
-    arp_h9_ships_scuttle_scrap, arp_h9_ships_smuggle, arp_h9_ships_travel, arp_h9_ships_trip_fuel, arp_h9_ships_trip_wait.
+    arp_h9_ships_scuttle_scrap, arp_h9_ships_smuggle, arp_h9_ships_travel, arp_h9_ships_trip_fuel, arp_h9_ships_trip_wait, arp_h9_ships_cruise,
+    arp_h9_ships_ambience.
     Factions and banks: arp_h9_bank_window, arp_h9_faction_models, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
     Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_innocent, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
     arp_h9_ranks_wanted, arp_h9_ranks_window.

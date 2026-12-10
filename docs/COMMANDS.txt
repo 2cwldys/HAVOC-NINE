@@ -2827,6 +2827,14 @@
    arp_h9_ships_trip_fuel  (cvar, default 20; configs\arp\arp.cfg)
    arp_h9_ships_trip_wait  (cvar, default 10; configs\arp\arp.cfg)
        Fuel for a trip, and the seconds from "Leave" to the departure.
+   arp_h9_ships_cruise  (cvar, plugin default 0; configs\arp\arp.cfg ships "30")
+       A flight through open space: for so many seconds the engines burn, the ship shakes a little and the stars rush past, and no map
+       changes. At its end the thrusters cut out with a jolt, and the ship lands (the one map change, or the other server), goes into an
+       orbit, or waits over an adventure (of this game, or the server Join random found); there "Transporter: beam down" at the terminal
+       takes everybody down. A ship at a port of this game takes off into open space first and flies on from there. "Stop" during the
+       cruise drops out of it. 0: trips go at once, as before.
+   arp_h9_ships_ambience  (cvar, plugin default 0; configs\arp\arp.cfg ships "25")
+       The quiet air of open space aboard (sound\h9\space_ambience.wav), everywhere on the open-space map: its volume in percent. 0: none.
    arp_h9_ships_return  (cvar, default 30; configs\arp\arp.cfg)
        "Return to ship" in /menu, and /ship: the seconds somebody stands still before the transporter takes him up to his ship, or that of his crew. The ship has to be in
        orbit of this server; from an adventure map it can be anywhere in space. Whoever moves starts again. At a spacedock it is 5 seconds. 0: only at a spacedock.
@@ -2842,6 +2850,16 @@
        still for arp_h9_ships_return seconds as for "Return to ship", and his game goes there. He comes out at the gate's [arrive] spot if he returns to the server that sent him.
    arp_h9_gate_wait  (cvar, plugin default 10; configs\arp\arp.cfg ships "10")
        The seconds he stands still in the transporter's light before his game leaves. Whoever moves stays.
+       The gate's window: "Join random" (an open adventure server listed on havoc9.org, dedicated servers first, never a test map; none open or no answer: a random
+       adventure map in his own game) and "Adventure" (the maps, to pick one). The ship terminal has "Join random adventure" too (ARP_H9Ships).
+   arp_h9_tags  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: tags (ARP_H9Tags, docs\ARP_TAGS.txt). The use key on a player has "Tag to go with you"; with his yes he goes with you through the gate, by a ship's
+       transporter and through the exits of an adventure, and the others of the group see a small purple arrow over him. Either side untags with the use key,
+       with no question. The Republic and the Insurrection never go together, nor two sides at war. 0: no tags.
+   arp_h9_tags_max  (cvar, plugin default 7; configs\arp\arp.cfg ships "7")
+       Players tagged to one leader: 7, eight with him.
+   arp_h9_tags_ask  (cvar, plugin default 30; configs\arp\arp.cfg ships "30")
+       The seconds the question "go with them?" waits for an answer.
    arp_h9_logoff_spot  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: a character that logs off alive keeps the place it stood at (data\arp_h9_spot.txt, 7 days), and the next time it comes into play on that map it is put back
        there, a few seconds after the game has placed it. Not when it died, went through the gate, or comes with a ship (aboard, or the transporter), which have their
@@ -4233,6 +4251,36 @@
                                  the link's state for the main menu, and the
                                  site it talks to: set by the engine,
                                  read-only
+ cl_h9_updatecheck 0|1           the main menu's Update Game (1): in a game
+                                 linked to a havoc9.org account, H9XASH asks
+                                 havoc9.org which build it publishes when the
+                                 menu opens, then every 10 minutes at most
+                                 (a minute after a failure): Up to Date
+                                 (grey) when it is this game's build, Update
+                                 Game with a waving hand when it is another,
+                                 Unreachable (grey) when havoc9.org did not
+                                 answer. Not linked: Link to Update (grey),
+                                 nothing asked. 0 asks nothing: Updates Off.
+                                 Saved. cl_h9_site applies
+ h9_update_check [open]          the command behind it; the menu runs it
+                                 (open when it opens: after a failure it
+                                 asks again at once)
+ h9_update game|hd|both          close the game and update it with the game
+                                 folder's updater (updater\h9xash-update.exe,
+                                 which every update keeps current, else
+                                 H9XASH-Updater.exe): the game alone, the HD
+                                 textures alone, or both; the updater starts
+                                 the game again. With neither in the folder
+                                 it starts nothing and the menu says so in
+                                 red for a few seconds
+ _h9upd, _h9upd_build, _h9upd_have, _h9upd_msg, _h9upd_msgn
+                                 the update check for the main menu: empty
+                                 not asked, 0 up to date, 1 an update is out,
+                                 2 havoc9.org not reached, 3 the check is
+                                 off; the published build, this game's build
+                                 (in the menu's bottom right corner), why the
+                                 last h9_update did not start and how many
+                                 times: set by the engine, read-only
  listmasters                     the server lists the Internet tab asks
                                  (docs\NETWORKING.txt)
  h9_autoconfig 0|1               on a server running H9XASH: run the map's

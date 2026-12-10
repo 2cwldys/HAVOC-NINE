@@ -52,6 +52,15 @@
 #define SH_DBAYS 16          // the most bays of another map that are known here
 #define BEAM_SECONDS 5       // how long he stands still at a spacedock before the transporter takes him up
 #define BEAM_SOUND "tsm_tpad/hum.wav"
+#define CUT_SOUND "h9/ship_cutoff.wav"      // the thrusters cut out at the end of a cruise (modelling\make-ship-sounds.py)
+#define AMB_SOUND "h9/space_ambience.wav"   // the quiet air of open space aboard, everywhere on that map (the same script)
+#define CRUISE_POWER 60      // the engines through a cruise: their sound and the ship's shake (h9_ship_engines 0-100)
+#define COURSE_WAIT 180      // seconds the course a take-off brought into open space waits for its pilot to be aboard
+#define COURSE_PORT 1        // the course: a port of this game, where it lands
+#define COURSE_ADV 2         // an adventure map of this game, over which it waits
+#define COURSE_RANDOM 3      // an adventure server Join random found, over which it waits
+#define OVER_ADV 1           // the ship waits over an adventure map of this game
+#define OVER_SRV 2           // over an adventure server, by its address
 
 #define DOES_SELL 1
 #define DOES_DOCK 2
@@ -86,6 +95,7 @@ new p_Travel
 new p_TripFuel
 new p_TripWait
 new p_Return
+new p_Cruise                                     // arp_h9_ships_cruise: the seconds of a flight through open space, 0 none
 new p_Smuggle
 new p_Impound
 
@@ -266,6 +276,8 @@ new bool:g_Pad                                   // ports.ini has a [transporter
 new Float:g_PadAt[3]
 new Float:g_PadAngle
 new bool:g_BeamSound
+new bool:g_CutSound                              // the thrusters' cut-out sound is precached
+new g_MsgShake
 new g_NetOut                                     // since when an answer is waited for
 new g_NetNext
 new g_NetTries
@@ -274,6 +286,14 @@ new bool:g_NetSeen                               // it has come
 new g_FEnt                                       // the ship has left in the books: what still stands here
 new g_PortAt                                     // when the register is told of this map again
 new g_MsgGo
+
+// Join random (the terminal's "Join random adventure"): what havoc9.org said is open, and the server picked
+new bool:g_RAsk[MAX_PLAYERS + 1]
+new Array:g_ROpen[MAX_PLAYERS + 1]                // "address|name|map" of dedicated servers
+new Array:g_ROwn[MAX_PLAYERS + 1]                 // and of games players run on their own PCs
+new g_RAddr[MAX_PLAYERS + 1][32]
+new g_RName[MAX_PLAYERS + 1][40]
+new g_RMap[MAX_PLAYERS + 1][33]
 new Array:g_Coming                               // the ships that bring people
 new Array:g_ComeLeft                             // how many of them have not arrived yet, and until when they can
 new Array:g_ComeEnd
@@ -307,6 +327,29 @@ new g_FOldMap[32]
 new g_FOldBay
 new g_FFuel
 new g_FFee
+new g_FCruise                                    // the cruise through open space ends then (unix time), 0: none
+new g_CruiseLen                                  // and lasts so long
+new bool:g_FPaid                                 // the trip's fuel was paid when the ship took off (a course flown on in open space)
+new bool:g_FRandom                               // the trip is Join random's: over that adventure server at its end
+new g_FRandAddr[32]
+new g_FRandName[40]
+new bool:g_FOverDown                             // the "trip" is the transporter down to the place the ship waits over
+new g_FCourseKind                                // from a port of this game: COURSE_*, flown on once the ship is in open space
+new g_FCourse[32]
+// over a place it cannot land at, in this game's open space, after a cruise
+new g_OverShip
+new g_OverKind
+new g_OverTo[32]
+new g_OverName[40]
+new g_OverHostAt                                 // the player whose game this is goes down then, after the others
+// the course a take-off brought into open space (the trip file), until its pilot is aboard
+new g_CShip
+new g_CKind
+new g_CTo[32]
+new g_CPilot[36]
+new g_CAddr[32]
+new g_CName[40]
+new g_CEnd
 new g_AShip                                      // the ship that came to this map with people aboard; in open space, the one that is placed
 new g_AEnd
 new bool:g_ASaid
@@ -395,7 +438,11 @@ enum
 	A_IMPOUND,
 	A_RELEASE,
 	A_FAROFF,
-	A_FAROFF_YES
+	A_FAROFF_YES,
+	A_FLY_RANDOM,
+	A_RANDOM_YES,
+	A_OVER_DOWN,
+	A_OVER_DOWN_YES
 }
 
 enum
@@ -441,6 +488,22 @@ public sh_native_filter(const name[],index,trap)
 	return PLUGIN_CONTINUE
 }
 
+// Open space has its quiet air everywhere on the map (arp_h9_ships_ambience: its volume in percent, 0 none). It is an ambient sound
+// given out while the map loads, so every game that joins later hears it too, looped by the sound's own cue point.
+ambience_make()
+{
+	new map[32],vol = h9_cfg_num("arp_h9_ships_ambience",0)
+	get_mapname(map,charsmax(map))
+	if(vol <= 0 || !equali(map,SH_SPACE) || !file_exists("sound/" + AMB_SOUND,true))
+		return
+	precache_sound(AMB_SOUND)
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+	if(!ent)
+		return
+	set_pev(ent,pev_classname,"arp_space_ambience")
+	engfunc(EngFunc_EmitAmbientSound,ent,Float:{0.0,0.0,0.0},AMB_SOUND,floatclamp(float(vol) / 100.0,0.01,1.0),ATTN_NONE,SND_SPAWNING,PITCH_NORM)
+}
+
 public plugin_precache()
 {
 	arpvgui_precache()
@@ -452,6 +515,12 @@ public plugin_precache()
 	g_BeamSound = file_exists("sound/" + BEAM_SOUND,true) != 0
 	if(g_BeamSound)
 		precache_sound(BEAM_SOUND)
+	if(h9_cfg_num("arp_h9_ships_cruise",0) > 0 && file_exists("sound/" + CUT_SOUND,true))
+	{
+		precache_sound(CUT_SOUND)
+		g_CutSound = true
+	}
+	ambience_make()
 	for(new p;p < g_PNum;p++)
 		if(g_PModel[p][0])
 		{
@@ -500,6 +569,8 @@ public ARP_Init()
 	p_TripFuel = register_cvar("arp_h9_ships_trip_fuel","20")
 	p_TripWait = register_cvar("arp_h9_ships_trip_wait","10")
 	p_Return = register_cvar("arp_h9_ships_return","30")
+	p_Cruise = register_cvar("arp_h9_ships_cruise","0")
+	register_cvar("arp_h9_ships_ambience","0")
 	p_Smuggle = register_cvar("arp_h9_ships_smuggle","1")
 	p_Impound = register_cvar("arp_h9_ships_impound","25000")
 
@@ -599,6 +670,12 @@ public plugin_init()
 	register_clcmd("arp_ship_scuttle","CmdText")
 	register_srvcmd("arp_h9_ships_list","CmdList")
 	g_MsgGo = engfunc(EngFunc_RegUserMsg,"H9Go",-1)
+	g_MsgShake = get_user_msgid("ScreenShake")
+	for(new r = 1;r <= MAX_PLAYERS;r++)
+	{
+		g_ROpen[r] = ArrayCreate(112)
+		g_ROwn[r] = ArrayCreate(112)
+	}
 
 	register_touch("func_door","player","TouchDoor")
 	register_touch("func_door_rotating","player","TouchDoor")
@@ -2271,6 +2348,10 @@ menu_act(id,act,arg)
 			menu_fly_yes(id)
 		}
 		case A_FLY_YES: do_fly(id)
+		case A_FLY_RANDOM: do_random(id)
+		case A_RANDOM_YES: do_random_go(id)
+		case A_OVER_DOWN: menu_over_down(id)
+		case A_OVER_DOWN_YES: over_down_begin(id)
 		case A_FLY_STOP: do_fly_stop(id)
 		case A_UP_YES: beam_begin(id)
 		case A_NET: net_ask(id)
@@ -6336,6 +6417,9 @@ public TripScan()
 		map_title(file,d[D_TITLE],charsmax(d[D_TITLE]))
 		if(equali(file,"adv_",4))
 		{
+			// a test map is no adventure to fly to
+			if(containi(file,"test") != -1)
+				continue
 			d[D_ADV] = 1
 			ArrayPushArray(g_Dests,d)
 		}
@@ -6577,10 +6661,17 @@ menu_fly(id)
 	menu_line("Fuel: %d of %d. A trip takes %d.",sh[S_FUEL],sh[S_KIND] < 0 ? 0 : g_KTank[sh[S_KIND]],trip_fuel())
 	if(g_FShip == sh[S_NUM])
 	{
+		if(g_FCruise)
+			menu_line("Under way: %d seconds left.",max(0,g_FCruise - get_systime()))
 		menu_gap()
-		menu_row(id,may_fly && !g_FGo ? A_FLY_STOP : A_NONE,0,"Stop: do not leave")
+		menu_row(id,may_fly && !g_FGo ? A_FLY_STOP : A_NONE,0,g_FCruise ? "Stop: drop out of the cruise" : "Stop: do not leave")
 		menu_show(id,"arpship.fly","Ship terminal")
 		return
+	}
+	if(g_Space && g_OverShip == sh[S_NUM])
+	{
+		menu_line("Over: %s",g_OverName)
+		menu_row(id,may_fly && !g_FShip ? A_OVER_DOWN : A_NONE,0,"Transporter: beam down to %s",g_OverName)
 	}
 
 	new bool:maps = travel_on(),bool:net = net_on()
@@ -6603,6 +6694,8 @@ menu_fly(id)
 		if(!maps && !space)
 			menu_row(id,go && fuel ? A_NET_SPACE : A_NONE,0,"Fly to open space")
 	}
+	if(maps || net)
+		menu_row(id,go ? A_FLY_RANDOM : A_NONE,0,"Join random adventure")
 	if(maps || !net)
 	{
 		go = go && maps
@@ -6649,6 +6742,218 @@ trip_people(ent,&other)
 	return n
 }
 
+// ---- Join random
+
+// How many people are aboard, with those tagged to him (ARP_H9Tags) wherever they are on the map
+random_party(id,const sh[SHIP],list[MAX_PLAYERS],&n)
+{
+	new Float:lo[3],Float:hi[3],ent = sh[S_ENT]
+	n = 0
+	if(ent && pev_valid(ent))
+	{
+		pev(ent,pev_absmin,lo)
+		pev(ent,pev_absmax,hi)
+	}
+	new bool:tags = is_plugin_loaded("ARP_H9Tags.amxx",true) >= 0
+	for(new p = 1;p <= MAX_PLAYERS && n < MAX_PLAYERS;p++)
+	{
+		if(!is_user_alive(p) || is_user_bot(p))
+			continue
+		new bool:with = p == id || (ent && pev_valid(ent) && inside(p,lo,hi))
+		if(!with && tags && callfunc_begin("H9Tags_LeaderOf","ARP_H9Tags.amxx") == 1)
+		{
+			callfunc_push_int(p)
+			with = callfunc_end() == id
+		}
+		if(with)
+			list[n++] = p
+	}
+}
+
+// havoc9.org is asked which adventure servers are open; without ARP_H9Central, a flight to an adventure map of this game at random
+do_random(id)
+{
+	new sh[SHIP],i = at_terminal(id,sh)
+	if(i < 0 || !may(id,sh,RIGHT_LAUNCH))
+		return
+	if(g_FShip || g_RAsk[id])
+	{
+		say(id,"One moment.")
+		return
+	}
+
+	new list[MAX_PLAYERS],n
+	random_party(id,sh,list,n)
+	ArrayClear(g_ROpen[id])
+	ArrayClear(g_ROwn[id])
+	if(net_on() && is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Adventures","ARP_H9Central.amxx") == 1)
+	{
+		g_RAsk[id] = true
+		say(id,"Finding an open adventure...")
+		callfunc_push_int(id)
+		callfunc_push_int(max(1,n))
+		callfunc_push_int(1)
+		callfunc_end()
+		return
+	}
+	random_local(id)
+}
+
+public H9Adv_Begin(id)
+{
+	if(id >= 1 && id <= MAX_PLAYERS && g_ROpen[id])
+	{
+		ArrayClear(g_ROpen[id])
+		ArrayClear(g_ROwn[id])
+	}
+}
+
+public H9Adv_Add(id,const address[],const name[],const map[],const n[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_RAsk[id] || !address[0])
+		return
+	new line[112]
+	formatex(line,charsmax(line),"%s|%s|%s",address,name[0] ? name : address,map)
+	ArrayPushString(n[2] ? g_ROwn[id] : g_ROpen[id],line)
+}
+
+public H9Adv_End(id,code)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_RAsk[id])
+		return
+	g_RAsk[id] = false
+	if(!is_user_alive(id))
+		return
+
+	new Array:list = ArraySize(g_ROpen[id]) ? g_ROpen[id] : g_ROwn[id],count = ArraySize(list)
+	if(code != 200 || !count)
+	{
+		say(id,code != 200 ? "HAVOC 9 does not answer: a random adventure of this game." : "No adventure server is open now: a random adventure of this game.")
+		random_local(id)
+		return
+	}
+
+	new line[112],part[40],rest[112]
+	ArrayGetString(list,random(count),line,charsmax(line))
+	strtok(line,g_RAddr[id],charsmax(g_RAddr[]),rest,charsmax(rest),'|',1)
+	strtok(rest,part,charsmax(part),line,charsmax(line),'|',1)
+	copy(g_RName[id],charsmax(g_RName[]),part)
+	copy(g_RMap[id],charsmax(g_RMap[]),line)
+	menu_random(id)
+}
+
+menu_random(id)
+{
+	new sh[SHIP],i = at_terminal(id,sh),title[40],list[MAX_PLAYERS],n
+	if(i < 0)
+		return
+	map_title(g_RMap[id],title,charsmax(title))
+	random_party(id,sh,list,n)
+	menu_begin(id,sh[S_NAME])
+	menu_line("Join random: %s",g_RName[id])
+	menu_line("Adventure: %s",title)
+	menu_line("Going: %d (aboard, and tagged to you)",n)
+	if(random_flies())
+		menu_line(g_Space ? "It flies there through open space (%d s); the transporter takes you down." : "It takes off and flies there (%d s); the transporter takes you down.",cruise_secs())
+	else
+		menu_line("The ship stays here. No fuel is used.")
+	menu_gap()
+	menu_row(id,A_RANDOM_YES,0,"Go")
+	menu_row(id,A_FLY,0,"Back")
+	menu_show(id,"arpship.random",sh[S_NAME])
+}
+
+// Everybody aboard, and those tagged to him, go to that server; the ship stays where it is
+do_random_go(id)
+{
+	new sh[SHIP],i = at_terminal(id,sh),list[MAX_PLAYERS],n
+	if(i < 0 || !may(id,sh,RIGHT_LAUNCH) || !g_RAddr[id][0])
+		return
+	if(random_flies())
+	{
+		random_trip(id,i,sh)
+		return
+	}
+	random_party(id,sh,list,n)
+	ship_news(sh,"%s takes everybody aboard to %s.",sh[S_NAME],g_RName[id])
+	log_amx("[ARP] ships: %N joins %s (%s) with %d",id,g_RName[id],g_RAddr[id],n)
+	for(new k;k < n;k++)
+		game_to(list[k],g_RAddr[id],g_RName[id])
+	g_RAddr[id][0] = 0
+}
+
+// With cruises the ship flies to the server Join random found: from open space, or from a port of this game by taking off first.
+// From a dedicated server's port it sends everybody at once, as without cruises.
+bool:random_flies()
+	return cruise_secs() > 0 && (g_Space || travel_on())
+
+random_trip(id,i,const sh[SHIP])
+{
+	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
+	{
+		say(id,"%s cannot leave now.",sh[S_NAME])
+		return
+	}
+	if(sh[S_FUEL] < trip_fuel())
+	{
+		say(id,"A trip takes %d fuel. %s has %d.",trip_fuel(),sh[S_NAME],sh[S_FUEL])
+		return
+	}
+
+	net_end()
+	g_FTow = false
+	g_FUp = false
+	copy(g_FRandAddr,charsmax(g_FRandAddr),g_RAddr[id])
+	copy(g_FRandName,charsmax(g_FRandName),g_RName[id])
+	g_FDest = -1
+	if(g_Space)
+	{
+		g_FRandom = true
+		g_FTo[0] = 0
+	}
+	else
+	{
+		// a port of this game: it takes off into open space first, and the course flies on from there
+		g_FCourseKind = COURSE_RANDOM
+		copy(g_FTo,charsmax(g_FTo),SH_SPACE)
+		if(!trip_place(sh))
+		{
+			net_end()
+			say(id,"%s cannot take off from here.",sh[S_NAME])
+			return
+		}
+	}
+	new wait = max(1,get_pcvar_num(p_TripWait))
+	g_FShip = sh[S_NUM]
+	g_FPilot = get_user_userid(id)
+	g_FAt = get_systime() + wait
+	g_FGo = 0
+	ArraySetCell(g_Ships,i,WHY_FLY,S_WHY)
+	ArraySetCell(g_Ships,i,g_FAt,S_COUNT)
+	ship_news(sh,"%s (owner: %s) leaves for %s in %d seconds.",sh[S_NAME],sh[S_OWNERNAME],g_FRandName,wait)
+	g_RAddr[id][0] = 0
+}
+
+// An adventure map of this game at random (never a test map), asked as "Fly to an adventure" asks
+random_local(id)
+{
+	new d[DEST],pick[64],n
+	for(new k,num = ArraySize(g_Dests);k < num && n < sizeof pick;k++)
+	{
+		ArrayGetArray(g_Dests,k,d)
+		if(d[D_ADV])
+			pick[n++] = k
+	}
+	if(!n || !travel_on())
+	{
+		say(id,"There is no adventure to fly to from here.")
+		return
+	}
+	g_MWay[id] = 1
+	g_MDest[id] = pick[random(n)]
+	menu_fly_yes(id)
+}
+
 // Asked once more. g_MDest: the place in g_Dests, -1 open space
 menu_fly_yes(id)
 {
@@ -6673,8 +6978,12 @@ menu_fly_yes(id)
 	menu_line("Aboard: %d",n)
 	if(other)
 		menu_line("\r%d %s not aboard. This game changes its map for them too.",other,other == 1 ? "is" : "are")
-	if(d[D_ADV])
+	if(d[D_ADV] && cruise_secs() > 0)
+		menu_line("It flies through open space (%d s) and waits over it: the transporter takes you down.",cruise_secs())
+	else if(d[D_ADV])
 		menu_line("The ship waits in open space. Say /ship there to come back.")
+	else if(cruise_secs() > 0 && g_MDest[id] >= 0 && g_MWay[id] != 2)
+		menu_line(g_Space ? "It flies through open space (%d s), then lands." : "It takes off, flies through open space (%d s), then lands.",cruise_secs())
 	menu_gap()
 	menu_row(id,A_FLY_YES,0,"Leave")
 	menu_row(id,A_FLY,0,"Back")
@@ -6714,6 +7023,15 @@ do_fly(id)
 		ArrayGetArray(g_Dests,g_MDest[id],d)
 		copy(g_FTo,charsmax(g_FTo),d[D_MAP])
 		g_FDest = g_MDest[id]
+	}
+	trip_flags_clear()
+	// with cruises, a ship at a port of this game takes off into open space first, and flies the course on from there
+	if(cruise_secs() > 0 && !g_Space && g_FDest >= 0 && !g_FTow)
+	{
+		g_FCourseKind = d[D_ADV] ? COURSE_ADV : COURSE_PORT
+		copy(g_FCourse,charsmax(g_FCourse),d[D_MAP])
+		copy(g_FTo,charsmax(g_FTo),SH_SPACE)
+		g_FDest = -1
 	}
 	if(!trip_place(sh))
 	{
@@ -6760,13 +7078,13 @@ do_fly_stop(id)
 	if(i < 0 || !may(id,sh,RIGHT_LAUNCH) || g_FShip != sh[S_NUM] || g_FGo)
 		return
 
-	trip_off("The departure is called off. %s stays.")
+	trip_off(g_FCruise ? "%s drops out of its cruise. It waits in open space." : "The departure is called off. %s stays.")
 }
 
 // The trip does not take place
 trip_off(const why[])
 {
-	new i = ship_find(g_FShip),answer[128],sh[SHIP]
+	new i = ship_find(g_FShip),answer[128],sh[SHIP],bool:cruised = g_FCruise != 0
 	net_end()
 	if(i < 0)
 		return
@@ -6775,10 +7093,330 @@ trip_off(const why[])
 	ArraySetCell(g_Ships,i,0,S_COUNT)
 	ArraySetCell(g_Ships,i,0,S_WHY)
 	ArrayGetArray(g_Ships,i,sh)
+	if(cruised)
+		cruise_end(sh)
 	if(!g_FUp && sh[S_ENT] && pev_valid(sh[S_ENT]))
 		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d 0",pev(sh[S_ENT],pev_iuser3))
 	stars(0)
 	ship_news(sh,why,sh[S_NAME])
+}
+
+// ---- the cruise (arp_h9_ships_cruise)
+//
+// A trip in open space is a flight first: for arp_h9_ships_cruise seconds the engines burn, the ship shakes a little and the stars
+// rush past, and nothing changes the map. At its end a jolt goes through the ship as the thrusters cut out, and the trip does what
+// it is for: it lands at a port (the map changes, or the ship goes to the other server), goes into an orbit, or waits over a place
+// it cannot land at (an adventure of this game, or the server Join random found), where the transporter at the terminal takes
+// everybody down. A ship at a port of this game takes off into open space first, and the course flies on from there (the trip
+// file's "course" line) as soon as its pilot is aboard. 0: trips go at once, as they always did.
+
+cruise_secs()
+	return p_Cruise ? max(0,get_pcvar_num(p_Cruise)) : 0
+
+// whether this trip flies through open space before it does what it is for
+bool:cruising(const sh[SHIP])
+	return g_Space && !g_FTow && !g_FOverDown && cruise_secs() > 0 && !(g_FNet && (net_up() || equal(sh[S_ORBIT],g_NetTo)))
+
+trip_flags_clear()
+{
+	g_FCruise = 0
+	g_FPaid = false
+	g_FRandom = false
+	g_FOverDown = false
+	g_FCourseKind = 0
+	g_FCourse[0] = 0
+}
+
+cruise_bay(const sh[SHIP])
+	return sh[S_ENT] && pev_valid(sh[S_ENT]) ? pev(sh[S_ENT],pev_iuser3) : sh[S_BAY]
+
+cruise_begin(const sh[SHIP],const title[],now)
+{
+	new answer[128],secs = cruise_secs()
+	g_FCruise = now + secs
+	g_CruiseLen = secs
+	if(g_OverShip == sh[S_NUM])
+		g_OverShip = 0
+	ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d 0",cruise_bay(sh),CRUISE_POWER)
+	stars(100)
+	room_tell(sh,"%s is under way to %s: %d seconds through open space.",sh[S_NAME],title,secs)
+}
+
+// every second of it: the engines go on burning (their sound, and the shake), and whoever is aboard sees how long it still takes
+cruise_tick(const sh[SHIP],const Float:lo[3],const Float:hi[3],const title[],now)
+{
+	new answer[128],text[96],left = g_FCruise - now
+	ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d 0",cruise_bay(sh),CRUISE_POWER)
+	stars(100)
+	formatex(text,charsmax(text),"Under way to %s^n%d s",title,left)
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_alive(id) && inside(id,lo,hi))
+			h9vgui_notice_bar(id,"ship.cruise",text,left * 1000 / max(1,g_CruiseLen),1.6,200,160,255,-1.0,0.3)
+}
+
+// The end of it, or a stop: the thrusters cut out with a thump through the hull, everybody on the map feels the jolt, and the stars slow down
+cruise_end(const sh[SHIP])
+{
+	new answer[128]
+	if(sh[S_ENT] && pev_valid(sh[S_ENT]))
+	{
+		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d 0",cruise_bay(sh))
+		if(g_CutSound)
+			emit_sound(sh[S_ENT],CHAN_ITEM,CUT_SOUND,1.0,0.3,0,PITCH_NORM)
+	}
+	stars(0)
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_alive(id) && !is_user_bot(id))
+			jolt(id,14.0,1.3,170.0)
+}
+
+jolt(id,Float:amplitude,Float:seconds,Float:frequency)
+{
+	if(!g_MsgShake)
+		return
+	message_begin(MSG_ONE_UNRELIABLE,g_MsgShake,_,id)
+	write_short(clamp(floatround(amplitude * 4096.0),0,65535))
+	write_short(clamp(floatround(seconds * 4096.0),0,65535))
+	write_short(clamp(floatround(frequency * 256.0),0,65535))
+	message_end()
+}
+
+// What comes at the end of the cruise. True: the trip is over here; false: it lands (trip_go or net_go)
+bool:cruise_arrive(i,const sh[SHIP])
+{
+	if(g_FRandom)
+	{
+		over_set(i,OVER_SRV,g_FRandAddr,g_FRandName)
+		return true
+	}
+	if(g_FNet)
+	{
+		// "orbit, and beam down": into the orbit, and the transporter at the terminal takes them down from there
+		if(g_NetWay != NET_DOWN)
+			return false
+		orbit_enter(i)
+		return true
+	}
+	new d[DEST]
+	if(g_FDest < 0 || g_FDest >= ArraySize(g_Dests))
+		return false
+	ArrayGetArray(g_Dests,g_FDest,d)
+	if(!d[D_ADV])
+		return false
+	over_set(i,OVER_ADV,d[D_MAP],d[D_TITLE])
+	return true
+#pragma unused sh
+}
+
+// It waits over that place now; the fuel of the trip goes in the books unless the take-off paid it
+over_set(i,kind,const to[],const name[])
+{
+	static why[160]
+	new sh[SHIP],text[96],shown[40]
+	ArrayGetArray(g_Ships,i,sh)
+	if(!g_FPaid)
+		sh[S_FUEL] = max(0,sh[S_FUEL] - trip_fuel())
+	sh[S_IDLE] = 0
+	ArraySetArray(g_Ships,i,sh)
+	formatex(text,charsmax(text),"flew through open space to %s",name)
+	st_begin()
+	st_ship(i)
+	st_log(sh[S_NUM],"",text)
+	st_commit()
+
+	g_OverShip = sh[S_NUM]
+	g_OverKind = kind
+	copy(g_OverTo,charsmax(g_OverTo),to)
+	copy(g_OverName,charsmax(g_OverName),name)
+	copy(shown,charsmax(shown),name)
+	for(new c;shown[c];c++)
+		if(shown[c] == '%')
+			shown[c] = '?'
+	formatex(why,charsmax(why),"%%s waits over %s. The transporter at the terminal takes everybody down.",shown)
+	trip_off(why)
+}
+
+menu_over_down(id)
+{
+	new sh[SHIP],other
+	if(at_terminal(id,sh) < 0 || !g_Space || g_OverShip != sh[S_NUM])
+		return
+
+	menu_begin(id,"Transporter")
+	menu_line("Down to: %s",g_OverName)
+	menu_line("Everybody aboard comes along (%d).",trip_people(sh[S_ENT],other))
+	menu_line(g_OverKind == OVER_ADV ? "The ship waits in open space: /ship brings you back." : "The ship waits in open space: Return to ship brings you back.")
+	menu_gap()
+	menu_row(id,A_OVER_DOWN_YES,0,"Beam down")
+	menu_row(id,A_FLY,0,"Back")
+	menu_show(id,"arpship.overdown","Transporter")
+}
+
+over_down_begin(id)
+{
+	new sh[SHIP],i = at_terminal(id,sh)
+	if(i < 0 || !g_Space || g_OverShip != sh[S_NUM] || !may(id,sh,RIGHT_LAUNCH))
+		return
+	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
+	{
+		say(id,"%s cannot do that now.",sh[S_NAME])
+		return
+	}
+
+	net_end()
+	g_FOverDown = true
+	g_FPaid = true
+	g_FTow = false
+	g_FUp = false
+	if(g_OverKind == OVER_ADV)
+	{
+		copy(g_FTo,charsmax(g_FTo),g_OverTo)
+		g_FDest = dest_of(g_OverTo)
+		if(g_FDest < 0 || !trip_place(sh))
+		{
+			net_end()
+			say(id,"That adventure cannot be reached from this game.")
+			return
+		}
+	}
+	else
+	{
+		g_FTo[0] = 0
+		g_FDest = -1
+	}
+	g_FShip = sh[S_NUM]
+	g_FPilot = get_user_userid(id)
+	g_FAt = get_systime() + BEAM_SECONDS
+	g_FGo = 0
+	ArraySetCell(g_Ships,i,WHY_FLY,S_WHY)
+	ArraySetCell(g_Ships,i,g_FAt,S_COUNT)
+	room_tell(sh,"Everybody aboard %s beams down to %s in %d seconds. The ship waits in open space.",sh[S_NAME],g_OverName,BEAM_SECONDS)
+}
+
+// The transporter's countdown is over. An adventure of this game: the books, then this game goes there. A server: everybody aboard
+// connects to it, and the player whose game this is last, so that the others are not cut off
+over_down_go(i,const sh[SHIP],pilot,now)
+{
+	if(g_OverKind == OVER_ADV)
+	{
+		g_OverShip = 0
+		trip_go(i,pilot,now)
+		return
+	}
+
+	new Float:lo[3],Float:hi[3],bool:host
+	if(sh[S_ENT] && pev_valid(sh[S_ENT]))
+	{
+		pev(sh[S_ENT],pev_absmin,lo)
+		pev(sh[S_ENT],pev_absmax,hi)
+	}
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!is_user_alive(id) || !inside(id,lo,hi))
+			continue
+		beam_show(id)
+		client_print(id,print_center,"Beaming down to %s",g_OverName)
+		if(board_host(id))
+			host = true
+		else
+			game_to(id,g_OverTo,g_OverName)
+	}
+	log_amx("[ARP] ships: everybody aboard %s beams down to %s (%s)",sh[S_NAME],g_OverName,g_OverTo)
+	g_OverHostAt = host ? now + 3 : 0
+	trip_off("%s waits in open space while its crew is down there.")
+}
+
+over_host_go()
+{
+	g_OverHostAt = 0
+	if(is_user_connected(1) && board_host(1) && g_OverTo[0])
+		game_to(1,g_OverTo,g_OverName)
+}
+
+// The place in g_Dests of a map, -1: none
+dest_of(const map[])
+{
+	new d[DEST]
+	for(new n,num = ArraySize(g_Dests);n < num;n++)
+	{
+		ArrayGetArray(g_Dests,n,d)
+		if(equali(d[D_MAP],map))
+			return n
+	}
+	return -1
+}
+
+key_player(const key[])
+{
+	if(!key[0] || equal(key,"-"))
+		return 0
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_StKnown[p] && is_user_connected(p) && equal(g_StKey[p],key))
+			return p
+	return 0
+}
+
+// After a take-off with a course: once the pilot is aboard, the ship flies on (its fuel was paid at the take-off)
+course_tick(now)
+{
+	if(!g_Space || now > g_CEnd)
+	{
+		g_CKind = 0
+		return
+	}
+	if(g_FShip || !g_Placed)
+		return
+	new i = ship_find(g_CShip),sh[SHIP]
+	if(i < 0)
+		return
+	ArrayGetArray(g_Ships,i,sh)
+	if(!sh[S_ENT] || !pev_valid(sh[S_ENT]) || !sh[S_OPEN] || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT])
+		return
+	new pilot = key_player(g_CPilot),Float:lo[3],Float:hi[3]
+	if(!pilot || g_Alive[pilot] < 2)
+		return
+	pev(sh[S_ENT],pev_absmin,lo)
+	pev(sh[S_ENT],pev_absmax,hi)
+	if(!inside(pilot,lo,hi))
+		return
+	course_start(i,sh,pilot,now)
+}
+
+course_start(i,const sh[SHIP],pilot,now)
+{
+	net_end()
+	g_FPaid = true
+	g_FTow = false
+	g_FUp = false
+	if(g_CKind == COURSE_RANDOM)
+	{
+		g_FRandom = true
+		copy(g_FRandAddr,charsmax(g_FRandAddr),g_CAddr)
+		copy(g_FRandName,charsmax(g_FRandName),g_CName)
+		g_FTo[0] = 0
+		g_FDest = -1
+	}
+	else
+	{
+		copy(g_FTo,charsmax(g_FTo),g_CTo)
+		g_FDest = dest_of(g_CTo)
+		if(g_FDest < 0)
+		{
+			g_CKind = 0
+			net_end()
+			say(pilot,"The course led to a place this game does not know. %s waits in open space.",sh[S_NAME])
+			return
+		}
+	}
+	g_CKind = 0
+	g_FShip = sh[S_NUM]
+	g_FPilot = get_user_userid(pilot)
+	g_FAt = now
+	g_FGo = 0
+	ArraySetCell(g_Ships,i,WHY_FLY,S_WHY)
+	ArraySetCell(g_Ships,i,g_FAt,S_COUNT)
+	g_StarNow = 100
+	stars_show()
 }
 
 // ---- every second
@@ -6797,6 +7435,10 @@ trip_tick(now)
 		space_tick(now)
 	if(g_Slow)
 		slow_tick()
+	if(g_CKind)
+		course_tick(now)
+	if(g_OverHostAt && now >= g_OverHostAt)
+		over_host_go()
 }
 
 // Somebody who flew with it is aboard: the ship slows down round him. Those who come after him, or who board it where it stands, do not start it again
@@ -6911,8 +7553,14 @@ trip_leave(now)
 		return
 	}
 
-	new bool:beam = g_FNet && g_NetWay == NET_DOWN && in_space(sh) && equal(sh[S_ORBIT],g_NetTo)
-	if(g_FNet)
+	new bool:beam = (g_FNet && g_NetWay == NET_DOWN && in_space(sh) && equal(sh[S_ORBIT],g_NetTo)) || g_FOverDown
+	if(g_FOverDown)
+		copy(title,charsmax(title),g_OverName)
+	else if(g_FRandom || g_FCourseKind == COURSE_RANDOM)
+		copy(title,charsmax(title),g_FRandName)
+	else if(g_FCourseKind)
+		where_title(g_FCourse,title,charsmax(title))
+	else if(g_FNet)
 		net_title(title,charsmax(title))
 	else
 		where_title(g_FTo,title,charsmax(title))
@@ -6945,7 +7593,7 @@ trip_leave(now)
 		return
 	}
 
-	if(left <= 6 && !beam)
+	if(left > 0 && left <= 6 && !beam)
 	{
 		if(g_SlowShip == sh[S_NUM])
 			g_Slow = 0
@@ -6957,10 +7605,34 @@ trip_leave(now)
 		for(new id = 1;id <= MAX_PLAYERS;id++)
 			if(is_user_alive(id) && inside(id,lo,hi))
 			{
-				client_print(id,print_center,beam ? "Beaming down to %s in %d^nStay aboard to come along" : "Leaving for %s in %d^nStay aboard to come along",beam ? g_NetName : title,left)
+				client_print(id,print_center,beam ? "Beaming down to %s in %d^nStay aboard to come along" : "Leaving for %s in %d^nStay aboard to come along",beam && g_FNet ? g_NetName : title,left)
 				if(beam)
 					beam_fx(id,left)
 			}
+		return
+	}
+
+	// in open space a trip is a cruise first (arp_h9_ships_cruise), and what it is for comes at its end
+	if(cruising(sh))
+	{
+		if(!g_FCruise)
+		{
+			cruise_begin(sh,title,now)
+			return
+		}
+		if(now < g_FCruise)
+		{
+			cruise_tick(sh,lo,hi,title,now)
+			return
+		}
+		cruise_end(sh)
+		g_FCruise = 0
+		if(cruise_arrive(i,sh))
+			return
+	}
+	if(g_FOverDown)
+	{
+		over_down_go(i,sh,pilot,now)
 		return
 	}
 
@@ -6973,7 +7645,7 @@ trip_leave(now)
 // The countdown is over: the books say where the ship is going
 trip_go(i,pilot,now)
 {
-	new sh[SHIP],bank,wallet,fee,fuel = g_FTow ? 0 : trip_fuel(),text[96]
+	new sh[SHIP],bank,wallet,fee,fuel = g_FTow || g_FPaid ? 0 : trip_fuel(),text[96]
 	ArrayGetArray(g_Ships,i,sh)
 	if(sh[S_FUEL] < fuel || !trip_place(sh))
 	{
@@ -7073,6 +7745,12 @@ trip_write(const sh[SHIP])
 	}
 
 	fprintf(f,"ship %d %s %d^n",sh[S_NUM],g_FTo,get_systime() + TRIP_ARRIVE)
+	if(g_FCourseKind)
+	{
+		new p = find_player("k",g_FPilot)
+		fprintf(f,"course %d %s %s ^"%s^" ^"%s^"^n",g_FCourseKind,g_FCourse[0] ? g_FCourse : "-",p && g_StKey[p][0] ? g_StKey[p] : "-",
+			g_FRandAddr[0] ? g_FRandAddr : "-",g_FRandName[0] ? g_FRandName : "-")
+	}
 	new bool:here = !g_FUp && sh[S_ENT] && pev_valid(sh[S_ENT])
 	if(here)
 	{
@@ -7112,6 +7790,22 @@ trip_read()
 				break
 			g_AShip = str_to_num(word[1])
 			g_AEnd = str_to_num(word[3])
+		}
+		else if(equal(word[0],"course") && g_AShip)
+		{
+			g_CShip = g_AShip
+			g_CKind = str_to_num(word[1])
+			copy(g_CTo,charsmax(g_CTo),word[2])
+			copy(g_CPilot,charsmax(g_CPilot),word[3])
+			copy(g_CAddr,charsmax(g_CAddr),word[4])
+			copy(g_CName,charsmax(g_CName),word[5])
+			if(equal(g_CTo,"-"))
+				g_CTo[0] = 0
+			if(equal(g_CAddr,"-"))
+				g_CAddr[0] = 0
+			if(equal(g_CName,"-"))
+				g_CName[0] = 0
+			g_CEnd = get_systime() + COURSE_WAIT
 		}
 		else if(equal(word[0],"rider") && g_AShip)
 		{
@@ -7194,7 +7888,7 @@ trip_arrive(now)
 			continue
 		windows_shut(id)
 		ArrayDeleteItem(g_Riders,at)
-		if(r[R_PLACE] == 1)
+		if(r[R_PLACE] == 1 && !(g_CKind && g_CShip == sh[S_NUM]))
 			slow_begin(sh,now)
 		if(g_Space)
 			say(id,"%s is in open space. The terminal in the cockpit flies it.",sh[S_NAME])
@@ -7638,6 +8332,7 @@ bool:net_leaves(num)
 
 net_end()
 {
+	trip_flags_clear()
 	g_FShip = 0
 	g_FGo = 0
 	g_FNet = false

@@ -43,6 +43,26 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
        A port          The ship is in a free bay there. Ports whose bays are all taken cannot be chosen.
        Open space      The ship is by itself among the stars. Hold, crates and fuel port work as in a bay.
        An adventure    No ship lands there. It waits in open space. "Return to ship" in /menu takes everybody back aboard, without fuel.
+                       Never a map with "test" in its name.
+       Join random     The terminal asks havoc9.org which adventure servers are open (as the gate does, docs\ARP_GATE.txt): one of them at
+       adventure       random, a dedicated one first. None open, or no answer: an adventure map of this game at random, asked and flown as
+                       "Fly to an adventure". With cruises (below) the ship flies there and waits over it, and the transporter takes everybody
+                       down; without them, or from a dedicated server's port, "Go" sends everybody aboard and the players tagged to the pilot
+                       (docs\ARP_TAGS.txt) at once, the ship stays where it is and no fuel is used.
+ * THE CRUISE (arp_h9_ships_cruise, 30 seconds in arp.cfg; 0 = trips go at once). A trip in open space is a flight first: the engines burn,
+   the ship shakes a little, the stars rush past outside and the terminal shows the seconds left ("Under way to ..."), and no map
+   changes. At its end a jolt goes through the ship as the thrusters cut out (sound\h9\ship_cutoff.wav), the stars slow to a stop, and
+   the trip does what it is for:
+       a port          it lands: this game changes its map to the port, or the ship goes to the other server, as before
+       an orbit        it is in orbit of that server; its terminal's transporter beams you down (ARP_SHIPS section 2)
+       an adventure    it waits over it: "Transporter: beam down to <adventure>" at the terminal takes everybody down after BEAM_SECONDS
+       Join random     the same over the adventure server it found: everybody aboard connects to it, the player whose game this is last
+   "Stop: drop out of the cruise" ends it where it is, with the same jolt: the ship waits in open space, and no fuel is used.
+   From a port of this game the ship first takes off into open space (that map change pays the trip's fuel), and the course flies on
+   from there as soon as its pilot is aboard (the trip file's "course" line, data\arp_h9_trip.txt, 3 minutes). From a dedicated
+   server's port the network trips go as before for now: the course does not cross into the pilot's own game yet.
+ * THE AIR OF OPEN SPACE (arp_h9_ships_ambience, 25 percent in arp.cfg; 0 = none). A quiet loop of air and the hum of the ship's machines
+   (sound\h9\space_ambience.wav, made by modelling\make-ship-sounds.py) plays everywhere on the open-space map, for everybody who joins.
    Without fuel in open space, the terminal calls a tow to a port for the recall's fee. Who has less money pays what he has.
    The whole game changes its map, for the people who are not aboard too, and the terminal says how many that are. So this is for a
    player's own game. A dedicated server keeps its map unless arp_h9_ships_travel is 2.

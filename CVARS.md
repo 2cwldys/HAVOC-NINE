@@ -36,6 +36,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `cl_h9_servers` | `1` | H9: ask havoc9.org which servers are authenticated, for the server browser's chain (cl_h9auth.c) | `engine-h9-serverauth.patch` |
 | `cl_h9_site` | (empty) | H9: for testing only, http://127.0.0.1:&lt;port&gt; or http://localhost:&lt;port&gt; in place of https://havoc9.org for the scoreboard's pictures | `engine-h9-avatars.patch` |
 | `cl_h9_travel` | `1` | H9: a server may offer to send you to another server (community portals): 1 = ask me, 0 = ignore its offers | `engine-h9-travel.patch` |
+| `cl_h9_updatecheck` | `1` | H9: ask havoc9.org which build it publishes, for the main menu's Update Game (0 never: the button stays grey; cl_h9update.c) | `engine-h9-update.patch` |
 | `cl_h9_userid` | (empty) | H9: this install's regenerable client id -- see docs/CUSTOM_XASH_USERID.txt | `engine-h9-userid.patch` |
 | `con_shownotify` | `0` | draw console notify lines over the game | `engine-h9-consoleoverlay.patch` |
 | `h9_autoconfig` | `1` | H9: exec mapconfigs/&lt;mapname&gt;.cfg once the map and its plugins are up | `engine-h9-autoconfig.patch` |
@@ -141,6 +142,10 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9ships_gen` | `0` | H9: counts the changes of the list of ships (set by the engine, cl_h9ships.c) | `engine-h9-ships.patch` |
 | `_h9srv` | (empty) | H9: the servers havoc9.org names, each with its verdict (set by the engine, cl_h9auth.c) | `engine-h9-serverauth.patch` |
 | `_h9srv_gen` | `0` | H9: 0 until the list of servers was read, then counts its changes (set by the engine, cl_h9auth.c) | `engine-h9-serverauth.patch` |
+| `_h9upd` | (empty) | H9: empty not asked yet, 0 up to date, 1 another build is published, 2 havoc9.org could not be reached (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
+| `_h9upd_build` | (empty) | H9: the build havoc9.org publishes (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
+| `_h9upd_have` | (empty) | H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
+| `_h9upd_msg` | (empty) | H9: the main menu's line about updating, empty for none (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 
 ## Part 2: the module (the mod's own libraries)
 
@@ -187,7 +192,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_muzzlecrack` | `1` | the crack of a weapon fired towards you (1) | client library |
 | `cl_h9_muzzlecrack_dist` | `768` | the distance at which the crack of a weapon fired towards you is gone (768) | client library |
 | `cl_h9_nearmiss` | `1` | rounds that pass close to you whizz on their path (1); 0: TS's own sound | client library |
-| `cl_h9_npc_gait` | `1` | (no description yet) | client library |
+| `cl_h9_npc_gait` | `1` | a creature in a TS player model that walks with a weapon holds it with its upper body (0: as the server plays it) | client library |
 | `cl_h9_ownweapons` | `1` | your own weapon models: with a server's custom hands on (h9_customhands), a models\v_*.mdl of your own that is not the stock file is drawn in place of the server's hands copy (1, saved); | client library |
 | `cl_h9_racefx` | `1` | 0: none of the cars' effects below are drawn. | client library |
 | `cl_h9_racefx_debug` | `0` | 1: once a second, what the effects see (cars this frame, marks kept, the dark sprite, a car's bytes) | client library |
@@ -1291,14 +1296,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ships
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 21 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ships.sma`. Config: `arp.cfg`. 23 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_ships` | `1` | Ships that players own (ARP_H9Ships, docs/ARP_SHIPS.txt): 1: on. |
+| `arp_h9_ships_ambience` | `0` | The quiet air of open space aboard (sounds\h9\space_ambience.wav), everywhere on that map: its volume in percent. |
 | `arp_h9_ships_announce` | `1` | who is told of landings, departures and scuttled ships: 0 nobody, 1 everybody, 2 people near |
 | `arp_h9_ships_autostash` | `30` | minutes without owner and people aboard until a docked ship is stashed, 0 never |
 | `arp_h9_ships_clear` | `10` | seconds people have to leave a pad or a ship |
+| `arp_h9_ships_cruise` | `0` | A flight through open space (ARP_H9Ships, docs\ARP_SHIPS.txt): for so many seconds the engines burn, the ship shakes a little and the stars rush past, and no map changes; at its end the thrusters cut out with a jolt, and the ship ... |
 | `arp_h9_ships_deed_fee` | `5000` | dollars for a new deed |
 | `arp_h9_ships_flight` | `12` | seconds a landing and a take-off last |
 | `arp_h9_ships_fuel_price` | `250` | dollars for a canister |
@@ -1341,6 +1348,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9` | `1` | 1 0 live for most; 1 from the next map |
+
+#### ARP_H9Tags
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Tags.sma`. Config: `arp.cfg`. 3 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_tags` | `0` | H9: tags (ARP_H9Tags, docs\ARP_TAGS.txt). |
+| `arp_h9_tags_ask` | `30` | the seconds the question waits |
+| `arp_h9_tags_max` | `7` | players tagged to one leader |
 
 #### ARP_H9Trash
 
@@ -1592,11 +1609,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_SiegeDoors
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeDoors.sma`. Config: `arp.cfg`. 9 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_SiegeDoors.sma`. Config: `arp.cfg`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_cops_pro` | `o` | The Proletarians' cop letters (the eight Labor Protection jobs of h9_tsrp_hive hold o). |
+| `arp_h9_doors_autoclose` | `0` | The doors of the towns' faction buildings (every cop property, the Lord Minister's rooms too) shut this many seconds after they came to rest open, unless somebody stands in them. |
 | `arp_h9_holder_doors` | `0` | 1: the cop doors follow the faction that holds the town (its cop letters, its head letters, the town's claimant); under the Ministry ARP's own test decides. |
 | `arp_h9_holder_hire` | `0` | 1: the claimant of a town the Proletarians hold may offer and take back the jobs of arp_h9_cops_pro while he is on team 3. |
 | `arp_h9_holder_hud` | `0` | 1: "Held by: &lt;faction&gt;" (and " (siege)") on the HUD under the Location line. |

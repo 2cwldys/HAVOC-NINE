@@ -7,11 +7,20 @@ The adventure maps themselves go on from one to the next as they always did; the
 ------------------
  * THE GATE is a place with no body, marked by a purple light and a ring that rise from it. On h9_tsrp_hive it stands where the owner measured it:
    92.96 167.56 -2243.97. Press E at it.
- * PICK THE MAP. A list of every adventure map this game has (every adv_ map in maps\, in order, "adv_mars_base" shown as "Mars Base"). The one picked is
-   shown with "1. Go through the gate".
+ * THE WINDOW has two rows: "Join random" and "Adventure".
+ * JOIN RANDOM. After the stand-still (below) havoc9.org is asked which adventure servers are open now (POST /api/presence/arp/adventures: authenticated
+   and listed servers on an adventure map, never one with "test" in its name, with room for you and those tagged to you; dedicated servers first, as their
+   match goes on when anybody leaves, then games players run on their own PCs and announced). One of them is picked at random, a dedicated one when there
+   is one, and your game goes there. When none is open, or havoc9.org does not answer, an adventure map of this game is picked at random and your game
+   starts it as your own, as if you had picked it.
+ * ADVENTURE: PICK THE MAP. A list of every adventure map this game has (every adv_ map in maps\, in order, "adv_mars_base" shown as "Mars Base"; never one
+   with "test" in its name). The one picked is shown with "1. Go through the gate".
+ * TAGGED PLAYERS (ARP_H9Tags, docs\ARP_TAGS.txt) go with you: as you step into the light they are held in it too, wherever they are on the map, each with
+   a bar "Going with <you> in N". Whoever of them moves stays. They go where you go: to the server Join random found. Into your OWN game they cannot follow
+   yet: they are told so and stay.
  * GO. You stand still for arp_h9_gate_wait seconds (10) in the transporter's violet light (ARP_H9Beam), with a bar that counts down. Move, or die, and you
    stay. At the end your game leaves this server and starts your OWN game on that adventure map, with the character you played here (central
-   characters only: without HAVOC 9's central database you pick the character there). Nobody else goes with you in this part.
+   characters only: without HAVOC 9's central database you pick the character there).
  * It is your own game: a server can name a map of your own game and never an address. cl_h9_gatetravel 0 keeps your game on the server when the gate
    sends you out (the console says so). The browser game cannot follow.
  * With arp_h9_gate 0 the gate is not there and E at its place does nothing.

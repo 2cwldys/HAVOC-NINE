@@ -181,4 +181,27 @@ describe("central ships that travel", () => {
     assert.ok(r.json.servers.some((x) => x.server === B && x.name === "Port" && x.map === MAP));
     assert.ok(!r.json.servers.some((x) => x.server === A));
   });
+
+  test("the adventure servers that are open, for Join random: never a test map, never a full one", async () => {
+    const adv = (more = {}) => call(t, "arp/adventures", A, { id: id("Neo", A), slot: 1, ...more });
+    await report(t, B, [], { map: "adv_mars", mode: "Adventure", max: 8 });
+    let r = await adv();
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.servers.length, 1, r.text);
+    assert.equal(r.json.servers[0].server, B);
+    assert.equal(r.json.servers[0].map, "adv_mars");
+    assert.equal(r.json.servers[0].own, 0);
+    // no room for nine
+    assert.deepEqual((await adv({ room: 9 })).json.servers, []);
+    await report(t, B, [], { map: "adv_mars_test", mode: "Adventure" });
+    assert.deepEqual((await adv()).json.servers, []);
+    await report(t, B, [], { map: "h9_tsrp_hive", mode: "Roleplay" });
+    assert.deepEqual((await adv()).json.servers, []);
+    // a server that stopped reporting is gone
+    await report(t, B, [], { map: "adv_mars", mode: "Adventure" });
+    assert.equal((await adv()).json.servers.length, 1);
+    t.advance(400);
+    await on(A, "Neo");
+    assert.deepEqual((await adv()).json.servers, []);
+  });
 });

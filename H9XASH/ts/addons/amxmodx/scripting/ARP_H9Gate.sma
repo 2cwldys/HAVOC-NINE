@@ -22,6 +22,14 @@
 // its address, which his game follows only for a server havoc9.org authenticates). He arrives where any character does. Where the gate that sent him out is, he comes out at its
 // [arrive] spot in the transporter's light, unless a ship brings him: the server notes who went through the gate (data\arp_h9_gate.txt, three days).
 //
+// JOIN RANDOM. The gate's window starts with "Join random" and "Adventure" (the maps, to pick one). Join random asks havoc9.org for the adventure servers that
+// are open now (ARP_H9Central: H9Central_Adventures; dedicated servers first, then games players run on their own PCs, never a test map, with room for
+// him and those tagged to him) and sends him to one of them at random. When none is open, or havoc9.org does not answer, his game starts an adventure map
+// picked at random, as his own game, as if he had picked it.
+//
+// TAGGED PLAYERS (ARP_H9Tags) go with him: as he steps into the light, every player tagged to him is held in it too (each must stand still as he must), and
+// they go where he goes. Into his own game they cannot follow yet: they are told so and stay.
+//
 // gates.ini, one gate for each map:
 //   [gate]      name = Adventure Gate    origin = x y z    angle = degrees
 //   [arrive]    origin = x y z           angle = degrees   where those come out who return from an adventure (the way back is a later part)
@@ -40,6 +48,7 @@
 #define SPOT_TASK 48197
 #define SPOT_DAYS 7                      // how long the place he logged off at is kept
 #define SPOT_MAX 512
+#define PICK_RANDOM -2                   // g_Pick: Join random
 
 enum _:SRV
 {
@@ -53,7 +62,8 @@ enum _:SRV
 enum
 {
 	MODE_OUT = 0,                        // through the gate, to an adventure map
-	MODE_BACK                            // from an adventure map, to a roleplay server
+	MODE_BACK,                           // from an adventure map, to a roleplay server
+	MODE_FOLLOW                          // tagged to somebody who goes through the gate: held in the light with him
 }
 
 new p_On
@@ -97,6 +107,11 @@ new g_BackTo[MAX_PLAYERS + 1][32]
 new g_BackName[MAX_PLAYERS + 1][40]
 new Array:g_Srv[MAX_PLAYERS + 1]         // SRV: the servers he was shown
 new g_SrvAsk[MAX_PLAYERS + 1]
+
+new g_Lead[MAX_PLAYERS + 1]              // MODE_FOLLOW: the one he goes with
+new bool:g_Asking[MAX_PLAYERS + 1]       // Join random: havoc9.org is asked which adventure servers are open
+new Array:g_AdvOpen[MAX_PLAYERS + 1]     // SRV: what it said, dedicated servers
+new Array:g_AdvOwn[MAX_PLAYERS + 1]      // and games players run on their own PCs
 
 new Array:g_OutKey                       // the characters that went through the gate, and when
 new Array:g_OutAt
@@ -174,7 +189,11 @@ public plugin_init()
 
 	g_Up = true
 	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
 		g_Srv[id] = ArrayCreate(SRV)
+		g_AdvOpen[id] = ArrayCreate(SRV)
+		g_AdvOwn[id] = ArrayCreate(SRV)
+	}
 
 	if(!g_Has)
 		return
@@ -198,9 +217,12 @@ public client_disconnected(id)
 {
 	spot_leave(id)
 	g_Spotted[id] = false
+	follow_release(id,"Your leader left")
 	g_Go[id] = false
 	g_Pick[id] = -1
 	g_Came[id] = false
+	g_Asking[id] = false
+	g_Lead[id] = 0
 	remove_task(GATE_TASK + id)
 }
 
@@ -314,8 +336,8 @@ maps_scan()
 		if(len < 9 || !equali(name,"adv_",4) || !equali(name[len - 4],".bsp"))
 			continue
 		name[len - 4] = 0
-		// a test map (adv_test, adv_signal_test: _test in its name) is no adventure to offer
-		if(g_MapNum >= GATE_MAPS || strlen(name) > 39 || containi(name,"_test") != -1)
+		// a test map (adv_test, adv_signal_test: test anywhere in its name) is no adventure to offer
+		if(g_MapNum >= GATE_MAPS || strlen(name) > 39 || containi(name,"test") != -1)
 			continue
 
 		new at = g_MapNum
@@ -456,16 +478,51 @@ public _Gate(id,ent)
 		return PLUGIN_HANDLED
 	}
 
-	new menu = menu_create("Adventure gate","MapMenu")
+	new menu = menu_create(g_Name,"RootMenu")
+	menu_additem(menu,"Join random","r")
+	menu_additem(menu,"Adventure","a")
+	arpvgui_menu_display(id,menu,"arpgate.root",g_Name,"RootMenu")
+
+	return PLUGIN_HANDLED
+}
+
+public RootMenu(id,menu,item)
+{
+	if(item == MENU_EXIT || !is_user_alive(id))
+	{
+		menu_destroy(menu)
+		return PLUGIN_HANDLED
+	}
+
+	new access,info[4],text[3],callback
+	menu_item_getinfo(menu,item,access,info,3,text,2,callback)
+	menu_destroy(menu)
+
+	if(g_Go[id])
+		return PLUGIN_HANDLED
+
+	if(info[0] == 'r')
+	{
+		g_Pick[id] = PICK_RANDOM
+		confirm(id)
+	}
+	else
+		maps_menu(id)
+
+	return PLUGIN_HANDLED
+}
+
+// Adventure: the maps, to pick one
+maps_menu(id)
+{
+	new menu = menu_create("Adventure","MapMenu")
 	for(new m;m < g_MapNum;m++)
 	{
 		new info[4]
 		num_to_str(m,info,3)
 		menu_additem(menu,g_Title[m],info)
 	}
-	arpvgui_menu_display(id,menu,"arpgate.maps","Adventure gate","MapMenu")
-
-	return PLUGIN_HANDLED
+	arpvgui_menu_display(id,menu,"arpgate.maps","Adventure","MapMenu")
 }
 
 public MapMenu(id,menu,item)
@@ -492,12 +549,17 @@ public MapMenu(id,menu,item)
 
 confirm(id)
 {
-	static text[256]
-	new m = g_Pick[id]
-	if(m < 0 || m >= g_MapNum)
+	static text[320]
+	new m = g_Pick[id],with[64],n = tags_count(id)
+	if(m != PICK_RANDOM && (m < 0 || m >= g_MapNum))
 		return
 
-	formatex(text,charsmax(text),"\y%s^n^n\w%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,g_Title[m],max(1,get_pcvar_num(p_Wait)))
+	if(n)
+		formatex(with,charsmax(with),"^n^n\w%d tagged to you go%s with you.",n,n == 1 ? "es" : "")
+	if(m == PICK_RANDOM)
+		formatex(text,charsmax(text),"\y%s^n^n\wJoin random:^nan open adventure server, or a random^nadventure map in your own game.%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,get_pcvar_num(p_Wait)))
+	else
+		formatex(text,charsmax(text),"\y%s^n^n\w%s%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,g_Title[m],with,max(1,get_pcvar_num(p_Wait)))
 	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_0,text,-1,g_MenuName,"arpgate.go",g_Name)
 }
 
@@ -507,7 +569,7 @@ public GateKey(id,key)
 		return PLUGIN_HANDLED
 
 	new m = g_Pick[id]
-	if(m < 0 || m >= g_MapNum)
+	if(m != PICK_RANDOM && (m < 0 || m >= g_MapNum))
 		return PLUGIN_HANDLED
 	if(!near(id))
 	{
@@ -524,8 +586,87 @@ public GateKey(id,key)
 	beam_fx(id,wait)
 	wait_say(id,wait,wait)
 	set_task(0.2,"GoTick",GATE_TASK + id,_,_,"b")
+	follow_hold(id,wait)
 
 	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- those tagged to him
+
+tags_leader(id)
+{
+	if(is_plugin_loaded("ARP_H9Tags.amxx",true) < 0 || callfunc_begin("H9Tags_LeaderOf","ARP_H9Tags.amxx") != 1)
+		return 0
+	callfunc_push_int(id)
+	return callfunc_end()
+}
+
+tags_count(id)
+{
+	new n
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(p != id && is_user_alive(p) && !is_user_bot(p) && tags_leader(p) == id)
+			n++
+	return n
+}
+
+// They step into the light with him, wherever they are on the map
+follow_hold(id,wait)
+{
+	new name[33],text[96]
+	get_user_name(id,name,charsmax(name))
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		if(p == id || !is_user_alive(p) || is_user_bot(p) || g_Go[p] || tags_leader(p) != id)
+			continue
+		g_Mode[p] = MODE_FOLLOW
+		g_Lead[p] = id
+		g_Go[p] = true
+		g_GoWait[p] = wait
+		g_GoTill[p] = get_gametime() + float(wait)
+		g_GoLeft[p] = wait
+		pev(p,pev_origin,g_GoFrom[p])
+		beam_fx(p,wait)
+		formatex(text,charsmax(text),"Going with %s in %d^nMove to stay",name,wait)
+		h9vgui_notice_bar(p,"gate.beam",text,1000,1.6,200,160,255,-1.0,0.3)
+		set_task(0.2,"GoTick",GATE_TASK + p,_,_,"b")
+	}
+}
+
+// He did not go: those held with him are let go
+follow_release(id,const why[])
+{
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_Go[p] && g_Mode[p] == MODE_FOLLOW && g_Lead[p] == id && p != id)
+			go_off(p,why,255,200,120)
+}
+
+// He goes: those still held with him go where he goes. to: an address, or "adv <map>" (his own game, where they cannot follow yet)
+follow_send(id,const to[],const title[],bool:own)
+{
+	new name[33]
+	get_user_name(id,name,charsmax(name))
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		if(p == id || !g_Go[p] || g_Mode[p] != MODE_FOLLOW || g_Lead[p] != id)
+			continue
+		if(own)
+		{
+			go_off(p,"Your leader went into their own game",255,200,120)
+			say(p,"%s went into their own game. Following into a game of a player's own comes in a later update.",name)
+			continue
+		}
+		g_Go[p] = false
+		remove_task(GATE_TASK + p)
+		beam_flash(p)
+		client_print(p,print_center,"With %s to %s",name,title)
+		log_amx("[ARP] gate: %N goes with %N to %s",p,id,to)
+		out_mark(p)
+		engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},p)
+		write_string(to)
+		write_string(title)
+		message_end()
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the way out
@@ -570,10 +711,13 @@ wait_say(id,left,wait)
 go_off(id,const why[],r,g,b)
 {
 	g_Go[id] = false
+	g_Asking[id] = false
 	remove_task(GATE_TASK + id)
 	beam_fx(id,0)
 	if(is_user_connected(id))
 		h9vgui_notice_bar(id,"gate.beam",why,0,2.0,r,g,b,-1.0,0.3)
+	if(g_Mode[id] != MODE_FOLLOW)
+		follow_release(id,"Your leader stays here")
 }
 
 public GoTick(task)
@@ -589,6 +733,8 @@ public GoTick(task)
 		go_off(id,g_Mode[id] == MODE_BACK ? "The transporter has lost you" : "The gate has lost you",255,200,120)
 		return
 	}
+	if(g_Asking[id])
+		return
 
 	new Float:at[3],Float:now = get_gametime()
 	pev(id,pev_origin,at)
@@ -597,6 +743,27 @@ public GoTick(task)
 		go_off(id,"You stay here",150,220,150)
 		return
 	}
+	if(g_Mode[id] == MODE_FOLLOW)
+	{
+		// held until the one he goes with goes, or stays
+		new lead = g_Lead[id]
+		if(!lead || !is_user_connected(lead) || !g_Go[lead])
+		{
+			go_off(id,"Your leader stays here",255,200,120)
+			return
+		}
+		new left = max(0,floatround(g_GoTill[id] - now,floatround_ceil))
+		if(left != g_GoLeft[id] && left > 0)
+		{
+			g_GoLeft[id] = left
+			new name[33],text[96]
+			get_user_name(lead,name,charsmax(name))
+			formatex(text,charsmax(text),"Going with %s in %d^nMove to stay",name,left)
+			h9vgui_notice_bar(id,"gate.beam",text,left * 1000 / max(1,g_GoWait[id]),1.6,200,160,255,-1.0,0.3)
+		}
+		return
+	}
+
 	if(now < g_GoTill[id])
 	{
 		new left = floatround(g_GoTill[id] - now,floatround_ceil)
@@ -614,14 +781,115 @@ public GoTick(task)
 		go(id)
 }
 
-// His game goes to the adventure map, with the character he plays
+// Join random: havoc9.org says which adventure servers are open (H9Adv_End). Without ARP_H9Central, a map of his own game
 go(id)
+{
+	if(g_Pick[id] != PICK_RANDOM)
+	{
+		go_map(id)
+		return
+	}
+
+	ArrayClear(g_AdvOpen[id])
+	ArrayClear(g_AdvOwn[id])
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Adventures","ARP_H9Central.amxx") == 1)
+	{
+		g_Asking[id] = true
+		h9vgui_notice_bar(id,"gate.beam","Finding an open adventure...",1000,8.0,200,160,255,-1.0,0.3)
+		callfunc_push_int(id)
+		callfunc_push_int(1 + tags_count(id))
+		callfunc_push_int(0)
+		callfunc_end()
+		return
+	}
+	random_map(id)
+}
+
+public H9Adv_Begin(id)
+{
+	if(id >= 1 && id <= MAX_PLAYERS && g_Up)
+	{
+		ArrayClear(g_AdvOpen[id])
+		ArrayClear(g_AdvOwn[id])
+	}
+}
+
+public H9Adv_Add(id,const address[],const name[],const map[],const n[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Asking[id] || !address[0])
+		return
+
+	new s[SRV]
+	copy(s[V_ADDRESS],charsmax(s[V_ADDRESS]),address)
+	copy(s[V_NAME],charsmax(s[V_NAME]),name[0] ? name : address)
+	copy(s[V_MAP],charsmax(s[V_MAP]),map)
+	s[V_HUMANS] = n[0]
+	s[V_MAX] = n[1]
+	ArrayPushArray(n[2] ? g_AdvOwn[id] : g_AdvOpen[id],s)
+}
+
+// One of the open ones at random, a dedicated server when there is one; none, or no answer: a map of his own game
+public H9Adv_End(id,code)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Asking[id])
+		return
+	g_Asking[id] = false
+	if(!is_user_alive(id) || !g_Go[id])
+	{
+		go_off(id,"The gate has lost you",255,200,120)
+		return
+	}
+
+	new Array:list = ArraySize(g_AdvOpen[id]) ? g_AdvOpen[id] : g_AdvOwn[id],count = ArraySize(list)
+	if(code != 200 || !count)
+	{
+		if(code != 200)
+			say(id,"HAVOC 9 does not answer: a random adventure in your own game.")
+		else
+			say(id,"No adventure server is open now: a random adventure in your own game.")
+		random_map(id)
+		return
+	}
+
+	new s[SRV]
+	ArrayGetArray(list,random(count),s)
+	g_Go[id] = false
+	remove_task(GATE_TASK + id)
+	beam_flash(id)
+	client_print(id,print_center,"Through the gate to %s",s[V_NAME])
+	log_amx("[ARP] gate: %N joins %s (%s, %s)",id,s[V_NAME],s[V_ADDRESS],s[V_MAP])
+	out_mark(id)
+	follow_send(id,s[V_ADDRESS],s[V_NAME],false)
+
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
+	write_string(s[V_ADDRESS])
+	write_string(s[V_NAME])
+	message_end()
+}
+
+// A map of his own game, at random
+random_map(id)
+{
+	if(!g_MapNum)
+	{
+		go_off(id,"There is no adventure to go to",255,200,120)
+		return
+	}
+	g_Pick[id] = random(g_MapNum)
+	go_map(id)
+}
+
+// His game goes to the adventure map, with the character he plays
+go_map(id)
 {
 	new m = g_Pick[id]
 	g_Go[id] = false
 	remove_task(GATE_TASK + id)
 	if(m < 0 || m >= g_MapNum || !is_user_connected(id))
+	{
+		follow_release(id,"Your leader stays here")
 		return
+	}
 
 	new to[64]
 	new slot = central_slot(id)
@@ -634,6 +902,7 @@ go(id)
 	client_print(id,print_center,"Through the gate to %s",g_Title[m])
 	log_amx("[ARP] gate: %N goes to %s (slot %d)",id,g_Map[m],slot)
 	out_mark(id)
+	follow_send(id,to,g_Title[m],true)
 
 	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
 	write_string(to)

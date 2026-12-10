@@ -698,12 +698,16 @@ export function createArp(deps) {
     spared: (ch) => flagsOf(accounts.getById(ch.account_id)) !== "" });
 
   // the servers a ship can fly to: havoc9.org authenticates and lists them, their map is a central one, and they are nobody's own game
-  const port = (server) => {
+  // a server anybody may be sent to: havoc9.org authenticates and lists it, it is not cut off and is nobody's private game
+  const reachable = (server) => {
     const b = q.serverRow.get(server);
-    const v = (b && b.blocked === 1) || !authentic(server).ok || !deps.portInfo ? null : deps.portInfo(server);
+    return (b && b.blocked === 1) || !authentic(server).ok || !deps.portInfo ? null : deps.portInfo(server);
+  };
+  const port = (server) => {
+    const v = reachable(server);
     return v && maps.listed(v.map) ? v : null;
   };
-  const travel = createArpTravel({ beam: (...a) => space.beam(...a), db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, listenOwner, s });
+  const travel = createArpTravel({ beam: (...a) => space.beam(...a), db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, reachable, listenOwner, s });
   const space = createArpSpace({ offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
 

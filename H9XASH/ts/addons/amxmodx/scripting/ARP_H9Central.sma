@@ -156,7 +156,7 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES }
 
 public plugin_precache()
 {
@@ -3393,6 +3393,70 @@ public H9Central_Servers(id)
 bool:gate_begin(const func[])
 	return runs("ARP_H9Gate.amxx") && callfunc_begin(func, "ARP_H9Gate.amxx") == 1
 
+// The adventure servers that are open now, for Join random: havoc9.org lists those that it authenticates, on an adventure map that
+// is not a test map, with room for `room` players; dedicated servers first. `who` is the plugin that asks and hears the answer:
+// 0 ARP_H9Gate, 1 ARP_H9Ships. It hears H9Adv_Begin(id), H9Adv_Add(id, address, name, map, n[humans, max, own]) for each, and
+// H9Adv_End(id, code): 200 the list is complete (it may be empty), anything else havoc9.org did not answer.
+public H9Central_Adventures(id, room, who)
+{
+	if (ship_call(id))
+	{
+		app_raw(",^"room^":")
+		app_num(clamp(room, 1, 64))
+		app_raw("}")
+		if (post_call(id, CALL_ADVENTURES, "/arp/adventures", who))
+			return
+	}
+	adv_end(id, who, 0)
+}
+
+bool:adv_begin(who, const func[])
+{
+	new const file[] = "ARP_H9Gate.amxx", ships[] = "ARP_H9Ships.amxx"
+	return who == 1 ? (runs(ships) && callfunc_begin(func, ships) == 1) : (runs(file) && callfunc_begin(func, file) == 1)
+}
+
+adv_end(id, who, code)
+{
+	if (!id || !adv_begin(who, "H9Adv_End"))
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(code)
+	callfunc_end()
+}
+
+adv_answer(id, who, EzJSON:root)
+{
+	new address[32], name[48], map[33], n[3]
+	if (adv_begin(who, "H9Adv_Begin"))
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
+	new EzJSON:list = ezjson_object_get_value(root, "servers")
+	new count = ezjson_array_get_count(list)
+	for (new i = 0; i < count; i++)
+	{
+		new EzJSON:p = ezjson_array_get_value(list, i)
+		ezjson_object_get_string(p, "server", address, charsmax(address))
+		ezjson_object_get_string(p, "name", name, charsmax(name))
+		ezjson_object_get_string(p, "map", map, charsmax(map))
+		n[0] = ezjson_object_get_number(p, "humans")
+		n[1] = ezjson_object_get_number(p, "max")
+		n[2] = ezjson_object_get_number(p, "own")
+		ezjson_free(p)
+		if (!adv_begin(who, "H9Adv_Add"))
+			continue
+		callfunc_push_int(id)
+		callfunc_push_str(address, false)
+		callfunc_push_str(name, false)
+		callfunc_push_str(map, false)
+		callfunc_push_array(n, sizeof(n), false)
+		callfunc_end()
+	}
+	ezjson_free(list)
+}
+
 servers_end(id, code)
 {
 	if (!id || !gate_begin("H9Gate_ServersEnd"))
@@ -3783,6 +3847,12 @@ ship_answer(id, what, code, const err[], EzJSON:root, a, b)
 			if (id && code == 200)
 				servers_answer(id, root)
 			servers_end(id, code)
+		}
+		case CALL_ADVENTURES:
+		{
+			if (id && code == 200)
+				adv_answer(id, a, root)
+			adv_end(id, a, code)
 		}
 		case CALL_DEPART:
 			departed(a, code, err)

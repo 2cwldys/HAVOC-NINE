@@ -4,6 +4,7 @@
 //   POST /api/presence/arp/ships/port    { map, kinds: [bsp], bays: [[bay, class, x, y, z]], closed }   this server's map, as a port
 //   POST /api/presence/arp/ships/ports   { id, slot, ship, kind: { bsp, class, size: [x, y, z] } }      where that ship can go from here
 //   POST /api/presence/arp/servers       { id, slot }                                                    the open servers (the way back from an adventure)
+//   POST /api/presence/arp/adventures    { id, slot, room }                                              the open adventure servers (Join random)
 //   POST /api/presence/arp/ships/depart  { id, slot, ship, rev, to, kind, fuel, orbit, riders: [[member, place, x, y, z, pitch, yaw]] }
 //
 // A port is a server that havoc9.org authenticates and lists, that plays the map it named here, and that has no password.
@@ -30,10 +31,13 @@ import { SPACE } from "./arpspace.js";
 
 const BSP = /^[a-z0-9_][a-z0-9_./-]{0,63}$/i;
 const DOCKED = 1;
+const LIVE_SECONDS = 180; // a server that has not reported for this long is not up (presence's sessionTimeoutSeconds)
 const ARRIVE_SECONDS = 300, TAKE_SECONDS = 30, MAX_BAYS = 32, MAX_KINDS = 32, MAX_RIDERS = 32;
+// an adventure map as the gate lists them (ARP_H9Gate): adv_ at the start, and never a test map
+export const adventureMap = (map) => typeof map === "string" && /^adv_[a-z0-9_-]+$/i.test(map) && !/test/i.test(map);
 
 export function createArpTravel(c) {
-  const { db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, listenOwner, s } = c;
+  const { db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, reachable, listenOwner, s } = c;
   const q = {
     put: db.prepare(`INSERT INTO arp_ports (server, map, kinds, bays, closed, at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (server) DO UPDATE SET map = excluded.map, kinds = excluded.kinds, bays = excluded.bays, closed = excluded.closed, at = excluded.at`),
@@ -61,6 +65,7 @@ export function createArpTravel(c) {
     never: db.prepare("SELECT 1 FROM arp_trips WHERE ship_id = ? AND to_server = ? AND pilot > 0 AND until <= ?"),
     character: db.prepare("SELECT * FROM arp_characters WHERE id = ?"),
     down: db.prepare(`SELECT b.character_id FROM arp_boarding b WHERE b.ship_id = ? AND b.server = ? AND b.until >= ? AND b.character_id IS NOT NULL ORDER BY b.character_id`),
+    live: db.prepare("SELECT server, map FROM presence_servers WHERE last_report >= ? AND server <> ? ORDER BY server"),
   };
 
   const bad = (message) => new HttpError(400, "bad_request", message);
@@ -157,6 +162,25 @@ export function createArpTravel(c) {
       if (v) out.push(v);
     }
     out.sort((x, y) => y.humans - x.humans || (x.name < y.name ? -1 : 1));
+    rc.json(200, { ok: true, servers: out.slice(0, 48) });
+  }, { csrf: false });
+
+  // The adventure servers that are open now, for Join random (ARP_H9Gate, ARP_H9Ships): authenticated, listed, playing an adventure
+  // map that is not a test map, with room for `room` players (the one who asks and those tagged to him). Dedicated servers first,
+  // as their match goes on when anybody leaves, then games that players run on their own PCs and announced; of each the fullest first.
+  router.post("/api/presence/arp/adventures", async (req, res, rc) => {
+    const { server, body } = await serverCall(req, rc, { write: false });
+    const room = whole(body.room, 64) && body.room > 0 ? body.room : 1;
+    const out = [];
+    for (const r of q.live.all(now() - LIVE_SECONDS, server)) {
+      if (!adventureMap(r.map)) continue;
+      const v = reachable(r.server);
+      if (!v || !adventureMap(v.map)) continue;
+      const humans = v.humans || 0;
+      if (v.max && v.max - humans < room) continue;
+      out.push({ server: r.server, name: v.name, map: v.map, humans, max: v.max || 0, own: listenOwner(r.server) ? 1 : 0 });
+    }
+    out.sort((x, y) => x.own - y.own || y.humans - x.humans || (x.name < y.name ? -1 : 1));
     rc.json(200, { ok: true, servers: out.slice(0, 48) });
   }, { csrf: false });
 
