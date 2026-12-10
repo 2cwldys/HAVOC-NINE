@@ -3339,6 +3339,10 @@
        same rounds, spare rounds and attachments; and a player who leaves alive has the same weapons at the next join. 0: stock ARP. The plugin's own default is 0.
    /ship  (chat)
        Back aboard your ship, as "Return to ship" in /menu.
+   /squad  (chat)
+       The squad window (ARP_H9Tags, docs\ARP_TAGS.txt): every member by his character's name, the leader marked, here with his health, on
+       which server, or logged off; the leader sends a member away or hands him the lead; Invite my crew in a ship; Untag all or Leave squad.
+       /menu has Squad, and Untag all (the leader) or Leave squad (a member). Needs arp_h9_tags 1.
    arp_h9_guns_list  (the server's console)
        For each player: how many weapons are stored and how many are still to be handed back.
    arp_h9_additem <player> <count> <item>  (not typed)

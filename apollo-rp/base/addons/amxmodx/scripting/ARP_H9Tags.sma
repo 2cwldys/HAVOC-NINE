@@ -3,9 +3,11 @@
 #include <fakemeta>
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
+#define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Ctx>
 #include <ApolloRP_H9Teams>
+#include <ApolloRP_Chat>
 
 // H9: ARP_H9Tags -- players tagged to a leader go with him (docs\ARP_TAGS.txt; arp_h9_tags).
 //
@@ -24,6 +26,12 @@
 // AFTER A MAP CHANGE the groups come back: they are kept in data\arp_h9_tags.txt by the characters' keys for TAGS_KEEP seconds, and taken up again as
 // those players come back in.
 //
+// THE SQUAD. For a central character (ARP_H9Central, a key "c" and a number) the group is a squad of havoc9.org's (arpsquads.js): it lasts while its
+// members are logged off and goes with them from server to server, so nobody is tagged again. Tagging is "join my squad", Untag and Untag yourself
+// are "send away" and "leave". /squad, and Squad in /menu, open its window: every member by his character's name, the leader marked, where he is
+// (here with his health, on another server, logged off), Invite my crew while you stand in a ship of yours, Untag all (the leader) or Leave squad.
+// The leader picks a member to send him away or to hand him the lead. Without central characters the group is this server's, as above.
+//
 // THE ARROW. A small purple arrow over the head of every player tagged to a leader, seen by the others of his group (ARP_FactionMarks draws it, over
 // whatever else is over that head; sprites/h9_tag.spr, modelling\arpicons\make_tag_sprite.py).
 //
@@ -35,6 +43,7 @@
 //   H9Tags_Untag(id)           he is untagged (he went somewhere his leader did not)
 
 #define TAGS_KEEP 600            // seconds a group is kept over a map change
+#define SQ_MAX 8                 // a squad with its leader (arpsquads.js)
 #define TAGS_TASK 48400
 #define TAGS_FILE "arp_h9_tags.txt"
 
@@ -51,6 +60,15 @@ new Array:g_KeepWho                          // after a map change: the key of s
 new Array:g_KeepLead                         // the key of his leader,
 new Array:g_KeepAt                           // and when it was written
 new const g_MenuName[] = "ARP_H9Tags_Ask"
+
+// the squad of a central character as havoc9.org last said it
+new g_SqLeader[MAX_PLAYERS + 1][24]          // its leader, "" none
+new g_SqNum[MAX_PLAYERS + 1]
+new g_SqMember[MAX_PLAYERS + 1][SQ_MAX][24]
+new g_SqName[MAX_PLAYERS + 1][SQ_MAX][33]
+new g_SqWhere[MAX_PLAYERS + 1][SQ_MAX][40]   // "" logged off, "here", or the server that holds him
+new bool:g_SqShow[MAX_PLAYERS + 1]           // the window opens with the answer
+new g_SqOther[MAX_PLAYERS + 1][24]           // the member named in what he asked (send away, lead)
 
 public plugin_natives()
 	set_native_filter("ARP_H9CtxFilter")
@@ -80,6 +98,8 @@ public ARP_Init()
 {
 	ARP_RegisterPlugin("H9 Tags",ARP_VERSION,"H9","Players tagged to a leader go with him through gates and transporters")
 	ARP_RegisterEvent("Player_Ready","EventReady")
+	ARP_RegisterEvent("Menu_Display","EventMenu")
+	ARP_RegisterChat("/squad","CmdSquad","- your squad: who is in it, and where")
 }
 
 public plugin_end()
@@ -157,6 +177,12 @@ public ARP_H9CtxBuild(id,target)
 	new why[34]
 	if(hostile(id,target))
 		copy(why,charsmax(why),"Hostile sides")
+	else if(sq_on(id) && g_SqNum[target] && !sq_has(id,g_TagKey[target]))
+		copy(why,charsmax(why),"In a squad")
+	else if(sq_on(id) && g_SqNum[id] && !equal(g_SqLeader[id],g_TagKey[id]))
+		copy(why,charsmax(why),"Only your leader tags")
+	else if(sq_on(id) && g_SqNum[id] >= SQ_MAX)
+		copy(why,charsmax(why),"Your squad is full")
 	else if(g_Lead[id])
 		copy(why,charsmax(why),"You are tagged to another")
 	else if(g_Lead[target])
@@ -214,6 +240,12 @@ public AskKey(id,key)
 		return PLUGIN_HANDLED
 	}
 
+	// a central character joins the squad on havoc9.org; the answer ties them (H9Tags_SquadEnd)
+	if(sq_on(id) && sq_on(by))
+	{
+		sq_ask(id,1,g_TagKey[by])
+		return PLUGIN_HANDLED
+	}
 	tag(id,by)
 	say(id,"You go with %s now. Untag yourself with the use key on them.",other)
 	say(by,"%s goes with you now.",name)
@@ -225,6 +257,12 @@ public CtxUntag(id,target)
 {
 	if(g_Lead[target] != id)
 		return
+	if(sq_on(id))
+	{
+		copy(g_SqOther[id],charsmax(g_SqOther[]),g_TagKey[target])
+		sq_ask(id,3,g_TagKey[target])
+		return
+	}
 
 	untag(target)
 	new name[33]
@@ -238,6 +276,11 @@ public CtxLeave(id,target)
 {
 	if(g_Lead[id] != target)
 		return
+	if(sq_on(id))
+	{
+		sq_ask(id,2,"")
+		return
+	}
 
 	untag(id)
 	new name[33]
@@ -266,6 +309,7 @@ public client_putinserver(id)
 	g_Lead[id] = 0
 	g_Asker[id] = 0
 	g_TagKey[id][0] = 0
+	sq_clear(id)
 }
 
 public client_disconnected(id)
@@ -273,7 +317,8 @@ public client_disconnected(id)
 	if(id < 1 || id > MAX_PLAYERS)
 		return
 
-	new name[33]
+	// a squad stays on havoc9.org while its members are away; only who goes with whom on this server ends
+	new name[33],bool:squad = sq_on(id)
 	get_user_name(id,name,charsmax(name))
 	for(new p = 1;p <= MAX_PLAYERS;p++)
 	{
@@ -281,14 +326,15 @@ public client_disconnected(id)
 			continue
 		g_Lead[p] = 0
 		if(is_user_connected(p))
-			say(p,"%s left: you no longer go with them.",name)
+			say(p,squad ? "%s left the server: your squad goes on." : "%s left: you no longer go with them.",name)
 	}
-	if(g_Lead[id] && is_user_connected(g_Lead[id]))
+	if(g_Lead[id] && is_user_connected(g_Lead[id]) && !squad)
 		say(g_Lead[id],"%s left and no longer goes with you.",name)
 
 	g_Lead[id] = 0
 	g_Asker[id] = 0
 	g_TagKey[id][0] = 0
+	sq_clear(id)
 }
 
 // He is in play: his key is known, and a group he was in before the map changed comes back
@@ -304,7 +350,11 @@ public EventReady(const name[],const data[],len)
 	if(!g_TagKey[id][0] || !tags_on())
 		return PLUGIN_CONTINUE
 
-	keep_rejoin()
+	// a central character: his squad as havoc9.org keeps it, and those of it who play here go with its leader again
+	if(sq_on(id))
+		sq_ask(id,0,"")
+	else
+		keep_rejoin()
 	return PLUGIN_CONTINUE
 }
 
@@ -356,9 +406,454 @@ public TagsTick()
 			say(p,"Your side is hostile to %s now: you no longer go with them.",name)
 			get_user_name(p,name,charsmax(name))
 			say(g_Lead[p],"%s is on a hostile side now and no longer goes with you.",name)
+			if(sq_on(p))
+				sq_ask(p,2,"")
 			untag(p)
 		}
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the squad (central characters)
+
+bool:sq_on(id)
+	return tags_on() && id >= 1 && id <= MAX_PLAYERS && g_TagKey[id][0] == 'c' && is_plugin_loaded("ARP_H9Central.amxx",true) >= 0
+
+sq_ask(id,what,const member[])
+{
+	if(callfunc_begin("H9Central_Squad","ARP_H9Central.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(what)
+	callfunc_push_str(member,false)
+	callfunc_end()
+}
+
+sq_clear(id)
+{
+	g_SqLeader[id][0] = 0
+	g_SqNum[id] = 0
+	g_SqShow[id] = false
+	g_SqOther[id][0] = 0
+}
+
+bool:sq_has(id,const member[])
+{
+	if(!member[0])
+		return false
+	for(new k;k < g_SqNum[id];k++)
+		if(equal(g_SqMember[id][k],member))
+			return true
+	return false
+}
+
+sq_copy(from,to)
+{
+	copy(g_SqLeader[to],charsmax(g_SqLeader[]),g_SqLeader[from])
+	g_SqNum[to] = g_SqNum[from]
+	for(new k;k < g_SqNum[from];k++)
+	{
+		copy(g_SqMember[to][k],charsmax(g_SqMember[][]),g_SqMember[from][k])
+		copy(g_SqName[to][k],charsmax(g_SqName[][]),g_SqName[from][k])
+		copy(g_SqWhere[to][k],charsmax(g_SqWhere[][]),g_SqWhere[from][k])
+	}
+}
+
+// the name of a member: his player's here, else his character's as havoc9.org said it
+sq_name(id,const member[],out[],len)
+{
+	new p = key_player(member)
+	if(p)
+	{
+		get_user_name(p,out,len)
+		return
+	}
+	for(new k;k < g_SqNum[id];k++)
+		if(equal(g_SqMember[id][k],member))
+		{
+			copy(out,len,g_SqName[id][k])
+			return
+		}
+	copy(out,len,"somebody")
+}
+
+public H9Tags_SquadBegin(id,what,code,const err[],const leader[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return
+	if(code == 200)
+	{
+		copy(g_SqLeader[id],charsmax(g_SqLeader[]),leader)
+		g_SqNum[id] = 0
+		return
+	}
+	g_SqShow[id] = false
+	if(!what || !code)
+		return
+	if(equal(err,"full"))
+		say(id,"That squad is full: eight with its leader.")
+	else if(equal(err,"in_squad"))
+		say(id,"Leave your squad first.")
+	else if(equal(err,"not_here"))
+		say(id,"That leader is not on this server any more.")
+	else if(equal(err,"not_leader"))
+		say(id,"Only the squad's leader does that.")
+	else
+		say(id,"The squad could not be changed now. Try again.")
+}
+
+public H9Tags_SquadMember(id,const member[],const name[],const where[])
+{
+	if(id < 1 || id > MAX_PLAYERS || g_SqNum[id] >= SQ_MAX)
+		return
+	new k = g_SqNum[id]++
+	copy(g_SqMember[id][k],charsmax(g_SqMember[][]),member)
+	copy(g_SqName[id][k],charsmax(g_SqName[][]),name)
+	copy(g_SqWhere[id][k],charsmax(g_SqWhere[][]),where)
+}
+
+public H9Tags_SquadEnd(id,what,code)
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return
+	if(code != 200)
+	{
+		if(!code && what)
+			say(id,"HAVOC 9 does not answer. Try again in a moment.")
+		g_SqShow[id] = false
+		return
+	}
+	if(!g_SqLeader[id][0])
+		g_SqNum[id] = 0
+	sq_apply(id,what)
+	if(g_SqShow[id])
+	{
+		g_SqShow[id] = false
+		squad_window(id)
+	}
+}
+
+// The squad as it is now: whoever of it plays here goes with its leader when he is here, and sees the same squad
+sq_apply(id,what)
+{
+	new lead = key_player(g_SqLeader[id]),name[33],other[33]
+	for(new k;k < g_SqNum[id];k++)
+	{
+		new p = key_player(g_SqMember[id][k])
+		if(!p)
+			continue
+		if(p != id)
+			sq_copy(id,p)
+		g_Lead[p] = lead && p != lead ? lead : 0
+	}
+	if(!g_SqNum[id])
+		g_Lead[id] = 0
+	// whoever here went with him and is not in his squad any more
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_Lead[p] && (g_Lead[p] == id || g_Lead[p] == lead) && !sq_has(id,g_TagKey[p]))
+		{
+			g_Lead[p] = 0
+			sq_clear(p)
+		}
+
+	get_user_name(id,name,charsmax(name))
+	switch(what)
+	{
+		case 1:
+		{
+			if(lead)
+			{
+				get_user_name(lead,other,charsmax(other))
+				say(id,"You are in %s's squad now. Untag yourself with the use key on them, or Leave squad in /menu.",other)
+				say(lead,"%s is in your squad now.",name)
+			}
+		}
+		case 2:
+		{
+			say(id,"You left the squad.")
+			for(new k;k < g_SqNum[id];k++)
+			{
+				new p = key_player(g_SqMember[id][k])
+				if(p && p != id)
+					say(p,"%s left the squad.",name)
+			}
+			sq_clear(id)
+			g_Lead[id] = 0
+		}
+		case 3:
+		{
+			new p = key_player(g_SqOther[id])
+			if(p)
+			{
+				g_Lead[p] = 0
+				sq_clear(p)
+				say(p,"%s sent you out of the squad.",name)
+				get_user_name(p,other,charsmax(other))
+				say(id,"%s is out of your squad.",other)
+			}
+			else
+				say(id,"They are out of your squad.")
+		}
+		case 4:
+		{
+			sq_name(id,g_SqLeader[id],other,charsmax(other))
+			for(new k;k < g_SqNum[id];k++)
+			{
+				new p = key_player(g_SqMember[id][k])
+				if(p)
+					say(p,"%s leads the squad now.",other)
+			}
+		}
+	}
+	g_SqOther[id][0] = 0
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the window
+
+public EventMenu(const name[],const data[],len)
+{
+	#pragma unused name,len
+
+	new id = data[0]
+	if(id < 1 || id > MAX_PLAYERS || !tags_on() || is_user_bot(id))
+		return PLUGIN_CONTINUE
+	ARP_AddMenuItem(id,"Squad","CmdSquad")
+	if(leads(id))
+		ARP_AddMenuItem(id,"Untag all","CmdUntagAll")
+	else if(g_Lead[id] || (sq_on(id) && g_SqNum[id]))
+		ARP_AddMenuItem(id,"Leave squad","CmdLeaveSquad")
+	return PLUGIN_CONTINUE
+}
+
+// whether he leads a group: on havoc9.org, or here
+bool:leads(id)
+{
+	if(sq_on(id))
+		return g_SqNum[id] > 1 && equal(g_SqLeader[id],g_TagKey[id])
+	return H9Tags_Count(id) > 0
+}
+
+public CmdSquad(id)
+{
+	if(!tags_on() || !is_user_connected(id))
+		return PLUGIN_HANDLED
+	if(sq_on(id))
+	{
+		g_SqShow[id] = true
+		sq_ask(id,0,"")
+	}
+	else
+		squad_window(id)
+	return PLUGIN_HANDLED
+}
+
+public CmdUntagAll(id)
+{
+	if(!tags_on() || !leads(id))
+		return PLUGIN_HANDLED
+	if(sq_on(id))
+	{
+		for(new k;k < g_SqNum[id];k++)
+			if(!equal(g_SqMember[id][k],g_TagKey[id]))
+			{
+				copy(g_SqOther[id],charsmax(g_SqOther[]),g_SqMember[id][k])
+				sq_ask(id,3,g_SqMember[id][k])
+			}
+		return PLUGIN_HANDLED
+	}
+	new name[33]
+	get_user_name(id,name,charsmax(name))
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_Lead[p] == id)
+		{
+			untag(p)
+			say(p,"%s untagged everybody: you no longer go with them.",name)
+		}
+	say(id,"Nobody goes with you now.")
+	return PLUGIN_HANDLED
+}
+
+public CmdLeaveSquad(id)
+{
+	if(!tags_on())
+		return PLUGIN_HANDLED
+	if(sq_on(id))
+	{
+		sq_ask(id,2,"")
+		return PLUGIN_HANDLED
+	}
+	if(g_Lead[id])
+		CtxLeave(id,g_Lead[id])
+	return PLUGIN_HANDLED
+}
+
+bool:ships_crew(id,p)
+{
+	if(is_plugin_loaded("ARP_H9Ships.amxx",true) < 0 || callfunc_begin("H9Ships_CrewHere","ARP_H9Ships.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	callfunc_push_int(p)
+	return callfunc_end() > 0
+}
+
+// the crew of the ship he stands in, who play here and could join him
+crew_count(id)
+{
+	new n
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(p != id && is_user_connected(p) && !is_user_bot(p) && !g_Lead[p] && !H9Tags_Count(p) && ships_crew(id,p) && !hostile(id,p))
+			n++
+	return n
+}
+
+squad_window(id)
+{
+	new title[48],line[96],info[28],hp[24],lead
+	new bool:central = sq_on(id)
+	new menu
+	if(central && g_SqNum[id])
+	{
+		formatex(title,charsmax(title),"Squad (%d of %d)",g_SqNum[id],SQ_MAX)
+		menu = menu_create(title,"SquadMenu")
+		for(new k;k < g_SqNum[id];k++)
+		{
+			new p = key_player(g_SqMember[id][k])
+			hp[0] = 0
+			if(p && is_user_alive(p))
+				formatex(hp,charsmax(hp),", %d HP",get_user_health(p))
+			formatex(line,charsmax(line),"%s%s  -  %s%s",g_SqName[id][k],equal(g_SqMember[id][k],g_SqLeader[id]) ? " (leader)" : "",
+				!g_SqWhere[id][k][0] ? "logged off" : equal(g_SqWhere[id][k],"here") ? "here" : g_SqWhere[id][k],hp)
+			menu_additem(menu,line,g_SqMember[id][k])
+		}
+	}
+	else
+	{
+		lead = g_Lead[id] ? g_Lead[id] : id
+		new n = 1 + H9Tags_Count(lead)
+		formatex(title,charsmax(title),n > 1 ? "Squad (%d of %d)" : "Squad: nobody with you yet",n,SQ_MAX)
+		menu = menu_create(title,"SquadMenu")
+		for(new p = 1;p <= MAX_PLAYERS;p++)
+		{
+			if(p != lead && g_Lead[p] != lead)
+				continue
+			if(n == 1)
+				break
+			new name[33]
+			get_user_name(p,name,charsmax(name))
+			formatex(line,charsmax(line),"%s%s  -  here, %d HP",name,p == lead ? " (leader)" : "",is_user_alive(p) ? get_user_health(p) : 0)
+			formatex(info,charsmax(info),"#p%d",p)
+			menu_additem(menu,line,info)
+		}
+	}
+	if(crew_count(id))
+		menu_additem(menu,"Invite my crew","#crew")
+	if(leads(id))
+		menu_additem(menu,"Untag all","#all")
+	else if(g_Lead[id] || (central && g_SqNum[id]))
+		menu_additem(menu,"Leave squad","#leave")
+	if(!menu_items(menu))
+		menu_additem(menu,"Nobody is with you: the use key on a player tags him","#none")
+	arpvgui_menu_display(id,menu,"arptags.squad",title,"SquadMenu")
+}
+
+public SquadMenu(id,menu,item)
+{
+	if(item == MENU_EXIT)
+	{
+		menu_destroy(menu)
+		return PLUGIN_HANDLED
+	}
+	new access,info[28],text[2],callback
+	menu_item_getinfo(menu,item,access,info,charsmax(info),text,charsmax(text),callback)
+	menu_destroy(menu)
+
+	if(equal(info,"#crew"))
+		invite_crew(id)
+	else if(equal(info,"#all"))
+		CmdUntagAll(id)
+	else if(equal(info,"#leave"))
+		CmdLeaveSquad(id)
+	else if(info[0] == 'c' && leads(id) && !equal(info,g_TagKey[id]))
+		member_menu(id,info)
+	else if(equal(info,"#p",2) && leads(id))
+	{
+		new p = str_to_num(info[2])
+		if(p >= 1 && p <= MAX_PLAYERS && p != id && g_Lead[p] == id && g_TagKey[p][0])
+			member_menu(id,g_TagKey[p])
+	}
+	return PLUGIN_HANDLED
+}
+
+member_menu(id,const member[])
+{
+	new name[33],title[64],kick[28],lead[28]
+	sq_name(id,member,name,charsmax(name))
+	formatex(title,charsmax(title),"Squad: %s",name)
+	formatex(kick,charsmax(kick),"k%s",member)
+	formatex(lead,charsmax(lead),"l%s",member)
+	new menu = menu_create(title,"MemberMenu")
+	menu_additem(menu,"Send out of the squad",kick)
+	menu_additem(menu,"Make leader",lead)
+	arpvgui_menu_display(id,menu,"arptags.member",title,"MemberMenu")
+}
+
+public MemberMenu(id,menu,item)
+{
+	if(item == MENU_EXIT)
+	{
+		menu_destroy(menu)
+		return PLUGIN_HANDLED
+	}
+	new access,info[28],text[2],callback
+	menu_item_getinfo(menu,item,access,info,charsmax(info),text,charsmax(text),callback)
+	menu_destroy(menu)
+	if(!leads(id) || !info[1])
+		return PLUGIN_HANDLED
+
+	new member[26]
+	copy(member,charsmax(member),info[1])
+	if(sq_on(id))
+	{
+		copy(g_SqOther[id],charsmax(g_SqOther[]),member)
+		sq_ask(id,info[0] == 'k' ? 3 : 4,member)
+		return PLUGIN_HANDLED
+	}
+	new p = key_player(member)
+	if(!p || g_Lead[p] != id)
+		return PLUGIN_HANDLED
+	if(info[0] == 'k')
+		CtxUntag(id,p)
+	else
+	{
+		// this server's group: everybody goes with the new leader
+		new name[33]
+		get_user_name(p,name,charsmax(name))
+		for(new q = 1;q <= MAX_PLAYERS;q++)
+			if(g_Lead[q] == id && q != p)
+				g_Lead[q] = p
+		g_Lead[p] = 0
+		g_Lead[id] = p
+		for(new q = 1;q <= MAX_PLAYERS;q++)
+			if(q == p || g_Lead[q] == p)
+				say(q,"%s leads the squad now.",name)
+	}
+	return PLUGIN_HANDLED
+}
+
+// Invite my crew: each of the crew of the ship he stands in who plays here, is in no group and is no enemy is asked, as with the use key
+invite_crew(id)
+{
+	new n
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		if(p == id || !is_user_connected(p) || is_user_bot(p) || g_Lead[p] || H9Tags_Count(p) || hostile(id,p) || !ships_crew(id,p))
+			continue
+		if(sq_on(id) && g_SqNum[p] && !sq_has(id,g_TagKey[p]))
+			continue
+		CtxTag(id,p)
+		n++
+	}
+	if(!n)
+		say(id,"Nobody of your crew here can be asked.")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the file
@@ -402,7 +897,7 @@ keep_save()
 	for(new p = 1;p <= MAX_PLAYERS;p++)
 	{
 		new lead = g_Lead[p]
-		if(!lead || !g_TagKey[p][0] || !g_TagKey[lead][0])
+		if(!lead || !g_TagKey[p][0] || !g_TagKey[lead][0] || sq_on(p))
 			continue
 		keep_drop(g_TagKey[p])
 		ArrayPushString(g_KeepWho,g_TagKey[p])

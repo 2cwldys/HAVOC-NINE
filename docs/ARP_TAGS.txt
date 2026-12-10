@@ -22,7 +22,19 @@ adventure. The arrow over them is ARP_FactionMarks' (sprites/h9_tag.spr, modelli
    this game's map takes everybody on it anyway.
  * AN ADVENTURE'S EXITS change the map of that game, and everybody in it goes.
  * AFTER A MAP CHANGE the groups come back: data\arp_h9_tags.txt keeps them by the characters' keys for ten minutes, and each is taken up again when
-   both players are in play.
+   both players are in play (a server without central characters; with them, the squad below does it).
+ * THE SQUAD. For central characters (HAVOC 9's central database, docs\ARP_CENTRAL.txt) a group is a squad that havoc9.org keeps (arpsquads.js):
+   the leader and up to seven others, whether they play or not, on whichever server. Nobody is tagged again after logging off or moving to
+   another server: as each comes into play, those of his squad who play there go with its leader again. Tagging is "join my squad", Untag
+   and Untag yourself send away and leave. A leader who leaves hands the lead to the member who has been in it longest; a squad of one is no
+   more. Only the leader tags new members (a member sees "Only your leader tags"); nobody joins a second squad ("In a squad").
+ * THE SQUAD WINDOW: /squad in chat, or Squad in /menu. Every member by his character's name, the leader marked, and where he is: "here" with
+   his health, the name of the server he plays on, or "logged off". The leader picks a member to "Send out of the squad" or "Make leader".
+   "Invite my crew" while you stand in a ship asks everybody of its crew who plays here, is in no squad and is no enemy, as the use key
+   does. "Untag all" (the leader: everybody out) or "Leave squad" (a member). /menu has Squad, and Untag all or Leave squad, too.
+ * WHO GOES FIRST. When the player whose own game this is leaves it for another server (the transporter, Join random, the way back to the
+   hive), everybody he takes along goes first and he a few seconds after, so that his game does not close under them. A map change of his
+   own game (an adventure's exit, a landing at a port of it) takes everybody along without leaving it.
 
 2. FOR OTHER PLUGINS
 --------------------
@@ -30,6 +42,9 @@ adventure. The arrow over them is ARP_FactionMarks' (sprites/h9_tag.spr, modelli
      H9Tags_LeaderOf(id)    the leader he is tagged to, 0 for none (and always 0 with arp_h9_tags 0)
      H9Tags_Count(leader)   how many are tagged to him
      H9Tags_Untag(id)       he is untagged
+   ARP_H9Central's H9Central_Squad(id, what, member) asks havoc9.org (what: 0 the squad, 1 join, 2 leave, 3 send away, 4 lead) and
+   answers here with H9Tags_SquadBegin, H9Tags_SquadMember for each member, and H9Tags_SquadEnd.
+   ARP_H9Ships' H9Ships_CrewHere(id, p): whether id stands in a docked ship that p is crew of (Invite my crew).
 
 3. CVARS
 --------
@@ -40,5 +55,4 @@ adventure. The arrow over them is ARP_FactionMarks' (sprites/h9_tag.spr, modelli
 4. NOT YET
 ----------
  * Following the leader into his own game (a player's own PC): the engine, the client and havoc9.org's way in (the relay, as for a ship in space).
- * Groups across servers through HAVOC 9's central database, and the squad: its own window, members by character name even when they are logged off,
-   tied to a ship's crew; at most eight.
+ * The squad window is an ARP menu window; a window of its own drawn by the client may follow.

@@ -157,7 +157,7 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD }
 
 public plugin_precache()
 {
@@ -3411,6 +3411,87 @@ public H9Central_Adventures(id, room, who)
 	adv_end(id, who, 0)
 }
 
+// Squads (arpsquads.js), for ARP_H9Tags. what: 0 the squad of the character in play, 1 it joins the squad of member (its leader),
+// 2 it leaves, 3 the leader sends member away, 4 the leader hands the lead to member. The answer goes to ARP_H9Tags:
+// H9Tags_SquadBegin(id, what, code, err[], leader[]), H9Tags_SquadMember(id, member[], name[], where[]) for each member in the order
+// they joined, and H9Tags_SquadEnd(id, what, code). code 200: the squad as it is now (leader "" when he is in none); 0: no answer.
+public H9Central_Squad(id, what, const member[])
+{
+	new const paths[][] = { "/arp/squad", "/arp/squad/join", "/arp/squad/leave", "/arp/squad/kick", "/arp/squad/lead" }
+	if (what < 0 || what > 4 || !ship_call(id))
+	{
+		squad_end(id, what, 0)
+		return
+	}
+	if (what == 1)
+	{
+		app_raw(",^"leader^":")
+		app_str(member)
+	}
+	else if (what >= 3)
+	{
+		app_raw(",^"member^":")
+		app_str(member)
+	}
+	app_raw("}")
+	if (!post_call(id, CALL_SQUAD, paths[what], what))
+		squad_end(id, what, 0)
+}
+
+bool:tags_begin(const func[])
+	return runs("ARP_H9Tags.amxx") && callfunc_begin(func, "ARP_H9Tags.amxx") == 1
+
+squad_end(id, what, code)
+{
+	if (!id || !tags_begin("H9Tags_SquadEnd"))
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(what)
+	callfunc_push_int(code)
+	callfunc_end()
+}
+
+squad_answer(id, what, code, const err[], EzJSON:root)
+{
+	new leader[24], member[24], name[33], where[48]
+	new bool:has = code == 200 && root != EzInvalid_JSON && ezjson_object_has_value(root, "squad", EzJSONObject)
+	new EzJSON:sq = has ? ezjson_object_get_value(root, "squad") : EzInvalid_JSON
+	if (has)
+		ezjson_object_get_string(sq, "leader", leader, charsmax(leader))
+	if (tags_begin("H9Tags_SquadBegin"))
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(what)
+		callfunc_push_int(code)
+		callfunc_push_str(err, false)
+		callfunc_push_str(leader, false)
+		callfunc_end()
+	}
+	if (has)
+	{
+		new EzJSON:list = ezjson_object_get_value(sq, "members")
+		new count = ezjson_array_get_count(list)
+		for (new i = 0; i < count; i++)
+		{
+			new EzJSON:m = ezjson_array_get_value(list, i)
+			ezjson_array_get_string(m, 0, member, charsmax(member))
+			ezjson_array_get_string(m, 1, name, charsmax(name))
+			ezjson_array_get_string(m, 2, where, charsmax(where))
+			ezjson_free(m)
+			if (!tags_begin("H9Tags_SquadMember"))
+				continue
+			callfunc_push_int(id)
+			callfunc_push_str(member, false)
+			callfunc_push_str(name, false)
+			callfunc_push_str(where, false)
+			callfunc_end()
+		}
+		ezjson_free(list)
+		ezjson_free(sq)
+	}
+	squad_end(id, what, code)
+}
+
 bool:adv_begin(who, const func[])
 {
 	new const file[] = "ARP_H9Gate.amxx", ships[] = "ARP_H9Ships.amxx"
@@ -3874,6 +3955,11 @@ ship_answer(id, what, code, const err[], EzJSON:root, a, b)
 			if (id && code == 200)
 				adv_answer(id, a, root)
 			adv_end(id, a, code)
+		}
+		case CALL_SQUAD:
+		{
+			if (id)
+				squad_answer(id, a, code, err, root)
 		}
 		case CALL_DEPART:
 			departed(a, code, err)

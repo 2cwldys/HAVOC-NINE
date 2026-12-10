@@ -7369,6 +7369,26 @@ over_host_go()
 		game_to(1,g_OverTo,g_OverName)
 }
 
+// ARP_H9Tags' "Invite my crew": whether id stands in a docked ship that p is crew of (has a right on), wherever p is on the map
+public H9Ships_CrewHere(id,p)
+{
+	if(id < 1 || id > MAX_PLAYERS || p < 1 || p > MAX_PLAYERS || !is_user_alive(id) || !g_StKnown[p])
+		return 0
+	new sh[SHIP],Float:lo[3],Float:hi[3]
+	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
+	{
+		ArrayGetArray(g_Ships,i,sh)
+		if(!sh[S_ENT] || !pev_valid(sh[S_ENT]) || sh[S_STATE] != STATE_DOCKED)
+			continue
+		pev(sh[S_ENT],pev_absmin,lo)
+		pev(sh[S_ENT],pev_absmax,hi)
+		if(!inside(id,lo,hi))
+			continue
+		return rights_of(p,sh) ? 1 : 0
+	}
+	return 0
+}
+
 // The place in g_Dests of a map, -1: none
 dest_of(const map[])
 {
