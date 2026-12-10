@@ -44,6 +44,10 @@ public plugin_init()
 
 	register_clcmd("say /attachment", "cmd_attachment");
 	register_clcmd("say_team /attachment", "cmd_attachment");
+	register_clcmd("say /attachments", "cmd_attachment");
+	register_clcmd("say_team /attachments", "cmd_attachment");
+	register_clcmd("say /attach", "cmd_attachment");
+	register_clcmd("say_team /attach", "cmd_attachment");
 	register_clcmd("attachment", "cmd_attachment");
 
 	register_menucmd(register_menuid(ATT_MENU), 1023, "attach_key");

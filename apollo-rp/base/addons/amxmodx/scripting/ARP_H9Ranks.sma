@@ -434,12 +434,12 @@ strike(id,side)
 	ARP_SaveUser(id)
 }
 
-// The unlawful kill, in the ARP window's notice in the middle of the screen as well as in the chat
+// The unlawful kill, in its own popup on the banner art in the middle of the screen (H9V_NOTICE_BANNER), as well as in the chat
 strike_notice(id,const fmt[],any:...)
 {
 	static text[160]
 	vformat(text,charsmax(text),fmt,3)
-	h9vgui_notice(id,"rank.strike",0,text,4.0,1.0,255,170,90,-1.0,0.32)
+	h9vgui_notice(id,"rank.strike",H9V_NOTICE_BANNER,text,5.0,1.0,255,170,90,-1.0,0.32)
 }
 
 // one rank down: the line before his in ranks.ini. From a rank that is not in the file he falls to the highest of the first ladder, and from the lowest he is dismissed
