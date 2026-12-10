@@ -119,6 +119,9 @@ about the first kind:
 | 70 | `mainui-h9-mainmenu.patch` | `3rdparty/mainui/menus/Main.cpp` (`ListGame`, `Think`) | the main menu lists Resume game and Disconnect only while there is a game, also when that changes with the menu open |
 | 71 | `mainui-h9-windows.patch` | `3rdparty/mainui/menus/Configuration.cpp` | Options has Reset windows, which asks and then runs the client's `h9_windows_reset` |
 | 72 | `engine-h9-weather.patch` | `ref/gl/gl_triapi.c`, `ref/gl/gl_rmain.c` (the fog), `ref/gl/gl_nrground.c`, `ref/gl/gl_nrground.h` (new), `ref/gl/gl_newrender.c`, `ref/gl/gl_h9water.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | the renderer's half of the weather (`reTS/cl_dll/h9_weather.cpp`): a fog that is drawn whatever `gl_fog` says, and with `h9_newrenderer` 1 snow, sand, wet ground and puddles where the sky is over the ground, and the same on glass (`h9_nr_ground`, default 1) and on people and creatures (`h9_nr_wetmodels`, default 1). After engine-h9-modellight.patch |
+| 73 | `engine-h9-update.patch` | `engine/client/cl_h9update.c` (new), `engine/client/cl_main.c`, `engine/client/client.h` | the main menu's Update Game: in a game linked to havoc9.org (`_h9lnk` 1), `h9_update_check [open]` reads the build `https://havoc9.org/files/manifest.json` publishes and compares it with `h9_release.txt` (`_h9upd` 0 current, 1 newer, 2 not reached, 3 off; `_h9upd_build`, `_h9upd_have`; `cl_h9_updatecheck`, default 1); `h9_update <game|hd|both>` starts the game folder's updater (`updater\h9xash-update.exe`, else `H9XASH-Updater.exe`) and quits, or says why not (`_h9upd_msg`, `_h9upd_msgn`). Not in the browser build |
+| 74 | `mainui-h9-update.patch` | `3rdparty/mainui/menus/Main.cpp` | in the row above Link your Account: Link to Update (grey, not linked), Checking for updates, Up to Date (grey), Update Game with a waving purple gauntlet (`gfx/vgui/h9_wave0-7.tga`, `tools/make_wave_hand.py`), Unreachable (grey) or Updates Off (grey), each with its hint; an update that cannot start in red in the hint's place for six seconds; the question game / HD textures / both / cancel; the build (`H9XASH 1.71`) with the H9 helmet (`gfx/vgui/h9_helmet.tga`, `tools/make_menu_helmet.py`) in the bottom right corner. After mainui-h9-windows.patch |
+| 75 | `mainui-h9-medal.patch` | `3rdparty/mainui/menus/ServerBrowser.cpp`, `3rdparty/mainui/controls/Table.h` | the server browser shows a server's name as it gives it (no "[UNRANKED: roleplay]"); a medal column after the chain: gold when ranked play counts there (havoc9.org's ok), the same medal greyed for anything else (`gfx/vgui/h9_medal.tga`, `h9_medal_off.tga`, `tools/make_rank_medal.py`), with a hint in the hint line over it. After mainui-h9-update.patch |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2669,3 +2672,47 @@ Why: ARP_H9Gate sends "adv <map> <slot>" (client.dll h9_travel.cpp, `h9go::AdvPa
 Verified: h9chain regenerated both from edited worktrees; every link applies plain, no link is shadowed, the residual is no worse. Not built into a DLL yet; not tried in a game.
 old sha256 ace6ef1805e8b5927cbad1998ca7097d4cb9717bd626d6dff8d9be5e79d3d93c / new 5d02448ba61d4a1b3c69f7df95034335cf249da73380069a9bc2be57faa2466a (engine)
 old sha256 63aac88c2df16db4d7b1824994caf3133e890d4f540b0fb577547860be82c87b / new 9a84d626fbae1f6efc59f3569d3620b00c21825e9b123b2d6031a4ce6c148f89 (mainui)
+
+### 2026-12-10 -- engine-h9-update.patch and mainui-h9-update.patch (new)
+
+What changed: `engine/client/cl_h9update.c` (new). `h9_update_check [open]` fetches `<site>/files/manifest.json` (https://havoc9.org, public
+addresses and TLS checked; `cl_h9_site` a local test site, read as `cl_h9auth.c` reads it) and compares its `build` with this folder's
+`h9_release.txt` (`H9_Release()`): `_h9upd` 0 the same, 1 another, 2 not reached or no build, 3 the check is off (`cl_h9_updatecheck 0`).
+Only a game linked to a havoc9.org account (`_h9lnk` 1) asks. The site is asked at most every 600 s, 60 s after a failure, and at once on
+`open` after a failure (at most every 10 s). `h9_update <game|hd|both>` starts the game folder's updater on its own: the copy every update
+keeps current, `updater\h9xash-update.exe` (Linux `updater/h9xash-update`), else the ZIP's own `H9XASH-Updater.exe` (Linux
+`H9XASH-Updater`), with `--dir <folder> --yes --no-pause --skip-link --wait-pid <pid> --launch` and `--no-hd`, `--hd-only` or `--hd`
+(ShellExecute; fork, setsid, execv), then quits. With neither, nothing starts, `_h9upd_msg` says "The updater (H9XASH-Updater.exe) is not
+in the game folder: download it from havoc9.org" and `_h9upd_msgn` counts up. `CL_H9Upd_Init` from `CL_Init`. All of it is compiled out of
+the browser build.
+mainui `menus/Main.cpp`: `CMenuH9UpdateButton` in the row above Link your Account (`H9LinkPlace` makes a row for each). Not linked: Link
+to Update, grey, nothing asked; it changes by itself when the game is linked. Linked: Checking for updates, Up to Date (grey), Update
+Game with the hand `gfx/vgui/h9_wave0.tga` to `h9_wave7.tga` waving beside it (eight frames there and back in a second, then 0.6 s still),
+Unreachable (grey) or Updates Off (grey), each with its own hint in the hint column. It runs `h9_update_check open` when the menu opens or
+the game is linked and `h9_update_check` every 5 s while the menu is up. A new `_h9upd_msgn` shows `_h9upd_msg` in red in the hint's place
+for six seconds. `CMenuH9UpdateDialog`: Update the game / HD textures / Both / Cancel. `CMenuMain::Draw` writes `H9XASH <build>` in the
+bottom right corner with the H9 helmet `gfx/vgui/h9_helmet.tga` (`tools/make_menu_helmet.py`, from `havoc9.org/h9helmet.png`) to its
+left, as tall as the capitals and level with them.
+Why: the owner asked for an Update Game in the main menu, usable by a linked game, greyed out when there is nothing to update. The root
+H9XASH-Updater.exe is never part of an update, so the managed copy comes first.
+Verified: both cut from the T tree with every patch in place; each applies forward to the tree before it and reverses on the tree with
+it. xash.dll and menu.dll build. Main menu pictures on the private rig against a local manifest (build 1.71, 1.72, none): Link to Update
+and back, Up to Date, Update Game and the wave, Unreachable turning into Up to Date by itself a minute after the site came back, and the
+red line of an update with neither updater in the folder, gone after six seconds. The helmet is level with the capitals at 1280 x 720
+and 1920 x 1080, and one pixel taller at 1600 x 900.
+Not tested: an actual update through the button (an updater starting), the managed copy being chosen, Linux, a real havoc9.org
+manifest, a real link or unlink (the pictures set `_h9lnk` by hand).
+
+### 2026-12-10 -- mainui-h9-medal.patch (new)
+
+What changed: `menus/ServerBrowser.cpp`: `server_t::UpdateChain` no longer adds "  [UNRANKED: roleplay]" to a roleplay server's name; the
+name stands as the server gives it. A column `COLUMN_MEDAL` after the chain: `gfx/vgui/h9_medal.tga` (gold, a purple ribbon) when
+`H9ChainOf` says 1 (havoc9.org authenticates the server and it is not on a roleplay map), `gfx/vgui/h9_medal_off.tga` (the same picture
+desaturated and dimmed) for 0, 2 and 3. Not sortable, as the chain. While the mouse is over a row's medal the browser's hint line says
+"Ranked: matches here count on havoc9.org" or "Not ranked". `controls/Table.h`: `GetHighlightIndex()`, the row under the mouse.
+The pictures are drawn by `tools/make_rank_medal.py` (Pillow, no other art).
+Why: the owner: the website already says whether a server is ranked; a medal reads better than a word in the name.
+Verified: cut from the T tree; applies forward to the tree before it and reverses on the tree with it; menu.dll builds. The browser on
+the private rig with three local servers answering its query (an ok one, a roleplay one, one havoc9.org does not name): gold medal and
+green chain, grey medal and green chain with the name as given, grey medal and red chain, at 1280 x 720 and 1920 x 1080.
+Not tested: the hint over a medal (the rig never moves the mouse), a real havoc9.org list.

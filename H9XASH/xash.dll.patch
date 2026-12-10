@@ -40,6 +40,7 @@ engine-h9-png.patch, engine-h9-radio.patch, engine-h9-hdsky.patch, engine-h9-map
 engine-h9-subbsp.patch (a BSP loaded into a running map: a ship), engine-h9-joinscreen.patch (the join screen also while this game's own server starts and through a map change, moving while the map loads, ESC ends it), engine-h9-ships.patch (boarding a ship from the menu or a port; a player's own game reached through havoc9.org's relay, no open port needed; the ship's game goes by _h9_shipname and the player's own hostname comes back after it; two games started in the same second get different net_qport), engine-h9-vguitype.patch (the release of shift reaches the client DLL's text boxes)
 engine-h9-cursor.patch (HAVOC 9's mouse cursor in menus and windows, h9_cursor; ts\gfx\h9\cursor_*.png, the system's own where a picture is missing). Ship it with the menu.dll of the same build.
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships and -cursor.patch (PATCH_CHANGELOG.md)
+engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor and -update.patch (PATCH_CHANGELOG.md)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -6636,6 +6637,100 @@ In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb0
 e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
 Diff sha256 7555f091a5fafb7c6c7ad0b938daeb6dd0a64350fafb39de1e436ab6df111c1b, the diff below.
 
+Generated Thu 12/10/2026  2:26:49.32, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Diff sha256 300565fea0aad8dd511715d2cd9cb746c8f40590bc6fc5a6e1877a9fbd4dd35b, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -11540,6 +11635,409 @@ index 00000000..2e18d234
 +}
 +
 +#endif
+diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
+new file mode 100644
+index 00000000..9532f557
+--- /dev/null
++++ b/engine/client/cl_h9update.c
+@@ -0,0 +1,397 @@
++/*
++cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++THE CHECK. The build of this game is the first word of h9_release.txt (common/h9_release.c, the join gate's
++release: 1.71). The build havoc9.org publishes is the "build" of the updater's manifest,
++
++  https://havoc9.org/files/manifest.json
++
++the file H9XASH-Updater reads first and installs from (tools\updater\h9xash_updater.py, publish_files.py writes
++it). h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
++runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
++is asked at most every ten minutes, a minute after a failure, and at once on "open" after a failure (at most
++every ten seconds). Only a game linked to a havoc9.org account (_h9lnk 1, cl_h9link.c) asks: the menu's button
++works only for one.
++
++  _h9upd        "" not asked yet; 0 this game is the published build; 1 havoc9.org publishes another build;
++                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0)
++  _h9upd_build  the build havoc9.org publishes ("" until read)
++  _h9upd_have   this game's build, for the menu's corner ("" when the folder has no h9_release.txt)
++  _h9upd_msg    why the last h9_update could not start ("" none)
++  _h9upd_msgn   counts those up, so the menu shows each one once, for a few seconds
++
++cl_h9_site names a local test site as it does for the server list (cl_h9auth.c). The browser build has no
++sockets for it and no updater: none of this is in it.
++
++THE UPDATE. h9_update <game|hd|both> starts the updater from the game folder (the engine's own folder, its
++working directory) on its own: the copy every update keeps current, updater\h9xash-update.exe (Linux
++updater/h9xash-update), and when the folder has none, H9XASH-Updater.exe in the folder itself (Linux
++./H9XASH-Updater), the one a ZIP brings and no update replaces. Either gets
++
++  --dir <the game folder> --yes --no-pause --skip-link --wait-pid <this game's process> --launch
++
++and --no-hd (game), --hd-only (hd) or --hd (both), then this game quits: the updater waits for it to end,
++updates, and starts the game again. Neither in the folder: nothing starts, and _h9upd_msg says so.
++*/
++
++#include "common.h"
++#include "client.h"
++#include "net_ws.h"
++#include "platform/platform.h"
++
++#if XASH_WIN32
++#include <windows.h>
++#include <shellapi.h>
++#include <direct.h>
++#else
++#include <unistd.h>
++#include <sys/types.h>
++#endif
++
++const char *H9_Release( void ); // common/h9_release.c: the release of this game folder
++
++#define H9UPD_SITE      "https://havoc9.org"
++#define H9UPD_PATH      "/files/manifest.json"
++#define H9UPD_MAX       ( 32 * 1024 * 1024 )  // the largest answer read
++#define H9UPD_EVERY     600.0                  // seconds between two checks that read a build
++#define H9UPD_RETRY     60.0                   // and after one that did not
++#define H9UPD_REOPEN    10.0                   // the menu opening again after a failure asks at once, at most this often
++
++#if XASH_WIN32
++#define H9UPD_MANAGED "updater\\h9xash-update.exe" // kept current by every update
++#define H9UPD_EXE     "H9XASH-Updater.exe"           // the ZIP's own, which no update replaces
++#define H9UPD_SEP     '\\'
++#else
++#define H9UPD_MANAGED "updater/h9xash-update"
++#define H9UPD_EXE     "H9XASH-Updater"
++#define H9UPD_SEP     '/'
++#endif
++
++#if !XASH_EMSCRIPTEN
++
++static CVAR_DEFINE_AUTO( cl_h9_updatecheck, "1", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "H9: ask havoc9.org which build it publishes, for the main menu's Update Game (0 never: the button stays grey; cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd, "_h9upd", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: empty not asked yet, 0 up to date, 1 another build is published, 2 havoc9.org could not be reached, 3 the check is off (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_build, "_h9upd_build", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the build havoc9.org publishes (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_have, "_h9upd_have", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_msg, "_h9upd_msg", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_msgn, "_h9upd_msgn", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c)" );
++
++static struct
++{
++	double next_at;  // host.realtime the next check may go at
++	double last_at;  // and the last one went at
++	qboolean busy;   // one is in flight
++	int said;        // _h9upd_msgn
++} upd;
++
++// a local test site: http://127.0.0.1:<port> or http://localhost:<port>, nothing more
++static qboolean H9Upd_LocalSite( const char *s )
++{
++	const char *p;
++	int digits = 0, port = 0;
++
++	if( !Q_strncmp( s, "http://127.0.0.1:", 17 ))
++		p = s + 17;
++	else if( !Q_strncmp( s, "http://localhost:", 17 ))
++		p = s + 17;
++	else return false;
++
++	if( *p == '0' )
++		return false;
++	for( ; *p; p++, digits++ )
++	{
++		if( *p < '0' || *p > '9' || digits >= 5 )
++			return false;
++		port = port * 10 + ( *p - '0' );
++	}
++	return digits >= 1 && port <= 65535;
++}
++
++// the site the build comes from: the local test site cl_h9_site names, in its canonical form (127.0.0.1:<port>
++// and localhost:<port> get http://, the host is lowered, slashes at the end are dropped), as cl_h9auth.c reads
++// it, else https://havoc9.org
++static const char *H9Upd_Site( void )
++{
++	static char site[64];
++	char v[96];
++	convar_t *cv = Cvar_FindVar( "cl_h9_site" );
++	const char *p = cv ? cv->string : "", *hostport;
++	size_t n;
++
++	while( *p == ' ' || *p == '\t' )
++		p++;
++	Q_strncpy( v, p, sizeof( v ));
++	for( n = Q_strlen( v ); n > 0 && ( v[n - 1] == '/' || v[n - 1] == ' ' || v[n - 1] == '\t' ); n-- )
++		v[n - 1] = 0;
++	hostport = !Q_strnicmp( v, "http://", 7 ) ? v + 7 : v;
++	if( !v[0] || Q_strstr( hostport, "://" ) || Q_strlen( hostport ) + 8 > sizeof( site ))
++		return H9UPD_SITE;
++	Q_snprintf( site, sizeof( site ), "http://%s", hostport );
++	for( n = 7; site[n]; n++ )
++	{
++		if( site[n] >= 'A' && site[n] <= 'Z' )
++			site[n] = site[n] - 'A' + 'a';
++	}
++	return H9Upd_LocalSite( site ) ? site : H9UPD_SITE;
++}
++
++// The manifest's "build": the first "build" key, its string value; false when there is none
++static qboolean H9Upd_Build( const byte *data, size_t size, char *out, size_t outsize )
++{
++	size_t i, n;
++
++	for( i = 0; i + 7 < size; i++ )
++	{
++		if( Q_strncmp( (const char *)data + i, "\"build\"", 7 ))
++			continue;
++		i += 7;
++		while( i < size && ( data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n' ))
++			i++;
++		if( i >= size || data[i] != ':' )
++			continue;
++		i++;
++		while( i < size && ( data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n' ))
++			i++;
++		if( i >= size || data[i] != '"' )
++			return false;
++		i++;
++		for( n = 0; i < size && data[i] != '"' && n + 1 < outsize; i++ )
++		{
++			// a build is letters, digits, dots, dashes and underscores (VERSION in ts_matchmode.sma)
++			const char c = (char)data[i];
++			if( !(( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ) || c == '.' || c == '-' || c == '_' ))
++				return false;
++			out[n++] = c;
++		}
++		out[n] = 0;
++		return n > 0 && i < size;
++	}
++	return false;
++}
++
++static void H9Upd_State( const char *state )
++{
++	Cvar_DirectFullSet( &cl_h9upd, state, 0 );
++}
++
++// why h9_update did not start, for the menu, which shows each one once
++static void H9Upd_Say( const char *msg )
++{
++	Cvar_DirectFullSet( &cl_h9upd_msg, msg, 0 );
++	Cvar_DirectFullSet( &cl_h9upd_msgn, va( "%d", ++upd.said ), 0 );
++}
++
++// HTTP_GetToMemoryEx's answer
++static void H9Upd_Received( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	const int status = HTTP_MemoryStatus();
++	const char *have = H9_Release();
++	char build[32];
++
++	(void)userdata;
++	upd.busy = false;
++
++	if( !success || !data || size < 16 || size > H9UPD_MAX || !H9Upd_Build( data, size, build, sizeof( build )))
++	{
++		upd.next_at = host.realtime + H9UPD_RETRY;
++		H9Upd_State( "2" );
++		if( success )
++			Con_Printf( "H9 UPDATE: %s names no build\n", url );
++		else if( status )
++			Con_Printf( "H9 UPDATE: could not read %s (HTTP %d)\n", url, status );
++		else Con_Printf( "H9 UPDATE: could not read %s (no answer)\n", url );
++		return;
++	}
++
++	Cvar_DirectFullSet( &cl_h9upd_build, build, 0 );
++	if( !have[0] || !Q_strcmp( have, build ))
++	{
++		H9Upd_State( "0" );
++		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have[0] ? have : "of no release" );
++	}
++	else
++	{
++		H9Upd_State( "1" );
++		Con_Printf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have );
++	}
++}
++
++/*
++==============
++H9Upd_Check_f
++
++h9_update_check [open]: asks the site for the published build, unless the game is not linked, one is in
++flight, or one was read lately; "open" (the menu opening, or the game just linked) asks again at once after
++a failure
++==============
++*/
++static void H9Upd_Check_f( void )
++{
++	const char *site = H9Upd_Site();
++	const int flags = !Q_strcmp( site, H9UPD_SITE ) ? ( HTTP_MEM_PUBLIC_ONLY | HTTP_MEM_VERIFY_TLS ) : 0;
++	const qboolean opened = Cmd_Argc() > 1 && !Q_stricmp( Cmd_Argv( 1 ), "open" );
++	char url[128];
++
++	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
++
++	// only a game linked to a havoc9.org account updates from the menu; nothing is asked for one that is not
++	if( Q_strcmp( Cvar_VariableString( "_h9lnk" ), "1" ))
++		return;
++
++	if( !cl_h9_updatecheck.value )
++	{
++		H9Upd_State( "3" );
++		upd.next_at = 0.0;
++		return;
++	}
++
++	if( opened && !Q_strcmp( cl_h9upd.string, "2" ) && host.realtime >= upd.last_at + H9UPD_REOPEN )
++		upd.next_at = 0.0;
++	if( upd.busy || host.realtime < upd.next_at )
++		return;
++
++	// the check was off: the menu says it is asking again
++	if( !Q_strcmp( cl_h9upd.string, "3" ))
++		H9Upd_State( "" );
++
++	upd.last_at = host.realtime;
++	upd.next_at = host.realtime + H9UPD_EVERY;
++	Q_snprintf( url, sizeof( url ), "%s%s", site, H9UPD_PATH );
++	upd.busy = true;
++	if( !HTTP_GetToMemoryEx( url, H9Upd_Received, NULL, flags ))
++	{
++		upd.busy = false;
++		upd.next_at = host.realtime + H9UPD_RETRY;
++		H9Upd_State( "2" );
++	}
++}
++
++// a file the updater can be started from
++static qboolean H9Upd_Runnable( const char *path )
++{
++#if XASH_WIN32
++	const DWORD attr = GetFileAttributesA( path );
++	return attr != INVALID_FILE_ATTRIBUTES && !( attr & FILE_ATTRIBUTE_DIRECTORY );
++#else
++	return access( path, X_OK ) == 0;
++#endif
++}
++
++/*
++==============
++H9Upd_Run_f
++
++h9_update <game|hd|both>: H9XASH-Updater from the game folder, on its own, then this game quits
++==============
++*/
++static void H9Upd_Run_f( void )
++{
++	const char *mode = Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "game";
++	const char *what;
++	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], args[MAX_SYSPATH + 160];
++	int pid;
++
++	if( !Q_stricmp( mode, "game" ))
++		what = "--no-hd";
++	else if( !Q_stricmp( mode, "hd" ))
++		what = "--hd-only";
++	else if( !Q_stricmp( mode, "both" ))
++		what = "--hd";
++	else
++	{
++		Con_Printf( S_USAGE "h9_update <game|hd|both>\n" );
++		return;
++	}
++
++#if XASH_WIN32
++	if( !_getcwd( dir, sizeof( dir )))
++		dir[0] = 0;
++	pid = (int)GetCurrentProcessId();
++#else
++	if( !getcwd( dir, sizeof( dir )))
++		dir[0] = 0;
++	pid = (int)getpid();
++#endif
++	if( !dir[0] )
++	{
++		H9Upd_Say( "The game folder could not be found" );
++		return;
++	}
++	// the copy every update keeps current, else the ZIP's own
++	Q_snprintf( exe, sizeof( exe ), "%s%c%s", dir, H9UPD_SEP, H9UPD_MANAGED );
++	if( !H9Upd_Runnable( exe ))
++	{
++		Q_snprintf( exe, sizeof( exe ), "%s%c%s", dir, H9UPD_SEP, H9UPD_EXE );
++		if( !H9Upd_Runnable( exe ))
++		{
++			H9Upd_Say( "The updater (" H9UPD_EXE ") is not in the game folder: download it from havoc9.org" );
++			Con_Printf( "H9 UPDATE: neither %s%c%s nor %s is there\n", dir, H9UPD_SEP, H9UPD_MANAGED, exe );
++			return;
++		}
++	}
++
++	Con_Printf( "H9 UPDATE: starting %s (%s); the game closes and the updater starts it again\n", exe, mode );
++#if XASH_WIN32
++	Q_snprintf( args, sizeof( args ), "--dir \"%s\" --yes --no-pause --skip-link --wait-pid %d --launch %s", dir, pid, what );
++	if( (INT_PTR)ShellExecuteA( NULL, "open", exe, args, dir, SW_SHOWNORMAL ) <= 32 )
++	{
++		H9Upd_Say( "The updater could not be started" );
++		return;
++	}
++#else
++	{
++		char spid[16];
++		pid_t child;
++
++		Q_snprintf( spid, sizeof( spid ), "%d", pid );
++		child = fork();
++		if( child < 0 )
++		{
++			H9Upd_Say( "The updater could not be started" );
++			return;
++		}
++		if( child == 0 )
++		{
++			const char *argv[] = { exe, "--dir", dir, "--yes", "--no-pause", "--skip-link", "--wait-pid", spid, "--launch", what, NULL };
++			setsid();
++			execv( exe, (char **)argv );
++			_exit( 127 );
++		}
++	}
++	(void)args;
++#endif
++	Cbuf_AddText( "quit \"h9_update\"\n" );
++}
++
++#endif // !XASH_EMSCRIPTEN
++
++/*
++==============
++CL_H9Upd_Init
++==============
++*/
++void CL_H9Upd_Init( void )
++{
++#if !XASH_EMSCRIPTEN
++	Cvar_RegisterVariable( &cl_h9_updatecheck );
++	Cvar_RegisterVariable( &cl_h9upd );
++	Cvar_RegisterVariable( &cl_h9upd_build );
++	Cvar_RegisterVariable( &cl_h9upd_have );
++	Cvar_RegisterVariable( &cl_h9upd_msg );
++	Cvar_RegisterVariable( &cl_h9upd_msgn );
++	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
++	Cmd_AddRestrictedCommand( "h9_update_check", H9Upd_Check_f, "H9: h9_update_check [open]: ask havoc9.org which build it publishes, for the main menu's Update Game (the menu runs it; only a linked game asks)" );
++	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
++#endif
++}
 diff --git a/engine/client/cl_h9warm.c b/engine/client/cl_h9warm.c
 new file mode 100644
 index 00000000..e1adb14c
@@ -12189,7 +12687,7 @@ index 00000000..d88a23a2
 +#endif // XASH_EMSCRIPTEN
 +#endif // H9_IDPROOF_SELFTEST
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 39e4f9c2..4eb848c0 100644
+index 39e4f9c2..4f1b879a 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -13014,11 +13512,12 @@ index 39e4f9c2..4eb848c0 100644
  
  	// unreliable buffer. unsed for unreliable commands and voice stream
  	MSG_Init( &cls.datagram, "cls.datagram", cls.datagram_buf, sizeof( cls.datagram_buf ));
-@@ -3981,20 +4347,25 @@ void CL_Init( void )
+@@ -3981,20 +4347,26 @@ void CL_Init( void )
  	COM_GetCommonLibraryPath( LIBRARY_CLIENT, libpath, sizeof( libpath ));
  
  	S_Init();	// init sound
 +	CL_H9Srv_Init(); // H9: which servers havoc9.org names, for the server browser's chain (cl_h9auth.c)
++	CL_H9Upd_Init(); // H9: the main menu's Update Game and the game's build (cl_h9update.c)
 +	CL_H9Ships_Init(); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
  	Voice_Init( VOICE_DEFAULT_CODEC, 3, true ); // init voice (do not open the device)
  
@@ -13040,7 +13539,7 @@ index 39e4f9c2..4eb848c0 100644
  }
  
  /*
-@@ -4005,6 +4376,7 @@ CL_Shutdown
+@@ -4005,6 +4377,7 @@ CL_Shutdown
  */
  void CL_Shutdown( void )
  {
@@ -13048,7 +13547,7 @@ index 39e4f9c2..4eb848c0 100644
  	Con_Printf( "%s()\n", __func__ );
  
  	if( host.status != HOST_CRASHED && cls.initialized )
-@@ -4014,6 +4386,7 @@ void CL_Shutdown( void )
+@@ -4014,6 +4387,7 @@ void CL_Shutdown( void )
  		Touch_WriteConfig();
  	}
  
@@ -17002,7 +17501,7 @@ index c1b3ef13..c6e08258 100644
  
  	switch( cls.scrshot_action )
 diff --git a/engine/client/client.h b/engine/client/client.h
-index e5db2dac..6472c187 100644
+index e5db2dac..44dcd062 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
 @@ -145,6 +145,11 @@ typedef struct
@@ -17053,17 +17552,18 @@ index e5db2dac..6472c187 100644
  extern convar_t	m_ignore;
  extern convar_t	r_showtree;
  extern convar_t	ui_renderworld;
-@@ -803,6 +814,9 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
+@@ -803,6 +814,10 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
  void CL_NotifyServerListResponse( void );
  qboolean CL_NetRequestSend( net_request_t *nr );
  void CL_Escape_f( void );
 +void CL_H9Srv_Init( void ); // H9: the server browser's chain (cl_h9auth.c)
++void CL_H9Upd_Init( void ); // H9: the main menu's Update Game (cl_h9update.c)
 +void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
 +void CL_H9Ships_Frame( void );
  
  //
  // cl_demo.c
-@@ -953,6 +967,7 @@ void CL_ParseTempEntity( sizebuf_t *msg, connprotocol_t proto );
+@@ -953,6 +968,7 @@ void CL_ParseTempEntity( sizebuf_t *msg, connprotocol_t proto );
  qboolean CL_DispatchUserMessage( const char *pszName, int iSize, void *pbuf );
  qboolean CL_RequestMissingResources( void );
  void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto );
@@ -17071,7 +17571,7 @@ index e5db2dac..6472c187 100644
  void CL_ParseServerTime( sizebuf_t *msg, connprotocol_t proto );
  void CL_ParseUserMessage( sizebuf_t *msg, int svc_num, connprotocol_t proto );
  void CL_ParseTextMessage( sizebuf_t *msg );
-@@ -996,6 +1011,11 @@ int R_GetSpriteTexture( const model_t *m_pSpriteModel, int frame );
+@@ -996,6 +1012,11 @@ int R_GetSpriteTexture( const model_t *m_pSpriteModel, int frame );
  void CL_InitNetgraph( void );
  void SCR_DrawNetGraph( void );
  
@@ -17083,7 +17583,7 @@ index e5db2dac..6472c187 100644
  //
  // cl_view.c
  //
-@@ -1006,6 +1026,11 @@ qboolean V_PreRender( void );
+@@ -1006,6 +1027,11 @@ qboolean V_PreRender( void );
  void V_PostRender( void );
  void V_RenderView( void );
  
@@ -17095,7 +17595,7 @@ index e5db2dac..6472c187 100644
  //
  // cl_pmove.c
  //
-@@ -1031,6 +1056,11 @@ void CL_SetIdealPitch( void );
+@@ -1031,6 +1057,11 @@ void CL_SetIdealPitch( void );
  //
  void CL_ParseQuakeMessage( sizebuf_t *msg );
  
@@ -17107,7 +17607,7 @@ index e5db2dac..6472c187 100644
  //
  // cl_frame.c
  //
-@@ -1060,6 +1090,12 @@ remap_info_t *CL_GetRemapInfoForEntity( cl_entity_t *e );
+@@ -1060,6 +1091,12 @@ remap_info_t *CL_GetRemapInfoForEntity( cl_entity_t *e );
  qboolean CL_EntitySetRemapColors( cl_entity_t *e, model_t *mod, int top, int bottom );
  void CL_ClearAllRemaps( void );
  
@@ -17120,7 +17620,7 @@ index e5db2dac..6472c187 100644
  //
  // cl_render.c
  //
-@@ -1074,12 +1110,41 @@ const ref_overview_t *GL_GetOverviewParms( void );
+@@ -1074,12 +1111,41 @@ const ref_overview_t *GL_GetOverviewParms( void );
  //
  qboolean CL_ConvertImageToWAD3( const char *filename );
  
@@ -17162,7 +17662,7 @@ index e5db2dac..6472c187 100644
  //
  // cl_tent.c
  //
-@@ -1180,10 +1245,20 @@ void S_ExtraUpdate( void );
+@@ -1180,10 +1246,20 @@ void S_ExtraUpdate( void );
  void UI_UnloadProgs( void );
  qboolean UI_LoadProgs( void );
  void UI_UpdateMenu( float realtime );
@@ -17183,7 +17683,7 @@ index e5db2dac..6472c187 100644
  void UI_GetCursorPos( int *pos_x, int *pos_y );
  void UI_SetCursorPos( int pos_x, int pos_y );
  void UI_ShowCursor( qboolean show );
-@@ -1234,6 +1309,7 @@ void SCR_FreeCinematic( void );
+@@ -1234,6 +1310,7 @@ void SCR_FreeCinematic( void );
  qboolean SCR_PlayCinematic( const char *name );
  qboolean SCR_DrawCinematic( void );
  qboolean SCR_NextMovie( void );
@@ -17191,7 +17691,7 @@ index e5db2dac..6472c187 100644
  void SCR_RunCinematic( void );
  void SCR_StopCinematic( void );
  void CL_PlayVideo_f( void );
-@@ -1265,6 +1341,7 @@ qboolean Cmd_GetKeysList( const char *s, char *completedname, int length, qboole
+@@ -1265,6 +1342,7 @@ qboolean Cmd_GetKeysList( const char *s, char *completedname, int length, qboole
  //
  void ID_Init( void );
  void ID_GetMD5ForAddress( char *key, netadr_t adr, size_t size );
