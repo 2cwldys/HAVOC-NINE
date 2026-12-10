@@ -335,7 +335,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     together at each payday, every arp_h9_payday minutes (configs\arp\arp.cfg, 60), which the HUD's "Payday: 60m" counts down in real minutes. With arp_h9_payday_clock 1 (arp.cfg) the paydays fall on the real clock, every
     arp_h9_payday minutes from midnight UTC, so every server pays at the same moment and the countdown follows a player between servers and maps.
     arp_h9_uniform_sounds (arp.cfg 1): uniforms are heard going on and off. arp_h9_law_contraband_stars (arp.cfg 1): contraband a search finds is a star of a bounty too. arp_h9_law_player_seize (arp.cfg 1): a player cop's search fines and takes as a patrol's does. arp_h9_logout_wait (arp.cfg 30, ARP_H9Logout): a player who disconnects stands that long in the transporter's light first, as before the
-    character screen; moving keeps him here. A character that leaves the server, or is put
+    character screen, the seconds counting down on a loading bar as /stuck's do; moving keeps him here. A character that leaves the server, or is put
     aside for another one, gets what was earned until then. If the server crashes, what was earned since the last payday is lost.
     arp_h9_payday 0 is stock Apollo RP: a payday every 60th pass of ARP_Core's loop (60 seconds at the shipped arp_performance 100), counted as "60m", with "/hr" for what one of them pays.
     A job's row in the map's jobs table is its base salary. configs\arp\maps\<map>\pay.ini (else configs\arp\pay.ini), read when the map loads, may give a job another one:

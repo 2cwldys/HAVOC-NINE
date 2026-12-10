@@ -3,6 +3,7 @@
 #include <fakemeta>
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
+#include <h9_vgui>
 
 // H9: ARP_H9Logout -- the wait before a player leaves the server, as before the character screen.
 //
@@ -14,6 +15,9 @@
 // How: his game is told the seconds as he comes in (the cvar _h9_logout_wait, engine-h9-logout.patch). His game then sends h9_logout
 // instead of leaving, and leaves when this plugin answers h9_disconnect_now; h9_logout_cancel tells it he stays. A game without that
 // engine change leaves at once, as before.
+//
+// The countdown is a notice over a loading bar (h9_vgui, the slot "logout.beam"), as /stuck's is; a game without the H9 panels sees the
+// same text as a hudmessage.
 
 #define TASK_WAIT 48300
 #define TASK_TELL 48340
@@ -21,13 +25,18 @@
 
 new p_Wait
 new g_Left[MAX_PLAYERS + 1]
+new g_Secs[MAX_PLAYERS + 1]              // the whole wait, for the bar
 new Float:g_At[MAX_PLAYERS + 1][3]
+
+public plugin_precache()
+	h9vgui_precache()
 
 public plugin_init()
 {
 	register_plugin("ARP - H9 Logout","1.0","HAVOC 9")
 	p_Wait = register_cvar("arp_h9_logout_wait","0")
 	register_clcmd("h9_logout","CmdLogout")
+	h9vgui_init("logout")
 }
 
 public ARP_Init()
@@ -72,8 +81,10 @@ public CmdLogout(id)
 		return PLUGIN_HANDLED
 
 	g_Left[id] = secs
+	g_Secs[id] = secs
 	pev(id,pev_origin,g_At[id])
 	beam(id,secs)
+	bar_say(id,secs)
 	client_print(id,print_chat,"[HAVOC 9] You leave the server in %d seconds. Move to stay.",secs)
 	set_task(1.0,"WaitTick",id + TASK_WAIT,_,_,"b")
 	return PLUGIN_HANDLED
@@ -100,12 +111,12 @@ public WaitTick(task)
 		remove_task(task)
 		beam(id,0)
 		client_cmd(id,"h9_logout_cancel")
-		client_print(id,print_center,"You stay on the server")
+		h9vgui_notice_bar(id,"logout.beam","You stay on the server",0,2.0,255,200,120,-1.0,0.3)
 		return
 	}
 	if(--g_Left[id] > 0)
 	{
-		client_print(id,print_center,"Leaving the server in %d. Move to stay",g_Left[id])
+		bar_say(id,g_Left[id])
 		return
 	}
 	remove_task(task)
@@ -115,6 +126,14 @@ public WaitTick(task)
 		callfunc_end()
 	}
 	leave(id)
+}
+
+// the countdown on its bar, which empties as the time runs out
+bar_say(id,left)
+{
+	new text[96]
+	formatex(text,charsmax(text),"Leaving the server in %d^nMove to stay",left)
+	h9vgui_notice_bar(id,"logout.beam",text,left * 1000 / max(1,g_Secs[id]),1.6,200,160,255,-1.0,0.3)
 }
 
 // saved, and his game leaves
