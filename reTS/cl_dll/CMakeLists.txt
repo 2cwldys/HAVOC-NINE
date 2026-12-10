@@ -185,6 +185,7 @@ target_sources(client PRIVATE
 	h9_arpctx.cpp
 	h9_arpinv.cpp
 	h9_faction.cpp
+	h9_minimize.cpp
 	h9_windows.cpp
 	h9_martial.cpp
 	h9_buywindow.cpp
@@ -208,6 +209,7 @@ target_sources(client PRIVATE
 	ms/weaponslots.cpp
 	h9_body.cpp
 	h9_gore.cpp
+	h9_viewlog.cpp
 	h9_npcgait.cpp
 	h9_gestures.cpp
 	h9_ctxanim.cpp
@@ -581,6 +583,13 @@ add_executable(windows_test EXCLUDE_FROM_ALL
 	tests/windows_test.cpp
 	h9_windows_calc.h)
 target_include_directories(windows_test PRIVATE .)
+
+# Minimized windows alone (h9_minimize_calc.h): what is on the strip and in what order, and where its buttons lie.
+#   cmake --build <dir> --target minimize_test --config Release, then run minimize_test
+add_executable(minimize_test EXCLUDE_FROM_ALL
+	tests/minimize_test.cpp
+	h9_minimize_calc.h)
+target_include_directories(minimize_test PRIVATE .)
 
 # The words h9_travel.cpp reads alone (h9_travel_calc.h): an address, a ship, a gate's adventure map.
 #   cmake --build <dir> --target h9travel_test --config Release, then run h9travel_test

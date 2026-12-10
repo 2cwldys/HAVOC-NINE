@@ -19,6 +19,7 @@
 #include "h9_arpinv_draw.h"
 #include "h9_arpinv_icons.h"
 #include "h9_windows.h" // where the windows lie among H9's others
+#include "h9_minimize.h" // the strip of minimized windows under the window
 #include "h9_theme.h" // the colour the player gives H9's panels in place of the purple
 
 #include <stdio.h>
@@ -430,12 +431,82 @@ void EndTest()
 	s_pTest = nullptr;
 }
 
+// ---- the strip of minimized windows (h9_minimize.h): under the inventory window while one is minimized, a button each ---------------
+
+h9min::Rect s_Strip[h9min::MAX];
+int s_iStrip = 0; // how many of the strip's buttons fit: the first ones of the minimized, oldest first
+
+// Where the strip's buttons lie, from where the window lies this frame: under it, or over it where the screen ends
+void StripLay(const InvLayout& L)
+{
+	s_iStrip = 0;
+	const int n = H9Min_Count() < h9min::MAX ? H9Min_Count() : h9min::MAX;
+	if (!n || L.win.w <= 0)
+		return;
+	const InvMetrics& m = L.m;
+	const int h = m.btnH, gap = m.gap > 2 ? m.gap : 4;
+	int y = L.win.y + L.win.h + gap;
+	if (y + h > s_Canvas.Height())
+		y = L.win.y - gap - h;
+	int want[h9min::MAX], hidden = 0;
+	for (int i = 0; i < n; i++)
+		want[i] = s_Canvas.TextW(H9Min_Title(i)) + m.pad * 2;
+	s_iStrip = h9min::StripLayout(L.win.x, y, L.win.w, h, want, n, m.btnH * 3, L.win.w / 2, gap, s_Strip, &hidden);
+}
+
+void StripDraw(InvPainter& p)
+{
+	int mx = 0, my = 0;
+	IN_GetMousePos(&mx, &my);
+	for (int i = 0; i < s_iStrip; i++)
+	{
+		const h9min::Rect& r = s_Strip[i];
+		const IRect box(r.x, r.y, r.w, r.h);
+		const bool hot = mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h;
+		// the title, cut to the button with ".." when it is longer
+		char title[h9min::TITLE_LEN + 2];
+		snprintf(title, sizeof(title), "%s", H9Min_Title(i));
+		const int room = r.w - p.L.m.pad * 2;
+		for (int len = (int)strlen(title); len > 2 && s_Canvas.TextW(title) > room; len--)
+		{
+			title[len - 2] = '.';
+			title[len - 1] = '.';
+			title[len] = 0;
+		}
+		p.FillBox(box, RAIL, hot ? 120 : 60);
+		p.FrameBox(box, LIT, hot ? 255 : 200);
+		p.TxtCentre(box, title, TXT);
+	}
+}
+
+// A press on one of the strip's buttons restores that window. True when the press was the strip's
+bool StripPress(int mx, int my)
+{
+	for (int i = 0; i < s_iStrip; i++)
+	{
+		const h9min::Rect& r = s_Strip[i];
+		if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h)
+		{
+			H9Min_Restore(i);
+			s_iStrip = 0; // laid out again in the next frame
+			return true;
+		}
+	}
+	return false;
+}
+
 // ---- the HUD element --------------------------------------------------------------------------------------------------------------
 
 void DrawWindows(float time)
 {
 	InvPainter p(s_Canvas, s_md, s_ui, time);
 	p.DrawAll();
+	s_iStrip = 0;
+	if (s_md.open)
+	{
+		StripLay(p.L);
+		StripDraw(p);
+	}
 }
 
 class CHudH9ArpInv : public CHudBase
@@ -830,6 +901,8 @@ void H9ArpInv_Buttons(int buttons)
 	const InvLayout all = CurrentLayout();
 	s_ui.invFront = all.Compact() && H9Win_Over(s_iWins[0], s_iWins[Beside(all)]); // the press may have brought the other one to the front
 	const InvLayout L = LayoutAt(all, s_ui.invFront, mx, my);
+	if ((pressed & 1) && !(ignored & 1) && StripPress(mx, my))
+		return; // the strip of minimized windows took the press
 	for (int b = 0; b < 2; b++)
 	{
 		const int bit = 1 << b;

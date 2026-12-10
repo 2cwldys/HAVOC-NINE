@@ -730,6 +730,13 @@ void CStudioModelRenderer::StudioSetUpTransform(bool trivial_accept)
 	(*m_protationmatrix)[0][3] = modelpos[0];
 	(*m_protationmatrix)[1][3] = modelpos[1];
 	(*m_protationmatrix)[2][3] = modelpos[2];
+
+	// H9: a burst head's gib is drawn at its scale (h9_gore.cpp, cl_h9_gore_gibscale)
+	float h9GibScale;
+	if (H9Gore_GibScale(m_pCurrentEntity, &h9GibScale))
+		for (i = 0; i < 3; i++)
+			for (int k = 0; k < 3; k++)
+				(*m_protationmatrix)[i][k] *= h9GibScale;
 }
 
 
@@ -1464,7 +1471,11 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	m_pRenderModel = m_pCurrentEntity->model;
 	// H9: the player's own weapon model over the server's custom hands copy, when his file is not the stock one (h9_ownweapons.cpp)
 	if (m_pCurrentEntity == gEngfuncs.GetViewModel())
+	{
 		m_pRenderModel = H9OwnWeapons_ViewModel(m_pRenderModel);
+		extern void H9ViewLog_ViewModel(const cl_entity_t* ent);
+		H9ViewLog_ViewModel(m_pCurrentEntity); // H9: cl_h9_viewlog (h9_viewlog.cpp)
+	}
 	m_pStudioHeader = (studiohdr_t*)IEngineStudio.Mod_Extradata(m_pRenderModel);
 	IEngineStudio.StudioSetHeader(m_pStudioHeader);
 	IEngineStudio.SetRenderModel(m_pRenderModel);

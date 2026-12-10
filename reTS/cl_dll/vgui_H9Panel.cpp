@@ -8,6 +8,7 @@
 #include "vgui_H9Panel.h"
 #include "h9_arpinv_icons.h" // IconList::PlainName: an item's name without its grade
 #include "h9_theme.h" // the colour the player gives the panels in place of the purple
+#include "h9_minimize.h" // the menu's "_"
 
 #include <string.h>
 #include <stdio.h>
@@ -765,7 +766,7 @@ void CH9MenuPanel::Layout()
 
 	// Wider when a row needs it: text is never squeezed. In steps of 8 px, so a menu whose counts
 	// change makes few sizes of art.
-	int widest = H9TextWide(m_pFont, m_Def.title);
+	int widest = H9TextWide(m_pFont, m_Def.title) + (H9Min_On() ? m_iRowTall + m_iRowTall / 2 : 0); // the "_" beside the title
 	for (int i = 0; i < m_Def.numRows; i++)
 	{
 		const H9MenuRow& r = m_Def.rows[i];
@@ -790,6 +791,20 @@ void CH9MenuPanel::Layout()
 	setPos(x, y);
 }
 
+bool CH9MenuPanel::MinBox(int& x0, int& y0, int& x1, int& y1)
+{
+	if (!H9Min_On())
+		return false;
+	int cx0, cy0, cx1, cy1;
+	ContentBox(cx0, cy0, cx1, cy1);
+	const int side = H9Max(8, m_iRowTall - 2);
+	x1 = cx1;
+	x0 = x1 - side;
+	y0 = cy0 + (m_iRowTall - side) / 2;
+	y1 = y0 + side;
+	return true;
+}
+
 void CH9MenuPanel::paint()
 {
 	int x0, y0, x1, y1;
@@ -798,6 +813,19 @@ void CH9MenuPanel::paint()
 	H9TextColour(tr, tg, tb);
 	const int fontTall = H9FontTall(m_pFont);
 	const int line = H9Max(1, m_iRowTall / 14);
+
+	// the "_" at the right of the title's row: framed as the windows' X is, brighter under the mouse
+	int mx0, my0, mx1, my1;
+	if (MinBox(mx0, my0, mx1, my1))
+	{
+		Box(mx0, my0, mx1, my1, RAIL_R, RAIL_G, RAIL_B, m_bMinHot ? 110 : 40);
+		Box(mx0, my0, mx1, my0 + line, LIT_R, LIT_G, LIT_B, 220);
+		Box(mx0, my1 - line, mx1, my1, LIT_R, LIT_G, LIT_B, 220);
+		Box(mx0, my0, mx0 + line, my1, LIT_R, LIT_G, LIT_B, 220);
+		Box(mx1 - line, my0, mx1, my1, LIT_R, LIT_G, LIT_B, 220);
+		const int bar = H9Max(2, (my1 - my0) / 7), pad = (mx1 - mx0) / 4;
+		Box(mx0 + pad, my1 - pad - bar, mx1 - pad, my1 - pad, tr, tg, tb, 255);
+	}
 
 	int y = y0;
 	if (m_Def.title[0])

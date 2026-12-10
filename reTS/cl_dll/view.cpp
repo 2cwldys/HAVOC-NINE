@@ -2182,6 +2182,10 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 	}
 
 	// client.dll's last call here (0x10069e29): the fog pass, FUN_10056c20 (cl_dll/ts_emitter.cpp)
+	{
+		extern void H9ViewLog_View(const struct ref_params_s* pparams);
+		H9ViewLog_View(pparams); // H9: cl_h9_viewlog (h9_viewlog.cpp)
+	}
 	H9Weather_View(pparams); // H9: the weather's frame, from the camera as it will be drawn (h9_weather.cpp)
 	TS_ApplyFog();
 

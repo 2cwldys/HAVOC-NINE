@@ -126,6 +126,8 @@ public:
 	using Ui::Release;
 	using Ui::Reset;
 	using Ui::wantClose;
+	using Ui::wantMin;
+	using Ui::minimizable;
 
 protected:
 	static constexpr int STEPS = 12;
@@ -239,7 +241,8 @@ public:
 		B_STORE,
 		B_FACTION,
 		B_ROB,
-		B_CLOSE
+		B_CLOSE,
+		B_MIN // the window is minimized (h9_minimize.h)
 	};
 
 	using Ui::typed; // the amount
@@ -280,6 +283,8 @@ public:
 		const bool atm = (m.flags & BF_ATM) != 0, credits = (m.flags & BF_CREDITS) != 0;
 		WholeBegin(c, WIDE, high);
 		Text(28, 18, atm ? "ATM" : "BANK", LIT, F21B);
+		if (minimizable)
+			Button(472, 18, 28, 28, "_", true, TXT, B_MIN);
 		Button(504, 18, 28, 28, "X", true, TXT, B_CLOSE);
 		HLine(28, 532, 58, RAIL);
 		Sum(28, "WALLET", m.wallet, credits);
@@ -346,6 +351,7 @@ private:
 		case B_FACTION: snprintf(cmd, sizeof(cmd), "h9bank faction"); break;
 		case B_ROB: snprintf(cmd, sizeof(cmd), "h9bank rob"); break;
 		case B_CLOSE: wantClose = true; break;
+		case B_MIN: wantMin = true; break;
 		}
 	}
 

@@ -15,6 +15,7 @@
 #include "vgui_H9Panel.h"
 #include "h9_theme.h" // the colour the player gives the panels: h9theme::Init makes the cvars
 #include "h9_windows.h" // where the panels lie: H9Win_Init makes cl_h9_windows
+#include "h9_minimize.h" // a menu's "_": minimized, and the inventory window's strip brings it back
 #include "triangleapi.h" // WorldToScreen: a mark's place on the screen
 
 #include <string.h>
@@ -22,6 +23,9 @@
 #include <math.h>
 
 extern Vector v_origin, v_angles; // view.cpp: the view of this frame
+void IN_GetMousePos(int* mx, int* my);
+extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
+void H9Vgui_MinRegister(); // below: the menu is a kind of minimized window (h9_minimize.h)
 
 namespace
 {
@@ -57,6 +61,8 @@ struct Twin
 };
 Twin s_Pending;      // the TWIN waiting for its ShowMenu
 bool s_bSkinned;     // a menu panel stands for CHudMenu's menu now
+bool s_bMenuMin;     // that menu is minimized (h9_minimize.h): hidden, its number keys the weapons', CHudMenu's menu kept for when it comes back
+int s_iMinButtons;   // the mouse buttons as H9Vgui_MinClick last saw them
 int s_iMenuOrder;    // when it opened, so ESC closes the newest thing
 int s_iMenuWin = -1; // H9Win_Add
 int s_iMenuX, s_iMenuY; // the menu panel's own place
@@ -1031,7 +1037,14 @@ void Frame()
 	const bool board = gViewPort->IsScoreBoardVisible();
 	const bool shown = Enabled() && hud && !board;
 
-	// The menu: up while CHudMenu still has the menu it stands for.
+	// The menu: up while CHudMenu still has the menu it stands for. A minimized one goes off the strip when its time runs out, as
+	// CHudMenu's own would.
+	if (s_bMenuMin && gHUD.m_Menu.m_flShutoffTime > 0 && gHUD.m_Menu.m_flShutoffTime <= gHUD.m_flTime)
+	{
+		s_bMenuMin = false;
+		H9Min_GoneKind(h9min::MENU);
+	}
+	H9Min_Frame();
 	if (s_bSkinned && !gHUD.m_Menu.m_fMenuDisplayed)
 		s_bSkinned = false;
 	if (s_bSkinned && resized)
@@ -1048,6 +1061,13 @@ void Frame()
 		s_pMenuPanel->setPos(x, y);
 	}
 	s_pMenuPanel->setVisible(shown && s_bSkinned);
+	if (shown && s_bSkinned)
+	{
+		int mx = 0, my = 0, px = 0, py = 0, x0, y0, x1, y1;
+		IN_GetMousePos(&mx, &my);
+		s_pMenuPanel->getPos(px, py);
+		s_pMenuPanel->SetMinHot(g_iVisibleMouse && s_pMenuPanel->MinBox(x0, y0, x1, y1) && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1);
+	}
 
 	// The notices: gone when faded; the ones at the top stack from the top of the safe area, the
 	// statuses first, then the rest, oldest first.
@@ -1388,6 +1408,8 @@ void H9Vgui_Init()
 {
 	if (s_bInited)
 		return;
+	H9Min_Init();
+	H9Vgui_MinRegister();
 	s_bInited = true;
 	s_cvEnabled = CVAR_CREATE("cl_h9_vgui", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("cl_h9_vgui_scale", "1", FCVAR_ARCHIVE);
@@ -1436,6 +1458,9 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 	const bool pending = s_Pending.valid && gHUD.m_flTime - s_Pending.at < 2.0f && gHUD.m_flTime >= s_Pending.at;
 	s_Pending.valid = false;
 	s_bSkinned = false;
+	// a new menu takes the place of one that was minimized: that one is gone, and this one is shown
+	s_bMenuMin = false;
+	H9Min_GoneKind(h9min::MENU);
 	if (!pending || !Enabled() || !text || (keys & 0x3FF) != s_Pending.keys || Crc16(text) != s_Pending.crc)
 		return false;
 	const H9MenuDef* m = FindMenu(s_Pending.id);
@@ -1446,12 +1471,74 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 	s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
 	s_bSkinned = true;
 	s_iMenuOrder = NextOrder();
+	H9Min_Opened(h9min::MENU, "");
 	return true;
 }
 
 void H9Vgui_MenuGone()
 {
 	s_bSkinned = false;
+	s_bMenuMin = false;
+	H9Min_GoneKind(h9min::MENU);
+}
+
+// ---- a minimized menu (h9_minimize.h) ---------------------------------------------------------------------------------------------------
+// Minimized, the panel and CHudMenu's menu are put away as ESC puts them, but the menu is kept: shown again, its number keys answer it
+// again. The server is told nothing either way.
+namespace
+{
+void MenuMinShow(const char* id, bool shown)
+{
+	if (!shown)
+	{
+		if (!s_bSkinned || !gHUD.m_Menu.m_fMenuDisplayed)
+			return;
+		s_bMenuMin = true;
+		s_bSkinned = false;
+		gHUD.m_Menu.m_fMenuDisplayed = false;
+		gHUD.m_Menu.m_iFlags &= ~HUD_ACTIVE;
+		return;
+	}
+	if (!s_bMenuMin)
+		return;
+	s_bMenuMin = false;
+	if (gHUD.m_Menu.m_flShutoffTime > 0 && gHUD.m_Menu.m_flShutoffTime <= gHUD.m_flTime)
+		return; // its time ran out meanwhile
+	gHUD.m_Menu.m_fMenuDisplayed = true;
+	gHUD.m_Menu.m_iFlags |= HUD_ACTIVE;
+	s_bSkinned = true;
+	s_iMenuOrder = NextOrder();
+}
+
+bool MenuMinUp(const char* id)
+{
+	return s_bSkinned && gHUD.m_Menu.m_fMenuDisplayed && Enabled();
+}
+
+const char* MenuMinTitle(const char* id)
+{
+	return s_Twinned.title[0] ? s_Twinned.title : "Menu";
+}
+} // namespace
+
+void H9Vgui_MinRegister()
+{
+	const H9MinOwner menu = {MenuMinShow, MenuMinUp, MenuMinTitle};
+	H9Min_Register(h9min::MENU, menu);
+}
+
+bool H9Vgui_MinClick(int buttons)
+{
+	const bool press = (buttons & 1) && !(s_iMinButtons & 1);
+	s_iMinButtons = buttons;
+	if (!press || !s_bSkinned || !s_pMenuPanel || !s_pMenuPanel->isVisible())
+		return false;
+	int mx = 0, my = 0, px = 0, py = 0, x0, y0, x1, y1;
+	IN_GetMousePos(&mx, &my);
+	s_pMenuPanel->getPos(px, py);
+	if (!s_pMenuPanel->MinBox(x0, y0, x1, y1) || mx < px + x0 || mx >= px + x1 || my < py + y0 || my >= py + y1)
+		return false;
+	return H9Min_Minimize(h9min::MENU, "");
 }
 
 bool H9Vgui_MenuSkinned()

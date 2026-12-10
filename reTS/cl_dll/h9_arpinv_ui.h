@@ -1287,9 +1287,16 @@ struct Ui
 
 		if (fromTheirs >= 0)
 		{
-			// a tile of his dropped on my inventory window is taken (shift: one of it); anywhere else the drag is given up
+			// a tile of his dropped on my inventory window is taken (shift: one of it); on another cell of his it moves there (a
+			// container that keeps things, when the server knows "h9inv s move"); anywhere else the drag is given up
 			if (fromTheirs < MAX_CELLS && md.search.theirs[fromTheirs].kind != 0 && L.win.Has(x, y))
 				Say("h9inv s take %d %d", fromTheirs, shift ? 1 : md.search.theirs[fromTheirs].n);
+			else if (fromTheirs < MAX_CELLS && md.search.theirs[fromTheirs].kind != 0 && md.search.smove)
+			{
+				const int to = L.SCellAt(x, y, md.search.cells);
+				if (to >= 0 && to != fromTheirs)
+					Say("h9inv s move %d %d", fromTheirs, to);
+			}
 			return;
 		}
 

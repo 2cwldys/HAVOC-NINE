@@ -197,6 +197,10 @@ bool H9Vgui_MenuWindow(int& x, int& y, int& w, int& h);
 // the key goes no further.
 bool H9Vgui_KeyInput(bool down, int keynum);
 
+// From IN_MouseEvent while the cursor is up, before the windows that take the buttons: a press on the "_" of the menu panel minimizes the
+// menu (h9_minimize.h). True when it took the press.
+bool H9Vgui_MinClick(int buttons);
+
 // From the slot commands (ammo.cpp), after the text menu: a number key bound to a button of an
 // open server panel. True when it was taken.
 bool H9Vgui_TakesSlot(int slot);

@@ -99,6 +99,9 @@ public:
 	void SetMenu(const H9MenuDef& def);
 	void Layout(); // size from the art and the text, place in the left column of the safe area
 	const char* Id() const { return m_Def.id; }
+	// H9: its "_" in the title's row (h9_minimize.h), in the panel's own pixels; false while it has none (cl_h9_minimize 0)
+	bool MinBox(int& x0, int& y0, int& x1, int& y1);
+	void SetMinHot(bool hot) { m_bMinHot = hot; }
 
 protected:
 	void paint() override;
@@ -111,6 +114,7 @@ private:
 	int m_iDetailTall;
 	int m_iNumberWide;
 	bool m_bFooter;
+	bool m_bMinHot = false; // the mouse is on its "_"
 };
 
 // A notice: one to six lines on the banner art, plain, large (a flash) or over a progress bar.

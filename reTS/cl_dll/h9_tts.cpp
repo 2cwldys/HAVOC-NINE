@@ -542,6 +542,13 @@ public:
 		// the Kokoro voices: the engine the player chose, and the helper started ahead of the first line on a server that speaks
 		const int engine = EngineMode();
 		H9TtsPlat_KokoroStart(!Enabled() ? 0 : (engine == 0 && s_bNpcs) ? NpcEngine() : engine, ThreadsSetting(), s_bServerAsked || s_bNpcs);
+		{
+			// the voices are muted with the engine's sound while the game is in the background (snd_mute_losefocus)
+			static cvar_t* s_cvMuteFocus = nullptr;
+			if (s_cvMuteFocus == nullptr)
+				s_cvMuteFocus = gEngfuncs.pfnGetCvarPointer("snd_mute_losefocus");
+			H9TtsPlat_FocusMute(s_cvMuteFocus == nullptr || s_cvMuteFocus->value != 0.0f);
+		}
 		H9TtsPlat_KokoroFrame(gHUD.m_flTimeDelta);
 		// cl_h9_tts 0 is silence now: what is playing fades out and what waits goes
 		const bool enabled = Enabled();
@@ -594,6 +601,13 @@ void H9Tts_Shutdown()
 		return;
 	H9TtsPlat_Shutdown();
 }
+
+// Only the Windows voices play through a sound stream of their own; elsewhere the engine's mute covers them.
+#ifndef _WIN32
+void H9TtsPlat_FocusMute(bool)
+{
+}
+#endif
 
 // A platform without the Kokoro voices (the browser keeps its own): nothing to start, nothing to report.
 #if !H9TTS_HAVE_KOKORO

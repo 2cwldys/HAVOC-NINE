@@ -131,6 +131,7 @@ enum Act
 	ACT_RELROW, // arg: side
 	ACT_REL,    // arg: what is done, its place in REL_ACT
 	ACT_CLOSE,  // the window
+	ACT_MIN,    // the window is minimized (h9_minimize.h)
 	ACT_SCROLL
 };
 
@@ -210,6 +211,8 @@ public:
 	bool placed;     // it has been put somewhere else: the engine's part keeps it
 	int ax, ay;      // how far it makes room for the others while the player has put it nowhere
 	bool wantClose;
+	bool wantMin = false;     // its "_" was pressed: the engine's part minimizes it
+	bool minimizable = false; // the engine's part says whether it has a "_" (cl_h9_minimize)
 	char cmd[96];    // the command for the server, "" for none
 	Hit hit[192];
 	int hits;
@@ -677,6 +680,7 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		}
 		case ACT_CANCEL: Close(); break;
 		case ACT_CLOSE: wantClose = true; break;
+		case ACT_MIN: wantMin = true; break;
 		case ACT_OK:
 			if (!CanOk(m))
 				break;
@@ -883,10 +887,13 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 			up[i] = title[i] >= 'a' && title[i] <= 'z' ? (char)(title[i] - 32) : title[i];
 		up[i] = 0;
 		const float wide = m_c->TextW(F12, line) / m_s;
-		Text(28, 18, up, LIT, F21B, 904 - 24 - wide + m_dw);
+		const float rx = 932 + m_dw - (minimizable ? 32 : 0); // the "_" stands left of the X
+		Text(28, 18, up, LIT, F21B, rx - 28 - 24 - wide);
 		const bool central = (m.head.flags & HF_CENTRAL) != 0;
-		Right(932 + m_dw, 16, central ? "HAVOC 9 CENTRAL" : "THIS SERVER ONLY", central ? OK : DET, F12B);
-		Right(932 + m_dw, 33, line, DET, F12);
+		Right(rx, 16, central ? "HAVOC 9 CENTRAL" : "THIS SERVER ONLY", central ? OK : DET, F12B);
+		Right(rx, 33, line, DET, F12);
+		if (minimizable)
+			Button(912 + m_dw, 18, 28, 28, "_", true, TXT, ACT_MIN);
 		Button(944 + m_dw, 18, 28, 28, "X", true, TXT, ACT_CLOSE);
 		HLine(28, 972 + m_dw, 58, RAIL);
 	}

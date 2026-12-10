@@ -20,6 +20,7 @@
 #include "studio.h"
 #include "event_api.h"
 #include "pm_defs.h"
+extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engine's
 #include "pm_movevars.h"
 #include "pmtrace.h"
 #include "ref_params.h"
@@ -201,16 +202,23 @@ void Color(const float c[3], float a)
 
 float s_skyZ = 0; // the height of the sky last found
 
-// Against the map and whatever of brushes stands in it (doors, ships), not against people. Only between Push and Pop.
+// Against the map and whatever of brushes stands in it (doors, ships), not against people. Only between Push and Pop; the trace
+// hull is given back as it was (EV_PopPMStates keeps the physics entities, not the hull)
 struct EngineTracer : Tracer
 {
+	int hull;
 	EngineTracer()
 	{
+		hull = pmove != nullptr ? pmove->usehull : 0;
 		gEngfuncs.pEventAPI->EV_PushPMStates();
 		gEngfuncs.pEventAPI->EV_SetSolidPlayers(-1);
 		gEngfuncs.pEventAPI->EV_SetTraceHull(2);
 	}
-	~EngineTracer() override { gEngfuncs.pEventAPI->EV_PopPMStates(); }
+	~EngineTracer() override
+	{
+		gEngfuncs.pEventAPI->EV_PopPMStates();
+		gEngfuncs.pEventAPI->EV_SetTraceHull(hull);
+	}
 
 	void Line(const V3& a, const V3& b, pmtrace_t& tr)
 	{

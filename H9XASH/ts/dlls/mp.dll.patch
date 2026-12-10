@@ -599,6 +599,44 @@ What the source build contains, beyond the release DLL
 
     mp.dll MD5 : 497d5ec39cb58d4aaecb1f7c1e2de1c6
 
+47. Ships come down through the sky, and their shake and sounds follow Apollo RP's settings (2026-12-10, after item 46)
+
+   h9_subbsp.cpp: with arp_h9_ships_from_sky 1 (ARP_H9Ships) a bay under the sky has its flight begin and end with the whole ship over
+   the sky's brush (FlightHeight, 4096 units at most; a take-off rises as high); arp_h9_ships_shake scales every shake here and
+   arp_h9_ships_sound_reach sets how far the engines and the clamps' clang carry (ShipShake, ShipAttn). Without those cvars, as before.
+   Built with the client of client.dll item 107. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 79dc0cf14d953a9e168a87ccc2296d7b
+
+48. A joiner on a roleplay or adventure map comes in after a second (2026-12-10, after item 47)
+
+   player.cpp, the spectate entry of a joiner (InitHUD): with Apollo RP's arp_h9_autospawn on and a story map (H9_StoryMap), the first
+   respawn gate is one second, not TS's five at least, so ARP_H9Gate spawns him as soon as his character is in. A death's gate is as
+   before. The build of item 47 with this.
+
+    mp.dll MD5 : 9fa8bc19c23d7e5c4d3a6c5424eb9405
+
+49. The held weapon's attachments, changed by a plugin (2026-12-10, after item 48)
+
+   dlls\h9_attach.cpp (new, in dlls\CMakeLists.txt), H9Attach_Init from GameDLLInit (game.cpp). The server command
+   h9_attach <slot> [mask] makes the held weapon's attachments mask (silencer 1, laser 2, flashlight 4, scope 8), kept to what the
+   weapon can mount (attachSupported) with what it ships with (attachBuiltin) always on; one put on starts switched on, one taken off
+   is switched off, and an akimbo and its single weapon share them. The weapon is drawn again (Deploy: view model body, p_ model,
+   draw event) and the next WeaponInfo carries the mask to the ammo HUD. Without a mask it only answers. The answer goes into the
+   cvar h9_attach_answer: ok <type> <can mount> <built in> <has> <switched on> <name>, or off, noplayer, dead, nogun, busy. It
+   refuses (off) unless the cvar h9_attachments, the plugin h9_attachments.amxx's (say /attachment), is there and not 0.
+   Target hl alone; the client is unchanged. The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : c9af29ee0ef79de5653661bdd13f2db3
+
+50. A sky gate that sticks is put open (2026-12-10, after item 49)
+
+   h9_subbsp.cpp GateUnstick: a panel of a ship's way through the sky that has not reached its end GATE_STUCK (2 s) after it
+   set off is put there, so the way is never left half open. Built with the client of client.dll item 110. The Linux
+   ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 4176814458ffd901d97a8e756b7f3541
+
 Building and deploying
 ----------------------
 

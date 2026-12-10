@@ -295,6 +295,7 @@ struct Search
 	bool body;         // a dead player's body: what he carried
 	bool store;        // a hold or a crate: things go in as well
 	bool takeall;      // the server knows "h9inv s all"
+	bool smove;        // the server knows "h9inv s move": a tile moves inside the container
 	int cells;         // the length of his grid
 	int money;         // his wallet as the server last told it, -1 when it has not: the window has no money row then
 	char name[NAME_LEN];
@@ -1014,6 +1015,7 @@ struct Model
 			search.body = (fl & 2) != 0;
 			search.store = (fl & 4) != 0;
 			search.takeall = (fl & 8) != 0;
+			search.smove = (fl & 16) != 0;
 			search.cells = ClampInt(cl, 0, MAX_CELLS);
 			memcpy(search.name, nm, sizeof(search.name));
 			return true;

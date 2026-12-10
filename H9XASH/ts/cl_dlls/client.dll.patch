@@ -1728,3 +1728,40 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     where it is; the browser game cannot follow. h9travel_test checks the word (32 checks). Not seen in a game.
 
     client.dll MD5 : d3444c00fcb53c3f241fc39fc7c3961b
+
+107. The weather's traces give the trace hull back, the view log, smaller gibs, minimized windows (2026-12-10, after item 106)
+
+    h9_weather.cpp EngineTracer: the trace hull is put back as it was after the weather's traces (EV_PopPMStates keeps the physics
+    entities, not the hull). h9_viewlog.cpp (new): cl_h9_viewlog 1 writes h9_viewlog.txt in the game folder when the view model is drawn
+    far from the camera, when the engine's camera is not the client's, or when the camera stood still while the predicted origin moved
+    (view.cpp, StudioModelRenderer.cpp). h9_gore.cpp: a burst head's Half-Life gibs are thrown one by one (R_TempModel), each a random
+    piece, at cl_h9_gore_gibscale (0.5) of their size, which StudioSetUpTransform applies to those two gib models alone.
+    h9_minimize.cpp, .h, h9_minimize_calc.h, h9_vgui.cpp, h9_arpinv.cpp and the bank, faction and rank windows: an ARP window can be
+    minimized ("_", or h9_minimize) and comes back from the strip under the inventory window (cl_h9_minimize 0: none of it).
+    tests/minimize_test.cpp: 344 passed. Not seen in a game.
+
+    client.dll MD5 : 7177f0393929e77a8352b80316e98644
+
+108. A tile moves inside a container (2026-12-10, after item 107)
+
+    h9_arpinv_model.h, h9_arpinv_ui.h: a tile of a container dropped on another cell of the same container sends "h9inv s move <from> <to>"
+    when the server's search window says it knows the command (H9Search OPEN flags, bit 4: ARP_Inventory with ARP_H9Homes, ARP_H9Ships,
+    ARP_H9Vault, ARP_H9Trash). Item 107's changes are in it too. Not seen in a game.
+
+    client.dll MD5 : 39c895c8614fa1904af812233afe0296
+
+109. The voices are muted while the game is in the background (2026-12-10, after item 108)
+
+    h9_tts.cpp, h9_tts_platform.h, h9_tts_win.cpp: the voices (the system's and Kokoro's) play through a waveOut stream of their own, which the
+    engine's snd_mute_losefocus never reached: they were heard over other windows. Now that stream plays silence while another window
+    is in front and snd_mute_losefocus is on (the lines go on, unheard). Item 108's changes are in it too. Not seen in a game.
+
+    client.dll MD5 : eb2f32bca651f2f1f3504e8f5f3de6db
+
+110. The view log sees the renderer's camera (2026-12-10, after item 109)
+
+    h9_viewlog.cpp: as the view model is drawn, a point 128 units straight ahead of the camera is put through the renderer's matrices
+    (TriAPI WorldToScreen); off the middle of the screen it is logged. cl_h9_viewlog 2 logs every tenth of a second. Item 109's changes are in it too.
+
+    client.dll MD5 : 0a6f6f34d22dc3ff76bb8283c0d8811f
+
