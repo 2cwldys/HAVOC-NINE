@@ -216,4 +216,123 @@ inline int TabLayout(int sw, int y, int h, const int* want, int n, int minW, int
 		*hint = Rect{x0 + tabs + (fit ? gap : 0), y, hintW, h};
 	return fit;
 }
+
+// ---- the ARP HUD panels (h9_arphud.cpp) ------------------------------------------------------------------------------------------------
+// A HUD panel is rolled up by what it is, not by the slot it is drawn in: its key is its title ("<< Havoc 9 Server >>", "Needs",
+// "WANTED"), or "#hud<n>" for one that opens with no title.
+const int PANEL_KEY_LEN = 48;
+
+inline void PanelKey(const char* title, int hud, char* out, int size)
+{
+	if (title && title[0])
+		CopyText(out, size, title);
+	else if (size > 0)
+	{
+		const char k[6] = {'#', 'h', 'u', 'd', (char)('0' + (hud < 0 ? 0 : hud > 9 ? 9 : hud)), 0};
+		CopyText(out, size, k);
+	}
+}
+
+// What a rolled-up panel keeps of its rows: the run of title rows it opens with (title[i]: row i is a title), its first row when it opens
+// with none; never more than it has.
+inline int RolledRows(const bool* title, int rows)
+{
+	int k = 0;
+	while (k < rows && title[k])
+		k++;
+	return k ? k : (rows > 0 ? 1 : 0);
+}
+
+// The HUD panels that are rolled up, by key, for as long as the game runs. A map change takes every panel down, and the server sends
+// them again: what is rolled up waits the given seconds of the HUD's frames for its panel to come back, and one that has not by then is
+// forgotten. A panel that comes back is rolled up as it was.
+struct RollSet
+{
+	static const int MAX = 16;
+	char key[MAX][PANEL_KEY_LEN] = {};
+	bool seen[MAX] = {};
+	int n = 0;
+	float settle = 0.0f; // seconds left to wait after a map change, 0 while none is waited for
+
+	int Find(const char* k) const
+	{
+		for (int i = 0; i < n; i++)
+			if (!strncmp(key[i], k ? k : "", PANEL_KEY_LEN - 1))
+				return i;
+		return -1;
+	}
+	bool Has(const char* k) const { return k && k[0] && Find(k) >= 0; }
+
+	// Rolled up or down. False when it cannot be kept: no key, or MAX already rolled up.
+	bool Set(const char* k, bool rolled)
+	{
+		if (!k || !k[0])
+			return false;
+		const int i = Find(k);
+		if (!rolled)
+		{
+			if (i >= 0)
+			{
+				for (int j = i; j + 1 < n; j++)
+				{
+					memcpy(key[j], key[j + 1], PANEL_KEY_LEN);
+					seen[j] = seen[j + 1];
+				}
+				n--;
+			}
+			return true;
+		}
+		if (i >= 0)
+			return true;
+		if (n >= MAX)
+			return false;
+		CopyText(key[n], PANEL_KEY_LEN, k);
+		seen[n] = true;
+		n++;
+		return true;
+	}
+
+	void Clear()
+	{
+		n = 0;
+		settle = 0.0f;
+	}
+
+	// A new map: every panel rolled up waits to come back
+	void MapChange(float wait)
+	{
+		for (int i = 0; i < n; i++)
+			seen[i] = false;
+		settle = n ? wait : 0.0f;
+	}
+
+	// Its panel is there again
+	void Seen(const char* k)
+	{
+		const int i = Find(k);
+		if (i >= 0)
+			seen[i] = true;
+	}
+
+	// Every frame of the HUD, dt seconds after the last: when the wait has run out, what has not come back is forgotten. How many were.
+	int Settle(float dt)
+	{
+		if (settle <= 0.0f)
+			return 0;
+		settle -= dt;
+		if (settle > 0.0f)
+			return 0;
+		settle = 0.0f;
+		int gone = 0;
+		for (int i = n - 1; i >= 0; i--)
+			if (!seen[i])
+			{
+				char k[PANEL_KEY_LEN];
+				memcpy(k, key[i], PANEL_KEY_LEN);
+				Set(k, false);
+				gone++;
+			}
+		return gone;
+	}
+};
 } // namespace h9min

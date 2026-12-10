@@ -16,6 +16,7 @@
 #include "h9_theme.h" // the colour the player gives the panels: h9theme::Init makes the cvars
 #include "h9_windows.h" // where the panels lie: H9Win_Init makes cl_h9_windows
 #include "h9_minimize.h" // a menu's "_": minimized, and its tab at the top brings it back; its "^": rolled up
+#include "h9_arphud.h" // H9ArpHud_RollClick: the "^" of the ARP HUD panels
 #include "triangleapi.h" // WorldToScreen: a mark's place on the screen
 
 #include <string.h>
@@ -1603,18 +1604,20 @@ bool H9Vgui_MinClick(int buttons)
 	// the tabs of the minimized windows at the top of the screen
 	if (g_iVisibleMouse && H9Min_TabPress(mx, my))
 		return true;
-	if (!s_bSkinned || !s_pMenuPanel || !s_pMenuPanel->isVisible())
-		return false;
-	bool have = s_pMenuPanel->RollBox(x0, y0, x1, y1);
-	if (OnBox(have, x0, y0, x1, y1, mx, my))
+	if (s_bSkinned && s_pMenuPanel && s_pMenuPanel->isVisible())
 	{
-		MenuRoll("", !s_bMenuRolled);
-		return true;
+		bool have = s_pMenuPanel->RollBox(x0, y0, x1, y1);
+		if (OnBox(have, x0, y0, x1, y1, mx, my))
+		{
+			MenuRoll("", !s_bMenuRolled);
+			return true;
+		}
+		have = s_pMenuPanel->MinBox(x0, y0, x1, y1);
+		if (OnBox(have, x0, y0, x1, y1, mx, my))
+			return H9Min_Minimize(h9min::MENU, "");
 	}
-	have = s_pMenuPanel->MinBox(x0, y0, x1, y1);
-	if (!OnBox(have, x0, y0, x1, y1, mx, my))
-		return false;
-	return H9Min_Minimize(h9min::MENU, "");
+	// the "^" of the ARP HUD panels
+	return g_iVisibleMouse && H9ArpHud_RollClick(mx, my);
 }
 
 bool H9Vgui_MenuSkinned()

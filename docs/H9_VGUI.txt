@@ -1843,6 +1843,16 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                     container, the exchange), left of their X. "^" rolls the window up to its title bar where it stands: it
                     stays open and keeps working, and the "^" turns to a "V" that rolls it down again. Its title bar still
                     moves it; it cannot be sized while it is rolled up.
+   HUD PANELS       The ARP HUD panels (the server's panel at the left with the credits, the bank, the payday, the salary,
+                    the job, the location, who holds it and the uniform; the needs; the bounties; the third HUD) have a "^"
+                    at the right of their title row, framed as the menus' is and lit under the mouse, clicked while a
+                    cursor is up (the inventory or any window of the mouse is open). Rolled up, a panel is its title row
+                    alone ("<< Havoc 9 Server >>"), as wide as before, and the panels under it in its column move up; its
+                    "V" rolls it down. A panel stays rolled up by what it is (its title), not by where it is drawn, while
+                    the game runs: after a map change one that comes back is rolled up again, and one that has not come
+                    back within a minute of the HUD being shown is forgotten. h9_rollup leaves the panels alone (they do
+                    not open and close as windows do). The short notices and the plaque of what you look at, which last a
+                    few seconds, have none.
    NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the
                     inventory or another window of the mouse is open). How the mouse looks around is not changed; the keys
                     do it all instead. The three commands below are unbound; Options, Controls lists them:
@@ -1871,10 +1881,13 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                     another menu, a window the server closes) goes off the tabs and the strip. A newer window from the server
                     in the same place (a new menu, the bank window opened again) is shown as any other, and the minimized one
                     is gone.
-   cl_h9_minimize   1 (saved). 0: no "_", no "^", no tabs, no strip, and whatever was minimized or rolled up comes back whole.
+   cl_h9_minimize   1 (saved). 0: no "_", no "^", no tabs, no strip, and whatever was minimized or rolled up comes back whole,
+                    the HUD panels too.
 
  Tests: reTS\cl_dll\tests\minimize_test.cpp (the cmake target minimize_test): what is on the strip and in what order, a full
  strip, a new menu in the place of a minimized one, that the strip's buttons and the tabs stay inside the width they are given on
  every screen size, the newest window each command acts on, that a rolled-up menu takes no number keys, the "^" of the faction,
  bank and rank windows (where it is, that rolled up only the title bar is drawn and clicked, that a closed window forgets it), and
- the "^" of the inventory window, the search and the exchange (the title bar alone, the X and the drag kept, forgotten on close).
+ the "^" of the inventory window, the search and the exchange (the title bar alone, the X and the drag kept, forgotten on close),
+ and the HUD panels' (a panel's key from its title, the rows a rolled-up panel keeps, rolled up by key through a map change and
+ forgotten when it does not come back, all rolled down by cl_h9_minimize 0).

@@ -1815,3 +1815,19 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
     client.dll MD5 : 074e76d139ba1c13f4badb2c8466ca16
 
+114. A roll-up on the ARP HUD panels (2026-12-10, after item 113)
+
+    h9_arphud.cpp/.h, h9_vgui.cpp/.h, h9_minimize.h, h9_minimize_calc.h: the ARP HUD panels (the server's panel at the left with
+    the credits, bank, payday, salary, job, location, who holds it and the uniform; the needs; the bounties; the third HUD) have a
+    button at the right of their title row with a drawn triangle, point up, framed as the menus' is and lit under the mouse. A
+    click on it while a cursor is up (the inventory or any mouse window open; through H9Vgui_MinClick, after the tabs and the
+    menu's buttons) rolls the panel up to its title row ("<< Havoc 9 Server >>"), as wide as before, the panels under it in its
+    column moving up; the triangle then points down and rolls it down. A panel stays rolled up by its title (h9min::PanelKey),
+    not its slot, while the game runs; after a map change one that comes back is rolled up again, and one not back within 60 s
+    of a shown HUD is forgotten (h9min::RollSet). cl_h9_minimize 0 rolls every panel down and takes the buttons away.
+    h9_rollup leaves the panels alone. The short notice and the plaque have none. cl_h9_arphud_list says "shown, rolled up".
+    tests\minimize_test.cpp: 4012 passed, 0 failed (the panel key, the rows a rolled-up panel keeps, rolled up by key through a
+    map change and forgotten when it does not come back, a full set, cl_h9_minimize 0). Item 113's changes are in it too. Not
+    seen in a game.
+
+    client.dll MD5 : 7a0132b1faf4ae01f5366c031b9ed991

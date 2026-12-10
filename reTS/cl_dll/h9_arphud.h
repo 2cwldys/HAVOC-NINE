@@ -19,3 +19,8 @@
 // From CHud::Init: hooks H9ArpHud, registers the cvars above and the userinfo key _h9arphud, and adds the HUD element that keeps the
 // panels in step every frame. The panels are children of the viewport (h9_vgui.cpp's way) and draw on the H9 panel art.
 void H9ArpHud_Init();
+
+// A press of the left button while the cursor is up (from H9Vgui_MinClick): true when it was on the "^" of a HUD panel, which rolls the
+// panel up to its title row or, a "V" then, down again. A panel stays rolled up by what it is (its title) while the game runs, through a
+// map change when it comes back; cl_h9_minimize 0 takes the "^" away and rolls every panel down (h9_minimize.h).
+bool H9ArpHud_RollClick(int mx, int my);

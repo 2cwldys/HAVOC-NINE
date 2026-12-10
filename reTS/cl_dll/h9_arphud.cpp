@@ -44,9 +44,13 @@
 #include "vgui_H9Panel.h"
 #include "h9_arphud.h"
 #include "h9_customvgui.h" // h9_customvgui 0: white text (PanelText)
+#include "h9_minimize.h" // a panel's "^": rolled up to its title row
 
 #include <string.h>
 #include <stdio.h>
+
+void IN_GetMousePos(int* mx, int* my);
+extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
 
 namespace
 {
@@ -198,6 +202,8 @@ struct HudSlot
 	bool shrunk;      // laid out in the smaller size: the weapon select is open and this is the panel at the top of the left column
 	int stickyWide[2]; // the widest it has been, in pixels, so its art does not need a new size for each number; [1] in the smaller size
 	const char* why;  // what keeps it off the screen, for cl_h9_arphud_list
+	char key[h9min::PANEL_KEY_LEN]; // what the panel is (its title) for the roll-up, from its last layout
+	bool rolled;      // laid out rolled up to its title row
 };
 
 cvar_t* s_cvMaster;                   // cl_h9_arphud: 0 gets the text HUD
@@ -212,6 +218,9 @@ cvar_t* s_cvVgui;                     // cl_h9_vgui
 
 bool s_bInited = false;
 HudSlot s_Huds[H9ARP_PANELS];
+h9min::RollSet s_Rolls;               // the panels rolled up to their title row, by what each is (h9_minimize_calc.h)
+bool s_bRollable = false;             // they have their "^": cl_h9_minimize
+const float ROLL_SETTLE = 60.0f;      // seconds of a shown HUD after a map change for a panel rolled up to come back before it is forgotten
 float s_flLastDraw = -100.0f;
 float s_flLastThink = 0.0f;
 float s_flRateStart = 0.0f;
@@ -768,7 +777,7 @@ class CH9ArpHudPanel : public CH9Surface
 public:
 	explicit CH9ArpHudPanel(bool notice)
 		: m_bPlaque(false), m_bLabelCut(false), m_iPRows(0), m_iLabelW(0), m_iGap(0), m_iPad(0), m_bNotice(notice), m_pFont(nullptr), m_iRowTall(16), m_iRows(0),
-		  m_iNeedLabelW(0), m_iNeedNumW(0), m_iNeedGap(0), m_iNeedBar(0)
+		  m_iNeedLabelW(0), m_iNeedNumW(0), m_iNeedGap(0), m_iNeedBar(0), m_bRolled(false), m_bButton(false), m_bRollHot(false)
 	{
 		m_bPlainBox = !notice; // the art missing: a dark box behind a HUD, nothing but a shadow behind a notice
 		memset(m_Rows, 0, sizeof(m_Rows));
@@ -776,8 +785,25 @@ public:
 	}
 
 	// Lays the segments out and sizes the panel; false when nothing is left to show. stickyWide is the widest the panel has been (in this
-	// size). shrunk lays it out in the smaller size of the weapon select (SHRINK_FONT_STEP, SHRINK_ART).
-	bool Setup(const Seg* segs, int count, int& stickyWide, bool shrunk);
+	// size). shrunk lays it out in the smaller size of the weapon select (SHRINK_FONT_STEP, SHRINK_ART). button: it has the "^" at the right
+	// of its first row (h9_minimize.h); rolled: rolled up, it is its title row alone (h9min::RolledRows), as wide as it is rolled down.
+	bool Setup(const Seg* segs, int count, int& stickyWide, bool shrunk, bool rolled, bool button);
+
+	// Its "^" (a "V" while it is rolled up), in its own pixels; false while it has none
+	bool RollBox(int& x0, int& y0, int& x1, int& y1)
+	{
+		if (!m_bButton || m_bPlaque || m_bNotice || m_iRows <= 0)
+			return false;
+		int cx0, cy0, cx1, cy1;
+		ContentBox(cx0, cy0, cx1, cy1);
+		const int side = Max(8, m_iRowTall - 2);
+		x1 = cx1;
+		x0 = x1 - side;
+		y0 = cy0 + (m_iRowTall - side) / 2;
+		y1 = y0 + side;
+		return true;
+	}
+	void SetRollHot(bool hot) { m_bRollHot = hot; }
 
 	// Lays a plaque out: a plate of a fixed width, the rows its model gives. False when nothing is left to show. Setup() and this are the two ways the panel is laid out;
 	// the one that ran last is what paint() draws.
@@ -923,6 +949,9 @@ private:
 	int m_iNeedGap;
 	int m_iNeedBar;
 	Row m_Rows[H9ARP_MAX_ROWS];
+	bool m_bRolled;  // laid out rolled up
+	bool m_bButton;  // with its "^"
+	bool m_bRollHot; // the mouse is on it
 };
 
 // A text as rows no wider than availW: at the spaces, and a word wider than a row cut where the row ends. The first row has the
@@ -1064,9 +1093,11 @@ void CH9ArpHudPanel::BuildRows(const Seg* segs, int count, int availW)
 		m_iRows--;
 }
 
-bool CH9ArpHudPanel::Setup(const Seg* segs, int count, int& stickyWide, bool shrunk)
+bool CH9ArpHudPanel::Setup(const Seg* segs, int count, int& stickyWide, bool shrunk, bool rolled, bool button)
 {
 	m_bPlaque = false;
+	m_bRolled = rolled;
+	m_bButton = button && !m_bNotice;
 	m_bPlainBox = !m_bNotice;
 	m_iPRows = 0;
 	const CH9Art* art = CH9Art::Find(m_bNotice ? "#banner" : "#panel");
@@ -1107,10 +1138,9 @@ bool CH9ArpHudPanel::Setup(const Seg* segs, int count, int& stickyWide, bool shr
 		m_iRows--;
 	if (m_iRows <= 0)
 		return false;
-	need = Height();
 
 	// In steps of 16 px of width, and no narrower than it has been, so the HUDs of every length and number make few sizes of art
-	// (the art keeps one bitmap for each size, for good); in steps of 8 of height.
+	// (the art keeps one bitmap for each size, for good); in steps of 8 of height. The "^" stands at the right of the first row.
 	int widest = 0;
 	for (int i = 0; i < m_iRows; i++)
 	{
@@ -1119,8 +1149,17 @@ bool CH9ArpHudPanel::Setup(const Seg* segs, int count, int& stickyWide, bool shr
 		else if (m_Rows[i].style == ROW_WANTED)
 			widest = Max(widest, Min(WantedWide(m_Rows[i]), availW));
 		else if (m_Rows[i].style != ROW_GAP)
-			widest = Max(widest, TextWide(m_pFont, m_Rows[i].text));
+			widest = Max(widest, TextWide(m_pFont, m_Rows[i].text) + (i == 0 && m_bButton ? m_iRowTall / 2 + Max(8, m_iRowTall - 2) : 0));
 	}
+	// rolled up: the title row alone, at the width it has rolled down
+	if (m_bRolled)
+	{
+		bool title[H9ARP_MAX_ROWS];
+		for (int i = 0; i < m_iRows; i++)
+			title[i] = m_Rows[i].style == ROW_TITLE;
+		m_iRows = h9min::RolledRows(title, m_iRows);
+	}
+	need = Height();
 	int wide = widest + inL + inR + 2;
 	int tall = need + inT + inB;
 	if (art)
@@ -1436,6 +1475,25 @@ void CH9ArpHudPanel::paint()
 	const int fontTall = H9FontTall(m_pFont);
 	const int line = Max(1, m_iRowTall / 14);
 
+	// the "^" at the right of the first row, framed as a menu's is, brighter under the mouse: a triangle, its point up (rolls it up) or
+	// down (rolls it down), as the fonts have no caret
+	int bx0, by0, bx1, by1;
+	if (RollBox(bx0, by0, bx1, by1))
+	{
+		Box(bx0, by0, bx1, by1, RAIL_R, RAIL_G, RAIL_B, m_bRollHot ? 110 : 40);
+		Box(bx0, by0, bx1, by0 + line, LIT_R, LIT_G, LIT_B, 220);
+		Box(bx0, by1 - line, bx1, by1, LIT_R, LIT_G, LIT_B, 220);
+		Box(bx0, by0, bx0 + line, by1, LIT_R, LIT_G, LIT_B, 220);
+		Box(bx1 - line, by0, bx1, by1, LIT_R, LIT_G, LIT_B, 220);
+		const int side = Min(bx1 - bx0, by1 - by0), tw = Max(3, side / 2), th = tw / 2 + 1;
+		const int cx = (bx0 + bx1) / 2, top = (by0 + by1 - th) / 2;
+		for (int row = 0; row < th; row++)
+		{
+			const int k = m_bRolled ? th - 1 - row : row, half = (tw / 2) * (k + 1) / th;
+			Box(cx - half, top + row, cx + half + 1, top + row + 1, tr, tg, tb, 255);
+		}
+	}
+
 	// A notice is centred in its banner, a HUD's rows start at the top of the content box.
 	int y = y0;
 	if (m_bNotice)
@@ -1572,6 +1630,8 @@ void ClearAll()
 		s.shrunk = false;
 		s.stickyWide[0] = s.stickyWide[1] = 0;
 		s.why = "nothing sent";
+		s.key[0] = 0;
+		s.rolled = false;
 	}
 	if (s_pPicture)
 		s_pPicture->setVisible(false);
@@ -1901,10 +1961,14 @@ void Frame()
 	if (dt < 0.0f || dt > 0.2f)
 		dt = 0.0f;
 
-	// What changes the layout: the screen, the panels' scale, the switches.
+	// What changes the layout: the screen, the panels' scale, the switches, the "^" coming or going (cl_h9_minimize; 0 rolls every panel down).
 	const float scale = UserScale();
 	const unsigned int switches = Switches();
-	const bool relayout = ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall || scale != s_flScale || switches != s_uiSwitches;
+	const bool rollable = H9Min_On();
+	if (!rollable)
+		s_Rolls.Clear();
+	const bool relayout = ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall || scale != s_flScale || switches != s_uiSwitches || rollable != s_bRollable;
+	s_bRollable = rollable;
 	s_iScreenWide = ScreenWidth;
 	s_iScreenTall = ScreenHeight;
 	s_flScale = scale;
@@ -1916,6 +1980,7 @@ void Frame()
 	const bool board = gViewPort->IsScoreBoardVisible();
 	const bool shown = Enabled() && hudDrawn && !board && !TSHud_NoHud() && !gHUD.m_TSBuyMenu.IsUp();
 	const bool menu = gHUD.m_Menu.m_fMenuDisplayed;
+	s_Rolls.Settle(shown ? dt : 0.0f); // after a map change, a panel rolled up that has not come back is forgotten
 
 	// The weapon select open and drawn: the panel at the top of the left column stands in its smaller size meanwhile (the tests of the bar's
 	// own Draw are in DrawnBottom: nothing is drawn while dead, spectating, with nohud or under a buy window).
@@ -1977,7 +2042,12 @@ void Frame()
 			else
 			{
 				const int n = Collect(i, segs, MAX_SEGS);
-				s.laidOut = n > 0 && p->Setup(segs, n, s.stickyWide[s.shrunk ? 1 : 0], s.shrunk);
+				const bool button = rollable && i != H9ARP_NOTICE;
+				h9min::PanelKey(n > 0 && segs[0].style == SEG_TITLE ? segs[0].text : "", i, s.key, sizeof(s.key));
+				s.rolled = button && s_Rolls.Has(s.key);
+				if (n > 0)
+					s_Rolls.Seen(s.key);
+				s.laidOut = n > 0 && p->Setup(segs, n, s.stickyWide[s.shrunk ? 1 : 0], s.shrunk, s.rolled, button);
 			}
 			s.dirty = false;
 		}
@@ -2029,7 +2099,18 @@ void Frame()
 				p->setPos(px, py);
 		}
 
-		s.why = why ? why : "shown";
+		// its "^" lit under the mouse while a cursor is up
+		int bx0, by0, bx1, by1, mx = 0, my = 0, qx = 0, qy = 0;
+		bool hot = false;
+		if (!why && g_iVisibleMouse && p->RollBox(bx0, by0, bx1, by1))
+		{
+			IN_GetMousePos(&mx, &my);
+			p->getPos(qx, qy);
+			hot = mx >= qx + bx0 && mx < qx + bx1 && my >= qy + by0 && my < qy + by1;
+		}
+		p->SetRollHot(hot);
+
+		s.why = why ? why : (s.rolled ? "shown, rolled up" : "shown");
 		if (!shown)
 			s.alpha = 0.0f;
 		else if (!why)
@@ -2110,8 +2191,9 @@ public:
 	}
 	void InitHUDData() override
 	{
-		// a new map, or a new server: the server sends everything again
+		// a new map, or a new server: the server sends everything again, and a panel rolled up is rolled up again if it comes back
 		ClearAll();
+		s_Rolls.MapChange(ROLL_SETTLE);
 		s_iMsgs = 0;
 		s_iDropped = 0;
 		s_flLastMsg = -1.0f;
@@ -2121,6 +2203,27 @@ CHudH9ArpHud s_Hud;
 } // namespace
 
 // ---- the hooks -------------------------------------------------------------------------------------------------------
+
+bool H9ArpHud_RollClick(int mx, int my)
+{
+	if (!H9Min_On())
+		return false;
+	for (int i = 0; i < H9ARP_PANELS; i++)
+	{
+		CH9ArpHudPanel* p = s_pPanels[i];
+		HudSlot& s = s_Huds[i];
+		int x0, y0, x1, y1, px = 0, py = 0;
+		if (!p || !p->isVisible() || !s.laidOut || !p->RollBox(x0, y0, x1, y1))
+			continue;
+		p->getPos(px, py);
+		if (mx < px + x0 || mx >= px + x1 || my < py + y0 || my >= py + y1)
+			continue;
+		s_Rolls.Set(s.key, !s_Rolls.Has(s.key));
+		s.dirty = true;
+		return true;
+	}
+	return false;
+}
 
 void H9ArpHud_Init()
 {

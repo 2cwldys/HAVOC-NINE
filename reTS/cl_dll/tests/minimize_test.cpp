@@ -391,6 +391,76 @@ static void Inventory()
 	CHECK(R.twin.h == R.m.titleH && R.offerMine.w == 0 && R.sealBtn.w == 0 && R.tx.w > 0);
 }
 
+// ---- the ARP HUD panels ------------------------------------------------------------------------------------------------------------
+
+static void HudPanels()
+{
+	// a panel is what its title says, not the slot it is in
+	char k[PANEL_KEY_LEN];
+	PanelKey("<< Havoc 9 Server >>", 0, k, sizeof(k));
+	CHECK(!strcmp(k, "<< Havoc 9 Server >>"));
+	PanelKey("", 2, k, sizeof(k));
+	CHECK(!strcmp(k, "#hud2"));
+	PanelKey(nullptr, 4, k, sizeof(k));
+	CHECK(!strcmp(k, "#hud4"));
+	PanelKey("A title much longer than the room a key has, which goes on and on and on", 0, k, sizeof(k));
+	CHECK(strlen(k) == PANEL_KEY_LEN - 1);
+
+	// rolled up, the title rows it opens with stay, else its first row
+	const bool a[] = {true, false, false, false};
+	CHECK(RolledRows(a, 4) == 1);
+	const bool b[] = {true, true, false};
+	CHECK(RolledRows(b, 3) == 2);
+	const bool c[] = {false, true, false};
+	CHECK(RolledRows(c, 3) == 1);
+	CHECK(RolledRows(a, 0) == 0);
+	const bool d[] = {true, true};
+	CHECK(RolledRows(d, 2) == 2);
+
+	RollSet s;
+	CHECK(!s.Has("Needs") && !s.Has("") && !s.Has(nullptr));
+	CHECK(s.Set("<< Havoc 9 Server >>", true) && s.Set("Needs", true));
+	CHECK(s.Has("<< Havoc 9 Server >>") && s.Has("Needs") && !s.Has("WANTED"));
+	CHECK(s.Set("Needs", true) && s.n == 2); // once
+	CHECK(!s.Set("", true) && s.n == 2);
+	CHECK(s.Set("Needs", false) && !s.Has("Needs") && s.Has("<< Havoc 9 Server >>"));
+	CHECK(s.Set("WANTED", false) && s.n == 1); // rolling down what is not rolled up is nothing
+	// no settling without a map change
+	CHECK(s.Settle(100.0f) == 0 && s.n == 1);
+
+	// a map change: what comes back stays rolled up, what does not is forgotten when the wait runs out
+	s.Set("Needs", true);
+	s.Set("WANTED", true);
+	s.MapChange(60.0f);
+	CHECK(s.Has("Needs") && s.Has("WANTED")); // still, while it waits
+	s.Seen("<< Havoc 9 Server >>");
+	s.Seen("Needs");
+	CHECK(s.Settle(30.0f) == 0 && s.n == 3);
+	CHECK(s.Settle(0.0f) == 0 && s.n == 3); // the HUD not shown: the wait does not run
+	CHECK(s.Settle(31.0f) == 1);
+	CHECK(s.Has("<< Havoc 9 Server >>") && s.Has("Needs") && !s.Has("WANTED"));
+	CHECK(s.Settle(100.0f) == 0 && s.n == 2);
+	// a map change with nothing rolled up waits for nothing
+	RollSet e;
+	e.MapChange(60.0f);
+	CHECK(e.settle == 0.0f);
+	// rolled up after the map change, it is seen
+	s.MapChange(60.0f);
+	s.Set("Third", true);
+	CHECK(s.Settle(61.0f) == 2 && s.Has("Third") && !s.Has("Needs"));
+	// cl_h9_minimize 0 rolls every panel down
+	s.Clear();
+	CHECK(s.n == 0 && !s.Has("Third"));
+	// a full set keeps the ones it has
+	for (int i = 0; i < RollSet::MAX; i++)
+	{
+		char key[8];
+		snprintf(key, sizeof(key), "p%d", i);
+		CHECK(s.Set(key, true));
+	}
+	CHECK(!s.Set("one more", true) && s.n == RollSet::MAX && s.Has("p0") && s.Has("p15"));
+}
+
 int main()
 {
 	Shelving();
@@ -401,6 +471,7 @@ int main()
 	Tabs();
 	FactionWindows();
 	Inventory();
+	HudPanels();
 	printf("%d passed, %d failed\n", s_pass, s_fail);
 	return s_fail ? 1 : 0;
 }

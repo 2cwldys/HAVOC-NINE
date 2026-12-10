@@ -10,6 +10,9 @@
 // rolls the window up to its title bar where it stands, open and working, and turns to a "V" that rolls it down. h9_rollup does it to the
 // newest window (the inventory and the one beside it together). A rolled-up menu does not answer its number keys until it is rolled down.
 // A window that closes forgets that it was rolled up.
+// The ARP HUD panels (h9_arphud.cpp: the server's panel with the wallet and the job, the needs, the bounties, the third HUD) have a "^" at
+// the right of their title row, clicked while a cursor is up, which rolls the panel up to that row; a panel stays rolled up by its title
+// while the game runs, and h9_rollup leaves the panels alone. The short notices and the plaque have none.
 // cl_h9_minimize 0: no "_", no "^", no tabs, no strip, and nothing minimized or rolled up. h9_minimize_calc.h holds the rules
 // (tests\minimize_test.cpp).
 #pragma once
