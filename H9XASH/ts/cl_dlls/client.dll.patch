@@ -26,8 +26,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 02:18 is both targets (item 96)
                 the build of 2026-12-09 21:44 is both targets, 21:51 target client alone (items 102 and 103)
                 the build of 2026-12-10 01:29 is target client alone (items 104 and 105)
+                the build of 2026-12-10 02:59 is target client alone (item 106)
 Size          : 2477568 bytes
-SHA256        : F3896E35AABADAA669CEBABA43012EDE89C4C166B2AB725F05C376A9ED3E386A
+SHA256        : 4D7783926500DC34512BEF28E9A558937D7FDA8F4CC618AD0ED154F8CF1ADA17
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1718,3 +1719,12 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     item 104.
 
     client.dll MD5 : 2ce77ae722ee736e2660d821607a1764
+
+106. Following the leader into his own game (2026-12-10, after item 105)
+
+    h9_travel.cpp, h9_travel_calc.h, tests/h9travel_test.cpp: when a city's gate takes the leader you are tagged to into his own game,
+    the server sends H9Go "follow" with his name, and the game runs the engine's h9_follow_join (engine-h9-follow.patch): havoc9.org
+    says whether his game lets you in, and your game comes in through the relay once his is up. cl_h9_gatetravel 0 keeps your game
+    where it is; the browser game cannot follow. h9travel_test checks the word (32 checks). Not seen in a game.
+
+    client.dll MD5 : d3444c00fcb53c3f241fc39fc7c3961b

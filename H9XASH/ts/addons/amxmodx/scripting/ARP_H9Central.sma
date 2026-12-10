@@ -157,7 +157,7 @@ new Array:g_lost
 
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
-	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD }
+	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW }
 
 public plugin_precache()
 {
@@ -3690,6 +3690,63 @@ relayed(code, const udp[], const flow[], const key[])
 	callfunc_end()
 }
 
+// Those tagged to id go with him into his own game (ARP_H9Gate): players, the indices of those held with him, a space between two. havoc9.org
+// lets them into his own game through the relay for five minutes (h9web arpfollow.js). The answer goes to ARP_H9Gate: H9Gate_Followed(userid,
+// code, followers), with his userid (he may have left by then) and how many havoc9.org took. 1: the call is on its way; 0: it is not, and no
+// answer comes
+public H9Central_Follow(id, const players[])
+{
+	new uid = id >= 1 && id < MAXPL && is_user_connected(id) ? get_user_userid(id) : 0
+	if (!uid || !central_on() || !ship_call(id))
+		return 0
+	app_raw(",^"followers^":[")
+	new n, p
+	for (new i = 0; i < 160; i++)
+	{
+		new c = players[i]
+		if (c >= '0' && c <= '9')
+		{
+			p = min(p * 10 + c - '0', 999)
+			continue
+		}
+		if (p >= 1 && p < MAXPL && p != id && g_state[p] == ST_LOADED && g_member[p][0] && n < 7)
+		{
+			if (n++)
+				app_raw(",")
+			app_str(g_member[p])
+		}
+		p = 0
+		if (!c)
+			break
+	}
+	app_raw("]}")
+	return n && post_call(id, CALL_FOLLOW, "/arp/follow", uid) ? 1 : 0
+}
+
+followed(uid, code, followers)
+{
+	if (!uid || !gate_begin("H9Gate_Followed"))
+		return
+	callfunc_push_int(uid)
+	callfunc_push_int(code)
+	callfunc_push_int(followers)
+	callfunc_end()
+}
+
+// The leader's own game: followers are expected for that many seconds (arpfollow.js), and ARP_H9Ships keeps the relay open for them.
+// key: "follow" in the claim of his character, "follows" in a renew
+follows_of(EzJSON:root, const key[])
+{
+	if (root == EzInvalid_JSON || !ezjson_object_has_value(root, key, EzJSONNumber))
+		return
+	new seconds = ezjson_object_get_number(root, key)
+	if (seconds > 0 && ships_begin("H9Ships_Followers"))
+	{
+		callfunc_push_int(seconds)
+		callfunc_end()
+	}
+}
+
 relay_answer(code, EzJSON:root)
 {
 	new udp[96], flow[16], key[72]
@@ -3967,6 +4024,8 @@ ship_answer(id, what, code, const err[], EzJSON:root, a, b)
 			opened(id, a, code, err)
 		case CALL_RELAY:
 			relay_answer(code, root)
+		case CALL_FOLLOW:
+			followed(a, code, code == 200 ? ezjson_object_get_number(root, "followers") : 0)
 		case CALL_DOWN:
 		{
 			new address[48], name[48]
@@ -4289,6 +4348,7 @@ public Answer(EzHttpRequest:request)
 			wanted_answer(root)
 			claims_answer(root)
 			invites_answer(root)
+			follows_of(root, "follows")
 			facs_of(root)
 			map_closes(bool:ezjson_object_has_value(root, "closing"))
 			if (ezjson_object_has_value(root, "arrivals", EzJSONArray))
@@ -4543,6 +4603,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				hold(id, false)
 				ships_ready(id)
 				aboard_answer(id, root)
+				follows_of(root, "follow")
 				if (ezjson_object_has_value(root, "faction", EzJSONObject))
 				{
 					new EzJSON:f = ezjson_object_get_value(root, "faction")

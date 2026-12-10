@@ -85,6 +85,13 @@ inline bool AdvParse(const char* s, char* map, size_t size, int* slot)
 	return true;
 }
 
+// "follow" and nothing else: a gate took the leader this player is tagged to into the leader's own game, and he follows if havoc9.org
+// lets him in (ARP_H9Gate, h9_follow_join). The server names no game and no address
+inline bool IsFollow(const char* s)
+{
+	return s && !strcmp(s, "follow");
+}
+
 // list: the engine's _h9srv, " <address>=<c> <address>=<c> " (cl_h9auth.c). o and r are authenticated, m is not
 inline bool Authenticated(const char* list, const char* address)
 {

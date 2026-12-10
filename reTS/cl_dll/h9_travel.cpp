@@ -16,6 +16,10 @@ join puts up are shut.
 A gate on a city map (ARP_H9Gate) sends "adv <map>": an adventure map that this game starts as its own, with the character kept
 (h9_adv_start, cl_h9ships.c). A server names a map of the player's own game and never an address.
 
+When the gate takes a leader into his own game, those tagged to him get "follow" and his name: the engine's h9_follow_join asks
+havoc9.org, as this game's own account, whether the leader's game lets this player in, and comes in through the relay when it does.
+The server names no game and no address.
+
 cl_h9_shiptravel (1; 0 = my game stays on the server when the ship I am aboard leaves for another one)
 cl_h9_gatetravel (1; 0 = my game stays on the server when a gate sends me out to an adventure map)
 */
@@ -84,6 +88,27 @@ int __MsgFunc_H9Go(const char* pszName, int iSize, void* pbuf)
 		snprintf(cmd, sizeof(cmd), "h9_adv_start %s %d\n", adv, advSlot);
 		gEngfuncs.Con_Printf("Through the gate, to %s.\n", adv);
 		gEngfuncs.pfnClientCmd(cmd);
+		return 1;
+#endif
+	}
+
+	// the leader went through the gate into his own game: follow him, if havoc9.org lets this player in
+	if (h9go::IsFollow(address))
+	{
+		if (now - s_last < AGAIN)
+			return 1;
+		if (!s_cvGate || s_cvGate->value == 0.0f)
+		{
+			gEngfuncs.Con_Printf("%s went through the gate into their own game. cl_h9_gatetravel is 0: this game stays here.\n", s_name);
+			return 1;
+		}
+#ifdef __EMSCRIPTEN__
+		gEngfuncs.Con_Printf("%s went through the gate into their own game. The browser game cannot follow.\n", s_name);
+		return 1;
+#else
+		s_last = now;
+		gEngfuncs.Con_Printf("Following %s through the gate.\n", s_name);
+		gEngfuncs.pfnClientCmd("h9_follow_join\n");
 		return 1;
 #endif
 	}

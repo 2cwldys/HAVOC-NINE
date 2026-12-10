@@ -4329,9 +4329,15 @@
                                  server. H9's client.dll; saved
                                  (docs\ARP_SHIPS.txt)
  cl_h9_gatetravel 0|1           your game goes through the gate of a city
-                                 into an adventure match of its own (1);
-                                 0: it stays on this server. H9's client.dll;
-                                 saved (docs\ARP_GATE.txt)
+                                 into an adventure match of its own (1), and
+                                 follows the leader you are tagged to into
+                                 his own game; 0: it stays on this server.
+                                 H9's client.dll; saved (docs\ARP_GATE.txt)
+ h9_follow_join [cancel]         follow your leader into his own game through
+                                 havoc9.org's relay, once it is up; the
+                                 client DLL runs it when a gate takes him
+                                 there. Only you, never a server
+                                 (docs\ARP_TAGS.txt)
  cl_h9_avatars 0|1               players' havoc9.org pictures on the
                                  scoreboard (1); 0, the silhouette for all
  h9_profile <slot>               open the havoc9.org profile of the player in

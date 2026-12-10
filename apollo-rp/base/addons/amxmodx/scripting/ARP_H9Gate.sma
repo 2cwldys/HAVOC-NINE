@@ -28,7 +28,9 @@
 // picked at random, as his own game, as if he had picked it.
 //
 // TAGGED PLAYERS (ARP_H9Tags) go with him: as he steps into the light, every player tagged to him is held in it too (each must stand still as he must), and
-// they go where he goes. Into his own game they cannot follow yet: they are told so and stay.
+// they go where he goes. Into his own game they follow him through havoc9.org's relay: this server tells havoc9.org who they are (ARP_H9Central's
+// H9Central_Follow, h9web arpfollow.js) and holds them until it answers, his game waits for that answer (HOST_LATE at most), and each of them is sent
+// H9Go "follow" with his name: their games (the engine's h9_follow_join) come into his once it is up and open (ARP_H9Ships keeps the relay open for them).
 //
 // gates.ini, one gate for each map:
 //   [gate]      name = Adventure Gate    origin = x y z    angle = degrees
@@ -115,6 +117,8 @@ new bool:g_Asking[MAX_PLAYERS + 1]       // Join random: havoc9.org is asked whi
 new Array:g_AdvOpen[MAX_PLAYERS + 1]     // SRV: what it said, dedicated servers
 new Array:g_AdvOwn[MAX_PLAYERS + 1]      // and games players run on their own PCs
 new g_LateTo[MAX_PLAYERS + 1][32]        // where the host goes once the others have gone
+new g_FollowOf[MAX_PLAYERS + 1]          // MODE_FOLLOW into the leader's own game: his userid while havoc9.org is asked (H9Gate_Followed), 0 none
+new g_FollowName[MAX_PLAYERS + 1][33]    // and his name
 new g_LateName[MAX_PLAYERS + 1][40]
 
 new Array:g_OutKey                       // the characters that went through the gate, and when
@@ -228,6 +232,7 @@ public client_disconnected(id)
 	g_Asking[id] = false
 	g_Lead[id] = 0
 	g_LateTo[id][0] = 0
+	g_FollowOf[id] = 0
 	remove_task(GATE_TASK + id)
 	remove_task(LATE_TASK + id)
 }
@@ -639,30 +644,27 @@ follow_hold(id,wait)
 	}
 }
 
-// He did not go: those held with him are let go
+// He did not go: those held with him are let go (not those for whom havoc9.org is asked already: its answer decides)
 follow_release(id,const why[])
 {
 	for(new p = 1;p <= MAX_PLAYERS;p++)
-		if(g_Go[p] && g_Mode[p] == MODE_FOLLOW && g_Lead[p] == id && p != id)
+		if(g_Go[p] && g_Mode[p] == MODE_FOLLOW && g_Lead[p] == id && p != id && !g_FollowOf[p])
 			go_off(p,why,255,200,120)
 }
 
-// He goes: those still held with him go where he goes. to: an address, or "adv <map>" (his own game, where they cannot follow yet).
-// How many went
+// He goes: those still held with him go where he goes. to: an address, or "adv <map>" (his own game: follow_own).
+// How many went, or are asked for
 follow_send(id,const to[],const title[],bool:own)
 {
+	if(own)
+		return follow_own(id)
+
 	new name[33],sent
 	get_user_name(id,name,charsmax(name))
 	for(new p = 1;p <= MAX_PLAYERS;p++)
 	{
 		if(p == id || !g_Go[p] || g_Mode[p] != MODE_FOLLOW || g_Lead[p] != id)
 			continue
-		if(own)
-		{
-			go_off(p,"Your leader went into their own game",255,200,120)
-			say(p,"%s went into their own game. Following into a game of a player's own comes in a later update.",name)
-			continue
-		}
 		g_Go[p] = false
 		remove_task(GATE_TASK + p)
 		beam_flash(p)
@@ -676,6 +678,81 @@ follow_send(id,const to[],const title[],bool:own)
 		sent++
 	}
 	return sent
+}
+
+// He goes into his own game: those held with him follow him there through havoc9.org's relay. havoc9.org is told who they are
+// (ARP_H9Central: H9Central_Follow, h9web arpfollow.js); they stay held in the light until it answers (H9Gate_Followed). How many are asked for
+follow_own(id)
+{
+	new name[33],list[128],one[8],n
+	new uid = get_user_userid(id)
+	get_user_name(id,name,charsmax(name))
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		if(p == id || !g_Go[p] || g_Mode[p] != MODE_FOLLOW || g_Lead[p] != id)
+			continue
+		formatex(one,charsmax(one),n ? " %d" : "%d",p)
+		add(list,charsmax(list),one)
+		n++
+		g_Asking[p] = true           // GoTick holds him as he is
+		g_FollowOf[p] = uid
+		copy(g_FollowName[p],charsmax(g_FollowName[]),name)
+	}
+	if(n && !central_follow(id,list))
+	{
+		follow_answer(uid,0,0)
+		return 0
+	}
+	return n
+}
+
+bool:central_follow(id,const list[])
+{
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) < 0 || callfunc_begin("H9Central_Follow","ARP_H9Central.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	callfunc_push_str(list,false)
+	return callfunc_end() == 1
+}
+
+// havoc9.org's answer (ARP_H9Central): with 200 and followers, those held for the leader of that userid follow him; with anything else they stay
+public H9Gate_Followed(uid,code,followers)
+	follow_answer(uid,code,followers)
+
+follow_answer(uid,code,followers)
+{
+	if(!uid)
+		return
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+	{
+		if(!g_Go[p] || g_Mode[p] != MODE_FOLLOW || g_FollowOf[p] != uid)
+			continue
+		g_FollowOf[p] = 0
+		if(code != 200 || followers < 1)
+		{
+			go_off(p,"Your leader went into their own game",255,200,120)
+			say(p,"%s went into their own game, and HAVOC 9 could not open it to you%s. You stay here.",g_FollowName[p],code ? "" : " (no answer)")
+			continue
+		}
+		g_Go[p] = false
+		g_Asking[p] = false
+		remove_task(GATE_TASK + p)
+		beam_fx(p,0)
+		h9vgui_notice_bar(p,"gate.beam","Following your leader^nYour game goes to theirs when it is up",0,4.0,200,160,255,-1.0,0.3)
+		client_print(p,print_center,"Following %s into their game",g_FollowName[p])
+		log_amx("[ARP] gate: %N follows %s into their own game",p,g_FollowName[p])
+		out_mark(p)
+		go_message(p,"follow",g_FollowName[p])
+	}
+
+	// the leader's own game waited for this answer (go_map)
+	new lead = find_player("k",uid)
+	if(lead && g_LateTo[lead][0] && task_exists(LATE_TASK + lead))
+	{
+		remove_task(LATE_TASK + lead)
+		go_message(lead,g_LateTo[lead],g_LateName[lead])
+		g_LateTo[lead][0] = 0
+	}
 }
 
 // Whether this game is his own: the player whose PC runs it. When he leaves it, it closes
@@ -754,6 +831,7 @@ go_off(id,const why[],r,g,b)
 {
 	g_Go[id] = false
 	g_Asking[id] = false
+	g_FollowOf[id] = 0
 	remove_task(GATE_TASK + id)
 	beam_fx(id,0)
 	if(is_user_connected(id))
@@ -939,12 +1017,16 @@ go_map(id)
 	client_print(id,print_center,"Through the gate to %s",g_Title[m])
 	log_amx("[ARP] gate: %N goes to %s (slot %d)",id,g_Map[m],slot)
 	out_mark(id)
-	follow_send(id,to,g_Title[m],true)
-
-	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
-	write_string(to)
-	write_string(g_Title[m])
-	message_end()
+	if(follow_send(id,to,g_Title[m],true))
+	{
+		// his game goes when havoc9.org has heard who follows him (follow_answer), HOST_LATE at most: his character is still here for that call
+		copy(g_LateTo[id],charsmax(g_LateTo[]),to)
+		copy(g_LateName[id],charsmax(g_LateName[]),g_Title[m])
+		if(!task_exists(LATE_TASK + id))
+			set_task(HOST_LATE,"LateGo",LATE_TASK + id)
+		return
+	}
+	go_message(id,to,g_Title[m])
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the way back

@@ -264,6 +264,8 @@ new bool:g_HostGo                                // this game's own player has b
 new bool:g_Relay                                 // this game is open to havoc9.org's relay
 new g_RelayAt
 new bool:g_RelaySaid
+new g_FollowUntil                                // players who follow the player of this game are expected until then (ARP_H9Gate, h9web arpfollow.js)
+new bool:g_Followed                              // the relay was opened for them: it stays while anybody besides the player of this game is here
 new Array:g_Dests
 new Array:g_Net[MAX_PLAYERS + 1]                 // NETPORT: the ports of other servers he was shown
 new g_NetAsk[MAX_PLAYERS + 1]                    // not asked for again before then
@@ -9725,6 +9727,7 @@ public plugin_end()
 //
 // A player's own game that has a ship in space is open to havoc9.org's relay (the engine's h9_p2p_host): the crew and the guests come in through it, so his PC needs no
 // open port and nobody is told its address. In space nobody else joins (sv_h9_relayonly). On an adventure the game is open as it was made, and the relay stays for the crew.
+// It is open too while those who follow the player of this game through a city's gate are expected (H9Ships_Followers), and then while anybody besides him is here.
 
 relay_tick(now)
 {
@@ -9738,6 +9741,8 @@ relay_tick(now)
 			ArrayGetArray(g_Ships,i,sh)
 			want = in_space(sh) && ship_ours(i)
 		}
+	if(!want)
+		want = following(now)
 	if(!want)
 	{
 		// the books are known, and the player of this game is in play or there is nothing to wait for
@@ -9764,6 +9769,32 @@ relay_tick(now)
 		callfunc_push_int(1)
 		callfunc_end()
 	}
+}
+
+// Followers are expected, or came and are here (they came through the relay)
+bool:following(now)
+{
+	if(g_FollowUntil > now)
+		return true
+	if(!g_Followed)
+		return false
+	for(new p = 2;p <= MAX_PLAYERS;p++)
+		if(is_user_connected(p) && !is_user_bot(p) && !is_user_hltv(p))
+			return true
+	g_Followed = false
+	return false
+}
+
+// ARP_H9Central: the claim of the character of the player of this game, or a renew, says that players who follow him through a city's gate
+// are expected for that many seconds (h9web arpfollow.js): the relay opens for them now
+public H9Ships_Followers(seconds)
+{
+	if(!board_own_game() || seconds < 1)
+		return
+	g_FollowUntil = max(g_FollowUntil,get_systime() + min(seconds,600))
+	g_Followed = true
+	if(!g_Relay)
+		g_RelayAt = 0
 }
 
 relay_only(value)
