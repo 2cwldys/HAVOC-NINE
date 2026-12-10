@@ -9,6 +9,7 @@
     .\ship.ps1 -From deploy       start at a step: engine, plugins, linux, export, webclient, deploy, server
     .\ship.ps1 -Only engine       run one step and stop
     .\ship.ps1 -UpdateServer      also bring the game server folder on the host (C:\havoc9\H9XASH) up to the build (it must be stopped)
+    .\ship.ps1 -FullHost          the deploy builds, sends and installs the host package even when the host has it (deploy-vps.ps1 -FullHost)
 
   The steps, in the order of docs\SHIP_A_VERSION.txt (each is gated by [ship] in packaging.ini: 1 = yes, 0 = no, auto = when its inputs changed):
     engine     xash.bat engine in the master tree (when the engine's sources or patches changed since the web client was built); the patch chain must verify
@@ -28,7 +29,8 @@ param(
     [string]$Ini = (Join-Path $PSScriptRoot 'packaging.ini'),
     [ValidateSet('', 'engine', 'plugins', 'linux', 'export', 'webclient', 'deploy', 'server')][string]$From = '',
     [ValidateSet('', 'engine', 'plugins', 'linux', 'export', 'webclient', 'deploy', 'server')][string]$Only = '',
-    [switch]$UpdateServer
+    [switch]$UpdateServer,
+    [switch]$FullHost
 )
 
 $ErrorActionPreference = 'Stop'
@@ -308,12 +310,12 @@ if (Want 'deploy') {
     elseif ($DryRun) { Write-Host '  WHATIF: .\deploy-vps.ps1 (stage, package, upload, install, verify-release.ps1)'; Record deploy 'would run' }
     else {
         $log = Join-Path $LogDir 'deploy.log'
-        Write-Host "  .\deploy-vps.ps1 -Ini $Ini   (log $log)"
+        Write-Host "  .\deploy-vps.ps1 -Ini $Ini$(if ($FullHost) { ' -FullHost' })   (log $log)"
         # -Ini, or the deploy reads packaging.ini whatever ini this run was given: every [package] and
         # [deploy] value of a custom ini was silently discarded here, so a run meant to send one thing
         # sent the lot (host package force-sent, 1.2 GB of stage re-hashed). The default $Ini IS
         # packaging.ini, so an ordinary run is unchanged.
-        & (Join-Path $Here 'deploy-vps.ps1') -Ini $Ini *> $log
+        & (Join-Path $Here 'deploy-vps.ps1') -Ini $Ini -FullHost:$FullHost *> $log
         $code = $LASTEXITCODE
         Get-Content -LiteralPath $log -Tail 22 | ForEach-Object { Write-Host "    $_" }
         if ($code -ne 0) { Fail "the deploy failed (exit $code); read $log, then continue with: .\ship.ps1 -From deploy" }

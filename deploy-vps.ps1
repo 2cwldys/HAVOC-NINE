@@ -9,10 +9,28 @@
     .\deploy-vps.ps1 -Ini <file>     read another ini instead of packaging.ini
     .\deploy-vps.ps1 -SiteOnly       read packaging.site-only.ini instead: the host package alone (the site, h9web and
                                      the list), nothing of the client built or sent. Not together with -Ini.
-    .\deploy-vps.ps1 -WhatIf         say what would be built and sent, change nothing
+    .\deploy-vps.ps1 -WhatIf         say what would be built and sent, change nothing (it still asks the host, read only)
+    .\deploy-vps.ps1 -FullHost       build, send and install the host package even when the host has it already
 
   1. Builds: stage-h9xash.ps1 (the client ZIPs and the updater's files), make-vps-package.ps1 -Target windows (the host package, which
      the host installs and nobody downloads, and the web client's package).
+     THE HOST PACKAGE IS LEFT OUT when the host has this very one installed, and only then. Before it is built, its fingerprint is
+     taken (make-vps-package.ps1 -Fingerprint: every file it would hold by SHA-256, and that script's own SHA-256; about 2 s) and it
+     is left out only when ALL of these hold:
+       - neither -FullHost nor -SiteOnly is given;
+       - dist\.vps-package-state.json names the same fingerprint. That file is written only after a deploy that sent a host package
+         and whose verify-release.ps1 had 0 FAIL, for the same SSH host, and it is removed before a host package is sent;
+       - the host answers receive-deploy.ps1 -HostPackage with the same fingerprint (etc\host-package.json, written by the host
+         only after a delivery that installed that package worked) and "state intact": every file a host package installs or
+         runs (h9web, the list, p2p, the site but its downloads, the tools, the service wrappers, the root scripts, etc\Caddyfile and the
+         package's folder under C:\setup) has the size and write time it had when the last delivery ended;
+       - that package was installed less than 7 days ago, so the full work (which also fetches Cloudflare's address ranges and
+         re-registers the services, tasks and firewall rules) still runs at least once a week.
+     Anything else, including no answer, an older receiver that does not know -HostPackage, or a record it cannot read, does the
+     full work. One line says which way it went and why: "== the host package: left out, ..." or "== the host package: built,
+     sent and installed, ...". Left out, make-vps-package.ps1 runs with -NoHostPackage for the web client's list alone, the
+     delivery carries no havoc9-vps-windows-*.zip, and the host's receive-deploy.ps1 leaves the site, h9web, the list and the
+     services as they are while it does all of the game release (its header says how).
   2. Asks the host what it has (receive-deploy.ps1 -Hashes): each download's SHA-256 and the updater files' names. Only
      what differs is sent: a client ZIP is about 930 MB, so an unchanged one is never sent again, and of the updater's
      files only the new ones go, in archives of at most 400 MB. The question costs the host minutes, so it is asked only
@@ -32,7 +50,8 @@
 param(
     [string]$Ini = (Join-Path $PSScriptRoot 'packaging.ini'),
     [switch]$NoBuild,
-    [switch]$SiteOnly
+    [switch]$SiteOnly,
+    [switch]$FullHost
 )
 
 $ErrorActionPreference = 'Stop'
@@ -93,6 +112,86 @@ if ($sshHost -notmatch '^[A-Za-z0-9._@-]+$') { Fail "[deploy] host in packaging.
 # noticed rather than waited on forever.
 $ssh = @('-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=20', '-o', 'ConnectTimeout=20')
 
+# The host package: built, sent and installed, or left out because the host has this very one (the header, step 1). Decided
+# once, by Resolve-HostPackage; until then $hostPkg.Decided is false and nothing is left out.
+$StateFile = Join-Path $Dist '.vps-package-state.json'
+$MaxHostAgeDays = 7
+$hostPkg = [pscustomobject]@{ Decided = $false; Skip = $false; Why = ''; Print = '' }
+
+# The fingerprint in a built package's BUILD.txt ('' when it has none: made by an older make-vps-package.ps1, or unreadable).
+function Get-ZipPrint([string]$zipPath) {
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+        $z = [IO.Compression.ZipFile]::OpenRead($zipPath)
+        try {
+            $e = $z.Entries | Where-Object { $_.FullName -match '^[^/]+/BUILD\.txt$' } | Select-Object -First 1
+            if (-not $e) { return '' }
+            $r = New-Object IO.StreamReader($e.Open())
+            try { $t = $r.ReadToEnd() } finally { $r.Dispose() }
+            $m = [regex]::Match($t, '(?m)^Fingerprint:\s*([0-9a-f]{64})\s*$')
+            if ($m.Success) { return $m.Groups[1].Value }
+            return ''
+        }
+        finally { $z.Dispose() }
+    }
+    catch { return '' }
+}
+
+# The fingerprint of the host package the sources would make now (make-vps-package.ps1 -Fingerprint), '' when it fails.
+# A make-vps-package.ps1 without -Fingerprint (export.bat copies the master tree's over this one) throws: that is '' too.
+function Get-SourcePrint {
+    try { $o = @(& (Join-Path $Here 'make-vps-package.ps1') -Target windows -Fingerprint) }
+    catch { Write-Host "  make-vps-package.ps1 -Fingerprint: $($_.Exception.Message)"; return '' }
+    if ($LASTEXITCODE) { return '' }
+    foreach ($l in $o) { if ("$l" -match '^HOSTPKG-FINGERPRINT windows ([0-9a-f]{64}) [0-9]+$') { return $Matches[1] } }
+    return ''
+}
+
+# Leaves the host package out only when every condition in the header holds; any doubt is the full work. $print is the
+# fingerprint of the package this run would send. Says which way it went and why, once.
+function Resolve-HostPackage([string]$print) {
+    $script:hostPkg.Decided = $true
+    $script:hostPkg.Print = $print
+    $why = ''
+    $p12 = if ($print) { $print.Substring(0, 12) } else { 'none' }
+    if ($FullHost) { $why = '-FullHost' }
+    elseif ($SiteOnly) { $why = '-SiteOnly: the host package is what this delivery is for' }
+    elseif (-not $print) { $why = 'this host package has no fingerprint (make-vps-package.ps1 -Fingerprint failed, or the package in dist\ was made by an older make-vps-package.ps1)' }
+    if (-not $why) {
+        $st = $null
+        if (Test-Path -LiteralPath $StateFile) { try { $st = Get-Content -Raw -LiteralPath $StateFile | ConvertFrom-Json } catch { $st = $null } }
+        if (-not $st -or [string]$st.fingerprint -notmatch '^[0-9a-f]{64}$') { $why = "no host package recorded as delivered and verified ($StateFile)" }
+        elseif ([string]$st.fingerprint -ne $print) { $why = "the host package changed: fingerprint $p12, the last one delivered and verified was $(([string]$st.fingerprint).Substring(0, 12))" }
+        elseif ([string]$st.host -ne $sshHost) { $why = "the last host package delivered and verified went to $($st.host), not $sshHost" }
+    }
+    if (-not $why) {
+        $out = @(& ssh @ssh $sshHost 'powershell -NoProfile -ExecutionPolicy Bypass -File C:\havoc9\receive-deploy.ps1 -HostPackage' 2>$null)
+        $code = $LASTEXITCODE
+        $h = @{}
+        foreach ($l in $out) { if ("$l".Trim() -match '^hostpkg (\S+)(?: (.*))?$') { $h[$Matches[1]] = [string]$Matches[2] } }
+        if ($code -ne 0 -or -not $h.Count) { $why = "the host did not answer receive-deploy.ps1 -HostPackage (exit $code; a receiver older than this script does not know it)" }
+        elseif ($h.ContainsKey('none')) { $why = 'the host has no record of an installed host package (none yet, or removed: a delivery that failed, or files that changed)' }
+        elseif ($h['fingerprint'] -ne $print) { $why = "the host has another host package installed (fingerprint $(([string]$h['fingerprint']).PadRight(12).Substring(0, 12)))" }
+        elseif ([string]$h['state'] -notmatch '^intact ([0-9]+)$') { $why = "the host package's files on the host are not as installed: $($h['state'])" }
+        else {
+            $files = $Matches[1]
+            $when = [datetime]::MinValue
+            $okTime = [datetime]::TryParseExact([string]$h['installed'], 'yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture,
+                ([Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal), [ref]$when)
+            $age = ((Get-Date).ToUniversalTime() - $when).TotalDays
+            if (-not $okTime -or $age -lt -1) { $why = "the host's record says it was installed at '$($h['installed'])', which is not a time this script can read" }
+            elseif ($age -ge $MaxHostAgeDays) { $why = ("it was installed {0:N1} days ago, and the full work runs at least every {1} days (Cloudflare's ranges, the services, tasks and firewall rules)" -f $age, $MaxHostAgeDays) }
+            else {
+                $script:hostPkg.Skip = $true
+                $why = ("the host has this very host package installed and untouched ({0}, fingerprint {1}, {2} files as installed, {3:N1} days ago), and it is the one last delivered and verified" -f $h['package'], $p12, $files, $age)
+            }
+        }
+    }
+    $script:hostPkg.Why = $why
+    if ($script:hostPkg.Skip) { Say "the host package: left out, $why" }
+    else { Say "the host package: built, sent and installed, $why" }
+}
+
 # 1. build
 if (-not $NoBuild) {
     if (On 'stage.run') {
@@ -109,13 +208,20 @@ if (-not $NoBuild) {
     if (On 'package.make') {
         $wcSwitch = ''
         if (On 'package.webclient') { $wcSwitch = if ($listMode) { 'WebClientList' } else { 'WebClient' } }
-        Say ('make-vps-package.ps1 -Target windows' + $(if ($wcSwitch) { " -$wcSwitch" } else { '' }))
-        if (-not $DryRun) {
-            # the host is Windows and its package is installed there, never published; a Linux host package is made by hand (make-vps-package.cmd -Target linux)
-            $pkArgs = @{ Target = 'windows' }
-            if ($wcSwitch) { $pkArgs[$wcSwitch] = $true }
-            & (Join-Path $Here 'make-vps-package.ps1') @pkArgs
-            if ($LASTEXITCODE) { Fail 'make-vps-package.ps1 failed' }
+        # the host package is built only when it is to be sent (Resolve-HostPackage); with [deploy] site = 0 it is built as before
+        if (On 'deploy.site') { Resolve-HostPackage (Get-SourcePrint) }
+        $noHost = $hostPkg.Skip
+        if ($noHost -and -not $wcSwitch) { Say 'make-vps-package.ps1: not run (no host package, and no web client in this ini)' }
+        else {
+            Say ('make-vps-package.ps1 ' + $(if ($noHost) { '-NoHostPackage' } else { '-Target windows' }) + $(if ($wcSwitch) { " -$wcSwitch" } else { '' }))
+            if (-not $DryRun) {
+                # the host is Windows and its package is installed there, never published; a Linux host package is made by hand (make-vps-package.cmd -Target linux)
+                $pkArgs = @{ Target = 'windows' }
+                if ($noHost) { $pkArgs = @{ NoHostPackage = $true } }
+                if ($wcSwitch) { $pkArgs[$wcSwitch] = $true }
+                & (Join-Path $Here 'make-vps-package.ps1') @pkArgs
+                if ($LASTEXITCODE) { Fail 'make-vps-package.ps1 failed' }
+            }
         }
     }
 }
@@ -248,8 +354,16 @@ if ((On 'deploy.client') -and -not $delta) { Add-If (Join-Path $Dist 'H9XASH.zip
 if (On 'deploy.updater') { Add-If (Join-Path $Dist 'H9XASH-Updater.exe') 'H9XASH-Updater.exe' $false }
 if ((On 'deploy.linux_server') -and -not $delta) { Add-If (Join-Path $Dist 'H9XASH-linux-server.zip') 'H9XASH-linux-server.zip' $false }
 # the host package: installed by the host from C:\setup, never put in the public downloads' file index
+$sentPkg = $null
 if (On 'deploy.site') {
     $z = Newest 'havoc9-vps-windows-*.zip'
+    # not built in this run (-NoBuild, [package] make = 0): the package in dist\ is the one that would go, so its own fingerprint decides
+    if (-not $hostPkg.Decided -and $z) { Resolve-HostPackage (Get-ZipPrint $z.FullName) }
+    if ($hostPkg.Skip) { Write-Host '  not sent: the host package (the host has it, above)'; $z = $null }
+    elseif ($z -and -not $DryRun -and $hostPkg.Print -and (Get-ZipPrint $z.FullName) -ne $hostPkg.Print) {
+        # a ZIP whose fingerprint is not the one decided on is sent all the same (full work is never wrong); only the record waits for the next run
+        Write-Host "  [warn] $($z.Name) does not carry the fingerprint the sources give now ($($hostPkg.Print.Substring(0, 12))): it is sent, and recorded by its own"
+    }
     if ($z) {
         # The package carries its OWN copy of every host script and installs them over whatever is
         # on the box, so a package built before a script changed puts the old one back and the next
@@ -287,8 +401,9 @@ if (On 'deploy.site') {
             exit 1
         }
         Add-If $z.FullName $z.Name $true
+        $sentPkg = $z
     }
-    else { Write-Host '  [skip] no dist\havoc9-vps-windows-*.zip' }
+    elseif (-not $hostPkg.Skip) { Write-Host '  [skip] no dist\havoc9-vps-windows-*.zip' }
 }
 if ((On 'deploy.webclient') -and -not $delta) {
     $z = Newest 'havoc9-vps-webclient-*.zip'
@@ -477,6 +592,8 @@ $send | ForEach-Object { Write-Host ('  {0,-48} {1,10:N1} MB' -f $_.Name, ($_.Si
 if ($DryRun) { exit 0 }
 
 # 4. deliver
+# A host package goes now, so the record of the last one delivered goes first: it comes back only when this delivery has verified
+if ($sentPkg -and (Test-Path -LiteralPath $StateFile)) { Remove-Item -LiteralPath $StateFile -Force }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $inbox = "C:/setup/incoming/$stamp"
 $man = Join-Path $Scratch 'deploy-manifest.txt'
@@ -539,5 +656,15 @@ if ($rc -eq 0) {
     Say 'verifying the release (verify-release.ps1)'
     & (Join-Path $Here 'verify-release.ps1') -Ini $Ini
     if ($LASTEXITCODE) { Write-Host '[FAIL] the release is not everywhere it should be (above)' -ForegroundColor Red; $rc = 1 }
+}
+# the host package delivered AND verified (0 FAIL): its fingerprint, which a later run compares with its own and the host's
+if ($rc -eq 0 -and $sentPkg) {
+    $sp = Get-ZipPrint $sentPkg.FullName
+    if ($sp) {
+        $st = [ordered]@{ format = 1; fingerprint = $sp; package = $sentPkg.Name; host = $sshHost; delivered = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+        [IO.File]::WriteAllText($StateFile, ($st | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+        Say "the host package delivered and verified: $($sentPkg.Name), fingerprint $($sp.Substring(0, 12)) (dist\.vps-package-state.json)"
+    }
+    else { Say "the host package delivered and verified, but $($sentPkg.Name) carries no fingerprint: the next deploy sends it again" }
 }
 exit $rc

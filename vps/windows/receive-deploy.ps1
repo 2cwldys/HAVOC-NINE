@@ -31,11 +31,32 @@
 
     -Hashes      prints what is here now (the downloads' SHA-256 and the updater files' names), for deploy-vps.ps1 to
                  upload only what changed
+    -HostPackage prints the host package installed here and whether it is still as installed (read only), for
+                 deploy-vps.ps1 to leave the host package out of a delivery when this host has it already:
+                   hostpkg none                                  no record (never recorded, or removed: see below)
+                   hostpkg fingerprint <sha256>                  the fingerprint in the installed package's BUILD.txt
+                   hostpkg package <havoc9-vps-windows-...>      its folder under C:\setup
+                   hostpkg installed <yyyy-MM-ddTHH:mm:ssZ>      when a delivery last installed a host package here
+                   hostpkg state intact|changed|unknown <files> [what changed first]
     -Incoming <folder under C:\setup\incoming>   takes that delivery
+
+  THE HOST PACKAGE RECORD (etc\host-package.json, and etc\host-package-files.txt beside it). A delivery that installed a
+  host package and worked writes it: the fingerprint from that package's BUILD.txt (make-vps-package.ps1 writes it), the
+  package's folder, the time, and a snapshot (path, size and UTC write time, the very test robocopy makes) of every file a
+  host package installs or runs: h9web, serverlist, p2p, site (not downloads, files or webclient: the delivery's own), tools,
+  services, the scripts in the root, etc\Caddyfile, and the package's folder under C:\setup that setup.ps1 -FileIndex and
+  -WebClientStage run from. "intact" means every one of those files is still exactly as the record says. The record is removed BEFORE a
+  host package is installed, so a delivery that fails halfway leaves none, and a package without a fingerprint (an older
+  make-vps-package.ps1) leaves none either. A delivery that carries NO host package checks the snapshot first: intact, it
+  leaves the site, h9web, the server list and the services as they are and does all the rest (the delta, the preset, the
+  web client, the downloads, the updater's files, .build, release.json, the file index from the recorded package's
+  setup.ps1, the code's fingerprint, the checks) and writes the snapshot again; not intact, it says so, removes the
+  record (so the next deploy sends the host package) and still does the rest, as it always did without a package.
 #>
 param(
     [string]$Incoming = '',
     [switch]$Hashes,
+    [switch]$HostPackage,
     [string]$Root = 'C:\havoc9'
 )
 
@@ -165,7 +186,8 @@ function Invoke-Child([string[]]$ChildArgs) {
 # Whether the script at $Path declares the parameter $Name, so a switch that only newer copies of setup.ps1 and
 # start-all.ps1 have is passed only to a copy that has it: powershell.exe -File refuses a parameter the script does not
 # declare and runs none of it. The copy that runs can be older than this script: setup.ps1 runs from $pkgDir, which is
-# the newest package folder under C:\setup when the delivery brings no host package, and every full setup.ps1 run puts
+# the recorded package's folder (etc\host-package.json), else the newest package folder under C:\setup, when the delivery
+# brings no host package, and every full setup.ps1 run puts
 # its own package's start-all.ps1 into $Root. Get-Command reads the parameter block without running the script; one
 # that is missing or cannot be read answers $false, and the switch is left out.
 function Test-ScriptParam([string]$Path, [string]$Name) {
@@ -180,6 +202,122 @@ function Invoke-Delta([string[]]$DeltaArgs) {
     $ErrorActionPreference = 'Continue'
     try { & $Py -I $Delta @DeltaArgs 2>&1 | ForEach-Object { Write-Host "  $_" }; $script:deltaExit = $LASTEXITCODE }
     finally { $ErrorActionPreference = $was }
+}
+
+# The host package record (see the header): what a delivery installed, and a snapshot of the files it put in place.
+$HostPkgRecord = Join-Path $Root 'etc\host-package.json'
+$HostPkgList = Join-Path $Root 'etc\host-package-files.txt'
+$SetupDir = 'C:\setup'
+$HostPkgDirs = @('h9web', 'serverlist', 'p2p', 'site', 'tools', 'services')
+# the delivery's own parts of site\ (the downloads, the updater's files, the web client), and Python's caches, as code-check.ps1 leaves them out
+$HostPkgSkip = @('site\downloads\', 'site\files\', 'site\webclient\')
+# single files outside those folders that setup.ps1 writes from the package (etc\Caddyfile, from Caddyfile.template)
+$HostPkgExtra = @('etc\Caddyfile')
+
+# One line per file, "<path>|<size>|<UTC write time in ticks>", sorted, and their SHA-256. A folder that cannot be
+# read throws: the callers take that as "not known", never as "intact".
+function Get-HostPackageSnapshot([string]$PkgDir) {
+    $lines = New-Object System.Collections.Generic.List[string]
+    $items = @()
+    foreach ($d in $HostPkgDirs) {
+        $p = Join-Path $Root $d
+        if (Test-Path -LiteralPath $p) { $items += @(Get-ChildItem -LiteralPath $p -Recurse -File -Force -ErrorAction Stop) }
+    }
+    $items += @(Get-ChildItem -LiteralPath $Root -File -Force -ErrorAction Stop)
+    foreach ($f in $items) {
+        $rel = $f.FullName.Substring($Root.Length).TrimStart('\')
+        if ($rel -match '\\__pycache__\\|\.pyc$') { continue }
+        $skip = $false
+        foreach ($s in $HostPkgSkip) { if ($rel.StartsWith($s, [StringComparison]::OrdinalIgnoreCase)) { $skip = $true; break } }
+        if ($skip) { continue }
+        $lines.Add(('{0}|{1}|{2}' -f $rel, $f.Length, $f.LastWriteTimeUtc.Ticks))
+    }
+    foreach ($x in $HostPkgExtra) {
+        $p = Join-Path $Root $x
+        if (Test-Path -LiteralPath $p -PathType Leaf) { $f = Get-Item -LiteralPath $p -Force; $lines.Add(('{0}|{1}|{2}' -f $x, $f.Length, $f.LastWriteTimeUtc.Ticks)) }
+        else { $lines.Add("$x|missing") }
+    }
+    if ($PkgDir -and (Test-Path -LiteralPath $PkgDir -PathType Container)) {
+        $lines.Add('package-folder|' + (Split-Path -Leaf $PkgDir))
+        foreach ($f in @(Get-ChildItem -LiteralPath $PkgDir -Recurse -File -Force -ErrorAction Stop)) {
+            $lines.Add(('package\{0}|{1}|{2}' -f $f.FullName.Substring($PkgDir.Length).TrimStart('\'), $f.Length, $f.LastWriteTimeUtc.Ticks))
+        }
+    }
+    else { $lines.Add('package-folder|missing') }
+    $arr = $lines.ToArray()
+    [Array]::Sort($arr, [StringComparer]::Ordinal)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $digest = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($arr -join "`n") + "`n")))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    return @{ Lines = $arr; Digest = $digest }
+}
+
+# The record, or $null when there is none or any part of it is not what a delivery writes.
+function Get-HostPackageRecord {
+    if (-not (Test-Path -LiteralPath $HostPkgRecord -PathType Leaf)) { return $null }
+    try { $r = Get-Content -Raw -LiteralPath $HostPkgRecord | ConvertFrom-Json } catch { return $null }
+    if ([string]$r.fingerprint -notmatch '^[0-9a-f]{64}$') { return $null }
+    if ([string]$r.package -notmatch '^havoc9-vps-windows-[A-Za-z0-9._-]+$') { return $null }
+    if ([string]$r.snapshot -notmatch '^[0-9a-f]{64}$') { return $null }
+    return $r
+}
+
+# A time out of the record as yyyy-MM-ddTHH:mm:ssZ, whether ConvertFrom-Json left it a string or made it a date.
+function Format-RecordTime($Value) {
+    if ($Value -is [datetime]) { return $Value.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    return [string]$Value
+}
+
+# Whether the files are still as the record says: State intact, changed or unknown; Files, the count; Detail, the first
+# few paths that differ (from host-package-files.txt).
+function Test-HostPackageIntact($Rec) {
+    try { $snap = Get-HostPackageSnapshot (Join-Path $SetupDir ([string]$Rec.package)) }
+    catch { return @{ State = 'unknown'; Files = 0; Detail = "the files could not be read: $($_.Exception.Message)" } }
+    if ($snap.Digest -eq [string]$Rec.snapshot) { return @{ State = 'intact'; Files = $snap.Lines.Count; Detail = '' } }
+    $detail = ''
+    try {
+        $old = @{}
+        foreach ($l in [IO.File]::ReadAllLines($HostPkgList)) { $old[$l.Split('|')[0]] = $l }
+        $new = @{}
+        foreach ($l in $snap.Lines) { $new[$l.Split('|')[0]] = $l }
+        $diff = New-Object System.Collections.Generic.List[string]
+        foreach ($l in $snap.Lines) {
+            $k = $l.Split('|')[0]
+            if (-not $old.ContainsKey($k)) { $diff.Add("added $k") } elseif ($old[$k] -ne $l) { $diff.Add("changed $k") }
+        }
+        foreach ($k in $old.Keys) { if (-not $new.ContainsKey($k)) { $diff.Add("gone $k") } }
+        $detail = "$($diff.Count) differ: " + (($diff | Select-Object -First 3) -join ', ')
+    }
+    catch { $detail = 'not the snapshot the record names' }
+    return @{ State = 'changed'; Files = $snap.Lines.Count; Detail = $detail }
+}
+
+function Remove-HostPackageRecord {
+    foreach ($p in @($HostPkgRecord, $HostPkgList)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+}
+
+# The record of $Package (its folder under C:\setup) with $Fingerprint, installed at $Installed, and a new snapshot.
+function Write-HostPackageRecord([string]$Fingerprint, [string]$Package, [string]$Installed) {
+    $snap = Get-HostPackageSnapshot (Join-Path $SetupDir $Package)
+    [IO.File]::WriteAllLines("$HostPkgList.new", [string[]]$snap.Lines, (New-Object Text.ASCIIEncoding))
+    Move-Item -LiteralPath "$HostPkgList.new" -Destination $HostPkgList -Force
+    $rec = [ordered]@{ format = 1; fingerprint = $Fingerprint; package = $Package; installed = $Installed
+                       recorded = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); snapshot = $snap.Digest; files = $snap.Lines.Count }
+    [IO.File]::WriteAllText("$HostPkgRecord.new", ($rec | ConvertTo-Json), (New-Object Text.ASCIIEncoding))
+    Move-Item -LiteralPath "$HostPkgRecord.new" -Destination $HostPkgRecord -Force
+    return $snap.Lines.Count
+}
+
+if ($HostPackage) {
+    # read only: it writes nothing, not even a log
+    $rec = Get-HostPackageRecord
+    if (-not $rec) { 'hostpkg none'; exit 0 }
+    "hostpkg fingerprint $($rec.fingerprint)"
+    "hostpkg package $($rec.package)"
+    "hostpkg installed $(Format-RecordTime $rec.installed)"
+    $chk = Test-HostPackageIntact $rec
+    ("hostpkg state {0} {1} {2}" -f $chk.State, $chk.Files, $chk.Detail).TrimEnd()
+    exit 0
 }
 
 if ($Hashes) {
@@ -445,9 +583,11 @@ $pkgDir = ''
 $hostDone = $false
 function Install-HostPackage {
     Say "installing $hostZip"
-    $script:pkgDir = Join-Path 'C:\setup' ([IO.Path]::GetFileNameWithoutExtension($hostZip))
+    # the record goes before anything is installed: it is written again only once this whole delivery has worked
+    Remove-HostPackageRecord
+    $script:pkgDir = Join-Path $SetupDir ([IO.Path]::GetFileNameWithoutExtension($hostZip))
     if (Test-Path -LiteralPath $script:pkgDir) { Remove-Item -LiteralPath $script:pkgDir -Recurse -Force }
-    Expand-Archive -LiteralPath (Join-Path $in $hostZip) -DestinationPath 'C:\setup'
+    Expand-Archive -LiteralPath (Join-Path $in $hostZip) -DestinationPath $SetupDir
     if (-not (Test-Path -LiteralPath (Join-Path $script:pkgDir 'setup.ps1'))) { Fail "$hostZip has no setup.ps1 in $script:pkgDir" }
     # -NoFileIndex leaves the downloads' file index to step 7 (setup.ps1 -FileIndex), which makes it once the downloads
     # are in place: made in this run as well, it would hash every download a second time for an index step 7 replaces
@@ -465,6 +605,27 @@ function Test-PythonTools {
     try { $o = & $Py -I -c 'import zlib, zipfile, struct, hashlib, tarfile, json; print(12345)' 2>&1; $ok = ($LASTEXITCODE -eq 0) -and (("$o") -match '12345') }
     finally { $ErrorActionPreference = $was }
     return @{ Ok = $ok; Text = (($o | ForEach-Object { "$_" }) -join ' ') }
+}
+# No host package in this delivery: deploy-vps.ps1 left it out because this host has it (or [deploy] site = 0). The site,
+# h9web, the server list and the services are left as they are; the recorded package's folder is the one the file index
+# and the web client run setup.ps1 from. The record is checked before anything else happens and kept only when every
+# file is still as recorded; otherwise it goes, so the next deploy sends the host package.
+$keepRecord = $null
+if (-not $hostZip) {
+    $rec = Get-HostPackageRecord
+    if ($rec) {
+        $chk = Test-HostPackageIntact $rec
+        if ($chk.State -eq 'intact') {
+            $keepRecord = $rec
+            $pkgDir = Join-Path $SetupDir ([string]$rec.package)
+            Say ("no host package in this delivery: the site, h9web, the server list and the services stay as installed ({0}, fingerprint {1}, {2} files as recorded)" -f $rec.package, ([string]$rec.fingerprint).Substring(0, 12), $chk.Files)
+        }
+        else {
+            Write-Host ("  [WARN] the installed host package is not as recorded ({0}: {1}); the record is removed, so the next deploy sends the host package" -f $chk.State, $chk.Detail) -ForegroundColor Yellow
+            Remove-HostPackageRecord
+        }
+    }
+    else { Say 'no host package in this delivery, and no record of the installed one: the site, h9web, the server list and the services stay as they are' }
 }
 if ($recipes.Count -or $wcRecipe -or $blobTars.Count) {
     Say 'the delta: new files in, ZIPs built from recipes'
@@ -666,6 +827,34 @@ $startArgs = @('-File', $startAll, '-Root', $Root)
 if ($fingerprinted -and (Test-ScriptParam $startAll 'SkipCodeCheck')) { $startArgs += '-SkipCodeCheck' }
 Invoke-Child $startArgs
 $ok = ($script:childExit -eq 0) -and -not $presetFailed
+# the host package record, once everything has worked (see the header): a package installed now is recorded with the
+# fingerprint its BUILD.txt carries; a record that was intact at the start is kept, with a new snapshot. A record that
+# cannot be written is removed rather than left half right: the next deploy then sends the host package.
+if ($ok -and ($hostZip -or $keepRecord)) {
+    try {
+        if ($hostZip) {
+            $fpLine = ''
+            $bt = Join-Path $pkgDir 'BUILD.txt'
+            if (Test-Path -LiteralPath $bt) { $fpLine = [regex]::Match([IO.File]::ReadAllText($bt), '(?m)^Fingerprint:\s*([0-9a-f]{64})\s*$') }
+            if ($fpLine -and $fpLine.Success) {
+                $n = Write-HostPackageRecord $fpLine.Groups[1].Value (Split-Path -Leaf $pkgDir) ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
+                Say ("the host package record: {0}, fingerprint {1}, {2} files ({3})" -f (Split-Path -Leaf $pkgDir), $fpLine.Groups[1].Value.Substring(0, 12), $n, $HostPkgRecord)
+            }
+            else {
+                Remove-HostPackageRecord
+                Say "the host package record: none, $hostZip carries no fingerprint in its BUILD.txt (an older make-vps-package.ps1), so the next deploy sends the host package again"
+            }
+        }
+        else {
+            $n = Write-HostPackageRecord ([string]$keepRecord.fingerprint) ([string]$keepRecord.package) (Format-RecordTime $keepRecord.installed)
+            Say ("the host package record: kept, {0} files" -f $n)
+        }
+    }
+    catch {
+        Write-Host "  [WARN] the host package record could not be written ($($_.Exception.Message)); removed, so the next deploy sends the host package" -ForegroundColor Yellow
+        try { Remove-HostPackageRecord } catch { }
+    }
+}
 if ($ok -and $newTrees.Count) {
     $tr = @{}
     if (Test-Path -LiteralPath $TreeFile) { $old = Get-Content -Raw -LiteralPath $TreeFile | ConvertFrom-Json; foreach ($pn in $old.PSObject.Properties.Name) { $tr[$pn] = $old.$pn } }

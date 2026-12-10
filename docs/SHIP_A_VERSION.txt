@@ -8,7 +8,7 @@ Never push; no Co-Authored-By line; commits only when the owner says "stage" or 
 0. THE SHORT WAY: .\ship.ps1
 ----------------------------
 From the git copy, in PowerShell 7, with the game closed:  .\ship.ps1  (or -WhatIf to see the plan, -From <step> to continue after a failure, -UpdateServer to also update
-the game server folder on the host). It runs the steps of section 1 in order - engine, plugins (the build number and the join gate's release, then the plugins and presets),
+the game server folder on the host, -FullHost to make the deploy build, send and install the host package even when the host has it, 1f). It runs the steps of section 1 in order - engine, plugins (the build number and the join gate's release, then the plugins and presets),
 linux, export, webclient, deploy (stage, package, upload, install, verify-release.ps1), server - each gated by [ship] in packaging.ini (1, 0 or auto = when its inputs
 changed), stops at the first failure with the log to read, and prints a report. It refuses to start while the game runs, while a heavy job holds the lock, while the git copy holds
 reTS or engine work the master lacks (a merge by hand, 1b) or while the host does not answer. It commits and pushes nothing. The rest of this document says what each step does and
@@ -93,6 +93,25 @@ Say in the ship report, for each of them, the value checked (the build, the hash
     builds the preset bundle (tools\preset_bundle.py), plans the delta, uploads in 6 parallel scp streams (~5 MB/s, a normal release sends 100-300 MB),
     and runs C:\havoc9\receive-deploy.ps1 on the host. packaging.ini switches each part. First it refreshes the host's OWN receive-deploy.ps1 and
     delta.py when they differ (an older receiver meets a newer delivery otherwise).
+    THE HOST PACKAGE (site, h9web, list) IS LEFT OUT WHEN THE HOST HAS THIS VERY ONE (2026-12-10). After the stage, make-vps-package.ps1 -Fingerprint
+    takes its fingerprint (every file the package would hold by SHA-256, plus make-vps-package.ps1's own SHA-256; ~2 s, written into the package's
+    BUILD.txt too). The package is left out only when ALL hold: no -FullHost and no -SiteOnly; dist\.vps-package-state.json names that fingerprint
+    (written only after a deploy that SENT a host package and whose verify-release.ps1 had 0 FAIL, and removed before one is sent); the host's
+    receive-deploy.ps1 -HostPackage (read only) answers the same fingerprint (C:\havoc9\etc\host-package.json, written only by a delivery that
+    installed that package and worked) and "state intact" (every file of h9web, serverlist, p2p, site but downloads/files/webclient, tools,
+    services, the root scripts, etc\Caddyfile and the package folder under C:\setup has the size and write time it had at the end of the last delivery); and
+    it was installed less than 7 days ago (so the full run, which also fetches Cloudflare's ranges and re-registers services, tasks and firewall
+    rules, still happens weekly). Anything else, including no answer or an older receiver, is the full work. The log says which way and why:
+      == the host package: left out, the host has this very host package installed and untouched (<package>, fingerprint <12>, N files ...)
+      == the host package: built, sent and installed, <the reason>
+    Left out: make-vps-package.ps1 runs with -NoHostPackage (the web client's list only), no havoc9-vps-windows-*.zip is sent, and on the host
+    receive-deploy.ps1 says "no host package in this delivery: the site, h9web, the server list and the services stay as installed", then does all
+    of the game release as before: the delta, the preset, the web client (when its recipe came; that step still runs the recorded package's full
+    setup.ps1 -WebClientStage), the downloads, the updater's files, .build, release.json, the file index, the code's fingerprint, the checks, and
+    deploy-vps.ps1 runs verify-release.ps1. To force the full work:  .\deploy-vps.ps1 -FullHost  (or .\ship.ps1 -FullHost).
+    What it saves (measured 2026-12-10 against the 1.72 shadow patch): the host package build (~8 s here), its 17.7 MB upload (the longest scp,
+    ~6 s of wall time) and the host's expand + setup.ps1 run (~21 s), about half a minute of a ~11-minute deploy. The rest of a deploy (the stage,
+    the host building the client ZIPs from recipes, the code fingerprint, the file index, verify) is the game release and is not touched.
     THE HD TEXTURES ARE NOT IN A RELEASE. packaging.ini has [stage] hd and [deploy] hd and both ship at 0, so an ordinary release neither
     publishes nor sends them. They are made on their own day with tools\texpack\hd-pass.ps1, and a deploy moves them only when you turn
     [deploy] hd on deliberately (docs\HD_TEXTURES.txt sections 5 and 10). H9XASH\ts\materials is skipped by every package, in four places.
@@ -149,6 +168,10 @@ the Windows store second. A new release replaces the site's copy: only files the
 - An admin import of the preset needs the owner's word once ("Just do it") on this machine's permission classifier; do not retry around it.
 - Never run stage-h9xash.ps1 --here . to test it: the stage bumps the build, builds and exports. Test in isolation.
 - A game server run from the git-copy root loads h9_presence and enrolls to the real site: use a private copy without it for rigs.
+- "the host package: built, sent and installed, the host package's files on the host are not as installed: changed ..." names a file someone
+  changed on the host by hand (h9web\modules\presence\arptravel.js on 2026-12-09 was one). The full delivery puts the package's copy back, so
+  a hotfix made on the host must also go into the git copy first. The first deploy after this was added (12-10) is always a full one: there
+  is no dist\.vps-package-state.json or etc\host-package.json yet, and the host's receive-deploy.ps1 learns -HostPackage in that same run.
 - export.bat copies with robocopy /XO (a file NEWER in the git copy is kept). After a branch switch every file there is "newer", so a stale file can
   survive an export: the mirror check lists "differs" files; compare the content and copy the master's file by hand where the master is the newer work.
 
@@ -163,6 +186,9 @@ rehearse first, then apply. (D:\temp\h9vps\p_commit_batch5.py and p_commit_163.p
 6. RECOVERY
 -----------
 - A deploy that stops midway can simply be run again: delivered files are checked by SHA-256 and only missing ones are sent.
+- Any doubt about the site, h9web or the list on the host: .\deploy-vps.ps1 -FullHost (or .\ship.ps1 -FullHost) builds, sends and installs the
+  host package whatever the records say. Deleting dist\.vps-package-state.json here, or C:\havoc9\etc\host-package.json on the host, does the
+  same for the next deploy. Neither record is ever needed for a deploy to work: without them it is the full work.
 - The host's own start/stop: C:\havoc9\start-all.ps1 / stop-all.ps1 (desktop shortcuts Start, Stop, Restore, Backups), restore-backup.ps1 for the
   package installer's backup (taken before every install; settings, keys and data are kept).
 - Host logs: C:\havoc9\logs\deploy-*.log (every receive-deploy run).
