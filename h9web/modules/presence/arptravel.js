@@ -5,7 +5,7 @@
 //   POST /api/presence/arp/ships/ports   { id, slot, ship, kind: { bsp, class, size: [x, y, z] } }      where that ship can go from here
 //   POST /api/presence/arp/servers       { id, slot }                                                    the open servers (the way back from an adventure)
 //   POST /api/presence/arp/adventures    { id, slot, room }                                              the open adventure servers (Join random)
-//   POST /api/presence/arp/ships/depart  { id, slot, ship, rev, to, kind, fuel, orbit, riders: [[member, place, x, y, z, pitch, yaw]] }
+//   POST /api/presence/arp/ships/depart  { id, slot, ship, rev, to, kind, fuel, orbit, riders: [[member, place, x, y, z, pitch, yaw]], course }
 //
 // A port is a server that havoc9.org authenticates and lists, that plays the map it named here, and that has no password.
 // Its free bays are those no ship is docked in or on its way to (free: -1, no bay of it takes this ship).
@@ -19,6 +19,11 @@
 // nothing of it unwritten (rev is the one it has now). Asked again with the same rev, as by a server that never got the
 // answer, it says the same once more and writes nothing.
 //
+// THE COURSE. A ship that takes off from a port into open space (to: SPACE) can carry a course: { kind, to, name }, where the
+// pilot's own game flies it on through open space once it is there (ARP_H9Ships' cruise): kind 3 an adventure server Join random
+// found, 4 a port to land at, 5 an orbit, 6 an orbit to beam down from; to that server's address. The claim of each character
+// aboard names it beside the ship (aboard.course), and the game takes the first.
+//
 // The arrival. The other server hears of the ship with its next renew (arrivals), or with the claim of the first
 // character that was aboard, and takes it as any ship that is docked at it (ships/here), which also names the people who are
 // on their way (trips). Their characters' claims say aboard once, and the list of characters says which of them it is, so
@@ -30,6 +35,8 @@
 import { SPACE } from "./arpspace.js";
 
 const BSP = /^[a-z0-9_][a-z0-9_./-]{0,63}$/i;
+const COURSE_KINDS = [3, 4, 5, 6];
+const ADDRESS = /^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$/;
 const DOCKED = 1;
 const LIVE_SECONDS = 180; // a server that has not reported for this long is not up (presence's sessionTimeoutSeconds)
 const ARRIVE_SECONDS = 300, TAKE_SECONDS = 30, MAX_BAYS = 32, MAX_KINDS = 32, MAX_RIDERS = 32;
@@ -47,13 +54,13 @@ export function createArpTravel(c) {
     ship: db.prepare("SELECT * FROM arp_ships WHERE id = ?"),
     go: db.prepare(`UPDATE arp_ships SET state = 1, server = ?, map = ?, bay = ?, orbit = ?, fuel = ?, due = 0, empty = 0, rev = rev + 1, lease_rev = rev + 1, lease_server = NULL, lease_until = NULL,
       wanted_by = NULL, wanted_until = NULL, updated_at = ? WHERE id = ?`),
-    trip: db.prepare("INSERT INTO arp_trips (ship_id, from_server, to_server, until, pilot) VALUES (?, ?, ?, ?, ?)"),
+    trip: db.prepare("INSERT INTO arp_trips (ship_id, from_server, to_server, until, pilot, course) VALUES (?, ?, ?, ?, ?, ?)"),
     gone: db.prepare("SELECT * FROM arp_trips WHERE ship_id = ? AND from_server = ? AND to_server = ? AND until >= ?"),
     way: db.prepare("SELECT * FROM arp_trips WHERE ship_id = ? AND pilot > 0 AND until >= ?"),
     tripDel: db.prepare("DELETE FROM arp_trips WHERE ship_id = ?"),
     rider: db.prepare("INSERT OR REPLACE INTO arp_trip_riders (character_id, ship_id, place) VALUES (?, ?, ?)"),
     riders: db.prepare("SELECT * FROM arp_trip_riders WHERE ship_id = ? ORDER BY character_id"),
-    mine: db.prepare("SELECT r.*, t.to_server, t.pilot FROM arp_trip_riders r JOIN arp_trips t ON t.ship_id = r.ship_id WHERE r.character_id = ? AND t.until >= ?"),
+    mine: db.prepare("SELECT r.*, t.to_server, t.pilot, t.course FROM arp_trip_riders r JOIN arp_trips t ON t.ship_id = r.ship_id WHERE r.character_id = ? AND t.until >= ?"),
     riderDel: db.prepare("DELETE FROM arp_trip_riders WHERE character_id = ?"),
     due: db.prepare(`SELECT t.ship_id FROM arp_trips t JOIN arp_ships s ON s.id = t.ship_id
       WHERE t.to_server = ? AND t.until >= ? AND s.server = t.to_server AND s.state = 1 AND s.lease_server IS NULL ORDER BY t.ship_id`),
@@ -69,6 +76,15 @@ export function createArpTravel(c) {
   };
 
   const bad = (message) => new HttpError(400, "bad_request", message);
+
+  // The course of a take-off into open space, as text to keep, or null
+  function courseOf(c) {
+    if (c === undefined || c === null) return null;
+    const name = c && typeof c.name === "string" ? c.name.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 48) : "";
+    if (!c || typeof c !== "object" || !COURSE_KINDS.includes(c.kind) || typeof c.to !== "string" || !ADDRESS.test(c.to) || !name)
+      throw bad("course: { kind: 3 to 6, to: the server's address, name }.");
+    return JSON.stringify({ kind: c.kind, to: c.to, name });
+  }
 
   function kindOf(k) {
     if (!k || typeof k !== "object" || !BSP.test(String(k.bsp)) || !whole(k.class, 9) || !Array.isArray(k.size) || k.size.length !== 3 || !k.size.every((n) => whole(n, 65535))) throw bad("kind: { bsp, class, size: [x, y, z] }.");
@@ -200,6 +216,7 @@ export function createArpTravel(c) {
       const over = body.orbit === true;
       const up = !over && body.to === SPACE && sh.map !== SPACE;
       const p = up ? { server: null, map: SPACE } : typeof body.to === "string" && body.to !== server ? q.get.get(body.to) : null;
+      const course = up ? courseOf(body.course) : null;
       const v = up ? { name: "open space" } : openPort(p);
       if (!v) throw new HttpError(409, "port_closed", "That server is not open as a port now.");
       const r = up || over ? { bay: 1 } : room(p, kind);
@@ -221,7 +238,7 @@ export function createArpTravel(c) {
         for (const id of riders.keys()) c.beam(q.character.get(id), sh.id, body.to, t);
       } else {
         q.go.run(p.server, p.map, r.bay, null, sh.fuel - body.fuel, t, sh.id);
-        q.trip.run(sh.id, server, body.to, t + ARRIVE_SECONDS, account.id);
+        q.trip.run(sh.id, server, body.to, t + ARRIVE_SECONDS, account.id, course);
         for (const [id, place] of riders) q.rider.run(id, sh.id, JSON.stringify(place));
       }
       ships.left(sh.id);
@@ -252,7 +269,8 @@ export function createArpTravel(c) {
       const w = q.mine.get(ch.id, t);
       if (!w) return null;
       q.riderDel.run(ch.id);
-      return leadsTo(w, ch, server) ? { ship: w.ship_id, place: JSON.parse(w.place) } : null;
+      if (!leadsTo(w, ch, server)) return null;
+      return w.course ? { ship: w.ship_id, place: JSON.parse(w.place), course: JSON.parse(w.course) } : { ship: w.ship_id, place: JSON.parse(w.place) };
     },
     // for ships/here: the server has the ship now
     landed: (ship, server) => q.landed.run(ship, server),

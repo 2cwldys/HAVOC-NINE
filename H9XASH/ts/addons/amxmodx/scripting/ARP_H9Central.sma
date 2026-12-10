@@ -137,6 +137,7 @@ new g_member[MAXPL][24], g_account[MAXPL][24], g_charName[MAXPL][33]   // the ch
 new g_op[MAXPL][192]               // what he changes about a faction, until it is answered
 new g_opN[MAXPL], g_opSeen[MAXPL]  // its number, and the last one whose answer is in his money
 new g_aboard[MAXPL], g_place[MAXPL][6], g_aboardCid[MAXPL][40]   // the ship he came here with, until his character is loaded
+new g_course[MAXPL], g_courseTo[MAXPL][32], g_courseName[MAXPL][48]   // and the course his ship flies on in open space (arptravel.js)
 new bool:g_renewNow
 new g_commit, g_busy, Float:g_busyAt, Float:g_notBefore   // the last commit's number, the one on its way
 new g_solo                         // so many commits have one player each
@@ -3780,6 +3781,15 @@ aboard_read(id, EzJSON:root)
 	for (new i = 1; i < 6; i++)
 		g_place[id][i] = _:ezjson_array_get_real(list, i)
 	ezjson_free(list)
+	g_course[id] = 0
+	if (ezjson_object_has_value(a, "course", EzJSONObject))
+	{
+		new EzJSON:c = ezjson_object_get_value(a, "course")
+		g_course[id] = ezjson_object_get_number(c, "kind")
+		ezjson_object_get_string(c, "to", g_courseTo[id], charsmax(g_courseTo[]))
+		ezjson_object_get_string(c, "name", g_courseName[id], charsmax(g_courseName[]))
+		ezjson_free(c)
+	}
 	ezjson_free(a)
 	copy(g_aboardCid[id], charsmax(g_aboardCid[]), g_cid[id])
 }
@@ -3796,6 +3806,17 @@ aboard_answer(id, EzJSON:root)
 	callfunc_push_int(ship)
 	callfunc_push_array(g_place[id], 6, false)
 	callfunc_end()
+	// the course it flies on in open space: ARP_H9Ships takes the first
+	if (g_course[id] && ships_begin("H9Ships_Course"))
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(ship)
+		callfunc_push_int(g_course[id])
+		callfunc_push_str(g_courseTo[id], false)
+		callfunc_push_str(g_courseName[id], false)
+		callfunc_end()
+	}
+	g_course[id] = 0
 }
 
 // The answer to a call about ships. id: 0 when he left meanwhile

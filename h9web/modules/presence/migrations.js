@@ -1198,4 +1198,32 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 32,
+    description: "arp: the course a ship flies on once it has taken off into open space (arptravel.js)",
+    up(db) {
+      // course: JSON { kind, to, name }, the place the pilot's own game flies the ship to through open space; NULL none
+      db.exec(`ALTER TABLE arp_trips ADD COLUMN course TEXT;`);
+    },
+  },
+  {
+    version: 33,
+    description: "arp: squads, a leader's character and up to seven others (arpsquads.js)",
+    up(db) {
+      // a squad's leader is one of its members; a member is in one squad at most
+      db.exec(`
+        CREATE TABLE arp_squads (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          leader_id INTEGER NOT NULL UNIQUE REFERENCES arp_characters(id) ON DELETE CASCADE,
+          at INTEGER NOT NULL
+        );
+        CREATE TABLE arp_squad_members (
+          character_id INTEGER PRIMARY KEY REFERENCES arp_characters(id) ON DELETE CASCADE,
+          squad_id INTEGER NOT NULL REFERENCES arp_squads(id) ON DELETE CASCADE,
+          at INTEGER NOT NULL
+        );
+        CREATE INDEX arp_squad_members_squad ON arp_squad_members(squad_id);
+      `);
+    },
+  },
 ];

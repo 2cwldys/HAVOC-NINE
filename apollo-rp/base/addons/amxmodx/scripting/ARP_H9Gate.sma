@@ -49,6 +49,8 @@
 #define SPOT_DAYS 7                      // how long the place he logged off at is kept
 #define SPOT_MAX 512
 #define PICK_RANDOM -2                   // g_Pick: Join random
+#define LATE_TASK 48300                  // the player whose own game this is goes after the others
+#define HOST_LATE 3.0                    // seconds he waits for them, so that his game does not close under them
 
 enum _:SRV
 {
@@ -112,6 +114,8 @@ new g_Lead[MAX_PLAYERS + 1]              // MODE_FOLLOW: the one he goes with
 new bool:g_Asking[MAX_PLAYERS + 1]       // Join random: havoc9.org is asked which adventure servers are open
 new Array:g_AdvOpen[MAX_PLAYERS + 1]     // SRV: what it said, dedicated servers
 new Array:g_AdvOwn[MAX_PLAYERS + 1]      // and games players run on their own PCs
+new g_LateTo[MAX_PLAYERS + 1][32]        // where the host goes once the others have gone
+new g_LateName[MAX_PLAYERS + 1][40]
 
 new Array:g_OutKey                       // the characters that went through the gate, and when
 new Array:g_OutAt
@@ -223,7 +227,9 @@ public client_disconnected(id)
 	g_Came[id] = false
 	g_Asking[id] = false
 	g_Lead[id] = 0
+	g_LateTo[id][0] = 0
 	remove_task(GATE_TASK + id)
+	remove_task(LATE_TASK + id)
 }
 
 public client_putinserver(id)
@@ -641,10 +647,11 @@ follow_release(id,const why[])
 			go_off(p,why,255,200,120)
 }
 
-// He goes: those still held with him go where he goes. to: an address, or "adv <map>" (his own game, where they cannot follow yet)
+// He goes: those still held with him go where he goes. to: an address, or "adv <map>" (his own game, where they cannot follow yet).
+// How many went
 follow_send(id,const to[],const title[],bool:own)
 {
-	new name[33]
+	new name[33],sent
 	get_user_name(id,name,charsmax(name))
 	for(new p = 1;p <= MAX_PLAYERS;p++)
 	{
@@ -666,7 +673,42 @@ follow_send(id,const to[],const title[],bool:own)
 		write_string(to)
 		write_string(title)
 		message_end()
+		sent++
 	}
+	return sent
+}
+
+// Whether this game is his own: the player whose PC runs it. When he leaves it, it closes
+bool:hosting(id)
+	return id == 1 && !is_dedicated_server()
+
+// His game goes to that server. In his own game, after the others he takes along, so that it does not close under them
+leader_go(id,const to[],const title[],others)
+{
+	if(others && hosting(id))
+	{
+		copy(g_LateTo[id],charsmax(g_LateTo[]),to)
+		copy(g_LateName[id],charsmax(g_LateName[]),title)
+		set_task(HOST_LATE,"LateGo",LATE_TASK + id)
+		return
+	}
+	go_message(id,to,title)
+}
+
+public LateGo(task)
+{
+	new id = task - LATE_TASK
+	if(id >= 1 && id <= MAX_PLAYERS && is_user_connected(id) && g_LateTo[id][0])
+		go_message(id,g_LateTo[id],g_LateName[id])
+	g_LateTo[id][0] = 0
+}
+
+go_message(id,const to[],const title[])
+{
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
+	write_string(to)
+	write_string(title)
+	message_end()
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the way out
@@ -859,12 +901,7 @@ public H9Adv_End(id,code)
 	client_print(id,print_center,"Through the gate to %s",s[V_NAME])
 	log_amx("[ARP] gate: %N joins %s (%s, %s)",id,s[V_NAME],s[V_ADDRESS],s[V_MAP])
 	out_mark(id)
-	follow_send(id,s[V_ADDRESS],s[V_NAME],false)
-
-	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
-	write_string(s[V_ADDRESS])
-	write_string(s[V_NAME])
-	message_end()
+	leader_go(id,s[V_ADDRESS],s[V_NAME],follow_send(id,s[V_ADDRESS],s[V_NAME],false))
 }
 
 // A map of his own game, at random
@@ -1109,6 +1146,7 @@ back_begin(id)
 	beam_fx(id,wait)
 	wait_say(id,wait,wait)
 	set_task(0.2,"GoTick",GATE_TASK + id,_,_,"b")
+	follow_hold(id,wait)
 }
 
 // His game goes to that server
@@ -1122,11 +1160,7 @@ back(id)
 	beam_flash(id)
 	client_print(id,print_center,"Beaming to %s",g_BackName[id])
 	log_amx("[ARP] gate: %N returns to %s (%s)",id,g_BackName[id],g_BackTo[id])
-
-	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
-	write_string(g_BackTo[id])
-	write_string(g_BackName[id])
-	message_end()
+	leader_go(id,g_BackTo[id],g_BackName[id],follow_send(id,g_BackTo[id],g_BackName[id],false))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- who went through the gate

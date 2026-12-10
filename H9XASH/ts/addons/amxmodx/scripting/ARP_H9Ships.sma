@@ -59,6 +59,9 @@
 #define COURSE_PORT 1        // the course: a port of this game, where it lands
 #define COURSE_ADV 2         // an adventure map of this game, over which it waits
 #define COURSE_RANDOM 3      // an adventure server Join random found, over which it waits
+#define COURSE_NET_LAND 4    // a port of another server, where it lands (the course a dedicated server's port sends with the ship)
+#define COURSE_NET_ORBIT 5   // the orbit of another server
+#define COURSE_NET_DOWN 6    // the orbit of another server, the transporter taking everybody down from there
 #define OVER_ADV 1           // the ship waits over an adventure map of this game
 #define OVER_SRV 2           // over an adventure server, by its address
 
@@ -6645,6 +6648,14 @@ trip_fuel()
 
 // What the way to that server takes: nothing when the ship is in its orbit
 net_fuel(const sh[SHIP],const to[])
+{
+	// a course flown on in open space: the take-off paid the trip
+	if(g_FPaid)
+		return 0
+	return net_fuel_of(sh,to)
+}
+
+net_fuel_of(const sh[SHIP],const to[])
 	return sh[S_ORBIT][0] && in_space(sh) && equal(sh[S_ORBIT],to) ? 0 : trip_fuel()
 
 menu_fly(id)
@@ -6877,15 +6888,28 @@ do_random_go(id)
 	random_party(id,sh,list,n)
 	ship_news(sh,"%s takes everybody aboard to %s.",sh[S_NAME],g_RName[id])
 	log_amx("[ARP] ships: %N joins %s (%s) with %d",id,g_RName[id],g_RAddr[id],n)
+	// the player whose own game this is goes last, so that it does not close under the others
+	new bool:host
 	for(new k;k < n;k++)
-		game_to(list[k],g_RAddr[id],g_RName[id])
+	{
+		if(board_host(list[k]))
+			host = true
+		else
+			game_to(list[k],g_RAddr[id],g_RName[id])
+	}
+	if(host)
+	{
+		copy(g_OverTo,charsmax(g_OverTo),g_RAddr[id])
+		copy(g_OverName,charsmax(g_OverName),g_RName[id])
+		g_OverHostAt = get_systime() + 3
+	}
 	g_RAddr[id][0] = 0
 }
 
 // With cruises the ship flies to the server Join random found: from open space, or from a port of this game by taking off first.
 // From a dedicated server's port it sends everybody at once, as without cruises.
 bool:random_flies()
-	return cruise_secs() > 0 && (g_Space || travel_on())
+	return cruise_secs() > 0 && (g_Space || travel_on() || net_on())
 
 random_trip(id,i,const sh[SHIP])
 {
@@ -6910,6 +6934,18 @@ random_trip(id,i,const sh[SHIP])
 	{
 		g_FRandom = true
 		g_FTo[0] = 0
+	}
+	else if(!travel_on())
+	{
+		// a dedicated server's port: it takes off into the pilot's own game, and the course goes with the ship through havoc9.org
+		new to[32],name[40]
+		copy(to,charsmax(to),g_RAddr[id])
+		copy(name,charsmax(name),g_RName[id])
+		g_RAddr[id][0] = 0
+		net_begin(id,SH_SPACE,"open space",NET_LAND)
+		if(g_FShip == sh[S_NUM] && g_FNet && net_up())
+			course_set(COURSE_RANDOM,to,name)
+		return
 	}
 	else
 	{
@@ -7356,6 +7392,32 @@ key_player(const key[])
 	return 0
 }
 
+// havoc9.org's course of the ship he came aboard (ARP_H9Central, the claim's aboard.course): this game flies it on. The first one counts
+public H9Ships_Course(id,num,kind,const to[],const name[])
+{
+	if(!g_Space || g_CKind || kind < COURSE_RANDOM || kind > COURSE_NET_DOWN || !to[0])
+		return
+	g_CShip = num
+	g_CKind = kind
+	g_CTo[0] = 0
+	copy(g_CAddr,charsmax(g_CAddr),to)
+	copy(g_CName,charsmax(g_CName),name[0] ? name : to)
+	clean_text(g_CName)
+	g_CPilot[0] = 0
+	g_CEnd = get_systime() + COURSE_WAIT
+	if(id >= 1 && id <= MAX_PLAYERS && g_StKnown[id])
+		copy(g_CPilot,charsmax(g_CPilot),g_StKey[id])
+}
+
+// Whoever aboard may fly it, when the pilot of the course is not known here
+course_pilot(const sh[SHIP],const Float:lo[3],const Float:hi[3])
+{
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_StKnown[p] && g_Alive[p] > 1 && inside(p,lo,hi) && (rights_of(p,sh) & RIGHT_LAUNCH))
+			return p
+	return 0
+}
+
 // After a take-off with a course: once the pilot is aboard, the ship flies on (its fuel was paid at the take-off)
 course_tick(now)
 {
@@ -7373,11 +7435,11 @@ course_tick(now)
 	if(!sh[S_ENT] || !pev_valid(sh[S_ENT]) || !sh[S_OPEN] || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT])
 		return
 	new pilot = key_player(g_CPilot),Float:lo[3],Float:hi[3]
-	if(!pilot || g_Alive[pilot] < 2)
-		return
 	pev(sh[S_ENT],pev_absmin,lo)
 	pev(sh[S_ENT],pev_absmax,hi)
-	if(!inside(pilot,lo,hi))
+	if(!pilot || g_Alive[pilot] < 2 || !inside(pilot,lo,hi))
+		pilot = course_pilot(sh,lo,hi)
+	if(!pilot)
 		return
 	course_start(i,sh,pilot,now)
 }
@@ -7393,6 +7455,22 @@ course_start(i,const sh[SHIP],pilot,now)
 		g_FRandom = true
 		copy(g_FRandAddr,charsmax(g_FRandAddr),g_CAddr)
 		copy(g_FRandName,charsmax(g_FRandName),g_CName)
+		g_FTo[0] = 0
+		g_FDest = -1
+	}
+	else if(g_CKind >= COURSE_NET_LAND)
+	{
+		// another server: the cruise, then net_go lands there, goes into its orbit, or the orbit and the transporter (cruise_arrive)
+		if(!net_on())
+		{
+			g_CKind = 0
+			say(pilot,"This game cannot fly to another server. %s waits in open space.",sh[S_NAME])
+			return
+		}
+		g_FNet = true
+		g_NetWay = g_CKind == COURSE_NET_ORBIT ? NET_HOLD : g_CKind == COURSE_NET_DOWN ? NET_DOWN : NET_LAND
+		copy(g_NetTo,charsmax(g_NetTo),g_CAddr)
+		copy(g_NetName,charsmax(g_NetName),g_CName)
 		g_FTo[0] = 0
 		g_FDest = -1
 	}
@@ -8494,9 +8572,35 @@ menu_net(id)
 
 do_net(id,way)
 {
-	new p[NETPORT]
-	if(net_pick(id,p))
-		net_begin(id,p[N_ADDRESS],p[N_NAME],way)
+	new p[NETPORT],sh[SHIP]
+	if(!net_pick(id,p))
+		return
+	// with cruises, from a port: the ship takes off into the pilot's own game in open space, and the course flies on from there
+	if(cruise_secs() > 0 && !g_Space && at_terminal(id,sh) >= 0 && !(in_space(sh) && equal(sh[S_ORBIT],p[N_ADDRESS])))
+	{
+		net_begin(id,SH_SPACE,"open space",NET_LAND)
+		if(g_FShip == sh[S_NUM] && g_FNet && net_up())
+			course_set(way == NET_HOLD ? COURSE_NET_ORBIT : way == NET_DOWN ? COURSE_NET_DOWN : COURSE_NET_LAND,p[N_ADDRESS],p[N_NAME])
+		return
+	}
+	net_begin(id,p[N_ADDRESS],p[N_NAME],way)
+}
+
+// The course a take-off into open space carries (the trip file of this game, or havoc9.org's trip with the ship)
+course_set(kind,const to[],const name[])
+{
+	g_FCourseKind = kind
+	copy(g_FRandAddr,charsmax(g_FRandAddr),to)
+	copy(g_FRandName,charsmax(g_FRandName),name)
+}
+
+// A name that goes into the JSON of a call as it is
+json_plain(const in[],out[],len)
+{
+	copy(out,len,in)
+	for(new c;out[c];c++)
+		if(out[c] == 34 || out[c] == 92 || out[c] < 32)
+			out[c] = 39
 }
 
 menu_net_space(id)
@@ -8655,6 +8759,12 @@ net_depart(const sh[SHIP],pilot,now)
 	new Float:lo[3],Float:hi[3],Float:base[3],Float:at[5],len,n
 	len = formatex(text,charsmax(text),",^"ship^":%d,^"rev^":%d,^"to^":^"%s^",^"fuel^":%d%s",sh[S_NUM],sh[S_REV],g_NetTo,net_fuel(sh,g_NetTo),g_NetWay == NET_DOWN ? ",^"orbit^":true" : "")
 	len += net_kind(sh[S_KIND],text[len],charsmax(text) - len)
+	if(g_FCourseKind && net_up() && g_FRandAddr[0])
+	{
+		new plain[48]
+		json_plain(g_FRandName,plain,charsmax(plain))
+		len += formatex(text[len],charsmax(text) - len,",^"course^":{^"kind^":%d,^"to^":^"%s^",^"name^":^"%s^"}",g_FCourseKind,g_FRandAddr,plain[0] ? plain : g_FRandAddr)
+	}
 	len += copy(text[len],charsmax(text) - len,",^"riders^":[")
 	pev(sh[S_ENT],pev_absmin,lo)
 	pev(sh[S_ENT],pev_absmax,hi)

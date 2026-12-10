@@ -98,7 +98,8 @@ import { cleanText } from "./modes.js";
 import { ArpSettingsFile, ARP_SETTINGS_FILE, SLOT_LIMIT } from "./arpsettings.js";
 import { createArpFactions } from "./arpfactions.js";
 import { createArpShips } from "./arpships.js";
-import { createArpTravel } from "./arptravel.js";
+import { createArpTravel } from "./arptravel.js";
+import { createArpSquads } from "./arpsquads.js";
 import { createArpSpace } from "./arpspace.js";
 import { createArpAdmin } from "./arpadmin.js";
 import { createArpDeaths } from "./arpdeaths.js";
@@ -708,6 +709,7 @@ export function createArp(deps) {
     return v && maps.listed(v.map) ? v : null;
   };
   const travel = createArpTravel({ beam: (...a) => space.beam(...a), db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, reachable, listenOwner, s });
+  createArpSquads({ db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, serverName });
   const space = createArpSpace({ offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
 
