@@ -1,0 +1,113 @@
+AGENT ENGINE PREVIEW -- recording a clip of the game (picture + sound) on this PC without touching the owner's game
+====================================================================================================================
+
+For agents (and the owner) who need a short video of something running in the engine: gore, a new weapon, bots
+doing something. Make one ONLY when the owner asks for it. The normal rule is: build, install, the owner tests in game.
+
+Everything below runs from D:\temp\ships. Nothing here is in the repository; this file describes the tools there.
+
+
+1. THE RULES THAT MAKE IT SAFE
+------------------------------
+ * Never launch or kill the owner's game. The scripts stop at once if "HAVOC 9.exe" is already running.
+ * One heavy job at a time. Start every recording through D:\temp\ships\heavy.ps1 with -Game (it takes HEAVY-JOB.lock and
+   waits for builds, server boots and other tests to finish):
+       $env:TEMP='D:\temp\tmp'; $env:TMP='D:\temp\tmp'
+       pwsh -NoProfile -File D:\temp\ships\heavy.ps1 -What "what this is" -Dir D:\temp\ships -Exe python `
+            -Arguments "engine_clip.py" -Log D:\temp\ships\engine_clip.log -Game
+ * TEMP and TMP on D:\temp\tmp for the game, ffmpeg and anything else. C: is nearly full.
+ * The window must not take the owner's mouse or keyboard. hiveport\run_gif.ps1 starts the game with -windowed 1280x720,
+   +m_ignore 1 (the engine never grabs or hides the cursor), moves the window off the desktop (x 9000) without activating
+   it, gives focus back if the game takes it, and logs an INPUTCHECK line every few seconds (cursor clip, foreground).
+ * The rig must not reach havoc9.org. It uses a private copy of the game (below), and the script comments out every
+   network plugin in plugins.ini for the run: h9_presence, h9_community, h9_motd, h9_compete, h9_link, h9_rank, h9_radio,
+   h9_p2p, ts_advertise, h9_msgstats, h9_idlisten, h9_weather. A rig dedicated server (rigG) also runs arp_h9_central 0.
+ * Only the game's own sound is recorded (SDL's disk audio driver writes a file). Nothing else from the PC.
+
+
+2. THE PIECES
+-------------
+ D:\temp\ships\rig\game          Private game copy (the client). Never the Steam copy, never the git H9XASH folder.
+ D:\temp\ships\rigG              Private dedicated server copy, when a test needs a separate server.
+ D:\temp\ships\hiveport\run_gif.ps1
+                                 Runs rig\game with one script: run_gif.ps1 -Cfg <name>.cfg -Timeout <seconds> [-Keys ...].
+                                 The cfg lives in rig\game\ts. Stops the game on "quit", a timeout or a hang (log silent
+                                 while not responding).
+ D:\temp\ships\amxx\h9t_cam.sma  Test plugin (h9t_cam.amxx), copied into the rig for the run and removed after:
+     h9t_cam x y z yaw pitch     puts player 1 (the camera) there, frozen, invisible; "h9t_cam off" gives him back.
+     h9t_gather x y z prefix     teleports every living bot whose name starts with prefix to around that point.
+     h9t_ready A B count cfg [s] polls each second; when at least count bots named A* and count named B* are alive, runs
+                                 "exec cfg" on player 1. Gives up after s seconds (default 120) and runs it anyway.
+                                 Compile: D:\temp\tmp\guards_compile.cmd h9t_cam  (output in D:\temp\tmp\amxx).
+ D:\temp\ships\engine_scout.py   Scouting pass: screenshots of candidate spots, ranked by brightness, contact sheet in
+                                 D:\temp\hfvideo\sheets\scout.jpg.
+ D:\temp\ships\engine_clip.py    The recording: overlay, scripted run, frames + sound, the mp4.
+
+
+3. HOW A RECORDING RUNS (engine_clip.py)
+----------------------------------------
+ a. OVERLAY. The files under test are copied from the git copy's H9XASH over rig\game: engine DLLs, mp.dll, client.dll,
+    metamod and its plugins.ini, rcbot_mm.dll, the AMXX plugins/modules/configs, the map's configs\arp\maps\<map> ini files,
+    all of msscript. Only files that differ are written; the old bytes are kept in memory and put back in a finally: block,
+    so the rig is the same after the run whether it worked or not. h9t_cam.amxx is added to plugins.ini the same way.
+ b. THE MAIN SCRIPT (ts\h9clip.cfg). Settings first (sv_lan 1, volume, no music, no HUD, no crosshair, no view model, the
+    cvars under test), then "map <name>". Every command after "map" waits in the command buffer until the load is over,
+    so the next lines run in the loaded game:
+        ms_charsel load 1 / respawn / menuselect 0       a character, in the game, menus closed
+        server cvars for the test                        e.g. h9_gore 1, arp_h9_factionai 1
+        h9t_cam x y z yaw pitch                          the camera
+        h9t_ready Insurgent Enforcer 2 h9clipshots.cfg 180
+    Do not count on fixed "wait" lines for the bots: they join late and at different times. h9t_ready waits for them.
+ c. THE SHOTS SCRIPT (ts\h9clipshots.cfg), run by h9t_ready: h9t_gather the two teams in front of the camera, spawn what
+    the test needs (msscript_soldier ...), "echo CLIP_START", then 340 x ("wait 2", "screenshot scrshots/clip/f_NNN.bmp"),
+    a re-gather now and then, "echo CLIP_DONE", "quit". At fps_max 60 that is about 30 pictures a second.
+ d. THE SOUND. The game runs with these environment variables (the engine honours SDL_AUDIODRIVER):
+        SDL_AUDIODRIVER=disk
+        SDL_DISKAUDIOFILE=D:\temp\ships\clip\audio.raw
+    The file is raw s16le, 44100 Hz, stereo: 176400 bytes a second, from the first sound until quit.
+ e. THE VIDEO. Each picture is shown for the time until the next one, read from the files' modification times
+    (an ffmpeg concat list: file / duration lines). The sound is cut to the same span and both go into one mp4:
+        ffmpeg -f concat -safe 0 -i frames.txt -f s16le -ar 44100 -ac 2 -ss <start> -t <length> -i audio.raw
+               -vf fps=30,scale=1280:-2:flags=lanczos -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac -b:a 160k
+               -shortest -movflags +faststart engine_clip.mp4
+    Output: D:\temp\ships\clip\engine_clip.mp4.
+
+
+4. LINING UP THE SOUND
+----------------------
+The disk driver falls behind while a map loads (it is not fed in real time then), so the start of audio.raw is no clock
+and neither is the file's creation time. Its END is: the driver writes until the moment of quit, and the file's
+modification time is that moment. So the sound for the first picture starts at
+    start = size(audio.raw) / 176400 - (mtime(audio.raw) - mtime(first picture))
+seconds into the file. Check the printed line "audio N s long, the clip starts S s into it": S must be positive and less
+than N.
+
+
+5. PICKING A SPOT
+-----------------
+Many corners of a map are dark in a 1280x720 shot. Scout first: engine_scout.py puts the camera on a list of spots
+(each with two yaws), takes one screenshot of each, and prints them ranked by mean brightness (and contrast), with a
+contact sheet. Pick a bright one with room for the fight, then give the camera and the fight point to the clip script:
+    H9CLIP_CAM=x,y,z  H9CLIP_FIGHT=x,y,z  (environment), or edit the defaults in engine_clip.py.
+The fight point is about 300 units in front of the camera, on the floor (use a standing player's origin from showpos,
+minus 36 for the floor).
+
+
+6. PITFALLS SEEN SO FAR
+-----------------------
+ * Bots not joined yet when the shots began: the first take showed an empty street. Fixed with h9t_ready.
+ * The sound a second or more off: aligned by the file's creation time. Fixed by aligning to the end (section 4).
+ * A dark street: scout first (section 5).
+ * Fake clients never see client_cmd, so only player 1 (the real rig client) can run h9t_ready's exec.
+ * Bash heredocs halve backslashes (\\n becomes a newline, \a a bell byte). Write these scripts with the Write tool, and
+   build Windows paths with chr(92) inside Python.
+ * Screenshots are BMP and big (2.7 MB each at 1280x720). Delete scrshots\clip after the mp4 is made if space is short.
+ * The game's log is rig\game\engine.log (run_gif.ps1 follows it); CLIP_START / CLIP_DONE mark the recorded span.
+
+
+7. AFTER THE RUN
+----------------
+ * Look at a few frames and listen to the mp4 before sending it. Say plainly what it shows and what it does not.
+ * The rig is restored by the script; check "N files, M differ" at the start and that the finally: block ran (no
+   traceback after it).
+ * Nothing from a recording goes into a commit (no frames, no mp4, no rig files).
