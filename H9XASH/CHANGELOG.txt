@@ -2,8 +2,63 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Not yet released (after build 1.71)
------------------------------------
+Build 1.72
+----------
+  2026-12-10  31cde12f  msscript: tiles move inside a body's or a chest's window (h9inv s move, search flag 16; msscript_mm.dll item 31)
+  2026-12-10  08056d04  Docs: bank storage cells, facing terminals, the ship ramp, sand on bodies; ORIGIN items 126 and 127
+  2026-12-10  2ddb8b24  Apollo RP: bank storage keeps each stack's cell, terminals only when faced, the ship ramp switch
+  2026-12-10  7537019e  Sand on people and creatures, your own body's weather in third person, a landed ship's ramp slides out
+  2026-12-10  f4e82453  Docs: this round's commands and cvars, ORIGIN items to 125, CVARS.md regenerated
+  2026-12-10  686e9c0d  Apollo RP: ships, law, payday clock, logout wait, uniforms, doors, tags, guards, attachments, roambots
+  2026-12-10  b3d31589  Site: a ship keeps its way in open space, ship game passwords, the follow relay
+  2026-12-10  626e1bff  msscript: take all, body hit boxes, held-fire defence, citizens and patrols, auto-spawn; LLVM fetched by itself
+  2026-12-10  efa3f499  reTS: smaller gibs, weather traces, the view log, minimized windows, container moves, muted voices, attachments, ships
+  2026-12-10  b700eedc  Engine and menu: Update Game, the menu's version line, ship games, sub-BSP textures, the disconnect wait, link buttons
+  2026-12-10  1f1a5ed2  Squads: the leader may leave too; members see each other's arrows without the leader
+  2026-12-10  9aee7a9b  ORIGIN item 118: following the leader into his own game
+  2026-12-10  10e4d5e5  Tagged players follow their leader into his own game
+  2026-12-10  8f78c6d5  Engine and menu: GitHub, Discord and website buttons; h9_follow_join
+  2026-12-10  933cda1c  Site: follow the leader into his own game, the owner's squad boards his ship, a squad outlives a CK'd leader
+  2026-12-10  141ae08a  Squads: a purple crown over the leader
+  2026-12-10  a658db49  Ships: the owner's squad are its guests (in the game)
+  2026-12-10  0eb9d555  Squads: tags kept on havoc9.org, across servers and logging off, with a window
+  2026-12-10  8a24a593  Ships: the cruise from a dedicated server's port; the host leaves last; squads on havoc9.org
+  2026-12-10  60306205  Main menu: Update Game, the build and the H9 helmet in the corner, the ranked medal
+  2026-12-10  b3aef48b  Text to speech: on by default only on roleplay and adventure maps
+  2026-12-10  c81022d2  client.dll.patch: the header names the installed build (2026-12-10 01:29, SHA-256 F3896E35...)
+  2026-12-10  aa36a047  reTS client: the search bar comes back, bubbles over the tag arrow
+  2026-12-10  f2d3c3a3  docs/make_wiki.py: the HAVOC 9 GitHub wiki from the docs, a release step
+  2026-12-10  20dc9620  Updater: a copy every update keeps current, safe self-update, waiting for the game
+  2026-12-10  37d4fd42  Apollo RP: tags, Join random, and the cruise through open space
+  2026-12-10  1e4193dd  Apollo RP: soldier orders window, wanted clears on a soldier kill, gate field, reach, door close, plaques
+  2026-12-10  81db43f7  msscript: civilian kill blames only the killer, plaque names, animated travel field
+  2026-12-10  cbcc4134  Updater: --hd-only, --wait-pid and --launch
+  2026-12-10  86b2a247  Packaging: keep server state files out of every package
+  2026-12-10  c6673c58  Docs: this round's commands and cvars, citizens, soldiers' weapons, boss loot, chests
+  2026-12-10  47c4e783  reTS: armed walkers, the event log's PgUp/PgDn, a disarmed player stands bare-handed
+  2026-12-10  f1e1bceb  tsrp_roambots: the factions' bots follow who holds the towns
+  2026-12-10  c745e074  Apollo RP: soldier plaque, recruiter rules, citizens' crimes, guards fixes
+  2026-12-10  642ba467  msscript: faction soldiers' weapons, civilians, Martial Arts on roleplay maps, rolled loot in bodies, boss loot switch
+  2026-12-10  8246f1b5  RCBot CHANGE 24: a disarmed bot goes back for a dropped weapon
+  2026-12-10  0fd76367  Central developer key: the owner's server keeps the central services on any build
+  2026-12-09  ff7b5e5c  docs: AGENT_ENGINE_PREVIEW.txt, recording a game clip with sound on a private rig
+  2026-12-09  b2f9d30c  Faction soldiers: one killed before msscript has taken it up (within a second of a map's or a story's spawn) drops nothing either
+  2026-12-09  afe41e69  Gore: a burst head throws Half-Life's gibs besides its own pieces (cl_h9_gore_headgibs, 8)
+  2026-12-09  265502f6  Faction AI base: free faction soldiers, the towns' patrols, members' attackers as foes, and orders on E
+  2026-12-09  d4618463  Faction guards installed in H9XASH for testing: msscript_mm.dll item 21, rcbot_mm.dll CHANGE 23, the six plugins, presets
+  2026-12-09  cb3d8281  msscript soldiers: the sides' models on a server's first map (arp.cfg) and at most 6 of each list; msscript_guards shows the foes in sight; a counted round is logged
+  2026-12-09  a2b385f8  RCBot: the bots fight msscript's soldiers (rcbot-ts-soldiers.patch, CHANGE 23; issue 43)
+  2026-12-09  026a31dd  ARP: faction guards and msscript's hunters (ARP_H9Guards; issue 43)
+  2026-12-09  de3b9417  msscript: faction soldiers that guard posts and hunt the wanted (guards.cpp, scripts/h9/soldier.script; issue 43)
+  2026-12-09  5e55890a  Release post on Discord: only the build and that a new version is available, no count of live servers
+  2026-12-09  e6d0d779  Official presets: rcbot_mm.dll (CHANGE 22) and tsx_amxx.dll as shipped in 1.71; the resync had written TSM's older copies
+  2026-12-09  cd83cdb3  Admin panel: each tab's view is picked by a switch over the known names, not looked up by the name from the address (CodeQL js/unvalidated-dynamic-method-call)
+  2026-12-09  fd223a53  1.71 resync: presets with the rebuilt plugins' hashes, changelog and command list
+  2026-12-09  8a4e47f0  update-game keeps the game server's launch map (+map) as it keeps its name
+  2026-12-09  33a4f97a  Web players are told roleplay and adventure need the full game; a character comes back where it logged off
+  2026-12-09  ae789b4e  .rtv works on adventure maps (adv_ only), whatever tsm_rtv_roleplay says
+  2026-12-09  af6e0638  h9_radio before the ARP block: .radio reaches it on roleplay maps again
+  2026-12-09  862732cb  A body keeps its player's look after he leaves; the hands bake is off in the browser build
   2026-12-09  39e1540f  Shield, deed and transponder models, sounds and sprites, with the scripts that make them
   2026-12-09  30eb6c8a  ARP configs: the hive and city maps, gates, ports, fountains, trash, storage, ships, ranks, uniforms and item models
   2026-12-09  99365956  model_generator and bmp_generator: new modules, self-test additions and the MODEL_GENERATOR doc
