@@ -7142,6 +7142,103 @@ In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb0
 e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
 Diff sha256 94cd41310c587896cb914cf6f46b0ac2e088b81181a1273b492c8cee3ca5f30b, the diff below.
 
+Generated Thu 12/10/2026  9:42:51.67, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Lines of the previous diff that this build replaced, kept here:
++more, the game leaves by itself. A disconnect the server sends, the engine's own (an error, a reject, a new connect) and quit
++	if( !Cmd_CurrentCommandIsPrivileged( ) || wait <= 0 || cls.state != ca_active || cls.demoplayback || Host_IsLocalClient( ))
+Diff sha256 c1596d34e6f05b9ef3eeecc54d081be87b9ea3363c0e452b035e995a7b17dcee, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -13217,7 +13314,7 @@ index 00000000..d88a23a2
 +#endif // XASH_EMSCRIPTEN
 +#endif // H9_IDPROOF_SELFTEST
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 39e4f9c2..df19a8b6 100644
+index 39e4f9c2..d02ee9bf 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -13787,7 +13884,7 @@ index 39e4f9c2..df19a8b6 100644
 +_h9_logout_wait to its seconds when the player comes in. Then "disconnect" typed or picked in the menu does not leave at once:
 +the server is asked (h9_logout), runs its countdown (standing still, the transporter's light, his character saved) and sends
 +h9_disconnect_now when it is over; it sends h9_logout_cancel when he moved. If no word comes within the wait and ten seconds
-+more, the game leaves by itself. A disconnect the server sends, the engine's own (an error, a reject, a new connect) and quit
++more, the game leaves by itself; a game the player hosts waits too, and ends when the countdown is over. A disconnect the server sends, the engine's own (an error, a reject, a new connect) and quit
 +are never held. The cvar goes back to 0 at every disconnect, so only the server that set it is waited for.
 +*/
 +
@@ -13795,7 +13892,7 @@ index 39e4f9c2..df19a8b6 100644
 +{
 +	const int wait = (int)cl_h9_logout_wait.value;
 +
-+	if( !Cmd_CurrentCommandIsPrivileged( ) || wait <= 0 || cls.state != ca_active || cls.demoplayback || Host_IsLocalClient( ))
++	if( !Cmd_CurrentCommandIsPrivileged( ) || wait <= 0 || cls.state != ca_active || cls.demoplayback )
 +	{
 +		CL_Disconnect_f( );
 +		return;

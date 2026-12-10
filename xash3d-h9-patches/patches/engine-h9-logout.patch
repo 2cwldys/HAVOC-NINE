@@ -30,7 +30,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 +_h9_logout_wait to its seconds when the player comes in. Then "disconnect" typed or picked in the menu does not leave at once:
 +the server is asked (h9_logout), runs its countdown (standing still, the transporter's light, his character saved) and sends
 +h9_disconnect_now when it is over; it sends h9_logout_cancel when he moved. If no word comes within the wait and ten seconds
-+more, the game leaves by itself. A disconnect the server sends, the engine's own (an error, a reject, a new connect) and quit
++more, the game leaves by itself; a game the player hosts waits too, and ends when the countdown is over. A disconnect the server sends, the engine's own (an error, a reject, a new connect) and quit
 +are never held. The cvar goes back to 0 at every disconnect, so only the server that set it is waited for.
 +*/
 +
@@ -38,7 +38,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 +{
 +	const int wait = (int)cl_h9_logout_wait.value;
 +
-+	if( !Cmd_CurrentCommandIsPrivileged( ) || wait <= 0 || cls.state != ca_active || cls.demoplayback || Host_IsLocalClient( ))
++	if( !Cmd_CurrentCommandIsPrivileged( ) || wait <= 0 || cls.state != ca_active || cls.demoplayback )
 +	{
 +		CL_Disconnect_f( );
 +		return;

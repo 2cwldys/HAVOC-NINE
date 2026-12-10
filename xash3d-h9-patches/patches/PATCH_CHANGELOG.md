@@ -2812,3 +2812,10 @@ snow and water; R_BodyBind puts it in uGnd.z. `gl_nrground.h`: under NR_MODEL th
 it, where no snow is) and the light part takes a sand colour for it. `gl_newrender.c`: nrm.sand. Why: the owner asked for sand on
 people and creatures in a sandstorm, as snow and water already are; client.dll item 112 gathers it. Verified: made from the working
 files with git diff --no-index; it turns the saved originals into the new files. After engine-h9-logout.patch.
+
+### 2026-12-10 -- engine-h9-logout.patch (changed)
+
+What changed: `engine/client/cl_main.c` CL_H9DisconnectCmd_f no longer skips the countdown for a game the player hosts
+(Host_IsLocalClient): the host waits out the server's countdown too, and CL_Disconnect_f ends the hosted game when it is over.
+Why: the owner, testing on his own hosted roleplay map, was disconnected at once. Verified: the patch reverses cleanly off the
+working cl_main.c. xash.dll bbed56bd.
