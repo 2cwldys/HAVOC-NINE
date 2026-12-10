@@ -47,6 +47,8 @@ Checks, before a commit or a release
 ------------------------------------
 
   tools\gen_cvar_index.py       writes CVARS.md; --check says whether it is current
+  docs\make_wiki.py             the GitHub wiki, every page made again from docs\ (--out <wiki clone> --clean; --check)
+  tools\updater\test_selfupdate.py   the built updater updates its own copy in the game folder, and waits for the game
   tools\check_arp_docs.py       every Apollo RP setting and command is in arp.cfg, the switch table and the documents
   tools\check_docs_vs_sql.py, check_items.py, gen_items.py, gen_prices.py    Apollo RP's jobs, items and prices
   tools\weapon_tables_check.py  a new weapon is in every table                docs\ADDING_A_WEAPON.txt

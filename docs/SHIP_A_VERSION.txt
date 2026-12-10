@@ -47,9 +47,11 @@ The owner: "When we go to increase version and drop a new update on all fronts, 
 including the H9XASH updater on the site in the downloads/ section, and within the client itself." A ship is not done until all of these hold:
 - THE UPDATER IS BUILT FROM ITS CURRENT SOURCE. Before the run: if tools\updater has a commit newer than H9XASH\H9XASH-Updater.exe
   (git log -1 -- tools/updater versus git log -1 -- H9XASH/H9XASH-Updater.exe), build it (tools\updater\build.ps1; Linux: build-linux.sh)
-  and put dist\H9XASH-Updater.exe into H9XASH\ before the stage, so the client package and the manifest carry it.
-- THE CLIENT CARRIES IT: H9XASH\H9XASH-Updater.exe equals dist\H9XASH-Updater.exe (same SHA-256), and https://havoc9.org/files/manifest.json lists
-  H9XASH-Updater.exe with that SHA-256, so every player's own updater is replaced by the next update.
+  and put dist\H9XASH-Updater.exe into H9XASH\H9XASH-Updater.exe AND H9XASH\updater\h9xash-update.exe before the stage.
+- THE CLIENT CARRIES IT: H9XASH\H9XASH-Updater.exe and H9XASH\updater\h9xash-update.exe both equal dist\H9XASH-Updater.exe (same SHA-256), and
+  https://havoc9.org/files/manifest.json lists updater/h9xash-update.exe with that SHA-256: every update keeps that copy current, and the menu's Update
+  Game button runs it. H9XASH-Updater.exe at the top is never in the manifest (stage-h9xash.ps1 leaves it out: an updater cannot overwrite its own
+  running file); the ZIP carries it. tools\updater\README_UPDATER.txt, section 6.
 - THE SITE OFFERS IT: https://havoc9.org/downloads/files/H9XASH-Updater-<build>.exe exists for the new build and its SHA-256 is the same file; the
   downloads page links that build's updater and ZIPs, not an older build's. A player who downloads the updater today gets today's.
 - THE PACKAGES ARE THE NEW BUILD: H9XASH-<build>.zip, H9XASH-linux-<build>.zip and H9XASH-linux-server-<build>.zip on the site, and the web client, all
@@ -57,7 +59,10 @@ including the H9XASH updater on the site in the downloads/ section, and within t
 - THE GAME SERVER IS THE NEW BUILD: .\ship.ps1 -UpdateServer (update-game.ps1 -Apply on the host), and verify-release.ps1 has no WARN for the game
   server folder.
 - THE CHANGELOG SHIPS: stage-h9xash.ps1 writes H9XASH\CHANGELOG.txt from git (tools\changelog.mjs) after the build is settled, so every package and the manifest carry it; its top section is the build being shipped. Commit it with the release commit.
-Say in the ship report, for each of the five, the value checked (the build, the hash) and where it was read.
+- THE WIKI IS CURRENT (the owner, 2026-12-10: "any new docs get the wiki updated"): python docs\make_wiki.py --out "D:\GIT Storage\HAVOC-NINE.wiki"
+  --clean rebuilds every page of https://github.com/2cwldys/HAVOC-NINE/wiki from docs\, then its commit (only with the owner's OK) and the owner's
+  push in GitHub Desktop. --check first lists links to docs that are not there.
+Say in the ship report, for each of them, the value checked (the build, the hash, the wiki's commit) and where it was read.
 
 1. THE ORDER (what ran for 1.63; ~45 minutes of machine time)
 -------------------------------------------------------------
@@ -102,6 +107,7 @@ Say in the ship report, for each of the five, the value checked (the build, the 
     but cannot join a new server. Keep the window short: stop the server before the deploy, run .\ship.ps1 -UpdateServer (or update-game.ps1 -Apply on the host
     right after the deploy), start it again. verify-release.ps1 says WARN for the game server folder until that is done.
  h. Verify (section 2), then stage the commits (section 5).
+ i. The wiki: docs\make_wiki.py into the wiki's clone (0c), its commit, the owner's push.
 
 2. VERIFY THE SITE (all of it, every time)
 ------------------------------------------
