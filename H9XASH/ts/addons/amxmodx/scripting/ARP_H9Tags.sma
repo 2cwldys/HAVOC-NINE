@@ -198,8 +198,14 @@ bool:hostile(a,b)
 
 public ARP_H9CtxBuild(id,target)
 {
-	if(!tags_on() || id < 1 || id > MAX_PLAYERS || target < 1 || target > MAX_PLAYERS || is_user_bot(target) || is_user_bot(id))
+	if(!tags_on() || id < 1 || id > MAX_PLAYERS || target < 1 || target > MAX_PLAYERS || is_user_bot(id))
 		return
+	// a bot cannot answer the question: the entry is there, greyed, so it is never missing without a word
+	if(is_user_bot(target))
+	{
+		ARP_H9CtxAdd("Tag to go with you","CtxTag",false,"Not for bots")
+		return
+	}
 
 	if(g_Lead[target] == id)
 	{

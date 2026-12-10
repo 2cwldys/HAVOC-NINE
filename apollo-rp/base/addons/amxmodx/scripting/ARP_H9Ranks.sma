@@ -8,6 +8,7 @@
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Ctx>
+#include <h9_vgui>
 #include <ApolloRP_H9Siege>
 #include <ApolloRP_Zone>
 #define ARPVGUI_PAGED
@@ -414,9 +415,15 @@ strike(id,side)
 	g_Rep[id][side] = max(g_Rep[id][side] - max(get_pcvar_num(p_Civil),0),0)
 
 	if(every < 1)
+	{
 		ARP_ClientPrint(id,"You killed an innocent whom your faction protects. Your reputation falls to %d.",g_Rep[id][side])
+		strike_notice(id,"Unlawful kill^nYour reputation falls to %d",g_Rep[id][side])
+	}
 	else if((left = every - g_Strikes[id][side]) > 0)
+	{
 		ARP_ClientPrint(id,"You killed an innocent whom your faction protects. Your reputation falls to %d. %d more and you lose your rank.",g_Rep[id][side],left)
+		strike_notice(id,left == 1 ? "Unlawful kill: reputation %d^nOne more unlawful kill and you are demoted" : "Unlawful kill: reputation %d^nYou have %d unlawful kills left before you are demoted",g_Rep[id][side],left)
+	}
 	else
 	{
 		g_Strikes[id][side] = 0
@@ -425,6 +432,14 @@ strike(id,side)
 
 	rank_save(id)
 	ARP_SaveUser(id)
+}
+
+// The unlawful kill, in the ARP window's notice in the middle of the screen as well as in the chat
+strike_notice(id,const fmt[],any:...)
+{
+	static text[160]
+	vformat(text,charsmax(text),fmt,3)
+	h9vgui_notice(id,"rank.strike",0,text,4.0,1.0,255,170,90,-1.0,0.32)
 }
 
 // one rank down: the line before his in ranks.ini. From a rank that is not in the file he falls to the highest of the first ladder, and from the lowest he is dismissed

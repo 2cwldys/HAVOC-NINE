@@ -479,29 +479,9 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 		return 0
 	}
 
-	new row[ROW],r = row_at(h,cell),home[140],name[68]
-	row[R_HOME] = h
-	row[R_CELL] = cell
-	ARP_GetItemKey(item,row[R_ITEM],32)
-	row[R_NUM] = boxnum
-	if(boxnum < 1)
-	{
-		if(r >= 0)
-			ArrayDeleteItem(g_Rows,r)
-	}
-	else if(r >= 0)
-		ArraySetArray(g_Rows,r,row)
-	else
-		ArrayPushArray(g_Rows,row)
-
-	st_quote(home,charsmax(home),g_Name[h])
-	st_quote(name,charsmax(name),row[R_ITEM])
 	st_begin()
 	st_touch(h)
-	if(boxnum < 1)
-		st_add("DELETE FROM arp_h9_homes WHERE map='%s' AND home='%s' AND cell=%d;",g_MapQ,home,cell)
-	else
-		st_add("INSERT OR REPLACE INTO arp_h9_homes (map,home,cell,item,num) VALUES ('%s','%s',%d,'%s',%d);",g_MapQ,home,cell,name,boxnum)
+	home_cell(h,cell,item,boxnum)
 	st_item(id,item,idnum)
 	st_commit()
 
@@ -513,6 +493,57 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	}
 
 	return 0
+}
+
+// From one of its cells to another: both cells are written in one step
+public ARP_BoxMove(id,ent,from,to,num)
+{
+	new h = home_of(ent)
+	if(h < 0)
+		return 0
+
+	if(!g_StKnown[id] || !ARP_H9_PropertyKey(g_Prop[h],id))
+	{
+		client_print(id,print_chat,"[ARP] It is locked: you have no key to this property.")
+		return 1
+	}
+
+	new fitem,fnum,titem,tnum
+	box_moved(ent,from,to,num,fitem,fnum,titem,tnum)
+	st_begin()
+	st_touch(h)
+	home_cell(h,from,fitem,fnum)
+	home_cell(h,to,titem,tnum)
+	st_commit()
+
+	return 0
+}
+
+// A cell of a home as it will be, in memory and in the change that is being made; num 0 empties it
+home_cell(h,cell,item,num)
+{
+	new row[ROW],r = row_at(h,cell),home[140],name[68]
+	row[R_HOME] = h
+	row[R_CELL] = cell
+	if(num > 0)
+		ARP_GetItemKey(item,row[R_ITEM],32)
+	row[R_NUM] = num
+	if(num < 1)
+	{
+		if(r >= 0)
+			ArrayDeleteItem(g_Rows,r)
+	}
+	else if(r >= 0)
+		ArraySetArray(g_Rows,r,row)
+	else
+		ArrayPushArray(g_Rows,row)
+
+	st_quote(home,charsmax(home),g_Name[h])
+	st_quote(name,charsmax(name),row[R_ITEM])
+	if(num < 1)
+		st_add("DELETE FROM arp_h9_homes WHERE map='%s' AND home='%s' AND cell=%d;",g_MapQ,home,cell)
+	else
+		st_add("INSERT OR REPLACE INTO arp_h9_homes (map,home,cell,item,num) VALUES ('%s','%s',%d,'%s',%d);",g_MapQ,home,cell,name,num)
 }
 
 // A game without the inventory window: one menu of what is in it and what the player has

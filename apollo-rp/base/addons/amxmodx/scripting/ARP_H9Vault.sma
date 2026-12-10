@@ -14,7 +14,9 @@
 // HOW: ARP_NPCs offers it in the bank's and the ATM's window and menus (the forward ARP_H9_Vault). It opens beside the player's inventory, as a container made for that player where he
 // stands, which nothing in the world shows, and which is taken away when he is done.
 //
-// WHAT IS IN IT is a count for each item, by the item's name, in g_Rows. The cells are laid out anew each time it opens. An item this map does not have stays in the count and is not shown.
+// WHAT IS IN IT is a count for each item, by the item's name, in g_Rows. The cells are laid out anew each time it opens, the kinds in the order of g_Rows: a kind put in
+// comes last, and a move in the window puts the kinds in the order its cells show them. The books keep the counts alone, and a storage that is read again has its kinds
+// by their names. An item this map does not have stays in the count and is not shown.
 //
 // THE BOOKS. For a central character it is the container of the kind "bank" that the central database keeps with the character (ARP_H9Central reads and writes it with the functions at the
 // end of this file, in one step with the inventory). For any other it is the table arp_h9_vault, written at once with the player who made the move (ApolloRP_H9Store.inc). The states of
@@ -367,6 +369,47 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 		st_add("INSERT OR REPLACE INTO arp_h9_vault (who,item,num) VALUES ('%s','%s',%d);",who,quoted,num)
 	st_item(id,item,idnum)
 	st_commit()
+
+	return 0
+}
+
+// From one of its cells to another: the counts stay, and the kinds take the order the cells will show them in
+public ARP_BoxMove(id,ent,from,to,num)
+{
+	new owner
+	for(new p = 1;p <= MAX_PLAYERS && !owner;p++)
+		if(ent > 0 && g_Box[p] == ent)
+			owner = p
+	if(!owner)
+		return 0
+	if(owner != id || !in_play(id))
+		return 1
+
+	new fitem,fnum,titem,tnum,item,count,name[64],at
+	box_moved(ent,from,to,num,fitem,fnum,titem,tnum)
+	for(new c;c < 256 && ARP_BoxGet(ent,c,item,count);c++)
+	{
+		if(c == from)
+		{
+			item = fitem
+			count = fnum
+		}
+		else if(c == to)
+		{
+			item = titem
+			count = tnum
+		}
+		if(item < 1 || count < 1)
+			continue
+
+		ARP_GetItemKey(item,name,charsmax(name))
+		new r = row_of(id,name)
+		if(r < at)
+			continue
+		if(r > at)
+			ArraySwap(g_Rows[id],r,at)
+		at++
+	}
 
 	return 0
 }

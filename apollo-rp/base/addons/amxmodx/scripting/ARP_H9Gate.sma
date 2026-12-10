@@ -35,6 +35,19 @@
 // gates.ini, one gate for each map:
 //   [gate]      name = Adventure Gate    origin = x y z    angle = degrees
 //   [arrive]    origin = x y z           angle = degrees   where those come out who return from an adventure (the way back is a later part)
+//
+// COMING INTO PLAY. arp_h9_autospawn 1, on a roleplay or an adventure map: TS keeps whoever joins a spectator behind its welcome window until he presses
+// Fire (its "respawn" command). Here he is brought into play without it as soon as his character is in play: at once when nothing holds him at a character
+// screen (ARP's Player_Ready), else as the character he picks, makes, or had in play before a map change, an adventure or a ship comes into play (ARP_H9Central
+// says so: H9Gate_Loaded). TS takes the command only once its respawn gate has passed (respawntime, 5 to 30 seconds after the join), so it is sent again until
+// then, with H9Go "aboard", which shuts the welcome window and the weapon menu. Never while a round-based mode holds him for the next round (TSPAward 1), never
+// for a bot, nor for whom a ship brings (ARP_H9Ships has its own). Where msscript holds players until they have a character (its spawngate.cpp), msscript
+// brings them into play, by the same cvar.
+//
+// THE PLACE HE LOGGED OFF AT (arp_h9_logoff_spot). Where a character stood as it left a map is where it comes out the next time it comes into play there, in
+// the same frame as it comes into the world: a local character's in data\arp_h9_spot.txt, a central one's in the character's own data in the central database
+// (ARP_H9Central, "spot:<map>" with the SHA-256 of the map's file). A place he cannot stand at (in a wall, out of the world, his head under water, his feet in
+// slime or lava, no ground under him) is not used: he comes out where any character does.
 
 #define GATE_MAPS 64
 #define GATE_TASK 48200
@@ -47,7 +60,13 @@
 #define OUT_DAYS 3                       // how long a note of somebody who went through the gate counts
 #define CAME_TASK 48198
 #define CAME_GIVE 90.0                   // seconds a returning character is waited for
-#define SPOT_TASK 48197
+#define PLACE_TASK 48197
+#define PLACE_EVERY 0.1
+#define WAKE_GIVE 40.0                   // seconds he is brought into play for at most
+#define SHUT_EVERY 1.0                   // seconds between two H9Go "aboard" while TS's respawn gate runs
+#define SPOT_EYE 28.0                    // his eyes above his origin
+#define SPOT_FEET 36.0                   // his feet below it
+#define SPOT_GROUND 128.0                // how far below him there must be ground
 #define SPOT_DAYS 7                      // how long the place he logged off at is kept
 #define SPOT_MAX 512
 #define PICK_RANDOM -2                   // g_Pick: Join random
@@ -81,6 +100,14 @@ new Array:g_SpotWhen
 new bool:g_Spotted[MAX_PLAYERS + 1]
 new Float:g_SpotSince[MAX_PLAYERS + 1]
 new Float:g_SpotTo[MAX_PLAYERS + 1][4]
+new p_Auto                               // arp_h9_autospawn
+new bool:g_Kind                          // a roleplay or an adventure map
+new bool:g_Seen[MAX_PLAYERS + 1]         // TS has put him into the game (its first ResetHUD): before that he is alive where the join put him
+new g_Award[MAX_PLAYERS + 1]             // his TSPAward byte: 1 TS holds him until the next round
+new bool:g_Wake[MAX_PLAYERS + 1]         // he is being brought into play
+new Float:g_WakeSince[MAX_PLAYERS + 1]
+new Float:g_ShutAt[MAX_PLAYERS + 1]
+new bool:g_WasOut[MAX_PLAYERS + 1]       // a spectator as his "respawn" came
 
 new bool:g_Has                           // this map has a gate
 new Float:g_At[3]
@@ -133,6 +160,10 @@ new Float:g_RingAt
 // the transporter's field standing at the gate at all times: the violet sprite of ARP_H9Beam's light, animated by the game (env_sprite)
 new const g_FieldSprite[] = "sprites/h9_beam.spr"
 new bool:g_FieldPrecached
+new g_FieldEnt
+#define FIELD_TASK 7730
+#define FIELD_TICK 0.1
+#define FIELD_FRAMES 12        // of the sprite, as ARP_H9Beam runs them
 new const g_MenuName[] = "ARP_H9Gate_Menu"
 
 public plugin_precache()
@@ -147,26 +178,40 @@ public plugin_precache()
 	}
 }
 
-// The field: an env_sprite of the beam's sprite at the gate, its frames run by the game, added light over it. The sprite faces the viewer, so it stands as a
-// column of violet light from every side
+// The field: the transporter's sprite at the gate, always on, added light over it, its frames run here every FIELD_TICK as ARP_H9Beam runs them
+// (an env_sprite's own animation does not run in this game). The sprite faces the viewer, so it stands as a column of violet light from every side
 field_make(const Float:at[3])
 {
 	if(!g_FieldPrecached)
 		return 0
-	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"env_sprite"))
+	new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
 	if(!pev_valid(ent))
 		return 0
-	set_pev(ent,pev_model,engfunc(EngFunc_AllocString,g_FieldSprite))
-	set_pev(ent,pev_framerate,10.0)
+	engfunc(EngFunc_SetModel,ent,g_FieldSprite)
+	engfunc(EngFunc_SetSize,ent,Float:{-1.0,-1.0,-1.0},Float:{1.0,1.0,1.0})
+	set_pev(ent,pev_classname,"arp_h9_gatefield")
+	set_pev(ent,pev_movetype,MOVETYPE_NOCLIP)
+	set_pev(ent,pev_solid,SOLID_NOT)
 	set_pev(ent,pev_rendermode,kRenderTransAdd)
 	set_pev(ent,pev_renderamt,190.0)
 	set_pev(ent,pev_rendercolor,Float:{255.0,255.0,255.0})
 	set_pev(ent,pev_scale,0.9)
-	set_pev(ent,pev_spawnflags,1)
 	engfunc(EngFunc_SetOrigin,ent,at)
-	dllfunc(DLLFunc_Spawn,ent)
+	g_FieldEnt = ent
+	set_task(FIELD_TICK,"FieldTick",FIELD_TASK,_,_,"b")
 
 	return ent
+}
+
+public FieldTick()
+{
+	if(!g_FieldEnt || !pev_valid(g_FieldEnt))
+	{
+		remove_task(FIELD_TASK)
+		g_FieldEnt = 0
+		return
+	}
+	set_pev(g_FieldEnt,pev_frame,float(floatround(get_gametime() / FIELD_TICK,floatround_floor) % FIELD_FRAMES))
 }
 
 public plugin_init()
@@ -187,10 +232,15 @@ public plugin_init()
 	p_Spot = register_cvar("arp_h9_logoff_spot","0")
 	g_SpotOn = h9_cfg_num("arp_h9_logoff_spot",0) != 0
 	if(g_SpotOn)
-	{
 		spot_load()
-		set_task(0.5,"SpotTick",SPOT_TASK,_,_,"b")
-	}
+
+	p_Auto = register_cvar("arp_h9_autospawn","0")
+	g_Kind = g_Adv || roleplay_map()
+	register_event("ResetHUD","EventHud","b")
+	register_event("TSPAward","EventAward","a")
+	register_forward(FM_ClientCommand,"CmdBefore")
+	register_forward(FM_ClientCommand,"CmdAfter",1)
+	set_task(PLACE_EVERY,"PlaceTick",PLACE_TASK,_,_,"b")
 
 	if(!h9_cfg_num("arp_h9_gate",0) || (!g_Has && !g_Adv))
 		return
@@ -225,6 +275,10 @@ public client_disconnected(id)
 {
 	spot_leave(id)
 	g_Spotted[id] = false
+	g_Seen[id] = false
+	g_Award[id] = 0
+	g_Wake[id] = false
+	g_WasOut[id] = false
 	follow_release(id,"Your leader left")
 	g_Go[id] = false
 	g_Pick[id] = -1
@@ -240,6 +294,10 @@ public client_disconnected(id)
 public client_putinserver(id)
 {
 	g_Spotted[id] = false
+	g_Seen[id] = false
+	g_Award[id] = 0
+	g_Wake[id] = false
+	g_WasOut[id] = false
 	g_Go[id] = false
 	g_Pick[id] = -1
 	g_Came[id] = false
@@ -1351,19 +1409,35 @@ public EventReady(const name[],const data[],len)
 	#pragma unused name,len
 
 	new id = data[0]
-	spot_ready(id)
-	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Has || !g_Arrive || !g_OutKey || !get_pcvar_num(p_On) || is_user_bot(id))
+	if(id < 1 || id > MAX_PLAYERS || is_user_bot(id))
 		return PLUGIN_CONTINUE
+
+	came_ready(id)
+	// on the central database ARP_H9Central holds him at its character screen, and the character he picks comes with its place (H9Gate_Loaded)
+	if(central_holds())
+		return PLUGIN_CONTINUE
+
+	spot_ready(id)
+	if(riding(id) || coming(id))
+		g_Spotted[id] = false
+	arrive(id)
+	return PLUGIN_CONTINUE
+}
+
+// He went through the gate of this server and is back: he comes out at its [arrive] spot
+came_ready(id)
+{
+	if(!g_Up || !g_Has || !g_Arrive || !g_OutKey || !get_pcvar_num(p_On))
+		return
 
 	new key[40]
 	ARP_GetUserKey(id,key,charsmax(key))
 	if(!key[0] || !out_take(key))
-		return PLUGIN_CONTINUE
+		return
 
 	g_Came[id] = true
 	g_CameSince[id] = get_gametime()
 	g_CameWake[id] = g_CameSince[id] + 2.5
-	return PLUGIN_CONTINUE
 }
 
 // A ship brings him aboard (ARP_H9Ships)
@@ -1478,7 +1552,8 @@ spot_leave(id)
 
 	new key[40]
 	ARP_GetUserKey(id,key,charsmax(key))
-	if(!key[0])
+	// a central character's place goes with it to the central database (H9Gate_Spot)
+	if(!key[0] || equal(key,"H9:",3))
 		return
 
 	new at = spot_find(key)
@@ -1505,15 +1580,16 @@ spot_leave(id)
 	spot_save()
 }
 
-// His character is in play: if it logged off on this map, he is put back there when the game has placed him
+// His local character is in play: if it logged off on this map, he is put back there as he comes into the world (place_now)
 spot_ready(id)
 {
+	g_Spotted[id] = false
 	if(!g_SpotOn || !g_SpotKey || !get_pcvar_num(p_Spot) || id < 1 || id > MAX_PLAYERS || is_user_bot(id))
 		return
 
 	new key[40]
 	ARP_GetUserKey(id,key,charsmax(key))
-	new at = key[0] ? spot_find(key) : -1
+	new at = key[0] && !equal(key,"H9:",3) ? spot_find(key) : -1
 	if(at < 0)
 		return
 
@@ -1537,11 +1613,280 @@ spot_ready(id)
 	g_SpotSince[id] = get_gametime()
 }
 
-public SpotTick()
+// ARP_H9Central: his central character is in play now. spot: where it left this map, "x y z yaw time" from the character's own data when the map's file
+// is the same, or ""
+public H9Gate_Loaded(id,const spot[])
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id))
+		return
+
+	g_Spotted[id] = false
+	new x[16],y[16],z[16],yaw[16],when[16]
+	if(spot[0] && g_SpotOn && get_pcvar_num(p_Spot) && parse(spot,x,charsmax(x),y,charsmax(y),z,charsmax(z),yaw,charsmax(yaw),when,charsmax(when)) == 5
+	&& str_to_num(when) + SPOT_DAYS * 86400 >= get_systime())
+	{
+		g_SpotTo[id][0] = floatstr(x)
+		g_SpotTo[id][1] = floatstr(y)
+		g_SpotTo[id][2] = floatstr(z)
+		g_SpotTo[id][3] = floatstr(yaw)
+		g_Spotted[id] = true
+		g_SpotSince[id] = get_gametime()
+	}
+	// a ship brings him aboard: its place is his
+	if(riding(id) || coming(id))
+	{
+		g_Spotted[id] = false
+		g_Came[id] = false
+	}
+	arrive(id)
+}
+
+// ARP_H9Central, at each save of a central character: where it is on this map, kept with it (at: x y z yaw). 1 a place, 0 none (dead, a spectator, on
+// his way through the gate, aboard a ship, which have places of their own), -1 the place is not kept (arp_h9_logoff_spot 0): the database keeps what it has
+public H9Gate_Spot(id,Float:at[4])
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_SpotOn || !get_pcvar_num(p_Spot) || is_user_bot(id))
+		return -1
+
+	// not in the world yet: the place it came with stays
+	if(g_Spotted[id])
+	{
+		for(new i;i < 4;i++)
+			at[i] = g_SpotTo[id][i]
+		return 1
+	}
+	if(!g_Seen[id])
+		return -1
+	if(!is_user_connected(id) || !is_user_alive(id) || pev(id,pev_iuser1) || g_Go[id] || g_Came[id] || riding(id) || coming(id))
+		return 0
+
+	new Float:p[3],Float:angles[3]
+	pev(id,pev_origin,p)
+	pev(id,pev_angles,angles)
+	at[0] = p[0]
+	at[1] = p[1]
+	at[2] = p[2]
+	at[3] = angles[1]
+	return 1
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- coming into play
+
+// TS's first ResetHUD for him comes with its InitHUD, which makes the joiner a spectator: from then on alive means in the world
+public EventHud(id)
+{
+	if(id >= 1 && id <= MAX_PLAYERS)
+		g_Seen[id] = true
+}
+
+public EventAward()
+{
+	new id = read_data(1)
+	if(id >= 1 && id <= MAX_PLAYERS)
+		g_Award[id] = read_data(2)
+}
+
+// A roleplay map by its name (ARP_Core's H9_RoleplayMap)
+bool:roleplay_map()
+{
+	new map[64]
+	get_mapname(map,charsmax(map))
+	return equali(map,"rp_",3) || equali(map,"tsrp_",5) || containi(map,"_rp_") != -1 || containi(map,"_tsrp_") != -1
+}
+
+// ARP_H9Central plays this map on the central database: it holds a loaded player at its character screen and says when a character is in play
+bool:central_holds()
+{
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) < 0 || callfunc_begin("H9Central_State","ARP_H9Central.amxx") != 1)
+		return false
+	return callfunc_end() == 1
+}
+
+// msscript holds every player a spectator until he has a character (its spawngate.cpp) and brings him into play itself: a "respawn" from here would
+// get past that hold
+bool:ms_gates()
+{
+	if(!cvar_exists("msscript_central"))
+		return false
+	new mode[16]
+	if(cvar_exists("msscript_mode"))
+		get_cvar_string("msscript_mode",mode,charsmax(mode))
+	return !equali(mode,"off")
+}
+
+// His character has come into play: in the world already (it was loaded again), he stays where he stands; else he comes out at its place as he comes
+// into the world, and with arp_h9_autospawn he is brought into it
+arrive(id)
+{
+	if(g_Seen[id] && is_user_alive(id) && !pev(id,pev_iuser1))
+	{
+		g_Spotted[id] = false
+		place_now(id)
+	}
+	else if(!ms_gates())
+		wake_begin(id)
+}
+
+wake_begin(id)
+{
+	if(!g_Kind || !get_pcvar_num(p_Auto) || is_user_bot(id))
+		return
+
+	g_Wake[id] = true
+	g_WakeSince[id] = get_gametime()
+	g_ShutAt[id] = 0.0
+	wake_step(id)
+}
+
+// TS's own "respawn", the command Fire sends: it takes a spectator into play once his respawn gate has passed and says nothing before. His welcome window
+// and weapon menu go (H9Go "aboard", reTS cl_dll\h9_travel.cpp). He is put where he comes out in the same frame
+wake_step(id)
+{
+	new Float:now = get_gametime()
+	if(!is_user_connected(id) || now - g_WakeSince[id] > WAKE_GIVE || !get_pcvar_num(p_Auto))
+	{
+		g_Wake[id] = false
+		return
+	}
+	if(!g_Seen[id])
+		return
+	if(!pev(id,pev_iuser1))
+	{
+		// in the world by Fire or by another plugin; dead and no spectator yet: TS's view of his death, a spectator next
+		if(is_user_alive(id))
+		{
+			g_Wake[id] = false
+			place_now(id)
+		}
+		return
+	}
+	// a round-based mode holds him until the next round (TSPAward 1); a ship brings its own people into play (ARP_H9Ships)
+	if(g_Award[id] == 1 || riding(id) || coming(id))
+	{
+		g_Wake[id] = false
+		return
+	}
+	if(now >= g_ShutAt[id])
+	{
+		g_ShutAt[id] = now + SHUT_EVERY
+		go_message(id,"aboard","")
+	}
+	engclient_cmd(id,"respawn")
+	if(!is_user_alive(id) || pev(id,pev_iuser1))
+		return
+
+	g_Wake[id] = false
+	go_message(id,"aboard","")
+	place_now(id)
+}
+
+// He has just come into the world, or his character has come into play while he is in it: out at the gate's [arrive] spot when he is back from an adventure
+// through it, else where this character left this map. Nothing while a ship brings him or the gate takes him
+place_now(id)
+{
+	if(g_Came[id])
+	{
+		g_Came[id] = false
+		g_Spotted[id] = false
+		if(!riding(id))
+			put_arrive(id)
+		return
+	}
+	if(!g_Spotted[id])
+		return
+
+	g_Spotted[id] = false
+	if(g_Go[id] || riding(id) || coming(id) || !get_pcvar_num(p_Spot))
+		return
+
+	new Float:p[3],Float:angles[3]
+	p[0] = g_SpotTo[id][0]
+	p[1] = g_SpotTo[id][1]
+	p[2] = g_SpotTo[id][2]
+	if(!spot_fits(id,p))
+		return
+
+	engfunc(EngFunc_SetOrigin,id,p)
+	set_pev(id,pev_velocity,Float:{0.0,0.0,0.0})
+	set_pev(id,pev_basevelocity,Float:{0.0,0.0,0.0})
+	angles[1] = g_SpotTo[id][3]
+	set_pev(id,pev_angles,angles)
+	set_pev(id,pev_v_angle,angles)
+	set_pev(id,pev_fixangle,1)
+}
+
+// A place he can come out at: his body fits there (not in a wall, not out of the world), his head is not under water nor his feet in slime or lava, and
+// there is ground under him (not the void, nor the air where a ship stood that has gone)
+bool:spot_fits(id,const Float:p[3])
+{
+	new tr = create_tr2(),Float:at[3],Float:far,bool:ok,c
+	engfunc(EngFunc_TraceHull,p,p,IGNORE_MONSTERS,HULL_HUMAN,id,tr)
+	ok = !get_tr2(tr,TR_StartSolid) && !get_tr2(tr,TR_AllSolid)
+	if(ok)
+	{
+		at[0] = p[0]
+		at[1] = p[1]
+		at[2] = p[2] + SPOT_EYE
+		c = engfunc(EngFunc_PointContents,at)
+		ok = c != CONTENTS_WATER && c != CONTENTS_SLIME && c != CONTENTS_LAVA && c != CONTENTS_SOLID && c != CONTENTS_SKY
+		at[2] = p[2] - SPOT_FEET + 4.0
+		c = engfunc(EngFunc_PointContents,at)
+		ok = ok && c != CONTENTS_SLIME && c != CONTENTS_LAVA
+	}
+	if(ok)
+	{
+		at[2] = p[2] - SPOT_GROUND
+		engfunc(EngFunc_TraceHull,p,at,IGNORE_MONSTERS,HULL_HUMAN,id,tr)
+		get_tr2(tr,TR_flFraction,far)
+		ok = far < 1.0
+		if(ok)
+		{
+			get_tr2(tr,TR_vecEndPos,at)
+			at[2] -= SPOT_FEET + 2.0
+			ok = engfunc(EngFunc_PointContents,at) != CONTENTS_SKY
+		}
+	}
+	free_tr2(tr)
+	return ok
+}
+
+// The "respawn" command (Fire, or msscript's): who was a spectator as it came and is in the world after it is put where he comes out, in this frame
+public CmdBefore(id)
+{
+	if(id >= 1 && id <= MAX_PLAYERS && (g_Spotted[id] || g_Came[id]))
+		g_WasOut[id] = pev(id,pev_iuser1) != 0 && is_respawn()
+	return FMRES_IGNORED
+}
+
+public CmdAfter(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_WasOut[id])
+		return FMRES_IGNORED
+
+	g_WasOut[id] = false
+	if(g_Seen[id] && is_user_alive(id) && !pev(id,pev_iuser1))
+	{
+		g_Wake[id] = false
+		place_now(id)
+	}
+	return FMRES_IGNORED
+}
+
+bool:is_respawn()
+{
+	new cmd[8]
+	read_argv(0,cmd,charsmax(cmd))
+	return equali(cmd,"respawn") != 0
+}
+
+// Those brought into play; and whoever has a place to come out at and came into the world by a way the command above does not see
+public PlaceTick()
 {
 	new Float:now = get_gametime()
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
+		if(g_Wake[id])
+			wake_step(id)
 		if(!g_Spotted[id])
 			continue
 		if(!is_user_connected(id) || now - g_SpotSince[id] > CAME_GIVE)
@@ -1549,28 +1894,8 @@ public SpotTick()
 			g_Spotted[id] = false
 			continue
 		}
-		// the gate and the ships place him first: give them their time, then see
-		if(now - g_SpotSince[id] < 4.0 || !is_user_alive(id))
-			continue
-
-		g_Spotted[id] = false
-		if(g_Came[id] || g_Go[id] || riding(id) || coming(id) || !get_pcvar_num(p_Spot))
-			continue
-
-		new Float:p[3],Float:zero[3],Float:angles[3]
-		p[0] = g_SpotTo[id][0]
-		p[1] = g_SpotTo[id][1]
-		p[2] = g_SpotTo[id][2]
-		// not into a wall: a hull at the place must be free
-		engfunc(EngFunc_TraceHull,p,p,IGNORE_MONSTERS,HULL_HUMAN,id,0)
-		if(get_tr2(0,TR_StartSolid) || get_tr2(0,TR_AllSolid))
-			continue
-
-		engfunc(EngFunc_SetOrigin,id,p)
-		set_pev(id,pev_velocity,zero)
-		angles[1] = g_SpotTo[id][3]
-		set_pev(id,pev_angles,angles)
-		set_pev(id,pev_fixangle,1)
+		if(g_Seen[id] && is_user_alive(id) && !pev(id,pev_iuser1))
+			place_now(id)
 	}
 }
 
@@ -1591,17 +1916,20 @@ public CameTick()
 			continue
 
 		g_Came[id] = false
-		if(riding(id))
-			continue
-
-		new Float:zero[3]
-		engfunc(EngFunc_SetOrigin,id,g_ArriveAt)
-		set_pev(id,pev_velocity,zero)
-		set_pev(id,pev_v_angle,zero)
-		new Float:angles[3]
-		angles[1] = g_ArriveAngle
-		set_pev(id,pev_angles,angles)
-		set_pev(id,pev_fixangle,1)
-		beam_flash(id)
+		if(!riding(id))
+			put_arrive(id)
 	}
+}
+
+put_arrive(id)
+{
+	new Float:zero[3]
+	engfunc(EngFunc_SetOrigin,id,g_ArriveAt)
+	set_pev(id,pev_velocity,zero)
+	set_pev(id,pev_v_angle,zero)
+	new Float:angles[3]
+	angles[1] = g_ArriveAngle
+	set_pev(id,pev_angles,angles)
+	set_pev(id,pev_fixangle,1)
+	beam_flash(id)
 }

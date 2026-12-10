@@ -41,6 +41,13 @@
 // soldiers help their faction's people. PATROLS (arp_h9_patrols): that many free soldiers for each town, of the side that holds it, walk its
 // streets; every arp_h9_patrols_every seconds those that fell are made up (msscript_soldiers_alive), at a citizen's roam spot of the town
 // (configs\tsrp_roamspots_<map>.cfg) that no player is near.
+// PATROLS BY TOWN (arp_h9_patrols_towns 1): each town has its own arp_h9_patrols, of the side that holds it, counted by town
+// (msscript_patrols_alive); they walk the roam spots of that town only (msscript_patrol, given the box of the town's spots), never the
+// rest of the map. When a town changes hands its patrol walks off and goes once nobody sees it (msscript_patrol_end), and the new
+// holder's comes at once.
+// FOOTING (arp_h9_npc_footing 1, read here and by msscript): no patrol soldier comes at a roam spot in water, and msscript's citizens and
+// soldiers neither come nor step into water or off a ledge. arp_h9_npc_spread 1 (read by msscript and tsrp_roambots): the citizens are dealt
+// out over the towns evenly.
 // ORDERS. The use key (E) on a free soldier of one's own side opens its orders: follow me (it keeps close, and is put behind its leader when he
 // gets farther than arp_h9_factionai_follow_far), stay here, walk about, hold fire, engage (msscript_soldier_order). Guards and hunters take no orders.
 //
@@ -63,6 +70,7 @@
 #define GU_SPOTS 1536
 #define GU_SPOT_CLEAR 900.0        // a patrol soldier comes where no player is this near
 #define GU_PATROL_EACH 4           // patrol soldiers sent in one look
+#define GU_TOWNS 16
 
 new p_On,p_Auto,p_Foes
 new g_Posts
@@ -76,6 +84,8 @@ new g_OrderSoldier[MAX_PLAYERS + 1],g_OrderSide[MAX_PLAYERS + 1],g_OrderLeader[M
 new bool:g_FoesOn,Float:g_PatrolNext
 new g_Spots,Float:g_SpotAt[GU_SPOTS][3],g_SpotTown[GU_SPOTS][16]
 new g_HuntLeft[MAX_PLAYERS + 1][2]  // msscript's hunters still after a player, of the Republic [0] and the Insurrection [1]
+new p_PatrolsTowns,p_Footing
+new g_PatrolSide[GU_TOWNS]          // PATROLS BY TOWN: the side whose patrol each town has, 0: none sent yet
 
 // H9's panels (ApolloRP_VGui): the soldiers' orders are a panel as Apollo RP's other menus are
 public plugin_precache()
@@ -106,10 +116,18 @@ public plugin_init()
 	// free soldiers of the holder's side walking each town (needs arp_h9_factionai); 0: none
 	p_Patrols = register_cvar("arp_h9_patrols","0")
 	p_PatrolsEvery = register_cvar("arp_h9_patrols_every","60")
+	// 1: each town's patrol is its own, of the side that holds it, keeps to that town and walks off when the town changes hands. 0: one count a side, anywhere
+	p_PatrolsTowns = register_cvar("arp_h9_patrols_towns","0")
+	// 1: msscript's citizens and soldiers do not come at a spot in water, nor step into water or off a ledge (msscript reads it), nor do the roam bots come in water. 0: none of it
+	p_Footing = register_cvar("arp_h9_npc_footing","0")
+	// 1: msscript's citizens and the roam citizens of tsrp_roambots are dealt out over the towns evenly (both read it). 0: as the spots fall
+	register_cvar("arp_h9_npc_spread","0")
 	// citizens on foot of msscript walking the map's roam spots, talking and running from fights (msscript civilians.cpp reads it); 0: none
 	register_cvar("arp_h9_civilians","0")
 	// how far a free soldier that follows may fall behind before it is put behind its leader (msscript reads it)
 	register_cvar("arp_h9_factionai_follow_far","800")
+	// 1: a free soldier that holds its fire fights back at a foe who hurt it, or hurt the player who told it to hold, for 15 seconds (msscript reads it)
+	register_cvar("arp_h9_factionai_defend","0")
 	register_srvcmd("arp_h9_soldier_used","CmdSoldierUsed")
 
 	register_srvcmd("arp_h9_guard_hurt","CmdHurt")
@@ -498,6 +516,8 @@ public ARP_H9_TownChanged(const town[],oldfaction,newfaction,claimant)
 {
 	remove_task(GU_REFRESH_TASK)
 	set_task(0.5,"Refresh",GU_REFRESH_TASK)
+	if(get_pcvar_num(p_PatrolsTowns))
+		g_PatrolNext = 0.0 // PATROLS BY TOWN: the new holder's patrol at the next look
 }
 
 // the posts whose side changed: their guards take the new side and its model
@@ -808,8 +828,22 @@ alive_of(side)
 	return 0
 }
 
+// FOOTING: a body standing there (a standing player's origin) would be in water over its knees
+bool:spot_wet(const Float:spot[3])
+{
+	new Float:knee[3]
+	knee[0] = spot[0]
+	knee[1] = spot[1]
+	knee[2] = spot[2] - 12.0
+	new contents = engfunc(EngFunc_PointContents,knee)
+
+	return contents == CONTENTS_WATER || contents == CONTENTS_SLIME || contents == CONTENTS_LAVA
+}
+
 bool:spot_clear(i)
 {
+	if(get_pcvar_num(p_Footing) && spot_wet(g_SpotAt[i]))
+		return false
 	new Float:at[3],players = get_maxplayers()
 	for(new id = 1;id <= players;id++)
 		if(is_user_alive(id) && !is_user_bot(id))
@@ -829,6 +863,11 @@ patrols_tick()
 	if(want <= 0 || !g_Spots || !runs("ARP_Siege.amxx") || get_gametime() < g_PatrolNext)
 		return
 	g_PatrolNext = get_gametime() + float(max(get_pcvar_num(p_PatrolsEvery),10))
+	if(get_pcvar_num(p_PatrolsTowns))
+	{
+		patrols_by_town(want)
+		return
+	}
 
 	new key[16],towns = min(ARP_H9_TownCount(),16),holder[16],sides[16],wanted[16],nsides
 	for(new t;t < towns;t++)
@@ -875,6 +914,70 @@ patrols_tick()
 			}
 			model_for(sides[s],model,95)
 			server_cmd("msscript_soldier %d %.0f %.0f %.0f 1 ^"%s^"",sides[s],g_SpotAt[i][0],g_SpotAt[i][1],g_SpotAt[i][2],model)
+			sent++
+		}
+	}
+}
+
+// PATROLS BY TOWN: the living patrol soldiers of the side in the town (msscript_patrols_alive: "town:side:count;...")
+patrol_alive(const key[],side)
+{
+	new text[512],part[48],rest[512],town[16],num[12],count[12]
+	get_cvar_string("msscript_patrols_alive",text,511)
+	while(text[0])
+	{
+		strtok(text,part,47,rest,511,';',1)
+		copy(text,511,rest)
+		replace_all(part,47,":"," ")
+		parse(part,town,15,num,11,count,11)
+		if(equal(town,key) && str_to_num(num) == side)
+			return str_to_num(count)
+	}
+
+	return 0
+}
+
+// PATROLS BY TOWN: each town arp_h9_patrols of its holder's, at clear spots of it, given the box of its spots to walk; a town whose holder is not
+// the one its patrol is of sends that patrol off
+patrols_by_town(want)
+{
+	new key[16],towns = min(ARP_H9_TownCount(),GU_TOWNS),sent,model[96],cand[GU_SPOTS],n,Float:lo[3],Float:hi[3]
+	for(new t;t < towns;t++)
+	{
+		ARP_H9_TownKey(t,key,15)
+		new holder = ARP_H9_TownHolder(key)
+		if(g_PatrolSide[t] && g_PatrolSide[t] != holder)
+			server_cmd("msscript_patrol_end %s",key)
+		g_PatrolSide[t] = holder
+		if(holder <= 0 || sent >= GU_PATROL_EACH)
+			continue
+		new missing = want - patrol_alive(key,holder)
+		if(missing <= 0)
+			continue
+		n = 0
+		for(new i;i < g_Spots;i++)
+		{
+			if(!equal(g_SpotTown[i],key))
+				continue
+			for(new k;k < 3;k++)
+			{
+				lo[k] = n ? floatmin(lo[k],g_SpotAt[i][k]) : g_SpotAt[i][k]
+				hi[k] = n ? floatmax(hi[k],g_SpotAt[i][k]) : g_SpotAt[i][k]
+			}
+			cand[n++] = i
+		}
+		model_for(holder,model,95)
+		for(new k;k < missing && sent < GU_PATROL_EACH && n > 0;k++)
+		{
+			new pick = random(n),i = cand[pick]
+			cand[pick] = cand[--n]
+			if(!spot_clear(i))
+			{
+				k--
+				continue
+			}
+			server_cmd("msscript_patrol %s %d %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f ^"%s^"",key,holder,g_SpotAt[i][0],g_SpotAt[i][1],g_SpotAt[i][2],
+				lo[0],lo[1],lo[2],hi[0],hi[1],hi[2],model)
 			sent++
 		}
 	}

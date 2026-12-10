@@ -62,6 +62,9 @@ new p_On,p_Hit,p_Kill,p_Max,p_Sink,p_Attack,p_Pay,p_Payee,p_Own
 new p_Crime,p_Civil,p_TownLaw,p_Reward,p_Again
 new p_For,p_Spare
 new p_Fine,p_Take,p_Dealers,p_Contraband,p_Maps
+new p_LawStars                    // arp_h9_law_contraband_stars: the stars a search that finds contraband puts on him
+new p_LawSeize                    // arp_h9_law_player_seize: a player cop's search fines and takes as a patrol's does
+new g_LawStarAt[MAX_PLAYERS + 1]  // when such a search last did (get_systime): once a minute at most
 new p_Payoff,p_PayoffPct                          // the Black Market pays off every bounty (payoff_cost)
 
 new g_Side[MAX_PLAYERS + 1][W_SIDES]
@@ -141,6 +144,12 @@ public plugin_init()
 	register_cvar("arp_h9_follow","0")
 	p_Dealers = register_cvar("arp_h9_law_dealers","Black Market")
 	p_Contraband = register_cvar("arp_h9_law_contraband","Smuggler;M61 Grenade;Combat Shielding (Blue)")
+	// stars of a bounty with the town's holder for contraband a search finds: a patrol's or an NPC's (H9Law_Search, H9Law_Seize) and one by a member
+	// of the side that holds the town where he stands (ARP's Player_Search); once a minute at most for one player. 0: a search only fines and takes
+	p_LawStars = register_cvar("arp_h9_law_contraband_stars","0")
+	// 1: a search by a member of the side that holds the town where he stands, in peace, fines and takes what a patrol's search would (the weapons no
+	// licence of his covers and the contraband, with arp_h9_law_take), as it opens; the search window shows what is left. 0: the searcher takes by hand
+	p_LawSeize = register_cvar("arp_h9_law_player_seize","0")
 	p_Maps = register_cvar("arp_h9_law_maps","")
 
 	// set here, read by RCBot; they outlive a map
@@ -153,6 +162,7 @@ public plugin_init()
 	ARP_RegisterEvent("Player_Save","EventSave")
 	ARP_RegisterEvent("Player_Cuffed","EventCuffed")
 	ARP_RegisterEvent("Player_Jail","EventJail")
+	ARP_RegisterEvent("Player_Search","EventSearch")
 
 	ARP_RegisterChat("/wanted","SayWanted","- says which factions have a bounty on you")
 	ARP_RegisterChat("/paybounty","SayPay","- pays the bounty that the faction of the person you are looking at has on you")
@@ -749,6 +759,13 @@ public CmdSalesmanKilled()
 	new side = ARP_H9_TownHolder(town),attack = get_pcvar_num(p_Attack)
 	if(!side_keeps(side))
 		return PLUGIN_HANDLED
+	// one of the holder's own side kills the town's salesman in peace: an unlawful kill (ARP_H9Ranks), as a citizen's is
+	if(ARP_H9_SideOf(by) == side && side != ARP_H9_TEAM_PROLETARIAN && !ARP_H9_SiegeOn(town) && !get_cvar_num("tsrp_roambots_insurgency")
+	&& runs("ARP_H9Ranks.amxx") && callfunc_begin("H9Rank_Innocent","ARP_H9Ranks.amxx") == 1)
+	{
+		callfunc_push_int(by)
+		callfunc_end()
+	}
 	if(attack < 1)
 		attack = 1000
 
@@ -766,11 +783,21 @@ public CmdSalesmanKilled()
 	return PLUGIN_HANDLED
 }
 
-// Whether he killed somebody innocent whom his faction protects: a Proletarian it does not want, in a town it holds that is not in siege
+// Whether he has a bounty on him with any side: whoever is wanted is never an innocent
+bool:wanted_any(id)
+{
+	for(new i;i < W_SIDES;i++)
+		if(g_Side[id][i] && g_Bounty[id][i] > 0)
+			return true
+
+	return false
+}
+
+// Whether he killed somebody innocent whom his faction protects: a Proletarian whom no side wants, in a town it holds that is not in siege
 bool:innocent_kill(by,id)
 {
 	new town[16],side = ARP_H9_SideOf(by)
-	if(side < 1 || side == ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (person(id) && bounty_of(id,side) > 0))
+	if(side < 1 || side == ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (person(id) && wanted_any(id)))
 		return false
 	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
 		return false
@@ -1872,7 +1899,84 @@ public H9Law_Search(id,unused)
 	if(!person(id) || !ARP_PlayerReady(id))
 		return 0
 
+	law_contraband_bounty(id,law_side_here(id),0)
 	return law_search(id,get_pcvar_num(p_Take) > 0)
+}
+
+// the pieces of contraband he carries (not the weapons a licence would cover: those are law_search's)
+law_contraband_on(id)
+{
+	law_load()
+	new n,num
+	for(new item = 1;ARP_ValidItemId(item);item++)
+	{
+		num = ARP_GetUserItemNum(id,item)
+		if(num < 1 || item == g_Permitted || item == g_Restricted || ask_ts("H9_WeaponOfItem",item) || !contraband(item))
+			continue
+		n += num
+	}
+	return n
+}
+
+// the side whose law runs where he stands: the town's holder, else the Republic
+law_side_here(id)
+{
+	new town[16],side
+	if(town_at(id,town,15))
+		side = ARP_H9_TownHolder(town)
+	return side_keeps(side) ? side : ARP_H9_TEAM_MSR
+}
+
+// arp_h9_law_contraband_stars: a search that finds contraband on him puts that many stars of a bounty with the side on him (by: who searched, 0 a patrol)
+law_contraband_bounty(id,side,by)
+{
+	new stars = get_pcvar_num(p_LawStars),attack = max(get_pcvar_num(p_Attack),1),now = get_systime()
+	if(stars < 1 || !side_keeps(side) || now - g_LawStarAt[id] < 60)
+		return
+	new found = law_contraband_on(id)
+	if(found < 1)
+		return
+
+	g_LawStarAt[id] = now
+	new was = bounty_of(id,side)
+	bounty_add(id,side,stars * attack,true)
+	if(bounty_of(id,side) <= was)
+		return
+	new title[40]
+	side_title(side,title,39)
+	ARP_ClientPrint(id,"Contraband was found on you. %s wants you: %d star%s more.",title,stars,stars == 1 ? "" : "s")
+	if(by && by != id && is_user_connected(by))
+	{
+		new name[33]
+		get_user_name(id,name,32)
+		ARP_ClientPrint(by,"Contraband found on %s: %s wants them now.",name,title)
+	}
+}
+
+// ARP_Inventory's Player_Search: a member of the side that holds the town where the searched one stands, in peace, finds his contraband as a patrol would
+public EventSearch(Name[],Data[],Len)
+{
+	#pragma unused Name,Len
+
+	new by = Data[0],id = Data[1],town[16]
+	if(by < 1 || by > MAX_PLAYERS || id < 1 || id > MAX_PLAYERS || !person(id) || !ARP_PlayerReady(id) || !town_at(id,town,15))
+		return PLUGIN_CONTINUE
+	new side = ARP_H9_SideOf(by)
+	if(side == ARP_H9_TEAM_PROLETARIAN || side != ARP_H9_TownHolder(town) || ARP_H9_SiegeOn(town) || !side_keeps(side))
+		return PLUGIN_CONTINUE
+
+	law_contraband_bounty(id,side,by)
+	if(get_pcvar_num(p_LawSeize) > 0)
+	{
+		new fine = law_search(id,get_pcvar_num(p_Take) > 0)
+		if(fine != 0 && by != id)
+		{
+			new name[33]
+			get_user_name(id,name,32)
+			ARP_ClientPrint(by,fine > 0 ? "%s is fined $%d for what the law forbids." : "What the law forbids is taken from %s.",name,fine)
+		}
+	}
+	return PLUGIN_CONTINUE
 }
 
 // tsrp_roambots (callfunc): a patrol has cuffed him for the weapon it saw in his hands. With arp_h9_law_take 1 he is searched, and so a weapon he has put away since is found;
@@ -1882,6 +1986,7 @@ public H9Law_Seize(id,gun)
 	if(!person(id) || !ARP_PlayerReady(id))
 		return 0
 
+	law_contraband_bounty(id,law_side_here(id),0)
 	if(get_pcvar_num(p_Take) > 0)
 		return law_search(id,true)
 

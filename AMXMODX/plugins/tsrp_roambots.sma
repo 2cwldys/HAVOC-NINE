@@ -169,6 +169,14 @@
  * THE PLACES OF A SIEGE. While Apollo RP's arp_h9_siege_places is 1 the bots of both sides of a siege are in the town in siege, at the places of the map's siege_spots.ini, unless every
  * town of the map is in siege (the comment over places_on() has the rules).
  *
+ * FOOTING AND SPREAD (Apollo RP's arp_h9_npc_footing and arp_h9_npc_spread, read here; 0 or missing: neither). With arp_h9_npc_footing 1 no
+ * bot is put at a place in water over its knees (spot_clear), and one that has stood in water up to its waist for RB_WET_SECS seconds is
+ * put elsewhere as a stuck one is, once no player sees it (spread_tick). With arp_h9_npc_spread 1 the districts make towns (a district's
+ * name before its last _<number>: al_3 is in al), a citizen is placed in the town with the fewest citizens and, in it, the district with the
+ * fewest; and every RB_SPREAD_EVERY seconds, while no insurgency and no siege fight run, when the fullest town has two citizens or more
+ * over the emptiest, one of it that nobody sees and that is busy with nobody is put in the emptiest (RCBot's goals are any waypoints, so
+ * they drift to the towns with the most of them).
+ *
  * BY TOWNS. While tsrp_roambots_by_towns is 1 (the default) and the map has towns, the two counts above follow who holds them: when
  * the Republic holds a town and the Insurrection none, the Insurrection's bots are not out, and the other way round; when each holds at
  * least one, both are out and fight. A town held by the Proletarians or a player-made faction counts for neither. While any town is in
@@ -334,6 +342,9 @@
 #define RB_HEED_TIME 2.5
 
 #define RB_SPOTS_MAX 4096
+// FOOTING AND SPREAD (above): the seconds a bot stands in deep water before it is put elsewhere, and between two looks at the towns' citizens
+#define RB_WET_SECS 5
+#define RB_SPREAD_EVERY 10.0
 #define RB_DISTRICTS_MAX 32
 #define RB_NAMES_MAX 64
 #define RB_MODELS_MAX 16
@@ -734,6 +745,13 @@ new g_district_count;
 new g_by_district[RB_SPOTS_MAX];
 new g_district_first[RB_DISTRICTS_MAX];
 new g_district_spots[RB_DISTRICTS_MAX];
+// SPREAD: each district's town, the towns' names, and when the next look at them is due; FOOTING: the seconds each bot has stood in deep water
+new g_district_town[RB_DISTRICTS_MAX];
+new g_spread_town[RB_DISTRICTS_MAX][RB_NAME_LEN];
+new g_spread_towns;
+new Float:g_spread_next;
+new g_wet_for[RB_SLOTS];
+new g_n_dried, g_n_spread;
 
 // Counters, for amx_roambots: what has run and how often.
 new g_n_ticks, g_n_postthink, g_n_joins_asked, g_n_adopted, g_n_sent_away, g_n_spawns,
@@ -1163,6 +1181,7 @@ load_spots()
 {
 	g_spot_count = 0;
 	g_district_count = 0;
+	g_spread_towns = 0;
 
 	new cfgdir[64], path[160];
 	get_configsdir(cfgdir, charsmax(cfgdir));
@@ -1238,7 +1257,84 @@ district_number(const name[])
 		return -1;
 	}
 	copy(g_district[g_district_count], charsmax(g_district[]), name);
+	g_district_town[g_district_count] = spread_town_number(name);
 	return g_district_count++;
+}
+
+/// SPREAD: the number of a district's town, its name before the last _<number> ("al_3": al), else the whole name; added when it is new.
+spread_town_number(const district[])
+{
+	new name[RB_NAME_LEN], cut = -1;
+	copy(name, charsmax(name), district);
+	for (new i = 0; name[i]; i++)
+	{
+		if (name[i] == '_')
+		{
+			cut = i;
+		}
+	}
+	if (cut > 0 && name[cut + 1])
+	{
+		new bool:digits = true;
+		for (new i = cut + 1; name[i]; i++)
+		{
+			if (name[i] < '0' || name[i] > '9')
+			{
+				digits = false;
+			}
+		}
+		if (digits)
+		{
+			name[cut] = 0;
+		}
+	}
+	for (new t = 0; t < g_spread_towns; t++)
+	{
+		if (equali(g_spread_town[t], name))
+		{
+			return t;
+		}
+	}
+	if (g_spread_towns >= RB_DISTRICTS_MAX)
+	{
+		return 0;
+	}
+	copy(g_spread_town[g_spread_towns], RB_NAME_LEN - 1, name);
+	return g_spread_towns++;
+}
+
+/// SPREAD: whether a town has a district with spots.
+bool:spread_town_has_spots(t)
+{
+	for (new d = 0; d < g_district_count; d++)
+	{
+		if (g_district_town[d] == t && g_district_spots[d] > 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool:footing_on()
+{
+	return get_cvar_num("arp_h9_npc_footing") > 0;
+}
+
+bool:spread_on()
+{
+	return get_cvar_num("arp_h9_npc_spread") > 0 && g_spread_towns > 0;
+}
+
+/// FOOTING: a body standing there (a standing player's origin) would be in water, slime or lava over its knees.
+bool:spot_wet(const Float:spot[3])
+{
+	new Float:knee[3];
+	knee[0] = spot[0];
+	knee[1] = spot[1];
+	knee[2] = spot[2] - 12.0;
+	new contents = engfunc(EngFunc_PointContents, knee);
+	return contents == CONTENTS_WATER || contents == CONTENTS_SLIME || contents == CONTENTS_LAVA;
 }
 
 /// Citizens wanted on this map now: asked for, and the match mode is not playing it.
@@ -1298,6 +1394,7 @@ public task_tick()
 		law_tick();
 		hunt_tick();
 		follow_tick();
+		spread_tick();
 	}
 	else
 	{
@@ -2656,7 +2753,7 @@ bool:place_citizen(id)
 	pev(id, pev_origin, at);
 	new here = district_at(at);
 
-	new counts[RB_DISTRICTS_MAX];
+	new counts[RB_DISTRICTS_MAX], tcounts[RB_DISTRICTS_MAX], bool:spread = spread_on();
 	for (new c = 1; c <= g_maxplayers; c++)
 	{
 		if (c == id || !g_citizen[c] || !is_user_alive(c))
@@ -2669,16 +2766,43 @@ bool:place_citizen(id)
 		if (d >= 0)
 		{
 			counts[d]++;
+			if (is_citizen(c))
+			{
+				tcounts[g_district_town[d]]++;
+			}
 		}
 	}
 
-	// the emptiest district that is not this one, ties broken at random
+	// SPREAD: the town with the fewest citizens first, ties broken at random
+	new town = -1, others = g_district_count;
+	if (spread)
+	{
+		new first = random_num(0, g_spread_towns - 1);
+		for (new k = 0; k < g_spread_towns; k++)
+		{
+			new t = (first + k) % g_spread_towns;
+			if (spread_town_has_spots(t) && (town < 0 || tcounts[t] < tcounts[town]))
+			{
+				town = t;
+			}
+		}
+		others = 0;
+		for (new d = 0; d < g_district_count; d++)
+		{
+			if (g_district_town[d] == town && g_district_spots[d] > 0)
+			{
+				others++;
+			}
+		}
+	}
+
+	// the emptiest district that is not this one (of that town), ties broken at random
 	new target = -1;
 	new start = random_num(0, g_district_count - 1);
 	for (new k = 0; k < g_district_count; k++)
 	{
 		new d = (start + k) % g_district_count;
-		if ((d == here && g_district_count > 1) || g_district_spots[d] < 1)
+		if ((d == here && others > 1) || g_district_spots[d] < 1 || (town >= 0 && g_district_town[d] != town))
 		{
 			continue;
 		}
@@ -2754,6 +2878,10 @@ bool:place_at_spawn(id)
 
 bool:spot_clear(const Float:spot[3], skip, bool:unseen)
 {
+	if (footing_on() && spot_wet(spot))
+	{
+		return false;
+	}
 	new Float:o[3];
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
@@ -2820,6 +2948,100 @@ dress(id)
 	if (arm)
 	{
 		make_insurgent(id);
+	}
+}
+
+/*
+ * FOOTING AND SPREAD (above), once a second while citizens run: a bot of ours in water up to its waist for RB_WET_SECS seconds, out of
+ * every player's sight, is put elsewhere as a stuck one is; every RB_SPREAD_EVERY seconds one citizen of the fullest town goes to the
+ * emptiest when the two are two or more apart.
+ */
+spread_tick()
+{
+	if (footing_on())
+	{
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			if (!g_citizen[id] || !is_user_alive(id) || g_follow[id] || g_hunts[id] || g_place_at[id] > 0.0 || pev(id, pev_waterlevel) < 2)
+			{
+				g_wet_for[id] = 0;
+				continue;
+			}
+			if (++g_wet_for[id] < RB_WET_SECS || seen_by_person(id))
+			{
+				continue;
+			}
+			g_wet_for[id] = 0;
+			if (place_siege(id) || place_faction(id) || place_citizen(id) || place_at_spawn(id))
+			{
+				g_n_dried++;
+				if (get_pcvar_num(g_cv_debug))
+				{
+					log_amx("[ROAMBOTS] bot %d stood in deep water: moved elsewhere.", id);
+				}
+			}
+		}
+	}
+	if (!spread_on() || g_spread_towns < 2 || get_gametime() < g_spread_next || insurgency() || siege_fight())
+	{
+		return;
+	}
+	g_spread_next = get_gametime() + RB_SPREAD_EVERY;
+	new counts[RB_DISTRICTS_MAX], Float:o[3];
+	for (new c = 1; c <= g_maxplayers; c++)
+	{
+		if (!is_citizen(c) || !is_user_alive(c))
+		{
+			continue;
+		}
+		pev(c, pev_origin, o);
+		new d = district_at(o);
+		if (d >= 0)
+		{
+			counts[g_district_town[d]]++;
+		}
+	}
+	new most = -1, least = -1;
+	for (new t = 0; t < g_spread_towns; t++)
+	{
+		if (!spread_town_has_spots(t))
+		{
+			continue;
+		}
+		if (most < 0 || counts[t] > counts[most])
+		{
+			most = t;
+		}
+		if (least < 0 || counts[t] < counts[least])
+		{
+			least = t;
+		}
+	}
+	if (most < 0 || counts[most] - counts[least] < 2)
+	{
+		return;
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_citizen(id) || !is_user_alive(id) || g_talk_with[id] || g_heed_with[id] || g_target[id] || g_follow[id] || g_hunts[id] || g_place_at[id] > 0.0)
+		{
+			continue;
+		}
+		pev(id, pev_origin, o);
+		new d = district_at(o);
+		if (d < 0 || g_district_town[d] != most || seen_by_person(id))
+		{
+			continue;
+		}
+		if (place_citizen(id))
+		{
+			g_n_spread++;
+			if (get_pcvar_num(g_cv_debug))
+			{
+				log_amx("[ROAMBOTS] citizen %d moved from %s to spread the citizens over the towns.", id, g_spread_town[most]);
+			}
+		}
+		return;
 	}
 }
 
@@ -4779,6 +5001,8 @@ public cmd_status(id, level, cid)
 		g_n_unstick_asked, g_n_unstick_seen, g_n_unstuck, g_n_talks, g_n_murmurs, g_n_armed, g_n_disarmed,
 		task_exists(RB_TASK_PACE) ? "  (the insurgency's pace is running)" : "");
 	console_print(id, "  thrown guns left on the ground because TS had slowed them %d", g_n_left_slowed);
+	console_print(id, "  footing (arp_h9_npc_footing) %s, moved out of deep water %d; spread (arp_h9_npc_spread) %s over %d towns, moved %d",
+		footing_on() ? "on" : "off", g_n_dried, spread_on() ? "on" : "off", g_spread_towns, g_n_spread);
 	new tlist[256];
 	teams_text(tlist, charsmax(tlist));
 	console_print(id, "  team play: %s (arp_teamplay_on %d), TS's teams %s, citizens moved between teams %d, moves that did not take %d",

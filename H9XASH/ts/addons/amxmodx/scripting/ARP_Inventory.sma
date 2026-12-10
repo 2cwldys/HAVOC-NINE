@@ -232,6 +232,7 @@ new g_BxKeep[INV_BOXES]                         // 1: another plugin's (ApolloRP
 new g_BxKey[INV_BOXES][INV_KEY_LEN]             // and its name in that plugin's books, the same after every restart
 new g_BxFwdAsk
 new g_BxFwdMenu
+new g_BxFwdMove
 new Float:g_BxUntil[INV_BOXES]
 new Float:g_BxSeen[INV_BOXES]                   // when there last was a body to lie in
 
@@ -3089,12 +3090,13 @@ stock bool:sr_window(id)
 stock bool:bx_window(id)
 	return inv_window(id) && g_MsgSearch > 0 && h9vgui_protocol(id) >= H9VGUI_SEARCH_PROTOCOL ? true : false
 
-// what the window is told of the holder t, a player or a container: the length of the grid, the flags (bit 0 over capacity, bit 1 a body, bit 3 "h9inv s all" is known) and the money
+// what the window is told of the holder t, a player or a container: the length of the grid, the flags (bit 0 over capacity, bit 1 a body, bit 3 "h9inv s all" is known,
+// bit 4 "h9inv s move" is known) and the money
 stock sr_shown(t)
 	return t > MAX_PLAYERS ? g_BxCells[t - MAX_PLAYERS - 1] : inv_shown(t)
 
 stock sr_flags(t)
-	return 8 | (t > MAX_PLAYERS ? (g_BxKeep[t - MAX_PLAYERS - 1] ? 6 : 2) : (inv_flags(t) & 1))
+	return 8 | (t > MAX_PLAYERS ? (g_BxKeep[t - MAX_PLAYERS - 1] ? 22 : 2) : (inv_flags(t) & 1))
 
 stock sr_wallet(t)
 	return max(t > MAX_PLAYERS ? g_BxMoney[t - MAX_PLAYERS - 1] : ARP_GetUserWallet(t),0)
@@ -3102,7 +3104,8 @@ stock sr_wallet(t)
 stock sr_begin(id)
 	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgSearch,Float:{0.0,0.0,0.0},id)
 
-// OPEN: byte op, byte flags (bit 0 over capacity, bit 1 a body, bit 2 a container that things go into as well, bit 3 "h9inv s all" is known), short cells, string name
+// OPEN: byte op, byte flags (bit 0 over capacity, bit 1 a body, bit 2 a container that things go into as well, bit 3 "h9inv s all" is known, bit 4 "h9inv s move" is
+// known), short cells, string name
 stock sr_send_open(s,t)
 {
 	new raw[33],name[INV_NAME_LEN]
@@ -3752,6 +3755,18 @@ stock sr_command(id,const sub[],const a2[],const a3[])
 		return sr_put(id,c,n)
 	}
 
+	if(equal(sub,"move"))
+	{
+		new f = inv_arg(a2),to = inv_arg(a3)
+		if(!g_SrTarget[id])
+			return inv_deny(id,"Nothing is open.")
+
+		if(f < 0 || to < 0)
+			return sr_deny(id,"That is not a number.")
+
+		return sr_move(id,f,to)
+	}
+
 	if(equal(sub,"money"))
 	{
 		new n = inv_arg(a2)
@@ -4311,6 +4326,74 @@ stock sr_put(s,cell,n)
 	return 0
 }
 
+// h9inv s move <from> <to>: inside the container he has open, as in his own window: an empty cell takes the whole cell, a cell of the same kind as much as fits,
+// another kind swaps. The plugin whose container it is is asked first (ARP_BoxMove) and keeps the new layout.
+stock sr_move(s,from,to)
+{
+	new t = g_SrTarget[s],why = sr_check(s,t)
+	if(why >= 0)
+	{
+		sr_end(s,why)
+
+		return 1
+	}
+
+	if(t <= MAX_PLAYERS || !g_BxKeep[t - MAX_PLAYERS - 1])
+		return sr_deny(s,"Nothing can be moved in there.")
+
+	new b = t - MAX_PLAYERS - 1
+	if(from >= g_BxCells[b] || to >= g_BxCells[b])
+		return sr_deny(s,"There is no such cell.")
+
+	if(from == to)
+		return sr_deny(s,"That is the same cell.")
+
+	new kf = g_CK[t][from],kt = g_CK[t][to],n = g_CN[t][from]
+	if(!kf)
+		return sr_deny(s,"That cell is empty.")
+
+	if(kt == kf)
+	{
+		n = min(n,max(0,inv_stackmax(kf) - g_CN[t][to]))
+		if(n < 1)
+			return sr_deny(s,"That stack is full.")
+	}
+
+	new refuse
+	if(g_BxFwdMove > 0)
+		ExecuteForward(g_BxFwdMove,refuse,s,g_BxEnt[b],from,to,n)
+
+	if(refuse || !g_BxOn[b] || !g_BxKeep[b] || g_CK[t][from] != kf || g_CK[t][to] != kt)
+	{
+		bx_kick(t)
+
+		return sr_deny(s,"You may not do that.")
+	}
+
+	if(!kt || kt == kf)
+	{
+		g_CK[t][to] = kf
+		g_CN[t][to] += n
+		g_CN[t][from] -= n
+		if(g_CN[t][from] < 1)
+		{
+			g_CK[t][from] = 0
+			g_CN[t][from] = 0
+		}
+	}
+	else
+	{
+		g_CK[t][from] = kt
+		g_CN[t][from] = g_CN[t][to]
+		g_CK[t][to] = kf
+		g_CN[t][to] = n
+	}
+
+	bx_kick(t)
+
+	return 0
+}
+
 // h9inv s take <cell> <n> with a container open
 stock bx_take(s,t,cell,n)
 {
@@ -4841,6 +4924,7 @@ public ARP_Init()
 	p_DeathLoot = register_cvar("arp_h9_deathloot","1")
 	g_BxFwdAsk = CreateMultiForward("ARP_BoxAsk",ET_STOP,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL)
 	g_BxFwdMenu = CreateMultiForward("ARP_BoxMenu",ET_IGNORE,FP_CELL,FP_CELL)
+	g_BxFwdMove = CreateMultiForward("ARP_BoxMove",ET_STOP,FP_CELL,FP_CELL,FP_CELL,FP_CELL,FP_CELL)
 	p_DeathTime = register_cvar("arp_h9_deathloot_time","150")
 
 	// the soft light of the containers that stay: homes, crates (0: none)

@@ -36,6 +36,10 @@
  *     any map, is sent with what its body did not take, and buried there. Its player is at the character screen again. Its homes on this server go back on
  *     sale; those of characters that died elsewhere when this server next asks (Graves). Its ship is its crew's to claim (ARP_H9Ships).
  *
+ * Where a character left a map (arp_h9_logoff_spot, ARP_H9Gate) is kept in its data as "spot:<map>": "<SHA-256 of the map's file> x y z yaw time", read from
+ * ARP_H9Gate at each save (H9Gate_Spot; taken out when it has no place there, left as it is when ARP_H9Gate does not keep places) and handed to it as the
+ * character comes into play (H9Gate_Loaded), only when the map's file is the same. Places on other maps older than SPOT_DAYS go at the next save.
+ *
  * The uniform a character wears (ARP_Uniforms, docs\ARP_UNIFORMS.txt) is kept in its data as "uniform" and "uniform_model": read from
  * ARP_Uniforms.amxx at each save and handed to it at each load (callfunc: without that plugin neither field is written, and a load hands nothing).
  *
@@ -75,6 +79,8 @@
 #define LOST_TRIES 10        // how often the last save of somebody who left is sent again
 #define TASK_COMMIT 9001
 #define AGAIN_SECONDS 180    // a character put away this long before the map started is loaded again without asking
+#define SPOT_DAYS 7          // a place a character left a map at counts this long (ARP_H9Gate's)
+#define SPOT_OLD 8           // places on other maps that have run out, taken out at a save
 
 enum { ST_NONE = 0, ST_SCREEN, ST_CLAIM, ST_LOADED, ST_LEAVE }   // ST_LEAVE: saved and let go, for another of his
 
@@ -121,6 +127,8 @@ new g_job[MAXPL][33], g_jobHere[MAXPL]   // a central job this map does not offe
 new Array:g_keep[MAXPL]            // the items this map does not have
 new g_bar[MAXPL][3][144]           // why the Republic (1) and the Insurrection (2) do not take the character in play, "": they do
 new Trie:g_last                    // player id -> the slot he had in play as the last map ended
+new g_spotHere[MAXPL][64]          // where the character in play left this map: "x y z yaw time", "" none
+new g_spotOld[MAXPL][SPOT_OLD][48] // the keys of its places on other maps that have run out
 new g_lastFile[128]
 new g_adv[ADV_MAX + 8], g_advLevel, g_advGold, g_advTitle[41], g_advMap[33], g_advWorn[65], g_advHeld[160]
 new const HEX[] = "0123456789abcdef"
@@ -1279,9 +1287,79 @@ apply_character(id, EzJSON:ch)
 		soon(1.0)
 	}
 
+	spot_read(id, data)
 	ms_load(id, ch, data)
 	if (data != EzInvalid_JSON)
 		ezjson_free(data)
+}
+
+// The character's place on this map, when the map's file is the one it was on; and the keys of its places elsewhere that have run out
+spot_read(id, EzJSON:data)
+{
+	g_spotHere[id][0] = 0
+	for (new i = 0; i < SPOT_OLD; i++)
+		g_spotOld[id][i][0] = 0
+	if (data == EzInvalid_JSON || !g_mapSum[0])
+		return
+	new here[72], key[72], text[160], sum[68], x[16], y[16], z[16], yaw[16], when[16], n = 0, old = get_systime() - SPOT_DAYS * 86400
+	formatex(here, charsmax(here), "spot:%s", g_map)
+	new count = ezjson_object_get_count(data)
+	for (new i = 0; i < count; i++)
+	{
+		ezjson_object_get_name(data, i, key, charsmax(key))
+		if (!equal(key, "spot:", 5) || !ezjson_object_has_value(data, key, EzJSONString))
+			continue
+		ezjson_object_get_string(data, key, text, charsmax(text))
+		if (parse(text, sum, charsmax(sum), x, charsmax(x), y, charsmax(y), z, charsmax(z), yaw, charsmax(yaw), when, charsmax(when)) != 6)
+			continue
+		if (equal(key, here))
+		{
+			if (equali(sum, g_mapSum))
+				formatex(g_spotHere[id], charsmax(g_spotHere[]), "%s %s %s %s %s", x, y, z, yaw, when)
+		}
+		else if (n < SPOT_OLD && str_to_num(when) < old && strlen(key) < charsmax(g_spotOld[][]))
+			copy(g_spotOld[id][n++], charsmax(g_spotOld[][]), key)
+	}
+}
+
+// Its place on this map now, from ARP_H9Gate, into a save's data; and the places elsewhere that have run out, taken out
+app_spot(id)
+{
+	if (!g_mapSum[0] || is_plugin_loaded("ARP_H9Gate.amxx", true) < 0 || callfunc_begin("H9Gate_Spot", "ARP_H9Gate.amxx") != 1)
+		return
+	new at[4], key[72], text[160]
+	callfunc_push_int(id)
+	callfunc_push_array(at, 4, true)
+	new has = callfunc_end()
+	if (has < 0)
+		return
+	formatex(key, charsmax(key), "spot:%s", g_map)
+	app_raw(",")
+	app_str(key)
+	app_raw(":")
+	if (has > 0)
+	{
+		formatex(text, charsmax(text), "%s %d %d %d %d %d", g_mapSum, floatround(Float:at[0]), floatround(Float:at[1]), floatround(Float:at[2]), floatround(Float:at[3]), get_systime())
+		app_str(text)
+	}
+	else
+		app_raw("null")
+	for (new i = 0; i < SPOT_OLD && g_spotOld[id][i][0]; i++)
+	{
+		app_raw(",")
+		app_str(g_spotOld[id][i])
+		app_raw(":null")
+	}
+}
+
+// The character is in play: ARP_H9Gate puts him where it left this map, and brings him into play (arp_h9_autospawn)
+gate_loaded(id)
+{
+	if (is_plugin_loaded("ARP_H9Gate.amxx", true) < 0 || callfunc_begin("H9Gate_Loaded", "ARP_H9Gate.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(g_spotHere[id], false)
+	callfunc_end()
 }
 
 job_by_name(const name[])
@@ -2046,6 +2124,7 @@ app_save_fields(id, bool:adventure)
 	app_field("ranks", has, service)
 	has = fled_get(id, text, charsmax(text))
 	app_field("fled", has, text)
+	app_spot(id)
 	app_raw("}")
 	if (adventure)
 		app_adventure()
@@ -3170,6 +3249,28 @@ ship_push(EzJSON:sh, bool:ours)
 			callfunc_end()
 		}
 	}
+	// where a ship in open space waits, or the course it is on (ARP_H9Ships, arp_h9_ships_keep_course)
+	if (ours && ezjson_object_has_value(sh, "way", EzJSONObject))
+	{
+		new EzJSON:way = ezjson_object_get_value(sh, "way"), to[33], wayName[41]
+		ezjson_object_get_string(way, "to", to, charsmax(to))
+		ezjson_object_get_string(way, "name", wayName, charsmax(wayName))
+		new over = ezjson_object_has_value(way, "over", EzJSONNumber) ? ezjson_object_get_number(way, "over") : 0
+		new course = ezjson_object_has_value(way, "course", EzJSONNumber) ? ezjson_object_get_number(way, "course") : 0
+		new until = ezjson_object_has_value(way, "until", EzJSONNumber) ? ezjson_object_get_number(way, "until") : 0
+		new paid = ezjson_object_has_value(way, "paid", EzJSONBoolean) && ezjson_object_get_bool(way, "paid") ? 1 : 0
+		ezjson_free(way)
+		if (ships_begin("H9Ships_InWay"))
+		{
+			callfunc_push_int(over)
+			callfunc_push_int(course)
+			callfunc_push_int(until)
+			callfunc_push_int(paid)
+			callfunc_push_str(to, false)
+			callfunc_push_str(wayName, false)
+			callfunc_end()
+		}
+	}
 
 	new EzJSON:list = ezjson_object_get_value(sh, "crew"), text[64]
 	new count = ezjson_array_get_count(list)
@@ -3672,6 +3773,15 @@ public H9Central_Relay(id)
 {
 	if (ship_call(id))
 	{
+		// the password of a ship's own game (ARP_H9Ships, arp_h9_ships_password): havoc9.org gives it only to those it lets in, and keeps it no longer than the relay
+		new pw[24]
+		if (cvar_exists("_h9_shippw"))
+			get_cvar_string("_h9_shippw", pw, charsmax(pw))
+		if (pw[0])
+		{
+			app_raw(",^"password^":")
+			app_str(pw)
+		}
 		app_raw("}")
 		if (post_call(id, CALL_RELAY, "/arp/space/relay"))
 			return
@@ -4614,6 +4724,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				bars_of(root, id)
 				ask_admin(id)
 				client_print(id, print_chat, "[HAVOC 9] Loaded from HAVOC 9's central database.")
+				gate_loaded(id)
 				if (g_ms[id])
 				{
 					g_quiet[id] = true   // the others as they are now, for when he opens the screen

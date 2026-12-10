@@ -1,0 +1,53 @@
+-- Apollo RP on h9_tsrp_space (open space, where ships wait between ports): the same jobs as h9_tsrp_hive, so a character keeps
+-- his job, his side and his uniform aboard. arp.ini in this folder points the jobs at the hive's own table (arp_jobs_h9_tsrp_hive);
+-- these rows fill it when this map is loaded before the hive ever was. The map has no properties and no doors of its own.
+-- Every row is INSERT OR IGNORE: running the file again changes nothing, and a row an admin edited stays as edited.
+-- The rows are h9_tsrp_hive.sql's job rows, in its order; a job added there is to be added here too.
+INSERT OR IGNORE INTO arp_jobs VALUES ('Unemployed',0,'');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Citizen',10,'');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Laborer',12,'');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Courier',15,'');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Technician',18,'');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Merchant',20,'');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Cadet',20,'ac');
+INSERT OR IGNORE INTO arp_jobs VALUES ('M-Cadet',20,'bc');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer I',25,'ac');
+INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer I',25,'bc');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer II',30,'ac');
+INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer II',30,'bc');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Enforcer III',35,'ac');
+INSERT OR IGNORE INTO arp_jobs VALUES ('M-Enforcer III',35,'bc');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Ensign',40,'ac');
+INSERT OR IGNORE INTO arp_jobs VALUES ('M-Ensign',40,'bc');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Sergeant I',45,'ad');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Sergeant II',50,'ad');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Lieutenant',60,'ad');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Captain',70,'abe');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Major',80,'abe');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Guardian',90,'abf');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Legate',100,'abf');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Commander',120,'abf');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Lord Minister',150,'abg');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Administrator',0,'z');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Recruit',15,'ij');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel I',20,'ij');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel II',25,'ij');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Rebel III',30,'ij');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Partisan',35,'ij');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Squad Leader',40,'ik');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Cell Leader',45,'ik');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Section Leader',50,'ik');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Colonel',60,'il');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Marshal',70,'il');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Tribune',80,'im');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Strategist',90,'im');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Hetman',100,'im');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Liberator',130,'in');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Security Associate',20,'op');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Patrol Officer',25,'op');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Senior Officer',30,'op');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Shift Supervisor',45,'oq');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Site Supervisor',50,'oq');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Security Manager',70,'or');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Regional Director',80,'or');
+INSERT OR IGNORE INTO arp_jobs VALUES ('Chief of Protection',90,'or');

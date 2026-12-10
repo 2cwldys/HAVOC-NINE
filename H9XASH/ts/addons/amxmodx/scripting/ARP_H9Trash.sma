@@ -372,6 +372,23 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	return 0
 }
 
+// From one of its cells to another
+public ARP_BoxMove(id,ent,from,to,num)
+{
+	new c = can_of(ent)
+	if(c < 0 || from < 0 || from >= CELLS || to < 0 || to >= CELLS)
+		return 0
+
+	new fitem,fnum,titem,tnum
+	box_moved(ent,from,to,num,fitem,fnum,titem,tnum)
+	g_Item[c][from] = fitem
+	g_Count[c][from] = fnum
+	g_Item[c][to] = titem
+	g_Count[c][to] = tnum
+
+	return 0
+}
+
 // A game without the window: he takes what he has room for
 public ARP_BoxMenu(id,ent)
 {

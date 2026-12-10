@@ -28,6 +28,15 @@
 // THE BOOKS are in ApolloRP_H9ShipStore.inc and ApolloRP_H9Store.inc. Every change is one st_begin ... st_commit, made before the players' items and money are set.
 // On a server whose characters are HAVOC 9's central ones (ARP_H9Central) the books are central too, and a ship is the same on every such server: the last part of this
 // file. There the people in the books are c<character> and a<account>.
+//
+// THE ENGINES are the game DLL's: h9_ship_engines for a ship that stands, and its own sound while a ship lands and takes off, heard about 3,300 units
+// away. arp_h9_ships_sound_reach (units, 0: the DLL's own) carries the engines and the thrusters' cut-out further, and arp_h9_ships_shake (percent of
+// the DLL's, 100: the DLL's own) sets how hard the ship shakes for the engines this plugin runs: the countdown of a take-off, the cruise, the slow-down
+// after it, and the jolt at the end of a cruise. arp_h9_ships_flight_sounds 1: a take-off and a landing that fly play their own sound once, from the ship, as far as
+// the engines are heard. arp_h9_ships_stash_space 1: the Dock Master stashes a ship in open space or in orbit at once.
+// arp_h9_ships_own_game 1: the terminal says when a port is a map of the player's own game. arp_h9_ships_keep_course 1: the central books keep where a
+// ship in open space waits or is going, and the ship is back there when it is boarded again. arp_h9_ships_password 1: a player's own game that
+// runs his ship in open space has a password of its own, which havoc9.org gives only to those it lets in through its relay.
 
 #pragma dynamic 65536
 
@@ -53,6 +62,11 @@
 #define BEAM_SECONDS 5       // how long he stands still at a spacedock before the transporter takes him up
 #define BEAM_SOUND "tsm_tpad/hum.wav"
 #define CUT_SOUND "h9/ship_cutoff.wav"      // the thrusters cut out at the end of a cruise (modelling\make-ship-sounds.py)
+#define THRUST_SOUND "h9/ship_thrust.wav"   // the engines' loop, which the game DLL plays too (the same script)
+#define TAKEOFF_SOUND "h9/ship_takeoff.wav" // a take-off once: the spool-up, the lift-off and the climb away (arp_h9_ships_flight_sounds)
+#define LANDING_SOUND "h9/ship_landing.wav" // a landing once: it comes in, brakes, touches down and winds down (the same)
+#define SHAKE_FULL 500.0     // the engines shake the hull in full this near the ship, as the game DLL does
+#define SHAKE_REACH 2600.0   // and not at all this far
 #define AMB_SOUND "h9/space_ambience.wav"   // the quiet air of open space aboard, everywhere on that map (the same script)
 #define CRUISE_POWER 60      // the engines through a cruise: their sound and the ship's shake (h9_ship_engines 0-100)
 #define COURSE_WAIT 180      // seconds the course a take-off brought into open space waits for its pilot to be aboard
@@ -96,11 +110,18 @@ new p_FuelPrice
 new p_FuelUnit
 new p_Travel
 new p_TripFuel
+new p_SpaceFuel
 new p_TripWait
 new p_Return
 new p_Cruise                                     // arp_h9_ships_cruise: the seconds of a flight through open space, 0 none
 new p_Smuggle
 new p_Impound
+new p_Reach                                      // arp_h9_ships_sound_reach: how far a ship's engines are heard, in units, 0 the game DLL's own
+new p_Shake                                      // arp_h9_ships_shake: how hard the engines this plugin runs shake the ship, in percent of the DLL's
+new p_StashSpace                                 // arp_h9_ships_stash_space
+new p_OwnGame                                    // arp_h9_ships_own_game
+new p_KeepCourse                                 // arp_h9_ships_keep_course
+new g_ShipPw[24]                                 // the password of this game while it runs a ship (arp_h9_ships_password), empty: none
 
 enum
 {
@@ -121,6 +142,7 @@ new bool:g_HaveBox                               // ARP_Inventory has the contai
 new g_NoModel[] = ""
 new const g_FuelCounts[] = {1,5,10,20}
 new g_WaitSeq                                    // the last place given in the line for a bay
+new bool:g_LandQuiet                             // a stashed ship brought out: only who brought it is told it is coming in
 new bool:g_InLine                                // the ship that is landing now is the next in that line
 
 // ships.ini
@@ -197,6 +219,7 @@ new g_Fetch[MAX_PLAYERS + 1]                     // the ship he waits for from a
 new g_FetchFee[MAX_PLAYERS + 1]                  // he pays for its recall
 new g_FetchNext[MAX_PLAYERS + 1]
 new g_FetchEnd[MAX_PLAYERS + 1]
+new bool:g_FetchStash[MAX_PLAYERS + 1]           // the ship he fetches is stashed as soon as it is here (arp_h9_ships_stash_space)
 new g_DeedAsked[MAX_PLAYERS + 1]                 // the deed whose ship he had looked up last
 new g_ListAt[MAX_PLAYERS + 1]
 new g_ClaimAt[MAX_PLAYERS + 1]                   // when he is told of the ships he can claim
@@ -282,6 +305,9 @@ new Float:g_PadAt[3]
 new Float:g_PadAngle
 new bool:g_BeamSound
 new bool:g_CutSound                              // the thrusters' cut-out sound is precached
+new bool:g_ThrustSound                           // the engines' loop is precached for this plugin
+new bool:g_TakeoffSound                          // the sound of a take-off is precached (arp_h9_ships_flight_sounds)
+new bool:g_LandingSound                          // and the one of a landing
 new g_MsgShake
 new g_NetOut                                     // since when an answer is waited for
 new g_NetNext
@@ -355,6 +381,9 @@ new g_CPilot[36]
 new g_CAddr[32]
 new g_CName[40]
 new g_CEnd
+new g_CLeft                                      // a course the central books kept: the seconds its cruise still takes (arp_h9_ships_keep_course)
+new bool:g_CPaid = true                          // and whether its fuel is paid
+new g_FShorter                                   // the cruise of this trip takes only so many seconds, 0: arp_h9_ships_cruise
 new g_AShip                                      // the ship that came to this map with people aboard; in open space, the one that is placed
 new g_AEnd
 new bool:g_ASaid
@@ -447,7 +476,8 @@ enum
 	A_FLY_RANDOM,
 	A_RANDOM_YES,
 	A_OVER_DOWN,
-	A_OVER_DOWN_YES
+	A_OVER_DOWN_YES,
+	A_FAR_STASH
 }
 
 enum
@@ -525,6 +555,20 @@ public plugin_precache()
 		precache_sound(CUT_SOUND)
 		g_CutSound = true
 	}
+	if((h9_cfg_num("arp_h9_ships_sound_reach",0) > 0 || h9_cfg_num("arp_h9_ships_shake",100) < 100) && file_exists("sound/" + THRUST_SOUND,true))
+	{
+		precache_sound(THRUST_SOUND)
+		g_ThrustSound = true
+	}
+	if(h9_cfg_num("arp_h9_ships_flight_sounds",0) > 0)
+	{
+		g_TakeoffSound = file_exists("sound/" + TAKEOFF_SOUND,true) != 0
+		if(g_TakeoffSound)
+			precache_sound(TAKEOFF_SOUND)
+		g_LandingSound = file_exists("sound/" + LANDING_SOUND,true) != 0
+		if(g_LandingSound)
+			precache_sound(LANDING_SOUND)
+	}
 	ambience_make()
 	for(new p;p < g_PNum;p++)
 		if(g_PModel[p][0])
@@ -572,12 +616,25 @@ public ARP_Init()
 	p_FuelUnit = register_cvar("arp_h9_ships_fuel_unit","10")
 	p_Travel = register_cvar("arp_h9_ships_travel","1")
 	p_TripFuel = register_cvar("arp_h9_ships_trip_fuel","20")
+	// the fuel of a trip to open space alone (no course on from there), as landing from orbit takes none; -1: what any trip takes
+	p_SpaceFuel = register_cvar("arp_h9_ships_space_fuel","-1")
 	p_TripWait = register_cvar("arp_h9_ships_trip_wait","10")
 	p_Return = register_cvar("arp_h9_ships_return","30")
 	p_Cruise = register_cvar("arp_h9_ships_cruise","0")
 	register_cvar("arp_h9_ships_ambience","0")
+	// 1: a take-off and a landing that fly play their sound once (read when the map loads)
+	register_cvar("arp_h9_ships_flight_sounds","0")
 	p_Smuggle = register_cvar("arp_h9_ships_smuggle","1")
 	p_Impound = register_cvar("arp_h9_ships_impound","25000")
+	p_Reach = register_cvar("arp_h9_ships_sound_reach","0")
+	p_Shake = register_cvar("arp_h9_ships_shake","100")
+	// 1: a landing comes down through the sky and a take-off goes up into it, where the bay is under the sky (the game DLL reads it)
+	register_cvar("arp_h9_ships_from_sky","0")
+	p_StashSpace = register_cvar("arp_h9_ships_stash_space","0")
+	p_OwnGame = register_cvar("arp_h9_ships_own_game","0")
+	p_KeepCourse = register_cvar("arp_h9_ships_keep_course","0")
+	register_cvar("arp_h9_ships_password","0")
+	ship_password()
 
 	// arp.cfg is executed only after this: the switch is read from the file
 	if(!h9_cfg_num("arp_h9_ships",1))
@@ -1201,6 +1258,27 @@ announce(const fmt[],any:...)
 			say(id,"%s",text)
 }
 
+// A departure, told to those who are not aboard it (the people aboard see the countdown's bar, trip_leave): as ship_news, without them
+ship_news_away(const sh[SHIP],const fmt[],any:...)
+{
+	static text[180]
+	vformat(text,charsmax(text),fmt,3)
+	new Float:lo[3],Float:hi[3],bool:here = sh[S_ENT] && pev_valid(sh[S_ENT])
+	if(here)
+	{
+		pev(sh[S_ENT],pev_absmin,lo)
+		pev(sh[S_ENT],pev_absmax,hi)
+	}
+	new mode = get_pcvar_num(p_Announce),bool:quiet = law_quiet(sh)
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!is_user_connected(id) || is_user_bot(id) || (here && is_user_alive(id) && inside(id,lo,hi)))
+			continue
+		if(quiet ? (g_StKnown[id] && rights_of(id,sh)) : (mode == 1 || (mode > 1 && near_port(id))))
+			say(id,"%s",text)
+	}
+}
+
 // What a ship does. With a transponder switched on only its crew and the people aboard are told
 ship_news(const sh[SHIP],const fmt[],any:...)
 {
@@ -1655,8 +1733,13 @@ ship_place(i,&docked,&lost)
 	{
 		docked++
 		ArraySetCell(g_Ships,i,ship_entity(sh[S_NUM]),S_ENT)
+		if(g_Space)
+			way_restore(i)
 		if(coming)
+		{
+			flight_roar(ship_entity(sh[S_NUM]),false)
 			ship_news(sh,"%s (owner: %s) is landing at Bay %d.",sh[S_NAME],sh[S_OWNERNAME],bay)
+		}
 		if(bay != sh[S_BAY])
 		{
 			ArraySetCell(g_Ships,i,bay,S_BAY)
@@ -1689,6 +1772,8 @@ ship_stashed(i,const who[],const what[])
 	sh[S_EMPTY] = 0
 	sh[S_ROOM] = 0
 	sh[S_AWAY] = 0
+	sh[S_WOVER] = 0
+	sh[S_WCOURSE] = 0
 	sh[S_USED] = get_systime()
 	if(sh[S_GIVE])
 	{
@@ -1831,7 +1916,10 @@ bring_out(id,i)
 	}
 
 	new answer[128]
-	if(try_land(id,i,g_MPort[id],answer,charsmax(answer)))
+	g_LandQuiet = true
+	new bool:landed = try_land(id,i,g_MPort[id],answer,charsmax(answer))
+	g_LandQuiet = false
+	if(landed)
 		return
 
 	log_amx("[ARP] ships: ship %d could not land: %s",sh[S_NUM],answer)
@@ -1887,6 +1975,7 @@ bool:land(i,id,bay,clear,answer[],len)
 	sh[S_AWAY] = 0
 	sh[S_ENT] = ship_entity(sh[S_NUM])
 	ArraySetArray(g_Ships,i,sh)
+	flight_roar(sh[S_ENT],false)
 
 	new text[96]
 	formatex(text,charsmax(text),"brought out to %s bay %d",g_Map,bay)
@@ -1895,7 +1984,10 @@ bool:land(i,id,bay,clear,answer[],len)
 	st_log(sh[S_NUM],id ? g_StKey[id] : "",text)
 	st_commit()
 
-	ship_news(sh,"%s (owner: %s) is landing at Bay %d.",sh[S_NAME],sh[S_OWNERNAME],bay)
+	if(g_LandQuiet && id)
+		say(id,"%s is brought out to Bay %d.",sh[S_NAME],bay)
+	else
+		ship_news(sh,"%s (owner: %s) is landing at Bay %d.",sh[S_NAME],sh[S_OWNERNAME],bay)
 
 	return true
 }
@@ -1912,6 +2004,8 @@ bool:launch(i,const who[],const what[],seconds,answer[],len)
 		ship_cmd(answer,len,"h9_ship_launch %d %d",sh[S_BAY],g_Space ? 0 : seconds)
 		if(!equal(answer,"ok",2) && !equal(answer,"noship"))
 			return false
+		if(!g_Space && seconds > 0 && equal(answer,"ok",2))
+			flight_roar(sh[S_ENT],true)
 	}
 
 	ship_stashed(i,who,what)
@@ -2042,6 +2136,8 @@ clear_say(const sh[SHIP],left)
 
 public sh_tick()
 {
+	if(g_ShipPw[0])
+		ship_password_keep()
 	if(g_Books == BOOKS_WAIT)
 		books_wait()
 	if(!g_Placed)
@@ -2367,6 +2463,7 @@ menu_act(id,act,arg)
 		case A_RANDOM_YES: do_random_go(id)
 		case A_OVER_DOWN: menu_over_down(id)
 		case A_OVER_DOWN_YES: over_down_begin(id)
+		case A_FAR_STASH: do_far_stash(id)
 		case A_FLY_STOP: do_fly_stop(id)
 		case A_UP_YES: beam_begin(id)
 		case A_NET: net_ask(id)
@@ -2646,7 +2743,7 @@ list_page(id)
 		case L_HIRE: copy(title,charsmax(title),"Who joins the crew?")
 		case L_TAKE: copy(title,charsmax(title),"Take out")
 		case L_PUT: copy(title,charsmax(title),"Put in")
-		case L_DEST: copy(title,charsmax(title),g_MWay[id] == 1 ? "Adventures" : "Ports")
+		case L_DEST: copy(title,charsmax(title),g_MWay[id] == 1 ? "Adventures" : own_game() ? "Ports in your own game" : "Ports")
 		case L_SPACE: copy(title,charsmax(title),"In open space")
 		case L_NET: copy(title,charsmax(title),"Other servers")
 		case L_GUESTS: formatex(title,charsmax(title),"%s: guests",sh[S_NAME])
@@ -2986,7 +3083,7 @@ menu_ship(id)
 				menu_row(id,A_RELEASE,0,"Pay the police for its release  $%d",law_fee())
 			else if(sh[S_STATE] == STATE_STASHED)
 				menu_row(id,sh[S_COUNT] ? A_NONE : A_OUT,0,"Bring it out")
-			else if(here)
+			else if(here || stash_space(sh))
 				menu_row(id,A_STASH,0,"Stash it")
 			else
 				menu_row(id,sh[S_STATE] == STATE_RECALLED ? A_NONE : A_RECALL,0,"Recall it  $%d",max(0,get_pcvar_num(p_RecallFee)))
@@ -3109,10 +3206,53 @@ bool:docked_here(id,const sh[SHIP])
 	return false
 }
 
+// arp_h9_ships_stash_space: a ship in open space or in orbit, which nobody plays in while this map runs, is stashed by the Dock Master at once
+bool:stash_space(const sh[SHIP])
+	return p_StashSpace && get_pcvar_num(p_StashSpace) != 0 && !g_Space && in_space(sh)
+
+space_stash(id,i)
+{
+	new sh[SHIP]
+	ArrayGetArray(g_Ships,i,sh)
+	if(sh[S_COUNT] || g_FShip == sh[S_NUM] || crew_uses(sh))
+	{
+		say(id,"The crew of %s is using it. It stays in open space.",sh[S_NAME])
+		return
+	}
+	ship_stashed(i,g_StKey[id],"from open space at the port")
+	say(id,"%s is stashed. Any spaceport can bring it out.",sh[S_NAME])
+}
+
+// The same for a ship of the central books that this server does not have: its papers are fetched first, and it is stashed when they are here
+bool:far_stash(id,const sh[SHIP])
+	return p_StashSpace && get_pcvar_num(p_StashSpace) != 0 && !g_Space && sh[S_STATE] == STATE_FAR && sh[S_FSTATE] == STATE_DOCKED && !sh[S_FHELD]
+		&& equali(sh[S_MAP],SH_SPACE) && (rights_of(id,sh) & RIGHT_STASH)
+
+do_far_stash(id)
+{
+	new sh[SHIP],i = ship_find(g_MShip[id])
+	if(i < 0 || g_Fetch[id] || g_MPort[id] < 0 || !at_port(id,DOES_DOCK))
+		return
+	ArrayGetArray(g_Ships,i,sh)
+	if(!far_stash(id,sh))
+		return
+
+	say(id,"The papers of %s are fetched. It is stashed as soon as they are here.",sh[S_NAME])
+	fetch_begin(id,sh[S_NUM],0)
+	g_FetchStash[id] = true
+}
+
 do_stash(id)
 {
 	new sh[SHIP],i = menu_ship_of(id,sh),answer[128]
-	if(i < 0 || !at_port(id,DOES_DOCK) || !may(id,sh,RIGHT_STASH) || !docked_here(id,sh))
+	if(i < 0 || !at_port(id,DOES_DOCK) || !may(id,sh,RIGHT_STASH))
+		return
+	if(stash_space(sh))
+	{
+		space_stash(id,i)
+		return
+	}
+	if(!docked_here(id,sh))
 		return
 	if(sh[S_COUNT])
 	{
@@ -4048,6 +4188,37 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	st_item(id,item,idnum)
 	st_commit()
 	central_soon(id)
+
+	return 0
+}
+
+// From one of the cells of the hold or a crate to another: both cells are written in one step
+public ARP_BoxMove(id,ent,from,to,num)
+{
+	new ship = box_ship(ent),i = ship_find(ship),sh[SHIP]
+	if(i < 0)
+		return 0
+
+	ArrayGetArray(g_Ships,i,sh)
+	if(!g_StKnown[id] || !(rights_of(id,sh) & RIGHT_CARGO))
+	{
+		say(id,"You may not use the hold and the crates of %s.",sh[S_NAME])
+		return 1
+	}
+
+	new box = pev(ent,pev_iuser3),fitem,fnum,titem,tnum,fname[33],tname[33]
+	box_moved(ent,from,to,num,fitem,fnum,titem,tnum)
+	if(fnum > 0)
+		ARP_GetItemKey(fitem,fname,32)
+	if(tnum > 0)
+		ARP_GetItemKey(titem,tname,32)
+	cargo_set(ship,box,from,fname,fnum)
+	cargo_set(ship,box,to,tname,tnum)
+
+	st_begin()
+	st_cell(ship,box,from,fname,fnum)
+	st_cell(ship,box,to,tname,tnum)
+	st_commit()
 
 	return 0
 }
@@ -5164,6 +5335,22 @@ central_ask(const func[])
 		callfunc_end()
 }
 
+// Before a trip changes the map: every player's character is saved, as ARP_H9Travel does, so that the next map loads what he has now
+players_save()
+{
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_connected(id) && !is_user_bot(id))
+			ARP_SaveUser(id)
+}
+
+// The central books have every player's last save (ARP_H9Central's H9Central_Written); true without central books
+bool:players_written()
+{
+	if(!g_StCentral || !central_begin("H9Central_Written"))
+		return true
+	return callfunc_end() == 1
+}
+
 // A player is sent with the next commit; 0: the marked ships are
 st_central(id)
 {
@@ -5429,6 +5616,8 @@ public H9Ships_In(const n[],const kind[],const name[],const owner[],const ownern
 	clean_text(sh[S_FNAME])
 	sh[S_KIND] = kind_find(sh[S_KINDNAME])
 	sh[S_ORBIT][0] = 0
+	sh[S_WOVER] = 0
+	sh[S_WCOURSE] = 0
 	if(ours)
 	{
 		sh[S_STATE] = n[IN_STATE]
@@ -5454,6 +5643,175 @@ public H9Ships_In(const n[],const kind[],const name[],const owner[],const ownern
 	g_InOurs = ours != 0
 
 	return 1
+}
+
+// ---- the password of a ship's game (arp_h9_ships_password)
+//
+// A player's own game on the map of open space runs his ship, and the crew, guests, squad and those who follow him come in through
+// havoc9.org's relay. Such a game gets a password of its own, 16 letters and digits, new each time a game becomes a ship's: nobody who
+// finds it in a list gets in. ARP_H9Central sends it with the call that opens the relay, and havoc9.org gives it only to those it lets in
+// (h9web arpspace.js, arpfollow.js); their games set it before they connect. The password the game had before comes back as soon as
+// it plays any other map. It is kept in two cvars of the engine's, which outlast a change of map: _h9_shippw, the ship's own, and
+// _h9_shippw_was, the one before. The player of the game himself needs none (the engine lets its own player in).
+ship_password()
+{
+	new map[32],was[64],flags = FCVAR_PROTECTED | FCVAR_UNLOGGED | FCVAR_SPONLY
+	new pw = register_cvar("_h9_shippw","",flags),pwas = register_cvar("_h9_shippw_was","",flags)
+	get_mapname(map,charsmax(map))
+	get_pcvar_string(pw,g_ShipPw,charsmax(g_ShipPw))
+	new bool:ship = equali(map,SH_SPACE) && !is_dedicated_server() && h9_cfg_num("arp_h9_ships_password",0) != 0 && h9_cfg_num("arp_h9_ships",1) != 0
+		&& h9_cfg_num("arp_h9_central",1) != 0 && is_plugin_loaded("ARP_H9Central.amxx",true) >= 0
+	if(ship)
+	{
+		if(!g_ShipPw[0])
+		{
+			get_cvar_string("sv_password",was,charsmax(was))
+			set_pcvar_string(pwas,was)
+			for(new c,r;c < 16;c++)
+			{
+				r = random_num(0,61)
+				g_ShipPw[c] = r < 10 ? '0' + r : r < 36 ? 'a' + r - 10 : 'A' + r - 36
+			}
+			g_ShipPw[16] = 0
+			set_pcvar_string(pw,g_ShipPw)
+		}
+		set_cvar_string("sv_password",g_ShipPw)
+		return
+	}
+	if(g_ShipPw[0])
+	{
+		get_pcvar_string(pwas,was,charsmax(was))
+		set_cvar_string("sv_password",was)
+		set_pcvar_string(pw,"")
+		set_pcvar_string(pwas,"")
+		g_ShipPw[0] = 0
+	}
+}
+
+// A config that runs after the plugins (server.cfg, listenserver.cfg) does not take it away
+ship_password_keep()
+{
+	new pass[24]
+	get_cvar_string("sv_password",pass,charsmax(pass))
+	if(!equal(pass,g_ShipPw))
+		set_cvar_string("sv_password",g_ShipPw)
+}
+
+// ---- where a ship in open space waits or is going (arp_h9_ships_keep_course)
+//
+// The central books keep it with the ship: the place it waits over after a cruise (an adventure of this game, or the server Join random
+// found), or the course of the cruise it is on, with the time that cruise ends and whether its fuel is paid. The game that places the ship
+// in open space again, when somebody boards it from the menu or comes back from an adventure, puts it back there: over that place, with the
+// transporter at the terminal, or on that course, flown on once its pilot is aboard with the time that is left (at least a second).
+
+bool:keep_course()
+	return g_StCentral && p_KeepCourse && get_pcvar_num(p_KeepCourse) != 0
+
+// The cruise of this trip has begun: its course goes into the books
+way_course(num,until)
+{
+	new i = ship_find(num),sh[SHIP],kind,to[32],name[40]
+	if(i < 0 || !keep_course())
+		return
+	if(g_FRandom)
+	{
+		kind = COURSE_RANDOM
+		copy(to,charsmax(to),g_FRandAddr)
+		copy(name,charsmax(name),g_FRandName)
+	}
+	else if(g_FNet)
+	{
+		kind = g_NetWay == NET_HOLD ? COURSE_NET_ORBIT : g_NetWay == NET_DOWN ? COURSE_NET_DOWN : COURSE_NET_LAND
+		copy(to,charsmax(to),g_NetTo)
+		copy(name,charsmax(name),g_NetName)
+	}
+	else if(g_FDest >= 0 && g_FDest < ArraySize(g_Dests))
+	{
+		new d[DEST]
+		ArrayGetArray(g_Dests,g_FDest,d)
+		kind = d[D_ADV] ? COURSE_ADV : COURSE_PORT
+		copy(to,charsmax(to),d[D_MAP])
+		copy(name,charsmax(name),d[D_TITLE])
+	}
+	if(!kind || !to[0])
+		return
+
+	ArrayGetArray(g_Ships,i,sh)
+	sh[S_WOVER] = 0
+	sh[S_WCOURSE] = kind
+	sh[S_WUNTIL] = until
+	sh[S_WPAID] = g_FPaid ? 1 : 0
+	copy(sh[S_WTO],charsmax(sh[S_WTO]),to)
+	copy(sh[S_WNAME],charsmax(sh[S_WNAME]),name[0] ? name : to)
+	ArraySetArray(g_Ships,i,sh)
+	st_begin()
+	st_ship(i)
+	st_commit()
+}
+
+// The cruise stopped: the ship waits in open space with no course
+way_clear(i,bool:write)
+{
+	if(ArrayGetCell(g_Ships,i,S_WCOURSE) == 0 && ArrayGetCell(g_Ships,i,S_WOVER) == 0)
+		return
+	ArraySetCell(g_Ships,i,0,S_WOVER)
+	ArraySetCell(g_Ships,i,0,S_WCOURSE)
+	if(!write || !keep_course())
+		return
+	st_begin()
+	st_ship(i)
+	st_commit()
+}
+
+// The ship is placed in this game's open space: back over the place it waited at, or on its course
+way_restore(i)
+{
+	new sh[SHIP],now = get_systime()
+	ArrayGetArray(g_Ships,i,sh)
+	if(!keep_course() || !in_space(sh) || !sh[S_WTO][0])
+		return
+	if(sh[S_WOVER] == OVER_ADV || sh[S_WOVER] == OVER_SRV)
+	{
+		g_OverShip = sh[S_NUM]
+		g_OverKind = sh[S_WOVER]
+		copy(g_OverTo,charsmax(g_OverTo),sh[S_WTO])
+		copy(g_OverName,charsmax(g_OverName),sh[S_WNAME])
+		log_amx("[ARP] ships: ship %d waits over %s again (%s)",sh[S_NUM],g_OverName,g_OverTo)
+		return
+	}
+	if(sh[S_WCOURSE] < COURSE_PORT || sh[S_WCOURSE] > COURSE_NET_DOWN || g_CKind || g_FShip)
+		return
+	g_CShip = sh[S_NUM]
+	g_CKind = sh[S_WCOURSE]
+	g_CTo[0] = 0
+	g_CAddr[0] = 0
+	if(g_CKind <= COURSE_ADV)
+		copy(g_CTo,charsmax(g_CTo),sh[S_WTO])
+	else
+		copy(g_CAddr,charsmax(g_CAddr),sh[S_WTO])
+	copy(g_CName,charsmax(g_CName),sh[S_WNAME])
+	g_CPilot[0] = 0
+	g_CEnd = now + COURSE_WAIT
+	g_CLeft = max(1,sh[S_WUNTIL] - now)
+	g_CPaid = sh[S_WPAID] != 0
+	log_amx("[ARP] ships: ship %d is on its course to %s again, %d seconds left",sh[S_NUM],g_CName,g_CLeft)
+}
+
+// What the database says of the ship that is coming in: where it waits, or is going (ARP_H9Central, the field way)
+public H9Ships_InWay(over,course,until,paid,const to[],const name[])
+{
+	new i = g_InNum && g_InOurs ? ship_any(g_InNum) : -1,sh[SHIP]
+	if(i < 0)
+		return
+	ArrayGetArray(g_Ships,i,sh)
+	sh[S_WOVER] = over == OVER_ADV || over == OVER_SRV ? over : 0
+	sh[S_WCOURSE] = sh[S_WOVER] || course < COURSE_PORT || course > COURSE_NET_DOWN ? 0 : course
+	sh[S_WUNTIL] = until
+	sh[S_WPAID] = paid ? 1 : 0
+	copy(sh[S_WTO],charsmax(sh[S_WTO]),to)
+	copy(sh[S_WNAME],charsmax(sh[S_WNAME]),name)
+	clean_text(sh[S_WNAME])
+	ArraySetArray(g_Ships,i,sh)
 }
 
 // The ship that is coming in is in orbit of that server. here: of this one
@@ -5741,6 +6099,24 @@ public H9Ships_Json(i)
 	if(!in_space(sh))
 		sh[S_ORBIT][0] = 0
 	j_str(sh[S_ORBIT])
+	if(keep_course())
+	{
+		j_raw(",^"way^":")
+		if(!in_space(sh) || (!sh[S_WOVER] && !sh[S_WCOURSE]))
+			j_raw("null")
+		else
+		{
+			if(sh[S_WOVER])
+				j_raw("{^"over^":%d",sh[S_WOVER])
+			else
+				j_raw("{^"course^":%d,^"until^":%d,^"paid^":%s",sh[S_WCOURSE],max(sh[S_WUNTIL],0),sh[S_WPAID] ? "true" : "false")
+			j_raw(",^"to^":")
+			j_str(sh[S_WTO])
+			j_raw(",^"name^":")
+			j_str(sh[S_WNAME])
+			j_raw("}")
+		}
+	}
 	j_raw(",^"deed^":%d,^"state^":%d,^"bay^":%d,^"fuel^":%d,^"due^":%d,^"price^":%d,^"empty^":%d,^"law^":%d",sh[S_DEED],sh[S_STATE],max(sh[S_BAY],0),max(sh[S_FUEL],0),max(sh[S_DUE],0),max(sh[S_PRICE],0),max(sh[S_EMPTY],0),sh[S_LAW])
 	if(sh[S_STATE] == STATE_GONE && sh[S_CREDIT] > 0 && sh[S_OWNER][0])
 		j_raw(",^"credit^":%d",sh[S_CREDIT])
@@ -6018,6 +6394,8 @@ menu_far(id,i)
 	{
 		if(orbit_waits(id,sh))
 			menu_row(id,A_BEAM,0,"Beam up")
+		if(far_stash(id,sh))
+			menu_row(id,!g_Fetch[id] ? A_FAR_STASH : A_NONE,0,"Stash it")
 		if((rights_of(id,sh) & RIGHT_STASH) || claimable(id,sh))
 			menu_row(id,sh[S_FSTATE] == STATE_DOCKED && !g_Fetch[id] ? A_FETCH : A_NONE,0,"Recall it  $%d",max(0,get_pcvar_num(p_RecallFee)))
 	}
@@ -6175,6 +6553,7 @@ fetch_begin(id,num,fee)
 	new now = get_systime()
 	g_Fetch[id] = num
 	g_FetchFee[id] = fee
+	g_FetchStash[id] = false
 	g_FetchEnd[id] = now + (fee ? 600 : 100)
 	fetch_ask(id,now)
 }
@@ -6250,6 +6629,15 @@ public H9Ships_Claimed(id,num,code)
 	}
 
 	g_Fetch[id] = 0
+	if(g_FetchStash[id])
+	{
+		g_FetchStash[id] = false
+		if(sh[S_STATE] == STATE_DOCKED && equali(sh[S_MAP],SH_SPACE) && at_port(id,DOES_DOCK) && may(id,sh,RIGHT_STASH))
+		{
+			space_stash(id,i)
+			return
+		}
+	}
 	if(fee && (sh[S_STATE] == STATE_STASHED || sh[S_STATE] == STATE_DOCKED))
 	{
 		fetch_pay(id,i)
@@ -6658,6 +7046,13 @@ at_terminal(id,sh[SHIP])
 trip_fuel()
 	return max(0,get_pcvar_num(p_TripFuel))
 
+// a trip to open space alone (arp_h9_ships_space_fuel; -1: trip_fuel)
+space_fuel()
+{
+	new f = get_pcvar_num(p_SpaceFuel)
+	return f >= 0 ? f : trip_fuel()
+}
+
 // What the way to that server takes: nothing when the ship is in its orbit
 net_fuel(const sh[SHIP],const to[])
 {
@@ -6668,7 +7063,11 @@ net_fuel(const sh[SHIP],const to[])
 }
 
 net_fuel_of(const sh[SHIP],const to[])
+{
+	if(equal(to,SH_SPACE))
+		return space_fuel()
 	return sh[S_ORBIT][0] && in_space(sh) && equal(sh[S_ORBIT],to) ? 0 : trip_fuel()
+}
 
 menu_fly(id)
 {
@@ -6707,7 +7106,7 @@ menu_fly(id)
 	else if(!fuel)
 		menu_line("\rThere is not enough fuel for a trip.")
 	claim_line(sh)
-	new bool:go = may_fly && sh[S_STATE] == STATE_DOCKED && !sh[S_COUNT] && !g_FShip
+	new bool:go = may_fly && sh[S_STATE] == STATE_DOCKED && !sh[S_COUNT] && !g_FShip,bool:sfuel = sh[S_FUEL] >= space_fuel()
 	menu_gap()
 	if(net)
 	{
@@ -6715,16 +7114,16 @@ menu_fly(id)
 			menu_row(id,sh[S_STATE] == STATE_DOCKED && !sh[S_COUNT] && !g_FShip ? A_DOWN : A_NONE,0,"Beam down to %s",sh[S_ONAME])
 		menu_row(id,go && (fuel || over) ? A_NET : A_NONE,0,"Fly to another server")
 		if(!maps && !space)
-			menu_row(id,go && fuel ? A_NET_SPACE : A_NONE,0,"Fly to open space")
+			menu_row(id,go && sfuel ? A_NET_SPACE : A_NONE,0,"Fly to open space")
 	}
 	if(maps || net)
 		menu_row(id,go ? A_FLY_RANDOM : A_NONE,0,"Join random adventure")
 	if(maps || !net)
 	{
 		go = go && maps
-		menu_row(id,go && fuel ? A_FLY_LIST : A_NONE,0,"Fly to a port")
+		menu_row(id,go && fuel ? A_FLY_LIST : A_NONE,0,"Fly to a port%s",own_game() ? " in your own game" : "")
 		if(!space)
-			menu_row(id,go && fuel ? A_FLY_SPACE : A_NONE,0,"Fly to open space")
+			menu_row(id,go && sfuel ? A_FLY_SPACE : A_NONE,0,"Fly to open space")
 		menu_row(id,go && fuel ? A_FLY_LIST : A_NONE,1,"Fly to an adventure")
 		if(space && !fuel)
 			menu_row(id,go ? A_FLY_LIST : A_NONE,2,"Call a tow to a port  $%d",tow_fee(id))
@@ -6737,6 +7136,10 @@ menu_fly(id)
 		menu_row(id,A_CLAIM,0,"Claim this ship")
 	menu_show(id,"arpship.fly","Ship terminal")
 }
+
+// arp_h9_ships_own_game: a port of this game is a map of the player's own game, not a server that is open, and the terminal says so
+bool:own_game()
+	return p_OwnGame && get_pcvar_num(p_OwnGame) != 0 && !is_dedicated_server()
 
 // A tow costs what a recall does, and takes what he has when that is less: nobody is left in space
 tow_fee(id)
@@ -6752,9 +7155,10 @@ trip_people(ent,&other)
 		pev(ent,pev_absmin,lo)
 		pev(ent,pev_absmax,hi)
 	}
+	// people only: the citizens and soldiers of a game (bots) go with any map change and are not counted
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
-		if(!is_user_connected(id) || is_user_hltv(id))
+		if(!is_user_connected(id) || is_user_hltv(id) || is_user_bot(id))
 			continue
 		if(ent && is_user_alive(id) && inside(id,lo,hi))
 			n++
@@ -6978,7 +7382,7 @@ random_trip(id,i,const sh[SHIP])
 	g_FGo = 0
 	ArraySetCell(g_Ships,i,WHY_FLY,S_WHY)
 	ArraySetCell(g_Ships,i,g_FAt,S_COUNT)
-	ship_news(sh,"%s (owner: %s) leaves for %s in %d seconds.",sh[S_NAME],sh[S_OWNERNAME],g_FRandName,wait)
+	ship_news_away(sh,"%s (owner: %s) leaves for %s in %d seconds.",sh[S_NAME],sh[S_OWNERNAME],g_FRandName,wait)
 	g_RAddr[id][0] = 0
 }
 
@@ -7019,13 +7423,19 @@ menu_fly_yes(id)
 	new n = trip_people(sh[S_ENT],other)
 	menu_begin(id,sh[S_NAME])
 	menu_line("To: %s",title)
+	if(g_MDest[id] >= 0 && !d[D_ADV] && own_game())
+	{
+		menu_line("\rNo server is open for it: the landing loads %s in your own game.",title)
+		if(net_on())
+			menu_line("Fly to another server lands at a server that is open, and names it.")
+	}
 	if(g_MWay[id] == 2)
 		menu_line("The tow costs $%d.",tow_fee(id))
 	else
-		menu_line("Fuel: %d of the %d in the tank",trip_fuel(),sh[S_FUEL])
+		menu_line("Fuel: %d of the %d in the tank",g_MDest[id] < 0 ? space_fuel() : trip_fuel(),sh[S_FUEL])
 	menu_line("Aboard: %d",n)
 	if(other)
-		menu_line("\r%d %s not aboard. This game changes its map for them too.",other,other == 1 ? "is" : "are")
+		menu_line("\r%d other player%s in this game %s not aboard: the landing changes the map for everyone in it.",other,other == 1 ? "" : "s",other == 1 ? "is" : "are")
 	if(d[D_ADV] && cruise_secs() > 0)
 		menu_line("It flies through open space (%d s) and waits over it: the transporter takes you down.",cruise_secs())
 	else if(d[D_ADV])
@@ -7055,9 +7465,10 @@ do_fly(id)
 	}
 
 	g_FTow = g_MWay[id] == 2
-	if(g_FTow ? !in_space(sh) : sh[S_FUEL] < trip_fuel())
+	new need = g_MDest[id] < 0 ? space_fuel() : trip_fuel()
+	if(g_FTow ? !in_space(sh) : sh[S_FUEL] < need)
 	{
-		say(id,"A trip takes %d fuel. %s has %d.",trip_fuel(),sh[S_NAME],sh[S_FUEL])
+		say(id,"A trip takes %d fuel. %s has %d.",need,sh[S_NAME],sh[S_FUEL])
 		return
 	}
 
@@ -7097,7 +7508,7 @@ do_fly(id)
 	g_FNet = false
 	ArraySetCell(g_Ships,i,WHY_FLY,S_WHY)
 	ArraySetCell(g_Ships,i,g_FAt,S_COUNT)
-	ship_news(sh,"%s (owner: %s) leaves for %s in %d seconds.",sh[S_NAME],sh[S_OWNERNAME],title,wait)
+	ship_news_away(sh,"%s (owner: %s) leaves for %s in %d seconds.",sh[S_NAME],sh[S_OWNERNAME],title,wait)
 }
 
 // Where the ship itself goes on this trip: g_FMap and g_FBay. False: there is no place for it
@@ -7132,7 +7543,7 @@ do_fly_stop(id)
 // The trip does not take place
 trip_off(const why[])
 {
-	new i = ship_find(g_FShip),answer[128],sh[SHIP],bool:cruised = g_FCruise != 0
+	new i = ship_find(g_FShip),sh[SHIP],bool:cruised = g_FCruise != 0
 	net_end()
 	if(i < 0)
 		return
@@ -7141,10 +7552,14 @@ trip_off(const why[])
 	ArraySetCell(g_Ships,i,0,S_COUNT)
 	ArraySetCell(g_Ships,i,0,S_WHY)
 	ArrayGetArray(g_Ships,i,sh)
+	g_FShorter = 0
 	if(cruised)
+	{
 		cruise_end(sh)
+		way_clear(i,true)
+	}
 	if(!g_FUp && sh[S_ENT] && pev_valid(sh[S_ENT]))
-		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d 0",pev(sh[S_ENT],pev_iuser3))
+		engines(sh[S_ENT],pev(sh[S_ENT],pev_iuser3),0,0)
 	stars(0)
 	ship_news(sh,why,sh[S_NAME])
 }
@@ -7160,6 +7575,90 @@ trip_off(const why[])
 
 cruise_secs()
 	return p_Cruise ? max(0,get_pcvar_num(p_Cruise)) : 0
+
+// ---- the engines (arp_h9_ships_sound_reach, arp_h9_ships_shake)
+//
+// With both at their stock values the game DLL plays the engines of h9_ship_engines. Else this plugin does: the DLL only lets the clamps go
+// and stops its own sound, and the loop and the shake come from here. While a ship lands or takes off the DLL plays the engines itself; the
+// loop that this plugin starts with the flight is the one the DLL then makes louder or quieter, and stops, and it keeps this plugin's reach.
+
+// The attenuation of a ship's own sounds: they fade out arp_h9_ships_sound_reach units away. -1.0: the game DLL's own. The games get an
+// attenuation in 64ths: a reach of 64000 or more is none at all, heard all over the map.
+Float:ship_attn()
+{
+	new reach = p_Reach ? get_pcvar_num(p_Reach) : 0
+	if(reach <= 0)
+		return -1.0
+	return reach >= 64000 ? ATTN_NONE : 1000.0 / float(reach)
+}
+
+ship_shake_pct()
+	return p_Shake ? clamp(get_pcvar_num(p_Shake),0,100) : 100
+
+bool:own_engines()
+	return g_ThrustSound && (ship_attn() >= 0.0 || ship_shake_pct() < 100)
+
+// The engines of a ship that stands in a bay, at power 0 to 100 (0 stops them). clamps 1: the pad lets the ship go.
+engines(ent,bay,power,clamps)
+{
+	new answer[128]
+	if(!own_engines() || !ent || !pev_valid(ent))
+	{
+		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d %d",bay,max(power,0),clamps)
+		return
+	}
+	if(clamps || power <= 0)
+		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d 0 %d",bay,clamps)
+	if(power <= 0 || pev(ent,pev_iuser2))
+		return
+	new Float:p = float(min(power,100)) / 100.0
+	ship_roar(ent,0.4 + 0.6 * p,floatround(80.0 + 30.0 * p))
+	ship_shake(ent,(1.0 + 7.0 * p) * float(ship_shake_pct()) / 100.0)
+}
+
+// The engines' loop from the ship, as loud and as high as that: it starts, or the one that plays changes
+ship_roar(ent,Float:vol,pitch)
+{
+	new Float:attn = ship_attn()
+	emit_sound(ent,CHAN_STATIC,THRUST_SOUND,floatclamp(vol,0.0,1.0),attn < 0.0 ? 0.3 : attn,SND_CHANGE_VOL | SND_CHANGE_PITCH,pitch)
+}
+
+// A landing or a take-off (up) has begun (h9_ship_land or h9_ship_launch with seconds): its engines are heard arp_h9_ships_sound_reach far, and its own
+// sound plays once on a channel of its own beside the engines' loop (CHAN_STATIC), as far
+flight_roar(ent,bool:up)
+{
+	if(!ent || !pev_valid(ent))
+		return
+	new Float:attn = ship_attn()
+	if(g_ThrustSound && attn >= 0.0)
+		ship_roar(ent,0.75,88)
+	if(up && g_TakeoffSound)
+		emit_sound(ent,CHAN_VOICE,TAKEOFF_SOUND,1.0,attn < 0.0 ? 0.3 : attn,0,PITCH_NORM)
+	else if(!up && g_LandingSound)
+		emit_sound(ent,CHAN_VOICE,LANDING_SOUND,1.0,attn < 0.0 ? 0.3 : attn,0,PITCH_NORM)
+}
+
+// The hull shakes under everybody near the ship: in full up to SHAKE_FULL units from it, less further out, not at all SHAKE_REACH away
+ship_shake(ent,Float:amplitude)
+{
+	if(amplitude < 0.2)
+		return
+	new Float:lo[3],Float:hi[3],Float:at[3],Float:off[3],Float:part
+	pev(ent,pev_absmin,lo)
+	pev(ent,pev_absmax,hi)
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!is_user_alive(id) || is_user_bot(id))
+			continue
+		pev(id,pev_origin,at)
+		for(new k;k < 3;k++)
+			off[k] = at[k] - floatclamp(at[k],lo[k],hi[k])
+		part = (floatsqroot(off[0] * off[0] + off[1] * off[1] + off[2] * off[2]) - SHAKE_FULL) / (SHAKE_REACH - SHAKE_FULL)
+		part = 1.0 - floatclamp(part,0.0,1.0)
+		if(amplitude * part >= 0.2)
+			jolt(id,amplitude * part,0.6,120.0)
+	}
+}
 
 // whether this trip flies through open space before it does what it is for
 bool:cruising(const sh[SHIP])
@@ -7180,12 +7679,16 @@ cruise_bay(const sh[SHIP])
 
 cruise_begin(const sh[SHIP],const title[],now)
 {
-	new answer[128],secs = cruise_secs()
+	new secs = cruise_secs()
+	if(g_FShorter > 0)
+		secs = min(secs,g_FShorter)
+	g_FShorter = 0
 	g_FCruise = now + secs
 	g_CruiseLen = secs
+	way_course(sh[S_NUM],g_FCruise)
 	if(g_OverShip == sh[S_NUM])
 		g_OverShip = 0
-	ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d 0",cruise_bay(sh),CRUISE_POWER)
+	engines(sh[S_ENT],cruise_bay(sh),CRUISE_POWER,0)
 	stars(100)
 	room_tell(sh,"%s is under way to %s: %d seconds through open space.",sh[S_NAME],title,secs)
 }
@@ -7193,8 +7696,8 @@ cruise_begin(const sh[SHIP],const title[],now)
 // every second of it: the engines go on burning (their sound, and the shake), and whoever is aboard sees how long it still takes
 cruise_tick(const sh[SHIP],const Float:lo[3],const Float:hi[3],const title[],now)
 {
-	new answer[128],text[96],left = g_FCruise - now
-	ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d 0",cruise_bay(sh),CRUISE_POWER)
+	new text[96],left = g_FCruise - now
+	engines(sh[S_ENT],cruise_bay(sh),CRUISE_POWER,0)
 	stars(100)
 	formatex(text,charsmax(text),"Under way to %s^n%d s",title,left)
 	for(new id = 1;id <= MAX_PLAYERS;id++)
@@ -7205,17 +7708,17 @@ cruise_tick(const sh[SHIP],const Float:lo[3],const Float:hi[3],const title[],now
 // The end of it, or a stop: the thrusters cut out with a thump through the hull, everybody on the map feels the jolt, and the stars slow down
 cruise_end(const sh[SHIP])
 {
-	new answer[128]
+	new Float:attn = ship_attn(),Float:amplitude = 14.0 * float(ship_shake_pct()) / 100.0
 	if(sh[S_ENT] && pev_valid(sh[S_ENT]))
 	{
-		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d 0",cruise_bay(sh))
+		engines(sh[S_ENT],cruise_bay(sh),0,0)
 		if(g_CutSound)
-			emit_sound(sh[S_ENT],CHAN_ITEM,CUT_SOUND,1.0,0.3,0,PITCH_NORM)
+			emit_sound(sh[S_ENT],CHAN_ITEM,CUT_SOUND,1.0,attn < 0.0 ? 0.3 : attn,0,PITCH_NORM)
 	}
 	stars(0)
 	for(new id = 1;id <= MAX_PLAYERS;id++)
-		if(is_user_alive(id) && !is_user_bot(id))
-			jolt(id,14.0,1.3,170.0)
+		if(is_user_alive(id) && !is_user_bot(id) && amplitude >= 0.2)
+			jolt(id,amplitude,1.3,170.0)
 }
 
 jolt(id,Float:amplitude,Float:seconds,Float:frequency)
@@ -7265,6 +7768,10 @@ over_set(i,kind,const to[],const name[])
 	if(!g_FPaid)
 		sh[S_FUEL] = max(0,sh[S_FUEL] - trip_fuel())
 	sh[S_IDLE] = 0
+	sh[S_WOVER] = kind
+	sh[S_WCOURSE] = 0
+	copy(sh[S_WTO],charsmax(sh[S_WTO]),to)
+	copy(sh[S_WNAME],charsmax(sh[S_WNAME]),name)
 	ArraySetArray(g_Ships,i,sh)
 	formatex(text,charsmax(text),"flew through open space to %s",name)
 	st_begin()
@@ -7456,6 +7963,8 @@ course_tick(now)
 	if(!g_Space || now > g_CEnd)
 	{
 		g_CKind = 0
+		g_CLeft = 0
+		g_CPaid = true
 		return
 	}
 	if(g_FShip || !g_Placed)
@@ -7478,8 +7987,12 @@ course_tick(now)
 
 course_start(i,const sh[SHIP],pilot,now)
 {
+	new left = g_CLeft,bool:paid = g_CPaid
+	g_CLeft = 0
+	g_CPaid = true
 	net_end()
-	g_FPaid = true
+	g_FPaid = paid
+	g_FShorter = left
 	g_FTow = false
 	g_FUp = false
 	if(g_CKind == COURSE_RANDOM)
@@ -7571,14 +8084,14 @@ slow_begin(const sh[SHIP],now)
 
 slow_tick()
 {
-	new answer[128],sh[SHIP],i = ship_find(g_SlowShip)
+	new sh[SHIP],i = ship_find(g_SlowShip)
 	g_Slow--
 	if(i >= 0)
 		ArrayGetArray(g_Ships,i,sh)
 	if(i < 0 || !sh[S_ENT] || !pev_valid(sh[S_ENT]))
 		g_Slow = 0
 	else
-		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d %d",pev(sh[S_ENT],pev_iuser3),g_Slow * 85 / SLOW_SECONDS,!g_Slow && !g_Space ? 1 : 0)
+		engines(sh[S_ENT],pev(sh[S_ENT],pev_iuser3),g_Slow * 85 / SLOW_SECONDS,!g_Slow && !g_Space ? 1 : 0)
 	stars(g_Slow * 85 / SLOW_SECONDS)
 }
 
@@ -7640,7 +8153,7 @@ trip_leave(now)
 		return
 	}
 
-	new i = ship_find(g_FShip),sh[SHIP],answer[128],title[64],pilot = find_player("k",g_FPilot)
+	new i = ship_find(g_FShip),sh[SHIP],title[64],pilot = find_player("k",g_FPilot)
 	if(i < 0)
 	{
 		net_end()
@@ -7652,9 +8165,11 @@ trip_leave(now)
 	if(g_FGo)
 	{
 		new bool:wrote = g_StCentral ? !sh[S_DIRTY] && !sh[S_SENT] : !g_StOut && !sh[S_RESAVE]
+		// the players' last saves are in the central books, or have had all but two seconds of the wait (a slow site does not keep the ship)
+		new bool:players = players_written() || now - g_FGo >= TRIP_WAIT - 2
 		if(g_FLeft ? now - g_FLeft >= TRIP_WAIT : now - g_FGo >= TRIP_WAIT || (!g_StCentral && sh[S_RESAVE]))
 			trip_back(i,pilot)
-		else if(wrote && !g_FLeft)
+		else if(wrote && players && !g_FLeft)
 		{
 			g_FLeft = now
 			trip_write(sh)
@@ -7684,9 +8199,8 @@ trip_leave(now)
 		else
 		{
 			g_FGo = now
-			g_FLeft = now
+			players_save()
 			trip_write(sh)
-			server_cmd("changelevel %s",g_FTo)
 		}
 		return
 	}
@@ -7707,15 +8221,24 @@ trip_leave(now)
 	{
 		if(g_SlowShip == sh[S_NUM])
 			g_Slow = 0
-		ship_cmd(answer,charsmax(answer),"h9_ship_engines %d %d %d",sh[S_BAY],clamp(100 - left * 14,15,100),left == 5 && !g_Space ? 1 : 0)
+		engines(sh[S_ENT],sh[S_BAY],clamp(100 - left * 14,15,100),left == 5 && !g_Space ? 1 : 0)
 		stars(clamp(100 - left * 14,15,100))
 	}
 	if(left > 0)
 	{
+		// the bar runs down from the countdown's first second
+		static seenAt,length
+		if(seenAt != g_FAt)
+		{
+			seenAt = g_FAt
+			length = max(1,left)
+		}
+		new text[128]
+		formatex(text,charsmax(text),beam ? "Beaming down to %s^n%d s: stay aboard to come along" : "Leaving for %s^n%d s: stay aboard to come along",beam && g_FNet ? g_NetName : title,left)
 		for(new id = 1;id <= MAX_PLAYERS;id++)
 			if(is_user_alive(id) && inside(id,lo,hi))
 			{
-				client_print(id,print_center,beam ? "Beaming down to %s in %d^nStay aboard to come along" : "Leaving for %s in %d^nStay aboard to come along",beam && g_FNet ? g_NetName : title,left)
+				h9vgui_notice_bar(id,"ship.leave",text,left * 1000 / length,1.6,200,160,255,-1.0,0.3)
 				if(beam)
 					beam_fx(id,left)
 			}
@@ -7755,7 +8278,7 @@ trip_leave(now)
 // The countdown is over: the books say where the ship is going
 trip_go(i,pilot,now)
 {
-	new sh[SHIP],bank,wallet,fee,fuel = g_FTow || g_FPaid ? 0 : trip_fuel(),text[96]
+	new sh[SHIP],bank,wallet,fee,fuel = g_FTow || g_FPaid ? 0 : equal(g_FTo,SH_SPACE) && !g_FCourseKind && !g_FRandom ? space_fuel() : trip_fuel(),text[96]
 	ArrayGetArray(g_Ships,i,sh)
 	if(sh[S_FUEL] < fuel || !trip_place(sh))
 	{
@@ -7780,6 +8303,11 @@ trip_go(i,pilot,now)
 	sh[S_FUEL] -= fuel
 	sh[S_IDLE] = 0
 	sh[S_EMPTY] = 0
+	if(!g_FOverDown)
+	{
+		sh[S_WOVER] = 0
+		sh[S_WCOURSE] = 0
+	}
 	ArraySetArray(g_Ships,i,sh)
 
 	formatex(text,charsmax(text),"%s from %s to %s",g_FTow ? "towed" : "flew",g_FOldMap,g_FTo)
@@ -7796,6 +8324,20 @@ trip_go(i,pilot,now)
 	}
 	g_FGo = now
 	g_FLeft = 0
+	players_save()
+
+	if(own_game() && g_FDest >= 0 && !g_FOverDown)
+	{
+		new d[DEST]
+		ArrayGetArray(g_Dests,g_FDest,d)
+		if(!d[D_ADV])
+			for(new id = 1;id <= MAX_PLAYERS;id++)
+				if(is_user_connected(id) && !is_user_bot(id))
+				{
+					say(id,"%s lands at %s in your own game: no server is open for it, so this game loads it.",sh[S_NAME],d[D_TITLE])
+					client_print(id,print_center,"Landing at %s^nin your own game",d[D_TITLE])
+				}
+	}
 }
 
 // The books could not be written, or the map did not change: everything is as it was before
@@ -8643,7 +9185,7 @@ menu_net_space(id)
 
 	menu_begin(id,sh[S_NAME])
 	menu_line("To: open space")
-	menu_line("Fuel: %d of the %d in the tank",trip_fuel(),sh[S_FUEL])
+	menu_line("Fuel: %d of the %d in the tank",space_fuel(),sh[S_FUEL])
 	menu_line("Aboard: %d. The ship goes on in your own game,",trip_people(sh[S_ENT],other))
 	menu_line("and everybody aboard comes along.")
 	menu_gap()
@@ -8668,7 +9210,7 @@ net_begin(id,const to[],const name[],way)
 	}
 	if(sh[S_FUEL] < net_fuel(sh,to))
 	{
-		say(id,"A trip takes %d fuel. %s has %d.",trip_fuel(),sh[S_NAME],sh[S_FUEL])
+		say(id,"A trip takes %d fuel. %s has %d.",net_fuel(sh,to),sh[S_NAME],sh[S_FUEL])
 		return
 	}
 
@@ -8689,7 +9231,7 @@ net_begin(id,const to[],const name[],way)
 	if(beam)
 		room_tell(sh,"Everybody aboard %s beams down to %s in %d seconds. The ship waits in orbit.",sh[S_NAME],g_NetName,wait)
 	else
-		ship_news(sh,"%s (owner: %s) leaves for %s in %d seconds.",sh[S_NAME],sh[S_OWNERNAME],title,wait)
+		ship_news_away(sh,"%s (owner: %s) leaves for %s in %d seconds.",sh[S_NAME],sh[S_OWNERNAME],title,wait)
 }
 
 // ---- the departure
@@ -8701,6 +9243,8 @@ orbit_enter(i)
 	ArrayGetArray(g_Ships,i,sh)
 	sh[S_FUEL] -= net_fuel(sh,g_NetTo)
 	orbit_set(sh,g_NetTo,g_NetName,0)
+	sh[S_WOVER] = 0
+	sh[S_WCOURSE] = 0
 	ArraySetArray(g_Ships,i,sh)
 
 	formatex(text,charsmax(text),"went into orbit of %s",g_NetTo)
@@ -8959,6 +9503,8 @@ net_leave(now)
 	if(aboard(g_FEnt))
 		ship_cmd(answer,charsmax(answer),"h9_ship_clear %d",g_FBay)
 	ship_cmd(answer,charsmax(answer),"h9_ship_launch %d %d",g_FBay,g_Space || gone > wait + 20 ? 0 : max(1,get_pcvar_num(p_Flight)))
+	if(equal(answer,"ok",2) && !g_Space && gone <= wait + 20)
+		flight_roar(g_FEnt,true)
 	if(equal(answer,"ok",2) || equal(answer,"noship") || gone > wait + 60)
 		net_end()
 }

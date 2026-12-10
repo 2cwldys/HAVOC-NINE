@@ -5,7 +5,8 @@
  * will be when the move is done. It can write both sides in one step then, and refuse. Items are the core's item numbers, which are this map's: what is stored
  * is their names.
  *
- * A player with the inventory window has the container beside his own cells and drags things across. For a game without it ARP_BoxMenu asks the plugin for a menu.
+ * A player with the inventory window has the container beside his own cells and drags things across, and from one of its cells to another (ARP_BoxMove). For a game
+ * without it ARP_BoxMenu asks the plugin for a menu.
  *
  * The library is "arp_inventory". A plugin that should load without it filters these natives and asks LibraryExists first.
  */
@@ -47,3 +48,38 @@ forward ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 
 // The use key on a container, for a game without the window
 forward ARP_BoxMenu(id,ent)
+
+// Before num of the cell from go onto the cell to of the same container: into an empty cell or onto one of the same kind, or the two cells swap (num is all of from
+// then). The player's own items do not change. Return 1 to refuse; nothing else comes between a return of 0 and the move. box_moved says what both cells will hold.
+// A plugin without this forward keeps no move: the container shows it until the plugin fills the cells again.
+forward ARP_BoxMove(id,ent,from,to,num)
+
+// In ARP_BoxMove: the item and the count of the two cells when the move is done (an empty cell is 0 and 0)
+stock box_moved(ent,from,to,num,&fitem,&fnum,&titem,&tnum)
+{
+	fitem = 0
+	fnum = 0
+	titem = 0
+	tnum = 0
+	ARP_BoxGet(ent,from,fitem,fnum)
+	ARP_BoxGet(ent,to,titem,tnum)
+
+	if(tnum < 1 || titem == fitem)
+	{
+		titem = fitem
+		tnum = max(tnum,0) + num
+		fnum -= num
+		if(fnum < 1)
+		{
+			fitem = 0
+			fnum = 0
+		}
+		return
+	}
+
+	new item = fitem,n = fnum
+	fitem = titem
+	fnum = tnum
+	titem = item
+	tnum = n
+}

@@ -9,6 +9,7 @@
 #include <ApolloRP_H9Cover>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
+#include <ApolloRP_H9Cfg>
 
 // H9: ARP_Uniforms -- uniforms as items (docs\ARP_UNIFORMS.txt). A uniform is an ARP item a player puts on: using it opens a picker of the models of its list,
 // grouped by base model, then a small menu of that base's variants (Clean, Dust, Soot, ...). The model he picks is put on him through ARP_ForceModel, which keeps it
@@ -61,6 +62,11 @@ new p_Disguise
 new p_Hide
 new p_Custom
 new p_CustomBlock
+new p_Sounds                                     // arp_h9_uniform_sounds: a uniform is heard going on and coming off
+new bool:g_SoundsOk                              // both sounds precached
+new bool:g_DiedIn[MAX_PLAYERS + 1]               // the uniform went into his body as he died: it comes off unheard when he is back
+new const g_SndOn[] = "h9/uniform_on.wav"
+new const g_SndOff[] = "h9/uniform_off.wav"
 
 new bool:g_HaveForce
 new bool:g_Loaded
@@ -136,7 +142,29 @@ public uni_native_filter(const name[],index,trap)
 }
 
 public plugin_precache()
+{
 	arpvgui_precache()
+	new path[64]
+	formatex(path,charsmax(path),"sound/%s",g_SndOff)
+	if(h9_cfg_num("arp_h9_uniform_sounds",0) && file_exists(path))
+	{
+		formatex(path,charsmax(path),"sound/%s",g_SndOn)
+		if(file_exists(path))
+		{
+			precache_sound(g_SndOn)
+			precache_sound(g_SndOff)
+			g_SoundsOk = true
+		}
+	}
+}
+
+// a uniform going on (on) or coming off, heard by him and those near him
+uni_sound(id,bool:on)
+{
+	if(!g_SoundsOk || !p_Sounds || !get_pcvar_num(p_Sounds) || !is_user_alive(id))
+		return
+	emit_sound(id,CHAN_ITEM,on ? g_SndOn : g_SndOff,0.8,ATTN_NORM,0,PITCH_NORM)
+}
 
 public ARP_Init()
 {
@@ -146,6 +174,8 @@ public ARP_Init()
 	p_Disguise = register_cvar("arp_h9_uniforms_disguise","0")
 	p_Hide = register_cvar("arp_h9_uniforms_hide","1")
 	p_Custom = register_cvar("arp_h9_uniforms_custom","0")
+	// arp_h9_uniform_sounds 1: a uniform is heard going on and coming off (sound/h9/uniform_on.wav, uniform_off.wav; read at map load for the precache)
+	p_Sounds = register_cvar("arp_h9_uniform_sounds","0")
 	p_CustomBlock = register_cvar("arp_h9_uniforms_custom_block","")
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
@@ -269,6 +299,12 @@ uni_leaving(id,itemid,num)
 	new u = g_Worn[id] - 1
 	if(g_UItem[u] != itemid || ARP_GetUserItemNum(id,itemid) > num)
 		return
+	// the uniform that went into his body as he died: his body keeps the look he died in, and it comes off when he is back (the tick)
+	if(!is_user_alive(id))
+	{
+		g_DiedIn[id] = true
+		return
+	}
 
 	uni_off(id)
 	client_print(id,print_chat,"[ARP] You take off the %s.",g_UName[u])
@@ -770,6 +806,8 @@ uni_wear(id,u,m,bool:quiet)
 			client_print(id,print_chat,"[ARP] The %s cannot be worn now.",g_UName[u])
 		return 0
 	}
+	if(!quiet)
+		uni_sound(id,true)
 
 	g_Worn[id] = u + 1
 	g_Cover[id] = true
@@ -866,6 +904,10 @@ uni_off(id)
 	if(!g_Worn[id])
 		return 0
 
+	if(g_DiedIn[id])
+		g_DiedIn[id] = false
+	else
+		uni_sound(id,false)
 	g_Worn[id] = 0
 	g_Cover[id] = false
 	g_WornModel[id][0] = 0
@@ -994,6 +1036,8 @@ uni_wear_custom(id,u,const model[],bool:quiet)
 			client_print(id,print_chat,"[ARP] The %s cannot be worn now.",g_UName[u])
 		return 0
 	}
+	if(!quiet)
+		uni_sound(id,true)
 
 	g_Worn[id] = u + 1
 	g_Cover[id] = false
@@ -1369,8 +1413,9 @@ public uni_tick()
 				uni_off(id)
 				client_print(id,print_chat,"[ARP] Custom clothing is off now: you take off the %s.",g_UName[u])
 			}
-			else if(ARP_GetUserItemNum(id,g_UItem[u]) < 1)
+			else if(ARP_GetUserItemNum(id,g_UItem[u]) < 1 && is_user_alive(id))
 			{
+				// dead, he keeps it on, so his body is drawn in it: it comes off once he is alive again
 				uni_off(id)
 				client_print(id,print_chat,"[ARP] Your %s leaves you: you take it off.",g_UName[u])
 			}

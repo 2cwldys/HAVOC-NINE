@@ -160,6 +160,7 @@ new p_HoverMessage
 new p_H9ItemHover	// H9: arp_h9_itemhover, 1 gives the look-at line of a dropped item (GetMsg), 0 none
 new p_Toast	// H9: arp_h9_toast, 0 chat as stock, 1 [ARP] chat lines as popups over the crosshair, 2 both (H9_Toast)
 new p_H9NpcReach	// H9: arp_h9_npc_reach, how far the use key reaches any NPC over a counter (0: stock ARP's 100, or what its plugin wrote)
+new p_H9ZoneHint	// H9: arp_h9_zone_hint, 1 names a terminal without a body (a zone NPC) only within the use key's reach, 0 is stock ARP: wherever one is in sight
 new p_H9Plaque	// H9: arp_h9_plaque, 1 says what a property door, an NPC and a player is when it is looked at (GetMsg, H9_Plaque*), 0 is stock ARP's text
 new p_H9Teamplay	// H9: arp_teamplay, 1 asks for team play on a roleplay map: TS's team rules, three teams, a player's team from his job (H9_TeamsPrecache, ARP_TS)
 new p_H9TeamplayOn	// H9: arp_teamplay_on, set by ARP_TS: 1 while TS reports ARP's three teams on this map (H9_TeamsLive)
@@ -256,6 +257,8 @@ new Float:g_PlaqueAt[MAX_PLAYERS + 1]
 
 new g_Time
 new p_H9Payday                 // H9: arp_h9_payday, minutes from one payday to the next; 0 is stock ARP, every 60th pass of ShowHud
+new p_H9PayClock               // H9: arp_h9_payday_clock 1, paydays on the real clock (UTC), the same moment on every server
+new g_H9PayMinute              // H9: the clock's last minute counted (minutes since 1970, UTC)
 new g_H9PayLeft                // H9: minutes to the next payday
 new Float:g_H9PayNext          // H9: when the minute that runs is over
 new g_H9Earned[MAX_PLAYERS + 1] // H9: what a character has earned since the last payday
@@ -1093,6 +1096,9 @@ public plugin_precache()
 	p_AuxType = register_cvar("arp_hud4_type","1")
 	p_Performance = register_cvar("arp_performance","100")
 	p_H9Payday = register_cvar("arp_h9_payday","0")
+	// arp_h9_payday_clock 1: paydays fall on the real clock, every arp_h9_payday minutes counted from midnight UTC, so every server pays at
+	// the same moment and a player who moves between servers or maps keeps the same countdown; 0: each server counts on its own
+	p_H9PayClock = register_cvar("arp_h9_payday_clock","0")
 	new H9Left[8]
 	get_localinfo("h9_payleft",H9Left,7)
 	g_H9PayLeft = str_to_num(H9Left) // the map before this one had so many minutes left
@@ -1122,6 +1128,7 @@ public plugin_precache()
 	// (from the access letters), whether it is locked and whether the player may use it. A game that draws the HUD as panels (arp_hud4_type 2) gets a plaque
 	// panel, every other game the text with an Affiliation line. 0 is stock ARP's text.
 	p_H9Plaque = register_cvar("arp_h9_plaque","1")
+	p_H9ZoneHint = register_cvar("arp_h9_zone_hint","0")
 	// H9: the use key reaches an NPC (a salesman behind his counter) this far, or as far as its own plugin wrote (fuser4), whichever is more; 0: stock ARP
 	p_H9NpcReach = register_cvar("arp_h9_npc_reach","0")
 	p_H9PlaqueLevel = register_cvar("arp_h9_plaque_level","0")
@@ -4431,7 +4438,8 @@ GetMsg(id,Index)
 	new Ent
 	while((Ent = find_ent_by_class(Ent,g_NpcZoneClassname)))
 	{
-		if(!get_entity_distance(id,Ent) || !fm_is_ent_visible(id,Ent))
+		// H9: arp_h9_zone_hint 1: within the reach of the use key (100 units, as the use loop has it), not anywhere in sight
+		if(!get_entity_distance(id,Ent) || (get_pcvar_num(p_H9ZoneHint) && get_entity_distance(id,Ent) > 100) || !fm_is_ent_visible(id,Ent))
 			continue
 		
 		entity_get_string(Ent,EV_SZ_noise1,Name,32)
@@ -8598,6 +8606,22 @@ public H9_PayOut(id)
 // H9: a minute of arp_h9_payday's clock is over: 1, and 2 when it was the last one before a payday
 H9_PayClock(Minutes)
 {
+	// arp_h9_payday_clock 1: the real clock's minutes; a payday where the minutes since 1970 (UTC) divide by arp_h9_payday
+	if(get_pcvar_num(p_H9PayClock))
+	{
+		new Minute = get_systime() / 60
+		g_H9PayLeft = Minutes - (Minute % Minutes)
+		if(!g_H9PayMinute || Minute < g_H9PayMinute || Minute - g_H9PayMinute > 5)
+		{
+			g_H9PayMinute = Minute
+			return 0
+		}
+		if(Minute == g_H9PayMinute)
+			return 0
+		g_H9PayMinute = Minute
+		return Minute % Minutes == 0 ? 2 : 1
+	}
+
 	new Float:Now = get_gametime()
 	// no minute runs yet on this map, or the clock has stood still (arp_h9_payday was 0): a whole minute from now
 	if(g_H9PayNext <= 0.0 || Now > g_H9PayNext + 60.0)

@@ -86,6 +86,7 @@
 // what a name of [doors] says
 #define SD_F_SHUT       1
 #define SD_F_NEVER      2
+#define SD_F_AUTO       4
 
 // registered by ARP_Core, which no include declares
 native ARP_PropertyNum()
@@ -167,6 +168,7 @@ new g_Here[MAX_PLAYERS + 1]
 new g_DoorProp[SD_ENTS]
 new g_DoorFlag[SD_ENTS]
 new g_DoorTurns[SD_ENTS]
+new g_DoorAuto[SD_ENTS]	// 1: the auto-close may shut it (a door of a town's state property, or named by autoclose in [doors])
 new Float:g_DoorShut[SD_ENTS][3]	// a rotating door's angles shut, as the map made it (the auto-close tells it open by them)
 new Float:g_DoorOpenAt[SD_ENTS]	// since when it stands open at rest, 0: it does not (the auto-close)
 new p_AutoClose
@@ -258,8 +260,9 @@ public plugin_init()
 	p_Siege = register_cvar("arp_h9_siege_doors","0")
 	p_Scope = register_cvar("arp_h9_siege_doors_scope","0")
 	p_Close = register_cvar("arp_h9_siege_doors_close","0")
-	// arp_h9_doors_autoclose: the doors of the towns' faction buildings (every cop property, the Lord Minister's rooms too) shut that many seconds after they came to
-	// rest open, unless a living player stands in them; 0: they keep the map's own behaviour (stock)
+	// arp_h9_doors_autoclose: the doors of the towns' state property (the buildings a siege claims: every cop property, the Lord Minister's rooms too) and the doors
+	// siege.ini names with autoclose in [doors] shut that many seconds after they came to rest open, unless a living player stands in them. Every other door
+	// (houses, shops, the map's own) keeps the map's behaviour. 0: none is shut (stock)
 	p_AutoClose = register_cvar("arp_h9_doors_autoclose","0")
 	set_task(1.0,"sd_AutoClose",SD_TASK_BEAT + 1,_,_,"b")
 	p_Holder = register_cvar("arp_h9_holder_doors","0")
@@ -497,14 +500,14 @@ sd_ini_load()
 			}
 			case SD_S_DOORS:
 			{
-				if(equali(Key,"shut") || equali(Key,"never"))
+				if(equali(Key,"shut") || equali(Key,"never") || equali(Key,"autoclose"))
 				{
 					if(Num < 1)
 						log_amx("[SIEGE] siege.ini: %s in [doors] has no value and is ignored",Key)
 					else if(g_ListNum < SD_LIST)
 					{
 						copy(g_ListName[g_ListNum],64,V1)
-						g_ListKind[g_ListNum] = equali(Key,"never") ? SD_F_NEVER : SD_F_SHUT
+						g_ListKind[g_ListNum] = equali(Key,"never") ? SD_F_NEVER : (equali(Key,"autoclose") ? SD_F_AUTO : SD_F_SHUT)
 						g_ListNum++
 					}
 					else
@@ -889,6 +892,7 @@ sd_map_doors(Num,Doors)
 	arrayset(g_DoorProp,0,SD_ENTS)
 	arrayset(g_DoorFlag,0,SD_ENTS)
 	arrayset(g_DoorTurns,0,SD_ENTS)
+	arrayset(g_DoorAuto,0,SD_ENTS)
 
 	new Name[65],Tn[33],Ent,Prop
 
@@ -930,14 +934,25 @@ sd_map_doors(Num,Doors)
 			if(!Tn[0])
 				continue
 
+			// a door named by autoclose needs no property
+			for(new i;i < g_ListNum;i++)
+				if(g_ListKind[i] == SD_F_AUTO && equali(g_ListName[i],Tn))
+				{
+					g_DoorAuto[Ent] = 1
+					g_ListHit[i] = 1
+				}
+
+			g_DoorTurns[Ent] = c
+			entity_get_vector(Ent,EV_VEC_angles,g_DoorShut[Ent])
+			g_DoorOpenAt[Ent] = 0.0
+
 			Prop = ARP_PropertyMatch(Tn,Ent)
 			if(Prop < 1 || Prop > Num)
 				continue
 
 			g_DoorProp[Ent] = Prop
-			g_DoorTurns[Ent] = c
-			entity_get_vector(Ent,EV_VEC_angles,g_DoorShut[Ent])
-			g_DoorOpenAt[Ent] = 0.0
+			if(g_PropFlag[Prop] & SD_F_AUTO)
+				g_DoorAuto[Ent] = 1
 
 			for(new i;i < g_ListNum;i++)
 				if(equali(g_ListName[i],Tn))
@@ -1007,7 +1022,7 @@ sd_report()
 
 	for(new i;i < g_ListNum;i++)
 		if(!g_ListHit[i])
-			log_amx("[SIEGE] siege.ini: [doors] %s '%s' is no door or property of this map",g_ListKind[i] == SD_F_NEVER ? "never" : "shut",g_ListName[i])
+			log_amx("[SIEGE] siege.ini: [doors] %s '%s' is no door or property of this map",g_ListKind[i] == SD_F_NEVER ? "never" : (g_ListKind[i] == SD_F_AUTO ? "autoclose" : "shut"),g_ListName[i])
 
 	for(new r;r < g_RowNum;r++)
 	{
@@ -1266,7 +1281,8 @@ public ARP_H9_SiegeChanged(const town[],on,const why[])
 
 // ---------------------------------------------------------------------------------------------------------------------- the auto-close
 
-// Once a second: a door of a cop property (a faction's building of a town, the Lord Minister's rooms among them) that has stood open at rest for
+// Once a second: a door of a town's state property (a cop property with a town, the Lord Minister's rooms among them) or one named by autoclose in [doors]
+// (never one of a never entry) that has stood open at rest for
 // arp_h9_doors_autoclose seconds, with nobody in it, is used once, which shuts it. A brush door is open when its origin is off its shut place, a rotating one when
 // its angles are off the map's; one still moving waits. A door that shuts by itself first is simply seen shut
 public sd_AutoClose()
@@ -1279,10 +1295,22 @@ public sd_AutoClose()
 	if(!By)
 		return
 
-	new Float:Now = get_gametime(),Float:Org[3],Float:Vel[3],Float:Ang[3],bool:Open
+	new Float:Now = get_gametime(),Float:Org[3],Float:Vel[3],Float:Ang[3],bool:Open,Prop,DoorCls
 	for(new e = 1;e < SD_ENTS;e++)
 	{
-		if(!g_DoorProp[e] || !is_valid_ent(e))
+		if(!is_valid_ent(e))
+			continue
+		Prop = g_DoorProp[e]
+		if(!g_DoorAuto[e])
+		{
+			// the whitelist: a door of a town's state property, the ones a siege claims
+			if(!Prop || g_PropTown[Prop] < 1)
+				continue
+			DoorCls = sd_class(e,Prop)
+			if(DoorCls != SD_C_OPEN && DoorCls != SD_C_SHUT && DoorCls != SD_C_LEAD)
+				continue
+		}
+		else if(Prop && (g_DoorFlag[e] | g_PropFlag[Prop]) & SD_F_NEVER)
 			continue
 
 		entity_get_vector(e,EV_VEC_origin,Org)
