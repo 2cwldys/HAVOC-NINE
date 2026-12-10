@@ -4584,6 +4584,9 @@
                                  its time elsewhere (50: marks and pools 22
                                  seconds, lumps 15). 5 to 100. Saved. H9's
                                  client.dll
+ cl_h9_gore_headgibs <count>    the gibs a burst head throws besides its own
+                                 pieces (8): a skull, bones and meat. 0 none, at
+                                 most 16. Saved. H9's client.dll
  cl_h9_weather 0|1|2             how much falls (2): 0 no rain or snow, 1 a third
                                  of it, 2 all. So for the sand of a sandstorm.
                                  Fog and clouds are the server's and

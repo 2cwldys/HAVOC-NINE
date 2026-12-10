@@ -51,6 +51,7 @@ cvar_t* s_cvGore;
 cvar_t* s_cvLog;  // cl_h9_gore_log 1: every message, every state and where each limb came to rest, in the console
 cvar_t* s_cvInfo; // _h9gore: the server sends H9Gore only to a game that says 1
 cvar_t* s_cvDm;   // cl_h9_gore_dm: the percent of its time the blood lasts on a map of TS's own deathmatch (ts_)
+cvar_t* s_cvHeadGibs; // cl_h9_gore_headgibs: the gibs a burst head throws besides its own pieces, 0 none
 
 const int MAX_LIMBS = 24, MAX_SHELLS = 21, MAX_HOLES = 64, HOLES_EACH = 4, LIMBS_DRAWN = 10;
 const float LIMB_LIFE = 45.0f, LIMB_SINKS = 3.0f, SHELL_LIFE = 30.0f, HOLE_LIFE = 60.0f;
@@ -457,6 +458,23 @@ void ThrowLimb(const Dressed& d, const LimbShape& l, V3 from, V3 dir, float forc
 	m.ent.baseline = m.ent.prevstate = m.ent.curstate;
 }
 
+// A burst head throws Half-Life's gibs too (hgibs.mdl: a skull, bones and meat; agibs.mdl for green blood), cl_h9_gore_headgibs of
+// them, flying out along the blow and bouncing off the world with the sounds of flesh. Nothing for a droid's oil or a bloodless body,
+// nor when the game has no such model
+void HeadGibs(V3 at, V3 dir, float force, int blood)
+{
+	const int count = s_cvHeadGibs != nullptr ? (int)s_cvHeadGibs->value : 0;
+	if (count <= 0 || blood == BLOOD_OIL || blood == BLOOD_NONE)
+		return;
+	int index = 0;
+	if (gEngfuncs.CL_LoadModel(blood == BLOOD_GREEN ? "models/agibs.mdl" : "models/hgibs.mdl", &index) == nullptr || index <= 0)
+		return;
+	const float speed = 120.0f + (force > 400.0f ? 400.0f : force) * 0.5f;
+	float pos[3] = {at.x, at.y, at.z}, size[3] = {10.0f, 10.0f, 10.0f};
+	float vel[3] = {dir.x * speed, dir.y * speed, dir.z * speed + 120.0f};
+	gEngfuncs.pEfxAPI->R_BreakModel(pos, size, vel, 160.0f, 8.0f, count > 16 ? 16 : count, index, BREAK_FLESH);
+}
+
 void BurstHead(const Dressed& d, Info* info, const LimbShape& l, V3 from, V3 dir, float force, int blood, unsigned int seed)
 {
 	Shell shells[SHELLS];
@@ -569,6 +587,7 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 			if (l != nullptr)
 				BurstHead(d, info, *l, from, dir, force, blood, mine);
 			s_show.Pieces(from, dir, force, blood, mine, 9, 1.0f);
+			HeadGibs(from, dir, force, blood);
 			s_host.Sound(SND_BURST, from, 1.0f, 95 + mine % 12);
 		}
 		else if (l != nullptr)
@@ -864,6 +883,7 @@ void H9Gore_Init()
 	s_cvGore = CVAR_CREATE("cl_h9_gore", "2", FCVAR_ARCHIVE); // 0 none, 1 blood only, 2 limbs too
 	s_cvLog = CVAR_CREATE("cl_h9_gore_log", "0", 0);
 	s_cvDm = CVAR_CREATE("cl_h9_gore_dm", "50", FCVAR_ARCHIVE);
+	s_cvHeadGibs = CVAR_CREATE("cl_h9_gore_headgibs", "8", FCVAR_ARCHIVE);
 	s_cvInfo = CVAR_CREATE("_h9gore", Mode() > 0 ? "1" : "0", FCVAR_USERINFO);
 	gEngfuncs.pfnHookUserMsg("H9Gore", MsgFunc_H9Gore);
 	s_show.host = &s_host;
