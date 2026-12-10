@@ -1293,19 +1293,21 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ranks
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 12 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 14 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_ranks` | `0` | 1 live; a character is read at his next join |
 | `arp_h9_ranks_again` | `1440` | The same player's death counts once in this many minutes. |
+| `arp_h9_ranks_boss` | `0` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
 | `arp_h9_ranks_days` | `3` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
-| `arp_h9_ranks_enemy` | `5` | The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. |
+| `arp_h9_ranks_enemy` | `5` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
 | `arp_h9_ranks_fine` | `0` | the percent of his bank that a demotion costs (arp.cfg has 5); 0: none |
 | `arp_h9_ranks_innocent` | `5` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
+| `arp_h9_ranks_mutant` | `0` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
 | `arp_h9_ranks_remove` | `0` | 1: in the menu of the use key on a player (arp_h9_ctxmenu 1) a member of the Republic or the Insurrection can remove one of a lower rank from their side, after one question. |
 | `arp_h9_ranks_removed` | `7` | the days in which the side's recruiters do not take a removed member back; 0: at once |
-| `arp_h9_ranks_soldier` | `1` | The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. |
+| `arp_h9_ranks_soldier` | `1` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
 | `arp_h9_ranks_strikes` | `3` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
 | `arp_h9_ranks_wanted` | `5` | The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. |
 | `arp_h9_ranks_window` | `0` | 1 live, at each use |
@@ -1384,6 +1386,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_stories` | `0` | Stories (ARP_H9Stories): the NPCs and quests made with the dialog maker (docs\MSSCRIPT.txt, 8). |
 | `arp_h9_story_got` | `0` | the answer of arp_h9_story_ask, for the stories' scripts: nothing to set |
 
+#### ARP_H9Stuck
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Stuck.sma`. Config: `arp.cfg`. 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_stuck` | `0` | 1: /stuck (ARP_H9Stuck), for a player who is stuck, inside a property or a wall where his last place was put back: he stands arp_h9_stuck_time seconds in the transporter's light and is then put on a safe place, the nearest free ... |
+| `arp_h9_stuck_combat` | `15` | /stuck: refused this many seconds after he was hurt by somebody or attacked (a player, a bot or a monster; falls and hunger do not count) |
+| `arp_h9_stuck_cooldown` | `300` | /stuck: the seconds after it took him away before it works for him again, kept over a reconnect |
+| `arp_h9_stuck_time` | `30` | /stuck: the seconds he stands in the transporter's light before it takes him. |
+
 #### ARP_H9Switch
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_H9Switch.sma`. Config: `arp.cfg`. 1 cvars.
@@ -1441,7 +1454,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 34 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 35 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1466,6 +1479,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_wanted_again` | `7` | the days until the same killer is paid for the same player again; 0: every time |
 | `arp_h9_wanted_attack` | `1000` | from here on its bots attack on sight; 0: never |
 | `arp_h9_wanted_civil` | `0` | for killing a Proletarian bot in a town the faction holds; 0: it is no crime; arp.cfg has 750 |
+| `arp_h9_wanted_civil_people` | `0` | 1: the same for killing a Proletarian player in a town, unless somebody wanted him when he died (then the killer collects the bounty as ever). |
 | `arp_h9_wanted_crime` | `100` | for each of the other crimes of section 1; 0: they are none; arp.cfg has 200 |
 | `arp_h9_wanted_for` | (empty) | set by the plugin for RCBot, not by hand: the players whom the bots of the Republic or the Insurrection attack on sight |
 | `arp_h9_wanted_hit` | `25` | for hurting, at most once a second; arp.cfg has 40 |

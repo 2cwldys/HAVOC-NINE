@@ -14,6 +14,7 @@
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
+#include "Stats/Races.h" // RELATIONSHIP_NO: whether a monster is an enemy of players (ReportMutantKill)
 #include "../character/inventory.h"
 #include "../character/rolls.h"
 #include "in_buttons.h"
@@ -403,9 +404,39 @@ void MSPickups_ChestFood(msstore_t *pStore)
 extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
 void MSGore_Died(CMSMonster *pMonster); // gore.cpp
 bool MSGuards_IsSoldier(CMSMonster *pMonster); // guards.cpp: Apollo RP's soldiers drop nothing and give the killer nothing
+int MSAmmo_KindOf(CMSMonster *pMonster);       // ammo.cpp: 0 fodder, 1 tough, 2 boss
+
+// Apollo RP's reputation for a kill of a mutant (ARP_H9Ranks, arp_h9_ranks_mutant and arp_h9_ranks_boss): a player killed a
+// monster that is an enemy of players (botfoes.cpp's rule) and not one of Apollo RP's soldiers. Apollo RP is told
+// "arp_h9_mutant_killed <player> <kind>": 0 a monster, 1 a mini-boss or a boss-sized monster, 2 the final boss, for which every
+// player in play is told, as each gets his own piece of its gear. Nothing where Apollo RP's ranks are not loaded (no such cvar).
+static void ReportMutantKill(CMSMonster *pMonster, entvars_t *pevAttacker)
+{
+	if (!pMonster || !pevAttacker || !(pevAttacker->flags & FL_CLIENT) || MSGuards_IsSoldier(pMonster) ||
+		!g_engfuncs.pfnCVarGetPointer("arp_h9_ranks_mutant"))
+		return;
+	CBaseEntity *pKiller = pevAttacker->pContainingEntity ? (CBaseEntity *)MSHost_Private(pevAttacker->pContainingEntity) : NULL;
+	if (!pKiller || !pKiller->IsPlayer() || pMonster->IRelationship(pKiller) >= RELATIONSHIP_NO)
+		return;
+	const int Boss = MSStrike_BossKind(pMonster);
+	const int Kind = Boss == 1 ? 2 : (Boss == 0 || MSAmmo_KindOf(pMonster) == 2) ? 1 : 0;
+	if (Kind != 2)
+	{
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_mutant_killed %d %d\n", pKiller->entindex(), Kind));
+		return;
+	}
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
+	{
+		CBaseEntity *pEnt = MSHost_Entity(idx);
+		if (pEnt && pEnt->IsPlayer() && !FBitSet(pEnt->pev->flags, FL_FAKECLIENT))
+			SERVER_COMMAND(UTIL_VarArgs("arp_h9_mutant_killed %d 2\n", idx));
+	}
+}
+
 static void MonsterDied(CMSMonster *pMonster, entvars_t *pevAttacker)
 {
 	MSGore_Died(pMonster);
+	ReportMutantKill(pMonster, pevAttacker);
 	if (!MSHost_Adventure() || !pMonster || MSGuards_IsSoldier(pMonster))
 		return;
 	bool First = MSBodies_Died(pMonster);

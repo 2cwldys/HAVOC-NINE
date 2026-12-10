@@ -59,7 +59,7 @@ native ARP_GetUserZone(id,zone[],len)
 #define CLASS_PROHIBITED 3
 
 new p_On,p_Hit,p_Kill,p_Max,p_Sink,p_Attack,p_Pay,p_Payee,p_Own
-new p_Crime,p_Civil,p_TownLaw,p_Reward,p_Again
+new p_Crime,p_Civil,p_CivilPeople,p_TownLaw,p_Reward,p_Again
 new p_For,p_Spare
 new p_Fine,p_Take,p_Dealers,p_Contraband,p_Maps
 new p_LawStars                    // arp_h9_law_contraband_stars: the stars a search that finds contraband puts on him
@@ -114,6 +114,8 @@ public plugin_init()
 	p_Kill = register_cvar("arp_h9_wanted_kill","500")
 	p_Crime = register_cvar("arp_h9_wanted_crime","100")
 	p_Civil = register_cvar("arp_h9_wanted_civil","0")
+	// 1: arp_h9_wanted_civil also for killing a Proletarian player who was wanted by nobody; 0: Proletarian bots alone (stock)
+	p_CivilPeople = register_cvar("arp_h9_wanted_civil_people","0")
 	p_Max = register_cvar("arp_h9_wanted_max","10000")
 	p_Sink = register_cvar("arp_h9_wanted_sink","100")
 	p_Attack = register_cvar("arp_h9_wanted_attack","1000")
@@ -660,13 +662,14 @@ reward(by,id)
 	return 1
 }
 
-// A Proletarian bot was killed by a player: the faction that holds the town puts arp_h9_wanted_civil on him, whoever he is (his own side as arp_h9_wanted_own says, as for a
-// blow on one of its own). Nobody does outside the
+// A Proletarian bot, or with arp_h9_wanted_civil_people 1 a Proletarian player whom nobody wanted when he died (was_wanted, taken before his
+// bounties were paid out), was killed by a player: the faction that holds the town puts arp_h9_wanted_civil on him, whoever he is (his own side
+// as arp_h9_wanted_own says, as for a blow on one of its own). Nobody does outside the
 // towns, in a town the Proletarians hold, and in a siege, when citizens fight in the whole city (tsrp_roambots_insurgency)
-civil_kill(by,id)
+civil_kill(by,id,bool:was_wanted)
 {
 	new amount = get_pcvar_num(p_Civil),town[16]
-	if(amount < 1 || !is_user_bot(id) || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN)
+	if(amount < 1 || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (!is_user_bot(id) && (was_wanted || !get_pcvar_num(p_CivilPeople))))
 		return
 	if((!town_at(id,town,15) && !town_at(by,town,15)) || ARP_H9_SiegeOn(town) || get_cvar_num("tsrp_roambots_insurgency"))
 		return
@@ -841,6 +844,7 @@ public EventDeath()
 	new by = read_data(1),id = read_data(2)
 	if(!get_pcvar_num(p_On) || id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
 		return
+	new bool:was_wanted = wanted_any(id) // before a bounty on him is paid out below
 
 	g_Held[id] = false
 	g_HeldBy[id] = 0
@@ -871,7 +875,7 @@ public EventDeath()
 	if(person(by) && !outcast)
 		bounty_add(by,own,get_pcvar_num(p_Kill))
 	if(person(by))
-		civil_kill(by,id)
+		civil_kill(by,id,was_wanted)
 }
 
 // ARP_JailMod: somebody cuffs a player (Data: him, who does it, 1 on or 0 off), or sends him to jail (who does it, him)

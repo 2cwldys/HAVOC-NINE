@@ -3,7 +3,7 @@ APOLLO RP ON HAVOC 9 -- what it is, what a player sees, what it needs
 
 Apollo RP (ARP) is a roleplay plugin set for AMX Mod X: a wallet, a bank, jobs with salaries, items, shops, jails and
 a HUD. H9 carries it whole in apollo-rp\ (apollo-rp\ORIGIN.txt says where it came from and lists every change H9 made
-to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and lists them in plugins.ini, ARP_Core first.
+to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and lists them in plugins.ini, ARP_Core first.
 
 
 1. WHERE IT RUNS
@@ -254,7 +254,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 127
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 129
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -324,6 +324,11 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     * A different default for the whole server: change arp_table_jobs in configs\arp\arp.ini (it is the shared table's name).
     * More of a map's own: arp_table_users and arp_table_items are read from a map's arp.ini the same way (separate
       characters and items for that map). H9's maps do not use them, and nothing here has been run in a game.
+
+  A MAP'S SAFE PLACES FOR /stuck (ARP_H9Stuck; ORIGIN item 128)
+    configs\arp\maps\<map>\stuck.ini, optional: a place in each line, "<x> <y> <z> [<yaw>]", a standing player's origin (36 units above the floor; a point on the floor
+    is taken too) and the way he looks there. Lines that start with ; # or // are notes. /stuck puts a stuck player on the nearest free one, else on the nearest free
+    spawn point (info_player_deathmatch, info_player_start). arp_h9_stuck_spots, in the server's console, lists them and whether each is free now.
 
   WHAT A JOB PAYS (ARP_PayScale; ORIGIN item 49)
     A salary is the credits a job earns in one minute: a salary of 10 is 600 an hour, and the HUD, /menu and the employment offer say $600/hr. The minutes are added up and go to the BANK
@@ -612,6 +617,10 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     (docs\ARP_TAGS.txt)                             arp_h9_tags_ask (30)                    seconds the question waits
     ARP_H9SpawnGuard: nobody can hurt a player who   arp_h9_spawnprotect (0; arp.cfg 15)    0: no protection
     has just come into the world
+    ARP_H9Stuck: /stuck, the transporter takes a     arp_h9_stuck (0; arp.cfg 1)            0: no /stuck
+    stuck player to a safe place (stuck.ini of       arp_h9_stuck_time (30)                 seconds in the light first
+    the map, else a spawn point)                     arp_h9_stuck_combat (15)               refused this long after a fight
+                                                     arp_h9_stuck_cooldown (300)            seconds between two
     ARP_H9Anim: the arm raised for menus and the     arp_h9_wrist (0; arp.cfg 1)            0: no such moves
     inventory (docs\CONTEXT_ANIMATIONS.txt)
 
@@ -632,9 +641,9 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     (the Dock Master stashes a ship in space), arp_h9_ships_own_game (the terminal names the player's own game), arp_h9_ships_keep_course (the central books keep
     where a ship in space waits or goes), arp_h9_ships_password (a ship's own game has a password); docs\ARP_SHIPS.txt.
     Factions and banks: arp_h9_bank_window, arp_h9_faction_models, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
-    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_innocent, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
+    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_boss, arp_h9_ranks_innocent, arp_h9_ranks_mutant, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
     arp_h9_ranks_wanted, arp_h9_ranks_window.
-    Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_civil, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
+    Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_civil, arp_h9_wanted_civil_people, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
     arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_payoff, arp_h9_wanted_payoff_pct, arp_h9_wanted_reward, arp_h9_wanted_sink.
     Patrols' law: arp_h9_law_contraband, arp_h9_law_dealers, arp_h9_law_fine, arp_h9_law_maps, arp_h9_law_take.
     Soldiers: arp_h9_follow, arp_h9_hunters, arp_h9_hunters_all, arp_h9_hunters_far, arp_h9_hunters_near, arp_h9_hunters_wait, arp_h9_hunters_again.
@@ -648,6 +657,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Combat shielding: arp_h9_shielding_blue, arp_h9_shielding_delay, arp_h9_shielding_fall, arp_h9_shielding_green, arp_h9_shielding_price, arp_h9_shielding_recharge,
     arp_h9_shielding_yellow.
     Cloaking device: arp_h9_cloak_opacity, arp_h9_cloak_time, arp_h9_cloak_wait.
+    /stuck: arp_h9_stuck_combat, arp_h9_stuck_cooldown, arp_h9_stuck_time.
     Faction turrets: arp_h9_turret_price.
     Faction guards: arp_h9_guards_auto, arp_h9_guard_range, arp_h9_guard_chase, arp_h9_guard_respawn, arp_h9_guard_damage, arp_h9_guard_damage_mode, arp_h9_guard_gunmodel,
     arp_h9_guard_gun, arp_h9_hunters_kind, arp_h9_hunters_ms_share, arp_h9_marks_npcs.

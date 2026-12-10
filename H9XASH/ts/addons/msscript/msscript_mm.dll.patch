@@ -260,6 +260,16 @@ History
     plugin/charwindow.cpp UniformOf: the figure of the character being played wears the Apollo RP uniform he wears, or keeps to
     put on again (ARP_Uniforms answers arp_h9_uniform_of <player> in msscript_uniform_got; a player model name, letters, digits,
     - and _ only), in place of the class's look. Without that plugin, or with arp_h9_uniforms 0, the figure is as before. The other
-    characters' figures are as before. Item 31 is in it too. The msscript_mm.dll beside this note is this build. Not seen in a game.
+    characters' figures are as before. Item 31 is in it too. Not seen in a game.
 
     msscript_mm.dll MD5 : 221f5a3193c4b7172c4c9d7b41da31d3
+
+33. Apollo RP is told of a mutant's death (2026-12-10, after item 32)
+
+    plugin/pickups.cpp ReportMutantKill, at the start of MonsterDied on every map: a player killed a monster that is an enemy of
+    players (IRelationship, botfoes.cpp's rule) and not one of Apollo RP's soldiers; Apollo RP's ranks (ARP_H9Ranks) are told
+    "arp_h9_mutant_killed <player> <kind>", kind 0 a monster, 1 a mini-boss or a boss-sized monster (MSStrike_BossKind 0,
+    MSAmmo_KindOf 2), 2 the final boss, for which every player in play is told. Nothing where arp_h9_ranks_mutant is not there.
+    Items 31 and 32 are in it too. The msscript_mm.dll beside this note is this build. Not seen in a game.
+
+    msscript_mm.dll MD5 : 23081bf6351f64f76ee77b94b7b08a88

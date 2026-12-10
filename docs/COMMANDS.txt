@@ -2971,6 +2971,9 @@
        What killing a Proletarian bot or one of msscript's citizens in a town puts on him, with the faction that holds the town, whoever he is (his own side as
        arp_h9_wanted_own says, as for a blow on one of its own); nobody is
        wanted for it outside the towns, in a town the Proletarians hold or during a siege. 0: it is no crime.
+   arp_h9_wanted_civil_people  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: arp_h9_wanted_civil also for killing a Proletarian player in a town, unless somebody wanted him when he died (then the killer
+       collects that bounty as ever). 0: Proletarian bots and msscript's citizens alone.
    arp_h9_wanted_max  (cvar, default 10000; configs\arp\arp.cfg)
    arp_h9_wanted_sink  (cvar, default 100; configs\arp\arp.cfg)
        The highest bounty of one faction, and how much each bounty sinks in a minute of play (0: never).
@@ -3378,6 +3381,24 @@
        Who has it on, and the players no bot attacks.
    arp_h9_cloak_end <slot>  (the server's console)
        Ends a player's cloak, as an attack does.
+ ITS /STUCK (docs\APOLLO_RP.txt).
+   /stuck  (chat), arp_stuck  (your console)
+       The transporter takes you to a safe place of the map when you are stuck, inside a property or a wall where your last place was put back. You stand
+       arp_h9_stuck_time seconds in its light first, under the loading bar; getting hurt by somebody, attacking, dying, cuffs, jail or a search call it off, and the bar says
+       why. Refused while you are cuffed, jailed, wanted by any faction, dead or an observer, within arp_h9_stuck_combat seconds of a fight and within
+       arp_h9_stuck_cooldown seconds of the last time it took you away.
+   arp_h9_stuck  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: /stuck works (ARP_H9Stuck). The safe place: the nearest free place of configs\arp\maps\<map>\stuck.ini, a line "<x> <y> <z> [<yaw>]" each (a standing player's
+       origin, 36 units above the floor, or a point on the floor; lines that start with ; # or // are notes), else the nearest free spawn point (info_player_deathmatch,
+       info_player_start). Free: his body fits there, nobody stands on it, no water at his head, ground under him. None free: he stays and is told so. 0: no /stuck.
+   arp_h9_stuck_time  (cvar, default 30; configs\arp\arp.cfg)
+       The seconds in the transporter's light before it takes him. 0: at once.
+   arp_h9_stuck_combat  (cvar, default 15; configs\arp\arp.cfg)
+       /stuck is refused this many seconds after he was hurt by somebody or attacked (a player, a bot or a monster; falls and hunger do not count).
+   arp_h9_stuck_cooldown  (cvar, default 300; configs\arp\arp.cfg)
+       The seconds after it took him away before /stuck works for him again, kept over a reconnect. A try that was called off or found no free place does not count.
+   arp_h9_stuck_spots  (the server's console)
+       The places of this map, from stuck.ini and the spawn points, and whether each is free now.
  ITS UNIFORMS (docs\ARP_UNIFORMS.txt).
    arp_h9_uniforms_only  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only. A faction's recruiter gives its members their uniform, free, one each. Without
@@ -3541,6 +3562,11 @@
        jobs of configs\arp\ranks.ini it opens. Killing innocents in a town of one's own side costs reputation, then the rank, then the place. 0: no such entry. docs\ARP_FACTIONS.txt, 1b.
    arp_h9_ranks_wanted  (cvar, default 5)  arp_h9_ranks_enemy  (cvar, default 5)  arp_h9_ranks_soldier  (cvar, default 1)
        The reputation for killing a player the side wants, a player of a faction it is at war with, and a soldier (bot) of one. 0: none.
+   arp_h9_ranks_mutant  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")  arp_h9_ranks_boss  (cvar, plugin default 0; ships "10")
+       The reputation with his own side for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a
+       mini-boss gives it to its killer, the final boss to everyone in play. A Proletarian gets none. 0: none.
+   arp_h9_mutant_killed <player> <kind>  (server command; msscript sends it, not typed)
+       msscript's word that a player killed a mutant: kind 0 a monster, 1 a mini-boss or a boss-sized monster, 2 the final boss.
    arp_h9_ranks_again  (cvar, default 1440)
        The minutes in which the death of the same player counts once.
    arp_h9_ranks_window  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")

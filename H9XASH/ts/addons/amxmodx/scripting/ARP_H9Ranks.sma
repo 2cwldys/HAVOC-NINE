@@ -49,6 +49,8 @@ new g_Rank[RK_MAX][RANK],g_Ranks
 
 new p_On
 new p_Wanted
+new p_RepMutant
+new p_RepBoss
 new p_Enemy
 new p_Bot
 new p_Again
@@ -127,6 +129,10 @@ public plugin_init()
 	p_Wanted = register_cvar("arp_h9_ranks_wanted","5")
 	p_Enemy = register_cvar("arp_h9_ranks_enemy","5")
 	p_Bot = register_cvar("arp_h9_ranks_soldier","1")
+	// the reputation for killing a mutant, and a boss (a mini-boss its killer, the final boss everyone in play), msscript's word
+	p_RepMutant = register_cvar("arp_h9_ranks_mutant","0")
+	p_RepBoss = register_cvar("arp_h9_ranks_boss","0")
+	register_srvcmd("arp_h9_mutant_killed","CmdMutantKilled")
 	// the minutes in which the same player counts once
 	p_Again = register_cvar("arp_h9_ranks_again","1440")
 	// innocents in a town of one's own: the reputation each costs, how many cost a rank (0: none do), the days a dismissed member is not taken back
@@ -1326,4 +1332,24 @@ public H9Central_RankLoad(id,const text[])
 	g_Loaded[id] = true
 
 	return 1
+}
+
+// msscript (pickups.cpp ReportMutantKill): a player killed a monster that is an enemy of players. kind 0 a monster (arp_h9_ranks_mutant),
+// 1 a mini-boss or a boss-sized monster, 2 the final boss, for which every player in play is told (arp_h9_ranks_boss). Reputation with his
+// own side; a Proletarian, a player of no side and one not loaded yet get none.
+public CmdMutantKilled()
+{
+	new arg[8]
+	read_argv(1,arg,7)
+	new id = str_to_num(arg)
+	read_argv(2,arg,7)
+	new kind = str_to_num(arg)
+	if(!get_pcvar_num(p_On) || id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !person(id) || !g_Loaded[id])
+		return PLUGIN_HANDLED
+
+	new side = ARP_H9_SideOf(id),gain = get_pcvar_num(kind > 0 ? p_RepBoss : p_RepMutant)
+	if(side >= 1 && side <= RK_SIDES && gain > 0)
+		rep_add(id,side,gain)
+
+	return PLUGIN_HANDLED
 }
