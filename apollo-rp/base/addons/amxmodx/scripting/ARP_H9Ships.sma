@@ -630,6 +630,7 @@ public ARP_Init()
 	p_Shake = register_cvar("arp_h9_ships_shake","100")
 	// 1: a landing comes down through the sky and a take-off goes up into it, where the bay is under the sky (the game DLL reads it)
 	register_cvar("arp_h9_ships_from_sky","0")
+	register_cvar("arp_h9_ships_ramp","0") // the game DLL reads it: seconds the ramp of a ship that has come down takes to slide out of its hull, 0 at once
 	p_StashSpace = register_cvar("arp_h9_ships_stash_space","0")
 	p_OwnGame = register_cvar("arp_h9_ships_own_game","0")
 	p_KeepCourse = register_cvar("arp_h9_ships_keep_course","0")

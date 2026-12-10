@@ -14,9 +14,13 @@
 // HOW: ARP_NPCs offers it in the bank's and the ATM's window and menus (the forward ARP_H9_Vault). It opens beside the player's inventory, as a container made for that player where he
 // stands, which nothing in the world shows, and which is taken away when he is done.
 //
-// WHAT IS IN IT is a count for each item, by the item's name, in g_Rows. The cells are laid out anew each time it opens, the kinds in the order of g_Rows: a kind put in
-// comes last, and a move in the window puts the kinds in the order its cells show them. The books keep the counts alone, and a storage that is read again has its kinds
-// by their names. An item this map does not have stays in the count and is not shown.
+// WHAT IS IN IT is a count for each item, by the item's name, in g_Rows. An item this map does not have stays in the count and is not shown.
+//
+// WHERE IT LIES. arp_h9_vault_cells 1: g_Cells has the cell of every stack as the window shows it, after each put, take and move, and the books keep it beside the counts
+// (the central database as the container's cells, ARP's own in the table arp_h9_vault_cells). A storage that opens puts each stack back on its cell, as far as the counts
+// go; what is left goes onto the first free cells. The cells of an item this map does not have stay kept for it. arp_h9_vault_cells 0: the cells are laid out anew each
+// time it opens, the kinds in the order of g_Rows: a kind put in comes last, and a move in the window puts the kinds in the order its cells show them. The books keep the
+// counts alone then, and a storage that is read again has its kinds by their names.
 //
 // THE BOOKS. For a central character it is the container of the kind "bank" that the central database keeps with the character (ARP_H9Central reads and writes it with the functions at the
 // end of this file, in one step with the inventory). For any other it is the table arp_h9_vault, written at once with the player who made the move (ApolloRP_H9Store.inc). The states of
@@ -37,12 +41,21 @@ enum _:ROW
 	R_NUM
 }
 
+enum _:CELL
+{
+	C_AT,
+	C_ITEM[64],
+	C_NUM
+}
+
 new p_On
 new p_Slots
+new p_Cells
 
 new bool:g_Up
 new bool:g_Db                            // the table is there
 new Array:g_Rows[MAX_PLAYERS + 1]        // ROW
+new Array:g_Cells[MAX_PLAYERS + 1]       // CELL: the stack on each cell (arp_h9_vault_cells)
 new bool:g_Have[MAX_PLAYERS + 1]         // g_Rows is the character's
 new bool:g_Again[MAX_PLAYERS + 1]        // a write of it failed
 new g_Seq[MAX_PLAYERS + 1]               // the read whose answer counts
@@ -67,9 +80,13 @@ public plugin_init()
 	register_plugin("ARP - H9 Bank Storage","1.0","HAVOC 9")
 	p_On = register_cvar("arp_h9_vault","0")
 	p_Slots = register_cvar("arp_h9_vault_slots","32")
+	p_Cells = register_cvar("arp_h9_vault_cells","0")
 	register_srvcmd("arp_h9_vault_list","CmdList")
 	for(new id;id <= MAX_PLAYERS;id++)
+	{
 		g_Rows[id] = ArrayCreate(ROW)
+		g_Cells[id] = ArrayCreate(CELL)
+	}
 	st_order()
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
@@ -94,6 +111,11 @@ public Begin()
 	new Handle:conn,Handle:q = Empty_Handle
 	if(st_open(conn))
 		q = st_now(conn,"CREATE TABLE IF NOT EXISTS arp_h9_vault (who TEXT NOT NULL,item TEXT NOT NULL,num INTEGER NOT NULL,PRIMARY KEY(who,item))")
+	if(q != Empty_Handle)
+	{
+		SQL_FreeHandle(q)
+		q = st_now(conn,"CREATE TABLE IF NOT EXISTS arp_h9_vault_cells (who TEXT NOT NULL,cell INTEGER NOT NULL,item TEXT NOT NULL,num INTEGER NOT NULL,PRIMARY KEY(who,cell))")
+	}
 	if(q != Empty_Handle)
 	{
 		SQL_FreeHandle(q)
@@ -155,10 +177,67 @@ row_set(id,const item[],num)
 		ArrayPushArray(g_Rows[id],row)
 }
 
+bool:keep_cells()
+	return get_pcvar_num(p_Cells) != 0
+
+cell_of(id,at)
+{
+	for(new c = ArraySize(g_Cells[id]) - 1;c >= 0;c--)
+		if(ArrayGetCell(g_Cells[id],c,C_AT) == at)
+			return c
+
+	return -1
+}
+
+// The stack on a cell, by the item's name; 0 of it empties the cell
+cell_set(id,at,const item[],num)
+{
+	new cell[CELL],c = cell_of(id,at)
+	if(num < 1 || !item[0])
+	{
+		if(c >= 0)
+			ArrayDeleteItem(g_Cells[id],c)
+		return
+	}
+
+	cell[C_AT] = at
+	copy(cell[C_ITEM],63,item)
+	cell[C_NUM] = num
+	if(c >= 0)
+		ArraySetArray(g_Cells[id],c,cell)
+	else
+		ArrayPushArray(g_Cells[id],cell)
+}
+
+// The same by this map's item number
+cell_put(id,at,item,num)
+{
+	new name[64]
+	if(item > 0 && num > 0)
+		ARP_GetItemKey(item,name,charsmax(name))
+	cell_set(id,at,name,num)
+}
+
+// A cell as it is in memory, into the change that is being made (ARP's own database)
+cell_sql(id,const who[],at)
+{
+	new cell[CELL],item[132],c = cell_of(id,at)
+	if(c < 0)
+	{
+		st_add("DELETE FROM arp_h9_vault_cells WHERE who='%s' AND cell=%d;",who,at)
+		return
+	}
+
+	ArrayGetArray(g_Cells[id],c,cell)
+	st_quote(item,charsmax(item),cell[C_ITEM])
+	st_add("INSERT OR REPLACE INTO arp_h9_vault_cells (who,cell,item,num) VALUES ('%s',%d,'%s',%d);",who,at,item,cell[C_NUM])
+}
+
 forget(id)
 {
 	box_free(id)
 	ArrayClear(g_Rows[id])
+	ArrayClear(g_Cells[id])
 	g_Have[id] = false
 	g_Again[id] = false
 	g_Seq[id]++
@@ -168,15 +247,19 @@ forget(id)
 // The storage of a character that the central database does not keep
 read_local(id)
 {
-	new who[72],query[160],data[3]
+	new who[72],query[400],data[3]
 	forget(id)
 	g_Next[id] = get_systime() + VAULT_AGAIN
 	st_loaded(id)
 	if(!g_StKnown[id] || !g_Db)
 		return
 
+	// the counts with the cell -1, then the cells
 	st_quote(who,charsmax(who),g_StKey[id])
-	formatex(query,charsmax(query),"SELECT item,num FROM arp_h9_vault WHERE who='%s' AND num>0 ORDER BY item",who)
+	if(keep_cells())
+		formatex(query,charsmax(query),"SELECT -1,item,num FROM arp_h9_vault WHERE who='%s' AND num>0 UNION ALL SELECT cell,item,num FROM arp_h9_vault_cells WHERE who='%s' AND num>0 ORDER BY 1,2",who,who)
+	else
+		formatex(query,charsmax(query),"SELECT -1,item,num FROM arp_h9_vault WHERE who='%s' AND num>0 ORDER BY item",who)
 	data[0] = id
 	data[1] = get_user_userid(id)
 	data[2] = g_Seq[id]
@@ -187,7 +270,7 @@ public LocalRead(failstate,Handle:query,error[],errnum,data[],size,Float:queueti
 {
 	#pragma unused size,queuetime
 
-	new id = data[0],row[ROW]
+	new id = data[0],row[ROW],at
 	if(!is_user_connected(id) || get_user_userid(id) != data[1] || g_Seq[id] != data[2])
 		return
 	if(failstate != TQUERY_SUCCESS || errnum)
@@ -198,9 +281,13 @@ public LocalRead(failstate,Handle:query,error[],errnum,data[],size,Float:queueti
 
 	while(SQL_MoreResults(query))
 	{
-		SQL_ReadResult(query,0,row[R_ITEM],63)
-		row[R_NUM] = SQL_ReadResult(query,1)
-		ArrayPushArray(g_Rows[id],row)
+		at = SQL_ReadResult(query,0)
+		SQL_ReadResult(query,1,row[R_ITEM],63)
+		row[R_NUM] = SQL_ReadResult(query,2)
+		if(at < 0)
+			ArrayPushArray(g_Rows[id],row)
+		else
+			cell_set(id,at,row[R_ITEM],row[R_NUM])
 		SQL_NextRow(query)
 	}
 	g_Have[id] = true
@@ -221,6 +308,18 @@ write_local(id)
 		ArrayGetArray(g_Rows[id],r,row)
 		st_quote(item,charsmax(item),row[R_ITEM])
 		st_add("INSERT INTO arp_h9_vault (who,item,num) VALUES ('%s','%s',%d);",who,item,row[R_NUM])
+	}
+	if(keep_cells())
+	{
+		// the counts come first: the cells that do not fit into one change are laid out anew when it opens
+		new cell[CELL]
+		st_add("DELETE FROM arp_h9_vault_cells WHERE who='%s';",who)
+		for(new c,n = ArraySize(g_Cells[id]);c < n && g_StLen < charsmax(g_St) - 400;c++)
+		{
+			ArrayGetArray(g_Cells[id],c,cell)
+			st_quote(item,charsmax(item),cell[C_ITEM])
+			st_add("INSERT INTO arp_h9_vault_cells (who,cell,item,num) VALUES ('%s',%d,'%s',%d);",who,cell[C_AT],item,cell[C_NUM])
+		}
 	}
 	st_commit()
 }
@@ -305,15 +404,18 @@ public ARP_H9_Vault(id,ent)
 	// the use key and the line under the crosshair look for the containers by their class
 	set_pev(box,pev_classname,VAULT_CLASS)
 
-	for(new r,n = ArraySize(g_Rows[id]);r < n;r++)
-	{
-		ArrayGetArray(g_Rows[id],r,row)
-		new item = ARP_ItemByKey(row[R_ITEM])
-		if(item < 1)
-			continue
-		for(new left = row[R_NUM],most = stack_of(item);left > 0;left -= most)
-			ARP_BoxSet(box,cell++,item,min(left,most))
-	}
+	if(keep_cells())
+		box_fill(id,box)
+	else
+		for(new r,n = ArraySize(g_Rows[id]);r < n;r++)
+		{
+			ArrayGetArray(g_Rows[id],r,row)
+			new item = ARP_ItemByKey(row[R_ITEM])
+			if(item < 1)
+				continue
+			for(new left = row[R_NUM],most = stack_of(item);left > 0;left -= most)
+				ARP_BoxSet(box,cell++,item,min(left,most))
+		}
 
 	new data[2]
 	data[0] = id
@@ -323,10 +425,62 @@ public ARP_H9_Vault(id,ent)
 	return 1
 }
 
+// arp_h9_vault_cells: each stack back on its cell, as far as the counts go, and the rest on the first free cells. g_Cells is what the window shows then, with the
+// cells kept for the items this map does not have.
+box_fill(id,box)
+{
+	new row[ROW],cell[CELL],bool:used[VAULT_SLOTS],bool:kept[VAULT_SLOTS],n = slots(),cells = ArraySize(g_Cells[id]),item,num,put
+	for(new c;c < cells;c++)
+	{
+		ArrayGetArray(g_Cells[id],c,cell)
+		if(cell[C_AT] >= 0 && cell[C_AT] < n && ARP_ItemByKey(cell[C_ITEM]) < 1)
+			kept[cell[C_AT]] = true
+	}
+
+	for(new r,rows = ArraySize(g_Rows[id]);r < rows;r++)
+	{
+		ArrayGetArray(g_Rows[id],r,row)
+		item = ARP_ItemByKey(row[R_ITEM])
+		if(item < 1)
+			continue
+
+		new left = row[R_NUM],most = stack_of(item)
+		for(new c;c < cells && left > 0;c++)
+		{
+			ArrayGetArray(g_Cells[id],c,cell)
+			if(cell[C_AT] < 0 || cell[C_AT] >= n || used[cell[C_AT]] || !equal(cell[C_ITEM],row[R_ITEM]))
+				continue
+			put = min(min(cell[C_NUM],left),most)
+			ARP_BoxSet(box,cell[C_AT],item,put)
+			used[cell[C_AT]] = true
+			left -= put
+		}
+		// the rest on free cells; on those kept for other items only when no other is free
+		for(new pass;pass < 2 && left > 0;pass++)
+			for(new c;c < n && left > 0;c++)
+			{
+				if(used[c] || (kept[c] && !pass))
+					continue
+				put = min(left,most)
+				ARP_BoxSet(box,c,item,put)
+				used[c] = true
+				left -= put
+			}
+	}
+
+	for(new c = cells - 1;c >= 0;c--)
+	{
+		ArrayGetArray(g_Cells[id],c,cell)
+		if(ARP_ItemByKey(cell[C_ITEM]) > 0 || (cell[C_AT] >= 0 && cell[C_AT] < n && used[cell[C_AT]]))
+			ArrayDeleteItem(g_Cells[id],c)
+	}
+	for(new c;c < n;c++)
+		if(used[c] && ARP_BoxGet(box,c,item,num) && item > 0 && num > 0)
+			cell_put(id,c,item,num)
+}
+
 public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 {
-	#pragma unused cell,boxnum
-
 	new owner
 	for(new p = 1;p <= MAX_PLAYERS && !owner;p++)
 		if(ent > 0 && g_Box[p] == ent)
@@ -347,6 +501,8 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	if(num < 0)
 		return 1
 	row_set(id,name,num)
+	if(keep_cells())
+		cell_set(id,cell,name,boxnum)
 
 	if(central())
 	{
@@ -367,13 +523,15 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 		st_add("DELETE FROM arp_h9_vault WHERE who='%s' AND item='%s';",who,quoted)
 	else
 		st_add("INSERT OR REPLACE INTO arp_h9_vault (who,item,num) VALUES ('%s','%s',%d);",who,quoted,num)
+	if(keep_cells())
+		cell_sql(id,who,cell)
 	st_item(id,item,idnum)
 	st_commit()
 
 	return 0
 }
 
-// From one of its cells to another: the counts stay, and the kinds take the order the cells will show them in
+// From one of its cells to another: the counts stay, and the kinds take the order the cells will show them in. arp_h9_vault_cells: both cells are kept and written.
 public ARP_BoxMove(id,ent,from,to,num)
 {
 	new owner
@@ -410,6 +568,29 @@ public ARP_BoxMove(id,ent,from,to,num)
 			ArraySwap(g_Rows[id],r,at)
 		at++
 	}
+
+	if(!keep_cells())
+		return 0
+
+	cell_put(id,from,fitem,fnum)
+	cell_put(id,to,titem,tnum)
+	if(central())
+	{
+		if(callfunc_begin("H9Central_Save","ARP_H9Central.amxx") == 1)
+		{
+			callfunc_push_int(id)
+			callfunc_end()
+		}
+		return 0
+	}
+
+	new who[72]
+	st_quote(who,charsmax(who),g_StKey[id])
+	st_begin()
+	st_touch(id)
+	cell_sql(id,who,from)
+	cell_sql(id,who,to)
+	st_commit()
 
 	return 0
 }
@@ -563,20 +744,46 @@ public H9Vault_At(id,r,item[],len)
 	return row[R_NUM]
 }
 
+// Where its stacks lie (arp_h9_vault_cells), one cell at a time after H9Vault_Put
+public H9Vault_Cell(id,at,const item[],num)
+	if(keep_cells() && at >= 0 && at < 256)
+		cell_set(id,at,item,num)
+
+// How many cells are kept; -1: none are kept here, and the central database leaves its own as they are
+public H9Vault_Cells(id)
+	return g_Have[id] && keep_cells() ? ArraySize(g_Cells[id]) : -1
+
+public H9Vault_CellAt(id,c,&at,item[],len)
+{
+	new cell[CELL]
+	if(c < 0 || c >= ArraySize(g_Cells[id]))
+		return 0
+	ArrayGetArray(g_Cells[id],c,cell)
+	copy(item,len,cell[C_ITEM])
+	at = cell[C_AT]
+
+	return cell[C_NUM]
+}
+
 public CmdList()
 {
-	new row[ROW],name[33]
-	server_print("vault: up %d, table %d, central %d, waiting writes %d",g_Up,g_Db,central(),g_StOut)
+	new row[ROW],cell[CELL],name[33]
+	server_print("vault: up %d, table %d, central %d, cells kept %d, waiting writes %d",g_Up,g_Db,central(),keep_cells(),g_StOut)
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
 		if(!is_user_connected(id) || is_user_bot(id))
 			continue
 		get_user_name(id,name,32)
-		server_print("VAULT #%d %s: known %d, container %d, kinds %d",id,name,g_Have[id],g_Box[id],ArraySize(g_Rows[id]))
+		server_print("VAULT #%d %s: known %d, container %d, kinds %d, cells %d",id,name,g_Have[id],g_Box[id],ArraySize(g_Rows[id]),ArraySize(g_Cells[id]))
 		for(new r,n = ArraySize(g_Rows[id]);r < n;r++)
 		{
 			ArrayGetArray(g_Rows[id],r,row)
 			server_print("  %d x %s",row[R_NUM],row[R_ITEM])
+		}
+		for(new c,n = ArraySize(g_Cells[id]);c < n;c++)
+		{
+			ArrayGetArray(g_Cells[id],c,cell)
+			server_print("  cell %d: %d x %s",cell[C_AT],cell[C_NUM],cell[C_ITEM])
 		}
 	}
 

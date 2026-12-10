@@ -1510,6 +1510,27 @@ vault_load(id, EzJSON:k)
 		}
 		ezjson_free(items)
 	}
+	// where its stacks lie (arp_h9_vault_cells): [[cell, item, count], ...]
+	if (ezjson_object_has_value(k, "cells", EzJSONArray))
+	{
+		new EzJSON:cells = ezjson_object_get_value(k, "cells"), name[64]
+		new n = ezjson_array_get_count(cells)
+		for (new j = 0; j < n; j++)
+		{
+			new EzJSON:c = ezjson_array_get_value(cells, j)
+			ezjson_array_get_string(c, 1, name, charsmax(name))
+			if (vault_begin("H9Vault_Cell"))
+			{
+				callfunc_push_int(id)
+				callfunc_push_int(ezjson_array_get_number(c, 0))
+				callfunc_push_str(name, false)
+				callfunc_push_int(ezjson_array_get_number(c, 2))
+				callfunc_end()
+			}
+			ezjson_free(c)
+		}
+		ezjson_free(cells)
+	}
 	if (!vault_begin("H9Vault_On"))
 		return
 	callfunc_push_int(id)
@@ -1553,7 +1574,45 @@ app_vault(id)
 		app_raw(":")
 		app_num(num)
 	}
-	app_raw("}}")
+	app_raw("}")
+	app_vault_cells(id)
+	app_raw("}")
+}
+
+// Where its stacks lie (ARP_H9Vault, arp_h9_vault_cells): [[cell, item, count], ...]; nothing when they are not kept here, and the central database keeps its own then
+app_vault_cells(id)
+{
+	if (!vault_begin("H9Vault_Cells"))
+		return
+	callfunc_push_int(id)
+	new count = callfunc_end(), name[64], at, first = 1
+	if (count < 0)
+		return
+	app_raw(",^"cells^":[")
+	for (new c = 0; c < count; c++)
+	{
+		if (!vault_begin("H9Vault_CellAt"))
+			continue
+		callfunc_push_int(id)
+		callfunc_push_int(c)
+		callfunc_push_intrf(at)
+		callfunc_push_array(name, sizeof(name), true)
+		callfunc_push_int(charsmax(name))
+		new num = callfunc_end()
+		if (num < 1)
+			continue
+		if (!first)
+			app_raw(",")
+		first = 0
+		app_raw("[")
+		app_num(at)
+		app_raw(",")
+		app_str(name)
+		app_raw(",")
+		app_num(num)
+		app_raw("]")
+	}
+	app_raw("]")
 }
 
 // ARP_H9Guns keeps the states of the weapons in it as those of a ship with the number -id

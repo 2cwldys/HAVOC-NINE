@@ -1274,4 +1274,12 @@ export const MIGRATIONS = [
       db.exec(`ALTER TABLE arp_ships ADD COLUMN way TEXT;`);
     },
   },
+  {
+    version: 37,
+    description: "arp: the cell of each stack in a container, as the game's window shows it (arp.js, ARP_H9Vault's bank storage)",
+    up(db) {
+      // cells: JSON [[cell, item, count], ...], where each stack lies; NULL not known (the game lays the items out itself)
+      db.exec(`ALTER TABLE arp_containers ADD COLUMN cells TEXT;`);
+    },
+  },
 ];

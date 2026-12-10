@@ -160,6 +160,7 @@ new p_HoverMessage
 new p_H9ItemHover	// H9: arp_h9_itemhover, 1 gives the look-at line of a dropped item (GetMsg), 0 none
 new p_Toast	// H9: arp_h9_toast, 0 chat as stock, 1 [ARP] chat lines as popups over the crosshair, 2 both (H9_Toast)
 new p_H9NpcReach	// H9: arp_h9_npc_reach, how far the use key reaches any NPC over a counter (0: stock ARP's 100, or what its plugin wrote)
+new p_H9ZoneFace	// H9: arp_h9_zone_face, the half-angle in degrees within which a player must face a terminal without a body (a zone NPC) to be told of it and to use it; 0 is stock ARP: any way he faces
 new p_H9ZoneHint	// H9: arp_h9_zone_hint, 1 names a terminal without a body (a zone NPC) only within the use key's reach, 0 is stock ARP: wherever one is in sight
 new p_H9Plaque	// H9: arp_h9_plaque, 1 says what a property door, an NPC and a player is when it is looked at (GetMsg, H9_Plaque*), 0 is stock ARP's text
 new p_H9Teamplay	// H9: arp_teamplay, 1 asks for team play on a roleplay map: TS's team rules, three teams, a player's team from his job (H9_TeamsPrecache, ARP_TS)
@@ -1129,6 +1130,7 @@ public plugin_precache()
 	// panel, every other game the text with an Affiliation line. 0 is stock ARP's text.
 	p_H9Plaque = register_cvar("arp_h9_plaque","1")
 	p_H9ZoneHint = register_cvar("arp_h9_zone_hint","0")
+	p_H9ZoneFace = register_cvar("arp_h9_zone_face","0")
 	// H9: the use key reaches an NPC (a salesman behind his counter) this far, or as far as its own plugin wrote (fuser4), whichever is more; 0: stock ARP
 	p_H9NpcReach = register_cvar("arp_h9_npc_reach","0")
 	p_H9PlaqueLevel = register_cvar("arp_h9_plaque_level","0")
@@ -3174,7 +3176,7 @@ public client_PreThink(id)
 		Index = 0
 		while((Index = find_ent_by_class(Index,g_NpcZoneClassname)))
 		{
-			if(get_entity_distance(id,Index) > 100 || !fm_is_ent_visible(id,Index))
+			if(get_entity_distance(id,Index) > 100 || !fm_is_ent_visible(id,Index) || !H9_FacesZone(id,Index))
 				continue
 			
 			new Plugin = entity_get_int(Index,EV_INT_iuser3),Handler[32]
@@ -4439,7 +4441,7 @@ GetMsg(id,Index)
 	while((Ent = find_ent_by_class(Ent,g_NpcZoneClassname)))
 	{
 		// H9: arp_h9_zone_hint 1: within the reach of the use key (100 units, as the use loop has it), not anywhere in sight
-		if(!get_entity_distance(id,Ent) || (get_pcvar_num(p_H9ZoneHint) && get_entity_distance(id,Ent) > 100) || !fm_is_ent_visible(id,Ent))
+		if(!get_entity_distance(id,Ent) || (get_pcvar_num(p_H9ZoneHint) && get_entity_distance(id,Ent) > 100) || !fm_is_ent_visible(id,Ent) || !H9_FacesZone(id,Ent))
 			continue
 		
 		entity_get_string(Ent,EV_SZ_noise1,Name,32)
@@ -9784,4 +9786,28 @@ stock bool:fm_is_ent_visible(index, entity, ignoremonsters = 0)
         return true
 
     return false
+}
+
+// H9: arp_h9_zone_face: whether the player faces a terminal without a body (a zone NPC) within that many degrees of where he looks, so a terminal
+// that is near and in sight through a doorway behind or beside him (a ship's engine room) is neither named nor used. 0: always (stock ARP).
+bool:H9_FacesZone(id,ent)
+{
+	new Float:deg = get_pcvar_float(p_H9ZoneFace)
+	if(deg <= 0.0 || deg >= 180.0)
+		return true
+
+	new Float:eye[3],Float:ofs[3],Float:to[3],Float:ang[3],Float:fwd[3]
+	pev(id,pev_origin,eye)
+	pev(id,pev_view_ofs,ofs)
+	pev(ent,pev_origin,to)
+	for(new i;i < 3;i++)
+		to[i] -= eye[i] + ofs[i]
+
+	new Float:len = floatsqroot(to[0] * to[0] + to[1] * to[1] + to[2] * to[2])
+	if(len < 1.0)
+		return true
+
+	pev(id,pev_v_angle,ang)
+	angle_vector(ang,ANGLEVECTOR_FORWARD,fwd)
+	return (fwd[0] * to[0] + fwd[1] * to[1] + fwd[2] * to[2]) / len >= floatcos(deg,degrees)
 }

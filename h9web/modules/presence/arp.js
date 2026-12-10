@@ -15,7 +15,7 @@
 //   POST /api/presence/arp/delete      { id, slot, name }              the name typed again; never while another server holds it
 //   POST /api/presence/arp/claim       { id, slot, space }             lease it to this server, and load it; space: its map is open space (arpspace.js)
 //   POST /api/presence/arp/renew       {}                              keep this server's leases of its players alive
-//   POST /api/presence/arp/save        { id, slot, rev, money, bank, data, adventure, containers: [{ id, rev, items, keep }], pending }
+//   POST /api/presence/arp/save        { id, slot, rev, money, bank, data, adventure, containers: [{ id, rev, items, keep, cells }], pending }
 //   POST /api/presence/arp/release     { id, slot, save }              save (when given), then end the lease
 //   POST /api/presence/arp/move        { id, from, to, item, num, fromRev, toRev }   between two containers, whole or not at all
 //   POST /api/presence/arp/admin       { id }                          the account's central admin flags
@@ -61,6 +61,12 @@
 // save's data is laid over the data there is: a key it names is set, a key it gives as null is taken out, a key it
 // leaves out stays. A container's items are replaced, except the names in its keep: the items the server has no such
 // item for, which stay as they are here whatever the server says of them.
+//
+// Where the items lie. A container's cells ([[cell, item, count], ...], cell 0 to 255, one stack to a cell) say on which
+// cell of the game's window each stack lies (ARP_H9Vault's bank storage, arp_h9_vault_cells). They only place the items:
+// the counts are its items, and the game puts back what the cells and the counts agree on. A save that names cells
+// replaces them (null takes them out), keeps only those of the items the container has after it, and bumps no rev; a
+// save without them leaves them as they are. A claim gives them with the container when it has any.
 //
 // The adventure. A character is one person on roleplay and on adventure maps: data.adventure is its adventure part, set
 // by a save's adventure { save, level, gold, gender, title, map, worn, held }: the adventure plugin's own character file
@@ -184,6 +190,7 @@ export function createArp(deps) {
     containersOf: db.prepare("SELECT * FROM arp_containers WHERE character_id = ? ORDER BY id"),
     container: db.prepare("SELECT * FROM arp_containers WHERE id = ?"),
     containerBump: db.prepare("UPDATE arp_containers SET rev = rev + 1 WHERE id = ? AND rev = ?"),
+    cellsPut: db.prepare("UPDATE arp_containers SET cells = ? WHERE id = ?"),
     items: db.prepare("SELECT item, num FROM arp_items WHERE container_id = ? ORDER BY item"),
     itemGet: db.prepare("SELECT num FROM arp_items WHERE container_id = ? AND item = ?"),
     itemPut: db.prepare("INSERT INTO arp_items (container_id, item, num) VALUES (?, ?, ?) ON CONFLICT (container_id, item) DO UPDATE SET num = excluded.num"),
@@ -298,7 +305,20 @@ export function createArp(deps) {
     return out;
   }
 
-  const containerView = (k) => ({ id: k.id, kind: k.kind, label: k.label, rev: k.rev, items: itemsOf(k.id) });
+  function cellsOf(k) {
+    if (!k.cells) return null;
+    try {
+      const v = JSON.parse(k.cells);
+      return Array.isArray(v) ? v : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  const containerView = (k) => {
+    const cells = cellsOf(k);
+    return { id: k.id, kind: k.kind, label: k.label, rev: k.rev, items: itemsOf(k.id), ...(cells ? { cells } : {}) };
+  };
 
   function dataOf(ch) {
     try {
@@ -373,6 +393,24 @@ export function createArp(deps) {
       if (!whole(num, s.itemMax) || num === 0) throw new HttpError(400, "bad_count", "A count is 1 to " + s.itemMax + ".");
     }
     return entries;
+  }
+
+  // A container's cells, checked: undefined when the save names none, null to take them out, else [[cell, item, count], ...] by cell.
+  function cleanCells(cells) {
+    if (cells === undefined || cells === null) return cells;
+    if (!Array.isArray(cells)) throw new HttpError(400, "bad_cells", "cells: [[cell, item, count], ...].");
+    if (cells.length > 256) throw new HttpError(413, "too_many_cells", "At most 256 cells in a container.");
+    const seen = new Set();
+    for (const c of cells) {
+      if (!Array.isArray(c) || c.length !== 3) throw new HttpError(400, "bad_cells", "cells: [[cell, item, count], ...].");
+      const [at, item, num] = c;
+      if (!whole(at, 255)) throw new HttpError(400, "bad_cells", "A cell is 0 to 255.");
+      if (seen.has(at)) throw new HttpError(400, "bad_cells", "One stack to a cell.");
+      seen.add(at);
+      if (typeof item !== "string" || !ITEM.test(item)) throw new HttpError(400, "bad_item", "An item name is 1 to 48 printable ASCII characters.");
+      if (!whole(num, s.itemMax) || num === 0) throw new HttpError(400, "bad_count", "A count is 1 to " + s.itemMax + ".");
+    }
+    return cells.map(([at, item, num]) => [at, item, num]).sort((a, b) => a[0] - b[0]);
   }
 
   // A time in a query: unix seconds or an ISO date; null when not given.
@@ -542,7 +580,7 @@ export function createArp(deps) {
         }
         if (items.size > s.itemKinds) throw new HttpError(413, "too_many_kinds", "At most " + s.itemKinds + " kinds of item in a container.");
       }
-      plan.push({ cur, rev: k.rev, items: [...items] });
+      plan.push({ cur, rev: k.rev, items: [...items], cells: cleanCells(k.cells) });
     }
     if (ordered ? !ordered(body.rev, plan) : (body.rev !== ch.rev || plan.some((p) => p.rev !== p.cur.rev)) && !follows(ch, server, body, plan)) {
       return { out: { status: 409, body: { error: "conflict", message: "Changed since you read it.", character: characterView(ch, t, true) } } };
@@ -567,6 +605,10 @@ export function createArp(deps) {
         const after = Object.fromEntries(p.items);
         const diff = {};
         for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if ((before[k] || 0) !== (after[k] || 0)) diff[k] = (after[k] || 0) - (before[k] || 0);
+        if (p.cells !== undefined) {
+          const cells = p.cells ? p.cells.filter(([, item]) => Object.hasOwn(after, item)) : null;
+          q.cellsPut.run(cells && cells.length ? JSON.stringify(cells) : null, p.cur.id);
+        }
         if (!Object.keys(diff).length) continue;
         q.itemsClear.run(p.cur.id);
         for (const [item, num] of p.items) q.itemPut.run(p.cur.id, item, num);
