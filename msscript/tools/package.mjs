@@ -33,6 +33,7 @@ MONSTERS.push("monsters/stealth_mutant", "monsters/stealth_mutant_toxic", "monst
   "monsters/brute_mutant", "monsters/brute_mutant_toxic", "monsters/ravager_mutant_acid", "monsters/ravager_mutant_alpha"); // the mutants, in the same default
 MONSTERS.push("monsters/boss_mech"); // the Mars strike's boss (BO task): its rocket, effects and leash scripts come with it
 MONSTERS.push("h9/soldier"); // Apollo RP's soldiers, guards and hunters (src/plugin/guards.cpp)
+MONSTERS.push("h9/faction_soldier"); // and the faction soldiers with no post (guards.cpp, FACTION AI)
 // Chests (src/plugin/chests.cpp), run the same way: their model and sounds; the loot they roll is among ITEMS below
 const CHESTS = ["chests/h9_testchest"];
 // The inventory's items (msscript_give, the window, adv_test's spots): their scripts are read, not run, for a name,

@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2424320 bytes
-SHA256        : 428B56A203DE434A1844026E50712B4284B724D329533D62DEED480865A75AD7
+Size          : 2443264 bytes
+SHA256        : 29B342BF5ADC9CAE8DA8A6671FBF1B2C5E872E6A62A4D32D93CD208F7408BF5F
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -129,6 +129,20 @@ History
     its walks and the persons' eyes lent to the hunters; the floor is learned for them where the mutants do not learn it.
     plugin\pickups.cpp: a soldier's death drops nothing and gives the killer nothing. plugin\plugin.cpp: the module's map start, end,
     think and commands. plugin\selftest.h: guards_calc.h's checks. The server's console: msscript_guards.
-    The msscript_mm.dll beside this note is this build.
 
     msscript_mm.dll MD5 : 110bde468d5a1027b6706a764a2150ec
+
+22. Faction AI: faction soldiers with no post, and their orders (2026-12-09, after item 21)
+
+    scripts\h9\faction_soldier.script (new): soldier.script's soldier with no post: it walks about (the AI's own roaming), fights the
+    mutants by its race and a player or bot only as guards.cpp names him; its side is H9_SIDE (createnpc's first parameter, a map's
+    msscript_side, msscript_soldier; it tries the ring about the point for a spot somebody stands on). plugin\guards.cpp, FACTION AI, on Apollo RP's arp_h9_factionai (guard posts and hunters stay on
+    arp_h9_guards): every body of that script is taken up, dressed in a precached model of its side, marked as every soldier is (noise1
+    ms_guard, team the side, iuser3 -1), armed, and set on the nearest foe of its side's arp_h9_guard_foes it sees; Apollo RP hears
+    arp_h9_guard_hurt and arp_h9_guard_killed <side> <x> <y> <z> <killer> 0. The use key on one sends arp_h9_soldier_used; Apollo RP's
+    msscript_soldier_order makes it follow a player (put behind him when farther than arp_h9_factionai_follow_far or out of his sight
+    for 6 s), stay, walk about again, disengage or engage. msscript_soldier and msscript_soldiers_clear make and remove them; the cvar
+    msscript_soldiers_alive counts the living of each side. msscript_guards lists them, with where each stands. guards_calc.h: the count's text and the group's
+    places, with their checks. plugin\pickups.cpp: a map's msscript_side key. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : 26082b62d0c2f661e5008b6ab79f1d91

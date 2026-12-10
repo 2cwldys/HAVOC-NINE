@@ -347,6 +347,10 @@
                 arp_h9_guard_damage_mode 0 (0 a player's shot, 1 a monster's blow), arp_h9_guard_gunmodel 1, arp_h9_guard_gun models/p_ak47.mdl; arp_h9_hunters_kind 3
                 (1 bots, 2 msscript's soldiers, 3 both), arp_h9_hunters_ms_share 50; arp_h9_marks_npcs 1 (the soldiers carry the red mark). The server's console:
                 arp_h9_guards_show; arp_h9_guard_hurt, arp_h9_guard_killed, arp_h9_guard_gone are msscript's, not for people. docs\ARP_GUARDS.txt.
+   Faction AI   arp_h9_factionai 1 (msscript's free faction soldiers fight for their side wherever a map, a story or msscript_soldier puts them; members'
+                attackers are their side's foes); arp_h9_factionai_help 20 (seconds); arp_h9_patrols 2 (soldiers of the holder in each town),
+                arp_h9_patrols_every 60; arp_h9_factionai_follow_far 800 (E on your side's free soldier: follow me, stay here, walk about, hold
+                fire, engage; a follower this far behind is put behind you). arp_h9_soldier_used is msscript's, not for people. docs\ARP_GUARDS.txt, 3.
    NPCs' words  arp_h9_npcvoice 1 (Salesmen, bankers, doctors and recruiters speak the lines of npc_lines.txt. 0: they say nothing); arp_h9_npcvoice_idle 150 (seconds between remarks).
                 The server's console: arp_h9_npcvoice_show (who has which voice), arp_h9_npcvoice_say <npc entity> <word>, arp_h9_npcvoice_reload. docs\TEXT_TO_SPEECH.txt, 3f.
                 arp_h9_travel, the server's console: the adventure plugin's word before an exit changes the map, not for people.

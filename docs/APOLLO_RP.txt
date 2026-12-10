@@ -585,6 +585,8 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     sell their members; E or .pickup packs it up     arp_h9_turret_price (10000)
     ARP_H9Guards: msscript's soldiers guard the      arp_h9_guards (0; arp.cfg 1)           0: no guards, and msscript's soldiers hunt nobody
     offices and posts, and hunt (docs\ARP_GUARDS.txt)
+    ARP_H9Guards: faction AI, free soldiers and the   arp_h9_factionai (0; arp.cfg 1)        0: no free soldiers, no patrols
+    towns' patrols (docs\ARP_GUARDS.txt, 3)
     ARP_H9Cloak: an item that hides its wearer from  arp_h9_cloak (0; arp.cfg 1)            0: no such item; what players have stays saved
     the bots (docs\ARP_CLOAK.txt)
     ARP_H9NpcVoices: the NPCs speak, with the lines  arp_h9_npcvoice (0; arp.cfg 1),        0: they say nothing
@@ -635,6 +637,7 @@ to it, items 1 to 55), builds twenty-two of its plugins for The Specialists and 
     Faction turrets: arp_h9_turret_price.
     Faction guards: arp_h9_guards_auto, arp_h9_guard_range, arp_h9_guard_chase, arp_h9_guard_respawn, arp_h9_guard_damage, arp_h9_guard_damage_mode, arp_h9_guard_gunmodel,
     arp_h9_guard_gun, arp_h9_hunters_kind, arp_h9_hunters_ms_share, arp_h9_marks_npcs.
+    Faction AI: arp_h9_factionai_help, arp_h9_patrols, arp_h9_patrols_every, arp_h9_factionai_follow_far.
     Uniforms: arp_h9_uniforms_custom, arp_h9_uniforms_custom_block, arp_h9_uniforms_hide, arp_h9_uniforms_only.
     Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 

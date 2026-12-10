@@ -38,7 +38,14 @@
 // its post or stuck is put back there while nobody sees it. A soldier's death gives no experience and drops nothing
 // (pickups.cpp). arp_h9_guards 0 takes every soldier away at once; the posts are kept for when it is 1 again.
 //
-// The server's console: msscript_guards lists the posts and soldiers.
+// FACTION AI (arp_h9_factionai, a cvar of Apollo RP's): faction soldiers with no post (scripts/h9/faction_soldier.script), which walk
+// about, fight the mutants and their side's foes, and follow, stay or hold fire on a player's order. See FACTION AI below.
+//   msscript_soldier <side> <x> <y> <z> [count] ["model"]   that many (1 to 6) about a standing player's origin
+//   msscript_soldiers_clear [side]                         every faction soldier (of the side) goes at once
+//   msscript_soldier_order <soldier> <order> <player>       follow, stay, free, disengage, engage (ORDERS, below)
+//   msscript_soldiers_alive                                 a cvar: "side:count;side:count", the living ones, once a second
+//
+// The server's console: msscript_guards lists the posts, the soldiers and the faction soldiers.
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -83,6 +90,12 @@ extern DLL_GLOBAL bool g_fInPrecache;
 #define GD_FOES 128
 #define GD_LOOKS 6			// models of each side precached on a map
 #define GD_ARPCFG "addons/amxmodx/configs/arp/arp.cfg"
+#define FA_SCRIPT "h9/faction_soldier" // a faction soldier (FACTION AI, below)
+#define FA_EACH 6			// faction soldiers one msscript_soldier makes
+#define FA_LOOK 1.0f		// between two looks for bodies of faction soldiers to take up
+#define FA_CLOSE 150.0f		// a follower this near its leader stands
+#define FA_BEHIND 80.0f		// a follower left behind is put this far behind him
+#define FA_LOST 6.0f		// seconds a follower may be out of its leader's sight before it is put behind him
 
 enum
 {
@@ -134,12 +147,17 @@ struct soldier_t
 	bool Returning;	 // a guard gave up a chase
 	bool Ended;		 // a hunter is walking off by msscript_hunt_end
 	bool Remove;
+	int Leader;		 // a faction soldier: the player it follows, 0: none
+	float LeaderSaw; // when it last saw him
+	bool Staying;	 // a faction soldier holds where it stands
+	bool HoldFire;	 // a faction soldier fights nobody (disengaged)
 	short Path[GD_PATH];
 	int nPath, AtPath;
 	float HurtAt[MAXPLAYERS + 1];	// when each attacker was told
 	float StruckAt[MAXPLAYERS + 1]; // when each last hurt it
 };
 static std::vector<soldier_t> s_Men;
+static std::vector<soldier_t> s_Free; // the faction soldiers (FACTION AI, below)
 static std::vector<EHANDLE> s_Fallen; // bodies whose mark goes once pickups.cpp has seen it
 static std::vector<std::string> s_Models[3]; // the precached models of arp_h9_models_msr, _ins and _pro
 static std::string s_Gun;					 // the precached gun, "": none
@@ -441,6 +459,9 @@ static soldier_t NewSoldier(int Post, int Slot, int Hunted, int Side, const std:
 	S.Target = 0;
 	S.Woke = S.Returning = S.Ended = S.Remove = false;
 	S.Fresh = true;
+	S.Leader = 0;
+	S.LeaderSaw = 0;
+	S.Staying = S.HoldFire = false;
 	S.nPath = S.AtPath = 0;
 	memset(S.HurtAt, 0, sizeof(S.HurtAt));
 	memset(S.StruckAt, 0, sizeof(S.StruckAt));
@@ -469,7 +490,18 @@ static void RemoveAll()
 	s_Men.clear();
 }
 
-// A death of a monster, told to the next one of the chain (pickups.cpp's) after: one of ours, and whose blow it was (a grenade's or a rocket's thrower)
+// Whose blow it was: the player, or the one who threw it (a grenade, a rocket); 0: nobody's
+static int KillerOf(entvars_t *pevAttacker)
+{
+	if (!pevAttacker)
+		return 0;
+	edict_t *pBy = ENT(pevAttacker);
+	if (!FBitSet(pBy->v.flags, FL_CLIENT) && pBy->v.owner)
+		pBy = pBy->v.owner;
+	return FBitSet(pBy->v.flags, FL_CLIENT) ? ENTINDEX(pBy) : 0;
+}
+
+// A death of a monster, told to the next one of the chain (pickups.cpp's) after: one of ours, and whose blow it was
 static void Died(CMSMonster *pMonster, entvars_t *pevAttacker)
 {
 	for (size_t i = 0; i < s_Men.size() && pMonster; i++)
@@ -477,15 +509,7 @@ static void Died(CMSMonster *pMonster, entvars_t *pevAttacker)
 		soldier_t &S = s_Men[i];
 		if ((CBaseEntity *)S.Body != pMonster)
 			continue;
-		int Killer = 0;
-		if (pevAttacker)
-		{
-			edict_t *pBy = ENT(pevAttacker);
-			if (!FBitSet(pBy->v.flags, FL_CLIENT) && pBy->v.owner)
-				pBy = pBy->v.owner;
-			if (FBitSet(pBy->v.flags, FL_CLIENT))
-				Killer = ENTINDEX(pBy);
-		}
+		int Killer = KillerOf(pevAttacker);
 		const Vector &At = pMonster->pev->origin;
 		SERVER_COMMAND(UTIL_VarArgs("arp_h9_guard_killed %d %.0f %.0f %.0f %d %d\n", S.Side, At.x, At.y, At.z, Killer, S.Post ? 0 : S.Hunted));
 		Disarm(S);
@@ -499,6 +523,20 @@ static void Died(CMSMonster *pMonster, entvars_t *pevAttacker)
 		}
 		else
 			S.Remove = true;
+		break;
+	}
+	for (size_t i = 0; i < s_Free.size() && pMonster; i++) // a faction soldier (FACTION AI, below): it does not come back
+	{
+		soldier_t &S = s_Free[i];
+		if (S.Remove || (CBaseEntity *)S.Body != pMonster)
+			continue;
+		const Vector &At = pMonster->pev->origin;
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_guard_killed %d %.0f %.0f %.0f %d 0\n", S.Side, At.x, At.y, At.z, KillerOf(pevAttacker)));
+		Disarm(S);
+		s_Fallen.push_back(S.Body);
+		S.Body = NULL;
+		S.Target = 0;
+		S.Remove = true;
 		break;
 	}
 	if (s_pfnNextDied)
@@ -860,8 +898,11 @@ static void Fill()
 	}
 }
 
+static void FactionThink(); // FACTION AI, below
+
 void MSGuards_Think()
 {
+	FactionThink(); // the faction soldiers, on arp_h9_factionai
 	if (!On())
 	{
 		if (s_Was)
@@ -952,10 +993,425 @@ static int Place(int Player, int Side, int Count, const std::string &Model)
 	return Made;
 }
 
-// while the engine takes precaches: the script, the sides' models (the values of the map before, or of server.cfg) and the gun
+// FACTION AI. A faction soldier is a body of h9/faction_soldier (faction_soldier.script: soldier.script with no post), however it came:
+// msscript_soldier, a script's createnpc, a map's msscript_monster. Every FA_LOOK seconds the bodies of that script nobody has taken
+// up are taken up (Adopt): the side is the script's H9_SIDE, else the body's team; the body wears a precached model of its side
+// (PickModel), stands as a player model does (its feet where they were, its origin GD_MID over them), carries the mark of every
+// soldier (noise1 ms_guard, team its side, iuser3 -1, iuser4 0) and the gun of the guards. Every GD_AIM seconds each takes the
+// nearest foe of its side's list it sees within arp_h9_guard_range, as a guard does but with no post (Aim); one no longer listed is
+// dropped. Its rounds on players are msscript_guard_shot's; Apollo RP hears arp_h9_guard_hurt and, as it dies,
+// arp_h9_guard_killed <side> <x> <y> <z> <killer> 0. It does not come back. msscript_soldiers_alive says how many of each side live,
+// once a second, whatever their orders. arp_h9_factionai 0 (missing counts as 1) takes every faction soldier away at once, and those
+// that come later.
+//
+// ORDERS. The use key on a faction soldier (its script's game_playerused: msscript_soldier_used) tells Apollo RP
+// arp_h9_soldier_used <soldier> <player> <side> <leader or 0> <1 staying, else 0> <1 engaged, else 0>, and nothing else. Apollo RP
+// answers msscript_soldier_order <soldier> <order> <player>:
+//   follow     it goes with the player: FA_CLOSE behind him, running when it is far; farther than arp_h9_factionai_follow_far,
+//              or out of his sight for FA_LOST seconds, it is put FA_BEHIND behind him (a free place with a floor, out of his
+//              sight where there is one, else beside him). It fights only foes within arp_h9_guard_chase of him, and gives a
+//              fight up farther from him than that. It follows until he dies or leaves, or another order
+//   stay       it holds where it stands (its script's H9_HOLD: no walk of its AI's), fighting from there; no following
+//   free       it walks about again, as it came
+//   disengage  it fights nobody, monsters neither (its script's H9_HOLDFIRE), until engage; it still follows or stays
+//   engage     it fights again
+static cvar_t s_Alive = {"msscript_soldiers_alive", "", 0};
+static float s_NextFree, s_NextLook, s_NextAlive;
+
+static bool FactionOn()
+{
+	return MSHost_MapStarted() && s_Ready && CvarNum("arp_h9_factionai", 1) != 0;
+}
+
+// A living body of h9/faction_soldier
+static CMSMonster *FactionBody(int idx)
+{
+	edict_t *pEdict = INDEXENT(idx);
+	if (!pEdict || pEdict->free)
+		return NULL;
+	CBaseEntity *pEnt = MSHost_Entity(idx);
+	if (!pEnt || !pEnt->IsMSMonster() || pEnt->IsPlayer() || !pEnt->IsAlive() || pEnt->pev->deadflag != DEAD_NO || FBitSet(pEnt->pev->flags, FL_KILLME))
+		return NULL;
+	CMSMonster *pBody = (CMSMonster *)pEnt;
+	std::string Name = pBody->m_ScriptName.c_str();
+	std::replace(Name.begin(), Name.end(), '\\', '/');
+	return !stricmp(Name.c_str(), FA_SCRIPT) ? pBody : NULL;
+}
+
+static bool Taken(CMSMonster *pBody)
+{
+	for (size_t i = 0; i < s_Free.size(); i++)
+		if (!s_Free[i].Remove && (CBaseEntity *)s_Free[i].Body == pBody)
+			return true;
+	return false;
+}
+
+// Its side: the script's H9_SIDE, else the body's team
+static int SideOf(CMSMonster *pBody)
+{
+	int Side = atoi(pBody->GetFirstScriptVar("H9_SIDE"));
+	return Side > 0 ? Side : pBody->pev->team;
+}
+
+// A body of h9/faction_soldier becomes a faction soldier, in the model asked for when it was precached, else one of its side's
+static void Adopt(CMSMonster *pBody, const std::string &Model)
+{
+	int Side = SideOf(pBody);
+	soldier_t S = NewSoldier(0, 0, 0, Side, Model);
+	float Feet = pBody->pev->origin.z + pBody->pev->mins.z;
+	Vector At(pBody->pev->origin.x, pBody->pev->origin.y, Feet + GD_MID);
+	Dress(S, pBody);
+	UTIL_SetOrigin(pBody->pev, At);
+	pBody->m_IdleAnim = "idle_twohanded";
+	pBody->m_MoveAnim = "walk2";
+	pBody->pev->noise1 = s_Mark;
+	pBody->pev->iuser3 = -1;
+	pBody->pev->iuser4 = 0;
+	pBody->SetScriptVar("H9_SIDE", Side);
+	pBody->SetScriptVar("H9_GUN_DMG", Damage());
+	S.Body = pBody;
+	S.Health = pBody->pev->health;
+	S.State = GD_GUARDING;
+	S.Home = At;
+	S.NextAim = gpGlobals->time + GD_WAKE;
+	S.LastSaw = gpGlobals->time;
+	S.Fresh = false;
+	Arm(S, pBody);
+	s_Free.push_back(S);
+}
+
+// The bodies of h9/faction_soldier nobody has taken up yet: taken up, or, with Clear, removed (Side 0: of any side)
+static void LookForBodies(bool Clear, int Side)
+{
+	for (int i = gpGlobals->maxClients + 1; i < gpGlobals->maxEntities && i < MSHOST_MAX_ENTS; i++)
+		if (CMSMonster *pBody = FactionBody(i))
+			if (!Taken(pBody))
+			{
+				if (!Clear)
+					Adopt(pBody, "");
+				else if (!Side || SideOf(pBody) == Side)
+					UTIL_Remove(pBody);
+			}
+}
+
+// The faction soldiers of a side (0: all) go at once
+static void ClearFree(int Side)
+{
+	for (size_t i = 0; i < s_Free.size(); i++)
+		if (!Side || s_Free[i].Side == Side)
+			Remove(s_Free[i], false);
+	LookForBodies(true, Side);
+}
+
+static void Halt(CMSMonster *pBody)
+{
+	if (Walking(pBody))
+		pBody->StopWalking();
+}
+
+// Its AI's own walk about (faction_soldier.script, h9_roam)
+static void Roam(CMSMonster *pBody, bool On)
+{
+	msstringlist Params;
+	Params.add(On ? "1" : "0");
+	pBody->CallScriptEvent("h9_roam", &Params);
+}
+
+// An order of Apollo RP's (ORDERS, above); false: no such order
+static bool Order(soldier_t &S, CMSMonster *pBody, const char *pszOrder, int Player)
+{
+	if (!stricmp(pszOrder, "follow"))
+	{
+		if (!LivePlayer(Player))
+			return false;
+		S.Leader = Player;
+		S.LeaderSaw = gpGlobals->time;
+		S.Staying = false;
+		pBody->SetScriptVar("H9_HOLD", "0");
+		pBody->SetScriptVar("NPC_NO_MOVE", "0");
+		Roam(pBody, false);
+	}
+	else if (!stricmp(pszOrder, "stay"))
+	{
+		S.Leader = 0;
+		S.Staying = true;
+		Halt(pBody);
+		pBody->SetScriptVar("H9_HOLD", "1");
+		pBody->SetScriptVar("NPC_NO_MOVE", "1");
+		Roam(pBody, false);
+	}
+	else if (!stricmp(pszOrder, "free"))
+	{
+		S.Leader = 0;
+		S.Staying = false;
+		pBody->SetScriptVar("H9_HOLD", "0");
+		pBody->SetScriptVar("NPC_NO_MOVE", "0");
+		Roam(pBody, true);
+	}
+	else if (!stricmp(pszOrder, "disengage"))
+	{
+		S.HoldFire = true;
+		pBody->SetScriptVar("H9_HOLDFIRE", "1");
+		Drop(S, pBody, "h9_disengage");
+	}
+	else if (!stricmp(pszOrder, "engage"))
+	{
+		S.HoldFire = false;
+		pBody->SetScriptVar("H9_HOLDFIRE", "0");
+	}
+	else
+		return false;
+	return true;
+}
+
+// Where a follower is put when it is left behind: FA_BEHIND behind its leader, the way he looks turned 0, 30, 60 and at last 90
+// degrees each way: a free place with a floor and nothing solid between him and it
+static bool BehindSpot(edict_t *pLeader, CMSMonster *pBody, Vector &To)
+{
+	static const float s_Turns[] = {0, 30, -30, 60, -60, 90, -90};
+	static const float s_Far[] = {FA_BEHIND, FA_BEHIND - 16, FA_BEHIND + 16};
+	for (int t = 0; t < 7; t++)
+		for (int f = 0; f < 3; f++)
+		{
+			float Yaw = pLeader->v.v_angle.y + 180 + s_Turns[t];
+			Vector Spot = pLeader->v.origin + Vector(cos(Yaw * M_PI / 180), sin(Yaw * M_PI / 180), 0) * s_Far[f];
+			TraceResult tr, Floor;
+			UTIL_TraceHull(pLeader->v.origin, Spot, dont_ignore_monsters, human_hull, pLeader, &tr);
+			if (tr.fStartSolid || tr.flFraction < 1.0f || !Free(Spot, pBody->edict()))
+				continue;
+			UTIL_TraceLine(Spot, Spot - Vector(0, 0, GD_MID + 24), ignore_monsters, pBody->edict(), &Floor);
+			if (Floor.flFraction >= 1.0f)
+				continue;
+			To = Spot;
+			return true;
+		}
+	return false;
+}
+
+// A follower without a fight goes after its leader; one left behind is put behind him
+static void FollowStep(soldier_t &S, CMSMonster *pBody, edict_t *pLeader)
+{
+	float Time = gpGlobals->time, Far = (pLeader->v.origin - pBody->pev->origin).Length();
+	if (Sees(pBody->pev->origin + Vector(0, 0, 28), pLeader->v.origin + pLeader->v.view_ofs, pBody->edict()))
+		S.LeaderSaw = Time;
+	if (Far > CvarNum("arp_h9_factionai_follow_far", 800) || Time - S.LeaderSaw > FA_LOST)
+	{
+		Vector To;
+		if (BehindSpot(pLeader, pBody, To))
+		{
+			Halt(pBody);
+			UTIL_SetOrigin(pBody->pev, To);
+			pBody->pev->angles = Vector(0, pLeader->v.v_angle.y, 0);
+			S.LeaderSaw = Time;
+		}
+		return;
+	}
+	if (Far <= FA_CLOSE)
+	{
+		Halt(pBody);
+		return;
+	}
+	float Yaw = pLeader->v.v_angle.y * M_PI / 180;
+	Walk(pBody, pLeader->v.origin - Vector(cos(Yaw), sin(Yaw), 0) * (FA_CLOSE * 0.6f), Far > FA_CLOSE * 2);
+}
+
+static void FreeStep(soldier_t &S, CMSMonster *pBody)
+{
+	float Time = gpGlobals->time, Range = CvarNum("arp_h9_guard_range", 1200), Chase = CvarNum("arp_h9_guard_chase", 900);
+	int Side = SideOf(pBody);
+	if (Side != S.Side) // a script gave it another side
+	{
+		S.Side = Side;
+		S.Wears = PickModel(Side, "");
+		Dress(S, pBody);
+		if (S.Target)
+			Drop(S, pBody, "h9_new_side");
+	}
+	pBody->pev->noise1 = s_Mark;
+	pBody->SetScriptVar("H9_GUN_DMG", Damage());
+	edict_t *pLeader = S.Leader ? LivePlayer(S.Leader) : NULL;
+	if (S.Leader && !pLeader) // its leader died or left: it walks about again
+		Order(S, pBody, "free", 0);
+	if (pLeader && (S.Target || Fighting(pBody)) && (pBody->pev->origin - pLeader->v.origin).Length() > Chase)
+		Drop(S, pBody, "h9_leash"); // no fight farther from him than arp_h9_guard_chase
+	int Pick = 0;
+	if (!S.HoldFire)
+	{
+		int Ids[GD_FOES], n = MSGuard_Foes(CvarText("arp_h9_guard_foes", ""), S.Side, Ids, GD_FOES);
+		msguardfoe_t Foes[GD_FOES];
+		int m = 0;
+		for (int i = 0; i < n; i++)
+			if (CBaseEntity *pFoe = Foe(Ids[i]))
+				if ((pFoe->pev->origin - pBody->pev->origin).Length() <= Range * 1.5f)
+				{
+					Foes[m] = FoeOf(S, pBody, pFoe, Ids[i]);
+					if (pLeader)
+						Foes[m].FromPost = (pFoe->pev->origin - pLeader->v.origin).Length(); // a follower: within the chase of its leader
+					m++;
+				}
+		Pick = MSGuard_Pick(Foes, m, S.Target, Time - S.LastSaw, Range, pLeader ? Chase : 0, pLeader != NULL);
+	}
+	Aim(S, pBody, Pick);
+	bool Busy = S.Target || Fighting(pBody);
+	S.State = Busy ? GD_FIGHTING : GD_GUARDING;
+	if (pLeader && !Busy)
+		FollowStep(S, pBody, pLeader);
+}
+
+// msscript_soldiers_alive, when it changes
+static void TellAlive()
+{
+	std::vector<int> Sides;
+	for (size_t i = 0; i < s_Free.size(); i++)
+		if (!s_Free[i].Remove && BodyOf(s_Free[i]))
+			Sides.push_back(s_Free[i].Side);
+	char Text[256];
+	MSGuard_AliveText(Sides.empty() ? NULL : &Sides[0], (int)Sides.size(), Text, sizeof(Text));
+	if (strcmp(CVAR_GET_STRING(s_Alive.name), Text))
+		CVAR_SET_STRING(s_Alive.name, Text);
+}
+
+static void FactionThink()
+{
+	float Time = gpGlobals->time;
+	if (!s_Ready || Time < s_NextFree)
+		return;
+	s_NextFree = Time + GD_AIM;
+	for (size_t i = 0; i < s_Fallen.size(); i++)
+		if (CBaseEntity *pBody = s_Fallen[i])
+			pBody->pev->noise1 = 0; // its body on the floor is not taken for a soldier
+	s_Fallen.clear();
+	bool Look = Time >= s_NextLook;
+	if (Look)
+		s_NextLook = Time + FA_LOOK;
+	if (!FactionOn())
+	{
+		if (Look)
+			ClearFree(0);
+	}
+	else
+	{
+		if (Look)
+			LookForBodies(false, 0);
+		for (size_t i = 0; i < s_Free.size(); i++)
+		{
+			soldier_t &S = s_Free[i];
+			if (S.Remove)
+				continue;
+			CMSMonster *pBody = BodyOf(S);
+			if (!pBody)
+			{
+				Remove(S, false); // gone without the death's word (another plugin removed it)
+				continue;
+			}
+			Arm(S, pBody);
+			Hurt(S, pBody);
+			if (Time >= S.NextAim)
+			{
+				S.NextAim = Time + GD_AIM;
+				FreeStep(S, pBody);
+			}
+		}
+	}
+	for (size_t i = 0; i < s_Free.size(); i++)
+		if (s_Free[i].Remove)
+		{
+			s_Free.erase(s_Free.begin() + i);
+			i--;
+		}
+	if (Time >= s_NextAlive)
+	{
+		s_NextAlive = Time + 1.0f;
+		TellAlive();
+	}
+}
+
+// msscript_soldier <side> <x> <y> <z> [count] ["model"]: faction soldiers of the side about the point (a standing player's origin)
+static void Cmd_Soldier()
+{
+	if (CMD_ARGC() < 5)
+	{
+		SERVER_PRINT("msscript_soldier <side> <x> <y> <z> [count 1-6] [\"model\"]\n");
+		return;
+	}
+	if (!FactionOn())
+	{
+		SERVER_PRINT("msscript: no faction soldiers: they are off (arp_h9_factionai), or their script was not loaded as the map started\n");
+		return;
+	}
+	int Side = atoi(CMD_ARGV(1)), Count = CMD_ARGC() >= 6 ? atoi(CMD_ARGV(5)) : 1, Made = 0;
+	Vector At(atof(CMD_ARGV(2)), atof(CMD_ARGV(3)), atof(CMD_ARGV(4)));
+	std::string Model = CMD_ARGC() >= 7 ? CMD_ARGV(6) : "";
+	Count = Count < 1 ? 1 : Count > FA_EACH ? FA_EACH : Count;
+	// the point, then the ring about it, until Count stand (a spot somebody stands on is passed by)
+	for (int i = 0; i <= 6 && Made < Count; i++)
+	{
+		float Off[2];
+		MSGuard_FreeOffset(i, Off);
+		Vector Spot = At + Vector(Off[0], Off[1], 0);
+		if (!Free(Spot, NULL))
+			continue;
+		CMSMonster *pBody = MSHost_SpawnMonster(FA_SCRIPT, Spot - Vector(0, 0, GD_MID), Vector(0, RANDOM_FLOAT(0, 360), 0));
+		if (!pBody)
+		{
+			ALERT(at_console, "msscript: the faction soldiers have no script %s\n", FA_SCRIPT);
+			break;
+		}
+		pBody->SetScriptVar("H9_SIDE", Side);
+		Adopt(pBody, Model);
+		Made++;
+	}
+	ALERT(at_console, "msscript: %d of %d faction soldiers of side %d at %.0f %.0f %.0f\n", Made, Count, Side, At.x, At.y, At.z);
+}
+
+// msscript_soldiers_clear [side]
+static void Cmd_SoldiersClear()
+{
+	ClearFree(CMD_ARGC() >= 2 ? atoi(CMD_ARGV(1)) : 0);
+}
+
+static soldier_t *FreeByBody(int idx, CMSMonster *&pBody)
+{
+	for (size_t i = 0; i < s_Free.size(); i++)
+		if (!s_Free[i].Remove && (pBody = BodyOf(s_Free[i])) && pBody->entindex() == idx)
+			return &s_Free[i];
+	pBody = NULL;
+	return NULL;
+}
+
+// msscript_soldier_used <soldier> <player>: the use key on a faction soldier (faction_soldier.script, game_playerused), told to Apollo RP
+static void Cmd_SoldierUsed()
+{
+	int Me = atoi(CMD_ARGV(1)), Him = atoi(CMD_ARGV(2));
+	CMSMonster *pBody;
+	soldier_t *pS = FactionOn() ? FreeByBody(Me, pBody) : NULL;
+	if (!pS || !LivePlayer(Him))
+		return;
+	SERVER_COMMAND(UTIL_VarArgs("arp_h9_soldier_used %d %d %d %d %d %d\n", Me, Him, pS->Side, pS->Leader, pS->Staying ? 1 : 0, pS->HoldFire ? 0 : 1));
+}
+
+// msscript_soldier_order <soldier> <order> <player>: Apollo RP's answer (ORDERS, above)
+static void Cmd_SoldierOrder()
+{
+	int Me = atoi(CMD_ARGV(1)), Him = atoi(CMD_ARGV(3));
+	CMSMonster *pBody;
+	soldier_t *pS = FactionOn() ? FreeByBody(Me, pBody) : NULL;
+	if (!pS)
+	{
+		SERVER_PRINT(UTIL_VarArgs("msscript: no living faction soldier #%d\n", Me));
+		return;
+	}
+	if (!Order(*pS, pBody, CMD_ARGV(2), Him))
+		SERVER_PRINT("msscript_soldier_order <soldier> <follow|stay|free|disengage|engage> <player>\n");
+}
+
+// while the engine takes precaches: the scripts, the sides' models (the values of the map before, or of server.cfg) and the gun
 void MSGuards_MapStart()
 {
 	s_Men.clear();
+	s_Free.clear();
+	s_NextFree = s_NextLook = s_NextAlive = 0;
+	CVAR_SET_STRING(s_Alive.name, ""); // none yet on this map
 	s_Fallen.clear();
 	for (int n = 0; n <= GD_POSTS; n++)
 	{
@@ -973,10 +1429,12 @@ void MSGuards_MapStart()
 		s_pfnNextDied = g_pfnMSMonsterDied;
 		g_pfnMSMonsterDied = Died;
 	}
-	if (!MSHost_RoleplayMapName(STRING(gpGlobals->mapname)) && MSHost_Mode() != MSMODE_ADVENTURE && CvarNum("arp_h9_guards", 0) == 0)
+	if (!MSHost_RoleplayMapName(STRING(gpGlobals->mapname)) && MSHost_Mode() != MSMODE_ADVENTURE && CvarNum("arp_h9_guards", 0) == 0 &&
+		CvarNum("arp_h9_factionai", 0) == 0)
 		return;
 	g_fInPrecache = true;
 	MSHost_SpawnMonster(GD_SCRIPT, g_vecZero, g_vecZero);
+	MSHost_SpawnMonster(FA_SCRIPT, g_vecZero, g_vecZero);
 	g_fInPrecache = false;
 	s_Ready = true;
 	if (FileThere(GD_DEFAULT_MODEL))
@@ -1015,6 +1473,7 @@ void MSGuards_MapStart()
 void MSGuards_MapEnd()
 {
 	s_Men.clear();
+	s_Free.clear();
 	s_Fallen.clear();
 	s_Ready = s_Was = false;
 }
@@ -1125,13 +1584,13 @@ static void Cmd_HuntEnd()
 		}
 }
 
-// A round of a soldier's that hit the player it fights (soldier.script)
+// A round of a soldier's that hit the player it fights (soldier.script): a guard's, a hunter's or a faction soldier's
 static void Cmd_Shot()
 {
 	int Me = atoi(CMD_ARGV(1)), Him = atoi(CMD_ARGV(2));
-	for (size_t i = 0; i < s_Men.size(); i++)
+	for (size_t i = 0; i < s_Men.size() + s_Free.size(); i++)
 	{
-		soldier_t &S = s_Men[i];
+		soldier_t &S = i < s_Men.size() ? s_Men[i] : s_Free[i - s_Men.size()];
 		CMSMonster *pBody = BodyOf(S);
 		if (!pBody || pBody->entindex() != Me)
 			continue;
@@ -1151,6 +1610,23 @@ static void Cmd_Shot()
 			  Before, pVictim->v.health);
 		return;
 	}
+}
+
+// The foes of its side's list that are in play, within arp_h9_guard_range, and in its sight
+static void FoeCounts(soldier_t &S, CMSMonster *pBody, int &nListed, int &nNear, int &nSeen)
+{
+	int Ids[GD_FOES], n = MSGuard_Foes(CvarText("arp_h9_guard_foes", ""), S.Side, Ids, GD_FOES);
+	float Range = CvarNum("arp_h9_guard_range", 1200);
+	nListed = nNear = nSeen = 0;
+	for (int f = 0; f < n; f++)
+		if (CBaseEntity *pFoe = Foe(Ids[f]))
+		{
+			nListed++;
+			if ((pFoe->pev->origin - pBody->pev->origin).Length() > Range)
+				continue;
+			nNear++;
+			nSeen += Sees(pBody->pev->origin + Vector(0, 0, 28), EyesOf(pFoe), pBody->edict());
+		}
 }
 
 static void Cmd_Guards()
@@ -1179,24 +1655,37 @@ static void Cmd_Guards()
 		szWho[sizeof(szWho) - 1] = 0;
 		if (pBody)
 		{
-			// the foes of its side's list that are in play, within arp_h9_guard_range, and in its sight
-			int Ids[GD_FOES], n = MSGuard_Foes(CvarText("arp_h9_guard_foes", ""), S.Side, Ids, GD_FOES), nListed = 0, nNear = 0, nSeen = 0;
-			float Range = CvarNum("arp_h9_guard_range", 1200);
-			for (int f = 0; f < n; f++)
-				if (CBaseEntity *pFoe = Foe(Ids[f]))
-				{
-					nListed++;
-					if ((pFoe->pev->origin - pBody->pev->origin).Length() > Range)
-						continue;
-					nNear++;
-					nSeen += Sees(pBody->pev->origin + Vector(0, 0, 28), EyesOf(pFoe), pBody->edict());
-				}
+			int nListed, nNear, nSeen;
+			FoeCounts(S, pBody, nListed, nNear, nSeen);
 			SERVER_PRINT(UTIL_VarArgs("  #%d %s, side %d: %s, hp %.0f, %.0f from its place, target %s, foes %d listed %d near %d seen, %s\n", pBody->entindex(), szWho, S.Side,
 									  s_StateName[S.State], pBody->pev->health, (pBody->pev->origin - S.Home).Length(),
 									  pTarget ? STRING(pTarget->v.netname) : Fighting(pBody) ? "a monster" : "none", nListed, nNear, nSeen, S.Wears.c_str()));
 		}
 		else
 			SERVER_PRINT(UTIL_VarArgs("  %s, side %d: dead, back in %.0f s once unseen\n", szWho, S.Side, max(S.Until - gpGlobals->time, 0.0f)));
+	}
+	SERVER_PRINT(UTIL_VarArgs("faction soldiers: %s, %d of them, alive \"%s\"\n", FactionOn() ? "on" : s_Ready ? "off (arp_h9_factionai)" : "not loaded on this map",
+							  (int)s_Free.size(), CVAR_GET_STRING(s_Alive.name)));
+	for (size_t i = 0; i < s_Free.size(); i++)
+	{
+		soldier_t &S = s_Free[i];
+		CMSMonster *pBody = BodyOf(S);
+		if (!pBody)
+			continue;
+		edict_t *pTarget = S.Target ? INDEXENT(S.Target) : NULL;
+		edict_t *pLeader = S.Leader ? LivePlayer(S.Leader) : NULL;
+		char szOrder[64];
+		if (pLeader)
+			_snprintf(szOrder, sizeof(szOrder) - 1, "follow %s", STRING(pLeader->v.netname));
+		else
+			_snprintf(szOrder, sizeof(szOrder) - 1, "%s", S.Staying ? "staying" : "free");
+		szOrder[sizeof(szOrder) - 1] = 0;
+		int nListed, nNear, nSeen;
+		FoeCounts(S, pBody, nListed, nNear, nSeen);
+		SERVER_PRINT(UTIL_VarArgs("  #%d side %d: %s, %s, %s, hp %.0f, at %.0f %.0f %.0f, target %s, foes %d listed %d near %d seen, %s\n", pBody->entindex(), S.Side,
+								  S.State == GD_FIGHTING ? "fighting" : "not fighting", szOrder, S.HoldFire ? "disengaged" : "engaged", pBody->pev->health,
+								  pBody->pev->origin.x, pBody->pev->origin.y, pBody->pev->origin.z,
+								  pTarget ? STRING(pTarget->v.netname) : Fighting(pBody) ? "a monster" : "none", nListed, nNear, nSeen, S.Wears.c_str()));
 	}
 }
 
@@ -1213,4 +1702,9 @@ void MSGuards_Register()
 	REG_SVR_COMMAND("msscript_hunt_end", Cmd_HuntEnd);
 	REG_SVR_COMMAND("msscript_guard_shot", Cmd_Shot);
 	REG_SVR_COMMAND("msscript_guards", Cmd_Guards);
+	CVAR_REGISTER(&s_Alive); // FACTION AI
+	REG_SVR_COMMAND("msscript_soldier", Cmd_Soldier);
+	REG_SVR_COMMAND("msscript_soldiers_clear", Cmd_SoldiersClear);
+	REG_SVR_COMMAND("msscript_soldier_used", Cmd_SoldierUsed);
+	REG_SVR_COMMAND("msscript_soldier_order", Cmd_SoldierOrder);
 }

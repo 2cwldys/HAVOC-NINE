@@ -7,6 +7,7 @@
 //   msscript_item <item script>      an item lies here (swords_shortsword, armor_leather, health_apple...)
 //   msscript_count <n>               that many (default 1)
 //   msscript_monster <monster script> a monster stands here (monsters/zombie...), facing the entity's angles
+//   msscript_side <n>                its script's H9_SIDE: the side of a faction soldier (h9/faction_soldier, guards.cpp)
 //   msscript_respawn <seconds>       it comes back that long after it was taken or killed (default: never)
 // A model can only be precached while the map loads: an item a map places brings its own; one dropped later lies
 // as the models precached then show it, or as a bag (misc/p_misc.mdl).
@@ -68,6 +69,7 @@ struct spot_t
 	Vector Origin, Angles;
 	msstring Item, Monster;
 	int Count;
+	int Side; // msscript_side: the monster's H9_SIDE, 0 none
 	float Respawn;
 	unsigned Roll; // msscript_roll: this roll each time; else msscript_rolled: a new roll of that tier (RolledTier >= 0)
 	int RolledTier;
@@ -84,6 +86,7 @@ struct mark_t
 {
 	msstring Item, Monster;
 	int Count;
+	int Side;
 	float Respawn;
 	unsigned Roll;
 	int RolledTier;
@@ -436,6 +439,8 @@ static void Fill(int iSpot)
 		s.pEdict = pMonster ? pMonster->edict() : NULL;
 		if (!pMonster)
 			s.Taken = true;
+		else if (s.Side)
+			pMonster->SetScriptVar("H9_SIDE", s.Side);
 	}
 }
 
@@ -452,6 +457,7 @@ bool MSPickups_KeyValue(edict_t *pEdict, KeyValueData *pkvd)
 	{
 		m.Item = m.Monster = "";
 		m.Count = 1;
+		m.Side = 0;
 		m.Respawn = 0;
 		m.Roll = 0;
 		m.RolledTier = -1;
@@ -464,6 +470,8 @@ bool MSPickups_KeyValue(edict_t *pEdict, KeyValueData *pkvd)
 		m.Count = max(1, atoi(v));
 	else if (!stricmp(k, "monster"))
 		m.Monster = v;
+	else if (!stricmp(k, "side"))
+		m.Side = atoi(v);
 	else if (!stricmp(k, "respawn"))
 		m.Respawn = max(0.0f, (float)atof(v));
 	else if (!stricmp(k, "roll")) // rolled gear (rolls.h): this exact roll, as a number
@@ -503,6 +511,7 @@ void MSPickups_Spawn(edict_t *pEdict)
 	s.Item = m.Item;
 	s.Monster = m.Item.len() ? msstring("") : m.Monster;
 	s.Count = m.Count;
+	s.Side = m.Side;
 	s.Respawn = m.Respawn;
 	bool Rolls = MSRoll_Rollable(MSItem_Kind(m.Item));
 	s.Roll = Rolls ? m.Roll : 0;

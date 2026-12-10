@@ -33,6 +33,15 @@
 // it with 3): they come for the player from out of his sight and go when the hunt ends. H9Guards_HuntLeft counts those still after him (a death, or
 // arp_h9_guard_gone <side> <hunted> for one that gave up, takes one off), so that a wave of them can be beaten. 0 back: msscript does not run, or arp_h9_guards is 0; the bots hunt alone.
 //
+// FACTION AI (arp_h9_factionai 1): the base under all of it. The foe list is kept whenever guards or faction AI are on, and msscript's free faction
+// soldiers (scripts\h9\faction_soldier.script: placed by a map or a story, or by msscript_soldier) fight it for their side wherever they are.
+// Whoever hurts a member of a side is that side's foe for arp_h9_factionai_help seconds (ARP_H9Wanted tells: H9Guards_MemberHurt), so the
+// soldiers help their faction's people. PATROLS (arp_h9_patrols): that many free soldiers for each town, of the side that holds it, walk its
+// streets; every arp_h9_patrols_every seconds those that fell are made up (msscript_soldiers_alive), at a citizen's roam spot of the town
+// (configs\tsrp_roamspots_<map>.cfg) that no player is near.
+// ORDERS. The use key (E) on a free soldier of one's own side opens its orders: follow me (it keeps close, and is put behind its leader when he
+// gets farther than arp_h9_factionai_follow_far), stay here, walk about, hold fire, engage (msscript_soldier_order). Guards and hunters take no orders.
+//
 // The cvars of msscript's half are registered here and read there: arp_h9_guard_range, _chase, _respawn, _damage, _damage_mode, _gunmodel, _gun. The server's
 // console: arp_h9_guards_show lists the posts.
 
@@ -49,14 +58,21 @@
 #define GU_SIDES 24
 #define GU_FOES_LEN 1536
 #define GU_MAX_COUNT 4
+#define GU_SPOTS 1536
+#define GU_SPOT_CLEAR 900.0        // a patrol soldier comes where no player is this near
+#define GU_PATROL_EACH 4           // patrol soldiers sent in one look
 
 new p_On,p_Auto,p_Foes
 new g_Posts
 new Float:g_PostAt[GU_POSTS][3],Float:g_PostYaw[GU_POSTS],g_PostPin[GU_POSTS],g_PostCount[GU_POSTS],g_PostOffice[GU_POSTS],g_PostTown[GU_POSTS][16],g_PostSide[GU_POSTS]
 new g_Nos,Float:g_NoAt[GU_NOS][3],Float:g_NoRadius[GU_NOS]
 new bool:g_NoAuto,bool:g_Made,bool:g_WasOn
-new g_AngrySide[MAX_PLAYERS + 1][GU_ANGRY_SIDES],Float:g_AngryAt[MAX_PLAYERS + 1][GU_ANGRY_SIDES]
+new g_AngrySide[MAX_PLAYERS + 1][GU_ANGRY_SIDES],Float:g_AngryUntil[MAX_PLAYERS + 1][GU_ANGRY_SIDES]
 new g_His[MAX_PLAYERS + 1],bool:g_Spare[MAX_PLAYERS + 1]
+new p_FactionAI,p_Help,p_Patrols,p_PatrolsEvery
+new g_OrderSoldier[MAX_PLAYERS + 1],g_OrderSide[MAX_PLAYERS + 1],g_OrderLeader[MAX_PLAYERS + 1],bool:g_OrderStay[MAX_PLAYERS + 1],bool:g_OrderEngaged[MAX_PLAYERS + 1]
+new bool:g_FoesOn,Float:g_PatrolNext
+new g_Spots,Float:g_SpotAt[GU_SPOTS][3],g_SpotTown[GU_SPOTS][8]
 new g_HuntLeft[MAX_PLAYERS + 1][2]  // msscript's hunters still after a player, of the Republic [0] and the Insurrection [1]
 
 public plugin_init()
@@ -76,6 +92,16 @@ public plugin_init()
 	register_cvar("arp_h9_guard_gunmodel","1")
 	register_cvar("arp_h9_guard_gun","models/p_ak47.mdl")
 	p_Foes = register_cvar("arp_h9_guard_foes","",FCVAR_SPONLY)
+	// 1: faction AI: the foe list without guards, msscript's free faction soldiers wherever a map or a story puts them, members' attackers as foes. 0: none
+	p_FactionAI = register_cvar("arp_h9_factionai","0")
+	// seconds whoever hurt a member of a side stays its foe
+	p_Help = register_cvar("arp_h9_factionai_help","20")
+	// free soldiers of the holder's side walking each town (needs arp_h9_factionai); 0: none
+	p_Patrols = register_cvar("arp_h9_patrols","0")
+	p_PatrolsEvery = register_cvar("arp_h9_patrols_every","60")
+	// how far a free soldier that follows may fall behind before it is put behind its leader (msscript reads it)
+	register_cvar("arp_h9_factionai_follow_far","800")
+	register_srvcmd("arp_h9_soldier_used","CmdSoldierUsed")
 
 	register_srvcmd("arp_h9_guard_hurt","CmdHurt")
 	register_srvcmd("arp_h9_guard_killed","CmdKilled")
@@ -191,6 +217,7 @@ town_at_point(const Float:at[3],key[],len)
 public Start()
 {
 	posts_load()
+	spots_load()
 	g_Made = true
 	if(get_pcvar_num(p_On) && msscript_here())
 	{
@@ -489,13 +516,14 @@ angry_clear(id)
 	for(new s;s < GU_ANGRY_SIDES;s++)
 	{
 		g_AngrySide[id][s] = 0
-		g_AngryAt[id][s] = 0.0
+		g_AngryUntil[id][s] = 0.0
 	}
 }
 
-angry_mark(id,side)
+// he is the side's foe for so many seconds from now (never less than he already is)
+angry_mark(id,side,Float:secs)
 {
-	new oldest
+	new oldest,Float:until = get_gametime() + secs
 	for(new s;s < GU_ANGRY_SIDES;s++)
 	{
 		if(g_AngrySide[id][s] == side)
@@ -503,17 +531,19 @@ angry_mark(id,side)
 			oldest = s
 			break
 		}
-		if(g_AngryAt[id][s] < g_AngryAt[id][oldest])
+		if(g_AngryUntil[id][s] < g_AngryUntil[id][oldest])
 			oldest = s
 	}
+	if(g_AngrySide[id][oldest] == side && g_AngryUntil[id][oldest] > until)
+		return
 	g_AngrySide[id][oldest] = side
-	g_AngryAt[id][oldest] = get_gametime()
+	g_AngryUntil[id][oldest] = until
 }
 
 bool:angry(id,side)
 {
 	for(new s;s < GU_ANGRY_SIDES;s++)
-		if(g_AngrySide[id][s] == side && get_gametime() - g_AngryAt[id][s] < GU_ANGRY)
+		if(g_AngrySide[id][s] == side && get_gametime() < g_AngryUntil[id][s])
 			return true
 
 	return false
@@ -582,6 +612,16 @@ publish_foes()
 	add_side(sides,count,ARP_H9_TEAM_INSURRECTION)
 	for(new i;i < g_Posts;i++)
 		add_side(sides,count,g_PostSide[i])
+	if(get_pcvar_num(p_FactionAI) && runs("ARP_Siege.amxx"))
+	{
+		new key[16],towns = ARP_H9_TownCount()
+		for(new t;t < towns;t++)
+		{
+			ARP_H9_TownKey(t,key,15)
+			add_side(sides,count,ARP_H9_TownHolder(key))
+		}
+		add_side(sides,count,ARP_H9_TEAM_PROLETARIAN)
+	}
 
 	new players = get_maxplayers()
 	for(new id = 1;id <= players;id++)
@@ -611,20 +651,224 @@ publish_foes()
 
 public Tick()
 {
-	new bool:on = get_pcvar_num(p_On) && msscript_here()
-	if(!on)
-	{
-		if(g_WasOn)
-			set_pcvar_string(p_Foes,"")
-		g_WasOn = false
-		return
-	}
-	if(!g_WasOn && g_Made)
+	new bool:ms = msscript_here(),bool:on = ms && get_pcvar_num(p_On) != 0,bool:fai = ms && get_pcvar_num(p_FactionAI) != 0
+	if(on && !g_WasOn && g_Made)
 		for(new i;i < g_Posts;i++)
 			post_send(i)
-	g_WasOn = true
-
+	g_WasOn = on
+	if(!on && !fai)
+	{
+		if(g_FoesOn)
+			set_pcvar_string(p_Foes,"")
+		g_FoesOn = false
+		return
+	}
+	g_FoesOn = true
 	publish_foes()
+	if(fai && g_Made)
+		patrols_tick()
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- faction AI
+
+// msscript: a player pressed the use key on a free soldier. arp_h9_soldier_used <soldier> <player> <side> <leader> <staying> <engaged>
+public CmdSoldierUsed()
+{
+	new arg[16],a[6]
+	for(new i;i < 6;i++)
+	{
+		read_argv(i + 1,arg,15)
+		a[i] = str_to_num(arg)
+	}
+	new id = a[1]
+	if(!get_pcvar_num(p_FactionAI) || id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || is_user_bot(id) || a[0] <= MAX_PLAYERS || !pev_valid(a[0]))
+		return PLUGIN_HANDLED
+	if(side_of(id) != a[2])
+	{
+		ARP_ClientPrint(id,"This soldier takes no orders from you.")
+		return PLUGIN_HANDLED
+	}
+	g_OrderSoldier[id] = a[0]
+	g_OrderSide[id] = a[2]
+	g_OrderLeader[id] = a[3]
+	g_OrderStay[id] = a[4] != 0
+	g_OrderEngaged[id] = a[5] != 0
+	orders_show(id)
+
+	return PLUGIN_HANDLED
+}
+
+orders_show(id)
+{
+	new menu = menu_create("Soldier: your orders","OrdersPick")
+	menu_additem(menu,g_OrderLeader[id] == id ? "Stop following me" : "Follow me","1")
+	menu_additem(menu,g_OrderStay[id] ? "Walk about" : "Stay here","2")
+	menu_additem(menu,g_OrderEngaged[id] ? "Hold fire" : "Engage the enemy","3")
+	menu_setprop(menu,MPROP_EXITNAME,"Close")
+	menu_display(id,menu,0)
+}
+
+public OrdersPick(id,menu,item)
+{
+	if(item < 0)
+	{
+		menu_destroy(menu)
+		return PLUGIN_HANDLED
+	}
+	new info[4],name[2],access,cb
+	menu_item_getinfo(menu,item,access,info,3,name,1,cb)
+	menu_destroy(menu)
+	new soldier = g_OrderSoldier[id],order[12]
+	if(!is_user_alive(id) || soldier <= MAX_PLAYERS || !pev_valid(soldier) || pev(soldier,pev_team) != g_OrderSide[id])
+		return PLUGIN_HANDLED
+	switch(str_to_num(info))
+	{
+		case 1: copy(order,11,g_OrderLeader[id] == id ? "free" : "follow")
+		case 2: copy(order,11,g_OrderStay[id] ? "free" : "stay")
+		case 3: copy(order,11,g_OrderEngaged[id] ? "disengage" : "engage")
+		default: return PLUGIN_HANDLED
+	}
+	server_cmd("msscript_soldier_order %d %s %d",soldier,order,id)
+	ARP_ClientPrint(id,"The soldier: %s.",equal(order,"follow") ? "I follow you" : equal(order,"stay") ? "I hold here" : equal(order,"free") ? "I go about my rounds" : equal(order,"disengage") ? "holding fire" : "engaging")
+
+	return PLUGIN_HANDLED
+}
+
+// ARP_H9Wanted (callfunc): a member of a side was hurt by somebody of another; with faction AI he is the side's foe a while
+public H9Guards_MemberHurt(id,by)
+{
+	if(!get_pcvar_num(p_FactionAI) || id < 1 || id > MAX_PLAYERS || by < 1 || by > MAX_PLAYERS || by == id || !is_user_connected(id) || !is_user_connected(by))
+		return 0
+
+	new side = side_of(id)
+	if(side <= 0 || side == side_of(by))
+		return 0
+	angry_mark(by,side,float(max(get_pcvar_num(p_Help),0)))
+
+	return 1
+}
+
+// the citizens' roam spots of the map (tsrp_roambots' file) and the town each is in
+spots_load()
+{
+	g_Spots = 0
+	new map[64],path[160],dir[96]
+	get_mapname(map,63)
+	get_configsdir(dir,95)
+	formatex(path,159,"%s/tsrp_roamspots_%s.cfg",dir,map)
+	new file = fopen(path,"r")
+	if(!file)
+		return
+
+	new line[128],word[16],x[16],y[16],z[16]
+	while(!feof(file) && g_Spots < GU_SPOTS)
+	{
+		line[0] = 0
+		fgets(file,line,127)
+		trim(line)
+		if(!equal(line,"roamspot ",9))
+			continue
+		parse(line,word,15,word,15,x,15,y,15,z,15)
+		new i = g_Spots
+		g_SpotAt[i][0] = str_to_float(x)
+		g_SpotAt[i][1] = str_to_float(y)
+		g_SpotAt[i][2] = str_to_float(z)
+		if(town_at_point(g_SpotAt[i],g_SpotTown[i],7))
+			g_Spots++
+	}
+	fclose(file)
+}
+
+// how many free soldiers of the side msscript has (msscript_soldiers_alive: "side:count;side:count")
+alive_of(side)
+{
+	new text[256],part[32],rest[256],num[12]
+	get_cvar_string("msscript_soldiers_alive",text,255)
+	while(text[0])
+	{
+		strtok(text,part,31,rest,255,';',1)
+		copy(text,255,rest)
+		new colon = contain(part,":")
+		if(colon < 1)
+			continue
+		copy(num,min(colon,11),part)
+		if(str_to_num(num) == side)
+			return str_to_num(part[colon + 1])
+	}
+
+	return 0
+}
+
+bool:spot_clear(i)
+{
+	new Float:at[3],players = get_maxplayers()
+	for(new id = 1;id <= players;id++)
+		if(is_user_alive(id) && !is_user_bot(id))
+		{
+			pev(id,pev_origin,at)
+			if(get_distance_f(at,g_SpotAt[i]) < GU_SPOT_CLEAR)
+				return false
+		}
+
+	return true
+}
+
+// every arp_h9_patrols_every seconds: each side has arp_h9_patrols free soldiers for each town it holds; the missing ones come at clear spots of its towns
+patrols_tick()
+{
+	new want = get_pcvar_num(p_Patrols)
+	if(want <= 0 || !g_Spots || !runs("ARP_Siege.amxx") || get_gametime() < g_PatrolNext)
+		return
+	g_PatrolNext = get_gametime() + float(max(get_pcvar_num(p_PatrolsEvery),10))
+
+	new key[16],towns = min(ARP_H9_TownCount(),16),holder[16],sides[16],wanted[16],nsides
+	for(new t;t < towns;t++)
+	{
+		ARP_H9_TownKey(t,key,15)
+		holder[t] = ARP_H9_TownHolder(key)
+		new s
+		for(s = 0;s < nsides && sides[s] != holder[t];s++) {}
+		if(s == nsides)
+		{
+			sides[nsides] = holder[t]
+			wanted[nsides++] = 0
+		}
+		wanted[s] += want
+	}
+
+	new sent,model[96],cand[GU_SPOTS],n
+	for(new s;s < nsides && sent < GU_PATROL_EACH;s++)
+	{
+		new missing = wanted[s] - alive_of(sides[s])
+		if(missing <= 0)
+			continue
+		n = 0
+		for(new i;i < g_Spots;i++)
+		{
+			for(new t;t < towns;t++)
+			{
+				ARP_H9_TownKey(t,key,15)
+				if(holder[t] == sides[s] && equal(key,g_SpotTown[i]))
+				{
+					cand[n++] = i
+					break
+				}
+			}
+		}
+		for(new k;k < missing && sent < GU_PATROL_EACH && n > 0;k++)
+		{
+			new pick = random(n),i = cand[pick]
+			cand[pick] = cand[--n]
+			if(!spot_clear(i))
+			{
+				k--
+				continue
+			}
+			model_for(sides[s],model,95)
+			server_cmd("msscript_soldier %d %.0f %.0f %.0f 1 ^"%s^"",sides[s],g_SpotAt[i][0],g_SpotAt[i][1],g_SpotAt[i][2],model)
+			sent++
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- what msscript says
@@ -638,7 +882,7 @@ public CmdHurt()
 	new by = str_to_num(arg)
 	if(side > 0 && by >= 1 && by <= MAX_PLAYERS && is_user_connected(by))
 	{
-		angry_mark(by,side)
+		angry_mark(by,side,GU_ANGRY)
 		call3("H9Wanted_GuardBlow","ARP_H9Wanted.amxx",by,side,0)
 	}
 
@@ -656,7 +900,7 @@ public CmdKilled()
 	hunter_gone(str_to_num(arg),side)
 	if(side > 0 && by >= 1 && by <= MAX_PLAYERS && is_user_connected(by))
 	{
-		angry_mark(by,side)
+		angry_mark(by,side,GU_ANGRY)
 		call3("H9Wanted_GuardBlow","ARP_H9Wanted.amxx",by,side,1)
 	}
 

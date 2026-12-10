@@ -1,10 +1,13 @@
 // msscript: the rules of the soldiers (guards.cpp) that need no engine: whom Apollo RP lists as a side's foes, which of them a
 // soldier takes, when a guard gives up a chase, where the soldiers of a post stand, and which model list a side's soldier
-// wears. Checked by selftest.h (msharness --selftest, msscript_crit test).
+// wears; for the faction soldiers, the count of the living that msscript_soldiers_alive gives and where msscript_soldier puts
+// them. Checked by selftest.h (msharness --selftest, msscript_crit test).
 #pragma once
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define MSGUARD_LOST 6.0f // seconds a foe it took may be out of its sight before another one is taken in his place
 
@@ -116,6 +119,71 @@ static inline int MSGuard_SideList(int Side)
 	return Side == 1 ? 0 : Side == 2 ? 1 : Side == 3 || Side >= 100 ? 2 : -1;
 }
 
+// msscript_soldiers_alive, "side:count;side:count": how many faction soldiers of each side live, from the side of each (in any
+// order), the sides from the lowest; "" for none. What does not fit in Size is left out, a whole "side:count" at a time
+static inline void MSGuard_AliveText(const int *pSides, int n, char *pOut, int Size)
+{
+	int Len = 0, Last = -2147483647 - 1;
+	if (Size > 0)
+		pOut[0] = 0;
+	for (;;)
+	{
+		int Side = 0, Count = 0;
+		bool Found = false;
+		for (int i = 0; i < n; i++)
+			if (pSides[i] > Last && (!Found || pSides[i] < Side))
+			{
+				Side = pSides[i];
+				Found = true;
+			}
+		if (!Found)
+			return;
+		for (int i = 0; i < n; i++)
+			Count += pSides[i] == Side;
+		Last = Side;
+		char Part[32];
+		int k = snprintf(Part, sizeof(Part), "%s%d:%d", Len ? ";" : "", Side, Count);
+		if (k <= 0 || Len + k >= Size)
+			return;
+		memcpy(pOut + Len, Part, k + 1);
+		Len += k;
+	}
+}
+
+// How many of a side msscript_soldiers_alive says live, 0: none
+static inline int MSGuard_AliveOf(const char *pszText, int Side)
+{
+	for (const char *p = pszText; p && *p;)
+	{
+		char *pEnd = NULL;
+		long Of = strtol(p, &pEnd, 10);
+		if (pEnd != p && *pEnd == ':')
+		{
+			long Count = strtol(pEnd + 1, &pEnd, 10);
+			if (Of == Side)
+				return (int)Count;
+		}
+		p = strchr(p, ';');
+		p = p ? p + 1 : NULL;
+	}
+	return 0;
+}
+
+// Where msscript_soldier puts the i-th of its soldiers about its point: the first on it, the next six on a ring MSGUARD_RING
+// round it, one in every sixth of the circle. Out[0], Out[1]: the x and y to add
+#define MSGUARD_RING 56.0f
+static inline void MSGuard_FreeOffset(int i, float *Out)
+{
+	if (i <= 0)
+	{
+		Out[0] = Out[1] = 0;
+		return;
+	}
+	float Rad = ((i - 1) % 6) * 60.0f * 3.14159265f / 180.0f;
+	Out[0] = MSGUARD_RING * (float)cos(Rad);
+	Out[1] = MSGUARD_RING * (float)sin(Rad);
+}
+
 static inline void MSGuard_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 {
 	int Ids[8];
@@ -163,4 +231,24 @@ static inline void MSGuard_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 
 	Check(MSGuard_SideList(1) == 0 && MSGuard_SideList(2) == 1 && MSGuard_SideList(3) == 2 && MSGuard_SideList(104) == 2 && MSGuard_SideList(0) == -1 && MSGuard_SideList(7) == -1,
 		  "guard models: MSR, Insurrection, Proletarians, a player-made faction (the Proletarians'), none");
+
+	char Alive[64];
+	int Sides[6] = {2, 101, 1, 2, 101, 2};
+	MSGuard_AliveText(Sides, 6, Alive, sizeof(Alive));
+	Check(!strcmp(Alive, "1:1;2:3;101:2"), "faction alive: three sides counted, from the lowest");
+	MSGuard_AliveText(Sides, 0, Alive, sizeof(Alive));
+	Check(!strcmp(Alive, ""), "faction alive: nobody is an empty text");
+	MSGuard_AliveText(Sides, 6, Alive, 9);
+	Check(!strcmp(Alive, "1:1;2:3"), "faction alive: what does not fit is left out whole");
+	Check(MSGuard_AliveOf("1:1;2:3;101:2", 2) == 3 && MSGuard_AliveOf("1:1;2:3;101:2", 101) == 2 && MSGuard_AliveOf("1:1;2:3;101:2", 3) == 0,
+		  "faction alive: read back, a side not named is 0");
+	Check(MSGuard_AliveOf("", 1) == 0 && MSGuard_AliveOf(NULL, 1) == 0 && MSGuard_AliveOf("x;1:4", 1) == 4, "faction alive: empty, missing, a part without a side");
+	MSGuard_FreeOffset(0, O);
+	Check(fabs(O[0]) < 0.01f && fabs(O[1]) < 0.01f, "faction group: the first stands on the point");
+	MSGuard_FreeOffset(1, O);
+	Check(fabs(O[0] - MSGUARD_RING) < 0.01f && fabs(O[1]) < 0.01f, "faction group: the second stands east of it");
+	MSGuard_FreeOffset(4, O);
+	Check(fabs(O[0] + MSGUARD_RING) < 0.01f && fabs(O[1]) < 0.01f, "faction group: the fifth stands west of it");
+	MSGuard_FreeOffset(7, O);
+	Check(fabs(O[0] - MSGUARD_RING) < 0.01f && fabs(O[1]) < 0.01f, "faction group: the eighth comes round to the second's place");
 }

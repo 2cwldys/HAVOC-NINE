@@ -1204,10 +1204,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Guards
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 10 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guards.sma`. Config: `arp.cfg`. 15 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_factionai` | `0` | Faction AI (ARP_H9Guards, docs/ARP_GUARDS.txt 3): the base the guards stand on. |
+| `arp_h9_factionai_follow_far` | `800` | a follower this far behind is put behind its leader |
+| `arp_h9_factionai_help` | `20` | seconds a member's attacker stays a foe |
 | `arp_h9_guard_chase` | `900` | how far from the post they follow a foe |
 | `arp_h9_guard_damage` | `14` | The damage of one of a guard's bullets |
 | `arp_h9_guard_damage_mode` | `0` | 0 a player's shot, 1 a monster's blow |
@@ -1218,6 +1221,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_guard_respawn` | `300` | seconds before a killed guard is back |
 | `arp_h9_guards` | `0` | Faction guards (ARP_H9Guards, docs/ARP_GUARDS.txt): msscript's soldiers stand beside each recruiting office and at the posts of the map's guards.ini, for the side that holds the place (a siege flip changes it). |
 | `arp_h9_guards_auto` | `1` | guards beside each recruiting office, 0: none |
+| `arp_h9_patrols` | `0` | soldiers of the holder in each town (arp.cfg 2) |
+| `arp_h9_patrols_every` | `60` | seconds between two looks for fallen patrol soldiers |
 
 #### ARP_H9Guns
 
@@ -1849,6 +1854,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |
 | `msscript_skill_got` | `0` | the answer to msscript_skill for Apollo RP's plugin, not a setting | `msscript/src/plugin/skillset.cpp` |
 | `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |
+| `msscript_soldiers_alive` | (empty) | a cvar: "side:count;side:count", the living ones, once a second | `msscript/src/plugin/guards.cpp` |
 | `msscript_soundlog` | `0` | a test tool: 1, every sound a script starts or stops is said on the console | `msscript/src/host/host.cpp` |
 | `msscript_soundreach` | `1` | how far monsters are heard, times the normal reach; 0: as their scripts have it | `msscript/src/host/host.cpp` |
 | `msscript_soundwalls` | `0.35` | the part of that way a monster's sound goes through a wall or floor; 1: walls stop nothing, 0: nothing is heard through them | `msscript/src/host/host.cpp` |

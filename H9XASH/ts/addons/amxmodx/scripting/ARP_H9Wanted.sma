@@ -534,7 +534,20 @@ public HurtAfter(id,inflictor,by,Float:damage,bits)
 	pev(id,pev_health,now)
 	by = striker(by)
 	if(now < g_Health)
+	{
+		guards_hurt(id,by)
 		blow(id,by)
+	}
+}
+
+// ARP_H9Guards: with faction AI whoever hurt a member of a side is its foe a while (the faction's soldiers help him)
+guards_hurt(id,by)
+{
+	if(!by || by == id || by > MAX_PLAYERS || !runs("ARP_H9Guards.amxx") || callfunc_begin("H9Guards_MemberHurt","ARP_H9Guards.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(by)
+	callfunc_end()
 }
 
 // ARP_H9Shielding: a player's combat shielding took a blow of another's, which cost him no health or less

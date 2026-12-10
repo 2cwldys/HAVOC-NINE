@@ -3178,6 +3178,21 @@
        With arp_h9_hunters_kind 3: the percent of a wave that is msscript's soldiers.
    arp_h9_marks_npcs  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: msscript's soldiers carry the red mark too (ARP_FactionMarks), seen by whoever they shoot at. Read when a map starts. Needs arp_h9_marks 1.
+   arp_h9_factionai  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Faction AI, the base under the guards: the foe list is kept, msscript's free faction soldiers (placed by a map, a story or msscript_soldier)
+       fight for their side wherever they are, and whoever hurts a member of a side is its foe a while. 0: none.
+   arp_h9_factionai_help  (cvar, default 20; configs\arp\arp.cfg)
+       The seconds whoever hurt a member of a side stays its soldiers' foe.
+   arp_h9_patrols  (cvar, plugin default 0; configs\arp\arp.cfg ships "2")
+       Free soldiers of the holder's side for each town, walking its streets; those that fall are made up at a clear roam spot of the town. Needs
+       arp_h9_factionai. 0: none.
+   arp_h9_patrols_every  (cvar, default 60; configs\arp\arp.cfg)
+       The seconds between two looks for the patrol soldiers that fell.
+   arp_h9_factionai_follow_far  (cvar, default 800; configs\arp\arp.cfg)
+       The use key (E) on a free soldier of your own side opens its orders: follow me, stay here, walk about, hold fire, engage. One that follows
+       and falls this many units behind is put behind its leader. Guards and hunters take no orders.
+   arp_h9_soldier_used  (the server's console)
+       msscript tells Apollo RP that a player pressed the use key on a free soldier. Not for people.
    arp_h9_guards_show  (the server's console)
        The guard posts of the map: where, their side and town, how many guards. msscript_guards lists the soldiers themselves.
    arp_h9_guard_hurt, arp_h9_guard_killed, arp_h9_guard_gone  (the server's console)

@@ -1,0 +1,52 @@
+//A faction soldier of Apollo RP's sides (arp_h9_factionai): the soldier of soldier.script, the same body, gun and fight, with no post. It walks about
+//where it is (the AI's own roaming), fights the mutants by its race, and fights a player or a bot only when src/plugin/guards.cpp names him (H9_FOE,
+//as soldier.script has it). guards.cpp takes up every body of this script, however it came: it reads the side, dresses it in a model of the side and
+//gives it its gun.
+//
+//Its side is H9_SIDE: createnpc's first parameter (createnpc h9/faction_soldier <origin> <side>), a map's msscript_side key beside
+//msscript_monster h9/faction_soldier (pickups.cpp), or msscript_soldier's. 0, as it is spawned: the body's team, else no side.
+//
+//Orders (guards.cpp, ORDERS): the use key on it is told to guards.cpp (msscript_soldier_used). H9_HOLD 1: it stays where it stands, its
+//AI walks it nowhere (NPC_NO_MOVE, which soldier.script clears after a burst and as a fight ends, is set again). H9_HOLDFIRE 1: it fights
+//nobody. h9_roam: guards.cpp turns its walking about off while it follows or stays, and on again.
+#scope server
+
+#include h9/soldier
+
+{
+	setvard NPC_RETURN_HOME 0
+	setvard H9_SIDE 0
+	setvard H9_HOLD 0
+	setvard H9_HOLDFIRE 0
+}
+
+{ npc_spawn
+	roam 1
+}
+
+{ game_dynamically_created
+	if ( PARAM1 isnot 'PARAM1' ) setvard H9_SIDE PARAM1
+}
+
+{ game_playerused
+	servercmd msscript_soldier_used $get(ent_me,index) $get(PARAM1,index)
+}
+
+{ npc_targetvalidate
+	if H9_HOLDFIRE
+	setvard NPCATK_TARGET unset
+}
+
+{ shot_done
+	if H9_HOLD
+	setvard NPC_NO_MOVE 1
+}
+
+{ npcatk_clear_targets
+	if H9_HOLD
+	setvard NPC_NO_MOVE 1
+}
+
+{ h9_roam
+	roam PARAM1
+}
