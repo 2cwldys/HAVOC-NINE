@@ -215,7 +215,7 @@ $SkipNames = @(
     'thumbs.db', 'desktop.ini', '.ds_store',
     # valve\cacert.pem: h9_cacerts.ps1 writes it on every launch from the PC's own certificates
     'cacert.pem')
-$SkipExt = @('.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav')
+$SkipExt = @('.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav', '.h9old')
 # File names matched by pattern: backups, files h9xash.bat writes per launch, stray build output, and any database file with its journal,
 # write-ahead log and shared-memory files (SQLite's .sq3, .sqlite, .sqlite3 or .db).
 $SkipPatterns = @('\.bak($|[._-])', '_resolved\.cfg$', '^user_id\.ini', '^device_id\.ini',

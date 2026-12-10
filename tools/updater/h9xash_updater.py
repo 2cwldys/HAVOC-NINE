@@ -79,7 +79,7 @@ SKIP_NAMES = ['console_history.txt', 'history_servers.lst', 'favorite_servers.ls
               'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
               'thumbs.db', 'desktop.ini', '.ds_store',
               '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp']
-SKIP_EXT = ['.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav']
+SKIP_EXT = ['.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav', '.h9old']
 SKIP_PATTERNS = [r'\.bak($|[._-])', r'_resolved\.cfg$', r'^user_id\.ini', r'^device_id\.ini',
                  r'^h9_presence.*\.(key|cfg\.bak.*)$', r'downloadstsm', r'\.(sq3|sqlite3?|db)(-journal|-wal|-shm)?$']
 
@@ -258,6 +258,37 @@ def exe_dir():
     if getattr(sys, 'frozen', False):
         return os.path.dirname(os.path.abspath(sys.executable))
     return os.path.dirname(os.path.abspath(__file__))
+
+
+# A running program's own file cannot be overwritten on Windows, but it can be renamed. When this program updates its own file
+# in the folder it runs from (updater\h9xash-update.exe, the copy every update keeps current, which the menu's Update Game
+# button runs), the running one is renamed to <name>.h9old first; the next run deletes it. H9XASH-Updater.exe at the top of
+# the folder is never in an update (stage-h9xash.ps1 leaves it out by name), so an older updater never meets its own file.
+ASIDE = '.h9old'
+MANAGED = os.path.join('updater', 'h9xash-update.exe')
+
+
+def own_exe():
+    """This program's own file when it runs as the built H9XASH-Updater, else None (the .py: python runs it)."""
+    if getattr(sys, 'frozen', False):
+        return os.path.normcase(os.path.abspath(sys.executable))
+    return None
+
+
+def sweep_aside(install):
+    """Deletes what an earlier update renamed aside (ASIDE), at the top of the folder and beside the managed copy, now that
+    it is not running."""
+    for folder in (install, os.path.join(install, os.path.dirname(MANAGED))):
+        try:
+            names = os.listdir(xp(folder))
+        except OSError:
+            continue
+        for name in names:
+            if name.lower().endswith(ASIDE):
+                try:
+                    os.remove(xp(os.path.join(folder, name)))
+                except OSError:
+                    pass
 
 
 def exe_name():
@@ -1129,7 +1160,19 @@ def _replace(src, dst):
         os.replace(xp(src), xp(dst))
     except PermissionError:
         _clear_readonly(dst)
-        os.replace(xp(src), xp(dst))
+        try:
+            os.replace(xp(src), xp(dst))
+        except PermissionError:
+            # this program's own file, which it is running from: renamed aside, and the new one put in its place
+            if own_exe() != os.path.normcase(os.path.abspath(dst)):
+                raise
+            aside = dst + ASIDE
+            try:
+                os.remove(xp(aside))
+            except OSError:
+                pass
+            os.replace(xp(dst), xp(aside))
+            os.replace(xp(src), xp(dst))
 
 
 def _prune_empty_dirs(install, rel):
@@ -1892,11 +1935,37 @@ def wait_for_pid(pid, seconds=120):
         time.sleep(0.5)
 
 
+LATE_WAIT = 300
+
+
+def wait_for_folder(install):
+    """After --wait-pid: while a program still runs from the folder, says which and waits, at most LATE_WAIT seconds."""
+    end = time.time() + LATE_WAIT
+    said = None
+    while time.time() < end:
+        running = processes_in(install)
+        if not running:
+            return
+        names = ' and '.join(sorted(set(os.path.basename(p) for _, p in running)))
+        if names != said:
+            LOG.say('Waiting for %s to close (it runs from %s)...' % (names, install))
+            said = names
+        time.sleep(1.0)
+
+
+def game_running(install):
+    """Whether the game runs from the folder now (then --launch starts no second copy of it)."""
+    return any(os.path.basename(p).lower() == GAME_EXE.lower() for _, p in processes_in(install))
+
+
 def launch_game(install):
     """Starts the game again from the folder (--launch), apart from this program, which then ends."""
     exe = os.path.join(install, GAME_EXE)
     if not os.path.isfile(exe):
         LOG.say('%s is not in %s: start the game yourself.' % (GAME_EXE, install), 'warn')
+        return
+    if game_running(install):
+        LOG.say('The game is still running: it is not started a second time.')
         return
     LOG.say('Starting the game...')
     flags = 0x00000008 | 0x00000200 if os.name == 'nt' else 0  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
@@ -1916,6 +1985,9 @@ def run(args):
     if args.wait_pid:
         wait_for_pid(args.wait_pid)
     install, cache = choose_install_dir(args, interactive)
+    if args.wait_pid:
+        wait_for_folder(install)
+    sweep_aside(install)
     state_dir = os.path.join(install, STATE_DIR)
     if (args.status or args.rollback or args.hd_remove) and not os.path.isdir(state_dir):
         LOG.say('The updater has not installed anything in %s yet.' % install)
@@ -1946,6 +2018,9 @@ def run(args):
             # land in it, and so a failure here never leaves the game itself half updated
             rc = hd_step(args, install, cache, state_dir, interactive)
         return rc
+
+
+LAUNCH_PAUSE = 15
 
 
 def main(argv=None):
@@ -1983,6 +2058,10 @@ def main(argv=None):
         except Exception:
             install_for_launch = None
         if install_for_launch:
+            if rc != 0:
+                # the reason stays on the screen a moment before the game covers it; the menu still offers the update
+                LOG.say('The game starts again in %d seconds, as it was.' % LAUNCH_PAUSE)
+                time.sleep(LAUNCH_PAUSE)
             launch_game(install_for_launch)
     LOG.close()
     if pause:
