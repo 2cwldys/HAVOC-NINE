@@ -335,13 +335,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "fa3e3a9ec2e02fbbd47641638bb51172c7f8b966f53d8675f5a490e7e5e82dc7",
+      "sha256": "d994b76415d50d48126fed0717115ae94d27b18c9f713cbb47d99566c0b0e13c",
       "note": "build 1.72"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "11305ac0903c78bf55fa5dd6367f4207dfd5f534073d8c9bce3610b9d8d87ecc",
+      "sha256": "ebbbf5693da2c5e929eeec4437ef57716a9157fa49f7a3c270ff334bde6da416",
       "note": "build 1.72"
     },
     {
@@ -425,7 +425,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "fd2815c7397e5ed5d463a1f704f42e98cc184f791b3f8f0af1ab1d1be4706769",
+      "sha256": "ea83a18f15ccab16a9fa47aa52df1197f532c7f616de4c222de62e7ceec55976",
       "note": "build 1.72"
     }
   ]
