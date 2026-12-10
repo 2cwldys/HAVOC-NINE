@@ -153,6 +153,30 @@ public H9Tags_InSquad(id,const member[])
 	return (g_Lead[id] == p || g_Lead[p] == id || (g_Lead[id] && g_Lead[id] == g_Lead[p])) ? 1 : 0
 }
 
+// ARP_FactionMarks: the group he is in here, as a number every member of it here shares (the lowest player slot of it here),
+// 0 for none: the squad's members see each other's arrows whether or not its leader plays here
+public H9Tags_GroupOf(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !tags_on() || !is_user_connected(id))
+		return 0
+	if(sq_on(id))
+	{
+		if(g_SqNum[id] < 2)
+			return 0
+		for(new p = 1;p <= MAX_PLAYERS;p++)
+			if(is_user_connected(p) && (p == id || sq_has(id,g_TagKey[p])))
+				return p
+		return 0
+	}
+	new lead = g_Lead[id] ? g_Lead[id] : (H9Tags_Count(id) ? id : 0)
+	if(!lead)
+		return 0
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(is_user_connected(p) && (p == lead || g_Lead[p] == lead))
+			return p
+	return 0
+}
+
 public H9Tags_Untag(id)
 {
 	if(id >= 1 && id <= MAX_PLAYERS)
@@ -588,8 +612,14 @@ sq_apply(id,what)
 			{
 				new p = key_player(g_SqMember[id][k])
 				if(p && p != id)
+				{
 					say(p,"%s left the squad.",name)
+					sq_ask(p,0,"")
+				}
 			}
+			for(new p = 1;p <= MAX_PLAYERS;p++)
+				if(g_Lead[p] == id)
+					g_Lead[p] = 0
 			sq_clear(id)
 			g_Lead[id] = 0
 		}
@@ -633,7 +663,8 @@ public EventMenu(const name[],const data[],len)
 	ARP_AddMenuItem(id,"Squad","CmdSquad")
 	if(leads(id))
 		ARP_AddMenuItem(id,"Untag all","CmdUntagAll")
-	else if(g_Lead[id] || (sq_on(id) && g_SqNum[id]))
+	// a leader may leave too: the lead goes to the member of longest standing
+	if(leads(id) || g_Lead[id] || (sq_on(id) && g_SqNum[id]))
 		ARP_AddMenuItem(id,"Leave squad","CmdLeaveSquad")
 	return PLUGIN_CONTINUE
 }
@@ -696,7 +727,28 @@ public CmdLeaveSquad(id)
 		return PLUGIN_HANDLED
 	}
 	if(g_Lead[id])
+	{
 		CtxLeave(id,g_Lead[id])
+		return PLUGIN_HANDLED
+	}
+	// this server's group: the first one tagged to him leads it now
+	new next
+	for(new p = 1;p <= MAX_PLAYERS && !next;p++)
+		if(g_Lead[p] == id)
+			next = p
+	if(!next)
+		return PLUGIN_HANDLED
+	new name[33],other[33]
+	get_user_name(id,name,charsmax(name))
+	get_user_name(next,other,charsmax(other))
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(g_Lead[p] == id && p != next)
+			g_Lead[p] = next
+	g_Lead[next] = 0
+	for(new p = 1;p <= MAX_PLAYERS;p++)
+		if(p == next || g_Lead[p] == next)
+			say(p,"%s left the squad. %s leads it now.",name,other)
+	say(id,"You left the squad. %s leads it now.",other)
 	return PLUGIN_HANDLED
 }
 
@@ -762,7 +814,7 @@ squad_window(id)
 		menu_additem(menu,"Invite my crew","#crew")
 	if(leads(id))
 		menu_additem(menu,"Untag all","#all")
-	else if(g_Lead[id] || (central && g_SqNum[id]))
+	if(leads(id) || g_Lead[id] || (central && g_SqNum[id]))
 		menu_additem(menu,"Leave squad","#leave")
 	if(!menu_items(menu))
 		menu_additem(menu,"Nobody is with you: the use key on a player tags him","#none")

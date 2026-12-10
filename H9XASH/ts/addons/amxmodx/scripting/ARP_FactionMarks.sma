@@ -33,7 +33,8 @@
 //
 // THE TAG ARROW (arp_h9_tags, ARP_H9Tags): a small purple arrow over the head of every player tagged to a leader, seen by the others of his group (his
 // leader, and the others tagged to that leader), never by himself; and a purple crown over the leader, seen by those tagged to him (frame 1 of the
-// same sprite, so the client's chat bubble rises over both). It takes the lowest place free over the head (over the handcuff symbol, the red mark
+// same sprite, so the client's chat bubble rises over both). For a squad kept on havoc9.org its members see each other's arrows whether or not its
+// leader plays here (H9Tags_GroupOf). It takes the lowest place free over the head (over the handcuff symbol, the red mark
 // and the typing bubble), and the stars go above it for a viewer who sees both. sprites/h9_tag.spr, modelling\arpicons\make_tag_sprite.py.
 //
 // Its cvars: arp_h9_marks 0 (stock Apollo RP: no marks; arp.cfg ships 1), arp_h9_marks_height 52 (units over the origin, which is the hull's centre: about 88 over the feet),
@@ -104,6 +105,7 @@ new g_TagOwner[2048]                            // edict -> the player slot whos
 new bool:g_TagOk
 new g_TagLead[MAX_PLAYERS + 1]                  // the leader he is tagged to (ARP_H9Tags), asked once a second
 new bool:g_TagLeads[MAX_PLAYERS + 1]            // he is a leader somebody here is tagged to: the crown
+new g_TagGroup[MAX_PLAYERS + 1]                 // the group he is in here (ARP_H9Tags' H9Tags_GroupOf), 0 none: its members see each other
 new g_FoeSide[FM_NPC_SIDES],g_FoeSides
 new g_FoeBits[FM_NPC_SIDES][(MAX_PLAYERS >> 5) + 1]
 
@@ -522,12 +524,22 @@ public tags_ask()
 			continue
 		callfunc_push_int(id)
 		g_TagLead[id] = callfunc_end()
-		if(g_TagLead[id] && !g_StarAny[id])
+		g_TagGroup[id] = 0
+		if(callfunc_begin("H9Tags_GroupOf","ARP_H9Tags.amxx") == 1)
+		{
+			callfunc_push_int(id)
+			g_TagGroup[id] = callfunc_end()
+		}
+		if(g_TagGroup[id] && !g_StarAny[id])
 			head_things(id)
 	}
 	// the leaders: the crown over them for those tagged to them
 	for(new id = 1;id <= g_Max;id++)
+	{
 		g_TagLeads[id] = false
+		if(!on || !is_user_alive(id))
+			g_TagGroup[id] = 0
+	}
 	for(new p = 1;p <= g_Max;p++)
 	{
 		new lead = g_TagLead[p]
@@ -548,10 +560,8 @@ bool:tag_seen(id,host)
 	new ent = g_TagEnt[id]
 	if(ent <= 0 || !pev_valid(ent) || (pev(ent,pev_effects) & FM_EF_NODRAW))
 		return false
-	if(g_TagLeads[id])
-		return g_TagLead[host] == id
-	new lead = g_TagLead[id]
-	return lead && (host == lead || g_TagLead[host] == lead)
+	// the same group here: the leader's crown and the members' arrows, whether or not the leader plays here
+	return g_TagGroup[id] && g_TagGroup[host] == g_TagGroup[id]
 }
 
 public tags_PostThink(id)
@@ -563,7 +573,7 @@ public tags_PostThink(id)
 	if(ent <= 0 || !pev_valid(ent))
 		return FMRES_IGNORED
 
-	if((!g_TagLead[id] && !g_TagLeads[id]) || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0) || h9_cloaked(id))
+	if(!g_TagGroup[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0) || h9_cloaked(id))
 	{
 		tags_hide(id)
 

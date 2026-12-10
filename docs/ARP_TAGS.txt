@@ -13,7 +13,8 @@ adventure. The arrow over them is ARP_FactionMarks' (sprites/h9_tag.spr, modelli
  * UNTAG, from either side and with no question: the leader has "Untag" on a player tagged to him, and that player "Untag yourself" on the leader. Both
    are told. Whoever leaves the server is untagged, and so is everybody tagged to him. A side that turns hostile ends the tag.
  * THE ARROW AND THE CROWN. A small purple arrow over the head of every player tagged to a leader, seen by the leader and by the others tagged
-   to him; never by himself, nobody else. The leader wears a purple crown, seen by those tagged to him (both are sprites/h9_tag.spr: frame 0 the
+   to him; never by himself, nobody else. A squad's members see each other's arrows whether or not its leader plays on that server. The
+   leader wears a purple crown, seen by those tagged to him (both are sprites/h9_tag.spr: frame 0 the
    arrow, frame 1 the crown). It takes the lowest free place over the head: over the handcuff symbol, the red mark and the typing bubble; the wanted
    stars go above it for a viewer who sees both.
  * THE GATE (docs\ARP_GATE.txt). As the leader steps into the light, every player tagged to him is held in it too, wherever he is on the map, with a
@@ -35,7 +36,8 @@ adventure. The arrow over them is ARP_FactionMarks' (sprites/h9_tag.spr, modelli
  * THE SQUAD WINDOW: /squad in chat, or Squad in /menu. Every member by his character's name, the leader marked, and where he is: "here" with
    his health, the name of the server he plays on, or "logged off". The leader picks a member to "Send out of the squad" or "Make leader".
    "Invite my crew" while you stand in a ship asks everybody of its crew who plays here, is in no squad and is no enemy, as the use key
-   does. "Untag all" (the leader: everybody out) or "Leave squad" (a member). /menu has Squad, and Untag all or Leave squad, too.
+   does. "Untag all" (the leader: everybody out) and "Leave squad" (anybody; a leader who leaves hands the lead to the member of longest
+   standing). /menu has Squad, Untag all (the leader) and Leave squad, too.
  * THE SQUAD ON YOUR SHIP: everybody in your squad is a guest of your ships, as with a guest pass (docs\ARP_SHIPS.txt): they come aboard
    from the menu and in the game, and use the hold, but only the crew on the deed fly it.
  * WHO GOES FIRST. When the player whose own game this is leaves it for another server (the transporter, Join random, the way back to the
