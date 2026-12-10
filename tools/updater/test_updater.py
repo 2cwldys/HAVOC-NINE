@@ -580,6 +580,10 @@ def relaunch_through_launcher():
         check(cmd is not None and cmd[-1] == os.path.join(root, u.GAME_LAUNCHER) and u.GAME_EXE not in ' '.join(cmd),
               '--launch starts the game through %s, as a player does' % u.GAME_LAUNCHER)
         check(os.name != 'nt' or flags & 0x10, 'the launcher gets its own console window on Windows')
+        write(os.path.join(root, u.GAME_LAUNCHERS[0]), b'@echo off\r\n')
+        cmd, flags = u.launch_command(root)
+        check(cmd is not None and cmd[-1] == os.path.join(root, u.GAME_LAUNCHERS[0]),
+              'the raise-limits launcher (%s) is preferred when it is there' % u.GAME_LAUNCHERS[0])
         empty = tempfile.mkdtemp(dir=os.environ.get('TEMP'))
         check(u.launch_command(empty) == (None, 0), 'neither there: nothing is started')
         shutil.rmtree(empty, ignore_errors=True)

@@ -1962,6 +1962,8 @@ def game_running(install):
 
 
 GAME_LAUNCHER = 'h9xash.bat' if os.name == 'nt' else 'h9xash.sh'
+# Tried first: the launcher with the raised limits (h9xash.bat +exec autoexec.cfg, which runs the player's userconfig.cfg)
+GAME_LAUNCHERS = (('h9xash_raiselimits.bat', 'h9xash.bat') if os.name == 'nt' else ('h9xash_raiselimits.sh', 'h9xash.sh'))
 
 
 def launch_command(install):
@@ -1969,8 +1971,8 @@ def launch_command(install):
     folder's setup scripts and gives the game its arguments (-game ts, -console, the port). The game's file alone would load
     the engine's default game folder, which H9XASH has not, and stop with an engine error. Without a launcher: the game's
     file with -game ts. (command, Windows creation flags), or (None, 0) when neither is there."""
-    launcher = os.path.join(install, GAME_LAUNCHER)
-    if os.path.isfile(launcher):
+    launcher = next((os.path.join(install, n) for n in GAME_LAUNCHERS if os.path.isfile(os.path.join(install, n))), '')
+    if launcher:
         if os.name == 'nt':
             # its own console window, as a double-click gives it; CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP
             return [os.environ.get('ComSpec') or 'cmd.exe', '/c', launcher], 0x00000010 | 0x00000200
