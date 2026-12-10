@@ -1009,8 +1009,24 @@ middle of its box (EntityOrigin), which is its origin, as a player's is; a citiz
 Not touched: the ms_hostile monsters (MonsterThink still turns a bot to one only while msscript_hostiles is above 0 and the bot has no
 enemy), the players, the turrets, the roamers' attackers. With no soldier on the map, nothing here changes how any bot plays.
 
-Built, not installed: the build of the nineteen patches is D:\temp\rcbot23\dlls\HPB_bot___Win32_MetaMod_Release\rcbot_mm.dll (the
-scratch checkout the chain was replayed in). The rcbot_mm.dll beside this README is still CHANGE 22's build.
+Installed with the faction-ai branch (H9XASH's rcbot\dlls and ts\addons\rcbot\dlls), and then built again with CHANGE 24.
+
+
+===============================================================================
+CHANGE 24: A BOT GOES BACK FOR A DROPPED WEAPON (rcbot-ts-pickup.patch)
+===============================================================================
+
+    CBot::CanPickup -- bot.cpp
+
+A weapon somebody let go of, or had knocked out of his hands by a disarm, lies as TS's WorldGun, taken with USE (reTS
+dlls\ts_worldgun.cpp WaitTouch/Use). RCBot wanted only the map's ts_groundweapon, so a disarmed bot never went back for its gun. A
+WorldGun is now a pickup while the bot holds nothing (its weaponmodel is empty: TS's holster after a disarm clears it) or holds a gun
+with no round in it and none to load (OutOfAmmo). The pickup task already presses USE within 64 units (MOD_TS). Any dropped weapon in
+the search counts, its own (usually the nearest) or another's; TS refuses one the bot cannot carry, and a fresh drop has a short use
+cooldown. A bot with something in its hands fights with what it carries: GetBestWeaponId passes over empty weapons and reloads one whose
+clip alone is empty, else its fists.
+
+Built and installed 2026-12-09: rcbot_mm.dll MD5 ab4b65acb66203ee05d0765d87ec304d (the twenty patches).
 
 
 ===============================================================================
@@ -1039,13 +1055,13 @@ REBUILDING
     git apply rcbot-ts-roam-follow.patch
     git apply rcbot-ts-roam-sides.patch
     git apply rcbot-ts-soldiers.patch
+    git apply rcbot-ts-pickup.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The nineteen together give, file for file, the source in src\;
+In this order. The twenty together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-the first eighteen, CHANGE 22 included; the build of all nineteen, CHANGE 23
-included, is not installed yet (CHANGE 23).
+all twenty, CHANGE 24 included.
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

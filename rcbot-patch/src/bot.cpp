@@ -11404,6 +11404,12 @@ bool CBot::CanPickup(const edict_t* pPickup) const
 			return BotPowerupsAllowed();
 		if (std::strcmp(szClassname, "ts_groundweapon") == 0)
 			return true;
+		// a weapon somebody let go of or had knocked out of his hands (TS's WorldGun, taken with USE, which this task presses near it):
+		// only while the bot holds nothing, or a gun with no round in it and none to load, so a disarmed bot goes back for a gun lying
+		// near it and else fights with what it carries (GetBestWeaponId passes over the empty ones; one whose clip is empty is
+		// reloaded) (CHANGE 24)
+		if (std::strcmp(szClassname, "WorldGun") == 0)
+			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || (m_pCurrentWeapon != nullptr && m_pCurrentWeapon->OutOfAmmo());
 	}
 	break;
 	default:
