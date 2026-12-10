@@ -99,6 +99,32 @@ static void Bodies()
 	many.water = 0.5f;
 	const int p = (int)many.Pack(1);
 	Check("the renderer's number", (p & 255) == 255 && p >> 8 == 128 && p < 65536);
+	many.sand = 0.25f;
+	const int ps = (int)many.Pack(1);
+	Check("sand is the third amount", (ps & 255) == 255 && (ps >> 8 & 255) == 128 && ps >> 16 == 64);
+
+	wxbody::Cover still, running, roof, rain;
+	wxbody::Around storm;
+	storm.open = true;
+	storm.sand = 1;
+	still.Go(120, storm);
+	storm.speed = 300;
+	running.Go(120, storm);
+	storm.speed = 0;
+	storm.open = false;
+	roof.sand = still.sand;
+	roof.Go(120, storm);
+	storm.open = true;
+	storm.sand = 0;
+	storm.rain = 1;
+	rain.sand = still.sand;
+	rain.Go(20, storm);
+	printf("  sand after two minutes: %.2f standing, %.2f running, %.2f two minutes under a roof, %.2f after 20 s of rain\n", still.sand, running.sand, roof.sand, rain.sand);
+	Check("a sandstorm covers who stands in it", still.sand > 0.7f);
+	Check("running shakes sand off", running.sand < 0.5f * still.sand);
+	Check("sand goes indoors, slowly", roof.sand < still.sand && roof.sand > 0.02f);
+	Check("rain washes sand off", rain.sand < 0.1f * still.sand);
+	Check("no sand without a sandstorm", many.Go(60, a) >= 0 && one.sand == 0);
 }
 
 // A house with a glass roof at 200, open ground round it, the sky at 2000.

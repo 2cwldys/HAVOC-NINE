@@ -659,6 +659,8 @@ private:
 	void StartFlight(Flight flight, float seconds);
 	void LiftOff(float seconds);
 	void Touchdown();
+	void ExtendRamps(const SubBsp& s);
+	void RampThink();
 	void Clamps();
 	void FlightEffects(float height);
 	string_t m_bsp = 0;
@@ -679,6 +681,14 @@ private:
 	float m_nextEffects = 0;
 	float m_nextBlocked = 0;
 	EHANDLE m_glow[MAX_EXHAUSTS];
+	struct Ramp
+	{
+		EHANDLE ent;
+		Vector to;	  // where it stands when it is out
+		int movetype; // what it had before it slid
+		int solid;
+	};
+	std::vector<Ramp> m_ramps; // what slides out of the hull after touchdown (arp_h9_ships_ramp)
 };
 
 LINK_ENTITY_TO_CLASS(info_h9_subbsp, CH9SubBsp);
@@ -858,8 +868,12 @@ void CH9SubBsp::RemoveChildren()
 			}
 	for (int i = 0; i < m_numChildren; i++)
 		if (CBaseEntity* e = m_children[i])
+		{
+			STOP_SOUND(e->edict(), CHAN_STATIC, SND_GATE); // a ramp still sliding
 			UTIL_Remove(e);
+		}
 	m_numChildren = 0;
+	m_ramps.clear();
 }
 
 void CH9SubBsp::RemoveAll()
@@ -1058,8 +1072,71 @@ void CH9SubBsp::Touchdown()
 		return;
 	RemoveChildren();
 	SpawnChildren(*s);
+	ExtendRamps(*s);
 	LiftPlayers();
 	Say("h9 ship: %s is down in bay %d with %d entities\n", STRING(m_bsp), m_bay, m_numChildren);
+}
+
+// What is only there while the ship is docked and is a fixed wall (the ramp down to the pad) slides out of the hull, away from the ship's middle
+// along its longer flat side, over arp_h9_ships_ramp seconds (0: it is there at once). It passes through whoever stands there while it slides;
+// once it is out it is solid again and they are set on top of it.
+void CH9SubBsp::ExtendRamps(const SubBsp& s)
+{
+	m_ramps.clear();
+	const float seconds = V_min(10.0f, ShipCvar("arp_h9_ships_ramp", 0.0f));
+	if (seconds <= 0.0f)
+		return;
+	const Vector middle = pev->origin + (s.mins + s.maxs) * 0.5f;
+	for (int i = 0; i < m_numChildren; i++)
+	{
+		CBaseEntity* e = m_children[i];
+		if (!e || e->pev->iuser4 != 1 || !FClassnameIs(e->pev, "func_wall"))
+			continue;
+		const Vector lo = e->pev->absmin, hi = e->pev->absmax, centre = (lo + hi) * 0.5f;
+		const int axis = fabs(centre.x - middle.x) >= fabs(centre.y - middle.y) ? 0 : 1;
+		const float sign = (axis == 0 ? centre.x - middle.x : centre.y - middle.y) >= 0.0f ? 1.0f : -1.0f;
+		const float length = axis == 0 ? hi.x - lo.x : hi.y - lo.y;
+		if (length < 8.0f)
+			continue;
+		Ramp r;
+		r.ent = e;
+		r.to = e->pev->origin;
+		r.movetype = e->pev->movetype;
+		r.solid = e->pev->solid;
+		Vector from = r.to;
+		if (axis == 0)
+			from.x -= sign * length;
+		else
+			from.y -= sign * length;
+		e->pev->solid = SOLID_NOT;
+		e->pev->movetype = MOVETYPE_NOCLIP;
+		UTIL_SetOrigin(e->pev, from);
+		e->pev->velocity = (r.to - from) / seconds;
+		EMIT_SOUND(e->edict(), CHAN_STATIC, SND_GATE, 1.0f, ShipAttn(ATTN_NORM));
+		m_ramps.push_back(r);
+	}
+	if (m_ramps.empty())
+		return;
+	SetThink(&CH9SubBsp::RampThink);
+	pev->nextthink = pev->ltime + seconds;
+}
+
+void CH9SubBsp::RampThink()
+{
+	for (Ramp& r : m_ramps)
+		if (CBaseEntity* e = r.ent)
+		{
+			e->pev->velocity = g_vecZero;
+			e->pev->movetype = r.movetype;
+			e->pev->solid = r.solid;
+			UTIL_SetOrigin(e->pev, r.to);
+			STOP_SOUND(e->edict(), CHAN_STATIC, SND_GATE);
+			EMIT_SOUND(e->edict(), CHAN_STATIC, SND_GATE_STOP, 1.0f, ShipAttn(ATTN_NORM));
+		}
+	m_ramps.clear();
+	SetThink(nullptr);
+	pev->nextthink = 0;
+	LiftPlayers();
 }
 
 // The ramp reaches past the ship's own bounds: whoever stood where it now lies is set on top of it.

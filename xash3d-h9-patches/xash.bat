@@ -199,6 +199,7 @@ if exist "%FWGS%\.git" (
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-shippass.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-subbspkeep.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-logout.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-bodysand.patch" || exit /b 1
 )
 
 REM Configured once; waf reconfigures by itself when a wscript changes.

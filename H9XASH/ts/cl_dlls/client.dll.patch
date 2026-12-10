@@ -1765,3 +1765,24 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
     client.dll MD5 : 0a6f6f34d22dc3ff76bb8283c0d8811f
 
+111. Snow and water on your own body in third person (2026-12-10, after item 110)
+
+    view.cpp: in third person TS drives the local player as kRenderTransColor every frame (255 when not aiming at a player, 100
+    when aiming with cl_thirdtransparency), and both the weather's coat (h9_weather_body.inl Solid) and the engine's R_BodyCover
+    take only a normal model, so his own body never showed snow or water. Fully opaque under the new renderer (h9_newrenderer 1)
+    he is now drawn as kRenderNormal, which looks the same; the fade while aiming and the cloak are as before, and the stock
+    renderer keeps TS's transColor 255. Built with mp.dll item 51. Not seen in a game.
+
+    client.dll MD5 : d42bc35c9c53cd4cb9d0b1e09900f4f7
+
+112. Sand on people and creatures (2026-12-10, after item 111)
+
+    h9_weather_body_calc.h, h9_weather_body.inl, tests/weather_ground_test.cpp: a body out in the open in a sandstorm gathers sand as
+    it gathers snow (near 0.9 standing two minutes in a full storm), walking, running and a jolt shake it off as they shake off snow
+    (0.13 running), rain washes it off, and indoors it goes slowly. The renderer's number is snow + 256 * water + 65536 * sand
+    (Cover::Pack); the engine reads the third amount and lays it on the model in the colour of sand where no snow is
+    (engine-h9-bodysand.patch, ref_gl.dll; h9_newrenderer 1, h9_nr_wetmodels). weather_ground_test: ALL PASSED (the sand
+    checks are new). Not seen in a game.
+
+    client.dll MD5 : 733f94af987c8aecbc07dbe3dfe2f02f
+

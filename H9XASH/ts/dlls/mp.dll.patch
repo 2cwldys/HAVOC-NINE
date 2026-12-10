@@ -637,6 +637,18 @@ What the source build contains, beyond the release DLL
 
     mp.dll MD5 : 4176814458ffd901d97a8e756b7f3541
 
+51. A landed ship's ramp slides out (2026-12-10, after item 50)
+
+   h9_subbsp.cpp ExtendRamps, RampThink: at touchdown, what the ship's BSP places only while docked and is a fixed wall (func_wall,
+   h9_when docked: the cargo ship's ramp down to the pad) starts inside the hull, away from the ship's middle along its longer flat
+   side by its own length, and slides out to its place over arp_h9_ships_ramp seconds (Apollo RP's cvar, read like the other
+   arp_h9_ships_ settings; 0 or no such cvar: it is there at once, as before; at most 10), with the gate's door sound. While it
+   slides it is not solid; once out it is as the map made it and whoever stands there is set on top of it (LiftPlayers). A take-off
+   while it slides removes it with the rest. Built with the client of client.dll item 110. The Linux ts_i386.so is not rebuilt
+   in this change.
+
+    mp.dll MD5 : 2bbeb3083e3ba516608a1a1448b006f1
+
 Building and deploying
 ----------------------
 

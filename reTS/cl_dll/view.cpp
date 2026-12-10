@@ -834,6 +834,14 @@ void V_CalcNormalRefdef(struct ref_params_s* pparams)
 					s_alpha = (s_alpha - step < target) ? target : s_alpha - step;
 				lp->curstate.rendermode = kRenderTransColor; // 1 (§1a) — always driven while the fade logic is active
 				lp->curstate.renderamt = (int)s_alpha;
+				// H9: fully opaque under the new renderer (h9_newrenderer 1) he is drawn as a normal model, which looks the same, so the
+				// weather's snow and water reach his own body in third person as they reach everyone else's (h9_weather_body.inl Solid,
+				// the engine's R_BodyCover). The stock renderer keeps TS's transColor 255.
+				static cvar_t* s_newRenderer = nullptr;
+				if (s_newRenderer == nullptr)
+					s_newRenderer = gEngfuncs.pfnGetCvarPointer("h9_newrenderer");
+				if (s_alpha >= 255.0f && s_newRenderer != nullptr && s_newRenderer->value >= 1.0f)
+					lp->curstate.rendermode = kRenderNormal;
 			}
 		}
 	}

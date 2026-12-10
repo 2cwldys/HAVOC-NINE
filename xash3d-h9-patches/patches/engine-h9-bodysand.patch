@@ -1,0 +1,108 @@
+diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
+--- a/ref/gl/gl_nrground.h
++++ b/ref/gl/gl_nrground.h
+@@ -26,8 +26,8 @@ qboolean R_GroundOpenAt( float x, float y, float z ); // the sky is over this po
+ qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ); // ... over some of the floor in this box
+ void R_GroundBind( GLhandleARB program );           // the values and textures of a program with NR_GROUND, which is in use
+ qboolean R_BodiesSoon( void );                      // the map has weather and models show it (h9_nr_wetmodels)
+-qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ); // what client.dll says is on this model; false: nothing
+-void R_BodyBind( GLhandleARB program, float snow, float water ); // ... for a program with NR_GROUND and NR_MODEL, which is in use
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water, float *sand ); // what client.dll says is on this model; false: nothing
++void R_BodyBind( GLhandleARB program, float snow, float water, float sand ); // ... for a program with NR_GROUND and NR_MODEL, which is in use
+ qboolean R_PaneCover( const cl_entity_t *e, vec3_t cover );      // the snow, water and sand client.dll says are on this pane of glass; false: nothing
+ void R_PaneBind( GLhandleARB program, const vec3_t cover );      // R_GroundBind with these amounts in place of the ground's
+ 
+@@ -137,6 +137,8 @@ rest, so it stays on the body while that moves.
+ 	"			gSnow = gndCover(uGnd.x * open, N.z, grain) * min(uGnd.x * 10.0, 1.0);\n" \
+ 	"#ifdef NR_MODEL\n" \
+ 	"			gSnow *= 0.88;\n" \
++	"			if (uGnd.z > 0.0)\n" \
++	"				gSand = gndCover(uGnd.z * open, N.z, 1.0 - grain) * min(uGnd.z * 10.0, 1.0) * 0.7 * (1.0 - gSnow);\n" \
+ 	"#else\n" \
+ 	"			if (uGnd.z > 0.0)\n" \
+ 	"				gSand = gndCover(uGnd.z * open, N.z, gndGrain(vPos.yx + 311.0)) * min(uGnd.z * 10.0, 1.0) * 0.8 * (1.0 - gSnow);\n" \
+@@ -161,7 +163,7 @@ rest, so it stays on the body while that moves.
+ 	"	if (gSnow + gSand + gWet > 0.0)\n" \
+ 	"	{\n" \
+ 	"#ifdef NR_MODEL\n" \
+-	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.93 + 0.07 * gndNoise(vS.xy * 0.9 + vS.z));\n" \
++	"		vec3 snow = mix(vec3(0.80, 0.82, 0.85), vec3(0.58, 0.48, 0.34), gSand / max(gSnow + gSand, 0.001)) * (0.93 + 0.07 * gndNoise(vS.xy * 0.9 + vS.z));\n" \
+ 	"#else\n" \
+ 	"		vec3 snow = mix(gndSnowColor(vPos.xy), gndSandColor(vPos.xy), gSand / max(gSnow + gSand, 0.001));\n" \
+ 	"#endif\n" \
+diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
+--- a/ref/gl/gl_nrground.c
++++ b/ref/gl/gl_nrground.c
+@@ -715,22 +715,24 @@ qboolean R_BodiesSoon( void )
+ 	return h9_newrenderer.value >= 1.0f && h9_nr_wetmodels.value > 0.0f && h9_nr_ground_weather.value > 0.0f;
+ }
+ 
+-qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water )
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water, float *sand )
+ {
+ 	int v;
+ 
+-	if( !R_BodiesSoon() || e->curstate.rendermode != kRenderNormal || tr.blend < 1.0f || !( e->syncbase >= 1.0f && e->syncbase < 65536.0f ))
++	// H9: snow + 256 * water + 65536 * sand, each a whole number up to 255 (engine-h9-bodysand.patch: the third, sand, is new)
++	if( !R_BodiesSoon() || e->curstate.rendermode != kRenderNormal || tr.blend < 1.0f || !( e->syncbase >= 1.0f && e->syncbase < 16777216.0f ))
+ 		return false;
+ 
+ 	v = (int)e->syncbase;
+ 	*snow = ( v & 255 ) / 255.0f;
+-	*water = ( v >> 8 ) / 255.0f;
++	*water = (( v >> 8 ) & 255 ) / 255.0f;
++	*sand = ( v >> 16 ) / 255.0f;
+ 	return true;
+ }
+ 
+-void R_BodyBind( GLhandleARB program, float snow, float water )
++void R_BodyBind( GLhandleARB program, float snow, float water, float sand )
+ {
+-	pglUniform4fARB( Ground_Program( program )->gnd, snow, water, 0.0f, 0.0f );
++	pglUniform4fARB( Ground_Program( program )->gnd, snow, water, sand, 0.0f );
+ }
+ 
+ /*
+@@ -775,8 +777,8 @@ qboolean R_GroundOpenAt( float x, float y, float z ) { (void)x; (void)y; (void)z
+ qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ) { (void)mins; (void)maxs; return false; }
+ void R_GroundBind( GLhandleARB program ) { (void)program; }
+ qboolean R_BodiesSoon( void ) { return false; }
+-qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ) { (void)e; (void)snow; (void)water; return false; }
+-void R_BodyBind( GLhandleARB program, float snow, float water ) { (void)program; (void)snow; (void)water; }
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water, float *sand ) { (void)e; (void)snow; (void)water; (void)sand; return false; }
++void R_BodyBind( GLhandleARB program, float snow, float water, float sand ) { (void)program; (void)snow; (void)water; (void)sand; }
+ qboolean R_PaneCover( const cl_entity_t *e, vec3_t cover ) { (void)e; (void)cover; return false; }
+ void R_PaneBind( GLhandleARB program, const vec3_t cover ) { (void)program; (void)cover; }
+ 
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -8540,8 +8540,8 @@ static struct
+ 	int lights[NR_SURF_LIGHTS];
+ 	int numlights;
+ 	int probe;
+-	qboolean cover;     // the weather is on this model: so much snow and water
+-	float snow, water;
++	qboolean cover;     // the weather is on this model: so much snow, water and sand
++	float snow, water, sand;
+ } nrm;
+ 
+ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+@@ -8571,7 +8571,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+ 		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
+ 		nrm.probe = NR_FindProbe( origin, true );
+ 	}
+-	nrm.cover = R_BodyCover( e, &nrm.snow, &nrm.water ) && NR_BuildGround( 2 );
++	nrm.cover = R_BodyCover( e, &nrm.snow, &nrm.water, &nrm.sand ) && NR_BuildGround( 2 );
+ 	return true;
+ }
+ 
+@@ -8606,7 +8606,7 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
+ 	nr.cur = nrm.cover ? &nr_ground[2] : &nr.model;
+ 	NR_BeginPass( glass, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
+ 	if( nrm.cover )
+-		R_BodyBind( nr.cur->program, nrm.snow, nrm.water );
++		R_BodyBind( nr.cur->program, nrm.snow, nrm.water, nrm.sand );
+ 	Matrix4x4_LoadIdentity( identity );
+ 	NR_SetObjectMatrix( identity );
+ 	GL_Bind( XASH_TEXTURE2, tr.grayTexture );

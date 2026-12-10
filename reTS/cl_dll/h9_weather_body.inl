@@ -86,6 +86,7 @@ void MoveBody(wxbody::Body& b, const V3& at)
 {
 	b.around.snow = s_now.snow;
 	b.around.rain = s_now.rain;
+	b.around.sand = OthersFall() ? 0.0f : s_now.sand; // the sand that flies (SandFlies)
 	b.around.temp = s_now.temp;
 	b.Go(at, s_time);
 }

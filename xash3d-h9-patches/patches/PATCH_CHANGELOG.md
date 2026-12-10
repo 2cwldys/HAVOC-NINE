@@ -128,6 +128,7 @@ about the first kind:
 | 79 | `engine-h9-shippass.patch` | `engine/server/sv_main.c`, `sv_init.c`, `server.h` (`SV_H9ShipName( mapname )`), `engine/client/cl_h9ships.c` (`H9Ships_Password`) | the own hostname back on every map but h9_tsrp_space and the ship name again there; a relay answer's password put in "password" before the connect and taken out after. After #78 |
 | 80 | `engine-h9-subbspkeep.patch` | `engine/common/model.c` (`Mod_PurgeStudioCache`) | at a new map only the last map's own `*N` are freed; a sub-BSP's `maps/x.bsp*N` stay with their BSP, which the next map keeps without reading it again, and are freed as unused with it otherwise. Ships kept from the last map had empty submodels (no textures). After #79 |
 | 81 | `engine-h9-logout.patch` | `engine/client/cl_main.c` (`CL_H9DisconnectCmd_f`, `h9_disconnect_now`, `h9_logout_cancel`, `_h9_logout_wait`, `CL_H9LogoutFrame`) | a disconnect the player types or picks waits for the server's countdown (ARP_H9Logout) when the server set `_h9_logout_wait`; a server's own disconnect, the engine's and quit are never held; a countdown with no word from the server ends by itself after the wait and 10 s. After #80 |
+| 82 | `engine-h9-bodysand.patch` | `ref/gl/gl_nrground.c`, `gl_nrground.h` (`R_BodyCover`, `R_BodyBind`, the model branch of NR_GROUND_SURFACE and NR_GROUND_LIGHT), `ref/gl/gl_newrender.c` (`nrm.sand`) | a model's coat (client.dll's syncbase) carries sand as its third amount, snow + 256 * water + 65536 * sand, and the model shader lays it on as it lays snow, in the colour of sand, where no snow is (h9_newrenderer 1, h9_nr_wetmodels). After #81 |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2803,3 +2804,11 @@ command) on a server that set `_h9_logout_wait`, it sends h9_logout and waits fo
 the wait ends by itself after the seconds and 10 more. Anything else calls CL_Disconnect_f as before. CL_Disconnect sets the cvar back
 to 0. Why: the owner asked that leaving an adventure or roleplay server waits out the same 30 s as the character screen.
 Verified: cut from the T tree; it reverse-checks there. After engine-h9-subbspkeep.patch. Not built yet.
+
+### 2026-12-10 -- engine-h9-bodysand.patch (new)
+
+What changed: `ref/gl/gl_nrground.c` R_BodyCover reads a model's syncbase up to 16777216 and gives sand, (v >> 16) / 255, besides
+snow and water; R_BodyBind puts it in uGnd.z. `gl_nrground.h`: under NR_MODEL the surface part lays sand (gndCover of uGnd.z, 0.7 of
+it, where no snow is) and the light part takes a sand colour for it. `gl_newrender.c`: nrm.sand. Why: the owner asked for sand on
+people and creatures in a sandstorm, as snow and water already are; client.dll item 112 gathers it. Verified: made from the working
+files with git diff --no-index; it turns the saved originals into the new files. After engine-h9-logout.patch.
