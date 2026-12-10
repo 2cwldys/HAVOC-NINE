@@ -124,6 +124,10 @@ about the first kind:
 | 75 | `mainui-h9-medal.patch` | `3rdparty/mainui/menus/ServerBrowser.cpp`, `3rdparty/mainui/controls/Table.h` | the server browser shows a server's name as it gives it (no "[UNRANKED: roleplay]"); a medal column after the chain: gold when ranked play counts there (havoc9.org's ok), the same medal greyed for anything else (`gfx/vgui/h9_medal.tga`, `h9_medal_off.tga`, `tools/make_rank_medal.py`), with a hint in the hint line over it. After mainui-h9-update.patch |
 | 76 | `mainui-h9-links.patch` | `3rdparty/mainui/menus/Main.cpp` | three small buttons left of minimize and close: GitHub, Discord and the website, from the game folder's `h9_links.ini` (`[links] github= discord= website=`; a missing or empty link has no button); a click asks "Open <link> in your browser?" and only Yes opens it; pictures `gfx/shell/h9_github|discord|website_n|f|d.tga` (`tools/make_link_buttons.py`). Not in the browser build. After mainui-h9-medal.patch |
 | 77 | `engine-h9-follow.patch` | `engine/client/cl_h9ships.c` | `h9_follow_join [cancel]`: the client DLL runs it when a gate takes the leader this player is tagged to into the leader's own game (H9Go "follow"); it asks havoc9.org (`/api/presence/arp/my/follow`, arpfollow.js) with the link token, and comes in through the relay once the leader's game is up and lets him in, as `h9_ship_join` does. After engine-h9-ships.patch |
+| 78 | `engine-h9-menuversion.patch` | `engine/client/console.c` (`cl_h9_menuversion`, `Con_DrawVersion`) | the engine's own version line ("v49/0.21 (win32-i386 build ...)") is not drawn in the main menu's corner, where the menu draws the game's build and the H9 helmet; `cl_h9_menuversion 1` draws it again (still under `scr_drawversion`). Screenshots keep their line. After every other patch |
+| 79 | `engine-h9-shippass.patch` | `engine/server/sv_main.c`, `sv_init.c`, `server.h` (`SV_H9ShipName( mapname )`), `engine/client/cl_h9ships.c` (`H9Ships_Password`) | the own hostname back on every map but h9_tsrp_space and the ship name again there; a relay answer's password put in "password" before the connect and taken out after. After #78 |
+| 80 | `engine-h9-subbspkeep.patch` | `engine/common/model.c` (`Mod_PurgeStudioCache`) | at a new map only the last map's own `*N` are freed; a sub-BSP's `maps/x.bsp*N` stay with their BSP, which the next map keeps without reading it again, and are freed as unused with it otherwise. Ships kept from the last map had empty submodels (no textures). After #79 |
+| 81 | `engine-h9-logout.patch` | `engine/client/cl_main.c` (`CL_H9DisconnectCmd_f`, `h9_disconnect_now`, `h9_logout_cancel`, `_h9_logout_wait`, `CL_H9LogoutFrame`) | a disconnect the player types or picks waits for the server's countdown (ARP_H9Logout) when the server set `_h9_logout_wait`; a server's own disconnect, the engine's and quit are never held; a countdown with no word from the server ends by itself after the wait and 10 s. After #80 |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2749,3 +2753,53 @@ Verified: cut from the T tree (LF, as the chain makes the file); applies forward
 on the pristine replay it applies at the end of the chain (tools\h9chain plan --last). The site's side passes its own test
 (h9web test/arpfollow.test.js) and the whole suite.
 Not tested: a build of xash.dll with it and a follow in a game (the heavy lock was held by another render while this was written).
+
+### 2026-12-10 -- engine-h9-update.patch (edited), engine-h9-menuversion.patch (new)
+
+What changed: engine-h9-update.patch, `engine/client/cl_h9update.c` only: the check reads `/downloads/release.json` (the manifest's head,
+public; the host's receive-deploy.ps1 writes it at every delivery) in place of `/files/manifest.json`, which answers 404 without the updater's own headers, so every
+linked game showed Unreachable. `H9Upd_Build` became `H9Upd_Key` (any key; colons allowed for "published"). With the published build
+equal to this game's, the "published" the updater recorded (`.h9xash-updater/installed.json`, its source) is compared with the site's:
+a later one is an update (a shadow patch). engine-h9-menuversion.patch: `cl_h9_menuversion` (0) hides the engine's version line in the
+main menu, which sat over the game's build in the corner.
+Why: the owner saw Unreachable while linked, and the two lines drawn over each other.
+Verified: both reverse-check on the T tree (git apply --reverse --check). The update section was regenerated from the file
+(new-file section, 445 lines). Not built yet: the engine is built once for this round.
+
+### 2026-12-10 -- mainui-h9-links.patch (edited)
+
+What changed: `menus/Main.cpp`: the link buttons set no hint text (`szStatusText`), so nothing of theirs is drawn in the hint line
+where the main menu's items describe themselves; `h9linkHint` and `s_h9LinkName` went with it. The question on a click is unchanged.
+The Discord picture (gfx/shell/h9_discord_n/_f/_d.tga, tools\make_link_buttons.py) is drawn upright, its horns at the top.
+Why: the owner saw the links' hint text drawn over the menu's own descriptions, and the Discord mark upside down.
+Verified: regenerated from the file before the patch (reverse-applied on the T tree) and the edited file; it reverse-checks on the T
+tree. Not built yet: the engine and menu are built once for this round.
+
+### 2026-12-10 -- engine-h9-shippass.patch (new)
+
+What changed: `engine/server/sv_main.c`, `sv_init.c`, `server.h`: `SV_H9ShipName( mapname )` runs at every `SV_SpawnServer`. The
+player's own hostname comes back on any map but h9_tsrp_space (a landing in his own game is a changelevel, which never reached
+`SV_H9ShipNameEnd`), and the ship's name is taken again back on the space map; `SV_H9ShipNameEnd` at shutdown is unchanged.
+`engine/client/cl_h9ships.c`: a "relay" answer's optional last word is the password of the game it leads to (ARP_H9Ships,
+arp_h9_ships_password; the site gives it only to those it lets in). `H9Ships_Password` puts it in the cvar "password" before the
+connect (letters and digits, 32 at most) and takes out only a password it set, on any other answer and when the relay's way ends.
+Why: the owner saw "<name> ship" stay as the hostname after landing, and asked for ship games to be passworded automatically.
+Verified: cut from the T tree against the files before (cl_h9ships.c rebuilt from engine-h9-ships and engine-h9-follow); it
+reverse-checks on the T tree. After engine-h9-menuversion.patch. Not built yet: the engine is built once for this round.
+
+### 2026-12-10 -- engine-h9-subbspkeep.patch (new)
+
+What changed: `engine/common/model.c`, `Mod_PurgeStudioCache`: engine-h9-subbsp.patch made it free every model whose name holds a `*`,
+so a sub-BSP's submodels went at every map change while their BSP stayed loaded (it is NL_PRESENT for the next map and not read
+again), and the ship was drawn from emptied submodels: no textures. Now only names that start with `*` (the last world's) are freed
+there; a sub-BSP's are marked unused like any model, kept when the next map precaches them, freed by Mod_FreeUnused otherwise.
+Why: the owner's ship lost its textures when the hive changed map to h9_tsrp_space in his own game; loading the space map fresh was fine.
+Verified: cut from the T tree; it reverse-checks there. After engine-h9-shippass.patch. Not built yet.
+
+### 2026-12-10 -- engine-h9-logout.patch (new)
+
+What changed: `engine/client/cl_main.c`: the command disconnect is CL_H9DisconnectCmd_f. Typed or picked by the player (a privileged
+command) on a server that set `_h9_logout_wait`, it sends h9_logout and waits for the server's h9_disconnect_now (or h9_logout_cancel);
+the wait ends by itself after the seconds and 10 more. Anything else calls CL_Disconnect_f as before. CL_Disconnect sets the cvar back
+to 0. Why: the owner asked that leaving an adventure or roleplay server waits out the same 30 s as the character screen.
+Verified: cut from the T tree; it reverse-checks there. After engine-h9-subbspkeep.patch. Not built yet.

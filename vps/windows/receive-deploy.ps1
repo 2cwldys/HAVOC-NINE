@@ -627,6 +627,24 @@ if ($hdTars.Count) {
 
 # 7. the file index (under this build's names), the code's fingerprint, and the checks
 if ($build) { [IO.File]::WriteAllText((Join-Path $Dl '.build'), "$build`n") }
+# downloads\release.json: the head of the updater's manifest (build, published, count, bytes), public, for the game's
+# main menu (cl_h9update.c: Update Game). files\manifest.json answers only the updater's own headers. Written at every
+# delivery from the manifest in place, so a shadow patch's later "published" shows in the menu.
+$mjLive = Join-Path $Files 'manifest.json'
+if (Test-Path -LiteralPath $mjLive) {
+    try {
+        $m = Get-Content -Raw -LiteralPath $mjLive | ConvertFrom-Json
+        $rel = [ordered]@{ build = [string]$m.build; bytes = $m.bytes; count = $m.count; format = $m.format; name = [string]$m.name; published = [string]$m.published }
+        $relText = ($rel | ConvertTo-Json -Compress) + "`n"
+        $relPath = Join-Path $Dl 'release.json'
+        if (-not (Test-Path -LiteralPath $relPath) -or [IO.File]::ReadAllText($relPath) -ne $relText) {
+            [IO.File]::WriteAllText($relPath + '.new', $relText, (New-Object Text.ASCIIEncoding))
+            Move-Item -LiteralPath ($relPath + '.new') -Destination $relPath -Force
+            Write-Host "  downloads\release.json: build $($rel.build), published $($rel.published)"
+        }
+    }
+    catch { Write-Host "  downloads\release.json not written: $($_.Exception.Message)" }
+}
 if ($pkgDir) {
     Say "the downloads' file index"
     Invoke-Child @('-File', (Join-Path $pkgDir 'setup.ps1'), '-Root', $Root, '-FileIndex', '-NoFingerprint')

@@ -1,0 +1,102 @@
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -2075,11 +2075,19 @@
+ This is also called on Host_Error, so it shouldn't cause any errors
+ =====================
+ */
++// H9: the wait before leaving a server (engine-h9-logout.patch, CL_H9DisconnectCmd_f below)
++static CVAR_DEFINE( cl_h9_logout_wait, "_h9_logout_wait", "0", 0, "H9: seconds this server counts down before a disconnect leaves it (set by the server, ARP_H9Logout)" );
++static double cl_h9_logout_until; // while a countdown runs: when the game leaves by itself
++
+ void CL_Disconnect( void )
+ {
+ 	if( cls.state == ca_disconnected )
+ 		return;
+ 
++	// H9: the next server says again whether it wants a wait (engine-h9-logout.patch)
++	Cvar_DirectSet( &cl_h9_logout_wait, "0" );
++	cl_h9_logout_until = 0.0;
++
+ 	cls.connect_time = 0;
+ 	cls.changedemo = false;
+ 	cls.max_fragment_size = FRAGMENT_MAX_SIZE; // reset fragment size
+@@ -2123,6 +2131,58 @@
+ 	else CL_Disconnect();
+ }
+ 
++/*
++H9: the wait before leaving a server (engine-h9-logout.patch). A server that wants it (ARP_H9Logout, arp_h9_logout_wait) sets
++_h9_logout_wait to its seconds when the player comes in. Then "disconnect" typed or picked in the menu does not leave at once:
++the server is asked (h9_logout), runs its countdown (standing still, the transporter's light, his character saved) and sends
++h9_disconnect_now when it is over; it sends h9_logout_cancel when he moved. If no word comes within the wait and ten seconds
++more, the game leaves by itself. A disconnect the server sends, the engine's own (an error, a reject, a new connect) and quit
++are never held. The cvar goes back to 0 at every disconnect, so only the server that set it is waited for.
++*/
++
++static void CL_H9DisconnectCmd_f( void )
++{
++	const int wait = (int)cl_h9_logout_wait.value;
++
++	if( !Cmd_CurrentCommandIsPrivileged( ) || wait <= 0 || cls.state != ca_active || cls.demoplayback || Host_IsLocalClient( ))
++	{
++		CL_Disconnect_f( );
++		return;
++	}
++	if( cl_h9_logout_until > 0.0 )
++	{
++		Con_Printf( "Leaving the server: the countdown runs. Stand still.\n" );
++		return;
++	}
++	cl_h9_logout_until = host.realtime + Q_min( wait, 300 ) + 10.0;
++	CL_ServerCommand( true, "h9_logout" );
++}
++
++static void CL_H9DisconnectNow_f( void )
++{
++	cl_h9_logout_until = 0.0;
++	CL_Disconnect_f( );
++}
++
++static void CL_H9LogoutCancel_f( void )
++{
++	cl_h9_logout_until = 0.0;
++}
++
++// Host_ClientFrame: a countdown that got no word from the server ends by itself
++static void CL_H9LogoutFrame( void )
++{
++	if( cl_h9_logout_until <= 0.0 )
++		return;
++	if( cls.state != ca_active )
++	{
++		cl_h9_logout_until = 0.0;
++		return;
++	}
++	if( host.realtime >= cl_h9_logout_until )
++		CL_H9DisconnectNow_f( );
++}
++
+ void CL_Crashed( void )
+ {
+ 	// already freed
+@@ -4143,7 +4203,10 @@
+ 	Cmd_AddRestrictedCommand ("setinfo", CL_SetInfo_f, "examine or change the userinfo string (alias of userinfo)" );
+ 	Cmd_AddRestrictedCommand ("userinfo", CL_SetInfo_f, "examine or change the userinfo string (alias of setinfo)" );
+ 	Cmd_AddCommand ("physinfo", CL_Physinfo_f, "print current client physinfo" );
+-	Cmd_AddCommand ("disconnect", CL_Disconnect_f, "disconnect from server" );
++	Cmd_AddCommand ("disconnect", CL_H9DisconnectCmd_f, "disconnect from server (H9: after the server's countdown, when it asks for one)" );
++	Cmd_AddCommand( "h9_disconnect_now", CL_H9DisconnectNow_f, "H9: the server's countdown is over: leave it (engine-h9-logout.patch)" );
++	Cmd_AddCommand( "h9_logout_cancel", CL_H9LogoutCancel_f, "H9: the server's countdown was called off: stay (engine-h9-logout.patch)" );
++	Cvar_RegisterVariable( &cl_h9_logout_wait );
+ 	Cmd_AddRestrictedCommand( "record", CL_Record_f, "record a demo" );
+ 	Cmd_AddCommand ("playdemo", CL_PlayDemo_f, "play a demo" );
+ 	Cmd_AddCommand ("timedemo", CL_TimeDemo_f, "demo benchmark" );
+@@ -4305,6 +4368,7 @@
+ 
+ 	// H9: on the way aboard a ship (cl_h9ships.c)
+ 	CL_H9Ships_Frame();
++	CL_H9LogoutFrame(); // H9: engine-h9-logout.patch
+ 
+ 	// catch changes video settings
+ 	VID_CheckChanges();

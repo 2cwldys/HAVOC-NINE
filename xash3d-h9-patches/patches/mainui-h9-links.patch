@@ -1,8 +1,7 @@
 diff --git a/menus/Main.cpp b/menus/Main.cpp
-index 020732b..e171b85 100644
 --- a/menus/Main.cpp
 +++ b/menus/Main.cpp
-@@ -471,6 +471,22 @@ private:
+@@ -471,6 +471,21 @@ private:
  	// buttons on top right. Maybe should be drawn if fullscreen == 1?
  	CMenuBitmap	minimizeBtn;
  	CMenuBitmap	quitButton;
@@ -11,7 +10,6 @@ index 020732b..e171b85 100644
 +	enum { H9LINK_GITHUB, H9LINK_DISCORD, H9LINK_WEBSITE, H9LINKS };
 +	CMenuBitmap	h9linkBtn[H9LINKS];
 +	char	h9linkUrl[H9LINKS][256] = {};
-+	char	h9linkHint[H9LINKS][300] = {};
 +	char	h9linkPic[H9LINKS][3][48] = {}; // its pictures' names, which CMenuBitmap keeps as they are given
 +	char	h9linkAsk[320] = "";
 +	int	h9linkPick = -1;
@@ -25,7 +23,7 @@ index 020732b..e171b85 100644
  
  	// quit dialog
  	CMenuYesNoMessageBox dialog;
-@@ -501,6 +517,131 @@ void CMenuMain::QuitDialogCb()
+@@ -501,6 +516,128 @@ void CMenuMain::QuitDialogCb()
  	dialog.Show();
  }
  
@@ -36,14 +34,13 @@ index 020732b..e171b85 100644
 +
 +Small buttons at the top right, left of minimize and close with a gap: the game's repository on GitHub, its Discord
 +server and its website. The links are the game folder's h9_links.ini ([links] github=, discord=, website=); a link that
-+is missing, empty or not http:// or https:// has no button, and the others close up toward minimize. Each names its
-+link in the hint line. A click asks first, in the menu's own box, "Open <link> in your browser?", and only Yes opens it,
-+in the system browser. The pictures are gfx/shell/h9_github_n/_f/_d.tga, h9_discord_* and h9_website_*
++is missing, empty or not http:// or https:// has no button, and the others close up toward minimize. They put nothing
++in the hint line, where the menu's own items describe themselves. A click asks first, in the menu's own box,
++"Open <link> in your browser?", and only Yes opens it, in the system browser. The pictures are gfx/shell/h9_github_n/_f/_d.tga, h9_discord_* and h9_website_*
 +(tools\make_link_buttons.py). The browser build has none of it.
 +=================
 +*/
 +static const char *const s_h9LinkKey[] = { "github", "discord", "website" };
-+static const char *const s_h9LinkName[] = { "GitHub", "Discord", "Website" };
 +
 +// a link a button may open: http:// or https://, printable, no spaces or quotes
 +static bool H9LinkUsable( const char *url )
@@ -110,8 +107,6 @@ index 020732b..e171b85 100644
 +		h9linkBtn[i].SetPicture( h9linkPic[i][0], h9linkPic[i][1], h9linkPic[i][2] );
 +		h9linkBtn[i].iFlags = QMF_MOUSEONLY;
 +		h9linkBtn[i].eFocusAnimation = QM_HIGHLIGHTIFFOCUS;
-+		snprintf( h9linkHint[i], sizeof( h9linkHint[i] ), "%s: %s", s_h9LinkName[i], h9linkUrl[i] );
-+		h9linkBtn[i].szStatusText = h9linkHint[i];
 +		h9linkBtn[i].onReleased.pExtra = (void *)(intptr_t)i;
 +		SET_EVENT_MULTI( h9linkBtn[i].onReleased,
 +		{
@@ -157,7 +152,7 @@ index 020732b..e171b85 100644
  void CMenuMain::DisconnectCb()
  {
  	EngFuncs::ClientCmd( false, "disconnect\n" );
-@@ -762,6 +903,9 @@ void CMenuMain::_Init( void )
+@@ -762,6 +899,9 @@ void CMenuMain::_Init( void )
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
@@ -167,7 +162,7 @@ index 020732b..e171b85 100644
  
  #if !defined( __EMSCRIPTEN__ )
  	// H9: Link your Account / Unlink your Account (CMenuH9LinkButton above); hidden until the engine
-@@ -803,6 +947,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -803,6 +943,9 @@ void CMenuMain::VidInit( bool connected )
  	// statically positioned items
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );

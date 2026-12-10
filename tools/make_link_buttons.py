@@ -75,7 +75,8 @@ def github():
 
 
 def discord():
-    """A game pad's face (the shape of Discord's mark): a wide rounded body with a horn at each lower corner, two eyes cut out."""
+    """A game pad's face (the shape of Discord's mark): a wide rounded body with a horn at each upper corner, two eyes cut out.
+    Drawn with the horns down, then turned over."""
     m = big()
     d = ImageDraw.Draw(m)
     cx, cy = s(16), s(16.4)
@@ -88,7 +89,7 @@ def discord():
     # the eyes
     for ex in (-s(3.2), s(3.2)):
         d.ellipse((cx + ex - s(1.6), cy - s(1.9), cx + ex + s(1.6), cy + s(1.9)), fill=0)
-    return m
+    return m.transpose(Image.FLIP_TOP_BOTTOM)
 
 
 def website():

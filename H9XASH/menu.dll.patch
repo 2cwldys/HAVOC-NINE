@@ -1039,6 +1039,45 @@ In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f0878
 e9fb24e 2026-10-20 h9: ask for media/gamestartup only when the game has one
 Diff sha256 8f49c9a4f39dab4bec5091a17d78f2e777d5fcd95dc2693ce917ca4fda24d796, the diff below.
 
+Generated Thu 12/10/2026  4:55:19.81, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+4eef104 2026-10-20 h9: webassembly support (engine-mainui.patch)
+e9fb24e 2026-10-20 h9: ask for media/gamestartup only when the game has one
+Lines of the previous diff that this build replaced, kept here:
++	char	h9linkHint[H9LINKS][300] = {};
++is missing, empty or not http:// or https:// has no button, and the others close up toward minimize. Each names its
++link in the hint line. A click asks first, in the menu's own box, "Open <link> in your browser?", and only Yes opens it,
++in the system browser. The pictures are gfx/shell/h9_github_n/_f/_d.tga, h9_discord_* and h9_website_*
++static const char *const s_h9LinkName[] = { "GitHub", "Discord", "Website" };
++		snprintf( h9linkHint[i], sizeof( h9linkHint[i] ), "%s: %s", s_h9LinkName[i], h9linkUrl[i] );
++		h9linkBtn[i].szStatusText = h9linkHint[i];
+Diff sha256 1a433ca27e38d852ea3cbf4a8fb868faa8513762d99071aa436904a8da4a7081, the diff below.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
 index 7b727eb..4a7cb4d 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
@@ -2767,7 +2806,7 @@ index 0000000..630e4bc
 +void UI_H9Ships_Ask( void );
 +const char *UI_H9Ships_Why( void );
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index 4d1a382..e171b85 100644
+index 4d1a382..0c38d1a 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
 @@ -38,6 +38,394 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -3185,7 +3224,7 @@ index 4d1a382..e171b85 100644
  
  	CMenuAnimatedBanner animatedBanner;
  	CMenuMovieBanner movieBanner;
-@@ -77,10 +471,37 @@ private:
+@@ -77,10 +471,36 @@ private:
  	// buttons on top right. Maybe should be drawn if fullscreen == 1?
  	CMenuBitmap	minimizeBtn;
  	CMenuBitmap	quitButton;
@@ -3194,7 +3233,6 @@ index 4d1a382..e171b85 100644
 +	enum { H9LINK_GITHUB, H9LINK_DISCORD, H9LINK_WEBSITE, H9LINKS };
 +	CMenuBitmap	h9linkBtn[H9LINKS];
 +	char	h9linkUrl[H9LINKS][256] = {};
-+	char	h9linkHint[H9LINKS][300] = {};
 +	char	h9linkPic[H9LINKS][3][48] = {}; // its pictures' names, which CMenuBitmap keeps as they are given
 +	char	h9linkAsk[320] = "";
 +	int	h9linkPick = -1;
@@ -3223,7 +3261,7 @@ index 4d1a382..e171b85 100644
  	bool bTrainMap;
  	bool bCustomGame;
  };
-@@ -96,10 +517,143 @@ void CMenuMain::QuitDialogCb()
+@@ -96,10 +516,140 @@ void CMenuMain::QuitDialogCb()
  	dialog.Show();
  }
  
@@ -3234,14 +3272,13 @@ index 4d1a382..e171b85 100644
 +
 +Small buttons at the top right, left of minimize and close with a gap: the game's repository on GitHub, its Discord
 +server and its website. The links are the game folder's h9_links.ini ([links] github=, discord=, website=); a link that
-+is missing, empty or not http:// or https:// has no button, and the others close up toward minimize. Each names its
-+link in the hint line. A click asks first, in the menu's own box, "Open <link> in your browser?", and only Yes opens it,
-+in the system browser. The pictures are gfx/shell/h9_github_n/_f/_d.tga, h9_discord_* and h9_website_*
++is missing, empty or not http:// or https:// has no button, and the others close up toward minimize. They put nothing
++in the hint line, where the menu's own items describe themselves. A click asks first, in the menu's own box,
++"Open <link> in your browser?", and only Yes opens it, in the system browser. The pictures are gfx/shell/h9_github_n/_f/_d.tga, h9_discord_* and h9_website_*
 +(tools\make_link_buttons.py). The browser build has none of it.
 +=================
 +*/
 +static const char *const s_h9LinkKey[] = { "github", "discord", "website" };
-+static const char *const s_h9LinkName[] = { "GitHub", "Discord", "Website" };
 +
 +// a link a button may open: http:// or https://, printable, no spaces or quotes
 +static bool H9LinkUsable( const char *url )
@@ -3308,8 +3345,6 @@ index 4d1a382..e171b85 100644
 +		h9linkBtn[i].SetPicture( h9linkPic[i][0], h9linkPic[i][1], h9linkPic[i][2] );
 +		h9linkBtn[i].iFlags = QMF_MOUSEONLY;
 +		h9linkBtn[i].eFocusAnimation = QM_HIGHLIGHTIFFOCUS;
-+		snprintf( h9linkHint[i], sizeof( h9linkHint[i] ), "%s: %s", s_h9LinkName[i], h9linkUrl[i] );
-+		h9linkBtn[i].szStatusText = h9linkHint[i];
 +		h9linkBtn[i].onReleased.pExtra = (void *)(intptr_t)i;
 +		SET_EVENT_MULTI( h9linkBtn[i].onReleased,
 +		{
@@ -3368,7 +3403,7 @@ index 4d1a382..e171b85 100644
  	CalcPosition();
  	CalcSizes();
  	VidInitItems();
-@@ -119,6 +673,54 @@ void CMenuMain::HazardCourseDialogCb()
+@@ -119,6 +669,54 @@ void CMenuMain::HazardCourseDialogCb()
  	dialog.Show();
  }
  
@@ -3423,7 +3458,7 @@ index 4d1a382..e171b85 100644
  /*
  =================
  CMenuMain::Key
-@@ -301,6 +903,28 @@ void CMenuMain::_Init( void )
+@@ -301,6 +899,28 @@ void CMenuMain::_Init( void )
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
@@ -3452,7 +3487,7 @@ index 4d1a382..e171b85 100644
  }
  
  /*
-@@ -312,6 +936,8 @@ void CMenuMain::VidInit( bool connected )
+@@ -312,6 +932,8 @@ void CMenuMain::VidInit( bool connected )
  {
  	int hoffset = ( 70 / 640.0 ) * 1024.0;
  
@@ -3461,7 +3496,7 @@ index 4d1a382..e171b85 100644
  	// in original menu Previews is located at specific point
  	int previews_voffset = ( 404 / 480.0 ) * 768.0;
  
-@@ -321,12 +947,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -321,12 +943,19 @@ void CMenuMain::VidInit( bool connected )
  	// statically positioned items
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
@@ -3482,7 +3517,7 @@ index 4d1a382..e171b85 100644
  
  	if( bCustomGame )
  	{
-@@ -339,8 +972,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -339,8 +968,11 @@ void CMenuMain::VidInit( bool connected )
  
  	bool single = gpGlobals->maxClients < 2;
  
@@ -3496,7 +3531,7 @@ index 4d1a382..e171b85 100644
  
  	configuration.SetCoord( hoffset, yoffset );
  	yoffset -= ygap;
-@@ -351,8 +987,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -351,8 +983,11 @@ void CMenuMain::VidInit( bool connected )
  		yoffset -= ygap;
  	}
  
@@ -3510,7 +3545,7 @@ index 4d1a382..e171b85 100644
  
  	if( connected )
  	{
-@@ -371,6 +1010,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -371,6 +1006,9 @@ void CMenuMain::VidInit( bool connected )
  
  	// now figure out what's visible
  	resumeGame.SetVisibility( connected );
@@ -3520,7 +3555,7 @@ index 4d1a382..e171b85 100644
  	disconnect.SetVisibility( connected && !single );
  
  	if( connected && single )
-@@ -390,10 +1032,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -390,10 +1028,19 @@ void CMenuMain::VidInit( bool connected )
  void CMenuMain::_VidInit()
  {
  	VidInit( CL_IsActive() );
@@ -3540,7 +3575,7 @@ index 4d1a382..e171b85 100644
  	if( gpGlobals->developer )
  	{
  		if( !console.IsVisible( ))
-@@ -408,6 +1059,43 @@ void CMenuMain::Think()
+@@ -408,6 +1055,43 @@ void CMenuMain::Think()
  	CMenuFramework::Think();
  }
  

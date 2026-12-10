@@ -1,9 +1,9 @@
 diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
 new file mode 100644
-index 0000000..9532f55
+index 0000000..76e0266
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,397 @@
+@@ -0,0 +1,445 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -19,12 +19,17 @@ index 0000000..9532f55
 +GNU General Public License for more details.
 +
 +THE CHECK. The build of this game is the first word of h9_release.txt (common/h9_release.c, the join gate's
-+release: 1.71). The build havoc9.org publishes is the "build" of the updater's manifest,
++release: 1.71). The build havoc9.org publishes is the "build" of
 +
-+  https://havoc9.org/files/manifest.json
++  https://havoc9.org/downloads/release.json
 +
-+the file H9XASH-Updater reads first and installs from (tools\updater\h9xash_updater.py, publish_files.py writes
-+it). h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
++the head of the updater's manifest (build, published, count, bytes), which the host writes from files/manifest.json
++at every delivery (vps/windows/receive-deploy.ps1, step 7). The manifest itself answers only the updater's own headers, which the engine's
++HTTP does not send; release.json answers anyone. A build published again with other files (a shadow patch) keeps
++its build and gets a later "published": when this game's build is the published one, the "published" the
++updater recorded at its last install (.h9xash-updater\installed.json, its "source") is compared, and an older one
++is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone.
++h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
 +runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
 +is asked at most every ten minutes, a minute after a failure, and at once on "open" after a failure (at most
 +every ten seconds). Only a game linked to a havoc9.org account (_h9lnk 1, cl_h9link.c) asks: the menu's button
@@ -68,8 +73,9 @@ index 0000000..9532f55
 +const char *H9_Release( void ); // common/h9_release.c: the release of this game folder
 +
 +#define H9UPD_SITE      "https://havoc9.org"
-+#define H9UPD_PATH      "/files/manifest.json"
-+#define H9UPD_MAX       ( 32 * 1024 * 1024 )  // the largest answer read
++#define H9UPD_PATH      "/downloads/release.json"
++#define H9UPD_MAX       ( 64 * 1024 )          // the largest answer read
++#define H9UPD_STATE_MAX ( 64 * 1024 * 1024 )   // the largest installed.json read
 +#define H9UPD_EVERY     600.0                  // seconds between two checks that read a build
 +#define H9UPD_RETRY     60.0                   // and after one that did not
 +#define H9UPD_REOPEN    10.0                   // the menu opening again after a failure asks at once, at most this often
@@ -152,16 +158,18 @@ index 0000000..9532f55
 +	return H9Upd_LocalSite( site ) ? site : H9UPD_SITE;
 +}
 +
-+// The manifest's "build": the first "build" key, its string value; false when there is none
-+static qboolean H9Upd_Build( const byte *data, size_t size, char *out, size_t outsize )
++// A key's string value, the first of that key: "build" (letters, digits, dots, dashes, underscores: VERSION in
++// ts_matchmode.sma) or "published" (2026-12-09T17:54:17Z: also colons); false when there is none
++static qboolean H9Upd_Key( const byte *data, size_t size, const char *key, char *out, size_t outsize )
 +{
++	const size_t klen = Q_strlen( key );
 +	size_t i, n;
 +
-+	for( i = 0; i + 7 < size; i++ )
++	for( i = 0; i + klen + 2 < size; i++ )
 +	{
-+		if( Q_strncmp( (const char *)data + i, "\"build\"", 7 ))
++		if( data[i] != '"' || Q_strncmp( (const char *)data + i + 1, key, klen ) || data[i + 1 + klen] != '"' )
 +			continue;
-+		i += 7;
++		i += klen + 2;
 +		while( i < size && ( data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n' ))
 +			i++;
 +		if( i >= size || data[i] != ':' )
@@ -174,9 +182,8 @@ index 0000000..9532f55
 +		i++;
 +		for( n = 0; i < size && data[i] != '"' && n + 1 < outsize; i++ )
 +		{
-+			// a build is letters, digits, dots, dashes and underscores (VERSION in ts_matchmode.sma)
 +			const char c = (char)data[i];
-+			if( !(( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ) || c == '.' || c == '-' || c == '_' ))
++			if( !(( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ) || c == '.' || c == '-' || c == '_' || c == ':' ))
 +				return false;
 +			out[n++] = c;
 +		}
@@ -184,6 +191,36 @@ index 0000000..9532f55
 +		return n > 0 && i < size;
 +	}
 +	return false;
++}
++
++// What the updater last installed in this folder: the build and the "published" of its source, both "" when it
++// never installed here (.h9xash-updater/installed.json in the game folder, the engine's working directory)
++static void H9Upd_Installed( char *build, size_t buildsize, char *published, size_t pubsize )
++{
++	FILE *f;
++	byte *data;
++	long size;
++
++	build[0] = published[0] = 0;
++	f = fopen( ".h9xash-updater/installed.json", "rb" );
++	if( !f )
++		return;
++	if( fseek( f, 0, SEEK_END ) || ( size = ftell( f )) <= 0 || size > H9UPD_STATE_MAX || fseek( f, 0, SEEK_SET ))
++	{
++		fclose( f );
++		return;
++	}
++	data = (byte *)malloc( size );
++	if( data && fread( data, 1, size, f ) == (size_t)size )
++	{
++		// the file's keys are sorted and its files are lists of plain values: the first of each is its source's
++		if( !H9Upd_Key( data, size, "build", build, buildsize ))
++			build[0] = 0;
++		if( !H9Upd_Key( data, size, "published", published, pubsize ))
++			published[0] = 0;
++	}
++	free( data );
++	fclose( f );
 +}
 +
 +static void H9Upd_State( const char *state )
@@ -203,12 +240,12 @@ index 0000000..9532f55
 +{
 +	const int status = HTTP_MemoryStatus();
 +	const char *have = H9_Release();
-+	char build[32];
++	char build[32], published[32], ibuild[32], ipublished[32];
 +
 +	(void)userdata;
 +	upd.busy = false;
 +
-+	if( !success || !data || size < 16 || size > H9UPD_MAX || !H9Upd_Build( data, size, build, sizeof( build )))
++	if( !success || !data || size < 16 || size > H9UPD_MAX || !H9Upd_Key( data, size, "build", build, sizeof( build )))
 +	{
 +		upd.next_at = host.realtime + H9UPD_RETRY;
 +		H9Upd_State( "2" );
@@ -220,8 +257,19 @@ index 0000000..9532f55
 +		return;
 +	}
 +
++	if( !H9Upd_Key( data, size, "published", published, sizeof( published )))
++		published[0] = 0;
++	H9Upd_Installed( ibuild, sizeof( ibuild ), ipublished, sizeof( ipublished ));
++
 +	Cvar_DirectFullSet( &cl_h9upd_build, build, 0 );
-+	if( !have[0] || !Q_strcmp( have, build ))
++	if(( !have[0] || !Q_strcmp( have, build )) && !Q_strcmp( ibuild, build ) && published[0] && ipublished[0]
++		&& Q_strcmp( published, ipublished ) > 0 )
++	{
++		// the same build published again with other files: the times are UTC in one format, so they sort as text
++		H9Upd_State( "1" );
++		Con_Printf( "H9 UPDATE: havoc9.org published build %s again (%s); this game has its files of %s\n", build, published, ipublished );
++	}
++	else if( !have[0] || !Q_strcmp( have, build ))
 +	{
 +		H9Upd_State( "0" );
 +		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have[0] ? have : "of no release" );
