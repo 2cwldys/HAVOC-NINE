@@ -3757,6 +3757,9 @@
        Takes off the uniform he wears; his model from before comes back.
    arp_h9_uniforms_list  (console command: the server's console or rcon)
        The switches, whether the force's rule holds, each uniform (item number, faction, anyone, its models by base and variant as parsed) and who wears or keeps what.
+   arp_h9_uniform_of <player index>  (server command; msscript's character screen sends it, not typed)
+       Puts into msscript's cvar msscript_uniform_got the player model of the uniform that player wears, or keeps to put on again; "" for none or while
+       arp_h9_uniforms is 0. The character screen's figure of the character being played wears that model (msscript_mm.dll item 32).
    arp_h9_bot_jobs  (cvar, plugin default ""; configs\arp\arp.cfg ships "Soldier;Insurgent;Laborer")
        Bots have no job of their own, so their plaque says Unemployed. While Apollo RP's team play runs, a bot's plaque names the job this gives its team: three
        names split by ";" for the Middle Sea Republic, the Insurrection and the Proletarians. Display only: no job, access letter, pay or team changes. "" (or an

@@ -200,6 +200,7 @@ public plugin_init()
 	ARP_RegisterChat("/uniform","CmdUniform","- the menu of the uniform you wear")
 	ARP_RegisterChat("/takeoff","CmdUniformOff","- takes off the uniform you wear")
 	register_srvcmd("arp_h9_uniforms_list","CmdList")
+	register_srvcmd("arp_h9_uniform_of","CmdUniformOf")
 	register_clcmd("arp_h9_clothes","CmdClothes")
 	RegisterHam(Ham_TakeDamage,"player","HurtBefore")
 	RegisterHam(Ham_TakeDamage,"player","HurtAfter",1)
@@ -1716,4 +1717,24 @@ public H9Central_UniformLoad(id,const name[],const model[])
 		uni_keep(id,name,model)
 
 	return 1
+}
+
+// msscript's character screen asks (charwindow.cpp): the player model of the uniform this player wears, or keeps to put on again
+// once he is placed, so the figure of the character he plays wears it. The answer goes into msscript's cvar msscript_uniform_got:
+// "" for none, and "" while arp_h9_uniforms is 0.
+public CmdUniformOf()
+{
+	new arg[8],model[UNI_NAME]
+	read_argv(1,arg,7)
+	new id = str_to_num(arg)
+	if(get_pcvar_num(p_On) && id >= 1 && id <= MAX_PLAYERS && is_user_connected(id))
+	{
+		if(g_Worn[id])
+			copy(model,UNI_NAME - 1,g_WornModel[id])
+		else if(g_PendModel[id][0])
+			copy(model,UNI_NAME - 1,g_PendModel[id])
+	}
+	if(cvar_exists("msscript_uniform_got"))
+		set_cvar_string("msscript_uniform_got",model)
+	return PLUGIN_HANDLED
 }

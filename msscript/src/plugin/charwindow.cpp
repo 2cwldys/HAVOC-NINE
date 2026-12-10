@@ -153,6 +153,7 @@ static int s_MsgName; // MSName: a player's slot (byte) and the name of the char
 static cvar_t s_Classes = {"msscript_classes", "0", FCVAR_SERVER};
 static cvar_t *s_pClasses; // the engine's own copy
 static cvar_t s_LeaveTime = {"msscript_leavetime", "30", FCVAR_SERVER}; // seconds in the world before a character is left
+static cvar_t s_UniformGot = {"msscript_uniform_got", "", FCVAR_UNLOGGED}; // ARP_Uniforms' answer to arp_h9_uniform_of (UniformOf)
 
 void MSCharWin_Register()
 {
@@ -164,6 +165,7 @@ void MSCharWin_Attach()
 {
 	CVAR_REGISTER(&s_Classes);
 	CVAR_REGISTER(&s_LeaveTime);
+	CVAR_REGISTER(&s_UniformGot);
 	s_pClasses = CVAR_GET_POINTER(s_Classes.name);
 	g_MSClassesOn = s_pClasses && s_pClasses->value != 0;
 }
@@ -463,6 +465,28 @@ static const char *KeyName(int Key)
 	return Name;
 }
 
+// The player model of an Apollo RP uniform he wears, or keeps to put on again (ARP_Uniforms: arp_h9_uniform_of, its answer in
+// msscript_uniform_got); "" for none, or without that plugin (its switch arp_h9_uniforms is not there). Only letters, digits, - and _
+// are taken: it names a player model
+static msstring UniformOf(CBasePlayer *pPlayer)
+{
+	if (!g_engfuncs.pfnCVarGetPointer("arp_h9_uniforms"))
+		return "";
+	CVAR_SET_STRING("msscript_uniform_got", "");
+	char szLine[48];
+	_snprintf(szLine, sizeof(szLine) - 1, "arp_h9_uniform_of %d\n", pPlayer->entindex());
+	szLine[sizeof(szLine) - 1] = 0;
+	SERVER_COMMAND(szLine);
+	SERVER_EXECUTE();
+	const char *psz = CVAR_GET_STRING("msscript_uniform_got");
+	if (!psz || !psz[0] || strlen(psz) > 31)
+		return "";
+	for (const char *p = psz; *p; p++)
+		if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_')
+			return "";
+	return psz;
+}
+
 // The client's screen (MSChar): the slots, the classes while they are on, then the page to open
 static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = false)
 {
@@ -492,6 +516,9 @@ static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = fals
 					Wielded.add(pPlayer->m_Inventory[Cell].Kind);
 			}
 			Model = MSClass_Model(pPlayer);
+			msstring Uniform = UniformOf(pPlayer); // an Apollo RP uniform is what he looks like: the figure wears it
+			if (Uniform.len())
+				Model = Uniform;
 			if (pPlayer->pev->deadflag == DEAD_NO && pPlayer->pev->health > 0)
 				Info.Hand = pPlayer->pev->weaponmodel ? STRING(pPlayer->pev->weaponmodel) : "-";
 		}

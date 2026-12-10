@@ -126,6 +126,7 @@
                                            this is for a property it never saw sold). 0 forgets it.   arp_h9_tax_dump   prints the tax's switches, clock, last toll and database.
      arp_h9_tax_towns                      the towns of this map (the hive's three cities, or the whole map), each with the faction that runs it and what its treasury holds (arp_h9_tax_treasury 1).
      arp_h9_pay_dump                       what each job pays: the percent, the way the plugin pays, the map's pay.ini, and for each job its row, its pay.ini line, what it is paid and what the core says.
+     arp_h9_uniform_of <player>            (sent by msscript's character screen) the uniform's model he wears or keeps, into msscript_uniform_got
      arp_h9_uniforms_list                  (the server's console) the uniforms read from uniforms.ini, their models by base and variant, and who wears or keeps what.
      arp_h9_siege_start <town|all> [minutes]   puts a town (al, pc or xe on h9_tsrp_hive) or every town in siege now; with minutes (1 to 1440) it ends by itself. The server's console always may;
                                                an ARP admin in the game needs arp_h9_siege_cmd 1.      arp_h9_siege_end <town|all>   ends it and takes the town out of arp_h9_siege.
