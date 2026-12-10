@@ -834,6 +834,18 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		Mid(x + w / 2, y + h / 2 - 9, s, on ? c : OFFTEXT, F13);
 	}
 
+	// A triangle in the middle of a w x h box at x, y, its point up or down: the window fonts have no caret
+	void Arrow(float x, float y, float w, float h, bool up, const Col& c)
+	{
+		const int tw = Px(w * 0.5f) > 3 ? Px(w * 0.5f) : 3, th = tw / 2 + 1;
+		const int cx = X(x + w / 2), top = Y(y + h / 2) - th / 2;
+		for (int row = 0; row < th; row++)
+		{
+			const int k = up ? row : th - 1 - row, half = (tw / 2) * (k + 1) / th;
+			m_c->Fill(cx - half, top + row, half * 2 + 1, 1, c, 255);
+		}
+	}
+
 	// a tick in a box of 18 x 18
 	void Tick(float x, float y, bool on, bool live)
 	{
@@ -930,7 +942,8 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	// The "^" that rolls the window up, a "V" while it is rolled up, at x in the title's row
 	void RollButton(float x, int act)
 	{
-		Button(x, 18, 28, 28, rolled ? "V" : "^", true, TXT, act);
+		Button(x, 18, 28, 28, "", true, TXT, act);
+		Arrow(x, 18, 28, 28, !rolled, TXT); // up rolls it up, down rolls it down
 	}
 
 	void Top(const Model& m, const char* title, const char* line)

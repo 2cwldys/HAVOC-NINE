@@ -244,6 +244,19 @@ struct InvPainter
 		FrameBox(r, RAIL, 160);
 		CornerMarks(r, LIT);
 	}
+	// A triangle in the middle of r, its point up or down: the window fonts have no caret ("^" is a dot near the top or nothing)
+	void Arrow(const IRect& r, bool up, const Col& c)
+	{
+		const int side = (r.w < r.h ? r.w : r.h);
+		const int tw = side / 2 > 3 ? side / 2 : 3, th = tw / 2 + 1;
+		const int cx = r.x + r.w / 2, top = r.y + (r.h - th) / 2;
+		for (int row = 0; row < th; row++)
+		{
+			const int k = up ? row : th - 1 - row, half = (tw / 2) * (k + 1) / th;
+			cv.Fill(cx - half, top + row, half * 2 + 1, 1, c.r, c.g, c.b, 255);
+		}
+	}
+
 	void PushButton(const IRect& r, const char* label, bool enabled, bool hot)
 	{
 		const Col dark = {10, 8, 18};
@@ -254,7 +267,10 @@ struct InvPainter
 		else
 			FillBox(r, dark, 200);
 		FrameBox(r, enabled ? LIT : RAIL, enabled ? 220 : 90);
-		TxtCentre(r, label, enabled ? TXT : DET);
+		if (!strcmp(label, "^") || !strcmp(label, "v") || !strcmp(label, "V"))
+			Arrow(r, label[0] == '^', enabled ? TXT : DET);
+		else
+			TxtCentre(r, label, enabled ? TXT : DET);
 	}
 
 	// ---- items
@@ -482,7 +498,7 @@ struct InvPainter
 			const bool hot = r.Has(ui.mx, ui.my) && ui.popup == POP_NONE;
 			FillBox(r, RAIL, hot ? 110 : 40);
 			FrameBox(r, LIT, 220);
-			TxtCentre(r, ui.win.rolled[which] ? "V" : "^", TXT);
+			Arrow(r, !ui.win.rolled[which], TXT); // up rolls it up, down rolls it down
 		}
 	}
 

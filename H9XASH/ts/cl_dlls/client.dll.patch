@@ -1810,5 +1810,8 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     newest window each command acts on, the menu's number-key rule, the faction, bank, rank, inventory, search and exchange
     windows rolled up and down). Not seen in a game.
 
-    client.dll MD5 : b9b521457e17e86a3e7094c251627ca3
+    The roll-up button and the inventory's scroll buttons draw their arrow as a triangle (h9_arpinv_draw.h Arrow, h9_faction_ui.h
+    Arrow, vgui_H9Panel.cpp): the window fonts have no caret, so "^" showed as a dot near the top or as nothing.
+
+    client.dll MD5 : 074e76d139ba1c13f4badb2c8466ca16
 

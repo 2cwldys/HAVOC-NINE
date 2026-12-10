@@ -869,8 +869,14 @@ void CH9MenuPanel::paint()
 	if (RollBox(mx0, my0, mx1, my1))
 	{
 		frame(mx0, my0, mx1, my1, m_bRollHot);
-		const char* sign = m_bRolled ? "V" : "^";
-		Text(m_pFont, mx0 + (mx1 - mx0 - H9TextWide(m_pFont, sign)) / 2, my0 + (my1 - my0 - fontTall) / 2 + (m_bRolled ? 0 : fontTall / 6), sign, tr, tg, tb);
+		// a triangle, its point up (rolls it up) or down (rolls it down): the menu font has no caret
+		const int side = H9Min(mx1 - mx0, my1 - my0), tw = H9Max(3, side / 2), th = tw / 2 + 1;
+		const int cx = (mx0 + mx1) / 2, top = (my0 + my1 - th) / 2;
+		for (int row = 0; row < th; row++)
+		{
+			const int k = m_bRolled ? th - 1 - row : row, half = (tw / 2) * (k + 1) / th;
+			Box(cx - half, top + row, cx + half + 1, top + row + 1, tr, tg, tb, 255);
+		}
 	}
 
 	// rolled up: the title's row alone
