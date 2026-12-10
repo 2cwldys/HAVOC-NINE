@@ -75,7 +75,7 @@ static std::vector<civilian_t> s_Civ;
 static std::vector<Vector> s_Spots, s_Hostile, s_Shots;
 static bool s_Ready;
 static float s_NextTick, s_NextAdd;
-static string_t s_Mark;
+static string_t s_Mark, s_Name; // its mark, and its name for Apollo RP's plaque (ARP_Core H9_PlaqueCitizen): made again on each map
 
 static float CvarNum(const char *pszName, float Default)
 {
@@ -245,7 +245,9 @@ static bool Spawn(civilian_t &C, const Vector &At)
 	pBody->m_IdleAnim = "standard_idle";
 	pBody->m_MoveAnim = "walk2";
 	pBody->pev->noise1 = s_Mark;
+	pBody->pev->netname = s_Name;
 	pBody->pev->team = 3;
+	pBody->pev->max_health = max((float)pBody->MaxHP(), pBody->pev->health);
 	pBody->pev->blending[0] = 128;
 	C.Body = pBody;
 	C.Health = pBody->pev->health;
@@ -362,14 +364,27 @@ static int TalkTo(int Me, CMSMonster *pBody)
 	return -1;
 }
 
+// Its death is a player's only when his was the killing blow (the last that struck it, or what he threw): a citizen he grazed
+// once and something else killed later is not his
 static void Died(civilian_t &C)
 {
 	C.Remove = true;
 	CBaseEntity *pEnt = C.Body;
-	if (pEnt && C.LastBy && LivePlayer(C.LastBy))
+	int Killer = 0;
+	if (pEnt && pEnt->IsMSMonster())
+	{
+		CBaseEntity *pStruck = ((CMSMonster *)pEnt)->RetrieveEntity(ENT_LASTSTRUCK);
+		edict_t *pWho = pStruck ? pStruck->edict() : NULL;
+		if (pWho && !FBitSet(pWho->v.flags, FL_CLIENT) && pWho->v.owner)
+			pWho = pWho->v.owner;
+		int idx = pWho ? ENTINDEX(pWho) : 0;
+		if (idx >= 1 && idx <= gpGlobals->maxClients && FBitSet(pWho->v.flags, FL_CLIENT))
+			Killer = idx;
+	}
+	if (pEnt && Killer && LivePlayer(Killer))
 	{
 		Vector At = pEnt->pev->origin;
-		SERVER_COMMAND(UTIL_VarArgs("arp_h9_civilian_killed %.0f %.0f %.0f %d\n", At.x, At.y, At.z, C.LastBy));
+		SERVER_COMMAND(UTIL_VarArgs("arp_h9_civilian_killed %.0f %.0f %.0f %d\n", At.x, At.y, At.z, Killer));
 	}
 	if (pEnt)
 		pEnt->pev->noise1 = 0; // its body on the floor is nobody's citizen
@@ -496,6 +511,7 @@ void MSCivilians_MapStart()
 	s_Ready = false;
 	s_NextTick = s_NextAdd = 0;
 	s_Mark = ALLOC_STRING(CV_MARK);
+	s_Name = ALLOC_STRING("Citizen");
 	if (!MSHost_RoleplayMapName(STRING(gpGlobals->mapname)) || CvarNum("arp_h9_civilians", 1) == 0)
 		return;
 	LoadSpots();

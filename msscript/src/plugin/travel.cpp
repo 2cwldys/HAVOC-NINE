@@ -22,7 +22,7 @@
 // (death.cpp). Anybody else, and everybody on a later day, starts where the map starts.
 //
 // An exit shows as a purple light in the size of its box: upright columns of H9's beam sprite, a light on the floor, and a hum.
-// One that is shut has the columns only, dim and still.
+// One that is shut has the columns only, dim, still moving.
 //
 //   msscript_travel 1            0: no exit does anything, and none shows
 //   msscript_travel_vote 20      seconds to vote
@@ -452,18 +452,18 @@ static void LightThink()
 				Hum(E, SND_STOP);
 			E.Lit = Want;
 			E.NextShine = E.NextHum = 0;
-			for (int i = 0; i < MSTRAVEL_COLUMNS && Want == 1; i++)
-				if (E.pLight[i])
-					E.pLight[i]->v.renderamt = 28, E.pLight[i]->v.frame = (float)((i * 5) % TRAVEL_FRAMES);
 		}
-		if (Want != 2)
+		if (!Want)
 			continue;
+		// the field moves at all times: an open exit bright, a shut one dim (no light on the floor, no hum)
 		for (int i = 0; i < MSTRAVEL_COLUMNS; i++)
 			if (E.pLight[i] && !E.pLight[i]->free)
 			{
 				E.pLight[i]->v.frame = (float)(((int)(Now / TRAVEL_BEAT) + i * 5) % TRAVEL_FRAMES);
-				E.pLight[i]->v.renderamt = 125 + 35 * sin(Now * 1.3f + i * 1.7f);
+				E.pLight[i]->v.renderamt = Want == 2 ? 125 + 35 * sin(Now * 1.3f + i * 1.7f) : 45 + 15 * sin(Now * 1.3f + i * 1.7f);
 			}
+		if (Want != 2)
+			continue;
 		if (Now >= E.NextShine)
 		{
 			E.NextShine = Now + 1.0f;

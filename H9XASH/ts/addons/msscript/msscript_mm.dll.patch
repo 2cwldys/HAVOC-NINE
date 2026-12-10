@@ -197,6 +197,16 @@ History
     empty in the search window (msscript's and Apollo RP's), is refused it ("That is another player's"), takes nothing of it with all,
     and does not pick it up off the ground (a body that went before its time leaves it there, still its owner's). A piece whose owner
     left the server is anyone's. 0 shared: anyone takes any piece. A kill's occasional rolled piece off an adventure map is anyone's
-    either way. The msscript_mm.dll beside this note is this build.
+    either way.
 
     msscript_mm.dll MD5 : 4462da78c58c1d4cd4e001d7647621ba
+
+26. Citizens on the plaque, a citizen's killer, exits that always move (2026-12-10, after item 25)
+
+    plugin\civilians.cpp: a citizen carries the name Citizen (netname) and its most health (max_health) for Apollo RP's plaque (ARP_Core
+    H9_PlaqueCitizen: health, Role: Laborer, the Proletarians); its death is a player's only when his was the killing blow (the last to
+    strike it, or what he threw): one he grazed and something else killed later is nobody's. plugin\travel.cpp: a shut exit's columns
+    of the beam sprite move as an open one's do, dimmer, with no light on the floor and no hum. The msscript_mm.dll beside this note is
+    this build.
+
+    msscript_mm.dll MD5 : 2573364525baf0e6075b0e2699f00907
