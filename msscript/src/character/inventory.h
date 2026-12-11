@@ -126,6 +126,15 @@ void MSInv_TakeCell(CBasePlayer *pPlayer, int Cell, int Count); // used or dropp
 void MSInv_LowerCell(CBasePlayer *pPlayer, int Cell, int Count); // the same, and Apollo RP is not told
 void MSInv_Grow(CBasePlayer *pPlayer, int Cells);				 // empty cells added, up to so many
 void MSInv_DropShared(CBasePlayer *pPlayer);					 // what is Apollo RP's leaves the cells: it is not on this server
+// What was equipped among the items MSInv_DropShared took out: kept with the character (a quest, saved with it) until the items are back, so that they are
+// equipped again then (gearshare.cpp's join). "<place>=<kind>#<roll>-<state>" a place, space separated; a place is a weapon slot (0 to MSSLOTS - 1) or
+// MSSLOTS for the armour worn
+#define QUEST_EQUIP_AWAY "H9EQUIP"
+msstring MSInv_Away(CBasePlayer *pPlayer, int Place, unsigned &Roll, unsigned &State); // the kind kept for that place, "" for none
+void MSInv_AwayClear(CBasePlayer *pPlayer);
+// What is equipped, by place, kind and roll (not the state, which wear turns): it differs when something is put on or taken off. ""
+// when nothing is
+msstring MSInv_EquipSig(CBasePlayer *pPlayer);
 #define MSINV_SAVED_WIELDED (1 << 1) // the saved item's location: in hand (Classic's ITEMPOS_HANDS is bit 0, not used here)
 #define MSINV_SAVED_WORN (1 << 2)	 // worn
 #define MSINV_SAVED_SHARED_SHIFT 3	 // bits 3 to 14: how many of it are Apollo RP's

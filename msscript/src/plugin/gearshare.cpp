@@ -309,7 +309,15 @@ static void Cmd_End()
 			CBasePlayer::invcell_t &Cell = pPlayer->m_Inventory[Equipped[e]];
 			Held[e].Kind = Cell.Kind, Held[e].Roll = Cell.Roll, Held[e].State = Cell.State, Held[e].Count = 1;
 		}
+		else
+		{
+			// what was equipped when Apollo RP's items left the cells (a map without it, a character loaded before it ran: MSInv_DropShared)
+			msstring Away = MSInv_Away(pPlayer, e, Held[e].Roll, Held[e].State);
+			if (Away.len())
+				Held[e].Kind = Away, Held[e].Count = 1;
+		}
 	}
+	MSInv_AwayClear(pPlayer);
 	// The starting kit of a character made a moment ago: what its player has already is not given a second time, or making
 	// characters would make weapons
 	mslist<msstring> Had;
@@ -368,6 +376,13 @@ static void Cmd_End()
 		MSGear_Ask(UTIL_VarArgs("arp_h9_gear_save %d", idx));
 		MSHost_CharacterSave(pPlayer);
 	}
+}
+
+// What is equipped changed: Apollo RP saves the character now (with ARP_H9Central, its adventure part goes to the central database with it)
+void MSGear_SaveNow(CBasePlayer *pPlayer)
+{
+	if (pPlayer->m_GearLinked && !s_Gear[pPlayer->entindex()].Joining)
+		MSGear_Ask(UTIL_VarArgs("arp_h9_gear_save %d", pPlayer->entindex()));
 }
 
 void MSGear_Unlink(CBasePlayer *pPlayer)

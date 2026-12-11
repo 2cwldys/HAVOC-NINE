@@ -10,6 +10,7 @@ int MSGear_Found(CBasePlayer *pPlayer, const char *pszKind, unsigned Roll, unsig
 void MSGear_Drop(CBasePlayer *pPlayer, int Cell); // one of the cell on the ground, as the window drops it
 int MSGear_Grenades(CBasePlayer *pPlayer); // the grenades in the inventory of a joined character
 void MSGear_Unlink(CBasePlayer *pPlayer);
+void MSGear_SaveNow(CBasePlayer *pPlayer); // a joined character: Apollo RP saves it now (its adventure part too, with ARP_H9Central)
 void MSGear_Register();
 void MSGear_MapStart();
 void MSGear_Left(edict_t *pEdict);

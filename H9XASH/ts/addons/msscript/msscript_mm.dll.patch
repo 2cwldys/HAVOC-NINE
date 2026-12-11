@@ -330,3 +330,19 @@ History
     MSNote_Banner and MSHost_Cloaked, so the harness links again. Item 36 is in it too. Not seen in a game.
 
     msscript_mm.dll MD5 : d480e1538a62f7e2fccaa28012d8eff5
+
+38. What is equipped stays equipped (2026-12-11, after item 37)
+
+    plugin\equip.cpp SaveThink: a change of what a character has equipped (the weapon slots and the armour worn, by place, kind and roll:
+    character\inventory.cpp MSInv_EquipSig; wear does not count) is saved two seconds after it: the character's own file
+    (MSHost_CharacterSave) and, for a character joined to Apollo RP's one inventory, arp_h9_gear_save (plugin\gearshare.cpp MSGear_SaveNow),
+    which has Apollo RP save the character, a central character's adventure part going to the central database with that save. Before,
+    an item equipped in the last two minutes (the character's file) or 30 seconds (Apollo RP, and with it a central character's part) was
+    unequipped again after a map change, a rejoin or a restart; ARP_H9Central does not read the adventure part at a map's end. And:
+    character\inventory.cpp MSInv_DropShared (a central character loaded before Apollo RP's gear is on there, or a map without it) keeps
+    what was equipped among the items it takes out in the quest H9EQUIP (saved with the character), and gearshare.cpp's join (Cmd_End)
+    equips them again when the items are back, then clears it. harness\harness.cpp --persisttest and test\persist.mjs (new): 38 of 38
+    pass (the signature, the character's file, moved and tidied, a central part written and loaded, a load without the items and the
+    record through a save). test\hitmath.mjs: 154 of 154 pass. Not seen in a game.
+
+    msscript_mm.dll MD5 : 2fbeffb109d6ab30ad1c365e90b1e275

@@ -17,6 +17,8 @@
 #include "../character/rolls.h"
 #include "../character/classes.h"
 #include "../character/shield.h" // the players' shield: --class, and --watch prints it
+#include "../character/character.h" // --persisttest: the character's file and a central character's part
+#include <direct.h>
 #include "../plugin/selftest.h"	 // --selftest: the hit's numbers and the hit log's sentences (plugin/hitmath.h, hitline.h)
 #include "shielding.h" // combat shielding: --shielding
 CBaseEntity *MSHost_Entity(int idx);
@@ -654,6 +656,170 @@ static void SelfCheck(bool Ok, const char *pszWhat)
 	(Ok ? s_SelfPass : s_SelfFail)++;
 }
 
+// --persisttest: what a character has equipped comes back with it (docs: HAVOC 9's ARP_INVENTORY.txt, section 12): the weapons in their slots and the
+// armour worn, through its own file, through a central character's part, and through a load before Apollo RP's items are there (MSInv_DropShared keeps
+// what was equipped among them for gearshare.cpp's join). test/persist.mjs runs it in a folder of its own: the files go to ./msscript
+static int s_PersistPass, s_PersistFail;
+static void PersistCheck(bool Ok, const char *pszWhat)
+{
+	printf("%s %s\n", Ok ? "PASS" : "FAIL", pszWhat);
+	(Ok ? s_PersistPass : s_PersistFail)++;
+}
+static int CellOfKind(CBasePlayer *pPlayer, const char *pszKind)
+{
+	for (int i = 0; i < pPlayer->m_Inventory.size(); i++)
+		if (pPlayer->m_Inventory[i].Count > 0 && !stricmp(pPlayer->m_Inventory[i].Kind.c_str(), pszKind))
+			return i;
+	return -1;
+}
+static const char *KindAt(CBasePlayer *pPlayer, int Cell)
+{
+	return Cell >= 0 && Cell < pPlayer->m_Inventory.size() && pPlayer->m_Inventory[Cell].Count > 0 ? pPlayer->m_Inventory[Cell].Kind.c_str() : "";
+}
+// a rolled AK-47 in its slot, a katana in the melee slot, the leather vest worn, ammunition carried; all of it Apollo RP's (Shared), as with arp_h9_gear 1
+static unsigned Kit(CBasePlayer *pPlayer)
+{
+	MSInv_New(pPlayer);
+	const msitemkind_t *pAK = MSItem_Kind("gun_ak47");
+	unsigned Roll = MSRoll_New(pAK, 100, MSTIER_FINE);
+	int AK = MSInv_GiveRolled(pPlayer, "gun_ak47", Roll, 0x31); // wear 3, a silencer
+	MSInv_Give(pPlayer, "blade_katana", 1);
+	MSInv_Give(pPlayer, "armor_leather", 1);
+	MSInv_Give(pPlayer, "ammo_special", 20);
+	pPlayer->m_SlotCell[MSItem_Slot(pAK)] = AK;
+	pPlayer->m_SlotCell[MSSLOT_MELEE] = CellOfKind(pPlayer, "blade_katana");
+	pPlayer->m_WornCell = CellOfKind(pPlayer, "armor_leather");
+	for (int i = 0; i < pPlayer->m_Inventory.size(); i++)
+		pPlayer->m_Inventory[i].Shared = pPlayer->m_Inventory[i].Count;
+	return Roll;
+}
+static void CheckKit(CBasePlayer *pPlayer, unsigned Roll, const char *pszWhen)
+{
+	char What[256];
+	int Slot = MSItem_Slot(MSItem_Kind("gun_ak47"));
+	int AK = pPlayer->m_SlotCell[Slot];
+	_snprintf(What, sizeof(What), "%s: the AK-47 is in its slot (%s), with its roll and state", pszWhen, KindAt(pPlayer, AK));
+	PersistCheck(!stricmp(KindAt(pPlayer, AK), "gun_ak47") && MSInv_Roll(pPlayer, AK) == Roll && MSInv_State(pPlayer, AK) == 0x31, What);
+	_snprintf(What, sizeof(What), "%s: the katana is in the melee slot (%s)", pszWhen, KindAt(pPlayer, pPlayer->m_SlotCell[MSSLOT_MELEE]));
+	PersistCheck(!stricmp(KindAt(pPlayer, pPlayer->m_SlotCell[MSSLOT_MELEE]), "blade_katana"), What);
+	_snprintf(What, sizeof(What), "%s: the leather vest is worn (%s)", pszWhen, KindAt(pPlayer, pPlayer->m_WornCell));
+	PersistCheck(!stricmp(KindAt(pPlayer, pPlayer->m_WornCell), "armor_leather"), What);
+	int Ammo = CellOfKind(pPlayer, "ammo_special");
+	_snprintf(What, sizeof(What), "%s: the ammunition is carried, not equipped", pszWhen);
+	PersistCheck(Ammo >= 0 && !MSInv_Equipped(pPlayer, Ammo), What);
+}
+// The part CentralSave wrote (p<player>.txt) as ARP_H9Central hands it back (p<player>.in): the base64 lines after the six of the summary, to "end"
+static bool CentralBack(int idx)
+{
+	char szTxt[64], szIn[64], Line[1200];
+	_snprintf(szTxt, sizeof(szTxt), "./msscript/central/p%d.txt", idx);
+	_snprintf(szIn, sizeof(szIn), "./msscript/central/p%d.in", idx);
+	FILE *f = fopen(szTxt, "rt"), *o = f ? fopen(szIn, "wt") : NULL;
+	if (!o)
+	{
+		if (f)
+			fclose(f);
+		return false;
+	}
+	int n = 0, Lines = 0;
+	while (fgets(Line, sizeof(Line), f))
+	{
+		if (n++ < 6)
+			continue;
+		if (!strncmp(Line, "end", 3))
+			break;
+		fputs(Line, o);
+		Lines++;
+	}
+	fclose(f);
+	fclose(o);
+	return Lines > 0;
+}
+static int PersistTest()
+{
+	CVarSetString("msscript_mode", "adventure");
+	MSHost_MapStart("harness");
+	edict_t *pEdict = &s_Edicts[1];
+	pEdict->free = false;
+	pEdict->v.flags = FL_CLIENT | FL_ONGROUND;
+	pEdict->v.classname = AllocString("player");
+	pEdict->v.netname = AllocString("Harness");
+	pEdict->v.health = 100;
+	CBasePlayer *pPlayer = MSHost_PlayerJoined(pEdict);
+	PersistCheck(pPlayer && pPlayer->m_CharacterState == CHARSTATE_LOADED, "the player has a character of the server's own");
+	if (!pPlayer)
+		return 1;
+	int idx = pPlayer->entindex();
+
+	// what is equipped, as SaveThink (equip.cpp) compares it: by place, kind and roll
+	unsigned Roll = Kit(pPlayer);
+	CheckKit(pPlayer, Roll, "equipped");
+	msstring Sig = MSInv_EquipSig(pPlayer);
+	PersistCheck(Sig.contains("gun_ak47#") && Sig.contains("blade_katana#0") && Sig.contains(UTIL_VarArgs("%d=armor_leather#0", MSSLOTS)), "the signature names the three");
+	int AK = pPlayer->m_SlotCell[MSItem_Slot(MSItem_Kind("gun_ak47"))];
+	pPlayer->m_Inventory[AK].State = 0x51; // worn further: the same equipment
+	PersistCheck(MSInv_EquipSig(pPlayer) == Sig.c_str(), "wear does not change the signature");
+	pPlayer->m_Inventory[AK].State = 0x31;
+	int Vest = pPlayer->m_WornCell;
+	pPlayer->m_WornCell = -1;
+	PersistCheck(!(MSInv_EquipSig(pPlayer) == Sig.c_str()), "the armour taken off changes it");
+	pPlayer->m_WornCell = Vest;
+
+	// its own file: saved, let go, loaded
+	MSHost_CharacterSave(pPlayer);
+	MSChar_Unload(pPlayer);
+	PersistCheck(pPlayer->m_WornCell < 0 && pPlayer->m_SlotCell[MSSLOT_MELEE] < 0, "let go: nothing equipped");
+	PersistCheck(MSChar_LoadSlot(pPlayer, 0), "the character's file is loaded again");
+	CheckKit(pPlayer, Roll, "its own file");
+	// moved about in the window and tidied: what is equipped follows its item
+	msstring Why;
+	MSInv_Move(pPlayer, pPlayer->m_WornCell, 20, Why);
+	MSInv_Tidy(pPlayer);
+	CheckKit(pPlayer, Roll, "moved and tidied");
+
+	// a central character: its part written (CentralSave), handed back and loaded, with Apollo RP's items there (g_MSGearOn)
+	mscharcentral_t *pCentral = MSChar_CentralBegin(pPlayer);
+	PersistCheck(pCentral != NULL, "the player's characters are central");
+	if (!pCentral)
+		return 1;
+	_mkdir("./msscript");
+	_mkdir("./msscript/central");
+	remove(UTIL_VarArgs("./msscript/central/p%d.in", idx));
+	g_MSGearOn = true;
+	PersistCheck(MSChar_CentralLoad(pPlayer, 0, "TOKEN1", "Harness", 0, 1000) == 2, "a central character new to the adventure");
+	Roll = Kit(pPlayer);
+	MSHost_CharacterSave(pPlayer);
+	PersistCheck(CentralBack(idx), "its part was written and handed back");
+	PersistCheck(MSChar_CentralLoad(pPlayer, 0, "TOKEN2", "Harness", 0, 1000) == 1, "the central character is loaded again");
+	CheckKit(pPlayer, Roll, "a central character");
+
+	// loaded where Apollo RP's items are not (yet) there: they leave the cells, and what was equipped among them is kept for their return
+	MSHost_CharacterSave(pPlayer);
+	PersistCheck(CentralBack(idx), "written again");
+	g_MSGearOn = false;
+	PersistCheck(MSChar_CentralLoad(pPlayer, 0, "TOKEN3", "Harness", 0, 1000) == 1, "loaded without Apollo RP's items");
+	PersistCheck(pPlayer->m_WornCell < 0 && pPlayer->m_SlotCell[MSSLOT_MELEE] < 0 && CellOfKind(pPlayer, "gun_ak47") < 0, "their cells are empty and nothing is equipped");
+	unsigned R, S;
+	msstring Away = MSInv_Away(pPlayer, MSItem_Slot(MSItem_Kind("gun_ak47")), R, S);
+	PersistCheck(Away == "gun_ak47" && R == Roll && S == 0x31, "the AK-47 is kept for its slot, its roll and state too");
+	Away = MSInv_Away(pPlayer, MSSLOT_MELEE, R, S);
+	PersistCheck(Away == "blade_katana" && R == 0, "the katana is kept for the melee slot");
+	Away = MSInv_Away(pPlayer, MSSLOTS, R, S);
+	PersistCheck(Away == "armor_leather", "the vest is kept as worn");
+	PersistCheck(!MSInv_Away(pPlayer, MSSLOT_HEAVY, R, S).len(), "nothing is kept for an empty slot");
+	PersistCheck(!MSInv_EquipSig(pPlayer).len(), "the signature is empty while they are away");
+	// that is kept through a save and another load (a map without Apollo RP, then one with it)
+	MSHost_CharacterSave(pPlayer);
+	PersistCheck(CentralBack(idx), "written while they are away");
+	PersistCheck(MSChar_CentralLoad(pPlayer, 0, "TOKEN4", "Harness", 0, 1000) == 1, "loaded again");
+	PersistCheck(MSInv_Away(pPlayer, MSSLOTS, R, S) == "armor_leather" && MSInv_Away(pPlayer, MSSLOT_MELEE, R, S) == "blade_katana", "still kept after a save and a load");
+	MSInv_AwayClear(pPlayer);
+	PersistCheck(!MSInv_Away(pPlayer, MSSLOTS, R, S).len() && !MSInv_Away(pPlayer, MSSLOT_MELEE, R, S).len(), "cleared once they are equipped again");
+	MSChar_CentralEnd(pPlayer);
+	printf("%d of %d pass\n", s_PersistPass, s_PersistPass + s_PersistFail);
+	return s_PersistFail ? 1 : 0;
+}
+
 static float s_SlowRate, s_PlayerHealth = 100;
 static void SlowReader(edict_t *pPlayer, float &Others, float &Own) { Others = s_SlowRate; }
 
@@ -682,8 +848,14 @@ int main(int argc, char **argv)
 	mslist<msstring> gives; // --give <item> <count>: into the player's inventory once they join, then saved at the end
 	bool takedmg = false;	// --takedmg: at the end, what each living monster's takedmg makes of each kind of damage
 	mslist<msstring> hits;	// --hit <seconds> <item> <bullet|blast|slash|club>: the player's weapon hits every monster then
+	bool persist = false;	// --persisttest: what is equipped comes back with the character (PersistTest)
 	for (int i = 1; i < argc; i++)
 	{
+		if (!strcmp(argv[i], "--persisttest"))
+		{
+			persist = true;
+			continue;
+		}
 		if (!strcmp(argv[i], "--takedmg"))
 		{
 			takedmg = true;
@@ -770,7 +942,7 @@ int main(int argc, char **argv)
 		else
 			script = argv[i];
 	}
-	if ((!script && !playerScript && !playerEvent && !gives.size() && !talk) || !s_Dirs.size())
+	if ((!script && !playerScript && !playerEvent && !gives.size() && !talk && !persist) || !s_Dirs.size())
 	{
 		printf("usage: msharness [<monster script>] --dir <scripts folder>... [--player-script <script>]\n"
 			   "                 [--player-event <seconds> <event> [<param>]] [--time <seconds>] [--models <folder>] [--watch] [-v]\n"
@@ -778,7 +950,8 @@ int main(int argc, char **argv)
 			   "                 [--at <units>] [--shot <seconds> [silenced]] [--aim <yaw>]\n"
 			   "                 [--class heavy|recon|engineer] [--fall <seconds> <damage>] [--shielding <points>]\n"
 			   "                 [--takedmg] [--hit <seconds> <item script> bullet|blast|slash|club]...\n"
-			   "                 [--talk <commands> <msscript folder>]\n");
+			   "                 [--talk <commands> <msscript folder>]\n"
+			   "       msharness --persisttest --dir <scripts folder>...   (in a folder of its own: it writes ./msscript)\n");
 		return 2;
 	}
 	setvbuf(stdout, NULL, _IONBF, 0);
@@ -786,6 +959,8 @@ int main(int argc, char **argv)
 
 	// The game's start, as Classic's server: the global script (races and the rest), the map's, the monsters' precache
 	MSHost_RegisterCvars();
+	if (persist)
+		return PersistTest();
 	CVarSetString("msscript_mode", "adventure"); // the harness tests the adventure: characters, monsters
 	MSHost_MapStart("harness");
 

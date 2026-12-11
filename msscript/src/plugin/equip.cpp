@@ -50,6 +50,7 @@
 #include "../character/rolls.h"
 #include "../character/classes.h" // the class kits (MSEquip_GiveKit, MSEquip_FillKit)
 #include "../character/shield.h"  // the armour's regen stat as the shield's recovery
+#include "../character/character.h" // which character is in play (SaveThink)
 #include "rets_api.h"
 #include "in_buttons.h"
 #include "itemmodels.h" // our own models for the club, short sword and knife
@@ -207,6 +208,17 @@ static equipstate_t s_State[MAXPLAYERS + 1];
 // the Bound of a player who left, until the next one is in that place: ARP_H9Guns may ask for it after MSEquip_Left
 static unsigned long long s_LeftBound[MAXPLAYERS + 1];
 static float s_NextThink;
+// What is equipped as last saved (MSInv_EquipSig), and of which character: a change is saved once it has stood EQUIP_SAVE_AFTER seconds, so that a
+// map change, a rejoin or a restart finds it equipped (the character's own saves come every two minutes, Apollo RP's, which carry a central
+// character's adventure part, every 30 s)
+#define EQUIP_SAVE_AFTER 2.0f
+struct equipsave_t
+{
+	bool Known;
+	msstring Char, Sig;
+	float ChangedAt; // 0: what is equipped is what was saved
+};
+static equipsave_t s_Saved[MAXPLAYERS + 1];
 static bool s_KeepRoom = true; // msscript_equip room 0 turns KeepRoom off, to see TS's weight limit at work (a test)
 
 #define TS_ROOM 81 // TS's free slots with nothing carried (reTS ts_gun.cpp TSPlayerFreeSlots)
@@ -1472,6 +1484,41 @@ void MSEquip_Left(edict_t *pEdict)
 		MSPlugin_ReTS()->SetHitScale(pEdict, 1);
 	s_LeftBound[idx] = s_State[idx].Bound;
 	memset(&s_State[idx], 0, sizeof(equipstate_t));
+	s_Saved[idx].Known = false;
+}
+
+// Four times a second: a character whose equipment changed is saved, by this server and by Apollo RP, once the change has stood a moment
+static void SaveThink(CBasePlayer *pPlayer, int idx)
+{
+	equipsave_t &S = s_Saved[idx];
+	if (pPlayer->m_CharacterState != CHARSTATE_LOADED || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
+	{
+		S.Known = false;
+		return;
+	}
+	mscharcentral_t *pCentral = MSChar_Central(pPlayer);
+	msstring Char = msstring(pCentral ? pCentral->Token : MSChar_Id(pPlayer)) + UTIL_VarArgs("/%d", pPlayer->m_CharacterNum);
+	msstring Sig = MSInv_EquipSig(pPlayer);
+	if (!S.Known || !(S.Char == Char.c_str()))
+	{
+		S.Known = true; // another character: what it came with is what was saved
+		S.Char = Char;
+		S.Sig = Sig;
+		S.ChangedAt = 0;
+		return;
+	}
+	if (!(S.Sig == Sig.c_str()))
+	{
+		S.Sig = Sig;
+		S.ChangedAt = gpGlobals->time;
+		return;
+	}
+	if (S.ChangedAt > 0 && (gpGlobals->time >= S.ChangedAt + EQUIP_SAVE_AFTER || gpGlobals->time < S.ChangedAt))
+	{
+		S.ChangedAt = 0;
+		MSHost_CharacterSave(pPlayer);
+		MSGear_SaveNow(pPlayer);
+	}
 }
 
 // The cell of the gear in the hands, -1: the bare hands, or a weapon that is not the gear's
@@ -1960,6 +2007,7 @@ void MSEquip_Think()
 				Bind(pPlayer, St, 0);
 		}
 		St.WasAlive = Living;
+		SaveThink(pPlayer, idx);
 		KnockThink(pPlayer, St, Living);
 		if (Living)
 			KeepThink(pPlayer, St); // before a give: what a weapon had mounted as it left is its item's again
