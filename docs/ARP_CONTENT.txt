@@ -642,7 +642,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     * The hive's file with the prices times 3, the Org Headquarters, the MSR Gate, the one Midgar Office, the Paradise Bar, the rectangular pods and the open ways through as state property (2026-11-12): loaded as the core loads it into the emptied property and door tables of a copy of the live
       database (the jail's rows put back): 394 statements (40 jobs, 130 properties, 224 doors), 0 errors, 131 properties and 228 doors with the jail's; every door name is a func_door or func_door_rotating of the compiled map
       (224 entities), no name is in two properties, every property has a door, and the 276 door names of the map are 220 bound, the jails' 4 and the 52 below with their reasons (tools\check_docs_vs_sql.py compares the .sql, the
-      tier table, the counts, the door table, the descriptions, the list below and price_migration.txt, every price included; tools\gen_prices.py writes them from one multiplier). price_migration.txt (136 lines), run on a
+      tier table, the counts, the door table, the descriptions, the list below and price_migration.txt, every price included; tools\gen_prices.py writes them from one multiplier). price_migration.txt (135 lines), run on a
       copy of the live database before the new .sql loads and after it, gives the rows a fresh load gives; a second run changes nothing; a property that has an owner is left as it is. The Paradise Bar's door, the Org
       Headquarters' doors, the MSR gate's wiring (nothing but two dead key panels fires its manager) and the Midgar car were read from the compiled map's entities and faces, not seen.
   h9_tsrp_newbyzantium (2026-11-10: the NPCs were moved into rooms; for that map this replaces the bullet about hub spots above):
@@ -713,13 +713,13 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   arp_employ and arp_fire ask the forward ARP_H9_JobRight when their own test said no. ARP_SiegeDoors is the only plugin that answers them (docs\ARP_SIEGE.txt); without it every
   door and both commands are as described above.
 
-  PRICES are one geometric scale, the scale of the first file (round(1200 * 2^tier), to two significant figures) times 3, to two significant figures again (PRICE_MULTIPLIER in tools\gen_prices.py),
-  tier 0 to 5: 3,600  7,200  14,000  29,000  57,000  110,000. Every tier is twice the one before, within the rounding. The base, 3,600, is 6 hours of a Citizen's pay (docs\ARP_CONTENT.txt, section
-  3: a Citizen 10 a minute, paid every 60 seconds, so 600 an hour; a Merchant's hour is 1,200) and is what the smallest property costs. The dearest, 110,000, is 12.2 hours of a Lord Minister's pay
-  (150 a minute, 9,000 an hour) and 18.3 of a Legate's (100 a minute): a rank that has served a while can buy it; a Citizen needs 183 hours of pay. The property tax costs the owner 0.1 percent of
-  the price every 15 minutes (0.4 percent an hour, arp_h9_tax_percent; he pays it by hand with /renew, or it is taken from his bank with arp_h9_tax_manual 0): tier 0 costs 16 an hour (3 percent of a
-  Citizen's pay), tier 3 (29,000) 116 (10 percent of a Merchant's), tier 5 440 (5 percent of a Lord Minister's). A property's tier is its kind's base plus a step for its floor area, plus 1 when it
-  has four or more doors, at most 5:
+  PRICES are one geometric scale, the scale of the first file (round(1200 * 2^tier), to two significant figures) times 6, to two significant figures again (PRICE_MULTIPLIER in tools\gen_prices.py),
+  tier 0 to 5: 7,200  14,000  29,000  58,000  110,000  230,000. Every tier is twice the one before, within the rounding. The base, 7,200, is 12 hours of a Citizen's pay (docs\ARP_CONTENT.txt,
+  section 3: a Citizen 10 a minute, paid every 60 seconds, so 600 an hour; a Merchant's hour is 1,200) and is what the smallest property costs. The dearest, 230,000, is 25.6 hours of a Lord
+  Minister's pay (150 a minute, 9,000 an hour) and 38.3 of a Legate's (100 a minute): a rank that has served a while can buy it; a Citizen needs 383 hours of pay. The property tax costs the owner
+  0.1 percent of the price every 15 minutes (0.4 percent an hour, arp_h9_tax_percent; he pays it by hand with /renew, or it is taken from his bank with arp_h9_tax_manual 0): tier 0 costs 32 an hour
+  (5 percent of a Citizen's pay), tier 3 (58,000) 232 (19 percent of a Merchant's), tier 5 920 (10 percent of a Lord Minister's). A property's tier is its kind's base plus a step for its floor area,
+  plus 1 when it has four or more doors, at most 5:
     kind base:   stall (a storage unit, a stash) 0 and pod 0 (a pod or a stall is tier 0 whatever its size: one small room);  a flat, a house, an apartment 1;
                  a workroom (an office, a hideout, a vault, a plant) 1;  a luxury residence 2;  a shop, a cafe, a bar, a club, a restaurant, a distillery 2
                  Every property but the state properties is for sale, so the rows that began as state or public ones are priced the same way: a shop, a bank, a clinic or a corporation's front is a business; the back,
@@ -730,248 +730,245 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
                  by the flood fill of the room analysis) 1, the middle step
   The floor area is the closed rooms behind a property's doors (the room analysis of the plaque work, 16 x 16 unit cells; the work folder's rooms_complexes.json), in thousands of square units.
 
-  property                  kind       area   doors  tier  price   (was: the price before the x3 scale, new: a property the file did not have before it, * priced by hand: the owner's number for the Cult Gate and for the Midgar Lab, twice the scale for the rectangular pods)
+  property                  kind       area   doors  tier  price   (was: the price before the x6 scale, new: a property the file did not have before it, * priced by hand: the owner's number for the Cult Gate, twice the scale for the rectangular pods)
   ------------------------  ---------  -----  -----  ----  ------  ------
-  h9_pc_storage1            stall          -      1     0    3600  1200
-  h9_pc_storage2            stall          -      1     0    3600  1200
-  h9_pc_storage3            stall          -      1     0    3600  1200
-  h9_pc_storage4            stall          -      1     0    3600  1200
-  h9_xe_hex_pod1            pod          11k      1     0    3600  1200
-  h9_xe_hex_pod2            pod           5k      1     0    3600  1200
-  h9_xe_hex_pod3            pod          29k      1     0    3600  1200
-  h9_xe_rect_pod1           pod          29k      1     0   7200*  1200
-  h9_xe_rect_pod2           pod          33k      1     0   7200*  1200
-  h9_xe_rect_pod3           pod          33k      1     0   7200*  1200
-  h9_xe_rect_pod4           pod            -      1     0   7200*  1200
-  h9_xe_rect_pod5           pod            -      1     0   7200*  1200
-  h9_xe_rect_pod6           pod            -      1     0   7200*  1200
-  h9_al_stash               stall        12k      1     0    3600  1200
-  h9_pc_flat_cit4           residence    54k      1     1    7200  2400
-  h9_pc_flat_cit5           residence    45k      1     1    7200  2400
-  h9_pc_flat_cit6           residence    42k      1     1    7200  2400
-  h9_pc_flat_res2           residence    51k      2     1    7200  2400
-  h9_pc_flat_res5           residence    24k      1     1    7200  2400
-  h9_xe_city_gear_back      workroom     30k      1     1    7200  2400
-  h9_xe_elzos_back          workroom      2k      2     1    7200  2400
-  h9_xe_gang_hideout        workroom     32k      2     1    7200  2400
-  h9_xe_green_dragon_side   workroom     52k      1     1    7200  2400
-  h9_xe_guns_n_stuff_back   workroom     43k      1     1    7200  2400
-  h9_xe_office              workroom     38k      3     1    7200  2400
-  h9_al_cosmos              residence    19k      1     1    7200  2400
-  h9_al_cult_gate           workroom     47k      1     1  15000*  2400
-  h9_al_klines_safe         workroom     38k      1     1    7200  2400
-  h9_al_midgar_lab          workroom     36k      2     1  57000*  2400
-  h9_al_routing_office      workroom     49k      1     1    7200  2400
-  h9_pc_bar_paradise        business      4k      1     2   14000  2400
-  h9_pc_eden_news_back      workroom    106k      1     2   14000  4800
-  h9_pc_flat_cit1           residence    64k      1     2   14000  4800
-  h9_pc_flat_cit2           residence    65k      1     2   14000  4800
-  h9_pc_flat_cit3           residence   116k      2     2   14000  4800
-  h9_pc_flat_res1           residence      -      1     2   14000  4800
-  h9_pc_flat_res3           residence    64k      2     2   14000  4800
-  h9_pc_flat_res4           residence      -      1     2   14000  4800
-  h9_pc_flat_res6           residence      -      1     2   14000  4800
-  h9_pc_flat_res7           residence      -      1     2   14000  4800
-  h9_pc_flat_res8           residence   106k      1     2   14000  4800
-  h9_pc_flat_res9           residence      -      1     2   14000  4800
-  h9_pc_pikkys_back         workroom       -      2     2   14000  4800
-  h9_pc_storage_gate        workroom       -      1     2   14000  4800
-  h9_xe_apt1                residence    91k      2     2   14000  4800
-  h9_xe_apt2                residence    84k      2     2   14000  4800
-  h9_xe_apt3                residence    83k      2     2   14000  4800
-  h9_xe_apt4                residence    79k      2     2   14000  4800
-  h9_xe_apt5                residence    80k      2     2   14000  4800
-  h9_xe_apt6                residence    68k      2     2   14000  4800
-  h9_xe_city_gear           business     30k      1     2   14000  4800
-  h9_xe_city_office         workroom       -      3     2   14000  4800
-  h9_xe_clinic_gate         workroom     94k      1     2   14000  4800
-  h9_xe_green_dragon        business     52k      1     2   14000  4800
-  h9_xe_guns_n_stuff        business     32k      1     2   14000  4800
-  h9_xe_ug_data_room        workroom     90k      1     2   14000  4800
-  h9_xe_ug_hideout          workroom     94k      1     2   14000  4800
-  h9_al_eskimo              residence   100k      1     2   14000  4800
-  h9_al_fabrication         workroom       -      1     2   14000  4800
-  h9_al_golgotha2           residence   146k      1     2   14000  4800
-  h9_al_golgotha6           residence   126k      1     2   14000  4800
-  h9_al_routing_depot       workroom       -      1     2   14000  4800
-  h9_al_tech_vault          workroom       -      1     2   14000  4800
-  h9_al_xaelem2             residence      -      1     2   14000  4800
-  h9_al_xaelem4             residence   145k      1     2   14000  4800
-  h9_al_xaelem_industrial   workroom    138k      1     2   14000  4800
-  h9_pc_cafe_avalon         business     67k      2     3   29000  9600
-  h9_pc_cybernetics         business    124k      1     3   29000  9600
-  h9_pc_eden_news           business    106k      1     3   29000  9600
-  h9_pc_gear_guys           business       -      1     3   29000  9600
-  h9_pc_org_hq              workroom    198k      3     3   29000  new
-  h9_pc_pawn_prawn          workroom    133k      4     3   29000  9600
-  h9_pc_pikkys              business       -      1     3   29000  9600
-  h9_pc_romagna_clinic      business    124k      2     3   29000  9600
-  h9_xe_electronics         business       -      1     3   29000  9600
-  h9_xe_elzos               business       -      1     3   29000  9600
-  h9_xe_sky_bar             business     35k      4     3   29000  9600
-  h9_xe_ug_distillery       business     70k      1     3   29000  9600
-  h9_al_golgotha1           residence   192k      1     3   29000  9600
-  h9_al_golgotha4           residence   216k      2     3   29000  9600
-  h9_al_golgotha_hideout    workroom    197k      1     3   29000  9600
-  h9_al_kline               business       -      1     3   29000  9600
-  h9_al_midgar_house1       residence   209k      3     3   29000  9600
-  h9_al_midgar_house2       residence   176k      2     3   29000  9600
-  h9_al_ribs                business    121k      1     3   29000  9600
-  h9_al_steakhouse          business    122k      2     3   29000  9600
-  h9_al_xaelem6             residence   161k      1     3   29000  9600
-  h9_pc_gear_guys_sw_back   workroom    258k      2     4   57000  19000
-  h9_xe_clinic              business     94k      4     4   57000  19000
-  h9_al_cafe_fortress_back  workroom    281k      1     4   57000  19000
-  h9_al_golgotha3           residence   259k      1     4   57000  19000
-  h9_al_golgotha5           residence   268k      1     4   57000  19000
-  h9_al_golgotha_club       business     99k      4     4   57000  19000
-  h9_al_xaelem5             residence   283k      1     4   57000  19000
-  h9_pc_gear_guys_sw        business    258k      1     5  110000  38000
-  h9_pc_ktower_suite        luxury      344k      1     5  110000  38000
-  h9_pc_skytech             workroom    401k      8     5  110000  38000
-  h9_xe_lux_a               luxury      292k      2     5  110000  38000
-  h9_xe_lux_b               luxury      277k      2     5  110000  38000
-  h9_xe_lux_c               luxury      278k      2     5  110000  38000
-  h9_xe_lux_d               luxury      259k      2     5  110000  38000
-  h9_al_cafe_fortress       business    281k      2     5  110000  38000
-  h9_al_catacombs           business    305k      2     5  110000  38000
-  h9_al_midgar_office       workroom    800k      7     5  110000  9600
+  h9_pc_storage1            stall          -      1     0    7200  1200
+  h9_pc_storage2            stall          -      1     0    7200  1200
+  h9_pc_storage3            stall          -      1     0    7200  1200
+  h9_pc_storage4            stall          -      1     0    7200  1200
+  h9_xe_hex_pod1            pod          11k      1     0    7200  1200
+  h9_xe_hex_pod2            pod           5k      1     0    7200  1200
+  h9_xe_hex_pod3            pod          29k      1     0    7200  1200
+  h9_xe_rect_pod1           pod          29k      1     0  14000*  1200
+  h9_xe_rect_pod2           pod          33k      1     0  14000*  1200
+  h9_xe_rect_pod3           pod          33k      1     0  14000*  1200
+  h9_xe_rect_pod4           pod            -      1     0  14000*  1200
+  h9_xe_rect_pod5           pod            -      1     0  14000*  1200
+  h9_xe_rect_pod6           pod            -      1     0  14000*  1200
+  h9_al_stash               stall        12k      1     0    7200  1200
+  h9_pc_flat_cit4           residence    54k      1     1   14000  2400
+  h9_pc_flat_cit5           residence    45k      1     1   14000  2400
+  h9_pc_flat_cit6           residence    42k      1     1   14000  2400
+  h9_pc_flat_res2           residence    51k      2     1   14000  2400
+  h9_pc_flat_res5           residence    24k      1     1   14000  2400
+  h9_xe_city_gear_back      workroom     30k      1     1   14000  2400
+  h9_xe_elzos_back          workroom      2k      2     1   14000  2400
+  h9_xe_gang_hideout        workroom     32k      2     1   14000  2400
+  h9_xe_green_dragon_side   workroom     52k      1     1   14000  2400
+  h9_xe_guns_n_stuff_back   workroom     43k      1     1   14000  2400
+  h9_xe_office              workroom     38k      3     1   14000  2400
+  h9_al_cosmos              residence    19k      1     1   14000  2400
+  h9_al_cult_gate           workroom     47k      1     1  30000*  2400
+  h9_al_klines_safe         workroom     38k      1     1   14000  2400
+  h9_al_midgar_lab          workroom     36k      2     1   14000  2400
+  h9_al_routing_office      workroom     49k      1     1   14000  2400
+  h9_pc_bar_paradise        business      4k      1     2   29000  2400
+  h9_pc_eden_news_back      workroom    106k      1     2   29000  4800
+  h9_pc_flat_cit1           residence    64k      1     2   29000  4800
+  h9_pc_flat_cit2           residence    65k      1     2   29000  4800
+  h9_pc_flat_cit3           residence   116k      2     2   29000  4800
+  h9_pc_flat_res1           residence      -      1     2   29000  4800
+  h9_pc_flat_res3           residence    64k      2     2   29000  4800
+  h9_pc_flat_res4           residence      -      1     2   29000  4800
+  h9_pc_flat_res6           residence      -      1     2   29000  4800
+  h9_pc_flat_res7           residence      -      1     2   29000  4800
+  h9_pc_flat_res8           residence   106k      1     2   29000  4800
+  h9_pc_flat_res9           residence      -      1     2   29000  4800
+  h9_pc_pikkys_back         workroom       -      2     2   29000  4800
+  h9_pc_storage_gate        workroom       -      1     2   29000  4800
+  h9_xe_apt1                residence    91k      2     2   29000  4800
+  h9_xe_apt2                residence    84k      2     2   29000  4800
+  h9_xe_apt3                residence    83k      2     2   29000  4800
+  h9_xe_apt4                residence    79k      2     2   29000  4800
+  h9_xe_apt5                residence    80k      2     2   29000  4800
+  h9_xe_apt6                residence    68k      2     2   29000  4800
+  h9_xe_city_gear           business     30k      1     2   29000  4800
+  h9_xe_city_office         workroom       -      3     2   29000  4800
+  h9_xe_clinic_gate         workroom     94k      1     2   29000  4800
+  h9_xe_green_dragon        business     52k      1     2   29000  4800
+  h9_xe_guns_n_stuff        business     32k      1     2   29000  4800
+  h9_xe_ug_data_room        workroom     90k      1     2   29000  4800
+  h9_xe_ug_hideout          workroom     94k      1     2   29000  4800
+  h9_al_eskimo              residence   100k      1     2   29000  4800
+  h9_al_fabrication         workroom       -      1     2   29000  4800
+  h9_al_golgotha2           residence   146k      1     2   29000  4800
+  h9_al_golgotha6           residence   126k      1     2   29000  4800
+  h9_al_routing_depot       workroom       -      1     2   29000  4800
+  h9_al_tech_vault          workroom       -      1     2   29000  4800
+  h9_al_xaelem2             residence      -      1     2   29000  4800
+  h9_al_xaelem4             residence   145k      1     2   29000  4800
+  h9_al_xaelem_industrial   workroom    138k      1     2   29000  4800
+  h9_pc_cafe_avalon         business     67k      2     3   58000  9600
+  h9_pc_cybernetics         business    124k      1     3   58000  9600
+  h9_pc_eden_news           business    106k      1     3   58000  9600
+  h9_pc_gear_guys           business       -      1     3   58000  9600
+  h9_pc_org_hq              workroom    198k      3     3   58000  new
+  h9_pc_pawn_prawn          workroom    133k      4     3   58000  9600
+  h9_pc_pikkys              business       -      1     3   58000  9600
+  h9_pc_romagna_clinic      business    124k      2     3   58000  9600
+  h9_xe_electronics         business       -      1     3   58000  9600
+  h9_xe_elzos               business       -      1     3   58000  9600
+  h9_xe_sky_bar             business     35k      4     3   58000  9600
+  h9_xe_ug_distillery       business     70k      1     3   58000  9600
+  h9_al_golgotha1           residence   192k      1     3   58000  9600
+  h9_al_golgotha4           residence   216k      2     3   58000  9600
+  h9_al_golgotha_hideout    workroom    197k      1     3   58000  9600
+  h9_al_kline               business       -      1     3   58000  9600
+  h9_al_midgar_house1       residence   209k      3     3   58000  9600
+  h9_al_midgar_house2       residence   176k      2     3   58000  9600
+  h9_al_ribs                business    121k      1     3   58000  9600
+  h9_al_steakhouse          business    122k      2     3   58000  9600
+  h9_al_xaelem6             residence   161k      1     3   58000  9600
+  h9_xe_clinic              business     94k      4     4  110000  19000
+  h9_al_cafe_fortress_back  workroom    281k      1     4  110000  19000
+  h9_al_golgotha3           residence   259k      1     4  110000  19000
+  h9_al_golgotha5           residence   268k      1     4  110000  19000
+  h9_al_golgotha_club       business     99k      4     4  110000  19000
+  h9_al_xaelem5             residence   283k      1     4  110000  19000
+  h9_pc_gear_guys_sw        business    258k      3     5  230000  38000
+  h9_pc_ktower_suite        luxury      344k      1     5  230000  38000
+  h9_pc_skytech             workroom    401k      8     5  230000  38000
+  h9_xe_lux_a               luxury      292k      2     5  230000  38000
+  h9_xe_lux_b               luxury      277k      2     5  230000  38000
+  h9_xe_lux_c               luxury      278k      2     5  230000  38000
+  h9_xe_lux_d               luxury      259k      2     5  230000  38000
+  h9_al_cafe_fortress       business    281k      2     5  230000  38000
+  h9_al_catacombs           business    305k      2     5  230000  38000
+  h9_al_midgar_office       workroom    800k      7     5  230000  9600
 
-  104 of the 130 properties are for sale until somebody has one: tier 0 14, tier 1 16, tier 2 36, tier 3 21, tier 4 7, tier 5 10 (the 6 rectangular pods count in tier 0 and the Cult Gate and the
-  Midgar Lab in tier 1, the tiers their kinds give them, but the owner priced them by hand: 7,200 each, 15,000 and 57,000, marked * in the table). The other 26 are state property, which nobody can
-  buy: no owner, price 0. 19 are sealed to a letter: the guard posts and the Lord Minister's throne room (the Ministry's and Civil Protection's posts, armouries, barracks, control room, cells and
-  detention blocks), the Ministry of Defense's own buildings of Xenon City and Alexandria (the cyber lab, the data center, generator station 5, the lab control room, the Aurora laboratories, map
-  room and annex) and the MSR gate; 7 stand open to everyone, so that no owner's lock can ever shut them (Paradise Bank, Tartec, Underground Public Gate, Underground Commercial Gate, Xenon Elevator,
-  Xenon Level Doors and Maintenance Core Controls: the ways through that a whole city uses). A shop front stays open to anyone until it is bought, and a property sealed to the Medical Division keeps
-  that letter after a sale. INSERT OR IGNORE does not change a row a database already has, so a hive database that loaded an earlier file takes the new prices, headings, names and doors from
-  price_migration.txt beside the .sql file: 136 lines, which an ARP admin runs in the order given, one at a time in the console, before the map restarts with the new file (the loader makes the new
-  rows at that start). The first lines rename Paradise Flat 4 (now the Paradise Bar) and Paradise Flat 4A (now Paradise Flat 4), move the Midgar kiosk's and the Shores cells' doors to the Midgar
-  Office and delete the two properties that emptied, and give the six pods their new headings; the others set one price each, for the properties that are for sale and for those that became state
-  property (0):
+  103 of the 130 properties are for sale until somebody has one: tier 0 14, tier 1 16, tier 2 36, tier 3 21, tier 4 6, tier 5 10 (the 6 rectangular pods count in tier 0 and the Cult Gate in tier 1,
+  the tiers their kinds give them, but the owner priced them by hand: 14,000 each and 30,000, marked * in the table). The other 27 are state property, which nobody can buy: no owner, price 0. 19 are
+  sealed to a letter: the guard posts and the Lord Minister's throne room (the Ministry's and Civil Protection's posts, armouries, barracks, control room, cells and detention blocks), the Ministry
+  of Defense's own buildings of Xenon City and Alexandria (the cyber lab, the data center, generator station 5, the lab control room, the Aurora laboratories, map room and annex) and the MSR gate; 8
+  stand open to everyone, so that no owner's lock can ever shut them (Paradise Bank, Tartec, Underground Public Gate, Underground Commercial Gate, Xenon Elevator, Xenon Level Doors, Maintenance Core
+  Controls and Paradise Starport Gate: the ways through that a whole city uses). A shop front stays open to anyone until it is bought, and a property sealed to the Medical Division keeps that letter
+  after a sale. INSERT OR IGNORE does not change a row a database already has, so a hive database that loaded an earlier file takes the new prices, headings, names and doors from price_migration.txt
+  beside the .sql file: 135 lines, which an ARP admin runs in the order given, one at a time in the console, before the map restarts with the new file (the loader makes the new rows at that start).
+  The first lines rename Paradise Flat 4 (now the Paradise Bar) and Paradise Flat 4A (now Paradise Flat 4), move the Midgar kiosk's and the Shores cells' doors to the Midgar Office and delete the
+  two properties that emptied, and give the six pods their new headings; the others set one price each, for the properties that are for sale and for those that became state property (0):
     arp_query UPDATE arp_property_h9_tsrp_hive SET price=<price> WHERE internalname='<internal>' AND ownerauth=''
   A property with an owner keeps what its owner set: it is not renamed, deleted or repriced (a Midgar Office that has an owner still receives the doors of an unowned kiosk and unowned cells), and an
   admin settles the rest by hand. The prices apply at the next map start.
 
-  h9_tsrp_hive: 130 properties, 224 door names (228 entities; the jails' four wall panels, al_jail1act to 4act, are h9_jail's and are not in the file)
-  104 are for sale until somebody has one: 11 stand open to anyone until then (the public fronts of the shops and the clinic's gate), 3 are sealed to the Medical Division and keyholders (its letter
+  h9_tsrp_hive: 130 properties, 225 door names (232 entities; the jails' four wall panels, al_jail1act to 4act, are h9_jail's and are not in the file)
+  103 are for sale until somebody has one: 10 stand open to anyone until then (the public fronts of the shops and the clinic's gate), 3 are sealed to the Medical Division and keyholders (its letter
   keeps opening the doors after a sale), and 90 are homes and businesses sealed until bought.
-  The other 26 are state property: 19 sealed to the Ministry's guards (the police letter a, or the Lord Minister's g) and 7 open to everyone.
+  The other 27 are state property: 19 sealed to the Ministry's guards (the police letter a, or the Lord Minister's g) and 8 open to everyone.
 
   property                  plaque heading                 doors (targetnames)                                                         price   locked  access
   ------------------------  -----------------------------  --------------------------------------------------------------------------  ------  ------  ------
-  h9_pc_gear_guys           Gear Guys                      pc_techromagna                                                               29000  no      -
-  h9_pc_pikkys              Uncle Pikkys Pizzeria          pc_unclepikkysentra                                                          29000  no      -
-  h9_pc_cybernetics         Cybernetics                    pc_cybernetc                                                                 29000  no      -
-  h9_pc_bank                Paradise Bank                  pc_bankdoor                                                                      -  no      -
-  h9_pc_pawn_prawn          Pawn Prawn Staff Room          pc_noodles1, pc_pphideout1, pc_pphideout, pc_pphideout3                      29000  yes     -
-  h9_pc_romagna_clinic      Romagna Clinic                 pc_lwrromgoff2, pc_lwrromgoff3                                               29000  yes     b
+  h9_pc_gear_guys           Gear Guys                      pc_techromagna                                                               58000  no      -
+  h9_pc_pikkys              Uncle Pikkys Pizzeria          pc_unclepikkysentra                                                          58000  no      -
+  h9_pc_cybernetics         Cybernetics                    pc_cybernetc                                                                 58000  no      -
+  h9_pc_bank                Paradise Bank                  pc_bankdoor, pc_estategatekey, pc_estategatekey2                                 -  no      -
+  h9_pc_pawn_prawn          Pawn Prawn Staff Room          pc_noodles1, pc_pphideout1, pc_pphideout, pc_pphideout3                      58000  yes     -
+  h9_pc_romagna_clinic      Romagna Clinic                 pc_lwrromgoff2, pc_lwrromgoff3                                               58000  yes     b
   h9_pc_md_facility         Ministry of Defense Facility   pc_mdfacgate, pc_msrmdoffice1, pc_mdelescreen1                                   -  yes     a
   h9_pc_md_armoury          Ministry of Defense Armoury    pc_mdarmorydoor                                                                  -  yes     a
   h9_pc_md_cells            Ministry of Defense Detention  pc_mdcell1, pc_mdcell2, pc_mdcell3, pc_mdcell4                                   -  yes     a
-  h9_pc_cafe_avalon         Paradise Cafe                  pc_cafe1door, pc_cafe2door                                                   29000  yes     -
-  h9_pc_flat_res1           Paradise Flat 1                pc_resident1                                                                 14000  yes     -
-  h9_pc_flat_res2           Paradise Flat 2                pc_resident2, pc_resident2park                                                7200  yes     -
-  h9_pc_flat_res3           Paradise Flat 3                pc_resident3, pc_resident3park                                               14000  yes     -
-  h9_xe_guns_n_stuff        Guns n Stuff                   xe_gunshop                                                                   14000  no      -
-  h9_xe_green_dragon        Green Dragon                   xe_processedfood1                                                            14000  no      -
-  h9_xe_city_gear           Xenon City Gear                xe_gearshop                                                                  14000  no      -
+  h9_pc_cafe_avalon         Paradise Cafe                  pc_cafe1door, pc_cafe2door                                                   58000  yes     -
+  h9_pc_flat_res1           Paradise Flat 1                pc_resident1                                                                 29000  yes     -
+  h9_pc_flat_res2           Paradise Flat 2                pc_resident2, pc_resident2park                                               14000  yes     -
+  h9_pc_flat_res3           Paradise Flat 3                pc_resident3, pc_resident3park                                               29000  yes     -
+  h9_xe_guns_n_stuff        Guns n Stuff                   xe_gunshop                                                                   29000  no      -
+  h9_xe_green_dragon        Green Dragon                   xe_processedfood1                                                            29000  no      -
+  h9_xe_city_gear           Xenon City Gear                xe_gearshop                                                                  29000  no      -
   h9_xe_cp_post             Xenon City Civil Protection    xe_xenoncpgate, xe_pdshield, xe_cp_help, xe_cp_help1                             -  yes     a
   h9_xe_cp_armoury          XCCP Armoury                   xe_cp_armory, xe_cp_armory1                                                      -  yes     a
   h9_xe_cp_barracks         XCCP Barracks                  xe_cp_barracks                                                                   -  yes     a
   h9_xe_cp_control          XCCP Control Room              xe_cp_control                                                                    -  yes     a
   h9_xe_cp_cells            XCCP Detention                 xe_cp_prison1, xe_cp_prison2, xe_cp_prison3, xe_cp_prison4, xe_cp_prison5,       -  yes     a
                                                            xe_cp_prison6
-  h9_xe_clinic              Xenon Clinic                   xe_clinic_off, xe_clinic_op, xe_clinic_rest, xe_clinic_wing                  57000  yes     b
-  h9_xe_sky_bar             Sky Bar                        xe_skyb_gate, xe_skyb_door1, xe_skyb_door2, xe_skyb_drawer                   29000  yes     -
-  h9_xe_apt1                Xenon Apartment 1              xe_apartment_door1a, xe_apartment_door1b                                     14000  yes     -
-  h9_xe_apt2                Xenon Apartment 2              xe_apartment_door2a, xe_apartment_door2b                                     14000  yes     -
-  h9_xe_apt3                Xenon Apartment 3              xe_apartment_door3a, xe_apartment_door3b                                     14000  yes     -
-  h9_xe_lux_a               Xenon Luxury Apartment A       xe_lux_apt_a, xe_lux_apt_abath                                              110000  yes     -
-  h9_al_cafe_fortress       Cafe Fortress (H&C Coffee)     al_cafe.fortress, al_cafefortress                                           110000  no      -
-  h9_al_kline               K-Line Super Store             al_klinedoor                                                                 29000  yes     -
-  h9_al_midgar_lab          Midgar Lab                     al_midgar.lab.gate.one, al_labentbutton                                      57000  yes     b
-  h9_al_detention           Ministry Detention Facility    al_prisongate, al_armorygate, al_cell1d, al_cell2d, al_cell3d, al_cell4d         -  yes     a
+  h9_xe_clinic              Xenon Clinic                   xe_clinic_off, xe_clinic_op, xe_clinic_rest, xe_clinic_wing                 110000  yes     b
+  h9_xe_sky_bar             Sky Bar                        xe_skyb_gate, xe_skyb_door1, xe_skyb_door2, xe_skyb_drawer                   58000  yes     -
+  h9_xe_apt1                Xenon Apartment 1              xe_apartment_door1a, xe_apartment_door1b                                     29000  yes     -
+  h9_xe_apt2                Xenon Apartment 2              xe_apartment_door2a, xe_apartment_door2b                                     29000  yes     -
+  h9_xe_apt3                Xenon Apartment 3              xe_apartment_door3a, xe_apartment_door3b                                     29000  yes     -
+  h9_xe_lux_a               Xenon Luxury Apartment A       xe_lux_apt_a, xe_lux_apt_abath                                              230000  yes     -
+  h9_al_cafe_fortress       Cafe Fortress (H&C Coffee)     al_cafe.fortress, al_cafefortress                                           230000  no      -
+  h9_al_kline               K-Line Super Store             al_klinedoor                                                                 58000  yes     -
+  h9_al_midgar_lab          Midgar Lab                     al_midgar.lab.gate.one, al_labentbutton                                      14000  yes     b
+  h9_al_detention           Ministry Detention Facility    al_prisongate, al_armorygate                                                     -  yes     a
   h9_al_throne_room         Throne Room                    al_throneroom, al_thronegate                                                     -  yes     g
-  h9_al_steakhouse          Ed's Steak House               al_edssteak, al_steakexit                                                    29000  yes     -
-  h9_al_golgotha1           Golgotha Apartment 1           al_golgoapartment1                                                           29000  yes     -
-  h9_al_golgotha2           Golgotha Apartment 2           al_golgoapartment2                                                           14000  yes     -
-  h9_al_golgotha3           Golgotha Apartment 3           al_golgo.apt3.1                                                              57000  yes     -
-  h9_pc_pikkys_back         Uncle Pikkys Pizzeria          pc_unclepikkyse, pc_oven_door                                                14000  yes     -
-  h9_pc_gear_guys_sw        Gear Guys (South West)         pc_gearshop1                                                                110000  no      -
-  h9_pc_gear_guys_sw_back   Gear Guys (South West)         pc_gearshop2, pc_edenoffice2                                                 57000  yes     -
-  h9_pc_eden_news           Eden News                      pc_edennews                                                                  29000  no      -
-  h9_pc_eden_news_back      Eden News                      pc_newsroom1                                                                 14000  yes     -
+  h9_al_steakhouse          Ed's Steak House               al_edssteak, al_steakexit                                                    58000  yes     -
+  h9_al_golgotha1           Golgotha Apartment 1           al_golgoapartment1                                                           58000  yes     -
+  h9_al_golgotha2           Golgotha Apartment 2           al_golgoapartment2                                                           29000  yes     -
+  h9_al_golgotha3           Golgotha Apartment 3           al_golgo.apt3.1                                                             110000  yes     -
+  h9_pc_pikkys_back         Uncle Pikkys Pizzeria          pc_unclepikkyse, pc_oven_door                                                29000  yes     -
+  h9_pc_gear_guys_sw        Gear Guys (South West)         pc_gearshop1, pc_gearshop2, pc_edenoffice2                                  230000  yes     -
+  h9_pc_eden_news           Eden News                      pc_edennews                                                                  58000  no      -
+  h9_pc_eden_news_back      Eden News                      pc_newsroom1                                                                 29000  yes     -
   h9_pc_tartec              Tartec                         pc_tartec_frt                                                                    -  no      -
-  h9_pc_skytech             SkyTech                        pc_skytechgate, pc_skytechgate1, pc_skytechgate3, pc_skytechgate4,          110000  yes     -
+  h9_pc_skytech             SkyTech                        pc_skytechgate, pc_skytechgate1, pc_skytechgate3, pc_skytechgate4,          230000  yes     -
                                                            pc_labdoor1sky, pc_labdoor2sky, pc_computercore, pc_operatingroom1
-  h9_pc_bar_paradise        Paradise Bar                   pc_resident4                                                                 14000  yes     -
-  h9_pc_flat_res4           Paradise Flat 4                pc_resident4a                                                                14000  yes     -
-  h9_pc_flat_res5           Paradise Flat 5                pc_resident5                                                                  7200  yes     -
-  h9_pc_flat_res6           Paradise Flat 6                pc_resident6                                                                 14000  yes     -
-  h9_pc_flat_res7           Paradise Flat 7                pc_resident7                                                                 14000  yes     -
-  h9_pc_flat_res8           Paradise Flat 8                pc_resident8                                                                 14000  yes     -
-  h9_pc_flat_res9           Paradise Flat 9                pc_resident9                                                                 14000  yes     -
-  h9_pc_flat_cit1           Paradise Citizen Flat 1        pc_citizen1                                                                  14000  yes     -
-  h9_pc_flat_cit2           Paradise Citizen Flat 2        pc_citizen2                                                                  14000  yes     -
-  h9_pc_flat_cit3           Paradise Citizen Flat 3        pc_citizen3, pc_citizen3a                                                    14000  yes     -
-  h9_pc_flat_cit4           Paradise Citizen Flat 4        pc_citizen4                                                                   7200  yes     -
-  h9_pc_flat_cit5           Paradise Citizen Flat 5        pc_citizen5                                                                   7200  yes     -
-  h9_pc_flat_cit6           Paradise Citizen Flat 6        pc_citizen6                                                                   7200  yes     -
-  h9_pc_ktower_suite        K Tower Suite                  pc_ktowersuite                                                              110000  yes     -
-  h9_pc_storage1            Storage Unit 1                 pc_storage1                                                                   3600  yes     -
-  h9_pc_storage2            Storage Unit 2                 pc_storage2                                                                   3600  yes     -
-  h9_pc_storage3            Storage Unit 3                 pc_storage3                                                                   3600  yes     -
-  h9_pc_storage4            Storage Unit 4                 pc_storage4                                                                   3600  yes     -
-  h9_pc_storage_gate        Storage Gate                   pc_storagegate                                                               14000  yes     -
-  h9_pc_org_hq              Org Headquarters               pc_orghqroma1, pc_orghqroma2, pc_orghqroma3                                  29000  yes     -
-  h9_pc_msr_gate            MSR Gate                       pc_MSRGATEUP, pc_MSRGATEDOWN                                                     -  yes     a
-  h9_xe_guns_n_stuff_back   Guns n Stuff                   xe_gunshop1                                                                   7200  yes     -
-  h9_xe_green_dragon_side   Green Dragon                   xe_processedfood2                                                             7200  yes     -
-  h9_xe_city_gear_back      Xenon City Gear                xe_gearshop1                                                                  7200  yes     -
-  h9_xe_clinic_gate         Xenon Clinic                   xe_broth_gate                                                                14000  no      b
-  h9_xe_elzos               Uncle Elzos                    xe_enzos_gate                                                                29000  no      -
-  h9_xe_elzos_back          Uncle Elzos                    xe_oven_door, xe_uez_entrance1                                                7200  yes     -
-  h9_xe_electronics         Electronics Store              xe_electronicsstoregam                                                       29000  yes     -
-  h9_xe_apt4                Xenon Apartment 4              xe_apartment_door4a, xe_apartment_door4b                                     14000  yes     -
-  h9_xe_apt5                Xenon Apartment 5              xe_apartment_door5a, xe_apartment_door5b                                     14000  yes     -
-  h9_xe_apt6                Xenon Apartment 6              xe_apartment_door6a, xe_apartment_door6b                                     14000  yes     -
-  h9_xe_lux_b               Xenon Luxury Apartment B       xe_lux_apt_b, xe_lux_apt_bbath                                              110000  yes     -
-  h9_xe_lux_c               Xenon Luxury Apartment C       xe_lux_apt_c, xe_lux_apt_cbath                                              110000  yes     -
-  h9_xe_lux_d               Xenon Luxury Apartment D       xe_lux_apt_d, xe_lux_apt_dbath                                              110000  yes     -
-  h9_al_cafe_fortress_back  Cafe Fortress (H&C Coffee)     al_golgocafed1                                                               57000  yes     -
-  h9_al_catacombs           Catacombs                      al_catacombone, al_catacombstwo                                             110000  yes     -
-  h9_al_ribs                Xaelem Ribs                    al_xaelemribs                                                                29000  yes     -
-  h9_al_golgotha_club       Golgotha Club                  al_clubgate, al_golgoclubbooth, al_golgoclubbar, al_clubboss                 57000  yes     -
-  h9_al_golgotha4           Golgotha Apartment 4           al_golgoaptfour, al_golgofourdoor                                            29000  yes     -
-  h9_al_golgotha5           Golgotha Apartment 5           al_golgoaptfive                                                              57000  yes     -
-  h9_al_golgotha6           Golgotha Apartment 6           al_golgapartment6                                                            14000  yes     -
-  h9_al_xaelem2             Xaelem Apartment 2             al_xaelemapttwo                                                              14000  yes     -
-  h9_al_xaelem4             Xaelem Apartment 4             al_xaelemaptfour                                                             14000  yes     -
-  h9_al_xaelem5             Xaelem Apartment 5             al_aptfivexae                                                                57000  yes     -
-  h9_al_xaelem6             Xaelem Apartment 6             al_aptsixxael                                                                29000  yes     -
-  h9_al_cosmos              Cosmos Apartment               al_cosmosapt                                                                  7200  yes     -
-  h9_al_eskimo              Eskimo Home                    al_eskimohome                                                                14000  yes     -
-  h9_al_midgar_house1       Midgar House One               al_midgarhouseone, al_midgarhone2, al_midgarhone3                            29000  yes     -
-  h9_al_midgar_house2       Midgar House Two               al_midgahousetwo, al_midgahousetwobed                                        29000  yes     -
+  h9_pc_bar_paradise        Paradise Bar                   pc_resident4                                                                 29000  yes     -
+  h9_pc_flat_res4           Paradise Flat 4                pc_resident4a                                                                29000  yes     -
+  h9_pc_flat_res5           Paradise Flat 5                pc_resident5                                                                 14000  yes     -
+  h9_pc_flat_res6           Paradise Flat 6                pc_resident6                                                                 29000  yes     -
+  h9_pc_flat_res7           Paradise Flat 7                pc_resident7                                                                 29000  yes     -
+  h9_pc_flat_res8           Paradise Flat 8                pc_resident8                                                                 29000  yes     -
+  h9_pc_flat_res9           Paradise Flat 9                pc_resident9                                                                 29000  yes     -
+  h9_pc_flat_cit1           Paradise Citizen Flat 1        pc_citizen1                                                                  29000  yes     -
+  h9_pc_flat_cit2           Paradise Citizen Flat 2        pc_citizen2                                                                  29000  yes     -
+  h9_pc_flat_cit3           Paradise Citizen Flat 3        pc_citizen3, pc_citizen3a                                                    29000  yes     -
+  h9_pc_flat_cit4           Paradise Citizen Flat 4        pc_citizen4                                                                  14000  yes     -
+  h9_pc_flat_cit5           Paradise Citizen Flat 5        pc_citizen5                                                                  14000  yes     -
+  h9_pc_flat_cit6           Paradise Citizen Flat 6        pc_citizen6                                                                  14000  yes     -
+  h9_pc_ktower_suite        K Tower Suite                  pc_ktowersuite                                                              230000  yes     -
+  h9_pc_storage1            Storage Unit 1                 pc_storage1                                                                   7200  yes     -
+  h9_pc_storage2            Storage Unit 2                 pc_storage2                                                                   7200  yes     -
+  h9_pc_storage3            Storage Unit 3                 pc_storage3                                                                   7200  yes     -
+  h9_pc_storage4            Storage Unit 4                 pc_storage4                                                                   7200  yes     -
+  h9_pc_storage_gate        Storage Gate                   pc_storagegate                                                               29000  yes     -
+  h9_pc_org_hq              Org Headquarters               pc_orghqroma1, pc_orghqroma2, pc_orghqroma3                                  58000  yes     -
+  h9_pc_msr_gate            MSR Gate                       pc_MSRGATEUP, pc_MSRGATEDOWN, pc_MSRGATEKEY, pc_heavensgate                      -  yes     a
+  h9_xe_guns_n_stuff_back   Guns n Stuff                   xe_gunshop1                                                                  14000  yes     -
+  h9_xe_green_dragon_side   Green Dragon                   xe_processedfood2                                                            14000  yes     -
+  h9_xe_city_gear_back      Xenon City Gear                xe_gearshop1                                                                 14000  yes     -
+  h9_xe_clinic_gate         Xenon Clinic                   xe_broth_gate                                                                29000  no      b
+  h9_xe_elzos               Uncle Elzos                    xe_enzos_gate                                                                58000  no      -
+  h9_xe_elzos_back          Uncle Elzos                    xe_oven_door, xe_uez_entrance1                                               14000  yes     -
+  h9_xe_electronics         Electronics Store              xe_electronicsstoregam                                                       58000  yes     -
+  h9_xe_apt4                Xenon Apartment 4              xe_apartment_door4a, xe_apartment_door4b                                     29000  yes     -
+  h9_xe_apt5                Xenon Apartment 5              xe_apartment_door5a, xe_apartment_door5b                                     29000  yes     -
+  h9_xe_apt6                Xenon Apartment 6              xe_apartment_door6a, xe_apartment_door6b                                     29000  yes     -
+  h9_xe_lux_b               Xenon Luxury Apartment B       xe_lux_apt_b, xe_lux_apt_bbath                                              230000  yes     -
+  h9_xe_lux_c               Xenon Luxury Apartment C       xe_lux_apt_c, xe_lux_apt_cbath                                              230000  yes     -
+  h9_xe_lux_d               Xenon Luxury Apartment D       xe_lux_apt_d, xe_lux_apt_dbath                                              230000  yes     -
+  h9_al_cafe_fortress_back  Cafe Fortress (H&C Coffee)     al_golgocafed1                                                              110000  yes     -
+  h9_al_catacombs           Catacombs                      al_catacombone, al_catacombstwo                                             230000  yes     -
+  h9_al_ribs                Xaelem Ribs                    al_xaelemribs                                                                58000  yes     -
+  h9_al_golgotha_club       Golgotha Club                  al_clubgate, al_golgoclubbooth, al_golgoclubbar, al_clubboss                110000  yes     -
+  h9_al_golgotha4           Golgotha Apartment 4           al_golgoaptfour, al_golgofourdoor                                            58000  yes     -
+  h9_al_golgotha5           Golgotha Apartment 5           al_golgoaptfive                                                             110000  yes     -
+  h9_al_golgotha6           Golgotha Apartment 6           al_golgapartment6                                                            29000  yes     -
+  h9_al_xaelem2             Xaelem Apartment 2             al_xaelemapttwo                                                              29000  yes     -
+  h9_al_xaelem4             Xaelem Apartment 4             al_xaelemaptfour                                                             29000  yes     -
+  h9_al_xaelem5             Xaelem Apartment 5             al_aptfivexae                                                               110000  yes     -
+  h9_al_xaelem6             Xaelem Apartment 6             al_aptsixxael                                                                58000  yes     -
+  h9_al_cosmos              Cosmos Apartment               al_cosmosapt                                                                 14000  yes     -
+  h9_al_eskimo              Eskimo Home                    al_eskimohome                                                                29000  yes     -
+  h9_al_midgar_house1       Midgar House One               al_midgarhouseone, al_midgarhone2, al_midgarhone3                            58000  yes     -
+  h9_al_midgar_house2       Midgar House Two               al_midgahousetwo, al_midgahousetwobed                                        58000  yes     -
   h9_xe_ug_public           Underground Public Gate        xe_ug_pub_1, xe_ug_pub_2                                                         -  no      -
   h9_xe_ug_commercial       Underground Commercial Gate    xe_ug_com_1, xe_ug_com_2                                                         -  no      -
   h9_xe_elevator            Xenon Elevator                 xe_third_gate, xe_fourth_gate, xe_fifth_gate                                     -  no      -
   h9_xe_level_doors         Xenon Level Doors              xe_secondfloor, xe_thirdfloor, xe_fourthfloor, xe_fifthfloor                     -  no      -
-  h9_xe_ug_data_room        Underground Data Room          xe_ug_data                                                                   14000  yes     -
-  h9_xe_ug_distillery       Underground Distillery         xe_ug_distil                                                                 29000  yes     -
-  h9_xe_ug_hideout          Underground Hideout            xe_ug_hideout                                                                14000  yes     -
-  h9_xe_gang_hideout        Gang Hideout                   xe_gang_hideout, xe_gang_hideout1                                             7200  yes     -
-  h9_xe_hex_pod1            Hex Pod 1                      xe_hex_1                                                                      3600  yes     -
-  h9_xe_hex_pod2            Hex Pod 2                      xe_hex_2                                                                      3600  yes     -
-  h9_xe_hex_pod3            Hex Pod 3                      xe_hex_3                                                                      3600  yes     -
-  h9_xe_rect_pod1           Rectangular Pod 1              xe_rect_1                                                                     7200  yes     -
-  h9_xe_rect_pod2           Rectangular Pod 2              xe_rect_2                                                                     7200  yes     -
-  h9_xe_rect_pod3           Rectangular Pod 3              xe_rect_3                                                                     7200  yes     -
-  h9_xe_rect_pod4           Rectangular Pod 4              xe_rect_4                                                                     7200  yes     -
-  h9_xe_rect_pod5           Rectangular Pod 5              xe_rect_5                                                                     7200  yes     -
-  h9_xe_rect_pod6           Rectangular Pod 6              xe_rect_6                                                                     7200  yes     -
-  h9_xe_city_office         Xenon City Office              xe_cityoffice_gate, xe_city_office_door1, xe_city_office_door2               14000  yes     -
-  h9_xe_office              Xenon Office                   xe_office_gate, xe_office_door1, xe_office_door2                              7200  yes     -
+  h9_xe_ug_data_room        Underground Data Room          xe_ug_data                                                                   29000  yes     -
+  h9_xe_ug_distillery       Underground Distillery         xe_ug_distil                                                                 58000  yes     -
+  h9_xe_ug_hideout          Underground Hideout            xe_ug_hideout                                                                29000  yes     -
+  h9_xe_gang_hideout        Gang Hideout                   xe_gang_hideout, xe_gang_hideout1                                            14000  yes     -
+  h9_xe_hex_pod1            Hex Pod 1                      xe_hex_1                                                                      7200  yes     -
+  h9_xe_hex_pod2            Hex Pod 2                      xe_hex_2                                                                      7200  yes     -
+  h9_xe_hex_pod3            Hex Pod 3                      xe_hex_3                                                                      7200  yes     -
+  h9_xe_rect_pod1           Rectangular Pod 1              xe_rect_1                                                                    14000  yes     -
+  h9_xe_rect_pod2           Rectangular Pod 2              xe_rect_2                                                                    14000  yes     -
+  h9_xe_rect_pod3           Rectangular Pod 3              xe_rect_3                                                                    14000  yes     -
+  h9_xe_rect_pod4           Rectangular Pod 4              xe_rect_4                                                                    14000  yes     -
+  h9_xe_rect_pod5           Rectangular Pod 5              xe_rect_5                                                                    14000  yes     -
+  h9_xe_rect_pod6           Rectangular Pod 6              xe_rect_6                                                                    14000  yes     -
+  h9_xe_city_office         Xenon City Office              xe_cityoffice_gate, xe_city_office_door1, xe_city_office_door2               29000  yes     -
+  h9_xe_office              Xenon Office                   xe_office_gate, xe_office_door1, xe_office_door2                             14000  yes     -
   h9_xe_cyber_lab           Cyber Lab                      xe_cyblab_gate, xe_cyblab_door                                                   -  yes     a
   h9_xe_data_centre         Data Center                    xe_datacom_gate, xe_datacom_door1, xe_datacom_door2                              -  yes     a
   h9_xe_generator           Generator Station 5            xe_gen5_gate, xe_gen5_door                                                       -  yes     a
@@ -979,19 +976,20 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   h9_al_aurora_labs         Aurora Laboratories            al_auroraslabone, al_auroraslabtwo, al_auroraslabthree, al_labentrance           -  yes     a
   h9_al_aurora_maps         Aurora Map Room                al_auroramaps                                                                    -  yes     a
   h9_al_aurora_annex        Aurora Annex                   al_auroranever                                                                   -  yes     a
-  h9_al_cult_gate           Cult Gate                      al_cultgate                                                                  15000  yes     -
-  h9_al_stash               Stash of Ash                   al_stashofash                                                                 3600  yes     -
-  h9_al_golgotha_hideout    Golgotha Hideout               al_golgohideout                                                              29000  yes     -
+  h9_al_cult_gate           Cult Gate                      al_cultgate                                                                  30000  yes     -
+  h9_al_stash               Stash of Ash                   al_stashofash                                                                 7200  yes     -
+  h9_al_golgotha_hideout    Golgotha Hideout               al_golgohideout                                                              58000  yes     -
   h9_al_golgotha_armoury    Golgotha Armoury               al_golgomen1armr                                                                 -  yes     a
-  h9_al_xaelem_industrial   Xaelem Industrial Unit         al_industrialinxae                                                           14000  yes     -
-  h9_al_klines_safe         K-Line Safe                    al_klinesafe                                                                  7200  yes     -
-  h9_al_midgar_office       Midgar Office                  al_midgaroffice, al_theofficedoormid, al_midgarkiosk, al_clabshores,        110000  yes     -
+  h9_al_xaelem_industrial   Xaelem Industrial Unit         al_industrialinxae                                                           29000  yes     -
+  h9_al_klines_safe         K-Line Safe                    al_klinesafe                                                                 14000  yes     -
+  h9_al_midgar_office       Midgar Office                  al_midgaroffice, al_theofficedoormid, al_midgarkiosk, al_clabshores,        230000  yes     -
                                                            al_shoresclab, al_shorescell, al_shorestwoc
-  h9_al_fabrication         Midgar Fabrication Shop        al_fabricatdoor                                                              14000  yes     -
-  h9_al_routing_office      Midgar Routing Office          al_midgarrouting                                                              7200  yes     -
-  h9_al_routing_depot       Routing Depot                  al_routingdoor                                                               14000  yes     -
-  h9_al_tech_vault          Tech Vault                     al_techvaultgate                                                             14000  yes     -
+  h9_al_fabrication         Midgar Fabrication Shop        al_fabricatdoor                                                              29000  yes     -
+  h9_al_routing_office      Midgar Routing Office          al_midgarrouting                                                             14000  yes     -
+  h9_al_routing_depot       Routing Depot                  al_routingdoor                                                               29000  yes     -
+  h9_al_tech_vault          Tech Vault                     al_techvaultgate                                                             29000  yes     -
   h9_al_core_controls       Maintenance Core Controls      al_corekillswitch                                                                -  no      -
+  h9_pc_starport_gate       Paradise Starport Gate         port_door                                                                        -  no      -
 
   Why each (each door's box and closed room, and the sign by it, are in the work folder's hive_ledger.json, rooms_complexes.json and hive2_ledger.txt; none of this was seen in a game):
     h9_pc_gear_guys: front door of the red wood shop (Gear Guys Arms Dealer, Gear Guys Ammunition Counter inside).
@@ -1031,17 +1029,14 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     h9_al_kline: the south door of the supermarket (the open side is the park).
     h9_al_midgar_lab: the lab gate (the console al_labentbutton opens it; Midgar Lab Medical Officer inside); also the console itself,
     al_labentbutton, a use-only door brush whose target is al_midgar.lab.gate.one.
-    h9_al_detention: the prison gate, the armoury gate and the four glass doors of the cells (al_cell1d to al_cell4d, the doors in the cages; the
-    cages themselves, al_cell1 to al_cell4, and the cells' wall panels are the jail's, h9_jail).
-    h9_al_throne_room: the throne room: the Lord Minister's own letter g, opened by the head letters of siege.ini (d e f g for the Ministry, so every job from Sergeant I up, k l m n for the Insurrection, from Squad Leader up).
+    h9_al_detention: the prison gate and the armoury gate of the detention block (the cells' wall panels are h9_jail).
+    h9_al_throne_room: the throne room: the Lord Minister's own letter g.
     h9_al_steakhouse: the steak house of the lower level, entrance and exit: a place to run.
     h9_al_golgotha1: an apartment of the Golgotha block.
     h9_al_golgotha2: an apartment of the Golgotha block.
     h9_al_golgotha3: an apartment of the Golgotha block.
     h9_pc_pikkys_back: the east door and the oven door of the pizzeria (unclepikky prefix, the kitchen on its north side; both shut in the map).
     h9_pc_gear_guys_sw: front door of the second Gear Guys, south west (a GEARGUYS sign hangs over it; it starts open).
-    h9_pc_gear_guys_sw_back: the shop's side door and pc_edenoffice2, an Eden office door of the same walled compound (the compound's other office
-    door, pc_edenoffice1, wears the same name as the back office of the first Gear Guys and cannot be bound).
     h9_pc_eden_news: front door of the news office (a PCN sign hangs by it; a button works it, it starts open).
     h9_pc_eden_news_back: the newsroom door behind it (the two doors bound one closed complex).
     h9_pc_tartec: the automatic front doors (a trigger opens them) of the Tartec building, two halves of one name, the lobby of the lift up to the
@@ -1155,6 +1150,8 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     h9_al_tech_vault: the vault gate east of the park (a rotating grate door, 154 wide, at 1720 1711 -2308); room not measured; a vault for sale.
     h9_al_core_controls: the core kill switch console, a door that moves nowhere and fires the maintenance core's first gate; open state property
     that nobody can buy, so the use key works it.
+    h9_pc_starport_gate: the blast door upstairs of Uncle Pikky's, the way to the hangars; open state property that nobody can buy, so it is the
+    Proletarians' and everybody walks through.
 
   NOT IN ANY PROPERTY. The hive has 276 door names; 224 are bound above, the jails' four wall panels are h9_jail's, and the other 48 are left out. Each is a real named door of the map,
   and arp_adddoor can bind one to a property by hand. A door a button, a manager or a switch of the map opens needs no property (nothing in this file shuts it either); a door with none of those

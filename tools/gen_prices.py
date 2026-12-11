@@ -29,8 +29,8 @@ import textwrap
 from decimal import Decimal, ROUND_HALF_UP
 
 # ====================================== THE NUMBERS ======================================
-PRICE_MULTIPLIER = 3      # every price of the first scale (1,200 2,400 4,800 9,600 19,000 38,000) times this, to two significant figures
-CULT_GATE_PRICE = 15000   # the owner's number for h9_al_cult_gate, whatever the multiplier is
+PRICE_MULTIPLIER = 6      # every price of the first scale (1,200 2,400 4,800 9,600 19,000 38,000) times this, to two significant figures
+CULT_GATE_PRICE = 30000   # the owner's number for h9_al_cult_gate, whatever the multiplier is
 RECT_POD_FACTOR = 2       # a rectangular pod costs this many times a pod of the scale (the hex pods stay on the scale)
 # What the tax of the same prices costs: configs\arp\arp.cfg (arp_h9_tax_percent, arp_h9_tax_minutes); check_docs_vs_sql.py compares them with the file.
 TAX_PERCENT = 0.1
