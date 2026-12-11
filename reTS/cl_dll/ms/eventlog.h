@@ -20,4 +20,7 @@ int MSEventLog_Top();
 bool MSEventLog_ArpLine(const char* text);
 // A line of this game's own, in the log's blue (the weather's, h9_weather.cpp).
 void MSEventLog_Line(const char* text);
+
+// HUD_Key_Event (input.cpp): PgUp and PgDn look back through the log and forward again (cl_h9_log_keys). True: the key is the log's
+bool MSEventLog_Key(int down, int keynum);
 // ---- end MS event log ------------------------------------------------------------------------------------------------------------

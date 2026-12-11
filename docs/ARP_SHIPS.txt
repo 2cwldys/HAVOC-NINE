@@ -26,6 +26,10 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    server can bring out a stashed ship. The owner does not need the deed for that.
  * SOMEBODY IS ABOARD. The ship is not stashed then. "Clear the ship and stash it" starts a countdown for the people aboard, puts
    whoever is left out onto the pad, looks again, and stashes the ship only when it is empty.
+ * STASH FROM OPEN SPACE (arp_h9_ships_stash_space, 0 in arp.cfg). A ship in open space or in orbit, which nobody plays in while this map
+   runs, has "Stash it" at the Dock Master too: it is stashed at once, for nothing, unless its crew is using it. A ship of the central
+   books that this server does not have is fetched first ("The papers are fetched"), and stashed as soon as they are here. 0: it is
+   recalled, as below.
  * RECALL. A ship on another map, or in a bay this NPC does not reach, is recalled for a fee. After a wait it is stashed.
    A crew that is using the ship keeps it: they read who needs a pickup and where, and nothing is paid.
  * EVERY BAY IS TAKEN. A ship that is brought out waits in line. The docked ship that has been empty longest (nobody aboard) is stashed
@@ -43,6 +47,64 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
        A port          The ship is in a free bay there. Ports whose bays are all taken cannot be chosen.
        Open space      The ship is by itself among the stars. Hold, crates and fuel port work as in a bay.
        An adventure    No ship lands there. It waits in open space. "Return to ship" in /menu takes everybody back aboard, without fuel.
+                       Never a map with "test" in its name.
+       Join random     The terminal asks havoc9.org which adventure servers are open (as the gate does, docs\ARP_GATE.txt): one of them at
+       adventure       random, a dedicated one first. None open, or no answer: an adventure map of this game at random, asked and flown as
+                       "Fly to an adventure". With cruises (below) the ship flies there and waits over it, and the transporter takes everybody
+                       down (from a dedicated server's port it first takes off into the pilot's own game, as below); without them "Go" sends
+                       everybody aboard and the players tagged to the pilot (docs\ARP_TAGS.txt) at once, the ship stays where it is and no
+                       fuel is used.
+ * THE CRUISE (arp_h9_ships_cruise, 30 seconds in arp.cfg; 0 = trips go at once). A trip in open space is a flight first: the engines burn,
+   the ship shakes a little, the stars rush past outside and the terminal shows the seconds left ("Under way to ..."), and no map
+   changes. At its end a jolt goes through the ship as the thrusters cut out (sound\h9\ship_cutoff.wav), the stars slow to a stop, and
+   the trip does what it is for:
+       a port          it lands: this game changes its map to the port, or the ship goes to the other server, as before
+       an orbit        it is in orbit of that server; its terminal's transporter beams you down (ARP_SHIPS section 2)
+       an adventure    it waits over it: "Transporter: beam down to <adventure>" at the terminal takes everybody down after BEAM_SECONDS
+       Join random     the same over the adventure server it found: everybody aboard connects to it, the player whose game this is last
+   "Stop: drop out of the cruise" ends it where it is, with the same jolt: the ship waits in open space, and no fuel is used.
+   From a port of this game the ship first takes off into open space (that map change pays the trip's fuel), and the course flies on
+   from there as soon as its pilot is aboard (the trip file's "course" line, data\arp_h9_trip.txt, 3 minutes). From a dedicated
+   server's port (the network trips: "Fly to another server" with its three ways, and Join random) the ship takes off into the pilot's
+   own game in open space as "Fly to open space" does, everybody aboard following, and the course goes with it through havoc9.org:
+   the departure names it (ships/depart's course: { kind, to, name }), and the claim of each character aboard there gives it back
+   beside the ship (aboard.course; ARP_H9Central hands it to H9Ships_Course). As soon as somebody who may fly the ship is aboard in
+   that game, the cruise flies it on, and at its end it lands at that server's port, goes into its orbit, or waits in its orbit for the
+   transporter. The take-off paid the fuel.
+ * THE ENGINES, HEARD FAR (arp_h9_ships_sound_reach, 16000 units in arp.cfg; 0 = the game DLL's own, about 3,300). The engines of a
+   ship that lands or takes off, the countdown before a take-off, the cruise, the slow-down after it, and the thrusters cutting out at
+   the end of a cruise are heard that far from the ship. The game DLL makes them louder and higher as it flies, as before.
+ * THE SHAKE (arp_h9_ships_shake, 15 percent in arp.cfg; 100 = the game DLL's own). How hard the ship shakes while this plugin runs its
+   engines (the countdown, the cruise, the slow-down) and in the jolt at the end of a cruise. A landing and a take-off shake the
+   ground by it too (the game DLL reads it).
+ * FROM THE SKY (arp_h9_ships_from_sky, 1 in arp.cfg). Where a bay is under the sky, a landing begins with the whole ship over the
+   sky's brush and comes down through it, and a take-off goes up into it (4096 units over the pad at most). A bay under a roof
+   is as before.
+ * THE RAMP (arp_h9_ships_ramp, 2 in arp.cfg). At touchdown the ship's stern door and ramp are placed (what its BSP marks h9_when
+   docked). The ramp, a fixed wall, starts inside the hull and slides out onto the pad over that many seconds, with the sound of a door;
+   it is solid once it is out and whoever stands there is set on top. 0: it is there at once. The stern door opens when an owner, crew
+   member or guest walks into it, and shuts again after 4 seconds.
+ * WHERE IT WAITS OR GOES, KEPT (arp_h9_ships_keep_course, 1 in arp.cfg; central books only). The central books keep, with the ship,
+   the place it waits over after a cruise (an adventure, or the server Join random found) and the course of a cruise it is on, with
+   the time that cruise ends. When the game that has it ends and somebody boards it again, from the menu or from an adventure, it is
+   back there: "Transporter: beam down" at the terminal, or the course flies on once its pilot is aboard, with the seconds that were
+   left (at least one). An orbit was kept before already. 0: that is forgotten.
+ * A PORT OF THE PLAYER'S OWN GAME (arp_h9_ships_own_game, 1 in arp.cfg). In a player's own game "Fly to a port" lands at a map of his
+   own game: the terminal says "Fly to a port in your own game", the confirmation says that no server is open for it and that the
+   landing loads it in his own game, and everybody is told when it does. "Fly to another server" lands at a server that is open, and
+   names it.
+ * THE SHIP'S GAME HAS A PASSWORD (arp_h9_ships_password, 1 in arp.cfg). A player's own game that runs his ship in open space gets a
+   password of its own, 16 letters and digits, new each time a game becomes a ship's. ARP_H9Central sends it with the call that opens
+   havoc9.org's relay; the site keeps it in memory only while the relay carries the game, and gives it only with the answer that lets
+   somebody in (crew, guests, the owner's squad, those who follow him; h9web arpspace.js and arpfollow.js). The engine sets it as the
+   cvar password before it connects, and takes it out when the relay's way ends. The player of the game needs none. On any other map
+   the game has the password it had before again.
+ * THE AIR OF OPEN SPACE (arp_h9_ships_ambience, 25 percent in arp.cfg; 0 = none). A quiet loop of air and the hum of the ship's machines
+   (sound\h9\space_ambience.wav, made by modelling\make-ship-sounds.py) plays everywhere on the open-space map, for everybody who joins.
+ * THE SOUNDS OF A TAKE-OFF AND A LANDING (arp_h9_ships_flight_sounds, 1 in arp.cfg; 0 = none). A take-off and a landing that fly play
+   their own sound once from the ship (sound\h9\ship_takeoff.wav: the spool-up, the lift-off and the climb away; ship_landing.wav: it
+   comes in, brakes, touches down and winds down), beside the engines' loop and as far as arp_h9_ships_sound_reach carries them. A ship
+   that is there at once (docked when the map starts, or in open space) plays neither. Read when the map loads.
    Without fuel in open space, the terminal calls a tow to a port for the recall's fee. Who has less money pays what he has.
    The whole game changes its map, for the people who are not aboard too, and the terminal says how many that are. So this is for a
    player's own game. A dedicated server keeps its map unless arp_h9_ships_travel is 2.
@@ -54,6 +116,9 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    With a linked havoc9.org account the list has the central ships of all your characters, and those you are a guest of. A ship docked at a
    server: your game connects there. A ship in space that somebody has in his game: yours joins that game through havoc9.org's relay.
    In space with nobody aboard: it opens in your game (not for a guest). What cannot be boarded is grey and says why.
+   THE OWNER'S SQUAD ARE GUESTS (docs\ARP_TAGS.txt): whoever is in the same squad as a ship's owner is its guest, as with a guest pass: the
+   ship is in his list, he comes aboard from the menu and plays in the game that has it in space, and in the game he may board it and use
+   its hold, but not fly it. Leaving the squad ends it. The crew are on the deed, kept by havoc9.org, as before.
    It knows the ships of the games that were played on this PC. They are in addons\amxmodx\data\arp_h9_myships.txt.
  * A SMUGGLER'S TRANSPONDER is an item of the Black Market. The Dock Master installs it in a ship that is docked at his port ("Install a
    smuggler's transponder"), for whoever has the right "Launch" and has the item with him. It is then part of the ship. While it is on, only

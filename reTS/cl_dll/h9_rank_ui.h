@@ -172,7 +172,9 @@ public:
 	{
 		R_TAKE = 1, // arg: the line
 		R_PAGE,     // arg: the page
-		R_CLOSE
+		R_CLOSE,
+		R_MIN, // the window is minimized (h9_minimize.h)
+		R_ROLL // it is rolled up to its title bar, or down again
 	};
 	static constexpr int ROWS = 8; // ranks in a column: a longer ladder goes on in the next one
 	static constexpr int SEEN = 2; // columns in the window: more are on further pages
@@ -235,6 +237,8 @@ public:
 		case R_TAKE: snprintf(cmd, sizeof(cmd), "h9rank take %d", k->arg); break;
 		case R_PAGE: page = k->arg; break;
 		case R_CLOSE: wantClose = true; break;
+		case R_MIN: wantMin = true; break;
+		case R_ROLL: Roll(!rolled); break;
 		}
 	}
 
@@ -246,8 +250,14 @@ public:
 		char s[160];
 		WholeBegin(c, wide, high);
 		Upper(s, sizeof(s), m.side);
-		Text(28, 18, s, LIT, F21B, right - 148);
-		Right(right - 40, 25, "RANKS", DET, F12B);
+		const float shift = minimizable ? 64 : 0; // the "^" and the "_" stand left of the X
+		Text(28, 18, s, LIT, F21B, right - 148 - shift);
+		Right(right - 40 - shift, 25, "RANKS", DET, F12B);
+		if (minimizable)
+		{
+			RollButton(right - 92, R_ROLL);
+			Button(right - 60, 18, 28, 28, "_", true, TXT, R_MIN);
+		}
 		Button(right - 28, 18, 28, 28, "X", true, TXT, R_CLOSE);
 		HLine(28, right, 58, RAIL);
 
@@ -278,6 +288,7 @@ public:
 			Mid(right - 59, high - 34, s, DET, F12);
 			Button(right - 28, high - 38, 28, 24, ">", page + 1 < pages, TXT, R_PAGE, page + 1);
 		}
+		EndBar(wide);
 	}
 
 	// Why he can take none: in the place of the bar

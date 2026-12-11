@@ -169,6 +169,20 @@
  * THE PLACES OF A SIEGE. While Apollo RP's arp_h9_siege_places is 1 the bots of both sides of a siege are in the town in siege, at the places of the map's siege_spots.ini, unless every
  * town of the map is in siege (the comment over places_on() has the rules).
  *
+ * FOOTING AND SPREAD (Apollo RP's arp_h9_npc_footing and arp_h9_npc_spread, read here; 0 or missing: neither). With arp_h9_npc_footing 1 no
+ * bot is put at a place in water over its knees (spot_clear), and one that has stood in water up to its waist for RB_WET_SECS seconds is
+ * put elsewhere as a stuck one is, once no player sees it (spread_tick). With arp_h9_npc_spread 1 the districts make towns (a district's
+ * name before its last _<number>: al_3 is in al), a citizen is placed in the town with the fewest citizens and, in it, the district with the
+ * fewest; and every RB_SPREAD_EVERY seconds, while no insurgency and no siege fight run, when the fullest town has two citizens or more
+ * over the emptiest, one of it that nobody sees and that is busy with nobody is put in the emptiest (RCBot's goals are any waypoints, so
+ * they drift to the towns with the most of them).
+ *
+ * BY TOWNS. While tsrp_roambots_by_towns is 1 (the default) and the map has towns, the two counts above follow who holds them: when
+ * the Republic holds a town and the Insurrection none, the Insurrection's bots are not out, and the other way round; when each holds at
+ * least one, both are out and fight. A town held by the Proletarians or a player-made faction counts for neither. While any town is in
+ * siege both are out. A faction's HUNTERS come for their player all the same. The bots of a faction that has no place left walk off where
+ * nobody sees them (one a second, as when team play ends) and come back when it takes a town. tsrp_roambots_by_towns 0: always out.
+ *
  * HUNTERS. A player at five stars with a faction is hunted by bots of it until he is dead (Apollo RP's arp_h9_hunters, 0 for none; the
  * comment over hunt_count() has the rules).
  *
@@ -225,6 +239,7 @@
  *   tsrp_roambots_use_cooldown 8  seconds before that citizen, or that player, does it again
  *   tsrp_roambots_msr_count 0    bots of the Middle Sea Republic always out while team play runs (FACTIONS)
  *   tsrp_roambots_ins_count 0    bots of the Insurrection always out while team play runs
+ *   tsrp_roambots_by_towns 1     1: those two counts follow who holds the towns (BY TOWNS); 0: always out
  *   tsrp_roambots_msr_models "RepuTengu:m;reputengu_dust:m;reputengu_soot:m;reputengu_mud:m;repuheavy_pack:m;RepuHeavyM:m;
  *                                repuheavy_fem:f;repuheavy_fem_pack:f" (one line)  the Republic's bots' faces, as tsrp_roambots_models
  *   tsrp_roambots_ins_models "XCCPRurik:m;XCCPRurik_scuffed:m;XCCPsgts:m;XCCPsgts_helmet_off:m;XCCPSoldier-wartorn:m;
@@ -327,6 +342,9 @@
 #define RB_HEED_TIME 2.5
 
 #define RB_SPOTS_MAX 4096
+// FOOTING AND SPREAD (above): the seconds a bot stands in deep water before it is put elsewhere, and between two looks at the towns' citizens
+#define RB_WET_SECS 5
+#define RB_SPREAD_EVERY 10.0
 #define RB_DISTRICTS_MAX 32
 #define RB_NAMES_MAX 64
 #define RB_MODELS_MAX 16
@@ -511,6 +529,7 @@ new g_cv_tsm_enabled;
 // The factions' bots (FACTIONS, PATROL, above): their cvars, the two this plugin sets for RCBot, what tsrp_roambots_factions was last set to,
 // whether ARP_Siege's natives are missing, the faces of each faction's list (index 0 the Republic's, 1 the Insurrection's) as last parsed,
 // and whether this life of a faction's bot has been armed.
+new g_cv_by_towns; // tsrp_roambots_by_towns: a faction that holds no town while the other holds one has no bots out (BY TOWNS)
 new g_cv_msr_count, g_cv_ins_count, g_cv_msr_models, g_cv_insbot_models, g_cv_msr_weapons, g_cv_patrol, g_cv_factions, g_cv_town_boxes;
 new g_factions_now[RB_FACTIONS_LEN];
 
@@ -576,6 +595,8 @@ new g_hunts[RB_SLOTS], Float:g_hunt_seen[RB_SLOTS];
 new bool:g_hunt_on[RB_SLOTS][2], bool:g_hunt_told[RB_SLOTS][2], Float:g_hunt_next[RB_SLOTS][2];
 // the hunters of the wave that are still to come for each player and faction; -1: no wave now, the next one comes at g_hunt_next
 new g_hunt_wave[RB_SLOTS][2];
+// whether the wave now has msscript's soldiers in it (ARP_H9Guards, arp_h9_hunters_kind)
+new bool:g_hunt_ms[RB_SLOTS][2];
 new g_hunt_want[RB_KINDS], bool:g_hunt_any;
 // FOLLOW: the player a bot goes with and when it saw him last, and what RCBot has been told
 new g_follow[RB_SLOTS], g_follow_now[RB_PAIRS_LEN];
@@ -724,6 +745,13 @@ new g_district_count;
 new g_by_district[RB_SPOTS_MAX];
 new g_district_first[RB_DISTRICTS_MAX];
 new g_district_spots[RB_DISTRICTS_MAX];
+// SPREAD: each district's town, the towns' names, and when the next look at them is due; FOOTING: the seconds each bot has stood in deep water
+new g_district_town[RB_DISTRICTS_MAX];
+new g_spread_town[RB_DISTRICTS_MAX][RB_NAME_LEN];
+new g_spread_towns;
+new Float:g_spread_next;
+new g_wet_for[RB_SLOTS];
+new g_n_dried, g_n_spread;
 
 // Counters, for amx_roambots: what has run and how often.
 new g_n_ticks, g_n_postthink, g_n_joins_asked, g_n_adopted, g_n_sent_away, g_n_spawns,
@@ -910,6 +938,7 @@ public plugin_init()
 	g_cv_forget_cmd  = register_cvar("tsrp_rb_forget_cmd",        "0");
 	g_cv_msr_count    = register_cvar("tsrp_roambots_msr_count",   "0");
 	g_cv_ins_count    = register_cvar("tsrp_roambots_ins_count",   "0");
+	g_cv_by_towns     = register_cvar("tsrp_roambots_by_towns",    "1");
 	g_cv_msr_models   = register_cvar("tsrp_roambots_msr_models",  RB_DEFAULT_MSR_MODELS);
 	g_cv_insbot_models = register_cvar("tsrp_roambots_ins_models", RB_DEFAULT_INSBOT_MODELS);
 	g_cv_msr_weapons  = register_cvar("tsrp_roambots_msr_weapons", RB_DEFAULT_MSR_WEAPONS);
@@ -1152,6 +1181,7 @@ load_spots()
 {
 	g_spot_count = 0;
 	g_district_count = 0;
+	g_spread_towns = 0;
 
 	new cfgdir[64], path[160];
 	get_configsdir(cfgdir, charsmax(cfgdir));
@@ -1227,7 +1257,84 @@ district_number(const name[])
 		return -1;
 	}
 	copy(g_district[g_district_count], charsmax(g_district[]), name);
+	g_district_town[g_district_count] = spread_town_number(name);
 	return g_district_count++;
+}
+
+/// SPREAD: the number of a district's town, its name before the last _<number> ("al_3": al), else the whole name; added when it is new.
+spread_town_number(const district[])
+{
+	new name[RB_NAME_LEN], cut = -1;
+	copy(name, charsmax(name), district);
+	for (new i = 0; name[i]; i++)
+	{
+		if (name[i] == '_')
+		{
+			cut = i;
+		}
+	}
+	if (cut > 0 && name[cut + 1])
+	{
+		new bool:digits = true;
+		for (new i = cut + 1; name[i]; i++)
+		{
+			if (name[i] < '0' || name[i] > '9')
+			{
+				digits = false;
+			}
+		}
+		if (digits)
+		{
+			name[cut] = 0;
+		}
+	}
+	for (new t = 0; t < g_spread_towns; t++)
+	{
+		if (equali(g_spread_town[t], name))
+		{
+			return t;
+		}
+	}
+	if (g_spread_towns >= RB_DISTRICTS_MAX)
+	{
+		return 0;
+	}
+	copy(g_spread_town[g_spread_towns], RB_NAME_LEN - 1, name);
+	return g_spread_towns++;
+}
+
+/// SPREAD: whether a town has a district with spots.
+bool:spread_town_has_spots(t)
+{
+	for (new d = 0; d < g_district_count; d++)
+	{
+		if (g_district_town[d] == t && g_district_spots[d] > 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool:footing_on()
+{
+	return get_cvar_num("arp_h9_npc_footing") > 0;
+}
+
+bool:spread_on()
+{
+	return get_cvar_num("arp_h9_npc_spread") > 0 && g_spread_towns > 0;
+}
+
+/// FOOTING: a body standing there (a standing player's origin) would be in water, slime or lava over its knees.
+bool:spot_wet(const Float:spot[3])
+{
+	new Float:knee[3];
+	knee[0] = spot[0];
+	knee[1] = spot[1];
+	knee[2] = spot[2] - 12.0;
+	new contents = engfunc(EngFunc_PointContents, knee);
+	return contents == CONTENTS_WATER || contents == CONTENTS_SLIME || contents == CONTENTS_LAVA;
 }
 
 /// Citizens wanted on this map now: asked for, and the match mode is not playing it.
@@ -1287,6 +1394,7 @@ public task_tick()
 		law_tick();
 		hunt_tick();
 		follow_tick();
+		spread_tick();
 	}
 	else
 	{
@@ -2085,14 +2193,49 @@ count_bots(have[RB_KINDS], &pending, skip = 0)
 }
 
 /*
+ * BY TOWNS (above): a faction that holds no town while the other holds one is not out, unless a town is in siege. The towns held by
+ * anybody else count for neither. A map with no towns, or tsrp_roambots_by_towns 0, keeps both counts.
+ */
+towns_rule(&msrOut, &insOut)
+{
+	if (!get_pcvar_num(g_cv_by_towns) || g_town_count <= 0 || siege_any())
+	{
+		return;
+	}
+	new msrHeld, insHeld;
+	for (new t = 0; t < g_town_count; t++)
+	{
+		new holder = town_holder(t);
+		if (holder == RB_TEAM_MSR)
+		{
+			msrHeld++;
+		}
+		else if (holder == RB_TEAM_INSURRECTION)
+		{
+			insHeld++;
+		}
+	}
+	if (msrHeld > 0 && insHeld == 0)
+	{
+		insOut = 0;
+	}
+	else if (insHeld > 0 && msrHeld == 0)
+	{
+		msrOut = 0;
+	}
+}
+
+/*
  * How many of each kind are wanted in room slots: the factions' first with their HUNTERS (FACTIONS, above: only while team play runs), the Republic's and the
  * Insurrection's taking a slot each in turn, then the citizens in what is left.
  */
 kinds_wanted(room, want[RB_KINDS])
 {
 	arrayset(want, 0, RB_KINDS);
-	new msr = teams_on() ? max(get_pcvar_num(g_cv_msr_count), 0) + g_hunt_want[RB_FACTION_MSR] : 0;
-	new ins = teams_on() ? max(get_pcvar_num(g_cv_ins_count), 0) + g_hunt_want[RB_FACTION_INS] : 0;
+	new msrOut = max(get_pcvar_num(g_cv_msr_count), 0), insOut = max(get_pcvar_num(g_cv_ins_count), 0);
+	towns_rule(msrOut, insOut);
+	new msr = teams_on() ? msrOut + g_hunt_want[RB_FACTION_MSR] : 0;
+	new ins = teams_on() ? insOut + g_hunt_want[RB_FACTION_INS] : 0;
 	new left = room;
 	while (left > 0 && (want[RB_FACTION_MSR] < msr || want[RB_FACTION_INS] < ins))
 	{
@@ -2610,7 +2753,7 @@ bool:place_citizen(id)
 	pev(id, pev_origin, at);
 	new here = district_at(at);
 
-	new counts[RB_DISTRICTS_MAX];
+	new counts[RB_DISTRICTS_MAX], tcounts[RB_DISTRICTS_MAX], bool:spread = spread_on();
 	for (new c = 1; c <= g_maxplayers; c++)
 	{
 		if (c == id || !g_citizen[c] || !is_user_alive(c))
@@ -2623,16 +2766,43 @@ bool:place_citizen(id)
 		if (d >= 0)
 		{
 			counts[d]++;
+			if (is_citizen(c))
+			{
+				tcounts[g_district_town[d]]++;
+			}
 		}
 	}
 
-	// the emptiest district that is not this one, ties broken at random
+	// SPREAD: the town with the fewest citizens first, ties broken at random
+	new town = -1, others = g_district_count;
+	if (spread)
+	{
+		new first = random_num(0, g_spread_towns - 1);
+		for (new k = 0; k < g_spread_towns; k++)
+		{
+			new t = (first + k) % g_spread_towns;
+			if (spread_town_has_spots(t) && (town < 0 || tcounts[t] < tcounts[town]))
+			{
+				town = t;
+			}
+		}
+		others = 0;
+		for (new d = 0; d < g_district_count; d++)
+		{
+			if (g_district_town[d] == town && g_district_spots[d] > 0)
+			{
+				others++;
+			}
+		}
+	}
+
+	// the emptiest district that is not this one (of that town), ties broken at random
 	new target = -1;
 	new start = random_num(0, g_district_count - 1);
 	for (new k = 0; k < g_district_count; k++)
 	{
 		new d = (start + k) % g_district_count;
-		if ((d == here && g_district_count > 1) || g_district_spots[d] < 1)
+		if ((d == here && others > 1) || g_district_spots[d] < 1 || (town >= 0 && g_district_town[d] != town))
 		{
 			continue;
 		}
@@ -2708,6 +2878,10 @@ bool:place_at_spawn(id)
 
 bool:spot_clear(const Float:spot[3], skip, bool:unseen)
 {
+	if (footing_on() && spot_wet(spot))
+	{
+		return false;
+	}
 	new Float:o[3];
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
@@ -2774,6 +2948,100 @@ dress(id)
 	if (arm)
 	{
 		make_insurgent(id);
+	}
+}
+
+/*
+ * FOOTING AND SPREAD (above), once a second while citizens run: a bot of ours in water up to its waist for RB_WET_SECS seconds, out of
+ * every player's sight, is put elsewhere as a stuck one is; every RB_SPREAD_EVERY seconds one citizen of the fullest town goes to the
+ * emptiest when the two are two or more apart.
+ */
+spread_tick()
+{
+	if (footing_on())
+	{
+		for (new id = 1; id <= g_maxplayers; id++)
+		{
+			if (!g_citizen[id] || !is_user_alive(id) || g_follow[id] || g_hunts[id] || g_place_at[id] > 0.0 || pev(id, pev_waterlevel) < 2)
+			{
+				g_wet_for[id] = 0;
+				continue;
+			}
+			if (++g_wet_for[id] < RB_WET_SECS || seen_by_person(id))
+			{
+				continue;
+			}
+			g_wet_for[id] = 0;
+			if (place_siege(id) || place_faction(id) || place_citizen(id) || place_at_spawn(id))
+			{
+				g_n_dried++;
+				if (get_pcvar_num(g_cv_debug))
+				{
+					log_amx("[ROAMBOTS] bot %d stood in deep water: moved elsewhere.", id);
+				}
+			}
+		}
+	}
+	if (!spread_on() || g_spread_towns < 2 || get_gametime() < g_spread_next || insurgency() || siege_fight())
+	{
+		return;
+	}
+	g_spread_next = get_gametime() + RB_SPREAD_EVERY;
+	new counts[RB_DISTRICTS_MAX], Float:o[3];
+	for (new c = 1; c <= g_maxplayers; c++)
+	{
+		if (!is_citizen(c) || !is_user_alive(c))
+		{
+			continue;
+		}
+		pev(c, pev_origin, o);
+		new d = district_at(o);
+		if (d >= 0)
+		{
+			counts[g_district_town[d]]++;
+		}
+	}
+	new most = -1, least = -1;
+	for (new t = 0; t < g_spread_towns; t++)
+	{
+		if (!spread_town_has_spots(t))
+		{
+			continue;
+		}
+		if (most < 0 || counts[t] > counts[most])
+		{
+			most = t;
+		}
+		if (least < 0 || counts[t] < counts[least])
+		{
+			least = t;
+		}
+	}
+	if (most < 0 || counts[most] - counts[least] < 2)
+	{
+		return;
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_citizen(id) || !is_user_alive(id) || g_talk_with[id] || g_heed_with[id] || g_target[id] || g_follow[id] || g_hunts[id] || g_place_at[id] > 0.0)
+		{
+			continue;
+		}
+		pev(id, pev_origin, o);
+		new d = district_at(o);
+		if (d < 0 || g_district_town[d] != most || seen_by_person(id))
+		{
+			continue;
+		}
+		if (place_citizen(id))
+		{
+			g_n_spread++;
+			if (get_pcvar_num(g_cv_debug))
+			{
+				log_amx("[ROAMBOTS] citizen %d moved from %s to spread the citizens over the towns.", id, g_spread_town[most]);
+			}
+		}
+		return;
 	}
 }
 
@@ -4733,6 +5001,8 @@ public cmd_status(id, level, cid)
 		g_n_unstick_asked, g_n_unstick_seen, g_n_unstuck, g_n_talks, g_n_murmurs, g_n_armed, g_n_disarmed,
 		task_exists(RB_TASK_PACE) ? "  (the insurgency's pace is running)" : "");
 	console_print(id, "  thrown guns left on the ground because TS had slowed them %d", g_n_left_slowed);
+	console_print(id, "  footing (arp_h9_npc_footing) %s, moved out of deep water %d; spread (arp_h9_npc_spread) %s over %d towns, moved %d",
+		footing_on() ? "on" : "off", g_n_dried, spread_on() ? "on" : "off", g_spread_towns, g_n_spread);
 	new tlist[256];
 	teams_text(tlist, charsmax(tlist));
 	console_print(id, "  team play: %s (arp_teamplay_on %d), TS's teams %s, citizens moved between teams %d, moves that did not take %d",
@@ -6102,6 +6372,12 @@ law_end(id, bool:hush = true)
  * comes arp_h9_hunters_again seconds later, while he still has five stars. The hunt ends when he dies, is cuffed or jailed, puts on a disguise,
  * leaves, or has fewer stars: its hunters are ordinary bots of their faction again, and those beyond its count leave the same way. Back at
  * five stars or on his feet he has arp_h9_hunters_wait seconds before the next hunt.
+ *
+ * MSSCRIPT'S SOLDIERS (Apollo RP's arp_h9_hunters_kind: 1 the bots alone, 2 msscript's soldiers alone, 3 both, arp_h9_hunters_ms_share percent of a
+ * wave to msscript). As a wave begins its share goes to ARP_H9Guards (H9Guards_Hunt), whose soldiers come from out of his sight; the bots are the
+ * rest. On a map without waypoints for RCBot the whole wave is msscript's unless the kind is 1. The wave is beaten when its bots and its soldiers
+ * are all gone (H9Guards_HuntLeft), and the hunt's end sends the soldiers away (H9Guards_HuntEnd). Without ARP_H9Guards, or with arp_h9_guards 0,
+ * the bots hunt alone.
  */
 
 /// How many hunters of a faction are after a player.
@@ -6113,6 +6389,49 @@ hunt_count(player, kind)
 		n += g_hunts[id] == player && g_faction[id] == kind ? 1 : 0;
 	}
 	return n;
+}
+
+/// How many of a wave of this size go to msscript's soldiers (MSSCRIPT'S SOLDIERS, above).
+hunt_ms_share(size)
+{
+	new kind = get_cvar_num("arp_h9_hunters_kind");
+	if (kind <= 1 || size <= 0)
+	{
+		return 0;
+	}
+	if (kind == 2 || !g_wpt_count)
+	{
+		return size;
+	}
+	return (size * clamp(get_cvar_num("arp_h9_hunters_ms_share"), 0, 100) + 50) / 100;
+}
+
+/// A public of ARP_H9Guards about a player and a side (H9Guards_Hunt with a count, H9Guards_HuntEnd, H9Guards_HuntLeft); 0 when it does not run.
+guards_call(const func[], player, side, count = -1)
+{
+	if (!plugin_runs("ARP_H9Guards.amxx") || callfunc_begin(func, "ARP_H9Guards.amxx") != 1)
+	{
+		return 0;
+	}
+	callfunc_push_int(player);
+	callfunc_push_int(side);
+	if (count >= 0)
+	{
+		callfunc_push_int(count);
+	}
+	return callfunc_end();
+}
+
+/// The wave of a faction for a player is beaten: he is told, and the next comes after arp_h9_hunters_again seconds.
+hunt_beaten(player, side)
+{
+	g_hunt_wave[player][side] = -1;
+	g_hunt_ms[player][side] = false;
+	g_hunt_next[player][side] = get_gametime() + get_cvar_float("arp_h9_hunters_again");
+	if (is_user_connected(player))
+	{
+		rb_banner(player, side == 0 ? "You have beaten the Republic's hunters. They will come for you again." : "You have beaten the Insurrection's hunters. They will come for you again.", 120, 255, 120);
+	}
 }
 
 /// Whether no living player has a line from his eyes to somebody who stands at a point: to his chest, his head and his feet, through glass too.
@@ -6341,6 +6660,11 @@ hunt_over(player, kind)
 		pairs_publish();
 		factions_publish();
 	}
+	if (player >= 1 && player < RB_SLOTS && (g_hunt_ms[player][0] || g_hunt_ms[player][1]))
+	{
+		guards_call("H9Guards_HuntEnd", player, 0);
+		g_hunt_ms[player][0] = g_hunt_ms[player][1] = false;
+	}
 }
 
 /// A hunter has died. The last of a wave: the wave is beaten, and the next comes after arp_h9_hunters_again seconds.
@@ -6349,14 +6673,10 @@ hunt_down(id)
 	new player = g_hunts[id], kind = g_faction[id], side = kind - RB_FACTION_MSR;
 	g_hunts[id] = 0;
 	g_n_hunt_killed++;
-	if (side >= 0 && side < 2 && player >= 1 && player <= g_maxplayers && g_hunt_wave[player][side] == 0 && !hunt_count(player, kind))
+	if (side >= 0 && side < 2 && player >= 1 && player <= g_maxplayers && g_hunt_wave[player][side] == 0 && !hunt_count(player, kind)
+		&& (!g_hunt_ms[player][side] || !guards_call("H9Guards_HuntLeft", player, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR)))
 	{
-		g_hunt_wave[player][side] = -1;
-		g_hunt_next[player][side] = get_gametime() + get_cvar_float("arp_h9_hunters_again");
-		if (is_user_connected(player))
-		{
-			rb_banner(player, kind == RB_FACTION_MSR ? "You have beaten the Republic's hunters. They will come for you again." : "You have beaten the Insurrection's hunters. They will come for you again.", 120, 255, 120);
-		}
+		hunt_beaten(player, side);
 	}
 	factions_publish();
 }
@@ -6411,11 +6731,28 @@ hunt_tick()
 			left -= want;
 			if (g_hunt_wave[p][side] < 0 && now >= g_hunt_next[p][side])
 			{
-				g_hunt_wave[p][side] = max(want - have, 0); // a wave begins
+				// a wave begins: msscript's share of it comes at once (MSSCRIPT'S SOLDIERS), the bots are the rest
+				new size = max(want - have, 0), ms = hunt_ms_share(size);
+				if (ms > 0 && !guards_call("H9Guards_Hunt", p, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR, ms))
+				{
+					ms = 0;
+				}
+				g_hunt_wave[p][side] = size - ms;
+				g_hunt_ms[p][side] = ms > 0;
 				g_hunt_told[p][side] = false;
+				if (ms > 0)
+				{
+					g_hunt_told[p][side] = true;
+					g_n_hunts++;
+					rb_banner(p, side ? "The Insurrection is hunting you. Its insurgents come until you are dead." : "The Middle Sea Republic is hunting you. Its Enforcers come until you are dead.", 255, 90, 90);
+				}
+			}
+			else if (g_hunt_ms[p][side] && g_hunt_wave[p][side] == 0 && !have && !guards_call("H9Guards_HuntLeft", p, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR))
+			{
+				hunt_beaten(p, side);
 			}
 			// the bots of a wave, and those of the next one a little before it, so that they have joined by then
-			g_hunt_want[kind] += g_hunt_wave[p][side] >= 0 ? g_hunt_wave[p][side] + have : (now >= g_hunt_next[p][side] - RB_HUNT_EARLY ? want : have);
+			g_hunt_want[kind] += g_hunt_wave[p][side] >= 0 ? g_hunt_wave[p][side] + have : (now >= g_hunt_next[p][side] - RB_HUNT_EARLY ? want - hunt_ms_share(want) : have);
 			if (!moved && g_hunt_wave[p][side] > 0 && now >= g_hunt_next[p][side])
 			{
 				moved = hunt_start(p, kind);

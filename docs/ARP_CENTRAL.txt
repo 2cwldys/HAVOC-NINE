@@ -102,6 +102,11 @@ What a player sees:
     database, or not and kept on this server only. It comes again when that changes, and says
     so when the connection is lost, or when the map isn't on the central list
     (arp_h9_central_notice 0: no banner).
+  - When the character's last session ended unsafely, a second banner after that one, in
+    orange, for 12 seconds, and the same in a chat line: "YOU LEFT UNSAFELY LAST TIME. Use
+    Disconnect and wait out the countdown: quitting the game or crashing can lose or bug your
+    character". Once for each unsafe end (arp_h9_central_unsafe_notice 0, the plugin's own
+    default: nobody is told; arp.cfg ships 1). Section 6 says what counts as unsafe.
   - A player of the web client is told once, when his character has come into play, that roleplay
     and adventure are made for the full game and that the other modes play in the browser (a banner
     and a chat line; arp_h9_webnote 0: nobody is told). The page marks its players with h9_web 1
@@ -111,7 +116,17 @@ What a player sees:
     text menu instead.
   - ts_character (or /characters) opens it again. Picking another character saves the
     one in play and lets it go first.
+  - Each character's figure there wears the player model it wore in the world when it was last
+    saved: its faction's model, a uniform, custom clothing, a player-made faction's model, or the
+    adventure's look; never a mech it piloted. The adventure plugin keeps it with the character, and
+    the database has it in the adventure part's summary ("look"). A character not seen in the world
+    since this came in wears its plain look until it has been.
   - After a map change the character in play is loaded again without asking.
+  - Where a character left a map is in its data as "spot:<map>", with the SHA-256 of the map's
+    file: the next time it comes into play on that map, on any server with that file, it comes
+    out there (arp_h9_logoff_spot; ARP_H9Gate). Places on other maps older than 7 days are
+    taken out at a save. With arp_h9_autospawn 1 the player is brought into play as soon as
+    the character he picks, or had in play, is loaded: no Fire to press.
   - A name and a gender are chosen when a character is made, and the gender stays.
 
 What a map does not know stays in the database as it is: an item it does not have, a job
@@ -433,13 +448,40 @@ A server that is shut down or crashes may not get its last save out. The charact
 then as it was at the save before, and free again within 180 seconds. Let the players
 leave before you stop a server.
 
+How the player left. The last save of a player who leaves says whether he left the clean
+way, and the database keeps a mark on the character when he did not. The next time the
+character is loaded, on any central server, he is told (section 3, the banners) and the
+mark is gone.
+
+  clean, no mark       Disconnect with the server's countdown (ARP_H9Logout,
+                       arp_h9_logout_wait); another character taken at the character screen,
+                       or "Leave the world"; an ordinary disconnect on a server without a
+                       countdown (arp_h9_logout_wait 0, ARP_H9Logout not running), or from a
+                       game that has no countdown
+  unsafe, a mark       his game went silent for 10 seconds or more before the server let him
+                       go (a crash, a lost connection: the timeout); he quit the game, typed
+                       disconnect, or joined another server without waiting out the countdown
+                       on a server that has one
+  nothing changes      a kick (an admin's, a ban's, the server's own); a map change; a server
+                       that is shut down or crashes; a ship or a leader that takes him to
+                       another server (that arrival is never told)
+
+The database marks a character as well when its server went on without the player, on the
+same map, and never let it go, so that its lease ran out (the player's last save never
+arrived). A server that stops marks nobody.
+
+Without a reason for a leave from Xash3D (AMX Mod X's client_disconnected says nothing on
+it), ARP_H9Central reads the command the engine runs as it drops the player: "disconnect"
+comes from his game, "kick" from the server. ARP_H9Logout calls H9Central_CleanExit (callfunc)
+just before its countdown lets him go.
+
 
 7. Before a release
 -------------------
 
   [ ] node --test test/arp.test.js test/arpships.test.js test/arpdeaths.test.js
       test/arpfactions.test.js test/arptravel.test.js test/arpspace.test.js
-      test/arpmaps.test.js test/arpbars.test.js passes
+      test/arpmaps.test.js test/arpbars.test.js test/arpexit.test.js passes
   [ ] backup made on the VPS, free disk space checked
   [ ] site delivered and started before any game server is updated
   [ ] central_debug connects (REMOTE) and shows the settings

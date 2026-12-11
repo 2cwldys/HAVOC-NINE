@@ -220,7 +220,7 @@ enum Kind
 	HUD,    // a panel that stays: makes room for a window, and for a menu that has no other, and goes back when it can
 	MENU,   // a panel that opens on the number keys: makes room for the others, and stays there until it closes
 	WINDOW, // a window with the mouse: finds its room when it opens, and then keeps still
-	NOTE    // comes and goes: nothing makes room for it
+	NOTE    // comes and goes: nothing makes room for it; it makes room, and goes back when it can
 };
 
 enum Grip
@@ -542,7 +542,7 @@ private:
 			if (MakesRoom(id, i))
 				taken[n++] = m_win[i].rest;
 		const bool free = Free(w.want, taken, n);
-		if (free && (fresh || again || w.kind == HUD || (!w.ox && !w.oy)))
+		if (free && (fresh || again || w.kind == HUD || w.kind == NOTE || (!w.ox && !w.oy)))
 		{
 			w.ox = w.oy = 0;
 			return;

@@ -668,8 +668,108 @@ void MSInv_TakeCell(CBasePlayer *pPlayer, int Cell, int Count)
 	if (g_pfnMSGearTake)
 		g_pfnMSGearTake(pPlayer, Was.Kind, Was.Roll, Was.State, min(Count, Was.Count));
 }
+// The quest that keeps what was equipped among Apollo RP's items while they are away (QUEST_EQUIP_AWAY)
+static msstring *AwayQuest(CBasePlayer *pPlayer, bool Make)
+{
+	for (int q = 0; q < pPlayer->m_Quests.size(); q++)
+		if (pPlayer->m_Quests[q].Name == QUEST_EQUIP_AWAY)
+			return &pPlayer->m_Quests[q].Data;
+	if (!Make)
+		return NULL;
+	quest_t Quest;
+	Quest.Name = QUEST_EQUIP_AWAY;
+	Quest.Data = "";
+	pPlayer->m_Quests.add(Quest);
+	return &pPlayer->m_Quests[pPlayer->m_Quests.size() - 1].Data;
+}
+// Its entries, place by place: what is kept for a place that has none keeps
+static void AwayRead(CBasePlayer *pPlayer, msstring Kept[MSSLOTS + 1])
+{
+	for (int e = 0; e <= MSSLOTS; e++)
+		Kept[e] = "";
+	msstring *pData = AwayQuest(pPlayer, false);
+	if (!pData)
+		return;
+	char sz[512];
+	_snprintf(sz, sizeof(sz) - 1, "%s", pData->c_str());
+	sz[sizeof(sz) - 1] = 0;
+	for (char *p = strtok(sz, " "); p; p = strtok(NULL, " "))
+	{
+		char *pEq = strchr(p, '=');
+		int e = pEq ? atoi(p) : -1;
+		if (e >= 0 && e <= MSSLOTS && pEq[1] && strchr(pEq + 1, '#'))
+			Kept[e] = pEq + 1;
+	}
+}
+msstring MSInv_Away(CBasePlayer *pPlayer, int Place, unsigned &Roll, unsigned &State)
+{
+	Roll = State = 0;
+	msstring Kept[MSSLOTS + 1];
+	AwayRead(pPlayer, Kept);
+	if (Place < 0 || Place > MSSLOTS || !Kept[Place].len())
+		return "";
+	char sz[96];
+	_snprintf(sz, sizeof(sz) - 1, "%s", Kept[Place].c_str());
+	sz[sizeof(sz) - 1] = 0;
+	char *pHash = strchr(sz, '#');
+	*pHash = 0;
+	char *pEnd = NULL;
+	Roll = (unsigned)strtoul(pHash + 1, &pEnd, 16);
+	State = pEnd && *pEnd == '-' ? (unsigned)strtoul(pEnd + 1, NULL, 16) & 255 : 0;
+	return sz;
+}
+void MSInv_AwayClear(CBasePlayer *pPlayer)
+{
+	if (msstring *pData = AwayQuest(pPlayer, false))
+		*pData = "";
+}
+msstring MSInv_EquipSig(CBasePlayer *pPlayer)
+{
+	msstring Sig;
+	for (int e = 0; e <= MSSLOTS; e++)
+	{
+		int Cell = e < MSSLOTS ? pPlayer->m_SlotCell[e] : pPlayer->m_WornCell;
+		if (!Valid(pPlayer, Cell) || pPlayer->m_Inventory[Cell].Count < 1)
+			continue;
+		char sz[96];
+		_snprintf(sz, sizeof(sz) - 1, "%d=%s#%x ", e, pPlayer->m_Inventory[Cell].Kind.c_str(), pPlayer->m_Inventory[Cell].Roll);
+		sz[sizeof(sz) - 1] = 0;
+		if (Sig.len() + strlen(sz) < MSSTRING_SIZE - 1)
+			Sig += sz;
+	}
+	return Sig;
+}
+
 void MSInv_DropShared(CBasePlayer *pPlayer)
 {
+	// what is equipped among them is kept, place by place, for when they are back
+	msstring Kept[MSSLOTS + 1];
+	AwayRead(pPlayer, Kept);
+	bool Any = false;
+	for (int e = 0; e <= MSSLOTS; e++)
+	{
+		int Cell = e < MSSLOTS ? pPlayer->m_SlotCell[e] : pPlayer->m_WornCell;
+		if (!Valid(pPlayer, Cell) || pPlayer->m_Inventory[Cell].Count < 1 || pPlayer->m_Inventory[Cell].Shared < 1)
+			continue;
+		char sz[96];
+		_snprintf(sz, sizeof(sz) - 1, "%s#%x-%x", pPlayer->m_Inventory[Cell].Kind.c_str(), pPlayer->m_Inventory[Cell].Roll, pPlayer->m_Inventory[Cell].State & 255);
+		sz[sizeof(sz) - 1] = 0;
+		Kept[e] = sz;
+		Any = true;
+	}
+	if (Any)
+	{
+		msstring Data;
+		for (int e = 0; e <= MSSLOTS; e++)
+			if (Kept[e].len() && Data.len() + Kept[e].len() + 4 < MSSTRING_SIZE - 1) // a quest's data is an msstring
+			{
+				char sz[8];
+				_snprintf(sz, sizeof(sz) - 1, "%d=", e);
+				sz[sizeof(sz) - 1] = 0;
+				Data += (Data.len() ? msstring(" ") : msstring("")) + sz + Kept[e].c_str();
+			}
+		*AwayQuest(pPlayer, true) = Data;
+	}
 	for (int i = 0; i < (int)pPlayer->m_Inventory.size(); i++)
 		if (pPlayer->m_Inventory[i].Count > 0 && pPlayer->m_Inventory[i].Shared > 0)
 			MSInv_LowerCell(pPlayer, i, pPlayer->m_Inventory[i].Shared);

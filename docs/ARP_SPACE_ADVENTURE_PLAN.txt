@@ -512,7 +512,7 @@ The world
   BUILT     Rifles train Primaries, pistols Sidearms. Only local chat is heard by the scripts and shown
             over the head, not OOC (U).
   BUILT     Admins place monsters (msscript_monster_place); players in noclip are invisible.
-  BUILT     Martial Arts levels open the kicks and throws one after the other, on adventure maps.
+  BUILT     Martial Arts levels open the kicks and throws one after the other, on adventure and roleplay maps.
   BUILT     Starport: sign, lights and pillars, barrels, a gate in the sky over each bay, clearer glass.
             Its blast door is open public property.
   BUILT     The cash machines are solid. Port NPCs are reached over their counter.

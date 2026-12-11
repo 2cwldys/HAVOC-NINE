@@ -153,9 +153,14 @@ H9Inv, server to client; the first byte is the op
               long bank; string name (the player's); string job (or "").  Sent when the window is asked for (h9inv open, /items) and again, whole,
               when the cells shown or the flags change (a changed arp_h9_credits, a player over his limit): the cells, the catalog and the reserve
               are sent again after it.
-  2 CATALOG   byte 2; byte n; n of { short item; short stack limit; byte 0; string name }.  The kinds the client has to draw cells with: item numbers
+  2 CATALOG   byte 2; byte n; n of { short item; short stack limit; byte flags; string name }.  The kinds the client has to draw cells with: item numbers
               are ARP's, by registration order, not stable across a restart, which is why the name always comes with them. Sent before the SLOTS
               that use a kind, as many entries as fit in a message, and again after every OPEN.
+              flags: bits 0 to 3 what is mounted on a gun of the gear, 1 silencer, 2 laser sight, 4 flashlight, 8 scope (the low digit of the state in its
+              key: ARP_Inventory's gear_attach; msscript's own window on an adventure map writes it for a rolled copy, whose entry is its own, and 0 for a
+              plain kind's entry, which its copies share); 0 for every other item. Bits 4 to 7 are 0. The window draws a tiny icon for each bit down the
+              left edge of the tile (sprites\h9_attach.spr) and names them in the panel of the selected item; an entry whose flags change drops the
+              description the client kept for it. A client before this reads the byte and ignores it; a server before it sends 0.
   3 SLOTS     byte 3; short first cell; byte count (at most 40); count of { short item; short count } (item 0, count 0: an empty cell). After an OPEN
               the cells 0 to shown - 1, in chunks of 40; while the window is open only the cells that changed, a run of them in a message.
   4 MONEY     byte 4; long wallet; long bank. When either changed while the window is open, at most four a second.
@@ -186,6 +191,7 @@ the rest dropped without a word; every argument is checked; a command that is no
   x money <amount>             the money offered, 0 to the wallet (never the bank); it replaces the amount before
   x seal | unseal              agree to the exchange as it stands, or take the agreement back
   s take <cell> <n>            take n of a cell of the searched player's grid into the searcher's inventory (section 9)
+  s move <from> <to>           inside a container that things go into, from one of its cells to another (section 9)
   s close                      close the search window
 
 H9Trade, server to client; the first byte is the op. Sent only to a game that has the window: a player whose game has none is never invited and
@@ -214,7 +220,10 @@ stays under 188 bytes.
   2 HEAD      byte 2; byte level; short power; byte class (255: none); string class name.  For the title; sent on open and when one changes.
   3 KINDS     byte 3; byte n; n times {short item; byte tier (0 plain, 1 Worn ... 5 Singular); string picture name}.  After each CATALOG, for its items.
   4 MARKS     byte 4; short first cell; byte count; count times byte flags (1 wielded, in any weapon slot; 2 worn).  After each SLOTS, and when
-              what is equipped changes elsewhere.
+              what is equipped changes elsewhere. A marked tile has the word WIELDED or WORN (or its letter, E or W) in its top left corner and, under it,
+              at the top of its left edge, a check mark (the fifth frame of sprites\h9_attach.spr), above the gun's attachment icons; a cell emptied by
+              SLOTS loses its marks. ARP_Inventory marks WORN, too, the uniform its player wears (ARP_Uniforms' H9_UniformWornItem, looked at
+              twice a second while the one inventory runs).
   5 DETAIL    byte 5; short item; byte tier; short rating; byte n; n times string stat ("+7% damage").  The answer to h9inv info for a rolled item,
               before its DESC.
   6 PERK      byte 6; short item; byte index; string name; string what it does.  One for each perk of the item, after its DETAIL.
@@ -421,7 +430,7 @@ arp_h9_vgui turned off), 6 the map is changing or arp_h9_search was turned off. 
 from a free player.
 
 H9Search, server to client, registered like H9Inv and sent only to a game that says 8; the first byte is the op
-  1 OPEN      byte 1; byte flags (bit 0 his cells are over capacity, bit 1 a dead player's body, section 11, bit 2 a container that things go into as well, bit 3 "h9inv s all" is known; the others are 0); short cells (the length of his grid); string name (his, at most 32)
+  1 OPEN      byte 1; byte flags (bit 0 his cells are over capacity, bit 1 a dead player's body, section 11, bit 2 a container that things go into as well, bit 3 "h9inv s all" is known, bit 4 "h9inv s move" is known; the others are 0); short cells (the length of his grid); string name (his, at most 32)
   2 SLOTS     byte 2; short first cell; byte count (at most 40); count of { short item; short count }: the layout of H9Inv SLOTS, here his cells (item 0: an empty cell)
   3 CLOSE     byte 3; byte reason (above)
   4 NOTE      byte 4; byte level (0 plain, 1 warning); string text (at most 120): a line for the search window's status row, not printed to the chat as well
@@ -429,8 +438,16 @@ H9Search, server to client, registered like H9Inv and sent only to a game that s
               sent after the snapshot and again whenever his wallet changes (looked at every second and after a take). A game that has not been sent it has no money row.
   The command "h9inv s all" (TAKE ALL) takes every item that fits, and of a body or a trash can the money too; of a player in handcuffs the items alone. Quest items stay. One NOTE says
   how much it was, and whether something did not fit. A server that knows the command sets bit 3 of OPEN's flags, and the window has the button only then.
+  The command "h9inv s move <from> <to>" moves a stack from one cell of the searched container to another (bit 4 of OPEN's flags says it is known): the
+  homes' storage, the bank's, the trash cans and a ship's hold and crates keep the cells; a body's or a chest's window in an adventure (msscript) moves
+  it onto an empty cell, joins it to the same plain kind, or trades places, and another player's boss piece neither moves nor is moved onto.
   The command "h9inv s money <n>" takes min(n, his wallet) from his wallet into the searcher's (n at least 1; the same range and ending rules as a take of a cell; the answer is a
   MONEY and a NOTE, he is told in chat, and one log line says who took what from whom).
+  The command "h9inv s move <from> <to>" moves inside a container that things go into (bit 2), as MOVE does in his own grid: an empty cell takes the whole cell, a
+  cell of the same kind as much as fits ("That stack is full."), another kind swaps. Nothing goes in or out. The plugin whose container it is is asked first (the
+  forward ARP_BoxMove, include\ApolloRP_H9Box.inc) and keeps the new layout as it keeps a take or a put: a home's storage and a ship's hold and crates write
+  both cells in one step, the bank storage lays its kinds out in that order when it opens again, a trash can keeps it until it is filled again. A server that
+  knows the command sets bit 4 of OPEN's flags (for such a container only), and the window drags a cell of the container onto another only then.
 The layouts are those of the contract in DESIGN-M5.md, section 2; the strings, the 188 bytes and the 11 messages in a frame are as for H9Inv. The order when a
 search opens: his own H9Inv messages (when his window was not open), H9Search OPEN, the H9Inv CATALOG entries the client lacks, H9Search SLOTS. With no search
 open, h9inv s take is answered by an H9Inv NOTE "You are not searching anyone.".
@@ -566,7 +583,16 @@ database (or central) keeps them. With 0 (stock) the adventure keeps its gear to
 
 GEAR. An item of the adventure is known by its key: the name of its script, # and its roll in hex, and behind a - what has become of it: gun_m4#8f3a21bc-30. The last part is
 its state: the lowest digit the attachments (1 silencer, 2 laser, 4 flashlight, 8 scope), the digits above it the wear, 0 (new) to f (broken). No two rolled items share a key, so each has a cell of
-its own. USE equips it or puts it away; the window marks what is wielded and worn, and shows the grade, the perks and the condition.
+its own. USE equips it or puts it away; the window marks what is wielded and worn (the word in the tile's corner and a check mark under it, section 5's MARKS),
+and shows the grade, the perks and the condition.
+
+WHAT IS EQUIPPED STAYS EQUIPPED: the weapons in their slots and the armour worn come back equipped after a logoff and a rejoin, a map change and a restart. They are kept
+in the character's own file (msscript\save, the item's location bits; inventory.cpp MSInv_WriteSave) or, for a central character, in its adventure part, and a change
+of what is equipped is saved two seconds after it (msscript's equip.cpp SaveThink: the character's file, and arp_h9_gear_save, which has Apollo RP save the character,
+its adventure part going to the central database with that save), not only at the next of the two-minute (msscript) and 30-second (Apollo RP) saves. When the items
+are away from the cells as a character loads (a map without the one inventory, or a central character loaded before Apollo RP's gear is on there: MSInv_DropShared),
+what was equipped among them is kept with the character (the quest H9EQUIP) and equipped again when they are back (gearshare.cpp's join). msscript's
+test\persist.mjs checks it.
 
 APOLLO RP'S WEAPONS BECOME GEAR. A weapon item bought in a shop (Colt M4A1) turns into gear when it is used: the grade Sound, as new, with the attachments chosen in the
 menu. From then on it is the same thing in both modes. On a roleplay map the blades of Apollo RP stay TS's own, which can be thrown; on an adventure map they are gear too.
@@ -577,6 +603,16 @@ TS's, and so does a gun for which the inventory or the weapon slots have no room
 
 THE DROP KEY (T) on a roleplay map drops the gun in hand as its item: out of the hands and out of the inventory in one step, as a drop in the window does. On an adventure map it does not drop
 an equipped gun; drop it in the inventory.
+
+ATTACHMENTS. What is mounted on a gun is the item's. The gun comes into the hands with it, and what /attachment (h9_attachments) puts on or takes off the weapon in
+hand goes into the item while it is held and as it leaves the hands, so the gun keeps it when it is put away, dropped, traded, stored or searched, and after a death, a
+reconnect or a map change (its key turns, as with wear). What TS mounts by itself (the AUG's and the Barrett's scope, the MP5SD's and the Ruger's silencer, the laser rifle's
+scope) is never the item's. The description begins with it ("With silencer, scope."), the window draws a tiny icon for each down the left edge of the gun's tile
+(sprites\h9_attach.spr: silencer, laser sight, flashlight, scope; CATALOG's flags, section 5) and the panel of the selected item has a line "ATTACHMENTS: Silencer, Scope".
+Two guns that TS holds as a pair are one weapon to it: what is put on the pair goes onto both items, and what is taken off leaves both. On a roleplay map each attachment
+put on costs arp_h9_attach_price credits from the wallet (ARP_TS; 150 in the shipped arp.cfg, plugin default 0: free); taking one off is free, a wallet that holds less
+is refused with the price and what it holds, and a change the game refused is not paid for. The attachment menu of a weapon bought in a shop is its purchase and costs
+nothing more. On an adventure map without Apollo RP msscript's own window does the same for a rolled gun; a plain gun's entry is its kind's, shared, and has no icons.
 
 CONDITION. A weapon wears as it is used: msscript_wear (100) is how many full clips it fires from new to broken; 0 turns wear off. Down to 50% it is as good as new; below that its
 damage falls, to half for a broken one. Armour wears as it is hit. The item Repair Kit (USE) mends the weapon in hand, or the most worn of what is equipped, by
@@ -600,7 +636,15 @@ The item is made when the shop is read (arp_h9_gear 1; without it the log says t
 they are the rounds a gun naming them is fed from; a gun that is fed from them reloads from the count, so a purchase is that many rounds in the reserve.
 Primary Ammo is not sold: primary guns never run out there.
 
-SALES. A salesman who buys a weapon buys the gear it became too, for the same price, less for a worn one (a broken one brings a fifth).
+SALES. A salesman who buys a weapon buys the gear it became too, for that weapon's price times what the piece is worth, then his own price as for anything:
+its rating's factor, 1 at a plain item's rating of 80 and 1/160 more or less for each point above or below it, from 0.6 to 2.2 (a Worn piece of rating 40 brings
+0.75, a Fine one of 120 1.25, a Singular one of 240 2.0), times its condition's, 1 as new and less for each step of wear, a fifth for a broken one. msscript
+works it out (msscript_gear_worth, msscript\src\plugin\salecalc.h); without msscript the condition alone counts.
+
+BODIES AND CHESTS ON AN ADVENTURE MAP hold rolled gear as it is: a killed monster's rolled piece goes into its body, and the search window shows and gives it
+with its grade, perks and condition (a cell of its own). It falls to the ground only when the body cannot hold it. A strike boss's pieces are
+each their player's alone with msscript_boss_loot 1 (the default): another player sees an empty cell and cannot take it, also off the ground, until
+its player has left the server; 0 shares them.
 
 DEATH. On a roleplay map gear is left in the body with everything else (section 11). On an adventure map a death takes nothing, unless central's permanent death is on
 (docs\ARP_CENTRAL.txt).
@@ -621,11 +665,19 @@ without the window has a menu. An ATM needs the ATM Card, for this as for the mo
                     leaves it alone.
   Its size          arp_h9_vault_slots, 32 cells, with the stack sizes of the inventory. Made
                     smaller, it still shows and gives back everything that is in it.
+  Where it lies     arp_h9_vault_cells 1 (arp.cfg): every stack stays on the cell it was put
+                    or dragged to, after a reconnect, a restart and on another central server.
+                    What the kept cells do not hold (an admin changed a count) goes onto the
+                    first free cells. 0: the kinds are laid out one after another each time
+                    it opens, in the order of the last move.
   What goes in      everything but quest items. Weapons keep their rounds, attachments and condition.
   An item this      map does not have stays in it, is not shown, and is there again where it exists.
 
 Where it is kept: with a central character (docs\ARP_CENTRAL.txt) in the central database, as the
 container "bank" of that character, written in one step with the inventory; permanent death takes
 it with the character. Else in the table arp_h9_vault of ARP's own database, by the character's key.
+The cells (arp_h9_vault_cells 1) go with the counts: the central container's cells (h9web
+migration 37), or the table arp_h9_vault_cells. They only place the items; the counts decide what
+is in it.
 
 arp_h9_vault_list in the server's console lists the storages of the players who are here.

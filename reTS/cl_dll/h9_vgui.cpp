@@ -15,6 +15,8 @@
 #include "vgui_H9Panel.h"
 #include "h9_theme.h" // the colour the player gives the panels: h9theme::Init makes the cvars
 #include "h9_windows.h" // where the panels lie: H9Win_Init makes cl_h9_windows
+#include "h9_minimize.h" // a menu's "_": minimized, and its tab at the top brings it back; its "^": rolled up
+#include "h9_arphud.h" // H9ArpHud_RollClick: the "^" of the ARP HUD panels
 #include "triangleapi.h" // WorldToScreen: a mark's place on the screen
 
 #include <string.h>
@@ -22,6 +24,9 @@
 #include <math.h>
 
 extern Vector v_origin, v_angles; // view.cpp: the view of this frame
+void IN_GetMousePos(int* mx, int* my);
+extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
+void H9Vgui_MinRegister(); // below: the menu is a kind of minimized window (h9_minimize.h)
 
 namespace
 {
@@ -57,6 +62,9 @@ struct Twin
 };
 Twin s_Pending;      // the TWIN waiting for its ShowMenu
 bool s_bSkinned;     // a menu panel stands for CHudMenu's menu now
+bool s_bMenuMin;     // that menu is minimized (h9_minimize.h): hidden, its number keys the weapons', CHudMenu's menu kept for when it comes back
+bool s_bMenuRolled;  // it is rolled up to its title's row: shown, its number keys the weapons' until it is rolled down
+int s_iMinButtons;   // the mouse buttons as H9Vgui_MinClick last saw them
 int s_iMenuOrder;    // when it opened, so ESC closes the newest thing
 int s_iMenuWin = -1; // H9Win_Add
 int s_iMenuX, s_iMenuY; // the menu panel's own place
@@ -866,6 +874,9 @@ void CloseAll(bool forgetMenus = true)
 	s_bLookDots = false;
 	s_flLookAt = -100.0f;
 	s_bSkinned = false;
+	s_bMenuRolled = false;
+	if (s_pMenuPanel)
+		s_pMenuPanel->SetRolled(false);
 	s_Pending.valid = false;
 	for (H9NoticeDef& n : s_Notices)
 		n.used = false;
@@ -1031,8 +1042,20 @@ void Frame()
 	const bool board = gViewPort->IsScoreBoardVisible();
 	const bool shown = Enabled() && hud && !board;
 
-	// The menu: up while CHudMenu still has the menu it stands for.
-	if (s_bSkinned && !gHUD.m_Menu.m_fMenuDisplayed)
+	// The menu: up while CHudMenu still has the menu it stands for. A minimized one goes off the strip when its time runs out, as
+	// CHudMenu's own would.
+	// A rolled-up one goes when its time runs out as well.
+	if ((s_bMenuMin || s_bMenuRolled) && gHUD.m_Menu.m_flShutoffTime > 0 && gHUD.m_Menu.m_flShutoffTime <= gHUD.m_flTime)
+	{
+		if (s_bMenuRolled && !s_bMenuMin)
+			s_bSkinned = false;
+		s_bMenuMin = false;
+		s_bMenuRolled = false;
+		s_pMenuPanel->SetRolled(false);
+		H9Min_GoneKind(h9min::MENU);
+	}
+	H9Min_Frame();
+	if (s_bSkinned && !gHUD.m_Menu.m_fMenuDisplayed && !s_bMenuRolled)
 		s_bSkinned = false;
 	if (s_bSkinned && resized)
 	{
@@ -1048,6 +1071,14 @@ void Frame()
 		s_pMenuPanel->setPos(x, y);
 	}
 	s_pMenuPanel->setVisible(shown && s_bSkinned);
+	if (shown && s_bSkinned)
+	{
+		int mx = 0, my = 0, px = 0, py = 0, x0, y0, x1, y1;
+		IN_GetMousePos(&mx, &my);
+		s_pMenuPanel->getPos(px, py);
+		s_pMenuPanel->SetMinHot(g_iVisibleMouse && s_pMenuPanel->MinBox(x0, y0, x1, y1) && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1);
+		s_pMenuPanel->SetRollHot(g_iVisibleMouse && s_pMenuPanel->RollBox(x0, y0, x1, y1) && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1);
+	}
 
 	// The notices: gone when faded; the ones at the top stack from the top of the safe area, the
 	// statuses first, then the rest, oldest first.
@@ -1388,6 +1419,8 @@ void H9Vgui_Init()
 {
 	if (s_bInited)
 		return;
+	H9Min_Init();
+	H9Vgui_MinRegister();
 	s_bInited = true;
 	s_cvEnabled = CVAR_CREATE("cl_h9_vgui", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("cl_h9_vgui_scale", "1", FCVAR_ARCHIVE);
@@ -1436,6 +1469,12 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 	const bool pending = s_Pending.valid && gHUD.m_flTime - s_Pending.at < 2.0f && gHUD.m_flTime >= s_Pending.at;
 	s_Pending.valid = false;
 	s_bSkinned = false;
+	// a new menu takes the place of one that was minimized or rolled up: that one is gone, and this one is shown whole
+	s_bMenuMin = false;
+	s_bMenuRolled = false;
+	if (s_pMenuPanel)
+		s_pMenuPanel->SetRolled(false);
+	H9Min_GoneKind(h9min::MENU);
 	if (!pending || !Enabled() || !text || (keys & 0x3FF) != s_Pending.keys || Crc16(text) != s_Pending.crc)
 		return false;
 	const H9MenuDef* m = FindMenu(s_Pending.id);
@@ -1446,12 +1485,139 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 	s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
 	s_bSkinned = true;
 	s_iMenuOrder = NextOrder();
+	H9Min_Opened(h9min::MENU, "");
 	return true;
 }
 
 void H9Vgui_MenuGone()
 {
 	s_bSkinned = false;
+	s_bMenuMin = false;
+	s_bMenuRolled = false;
+	if (s_pMenuPanel)
+		s_pMenuPanel->SetRolled(false);
+	H9Min_GoneKind(h9min::MENU);
+}
+
+// ---- a minimized or rolled-up menu (h9_minimize.h) -------------------------------------------------------------------------------------
+// Minimized, the panel and CHudMenu's menu are put away as ESC puts them, but the menu is kept: shown again, its number keys answer it
+// again. Rolled up, the panel is its title's row alone and CHudMenu's menu is put away the same way, so the number keys are the weapons'
+// (h9min::MenuTakesKeys); rolled down, they answer it again. The server is told nothing either way.
+namespace
+{
+// CHudMenu's menu answers its number keys, or not
+void MenuKeys(bool take)
+{
+	gHUD.m_Menu.m_fMenuDisplayed = take;
+	if (take)
+		gHUD.m_Menu.m_iFlags |= HUD_ACTIVE;
+	else
+		gHUD.m_Menu.m_iFlags &= ~HUD_ACTIVE;
+}
+
+bool MenuTimeUp()
+{
+	return gHUD.m_Menu.m_flShutoffTime > 0 && gHUD.m_Menu.m_flShutoffTime <= gHUD.m_flTime;
+}
+
+void MenuMinShow(const char* id, bool shown)
+{
+	if (!shown)
+	{
+		if (!s_bSkinned || (!gHUD.m_Menu.m_fMenuDisplayed && !s_bMenuRolled))
+			return;
+		s_bMenuMin = true;
+		s_bSkinned = false;
+		MenuKeys(false);
+		return;
+	}
+	if (!s_bMenuMin)
+		return;
+	s_bMenuMin = false;
+	if (MenuTimeUp())
+	{
+		// its time ran out meanwhile
+		s_bMenuRolled = false;
+		if (s_pMenuPanel)
+			s_pMenuPanel->SetRolled(false);
+		return;
+	}
+	MenuKeys(h9min::MenuTakesKeys(true, s_bMenuRolled, false));
+	s_bSkinned = true;
+	s_iMenuOrder = NextOrder();
+}
+
+bool MenuMinUp(const char* id)
+{
+	return s_bSkinned && (gHUD.m_Menu.m_fMenuDisplayed || s_bMenuRolled) && Enabled();
+}
+
+const char* MenuMinTitle(const char* id)
+{
+	return s_Twinned.title[0] ? s_Twinned.title : "Menu";
+}
+
+bool MenuRolled(const char* id)
+{
+	return s_bMenuRolled;
+}
+
+void MenuRoll(const char* id, bool rolled)
+{
+	if (rolled == s_bMenuRolled || !s_bSkinned || !s_pMenuPanel)
+		return;
+	if (rolled && !gHUD.m_Menu.m_fMenuDisplayed)
+		return;
+	s_bMenuRolled = rolled;
+	s_pMenuPanel->SetRolled(rolled);
+	if (!rolled && MenuTimeUp())
+	{
+		s_bSkinned = false; // its time ran out while it was rolled up
+		return;
+	}
+	MenuKeys(h9min::MenuTakesKeys(true, rolled, false));
+}
+
+// The point is on a box of the menu panel
+bool OnBox(bool have, int x0, int y0, int x1, int y1, int mx, int my)
+{
+	int px = 0, py = 0;
+	s_pMenuPanel->getPos(px, py);
+	return have && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1;
+}
+} // namespace
+
+void H9Vgui_MinRegister()
+{
+	const H9MinOwner menu = {MenuMinShow, MenuMinUp, MenuMinTitle, MenuRolled, MenuRoll};
+	H9Min_Register(h9min::MENU, menu);
+}
+
+bool H9Vgui_MinClick(int buttons)
+{
+	const bool press = (buttons & 1) && !(s_iMinButtons & 1);
+	s_iMinButtons = buttons;
+	if (!press)
+		return false;
+	int mx = 0, my = 0, x0, y0, x1, y1;
+	IN_GetMousePos(&mx, &my);
+	// the tabs of the minimized windows at the top of the screen
+	if (g_iVisibleMouse && H9Min_TabPress(mx, my))
+		return true;
+	if (s_bSkinned && s_pMenuPanel && s_pMenuPanel->isVisible())
+	{
+		bool have = s_pMenuPanel->RollBox(x0, y0, x1, y1);
+		if (OnBox(have, x0, y0, x1, y1, mx, my))
+		{
+			MenuRoll("", !s_bMenuRolled);
+			return true;
+		}
+		have = s_pMenuPanel->MinBox(x0, y0, x1, y1);
+		if (OnBox(have, x0, y0, x1, y1, mx, my))
+			return H9Min_Minimize(h9min::MENU, "");
+	}
+	// the "^" of the ARP HUD panels
+	return g_iVisibleMouse && H9ArpHud_RollClick(mx, my);
 }
 
 bool H9Vgui_MenuSkinned()
@@ -1475,9 +1641,9 @@ bool H9Vgui_KeyInput(bool down, int keynum)
 
 	// The newest open thing: the menu, or a server panel.
 	int best = -1, bestOrder = 0;
-	if (s_bSkinned && gHUD.m_Menu.m_fMenuDisplayed)
+	if (s_bSkinned && (gHUD.m_Menu.m_fMenuDisplayed || s_bMenuRolled))
 	{
-		best = H9V_MAX_PANELS; // the menu
+		best = H9V_MAX_PANELS; // the menu, rolled up or not
 		bestOrder = s_iMenuOrder;
 	}
 	for (int i = 0; i < H9V_MAX_PANELS; i++)
@@ -1496,6 +1662,8 @@ bool H9Vgui_KeyInput(bool down, int keynum)
 		// The menu goes, with the text menu under it: the number keys are the weapons' again. The
 		// server is told nothing; its menu runs out as an ignored text menu would.
 		s_bSkinned = false;
+		s_bMenuRolled = false;
+		s_pMenuPanel->SetRolled(false);
 		gHUD.m_Menu.m_fMenuDisplayed = false;
 		gHUD.m_Menu.m_iFlags &= ~HUD_ACTIVE;
 		return true;

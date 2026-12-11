@@ -81,6 +81,7 @@ target_sources(hl PRIVATE
 	ts_func_break.cpp
 	ts_gun.cpp
 	ts_mechrocket.cpp
+	h9_attach.cpp
 	h9_car.cpp
 	h9_ctxanim.cpp
 	h9_factions.cpp

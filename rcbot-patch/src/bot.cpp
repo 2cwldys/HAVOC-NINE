@@ -2896,6 +2896,9 @@ void CBot::SpawnInit(const bool bInit)
 
 	m_fUpdateVisiblesTime = 0.0f;
 	m_fMonsterHealth = 0.0f;
+	m_pSoldierHurt = nullptr; // a soldier's blow is answered in the life it hit (CHANGE 23)
+	m_iSoldierHurtSerial = 0;
+	m_fSoldierHurtTime = 0.0f;
 
 	// A roaming citizen's attacker is its attacker for this life only, and its count of where it
 	// has got to starts again with the next one (RoamThink, CHANGE 8).
@@ -5041,14 +5044,20 @@ static bool MonstersAbout()
 	return s_bAbout;
 }
 
-// Hurt since the last frame by a monster, or by what it threw: the bot turns to it, and its eyes do the rest (IsEnemy).
+// Hurt since the last frame by a monster, or by what it threw: the bot turns to it, and its eyes do the rest (IsEnemy). A soldier's
+// blow is noted first, whatever the monsters are (CHANGE 23).
 void CBot::MonsterThink()
 {
 	const float fBefore = m_fMonsterHealth;
 
 	m_fMonsterHealth = pev->health;
 
-	if (pev->health >= fBefore || m_pEnemy != nullptr || !MonstersAbout())
+	if (pev->health >= fBefore)
+		return;
+
+	SoldierNoteAttacker(pev->dmg_inflictor);
+
+	if (m_pEnemy != nullptr || !MonstersAbout())
 		return;
 
 	edict_t* pAttacker = pev->dmg_inflictor;
@@ -5058,6 +5067,170 @@ void CBot::MonsterThink()
 
 	if (EntityIsHostileMonster(pAttacker) && EntityIsAlive(pAttacker))
 		AddPriorityTask(CBotTask(BOT_TASK_FACE_EDICT, 0, pAttacker, 0, 1.0f));
+}
+
+// APOLLO RP'S SOLDIERS (CHANGE 23)
+//
+// The adventure plugin (msscript, guards.cpp) puts Apollo RP's soldiers into a roleplay map: guards at the posts of a town and hunters
+// sent after a wanted player. Each is a monster with "ms_guard" in its noise1 and its side in its team: 1 the Middle Sea Republic,
+// 2 the Insurrection, 3 the Proletarians, 100 and over a player-made faction. Its race is no enemy of players, so it carries no
+// ms_hostile mark (CHANGE 16). Which bots it shoots Apollo RP says in arp_h9_guard_foes, "<side>:<edict index>,<edict index>;..."
+// for each side. A soldier is a bot's enemy:
+//   - when it hurt the bot in the last SOLDIER_HURT_TIME seconds of this life, unless it is of the bot's own side; any bot, a citizen
+//     too, which fights no other soldier;
+//   - for a faction roamer (CHANGE 15), when the soldier's side 1 to 3 is among the sides the roamer is hostile to; a soldier of a
+//     player-made faction, whose number RCBot does not have (tsrp_roambots_sides gives the clients' sides, not the factions'), when
+//     arp_h9_guard_foes lists the roamer among the foes of the soldier's side;
+//   - never of a bot of its own side (1 to 3: the bot's side, RoamSide).
+// It is fought as a monster is: at the middle of its box (EntityOrigin), a citizen with the gun it holds.
+namespace
+{
+	constexpr float SOLDIER_HURT_TIME = 30.0f; // how long a bot fights the soldier that hurt it without being hurt again
+	constexpr int SOLDIER_SIDES = 32;          // the most sides arp_h9_guard_foes is read for
+
+	struct SoldierFoes
+	{
+		int iSides = 0;
+		int iSide[SOLDIER_SIDES] = {};
+		unsigned char bFoe[SOLDIER_SIDES][MAX_PLAYERS + 1] = {};
+	};
+
+	// arp_h9_guard_foes, read once a second: for each side, the clients its soldiers shoot
+	const SoldierFoes& SoldierFoesNow()
+	{
+		static float s_fNext = 0.0f;
+		static SoldierFoes s_Foes;
+
+		if (gpGlobals->time >= s_fNext || s_fNext > gpGlobals->time + 2.0f) // or a new map's clock
+		{
+			s_fNext = gpGlobals->time + 1.0f;
+			s_Foes = SoldierFoes();
+
+			const char* p = CVAR_GET_STRING("arp_h9_guard_foes");
+
+			while (p != nullptr && *p)
+			{
+				while (*p == ' ' || *p == ';')
+					p++;
+
+				if (!*p)
+					break;
+
+				char* pEnd = nullptr;
+				const long lSide = std::strtol(p, &pEnd, 10);
+				int iAt = -1;
+
+				p = pEnd;
+
+				if (*p == ':')
+				{
+					p++;
+
+					for (int i = 0; i < s_Foes.iSides && iAt < 0; i++)
+						if (s_Foes.iSide[i] == lSide)
+							iAt = i;
+
+					if (iAt < 0 && lSide > 0 && s_Foes.iSides < SOLDIER_SIDES)
+					{
+						iAt = s_Foes.iSides++;
+						s_Foes.iSide[iAt] = static_cast<int>(lSide);
+					}
+				}
+
+				while (*p && *p != ';')
+				{
+					const long lFoe = std::strtol(p, &pEnd, 10);
+
+					if (pEnd == p)
+					{
+						p++;
+						continue;
+					}
+
+					p = pEnd;
+
+					if (iAt >= 0 && lFoe >= 1 && lFoe <= MAX_PLAYERS)
+						s_Foes.bFoe[iAt][lFoe] = 1;
+				}
+			}
+		}
+
+		return s_Foes;
+	}
+
+	// Whether the soldiers of a side shoot this client (arp_h9_guard_foes)
+	bool SoldierShoots(const int iSide, const edict_t* pClient)
+	{
+		const SoldierFoes& foes = SoldierFoesNow();
+		const int iSlot = ENTINDEX(const_cast<edict_t*>(pClient));
+
+		for (int i = 0; i < foes.iSides; i++)
+			if (foes.iSide[i] == iSide)
+				return iSlot >= 1 && iSlot <= MAX_PLAYERS && foes.bFoe[i][iSlot] != 0;
+
+		return false;
+	}
+}
+
+// Whether a soldier is of this bot's side: a soldier of the Middle Sea Republic, the Insurrection or the Proletarians and a bot whose
+// side (its team, RoamSide) is the same
+bool CBot::SoldierOwnSide(const edict_t* pSoldier) const
+{
+	const int iSide = pSoldier->v.team;
+
+	return iSide >= 1 && iSide <= 3 && RoamSide(m_pEdict) == iSide;
+}
+
+// The soldier that hurt it, or the soldier behind what hurt it, becomes the one it fights back; one not fighting yet turns to it.
+void CBot::SoldierNoteAttacker(edict_t* pInflictor)
+{
+	edict_t* pSoldier = pInflictor;
+
+	if (pSoldier != nullptr && !EntityIsSoldier(pSoldier))
+		pSoldier = pSoldier->v.owner;
+
+	if (pSoldier == nullptr || FNullEnt(pSoldier) || !EntityIsSoldier(pSoldier) || !EntityIsAlive(pSoldier) || SoldierOwnSide(pSoldier))
+		return;
+
+	if (pSoldier != SoldierAttacker() && m_pEnemy == nullptr)
+		AddPriorityTask(CBotTask(BOT_TASK_FACE_EDICT, 0, pSoldier, 0, 1.0f));
+
+	m_pSoldierHurt = pSoldier;
+	m_iSoldierHurtSerial = pSoldier->serialnumber;
+	m_fSoldierHurtTime = gpGlobals->time;
+}
+
+// The soldier that hurt it in the last SOLDIER_HURT_TIME seconds while it lives; an edict another entity has taken since is not it.
+edict_t* CBot::SoldierAttacker() const
+{
+	if (m_pSoldierHurt == nullptr || m_pSoldierHurt->free || m_pSoldierHurt->serialnumber != m_iSoldierHurtSerial ||
+		!EntityIsSoldier(m_pSoldierHurt) || !EntityIsAlive(m_pSoldierHurt) || gpGlobals->time - m_fSoldierHurtTime > SOLDIER_HURT_TIME ||
+		gpGlobals->time < m_fSoldierHurtTime)
+		return nullptr;
+
+	return m_pSoldierHurt;
+}
+
+// Whether a soldier is this bot's enemy (APOLLO RP'S SOLDIERS, above)
+bool CBot::SoldierIsEnemy(edict_t* pEntity) const
+{
+	if (pEntity->v.takedamage == DAMAGE_NO || (pEntity->v.effects & EF_NODRAW) || !EntityIsAlive(pEntity) || SoldierOwnSide(pEntity))
+		return false;
+
+	if (pEntity == SoldierAttacker())
+		return true;
+
+	const int iHostile = RoamFactionHostile();
+
+	if (iHostile < 0)
+		return false; // a citizen, and any bot that is no faction roamer: the one that hurt it alone
+
+	const int iSide = pEntity->v.team;
+
+	if (iSide >= 1 && iSide <= 3)
+		return (iHostile & (1 << (iSide - 1))) != 0;
+
+	return iSide > 3 && SoldierShoots(iSide, m_pEdict);
 }
 
 bool CBot::IsRoamer() const
@@ -5637,7 +5810,7 @@ bool CBot::RoamIsEnemy(edict_t* pEntity) const
 // faction roamer, a team it is hostile to (CHANGE 15).
 bool CBot::RoamWantsFight() const
 {
-	if (RoamAttacker() != nullptr || MonstersAbout())
+	if (RoamAttacker() != nullptr || MonstersAbout() || SoldierAttacker() != nullptr) // a soldier that hurt it (CHANGE 23)
 		return true;
 
 	// one player it is set on, or somebody its team wants (CHANGE 20)
@@ -5685,7 +5858,8 @@ int CBot::RoamFactionTowns() const
 bool CBot::RoamFightsArmed() const
 {
 	return RoamFactionHostile() >= 0 || RoamNow().bHostile ||
-		(EntityIsHostileMonster(m_pEnemy) && !RoamHoldsMelee()); // a citizen with a gun in hand uses it on a monster (CHANGE 16)
+		(EntityIsHostileMonster(m_pEnemy) && !RoamHoldsMelee()) || // a citizen with a gun in hand uses it on a monster (CHANGE 16)
+		(EntityIsSoldier(m_pEnemy) && !RoamHoldsMelee());          // and on a soldier (CHANGE 23)
 }
 
 // Whether a roamer holds a hand weapon: its fists (kung fu, 36 here), a knife or the katana. What
@@ -11230,6 +11404,12 @@ bool CBot::CanPickup(const edict_t* pPickup) const
 			return BotPowerupsAllowed();
 		if (std::strcmp(szClassname, "ts_groundweapon") == 0)
 			return true;
+		// a weapon somebody let go of or had knocked out of his hands (TS's WorldGun, taken with USE, which this task presses near it):
+		// only while the bot holds nothing, or a gun with no round in it and none to load, so a disarmed bot goes back for a gun lying
+		// near it and else fights with what it carries (GetBestWeaponId passes over the empty ones; one whose clip is empty is
+		// reloaded) (CHANGE 24)
+		if (std::strcmp(szClassname, "WorldGun") == 0)
+			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || (m_pCurrentWeapon != nullptr && m_pCurrentWeapon->OutOfAmmo());
 	}
 	break;
 	default:
@@ -11945,6 +12125,11 @@ bool CBot::IsEnemy(edict_t* pEntity)
 	// a monster that fights players is every bot's enemy, a roamer's too (CHANGE 16)
 	if (EntityIsHostileMonster(pEntity))
 		return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
+
+	// one of Apollo RP's soldiers: the one that hurt it, and for a faction roamer the soldiers of the sides it is hostile to, a
+	// roamer's rules before (CHANGE 23)
+	if (EntityIsSoldier(pEntity))
+		return SoldierIsEnemy(pEntity);
 
 	// a roaming citizen fights only whoever hurt it in this life and, as an insurgent, the players
 	// it is set against (RoamIsEnemy, CHANGE 8)

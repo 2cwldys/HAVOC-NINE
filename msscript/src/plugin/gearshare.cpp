@@ -23,6 +23,8 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "gearshare.h"
+#include "salecalc.h"
+static_assert(MSSALE_PLAIN_RATING == MSROLL_PLAIN_RATING && MSSALE_WEAR_STEPS == MSSTATE_WEAR_MAX, "salecalc.h names rolls.h's and inventory.h's numbers");
 
 CBaseEntity *MSHost_Entity(int idx);
 bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said);
@@ -31,6 +33,7 @@ void MSEquip_PutAway(CBasePlayer *pPlayer);
 int MSEquip_HandCell(CBasePlayer *pPlayer);
 const char *MSEquip_ItemOf(int Weapon);
 bool MSEquip_HoldsOwn(CBasePlayer *pPlayer, int Weapon);
+int MSEquip_Builtin(int Weapon); // what TS mounts on that weapon by itself
 int MSEquip_WornOut(CBasePlayer *pPlayer);
 bool MSEquip_Box(CBasePlayer *pPlayer, msstring &Said);
 bool MSAbility_ThrowCarried(CBasePlayer *pPlayer, bool Take, msstring &Said); // abilities.cpp
@@ -306,7 +309,15 @@ static void Cmd_End()
 			CBasePlayer::invcell_t &Cell = pPlayer->m_Inventory[Equipped[e]];
 			Held[e].Kind = Cell.Kind, Held[e].Roll = Cell.Roll, Held[e].State = Cell.State, Held[e].Count = 1;
 		}
+		else
+		{
+			// what was equipped when Apollo RP's items left the cells (a map without it, a character loaded before it ran: MSInv_DropShared)
+			msstring Away = MSInv_Away(pPlayer, e, Held[e].Roll, Held[e].State);
+			if (Away.len())
+				Held[e].Kind = Away, Held[e].Count = 1;
+		}
 	}
+	MSInv_AwayClear(pPlayer);
 	// The starting kit of a character made a moment ago: what its player has already is not given a second time, or making
 	// characters would make weapons
 	mslist<msstring> Had;
@@ -365,6 +376,13 @@ static void Cmd_End()
 		MSGear_Ask(UTIL_VarArgs("arp_h9_gear_save %d", idx));
 		MSHost_CharacterSave(pPlayer);
 	}
+}
+
+// What is equipped changed: Apollo RP saves the character now (with ARP_H9Central, its adventure part goes to the central database with it)
+void MSGear_SaveNow(CBasePlayer *pPlayer)
+{
+	if (pPlayer->m_GearLinked && !s_Gear[pPlayer->entindex()].Joining)
+		MSGear_Ask(UTIL_VarArgs("arp_h9_gear_save %d", pPlayer->entindex()));
 }
 
 void MSGear_Unlink(CBasePlayer *pPlayer)
@@ -477,7 +495,7 @@ static void Cmd_Gun()
 		Answer((msstring("1 You hold a weapon like the ") + Str(pKind->Name) + " already. Store that one first.").c_str());
 	else
 	{
-		unsigned Roll = MSRoll_New(pKind, MSRoll_Power(pPlayer), MSTIER_SOUND), State = pKind->TSWeapon > 0 ? Attach : 0;
+		unsigned Roll = MSRoll_New(pKind, MSRoll_Power(pPlayer), MSTIER_SOUND), State = pKind->TSWeapon > 0 ? Attach & ~MSEquip_Builtin(Weapon) : 0;
 		msstring Key = MSGear_Key(pszKind, Roll, State), Said;
 		gearitem_t Item;
 		ReadKey(Key.c_str(), Item);
@@ -565,6 +583,20 @@ static void Cmd_Repair()
 	}
 	msstring Name = MSRoll_Name(MSItem_Kind(pPlayer->m_Inventory[Cell].Kind), pPlayer->m_Inventory[Cell].Roll);
 	Answer(UTIL_VarArgs("0 You repair the %s: condition %d%%.", Name.c_str(), MSState_Condition(State)));
+}
+// "msscript_gear_worth "key"" (ARP_NPCs, a salesman who buys gear): what the item is worth against the plain item it is, by its
+// rating and its condition (salecalc.h), in thousandths: "1000" plain and as new; "" no gear of ours
+static void Cmd_Worth()
+{
+	gearitem_t Item;
+	const msitemkind_t *pKind = CMD_ARGC() >= 2 && ReadKey(CMD_ARGV(1), Item) ? MSItem_Kind(Item.Kind) : NULL;
+	if (!pKind)
+	{
+		Answer("");
+		return;
+	}
+	const int Rating = Item.Roll ? MSRoll_Rating(pKind, Item.Roll) : MSROLL_PLAIN_RATING;
+	Answer(UTIL_VarArgs("%d", (int)(MSSale_Worth(Rating, (int)MSSTATE_WEAR(Item.State)) * 1000.0f + 0.5f)));
 }
 // "msscript_gear_wear P cell steps": a test
 static void Cmd_Wear()
@@ -670,6 +702,7 @@ void MSGear_Register()
 	REG_SVR_COMMAND("msscript_gear_throw", Cmd_Throw);
 	REG_SVR_COMMAND("msscript_gear_repair", Cmd_Repair);
 	REG_SVR_COMMAND("msscript_gear_wear", Cmd_Wear);
+	REG_SVR_COMMAND("msscript_gear_worth", Cmd_Worth);
 	REG_SVR_COMMAND("msscript_wallet", Cmd_Wallet);
 	REG_SVR_COMMAND("msscript_gear_show", Cmd_Show);
 	g_pfnMSGearGive = Give;

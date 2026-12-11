@@ -1,0 +1,148 @@
+diff --git a/engine/client/cl_h9ships.c b/engine/client/cl_h9ships.c
+index 2e18d23..1362a90 100644
+--- a/engine/client/cl_h9ships.c
++++ b/engine/client/cl_h9ships.c
+@@ -27,12 +27,19 @@ are lines of quoted words.
+   h9_ship_join cancel
+       _h9ship_text  what it is doing, in words; empty when it does nothing
+ 
++  h9_follow_join                follow the leader this player is tagged to into the leader's own game (ARP_H9Gate,
++                                docs/ARP_TAGS.txt): the server they both left told havoc9.org who follows him, and
++                                the site says how (arpfollow.js): through the relay once his game is up and lets
++                                them in, or wait and ask again. The answers are those of h9_ship_join.
++  h9_follow_join cancel
++
+   h9_adv_start <adv_map> [slot] the gate of a city (ARP_H9Gate): this player's own game on an adventure map, the
+                                 character of that slot kept (the menu's menu_h9adv_start sets _h9_gate, _h9_gate_slot
+                                 and _h9_gate_from, the server he came from)
+ 
+-Neither can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
+-for open space, and for a guest who presses Join on an invite (cl_dll/h9_travel.cpp).
++None can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
++for open space, and for a guest who presses Join on an invite, and h9_follow_join when a gate takes this
++player's leader into his own game (cl_dll/h9_travel.cpp).
+ */
+ 
+ #include "common.h"
+@@ -59,6 +66,7 @@ static struct
+ 	uint32_t crc;         // of the last list
+ 
+ 	int ship;             // the one to go aboard, 0: none
++	qboolean follow;      // or: into the game of the leader this player follows
+ 	int slot;
+ 	int ask;              // counts the questions: an answer to an older one is none
+ 	qboolean asking;
+@@ -182,6 +190,7 @@ the way aboard
+ static void H9Ships_End( const char *why )
+ {
+ 	hs.ship = 0;
++	hs.follow = false;
+ 	hs.asking = false;
+ 	H9Ships_Text( "" );
+ 	if( !why )
+@@ -217,7 +226,7 @@ static void H9Ships_Joined( const char *url, qboolean success, const byte *data,
+ 	char text[1024], *word[H9SHIPS_WORDS] = { 0 };
+ 	int n;
+ 
+-	if( !hs.ship || (int)(intptr_t)userdata != hs.ask )
++	if(( !hs.ship && !hs.follow ) || (int)(intptr_t)userdata != hs.ask )
+ 		return;
+ 	hs.asking = false;
+ 
+@@ -245,15 +254,15 @@ static void H9Ships_Joined( const char *url, qboolean success, const byte *data,
+ 	}
+ 	else if( !Q_strcmp( word[2], "relay" ) && n >= 8 && H9Ships_Address( word[6] ))
+ 	{
+-		Con_Printf( "H9 SHIPS: it is in %s's game\n", word[7] );
++		Con_Printf( hs.follow ? "H9 FOLLOW: into %s's game\n" : "H9 SHIPS: it is in %s's game\n", word[7] );
+ 		if( !NET_H9P2P_Join( word[3], (uint32_t)strtoul( word[4], NULL, 10 ), word[5], word[6] ))
+ 		{
+ 			H9Ships_End( "havoc9.org's relay cannot be reached." );
+ 			return;
+ 		}
++		Cvar_Set( "_h9join_next", va( hs.follow ? "Following %s into their game" : "Boarding in %s's game", word[7] ));
+ 		H9Ships_End( NULL );
+ 		hs.left_at = host.realtime + 30.0;
+-		Cvar_Set( "_h9join_next", va( "Boarding in %s's game", word[7] ));
+ 		Cbuf_AddTextf( "connect %s\n", word[6] );
+ 	}
+ 	else if( !Q_strcmp( word[2], "host" ) && n >= 5 && Q_atoi( word[3] ) > 0 && strspn( word[4], "abcdefghijklmnopqrstuvwxyz0123456789_" ) == Q_strlen( word[4] ))
+@@ -267,7 +276,7 @@ static void H9Ships_Joined( const char *url, qboolean success, const byte *data,
+ 	{
+ 		if( host.realtime >= hs.until )
+ 		{
+-			H9Ships_End( "The other game did not come up. Try again in the multiplayer menu." );
++			H9Ships_End( hs.follow ? "Your leader's game did not let you in. You stay here." : "The other game did not come up. Try again in the multiplayer menu." );
+ 			return;
+ 		}
+ 		hs.next_ask = host.realtime + bound( 2, Q_atoi( word[3] ), 30 );
+@@ -292,6 +301,7 @@ static void H9Ships_Join_f( void )
+ 	}
+ 
+ 	hs.ship = Q_atoi( Cmd_Argv( 1 ));
++	hs.follow = false;
+ 	hs.slot = Cmd_Argc() > 2 ? Q_atoi( Cmd_Argv( 2 )) : 0;
+ 	hs.until = host.realtime + H9SHIPS_WAIT;
+ 	hs.next_ask = 0.0;
+@@ -299,6 +309,37 @@ static void H9Ships_Join_f( void )
+ 	H9Ships_Text( "Asking havoc9.org" );
+ }
+ 
++/*
++==============
++following a leader into his own game
++
++The server that this player and his leader left told havoc9.org who follows the leader (ARP_H9Gate, arpfollow.js); the site lets
++him in through the relay once the leader's game is up and has opened it. The server only says "follow": which game it is, and
++whether he may come in, is the site's word.
++==============
++*/
++static void H9Ships_Follow_f( void )
++{
++	if( Cmd_Argc() == 2 && !Q_stricmp( Cmd_Argv( 1 ), "cancel" ))
++	{
++		H9Ships_End( NULL );
++		return;
++	}
++	if( Cmd_Argc() != 1 )
++	{
++		Con_Printf( S_USAGE "h9_follow_join | h9_follow_join cancel\n" );
++		return;
++	}
++
++	hs.ship = 0;
++	hs.follow = true;
++	hs.slot = 0;
++	hs.until = host.realtime + H9SHIPS_WAIT;
++	hs.next_ask = 0.0;
++	hs.asking = false;
++	H9Ships_Text( "Asking havoc9.org" );
++}
++
+ /*
+ ==============
+ the gate of a city
+@@ -338,12 +379,13 @@ void CL_H9Ships_Frame( void )
+ 			NET_H9P2P_Leave();
+ 	}
+ 
+-	if( !hs.ship || hs.asking || host.realtime < hs.next_ask )
++	if(( !hs.ship && !hs.follow ) || hs.asking || host.realtime < hs.next_ask )
+ 		return;
+ 
+ 	hs.asking = true;
+ 	hs.ask++;
+-	if( !CL_H9Link_Post( "/api/presence/arp/my/join", va( "{\"ship\":%d,\"slot\":%d}", hs.ship, hs.slot ), H9Ships_Joined, (void *)(intptr_t)hs.ask ))
++	if( hs.follow ? !CL_H9Link_Post( "/api/presence/arp/my/follow", "{}", H9Ships_Joined, (void *)(intptr_t)hs.ask )
++		: !CL_H9Link_Post( "/api/presence/arp/my/join", va( "{\"ship\":%d,\"slot\":%d}", hs.ship, hs.slot ), H9Ships_Joined, (void *)(intptr_t)hs.ask ))
+ 		H9Ships_End( "This game is not linked to a HAVOC 9 account. Link it in the main menu first." );
+ }
+ 
+@@ -359,6 +401,7 @@ void CL_H9Ships_Init( void )
+ 	Cvar_RegisterVariable( &cl_h9ship_text );
+ 	Cmd_AddRestrictedCommand( "h9_ships", H9Ships_List_f, "H9: ask havoc9.org which ships your characters may board (the menu runs it)" );
+ 	Cmd_AddRestrictedCommand( "h9_ship_join", H9Ships_Join_f, "H9: go aboard a ship: h9_ship_join <ship> [character slot] | cancel" );
++	Cmd_AddRestrictedCommand( "h9_follow_join", H9Ships_Follow_f, "H9: follow the leader you are tagged to into his own game (the client DLL runs it when a gate takes him there): h9_follow_join | cancel" );
+ 	Cmd_AddRestrictedCommand( "h9_adv_start", H9Ships_AdvStart_f, "H9: the gate of a city: start this player's own game on an adventure map: h9_adv_start <adv_map> [character slot]" );
+ }
+ 

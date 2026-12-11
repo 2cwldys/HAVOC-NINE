@@ -1745,6 +1745,46 @@ Commits on h9 since upstream that touch these paths, oldest first:
 7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
 Diff sha256 74e6643b2f0ebe0a8c73be81d414c7d0ce7c11e377d7a5281c4e9fa00c4f0a6b, the diff below.
 
+Generated Thu 12/10/2026  7:25:10.24, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++	qboolean cover;     // the weather is on this model: so much snow and water
++	float snow, water;
++	nrm.cover = R_BodyCover( e, &nrm.snow, &nrm.water ) && NR_BuildGround( 2 );
++		R_BodyBind( nr.cur->program, nrm.snow, nrm.water );
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water )
++	if( !R_BodiesSoon() || e->curstate.rendermode != kRenderNormal || tr.blend < 1.0f || !( e->syncbase >= 1.0f && e->syncbase < 65536.0f ))
++	*water = ( v >> 8 ) / 255.0f;
++void R_BodyBind( GLhandleARB program, float snow, float water )
++	pglUniform4fARB( Ground_Program( program )->gnd, snow, water, 0.0f, 0.0f );
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ) { (void)e; (void)snow; (void)water; return false; }
++void R_BodyBind( GLhandleARB program, float snow, float water ) { (void)program; (void)snow; (void)water; }
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ); // what client.dll says is on this model; false: nothing
++void R_BodyBind( GLhandleARB program, float snow, float water ); // ... for a program with NR_GROUND and NR_MODEL, which is in use
++	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.93 + 0.07 * gndNoise(vS.xy * 0.9 + vS.z));\n" \
+Diff sha256 a4f7a5603b29cb9763b787166cc967cb951a34b5232820f557c0319daf9f93cd, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -4709,7 +4749,7 @@ index 1e4d23e9..17df0c15 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..00bfdc84
+index 00000000..0cd1bd13
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
 @@ -0,0 +1,8816 @@
@@ -13255,8 +13295,8 @@ index 00000000..00bfdc84
 +	int lights[NR_SURF_LIGHTS];
 +	int numlights;
 +	int probe;
-+	qboolean cover;     // the weather is on this model: so much snow and water
-+	float snow, water;
++	qboolean cover;     // the weather is on this model: so much snow, water and sand
++	float snow, water, sand;
 +} nrm;
 +
 +qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
@@ -13286,7 +13326,7 @@ index 00000000..00bfdc84
 +		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
 +		nrm.probe = NR_FindProbe( origin, true );
 +	}
-+	nrm.cover = R_BodyCover( e, &nrm.snow, &nrm.water ) && NR_BuildGround( 2 );
++	nrm.cover = R_BodyCover( e, &nrm.snow, &nrm.water, &nrm.sand ) && NR_BuildGround( 2 );
 +	return true;
 +}
 +
@@ -13321,7 +13361,7 @@ index 00000000..00bfdc84
 +	nr.cur = nrm.cover ? &nr_ground[2] : &nr.model;
 +	NR_BeginPass( glass, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
 +	if( nrm.cover )
-+		R_BodyBind( nr.cur->program, nrm.snow, nrm.water );
++		R_BodyBind( nr.cur->program, nrm.snow, nrm.water, nrm.sand );
 +	Matrix4x4_LoadIdentity( identity );
 +	NR_SetObjectMatrix( identity );
 +	GL_Bind( XASH_TEXTURE2, tr.grayTexture );
@@ -13531,10 +13571,10 @@ index 00000000..00bfdc84
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 00000000..6a038c2b
+index 00000000..56861376
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
-@@ -0,0 +1,783 @@
+@@ -0,0 +1,785 @@
 +/*
 +gl_nrground.c - h9_newrenderer: snow, water and sand that lie on the ground and on glass
 +Copyright (C) 2026 Project HAVOC 9
@@ -14252,22 +14292,24 @@ index 00000000..6a038c2b
 +	return h9_newrenderer.value >= 1.0f && h9_nr_wetmodels.value > 0.0f && h9_nr_ground_weather.value > 0.0f;
 +}
 +
-+qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water )
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water, float *sand )
 +{
 +	int v;
 +
-+	if( !R_BodiesSoon() || e->curstate.rendermode != kRenderNormal || tr.blend < 1.0f || !( e->syncbase >= 1.0f && e->syncbase < 65536.0f ))
++	// H9: snow + 256 * water + 65536 * sand, each a whole number up to 255 (engine-h9-bodysand.patch: the third, sand, is new)
++	if( !R_BodiesSoon() || e->curstate.rendermode != kRenderNormal || tr.blend < 1.0f || !( e->syncbase >= 1.0f && e->syncbase < 16777216.0f ))
 +		return false;
 +
 +	v = (int)e->syncbase;
 +	*snow = ( v & 255 ) / 255.0f;
-+	*water = ( v >> 8 ) / 255.0f;
++	*water = (( v >> 8 ) & 255 ) / 255.0f;
++	*sand = ( v >> 16 ) / 255.0f;
 +	return true;
 +}
 +
-+void R_BodyBind( GLhandleARB program, float snow, float water )
++void R_BodyBind( GLhandleARB program, float snow, float water, float sand )
 +{
-+	pglUniform4fARB( Ground_Program( program )->gnd, snow, water, 0.0f, 0.0f );
++	pglUniform4fARB( Ground_Program( program )->gnd, snow, water, sand, 0.0f );
 +}
 +
 +/*
@@ -14312,18 +14354,18 @@ index 00000000..6a038c2b
 +qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ) { (void)mins; (void)maxs; return false; }
 +void R_GroundBind( GLhandleARB program ) { (void)program; }
 +qboolean R_BodiesSoon( void ) { return false; }
-+qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ) { (void)e; (void)snow; (void)water; return false; }
-+void R_BodyBind( GLhandleARB program, float snow, float water ) { (void)program; (void)snow; (void)water; }
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water, float *sand ) { (void)e; (void)snow; (void)water; (void)sand; return false; }
++void R_BodyBind( GLhandleARB program, float snow, float water, float sand ) { (void)program; (void)snow; (void)water; (void)sand; }
 +qboolean R_PaneCover( const cl_entity_t *e, vec3_t cover ) { (void)e; (void)cover; return false; }
 +void R_PaneBind( GLhandleARB program, const vec3_t cover ) { (void)program; (void)cover; }
 +
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
 new file mode 100644
-index 00000000..99c2833a
+index 00000000..127d54be
 --- /dev/null
 +++ b/ref/gl/gl_nrground.h
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,180 @@
 +/*
 +gl_nrground.h - h9_newrenderer: snow, water and sand that lie on the ground and on glass
 +Copyright (C) 2026 Project HAVOC 9
@@ -14352,8 +14394,8 @@ index 00000000..99c2833a
 +qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ); // ... over some of the floor in this box
 +void R_GroundBind( GLhandleARB program );           // the values and textures of a program with NR_GROUND, which is in use
 +qboolean R_BodiesSoon( void );                      // the map has weather and models show it (h9_nr_wetmodels)
-+qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water ); // what client.dll says is on this model; false: nothing
-+void R_BodyBind( GLhandleARB program, float snow, float water ); // ... for a program with NR_GROUND and NR_MODEL, which is in use
++qboolean R_BodyCover( const cl_entity_t *e, float *snow, float *water, float *sand ); // what client.dll says is on this model; false: nothing
++void R_BodyBind( GLhandleARB program, float snow, float water, float sand ); // ... for a program with NR_GROUND and NR_MODEL, which is in use
 +qboolean R_PaneCover( const cl_entity_t *e, vec3_t cover );      // the snow, water and sand client.dll says are on this pane of glass; false: nothing
 +void R_PaneBind( GLhandleARB program, const vec3_t cover );      // R_GroundBind with these amounts in place of the ground's
 +
@@ -14463,6 +14505,8 @@ index 00000000..99c2833a
 +	"			gSnow = gndCover(uGnd.x * open, N.z, grain) * min(uGnd.x * 10.0, 1.0);\n" \
 +	"#ifdef NR_MODEL\n" \
 +	"			gSnow *= 0.88;\n" \
++	"			if (uGnd.z > 0.0)\n" \
++	"				gSand = gndCover(uGnd.z * open, N.z, 1.0 - grain) * min(uGnd.z * 10.0, 1.0) * 0.7 * (1.0 - gSnow);\n" \
 +	"#else\n" \
 +	"			if (uGnd.z > 0.0)\n" \
 +	"				gSand = gndCover(uGnd.z * open, N.z, gndGrain(vPos.yx + 311.0)) * min(uGnd.z * 10.0, 1.0) * 0.8 * (1.0 - gSnow);\n" \
@@ -14487,7 +14531,7 @@ index 00000000..99c2833a
 +	"	if (gSnow + gSand + gWet > 0.0)\n" \
 +	"	{\n" \
 +	"#ifdef NR_MODEL\n" \
-+	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.93 + 0.07 * gndNoise(vS.xy * 0.9 + vS.z));\n" \
++	"		vec3 snow = mix(vec3(0.80, 0.82, 0.85), vec3(0.58, 0.48, 0.34), gSand / max(gSnow + gSand, 0.001)) * (0.93 + 0.07 * gndNoise(vS.xy * 0.9 + vS.z));\n" \
 +	"#else\n" \
 +	"		vec3 snow = mix(gndSnowColor(vPos.xy), gndSandColor(vPos.xy), gSand / max(gSnow + gSand, 0.001));\n" \
 +	"#endif\n" \

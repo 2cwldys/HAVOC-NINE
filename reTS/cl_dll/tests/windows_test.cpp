@@ -398,6 +398,25 @@ static void Rules()
 	}
 	CHECK(t.d.Get(ti).box.x == 600 && !Meet(t.d.Get(ti).box, t.d.Get(tt).box));
 
+	// a note that a window pushed aside goes back to its own place once the window has closed, while it stays up itself (the
+	// look-at plaque under an inventory)
+	Rig n({1280, 720});
+	const int note = n.d.Add("note", NOTE), inv = n.d.Add("inv", WINDOW, GRIP_OWN);
+	const Box wNote = {540, 400, 200, 40}, wInv = {440, 300, 400, 300};
+	for (int f = 0; f < 60; f++)
+	{
+		n.Frame(true);
+		n.d.Show(inv, wInv);
+		n.d.Show(note, wNote);
+	}
+	CHECK(!Meet(n.d.Get(note).box, n.d.Get(inv).box));
+	for (int f = 0; f < 120; f++)
+	{
+		n.Frame();
+		n.d.Show(note, wNote);
+	}
+	CHECK(n.d.Get(note).box == wNote);
+
 	// new room is clear of what TS's HUD draws there
 	Rig e({1280, 720});
 	e.extras = {{0, 0, 640, 100}};

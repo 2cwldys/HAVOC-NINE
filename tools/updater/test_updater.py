@@ -558,9 +558,60 @@ def main():
     check(h9link.unprotect(blob) is None, 'the blob does not open with another key')
     h9link.ENTROPY = saved
 
+    hd_link_from_game()
+    relaunch_through_launcher()
+
     print()
     print('FAILED: %d' % len(FAILS) if FAILS else 'ALL PASSED')
     return 1 if FAILS else 0
+
+
+def relaunch_through_launcher():
+    """--launch starts the game as a player does, through h9xash.bat (h9xash.sh), never the game's file bare."""
+    import tempfile
+    import h9xash_updater as u
+    root = tempfile.mkdtemp(dir=os.environ.get('TEMP'))
+    try:
+        write(os.path.join(root, u.GAME_EXE), b'MZ')
+        cmd, flags = u.launch_command(root)
+        check(cmd == [os.path.join(root, u.GAME_EXE), '-game', 'ts'], 'no launcher: the game file is started with -game ts')
+        write(os.path.join(root, u.GAME_LAUNCHER), b'@echo off\r\n')
+        cmd, flags = u.launch_command(root)
+        check(cmd is not None and cmd[-1] == os.path.join(root, u.GAME_LAUNCHER) and u.GAME_EXE not in ' '.join(cmd),
+              '--launch starts the game through %s, as a player does' % u.GAME_LAUNCHER)
+        check(os.name != 'nt' or flags & 0x10, 'the launcher gets its own console window on Windows')
+        write(os.path.join(root, u.GAME_LAUNCHERS[0]), b'@echo off\r\n')
+        cmd, flags = u.launch_command(root)
+        check(cmd is not None and cmd[-1] == os.path.join(root, u.GAME_LAUNCHERS[0]),
+              'the raise-limits launcher (%s) is preferred when it is there' % u.GAME_LAUNCHERS[0])
+        empty = tempfile.mkdtemp(dir=os.environ.get('TEMP'))
+        check(u.launch_command(empty) == (None, 0), 'neither there: nothing is started')
+        shutil.rmtree(empty, ignore_errors=True)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def hd_link_from_game():
+    """HD from the game's menu (--yes --launch) on an install with no linked account: the link is offered, and
+    not linked the textures are skipped without an error; without --launch it stops as before."""
+    import h9xash_updater as u
+    calls = []
+    saved = (h9link.supported, h9link.status, h9link.link)
+    h9link.supported = lambda: True
+    h9link.status = lambda install: ('not-linked', 'not linked')
+    h9link.link = lambda install, **kw: calls.append(install) or False
+    try:
+        game = argparse.Namespace(launch=True, link_site=None)
+        ok = u.hd_account_ok(game, 'X:/H9XASH', False)
+        check(ok is False and calls == ['X:/H9XASH'], 'HD from the game menu, not linked: the link is offered, then HD is skipped with no error')
+        raised = False
+        try:
+            u.hd_account_ok(argparse.Namespace(launch=False, link_site=None), 'X:/H9XASH', False)
+        except u.UpdaterError:
+            raised = True
+        check(raised and len(calls) == 1, 'HD with --yes and nobody to ask, not linked: it stops, as before')
+    finally:
+        h9link.supported, h9link.status, h9link.link = saved
 
 
 if __name__ == '__main__':

@@ -8,6 +8,7 @@
 #include <ApolloRP_Events>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Cloak>
+#include <ApolloRP_H9Teams>
 
 // H9: ARP_H9Cloak -- the Cloaking Device, an item that makes its wearer a faint shimmer whom RCBot's bots neither look for nor attack (arp_h9_cloak 1; docs\ARP_CLOAK.txt).
 //
@@ -21,6 +22,11 @@
 //
 // DAMAGE: the game's own comes by Ham_TakeDamage. What a monster of msscript's does is seen by the health that is lost, or by ARP_H9_ShieldHit when combat shielding took it; what the
 // wearer does to a monster, msscript says with arp_h9_cloak_end.
+//
+// THE SCANNING DEVICE (arp_h9_scan 1), the Officer's .scan of the match modes as an item, sold by the black markets: using it, /scan or arp_scan shows up every cloaked player within
+// arp_h9_scan_radius units who is not of the scanner's own side (a Proletarian's side is nobody's but his own) for arp_h9_scan_time seconds, and it is ready again arp_h9_scan_wait seconds
+// later (whoever joins waits that long too). A shown-up player keeps his cloak, its time running on, but wears a blue glow in full view instead of the shimmer: the bots, the guards and
+// msscript's monsters see him (his look is no cloak's look then, h9_cloaked), and so does everybody. It is not used up.
 
 #define CL_BEAT 0.1
 
@@ -33,6 +39,13 @@ new p_Time
 new p_Wait
 new p_Opacity
 new p_Spare
+new p_Scan
+new p_ScanRadius
+new p_ScanTime
+new p_ScanWait
+new g_ScanKind                           // the scanning device's item number
+new bool:g_ScanSound                     // sound/scan.wav is there
+new g_Beam                               // the scan's ring
 new bool:g_Ready                         // the sounds are precached
 new g_Kind                               // the item's number
 
@@ -42,9 +55,19 @@ new Float:g_Next[MAX_PLAYERS + 1]        // when it may be switched on again
 new Float:g_Health[MAX_PLAYERS + 1]
 new g_Worn                               // how many are on
 new g_List[128]                          // what this plugin wrote into arp_h9_wanted_spare
+new Float:g_ScanNext[MAX_PLAYERS + 1]    // when he may scan again
+new Float:g_Seen[MAX_PLAYERS + 1]        // until when a scan shows him up, cloak and all; 0: not shown up
 
 public plugin_precache()
 {
+	if(h9_cfg_num("arp_h9_scan",0) && file_exists("sound/scan.wav",true))
+	{
+		precache_sound("scan.wav")
+		g_ScanSound = true
+	}
+	if(h9_cfg_num("arp_h9_scan",0))
+		g_Beam = precache_model("sprites/laserbeam.spr")
+
 	if(!h9_cfg_num("arp_h9_cloak",0))
 		return
 
@@ -74,11 +97,17 @@ public plugin_init()
 	p_On = register_cvar("arp_h9_cloak","0")
 	p_Time = register_cvar("arp_h9_cloak_time","30")
 	p_Wait = register_cvar("arp_h9_cloak_wait","30")
-	p_Opacity = register_cvar("arp_h9_cloak_opacity","12")
+	p_Opacity = register_cvar("arp_h9_cloak_opacity","10")
 	p_Spare = register_cvar("arp_h9_wanted_spare","",FCVAR_SPONLY)
+	p_Scan = register_cvar("arp_h9_scan","0")
+	p_ScanRadius = register_cvar("arp_h9_scan_radius","1024")
+	p_ScanTime = register_cvar("arp_h9_scan_time","10")
+	p_ScanWait = register_cvar("arp_h9_scan_wait","30")
 
 	ARP_RegisterCmd("arp_cloak","CmdCloak","- switches your cloaking device on or off")
 	ARP_RegisterChat("/cloak","CmdCloak","- switches your cloaking device on or off")
+	ARP_RegisterCmd("arp_scan","CmdScan","- your scanning device shows up the cloaked people near you")
+	ARP_RegisterChat("/scan","CmdScan","- your scanning device shows up the cloaked people near you")
 	ARP_RegisterEvent("Player_Cuffed","EventHeld")
 	ARP_RegisterEvent("Player_Jail","EventHeld")
 	ARP_RegisterEvent("HUD_Render","EventHud")
@@ -98,8 +127,12 @@ public ARP_Error(const Reason[])
 	pause("d")
 
 public ARP_RegisterItems()
+{
 	if(h9_cfg_num("arp_h9_cloak",0))
 		g_Kind = ARP_RegisterItem("Cloaking Device","Cloak","Hides you from soldiers and citizens. Use it: on or off. Highly illegal.",0)
+	if(h9_cfg_num("arp_h9_scan",0))
+		g_ScanKind = ARP_RegisterItem("Scanning Device","Scan","Shows up the cloaked people near you, for everybody to see, for a few seconds. Use it to scan.",0)
+}
 
 // ---------------------------------------------------------------------------------------------------------------------- on and off
 
@@ -154,6 +187,11 @@ public CmdCloak(id)
 
 look(id)
 {
+	if(g_Seen[id] > 0.0)
+	{
+		shown(id)
+		return
+	}
 	set_pev(id,pev_rendermode,H9_CLOAK_MODE)
 	set_pev(id,pev_renderamt,floatclamp(get_pcvar_float(p_Opacity),1.0,255.0))
 	set_pev(id,pev_renderfx,kRenderFxNone)
@@ -172,6 +210,17 @@ cuffs(id,bool:hide)
 			if(now != want)
 				set_pev(ent,pev_effects,want)
 		}
+}
+
+// shown up by a scan: in full view with a blue glow, a colour that is no cloak's (h9_cloaked is false for it)
+shown(id)
+{
+	new Float:glow[3] = {0.0,90.0,255.0}
+	set_pev(id,pev_rendermode,kRenderNormal)
+	set_pev(id,pev_renderamt,16.0)
+	set_pev(id,pev_renderfx,kRenderFxGlowShell)
+	set_pev(id,pev_rendercolor,glow)
+	cuffs(id,false)
 }
 
 plain(id)
@@ -212,6 +261,7 @@ end(id,const why[] = "")
 
 	g_On[id] = false
 	g_Worn--
+	g_Seen[id] = 0.0
 	g_Next[id] = get_gametime() + floatmax(get_pcvar_float(p_Wait),0.0)
 	if(is_user_connected(id))
 	{
@@ -293,9 +343,18 @@ public Tick()
 			end(id,"Your cloak has run out.")
 		else if(!on || ARP_GetUserItemNum(id,g_Kind) < 1)
 			end(id,"Your cloak is off.")
+		else if(g_Seen[id] > 0.0 && now >= g_Seen[id])
+		{
+			g_Seen[id] = 0.0         // the scan has passed: the shimmer again
+			look(id)
+			publish()
+			ARP_ClientPrint(id,"The scan has passed: you are cloaked again.")
+		}
+		else if(g_Seen[id] > 0.0)
+			shown(id)                // something else gave him a look of its own
 		else if(!h9_cloaked(id))
 			look(id)                 // something else gave him a look of its own
-		if(g_On[id])
+		if(g_On[id] && g_Seen[id] <= 0.0)
 			cuffs(id,true)           // put on him since
 
 		g_Health[id] = health
@@ -332,7 +391,10 @@ public Sound(id,channel,const sample[])
 }
 
 public client_putinserver(id)
+{
 	forget(id)
+	g_ScanNext[id] = get_gametime() + floatmax(get_pcvar_float(p_ScanWait),0.0)
+}
 
 public client_disconnected(id)
 {
@@ -344,7 +406,104 @@ public client_disconnected(id)
 forget(id)
 {
 	g_On[id] = false
+	g_Seen[id] = 0.0
 	g_Next[id] = get_gametime() + floatmax(get_pcvar_float(p_Wait),0.0)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the scanning device
+
+// the item's handler: the core calls it when the player uses one
+public Scan(id,item)
+{
+	if(!is_user_alive(id))
+		return
+	if(!get_pcvar_num(p_Scan))
+	{
+		ARP_ClientPrint(id,"The scanning device does not work here.")
+		return
+	}
+
+	new Float:now = get_gametime()
+	if(now < g_ScanNext[id])
+	{
+		ARP_ClientPrint(id,"Your scanning device is recharging: %d more seconds.",floatround(g_ScanNext[id] - now,floatround_ceil))
+		return
+	}
+	g_ScanNext[id] = now + floatmax(get_pcvar_float(p_ScanWait),0.0)
+
+	new Float:at[3],Float:there[3],Float:radius = floatmax(get_pcvar_float(p_ScanRadius),0.0),Float:time = floatmax(get_pcvar_float(p_ScanTime),1.0)
+	new side = ARP_H9_SideOf(id),found
+	pev(id,pev_origin,at)
+	if(g_ScanSound)
+		emit_sound(id,CHAN_AUTO,"scan.wav",VOL_NORM,ATTN_NORM,0,PITCH_NORM)
+	ring(at,radius)
+
+	for(new other = 1;other <= MAX_PLAYERS;other++)
+	{
+		if(other == id || !g_On[other] || !is_user_alive(other))
+			continue
+		pev(other,pev_origin,there)
+		if(get_distance_f(at,there) > radius)
+			continue
+		// his own side's: a Proletarian has none but himself, and without team play there are no sides
+		new his = ARP_H9_SideOf(other)
+		if(side && his == side && side != ARP_H9_TEAM_PROLETARIAN)
+			continue
+
+		g_Seen[other] = now + time
+		shown(other)
+		found++
+		ARP_ClientPrint(other,"You were scanned: you are seen for %d seconds.",floatround(time))
+	}
+
+	if(found)
+	{
+		publish()
+		ARP_ClientPrint(id,"Scan: %d cloaked %s shown up for %d seconds.",found,found == 1 ? "person" : "people",floatround(time))
+	}
+	else
+		ARP_ClientPrint(id,"Scan: nothing cloaked near you.")
+}
+
+// /scan: as if he used the item
+public CmdScan(id)
+{
+	if(!is_user_alive(id))
+		return PLUGIN_HANDLED
+
+	if(!g_ScanKind || ARP_GetUserItemNum(id,g_ScanKind) < 1)
+		ARP_ClientPrint(id,"You have no scanning device.")
+	else
+		ARP_UserUseItem(id,g_ScanKind)
+
+	return PLUGIN_HANDLED
+}
+
+// the scan's wave: a blue ring as wide as it reaches
+ring(const Float:at[3],Float:radius)
+{
+	if(!g_Beam)
+		return
+	message_begin(MSG_BROADCAST,SVC_TEMPENTITY)
+	write_byte(TE_BEAMCYLINDER)
+	write_coord(floatround(at[0]))
+	write_coord(floatround(at[1]))
+	write_coord(floatround(at[2]) - 16)
+	write_coord(floatround(at[0]))
+	write_coord(floatround(at[1]))
+	write_coord(floatround(at[2] + radius))
+	write_short(g_Beam)
+	write_byte(0)
+	write_byte(0)
+	write_byte(6)
+	write_byte(8)
+	write_byte(0)
+	write_byte(40)
+	write_byte(120)
+	write_byte(255)
+	write_byte(160)
+	write_byte(0)
+	message_end()
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the bots
@@ -373,7 +532,7 @@ publish()
 
 	new list[128],n
 	for(new id = 1;id <= MAX_PLAYERS;id++)
-		if(g_On[id])
+		if(g_On[id] && g_Seen[id] <= 0.0)
 			n += formatex(list[n],charsmax(list) - n,"%s%d",n ? " " : "",id)
 
 	if(!equal(list,g_List))

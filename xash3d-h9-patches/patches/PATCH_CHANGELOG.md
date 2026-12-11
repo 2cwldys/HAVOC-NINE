@@ -119,6 +119,16 @@ about the first kind:
 | 70 | `mainui-h9-mainmenu.patch` | `3rdparty/mainui/menus/Main.cpp` (`ListGame`, `Think`) | the main menu lists Resume game and Disconnect only while there is a game, also when that changes with the menu open |
 | 71 | `mainui-h9-windows.patch` | `3rdparty/mainui/menus/Configuration.cpp` | Options has Reset windows, which asks and then runs the client's `h9_windows_reset` |
 | 72 | `engine-h9-weather.patch` | `ref/gl/gl_triapi.c`, `ref/gl/gl_rmain.c` (the fog), `ref/gl/gl_nrground.c`, `ref/gl/gl_nrground.h` (new), `ref/gl/gl_newrender.c`, `ref/gl/gl_h9water.c`, `ref/gl/gl_studio.c`, `ref/gl/gl_local.h` | the renderer's half of the weather (`reTS/cl_dll/h9_weather.cpp`): a fog that is drawn whatever `gl_fog` says, and with `h9_newrenderer` 1 snow, sand, wet ground and puddles where the sky is over the ground, and the same on glass (`h9_nr_ground`, default 1) and on people and creatures (`h9_nr_wetmodels`, default 1). After engine-h9-modellight.patch |
+| 73 | `engine-h9-update.patch` | `engine/client/cl_h9update.c` (new), `engine/client/cl_main.c`, `engine/client/client.h` | the main menu's Update Game: in a game linked to havoc9.org (`_h9lnk` 1), `h9_update_check [open]` reads the build `https://havoc9.org/files/manifest.json` publishes and compares it with `h9_release.txt` (`_h9upd` 0 current, 1 newer, 2 not reached, 3 off; `_h9upd_build`, `_h9upd_have`; `cl_h9_updatecheck`, default 1); `h9_update <game|hd|both>` starts the game folder's updater (`updater\h9xash-update.exe`, else `H9XASH-Updater.exe`) and quits, or says why not (`_h9upd_msg`, `_h9upd_msgn`). Not in the browser build |
+| 74 | `mainui-h9-update.patch` | `3rdparty/mainui/menus/Main.cpp` | in the row above Link your Account: Link to Update (grey, not linked), Checking for updates, Up to Date (grey), Update Game with a waving purple gauntlet (`gfx/vgui/h9_wave0-7.tga`, `tools/make_wave_hand.py`), Unreachable (grey) or Updates Off (grey), each with its hint; an update that cannot start in red in the hint's place for six seconds; the question game / HD textures / both / cancel; the build (`H9XASH 1.71`) with the H9 helmet (`gfx/vgui/h9_helmet.tga`, `tools/make_menu_helmet.py`) in the bottom right corner. After mainui-h9-windows.patch |
+| 75 | `mainui-h9-medal.patch` | `3rdparty/mainui/menus/ServerBrowser.cpp`, `3rdparty/mainui/controls/Table.h` | the server browser shows a server's name as it gives it (no "[UNRANKED: roleplay]"); a medal column after the chain: gold when ranked play counts there (havoc9.org's ok), the same medal greyed for anything else (`gfx/vgui/h9_medal.tga`, `h9_medal_off.tga`, `tools/make_rank_medal.py`), with a hint in the hint line over it. After mainui-h9-update.patch |
+| 76 | `mainui-h9-links.patch` | `3rdparty/mainui/menus/Main.cpp` | three small buttons left of minimize and close: GitHub, Discord and the website, from the game folder's `h9_links.ini` (`[links] github= discord= website=`; a missing or empty link has no button); a click asks "Open <link> in your browser?" and only Yes opens it; pictures `gfx/shell/h9_github|discord|website_n|f|d.tga` (`tools/make_link_buttons.py`). Not in the browser build. After mainui-h9-medal.patch |
+| 77 | `engine-h9-follow.patch` | `engine/client/cl_h9ships.c` | `h9_follow_join [cancel]`: the client DLL runs it when a gate takes the leader this player is tagged to into the leader's own game (H9Go "follow"); it asks havoc9.org (`/api/presence/arp/my/follow`, arpfollow.js) with the link token, and comes in through the relay once the leader's game is up and lets him in, as `h9_ship_join` does. After engine-h9-ships.patch |
+| 78 | `engine-h9-menuversion.patch` | `engine/client/console.c` (`cl_h9_menuversion`, `Con_DrawVersion`) | the engine's own version line ("v49/0.21 (win32-i386 build ...)") is not drawn in the main menu's corner, where the menu draws the game's build and the H9 helmet; `cl_h9_menuversion 1` draws it again (still under `scr_drawversion`). Screenshots keep their line. After every other patch |
+| 79 | `engine-h9-shippass.patch` | `engine/server/sv_main.c`, `sv_init.c`, `server.h` (`SV_H9ShipName( mapname )`), `engine/client/cl_h9ships.c` (`H9Ships_Password`) | the own hostname back on every map but h9_tsrp_space and the ship name again there; a relay answer's password put in "password" before the connect and taken out after. After #78 |
+| 80 | `engine-h9-subbspkeep.patch` | `engine/common/model.c` (`Mod_PurgeStudioCache`) | at a new map only the last map's own `*N` are freed; a sub-BSP's `maps/x.bsp*N` stay with their BSP, which the next map keeps without reading it again, and are freed as unused with it otherwise. Ships kept from the last map had empty submodels (no textures). After #79 |
+| 81 | `engine-h9-logout.patch` | `engine/client/cl_main.c` (`CL_H9DisconnectCmd_f`, `h9_disconnect_now`, `h9_logout_cancel`, `_h9_logout_wait`, `CL_H9LogoutFrame`) | a disconnect the player types or picks waits for the server's countdown (ARP_H9Logout) when the server set `_h9_logout_wait`; a server's own disconnect, the engine's and quit are never held; a countdown with no word from the server ends by itself after the wait and 10 s. After #80 |
+| 82 | `engine-h9-bodysand.patch` | `ref/gl/gl_nrground.c`, `gl_nrground.h` (`R_BodyCover`, `R_BodyBind`, the model branch of NR_GROUND_SURFACE and NR_GROUND_LIGHT), `ref/gl/gl_newrender.c` (`nrm.sand`) | a model's coat (client.dll's syncbase) carries sand as its third amount, snow + 256 * water + 65536 * sand, and the model shader lays it on as it lays snow, in the colour of sand, where no snow is (h9_newrenderer 1, h9_nr_wetmodels). After #81 |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -2669,3 +2679,151 @@ Why: ARP_H9Gate sends "adv <map> <slot>" (client.dll h9_travel.cpp, `h9go::AdvPa
 Verified: h9chain regenerated both from edited worktrees; every link applies plain, no link is shadowed, the residual is no worse. Not built into a DLL yet; not tried in a game.
 old sha256 ace6ef1805e8b5927cbad1998ca7097d4cb9717bd626d6dff8d9be5e79d3d93c / new 5d02448ba61d4a1b3c69f7df95034335cf249da73380069a9bc2be57faa2466a (engine)
 old sha256 63aac88c2df16db4d7b1824994caf3133e890d4f540b0fb577547860be82c87b / new 9a84d626fbae1f6efc59f3569d3620b00c21825e9b123b2d6031a4ce6c148f89 (mainui)
+
+### 2026-12-10 -- engine-h9-update.patch and mainui-h9-update.patch (new)
+
+What changed: `engine/client/cl_h9update.c` (new). `h9_update_check [open]` fetches `<site>/files/manifest.json` (https://havoc9.org, public
+addresses and TLS checked; `cl_h9_site` a local test site, read as `cl_h9auth.c` reads it) and compares its `build` with this folder's
+`h9_release.txt` (`H9_Release()`): `_h9upd` 0 the same, 1 another, 2 not reached or no build, 3 the check is off (`cl_h9_updatecheck 0`).
+Only a game linked to a havoc9.org account (`_h9lnk` 1) asks. The site is asked at most every 600 s, 60 s after a failure, and at once on
+`open` after a failure (at most every 10 s). `h9_update <game|hd|both>` starts the game folder's updater on its own: the copy every update
+keeps current, `updater\h9xash-update.exe` (Linux `updater/h9xash-update`), else the ZIP's own `H9XASH-Updater.exe` (Linux
+`H9XASH-Updater`), with `--dir <folder> --yes --no-pause --skip-link --wait-pid <pid> --launch` and `--no-hd`, `--hd-only` or `--hd`
+(ShellExecute; fork, setsid, execv), then quits. With neither, nothing starts, `_h9upd_msg` says "The updater (H9XASH-Updater.exe) is not
+in the game folder: download it from havoc9.org" and `_h9upd_msgn` counts up. `CL_H9Upd_Init` from `CL_Init`. All of it is compiled out of
+the browser build.
+mainui `menus/Main.cpp`: `CMenuH9UpdateButton` in the row above Link your Account (`H9LinkPlace` makes a row for each). Not linked: Link
+to Update, grey, nothing asked; it changes by itself when the game is linked. Linked: Checking for updates, Up to Date (grey), Update
+Game with the hand `gfx/vgui/h9_wave0.tga` to `h9_wave7.tga` waving beside it (eight frames there and back in a second, then 0.6 s still),
+Unreachable (grey) or Updates Off (grey), each with its own hint in the hint column. It runs `h9_update_check open` when the menu opens or
+the game is linked and `h9_update_check` every 5 s while the menu is up. A new `_h9upd_msgn` shows `_h9upd_msg` in red in the hint's place
+for six seconds. `CMenuH9UpdateDialog`: Update the game / HD textures / Both / Cancel. `CMenuMain::Draw` writes `H9XASH <build>` in the
+bottom right corner with the H9 helmet `gfx/vgui/h9_helmet.tga` (`tools/make_menu_helmet.py`, from `havoc9.org/h9helmet.png`) to its
+left, as tall as the capitals and level with them.
+Why: the owner asked for an Update Game in the main menu, usable by a linked game, greyed out when there is nothing to update. The root
+H9XASH-Updater.exe is never part of an update, so the managed copy comes first.
+Verified: both cut from the T tree with every patch in place; each applies forward to the tree before it and reverses on the tree with
+it. xash.dll and menu.dll build. Main menu pictures on the private rig against a local manifest (build 1.71, 1.72, none): Link to Update
+and back, Up to Date, Update Game and the wave, Unreachable turning into Up to Date by itself a minute after the site came back, and the
+red line of an update with neither updater in the folder, gone after six seconds. The helmet is level with the capitals at 1280 x 720
+and 1920 x 1080, and one pixel taller at 1600 x 900.
+Not tested: an actual update through the button (an updater starting), the managed copy being chosen, Linux, a real havoc9.org
+manifest, a real link or unlink (the pictures set `_h9lnk` by hand).
+
+### 2026-12-10 -- mainui-h9-medal.patch (new)
+
+What changed: `menus/ServerBrowser.cpp`: `server_t::UpdateChain` no longer adds "  [UNRANKED: roleplay]" to a roleplay server's name; the
+name stands as the server gives it. A column `COLUMN_MEDAL` after the chain: `gfx/vgui/h9_medal.tga` (gold, a purple ribbon) when
+`H9ChainOf` says 1 (havoc9.org authenticates the server and it is not on a roleplay map), `gfx/vgui/h9_medal_off.tga` (the same picture
+desaturated and dimmed) for 0, 2 and 3. Not sortable, as the chain. While the mouse is over a row's medal the browser's hint line says
+"Ranked: matches here count on havoc9.org" or "Not ranked". `controls/Table.h`: `GetHighlightIndex()`, the row under the mouse.
+The pictures are drawn by `tools/make_rank_medal.py` (Pillow, no other art).
+Why: the owner: the website already says whether a server is ranked; a medal reads better than a word in the name.
+Verified: cut from the T tree; applies forward to the tree before it and reverses on the tree with it; menu.dll builds. The browser on
+the private rig with three local servers answering its query (an ok one, a roleplay one, one havoc9.org does not name): gold medal and
+green chain, grey medal and green chain with the name as given, grey medal and red chain, at 1280 x 720 and 1920 x 1080.
+Not tested: the hint over a medal (the rig never moves the mouse), a real havoc9.org list.
+
+### 2026-12-10 -- mainui-h9-links.patch (new)
+
+What changed: `menus/Main.cpp`: three small buttons at the top right, a gap to the left of minimize and close and sized like them:
+GitHub, Discord and the website, in that order from the left. The links are the game folder's `h9_links.ini` (`ts\h9_links.ini`,
+`[links]` with `github=`, `discord=` and `website=`; the overlay ships https://github.com/2cwldys/HAVOC-NINE,
+https://discord.gg/b76pqqVsNY and https://havoc9.org). A link that is missing, empty, not http:// or https://, or holds a space or a
+quote has no button, and the others close up toward minimize. Each names its link in the hint line. A click asks first in the menu's
+own box, "Open <link> in your browser?", and only Yes opens it with the system browser (`EngFuncs::ShellExecute`, as Custom game's
+web site does). The pictures are `gfx/shell/h9_github_n/_f/_d.tga`, `h9_discord_*` and `h9_website_*`, drawn in the close button's
+purples by `tools/make_link_buttons.py` (Pillow, no other art). The browser build leaves them out (WEB_PARITY.json).
+Why: the owner asked for the repository, the Discord server and the website one click from the main menu.
+Verified: cut from the T tree; applies forward to the tree before it and reverses on the tree with it; on the pristine replay it
+applies at the end of the chain (tools\h9chain plan --last), shadowing earlier Main.cpp links as the update patch does, so the dev
+tree builds with H9_SKIP_PATCH_VERIFY=1 as before. The stager keeps `h9_links.ini` as it is: no line in it is a secret, an id or an
+address by its scrub rules.
+
+### 2026-12-10 -- engine-h9-follow.patch (new)
+
+What changed: `engine/client/cl_h9ships.c`: the command `h9_follow_join [cancel]`, restricted. The client DLL runs it when a city's gate
+takes the leader this player is tagged to into the leader's own game: the server they left sends H9Go "follow" and the leader's name
+(ARP_H9Gate), and names no game and no address. It asks `<site>/api/presence/arp/my/follow` with this game's link token (h9web
+arpfollow.js: the leaving server told the site who follows whom, for five minutes) every few seconds for at most three minutes, and reads
+the answer as `h9_ship_join` reads its own: relay (`NET_H9P2P_Join`, then connect to the leader's game, with "Following <name> into their
+game" over the join screen), wait (the leader's game is not up, or has not opened the relay yet), or no. It shares `h9_ship_join`'s
+state: one way into somebody's game at a time.
+Why: the owner asked that tagged players follow their leader into his own game, not only to a server.
+Verified: cut from the T tree (LF, as the chain makes the file); applies forward to the file before it and reverses on the file with it;
+on the pristine replay it applies at the end of the chain (tools\h9chain plan --last). The site's side passes its own test
+(h9web test/arpfollow.test.js) and the whole suite.
+Not tested: a build of xash.dll with it and a follow in a game (the heavy lock was held by another render while this was written).
+
+### 2026-12-10 -- engine-h9-update.patch (edited), engine-h9-menuversion.patch (new)
+
+What changed: engine-h9-update.patch, `engine/client/cl_h9update.c` only: the check reads `/downloads/release.json` (the manifest's head,
+public; the host's receive-deploy.ps1 writes it at every delivery) in place of `/files/manifest.json`, which answers 404 without the updater's own headers, so every
+linked game showed Unreachable. `H9Upd_Build` became `H9Upd_Key` (any key; colons allowed for "published"). With the published build
+equal to this game's, the "published" the updater recorded (`.h9xash-updater/installed.json`, its source) is compared with the site's:
+a later one is an update (a shadow patch). engine-h9-menuversion.patch: `cl_h9_menuversion` (0) hides the engine's version line in the
+main menu, which sat over the game's build in the corner.
+Why: the owner saw Unreachable while linked, and the two lines drawn over each other.
+Verified: both reverse-check on the T tree (git apply --reverse --check). The update section was regenerated from the file
+(new-file section, 445 lines). Not built yet: the engine is built once for this round.
+
+### 2026-12-10 -- mainui-h9-links.patch (edited)
+
+What changed: `menus/Main.cpp`: the link buttons set no hint text (`szStatusText`), so nothing of theirs is drawn in the hint line
+where the main menu's items describe themselves; `h9linkHint` and `s_h9LinkName` went with it. The question on a click is unchanged.
+The Discord picture (gfx/shell/h9_discord_n/_f/_d.tga, tools\make_link_buttons.py) is drawn upright, its horns at the top.
+Why: the owner saw the links' hint text drawn over the menu's own descriptions, and the Discord mark upside down.
+Verified: regenerated from the file before the patch (reverse-applied on the T tree) and the edited file; it reverse-checks on the T
+tree. Not built yet: the engine and menu are built once for this round.
+
+### 2026-12-10 -- engine-h9-shippass.patch (new)
+
+What changed: `engine/server/sv_main.c`, `sv_init.c`, `server.h`: `SV_H9ShipName( mapname )` runs at every `SV_SpawnServer`. The
+player's own hostname comes back on any map but h9_tsrp_space (a landing in his own game is a changelevel, which never reached
+`SV_H9ShipNameEnd`), and the ship's name is taken again back on the space map; `SV_H9ShipNameEnd` at shutdown is unchanged.
+`engine/client/cl_h9ships.c`: a "relay" answer's optional last word is the password of the game it leads to (ARP_H9Ships,
+arp_h9_ships_password; the site gives it only to those it lets in). `H9Ships_Password` puts it in the cvar "password" before the
+connect (letters and digits, 32 at most) and takes out only a password it set, on any other answer and when the relay's way ends.
+Why: the owner saw "<name> ship" stay as the hostname after landing, and asked for ship games to be passworded automatically.
+Verified: cut from the T tree against the files before (cl_h9ships.c rebuilt from engine-h9-ships and engine-h9-follow); it
+reverse-checks on the T tree. After engine-h9-menuversion.patch. Not built yet: the engine is built once for this round.
+
+### 2026-12-10 -- engine-h9-subbspkeep.patch (new)
+
+What changed: `engine/common/model.c`, `Mod_PurgeStudioCache`: engine-h9-subbsp.patch made it free every model whose name holds a `*`,
+so a sub-BSP's submodels went at every map change while their BSP stayed loaded (it is NL_PRESENT for the next map and not read
+again), and the ship was drawn from emptied submodels: no textures. Now only names that start with `*` (the last world's) are freed
+there; a sub-BSP's are marked unused like any model, kept when the next map precaches them, freed by Mod_FreeUnused otherwise.
+Why: the owner's ship lost its textures when the hive changed map to h9_tsrp_space in his own game; loading the space map fresh was fine.
+Verified: cut from the T tree; it reverse-checks there. After engine-h9-shippass.patch. Not built yet.
+
+### 2026-12-10 -- engine-h9-logout.patch (new)
+
+What changed: `engine/client/cl_main.c`: the command disconnect is CL_H9DisconnectCmd_f. Typed or picked by the player (a privileged
+command) on a server that set `_h9_logout_wait`, it sends h9_logout and waits for the server's h9_disconnect_now (or h9_logout_cancel);
+the wait ends by itself after the seconds and 10 more. Anything else calls CL_Disconnect_f as before. CL_Disconnect sets the cvar back
+to 0. Why: the owner asked that leaving an adventure or roleplay server waits out the same 30 s as the character screen.
+Verified: cut from the T tree; it reverse-checks there. After engine-h9-subbspkeep.patch. Not built yet.
+
+### 2026-12-10 -- engine-h9-bodysand.patch (new)
+
+What changed: `ref/gl/gl_nrground.c` R_BodyCover reads a model's syncbase up to 16777216 and gives sand, (v >> 16) / 255, besides
+snow and water; R_BodyBind puts it in uGnd.z. `gl_nrground.h`: under NR_MODEL the surface part lays sand (gndCover of uGnd.z, 0.7 of
+it, where no snow is) and the light part takes a sand colour for it. `gl_newrender.c`: nrm.sand. Why: the owner asked for sand on
+people and creatures in a sandstorm, as snow and water already are; client.dll item 112 gathers it. Verified: made from the working
+files with git diff --no-index; it turns the saved originals into the new files. After engine-h9-logout.patch.
+
+### 2026-12-10 -- engine-h9-logout.patch (changed)
+
+What changed: `engine/client/cl_main.c` CL_H9DisconnectCmd_f no longer skips the countdown for a game the player hosts
+(Host_IsLocalClient): the host waits out the server's countdown too, and CL_Disconnect_f ends the hosted game when it is over.
+Why: the owner, testing on his own hosted roleplay map, was disconnected at once. Verified: the patch reverses cleanly off the
+working cl_main.c. xash.dll bbed56bd.
+
+### 2026-12-10 -- engine-h9-update.patch (changed)
+
+What changed: `engine/client/cl_h9update.c` compares the game's build with the published one as numbers, part by part
+(H9Upd_BuildCmp: "1.73" against "1.9" is newer), and a game whose build is NEWER than the published one is up to date (`_h9upd` 0),
+not "another build is published". Why: the owner's own game, already at 1.73 while havoc9.org still published 1.72, was offered an
+update to the older build by the main menu's Update Game. Verified: regenerated from the working file (regen_newfile_patch.py); the
+patch reverses cleanly off the working tree (git apply -R --check).

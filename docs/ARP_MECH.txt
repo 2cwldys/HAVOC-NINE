@@ -1,0 +1,275 @@
+THE MECH (APOLLO RP AND THE ADVENTURE) -- how it works
+====================================================
+
+A mech is a vehicle you own, an item of your inventory. Set it down and it stands in the world; climb in and you ARE the Mech of the match modes'
+classes (ts_matchmode's Mech, Mech Warrior), with its health, its look, its speed, its M60 and its rocket launcher, until you climb out. Climb out
+and it stays where you left it, facing the way you faced, until its owner packs it back into his inventory or somebody destroys it.
+It works on every roleplay map and every adventure map. The plugin is ARP_H9Mech (apollo-rp\base\addons\amxmodx\scripting\ARP_H9Mech.sma).
+The switch is arp_h9_mech: 0 in the plugin (stock Apollo RP: no mechs), 1 in configs\arp\arp.cfg.
+
+1. BUYING ONE
+-------------
+ * "Mech (Republic)" and "Mech (Insurrection)": the recruiter of each side sells a mech of that side to its members, for 100000 (arp_h9_mech_price).
+   It is the row "Mech - $100000" of the recruiter's menu, beside the turret and the shielding.
+ * "Mech": a Black Market dealer (an NPC whose name holds "Black Market", arp_h9_mech_dealers) sells it to anybody for 250000
+   (arp_h9_mech_price_bm), the row "* Mech" at the end of the dealer's list. It belongs to no side.
+ * The items are found by their exact names. ARP's own search by a part of a name (ARP_FindItemId) gives the shortest name first, so "Mech" finds
+   the plain Mech and never one of the two side ones; this plugin itself knows its three items by their numbers.
+ * Paid from the wallet, then from the bank. It needs a free cell in the inventory. The item can be given, traded, stored and dropped like any item.
+ * Each has its own picture in the inventory (sprites\h9_arpicons.spr, the last three frames): the mech model in grey for "Mech", blue for the Republic's,
+   green for the Insurrection's (modelling\arpicons\bake_mech.mjs and make_arpicons.py).
+
+2. SETTING IT DOWN AND PACKING IT UP
+------------------------------------
+ * Use the item, standing on the ground: the mech stands in front of you (72 to 120 units ahead, where a standing player would fit, on the ground and in
+   your sight), facing the way you face. The item is used up and you are its owner (by your character).
+ * Its owner packs it back into his inventory from its menu (3. Pack into your inventory), at full health only: repair it first. Nobody else can.
+ * "Mech (Republic)" and "Mech (Insurrection)" are set down only by a member of that side: anybody else gets the red "You aren't trained in how to use
+   this." and keeps the item. The plain "Mech" is set down by anybody.
+ * When your mech is destroyed (shot while it stands, or with you in it) you set down no other for 3 minutes (arp_h9_mech_cooldown, 180 seconds), kept
+   for your character over a reconnect and a map change (data\arp_h9_mech_cd.txt). Trying earlier: a red notice with the time left, and the item stays.
+
+3. WHO MAY PILOT IT
+-------------------
+ * Its owner.
+ * A player of its side: for a Republic or Insurrection mech, every member of that side; for the Mech of no side, the side its owner was last seen on when
+   that is the Republic, the Insurrection or a player-made faction (never the Proletarians, who are no faction). The side follows the owner while he plays.
+ * A player in the owner's squad (a central character's squad, kept on havoc9.org) or tagged in one group with him on this server (ARP_H9Tags,
+   docs\ARP_TAGS.txt).
+ * Anybody else who presses E on it gets a red notice: "You aren't trained in how to use this." Bots never pilot one.
+
+3a. ABANDONED MECHS
+-------------------
+When the owner's character dies for good (the permanent death of the central characters, ARP_H9Central), each of his mechs is ABANDONED: it has no owner
+and no side. Anybody may climb into it (no "not trained"), and whoever packs it into his inventory from its menu, at full health (repair it first),
+claims it: the item of its kind is his ("Mech (Republic)" stays the Republic's, and is set down only by its members; a plain Mech stays plain), and
+setting it down makes him its owner. Climbing in alone claims nothing. The players within 800 units of it are told "This mech has no owner now."; its
+menu says "Abandoned: pack it to claim it" and offers "3. Pack it to claim it" to everybody. The file keeps an abandoned mech with "-" as the owner's
+key and name, so it stays abandoned over restarts.
+
+4. THE MENU
+-----------
+E on a standing mech within reach (arp_h9_mech_reach, 120 units) opens its menu, a panel on an H9 game and the text menu on any other; /mech in the
+chat or arp_mech in the console opens it too. The menu says the mech's side, its owner and its health ("Health 240 / 300 (80%)"):
+   1. Climb in         (red, "badly damaged", at 25% health or less: you would get in with that health)
+   2. Repair - $10000  30 s (grey and "at full health" when it is; "under way" while somebody repairs it)
+   3. Pack into your inventory (the owner, at full health)
+   0. Close
+While you look at a standing mech an H9 game shows a small note under the crosshair: its side, its owner, its health and "E: its menu".
+While you pilot, E on nothing that can be used (no door, NPC or player within reach), /mech or arp_mech open the pilot's menu: your health, rockets and
+the ammo bay, and 1. Climb out.
+
+5. INSIDE
+---------
+ * Climbing in: your weapons go into your inventory first, as /store puts them there (rounds and attachments stay with the item); the adventure's gear
+   goes out of your hands as it does when you are cuffed; a weapon nothing can store (no item, no room) is held for you and given back as you climb
+   out (it is lost if you die in the mech or leave the server). A weapon that can be neither: you do not get in ("Put your weapons away first"). You stand where the mech stood. The power-on sequence plays (6) and a bar says "Powering up", then "Systems online".
+ * You wear the mech's model: mech_msr_bot for the Republic, mech_ins_bot for the Insurrection, and for the Mech of no side mech_bm_bot, the same mech
+   in gunmetal (dark steel, worn edges, a little rust, no camouflage; modelling\mech-bm-rules.mjs re-skins mech_ins_bot with SMAK, only its textures:
+   the same mesh, bones and sequences) (arp_h9_mech_model_*).
+ * Your health IS the mech's health (its own pool, 300 when new: arp_h9_mech_health), with no armour. Every hit on you is taken times 0.25
+   (arp_h9_mech_resist: the Mech class's 75 percent off). Nothing heals you while you pilot: no kit, no medic, no stim. Only Repair heals a mech.
+ * You move at 0.60 of the run speed (arp_h9_mech_speed). Jumps and stunts are the game's own.
+ * Your weapons are the mech's: its M60 (weapon 32) in your hands with what was left in it, and its rocket launcher (weapon 41), 12 rockets in a new
+   mech (arp_h9_mech_rockets: the clip of 4 and 8 spare). The M60's spare rounds are 120 when new (arp_h9_mech_m60_reserve), and its ammo bay
+   (arp_h9_mech_bay, 240 rounds) refills them as they run down: "Ammo bay: +N rounds, M left in the bay." Refilled with special ammunition alone (8c).
+   Rockets are counted to the rocket: a mech with fewer rockets than a clip gets the launcher with a full clip, and it is taken away once you have fired
+   what the mech had ("Out of rockets").
+ * You use no item while you pilot (food, kits, ammunition: "Not while you pilot a mech.").
+ * The mech's weapons are never yours: /store and O refuse them ("they stay with it"), drop, the weapon bar's drop and a death throw none of them, a melee
+   disarm takes none, the police cannot take them, and they are not kept with your character when you leave. You take no weapon from the floor.
+ * Nobody can cuff, jail or search a mech's pilot.
+ * Combat shielding (docs\ARP_SHIELDING.txt) is off while you pilot: climbing in switches a shell that is on off, keeping what it has left, and
+   using the item, /shield or arp_shield inside is refused ("Not in a mech: it has its own armour."). After you climb out you switch it on again
+   yourself.
+ * The Mech's effects: no weapon is drawn in your hands (the guns are part of the model) and the M60 is drawn as the minigun in your view; a thruster
+   flame on your back and the rocket sound while you stunt, the hydraulic surge as a stunt starts, the stomp and a ring of dust where a stunt or a hard
+   fall lands (arp_h9_mech_fx). Your footsteps, the idle hum and the metal clang when you are hit are the Mech's: ts_matchmode plays them where it runs
+   (its tsm_rp_sounds on a roleplay map), this plugin elsewhere.
+ * The second HUD (the needs panel at the top right) shows "Mech (<side>)", your health and the mech's damage as a bar: green while it is light, red from
+   75. On an H9 game it rolls up with that panel's "^". (Its own panel: 9.)
+
+6. THE SOUNDS OF CLIMBING IN AND OUT (arp_h9_mech_sounds 1; 0: none)
+-------------------------------------------------------------------
+Heard by everybody near, from the mech. Every one is a sound the game already has (no new file):
+   POWER-ON (about 3 seconds, from the pilot)
+     0.00  h9/ship_clamp.wav          the hatch clamps shut (H9's ships, made by modelling\make-ship-sounds.py)
+     0.35  ambience/loader_hydra1.wav the hydraulics take the weight (H9's valve replacement, also the Mech's leap)
+     0.80  buttons/button9.wav        the systems booting: three beeps, rising (H9's valve replacements)
+     1.00  buttons/button9.wav
+     1.10  h9/ship_takeoff.wav        the reactor spinning up: the spool-up of a ship's take-off, cut at 3.2 s before the lift-off
+     1.25  buttons/button3.wav
+     2.40  ambience/loader_step1.wav  it stands
+     2.90  items/suitchargeok1.wav    ready
+   POWER-DOWN (about 2.6 seconds, from the standing mech)
+     0.00  h9/ship_cutoff.wav         the reactor spinning down (the thrusters cutting out), cut at 2.6 s
+     0.40  ambience/steamburst1.wav   the hiss
+     1.00  ambience/loader_hydra1.wav the hydraulics settling, low
+     1.70  ambience/loader_step1.wav  the clunk
+     2.20  h9/ship_clamp.wav          the hatch, low
+A sound whose file is not installed is left out.
+
+7. CLIMBING OUT, AND A STANDING MECH
+------------------------------------
+ * Climb out on the ground and standing up ("Land first", "Stand up first"). You are put beside the mech: behind it, to a side, in front, at a corner,
+   wherever a standing player fits in its sight; nowhere: "There is no room to climb out here" and you stay in.
+ * The mech stands where you stood, facing the way you faced, with the health you had left and what is left in its guns and its bay. Your own health and
+   armour come back as they were when you climbed in, your model comes back (your uniform too), and your weapons come back into your hands from the
+   inventory, the one you held last in your hands. One that cannot be taken out stays in the inventory ("use them to take them out").
+ * A standing mech is solid: nobody walks through it. It is drawn as the mech's model in its idle pose.
+ * It can be shot, stabbed and blown up while nobody is in it: each hit takes its damage times 0.25 from the mech's health, with sparks and a metal
+   clang. At 0 it explodes as a Mech dies (the explosion, the boom, the power-down and its metal debris) and is gone for good; its owner is told
+   "Your mech was destroyed." So park it in a property or a faction building.
+ * A mech that explodes with its pilot in it kills him: he dies as the Mech, with its explosion, and the mech is gone. What he had put into his
+   inventory as he climbed in is his inventory's, as with any death.
+ * A pilot who LEAVES THE SERVER the normal way (Disconnect, with the server's leaving wait, arp_h9_logout_wait above 0: his game asks ARP_H9Logout first)
+   climbs out first, exactly as from the menu (beside the mech, his own health, armour, model and weapons back, the power-down); then the wait runs as
+   for anybody. Where he cannot climb out (in the air, ducking, no room) he stays on the server and in the mech, and is told why.
+ * A pilot who leaves WITHOUT climbing out (quit, a crash, a kick, a game without the leaving wait): the mech stands where he sat, and he is put
+   where he would climb out, with his own health and armour, so that the place his character keeps (arp_h9_logoff_spot) is beside the mech and not
+   inside it. His weapons stay items of his inventory (use them to take them out). This does not depend on the order in which the plugins see the
+   disconnect: ARP_H9Gate, which keeps the place (at his save for a central character, as he leaves for a local one), asks ARP_H9Mech for it
+   (H9Mech_LeaveSpot) whenever he still pilots; and ARP_H9Mech puts him there and gives back his own health and armour as he leaves. With no room
+   beside the mech the place is his seat, which ARP_H9Gate does not use (a solid mech stands there): he comes back at a spawn point.
+ * A map change or a restart while it is piloted: it stands where its pilot last was.
+
+8. REPAIR
+---------
+From the standing mech's menu, by anybody who may pilot it: 30 seconds (arp_h9_mech_repair_time) under a loading bar, with sparks and a little smoke
+on the mech and the sounds of the work (buttons/spark*.wav: the welding; items/9mmclip1.wav and buttons/lever1.wav: a ratchet; debris/metal*.wav and
+ambience/hammer.wav: the hammering), heard by all near. It ends with the mech at full health, and only then are 10000 credits paid
+(arp_h9_mech_repair_price), from the wallet, then the bank. Whether you can pay is asked as it starts and again at the end; at the end without the
+money it is not done. It stops, and nothing is paid, when you move more than 32 units from where you stood, attack, are hurt by anybody or anything,
+die or leave, or when the mech is hit, climbed into or gone. One repair of a mech at a time. A pilot climbs out to repair his mech.
+
+8a. SOLD BACK
+-------------
+A Black Market dealer (arp_h9_mech_dealers) buys a packed mech item at half price: the plain "Mech" for 125000 (arp_h9_mech_buyback_bm), "Mech
+(Republic)" or "Mech (Insurrection)" for 50000 (arp_h9_mech_buyback). It is the row "* Sell your mech - $<price>" at the end of his list while you have
+one in your inventory; with more than one kind the plain Mech is sold first. Any of the three items, full or packed with less ammunition, from anybody who
+has it: there is no side test on a sale (a claimed side mech is sold by whoever holds it). Only an item in the inventory is bought: a standing mech is
+packed first (its owner, or anybody for an abandoned one, at full health). The money goes into the wallet.
+
+8b. A PILOT WHO GOES SILENT
+--------------------------
+A crash or a lost connection leaves a player on the server until its time-out, about a minute. A pilot whose game sends the server no command for
+5 seconds (arp_h9_mech_silent; every command a game sends passes the game library's CmdStart, which AMX Mod X shows as FM_CmdStart: that is the sign
+used, the same for every client, and it stops at once when the game stops) has his mech parked where it stands: a standing mech again, solid, to be
+shot, with its own health and what is left in its guns. He is held out of it: hidden, not solid, not to be hurt, his place kept beside it.
+ * His game speaks again within 120 seconds (arp_h9_mech_rejoin) and the mech still stands: he is its pilot again as he was, with the mech's health,
+   the M60 and the rocket launcher.
+ * Later, or the mech destroyed, packed, or climbed into by somebody else meanwhile: he stands beside it as himself, with his own health and armour
+   and his weapons back from the inventory.
+ * He leaves the server while held (the time-out, or he quits): his character keeps the place beside the mech. The same character back on this server
+   within the 120 seconds, alive and in the world, with the mech still standing: he is put back into it (the climb-in of 5). After that it is a mech
+   like any other.
+
+8c. AMMUNITION
+--------------
+ * A new mech from a shop is full: the M60's clip (100) and spare (120, arp_h9_mech_m60_reserve), its bay (240, arp_h9_mech_bay) and 12 rockets
+   (arp_h9_mech_rockets). The menu of a standing mech says what it has ("Ammo 340 / 460 rounds, 8 / 12 rockets").
+ * The ammunition goes with the item. A mech packed full is the plain item; one packed with less is an item of its own kind, "Mech (Republic) 65%"
+   (the share of a full load, rounds and rockets together), kept by a key ("mech:msr#340r8": its rounds, in tens, and its rockets), the way a used combat
+   shielding is. It is given, traded, stored, dropped and sold like the plain one, and setting it down gives back exactly that: the M60's clip first,
+   then its spare, the rest in the bay, and the rockets. Its picture is the plain one's.
+ * The only refill is SPECIAL AMMUNITION (the item ammo_special#0, which the shops of npcs.ini sell as "ammo_special#0"): "4. Load ammunition" of a
+   standing mech's menu takes them from your inventory one by one, each adding 120 rounds (arp_h9_mech_ammo_rounds) and 4 rockets
+   (arp_h9_mech_ammo_rockets), up to full: an empty mech takes four. Refused, in red, when the mech is full or you have none. Anybody who may pilot it may
+   load it.
+ * A pilot uses no item at all (ARP's item use is refused: "Not while you pilot a mech."), so no other ammunition reaches the mech's guns.
+
+8d. LASERS AND THE M60
+----------------------
+ * A hit of the laser rifle (weapon 40) or the red laser MG42 (42) on a mech, standing or piloted, is multiplied by 1.15 (arp_h9_mech_laser_mult, the
+   match modes' tsm_mech_laser_mult) before the mech takes its share; the weapon in the shooter's hands tells it, else the model he holds, as in the
+   match modes.
+ * The M60's muzzle flash and its tracers are the match modes' own: ts_matchmode draws them for every round of the M60 a player in a mech's model fires
+   (fw_mech_shot, tsm_mech_flash, tsm_mech_trails), on every map. The pilot's model is named to it as mech_msr_bot (the Republic's) or mech_ins_bot (the
+   Insurrection's and the plain Mech, which is that mech re-skinned).
+
+9. THE MECH'S OWN HUD PANEL
+---------------------------
+The mech's name and health go in the second HUD (no other channel is free: the third HUD is the OOC chat with arp_ooc 2, and a server panel,
+h9vgui_panel, has no roll-up) as two lines of their own kinds (include\ApolloRP_HUD.inc), which ARP_Core's ARP_AddHudItemKind passes on:
+ * HUDK_MECH_HEAD 20: the mech's name, "Mech (<side>)";
+ * HUDK_MECH_BAR 21: "Health: <health> / <full>".
+The H9 client (reTS\cl_dll\h9_arphud.cpp) takes them out of the second HUD, as it does the WANTED lines, into a panel of their own under the
+bounties, titled "MECH": the name as a row and a bar row filled by health / full, green above 50%, yellow, red under 25%. Like every ARP HUD panel it has
+a "^" that rolls it up and an "X" that closes it until h9_hud_reopen, both kept by its title in cl_h9_minimized; cl_h9_arphud_mech (1, saved) switches
+it (docs\H9_VGUI.txt section 10). An older client, and the text HUD, show the two lines as text.
+
+10. KEPT OVER RESTARTS
+----------------------
+addons\amxmodx\data\arp_h9_mech.txt holds every mech of every map, one line each:
+   <number> <map> <x> <y> <z> <yaw> <health> <kind 0 the Mech of no side, 1 Republic, 2 Insurrection> <side> <the M60 is set: 0/1> <the M60's 8 numbers: clip, left,
+   right, mode, attachments, on, barrels, spare> <bay> <rockets> "<the owner's character key>" "<the owner's name>"
+It is written at every change of a mech (set down, climbed into or out of, hit, repaired, packed, destroyed), at every ARP save of a pilot, every
+arp_h9_mech_save seconds (30) while a mech is piloted or changed, and when the map ends, through a .tmp file that then takes its place. The mechs of a
+map stand again 2 seconds after it loads; one that a round reset takes out of the world stands again within a quarter of a second. A line that cannot be
+read is left out and logged; more than 64 mechs on one map: the rest stay in the file, unset.
+
+11. FOR THE SERVER
+------------------
+   arp_h9_mech                0 in the plugin, 1 in arp.cfg. The items are registered when a map starts with it on; 0: nothing is sold, set down or
+                              stood up, and what is in the file stays there.
+   arp_h9_mech_price          100000   a side's mech at its recruiter
+   arp_h9_mech_price_bm       250000   a Mech of no side at a Black Market dealer
+   arp_h9_mech_dealers        "Black Market"   the dealers: an NPC whose name holds this
+   arp_h9_mech_health         300      full health
+   arp_h9_mech_resist         0.25     the share of a hit the mech takes, piloted or standing
+   arp_h9_mech_speed          0.60     its speed, a share of sv_maxspeed
+   arp_h9_mech_rockets        12       a new mech's rockets
+   arp_h9_mech_m60_reserve    120      the M60's spare rounds, and the level the bay keeps them at
+   arp_h9_mech_bay            240      a new mech's ammo bay
+   arp_h9_mech_reach          120      how far E reaches a standing mech
+   arp_h9_mech_repair_price   10000    the price of a repair, paid at its end
+   arp_h9_mech_repair_time    30       the seconds a repair takes
+   arp_h9_mech_sounds         1        the power sequences
+   arp_h9_mech_fx             1        the thruster and the landing dust
+   arp_h9_mech_cooldown       180      seconds after his mech is destroyed before a character sets down another; 0: none
+   arp_h9_mech_buyback        50000    what a dealer pays for a packed side's mech
+   arp_h9_mech_buyback_bm     125000   what a dealer pays for a packed plain Mech
+   arp_h9_mech_silent         5        seconds with no command from a pilot's game before his mech parks; 0: never
+   arp_h9_mech_rejoin         120      seconds a parked pilot has to come back into it
+   arp_h9_mech_ammo_rounds    120      M60 rounds one special ammunition loads
+   arp_h9_mech_ammo_rockets   4        rockets one special ammunition loads
+   arp_h9_mech_laser_mult     1.15     a laser's hit on a mech, multiplied
+   arp_h9_mech_model_msr      mech_msr_bot   the models (folders of models\player), read when a map loads
+   arp_h9_mech_model_ins      mech_ins_bot
+   arp_h9_mech_model_free     mech_bm_bot
+   arp_h9_mech_save           30       seconds between two writes of the file while a mech is piloted or changed
+   tsm_mech_nodrop            1        registered here when ts_matchmode does not run: the game library lets a pilot drop nothing while it is 1
+ The server's console:
+   arp_h9_mech_list           the mechs of this map: number, kind, owner, place, health, side, rockets, bay, standing or piloted
+   arp_h9_mech_remove <num>   takes a standing mech out of the world and the file; nothing is given back
+ Plugin order: after ARP_H9Stuck in plugins.ini (it is no chat listener). ARP_Core keeps it running on an adventure map.
+
+12. HOW IT IS MADE, AND WHAT IT TOUCHES
+---------------------------------------
+ * The pilot is a player who wears the mech; the standing mech is an info_target (classname arp_h9_mech) drawn with the same model, solid as a standing
+   player, its damage taken by a Ham_TakeDamage hook. Nothing in the game library was changed: the pilot carries the mark ts_matchmode gives a Mech
+   (pev fuser4 1.0), which reTS already reads (ts_gun.cpp DropWeapon, rets_api.cpp TakeWeapon and PutWeapon): no drop, no disarm, no death scatter (with
+   tsm_mech_nodrop 1), and no weapon taken or put by TSX.
+ * His model is worn through ARP_ForceModel's uniform rule where it runs (ApolloRP_H9Uniform.inc), else written into his userinfo; pev model names it too,
+   which is what ts_matchmode's wears_mech reads for the steps, the hum and the minigun's view.
+ * ARP_H9Guns: H9Guns_StowAll puts every carried weapon away as /store does; /store refuses a pilot; a pilot's weapons are not kept with his character;
+   nothing is handed back to him while he pilots (it asks H9Mech_Piloting).
+ * ARP_NPCs: the recruiter's row (H9Mech_Price, H9Mech_Buy) and the dealer's rows (H9Mech_DealerPrice, H9Mech_DealerBuy; H9Mech_DealerOffer,
+   H9Mech_DealerSell).
+ * ARP_Core: ARP_H9Mech.amxx is in the list of the plugins that run on an adventure map.
+ * ARP_H9Central: mechs_abandon calls H9Mech_OwnerGone(<the character's key>) when the database has buried a character (buried).
+ * ARP_H9Logout: a pilot who asks to leave climbs out first (H9Mech_Eject). ARP_H9Gate: a pilot's kept place is beside the mech (H9Mech_LeaveSpot).
+ * ARP_H9Shielding: H9Shield_Off switches a pilot's shell off as he climbs in; raise refuses one while he pilots (it asks H9Mech_Piloting).
+ * msscript: "msscript_gear_free <id> 0" as a pilot climbs in (his gear out of his hands, no TS weapon of his made gear) and "1" as he climbs out.
+
+13. TROUBLESHOOTING
+-------------------
+ * No mech row at the recruiter or the dealer: arp_h9_mech is 0 or was 0 when the map started (the items are registered then); the plugin is not in
+   plugins.ini or failed to load (amxx plugins); the NPC's name does not hold arp_h9_mech_dealers.
+ * "The mech's model is not installed on this server": models\player\<arp_h9_mech_model_*>\<same>.mdl is missing.
+ * Nothing happens on E: you are farther than arp_h9_mech_reach from it, or look past it; /mech while looking at it says which.
+ * A mech stands where it should not: arp_h9_mech_list gives its number, arp_h9_mech_remove <number> takes it away.
+ * The rows in the HUD's needs panel: that is where the mech's health is until the client change of 9.
+ * The weapons did not come back as he climbed out: they are in his inventory; using them takes them out.
+
+Not seen in a game yet.

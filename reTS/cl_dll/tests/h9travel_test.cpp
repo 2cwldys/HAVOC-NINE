@@ -47,6 +47,16 @@ int main()
 	CHECK(!h9go::AddressOk("adv adv_hoth"));
 	CHECK(h9go::ShipOf("h9_tsrp_space 12") == 12);
 	CHECK(h9go::AddressOk("203.0.113.10:27015"));
+	// following a leader: the word alone, never with a game or an address
+	CHECK(h9go::IsFollow("follow"));
+	CHECK(!h9go::IsFollow("follow 203.0.113.10:27015"));
+	CHECK(!h9go::IsFollow("follow;quit"));
+	CHECK(!h9go::IsFollow("Follow"));
+	CHECK(!h9go::IsFollow(""));
+	CHECK(!h9go::IsFollow(NULL));
+	CHECK(NotAdv("follow"));
+	CHECK(h9go::ShipOf("follow") == 0);
+	CHECK(!h9go::AddressOk("follow"));
 
 	printf("%d passed, %d failed\n", s_pass, s_fail);
 	return s_fail ? 1 : 0;

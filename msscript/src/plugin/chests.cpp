@@ -30,6 +30,8 @@ void MSInvWindow_Kinds(CBasePlayer *pPlayer, const int *pNumbers, int nNumbers);
 void MSInvWindow_Note(CBasePlayer *pPlayer, const char *pszText);
 void MSPickups_AnnounceRolled(CBasePlayer *pPlayer, const msitemkind_t *pKind, unsigned Roll);
 void MSPickups_ChestFood(msstore_t *pStore);
+bool MSPickups_PlaceRolled(const char *pszKind, unsigned Roll, unsigned State, const Vector &Origin, int Owner); // pickups.cpp
+bool MSLoot_MayTake(int Owner, CBasePlayer *pPlayer); // pickups.cpp: a boss's piece that is another player's (msscript_boss_loot 1) is not his
 
 #define SEARCH_OPEN 1
 #define SEARCH_SLOTS 2
@@ -51,6 +53,8 @@ void MSPickups_ChestFood(msstore_t *pStore);
 #define CLOSED_PLAYER_DEAD 5
 #define CLOSED_BODY_GONE 7
 #define SEARCH_FLAG_BODY 2 // OPEN's flags: what is searched is a body
+#define SEARCH_FLAG_ALL 8	// and "h9inv s all" is known: the window shows Take all
+#define SEARCH_FLAG_MOVE 16 // and "h9inv s move" is known: a tile is dragged to another cell of the window
 
 struct chestwindow_t
 {
@@ -174,10 +178,14 @@ static void SendSlots(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStor
 	int Numbers[SEARCH_CELLS_MAX], Counts[SEARCH_CELLS_MAX];
 	for (int i = 0; i < Win.Cells; i++)
 	{
-		const msitemkind_t *pKind = i < pStore->Items.size() && pStore->Items[i].Count > 0 ? MSItem_Kind(pStore->Items[i].Kind) : NULL;
-		// in Apollo RP's window an item has Apollo RP's number, which it tells the window itself
+		// another player's piece (msscript_boss_loot 1) is an empty cell to him
+		const bool Mine = i < pStore->Items.size() && MSLoot_MayTake(pStore->Items[i].Owner, pPlayer);
+		const msitemkind_t *pKind = Mine && pStore->Items[i].Count > 0 ? MSItem_Kind(pStore->Items[i].Kind) : NULL;
+		// in Apollo RP's window an item has Apollo RP's number, which it tells the window itself (a rolled copy's key has its roll and
+		// state, so the window shows its grade, perks and condition)
 		if (pKind && pPlayer->m_GearLinked)
-			Numbers[i] = MSGear_Ask(UTIL_VarArgs("arp_h9_gear_kind %d \"%s\"", pPlayer->entindex(), MSGear_Key(const_cast<msitemkind_t *>(pKind)->Script).c_str()));
+			Numbers[i] = MSGear_Ask(UTIL_VarArgs("arp_h9_gear_kind %d \"%s\"", pPlayer->entindex(),
+				MSGear_Key(const_cast<msitemkind_t *>(pKind)->Script, pStore->Items[i].Roll, pStore->Items[i].State).c_str()));
 		else
 			Numbers[i] = pKind && pKind->Number < 1024 ? pKind->Number : 0;
 		Counts[i] = Numbers[i] ? min(pStore->Items[i].Count, 32767) : 0;
@@ -230,10 +238,19 @@ void MSChests_Close(CBasePlayer *pPlayer, int Reason)
 		pVendor->CallScriptEvent(Callback + "_done");
 }
 
-// Items out of a chest into the character's cells: a weapon or armour that rolls (rolls.h) is rolled as it is taken, each
-// copy on its own near the player's power level, and said in its tier's colour; anything else as MSInv_Give. How many fit
-static int GiveFromChest(CBasePlayer *pPlayer, const msitemkind_t *pKind, const char *pszKind, int Count)
+// Items out of a chest into the character's cells: a rolled copy (the store entry's Roll and State) as it is, said in its tier's
+// colour; a weapon or armour that rolls (rolls.h) is rolled as it is taken, each copy on its own near the player's power level;
+// anything else as MSInv_Give. How many fit
+static int GiveFromChest(CBasePlayer *pPlayer, const msitemkind_t *pKind, const char *pszKind, int Count, unsigned Roll = 0, unsigned State = 0)
 {
+	if (Roll || State)
+	{
+		if (Count < 1 || MSInv_GiveRolled(pPlayer, pszKind, Roll, State) < 0)
+			return 0;
+		if (Roll)
+			MSPickups_AnnounceRolled(pPlayer, pKind, Roll);
+		return 1;
+	}
 	if (!MSRoll_Rollable(pKind))
 		return MSInv_Give(pPlayer, pszKind, Count);
 	int Got = 0;
@@ -255,10 +272,10 @@ static void GiveAll(msstore_t *pStore, CBasePlayer *pPlayer, CMSMonster *pVendor
 	for (int i = 0; i < pStore->Items.size(); i++)
 	{
 		msstoreitem_t &Item = pStore->Items[i];
-		const msitemkind_t *pKind = Item.Count > 0 ? MSItem_Kind(Item.Kind) : NULL;
+		const msitemkind_t *pKind = Item.Count > 0 && MSLoot_MayTake(Item.Owner, pPlayer) ? MSItem_Kind(Item.Kind) : NULL;
 		if (!pKind)
 			continue;
-		int n = GiveFromChest(pPlayer, pKind, Item.Kind, Item.Count);
+		int n = GiveFromChest(pPlayer, pKind, Item.Kind, Item.Count, Item.Roll, Item.State);
 		Full = Full || n < Item.Count;
 		if (!n)
 			continue;
@@ -351,7 +368,7 @@ static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CM
 	Win.Cells = (max(pStore->Items.size(), 2 * SEARCH_ROW) + SEARCH_ROW - 1) / SEARCH_ROW * SEARCH_ROW;
 	Win.Cells = min(Win.Cells, SEARCH_CELLS_MAX);
 	Begin(pPlayer->edict(), SEARCH_OPEN);
-	WRITE_BYTE(Win.Body ? SEARCH_FLAG_BODY : 0); // flags: within its limit
+	WRITE_BYTE((Win.Body ? SEARCH_FLAG_BODY : 0) | SEARCH_FLAG_ALL | SEARCH_FLAG_MOVE); // flags: within its limit, Take all and moves known
 	WRITE_SHORT(Win.Cells);
 	WRITE_STRING(Clean(Win.Body ? BodyName(pVendor).c_str() : pVendor->DisplayName(), 32));
 	MESSAGE_END();
@@ -364,8 +381,8 @@ static void Show(CBasePlayer *pPlayer, chestwindow_t &Win, msstore_t *pStore, CM
 		Note(pPlayer, "It is empty.", 0);
 }
 
-// "h9inv s take <cell> <n>", "h9inv s money <n>", "h9inv s close" (invwindow.cpp passes them on). Every argument is
-// checked; a refusal changes nothing and is said in the search window's status row
+// "h9inv s take <cell> <n>", "h9inv s money <n>", "h9inv s all", "h9inv s move <from> <to>", "h9inv s close" (invwindow.cpp passes them on). Every
+// argument is checked; a refusal changes nothing and is said in the search window's status row
 void MSChests_Command(CBasePlayer *pPlayer)
 {
 	int idx = pPlayer->entindex();
@@ -395,6 +412,88 @@ void MSChests_Command(CBasePlayer *pPlayer)
 		MSChests_Close(pPlayer, CLOSED_OUT_OF_RANGE);
 		return;
 	}
+	edict_t *pEdict = pPlayer->edict();
+	// Take all: every piece this player may take that fits (another player's boss loot stays), and the credits
+	if (!stricmp(pszOp, "all"))
+	{
+		int Took = 0, Kept = 0;
+		for (int i = 0; i < Win.Cells && i < (int)pStore->Items.size(); i++)
+		{
+			msstoreitem_t &Item = pStore->Items[i];
+			const msitemkind_t *pKind = Item.Count > 0 ? MSItem_Kind(Item.Kind) : NULL;
+			if (!pKind)
+				continue;
+			if (!MSLoot_MayTake(Item.Owner, pPlayer))
+				continue;
+			int Got = GiveFromChest(pPlayer, pKind, Item.Kind, Item.Count, Item.Roll, Item.State);
+			if (Got < Item.Count)
+				Kept++;
+			if (Got > 0)
+			{
+				Item.Count -= Got;
+				Took += Got;
+				pStore->Changes++;
+			}
+		}
+		int Gold = TakeGold(pStore, pVendor, 0x7fffffff);
+		if (Gold)
+			pPlayer->GiveGold(Gold, false);
+		if (!Took && !Gold)
+		{
+			Note(pPlayer, Kept ? "Your inventory is full." : "There is nothing here you may take.");
+			return;
+		}
+		msstring Said = Took ? msstring(UTIL_VarArgs("You took %d item%s", Took, Took == 1 ? "" : "s")) : msstring("You took");
+		if (Gold)
+			Said += UTIL_VarArgs("%s%d credits", Took ? " and " : " ", Gold);
+		Said += Kept ? ". The rest does not fit." : ".";
+		Note(pPlayer, Said.c_str(), 0);
+		EMIT_SOUND_DYN2(pEdict, CHAN_ITEM, "items/9mmclip1.wav", 1.0f, ATTN_NORM, 0, PITCH_NORM);
+		SendSlots(pPlayer, Win, pStore);
+		if (Gold)
+			SendMoney(pPlayer, Win, pStore, pVendor);
+		return;
+	}
+	// A stack dragged to another cell of a body or a chest: onto an empty cell it goes there, onto the same plain kind it joins it, onto
+	// anything else the two trade places. Another player's boss piece stays where it is, and nothing goes onto it.
+	if (!stricmp(pszOp, "move"))
+	{
+		const char *pszFrom = CMD_ARGV(3), *pszTo = CMD_ARGV(4);
+		if (CMD_ARGC() < 5 || !isdigit((unsigned char)pszFrom[0]) || !isdigit((unsigned char)pszTo[0]))
+		{
+			Note(pPlayer, "That cannot be done.");
+			return;
+		}
+		const int From = atoi(pszFrom), To = atoi(pszTo);
+		if (From == To || From >= Win.Cells || To >= Win.Cells || From >= (int)pStore->Items.size() || pStore->Items[From].Count <= 0)
+		{
+			Note(pPlayer, "That cell is empty.");
+			return;
+		}
+		if (!MSLoot_MayTake(pStore->Items[From].Owner, pPlayer) ||
+			(To < (int)pStore->Items.size() && pStore->Items[To].Count > 0 && !MSLoot_MayTake(pStore->Items[To].Owner, pPlayer)))
+		{
+			Note(pPlayer, "That is another player's.");
+			return;
+		}
+		while ((int)pStore->Items.size() <= To)
+			pStore->Items.add_blank(); // an empty cell: Count 0
+		msstoreitem_t &f = pStore->Items[From], &t = pStore->Items[To];
+		if (t.Count > 0 && t.Kind == f.Kind.c_str() && !t.Roll && !f.Roll && t.State == f.State && t.Owner == f.Owner)
+		{
+			t.Count += f.Count;
+			f.Count = 0;
+		}
+		else
+		{
+			const msstoreitem_t Was = t;
+			t = f;
+			f = Was;
+		}
+		pStore->Changes++;
+		SendSlots(pPlayer, Win, pStore);
+		return;
+	}
 	bool Take = !stricmp(pszOp, "take"), Money = !stricmp(pszOp, "money");
 	const char *pszCount = CMD_ARGV(Take ? 4 : 3);
 	if ((!Take && !Money) || CMD_ARGC() < (Take ? 5 : 4))
@@ -408,7 +507,6 @@ void MSChests_Command(CBasePlayer *pPlayer)
 		return;
 	}
 	int Want = atoi(pszCount);
-	edict_t *pEdict = pPlayer->edict();
 	if (Money)
 	{
 		int Gold = TakeGold(pStore, pVendor, Want);
@@ -426,6 +524,11 @@ void MSChests_Command(CBasePlayer *pPlayer)
 	int Cell = atoi(CMD_ARGV(3));
 	msstoreitem_t *pItem = Cell >= 0 && Cell < Win.Cells && Cell < pStore->Items.size() ? &pStore->Items[Cell] : NULL;
 	const msitemkind_t *pKind = pItem && pItem->Count > 0 ? MSItem_Kind(pItem->Kind) : NULL;
+	if (pKind && !MSLoot_MayTake(pItem->Owner, pPlayer))
+	{
+		Note(pPlayer, "That is another player's.");
+		return;
+	}
 	if (!pKind)
 	{
 		Note(pPlayer, "That cell is empty.");
@@ -436,7 +539,7 @@ void MSChests_Command(CBasePlayer *pPlayer)
 		Note(pPlayer, "There are not that many.");
 		return;
 	}
-	int Got = GiveFromChest(pPlayer, pKind, pItem->Kind, Want);
+	int Got = GiveFromChest(pPlayer, pKind, pItem->Kind, Want, pItem->Roll, pItem->State);
 	if (!Got)
 	{
 		Note(pPlayer, "Your inventory is full.");
@@ -612,12 +715,16 @@ static float s_NextBodies;
 static int s_LookedAt[MAXPLAYERS + 1];
 static float s_NextLook[MAXPLAYERS + 1];
 static cvar_t s_BodyTime = {"msscript_bodytime", "150", FCVAR_SERVER};
+// 1: a dead body's box is fitted over where its bones lie (a death animation throws it from its origin), so shots and gore reach it where
+// it is seen; 0: the box stays where it died
+static cvar_t s_BodyHitbox = {"msscript_body_hitbox", "1", FCVAR_SERVER};
 
 bool MSProbe_Bots(); // monprobe.cpp: a test, with bots as the players
 static void Cmd_Body();
 void MSBodies_Register() // plugin.cpp
 {
 	CVAR_REGISTER(&s_BodyTime);
+	CVAR_REGISTER(&s_BodyHitbox);
 	REG_SVR_COMMAND("msscript_body", Cmd_Body);
 }
 
@@ -665,6 +772,37 @@ static void FindCorpse(body_t &B, CMSMonster *pMonster)
 	else
 		B.Middle = B.Middle / (float)B.nPoints;
 }
+// msscript_body_hitbox: a solid dead body's box over where its bones lie, low, with a margin: what a shot traces against is where it is seen
+static void FitBody(body_t &B, CMSMonster *pMonster)
+{
+	const cvar_t *pOn = CVAR_GET_POINTER(s_BodyHitbox.name);
+	entvars_t *pev = pMonster->pev;
+	if (!(pOn ? pOn->value : s_BodyHitbox.value) || pev->solid == SOLID_NOT || pev->solid == SOLID_TRIGGER)
+		return;
+	FindCorpse(B, pMonster);
+	if (B.nPoints < 2)
+		return;
+	Vector Lo = B.Points[0], Hi = B.Points[0];
+	for (int i = 1; i < B.nPoints; i++)
+		for (int k = 0; k < 3; k++)
+		{
+			Lo[k] = min(Lo[k], B.Points[i][k]);
+			Hi[k] = max(Hi[k], B.Points[i][k]);
+		}
+	Vector Mins = Lo - pev->origin - Vector(12, 12, 4), Maxs = Hi - pev->origin + Vector(12, 12, 8);
+	// as far as a body can be thrown, and never taller than it was alive
+	for (int k = 0; k < 2; k++)
+	{
+		Mins[k] = max(Mins[k], -256.0f);
+		Maxs[k] = min(Maxs[k], 256.0f);
+	}
+	Mins.z = max(Mins.z, -16.0f);
+	Maxs.z = min(max(Maxs.z, Mins.z + 8.0f), 64.0f);
+	if ((pev->mins - Mins).Length() < 2.0f && (pev->maxs - Maxs).Length() < 2.0f)
+		return;
+	UTIL_SetSize(pev, Mins, Maxs);
+}
+
 static body_t *BodyOf(CMSMonster *pMonster, bool Make);
 // What the window's distance is measured to: the middle of a corpse, or the chest
 static Vector PlaceOf(CMSMonster *pVendor)
@@ -697,7 +835,9 @@ static void Forget(body_t &B)
 	msstore_t *pStore = MSStore_Get(Name);
 	if (pStore && B.Died > 0 && !B.Going)
 		for (int i = 0; i < pStore->Items.size(); i++)
-			if (pStore->Items[i].Count > 0)
+			if (pStore->Items[i].Count > 0 && (pStore->Items[i].Roll || pStore->Items[i].State))
+				MSPickups_PlaceRolled(pStore->Items[i].Kind, pStore->Items[i].Roll, pStore->Items[i].State, B.Origin + Vector(0, 0, 16), pStore->Items[i].Owner);
+			else if (pStore->Items[i].Count > 0)
 				MSPickups_Place(pStore->Items[i].Kind, pStore->Items[i].Count, B.Origin + Vector(0, 0, 16));
 	MSStore_Deactivate(Name);
 	B.pEdict = NULL;
@@ -759,6 +899,14 @@ bool MSBodies_Add(CMSMonster *pMonster, const char *pszItem, int Count)
 {
 	msstring Why;
 	return BodyOf(pMonster, false) && MSStore_AddItem(MSStore_Create(StoreName(pMonster->edict())), pszItem, Count, Why);
+}
+
+// A kill's rolled piece of gear, into the body as it is (its roll and state; a cell of its own in the search window), Owner's alone
+// when not 0 (a userid: a boss's piece, msscript_boss_loot 1). False when it cannot lie there
+bool MSBodies_AddRolled(CMSMonster *pMonster, const char *pszItem, unsigned Roll, unsigned State, int Owner)
+{
+	msstring Why;
+	return BodyOf(pMonster, false) && MSStore_AddRolled(MSStore_Create(StoreName(pMonster->edict())), pszItem, Roll, State, Why, Owner);
 }
 
 // The body this player looks at, within reach and in sight, that they may search; one that holds something first
@@ -869,6 +1017,7 @@ static void BodiesThink()
 		B.Origin = pMonster->pev->origin;
 		if (B.Died <= 0 || B.Going || pMonster->pev->deadflag != DEAD_DEAD)
 			continue;
+		FitBody(B, pMonster);
 		if (pMonster->m_pfnThink != static_cast<void (CBaseEntity::*)(void)>(&CBaseEntity::SUB_StartFadeOut))
 		{
 			B.Going = true; // it fades

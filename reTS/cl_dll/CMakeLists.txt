@@ -185,6 +185,7 @@ target_sources(client PRIVATE
 	h9_arpctx.cpp
 	h9_arpinv.cpp
 	h9_faction.cpp
+	h9_minimize.cpp
 	h9_windows.cpp
 	h9_martial.cpp
 	h9_buywindow.cpp
@@ -208,6 +209,8 @@ target_sources(client PRIVATE
 	ms/weaponslots.cpp
 	h9_body.cpp
 	h9_gore.cpp
+	h9_viewlog.cpp
+	h9_npcgait.cpp
 	h9_gestures.cpp
 	h9_ctxanim.cpp
 	h9_shielding.cpp
@@ -325,6 +328,7 @@ target_sources(client PRIVATE
 	eventscripts.h
 	GameStudioModelRenderer.h
 	h9_arphud.h
+	h9_arphud_layout.h
 	h9_arpctx.h
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
@@ -581,6 +585,24 @@ add_executable(windows_test EXCLUDE_FROM_ALL
 	h9_windows_calc.h)
 target_include_directories(windows_test PRIVATE .)
 
+# Minimized and rolled-up windows alone (h9_minimize_calc.h): what is on the strip and the tabs and in what order, where their buttons
+# lie, and the "^" of the faction, bank, rank and inventory windows, which are drawn with no engine.
+#   cmake --build <dir> --target minimize_test --config Release, then run minimize_test
+add_executable(minimize_test EXCLUDE_FROM_ALL
+	tests/minimize_test.cpp
+	h9_minimize_calc.h)
+target_include_directories(minimize_test PRIVATE .)
+set_target_properties(minimize_test PROPERTIES CXX_STANDARD 17)
+
+# The ARP HUD's layout alone (h9_arphud_layout.h): the OOC panel's fixed frame, its messages (repeats counted, "..." where one is cut, the newest shown),
+# and the places of the panels, none over another at any screen size.
+#   cmake --build <dir> --target arphud_layout_test --config Release, then run arphud_layout_test
+add_executable(arphud_layout_test EXCLUDE_FROM_ALL
+	tests/arphud_layout_test.cpp
+	h9_arphud_layout.h)
+target_include_directories(arphud_layout_test PRIVATE .)
+set_target_properties(arphud_layout_test PROPERTIES CXX_STANDARD 17)
+
 # The words h9_travel.cpp reads alone (h9_travel_calc.h): an address, a ship, a gate's adventure map.
 #   cmake --build <dir> --target h9travel_test --config Release, then run h9travel_test
 add_executable(h9travel_test EXCLUDE_FROM_ALL
@@ -594,6 +616,11 @@ target_include_directories(h9travel_test PRIVATE .)
 add_executable(gore_test EXCLUDE_FROM_ALL tests/gore_test.cpp tests/gore_rule_checks.h h9_gore_fly.h ../dlls/h9_gore_rule.h ../dlls/h9_gore_parts.h)
 add_executable(gore_pic EXCLUDE_FROM_ALL tests/gore_pic.cpp h9_gore_blood.h h9_gore_mesh.h h9_gore_fly.h)
 set_target_properties(gore_test gore_pic PROPERTIES CXX_STANDARD 17)
+
+# Armed walkers (h9_npcgait.h): a weapon's grip and pose, the walking sequences, the spine, and the split of the legs' pose from the
+# upper body's.   cmake --build <dir> --target npcgait_test --config Release, then run npcgait_test
+add_executable(npcgait_test EXCLUDE_FROM_ALL tests/npcgait_test.cpp h9_npcgait.h)
+set_target_properties(npcgait_test PROPERTIES CXX_STANDARD 17)
 
 # The per-gamemode key layouts' logic alone: key names against keydefs.h, bind-line parsing, press, repeat and release, held keys, the shipped files.
 #   cmake --build <dir> --target keymap_test --config Release, then run keymap_test

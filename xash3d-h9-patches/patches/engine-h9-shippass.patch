@@ -1,0 +1,137 @@
+diff --git a/engine/server/sv_main.c b/engine/server/sv_main.c
+--- a/engine/server/sv_main.c
++++ b/engine/server/sv_main.c
+@@ -1108,19 +1108,31 @@
+ }
+ 
+ // H9: a game the menu starts for a ship in open space (menus/H9Ships.cpp) goes by the name in _h9_shipname.
+-// The player's own name for servers comes back when it ends
++// The player's own name for servers comes back on any other map of the game (a landing is a map change) and when
++// it ends; back on the space map the ship's name is taken again
+ static struct
+ {
+ 	qboolean on;
+ 	string   own, ship;
+ } h9name;
+ 
+-void SV_H9ShipName( void )
++void SV_H9ShipName( const char *mapname )
+ {
+ 	const char *name = Cvar_VariableString( "_h9_shipname" );
+ 
+ 	if( !name[0] )
++	{
++		if( !h9name.on )
++			return;
++		if( !Q_stricmp( mapname, "h9_tsrp_space" ))
++		{
++			if( !Q_strcmp( hostname.string, h9name.own ))
++				Cvar_DirectFullSet( &hostname, h9name.ship, hostname.flags );
++		}
++		else if( !Q_strcmp( hostname.string, h9name.ship ))
++			Cvar_DirectFullSet( &hostname, h9name.own, hostname.flags ); // Cvar_Set makes the word "empty" of an empty name
+ 		return;
++	}
+ 	if( !h9name.on )
+ 		Q_strncpy( h9name.own, hostname.string, sizeof( h9name.own ));
+ 	h9name.on = true;
+diff --git a/engine/server/sv_init.c b/engine/server/sv_init.c
+--- a/engine/server/sv_init.c
++++ b/engine/server/sv_init.c
+@@ -992,7 +992,7 @@
+ 
+ 	Cbuf_AddTextf( "exec maps/%s_load.cfg\n", mapname );
+ 
+-	SV_H9ShipName();
++	SV_H9ShipName( mapname );
+ 
+ 	// let's not have any servers with no name
+ 	if( COM_StringEmptyOrNULL( hostname.string ))
+diff --git a/engine/server/server.h b/engine/server/server.h
+--- a/engine/server/server.h
++++ b/engine/server/server.h
+@@ -505,7 +505,7 @@
+ qboolean SV_SpawnServer( const char *server, const char *startspot, qboolean background );
+ void SV_DeactivateServer( void );
+ void SV_FreeTestPacket( void );
+-void SV_H9ShipName( void );
++void SV_H9ShipName( const char *mapname );
+ 
+ /*
+ ================
+diff --git a/engine/client/cl_h9ships.c b/engine/client/cl_h9ships.c
+--- a/engine/client/cl_h9ships.c
++++ b/engine/client/cl_h9ships.c
+@@ -37,6 +37,11 @@
+                                 character of that slot kept (the menu's menu_h9adv_start sets _h9_gate, _h9_gate_slot
+                                 and _h9_gate_from, the server he came from)
+ 
++A "relay" answer may end with the password of the game it leads to: a player's own game that runs his ship has
++one (ARP_H9Ships, arp_h9_ships_password), and the site gives it only to those it lets in. It goes into the cvar
++"password" before the game connects, and is taken out again when the relay's way ends, or when an answer leads
++anywhere else.
++
+ None can be sent by a server. The client DLL runs h9_ship_join for the people aboard when a ship leaves
+ for open space, and for a guest who presses Join on an invite, and h9_follow_join when a gate takes this
+ player's leader into his own game (cl_dll/h9_travel.cpp).
+@@ -74,8 +79,25 @@
+ 	double until;
+ 
+ 	double left_at;       // since when the relay's way is not used
++	qboolean password;    // the cvar "password" is the one an answer gave for the game the relay leads to
+ } hs;
+ 
++// The password of the game the relay leads to, from the site's answer: letters and digits only. NULL or none: the one this
++// code set is taken out again, and a password the player set himself stays.
++static void H9Ships_Password( const char *pw )
++{
++	if( pw && *pw && Q_strlen( pw ) <= 32 && strspn( pw, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" ) == Q_strlen( pw ))
++	{
++		Cvar_Set( "password", pw );
++		hs.password = true;
++	}
++	else if( hs.password )
++	{
++		Cvar_Set( "password", "" );
++		hs.password = false;
++	}
++}
++
+ static void H9Ships_State( int state )
+ {
+ 	if( (int)cl_h9ships.value == state )
+@@ -249,6 +271,7 @@
+ 	{
+ 		Con_Printf( "H9 SHIPS: it is docked at %s\n", word[4] );
+ 		H9Ships_End( NULL );
++		H9Ships_Password( NULL );
+ 		Cvar_Set( "_h9join_next", va( "Boarding at %s", word[4] )); // the head of the join screen (cl_h9join.c)
+ 		Cbuf_AddTextf( "connect %s\n", word[3] );
+ 	}
+@@ -262,6 +285,7 @@
+ 		}
+ 		Cvar_Set( "_h9join_next", va( hs.follow ? "Following %s into their game" : "Boarding in %s's game", word[7] ));
+ 		H9Ships_End( NULL );
++		H9Ships_Password( n >= 9 ? word[8] : NULL );
+ 		hs.left_at = host.realtime + 30.0;
+ 		Cbuf_AddTextf( "connect %s\n", word[6] );
+ 	}
+@@ -269,6 +293,7 @@
+ 	{
+ 		Con_Printf( "H9 SHIPS: it is in open space, and runs in your own game\n" );
+ 		H9Ships_End( NULL );
++		H9Ships_Password( NULL );
+ 		Cvar_Set( "_h9join_next", "Boarding your ship" );
+ 		Cbuf_AddTextf( "menu_h9ship_start %d %s\n", Q_atoi( word[3] ), word[4] );
+ 	}
+@@ -376,7 +401,10 @@
+ 		if( cls.state != ca_disconnected )
+ 			hs.left_at = host.realtime + 10.0;
+ 		else if( host.realtime > hs.left_at )
++		{
+ 			NET_H9P2P_Leave();
++			H9Ships_Password( NULL );
++		}
+ 	}
+ 
+ 	if(( !hs.ship && !hs.follow ) || hs.asking || host.realtime < hs.next_ask )

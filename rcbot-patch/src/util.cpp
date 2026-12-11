@@ -1773,10 +1773,20 @@ bool EntityIsHostileMonster(const edict_t* pEdict)
 		std::strcmp(STRING(pEdict->v.noise3), "ms_hostile") == 0;
 }
 
+// One of Apollo RP's soldiers, a body of the adventure plugin's (msscript, guards.cpp): a monster with "ms_guard" in its noise1, and
+// its side in its team: 1 the Middle Sea Republic, 2 the Insurrection, 3 the Proletarians, 100 and over a player-made faction
+// (rcbot-patch CHANGE 23). Its race makes it no ms_hostile monster.
+bool EntityIsSoldier(const edict_t* pEdict)
+{
+	return pEdict != nullptr && (pEdict->v.flags & FL_MONSTER) && pEdict->v.noise1 != 0 &&
+		std::strcmp(STRING(pEdict->v.noise1), "ms_guard") == 0;
+}
+
 Vector EntityOrigin(const edict_t* pEdict)
 {
-	// its origin is at its feet, whatever its view_ofs: the middle of its box (CHANGE 16)
-	if (EntityIsHostileMonster(pEdict))
+	// its origin is at its feet, whatever its view_ofs: the middle of its box (CHANGE 16); a soldier's origin is the middle of its
+	// box already, as a player's is (CHANGE 23)
+	if (EntityIsHostileMonster(pEdict) || EntityIsSoldier(pEdict))
 		return pEdict->v.absmin + pEdict->v.size / 2;
 
 	//if ( pEdict->v.flags & FL_WORLDBRUSH )

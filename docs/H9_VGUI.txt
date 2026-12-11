@@ -466,14 +466,25 @@ a hint dim; a game without it draws the lines as the plain notice they read as (
  CHudTSWeaponBar::DrawnBottom; it slides, a fifth of a second, when that changes, and is held in the safe area when it cannot fit),
  the right column's top row from 104 px (under the kill feed and the round time), the
  middle column's top row beneath the top stack (H9Vgui_StackBottom), the bottom row on the bottom band, the middle row at the
- height asked, panels of one column stacking one under another, the middle column off the crosshair box. A panel is at most 24%
- of the width (the notice 40%) and 55% of the height; its width never narrows (a few sizes of art are made, not one for each
- digit). It is hidden with the scoreboard, during the intermission, with the HUD hidden or nohud 1, over the buy menu, and, for
+ height asked, panels of one column stacking one under another, the middle column off the crosshair box. No panel covers another:
+ one that does not fit between the panels above it in its column and the safe area's bottom is not shown ("no room in its column"
+ in cl_h9_arphud_list), and the side columns end short of the middle band (30% to 70% of the width) that the middle column's panels
+ stand in (reTS cl_dll h9_arphud_layout.h, PlaceInColumn; tests\arphud_layout_test.cpp); a panel the player moved stands where he put
+ it. A panel is at most 24% of the width (the notice 40%) and 55% of the height; its width never narrows (a few sizes of art are made,
+ not one for each digit).
+ THE OOC PANEL. The third HUD (ARP_TalkArea's OOC box, "[ARP OOC]", arp_ooc 2), unless it holds needs, is a frame of a fixed size:
+ cl_h9_arphud_ooc_wide percent of the screen's width (26; 15 to 28, never into the middle band) and cl_h9_arphud_ooc_lines text lines
+ (6; 2 to 12, fewer where 55% of the height holds fewer) under its title row, in the panels' first font. A message takes at the most
+ the wrapped lines cl_h9_arphud_ooc_msglines says (2; 1 to 4), its last one ending in "..." where the rest is left out; the same message again
+ right after itself (the same speaker, the same words) is one line with its count, "Bob: hi (x3)"; the newest messages that fit whole
+ are shown, the oldest go off the top. Its size follows these three switches and the screen, never the text: it never widens or
+ grows, never pushes the panels under it. Its title row keeps the "^" and the "X" (cl_h9_minimized remembers it rolled up or closed).
+ The three are saved. It is hidden with the scoreboard, during the intermission, with the HUD hidden or nohud 1, over the buy menu, and, for
  a panel at the left whose bottom is below a quarter of the height, while a menu is open there. Every HUD but the notice is
  dropped after 150 seconds with no message; a notice after 3; a map change clears them.
  The switches: cl_h9_arphud (the master), cl_h9_arphud_left, _top, _side and _notice (HUD 1 to 4), and for the lines of the first
  HUD _title, _wallet, _bank, _payday, _salary, _job, _status and _extra, and _needs for the needs (a second or third HUD that holds
- one), each 1 or 0 and saved; cl_h9_arphud_list prints them,
+ one), each 1 or 0 and saved, and the OOC panel's cl_h9_arphud_ooc_wide, _ooc_lines and _ooc_msglines; cl_h9_arphud_list prints them,
  what the game has had of the server (messages, when) and for each HUD what it holds and why it is or is not shown. On the
  server, arp_hudstate says who is sent what.
 
@@ -1828,3 +1839,97 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
    before\export-mdl_*.png, after\export-mdl_*.png   the generator's PNGs
    before\tsm_panel.spr, tsm_banner.spr, tsm_typing.spr   the originals
    before\make-menu-panel.mjs.orig   the script as it was
+
+ 10. MINIMIZED AND ROLLED-UP WINDOWS (client.dll: h9_minimize.h, h9_minimize_calc.h)
+
+ An ARP window that the server opened can be put away without closing it and brought back from a tab at the top of the screen,
+ or rolled up to its title bar where it stands.
+
+   WHAT HAS A "_"   The ARP menus (the H9 MENU twin of a text menu: arpvgui_show_menu and h9vgui_show_menu, so the NPC menus,
+                    the dock master, the ship terminal, /attachment, the gate, the squad, soldier orders, a tag's question, the
+                    recruiter...), in the right of their title's row; and the faction, bank and rank windows, left of their X,
+                    framed as the X is and lit under the mouse as it is. Notices, the plaque, the HUD panels, the E menu and the
+                    inventory window have none.
+   WHAT HAS A "^"   Every one of those, left of its "_", and the inventory window and the window beside it (the search, the
+                    container, the exchange), left of their X. "^" rolls the window up to its title bar where it stands: it
+                    stays open and keeps working, and the "^" turns to a "V" that rolls it down again. Its title bar still
+                    moves it; it cannot be sized while it is rolled up.
+   HUD PANELS       The ARP HUD panels (the server's panel at the left with the credits, the bank, the payday, the salary,
+                    the job, the location, who holds it and the uniform; the needs; the bounties; the mech; the third HUD)
+                    have an "X" at the right of their title row and a "^" just left of it (the same size and the same gap
+                    as an ARP window's "_" and X), framed as the menus' are and lit under the mouse, clicked while a
+                    cursor is up (the inventory or any window of the mouse is open). The panel is as wide as its title
+                    and both boxes need. Rolled up, a panel is its title row
+                    alone ("<< Havoc 9 Server >>"), as wide as before, and the panels under it in its column move up; its
+                    "V" rolls it down. A panel stays rolled up by what it is (its title), not by where it is drawn: on
+                    every server, through map changes and in later games (KEPT, below). h9_rollup leaves the panels alone
+                    (they do not open and close as windows do). The short notices and the plaque of what you look at, which last a
+                    few seconds, have neither box.
+   CLOSED PANELS    The "X" closes a HUD panel: it is hidden, and the panels under it in its column move up. Its lines are
+                    still read and laid out while it is closed, so it comes back current. It stays closed by its title, as a
+                    rolled-up panel stays rolled up (KEPT, below), apart from its roll-up: a panel closed while rolled up
+                    comes back rolled up. h9_hud_reopen shows every closed panel again (ARP's /menu, HUD options, 1).
+   MECH PANEL       The mech the player pilots (ARP_H9Mech) is a panel of its own under the bounties, "MECH": the mech's name
+                    ("Mech (Republic)") and a health bar, "Health  [bar]  640 / 800", green above half, yellow, red under a
+                    quarter (the numbers red too). The server sends it as two lines of the second HUD, kinds 20 (HUDK_MECH_HEAD)
+                    and 21 (HUDK_MECH_BAR, "<label>: <value> / <full>"), which this client takes out of that HUD as it does
+                    the WANTED lines; an older client shows them as text. It has the "^" and the "X" of every HUD panel, and
+                    goes with the player's death. cl_h9_arphud_mech (1, saved) switches it; cl_h9_arphud_list lists it.
+   HUD OPTIONS      Client commands, which ARP's /menu (HUD options, ARP_H9Menu) stuffs, and which the console takes too:
+                      h9_hud_reopen           every HUD panel closed by its X comes back; prints how many
+                      h9_hud_scale up|down|reset
+                                              cl_h9_vgui_scale (every H9 panel's size) a tenth bigger or smaller, held within
+                                              0.5 to 2.0, or back to 1.0; prints the new value
+                      h9_hud_toggle           cl_h9_arphud 1 to 0 (the server's text HUD) and back
+                    A server cannot set a client's cl_ cvars (Xash's cl_filterstuffcmd 1 refuses a stuffed cl_ name), so
+                    each option is a command of the client; a stuffed h9_hud_* runs (it has no filtered prefix).
+   NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the
+                    inventory or another window of the mouse is open). How the mouse looks around is not changed; the keys
+                    do it all instead. The three commands below are unbound; Options, Controls lists them:
+                      h9_minimize   "Minimize the newest ARP window": the newest ARP window or menu that is up
+                      h9_rollup     "Roll up the newest ARP window": rolls the newest ARP window or menu up, or down when
+                                    it is rolled up (the inventory window and the one beside it go together)
+                      h9_restore    "Restore the last minimized ARP window": brings back the one minimized last
+                    No key is bound for anyone: a saved config is the player's.
+   MINIMIZED        The window is hidden and its server still has it open. A menu's number keys go back to the weapons; the
+                    mouse goes back to the game when no other window of the mouse is open.
+   ROLLED UP        The window is its title bar alone and is still open. A rolled-up menu does NOT answer its number keys
+                    (its rows are hidden): they are the weapons' until it is rolled down, and then they answer it again. A
+                    rolled-up faction, bank, rank or inventory window takes ESC alone, which closes it; the number keys and
+                    the wheel are the game's. A window that closes, a menu whose time runs out or that another takes the
+                    place of, is still kept rolled up by its kind and its title: the next one of them comes up rolled up
+                    (KEPT, below). Minimized while rolled up, a window comes back rolled up.
+   THE TABS         Along the top of the screen, in its middle, while anything is minimized: one tab each, oldest first,
+                    with the window's title ("Bank", "ATM", "Faction", "Ranks", a menu's own title). While a cursor is up
+                    (the inventory or any window of the mouse is open) a click on a tab restores that window where it was;
+                    a restored menu answers its number keys again. With no cursor the tabs end in the key to press ("K
+                    RESTORES", or "BIND A KEY TO h9_restore" while none is bound). Eight at most; those that do not fit the
+                    screen are not drawn until others are restored, and the words with the key go before any tab does.
+   THE STRIP        Under the inventory window (over it where the screen ends there) the same buttons as the tabs stay, a
+                    press on one restoring its window as well.
+   THE SERVER       A minimized window that its server closes (a menu whose time runs out, one answered elsewhere or replaced by
+                    another menu, a window the server closes) goes off the tabs and the strip. A newer window from the server
+                    in the same place (a new menu, the bank window opened again) is shown as any other, and the minimized one
+                    is gone; but one of a kind and title kept minimized (KEPT, below) comes up minimized again.
+   KEPT             What you leave rolled up or minimized is kept in cl_h9_minimized, as cl_h9_windows keeps where the windows
+                    lie: a HUD panel by its title, a window by its kind and its title ("Bank", "ATM", "Faction", "Ranks",
+                    "Inventory", a menu's own title). It holds on every server, through map changes and in later games. A
+                    panel kept rolled up comes up rolled up and one kept closed stays hidden until h9_hud_reopen;
+                    a window kept minimized goes straight to its tab when the
+                    server opens it, and one kept rolled up comes up rolled up, until you restore it from its tab or roll it
+                    down. h9_windows_reset forgets all of it, with the windows' places. Thirty-two at most are kept.
+   cl_h9_minimize   1 (saved). 0: no "_", no "^", no "X" on the HUD panels, no tabs, no strip, and whatever was minimized,
+                    rolled up or closed comes back whole, the HUD panels too; what is kept stays kept, for when it is 1 again.
+   cl_h9_minimized  (saved) what is kept rolled up, closed or minimized, written by the game: "h:Needs|c:WANTED|m:4/Bank|r:1/Dock
+                    Master", h a HUD panel rolled up, c a HUD panel closed, m a window minimized and r one rolled up, a window
+                    by the number of its kind and its title. "" keeps nothing.
+
+ Tests: reTS\cl_dll\tests\minimize_test.cpp (the cmake target minimize_test): what is on the strip and in what order, a full
+ strip, a new menu in the place of a minimized one, that the strip's buttons and the tabs stay inside the width they are given on
+ every screen size, the newest window each command acts on, that a rolled-up menu takes no number keys, the "^" of the faction,
+ bank and rank windows (where it is, that rolled up only the title bar is drawn and clicked, that a closed window forgets it), and
+ the "^" of the inventory window, the search and the exchange (the title bar alone, the X and the drag kept, forgotten on close),
+ and the HUD panels' (a panel's key from its title, the rows a rolled-up panel keeps), and what cl_h9_minimized keeps (the
+ marks, a window's key, the characters a key leaves out, the text and back, a text somebody typed, a short text, a full memo; a
+ closed panel's mark apart from its roll-up, its text and back, a typed text with it, h9_hud_reopen forgetting the closed ones alone),
+ and h9_hud_scale's steps (tenths, the range, reset, a value out of range).

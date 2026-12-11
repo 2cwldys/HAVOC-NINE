@@ -45,7 +45,12 @@ native ARP_AddHudItem(id,channel,refresh,const item[],{Float,Sql,Result,_}:...)
 #define HUDK_WANTED_INS     18   // the Insurrection
 #define HUDK_WANTED_FAC     19   // a player-made faction
 
-// ARP_AddHudItem for a line of a given kind (HUDK_EXTRA to HUDK_NEED and the HUDK_WANTED ones; any other is HUDK_EXTRA)
+// H9: the mech the player pilots, in the second HUD (HUD_SEC; ARP_H9Mech). An H9 game draws them as a panel of their own, "MECH" (cl_h9_arphud_mech); any other
+// shows the text
+#define HUDK_MECH_HEAD      20   // the mech's name: "Mech (Republic)"
+#define HUDK_MECH_BAR       21   // "<label>: <value> / <full>" ("Health: 640 / 800"): a bar filled by value / full
+
+// ARP_AddHudItem for a line of a given kind (HUDK_EXTRA to HUDK_NEED, the HUDK_WANTED ones and the HUDK_MECH ones; any other is HUDK_EXTRA)
 native ARP_AddHudItemKind(id,channel,refresh,kind,const item[],{Float,Sql,Result,_}:...)
 
 // A need's line for the second HUD (HUD_SEC, at the top right in the stock arp.cfg). An H9 player's game draws the needs of a HUD as a panel

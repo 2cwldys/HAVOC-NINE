@@ -136,6 +136,7 @@ OVERRIDES = {
     "arp_h9_char_got": "the answer to arp_h9_char for msscript, not a setting: 1 the character's record is loaded, 0 not yet",
     "arp_h9_char_why": "the answer to arp_h9_char_del for msscript, not a setting: why a character cannot be deleted",
     "arp_h9_wanted_for": "set by the plugin for RCBot, not by hand: the players whom the bots of the Republic or the Insurrection attack on sight",
+    "arp_h9_guard_foes": "set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at",
     "arp_h9_wanted_spare": "set by the plugin for RCBot, not by hand: the players no bot attacks, because they are cuffed or in jail",
     "arp_h9_additem_got": "the answer to arp_h9_additem for other plugins, not a setting: how many of the items were given",
     "arp_h9_inv_persist": "1: the places a player gave his items in the inventory are kept between his visits; 0: they are packed anew at every join",
@@ -214,6 +215,7 @@ OVERRIDES = {
     "msscript_fuel": "how often a killed monster has ship fuel on its body, in percent of the usual chance; 0: never",
     "msscript_gear": "1: one inventory and one wallet with Apollo RP, where arp_h9_gear is 1 too; 0: the adventure keeps its own",
     "msscript_gear_got": "the answer to the msscript_gear commands for Apollo RP's plugin, not a setting",
+    "msscript_cloak_unseen": "1: a cloaked player is no target of monsters, mutants, faction soldiers, hunters or citizens; 0: they see him as anybody else",
     "msscript_grenades": "how often a killed monster has M61 Grenades on its body, in percent of the usual chance; 0: never",
     "msscript_hostiles": "set by msscript, not by hand: how many monsters that fight players are alive",
     "msscript_knockaway": "the chance in percent that a mutant's blow knocks the weapon out of a player's hands; 0: never",
@@ -294,7 +296,7 @@ def doc_entries(names):
     An entry that several cvars share describes none of them by itself and is left out."""
     found = {}
     lines = text_of(ROOT / "docs" / "COMMANDS.txt").split("\n")
-    head = re.compile(r"^( {1,3})([a-z][a-z0-9_]{3,})\s.*\(cvar\b")
+    head = re.compile(r"^( {1,3})([a-z_][a-z0-9_]{3,})\s.*\(cvar\b")  # _name: a value the game or a plugin sets
     for i, line in enumerate(lines):
         m = head.match(line)
         if not m or m.group(2) not in names or m.group(2) in found or head.match(lines[i - 1]):

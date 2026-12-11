@@ -1,0 +1,337 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 3ab299e..020732b 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -211,6 +211,219 @@ private:
+ 	HIMAGE m_picLinked = 0;
+ 	HIMAGE m_picUnlinked = 0;
+ };
++
++/*
++=================
++H9: Update Game
++
++The engine asks havoc9.org which build it publishes (cl_h9update.c, engine-h9-update.patch) and says in _h9upd what it
++found: empty not asked yet, 0 this game is that build, 1 another build is published, 2 havoc9.org could not be reached,
++3 the check is off (cl_h9_updatecheck 0). An engine without it has no cl_h9_updatecheck, and the button stays hidden.
++
++The button works only for a game linked to a havoc9.org account (_h9lnk 1, as Link your Account beside it reads it).
++Not linked, it reads Link to Update, grey, and nothing is asked; it changes by itself once the game is linked. Linked,
++it reads Checking for updates until the engine knows, then Up to Date (grey), Update Game with a purple gauntleted hand
++that waves beside it (gfx/vgui/h9_wave0.tga to h9_wave7.tga, tools\make_wave_hand.py), Unreachable (grey) or Updates
++Off (grey), each with its hint in the menu's hint column. The menu runs h9_update_check every 5 seconds while it is up,
++and h9_update_check open when it opens or the game is linked; the engine asks the site at most every ten minutes, a
++minute after a failure, and at once on "open" after a failure.
++
++Update Game opens the question: the game, the HD textures, or both; each runs h9_update, which starts H9XASH-Updater
++and closes the game. When the update cannot start (no updater in the game folder), the engine says why in _h9upd_msg
++and counts _h9upd_msgn up: that line stands in red in the hint's place for six seconds. The button stands in the row
++above Link your Account (CMenuMain::H9LinkPlace).
++=================
++*/
++class CMenuH9UpdateDialog : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9UpdateDialog() : CMenuYesNoMessageBox( false ) { }
++
++	void _Init() override
++	{
++		SetMessage( L( "UPDATE HAVOC 9\n\nThe game closes, H9XASH-Updater brings it up to date, and the game starts again.\nWhat should it update?" ));
++		SetPositiveButton( L( "Update the game" ), PC_OK );
++		SetNegativeButton( L( "Cancel" ), PC_CANCEL );
++		onPositive.SetCommand( false, "h9_update game\n" );
++		CMenuYesNoMessageBox::_Init();
++
++		hd.szName = L( "HD textures" );
++		hd.SetPicture( PC_OK );
++		both.szName = L( "Both" );
++		both.SetPicture( PC_OK );
++		hd.bEnableTransitions = both.bEnableTransitions = false;
++		hd.onReleased.pExtra = both.onReleased.pExtra = this;
++		SET_EVENT_MULTI( hd.onReleased,
++		{
++			((CMenuH9UpdateDialog *)pExtra)->Hide();
++			EngFuncs::ClientCmd( false, "h9_update hd\n" );
++		});
++		SET_EVENT_MULTI( both.onReleased,
++		{
++			((CMenuH9UpdateDialog *)pExtra)->Hide();
++			EngFuncs::ClientCmd( false, "h9_update both\n" );
++		});
++		AddItem( hd );
++		AddItem( both );
++
++		// four in a row: the game, the HD textures, both, cancel
++		const int w = 140, y = 204;
++		yes.SetRect( 20, y, w, UI_BUTTONS_HEIGHT );
++		hd.SetRect( 170, y, w, UI_BUTTONS_HEIGHT );
++		both.SetRect( 320, y, w, UI_BUTTONS_HEIGHT );
++		no.SetRect( 470, y, w, UI_BUTTONS_HEIGHT );
++	}
++
++private:
++	CMenuPicButton hd, both;
++};
++
++class CMenuH9UpdateButton : public CMenuPicButton
++{
++public:
++	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED };
++
++	void Think() override
++	{
++		const int now = uiStatic.realTime;
++		const bool there = EngFuncs::GetCvarString( "cl_h9_updatecheck" )[0] != 0;
++		const bool linked = !strcmp( EngFuncs::GetCvarString( "_h9lnk" ), "1" );
++		const char *u = EngFuncs::GetCvarString( "_h9upd" );
++		int state;
++
++		if( !there )
++			state = HIDDEN;
++		else if( !linked )
++			state = UNLINKED;
++		else if( u[0] == '0' )
++			state = CURRENT;
++		else if( u[0] == '1' )
++			state = NEWER;
++		else if( u[0] == '2' )
++			state = UNREACHABLE;
++		else if( u[0] == '3' )
++			state = OFF;
++		else state = CHECKING;
++
++		// asked when the menu opens (no Think for a while), when the game is linked, and every few seconds while it is up
++		if( there && linked )
++		{
++			const bool opened = !m_linked || now - m_lastThink > 1500;
++			if( opened || now >= m_nextAsk )
++			{
++				m_nextAsk = now + 5000;
++				EngFuncs::ClientCmd( false, opened ? "h9_update_check open\n" : "h9_update_check\n" );
++			}
++		}
++		m_linked = linked;
++		m_lastThink = now;
++
++		// an update that could not start: the engine's line, once, for a few seconds
++		const int said = (int)EngFuncs::GetCvarFloat( "_h9upd_msgn" );
++		if( m_said < 0 )
++			m_said = said;
++		else if( said != m_said )
++		{
++			m_said = said;
++			snprintf( m_err, sizeof( m_err ), "%s", EngFuncs::GetCvarString( "_h9upd_msg" ));
++			m_errUntil = m_err[0] ? now + 6000 : 0;
++		}
++
++		if( state != m_state )
++		{
++			m_state = state;
++			switch( state )
++			{
++			case HIDDEN:
++				break;
++			case UNLINKED:
++				SetNameAndStatus( L( "Link to Update" ), L( "Link your account to update the game from the menu" ));
++				break;
++			case CURRENT:
++				SetNameAndStatus( L( "Up to Date" ), L( "This game is the build havoc9.org publishes" ));
++				break;
++			case NEWER:
++				SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				break;
++			case UNREACHABLE:
++				SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
++				break;
++			case OFF:
++				SetNameAndStatus( L( "Updates Off" ), L( "The update check is off (cl_h9_updatecheck 0)" ));
++				break;
++			default:
++				SetNameAndStatus( L( "Checking for updates" ), L( "Asking havoc9.org which build it publishes" ));
++				break;
++			}
++			if( state == HIDDEN )
++				Hide();
++			else
++			{
++				SetGrayed( state != NEWER );
++				Show();
++			}
++		}
++
++		CMenuPicButton::Think();
++	}
++
++	void Draw() override
++	{
++		// the engine's red line stands in the hint's place for a few seconds
++		const bool err = m_errUntil && uiStatic.realTime < m_errUntil;
++		const char *hint = szStatusText;
++		if( err )
++			szStatusText = nullptr;
++		CMenuPicButton::Draw();
++		szStatusText = hint;
++
++		if( err && FBitSet( iFlags, QMF_NOTIFY ) && !FBitSet( gMenu.m_gameinfo.flags, GFL_NOSKILLS ))
++		{
++			// where CMenuPicButton::Draw puts the hint
++			Point coord;
++			coord.x = m_scPos.x + ( uiStatic.buttons_draw_size.w + 40 ) * uiStatic.scaleX;
++			coord.y = m_scPos.y + m_scSize.h / 2 - EngFuncs::ConsoleCharacterHeight() / 2;
++			EngFuncs::DrawSetTextColor( 255, 110, 110 );
++			EngFuncs::DrawConsoleString( coord, m_err );
++		}
++
++		if( m_state != NEWER || !szName )
++			return;
++
++		// the hand waves: a wave of eight frames there and back in a second, then a still moment
++		if( !m_looked )
++		{
++			char name[64];
++			m_looked = true;
++			for( int i = 0; i < 8; i++ )
++			{
++				snprintf( name, sizeof( name ), "gfx/vgui/h9_wave%d.tga", i );
++				m_wave[i] = EngFuncs::PIC_Load( name );
++			}
++		}
++		const int side = m_scChSize;
++		const int x = m_scPos.x + g_FontMgr->GetTextWideScaled( font, szName, m_scChSize ) + side / 3;
++		const int t = uiStatic.realTime % 1600, f = t < 1000 ? ( t * 16 / 1000 ) : 0;
++		const HIMAGE pic = m_wave[f < 8 ? f : 15 - f];
++		const int hand = side * 3 / 2;
++		if( pic )
++		{
++			EngFuncs::PIC_Set( pic, 255, 255, 255, 255 );
++			EngFuncs::PIC_DrawTrans( x, m_scPos.y + ( m_scSize.h - hand ) / 2, hand, hand );
++		}
++	}
++
++private:
++	int m_state = -2;      // HIDDEN to UNLINKED, -2 before the first Think
++	bool m_linked = false; // the game was linked at the last Think
++	int m_lastThink = 0;   // uiStatic.realTime of the last Think: a gap means the menu was closed
++	int m_nextAsk = 0;
++	int m_said = -1;       // the engine's _h9upd_msgn last seen, -1 before the first Think
++	int m_errUntil = 0;    // the red line shows until then
++	char m_err[160] = "";
++	bool m_looked = false;
++	HIMAGE m_wave[8] = {};
++};
+ #endif // !__EMSCRIPTEN__
+ 
+ class CMenuMain: public CMenuFramework
+@@ -226,6 +439,7 @@ private:
+ 	void _Init() override;
+ 	void _VidInit( ) override;
+ 	void Think() override;
++	void Draw() override;
+ 
+ 	void VidInit(bool connected);
+ 	void ListGame(bool connected);
+@@ -267,6 +481,9 @@ private:
+ 	// H9: Link your Account / Unlink your Account, and its dialog
+ 	CMenuH9LinkButton h9link;
+ 	CMenuH9LinkDialog h9linkDialog;
++	// H9: Update Game / Up to Date, and its question
++	CMenuH9UpdateButton h9update;
++	CMenuH9UpdateDialog h9updateDialog;
+ #endif
+ 
+ 	bool bTrainMap;
+@@ -336,24 +553,30 @@ void CMenuMain::H9LinkCb()
+ }
+ 
+ // H9: the column, as VidInit lays it out, makes room for Link your Account in the row above Quit,
+-// directly below Change Game: every button above that row moves up one. An engine without the
+-// link (no _h9lnk) keeps the column as it is. Buttons this menu does not show keep their places.
++// directly below Change Game, and for Update Game in the row above that: every button above those
++// rows moves up one for each. An engine without the link (no _h9lnk) or without the update (no
++// cl_h9_updatecheck) has no row for it. Buttons this menu does not show keep their places.
+ void CMenuMain::H9LinkPlace()
+ {
+ 	const int ygap = (( 404 - 373 ) / 480.0 ) * 768.0;
+ 	CMenuBaseItem *column[] = { &console, &resumeGame, &disconnect, &newGame, &configuration, &saveRestore, &multiPlayer, &previews,
+ 		bTrainMap ? &hazardCourse : NULL, bCustomGame ? &customGame : NULL };
++	const bool link = EngFuncs::GetCvarString( "_h9lnk" )[0] != 0, update = EngFuncs::GetCvarString( "cl_h9_updatecheck" )[0] != 0;
++	const int rows = ( link ? 1 : 0 ) + ( update ? 1 : 0 );
+ 
+-	if( !EngFuncs::GetCvarString( "_h9lnk" )[0] )
++	if( !rows )
+ 		return;
+ 
+ 	for( CMenuBaseItem *item : column )
+ 	{
+ 		// the console button is placed whether it shows or not: developer shows it later
+ 		if( item && ( item->IsVisible() || item == &console ) && item->pos.y < quit.pos.y )
+-			item->pos.y -= ygap;
++			item->pos.y -= ygap * rows;
+ 	}
+-	h9link.SetCoord( quit.pos.x, quit.pos.y - ygap );
++	if( link )
++		h9link.SetCoord( quit.pos.x, quit.pos.y - ygap );
++	if( update )
++		h9update.SetCoord( quit.pos.x, quit.pos.y - ygap * rows );
+ }
+ #endif
+ 
+@@ -549,6 +772,14 @@ void CMenuMain::_Init( void )
+ 	h9link.Hide();
+ 	h9linkDialog.Link( this );
+ 	AddItem( h9link );
++
++	// H9: Update Game / Up to Date (CMenuH9UpdateButton above); hidden until the engine says, placed by H9LinkPlace
++	h9update.SetNameAndStatus( L( "Checking for updates" ), L( "Asking havoc9.org which build it publishes" ));
++	h9update.iFlags |= QMF_NOTIFY;
++	h9update.onReleased = h9updateDialog.MakeOpenEvent();
++	h9update.Hide();
++	h9updateDialog.Link( this );
++	AddItem( h9update );
+ #endif
+ }
+ 
+@@ -681,6 +912,43 @@ void CMenuMain::Think()
+ 	CMenuFramework::Think();
+ }
+ 
++// H9: the game's build in the bottom right corner, over the background's video or pictures (cl_h9update.c's _h9upd_have),
++// with the H9 helmet (gfx/vgui/h9_helmet.tga, tools\make_menu_helmet.py) to its left
++void CMenuMain::Draw()
++{
++	CMenuFramework::Draw();
++#if !defined( __EMSCRIPTEN__ )
++	const char *have = EngFuncs::GetCvarString( "_h9upd_have" );
++	if( have && have[0] )
++	{
++		static HIMAGE helmet = 0;
++		static bool looked = false;
++		char text[64];
++		const int h = uiStatic.hDefaultFont ? (int)( 20 * uiStatic.scaleY ) : 16;
++		const int y = ScreenHeight - h - h / 2;
++		snprintf( text, sizeof( text ), "H9XASH %s", have );
++		UI_DrawString( uiStatic.hDefaultFont, 0, y, ScreenWidth - h, h, text, uiColorHelp, h, QM_RIGHT, ETF_SHADOW );
++
++		if( !looked )
++		{
++			looked = true;
++			helmet = EngFuncs::PIC_Load( "gfx/vgui/h9_helmet.tga" );
++		}
++		if( helmet )
++		{
++			// as tall as the line's capitals and level with them, a small gap to their left. The menu font drawn h tall
++			// has its capitals from 0.3 h - 0.4 below the top of the line, 0.7 h + 4.4 tall: 5 and 17 at h 18 (720
++			// lines), 8 and 24 at h 28 (1080 lines), as drawn
++			const int top = y + ( h * 30 + 10 ) / 100;
++			const int side = ( h * 70 + 490 ) / 100;
++			const int x = ScreenWidth - h - g_FontMgr->GetTextWideScaled( uiStatic.hDefaultFont, text, h ) - side / 3 - side;
++			EngFuncs::PIC_Set( helmet, 255, 255, 255, 255 );
++			EngFuncs::PIC_DrawTrans( x, top, side, side );
++		}
++	}
++#endif
++}
++
+ ADD_MENU( menu_main, CMenuMain, UI_Main_Menu );
+ 
+ /*

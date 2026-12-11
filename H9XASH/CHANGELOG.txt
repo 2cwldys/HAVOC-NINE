@@ -2,8 +2,111 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Not yet released (after build 1.71)
+Not yet released (after build 1.73)
 -----------------------------------
+  2026-12-11  0f6824fd  VERSION.txt: build 1.73 (the stage reads the build from it)
+  2026-12-11  33709095  ARP: 5-second OOC cooldown, worn uniform marked equipped
+  2026-12-11  696fb526  Client: equipped icon on item tiles, OOC panel as a fixed frame
+  2026-12-11  27988724  msscript: equipped items stay equipped
+
+Build 1.73 (2026-12-11)
+-----------------------
+  2026-12-11  3496401a  Release 1.73: the build number and join gate, the changelog, the official presets, the web client build, the egg and dockerfiles\VERSION (deployed 2026-12-11 05:19 UTC, verified 0 FAIL 0 WARN, game server updated)
+  2026-12-11  582c69a4  Release process: the ship's engine step skips the per-patch check on the patched master tree by itself, and release-prepare writes dockerfiles\VERSION and the Pterodactyl egg before its check (both stopped 1.72 and 1.73)
+  2026-12-11  a054a8fc  Update Game: a game whose build is newer than the one havoc9.org publishes is up to date (engine-h9-update.patch, H9Upd_BuildCmp)
+  2026-12-10  75b1232d  The root mirrors as the export writes them: rcbot\waypoints\ts equal to H9XASH's (they were 12-05 copies), and the Wasteland configs
+  2026-12-10  43e80e6b  The 12-10 batch's shared files: arp.cfg and npcs.ini lines, COMMANDS.txt and the other docs, CVARS.md, the official presets, the built plugins, msscript_mm.dll (items 34-37) and client.dll (items 117-118) with their notes
+  2026-12-10  2fea02ae  TSM is kept in step with the git copy: tools\tsm_sync.py (and the Steam install's addons and rcbot), build.bat's mirror check runs it and works under Windows PowerShell again, the deploy refuses to run when TSM differs
+  2026-12-10  b48df50a  Fixes: msscript no longer uses a monster its own spawn removed (a missing script crashed the server), ARP_H9Vault asks ARP_H9Central only while it runs
+  2026-12-10  70924f2e  Central characters: told once when they last left unsafely (arp_h9_central_unsafe_notice, migration 38), the character screen shows the look each wore at logoff, a faction model stays the character's own; arp_h9_pro_anymodel retired: only items change a look
+  2026-12-10  70bced6f  HUD panels: an X beside the roll-up closes one (kept in cl_h9_minimized), HUD options in /menu (h9_hud_reopen, h9_hud_scale, h9_hud_toggle), the mech's own panel, Your mech in /menu, M opens the ARP menu
+  2026-12-10  9b6a957a  A cloaked player is no target of msscript's monsters, mutants, soldiers, hunters or citizens in any mode (msscript_cloak_unseen); the Scanning Device at the Black Market (arp_h9_scan); the cloak's opacity 10 as the Recon's
+  2026-12-10  11457291  Attachments are part of the gun item: kept, shown as icons on its box (sprites\h9_attach.spr) and in its description, 150 credits each on roleplay maps (arp_h9_attach_price)
+  2026-12-10  591d1b26  A pilotable mech: Mech (Republic), Mech (Insurrection) at the recruiters, Mech at the Black Market (ARP_H9Mech, docs\ARP_MECH.txt): E menu, its own health and repair, ammunition kept with the item, special ammo, lasers hit harder, abandoned on a CK, buy-back, safe climb-out on disconnect, the grey mech_bm_bot
+  2026-12-10  5ae9d0f7  commands.cfg from COMMANDS.txt: cl_h9_minimized and h9_windows_reset forgetting it
+  2026-12-10  4944757f  /menu has Weapon attachments (the /attachment menu of the weapon in hand, while h9_attachments is on); official presets with that ARP_H9Menu
+  2026-12-10  89b8b1dd  Rolled-up HUD panels and minimized or rolled-up windows are kept for the next time: cl_h9_minimized, on every server and in later games, until restored or rolled down; h9_windows_reset forgets it (client.dll item 116, e2a3ded2; minimize_test 4034 passed)
+  2026-12-10  0f230518  The masters' copies of today's work: commands.cfg (/stuck, arp_h9_wanted_civil_people), the build's plugin list, arp.cfg and ApolloRP_H9Cfg.inc in the ts mirror, rcbot_mm.dll as shipped, the engine's build line
+  2026-12-10  16cac5f6  Credits: the Master Sword Classic team for msscript's script engine
+  2026-12-10  20357c3f  The disconnect countdown on a loading bar, as /stuck's (ARP_H9Logout, the notice slot logout.beam; a hudmessage for a game without the H9 panels)
+  2026-12-10  3efd793e  ARP HUD panels roll up to the rail under their title (the art's corners held small panels at full height), and the triangle shows how the panel is: down while open, up while rolled up (client.dll item 115, 55217efb)
+  2026-12-10  61a34516  Remove the retired h9_hdtextures.ps1 from the overlay: H9XASH-Updater --hd replaced it (docs\HD_TEXTURES.txt), h9_hdtextures.cmd calls the updater, and the old script still shipped in 1.72
+  2026-12-10  863623e1  dev-key.js: create the key file in one step (wx) instead of a check and a write (CodeQL alert 128, file system race)
+  2026-12-10  76725a6b  Changelog: the 1.72 shadow patch of 2026-12-10
+  2026-12-10  66ff4776  1.72 shadow patch as shipped 2026-12-10 16:51 UTC: official presets (msscript_mm, rcbot_mm, tsx_amxx), the web client build and h9webview.dll
+  2026-12-10  af282bdc  Updater: Update Game relaunches through h9xash_raiselimits.bat (h9xash.bat when it is missing; .sh on Linux); updater ed64a579
+  2026-12-10  4a6e3f86  Docs: every cvar in CVARS.md has a description (the internal values in COMMANDS.txt; the index reads _names too); the disconnect countdown on a hosted game
+  2026-12-10  3bf88b38  ARP HUD panels roll up to their title row (a drawn triangle at the right of the title; client.dll item 114, 7a0132b1; minimize_test 4012 passed)
+  2026-12-10  919246b1  Engine: the disconnect countdown runs on a game the player hosts too (engine-h9-logout.patch; xash.dll bbed56bd)
+  2026-12-10  310a6eda  /stuck, reputation for mutants and bosses, and a bounty for killing a Proletarian player
+  2026-12-10  83c9f70e  ARP windows draw their roll-up and scroll arrows as triangles (the fonts have no caret: it showed as a dot or nothing); ARP_H9Ranks with the unlawful kill popup
+  2026-12-10  24fc383b  /attachment works on roleplay maps, and /attachments and /attach too; unlawful kills in their own popup
+  2026-12-10  92d0edd4  Official presets of the 1.72 shadow patch: msscript_mm.dll, and rcbot_mm.dll and tsx_amxx.dll as shipped (the master tree had older copies)
+  2026-12-10  20afc972  ARP windows roll up in place, and minimized ones come back from tabs at the top of the screen
+  2026-12-10  9d7b4e48  Updater: Update Game's relaunch goes through h9xash.bat; HD from the menu offers the account link
+  2026-12-10  bdcb73c4  ARP_Uniforms as the master build compiled it, and the command list with arp_h9_uniform_of
+  2026-12-10  f13708f0  Deploy: leave the host package out when the host already runs that exact package
+  2026-12-10  3663adcc  The character screen's figure of the character being played wears the Apollo RP uniform worn or kept (arp_h9_uniform_of, msscript_uniform_got; msscript_mm.dll item 32)
+
+Build 1.72 (2026-12-10)
+-----------------------
+  2026-12-10  ba53dc85  Release 1.72, with its shadow patch: build number, join gate, presets, plugins, changelog and the server egg
+  2026-12-10  32d131dc  Engine and web client of build 1.72: h9webview.dll and its note, ENGINE.txt, the browser build (xash.wasm, client, menu) from webclient-sync
+  2026-12-10  31cde12f  msscript: tiles move inside a body's or a chest's window (h9inv s move, search flag 16; msscript_mm.dll item 31)
+  2026-12-10  08056d04  Docs: bank storage cells, facing terminals, the ship ramp, sand on bodies; ORIGIN items 126 and 127
+  2026-12-10  2ddb8b24  Apollo RP: bank storage keeps each stack's cell, terminals only when faced, the ship ramp switch
+  2026-12-10  7537019e  Sand on people and creatures, your own body's weather in third person, a landed ship's ramp slides out
+  2026-12-10  f4e82453  Docs: this round's commands and cvars, ORIGIN items to 125, CVARS.md regenerated
+  2026-12-10  686e9c0d  Apollo RP: ships, law, payday clock, logout wait, uniforms, doors, tags, guards, attachments, roambots
+  2026-12-10  b3d31589  Site: a ship keeps its way in open space, ship game passwords, the follow relay
+  2026-12-10  626e1bff  msscript: take all, body hit boxes, held-fire defence, citizens and patrols, auto-spawn; LLVM fetched by itself
+  2026-12-10  efa3f499  reTS: smaller gibs, weather traces, the view log, minimized windows, container moves, muted voices, attachments, ships
+  2026-12-10  b700eedc  Engine and menu: Update Game, the menu's version line, ship games, sub-BSP textures, the disconnect wait, link buttons
+  2026-12-10  1f1a5ed2  Squads: the leader may leave too; members see each other's arrows without the leader
+  2026-12-10  9aee7a9b  ORIGIN item 118: following the leader into his own game
+  2026-12-10  10e4d5e5  Tagged players follow their leader into his own game
+  2026-12-10  8f78c6d5  Engine and menu: GitHub, Discord and website buttons; h9_follow_join
+  2026-12-10  933cda1c  Site: follow the leader into his own game, the owner's squad boards his ship, a squad outlives a CK'd leader
+  2026-12-10  141ae08a  Squads: a purple crown over the leader
+  2026-12-10  a658db49  Ships: the owner's squad are its guests (in the game)
+  2026-12-10  0eb9d555  Squads: tags kept on havoc9.org, across servers and logging off, with a window
+  2026-12-10  8a24a593  Ships: the cruise from a dedicated server's port; the host leaves last; squads on havoc9.org
+  2026-12-10  60306205  Main menu: Update Game, the build and the H9 helmet in the corner, the ranked medal
+  2026-12-10  b3aef48b  Text to speech: on by default only on roleplay and adventure maps
+  2026-12-10  c81022d2  client.dll.patch: the header names the installed build (2026-12-10 01:29, SHA-256 F3896E35...)
+  2026-12-10  aa36a047  reTS client: the search bar comes back, bubbles over the tag arrow
+  2026-12-10  f2d3c3a3  docs/make_wiki.py: the HAVOC 9 GitHub wiki from the docs, a release step
+  2026-12-10  20dc9620  Updater: a copy every update keeps current, safe self-update, waiting for the game
+  2026-12-10  37d4fd42  Apollo RP: tags, Join random, and the cruise through open space
+  2026-12-10  1e4193dd  Apollo RP: soldier orders window, wanted clears on a soldier kill, gate field, reach, door close, plaques
+  2026-12-10  81db43f7  msscript: civilian kill blames only the killer, plaque names, animated travel field
+  2026-12-10  cbcc4134  Updater: --hd-only, --wait-pid and --launch
+  2026-12-10  86b2a247  Packaging: keep server state files out of every package
+  2026-12-10  c6673c58  Docs: this round's commands and cvars, citizens, soldiers' weapons, boss loot, chests
+  2026-12-10  47c4e783  reTS: armed walkers, the event log's PgUp/PgDn, a disarmed player stands bare-handed
+  2026-12-10  f1e1bceb  tsrp_roambots: the factions' bots follow who holds the towns
+  2026-12-10  c745e074  Apollo RP: soldier plaque, recruiter rules, citizens' crimes, guards fixes
+  2026-12-10  642ba467  msscript: faction soldiers' weapons, civilians, Martial Arts on roleplay maps, rolled loot in bodies, boss loot switch
+  2026-12-10  8246f1b5  RCBot CHANGE 24: a disarmed bot goes back for a dropped weapon
+  2026-12-10  0fd76367  Central developer key: the owner's server keeps the central services on any build
+  2026-12-09  ff7b5e5c  docs: AGENT_ENGINE_PREVIEW.txt, recording a game clip with sound on a private rig
+  2026-12-09  b2f9d30c  Faction soldiers: one killed before msscript has taken it up (within a second of a map's or a story's spawn) drops nothing either
+  2026-12-09  afe41e69  Gore: a burst head throws Half-Life's gibs besides its own pieces (cl_h9_gore_headgibs, 8)
+  2026-12-09  265502f6  Faction AI base: free faction soldiers, the towns' patrols, members' attackers as foes, and orders on E
+  2026-12-09  d4618463  Faction guards installed in H9XASH for testing: msscript_mm.dll item 21, rcbot_mm.dll CHANGE 23, the six plugins, presets
+  2026-12-09  cb3d8281  msscript soldiers: the sides' models on a server's first map (arp.cfg) and at most 6 of each list; msscript_guards shows the foes in sight; a counted round is logged
+  2026-12-09  a2b385f8  RCBot: the bots fight msscript's soldiers (rcbot-ts-soldiers.patch, CHANGE 23; issue 43)
+  2026-12-09  026a31dd  ARP: faction guards and msscript's hunters (ARP_H9Guards; issue 43)
+  2026-12-09  de3b9417  msscript: faction soldiers that guard posts and hunt the wanted (guards.cpp, scripts/h9/soldier.script; issue 43)
+  2026-12-09  5e55890a  Release post on Discord: only the build and that a new version is available, no count of live servers
+  2026-12-09  e6d0d779  Official presets: rcbot_mm.dll (CHANGE 22) and tsx_amxx.dll as shipped in 1.71; the resync had written TSM's older copies
+  2026-12-09  cd83cdb3  Admin panel: each tab's view is picked by a switch over the known names, not looked up by the name from the address (CodeQL js/unvalidated-dynamic-method-call)
+  2026-12-09  fd223a53  1.71 resync: presets with the rebuilt plugins' hashes, changelog and command list
+  2026-12-09  8a4e47f0  update-game keeps the game server's launch map (+map) as it keeps its name
+  2026-12-09  33a4f97a  Web players are told roleplay and adventure need the full game; a character comes back where it logged off
+  2026-12-09  ae789b4e  .rtv works on adventure maps (adv_ only), whatever tsm_rtv_roleplay says
+  2026-12-09  af6e0638  h9_radio before the ARP block: .radio reaches it on roleplay maps again
+  2026-12-09  862732cb  A body keeps its player's look after he leaves; the hands bake is off in the browser build
   2026-12-09  39e1540f  Shield, deed and transponder models, sounds and sprites, with the scripts that make them
   2026-12-09  30eb6c8a  ARP configs: the hive and city maps, gates, ports, fountains, trash, storage, ships, ranks, uniforms and item models
   2026-12-09  99365956  model_generator and bmp_generator: new modules, self-test additions and the MODEL_GENERATOR doc

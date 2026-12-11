@@ -1,0 +1,226 @@
+//A soldier of Apollo RP's sides (arp_h9_guards): a guard at a post of a town, or a hunter sent after a wanted player. src/plugin/guards.cpp spawns
+//him, gives him his side's player model and name, and picks the players he shoots. The model here is the one he is spawned with, before the plugin
+//changes it.
+//
+//His race (hguard) fights the mutants and is neutral to players: the AI below takes a mutant by itself, a player only when the plugin has named him.
+//The plugin sets H9_FOE to the player he may fight (his entity's id) or none, and then calls npcatk_settarget with him; npc_targetvalidate drops
+//any other player the AI would take (one who struck him, one an ally pointed at). Leaving his post or the chase is npcatk_clear_targets; going home
+//is base_monster_shared's NPC_RETURN_HOME, to NPC_HOME_LOC, which the plugin keeps at his post.
+//
+//The gun: in sight of his target and with no wall between, he stands, faces him and fires a burst, once every SHOT_FREQ seconds. The weapon is his
+//side's loadout's (guards.cpp Equip, h9_armed): its sound H9_GUN_SOUND, its burst H9_GUN_ROUNDS, its stance H9_GUN_IDLE, H9_GUN_AIM, H9_GUN_SHOOT.
+//Knocked out of his hands by a near blow of bare hands or a blade, he takes the next; with none left he fights with his fists (h9_unarmed).
+//A round that hits a player is the plugin's (servercmd msscript_guard_shot <soldier> <player>): it hurts him by arp_h9_guard_damage, the way
+//arp_h9_guard_damage_mode says. A round that hits a monster is dodamage here, of H9_GUN_DMG (the same cvar, set by the plugin).
+#scope server
+
+{
+	const SHOT_RANGE	1600		// farthest he fires (the plugin names players within arp_h9_guard_range)
+	const SHOT_STANDOFF	500		// he stops this far from his target and shoots (base_npc_attack_new: MOVE_RANGE)
+	const SHOT_FREQ		1.6		// seconds between two bursts
+	const SHOT_ROUNDS	3
+	const SHOT_GAP		0.12		// seconds between two rounds of a burst
+	const SHOT_BURST	0.6		// he stands this long for a burst
+	const SHOT_ACCURACY	60		// percent of the rounds that hit
+	const SPRITE_TRACER	laserbeam.spr
+	const SOUND_SHOT	weapons/ak47/fire.wav
+	precache SPRITE_TRACER
+	precache SOUND_SHOT
+
+	setvard NPC_RETURN_HOME 1
+	setvard NPC_GIVE_EXP 0
+	setvard NPC_CUSTOM_XP 1		// no experience for his death (msmonsterserver.cpp Killed)
+	setvard NPC_NO_DROPS 1
+	setvard NPC_NO_ATTACK 1		// no blow at close range: the gun alone (npc_targetsighted)
+	setvard NPC_GUN_PIERCE 1	// his rounds are told ballistic in the hit lines (msworld.cpp MSGunWord)
+	setvard NPC_SIGHT_RANGE 2000
+	setvard HEAR_RANGE_MAX 1600
+	setvard HEAR_RANGE_PLAYER 1200
+	setvard CAN_FLEE 0
+	setvard CAN_FLINCH 0
+	setvard RETALIATE_CHANCE 100
+	setvard H9_FOE none
+	setvard H9_GUN_DMG 14
+	setvard H9_GUN_SOUND SOUND_SHOT
+	setvard H9_GUN_ROUNDS SHOT_ROUNDS
+	setvard H9_GUN_IDLE idle_twohanded
+	setvard H9_GUN_AIM aim_twohanded
+	setvard H9_GUN_SHOOT shoot_twohanded
+	setvard H9_ARMED 1
+	setvard SHOT_READY 1
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	name a|Soldier
+	hp 150
+	invincible 0
+	race hguard
+	nopush 1
+	gold 0
+	skilllevel 0
+	width 32
+	height 72
+	roam 0
+	fov 300
+	setmodel player/proletarian/proletarian.mdl
+	setidleanim idle_twohanded
+	setmoveanim walk2
+	setvard ANIM_IDLE idle_twohanded
+	setvard ANIM_WALK walk2
+	setvard ANIM_RUN run2
+	setvard ANIM_ATTACK shoot_twohanded
+	setvard MOVE_RANGE SHOT_STANDOFF
+	setvard ATTACK_MOVERANGE SHOT_STANDOFF
+	setvard ATTACK_RANGE 64
+	setvard ATTACK_HITRANGE 96
+	setvard IMMUNE_PUSH 1
+
+	local L_FALL $rand(1,5)
+	if ( L_FALL == 1 ) setvard ANIM_DEATH die_back
+	if ( L_FALL == 2 ) setvard ANIM_DEATH normal_die1
+	if ( L_FALL == 3 ) setvard ANIM_DEATH normal_die2
+	if ( L_FALL == 4 ) setvard ANIM_DEATH die_spin
+	if ( L_FALL == 5 ) setvard ANIM_DEATH forward_die
+}
+
+//A player is his target only while the plugin names him
+{ npc_targetvalidate
+	if NPCATK_TARGET isnot unset
+	if $get(NPCATK_TARGET,isplayer)
+	if NPCATK_TARGET isnot H9_FOE
+	setvard NPCATK_TARGET unset
+}
+
+{ npcatk_clear_targets
+	setvard NPC_NO_MOVE 0
+	setidleanim ANIM_IDLE
+}
+
+//The plugin: a weapon in his hands (its variables are set)
+{ h9_armed
+	setvard H9_ARMED 1
+	setvard NPC_NO_ATTACK 1
+	setvard MOVE_RANGE SHOT_STANDOFF
+	setvard ATTACK_MOVERANGE SHOT_STANDOFF
+	setvard ATTACK_RANGE 64
+	setvard ATTACK_HITRANGE 96
+	setvard ANIM_ATTACK H9_GUN_SHOOT
+	setvard ANIM_IDLE H9_GUN_IDLE
+	setidleanim H9_GUN_IDLE
+}
+
+//The plugin: no gun left: his blade (H9_MELEE_KIND 2, the plugin sets it after this) or his fists (1): he closes in and strikes
+{ h9_unarmed
+	setvard H9_ARMED 0
+	setvard NPC_NO_ATTACK 0
+	setvard NPC_NO_MOVE 0
+	setvard MOVE_RANGE 48
+	setvard ATTACK_MOVERANGE 48
+	setvard ATTACK_RANGE 64
+	setvard ATTACK_HITRANGE 90
+	setvard ANIM_ATTACK punchright
+	setvard ANIM_IDLE combat_idle
+	setidleanim combat_idle
+	setvard H9_MELEE_KIND 1
+	setvard H9_MELEE_ANIM punchright
+	setvard H9_MELEE_DMG 12
+}
+
+//A punch: left or right, its blow a moment into it (a player model has no events for it)
+{ npc_selectattack
+	if !H9_ARMED
+	local L_SIDE $rand(1,2)
+	if ( L_SIDE == 1 ) setvard ANIM_ATTACK punchleft
+	if ( L_SIDE == 2 ) setvard ANIM_ATTACK punchright
+	if ( H9_MELEE_KIND == 2 ) setvard ANIM_ATTACK H9_MELEE_ANIM
+	callevent 0.25 h9_punch_hit
+}
+
+{ h9_punch_hit
+	if !H9_ARMED
+	if $get(ent_me,isalive)
+	if NPCATK_TARGET isnot unset
+	if $get(NPCATK_TARGET,isalive)
+	if $get(NPCATK_TARGET,range) < ATTACK_HITRANGE
+	if ( $get(NPCATK_TARGET,isplayer) ) servercmd msscript_guard_shot $get(ent_me,index) $get(NPCATK_TARGET,index) H9_MELEE_KIND
+	if !$get(NPCATK_TARGET,isplayer)
+	if ( H9_MELEE_KIND == 2 ) dodamage NPCATK_TARGET direct H9_MELEE_DMG 100% ent_me slash
+	if ( H9_MELEE_KIND != 2 ) dodamage NPCATK_TARGET direct H9_MELEE_DMG 100% ent_me blunt
+}
+
+//THE BURST. npc_targetsighted comes every think while the target is in sight
+{ npc_targetsighted
+	if H9_ARMED
+	if SHOT_READY
+	if $get(ent_me,isalive)
+	if $get(PARAM1,isalive)
+	local L_RANGE $get(PARAM1,range)
+	if L_RANGE < SHOT_RANGE
+	setvard SHOT_TARGET $get(PARAM1,id)
+	callevent shot_aim
+	local L_TRACE $get_traceline(SHOT_FROM,SHOT_AT,worldonly)
+	if $dist(L_TRACE,SHOT_AT) < 16
+	setvard SHOT_READY 0
+	setvard SHOTS_LEFT H9_GUN_ROUNDS
+	servercmd msscript_soldier_fired $get(ent_me,index) H9_GUN_ROUNDS
+	setvard NPC_NO_MOVE 1
+	setmovedest SHOT_TARGET 9999
+	setidleanim H9_GUN_AIM
+	callevent SHOT_FREQ shot_ready
+	callevent SHOT_BURST shot_done
+	callevent shot_round
+}
+
+//From the muzzle to the middle of the target: a player's origin is his middle, a monster's its feet
+{ shot_aim
+	setvard SHOT_FROM $relpos(6,26,14)
+	setvard SHOT_AT $get(SHOT_TARGET,origin)
+	if !$get(SHOT_TARGET,isplayer)
+	local L_HALF $get(SHOT_TARGET,height)
+	multiply L_HALF 0.5
+	vectoradd SHOT_AT z L_HALF
+}
+
+{ shot_round
+	if H9_ARMED
+	if SHOTS_LEFT > 0
+	if $get(ent_me,isalive)
+	add SHOTS_LEFT -1
+	if ( SHOTS_LEFT > 0 ) callevent SHOT_GAP shot_round
+	if $get(SHOT_TARGET,isalive)
+	setmovedest SHOT_TARGET 9999
+	playanim once H9_GUN_SHOOT
+	playsound game.sound.weapon game.sound.maxvol H9_GUN_SOUND
+	effect glow ent_me (255,210,120) 40 0.1 0.05
+	callevent shot_aim
+	local L_TRACE $get_traceline(SHOT_FROM,SHOT_AT,worldonly)
+	local L_CLEAR 0
+	if ( $dist(L_TRACE,SHOT_AT) < 16 ) local L_CLEAR 1
+	local L_HIT 0
+	if ( L_CLEAR )
+	{
+		if ( $rand(1,100) <= SHOT_ACCURACY ) local L_HIT 1
+	}
+	local L_END L_TRACE
+	if ( L_CLEAR )
+	{
+		local L_END SHOT_AT
+		if ( !L_HIT ) vectoradd L_END $vec($randf(-40,40),$randf(-40,40),$randf(-20,30))
+	}
+	effect beam point SPRITE_TRACER 3 SHOT_FROM L_END (255,225,130) 255 0 0.1
+	if L_HIT
+	if ( $get(SHOT_TARGET,isplayer) ) servercmd msscript_guard_shot $get(ent_me,index) $get(SHOT_TARGET,index)
+	if ( !$get(SHOT_TARGET,isplayer) ) dodamage SHOT_TARGET direct H9_GUN_DMG 100% ent_me pierce
+}
+
+{ shot_done
+	setvard NPC_NO_MOVE 0
+	if H9_ARMED
+	setidleanim H9_GUN_IDLE
+}
+
+{ shot_ready
+	setvard SHOT_READY 1
+}

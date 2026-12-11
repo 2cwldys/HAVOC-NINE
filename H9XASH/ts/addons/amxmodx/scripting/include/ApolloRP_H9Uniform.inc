@@ -15,7 +15,7 @@
 
 #define _ApolloRP_H9Uniform_included
 
-// Whether a uniform may be worn now: arp_h9_forcemodel 1, Apollo RP's team play running (arp_teamplay_on) and arp_h9_pro_anymodel 0. 1 or 0.
+// Whether a uniform may be worn now: arp_h9_forcemodel 1 and Apollo RP's team play running (arp_teamplay_on). 1 or 0.
 native ARP_H9_UniformRule()
 
 // The player's faction as the force reads it (ApolloRP_H9Teams.inc): his team field; on an adventure map the faction his character had on the last

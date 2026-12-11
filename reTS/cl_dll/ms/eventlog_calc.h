@@ -12,7 +12,9 @@ namespace mslog
 const int PROTOCOL = 1;	  // _mslog: the MSLog this client reads (msscript's LOG_PROTOCOL)
 const int MSG_MAX = 192;  // a user message's most bytes
 const int TEXT_MAX = 160; // the most characters of a line kept
-const int KEEP = 6;		  // the lines drawn at once at the most (the oldest goes)
+const int KEEP = 6;		  // the lines drawn at once at the most
+const int HISTORY = 100;  // the lines kept, to look back at with PgUp (the oldest goes)
+const float SCROLL_IDLE = 20.0f; // seconds after the last PgUp or PgDn, then the log is as it was
 const float LIFE = 9.0f;  // seconds a line stays
 const float FADE = 1.5f;  // the last seconds of it, fading out
 
@@ -57,17 +59,20 @@ struct Line
 
 struct Log
 {
-	Line lines[KEEP]; // the oldest first
+	Line lines[HISTORY]; // the oldest first
 	int count;
+	bool scrolled; // PgUp: the player looks back; the lines shown end back lines before the newest, none fading
+	int back;
+	float scrolledAt; // the last PgUp or PgDn
 	void Clear()
 	{
 		memset(this, 0, sizeof(*this));
 	}
 	void Push(const char* text, int kind, float at)
 	{
-		if (count == KEEP)
+		if (count == HISTORY)
 		{
-			memmove(&lines[0], &lines[1], sizeof(Line) * (KEEP - 1));
+			memmove(&lines[0], &lines[1], sizeof(Line) * (HISTORY - 1));
 			count--;
 		}
 		Line& l = lines[count++];
@@ -75,6 +80,8 @@ struct Log
 		l.text[TEXT_MAX] = 0;
 		l.kind = kind;
 		l.at = at;
+		if (scrolled && back > 0) // looking back: the same lines stay in view
+			back = back + 1 > count - 1 ? count - 1 : back + 1;
 	}
 };
 
@@ -215,6 +222,64 @@ inline int FirstShown(const Log& log, float now)
 	while (i < log.count && Strength(log.lines[i], now) <= 0)
 		i++;
 	return i;
+}
+
+// The lines drawn: from first, n of them; scrolled: looked back at with PgUp (all at full strength, a line under them says so)
+struct Shown
+{
+	int first, n;
+	bool scrolled;
+};
+
+inline Shown Showing(Log& log, float now)
+{
+	if (log.scrolled && (now - log.scrolledAt > SCROLL_IDLE || now < log.scrolledAt - 1.0f || log.count == 0))
+	{
+		log.scrolled = false;
+		log.back = 0;
+	}
+	Shown s;
+	s.scrolled = log.scrolled;
+	if (log.scrolled)
+	{
+		const int last = log.count - log.back;
+		s.first = last - KEEP > 0 ? last - KEEP : 0;
+		s.n = last - s.first;
+		return s;
+	}
+	s.first = FirstShown(log, now);
+	if (log.count - s.first > KEEP)
+		s.first = log.count - KEEP;
+	s.n = log.count - s.first;
+	return s;
+}
+
+// PgUp (older is true) and PgDn: a page of KEEP - 1 lines. The first PgUp shows the newest lines again if fewer than KEEP still show;
+// PgDn at the newest ends the looking back. False when there is nothing to show
+inline bool Scroll(Log& log, bool older, float now)
+{
+	if (log.count == 0)
+		return false;
+	const int page = KEEP - 1, most = log.count > KEEP ? log.count - KEEP : 0;
+	if (older)
+	{
+		if (!log.scrolled)
+		{
+			log.scrolled = true;
+			log.back = log.count - FirstShown(log, now) >= KEEP ? page : 0;
+		}
+		else
+			log.back += page;
+		log.back = log.back > most ? most : log.back;
+	}
+	else if (log.scrolled)
+	{
+		if (log.back == 0)
+			log.scrolled = false;
+		log.back = log.back > page ? log.back - page : 0;
+	}
+	log.scrolledAt = now;
+	return true;
 }
 
 struct Box

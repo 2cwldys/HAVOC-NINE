@@ -13,10 +13,10 @@
 //   POST /api/presence/arp/characters  { id }                         the account's characters
 //   POST /api/presence/arp/create      { id, slot, name, gender }      a new character, with an inventory and a bank
 //   POST /api/presence/arp/delete      { id, slot, name }              the name typed again; never while another server holds it
-//   POST /api/presence/arp/claim       { id, slot, space }             lease it to this server, and load it; space: its map is open space (arpspace.js)
+//   POST /api/presence/arp/claim       { id, slot, space }             lease it to this server, and load it; space: its map is open space (arpspace.js); unsafeExit: see the lease
 //   POST /api/presence/arp/renew       {}                              keep this server's leases of its players alive
-//   POST /api/presence/arp/save        { id, slot, rev, money, bank, data, adventure, containers: [{ id, rev, items, keep }], pending }
-//   POST /api/presence/arp/release     { id, slot, save }              save (when given), then end the lease
+//   POST /api/presence/arp/save        { id, slot, rev, money, bank, data, adventure, containers: [{ id, rev, items, keep, cells }], pending }
+//   POST /api/presence/arp/release     { id, slot, save, clean }       save (when given), then end the lease; clean: how the player left (the lease, below)
 //   POST /api/presence/arp/move        { id, from, to, item, num, fromRev, toRev }   between two containers, whole or not at all
 //   POST /api/presence/arp/admin       { id }                          the account's central admin flags
 //   POST /api/presence/arp/commit, /ships/...                          several characters and ships in one step (arpships.js); a ship flies to another server (arptravel.js)
@@ -53,6 +53,16 @@
 // second: the claim waits for the release, so the second server always loads the last save. One character of an
 // account is in play at a time.
 //
+// How the last session ended (unsafe_exit). A release (here, or a part of a commit in arpships.js) may say clean: true when the
+// player left the clean way (the server's logout countdown, the character screen, or an ordinary disconnect on a server with no
+// countdown), false when he did not (he timed out, or quit without the countdown). false marks the character, true takes the mark
+// off, and a release without clean (a kick, an older server) leaves the mark as it is. A renew that finds a character still leased
+// to its server, its player no longer in game there, on the same map it was claimed on (arpmaps.js's stay), notes that the server
+// went on without him; a release, or his being in game there again, takes the note off. Once that lease has run out, the next claim
+// counts it as a mark. A server that stopped (shut down, crashed, changed the map) notes nobody. The next claim answers
+// unsafeExit: true for a marked character, unless it came by ship or followed its leader (the game moved it), and clears the mark:
+// it is told once.
+//
 // The rev. A character counts its saves; a save names the rev it read, and another rev answers 409 conflict with what is
 // there now and writes nothing. Each container has its own rev, for the same reason: a move between two containers and
 // a save of one of them never undo each other.
@@ -62,10 +72,17 @@
 // leaves out stays. A container's items are replaced, except the names in its keep: the items the server has no such
 // item for, which stay as they are here whatever the server says of them.
 //
+// Where the items lie. A container's cells ([[cell, item, count], ...], cell 0 to 255, one stack to a cell) say on which
+// cell of the game's window each stack lies (ARP_H9Vault's bank storage, arp_h9_vault_cells). They only place the items:
+// the counts are its items, and the game puts back what the cells and the counts agree on. A save that names cells
+// replaces them (null takes them out), keeps only those of the items the container has after it, and bumps no rev; a
+// save without them leaves them as they are. A claim gives them with the container when it has any.
+//
 // The adventure. A character is one person on roleplay and on adventure maps: data.adventure is its adventure part, set
-// by a save's adventure { save, level, gold, gender, title, map, worn, held }: the adventure plugin's own character file
-// as base64 (msscript's, at most adventureMax characters), and a summary the character screens show. The list of
-// characters has the summary, only a claim has the file. data's own "adventure" key is never taken from a save's data.
+// by a save's adventure { save, level, gold, gender, title, map, worn, held, look }: the adventure plugin's own character file
+// as base64 (msscript's, at most adventureMax characters), and a summary the character screens show (look: the player
+// model the character wore in the world, which its figure there wears; "" when not known). The list of characters has
+// the summary, only a claim has the file. data's own "adventure" key is never taken from a save's data.
 //
 // What a server says is checked, never just believed: money is a whole number from 0 to moneyMax, bank too or a debt as large, an item is
 // 1 to 48 printable ASCII characters, a count is 1 to itemMax, a container holds at most itemKinds kinds, data is a JSON
@@ -98,8 +115,10 @@ import { cleanText } from "./modes.js";
 import { ArpSettingsFile, ARP_SETTINGS_FILE, SLOT_LIMIT } from "./arpsettings.js";
 import { createArpFactions } from "./arpfactions.js";
 import { createArpShips } from "./arpships.js";
-import { createArpTravel } from "./arptravel.js";
+import { createArpTravel } from "./arptravel.js";
+import { createArpSquads } from "./arpsquads.js";
 import { createArpSpace } from "./arpspace.js";
+import { createArpFollow } from "./arpfollow.js";
 import { createArpAdmin } from "./arpadmin.js";
 import { createArpDeaths } from "./arpdeaths.js";
 import { createArpCheck } from "./arpcheck.js";
@@ -111,7 +130,8 @@ const NAME = /^[\x20-\x7e]{1,32}$/;
 const FLAGS = /^(\*|[a-z]{1,26})$/;
 const AUTHENTIC = ["ok", "rp"];
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
-const ADV_TEXT = { title: 40, map: 32, worn: 64, held: 256 }; // the adventure summary's texts, and their longest
+const ADV_TEXT = { title: 40, map: 32, worn: 64, held: 256, look: 31 }; // the adventure summary's texts, and their longest
+const LOOK = /^[A-Za-z0-9_-]*$/; // a player model's name (models/player/<name>/<name>.mdl), or nothing
 
 export const ARP_DEFAULTS = Object.freeze({
   slots: 4, // characters per account, 1 to 8
@@ -182,6 +202,7 @@ export function createArp(deps) {
     containersOf: db.prepare("SELECT * FROM arp_containers WHERE character_id = ? ORDER BY id"),
     container: db.prepare("SELECT * FROM arp_containers WHERE id = ?"),
     containerBump: db.prepare("UPDATE arp_containers SET rev = rev + 1 WHERE id = ? AND rev = ?"),
+    cellsPut: db.prepare("UPDATE arp_containers SET cells = ? WHERE id = ?"),
     items: db.prepare("SELECT item, num FROM arp_items WHERE container_id = ? ORDER BY item"),
     itemGet: db.prepare("SELECT num FROM arp_items WHERE container_id = ? AND item = ?"),
     itemPut: db.prepare("INSERT INTO arp_items (container_id, item, num) VALUES (?, ?, ?) ON CONFLICT (container_id, item) DO UPDATE SET num = excluded.num"),
@@ -214,12 +235,27 @@ export function createArp(deps) {
       WHERE a.username LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' ORDER BY a.username, c.slot LIMIT 200`),
     recent: db.prepare("SELECT c.*, a.username FROM arp_characters c JOIN accounts a ON a.id = c.account_id ORDER BY c.updated_at DESC LIMIT 200"),
     charBump: db.prepare("UPDATE arp_characters SET rev = rev + 1, updated_at = ? WHERE id = ?"),
+    exitPut: db.prepare("UPDATE arp_characters SET unsafe_exit = ? WHERE id = ?"),
+    gone: db.prepare(`SELECT id FROM arp_characters WHERE lease_server = ? AND lease_until >= ? AND unsafe_exit = 0
+      AND account_id NOT IN (SELECT account_id FROM presence_online WHERE server = ? AND plugin_at IS NOT NULL)`),
+    back: db.prepare(`UPDATE arp_characters SET unsafe_exit = 0 WHERE lease_server = ? AND unsafe_exit = 2
+      AND account_id IN (SELECT account_id FROM presence_online WHERE server = ? AND plugin_at IS NOT NULL)`),
   };
   const flagged = new Map(); // server -> when its last over-the-cap flag went to the audit log
   // character id -> its last save: the server, and the revs of the character and its containers before and after. A save
   // marked pending was written before the answer to that one came, as a player left: it names the revs before, and is taken
   // when nothing else has changed since. Kept in memory: after a restart such a save is a conflict, as it was.
   const lastSave = new Map();
+  // character id -> "<server> <stay>": the server and the map it was last claimed on. Kept in memory: after a restart no renew
+  // notes a character until it is claimed again.
+  const claimedOn = new Map();
+
+  // A release: how the player left (body clean true, false, or not said) sets or takes off the mark (unsafe_exit, the lease above)
+  function exited(ch, clean) {
+    claimedOn.delete(ch.id);
+    const v = clean === true ? 0 : clean === false ? 1 : ch.unsafe_exit === 2 ? 0 : ch.unsafe_exit;
+    if (v !== ch.unsafe_exit) q.exitPut.run(v, ch.id);
+  }
   function follows(ch, server, body, plan) {
     const l = body.pending === true ? lastSave.get(ch.id) : null;
     return !!l && l.server === server && l.was === body.rev && l.now === ch.rev &&
@@ -232,7 +268,9 @@ export function createArp(deps) {
   // on a roleplay map whatever the server runs; here what it runs is asked on every map.
   function authentic(server) {
     const v = preset.verdict(server);
-    if (!AUTHENTIC.includes(v.code)) return { ok: false, why: v.why };
+    // a developer's server (preset.js official) is in on any central map: "mod" there is only what its build lists
+    const developer = v.code === "mod" && preset.developer && preset.developer(server);
+    if (!AUTHENTIC.includes(v.code) && !developer) return { ok: false, why: v.why };
     return preset.official(server);
   }
 
@@ -294,7 +332,20 @@ export function createArp(deps) {
     return out;
   }
 
-  const containerView = (k) => ({ id: k.id, kind: k.kind, label: k.label, rev: k.rev, items: itemsOf(k.id) });
+  function cellsOf(k) {
+    if (!k.cells) return null;
+    try {
+      const v = JSON.parse(k.cells);
+      return Array.isArray(v) ? v : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  const containerView = (k) => {
+    const cells = cellsOf(k);
+    return { id: k.id, kind: k.kind, label: k.label, rev: k.rev, items: itemsOf(k.id), ...(cells ? { cells } : {}) };
+  };
 
   function dataOf(ch) {
     try {
@@ -351,6 +402,7 @@ export function createArp(deps) {
       if (text.length > max || !/^[\x20-\x7e]*$/.test(text)) throw new HttpError(400, "bad_adventure", "adventure." + k + ": at most " + max + " printable ASCII characters.");
       v[k] = text;
     }
+    if (!LOOK.test(v.look)) v.look = ""; // what is no model's name is not kept, and the save goes on
     return v;
   }
 
@@ -369,6 +421,24 @@ export function createArp(deps) {
       if (!whole(num, s.itemMax) || num === 0) throw new HttpError(400, "bad_count", "A count is 1 to " + s.itemMax + ".");
     }
     return entries;
+  }
+
+  // A container's cells, checked: undefined when the save names none, null to take them out, else [[cell, item, count], ...] by cell.
+  function cleanCells(cells) {
+    if (cells === undefined || cells === null) return cells;
+    if (!Array.isArray(cells)) throw new HttpError(400, "bad_cells", "cells: [[cell, item, count], ...].");
+    if (cells.length > 256) throw new HttpError(413, "too_many_cells", "At most 256 cells in a container.");
+    const seen = new Set();
+    for (const c of cells) {
+      if (!Array.isArray(c) || c.length !== 3) throw new HttpError(400, "bad_cells", "cells: [[cell, item, count], ...].");
+      const [at, item, num] = c;
+      if (!whole(at, 255)) throw new HttpError(400, "bad_cells", "A cell is 0 to 255.");
+      if (seen.has(at)) throw new HttpError(400, "bad_cells", "One stack to a cell.");
+      seen.add(at);
+      if (typeof item !== "string" || !ITEM.test(item)) throw new HttpError(400, "bad_item", "An item name is 1 to 48 printable ASCII characters.");
+      if (!whole(num, s.itemMax) || num === 0) throw new HttpError(400, "bad_count", "A count is 1 to " + s.itemMax + ".");
+    }
+    return cells.map(([at, item, num]) => [at, item, num]).sort((a, b) => a[0] - b[0]);
   }
 
   // A time in a query: unix seconds or an ISO date; null when not given.
@@ -398,7 +468,7 @@ export function createArp(deps) {
     const t = now();
     const list = q.list.all(account.id);
     if (on.why && !list.some((ch) => ch.lease_server === server)) throw offList(on, server, t);
-    const picked = space.coming(account, server, t);
+    const picked = space.coming(account, server, t) || follow.coming(account, server, t);
     const aboard = list.find((ch) => travel.coming(ch, server, t)) || list.find((ch) => ch.id === picked); // it comes by ship: it is the one that plays here
     rc.json(200, { ok: true, account: account.username, slots: s.slots, renewSeconds: s.renewSeconds, ...(aboard ? { aboard: aboard.slot } : {}),
       characters: list.map((ch) => characterView(ch, t, false)) });
@@ -474,10 +544,18 @@ export function createArp(deps) {
       const menu = space.arrive(account, server, t);
       const aboard = travel.arrive(ch, server, t) || menu;
       factions.arrive(ch);
+      const followed = follow.coming(account, server, t) !== null;
+      follow.arrive(account, server, t);
+      const followers = listenOwner(server) === account.id ? follow.expected(server, t) : 0;
+      // its last session ended unsafely (the lease above); a ship or a leader that brought it here moved it, not its player
+      const unsafeExit = !aboard && !followed && (ch.unsafe_exit === 1 || (ch.unsafe_exit === 2 && holder !== server));
+      if (ch.unsafe_exit) q.exitPut.run(0, ch.id);
+      if (on.stay) claimedOn.set(ch.id, server + " " + on.stay);
+      else claimedOn.delete(ch.id);
       q.lease.run(server, t + s.leaseSeconds, server, ch.id);
-      if (!holder) record(account, ch, server, "claim", { slot, money: ch.money, bank: ch.bank, rev: ch.rev });
+      if (!holder) record(account, ch, server, "claim", { slot, money: ch.money, bank: ch.bank, rev: ch.rev, ...(unsafeExit ? { unsafeExit } : {}) });
       out = { status: 200, body: { ok: true, leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ck: s.ck, character: characterView(q.byId.get(ch.id), t, true),
-        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...factions.of(ch) } };
+        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...(followers ? { follow: followers } : {}), ...(unsafeExit ? { unsafeExit } : {}), ...factions.of(ch) } };
     });
     rc.json(out.status, out.body);
   }, { csrf: false });
@@ -486,8 +564,10 @@ export function createArp(deps) {
     const { server, body, on } = await serverCall(req, rc, { write: true, player: false, maxBytes: 8192 });
     const t = now();
     const r = q.renew.run(t + s.leaseSeconds, server, server);
+    q.back.run(server, server);
+    if (on.stay) for (const g of q.gone.all(server, t, server)) if (claimedOn.get(g.id) === server + " " + on.stay) q.exitPut.run(2, g.id);
     const held = q.held.all(server, t);
-    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...factions.news(body.factions) });
+    rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...(follow.expected(server, t) ? { follows: follow.expected(server, t) } : {}), ...factions.news(body.factions) });
   }, { csrf: false });
 
   // A save: the character's money, bank, data and adventure, and its containers' items, each named with the rev it read.
@@ -536,7 +616,7 @@ export function createArp(deps) {
         }
         if (items.size > s.itemKinds) throw new HttpError(413, "too_many_kinds", "At most " + s.itemKinds + " kinds of item in a container.");
       }
-      plan.push({ cur, rev: k.rev, items: [...items] });
+      plan.push({ cur, rev: k.rev, items: [...items], cells: cleanCells(k.cells) });
     }
     if (ordered ? !ordered(body.rev, plan) : (body.rev !== ch.rev || plan.some((p) => p.rev !== p.cur.rev)) && !follows(ch, server, body, plan)) {
       return { out: { status: 409, body: { error: "conflict", message: "Changed since you read it.", character: characterView(ch, t, true) } } };
@@ -561,6 +641,10 @@ export function createArp(deps) {
         const after = Object.fromEntries(p.items);
         const diff = {};
         for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if ((before[k] || 0) !== (after[k] || 0)) diff[k] = (after[k] || 0) - (before[k] || 0);
+        if (p.cells !== undefined) {
+          const cells = p.cells ? p.cells.filter(([, item]) => Object.hasOwn(after, item)) : null;
+          q.cellsPut.run(cells && cells.length ? JSON.stringify(cells) : null, p.cur.id);
+        }
         if (!Object.keys(diff).length) continue;
         q.itemsClear.run(p.cur.id);
         for (const [item, num] of p.items) q.itemPut.run(p.cur.id, item, num);
@@ -625,7 +709,8 @@ export function createArp(deps) {
       }
       q.unlease.run(ch.id);
       lastSave.delete(ch.id);
-      record(account, ch, server, "release", { slot });
+      exited(ch, body.clean);
+      record(account, ch, server, "release", { slot, ...(typeof body.clean === "boolean" ? { clean: body.clean } : {}) });
     });
     rc.json(out.status, out.body);
   }, { csrf: false });
@@ -690,19 +775,26 @@ export function createArp(deps) {
   const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall });
 
   const ships = createArpShips({ listenOwner, factions, offList, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
-    leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),
+    leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), exited, ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),
     deaths: { died: (ch, b) => deaths.died(ch, b), bury: (...a) => deaths.bury(...a), heirs: () => deaths.heirs() } });
   const deaths = createArpDeaths({ db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions,
     spared: (ch) => flagsOf(accounts.getById(ch.account_id)) !== "" });
 
   // the servers a ship can fly to: havoc9.org authenticates and lists them, their map is a central one, and they are nobody's own game
-  const port = (server) => {
+  // a server anybody may be sent to: havoc9.org authenticates and lists it, it is not cut off and is nobody's private game
+  const reachable = (server) => {
     const b = q.serverRow.get(server);
-    const v = (b && b.blocked === 1) || !authentic(server).ok || !deps.portInfo ? null : deps.portInfo(server);
+    return (b && b.blocked === 1) || !authentic(server).ok || !deps.portInfo ? null : deps.portInfo(server);
+  };
+  const port = (server) => {
+    const v = reachable(server);
     return v && maps.listed(v.map) ? v : null;
   };
-  const travel = createArpTravel({ beam: (...a) => space.beam(...a), db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, listenOwner, s });
-  const space = createArpSpace({ offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
+  const travel = createArpTravel({ beam: (...a) => space.beam(...a), db, router, tx, HttpError, now, whole, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, reachable, listenOwner, s });
+  const squads = createArpSquads({ db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, serverName });
+  const space = createArpSpace({ squads, offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
+    peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
+  const follow = createArpFollow({ relayPassword: (server) => space.relayPassword(server), db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
 
   const desk = createArpAdmin({ db, router, tx, HttpError, s, q, accounts, now, whole, record, siteAdmin, audit, leasedBy, serverName, factions, ships, ITEM });
@@ -974,6 +1066,7 @@ export function createArp(deps) {
       travel.sweep(now());
       deaths.sweep(now());
       space.sweep(now());
+      follow.sweep(now());
       q.logPrune.run(now() - s.logDays * 86400);
       q.flowPrune.run(now() - 7200);
     } catch (e) {

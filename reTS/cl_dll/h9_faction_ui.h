@@ -49,6 +49,7 @@ const Col NIGHT = {10, 7, 18}, HOT = {110, 84, 150}, EDGE = {76, 58, 104}, OFFLI
 struct Canvas
 {
 	float scale = 1.0f; // of the letters: FONT_DEF's sizes times this
+	int stopY = 0;      // nothing is drawn from this y down: a window rolled up to its title bar (h9_minimize.h); 0 for none
 	virtual void Fill(int x, int y, int w, int h, const Col& c, int a) = 0; // a: 255 hides what is behind
 	virtual void Text(int font, int x, int y, const char* s, const Col& c) = 0;
 	virtual int TextW(int font, const char* s) = 0;
@@ -131,6 +132,8 @@ enum Act
 	ACT_RELROW, // arg: side
 	ACT_REL,    // arg: what is done, its place in REL_ACT
 	ACT_CLOSE,  // the window
+	ACT_MIN,    // the window is minimized (h9_minimize.h)
+	ACT_ROLL,   // it is rolled up to its title bar, or down again
 	ACT_SCROLL
 };
 
@@ -210,6 +213,9 @@ public:
 	bool placed;     // it has been put somewhere else: the engine's part keeps it
 	int ax, ay;      // how far it makes room for the others while the player has put it nowhere
 	bool wantClose;
+	bool wantMin = false;     // its "_" was pressed: the engine's part minimizes it
+	bool minimizable = false; // the engine's part says whether it has a "_" and a "^" (cl_h9_minimize)
+	bool rolled = false;      // rolled up to its title bar: the rest is neither drawn nor clicked (Roll)
 	char cmd[96];    // the command for the server, "" for none
 	Hit hit[192];
 	int hits;
@@ -273,6 +279,25 @@ public:
 	{
 		drag = false;
 		hold = 0;
+	}
+
+	// Rolled up to its title bar where it stands, or down again: a popup that was open goes, and nothing stays held
+	void Roll(bool on)
+	{
+		if (on && !rolled)
+			Close();
+		rolled = on;
+		Release();
+	}
+
+	// The title bar in the units of 1280 x 720: all of a window that is rolled up
+	static constexpr float BAR = 64;
+
+	// How tall a window full pixels high is on the screen: its title bar alone while it is rolled up
+	int Tall(int full) const
+	{
+		const int bar = Px(BAR);
+		return rolled && bar < full ? bar : full;
 	}
 
 	void Press(const Model& m, int x, int y)
@@ -419,6 +444,7 @@ public:
 		if (m_dh * m_s < 1)
 			m_dh = 0;
 		Scrolls(m);
+		c.stopY = rolled ? Y(BAR) : 0;
 
 		Back(drag ? 0 : hold ? hold : HoldAt(mx, my));
 		if (!Own(m))
@@ -433,6 +459,7 @@ public:
 		Bottom(m);
 		if (popup)
 			Pop(m, now);
+		EndBar(1000 + m_dw);
 	}
 
 	void Window(int w, int h, int& x, int& y, int& ww, int& hh) const
@@ -459,6 +486,8 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	{
 		if (!r.Has(x, y))
 			return 0;
+		if (rolled) // its title bar moves it, and it has no edges to size it by
+			return y < r.y + Px(BAR) ? HOLD_ALL : 0;
 		const int n = Px(8) < 6 ? 6 : Px(8), corner = 3 * n;
 		const int l = x - r.x, t = y - r.y, g = r.R() - 1 - x, b = r.B() - 1 - y;
 		if (l >= n && t >= n && g >= n && b >= n)
@@ -677,6 +706,8 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		}
 		case ACT_CANCEL: Close(); break;
 		case ACT_CLOSE: wantClose = true; break;
+		case ACT_MIN: wantMin = true; break;
+		case ACT_ROLL: Roll(!rolled); break;
 		case ACT_OK:
 			if (!CanOk(m))
 				break;
@@ -803,6 +834,18 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		Mid(x + w / 2, y + h / 2 - 9, s, on ? c : OFFTEXT, F13);
 	}
 
+	// A triangle in the middle of a w x h box at x, y, its point up or down: the window fonts have no caret
+	void Arrow(float x, float y, float w, float h, bool up, const Col& c)
+	{
+		const int tw = Px(w * 0.5f) > 3 ? Px(w * 0.5f) : 3, th = tw / 2 + 1;
+		const int cx = X(x + w / 2), top = Y(y + h / 2) - th / 2;
+		for (int row = 0; row < th; row++)
+		{
+			const int k = up ? row : th - 1 - row, half = (tw / 2) * (k + 1) / th;
+			m_c->Fill(cx - half, top + row, half * 2 + 1, 1, c, 255);
+		}
+	}
+
 	// a tick in a box of 18 x 18
 	void Tick(float x, float y, bool on, bool live)
 	{
@@ -875,6 +918,34 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		}
 	}
 
+	// The end of a window rolled up to its title bar: what is hidden under the bar cannot be clicked, and the lower edge of the frame and its
+	// brackets are drawn where the bar ends. W: the window's width in its units.
+	void EndBar(float W)
+	{
+		const int stop = m_c->stopY;
+		if (!rolled || stop <= 0)
+			return;
+		int k = 0;
+		for (int i = 0; i < hits; i++)
+			if (hit[i].y < stop)
+				hit[k++] = hit[i];
+		hits = k;
+		const Col line = {60, 46, 84};
+		const int a = Px(16), n = Px(2), low = stop - Px(8);
+		m_c->Fill(X(0), stop - Px(1), X(W) - X(0), Px(1), line, 255);
+		m_c->Fill(X(8), low - n, a, n, LIT, 255);
+		m_c->Fill(X(8), low - a, n, a, LIT, 255);
+		m_c->Fill(X(W - 8) - a, low - n, a, n, LIT, 255);
+		m_c->Fill(X(W - 8) - n, low - a, n, a, LIT, 255);
+	}
+
+	// The "^" that rolls the window up, a "V" while it is rolled up, at x in the title's row
+	void RollButton(float x, int act)
+	{
+		Button(x, 18, 28, 28, "", true, TXT, act);
+		Arrow(x, 18, 28, 28, !rolled, TXT); // up rolls it up, down rolls it down
+	}
+
 	void Top(const Model& m, const char* title, const char* line)
 	{
 		char up[TITLE_LEN + 8];
@@ -883,10 +954,16 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 			up[i] = title[i] >= 'a' && title[i] <= 'z' ? (char)(title[i] - 32) : title[i];
 		up[i] = 0;
 		const float wide = m_c->TextW(F12, line) / m_s;
-		Text(28, 18, up, LIT, F21B, 904 - 24 - wide + m_dw);
+		const float rx = 932 + m_dw - (minimizable ? 64 : 0); // the "^" and the "_" stand left of the X
+		Text(28, 18, up, LIT, F21B, rx - 28 - 24 - wide);
 		const bool central = (m.head.flags & HF_CENTRAL) != 0;
-		Right(932 + m_dw, 16, central ? "HAVOC 9 CENTRAL" : "THIS SERVER ONLY", central ? OK : DET, F12B);
-		Right(932 + m_dw, 33, line, DET, F12);
+		Right(rx, 16, central ? "HAVOC 9 CENTRAL" : "THIS SERVER ONLY", central ? OK : DET, F12B);
+		Right(rx, 33, line, DET, F12);
+		if (minimizable)
+		{
+			RollButton(880 + m_dw, ACT_ROLL);
+			Button(912 + m_dw, 18, 28, 28, "_", true, TXT, ACT_MIN);
+		}
 		Button(944 + m_dw, 18, 28, 28, "X", true, TXT, ACT_CLOSE);
 		HLine(28, 972 + m_dw, 58, RAIL);
 	}

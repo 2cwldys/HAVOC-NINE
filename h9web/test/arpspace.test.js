@@ -29,7 +29,7 @@ describe("central ships in open space", () => {
   const claim = (name, server) => call(t, "arp/claim", server, { id: id(name, server), slot: 1, space: true });
   const release = (name, server) => call(t, "arp/release", server, { id: id(name, server), slot: 1 });
   const as = (name, server, route, more = {}) => call(t, route, server, { id: id(name, server), slot: 1, ship: sh.id, ...more });
-  const depart = (name, server, to, riders = []) => as(name, server, "arp/ships/depart", { rev: row().rev, to, kind: KIND, fuel: 5, riders });
+  const depart = (name, server, to, riders = [], more = {}) => as(name, server, "arp/ships/depart", { rev: row().rev, to, kind: KIND, fuel: 5, riders, ...more });
   const row = () => t.app.db.prepare("SELECT * FROM arp_ships WHERE id = ?").get(sh.id);
   const who = {};
   const refused = (r, status, error) => {
@@ -151,7 +151,10 @@ describe("central ships in open space", () => {
 
   test("to open space: the pilot's own game takes the ship, the others wait for it", async () => {
     refused(await depart("Trinity", A, SPACE), 403, "no_right");
-    const r = await depart("Neo", A, SPACE, [[who.Neo, 1, 1, 2, 3, 0, 90], [who.Trinity, 1, 4, 5, 6, 0, 0]]);
+    for (const course of [{ kind: 9, to: B, name: "Port" }, { kind: 4, to: "port.example", name: "Port" }, { kind: 4, to: B, name: "" }, "x"])
+      refused(await depart("Neo", A, SPACE, [], { course }), 400, "bad_request");
+    const course = { kind: 4, to: B, name: "Port\u0001 two" };
+    const r = await depart("Neo", A, SPACE, [[who.Neo, 1, 1, 2, 3, 0, 90], [who.Trinity, 1, 4, 5, 6, 0, 0]], { course });
     assert.equal(r.status, 200, r.text);
     assert.deepEqual([r.json.server, r.json.name, r.json.map], [SPACE, "open space", SPACE]);
     assert.deepEqual((await as("Neo", A, "arp/ships/depart", { rev: sh.rev, to: SPACE, kind: KIND, fuel: 5, riders: [] })).json, r.json);
@@ -164,7 +167,8 @@ describe("central ships in open space", () => {
     await release("Neo", A);
     await on(NEO, SPACE, "Neo");
     assert.equal((await call(t, "arp/characters", NEO, { id: id("Neo", NEO) })).json.aboard, 1);
-    assert.deepEqual((await claim("Neo", NEO)).json.aboard, { ship: sh.id, place: [1, 1, 2, 3, 0, 90] });
+    // the course the pilot's own game flies on, beside the ship
+    assert.deepEqual((await claim("Neo", NEO)).json.aboard, { ship: sh.id, place: [1, 1, 2, 3, 0, 90], course: { kind: 4, to: B, name: "Port two" } });
     refused(await as("Neo", A, "arp/space/open"), 403, "not_own_game");
     assert.equal((await as("Neo", NEO, "arp/space/open")).status, 200);
     assert.equal((await as("Neo", NEO, "arp/space/open")).status, 200); // the answer was lost
@@ -180,7 +184,7 @@ describe("central ships in open space", () => {
     assert.deepEqual(joins.pop(), [NEO, "Trinity"]);
     await release("Trinity", A);
     await on(NEO, SPACE, "Neo", "Trinity", "Smith", "Morpheus");
-    assert.deepEqual((await claim("Trinity", NEO)).json.aboard, { ship: sh.id, place: [1, 4, 5, 6, 0, 0] });
+    assert.deepEqual((await claim("Trinity", NEO)).json.aboard, { ship: sh.id, place: [1, 4, 5, 6, 0, 0], course: { kind: 4, to: B, name: "Port two" } });
     refused(await call(t, "arp/space/relay", NEO, { id: id("Trinity", NEO) }), 403, "not_own_game");
   });
 

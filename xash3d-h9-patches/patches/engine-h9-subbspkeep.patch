@@ -1,0 +1,14 @@
+diff --git a/engine/common/model.c b/engine/common/model.c
+--- a/engine/common/model.c
++++ b/engine/common/model.c
+@@ -477,7 +477,9 @@
+ 		if( mod_known[i].type == mod_studio )
+ 			mod_known[i].submodels = NULL;
+ 
+-		if( Q_strchr( mod_known[i].name, '*' ))
++		// the last map's own "*N" go now; a sub-BSP's "maps/x.bsp*N" stay with it (its BSP is not read again when the next map
++		// keeps it, and its submodels would be empty), and are freed as unused with it otherwise (engine-h9-subbspkeep.patch)
++		if( mod_known[i].name[0] == '*' )
+ 			Mod_FreeModel( &mod_known[i] );
+ 		else
+ 			mod_known[i].needload = NL_FREE_UNUSED;

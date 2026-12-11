@@ -22,7 +22,8 @@
                         list, run.sh, run.bat and its systemd unit; never hosts.json or
                         relay.config.json (its settings and its hosts' token hashes), the
                         helper or the tests
-      BUILD.txt         the build, the time and the commit it was packed from, never a folder of this PC
+      BUILD.txt         the build, the time and the commit it was packed from, never a folder of this PC, and the
+                        package's fingerprint (.NOTES), which the host records when it installs the package
   Only files picked by name and kind go in. Last, each staged tree is scanned: a secret's file
   name (secrets.json, data.key, serverlist.cfg, ts_advertise.cfg, hosts.json and
   relay.config.json of the relay, a database, a key or certificate, a backup) or a secret's
@@ -57,10 +58,32 @@
 .PARAMETER KeepStage
   Keep the staged folders after zipping, to look through them.
 
+.PARAMETER Fingerprint
+  Build nothing: print the fingerprint of each host package -Target names, one line each,
+  "HOSTPKG-FINGERPRINT <target> <sha256> <files>", and exit. No ZIP, no stage, no scan, no LFS check (a pointer file
+  only gives another fingerprint, and the build that follows a changed fingerprint checks it). deploy-vps.ps1 compares
+  it with the fingerprint of the package the host last installed, to decide whether the host package is built and sent.
+
+.PARAMETER NoHostPackage
+  No host package: only the web client's ZIP (-WebClient) or list (-WebClientList). deploy-vps.ps1 uses it when the host
+  already has this host package.
+
+.NOTES
+  THE FINGERPRINT (written into BUILD.txt as "Fingerprint: <sha256>" and printed as HOSTPKG-FINGERPRINT). It is the
+  SHA-256 of four lines: "h9-host-package 1", "target <target>", "make-vps-package.ps1 <SHA-256 of this script>" and
+  "content <SHA-256>", where content is the SHA-256 of one line per file of the package, "<SHA-256>  <path in the
+  package with />", sorted by path (ordinal). Every file the package holds is in it except BUILD.txt itself, which
+  carries only the build, the time, the commit and the count, and nothing on the host reads. The files are picked by
+  the very same Copy-One / Copy-Tree calls that build the package (-Fingerprint only skips the copy), so a file that
+  goes in is a file that counts. This script's own hash is in it because its rules (what is picked, what is left out)
+  shape the package: any change to it gives a new fingerprint and one full host delivery.
+
 .EXAMPLE
   .\make-vps-package.ps1
   .\make-vps-package.ps1 -Target windows
   .\make-vps-package.ps1 -WebClient
+  .\make-vps-package.ps1 -Target windows -Fingerprint
+  .\make-vps-package.ps1 -NoHostPackage -WebClientList
 #>
 [CmdletBinding()]
 param(
@@ -68,7 +91,9 @@ param(
     [string]$OutDir,
     [switch]$WebClient,
     [switch]$WebClientList,
-    [switch]$KeepStage
+    [switch]$KeepStage,
+    [switch]$Fingerprint,
+    [switch]$NoHostPackage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -82,6 +107,8 @@ function Fail([string]$text) { Write-Host "[FAIL] $text" -ForegroundColor Red; e
 
 $Targets = @('linux', 'windows')
 if ($Target -ne 'all') { $Targets = @($Target) }
+if ($Fingerprint -and $NoHostPackage) { Fail '-Fingerprint prints the host package fingerprint and -NoHostPackage makes no host package: use one or the other' }
+if ($NoHostPackage) { $Targets = @() }
 $Own = @{
     linux = @(@('vps\linux\README-VPS.txt', 'README-VPS.txt'), @('vps\linux\setup.sh', 'setup.sh'), @('vps\linux\systemd', 'systemd'), @('vps\linux\hardening', 'hardening'))
     windows = @(@('vps\windows\README-WINDOWS.txt', 'README-WINDOWS.txt'), @('vps\windows\setup.ps1', 'setup.ps1'), @('vps\windows\setup.cmd', 'setup.cmd'),
@@ -102,10 +129,13 @@ foreach ($n in $need) { if (-not (Test-Path -LiteralPath (Join-Path $Root $n))) 
 # packs is checked first (tools\check-lfs.ps1, docs\BUILDING.txt), the web client's stage with it.
 $lfsCheck = Join-Path $Root 'tools\check-lfs.ps1'
 if (-not (Test-Path -LiteralPath $lfsCheck)) { Fail "tools\check-lfs.ps1 is missing beside this script ($Root)" }
-$lfsPaths = @('h9web', 'havoc9.org', 'serverlist-bot', 'p2p', 'vps') | ForEach-Object { Join-Path $Root $_ }
-if ($WebClient -or $WebClientList) { $lfsPaths += Join-Path $Root 'webclient-build\stage' }
-& $lfsCheck -Path $lfsPaths
-if ($LASTEXITCODE -ne 0) { Fail 'files this packs are Git LFS pointers or cut short (listed above); no ZIP was written' }
+$lfsPaths = @()
+if ($Targets.Count) { $lfsPaths += @('h9web', 'havoc9.org', 'serverlist-bot', 'p2p', 'vps') | ForEach-Object { Join-Path $Root $_ } }
+if (($WebClient -or $WebClientList) -and -not $Fingerprint) { $lfsPaths += Join-Path $Root 'webclient-build\stage' }
+if ($lfsPaths.Count -and -not $Fingerprint) {
+    & $lfsCheck -Path $lfsPaths
+    if ($LASTEXITCODE -ne 0) { Fail 'files this packs are Git LFS pointers or cut short (listed above); no ZIP was written' }
+}
 
 $build = 'dev'
 $versionFile = Join-Path $Root 'VERSION.txt'
@@ -121,11 +151,38 @@ $Temp = Join-Path ([IO.Path]::GetTempPath()) ('havoc9-vps-' + [guid]::NewGuid().
 $SkipFile = '(\.bak|\.orig$|\.rej$|\.tmp$|\.log$|~$|\.zip$|\.7z$|^Thumbs\.db$|^desktop\.ini$|^\.)'
 $SkipDir = '^(\.git|\.vs|node_modules|__pycache__|data|test)$'
 
+# With -Fingerprint nothing is copied: the same calls only list each file and where it comes from ($SrcOf), so the
+# fingerprint is taken over exactly the files a build would pack.
+$SrcOf = @{}
 function Copy-One([string]$from, [string]$to, $list, [string]$stage) {
-    $dir = Split-Path -Parent $to
-    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-    Copy-Item -LiteralPath $from -Destination $to -Force
-    $list.Add($to.Substring($stage.Length + 1))
+    if (-not $Fingerprint) {
+        $dir = Split-Path -Parent $to
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        Copy-Item -LiteralPath $from -Destination $to -Force
+    }
+    $rel = $to.Substring($stage.Length + 1)
+    $list.Add($rel)
+    $SrcOf[$rel] = $from
+}
+
+# The fingerprint of one host package (see .NOTES): $Files maps each path in the package (with \) to the file whose
+# bytes go in under it. BUILD.txt is left out. Returns the fingerprint and the number of files it covers.
+$SelfSha = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()
+function Get-PackagePrint([string]$TargetName, [hashtable]$Files) {
+    $rels = [string[]]@($Files.Keys | Where-Object { $_ -ne 'BUILD.txt' } | ForEach-Object { $_ -replace '\\', '/' })
+    [Array]::Sort($rels, [StringComparer]::Ordinal)
+    $sb = New-Object Text.StringBuilder
+    foreach ($r in $rels) {
+        $h = (Get-FileHash -LiteralPath $Files[($r -replace '/', '\')] -Algorithm SHA256).Hash.ToLowerInvariant()
+        [void]$sb.Append("$h  $r`n")
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $content = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($sb.ToString()))).Replace('-', '').ToLowerInvariant()
+        $head = "h9-host-package 1`ntarget $TargetName`nmake-vps-package.ps1 $SelfSha`ncontent $content`n"
+        $print = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($head))).Replace('-', '').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+    return [pscustomobject]@{ Print = $print; Files = $rels.Count }
 }
 
 function Copy-Tree([string]$from, [string]$to, $list, [string]$stage) {
@@ -246,8 +303,12 @@ foreach ($t in $Targets) {
     $Name = "havoc9-vps-$t-$build-$Stamp"
     $Stage = Join-Path $Temp $Name
     $copied = New-Object System.Collections.Generic.List[string]
-    Say "$step. $Name"
-    New-Item -ItemType Directory -Force -Path $Stage | Out-Null
+    $SrcOf.Clear()
+    if ($Fingerprint) { Write-Host "$step. the fingerprint of the $t host package (nothing is built)" }
+    else {
+        Say "$step. $Name"
+        New-Item -ItemType Directory -Force -Path $Stage | Out-Null
+    }
     foreach ($pair in $Own[$t]) {
         $from = Join-Path $Root $pair[0]
         if (Test-Path -LiteralPath $from -PathType Container) { Copy-Tree $from (Join-Path $Stage $pair[1]) $copied $Stage }
@@ -262,12 +323,22 @@ foreach ($t in $Targets) {
         Copy-One (Join-Path $list $f) (Join-Path $Stage "serverlist-bot\$f") $copied $Stage
     }
     foreach ($f in $P2pFiles) { Copy-One (Join-Path $Root "p2p\$f") (Join-Path $Stage "p2p\$f") $copied $Stage }
+    if ($Fingerprint) {
+        $fp = Get-PackagePrint $t $SrcOf
+        Write-Host ("  {0} files, fingerprint {1}" -f $fp.Files, $fp.Print)
+        Write-Output ("HOSTPKG-FINGERPRINT {0} {1} {2}" -f $t, $fp.Print, $fp.Files)
+        continue
+    }
+    # the fingerprint of what is staged, i.e. of the bytes the ZIP gets (BUILD.txt is not written yet, and is left out anyway)
+    $staged = @{}
+    foreach ($rel in $copied) { $staged[$rel] = Join-Path $Stage $rel }
+    $fp = Get-PackagePrint $t $staged
     $guide = 'README-VPS.txt'; if ($t -eq 'windows') { $guide = 'README-WINDOWS.txt' }
     $buildText = @("havoc9.org $t host package ($guide)", '', "Build:   $build", ('Packed:  ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss zzz')),
-                   "Source:  $Source", ('Files:   ' + ($copied.Count + 1))) -join "`n"
+                   "Source:  $Source", ('Files:   ' + ($copied.Count + 1)), "Fingerprint: $($fp.Print)") -join "`n"
     [IO.File]::WriteAllText((Join-Path $Stage 'BUILD.txt'), $buildText + "`n", (New-Object Text.UTF8Encoding $false))
     $copied.Add('BUILD.txt')
-    Say ("  {0} files staged" -f $copied.Count)
+    Say ("  {0} files staged, fingerprint {1} (BUILD.txt)" -f $copied.Count, $fp.Print)
 
     $found = New-Object System.Collections.Generic.List[string]
     foreach ($rel in $copied) {
@@ -298,6 +369,8 @@ foreach ($t in $Targets) {
     [IO.File]::WriteAllText((Join-Path $OutDir ($Name + '.report.txt')), (($report -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding $false))
     $made += $zipPath
 }
+if ($Fingerprint) { exit 0 }
+if ($NoHostPackage) { Say 'no host package (-NoHostPackage)' }
 
 if ($WebClient -or $WebClientList) {
     $step++

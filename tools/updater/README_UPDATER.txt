@@ -49,6 +49,15 @@ Options (H9XASH-Updater.exe --help lists them all):
   --hd               also install the optional HD textures, or update them (section 9)
   --no-hd            do not ask about the HD textures and do not update them
   --hd-remove        take the HD textures back out again
+  --hd-only          the HD textures alone, not the game (the game menu's Update Game: HD textures)
+  --wait-pid <pid>   first wait until that process has ended (the game that started the update), 120 s at most;
+                     then, for at most 5 minutes more, until no program runs from the folder (a game slow to
+                     close, a second copy, a server started from it), saying which it waits for
+  --launch           start the game from the folder when it is over, whether the update worked or not; never a
+                     second copy of a game that still runs. After a stop the reason stays on screen 15 s first.
+                     The game menu's Update Game button runs updater\h9xash-update.exe (else H9XASH-Updater.exe):
+                     --dir <folder> --yes --no-pause --skip-link --wait-pid <the game> --launch, and --no-hd,
+                     --hd-only or --hd for the game, HD or both.
   --hd-url <url>     where the HD textures are published (default: hd/ under --web-url)
 
 
@@ -178,6 +187,13 @@ changed them since. A new install gets the seeds (section 3) only where the fold
   - It refuses a folder inside a git checkout or a TS Match Mode source folder: it keeps players'
     copies, never a source tree.
   - Every run is logged in .h9xash-updater\updater.log.
+  - ITS OWN FILE. H9XASH-Updater.exe at the top of the folder is never part of an update: stage-h9xash.ps1
+    leaves it out by name, so an updater never meets its own running file; it comes with the ZIP. Every
+    update keeps a second copy current, updater\h9xash-update.exe, and the game menu's Update Game button
+    runs that one, so the button always has the options it passes. When that copy updates itself, Windows
+    may refuse to overwrite a running program: it is then renamed aside to h9xash-update.exe.h9old and
+    the new one put in its place, and the next run deletes the .h9old. test_selfupdate.py tests it with
+    the built exe: py -3 test_selfupdate.py --work D:\temp\updater-work --exe ..\..\dist\H9XASH-Updater.exe
 
 H9XASH-Updater.exe --rollback undoes the last update (one update back: an update replaces the
 previous rollback). It uses the copies kept in the folder, not the site. The next update installs

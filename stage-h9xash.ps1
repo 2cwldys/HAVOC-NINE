@@ -215,7 +215,7 @@ $SkipNames = @(
     'thumbs.db', 'desktop.ini', '.ds_store',
     # valve\cacert.pem: h9_cacerts.ps1 writes it on every launch from the PC's own certificates
     'cacert.pem')
-$SkipExt = @('.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav')
+$SkipExt = @('.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav', '.h9old')
 # File names matched by pattern: backups, files h9xash.bat writes per launch, stray build output, and any database file with its journal,
 # write-ahead log and shared-memory files (SQLite's .sq3, .sqlite, .sqlite3 or .db).
 $SkipPatterns = @('\.bak($|[._-])', '_resolved\.cfg$', '^user_id\.ini', '^device_id\.ini',
@@ -225,7 +225,10 @@ $SkipPatterns = @('\.bak($|[._-])', '_resolved\.cfg$', '^user_id\.ini', '^device
 $SkipDirNames += @('drive_c', 'dosdevices')
 # What a server writes about its own ships, prices and central characters.
 $SkipDirPaths += @('ts\msscript\central')
-$SkipPatterns += @('^arp_h9_myships\.txt$', '^h9_central_ships\.txt$', '^h9_market_.*\.txt$')
+$SkipPatterns += @('^arp_h9_myships\.txt$', '^h9_central_ships\.txt$', '^h9_market_.*\.txt$', '^arp_h9_central_last\.txt$', '^arp_h9_spot\.txt$')
+# The first-person hands and legs the game bakes from a player model's own texture (client.dll, cl_h9_body / h9_customhands),
+# cached beside the model as <model>_h9hands_<view>_<size>_<hashes>.bmp and _h9legs_: every game makes its own.
+$SkipPatterns += @('_h9hands_.*\.bmp$', '_h9legs_.*\.bmp$')
 # H9XASH-Updater's own folder in an install it keeps (tools\updater): its record of the
 # installed files, its log, and the previous files it keeps for a rollback.
 $SkipDirNames += @('.h9xash-updater')
@@ -696,6 +699,13 @@ $versionFile = Join-Path $Root 'VERSION.txt'
 if (Test-Path -LiteralPath $versionFile) {
     $vm = Select-String -LiteralPath $versionFile -Pattern '^\s*Build:\s*(\S+)' | Select-Object -First 1
     if ($vm) { $build = $vm.Matches[0].Groups[1].Value }
+}
+# The package is named and announced by VERSION.txt's build, the game is gated by h9_release.txt: a stale VERSION.txt (one
+# checked out from git after export.bat wrote the new build) would publish the new files under the old number
+$gateFile = Join-Path $Source 'ts\h9_release.txt'
+if ($build -ne 'local' -and (Test-Path -LiteralPath $gateFile)) {
+    $gate = ((Get-Content -LiteralPath $gateFile -TotalCount 1) -as [string]).Trim()
+    if ($gate -and $gate -ne $build) { throw "VERSION.txt says build $build but $gateFile says $gate; no ZIP was written. Correct the Build line of $versionFile (export.bat writes it)." }
 }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
 if (-not $Name) { $Name = if ($VersionedName) { "H9XASH-$build" } else { 'H9XASH' } }

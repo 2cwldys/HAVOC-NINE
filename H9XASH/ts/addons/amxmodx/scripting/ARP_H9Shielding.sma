@@ -21,6 +21,8 @@
 // what the shops and the settings name. A used one is an item with a key, "shield:<colour>#<points>" (ARP_RegisterGear), which the books keep in place of a name. A change turns the one
 // into the other in the player's inventory: in steps of SH_STEP points, rounded down, and at most once in SH_GAP seconds, since each turn writes to the database.
 //
+// A MECH'S PILOT (ARP_H9Mech) has the mech's armour and no shielding: climbing in switches his off (H9Shield_Off), and none is switched on while he pilots (H9Mech_Piloting).
+//
 // OTHER PLUGINS: ARP_NPCs calls H9Shield_Price and H9Shield_Buy for the recruiters' sale of the green one. ARP_H9_ShieldTook(id,by) is fired when a player's shielding took another player's
 // blow: one that it took whole costs no health, and whoever counts blows by health does not see it. ARP_H9_ShieldHit(id) is fired at every hit it took, whoever or whatever did it.
 
@@ -323,6 +325,17 @@ raise(id,kind)
 		return
 	}
 
+	// a mech's pilot: the mech has its own armour
+	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		if(callfunc_end())
+		{
+			ARP_ClientPrint(id,"Not in a mech: it has its own armour.")
+			return
+		}
+	}
+
 	new colour = g_KindColour[kind],points = points_of(kind),Float:rate,Float:delay
 	if(colour == BLUE)
 	{
@@ -341,6 +354,19 @@ raise(id,kind)
 	server_exec()
 
 	ARP_ClientPrint(id,"%s is on: %d of %d points.",g_Name[colour],points,most(colour))
+}
+
+// ARP_H9Mech (callfunc): he climbs into a mech, and a shell that is on goes off as a switch-off does (the item keeps what it has left). 1 when one was on
+public H9Shield_Off(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_On[id])
+		return 0
+
+	g_Next[id] = 0
+	server_cmd("h9_shielding off %d",id)
+	server_exec()
+
+	return 1
 }
 
 // /shield: off, or on with the strongest he has; of two of a kind, the one that has less

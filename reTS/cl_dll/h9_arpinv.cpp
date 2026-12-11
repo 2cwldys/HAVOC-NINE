@@ -19,6 +19,7 @@
 #include "h9_arpinv_draw.h"
 #include "h9_arpinv_icons.h"
 #include "h9_windows.h" // where the windows lie among H9's others
+#include "h9_minimize.h" // the strip of minimized windows under the window, and the "^" that rolls a window up
 #include "h9_theme.h" // the colour the player gives H9's panels in place of the purple
 
 #include <stdio.h>
@@ -67,6 +68,13 @@ const char* const MS_ICONS_LIST = "sprites/ms_icons.txt";
 HSPRITE s_hMsIcons = 0;
 IconList s_msIcons;
 int s_iMsIconFrames = 0;
+
+// What is mounted on a gun (the CATALOG entry's flags) and whether an item is wielded or worn (MSInv MARKS): five ATTACH_PX frames, silencer, laser sight,
+// flashlight, scope and the check mark of an equipped item, drawn down a tile's left edge (modelling/arpicons/make_attach_sprite.py makes the sheet). Without
+// the sheet, or a frame of it (an older sheet of four), the tile has a square of each one's colour.
+const char* const ATTACH_SHEET = "sprites/h9_attach.spr";
+HSPRITE s_hAttach = 0;
+int s_iAttachFrames = 0;
 cvar_t* s_cvMsInfo; // _msinv: the userinfo key that says this client reads MSInv (MS_PROTOCOL)
 
 // Reads one list and its sheet. A name whose frame is not one of the sheet's is not kept (its tile is a monogram), and a list with no sheet gives no
@@ -92,6 +100,8 @@ void LoadIcons()
 	s_iIconsRead++;
 	s_iIconsBytes = LoadSheet(ICONS_LIST, ICONS_SHEET, s_hIcons, s_icons, s_iIconFrames);
 	LoadSheet(MS_ICONS_LIST, MS_ICONS_SHEET, s_hMsIcons, s_msIcons, s_iMsIconFrames);
+	s_hAttach = SPR_Load(ATTACH_SHEET);
+	s_iAttachFrames = s_hAttach ? SPR_Frames(s_hAttach) : 0;
 }
 
 // ---- the canvas: this client's own drawing -------------------------------------------------------------------------------------
@@ -131,6 +141,14 @@ struct EngineCanvas : InvCanvas
 		}
 		SPR_Set(s_hIcons, 255, 255, 255);
 		SPR_DrawHoles(frame, x, y, nullptr); // index 255 is transparent
+	}
+	bool AttachIcon(int index, int x, int y) override
+	{
+		if (s_hAttach == 0 || index < 0 || index >= s_iAttachFrames)
+			return false;
+		SPR_Set(s_hAttach, 255, 255, 255);
+		SPR_DrawHoles(index, x, y, nullptr); // index 255 is transparent
+		return true;
 	}
 	// a tier's colour is the tier's whatever colour the player gives the panels
 	void FillExact(int x, int y, int w, int h, int r, int g, int b, int a) override
@@ -185,7 +203,8 @@ void PlaceWindows()
 		}
 		return;
 	}
-	const InvLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll);
+	InvLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), s_ui.scroll, s_ui.sScroll);
+	ApplyRolls(L, s_ui.win); // a window rolled up takes the room of its title bar alone
 	const int other = Beside(L);
 	const IRect own[2] = {L.win, WindowOf(L, other)};
 	IRect at[2] = {own[0], own[1]};
@@ -281,6 +300,7 @@ void CloseWindow(bool tell)
 	s_md.open = false;
 	s_md.ClearSearch();
 	s_ui.Reset();
+	s_ui.win.Forget(false, false, false);
 	s_iPrevButtons = 0;
 	s_iIgnoreButtons = 0;
 	UpdateCursor();
@@ -330,6 +350,8 @@ int __MsgFunc_H9Inv(const char* pszName, int iSize, void* pbuf)
 	if (opened && !wasOpen)
 	{
 		s_ui.Reset();
+		s_ui.win.Forget(false, false, false);
+		H9Min_Opened(h9min::INVENTORY, "");
 		s_iPrevButtons = mouse_oldbuttonstate;
 		s_iIgnoreButtons = mouse_oldbuttonstate; // a button that was down when the window came up is not a click on it
 		UpdateCursor();
@@ -337,6 +359,7 @@ int __MsgFunc_H9Inv(const char* pszName, int iSize, void* pbuf)
 	else if (wasOpen && !s_md.open)
 	{
 		s_ui.Reset();
+		s_ui.win.Forget(false, false, false);
 		UpdateCursor();
 	}
 	return 1;
@@ -430,12 +453,82 @@ void EndTest()
 	s_pTest = nullptr;
 }
 
+// ---- the strip of minimized windows (h9_minimize.h): under the inventory window while one is minimized, a button each ---------------
+
+h9min::Rect s_Strip[h9min::MAX];
+int s_iStrip = 0; // how many of the strip's buttons fit: the first ones of the minimized, oldest first
+
+// Where the strip's buttons lie, from where the window lies this frame: under it, or over it where the screen ends
+void StripLay(const InvLayout& L)
+{
+	s_iStrip = 0;
+	const int n = H9Min_Count() < h9min::MAX ? H9Min_Count() : h9min::MAX;
+	if (!n || L.win.w <= 0)
+		return;
+	const InvMetrics& m = L.m;
+	const int h = m.btnH, gap = m.gap > 2 ? m.gap : 4;
+	int y = L.win.y + L.win.h + gap;
+	if (y + h > s_Canvas.Height())
+		y = L.win.y - gap - h;
+	int want[h9min::MAX], hidden = 0;
+	for (int i = 0; i < n; i++)
+		want[i] = s_Canvas.TextW(H9Min_Title(i)) + m.pad * 2;
+	s_iStrip = h9min::StripLayout(L.win.x, y, L.win.w, h, want, n, m.btnH * 3, L.win.w / 2, gap, s_Strip, &hidden);
+}
+
+void StripDraw(InvPainter& p)
+{
+	int mx = 0, my = 0;
+	IN_GetMousePos(&mx, &my);
+	for (int i = 0; i < s_iStrip; i++)
+	{
+		const h9min::Rect& r = s_Strip[i];
+		const IRect box(r.x, r.y, r.w, r.h);
+		const bool hot = mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h;
+		// the title, cut to the button with ".." when it is longer
+		char title[h9min::TITLE_LEN + 2];
+		snprintf(title, sizeof(title), "%s", H9Min_Title(i));
+		const int room = r.w - p.L.m.pad * 2;
+		for (int len = (int)strlen(title); len > 2 && s_Canvas.TextW(title) > room; len--)
+		{
+			title[len - 2] = '.';
+			title[len - 1] = '.';
+			title[len] = 0;
+		}
+		p.FillBox(box, RAIL, hot ? 120 : 60);
+		p.FrameBox(box, LIT, hot ? 255 : 200);
+		p.TxtCentre(box, title, TXT);
+	}
+}
+
+// A press on one of the strip's buttons restores that window. True when the press was the strip's
+bool StripPress(int mx, int my)
+{
+	for (int i = 0; i < s_iStrip; i++)
+	{
+		const h9min::Rect& r = s_Strip[i];
+		if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h)
+		{
+			H9Min_Restore(i);
+			s_iStrip = 0; // laid out again in the next frame
+			return true;
+		}
+	}
+	return false;
+}
+
 // ---- the HUD element --------------------------------------------------------------------------------------------------------------
 
 void DrawWindows(float time)
 {
 	InvPainter p(s_Canvas, s_md, s_ui, time);
 	p.DrawAll();
+	s_iStrip = 0;
+	if (s_md.open)
+	{
+		StripLay(p.L);
+		StripDraw(p);
+	}
 }
 
 class CHudH9ArpInv : public CHudBase
@@ -453,6 +546,7 @@ public:
 		EndTest();
 		s_md.Clear();
 		s_ui.Reset();
+		s_ui.win.Forget(false, false, false);
 		s_iPrevButtons = 0;
 		s_iIgnoreButtons = 0;
 		s_iDescAsked = 0;
@@ -466,12 +560,18 @@ public:
 		const bool wasOpen = s_md.open;
 		s_md.Clear();
 		s_ui.Reset();
+		s_ui.win.Forget(false, false, false);
 		if (wasOpen)
 			UpdateCursor();
 	}
 	void Think() override
 	{
 		const float now = gHUD.m_flTime;
+		// the "^" with cl_h9_minimize; without it nothing is rolled up, and a window that has gone forgets it was
+		s_ui.win.rollable = H9Min_On();
+		if (!H9Min_On())
+			s_ui.win.Forget(false, false, false);
+		s_ui.win.Forget(s_md.open, s_md.trade.open && !s_md.search.open, s_md.search.open);
 		if (s_md.open)
 		{
 			// the window is not for the dead, the spectators or an intermission
@@ -526,6 +626,32 @@ public:
 };
 CHudH9ArpInv s_Hud;
 
+// ---- rolled up (h9_minimize.h): h9_rollup rolls the inventory window and the one beside it together --------------------------------
+
+bool RollUp(const char* id)
+{
+	return s_md.open;
+}
+
+bool RollIs(const char* id)
+{
+	return s_md.open && s_ui.win.rolled[0];
+}
+
+void RollTo(const char* id, bool rolled)
+{
+	if (!s_md.open)
+		return;
+	s_ui.Roll(0, rolled);
+	s_ui.Roll(1, rolled && s_md.trade.open && !s_md.search.open);
+	s_ui.Roll(2, rolled && s_md.search.open);
+}
+
+const char* RollTitle(const char* id)
+{
+	return "Inventory";
+}
+
 // ---- the commands -----------------------------------------------------------------------------------------------------------------
 
 void CmdToggle()
@@ -575,6 +701,10 @@ void PrintPictures(const char* asked)
 	else
 		gEngfuncs.Con_Printf("  pictures: %s is sprite %d with %d frame(s) of %d x %d; %s (%d bytes) names %d item(s), %d refused; read %d time(s)\n", ICONS_SHEET, (int)s_hIcons,
 			s_iIconFrames, SPR_Width(s_hIcons, 0), SPR_Height(s_hIcons, 0), ICONS_LIST, s_iIconsBytes, s_icons.count, s_icons.refused, s_iIconsRead);
+	if (s_hAttach == 0)
+		gEngfuncs.Con_Printf("  attachments: %s could not be loaded: a gun's tile has a square of each one's colour\n", ATTACH_SHEET);
+	else
+		gEngfuncs.Con_Printf("  attachments: %s is sprite %d with %d frame(s) of %d x %d\n", ATTACH_SHEET, (int)s_hAttach, s_iAttachFrames, SPR_Width(s_hAttach, 0), SPR_Height(s_hAttach, 0));
 
 	const int ch = s_Canvas.CharH();
 	const InvMetrics m = MetricsFor(ScreenHeight, ch);
@@ -755,6 +885,8 @@ void H9ArpInv_Init()
 	s_iWins[0] = H9Win_Add("inv", h9win::WINDOW, h9win::GRIP_OWN, 1);
 	s_iWins[1] = H9Win_Add("trade", h9win::WINDOW, h9win::GRIP_OWN, 1);
 	s_iWins[2] = H9Win_Add("search", h9win::WINDOW, h9win::GRIP_OWN, 1);
+	const H9MinOwner inv = {nullptr, RollUp, RollTitle, RollIs, RollTo}; // rolled up, never minimized
+	H9Min_Register(h9min::INVENTORY, inv);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
@@ -830,6 +962,8 @@ void H9ArpInv_Buttons(int buttons)
 	const InvLayout all = CurrentLayout();
 	s_ui.invFront = all.Compact() && H9Win_Over(s_iWins[0], s_iWins[Beside(all)]); // the press may have brought the other one to the front
 	const InvLayout L = LayoutAt(all, s_ui.invFront, mx, my);
+	if ((pressed & 1) && !(ignored & 1) && StripPress(mx, my))
+		return; // the strip of minimized windows took the press
 	for (int b = 0; b < 2; b++)
 	{
 		const int bit = 1 << b;
@@ -849,6 +983,11 @@ bool H9ArpInv_KeyInput(bool down, int keynum, const char* binding)
 		return false; // the game sees shift as well
 	}
 	if (!s_md.open)
+		return false;
+
+	// rolled up with the window beside it, it takes ESC alone, which closes it; the number keys and the wheel are the game's
+	const bool besideRolled = (s_md.search.open || s_md.trade.open) ? (s_md.search.open ? s_ui.win.rolled[2] : s_ui.win.rolled[1]) : true;
+	if (s_ui.win.rolled[0] && besideRolled && s_ui.popup == POP_NONE && keynum != K_ESCAPE)
 		return false;
 
 	// the use key opened the body, the container or the search: pressed again it closes the window

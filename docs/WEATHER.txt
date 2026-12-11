@@ -16,6 +16,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    the map file, so nothing has to be set for it.
  * Snow, water and sand lie on the ground, with puddles and footprints, for players with h9_newrenderer 1 (h9_nr_ground; NEW_RENDERER.txt).
  * They gather on people and creatures too, and come off when they move or go under a roof, for players with h9_newrenderer 1 (h9_nr_wetmodels).
+   Sand settles on whoever stays out in a sandstorm, where no snow is; running shakes it off and rain washes it away. Your own body in third
+   person shows it all as everyone else's does.
  * Snow, water and sand lie on glass too, such as skylights and glass roofs (h9_newrenderer 1, h9_nr_ground). Windows only get drops and a thin line at
    the sill. When a pane breaks, what lay on it falls down, and it rains, snows or blows in until the pane is back.
  * On roleplay and adventure maps players are told as it turns: a line in the event log ("A storm is brewing.", "The rain is stopping.") and a short

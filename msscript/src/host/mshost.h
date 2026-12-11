@@ -63,6 +63,7 @@ const char *MSHost_ModeName();
 inline bool MSHost_Adventure() { return MSHost_Mode() != MSMODE_OFF; }
 bool MSHost_Lurkers(); // mutants turn up on this map now and then (world.cpp, src/plugin/lurkers.cpp)
 bool MSHost_OutOfPlay(entvars_t *pev); // a player nobody can see or hurt: spectating, eliminated, or choosing a character
+bool MSHost_Cloaked(entvars_t *pev); // a player under a cloak's look whom nothing of msscript's may target (cloaksight.cpp, msscript_cloak_unseen)
 bool MSHost_RoleplayMapName(const char *pszMap); // Apollo RP's own test (ARP_Core.sma, H9_RoleplayMap)
 void MSHost_Frame(); // every frame, before the entities think
 void MSHost_MapEnd();

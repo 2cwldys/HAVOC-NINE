@@ -120,7 +120,7 @@ Two traps that have each cost real time here:
     patch instead.
 
   * The :dllpatch description line near the end of xash.bat is near cmd's
-    8,191-character limit -- currently 8,160 characters, so 31 to spare. If you
+    8,191-character limit -- currently 8,183 characters, so 8 to spare. If you
     add a name there, keep it short, or the batch file stops parsing and the
     build dies before it starts.
 

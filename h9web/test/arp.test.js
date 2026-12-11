@@ -247,13 +247,34 @@ describe("one character on roleplay and adventure maps", () => {
     let r = await call(t, "arp/release", A, { id: neoA(), slot: 1, save: { rev: ch.rev, money: 0, bank: 0, adventure: adv(4, 120) } });
     assert.equal(r.status, 200, r.text);
     r = await call(t, "arp/characters", B, { id: neoB() });
-    assert.deepEqual(r.json.characters[0].adventure, { level: 4, gold: 120, title: "Commoner", map: "adv_test", worn: "armor/vest", held: "guns/glock18,guns/m4" });
+    assert.deepEqual(r.json.characters[0].adventure, { level: 4, gold: 120, title: "Commoner", map: "adv_test", worn: "armor/vest", held: "guns/glock18,guns/m4", look: "" });
     ch = (await call(t, "arp/claim", B, { id: neoB(), slot: 1 })).json.character;
     assert.equal(ch.data.adventure.save, FILE);
     // a server without the adventure says nothing of it
     r = await call(t, "arp/save", B, { id: neoB(), slot: 1, rev: ch.rev, money: 0, bank: 0, data: { job: "Guard" } });
     assert.equal(r.status, 200, r.text);
     assert.equal((await call(t, "arp/claim", B, { id: neoB(), slot: 1 })).json.character.data.adventure.level, 4);
+  });
+
+  test("the model the character wore goes to the list, for its figure on the character screen", async () => {
+    let ch = (await call(t, "arp/claim", B, { id: neoB(), slot: 1 })).json.character;
+    let r = await call(t, "arp/release", B, { id: neoB(), slot: 1, save: { rev: ch.rev, money: 0, bank: 0, adventure: adv(4, 120, { look: "RepuTenguW" }) } });
+    assert.equal(r.status, 200, r.text);
+    r = await call(t, "arp/characters", A, { id: neoA() });
+    assert.equal(r.json.characters[0].adventure.look, "RepuTenguW");
+    // custom clothing: any installed model's name
+    ch = (await call(t, "arp/claim", B, { id: neoB(), slot: 1 })).json.character;
+    r = await call(t, "arp/save", B, { id: neoB(), slot: 1, rev: ch.rev, money: 0, bank: 0, adventure: adv(4, 120, { look: "XCCPSoldier-wartorn" }) });
+    assert.equal(r.status, 200, r.text);
+    assert.equal((await call(t, "arp/characters", A, { id: neoA() })).json.characters[0].adventure.look, "XCCPSoldier-wartorn");
+    // what is no model's name is not kept, and the save is not lost for it; longer than a model's name is refused as any text
+    ch = (await call(t, "arp/claim", B, { id: neoB(), slot: 1 })).json.character;
+    r = await call(t, "arp/save", B, { id: neoB(), slot: 1, rev: ch.rev, money: 0, bank: 0, adventure: adv(4, 120, { look: "../../evil" }) });
+    assert.equal(r.status, 200, r.text);
+    assert.equal((await call(t, "arp/characters", A, { id: neoA() })).json.characters[0].adventure.look, "");
+    ch = (await call(t, "arp/claim", B, { id: neoB(), slot: 1 })).json.character;
+    r = await call(t, "arp/save", B, { id: neoB(), slot: 1, rev: ch.rev, money: 0, bank: 0, adventure: adv(4, 120, { look: "x".repeat(32) }) });
+    assert.equal(r.json.error, "bad_adventure");
   });
 
   test("an adventure that is not one is refused, and levels and gold count against the caps", async () => {

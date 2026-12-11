@@ -4,7 +4,8 @@
 //   node build.mjs check <file>    compile one source file only, every error listed
 //   --clean                        rebuild everything
 // Needs LLVM (clang-cl; LLVM_BIN overrides), Visual Studio's x86 C++ libraries and the Windows SDK. Without lld-link.exe in LLVM's folder Visual Studio's
-// link.exe links.
+// link.exe links. LLVM is looked for in LLVM_BIN, C:\Program Files\LLVM\bin, D:\temp\llvm\*\bin and %LOCALAPPDATA%\h9-llvm\*\bin; when none has
+// clang-cl.exe, ..\tools\get-llvm.ps1 fetches the pinned release once (about 270 MB) and the build goes on with it.
 import { readdirSync, existsSync, mkdirSync, statSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname, basename } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -13,7 +14,27 @@ import os from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "build");
-const LLVM = process.env.LLVM_BIN ?? "C:/Program Files/LLVM/bin";
+// LLVM: the first folder that has clang-cl.exe; none: tools/get-llvm.ps1 fetches it, then it is looked for again
+const llvmCandidates = () => {
+  const list = [];
+  if (process.env.LLVM_BIN) list.push(process.env.LLVM_BIN);
+  list.push("C:/Program Files/LLVM/bin");
+  for (const root of ["D:/temp/llvm", join(process.env.LOCALAPPDATA ?? "", "h9-llvm")]) {
+    if (!existsSync(root)) continue;
+    for (const v of readdirSync(root).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))) list.push(join(root, v, "bin"));
+  }
+  return list;
+};
+const findLlvm = () => llvmCandidates().find((d) => existsSync(join(d, "clang-cl.exe")));
+let LLVM = findLlvm();
+if (!LLVM && process.argv[2] && process.argv[2] !== "--help") {
+  const script = join(HERE, "..", "tools", "get-llvm.ps1");
+  console.log("LLVM (clang-cl) is not on this machine: " + script + " fetches it");
+  const shell = ["pwsh", "powershell"].find((s) => spawnSync(s, ["-NoProfile", "-Command", "exit 0"]).status === 0);
+  const r = shell ? spawnSync(shell, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script], { stdio: "inherit" }) : { status: 1 };
+  LLVM = r.status === 0 ? findLlvm() : undefined;
+  if (!LLVM) { console.log("No LLVM: run tools\\get-llvm.ps1 by hand, or set LLVM_BIN to a folder with clang-cl.exe"); process.exit(1); }
+}
 const newest = (dir) => readdirSync(dir).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
 
 // Visual Studio's C++ runtime and the Windows SDK, newest found
@@ -61,6 +82,7 @@ mkdirSync(OUT, { recursive: true });
 if (what === "pp") { const r = await run("clang-cl.exe", [...flags.filter((f) => f !== "/c"), "/E", resolve(arg)]); process.stdout.write(r.text); process.exit(0); }
 if (what === "check") {
   const r = await run("clang-cl.exe", [...flags, "/Zs", resolve(arg)]);
+  if (r.code && !/ error: /.test(r.text)) { console.log(r.text.trim() || "clang-cl did not run"); console.log("not checked"); process.exit(1); }
   const errors = r.text.split("\n").filter((l) => / error: /.test(l));
   console.log(r.text.split("\n").filter((l) => / error: /.test(l) || / note: /.test(l)).join("\n"));
   console.log(`${errors.length} errors`);
@@ -81,7 +103,7 @@ const one = async () => {
     const o = objOf(f);
     if (existsSync(o) && statSync(o).mtimeMs > Math.max(statSync(f).mtimeMs, newestHeader)) continue;
     const r = await run("clang-cl.exe", [...flags, "/Fo" + o, f]);
-    if (r.code) { failed.push(f); console.log(`FAIL ${basename(f)}\n` + r.text.split("\n").filter((l) => / error: /.test(l)).slice(0, 15).join("\n")); }
+    if (r.code) { failed.push(f); const errs = r.text.split("\n").filter((l) => / error: /.test(l)); console.log(`FAIL ${basename(f)}\n` + (errs.length ? errs.slice(0, 15).join("\n") : r.text.trim())); }
     else process.stdout.write(".");
   }
 };

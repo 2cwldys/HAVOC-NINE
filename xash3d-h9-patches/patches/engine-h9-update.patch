@@ -1,0 +1,505 @@
+diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
+new file mode 100644
+index 0000000..406d612
+--- /dev/null
++++ b/engine/client/cl_h9update.c
+@@ -0,0 +1,475 @@
++/*
++cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++THE CHECK. The build of this game is the first word of h9_release.txt (common/h9_release.c, the join gate's
++release: 1.71). The build havoc9.org publishes is the "build" of
++
++  https://havoc9.org/downloads/release.json
++
++the head of the updater's manifest (build, published, count, bytes), which the host writes from files/manifest.json
++at every delivery (vps/windows/receive-deploy.ps1, step 7). The manifest itself answers only the updater's own headers, which the engine's
++HTTP does not send; release.json answers anyone. A build published again with other files (a shadow patch) keeps
++its build and gets a later "published": when this game's build is the published one, the "published" the
++updater recorded at its last install (.h9xash-updater\installed.json, its "source") is compared, and an older one
++is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone, as
++numbers part by part: a game whose build is newer than the published one (a developer's, before its build is out) is up to date.
++h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
++runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
++is asked at most every ten minutes, a minute after a failure, and at once on "open" after a failure (at most
++every ten seconds). Only a game linked to a havoc9.org account (_h9lnk 1, cl_h9link.c) asks: the menu's button
++works only for one.
++
++  _h9upd        "" not asked yet; 0 this game is the published build or a newer one; 1 havoc9.org publishes a newer build;
++                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0)
++  _h9upd_build  the build havoc9.org publishes ("" until read)
++  _h9upd_have   this game's build, for the menu's corner ("" when the folder has no h9_release.txt)
++  _h9upd_msg    why the last h9_update could not start ("" none)
++  _h9upd_msgn   counts those up, so the menu shows each one once, for a few seconds
++
++cl_h9_site names a local test site as it does for the server list (cl_h9auth.c). The browser build has no
++sockets for it and no updater: none of this is in it.
++
++THE UPDATE. h9_update <game|hd|both> starts the updater from the game folder (the engine's own folder, its
++working directory) on its own: the copy every update keeps current, updater\h9xash-update.exe (Linux
++updater/h9xash-update), and when the folder has none, H9XASH-Updater.exe in the folder itself (Linux
++./H9XASH-Updater), the one a ZIP brings and no update replaces. Either gets
++
++  --dir <the game folder> --yes --no-pause --skip-link --wait-pid <this game's process> --launch
++
++and --no-hd (game), --hd-only (hd) or --hd (both), then this game quits: the updater waits for it to end,
++updates, and starts the game again. Neither in the folder: nothing starts, and _h9upd_msg says so.
++*/
++
++#include <ctype.h>
++#include <stdlib.h>
++#include "common.h"
++#include "client.h"
++#include "net_ws.h"
++#include "platform/platform.h"
++
++#if XASH_WIN32
++#include <windows.h>
++#include <shellapi.h>
++#include <direct.h>
++#else
++#include <unistd.h>
++#include <sys/types.h>
++#endif
++
++const char *H9_Release( void ); // common/h9_release.c: the release of this game folder
++
++#define H9UPD_SITE      "https://havoc9.org"
++#define H9UPD_PATH      "/downloads/release.json"
++#define H9UPD_MAX       ( 64 * 1024 )          // the largest answer read
++#define H9UPD_STATE_MAX ( 64 * 1024 * 1024 )   // the largest installed.json read
++#define H9UPD_EVERY     600.0                  // seconds between two checks that read a build
++#define H9UPD_RETRY     60.0                   // and after one that did not
++#define H9UPD_REOPEN    10.0                   // the menu opening again after a failure asks at once, at most this often
++
++#if XASH_WIN32
++#define H9UPD_MANAGED "updater\\h9xash-update.exe" // kept current by every update
++#define H9UPD_EXE     "H9XASH-Updater.exe"           // the ZIP's own, which no update replaces
++#define H9UPD_SEP     '\\'
++#else
++#define H9UPD_MANAGED "updater/h9xash-update"
++#define H9UPD_EXE     "H9XASH-Updater"
++#define H9UPD_SEP     '/'
++#endif
++
++#if !XASH_EMSCRIPTEN
++
++static CVAR_DEFINE_AUTO( cl_h9_updatecheck, "1", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "H9: ask havoc9.org which build it publishes, for the main menu's Update Game (0 never: the button stays grey; cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd, "_h9upd", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: empty not asked yet, 0 up to date, 1 another build is published, 2 havoc9.org could not be reached, 3 the check is off (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_build, "_h9upd_build", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the build havoc9.org publishes (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_have, "_h9upd_have", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_msg, "_h9upd_msg", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_msgn, "_h9upd_msgn", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c)" );
++
++static struct
++{
++	double next_at;  // host.realtime the next check may go at
++	double last_at;  // and the last one went at
++	qboolean busy;   // one is in flight
++	int said;        // _h9upd_msgn
++} upd;
++
++// a local test site: http://127.0.0.1:<port> or http://localhost:<port>, nothing more
++static qboolean H9Upd_LocalSite( const char *s )
++{
++	const char *p;
++	int digits = 0, port = 0;
++
++	if( !Q_strncmp( s, "http://127.0.0.1:", 17 ))
++		p = s + 17;
++	else if( !Q_strncmp( s, "http://localhost:", 17 ))
++		p = s + 17;
++	else return false;
++
++	if( *p == '0' )
++		return false;
++	for( ; *p; p++, digits++ )
++	{
++		if( *p < '0' || *p > '9' || digits >= 5 )
++			return false;
++		port = port * 10 + ( *p - '0' );
++	}
++	return digits >= 1 && port <= 65535;
++}
++
++// the site the build comes from: the local test site cl_h9_site names, in its canonical form (127.0.0.1:<port>
++// and localhost:<port> get http://, the host is lowered, slashes at the end are dropped), as cl_h9auth.c reads
++// it, else https://havoc9.org
++static const char *H9Upd_Site( void )
++{
++	static char site[64];
++	char v[96];
++	convar_t *cv = Cvar_FindVar( "cl_h9_site" );
++	const char *p = cv ? cv->string : "", *hostport;
++	size_t n;
++
++	while( *p == ' ' || *p == '\t' )
++		p++;
++	Q_strncpy( v, p, sizeof( v ));
++	for( n = Q_strlen( v ); n > 0 && ( v[n - 1] == '/' || v[n - 1] == ' ' || v[n - 1] == '\t' ); n-- )
++		v[n - 1] = 0;
++	hostport = !Q_strnicmp( v, "http://", 7 ) ? v + 7 : v;
++	if( !v[0] || Q_strstr( hostport, "://" ) || Q_strlen( hostport ) + 8 > sizeof( site ))
++		return H9UPD_SITE;
++	Q_snprintf( site, sizeof( site ), "http://%s", hostport );
++	for( n = 7; site[n]; n++ )
++	{
++		if( site[n] >= 'A' && site[n] <= 'Z' )
++			site[n] = site[n] - 'A' + 'a';
++	}
++	return H9Upd_LocalSite( site ) ? site : H9UPD_SITE;
++}
++
++// A key's string value, the first of that key: "build" (letters, digits, dots, dashes, underscores: VERSION in
++// ts_matchmode.sma) or "published" (2026-12-09T17:54:17Z: also colons); false when there is none
++static qboolean H9Upd_Key( const byte *data, size_t size, const char *key, char *out, size_t outsize )
++{
++	const size_t klen = Q_strlen( key );
++	size_t i, n;
++
++	for( i = 0; i + klen + 2 < size; i++ )
++	{
++		if( data[i] != '"' || Q_strncmp( (const char *)data + i + 1, key, klen ) || data[i + 1 + klen] != '"' )
++			continue;
++		i += klen + 2;
++		while( i < size && ( data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n' ))
++			i++;
++		if( i >= size || data[i] != ':' )
++			continue;
++		i++;
++		while( i < size && ( data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n' ))
++			i++;
++		if( i >= size || data[i] != '"' )
++			return false;
++		i++;
++		for( n = 0; i < size && data[i] != '"' && n + 1 < outsize; i++ )
++		{
++			const char c = (char)data[i];
++			if( !(( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ) || c == '.' || c == '-' || c == '_' || c == ':' ))
++				return false;
++			out[n++] = c;
++		}
++		out[n] = 0;
++		return n > 0 && i < size;
++	}
++	return false;
++}
++
++// Two builds as numbers, part by part ("1.73" against "1.9": 73 > 9): less than 0 when a is older, 0 the same, more than 0 when a is
++// newer. A part that is not a number compares as text, so a build such as "1.73-test" still orders against "1.73".
++static int H9Upd_BuildCmp( const char *a, const char *b )
++{
++	while( *a || *b )
++	{
++		if( isdigit( (byte)*a ) && isdigit( (byte)*b ))
++		{
++			long na = strtol( a, (char **)&a, 10 ), nb = strtol( b, (char **)&b, 10 );
++			if( na != nb )
++				return na < nb ? -1 : 1;
++			continue;
++		}
++		if( *a != *b )
++			return (byte)*a < (byte)*b ? -1 : 1;
++		a++;
++		b++;
++	}
++	return 0;
++}
++
++// What the updater last installed in this folder: the build and the "published" of its source, both "" when it
++// never installed here (.h9xash-updater/installed.json in the game folder, the engine's working directory)
++static void H9Upd_Installed( char *build, size_t buildsize, char *published, size_t pubsize )
++{
++	FILE *f;
++	byte *data;
++	long size;
++
++	build[0] = published[0] = 0;
++	f = fopen( ".h9xash-updater/installed.json", "rb" );
++	if( !f )
++		return;
++	if( fseek( f, 0, SEEK_END ) || ( size = ftell( f )) <= 0 || size > H9UPD_STATE_MAX || fseek( f, 0, SEEK_SET ))
++	{
++		fclose( f );
++		return;
++	}
++	data = (byte *)malloc( size );
++	if( data && fread( data, 1, size, f ) == (size_t)size )
++	{
++		// the file's keys are sorted and its files are lists of plain values: the first of each is its source's
++		if( !H9Upd_Key( data, size, "build", build, buildsize ))
++			build[0] = 0;
++		if( !H9Upd_Key( data, size, "published", published, pubsize ))
++			published[0] = 0;
++	}
++	free( data );
++	fclose( f );
++}
++
++static void H9Upd_State( const char *state )
++{
++	Cvar_DirectFullSet( &cl_h9upd, state, 0 );
++}
++
++// why h9_update did not start, for the menu, which shows each one once
++static void H9Upd_Say( const char *msg )
++{
++	Cvar_DirectFullSet( &cl_h9upd_msg, msg, 0 );
++	Cvar_DirectFullSet( &cl_h9upd_msgn, va( "%d", ++upd.said ), 0 );
++}
++
++// HTTP_GetToMemoryEx's answer
++static void H9Upd_Received( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	const int status = HTTP_MemoryStatus();
++	const char *have = H9_Release();
++	char build[32], published[32], ibuild[32], ipublished[32];
++
++	(void)userdata;
++	upd.busy = false;
++
++	if( !success || !data || size < 16 || size > H9UPD_MAX || !H9Upd_Key( data, size, "build", build, sizeof( build )))
++	{
++		upd.next_at = host.realtime + H9UPD_RETRY;
++		H9Upd_State( "2" );
++		if( success )
++			Con_Printf( "H9 UPDATE: %s names no build\n", url );
++		else if( status )
++			Con_Printf( "H9 UPDATE: could not read %s (HTTP %d)\n", url, status );
++		else Con_Printf( "H9 UPDATE: could not read %s (no answer)\n", url );
++		return;
++	}
++
++	if( !H9Upd_Key( data, size, "published", published, sizeof( published )))
++		published[0] = 0;
++	H9Upd_Installed( ibuild, sizeof( ibuild ), ipublished, sizeof( ipublished ));
++
++	Cvar_DirectFullSet( &cl_h9upd_build, build, 0 );
++	if(( !have[0] || !Q_strcmp( have, build )) && !Q_strcmp( ibuild, build ) && published[0] && ipublished[0]
++		&& Q_strcmp( published, ipublished ) > 0 )
++	{
++		// the same build published again with other files: the times are UTC in one format, so they sort as text
++		H9Upd_State( "1" );
++		Con_Printf( "H9 UPDATE: havoc9.org published build %s again (%s); this game has its files of %s\n", build, published, ipublished );
++	}
++	else if( !have[0] || !Q_strcmp( have, build ))
++	{
++		H9Upd_State( "0" );
++		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have[0] ? have : "of no release" );
++	}
++	else if( H9Upd_BuildCmp( have, build ) > 0 )
++	{
++		// a newer build than the site's (a developer's game before its build is published): nothing to fetch
++		H9Upd_State( "0" );
++		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is newer, %s\n", build, have );
++	}
++	else
++	{
++		H9Upd_State( "1" );
++		Con_Printf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have );
++	}
++}
++
++/*
++==============
++H9Upd_Check_f
++
++h9_update_check [open]: asks the site for the published build, unless the game is not linked, one is in
++flight, or one was read lately; "open" (the menu opening, or the game just linked) asks again at once after
++a failure
++==============
++*/
++static void H9Upd_Check_f( void )
++{
++	const char *site = H9Upd_Site();
++	const int flags = !Q_strcmp( site, H9UPD_SITE ) ? ( HTTP_MEM_PUBLIC_ONLY | HTTP_MEM_VERIFY_TLS ) : 0;
++	const qboolean opened = Cmd_Argc() > 1 && !Q_stricmp( Cmd_Argv( 1 ), "open" );
++	char url[128];
++
++	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
++
++	// only a game linked to a havoc9.org account updates from the menu; nothing is asked for one that is not
++	if( Q_strcmp( Cvar_VariableString( "_h9lnk" ), "1" ))
++		return;
++
++	if( !cl_h9_updatecheck.value )
++	{
++		H9Upd_State( "3" );
++		upd.next_at = 0.0;
++		return;
++	}
++
++	if( opened && !Q_strcmp( cl_h9upd.string, "2" ) && host.realtime >= upd.last_at + H9UPD_REOPEN )
++		upd.next_at = 0.0;
++	if( upd.busy || host.realtime < upd.next_at )
++		return;
++
++	// the check was off: the menu says it is asking again
++	if( !Q_strcmp( cl_h9upd.string, "3" ))
++		H9Upd_State( "" );
++
++	upd.last_at = host.realtime;
++	upd.next_at = host.realtime + H9UPD_EVERY;
++	Q_snprintf( url, sizeof( url ), "%s%s", site, H9UPD_PATH );
++	upd.busy = true;
++	if( !HTTP_GetToMemoryEx( url, H9Upd_Received, NULL, flags ))
++	{
++		upd.busy = false;
++		upd.next_at = host.realtime + H9UPD_RETRY;
++		H9Upd_State( "2" );
++	}
++}
++
++// a file the updater can be started from
++static qboolean H9Upd_Runnable( const char *path )
++{
++#if XASH_WIN32
++	const DWORD attr = GetFileAttributesA( path );
++	return attr != INVALID_FILE_ATTRIBUTES && !( attr & FILE_ATTRIBUTE_DIRECTORY );
++#else
++	return access( path, X_OK ) == 0;
++#endif
++}
++
++/*
++==============
++H9Upd_Run_f
++
++h9_update <game|hd|both>: H9XASH-Updater from the game folder, on its own, then this game quits
++==============
++*/
++static void H9Upd_Run_f( void )
++{
++	const char *mode = Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "game";
++	const char *what;
++	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], args[MAX_SYSPATH + 160];
++	int pid;
++
++	if( !Q_stricmp( mode, "game" ))
++		what = "--no-hd";
++	else if( !Q_stricmp( mode, "hd" ))
++		what = "--hd-only";
++	else if( !Q_stricmp( mode, "both" ))
++		what = "--hd";
++	else
++	{
++		Con_Printf( S_USAGE "h9_update <game|hd|both>\n" );
++		return;
++	}
++
++#if XASH_WIN32
++	if( !_getcwd( dir, sizeof( dir )))
++		dir[0] = 0;
++	pid = (int)GetCurrentProcessId();
++#else
++	if( !getcwd( dir, sizeof( dir )))
++		dir[0] = 0;
++	pid = (int)getpid();
++#endif
++	if( !dir[0] )
++	{
++		H9Upd_Say( "The game folder could not be found" );
++		return;
++	}
++	// the copy every update keeps current, else the ZIP's own
++	Q_snprintf( exe, sizeof( exe ), "%s%c%s", dir, H9UPD_SEP, H9UPD_MANAGED );
++	if( !H9Upd_Runnable( exe ))
++	{
++		Q_snprintf( exe, sizeof( exe ), "%s%c%s", dir, H9UPD_SEP, H9UPD_EXE );
++		if( !H9Upd_Runnable( exe ))
++		{
++			H9Upd_Say( "The updater (" H9UPD_EXE ") is not in the game folder: download it from havoc9.org" );
++			Con_Printf( "H9 UPDATE: neither %s%c%s nor %s is there\n", dir, H9UPD_SEP, H9UPD_MANAGED, exe );
++			return;
++		}
++	}
++
++	Con_Printf( "H9 UPDATE: starting %s (%s); the game closes and the updater starts it again\n", exe, mode );
++#if XASH_WIN32
++	Q_snprintf( args, sizeof( args ), "--dir \"%s\" --yes --no-pause --skip-link --wait-pid %d --launch %s", dir, pid, what );
++	if( (INT_PTR)ShellExecuteA( NULL, "open", exe, args, dir, SW_SHOWNORMAL ) <= 32 )
++	{
++		H9Upd_Say( "The updater could not be started" );
++		return;
++	}
++#else
++	{
++		char spid[16];
++		pid_t child;
++
++		Q_snprintf( spid, sizeof( spid ), "%d", pid );
++		child = fork();
++		if( child < 0 )
++		{
++			H9Upd_Say( "The updater could not be started" );
++			return;
++		}
++		if( child == 0 )
++		{
++			const char *argv[] = { exe, "--dir", dir, "--yes", "--no-pause", "--skip-link", "--wait-pid", spid, "--launch", what, NULL };
++			setsid();
++			execv( exe, (char **)argv );
++			_exit( 127 );
++		}
++	}
++	(void)args;
++#endif
++	Cbuf_AddText( "quit \"h9_update\"\n" );
++}
++
++#endif // !XASH_EMSCRIPTEN
++
++/*
++==============
++CL_H9Upd_Init
++==============
++*/
++void CL_H9Upd_Init( void )
++{
++#if !XASH_EMSCRIPTEN
++	Cvar_RegisterVariable( &cl_h9_updatecheck );
++	Cvar_RegisterVariable( &cl_h9upd );
++	Cvar_RegisterVariable( &cl_h9upd_build );
++	Cvar_RegisterVariable( &cl_h9upd_have );
++	Cvar_RegisterVariable( &cl_h9upd_msg );
++	Cvar_RegisterVariable( &cl_h9upd_msgn );
++	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
++	Cmd_AddRestrictedCommand( "h9_update_check", H9Upd_Check_f, "H9: h9_update_check [open]: ask havoc9.org which build it publishes, for the main menu's Update Game (the menu runs it; only a linked game asks)" );
++	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
++#endif
++}
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+index 4eb848c..4f1b879 100644
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -4348,6 +4348,7 @@ void CL_Init( void )
+ 
+ 	S_Init();	// init sound
+ 	CL_H9Srv_Init(); // H9: which servers havoc9.org names, for the server browser's chain (cl_h9auth.c)
++	CL_H9Upd_Init(); // H9: the main menu's Update Game and the game's build (cl_h9update.c)
+ 	CL_H9Ships_Init(); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
+ 	Voice_Init( VOICE_DEFAULT_CODEC, 3, true ); // init voice (do not open the device)
+ 
+diff --git a/engine/client/client.h b/engine/client/client.h
+index 6472c18..44dcd06 100644
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -815,6 +815,7 @@ void CL_NotifyServerListResponse( void );
+ qboolean CL_NetRequestSend( net_request_t *nr );
+ void CL_Escape_f( void );
+ void CL_H9Srv_Init( void ); // H9: the server browser's chain (cl_h9auth.c)
++void CL_H9Upd_Init( void ); // H9: the main menu's Update Game (cl_h9update.c)
+ void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
+ void CL_H9Ships_Frame( void );
+ 

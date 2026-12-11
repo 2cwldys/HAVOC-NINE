@@ -34,7 +34,7 @@ const TSX = { k: "module", f: "tsx_amxx.dll", v: "", h: hash("tsx") };
 const OFFICIAL = [PRESENCE, MATCH, TSX];
 const asEntries = (list, extra = {}) => list.map((c) => ({ kind: c.k, file: c.f, sha256: c.h, version: c.v, ...extra }));
 
-async function app() {
+async function app(opts = {}) {
   const t = await startApp({ limits: CORE_ROOMY }, { servers: [{ name: "HAVOC 9", address: A }, { name: "HAVOC 9 Siege", address: B }] });
   const clock = { ms: Date.now() };
   migrate(t.app.db, "presence", MIGRATIONS, {});
@@ -59,6 +59,10 @@ async function app() {
     limits: { RateLimiter, ipKey },
     now: () => clock.ms,
   });
+  if (opts.devKeys) {
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(path.join(dataDir, "dev-keys"), opts.devKeys.join("\n") + "\n");
+  }
   p.start();
   writeKeys(path.join(dataDir, "server-keys.json"), new Map(Object.entries(KEYS).map(([a, key]) => [a, { key, created: "2026-11-01T00:00:00Z" }])));
   p.keys.touch();
@@ -71,13 +75,14 @@ async function app() {
 }
 
 // A report as h9_presence.sma signs it; plugins and preset left undefined are not in it.
-async function report(t, server, { map = "h9_te_neuropolis", plugins, authenticated, humans, preset } = {}) {
+async function report(t, server, { map = "h9_te_neuropolis", plugins, authenticated, humans, preset, devKey } = {}) {
   t.advance(1);
   const fields = { v: 1, server, ts: t.sec(), reason: "tick", map, mode: "Team Elimination", players: [] };
   if (humans !== undefined) fields.humans = humans;
   if (plugins !== undefined) fields.plugins = plugins;
   if (authenticated !== undefined) fields.authenticated = authenticated;
   if (preset !== undefined) fields.preset = preset;
+  if (devKey !== undefined) fields.dev = hmacHex(devKey, "dev|" + server + "|" + fields.ts);
   const body = JSON.stringify(fields);
   const r = await request(t.base, "POST", "/api/presence/report", { body, origin: null, headers: { "x-h9-server": server, "x-h9-signature": hmacHex(KEYS[server], body) } });
   assert.equal(r.status, 200, r.text);
@@ -547,6 +552,53 @@ describe("preset: rated play needs an authenticated server", () => {
   test("the modified server rates again once it runs the official files", async () => {
     await report(t, B, { plugins: OFFICIAL });
     assert.equal((await competeStart(t, B)).status, 200);
+  });
+});
+
+describe("preset: a developer key", () => {
+  const DEV = crypto.randomBytes(32).toString("hex");
+  const MODIFIED = [...OFFICIAL, { k: "amxx", f: "work_in_progress.amxx", v: "0", h: hash("work_in_progress") }];
+  let t;
+  let cookie;
+  before(async () => {
+    t = await app({ devKeys: ["# the owner's PC", DEV] });
+    cookie = await adminCookie(t);
+    await post(t, cookie, "import", { entries: asEntries(OFFICIAL) });
+  });
+  after(() => t.close());
+
+  test("a build off the preset with the key: central lets it in; the browser's chain and rated play still judge what it runs", async () => {
+    await report(t, A, { plugins: MODIFIED, devKey: DEV });
+    assert.deepEqual(t.p.preset.official(A), { ok: true, why: "a developer key" });
+    assert.equal(t.p.preset.developer(A), true);
+    assert.equal(t.p.preset.rated(A), false);
+    assert.equal((await chains(t))[A], "mod");
+    const r = await competeStart(t, A);
+    assert.equal(r.status, 409, r.text);
+    assert.equal(r.json.error, "not_rated");
+  });
+
+  test("a proof made with another key, or for another server, proves nothing", async () => {
+    await report(t, B, { plugins: MODIFIED, devKey: crypto.randomBytes(32).toString("hex") });
+    assert.equal(t.p.preset.official(B).ok, false);
+    assert.equal(t.p.preset.developer(B), false);
+    // A's proof sent by B: the server's address is in what the key signs
+    t.advance(1);
+    const fields = { v: 1, server: B, ts: t.sec(), reason: "tick", map: "h9_te_neuropolis", mode: "Team Elimination", players: [], plugins: MODIFIED };
+    fields.dev = hmacHex(DEV, "dev|" + A + "|" + fields.ts);
+    const body = JSON.stringify(fields);
+    const r = await request(t.base, "POST", "/api/presence/report", { body, origin: null, headers: { "x-h9-server": B, "x-h9-signature": hmacHex(KEYS[B], body) } });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(t.p.preset.official(B).ok, false);
+  });
+
+  test("a report without the proof takes it back at once; h9_authenticated 0 opts out whatever the key", async () => {
+    await report(t, A, { plugins: MODIFIED });
+    assert.equal(t.p.preset.official(A).ok, false);
+    await report(t, A, { plugins: MODIFIED, devKey: DEV, authenticated: false });
+    assert.equal(t.p.preset.official(A).ok, false);
+    await report(t, A, { plugins: MODIFIED, devKey: DEV });
+    assert.equal(t.p.preset.official(A).ok, true);
   });
 });
 

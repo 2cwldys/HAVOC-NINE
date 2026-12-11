@@ -2024,7 +2024,8 @@ bool CMSMonster::GetScriptVar(msstring &ParserName, msstringlist &Params, CScrip
 				*/
 			//commenting this out does not to seem to have fixed the "blind to things in water" bit
 
-			if (pSighted->pev->deadflag != DEAD_NO || MSHost_OutOfPlay(pSighted->pev) || (pSighted->IsStructure() && !pSighted->IsAlive()))
+			// msscript: a cloaked player is not seen (cloaksight.cpp)
+			if (pSighted->pev->deadflag != DEAD_NO || MSHost_OutOfPlay(pSighted->pev) || MSHost_Cloaked(pSighted->pev) || (pSighted->IsStructure() && !pSighted->IsAlive()))
 				continue;
 
 			if (pSpecificEnt)

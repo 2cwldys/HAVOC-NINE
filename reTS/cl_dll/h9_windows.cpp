@@ -11,6 +11,7 @@
 #include "h9_customvgui.h"
 #include "h9_faction.h"
 #include "h9_vgui.h"
+#include "h9_minimize.h" // H9Min_Forget
 #include "h9_windows.h"
 
 #include <string.h>
@@ -106,7 +107,8 @@ void CmdReset()
 	s_desk.ResetPlaces();
 	WritePlaces();
 	H9Faction_ResetPlaces();
-	gEngfuncs.Con_Printf("Every HAVOC 9 window is back in its own place.\n");
+	H9Min_Forget(); // and nothing is kept rolled up or minimized
+	gEngfuncs.Con_Printf("Every HAVOC 9 window is back in its own place, and nothing is kept rolled up or minimized.\n");
 }
 
 // ---- the HUD element: the first of H9's, so every window finds the desk of this frame ---------------------------------------------------

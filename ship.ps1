@@ -9,6 +9,7 @@
     .\ship.ps1 -From deploy       start at a step: engine, plugins, linux, export, webclient, deploy, server
     .\ship.ps1 -Only engine       run one step and stop
     .\ship.ps1 -UpdateServer      also bring the game server folder on the host (C:\havoc9\H9XASH) up to the build (it must be stopped)
+    .\ship.ps1 -FullHost          the deploy builds, sends and installs the host package even when the host has it (deploy-vps.ps1 -FullHost)
 
   The steps, in the order of docs\SHIP_A_VERSION.txt (each is gated by [ship] in packaging.ini: 1 = yes, 0 = no, auto = when its inputs changed):
     engine     xash.bat engine in the master tree (when the engine's sources or patches changed since the web client was built); the patch chain must verify
@@ -28,7 +29,8 @@ param(
     [string]$Ini = (Join-Path $PSScriptRoot 'packaging.ini'),
     [ValidateSet('', 'engine', 'plugins', 'linux', 'export', 'webclient', 'deploy', 'server')][string]$From = '',
     [ValidateSet('', 'engine', 'plugins', 'linux', 'export', 'webclient', 'deploy', 'server')][string]$Only = '',
-    [switch]$UpdateServer
+    [switch]$UpdateServer,
+    [switch]$FullHost
 )
 
 $ErrorActionPreference = 'Stop'
@@ -231,7 +233,14 @@ if (Want 'engine') {
     elseif ($DryRun) { Write-Host "  WHATIF: xash.bat engine ($why)"; Record engine 'would run' }
     else {
         Write-Host "  $why"
-        Run-Bat 'engine' (Join-Path $tsm 'xash3d-h9-patches\xash.bat') @('engine') $true
+        # The master's engine tree is the patched working tree, and some patches overlap lines an earlier one added, so xash.bat's
+        # per-patch check (applies, or reverses cleanly) cannot pass there: it stopped the ships of 1.72 and 1.73 with "engine.patch does
+        # not apply". H9_SKIP_PATCH_VERIFY=1 builds the tree as it is (xash.bat :patch; patches\PATCH_CHANGELOG.md, 2026-11-16). The patch
+        # chain itself is checked by tools\h9chain, not here. A fresh clone of the engine needs the check: set [ship] engine_verify = 1.
+        $verify = [string]$cfg['ship.engine_verify']
+        if ($verify -ne '1') { $env:H9_SKIP_PATCH_VERIFY = '1'; Write-Host '  the patch check is skipped (the master tree is already patched)' }
+        try { Run-Bat 'engine' (Join-Path $tsm 'xash3d-h9-patches\xash.bat') @('engine') $true }
+        finally { Remove-Item Env:H9_SKIP_PATCH_VERIFY -ErrorAction SilentlyContinue }
         $engineBuilt = $true
         $ran.engine = $true
         Record engine 'built'
@@ -308,12 +317,12 @@ if (Want 'deploy') {
     elseif ($DryRun) { Write-Host '  WHATIF: .\deploy-vps.ps1 (stage, package, upload, install, verify-release.ps1)'; Record deploy 'would run' }
     else {
         $log = Join-Path $LogDir 'deploy.log'
-        Write-Host "  .\deploy-vps.ps1 -Ini $Ini   (log $log)"
+        Write-Host "  .\deploy-vps.ps1 -Ini $Ini$(if ($FullHost) { ' -FullHost' })   (log $log)"
         # -Ini, or the deploy reads packaging.ini whatever ini this run was given: every [package] and
         # [deploy] value of a custom ini was silently discarded here, so a run meant to send one thing
         # sent the lot (host package force-sent, 1.2 GB of stage re-hashed). The default $Ini IS
         # packaging.ini, so an ordinary run is unchanged.
-        & (Join-Path $Here 'deploy-vps.ps1') -Ini $Ini *> $log
+        & (Join-Path $Here 'deploy-vps.ps1') -Ini $Ini -FullHost:$FullHost *> $log
         $code = $LASTEXITCODE
         Get-Content -LiteralPath $log -Tail 22 | ForEach-Object { Write-Host "    $_" }
         if ($code -ne 0) { Fail "the deploy failed (exit $code); read $log, then continue with: .\ship.ps1 -From deploy" }

@@ -1198,4 +1198,97 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 32,
+    description: "arp: the course a ship flies on once it has taken off into open space (arptravel.js)",
+    up(db) {
+      // course: JSON { kind, to, name }, the place the pilot's own game flies the ship to through open space; NULL none
+      db.exec(`ALTER TABLE arp_trips ADD COLUMN course TEXT;`);
+    },
+  },
+  {
+    version: 33,
+    description: "arp: squads, a leader's character and up to seven others (arpsquads.js)",
+    up(db) {
+      // a squad's leader is one of its members; a member is in one squad at most
+      db.exec(`
+        CREATE TABLE arp_squads (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          leader_id INTEGER NOT NULL UNIQUE REFERENCES arp_characters(id) ON DELETE CASCADE,
+          at INTEGER NOT NULL
+        );
+        CREATE TABLE arp_squad_members (
+          character_id INTEGER PRIMARY KEY REFERENCES arp_characters(id) ON DELETE CASCADE,
+          squad_id INTEGER NOT NULL REFERENCES arp_squads(id) ON DELETE CASCADE,
+          at INTEGER NOT NULL
+        );
+        CREATE INDEX arp_squad_members_squad ON arp_squad_members(squad_id);
+      `);
+    },
+  },
+  {
+    version: 34,
+    description: "arp: players tagged to a leader follow him into his own game (arpfollow.js)",
+    up(db) {
+      // one follow for each follower's account: the character he played, the leader's account and character, the server they left
+      db.exec(`
+        CREATE TABLE arp_follows (
+          account_id INTEGER PRIMARY KEY,
+          character_id INTEGER NOT NULL REFERENCES arp_characters(id) ON DELETE CASCADE,
+          leader_id INTEGER NOT NULL,
+          leader_character INTEGER NOT NULL REFERENCES arp_characters(id) ON DELETE CASCADE,
+          from_server TEXT NOT NULL,
+          until INTEGER NOT NULL
+        );
+        CREATE INDEX arp_follows_leader ON arp_follows(leader_id);
+      `);
+    },
+  },
+  {
+    version: 35,
+    description: "arp: a squad goes on when its leader's character is gone for good (a CK), and a squad of one is no more",
+    up(db) {
+      // a character is deleted when it dies for good (arpdeaths.js bury) or an admin deletes it: its own row in a squad goes with it
+      // (ON DELETE CASCADE). As leader the squad went too; now the member of longest standing leads it. Whenever a member goes, a
+      // squad left with fewer than two is removed.
+      db.exec(`
+        CREATE TRIGGER arp_squad_leader_gone BEFORE DELETE ON arp_characters
+        WHEN EXISTS (SELECT 1 FROM arp_squads WHERE leader_id = OLD.id)
+        BEGIN
+          UPDATE arp_squads SET leader_id = (SELECT m.character_id FROM arp_squad_members m WHERE m.squad_id = arp_squads.id AND
+            m.character_id <> OLD.id ORDER BY m.at, m.character_id LIMIT 1)
+          WHERE leader_id = OLD.id AND EXISTS (SELECT 1 FROM arp_squad_members m WHERE m.squad_id = arp_squads.id AND m.character_id <> OLD.id);
+        END;
+        CREATE TRIGGER arp_squad_one_left AFTER DELETE ON arp_squad_members
+        BEGIN
+          DELETE FROM arp_squads WHERE id = OLD.squad_id AND (SELECT COUNT(*) FROM arp_squad_members WHERE squad_id = OLD.squad_id) < 2;
+        END;
+      `);
+    },
+  },
+  {
+    version: 36,
+    description: "arp: where a ship in open space waits, or the course it is on (arpships.js)",
+    up(db) {
+      // way: JSON { over, to, name } (it waits over that place) or { course, until, paid, to, name } (it is under way there); NULL none
+      db.exec(`ALTER TABLE arp_ships ADD COLUMN way TEXT;`);
+    },
+  },
+  {
+    version: 37,
+    description: "arp: the cell of each stack in a container, as the game's window shows it (arp.js, ARP_H9Vault's bank storage)",
+    up(db) {
+      // cells: JSON [[cell, item, count], ...], where each stack lies; NULL not known (the game lays the items out itself)
+      db.exec(`ALTER TABLE arp_containers ADD COLUMN cells TEXT;`);
+    },
+  },
+  {
+    version: 38,
+    description: "arp: the last session of a character ended unsafely, and the next claim says so (arp.js)",
+    up(db) {
+      // unsafe_exit: 0 no; 1 its last release said it was not left the clean way, or its lease ran out after its server went on without
+      // the player; 2 its server went on without the player on the map it was claimed on and has not let it go yet
+      db.exec(`ALTER TABLE arp_characters ADD COLUMN unsafe_exit INTEGER NOT NULL DEFAULT 0 CHECK (unsafe_exit IN (0, 1, 2));`);
+    },
+  },
 ];

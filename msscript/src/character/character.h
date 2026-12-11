@@ -20,6 +20,7 @@ struct mscharslot_t
 	msstringlist Wielded;
 	msstring Id;   // which character it is, for good (MSChar_Id); "" for a central one
 	msstring Hand; // the third-person model in its hands when it was last saved, "-" for empty hands, "" when that is not known
+	msstring Look; // the player model it wore in the world when last saved (MSChar_SetLook), "" when that is not known
 };
 class CBasePlayer;
 bool MSChar_SlotsOn();												 // the character window chooses (the plugin); else the first slot is loaded at once
@@ -36,6 +37,7 @@ extern bool g_MSCharSlotsOn;
 //   its level, gold and gender
 //   its title, the map, the armour worn and the weapons held, a line each: "@" and the model in the hands, then item scripts, with commas
 //   the character file in base64, in lines of at most 1000, and "end"
+//   "look " and the player model it wore (MSChar_Look), after "end", where a reader that stops at "end" never takes it for the file; "look " alone when not known
 // and comes in msscript/central/p<player>.in: base64 in lines; no file, or an empty one, is a character that was never on an adventure.
 struct mscharcentral_t
 {
@@ -60,3 +62,7 @@ const char *MSChar_Id(CBasePlayer *pPlayer); // the loaded character's, "" for n
 
 #define QUEST_HAND "H9HAND" // kept with the character's quests
 void MSChar_KeepHand(CBasePlayer *pPlayer); // at every save: what a living player has in the hands. A dead one's stays as it was
+
+#define QUEST_LOOK "H9LOOK" // kept with the character's quests
+const char *MSChar_Look(CBasePlayer *pPlayer); // the player model the loaded character wears in the world, "" for none or not known
+void MSChar_SetLook(CBasePlayer *pPlayer, const char *pszModel); // the character screen keeps it (plugin/charwindow.cpp); it goes with the next save

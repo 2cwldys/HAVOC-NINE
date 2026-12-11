@@ -1,0 +1,65 @@
+TAGS
+====
+ARP_H9Tags.sma, arp_h9_tags. Players tagged to a leader go with him: through the gate of a city, by a ship's transporter, and through the exits of an
+adventure. The arrow over them is ARP_FactionMarks' (sprites/h9_tag.spr, modelling\arpicons\make_tag_sprite.py).
+
+1. A PLAYER'S VIEW
+------------------
+ * TAG. The use key on a player opens its menu (ARP_H9Ctx). "Tag to go with you" asks him, in a window, whether he goes with you. With his yes he is
+   tagged to you: you are the leader, and you and everybody tagged to you are a group. The question waits arp_h9_tags_ask seconds (30).
+ * The row is greyed, with the reason, when: your sides are hostile (the Middle Sea Republic and the Insurrection, or two sides at war, player-made
+   factions too); you are tagged to somebody yourself; he is tagged to somebody, or leads a group; your group is full (arp_h9_tags_max, 7: eight with
+   you); you asked him already.
+ * UNTAG, from either side and with no question: the leader has "Untag" on a player tagged to him, and that player "Untag yourself" on the leader. Both
+   are told. Whoever leaves the server is untagged, and so is everybody tagged to him. A side that turns hostile ends the tag.
+ * THE ARROW AND THE CROWN. A small purple arrow over the head of every player tagged to a leader, seen by the leader and by the others tagged
+   to him; never by himself, nobody else. A squad's members see each other's arrows whether or not its leader plays on that server. The
+   leader wears a purple crown, seen by those tagged to him (both are sprites/h9_tag.spr: frame 0 the
+   arrow, frame 1 the crown). It takes the lowest free place over the head: over the handcuff symbol, the red mark and the typing bubble; the wanted
+   stars go above it for a viewer who sees both.
+ * THE GATE (docs\ARP_GATE.txt). As the leader steps into the light, every player tagged to him is held in it too, wherever he is on the map, with a
+   bar "Going with <leader> in N". Whoever moves stays. They go where the leader goes: the server Join random found, or the leader's OWN game (the
+   map he picked, or Join random with nothing open), on his PC, through havoc9.org's relay as a ship's crew comes into its pilot's game: the bar says
+   "Following your leader", and each game goes to his once it is up, at most three minutes later, as the character played here. HAVOC 9's central
+   database is needed for that (central characters), a game that is linked to a havoc9.org account, and cl_h9_gatetravel 1; whoever cannot follow
+   is told so and stays. In the leader's game the group comes together again (the squad).
+ * A SHIP (docs\ARP_SHIPS.txt). "Join random adventure" at the terminal sends everybody aboard and everybody tagged to the pilot. A flight that changes
+   this game's map takes everybody on it anyway.
+ * AN ADVENTURE'S EXITS change the map of that game, and everybody in it goes.
+ * AFTER A MAP CHANGE the groups come back: data\arp_h9_tags.txt keeps them by the characters' keys for ten minutes, and each is taken up again when
+   both players are in play (a server without central characters; with them, the squad below does it).
+ * THE SQUAD. For central characters (HAVOC 9's central database, docs\ARP_CENTRAL.txt) a group is a squad that havoc9.org keeps (arpsquads.js):
+   the leader and up to seven others, whether they play or not, on whichever server. Nobody is tagged again after logging off or moving to
+   another server: as each comes into play, those of his squad who play there go with its leader again. Tagging is "join my squad", Untag
+   and Untag yourself send away and leave. A leader who leaves hands the lead to the member who has been in it longest; a squad of one is no
+   more. Only the leader tags new members (a member sees "Only your leader tags"); nobody joins a second squad ("In a squad").
+ * THE SQUAD WINDOW: /squad in chat, or Squad in /menu. Every member by his character's name, the leader marked, and where he is: "here" with
+   his health, the name of the server he plays on, or "logged off". The leader picks a member to "Send out of the squad" or "Make leader".
+   "Invite my crew" while you stand in a ship asks everybody of its crew who plays here, is in no squad and is no enemy, as the use key
+   does. "Untag all" (the leader: everybody out) and "Leave squad" (anybody; a leader who leaves hands the lead to the member of longest
+   standing). /menu has Squad, Untag all (the leader) and Leave squad, too.
+ * THE SQUAD ON YOUR SHIP: everybody in your squad is a guest of your ships, as with a guest pass (docs\ARP_SHIPS.txt): they come aboard
+   from the menu and in the game, and use the hold, but only the crew on the deed fly it.
+ * WHO GOES FIRST. When the player whose own game this is leaves it for another server (the transporter, Join random, the way back to the
+   hive), everybody he takes along goes first and he a few seconds after, so that his game does not close under them. A map change of his
+   own game (an adventure's exit, a landing at a port of it) takes everybody along without leaving it.
+
+2. FOR OTHER PLUGINS
+--------------------
+   callfunc, "ARP_H9Tags.amxx":
+     H9Tags_LeaderOf(id)    the leader he is tagged to, 0 for none (and always 0 with arp_h9_tags 0)
+     H9Tags_Count(leader)   how many are tagged to him
+     H9Tags_Untag(id)       he is untagged
+   ARP_H9Central's H9Central_Squad(id, what, member) asks havoc9.org (what: 0 the squad, 1 join, 2 leave, 3 send away, 4 lead) and
+   answers here with H9Tags_SquadBegin, H9Tags_SquadMember for each member, and H9Tags_SquadEnd.
+   ARP_H9Ships' H9Ships_CrewHere(id, p): whether id stands in a docked ship that p is crew of (Invite my crew).
+
+3. CVARS
+--------
+   arp_h9_tags        0 (arp.cfg 1)   1: tags. 0: none, the menu row is not there
+   arp_h9_tags_max    7               players tagged to one leader
+   arp_h9_tags_ask    30              the seconds the question waits
+
+4. NOT YET
+----------
+ * The squad window is an ARP menu window; a window of its own drawn by the client may follow.

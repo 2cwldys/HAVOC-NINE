@@ -1,0 +1,80 @@
+MSSCRIPT CHESTS -- what a chest is, where it stands, and how its loot is decided
+================================================================================
+
+For mappers and anyone changing loot on adventure maps. A chest's loot is decided by its own script (Classic's per-chest tables): there
+is no per-map loot list and no rotation.
+
+1. WHAT A CHEST IS
+------------------
+A chest is a scripted entity of msscript (a "monster" script under msscript\scripts\chests\), as in Master Sword Classic. The engine side
+is ported in msscript\src\plugin\chests.cpp and src\monsters\stores.cpp:
+ * The use key on a chest (within 112 units of the eyes) runs the script's game_playerused.
+ * The script fills a STORE (createstore, addstoreitem) and offers it to the player (offerstore <store> <player> inv <callback>).
+ * The store opens in H9's search window: the same VGUI window Apollo RP opens for its containers (death loot, homes, ship holds), for a
+   body and for a handcuffed player. The player's own inventory opens beside it and what is taken moves into it at once. Gold is the
+   window's money row. A game with no search window is given everything that fits, at once.
+ * With arp_h9_gear 1 (Apollo RP's inventory holds the character's gear) the window is Apollo RP's and taken items arrive as Apollo RP
+   items, with their grade, perks and condition.
+ * A chest is TAKE-ONLY: nothing can be put into it.
+ * A store lives for the map: nothing a chest holds is saved across a map change.
+The bodies of dead monsters are searched in the same window (their loot: section 5).
+
+2. PLACING A CHEST
+------------------
+On an info_target in the map, or in the map's entity file, keys read by msscript (src\plugin\pickups.cpp):
+    msscript_monster  chests/<script>      the chest, facing the entity's angles
+    msscript_respawn  <seconds>            optional: it comes back that long after it was taken away
+Example: msscript_monster chests/h9_testchest (adv_test's supply chest).
+
+3. THE CHESTS THERE ARE
+-----------------------
+ chests/h9_testchest   adv_test's supply chest (ours, after Classic's chests/base_treasurechest_new). Each player who opens it gets
+                       his own roll (a store for each player); after LOOT_RESTOCK (120 s) every player rolls again.
+Master Sword Classic's own chest scripts (chests/base_treasurechest, base_treasurechest_new and the chests built on them) are NOT in
+this tree yet: they were never in D:\GIT Storage\MSC-Source (its source has the engine's store commands, not the chest scripts). Their
+open copy is MSRevive's MasterSwordRebirth repository (scripts\chests, GPLv3). Ported, each keeps its own loot table, as in Classic.
+
+4. CHANGING A CHEST'S LOOT
+--------------------------
+The loot is the chest script's event chest_additems (or the Classic chest's own). To change it, edit the script under
+msscript\scripts\chests\ (installed copy: H9XASH\ts\msscript\scripts\chests\) and change the map: scripts are read as the map loads.
+
+ h9_testchest's table, each line rolled on its own for each player:
+    always       gold_pouch_5 x 1-5                     (5 to 25 gold)
+    35 percent   one gun of LOOT_GUNS                   gun_beretta, gun_ak47, gun_m3, gun_laserrifle, gun_m60
+    70 percent   ammo_special x 8-20
+    25 percent   ammo_heavy x 50-150
+    always       one drink of LOOT_DRINKS x 1-2         health_apple, health_lpotion, health_mpotion, health_spotion
+    20 percent   ship_fuel x 1 (x 2-5 one time in 3)    (only where Apollo RP runs: it is a belonging)
+    20 percent   armor_leather x 1
+    25 percent   one melee weapon of LOOT_MELEE         swords_shortsword, smallarms_knife, blunt_club
+
+ The script's own words:
+    const LOOT_GUNS / LOOT_DRINKS / LOOT_MELEE   the pools, item script names divided by ;
+                                                 ($get_token(LIST,$rand(0,N-1)) picks one: N must match the list)
+    const LOOT_RESTOCK 120.0                     seconds before every player rolls again
+    if ( $rand(1,100) <= 35 ) ...                a line's chance in percent
+    addstoreitem <store> <item> <count> 0        an item and how many
+    addstoreitem <store> gold_pouch_<n> <bags>   gold: n a bag
+ Any item script name of msscript\scripts\items\ (and scripts-classic\items\) can go in a pool.
+
+5. WHAT THE PLUGIN ADDS TO EVERY CHEST AND BODY
+-----------------------------------------------
+ * RATINGS. A plain weapon or armour of a chest is given its roll (grade, perks, rating near the taker's power) as it is TAKEN
+   (src\plugin\rolls.cpp). A piece a script adds already rolled keeps its roll.
+ * FOOD AND WATER. A chest opened for the first time holds food or water one time in four (msscript_food scales the chance; 100 as
+   here, 0 never); water only where Apollo RP has the Water Bottle (arp_h9_water). Bodies hold it six times in a hundred.
+ * BODIES. A killed monster's body holds its kill's loot, searched in the same window: health items (difficulty.cpp's table), fuel,
+   grenades, food, ammo items off an adventure map, and the rolled gear of a kill (now and then off an adventure map, a strike boss's on
+   one). Only what the body cannot hold lands on the ground beside it.
+ * BOSS LOOT. msscript_boss_loot 1 (the default): the final boss's pieces (one for each player, rated for that player) are each that
+   player's alone, and the mini-boss's piece its killer's; another player sees the cell empty. 0: anyone takes any piece.
+
+6. CVARS (msscript, the server's)
+---------------------------------
+ msscript_food 100          food and water in chests and bodies, in percent of the table's chance; 0: none
+ msscript_fuel 100          ship fuel in bodies, the same way
+ msscript_grenades 100      grenades in bodies, the same way
+ msscript_boss_loot 1       1 instanced boss loot, 0 shared
+docs\COMMANDS.txt has every one. See also docs\ARP_INVENTORY.txt (the search window and the gear bridge) and msscript\design\rolled-gear.md
+(rolls, wear and what a salesman pays).

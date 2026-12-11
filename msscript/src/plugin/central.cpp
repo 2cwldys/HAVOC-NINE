@@ -4,7 +4,8 @@
 //
 //   msscript_central 0|1                                      the server's characters are central: none of its own is loaded or offered. 0 again at each map's start
 //   msscript_central_player <player> <slots> "<account>"      this player's are; the slots told before are forgotten
-//   msscript_central_slot <player> <slot> <level> <gender> "<name>" "<title>" "<map>" "<in play on>" "<worn>" "<held>"
+//   msscript_central_slot <player> <slot> <level> <gender> "<name>" "<title>" "<map>" "<in play on>" "<worn>" "<held>" ["<look>"]
+//                                                             look: the player model it wore (character.h, the part's "look " line), "" or left out when not known
 //   msscript_central_show <player>                            that was all: the character window opens
 //   msscript_central_load <player> <slot> <token> <gender> <gold> "<name>"
 //                                                             the character claimed, its part in msscript/central/p<player>.in; the answer is in
@@ -89,6 +90,7 @@ static void Cmd_Slot()
 			Info.Hand = p + 1;
 		else
 			Info.Wielded.add(msstring(p));
+	Info.Look = CMD_ARGC() > 11 ? CMD_ARGV(11) : ""; // the character screen takes only a model's name (looks.h)
 }
 static void Cmd_Show()
 {

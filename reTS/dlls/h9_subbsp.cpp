@@ -75,6 +75,7 @@ constexpr int MAX_EXHAUSTS = 4;
 constexpr float THINK_AHEAD = 10.0f;		// longer than any frame
 constexpr float FLIGHT_SECONDS = 12.0f;		// how long a landing or a take-off takes unless told
 constexpr float FLIGHT_HEIGHT = 1400.0f;	// how far above the pad it starts, where the sky is that high
+constexpr float FLIGHT_SKY_MAX = 4096.0f; // with arp_h9_ships_from_sky: at most this far above the pad, the whole ship over the sky
 constexpr float DUST_HEIGHT = 450.0f;		// below this it blows dust over the pad
 constexpr float SHAKE_RADIUS = 2600.0f;		// from the ship: no shake beyond
 constexpr float SHAKE_FULL = 500.0f;		// full strength up to here
@@ -452,12 +453,48 @@ std::vector<CBaseEntity*> CH9Dock::Gate() const
 	return doors;
 }
 
+// A gate door that has stood still on its way for GATE_STUCK seconds (something blocked it, as a ship still in the opening while the gate
+// shuts: a gate door never goes back by itself, wait -1) is put at the end it was going to, so the roof never stays half open
+constexpr float GATE_STUCK = 2.0f;
+struct GateWay
+{
+	Vector at;
+	float since;
+};
+static GateWay s_gateWay[2048];
+
+static void GateUnstick(CBaseEntity* e)
+{
+	CBaseToggle* door = static_cast<CBaseToggle*>(e);
+	const int state = door->GetToggleState();
+	const int i = e->entindex();
+	if ((state != TS_GOING_UP && state != TS_GOING_DOWN) || i <= 0 || i >= 2048)
+		return;
+	GateWay& w = s_gateWay[i];
+	if ((e->pev->origin - w.at).Length() > 0.5f || w.since <= 0.0f || w.since > gpGlobals->time)
+	{
+		w.at = e->pev->origin;
+		w.since = gpGlobals->time;
+		return;
+	}
+	if (gpGlobals->time - w.since < GATE_STUCK)
+		return;
+	const bool up = state == TS_GOING_UP;
+	e->pev->velocity = g_vecZero;
+	UTIL_SetOrigin(e->pev, up ? door->m_vecPosition2 : door->m_vecPosition1);
+	door->m_toggle_state = up ? TS_AT_TOP : TS_AT_BOTTOM;
+	e->pev->nextthink = -1;
+	w.since = 0.0f;
+	ALERT(at_console, "h9 ship: a gate door (%s) was stuck on its way and is put %s\n", STRING(e->pev->targetname), up ? "open" : "shut");
+}
+
 // Sends every door of the gate to one end; true once all are there. A door on its way to the other end is sent back when it has arrived.
 bool CH9Dock::MoveGate(bool open)
 {
 	bool arrived = true;
 	for (CBaseEntity* e : Gate())
 	{
+		GateUnstick(e);
 		const int state = e->GetToggleState();
 		if (state == (open ? TS_AT_TOP : TS_AT_BOTTOM))
 			continue;
@@ -622,6 +659,8 @@ private:
 	void StartFlight(Flight flight, float seconds);
 	void LiftOff(float seconds);
 	void Touchdown();
+	void ExtendRamps(const SubBsp& s);
+	void RampThink();
 	void Clamps();
 	void FlightEffects(float height);
 	string_t m_bsp = 0;
@@ -642,6 +681,14 @@ private:
 	float m_nextEffects = 0;
 	float m_nextBlocked = 0;
 	EHANDLE m_glow[MAX_EXHAUSTS];
+	struct Ramp
+	{
+		EHANDLE ent;
+		Vector to;	  // where it stands when it is out
+		int movetype; // what it had before it slid
+		int solid;
+	};
+	std::vector<Ramp> m_ramps; // what slides out of the hull after touchdown (arp_h9_ships_ramp)
 };
 
 LINK_ENTITY_TO_CLASS(info_h9_subbsp, CH9SubBsp);
@@ -821,8 +868,12 @@ void CH9SubBsp::RemoveChildren()
 			}
 	for (int i = 0; i < m_numChildren; i++)
 		if (CBaseEntity* e = m_children[i])
+		{
+			STOP_SOUND(e->edict(), CHAN_STATIC, SND_GATE); // a ramp still sliding
 			UTIL_Remove(e);
+		}
 	m_numChildren = 0;
+	m_ramps.clear();
 }
 
 void CH9SubBsp::RemoveAll()
@@ -908,6 +959,28 @@ void CH9SubBsp::FlightThink()
 	pev->nextthink = pev->ltime + THINK_AHEAD;
 }
 
+// Apollo RP's ship settings (ARP_H9Ships registers them; a server without it keeps these as they were): arp_h9_ships_shake, the
+// percent of every shake here; arp_h9_ships_sound_reach, how far the ship's own sounds carry (attenuation 1000 / reach, none from
+// 64000 on, 0: the attenuation given); arp_h9_ships_from_sky 1, a flight under the sky begins and ends over it
+static float ShipCvar(const char* name, float none)
+{
+	const cvar_t* c = CVAR_GET_POINTER(name);
+	return c ? c->value : none;
+}
+
+static float ShipShake()
+{
+	return V_max(0.0f, V_min(100.0f, ShipCvar("arp_h9_ships_shake", 100.0f))) / 100.0f;
+}
+
+static float ShipAttn(float attn)
+{
+	const float reach = ShipCvar("arp_h9_ships_sound_reach", 0.0f);
+	if (reach <= 0.0f)
+		return attn;
+	return reach >= 64000.0f ? ATTN_NONE : 1000.0f / reach;
+}
+
 // The ground shakes at full strength beside the ship, less with the distance, and not at all SHAKE_RADIUS away. Where the bay is out of sight, behind rock or in
 // another part of the map, only a faint rumble is left.
 static void ShakeAround(const SubBsp& s, const Vector& ground, const Vector& pad, float amplitude)
@@ -922,7 +995,7 @@ static void ShakeAround(const SubBsp& s, const Vector& ground, const Vector& pad
 		for (int k = 0; k < 3; k++)
 			off[k] = p->pev->origin[k] - V_max(ground[k] + s.mins[k], V_min(ground[k] + s.maxs[k], p->pev->origin[k]));
 		const float far_ = (off.Length() - SHAKE_FULL) / (SHAKE_RADIUS - SHAKE_FULL);
-		float strength = amplitude * (1.0f - V_max(0.0f, V_min(1.0f, far_)));
+		float strength = amplitude * ShipShake() * (1.0f - V_max(0.0f, V_min(1.0f, far_)));
 		if (sight && 0 == g_engfuncs.pfnCheckVisibility(p->edict(), sight))
 			strength *= SHAKE_UNSEEN;
 		if (strength > 0.2f)
@@ -939,7 +1012,7 @@ void CH9SubBsp::FlightEffects(float height)
 	const Vector pad = m_ground + Vector((s->mins.x + s->maxs.x) * 0.5f, (s->mins.y + s->maxs.y) * 0.5f, s->mins.z);
 	// the engines: louder and higher the closer the ship is to the pad. The first one starts the loop; a later one changes it, and starts it for a player who has
 	// joined since.
-	EMIT_SOUND_DYN(ENT(pev), CHAN_STATIC, SND_THRUST, 0.75f + 0.25f * near_, 0.3f, SND_CHANGE_VOL | SND_CHANGE_PITCH, static_cast<int>(88.0f + 20.0f * near_));
+	EMIT_SOUND_DYN(ENT(pev), CHAN_STATIC, SND_THRUST, 0.75f + 0.25f * near_, ShipAttn(0.3f), SND_CHANGE_VOL | SND_CHANGE_PITCH, static_cast<int>(88.0f + 20.0f * near_));
 	ShakeAround(*s, m_ground, pad, 2.0f + 8.0f * near_);
 	m_dust = !m_dust;
 	if (height > DUST_HEIGHT || !g_dustModel || !m_dust)
@@ -970,7 +1043,7 @@ void CH9SubBsp::FlightEffects(float height)
 // The pad's clamps catch the ship at a landing and let it go at a take-off: the clang, and sparks under the stern and under the nose.
 void CH9SubBsp::Clamps()
 {
-	EMIT_SOUND_DYN(ENT(pev), CHAN_BODY, SND_CLAMP, VOL_NORM, 0.4f, 0, PITCH_NORM);
+	EMIT_SOUND_DYN(ENT(pev), CHAN_BODY, SND_CLAMP, VOL_NORM, ShipAttn(0.4f), 0, PITCH_NORM);
 	const SubBsp* s = FindSubBsp(STRING(m_bsp));
 	if (!s)
 		return;
@@ -999,8 +1072,71 @@ void CH9SubBsp::Touchdown()
 		return;
 	RemoveChildren();
 	SpawnChildren(*s);
+	ExtendRamps(*s);
 	LiftPlayers();
 	Say("h9 ship: %s is down in bay %d with %d entities\n", STRING(m_bsp), m_bay, m_numChildren);
+}
+
+// What is only there while the ship is docked and is a fixed wall (the ramp down to the pad) slides out of the hull, away from the ship's middle
+// along its longer flat side, over arp_h9_ships_ramp seconds (0: it is there at once). It passes through whoever stands there while it slides;
+// once it is out it is solid again and they are set on top of it.
+void CH9SubBsp::ExtendRamps(const SubBsp& s)
+{
+	m_ramps.clear();
+	const float seconds = V_min(10.0f, ShipCvar("arp_h9_ships_ramp", 0.0f));
+	if (seconds <= 0.0f)
+		return;
+	const Vector middle = pev->origin + (s.mins + s.maxs) * 0.5f;
+	for (int i = 0; i < m_numChildren; i++)
+	{
+		CBaseEntity* e = m_children[i];
+		if (!e || e->pev->iuser4 != 1 || !FClassnameIs(e->pev, "func_wall"))
+			continue;
+		const Vector lo = e->pev->absmin, hi = e->pev->absmax, centre = (lo + hi) * 0.5f;
+		const int axis = fabs(centre.x - middle.x) >= fabs(centre.y - middle.y) ? 0 : 1;
+		const float sign = (axis == 0 ? centre.x - middle.x : centre.y - middle.y) >= 0.0f ? 1.0f : -1.0f;
+		const float length = axis == 0 ? hi.x - lo.x : hi.y - lo.y;
+		if (length < 8.0f)
+			continue;
+		Ramp r;
+		r.ent = e;
+		r.to = e->pev->origin;
+		r.movetype = e->pev->movetype;
+		r.solid = e->pev->solid;
+		Vector from = r.to;
+		if (axis == 0)
+			from.x -= sign * length;
+		else
+			from.y -= sign * length;
+		e->pev->solid = SOLID_NOT;
+		e->pev->movetype = MOVETYPE_NOCLIP;
+		UTIL_SetOrigin(e->pev, from);
+		e->pev->velocity = (r.to - from) / seconds;
+		EMIT_SOUND(e->edict(), CHAN_STATIC, SND_GATE, 1.0f, ShipAttn(ATTN_NORM));
+		m_ramps.push_back(r);
+	}
+	if (m_ramps.empty())
+		return;
+	SetThink(&CH9SubBsp::RampThink);
+	pev->nextthink = pev->ltime + seconds;
+}
+
+void CH9SubBsp::RampThink()
+{
+	for (Ramp& r : m_ramps)
+		if (CBaseEntity* e = r.ent)
+		{
+			e->pev->velocity = g_vecZero;
+			e->pev->movetype = r.movetype;
+			e->pev->solid = r.solid;
+			UTIL_SetOrigin(e->pev, r.to);
+			STOP_SOUND(e->edict(), CHAN_STATIC, SND_GATE);
+			EMIT_SOUND(e->edict(), CHAN_STATIC, SND_GATE_STOP, 1.0f, ShipAttn(ATTN_NORM));
+		}
+	m_ramps.clear();
+	SetThink(nullptr);
+	pev->nextthink = 0;
+	LiftPlayers();
 }
 
 // The ramp reaches past the ship's own bounds: whoever stood where it now lies is set on top of it.
@@ -1125,7 +1261,9 @@ static int MoveOff(const SubBsp& s, const Vector& origin, CH9Dock* dock, int& mo
 }
 
 // How far above its pad a ship's flight begins or ends: as high as there is room for the whole ship. A trace goes through the sky, and another part of the
-// map may lie above it, so the lowest sky over the ship is looked for as well. The bay's gate will be open.
+// map may lie above it, so the lowest sky over the ship is looked for as well. The bay's gate will be open. With arp_h9_ships_from_sky 1 a bay under the
+// sky has its flight begin and end with the whole ship over the sky's brush, so it comes down through the sky and goes up into it (FLIGHT_SKY_MAX at most;
+// a bay with no sky over it as before).
 static float FlightHeight(const SubBsp& s, const Vector& ground, edict_t* skip, const CH9Dock* dock)
 {
 	std::vector<std::pair<CBaseEntity*, int>> gate;
@@ -1154,6 +1292,20 @@ static float FlightHeight(const SubBsp& s, const Vector& ground, edict_t* skip, 
 					room = up;
 			}
 		}
+	}
+	if (ShipCvar("arp_h9_ships_from_sky", 0.0f) != 0.0f)
+	{
+		// the sky's brush right over the room found, over the middle of the ship: from its underside up to where it ends
+		Vector at = middle;
+		at.z = top + room;
+		while (at.z < top + room + 24 && UTIL_PointContents(at) != CONTENTS_SKY)
+			at.z += 4;
+		const bool sky = UTIL_PointContents(at) == CONTENTS_SKY;
+		while (sky && at.z < top + FLIGHT_SKY_MAX && UTIL_PointContents(at) == CONTENTS_SKY)
+			at.z += 8;
+		const float over = at.z - ground.z - s.mins.z + 32; // the ship's floor 32 over the sky's top
+		if (sky && over > room)
+			return V_min(FLIGHT_SKY_MAX, over);
 	}
 	return V_max(128.0f, V_min(FLIGHT_HEIGHT, room - 16));
 }
@@ -1291,7 +1443,9 @@ void CH9SubBsp::CmdLaunch()
 	}
 	CH9Dock* dock = CH9Dock::Find(bay);
 	if (ship->m_height <= 0)
-		ship->m_height = s ? V_min(FLIGHT_HEIGHT * 0.5f, FlightHeight(*s, ship->m_ground, ship->edict(), dock)) : FLIGHT_HEIGHT * 0.5f;
+		ship->m_height = !s ? FLIGHT_HEIGHT * 0.5f
+						 : ShipCvar("arp_h9_ships_from_sky", 0.0f) != 0.0f ? FlightHeight(*s, ship->m_ground, ship->edict(), dock) // up into the sky
+																		  : V_min(FLIGHT_HEIGHT * 0.5f, FlightHeight(*s, ship->m_ground, ship->edict(), dock));
 	ship->RemoveChildren();
 	if (dock && !dock->Gate().empty())
 	{
@@ -1437,7 +1591,7 @@ void CH9SubBsp::CmdEngines()
 		return;
 	}
 	const Vector at = ship->pev->origin;
-	EMIT_SOUND_DYN(ENT(ship->pev), CHAN_STATIC, SND_THRUST, 0.4f + 0.6f * power, 0.3f, SND_CHANGE_VOL | SND_CHANGE_PITCH, static_cast<int>(80.0f + 30.0f * power));
+	EMIT_SOUND_DYN(ENT(ship->pev), CHAN_STATIC, SND_THRUST, 0.4f + 0.6f * power, ShipAttn(0.3f), SND_CHANGE_VOL | SND_CHANGE_PITCH, static_cast<int>(80.0f + 30.0f * power));
 	ShakeAround(*s, at, at + Vector((s->mins.x + s->maxs.x) * 0.5f, (s->mins.y + s->maxs.y) * 0.5f, s->mins.z), 1.0f + 7.0f * power);
 }
 
@@ -1566,14 +1720,14 @@ bool H9Ship_PortTakes(const char* map, int bay, const char* bsp, std::string& wh
 void H9Ship_Thrust(const H9Ship& ship, bool on)
 {
 	if (on)
-		EMIT_SOUND_DYN(ship.entity->edict(), CHAN_STATIC, SND_THRUST, VOL_NORM, 0.3f, 0, PITCH_NORM);
+		EMIT_SOUND_DYN(ship.entity->edict(), CHAN_STATIC, SND_THRUST, VOL_NORM, ShipAttn(0.3f), 0, PITCH_NORM);
 	else
 		STOP_SOUND(ship.entity->edict(), CHAN_STATIC, SND_THRUST);
 }
 
 void H9Ship_Clamps(const H9Ship& ship)
 {
-	EMIT_SOUND_DYN(ship.entity->edict(), CHAN_BODY, SND_CLAMP, VOL_NORM, 0.4f, 0, PITCH_NORM);
+	EMIT_SOUND_DYN(ship.entity->edict(), CHAN_BODY, SND_CLAMP, VOL_NORM, ShipAttn(0.4f), 0, PITCH_NORM);
 }
 
 // Called from GameDLLInit.

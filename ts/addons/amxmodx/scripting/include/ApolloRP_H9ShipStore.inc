@@ -82,6 +82,12 @@ enum _:SHIP
 	S_ORBIT[32],             // in open space, over that server: its address
 	S_ONAME[32],             // and its name
 	S_OHERE,                 // it is this one
+	S_WOVER,                 // in open space it waits over a place it cannot land at (OVER_* of ARP_H9Ships), 0: it does not
+	S_WCOURSE,               // or it is under way there (COURSE_*), 0: it is not
+	S_WUNTIL,                // when that cruise ends (unix time)
+	S_WPAID,                 // the fuel of that trip is paid
+	S_WTO[32],               // the map, or the server's address
+	S_WNAME[40],             // and its name
 	// STATE_FAR only
 	S_FSTATE,                // its state there
 	S_FHELD,                 // another server has it

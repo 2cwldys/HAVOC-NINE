@@ -23,6 +23,8 @@ mainui-h9-joinscreen.patch (the join screen drawn alone, with the map's picture 
 mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1) and mainui-h9-mainmenu.patch (Resume game and Disconnect are listed only while there is a game, also when that changes with the menu open). Ship it with the xash.dll of the same build.
 mainui-h9-windows.patch (Options > Reset windows puts every HAVOC 9 window and panel that was moved back in its own place: client.dll's h9_windows_reset)
 mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows)
+mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows), mainui-h9-update.patch (Update Game beside Link your Account, for a linked game; the build and the H9 helmet in the corner), mainui-h9-medal.patch (the server browser's ranked medal in place of [UNRANKED] in the name)
+mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows), mainui-h9-update.patch (Update Game beside Link your Account, for a linked game; the build and the H9 helmet in the corner), mainui-h9-medal.patch (the server browser's ranked medal in place of [UNRANKED] in the name), mainui-h9-links.patch (GitHub, Discord and website buttons beside minimize and close, from ts\h9_links.ini, each asking first)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:19.26, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -960,6 +962,122 @@ new mode 100644
 +static void H9Ships_Start( int num, const char *mapname )
 Diff sha256 da8c07536d285c5d13e45ed1bb914b57f0d83a891fffde680220f84adedb4c9b, the diff below.
 
+Generated Thu 12/10/2026  2:28:00.67, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+4eef104 2026-10-20 h9: webassembly support (engine-mainui.patch)
+e9fb24e 2026-10-20 h9: ask for media/gamestartup only when the game has one
+Lines of the previous diff that this build replaced, kept here:
++// directly below Change Game: every button above that row moves up one. An engine without the
++// link (no _h9lnk) keeps the column as it is. Buttons this menu does not show keep their places.
++	if( !EngFuncs::GetCvarString( "_h9lnk" )[0] )
++			item->pos.y -= ygap;
++	h9link.SetCoord( quit.pos.x, quit.pos.y - ygap );
++	COLUMN_CHAIN = 0, // H9: whether havoc9.org vouches for the server (cl_h9auth.c); first, with the name beside it at the left edge
++		if( column == COLUMN_CHAIN )
++// H9: the chain's picture, and the name as the table shows it: a roleplay server says nothing there is ranked
++	if( chain == 2 )
++		snprintf( title, sizeof( title ), "%s  [UNRANKED: roleplay]", name );
++	else Q_strncpy( title, name, sizeof( title ));
++	// H9: the icons' columns are as wide as a 16 unit icon (the chain's a little wider, a gap before the name), the players' and the
++	// ping's as their text, and the name takes the rest
++	gameList.SetupColumn( COLUMN_CHAIN, NULL, 28.0f, true );
+Diff sha256 0af2829abe28448b593ccd307d1010a4a356c2f29ef51ae0ca5e6eb7fc3a054a, the diff below.
+
+Generated Thu 12/10/2026  2:59:39.67, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+4eef104 2026-10-20 h9: webassembly support (engine-mainui.patch)
+e9fb24e 2026-10-20 h9: ask for media/gamestartup only when the game has one
+Diff sha256 8f49c9a4f39dab4bec5091a17d78f2e777d5fcd95dc2693ce917ca4fda24d796, the diff below.
+
+Generated Thu 12/10/2026  4:55:19.81, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+4eef104 2026-10-20 h9: webassembly support (engine-mainui.patch)
+e9fb24e 2026-10-20 h9: ask for media/gamestartup only when the game has one
+Lines of the previous diff that this build replaced, kept here:
++	char	h9linkHint[H9LINKS][300] = {};
++is missing, empty or not http:// or https:// has no button, and the others close up toward minimize. Each names its
++link in the hint line. A click asks first, in the menu's own box, "Open <link> in your browser?", and only Yes opens it,
++in the system browser. The pictures are gfx/shell/h9_github_n/_f/_d.tga, h9_discord_* and h9_website_*
++static const char *const s_h9LinkName[] = { "GitHub", "Discord", "Website" };
++		snprintf( h9linkHint[i], sizeof( h9linkHint[i] ), "%s: %s", s_h9LinkName[i], h9linkUrl[i] );
++		h9linkBtn[i].szStatusText = h9linkHint[i];
+Diff sha256 1a433ca27e38d852ea3cbf4a8fb868faa8513762d99071aa436904a8da4a7081, the diff below.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
 index 7b727eb..4a7cb4d 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
@@ -1385,6 +1503,18 @@ index ed6df12..7ad4039 100644
  
  	bool KeyDown( int key ) override;
  	bool KeyUp( int key ) override;
+diff --git a/3rdparty/mainui/controls/Table.h b/3rdparty/mainui/controls/Table.h
+index e38f09d..ea34e30 100644
+--- a/3rdparty/mainui/controls/Table.h
++++ b/3rdparty/mainui/controls/Table.h
+@@ -58,6 +58,7 @@ public:
+ 	bool MoveView( int delta );
+ 	bool MoveCursor( int delta );
+ 	int GetCurrentIndex() { return iCurItem; }
++	int GetHighlightIndex() const { return iHighlight; } // H9: the row under the mouse as the last Draw found it, -1 for none
+ 	void SetCurrentIndex( int idx );
+ 	int GetSortingColumn( void ) { return m_iSortingColumn; }
+ 	bool IsAscend( void ) { return m_bAscend; }
 diff --git a/3rdparty/mainui/enginecallback_menu.h b/3rdparty/mainui/enginecallback_menu.h
 index 36326cf..748aaf1 100644
 --- a/3rdparty/mainui/enginecallback_menu.h
@@ -2676,10 +2806,10 @@ index 0000000..630e4bc
 +void UI_H9Ships_Ask( void );
 +const char *UI_H9Ships_Why( void );
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index 4d1a382..3ab299e 100644
+index 4d1a382..0c38d1a 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
-@@ -38,6 +38,181 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -38,6 +38,394 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  #define ART_CLOSEBTN_F	"gfx/shell/cls_f"
  #define ART_CLOSEBTN_D	"gfx/shell/cls_d"
  
@@ -2856,13 +2986,229 @@ index 4d1a382..3ab299e 100644
 +	HIMAGE m_picLinked = 0;
 +	HIMAGE m_picUnlinked = 0;
 +};
++
++/*
++=================
++H9: Update Game
++
++The engine asks havoc9.org which build it publishes (cl_h9update.c, engine-h9-update.patch) and says in _h9upd what it
++found: empty not asked yet, 0 this game is that build, 1 another build is published, 2 havoc9.org could not be reached,
++3 the check is off (cl_h9_updatecheck 0). An engine without it has no cl_h9_updatecheck, and the button stays hidden.
++
++The button works only for a game linked to a havoc9.org account (_h9lnk 1, as Link your Account beside it reads it).
++Not linked, it reads Link to Update, grey, and nothing is asked; it changes by itself once the game is linked. Linked,
++it reads Checking for updates until the engine knows, then Up to Date (grey), Update Game with a purple gauntleted hand
++that waves beside it (gfx/vgui/h9_wave0.tga to h9_wave7.tga, tools\make_wave_hand.py), Unreachable (grey) or Updates
++Off (grey), each with its hint in the menu's hint column. The menu runs h9_update_check every 5 seconds while it is up,
++and h9_update_check open when it opens or the game is linked; the engine asks the site at most every ten minutes, a
++minute after a failure, and at once on "open" after a failure.
++
++Update Game opens the question: the game, the HD textures, or both; each runs h9_update, which starts H9XASH-Updater
++and closes the game. When the update cannot start (no updater in the game folder), the engine says why in _h9upd_msg
++and counts _h9upd_msgn up: that line stands in red in the hint's place for six seconds. The button stands in the row
++above Link your Account (CMenuMain::H9LinkPlace).
++=================
++*/
++class CMenuH9UpdateDialog : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9UpdateDialog() : CMenuYesNoMessageBox( false ) { }
++
++	void _Init() override
++	{
++		SetMessage( L( "UPDATE HAVOC 9\n\nThe game closes, H9XASH-Updater brings it up to date, and the game starts again.\nWhat should it update?" ));
++		SetPositiveButton( L( "Update the game" ), PC_OK );
++		SetNegativeButton( L( "Cancel" ), PC_CANCEL );
++		onPositive.SetCommand( false, "h9_update game\n" );
++		CMenuYesNoMessageBox::_Init();
++
++		hd.szName = L( "HD textures" );
++		hd.SetPicture( PC_OK );
++		both.szName = L( "Both" );
++		both.SetPicture( PC_OK );
++		hd.bEnableTransitions = both.bEnableTransitions = false;
++		hd.onReleased.pExtra = both.onReleased.pExtra = this;
++		SET_EVENT_MULTI( hd.onReleased,
++		{
++			((CMenuH9UpdateDialog *)pExtra)->Hide();
++			EngFuncs::ClientCmd( false, "h9_update hd\n" );
++		});
++		SET_EVENT_MULTI( both.onReleased,
++		{
++			((CMenuH9UpdateDialog *)pExtra)->Hide();
++			EngFuncs::ClientCmd( false, "h9_update both\n" );
++		});
++		AddItem( hd );
++		AddItem( both );
++
++		// four in a row: the game, the HD textures, both, cancel
++		const int w = 140, y = 204;
++		yes.SetRect( 20, y, w, UI_BUTTONS_HEIGHT );
++		hd.SetRect( 170, y, w, UI_BUTTONS_HEIGHT );
++		both.SetRect( 320, y, w, UI_BUTTONS_HEIGHT );
++		no.SetRect( 470, y, w, UI_BUTTONS_HEIGHT );
++	}
++
++private:
++	CMenuPicButton hd, both;
++};
++
++class CMenuH9UpdateButton : public CMenuPicButton
++{
++public:
++	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED };
++
++	void Think() override
++	{
++		const int now = uiStatic.realTime;
++		const bool there = EngFuncs::GetCvarString( "cl_h9_updatecheck" )[0] != 0;
++		const bool linked = !strcmp( EngFuncs::GetCvarString( "_h9lnk" ), "1" );
++		const char *u = EngFuncs::GetCvarString( "_h9upd" );
++		int state;
++
++		if( !there )
++			state = HIDDEN;
++		else if( !linked )
++			state = UNLINKED;
++		else if( u[0] == '0' )
++			state = CURRENT;
++		else if( u[0] == '1' )
++			state = NEWER;
++		else if( u[0] == '2' )
++			state = UNREACHABLE;
++		else if( u[0] == '3' )
++			state = OFF;
++		else state = CHECKING;
++
++		// asked when the menu opens (no Think for a while), when the game is linked, and every few seconds while it is up
++		if( there && linked )
++		{
++			const bool opened = !m_linked || now - m_lastThink > 1500;
++			if( opened || now >= m_nextAsk )
++			{
++				m_nextAsk = now + 5000;
++				EngFuncs::ClientCmd( false, opened ? "h9_update_check open\n" : "h9_update_check\n" );
++			}
++		}
++		m_linked = linked;
++		m_lastThink = now;
++
++		// an update that could not start: the engine's line, once, for a few seconds
++		const int said = (int)EngFuncs::GetCvarFloat( "_h9upd_msgn" );
++		if( m_said < 0 )
++			m_said = said;
++		else if( said != m_said )
++		{
++			m_said = said;
++			snprintf( m_err, sizeof( m_err ), "%s", EngFuncs::GetCvarString( "_h9upd_msg" ));
++			m_errUntil = m_err[0] ? now + 6000 : 0;
++		}
++
++		if( state != m_state )
++		{
++			m_state = state;
++			switch( state )
++			{
++			case HIDDEN:
++				break;
++			case UNLINKED:
++				SetNameAndStatus( L( "Link to Update" ), L( "Link your account to update the game from the menu" ));
++				break;
++			case CURRENT:
++				SetNameAndStatus( L( "Up to Date" ), L( "This game is the build havoc9.org publishes" ));
++				break;
++			case NEWER:
++				SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				break;
++			case UNREACHABLE:
++				SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
++				break;
++			case OFF:
++				SetNameAndStatus( L( "Updates Off" ), L( "The update check is off (cl_h9_updatecheck 0)" ));
++				break;
++			default:
++				SetNameAndStatus( L( "Checking for updates" ), L( "Asking havoc9.org which build it publishes" ));
++				break;
++			}
++			if( state == HIDDEN )
++				Hide();
++			else
++			{
++				SetGrayed( state != NEWER );
++				Show();
++			}
++		}
++
++		CMenuPicButton::Think();
++	}
++
++	void Draw() override
++	{
++		// the engine's red line stands in the hint's place for a few seconds
++		const bool err = m_errUntil && uiStatic.realTime < m_errUntil;
++		const char *hint = szStatusText;
++		if( err )
++			szStatusText = nullptr;
++		CMenuPicButton::Draw();
++		szStatusText = hint;
++
++		if( err && FBitSet( iFlags, QMF_NOTIFY ) && !FBitSet( gMenu.m_gameinfo.flags, GFL_NOSKILLS ))
++		{
++			// where CMenuPicButton::Draw puts the hint
++			Point coord;
++			coord.x = m_scPos.x + ( uiStatic.buttons_draw_size.w + 40 ) * uiStatic.scaleX;
++			coord.y = m_scPos.y + m_scSize.h / 2 - EngFuncs::ConsoleCharacterHeight() / 2;
++			EngFuncs::DrawSetTextColor( 255, 110, 110 );
++			EngFuncs::DrawConsoleString( coord, m_err );
++		}
++
++		if( m_state != NEWER || !szName )
++			return;
++
++		// the hand waves: a wave of eight frames there and back in a second, then a still moment
++		if( !m_looked )
++		{
++			char name[64];
++			m_looked = true;
++			for( int i = 0; i < 8; i++ )
++			{
++				snprintf( name, sizeof( name ), "gfx/vgui/h9_wave%d.tga", i );
++				m_wave[i] = EngFuncs::PIC_Load( name );
++			}
++		}
++		const int side = m_scChSize;
++		const int x = m_scPos.x + g_FontMgr->GetTextWideScaled( font, szName, m_scChSize ) + side / 3;
++		const int t = uiStatic.realTime % 1600, f = t < 1000 ? ( t * 16 / 1000 ) : 0;
++		const HIMAGE pic = m_wave[f < 8 ? f : 15 - f];
++		const int hand = side * 3 / 2;
++		if( pic )
++		{
++			EngFuncs::PIC_Set( pic, 255, 255, 255, 255 );
++			EngFuncs::PIC_DrawTrans( x, m_scPos.y + ( m_scSize.h - hand ) / 2, hand, hand );
++		}
++	}
++
++private:
++	int m_state = -2;      // HIDDEN to UNLINKED, -2 before the first Think
++	bool m_linked = false; // the game was linked at the last Think
++	int m_lastThink = 0;   // uiStatic.realTime of the last Think: a gap means the menu was closed
++	int m_nextAsk = 0;
++	int m_said = -1;       // the engine's _h9upd_msgn last seen, -1 before the first Think
++	int m_errUntil = 0;    // the red line shows until then
++	char m_err[160] = "";
++	bool m_looked = false;
++	HIMAGE m_wave[8] = {};
++};
 +#endif // !__EMSCRIPTEN__
 +
  class CMenuMain: public CMenuFramework
  {
  public:
-@@ -53,11 +228,16 @@ private:
+@@ -51,13 +439,19 @@ private:
+ 	void _Init() override;
+ 	void _VidInit( ) override;
  	void Think() override;
++	void Draw() override;
  
  	void VidInit(bool connected);
 +	void ListGame(bool connected);
@@ -2878,7 +3224,26 @@ index 4d1a382..3ab299e 100644
  
  	CMenuAnimatedBanner animatedBanner;
  	CMenuMovieBanner movieBanner;
-@@ -81,6 +261,14 @@ private:
+@@ -77,10 +471,36 @@ private:
+ 	// buttons on top right. Maybe should be drawn if fullscreen == 1?
+ 	CMenuBitmap	minimizeBtn;
+ 	CMenuBitmap	quitButton;
++#if !defined( __EMSCRIPTEN__ )
++	// H9: the link buttons left of them (H9LinksInit)
++	enum { H9LINK_GITHUB, H9LINK_DISCORD, H9LINK_WEBSITE, H9LINKS };
++	CMenuBitmap	h9linkBtn[H9LINKS];
++	char	h9linkUrl[H9LINKS][256] = {};
++	char	h9linkPic[H9LINKS][3][48] = {}; // its pictures' names, which CMenuBitmap keeps as they are given
++	char	h9linkAsk[320] = "";
++	int	h9linkPick = -1;
++	void H9LinksInit();
++	void H9LinksPlace();
++	void H9LinkOpen();
++public:
++	void H9LinkAsk( int i );
++private:
++#endif
+ 
  	// quit dialog
  	CMenuYesNoMessageBox dialog;
  
@@ -2888,12 +3253,140 @@ index 4d1a382..3ab299e 100644
 +	// H9: Link your Account / Unlink your Account, and its dialog
 +	CMenuH9LinkButton h9link;
 +	CMenuH9LinkDialog h9linkDialog;
++	// H9: Update Game / Up to Date, and its question
++	CMenuH9UpdateButton h9update;
++	CMenuH9UpdateDialog h9updateDialog;
 +#endif
 +
  	bool bTrainMap;
  	bool bCustomGame;
  };
-@@ -99,7 +287,15 @@ void CMenuMain::QuitDialogCb()
+@@ -96,10 +516,140 @@ void CMenuMain::QuitDialogCb()
+ 	dialog.Show();
+ }
+ 
++#if !defined( __EMSCRIPTEN__ )
++/*
++=================
++H9: the link buttons
++
++Small buttons at the top right, left of minimize and close with a gap: the game's repository on GitHub, its Discord
++server and its website. The links are the game folder's h9_links.ini ([links] github=, discord=, website=); a link that
++is missing, empty or not http:// or https:// has no button, and the others close up toward minimize. They put nothing
++in the hint line, where the menu's own items describe themselves. A click asks first, in the menu's own box,
++"Open <link> in your browser?", and only Yes opens it, in the system browser. The pictures are gfx/shell/h9_github_n/_f/_d.tga, h9_discord_* and h9_website_*
++(tools\make_link_buttons.py). The browser build has none of it.
++=================
++*/
++static const char *const s_h9LinkKey[] = { "github", "discord", "website" };
++
++// a link a button may open: http:// or https://, printable, no spaces or quotes
++static bool H9LinkUsable( const char *url )
++{
++	if( strnicmp( url, "https://", 8 ) && strnicmp( url, "http://", 7 ))
++		return false;
++	for( const char *p = url; *p; p++ )
++	{
++		if( *p <= ' ' || *p > '~' || *p == '"' || *p == '\'' || *p == '<' || *p == '>' || *p == '\\' || *p == '`' )
++			return false;
++	}
++	return strlen( url ) > 8;
++}
++
++static char *H9LinkTrim( char *s )
++{
++	while( *s == ' ' || *s == '\t' )
++		s++;
++	char *e = s + strlen( s );
++	while( e > s && ( e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r' ))
++		*--e = 0;
++	return s;
++}
++
++void CMenuMain::H9LinksInit()
++{
++	char *file = (char *)EngFuncs::COM_LoadFile( "h9_links.ini", NULL );
++	bool inLinks = false;
++
++	for( char *line = file; line && *line; )
++	{
++		char *end = strchr( line, '\n' );
++		if( end )
++			*end = 0;
++
++		char *s = H9LinkTrim( line );
++		if( s[0] == '[' )
++			inLinks = !strnicmp( s, "[links]", 7 );
++		else if( inLinks && s[0] && s[0] != ';' && s[0] != '#' )
++		{
++			char *eq = strchr( s, '=' );
++			if( eq )
++			{
++				*eq = 0;
++				const char *key = H9LinkTrim( s ), *url = H9LinkTrim( eq + 1 );
++				for( int i = 0; i < H9LINKS; i++ )
++				{
++					if( !stricmp( key, s_h9LinkKey[i] ) && strlen( url ) < sizeof( h9linkUrl[i] ) && H9LinkUsable( url ))
++						snprintf( h9linkUrl[i], sizeof( h9linkUrl[i] ), "%s", url );
++				}
++			}
++		}
++		line = end ? end + 1 : NULL;
++	}
++	if( file )
++		EngFuncs::COM_FreeFile( file );
++
++	for( int i = 0; i < H9LINKS; i++ )
++	{
++		if( !h9linkUrl[i][0] )
++			continue;
++		for( int k = 0; k < 3; k++ )
++			snprintf( h9linkPic[i][k], sizeof( h9linkPic[i][k] ), "gfx/shell/h9_%s_%c", s_h9LinkKey[i], "nfd"[k] );
++		h9linkBtn[i].SetPicture( h9linkPic[i][0], h9linkPic[i][1], h9linkPic[i][2] );
++		h9linkBtn[i].iFlags = QMF_MOUSEONLY;
++		h9linkBtn[i].eFocusAnimation = QM_HIGHLIGHTIFFOCUS;
++		h9linkBtn[i].onReleased.pExtra = (void *)(intptr_t)i;
++		SET_EVENT_MULTI( h9linkBtn[i].onReleased,
++		{
++			((CMenuMain *)pSelf->Parent())->H9LinkAsk( (int)(intptr_t)pExtra );
++		});
++		AddItem( h9linkBtn[i] );
++	}
++}
++
++// the buttons there are, from the right, a fair gap left of minimize
++void CMenuMain::H9LinksPlace()
++{
++	int x = uiStatic.width - 72 - 24;
++	for( int i = H9LINKS - 1; i >= 0; i-- )
++	{
++		if( !h9linkUrl[i][0] )
++			continue;
++		x -= 32;
++		h9linkBtn[i].SetRect( x, 13, 32, 32 );
++		x -= 4;
++	}
++}
++
++void CMenuMain::H9LinkAsk( int i )
++{
++	if( i < 0 || i >= H9LINKS || !h9linkUrl[i][0] )
++		return;
++	h9linkPick = i;
++	snprintf( h9linkAsk, sizeof( h9linkAsk ), "Open %s in your browser?", h9linkUrl[i] );
++	dialog.SetMessage( h9linkAsk );
++	dialog.onPositive = VoidCb( &CMenuMain::H9LinkOpen );
++	dialog.Show();
++}
++
++void CMenuMain::H9LinkOpen()
++{
++	if( h9linkPick >= 0 && h9linkPick < H9LINKS && H9LinkUsable( h9linkUrl[h9linkPick] ))
++		EngFuncs::ShellExecute( h9linkUrl[h9linkPick], NULL, false );
++	h9linkPick = -1;
++}
++#endif // !__EMSCRIPTEN__
++
  void CMenuMain::DisconnectCb()
  {
  	EngFuncs::ClientCmd( false, "disconnect\n" );
@@ -2910,7 +3403,7 @@ index 4d1a382..3ab299e 100644
  	CalcPosition();
  	CalcSizes();
  	VidInitItems();
-@@ -119,6 +315,48 @@ void CMenuMain::HazardCourseDialogCb()
+@@ -119,6 +669,54 @@ void CMenuMain::HazardCourseDialogCb()
  	dialog.Show();
  }
  
@@ -2935,34 +3428,43 @@ index 4d1a382..3ab299e 100644
 +}
 +
 +// H9: the column, as VidInit lays it out, makes room for Link your Account in the row above Quit,
-+// directly below Change Game: every button above that row moves up one. An engine without the
-+// link (no _h9lnk) keeps the column as it is. Buttons this menu does not show keep their places.
++// directly below Change Game, and for Update Game in the row above that: every button above those
++// rows moves up one for each. An engine without the link (no _h9lnk) or without the update (no
++// cl_h9_updatecheck) has no row for it. Buttons this menu does not show keep their places.
 +void CMenuMain::H9LinkPlace()
 +{
 +	const int ygap = (( 404 - 373 ) / 480.0 ) * 768.0;
 +	CMenuBaseItem *column[] = { &console, &resumeGame, &disconnect, &newGame, &configuration, &saveRestore, &multiPlayer, &previews,
 +		bTrainMap ? &hazardCourse : NULL, bCustomGame ? &customGame : NULL };
++	const bool link = EngFuncs::GetCvarString( "_h9lnk" )[0] != 0, update = EngFuncs::GetCvarString( "cl_h9_updatecheck" )[0] != 0;
++	const int rows = ( link ? 1 : 0 ) + ( update ? 1 : 0 );
 +
-+	if( !EngFuncs::GetCvarString( "_h9lnk" )[0] )
++	if( !rows )
 +		return;
 +
 +	for( CMenuBaseItem *item : column )
 +	{
 +		// the console button is placed whether it shows or not: developer shows it later
 +		if( item && ( item->IsVisible() || item == &console ) && item->pos.y < quit.pos.y )
-+			item->pos.y -= ygap;
++			item->pos.y -= ygap * rows;
 +	}
-+	h9link.SetCoord( quit.pos.x, quit.pos.y - ygap );
++	if( link )
++		h9link.SetCoord( quit.pos.x, quit.pos.y - ygap );
++	if( update )
++		h9update.SetCoord( quit.pos.x, quit.pos.y - ygap * rows );
 +}
 +#endif
 +
  /*
  =================
  CMenuMain::Key
-@@ -301,6 +539,17 @@ void CMenuMain::_Init( void )
+@@ -301,6 +899,28 @@ void CMenuMain::_Init( void )
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
++#if !defined( __EMSCRIPTEN__ )
++	H9LinksInit(); // H9: the link buttons beside them
++#endif
 +
 +#if !defined( __EMSCRIPTEN__ )
 +	// H9: Link your Account / Unlink your Account (CMenuH9LinkButton above); hidden until the engine
@@ -2973,11 +3475,19 @@ index 4d1a382..3ab299e 100644
 +	h9link.Hide();
 +	h9linkDialog.Link( this );
 +	AddItem( h9link );
++
++	// H9: Update Game / Up to Date (CMenuH9UpdateButton above); hidden until the engine says, placed by H9LinkPlace
++	h9update.SetNameAndStatus( L( "Checking for updates" ), L( "Asking havoc9.org which build it publishes" ));
++	h9update.iFlags |= QMF_NOTIFY;
++	h9update.onReleased = h9updateDialog.MakeOpenEvent();
++	h9update.Hide();
++	h9updateDialog.Link( this );
++	AddItem( h9update );
 +#endif
  }
  
  /*
-@@ -312,6 +561,8 @@ void CMenuMain::VidInit( bool connected )
+@@ -312,6 +932,8 @@ void CMenuMain::VidInit( bool connected )
  {
  	int hoffset = ( 70 / 640.0 ) * 1024.0;
  
@@ -2986,14 +3496,18 @@ index 4d1a382..3ab299e 100644
  	// in original menu Previews is located at specific point
  	int previews_voffset = ( 404 / 480.0 ) * 768.0;
  
-@@ -322,11 +573,15 @@ void CMenuMain::VidInit( bool connected )
+@@ -321,12 +943,19 @@ void CMenuMain::VidInit( bool connected )
+ 	// statically positioned items
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
- 
++#if !defined( __EMSCRIPTEN__ )
++	H9LinksPlace();
++#endif
++
 +	// A game that is played on servers only has nothing to start or load, and Previews is an
 +	// advertisement of Half-Life's publisher: such a game's menu leaves the three out.
 +	const bool onlyMulti = gMenu.m_gameinfo.gamemode == GAME_MULTIPLAYER_ONLY;
-+
+ 
  	previews.SetCoord( hoffset, previews_voffset );
  	quit.SetCoord( hoffset, previews_voffset + ygap );
  
@@ -3003,7 +3517,7 @@ index 4d1a382..3ab299e 100644
  
  	if( bCustomGame )
  	{
-@@ -339,8 +594,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -339,8 +968,11 @@ void CMenuMain::VidInit( bool connected )
  
  	bool single = gpGlobals->maxClients < 2;
  
@@ -3017,7 +3531,7 @@ index 4d1a382..3ab299e 100644
  
  	configuration.SetCoord( hoffset, yoffset );
  	yoffset -= ygap;
-@@ -351,8 +609,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -351,8 +983,11 @@ void CMenuMain::VidInit( bool connected )
  		yoffset -= ygap;
  	}
  
@@ -3031,7 +3545,7 @@ index 4d1a382..3ab299e 100644
  
  	if( connected )
  	{
-@@ -371,6 +632,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -371,6 +1006,9 @@ void CMenuMain::VidInit( bool connected )
  
  	// now figure out what's visible
  	resumeGame.SetVisibility( connected );
@@ -3041,7 +3555,7 @@ index 4d1a382..3ab299e 100644
  	disconnect.SetVisibility( connected && !single );
  
  	if( connected && single )
-@@ -390,10 +654,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -390,10 +1028,19 @@ void CMenuMain::VidInit( bool connected )
  void CMenuMain::_VidInit()
  {
  	VidInit( CL_IsActive() );
@@ -3061,6 +3575,50 @@ index 4d1a382..3ab299e 100644
  	if( gpGlobals->developer )
  	{
  		if( !console.IsVisible( ))
+@@ -408,6 +1055,43 @@ void CMenuMain::Think()
+ 	CMenuFramework::Think();
+ }
+ 
++// H9: the game's build in the bottom right corner, over the background's video or pictures (cl_h9update.c's _h9upd_have),
++// with the H9 helmet (gfx/vgui/h9_helmet.tga, tools\make_menu_helmet.py) to its left
++void CMenuMain::Draw()
++{
++	CMenuFramework::Draw();
++#if !defined( __EMSCRIPTEN__ )
++	const char *have = EngFuncs::GetCvarString( "_h9upd_have" );
++	if( have && have[0] )
++	{
++		static HIMAGE helmet = 0;
++		static bool looked = false;
++		char text[64];
++		const int h = uiStatic.hDefaultFont ? (int)( 20 * uiStatic.scaleY ) : 16;
++		const int y = ScreenHeight - h - h / 2;
++		snprintf( text, sizeof( text ), "H9XASH %s", have );
++		UI_DrawString( uiStatic.hDefaultFont, 0, y, ScreenWidth - h, h, text, uiColorHelp, h, QM_RIGHT, ETF_SHADOW );
++
++		if( !looked )
++		{
++			looked = true;
++			helmet = EngFuncs::PIC_Load( "gfx/vgui/h9_helmet.tga" );
++		}
++		if( helmet )
++		{
++			// as tall as the line's capitals and level with them, a small gap to their left. The menu font drawn h tall
++			// has its capitals from 0.3 h - 0.4 below the top of the line, 0.7 h + 4.4 tall: 5 and 17 at h 18 (720
++			// lines), 8 and 24 at h 28 (1080 lines), as drawn
++			const int top = y + ( h * 30 + 10 ) / 100;
++			const int side = ( h * 70 + 490 ) / 100;
++			const int x = ScreenWidth - h - g_FontMgr->GetTextWideScaled( uiStatic.hDefaultFont, text, h ) - side / 3 - side;
++			EngFuncs::PIC_Set( helmet, 255, 255, 255, 255 );
++			EngFuncs::PIC_DrawTrans( x, top, side, side );
++		}
++	}
++#endif
++}
++
+ ADD_MENU( menu_main, CMenuMain, UI_Main_Menu );
+ 
+ /*
 diff --git a/3rdparty/mainui/menus/PlayerSetup.cpp b/3rdparty/mainui/menus/PlayerSetup.cpp
 index edcbe50..16cfb70 100644
 --- a/3rdparty/mainui/menus/PlayerSetup.cpp
@@ -3170,10 +3728,10 @@ index edcbe50..16cfb70 100644
  	{
  		ParseLogoColorCvar();
 diff --git a/3rdparty/mainui/menus/ServerBrowser.cpp b/3rdparty/mainui/menus/ServerBrowser.cpp
-index 9656eb7..7323713 100644
+index 9656eb7..23ccfe5 100644
 --- a/3rdparty/mainui/menus/ServerBrowser.cpp
 +++ b/3rdparty/mainui/menus/ServerBrowser.cpp
-@@ -29,11 +29,15 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -29,11 +29,21 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  #include "SpinControl.h"
  #include "StringArrayModel.h"
  #include "DropDown.h"
@@ -3186,16 +3744,23 @@ index 9656eb7..7323713 100644
 +#define ART_BANNER_ACCOUNT  "gfx/shell/h9_account" // H9: a server for havoc9.org accounts only
 +#define ART_CHAIN_OK        "gfx/vgui/h9_link.tga"   // H9: havoc9.org vouches for the server: the scoreboard's green chain
 +#define ART_CHAIN_BAD       "gfx/vgui/h9_unlink.tga" // H9: it does not: the red broken chain
++#define ART_MEDAL_ON        "gfx/vgui/h9_medal.tga"     // H9: ranked play counts there (tools\make_rank_medal.py)
++#define ART_MEDAL_OFF       "gfx/vgui/h9_medal_off.tga" // H9: it does not, or nothing is known: the same medal greyed
++
++// H9: the widths of the chain's and the medal's columns, for the table and for the medal's hint
++#define H9_CHAIN_COLUMN_W   28.0f
++#define H9_MEDAL_COLUMN_W   24.0f
  
  #define MAX_PING 9.999f
  #define FILTER_MAX_MAPS 16
-@@ -43,9 +47,12 @@ class CMenuServerBrowser;
+@@ -43,9 +53,13 @@ class CMenuServerBrowser;
  
  enum
  {
 -	COLUMN_PASSWORD = 0,
 -	COLUMN_FAVORITE,
-+	COLUMN_CHAIN = 0, // H9: whether havoc9.org vouches for the server (cl_h9auth.c); first, with the name beside it at the left edge
++	COLUMN_CHAIN = 0, // H9: whether havoc9.org vouches for the server (cl_h9auth.c); first, at the left edge
++	COLUMN_MEDAL,     // H9: whether ranked play counts there: lit when the chain says ok (H9ChainOf 1), greyed for anything else
  	COLUMN_NAME,
 +	COLUMN_PASSWORD,
 +	COLUMN_ACCOUNT, // H9: the server takes havoc9.org accounts only (its info's "auth")
@@ -3204,7 +3769,7 @@ index 9656eb7..7323713 100644
  	COLUMN_MAP,
  	COLUMN_PLAYERS,
  	COLUMN_PING,
-@@ -53,20 +60,65 @@ enum
+@@ -53,20 +67,65 @@ enum
  	COLUMN_LAST
  };
  
@@ -3272,7 +3837,7 @@ index 9656eb7..7323713 100644
  	bool isGoldSrc;
  	bool pending_info;
  
-@@ -78,6 +130,7 @@ struct server_t
+@@ -78,6 +137,7 @@ struct server_t
  
  	server_t( netadr_t adr, const char *info, bool is_favorite, bool pending_info = false );
  	void UpdateData();
@@ -3280,7 +3845,7 @@ index 9656eb7..7323713 100644
  	void SetPing( float ping );
  
  	const char *ToProtocol( void )
-@@ -101,10 +154,17 @@ struct server_t
+@@ -101,10 +161,17 @@ struct server_t
  		return stricmp( mapname, other.mapname );
  	}
  
@@ -3298,7 +3863,7 @@ index 9656eb7..7323713 100644
  		return 0;
  	}
  
-@@ -115,14 +175,15 @@ struct server_t
+@@ -115,14 +182,15 @@ struct server_t
  		return 0;
  	}
  
@@ -3316,7 +3881,7 @@ index 9656eb7..7323713 100644
  	}
  
  #define GENERATE_COMPAR_FN( method ) \
-@@ -138,6 +199,7 @@ struct server_t
+@@ -138,6 +206,7 @@ struct server_t
  	GENERATE_COMPAR_FN( NameCmp )
  	GENERATE_COMPAR_FN( AdrCmp )
  	GENERATE_COMPAR_FN( MapCmp )
@@ -3324,18 +3889,18 @@ index 9656eb7..7323713 100644
  	GENERATE_COMPAR_FN( ClientCmp )
  	GENERATE_COMPAR_FN( PingCmp )
  #undef GENERATE_COMPAR_FN
-@@ -273,7 +335,9 @@ public:
+@@ -273,7 +342,9 @@ public:
  
  	ECellType GetCellType( int line, int column ) override
  	{
 -		if( column == COLUMN_PASSWORD || column == COLUMN_FAVORITE )
-+		if( column == COLUMN_CHAIN )
++		if( column == COLUMN_CHAIN || column == COLUMN_MEDAL )
 +			return CELL_IMAGE_TRANS;
 +		if( column == COLUMN_PASSWORD || column == COLUMN_ACCOUNT || column == COLUMN_FAVORITE )
  			return CELL_IMAGE_ADDITIVE;
  		return CELL_TEXT;
  	}
-@@ -283,8 +347,11 @@ public:
+@@ -283,8 +354,12 @@ public:
  		switch( column )
  		{
  		case COLUMN_PASSWORD: return servers[line].havePassword ? ART_BANNER_LOCK : NULL;
@@ -3343,12 +3908,13 @@ index 9656eb7..7323713 100644
  		case COLUMN_FAVORITE: return servers[line].favorite ? ART_BANNER_FAVORITE : NULL;
 -		case COLUMN_NAME: return servers[line].name;
 +		case COLUMN_CHAIN: return servers[line].chain == 3 ? ART_CHAIN_BAD : servers[line].chain ? ART_CHAIN_OK : NULL;
++		case COLUMN_MEDAL: return servers[line].chain == 1 ? ART_MEDAL_ON : ART_MEDAL_OFF;
 +		case COLUMN_NAME: return servers[line].title;
 +		case COLUMN_MODE: return servers[line].mode;
  		case COLUMN_MAP: return servers[line].mapname;
  		case COLUMN_PLAYERS: return servers[line].clientsstr;
  		case COLUMN_PING: return servers[line].pingstr;
-@@ -342,6 +409,13 @@ public:
+@@ -342,6 +417,13 @@ public:
  		serversRefreshTime = gpGlobals->time;
  	}
  
@@ -3362,7 +3928,7 @@ index 9656eb7..7323713 100644
  	bool IsHavePassword( int line )
  	{
  		return servers[line].havePassword;
-@@ -375,7 +449,7 @@ private:
+@@ -375,7 +457,7 @@ private:
  class CMenuServerBrowser: public CMenuFramework
  {
  public:
@@ -3371,7 +3937,7 @@ index 9656eb7..7323713 100644
  	void Draw() override;
  	void Show() override;
  	void Hide() override;
-@@ -415,6 +489,9 @@ public:
+@@ -415,6 +497,9 @@ public:
  
  	CMenuPicButton *joinGame;
  	CMenuPicButton *createGame;
@@ -3381,7 +3947,7 @@ index 9656eb7..7323713 100644
  	CMenuPicButton *refresh;
  	CMenuPicButton *viewGameInfo;
  	CMenuPicButton *favorite;
-@@ -447,6 +524,7 @@ public:
+@@ -447,6 +532,7 @@ public:
  	CUtlVector<favlist_entry_t> favoritesList;
  	CUtlVector<favlist_entry_t> historyList;
  	int m_iLastRefreshTab;
@@ -3389,7 +3955,7 @@ index 9656eb7..7323713 100644
  	CUtlVector<server_t> m_InternetServers[INTERNET_TAB_COUNT];
  	CUtlVector<server_t> m_LanServers;
  private:
-@@ -507,12 +585,28 @@ void server_t::UpdateData( void )
+@@ -507,12 +593,26 @@ void server_t::UpdateData( void )
  {
  	Q_strncpy( name, Info_ValueForKey( info, "host" ), sizeof( name ));
  	Q_strncpy( mapname, Info_ValueForKey( info, "map" ), sizeof( mapname ));
@@ -3409,22 +3975,21 @@ index 9656eb7..7323713 100644
 +	UpdateChain();
 +}
 +
-+// H9: the chain's picture, and the name as the table shows it: a roleplay server says nothing there is ranked
++// H9: what havoc9.org says of the server, for the chain and the medal; the name stands as the server gives it
 +void server_t::UpdateChain( void )
 +{
 +	chain = s_h9Chains ? H9ChainOf( ipstr ) : 0;
-+	if( chain == 2 )
-+		snprintf( title, sizeof( title ), "%s  [UNRANKED: roleplay]", name );
-+	else Q_strncpy( title, name, sizeof( title ));
++	Q_strncpy( title, name, sizeof( title ));
  }
  
  void server_t::SetPing( float ping )
-@@ -533,11 +627,17 @@ bool CMenuGameListModel::Sort(int column, bool ascend)
+@@ -533,11 +633,18 @@ bool CMenuGameListModel::Sort(int column, bool ascend)
  	switch( column )
  	{
  	case COLUMN_PASSWORD:
 +	case COLUMN_ACCOUNT:
 +	case COLUMN_CHAIN:
++	case COLUMN_MEDAL:
  		return false;
  	case COLUMN_NAME:
  		qsort( servers.Base(), servers.Count(), sizeof( server_t ),
@@ -3437,7 +4002,7 @@ index 9656eb7..7323713 100644
  	case COLUMN_MAP:
  		qsort( servers.Base(), servers.Count(), sizeof( server_t ),
  			ascend ? server_t::MapCmpAscend : server_t::MapCmpDescend );
-@@ -759,6 +859,7 @@ void CMenuServerBrowser::Connect( server_t &server )
+@@ -759,6 +866,7 @@ void CMenuServerBrowser::Connect( server_t &server )
  		}
  	}
  
@@ -3445,7 +4010,7 @@ index 9656eb7..7323713 100644
  	EngFuncs::ClientCmdF( false, "connect \"%s\" \"%s\"\n", sadr, prot );
  
  	UI_ConnectionProgress_Connect( "" );
-@@ -945,6 +1046,10 @@ void CMenuServerBrowser::RefreshList()
+@@ -945,6 +1053,10 @@ void CMenuServerBrowser::RefreshList()
  {
  	gameListModel.serversRefreshTime = EngFuncs::DoubleTime();
  
@@ -3456,7 +4021,7 @@ index 9656eb7..7323713 100644
  	if( m_bLanOnly )
  	{
  		m_LanServers.RemoveAll();
-@@ -1129,10 +1234,30 @@ void CMenuServerBrowser::AddServer( void )
+@@ -1129,10 +1241,42 @@ void CMenuServerBrowser::AddServer( void )
  UI_Background_Ownerdraw
  =================
  */
@@ -3473,6 +4038,18 @@ index 9656eb7..7323713 100644
  {
 +	if( strcmp( m_szShipsGen, EngFuncs::GetCvarString( "_h9ships_gen" )))
 +		UpdateShips();
++
++	// H9: the medal's hint in the menu's hint line while the mouse is over a row's medal (the row the table found last frame)
++	{
++		const int row = gameList.GetHighlightIndex();
++		const int x0 = gameList.GetRenderPosition().x + H9_CHAIN_COLUMN_W * uiStatic.scaleX;
++		const int x1 = x0 + H9_MEDAL_COLUMN_W * uiStatic.scaleX;
++
++		if( row >= 0 && row < gameListModel.servers.Count() && uiStatic.cursorX >= x0 && uiStatic.cursorX < x1 )
++			gameList.szStatusText = gameListModel.servers[row].chain == 1 ? L( "Ranked: matches here count on havoc9.org" ) : L( "Not ranked" );
++		else gameList.szStatusText = NULL;
++	}
++
  	CMenuFramework::Draw();
  
 +	// H9: havoc9.org's list was read, or changed, after the rows were made (cl_h9auth.c)
@@ -3487,7 +4064,7 @@ index 9656eb7..7323713 100644
  	if( uiStatic.realTime > refreshTime )
  	{
  		RefreshList();
-@@ -1165,6 +1290,7 @@ CMenuServerBrowser::Init
+@@ -1165,6 +1309,7 @@ CMenuServerBrowser::Init
  */
  void CMenuServerBrowser::_Init( void )
  {
@@ -3495,7 +4072,7 @@ index 9656eb7..7323713 100644
  	AddItem( banner );
  
  	joinGame = AddButton( L( "Join game" ), nullptr, PC_JOIN_GAME, VoidCb( &CMenuServerBrowser::JoinGame ), QMF_GRAYED );
-@@ -1180,6 +1306,10 @@ void CMenuServerBrowser::_Init( void )
+@@ -1180,6 +1325,10 @@ void CMenuServerBrowser::_Init( void )
  		UI_CreateGame_Menu();
  	});
  
@@ -3506,7 +4083,7 @@ index 9656eb7..7323713 100644
  	viewGameInfo = AddButton( L( "View game info" ), nullptr, PC_VIEW_GAME_INFO, VoidCb( &CMenuServerBrowser::ViewGameInfo ), QMF_GRAYED );
  	favorite = AddButton( L( "Favorite" ), nullptr, PC_FAVORITE, VoidCb( &CMenuServerBrowser::FavoriteServer ), 0, 'o' );
  	refresh = AddButton( L( "Refresh" ), nullptr, PC_REFRESH, VoidCb( &CMenuServerBrowser::RefreshList ) );
-@@ -1194,12 +1324,17 @@ void CMenuServerBrowser::_Init( void )
+@@ -1194,12 +1343,18 @@ void CMenuServerBrowser::_Init( void )
  	msgBox.Link( this );
  
  	gameList.SetCharSize( QM_SMALLFONT );
@@ -3516,9 +4093,10 @@ index 9656eb7..7323713 100644
 -	gameList.SetupColumn( COLUMN_MAP, L( "GameUI_Map" ), 0.25f );
 -	gameList.SetupColumn( COLUMN_PLAYERS, L( "Players" ), 100.0f, true );
 -	gameList.SetupColumn( COLUMN_PING, L( "Ping" ), 120.0f, true );
-+	// H9: the icons' columns are as wide as a 16 unit icon (the chain's a little wider, a gap before the name), the players' and the
-+	// ping's as their text, and the name takes the rest
-+	gameList.SetupColumn( COLUMN_CHAIN, NULL, 28.0f, true );
++	// H9: the icons' columns are as wide as a 16 unit icon (the chain's and the medal's a little wider, a gap after each), the
++	// players' and the ping's as their text, and the name takes the rest
++	gameList.SetupColumn( COLUMN_CHAIN, NULL, H9_CHAIN_COLUMN_W, true );
++	gameList.SetupColumn( COLUMN_MEDAL, NULL, H9_MEDAL_COLUMN_W, true );
 +	gameList.SetupColumn( COLUMN_NAME, L( "Name" ), 0.48f );
 +	gameList.SetupColumn( COLUMN_PASSWORD, NULL, 20.0f, true );
 +	gameList.SetupColumn( COLUMN_ACCOUNT, NULL, 20.0f, true );
@@ -3530,7 +4108,7 @@ index 9656eb7..7323713 100644
  	gameList.SetupColumn( COLUMN_IP, L( "IP" ), 0, true );
  	gameList.SetModel( &gameListModel );
  	gameList.bFramedHintText = true;
-@@ -1441,6 +1576,8 @@ void CMenuServerBrowser::Show()
+@@ -1441,6 +1596,8 @@ void CMenuServerBrowser::Show()
  {
  	CMenuFramework::Show();
  
@@ -3539,7 +4117,7 @@ index 9656eb7..7323713 100644
  	if( m_bLanOnly )
  	{
  		banner.SetPicture( ART_BANNER_LAN );
-@@ -1467,6 +1604,8 @@ void CMenuServerBrowser::Show()
+@@ -1467,6 +1624,8 @@ void CMenuServerBrowser::Show()
  			ParseServerListFromFile( "history_servers.lst", historyList );
  	}
  

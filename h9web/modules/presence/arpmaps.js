@@ -57,8 +57,8 @@ export function createArpMaps({ db, router, tx, HttpError, s, now, iso, record, 
     return sum === undefined || !sums.length || sums.includes(sum) ? null : "The file of " + map + " on this server isn't the one on the central list";
   }
 
-  // The map a call is made from: { map, why, open }. why: what keeps new characters out, or null. open: the stay may go on
-  // with what it has.
+  // The map a call is made from: { map, why, open, stay }. why: what keeps new characters out, or null. open: the stay may go on
+  // with what it has. stay: "<map> <mapAt>", null when the call names no start (a plugin that sends no onMap).
   function from(server, body) {
     const r = q.report.get(server);
     let map = r ? r.map : null;
@@ -81,7 +81,7 @@ export function createArpMaps({ db, router, tx, HttpError, s, now, iso, record, 
       q.stayAdd.run(server, stay, now());
       q.stayDel.run(server, server, KEEP_STAYS);
     }
-    return { map, why, open: !why || known };
+    return { map, why, open: !why || known, stay: at > 0 ? stay : null };
   }
 
   // ---- H9's site admins -----------------------------------------------------------------------------------------------

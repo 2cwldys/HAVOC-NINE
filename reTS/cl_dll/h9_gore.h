@@ -21,6 +21,9 @@ bool H9Gore_IsLimb(const struct cl_entity_s* ent);
 // triangles. player: whose model it is (1..), his own or his body on the ground (corpse); 0 for anything else
 void H9Gore_Pose(struct cl_entity_s* ent, struct model_s* model, void* header, float bones[][3][4], int player, bool corpse, int top, int bottom);
 
+// a gib of a burst head (Half-Life's gib models, thrown by HeadGibs): true, and the scale it is drawn at
+bool H9Gore_GibScale(const struct cl_entity_s* ent, float* scale);
+
 void H9Gore_DrawSolid();       // HUD_DrawNormalTriangles: wounds, pieces, and the blood on walls and floors
 void H9Gore_DrawTransparent(); // HUD_DrawTransparentTriangles: the wounds of bodies that fade, and what is in the air
 

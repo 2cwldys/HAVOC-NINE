@@ -636,6 +636,24 @@
  The site's own server page draws the same chains from the auth field of
  /api/servers. A game that cannot reach the site simply shows none.
 
+ THE DEVELOPER KEY. The owner's own server keeps the central services (Apollo
+ RP's characters, factions, ships) on any build, a work in progress too, with a
+ key in two halves that are never in git or a package:
+   the game's     ts\addons\amxmodx\data\h9_presence_dev.key, 64 hex. h9_presence
+                  reads it as it starts and puts "dev": HMAC-SHA256(the key,
+                  "dev|<server>|<ts>") in each report. git's *.key rule and the
+                  stager's .key rule leave it out (tools\stage_h9xash_test.py
+                  checks it).
+   the site's     <h9web data>\modules\presence\dev-keys, one key a line (# a
+                  comment), read when h9web starts.
+ A report that proves a key the site holds is judged as running the official
+ preset, whatever it lists (preset.js: "a developer key"); it must still be
+ enrolled, signed and reporting, and h9_authenticated 0 still opts it out. Make
+ one with  node h9web\modules\presence\bin\dev-key.js new <the game's
+ addons\amxmodx\data folder> : it writes the game's half and prints the line for
+ the site's file; then restart h9web. To take a key back, delete its line there and
+ restart.
+
  5. WHAT THE SITE SHOWS: THE STATES
  ----------------------------------
  A player is in one state at a time, the highest that is true and that they

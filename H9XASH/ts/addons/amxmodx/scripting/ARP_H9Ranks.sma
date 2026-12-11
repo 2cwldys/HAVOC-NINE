@@ -8,6 +8,7 @@
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Ctx>
+#include <h9_vgui>
 #include <ApolloRP_H9Siege>
 #include <ApolloRP_Zone>
 #define ARPVGUI_PAGED
@@ -48,6 +49,8 @@ new g_Rank[RK_MAX][RANK],g_Ranks
 
 new p_On
 new p_Wanted
+new p_RepMutant
+new p_RepBoss
 new p_Enemy
 new p_Bot
 new p_Again
@@ -126,6 +129,10 @@ public plugin_init()
 	p_Wanted = register_cvar("arp_h9_ranks_wanted","5")
 	p_Enemy = register_cvar("arp_h9_ranks_enemy","5")
 	p_Bot = register_cvar("arp_h9_ranks_soldier","1")
+	// the reputation for killing a mutant, and a boss (a mini-boss its killer, the final boss everyone in play), msscript's word
+	p_RepMutant = register_cvar("arp_h9_ranks_mutant","0")
+	p_RepBoss = register_cvar("arp_h9_ranks_boss","0")
+	register_srvcmd("arp_h9_mutant_killed","CmdMutantKilled")
 	// the minutes in which the same player counts once
 	p_Again = register_cvar("arp_h9_ranks_again","1440")
 	// innocents in a town of one's own: the reputation each costs, how many cost a rank (0: none do), the days a dismissed member is not taken back
@@ -308,6 +315,21 @@ rank_next(id,side)
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------- a death
 
+// ARP_H9Wanted (callfunc): a player of either side killed one of msscript's citizens on foot (arp_h9_civilians) in a town his faction holds in peace: an innocent
+public H9Rank_Innocent(by)
+{
+	if(!get_pcvar_num(p_On) || !person(by) || !g_Loaded[by])
+		return 0
+
+	new side = ARP_H9_SideOf(by)
+	if(side < 1 || side > RK_SIDES)
+		return 0
+
+	strike(by,side)
+
+	return 1
+}
+
 // ARP_H9Wanted (callfunc): a player of either side killed somebody. wanted: his faction had a bounty on the victim. innocent: the victim was a Proletarian his faction did not want, in a
 // town it holds in peace
 public H9Rank_Kill(by,id,wanted,innocent)
@@ -399,9 +421,15 @@ strike(id,side)
 	g_Rep[id][side] = max(g_Rep[id][side] - max(get_pcvar_num(p_Civil),0),0)
 
 	if(every < 1)
+	{
 		ARP_ClientPrint(id,"You killed an innocent whom your faction protects. Your reputation falls to %d.",g_Rep[id][side])
+		strike_notice(id,"Unlawful kill^nYour reputation falls to %d",g_Rep[id][side])
+	}
 	else if((left = every - g_Strikes[id][side]) > 0)
+	{
 		ARP_ClientPrint(id,"You killed an innocent whom your faction protects. Your reputation falls to %d. %d more and you lose your rank.",g_Rep[id][side],left)
+		strike_notice(id,left == 1 ? "Unlawful kill: reputation %d^nOne more unlawful kill and you are demoted" : "Unlawful kill: reputation %d^nYou have %d unlawful kills left before you are demoted",g_Rep[id][side],left)
+	}
 	else
 	{
 		g_Strikes[id][side] = 0
@@ -410,6 +438,14 @@ strike(id,side)
 
 	rank_save(id)
 	ARP_SaveUser(id)
+}
+
+// The unlawful kill, in its own popup on the banner art in the middle of the screen (H9V_NOTICE_BANNER), as well as in the chat
+strike_notice(id,const fmt[],any:...)
+{
+	static text[160]
+	vformat(text,charsmax(text),fmt,3)
+	h9vgui_notice(id,"rank.strike",H9V_NOTICE_BANNER,text,5.0,1.0,255,170,90,-1.0,0.32)
 }
 
 // one rank down: the line before his in ranks.ini. From a rank that is not in the file he falls to the highest of the first ladder, and from the lowest he is dismissed
@@ -1296,4 +1332,24 @@ public H9Central_RankLoad(id,const text[])
 	g_Loaded[id] = true
 
 	return 1
+}
+
+// msscript (pickups.cpp ReportMutantKill): a player killed a monster that is an enemy of players. kind 0 a monster (arp_h9_ranks_mutant),
+// 1 a mini-boss or a boss-sized monster, 2 the final boss, for which every player in play is told (arp_h9_ranks_boss). Reputation with his
+// own side; a Proletarian, a player of no side and one not loaded yet get none.
+public CmdMutantKilled()
+{
+	new arg[8]
+	read_argv(1,arg,7)
+	new id = str_to_num(arg)
+	read_argv(2,arg,7)
+	new kind = str_to_num(arg)
+	if(!get_pcvar_num(p_On) || id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !person(id) || !g_Loaded[id])
+		return PLUGIN_HANDLED
+
+	new side = ARP_H9_SideOf(id),gain = get_pcvar_num(kind > 0 ? p_RepBoss : p_RepMutant)
+	if(side >= 1 && side <= RK_SIDES && gain > 0)
+		rep_add(id,side,gain)
+
+	return PLUGIN_HANDLED
 }

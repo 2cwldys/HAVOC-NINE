@@ -16,6 +16,7 @@
 #include "h9_rank_ui.h"
 #include "h9_arpinv.h"
 #include "h9_windows.h" // where the window lies among H9's others, and which of them is in front
+#include "h9_minimize.h" // its "_": the window is hidden, and a tab at the top of the screen brings it back; its "^" rolls it up
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,6 +52,7 @@ bool s_bShift = false;
 int s_iPrevButtons = 0;
 int s_iIgnoreButtons = 0;
 int s_iWin = -1, s_iBankWin = -1, s_iRankWin = -1; // H9Win_Add
+bool s_bMin = false; // the open window is minimized (h9_minimize.h): hidden, and still open on the server
 float s_flMsgStart = 0.0f;
 int s_iMsgCount = 0;
 float s_flCmdStart = 0.0f;
@@ -103,12 +105,19 @@ vgui::Font* GetFont(int which, float s)
 class CH9FactionPanel : public CH9Surface, public h9fac::Canvas
 {
 public:
+	// a window rolled up (stopY) is drawn down to the end of its title bar
 	void Fill(int x, int y, int w, int h, const Col& c, int a) override
 	{
+		if (stopY > 0 && y + h > stopY)
+			h = stopY - y;
 		if (w > 0 && h > 0)
 			Box(x, y, x + w, y + h, c.r, c.g, c.b, a);
 	}
-	void Text(int font, int x, int y, const char* s, const Col& c) override { CH9Surface::Text(GetFont(font, scale), x, y, s, c.r, c.g, c.b); }
+	void Text(int font, int x, int y, const char* s, const Col& c) override
+	{
+		if (stopY <= 0 || y < stopY)
+			CH9Surface::Text(GetFont(font, scale), x, y, s, c.r, c.g, c.b);
+	}
 	int TextW(int font, const char* s) override { return H9TextWide(GetFont(font, scale), s); }
 	int Width() override { return ScreenWidth; }
 	int Height() override { return ScreenHeight; }
@@ -162,6 +171,24 @@ void SendNow(const char* text)
 	char cmd[128];
 	snprintf(cmd, sizeof(cmd), "%s", text);
 	gEngfuncs.pfnServerCmd(cmd);
+}
+
+// One of the windows is open on the server, minimized or not
+bool AnyOpen()
+{
+	return s_md.open || s_bank.open || s_rank.open;
+}
+
+// The kind of the open window, for the strip of minimized windows
+int OpenKind()
+{
+	return s_bank.open ? h9min::BANK : s_rank.open ? h9min::RANK : h9min::FACTION;
+}
+
+// The open window is rolled up to its title bar (h9_minimize.h)
+bool OpenRolled()
+{
+	return s_bank.open ? s_bankUi.rolled : s_rank.open ? s_rankUi.rolled : s_md.open && s_ui.rolled;
 }
 
 void UpdateCursor()
@@ -225,6 +252,9 @@ bool InventoryFirst()
 // None of the windows is open any more
 void Gone()
 {
+	if (s_bMin)
+		H9Min_Gone(OpenKind(), "");
+	s_bMin = false;
 	s_md.open = s_bank.open = s_rank.open = false;
 	ReleaseAll();
 	s_ui.Reset();
@@ -253,9 +283,13 @@ void CloseOthers(const bool& stays)
 		}
 }
 
-// A window comes up
+// A window comes up. The one that was minimized is gone from the strip: the server shows it again, or another took its place
 void Up()
 {
+	if (s_bMin)
+		H9Min_GoneKind(h9min::FACTION), H9Min_GoneKind(h9min::BANK), H9Min_GoneKind(h9min::RANK);
+	s_bMin = false;
+	H9Min_Opened(OpenKind(), "");
 	s_iPrevButtons = mouse_oldbuttonstate;
 	s_iIgnoreButtons = mouse_oldbuttonstate; // a button that was down when the window came up is not a click on it
 	ShowPanel(true);
@@ -268,6 +302,13 @@ void ProcessUi()
 	{
 		SendNow(s_bank.open ? "h9bank close" : s_rank.open ? "h9rank close" : "h9fac close");
 		Gone();
+		return;
+	}
+	bool& min = s_bank.open ? s_bankUi.wantMin : s_rank.open ? s_rankUi.wantMin : s_ui.wantMin;
+	if (min)
+	{
+		min = false;
+		H9Min_Minimize(OpenKind(), ""); // hides it through MinShow
 		return;
 	}
 	char* cmd = s_bank.open ? s_bankUi.cmd : s_rank.open ? s_rankUi.cmd : s_ui.cmd;
@@ -311,7 +352,7 @@ int __MsgFunc_H9BankWin(const char* pszName, int iSize, void* pbuf)
 		Up();
 		break;
 	case BankModel::EV_CLOSE:
-		if (!H9Faction_IsUp())
+		if (!AnyOpen())
 			Gone();
 		break;
 	default:
@@ -334,7 +375,7 @@ int __MsgFunc_H9RankWin(const char* pszName, int iSize, void* pbuf)
 		Up();
 		break;
 	case RankModel::EV_CLOSE:
-		if (!H9Faction_IsUp())
+		if (!AnyOpen())
 			Gone();
 		break;
 	default:
@@ -362,13 +403,62 @@ int __MsgFunc_H9FacWin(const char* pszName, int iSize, void* pbuf)
 		s_ui.Follow(s_md);
 		break;
 	case Model::EV_CLOSE:
-		if (!H9Faction_IsUp())
+		if (!AnyOpen())
 			Gone();
 		break;
 	default:
 		break;
 	}
 	return 1;
+}
+
+// ---- minimized (h9_minimize.h): the window is hidden and stays open on the server; its tab at the top of the screen shows it again ----
+
+void MinShow(const char* id, bool shown)
+{
+	if (!AnyOpen())
+		return;
+	if (!shown)
+	{
+		s_bMin = true;
+		ReleaseAll();
+		ShowPanel(false);
+		UpdateCursor();
+		return;
+	}
+	if (!s_bMin)
+		return;
+	s_bMin = false;
+	Up();
+}
+
+bool MinUp(const char* id)
+{
+	return H9Faction_IsUp();
+}
+
+const char* MinTitle(const char* id)
+{
+	if (s_bank.open)
+		return (s_bank.flags & BF_ATM) ? "ATM" : "Bank";
+	return s_rank.open ? "Ranks" : "Faction";
+}
+
+// ---- rolled up (h9_minimize.h): the open window is its title bar alone, where it stands, and still works ------------------------------
+
+bool RollIs(const char* id)
+{
+	return AnyOpen() && OpenRolled();
+}
+
+void RollTo(const char* id, bool rolled)
+{
+	if (s_bank.open)
+		s_bankUi.Roll(rolled);
+	else if (s_rank.open)
+		s_rankUi.Roll(rolled);
+	else if (s_md.open)
+		s_ui.Roll(rolled);
 }
 
 // ---- the HUD element: no picture of its own, the panel has it ---------------------------------------------------------------------
@@ -384,7 +474,7 @@ public:
 	bool VidInit() override
 	{
 		// a new map is a new server: no window carries over
-		const bool wasOpen = H9Faction_IsUp();
+		const bool wasOpen = AnyOpen();
 		s_md.Clear();
 		s_bank.Clear();
 		s_rank.Clear();
@@ -395,6 +485,13 @@ public:
 	void InitHUDData() override { VidInit(); }
 	void Think() override
 	{
+		s_ui.minimizable = s_bankUi.minimizable = s_rankUi.minimizable = H9Min_On();
+		if (!H9Min_On() && (s_ui.rolled || s_bankUi.rolled || s_rankUi.rolled))
+		{
+			s_ui.Roll(false);
+			s_bankUi.Roll(false);
+			s_rankUi.Roll(false);
+		}
 		if (!H9Faction_IsUp())
 			return;
 		// the window is not for the dead, the spectators or an intermission
@@ -459,6 +556,10 @@ void H9Faction_Init()
 	gEngfuncs.pfnHookUserMsg("H9FacWin", __MsgFunc_H9FacWin);
 	gEngfuncs.pfnHookUserMsg("H9RankWin", __MsgFunc_H9RankWin);
 	gEngfuncs.pfnAddCommand("cl_h9_faction", CmdToggle);
+	const H9MinOwner fac = {MinShow, MinUp, MinTitle, RollIs, RollTo};
+	H9Min_Register(h9min::FACTION, fac);
+	H9Min_Register(h9min::BANK, fac);
+	H9Min_Register(h9min::RANK, fac);
 	s_iWin = H9Win_Add("faction", h9win::WINDOW, h9win::GRIP_OWN);
 	s_iBankWin = H9Win_Add("bank", h9win::WINDOW, h9win::GRIP_OWN);
 	s_iRankWin = H9Win_Add("ranks", h9win::WINDOW, h9win::GRIP_OWN);
@@ -487,7 +588,7 @@ void H9Faction_ResetPlaces()
 
 bool H9Faction_IsUp()
 {
-	return s_md.open || s_bank.open || s_rank.open;
+	return AnyOpen() && !s_bMin;
 }
 
 void H9Bank_Tell(bool panels)
@@ -508,12 +609,13 @@ bool H9Faction_Window(int& x, int& y, int& w, int& h)
 		x = r.x;
 		y = r.y;
 		w = r.w;
-		h = r.h;
+		h = s_bank.open ? s_bankUi.Tall(r.h) : s_rankUi.Tall(r.h); // rolled up: the title bar alone
 		return true;
 	}
 	if (!s_md.open)
 		return false;
 	s_ui.Window(ScreenWidth, ScreenHeight, x, y, w, h);
+	h = s_ui.Tall(h);
 	return true;
 }
 
@@ -563,6 +665,18 @@ bool H9Faction_KeyInput(bool down, int keynum)
 	}
 	if (H9Faction_IsUp() && InventoryFirst())
 		return false;
+	if (H9Faction_IsUp() && OpenRolled())
+	{
+		// rolled up, it takes ESC alone, which closes it; the number keys and the wheel are the game's
+		if (keynum != K_ESCAPE)
+			return false;
+		if (down)
+		{
+			(s_bank.open ? s_bankUi.wantClose : s_rank.open ? s_rankUi.wantClose : s_ui.wantClose) = true;
+			ProcessUi();
+		}
+		return true;
+	}
 	if (s_bank.open)
 	{
 		// ESC, and the amount that is typed, on the number pad too

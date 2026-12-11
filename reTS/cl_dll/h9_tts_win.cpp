@@ -124,6 +124,8 @@ bool Stale(const Job& job)
 }
 std::atomic<bool> s_bBroken(false); // set by the speech thread once it knows there is no SAPI voice to be had
 std::atomic<int> s_iEngine(0);      // cl_h9_tts_engine as the game last said it: 0 the system voice only
+std::atomic<bool> s_bUnfocused(false); // the game's window is not in front and the engine mutes its own sound then (snd_mute_losefocus)
+std::atomic<bool> s_bFocusMute(true);  // snd_mute_losefocus, as the game last said it (H9TtsPlat_FocusMute)
 
 // The mixer, and the audio thread that plays it, under s_mixMtx.
 std::mutex s_mixMtx;
@@ -795,6 +797,9 @@ int FillBlock(HWAVEOUT hwo, WAVEHDR& header, bool& quit)
 		quit = s_bAudioQuit;
 		sounding = s_mixer.Mix((short*)header.lpData, kBlockFrames, GetTickCount());
 	}
+	// the voices go on, unheard, while the game is in the background and its own sound is muted (as the engine's channels do)
+	if (s_bUnfocused)
+		memset(header.lpData, 0, header.dwBufferLength);
 	if (waveOutWrite(hwo, &header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR)
 		return -1;
 	return sounding;
@@ -1276,6 +1281,17 @@ void H9TtsPlat_KokoroStart(int engine, int threads, bool wanted)
 void H9TtsPlat_KokoroFrame(double dt)
 {
 	h9tts::kokoro::Frame(dt);
+	// once a frame: whether the voices are muted, as the engine's sound is, while another window is in front
+	DWORD pid = 0;
+	const HWND front = GetForegroundWindow();
+	if (front != nullptr)
+		GetWindowThreadProcessId(front, &pid);
+	s_bUnfocused = s_bFocusMute && pid != GetCurrentProcessId();
+}
+
+void H9TtsPlat_FocusMute(bool on)
+{
+	s_bFocusMute = on;
 }
 
 int H9TtsPlat_KokoroState(char* out, int size)

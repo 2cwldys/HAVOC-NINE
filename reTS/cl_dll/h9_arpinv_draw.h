@@ -30,11 +30,45 @@ struct InvCanvas
 	// A colour drawn as it is, not moved to the colour the player gives H9's panels: a tier's colour means the tier whatever the panels' colour.
 	virtual void FillExact(int x, int y, int w, int h, int r, int g, int b, int a) { Fill(x, y, w, h, r, g, b, a); }
 	virtual void TextExact(int x, int y, int maxX, const char* s, int r, int g, int b) { Text(x, y, maxX, s, r, g, b); }
+	// An attachment's tiny picture (index 0 silencer, 1 laser sight, 2 flashlight, 3 scope, EQUIP_ICON the check mark of an equipped item: a frame of
+	// sprites/h9_attach.spr, ATTACH_PX square) with its top left corner at x, y. False when the sheet, or that frame of it, is not there: the painter draws a
+	// square of the picture's colour then.
+	virtual bool AttachIcon(int index, int x, int y) { (void)index; (void)x; (void)y; return false; }
 };
 
 const int ICON_PX = 32; // the side of a picture of sprites/h9_arpicons.spr (modelling/arpicons/make_arpicons.py)
 const int MS_FRAME0 = 4096; // Icon's frames from here are msscript's sheet's (frame - MS_FRAME0)
 const int MS_SIZES = 3;     // the sizes of each picture in msscript's sheet, largest first
+const int ATTACH_PX = 12;   // the side of a frame of sprites/h9_attach.spr (modelling/arpicons/make_attach_sprite.py)
+const int EQUIP_ICON = ATTACH_KINDS; // the frame after the attachments': the check mark of an item that is wielded or worn
+const int TILE_ICONS = ATTACH_KINDS + 1; // the most tiny pictures a tile has: the check mark and the four attachments
+
+// Where a tile's tiny pictures go (the check mark of an equipped item first, then the attachments): down its left edge from top (the first row under the corner's
+// marker, WIELDED, WORN or HELD), one under another a pixel apart, then a second column beside the first when one does not hold them all. What the tile has no
+// room for is left out: the panel of the selected item names every one. Fills xs and ys with up to count top left corners; returns how many fit.
+inline int AttachSpots(const IRect& tile, int top, int count, int xs[], int ys[])
+{
+	const int bottom = tile.B() - 3;
+	int n = 0;
+	for (int col = 0; col < 2 && n < count; col++)
+		for (int y = top; y + ATTACH_PX <= bottom && n < count; y += ATTACH_PX + 1)
+		{
+			xs[n] = tile.x + 3 + col * (ATTACH_PX + 1);
+			ys[n] = y;
+			n++;
+		}
+	return n;
+}
+
+// The first row of a tile under its corner's marker: the HELD of an exchange, else the WIELDED or WORN box, else the tile's top margin
+inline int MarkBottom(const IRect& tile, int charH, bool held, bool marked)
+{
+	if (held)
+		return tile.y + 4 + charH + 2;
+	if (marked)
+		return tile.y + 2 + charH + 2 + 2;
+	return tile.y + 3;
+}
 
 // What a tile leaves for its picture: the tile less a margin of 5, and less the lines of the font for the name when the tile has some (nameLines of them,
 // and 4 more under the picture). A picture is drawn when that holds it (a little under its size: it is centred and may touch the margin).
@@ -102,6 +136,9 @@ const Col OKC = {96, 200, 120};
 const Col WARN = {236, 204, 84};
 const Col BAD = {236, 96, 96};
 const Col DARK = {14, 10, 24};
+// each attachment's colour, as its picture has it, and the check mark's: what stands in for the picture where the sheet is missing
+const Col ATTACH_COL[ATTACH_KINDS] = {{176, 180, 192}, {236, 72, 72}, {244, 222, 112}, {96, 204, 236}};
+const Col EQUIP_COL = {244, 236, 255};
 
 struct InvPainter
 {
@@ -244,6 +281,19 @@ struct InvPainter
 		FrameBox(r, RAIL, 160);
 		CornerMarks(r, LIT);
 	}
+	// A triangle in the middle of r, its point up or down: the window fonts have no caret ("^" is a dot near the top or nothing)
+	void Arrow(const IRect& r, bool up, const Col& c)
+	{
+		const int side = (r.w < r.h ? r.w : r.h);
+		const int tw = side / 2 > 3 ? side / 2 : 3, th = tw / 2 + 1;
+		const int cx = r.x + r.w / 2, top = r.y + (r.h - th) / 2;
+		for (int row = 0; row < th; row++)
+		{
+			const int k = up ? row : th - 1 - row, half = (tw / 2) * (k + 1) / th;
+			cv.Fill(cx - half, top + row, half * 2 + 1, 1, c.r, c.g, c.b, 255);
+		}
+	}
+
 	void PushButton(const IRect& r, const char* label, bool enabled, bool hot)
 	{
 		const Col dark = {10, 8, 18};
@@ -254,7 +304,10 @@ struct InvPainter
 		else
 			FillBox(r, dark, 200);
 		FrameBox(r, enabled ? LIT : RAIL, enabled ? 220 : 90);
-		TxtCentre(r, label, enabled ? TXT : DET);
+		if (!strcmp(label, "^") || !strcmp(label, "v") || !strcmp(label, "V"))
+			Arrow(r, label[0] == '^', enabled ? TXT : DET);
+		else
+			TxtCentre(r, label, enabled ? TXT : DET);
 	}
 
 	// ---- items
@@ -340,6 +393,35 @@ struct InvPainter
 		Txt(box.x + 2, box.y + 1, word, OKC, box.R());
 	}
 
+	// One tiny picture at a spot: a frame of the sheet, or a square of its colour where the sheet (or that frame of it) is missing
+	void DrawTiny(int index, const Col& c, int x, int y)
+	{
+		if (cv.AttachIcon(index, x, y))
+			return;
+		const IRect box(x + 2, y + 2, ATTACH_PX - 4, ATTACH_PX - 4);
+		FillBox(IRect(box.x - 1, box.y - 1, box.w + 2, box.h + 2), DARK, 230);
+		cv.FillExact(box.x, box.y, box.w, box.h, c.r, c.g, c.b, 255);
+	}
+
+	// The tiny pictures of a tile, at the spots AttachSpots gave: the check mark of an item that is wielded or worn (marks), then what is mounted on a gun, in
+	// the order of the bits
+	void DrawAttach(int attach, int marks, const int xs[], const int ys[], int spots)
+	{
+		int s = 0;
+		if (marks && s < spots)
+		{
+			DrawTiny(EQUIP_ICON, EQUIP_COL, xs[s], ys[s]);
+			s++;
+		}
+		for (int i = 0; i < ATTACH_KINDS && s < spots; i++)
+		{
+			if (!(attach & (1 << i)))
+				continue;
+			DrawTiny(i, ATTACH_COL[i], xs[s], ys[s]);
+			s++;
+		}
+	}
+
 	void DrawTile(const IRect& r, int kindId, int n, int reserved, bool selected, bool hot, bool showName, const char* sentName = nullptr, int marks = 0)
 	{
 		FillBox(r, DARK, 235);
@@ -380,6 +462,13 @@ struct InvPainter
 			}
 		}
 		const bool nameShown = showName && layout != PIC_ALONE;
+		// the check mark of an item that is wielded or worn and what is mounted on a gun: their icons go down the left edge (DrawAttach), and the lines of the
+		// name keep to the right of any that reach them
+		const int attach = sent ? 0 : md.AttachOf(kindId);
+		int ax[TILE_ICONS], ay[TILE_ICONS], nAttach = marks ? 1 : 0;
+		for (int i = 0; i < ATTACH_KINDS; i++)
+			nAttach += (attach >> i) & 1;
+		nAttach = AttachSpots(r, MarkBottom(r, ch, reserved > 0, marks != 0), nAttach, ax, ay);
 		if (nameLines < 0)
 		{
 			nameLines = 0;
@@ -407,20 +496,25 @@ struct InvPainter
 		if (nameShown)
 		{
 			// the lines are centred under the picture, each in the room NameRoom gives, the block ending 2 pixels above the tile's edge
+			const int top = r.B() - 2 - nameLines * ch;
+			int inset = 0;
+			for (int i = 0; i < nAttach; i++)
+				if (ay[i] + ATTACH_PX > top && ax[i] + ATTACH_PX + 2 - r.x > inset)
+					inset = ax[i] + ATTACH_PX + 2 - r.x;
+			const IRect room(r.x + inset, r.y, r.w - inset, r.h);
 			char nl[8][100];
 			// the whole name, its tier's word too ("Sound AK-47"), where the tile has the lines for it, so that it reads as in the panel
 			char whole[NAME_LEN];
 			whole[0] = 0;
 			if (!sent)
 				md.ShownName(kindId, marks, whole, sizeof(whole));
-			const bool all = whole[0] && nameLines <= 6 && WrapName(whole, NameRoom(r), nameLines + 1, nl) <= nameLines;
-			const int n = WrapName(all ? whole : name, NameRoom(r), nameLines, nl);
-			const int top = r.B() - 2 - nameLines * ch;
+			const bool all = whole[0] && nameLines <= 6 && WrapName(whole, NameRoom(room), nameLines + 1, nl) <= nameLines;
+			const int n = WrapName(all ? whole : name, NameRoom(room), nameLines, nl);
 			for (int i = 0; i < n; i++)
 			{
-				int x = r.x + (r.w - cv.TextW(nl[i])) / 2;
-				if (x < r.x + 3)
-					x = r.x + 3;
+				int x = room.x + (room.w - cv.TextW(nl[i])) / 2;
+				if (x < room.x + 3)
+					x = room.x + 3;
 				Txt(x, top + i * ch, nl[i], DET, r.R() - 3);
 			}
 		}
@@ -443,6 +537,7 @@ struct InvPainter
 		{
 			DrawMarks(r, marks, countW, layout != PIC_NONE ? side : 0);
 		}
+		DrawAttach(attach, marks, ax, ay, nAttach);
 		if (tier)
 		{
 			// a rolled item's border is its tier's colour; the selection and the hover stand just outside it, in the gap between the tiles
@@ -461,21 +556,52 @@ struct InvPainter
 	}
 
 	// ---- the windows
-	void DrawTitle(const IRect& win, const IRect& xBtn, const char* title, const char* right)
+	// The left of the buttons in a window's title bar: its "^" where it has one, else its X. which: 0 the inventory, 1 the exchange, 2 the search
+	int ChromeX(int which, const IRect& xBtn) const { return L.roll[which].w > 0 ? L.roll[which].x : xBtn.x; }
+
+	void DrawTitle(const IRect& win, const IRect& xBtn, const char* title, const char* right, int which)
 	{
 		const InvMetrics& m = L.m;
 		TxtBold(win.x + m.pad, win.y + 10, title, LIT);
 		if (right && right[0])
-			TxtRight(xBtn.x - 12, win.y + 11, right, DET);
-		cv.Fill(win.x + m.pad, win.y + m.titleH - 4, win.w - m.pad * 2, 1, RAIL.r, RAIL.g, RAIL.b, 200);
+			TxtRight(ChromeX(which, xBtn) - 12, win.y + 11, right, DET);
+		if (!ui.win.rolled[which])
+			cv.Fill(win.x + m.pad, win.y + m.titleH - 4, win.w - m.pad * 2, 1, RAIL.r, RAIL.g, RAIL.b, 200);
 		FillBox(xBtn, RAIL, 40);
 		FrameBox(xBtn, LIT, 220);
 		TxtCentre(xBtn, "X", TXT);
+		// the "^" that rolls the window up to this bar, a "V" while it is rolled up
+		const IRect& r = L.roll[which];
+		if (r.w > 0)
+		{
+			const bool hot = r.Has(ui.mx, ui.my) && ui.popup == POP_NONE;
+			FillBox(r, RAIL, hot ? 110 : 40);
+			FrameBox(r, LIT, 220);
+			Arrow(r, !ui.win.rolled[which], TXT); // up rolls it up, down rolls it down
+		}
 	}
 
 	// The panel of the selected item on an adventure (MSInv), for an item that is rolled or equipped: its name in its tier's colour, what is in hand and
 	// whether it is wielded or worn, the tier and the rating, the stats, the perks with what each does, and then its own description in what room is left
 	// above the buttons. Every line stops at the buttons.
+	// The panel's line of what is mounted on a gun at y, above bottom: "ATTACHMENTS: Silencer, Scope", on two lines where one is too narrow for it and
+	// the panel has the room, else the names alone ("Silencer, Scope"), as many lines of them as fit. Returns the row under it.
+	int DrawAttachLine(int attach, int ix, int y, int roomW, int right, int bottom)
+	{
+		char names[64], text[96];
+		if (!AttachText(attach, names, sizeof(names)))
+			return y;
+		snprintf(text, sizeof(text), "ATTACHMENTS: %s", names);
+		const int ch = cv.CharH();
+		char lines[2][100];
+		int nl = Wrap(text, roomW, lines, 2);
+		if (nl > 1 && y + nl * ch > bottom)
+			nl = Wrap(names, roomW, lines, 2);
+		for (int i = 0; i < nl && y + ch <= bottom; i++, y += ch)
+			Txt(ix, y, lines[i], OKC, right);
+		return y + 4;
+	}
+
 	void DrawRolledInfo(const Cell& sel, const Kind* k, int ix, int iy)
 	{
 		const InvMetrics& m = L.m;
@@ -511,6 +637,7 @@ struct InvPainter
 				Txt(ix + cv.TextW(line) + 12, y, (sel.marks & MARK_WORN) ? "WORN" : "WIELDED", OKC, right);
 		}
 		y += ch + 4;
+		y = DrawAttachLine(k ? k->attach : 0, ix, y, roomW, right, bottom);
 
 		if (tier && fits(ch))
 		{
@@ -607,7 +734,7 @@ struct InvPainter
 		const char* title = bags ? "" : "INVENTORY";
 		const int countX = bags ? L.bag[1].R() + 14 : L.win.x + m.pad + cv.TextW(title) + 14;
 		const int titleEnd = countX + cv.TextW(count) + 16;
-		DrawTitle(L.win, L.xBtn, title, FitText(ropts, 4, L.xBtn.x - 12 - titleEnd));
+		DrawTitle(L.win, L.xBtn, title, FitText(ropts, 4, ChromeX(0, L.xBtn) - 12 - titleEnd), 0);
 		for (int b = 0; bags && b < 2; b++)
 		{
 			const bool on = b == md.ms.bag;
@@ -616,6 +743,8 @@ struct InvPainter
 			TxtCentre(L.bag[b], md.ms.bagName[b], on ? LIT : DET);
 		}
 		Txt(countX, L.win.y + 11, count, full ? WARN : DET);
+		if (ui.win.rolled[0])
+			return; // rolled up: the title bar alone
 
 		// the cells
 		const bool dragging = ui.dragging && ui.dragCell >= 0;
@@ -653,13 +782,29 @@ struct InvPainter
 				char line[64];
 				snprintf(line, sizeof(line), "IN HAND: %d", sel->n);
 				Txt(ix, iy + 2 * m.ch + 10, line, DET);
+				int descY = iy + 4 * m.ch + 14;
 				if (sel->reserved > 0)
+				{
 					Txt(ix, iy + 3 * m.ch + 12, "HELD BY AN EXCHANGE", WARN, L.info.R() - 8);
+					const int under = DrawAttachLine(k ? k->attach : 0, ix, iy + 4 * m.ch + 12, L.info.w - m.pad * 2, L.info.R() - 8, L.act[0].y - 4);
+					descY = under > iy + 4 * m.ch + 12 ? under : descY;
+				}
+				else
+				{
+					const int under = DrawAttachLine(k ? k->attach : 0, ix, iy + 3 * m.ch + 12, L.info.w - m.pad * 2, L.info.R() - 8, L.act[0].y - 4);
+					descY = under > descY ? under : descY;
+				}
 				const char* desc = (k && k->haveDesc) ? k->desc : "...";
 				char lines[5][100];
-				const int nl = Wrap(desc, L.info.w - m.pad * 2, lines, 5);
+				int room = 5; // a gun's line of attachments takes the room of the description's last lines
+				if (k && k->attach)
+				{
+					room = (L.act[0].y - 4 - descY) / m.ch;
+					room = room < 0 ? 0 : (room > 5 ? 5 : room);
+				}
+				const int nl = Wrap(desc, L.info.w - m.pad * 2, lines, room);
 				for (int i = 0; i < nl; i++)
-					Txt(ix, iy + (4 + i) * m.ch + 14, lines[i], TXT, L.info.R() - 6);
+					Txt(ix, descY + i * m.ch, lines[i], TXT, L.info.R() - 6);
 			}
 			else
 			{
@@ -722,8 +867,10 @@ struct InvPainter
 		const char* ropts[2] = {s.name, ""};
 		const char* title = s.store ? "STORAGE" : "SEARCHING";
 		const int titleEnd = L.swin.x + m.pad + cv.TextW(title) + 14 + cv.TextW(count) + 16;
-		DrawTitle(L.swin, L.sx, title, FitText(ropts, 2, L.sx.x - 12 - titleEnd));
+		DrawTitle(L.swin, L.sx, title, FitText(ropts, 2, ChromeX(2, L.sx) - 12 - titleEnd), 2);
 		Txt(L.swin.x + m.pad + cv.TextW(title) + 14, L.swin.y + 11, count, s.over ? WARN : DET);
+		if (ui.win.rolled[2])
+			return; // rolled up: the title bar alone
 
 		// his cells
 		const bool dragging = ui.dragging && ui.sDragCell >= 0;
@@ -805,7 +952,9 @@ struct InvPainter
 		snprintf(who, sizeof(who), "%s <-> %s", md.name, t.partner);
 		snprintf(with, sizeof(with), "WITH %s", t.partner);
 		const char* wopts[3] = {who, with, ""};
-		DrawTitle(L.twin, L.tx, "EXCHANGE OF GOODS", FitText(wopts, 3, L.tx.x - 12 - (L.twin.x + m.pad + cv.TextW("EXCHANGE OF GOODS") + 16)));
+		DrawTitle(L.twin, L.tx, "EXCHANGE OF GOODS", FitText(wopts, 3, ChromeX(1, L.tx) - 12 - (L.twin.x + m.pad + cv.TextW("EXCHANGE OF GOODS") + 16)), 1);
+		if (ui.win.rolled[1])
+			return; // rolled up: the title bar alone
 
 		Txt(L.offerMine.x, L.offerMine.y - m.ch - 4, "YOUR OFFER", DET);
 		Txt(L.offerTheirs.x, L.offerTheirs.y - m.ch - 4, "THEIR OFFER", DET);

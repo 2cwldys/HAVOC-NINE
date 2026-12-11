@@ -485,7 +485,8 @@ build_map_list()
 			continue;
 		}
 		file[len - 4] = 0;
-		if (!map_allowed(file, mode_on) || !is_map_valid(file) || map_index(file) >= 0)
+		// a test map (adv_test, adv_signal_test: _test in its name) is never offered
+		if (containi(file, "_test") != -1 || !map_allowed(file, mode_on) || !is_map_valid(file) || map_index(file) >= 0)
 		{
 			continue;
 		}

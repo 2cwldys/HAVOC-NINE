@@ -28,6 +28,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "h9_keymap.h" // H9 key layouts: H9Keys_Event
+#include "ms/eventlog.h" // H9: MSEventLog_Key, PgUp and PgDn through the event log
 
 
 extern bool g_iAlive;
@@ -407,6 +408,8 @@ int DLLEXPORT HUD_Key_Event(int down, int keynum, const char* pszCurrentBinding)
 	if (gViewPort && !gViewPort->KeyInput(0 != down, keynum, pszCurrentBinding))
 		return 0;
 	if (H9Keys_Event(down, keynum))
+		return 0;
+	if (MSEventLog_Key(down, keynum)) // H9: PgUp and PgDn look back through the event log (ms/eventlog.cpp, cl_h9_log_keys)
 		return 0;
 
 	return 1;

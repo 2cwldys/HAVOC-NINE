@@ -56,6 +56,38 @@ const int MS_PERKS = 2;      // perks of a rolled item
 const int MARK_WIELDED = 1;  // a cell's markers: in a weapon slot
 const int MARK_WORN = 2;     // the armour worn
 
+// What is mounted on a gun: bits 0 to 3 of a CATALOG entry's flags byte (docs\ARP_INVENTORY.txt, section 5), TS's own bits. Bits 4 to 7 are not read.
+const int ATTACH_SILENCER = 1;
+const int ATTACH_LASER = 2;
+const int ATTACH_FLASHLIGHT = 4;
+const int ATTACH_SCOPE = 8;
+const int ATTACH_KINDS = 4;     // a bit, a frame of sprites/h9_attach.spr, in this order
+const int ATTACH_MASK = 15;
+
+inline const char* AttachName(int i)
+{
+	static const char* const names[ATTACH_KINDS] = {"Silencer", "Laser sight", "Flashlight", "Scope"};
+	return i >= 0 && i < ATTACH_KINDS ? names[i] : "";
+}
+
+// "Silencer, Scope": the names of what the bits say is mounted, "" for none. Returns how many.
+inline int AttachText(int attach, char* out, int size)
+{
+	int n = 0, o = 0;
+	if (size > 0)
+		out[0] = 0;
+	for (int i = 0; i < ATTACH_KINDS && size > 0; i++)
+	{
+		if (!(attach & (1 << i)))
+			continue;
+		o += snprintf(out + o, o < size ? size - o : 0, "%s%s", n ? ", " : "", AttachName(i));
+		if (o >= size)
+			o = size - 1;
+		n++;
+	}
+	return n;
+}
+
 struct MsTier
 {
 	char name[MS_TIER_LEN];
@@ -231,6 +263,7 @@ struct Kind
 	int tier;                // 0 plain, else a tier of MsState::tier, from 1
 	char icon[NAME_LEN];     // the name the picture is found by ("AK47" for "Fine AK47 (equipped)"), "" the kind's name
 	bool haveDetail;         // the roll's parts came (with the description): Model::Detail has them
+	unsigned char attach;    // what is mounted on a gun (ATTACH_*): the CATALOG entry's flags (a byte: it fits beside haveDetail, the model stays its size)
 };
 
 // A rolled item's parts (MSInv DETAIL and PERK), kept for the last MS_DETAILS items asked about: the model is a value the tests copy, and the parts of
@@ -295,6 +328,7 @@ struct Search
 	bool body;         // a dead player's body: what he carried
 	bool store;        // a hold or a crate: things go in as well
 	bool takeall;      // the server knows "h9inv s all"
+	bool smove;        // the server knows "h9inv s move": a tile moves inside the container
 	int cells;         // the length of his grid
 	int money;         // his wallet as the server last told it, -1 when it has not: the window has no money row then
 	char name[NAME_LEN];
@@ -399,7 +433,7 @@ struct Model
 		return const_cast<Model*>(this)->FindKind(id);
 	}
 
-	Kind* SetKind(int id, int stackMax, const char* nm)
+	Kind* SetKind(int id, int stackMax, const char* nm, int attach = 0)
 	{
 		Kind* k = FindKind(id);
 		if (!k)
@@ -411,9 +445,10 @@ struct Model
 				k = &kinds[id % MAX_KINDS]; // the table is full: the one in its place goes
 			memset(k, 0, sizeof(*k));
 		}
-		else if (0 != strncmp(k->name, nm, NAME_LEN - 1))
+		else if (0 != strncmp(k->name, nm, NAME_LEN - 1) || k->attach != (attach & ATTACH_MASK))
 		{
-			// the number names another thing now (msscript names a rolled cell's entry by the copy in it): what was told of the last is not this one's
+			// the number names another thing now (msscript names a rolled cell's entry by the copy in it), or the same with other attachments, whose
+			// description says them: what was told of the last is not this one's
 			k->haveDesc = false;
 			k->desc[0] = 0;
 			k->haveDetail = false;
@@ -423,7 +458,15 @@ struct Model
 		k->stackMax = ClampInt(stackMax, 1, MAX_COUNT);
 		strncpy(k->name, nm, NAME_LEN - 1);
 		k->name[NAME_LEN - 1] = 0;
+		k->attach = (unsigned char)(attach & ATTACH_MASK);
 		return k;
+	}
+
+	// What is mounted on a kind's gun (ATTACH_*), 0 for none or a kind not known
+	int AttachOf(int id) const
+	{
+		const Kind* k = FindKind(id);
+		return k ? k->attach : 0;
 	}
 
 	const char* KindName(int id) const
@@ -753,11 +796,11 @@ struct Model
 			{
 				const int id = r.Short();
 				const int sm = r.Short();
-				r.Byte(); // flags, none yet
+				const int fl = r.Byte(); // flags: bits 0 to 3 what is mounted on a gun
 				char nm[NAME_LEN];
 				r.String(nm, sizeof(nm));
 				if (r.ok && id > 0)
-					SetKind(id, sm, nm);
+					SetKind(id, sm, nm, fl & ATTACH_MASK);
 			}
 			if (!r.ok)
 				msgsBad++;
@@ -1014,6 +1057,7 @@ struct Model
 			search.body = (fl & 2) != 0;
 			search.store = (fl & 4) != 0;
 			search.takeall = (fl & 8) != 0;
+			search.smove = (fl & 16) != 0;
 			search.cells = ClampInt(cl, 0, MAX_CELLS);
 			memcpy(search.name, nm, sizeof(search.name));
 			return true;

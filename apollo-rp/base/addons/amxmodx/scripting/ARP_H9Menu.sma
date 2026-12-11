@@ -3,10 +3,27 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Pay>
+#include <ApolloRP_VGui>
 
 // H9: the entries of ARP's client menu (arp_menu, say /menu). The core builds that menu from what plugins add to it while it is
 // displayed (ARP_AddMenuItem, the Menu_Display event), and no plugin of this set added one, so it opened empty. These are the
 // things a player looks for there; each is a command the player could type, and the entry runs it.
+//
+// "HUD options", for a player whose game draws ARP's HUD as panels (the H9 client: its userinfo key _h9arphud is set), opens a menu of its own
+// (an H9 panel, the text menu for every other game) that stuffs the H9 client's commands: h9_hud_reopen (every HUD panel closed by its X comes
+// back), h9_hud_scale up, down and reset (cl_h9_vgui_scale, every H9 panel's size), and h9_hud_toggle (cl_h9_arphud: the panels or the server's
+// text HUD). A server may not set a client's cvar, so each is a command of the client. The menu comes back after each size step.
+
+new const g_HudMenu[] = "ARP_H9Menu_Hud"
+
+public plugin_precache()
+	arpvgui_precache()
+
+public plugin_init()
+{
+	arpvgui_init("arpmenu")
+	register_menucmd(register_menuid(g_HudMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_0,"HudMenuKey")
+}
 
 public ARP_Error(const Reason[])
 	pause("d")
@@ -33,6 +50,21 @@ public EventMenuDisplay(Name[],Data[],Len)
 	get_mapname(Map,7)
 	if(!equali(Map,"adv_",4))
 		ARP_AddMenuItem(id,"Jobs on this map","MenuJobs")
+	// the attachments of the weapon in his hands (h9_attachments, while its cvar h9_attachments is on)
+	if(cvar_exists("h9_attachments") && get_cvar_num("h9_attachments"))
+		ARP_AddMenuItem(id,"Weapon attachments","MenuAttachments")
+	// the pilot's menu of the mech he is in (ARP_H9Mech: climb out, its health and ammunition)
+	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		if(callfunc_end() == 1)
+			ARP_AddMenuItem(id,"Your mech","MenuMech")
+	}
+	// the H9 client's HUD options: only a game that draws the HUD as panels has their commands
+	new Hud[4]
+	get_user_info(id,"_h9arphud",Hud,3)
+	if(Hud[0])
+		ARP_AddMenuItem(id,"HUD options","MenuHud")
 	ARP_AddMenuItem(id,"Commands","MenuCommands")
 
 	// a handler's return value is the event's veto: a non-zero one stops the core showing the menu it has just been given
@@ -45,8 +77,40 @@ public MenuInventory(id)
 public MenuJobs(id)
 	client_cmd(id,"arp_joblist")
 
+public MenuAttachments(id)
+	client_cmd(id,"attachment")
+
+public MenuMech(id)
+	client_cmd(id,"arp_mech")
+
 public MenuCommands(id)
 	client_cmd(id,"arp_help")
+
+public MenuHud(id)
+	ShowHudMenu(id)
+
+ShowHudMenu(id)
+{
+	new Text[320]
+	formatex(Text,charsmax(Text),"HUD options^n^n\w1. Show closed HUD panels^n2. HUD bigger^n3. HUD smaller^n4. HUD size back to normal^n5. HUD panels on/off^n^n0. Close")
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_0,Text,-1,g_HudMenu,"arpmenu.hud")
+}
+
+public HudMenuKey(id,Key)
+{
+	switch(Key)
+	{
+		case 0: client_cmd(id,"h9_hud_reopen")
+		case 1: client_cmd(id,"h9_hud_scale up")
+		case 2: client_cmd(id,"h9_hud_scale down")
+		case 3: client_cmd(id,"h9_hud_scale reset")
+		case 4: client_cmd(id,"h9_hud_toggle")
+	}
+	// the size steps bring the menu back, so he can press again
+	if(Key >= 1 && Key <= 3)
+		ShowHudMenu(id)
+	return PLUGIN_HANDLED
+}
 
 public MenuAccount(id)
 {

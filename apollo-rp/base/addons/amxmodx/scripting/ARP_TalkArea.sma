@@ -51,6 +51,8 @@ new p_Capscom
 new p_Printconsole
 new p_Printmode
 new p_OocRefresh
+new p_OocWait                     // H9: arp_h9_ooc_cooldown
+new Float:g_OocNext[33]           // H9: when he may send to OOC again
 new p_Range
 new p_Lol
 new p_Voice
@@ -123,6 +125,8 @@ public plugin_init()
 	p_Voice = register_cvar("arp_voice","1")
 	p_LogChat = register_cvar("arp_message_log","0")
 	p_HudTitle = register_cvar("arp_ooc_hudtitle","[ARP OOC]")
+	// H9: seconds between two OOC messages of one player (0: none, stock); a message sent sooner is refused with a notice of the time left
+	p_OocWait = register_cvar("arp_h9_ooc_cooldown","0")
 	
 	register_menucmd(register_menuid(g_CallMenu),1023,"CallHandle")
 	register_menucmd(register_menuid(g_StatusMenu),1023,"StatusHandle")
@@ -293,6 +297,7 @@ public EventDeathMsg()
 public client_disconnect(id)
 {
 	g_Gagged[id] = 0
+	g_OocNext[id] = 0.0
 	BreakLine(id," has disconnected. The phone has been hung up.")
 	
 	arrayset(g_Bugged[id],0,sizeof g_Bugged[])
@@ -665,6 +670,8 @@ public CmdSay(id)
 			replace(Args,255,"/ooc ","")
 			if(!strlen(Args))
 				return PLUGIN_HANDLED
+			if(OocWait(id))
+				return PLUGIN_HANDLED
 			
 			OOCMessage(Name,Args)
 			
@@ -1017,6 +1024,8 @@ public CmdSay(id)
 			client_print(id,print_chat,"[ARP] OOC chat is currently disabled.")
 			return PLUGIN_HANDLED
 		}
+		if(OocWait(id))
+			return PLUGIN_HANDLED
 		
 		OOCMessage(Name,Args)
 	}
@@ -1106,6 +1115,24 @@ public EventHudRender(Name[],Data[],Len)
 public RefreshMessages()
 	for(new Count;Count < MAX_LINES;Count++)
 		copy(g_OOCText[Count],128,Count == MAX_LINES - 1 ? "" : g_OOCText[Count + 1])
+
+// H9: arp_h9_ooc_cooldown: true when he sent to OOC less than that many seconds ago (and he is shown how long is left); else the wait starts now
+bool:OocWait(id)
+{
+	new Float:Wait = get_pcvar_float(p_OocWait)
+	if(Wait <= 0.0 || id < 1 || id > 32)
+		return false
+	new Float:Now = get_gametime()
+	if(Now < g_OocNext[id])
+	{
+		new Left = floatround(g_OocNext[id] - Now,floatround_ceil),Text[64]
+		formatex(Text,63,"OOC: wait %d more second%s",Left,Left == 1 ? "" : "s")
+		h9vgui_notice(id,"arptalk.oocwait",H9V_NOTICE_BANNER,Text,1.5,0.3,255,200,120,-1.0,0.35)
+		return true
+	}
+	g_OocNext[id] = Now + Wait
+	return false
+}
 
 OOCMessage(Name[],Args[])
 {

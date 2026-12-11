@@ -197,6 +197,11 @@ bool H9Vgui_MenuWindow(int& x, int& y, int& w, int& h);
 // the key goes no further.
 bool H9Vgui_KeyInput(bool down, int keynum);
 
+// From IN_MouseEvent while the cursor is up, before the windows that take the buttons: a press on a tab of a minimized window at the top of
+// the screen restores it, one on the "_" of the menu panel minimizes the menu, one on its "^" rolls it up or down, and one on the "^" of an
+// ARP HUD panel rolls that panel up or down (h9_minimize.h, h9_arphud.h). True when it took the press.
+bool H9Vgui_MinClick(int buttons);
+
 // From the slot commands (ammo.cpp), after the text menu: a number key bound to a button of an
 // open server panel. True when it was taken.
 bool H9Vgui_TakesSlot(int slot);

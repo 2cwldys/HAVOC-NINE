@@ -1602,6 +1602,12 @@ void CBasePlayer::TSEnterSpectate(bool bResetArmament)
 			rt = 5;
 		if (rt > 30)
 			rt = 30;
+		// H9: on a roleplay or adventure map with Apollo RP's arp_h9_autospawn (ARP_H9Gate spawns him as soon as his character is in), a
+		// joiner may come in after a second, not after TS's five at least; a death's gate (set in Killed) is as before
+		extern bool H9_StoryMap();
+		const cvar_t* h9auto = CVAR_GET_POINTER("arp_h9_autospawn");
+		if (h9auto != nullptr && h9auto->value != 0.0f && H9_StoryMap() && !IsAlive())
+			rt = 1;
 		SetPlayerRespawnTime(this, (int)rt, false); // @0x6955a (InitHUD): truncated
 	}
 

@@ -74,6 +74,8 @@ const char* const WANTED_SPRITE = "sprites/h9_wanted.spr"; // the stars over a w
 const float WANTED_HALF_H = 14.0f;
 const char* const MARK_SPRITE = "sprites/tsm_obj_mark.spr";
 const float MARK_HALF_H = 32.0f;
+const char* const TAG_SPRITE = "sprites/h9_tag.spr"; // the purple arrow over a player tagged to a group (ARP_FactionMarks, arp_tag_arrow)
+const float TAG_HALF_H = 16.0f;
 const float MAX_LIFT = 64.0f;      // the most a sprite raises a box over the head, whatever the server's sprite says
 const float INFO_GAP = 2.0f;       // seconds between two writes of _h9chatbubble: the server ignores a userinfo update that follows another within 0.6 s
 
@@ -150,7 +152,8 @@ float s_flShownSince[MAX_PLAYERS + 1];
 int s_iAimed = 0; // the speaker the aimed box showed for last frame: a little more room to stay on him
 int s_iTypingEnt[MAX_PLAYERS + 1]; // the entity index of each player's typing sprite, as HUD_AddEntity last saw it drawn; 0 for none
 int s_iWantedEnt[MAX_PLAYERS + 1]; // of his wanted stars
-int s_iMarkEnt[MAX_PLAYERS + 1];   // and of the red mark over him
+int s_iMarkEnt[MAX_PLAYERS + 1];   // of the red mark over him
+int s_iTagEnt[MAX_PLAYERS + 1];    // and of the arrow over him when he is tagged to a group
 float s_flInfoAt = -100.0f;        // client time of the last write of _h9chatbubble
 
 inline int Max(int a, int b) { return a > b ? a : b; }
@@ -342,7 +345,7 @@ bool OneSpriteTop(int slot, const cl_entity_t* lp, int index, const char* name, 
 	return true;
 }
 
-// The highest of what the server shows over his head: the typing sprite, the wanted stars, the red mark
+// The highest of what the server shows over his head: the typing sprite, the wanted stars, the red mark, the group's arrow
 bool TypingSpriteTop(int slot, const cl_entity_t* lp, float& top)
 {
 	if (slot < 1 || slot > MAX_PLAYERS)
@@ -357,6 +360,7 @@ bool TypingSpriteTop(int slot, const cl_entity_t* lp, float& top)
 	higher(On(s_cvTyping) && OneSpriteTop(slot, lp, s_iTypingEnt[slot], TYPING_SPRITE, TYPING_HALF_H, t));
 	higher(OneSpriteTop(slot, lp, s_iWantedEnt[slot], WANTED_SPRITE, WANTED_HALF_H, t));
 	higher(OneSpriteTop(slot, lp, s_iMarkEnt[slot], MARK_SPRITE, MARK_HALF_H, t));
+	higher(OneSpriteTop(slot, lp, s_iTagEnt[slot], TAG_SPRITE, TAG_HALF_H, t));
 	return any;
 }
 
@@ -1366,6 +1370,7 @@ public:
 		memset(s_iTypingEnt, 0, sizeof(s_iTypingEnt));
 		memset(s_iWantedEnt, 0, sizeof(s_iWantedEnt));
 		memset(s_iMarkEnt, 0, sizeof(s_iMarkEnt));
+		memset(s_iTagEnt, 0, sizeof(s_iTagEnt));
 	}
 };
 CHudH9ChatBubble s_Hud;
@@ -1399,7 +1404,8 @@ void H9ChatBubble_NoteEntity(const struct cl_entity_s* ent, const char* modelnam
 {
 	if (!ent || !modelname)
 		return;
-	int* list = 0 == strcmp(modelname, TYPING_SPRITE) ? s_iTypingEnt : 0 == strcmp(modelname, WANTED_SPRITE) ? s_iWantedEnt : 0 == strcmp(modelname, MARK_SPRITE) ? s_iMarkEnt : nullptr;
+	int* list = 0 == strcmp(modelname, TYPING_SPRITE) ? s_iTypingEnt : 0 == strcmp(modelname, WANTED_SPRITE) ? s_iWantedEnt : 0 == strcmp(modelname, MARK_SPRITE) ? s_iMarkEnt
+		: 0 == strcmp(modelname, TAG_SPRITE) ? s_iTagEnt : nullptr;
 	if (!list)
 		return;
 	// The plugin sets the sprite's owner to the player it is over, and the game sends an entity's owner only when it is a player.

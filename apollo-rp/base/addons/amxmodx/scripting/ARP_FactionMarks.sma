@@ -31,6 +31,12 @@
 // bots shoot him: arp_h9_wanted_attack) shows its members the red mark whatever his side is, a teammate included, as an enemy would. The stars decide, so a disguise, a pair of cuffs
 // or a faction with no bounty on him show nothing. It needs arp_h9_marks_stars 1: the stars are what is looked at.
 //
+// THE TAG ARROW (arp_h9_tags, ARP_H9Tags): a small purple arrow over the head of every player tagged to a leader, seen by the others of his group (his
+// leader, and the others tagged to that leader), never by himself; and a purple crown over the leader, seen by those tagged to him (frame 1 of the
+// same sprite, so the client's chat bubble rises over both). For a squad kept on havoc9.org its members see each other's arrows whether or not its
+// leader plays here (H9Tags_GroupOf). It takes the lowest place free over the head (over the handcuff symbol, the red mark
+// and the typing bubble), and the stars go above it for a viewer who sees both. sprites/h9_tag.spr, modelling\arpicons\make_tag_sprite.py.
+//
 // Its cvars: arp_h9_marks 0 (stock Apollo RP: no marks; arp.cfg ships 1), arp_h9_marks_height 52 (units over the origin, which is the hull's centre: about 88 over the feet),
 // arp_h9_marks_scale 0.25. All read live. Without the sprite the plugin says so once and makes no mark; without ARP_Siege a siege is never on, and only the Middle Sea Republic
 // and the Insurrection mark each other.
@@ -45,6 +51,10 @@
 #define FM_MARK_HALF 32.0                       // half the height of the red mark's picture, at a scale of 1
 
 #define FM_TYPING_HALF 48.0                     // and half the typing bubble's
+
+#define FM_TAG_SPR "sprites/h9_tag.spr"
+#define FM_TAG_SCALE 0.25                       // 8 by 8 units
+#define FM_TAG_STEP 9.0                         // from the arrow's middle to the middle of the stars over it
 
 #define FM_WANTED_STARS 4                       // the stars at which a faction's bots shoot a player on sight (h9_stars)
 
@@ -80,6 +90,25 @@ new g_Side[MAX_PLAYERS + 1]                     // his side when the relations w
 new g_War[MAX_PLAYERS + 1][(MAX_PLAYERS >> 5) + 1]       // bit by bit, the players whose side is at war with his,
 new g_Friend[MAX_PLAYERS + 1][(MAX_PLAYERS >> 5) + 1]    // and those whose side is a friend
 
+// THE SOLDIERS' MARKS (arp_h9_marks_npcs): msscript's faction soldiers (ARP_H9Guards; the body's noise1 is ms_guard, its team field its side) carry the same red mark,
+// from FM_NPC_MARKS kept for them at precache. A soldier's mark goes only to a viewer that its side shoots at: one named for that side in arp_h9_guard_foes.
+#define FM_NPC_MARKS 32
+#define FM_NPC_SIDES 24
+new p_Npcs
+new p_GuardFoes
+new g_NpcMark[FM_NPC_MARKS]                     // the marks kept for the soldiers
+new g_NpcBody[FM_NPC_MARKS]                     // the soldier each is over, 0: none
+new g_NpcSlot[2048]                             // edict -> 1 + the index of the soldiers' mark it is, 0 for any other entity
+
+new g_TagEnt[MAX_PLAYERS + 1]                   // the tag arrow of each player slot
+new g_TagOwner[2048]                            // edict -> the player slot whose arrow it is
+new bool:g_TagOk
+new g_TagLead[MAX_PLAYERS + 1]                  // the leader he is tagged to (ARP_H9Tags), asked once a second
+new bool:g_TagLeads[MAX_PLAYERS + 1]            // he is a leader somebody here is tagged to: the crown
+new g_TagGroup[MAX_PLAYERS + 1]                 // the group he is in here (ARP_H9Tags' H9Tags_GroupOf), 0 none: its members see each other
+new g_FoeSide[FM_NPC_SIDES],g_FoeSides
+new g_FoeBits[FM_NPC_SIDES][(MAX_PLAYERS >> 5) + 1]
+
 public plugin_natives()
 	set_native_filter("marks_NativeFilter")
 
@@ -102,6 +131,40 @@ public plugin_precache()
 {
 	marks_precache()
 	stars_precache()
+	tags_precache()
+}
+
+// The arrow is needed by a client only when arp.cfg has the tags on
+tags_precache()
+{
+	if(!h9_cfg_num("arp_h9_tags",0) || !file_exists(FM_TAG_SPR))
+		return
+
+	precache_model(FM_TAG_SPR)
+	g_TagOk = true
+	g_Max = min(get_maxplayers(),MAX_PLAYERS)
+
+	for(new id = 1;id <= g_Max;id++)
+	{
+		new ent = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+		if(!ent)
+			break
+
+		engfunc(EngFunc_SetModel,ent,FM_TAG_SPR)
+		set_pev(ent,pev_classname,"arp_tag_arrow")
+		set_pev(ent,pev_owner,id)
+		set_pev(ent,pev_movetype,FM_MOVETYPE_NOCLIP)
+		set_pev(ent,pev_solid,FM_SOLID_NOT)
+		set_pev(ent,pev_rendermode,kRenderNormal)
+		set_pev(ent,pev_renderfx,kRenderFxNoDissipation)
+		set_pev(ent,pev_renderamt,0.0)
+		set_pev(ent,pev_scale,FM_TAG_SCALE)
+		set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
+
+		g_TagEnt[id] = ent
+		if(ent < sizeof g_TagOwner)
+			g_TagOwner[ent] = id
+	}
 }
 
 // The sprite is needed by a client only when arp.cfg has the stars on
@@ -161,6 +224,19 @@ marks_precache()
 			break
 		}
 	}
+
+	if(!h9_cfg_num("arp_h9_marks_npcs",0))
+		return
+
+	for(new k;k < FM_NPC_MARKS;k++)
+	{
+		new ent = marks_make(0)
+		if(!ent)
+			break
+		g_NpcMark[k] = ent
+		if(ent < sizeof g_NpcSlot)
+			g_NpcSlot[ent] = k + 1
+	}
 }
 
 marks_make(id)
@@ -182,9 +258,12 @@ marks_make(id)
 	set_pev(ent,pev_frame,0.0)
 	set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
 
-	g_Mark[id] = ent
-	if(ent < sizeof g_Owner)
-		g_Owner[ent] = id
+	if(id)
+	{
+		g_Mark[id] = ent
+		if(ent < sizeof g_Owner)
+			g_Owner[ent] = id
+	}
 
 	return ent
 }
@@ -197,6 +276,8 @@ public plugin_init()
 
 	p_Stars = register_cvar("arp_h9_marks_stars","0")
 	p_Wanted = register_cvar("arp_h9_marks_wanted","0")
+	// 1: msscript's faction soldiers carry the red mark too (THE SOLDIERS' MARKS); read at the map's start
+	p_Npcs = register_cvar("arp_h9_marks_npcs","0")
 
 	// after every plugin's precache, so the marks are known to exist
 	if(g_MarkOk)
@@ -204,6 +285,18 @@ public plugin_init()
 		register_forward(FM_PlayerPostThink,"marks_PostThink",1)
 		register_forward(FM_AddToFullPack,"marks_AddToFullPack",0)
 		set_task(1.0,"marks_relations",_,_,_,"b")
+		if(g_NpcMark[0])
+		{
+			register_forward(FM_StartFrame,"npc_marks_frame",1)
+			set_task(0.5,"npc_marks_find",_,_,_,"b")
+		}
+	}
+	if(g_TagOk)
+	{
+		register_forward(FM_PlayerPostThink,"tags_PostThink",1)
+		register_forward(FM_AddToFullPack,"tags_AddToFullPack",0)
+		register_forward(FM_AddToFullPack,"tags_AddToFullPackPost",1)
+		set_task(1.0,"tags_ask",_,_,_,"b")
 	}
 	if(g_StarOk)
 	{
@@ -232,7 +325,9 @@ public client_disconnected(id)
 	{
 		marks_hide(id)
 		stars_hide(id)
+		tags_hide(id)
 		g_StarAny[id] = false
+		g_TagLead[id] = 0
 	}
 }
 
@@ -300,18 +395,47 @@ public stars_ask()
 				g_StarAny[id] = true
 		}
 		if(g_StarAny[id])
-		{
-			g_Cuffed[id] = stars_cuffed(id)
-			g_Typing[id] = 0
-			for(new e = -1;(e = engfunc(EngFunc_FindEntityByString,e,"classname","ts_floatchat_bubble")) > 0;)
-				if(pev(e,pev_owner) == id)
-				{
-					g_Typing[id] = e
-
-					break
-				}
-		}
+			head_things(id)
 	}
+}
+
+// what else is over his head: the handcuff symbol, the typing bubble
+head_things(id)
+{
+	g_Cuffed[id] = stars_cuffed(id)
+	g_Typing[id] = 0
+	for(new e = -1;(e = engfunc(EngFunc_FindEntityByString,e,"classname","ts_floatchat_bubble")) > 0;)
+		if(pev(e,pev_owner) == id)
+		{
+			g_Typing[id] = e
+
+			break
+		}
+}
+
+// the middle of the lowest free place over his head, for that viewer: over the handcuff symbol, the red mark he sees and the typing bubble
+Float:head_stack(id,host)
+{
+	new Float:up = FM_STARS_HEAD,Float:org[3]
+
+	if(g_Cuffed[id])
+		up = floatmax(up,FM_STARS_CUFFS)
+
+	new mark = g_Mark[id]
+	if(mark > 0 && pev_valid(mark) && !(pev(mark,pev_effects) & FM_EF_NODRAW) && marks_hostile(id,host,marks_faction(id),marks_faction(host)))
+		up = floatmax(up,get_pcvar_float(p_Height) + FM_MARK_HALF * floatclamp(get_pcvar_float(p_Scale),0.05,2.0) + FM_STARS_GAP)
+
+	pev(id,pev_origin,org)
+
+	new typing = g_Typing[id],Float:at[3],Float:size
+	if(typing > 0 && pev_valid(typing) && pev(typing,pev_owner) == id && !(pev(typing,pev_effects) & FM_EF_NODRAW))
+	{
+		pev(typing,pev_origin,at)
+		pev(typing,pev_scale,size)
+		up = floatmax(up,floatclamp(at[2] - org[2] + FM_TYPING_HALF * (size > 0.0 ? size : 1.0) + FM_STARS_GAP,0.0,128.0))
+	}
+
+	return up
 }
 
 // Every frame of a player: his stars go with him while somebody sees some
@@ -364,30 +488,138 @@ public stars_AddToFullPackPost(es,e,ent,host,hostflags,player,pSet)
 	if(player || ent <= 0 || ent >= sizeof g_StarOwner || !g_StarOwner[ent] || !get_orig_retval())
 		return FMRES_IGNORED
 
-	new id = g_StarOwner[ent],Float:org[3],Float:up = FM_STARS_HEAD
+	new id = g_StarOwner[ent],Float:org[3]
 	if(host < 1 || host > g_Max || host == id)
 		return FMRES_IGNORED
 
-	if(g_Cuffed[id])
-		up = floatmax(up,FM_STARS_CUFFS)
-
-	new mark = g_Mark[id]
-	if(mark > 0 && pev_valid(mark) && !(pev(mark,pev_effects) & FM_EF_NODRAW) && marks_hostile(id,host,marks_faction(id),marks_faction(host)))
-		up = floatmax(up,get_pcvar_float(p_Height) + FM_MARK_HALF * floatclamp(get_pcvar_float(p_Scale),0.05,2.0) + FM_STARS_GAP)
+	new Float:up = head_stack(id,host)
+	if(tag_seen(id,host))
+		up += FM_TAG_STEP
 
 	pev(id,pev_origin,org)
-
-	new typing = g_Typing[id],Float:at[3],Float:size
-	if(typing > 0 && pev_valid(typing) && pev(typing,pev_owner) == id && !(pev(typing,pev_effects) & FM_EF_NODRAW))
-	{
-		pev(typing,pev_origin,at)
-		pev(typing,pev_scale,size)
-		up = floatmax(up,floatclamp(at[2] - org[2] + FM_TYPING_HALF * (size > 0.0 ? size : 1.0) + FM_STARS_GAP,0.0,128.0))
-	}
-
 	org[2] += up
 	set_es(es,ES_Origin,org)
 	set_es(es,ES_Frame,float(g_Stars[id][host] - 1))
+
+	return FMRES_IGNORED
+}
+
+// ---- the tag arrow
+
+tags_hide(id)
+{
+	new ent = g_TagEnt[id]
+	if(ent > 0 && pev_valid(ent) && !(pev(ent,pev_effects) & FM_EF_NODRAW))
+		set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
+}
+
+// Once a second: who is tagged to whom
+public tags_ask()
+{
+	new bool:on = is_plugin_loaded("ARP_H9Tags.amxx",true) >= 0
+	for(new id = 1;id <= g_Max;id++)
+	{
+		g_TagLead[id] = 0
+		if(!on || !is_user_alive(id) || is_user_bot(id) || callfunc_begin("H9Tags_LeaderOf","ARP_H9Tags.amxx") != 1)
+			continue
+		callfunc_push_int(id)
+		g_TagLead[id] = callfunc_end()
+		g_TagGroup[id] = 0
+		if(callfunc_begin("H9Tags_GroupOf","ARP_H9Tags.amxx") == 1)
+		{
+			callfunc_push_int(id)
+			g_TagGroup[id] = callfunc_end()
+		}
+		if(g_TagGroup[id] && !g_StarAny[id])
+			head_things(id)
+	}
+	// the leaders: the crown over them for those tagged to them
+	for(new id = 1;id <= g_Max;id++)
+	{
+		g_TagLeads[id] = false
+		if(!on || !is_user_alive(id))
+			g_TagGroup[id] = 0
+	}
+	for(new p = 1;p <= g_Max;p++)
+	{
+		new lead = g_TagLead[p]
+		if(lead >= 1 && lead <= g_Max && !g_TagLeads[lead] && is_user_alive(lead) && !g_TagLead[lead])
+		{
+			g_TagLeads[lead] = true
+			if(!g_StarAny[lead])
+				head_things(lead)
+		}
+	}
+}
+
+// whether that viewer is of his group: his leader, or tagged to the same one; for a leader's crown, one tagged to him
+bool:tag_seen(id,host)
+{
+	if(!g_TagOk || host == id)
+		return false
+	new ent = g_TagEnt[id]
+	if(ent <= 0 || !pev_valid(ent) || (pev(ent,pev_effects) & FM_EF_NODRAW))
+		return false
+	// the same group here: the leader's crown and the members' arrows, whether or not the leader plays here
+	return g_TagGroup[id] && g_TagGroup[host] == g_TagGroup[id]
+}
+
+public tags_PostThink(id)
+{
+	if(id < 1 || id > g_Max)
+		return FMRES_IGNORED
+
+	new ent = g_TagEnt[id]
+	if(ent <= 0 || !pev_valid(ent))
+		return FMRES_IGNORED
+
+	if(!g_TagGroup[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0) || h9_cloaked(id))
+	{
+		tags_hide(id)
+
+		return FMRES_IGNORED
+	}
+
+	new Float:org[3]
+	pev(id,pev_origin,org)
+	org[2] += FM_STARS_HEAD
+	engfunc(EngFunc_SetOrigin,ent,org)
+	if(pev(ent,pev_effects) & FM_EF_NODRAW)
+		set_pev(ent,pev_effects,pev(ent,pev_effects) & ~FM_EF_NODRAW)
+
+	return FMRES_IGNORED
+}
+
+public tags_AddToFullPack(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent <= 0 || ent >= sizeof g_TagOwner || !g_TagOwner[ent])
+		return FMRES_IGNORED
+
+	new id = g_TagOwner[ent]
+	if(host < 1 || host > g_Max || !tag_seen(id,host))
+	{
+		forward_return(FMV_CELL,0)
+
+		return FMRES_SUPERCEDE
+	}
+
+	return FMRES_IGNORED
+}
+
+public tags_AddToFullPackPost(es,e,ent,host,hostflags,player,pSet)
+{
+	if(player || ent <= 0 || ent >= sizeof g_TagOwner || !g_TagOwner[ent] || !get_orig_retval())
+		return FMRES_IGNORED
+
+	new id = g_TagOwner[ent],Float:org[3]
+	if(host < 1 || host > g_Max || host == id)
+		return FMRES_IGNORED
+
+	pev(id,pev_origin,org)
+	org[2] += head_stack(id,host)
+	set_es(es,ES_Origin,org)
+	// frame 0 the arrow, frame 1 the leader's crown
+	set_es(es,ES_Frame,g_TagLeads[id] ? 1.0 : 0.0)
 
 	return FMRES_IGNORED
 }
@@ -528,9 +760,150 @@ public marks_PostThink(id)
 	return FMRES_IGNORED
 }
 
-// a mark goes only to a viewer its player is hostile to
+// ---- the soldiers' marks
+
+npc_mark_hide(k)
+{
+	new ent = g_NpcMark[k]
+	if(ent > 0 && pev_valid(ent) && !(pev(ent,pev_effects) & FM_EF_NODRAW))
+		set_pev(ent,pev_effects,pev(ent,pev_effects) | FM_EF_NODRAW)
+}
+
+bool:npc_body_fits(body)
+{
+	if(body <= 0 || !pev_valid(body) || pev(body,pev_deadflag) != 0 || Float:pev(body,pev_health) <= 0.0)
+		return false
+
+	new mark[12]
+	pev(body,pev_noise1,mark,11)
+
+	return equal(mark,"ms_guard") != 0
+}
+
+// arp_h9_guard_foes, "side:id,id;side:...", as one bit for each player a side shoots at
+npc_foes_read()
+{
+	g_FoeSides = 0
+	if(!p_GuardFoes)
+		p_GuardFoes = get_cvar_pointer("arp_h9_guard_foes")
+	if(!p_GuardFoes)
+		return
+
+	static text[1536],rest[1536],part[256],ids[256],idrest[256]
+	new word[12]
+	get_pcvar_string(p_GuardFoes,text,charsmax(text))
+	while(text[0] && g_FoeSides < FM_NPC_SIDES)
+	{
+		strtok(text,part,charsmax(part),rest,charsmax(rest),';',1)
+		copy(text,charsmax(text),rest)
+		new colon = contain(part,":")
+		if(colon < 1)
+			continue
+		copy(word,min(colon,11),part)
+		new s = g_FoeSides++
+		g_FoeSide[s] = str_to_num(word)
+		arrayset(g_FoeBits[s],0,sizeof(g_FoeBits[]))
+		copy(ids,charsmax(ids),part[colon + 1])
+		while(ids[0])
+		{
+			strtok(ids,word,11,idrest,charsmax(idrest),',',1)
+			copy(ids,charsmax(ids),idrest)
+			new id = str_to_num(word)
+			if(id >= 1 && id <= MAX_PLAYERS)
+				g_FoeBits[s][id >> 5] |= 1 << (id & 31)
+		}
+	}
+}
+
+bool:npc_shoots(side,viewer)
+{
+	for(new s;s < g_FoeSides;s++)
+		if(g_FoeSide[s] == side)
+			return (g_FoeBits[s][viewer >> 5] & (1 << (viewer & 31))) != 0
+
+	return false
+}
+
+// twice a second: the marks given to the soldiers that are about, and taken from those that are gone
+public npc_marks_find()
+{
+	if(!marks_on() || !get_pcvar_num(p_Npcs))
+	{
+		for(new k;k < FM_NPC_MARKS;k++)
+		{
+			g_NpcBody[k] = 0
+			npc_mark_hide(k)
+		}
+		g_FoeSides = 0
+		return
+	}
+
+	npc_foes_read()
+	for(new k;k < FM_NPC_MARKS;k++)
+		if(g_NpcBody[k] && !npc_body_fits(g_NpcBody[k]))
+		{
+			g_NpcBody[k] = 0
+			npc_mark_hide(k)
+		}
+
+	new body = -1
+	while((body = engfunc(EngFunc_FindEntityByString,body,"noise1","ms_guard")) > 0)
+	{
+		if(!npc_body_fits(body))
+			continue
+		new bool:has,free = -1
+		for(new k;k < FM_NPC_MARKS && !has;k++)
+		{
+			if(g_NpcBody[k] == body)
+				has = true
+			else if(!g_NpcBody[k] && g_NpcMark[k] && free < 0)
+				free = k
+		}
+		if(!has && free >= 0)
+			g_NpcBody[free] = body
+	}
+}
+
+// every frame: each soldier's mark over his head, hidden while he is not to be seen
+public npc_marks_frame()
+{
+	new Float:org[3],Float:height = get_pcvar_float(p_Height),Float:scale = floatclamp(get_pcvar_float(p_Scale),0.05,2.0)
+	for(new k,ent,body;k < FM_NPC_MARKS;k++)
+	{
+		body = g_NpcBody[k]
+		ent = g_NpcMark[k]
+		if(!body || ent <= 0)
+			continue
+		if(!pev_valid(body) || (pev(body,pev_effects) & FM_EF_NODRAW))
+		{
+			npc_mark_hide(k)
+			continue
+		}
+		pev(body,pev_origin,org)
+		org[2] += height
+		engfunc(EngFunc_SetOrigin,ent,org)
+		set_pev(ent,pev_scale,scale)
+		if(pev(ent,pev_effects) & FM_EF_NODRAW)
+			set_pev(ent,pev_effects,pev(ent,pev_effects) & ~FM_EF_NODRAW)
+	}
+}
+
+// a mark goes only to a viewer its player is hostile to; a soldier's only to one its side shoots at
 public marks_AddToFullPack(es,e,ent,host,hostflags,player,pSet)
 {
+	if(!player && ent > 0 && ent < sizeof g_NpcSlot && g_NpcSlot[ent])
+	{
+		new body = g_NpcBody[g_NpcSlot[ent] - 1]
+		if(!body || host < 1 || host > g_Max || !pev_valid(body) || !npc_shoots(pev(body,pev_team),host))
+		{
+			forward_return(FMV_CELL,0)
+
+			return FMRES_SUPERCEDE
+		}
+
+		return FMRES_IGNORED
+	}
+
 	if(player || ent <= 0 || ent >= sizeof g_Owner || !g_Owner[ent])
 		return FMRES_IGNORED
 

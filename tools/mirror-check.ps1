@@ -1,6 +1,9 @@
 # mirror-check.ps1 -- after a build and export: is the git working copy in step with the TSM masters?
 # Compares the compiled plugins and their sources in TSM with the copies in the git working copy, and prints one line per difference.
+# Then tools\tsm_sync.py in the git copy: every shared file git tracks, the git copy being the source of truth.
 # It changes nothing. Exit code: the number of differences (build.bat only reports it).
+# The hashes are made here, not by Get-FileHash: build.bat starts Windows PowerShell from inside pwsh, whose module path it inherits, and
+# Get-FileHash is then not found.
 param(
     [string]$Tsm = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
     [string]$Repo = 'D:\GIT Storage\ts_h9_team_elimination'
@@ -21,13 +24,24 @@ foreach ($f in Get-ChildItem "$Tsm\H9XASH\presets\official-preset*.json") { $pai
 $pairs += , @("$Tsm\havoc9.org\downloads\index.html", "$Repo\havoc9.org\downloads\index.html")
 foreach ($t in 'preset-check.mjs', 'release-check.mjs') { $pairs += , @("$Tsm\tools\$t", "$Repo\tools\$t") }
 
+# a text file's line endings do not count (git turns them over on checkout): its hash is taken without the CRs
+$textExt = '.sma', '.inc', '.cfg', '.ini', '.txt', '.json', '.mjs', '.js', '.html', '.md', '.ps1', '.py'
+function Get-Sha256([string]$path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        if ($textExt -contains [System.IO.Path]::GetExtension($path).ToLower()) { $bytes = [byte[]]($bytes | Where-Object { $_ -ne 13 }) }
+        return [System.BitConverter]::ToString($sha.ComputeHash($bytes))
+    } finally { $sha.Dispose() }
+}
+
 $diff = 0; $checked = 0
 foreach ($pair in $pairs) {
     $a = $pair[0]; $b = $pair[1]
     if (-not (Test-Path $a)) { continue }          # a plugin that is not part of this build
     $checked++
     if (-not (Test-Path $b)) { Write-Host "  [MIRROR] missing in the git copy: $b"; $diff++; continue }
-    if ((Get-FileHash $a -Algorithm SHA256).Hash -ne (Get-FileHash $b -Algorithm SHA256).Hash) {
+    if ((Get-Sha256 $a) -ne (Get-Sha256 $b)) {
         $na = (Get-Item $a).LastWriteTime.ToString('MM-dd HH:mm'); $nb = (Get-Item $b).LastWriteTime.ToString('MM-dd HH:mm')
         Write-Host "  [MIRROR] differs: $b  (master $na, git copy $nb)"
         $diff++
@@ -35,4 +49,13 @@ foreach ($pair in $pairs) {
 }
 if ($diff -eq 0) { Write-Host "  mirror check: $checked files, the git copy is in step with the masters" }
 else { Write-Host "  mirror check: $diff of $checked differ -- run the build again, or look at the lines above before committing" }
+
+# the other way: every shared file the git copy tracks, against TSM
+$sync = Join-Path $Repo 'tools\tsm_sync.py'
+if (Test-Path $sync) {
+    $py = if (Get-Command py -ErrorAction SilentlyContinue) { 'py' } else { 'python' }
+    $args = if ($py -eq 'py') { @('-3', $sync, '--tsm', $Tsm) } else { @($sync, '--tsm', $Tsm) }
+    & $py @args | ForEach-Object { Write-Host "  $_" }
+    if ($LASTEXITCODE) { $diff += $LASTEXITCODE }
+}
 exit $diff

@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2377216 bytes
-SHA256        : 91C03527C4A72E40EBC5E7A087E6D790E2E5BB85BDF611880512BD1F5E979539
+Size          : 2444800 bytes
+SHA256        : 2FCB3F094851F0CFCCB6F34F7094217E8D98B18DC04D4FA241F96DE44A40D7D2
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -113,3 +113,236 @@ History
     (charwindow.cpp) and SendHUDMsg (host\msworld.cpp). A game without the panels gets what it got before.
 
     msscript_mm.dll MD5 : 87ecfdce039dbdb3533a9156072de43b
+
+21. Apollo RP's soldiers: guards at posts and hunters (2026-12-09, after item 20)
+
+    plugin\guards.cpp (new), guards_calc.h (new), scripts\h9\soldier.script (new): Apollo RP's msscript_guard_post sets up to 64 posts
+    of up to 4 soldiers each in a side's player model, and msscript_hunt sends soldiers, unseen, after a wanted player (msscript_hunt_end
+    calls them off). Each soldier shoots the nearest foe of arp_h9_guard_foes for its side that it sees within arp_h9_guard_range
+    (its script's H9_FOE and npcatk_settarget; the script drops any other player), gives up beyond arp_h9_guard_chase and walks back,
+    fights the mutants by itself (race hguard), carries arp_h9_guard_gun (MOVETYPE_FOLLOW) and is back after arp_h9_guard_respawn
+    seconds once its post is unseen. A round that hits a player is msscript_guard_shot: arp_h9_guard_damage by TS's own damage, or
+    with arp_h9_guard_damage_mode 1 as a monster's blow. Apollo RP hears arp_h9_guard_hurt, arp_h9_guard_killed and
+    arp_h9_guard_gone. The bodies: noise1 ms_guard, team the side, iuser3 the post, iuser4 a hunter's player. The sides' models
+    (arp_h9_models_msr, _ins, _pro; arp.cfg's lines on a server's first map, before Apollo RP has its cvars) and the gun are precached as a
+    map starts, at most 6 of each list. msscript_guards shows each soldier's foes listed, near and seen; a counted round is a console line. plugin\lurkers.cpp, lurkers.h (new): the net of points,
+    its walks and the persons' eyes lent to the hunters; the floor is learned for them where the mutants do not learn it.
+    plugin\pickups.cpp: a soldier's death drops nothing and gives the killer nothing. plugin\plugin.cpp: the module's map start, end,
+    think and commands. plugin\selftest.h: guards_calc.h's checks. The server's console: msscript_guards.
+
+    msscript_mm.dll MD5 : 110bde468d5a1027b6706a764a2150ec
+
+22. Faction AI: faction soldiers with no post, and their orders (2026-12-09, after item 21)
+
+    scripts\h9\faction_soldier.script (new): soldier.script's soldier with no post: it walks about (the AI's own roaming), fights the
+    mutants by its race and a player or bot only as guards.cpp names him; its side is H9_SIDE (createnpc's first parameter, a map's
+    msscript_side, msscript_soldier; it tries the ring about the point for a spot somebody stands on). plugin\guards.cpp, FACTION AI, on Apollo RP's arp_h9_factionai (guard posts and hunters stay on
+    arp_h9_guards): every body of that script is taken up, dressed in a precached model of its side, marked as every soldier is (noise1
+    ms_guard, team the side, iuser3 -1), armed, and set on the nearest foe of its side's arp_h9_guard_foes it sees; Apollo RP hears
+    arp_h9_guard_hurt and arp_h9_guard_killed <side> <x> <y> <z> <killer> 0. The use key on one sends arp_h9_soldier_used; Apollo RP's
+    msscript_soldier_order makes it follow a player (put behind him when farther than arp_h9_factionai_follow_far or out of his sight
+    for 6 s), stay, walk about again, disengage or engage. msscript_soldier and msscript_soldiers_clear make and remove them; the cvar
+    msscript_soldiers_alive counts the living of each side. msscript_guards lists them, with where each stands. guards_calc.h: the count's text and the group's
+    places, with their checks. plugin\pickups.cpp: a map's msscript_side key; a faction soldier killed before it is taken up drops nothing either. 
+
+    msscript_mm.dll MD5 : ab8e3cd725bf3a3c44afb13030207822
+
+23. Faction AI review fixes, the soldiers' plaque, Martial Arts on roleplay maps (2026-12-09, after item 22)
+
+    plugin\guards.cpp: msscript_hunt answers for every hunter Apollo RP asked for: one it does not make (no room, no unseen floor, the
+    soldiers off, a cap) is told gone at once (arp_h9_guard_gone), and hunters removed when arp_h9_guards goes to 0 are told gone, so a
+    wave can always be beaten. A dead guard waiting to come back, and a soldier walking off, ask whether anybody sees it once a second,
+    not every step. The cvars are looked up once each. The soldiers' scripts, models and gun are not precached when Apollo RP has both
+    arp_h9_guards and arp_h9_factionai at 0. A player who leaves is nobody's attacker any more (plugin.cpp's ClientDisconnect). Every
+    soldier carries its side's name in netname and its most health in max_health, for Apollo RP's look-at plaque.
+    plugin\martial.cpp: the Martial Arts level unlocks the bare hands' moves on roleplay maps too (Apollo RP's characters are the
+    adventure's), not on adventure maps alone.
+    plugin\guards.cpp, scripts\h9\soldier.script: a soldier carries its side's loadout (msscript_soldier_weapons_msr, _ins, _pro, else the
+    bots' tsrp_roambots_msr_weapons and _insurgent_weapons), each weapon with TS's model, sound and damage (arp_h9_guard_damage is the
+    AK-47's round), its own burst and stance (one-handed, two-handed, a pair); the models and sounds are precached as the map starts. A near
+    blow of a player's bare hands or blade knocks the weapon away now and then (msscript_soldier_disarm, 35 percent): a ts_groundweapon
+    lies there for two minutes or until taken, the soldier takes the next, and with none left it punches (msscript_guard_shot's third
+    word). It looks ahead (the first blend 128), not at the floor. plugin\pickups.cpp: a kill's special and heavy ammo goes into the
+    body, to be searched for, off an adventure map; thrown up from it only when the body cannot hold it.
+    Each gun carries its TS magazine times one plus the loadout's spare magazines; the script tells each burst (msscript_soldier_fired),
+    and a soldier out of rounds puts the gun away and takes the next: the rifle, the pistol, a blade (msscript_soldier_melee, 25 the
+    combat knife), its fists; a blade strikes with knife1 or katana1 by TS's damage. plugin\civilians.cpp (new), scripts\h9\civilian.script
+    (new): Apollo RP's arp_h9_civilians citizens on foot walk the map's roam spots (tsrp_roamspots_<map>.cfg) in the Proletarians'
+    models, stop, talk when two meet, run from a blow, a hostile monster or a shot near them, come where nobody sees them; hurting
+    one angers the Proletarians' soldiers (arp_h9_guard_hurt 3); killing one is arp_h9_civilian_killed <x> <y> <z> <killer>, which Apollo RP
+    takes as a Proletarian bot's death (the town holder's bounty, an innocent for its members); they drop nothing.
+    msscript_civilians lists them.
+
+    msscript_mm.dll MD5 : ce805652de2f69875a575fb954734aef
+
+24. Rolled gear in the bodies, and what a salesman pays for it (2026-12-09, after item 23)
+
+    src\monsters\stores.h, stores.cpp: a store's entry keeps a rolled copy's roll and state (its wear and attachments); a rolled copy is an
+    entry of its own (MSStore_AddRolled) and is never added to another. plugin\chests.cpp: a body holds rolled gear (MSBodies_AddRolled);
+    the search window gives it as it is, with its grade, perks and condition (in Apollo RP's window its cell shows them: its key has the
+    roll and the state); a body that goes before its time leaves it on the ground as it is. plugin\pickups.cpp: the rolled piece a kill
+    has (now and then off an adventure map, a strike boss's on one) goes into the killed monster's body, to be searched for, and onto the
+    ground only when the body cannot hold it. plugin\salecalc.h (new), gearshare.cpp: msscript_gear_worth "key" answers what a piece of
+    gear is worth against the plain item, in thousandths: its rating's factor (1 + (rating - 80) / 160, from 0.6 to 2.2) times its
+    condition's (1 as new, a fifth broken); Apollo RP's salesmen (ARP_NPCs) pay a weapon's price times it, then their own price. The
+    checks are in the self test (selftest.h).
+
+    msscript_mm.dll MD5 : 801d6312bff8012d290fcd22a1bd0c86
+
+25. Instanced or shared boss loot (2026-12-09, after item 24)
+
+    plugin\pickups.cpp, chests.cpp, src\monsters\stores.h, stores.cpp: msscript_boss_loot (default 1) decides a strike boss's gear. 1
+    instanced: the final boss's pieces (one for each player, rated for that player) lie in its body each its player's alone, and the
+    mini-boss's piece is its killer's. A store entry and a piece on the ground carry their owner's userid: another player sees the cell
+    empty in the search window (msscript's and Apollo RP's), is refused it ("That is another player's"), takes nothing of it with all,
+    and does not pick it up off the ground (a body that went before its time leaves it there, still its owner's). A piece whose owner
+    left the server is anyone's. 0 shared: anyone takes any piece. A kill's occasional rolled piece off an adventure map is anyone's
+    either way.
+
+    msscript_mm.dll MD5 : 4462da78c58c1d4cd4e001d7647621ba
+
+26. Citizens on the plaque, a citizen's killer, exits that always move (2026-12-10, after item 25)
+
+    plugin\civilians.cpp: a citizen carries the name Citizen (netname) and its most health (max_health) for Apollo RP's plaque (ARP_Core
+    H9_PlaqueCitizen: health, Role: Laborer, the Proletarians); its death is a player's only when his was the killing blow (the last to
+    strike it, or what he threw): one he grazed and something else killed later is nobody's. plugin\travel.cpp: a shut exit's columns
+    of the beam sprite move as an open one's do, dimmer, with no light on the floor and no hum. The msscript_mm.dll beside this note is
+    this build.
+
+    msscript_mm.dll MD5 : 2573364525baf0e6075b0e2699f00907
+
+27. Take all on a monster's body, and soldiers that fight back while they hold fire (2026-12-10, after item 26)
+
+    plugin\chests.cpp: "h9inv s all" in a body's or chest's search window takes every piece the player may take that fits (another player's
+    boss loot stays) and the credits; the window's OPEN flags say Take all is known (8). plugin\guards.cpp: a free soldier that holds its fire
+    fights back, with arp_h9_factionai_defend 1, at a foe of its side who hurt it or hurt the player who told it to hold, for GD_STRUCK
+    seconds (its script's H9_HOLDFIRE off while it does). The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : (superseded by item 28)
+
+28. Citizens and soldiers keep their footing, spread over the towns, and patrol the town their side holds (2026-12-10, after item 27)
+
+    monsters/msmonsterserver.cpp: MoveExecute asks g_pfnMSMonsterFooting before each step. plugin/guards.cpp: Footing refuses, for
+    ms_guard and ms_civ bodies (arp_h9_npc_footing 1), a step that lands in water over the knees or over a drop of more than 72 units;
+    msscript_patrol <town> <side> <xyz> <box> and msscript_patrol_end <town>, msscript_patrols_alive. plugin/civilians.cpp: wet spots
+    skipped, the town with the fewest citizens first (arp_h9_npc_spread 1), walks along the mutant net. plugin/lurkers.cpp and .h:
+    MSLurk_WayPoint. Item 27's changes are in it too. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : (superseded by item 29)
+
+29. A player comes in as soon as his character is in (2026-12-10, after item 28)
+
+    plugin/spawngate.cpp: when the hold for a character is released and arp_h9_autospawn is on, the player is spawned (H9Go "aboard",
+    then respawn, every half second for up to 40 s) unless the character window is up or the round waits (reTS GetAward 1).
+    plugin/charwindow.cpp: MSCharWin_Up. Items 27 and 28 are in it too. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : (superseded by item 30)
+
+30. A dead body is hit where it lies (2026-12-10, after item 29)
+
+    plugin/chests.cpp: FitBody, with msscript_body_hitbox 1 (the default): a solid dead body's box is fitted over where its bones lie
+    (the corpse's points, read as for searching), low and with a margin, so shots and gore reach a body its death animation threw from
+    its origin. Items 27 to 29 are in it too.
+
+    msscript_mm.dll MD5 : f2c9fa24e28dee7194ece3f84ce0b20b
+
+31. Tiles move inside a body's or a chest's window (2026-12-10, after item 30)
+
+    plugin/chests.cpp: "h9inv s move <from> <to>" and the search OPEN flag 16 (SEARCH_FLAG_MOVE), which tells the inventory window
+    the server knows it. A stack dragged onto an empty cell goes there, onto the same plain kind (no roll, same state and owner) it
+    joins it, onto anything else the two trade places; another player's boss piece (msscript_boss_loot 1) neither moves nor is moved
+    onto. The store's entry list grows with empty entries up to the target cell. Item 30 is in it too. Not seen in a game.
+
+    msscript_mm.dll MD5 : d244f6afba7a8413408bc46e26fbeaba
+
+32. The character screen shows the uniform worn (2026-12-10, after item 31)
+
+    plugin/charwindow.cpp UniformOf: the figure of the character being played wears the Apollo RP uniform he wears, or keeps to
+    put on again (ARP_Uniforms answers arp_h9_uniform_of <player> in msscript_uniform_got; a player model name, letters, digits,
+    - and _ only), in place of the class's look. Without that plugin, or with arp_h9_uniforms 0, the figure is as before. The other
+    characters' figures are as before. Item 31 is in it too. Not seen in a game.
+
+    msscript_mm.dll MD5 : 221f5a3193c4b7172c4c9d7b41da31d3
+
+33. Apollo RP is told of a mutant's death (2026-12-10, after item 32)
+
+    plugin/pickups.cpp ReportMutantKill, at the start of MonsterDied on every map: a player killed a monster that is an enemy of
+    players (IRelationship, botfoes.cpp's rule) and not one of Apollo RP's soldiers; Apollo RP's ranks (ARP_H9Ranks) are told
+    "arp_h9_mutant_killed <player> <kind>", kind 0 a monster, 1 a mini-boss or a boss-sized monster (MSStrike_BossKind 0,
+    MSAmmo_KindOf 2), 2 the final boss, for which every player in play is told. Nothing where arp_h9_ranks_mutant is not there.
+    Items 31 and 32 are in it too. The msscript_mm.dll beside this note is this build. Not seen in a game.
+
+    msscript_mm.dll MD5 : 23081bf6351f64f76ee77b94b7b08a88
+
+34. A gun's attachments are its item's (2026-12-10, after item 33)
+
+    plugin/equip.cpp: what is mounted on a gun of the slots (inventory.h MSSTATE_ATTACH) follows the game's weapon: AttachThink, four
+    times a second for a living player, reads each given weapon's attachments (reTS WeaponState) and turns its item when they differ
+    (MSGear_Turn where Apollo RP keeps the items, else the cell in place), so /attachment (h9_attachments) is no longer undone at the
+    next give; TakeGear and TakeTSWeapon keep what the weapon had as it leaves the hands, written at the next KeepThink (before
+    GearThink: a take may be inside an inventory change of Apollo RP's). A pair's two items: what is put on the pair goes onto both,
+    what is taken off leaves both. What TS mounts by itself (MSEquip_Builtin: MP5SD and Ruger silencer, AUG, Barrett and laser rifle
+    scope) never goes into an item, also not for a gun off the ground (AdoptThink) or one of Apollo RP's made gear (gearshare.cpp
+    Cmd_Gun). plugin/invwindow.cpp, the adventure's own window: the CATALOG entry's flags byte carries a rolled gun's attachments
+    (bits 0 to 3), the DESC begins with MSState_Text ("Condition 80%. With silencer, scope. "), and a cell whose state changes is sent
+    again. Item 33 is in it too. The msscript_mm.dll beside this note is this build. Not seen in a game.
+
+    msscript_mm.dll MD5 : 246b84e3fb539291cce0a55b76f9733b
+
+35. A cloaked player is no target (2026-12-10, after item 34)
+
+    plugin\cloaksight.cpp (new), host\mshost.h, monsters\npcscript.cpp, plugin\guards.cpp, plugin\lurkers.cpp, plugin\plugin.cpp: a player
+    with the cloak's look (Apollo RP's cloaking device or a Recon's .cloak: render mode kRenderTransTexture in 40 120 255, the sign of
+    include\ApolloRP_H9Cloak.inc) is passed over by a monster's sight, is no foe of a guard, is no quarry of the town's mutants, and hunters
+    sent after him drop him and stand while he is cloaked; twice a second any monster whose NPCATK_TARGET is a cloaked player gets
+    npcatk_clear_targets. msscript_cloak_unseen 0 (default 1) leaves him seen as anybody else. What sees a place for a monster to come
+    where nobody looks still counts him. node build.mjs check: 0 errors on the five files. Item 34 is in it too. The msscript_mm.dll beside
+    this note is this build. Not seen in a game.
+
+    msscript_mm.dll MD5 : b1d2640f99bb33852c9982c31a7f811a
+
+36. A monster whose spawn removed it is not used (2026-12-10, after item 35)
+
+    host\world.cpp MSHost_SpawnMonster: CMSMonster::Spawn removes the monster when its script is missing (and after a precache), and
+    REMOVE_ENTITY is done at once by Xash: the edict is freed (its flags cleared, so FL_KILLME is not on it) and the monster object is
+    deleted with it (MSHost_EntityFreed). MSHost_SpawnMonster tells that by the edict being free or its serial number moved on, and
+    answers NULL. Before this a monster whose script was missing came back as the deleted object, and its caller used it: the server
+    crashed (address 524F5252, the text of a string in the freed memory) after "SV_SetModel: invalid entity freed", in civilians.cpp
+    Spawn (MSCivilians_Think) or guards.cpp Dress (Cmd_Patrol, Cmd_Soldier, the guards' Spawn), on a server without
+    msscript\scripts\h9\civilian.script, soldier.script and faction_soldier.script. Builds up to item 35 have it, 1.72's too. Item 35 is
+    in it too. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : 952955388f7beb2f13fb469591c2d35f
+
+37. The character screen shows each character as it was dressed when it was left (2026-12-10, after item 36)
+
+    Item 32 dressed only the figure of the character being played, and only in an Apollo RP uniform: after a logoff no character is
+    in play, so every figure wore its class's or gender's look (charwindow.cpp SendScreen, LookModel), and nothing anywhere kept the
+    model a character wore. Now: plugin\looks.h (new, no engine: the rules, checked by msharness --selftest), plugin\charwindow.cpp
+    LookThink: once a second, a player who has been in the world with his character, alive, for 10 s, not a mech's pilot (pev model
+    mech_*, or a mech_ model key) and with no Apollo RP uniform kept for him that is not on him yet (arp_h9_uniform_of), has the model
+    he wears kept as the character's look (quest H9LOOK, character.cpp MSChar_SetLook), saved with the character. The faction's forced
+    model, a uniform, custom clothing, a player-made faction's model, an admin's model and the adventure's look are all that model.
+    A slot's figure wears its kept look (MSChar_SlotInfo reads it from the file); the one being played wears the uniform he wears or
+    keeps, then the model he wears, then the kept look. Central characters: the part's file p<player>.txt has a line "look <model>"
+    after "end" (ARP_H9Central.sma reads it into the summary's "look", h9web arp.js keeps it, and the list hands it back as the 11th
+    argument of msscript_central_slot, central.cpp). Without a kept look the figure is as before. harness\harness.cpp: stand-ins for
+    MSNote_Banner and MSHost_Cloaked, so the harness links again. Item 36 is in it too. Not seen in a game.
+
+    msscript_mm.dll MD5 : d480e1538a62f7e2fccaa28012d8eff5
+
+38. What is equipped stays equipped (2026-12-11, after item 37)
+
+    plugin\equip.cpp SaveThink: a change of what a character has equipped (the weapon slots and the armour worn, by place, kind and roll:
+    character\inventory.cpp MSInv_EquipSig; wear does not count) is saved two seconds after it: the character's own file
+    (MSHost_CharacterSave) and, for a character joined to Apollo RP's one inventory, arp_h9_gear_save (plugin\gearshare.cpp MSGear_SaveNow),
+    which has Apollo RP save the character, a central character's adventure part going to the central database with that save. Before,
+    an item equipped in the last two minutes (the character's file) or 30 seconds (Apollo RP, and with it a central character's part) was
+    unequipped again after a map change, a rejoin or a restart; ARP_H9Central does not read the adventure part at a map's end. And:
+    character\inventory.cpp MSInv_DropShared (a central character loaded before Apollo RP's gear is on there, or a map without it) keeps
+    what was equipped among the items it takes out in the quest H9EQUIP (saved with the character), and gearshare.cpp's join (Cmd_End)
+    equips them again when the items are back, then clears it. harness\harness.cpp --persisttest and test\persist.mjs (new): 38 of 38
+    pass (the signature, the character's file, moved and tidied, a central part written and loaded, a load without the items and the
+    record through a save). test\hitmath.mjs: 154 of 154 pass. Not seen in a game.
+
+    msscript_mm.dll MD5 : 2fbeffb109d6ab30ad1c365e90b1e275

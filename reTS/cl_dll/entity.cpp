@@ -20,6 +20,7 @@
 #include "h9_rallycar.h" // H9RallyCar_AddEntity (rally mode: a player that is a car, its tilt and wheels)
 #include "h9_body.h" // H9Body_CreateEntities, H9Body_IsBody (the first-person body, cl_h9_body)
 #include "h9_gore.h" // H9Gore_CreateEntities, H9Gore_IsLimb, H9Gore_NotePlayer (cl_h9_gore)
+#include "h9_npcgait.h" // H9NpcGait_NoteEntity (cl_h9_npc_gait)
 #include "ms/ms_charsel.h" // MSCharSel_CreateEntities (the character screen's figures)
 
 #include "particleman.h"
@@ -78,6 +79,7 @@ int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* model
 	H9ChatBubble_NoteEntity(ent, modelname);
 	H9RaceFx_NoteEntity(ent, modelname);
 	H9RallyCar_AddEntity(type, ent); // H9 rally mode: a player that is a car (its box says so)
+	H9NpcGait_NoteEntity(ent);       // H9: a weapon that follows a creature: it walks holding it (h9_npcgait.cpp)
 
 	switch (type)
 	{

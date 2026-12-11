@@ -13,6 +13,7 @@ struct Around
 {
 	bool open = false;        // the sky is over it
 	float snow = 0, rain = 0; // 0 to 1
+	float sand = 0;           // a sandstorm, 0 to 1
 	float temp = 0;           // degrees Celsius outside
 	float speed = 0;          // units a second
 };
@@ -26,7 +27,7 @@ inline float Near(float now, float gain, float loss, float dt)
 
 struct Cover
 {
-	float snow = 0, water = 0; // 0 to 1
+	float snow = 0, water = 0, sand = 0; // 0 to 1
 
 	static float Gain(const Around& a) { return a.open ? a.snow * 0.045f : 0.0f; }
 	static float Shake(const Around& a) { return 0.015f * Smooth(20, 120, a.speed) + 0.22f * Smooth(120, 300, a.speed); }
@@ -42,6 +43,8 @@ struct Cover
 		snow = Near(snow, Gain(a), shake + melt, dt);
 		const float lost = 0.5f * (was + snow) * dt;
 		water = Clamp(Near(water, a.open ? a.rain * 0.16f : 0.0f, (a.open ? 0.012f : 0.025f) + 0.01f * Smooth(120, 300, a.speed), dt) + fminf(lost * melt, was) * 0.5f, 0, 1);
+		// sand: settles in a sandstorm out in the open, shaken off by moving as snow is, washed off by rain, slowly gone indoors
+		sand = Clamp(Near(sand, a.open ? a.sand * 0.035f : 0.0f, shake + (a.open ? 0.004f + a.rain * 0.3f : 0.02f), dt), 0, 1);
 		return fminf(lost * shake, 1.0f);
 	}
 
@@ -50,11 +53,17 @@ struct Cover
 	{
 		const float off = snow * part;
 		snow -= off;
+		sand -= sand * part;
 		return off;
 	}
 
 	// How the renderer takes it (gl_nrground.c, R_BodyCover).
-	float Pack(float most) const { return floorf(Clamp(snow * most, 0, 1) * 255.0f + 0.5f) + 256.0f * floorf(Clamp(water, 0, 1) * 255.0f + 0.5f); }
+	// snow + 256 * water + 65536 * sand, each a whole number up to 255 (a float holds every whole number to 2^24)
+	float Pack(float most) const
+	{
+		return floorf(Clamp(snow * most, 0, 1) * 255.0f + 0.5f) + 256.0f * floorf(Clamp(water, 0, 1) * 255.0f + 0.5f) +
+			   65536.0f * floorf(Clamp(sand * most, 0, 1) * 255.0f + 0.5f);
+	}
 };
 
 // One body as this game sees it.

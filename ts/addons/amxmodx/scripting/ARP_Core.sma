@@ -159,6 +159,9 @@ new p_Welcome[3]
 new p_HoverMessage
 new p_H9ItemHover	// H9: arp_h9_itemhover, 1 gives the look-at line of a dropped item (GetMsg), 0 none
 new p_Toast	// H9: arp_h9_toast, 0 chat as stock, 1 [ARP] chat lines as popups over the crosshair, 2 both (H9_Toast)
+new p_H9NpcReach	// H9: arp_h9_npc_reach, how far the use key reaches any NPC over a counter (0: stock ARP's 100, or what its plugin wrote)
+new p_H9ZoneFace	// H9: arp_h9_zone_face, the half-angle in degrees within which a player must face a terminal without a body (a zone NPC) to be told of it and to use it; 0 is stock ARP: any way he faces
+new p_H9ZoneHint	// H9: arp_h9_zone_hint, 1 names a terminal without a body (a zone NPC) only within the use key's reach, 0 is stock ARP: wherever one is in sight
 new p_H9Plaque	// H9: arp_h9_plaque, 1 says what a property door, an NPC and a player is when it is looked at (GetMsg, H9_Plaque*), 0 is stock ARP's text
 new p_H9Teamplay	// H9: arp_teamplay, 1 asks for team play on a roleplay map: TS's team rules, three teams, a player's team from his job (H9_TeamsPrecache, ARP_TS)
 new p_H9TeamplayOn	// H9: arp_teamplay_on, set by ARP_TS: 1 while TS reports ARP's three teams on this map (H9_TeamsLive)
@@ -255,6 +258,8 @@ new Float:g_PlaqueAt[MAX_PLAYERS + 1]
 
 new g_Time
 new p_H9Payday                 // H9: arp_h9_payday, minutes from one payday to the next; 0 is stock ARP, every 60th pass of ShowHud
+new p_H9PayClock               // H9: arp_h9_payday_clock 1, paydays on the real clock (UTC), the same moment on every server
+new g_H9PayMinute              // H9: the clock's last minute counted (minutes since 1970, UTC)
 new g_H9PayLeft                // H9: minutes to the next payday
 new Float:g_H9PayNext          // H9: when the minute that runs is over
 new g_H9Earned[MAX_PLAYERS + 1] // H9: what a character has earned since the last payday
@@ -1092,6 +1097,9 @@ public plugin_precache()
 	p_AuxType = register_cvar("arp_hud4_type","1")
 	p_Performance = register_cvar("arp_performance","100")
 	p_H9Payday = register_cvar("arp_h9_payday","0")
+	// arp_h9_payday_clock 1: paydays fall on the real clock, every arp_h9_payday minutes counted from midnight UTC, so every server pays at
+	// the same moment and a player who moves between servers or maps keeps the same countdown; 0: each server counts on its own
+	p_H9PayClock = register_cvar("arp_h9_payday_clock","0")
 	new H9Left[8]
 	get_localinfo("h9_payleft",H9Left,7)
 	g_H9PayLeft = str_to_num(H9Left) // the map before this one had so many minutes left
@@ -1121,6 +1129,10 @@ public plugin_precache()
 	// (from the access letters), whether it is locked and whether the player may use it. A game that draws the HUD as panels (arp_hud4_type 2) gets a plaque
 	// panel, every other game the text with an Affiliation line. 0 is stock ARP's text.
 	p_H9Plaque = register_cvar("arp_h9_plaque","1")
+	p_H9ZoneHint = register_cvar("arp_h9_zone_hint","0")
+	p_H9ZoneFace = register_cvar("arp_h9_zone_face","0")
+	// H9: the use key reaches an NPC (a salesman behind his counter) this far, or as far as its own plugin wrote (fuser4), whichever is more; 0: stock ARP
+	p_H9NpcReach = register_cvar("arp_h9_npc_reach","0")
 	p_H9PlaqueLevel = register_cvar("arp_h9_plaque_level","0")
 	register_srvcmd("arp_h9_level","H9_CmdLevel")
 	// H9: 1 sends the HUD as a panel to the games that draw it, 0 sends everyone the text HUD; the seconds before a HUD that
@@ -1400,7 +1412,7 @@ bool:H9_AdventureMap()
 // H9: what of Apollo RP plays on an adventure map: the character with his wallet, bank and items, the inventory, trading, cuffs, the ships, /menu and the salesmen and bank terminals of the map's npcs.ini. Every other ARP plugin is
 // paused as H9_StandDown does it. The adventure plugin (msscript) has the levels, the gear, the weapons, the models and the death there.
 new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx",
-	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx"}
+	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx"}
 
 H9_AdventureStart()
 {
@@ -3066,7 +3078,7 @@ public client_PreThink(id)
 
 	static Classname[33],Data[3]
 
-	// H9: an NPC behind a counter is reached from further away: its plugin wrote how far into fuser4
+	// H9: an NPC behind a counter is reached from further away: arp_h9_npc_reach for any, or how far its plugin wrote into fuser4
 	if(!Index && entity_get_int(id,EV_INT_button) & IN_USE && !(entity_get_int(id,EV_INT_oldbuttons) & IN_USE))
 	{
 		get_user_aiming(id,Index,Body,400)
@@ -3076,7 +3088,7 @@ public client_PreThink(id)
 		else
 		{
 			entity_get_string(Index,EV_SZ_classname,Classname,32)
-			if(!equal(Classname,g_NpcClassname) || get_entity_distance(id,Index) > floatround(entity_get_float(Index,EV_FL_fuser4)))
+			if(!equal(Classname,g_NpcClassname) || get_entity_distance(id,Index) > max(floatround(entity_get_float(Index,EV_FL_fuser4)),get_pcvar_num(p_H9NpcReach)))
 				Index = 0
 		}
 	}
@@ -3164,7 +3176,7 @@ public client_PreThink(id)
 		Index = 0
 		while((Index = find_ent_by_class(Index,g_NpcZoneClassname)))
 		{
-			if(get_entity_distance(id,Index) > 100 || !fm_is_ent_visible(id,Index))
+			if(get_entity_distance(id,Index) > 100 || !fm_is_ent_visible(id,Index) || !H9_FacesZone(id,Index))
 				continue
 			
 			new Plugin = entity_get_int(Index,EV_INT_iuser3),Handler[32]
@@ -3715,6 +3727,73 @@ H9_SalesmanShop(Index)
 	return Index
 }
 
+// H9: whether an entity is a living faction soldier or guard of msscript (guards.cpp marks its noise1 ms_guard, its team is its side)
+H9_IsSoldier(Index)
+{
+	static Mark[10]
+	entity_get_string(Index,EV_SZ_noise1,Mark,9)
+
+	return equal(Mark,"ms_guard") && entity_get_float(Index,EV_FL_health) > 0.0
+}
+
+// H9: whether an entity is one of msscript's living citizens on foot (civilians.cpp marks its noise1 ms_civ)
+H9_IsCitizen(Index)
+{
+	static Mark[10]
+	entity_get_string(Index,EV_SZ_noise1,Mark,9)
+
+	return equal(Mark,"ms_civ") && entity_get_float(Index,EV_FL_health) > 0.0
+}
+
+// A citizen: his name, his health of its most, his role (a laborer) and his affiliation (the Proletarians)
+H9_PlaqueCitizen(Index)
+{
+	static Name[33],Affil[96]
+	entity_get_string(Index,EV_SZ_netname,Name,32)
+	if(!Name[0])
+		copy(Name,32,"Citizen")
+
+	new Health = floatround(entity_get_float(Index,EV_FL_health),floatround_ceil)
+	new Most = max(floatround(entity_get_float(Index,EV_FL_max_health),floatround_ceil),Health)
+
+	g_PlaqueNum = 0
+	H9_PlaqueAdd(HUDK_PLAQUE,"%s",Name)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Health: %d / %d",Health,Most)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Role: Laborer")
+	H9_TeamAffiliation(ARP_H9_TEAM_PROLETARIAN,Affil,95)
+	H9_PlaqueAdd(HUDK_PLAQUE_TAG,"Affiliation: %s",Affil)
+}
+
+// A soldier: its name, its health of its most, what it does (a guard at a post, a hunter, a soldier) and its side
+H9_PlaqueSoldier(Index)
+{
+	static Name[33],Affil[96]
+	entity_get_string(Index,EV_SZ_netname,Name,32)
+	if(!Name[0])
+		copy(Name,32,"Soldier")
+
+	new Health = floatround(entity_get_float(Index,EV_FL_health),floatround_ceil)
+	new Most = floatround(entity_get_float(Index,EV_FL_max_health),floatround_ceil)
+	if(Most < Health)
+		Most = Health
+
+	g_PlaqueNum = 0
+	H9_PlaqueAdd(HUDK_PLAQUE,"%s",Name)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Health: %d / %d",Health,Most)
+
+	new Post = entity_get_int(Index,EV_INT_iuser3)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Role: %s",Post > 0 ? "Guard" : (entity_get_int(Index,EV_INT_iuser4) > 0 ? "Hunter" : "Soldier"))
+
+	new Side = entity_get_int(Index,EV_INT_team)
+	if(Side <= ARP_H9_SIDE_BASE || !H9_FactionTitle(Side - ARP_H9_SIDE_BASE,Affil,95))
+		H9_TeamAffiliation(Side,Affil,95)
+	H9_PlaqueAdd(HUDK_PLAQUE_TAG,"Affiliation: %s",Affil)
+
+	// a soldier of the faction AI (no post) takes orders from its own side's people (ARP_H9Guards)
+	if(Post < 0)
+		H9_PlaqueAdd(HUDK_PLAQUE_HINT,"Press use (default e) to give orders")
+}
+
 // H9: whether an entity is an NPC of an adventure story that talks (msscript's quests.cpp marks its noise1 ms_talk)
 H9_IsStoryNpc(Index)
 {
@@ -3816,6 +3895,15 @@ H9_PlaquePlayer(Viewer,Index)
 	// in a disguise too: it is the player's own
 	if(g_H9Level[Index] >= 0 && get_pcvar_num(p_H9PlaqueLevel))
 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Level: %d %s",g_H9Level[Index],g_H9LevelTitle[Index])
+
+	// a medic (a job with the medical letter) sees how he is: his health, and whether he needs healing
+	if(Viewer != Index && (g_Access[Viewer] & H9_AccessMask(g_MedicalAccessCvar)) && is_user_alive(Index))
+	{
+		new Health = get_user_health(Index)
+		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Health: %d / 100",Health)
+		if(Health < 100)
+			H9_PlaqueAdd(HUDK_PLAQUE_WARN,"Needs healing")
+	}
 
 	if(Cover)
 		H9_TeamAffiliation(Cover,Affil,95)
@@ -4352,7 +4440,8 @@ GetMsg(id,Index)
 	new Ent
 	while((Ent = find_ent_by_class(Ent,g_NpcZoneClassname)))
 	{
-		if(!get_entity_distance(id,Ent) || !fm_is_ent_visible(id,Ent))
+		// H9: arp_h9_zone_hint 1: within the reach of the use key (100 units, as the use loop has it), not anywhere in sight
+		if(!get_entity_distance(id,Ent) || (get_pcvar_num(p_H9ZoneHint) && get_entity_distance(id,Ent) > 100) || !fm_is_ent_visible(id,Ent) || !H9_FacesZone(id,Ent))
 			continue
 		
 		entity_get_string(Ent,EV_SZ_noise1,Name,32)
@@ -4416,6 +4505,41 @@ GetMsg(id,Index)
 			format(Message,127,"%s^nPress use (default e) to talk",Name)
 
 			UTIL_ARP_ClientPrint(id,"%s",Message)
+		}
+	}
+	// H9: a citizen on foot of msscript: as a soldier is shown
+	else if(H9_IsCitizen(Index))
+	{
+		if(Panel)
+		{
+			H9_PlaqueCitizen(Index)
+			H9_PlaqueSend(id)
+
+			g_PlaqueKey[id] = Index
+			g_PlaqueAt[id] = get_gametime()
+		}
+		else
+		{
+			entity_get_string(Index,EV_SZ_netname,Name,32)
+			UTIL_ARP_ClientPrint(id,"%s^nRole: Laborer^nHealth: %d",Name[0] ? Name : "Citizen",floatround(entity_get_float(Index,EV_FL_health),floatround_ceil))
+		}
+	}
+	// H9: a faction soldier or guard of msscript, as a player is shown, with its health
+	else if(H9_IsSoldier(Index))
+	{
+		if(Panel)
+		{
+			H9_PlaqueSoldier(Index)
+			H9_PlaqueSend(id)
+
+			g_PlaqueKey[id] = Index
+			g_PlaqueAt[id] = get_gametime()
+		}
+		else
+		{
+			entity_get_string(Index,EV_SZ_netname,Name,32)
+			UTIL_ARP_ClientPrint(id,"%s^nHealth: %d / %d",Name[0] ? Name : "Soldier",floatround(entity_get_float(Index,EV_FL_health),floatround_ceil),
+				max(floatround(entity_get_float(Index,EV_FL_max_health),floatround_ceil),floatround(entity_get_float(Index,EV_FL_health),floatround_ceil)))
 		}
 	}
 	else if(equali(Classname,"func_door") || equali(Classname,"func_door_rotating"))
@@ -6793,7 +6917,7 @@ public _ARP_AddHudItemKind(Plugin,Params)
 		return UTIL_ARP_ThrowError(AMX_ERR_NATIVE,0,g_Query,Plugin)
 	}
 
-	if(Kind < HUDK_EXTRA || (Kind > HUDK_NEED && (Kind < HUDK_WANTED_MSR || Kind > HUDK_WANTED_FAC)))
+	if(Kind < HUDK_EXTRA || (Kind > HUDK_NEED && (Kind < HUDK_WANTED_MSR || Kind > HUDK_MECH_BAR)))
 		Kind = HUDK_EXTRA
 
 	vdformat(g_Query,4095,5,6)
@@ -8484,6 +8608,22 @@ public H9_PayOut(id)
 // H9: a minute of arp_h9_payday's clock is over: 1, and 2 when it was the last one before a payday
 H9_PayClock(Minutes)
 {
+	// arp_h9_payday_clock 1: the real clock's minutes; a payday where the minutes since 1970 (UTC) divide by arp_h9_payday
+	if(get_pcvar_num(p_H9PayClock))
+	{
+		new Minute = get_systime() / 60
+		g_H9PayLeft = Minutes - (Minute % Minutes)
+		if(!g_H9PayMinute || Minute < g_H9PayMinute || Minute - g_H9PayMinute > 5)
+		{
+			g_H9PayMinute = Minute
+			return 0
+		}
+		if(Minute == g_H9PayMinute)
+			return 0
+		g_H9PayMinute = Minute
+		return Minute % Minutes == 0 ? 2 : 1
+	}
+
 	new Float:Now = get_gametime()
 	// no minute runs yet on this map, or the clock has stood still (arp_h9_payday was 0): a whole minute from now
 	if(g_H9PayNext <= 0.0 || Now > g_H9PayNext + 60.0)
@@ -9646,4 +9786,28 @@ stock bool:fm_is_ent_visible(index, entity, ignoremonsters = 0)
         return true
 
     return false
+}
+
+// H9: arp_h9_zone_face: whether the player faces a terminal without a body (a zone NPC) within that many degrees of where he looks, so a terminal
+// that is near and in sight through a doorway behind or beside him (a ship's engine room) is neither named nor used. 0: always (stock ARP).
+bool:H9_FacesZone(id,ent)
+{
+	new Float:deg = get_pcvar_float(p_H9ZoneFace)
+	if(deg <= 0.0 || deg >= 180.0)
+		return true
+
+	new Float:eye[3],Float:ofs[3],Float:to[3],Float:ang[3],Float:fwd[3]
+	pev(id,pev_origin,eye)
+	pev(id,pev_view_ofs,ofs)
+	pev(ent,pev_origin,to)
+	for(new i;i < 3;i++)
+		to[i] -= eye[i] + ofs[i]
+
+	new Float:len = floatsqroot(to[0] * to[0] + to[1] * to[1] + to[2] * to[2])
+	if(len < 1.0)
+		return true
+
+	pev(id,pev_v_angle,ang)
+	angle_vector(ang,ANGLEVECTOR_FORWARD,fwd)
+	return (fwd[0] * to[0] + fwd[1] * to[1] + fwd[2] * to[2]) / len >= floatcos(deg,degrees)
 }

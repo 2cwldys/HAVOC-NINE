@@ -359,3 +359,10 @@ OWNER'S CHECKS for the menu (in a game, in order; a client.dll with it, and the 
  10. Forged or late: a menu that is up, and the other player is cuffed by somebody else: within half a second the rows change (Free, Search); a click on a row that is gone is refused with a note and does
      nothing. What a wrong result looks like: a Cuff that cuffs somebody else than the player named in the heading; a row that stays on after its switch went off; E that opens the menu for a bot's press,
      or a menu on the player who is invited and presses E to accept; a cursor left up after the menu closed (press ESC: it must go); the inventory window not answering to the mouse after the menu closed.
+
+8. THE STRIP OF MINIMIZED WINDOWS
+----------------------------------
+While an ARP window or menu is minimized (its "_", or the command h9_minimize; docs\H9_VGUI.txt, 10), the inventory window has a
+strip of buttons under it, one for each with its title, oldest first; over the window instead where the screen ends below it. A
+press on one restores that window where it was. The strip is drawn by the window's own painter and takes the press before the
+window does; with nothing minimized there is no strip. cl_h9_minimize 0: none.

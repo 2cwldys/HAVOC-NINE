@@ -39,6 +39,9 @@
 // good as new, below that it does less, half as much when broken. Other players feel that too (rets_api.h SetHitScale) only
 // when the server's h9_pvp_plain is 0 (by default a blow on a player is TS's own), but
 // not the grade, which is for monsters.
+// What is mounted on a gun (silencer, laser sight, flashlight, scope: inventory.h MSSTATE_ATTACH) is the item's as well: the gun is given
+// with it, and what the game's weapon has mounted (h9_attachments' /attachment changes that alone) goes back into the item while it is held
+// (AttachThink) and as it leaves the hands (KeepThink), so it travels with the item. What TS mounts by itself (MSEquip_Builtin) never does.
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -47,6 +50,7 @@
 #include "../character/rolls.h"
 #include "../character/classes.h" // the class kits (MSEquip_GiveKit, MSEquip_FillKit)
 #include "../character/shield.h"  // the armour's regen stat as the shield's recovery
+#include "../character/character.h" // which character is in play (SaveThink)
 #include "rets_api.h"
 #include "in_buttons.h"
 #include "itemmodels.h" // our own models for the club, short sword and knife
@@ -117,6 +121,28 @@ static int OneOf(int Pair)
 static int PartOf(int Weapon) { return Weapon == 8 ? 2 : 0; }
 static unsigned long long Bits(int Weapon) { return (1ull << Weapon) | (PartOf(Weapon) ? 1ull << PartOf(Weapon) : 0); }
 
+// What TS mounts on a weapon by itself (reTS's ts_weapon_info.cpp kAttachBuiltin, and H9's laser rifle): it reports them among the
+// weapon's attachments, but they are never the item's (inventory.h MSSTATE_ATTACH)
+int MSEquip_Builtin(int Weapon)
+{
+	switch (Weapon)
+	{
+	case 6:  // MP5SD
+	case 28: // Ruger
+		return 1;
+	case 15: // AUG
+	case 18: // Barrett M82
+	case 40: // laser rifle
+		return 8;
+	}
+	return 0;
+}
+// Of what TS reports mounted on a weapon (a pair's number too), the item's bits
+static int ItemAttach(int Weapon, int TSAttach)
+{
+	return TSAttach & MSSTATE_ATTACH & ~(MSEquip_Builtin(Weapon) | MSEquip_Builtin(OneOf(Weapon)));
+}
+
 // Each TS weapon's view model (reTS's ts_weapon_info.cpp), the name after models/: what tells which one is in hand
 static const char *s_ViewModel[TSW_COUNT] = {
 	"v_melee", "v_glock18", "v_beretta", "v_uzi", "v_m3", "v_m4", "v_mp5sd", "v_mp5k", "v_berettas", "v_mk23",
@@ -161,6 +187,16 @@ struct equipstate_t
 	int BladeHits, BladeCell; // hits on monsters since then, and with which cell
 	int Blows;				  // and the blows the armour took
 	float HitScale;			  // as the game library was told, 0: not yet
+	// Attachments: what was mounted on a weapon as it left the hands, for its items (one, or the two of a pair), written into them at the next
+	// KeepThink: a take may run inside an inventory change of Apollo RP's, where the item's key must not turn
+	struct
+	{
+		int n, Cell[2];
+		const msitemkind_t *pKind[2];
+		unsigned Roll[2], Had[2]; // the cell's roll and mounted bits then: it is still that item
+		int Attach;
+	} Keep[4];
+	int Keeps;
 };
 static cvar_t s_WearCvar = {"msscript_wear", "100", FCVAR_SERVER | FCVAR_UNLOGGED}; // full clips a gun fires from new to broken; 0: nothing wears
 static cvar_t s_FoundCvar = {"msscript_found_wear", "3 12", FCVAR_SERVER | FCVAR_UNLOGGED}; // how worn a weapon off the ground is, from and to (0 as new, 15 broken)
@@ -172,6 +208,17 @@ static equipstate_t s_State[MAXPLAYERS + 1];
 // the Bound of a player who left, until the next one is in that place: ARP_H9Guns may ask for it after MSEquip_Left
 static unsigned long long s_LeftBound[MAXPLAYERS + 1];
 static float s_NextThink;
+// What is equipped as last saved (MSInv_EquipSig), and of which character: a change is saved once it has stood EQUIP_SAVE_AFTER seconds, so that a
+// map change, a rejoin or a restart finds it equipped (the character's own saves come every two minutes, Apollo RP's, which carry a central
+// character's adventure part, every 30 s)
+#define EQUIP_SAVE_AFTER 2.0f
+struct equipsave_t
+{
+	bool Known;
+	msstring Char, Sig;
+	float ChangedAt; // 0: what is equipped is what was saved
+};
+static equipsave_t s_Saved[MAXPLAYERS + 1];
 static bool s_KeepRoom = true; // msscript_equip room 0 turns KeepRoom off, to see TS's weight limit at work (a test)
 
 #define TS_ROOM 81 // TS's free slots with nothing carried (reTS ts_gun.cpp TSPlayerFreeSlots)
@@ -231,6 +278,33 @@ static int SlotAttach(CBasePlayer *pPlayer, int Slot)
 {
 	const msitemkind_t *pKind = SlotKind(pPlayer, Slot);
 	return pKind && pKind->TSWeapon > 0 ? (int)(MSInv_State(pPlayer, pPlayer->m_SlotCell[Slot]) & MSSTATE_ATTACH) : 0;
+}
+// A gun's cell gets these mounted bits: Apollo RP's item turns into the one with that state (MSGear_Turn); the adventure's own cell
+// is changed in place, and its window follows (invwindow.cpp). False: nothing changed
+static bool SetCellAttach(CBasePlayer *pPlayer, int Cell, int Attach)
+{
+	const msitemkind_t *pKind = CellKind(pPlayer, Cell);
+	if (!pKind || pKind->TSWeapon <= 0 || pPlayer->m_Inventory[Cell].Count != 1)
+		return false;
+	unsigned State = MSInv_State(pPlayer, Cell), Now = (State & ~(unsigned)MSSTATE_ATTACH) | ((unsigned)Attach & MSSTATE_ATTACH);
+	if (Now == State)
+		return false;
+	if (pPlayer->m_GearLinked)
+		return MSGear_Turn(pPlayer, Cell, Now);
+	pPlayer->m_Inventory[Cell].State = Now;
+	return true;
+}
+// What TS has mounted on a weapon (Attach, the item's bits) into the cells of its items: one, or the two of a pair. TS holds a pair as
+// one weapon with what either gun had mounted: what was put on it since goes onto both items, what was taken off leaves both, and what
+// only one of them had stays so
+static void KeepAttach(CBasePlayer *pPlayer, const int *pCells, int nCells, int Attach)
+{
+	int Had = 0;
+	for (int i = 0; i < nCells; i++)
+		Had |= (int)(MSInv_State(pPlayer, pCells[i]) & MSSTATE_ATTACH);
+	int On = Attach & ~Had, Off = Had & ~Attach;
+	for (int i = 0; i < nCells && (On || Off); i++)
+		SetCellAttach(pPlayer, pCells[i], (((int)(MSInv_State(pPlayer, pCells[i]) & MSSTATE_ATTACH)) | On) & ~Off);
 }
 // A cell's item as named to the player: "Fine AK47"
 static msstring CellName(CBasePlayer *pPlayer, int Cell)
@@ -502,8 +576,50 @@ static bool GiveGear(CBasePlayer *pPlayer, equipstate_t &St, int Slot, int Weapo
 	return true;
 }
 
-// And out of them: of a pair both go, and GearThink gives the one that is still equipped again
-static void TakeGear(CBasePlayer *pPlayer, equipstate_t &St, int Weapon, int Slot)
+// A weapon left the hands with these mounted bits (the item's): the cells of its items, as they are now, for KeepThink
+static void PendAttach(CBasePlayer *pPlayer, equipstate_t &St, const int *pCells, int nCells, int Attach)
+{
+	int Had = 0;
+	for (int i = 0; i < nCells; i++)
+		Had |= (int)(MSInv_State(pPlayer, pCells[i]) & MSSTATE_ATTACH);
+	if (nCells < 1 || Had == Attach || St.Keeps >= (int)(sizeof(St.Keep) / sizeof(St.Keep[0])))
+		return;
+	auto &K = St.Keep[St.Keeps];
+	K.n = 0;
+	K.Attach = Attach;
+	for (int i = 0; i < nCells && K.n < 2; i++)
+	{
+		const msitemkind_t *pKind = CellKind(pPlayer, pCells[i]);
+		if (!pKind || pKind->TSWeapon <= 0)
+			continue;
+		K.Cell[K.n] = pCells[i];
+		K.pKind[K.n] = pKind;
+		K.Roll[K.n] = MSInv_Roll(pPlayer, pCells[i]);
+		K.Had[K.n] = MSInv_State(pPlayer, pCells[i]) & MSSTATE_ATTACH;
+		K.n++;
+	}
+	if (K.n)
+		St.Keeps++;
+}
+// What PendAttach kept, into the items that are still in those cells with those bits
+static void KeepThink(CBasePlayer *pPlayer, equipstate_t &St)
+{
+	for (int k = 0; k < St.Keeps; k++)
+	{
+		const auto &K = St.Keep[k];
+		int Cells[2], n = 0;
+		for (int i = 0; i < K.n; i++)
+			if (CellKind(pPlayer, K.Cell[i]) == K.pKind[i] && MSInv_Roll(pPlayer, K.Cell[i]) == K.Roll[i] &&
+				(MSInv_State(pPlayer, K.Cell[i]) & MSSTATE_ATTACH) == K.Had[i])
+				Cells[n++] = K.Cell[i];
+		KeepAttach(pPlayer, Cells, n, K.Attach);
+	}
+	St.Keeps = 0;
+}
+
+// And out of them: of a pair both go, and GearThink gives the one that is still equipped again. Cell: the item's, when the slot
+// no longer names it (-1: the slot's). What was mounted on it is kept for its items
+static void TakeGear(CBasePlayer *pPlayer, equipstate_t &St, int Weapon, int Slot, int Cell = -1)
 {
 	const rets_interface_t *pReTS = MSPlugin_ReTS();
 	edict_t *pEdict = pPlayer->edict();
@@ -513,9 +629,16 @@ static void TakeGear(CBasePlayer *pPlayer, equipstate_t &St, int Weapon, int Slo
 	int Rounds = 0;
 	if (Caliber > 0)
 		Rounds = max(0, pReTS->GetAmmoReserve(pEdict, Caliber)) + (Owns(pPlayer, Held, Slot) ? max(0, pReTS->GetWeaponClip(pEdict, Held)) : 0);
+	int Cells[2], nCells = 0, Own = Cell >= 0 ? Cell : (Slot >= 0 && Slot < MSSLOTS ? pPlayer->m_SlotCell[Slot] : -1);
+	if (Own >= 0)
+		Cells[nCells++] = Own;
+	for (int s = 0; Held != Weapon && s < MSSLOTS && nCells < 2; s++)
+		if (s != Slot && pPlayer->m_SlotCell[s] != Own && pPlayer->m_SlotCell[s] >= 0 && StandIn(SlotKind(pPlayer, s)) == Weapon)
+			Cells[nCells++] = pPlayer->m_SlotCell[s];
 	Bind(pPlayer, St, St.Bound & ~(Bits(Weapon) | (1ull << Held)));
-	int Was[RETS_WS_COUNT];
-	pReTS->TakeWeapon(pEdict, Held, Was);
+	int Was[RETS_WS_COUNT] = {};
+	if (pReTS->TakeWeapon(pEdict, Held, Was) > 0)
+		PendAttach(pPlayer, St, Cells, nCells, ItemAttach(Held, Was[RETS_WS_ATTACH]));
 	if (Caliber > 0)
 		pReTS->SetAmmoReserve(pEdict, Caliber, min(Rounds, pReTS->GetAmmoMaxCarry(Caliber))); // what was in it, and what went with it
 	for (int s = 0; s < MSSLOTS; s++)
@@ -526,8 +649,9 @@ static void TakeGear(CBasePlayer *pPlayer, equipstate_t &St, int Weapon, int Slo
 // A TS weapon out of the player's arsenal, with nothing on the ground. A fed gun of the character's (pKind) first gives the
 // rounds in its clip back to the ammo carried; on the slots' own maps the reserve is emptied either way. With an older game
 // library it is the client's drop_<id> (TS's weapon bar right click), which TS answers by throwing it as a WorldGun;
-// MSEquip_Think takes that off the ground
-static void TakeTSWeapon(CBasePlayer *pPlayer, int Weapon, int Slot = -1, const msitemkind_t *pKind = NULL)
+// MSEquip_Think takes that off the ground. Cell: the item's, when the slot no longer names it; what was mounted on the weapon is kept
+// for it (PendAttach)
+static void TakeTSWeapon(CBasePlayer *pPlayer, int Weapon, int Slot = -1, const msitemkind_t *pKind = NULL, int Cell = -1)
 {
 	const rets_interface_t *pReTS = MSPlugin_ReTS();
 	bool Takes = pReTS && pReTS->version >= 9 && pReTS->TakeWeapon;
@@ -538,9 +662,11 @@ static void TakeTSWeapon(CBasePlayer *pPlayer, int Weapon, int Slot = -1, const 
 	if (MSHost_Mode() == MSMODE_RP)
 	{
 		if (Takes && St)
-			TakeGear(pPlayer, *St, Weapon, Slot);
+			TakeGear(pPlayer, *St, Weapon, Slot, Cell);
 		return;
 	}
+	if (Cell < 0 && Slot >= 0 && Slot < MSSLOTS)
+		Cell = pPlayer->m_SlotCell[Slot];
 	if (pReTS && Caliber > 0 && pReTS->GetWeaponOwned && pReTS->GetWeaponOwned(pPlayer->edict(), Weapon))
 	{
 		if (Fed(pKind))
@@ -555,8 +681,10 @@ static void TakeTSWeapon(CBasePlayer *pPlayer, int Weapon, int Slot = -1, const 
 		if (pReTS->SetAmmoReserve)
 			pReTS->SetAmmoReserve(pPlayer->edict(), Caliber, 0);
 	}
-	int Was[RETS_WS_COUNT];
+	int Was[RETS_WS_COUNT] = {};
 	bool Taken = Takes && pReTS->TakeWeapon(pPlayer->edict(), Weapon, Was) > 0;
+	if (Taken && St && Cell >= 0)
+		PendAttach(pPlayer, *St, &Cell, 1, ItemAttach(Weapon, Was[RETS_WS_ATTACH]));
 	if (!Taken && !(pPlayer->pev->flags & FL_FAKECLIENT))
 	{
 		if (St && Weapon < TSW_COUNT)
@@ -811,7 +939,7 @@ bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said)
 		if (pPlayer->m_SlotCell[Slot] == Cell)
 		{
 			pPlayer->m_SlotCell[Slot] = -1;
-			TakeTSWeapon(pPlayer, Now, Slot, pOld);
+			TakeTSWeapon(pPlayer, Now, Slot, pOld, Cell);
 			Said = msstring("You put away the ") + CellName(pPlayer, Cell) + ".";
 			return true;
 		}
@@ -1356,6 +1484,41 @@ void MSEquip_Left(edict_t *pEdict)
 		MSPlugin_ReTS()->SetHitScale(pEdict, 1);
 	s_LeftBound[idx] = s_State[idx].Bound;
 	memset(&s_State[idx], 0, sizeof(equipstate_t));
+	s_Saved[idx].Known = false;
+}
+
+// Four times a second: a character whose equipment changed is saved, by this server and by Apollo RP, once the change has stood a moment
+static void SaveThink(CBasePlayer *pPlayer, int idx)
+{
+	equipsave_t &S = s_Saved[idx];
+	if (pPlayer->m_CharacterState != CHARSTATE_LOADED || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
+	{
+		S.Known = false;
+		return;
+	}
+	mscharcentral_t *pCentral = MSChar_Central(pPlayer);
+	msstring Char = msstring(pCentral ? pCentral->Token : MSChar_Id(pPlayer)) + UTIL_VarArgs("/%d", pPlayer->m_CharacterNum);
+	msstring Sig = MSInv_EquipSig(pPlayer);
+	if (!S.Known || !(S.Char == Char.c_str()))
+	{
+		S.Known = true; // another character: what it came with is what was saved
+		S.Char = Char;
+		S.Sig = Sig;
+		S.ChangedAt = 0;
+		return;
+	}
+	if (!(S.Sig == Sig.c_str()))
+	{
+		S.Sig = Sig;
+		S.ChangedAt = gpGlobals->time;
+		return;
+	}
+	if (S.ChangedAt > 0 && (gpGlobals->time >= S.ChangedAt + EQUIP_SAVE_AFTER || gpGlobals->time < S.ChangedAt))
+	{
+		S.ChangedAt = 0;
+		MSHost_CharacterSave(pPlayer);
+		MSGear_SaveNow(pPlayer);
+	}
 }
 
 // The cell of the gear in the hands, -1: the bare hands, or a weapon that is not the gear's
@@ -1387,8 +1550,9 @@ void MSEquip_PutAway(CBasePlayer *pPlayer)
 	for (int s = 0; s < MSSLOTS; s++)
 		if (const msitemkind_t *pKind = SlotKind(pPlayer, s))
 		{
+			int Cell = pPlayer->m_SlotCell[s];
 			pPlayer->m_SlotCell[s] = -1;
-			TakeTSWeapon(pPlayer, StandIn(pKind), s, pKind);
+			TakeTSWeapon(pPlayer, StandIn(pKind), s, pKind, Cell);
 		}
 }
 
@@ -1458,6 +1622,38 @@ static void WearThink(CBasePlayer *pPlayer, equipstate_t &St)
 		pReTS->SetHitScale(pPlayer->edict(), St.HitScale = Scale);
 }
 
+// Four times a second for a living player: what is mounted on each weapon of the slots that the game holds now goes into its items (the
+// /attachment command, h9_attachments, changes the TS weapon alone), once its give has settled, so that the next give mounts the same.
+// On a roleplay map only the gear's weapons, on adv_ and survival maps every slot's
+static void AttachThink(CBasePlayer *pPlayer, equipstate_t &St)
+{
+	const rets_interface_t *pReTS = MSPlugin_ReTS();
+	bool Gear = MSHost_Mode() == MSMODE_RP;
+	if (!pReTS || pReTS->version < 9 || !pReTS->WeaponState || gpGlobals->time < St.NextGive || St.KnockWeapon || (Gear ? !GearRule(pPlayer) : !SlotsRule()))
+		return;
+	unsigned long long Done = 0;
+	for (int s = 0; s < MSSLOTS; s++)
+	{
+		int Weapon = StandIn(SlotKind(pPlayer, s)), Held = Weapon;
+		if (Weapon <= TSW_KUNGFU || !St.Given[s])
+			continue;
+		if (Gear && PairOf(Weapon) && IsBound(St, PairOf(Weapon)))
+			Held = PairOf(Weapon);
+		if ((Gear && !IsBound(St, Held)) || ((Done >> Held) & 1))
+			continue;
+		Done |= 1ull << Held;
+		int Was[RETS_WS_COUNT] = {};
+		if (!pReTS->WeaponState(pPlayer->edict(), Held, Was))
+			continue;
+		// the slot's item, and of a pair the other one that makes it
+		int Cells[2] = {pPlayer->m_SlotCell[s], -1}, nCells = 1;
+		for (int o = s + 1; Held != Weapon && o < MSSLOTS && nCells < 2; o++)
+			if (St.Given[o] && StandIn(SlotKind(pPlayer, o)) == Weapon)
+				Cells[nCells++] = pPlayer->m_SlotCell[o];
+		KeepAttach(pPlayer, Cells, nCells, ItemAttach(Held, Was[RETS_WS_ATTACH]));
+	}
+}
+
 static void PutAwayLost(CBasePlayer *pPlayer, equipstate_t &St, int Slot, const char *pszWhy)
 {
 	msstring Name = CellName(pPlayer, pPlayer->m_SlotCell[Slot]);
@@ -1486,7 +1682,7 @@ static void AdoptThink(CBasePlayer *pPlayer, equipstate_t &St)
 		int From = 3, To = 12;
 		sscanf(CVAR_GET_STRING("msscript_found_wear"), "%d %d", &From, &To);
 		From = max(0, min(From, MSSTATE_WEAR_MAX)), To = max(From, min(To, MSSTATE_WEAR_MAX));
-		unsigned State = (Was[RETS_WS_ATTACH] & MSSTATE_ATTACH) | ((unsigned)RANDOM_LONG(From, To) << MSSTATE_WEAR_SHIFT);
+		unsigned State = (unsigned)ItemAttach(w, Was[RETS_WS_ATTACH]) | ((unsigned)RANDOM_LONG(From, To) << MSSTATE_WEAR_SHIFT);
 		int Cell = MSGear_Found(pPlayer, s_GearItem[w], MSRoll_New(pKind, MSRoll_Power(pPlayer), MSTIER_SOUND), State);
 		if (Cell < 0)
 		{
@@ -1811,7 +2007,10 @@ void MSEquip_Think()
 				Bind(pPlayer, St, 0);
 		}
 		St.WasAlive = Living;
+		SaveThink(pPlayer, idx);
 		KnockThink(pPlayer, St, Living);
+		if (Living)
+			KeepThink(pPlayer, St); // before a give: what a weapon had mounted as it left is its item's again
 		if (MSHost_Mode() == MSMODE_RP)
 			GearThink(pPlayer, St, Living);
 		if (!Living)
@@ -1819,6 +2018,7 @@ void MSEquip_Think()
 		for (int s = MSSLOT_EXTRA; Slots && s < MSSLOTS; s++)
 			pPlayer->m_SlotCell[s] = -1; // a roleplay map's: what does not fit under the keys is carried
 		WearThink(pPlayer, St);
+		AttachThink(pPlayer, St);
 		// A rolled armour's regen stat (rolls.h). On an adventure map health never comes back by itself: the stat is the
 		// shield's recovery there (sooner and faster, shieldcore.cpp). On the other maps it is health back each second,
 		// 4 s after a monster's last blow

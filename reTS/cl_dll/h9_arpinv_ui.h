@@ -91,6 +91,8 @@ struct InvLayout
 	IRect smoney, smoneyBtn[3];
 	// the invitation
 	IRect invite, accept, decline;
+	// each window's "^" left of its X, which rolls it up to its title bar (h9_minimize.h); empty without one
+	IRect roll[3];
 
 	InvLayout() : sw(0), sh(0), trade(false), search(false), cols(8), totalRows(0), visRows(0), firstRow(0), scols(6), stotalRows(0), svisRows(0), sfirstRow(0), smoneyOn(false)
 	{
@@ -168,13 +170,30 @@ inline int OfferGridW(const InvMetrics& m)
 }
 
 // How far the player has dragged each window from where BuildLayout puts it: 0 the inventory window, 1 the exchange window, 2 the search window.
+// And which of them he has rolled up to its title bar (h9_minimize.h): rollable says that each has the "^" that does it (cl_h9_minimize).
 struct WinOffsets
 {
 	int dx[3], dy[3];
+	bool rolled[3];
+	bool rollable;
 	WinOffsets()
 	{
 		for (int i = 0; i < 3; i++)
+		{
 			dx[i] = dy[i] = 0;
+			rolled[i] = false;
+		}
+		rollable = false;
+	}
+	// A window that has closed forgets that it was rolled up: all of them with the inventory window, else the one beside it that is gone
+	void Forget(bool open, bool trade, bool search)
+	{
+		if (!open)
+			rolled[0] = false;
+		if (!open || !trade)
+			rolled[1] = false;
+		if (!open || !search)
+			rolled[2] = false;
 	}
 };
 
@@ -213,19 +232,19 @@ inline void WithParts(InvLayout& L, int which, F f)
 	if (which == 0)
 	{
 		IRect* parts[] = {&L.xBtn, &L.grid, &L.info, &L.status, &L.hint, &L.tidy, &L.scrollUp, &L.scrollDn,
-						  &L.act[0], &L.act[1], &L.act[2], &L.act[3], &L.act[4], &L.bag[0], &L.bag[1]};
+						  &L.act[0], &L.act[1], &L.act[2], &L.act[3], &L.act[4], &L.bag[0], &L.bag[1], &L.roll[0]};
 		f(L.win, parts, (int)(sizeof(parts) / sizeof(parts[0])));
 	}
 	else if (which == 1)
 	{
 		IRect* parts[] = {&L.tx, &L.offerMine, &L.offerTheirs, &L.myMoney, &L.theirMoney, &L.quick[0], &L.quick[1], &L.quick[2], &L.quick[3],
-						  &L.sealBtn, &L.withdrawBtn, &L.mySeal, &L.theirSeal, &L.tstatus};
+						  &L.sealBtn, &L.withdrawBtn, &L.mySeal, &L.theirSeal, &L.tstatus, &L.roll[1]};
 		f(L.twin, parts, (int)(sizeof(parts) / sizeof(parts[0])));
 	}
 	else
 	{
 		IRect* parts[] = {&L.sx, &L.sgrid, &L.sscrollUp, &L.sscrollDn, &L.stakeOne, &L.stakeAll, &L.sclose, &L.sstatus, &L.shint,
-									  &L.smoney, &L.smoneyBtn[0], &L.smoneyBtn[1], &L.smoneyBtn[2]};
+									  &L.smoney, &L.smoneyBtn[0], &L.smoneyBtn[1], &L.smoneyBtn[2], &L.roll[2]};
 		f(L.swin, parts, (int)(sizeof(parts) / sizeof(parts[0])));
 	}
 }
@@ -235,6 +254,27 @@ inline void ApplyOffsets(InvLayout& L, const WinOffsets& o)
 	for (int i = 0; i < 3; i++)
 		if (i == 0 || (i == 1 ? L.trade : L.search))
 			WithParts(L, i, [&](IRect& win, IRect* const* parts, int n) { ShiftWindow(win, parts, n, L.sw, L.sh, o.dx[i], o.dy[i]); });
+}
+
+// A window the player has rolled up is its title bar alone, where it stands: what lay under the bar is not there to be drawn or clicked.
+// Its X, its "^" and an adventure's two bags stay.
+inline void ApplyRolls(InvLayout& L, const WinOffsets& o)
+{
+	for (int i = 0; i < 3; i++)
+	{
+		if (!o.rolled[i] || !(i == 0 || (i == 1 ? L.trade : L.search)))
+			continue;
+		WithParts(L, i, [&](IRect& win, IRect* const* parts, int n) {
+			if (win.h > L.m.titleH)
+				win.h = L.m.titleH;
+			for (int k = 0; k < n; k++)
+			{
+				const IRect* p = parts[k];
+				if (p != &L.xBtn && p != &L.tx && p != &L.sx && p != &L.roll[i] && p != &L.bag[0] && p != &L.bag[1])
+					*parts[k] = IRect();
+			}
+		});
+	}
 }
 
 // The layout as the mouse finds it at a point where the inventory window and the one beside it lie over each other: the lower one is not there
@@ -385,6 +425,9 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	L.win = IRect(wx, wy, invW, winH);
 	const int xs = m.ch + 8;
 	L.xBtn = IRect(L.win.R() - m.pad - xs + 6, L.win.y + 8, xs, xs);
+	const bool rolls = off && off->rollable; // each window's "^" stands left of its X
+	if (rolls)
+		L.roll[0] = IRect(L.xBtn.x - xs - 4, L.xBtn.y, xs, xs);
 	if (md.ms.bags && !L.Compact())
 	{
 		const int bw = m.ch * 8 + 8;
@@ -425,6 +468,8 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 		const int twH = og + gridH3 + 8 + (m.ch + 10) + 6 + m.btnH + 8 + m.ch + 6 + (m.btnH + 6) + 8 + (m.ch + 6) + m.pad;
 		L.twin = IRect(ox, wy, twW, twH < winH ? winH : twH);
 		L.tx = IRect(L.twin.R() - m.pad - xs + 6, L.twin.y + 8, xs, xs);
+		if (rolls)
+			L.roll[1] = IRect(L.tx.x - xs - 4, L.tx.y, xs, xs);
 		L.offerMine = IRect(L.twin.x + m.pad, L.twin.y + og, OfferGridW(m), gridH3);
 		L.offerTheirs = IRect(L.twin.R() - m.pad - OfferGridW(m), L.twin.y + og, OfferGridW(m), gridH3);
 		const int my = L.offerMine.B() + 8;
@@ -448,6 +493,8 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	{
 		L.swin = IRect(L.win.R() + 12, wy, swW, swinH);
 		L.sx = IRect(L.swin.R() - m.pad - xs + 6, L.swin.y + 8, xs, xs);
+		if (rolls)
+			L.roll[2] = IRect(L.sx.x - xs - 4, L.sx.y, xs, xs);
 		L.sgrid = IRect(L.swin.x + m.pad, L.swin.y + m.titleH + 8, GridW(m, scols), sgridH);
 		if (L.stotalRows > L.svisRows)
 		{
@@ -474,7 +521,10 @@ inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scr
 	}
 
 	if (off)
+	{
 		ApplyOffsets(L, *off);
+		ApplyRolls(L, *off);
+	}
 
 	// the invitation: a banner at the top of the screen
 	const int iw = 420;
@@ -629,6 +679,21 @@ struct Ui
 		wantClose = false;
 		wantOpenTrade = false;
 		wantSearchClose = false;
+	}
+
+	// A window rolled up to its title bar where it stands (0 the inventory, 1 the exchange, 2 the search), or down again: a popup that was
+	// open goes, and so does the money that was being typed into the exchange
+	void Roll(int which, bool on)
+	{
+		if (which < 0 || which > 2)
+			return;
+		if (on && !win.rolled[which])
+		{
+			ClosePopup();
+			if (which == 1)
+				editMoney = false;
+		}
+		win.rolled[which] = on;
 	}
 
 	// The search window has gone, closed by the player or by the server: what belonged to it goes with it.
@@ -1045,6 +1110,14 @@ struct Ui
 		pressCell = pressOffer = sPressCell = -1;
 		dragging = false;
 
+		for (int w = 0; w < 3; w++)
+		{
+			if (!L.roll[w].Has(x, y))
+				continue;
+			Roll(w, !win.rolled[w]);
+			down = false;
+			return;
+		}
 		if (L.xBtn.Has(x, y))
 		{
 			wantClose = true;
@@ -1287,9 +1360,16 @@ struct Ui
 
 		if (fromTheirs >= 0)
 		{
-			// a tile of his dropped on my inventory window is taken (shift: one of it); anywhere else the drag is given up
+			// a tile of his dropped on my inventory window is taken (shift: one of it); on another cell of his it moves there (a
+			// container that keeps things, when the server knows "h9inv s move"); anywhere else the drag is given up
 			if (fromTheirs < MAX_CELLS && md.search.theirs[fromTheirs].kind != 0 && L.win.Has(x, y))
 				Say("h9inv s take %d %d", fromTheirs, shift ? 1 : md.search.theirs[fromTheirs].n);
+			else if (fromTheirs < MAX_CELLS && md.search.theirs[fromTheirs].kind != 0 && md.search.smove)
+			{
+				const int to = L.SCellAt(x, y, md.search.cells);
+				if (to >= 0 && to != fromTheirs)
+					Say("h9inv s move %d %d", fromTheirs, to);
+			}
 			return;
 		}
 

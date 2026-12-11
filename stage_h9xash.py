@@ -95,7 +95,9 @@ SKIP_DIR_PATHS = lower_rules(['presets\\backup', 'ts\\addons\\amxmodx\\data\\vau
                               # ~10.5 GiB of AI-upscaled TGA: a LOCAL copy for testing only.
                               # The pack ships as an optional download from the site, never
                               # inside a package (docs/HD_TEXTURES.txt).
-                              'ts\\materials'])
+                              'ts\\materials',
+                              # what a server writes about its central characters (stage-h9xash.ps1 the same)
+                              'ts\\msscript\\central'])
 RECREATE_DIRS = [slash(d) for d in ('ts\\addons\\amxmodx\\data\\vault', 'ts\\addons\\amxmodx\\data\\sqlite3',
                                     'ts\\addons\\amxmodx\\logs')]
 
@@ -107,17 +109,21 @@ SKIP_NAMES = set(lower_rules([
     'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
     'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
     'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
+    # DF_admins.txt holds real player ids + the admin password (it is gitignored); only DF_admins.example.txt ships.
+    'df_admins.txt',
     'thumbs.db', 'desktop.ini', '.ds_store',
     # git's attribute file, a Wine prefix's registry files, the updater's timestamp
     '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
     # valve/cacert.pem: h9_cacerts.ps1 and h9xash.sh write it on every launch from the machine's own certificates
     'cacert.pem']))
-SKIP_EXT = set(['.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav'])
+SKIP_EXT = set(['.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav', '.h9old'])
 # File names matched by pattern: backups, files h9xash.bat writes per launch, stray build output, and any database file with its journal,
 # write-ahead log and shared-memory files (SQLite's .sq3, .sqlite, .sqlite3 or .db).
 SKIP_PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
     r'\.bak($|[._-])', r'_resolved\.cfg$', r'^user_id\.ini', r'^device_id\.ini',
-    r'^h9_presence.*\.(key|cfg\.bak.*)$', r'downloadstsm', r'\.(sq3|sqlite3?|db)(-journal|-wal|-shm)?$')]
+    r'^h9_presence.*\.(key|cfg\.bak.*)$', r'downloadstsm', r'\.(sq3|sqlite3?|db)(-journal|-wal|-shm)?$',
+    # what a server writes about its own ships, prices, central characters and where each player logged off
+    r'^arp_h9_myships\.txt$', r'^h9_central_ships\.txt$', r'^h9_market_.*\.txt$', r'^arp_h9_central_last\.txt$', r'^arp_h9_spot\.txt$')]
 
 # Files a new player gets from a stock source instead. 'at' is relative to H9XASH, 'sources' are the
 # candidates relative to the folder H9XASH sits in.

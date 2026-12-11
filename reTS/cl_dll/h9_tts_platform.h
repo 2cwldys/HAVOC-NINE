@@ -85,6 +85,9 @@ void H9TtsPlat_KokoroStart(int engine, int threads, bool wanted);
 // and, if they do, ask the helper for fewer threads.
 void H9TtsPlat_KokoroFrame(double dt);
 
+// The engine's snd_mute_losefocus, once a frame: on, the voices are silent while another window is in front, as the engine's sound is.
+void H9TtsPlat_FocusMute(bool on);
+
 // Writes the state of the Kokoro voices as console lines into out; returns the length, 0 when the platform has none.
 int H9TtsPlat_KokoroState(char* out, int size);
 

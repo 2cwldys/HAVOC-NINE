@@ -68,6 +68,7 @@ struct invwindow_t
 	bool Theirs; // ARP_Inventory's window is open in its place: only the title is kept current here
 	bool Known[1024]; // the item numbers this player's window has been sent since it opened
 	short Item[MSINV_CELLS], Count[MSINV_CELLS]; // what the window shows, so a change from elsewhere (a gift) is sent
+	unsigned char State[MSINV_CELLS];			 // and each cell's state (worn, what is mounted on a gun)
 	int Gold;
 	float NextCheck;
 	float CmdTime;
@@ -188,6 +189,24 @@ static int RolledCell(CBasePlayer *pPlayer, int Number)
 		return -1;
 	int i = (Number - MSINV_ROLLED_FIRST) % MSINV_CELLS;
 	return MSRoll_Tier(MSInv_Roll(pPlayer, i)) >= 0 ? i : -1;
+}
+// The cell an entry's number shows: a rolled copy's own, else the first cell that shows that number; -1: none
+static int ShownCell(CBasePlayer *pPlayer, int Number)
+{
+	int Cell = RolledCell(pPlayer, Number);
+	for (int i = 0; Cell < 0 && pPlayer && Number > 0 && i < (int)pPlayer->m_Inventory.size() && i < MSINV_CELLS; i++)
+		if (ItemNumber(pPlayer, i) == Number)
+			Cell = i;
+	return Cell;
+}
+// The CATALOG entry's byte (HAVOC 9's docs/ARP_INVENTORY.txt, section 5): bits 0 to 3 what is mounted on a gun, silencer 1, laser sight 2,
+// flashlight 4, scope 8 (inventory.h MSSTATE_ATTACH), for a rolled copy, whose entry is its own; a plain kind's entry, which its copies
+// share, has 0. Bits 4 to 7 are 0
+static int EntryFlags(CBasePlayer *pPlayer, int Number)
+{
+	int Cell = RolledCell(pPlayer, Number);
+	const msitemkind_t *pKind = Cell >= 0 ? MSItem_Kind(pPlayer->m_Inventory[Cell].Kind) : NULL;
+	return pKind && pKind->TSWeapon > 0 ? (int)(MSInv_State(pPlayer, Cell) & MSSTATE_ATTACH) : 0;
 }
 // The kind an entry is a copy of ("Fine AK47 (equipped)" is a copy of the AK47): its own name names the picture
 static const msitemkind_t *BaseKind(const msitemkind_t *pShown)
@@ -341,7 +360,7 @@ static void SendKinds(edict_t *pEdict, invwindow_t &Win, const int *pNumbers, in
 			msitemkind_t *pKind = const_cast<msitemkind_t *>(MSInv_Shown(pOwner, Pending[i + k]));
 			WRITE_SHORT(pKind->Number);
 			WRITE_SHORT(pKind->Stack);
-			WRITE_BYTE(0);
+			WRITE_BYTE(EntryFlags(pOwner, Pending[i + k]));
 			WRITE_STRING(Clean(pKind->Name, 32));
 		}
 		MESSAGE_END();
@@ -385,6 +404,7 @@ static void SendCells(CBasePlayer *pPlayer, invwindow_t &Win)
 		int Number = ItemNumber(pPlayer, i);
 		Win.Item[i] = Number;
 		Win.Count[i] = Number ? min(pPlayer->m_Inventory[i].Count, 32767) : 0;
+		Win.State[i] = (unsigned char)MSInv_State(pPlayer, i);
 		WRITE_SHORT(Win.Item[i]);
 		WRITE_SHORT(Win.Count[i]);
 	}
@@ -575,9 +595,12 @@ static void Command(edict_t *pEdict, CBasePlayer *pPlayer, invwindow_t &Win)
 			SendDetail(pPlayer, Number, MSItem_Kind(pPlayer->m_Inventory[Cell].Kind), MSInv_Roll(pPlayer, Cell));
 			pKind = BaseKind(pKind);
 		}
+		// a copy's condition and what is mounted on it before its words ("Condition 80%. With silencer, scope. ")
+		int Shown = ShownCell(pPlayer, Number);
+		msstring State = pKind && Shown >= 0 ? MSState_Text(MSItem_Kind(pPlayer->m_Inventory[Shown].Kind), MSInv_State(pPlayer, Shown)) : msstring("");
 		Begin(pEdict, INV_DESC);
 		WRITE_SHORT(Number);
-		WRITE_STRING(pKind ? Clean(const_cast<msitemkind_t *>(pKind)->Desc, 120) : msstring("No description."));
+		WRITE_STRING(pKind ? Clean(State + const_cast<msitemkind_t *>(pKind)->Desc.c_str(), 120) : msstring("No description."));
 		MESSAGE_END();
 		return;
 	}
@@ -627,7 +650,8 @@ void MSInvWindow_Think()
 		for (int i = 0; i < pPlayer->m_Inventory.size() && i < MSINV_CELLS && !Changed; i++)
 		{
 			int Number = ItemNumber(pPlayer, i);
-			Changed = Number != Win.Item[i] || (Number ? min(pPlayer->m_Inventory[i].Count, 32767) : 0) != Win.Count[i];
+			Changed = Number != Win.Item[i] || (Number ? min(pPlayer->m_Inventory[i].Count, 32767) : 0) != Win.Count[i] ||
+				(unsigned char)MSInv_State(pPlayer, i) != Win.State[i]; // a gun's attachments, a wear step: a rolled copy's entry is named anew
 		}
 		if (Changed)
 			SendCells(pPlayer, Win);

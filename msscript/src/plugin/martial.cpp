@@ -1,8 +1,8 @@
-// msscript: a character's Martial Arts level unlocks the moves of TS's bare hands, on adventure maps only. From the start a character
+// msscript: a character's Martial Arts level unlocks the moves of TS's bare hands, on adventure and roleplay maps. From the start a character
 // has the punches, the plain kick and the duck kick; the rest is in s_Moves. The game library chooses the moves (reTS dlls/ts_gun.cpp,
 // CCombatAttack): one that is still locked becomes the best one of its kind the character has. It reads the locked ones from the
 // player's physinfo, the key h9mv (reTS common/h9_martial.h, the same values), which the engine sends to the player's own game too, so
-// that its prediction makes the same move. No key is every move: a roleplay map, a match, a bot, a player without a character.
+// that its prediction makes the same move. No key is every move: a match, a bot, a player without a character.
 // The player is told as a move unlocks, once: when the level of the character in play reaches it.
 //
 //   msscript_martial <0|1>     (default 1) 0: every move from the start
@@ -18,6 +18,7 @@
 #include "eventlog.h"
 
 CBaseEntity *MSHost_Entity(int idx);
+bool MSHost_RoleplayMapName(const char *pszMap); // host/world.cpp
 bool MSProbe_Bots(); // monprobe.cpp: a test, where a bot's character counts as a player's
 
 static cvar_t s_On = {"msscript_martial", "1", FCVAR_SERVER};
@@ -40,7 +41,10 @@ static struct
 	int User, Character, Level; // whose level it is
 } s_Seen[MAXPLAYERS + 1];
 
-static bool On() { return MSHost_Mode() == MSMODE_ADVENTURE && CVAR_GET_FLOAT(s_On.name) != 0; }
+// the maps where a character is in play: the adventure's, and Apollo RP's (its characters are the adventure's)
+static bool Here() { return MSHost_Mode() == MSMODE_ADVENTURE || MSHost_RoleplayMapName(STRING(gpGlobals->mapname)); }
+
+static bool On() { return Here() && CVAR_GET_FLOAT(s_On.name) != 0; }
 
 static CBasePlayer *InPlay(int idx)
 {
@@ -67,7 +71,7 @@ void MSMartial_MapStart()
 // Twice a second: the engine is told only what is new to it
 void MSMartial_Think()
 {
-	if (MSHost_Mode() != MSMODE_ADVENTURE || gpGlobals->time < s_Next)
+	if (!Here() || gpGlobals->time < s_Next)
 		return;
 	s_Next = gpGlobals->time + 0.5f;
 	bool Use = On();

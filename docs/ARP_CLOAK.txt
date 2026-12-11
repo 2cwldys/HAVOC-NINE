@@ -22,28 +22,45 @@ The switch is arp_h9_cloak: 0 in the plugin (stock Apollo RP), 1 in configs\arp\
  * A bot that was after you goes after you again when you are seen.
  * Players see a shimmer. They do not see your name when they look at you, and nothing over your head: no mark, no stars, no handcuffs, no speech or
    typing bubble, no sign that you speak by voice. Your breath in the cold is not seen either. Your words are still in the chat.
- * The monsters of the adventure and the mutants of the towns see you as ever.
+ * Nothing msscript runs sees you either (msscript_cloak_unseen 1, the default): the monsters of the adventure, the mutants of the towns, the
+   faction soldiers and guards, the hunters sent after you and the citizens neither pick you as a target nor keep you as one. One that was after
+   you drops you within half a second; hunters stand where they are until you are seen again. The cloak still ends as soon as you hurt one of
+   them or anything hurts you. A Recon's .cloak in the match modes hides him from them the same way.
 
 With combat shielding on (docs\ARP_SHIELDING.txt) its field is not seen on you either until it is hit, and a hit ends the cloak.
 
-3. THE LAW
-----------
-It is contraband like everything that only black markets sell: a patrol that searches you takes it and fines you (docs\ARP_WANTED.txt, 4).
-What you do under it is a crime as ever. It hides you from sight and is no disguise: the bounty is yours.
+3. THE SCANNING DEVICE
+----------------------
+The Officer's .scan of the match modes as an item: black markets sell it for 150000 (npcs.ini, beside the cloaking device). It is not used up.
+ * Use the item, /scan in the chat or arp_scan in the console (for a key: bind l arp_scan).
+ * Every cloaked player within 1024 units (arp_h9_scan_radius) who is not of your side is shown up for 10 seconds (arp_h9_scan_time): he keeps his
+   cloak and its time runs on, but he wears a blue glow in full view instead of the shimmer. Everybody sees him then, and so do the bots, the guards
+   and msscript's monsters. A Proletarian has no side but himself: his scan shows up every cloaked player but him. Without team play every one.
+ * A blue ring goes out as far as it reaches, with the Officer's scan sound. You are told how many were shown up, and each of them is told so.
+ * It is ready again 30 seconds later (arp_h9_scan_wait). Whoever joins waits that long too.
 
-4. FOR THE SERVER
+4. THE LAW
+----------
+It is contraband like everything that only black markets sell: a patrol that searches you takes it and fines you (docs\ARP_WANTED.txt, 4). So is
+the scanning device. What you do under it is a crime as ever. It hides you from sight and is no disguise: the bounty is yours.
+
+5. FOR THE SERVER
 -----------------
    arp_h9_cloak             0 in the plugin, 1 in arp.cfg. Read when a map starts; 0 at any time ends every cloak and lets nobody switch one on.
                             With 0 at the start of a map the item does not exist there. What players have stays in the database.
    arp_h9_cloak_time        30   seconds it lasts; 0: until it is switched off
    arp_h9_cloak_wait        30   seconds before it can be switched on again
-   arp_h9_cloak_opacity     12   how much of you is seen, 1 to 255
+   arp_h9_cloak_opacity     10   how much of you is seen, 1 to 255 (the Recon's, tsm_cloak_opacity, ships 10 too)
    arp_h9_cloak_list        in the server's console: who has it on, and the players no bot attacks
    arp_h9_cloak_end <slot>  in the server's console: ends somebody's cloak as an attack does (msscript says it when he hurts a monster)
+   arp_h9_scan              0 in the plugin, 1 in arp.cfg: the scanning device. Read when a map starts (0: the item does not exist there)
+   arp_h9_scan_radius       1024 units it reaches
+   arp_h9_scan_time         10   seconds a scan shows somebody up
+   arp_h9_scan_wait         30   seconds before it can scan again
 
 A shop of your own: sell "Cloaking_Device 500000" in the map's npcs.ini. An admin gives one with arp_createitems "<player>" "Cloaking Device" 1.
 
-5. HOW IT IS MADE
+6. HOW IT IS MADE
 -----------------
    ARP_H9Cloak.sma          the item, the look and what ends it
    ApolloRP_H9Cloak.inc     h9_cloaked(id): whatever shows one player to another asks it. The cloak's look on the player is the sign

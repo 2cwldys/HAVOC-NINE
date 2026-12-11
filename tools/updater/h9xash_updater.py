@@ -79,7 +79,7 @@ SKIP_NAMES = ['console_history.txt', 'history_servers.lst', 'favorite_servers.ls
               'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
               'thumbs.db', 'desktop.ini', '.ds_store',
               '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp']
-SKIP_EXT = ['.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav']
+SKIP_EXT = ['.log', '.pid', '.tmp', '.new', '.orig', '.rej', '.dmp', '.mdmp', '.dem', '.env', '.key', '.sav', '.h9old']
 SKIP_PATTERNS = [r'\.bak($|[._-])', r'_resolved\.cfg$', r'^user_id\.ini', r'^device_id\.ini',
                  r'^h9_presence.*\.(key|cfg\.bak.*)$', r'downloadstsm', r'\.(sq3|sqlite3?|db)(-journal|-wal|-shm)?$']
 
@@ -258,6 +258,37 @@ def exe_dir():
     if getattr(sys, 'frozen', False):
         return os.path.dirname(os.path.abspath(sys.executable))
     return os.path.dirname(os.path.abspath(__file__))
+
+
+# A running program's own file cannot be overwritten on Windows, but it can be renamed. When this program updates its own file
+# in the folder it runs from (updater\h9xash-update.exe, the copy every update keeps current, which the menu's Update Game
+# button runs), the running one is renamed to <name>.h9old first; the next run deletes it. H9XASH-Updater.exe at the top of
+# the folder is never in an update (stage-h9xash.ps1 leaves it out by name), so an older updater never meets its own file.
+ASIDE = '.h9old'
+MANAGED = os.path.join('updater', 'h9xash-update.exe')
+
+
+def own_exe():
+    """This program's own file when it runs as the built H9XASH-Updater, else None (the .py: python runs it)."""
+    if getattr(sys, 'frozen', False):
+        return os.path.normcase(os.path.abspath(sys.executable))
+    return None
+
+
+def sweep_aside(install):
+    """Deletes what an earlier update renamed aside (ASIDE), at the top of the folder and beside the managed copy, now that
+    it is not running."""
+    for folder in (install, os.path.join(install, os.path.dirname(MANAGED))):
+        try:
+            names = os.listdir(xp(folder))
+        except OSError:
+            continue
+        for name in names:
+            if name.lower().endswith(ASIDE):
+                try:
+                    os.remove(xp(os.path.join(folder, name)))
+                except OSError:
+                    pass
 
 
 def exe_name():
@@ -1129,7 +1160,19 @@ def _replace(src, dst):
         os.replace(xp(src), xp(dst))
     except PermissionError:
         _clear_readonly(dst)
-        os.replace(xp(src), xp(dst))
+        try:
+            os.replace(xp(src), xp(dst))
+        except PermissionError:
+            # this program's own file, which it is running from: renamed aside, and the new one put in its place
+            if own_exe() != os.path.normcase(os.path.abspath(dst)):
+                raise
+            aside = dst + ASIDE
+            try:
+                os.remove(xp(aside))
+            except OSError:
+                pass
+            os.replace(xp(dst), xp(aside))
+            os.replace(xp(src), xp(dst))
 
 
 def _prune_empty_dirs(install, rel):
@@ -1720,7 +1763,10 @@ def hd_account_ok(args, install, interactive):
     if state == 'linked':
         LOG.say('  account: %s' % detail)
         return True
-    if not interactive:
+    # Started from the game's menu (--launch) somebody is at the screen even with --yes: the link needs no typing (the
+    # browser opens, the code is shown, the updater waits), so it is offered there; not linked, the textures are skipped
+    # and the game starts again with no error. Anything else without a person to ask stops as before.
+    if not interactive and not getattr(args, 'launch', False):
         raise UpdaterError('the HD textures need a linked havoc9.org account: run '
                            '%s --link first, then --hd' % exe_name())
     print()
@@ -1856,17 +1902,116 @@ def parse_args(argv):
                    help='do not ask about the HD textures and do not update them')
     p.add_argument('--hd-remove', action='store_true',
                    help='remove the HD textures this updater installed')
+    p.add_argument('--hd-only', action='store_true',
+                   help='install or update the HD textures alone, not the game (the game menu\'s Update Game: HD textures)')
+    p.add_argument('--wait-pid', type=int, default=0,
+                   help='first wait until this process has ended (the game that started the update), at most 120 seconds')
+    p.add_argument('--launch', action='store_true',
+                   help='start the game from the folder when the update is over, whether it worked or not')
     p.add_argument('--hd-url', default=None,
                    help='where the HD textures are published (default: hd/ under --web-url)')
     p.add_argument('--version', action='version', version='H9XASH-Updater ' + VERSION)
     return p.parse_args(argv)
 
 
+def wait_for_pid(pid, seconds=120):
+    """Waits until the process has ended (the game that started this update closes itself), at most `seconds`."""
+    if pid <= 0:
+        return
+    LOG.say('Waiting for the game to close...')
+    if os.name == 'nt':
+        try:
+            SYNCHRONIZE = 0x00100000
+            handle = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE, False, pid)
+            if handle:
+                ctypes.windll.kernel32.WaitForSingleObject(handle, int(seconds * 1000))
+                ctypes.windll.kernel32.CloseHandle(handle)
+            return
+        except (AttributeError, OSError):
+            pass
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return
+        time.sleep(0.5)
+
+
+LATE_WAIT = 300
+
+
+def wait_for_folder(install):
+    """After --wait-pid: while a program still runs from the folder, says which and waits, at most LATE_WAIT seconds."""
+    end = time.time() + LATE_WAIT
+    said = None
+    while time.time() < end:
+        running = processes_in(install)
+        if not running:
+            return
+        names = ' and '.join(sorted(set(os.path.basename(p) for _, p in running)))
+        if names != said:
+            LOG.say('Waiting for %s to close (it runs from %s)...' % (names, install))
+            said = names
+        time.sleep(1.0)
+
+
+def game_running(install):
+    """Whether the game runs from the folder now (then --launch starts no second copy of it)."""
+    return any(os.path.basename(p).lower() == GAME_EXE.lower() for _, p in processes_in(install))
+
+
+GAME_LAUNCHER = 'h9xash.bat' if os.name == 'nt' else 'h9xash.sh'
+# Tried first: the launcher with the raised limits (h9xash.bat +exec autoexec.cfg, which runs the player's userconfig.cfg)
+GAME_LAUNCHERS = (('h9xash_raiselimits.bat', 'h9xash.bat') if os.name == 'nt' else ('h9xash_raiselimits.sh', 'h9xash.sh'))
+
+
+def launch_command(install):
+    """How the game is started again: through its launcher (h9xash.bat, h9xash.sh), as a player starts it, which runs the
+    folder's setup scripts and gives the game its arguments (-game ts, -console, the port). The game's file alone would load
+    the engine's default game folder, which H9XASH has not, and stop with an engine error. Without a launcher: the game's
+    file with -game ts. (command, Windows creation flags), or (None, 0) when neither is there."""
+    launcher = next((os.path.join(install, n) for n in GAME_LAUNCHERS if os.path.isfile(os.path.join(install, n))), '')
+    if launcher:
+        if os.name == 'nt':
+            # its own console window, as a double-click gives it; CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP
+            return [os.environ.get('ComSpec') or 'cmd.exe', '/c', launcher], 0x00000010 | 0x00000200
+        return ['/bin/sh', launcher], 0
+    exe = os.path.join(install, GAME_EXE)
+    if os.path.isfile(exe):
+        return [exe, '-game', 'ts'], (0x00000008 | 0x00000200 if os.name == 'nt' else 0)  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    return None, 0
+
+
+def launch_game(install):
+    """Starts the game again from the folder (--launch), apart from this program, which then ends."""
+    cmd, flags = launch_command(install)
+    if not cmd:
+        LOG.say('Neither %s nor %s is in %s: start the game yourself.' % (GAME_LAUNCHER, GAME_EXE, install), 'warn')
+        return
+    if game_running(install):
+        LOG.say('The game is still running: it is not started a second time.')
+        return
+    LOG.say('Starting the game (%s)...' % os.path.basename(cmd[-1] if cmd[-1] != 'ts' else cmd[0]))
+    try:
+        subprocess.Popen(cmd, cwd=install, creationflags=flags, close_fds=True)
+    except OSError as e:
+        LOG.say('The game did not start (%s): start it yourself.' % e, 'warn')
+
+
 def run(args):
     interactive = not args.yes and sys.stdin is not None and sys.stdin.isatty()
     print(paint('H9XASH-Updater %s' % VERSION, 'head'))
     print()
+    if args.hd_only:
+        args.hd = True
+        args.no_hd = False
+    if args.wait_pid:
+        wait_for_pid(args.wait_pid)
     install, cache = choose_install_dir(args, interactive)
+    if args.wait_pid:
+        wait_for_folder(install)
+    sweep_aside(install)
     state_dir = os.path.join(install, STATE_DIR)
     if (args.status or args.rollback or args.hd_remove) and not os.path.isdir(state_dir):
         LOG.say('The updater has not installed anything in %s yet.' % install)
@@ -1891,12 +2036,15 @@ def run(args):
             return hd_remove(args, install, cache, state_dir, interactive)
         account_step(args, install, state_dir, interactive)
         LOG.say()
-        rc = run_update(args, install, cache, state_dir, interactive)
+        rc = 0 if args.hd_only else run_update(args, install, cache, state_dir, interactive)
         if rc == 0:
             # after the client, so a fresh install has its ts folder before the textures
             # land in it, and so a failure here never leaves the game itself half updated
             rc = hd_step(args, install, cache, state_dir, interactive)
         return rc
+
+
+LAUNCH_PAUSE = 15
 
 
 def main(argv=None):
@@ -1912,6 +2060,7 @@ def main(argv=None):
     args = parse_args(argv)
     h9color.enable(not args.no_color)
     pause = pause and not args.no_pause
+    install_for_launch = None
     try:
         rc = run(args)
     except UpdaterError as e:
@@ -1927,6 +2076,17 @@ def main(argv=None):
         LOG.say('Stopped by an unexpected error:', 'err')
         LOG.say(traceback.format_exc().rstrip())
         rc = 2
+    if args.launch:
+        try:
+            install_for_launch, _ = choose_install_dir(args, False)
+        except Exception:
+            install_for_launch = None
+        if install_for_launch:
+            if rc != 0:
+                # the reason stays on the screen a moment before the game covers it; the menu still offers the update
+                LOG.say('The game starts again in %d seconds, as it was.' % LAUNCH_PAUSE)
+                time.sleep(LAUNCH_PAUSE)
+            launch_game(install_for_launch)
     LOG.close()
     if pause:
         try:

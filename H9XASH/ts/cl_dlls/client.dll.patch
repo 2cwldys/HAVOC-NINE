@@ -24,8 +24,11 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 00:35 is both targets (item 94)
                 the build of 2026-12-09 01:28 is both targets (item 95)
                 the build of 2026-12-09 02:18 is both targets (item 96)
-Size          : 2413056 bytes
-SHA256        : 948BAC6AD455A73CAF24E0B58A6901E823A011917875885189E6EA5DB1DA6368
+                the build of 2026-12-09 21:44 is both targets, 21:51 target client alone (items 102 and 103)
+                the build of 2026-12-10 01:29 is target client alone (items 104 and 105)
+                the build of 2026-12-10 02:59 is target client alone (item 106)
+Size          : 2477568 bytes
+SHA256        : 4D7783926500DC34512BEF28E9A558937D7FDA8F4CC618AD0ED154F8CF1ADA17
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -1661,3 +1664,255 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     there (#ifdef __EMSCRIPTEN__); the PC build is unchanged.
 
     client.dll MD5 : 8cf810d95764187162701d4a4d12b583
+
+100. A burst head throws gibs (2026-12-09, after item 99)
+
+    h9_gore.cpp: a head that bursts (a killing blow that is no blade's) throws Half-Life's gibs besides its own pieces: hgibs.mdl
+    (a skull, bones and meat; agibs.mdl for green blood), cl_h9_gore_headgibs of them (8; 0 none, at most 16), out along the blow, by the
+    engine's R_BreakModel with the sounds of flesh. Nothing for a droid's oil or a bloodless body, or when the game has no such model.
+
+    client.dll MD5 : 4783bc13e91933ede93c0c47c4a7496d
+
+101. Not used (2026-12-09, after item 100)
+
+102. The event log looks back: PgUp and PgDn (2026-12-09, after item 101)
+
+    ms/eventlog.cpp, eventlog.h, eventlog_calc.h, eventlog_test.cpp, input.cpp: the event log at the bottom left keeps its last 100
+    lines. PgUp shows older ones a page at a time (the first press brings back the newest when they had faded), PgDn newer ones, and
+    PgDn at the newest ends it; untouched for 20 seconds it ends by itself. While it looks back every line shows at full strength and a
+    line under them says "PgUp: older  PgDn: newer". cl_h9_log_keys (default 1, saved): 0 gives PgUp and PgDn their binds back
+    (+lookup, +lookdown). Tests: eventlog_test (777 checks). This is the build of item 103.
+
+    client.dll MD5 : e134fee7fa901433907fd9574e65dbc4
+
+103. Armed walkers (2026-12-09, after item 102)
+
+    h9_npcgait.cpp and h9_npcgait.h (new), StudioModelRenderer.cpp, entity.cpp, hud.cpp, CMakeLists.txt: a creature of the server's
+    in a TS player model (msscript's soldiers, faction AI) is played one sequence for its whole body, walk2 or run2 while it goes, its
+    arms at its sides. When a TS weapon follows it (an entity of this frame with MOVETYPE_FOLLOW, aiment its number and a p_ model of
+    ts_weapon_info's table, silenced and mounted ones too), its legs keep the walk and its upper body is that weapon's pose:
+    aim_onehanded, aim_twohanded or aim_akimbo by the weapon's anim extension, knife_idle for a blade, katana_idle for the katana. The
+    split is TS's own for a player's gait (StudioSetupBones): the bones before Bip01 Spine (Bip01 Dorso) from the walk, the spine and
+    every bone after it from the pose, its blend from blending[0] and its frame running on at its own speed, the spine's roll given the
+    pose's root yaw less the walk's. Standing, idle and unarmed creatures, players and the view model are drawn as before.
+    cl_h9_npc_gait (default 1, saved): 0 draws them as the server plays them. Tests: tests/npcgait_test.cpp (18 checks; 215 of 219
+    player models carry the split). This build also has mp.dll item 46's ts_gun.cpp (a holster clears the grip). Not seen in a game.
+
+    client.dll MD5 : e134fee7fa901433907fd9574e65dbc4
+
+104. The search plaque comes back (2026-12-10, after item 103)
+
+    h9_windows_calc.h, tests/windows_test.cpp: the "press use to search" bar returns to its place when the inventory window that pushed
+    it closes. Desk::Decide sent a pushed panel home only when it was one of the HUD's; the plaque is a note, so it kept the offset it
+    was pushed to. A note now goes home too once the room is free. windows_test checks it (297 checks: a note pushed by a window is back
+    at its own box 120 frames after the window closes; the old rules fail it). This build also has StudioDrawPlayer forgetting the player it
+    was drawing (m_pPlayerInfo) when it culls one or draws one with no body parts, and the cl_h9_npc_gait comment that
+    tools\gen_cvar_index.py reads.
+
+    client.dll MD5 : 2ce77ae722ee736e2660d821607a1764
+
+105. Chat bubbles stand over the group arrow (2026-12-10, after item 104)
+
+    h9_chatbubble.cpp: the box over a speaker rises above sprites/h9_tag.spr (TAG_SPRITE, half height 16 at scale 1; ARP_FactionMarks'
+    arp_tag_arrow over a player tagged to a group, ARP_H9Tags) as it does over the typing sprite, the wanted stars and the red mark: the
+    arrow's entity is noted per player slot in H9ChatBubble_NoteEntity and forgotten in InitHUDData. Not seen in a game. The build of
+    item 104.
+
+    client.dll MD5 : 2ce77ae722ee736e2660d821607a1764
+
+106. Following the leader into his own game (2026-12-10, after item 105)
+
+    h9_travel.cpp, h9_travel_calc.h, tests/h9travel_test.cpp: when a city's gate takes the leader you are tagged to into his own game,
+    the server sends H9Go "follow" with his name, and the game runs the engine's h9_follow_join (engine-h9-follow.patch): havoc9.org
+    says whether his game lets you in, and your game comes in through the relay once his is up. cl_h9_gatetravel 0 keeps your game
+    where it is; the browser game cannot follow. h9travel_test checks the word (32 checks). Not seen in a game.
+
+    client.dll MD5 : d3444c00fcb53c3f241fc39fc7c3961b
+
+107. The weather's traces give the trace hull back, the view log, smaller gibs, minimized windows (2026-12-10, after item 106)
+
+    h9_weather.cpp EngineTracer: the trace hull is put back as it was after the weather's traces (EV_PopPMStates keeps the physics
+    entities, not the hull). h9_viewlog.cpp (new): cl_h9_viewlog 1 writes h9_viewlog.txt in the game folder when the view model is drawn
+    far from the camera, when the engine's camera is not the client's, or when the camera stood still while the predicted origin moved
+    (view.cpp, StudioModelRenderer.cpp). h9_gore.cpp: a burst head's Half-Life gibs are thrown one by one (R_TempModel), each a random
+    piece, at cl_h9_gore_gibscale (0.5) of their size, which StudioSetUpTransform applies to those two gib models alone.
+    h9_minimize.cpp, .h, h9_minimize_calc.h, h9_vgui.cpp, h9_arpinv.cpp and the bank, faction and rank windows: an ARP window can be
+    minimized ("_", or h9_minimize) and comes back from the strip under the inventory window (cl_h9_minimize 0: none of it).
+    tests/minimize_test.cpp: 344 passed. Not seen in a game.
+
+    client.dll MD5 : 7177f0393929e77a8352b80316e98644
+
+108. A tile moves inside a container (2026-12-10, after item 107)
+
+    h9_arpinv_model.h, h9_arpinv_ui.h: a tile of a container dropped on another cell of the same container sends "h9inv s move <from> <to>"
+    when the server's search window says it knows the command (H9Search OPEN flags, bit 4: ARP_Inventory with ARP_H9Homes, ARP_H9Ships,
+    ARP_H9Vault, ARP_H9Trash). Item 107's changes are in it too. Not seen in a game.
+
+    client.dll MD5 : 39c895c8614fa1904af812233afe0296
+
+109. The voices are muted while the game is in the background (2026-12-10, after item 108)
+
+    h9_tts.cpp, h9_tts_platform.h, h9_tts_win.cpp: the voices (the system's and Kokoro's) play through a waveOut stream of their own, which the
+    engine's snd_mute_losefocus never reached: they were heard over other windows. Now that stream plays silence while another window
+    is in front and snd_mute_losefocus is on (the lines go on, unheard). Item 108's changes are in it too. Not seen in a game.
+
+    client.dll MD5 : eb2f32bca651f2f1f3504e8f5f3de6db
+
+110. The view log sees the renderer's camera (2026-12-10, after item 109)
+
+    h9_viewlog.cpp: as the view model is drawn, a point 128 units straight ahead of the camera is put through the renderer's matrices
+    (TriAPI WorldToScreen); off the middle of the screen it is logged. cl_h9_viewlog 2 logs every tenth of a second. Item 109's changes are in it too.
+
+    client.dll MD5 : 0a6f6f34d22dc3ff76bb8283c0d8811f
+
+111. Snow and water on your own body in third person (2026-12-10, after item 110)
+
+    view.cpp: in third person TS drives the local player as kRenderTransColor every frame (255 when not aiming at a player, 100
+    when aiming with cl_thirdtransparency), and both the weather's coat (h9_weather_body.inl Solid) and the engine's R_BodyCover
+    take only a normal model, so his own body never showed snow or water. Fully opaque under the new renderer (h9_newrenderer 1)
+    he is now drawn as kRenderNormal, which looks the same; the fade while aiming and the cloak are as before, and the stock
+    renderer keeps TS's transColor 255. Built with mp.dll item 51. Not seen in a game.
+
+    client.dll MD5 : d42bc35c9c53cd4cb9d0b1e09900f4f7
+
+112. Sand on people and creatures (2026-12-10, after item 111)
+
+    h9_weather_body_calc.h, h9_weather_body.inl, tests/weather_ground_test.cpp: a body out in the open in a sandstorm gathers sand as
+    it gathers snow (near 0.9 standing two minutes in a full storm), walking, running and a jolt shake it off as they shake off snow
+    (0.13 running), rain washes it off, and indoors it goes slowly. The renderer's number is snow + 256 * water + 65536 * sand
+    (Cover::Pack); the engine reads the third amount and lays it on the model in the colour of sand where no snow is
+    (engine-h9-bodysand.patch, ref_gl.dll; h9_newrenderer 1, h9_nr_wetmodels). weather_ground_test: ALL PASSED (the sand
+    checks are new). Not seen in a game.
+
+    client.dll MD5 : 733f94af987c8aecbc07dbe3dfe2f02f
+
+113. ARP windows roll up in place, and minimized ones come back from tabs at the top of the screen (2026-12-10, after item 112)
+
+    h9_minimize.h, h9_minimize.cpp, h9_minimize_calc.h: every ARP window has a "^" left of its "_" (the inventory window and the
+    window beside it, which have no "_", left of their X). It rolls the window up to its title bar where it stands; the window stays
+    open and keeps working, and the "^" turns to a "V" that rolls it down. Minimized windows show as tabs along the top of the
+    screen, oldest first: a click on one restores it while a cursor is up, and without a cursor the tabs end in the key bound to
+    h9_restore ("BIND A KEY TO h9_restore" while none is). The inventory window's strip stays. New unbound commands: h9_rollup (the
+    newest ARP window or menu up or down; the inventory and the one beside it together) and h9_restore (the one minimized last);
+    h9_minimize as before. Options, Controls lists the three (gfx\shell\kb_act.lst). Mouse look is not changed.
+    h9_faction.cpp, h9_faction_ui.h, h9_bank_ui.h, h9_rank_ui.h: the faction, bank and rank windows' "^"; rolled up, only the title
+    bar is drawn and clicked, its bar still moves it, it cannot be sized, and it takes ESC alone (the number keys and the wheel are
+    the game's).
+    vgui_H9Panel.cpp/.h, h9_vgui.cpp/.h, inputw32.cpp: the ARP menus (NPC menus, the dock master, the ship terminal, /attachment):
+    the "^" in the title's row; a rolled-up menu is its title's row alone and does NOT answer its number keys (they are the
+    weapons') until it is rolled down; ESC closes it; its time running out or a new menu ends it. A press on a tab goes through
+    H9Vgui_MinClick.
+    h9_arpinv.cpp, h9_arpinv_ui.h, h9_arpinv_draw.h: the inventory window, the search or container window and the exchange window
+    each roll up to their title bar (X, "^", drag and an adventure's bags kept).
+    cl_h9_minimize 0 (saved): no "_", no "^", no tabs, and whatever was minimized or rolled up comes back whole. A window that
+    closes forgets that it was rolled up.
+    tests\minimize_test.cpp (CXX_STANDARD 17 in CMakeLists.txt): 3969 passed, 0 failed (the tabs on every screen size, the
+    newest window each command acts on, the menu's number-key rule, the faction, bank, rank, inventory, search and exchange
+    windows rolled up and down). Not seen in a game.
+
+    The roll-up button and the inventory's scroll buttons draw their arrow as a triangle (h9_arpinv_draw.h Arrow, h9_faction_ui.h
+    Arrow, vgui_H9Panel.cpp): the window fonts have no caret, so "^" showed as a dot near the top or as nothing.
+
+    client.dll MD5 : 074e76d139ba1c13f4badb2c8466ca16
+
+114. A roll-up on the ARP HUD panels (2026-12-10, after item 113)
+
+    h9_arphud.cpp/.h, h9_vgui.cpp/.h, h9_minimize.h, h9_minimize_calc.h: the ARP HUD panels (the server's panel at the left with
+    the credits, bank, payday, salary, job, location, who holds it and the uniform; the needs; the bounties; the third HUD) have a
+    button at the right of their title row with a drawn triangle, point up, framed as the menus' is and lit under the mouse. A
+    click on it while a cursor is up (the inventory or any mouse window open; through H9Vgui_MinClick, after the tabs and the
+    menu's buttons) rolls the panel up to its title row ("<< Havoc 9 Server >>"), as wide as before, the panels under it in its
+    column moving up; the triangle then points down and rolls it down. A panel stays rolled up by its title (h9min::PanelKey),
+    not its slot, while the game runs; after a map change one that comes back is rolled up again, and one not back within 60 s
+    of a shown HUD is forgotten (h9min::RollSet). cl_h9_minimize 0 rolls every panel down and takes the buttons away.
+    h9_rollup leaves the panels alone. The short notice and the plaque have none. cl_h9_arphud_list says "shown, rolled up".
+    tests\minimize_test.cpp: 4012 passed, 0 failed (the panel key, the rows a rolled-up panel keeps, rolled up by key through a
+    map change and forgotten when it does not come back, a full set, cl_h9_minimize 0). Item 113's changes are in it too. Not
+    seen in a game.
+
+    client.dll MD5 : 7a0132b1faf4ae01f5366c031b9ed991
+
+115. A rolled-up HUD panel ends at the rail under its title (2026-12-10, after item 114)
+
+    h9_arphud.cpp: a panel with its art had the art's corners as its least height (twice the corner, about the height of a small
+    panel such as the needs or the OOC panel), so rolling it up left it as tall as before. Rolled up, the panel now ends just below
+    the rail under its title row: it keeps the width and the art it has rolled down, and paintBackground draws that art at the
+    rolled-down height, which the surface's clip (the panel's own box) cuts at the rail. The panels under it move up by what it
+    gave back. Without the art (a plain box) it is the title row as before. The triangle shows how the panel is: point down while
+    it is rolled down, point up while it is rolled up (item 114 had them the other way). Not seen in a game.
+
+    client.dll MD5 : 55217efb0dfa2fedd03c7b75a3f6ed47
+
+116. What is left rolled up or minimized is kept for the next time (2026-12-10, after item 115)
+
+    h9_minimize.cpp/.h, h9_minimize_calc.h, h9_arphud.cpp, h9_windows.cpp: the archived cvar cl_h9_minimized keeps what the player
+    leaves rolled up or minimized (h9min::Memo), as cl_h9_windows keeps where the windows lie: a HUD panel by its title, a window by
+    its kind and title ("h:Needs|m:4/Bank|r:1/Dock Master"; 32 at most). It holds on every server, through map changes and in later
+    games: a HUD panel comes up rolled up; a window kept minimized goes to its tab as the server opens it (H9Min_Frame, ApplyMemo), and
+    one kept rolled up comes up rolled up, until the player restores it from its tab or rolls it down. The HUD panels' in-memory set
+    that forgot a panel a minute after a map change (h9min::RollSet) is gone. h9_windows_reset forgets the memo with the places.
+    cl_h9_minimize 0 shows everything and keeps the memo. tests\minimize_test.cpp: 4034 passed, 0 failed (the marks, a window's key,
+    what a key leaves out, the text and back, a typed text, a short text, a full memo). Not seen in a game.
+
+    client.dll MD5 : e2a3ded21d8bb8a9d557b179f10f4a48
+
+117. What is mounted on a gun, on its tile and in its panel (2026-12-10, after item 116)
+
+    h9_arpinv_model.h, h9_arpinv_draw.h, h9_arpinv.cpp: the H9Inv CATALOG entry's flags byte, which every client read and ignored, is
+    read: bits 0 to 3 what is mounted on a gun of the gear (1 silencer, 2 laser sight, 4 flashlight, 8 scope; docs\ARP_INVENTORY.txt,
+    section 5), kept as Kind::attach (a byte beside haveDetail: the model keeps its size); an entry whose flags change drops the
+    description kept for it. A gun's tile draws a 12 x 12 icon for each down its left edge, under the WIELDED/WORN mark or the HELD
+    word (AttachSpots, MarkBottom; a second column when one does not hold them all, the name's lines keep clear of them), from the new
+    sheet sprites\h9_attach.spr (4 frames: silencer, laser sight, flashlight, scope; modelling\arpicons\make_attach_sprite.py), loaded
+    with the other inventory sheets at VidInit; without the sheet a square of each one's colour. The panel of the selected item has a
+    line "ATTACHMENTS: Silencer, Scope" (the names alone where the panel is short). cl_h9_arpinv_state names the sheet. A server
+    before this sends 0: nothing is drawn. tests\test_arpinv.cpp: 4786 checks, 0 failed (the byte, the cached description, the
+    words, the spots on the 96, 80 and 48 pixel tiles, the window with and without the sheet, the shipped sheet). Not seen in a game.
+
+    client.dll MD5 : 1fc9d3ab71e5d6cca7704e85e51595e3
+
+118. The HUD panels' X, the HUD options and the MECH panel (2026-12-10, after item 117)
+
+    h9_arphud.cpp/.h, h9_minimize.cpp/.h, h9_minimize_calc.h: every ARP HUD panel but the notice and the plaque has an "X" at the right
+    of its title row, the "^" just left of it (h9min::ChromeBox with the ARP windows' gap, a quarter of a box), the same size, frame
+    and lit-under-the-mouse look, clicked while a cursor is up (H9ArpHud_RollClick); the panel is as wide as its title and both boxes
+    need. The X closes the panel: hidden, its lines still read and laid out so it comes back current, kept by its title in
+    cl_h9_minimized under the new mark 'c' (h9min::MARK_CLOSED, apart from the roll-up's 'h'). cl_h9_minimize 0 shows them all and
+    keeps the memo; h9_windows_reset forgets them with the rest. New client commands: h9_hud_reopen (every closed panel back,
+    h9min::Memo::ClearMark), h9_hud_scale up|down|reset (cl_h9_vgui_scale by a tenth within 0.5 to 2.0, or 1.0; h9min::HudScaleStep;
+    prints the value), h9_hud_toggle (cl_h9_arphud 1/0). ARP's /menu stuffs them (ARP_H9Menu, HUD options); Xash runs a stuffed
+    h9_hud_* (no cl_ prefix, not CMD_FILTERABLE). The MECH panel: the second HUD's line kinds 20 (HUDK_MECH_HEAD, the mech's name) and
+    21 (HUDK_MECH_BAR, "<label>: <value> / <full>") go into a panel of their own under the WANTED one (SplitWanted), titled "MECH",
+    the name a row and a bar row filled by value / full (green above 50%, yellow, red under 25%), with the "^" and the X; hidden while
+    dead or spectating; cl_h9_arphud_mech (1, saved) switches it, H9 window key "mech". tests\minimize_test.cpp: 4059 passed, 0 failed
+    (the closed mark apart from the roll-up, its text and back, a typed text with 'c', ClearMark, the scale steps). Not seen in a game.
+
+    client.dll MD5 : 11514dbdc59aa43b49bbd1e9f63a3c43
+
+119. The check mark of an equipped item (2026-12-11, after item 118)
+
+    h9_arpinv_draw.h, h9_arpinv.cpp: an item that is wielded or worn has a check mark on its tile, the fifth frame of sprites\h9_attach.spr
+    (EQUIP_ICON, 12 x 12, purple-white with a lavender shade and a dark rim; modelling\arpicons\make_attach_sprite.py), at the top of the
+    tile's left edge under its WIELDED or WORN word, which stays, and above a gun's attachment icons (AttachSpots, a second column when
+    needed; DrawAttach draws the check mark first). The flag is MSInv MARKS (1 wielded, 2 worn), which msscript's window on an adventure map
+    and ARP_Inventory's one inventory (arp_h9_gear 1) both send; ARP_Inventory now also marks the uniform the player wears (ARP_Uniforms).
+    No protocol change. Without the sheet, or with an older sheet of four frames, a square of its colour stands in. tests\test_arpinv.cpp:
+    4848 checks; with the new sheet installed the shipped-sheet check reads 5 frames (before the sprite is installed it fails its 2 checks
+    of the frame count). Not seen in a game.
+
+120. The OOC panel is a fixed frame, and no ARP HUD panel covers another (2026-12-11)
+
+    h9_arphud.cpp, h9_arphud_layout.h (new, no engine): the third HUD (ARP_TalkArea's "[ARP OOC]" box, arp_ooc 2), unless it holds needs,
+    is laid out by SetupOoc as a frame of a fixed size: cl_h9_arphud_ooc_wide percent of the screen's width (26; 15 to 28, never into the
+    middle band of 30% to 70%) and cl_h9_arphud_ooc_lines text lines (6; 2 to 12) under its title row, in the panels' first font. A
+    message takes at most cl_h9_arphud_ooc_msglines wrapped lines (2; 1 to 4), "..." where it is cut; the same message again right after
+    itself is one line with its count ("Bob: hi (x3)"); the newest messages that fit whole are shown, the oldest go off the top. Its size
+    follows the three cvars (archived) and the screen only. The title row keeps the "^" and the "X" (cl_h9_minimized). PlacePanel is
+    h9hud::PlaceInColumn: a panel that would cover a panel above it in its column, or leave the safe area, is not shown ("no room in its
+    column" in cl_h9_arphud_list) instead of being pushed up over it; the crosshair rule never lifts a panel over the one above; the top
+    left panel's weapon-bar push never takes it over the panel above. tests\arphud_layout_test.cpp (new CMake target arphud_layout_test):
+    158548 checks, 0 failed (the cvars, the frame's width and height, repeats, the cut with "...", the newest shown, a flood of pastes,
+    and 21000+ layouts at 7 screen sizes with every panel at random places and sizes: none overlaps). tests\minimize_test.cpp: 4059 passed.
+    Not seen in a game.
+
+    client.dll MD5 : 0089b3f0af81d6df9ea192da2420fc30

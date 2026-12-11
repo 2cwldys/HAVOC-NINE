@@ -158,6 +158,7 @@ bool	EntityIsBuildable(const edict_t* pEdict);
 bool    EntityIsWeldable(edict_t* pEntity);
 bool	EntityIsAlive(const edict_t* pEdict);
 bool	EntityIsHostileMonster(const edict_t* pEdict);
+bool	EntityIsSoldier(const edict_t* pEdict);
 bool	EntityIsMarine(edict_t* pEdict);
 bool	EntityIsAlien(edict_t* pEdict);
 bool    EntityIsCommander(const edict_t* pEdict);
@@ -3207,6 +3208,15 @@ public:
 	// Monsters (rcbot-patch CHANGE 16, bot.cpp): a bot a monster hurts turns to it.
 	void MonsterThink();
 	float m_fMonsterHealth;     // its health last frame
+
+	// Apollo RP's soldiers (rcbot-patch CHANGE 23, bot.cpp): which are its enemies, and the one that hurt it.
+	bool SoldierIsEnemy(edict_t* pEntity) const;
+	bool SoldierOwnSide(const edict_t* pSoldier) const;
+	void SoldierNoteAttacker(edict_t* pInflictor);
+	edict_t* SoldierAttacker() const;
+	edict_t* m_pSoldierHurt;    // the soldier that hurt it last in this life
+	int m_iSoldierHurtSerial;   // its edict's serial number then
+	float m_fSoldierHurtTime;   // when
 
 	// A roamer's own state, set again at each spawn (SpawnInit) and kept by RoamThink.
 	bool m_bRoamStarted;        // RoamThink has seen this life
