@@ -346,3 +346,13 @@ History
     record through a save). test\hitmath.mjs: 154 of 154 pass. Not seen in a game.
 
     msscript_mm.dll MD5 : 2fbeffb109d6ab30ad1c365e90b1e275
+
+39. Hints on H9's own panels, not the centre of the screen (2026-12-11, after item 38)
+    plugin\quests.cpp Hints: the "<name> (use key)" line for a story NPC one looks at is no longer printed where Apollo RP runs
+    (a roleplay map, or an adventure map Apollo RP plays: ARP_Core's VGUI plaque names the NPC and says the key, and gives a game
+    without H9's panels its own centre line); elsewhere it is an H9 banner (MSNote_Banner, slot ms.talk), the centre line only for a
+    game without H9's panels. The old line is kept, commented out with // H9. plugin\death.cpp "Back in N seconds",
+    plugin\pickups.cpp "<item>: USE to pick up" and "another player's", plugin\spawngate.cpp "Press Fire to play": an H9 banner
+    first, the centre line only for a game without H9's panels. Not seen in a game.
+
+    msscript_mm.dll MD5 : 5667ebe8eea2b5f75bc59d327f1b4371

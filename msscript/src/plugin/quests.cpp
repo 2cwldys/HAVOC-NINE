@@ -23,6 +23,7 @@
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 CBaseEntity *MSHost_Entity(int idx);
 extern DLL_GLOBAL bool g_fInPrecache;
@@ -194,6 +195,13 @@ static void Stand()
 		}
 }
 
+// H9: Apollo RP's look-at plaque runs on this map: ARP_Core is there (its cvar) and plays here (a roleplay map, or an adventure map it joins)
+static bool ArpPlaque()
+{
+	cvar_t *pOn = CVAR_GET_POINTER("arp_h9_plaque_level");
+	return pOn && (MSHost_Mode() == MSMODE_RP || CVAR_GET_FLOAT("arp_h9_adventure_on") > 0);
+}
+
 // Whoever steps up to one of them and looks at it is told the key
 static void Hints()
 {
@@ -214,8 +222,17 @@ static void Hints()
 			if (DotProduct(To.Normalize(), gpGlobals->v_forward) >= 0.8f)
 				Before = pEnt->entindex();
 		}
-		if (Before && Before != s_Player[idx].Hinted)
-			CLIENT_PRINTF(pPlayer->edict(), print_center, UTIL_VarArgs("%s\n(use key)\n", MSHost_Entity(Before)->DisplayName()));
+		// H9: where Apollo RP runs its VGUI plaque names the NPC and says the key (ARP_Core, H9_IsStoryNpc: noise1 ms_talk), and a game
+		// without H9's panels gets ARP's own centre line, so nothing is said here; elsewhere H9's banner, the centre line only for a game without it
+		if (Before && Before != s_Player[idx].Hinted && !ArpPlaque())
+		{
+			const char *pszName = MSHost_Entity(Before)->DisplayName();
+			if (!MSNote_Banner(pPlayer->edict(), "ms.talk", UTIL_VarArgs("%s\nPress use (default e) to talk", pszName), 0xE6E6E6, 2.5f, 620))
+				CLIENT_PRINTF(pPlayer->edict(), print_center, UTIL_VarArgs("%s\n(use key)\n", pszName));
+		}
+		// H9: the centre line it said to every game
+		// if (Before && Before != s_Player[idx].Hinted)
+		//	CLIENT_PRINTF(pPlayer->edict(), print_center, UTIL_VarArgs("%s\n(use key)\n", MSHost_Entity(Before)->DisplayName()));
 		s_Player[idx].Hinted = Before;
 	}
 }

@@ -731,10 +731,14 @@ bool MSPickups_Touch(edict_t *pTouched, edict_t *pOther)
 	s_NextHint[idx] = gpGlobals->time + 3.0f;
 	const msitemkind_t *pKind = MSItem_Kind(p->Kind);
 	CBasePlayer *pToucher = Taker(pOther);
+	// H9: H9's banner, the centre line only for a game without it
+	std::string Hint;
 	if (pKind && !MSLoot_MayTake(p->Owner, pToucher))
-		CLIENT_PRINTF(pOther, print_center, UTIL_VarArgs("%s: another player's\n", MSRoll_Name(pKind, p->Roll).c_str()));
+		Hint = std::string(MSRoll_Name(pKind, p->Roll).c_str()) + ": another player's";
 	else if (pKind)
-		CLIENT_PRINTF(pOther, print_center, p->Count > 1 ? UTIL_VarArgs("%d %s: USE to pick up\n", p->Count, NameOf(pKind)) : UTIL_VarArgs("%s: USE to pick up\n", MSRoll_Name(pKind, p->Roll).c_str()));
+		Hint = p->Count > 1 ? std::string(UTIL_VarArgs("%d %s: USE to pick up", p->Count, NameOf(pKind))) : std::string(MSRoll_Name(pKind, p->Roll).c_str()) + ": USE to pick up";
+	if (!Hint.empty() && !MSNote_Banner(pOther, "ms.pickup", Hint.c_str(), 0xE6E6E6, 2.5f, 620))
+		CLIENT_PRINTF(pOther, print_center, (Hint + "\n").c_str());
 	return true;
 }
 

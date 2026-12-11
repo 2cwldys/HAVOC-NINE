@@ -22,6 +22,7 @@
 #include "Global.h"
 #include "../character/character.h"
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 void MSNote_Center(edict_t *pEdict, const char *pszText); // statsheet.cpp
 
 CBaseEntity *MSHost_Entity(int idx);
@@ -334,7 +335,10 @@ bool MSDeath_Command(edict_t *pEdict)
 	if (gpGlobals->time >= S.NextSay)
 	{
 		S.NextSay = gpGlobals->time + 1.0f;
-		CLIENT_PRINTF(pEdict, print_center, UTIL_VarArgs("Back in %d seconds\n", (int)(S.DiedAt + DEATH_RESPAWN_DELAY - gpGlobals->time) + 1));
+		// H9: H9's banner, the centre line only for a game without it
+		int Left = (int)(S.DiedAt + DEATH_RESPAWN_DELAY - gpGlobals->time) + 1;
+		if (!MSNote_Banner(pEdict, "ms.death", UTIL_VarArgs("Back in %d seconds", Left), 0xFF9C9C, 1.4f, 300))
+			CLIENT_PRINTF(pEdict, print_center, UTIL_VarArgs("Back in %d seconds\n", Left));
 	}
 	return true;
 }
