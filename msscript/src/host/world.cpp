@@ -177,8 +177,13 @@ CMSMonster *MSHost_SpawnMonster(msstring_ref ScriptName, const Vector &Origin, c
 	pEdict->v.angles = Angles;
 	CMSMonster *pMonster = new CMSMonster;
 	MSHost_Bind(pEdict, pMonster);
+	int Serial = pEdict->serialnumber;
 	pMonster->Spawn(ScriptName);
-	return FBitSet(pEdict->v.flags, FL_KILLME) ? NULL : pMonster; // removed: precache only, or its script is missing
+	// Removed: precache only, or its script is missing. Spawn's SUB_Remove is REMOVE_ENTITY, which Xash does at once: the edict is
+	// freed (its flags cleared, its serial number moved on) and pMonster deleted with it (MSHost_EntityFreed), so pMonster is not read
+	if (pEdict->free || pEdict->serialnumber != Serial || FBitSet(pEdict->v.flags, FL_KILLME))
+		return NULL;
+	return pMonster;
 }
 
 // The engine frees an edict (the plugin: TS frees its object; the harness: its frame): the interpreter's object for

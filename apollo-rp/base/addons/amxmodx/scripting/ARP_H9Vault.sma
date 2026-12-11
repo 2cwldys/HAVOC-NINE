@@ -130,8 +130,19 @@ public Begin()
 
 // ---------------------------------------------------------------------------------------------------------------------- the contents
 
+// The central database keeps the characters: ARP_H9Central runs and says so. A plugin that failed to load is in the list too, and a call into it
+// is a run time error (19, function not found), so its status is read first
 bool:central()
-	return is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Keeps","ARP_H9Central.amxx") == 1 && callfunc_end() == 1
+{
+	new pl = is_plugin_loaded("ARP_H9Central.amxx",true),status[16]
+	if(pl < 0)
+		return false
+	get_plugin(pl,"",0,"",0,"",0,"",0,status,charsmax(status))
+	if(!equal(status,"running") && !equal(status,"debug"))
+		return false
+
+	return callfunc_begin("H9Central_Keeps","ARP_H9Central.amxx") == 1 && callfunc_end() == 1
+}
 
 // His character is in play, and its storage is known
 bool:in_play(id)
