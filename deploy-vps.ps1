@@ -112,6 +112,17 @@ if ($sshHost -notmatch '^[A-Za-z0-9._@-]+$') { Fail "[deploy] host in packaging.
 # noticed rather than waited on forever.
 $ssh = @('-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=20', '-o', 'ConnectTimeout=20')
 
+# The TSM work area must be in step with this git copy before anything is built from either: release-prepare, preset-check and
+# build.bat run in TSM, and a file there that is older than here (or missing) makes them decide on old sources -- the two
+# 1.73 bumps of 2026-12-10 came from that. tools\tsm_sync.py says which files differ; --apply copies the missing and older ones.
+$tsmSync = Join-Path $Here 'tools\tsm_sync.py'
+if ((Test-Path -LiteralPath $tsmSync) -and (Test-Path -LiteralPath 'D:\Downloads\TSM')) {
+    $syncPy = 'python'; $syncArgs = @($tsmSync)
+    if (Get-Command py -ErrorAction SilentlyContinue) { $syncPy = 'py'; $syncArgs = @('-3', $tsmSync) }
+    & $syncPy @syncArgs
+    if ($LASTEXITCODE) { Fail "TSM is not in step with this git copy (above). Run python tools\tsm_sync.py --apply, export what TSM has newer, then deploy again." }
+}
+
 # The host package: built, sent and installed, or left out because the host has this very one (the header, step 1). Decided
 # once, by Resolve-HostPackage; until then $hostPkg.Decided is false and nothing is left out.
 $StateFile = Join-Path $Dist '.vps-package-state.json'
