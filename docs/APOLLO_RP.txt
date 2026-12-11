@@ -229,7 +229,11 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
      text menus with 0 (the other H9 panels unchanged), and h9_vgui 0 on the server gives text menus to everyone.
   3a. arp_menu (or say /menu) opens the ARP Client Menu: Inventory (runs say /items), My money and job (a chat
      line with wallet, bank, job, salary and the payday), Jobs on this map (arp_joblist; not on an adventure map), Weapon
-     attachments (the /attachment menu of the weapon in your hands, while h9_attachments is on) and Commands (arp_help). Leaving the
+     attachments (the /attachment menu of the weapon in your hands, while h9_attachments is on), Your mech (while you pilot one: its menu, with
+     Climb out; docs\ARP_MECH.txt), HUD options (for a game that draws the HUD as panels, the H9 client: 1. Show closed HUD panels
+     (h9_hud_reopen), 2. HUD bigger, 3. HUD smaller, 4. HUD size back to normal (h9_hud_scale up, down, reset: cl_h9_vgui_scale by a
+     tenth within 0.5 to 2.0, or 1.0; the menu comes back after each), 5. HUD panels on/off (h9_hud_toggle: cl_h9_arphud), 0. Close;
+     docs\H9_VGUI.txt section 10) and Commands (arp_help). Leaving the
      game and joining again brings the items back (say /items), and /items lists what was bought at a shop NPC.
   4. Earn money, leave and join again: it is there. Change the map: it is still there.
   5. Identity, on a COPY of the database: after the proof arp_ids holds the authid with the account; set one arp_users
@@ -255,7 +259,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 129
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 130
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -496,8 +500,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     the red mark over one his own faction wants     arp_h9_marks_wanted (1; plugin 0)      0: hostile factions only (needs the stars)
     each faction in its own models                   arp_h9_forcemodel (1; plugin 0),       0: everyone's own model (docs\ARP_SIEGE.txt, 8)
                                                      arp_h9_models_msr, arp_h9_models_ins,
-                                                     arp_h9_models_pro (the lists),
-                                                     arp_h9_pro_anymodel (0)
+                                                     arp_h9_models_pro (the lists)
     the claimant of a Proletarian town leads its     arp_h9_claimant_job, and the letters   "" each: nothing is given (docs\ARP_SIEGE.txt, 7)
     protection jobs                                  arp_h9_claimant_right (plugin "")
     the job a bot's plaque names, by its team (67)   arp_h9_bot_jobs (plugin "")            "": bots show Unemployed
@@ -580,6 +583,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     ARP_H9Chars: a record for each character         arp_h9_chars (0; arp.cfg 1)            0: one record for each player, as stock
     ARP_H9Guns: a stored gun keeps its rounds and    arp_h9_guns (0; arp.cfg 1)             0: a weapon item gives a new weapon, and a player
     attachments, and guns are kept at leaving                                               who leaves loses the guns in his hands
+    ARP_TS: /attachment (h9_attachments) costs       arp_h9_attach_price (0;                0: /attachment is free
+    credits for each attachment put on, on a         arp.cfg 150)
+    roleplay map
     ARP_H9Homes: a storage container in every owned  arp_h9_homes (0; arp.cfg 1),           0: no containers; what is in them stays saved
     property                                         arp_h9_homes_slots (48)
     ARP_H9Vault: every character's own storage at    arp_h9_vault (0; arp.cfg 1),           0: not offered; what is in it stays saved
@@ -602,6 +608,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     towns' patrols (docs\ARP_GUARDS.txt, 3)
     ARP_H9Cloak: an item that hides its wearer from  arp_h9_cloak (0; arp.cfg 1)            0: no such item; what players have stays saved
     the bots (docs\ARP_CLOAK.txt)
+    ARP_H9Cloak: the scanning device, which shows     arp_h9_scan (0; arp.cfg 1)             0: no such item; what players have stays saved
+    up the cloaked near its user (docs\ARP_CLOAK.txt, 3)
     ARP_H9NpcVoices: the NPCs speak, with the lines  arp_h9_npcvoice (0; arp.cfg 1),        0: they say nothing
     of npc_lines.txt (docs\TEXT_TO_SPEECH.txt, 3f)   arp_h9_npcvoice_idle (150)
     ARP_H9Travel: characters and ships are saved     none: it works only when an exit of    nothing happens without the adventure plugin
@@ -622,6 +630,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     stuck player to a safe place (stuck.ini of       arp_h9_stuck_time (30)                 seconds in the light first
     the map, else a spawn point)                     arp_h9_stuck_combat (15)               refused this long after a fight
                                                      arp_h9_stuck_cooldown (300)            seconds between two
+    ARP_H9Mech: pilotable mechs, items sold by the   arp_h9_mech (0; arp.cfg 1)             0: no mechs; the file keeps them
+    recruiters and the Black Market; the pilot is    arp_h9_mech_price (100000),            a side's mech at its recruiter
+    the Mech of the match modes (docs\ARP_MECH.txt) arp_h9_mech_price_bm (250000)          "Mech", no side, at a dealer
     ARP_H9Anim: the arm raised for menus and the     arp_h9_wrist (0; arp.cfg 1)            0: no such moves
     inventory (docs\CONTEXT_ANIMATIONS.txt)
 
@@ -651,14 +662,17 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Prices: arp_h9_market, arp_h9_market_every, arp_h9_market_fixed, arp_h9_market_max, arp_h9_market_min, arp_h9_market_trade, arp_h9_npcmove, arp_h9_shopbuy.
     Salesmen: arp_h9_salesmen, arp_h9_salesmen_models, arp_h9_salesmen_respawn.
     Adventure: arp_h9_adventure, arp_h9_adventure_guns, arp_h9_adventure_teams.
-    Central: arp_h9_central_grace, arp_h9_central_leavetime, arp_h9_central_notice, arp_h9_webnote, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor.
+    Central: arp_h9_central_grace, arp_h9_central_leavetime, arp_h9_central_notice, arp_h9_central_unsafe_notice, arp_h9_webnote, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor.
     Bodies: arp_h9_botloot, arp_h9_botloot_chance, arp_h9_botloot_items, arp_h9_botloot_max, arp_h9_botloot_min, arp_h9_deathloot, arp_h9_deathloot_time.
     Containers: arp_h9_boxglow, arp_h9_trash_empty, arp_h9_trash_refill.
     Needs: arp_h9_fountain_drink, arp_h9_fountain_pause, arp_h9_starve_damage, arp_h9_starve_every, arp_h9_starve_noise_max, arp_h9_starve_noise_min.
     Combat shielding: arp_h9_shielding_blue, arp_h9_shielding_delay, arp_h9_shielding_fall, arp_h9_shielding_green, arp_h9_shielding_price, arp_h9_shielding_recharge,
     arp_h9_shielding_yellow.
     Cloaking device: arp_h9_cloak_opacity, arp_h9_cloak_time, arp_h9_cloak_wait.
+    Scanning device: arp_h9_scan_radius, arp_h9_scan_time, arp_h9_scan_wait.
     /stuck: arp_h9_stuck_combat, arp_h9_stuck_cooldown, arp_h9_stuck_time.
+    Mechs: arp_h9_mech_ammo_rockets, arp_h9_mech_ammo_rounds, arp_h9_mech_bay, arp_h9_mech_buyback, arp_h9_mech_laser_mult, arp_h9_mech_buyback_bm, arp_h9_mech_cooldown, arp_h9_mech_rejoin, arp_h9_mech_silent, arp_h9_mech_dealers, arp_h9_mech_fx, arp_h9_mech_health, arp_h9_mech_m60_reserve, arp_h9_mech_model_free, arp_h9_mech_model_ins, arp_h9_mech_model_msr,
+    arp_h9_mech_reach, arp_h9_mech_repair_price, arp_h9_mech_repair_time, arp_h9_mech_resist, arp_h9_mech_rockets, arp_h9_mech_save, arp_h9_mech_sounds, arp_h9_mech_speed; docs\ARP_MECH.txt.
     Faction turrets: arp_h9_turret_price.
     Faction guards: arp_h9_guards_auto, arp_h9_guard_range, arp_h9_guard_chase, arp_h9_guard_respawn, arp_h9_guard_damage, arp_h9_guard_damage_mode, arp_h9_guard_gunmodel,
     arp_h9_guard_gun, arp_h9_hunters_kind, arp_h9_hunters_ms_share, arp_h9_marks_npcs.

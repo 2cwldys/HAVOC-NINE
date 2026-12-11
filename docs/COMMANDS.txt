@@ -180,8 +180,11 @@
      at random), heard up close and not across the map, plus a blue flash anyone
      nearby can see.
 
-     Bots neither see nor target you while it is up. It is not damage immunity:
-     shots and blasts still hurt you.
+     Bots neither see nor target you while it is up, in every mode (the mutant
+     waves of Wave Survival too), and neither do msscript's monsters and mutants
+     (msscript_cloak_unseen). An Officer's .scan shows you up to his side, and to
+     the bots and monsters, for its seconds. It is not damage immunity: shots and
+     blasts still hurt you.
 
      TAKING OR DEALING ANY DAMAGE BREAKS IT, with the uncloak sound and flash. It is
      for moving unseen, not for fighting from inside it.
@@ -454,10 +457,16 @@
  /attachment   (also in team chat; attachment in the console)
      Changes the attachments of the weapon in your hands (h9_attachments.amxx,
      needs h9_attachments 1): silencer, laser sight, flashlight and scope, as
-     far as that weapon can mount them, free and in every mode. A number key
-     puts one on or takes it off and the menu shows the new state; one the
-     weapon ships with is shown as built in and stays. A game that draws H9
-     VGUI gets the menu as a panel, any other the text menu.
+     far as that weapon can mount them, in every mode. A number key puts one
+     on or takes it off and the menu shows the new state; one the weapon ships
+     with is shown as built in and stays. A game that draws H9 VGUI gets the
+     menu as a panel, any other the text menu. Free, but on a roleplay map
+     where Apollo RP runs: there each one put on costs arp_h9_attach_price
+     credits from the wallet (150 as shipped), taking one off is free, and a
+     wallet that holds less is refused with the price. On a gun that is an
+     item of the inventory (arp_h9_gear 1) the change is the item's: it keeps
+     its attachments when it is put away, dropped, traded or stored, and the
+     inventory window shows them (docs\ARP_INVENTORY.txt, "Attachments").
 
  .relay <text>
      Says <text> to the whole community this server is in: every one of its
@@ -1130,6 +1139,13 @@
      rcbot-patch, CHANGE 16). 0: the bots leave them alone; the monsters still
      attack the bots. msscript_hostiles is the plugin's own count of those
      monsters, not a setting.
+
+ msscript_cloak_unseen <0|1>   (cvar, default 1)
+     Server cvar: a cloaked player (Apollo RP's cloaking device, a Recon's
+     .cloak) is no target of anything msscript runs: monsters, mutants,
+     faction soldiers and guards, hunters, citizens. One that was after him
+     drops him within half a second (msscript\src\plugin\cloaksight.cpp).
+     0: they see a cloaked player as anybody else. docs\ARP_CLOAK.txt.
 
  msscript_soundreach <number>   (cvar, default 1)
      Server cvar: how far monsters are heard, times the plugin's own distances
@@ -3108,6 +3124,11 @@
    arp_h9_central_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. It comes again when
        that changes. 0 (the plugin's own default): no banner.
+   arp_h9_central_unsafe_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       When the last session of the character a player brings into play ended unsafely (his game crashed or timed out, he quit or joined another server without waiting
+       out the logout countdown, or his server went on without him and never let the character go), he is told once: an orange banner for 12 seconds after the
+       "connected" one, and a chat line. Leaving by the countdown, the character screen, or a plain disconnect on a server without a countdown is clean; a kick, a map
+       change, or a server that stops or crashes is never counted. 0: nobody is told (havoc9.org still clears the mark).
    arp_h9_webnote  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        A player of the web client is told once, with a banner and a chat line, that roleplay and adventure are made for the full game (havoc9.org/downloads). 0: nothing.
    arp_h9_ck_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
@@ -3375,12 +3396,23 @@
        The seconds it lasts. 0: until it is switched off.
    arp_h9_cloak_wait  (cvar, default 30; configs\arp\arp.cfg)
        The seconds before it can be switched on again.
-   arp_h9_cloak_opacity  (cvar, default 12; configs\arp\arp.cfg)
+   arp_h9_cloak_opacity  (cvar, default 10; configs\arp\arp.cfg)
        How much of the wearer is seen, 1 to 255.
    arp_h9_cloak_list  (the server's console)
        Who has it on, and the players no bot attacks.
    arp_h9_cloak_end <slot>  (the server's console)
        Ends a player's cloak, as an attack does.
+   /scan  (chat), arp_scan  (your console)
+       Uses your scanning device: every cloaked player near you who is not of your side is shown up, for everybody to see.
+   arp_h9_scan  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       The Scanning Device (ARP_H9Cloak), sold by black markets. 1: an item that shows up the cloaked players within arp_h9_scan_radius who are not of the
+       user's side, for arp_h9_scan_time seconds, as the Officer's .scan does. 0: no such item. The item is registered when a map starts.
+   arp_h9_scan_radius  (cvar, default 1024; configs\arp\arp.cfg)
+       How far a scan reaches, in units.
+   arp_h9_scan_time  (cvar, default 10; configs\arp\arp.cfg)
+       The seconds a scan shows somebody up.
+   arp_h9_scan_wait  (cvar, default 30; configs\arp\arp.cfg)
+       The seconds before the scanning device can scan again.
  ITS /STUCK (docs\APOLLO_RP.txt).
    /stuck  (chat), arp_stuck  (your console)
        The transporter takes you to a safe place of the map when you are stuck, inside a property or a wall where your last place was put back. You stand
@@ -3399,6 +3431,70 @@
        The seconds after it took him away before /stuck works for him again, kept over a reconnect. A try that was called off or found no free place does not count.
    arp_h9_stuck_spots  (the server's console)
        The places of this map, from stuck.ini and the spawn points, and whether each is free now.
+ ITS MECHS (docs\ARP_MECH.txt).
+   /mech  (chat), arp_mech  (your console)
+       The menu of the mech you pilot (Climb out), or of the standing mech you look at (Climb in, Repair, Pack into your inventory). E on a standing mech opens it too,
+       and E on nothing that can be used while you pilot.
+   arp_h9_mech  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: pilotable mechs (ARP_H9Mech). The recruiters sell their members a mech of their side, a Black Market dealer a "Mech" of no side; using the item sets it down. Its
+       owner, its side and the owner's squad or tag group may pilot it ("You aren't trained in how to use this." to anybody else). Inside, the pilot is the match modes'
+       Mech: the mech's health pool, model, speed, M60 with its ammo bay, rocket launcher and effects; his weapons wait in his inventory. A standing mech is solid, can be
+       shot and explodes at 0 health. Kept in data\arp_h9_mech.txt over restarts. Roleplay and adventure maps. 0: no mechs; the items are not registered.
+   arp_h9_mech_price  (cvar, default 100000; configs\arp\arp.cfg)
+       A side's mech at its recruiter.
+   arp_h9_mech_price_bm  (cvar, default 250000; configs\arp\arp.cfg)
+       A "Mech" of no side at a Black Market dealer.
+   arp_h9_mech_dealers  (cvar, default "Black Market"; configs\arp\arp.cfg)
+       The NPCs that sell the Mech of no side: those whose name holds this.
+   arp_h9_mech_health  (cvar, default 300; configs\arp\arp.cfg)
+       A mech's full health, its own pool, kept standing and piloted.
+   arp_h9_mech_resist  (cvar, default 0.25; configs\arp\arp.cfg)
+       The share of a hit a mech takes, piloted or standing (0.25: the Mech class's 75 percent off).
+   arp_h9_mech_speed  (cvar, default 0.60; configs\arp\arp.cfg)
+       A pilot's speed, as a share of sv_maxspeed.
+   arp_h9_mech_rockets  (cvar, default 12; configs\arp\arp.cfg)
+       A new mech's rockets: the launcher's clip and spare together.
+   arp_h9_mech_m60_reserve  (cvar, default 120; configs\arp\arp.cfg)
+       A new mech's spare M60 rounds, and the level its ammo bay keeps them at.
+   arp_h9_mech_bay  (cvar, default 240; configs\arp\arp.cfg)
+       A new mech's ammo bay: rounds that refill the M60's spare as it runs down.
+   arp_h9_mech_reach  (cvar, default 120; configs\arp\arp.cfg)
+       How far E reaches a standing mech, in units.
+   arp_h9_mech_repair_price  (cvar, default 10000; configs\arp\arp.cfg)
+       What a repair to full health costs, paid only when it is done.
+   arp_h9_mech_repair_time  (cvar, default 30; configs\arp\arp.cfg)
+       The seconds a repair takes. Moving away, attacking, getting hurt, or the mech being hit or climbed into stops it, and nothing is paid.
+   arp_h9_mech_sounds  (cvar, default 1; configs\arp\arp.cfg)
+       1: the power-on sequence as a pilot climbs in and the power-down as he climbs out, heard by all near. 0: none.
+   arp_h9_mech_fx  (cvar, default 1; configs\arp\arp.cfg)
+       1: the thruster flame while a pilot stunts and the dust where he lands. 0: none.
+   arp_h9_mech_cooldown  (cvar, default 180; configs\arp\arp.cfg)
+       The seconds after a character's mech is destroyed (standing or piloted) before he can set down another, kept over a reconnect and a map change. 0: none.
+   arp_h9_mech_buyback  (cvar, default 50000; configs\arp\arp.cfg)
+       What a Black Market dealer (arp_h9_mech_dealers) pays for a packed "Mech (Republic)" or "Mech (Insurrection)": the row "* Sell your mech" of his list.
+   arp_h9_mech_buyback_bm  (cvar, default 125000; configs\arp\arp.cfg)
+       What he pays for a packed plain "Mech". The plain one is sold first when a player has both.
+   arp_h9_mech_silent  (cvar, default 5; configs\arp\arp.cfg)
+       A pilot whose game sends the server no command for this many seconds (a crash, a lost connection) has his mech parked where it stands, a standing mech
+       again, and is held out of it, hidden. 0: never.
+   arp_h9_mech_rejoin  (cvar, default 120; configs\arp\arp.cfg)
+       A held pilot back within this many seconds (his connection, or the same character rejoining) with the mech still standing is its pilot again. Later, or
+       with the mech gone, he stands beside it with his own health, armour and weapons.
+   arp_h9_mech_ammo_rounds  (cvar, default 120; configs\arp\arp.cfg)
+       The M60 rounds one special ammunition (ammo_special#0) loads into a standing mech ("4. Load ammunition" of its menu), up to full. The only refill.
+   arp_h9_mech_ammo_rockets  (cvar, default 4; configs\arp\arp.cfg)
+       The rockets one special ammunition loads, up to full.
+   arp_h9_mech_laser_mult  (cvar, default 1.15; configs\arp\arp.cfg)
+       A hit of the laser rifle or the red laser MG42 on a mech, standing or piloted, is multiplied by this before the mech's share (ts_matchmode's
+       tsm_mech_laser_mult). 1.0: no more.
+   arp_h9_mech_model_msr, arp_h9_mech_model_ins, arp_h9_mech_model_free  (cvars, defaults mech_msr_bot, mech_ins_bot, mech_bm_bot; configs\arp\arp.cfg)
+       The model of a Republic, an Insurrection and a side-less mech (a folder of models\player), worn by its pilot and drawn as the standing mech. Read when a map loads.
+   arp_h9_mech_save  (cvar, default 30; configs\arp\arp.cfg)
+       The seconds between two writes of data\arp_h9_mech.txt while a mech is piloted or has changed.
+   arp_h9_mech_list  (the server's console)
+       The mechs of this map: number, kind, owner, place, health, side, rockets, bay, and whether it stands or is piloted.
+   arp_h9_mech_remove <number>  (the server's console)
+       Takes a standing mech out of the world and the file; nothing is given back.
  ITS UNIFORMS (docs\ARP_UNIFORMS.txt).
    arp_h9_uniforms_only  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: the Middle Sea Republic's and the Insurrection's models come with a worn uniform only. A faction's recruiter gives its members their uniform, free, one each. Without
@@ -3461,6 +3557,10 @@
    arp_h9_guns  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        Weapons keep what is in them (ARP_H9Guns). 1: arp_storegun (key O) or /store puts the weapon in a player's hands into the inventory, and its item gives it back with the
        same rounds, spare rounds and attachments; and a player who leaves alive has the same weapons at the next join. 0: stock ARP. The plugin's own default is 0.
+   arp_h9_attach_price  (cvar, plugin default 0; configs\arp\arp.cfg ships "150")
+       The price of an attachment (ARP_TS). On a roleplay map each attachment a player puts on the weapon in his hands with /attachment (h9_attachments) costs this many
+       credits from the wallet; taking one off is free. A wallet that holds less is refused with the price and what it holds, and nothing is paid for a change the game
+       refused. An adventure map and 0 (the plugin's own default) make it free. The attachment menu of a weapon bought in a shop is its purchase and costs nothing more.
    /ship  (chat)
        Back aboard your ship, as "Return to ship" in /menu.
    /squad  (chat)
@@ -3471,6 +3571,9 @@
        For each player: how many weapons are stored and how many are still to be handed back.
    arp_h9_additem <player> <count> <item>  (not typed)
        msscript gives a player an item with it; the answer is in arp_h9_additem_got.
+   arp_h9_attach_pay <player> quote|pay <attachment>  (not typed)
+       h9_attachments asks ARP_TS the price of an attachment put on with /attachment (quote), and has it paid once the attachment is on (pay); the answer is in
+       arp_h9_attach_got: free, ok <price>, short (the wallet holds less: the player has been told) or paid.
  ITS PROPERTY TAX. ARP_PropertyTax (docs\APOLLO_RP.txt, section 11) makes a property that has an owner cost its owner money every arp_h9_tax_minutes minutes: arp_h9_tax_flat plus arp_h9_tax_percent
  per cent of what the property cost him, rounded up to a whole number. With arp_h9_tax_manual 0 (the plugin's own default) it is taken from his bank (never the wallet) at once: an owner in the game is
  told in one [ARP] line (a popup on a game that draws H9 panels, chat on any other), an owner who is away is charged in the database too and is shown one popup of what was taken in all, over how many
@@ -3747,7 +3850,8 @@
        The mark's size, 0.05 to 2.0. Read live.
    arp_h9_forcemodel  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: ARP_ForceModel keeps each faction's players (their team field while Apollo RP's team play runs) in a model of that faction's list: a model in the list is
-       kept, any other is replaced by the player's own model when the list has it, else by one of the list at random, and the model he had is remembered as his own. When he
+       kept, any other is replaced by the model of the list his character wore last (kept with it), else by the player's own model when the list has it, else by one of the list
+       at random, and the model he had is remembered as his own. When he
        changes faction or the force ends, a model it wrote goes back to his own; a model he sets himself becomes his own. Checked at a userinfo change, at ARP_TS's move
        and once a second. Bots are left to tsrp_roambots, which follows the same switch and lists: an insurgent citizen wears one of the Insurrection's list (a woman's
        face a model whose name holds fem), a Proletarian its own pick when the list holds it, each back on its own pick when the force ends. 0: everyone's own model. Read live.
@@ -3758,14 +3862,11 @@
        his to wear; only one outside it is replaced. A name that is not installed is left out (the log says so once). Read live.
        The MSR list holds every reputengu variant installed: RepuTengu and its _dust, _soot, _mud, _blooded, _soot_blood, _smashed and _stripped skins in either
        letter case (a name that differs from an earlier one only by case counts once), and RepuTenguCH, G, MR, O, P, R, W, W2 and Y.
-   arp_h9_pro_anymodel  (cvar, plugin default 0; configs\arp\arp.cfg ships 0)
-       1: a Proletarian is not held to arp_h9_models_pro: any model he picks stays, custom models included, and a model ARP_ForceModel wrote for him goes back to his
-       own. The roaming citizens still draw from the list, and the other two factions are held to theirs. 0: the list holds the Proletarians too. Read live.
    arp_h9_uniforms  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: ARP_Uniforms' items (configs\arp\uniforms.ini: MSR Uniform, Insurgent Uniform, Smuggler's MSR Uniform, Smuggler's Insurgent Uniform) can be worn. Using one
        opens a picker of its models by base and variant; the model is put on through ARP_ForceModel, which keeps it while worn, and the model the player had comes back
-       when he takes it off (the item again, arp_uniform_off, say /takeoff) or the item leaves him. Only while arp_h9_forcemodel is 1, team play runs and
-       arp_h9_pro_anymodel is 0, and only for the uniform's faction (his team field). Kept with the character (table arp_h9_uniforms; ARP_H9Central's data) and put on
+       when he takes it off (the item again, arp_uniform_off, say /takeoff) or the item leaves him. Only while arp_h9_forcemodel is 1 and team play runs,
+       and only for the uniform's faction (his team field). Kept with the character (table arp_h9_uniforms; ARP_H9Central's data) and put on
        again after a reconnect or a map change. 0: the items say so and do nothing; a worn one comes off within a second. Read live. docs\ARP_UNIFORMS.txt.
    arp_h9_uniforms_disguise  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
        1: a uniform with anyone=1 in uniforms.ini (the smugglers' copies, sold by the Black Market for 200000) may be worn by a member of any faction. 0: it is its own
@@ -3787,7 +3888,8 @@
        The switches, whether the force's rule holds, each uniform (item number, faction, anyone, its models by base and variant as parsed) and who wears or keeps what.
    arp_h9_uniform_of <player index>  (server command; msscript's character screen sends it, not typed)
        Puts into msscript's cvar msscript_uniform_got the player model of the uniform that player wears, or keeps to put on again; "" for none or while
-       arp_h9_uniforms is 0. The character screen's figure of the character being played wears that model (msscript_mm.dll item 32).
+       arp_h9_uniforms is 0. The character screen's figure of the character being played wears that model (msscript_mm.dll item 32), and the look
+       his character keeps for that screen waits while a uniform kept for him is not on him yet (msscript_mm.dll item 37).
    arp_h9_bot_jobs  (cvar, plugin default ""; configs\arp\arp.cfg ships "Soldier;Insurgent;Laborer")
        Bots have no job of their own, so their plaque says Unemployed. While Apollo RP's team play runs, a bot's plaque names the job this gives its team: three
        names split by ";" for the Middle Sea Republic, the Insurrection and the Proletarians. Display only: no job, access letter, pay or team changes. "" (or an
@@ -4477,10 +4579,12 @@
                                  strip) brings it back; and a "^" on every
                                  ARP window and ARP HUD panel that rolls it
                                  up to its title bar or row, a "V" that
-                                 rolls it down; 0: none of it, and what was
-                                 minimized or rolled up comes back. Saved.
-                                 H9's client.dll (docs\H9_VGUI.txt, 10)
- cl_h9_minimized "<text>"        what is kept rolled up or minimized, on every
+                                 rolls it down; and an "X" right of the "^" on
+                                 every ARP HUD panel that closes it until
+                                 h9_hud_reopen; 0: none of it, and what was
+                                 minimized, rolled up or closed comes back.
+                                 Saved. H9's client.dll (docs\H9_VGUI.txt, 10)
+ cl_h9_minimized "<text>"        what is kept rolled up, closed or minimized, on every
                                  server and in later games: HUD panels by
                                  title, windows by kind and title; empty keeps
                                  nothing. Written by the game. Saved. H9's
@@ -4642,11 +4746,31 @@
                                  left) is open (1), its own size again when the
                                  select shuts; 0 leaves it as it is all the
                                  while. H9's client.dll; saved
+ cl_h9_arphud_mech 0|1           the MECH panel (1): the mech you pilot, its
+                                 name and its health as a bar (green above
+                                 half, yellow, red under a quarter), under the
+                                 bounties, with the "^" and the "X" of the other
+                                 panels; hidden while dead or spectating; 0
+                                 hides it. ARP_H9Mech sends it. H9's
+                                 client.dll; saved (docs\H9_VGUI.txt, 10)
  cl_h9_arphud_list               prints every one of these with its value, the
                                  key the game sends the server, how many H9ArpHud
                                  messages came and the last time, and for each of
                                  the four HUDs what it holds and why it is shown
                                  or not
+ h9_hud_reopen                   every ARP HUD panel closed by its "X" comes
+                                 back; prints how many. ARP's /menu, HUD
+                                 options, 1 runs it. H9's client.dll
+                                 (docs\H9_VGUI.txt, 10)
+ h9_hud_scale up|down|reset      every H9 panel a tenth bigger or smaller
+                                 (cl_h9_vgui_scale, held within 0.5 to 2.0),
+                                 or back to 1.0; prints the new value. ARP's
+                                 /menu, HUD options, 2 to 4 run it. H9's
+                                 client.dll
+ h9_hud_toggle                   cl_h9_arphud 1 to 0 (the server's text HUD)
+                                 and back; a server cannot set a client's cl_
+                                 cvar, so ARP's /menu, HUD options, 5 runs
+                                 this. H9's client.dll
  _h9arphud                       1 while this game draws Apollo RP's HUD as
                                  panels (cl_h9_arphud 1 and cl_h9_vgui 1), else
                                  0. A game without the key, or whose userinfo has

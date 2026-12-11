@@ -138,6 +138,9 @@ Special Ammo|134
 Stim Injector|135
 Thermal Shield Cell|136
 Trauma Kit|137
+Mech|138
+Mech (Republic)|139
+Mech (Insurrection)|140
 PPSH-41|92
 PPSh41|92
 PPSH41|92

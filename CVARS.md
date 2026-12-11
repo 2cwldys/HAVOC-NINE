@@ -194,7 +194,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
 | `cl_h9_minimize` | `1` | the "_" and "^" on ARP windows and menus, and the tabs of minimized windows (0: none) | client library |
-| `cl_h9_minimized` | (empty) | what is kept rolled up or minimized, on every server and in later games: HUD panels by title, windows by kind and title; empty keeps nothing. | client library |
+| `cl_h9_minimized` | (empty) | what is kept rolled up, closed or minimized, on every server and in later games: HUD panels by title, windows by kind and title; empty keeps nothing. | client library |
 | `cl_h9_muzzlecrack` | `1` | the crack of a weapon fired towards you (1) | client library |
 | `cl_h9_muzzlecrack_dist` | `768` | the distance at which the crack of a weapon fired towards you is gone (768) | client library |
 | `cl_h9_nearmiss` | `1` | rounds that pass close to you whizz on their path (1); 0: TS's own sound | client library |
@@ -1104,7 +1104,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_ForceModel
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_ForceModel.sma`. Config: `arp.cfg`. 7 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_ForceModel.sma`. Config: `arp.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1112,7 +1112,6 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_models_ins` | `XCCPSoldier-wartorn;XCCPmutant;XCCPsgts_helmet_off;ins_proletarian;ins_prole_helm;XCCPsgts;XCCPsgg;ins_medic_belt;ins_medic_fem;XCCPRurik;XCCPRurik_battle-worn;XCCPRurik_scuffed;XCCPRurik_wrecked;ins_prole_fem;ins_prole_bfem;ins_medic;ins_medic_bfem;XCCPsgts_arctic;XCCPsgts_desert;XCCPsgts_mask_only;XCCPsgts_woodland;XCCPsgts_wrecked` | The lists, model names (the folders of models\player) split by ";": every side model of the match modes' classes, with all their variants, for the Middle Sea Republic and the Insurrection (the Mech and the droids left out), the ... |
 | `arp_h9_models_msr` | `repuheavy_pack;repuheavy_fem_pack;repuheavy_soot_blood;repuheavy_blooded;RepuHeavyGld;RepuHeavyGld_dust;RepuHeavyGld_soot;RepuHeavyGld_mud;RepuHeavyGld_blooded;RepuHeavyGld_stripped;RepuHeavyGld_sootbld;RepuHeavyGld_smashed;repughillie;repughillie_dust;repughillie_soot;repughillie_mud;repughillie_blooded;repughillie_stripped;repughillie_soot_blood;repughillie_smashed;HeavyTengu;RepuHeavyW;RepuHeavyW_dust;RepuHeavyW_soot;RepuHeavyW_mud;RepuHeavyW_blooded;RepuHeavyW_stripped;RepuHeavyW_soot_blood;RepuHeavyW_smashed;RepuHeavyM;RepuHeavyM_dust;RepuHeavyM_soot;RepuHeavyM_mud;RepuHeavyM_blooded;RepuHeavyM_stripped;RepuHeavyM_soot_blood;RepuHeavyM_smashed;RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_recon;reputengu_dust;reputengu_soot;reputengu_mud;reputengu_blooded;reputengu_soot_blood;reputengu_smashed;reputengu_stripped;RepuTenguCH;RepuTenguG;RepuTenguMR;RepuTenguO;RepuTenguP;RepuTenguR;RepuTenguW;RepuTenguW2;RepuTenguY` | The lists, model names (the folders of models\player) split by ";": every side model of the match modes' classes, with all their variants, for the Middle Sea Republic and the Insurrection (the Mech and the droids left out), the ... |
 | `arp_h9_models_pro` | `proletarian;proletarian_healthy;proletarian_dirty;prole_fem;prole_bfem` | The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank; docs\ARP_SIEGE.txt, section 7): he holds this job and these hiring letters for as long as they hold a town he claimed, and becomes ... |
-| `arp_h9_pro_anymodel` | `0` | no Proletarian is let wear any model he likes |
 | `arp_h9_uniforms_only` | `0` | 1 live, within a second |
 | `arp_h9_wears` | (empty) | whose model is kept from here, for msscript |
 
@@ -1135,7 +1134,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Central
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 9 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1145,6 +1144,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_central_grace` | `300` | seconds havoc9.org may refuse this server in the middle of a map before the players go on with their local characters |
 | `arp_h9_central_leavetime` | `30` | How many seconds somebody stands still before he leaves his character for another by the menu of /characters on a server without the adventure plugin. |
 | `arp_h9_central_notice` | `0` | A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. |
+| `arp_h9_central_unsafe_notice` | `0` | When a character's last session ended unsafely (his game crashed or timed out, or he quit without the logout countdown), he is told once as it comes into play: a banner after the "connected" one, and a chat line. |
 | `arp_h9_ck_notice` | `0` | With permanent death on (tools\central_debug, The dead): everybody in the server reads in red at the top of the screen whose character is dead for good and who or what killed it, and hears a short sound (sound\h9\ck\toll.wav). |
 | `arp_h9_opendoor` | `0` | 1: arp_opendoor (typed in the console, or bound to a key) opens or shuts the door one looks at, locked or not. |
 | `arp_h9_webnote` | `0` | A player of the browser game is told once, when his character is in play, that roleplay and adventure are made for the full game (havoc9.org/downloads) and that the other modes play in the browser. |
@@ -1161,14 +1161,18 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Cloak
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Cloak.sma`. Config: `arp.cfg`. 5 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Cloak.sma`. Config: `arp.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_cloak` | `0` | 1 item: map change; off: live |
-| `arp_h9_cloak_opacity` | `12` | how much of you is seen, 1 to 255 |
+| `arp_h9_cloak_opacity` | `10` | how much of you is seen, 1 to 255 (the Recon's, tsm_cloak_opacity, ships 10 too) |
 | `arp_h9_cloak_time` | `30` | seconds it lasts; 0: until it is switched off |
 | `arp_h9_cloak_wait` | `30` | seconds before it can be switched on again |
+| `arp_h9_scan` | `0` | The Scanning Device (ARP_H9Cloak, docs/ARP_CLOAK.txt): the Officer's .scan of the match modes as an item, sold by black markets (npcs.ini). |
+| `arp_h9_scan_radius` | `1024` | How far a scan reaches, in units (the Officer's tsm_scan_radius is 1024 too). |
+| `arp_h9_scan_time` | `10` | seconds a scan shows somebody up |
+| `arp_h9_scan_wait` | `30` | seconds before it can scan again |
 | `arp_h9_wanted_spare` | (empty) | set by the plugin for RCBot, not by hand: the players no bot attacks, because they are cuffed or in jail |
 
 #### ARP_H9CombatLog
@@ -1282,6 +1286,41 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_logout_wait` | `0` | Seconds a player stands still in the transporter's light before a disconnect leaves the server (ARP_H9Logout), as before the character screen. |
+
+#### ARP_H9Mech
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 28 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_mech` | `0` | 1: pilotable mechs (ARP_H9Mech, docs\ARP_MECH.txt), items of the inventory. |
+| `arp_h9_mech_ammo_rockets` | `4` | rockets one special ammunition loads |
+| `arp_h9_mech_ammo_rounds` | `120` | M60 rounds one special ammunition loads |
+| `arp_h9_mech_bay` | `240` | a new mech's ammo bay |
+| `arp_h9_mech_buyback` | `50000` | what a dealer pays for a packed side's mech |
+| `arp_h9_mech_buyback_bm` | `125000` | what a dealer pays for a packed plain Mech |
+| `arp_h9_mech_cooldown` | `180` | seconds after his mech is destroyed before a character sets down another; 0: none |
+| `arp_h9_mech_dealers` | `Black Market` | the dealers: an NPC whose name holds this |
+| `arp_h9_mech_fx` | `1` | the thruster and the landing dust |
+| `arp_h9_mech_health` | `300` | Mech: its full health (its own pool, kept standing and piloted), the share of a hit it takes (0.25: the Mech class's 75 percent off), its speed as a share of sv_maxspeed |
+| `arp_h9_mech_laser_mult` | `1.15` | a laser's hit on a mech, multiplied |
+| `arp_h9_mech_m60_reserve` | `120` | the M60's spare rounds, and the level the bay keeps them at |
+| `arp_h9_mech_model_free` | `mech_bm_bot` | Mech: the model of each kind (a folder of models\player, worn by the pilot and drawn as the standing mech), read when a map loads |
+| `arp_h9_mech_model_ins` | `mech_ins_bot` | Mech: the model of each kind (a folder of models\player, worn by the pilot and drawn as the standing mech), read when a map loads |
+| `arp_h9_mech_model_msr` | `mech_msr_bot` | the models (folders of models\player), read when a map loads |
+| `arp_h9_mech_price` | `100000` | a side's mech at its recruiter |
+| `arp_h9_mech_price_bm` | `250000` | a Mech of no side at a Black Market dealer |
+| `arp_h9_mech_reach` | `120` | how far E reaches a standing mech |
+| `arp_h9_mech_rejoin` | `120` | seconds a parked pilot has to come back into it |
+| `arp_h9_mech_repair_price` | `10000` | the price of a repair, paid at its end |
+| `arp_h9_mech_repair_time` | `30` | the seconds a repair takes |
+| `arp_h9_mech_resist` | `0.25` | the share of a hit the mech takes, piloted or standing |
+| `arp_h9_mech_rockets` | `12` | a new mech's rockets |
+| `arp_h9_mech_save` | `30` | seconds between two writes of the file while a mech is piloted or changed |
+| `arp_h9_mech_silent` | `5` | seconds with no command from a pilot's game before his mech parks; 0: never |
+| `arp_h9_mech_sounds` | `1` | the power sequences |
+| `arp_h9_mech_speed` | `0.60` | its speed, a share of sv_maxspeed |
+| `tsm_mech_nodrop` | `1` | 1: the game library lets a marked Mech (a pilot here) drop no weapon, by no route; ts_matchmode registers it where it runs |
 
 #### ARP_H9NpcVoices
 
@@ -1707,12 +1746,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_TS
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma`. Config: `arp.cfg`. 3 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_TS.sma`. Config: `arp.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_adventure_guns` | `0` | For arp_h9_gear 0. |
 | `arp_h9_adventure_teams` | `0` | 1: the teams of roleplay maps play on adventure maps too: the Republic, the Insurrection, the Proletarians and the player-made factions, friendly fire included, with their bounties. |
+| `arp_h9_attach_got` | (empty) | the answer to arp_h9_attach_pay for h9_attachments, not a setting: free, ok &lt;price&gt;, short or paid |
+| `arp_h9_attach_price` | `0` | The price of an attachment (ARP_TS). |
 | `arp_h9_team_inplay` | `0` | a living player's move keeps him in play |
 
 #### ARP_Uniforms
@@ -1916,6 +1957,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_central` | `0` | set by Apollo RP's plugin, not by hand: 1 while the characters are HAVOC 9's central ones | `msscript/src/plugin/central.cpp` |
 | `msscript_central_got` | `0` | the answer to the msscript_central commands for Apollo RP's plugin, not a setting | `msscript/src/plugin/central.cpp` |
 | `msscript_classes` | `0` | 1: a character of the adventure has a class (Heavy, Recon or Engineer); 0: plain characters only | `msscript/src/plugin/charwindow.cpp` |
+| `msscript_cloak_unseen` | `1` | 1: a cloaked player is no target of monsters, mutants, faction soldiers, hunters or citizens; 0: they see him as anybody else | `msscript/src/plugin/cloaksight.cpp` |
 | `msscript_difficulty` | `1.0` | how hard the adventure is: it multiplies the monsters' damage, health and number (0.1 to 5) | `msscript/src/plugin/difficulty.cpp` |
 | `msscript_food` | `100` | how often food or water is found on an adventure map, in percent of the usual chance. | `msscript/src/plugin/pickups.cpp` |
 | `msscript_found_wear` | `3 12` | how worn a gun picked up on a roleplay map is, from and to: 0 as new, 15 broken | `msscript/src/plugin/equip.cpp` |

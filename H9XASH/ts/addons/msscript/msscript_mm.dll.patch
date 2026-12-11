@@ -273,3 +273,60 @@ History
     Items 31 and 32 are in it too. The msscript_mm.dll beside this note is this build. Not seen in a game.
 
     msscript_mm.dll MD5 : 23081bf6351f64f76ee77b94b7b08a88
+
+34. A gun's attachments are its item's (2026-12-10, after item 33)
+
+    plugin/equip.cpp: what is mounted on a gun of the slots (inventory.h MSSTATE_ATTACH) follows the game's weapon: AttachThink, four
+    times a second for a living player, reads each given weapon's attachments (reTS WeaponState) and turns its item when they differ
+    (MSGear_Turn where Apollo RP keeps the items, else the cell in place), so /attachment (h9_attachments) is no longer undone at the
+    next give; TakeGear and TakeTSWeapon keep what the weapon had as it leaves the hands, written at the next KeepThink (before
+    GearThink: a take may be inside an inventory change of Apollo RP's). A pair's two items: what is put on the pair goes onto both,
+    what is taken off leaves both. What TS mounts by itself (MSEquip_Builtin: MP5SD and Ruger silencer, AUG, Barrett and laser rifle
+    scope) never goes into an item, also not for a gun off the ground (AdoptThink) or one of Apollo RP's made gear (gearshare.cpp
+    Cmd_Gun). plugin/invwindow.cpp, the adventure's own window: the CATALOG entry's flags byte carries a rolled gun's attachments
+    (bits 0 to 3), the DESC begins with MSState_Text ("Condition 80%. With silencer, scope. "), and a cell whose state changes is sent
+    again. Item 33 is in it too. The msscript_mm.dll beside this note is this build. Not seen in a game.
+
+    msscript_mm.dll MD5 : 246b84e3fb539291cce0a55b76f9733b
+
+35. A cloaked player is no target (2026-12-10, after item 34)
+
+    plugin\cloaksight.cpp (new), host\mshost.h, monsters\npcscript.cpp, plugin\guards.cpp, plugin\lurkers.cpp, plugin\plugin.cpp: a player
+    with the cloak's look (Apollo RP's cloaking device or a Recon's .cloak: render mode kRenderTransTexture in 40 120 255, the sign of
+    include\ApolloRP_H9Cloak.inc) is passed over by a monster's sight, is no foe of a guard, is no quarry of the town's mutants, and hunters
+    sent after him drop him and stand while he is cloaked; twice a second any monster whose NPCATK_TARGET is a cloaked player gets
+    npcatk_clear_targets. msscript_cloak_unseen 0 (default 1) leaves him seen as anybody else. What sees a place for a monster to come
+    where nobody looks still counts him. node build.mjs check: 0 errors on the five files. Item 34 is in it too. The msscript_mm.dll beside
+    this note is this build. Not seen in a game.
+
+    msscript_mm.dll MD5 : b1d2640f99bb33852c9982c31a7f811a
+
+36. A monster whose spawn removed it is not used (2026-12-10, after item 35)
+
+    host\world.cpp MSHost_SpawnMonster: CMSMonster::Spawn removes the monster when its script is missing (and after a precache), and
+    REMOVE_ENTITY is done at once by Xash: the edict is freed (its flags cleared, so FL_KILLME is not on it) and the monster object is
+    deleted with it (MSHost_EntityFreed). MSHost_SpawnMonster tells that by the edict being free or its serial number moved on, and
+    answers NULL. Before this a monster whose script was missing came back as the deleted object, and its caller used it: the server
+    crashed (address 524F5252, the text of a string in the freed memory) after "SV_SetModel: invalid entity freed", in civilians.cpp
+    Spawn (MSCivilians_Think) or guards.cpp Dress (Cmd_Patrol, Cmd_Soldier, the guards' Spawn), on a server without
+    msscript\scripts\h9\civilian.script, soldier.script and faction_soldier.script. Builds up to item 35 have it, 1.72's too. Item 35 is
+    in it too. The msscript_mm.dll beside this note is this build.
+
+    msscript_mm.dll MD5 : 952955388f7beb2f13fb469591c2d35f
+
+37. The character screen shows each character as it was dressed when it was left (2026-12-10, after item 36)
+
+    Item 32 dressed only the figure of the character being played, and only in an Apollo RP uniform: after a logoff no character is
+    in play, so every figure wore its class's or gender's look (charwindow.cpp SendScreen, LookModel), and nothing anywhere kept the
+    model a character wore. Now: plugin\looks.h (new, no engine: the rules, checked by msharness --selftest), plugin\charwindow.cpp
+    LookThink: once a second, a player who has been in the world with his character, alive, for 10 s, not a mech's pilot (pev model
+    mech_*, or a mech_ model key) and with no Apollo RP uniform kept for him that is not on him yet (arp_h9_uniform_of), has the model
+    he wears kept as the character's look (quest H9LOOK, character.cpp MSChar_SetLook), saved with the character. The faction's forced
+    model, a uniform, custom clothing, a player-made faction's model, an admin's model and the adventure's look are all that model.
+    A slot's figure wears its kept look (MSChar_SlotInfo reads it from the file); the one being played wears the uniform he wears or
+    keeps, then the model he wears, then the kept look. Central characters: the part's file p<player>.txt has a line "look <model>"
+    after "end" (ARP_H9Central.sma reads it into the summary's "look", h9web arp.js keeps it, and the list hands it back as the 11th
+    argument of msscript_central_slot, central.cpp). Without a kept look the figure is as before. harness\harness.cpp: stand-ins for
+    MSNote_Banner and MSHost_Cloaked, so the harness links again. Item 36 is in it too. Not seen in a game.
+
+    msscript_mm.dll MD5 : d480e1538a62f7e2fccaa28012d8eff5

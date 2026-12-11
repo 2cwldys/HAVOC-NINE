@@ -1855,3 +1855,36 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     what a key leaves out, the text and back, a typed text, a short text, a full memo). Not seen in a game.
 
     client.dll MD5 : e2a3ded21d8bb8a9d557b179f10f4a48
+
+117. What is mounted on a gun, on its tile and in its panel (2026-12-10, after item 116)
+
+    h9_arpinv_model.h, h9_arpinv_draw.h, h9_arpinv.cpp: the H9Inv CATALOG entry's flags byte, which every client read and ignored, is
+    read: bits 0 to 3 what is mounted on a gun of the gear (1 silencer, 2 laser sight, 4 flashlight, 8 scope; docs\ARP_INVENTORY.txt,
+    section 5), kept as Kind::attach (a byte beside haveDetail: the model keeps its size); an entry whose flags change drops the
+    description kept for it. A gun's tile draws a 12 x 12 icon for each down its left edge, under the WIELDED/WORN mark or the HELD
+    word (AttachSpots, MarkBottom; a second column when one does not hold them all, the name's lines keep clear of them), from the new
+    sheet sprites\h9_attach.spr (4 frames: silencer, laser sight, flashlight, scope; modelling\arpicons\make_attach_sprite.py), loaded
+    with the other inventory sheets at VidInit; without the sheet a square of each one's colour. The panel of the selected item has a
+    line "ATTACHMENTS: Silencer, Scope" (the names alone where the panel is short). cl_h9_arpinv_state names the sheet. A server
+    before this sends 0: nothing is drawn. tests\test_arpinv.cpp: 4786 checks, 0 failed (the byte, the cached description, the
+    words, the spots on the 96, 80 and 48 pixel tiles, the window with and without the sheet, the shipped sheet). Not seen in a game.
+
+    client.dll MD5 : 1fc9d3ab71e5d6cca7704e85e51595e3
+
+118. The HUD panels' X, the HUD options and the MECH panel (2026-12-10, after item 117)
+
+    h9_arphud.cpp/.h, h9_minimize.cpp/.h, h9_minimize_calc.h: every ARP HUD panel but the notice and the plaque has an "X" at the right
+    of its title row, the "^" just left of it (h9min::ChromeBox with the ARP windows' gap, a quarter of a box), the same size, frame
+    and lit-under-the-mouse look, clicked while a cursor is up (H9ArpHud_RollClick); the panel is as wide as its title and both boxes
+    need. The X closes the panel: hidden, its lines still read and laid out so it comes back current, kept by its title in
+    cl_h9_minimized under the new mark 'c' (h9min::MARK_CLOSED, apart from the roll-up's 'h'). cl_h9_minimize 0 shows them all and
+    keeps the memo; h9_windows_reset forgets them with the rest. New client commands: h9_hud_reopen (every closed panel back,
+    h9min::Memo::ClearMark), h9_hud_scale up|down|reset (cl_h9_vgui_scale by a tenth within 0.5 to 2.0, or 1.0; h9min::HudScaleStep;
+    prints the value), h9_hud_toggle (cl_h9_arphud 1/0). ARP's /menu stuffs them (ARP_H9Menu, HUD options); Xash runs a stuffed
+    h9_hud_* (no cl_ prefix, not CMD_FILTERABLE). The MECH panel: the second HUD's line kinds 20 (HUDK_MECH_HEAD, the mech's name) and
+    21 (HUDK_MECH_BAR, "<label>: <value> / <full>") go into a panel of their own under the WANTED one (SplitWanted), titled "MECH",
+    the name a row and a bar row filled by value / full (green above 50%, yellow, red under 25%), with the "^" and the X; hidden while
+    dead or spectating; cl_h9_arphud_mech (1, saved) switches it, H9 window key "mech". tests\minimize_test.cpp: 4059 passed, 0 failed
+    (the closed mark apart from the roll-up, its text and back, a typed text with 'c', ClearMark, the scale steps). Not seen in a game.
+
+    client.dll MD5 : 11514dbdc59aa43b49bbd1e9f63a3c43

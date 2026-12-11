@@ -215,6 +215,7 @@ OVERRIDES = {
     "msscript_fuel": "how often a killed monster has ship fuel on its body, in percent of the usual chance; 0: never",
     "msscript_gear": "1: one inventory and one wallet with Apollo RP, where arp_h9_gear is 1 too; 0: the adventure keeps its own",
     "msscript_gear_got": "the answer to the msscript_gear commands for Apollo RP's plugin, not a setting",
+    "msscript_cloak_unseen": "1: a cloaked player is no target of monsters, mutants, faction soldiers, hunters or citizens; 0: they see him as anybody else",
     "msscript_grenades": "how often a killed monster has M61 Grenades on its body, in percent of the usual chance; 0: never",
     "msscript_hostiles": "set by msscript, not by hand: how many monsters that fight players are alive",
     "msscript_knockaway": "the chance in percent that a mutant's blow knocks the weapon out of a player's hands; 0: never",

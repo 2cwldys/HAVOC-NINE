@@ -23,6 +23,8 @@ One point takes one point of damage. The prices do not go up and down with the m
  * At every hit the field is red for a moment.
  * When nothing is left the field cracks and flies apart, and the item is used up. What the last hit had left over goes through to you.
  * Death, the loss of the item and a map change switch it off. After a login it is off until you use it.
+ * Climbing into a mech switches it off, keeping what it has left, and it cannot be switched on while you pilot one: the mech has its own armour
+   (docs\ARP_MECH.txt). After you climb out you switch it on again yourself.
 
 What it takes: shots, blades, fists, explosions, fire, what the monsters of the adventure do, in short every damage but
    falls       arp_h9_shielding_fall 1 makes it take these too
