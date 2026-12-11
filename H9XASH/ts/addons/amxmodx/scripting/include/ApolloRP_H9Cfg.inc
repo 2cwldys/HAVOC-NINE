@@ -369,6 +369,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_mech_model_free",H9OFF_DETAIL},
 	{"arp_h9_mech_save",H9OFF_DETAIL},
 	{"arp_h9_mech_fx",H9OFF_DETAIL},
+	{"arp_h9_mech_smoke",H9OFF_DETAIL},
 	{"arp_h9_mech_cooldown",H9OFF_DETAIL},
 	{"arp_h9_mech_buyback",H9OFF_DETAIL},
 	{"arp_h9_mech_buyback_bm",H9OFF_DETAIL},

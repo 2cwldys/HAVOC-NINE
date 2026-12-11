@@ -1292,7 +1292,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Mech
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 28 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 29 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1321,6 +1321,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_mech_rockets` | `12` | a new mech's rockets |
 | `arp_h9_mech_save` | `30` | seconds between two writes of the file while a mech is piloted or changed |
 | `arp_h9_mech_silent` | `5` | seconds with no command from a pilot's game before his mech parks; 0: never |
+| `arp_h9_mech_smoke` | `100` | under this much health it sparks and smokes; 0 never |
 | `arp_h9_mech_sounds` | `1` | the power sequences |
 | `arp_h9_mech_speed` | `0.60` | its speed, a share of sv_maxspeed |
 | `tsm_mech_nodrop` | `1` | 1: the game library lets a marked Mech (a pilot here) drop no weapon, by no route; ts_matchmode registers it where it runs |

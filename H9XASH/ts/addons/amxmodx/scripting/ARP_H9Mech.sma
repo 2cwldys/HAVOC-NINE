@@ -222,6 +222,8 @@ new p_ModelIns
 new p_ModelFree
 new p_Save
 new p_Fx
+new p_Smoke
+new Float:g_SmokeAt[MX_MAX]                 // when a badly damaged mech next sparks and smokes (wreck_tick)
 new p_Cooldown
 new p_BuyBack
 new p_BuyBackBm
@@ -425,6 +427,7 @@ public plugin_init()
 	p_ModelFree = register_cvar("arp_h9_mech_model_free","mech_bm_bot")
 	p_Save = register_cvar("arp_h9_mech_save","30")
 	p_Fx = register_cvar("arp_h9_mech_fx","1")
+	p_Smoke = register_cvar("arp_h9_mech_smoke","100")
 	p_Cooldown = register_cvar("arp_h9_mech_cooldown","180")
 	p_BuyBack = register_cvar("arp_h9_mech_buyback","50000")
 	p_BuyBackBm = register_cvar("arp_h9_mech_buyback_bm","125000")
@@ -2077,6 +2080,70 @@ rep_tick(r,Float:now)
 	}
 }
 
+// a mech under arp_h9_mech_smoke health sparks and smokes as a badly damaged one does, standing or piloted, the more often and the thicker the less it
+// has; a repair has sparks of its own and stops this while it lasts
+wreck_tick(r,Float:now)
+{
+	new Float:under = get_pcvar_float(p_Smoke)
+	if(under <= 0.0 || now < g_SmokeAt[r])
+		return
+
+	new id = g_Pilot[r],Float:hp,Float:org[3],src
+	if(id)
+	{
+		if(!is_user_alive(id))
+			return
+		hp = health_of(id)
+		pev(id,pev_origin,org)
+		src = id
+	}
+	else
+	{
+		if(!g_Ent[r] || !pev_valid(g_Ent[r]))
+			return
+		hp = g_Hp[r]
+		pev(g_Ent[r],pev_origin,org)
+		src = g_Ent[r]
+	}
+	if(hp >= under || hp <= 0.0)
+		return
+
+	// from once in 0.9 seconds just under it to once in 0.3 near nothing
+	new Float:hurt = 1.0 - hp / under
+	g_SmokeAt[r] = now + 0.9 - 0.6 * hurt + random_float(0.0,0.2)
+
+	new Float:p[3]
+	p[0] = org[0] + random_float(-16.0,16.0)
+	p[1] = org[1] + random_float(-16.0,16.0)
+	p[2] = org[2] + random_float(-10.0,40.0)
+	message_begin_f(MSG_PVS,SVC_TEMPENTITY,p)
+	write_byte(TE_SPARKS)
+	write_coord_f(p[0])
+	write_coord_f(p[1])
+	write_coord_f(p[2])
+	message_end()
+	if(!random(3))
+		fx_sprite(p,g_SprSmoke,3,90)
+
+	// black smoke rising off its back
+	new Float:up[3]
+	up[0] = org[0] + random_float(-8.0,8.0)
+	up[1] = org[1] + random_float(-8.0,8.0)
+	up[2] = org[2] + 48.0
+	fx_sprite(up,g_SprBillow,6 + floatround(hurt * 6.0),120)
+
+	// now and then the crackle of a short circuit: the welding sparks of the repair's sounds (the first five)
+	if(!random(3))
+	{
+		new pick[5],n
+		for(new i;i < 5 && i < sizeof g_RepSnd;i++)
+			if(g_RepOk[i])
+				pick[n++] = i
+		if(n)
+			emit_sound(src,CHAN_AUTO,g_RepSnd[pick[random(n)]],0.6,ATTN_NORM,0,random_num(90,110))
+	}
+}
+
 rep_quiet(r)
 {
 	if(g_SndHammer && g_Ent[r] && pev_valid(g_Ent[r]))
@@ -2774,6 +2841,8 @@ public Tick()
 		any = any || g_Used[r]
 		if(g_Used[r] && g_RepBy[r])
 			rep_tick(r,now)
+		else if(g_Used[r])
+			wreck_tick(r,now)
 	}
 
 	for(new id = 1;id <= MAX_PLAYERS && any;id++)

@@ -673,7 +673,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Scanning device: arp_h9_scan_radius, arp_h9_scan_time, arp_h9_scan_wait.
     /stuck: arp_h9_stuck_combat, arp_h9_stuck_cooldown, arp_h9_stuck_time.
     Mechs: arp_h9_mech_ammo_rockets, arp_h9_mech_ammo_rounds, arp_h9_mech_bay, arp_h9_mech_buyback, arp_h9_mech_laser_mult, arp_h9_mech_buyback_bm, arp_h9_mech_cooldown, arp_h9_mech_rejoin, arp_h9_mech_silent, arp_h9_mech_dealers, arp_h9_mech_fx, arp_h9_mech_health, arp_h9_mech_m60_reserve, arp_h9_mech_model_free, arp_h9_mech_model_ins, arp_h9_mech_model_msr,
-    arp_h9_mech_reach, arp_h9_mech_repair_price, arp_h9_mech_repair_time, arp_h9_mech_resist, arp_h9_mech_rockets, arp_h9_mech_save, arp_h9_mech_sounds, arp_h9_mech_speed; docs\ARP_MECH.txt.
+    arp_h9_mech_reach, arp_h9_mech_repair_price, arp_h9_mech_repair_time, arp_h9_mech_resist, arp_h9_mech_rockets, arp_h9_mech_save, arp_h9_mech_smoke, arp_h9_mech_sounds, arp_h9_mech_speed; docs\ARP_MECH.txt.
     Faction turrets: arp_h9_turret_price.
     Faction guards: arp_h9_guards_auto, arp_h9_guard_range, arp_h9_guard_chase, arp_h9_guard_respawn, arp_h9_guard_damage, arp_h9_guard_damage_mode, arp_h9_guard_gunmodel,
     arp_h9_guard_gun, arp_h9_hunters_kind, arp_h9_hunters_ms_share, arp_h9_marks_npcs.
