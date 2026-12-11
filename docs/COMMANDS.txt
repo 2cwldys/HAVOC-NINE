@@ -3471,6 +3471,8 @@
        1: the power-on sequence as a pilot climbs in and the power-down as he climbs out, heard by all near. 0: none.
    arp_h9_mech_fx  (cvar, default 1; configs\arp\arp.cfg)
        1: the thruster flame while a pilot stunts and the dust where he lands. 0: none.
+   arp_h9_mech_smoke  (cvar, default 100; configs\arp\arp.cfg)
+       Under this much health a mech sparks, crackles and trails black smoke, standing or piloted, the more the less health it has. 0: never.
    arp_h9_mech_cooldown  (cvar, default 180; configs\arp\arp.cfg)
        The seconds after a character's mech is destroyed (standing or piloted) before he can set down another, kept over a reconnect and a map change. 0: none.
    arp_h9_mech_buyback  (cvar, default 50000; configs\arp\arp.cfg)
@@ -4750,10 +4752,11 @@
                                  select shuts; 0 leaves it as it is all the
                                  while. H9's client.dll; saved
  cl_h9_arphud_ooc_wide <15-28>   the OOC panel's width in percent of the
-                                 screen's (26): the third HUD, "[ARP OOC]", is a
-                                 frame of a fixed size that never widens or
-                                 grows with the text, nor covers another panel.
-                                 H9's client.dll; saved (docs\H9_VGUI.txt, 1)
+                                 screen's (26): the third HUD, "[OUT OF
+                                 CHARACTER]", is a frame of a fixed size that
+                                 never widens or grows with the text, nor
+                                 covers another panel. H9's client.dll; saved
+                                 (docs\H9_VGUI.txt, 1)
  cl_h9_arphud_ooc_lines <2-12>   its text lines under the title row (6): the
                                  newest messages that fit, the oldest go off
                                  the top. H9's client.dll; saved

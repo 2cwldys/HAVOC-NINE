@@ -472,7 +472,7 @@ a hint dim; a game without it draws the lines as the plain notice they read as (
  stand in (reTS cl_dll h9_arphud_layout.h, PlaceInColumn; tests\arphud_layout_test.cpp); a panel the player moved stands where he put
  it. A panel is at most 24% of the width (the notice 40%) and 55% of the height; its width never narrows (a few sizes of art are made,
  not one for each digit).
- THE OOC PANEL. The third HUD (ARP_TalkArea's OOC box, "[ARP OOC]", arp_ooc 2), unless it holds needs, is a frame of a fixed size:
+ THE OOC PANEL. The third HUD (ARP_TalkArea's OOC box, titled "[OUT OF CHARACTER]" by arp_ooc_hudtitle, arp_ooc 2), unless it holds needs, is a frame of a fixed size:
  cl_h9_arphud_ooc_wide percent of the screen's width (26; 15 to 28, never into the middle band) and cl_h9_arphud_ooc_lines text lines
  (6; 2 to 12, fewer where 55% of the height holds fewer) under its title row, in the panels' first font. A message takes at the most
  the wrapped lines cl_h9_arphud_ooc_msglines says (2; 1 to 4), its last one ending in "..." where the rest is left out; the same message again
