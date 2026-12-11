@@ -168,7 +168,7 @@ shot, with its own health and what is left in its guns. He is held out of it: hi
 --------------
  * A new mech from a shop is full: the M60's clip (100) and spare (120, arp_h9_mech_m60_reserve), its bay (240, arp_h9_mech_bay) and 12 rockets
    (arp_h9_mech_rockets). The menu of a standing mech says what it has ("Ammo 340 / 460 rounds, 8 / 12 rockets").
- * The ammunition goes with the item. A mech packed full is the plain item; one packed with less is an item of its own kind, "Mech (Republic) 65%"
+ * The ammunition goes with the item. A mech packed full is the plain item; one packed with less is an item of its own kind, "Mech (Republic), ammo 65%"
    (the share of a full load, rounds and rockets together), kept by a key ("mech:msr#340r8": its rounds, in tens, and its rockets), the way a used combat
    shielding is. It is given, traded, stored, dropped and sold like the plain one, and setting it down gives back exactly that: the M60's clip first,
    then its spare, the rest in the bay, and the rockets. Its picture is the plain one's.

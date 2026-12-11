@@ -36,7 +36,7 @@
 // "Abandoned: pack it to claim it". The file keeps it so ("-" for the owner's key and name).
 //
 // AMMUNITION GOES WITH THE ITEM: a mech packed with less than full ammunition is an item with a key, "mech:<msr|ins|free>#<rounds>r<rockets>" (ARP_RegisterGear,
-// as a used combat shielding is: ARP_H9_GearMake registers it when it is first wanted), named "<its name> <share>%"; a full one is the plain item. The rounds
+// as a used combat shielding is: ARP_H9_GearMake registers it when it is first wanted), named "<its name>, ammo <share>%"; a full one is the plain item. The rounds
 // are the M60's clip, its spare and its bay together, in tens. Setting one down gives back exactly that: the M60's clip first (100), then its spare (up to
 // arp_h9_mech_m60_reserve), the rest in the bay. A new mech from a shop is full. AMMUNITION IS REFILLED with special ammunition alone (the item
 // "ammo_special#0"), from the standing mech's menu, "Load ammunition": each one taken from the inventory adds arp_h9_mech_ammo_rounds rounds (120) and
@@ -583,7 +583,7 @@ public ARP_H9_GearMake(const key[])
 
 		new name[33],full[33],desc[64]
 		copy(full,32,kind == KIND_MSR ? "Mech (Republic)" : (kind == KIND_INS ? "Mech (Insurrection)" : "Mech"))
-		formatex(name,32,"%s %d%%",full,ammo_share(rounds,rockets))
+		formatex(name,32,"%s, ammo %d%%",full,ammo_share(rounds,rockets))
 		formatex(desc,63,"A packed mech: %d rounds, %d rockets. Use: set it down.",rounds,rockets)
 		new item = ARP_RegisterGear(key,name,full,"MechItem",desc,0)
 		kn_add(item,kind,rounds,rockets)
@@ -1001,6 +1001,14 @@ kind_name(kind,out[],len)
 kind_title(kind,out[],len)
 	copy(out,len,kind == KIND_MSR ? "Mech (Republic)" : (kind == KIND_INS ? "Mech (Insurrection)" : "Mech"))
 
+// a body's health: pev with two arguments gives a float field cut to a whole number, which Float: reads as a tiny float, so it is read by reference
+Float:health_of(ent)
+{
+	new Float:hp
+	pev(ent,pev_health,hp)
+	return hp
+}
+
 hp_percent(r)
 	return clamp(floatround(g_Hp[r] * 100.0 / full_hp(),floatround_ceil),0,100)
 
@@ -1015,7 +1023,7 @@ rec_from_pilot(r,id)
 	pev(id,pev_v_angle,ang)
 	g_Yaw[r] = ang[1]
 	if(is_user_alive(id))
-		g_Hp[r] = floatmin(floatmax(Float:pev(id,pev_health),1.0),full_hp())
+		g_Hp[r] = floatmin(floatmax(health_of(id),1.0),full_hp())
 
 	new info[TSWS_SIZE]
 	if(ts_weaponstate(id,MX_M60,info))
@@ -1885,11 +1893,11 @@ load_ammo(id,r)
 menu_pilot(id)
 {
 	new r = g_In[id] - 1,text[512],len,keys = MENU_KEY_0|MENU_KEY_1,info[TSWS_SIZE],rockets
-	new hp = clamp(floatround(Float:pev(id,pev_health) * 100.0 / full_hp(),floatround_ceil),0,100)
+	new hp = clamp(floatround(health_of(id) * 100.0 / full_hp(),floatround_ceil),0,100)
 	if(ts_weaponstate(id,MX_ROCKET,info))
 		rockets = max(info[TSWS_CLIP] + info[TSWS_RESERVE] - g_Debt[id],0)
 
-	len = formatex(text,charsmax(text),"Mech: piloting^n\dHealth %d / %d (%d%%)  Rockets %d  Bay %d^n^n",floatround(Float:pev(id,pev_health),floatround_ceil),floatround(full_hp()),hp,rockets,g_Bay[r])
+	len = formatex(text,charsmax(text),"Mech: piloting^n\dHealth %d / %d (%d%%)  Rockets %d  Bay %d^n^n",floatround(health_of(id),floatround_ceil),floatround(full_hp()),hp,rockets,g_Bay[r])
 	len += formatex(text[len],charsmax(text) - len,"\w1. Climb out^n")
 	if(hp < 100)
 		len += formatex(text[len],charsmax(text) - len,"\d   Repair: climb out, then from its menu^n")
@@ -2246,7 +2254,7 @@ climb_in(id,r)
 	set_pev(id,pev_fixangle,1)
 
 	// his own health and armour wait for him; the mech's pool is his health now
-	g_OwnHp[id] = Float:pev(id,pev_health)
+	g_OwnHp[id] = health_of(id)
 	g_OwnArmor[id] = get_user_armor(id)
 	set_pev(id,pev_health,g_Hp[r])
 	set_user_armor(id,0)
@@ -2798,7 +2806,7 @@ public Tick()
 			formatex(text,95,"%s, abandoned^nHealth %d%%  E: its menu",kind,hp_percent(r))
 		else
 			formatex(text,95,"%s of %s^nHealth %d%%  E: its menu",kind,g_OName[r],hp_percent(r))
-		h9vgui_notice(id,"mech.hint",H9V_NOTICE_TEXT,text,0.7,0.2,200,200,255,-1.0,0.62)
+		h9vgui_notice(id,"mech.hint",H9V_NOTICE_BANNER,text,0.7,0.2,200,200,255,-1.0,0.62)
 	}
 
 	// the owners seen: their names, and the side of a Mech of no side
@@ -3018,7 +3026,7 @@ pilot_tick(id)
 	new r = g_In[id] - 1
 
 	// nothing heals a mech but its repair
-	new Float:hp = Float:pev(id,pev_health)
+	new Float:hp = health_of(id)
 	if(hp > g_LastHp[id] + 0.5)
 		set_pev(id,pev_health,g_LastHp[id])
 	else
