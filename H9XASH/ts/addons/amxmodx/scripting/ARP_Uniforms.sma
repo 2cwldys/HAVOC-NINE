@@ -1673,6 +1673,15 @@ public UniDbSaved(failstate,Handle:query,error[],errnum,data[],size,Float:queuet
 // ---------------------------------------------------------------------------------------------------------------------- ARP_H9Central (callfunc)
 
 // what he wears, or has kept, for the central character's data; 1 when there is one
+// The item of the uniform he wears, 0 for none (callfunc, ARP_Inventory: his window marks that item WORN)
+public H9_UniformWornItem(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_Worn[id])
+		return 0
+
+	return g_UItem[g_Worn[id] - 1]
+}
+
 public H9Central_UniformGet(id,name[],namelen,model[],modellen)
 {
 	name[0] = 0

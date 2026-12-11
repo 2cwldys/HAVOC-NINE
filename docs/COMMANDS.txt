@@ -3124,6 +3124,9 @@
    arp_h9_central_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. It comes again when
        that changes. 0 (the plugin's own default): no banner.
+   arp_h9_ooc_cooldown  (cvar, plugin default 0; configs\arp\arp.cfg ships "5")
+       The seconds between two OOC messages of one player (ARP_TalkArea: /ooc, and plain chat while arp_ooc sends it there). One sent
+       sooner is not sent, and he sees a notice with the seconds left. 0: no wait.
    arp_h9_central_unsafe_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        When the last session of the character a player brings into play ended unsafely (his game crashed or timed out, he quit or joined another server without waiting
        out the logout countdown, or his server went on without him and never let the character go), he is told once: an orange banner for 12 seconds after the
@@ -4746,6 +4749,18 @@
                                  left) is open (1), its own size again when the
                                  select shuts; 0 leaves it as it is all the
                                  while. H9's client.dll; saved
+ cl_h9_arphud_ooc_wide <15-28>   the OOC panel's width in percent of the
+                                 screen's (26): the third HUD, "[ARP OOC]", is a
+                                 frame of a fixed size that never widens or
+                                 grows with the text, nor covers another panel.
+                                 H9's client.dll; saved (docs\H9_VGUI.txt, 1)
+ cl_h9_arphud_ooc_lines <2-12>   its text lines under the title row (6): the
+                                 newest messages that fit, the oldest go off
+                                 the top. H9's client.dll; saved
+ cl_h9_arphud_ooc_msglines <1-4> the most lines one message takes in it (2),
+                                 "..." where it is cut; the same message again
+                                 right after itself is one line with its count,
+                                 "Bob: hi (x3)". H9's client.dll; saved
  cl_h9_arphud_mech 0|1           the MECH panel (1): the mech you pilot, its
                                  name and its health as a bar (green above
                                  half, yellow, red under a quarter), under the

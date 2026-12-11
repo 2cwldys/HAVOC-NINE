@@ -166,6 +166,9 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_arphud` | `1` | Apollo RP's HUD as panels (1); 0: the server's text HUD instead, all of it, and the panels' other switches do nothing. | client library |
 | `cl_h9_arphud_icon` | `1` | the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone | client library |
 | `cl_h9_arphud_needs` | `1` | the needs (1): the second panel, with hunger as a bar, and the line under it when starving; 0 hides the panel, not as text either. | client library |
+| `cl_h9_arphud_ooc_lines` | `6` | its text lines under the title row (6): the newest messages that fit, the oldest go off the top. | client library |
+| `cl_h9_arphud_ooc_msglines` | `2` | the most lines one message takes in it | client library |
+| `cl_h9_arphud_ooc_wide` | `26` | the OOC panel's width in percent of the screen's (26): the third HUD, "[ARP OOC]", is a frame of a fixed size that never widens or grows with the text, nor covers another panel. | client library |
 | `cl_h9_arphud_plaque` | `1` | what you look at -- a property door, an NPC, a player -- as a plaque (1): a plate of one width in the notice's place, its heading and fields in upper case, the affiliation and the status | client library |
 | `cl_h9_arphud_shrink` | `1` | the first panel in a smaller size while TS's weapon select (the five columns at the top left) is open (1), its own size again when the select shuts; 0 leaves it as it is all the | client library |
 | `cl_h9_arpinv` | `1` | Apollo RP's inventory, the exchange of goods and the search of a handcuffed player as windows you click and drag (1); 0 keeps the text inventory, and the game tells servers so | client library |
@@ -1726,7 +1729,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_TalkArea
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_TalkArea.sma`. Config: `arp.cfg`. 13 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_TalkArea.sma`. Config: `arp.cfg`. 14 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1734,6 +1737,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_capscom` | `1` | Whether COM APPEARS IN CAPS IN CHAT or if it retains how the person typed it out |
 | `arp_chat_color` | `0` | registered by Apollo RP and read by nothing: it has no effect |
 | `arp_cnn` | `120` | The interval between CNN messages (0 to disable) |
+| `arp_h9_ooc_cooldown` | `0` | H9: seconds between two OOC messages of one player; one sent sooner is refused with a notice of the time left (ARP_TalkArea). |
 | `arp_message_log` | `0` | Whether or not to log chats |
 | `arp_message_lol` | `0` | Whether or not to replace "lol", "rofl" and other chat with "haha" This only works when arp_printmode is set to 2 |
 | `arp_message_range` | `1.0` | Message range as a factor Increasing this multiplies the default range by the amount you choose You can also pick values below 1.0 to shrink the range This affects all chat commands except for main OOC |

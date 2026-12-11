@@ -174,6 +174,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_ck_notice","0"},
 	{"arp_h9_combatlog","0"},
 	{"arp_h9_opendoor","0"},
+	{"arp_h9_ooc_cooldown","0"},
 	{"arp_h9_stuck","0"},
 	{"arp_h9_mech","0"},
 	// the rest only shape an addition whose switch is above

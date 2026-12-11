@@ -170,7 +170,7 @@
                 arp_medical_access b, arp_admin_access z (never empty it: ARP then lets everybody run admin commands), arp_goddoors 1, arp_godwindows 0,
                 arp_falldamage 1, arp_log 1, arp_account_wait 30, arp_mapsql_autoload 1, arp_hud4_type.
    Talking      arp_ooc 2, arp_cnn 120, arp_advert 60, arp_capscom 1, arp_printmode 1, arp_message_range 1.0, arp_voice 1 (voice only within talking
-                range), arp_message_log 0, arp_ooc_hudtitle.
+                range), arp_message_log 0, arp_ooc_hudtitle, arp_h9_ooc_cooldown 5 (seconds between two OOC messages of one player; plugin 0).
    Jail         arp_jail_mode 1 (0 off, 1 leave the cell and be free, 2 a cop must free you), arp_jail_reconnect 1, arp_jail_death 1, arp_jail_distance.
    Shops        arp_ammofill_cost 50 (ammunition refill at a gun shop), arp_profit_fraction 0.25 (a property's share of what it sells).
    Recruiting   arp_h9_recruit 1 (the recruiting offices, NPCs of type recruiter, offer a Proletarian the entry post of the Middle Sea Republic or the Insurrection and let a member leave; with arp_h9_siege_writ 1 they sell the Writ of Cassus Belli), arp_h9_recruit_wait 300 (seconds before a player may join or leave again), arp_h9_enlist 30 (minutes between two free issues of equipment to a member; 0: none), arp_h9_enlist_kit (what it is).

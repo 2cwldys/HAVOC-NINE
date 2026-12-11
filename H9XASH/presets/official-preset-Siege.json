@@ -107,7 +107,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TalkArea.amxx",
-      "sha256": "6c6e1838fb8d1ed77cf6a7c18f2a97169b8b119694a8351c92ade3c4be21c223",
+      "sha256": "4ee35b97070cc0ac9d6be5aacab3be91b243f2a53daf30c9213acd8269b1ff62",
       "note": "build 1.73"
     },
     {
@@ -335,7 +335,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "573e5f0e84c21423c327bd3f3aff16a27bc733b236b718acd4a7fa05a2a23562",
+      "sha256": "d0b63db9993fa357f3d6a5d8abc8e5949ccae14617e7c35fe241cfa73a137e73",
       "note": "build 1.73"
     },
     {

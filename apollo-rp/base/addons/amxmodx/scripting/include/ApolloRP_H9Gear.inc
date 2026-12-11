@@ -67,6 +67,7 @@ new g_GearMarkKind[MAX_PLAYERS + 1][GEAR_MARKS]
 new g_GearMarkBits[MAX_PLAYERS + 1][GEAR_MARKS]
 new g_GearMarkSend[MAX_PLAYERS + 1]             // 1: his window is to be sent the marks
 new g_GearMarked[MAX_PLAYERS + 1]               // 1: it was sent some
+new g_GearUniform[MAX_PLAYERS + 1]              // the item of the uniform he wears (ARP_Uniforms), which his window marks worn; 0: none
 new g_GearFree[MAX_PLAYERS + 1]                 // what msscript was told: 1: free, 0: cuffed or in jail, -1: nothing yet
 
 gear_init()
@@ -147,7 +148,7 @@ stock bool:gear_there()
 stock bool:gear_server()
 	return gear_there() && get_pcvar_num(p_Gear)
 
-// twice a second: the switch is told to msscript, each wallet that changed, and who was cuffed or let go
+// twice a second: the switch is told to msscript, each wallet that changed, who was cuffed or let go, and the uniform each wears
 stock gear_tick(const players[],num)
 {
 	new on = gear_server() ? 1 : 0
@@ -157,6 +158,17 @@ stock gear_tick(const players[],num)
 
 		for(new i;i < num && !on;i++)
 			gear_unlink(players[i])
+	}
+
+	for(new i;i < num && on;i++)
+	{
+		new id = players[i],uni = gear_uniform(id)
+		if(uni != g_GearUniform[id])
+		{
+			g_GearUniform[id] = uni
+			g_GearMarkSend[id] = 1
+			inv_kick(id)
+		}
 	}
 
 	for(new i;i < num;i++)
@@ -474,7 +486,27 @@ stock gear_send_kinds(id,const kinds[],first,count)
 	}
 }
 
-// the marks of the cells: what is wielded and worn, the first cell of its kind
+// The item of the uniform he wears (ARP_Uniforms' H9_UniformWornItem), 0 for none or without that plugin. The plugin and its function are looked up once a
+// map; callfunc_begin_i answers 1 only for a plugin that runs
+stock gear_uniform(id)
+{
+	static pid = -2,fid = -1
+	if(pid == -2)
+	{
+		pid = find_plugin_byfile("ARP_Uniforms.amxx")
+		fid = pid >= 0 ? get_func_id("H9_UniformWornItem",pid) : -1
+	}
+
+	if(pid < 0 || fid < 0 || callfunc_begin_i(fid,pid) != 1)
+		return 0
+
+	callfunc_push_int(id)
+	new kind = callfunc_end()
+
+	return kind > 0 && kind <= INV_MAX_KINDS ? kind : 0
+}
+
+// the marks of the cells: what is wielded and worn, the first cell of its kind; the uniform he wears is worn too
 stock gear_send_marks(id)
 {
 	g_GearMarkSend[id] = 0
@@ -491,6 +523,15 @@ stock gear_send_marks(id)
 				break
 			}
 	}
+
+	new uni = g_GearUniform[id]
+	for(new c;uni && c < INV_MAX_CELLS;c++)
+		if(g_CK[id][c] == uni)
+		{
+			marks[c] |= 2
+			any = 1
+			break
+		}
 
 	if((!any && !g_GearMarked[id]) || !gear_window(id))
 		return
