@@ -33,7 +33,19 @@ diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 --- a/ref/gl/gl_nrground.c
 +++ b/ref/gl/gl_nrground.c
-@@ -715,22 +715,24 @@ qboolean R_BodiesSoon( void )
+@@ -515,7 +515,10 @@ static void Ground_AskNear( int i, int cx, int cy )
+ 
+ 		if( from[2] > to[2] )
+ 		{
+-			const pmtrace_t *tr = gEngfuncs.PM_TraceLine( from, to, PM_TRACELINE_PHYSENTSONLY, 2, -1 );
++			// the map and brush entities only (PM_STUDIO_IGNORE): a roof is never a model, and a hull-2 trace against a model runs its
++			// hitbox bones in the middle of the frame (pm_trace.c PM_AllowHitBoxTrace), with crowds of players and creatures around
++			const pmtrace_t trace = gEngfuncs.CL_TraceLine( from, to, PM_STUDIO_IGNORE );
++			const pmtrace_t *tr = &trace;
+ 
+ 			if( tr && tr->fraction < 1.0f && tr->ent > 0 && !tr->startsolid && Ground_Seen( tr->ent, &pane ))
+ 				roof = Ground_Pack( tr->endpos[2] );
+@@ -715,22 +718,24 @@ qboolean R_BodiesSoon( void )
  	return h9_newrenderer.value >= 1.0f && h9_nr_wetmodels.value > 0.0f && h9_nr_ground_weather.value > 0.0f;
  }
  
@@ -63,7 +75,7 @@ diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
  }
  
  /*
-@@ -775,8 +777,8 @@ qboolean R_GroundOpenAt( float x, float y, float z ) { (void)x; (void)y; (void)z
+@@ -775,8 +780,8 @@ qboolean R_GroundOpenAt( float x, float y, float z ) { (void)x; (void)y; (void)z
  qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ) { (void)mins; (void)maxs; return false; }
  void R_GroundBind( GLhandleARB program ) { (void)program; }
  qboolean R_BodiesSoon( void ) { return false; }

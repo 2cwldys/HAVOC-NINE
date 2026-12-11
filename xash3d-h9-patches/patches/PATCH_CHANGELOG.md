@@ -2827,3 +2827,14 @@ What changed: `engine/client/cl_h9update.c` compares the game's build with the p
 not "another build is published". Why: the owner's own game, already at 1.73 while havoc9.org still published 1.72, was offered an
 update to the older build by the main menu's Update Game. Verified: regenerated from the working file (regen_newfile_patch.py); the
 patch reverses cleanly off the working tree (git apply -R --check).
+
+### 2026-12-11 -- engine-h9-bodysand.patch (changed)
+
+What changed: `ref/gl/gl_nrground.c` Ground_AskNear's roof trace is CL_TraceLine( from, to, PM_STUDIO_IGNORE ) instead of
+PM_TraceLine( ..., PM_TRACELINE_PHYSENTSONLY, 2, -1 ): the map and brush entities only. A hull-2 trace against a studio physent
+runs its hitbox bones (pm_trace.c PM_AllowHitBoxTrace, Mod_HullForStudio, pBlendAPI->SV_StudioSetupBones) in the middle of the
+frame, 16 times a frame, among crowds of bots and creatures; a roof is never a model. Why: the owner's view model hands fly off
+the screen in tight ramp corridors with the new renderer and weather, and only while h9_nr_ground is 1 (0 stops it; the water
+mirror, h9_nr_water_reflect, does not matter); this trace is the only thing the ground layer does to the game's state. The
+change sits in the last patch that edits the file (engine-h9-weather.patch makes it): made with git diff --no-index from the file
+as the weather patch leaves it to the working file; it reverses cleanly off the working tree (git apply -R --check).

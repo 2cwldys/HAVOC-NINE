@@ -1785,6 +1785,33 @@ Lines of the previous diff that this build replaced, kept here:
 +	"		vec3 snow = vec3(0.80, 0.82, 0.85) * (0.93 + 0.07 * gndNoise(vS.xy * 0.9 + vS.z));\n" \
 Diff sha256 a4f7a5603b29cb9763b787166cc967cb951a34b5232820f557c0319daf9f93cd, the diff below.
 
+Generated Fri 12/11/2026 13:07:18.51, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7e004b6e 2026-10-21 h9: the sudden-death x-ray -- a depth-test-off glow shell for renderfx 64, drawn where every model draw ends (engine-h9-xray.patch)
+Lines of the previous diff that this build replaced, kept here:
++			const pmtrace_t *tr = gEngfuncs.PM_TraceLine( from, to, PM_TRACELINE_PHYSENTSONLY, 2, -1 );
+Diff sha256 9b89a02730aab1c1665630c344687a0ca6e7d7b363a4b96f7fcd028f7e4da36c, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -13571,10 +13598,10 @@ index 00000000..0cd1bd13
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 00000000..56861376
+index 00000000..d5d485f3
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
-@@ -0,0 +1,785 @@
+@@ -0,0 +1,788 @@
 +/*
 +gl_nrground.c - h9_newrenderer: snow, water and sand that lie on the ground and on glass
 +Copyright (C) 2026 Project HAVOC 9
@@ -14092,7 +14119,10 @@ index 00000000..56861376
 +
 +		if( from[2] > to[2] )
 +		{
-+			const pmtrace_t *tr = gEngfuncs.PM_TraceLine( from, to, PM_TRACELINE_PHYSENTSONLY, 2, -1 );
++			// the map and brush entities only (PM_STUDIO_IGNORE): a roof is never a model, and a hull-2 trace against a model runs its
++			// hitbox bones in the middle of the frame (pm_trace.c PM_AllowHitBoxTrace), with crowds of players and creatures around
++			const pmtrace_t trace = gEngfuncs.CL_TraceLine( from, to, PM_STUDIO_IGNORE );
++			const pmtrace_t *tr = &trace;
 +
 +			if( tr && tr->fraction < 1.0f && tr->ent > 0 && !tr->startsolid && Ground_Seen( tr->ent, &pane ))
 +				roof = Ground_Pack( tr->endpos[2] );
