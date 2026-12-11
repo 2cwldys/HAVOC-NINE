@@ -20,9 +20,9 @@
 // TWO LOOKS of the same entities, set at once by the forward ARP_H9_SiegeChanged and checked again every second (ARP_H9_SiegeOn): the town is in siege, the device shows under an orange
 // shell (255 140 0) and the ring shows (renderamt 255; it plays its own frames on the player's clock, which costs no traffic); it is not, the device and the ring are hidden (rendermode
 // kRenderTransTexture with renderamt 0, and renderamt 0: never an effects flag, which reaches the client in 8 bits). Nothing is made or removed when a town goes in or out of siege; the
-// body stays, invisible as always, so a press still answers "<Town> is not under siege."
+// body stays, invisible as always, and a press on it while its town is not in siege gets no answer at all.
 //
-// THE HOLD. A press on the body asks ARP_H9_SiegeMayClaim; a refusal is one [ARP] line to the player and no hold (a closed town: "<Town> is not under siege."). A player who is
+// THE HOLD. A press on the body of a town in siege asks ARP_H9_SiegeMayClaim; a refusal is one [ARP] line to the player and no hold. A player who is
 // cuffed or jailed (ARP_JailMod's H9_Restrained) is refused too. Else a task looks every tenth of a second, and the hold goes on while ALL of these hold: arp_h9_claim is on, the town
 // is in siege, the player is alive and keeps the use key down, is not restrained, stands within 100 units of the body and sees it (the core's own test for the terminals), and his team
 // (ARP_H9_TeamOf) is the one he pressed with. Anything else ends it ("Claim interrupted.", or "Claim interrupted: the siege of <Town> is over."; nothing for one who left or for
@@ -621,6 +621,10 @@ public ClaimUse(id,ent)
 			break
 
 	if(c >= g_Cons || !claim_is_body(c))
+		return
+
+	// a console that is not shown (its town is not in siege) answers nothing
+	if(!ARP_H9_SiegeOn(g_CKey[c]))
 		return
 
 	new Why[96],Town[CL_NAME]
