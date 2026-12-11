@@ -2,8 +2,18 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.73
-----------
+Not yet released (after build 1.73)
+-----------------------------------
+  2026-12-11  0f6824fd  VERSION.txt: build 1.73 (the stage reads the build from it)
+  2026-12-11  33709095  ARP: 5-second OOC cooldown, worn uniform marked equipped
+  2026-12-11  696fb526  Client: equipped icon on item tiles, OOC panel as a fixed frame
+  2026-12-11  27988724  msscript: equipped items stay equipped
+
+Build 1.73 (2026-12-11)
+-----------------------
+  2026-12-11  3496401a  Release 1.73: the build number and join gate, the changelog, the official presets, the web client build, the egg and dockerfiles\VERSION (deployed 2026-12-11 05:19 UTC, verified 0 FAIL 0 WARN, game server updated)
+  2026-12-11  582c69a4  Release process: the ship's engine step skips the per-patch check on the patched master tree by itself, and release-prepare writes dockerfiles\VERSION and the Pterodactyl egg before its check (both stopped 1.72 and 1.73)
+  2026-12-11  a054a8fc  Update Game: a game whose build is newer than the one havoc9.org publishes is up to date (engine-h9-update.patch, H9Upd_BuildCmp)
   2026-12-10  75b1232d  The root mirrors as the export writes them: rcbot\waypoints\ts equal to H9XASH's (they were 12-05 copies), and the Wasteland configs
   2026-12-10  43e80e6b  The 12-10 batch's shared files: arp.cfg and npcs.ini lines, COMMANDS.txt and the other docs, CVARS.md, the official presets, the built plugins, msscript_mm.dll (items 34-37) and client.dll (items 117-118) with their notes
   2026-12-10  2fea02ae  TSM is kept in step with the git copy: tools\tsm_sync.py (and the Steam install's addons and rcbot), build.bat's mirror check runs it and works under Windows PowerShell again, the deploy refuses to run when TSM differs
