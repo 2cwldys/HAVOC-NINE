@@ -157,6 +157,9 @@ void MSBotFoes_Think();
 void MSStructures_MapStart(); // structures.cpp: the turrets monsters go for
 void MSStructures_Think();
 void MSBotFoes_Register();
+void MSCloakSight_MapStart(); // cloaksight.cpp: a cloaked player is no target
+void MSCloakSight_Think();
+void MSCloakSight_Register();
 void MSKnock_Register(); // knockaway.cpp: a mutant's blow may knock the weapon out of a player's hands
 void MSProbe_Register(); // monprobe.cpp
 void MSSkillSet_Register(); // skillset.cpp
@@ -241,6 +244,7 @@ static int Spawn(edict_t *pent)
 		MSGuards_MapStart(); // the soldier's script, the sides' models and the gun (guards.cpp), after pickups.cpp's death hook
 		MSCivilians_MapStart(); // the citizens' script and roam spots (civilians.cpp), after the Proletarians' models
 		MSBotFoes_MapStart(); // botfoes.cpp
+		MSCloakSight_MapStart(); // cloaksight.cpp
 		MSPlace_MapStart(); // place.cpp
 		MSStructures_MapStart(); // structures.cpp
 		MSEquip_MapStart(); // MSSlots, the weapon bar's keys by slot (equip.cpp)
@@ -534,6 +538,7 @@ static void StartFrame()
 		MSGuards_Think(); // guards.cpp, after lurkers.cpp: the net it learns
 		MSPlace_Think(); // place.cpp
 		MSBotFoes_Think(); // botfoes.cpp
+		MSCloakSight_Think(); // cloaksight.cpp: monsters drop a cloaked target
 		MSStructures_Think(); // structures.cpp
 		MSShield_Think(); // the shield: after the monsters' blows and the classes (shield.cpp)
 		MSEventLog_Think(); // the player's hits summed, told once their window is over (eventlog.cpp)
@@ -876,6 +881,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSGuards_Register(); // msscript_guard_post, msscript_hunt, msscript_hunt_end, msscript_guards (guards.cpp)
 	MSNpcVoice_Register(); // msscript_log (npcvoice.cpp)
 	MSBotFoes_Register(); // msscript_botfight (botfoes.cpp)
+	MSCloakSight_Register(); // msscript_cloak_unseen (cloaksight.cpp)
 	MSKnock_Register(); // msscript_knockaway (knockaway.cpp)
 	MSProbe_Register(); // msscript_probe, msscript_tp (monprobe.cpp)
 	MSSkillSet_Register(); // msscript_skill (skillset.cpp)

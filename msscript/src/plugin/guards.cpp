@@ -524,13 +524,13 @@ static edict_t *LivePlayer(int idx)
 	return pEdict;
 }
 
-// A foe of Apollo RP's list that can be fought now: a living player or bot in play, or a living monster of ours
+// A foe of Apollo RP's list that can be fought now: a living player or bot in play and not cloaked (cloaksight.cpp), or a living monster of ours
 static CBaseEntity *Foe(int idx)
 {
 	if (idx < 1 || idx >= gpGlobals->maxEntities)
 		return NULL;
 	edict_t *pEdict = INDEXENT(idx);
-	if (!pEdict || pEdict->free || pEdict->v.health <= 0 || pEdict->v.deadflag != DEAD_NO || MSHost_OutOfPlay(&pEdict->v))
+	if (!pEdict || pEdict->free || pEdict->v.health <= 0 || pEdict->v.deadflag != DEAD_NO || MSHost_OutOfPlay(&pEdict->v) || MSHost_Cloaked(&pEdict->v))
 		return NULL;
 	CBaseEntity *pEnt = MSHost_Entity(idx);
 	return pEnt && pEnt->IsAlive() ? pEnt : NULL;
@@ -1174,6 +1174,13 @@ static void Hunt(soldier_t &S, CMSMonster *pBody)
 	if (!pHunted)
 	{
 		Leave(S, false);
+		return;
+	}
+	// cloaked, he is lost to them: they drop him and stand where they are until he is seen again (cloaksight.cpp)
+	if (MSHost_Cloaked(&pHunted->v))
+	{
+		if (S.Target == S.Hunted || Fighting(pBody))
+			Drop(S, pBody, "cloaked");
 		return;
 	}
 	msguardfoe_t Foes[MAXPLAYERS + 1];

@@ -297,8 +297,12 @@ static bool AnyPerson()
 	}
 	return false;
 }
-// Whom one may come for: in a match either team's players, bots too
-static CBasePlayer *Quarry(int idx) { return Match() ? Anyone(idx) : Someone(idx); }
+// Whom one may come for: in a match either team's players, bots too; never a cloaked one (cloaksight.cpp)
+static CBasePlayer *Quarry(int idx)
+{
+	CBasePlayer *pPlayer = Match() ? Anyone(idx) : Someone(idx);
+	return pPlayer && !MSHost_Cloaked(pPlayer->pev) ? pPlayer : NULL;
+}
 
 static bool Roomy(const Vector &At)
 {
@@ -758,7 +762,7 @@ static CBasePlayer *Hunted(lurker_t &L, CMSMonster *pMonster, int Node)
 {
 	const char *pszTarget = pMonster->GetFirstScriptVar("NPCATK_TARGET");
 	CBaseEntity *pTarget = pszTarget && *pszTarget && strcmp(pszTarget, "unset") && strcmp(pszTarget, "NPCATK_TARGET") ? pMonster->RetrieveEntity(pszTarget) : NULL;
-	if (pTarget && pTarget->IsPlayer() && Anyone(pTarget->entindex()))
+	if (pTarget && pTarget->IsPlayer() && Anyone(pTarget->entindex()) && !MSHost_Cloaked(pTarget->pev))
 	{
 		WalkTo(NodeAt(pTarget->pev->origin));
 		if (Node >= 0 && s_Walk[Node] < LURK_WALK)
