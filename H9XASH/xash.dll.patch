@@ -7239,6 +7239,103 @@ Lines of the previous diff that this build replaced, kept here:
 +	if( !Cmd_CurrentCommandIsPrivileged( ) || wait <= 0 || cls.state != ca_active || cls.demoplayback || Host_IsLocalClient( ))
 Diff sha256 c1596d34e6f05b9ef3eeecc54d081be87b9ea3363c0e452b035e995a7b17dcee, the diff below.
 
+Generated Thu 12/10/2026 23:44:08.54, from branch h9 at 17c23c81, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/net_h9p2p.c
+Commits on h9 since upstream that touch these paths, oldest first:
+1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+8ab93bdc 2026-10-20 h9: show a server-side cloak on the local player (engine-h9-cloak.patch)
+5eb7799c 2026-10-20 h9: a command buffer big enough to exec H9's configs (engine-h9-cmdbuf.patch)
+3d91b622 2026-10-20 h9: sudden death -- the movevars fog (engine-h9-suddendeath.patch)
+7129989e 2026-10-21 h9: mouse-look stays on while typing in chat, as on GoldSrc (engine-h9-chatmouse.patch)
+2ef324be 2026-10-23 h9: the client sprite query family answers 0 on a bad or unloaded HSPRITE instead of crashing (engine-h9-sprguard.patch)
+17c23c81 2026-10-23 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch)
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+e6e92c2 2026-10-20 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0)
+Lines of the previous diff that this build replaced, kept here:
++is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone.
++  _h9upd        "" not asked yet; 0 this game is the published build; 1 havoc9.org publishes another build;
+Diff sha256 b17c52a863e49dc698506df0e320102d40617c25544a756abb6c6ac44f2feceb, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -12216,10 +12313,10 @@ index 00000000..31ec872c
 +#endif
 diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
 new file mode 100644
-index 00000000..76e02661
+index 00000000..406d6120
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,445 @@
+@@ -0,0 +1,475 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -12244,14 +12341,15 @@ index 00000000..76e02661
 +HTTP does not send; release.json answers anyone. A build published again with other files (a shadow patch) keeps
 +its build and gets a later "published": when this game's build is the published one, the "published" the
 +updater recorded at its last install (.h9xash-updater\installed.json, its "source") is compared, and an older one
-+is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone.
++is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone, as
++numbers part by part: a game whose build is newer than the published one (a developer's, before its build is out) is up to date.
 +h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
 +runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
 +is asked at most every ten minutes, a minute after a failure, and at once on "open" after a failure (at most
 +every ten seconds). Only a game linked to a havoc9.org account (_h9lnk 1, cl_h9link.c) asks: the menu's button
 +works only for one.
 +
-+  _h9upd        "" not asked yet; 0 this game is the published build; 1 havoc9.org publishes another build;
++  _h9upd        "" not asked yet; 0 this game is the published build or a newer one; 1 havoc9.org publishes a newer build;
 +                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0)
 +  _h9upd_build  the build havoc9.org publishes ("" until read)
 +  _h9upd_have   this game's build, for the menu's corner ("" when the folder has no h9_release.txt)
@@ -12272,6 +12370,8 @@ index 00000000..76e02661
 +updates, and starts the game again. Neither in the folder: nothing starts, and _h9upd_msg says so.
 +*/
 +
++#include <ctype.h>
++#include <stdlib.h>
 +#include "common.h"
 +#include "client.h"
 +#include "net_ws.h"
@@ -12409,6 +12509,27 @@ index 00000000..76e02661
 +	return false;
 +}
 +
++// Two builds as numbers, part by part ("1.73" against "1.9": 73 > 9): less than 0 when a is older, 0 the same, more than 0 when a is
++// newer. A part that is not a number compares as text, so a build such as "1.73-test" still orders against "1.73".
++static int H9Upd_BuildCmp( const char *a, const char *b )
++{
++	while( *a || *b )
++	{
++		if( isdigit( (byte)*a ) && isdigit( (byte)*b ))
++		{
++			long na = strtol( a, (char **)&a, 10 ), nb = strtol( b, (char **)&b, 10 );
++			if( na != nb )
++				return na < nb ? -1 : 1;
++			continue;
++		}
++		if( *a != *b )
++			return (byte)*a < (byte)*b ? -1 : 1;
++		a++;
++		b++;
++	}
++	return 0;
++}
++
 +// What the updater last installed in this folder: the build and the "published" of its source, both "" when it
 +// never installed here (.h9xash-updater/installed.json in the game folder, the engine's working directory)
 +static void H9Upd_Installed( char *build, size_t buildsize, char *published, size_t pubsize )
@@ -12489,6 +12610,12 @@ index 00000000..76e02661
 +	{
 +		H9Upd_State( "0" );
 +		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have[0] ? have : "of no release" );
++	}
++	else if( H9Upd_BuildCmp( have, build ) > 0 )
++	{
++		// a newer build than the site's (a developer's game before its build is published): nothing to fetch
++		H9Upd_State( "0" );
++		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is newer, %s\n", build, have );
 +	}
 +	else
 +	{

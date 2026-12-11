@@ -2819,3 +2819,11 @@ What changed: `engine/client/cl_main.c` CL_H9DisconnectCmd_f no longer skips the
 (Host_IsLocalClient): the host waits out the server's countdown too, and CL_Disconnect_f ends the hosted game when it is over.
 Why: the owner, testing on his own hosted roleplay map, was disconnected at once. Verified: the patch reverses cleanly off the
 working cl_main.c. xash.dll bbed56bd.
+
+### 2026-12-10 -- engine-h9-update.patch (changed)
+
+What changed: `engine/client/cl_h9update.c` compares the game's build with the published one as numbers, part by part
+(H9Upd_BuildCmp: "1.73" against "1.9" is newer), and a game whose build is NEWER than the published one is up to date (`_h9upd` 0),
+not "another build is published". Why: the owner's own game, already at 1.73 while havoc9.org still published 1.72, was offered an
+update to the older build by the main menu's Update Game. Verified: regenerated from the working file (regen_newfile_patch.py); the
+patch reverses cleanly off the working tree (git apply -R --check).

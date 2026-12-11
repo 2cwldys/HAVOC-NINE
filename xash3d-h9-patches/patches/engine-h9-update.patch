@@ -1,9 +1,9 @@
 diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
 new file mode 100644
-index 0000000..76e0266
+index 0000000..406d612
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,445 @@
+@@ -0,0 +1,475 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -28,14 +28,15 @@ index 0000000..76e0266
 +HTTP does not send; release.json answers anyone. A build published again with other files (a shadow patch) keeps
 +its build and gets a later "published": when this game's build is the published one, the "published" the
 +updater recorded at its last install (.h9xash-updater\installed.json, its "source") is compared, and an older one
-+is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone.
++is an update too. A game the updater never installed (a ZIP, a developer's folder) is compared by build alone, as
++numbers part by part: a game whose build is newer than the published one (a developer's, before its build is out) is up to date.
 +h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
 +runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
 +is asked at most every ten minutes, a minute after a failure, and at once on "open" after a failure (at most
 +every ten seconds). Only a game linked to a havoc9.org account (_h9lnk 1, cl_h9link.c) asks: the menu's button
 +works only for one.
 +
-+  _h9upd        "" not asked yet; 0 this game is the published build; 1 havoc9.org publishes another build;
++  _h9upd        "" not asked yet; 0 this game is the published build or a newer one; 1 havoc9.org publishes a newer build;
 +                2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0)
 +  _h9upd_build  the build havoc9.org publishes ("" until read)
 +  _h9upd_have   this game's build, for the menu's corner ("" when the folder has no h9_release.txt)
@@ -56,6 +57,8 @@ index 0000000..76e0266
 +updates, and starts the game again. Neither in the folder: nothing starts, and _h9upd_msg says so.
 +*/
 +
++#include <ctype.h>
++#include <stdlib.h>
 +#include "common.h"
 +#include "client.h"
 +#include "net_ws.h"
@@ -193,6 +196,27 @@ index 0000000..76e0266
 +	return false;
 +}
 +
++// Two builds as numbers, part by part ("1.73" against "1.9": 73 > 9): less than 0 when a is older, 0 the same, more than 0 when a is
++// newer. A part that is not a number compares as text, so a build such as "1.73-test" still orders against "1.73".
++static int H9Upd_BuildCmp( const char *a, const char *b )
++{
++	while( *a || *b )
++	{
++		if( isdigit( (byte)*a ) && isdigit( (byte)*b ))
++		{
++			long na = strtol( a, (char **)&a, 10 ), nb = strtol( b, (char **)&b, 10 );
++			if( na != nb )
++				return na < nb ? -1 : 1;
++			continue;
++		}
++		if( *a != *b )
++			return (byte)*a < (byte)*b ? -1 : 1;
++		a++;
++		b++;
++	}
++	return 0;
++}
++
 +// What the updater last installed in this folder: the build and the "published" of its source, both "" when it
 +// never installed here (.h9xash-updater/installed.json in the game folder, the engine's working directory)
 +static void H9Upd_Installed( char *build, size_t buildsize, char *published, size_t pubsize )
@@ -273,6 +297,12 @@ index 0000000..76e0266
 +	{
 +		H9Upd_State( "0" );
 +		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is %s\n", build, have[0] ? have : "of no release" );
++	}
++	else if( H9Upd_BuildCmp( have, build ) > 0 )
++	{
++		// a newer build than the site's (a developer's game before its build is published): nothing to fetch
++		H9Upd_State( "0" );
++		Con_Reportf( "H9 UPDATE: havoc9.org publishes build %s; this game is newer, %s\n", build, have );
 +	}
 +	else
 +	{
