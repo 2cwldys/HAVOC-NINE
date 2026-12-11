@@ -158,6 +158,11 @@ the Windows store second. A new release replaces the site's copy: only files the
 
 4. PITFALLS THAT COST TIME
 --------------------------
+- "engine.patch does not apply to ...xash3d-fwgs" (1.72 and 1.73): the master engine tree is the patched working tree and some patches overlap
+  lines an earlier one added, so xash.bat's per-patch check can never pass there. ship.ps1 now sets H9_SKIP_PATCH_VERIFY=1 for its engine step
+  by itself ([ship] engine_verify = 1 turns the check back on, for a fresh clone). By hand: set H9_SKIP_PATCH_VERIFY=1 before xash.bat engine.
+- "egg-h9xash.json was not generated for build 1.xx" (1.72 and 1.73) stopped the plugins step: release-check requires the egg of the new build but
+  never wrote it. release-prepare.mjs now writes dockerfiles\VERSION, runs dockerfiles\pterodactyl\build-egg.py and only then checks, in the git copy.
 - The host's SSH shell is cmd: no pipes or && inside the ssh string; use certutil -hashfile, dir /b, type. Native-command stderr under
   $ErrorActionPreference = Stop kills PowerShell child calls (the receiver wraps them in Invoke-Child / Invoke-Delta).
 - game.havoc9.org must stay an IPv4-only, grey-cloud name: Cloudflare answers havoc9.org over IPv6 and cannot be told not to; servers enroll and

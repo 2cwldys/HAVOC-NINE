@@ -131,9 +131,18 @@ function main() {
     const f = path.join(ROOT, "xash3d-h9-patches", "overlay", "ts", "h9_release.txt");
     return fs.existsSync(f) ? (fs.readFileSync(f, "latin1").trim().split(/\s+/)[0] || "") : "";
   };
+  // The git copy also has the Pterodactyl egg (dockerfiles/pterodactyl/egg-h9xash.json), which release-check requires for the build but
+  // does not write: build-egg.py makes it from dockerfiles/VERSION, which release-check --write does write. So, writing, a root that has
+  // build-egg.py gets release-check --write, then the egg, then the check -- a new build no longer stops here on its egg (1.72, 1.73).
   const releaseCheck = (write) => {
     const roots = [ROOT].concat(repo ? [path.resolve(repo)] : []);
     for (const r of roots) {
+      const egg = path.join(r, "dockerfiles", "pterodactyl", "build-egg.py");
+      if (write && fs.existsSync(egg)) {
+        run(node, [path.join(HERE, "release-check.mjs"), "--write", "--root", r]);
+        const py = run(process.platform === "win32" ? "python" : "python3", [egg], { cwd: r });
+        if (py.code !== 0) return { code: py.code, out: (py.out || "") + "\nbuild-egg.py failed in " + r + "\n" };
+      }
       const rc = run(node, [path.join(HERE, "release-check.mjs"), ...(write ? ["--write"] : []), "--root", r]);
       if (rc.code !== 0) return rc;
     }

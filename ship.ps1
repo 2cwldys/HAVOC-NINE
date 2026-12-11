@@ -233,7 +233,14 @@ if (Want 'engine') {
     elseif ($DryRun) { Write-Host "  WHATIF: xash.bat engine ($why)"; Record engine 'would run' }
     else {
         Write-Host "  $why"
-        Run-Bat 'engine' (Join-Path $tsm 'xash3d-h9-patches\xash.bat') @('engine') $true
+        # The master's engine tree is the patched working tree, and some patches overlap lines an earlier one added, so xash.bat's
+        # per-patch check (applies, or reverses cleanly) cannot pass there: it stopped the ships of 1.72 and 1.73 with "engine.patch does
+        # not apply". H9_SKIP_PATCH_VERIFY=1 builds the tree as it is (xash.bat :patch; patches\PATCH_CHANGELOG.md, 2026-11-16). The patch
+        # chain itself is checked by tools\h9chain, not here. A fresh clone of the engine needs the check: set [ship] engine_verify = 1.
+        $verify = [string]$cfg['ship.engine_verify']
+        if ($verify -ne '1') { $env:H9_SKIP_PATCH_VERIFY = '1'; Write-Host '  the patch check is skipped (the master tree is already patched)' }
+        try { Run-Bat 'engine' (Join-Path $tsm 'xash3d-h9-patches\xash.bat') @('engine') $true }
+        finally { Remove-Item Env:H9_SKIP_PATCH_VERIFY -ErrorAction SilentlyContinue }
         $engineBuilt = $true
         $ran.engine = $true
         Record engine 'built'
