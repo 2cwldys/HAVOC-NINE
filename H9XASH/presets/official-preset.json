@@ -268,7 +268,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "a8f73cf7d9dadf27fccd3d7de347004029b7674b77b8c56b9065bdb861343c42",
+      "sha256": "9f602f3db811726e7f5d4423765207fd2866bd63740ce1c5f8febfdffe153f21",
       "note": "build 1.73"
     },
     {
@@ -298,7 +298,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "821529722e463b5b2060be14542d529625ce3b2dcac84b649fe1d6008e718f42",
+      "sha256": "1d7bd4bda0b01d0e3996485ae246b50aa7d54a4faa73c2d8ab3a988d0b75619f",
       "note": "build 1.73"
     },
     {

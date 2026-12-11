@@ -280,6 +280,15 @@
 #include <tsfun>
 #include <h9_vgui>
 
+// H9: pev() with two arguments gives a float field cut to a whole number (fakemeta pev.cpp: return (cell)rets.f), which Float: then reads
+// as a tiny float (300 health became 4e-43): a float field is read by reference here
+stock Float:pev_f(ent, field)
+{
+	new Float:v;
+	pev(ent, field, v);
+	return v;
+}
+
 // The model and name lists are parsed in buffers of a few hundred cells each.
 #pragma dynamic 16384
 
@@ -2433,7 +2442,7 @@ take_thrown(id, const keep[])
 				continue;
 			}
 		}
-		if (Float:pev(ent, pev_fuser1) < 1.0)
+		if (pev_f(ent, pev_fuser1) < 1.0)
 		{
 			g_n_left_slowed++;
 			continue;
@@ -2653,7 +2662,7 @@ public fw_postthink_post(id)
 	if (g_place_at[id] > 0.0 && get_gametime() >= g_place_at[id])
 	{
 		g_place_at[id] = 0.0;
-		g_life_health[id] = Float:pev(id, pev_health);
+		g_life_health[id] = pev_f(id, pev_health);
 		// a new face for whoever it is now, of the gender its name is (an insurgent's while the
 		// insurgency lasts, a faction's for a faction's bot); then somewhere else: a bot of a siege in that town, a faction's bot in a town its faction holds
 		dress(id);
@@ -2665,7 +2674,7 @@ public fw_postthink_post(id)
 
 	if (get_pcvar_num(g_cv_god) > 0 && !g_insurgent[id] && is_citizen(id))
 	{
-		if (Float:pev(id, pev_takedamage) != RB_DAMAGE_NO)
+		if (pev_f(id, pev_takedamage) != RB_DAMAGE_NO)
 		{
 			set_pev(id, pev_takedamage, RB_DAMAGE_NO);
 		}
@@ -3141,7 +3150,7 @@ bool:may_talk(id, Float:now)
 	{
 		return false;
 	}
-	if (Float:pev(id, pev_health) < g_life_health[id])
+	if (pev_f(id, pev_health) < g_life_health[id])
 	{
 		return false;
 	}
@@ -3225,7 +3234,7 @@ hold_talker(id, other, Float:until)
 {
 	g_talk_with[id] = other;
 	g_talk_until[id] = until;
-	g_talk_health[id] = Float:pev(id, pev_health);
+	g_talk_health[id] = pev_f(id, pev_health);
 	hold_facing(id, other);
 }
 
@@ -3270,7 +3279,7 @@ talk_upkeep(id, bool:alive)
 	new Float:now = get_gametime();
 	if (!alive || !g_active || insurgency() || now >= g_talk_until[id]
 		|| other < 1 || other > g_maxplayers || g_talk_with[other] != id || !is_user_alive(other)
-		|| Float:pev(id, pev_health) < g_talk_health[id])
+		|| pev_f(id, pev_health) < g_talk_health[id])
 	{
 		end_talk(id);
 		return;
@@ -3353,7 +3362,7 @@ use_check(id)
 	new bot, body;
 	get_user_aiming(id, bot, body, RB_HEED_REACH);
 	if (bot < 1 || bot > g_maxplayers || !is_citizen(bot) || !is_user_alive(bot) || g_talk_with[bot] || g_heed_with[bot]
-		|| g_place_at[bot] > 0.0 || Float:pev(bot, pev_health) < g_life_health[bot])
+		|| g_place_at[bot] > 0.0 || pev_f(bot, pev_health) < g_life_health[bot])
 	{
 		return;
 	}
@@ -3367,7 +3376,7 @@ use_check(id)
 	g_heed_player_ready[id] = now + cooldown;
 	g_heed_with[bot] = id;
 	g_heed_until[bot] = now + RB_HEED_TIME;
-	g_heed_health[bot] = Float:pev(bot, pev_health);
+	g_heed_health[bot] = pev_f(bot, pev_health);
 	hold_facing(bot, id);
 	murmur(bot);
 	g_n_heeds++;
@@ -3385,7 +3394,7 @@ heed_upkeep(id, bool:alive)
 {
 	new player = g_heed_with[id];
 	if (!alive || !g_active || insurgency() || get_gametime() >= g_heed_until[id]
-		|| !is_user_alive(player) || Float:pev(id, pev_health) < g_heed_health[id])
+		|| !is_user_alive(player) || pev_f(id, pev_health) < g_heed_health[id])
 	{
 		end_heed(id);
 		return;
@@ -4617,7 +4626,7 @@ hostile_attacker(ent)
 /// A living citizen, every frame: a fall in its health is the last damage's player (when there is one) hurting it.
 hostile_citizen_frame(id)
 {
-	new Float:hp = Float:pev(id, pev_health);
+	new Float:hp = pev_f(id, pev_health);
 	new Float:was = g_c_health[id];
 	g_c_health[id] = hp;
 	if (was > 0.0 && hp < was)
@@ -4664,7 +4673,7 @@ hostile_new_life(id)
 		}
 	}
 	g_replace_due[id] = false;
-	g_c_health[id] = Float:pev(id, pev_health);
+	g_c_health[id] = pev_f(id, pev_health);
 }
 
 /// A citizen that is no longer one (kicked, or a real player now).
