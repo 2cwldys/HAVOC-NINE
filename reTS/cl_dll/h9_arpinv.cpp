@@ -68,6 +68,12 @@ const char* const MS_ICONS_LIST = "sprites/ms_icons.txt";
 HSPRITE s_hMsIcons = 0;
 IconList s_msIcons;
 int s_iMsIconFrames = 0;
+
+// What is mounted on a gun (the CATALOG entry's flags): four ATTACH_PX frames, silencer, laser sight, flashlight and scope, drawn down a tile's left edge
+// (modelling/arpicons/make_attach_sprite.py makes the sheet). Without it the tile has a square of each one's colour.
+const char* const ATTACH_SHEET = "sprites/h9_attach.spr";
+HSPRITE s_hAttach = 0;
+int s_iAttachFrames = 0;
 cvar_t* s_cvMsInfo; // _msinv: the userinfo key that says this client reads MSInv (MS_PROTOCOL)
 
 // Reads one list and its sheet. A name whose frame is not one of the sheet's is not kept (its tile is a monogram), and a list with no sheet gives no
@@ -93,6 +99,8 @@ void LoadIcons()
 	s_iIconsRead++;
 	s_iIconsBytes = LoadSheet(ICONS_LIST, ICONS_SHEET, s_hIcons, s_icons, s_iIconFrames);
 	LoadSheet(MS_ICONS_LIST, MS_ICONS_SHEET, s_hMsIcons, s_msIcons, s_iMsIconFrames);
+	s_hAttach = SPR_Load(ATTACH_SHEET);
+	s_iAttachFrames = s_hAttach ? SPR_Frames(s_hAttach) : 0;
 }
 
 // ---- the canvas: this client's own drawing -------------------------------------------------------------------------------------
@@ -132,6 +140,14 @@ struct EngineCanvas : InvCanvas
 		}
 		SPR_Set(s_hIcons, 255, 255, 255);
 		SPR_DrawHoles(frame, x, y, nullptr); // index 255 is transparent
+	}
+	bool AttachIcon(int index, int x, int y) override
+	{
+		if (s_hAttach == 0 || index < 0 || index >= s_iAttachFrames)
+			return false;
+		SPR_Set(s_hAttach, 255, 255, 255);
+		SPR_DrawHoles(index, x, y, nullptr); // index 255 is transparent
+		return true;
 	}
 	// a tier's colour is the tier's whatever colour the player gives the panels
 	void FillExact(int x, int y, int w, int h, int r, int g, int b, int a) override
@@ -684,6 +700,10 @@ void PrintPictures(const char* asked)
 	else
 		gEngfuncs.Con_Printf("  pictures: %s is sprite %d with %d frame(s) of %d x %d; %s (%d bytes) names %d item(s), %d refused; read %d time(s)\n", ICONS_SHEET, (int)s_hIcons,
 			s_iIconFrames, SPR_Width(s_hIcons, 0), SPR_Height(s_hIcons, 0), ICONS_LIST, s_iIconsBytes, s_icons.count, s_icons.refused, s_iIconsRead);
+	if (s_hAttach == 0)
+		gEngfuncs.Con_Printf("  attachments: %s could not be loaded: a gun's tile has a square of each one's colour\n", ATTACH_SHEET);
+	else
+		gEngfuncs.Con_Printf("  attachments: %s is sprite %d with %d frame(s) of %d x %d\n", ATTACH_SHEET, (int)s_hAttach, s_iAttachFrames, SPR_Width(s_hAttach, 0), SPR_Height(s_hAttach, 0));
 
 	const int ch = s_Canvas.CharH();
 	const InvMetrics m = MetricsFor(ScreenHeight, ch);

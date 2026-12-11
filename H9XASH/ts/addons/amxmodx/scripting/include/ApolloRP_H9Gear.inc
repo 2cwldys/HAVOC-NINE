@@ -3,7 +3,8 @@
  * The weapons, armour, ammunition and drinks of the adventure mode (msscript) are items of Apollo RP like any other: they lie in the same cells, are dropped,
  * traded, searched for, left in a body and put into a hold or a home the same way, and ARP's database keeps them. There is one inventory and one wallet.
  *
- * A gear item is known by its key, "<script>#<roll in hex>" (gun_m60#8f3a21bc; #0: a plain one). ARP_Core finds and saves it by that key, and asks here
+ * A gear item is known by its key, "<script>#<roll in hex>" (gun_m60#8f3a21bc; #0: a plain one), and "-<state in hex>" after it for a copy that has one
+ * (gun_m60#8f3a21bc-35: the high digit its wear, the low one what is mounted on a gun, silencer 1, laser sight 2, flashlight 4, scope 8: gear_attach). ARP_Core finds and saves it by that key, and asks here
  * (ARP_H9_GearMake) for one that is not in its table yet. What it is called and what it does only msscript knows: it is asked by server commands whose answer is in
  * the cvar msscript_gear_got. msscript keeps a copy of a player's gear, from which it equips him; every change of a count is told to it at once, with the count as it
  * is now. What it gives him or takes from him (loot, rounds, a drink) it asks for here, by the commands below, whose answer is in the cvar arp_h9_gear_got.
@@ -336,6 +337,35 @@ public ARP_H9_GearMake(const key[])
 
 stock bool:gear_kind(kind)
 	return kind > 0 && kind <= INV_MAX_KINDS && g_Gear[kind]
+
+// what is mounted on a gun of the gear: silencer 1, laser sight 2, flashlight 4, scope 8 (the CATALOG byte, docs\ARP_INVENTORY.txt section 5). It is the low hex
+// digit of the state after the key's "-" (msscript's inventory.h MSSTATE_ATTACH); 0 for a key without a state and for any item that is not gear
+stock gear_attach(kind)
+{
+	if(!gear_kind(kind))
+		return 0
+
+	new key[33]
+	ARP_GetItemKey(kind,key,32)
+
+	new hash = contain(key,"#")
+	if(hash < 0)
+		return 0
+
+	new dash = contain(key[hash],"-")
+	if(dash < 0)
+		return 0
+
+	new len = strlen(key),c = len > hash + dash + 1 ? key[len - 1] : 0
+	if(c >= '0' && c <= '9')
+		return c - '0'
+	if(c >= 'a' && c <= 'f')
+		return c - 'a' + 10
+	if(c >= 'A' && c <= 'F')
+		return c - 'A' + 10
+
+	return 0
+}
 
 stock gear_tell(id,kind,num)
 {

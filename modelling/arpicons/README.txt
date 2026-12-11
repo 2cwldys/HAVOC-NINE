@@ -6,6 +6,8 @@ What they make
                             index 255 is transparent), at most 256 pictures
   sprites\h9_arpicons.txt   its list: one line for each name, "<item's name>|<frame>" (a name more than once, as an alias, has the same frame)
   sprites\h9_cuffed.spr     the handcuff symbol over a cuffed head (make_cuffed_sprite.py; ARP_JailMod, arp_h9_cuffsprite)
+  sprites\h9_attach.spr     what is mounted on a gun: four frames of 12 x 12, silencer, laser sight, flashlight, scope (make_attach_sprite.py: drawn pixel by pixel
+                            there; out\h9_attach_4x.png to look at; --install). The inventory window draws them down the left edge of a gun's tile
   Who reads them: the inventory window and the notice over a dropped item (reTS\cl_dll h9_arpinv*.cpp, vgui_H9Panel.cpp, at every VidInit) and
   the picture that floats over a dropped pack (ARP_Core.sma, arp_h9_itemicon, at map load). docs\ARP_INVENTORY_WINDOW.txt, 4, says how they are drawn.
 
@@ -21,6 +23,9 @@ The files here (everything is in the repository: nothing else is needed to make 
   weapons_h9.json       the two weapons of H9's own (PPSh-41, Laser Rifle), their models given from the repository's root ("@repo/H9XASH/..."), and the
                         other spellings of their names (aliases)
   baked\, baked_h9\     the renders of the weapons, kept so that the sheet can be made without TS's models
+  bake_mech.mjs         renders the mech player models (mech_msr_bot, mech_ins_bot) whole, standing in their idle pose, into baked_mech\; make_arpicons.py
+                        makes of them "Mech" (grey), "Mech (Republic)" (blue) and "Mech (Insurrection)" (green), the last frames of the sheet (ARP_H9Mech's items):
+                            node modelling\arpicons\bake_mech.mjs
   h9_arpicons_atlas.png, preview.png   the sheet to look at (the atlas is what tools\render_arpinv.py draws the window's previews with)
 
 The order of the frames: the weapons of weapons_final.json, then ICONS, then the weapons of weapons_h9.json, then LATER. The window finds a picture by the name,

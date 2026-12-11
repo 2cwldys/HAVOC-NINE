@@ -33,6 +33,7 @@ void MSEquip_PutAway(CBasePlayer *pPlayer);
 int MSEquip_HandCell(CBasePlayer *pPlayer);
 const char *MSEquip_ItemOf(int Weapon);
 bool MSEquip_HoldsOwn(CBasePlayer *pPlayer, int Weapon);
+int MSEquip_Builtin(int Weapon); // what TS mounts on that weapon by itself
 int MSEquip_WornOut(CBasePlayer *pPlayer);
 bool MSEquip_Box(CBasePlayer *pPlayer, msstring &Said);
 bool MSAbility_ThrowCarried(CBasePlayer *pPlayer, bool Take, msstring &Said); // abilities.cpp
@@ -479,7 +480,7 @@ static void Cmd_Gun()
 		Answer((msstring("1 You hold a weapon like the ") + Str(pKind->Name) + " already. Store that one first.").c_str());
 	else
 	{
-		unsigned Roll = MSRoll_New(pKind, MSRoll_Power(pPlayer), MSTIER_SOUND), State = pKind->TSWeapon > 0 ? Attach : 0;
+		unsigned Roll = MSRoll_New(pKind, MSRoll_Power(pPlayer), MSTIER_SOUND), State = pKind->TSWeapon > 0 ? Attach & ~MSEquip_Builtin(Weapon) : 0;
 		msstring Key = MSGear_Key(pszKind, Roll, State), Said;
 		gearitem_t Item;
 		ReadKey(Key.c_str(), Item);

@@ -1,6 +1,11 @@
 /*
  * h9_attachments -- change the attachments of the weapon you hold: say /attachment (or /attachment in team chat), or the
- * console command attachment. Free, in every game mode, limited to what the held weapon can mount.
+ * console command attachment. In every game mode, limited to what the held weapon can mount. Free, but on a roleplay map where
+ * Apollo RP runs: there an attachment put on costs arp_h9_attach_price credits from the wallet (ARP_TS.sma, arp_h9_attach_pay; stock
+ * 0, free), and taking one off is free. One the wallet cannot pay for is refused with its price and what the wallet holds, and
+ * nothing is paid for a change the game refused. Where Apollo RP does not run (ARP_TS not running), nothing is asked: it is free.
+ * On a gun that is an item of the inventory (the adventure's gear, on adventure and roleplay maps) the change is the item's: it
+ * keeps what is mounted when it is put away, dropped or given to another player (msscript, docs\ARP_INVENTORY.txt).
  *
  * The menu lists the attachments the held weapon can mount (silencer, laser sight, flashlight, scope), each on or off; a number
  * key puts that one on or takes it off, and the menu comes back with the new state. One the weapon ships with is shown as built in
@@ -28,6 +33,7 @@
 #define ATT_COUNT  4                 // silencer 1, laser 2, flashlight 4, scope 8: key 1 to 4
 
 new const g_att_name[ATT_COUNT][] = {"Silencer", "Laser sight", "Flashlight", "Scope"};
+new const g_att_word[ATT_COUNT][] = {"silencer", "laser sight", "flashlight", "scope"};
 
 new g_cv_on;
 
@@ -82,6 +88,36 @@ ask_game(id, mask, answer[], len)
 	}
 	server_exec();
 	get_cvar_string("h9_attach_answer", answer, len);
+}
+
+/// Whether Apollo RP's ARP_TS runs on this map (it stands down, paused, on a map that is not its own): only then is a price asked.
+bool:arp_running()
+{
+	new plugin = is_plugin_loaded("ARP_TS.amxx", true), t[2], status[16];
+	if (plugin < 0)
+	{
+		return false;
+	}
+	get_plugin(plugin, t, 1, t, 1, t, 1, t, 1, status, charsmax(status));
+	return equal(status, "running") || equal(status, "debug");
+}
+
+/// Apollo RP's price of an attachment put on (ARP_TS's arp_h9_attach_pay; mode "quote" or "pay"): "free", "ok <price>", "short" (the
+/// wallet cannot pay: ARP_TS has told the player the price and what he has) or "paid". "free" where Apollo RP does not answer.
+ask_price(id, const mode[], key, answer[], len)
+{
+	answer[0] = EOS;
+	if (arp_running() && cvar_exists("arp_h9_attach_got"))
+	{
+		set_cvar_string("arp_h9_attach_got", "");
+		server_cmd("arp_h9_attach_pay %d %s ^"%s^"", id, mode, g_att_word[key]);
+		server_exec();
+		get_cvar_string("arp_h9_attach_got", answer, len);
+	}
+	if (!answer[0])
+	{
+		copy(answer, len, "free");
+	}
 }
 
 /// Says why nothing can be changed; true when the answer is "ok".
@@ -227,6 +263,19 @@ public attach_key(id, key)
 	new bit = 1 << key;
 	if ((supported & bit) && !(builtin & bit))
 	{
+		// one put on may cost credits (ask_price); taking one off is free
+		new bool:pays = false;
+		if (!(attach & bit))
+		{
+			new price[32];
+			ask_price(id, "quote", key, price, charsmax(price));
+			if (equal(price, "short"))
+			{
+				show_attach_menu(id, false);
+				return PLUGIN_HANDLED;
+			}
+			pays = equal(price, "ok ", 3) ? true : false;
+		}
 		ask_game(id, attach ^ bit, answer, charsmax(answer));
 		if (!answer_ok(id, answer))
 		{
@@ -235,6 +284,11 @@ public attach_key(id, key)
 				show_attach_menu(id, false);
 			}
 			return PLUGIN_HANDLED;
+		}
+		if (pays)
+		{
+			new paid[32];
+			ask_price(id, "pay", key, paid, charsmax(paid));
 		}
 	}
 	show_attach_menu(id, false);

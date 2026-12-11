@@ -28,6 +28,8 @@ new g_PlasmaCell
 new g_RedCell
 
 new g_AttachMenu[] = "ARP_AttachMenu"
+new p_AttachPrice	// H9: arp_h9_attach_price
+new p_AttachGot		// H9: arp_h9_attach_got, CmdAttachPay's answer
 
 new g_Keys = MENU_KEY_0|MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9
 
@@ -213,7 +215,54 @@ public plugin_init()
 	arpvgui_init("arpts")
 	register_menucmd(register_menuid(g_AttachMenu),g_Keys,"AttachMenuHandle")
 	
+	// H9: what h9_attachments' /attachment costs here (CmdAttachPay)
+	p_AttachPrice = register_cvar("arp_h9_attach_price","0")
+	// arp_h9_attach_got: the answer to arp_h9_attach_pay for h9_attachments, not a setting: free, ok <price>, short or paid
+	p_AttachGot = register_cvar("arp_h9_attach_got","",FCVAR_SPONLY)
+	register_srvcmd("arp_h9_attach_pay","CmdAttachPay")
+	
 	TeamInit()
+}
+
+// H9: the price of an attachment put on with h9_attachments' /attachment (taking one off is free), arp_h9_attach_price credits from the wallet on a roleplay map; an
+// adventure map, and 0 (stock), make it free. h9_attachments asks before it puts one on, "arp_h9_attach_pay <player> quote <attachment>", and once it is on,
+// "arp_h9_attach_pay <player> pay <attachment>"; the answer is in arp_h9_attach_got: "free", "ok <price>" (the wallet holds it), "short" (it does not, and he has
+// been told the price and what he has) or "paid". Where Apollo RP is not running nothing answers, and the change is free.
+public CmdAttachPay()
+{
+	new arg[12],what[32]
+	read_argv(1,arg,11)
+	new id = str_to_num(arg)
+	read_argv(2,arg,11)
+	read_argv(3,what,31)
+
+	new price = get_pcvar_num(p_AttachPrice)
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || price <= 0 || TeamAdventure())
+		return AttachAnswer("free")
+
+	new wallet = ARP_GetUserWallet(id)
+	if(wallet < price)
+	{
+		client_print(id,print_chat,"[Attachments] A %s costs $%d here. You have $%d in your wallet.",what[0] ? what : "attachment",price,max(wallet,0))
+		return AttachAnswer("short")
+	}
+
+	if(equal(arg,"pay"))
+	{
+		ARP_SetUserWallet(id,wallet - price)
+		client_print(id,print_chat,"[Attachments] You pay $%d for the %s.",price,what[0] ? what : "attachment")
+		return AttachAnswer("paid")
+	}
+
+	new text[16]
+	formatex(text,15,"ok %d",price)
+	return AttachAnswer(text)
+}
+
+AttachAnswer(const text[])
+{
+	set_pcvar_string(p_AttachGot,text)
+	return PLUGIN_HANDLED
 }
 
 public plugin_cfg()

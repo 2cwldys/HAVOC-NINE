@@ -30,11 +30,42 @@ struct InvCanvas
 	// A colour drawn as it is, not moved to the colour the player gives H9's panels: a tier's colour means the tier whatever the panels' colour.
 	virtual void FillExact(int x, int y, int w, int h, int r, int g, int b, int a) { Fill(x, y, w, h, r, g, b, a); }
 	virtual void TextExact(int x, int y, int maxX, const char* s, int r, int g, int b) { Text(x, y, maxX, s, r, g, b); }
+	// An attachment's tiny picture (index 0 silencer, 1 laser sight, 2 flashlight, 3 scope: a frame of sprites/h9_attach.spr, ATTACH_PX square) with its top
+	// left corner at x, y. False when the sheet is not there: the painter draws a square of the attachment's colour then.
+	virtual bool AttachIcon(int index, int x, int y) { (void)index; (void)x; (void)y; return false; }
 };
 
 const int ICON_PX = 32; // the side of a picture of sprites/h9_arpicons.spr (modelling/arpicons/make_arpicons.py)
 const int MS_FRAME0 = 4096; // Icon's frames from here are msscript's sheet's (frame - MS_FRAME0)
 const int MS_SIZES = 3;     // the sizes of each picture in msscript's sheet, largest first
+const int ATTACH_PX = 12;   // the side of a frame of sprites/h9_attach.spr (modelling/arpicons/make_attach_sprite.py)
+
+// Where a tile's attachment icons go: down its left edge from top (the first row under the corner's marker, WIELDED, WORN or HELD), one under another a pixel
+// apart, then a second column beside the first when one does not hold them all. What the tile has no room for is left out: the panel of the selected item names
+// every one. Fills xs and ys with up to count top left corners; returns how many fit.
+inline int AttachSpots(const IRect& tile, int top, int count, int xs[], int ys[])
+{
+	const int bottom = tile.B() - 3;
+	int n = 0;
+	for (int col = 0; col < 2 && n < count; col++)
+		for (int y = top; y + ATTACH_PX <= bottom && n < count; y += ATTACH_PX + 1)
+		{
+			xs[n] = tile.x + 3 + col * (ATTACH_PX + 1);
+			ys[n] = y;
+			n++;
+		}
+	return n;
+}
+
+// The first row of a tile under its corner's marker: the HELD of an exchange, else the WIELDED or WORN box, else the tile's top margin
+inline int MarkBottom(const IRect& tile, int charH, bool held, bool marked)
+{
+	if (held)
+		return tile.y + 4 + charH + 2;
+	if (marked)
+		return tile.y + 2 + charH + 2 + 2;
+	return tile.y + 3;
+}
 
 // What a tile leaves for its picture: the tile less a margin of 5, and less the lines of the font for the name when the tile has some (nameLines of them,
 // and 4 more under the picture). A picture is drawn when that holds it (a little under its size: it is centred and may touch the margin).
@@ -102,6 +133,8 @@ const Col OKC = {96, 200, 120};
 const Col WARN = {236, 204, 84};
 const Col BAD = {236, 96, 96};
 const Col DARK = {14, 10, 24};
+// each attachment's colour, as its picture has it: what stands in for the picture where the sheet is missing
+const Col ATTACH_COL[ATTACH_KINDS] = {{176, 180, 192}, {236, 72, 72}, {244, 222, 112}, {96, 204, 236}};
 
 struct InvPainter
 {
@@ -356,6 +389,23 @@ struct InvPainter
 		Txt(box.x + 2, box.y + 1, word, OKC, box.R());
 	}
 
+	// The icons of what is mounted on a gun, at the spots AttachSpots gave, in the order of the bits; a square of each one's colour where the sheet is missing
+	void DrawAttach(int attach, const int xs[], const int ys[], int spots)
+	{
+		for (int i = 0, s = 0; i < ATTACH_KINDS && s < spots; i++)
+		{
+			if (!(attach & (1 << i)))
+				continue;
+			if (!cv.AttachIcon(i, xs[s], ys[s]))
+			{
+				const IRect box(xs[s] + 2, ys[s] + 2, ATTACH_PX - 4, ATTACH_PX - 4);
+				FillBox(IRect(box.x - 1, box.y - 1, box.w + 2, box.h + 2), DARK, 230);
+				cv.FillExact(box.x, box.y, box.w, box.h, ATTACH_COL[i].r, ATTACH_COL[i].g, ATTACH_COL[i].b, 255);
+			}
+			s++;
+		}
+	}
+
 	void DrawTile(const IRect& r, int kindId, int n, int reserved, bool selected, bool hot, bool showName, const char* sentName = nullptr, int marks = 0)
 	{
 		FillBox(r, DARK, 235);
@@ -396,6 +446,12 @@ struct InvPainter
 			}
 		}
 		const bool nameShown = showName && layout != PIC_ALONE;
+		// what is mounted on a gun: its icons go down the left edge (DrawAttach), and the lines of the name keep to the right of any that reach them
+		const int attach = sent ? 0 : md.AttachOf(kindId);
+		int ax[ATTACH_KINDS], ay[ATTACH_KINDS], nAttach = 0;
+		for (int i = 0; i < ATTACH_KINDS; i++)
+			nAttach += (attach >> i) & 1;
+		nAttach = AttachSpots(r, MarkBottom(r, ch, reserved > 0, marks != 0), nAttach, ax, ay);
 		if (nameLines < 0)
 		{
 			nameLines = 0;
@@ -423,20 +479,25 @@ struct InvPainter
 		if (nameShown)
 		{
 			// the lines are centred under the picture, each in the room NameRoom gives, the block ending 2 pixels above the tile's edge
+			const int top = r.B() - 2 - nameLines * ch;
+			int inset = 0;
+			for (int i = 0; i < nAttach; i++)
+				if (ay[i] + ATTACH_PX > top && ax[i] + ATTACH_PX + 2 - r.x > inset)
+					inset = ax[i] + ATTACH_PX + 2 - r.x;
+			const IRect room(r.x + inset, r.y, r.w - inset, r.h);
 			char nl[8][100];
 			// the whole name, its tier's word too ("Sound AK-47"), where the tile has the lines for it, so that it reads as in the panel
 			char whole[NAME_LEN];
 			whole[0] = 0;
 			if (!sent)
 				md.ShownName(kindId, marks, whole, sizeof(whole));
-			const bool all = whole[0] && nameLines <= 6 && WrapName(whole, NameRoom(r), nameLines + 1, nl) <= nameLines;
-			const int n = WrapName(all ? whole : name, NameRoom(r), nameLines, nl);
-			const int top = r.B() - 2 - nameLines * ch;
+			const bool all = whole[0] && nameLines <= 6 && WrapName(whole, NameRoom(room), nameLines + 1, nl) <= nameLines;
+			const int n = WrapName(all ? whole : name, NameRoom(room), nameLines, nl);
 			for (int i = 0; i < n; i++)
 			{
-				int x = r.x + (r.w - cv.TextW(nl[i])) / 2;
-				if (x < r.x + 3)
-					x = r.x + 3;
+				int x = room.x + (room.w - cv.TextW(nl[i])) / 2;
+				if (x < room.x + 3)
+					x = room.x + 3;
 				Txt(x, top + i * ch, nl[i], DET, r.R() - 3);
 			}
 		}
@@ -459,6 +520,7 @@ struct InvPainter
 		{
 			DrawMarks(r, marks, countW, layout != PIC_NONE ? side : 0);
 		}
+		DrawAttach(attach, ax, ay, nAttach);
 		if (tier)
 		{
 			// a rolled item's border is its tier's colour; the selection and the hover stand just outside it, in the gap between the tiles
@@ -505,6 +567,24 @@ struct InvPainter
 	// The panel of the selected item on an adventure (MSInv), for an item that is rolled or equipped: its name in its tier's colour, what is in hand and
 	// whether it is wielded or worn, the tier and the rating, the stats, the perks with what each does, and then its own description in what room is left
 	// above the buttons. Every line stops at the buttons.
+	// The panel's line of what is mounted on a gun at y, above bottom: "ATTACHMENTS: Silencer, Scope", on two lines where one is too narrow for it and
+	// the panel has the room, else the names alone ("Silencer, Scope"), as many lines of them as fit. Returns the row under it.
+	int DrawAttachLine(int attach, int ix, int y, int roomW, int right, int bottom)
+	{
+		char names[64], text[96];
+		if (!AttachText(attach, names, sizeof(names)))
+			return y;
+		snprintf(text, sizeof(text), "ATTACHMENTS: %s", names);
+		const int ch = cv.CharH();
+		char lines[2][100];
+		int nl = Wrap(text, roomW, lines, 2);
+		if (nl > 1 && y + nl * ch > bottom)
+			nl = Wrap(names, roomW, lines, 2);
+		for (int i = 0; i < nl && y + ch <= bottom; i++, y += ch)
+			Txt(ix, y, lines[i], OKC, right);
+		return y + 4;
+	}
+
 	void DrawRolledInfo(const Cell& sel, const Kind* k, int ix, int iy)
 	{
 		const InvMetrics& m = L.m;
@@ -540,6 +620,7 @@ struct InvPainter
 				Txt(ix + cv.TextW(line) + 12, y, (sel.marks & MARK_WORN) ? "WORN" : "WIELDED", OKC, right);
 		}
 		y += ch + 4;
+		y = DrawAttachLine(k ? k->attach : 0, ix, y, roomW, right, bottom);
 
 		if (tier && fits(ch))
 		{
@@ -684,13 +765,29 @@ struct InvPainter
 				char line[64];
 				snprintf(line, sizeof(line), "IN HAND: %d", sel->n);
 				Txt(ix, iy + 2 * m.ch + 10, line, DET);
+				int descY = iy + 4 * m.ch + 14;
 				if (sel->reserved > 0)
+				{
 					Txt(ix, iy + 3 * m.ch + 12, "HELD BY AN EXCHANGE", WARN, L.info.R() - 8);
+					const int under = DrawAttachLine(k ? k->attach : 0, ix, iy + 4 * m.ch + 12, L.info.w - m.pad * 2, L.info.R() - 8, L.act[0].y - 4);
+					descY = under > iy + 4 * m.ch + 12 ? under : descY;
+				}
+				else
+				{
+					const int under = DrawAttachLine(k ? k->attach : 0, ix, iy + 3 * m.ch + 12, L.info.w - m.pad * 2, L.info.R() - 8, L.act[0].y - 4);
+					descY = under > descY ? under : descY;
+				}
 				const char* desc = (k && k->haveDesc) ? k->desc : "...";
 				char lines[5][100];
-				const int nl = Wrap(desc, L.info.w - m.pad * 2, lines, 5);
+				int room = 5; // a gun's line of attachments takes the room of the description's last lines
+				if (k && k->attach)
+				{
+					room = (L.act[0].y - 4 - descY) / m.ch;
+					room = room < 0 ? 0 : (room > 5 ? 5 : room);
+				}
+				const int nl = Wrap(desc, L.info.w - m.pad * 2, lines, room);
 				for (int i = 0; i < nl; i++)
-					Txt(ix, iy + (4 + i) * m.ch + 14, lines[i], TXT, L.info.R() - 6);
+					Txt(ix, descY + i * m.ch, lines[i], TXT, L.info.R() - 6);
 			}
 			else
 			{

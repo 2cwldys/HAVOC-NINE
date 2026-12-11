@@ -621,7 +621,8 @@ inv_send_open(id)
 	message_end()
 }
 
-// CATALOG: byte op, byte n, then n of { short kind, short stack limit, byte 0, string name }; as many messages as the kinds need.
+// CATALOG: byte op, byte n, then n of { short kind, short stack limit, byte flags, string name }; as many messages as the kinds need. flags: bits 0 to 3 what is
+// mounted on a gun of the gear (gear_attach: silencer 1, laser sight 2, flashlight 4, scope 8), bits 4 to 7 are 0.
 // Returns how many kinds were sent (fewer than n only when the frame's messages ran out).
 inv_send_catalog(id,const kinds[],n)
 {
@@ -656,7 +657,7 @@ inv_send_catalog(id,const kinds[],n)
 
 			write_short(kinds[k])
 			write_short(inv_stackmax(kinds[k]))
-			write_byte(0)
+			write_byte(gear_attach(kinds[k]))
 			write_string(name)
 
 			g_CatSent[id][kinds[k]] = 1

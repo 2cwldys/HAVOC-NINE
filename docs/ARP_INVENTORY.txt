@@ -153,9 +153,14 @@ H9Inv, server to client; the first byte is the op
               long bank; string name (the player's); string job (or "").  Sent when the window is asked for (h9inv open, /items) and again, whole,
               when the cells shown or the flags change (a changed arp_h9_credits, a player over his limit): the cells, the catalog and the reserve
               are sent again after it.
-  2 CATALOG   byte 2; byte n; n of { short item; short stack limit; byte 0; string name }.  The kinds the client has to draw cells with: item numbers
+  2 CATALOG   byte 2; byte n; n of { short item; short stack limit; byte flags; string name }.  The kinds the client has to draw cells with: item numbers
               are ARP's, by registration order, not stable across a restart, which is why the name always comes with them. Sent before the SLOTS
               that use a kind, as many entries as fit in a message, and again after every OPEN.
+              flags: bits 0 to 3 what is mounted on a gun of the gear, 1 silencer, 2 laser sight, 4 flashlight, 8 scope (the low digit of the state in its
+              key: ARP_Inventory's gear_attach; msscript's own window on an adventure map writes it for a rolled copy, whose entry is its own, and 0 for a
+              plain kind's entry, which its copies share); 0 for every other item. Bits 4 to 7 are 0. The window draws a tiny icon for each bit down the
+              left edge of the tile (sprites\h9_attach.spr) and names them in the panel of the selected item; an entry whose flags change drops the
+              description the client kept for it. A client before this reads the byte and ignores it; a server before it sends 0.
   3 SLOTS     byte 3; short first cell; byte count (at most 40); count of { short item; short count } (item 0, count 0: an empty cell). After an OPEN
               the cells 0 to shown - 1, in chunks of 40; while the window is open only the cells that changed, a run of them in a message.
   4 MONEY     byte 4; long wallet; long bank. When either changed while the window is open, at most four a second.
@@ -586,6 +591,16 @@ TS's, and so does a gun for which the inventory or the weapon slots have no room
 
 THE DROP KEY (T) on a roleplay map drops the gun in hand as its item: out of the hands and out of the inventory in one step, as a drop in the window does. On an adventure map it does not drop
 an equipped gun; drop it in the inventory.
+
+ATTACHMENTS. What is mounted on a gun is the item's. The gun comes into the hands with it, and what /attachment (h9_attachments) puts on or takes off the weapon in
+hand goes into the item while it is held and as it leaves the hands, so the gun keeps it when it is put away, dropped, traded, stored or searched, and after a death, a
+reconnect or a map change (its key turns, as with wear). What TS mounts by itself (the AUG's and the Barrett's scope, the MP5SD's and the Ruger's silencer, the laser rifle's
+scope) is never the item's. The description begins with it ("With silencer, scope."), the window draws a tiny icon for each down the left edge of the gun's tile
+(sprites\h9_attach.spr: silencer, laser sight, flashlight, scope; CATALOG's flags, section 5) and the panel of the selected item has a line "ATTACHMENTS: Silencer, Scope".
+Two guns that TS holds as a pair are one weapon to it: what is put on the pair goes onto both items, and what is taken off leaves both. On a roleplay map each attachment
+put on costs arp_h9_attach_price credits from the wallet (ARP_TS; 150 in the shipped arp.cfg, plugin default 0: free); taking one off is free, a wallet that holds less
+is refused with the price and what it holds, and a change the game refused is not paid for. The attachment menu of a weapon bought in a shop is its purchase and costs
+nothing more. On an adventure map without Apollo RP msscript's own window does the same for a rolled gun; a plain gun's entry is its kind's, shared, and has no icons.
 
 CONDITION. A weapon wears as it is used: msscript_wear (100) is how many full clips it fires from new to broken; 0 turns wear off. Down to 50% it is as good as new; below that its
 damage falls, to half for a broken one. Armour wears as it is hit. The item Repair Kit (USE) mends the weapon in hand, or the most worn of what is equipped, by
