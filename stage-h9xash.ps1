@@ -700,6 +700,13 @@ if (Test-Path -LiteralPath $versionFile) {
     $vm = Select-String -LiteralPath $versionFile -Pattern '^\s*Build:\s*(\S+)' | Select-Object -First 1
     if ($vm) { $build = $vm.Matches[0].Groups[1].Value }
 }
+# The package is named and announced by VERSION.txt's build, the game is gated by h9_release.txt: a stale VERSION.txt (one
+# checked out from git after export.bat wrote the new build) would publish the new files under the old number
+$gateFile = Join-Path $Source 'ts\h9_release.txt'
+if ($build -ne 'local' -and (Test-Path -LiteralPath $gateFile)) {
+    $gate = ((Get-Content -LiteralPath $gateFile -TotalCount 1) -as [string]).Trim()
+    if ($gate -and $gate -ne $build) { throw "VERSION.txt says build $build but $gateFile says $gate; no ZIP was written. Correct the Build line of $versionFile (export.bat writes it)." }
+}
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
 if (-not $Name) { $Name = if ($VersionedName) { "H9XASH-$build" } else { 'H9XASH' } }
 $zipPath = Join-Path $OutDir "$Name.zip"
