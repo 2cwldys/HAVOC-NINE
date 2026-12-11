@@ -220,7 +220,10 @@ stays under 188 bytes.
   2 HEAD      byte 2; byte level; short power; byte class (255: none); string class name.  For the title; sent on open and when one changes.
   3 KINDS     byte 3; byte n; n times {short item; byte tier (0 plain, 1 Worn ... 5 Singular); string picture name}.  After each CATALOG, for its items.
   4 MARKS     byte 4; short first cell; byte count; count times byte flags (1 wielded, in any weapon slot; 2 worn).  After each SLOTS, and when
-              what is equipped changes elsewhere.
+              what is equipped changes elsewhere. A marked tile has the word WIELDED or WORN (or its letter, E or W) in its top left corner and, under it,
+              at the top of its left edge, a check mark (the fifth frame of sprites\h9_attach.spr), above the gun's attachment icons; a cell emptied by
+              SLOTS loses its marks. ARP_Inventory marks WORN, too, the uniform its player wears (ARP_Uniforms' H9_UniformWornItem, looked at
+              twice a second while the one inventory runs).
   5 DETAIL    byte 5; short item; byte tier; short rating; byte n; n times string stat ("+7% damage").  The answer to h9inv info for a rolled item,
               before its DESC.
   6 PERK      byte 6; short item; byte index; string name; string what it does.  One for each perk of the item, after its DETAIL.
@@ -580,7 +583,16 @@ database (or central) keeps them. With 0 (stock) the adventure keeps its gear to
 
 GEAR. An item of the adventure is known by its key: the name of its script, # and its roll in hex, and behind a - what has become of it: gun_m4#8f3a21bc-30. The last part is
 its state: the lowest digit the attachments (1 silencer, 2 laser, 4 flashlight, 8 scope), the digits above it the wear, 0 (new) to f (broken). No two rolled items share a key, so each has a cell of
-its own. USE equips it or puts it away; the window marks what is wielded and worn, and shows the grade, the perks and the condition.
+its own. USE equips it or puts it away; the window marks what is wielded and worn (the word in the tile's corner and a check mark under it, section 5's MARKS),
+and shows the grade, the perks and the condition.
+
+WHAT IS EQUIPPED STAYS EQUIPPED: the weapons in their slots and the armour worn come back equipped after a logoff and a rejoin, a map change and a restart. They are kept
+in the character's own file (msscript\save, the item's location bits; inventory.cpp MSInv_WriteSave) or, for a central character, in its adventure part, and a change
+of what is equipped is saved two seconds after it (msscript's equip.cpp SaveThink: the character's file, and arp_h9_gear_save, which has Apollo RP save the character,
+its adventure part going to the central database with that save), not only at the next of the two-minute (msscript) and 30-second (Apollo RP) saves. When the items
+are away from the cells as a character loads (a map without the one inventory, or a central character loaded before Apollo RP's gear is on there: MSInv_DropShared),
+what was equipped among them is kept with the character (the quest H9EQUIP) and equipped again when they are back (gearshare.cpp's join). msscript's
+test\persist.mjs checks it.
 
 APOLLO RP'S WEAPONS BECOME GEAR. A weapon item bought in a shop (Colt M4A1) turns into gear when it is used: the grade Sound, as new, with the attachments chosen in the
 menu. From then on it is the same thing in both modes. On a roleplay map the blades of Apollo RP stay TS's own, which can be thrown; on an adventure map they are gear too.

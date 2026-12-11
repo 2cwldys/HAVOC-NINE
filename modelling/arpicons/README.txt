@@ -6,8 +6,9 @@ What they make
                             index 255 is transparent), at most 256 pictures
   sprites\h9_arpicons.txt   its list: one line for each name, "<item's name>|<frame>" (a name more than once, as an alias, has the same frame)
   sprites\h9_cuffed.spr     the handcuff symbol over a cuffed head (make_cuffed_sprite.py; ARP_JailMod, arp_h9_cuffsprite)
-  sprites\h9_attach.spr     what is mounted on a gun: four frames of 12 x 12, silencer, laser sight, flashlight, scope (make_attach_sprite.py: drawn pixel by pixel
-                            there; out\h9_attach_4x.png to look at; --install). The inventory window draws them down the left edge of a gun's tile
+  sprites\h9_attach.spr     what is mounted on a gun, and the check mark of an equipped item: five frames of 12 x 12, silencer, laser sight, flashlight, scope,
+                            equipped (make_attach_sprite.py: drawn pixel by pixel there; out\h9_attach_4x.png to look at; --install). The inventory window
+                            draws them down the left edge of a tile: the check mark first on an item that is wielded or worn, then the gun's attachments
   Who reads them: the inventory window and the notice over a dropped item (reTS\cl_dll h9_arpinv*.cpp, vgui_H9Panel.cpp, at every VidInit) and
   the picture that floats over a dropped pack (ARP_Core.sma, arp_h9_itemicon, at map load). docs\ARP_INVENTORY_WINDOW.txt, 4, says how they are drawn.
 

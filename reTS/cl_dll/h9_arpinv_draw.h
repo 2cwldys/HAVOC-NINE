@@ -30,8 +30,9 @@ struct InvCanvas
 	// A colour drawn as it is, not moved to the colour the player gives H9's panels: a tier's colour means the tier whatever the panels' colour.
 	virtual void FillExact(int x, int y, int w, int h, int r, int g, int b, int a) { Fill(x, y, w, h, r, g, b, a); }
 	virtual void TextExact(int x, int y, int maxX, const char* s, int r, int g, int b) { Text(x, y, maxX, s, r, g, b); }
-	// An attachment's tiny picture (index 0 silencer, 1 laser sight, 2 flashlight, 3 scope: a frame of sprites/h9_attach.spr, ATTACH_PX square) with its top
-	// left corner at x, y. False when the sheet is not there: the painter draws a square of the attachment's colour then.
+	// An attachment's tiny picture (index 0 silencer, 1 laser sight, 2 flashlight, 3 scope, EQUIP_ICON the check mark of an equipped item: a frame of
+	// sprites/h9_attach.spr, ATTACH_PX square) with its top left corner at x, y. False when the sheet, or that frame of it, is not there: the painter draws a
+	// square of the picture's colour then.
 	virtual bool AttachIcon(int index, int x, int y) { (void)index; (void)x; (void)y; return false; }
 };
 
@@ -39,10 +40,12 @@ const int ICON_PX = 32; // the side of a picture of sprites/h9_arpicons.spr (mod
 const int MS_FRAME0 = 4096; // Icon's frames from here are msscript's sheet's (frame - MS_FRAME0)
 const int MS_SIZES = 3;     // the sizes of each picture in msscript's sheet, largest first
 const int ATTACH_PX = 12;   // the side of a frame of sprites/h9_attach.spr (modelling/arpicons/make_attach_sprite.py)
+const int EQUIP_ICON = ATTACH_KINDS; // the frame after the attachments': the check mark of an item that is wielded or worn
+const int TILE_ICONS = ATTACH_KINDS + 1; // the most tiny pictures a tile has: the check mark and the four attachments
 
-// Where a tile's attachment icons go: down its left edge from top (the first row under the corner's marker, WIELDED, WORN or HELD), one under another a pixel
-// apart, then a second column beside the first when one does not hold them all. What the tile has no room for is left out: the panel of the selected item names
-// every one. Fills xs and ys with up to count top left corners; returns how many fit.
+// Where a tile's tiny pictures go (the check mark of an equipped item first, then the attachments): down its left edge from top (the first row under the corner's
+// marker, WIELDED, WORN or HELD), one under another a pixel apart, then a second column beside the first when one does not hold them all. What the tile has no
+// room for is left out: the panel of the selected item names every one. Fills xs and ys with up to count top left corners; returns how many fit.
 inline int AttachSpots(const IRect& tile, int top, int count, int xs[], int ys[])
 {
 	const int bottom = tile.B() - 3;
@@ -133,8 +136,9 @@ const Col OKC = {96, 200, 120};
 const Col WARN = {236, 204, 84};
 const Col BAD = {236, 96, 96};
 const Col DARK = {14, 10, 24};
-// each attachment's colour, as its picture has it: what stands in for the picture where the sheet is missing
+// each attachment's colour, as its picture has it, and the check mark's: what stands in for the picture where the sheet is missing
 const Col ATTACH_COL[ATTACH_KINDS] = {{176, 180, 192}, {236, 72, 72}, {244, 222, 112}, {96, 204, 236}};
+const Col EQUIP_COL = {244, 236, 255};
 
 struct InvPainter
 {
@@ -389,19 +393,31 @@ struct InvPainter
 		Txt(box.x + 2, box.y + 1, word, OKC, box.R());
 	}
 
-	// The icons of what is mounted on a gun, at the spots AttachSpots gave, in the order of the bits; a square of each one's colour where the sheet is missing
-	void DrawAttach(int attach, const int xs[], const int ys[], int spots)
+	// One tiny picture at a spot: a frame of the sheet, or a square of its colour where the sheet (or that frame of it) is missing
+	void DrawTiny(int index, const Col& c, int x, int y)
 	{
-		for (int i = 0, s = 0; i < ATTACH_KINDS && s < spots; i++)
+		if (cv.AttachIcon(index, x, y))
+			return;
+		const IRect box(x + 2, y + 2, ATTACH_PX - 4, ATTACH_PX - 4);
+		FillBox(IRect(box.x - 1, box.y - 1, box.w + 2, box.h + 2), DARK, 230);
+		cv.FillExact(box.x, box.y, box.w, box.h, c.r, c.g, c.b, 255);
+	}
+
+	// The tiny pictures of a tile, at the spots AttachSpots gave: the check mark of an item that is wielded or worn (marks), then what is mounted on a gun, in
+	// the order of the bits
+	void DrawAttach(int attach, int marks, const int xs[], const int ys[], int spots)
+	{
+		int s = 0;
+		if (marks && s < spots)
+		{
+			DrawTiny(EQUIP_ICON, EQUIP_COL, xs[s], ys[s]);
+			s++;
+		}
+		for (int i = 0; i < ATTACH_KINDS && s < spots; i++)
 		{
 			if (!(attach & (1 << i)))
 				continue;
-			if (!cv.AttachIcon(i, xs[s], ys[s]))
-			{
-				const IRect box(xs[s] + 2, ys[s] + 2, ATTACH_PX - 4, ATTACH_PX - 4);
-				FillBox(IRect(box.x - 1, box.y - 1, box.w + 2, box.h + 2), DARK, 230);
-				cv.FillExact(box.x, box.y, box.w, box.h, ATTACH_COL[i].r, ATTACH_COL[i].g, ATTACH_COL[i].b, 255);
-			}
+			DrawTiny(i, ATTACH_COL[i], xs[s], ys[s]);
 			s++;
 		}
 	}
@@ -446,9 +462,10 @@ struct InvPainter
 			}
 		}
 		const bool nameShown = showName && layout != PIC_ALONE;
-		// what is mounted on a gun: its icons go down the left edge (DrawAttach), and the lines of the name keep to the right of any that reach them
+		// the check mark of an item that is wielded or worn and what is mounted on a gun: their icons go down the left edge (DrawAttach), and the lines of the
+		// name keep to the right of any that reach them
 		const int attach = sent ? 0 : md.AttachOf(kindId);
-		int ax[ATTACH_KINDS], ay[ATTACH_KINDS], nAttach = 0;
+		int ax[TILE_ICONS], ay[TILE_ICONS], nAttach = marks ? 1 : 0;
 		for (int i = 0; i < ATTACH_KINDS; i++)
 			nAttach += (attach >> i) & 1;
 		nAttach = AttachSpots(r, MarkBottom(r, ch, reserved > 0, marks != 0), nAttach, ax, ay);
@@ -520,7 +537,7 @@ struct InvPainter
 		{
 			DrawMarks(r, marks, countW, layout != PIC_NONE ? side : 0);
 		}
-		DrawAttach(attach, ax, ay, nAttach);
+		DrawAttach(attach, marks, ax, ay, nAttach);
 		if (tier)
 		{
 			// a rolled item's border is its tier's colour; the selection and the hover stand just outside it, in the gap between the tiles

@@ -69,8 +69,9 @@ HSPRITE s_hMsIcons = 0;
 IconList s_msIcons;
 int s_iMsIconFrames = 0;
 
-// What is mounted on a gun (the CATALOG entry's flags): four ATTACH_PX frames, silencer, laser sight, flashlight and scope, drawn down a tile's left edge
-// (modelling/arpicons/make_attach_sprite.py makes the sheet). Without it the tile has a square of each one's colour.
+// What is mounted on a gun (the CATALOG entry's flags) and whether an item is wielded or worn (MSInv MARKS): five ATTACH_PX frames, silencer, laser sight,
+// flashlight, scope and the check mark of an equipped item, drawn down a tile's left edge (modelling/arpicons/make_attach_sprite.py makes the sheet). Without
+// the sheet, or a frame of it (an older sheet of four), the tile has a square of each one's colour.
 const char* const ATTACH_SHEET = "sprites/h9_attach.spr";
 HSPRITE s_hAttach = 0;
 int s_iAttachFrames = 0;

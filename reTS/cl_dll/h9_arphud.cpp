@@ -33,6 +33,15 @@
 // one, "MECH": kind 20 is the mech's name, a row; kind 21 is "<label>: <value> / <full>" ("Health: 640 / 800"), a row with the label, a bar filled by value / full
 // (green above 50%, yellow, red under 25%) and the numbers. A kind 21 line in another form is the text it is. cl_h9_arphud_mech switches it.
 //
+// The THIRD HUD is ARP_TalkArea's OOC box ("[ARP OOC]", arp_ooc 2) and, unless it holds needs, is a FRAME OF A FIXED SIZE (h9_arphud_layout.h): a share of the
+// screen's width (cl_h9_arphud_ooc_wide, percent) and a number of text lines under its title row (cl_h9_arphud_ooc_lines). A message takes the wrapped lines
+// that cl_h9_arphud_ooc_msglines allows at most, "..." where it is cut; the same message again right after itself is one line with its count ("Bob: hi (x3)"); the
+// newest messages that fit are shown and the oldest go off the top. Its size never follows the text, so it never pushes or covers another panel.
+//
+// No panel covers another: in each column a panel stands under those before it, and one that does not fit above the safe area's bottom is not shown
+// ("no room in its column", cl_h9_arphud_list); the side columns end short of the middle band (30% to 70% of the width) the middle column's panels stand in.
+// A panel the player has moved (h9_windows) stands where he put it.
+//
 // Every HUD panel but the notice has a "^" and an "X" at the right of its title row (cl_h9_minimize): the "^" rolls it up to that row, the "X" closes it. A
 // closed panel is hidden by its title (h9min::MARK_CLOSED in cl_h9_minimized) until h9_hud_reopen; its lines are still read and laid out, so it comes back
 // current. h9_hud_scale and h9_hud_toggle are the HUD options of ARP's /menu (ARP_H9Menu), which a server runs by a stuffed command.
@@ -53,6 +62,7 @@
 #include "h9_arphud.h"
 #include "h9_customvgui.h" // h9_customvgui 0: white text (PanelText)
 #include "h9_minimize.h" // a panel's "^": rolled up to its title row
+#include "h9_arphud_layout.h" // the place of a panel in its column, and the OOC panel's fixed frame
 
 #include <string.h>
 #include <stdio.h>
@@ -231,6 +241,10 @@ cvar_t* s_cvNeeds;                    // cl_h9_arphud_needs: the needs, as bars
 cvar_t* s_cvIcon;                     // cl_h9_arphud_icon: the picture of a dropped item above its notice
 cvar_t* s_cvPlaque;                   // cl_h9_arphud_plaque: what the player looks at as a plaque
 cvar_t* s_cvShrink;                   // cl_h9_arphud_shrink: the first panel in a smaller size while the weapon select is open
+cvar_t* s_cvOocWide;                  // cl_h9_arphud_ooc_wide: the OOC frame's width, percent of the screen's (h9_arphud_layout.h)
+cvar_t* s_cvOocLines;                 // cl_h9_arphud_ooc_lines: its text lines
+cvar_t* s_cvOocMsg;                   // cl_h9_arphud_ooc_msglines: the most lines one message takes in it
+int s_iOocCfg = -1;                   // the three as the panels were last laid out by them
 cvar_t* s_cvInfo;                     // _h9arphud: the userinfo key the server reads, 1 or 0
 cvar_t* s_cvVgui;                     // cl_h9_vgui
 
@@ -866,6 +880,10 @@ public:
 	// rolled down.
 	bool Setup(const Seg* segs, int count, int& stickyWide, bool shrunk, bool rolled, bool button);
 
+	// Lays the OOC panel out as its fixed frame (h9_arphud_layout.h): widePercent of the screen's width, lines text lines under the title row, a message in at
+	// most msgLines of them. Its size is the same whatever the segments say; true while it has a title (it stays up, empty, with no message).
+	bool SetupOoc(const Seg* segs, int count, bool shrunk, bool rolled, bool button, int widePercent, int lines, int msgLines);
+
 	// Its "X" at the right of the first row, in its own pixels; false while it has none
 	bool CloseBox(int& x0, int& y0, int& x1, int& y1)
 	{
@@ -1328,6 +1346,86 @@ bool CH9ArpHudPanel::Setup(const Seg* segs, int count, int& stickyWide, bool shr
 	wide = Min((wide + 15) / 16 * 16, Max(wide, maxWide));
 	wide = Max(wide, Min(stickyWide, maxWide));
 	stickyWide = wide;
+	setSize(Max(8, wide), Max(8, tall));
+	return true;
+}
+
+bool CH9ArpHudPanel::SetupOoc(const Seg* segs, int count, bool shrunk, bool rolled, bool button, int widePercent, int lines, int msgLines)
+{
+	m_bPlaque = false;
+	m_bRolled = rolled;
+	m_bButton = button && !m_bNotice;
+	m_bPlainBox = !m_bNotice;
+	m_iPRows = 0;
+	m_iRows = 0;
+	m_iNeedLabelW = m_iNeedNumW = m_iNeedGap = m_iNeedBar = 0;
+	const CH9Art* art = CH9Art::Find("#panel");
+	const float s = ArtScale(PANEL_SCALE) * (shrunk ? SHRINK_ART : 1.0f);
+	SetArt(art, s);
+	int inL = 8, inT = 6, inR = 8, inB = 6, corner = 0;
+	if (art)
+	{
+		inL = Round(art->insetL * s);
+		inT = Round(art->insetT * s);
+		inR = Round(art->insetR * s);
+		inB = Round(art->insetB * s);
+		corner = Round(art->corner * s);
+	}
+	// one font, the panels' first (the smaller one's while the weapon select shrinks the panel): never one the text asks for
+	m_pFont = H9Font(H9V_FONT_TEXT, shrunk ? SHRINK_FONT_STEP : 0);
+	m_iRowTall = H9FontTall(m_pFont) + H9FontTall(m_pFont) / 5;
+	int wide = h9hud::OocWide(ScreenWidth, PANEL_MARGIN, widePercent);
+	if (art)
+		wide = Max(wide, 2 * corner + 8);
+	const int availW = Max(40, wide - inL - inR - 2);
+	vgui::Font* font = m_pFont;
+	auto textWide = [font](const char* t) { return TextWide(font, t); };
+
+	// the title: one row, cut with "..." before the "^" and the "X"
+	const bool titled = count > 0 && segs[0].style == SEG_TITLE;
+	static char one[h9hud::OOC_MSG_MAX][h9hud::OOC_ROW_LEN];
+	if (h9hud::OocWrap(titled ? segs[0].text : "OOC", Max(20, availW - (m_bButton ? BoxesWide() : 0)), 1, textWide, one) > 0)
+		AddRow(ROW_TITLE, one[0], (int)strlen(one[0]));
+	else
+		AddRow(ROW_TITLE, "OOC", 3);
+
+	// the messages, the oldest first: repeats counted, each wrapped in msgLines rows at most
+	const char* msgs[h9hud::OOC_MAX_MSGS];
+	int n = 0;
+	for (int i = titled ? 1 : 0; i < count && n < h9hud::OOC_MAX_MSGS; i++)
+		if (segs[i].style != SEG_GAP && segs[i].text[0])
+			msgs[n++] = segs[i].text;
+	// the frame: the title row with its rail and the lines, whatever the messages are
+	int linesShown = lines;
+	m_iFullTall = h9hud::OocTall(m_iRowTall, m_iRowTall + m_iRowTall / 3, inT, inB, lines, ScreenHeight * 55 / 100, &linesShown);
+	if (art)
+		m_iFullTall = Max(m_iFullTall, 2 * corner + 4);
+
+	// the newest messages that fit whole, each in no more lines than the frame has
+	static char shown[h9hud::OOC_MAX_MSGS][h9hud::OOC_ROW_LEN];
+	static char rows[h9hud::OOC_MAX_MSGS][h9hud::OOC_MSG_MAX][h9hud::OOC_ROW_LEN];
+	int rowsOf[h9hud::OOC_MAX_MSGS];
+	const int m = h9hud::OocCollapse(msgs, n, shown, h9hud::OOC_MAX_MSGS);
+	msgLines = Min(h9hud::ClampInt(msgLines, h9hud::OOC_MSG_MIN, h9hud::OOC_MSG_MAX), linesShown);
+	for (int k = 0; k < m; k++)
+		rowsOf[k] = h9hud::OocWrap(shown[k], availW, msgLines, textWide, rows[k]);
+	for (int k = h9hud::OocFirstShown(rowsOf, m, linesShown); k < m; k++)
+		for (int r = 0; r < rowsOf[k]; r++)
+			AddRow(r == 0 ? ROW_TEXT : ROW_CONT, rows[k][r], (int)strlen(rows[k][r]));
+
+	int tall = m_iFullTall;
+	if (m_bRolled)
+	{
+		m_iRows = 1; // the title row alone
+		if (art)
+		{
+			const int line = Max(1, m_iRowTall / 14);
+			const int cut = inT + (RowHeight(0) > m_iRowTall ? m_iRowTall + m_iRowTall / 8 + line : RowHeight(0) + line);
+			tall = Min(m_iFullTall, cut);
+		}
+		else
+			tall = inT + inB + Height();
+	}
 	setSize(Max(8, wide), Max(8, tall));
 	return true;
 }
@@ -2080,48 +2178,16 @@ float EasePush(float cur, float target, float dt)
 // of the middle column starts beneath the stack of notices, the bottom row stands on the bottom band, and the middle row is the height
 // the server asked for. A panel stacks under the one already in its column, and one in the middle column keeps off the crosshair box.
 // A panel that does not fit below the bar is held inside the safe area, over the bar.
-void PlacePanel(const HudSlot& s, int wide, int tall, int barClear, int colBottom[3], int& x, int& y)
+// It never covers a panel above it in its column: false when it does not fit under them (h9hud::PlaceInColumn), and the column is as it was.
+bool PlacePanel(const HudSlot& s, int wide, int tall, int barClear, int colBottom[3], int& x, int& y)
 {
-	int sx0, sy0, sx1, sy1;
-	H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
-	const int margin = PANEL_MARGIN;
-	const int col = PanelCol(s);
-	const int row = PanelRow(s);
-
-	x = (col == 0) ? margin : (col == 2 ? ScreenWidth - wide - margin : (ScreenWidth - wide) / 2);
-	if (row == 0)
-	{
-		y = Max(sy0, col == 2 ? 104 : 32);
-		if (col == 1)
-			y = Max(y, H9Vgui_StackBottom());
-		else if (col == 0)
-			y = Max(y, barClear);
-	}
-	else if (row == 2)
-	{
-		y = (col == 1 && s.y >= 0) ? s.y * ScreenHeight / 1000 : sy1 - tall;
-	}
-	else
-	{
-		y = (s.y >= 0) ? s.y * ScreenHeight / 1000 : (sy0 + sy1 - tall) / 2;
-	}
-	y = Max(y, colBottom[col]);
-	if (y + tall > sy1)
-		y = Max(sy0, sy1 - tall);
-
-	if (col == 1)
-	{
-		const int cx0 = ScreenWidth / 2 - ScreenWidth * 12 / 100, cx1 = ScreenWidth / 2 + ScreenWidth * 12 / 100;
-		const int cy0 = ScreenHeight / 2 - ScreenHeight * 6 / 100, cy1 = ScreenHeight / 2 + ScreenHeight * 6 / 100;
-		if (x < cx1 && x + wide > cx0 && y < cy1 && y + tall > cy0)
-		{
-			if (cy0 - 4 - tall >= sy0)
-				y = cy0 - 4 - tall;
-			else if (cy1 + 4 + tall <= sy1)
-				y = cy1 + 4;
-		}
-	}
-	colBottom[col] = y + tall + 6;
+	h9hud::Screen sc;
+	H9Vgui_SafeArea(sc.sx0, sc.sy0, sc.sx1, sc.sy1);
+	sc.w = ScreenWidth;
+	sc.h = ScreenHeight;
+	sc.stackBottom = H9Vgui_StackBottom();
+	sc.margin = PANEL_MARGIN;
+	return h9hud::PlaceInColumn(sc, PanelCol(s), PanelRow(s), s.y, wide, tall, barClear, colBottom, x, y);
 }
 
 // The item the notice's ICON line names ("icon:<item>"), "" for none.
@@ -2191,8 +2257,12 @@ void Frame()
 	const unsigned int switches = Switches();
 	const bool rollable = H9Min_On();
 	const int rollGen = H9Min_MemoGen(); // a panel rolled up or down here, h9_windows_reset, or the config read
+	const int oocWide = h9hud::OocWidePercent(s_cvOocWide ? s_cvOocWide->value : 0), oocLines = h9hud::OocLines(s_cvOocLines ? s_cvOocLines->value : 0),
+			  oocMsg = h9hud::OocMsgLines(s_cvOocMsg ? s_cvOocMsg->value : 0);
+	const int oocCfg = oocWide * 10000 + oocLines * 100 + oocMsg;
 	const bool relayout = ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall || scale != s_flScale || switches != s_uiSwitches || rollable != s_bRollable ||
-		rollGen != s_iRollGen;
+		rollGen != s_iRollGen || oocCfg != s_iOocCfg;
+	s_iOocCfg = oocCfg;
 	s_bRollable = rollable;
 	s_iRollGen = rollGen;
 	s_iScreenWide = ScreenWidth;
@@ -2272,7 +2342,10 @@ void Frame()
 				const int n = Collect(i, segs, MAX_SEGS);
 				h9min::PanelKey(n > 0 && segs[0].style == SEG_TITLE ? segs[0].text : "", i, s.key, sizeof(s.key));
 				s.rolled = button && H9Min_Remembered(h9min::MARK_HUD, s.key);
-				s.laidOut = n > 0 && p->Setup(segs, n, s.stickyWide[s.shrunk ? 1 : 0], s.shrunk, s.rolled, button);
+				if (i == 2 && !s.hasNeed) // the OOC box: its fixed frame
+					s.laidOut = n > 0 && p->SetupOoc(segs, n, s.shrunk, s.rolled, button, oocWide, oocLines, oocMsg);
+				else
+					s.laidOut = n > 0 && p->Setup(segs, n, s.stickyWide[s.shrunk ? 1 : 0], s.shrunk, s.rolled, button);
 			}
 			s.dirty = false;
 		}
@@ -2294,19 +2367,30 @@ void Frame()
 				// and slides to a new one while it is, so only a change of where the bar ends moves the panel; the panels under it
 				// in the column move with it, and it is never lower than the safe area allows.
 				int stack[3] = {bottoms[0], bottoms[1], bottoms[2]};
+				const int above = bottoms[0]; // the panels before it in the column end there
 				int underX, underY, sx0, sy0, sx1, sy1;
 				H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
-				PlacePanel(s, wide, tall, 0, bottoms, px, py);
-				PlacePanel(s, wide, tall, BarClearance(PANEL_MARGIN, PANEL_MARGIN + wide), stack, underX, underY);
-				const float want = (float)(underY - py);
-				s.barPush = (s.alpha < 1.0f || relayout) ? want : EasePush(s.barPush, want, dt);
-				py = Min(py + (int)(s.barPush + 0.999f), Max(sy0, sy1 - tall));
-				bottoms[0] = py + tall + 6;
+				if (!PlacePanel(s, wide, tall, 0, bottoms, px, py))
+					why = "no room in its column (it would cover another panel)";
+				else
+				{
+					if (!PlacePanel(s, wide, tall, BarClearance(PANEL_MARGIN, PANEL_MARGIN + wide), stack, underX, underY))
+						underY = Max(sy0, sy1 - tall); // the bar leaves it no room under it: as low as it can stand
+					const float want = (float)(underY - py);
+					s.barPush = (s.alpha < 1.0f || relayout) ? want : EasePush(s.barPush, want, dt);
+					py = Min(py + (int)(s.barPush + 0.999f), Max(sy0, sy1 - tall));
+					if (py < above)
+						py = above; // never over the panel above it
+					bottoms[0] = py + tall + 6;
+				}
 			}
-			else
+			else if (!PlacePanel(s, wide, tall, 0, bottoms, px, py))
 			{
-				PlacePanel(s, wide, tall, 0, bottoms, px, py);
+				why = "no room in its column (it would cover another panel)";
 			}
+		}
+		if (!why)
+		{
 			H9Win_Panel(s_iWin[i], p);
 			if (i == H9ARP_NOTICE)
 				H9Win_Panel(s_iWin[i], s_pPicture, 1);
@@ -2520,6 +2604,9 @@ void H9ArpHud_Init()
 	s_cvIcon = CVAR_CREATE("cl_h9_arphud_icon", "1", FCVAR_ARCHIVE);
 	s_cvPlaque = CVAR_CREATE("cl_h9_arphud_plaque", "1", FCVAR_ARCHIVE);
 	s_cvShrink = CVAR_CREATE("cl_h9_arphud_shrink", "1", FCVAR_ARCHIVE);
+	s_cvOocWide = CVAR_CREATE("cl_h9_arphud_ooc_wide", "26", FCVAR_ARCHIVE);
+	s_cvOocLines = CVAR_CREATE("cl_h9_arphud_ooc_lines", "6", FCVAR_ARCHIVE);
+	s_cvOocMsg = CVAR_CREATE("cl_h9_arphud_ooc_msglines", "2", FCVAR_ARCHIVE);
 	s_cvVgui = gEngfuncs.pfnGetCvarPointer("cl_h9_vgui");
 	s_cvInfo = CVAR_CREATE("_h9arphud", Enabled() ? "1" : "0", FCVAR_USERINFO);
 	s_iMenuWin = H9Win_Add("menu", h9win::MENU);

@@ -466,14 +466,25 @@ a hint dim; a game without it draws the lines as the plain notice they read as (
  CHudTSWeaponBar::DrawnBottom; it slides, a fifth of a second, when that changes, and is held in the safe area when it cannot fit),
  the right column's top row from 104 px (under the kill feed and the round time), the
  middle column's top row beneath the top stack (H9Vgui_StackBottom), the bottom row on the bottom band, the middle row at the
- height asked, panels of one column stacking one under another, the middle column off the crosshair box. A panel is at most 24%
- of the width (the notice 40%) and 55% of the height; its width never narrows (a few sizes of art are made, not one for each
- digit). It is hidden with the scoreboard, during the intermission, with the HUD hidden or nohud 1, over the buy menu, and, for
+ height asked, panels of one column stacking one under another, the middle column off the crosshair box. No panel covers another:
+ one that does not fit between the panels above it in its column and the safe area's bottom is not shown ("no room in its column"
+ in cl_h9_arphud_list), and the side columns end short of the middle band (30% to 70% of the width) that the middle column's panels
+ stand in (reTS cl_dll h9_arphud_layout.h, PlaceInColumn; tests\arphud_layout_test.cpp); a panel the player moved stands where he put
+ it. A panel is at most 24% of the width (the notice 40%) and 55% of the height; its width never narrows (a few sizes of art are made,
+ not one for each digit).
+ THE OOC PANEL. The third HUD (ARP_TalkArea's OOC box, "[ARP OOC]", arp_ooc 2), unless it holds needs, is a frame of a fixed size:
+ cl_h9_arphud_ooc_wide percent of the screen's width (26; 15 to 28, never into the middle band) and cl_h9_arphud_ooc_lines text lines
+ (6; 2 to 12, fewer where 55% of the height holds fewer) under its title row, in the panels' first font. A message takes at the most
+ the wrapped lines cl_h9_arphud_ooc_msglines says (2; 1 to 4), its last one ending in "..." where the rest is left out; the same message again
+ right after itself (the same speaker, the same words) is one line with its count, "Bob: hi (x3)"; the newest messages that fit whole
+ are shown, the oldest go off the top. Its size follows these three switches and the screen, never the text: it never widens or
+ grows, never pushes the panels under it. Its title row keeps the "^" and the "X" (cl_h9_minimized remembers it rolled up or closed).
+ The three are saved. It is hidden with the scoreboard, during the intermission, with the HUD hidden or nohud 1, over the buy menu, and, for
  a panel at the left whose bottom is below a quarter of the height, while a menu is open there. Every HUD but the notice is
  dropped after 150 seconds with no message; a notice after 3; a map change clears them.
  The switches: cl_h9_arphud (the master), cl_h9_arphud_left, _top, _side and _notice (HUD 1 to 4), and for the lines of the first
  HUD _title, _wallet, _bank, _payday, _salary, _job, _status and _extra, and _needs for the needs (a second or third HUD that holds
- one), each 1 or 0 and saved; cl_h9_arphud_list prints them,
+ one), each 1 or 0 and saved, and the OOC panel's cl_h9_arphud_ooc_wide, _ooc_lines and _ooc_msglines; cl_h9_arphud_list prints them,
  what the game has had of the server (messages, when) and for each HUD what it holds and why it is or is not shown. On the
  server, arp_hudstate says who is sent what.
 

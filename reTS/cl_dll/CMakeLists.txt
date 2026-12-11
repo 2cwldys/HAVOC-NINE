@@ -328,6 +328,7 @@ target_sources(client PRIVATE
 	eventscripts.h
 	GameStudioModelRenderer.h
 	h9_arphud.h
+	h9_arphud_layout.h
 	h9_arpctx.h
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
@@ -592,6 +593,15 @@ add_executable(minimize_test EXCLUDE_FROM_ALL
 	h9_minimize_calc.h)
 target_include_directories(minimize_test PRIVATE .)
 set_target_properties(minimize_test PROPERTIES CXX_STANDARD 17)
+
+# The ARP HUD's layout alone (h9_arphud_layout.h): the OOC panel's fixed frame, its messages (repeats counted, "..." where one is cut, the newest shown),
+# and the places of the panels, none over another at any screen size.
+#   cmake --build <dir> --target arphud_layout_test --config Release, then run arphud_layout_test
+add_executable(arphud_layout_test EXCLUDE_FROM_ALL
+	tests/arphud_layout_test.cpp
+	h9_arphud_layout.h)
+target_include_directories(arphud_layout_test PRIVATE .)
+set_target_properties(arphud_layout_test PROPERTIES CXX_STANDARD 17)
 
 # The words h9_travel.cpp reads alone (h9_travel_calc.h): an address, a ship, a gate's adventure map.
 #   cmake --build <dir> --target h9travel_test --config Release, then run h9travel_test

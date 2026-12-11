@@ -2810,19 +2810,21 @@ static void TestAttachWindow(int w, int h, bool sheet)
 			InvPainter p(cv, md, ui, 6.0f);
 			p.DrawAll();
 			const IRect r = p.L.CellRect(1);
+			// the tile of a small screen has room for two: the check mark and the silencer (the panel names the scope)
+			const size_t want = r.w < 64 ? 2 : 3;
 			if (sheet)
 			{
-				CHECK(cv.idx.size() == 2 && cv.squares == 0);
-				if (cv.idx.size() == 2)
+				CHECK(cv.idx.size() == want && cv.squares == 0);
+				if (cv.idx.size() == want)
 				{
-					CHECK(cv.idx[0] == 0 && cv.idx[1] == 3);
+					CHECK(cv.idx[0] == EQUIP_ICON && cv.idx[1] == 0 && (want < 3 || cv.idx[2] == 3)); // it is wielded: the check mark first
 					for (size_t i = 0; i < cv.idx.size(); i++)
 						CHECK(r.Has(cv.xs[i], cv.ys[i]) && r.Has(cv.xs[i] + ATTACH_PX - 1, cv.ys[i] + ATTACH_PX - 1) && cv.xs[i] <= r.x + 3 + ATTACH_PX + 1);
 				}
 			}
 			else
 			{
-				CHECK(cv.idx.empty() && cv.squares == 2); // no sheet: a square of each one's colour
+				CHECK(cv.idx.empty() && cv.squares == (int)want); // no sheet: a square of each one's colour
 			}
 			// the label too where the panel has the room for it: a small screen's panel has the names alone
 			if (!p.L.Compact())
@@ -2861,16 +2863,19 @@ static void TestAttachRolled()
 		AttachCanvas cv(1920, 1080, 19, true);
 		InvPainter p(cv, md, ui, 6.0f);
 		p.DrawAll();
-		CHECK(cv.idx.size() == 2 && cv.Says("ATTACHMENTS: Laser sight, Flashlight"));
+		CHECK(cv.idx.size() == 3 && cv.Says("ATTACHMENTS: Laser sight, Flashlight")); // the check mark of the wielded gun, then the two
+		CHECK(cv.idx.size() == 3 && cv.idx[0] == EQUIP_ICON && cv.idx[1] == 1 && cv.idx[2] == 2);
 	}
 }
 
-// sprites/h9_attach.spr as the game ships it: four frames of ATTACH_PX square, each with a picture and a transparent edge
+// sprites/h9_attach.spr as the build ships it (TSM's sprites\, else the game's folder): five frames of ATTACH_PX square, the four attachments and the check
+// mark, each with a picture and a transparent edge
 static void TestAttachSheet()
 {
-	const char* const sheets[] = {"../../../H9XASH/ts/sprites/h9_attach.spr", "D:/Downloads/TSM/H9XASH/ts/sprites/h9_attach.spr"};
+	const char* const sheets[] = {"../../../sprites/h9_attach.spr", "../../../H9XASH/ts/sprites/h9_attach.spr", "D:/Downloads/TSM/sprites/h9_attach.spr",
+								  "D:/Downloads/TSM/H9XASH/ts/sprites/h9_attach.spr"};
 	std::string where;
-	const std::string sheet = ReadFile(sheets, 2, &where);
+	const std::string sheet = ReadFile(sheets, 4, &where);
 	if (sheet.size() < 40)
 	{
 		printf("SKIP the shipped attachment sheet: sprites/h9_attach.spr not found beside the tests\n");
@@ -2878,10 +2883,10 @@ static void TestAttachSheet()
 	}
 	auto Int = [&](size_t at) { return (int)((unsigned char)sheet[at] | ((unsigned char)sheet[at + 1] << 8) | ((unsigned char)sheet[at + 2] << 16) | ((unsigned char)sheet[at + 3] << 24)); };
 	CHECK(sheet.compare(0, 4, "IDSP") == 0 && Int(4) == 2 && Int(12) == 3); // version 2, SPR_ALPHTEST
-	CHECK(Int(28) == ATTACH_KINDS && Int(20) == ATTACH_PX && Int(24) == ATTACH_PX);
+	CHECK(Int(28) == TILE_ICONS && Int(20) == ATTACH_PX && Int(24) == ATTACH_PX);
 	const size_t ox = 810, frame = 20 + ATTACH_PX * ATTACH_PX;
-	CHECK(sheet.size() == ox + ATTACH_KINDS * frame);
-	for (int f = 0; f < ATTACH_KINDS && sheet.size() == ox + ATTACH_KINDS * frame; f++)
+	CHECK(sheet.size() == ox + TILE_ICONS * frame);
+	for (int f = 0; f < TILE_ICONS && sheet.size() == ox + TILE_ICONS * frame; f++)
 	{
 		const size_t at = ox + f * frame;
 		CHECK(Int(at) == 0 && Int(at + 12) == ATTACH_PX && Int(at + 16) == ATTACH_PX);
@@ -2892,6 +2897,126 @@ static void TestAttachSheet()
 		CHECK((unsigned char)sheet[at + 20] == 255); // the corner is transparent
 	}
 	printf("the shipped attachment sheet (%s): %d frames\n", where.c_str(), Int(28));
+}
+
+// An item that is wielded or worn has the check mark (EQUIP_ICON) on its tile, at the top of the left edge under its WIELDED or WORN word, which stays; the
+// marks are MSInv MARKS, which the adventure's window and ARP's one inventory both send. An item that is not equipped has none.
+static void TestEquipOne(int w, int h, bool sheet);
+static void TestEquipNone();
+static void TestEquipOldSheet();
+static void TestEquipIcon()
+{
+	const int screens[3][2] = {{1920, 1080}, {1280, 720}, {800, 600}};
+	for (int s = 0; s < 3; s++)
+		for (int sheet = 0; sheet < 2; sheet++)
+			TestEquipOne(screens[s][0], screens[s][1], sheet != 0);
+	TestEquipNone();
+	TestEquipOldSheet();
+}
+
+// armour worn in cell 0, a sword wielded in cell 1, an apple in cell 2: the marks as the server sends them (MS_MARKS), not set by hand
+static void TestEquipOne(int w, int h, bool sheet)
+{
+	{
+		Model md;
+		Open(md, 32);
+		const int VEST = 50, BLADE = 51;
+		Catalog(md, {{VEST, "Leather Vest"}, {BLADE, "Short Sword"}, {APPLE, "Apple"}});
+		Slots(md, 0, {{VEST, 1}, {BLADE, 1}, {APPLE, 3}});
+		Msg m;
+		m.Byte(MS_MARKS).Short(0).Byte(3).Byte(MARK_WORN).Byte(MARK_WIELDED).Byte(0);
+		md.OnMs(m.data(), m.size(), 1.0f);
+		CHECK(md.msgsBad == 0 && md.cells[0].marks == MARK_WORN && md.cells[1].marks == MARK_WIELDED && md.cells[2].marks == 0);
+		Ui ui;
+		ui.selected = 2;
+		AttachCanvas cv(w, h, 19, sheet);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		if (sheet)
+		{
+			CHECK(cv.idx.size() == 2 && cv.squares == 0);
+			for (size_t i = 0; i < cv.idx.size() && i < 2; i++)
+			{
+				const IRect r = p.L.CellRect((int)i);
+				CHECK(cv.idx[i] == EQUIP_ICON);
+				CHECK(cv.xs[i] == r.x + 3 && cv.ys[i] == MarkBottom(r, 19, false, true)); // the first spot: the left edge, under the word
+				CHECK(r.Has(cv.xs[i], cv.ys[i]) && r.Has(cv.xs[i] + ATTACH_PX - 1, cv.ys[i] + ATTACH_PX - 1));
+			}
+		}
+		else
+		{
+			CHECK(cv.idx.empty() && cv.squares == 2); // no sheet: a square of the check mark's colour on each
+		}
+		// the corner's word stays: the whole word, or its letter on a tile too small for it
+		auto said = [&](const char* t) {
+			for (const std::string& x : cv.texts)
+				if (x == t)
+					return true;
+			return false;
+		};
+		CHECK(said("WORN") || said("W"));
+		CHECK(said("WIELDED") || said("E"));
+	}
+}
+
+// nothing equipped: no check mark; the marks of a cell go with its item
+static void TestEquipNone()
+{
+	{
+		Model md = Stocked();
+		Ui ui;
+		AttachCanvas cv(1920, 1080, 19, true);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.idx.empty());
+	}
+	{
+		// a cell emptied by SLOTS loses its marks, and an item put there later is not marked
+		Model md;
+		Open(md, 32);
+		Catalog(md, {{SOUP, "Soda"}});
+		Slots(md, 0, {{SOUP, 1}});
+		Msg m;
+		m.Byte(MS_MARKS).Short(0).Byte(1).Byte(MARK_WIELDED);
+		md.OnMs(m.data(), m.size(), 1.0f);
+		CHECK(md.cells[0].marks == MARK_WIELDED);
+		Slots(md, 0, {{0, 0}});
+		Slots(md, 0, {{SOUP, 1}});
+		CHECK(md.cells[0].marks == 0);
+		Ui ui;
+		AttachCanvas cv(1920, 1080, 19, true);
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.idx.empty());
+	}
+}
+
+// a sheet of four frames (the one before the check mark): the attachments are pictures, the check mark a square of its colour
+struct FourFrames : AttachCanvas
+{
+	FourFrames() : AttachCanvas(1920, 1080, 19, true) {}
+	bool AttachIcon(int index, int x, int y) override { return index < ATTACH_KINDS && AttachCanvas::AttachIcon(index, x, y); }
+};
+static void TestEquipOldSheet()
+{
+	{
+		Model md;
+		Open(md, 32);
+		const int GUN = 40;
+		CatalogFlags(md, GUN, "Colt M4A1", ATTACH_SCOPE);
+		Slots(md, 0, {{GUN, 1}});
+		Msg m;
+		m.Byte(MS_MARKS).Short(0).Byte(1).Byte(MARK_WIELDED);
+		md.OnMs(m.data(), m.size(), 1.0f);
+		Ui ui;
+		FourFrames cv;
+		InvPainter p(cv, md, ui, 6.0f);
+		p.DrawAll();
+		CHECK(cv.idx.size() == 1 && cv.squares == 1);
+		// the scope keeps the second spot: the check mark's square holds the first
+		const IRect r = p.L.CellRect(0);
+		CHECK(cv.idx.size() == 1 && cv.idx[0] == 3 && cv.ys[0] == MarkBottom(r, 19, false, true) + ATTACH_PX + 1);
+	}
 }
 
 int main()
@@ -2927,6 +3052,7 @@ int main()
 	TestAttachByte();
 	TestAttachLayout();
 	TestAttachSheet();
+	TestEquipIcon();
 	printf("%d checks, %d failed\n", g_checks, g_fails);
 	return g_fails ? 1 : 0;
 }

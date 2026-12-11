@@ -1,16 +1,17 @@
 """
-make_attach_sprite.py - sprites/h9_attach.spr, the tiny pictures of what is mounted on a gun.
+make_attach_sprite.py - sprites/h9_attach.spr, the tiny pictures of what is mounted on a gun, and the check mark of an equipped item.
 
     python make_attach_sprite.py [--install]
 
-Four frames of 12 x 12, in the order of TS's attachment bits: silencer (1), laser sight (2), flashlight (4), scope (8). The inventory window
-draws them down the left edge of a gun's tile (reTS\\cl_dll h9_arpinv_draw.h, DrawAttach), one for each attachment the CATALOG entry's flags
-byte names (docs\\ARP_INVENTORY.txt, section 5). A Half-Life sprite, version 2, type SPR_FWD_PARALLEL, SPR_ALPHTEST (palette index 255 is
-transparent), as sprites\\h9_arpicons.spr is (make_arpicons.py).
+Five frames of 12 x 12: the first four in the order of TS's attachment bits, silencer (1), laser sight (2), flashlight (4), scope (8), and then the
+check mark of an item that is wielded or worn. The inventory window draws them down the left edge of a tile (reTS\\cl_dll h9_arpinv_draw.h,
+DrawAttach): the check mark first when the item is equipped (MSInv MARKS), then one for each attachment the CATALOG entry's flags byte names
+(docs\\ARP_INVENTORY.txt, section 5). A Half-Life sprite, version 2, type SPR_FWD_PARALLEL, SPR_ALPHTEST (palette index 255 is
+transparent), as sprites\\h9_arpicons.spr is (make_arpicons.py). A new frame goes at the end: the client finds them by their place.
 
 The pictures are drawn here pixel by pixel (ART: one letter a pixel, "." transparent), each with a dark rim so that it reads on the dark tile
 and on the purple of the window. The file goes to out\\h9_attach.spr, with out\\h9_attach_1x.png and out\\h9_attach_4x.png to look at (the
-four frames side by side, on the tile's own colour); --install copies the sprite into ..\\..\\sprites\\, which the build ships with the game.
+frames side by side, on the tile's own colour and on the window's purple); --install copies the sprite into ..\\..\\sprites\\, which the build ships with the game.
 """
 import os
 import shutil
@@ -39,6 +40,8 @@ COLOURS = {
     "C": (150, 236, 255),   # the reticle
     "c": (64, 156, 190),    # the scope's ring
     "g": (22, 40, 54),      # its glass
+    "E": (244, 236, 255),   # the check mark: H9's purple-white
+    "e": (182, 145, 234),   # its shade: the panels' lit purple
 }
 
 ART = [
@@ -85,6 +88,20 @@ ART = [
         "............",
     ]),
     ("scope", None),  # drawn by scope_art()
+    ("equipped", [
+        "............",
+        "..........kk",
+        ".........kEk",
+        "........kEek",
+        ".......kEek.",
+        "kk....kEek..",
+        "kEk..kEek...",
+        "kEEkkEek....",
+        ".kEEEek.....",
+        "..kEek......",
+        "...kk.......",
+        "............",
+    ]),
 ]
 
 
@@ -150,7 +167,7 @@ def main():
     spr = os.path.join(OUT, "h9_attach.spr")
     open(spr, "wb").write(bytes(out))
 
-    # to look at: the four on the tile's colour (14 10 24) and on the window's purple (133 98 178), at 1x and 4x
+    # to look at: the frames on the tile's colour (14 10 24) and on the window's purple (133 98 178), at 1x and 4x
     sheet = Image.new("RGB", ((SIZE + 4) * len(fr), (SIZE + 4) * 2))
     for row, bg in enumerate(((14, 10, 24), (133, 98, 178))):
         for i, (name, rows) in enumerate(fr):

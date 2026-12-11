@@ -1888,3 +1888,31 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     (the closed mark apart from the roll-up, its text and back, a typed text with 'c', ClearMark, the scale steps). Not seen in a game.
 
     client.dll MD5 : 11514dbdc59aa43b49bbd1e9f63a3c43
+
+119. The check mark of an equipped item (2026-12-11, after item 118)
+
+    h9_arpinv_draw.h, h9_arpinv.cpp: an item that is wielded or worn has a check mark on its tile, the fifth frame of sprites\h9_attach.spr
+    (EQUIP_ICON, 12 x 12, purple-white with a lavender shade and a dark rim; modelling\arpicons\make_attach_sprite.py), at the top of the
+    tile's left edge under its WIELDED or WORN word, which stays, and above a gun's attachment icons (AttachSpots, a second column when
+    needed; DrawAttach draws the check mark first). The flag is MSInv MARKS (1 wielded, 2 worn), which msscript's window on an adventure map
+    and ARP_Inventory's one inventory (arp_h9_gear 1) both send; ARP_Inventory now also marks the uniform the player wears (ARP_Uniforms).
+    No protocol change. Without the sheet, or with an older sheet of four frames, a square of its colour stands in. tests\test_arpinv.cpp:
+    4848 checks; with the new sheet installed the shipped-sheet check reads 5 frames (before the sprite is installed it fails its 2 checks
+    of the frame count). Not seen in a game.
+
+120. The OOC panel is a fixed frame, and no ARP HUD panel covers another (2026-12-11)
+
+    h9_arphud.cpp, h9_arphud_layout.h (new, no engine): the third HUD (ARP_TalkArea's "[ARP OOC]" box, arp_ooc 2), unless it holds needs,
+    is laid out by SetupOoc as a frame of a fixed size: cl_h9_arphud_ooc_wide percent of the screen's width (26; 15 to 28, never into the
+    middle band of 30% to 70%) and cl_h9_arphud_ooc_lines text lines (6; 2 to 12) under its title row, in the panels' first font. A
+    message takes at most cl_h9_arphud_ooc_msglines wrapped lines (2; 1 to 4), "..." where it is cut; the same message again right after
+    itself is one line with its count ("Bob: hi (x3)"); the newest messages that fit whole are shown, the oldest go off the top. Its size
+    follows the three cvars (archived) and the screen only. The title row keeps the "^" and the "X" (cl_h9_minimized). PlacePanel is
+    h9hud::PlaceInColumn: a panel that would cover a panel above it in its column, or leave the safe area, is not shown ("no room in its
+    column" in cl_h9_arphud_list) instead of being pushed up over it; the crosshair rule never lifts a panel over the one above; the top
+    left panel's weapon-bar push never takes it over the panel above. tests\arphud_layout_test.cpp (new CMake target arphud_layout_test):
+    158548 checks, 0 failed (the cvars, the frame's width and height, repeats, the cut with "...", the newest shown, a flood of pastes,
+    and 21000+ layouts at 7 screen sizes with every panel at random places and sizes: none overlaps). tests\minimize_test.cpp: 4059 passed.
+    Not seen in a game.
+
+    client.dll MD5 : 0089b3f0af81d6df9ea192da2420fc30
