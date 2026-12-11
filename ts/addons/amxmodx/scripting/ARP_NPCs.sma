@@ -213,6 +213,8 @@ new p_MktFixed
 // the player's open menu: he came by the first menu with Buy and Sell; it is a doctor's; the prices of the list he sees; what he is selling
 new bool:g_Front[MAX_PLAYERS + 1]
 new g_PayRow[MAX_PLAYERS + 1]                    // what a Black Market dealer asks to pay off his bounties; 0 when the shop shows no such row
+new g_MechRow[MAX_PLAYERS + 1]                   // what a Black Market dealer asks for a Mech of no side (ARP_H9Mech); 0 or less when the shop shows no such row
+new g_MechSell[MAX_PLAYERS + 1]                  // what he pays for a packed mech of the player's (ARP_H9Mech); 0 or less when the shop shows no such row
 new g_FrontDoc[MAX_PLAYERS + 1]
 new g_Shown[MAX_PLAYERS + 1][50]
 new g_SellRow[MAX_PLAYERS + 1]
@@ -608,6 +610,20 @@ Edeka(id,Ent)
 		menu_additem(Menu,Command,"-2")
 	}
 
+	// H9: a Black Market dealer sells a Mech of no side (ARP_H9Mech, arp_h9_mech_dealers): the row after that
+	g_MechRow[id] = RecruitWrit("H9Mech_DealerPrice",id,Ent,"ARP_H9Mech.amxx")
+	if(g_MechRow[id] > 0)
+	{
+		format(Command,63,"* Mech - $%d",g_MechRow[id])
+		menu_additem(Menu,Command,"-3")
+	}
+	g_MechSell[id] = RecruitWrit("H9Mech_DealerOffer",id,Ent,"ARP_H9Mech.amxx")
+	if(g_MechSell[id] > 0)
+	{
+		format(Command,63,"* Sell your mech - $%d",g_MechSell[id])
+		menu_additem(Menu,Command,"-4")
+	}
+
 	arpvgui_menu_display(id,Menu,"arpnpc.shop","ARP Shop","EdekaMenuHandle")
 	
 	/*
@@ -658,6 +674,20 @@ public EdekaMenuHandle(id,Menu,Item)
 	{
 		RecruitWrit("H9Wanted_PayOff",id,g_CurNpcId[id],"ARP_H9Wanted.amxx")
 		Edeka(id,g_CurNpcId[id])
+
+		return
+	}
+
+	if(g_MechRow[id] > 0 && Item == g_ItemNum[g_CurNpc[id]] - 1 + (g_RobProfile[g_CurNpc[id]][0] && !g_Front[id] ? 1 : 0) + (g_PayRow[id] > 0 ? 1 : 0))
+	{
+		RecruitWrit("H9Mech_DealerBuy",id,g_CurNpcId[id],"ARP_H9Mech.amxx")
+
+		return
+	}
+
+	if(g_MechSell[id] > 0 && Item == g_ItemNum[g_CurNpc[id]] - 1 + (g_RobProfile[g_CurNpc[id]][0] && !g_Front[id] ? 1 : 0) + (g_PayRow[id] > 0 ? 1 : 0) + (g_MechRow[id] > 0 ? 1 : 0))
+	{
+		RecruitWrit("H9Mech_DealerSell",id,g_CurNpcId[id],"ARP_H9Mech.amxx")
 
 		return
 	}
@@ -2082,6 +2112,13 @@ Recruiter(id,Ent)
 		menu_additem(Menu,Line,"7")
 	}
 
+	Cost = RecruitWrit("H9Mech_Price",_,_,"ARP_H9Mech.amxx")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Mech - $%d",Cost)
+		menu_additem(Menu,Line,"9")
+	}
+
 	arpvgui_menu_display(id,Menu,"arpnpc.recruit","ARP Recruiting","RecruiterMenuHandle")
 }
 
@@ -2154,6 +2191,12 @@ public RecruiterMenuHandle(id,Menu,Item)
 	if(Item == 7)
 	{
 		RecruitWrit("H9Turret_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Turrets.amxx")
+		return
+	}
+
+	if(Item == 8)
+	{
+		RecruitWrit("H9Mech_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Mech.amxx")
 		return
 	}
 

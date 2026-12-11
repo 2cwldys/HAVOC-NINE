@@ -77,6 +77,28 @@ def adventure_frames():
         yield file[:-4], Image.alpha_composite(ground, im).convert("RGB"), im.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
 
 
+MECHS = (("Mech", "mech_bm_bot", None),
+         ("Mech (Republic)", "mech_msr_bot", ((8, 18, 52), (150, 190, 255))),
+         ("Mech (Insurrection)", "mech_ins_bot", ((10, 40, 16), (160, 245, 150))))
+
+
+def mech_frames():
+    """The mechs (ARP_H9Mech): the Mech player models rendered whole by bake_mech.mjs (baked_mech/), the plain Mech (mech_bm_bot, gunmetal) in grey, the Republic's tinted blue, the
+    Insurrection's green. Listed after every other picture, so that no frame number moves."""
+    from PIL import ImageOps
+    for name, model, tint in MECHS:
+        im = Image.open(os.path.join(HERE, "baked_mech", model + ".png")).convert("RGBA")
+        alpha = im.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+        grey = ImageOps.autocontrast(im.convert("L"), cutoff=1)
+        if tint:
+            body = Image.blend(lifted(im.convert("RGB")), ImageOps.colorize(grey, tint[0], tint[1]), 0.75)
+        else:
+            body = ImageOps.colorize(grey, (14, 14, 18), (215, 215, 222))
+        ground = Image.new("RGB", im.size, art.BG)
+        ground.paste(body, mask=alpha)
+        yield name, ground, alpha
+
+
 def with_rim(rgb, alpha):
     grown = alpha.filter(ImageFilter.MaxFilter(3))
     edge = ImageChops.subtract(grown, alpha)
@@ -130,6 +152,8 @@ def main():
         frames.append((name,) + with_rim(rgb, alpha))
     for name, rgb, alpha in adventure_frames():
         frames.append((name,) + with_rim(lifted(rgb), alpha))
+    for name, rgb, alpha in mech_frames():
+        frames.append((name,) + with_rim(rgb, alpha))
     names = [f[0] for f in frames]
     assert len(set(names)) == len(names), "a name twice"
     assert len(frames) <= 256, "the client reads 256 names"

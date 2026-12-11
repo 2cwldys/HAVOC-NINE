@@ -1570,6 +1570,7 @@ spot_leave(id)
 	get_mapname(map,charsmax(map))
 	pev(id,pev_origin,p)
 	pev(id,pev_angles,angles)
+	mech_spot(id,p)
 	while(ArraySize(g_SpotKey) >= SPOT_MAX)
 		spot_drop(0)
 	ArrayPushString(g_SpotKey,key)
@@ -1663,11 +1664,28 @@ public H9Gate_Spot(id,Float:at[4])
 	new Float:p[3],Float:angles[3]
 	pev(id,pev_origin,p)
 	pev(id,pev_angles,angles)
+	mech_spot(id,p)
 	at[0] = p[0]
 	at[1] = p[1]
 	at[2] = p[2]
 	at[3] = angles[1]
 	return 1
+}
+
+// a mech's pilot (ARP_H9Mech) leaves from where he would climb out, beside the mech, which stands where he sat
+mech_spot(id,Float:p[3])
+{
+	if(callfunc_begin("H9Mech_LeaveSpot","ARP_H9Mech.amxx") != 1)
+		return
+	new out[3]
+	callfunc_push_int(id)
+	callfunc_push_array(out,3,true)
+	if(callfunc_end() == 1)
+	{
+		p[0] = Float:out[0]
+		p[1] = Float:out[1]
+		p[2] = Float:out[2]
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- coming into play

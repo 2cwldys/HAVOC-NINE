@@ -23,6 +23,9 @@
 // under ARP's character key, written when ARP saves the player (Player_Save) and read when ARP has loaded them (Player_Ready); with ARP_H9Central in the central
 // character's data instead (it calls H9Central_GunsGet and H9Central_GunsLoad). They are handed back once the player is alive, on the team of their job and not cuffed or
 // jailed. A dead player carries none. A weapon this server does not have stays kept.
+//
+// A MECH'S PILOT (ARP_H9Mech, H9Mech_Piloting): the weapons in his hands are the mech's. /store refuses them, they are not kept with the character, and nothing is handed
+// back to him while he pilots. As he climbs in, ARP_H9Mech has every weapon he carries put away as /store does it (H9Guns_StowAll).
 
 #pragma dynamic 32768
 
@@ -192,6 +195,17 @@ gun_copy(to[GUN_ROW],const from[GUN_ROW])
 	for(new i;i < GUN_ROW;i++)
 		to[i] = from[i]
 
+// he pilots a mech (ARP_H9Mech): what he carries is the mech's
+bool:gun_mech(id)
+{
+	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") != 1)
+		return false
+
+	callfunc_push_int(id)
+
+	return callfunc_end() != 0
+}
+
 // ---------------------------------------------------------------------------------------------------------------------- storing
 
 // a question to msscript about the player's gear (ApolloRP_H9Gear.inc) and its answer; false: there is no gear on this server
@@ -225,6 +239,12 @@ public CmdStore(id)
 		return PLUGIN_HANDLED
 	}
 
+	if(gun_mech(id))
+	{
+		client_print(id,print_chat,"[ARP] The mech's weapons are part of the mech: they stay with it.")
+		return PLUGIN_HANDLED
+	}
+
 	// a weapon that is an item of the inventory all the time (the adventure's gear): msscript puts it away
 	new said[160]
 	if(gun_gear(said,159,"msscript_gear_hand",id) && said[0] == '1')
@@ -246,15 +266,29 @@ public CmdStore(id)
 		return PLUGIN_HANDLED
 	}
 
-	new dummy,info[TSWS_SIZE],weapon = ts_getuserwpn(id,dummy,dummy,dummy,dummy)
+	new dummy,weapon = ts_getuserwpn(id,dummy,dummy,dummy,dummy)
 	if(weapon < 1 || weapon >= TS_MAX_WEAPONS)
 	{
 		client_print(id,print_chat,"[ARP] You have no weapon in your hands.")
 		return PLUGIN_HANDLED
 	}
 
+	gun_store(id,weapon,true)
+	ARP_SaveUser(id)
+
+	return PLUGIN_HANDLED
+}
+
+// Puts a weapon he carries into the inventory as its item, with its state. tell: he is told how it went. Returns the item, 0 when it was not stored;
+// g_StoredNum is how many of the item it became (2 for a pair that has no item of its own). The caller saves him.
+new g_StoredNum
+
+gun_store(id,weapon,bool:tell)
+{
+	g_StoredNum = 0
+
 	// one weapon of a pair in use: the pair is stored
-	new single
+	new single,info[TSWS_SIZE]
 	for(new i;i < sizeof(g_Pairs);i++)
 	{
 		if(g_Pairs[i][1] == weapon && ts_weaponstate(id,g_Pairs[i][0],info))
@@ -274,27 +308,31 @@ public CmdStore(id)
 
 	if(!item)
 	{
-		client_print(id,print_chat,"[ARP] This weapon cannot be stored.")
-		return PLUGIN_HANDLED
+		if(tell)
+			client_print(id,print_chat,"[ARP] This weapon cannot be stored.")
+		return 0
 	}
 
 	if(ARP_InvRoom(id,item,num) < num)
 	{
-		client_print(id,print_chat,"[ARP] Your inventory is full.")
-		return PLUGIN_HANDLED
+		if(tell)
+			client_print(id,print_chat,"[ARP] Your inventory is full.")
+		return 0
 	}
 
 	if(g_SN[id] + num > GUN_STATES)
 	{
-		client_print(id,print_chat,"[ARP] You cannot store more weapons.")
-		return PLUGIN_HANDLED
+		if(tell)
+			client_print(id,print_chat,"[ARP] You cannot store more weapons.")
+		return 0
 	}
 
 	weapon = ts_takeweapon(id,weapon,info)
 	if(!weapon)
 	{
-		client_print(id,print_chat,"[ARP] You cannot store it now.")
-		return PLUGIN_HANDLED
+		if(tell)
+			client_print(id,print_chat,"[ARP] You cannot store it now.")
+		return 0
 	}
 
 	new have = ARP_GetUserItemNum(id,item)
@@ -304,8 +342,9 @@ public CmdStore(id)
 		ts_putweapon(id,weapon,info,TSPUT_ASWAS|TSPUT_HOLD)
 		if(single)
 			ts_putweapon(id,single,info,TSPUT_ASWAS)
-		client_print(id,print_chat,"[ARP] Your inventory is full.")
-		return PLUGIN_HANDLED
+		if(tell)
+			client_print(id,print_chat,"[ARP] Your inventory is full.")
+		return 0
 	}
 
 	new clip = info[TSWS_CLIP],spare = info[TSWS_RESERVE]
@@ -330,16 +369,49 @@ public CmdStore(id)
 	else
 		gun_keep(id,kind,item,info)
 
-	new name[33]
-	ARP_GetItemName(item,name,32)
-	if(spare || clip > 1)
-		client_print(id,print_chat,"[ARP] You put away %s%s: %d rounds in it, %d spare.",num == 2 ? "two of: " : "the ",name,clip,spare)
-	else
-		client_print(id,print_chat,"[ARP] You put away the %s.",name)
+	if(tell)
+	{
+		new name[33]
+		ARP_GetItemName(item,name,32)
+		if(spare || clip > 1)
+			client_print(id,print_chat,"[ARP] You put away %s%s: %d rounds in it, %d spare.",num == 2 ? "two of: " : "the ",name,clip,spare)
+		else
+			client_print(id,print_chat,"[ARP] You put away the %s.",name)
+	}
 
-	ARP_SaveUser(id)
+	g_StoredNum = num
 
-	return PLUGIN_HANDLED
+	return item
+}
+
+// ARP_H9Mech (callfunc): he climbs into a mech, and every weapon he carries is put away as /store does it, but for the adventure's gear (msscript puts that away).
+// items gets the item of each, once for each one it became (at most max). Returns how many went into items, -1 when this server does not store weapons or his
+// character is not loaded yet. A weapon that has no item, or no room, stays in his hands: the caller sees it there.
+public H9Guns_StowAll(id,items[],max)
+{
+	if(id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || !gun_on() || !g_Loaded[id])
+		return -1
+
+	new gear[160],one[8],info[TSWS_SIZE],n,item
+	gun_gear(gear,159,"msscript_gear_guns",id)
+	for(new weapon = 1;weapon < TS_MAX_WEAPONS;weapon++)
+	{
+		if(weapon == GUN_FLAG || !ts_weaponstate(id,weapon,info))
+			continue
+
+		formatex(one,7," %d ",weapon)
+		if(contain(gear,one) >= 0)
+			continue
+
+		item = gun_store(id,weapon,false)
+		for(new k;item && k < g_StoredNum && n < max;k++)
+			items[n++] = item
+	}
+
+	if(n)
+		ARP_SaveUser(id)
+
+	return n
 }
 
 gun_keep(id,weapon,item,const info[TSWS_SIZE])
@@ -655,7 +727,7 @@ public gun_tick()
 		if(!g_PN[id] || g_PTries[id] >= GUN_TRIES || !g_Loaded[id] || !is_user_connected(id) || !is_user_alive(id))
 			continue
 
-		if((p_TeamplayOn && get_pcvar_num(p_TeamplayOn) && !g_Placed[id]) || gun_restrained(id))
+		if((p_TeamplayOn && get_pcvar_num(p_TeamplayOn) && !g_Placed[id]) || gun_restrained(id) || gun_mech(id))
 			continue
 
 		gun_back(id)
@@ -722,7 +794,8 @@ gun_text(id,text[],len)
 	for(new n;n < g_PN[id];n++)
 		pos = gun_row(text,len,pos,'c',g_P[id][n])
 
-	if(gun_on() && is_user_alive(id))
+	// a mech's pilot carries the mech's weapons, which are not his
+	if(gun_on() && is_user_alive(id) && !gun_mech(id))
 	{
 		// what is gear is kept as an item already
 		new gear[160],one[8]
