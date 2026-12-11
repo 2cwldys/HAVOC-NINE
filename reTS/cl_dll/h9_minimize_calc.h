@@ -234,6 +234,28 @@ inline void PanelKey(const char* title, int hud, char* out, int size)
 	}
 }
 
+// h9_hud_scale: cl_h9_vgui_scale a step bigger (dir 1) or smaller (-1), in tenths, held within [0.5, 2.0]; dir 0 is the normal size, 1.0.
+// The step starts from the size the panels are drawn at (UserScale): 0 or less, or not a number, is 1.0, and the rest is held in the range.
+const float HUD_SCALE_MIN = 0.5f, HUD_SCALE_MAX = 2.0f;
+
+inline float HudScaleStep(float cur, int dir)
+{
+	if (dir == 0)
+		return 1.0f;
+	if (!(cur > 0.0f))
+		cur = 1.0f;
+	else if (cur < HUD_SCALE_MIN)
+		cur = HUD_SCALE_MIN;
+	else if (cur > HUD_SCALE_MAX)
+		cur = HUD_SCALE_MAX;
+	int tenths = (int)(cur * 10.0f + 0.5f) + (dir > 0 ? 1 : -1);
+	if (tenths < 5)
+		tenths = 5;
+	if (tenths > 20)
+		tenths = 20;
+	return (float)tenths / 10.0f;
+}
+
 // What a rolled-up panel keeps of its rows: the run of title rows it opens with (title[i]: row i is a title), its first row when it opens
 // with none; never more than it has.
 inline int RolledRows(const bool* title, int rows)
@@ -246,20 +268,22 @@ inline int RolledRows(const bool* title, int rows)
 
 // ---- what the player left rolled up or minimized, kept for the next time -------------------------------------------------------------
 // The archived cvar cl_h9_minimized keeps it, as cl_h9_windows keeps where the windows lie, so it holds on every server, through map
-// changes and in later games, until the player rolls it down or restores it; h9_windows_reset forgets it all. Three marks:
+// changes and in later games, until the player rolls it down or restores it; h9_windows_reset forgets it all. Four marks:
 //   MARK_HUD       a HUD panel rolled up, by its key (PanelKey)
+//   MARK_CLOSED    a HUD panel closed by its X, by its key: hidden until h9_hud_reopen (independent of MARK_HUD: a closed panel that was rolled
+//                  up comes back rolled up)
 //   MARK_MINIMIZED a window minimized, by its kind and title (WindowKey): when one of that kind and title comes up, it is minimized at once
 //   MARK_ROLLED    a window rolled up, by its kind and title: when one comes up, it is rolled up at once
-// The cvar's text: the entries apart by '|', each its mark, ':' and its key ("h:Needs|m:4/Bank"). A key keeps the printable characters but
+// The cvar's text: the entries apart by '|', each its mark, ':' and its key ("h:Needs|c:WANTED|m:4/Bank"). A key keeps the printable characters but
 // '"', ';', '|' and '\', which a config line or this text would take for something else.
-const char MARK_HUD = 'h', MARK_MINIMIZED = 'm', MARK_ROLLED = 'r';
+const char MARK_HUD = 'h', MARK_MINIMIZED = 'm', MARK_ROLLED = 'r', MARK_CLOSED = 'c';
 const int MEMO_MAX = 32;
 const int MEMO_KEY = PANEL_KEY_LEN;
 const int MEMO_TEXT = MEMO_MAX * (MEMO_KEY + 3) + 1;
 
 inline bool MemoMark(char m)
 {
-	return m == MARK_HUD || m == MARK_MINIMIZED || m == MARK_ROLLED;
+	return m == MARK_HUD || m == MARK_MINIMIZED || m == MARK_ROLLED || m == MARK_CLOSED;
 }
 
 // A key as it is kept: the characters that may be in it, at most MEMO_KEY - 1 of them
@@ -336,6 +360,26 @@ struct Memo
 	}
 
 	void Clear() { n = 0; }
+
+	// Every entry of one mark forgotten (h9_hud_reopen: MARK_CLOSED), the others kept in their order. How many were forgotten.
+	int ClearMark(char m)
+	{
+		int keep = 0;
+		for (int i = 0; i < n; i++)
+		{
+			if (mark[i] == m)
+				continue;
+			if (keep != i)
+			{
+				mark[keep] = mark[i];
+				memcpy(key[keep], key[i], MEMO_KEY);
+			}
+			keep++;
+		}
+		const int gone = n - keep;
+		n = keep;
+		return gone;
+	}
 
 	// The cvar's text; what does not fit in size is left out, entry by entry
 	void Write(char* out, int size) const

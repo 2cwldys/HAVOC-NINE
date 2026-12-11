@@ -29,6 +29,14 @@
 // are drawn as a panel of their own under it, "WANTED": the faction's name, five stars and the bounty. Their text is "Wanted, <faction>: <1 to 5> of 5, <bounty>", with
 // ", on sight" at its end when that faction's patrols attack him on sight: the row is red then, else purple. cl_h9_arphud_wanted switches it.
 //
+// MECH lines (kinds 20 and 21, ARP_H9Mech's, while the player pilots a mech) come with the second HUD too and are drawn as a panel of their own under the WANTED
+// one, "MECH": kind 20 is the mech's name, a row; kind 21 is "<label>: <value> / <full>" ("Health: 640 / 800"), a row with the label, a bar filled by value / full
+// (green above 50%, yellow, red under 25%) and the numbers. A kind 21 line in another form is the text it is. cl_h9_arphud_mech switches it.
+//
+// Every HUD panel but the notice has a "^" and an "X" at the right of its title row (cl_h9_minimize): the "^" rolls it up to that row, the "X" closes it. A
+// closed panel is hidden by its title (h9min::MARK_CLOSED in cl_h9_minimized) until h9_hud_reopen; its lines are still read and laid out, so it comes back
+// current. h9_hud_scale and h9_hud_toggle are the HUD options of ARP's /menu (ARP_H9Menu), which a server runs by a stuffed command.
+//
 // A HUD too long for one message comes in parts of one content. What the client holds of a HUD changes when the last part has
 // come, and only then, so a part that was lost leaves the HUD as it was. A server is untrusted here: the size of a message, the
 // number of lines and rows, how long a notice stays and how long a HUD is kept when nothing refreshes it are this client's own
@@ -57,7 +65,8 @@ namespace
 #define H9ARP_HUDS 4          // ARP's HUD_PRIM, HUD_SEC, HUD_TER and HUD_QUAT
 #define H9ARP_NOTICE 3        // the one that is a short notice
 #define H9ARP_WANTED 4        // the panel of the second HUD's wanted lines
-#define H9ARP_PANELS 5        // the HUDs' panels and that one
+#define H9ARP_MECH 5          // the panel of the second HUD's mech lines
+#define H9ARP_PANELS 6        // the HUDs' panels and those two
 #define H9ARP_MAX_MSG 192     // bytes an H9ArpHud message may have
 #define H9ARP_MAX_RATE 48     // messages read a second
 #define H9ARP_MAX_LINES 24    // lines of one HUD that are kept
@@ -93,22 +102,28 @@ enum
 	KIND_PLQ_HINT,
 	KIND_WANTED_MSR,        // the bounty of a faction: the Republic, the Insurrection, a player-made one
 	KIND_WANTED_INS,
-	KIND_WANTED_FAC
+	KIND_WANTED_FAC,
+	KIND_MECH_HEAD,         // the mech the player pilots: its name, and a bar "<label>: <value> / <full>"
+	KIND_MECH_BAR
 };
 // the numbers of the server's include\ApolloRP_HUD.inc (HUDK_*)
-static_assert(KIND_NEED == 8 && KIND_ICON == 9 && KIND_PLQ_HEAD == 10 && KIND_PLQ_HINT == 16 && KIND_WANTED_MSR == 17 && KIND_WANTED_FAC == 19, "the line kinds are the server's numbers");
+static_assert(KIND_NEED == 8 && KIND_ICON == 9 && KIND_PLQ_HEAD == 10 && KIND_PLQ_HINT == 16 && KIND_WANTED_MSR == 17 && KIND_WANTED_FAC == 19 &&
+				  KIND_MECH_HEAD == 20 && KIND_MECH_BAR == 21,
+	"the line kinds are the server's numbers");
 
 const char* const kKindCvars[KIND_COUNT] = {"cl_h9_arphud_extra", "cl_h9_arphud_title", "cl_h9_arphud_wallet", "cl_h9_arphud_bank",
 	"cl_h9_arphud_payday", "cl_h9_arphud_salary", "cl_h9_arphud_job", "cl_h9_arphud_status"};
 const char* const kKindWhat[KIND_COUNT] = {"the lines other plugins add: jail status, the zone, others", "the title and the city",
 	"the wallet", "the bank", "the payday countdown", "the salary", "the job", "the dead, account loading and server malfunction lines"};
 
-const char* const kPanelCvars[H9ARP_PANELS] = {"cl_h9_arphud_left", "cl_h9_arphud_top", "cl_h9_arphud_side", "cl_h9_arphud_notice", "cl_h9_arphud_wanted"};
+const char* const kPanelCvars[H9ARP_PANELS] = {"cl_h9_arphud_left", "cl_h9_arphud_top", "cl_h9_arphud_side", "cl_h9_arphud_notice", "cl_h9_arphud_wanted",
+	"cl_h9_arphud_mech"};
 const char* const kPanelWhat[H9ARP_PANELS] = {"HUD 1: the title, wallet, bank, payday, salary, job and the lines other plugins add",
 	"HUD 2: ARP's second HUD (stock arp.cfg: top right): the needs, hunger and thirst, as bars",
 	"HUD 3: ARP's third HUD (stock arp.cfg: right; the out-of-character chat)",
 	"HUD 4: the short notices (what you look at, ammo loaded up, and so on)",
-	"the factions that have a bounty on you, under the second HUD's panel"};
+	"the factions that have a bounty on you, under the second HUD's panel",
+	"the mech you pilot: its name and its health as a bar, under the bounties"};
 
 // ---- the look: the colours and sizes the panels are drawn with, all in this block ----------------------------------
 // H9's purples, the values of vgui_H9Panel.cpp. The text itself is the textscheme's Primary Button Text colour (TextColour).
@@ -137,6 +152,9 @@ const int NEED_LABEL_PERCENT = 40;
 const int WANTED_STARS = 5;
 const int WANTED_COLOURS[3][3] = {{90, 150, 235}, {226, 92, 72}, {96, 200, 120}};
 const int STAR_OFF_R = 70, STAR_OFF_G = 58, STAR_OFF_B = 92; // the rim of a star that is not reached
+
+// A mech's bar (kind 21): green above MECH_OK percent, yellow down to MECH_LOW, red under it (the number red too).
+const int MECH_OK = 50, MECH_LOW = 25;
 
 // The art scales at cl_h9_vgui_scale 1, of the screen height / 480: the panels' on the tsm_panel art, a little under the menus'
 // 0.51 so a HUD that stays on the screen takes less of it, and the notice's on the tsm_banner art, as every notice is.
@@ -202,7 +220,7 @@ struct HudSlot
 	bool shrunk;      // laid out in the smaller size: the weapon select is open and this is the panel at the top of the left column
 	int stickyWide[2]; // the widest it has been, in pixels, so its art does not need a new size for each number; [1] in the smaller size
 	const char* why;  // what keeps it off the screen, for cl_h9_arphud_list
-	char key[h9min::PANEL_KEY_LEN]; // what the panel is (its title) for the roll-up, from its last layout
+	char key[h9min::PANEL_KEY_LEN]; // what the panel is (its title) for the roll-up and the X, from its last layout
 	bool rolled;      // laid out rolled up to its title row
 };
 
@@ -531,7 +549,8 @@ enum
 	SEG_GAP,
 	SEG_NEED,  // a need: text is its label and value its bar
 	SEG_ALERT, // a warning row
-	SEG_WANTED // a wanted row: text is the faction, a line break and the bounty; value is WantedValue's
+	SEG_WANTED, // a wanted row: text is the faction, a line break and the bounty; value is WantedValue's
+	SEG_BAR     // a mech's bar: text is the label, a line break and the numbers ("640 / 800"); value its 0 to 100
 };
 
 struct Seg
@@ -589,6 +608,60 @@ int CollectWanted(const HudSlot& s, Seg* out, int max)
 	return n;
 }
 
+// The mech lines as segments: the heading "MECH", the name a row, and each "<label>: <value> / <full>" a bar row (another form is the text it is)
+int CollectMech(const HudSlot& s, Seg* out, int max)
+{
+	int n = 1;
+	for (int i = 0; i < s.count && n < max; i++)
+	{
+		const Line& l = s.lines[i];
+		Seg& g = out[n];
+		g.value = 0;
+		if (l.kind == KIND_MECH_BAR && !strchr(l.text, '\n'))
+		{
+			const char* colon = nullptr;
+			for (const char* p = strstr(l.text, ": "); p; p = strstr(p + 2, ": "))
+				colon = p;
+			int value = -1, full = -1, used = 0;
+			if (colon && colon > l.text && sscanf(colon + 2, "%d / %d%n", &value, &full, &used) == 2 && !colon[2 + used] && value >= 0 && full > 0)
+			{
+				value = Min(value, 1000000);
+				full = Min(full, 1000000);
+				char num[32];
+				snprintf(num, sizeof(num), "%d / %d", value, full);
+				const int labelLen = Min((int)(colon - l.text), 40);
+				const int numLen = (int)strlen(num);
+				memcpy(g.text, l.text, labelLen);
+				g.text[labelLen] = '\n';
+				memcpy(g.text + labelLen + 1, num, numLen + 1);
+				g.style = SEG_BAR;
+				g.value = Clamp((value * 100 + full - 1) / full, 0, 100);
+				n++;
+				continue;
+			}
+		}
+		const char* a = l.text;
+		while (*a == ' ' || *a == '\n')
+			a++;
+		if (!*a)
+			continue;
+		const int len = Min((int)strlen(a), H9ARP_LINE_LEN - 1);
+		memcpy(g.text, a, len);
+		g.text[len] = 0;
+		for (int k = 0; k < len; k++)
+			if (g.text[k] == '\n')
+				g.text[k] = ' ';
+		g.style = SEG_TEXT;
+		n++;
+	}
+	if (n < 2)
+		return 0;
+	out[0].style = SEG_TITLE;
+	out[0].value = 0;
+	memcpy(out[0].text, "MECH", 5);
+	return n;
+}
+
 // The lines of a HUD as segments to lay out: the switch of each kind of line applied (to the first HUD, whose lines they are),
 // a line split at its line breaks, the first line of the second and third HUD a heading as the first HUD's title is, every blank
 // line a gap, and no gap at the ends or twice in a row. A need is a row with a bar, and when it opens the second or third HUD the
@@ -599,6 +672,8 @@ int Collect(int hud, Seg* out, int max)
 	const HudSlot& s = s_Huds[hud];
 	if (hud == H9ARP_WANTED)
 		return CollectWanted(s, out, max);
+	if (hud == H9ARP_MECH)
+		return CollectMech(s, out, max);
 	const bool headed = hud != 0 && hud != H9ARP_NOTICE; // the second and third HUD: the first line is a heading
 	if (headed && s.hasNeed && !On(s_cvNeeds))
 		return 0;
@@ -762,7 +837,8 @@ enum
 	ROW_CONT, // the second and later rows of a long text, drawn whole
 	ROW_NEED, // a need: the label, a bar and the number
 	ROW_ALERT, // a warning, in red; the later rows of a long one too
-	ROW_WANTED // a faction's bounty: two rows high
+	ROW_WANTED, // a faction's bounty: two rows high
+	ROW_BAR     // a mech's bar: the label, a bar and the numbers, as a need's row
 };
 
 // One HUD on H9's art: the tsm_panel art for a HUD, the tsm_banner art for the notice, the text in the textscheme's fonts (the
@@ -776,7 +852,8 @@ class CH9ArpHudPanel : public CH9Surface
 public:
 	explicit CH9ArpHudPanel(bool notice)
 		: m_bPlaque(false), m_bLabelCut(false), m_iPRows(0), m_iLabelW(0), m_iGap(0), m_iPad(0), m_bNotice(notice), m_pFont(nullptr), m_iRowTall(16), m_iRows(0),
-		  m_iNeedLabelW(0), m_iNeedNumW(0), m_iNeedGap(0), m_iNeedBar(0), m_bRolled(false), m_bButton(false), m_bRollHot(false), m_iFullTall(0)
+		  m_iNeedLabelW(0), m_iNeedNumW(0), m_iNeedGap(0), m_iNeedBar(0), m_bRolled(false), m_bButton(false), m_bRollHot(false), m_bCloseHot(false),
+		  m_iFullTall(0)
 	{
 		m_bPlainBox = !notice; // the art missing: a dark box behind a HUD, nothing but a shadow behind a notice
 		memset(m_Rows, 0, sizeof(m_Rows));
@@ -784,25 +861,42 @@ public:
 	}
 
 	// Lays the segments out and sizes the panel; false when nothing is left to show. stickyWide is the widest the panel has been (in this
-	// size). shrunk lays it out in the smaller size of the weapon select (SHRINK_FONT_STEP, SHRINK_ART). button: it has the "^" at the right
-	// of its first row (h9_minimize.h); rolled: rolled up, it is its title row alone (h9min::RolledRows), as wide as it is rolled down.
+	// size). shrunk lays it out in the smaller size of the weapon select (SHRINK_FONT_STEP, SHRINK_ART). button: it has the "^" and the "X"
+	// at the right of its first row (h9_minimize.h); rolled: rolled up, it is its title row alone (h9min::RolledRows), as wide as it is
+	// rolled down.
 	bool Setup(const Seg* segs, int count, int& stickyWide, bool shrunk, bool rolled, bool button);
 
-	// Its "^" (a "V" while it is rolled down), in its own pixels; false while it has none
-	bool RollBox(int& x0, int& y0, int& x1, int& y1)
+	// Its "X" at the right of the first row, in its own pixels; false while it has none
+	bool CloseBox(int& x0, int& y0, int& x1, int& y1)
 	{
 		if (!m_bButton || m_bPlaque || m_bNotice || m_iRows <= 0)
 			return false;
 		int cx0, cy0, cx1, cy1;
 		ContentBox(cx0, cy0, cx1, cy1);
-		const int side = Max(8, m_iRowTall - 2);
+		const int side = BoxSide();
 		x1 = cx1;
 		x0 = x1 - side;
 		y0 = cy0 + (m_iRowTall - side) / 2;
 		y1 = y0 + side;
 		return true;
 	}
+
+	// Its "^" (a "V" while it is rolled down), left of the "X" with the gap the ARP windows have between their "_" and their X
+	// (h9min::ChromeBox); false while it has none
+	bool RollBox(int& x0, int& y0, int& x1, int& y1)
+	{
+		int ex0, ey0, ex1, ey1;
+		if (!CloseBox(ex0, ey0, ex1, ey1))
+			return false;
+		const h9min::Rect r = h9min::ChromeBox({ex0, ey0, ex1 - ex0, ey1 - ey0}, 1, BoxGap());
+		x0 = r.x;
+		y0 = r.y;
+		x1 = r.x + r.w;
+		y1 = r.y + r.h;
+		return true;
+	}
 	void SetRollHot(bool hot) { m_bRollHot = hot; }
+	void SetCloseHot(bool hot) { m_bCloseHot = hot; }
 
 	// Lays a plaque out: a plate of a fixed width, the rows its model gives. False when nothing is left to show. Setup() and this are the two ways the panel is laid out;
 	// the one that ran last is what paint() draws.
@@ -860,6 +954,21 @@ private:
 
 	// the width a need row asks for
 	int NeedWide() const { return m_iNeedLabelW + m_iNeedGap + m_iNeedBar + m_iNeedGap + m_iNeedNumW; }
+
+	// the "^" and the "X": a box's side, the gap between the two, and what the first row needs after its text for both
+	int BoxSide() const { return Max(8, m_iRowTall - 2); }
+	int BoxGap() const { return Max(2, BoxSide() / 4); }
+	int BoxesWide() const { return m_iRowTall / 2 + BoxSide() * 2 + BoxGap(); }
+
+	// a framed box of the title row, as a menu's is, brighter under the mouse
+	void TitleBox(int x0, int y0, int x1, int y1, bool hot, int line)
+	{
+		Box(x0, y0, x1, y1, RAIL_R, RAIL_G, RAIL_B, hot ? 110 : 40);
+		Box(x0, y0, x1, y0 + line, LIT_R, LIT_G, LIT_B, 220);
+		Box(x0, y1 - line, x1, y1, LIT_R, LIT_G, LIT_B, 220);
+		Box(x0, y0, x0 + line, y1, LIT_R, LIT_G, LIT_B, 220);
+		Box(x1 - line, y0, x1, y1, LIT_R, LIT_G, LIT_B, 220);
+	}
 
 	// A plaque's rows: the heading's lines, a field's lines (its label on the first; a badge is drawn round the lines of the value), the hint's lines, and gaps.
 	struct PRow
@@ -951,8 +1060,9 @@ private:
 	int m_iNeedBar;
 	Row m_Rows[H9ARP_MAX_ROWS];
 	bool m_bRolled;  // laid out rolled up
-	bool m_bButton;  // with its "^"
-	bool m_bRollHot; // the mouse is on it
+	bool m_bButton;  // with its "^" and its "X"
+	bool m_bRollHot; // the mouse is on the "^"
+	bool m_bCloseHot; // the mouse is on the "X"
 	int m_iFullTall; // its height rolled down (what its art is drawn at while it is rolled up)
 };
 
@@ -1046,7 +1156,8 @@ void CH9ArpHudPanel::BuildRows(const Seg* segs, int count, int availW)
 
 	// The need rows' columns: the widest label (no more than NEED_LABEL_PERCENT of the room), the number at its widest, and the bar in
 	// what is left, between its least and most.
-	int labelW = 0;
+	// A mech's bar row takes the same columns, its label and its numbers ("640 / 800") among theirs.
+	int labelW = 0, numW = 0;
 	bool needs = false;
 	for (int i = 0; i < count; i++)
 	{
@@ -1054,10 +1165,22 @@ void CH9ArpHudPanel::BuildRows(const Seg* segs, int count, int availW)
 		{
 			needs = true;
 			labelW = Max(labelW, TextWide(m_pFont, segs[i].text));
+			numW = Max(numW, TextWide(m_pFont, "100%"));
+		}
+		else if (segs[i].style == SEG_BAR)
+		{
+			char label[H9ARP_LINE_LEN];
+			const char* nl = strchr(segs[i].text, '\n');
+			const int ll = nl ? Min((int)(nl - segs[i].text), H9ARP_LINE_LEN - 1) : 0;
+			memcpy(label, segs[i].text, ll);
+			label[ll] = 0;
+			needs = true;
+			labelW = Max(labelW, TextWide(m_pFont, label));
+			numW = Max(numW, TextWide(m_pFont, nl ? nl + 1 : ""));
 		}
 	}
 	m_iNeedLabelW = Min(labelW, availW * NEED_LABEL_PERCENT / 100);
-	m_iNeedNumW = needs ? TextWide(m_pFont, "100%") : 0;
+	m_iNeedNumW = numW;
 	m_iNeedGap = needs ? Max(NEED_GAP_MIN, m_iRowTall / 2) : 0;
 	m_iNeedBar = needs ? Clamp(availW - m_iNeedLabelW - m_iNeedNumW - 2 * m_iNeedGap, Max(NEED_BAR_MIN_PX, m_iRowTall * NEED_BAR_MIN_ROWS),
 							   Max(NEED_BAR_MAX_PX, m_iRowTall * NEED_BAR_MAX_ROWS))
@@ -1081,6 +1204,19 @@ void CH9ArpHudPanel::BuildRows(const Seg* segs, int count, int availW)
 		else if (segs[i].style == SEG_WANTED)
 		{
 			AddRow(ROW_WANTED, segs[i].text, (int)strlen(segs[i].text), segs[i].value);
+		}
+		else if (segs[i].style == SEG_BAR)
+		{
+			// the label cut to its column, then the line break and the numbers
+			const char* nl = strchr(segs[i].text, '\n');
+			char row[H9ARP_LINE_LEN];
+			int len = nl ? Min((int)(nl - segs[i].text), 40) : 0;
+			memcpy(row, segs[i].text, len);
+			row[len] = 0;
+			while (len > 1 && TextWide(m_pFont, row) > m_iNeedLabelW)
+				row[--len] = 0;
+			snprintf(row + len, sizeof(row) - len, "\n%s", nl ? nl + 1 : "");
+			AddRow(ROW_BAR, row, (int)strlen(row), segs[i].value);
 		}
 		else if (segs[i].style == SEG_TITLE && segs[i].value)
 		{
@@ -1142,16 +1278,17 @@ bool CH9ArpHudPanel::Setup(const Seg* segs, int count, int& stickyWide, bool shr
 		return false;
 
 	// In steps of 16 px of width, and no narrower than it has been, so the HUDs of every length and number make few sizes of art
-	// (the art keeps one bitmap for each size, for good); in steps of 8 of height. The "^" stands at the right of the first row.
+	// (the art keeps one bitmap for each size, for good); in steps of 8 of height. The "^" and the "X" stand at the right of the first row,
+	// after its text.
 	int widest = 0;
 	for (int i = 0; i < m_iRows; i++)
 	{
-		if (m_Rows[i].style == ROW_NEED)
+		if (m_Rows[i].style == ROW_NEED || m_Rows[i].style == ROW_BAR)
 			widest = Max(widest, NeedWide());
 		else if (m_Rows[i].style == ROW_WANTED)
 			widest = Max(widest, Min(WantedWide(m_Rows[i]), availW));
 		else if (m_Rows[i].style != ROW_GAP)
-			widest = Max(widest, TextWide(m_pFont, m_Rows[i].text) + (i == 0 && m_bButton ? m_iRowTall / 2 + Max(8, m_iRowTall - 2) : 0));
+			widest = Max(widest, TextWide(m_pFont, m_Rows[i].text) + (i == 0 && m_bButton ? BoxesWide() : 0));
 	}
 	// the height of rows that tall: at least the art's corners, in steps of 8
 	auto tallFor = [&](int rowsTall) {
@@ -1513,16 +1650,24 @@ void CH9ArpHudPanel::paint()
 	const int fontTall = H9FontTall(m_pFont);
 	const int line = Max(1, m_iRowTall / 14);
 
-	// the "^" at the right of the first row, framed as a menu's is, brighter under the mouse: a triangle that shows how the panel is, its
-	// point down while it is rolled down and up while it is rolled up, as the fonts have no caret
+	// the "^" and the "X" at the right of the first row, framed as a menu's are, brighter under the mouse. The "^" is a triangle that shows
+	// how the panel is, its point down while it is rolled down and up while it is rolled up, as the fonts have no caret; the "X" two
+	// diagonals of small squares.
 	int bx0, by0, bx1, by1;
+	if (CloseBox(bx0, by0, bx1, by1))
+	{
+		TitleBox(bx0, by0, bx1, by1, m_bCloseHot, line);
+		const int side = Min(bx1 - bx0, by1 - by0), arm = Max(3, side / 2), dot = Max(1, side / 10);
+		const int ax = (bx0 + bx1 - arm) / 2, ay = (by0 + by1 - arm) / 2;
+		for (int k = 0; k < arm; k++)
+		{
+			Box(ax + k, ay + k, ax + k + dot + 1, ay + k + dot + 1, tr, tg, tb, 255);
+			Box(ax + arm - 1 - k - dot, ay + k, ax + arm - k, ay + k + dot + 1, tr, tg, tb, 255);
+		}
+	}
 	if (RollBox(bx0, by0, bx1, by1))
 	{
-		Box(bx0, by0, bx1, by1, RAIL_R, RAIL_G, RAIL_B, m_bRollHot ? 110 : 40);
-		Box(bx0, by0, bx1, by0 + line, LIT_R, LIT_G, LIT_B, 220);
-		Box(bx0, by1 - line, bx1, by1, LIT_R, LIT_G, LIT_B, 220);
-		Box(bx0, by0, bx0 + line, by1, LIT_R, LIT_G, LIT_B, 220);
-		Box(bx1 - line, by0, bx1, by1, LIT_R, LIT_G, LIT_B, 220);
+		TitleBox(bx0, by0, bx1, by1, m_bRollHot, line);
 		const int side = Min(bx1 - bx0, by1 - by0), tw = Max(3, side / 2), th = tw / 2 + 1;
 		const int cx = (bx0 + bx1) / 2, top = (by0 + by1 - th) / 2;
 		for (int row = 0; row < th; row++)
@@ -1569,6 +1714,37 @@ void CH9ArpHudPanel::paint()
 		else if (r.style == ROW_WANTED)
 		{
 			PaintWanted(r, x0, x1, y);
+		}
+		else if (r.style == ROW_BAR)
+		{
+			// "Health  [#######-----]  640 / 800": the bar on a dark track, filled to the value, green above MECH_OK, yellow, red under
+			// MECH_LOW; the numbers at the right, red under MECH_LOW
+			char label[H9ARP_LINE_LEN];
+			const char* nl = strchr(r.text, '\n');
+			const int ll = nl ? (int)(nl - r.text) : (int)strlen(r.text);
+			memcpy(label, r.text, ll);
+			label[ll] = 0;
+			const char* num = nl ? nl + 1 : "";
+			const int bx0 = x0 + m_iNeedLabelW + m_iNeedGap;
+			const int bx1 = x1 - m_iNeedNumW - m_iNeedGap;
+			const int bh = Max(NEED_BAR_TALL_MIN, fontTall * NEED_BAR_TALL_PERCENT / 100);
+			const int by0 = y + (m_iRowTall - bh) / 2;
+			const int by1 = by0 + bh;
+			const bool low = r.value < MECH_LOW;
+			const int cr = r.value > MECH_OK ? OK_R : (low ? BAD_R : MID_R);
+			const int cg = r.value > MECH_OK ? OK_G : (low ? BAD_G : MID_G);
+			const int cb = r.value > MECH_OK ? OK_B : (low ? BAD_B : MID_B);
+
+			Text(m_pFont, x0, ty, label, DET_R, DET_G, DET_B);
+			Box(bx0, by0, bx1, by1, 0, 0, 0, TRACK_ALPHA);
+			const int fill = bx0 + (bx1 - bx0) * r.value / 100;
+			if (fill > bx0)
+				Box(bx0, by0, fill, by1, cr, cg, cb, 255);
+			Frame(bx0, by0, bx1, by1, RAIL_R, RAIL_G, RAIL_B, 255);
+			if (low)
+				Text(m_pFont, x1 - TextWide(m_pFont, num), ty, num, BAD_R, BAD_G, BAD_B);
+			else
+				Text(m_pFont, x1 - TextWide(m_pFont, num), ty, num, tr, tg, tb);
 		}
 		else if (r.style == ROW_NEED)
 		{
@@ -1691,28 +1867,36 @@ void ReadText(char* out, int size)
 	out[o] = 0;
 }
 
-// The second HUD's wanted lines go into the panel of their own, and the rest stays
+// The second HUD's wanted lines and mech lines go into the panels of their own, and the rest stays
 void SplitWanted()
 {
 	HudSlot& s = s_Huds[1];
 	HudSlot& w = s_Huds[H9ARP_WANTED];
+	HudSlot& m = s_Huds[H9ARP_MECH];
 	int keep = 0;
 	w.count = 0;
+	m.count = 0;
 	for (int i = 0; i < s.count; i++)
 	{
 		if (s.lines[i].kind >= KIND_WANTED_MSR && s.lines[i].kind <= KIND_WANTED_FAC)
 			w.lines[w.count++] = s.lines[i];
+		else if (s.lines[i].kind == KIND_MECH_HEAD || s.lines[i].kind == KIND_MECH_BAR)
+			m.lines[m.count++] = s.lines[i];
 		else if (keep++ != i)
 			s.lines[keep - 1] = s.lines[i];
 	}
 	s.count = keep;
 	s.have = keep > 0;
-	w.have = w.count > 0;
-	w.x = s.x;
-	w.y = s.y;
-	w.at = s.at;
-	w.msgs += w.have ? 1 : 0;
-	w.dirty = true;
+	HudSlot* const own[2] = {&w, &m};
+	for (HudSlot* o : own)
+	{
+		o->have = o->count > 0;
+		o->x = s.x;
+		o->y = s.y;
+		o->at = s.at;
+		o->msgs += o->have ? 1 : 0;
+		o->dirty = true;
+	}
 }
 
 void OpContent(float now)
@@ -1824,7 +2008,10 @@ int __MsgFunc_H9ArpHud(const char* pszName, int iSize, void* pbuf)
 			s_Huds[hud].have = false;
 			s_Huds[hud].building = false;
 			if (hud == 1)
+			{
 				s_Huds[H9ARP_WANTED].have = false;
+				s_Huds[H9ARP_MECH].have = false;
+			}
 		}
 		break;
 	}
@@ -2026,7 +2213,7 @@ void Frame()
 
 	static Seg segs[MAX_SEGS];
 	int colBottom[3] = {0, 0, 0};
-	static const int kOrder[H9ARP_PANELS] = {0, 1, H9ARP_WANTED, 2, H9ARP_NOTICE}; // a panel stacks under those before it
+	static const int kOrder[H9ARP_PANELS] = {0, 1, H9ARP_WANTED, H9ARP_MECH, 2, H9ARP_NOTICE}; // a panel stacks under those before it
 	for (int o = 0; o < H9ARP_PANELS; o++)
 	{
 		const int i = kOrder[o];
@@ -2068,8 +2255,11 @@ void Frame()
 			why = "dead or spectating (the needs are a living player's)";
 		else if (i == H9ARP_WANTED && TSHud_PlayerPartsHidden())
 			why = "dead or spectating (the bounties are a living player's)";
+		else if (i == H9ARP_MECH && TSHud_PlayerPartsHidden())
+			why = "dead or spectating (the mech is a living pilot's)";
 
-		// Laid out again when what it shows has changed, while it is wanted.
+		// Laid out again when what it shows has changed, while it is wanted; a closed panel too, so it comes back current.
+		const bool button = rollable && i != H9ARP_NOTICE; // its "^" and its "X"
 		if (!why && s.dirty)
 		{
 			if (plq)
@@ -2080,7 +2270,6 @@ void Frame()
 			else
 			{
 				const int n = Collect(i, segs, MAX_SEGS);
-				const bool button = rollable && i != H9ARP_NOTICE;
 				h9min::PanelKey(n > 0 && segs[0].style == SEG_TITLE ? segs[0].text : "", i, s.key, sizeof(s.key));
 				s.rolled = button && H9Min_Remembered(h9min::MARK_HUD, s.key);
 				s.laidOut = n > 0 && p->Setup(segs, n, s.stickyWide[s.shrunk ? 1 : 0], s.shrunk, s.rolled, button);
@@ -2089,6 +2278,8 @@ void Frame()
 		}
 		if (!why && !s.laidOut)
 			why = "every line of it is switched off";
+		if (!why && button && !plq && H9Min_Remembered(h9min::MARK_CLOSED, s.key))
+			why = "closed by its X (h9_hud_reopen brings it back)";
 
 		int px = 0, py = 0, wide = 0, tall = 0;
 		p->getSize(wide, tall);
@@ -2135,16 +2326,20 @@ void Frame()
 				p->setPos(px, py);
 		}
 
-		// its "^" lit under the mouse while a cursor is up
+		// its "^" and its "X" lit under the mouse while a cursor is up
 		int bx0, by0, bx1, by1, mx = 0, my = 0, qx = 0, qy = 0;
-		bool hot = false;
-		if (!why && g_iVisibleMouse && p->RollBox(bx0, by0, bx1, by1))
+		bool hot = false, closeHot = false;
+		if (!why && g_iVisibleMouse)
 		{
 			IN_GetMousePos(&mx, &my);
 			p->getPos(qx, qy);
-			hot = mx >= qx + bx0 && mx < qx + bx1 && my >= qy + by0 && my < qy + by1;
+			if (p->RollBox(bx0, by0, bx1, by1))
+				hot = mx >= qx + bx0 && mx < qx + bx1 && my >= qy + by0 && my < qy + by1;
+			if (p->CloseBox(bx0, by0, bx1, by1))
+				closeHot = mx >= qx + bx0 && mx < qx + bx1 && my >= qy + by0 && my < qy + by1;
 		}
 		p->SetRollHot(hot);
+		p->SetCloseHot(closeHot);
 
 		s.why = why ? why : (s.rolled ? "shown, rolled up" : "shown");
 		if (!shown)
@@ -2204,6 +2399,51 @@ void CmdList()
 	}
 }
 
+// ---- the HUD options (ARP's /menu, ARP_H9Menu: a server runs these by a stuffed command) ----------------------------------
+
+// h9_hud_reopen: every panel closed by its X is shown again
+void CmdReopen()
+{
+	const int n = H9Min_ForgetMark(h9min::MARK_CLOSED);
+	gEngfuncs.Con_Printf("h9_hud_reopen: %d closed HUD panel(s) shown again.\n", n);
+	if (!Enabled())
+		gEngfuncs.Con_Printf("  (the HUD panels are off: cl_h9_arphud or cl_h9_vgui is 0; h9_hud_toggle turns cl_h9_arphud on)\n");
+}
+
+// h9_hud_scale up|down|reset: cl_h9_vgui_scale a tenth bigger or smaller within 0.5 to 2.0, or 1.0
+void CmdScale()
+{
+	const char* how = gEngfuncs.Cmd_Argc() > 1 ? gEngfuncs.Cmd_Argv(1) : "";
+	int dir;
+	if (!strcmp(how, "up"))
+		dir = 1;
+	else if (!strcmp(how, "down"))
+		dir = -1;
+	else if (!strcmp(how, "reset"))
+		dir = 0;
+	else
+	{
+		gEngfuncs.Con_Printf("h9_hud_scale up|down|reset: the H9 panels a tenth bigger or smaller (0.5 to 2.0), or back to 1.0. cl_h9_vgui_scale is %.1f.\n",
+			UserScale());
+		return;
+	}
+	const float now = h9min::HudScaleStep(CVAR_GET_FLOAT("cl_h9_vgui_scale"), dir);
+	char value[16];
+	snprintf(value, sizeof(value), "%.1f", now);
+	gEngfuncs.Cvar_Set("cl_h9_vgui_scale", value);
+	gEngfuncs.Con_Printf("cl_h9_vgui_scale is now %s.\n", value);
+}
+
+// h9_hud_toggle: cl_h9_arphud 1 to 0 (the server's text HUD) and back
+void CmdToggle()
+{
+	const bool on = !On(s_cvMaster);
+	gEngfuncs.Cvar_Set("cl_h9_arphud", on ? "1" : "0");
+	gEngfuncs.Con_Printf("cl_h9_arphud is now %s: %s.\n", on ? "1" : "0", on ? "the HUD as panels" : "the server's text HUD");
+	if (on && !On(s_cvVgui))
+		gEngfuncs.Con_Printf("  (cl_h9_vgui is 0: no H9 panel is drawn until it is 1)\n");
+}
+
 class CHudH9ArpHud : public CHudBase
 {
 public:
@@ -2248,10 +2488,16 @@ bool H9ArpHud_RollClick(int mx, int my)
 		CH9ArpHudPanel* p = s_pPanels[i];
 		HudSlot& s = s_Huds[i];
 		int x0, y0, x1, y1, px = 0, py = 0;
-		if (!p || !p->isVisible() || !s.laidOut || !p->RollBox(x0, y0, x1, y1))
+		if (!p || !p->isVisible() || !s.laidOut)
 			continue;
 		p->getPos(px, py);
-		if (mx < px + x0 || mx >= px + x1 || my < py + y0 || my >= py + y1)
+		if (p->CloseBox(x0, y0, x1, y1) && mx >= px + x0 && mx < px + x1 && my >= py + y0 && my < py + y1)
+		{
+			H9Min_Remember(h9min::MARK_CLOSED, s.key, true);
+			s.dirty = true;
+			return true;
+		}
+		if (!p->RollBox(x0, y0, x1, y1) || mx < px + x0 || mx >= px + x1 || my < py + y0 || my >= py + y1)
 			continue;
 		H9Min_Remember(h9min::MARK_HUD, s.key, !H9Min_Remembered(h9min::MARK_HUD, s.key));
 		s.dirty = true;
@@ -2280,11 +2526,15 @@ void H9ArpHud_Init()
 	s_iWin[0] = H9Win_Add("status", h9win::HUD);
 	s_iWin[1] = H9Win_Add("needs", h9win::HUD);
 	s_iWin[H9ARP_WANTED] = H9Win_Add("wanted", h9win::HUD);
+	s_iWin[H9ARP_MECH] = H9Win_Add("mech", h9win::HUD);
 	s_iWin[2] = H9Win_Add("side", h9win::HUD);
 	s_iWin[H9ARP_NOTICE] = H9Win_Add("notice", h9win::NOTE);
 	ClearAll();
 	gEngfuncs.pfnHookUserMsg("H9ArpHud", __MsgFunc_H9ArpHud);
 	gEngfuncs.pfnAddCommand("cl_h9_arphud_list", CmdList);
+	gEngfuncs.pfnAddCommand("h9_hud_reopen", CmdReopen);
+	gEngfuncs.pfnAddCommand("h9_hud_scale", CmdScale);
+	gEngfuncs.pfnAddCommand("h9_hud_toggle", CmdToggle);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }

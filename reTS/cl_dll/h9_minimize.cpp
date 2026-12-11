@@ -285,7 +285,7 @@ CHudH9MinTabs s_Hud;
 void H9Min_Init()
 {
 	s_cvOn = CVAR_CREATE("cl_h9_minimize", "1", FCVAR_ARCHIVE); // the "_" and "^" on ARP windows and menus, and the tabs of minimized windows (0: none)
-	s_cvMemo = CVAR_CREATE("cl_h9_minimized", "", FCVAR_ARCHIVE); // what is kept rolled up or minimized (h9min::Memo); "": nothing
+	s_cvMemo = CVAR_CREATE("cl_h9_minimized", "", FCVAR_ARCHIVE); // what is kept rolled up, closed or minimized (h9min::Memo); "": nothing
 	gEngfuncs.pfnAddCommand("h9_minimize", CmdMinimize);
 	gEngfuncs.pfnAddCommand("h9_rollup", CmdRollup);
 	gEngfuncs.pfnAddCommand("h9_restore", CmdRestore);
@@ -388,6 +388,15 @@ void H9Min_Remember(char mark, const char* key, bool on)
 		return;
 	s_Memo.Set(mark, key, on);
 	MemoWrite();
+}
+
+int H9Min_ForgetMark(char mark)
+{
+	MemoRead();
+	const int gone = s_Memo.ClearMark(mark);
+	if (gone)
+		MemoWrite();
+	return gone;
 }
 
 void H9Min_Forget()

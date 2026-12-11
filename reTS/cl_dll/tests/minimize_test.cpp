@@ -459,6 +459,39 @@ static void HudPanels()
 	CHECK(back.n == 0);
 	back.Read(nullptr);
 	CHECK(back.n == 0);
+
+	// a panel closed by its X: a mark of its own, apart from its roll-up, and kept the same way
+	Memo cm;
+	CHECK(MemoMark(MARK_CLOSED) && MARK_CLOSED == 'c');
+	CHECK(cm.Set(MARK_CLOSED, "WANTED", true) && cm.Has(MARK_CLOSED, "WANTED") && !cm.Has(MARK_HUD, "WANTED"));
+	CHECK(cm.Set(MARK_HUD, "WANTED", true) && cm.Has(MARK_HUD, "WANTED") && cm.Has(MARK_CLOSED, "WANTED") && cm.n == 2);
+	CHECK(cm.Set(MARK_HUD, "WANTED", false) && cm.Has(MARK_CLOSED, "WANTED") && !cm.Has(MARK_HUD, "WANTED")); // rolled down, still closed
+	CHECK(cm.Set(MARK_HUD, "MECH", true) && cm.Set(MARK_CLOSED, "MECH", true) && cm.Set(MARK_CLOSED, "MECH", false) && cm.Has(MARK_HUD, "MECH") &&
+		  !cm.Has(MARK_CLOSED, "MECH")); // shown again, still rolled up
+	CHECK(cm.Set(MARK_CLOSED, "Needs", true) && cm.Set(MARK_ROLLED, "1/Dock Master", true) && cm.n == 4);
+	char ct[MEMO_TEXT];
+	cm.Write(ct, sizeof(ct));
+	CHECK(!strcmp(ct, "c:WANTED|h:MECH|c:Needs|r:1/Dock Master"));
+	Memo cb;
+	cb.Read(ct);
+	CHECK(cb.n == 4 && cb.Has(MARK_CLOSED, "WANTED") && cb.Has(MARK_HUD, "MECH") && cb.Has(MARK_CLOSED, "Needs") && cb.Has(MARK_ROLLED, "1/Dock Master") &&
+		  !cb.Has(MARK_HUD, "WANTED") && !cb.Has(MARK_CLOSED, "MECH"));
+	char ct2[MEMO_TEXT];
+	cb.Write(ct2, sizeof(ct2));
+	CHECK(!strcmp(ct, ct2));
+	// a typed text with closed panels: what is not an entry is passed over
+	cb.Read("c:Needs|c:|C:WANTED|c|c:<< Havoc 9 Server >>|h:Needs|c:Needs");
+	CHECK(cb.n == 3 && cb.Has(MARK_CLOSED, "Needs") && cb.Has(MARK_CLOSED, "<< Havoc 9 Server >>") && cb.Has(MARK_HUD, "Needs") &&
+		  !cb.Has(MARK_CLOSED, "WANTED"));
+	// h9_hud_reopen: every closed panel forgotten, the rest kept in its order
+	CHECK(cm.ClearMark(MARK_CLOSED) == 2 && cm.n == 2 && !cm.Has(MARK_CLOSED, "WANTED") && !cm.Has(MARK_CLOSED, "Needs") && cm.Has(MARK_HUD, "MECH") &&
+		  cm.Has(MARK_ROLLED, "1/Dock Master"));
+	cm.Write(ct, sizeof(ct));
+	CHECK(!strcmp(ct, "h:MECH|r:1/Dock Master"));
+	CHECK(cm.ClearMark(MARK_CLOSED) == 0 && cm.n == 2);
+	CHECK(cb.ClearMark(MARK_CLOSED) == 2 && cb.n == 1 && cb.Has(MARK_HUD, "Needs"));
+	Memo e;
+	CHECK(e.ClearMark(MARK_CLOSED) == 0 && e.n == 0);
 	// a text with no room writes what fits, entry by entry
 	char small[20];
 	m.Write(small, sizeof(small));
@@ -484,6 +517,36 @@ static void HudPanels()
 	CHECK(back.n == MEMO_MAX);
 }
 
+// ---- h9_hud_scale -----------------------------------------------------------------------------------------------------------------
+
+static bool Near(float a, float b)
+{
+	return a - b < 0.001f && b - a < 0.001f;
+}
+
+static void HudScale()
+{
+	CHECK(Near(HudScaleStep(1.0f, 1), 1.1f));
+	CHECK(Near(HudScaleStep(1.0f, -1), 0.9f));
+	CHECK(Near(HudScaleStep(1.4f, 0), 1.0f) && Near(HudScaleStep(0.5f, 0), 1.0f));
+	// held within 0.5 to 2.0
+	CHECK(Near(HudScaleStep(2.0f, 1), 2.0f) && Near(HudScaleStep(1.95f, 1), 2.0f));
+	CHECK(Near(HudScaleStep(0.5f, -1), 0.5f) && Near(HudScaleStep(0.55f, -1), 0.5f));
+	// a value set by hand snaps to tenths
+	CHECK(Near(HudScaleStep(1.23f, 1), 1.3f) && Near(HudScaleStep(1.27f, -1), 1.2f));
+	// from what the panels are drawn at: 0 or less is 1.0, below 0.5 is 0.5, above 2.0 is 2.0
+	CHECK(Near(HudScaleStep(0.0f, 1), 1.1f) && Near(HudScaleStep(-3.0f, -1), 0.9f));
+	CHECK(Near(HudScaleStep(0.2f, 1), 0.6f) && Near(HudScaleStep(9.0f, -1), 1.9f));
+	// ten steps up from 1.0 reach 2.0, and stay
+	float f = 1.0f;
+	for (int i = 0; i < 12; i++)
+		f = HudScaleStep(f, 1);
+	CHECK(Near(f, 2.0f));
+	for (int i = 0; i < 20; i++)
+		f = HudScaleStep(f, -1);
+	CHECK(Near(f, 0.5f));
+}
+
 int main()
 {
 	Shelving();
@@ -495,6 +558,7 @@ int main()
 	FactionWindows();
 	Inventory();
 	HudPanels();
+	HudScale();
 	printf("%d passed, %d failed\n", s_pass, s_fail);
 	return s_fail ? 1 : 0;
 }
