@@ -2,10 +2,29 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Not yet released (after build 1.72)
------------------------------------
-  2026-12-10  66ff4776  The 1.72 shadow patch as shipped at 16:51 UTC: official presets, the web client build and h9webview.dll
-  2026-12-10  af282bdc  Updater: Update Game relaunches through h9xash_raiselimits.bat (h9xash.bat when it is missing)
+Build 1.73
+----------
+  2026-12-10  75b1232d  The root mirrors as the export writes them: rcbot\waypoints\ts equal to H9XASH's (they were 12-05 copies), and the Wasteland configs
+  2026-12-10  43e80e6b  The 12-10 batch's shared files: arp.cfg and npcs.ini lines, COMMANDS.txt and the other docs, CVARS.md, the official presets, the built plugins, msscript_mm.dll (items 34-37) and client.dll (items 117-118) with their notes
+  2026-12-10  2fea02ae  TSM is kept in step with the git copy: tools\tsm_sync.py (and the Steam install's addons and rcbot), build.bat's mirror check runs it and works under Windows PowerShell again, the deploy refuses to run when TSM differs
+  2026-12-10  b48df50a  Fixes: msscript no longer uses a monster its own spawn removed (a missing script crashed the server), ARP_H9Vault asks ARP_H9Central only while it runs
+  2026-12-10  70924f2e  Central characters: told once when they last left unsafely (arp_h9_central_unsafe_notice, migration 38), the character screen shows the look each wore at logoff, a faction model stays the character's own; arp_h9_pro_anymodel retired: only items change a look
+  2026-12-10  70bced6f  HUD panels: an X beside the roll-up closes one (kept in cl_h9_minimized), HUD options in /menu (h9_hud_reopen, h9_hud_scale, h9_hud_toggle), the mech's own panel, Your mech in /menu, M opens the ARP menu
+  2026-12-10  9b6a957a  A cloaked player is no target of msscript's monsters, mutants, soldiers, hunters or citizens in any mode (msscript_cloak_unseen); the Scanning Device at the Black Market (arp_h9_scan); the cloak's opacity 10 as the Recon's
+  2026-12-10  11457291  Attachments are part of the gun item: kept, shown as icons on its box (sprites\h9_attach.spr) and in its description, 150 credits each on roleplay maps (arp_h9_attach_price)
+  2026-12-10  591d1b26  A pilotable mech: Mech (Republic), Mech (Insurrection) at the recruiters, Mech at the Black Market (ARP_H9Mech, docs\ARP_MECH.txt): E menu, its own health and repair, ammunition kept with the item, special ammo, lasers hit harder, abandoned on a CK, buy-back, safe climb-out on disconnect, the grey mech_bm_bot
+  2026-12-10  5ae9d0f7  commands.cfg from COMMANDS.txt: cl_h9_minimized and h9_windows_reset forgetting it
+  2026-12-10  4944757f  /menu has Weapon attachments (the /attachment menu of the weapon in hand, while h9_attachments is on); official presets with that ARP_H9Menu
+  2026-12-10  89b8b1dd  Rolled-up HUD panels and minimized or rolled-up windows are kept for the next time: cl_h9_minimized, on every server and in later games, until restored or rolled down; h9_windows_reset forgets it (client.dll item 116, e2a3ded2; minimize_test 4034 passed)
+  2026-12-10  0f230518  The masters' copies of today's work: commands.cfg (/stuck, arp_h9_wanted_civil_people), the build's plugin list, arp.cfg and ApolloRP_H9Cfg.inc in the ts mirror, rcbot_mm.dll as shipped, the engine's build line
+  2026-12-10  16cac5f6  Credits: the Master Sword Classic team for msscript's script engine
+  2026-12-10  20357c3f  The disconnect countdown on a loading bar, as /stuck's (ARP_H9Logout, the notice slot logout.beam; a hudmessage for a game without the H9 panels)
+  2026-12-10  3efd793e  ARP HUD panels roll up to the rail under their title (the art's corners held small panels at full height), and the triangle shows how the panel is: down while open, up while rolled up (client.dll item 115, 55217efb)
+  2026-12-10  61a34516  Remove the retired h9_hdtextures.ps1 from the overlay: H9XASH-Updater --hd replaced it (docs\HD_TEXTURES.txt), h9_hdtextures.cmd calls the updater, and the old script still shipped in 1.72
+  2026-12-10  863623e1  dev-key.js: create the key file in one step (wx) instead of a check and a write (CodeQL alert 128, file system race)
+  2026-12-10  76725a6b  Changelog: the 1.72 shadow patch of 2026-12-10
+  2026-12-10  66ff4776  1.72 shadow patch as shipped 2026-12-10 16:51 UTC: official presets (msscript_mm, rcbot_mm, tsx_amxx), the web client build and h9webview.dll
+  2026-12-10  af282bdc  Updater: Update Game relaunches through h9xash_raiselimits.bat (h9xash.bat when it is missing; .sh on Linux); updater ed64a579
   2026-12-10  4a6e3f86  Docs: every cvar in CVARS.md has a description (the internal values in COMMANDS.txt; the index reads _names too); the disconnect countdown on a hosted game
   2026-12-10  3bf88b38  ARP HUD panels roll up to their title row (a drawn triangle at the right of the title; client.dll item 114, 7a0132b1; minimize_test 4012 passed)
   2026-12-10  919246b1  Engine: the disconnect countdown runs on a game the player hosts too (engine-h9-logout.patch; xash.dll bbed56bd)
