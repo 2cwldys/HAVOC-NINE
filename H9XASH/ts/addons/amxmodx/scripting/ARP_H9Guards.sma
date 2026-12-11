@@ -25,8 +25,8 @@
 //
 // WHOM THEY SHOOT (arp_h9_guard_foes, for msscript, every half second: "side:id,id;side:..."): of another side, the other one of the Republic and the Insurrection, a side
 // at war with theirs (ARP_H9Factions' relations), and the side that besieges a town of theirs or whose town they besiege; whoever their side wants on sight (ARP_H9Wanted:
-// H9Law_OnSight for the Republic and the Insurrection, four stars or more for a player-made faction), their own people too; and for GU_ANGRY seconds whoever hurt one of
-// them. Never a cloaked player, nor one who is cuffed or in jail. Bots by their side alone, as the faction turrets do. The monsters they fight by msscript's races.
+// H9Law_OnSight for the Republic and the Insurrection, four stars or more for a player-made faction), their own people too; and for GU_ANGRY seconds whoever of another side hurt one of
+// them (one of their own side who hurts them gets the bounty, not their fire). Never a cloaked player, nor one who is cuffed or in jail. Bots by their side alone, as the faction turrets do. The monsters they fight by msscript's races.
 //
 // A BLOW ON A GUARD (msscript says arp_h9_guard_hurt <side> <attacker>, arp_h9_guard_killed <side> <x> <y> <z> <killer> <hunted>): a bounty with its side as for hurting or killing one
 // of its members (ARP_H9Wanted H9Wanted_GuardBlow).
@@ -612,7 +612,8 @@ bool:foe(side,id)
 		if(ARP_H9_Relation(side,his) == H9_REL_WAR || siege_foes(side,his))
 			return true
 	}
-	if(angry(id,side))
+	// a blow from one of their own side (a stray round, a blast in a fight beside them) makes nobody their foe: only their bounty does, below
+	if(his != side && angry(id,side))
 		return true
 	if(is_user_bot(id))
 		return false
