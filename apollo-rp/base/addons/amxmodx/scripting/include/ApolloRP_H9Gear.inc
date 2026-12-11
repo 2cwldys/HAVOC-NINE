@@ -453,11 +453,35 @@ stock bool:gear_window(id)
 }
 
 // after a CATALOG: the grade and the picture of each gear kind in it
+// a kind made while msscript did not answer has no grade (0); msscript gives every item one (1 and up), so it is asked again as the kind is sent,
+// else the tile shows no grade colour until the item is clicked and its detail brings it
+stock gear_tier_ask(kind)
+{
+	if(g_GearTier[kind] || !gear_server())
+		return
+
+	new key[33],cmd[80],text[256],part[12]
+	ARP_GetItemKey(kind,key,32)
+	if(!gear_key_ok(key))
+		return
+	formatex(cmd,79,"msscript_gear_info ^"%s^"",key)
+	gear_ask(text,255,cmd)
+	if(!text[0])
+		return
+
+	new at = gear_part(text,0,part,11)
+	gear_part(text,at,part,11)
+	g_GearTier[kind] = clamp(str_to_num(part),0,255)
+}
+
 stock gear_send_kinds(id,const kinds[],first,count)
 {
 	new n
 	for(new k = first;k < first + count;k++)
 		n += gear_kind(kinds[k]) ? 1 : 0
+	for(new k = first;k < first + count;k++)
+		if(gear_kind(kinds[k]))
+			gear_tier_ask(kinds[k])
 
 	if(!n || !gear_window(id))
 		return
