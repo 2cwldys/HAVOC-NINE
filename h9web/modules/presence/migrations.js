@@ -1282,4 +1282,13 @@ export const MIGRATIONS = [
       db.exec(`ALTER TABLE arp_containers ADD COLUMN cells TEXT;`);
     },
   },
+  {
+    version: 38,
+    description: "arp: the last session of a character ended unsafely, and the next claim says so (arp.js)",
+    up(db) {
+      // unsafe_exit: 0 no; 1 its last release said it was not left the clean way, or its lease ran out after its server went on without
+      // the player; 2 its server went on without the player on the map it was claimed on and has not let it go yet
+      db.exec(`ALTER TABLE arp_characters ADD COLUMN unsafe_exit INTEGER NOT NULL DEFAULT 0 CHECK (unsafe_exit IN (0, 1, 2));`);
+    },
+  },
 ];

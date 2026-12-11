@@ -19,7 +19,7 @@
 // (a cvar such as arp_h9_models_msr, or a list), the variants' suffixes and labels, and "anyone 1" for a disguise that any faction may wear. Read once, when ARP
 // registers its items (a map load); every uniform is an item of its own, registered with the handler _Uniform.
 //
-// THE RULE: a uniform is worn only while arp_h9_uniforms is 1 and ARP_ForceModel's rule holds (arp_h9_forcemodel 1, team play running, arp_h9_pro_anymodel 0:
+// THE RULE: a uniform is worn only while arp_h9_uniforms is 1 and ARP_ForceModel's rule holds (arp_h9_forcemodel 1, team play running:
 // ARP_H9_UniformRule). Only the members of its faction (ARP_H9_UniformTeam: the team field; his character's faction on an adventure map) may wear it; a uniform marked "anyone" may be worn by
 // a member of any faction while arp_h9_uniforms_disguise is 1, and with that switch 0 it is its faction's alone. One uniform at a time: putting on a second takes
 // the first off.
@@ -718,7 +718,7 @@ bool:uni_can_use(id,u,bool:say)
 	if(!g_HaveForce || !ARP_H9_UniformRule())
 	{
 		if(say)
-			client_print(id,print_chat,"[ARP] Uniforms can be worn only while the faction models are in force (arp_h9_forcemodel 1, arp_h9_pro_anymodel 0).")
+			client_print(id,print_chat,"[ARP] Uniforms can be worn only while the faction models are in force (arp_h9_forcemodel 1).")
 		return false
 	}
 

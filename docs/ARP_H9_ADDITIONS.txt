@@ -508,7 +508,7 @@ CONTENTS
               A faction's recruiter gives it, free, one each. With arp_h9_uniforms_only (plugin 0, arp.cfg 1; 0 = the model comes
               with the job) a member without it on is dressed as a citizen, except on a map with no recruiter of the faction.
      Switch   arp_h9_uniforms (plugin 0, arp.cfg 1; 0 = stock; live) and arp_h9_uniforms_disguise (plugin 0, arp.cfg 1;
-              live). Both need arp_h9_forcemodel 1 and arp_h9_pro_anymodel 0.
+              live). Both need arp_h9_forcemodel 1.
 
 
 6. THE HIVE MAP'S DATA

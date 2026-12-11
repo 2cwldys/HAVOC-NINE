@@ -15,6 +15,11 @@
  *     this server alone, and its money, bank, job, hunger, access and items replace what ARP had loaded.
  *   - ARP's own saves (its timer, a map end, a disconnect: the Player_Save event) send the character to the central
  *     database too; a disconnect sends the last save and ends the lease, so the next server loads exactly that.
+ *   - That release says how he left (clean): the clean way is the logout countdown (ARP_H9Logout calls H9Central_CleanExit
+ *     before it lets him go), the character screen, or an ordinary disconnect where there is no countdown for him; a game
+ *     that went silent (a crash, a lost connection) or a quit that skipped the countdown is not. A kick says nothing. The
+ *     database marks the character, and the next claim says so: with arp_h9_central_unsafe_notice 1 he is told, once, by a
+ *     banner after the one that says he is connected, and a line in the chat.
  *   - The ships (ARP_H9Ships) are central as well. A trade with a ship sends the ship and whoever took part together, in
  *     one commit, a tenth of a second later.
  *   - So are the factions that players make (ARP_H9Factions). What a player changes about one goes in his save (op), the
@@ -131,6 +136,7 @@ new g_spotHere[MAXPL][64]          // where the character in play left this map:
 new g_spotOld[MAXPL][SPOT_OLD][48] // the keys of its places on other maps that have run out
 new g_lastFile[128]
 new g_adv[ADV_MAX + 8], g_advLevel, g_advGold, g_advTitle[41], g_advMap[33], g_advWorn[65], g_advHeld[160]
+new g_advLook[32]                  // the player model the character wore in the world (msscript's "look " line), "" when not known
 new const HEX[] = "0123456789abcdef"
 
 // what of a player goes with the next commit: the character, its adventure part too, and the ships he traded with
@@ -157,6 +163,20 @@ new bool:g_ending
 enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_MAP, SAID_CENTRAL, SAID_REFUSED }
 #define WAIT_KEY 60   // seconds it says "connecting" while h9_presence has no key yet
 new p_notice, g_said[MAXPL], g_waitFrom[MAXPL], p_webnote, bool:g_webSaid[MAXPL]
+new Float:g_saidAt[MAXPL]          // when it said that
+#define CENTRAL_HOLD 8.0           // seconds the banner "CONNECTED TO THE CENTRAL DATABASE" stays
+
+// how he leaves the server, for his release's clean (h9web arp.js, the lease)
+enum { EXIT_UNSAID = 0, EXIT_CLEAN, EXIT_UNSAFE }
+#define CLEAN_SECONDS 20.0         // a clean leave another plugin announced (H9Central_CleanExit) counts this long
+#define SILENT_SECONDS 10.0        // a leave this long after his game's last move is a timeout: it crashed or lost the connection
+#define COUNT_TASK 48400
+new Float:g_cleanAt[MAXPL]         // when another plugin said he leaves the clean way now, 0.0: it did not
+new Float:g_moveAt[MAXPL]          // when his game last sent a move (FM_CmdStart)
+new bool:g_noCountdown[MAXPL]      // his game has no logout countdown (no cvar _h9_logout_wait): a disconnect is all it has
+new g_exit[MAXPL]                  // how he left, read as he disconnects
+new p_unsafe                       // arp_h9_central_unsafe_notice
+new bool:g_unsafe[MAXPL], Float:g_unsafeAt[MAXPL]   // the claim said his character's last session ended unsafely: he is to be told, then
 new g_hereAt, g_hereTries          // the list of this server's ships was asked for
 new bool:g_checking                // because a commit was refused for a ship
 new g_shipGuns[12289]
@@ -197,6 +217,9 @@ public plugin_init()
 	register_menucmd(register_menuid("ARP_H9Central_Screen"), 1023, "ScreenPick")
 	register_clcmd("arp_h9_charname", "CmdName")
 	p_leave = register_cvar("arp_h9_central_leavetime", "30")
+	p_unsafe = register_cvar("arp_h9_central_unsafe_notice", "0")
+	if (g_use)
+		register_forward(FM_CmdStart, "FwCmdStart")
 	ARP_RegisterChat("/characters", "CmdScreen", "- your central characters")
 	register_srvcmd("arp_h9_central_status", "CmdStatus")
 	register_srvcmd("arp_h9_central_pick", "SrvPick")
@@ -297,7 +320,10 @@ public ARP_Event(name[], data[], len)
 		if (id >= 1 && id < MAXPL && g_state[id] == ST_LOADED)
 		{
 			if (len > 1 && data[1] != 0)
+			{
+				g_exit[id] = exit_kind(id)   // before the commit, which runs the server's commands
 				commit(id, true)
+			}
 			else
 				want(id, g_ms[id] && g_advKeep[id] ? W_SAVE | W_ADV : W_SAVE)
 		}
@@ -319,6 +345,70 @@ public client_disconnected(id)
 		g_state[id] = ST_NONE
 	g_naming[id] = false
 	remove_task(id)
+	if (id < MAXPL)
+	{
+		remove_task(id + COUNT_TASK)
+		g_cleanAt[id] = 0.0
+		g_unsafe[id] = false
+	}
+}
+
+// ---- how he leaves -------------------------------------------------------------------------------------------------
+
+// Another plugin disconnects him the clean way now (ARP_H9Logout, once its countdown is over): his release says so (callfunc)
+public H9Central_CleanExit(id)
+{
+	if (id >= 1 && id < MAXPL)
+		g_cleanAt[id] = get_gametime()
+}
+
+public FwCmdStart(id)
+{
+	if (id >= 1 && id < MAXPL)
+		g_moveAt[id] = get_gametime()
+	return FMRES_IGNORED
+}
+
+// How he leaves the server, read as he disconnects: EXIT_CLEAN by the logout countdown (H9Central_CleanExit), or by an ordinary
+// disconnect where there is no countdown for him; EXIT_UNSAFE when his game went silent (a crash, a lost connection: the timeout)
+// or he left without the countdown (quit, disconnect typed, another server joined); EXIT_UNSAID for a kick (an admin's, h9_presence's),
+// which is not his doing, and for a leave the server makes for its own reasons. On Xash3D AMX Mod X gets no reason for a leave
+// (client_disconnected's drop is false and its message empty for every one), so the command the engine runs as it drops him says
+// it: "disconnect" (the H9 game's own) or "dropclient" from his game, "kick", "banid" or "addip" from the server.
+exit_kind(id)
+{
+	new Float:now = get_gametime()
+	if (g_cleanAt[id] > 0.0 && now - g_cleanAt[id] <= CLEAN_SECONDS)
+		return EXIT_CLEAN
+	if (g_moveAt[id] > 0.0 && now - g_moveAt[id] >= SILENT_SECONDS)
+		return EXIT_UNSAFE
+	new cmd[16]
+	read_argv(0, cmd, charsmax(cmd))
+	if (equali(cmd, "disconnect") || equali(cmd, "dropclient"))
+		return countdown(id) ? EXIT_UNSAFE : EXIT_CLEAN
+	return EXIT_UNSAID
+}
+
+// Whether he could have left by the logout countdown here: ARP_H9Logout runs with arp_h9_logout_wait above 0, and his game has the countdown
+bool:countdown(id)
+{
+	if (g_noCountdown[id] || !runs("ARP_H9Logout.amxx"))
+		return false
+	new p = get_cvar_pointer("arp_h9_logout_wait")
+	return p != 0 && get_pcvar_num(p) > 0
+}
+
+public AskCountdown(task)
+{
+	new id = task - COUNT_TASK
+	if (is_user_connected(id) && !is_user_bot(id))
+		query_client_cvar(id, "_h9_logout_wait", "GotCountdown")
+}
+
+public GotCountdown(id, const cvar[], const value[])
+{
+	if (id >= 1 && id < MAXPL)
+		g_noCountdown[id] = equal(value, "Bad CVAR request") != 0
 }
 
 // ---- the character's key in this server's own database ----------------------------------------------------------------
@@ -374,6 +464,14 @@ public client_putinserver(id)
 		g_asked[id] = false
 		g_slots[id] = 0
 		remove_task(id)
+		g_cleanAt[id] = 0.0
+		g_moveAt[id] = get_gametime()
+		g_noCountdown[id] = false
+		g_unsafe[id] = false
+		g_unsafeAt[id] = 0.0
+		remove_task(id + COUNT_TASK)
+		if (g_use && !is_user_bot(id))
+			set_task(5.0, "AskCountdown", id + COUNT_TASK)
 	}
 }
 
@@ -407,6 +505,19 @@ tell(id, const text[], any:...)
 		clean(line)
 		server_cmd("msscript_central_note %d ^"%s^"", id, line)
 	}
+}
+
+// A player model's name (models/player/<name>/<name>.mdl), as msscript's character screen takes it: 1 to 31 letters, digits, - and _.
+// Anything else is no model: emptied
+look_clean(text[])
+{
+	new len = strlen(text)
+	if (len > 31)
+		len = 0
+	for (new i = 0; i < len; i++)
+		if (!isalnum(text[i]) && text[i] != '-' && text[i] != '_')
+			len = 0
+	text[len] = 0
 }
 
 // A text safe inside a server command's quotes
@@ -817,8 +928,20 @@ buried(id)
 	tell(id, "Your character is gone for good. Make a new one, or go on with another of yours.")
 	unload(id)
 	homes_free(member)
+	mechs_abandon(member)
 	g_renewNow = true   // its ships are to be claimed now
 	left(id)
+}
+
+// The mechs of a character that is dead are abandoned: no owner, no side, anybody's to climb in and to claim by packing it (ARP_H9Mech)
+mechs_abandon(const member[])
+{
+	if (callfunc_begin("H9Mech_OwnerGone", "ARP_H9Mech.amxx") != 1)
+		return
+	new key[36]
+	formatex(key, charsmax(key), "%s%s", KEY, member)
+	callfunc_push_str(key, false)
+	callfunc_end()
 }
 
 // The homes of a character that is dead go back on sale. What is in their containers stays there
@@ -958,7 +1081,7 @@ bool:ms_begin(id, const account[])
 // One of them, as the list of characters has it
 ms_slot(id, slot, EzJSON:c)
 {
-	new name[33], title[64], text[48], map[33], worn[65], held[160], gender[8], where[48], level = 0
+	new name[33], title[64], text[48], map[33], worn[65], held[160], gender[8], where[48], look[40], level = 0
 	copy(name, charsmax(name), g_names[id][slot - 1])
 	copy(where, charsmax(where), g_where[id][slot - 1])
 	ezjson_object_get_string(c, "gender", gender, charsmax(gender))
@@ -970,6 +1093,8 @@ ms_slot(id, slot, EzJSON:c)
 		ezjson_object_get_string(a, "map", map, charsmax(map))
 		ezjson_object_get_string(a, "worn", worn, charsmax(worn))
 		ezjson_object_get_string(a, "held", held, charsmax(held))
+		if (ezjson_object_has_value(a, "look", EzJSONString))
+			ezjson_object_get_string(a, "look", look, charsmax(look))
 		ezjson_free(a)
 	}
 	formatex(title, charsmax(title), "%s%s%d credits", text, text[0] ? ", " : "", g_money[id][slot - 1] + g_bankm[id][slot - 1])
@@ -979,7 +1104,8 @@ ms_slot(id, slot, EzJSON:c)
 	clean(worn)
 	clean(held)
 	clean(where)
-	server_cmd("msscript_central_slot %d %d %d %d ^"%s^" ^"%s^" ^"%s^" ^"%s^" ^"%s^" ^"%s^"", id, slot, level, equal(gender, "female") ? 1 : 0, name, title, map, where, worn, held)
+	look_clean(look)
+	server_cmd("msscript_central_slot %d %d %d %d ^"%s^" ^"%s^" ^"%s^" ^"%s^" ^"%s^" ^"%s^" ^"%s^"", id, slot, level, equal(gender, "female") ? 1 : 0, name, title, map, where, worn, held, look)
 }
 
 // The character claimed, with its adventure part, to msscript. A part that does not get there whole stays in the database as it is.
@@ -1054,6 +1180,7 @@ bool:adv_read(id)
 	if (!f)
 		return false
 	g_adv[0] = 0
+	g_advLook[0] = 0
 	for (new n = 0; !feof(f); n++)
 	{
 		line[0] = 0
@@ -1082,6 +1209,16 @@ bool:adv_read(id)
 		else if (equal(line, "end"))
 		{
 			whole = at > 0
+			// after the file: "look " and the player model the character wore
+			line[0] = 0
+			if (!feof(f))
+				fgets(f, line, charsmax(line))
+			trim(line)
+			if (equal(line, "look ", 5))
+			{
+				copy(g_advLook, charsmax(g_advLook), line[5])
+				look_clean(g_advLook)
+			}
 			break
 		}
 		else
@@ -1114,6 +1251,8 @@ app_adventure()
 	app_str(g_advWorn)
 	app_raw(",^"held^":")
 	app_str(g_advHeld)
+	app_raw(",^"look^":")
+	app_str(g_advLook)
 	app_raw("}")
 }
 
@@ -2439,7 +2578,13 @@ bool:put_save(id, bool:adventure, bool:release, number, &n, limit)
 	app_num(g_slot[id])
 	app_raw(",")
 	if (release)
+	{
 		app_raw("^"release^":true,")
+		// how he left: the character screen is the clean way; a map's end says nothing
+		new how = g_leaving == 2 ? EXIT_CLEAN : g_leaving == 1 ? g_exit[id] : EXIT_UNSAID
+		if (how != EXIT_UNSAID)
+			app_raw(how == EXIT_CLEAN ? "^"clean^":true," : "^"clean^":false,")
+	}
 	if (g_dead[id])
 	{
 		app_raw("^"dead^":")
@@ -4746,6 +4891,12 @@ answer_for(id, what, code, const err[], EzJSON:root)
 			new member[24]
 			if (code == 200)
 				ezjson_object_get_string(root, "member", member, charsmax(member))
+			// told once, also when this answer is not the one that loads him (char_central claims again)
+			if (code == 200 && ezjson_object_has_value(root, "unsafeExit", EzJSONBoolean) && ezjson_object_get_bool(root, "unsafeExit"))
+			{
+				g_unsafe[id] = true
+				g_unsafeAt[id] = 0.0
+			}
 			if (code == 200 && !char_central(id, member))
 			{
 				aboard_read(id, root)
@@ -4869,12 +5020,13 @@ Notices()
 		if (where == g_said[id])
 			continue
 		g_said[id] = where
+		g_saidAt[id] = get_gametime()
 		switch (where)
 		{
 			case SAID_WAIT: notice(id, "CONNECTING TO THE CENTRAL DATABASE", float(WAIT_KEY), 225, 225, 255)
 			case SAID_LOCAL: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis character is kept on this server only", 10.0, 255, 200, 120)
 			case SAID_MAP: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis map isn't on the central list: this character is kept on this server only", 10.0, 255, 200, 120)
-			case SAID_CENTRAL: notice(id, "CONNECTED TO THE CENTRAL DATABASE^nThis character is the same on every HAVOC 9 server", 8.0, 130, 235, 160)
+			case SAID_CENTRAL: notice(id, "CONNECTED TO THE CENTRAL DATABASE^nThis character is the same on every HAVOC 9 server", CENTRAL_HOLD, 130, 235, 160)
 			case SAID_REFUSED: notice(id, "CONNECTION TO THE CENTRAL DATABASE LOST^nYour character is not being saved right now", 15.0, 255, 110, 100)
 		}
 	}
@@ -4906,6 +5058,34 @@ WebNotices()
 notice(id, const text[], Float:hold, r, g, b)
 	h9vgui_notice(id, "central", H9V_NOTICE_BANNER, text, hold, 0.8, r, g, b, -1.0, 0.04)
 
+// The claim said that the last session of the character he plays now ended unsafely (h9web arp.js, unsafeExit): once he is in the world,
+// a banner after the one that says he is connected (in the same place, once that one's time is up), and a line in the chat.
+// arp_h9_central_unsafe_notice 0 (the plugin's own default): nobody is told.
+UnsafeNotices()
+{
+	new Float:now = get_gametime(), bool:on = get_pcvar_num(p_unsafe) != 0, bool:first = get_pcvar_num(p_notice) != 0
+	for (new id = 1; id < MAXPL; id++)
+	{
+		if (!g_unsafe[id])
+			continue
+		if (!on || !is_user_connected(id))
+		{
+			g_unsafe[id] = false
+			continue
+		}
+		if (g_state[id] != ST_LOADED || !is_user_alive(id) || (first && g_said[id] != SAID_CENTRAL && g_said[id] != SAID_REFUSED))
+			continue
+		if (g_unsafeAt[id] == 0.0)
+			g_unsafeAt[id] = first ? floatmax(now, g_saidAt[id] + CENTRAL_HOLD) : now
+		if (now < g_unsafeAt[id])
+			continue
+		g_unsafe[id] = false
+		g_unsafeAt[id] = 0.0
+		notice(id, "YOU LEFT UNSAFELY LAST TIME^nUse Disconnect and wait out the countdown: quitting the game or crashing can lose or bug your character", 12.0, 255, 120, 60)
+		client_print(id, print_chat, "[HAVOC 9] You left unsafely last time. Use Disconnect and wait out the countdown: quitting the game or crashing can lose or bug your character.")
+	}
+}
+
 public Enforce()
 {
 	if (get_gametime() > 15.0)
@@ -4913,6 +5093,7 @@ public Enforce()
 	ms_tell_mode()
 	map_close_look()
 	Notices()
+	UnsafeNotices()
 	WebNotices()
 	if (!central_on())
 		return

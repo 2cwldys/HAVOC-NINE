@@ -1,7 +1,8 @@
 // arpships.js -- the ships of HAVOC 9's central roleplay store (arp.js), the same on every server, and the commit: several
 // characters and ships saved in one step. docs\ARP_CENTRAL.txt is the guide.
 //
-//   POST /api/presence/arp/commit         { seq, saves: [{ id, slot, ...a save's fields, release, seen, op, dead }], ships: [ship] }
+//   POST /api/presence/arp/commit         { seq, saves: [{ id, slot, ...a save's fields, release, clean, seen, op, dead }], ships: [ship] }
+//                                                             clean: with release, how the player left (arp.js, the lease)
 //                                                             seen and op: a change to a faction (arpfactions.js)
 //                                                             dead: the character has died for good (arpdeaths.js)
 //   POST /api/presence/arp/ships/here     { start }             the ships docked at this server, and those it holds: held from now on.
@@ -423,7 +424,8 @@ export function createArpShips(c) {
           if (b.release === true) {
             c.q.unlease.run(ch.id);
             forget(ch);
-            record(account, ch, server, "release", { slot: ch.slot });
+            c.exited(ch, b.clean);
+            record(account, ch, server, "release", { slot: ch.slot, ...(typeof b.clean === "boolean" ? { clean: b.clean } : {}) });
           }
           wrote("c" + ch.id, server, seq);
           if (dead) {

@@ -30,6 +30,10 @@
 //   ms_charsel close                        ESC: the screen closed (a player without a character is reminded)
 // The key says it before any message is sent: an unknown user message drops a TS client, so a game that has not said it
 // reads MSChar is never sent one, and keeps the panel. ts_character and its keys work on either.
+// Each slot's figure wears the character's look (looks.h): the player model it wore in the world, kept with it once a second while
+// it is in play (LookThink) and saved with it, so a character that was left (a logoff, a map's end, another character chosen) is
+// shown as it was dressed then: Apollo RP's forced model, uniform, custom clothing, a player-made faction's model, or the adventure's.
+// A character that has no look kept yet wears its class's or its gender's.
 //
 // Leaving the world. A player in play who picks another character, makes a new one, or picks "Leave the world" (ms_charsel leave)
 // waits msscript_leavetime seconds (30) in the world first, counted on the screen; whoever walks meanwhile stays, and so does who
@@ -49,8 +53,10 @@
 #include "../character/classes.h"
 #include "../character/shield.h" // the class's shield numbers, read from its table
 #include "rets_api.h"
+#include "looks.h"
 
 CBaseEntity *MSHost_Entity(int idx);
+bool MSCharLink_Ready(CBasePlayer *pPlayer);
 void MSSheet_Close(CBasePlayer *pPlayer);
 void MSClassFx_Chosen(CBasePlayer *pPlayer);
 void MSClassFx_GiveKit(CBasePlayer *pPlayer, int Class);
@@ -466,8 +472,8 @@ static const char *KeyName(int Key)
 }
 
 // The player model of an Apollo RP uniform he wears, or keeps to put on again (ARP_Uniforms: arp_h9_uniform_of, its answer in
-// msscript_uniform_got); "" for none, or without that plugin (its switch arp_h9_uniforms is not there). Only letters, digits, - and _
-// are taken: it names a player model
+// msscript_uniform_got); "" for none, or without that plugin (its switch arp_h9_uniforms is not there). Only a model's name is taken
+// (looks.h MSLook_Name)
 static msstring UniformOf(CBasePlayer *pPlayer)
 {
 	if (!g_engfuncs.pfnCVarGetPointer("arp_h9_uniforms"))
@@ -479,12 +485,67 @@ static msstring UniformOf(CBasePlayer *pPlayer)
 	SERVER_COMMAND(szLine);
 	SERVER_EXECUTE();
 	const char *psz = CVAR_GET_STRING("msscript_uniform_got");
-	if (!psz || !psz[0] || strlen(psz) > 31)
-		return "";
-	for (const char *p = psz; *p; p++)
-		if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_')
-			return "";
-	return psz;
+	return MSLook_Name(psz) ? psz : "";
+}
+
+// The model he wears now: his model key, which Apollo RP and classplay.cpp write
+static const char *LiveModel(CBasePlayer *pPlayer)
+{
+	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pPlayer->edict());
+	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "model") : "";
+	return psz ? psz : "";
+}
+
+// The look a character keeps for this screen (looks.h): once a second, the model its player wears in the world is kept with it
+// (MSChar_SetLook), and goes with its next save
+struct charlook_t
+{
+	void *pBound; // the stand-in this is for
+	int Num;	  // the slot of the character it is for, -1 for none
+	mslook_t L;
+	float Next;
+};
+static charlook_t s_Look[MAXPLAYERS + 1];
+
+static const char *LookUniform(void *pCtx)
+{
+	static msstring s_Got;
+	s_Got = UniformOf((CBasePlayer *)pCtx);
+	return s_Got.c_str();
+}
+
+static bool LookVehicle(CBasePlayer *pPlayer, const char *pszLive) { return MSLook_Vehicle(STRING(pPlayer->pev->model), pszLive); }
+
+// He has been in the world long enough that the model he wears is his look
+static bool LookHeld(CBasePlayer *pPlayer)
+{
+	const charlook_t &K = s_Look[pPlayer->entindex()];
+	return K.pBound == (void *)pPlayer && K.Num >= 0 && K.Num == pPlayer->m_CharacterNum && HasCharacter(pPlayer) && MSLook_Held(K.L, gpGlobals->time);
+}
+
+static void LookThink(CBasePlayer *pPlayer)
+{
+	int idx = pPlayer->entindex();
+	charlook_t &K = s_Look[idx];
+	int Num = HasCharacter(pPlayer) ? pPlayer->m_CharacterNum : -1;
+	if (K.pBound != (void *)pPlayer || K.Num != Num)
+	{
+		K.pBound = pPlayer;
+		K.Num = Num;
+		K.Next = 0;
+		MSLook_Reset(K.L);
+	}
+	if (Num < 0 || (gpGlobals->time < K.Next && K.Next < gpGlobals->time + 5)) // not a clock of an earlier map
+		return;
+	K.Next = gpGlobals->time + 1.0f;
+	entvars_t *pev = pPlayer->pev;
+	bool InWorld = pev->deadflag == DEAD_NO && pev->health > 0 && !pev->iuser1 && !(pev->effects & EF_NODRAW) && MSCharLink_Ready(pPlayer);
+	char szLive[40]; // the engine's buffer may be reused by the commands asking Apollo RP; a name too long stays too long
+	_snprintf(szLive, sizeof(szLive) - 1, "%s", LiveModel(pPlayer));
+	szLive[sizeof(szLive) - 1] = 0;
+	msstring Kept = MSChar_Look(pPlayer);
+	if (MSLook_Step(K.L, InWorld, LookVehicle(pPlayer, szLive), gpGlobals->time, szLive, Kept.c_str(), LookUniform, pPlayer))
+		MSChar_SetLook(pPlayer, szLive);
 }
 
 // The client's screen (MSChar): the slots, the classes while they are on, then the page to open
@@ -515,15 +576,17 @@ static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = fals
 				if (Cell >= 0 && Cell < pPlayer->m_Inventory.size() && pPlayer->m_Inventory[Cell].Count > 0)
 					Wielded.add(pPlayer->m_Inventory[Cell].Kind);
 			}
-			Model = MSClass_Model(pPlayer);
-			msstring Uniform = UniformOf(pPlayer); // an Apollo RP uniform is what he looks like: the figure wears it
-			if (Uniform.len())
-				Model = Uniform;
+			// what he looks like (looks.h MSLook_Shown): an Apollo RP uniform he wears or keeps, the model he wears, his kept look
+			msstring Uniform = UniformOf(pPlayer), Live = LiveModel(pPlayer), Kept = MSChar_Look(pPlayer), Plain = MSClass_Model(pPlayer);
+			Model = MSLook_Shown(true, Uniform.c_str(), Live.c_str(), LookVehicle(pPlayer, Live.c_str()), LookHeld(pPlayer), Kept.c_str(), Plain.c_str());
 			if (pPlayer->pev->deadflag == DEAD_NO && pPlayer->pev->health > 0)
 				Info.Hand = pPlayer->pev->weaponmodel ? STRING(pPlayer->pev->weaponmodel) : "-";
 		}
-		else if (Info.Readable)
-			Model = LookModel(pPlayer, Class, Worn.c_str(), Info.Gender);
+		else if (Info.Readable) // the look it kept as it was last saved, else its class's or gender's
+		{
+			msstring Plain = LookModel(pPlayer, Class, Worn.c_str(), Info.Gender);
+			Model = MSLook_Shown(false, "", "", false, false, Info.Look.c_str(), Plain.c_str());
+		}
 		if (Info.Hand.len())
 			HandGun(Info.Hand, Gun, Hold);
 		else if (Info.Readable || Playing) // saved before the hands were
@@ -1278,6 +1341,7 @@ void MSCharWin_Think()
 		}
 		if (!Chooses(pPlayer) || Waits(pPlayer))
 			continue;
+		LookThink(pPlayer);
 		LeaveThink(pPlayer, Win);
 		if (Win.ResendAt && gpGlobals->time >= Win.ResendAt)
 		{
@@ -1311,6 +1375,7 @@ void MSCharWin_MapStart()
 {
 	memset(s_Win, 0, sizeof(s_Win));
 	memset(s_Told, 0, sizeof(s_Told));
+	memset(s_Look, 0, sizeof(s_Look));
 }
 
 void MSCharWin_Left(edict_t *pEdict)

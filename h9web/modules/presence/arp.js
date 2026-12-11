@@ -13,10 +13,10 @@
 //   POST /api/presence/arp/characters  { id }                         the account's characters
 //   POST /api/presence/arp/create      { id, slot, name, gender }      a new character, with an inventory and a bank
 //   POST /api/presence/arp/delete      { id, slot, name }              the name typed again; never while another server holds it
-//   POST /api/presence/arp/claim       { id, slot, space }             lease it to this server, and load it; space: its map is open space (arpspace.js)
+//   POST /api/presence/arp/claim       { id, slot, space }             lease it to this server, and load it; space: its map is open space (arpspace.js); unsafeExit: see the lease
 //   POST /api/presence/arp/renew       {}                              keep this server's leases of its players alive
 //   POST /api/presence/arp/save        { id, slot, rev, money, bank, data, adventure, containers: [{ id, rev, items, keep, cells }], pending }
-//   POST /api/presence/arp/release     { id, slot, save }              save (when given), then end the lease
+//   POST /api/presence/arp/release     { id, slot, save, clean }       save (when given), then end the lease; clean: how the player left (the lease, below)
 //   POST /api/presence/arp/move        { id, from, to, item, num, fromRev, toRev }   between two containers, whole or not at all
 //   POST /api/presence/arp/admin       { id }                          the account's central admin flags
 //   POST /api/presence/arp/commit, /ships/...                          several characters and ships in one step (arpships.js); a ship flies to another server (arptravel.js)
@@ -53,6 +53,16 @@
 // second: the claim waits for the release, so the second server always loads the last save. One character of an
 // account is in play at a time.
 //
+// How the last session ended (unsafe_exit). A release (here, or a part of a commit in arpships.js) may say clean: true when the
+// player left the clean way (the server's logout countdown, the character screen, or an ordinary disconnect on a server with no
+// countdown), false when he did not (he timed out, or quit without the countdown). false marks the character, true takes the mark
+// off, and a release without clean (a kick, an older server) leaves the mark as it is. A renew that finds a character still leased
+// to its server, its player no longer in game there, on the same map it was claimed on (arpmaps.js's stay), notes that the server
+// went on without him; a release, or his being in game there again, takes the note off. Once that lease has run out, the next claim
+// counts it as a mark. A server that stopped (shut down, crashed, changed the map) notes nobody. The next claim answers
+// unsafeExit: true for a marked character, unless it came by ship or followed its leader (the game moved it), and clears the mark:
+// it is told once.
+//
 // The rev. A character counts its saves; a save names the rev it read, and another rev answers 409 conflict with what is
 // there now and writes nothing. Each container has its own rev, for the same reason: a move between two containers and
 // a save of one of them never undo each other.
@@ -69,9 +79,10 @@
 // save without them leaves them as they are. A claim gives them with the container when it has any.
 //
 // The adventure. A character is one person on roleplay and on adventure maps: data.adventure is its adventure part, set
-// by a save's adventure { save, level, gold, gender, title, map, worn, held }: the adventure plugin's own character file
-// as base64 (msscript's, at most adventureMax characters), and a summary the character screens show. The list of
-// characters has the summary, only a claim has the file. data's own "adventure" key is never taken from a save's data.
+// by a save's adventure { save, level, gold, gender, title, map, worn, held, look }: the adventure plugin's own character file
+// as base64 (msscript's, at most adventureMax characters), and a summary the character screens show (look: the player
+// model the character wore in the world, which its figure there wears; "" when not known). The list of characters has
+// the summary, only a claim has the file. data's own "adventure" key is never taken from a save's data.
 //
 // What a server says is checked, never just believed: money is a whole number from 0 to moneyMax, bank too or a debt as large, an item is
 // 1 to 48 printable ASCII characters, a count is 1 to itemMax, a container holds at most itemKinds kinds, data is a JSON
@@ -119,7 +130,8 @@ const NAME = /^[\x20-\x7e]{1,32}$/;
 const FLAGS = /^(\*|[a-z]{1,26})$/;
 const AUTHENTIC = ["ok", "rp"];
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
-const ADV_TEXT = { title: 40, map: 32, worn: 64, held: 256 }; // the adventure summary's texts, and their longest
+const ADV_TEXT = { title: 40, map: 32, worn: 64, held: 256, look: 31 }; // the adventure summary's texts, and their longest
+const LOOK = /^[A-Za-z0-9_-]*$/; // a player model's name (models/player/<name>/<name>.mdl), or nothing
 
 export const ARP_DEFAULTS = Object.freeze({
   slots: 4, // characters per account, 1 to 8
@@ -223,12 +235,27 @@ export function createArp(deps) {
       WHERE a.username LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' ORDER BY a.username, c.slot LIMIT 200`),
     recent: db.prepare("SELECT c.*, a.username FROM arp_characters c JOIN accounts a ON a.id = c.account_id ORDER BY c.updated_at DESC LIMIT 200"),
     charBump: db.prepare("UPDATE arp_characters SET rev = rev + 1, updated_at = ? WHERE id = ?"),
+    exitPut: db.prepare("UPDATE arp_characters SET unsafe_exit = ? WHERE id = ?"),
+    gone: db.prepare(`SELECT id FROM arp_characters WHERE lease_server = ? AND lease_until >= ? AND unsafe_exit = 0
+      AND account_id NOT IN (SELECT account_id FROM presence_online WHERE server = ? AND plugin_at IS NOT NULL)`),
+    back: db.prepare(`UPDATE arp_characters SET unsafe_exit = 0 WHERE lease_server = ? AND unsafe_exit = 2
+      AND account_id IN (SELECT account_id FROM presence_online WHERE server = ? AND plugin_at IS NOT NULL)`),
   };
   const flagged = new Map(); // server -> when its last over-the-cap flag went to the audit log
   // character id -> its last save: the server, and the revs of the character and its containers before and after. A save
   // marked pending was written before the answer to that one came, as a player left: it names the revs before, and is taken
   // when nothing else has changed since. Kept in memory: after a restart such a save is a conflict, as it was.
   const lastSave = new Map();
+  // character id -> "<server> <stay>": the server and the map it was last claimed on. Kept in memory: after a restart no renew
+  // notes a character until it is claimed again.
+  const claimedOn = new Map();
+
+  // A release: how the player left (body clean true, false, or not said) sets or takes off the mark (unsafe_exit, the lease above)
+  function exited(ch, clean) {
+    claimedOn.delete(ch.id);
+    const v = clean === true ? 0 : clean === false ? 1 : ch.unsafe_exit === 2 ? 0 : ch.unsafe_exit;
+    if (v !== ch.unsafe_exit) q.exitPut.run(v, ch.id);
+  }
   function follows(ch, server, body, plan) {
     const l = body.pending === true ? lastSave.get(ch.id) : null;
     return !!l && l.server === server && l.was === body.rev && l.now === ch.rev &&
@@ -375,6 +402,7 @@ export function createArp(deps) {
       if (text.length > max || !/^[\x20-\x7e]*$/.test(text)) throw new HttpError(400, "bad_adventure", "adventure." + k + ": at most " + max + " printable ASCII characters.");
       v[k] = text;
     }
+    if (!LOOK.test(v.look)) v.look = ""; // what is no model's name is not kept, and the save goes on
     return v;
   }
 
@@ -516,12 +544,18 @@ export function createArp(deps) {
       const menu = space.arrive(account, server, t);
       const aboard = travel.arrive(ch, server, t) || menu;
       factions.arrive(ch);
+      const followed = follow.coming(account, server, t) !== null;
       follow.arrive(account, server, t);
       const followers = listenOwner(server) === account.id ? follow.expected(server, t) : 0;
+      // its last session ended unsafely (the lease above); a ship or a leader that brought it here moved it, not its player
+      const unsafeExit = !aboard && !followed && (ch.unsafe_exit === 1 || (ch.unsafe_exit === 2 && holder !== server));
+      if (ch.unsafe_exit) q.exitPut.run(0, ch.id);
+      if (on.stay) claimedOn.set(ch.id, server + " " + on.stay);
+      else claimedOn.delete(ch.id);
       q.lease.run(server, t + s.leaseSeconds, server, ch.id);
-      if (!holder) record(account, ch, server, "claim", { slot, money: ch.money, bank: ch.bank, rev: ch.rev });
+      if (!holder) record(account, ch, server, "claim", { slot, money: ch.money, bank: ch.bank, rev: ch.rev, ...(unsafeExit ? { unsafeExit } : {}) });
       out = { status: 200, body: { ok: true, leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ck: s.ck, character: characterView(q.byId.get(ch.id), t, true),
-        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...(followers ? { follow: followers } : {}), ...factions.of(ch) } };
+        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...(followers ? { follow: followers } : {}), ...(unsafeExit ? { unsafeExit } : {}), ...factions.of(ch) } };
     });
     rc.json(out.status, out.body);
   }, { csrf: false });
@@ -530,6 +564,8 @@ export function createArp(deps) {
     const { server, body, on } = await serverCall(req, rc, { write: true, player: false, maxBytes: 8192 });
     const t = now();
     const r = q.renew.run(t + s.leaseSeconds, server, server);
+    q.back.run(server, server);
+    if (on.stay) for (const g of q.gone.all(server, t, server)) if (claimedOn.get(g.id) === server + " " + on.stay) q.exitPut.run(2, g.id);
     const held = q.held.all(server, t);
     rc.json(200, { ok: true, renewed: Number(r.changes), leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ...ships.renew(server, t), ...deaths.renew(server, t), admins: held.map((h) => ["c" + h.id, flagsOf(accounts.getById(h.account_id))]), bars: bars.of(held, t), arrivals: on.why ? [] : travel.arrivals(server, t), ...(on.why ? { closing: true } : {}), invites: space.invites(server, t), ...(follow.expected(server, t) ? { follows: follow.expected(server, t) } : {}), ...factions.news(body.factions) });
   }, { csrf: false });
@@ -673,7 +709,8 @@ export function createArp(deps) {
       }
       q.unlease.run(ch.id);
       lastSave.delete(ch.id);
-      record(account, ch, server, "release", { slot });
+      exited(ch, body.clean);
+      record(account, ch, server, "release", { slot, ...(typeof body.clean === "boolean" ? { clean: body.clean } : {}) });
     });
     rc.json(out.status, out.body);
   }, { csrf: false });
@@ -738,7 +775,7 @@ export function createArp(deps) {
   const factions = createArpFactions({ db, router, tx, HttpError, now, whole, iso, record, siteAdmin, audit, serverCall });
 
   const ships = createArpShips({ listenOwner, factions, offList, db, router, tx, HttpError, s, q, accounts, now, whole, iso, serverName, serverCall, playerAccount, slotOf, characterOrThrow,
-    leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),
+    leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), exited, ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),
     deaths: { died: (ch, b) => deaths.died(ch, b), bury: (...a) => deaths.bury(...a), heirs: () => deaths.heirs() } });
   const deaths = createArpDeaths({ db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions,
     spared: (ch) => flagsOf(accounts.getById(ch.account_id)) !== "" });

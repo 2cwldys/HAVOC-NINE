@@ -187,6 +187,32 @@ void MSChar_KeepHand(CBasePlayer *pPlayer)
 	pPlayer->m_Quests.add(Quest);
 }
 
+// The player model the character wore in the world (the character screen's figure), as plugin/charwindow.cpp took it
+static const char *Look(mslist<quest_t> &Quests)
+{
+	for (int i = 0; i < Quests.size(); i++)
+		if (Quests[i].Name == QUEST_LOOK)
+			return Quests[i].Data.c_str();
+	return "";
+}
+const char *MSChar_Look(CBasePlayer *pPlayer) { return pPlayer->m_CharacterState == CHARSTATE_LOADED ? Look(pPlayer->m_Quests) : ""; }
+
+void MSChar_SetLook(CBasePlayer *pPlayer, const char *pszModel)
+{
+	if (pPlayer->m_CharacterState != CHARSTATE_LOADED || !pszModel)
+		return;
+	for (int i = 0; i < pPlayer->m_Quests.size(); i++)
+		if (pPlayer->m_Quests[i].Name == QUEST_LOOK)
+		{
+			pPlayer->m_Quests[i].Data = pszModel;
+			return;
+		}
+	quest_t Quest;
+	Quest.Name = QUEST_LOOK;
+	Quest.Data = pszModel;
+	pPlayer->m_Quests.add(Quest);
+}
+
 bool MSChar_SlotInfo(CBasePlayer *pPlayer, int Slot, mscharslot_t &Info)
 {
 	Info.Exists = Info.Readable = false;
@@ -194,7 +220,7 @@ bool MSChar_SlotInfo(CBasePlayer *pPlayer, int Slot, mscharslot_t &Info)
 	Info.Class = MSCLASS_NONE;
 	Info.Gender = GENDER_MALE;
 	Info.Title = "";
-	Info.Name = Info.Map = Info.Worn = Info.Hand = Info.Id = "";
+	Info.Name = Info.Map = Info.Worn = Info.Hand = Info.Id = Info.Look = "";
 	Info.Wielded.clearitems();
 	if (mscharcentral_t *pCentral = MSChar_Central(pPlayer)) // as the plugin said: the part itself comes only with the one claimed
 	{
@@ -223,6 +249,7 @@ bool MSChar_SlotInfo(CBasePlayer *pPlayer, int Slot, mscharslot_t &Info)
 	}
 	Info.Hand = Hand(Data.m_Quests);
 	Info.Id = Id(Data.m_Quests);
+	Info.Look = Look(Data.m_Quests);
 	// The level and title as the sheet works them out, from the file's skills for a moment in the player's place
 	if (Data.m_Stats.size() == pPlayer->m_Stats.size())
 	{
@@ -419,6 +446,7 @@ static void CentralSave(CBasePlayer *pPlayer, mscharcentral_t &Central)
 			}
 		}
 		fputs(Col ? "\nend\n" : "end\n", f);
+		fprintf(f, "look %.31s\n", Look(pPlayer->m_Quests));
 		fclose(f);
 	}
 	else

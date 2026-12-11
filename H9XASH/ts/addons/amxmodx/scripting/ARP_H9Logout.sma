@@ -18,6 +18,8 @@
 //
 // The countdown is a notice over a loading bar (h9_vgui, the slot "logout.beam"), as /stuck's is; a game without the H9 panels sees the
 // same text as a hudmessage.
+//
+// A mech's pilot (ARP_H9Mech) climbs out first, as from the mech's menu (H9Mech_Eject); then the wait runs as for anybody.
 
 #define TASK_WAIT 48300
 #define TASK_TELL 48340
@@ -71,6 +73,17 @@ public client_disconnected(id)
 
 public CmdLogout(id)
 {
+	// a mech's pilot climbs out first (ARP_H9Mech); where he cannot (in the air, no room), he stays and is told why
+	if(callfunc_begin("H9Mech_Eject","ARP_H9Mech.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		if(callfunc_end() < 0)
+		{
+			client_cmd(id,"h9_logout_cancel")
+			return PLUGIN_HANDLED
+		}
+	}
+
 	new secs = wait_seconds()
 	if(secs <= 0 || !is_user_alive(id))
 	{
@@ -142,6 +155,12 @@ leave(id)
 	if(!is_user_connected(id))
 		return
 	ARP_SaveUser(id)
+	// a clean way out: ARP_H9Central tells havoc9.org so, and the character is not marked as left unsafely
+	if(callfunc_begin("H9Central_CleanExit","ARP_H9Central.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_end()
+	}
 	client_cmd(id,"h9_disconnect_now")
 }
 

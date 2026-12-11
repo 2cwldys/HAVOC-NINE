@@ -15,14 +15,17 @@
 // installed is left out of a list (the log says so once). Any model of his faction's list is the player's to wear: only a model outside it is replaced.
 //
 // THE RULE, while arp_h9_forcemodel is 1 and Apollo RP's team play runs (arp_teamplay_on): a player's faction is his team field (pev team, written by ARP_TS from his job).
-// A model in his faction's list is kept, whatever he picks. Any other is replaced by his own model when that one is in the list, else by one of the list picked at random,
+// A model in his faction's list is kept, whatever he picks. Any other is replaced by the model of the list his character wore last (kept with it in the table
+// arp_h9_faction, which is read after he comes in: the model the force picked meanwhile gives way to it), else his own model when that one is in the list, else by one
+// of the list picked at random,
 // and the model he had is remembered as his own. When he changes faction, the force is turned off, or team play stops, a model this plugin wrote is put back to his own
 // model (or forced again from the new faction's list). A model he sets himself becomes his own model. Checked when his userinfo changes, when ARP_TS moves him
 // (ARP_H9_TeamChanged) and once a second. TS writes no model on Apollo RP's teams (mp_teammodels_force 0), so nothing fights it. Bots are left to their own plugin:
 // tsrp_roambots reads the same switch and lists for its citizens.
 //
-// Its cvars: arp_h9_forcemodel 0 (stock Apollo RP: models are the players' own; arp.cfg ships 1), the three lists, and arp_h9_pro_anymodel 0 (1: a Proletarian
-// is left alone and wears any model he picks, custom ones too; the Proletarians' list is then only what the roaming citizens draw from). All read live.
+// Its cvars: arp_h9_forcemodel 0 (stock Apollo RP: models are the players' own; arp.cfg ships 1) and the three lists, all read live. While the force runs no player's look
+// is what he types into the console's model command: the Proletarians are held to their list as the other factions are, and the one way to look otherwise is an item
+// of the inventory (a uniform, or custom clothing: ARP_Uniforms).
 //
 // PLAIN CLOTHES, while arp_h9_uniforms_only is 1 (stock 0; arp.cfg ships 1) and arp_h9_uniforms is 1: a member of the Middle Sea Republic or the Insurrection who wears no
 // uniform is dressed from the Proletarians' list, and on an adventure map in the adventure's own look. His faction's models come with the uniform alone, which his
@@ -31,7 +34,7 @@
 // A FACTION'S OWN MODEL. Where a member of a player-made faction is dressed as the Proletarians are, he wears the model its leader chose (ARP_H9Factions, H9Factions_Model)
 // and no other, when there is one that this map has loaded. When there is none any more he has his own again, and then the Proletarians' rule.
 //
-// UNIFORMS (ARP_Uniforms, docs\ARP_UNIFORMS.txt; the natives are in include\ApolloRP_H9Uniform.inc): while the force runs and arp_h9_pro_anymodel is 0, a uniform's
+// UNIFORMS (ARP_Uniforms, docs\ARP_UNIFORMS.txt; the natives are in include\ApolloRP_H9Uniform.inc): while the force runs, a uniform's
 // model is the one the force keeps for its wearer, in place of his faction's list. The model he had before he put it on is remembered, and he gets it back when
 // he takes it off (his faction's rule above when his list no longer holds it). A model he sets himself while he wears it is the one he gets back. When the rule
 // stops holding, the uniform's model is treated as any model this plugin wrote (ARP_Uniforms takes the uniform off within a second).
@@ -50,7 +53,6 @@
 #define FMOD_NAME 32
 
 new p_Force
-new p_ProAny
 new p_List[ARP_H9_TEAMS + 1]
 new p_TeamsOn
 
@@ -87,7 +89,6 @@ public plugin_init()
 	p_List[ARP_H9_TEAM_MSR] = register_cvar("arp_h9_models_msr","repuheavy_pack;repuheavy_fem_pack;repuheavy_soot_blood;repuheavy_blooded;RepuHeavyGld;RepuHeavyGld_dust;RepuHeavyGld_soot;RepuHeavyGld_mud;RepuHeavyGld_blooded;RepuHeavyGld_stripped;RepuHeavyGld_sootbld;RepuHeavyGld_smashed;repughillie;repughillie_dust;repughillie_soot;repughillie_mud;repughillie_blooded;repughillie_stripped;repughillie_soot_blood;repughillie_smashed;HeavyTengu;RepuHeavyW;RepuHeavyW_dust;RepuHeavyW_soot;RepuHeavyW_mud;RepuHeavyW_blooded;RepuHeavyW_stripped;RepuHeavyW_soot_blood;RepuHeavyW_smashed;RepuHeavyM;RepuHeavyM_dust;RepuHeavyM_soot;RepuHeavyM_mud;RepuHeavyM_blooded;RepuHeavyM_stripped;RepuHeavyM_soot_blood;RepuHeavyM_smashed;RepuTengu;RepuTengu_dust;RepuTengu_soot;RepuTengu_mud;RepuTengu_blooded;RepuTengu_soot_blood;RepuTengu_smashed;RepuTengu_stripped;repuheavy_recon;reputengu_dust;reputengu_soot;reputengu_mud;reputengu_blooded;reputengu_soot_blood;reputengu_smashed;reputengu_stripped;RepuTenguCH;RepuTenguG;RepuTenguMR;RepuTenguO;RepuTenguP;RepuTenguR;RepuTenguW;RepuTenguW2;RepuTenguY")
 	p_List[ARP_H9_TEAM_INSURRECTION] = register_cvar("arp_h9_models_ins","XCCPSoldier-wartorn;XCCPmutant;XCCPsgts_helmet_off;ins_proletarian;ins_prole_helm;XCCPsgts;XCCPsgg;ins_medic_belt;ins_medic_fem;XCCPRurik;XCCPRurik_battle-worn;XCCPRurik_scuffed;XCCPRurik_wrecked;ins_prole_fem;ins_prole_bfem;ins_medic;ins_medic_bfem;XCCPsgts_arctic;XCCPsgts_desert;XCCPsgts_mask_only;XCCPsgts_woodland;XCCPsgts_wrecked")
 	p_List[ARP_H9_TEAM_PROLETARIAN] = register_cvar("arp_h9_models_pro","proletarian;proletarian_healthy;proletarian_dirty;prole_fem;prole_bfem")
-	p_ProAny = register_cvar("arp_h9_pro_anymodel","0")
 	p_Only = register_cvar("arp_h9_uniforms_only","0")
 	p_Wears = register_cvar("arp_h9_wears","",FCVAR_SPONLY)
 
@@ -275,12 +276,12 @@ fmod_dress(team)
 	if(!p_Uniforms)
 		p_Uniforms = get_cvar_pointer("arp_h9_uniforms")
 
-	return p_Uniforms && get_pcvar_num(p_Uniforms) && !get_pcvar_num(p_ProAny) && (fmod_adventure() || g_Offices & (1<<team)) ? ARP_H9_TEAM_PROLETARIAN : team
+	return p_Uniforms && get_pcvar_num(p_Uniforms) && (fmod_adventure() || g_Offices & (1<<team)) ? ARP_H9_TEAM_PROLETARIAN : team
 }
 
 // whether the faction's list rules his model
 bool:fmod_listed(team)
-	return fmod_on() && team >= ARP_H9_TEAM_FIRST && team <= ARP_H9_TEAMS && fmod_list(team) && !(team == ARP_H9_TEAM_PROLETARIAN && (get_pcvar_num(p_ProAny) || fmod_adventure()))
+	return fmod_on() && team >= ARP_H9_TEAM_FIRST && team <= ARP_H9_TEAMS && fmod_list(team) && !(team == ARP_H9_TEAM_PROLETARIAN && fmod_adventure())
 
 // whether his model is this plugin's to keep: an admin's, a uniform's or his faction's
 bool:fmod_keeps(id)
@@ -300,9 +301,9 @@ bool:fmod_on()
 	return p_TeamsOn && get_pcvar_num(p_TeamsOn) > 0
 }
 
-// a uniform may be worn: the force runs and no Proletarian is let wear any model
+// a uniform may be worn: the force runs
 bool:fmod_uniform_rule()
-	return fmod_on() && !get_pcvar_num(p_ProAny)
+	return fmod_on()
 
 forward bool:fmod_in(team,const model[])
 forward bool:fmod_on()
@@ -449,15 +450,15 @@ fmod_apply(id)
 		return
 	}
 
-	// not his faction's: the one he wore on the last map, his own model when the list has it, else one of the list
+	// not his faction's: the one his character wore last (kept with it, arp_h9_faction), his own model when the list has it, else one of the list
 	if(!g_Forced[id][0] || !equali(live,g_Forced[id]))
 		copy(g_Own[id],FMOD_NAME - 1,live)
 
 	new pick[FMOD_NAME]
-	if(g_Own[id][0] && fmod_in(team,g_Own[id]))
-		copy(pick,FMOD_NAME - 1,g_Own[id])
-	else if(team == g_Faction[id] && g_FacModel[id][0] && fmod_in(team,g_FacModel[id]))
+	if(team == g_Faction[id] && g_FacModel[id][0] && fmod_in(team,g_FacModel[id]))
 		copy(pick,FMOD_NAME - 1,g_FacModel[id])
+	else if(g_Own[id][0] && fmod_in(team,g_Own[id]))
+		copy(pick,FMOD_NAME - 1,g_Own[id])
 	else
 		copy(pick,FMOD_NAME - 1,g_Models[team][random_num(0,g_Count[team] - 1)])
 
@@ -525,11 +526,27 @@ public fac_Loaded(failstate,Handle:query,error[],errnum,data[],size,Float:queuet
 	return PLUGIN_CONTINUE
 }
 
-// on a roleplay map his team says which faction he is of; the kept model counts only for that one
+// on a roleplay map his team says which faction he is of; the kept model counts only for that one. His row is read after he came into the
+// world, so the force has dressed him already: a model of the list it picked for him gives way to the kept one, so that a character comes
+// back in the model it wore (not over a uniform, an admin's model, or a model of the list he chose himself)
 fac_take(id,faction,const model[])
 {
-	if(faction < ARP_H9_TEAM_FIRST || faction > ARP_H9_TEAMS || (g_Faction[id] && !fmod_adventure()))
+	if(faction < ARP_H9_TEAM_FIRST || faction > ARP_H9_TEAMS)
 		return
+	if(g_Faction[id] && !fmod_adventure())
+	{
+		if(faction != g_Faction[id] || !model[0] || !fmod_in(faction,model))
+			return
+		copy(g_FacModel[id],FMOD_NAME - 1,model)
+		new live[FMOD_NAME]
+		get_user_info(id,"model",live,FMOD_NAME - 1)
+		if(g_Forced[id][0] && equali(live,g_Forced[id]) && !equali(live,model) && !g_Uniform[id][0] && !g_Staff[id][0])
+		{
+			copy(g_Forced[id],FMOD_NAME - 1,model)
+			fmod_write(id,model)
+		}
+		return
+	}
 
 	g_Faction[id] = faction
 	copy(g_FacModel[id],FMOD_NAME - 1,model)
