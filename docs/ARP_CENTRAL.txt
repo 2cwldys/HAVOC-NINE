@@ -107,6 +107,10 @@ What a player sees:
     Disconnect and wait out the countdown: quitting the game or crashing can lose or bug your
     character". Once for each unsafe end (arp_h9_central_unsafe_notice 0, the plugin's own
     default: nobody is told; arp.cfg ships 1). Section 6 says what counts as unsafe.
+  - While the character is in play its name is the player's name on the server (arp_h9_central_names 1;
+    0, the plugin's own default: his own name stays): admin commands, the scoreboard and the console find
+    him by it. A name he sets meanwhile is kept as his own for later; his own comes back when he puts the
+    character away or takes another.
   - A player of the web client is told once, when his character has come into play, that roleplay
     and adventure are made for the full game and that the other modes play in the browser (a banner
     and a chat line; arp_h9_webnote 0: nobody is told). The page marks its players with h9_web 1

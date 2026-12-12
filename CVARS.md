@@ -57,6 +57,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_gi` | `1` | h9_newrenderer: indirect light, the room's light bounced off what is round a surface, from the reflection probes (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_glow` | `0.3` | h9_newrenderer: a faint halo at real light fixtures (texture lights, not signs, screens or neon), drawn over them only, no light on walls or floors (0 off, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ground` | `1` | h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
+| `h9_nr_ground_debug` | `0` | h9_nr_ground test, bits that take parts out: 1 walls and floors, 2 glass, 4 the near grid (traces, upload), 8 puddle places, 16 the game's prints and splashes, 32 the weather's puddles (no water lying for them), 64 the rain's ... | `engine-h9-bodysand.patch` |
 | `h9_nr_ground_rain` | `0` | h9_nr_ground: rain falling now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
 | `h9_nr_ground_ready` | `0` | h9_nr_ground: the ground is drawn with what lies on it (the renderer sets it) | `engine-h9-weather.patch` |
 | `h9_nr_ground_sand` | `0` | h9_nr_ground: sand lying now, 0 to 1 (the game sets it) | `engine-h9-weather.patch` |
@@ -168,7 +169,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_arphud_needs` | `1` | the needs (1): the second panel, with hunger as a bar, and the line under it when starving; 0 hides the panel, not as text either. | client library |
 | `cl_h9_arphud_ooc_lines` | `6` | its text lines under the title row (6): the newest messages that fit, the oldest go off the top. | client library |
 | `cl_h9_arphud_ooc_msglines` | `2` | the most lines one message takes in it | client library |
-| `cl_h9_arphud_ooc_wide` | `26` | the OOC panel's width in percent of the screen's (26): the third HUD, "[ARP OOC]", is a frame of a fixed size that never widens or grows with the text, nor covers another panel. | client library |
+| `cl_h9_arphud_ooc_wide` | `26` | the OOC panel's width in percent of the screen's (26): the third HUD, "[OUT OF CHARACTER]", is a frame of a fixed size that never widens or grows with the text, nor | client library |
 | `cl_h9_arphud_plaque` | `1` | what you look at -- a property door, an NPC, a player -- as a plaque (1): a plate of one width in the notice's place, its heading and fields in upper case, the affiliation and the status | client library |
 | `cl_h9_arphud_shrink` | `1` | the first panel in a smaller size while TS's weapon select (the five columns at the top left) is open (1), its own size again when the select shuts; 0 leaves it as it is all the | client library |
 | `cl_h9_arpinv` | `1` | Apollo RP's inventory, the exchange of goods and the search of a handcuffed player as windows you click and drag (1); 0 keeps the text inventory, and the game tells servers so | client library |
@@ -211,6 +212,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_racefx_spray` | `1` | Dust, snow, splashes and smoke behind the wheels. | client library |
 | `cl_h9_racehud` | `1` | cvar_t* s_cvInfo; // _h9race: the userinfo key the server reads | client library |
 | `cl_h9_raceweather` | `0` | 0 none, 1 snow, 2 rain; a map's config sets it, it is not kept | client library |
+| `cl_h9_ragdoll` | `1` | the bodies of dead players, bots and monsters of human shape fall, slump and come to rest as bodies do (ragdolls), seen by your game alone; the server's body stays where it lies, within | client library |
+| `cl_h9_ragdoll_max` | `8` | how many fall at once (8); the others wait where they are. | client library |
 | `cl_h9_rally_chrome` | `1` | HL Rally's rally_chrome: the windscreen's overlay in the interior view | client library |
 | `cl_h9_rally_log` | `0` | 0 (the default): no log; 1 (the command `cl_h9_rally_log 1`): the input model's frames to rallylog/cl_&lt;map&gt;_&lt;date-time&gt;.txt | client library |
 | `cl_h9_rally_manual` | `0` | HL Rally's rally_manual: the gearbox is the driver's (h9_gearup, h9_geardown) | client library |
@@ -226,6 +229,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_rallyview` | `4` | 0 chase, 2 bonnet, 3 side, 4 interior; a new map sets it to 4 (HL Rally: chase) | client library |
 | `cl_h9_rank_place` | (empty) | where the player put the rank window; the game writes it | client library |
 | `cl_h9_rankwin` | `1` | a recruiter's "Ranks and promotion" as a window (1), where the server has it (arp_h9_ranks_window); 0: its menu, as with h9_customvgui 0. | client library |
+| `cl_h9_rarity_sheen` | `1` | a rolled weapon's brief pass of light in its grade's colour, now and then (0 none, up to 3 stronger) | client library |
 | `cl_h9_scoreboard_scroll` | `1` | a scoreboard column too long for the board even at its shortest rows scrolls (1): the mouse wheel, or PgUp/PgDn, while the board is held open -- the column under the pointer, | client library |
 | `cl_h9_shield` | `1` | H9: the shells of combat shielding are drawn | client library |
 | `cl_h9_shield_own` | `1` | H9: how strongly I see my own in first person (0 to 2) | client library |
@@ -258,7 +262,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_watersounds` | `1` | splashes, blasts in water, and the whizz under water (1) | client library |
 | `cl_h9_watertrails` | `1` | bubbles behind rounds and grenades under water (1) | client library |
 | `cl_h9_weather` | `2` | how much falls (2): 0 no rain or snow, 1 a third of it, 2 all. | client library |
-| `cl_h9_weather_notice` | `1` | as the weather turns, a line in the event log ("A storm is brewing.") and a short blue flash of the screen when rain or snow begins, sand coloured for a sandstorm (1); 2: the line | client library |
+| `cl_h9_weather_notice` | `1` | as the weather turns, a line in the event log ("A storm is brewing.") and a short blue flash of the screen when rain or snow begins, sand coloured for a sandstorm, green for acid rain | client library |
+| `cl_h9_weather_screen` | `1` | what lands on your own screen while you stand out under the open sky (1): rain drops that sit, then run down (green in acid rain, with a faint fizz), snowflakes that melt, sand grit | client library |
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
@@ -276,6 +281,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_gore_blast_parts` | `3` | at most so many parts of one body by one blast | server library |
 | `h9_gore_chance` | `1` | times every chance below | server library |
 | `h9_gore_corpse` | `50` | percent of the chances above for a body on the ground | server library |
+| `h9_gore_corpse_fist` | `35` | percent of a punch's, kick's or pistol whip's damage on a body (also one that lies as a ragdoll) that counts towards the two above: a limb or the head comes off after many of them | server library |
 | `h9_gore_corpse_limb` | `100` | after this much damage a part of a body comes off for certain. | server library |
 | `h9_gore_corpse_most` | `25` | and at most this many percent for one hit | server library |
 | `h9_gore_corpse_parts` | `5` | parts that can come off after the death | server library |
@@ -313,9 +319,14 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ppsh41` | `1` | present and 1 when the game library has the PPSh-41 (weapon 39), so a plugin can give a library without it another gun. | server library |
 | `h9_push_players` | (empty) | "&lt;x y z&gt;[, &lt;x y z&gt; ...]": the func_pushable that stands over such a place when the map starts is moved by real players alone, not by bots or monsters. | server library |
 | `h9_pvp_plain` | `1` | 1: a player's or a bot's blow on a player is TS's own in every mode: worn adventure gear does not lessen it, and the adventure's difficulty, armour, class and | server library |
+| `h9_ragdoll` | `1` | 1: the players' games may show the bodies as ragdolls (their cl_h9_ragdoll). | server library |
 | `h9_rally` | `0` | 1 to 10: every player drives, in the car of that number, on any map. | server library |
 | `h9_rally_debug` | `0` | 1: each driver's movement prints a line every half second to the server's console. | server library |
 | `h9_rally_log` | `0` | 1: every command of every car is written to rallylog\srv_&lt;map&gt;_&lt;time&gt;.txt. | server library |
+| `h9_realfall` | `0` | 1: fall damage by the height fallen, nothing up to h9_realfall_safe metres and 100 at h9_realfall_lethal. | server library |
+| `h9_realfall_curve` | `1.5` | the shape between the two: 1 grows straight with the height, above 1 the last metres hurt most. | server library |
+| `h9_realfall_lethal` | `15` | metres that take 100 health (a full-health player dies from here up) | server library |
+| `h9_realfall_safe` | `3` | metres a player drops unhurt | server library |
 | `h9_shielding_lib` | `1` | says that this game library has combat shielding, for ARP_H9Shielding: do not change it | server library |
 | `h9_ship_answer` | (empty) | What the last h9_ship_ command answered; ARP_H9Ships reads it. | server library |
 | `h9_ship_devport` | `h9_tsrp_hive` | The port h9_ship_dock goes to when the ship did not come from one. | server library |
@@ -493,11 +504,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_weather
 
-`src/h9_weather.sma`. Config: `h9_weather.cfg`. 15 cvars.
+`src/h9_weather.sma`. Config: `h9_weather.cfg`. 17 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `h9_weather` | `0` | 1: weather under the open sky, by the season and the server's country. |
+| `h9_weather_acid` | `0` | Acid rain: so many percent of the rain the season brings is acid rain instead (green, with a green fog), four hours of it at a time. |
+| `h9_weather_acid_interval` | `30` | seconds between two burns of acid rain for one player out in it, a third more or less (20 to 40). |
 | `h9_weather_breath` | `1` | 1: breath is seen in the cold. |
 | `h9_weather_country` | (empty) | that country of havoc9.org. |
 | `h9_weather_debug` | `0` | 1: every change goes to the log |
@@ -508,7 +521,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_weather_debug_wind` | (empty) | the wind, in percent |
 | `h9_weather_fade` | `3.0` | how fast snow melts and water dries on the ground: 1 as in the world, 3 three times as fast, 0 they stay; at most 60 |
 | `h9_weather_fog` | `1.0` | how thick fog gets, 0 none to 1 |
-| `h9_weather_force` | (empty) | one weather all the time: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm. |
+| `h9_weather_force` | (empty) | one weather all the time: clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm, acidrain. |
 | `h9_weather_matchfog` | `1.0` | the same on the maps of the match modes |
 | `h9_weather_rate` | `1.0` | how fast it changes; 10 is ten times as fast |
 | `h9_weather_region` | (empty) | the place: a country ("DE") or a climate ("desert", "cold south"; both are in configs\h9_weather_regions.ini). |
@@ -883,11 +896,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_mechwarrior
 
-`src/ts_mechwarrior.sma`. Config: `ts_mechwarrior.cfg`. 10 cvars.
+`src/ts_mechwarrior.sma`. Config: `ts_mechwarrior.cfg`. 12 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `tsm_gamedesc_mechwarrior` | `Mech Warrior` | What the server browser, the server-list bot, the adverts and the Discord card call the game while the mode runs. |
+| `tsm_mech_smoke` | `33` | under this percent a Mech sparks, smokes and crackles; 0 never. |
+| `tsm_mech_wear` | `66` | under this percent of his class's health a Mech wears the damaged skin, under half of it the wrecked one; 0 always whole. |
 | `tsm_mechwarrior_mode` | `1` | the mode on, on every h9_mw_ map |
 | `tsm_mw_engineer` | `1` | the Combat Engineer is played too, at his class's limit and lives; 0 not |
 | `tsm_mw_landdust` | `1` | a Mech landing from a fall raises dust under it; 0 not |
@@ -1128,16 +1143,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Beam
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Beam.sma`. Config: `arp.cfg`. 2 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Beam.sma`. Config: `arp.cfg`. 3 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_beamfx` | `0` | the transporter's light and sounds. |
+| `arp_h9_beamfx_npc` | `0` | msscript's citizens, soldiers and salesmen arrive in it too. |
 | `arp_h9_beamfx_spawn` | `0` | whoever comes into the world arrives in that light. |
 
 #### ARP_H9Central
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 10 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 11 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1146,6 +1162,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_central_debug` | `0` | more lines in the server console |
 | `arp_h9_central_grace` | `300` | seconds havoc9.org may refuse this server in the middle of a map before the players go on with their local characters |
 | `arp_h9_central_leavetime` | `30` | How many seconds somebody stands still before he leaves his character for another by the menu of /characters on a server without the adventure plugin. |
+| `arp_h9_central_names` | `0` | While a central character is in play its name is the player's name on the server: admin commands, the scoreboard and the console find him by it. |
 | `arp_h9_central_notice` | `0` | A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. |
 | `arp_h9_central_unsafe_notice` | `0` | When a character's last session ended unsafely (his game crashed or timed out, or he quit without the logout countdown), he is told once as it comes into play: a banner after the "connected" one, and a chat line. |
 | `arp_h9_ck_notice` | `0` | With permanent death on (tools\central_debug, The dead): everybody in the server reads in red at the top of the screen whose character is dead for good and who or what killed it, and hears a short sound (sound\h9\ck\toll.wav). |
@@ -1251,7 +1268,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_factionai_help` | `20` | seconds a member's attacker stays a foe |
 | `arp_h9_guard_chase` | `900` | how far from the post they follow a foe |
 | `arp_h9_guard_damage` | `14` | The damage of one of a guard's bullets |
-| `arp_h9_guard_damage_mode` | `0` | 0 a player's shot, 1 a monster's blow |
+| `arp_h9_guard_damage_mode` | `0` | 0 a player's shot, 1 a monster's blow (adventure maps: always 1) |
 | `arp_h9_guard_foes` | (empty) | set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at |
 | `arp_h9_guard_gun` | `models/p_ak47.mdl` | The gun model the guards carry (read when a map starts) |
 | `arp_h9_guard_gunmodel` | `1` | a gun model in the hand |
@@ -1267,11 +1284,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Guns
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guns.sma`. Config: `arp.cfg`. 1 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Guns.sma`. Config: `arp.cfg`. 2 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_h9_guns` | `0` | Weapons keep what is in them (ARP_H9Guns). |
+| `arp_h9_guns_held` | `0` | Apollo RP's guns stay in their cells while they are in the hands, marked wielded (section 14; ARP_H9Guns, needs arp_h9_guns 1; the plugin's own default is 0, arp.cfg ships 1) |
 
 #### ARP_H9Homes
 
@@ -1292,7 +1310,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Mech
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 29 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Mech.sma`. Config: `arp.cfg`. 30 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1324,6 +1342,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_mech_smoke` | `100` | under this much health it sparks and smokes; 0 never |
 | `arp_h9_mech_sounds` | `1` | the power sequences |
 | `arp_h9_mech_speed` | `0.60` | its speed, a share of sv_maxspeed |
+| `arp_h9_mech_wear` | `0` | under this percent of full health the damaged skin, under half of it the wrecked one; 0 always whole (arp.cfg: 66) |
 | `tsm_mech_nodrop` | `1` | 1: the game library lets a marked Mech (a pilot here) drop no weapon, by no route; ts_matchmode registers it where it runs |
 
 #### ARP_H9NpcVoices
@@ -1337,7 +1356,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Ranks
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 14 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 15 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1349,6 +1368,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ranks_fine` | `0` | the percent of his bank that a demotion costs (arp.cfg has 5); 0: none |
 | `arp_h9_ranks_innocent` | `5` | Innocents: a Proletarian, player or bot, whom the side does not want, in a town it holds that is not in siege. |
 | `arp_h9_ranks_mutant` | `0` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
+| `arp_h9_ranks_prole_kills` | `1` | 1: a Proletarian PLAYER killed as an innocent costs reputation and counts towards a demotion, as a citizen of msscript does; 0: he does not. |
 | `arp_h9_ranks_remove` | `0` | 1: in the menu of the use key on a player (arp_h9_ctxmenu 1) a member of the Republic or the Insurrection can remove one of a lower rank from their side, after one question. |
 | `arp_h9_ranks_removed` | `7` | the days in which the side's recruiters do not take a removed member back; 0: at once |
 | `arp_h9_ranks_soldier` | `1` | The reputation for killing a mutant (one of msscript's monsters that are enemies of players), and for a boss: a mini-boss gives it to its killer, the final boss to everyone in play. |
@@ -1412,6 +1432,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ships_travel` | `1` | ships fly: 0 nowhere, 1 in a player's own game, 2 on a dedicated server too. |
 | `arp_h9_ships_trip_fuel` | `20` | Fuel for a trip, and the seconds from "Leave" to the departure. |
 | `arp_h9_ships_trip_wait` | `10` | seconds from "Leave" to the departure |
+
+#### ARP_H9Sit
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Sit.sma`. Config: `arp.cfg`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_sit` | `0` | /sit: the player sits down where he stands (crouched, held by the server) with "* &lt;name&gt; sits down.", and /sit again gets him up with "* &lt;name&gt; gets up." Not while dead, cuffed, in jail or piloting a mech. |
 
 #### ARP_H9SpawnGuard
 
@@ -1964,8 +1992,11 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_classes` | `0` | 1: a character of the adventure has a class (Heavy, Recon or Engineer); 0: plain characters only | `msscript/src/plugin/charwindow.cpp` |
 | `msscript_cloak_unseen` | `1` | 1: a cloaked player is no target of monsters, mutants, faction soldiers, hunters or citizens; 0: they see him as anybody else | `msscript/src/plugin/cloaksight.cpp` |
 | `msscript_difficulty` | `1.0` | how hard the adventure is: it multiplies the monsters' damage, health and number (0.1 to 5) | `msscript/src/plugin/difficulty.cpp` |
+| `msscript_drop_draws` | `2` | a monster's rolled drop off an adventure map: the lowest grade of so many rolls; 1: the drop table's odds | `msscript/src/plugin/sheen.cpp` |
 | `msscript_food` | `100` | how often food or water is found on an adventure map, in percent of the usual chance. | `msscript/src/plugin/pickups.cpp` |
+| `msscript_found_tiers` | `60 28 9 3 0` | the weights of Worn, Sound, Fine, Prized and Singular for a gun picked up on a roleplay map and a bot's gun | `msscript/src/plugin/sheen.cpp` |
 | `msscript_found_wear` | `3 12` | how worn a gun picked up on a roleplay map is, from and to: 0 as new, 15 broken | `msscript/src/plugin/equip.cpp` |
+| `msscript_found_wear_draws` | `2` | the wear of a found gun is drawn so many times and the lowest kept; 1: every wear as likely | `msscript/src/plugin/sheen.cpp` |
 | `msscript_fuel` | `100` | how often a killed monster has ship fuel on its body, in percent of the usual chance; 0: never | `msscript/src/plugin/pickups.cpp` |
 | `msscript_gear` | `1` | 1: one inventory and one wallet with Apollo RP, where arp_h9_gear is 1 too; 0: the adventure keeps its own | `msscript/src/plugin/gearshare.cpp` |
 | `msscript_gear_got` | (empty) | the answer to the msscript_gear commands for Apollo RP's plugin, not a setting | `msscript/src/plugin/gearshare.cpp` |
@@ -1987,6 +2018,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_noclip_hide` | `1` | 1: nobody sees or hits a living player in noclip, and monsters and bots leave him alone; 0: he is seen as ever | `msscript/src/plugin/place.cpp` |
 | `msscript_patrols_alive` | (empty) | The towns' patrols of soldiers that stand now, for Apollo RP's guards (ARP_H9Guards) to read. | `msscript/src/plugin/guards.cpp` |
 | `msscript_probe_bots` | `0` | a test tool: 1, bots count as the adventure's players (leave it at 0 in play) | `msscript/src/plugin/monprobe.cpp` |
+| `msscript_sheen` | `1` | the H9 games are told the grade and wear of the weapon in each player's hands, for its rarity sheen; 0: none | `msscript/src/plugin/sheen.cpp` |
 | `msscript_skill_got` | `0` | the answer to msscript_skill for Apollo RP's plugin, not a setting | `msscript/src/plugin/skillset.cpp` |
 | `msscript_slowmonsters` | `1` | 1: a player's slow motion slows the monsters he sees too; 0: they keep their speed | `msscript/src/host/host.cpp` |
 | `msscript_soldier_disarm` | `35` | percent of the near blows of bare hands or a blade that knock its weapon away | `msscript/src/plugin/guards.cpp` |

@@ -98,7 +98,11 @@ With arp_h9_ranks 1 (ARP_H9Ranks.amxx) a member of either side rises by what he 
    unlawful kills are left before he is demoted. Every third one
    (arp_h9_ranks_strikes) costs him a rank, and the reputation above it. Reputation stops at 500, whatever a kill gives; a ranks.ini line that needs more is read as 500. From the lowest rank he is dismissed: he is unemployed, his
    reputation is 0, and the side's recruiters do not take him back for 3 days (arp_h9_ranks_days). After 3 days without another
-   innocent the count begins again. A superior or an administrator can still take him in.
+   innocent the count begins again. A superior or an administrator can still take him in. A central admin never waits those days, and on a
+   server with HAVOC 9's developer key nobody does: the recruiters take a dismissed or removed member back at once (a bar still holds).
+   A Proletarian PLAYER counts as an innocent only with arp_h9_ranks_prole_kills 1 (arp.cfg has 1); with 0 only msscript's citizens and salesmen and
+   Proletarian bots do. The holder of an office that no recruiter gives (a job not in ranks.ini: the Lord Minister, the Lord Commander, a Legate,
+   and the Insurrection's own offices) never loses reputation or a rank for an innocent.
    A demotion or a dismissal costs a fine of arp_h9_ranks_fine percent of his bank (0: none; arp.cfg has 5). It is paid into the treasury of a town
    his side holds (the one he stands in, else the first one it holds; ARP_PropertyTax), and when there is no treasury the money is gone. The same
    fine is taken from a member of a faction of players whom a manager demotes with the faction window, and goes into the faction's bank.

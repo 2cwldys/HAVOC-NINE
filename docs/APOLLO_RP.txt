@@ -583,6 +583,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     ARP_H9Chars: a record for each character         arp_h9_chars (0; arp.cfg 1)            0: one record for each player, as stock
     ARP_H9Guns: a stored gun keeps its rounds and    arp_h9_guns (0; arp.cfg 1)             0: a weapon item gives a new weapon, and a player
     attachments, and guns are kept at leaving                                               who leaves loses the guns in his hands
+    ARP_H9Guns: a gun stays in its item's cell       arp_h9_guns_held (0; arp.cfg 1)        0: the item is used up as the gun comes out, as
+    while it is in the hands, marked wielded, as                                            stock; one held when it goes off stays in the
+    the adventure's gear is (needs arp_h9_guns 1)                                           hands as TS's own and its item is used up
     ARP_TS: /attachment (h9_attachments) costs       arp_h9_attach_price (0;                0: /attachment is free
     credits for each attachment put on, on a         arp.cfg 150)
     roleplay map
@@ -616,6 +619,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     before an adventure map's exit changes the map   the adventure plugin asks for it
     ARP_H9Beam: light and sounds on whoever the      arp_h9_beamfx (0; arp.cfg 1)           0: none
     transporter takes (docs\ARP_SHIPS.txt, 2), and  arp_h9_beamfx_spawn (0; arp.cfg 1)     0: none on who comes into the world
+                                                     arp_h9_beamfx_npc (0; arp.cfg 1)       0: none on msscript's NPCs
     on whoever comes into the world
     ARP_H9Gate: the gate of a city into the         arp_h9_gate (0; arp.cfg 1),             0: no gate
     adventure matches (docs\ARP_GATE.txt)           arp_h9_gate_wait (10)                   the seconds to stand still
@@ -626,6 +630,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     (docs\ARP_TAGS.txt)                             arp_h9_tags_ask (30)                    seconds the question waits
     ARP_H9SpawnGuard: nobody can hurt a player who   arp_h9_spawnprotect (0; arp.cfg 15)    0: no protection
     has just come into the world
+    ARP_H9Sit: /sit, the player sits down where he   arp_h9_sit (0; arp.cfg 1)              0: no /sit
+    stands, and gets up with /sit again
     ARP_H9Stuck: /stuck, the transporter takes a     arp_h9_stuck (0; arp.cfg 1)            0: no /stuck
     stuck player to a safe place (stuck.ini of       arp_h9_stuck_time (30)                 seconds in the light first
     the map, else a spawn point)                     arp_h9_stuck_combat (15)               refused this long after a fight
@@ -653,7 +659,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     (the Dock Master stashes a ship in space), arp_h9_ships_own_game (the terminal names the player's own game), arp_h9_ships_keep_course (the central books keep
     where a ship in space waits or goes), arp_h9_ships_password (a ship's own game has a password); docs\ARP_SHIPS.txt.
     Factions and banks: arp_h9_bank_window, arp_h9_faction_models, arp_h9_faction_window, arp_h9_factions_fee, arp_h9_factions_pay, arp_h9_factions_relations.
-    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_boss, arp_h9_ranks_innocent, arp_h9_ranks_mutant, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
+    Ranks: arp_h9_ranks_again, arp_h9_ranks_days, arp_h9_ranks_enemy, arp_h9_ranks_fine, arp_h9_ranks_boss, arp_h9_ranks_innocent, arp_h9_ranks_mutant, arp_h9_ranks_prole_kills, arp_h9_ranks_remove, arp_h9_ranks_removed, arp_h9_ranks_soldier, arp_h9_ranks_strikes,
     arp_h9_ranks_wanted, arp_h9_ranks_window.
     Bounties: arp_h9_wanted_again, arp_h9_wanted_attack, arp_h9_wanted_civil, arp_h9_wanted_civil_people, arp_h9_wanted_crime, arp_h9_wanted_hit, arp_h9_wanted_kill, arp_h9_wanted_max, arp_h9_wanted_own,
     arp_h9_wanted_pay, arp_h9_wanted_payee, arp_h9_wanted_payoff, arp_h9_wanted_payoff_pct, arp_h9_wanted_reward, arp_h9_wanted_sink.
@@ -663,7 +669,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Salesmen: arp_h9_salesmen, arp_h9_salesmen_models, arp_h9_salesmen_respawn.
     Adventure: arp_h9_adventure, arp_h9_adventure_guns, arp_h9_adventure_teams.
     Talking: arp_h9_ooc_cooldown (5 in arp.cfg: seconds between two OOC messages of one player).
-    Central: arp_h9_central_grace, arp_h9_central_leavetime, arp_h9_central_notice, arp_h9_central_unsafe_notice, arp_h9_webnote, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor.
+    Central: arp_h9_central_grace, arp_h9_central_leavetime, arp_h9_central_names, arp_h9_central_notice, arp_h9_central_unsafe_notice, arp_h9_webnote, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor.
     Bodies: arp_h9_botloot, arp_h9_botloot_chance, arp_h9_botloot_items, arp_h9_botloot_max, arp_h9_botloot_min, arp_h9_deathloot, arp_h9_deathloot_time.
     Containers: arp_h9_boxglow, arp_h9_trash_empty, arp_h9_trash_refill.
     Needs: arp_h9_fountain_drink, arp_h9_fountain_pause, arp_h9_starve_damage, arp_h9_starve_every, arp_h9_starve_noise_max, arp_h9_starve_noise_min.
@@ -673,7 +679,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Scanning device: arp_h9_scan_radius, arp_h9_scan_time, arp_h9_scan_wait.
     /stuck: arp_h9_stuck_combat, arp_h9_stuck_cooldown, arp_h9_stuck_time.
     Mechs: arp_h9_mech_ammo_rockets, arp_h9_mech_ammo_rounds, arp_h9_mech_bay, arp_h9_mech_buyback, arp_h9_mech_laser_mult, arp_h9_mech_buyback_bm, arp_h9_mech_cooldown, arp_h9_mech_rejoin, arp_h9_mech_silent, arp_h9_mech_dealers, arp_h9_mech_fx, arp_h9_mech_health, arp_h9_mech_m60_reserve, arp_h9_mech_model_free, arp_h9_mech_model_ins, arp_h9_mech_model_msr,
-    arp_h9_mech_reach, arp_h9_mech_repair_price, arp_h9_mech_repair_time, arp_h9_mech_resist, arp_h9_mech_rockets, arp_h9_mech_save, arp_h9_mech_smoke, arp_h9_mech_sounds, arp_h9_mech_speed; docs\ARP_MECH.txt.
+    arp_h9_mech_reach, arp_h9_mech_repair_price, arp_h9_mech_repair_time, arp_h9_mech_resist, arp_h9_mech_rockets, arp_h9_mech_save, arp_h9_mech_smoke, arp_h9_mech_sounds, arp_h9_mech_speed, arp_h9_mech_wear; docs\ARP_MECH.txt.
     Faction turrets: arp_h9_turret_price.
     Faction guards: arp_h9_guards_auto, arp_h9_guard_range, arp_h9_guard_chase, arp_h9_guard_respawn, arp_h9_guard_damage, arp_h9_guard_damage_mode, arp_h9_guard_gunmodel,
     arp_h9_guard_gun, arp_h9_hunters_kind, arp_h9_hunters_ms_share, arp_h9_marks_npcs.
