@@ -149,37 +149,53 @@ def sheet_sand(rng):
     return img * (1 - smooth(0.9, 0.99, np.abs(x))) * (1 - smooth(0.88, 0.98, np.abs(y)))
 
 
-def lens_body():
-    """A drop on the screen: clear in the middle, its rim the brightest, a little heavier at the bottom where the water gathers."""
-    x, y = grid(64, 64)
-    r = np.hypot(x, (y - 0.04) * 1.05)
-    rim = np.exp(-((r - 0.74) / 0.12) ** 2)
-    body = 0.32 + 0.18 * smooth(-0.6, 0.8, y)
-    return np.clip(np.maximum(body * smooth(0.95, 0.8, r), rim * (0.75 + 0.25 * smooth(-0.4, 0.9, y))), 0, 1) * smooth(0.97, 0.86, r)
-
-
 def lens_light():
-    """The light in a drop: a soft spot with a hard little core."""
+    """The glint in a bead: a tiny hard spot with a little soft light round it."""
     x, y = grid(64, 64)
     r = np.hypot(x, y)
-    return np.clip(np.exp(-(r / 0.5) ** 2) * 0.55 + np.exp(-(r / 0.16) ** 2), 0, 1) * smooth(0.98, 0.8, r)
+    return np.clip(np.exp(-(r / 0.45) ** 2) * 0.35 + np.exp(-(r / 0.14) ** 2), 0, 1) * smooth(0.98, 0.8, r)
 
 
-def lens_trail(rng):
-    """What a drop leaves as it runs down: a thin wet line, beaded here and there, fading at its ends."""
+def lens_rim():
+    """A bead's edge alone, thin and soft, a little heavier where the water hangs (for a game that cannot bend the picture)."""
     x, y = grid(64, 64)
-    beads = 0.75 + 0.25 * np.cos(y * 9.0 + rng.uniform(0, 6.283)) * np.cos(y * 23.0 + rng.uniform(0, 6.283))
-    return np.exp(-(x / 0.32) ** 2 * 2.0) * beads * smooth(1.0, 0.7, np.abs(y)) * smooth(1.0, 0.85, np.abs(x))
+    r = np.hypot(x, y)
+    return np.exp(-((r - 0.8) / 0.08) ** 2) * (0.55 + 0.45 * smooth(-0.8, 0.9, y)) * smooth(0.99, 0.9, r)
 
 
-def lens_grit(rng):
-    """Grains of sand that hit: a few hard specks."""
+def lens_crystal(rng):
+    """A small snow crystal: six thin arms with side branches, soft."""
     x, y = grid(64, 64)
+    r = np.hypot(x, y)
+    a = np.arctan2(y, x)
     f = np.zeros_like(x)
-    for _ in range(9):
-        cx, cy, r = rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6), rng.uniform(0.05, 0.13)
-        f = np.maximum(f, np.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r)) * rng.uniform(0.5, 1.0))
-    return np.clip(f * 1.3, 0, 1) * smooth(0.98, 0.85, np.maximum(np.abs(x), np.abs(y)))
+    for k in range(6):
+        t = k * np.pi / 3 + rng.uniform(-0.05, 0.05)
+        along = x * np.cos(t) + y * np.sin(t)
+        side = -x * np.sin(t) + y * np.cos(t)
+        arm = np.exp(-(side / 0.045) ** 2) * smooth(0.85, 0.6, along) * (along > -0.02)
+        f = np.maximum(f, arm)
+        for b in (0.3, 0.52):
+            for sgn in (-1, 1):
+                bt = t + sgn * 0.9
+                bx, by = x - np.cos(t) * b, y - np.sin(t) * b
+                ba = bx * np.cos(bt) + by * np.sin(bt)
+                bs = -bx * np.sin(bt) + by * np.cos(bt)
+                f = np.maximum(f, np.exp(-(bs / 0.035) ** 2) * smooth(0.22, 0.08, ba) * (ba > -0.01) * 0.8)
+    f = np.maximum(f, np.exp(-(r / 0.12) ** 2))
+    return np.clip(f * 0.9, 0, 1) * smooth(0.98, 0.85, r) * (0.9 + 0.1 * np.cos(a * 6))
+
+
+def lens_vignette():
+    """Dust on the lens: nothing in the middle, more towards the edges and corners."""
+    x, y = grid(64, 64)
+    return smooth(0.55, 1.35, np.hypot(x, y))
+
+
+def lens_speck():
+    """One grain: a small soft dot."""
+    x, y = grid(64, 64)
+    return smooth(0.95, 0.35, np.hypot(x, y))
 
 
 # ---- sounds --------------------------------------------------------------------------------------------------------------
@@ -337,7 +353,8 @@ def main():
 
     # what lands on the screen (h9_weather_screen.inl) and the hiss of acid rain (h9_weather.sma)
     rng = np.random.default_rng(2611)
-    write_spr(os.path.join(spr, "wx_lens.spr"), [lens_body(), lens_light(), lens_trail(rng), lens_grit(rng)])
+    rng.uniform(size=38)  # what the lens frames of 12-11 drew, so that the hiss stays as it was
+    write_spr(os.path.join(spr, "wx_lens.spr"), [lens_light(), lens_rim(), lens_crystal(np.random.default_rng(2612)), lens_vignette(), lens_speck()])
     write_wav(os.path.join(snd, "acid_hiss.wav"), acid_hiss(rng), 0.7, False)
 
 

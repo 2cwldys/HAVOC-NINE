@@ -29,8 +29,9 @@
  * ACID RAIN: with h9_weather_acid above 0, so many percent of the rain the season brings is acid rain instead, a whole stretch of
  * four hours at a time (the same for the same hours, like the rest). Green drops and a green fog; a living player standing under the
  * open sky (a line from his eyes straight up ends at the sky, no roof and no brush in between, not in water up to the waist) takes
- * 1 damage from the world now and then: about every h9_weather_acid_interval seconds, a third more or less, with a hiss. It goes
- * where rain may go, and is asked for by the name acidrain like the other kinds.
+ * h9_weather_acid_damage from the world about every h9_weather_acid_interval seconds, a third more or less, the first a second or two
+ * after he steps out, with a hiss. Kevlar does not stop it. It goes where rain may go, and is asked for by the name acidrain like the
+ * other kinds.
  *
  * A MAP CAN ALSO ASK for its weather. The names of these entities and keys are those of Master Sword Classic's maps:
  *   worldspawn "weather" "clear;rain;snow"   the weather is one of these, another about every 20 minutes
@@ -99,6 +100,7 @@ stock Float:Wx_Cos(Float:v)
 #define TASK_TRIGGERS 88101
 #define TASK_ACID     88102
 #define ACID_HISS     "h9/weather/acid_hiss.wav"
+#define ACID_DMG      (DMG_ACID | (1 << 27)) // 1 << 27: DMG_IGNOREARMOR (reTS cdll_dll.h), else kevlar cuts 1 to nothing
 #define ACID_HOURS    240     // minutes at h9_weather_rate 1: a stretch of rain is acid or not as a whole
 
 #define COUNTRIES 24
@@ -126,7 +128,7 @@ new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "con
 
 new g_cv_on, g_cv_rate, g_cv_fade, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
 new g_cv_debug, g_cv_dtemp, g_cv_dwind, g_cv_dsnow, g_cv_dwater, g_cv_dhours;
-new g_cv_acid, g_cv_acid_every;
+new g_cv_acid, g_cv_acid_every, g_cv_acid_damage;
 new Float:g_acid_next[MAXPL];  // when the acid rain burns him next; 0: he is not out in it
 new g_debugged[64];            // the debug values the games were last told with
 new g_msg;
@@ -213,7 +215,8 @@ public plugin_init()
 	g_cv_breath   = register_cvar("h9_weather_breath", "1");
 	g_cv_country  = register_cvar("h9_weather_country", "");
 	g_cv_acid       = register_cvar("h9_weather_acid", "0");
-	g_cv_acid_every = register_cvar("h9_weather_acid_interval", "30");
+	g_cv_acid_every = register_cvar("h9_weather_acid_interval", "5");
+	g_cv_acid_damage = register_cvar("h9_weather_acid_damage", "1");
 
 	g_cv_debug    = register_cvar("h9_weather_debug", "0");
 	g_cv_dtemp    = register_cvar("h9_weather_debug_temp", "");
@@ -819,7 +822,7 @@ public task_acid()
 		}
 		if (g_acid_next[id] <= 0.0)
 		{
-			g_acid_next[id] = t + every * random_float(0.67, 1.33);
+			g_acid_next[id] = t + random_float(1.0, 2.5); // he has just stepped out: soon
 			continue;
 		}
 		if (t < g_acid_next[id])
@@ -827,8 +830,20 @@ public task_acid()
 			continue;
 		}
 		g_acid_next[id] = t + every * random_float(0.67, 1.33);
+		new Float:damage = Wx_Clamp(get_pcvar_float(g_cv_acid_damage), 0.0, 100.0);
+		if (damage <= 0.0)
+		{
+			continue;
+		}
+		new before = get_user_health(id);
 		emit_sound(id, CHAN_BODY, ACID_HISS, 0.7, ATTN_NORM, 0, PITCH_NORM + random_num(-8, 8));
-		ExecuteHamB(Ham_TakeDamage, id, 0, 0, 1.0, DMG_ACID); // the world's: nobody is credited
+		ExecuteHamB(Ham_TakeDamage, id, 0, 0, damage, ACID_DMG); // the world's: nobody is credited
+		if (get_pcvar_num(g_cv_debug) != 0)
+		{
+			new name[32];
+			get_user_name(id, name, charsmax(name));
+			log_amx("[WEATHER] acid rain burns %s: health %d -> %d", name, before, is_user_connected(id) ? get_user_health(id) : 0);
+		}
 	}
 }
 
@@ -1598,7 +1613,8 @@ public cmd_info()
 		g_match ? 1 : 0, g_hand, floatround(g_snow * 100.0), floatround(g_wet * 100.0), knowing);
 	console_print(id, "[WEATHER] tint=%d map: wish=%d seconds=%d list=%d triggers=%d always=%d no_rain=%d no_snow=%d no_weather=%d", g_to[WXO_TINT], g_wish,
 		g_wish_until ? max(g_wish_until - get_systime(), 0) : 0, g_list_num, g_trig_num, g_always, g_no_rain ? 1 : 0, g_no_snow ? 1 : 0, g_no_weather ? 1 : 0);
-	console_print(id, "[WEATHER] acid rain: %d%% of the rain, a burn about every %.0f s", clamp(get_pcvar_num(g_cv_acid), 0, 100), get_pcvar_float(g_cv_acid_every));
+	console_print(id, "[WEATHER] acid rain: %d%% of the rain, %.0f damage about every %.0f s", clamp(get_pcvar_num(g_cv_acid), 0, 100), get_pcvar_float(g_cv_acid_damage),
+		get_pcvar_float(g_cv_acid_every));
 	new can[64];
 	for (new i = 0; i < sizeof g_can_words; i++)
 	{

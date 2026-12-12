@@ -181,6 +181,7 @@ target_sources(client PRIVATE
 	GameStudioModelRenderer.cpp
 	geiger.cpp
 	h9_weather.cpp
+	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
 	h9_arpinv.cpp
@@ -356,6 +357,7 @@ target_sources(client PRIVATE
 	h9_keymap.h
 	h9_keymap_calc.h
 	h9_weather.h
+	h9_screencopy.h
 	h9_weather_body.inl
 	h9_weather_body_calc.h
 	h9_weather_calc.h
@@ -573,6 +575,10 @@ find_package(Threads)
 if(Threads_FOUND)
 	target_link_libraries(handsgen_test PRIVATE Threads::Threads)
 	target_link_libraries(client PRIVATE Threads::Threads)
+	# h9_screencopy.cpp finds the GL functions with dlsym
+	if(UNIX AND NOT HALFLIFE_EMSCRIPTEN)
+		target_link_libraries(client PRIVATE ${CMAKE_DL_LIBS})
+	endif()
 endif()
 
 # The contextual animations' poses alone (h9_ctxanim_pose.h), on the model files as they are on disk: the arm found, the hand closed, the

@@ -263,7 +263,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_watertrails` | `1` | bubbles behind rounds and grenades under water (1) | client library |
 | `cl_h9_weather` | `2` | how much falls (2): 0 no rain or snow, 1 a third of it, 2 all. | client library |
 | `cl_h9_weather_notice` | `1` | as the weather turns, a line in the event log ("A storm is brewing.") and a short blue flash of the screen when rain or snow begins, sand coloured for a sandstorm, green for acid rain | client library |
-| `cl_h9_weather_screen` | `1` | what lands on your own screen while you stand out under the open sky (1): rain drops that sit, then run down (green in acid rain, with a faint fizz), snowflakes that melt, sand grit | client library |
+| `cl_h9_weather_screen` | `1` | what lands on the lens of your view while it is out under the open sky, in first and third person alike: 1 subtle, the default; 2 more; 0 none. | client library |
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
@@ -504,13 +504,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_weather
 
-`src/h9_weather.sma`. Config: `h9_weather.cfg`. 17 cvars.
+`src/h9_weather.sma`. Config: `h9_weather.cfg`. 18 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `h9_weather` | `0` | 1: weather under the open sky, by the season and the server's country. |
 | `h9_weather_acid` | `0` | Acid rain: so many percent of the rain the season brings is acid rain instead (green, with a green fog), four hours of it at a time. |
-| `h9_weather_acid_interval` | `30` | seconds between two burns of acid rain for one player out in it, a third more or less (20 to 40). |
+| `h9_weather_acid_damage` | `1` | damage of one burn of acid rain. |
+| `h9_weather_acid_interval` | `5` | seconds between two burns of acid rain for one player out in it, a third more or less; the first a second or two after he steps out. |
 | `h9_weather_breath` | `1` | 1: breath is seen in the cold. |
 | `h9_weather_country` | (empty) | that country of havoc9.org. |
 | `h9_weather_debug` | `0` | 1: every change goes to the log |

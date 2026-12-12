@@ -2012,3 +2012,28 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
 
 126. The superjump figure is taken off by PwUp 0x8000|0x100 (a mech's pilot climbing out) (2026-12-11, after item 125)
    cl_dll/ts_powerup_hud.cpp: a PwUp with 0x8000 and the superjump bit clears the superjump figure. The same build.
+
+127. Water on the lens bends the picture; the weather's fog begins at the player (2026-12-11, after item 126)
+
+    h9_weather_screen.inl and h9_weather_screen_calc.h (rewritten), h9_screencopy.cpp and h9_screencopy.h (new), h9_weather.cpp,
+    h9_weather_calc.h, CMakeLists.txt, tests\weather_calc_test.cpp and tests\weather_sand_test.cpp; sprites/h9/wx_lens.spr (new frames).
+    THE LENS (cl_h9_weather_screen: 1 subtle, the default; 2 more; 0 none). In first and third person and a chase camera alike, while the
+    camera is out under the open sky. Water is clear and shows only by what it does to the picture behind it: h9_screencopy copies the
+    picture drawn so far into a texture on the graphics card (OpenGL 1.1, glCopyTexSubImage2D of the viewport, once a frame and only while
+    something is on the lens; the functions are taken from the opengl32.dll the engine has loaded; none on the web build or an ES context;
+    a framebuffer that cannot be copied turns it off for that window), and each bead is a small lens over it: the picture turned over,
+    a little magnified in its middle and squeezed towards its edge, a little darker at the edge, with a tiny glint. Rain: a fine mist and
+    a few larger beads at random, seldom near the middle of the view; beads that touch merge; a heavy one holds, then runs the way gravity
+    pulls across the lens (hardly at all looking straight up), in jerks and with a wandering way, taking up the beads in its way and
+    leaving a faint wet streak (the picture shifted along it) and now and then a droplet; turning the view pushes the heavy beads the other
+    way; heavy rain blurs the whole view a little. Snow: small soft flakes that sit, then melt into beads. Sand: a warm haze that dulls the
+    picture and builds up and clears slowly, dust towards the edges, fine grains at the edges that a quick turn wipes away. Acid rain:
+    beads tinted faintly green that fizz, a slight etched blur where one sat, a faint green pulse when it burns. Under a roof nothing new
+    lands and the lens dries off faster; under water it is washed off. Where no copy can be made only the beads' edges and glints show.
+    Drawn flat from CHud::Redraw under every element of the HUD: nothing moves the view, the view model or anything in the world.
+    THE FOG begins at 24 units (was 150) and is whole at 24 + 1150 / amount, never nearer than 924: fog 19 percent at 300 units and 47 at
+    700, a storm 14 and 34, a blizzard 23 and 56, a sandstorm 26 and 65, acid rain 11 and 27, rain 7 at 300 and 31 at 1200. In the match
+    modes from 200 units, 22 percent at 1500.
+    Tests: weather_calc_test, weather_sand_test, weather_ground_test all passed. Not seen in a game.
+
+    client.dll MD5 : d10be09587c48461cd765a679481b368

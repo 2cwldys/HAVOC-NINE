@@ -645,15 +645,15 @@ struct FogLine
 	float At(float dist) const { return On() ? Clamp((dist - start) / (end - start), 0.0f, 1.0f) : 0.0f; }
 };
 
-// amount 0 to 1 (the message's fog: 0.8 for fog, about 0.3 for rain, 0.58 a storm, 0.95 a blizzard). Out of a match it begins at FOG_START and is
-// whole FOG_SPAN / amount further on: at its thickest a third at 700 units and all at 1750, so that it is seen in a map's own distances; never whole
-// nearer than FOG_NEAREST, so that nobody vanishes at close range. `sand`: how much of a sandstorm it is, 0 to 1; out of a match that is a quarter
-// thicker. In a match: from 400 units, a fifth as thick, and sand is no thicker.
-const float FOG_START = 150.0f, FOG_SPAN = 1600.0f, FOG_NEAREST = 1150.0f, MATCH_FOG_START = 400.0f, MATCH_FOG_SPAN = 8000.0f;
+// amount 0 to 1 (the message's fog: 0.8 for fog, about 0.3 for rain, 0.58 a storm, 0.95 a blizzard). Out of a match it begins almost at the eye
+// (FOG_START), so that it hangs round the player, and is whole FOG_SPAN / amount further on: at its thickest a quarter at 300 units, three fifths
+// at 700, all at 1170; never whole nearer than FOG_START + FOG_NEAREST, so that nobody vanishes at close range. `sand`: how much of a sandstorm
+// it is, 0 to 1; out of a match that is a tenth thicker. In a match: from 200 units, a fifth as thick, and sand is no thicker.
+const float FOG_START = 24.0f, FOG_SPAN = 1150.0f, FOG_NEAREST = 900.0f, MATCH_FOG_START = 200.0f, MATCH_FOG_SPAN = 6000.0f;
 inline FogLine WeatherFog(float amount, bool match, const float color[3], float sand = 0)
 {
 	FogLine f;
-	const float thick = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f : 1.0f + 0.25f * Clamp(sand, 0.0f, 1.0f));
+	const float thick = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f : 1.0f + 0.1f * Clamp(sand, 0.0f, 1.0f));
 	if (thick < 0.02f)
 		return f;
 	f.start = match ? MATCH_FOG_START : FOG_START;

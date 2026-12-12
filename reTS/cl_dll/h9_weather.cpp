@@ -9,7 +9,8 @@
 //   5. the new renderer is told how much snow and water lies, and feet leave prints in it (h9_weather_ground.inl);
 //   6. ... and how much of both is on each body (h9_weather_body.inl);
 //   7. ... and on each pane of glass, and what falls through when it breaks (h9_weather_glass.inl);
-//   8. what lands on the player's own screen while he is out in it: drops, flakes, grit (h9_weather_screen.inl, from the HUD's redraw).
+//   8. what lands on the lens of the view while it is out in it: water that bends the picture behind it, flakes, dust (h9_weather_screen.inl,
+//      h9_screencopy.cpp, from the HUD's redraw).
 // Every array is fixed, nothing is allocated in a frame. The fog is the same for every player whatever his settings: only the particles can be turned down.
 #include "hud.h"
 #include "cl_util.h"
@@ -36,6 +37,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "h9_weather_ground_calc.h"
 #include "h9_weather_sand_calc.h"
 #include "h9_weather_screen_calc.h"
+#include "h9_screencopy.h"
 #include "h9_weather_sky.h"
 #include "ms/eventlog.h" // MSEventLog_Line
 
@@ -1060,6 +1062,7 @@ void H9Weather_Init()
 
 void H9Weather_VidInit()
 {
+	H9ScreenCopy_Reset();
 	FindGround();
 	FindBodies();
 	// the window has another size: the same map goes on, only what the engine gave is given anew

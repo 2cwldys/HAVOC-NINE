@@ -5127,13 +5127,19 @@
                                  (1); 2: the line alone; 0: neither. Roleplay
                                  and adventure maps with a sky, not the match
                                  modes. Saved
- cl_h9_weather_screen 0|1        what lands on your own screen while you stand
-                                 out under the open sky (1): rain drops that
-                                 sit, then run down (green in acid rain, with a
-                                 faint fizz), snowflakes that melt, sand grit
-                                 and a dusty haze. More looking up or into the
-                                 wind; none indoors, under water, in third
-                                 person or from a chase camera. 0: none. Saved.
+ cl_h9_weather_screen 0|1|2      what lands on the lens of your view while it
+                                 is out under the open sky, in first and third
+                                 person alike: 1 subtle, the default; 2 more;
+                                 0 none. Clear water that bends the picture
+                                 behind it (fine mist to a few beads that merge
+                                 and run down, leaving a wet streak; heavy rain
+                                 blurs the view a little), small
+                                 snowflakes that melt into water, a warm sand
+                                 haze with fine grains at the edges, acid rain
+                                 faintly green with an etched blur where it sat.
+                                 Seldom in the middle of the view; more looking
+                                 up or into the wind; under a roof it dries off.
+                                 Saved.
                                  H9's client.dll
  cl_h9_tts 0|1                   spoken chat (1): when a server has
                                  h9_texttospeech on (by default on roleplay and
@@ -7081,14 +7087,18 @@
  h9_weather_matchfog       1.0        the same on the maps of the match modes
  h9_weather_breath         1          1: breath is seen in the cold. 0: never
  h9_weather_acid           0 [cfg 15] so many percent of the rain the season brings is
-                                      acid rain: green drops, a green fog, and 1
+                                      acid rain: green drops, a green fog, and
                                       damage now and then to whoever stands under the
                                       open sky in it (the world's, nobody credited).
                                       Not under a roof or a brush, not in water to the
                                       waist. 0: none comes by itself
- h9_weather_acid_interval  30         seconds between two burns of acid rain for one
-                                      player out in it, a third more or less (20 to
-                                      40). 0: it burns nobody
+ h9_weather_acid_interval  5          seconds between two burns of acid rain for one
+                                      player out in it, a third more or less; the
+                                      first a second or two after he steps out. 0: it
+                                      burns nobody
+ h9_weather_acid_damage    1          damage of one burn of acid rain. Kevlar does not
+                                      stop it. With h9_weather_debug 1 each burn goes
+                                      to the log with the health before and after
  h9_weather_force          ""         one weather all the time: clear, overcast, fog,
                                       drizzle, rain, storm, lightsnow, snow,
                                       blizzard, sandstorm, acidrain. "": none is forced

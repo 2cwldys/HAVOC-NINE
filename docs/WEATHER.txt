@@ -16,12 +16,20 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    the map file, so nothing has to be set for it.
  * Snow, water and sand lie on the ground, with puddles and footprints, for players with h9_newrenderer 1 (h9_nr_ground; NEW_RENDERER.txt).
  * They gather on people and creatures too, and come off when they move or go under a roof, for players with h9_newrenderer 1 (h9_nr_wetmodels).
- * Out under the open sky the weather lands on your own screen: rain drops that sit and then run down, snowflakes that melt into drops, sand
-   grit with a dusty haze. More when you look up or into the wind; none indoors, under water, in third person or from a chase camera.
-   Each player's own setting: cl_h9_weather_screen (1 on, 0 off).
+ * Out under the open sky the weather lands on the lens of your view, in first and third person alike. Water is clear and shows only by
+   bending the picture behind it, turned over as a small lens does, a little darker at its edge, with a tiny glint: a fine mist and a few
+   larger beads at random, that merge, and once heavy enough run down in jerks the way gravity pulls (hardly at all when you look straight
+   up), leaving a faint wet streak; turning the view pushes the heavy ones the other way. Heavy rain blurs the whole view a little. Snow lands
+   as small soft flakes that sit, then melt into beads. Sand is a warm haze that dulls the picture, builds up and clears slowly, with fine
+   grains at the edges that a quick turn wipes away. Acid rain is rain tinted faintly green that leaves a slight etched blur where it sat.
+   Seldom in the middle of the view; more when you look up or into the wind; under a roof nothing new lands and the lens dries off; under
+   water it is washed off. Each player's own setting: cl_h9_weather_screen (1 subtle, 2 more, 0 none).
+   The water bends a copy of the picture made on the graphics card (one copy a frame, only while something is on the lens). Where that
+   cannot be made (the web game) only the beads' edges and glints show.
  * The fog has the weather's colour: grey and wet in a storm, white-grey and thick in a blizzard, yellow-orange in a sandstorm, green in acid
-   rain, the sky's own greyed for the rest. It is never so thick that a player close by is hidden: at its thickest a third at 700 units and
-   all of it at 1750; rain about a fifth at 1200. Indoors less of it. In the match modes a fifth as thick.
+   rain, the sky's own greyed for the rest. It begins at the player and hangs round him, but never hides someone close by: at its
+   thickest a quarter at 300 units, three fifths at 700, all of it at 1170; rain 7 percent at 300 and about a third at 1200. Indoors less of
+   it. In the match modes it begins at 200 units and is a fifth as thick.
    Sand settles on whoever stays out in a sandstorm, where no snow is; running shakes it off and rain washes it away. Your own body in third
    person shows it all as everyone else's does.
  * Snow, water and sand lie on glass too, such as skylights and glass roofs (h9_newrenderer 1, h9_nr_ground). Windows only get drops and a thin line at
@@ -164,8 +172,10 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  * The drops, the splashes and the drops on your screen are green-tinged, the fog green. As it begins the event log says "Acid rain is
    falling. Stay under a roof." and the screen flashes green (cl_h9_weather_notice 1).
  * Whoever is alive and stands under the open sky in it (a line from his eyes straight up ends at the sky; no roof, door or ship of a brush on
-   the way; not in water up to the waist) takes 1 damage about every 30 seconds, 20 to 40, with a short hiss: h9_weather_acid_interval.
-   The damage is the world's: nobody gets a kill for it. A player who cannot be hurt (god mode, a frozen round) is not burnt.
+   the way; not in water up to the waist) takes h9_weather_acid_damage (1) about every h9_weather_acid_interval seconds (5, a third more
+   or less), the first a second or two after he steps out, with a short hiss and a faint green pulse. Kevlar does not stop it. The damage
+   is the world's: nobody gets a kill for it. A player who cannot be hurt (god mode, a frozen round) is not burnt. h9_weather_debug 1 logs
+   each burn with the health before and after.
  * A game that does not know acid rain (version 1.70 and older clients) shows plain rain and still takes the damage.
 
 6. TRYING IT OUT
@@ -175,7 +185,7 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
           h9_weather_info                  the place, the weather now, what lies on the ground, and whether the map has sandstorms
           h9_weather_set storm 30          a storm for 30 minutes
           h9_weather_set sandstorm 10      a sandstorm for 10 minutes, on any map with weather
-          h9_weather_set acidrain 10       acid rain for 10 minutes (stand outside: 1 damage in 20 to 40 seconds)
+          h9_weather_set acidrain 10       acid rain for 10 minutes (stand outside: 1 damage within 2 seconds, then about every 5)
           h9_weather_set auto              by itself again
           h9_weather_debug_snow "100"      all the snow lies; "0" none; "" as the weather has it
           h9_weather_debug_water "100"     the same for water
