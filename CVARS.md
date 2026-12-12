@@ -288,6 +288,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_gore_corpse_pile` | `500` | after this much damage a body is a pile of gore, searched like the body. | server library |
 | `h9_gore_drips` | `30` | a player with this much health or less leaves drops of blood. | server library |
 | `h9_gore_droid` | `2` | times every chance for a droid (oil, no blood). | server library |
+| `h9_gore_fall` | `25` | a fall that kills takes a leg off at the knee | server library |
+| `h9_gore_fall_damage` | `100` | the damage it needs (h9_realfall gives 100 at 15 m); a harder fall has more, and from twice the damage both legs may go. | server library |
 | `h9_gore_head` | `15` | a killing shot in the head bursts it | server library |
 | `h9_gore_head_damage` | `30` | the damage at which h9_gore_head holds | server library |
 | `h9_gore_heavy` | `30` | percent for a limb to come off by a killing shot of a heavy calibre, at the damage of h9_gore_heavy_damage; more damage has more | server library |

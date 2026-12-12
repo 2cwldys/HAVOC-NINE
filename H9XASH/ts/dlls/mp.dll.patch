@@ -25,8 +25,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 01:34 is target hl alone (change 43)
                 the build of 2026-12-09 02:18 is both (change 44)
                 the build of 2026-12-09 21:44 is both (change 45)
-Size          : 1259520 bytes
-SHA256        : 5D9B65B629BE4663E6E8D81572D3D864075D0CABF41A2F6A1779537ABFC49F2D
+Size          : 1259008 bytes
+SHA256        : F50FBF6F23D58ABC2154A69CA734CFEFFB8800BA4DFED7CAC1692C05201DF32B
 client.dll    : 2460672 bytes (its own client.dll.patch)
 SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1036,3 +1036,14 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 59. Running, jumping or falling into a monster hurts it no more; only a kick does (owner report 2026-12-11, after item 58)
    The run-through sweep skips a monster (FL_MONSTER: msscript's NPCs and monsters) unless a kick's window is active, as it does
    players: landing on an NPC's head or jumping past one no longer hurts it and starts a fight. Source: dlls/ts_stunt.cpp. The same build.
+
+60. A fall that kills may take a leg off, both on a much harder fall (owner request 2026-12-11, after item 59)
+   h9_gore: DMG_FALL is a kind of its own (KIND_FALL in dlls/h9_gore_rule.h, KindOf in dlls/h9_gore.cpp); its damage is on the
+   legs, half each, at the knee (H9Gore_Damage). On a death the rule takes one leg by lot: h9_gore_fall percent at
+   h9_gore_fall_damage, more above it in proportion, at most LIMB_MOST (90); from FALL_BOTH (2) times the damage the other leg
+   too by the same chance. New cvars h9_gore_fall 25 and h9_gore_fall_damage 100 (100 is h9_realfall's damage at 15 m). A droid
+   twice as likely, a mech never; nobody alive loses anything; a fall adds nothing to a body's pile. Tests: gore_test rules
+   (25793 checks, 0 failed) and a server run with bots (gore_fall.py). Not seen in a game. Built with the client of the client.dll
+   item of the same day.
+
+    mp.dll MD5 : 1763e7b9313055bbf93475083792dbe2

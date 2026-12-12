@@ -7029,6 +7029,11 @@
  h9_gore_other_damage      30         the damage it needs
  h9_gore_head              15         a killing shot in the head bursts it
  h9_gore_head_damage       30         the damage it needs
+ h9_gore_fall              25         a fall that kills takes a leg off at the knee
+ h9_gore_fall_damage       100        the damage it needs (h9_realfall gives 100 at
+                                      15 m); a harder fall has more, and from twice
+                                      the damage both legs may go. Only on a death;
+                                      a body is not hurt by a fall
  h9_gore_droid             2          times every chance for a droid (oil, no blood).
                                       Mechs and turrets lose nothing
  h9_gore_corpse            50         percent of the chances above for a body on the

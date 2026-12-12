@@ -2037,3 +2037,9 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     Tests: weather_calc_test, weather_sand_test, weather_ground_test all passed. Not seen in a game.
 
     client.dll MD5 : d10be09587c48461cd765a679481b368
+
+128. The gore rule knows falls (2026-12-11, after item 127)
+   cl_dll/h9_gore_fly.h includes dlls/h9_gore_rule.h, which has the fall's kind now (mp.dll's item of the same day); nothing the
+   client draws changes. Tests: gore_test rules, 25793 checks, 0 failed.
+
+    client.dll MD5 : 799ff2b24e2f1675fd52f4427b25610f

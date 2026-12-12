@@ -179,6 +179,66 @@ static void RuleItself()
 	always.all = 100;
 	CHECK(Share(OneHit(KIND_BLADE, PART_ARML, 30), always) == 1);
 
+	// a fall that kills: a leg by lot at the knee, at its damage; both legs only from FALL_BOTH times it; nothing else, nothing on a body
+	{
+		const auto fall = [](float damage)
+		{
+			Blow f = OneHit(KIND_FALL, PART_LEGL, 0.5f * damage);
+			f.part[PART_LEGR] = 0.5f * damage;
+			return f;
+		};
+		const auto legs = [&](const Blow& f, const Numbers& with, int& one, int& two, int& other, int& left)
+		{
+			one = two = other = left = 0;
+			for (unsigned int seed = 0; seed < 20000; seed++)
+			{
+				const Cuts c = Roll(f, with, seed);
+				one += c.count == 1;
+				two += c.count == 2;
+				left += c.level[PART_LEGL] != 0 && c.count == 1;
+				for (int p = 0; p < PART_N; p++)
+					other += c.level[p] != 0 && ((p != PART_LEGL && p != PART_LEGR) || c.level[p] != LEVEL_FAR);
+			}
+		};
+		int one, two, other, left;
+		legs(fall(n.need[KIND_FALL] - 1), n, one, two, other, left);
+		CHECK(one == 0 && two == 0);
+		legs(fall(n.need[KIND_FALL]), n, one, two, other, left);
+		CHECK(fabsf(one / 20000.0f - n.chance[KIND_FALL]) < 0.015f && two == 0 && other == 0);
+		CHECK(left > 0.4f * one && left < 0.6f * one);
+		legs(fall(1.5f * n.need[KIND_FALL]), n, one, two, other, left);
+		CHECK(fabsf(one / 20000.0f - 1.5f * n.chance[KIND_FALL]) < 0.015f && two == 0 && other == 0);
+		legs(fall(FALL_BOTH * n.need[KIND_FALL]), n, one, two, other, left);
+		const float p = 2.0f * n.chance[KIND_FALL];
+		CHECK(fabsf(two / 20000.0f - p * p) < 0.015f && fabsf((one + two) / 20000.0f - p) < 0.015f && other == 0);
+		legs(fall(1000), n, one, two, other, left);
+		CHECK(fabsf((one + two) / 20000.0f - LIMB_MOST) < 0.015f && two > one && other == 0);
+		for (int p = 0; p < PART_N; p++)
+			CHECK((p == PART_LEGL || p == PART_LEGR) == (Chance(fall(300), n, p) > 0));
+		Blow droid = fall(n.need[KIND_FALL]);
+		droid.droid = true;
+		CHECK(fabsf(Chance(droid, n, PART_LEGL) - 2 * n.chance[KIND_FALL]) < 0.001f);
+		Blow gone = fall(1000);
+		gone.off[PART_LEGL] = LEVEL_NEAR;
+		legs(gone, n, one, two, other, left);
+		CHECK(two == 0 && left == 0 && fabsf(one / 20000.0f - LIMB_MOST) < 0.015f);
+		Numbers none = n;
+		none.chance[KIND_FALL] = 0;
+		CHECK(Share(fall(1000), none) == 0);
+		none = n;
+		none.need[KIND_FALL] = 0;
+		CHECK(Share(fall(1000), none) == 0);
+		CHECK(Share(fall(1000), zero) == 0);
+		Blow big = fall(n.need[KIND_FALL]);
+		big.maxHealth = 400;
+		CHECK(Chance(big, n, PART_LEGL) == 0);
+		Taken body;
+		memset(&body, 0, sizeof(body));
+		Blow f = fall(300);
+		Count(body, f, f.part, f.trunk, 1.0f);
+		CHECK(body.all == 0);
+	}
+
 	// what is gone, or was never there, does not go again; a monster's script may forbid it
 	Blow b = OneHit(KIND_HEAVY, PART_HEAD, 370);
 	b.off[PART_HEAD] = HEAD_CUT;

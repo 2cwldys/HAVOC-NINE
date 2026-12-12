@@ -10,7 +10,9 @@
 //              close up); a blast bursts it and a blade takes it off whole, by the numbers of a limb.
 //   a bullet   of any gun that kills may take the part it hit, however little damage it did: its chance up to the damage of its kind, more
 //              above it in proportion, at most BULLET_LIMB_MOST and BULLET_HEAD_MOST, which keeps it under the strong kinds.
-//   a fist     takes nothing off, nor does a fall, a fire or a car.
+//   a fist     takes nothing off, nor does a fire or a car.
+//   a fall     that kills takes a leg, by lot which, at the knee: its chance at the damage it needs, more above it in proportion, at most
+//              LIMB_MOST. FALL_BOTH times as hard as it needs, the other leg too by the same chance.
 //   a blast    hits the whole body: half its damage counts for every part. It tries every part, by how near to it the part was: the side turned to
 //              it loses its limbs. At most blastParts. In proportion to the damage and less from far away (BlastAway), but the part
 //              nearest to a blast that kills always has BLAST_LEAST of the kind's chance.
@@ -32,6 +34,7 @@ enum Kind
 	KIND_SHOTGUN, // close up; from afar its pellets are KIND_OTHER
 	KIND_BLAST,
 	KIND_OTHER,
+	KIND_FALL, // the damage is on both legs, half each
 	KIND_N
 };
 
@@ -66,6 +69,7 @@ const float BLAST_LEAST = 0.12f;
 const float BLAST_CLOSE = 3.0f;
 const float LEG_NEED = 0.5f; // the game deals half the damage to a leg
 const float WEAR_SECONDS = 3.0f; // how long a hit still counts for the next one
+const float FALL_BOTH = 2.0f;    // a fall this many times as hard as it needs may take both legs
 
 struct Numbers
 {
@@ -159,19 +163,36 @@ inline float HowHard(const Blow& b, int part)
 	return (b.part[part] + 0.25f * (all - b.part[part]) + 0.5f * b.before.part[part]) * HealthScale(b.maxHealth);
 }
 
+// How hard a fall was: all its damage, whatever part it is on
+inline float FallHard(const Blow& b)
+{
+	float all = b.trunk;
+	for (int p = 0; p < PART_N; p++)
+		all += b.part[p];
+	return all * HealthScale(b.maxHealth);
+}
+
 // The chance that the part comes off, 0..1
 inline float Chance(const Blow& b, const Numbers& n, int part)
 {
 	if (!b.has[part] || b.off[part] != 0 || (b.part[part] <= 0.0f && b.kind != KIND_BLAST) || (b.corpse && b.offAsCorpse >= n.corpseParts))
 		return 0.0f;
 	if (b.kind == KIND_OTHER && !b.shot)
-		return 0.0f; // a fist, a fall, a fire
+		return 0.0f; // a fist, a fire
+	if (b.kind == KIND_FALL && part != PART_LEGL && part != PART_LEGR)
+		return 0.0f;
 	const float hard = HowHard(b, part);
 	const bool strong = b.kind != KIND_OTHER, burst = part == PART_HEAD && b.kind != KIND_BLADE && b.kind != KIND_BLAST;
 	const float most = burst ? HEAD_MOST : LIMB_MOST;
 	const float leg = (part == PART_LEGL || part == PART_LEGR) && b.kind != KIND_BLAST ? LEG_NEED : 1.0f;
 	float p = 0.0f;
-	if (b.kind == KIND_BLAST)
+	if (b.kind == KIND_FALL)
+	{
+		const float hard = FallHard(b);
+		if (n.need[KIND_FALL] > 0.0f && hard >= n.need[KIND_FALL])
+			p = n.chance[KIND_FALL] * hard / n.need[KIND_FALL];
+	}
+	else if (b.kind == KIND_BLAST)
 	{
 		p = n.need[KIND_BLAST] > 0.0f ? n.chance[KIND_BLAST] * hard / n.need[KIND_BLAST] * b.away : 0.0f;
 		p = p > n.chance[KIND_BLAST] * BLAST_LEAST ? p : n.chance[KIND_BLAST] * BLAST_LEAST;
@@ -242,6 +263,19 @@ inline Cuts Roll(const Blow& b, const Numbers& n, unsigned int seed)
 		}
 		return out;
 	}
+	if (b.kind == KIND_FALL)
+	{
+		// one leg by lot; the other only after a fall much harder than it needs
+		int first = dice.F01() < 0.5f ? PART_LEGL : PART_LEGR, second = PART_LEGL + PART_LEGR - first;
+		if (Chance(b, n, first) <= 0.0f)
+			first = second, second = -1;
+		if (roll[first] < Chance(b, n, first))
+			take(first);
+		if (second >= 0 && out.count > 0 && n.need[KIND_FALL] > 0.0f && FallHard(b) >= FALL_BOTH * n.need[KIND_FALL] && (!b.corpse || b.offAsCorpse + out.count < n.corpseParts) &&
+			roll[second] < Chance(b, n, second))
+			take(second);
+		return out;
+	}
 	// the part the blow did most to
 	int hit = -1;
 	for (int p = 0; p < PART_N; p++)
@@ -260,9 +294,11 @@ struct Taken
 };
 
 // One hit more on a body: a gun's, a blade's or a blast's; a fist's (a punch, a kick, a pistol whip) at fist of its damage (Numbers::fist),
-// so it takes many more of them; nothing else counts. part and trunk: this hit's alone, where b may hold a volley
+// so it takes many more of them; nothing else counts, a fall neither. part and trunk: this hit's alone, where b may hold a volley
 inline void Count(Taken& t, const Blow& b, const float* part, float trunk, float fist = 0.0f)
 {
+	if (b.kind == KIND_FALL)
+		return;
 	const bool byFist = b.kind == KIND_OTHER && !b.shot;
 	if (byFist && fist <= 0.0f)
 		return;
@@ -302,6 +338,8 @@ inline Numbers StockNumbers()
 	n.need[KIND_BLAST] = 50.0f;
 	n.chance[KIND_OTHER] = 0.05f;
 	n.need[KIND_OTHER] = 30.0f;
+	n.chance[KIND_FALL] = 0.25f;
+	n.need[KIND_FALL] = 100.0f;
 	n.headChance = 0.15f;
 	n.headNeed = 30.0f;
 	n.droid = 2.0f;

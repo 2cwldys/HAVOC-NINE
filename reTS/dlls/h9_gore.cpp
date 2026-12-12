@@ -49,6 +49,8 @@ static cvar_t h9_gore_blast_damage = {"h9_gore_blast_damage", "50"};
 static cvar_t h9_gore_blast_parts = {"h9_gore_blast_parts", "3"};     // at most, of one blast
 static cvar_t h9_gore_other = {"h9_gore_other", "5"};                  // any bullet that kills, up to the damage below; more above it
 static cvar_t h9_gore_other_damage = {"h9_gore_other_damage", "30"};
+static cvar_t h9_gore_fall = {"h9_gore_fall", "25"};                  // a fall that kills takes a leg; both legs at twice the damage below
+static cvar_t h9_gore_fall_damage = {"h9_gore_fall_damage", "100"};
 static cvar_t h9_gore_head = {"h9_gore_head", "15"};                  // a head shot that kills bursts the head
 static cvar_t h9_gore_head_damage = {"h9_gore_head_damage", "30"};
 static cvar_t h9_gore_droid = {"h9_gore_droid", "2"};                  // times every chance for a droid
@@ -65,7 +67,7 @@ static cvar_t h9_ragdoll = {"h9_ragdoll", "1", FCVAR_SERVER};         // 0: no g
 static cvar_t* const s_cvars[] = {&h9_gore, &h9_gore_chance, &h9_gore_blade, &h9_gore_blade_damage, &h9_gore_heavy, &h9_gore_heavy_damage,
 	&h9_gore_heavy_from, &h9_gore_shotgun, &h9_gore_shotgun_damage, &h9_gore_shotgun_range, &h9_gore_blast, &h9_gore_blast_damage, &h9_gore_blast_parts,
 	&h9_gore_other, &h9_gore_other_damage, &h9_gore_head, &h9_gore_head_damage, &h9_gore_droid, &h9_gore_corpse, &h9_gore_corpse_most, &h9_gore_corpse_parts, &h9_gore_corpse_limb, &h9_gore_corpse_pile, &h9_gore_drips,
-	&h9_gore_log, &h9_ragdoll, &h9_gore_corpse_fist};
+	&h9_gore_log, &h9_ragdoll, &h9_gore_corpse_fist, &h9_gore_fall, &h9_gore_fall_damage};
 
 static int gmsgH9Gore;
 
@@ -134,6 +136,8 @@ static Numbers Now()
 	n.need[KIND_BLAST] = h9_gore_blast_damage.value;
 	n.chance[KIND_OTHER] = h9_gore_other.value * 0.01f;
 	n.need[KIND_OTHER] = h9_gore_other_damage.value;
+	n.chance[KIND_FALL] = h9_gore_fall.value * 0.01f;
+	n.need[KIND_FALL] = h9_gore_fall_damage.value;
 	n.headChance = h9_gore_head.value * 0.01f;
 	n.headNeed = h9_gore_head_damage.value;
 	n.droid = h9_gore_droid.value;
@@ -508,6 +512,8 @@ static int WeaponOf(entvars_t* pevAttacker)
 static int KindOf(entvars_t* pevInflictor, entvars_t* pevAttacker, const Vector& vecVictim, int bits, bool& shot)
 {
 	shot = false;
+	if ((bits & DMG_FALL) != 0)
+		return KIND_FALL;
 	if ((bits & (DMG_BLAST | DMG_MORTAR)) != 0)
 		return KIND_BLAST;
 	if ((bits & DMG_TSCLOSECOMBAT) != 0 || glast_closecombat)
@@ -703,7 +709,7 @@ static void Log(const char* what, edict_t* ed, const Victim& v, const Cuts* cuts
 {
 	if (h9_gore_log.value == 0)
 		return;
-	static const char* const kinds[KIND_N] = {"blade", "heavy", "shotgun", "blast", "other"};
+	static const char* const kinds[KIND_N] = {"blade", "heavy", "shotgun", "blast", "other", "fall"};
 	static const char* const parts[PART_N] = {"head", "left arm", "right arm", "left leg", "right leg"};
 	static const char* const bloods[BLOOD_N] = {"red", "green", "oil", "none", "yellow"};
 	const Blow& b = v.blow;
@@ -994,6 +1000,14 @@ void H9Gore_Damage(CBasePlayer* pPlayer, entvars_t* pevInflictor, entvars_t* pev
 		v->dir = away.Length() > 1 ? Unit(From(away)) : Vec(0, 0, -1);
 		if (part > PART_HEAD)
 			v->blow.joint[part] = LEVEL_FAR;
+		if ((bitsDamageType & DMG_FALL) != 0)
+		{
+			// on the legs, at the knees; it came from below
+			trunk = 0;
+			parts[PART_LEGL] = parts[PART_LEGR] = 0.5f * flDamage;
+			v->blow.joint[PART_LEGL] = v->blow.joint[PART_LEGR] = LEVEL_FAR;
+			v->dir = Vec(0, 0, -1);
+		}
 	}
 	v->pendTime = -1;
 	TakeBlow(*v, ed, pevInflictor, pevAttacker, parts, trunk, bitsDamageType);
