@@ -45,9 +45,11 @@ enum
 	MS_MARKS = 4,  // short first; byte count; count of { byte flags }
 	MS_DETAIL = 5, // short item; byte tier; short rating; byte n; n of { string stat }
 	MS_PERK = 6,   // short item; byte index; string name; string text
-	MS_BAGS = 7    // byte bag shown; string the first's name; string the second's
+	MS_BAGS = 7,   // byte bag shown; string the first's name; string the second's
+	MS_ATTACH = 8  // byte grid (0 his own cells, 1 the searched grid); short first; byte count; count of { byte: bit 7 told, bits 0 to 3 what is mounted }
 };
-const int MS_PROTOCOL = 2;   // the userinfo key _msinv: the MSInv this client reads
+const int MS_PROTOCOL = 3;   // the userinfo key _msinv: the MSInv this client reads (3: MS_ATTACH)
+const int CELL_ATTACH_TOLD = 0x80; // a Cell's attach: the server said what is mounted on that cell's own (MS_ATTACH)
 const int MS_TIERS_MAX = 8;  // tiers the client keeps
 const int MS_TIER_LEN = 16;  // a tier's name, 15 characters
 const int MS_STATS = 3;      // stat lines of a rolled item
@@ -286,6 +288,7 @@ struct Cell
 	int n;
 	int reserved; // held by an open exchange
 	int marks;    // MARK_WIELDED, MARK_WORN (MSInv)
+	int attach;   // CELL_ATTACH_TOLD and what is mounted on this cell's own (MS_ATTACH); 0: not told, the kind's (the CATALOG flags)
 };
 
 struct Offer
@@ -513,6 +516,20 @@ struct Model
 		return d;
 	}
 
+	// What a cell's tile shows mounted: what the server said of that cell (MS_ATTACH), else the kind's CATALOG flags.
+	int CellAttach(const Cell& c) const
+	{
+		return (c.attach & CELL_ATTACH_TOLD) ? (c.attach & ATTACH_MASK) : AttachOf(c.kind);
+	}
+
+	// The kind's picture was named by MSInv (KINDS): msscript's sheet is the one to look in first. An item that MSInv never named (Apollo RP's own)
+	// keeps H9's picture, also on a map whose server speaks MSInv.
+	bool HasMsPicture(int id) const
+	{
+		const Kind* k = FindKind(id);
+		return k && k->icon[0];
+	}
+
 	// The name an item's picture is found by: the one MSInv gave, else its name.
 	const char* PictureName(int id) const
 	{
@@ -663,6 +680,23 @@ struct Model
 					cells[at].marks = cells[at].kind ? (m & (MARK_WIELDED | MARK_WORN)) : 0;
 			}
 			if (!r.ok)
+				msgsBad++;
+			return;
+		}
+		case MS_ATTACH:
+		{
+			const int grid = r.Byte();
+			const int first = r.Short();
+			const int count = r.Byte();
+			Cell* g = grid == 0 ? cells : (grid == 1 ? search.theirs : nullptr);
+			for (int k = 0; k < count && r.ok; k++)
+			{
+				const int a = r.Byte();
+				const int at = first + k;
+				if (r.ok && g && at >= 0 && at < MAX_CELLS)
+					g[at].attach = g[at].kind ? (a & (CELL_ATTACH_TOLD | ATTACH_MASK)) : 0;
+			}
+			if (!r.ok || !g)
 				msgsBad++;
 			return;
 		}
@@ -819,8 +853,11 @@ struct Model
 					continue;
 				if (at >= slots)
 					slots = at + 1;
+				const int was = cells[at].kind;
 				cells[at].kind = (kind > 0 && n > 0) ? kind : 0;
 				cells[at].n = (kind > 0 && n > 0) ? ClampInt(n, 1, MAX_COUNT) : 0;
+				if (cells[at].kind != was)
+					cells[at].attach = 0; // another item: the kind's flags until the server says what is on it
 				if (cells[at].kind == 0)
 				{
 					cells[at].reserved = 0;
@@ -1075,6 +1112,8 @@ struct Model
 					continue;
 				if (at >= search.cells)
 					search.cells = at + 1;
+				if (search.theirs[at].kind != ((kind > 0 && n > 0) ? kind : 0))
+					search.theirs[at].attach = 0;
 				search.theirs[at].kind = (kind > 0 && n > 0) ? kind : 0;
 				search.theirs[at].n = (kind > 0 && n > 0) ? ClampInt(n, 1, MAX_COUNT) : 0;
 				search.theirs[at].reserved = 0;

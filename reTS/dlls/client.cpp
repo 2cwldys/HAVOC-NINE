@@ -1061,6 +1061,7 @@ void StartFrame()
 	H9ShipTrip_Frame();
 	H9CtxAnim_Frame();
 	H9Shielding_Frame();
+	H9Gore_Frame(); // H9: whether the games show ragdolls (h9_gore.cpp, h9_ragdoll)
 	if (g_pGameRules)
 		g_pGameRules->Think();
 

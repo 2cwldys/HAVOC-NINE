@@ -332,6 +332,53 @@ static void RuleItself()
 		CHECK(!Worn(hit, never, t, cuts) && cuts.count == 0);
 		CHECK(Worn(hit, n, t, cuts) && cuts.count == PART_N);
 	}
+	// a fist's blow on a body (a punch, a kick, a pistol whip) counts at Numbers::fist of its damage: a limb comes off after many punches,
+	// after fewer slashes of a blade (the blade's dice aside); a head bursts; nothing at fist 0, and never on somebody alive
+	{
+		int hits[3] = {0, 0, 0}; // punches of 25 on an arm, slashes of 35 on an arm, punches of 25 on the head
+		for (int k = 0; k < 3; k++)
+		{
+			Taken t;
+			memset(&t, 0, sizeof(t));
+			const int part = k == 2 ? PART_HEAD : PART_ARML;
+			for (bool off = false; !off && hits[k] < 1000;)
+			{
+				hits[k]++;
+				Blow hit = OneHit(k == 1 ? KIND_BLADE : KIND_OTHER, part, k == 1 ? 35.0f : 25.0f);
+				hit.corpse = true;
+				hit.shot = false;
+				Cuts cuts;
+				memset(&cuts, 0, sizeof(cuts));
+				Count(t, hit, hit.part, hit.trunk, n.fist);
+				CHECK(!Worn(hit, n, t, cuts));
+				off = cuts.level[part] != 0;
+				if (off && k == 2)
+					CHECK(cuts.level[PART_HEAD] == HEAD_BURST);
+			}
+		}
+		printf("  a body by fists: an arm off after %d punches of 25 (a blade: %d slashes of 35), the head bursts after %d\n", hits[0], hits[1], hits[2]);
+		CHECK(hits[0] > hits[1] && hits[0] >= 8 && hits[0] <= 20 && hits[2] == hits[0]);
+
+		Taken t;
+		memset(&t, 0, sizeof(t));
+		Blow fist = OneHit(KIND_OTHER, PART_LEGL, 40);
+		fist.corpse = true;
+		fist.shot = false;
+		Numbers none = n;
+		none.fist = 0;
+		Count(t, fist, fist.part, fist.trunk, none.fist);
+		CHECK(t.all == 0);
+		t.all = 1000;
+		t.part[PART_LEGL] = 1000;
+		Cuts cuts;
+		memset(&cuts, 0, sizeof(cuts));
+		CHECK(!Worn(fist, none, t, cuts) && cuts.count == 0); // h9_gore_corpse_fist 0: fists never
+		fist.corpse = false;
+		CHECK(!Worn(fist, n, t, cuts) && cuts.count == 0); // somebody alive: never
+		fist.corpse = true;
+		CHECK(Worn(fist, n, t, cuts) && cuts.count == PART_N); // what has added up
+		CHECK(Share(fist, n) == 0); // and no dice for a fist
+	}
 
 	// a body on the ground: by the dice never more than a quarter, and no more than corpseParts
 	Blow body = OneHit(KIND_HEAVY, PART_HEAD, 370);

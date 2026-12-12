@@ -20,6 +20,7 @@
 #include "h9_rallycar.h" // H9RallyCar_AddEntity (rally mode: a player that is a car, its tilt and wheels)
 #include "h9_body.h" // H9Body_CreateEntities, H9Body_IsBody (the first-person body, cl_h9_body)
 #include "h9_gore.h" // H9Gore_CreateEntities, H9Gore_IsLimb, H9Gore_NotePlayer (cl_h9_gore)
+#include "h9_ragdoll.h" // H9Ragdoll_Step (cl_h9_ragdoll)
 #include "h9_npcgait.h" // H9NpcGait_NoteEntity (cl_h9_npc_gait)
 #include "ms/ms_charsel.h" // MSCharSel_CreateEntities (the character screen's figures)
 
@@ -432,6 +433,9 @@ void DLLEXPORT HUD_CreateEntities()
 
 	// H9: severed limbs (h9_gore.cpp, cl_h9_gore)
 	H9Gore_CreateEntities();
+
+	// H9: one step of the dead bodies that fall (h9_ragdoll.cpp, cl_h9_ragdoll); every draw of the frame shows that pose
+	H9Ragdoll_Step();
 
 	// H9 adventure: the character screen's figures in front of the view (ms/ms_charsel.cpp)
 	MSCharSel_CreateEntities();

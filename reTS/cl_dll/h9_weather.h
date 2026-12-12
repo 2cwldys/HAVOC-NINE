@@ -6,14 +6,14 @@
 struct ref_params_s;
 struct cl_entity_s;
 
-void H9Weather_Init();    // the message, cl_h9_weather (0 none, 1 few, 2 all particles), cl_h9_weather_volume, cl_h9_breath, the userinfo key _h9wx
+void H9Weather_Init();    // the message, cl_h9_weather (0 none, 1 few, 2 all particles), cl_h9_weather_volume, cl_h9_breath, cl_h9_weather_screen, the userinfo key _h9wx
 void H9Weather_VidInit(); // a map change: the weather of the last map is forgotten
 // From the end of V_CalcRefdef, before the fog: the frame's camera; all the work that is not drawing.
 void H9Weather_View(struct ref_params_s* pparams);
 // From TS_ApplyFog: the map's fog (`on`, colour 0 to 255) and the weather's together. Returns what pTriAPI->Fog takes as its last argument:
 // 0 no fog, 1 the map's (gl_fog is its switch), 2 the weather's alone (part of the game, whatever gl_fog says; the sky is left to the clouds).
 int H9Weather_Fog(bool on, float color[3], float& start, float& end);
-// From CHud::Redraw, under every element: the flash as the weather turns (cl_h9_weather_notice).
+// From CHud::Redraw, under every element: what lands on the screen out in the weather (cl_h9_weather_screen), the flash as the weather turns (cl_h9_weather_notice).
 void H9Weather_DrawHud();
 // From HUD_DrawNormalTriangles: the clouds, over the sky and behind everything else.
 void H9Weather_DrawClouds();

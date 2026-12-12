@@ -3372,11 +3372,18 @@ static void TSMarkDropKeyGun(CTSWorldGun *pGun, CBasePlayer *pPlayer)
 
 // The weapons that belong to an item of the player's inventory (rets_api.cpp BindWeapons), a bit for each tsweapon_t. The item
 // is what is dropped, traded or lost: the weapon itself never lies on the ground
+// One mask for each owner (rets_api.h RETS_BIND_OWNERS: 0 msscript's gear, 1 AMX Mod X's Apollo RP guns); a weapon is bound while any binds it.
+#define TS_BIND_OWNERS 2 // rets_api.h RETS_BIND_OWNERS
+static unsigned long long s_boundBy[TS_BIND_OWNERS][MAX_PLAYERS + 1];
 static unsigned long long s_boundWeapons[MAX_PLAYERS + 1];
-void TSBindWeapons(int player, unsigned long long weapons)
+void TSBindWeapons(int player, int owner, unsigned long long weapons)
 {
-	if (player >= 1 && player <= MAX_PLAYERS)
-		s_boundWeapons[player] = weapons;
+	if (player < 1 || player > MAX_PLAYERS || owner < 0 || owner >= TS_BIND_OWNERS)
+		return;
+	s_boundBy[owner][player] = weapons;
+	s_boundWeapons[player] = 0;
+	for (int o = 0; o < TS_BIND_OWNERS; o++)
+		s_boundWeapons[player] |= s_boundBy[o][player];
 }
 bool TSWeaponBound(CBasePlayer *pPlayer, int type)
 {

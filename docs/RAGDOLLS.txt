@@ -1,0 +1,228 @@
+RAGDOLLS
+========
+
+The body of a dead player, bot or monster of human shape plays its death animation and then falls,
+slumps and comes to rest as a body does. Every game works it out and draws it alone: nothing of it
+goes over the network, nothing of it is solid, and the server's body does not move for it.
+
+Code: reTS\cl_dll\h9_ragdoll_solve.h (the solver, no engine), h9_ragdoll.cpp (the game's side),
+the hooks in StudioModelRenderer.cpp, h9_gore.cpp, entity.cpp and hud.cpp; the server's switch and
+its hits on bodies in reTS\dlls\h9_gore.cpp. Test: reTS\cl_dll\tests\ragdoll_test.cpp. client.dll
+item 121, mp.dll item 52 (first built 12-09, removed on 12-10, back on 12-11).
+
+
+The switches
+------------
+
+ cl_h9_ragdoll 0|1         the player's own (saved). On by default (1), off by default in the
+                           browser client. A saved 0 stays 0: only a player who never set it
+                           gets the new default.
+ cl_h9_ragdoll_max <n>     how many fall at once (8, saved). The newest fall; the others wait
+                           where they are and go on when there is room.
+ h9_ragdoll 0|1            the server's (1). It sets every player's physics key h9rd (once for
+                           each player; a physics string that is full is not tried again every
+                           frame). 0: no ragdoll starts, bodies already falling stop where they
+                           are, and shots at bodies are taken by the bodies' death poses as
+                           before. A server without the key (TS's own, or an older one) allows
+                           them. The game reads the key once a frame.
+
+A body falls only when both say yes.
+
+
+What starts one
+---------------
+
+ A player or a bot     drawn in a death sequence (a name with "die" or "death" in it: TS's
+                       die_spin and normal_die1..3). The ragdoll starts from the first frame of
+                       the death, in the animation's pose; its points move as they moved in his
+                       last two frames drawn alive (at most 350 units a second), and the killing
+                       blow pushes the point nearest to it (the H9Gore message, which a game
+                       with cl_h9_gore 1 or 2 gets). The death animation then leads it (below).
+ His body              TS keeps the dying player for some seconds (the death camera), then
+                       makes his body (deadcorpse) and hides him. The ragdoll goes over to the
+                       body, so it never jumps back to the death pose. A body that was not seen
+                       dying starts one when it is first drawn, if its death was less than 20
+                       seconds ago; its death sequence is over by then, so it falls as a body
+                       from the start.
+ A monster             (msscript's) only by a killing blow the H9Gore message tells of: the
+                       server's h9_gore must be on and the player's cl_h9_gore 1 or 2, and the
+                       monster must be drawn within a second of it. A death sequence alone
+                       starts nothing, so a monster that feigns death (the Revenant at 120
+                       health) gets up as before. Only a skeleton of human shape gets one: the
+                       one gore cuts limbs off (a pelvis, a neck, two arms and two legs found
+                       by h9gore::BuildSkel). The adventure's humans, soldiers, zombies and
+                       mutants of human shape do; Mars machines, the Spider Mech, the Crawler
+                       Drone and creatures with no such skeleton (very likely the Leaper and
+                       the Crawler) keep their death animations. A monster that dies by
+                       anything but a blow (a fall, a script) keeps its animation too. Its
+                       ragdoll stays on its own entity while the entity is there (also while
+                       it is out of sight and out of the packets, up to 30 seconds), and keeps
+                       its last pose while the body fades.
+
+
+The death animation leads
+-------------------------
+
+While the entity's death sequence plays, it leads the ragdoll: the body plays the animation, pose
+by pose, still kept out of walls and floors by the world traces and nudged by hits. Each step every
+point goes 0.85 of the way to where the animation has it (carried on at the animation's speed for
+the frames between two draws) and takes on the animation's speed; the trunk's shape, the joints'
+limits and the leash wait while it leads. The animation takes the lead over a tenth of a second.
+
+The death sequence is over when its frame now (its frame at animtime, on at the entity's frame rate
+and the sequence's frames a second) reaches its last; a looping sequence never leads. Then the
+ragdoll takes the body, from the pose and the speeds the animation left it in: the animation's
+hold fades out over 0.2 seconds, the leash is taken from where the pelvis is then, the elbows' and
+knees' bends and the trunk's shape from that pose, and a cone or the chest's turn is widened as far
+as the animation left it, so nothing is pulled back and nothing jumps at the hand-over. From then on
+it is a body as below, its time (for the 4 and 12 seconds) counted from the hand-over.
+
+A death sequence that starts again leads again until it is over: TS's bullet dance (a shot at a
+dying player within 3 seconds of his death starts a new normal_die, at most every 0.15 seconds)
+makes the body play it again where it lies or falls, each burst of fire a twitch. A creature: the
+same, with its death sequence (a death sequence by name, or the one it had when its ragdoll began).
+A body whose game has not stepped it of late (too far, or too many falling) is drawn in the
+animation itself while it plays, and goes on from there.
+
+The test (tests/ragdoll_test.cpp): a body led by an animation of its own is never more than 0.7
+units from it; at the hand-over a point moves 1.1 units in the step after it against 1.3 in the
+step before (no jump); then it falls the rest of the way itself and lies within 2.5 seconds. An
+animation that starts again half way, or on a body that lies, leads it again at once; the same with
+an arm and a leg cut off comes to rest and does not turn.
+
+
+How it moves
+------------
+
+Sixteen points on the skeleton: the pelvis, a bone of the spine, the neck, the middle of the head,
+and each side's shoulder, elbow, wrist, hip, knee and ankle. Steps of 1/60 second, so the same
+start comes to the same rest on any machine at any frame rate. In every step:
+
+ the bones     keep their lengths;
+ the trunk     its two halves (hips, pelvis, spine; spine, neck, shoulders) keep their shapes;
+               the chest turns at most 35 degrees from how it was against the pelvis;
+ the joints    the head stays within 45 degrees, an upper arm within 90 and a thigh within 60
+               of the way it pointed at the death, against the trunk (wider where a death
+               animation left it farther); an elbow and a knee bend one way only, from straight
+               to 150 degrees;
+ the world     every point is traced against the world (and the doors, lifts and other brush
+               entities near the body; not players, monsters or other bodies), kept its radius
+               off what it strikes, and rubs on what it lies on;
+ the turning   the body's turning on the spot (about the upright) dies away, a little in the
+               air and much more for every point that lies on something: a body that lies does
+               not turn round, and a hit does not set it spinning;
+ the entity    see below.
+
+What the bones, the joints and the world put right gives a point no more speed than it had (and at
+most 12 units a second more; nothing more after 4 seconds). A body comes to rest within a few
+seconds: when no point has gone 3 units in half a second it lies as it is and costs nothing. After
+4 seconds its speed dies fast, after 12 it lies as it is whatever happens. Bodies more than 1500
+units from the view wait.
+
+A frame steps a body at most 3 times (1/20 second); time beyond that is dropped, so a slow frame
+makes the bodies slower for a moment and never makes the next frame slower. A body is drawn
+between its last two steps, by how much of the next step is owed already, so it moves smoothly at
+any frame rate.
+
+The bones of the model are put back on the points every frame, each keeping the twist it had in
+the death pose, before gore's own pass: a limb cut off still comes off (its points stop, the flying
+limb is gore's and leaves from the ragdoll's joint), a burst head still bursts, wounds sit where
+they should, a body that becomes a pile stops where it lies and gore heaps the pile there.
+
+The box the engine checks against the view holds both the model's own box (as the engine makes it,
+the sequence's in it) and the ragdoll's: the engine's check puts the model's box through the draw's
+rotation matrix, and for the check alone that matrix is one with no turn that puts the box on the
+larger one; it is put back exactly as it was right after. So a body that lies away from its entity
+is not left out when it is in view, and no body is left out that would be drawn without a ragdoll.
+Nothing else is written for it: not the model's box, not the entity.
+
+
+Nothing near the view
+---------------------
+
+Nothing of the ragdolls moves the camera, the view, the view model or the prediction. They write
+only their own state and, while a body is drawn, that body's bones (never the view model's, never
+the first-person body's). Their traces go through the engine's own PM_TraceLineEx, which takes the
+point hull for the trace and gives the player move's hull back itself: the ragdoll code writes
+nothing into the player move. The traces are made in HUD_CreateEntities alone, never while a model
+is drawn. The view reads the entity's origin, never a body's bones.
+
+
+A body is never lost
+--------------------
+
+A ragdoll ends, and the body is drawn where its entity is as it would be without one, when:
+ - its entity jumps more than 96 units between two frames (a body entity of TS's used again for
+   another body, also of the same player; a creature's entity used again);
+ - its middle is farther from its entity than the leash and one and a half times the body's height
+   (it lay still while its entity moved on, or it went through the world).
+The box against the view always holds the entity's own box (above), so a ragdoll can only make a
+body seen more.
+
+
+The server's body
+-----------------
+
+The server's body stays where the server has it: it is what is searched and looted (Apollo RP's
+inventory, the adventure's bodies) and named ("Body of X"). The ragdoll's trunk is drawn towards
+it: the pelvis is kept within 28 units of it across the ground (where it was against the entity at
+the start), from 72 units under its origin to 24 over it. Only the trunk is drawn; the arms, legs
+and head hang on it, so a body thrown with its entity (TS throws a dying player back at up to 500
+and up at 180) swings and goes limp instead of flying as one piece. Over a long fall the ragdoll
+cannot be farther than that from it (the test: a body killed in a dive at 300 across lands 13 units
+from the server's, at most 29 away on the way).
+
+
+Shots at bodies
+---------------
+
+With h9_ragdoll 1 the server cannot know where each game's ragdoll lies, so it takes a shot (or a
+blade) as a hit on a body that lies as a ragdoll when the shot's line goes through the room the
+ragdoll may be in: a box round the entity as wide as the leash and half the body each way, from
+the floor under it to as high as a body that lies reaches (as high as the leash and half a body
+over the entity while it may still be falling: two seconds from the death, or with the entity in
+the air). That covers a dead player while he still lies there himself (the death camera), his body,
+and a monster of human shape killed by a blow; his hit boxes no longer take shots then. The part
+the hit counts for (an arm, a leg, the head, the trunk) is the part of the server's death pose
+nearest to the line.
+
+Every game then puts the hit on its own ragdoll: where the shot's line passes the ragdoll within a
+bone's thickness and 4 units, it pushes the ragdoll there, bleeds there and makes its hole there.
+A line that passes the ragdoll shows nothing (no push, no blood, no hole). What the server cuts
+off still comes off (that is the body's state, the same for everybody); its flying limb leaves from
+the ragdoll's joint. The server counts every hit it takes towards a cut limb and a pile, so shots
+into the floor right beside a body can count too.
+
+Melee on a body goes the same way (12-11): a punch, a kick, a jump kick or a pistol whip that
+strikes nobody alive goes on along the blow, as far as its reach or 70 units (a body lies under the
+eye), never through the world, and takes the body there as a shot's line does: on a body as a
+ragdoll by its room, on any other by its death pose. Every game pushes its ragdoll there and bleeds
+it (no hole: holes are a bullet's or a blade's). A fist rolls no dice for a limb; h9_gore_corpse_fist
+(35) percent of its damage counts towards h9_gore_corpse_limb and _pile, so an arm or the head
+comes off after about 12 punches of 25 in one place, against 3 slashes of a knife (which count in
+full, and roll their dice as well). The knife's and the katana's swings did so already.
+
+
+Cost and limits
+---------------
+
+At most cl_h9_ragdoll_max bodies move in a frame, at most 3 steps each, about one or two traces per
+point per step while they move; none once they lie still. A trace looks only at the map and the
+brush entities whose box is near the body. Each draw poses the body between its last two steps;
+every draw of a frame (shadows, mirrors) draws the same pose. The pose is put on before the
+weather's pass, so the snow and the drops that gather on a body and fall off it are where it lies.
+
+
+What it leaves out
+------------------
+
+ - the server: its bodies do not ragdoll, settle or move for it (no physics on the server);
+ - Bullet or any other physics engine: the solver is H9's own, a few hundred lines;
+ - bodies touching each other or players, and a body's own limbs passing through its trunk;
+ - for a shot at a body: which part it struck is the server's death pose's guess, not the ragdoll's;
+ - monsters whose death is not told by a blow, and monsters of no human shape;
+ - sound when a body strikes the ground.
+
+Removed on 12-10 (floating view model hands and a held camera under h9_newrenderer 1 were blamed on
+it; they were the new renderer's ground layer, fixed in engine-h9-bodysand.patch), back on 12-11
+with the box against the view, the traces and the lost bodies above. Not seen in a game yet since.

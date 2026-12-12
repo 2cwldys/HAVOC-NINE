@@ -5,6 +5,7 @@
 void H9Gore_Init();     // the cvars (game.cpp)
 void H9Gore_Messages(); // H9Gore (UserMessages.cpp)
 void H9Gore_MapStart(); // client.cpp, ServerActivate
+void H9Gore_Frame();    // client.cpp, StartFrame: the physics key h9rd (h9_ragdoll) of every player
 
 // A player's hit as the game counts it (CBasePlayer::TraceAttack), the blow it adds up to (TakeDamage, after the armour) and his death
 void H9Gore_Hit(CBasePlayer* pPlayer, entvars_t* pevAttacker, float flDamage, const Vector& vecDir, const TraceResult* ptr, int bitsDamageType);

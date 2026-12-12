@@ -1,5 +1,6 @@
 // The weather's client arithmetic without a game (h9_weather_calc.h): the message, the blend, the columns over a made-up town, the drops, the budgets, the fog.
 #include "../h9_weather_calc.h"
+#include "../h9_weather_screen_calc.h"
 
 #include <stdio.h>
 #include <vector>
@@ -92,6 +93,24 @@ int main()
 		Tint(m.to, 150, own);
 		Check("a red fog is red by day, dark at night, half red half way", day[0] > 2 * day[1] && night[0] < 0.25f * day[0] && fabsf(half[0] - (150 + day[0]) / 2) < 0.1f);
 		Check("without a given colour the fog keeps the sky's, and an unknown one counts as none", own[0] == 150 && own[1] == 140 && own[2] == 130 && (f[12] = 99, Decode(f).to.tinted == 0));
+
+		unsigned char st[MSG_BYTES] = {STORM, 255, 255, 150, 80, 120, 0, 10, F_THUNDER, 1, 0, 200, 0};
+		unsigned char bl[MSG_BYTES] = {BLIZZARD, 255, 255, 240, 50, 200, 0, 10, 0, 1, 255, 0, 0};
+		unsigned char sd[MSG_BYTES] = {SANDSTORM, 255, 255, 255, 84, 220, 0, 10, 0, 1, 0, 0, TINT_SAND};
+		unsigned char ac[MSG_BYTES] = {RAIN, 153, 255, 100, 76, 60, 0, 10, F_ACID, 1, 0, 120, TINT_ACID};
+		float cs[3] = {150, 150, 150}, cb[3] = {150, 150, 150}, cd[3] = {150, 150, 150}, ca[3] = {150, 150, 150};
+		Tint(Decode(st).to, 150, cs);
+		Tint(Decode(bl).to, 150, cb);
+		Tint(Decode(sd).to, 150, cd);
+		Tint(Decode(ac).to, 150, ca);
+		printf("  (fog by day, sky 150 grey: storm %.0f %.0f %.0f, blizzard %.0f %.0f %.0f, sandstorm %.0f %.0f %.0f, acid rain %.0f %.0f %.0f)\n", cs[0], cs[1], cs[2], cb[0], cb[1], cb[2],
+			cd[0], cd[1], cd[2], ca[0], ca[1], ca[2]);
+		Check("a storm's fog is grey, a blizzard's whiter, a sandstorm's yellow-orange, acid rain's green", fabsf(cs[0] - cs[2]) < 20 && cs[0] < 130 && cb[0] > 180 && cb[2] >= cb[0] &&
+			cd[0] > cd[1] && cd[1] > cd[2] + 40 && ca[1] > ca[0] + 30 && ca[1] > ca[2] + 50);
+		Check("acid rain is rain with its flag; an older message's rain is not", Decode(ac).to.rain > 0.5f && Decode(ac).to.acid == 1 && Decode(b).to.acid == 0 &&
+			Decode(ac).kind == RAIN);
+		Check("acid rain is told as it begins and as it ends, not while it stays", AcidNotice(0, F_ACID) != nullptr && AcidNotice(F_ACID, 0) != nullptr && AcidNotice(F_ACID, F_ACID) == nullptr &&
+			AcidNotice(0, 0) == nullptr);
 	}
 
 	printf("the columns\n");
@@ -166,8 +185,22 @@ int main()
 	{
 		const float grey[3] = {120, 125, 130};
 		const FogLine m = WeatherFog(1, true, grey), r = WeatherFog(1, false, grey), none = WeatherFog(0, false, grey);
-		printf("  (at its thickest: in a match %.0f%% at 1500 and %.0f%% at 3000; else %.0f%% at 1500 and %.0f%% at 3000)\n", m.At(1500) * 100, m.At(3000) * 100, r.At(1500) * 100, r.At(3000) * 100);
-		Check("in a match at most a tenth at 1500 and a quarter at 3000", m.At(1500) <= 0.101f && m.At(3000) <= 0.251f);
+		printf("  (at its thickest: in a match %.0f%% at 1500 and %.0f%% at 3000; else %.0f%% at 700 and %.0f%% at 1500)\n", m.At(1500) * 100, m.At(3000) * 100, r.At(700) * 100, r.At(1500) * 100);
+		Check("in a match at most a seventh at 1500 and a third at 3000", m.At(1500) <= 0.15f && m.At(3000) <= 0.34f);
+		const float kinds[] = {0.8f, 0.30f, 0.58f, 0.95f, 0.46f};
+		const char* names[] = {"fog", "rain", "storm", "blizzard", "acid rain"};
+		bool seen = true, near = true;
+		for (int k = 0; k < 5; k++)
+		{
+			const FogLine w = WeatherFog(kinds[k], false, grey);
+			printf("  (%s, %.2f: %.0f%% at 300, %.0f%% at 700, %.0f%% at 1200, all at %.0f)\n", names[k], kinds[k], w.At(300) * 100, w.At(700) * 100, w.At(1200) * 100, w.end);
+			seen = seen && w.At(1200) >= 0.18f;
+			near = near && w.At(300) <= 0.15f;
+		}
+		const FogLine sand = WeatherFog(1, false, grey, 1);
+		printf("  (sandstorm: %.0f%% at 300, %.0f%% at 700, all at %.0f)\n", sand.At(300) * 100, sand.At(700) * 100, sand.end);
+		Check("out of a match each fog is seen at 1200 units, and none hides a player at 300", seen && near && sand.At(300) <= 0.15f);
+		Check("never all of it nearer than FOG_NEAREST past its start", sand.end - sand.start >= FOG_NEAREST - 0.5f && r.end - r.start >= FOG_NEAREST - 0.5f);
 		Check("no weather fog: none", !none.On());
 		FogLine own;
 		own.start = 2048;
@@ -177,6 +210,46 @@ int main()
 		Check("the map's own fog is untouched without the weather's", same.start == own.start && same.end == own.end && same.color[0] == own.color[0]);
 		Check("together they are thicker than either", both.At(3000) >= own.At(3000) && both.At(3000) >= r.At(3000) * 0.95f);
 		Check("a map with 3 percent of its places under the sky has no weather fog, one with 22 has all", FogShare(0.03f) == 0 && FogShare(0.22f) == 1);
+	}
+
+	printf("the screen\n");
+	{
+		using namespace wxscreen;
+		Check("more lands looking up than ahead, and least looking down", RainRate(0.6f, 0.9f, 0) > RainRate(0.6f, 0, 0) && RainRate(0.6f, 0, 0) > RainRate(0.6f, -0.9f, 0) &&
+			RainRate(0.6f, -0.9f, 0) > 0);
+		Check("nothing lands where nothing falls", RainRate(0, 1, 1) == 0 && SnowRate(0, 1, 1) == 0 && GritRate(0, 1) == 0);
+		Check("into the wind more lands", RainRate(0.6f, 0, 1) > RainRate(0.6f, 0, -1) && GritRate(0.8f, 1) > 2 * GritRate(0.8f, -1));
+		printf("  (a second of rain 0.6 looking ahead: %.1f drops, up: %.1f; heavy rain up: %.1f; sand into the wind: %.0f grains)\n", RainRate(0.6f, 0, 0), RainRate(0.6f, 0.9f, 0),
+			RainRate(1, 0.9f, 0), GritRate(1, 1));
+		Lens d;
+		d.kind = DROP;
+		d.x = 0.5f;
+		d.y = 0.2f;
+		d.r = 0.016f;
+		d.born = 10;
+		d.life = 4;
+		d.hold = 0.5f;
+		bool down = true, ran = false;
+		float y = d.y, worst = 0;
+		for (float t = 10; t < 20; t += 1.0f / 60.0f)
+		{
+			if (Gone(d, t, 1.78f))
+				break;
+			ran = Step(d, t, 1.0f / 60.0f) || ran;
+			down = down && d.y >= y;
+			y = d.y;
+			const float a = Alpha(d, t);
+			worst = fmaxf(worst, a);
+			if (!(a >= 0 && a <= 1) || !(d.x == d.x))
+				down = false;
+		}
+		Check("a big drop sits, then runs only down, and leaves the screen or dries", ran && down && worst > 0.9f);
+		Lens s;
+		s.kind = FLAKE;
+		s.born = 0;
+		s.life = 3;
+		Check("a flake melts into a drop", Melt(s, 0.1f) == 0 && Melt(s, 2.9f) == 1 && Melt(s, 1.6f) > 0 && Melt(s, 1.6f) < 1);
+		Check("small drops never run, a sand veil only out in the sand", HoldFor(0.008f, 0.1f) < 0 && Haze(1, 0) == 0 && Haze(1, 1) > 0.2f && Haze(1, 1) <= HAZE_MOST);
 	}
 
 	printf("the clouds\n");

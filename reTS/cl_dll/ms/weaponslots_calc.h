@@ -8,7 +8,7 @@
 
 namespace msslots
 {
-const int PROTOCOL = 1; // _msslots: the MSSlots this client reads (msscript's SLOTS_PROTOCOL)
+const int PROTOCOL = 2; // _msslots: the MSSlots this client reads: 1 msscript's SLOTS_PROTOCOL, 2 and op 3 (sheen.cpp, h9_sheen_calc.h)
 const int SLOTS = 4;	// primary, special, heavy, melee: keys 1 to 4
 const int NONE = 255;	// a slot with nothing the bar shows (empty, or the fists)
 const int KUNGFU = 0;	// TS's kung fu, always held

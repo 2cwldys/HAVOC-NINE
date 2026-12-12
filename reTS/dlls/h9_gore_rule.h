@@ -78,6 +78,7 @@ struct Numbers
 	float limb, pile; // the damage a body's part, and the whole body, can take; 0: never by that
 	float corpse, corpseMost;
 	int corpseParts;
+	float fist; // how much of a fist's blow (a punch, a kick, a pistol whip) counts on a body towards limb and pile, 0..1; 0: none
 };
 
 // What somebody took in the last seconds, part by part; every blow adds to it
@@ -258,13 +259,15 @@ struct Taken
 	float part[PART_N], all;
 };
 
-// One hit more on a body: a gun's, a blade's or a blast's; nothing else counts. part and trunk: this hit's alone, where b may hold a volley
-inline void Count(Taken& t, const Blow& b, const float* part, float trunk)
+// One hit more on a body: a gun's, a blade's or a blast's; a fist's (a punch, a kick, a pistol whip) at fist of its damage (Numbers::fist),
+// so it takes many more of them; nothing else counts. part and trunk: this hit's alone, where b may hold a volley
+inline void Count(Taken& t, const Blow& b, const float* part, float trunk, float fist = 0.0f)
 {
-	if (b.kind == KIND_OTHER && !b.shot)
+	const bool byFist = b.kind == KIND_OTHER && !b.shot;
+	if (byFist && fist <= 0.0f)
 		return;
 	const bool blast = b.kind == KIND_BLAST;
-	const float weight = HealthScale(b.maxHealth) * (blast ? 1.0f + (BLAST_CLOSE - 1.0f) * b.close : 1.0f);
+	const float weight = HealthScale(b.maxHealth) * (blast ? 1.0f + (BLAST_CLOSE - 1.0f) * b.close : 1.0f) * (byFist ? (fist > 1.0f ? 1.0f : fist) : 1.0f);
 	float all = trunk;
 	for (int p = 0; p < PART_N; p++)
 		all += part[p];
@@ -276,7 +279,7 @@ inline void Count(Taken& t, const Blow& b, const float* part, float trunk)
 // What has added up takes off, besides what the dice took. True: the trunk bursts, and everything that was left on it is in out
 inline bool Worn(const Blow& b, const Numbers& n, const Taken& t, Cuts& out)
 {
-	if (!b.corpse || n.all <= 0.0f || n.corpse <= 0.0f || b.chance <= 0.0f || (b.kind == KIND_OTHER && !b.shot))
+	if (!b.corpse || n.all <= 0.0f || n.corpse <= 0.0f || b.chance <= 0.0f || (b.kind == KIND_OTHER && !b.shot && n.fist <= 0.0f))
 		return false;
 	const bool pile = n.pile > 0.0f && t.all >= n.pile;
 	for (int p = 0; p < PART_N; p++)
@@ -308,6 +311,7 @@ inline Numbers StockNumbers()
 	n.corpseParts = 5;
 	n.limb = 100.0f;
 	n.pile = 500.0f;
+	n.fist = 0.35f;
 	return n;
 }
 } // namespace h9gore

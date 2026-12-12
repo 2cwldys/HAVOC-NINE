@@ -1916,3 +1916,88 @@ client.dll MD5 : a920cd1b3cf8874a3868fd332a76bfd1
     Not seen in a game.
 
     client.dll MD5 : 0089b3f0af81d6df9ea192da2420fc30
+
+121. Ragdolls come back (2026-12-11, after item 120)
+
+    h9_ragdoll_solve.h, h9_ragdoll.cpp and h9_ragdoll.h (back), StudioModelRenderer.cpp, h9_gore.cpp/.h, entity.cpp, hud.cpp,
+    CMakeLists.txt, tests\ragdoll_test.cpp (back): the ragdolls of 2026-12-09 (removed on 12-10, item 101 "Not used") come back as they
+    were, with the hooks merged by hand into today's files. The body of a dead player, bot or creature of human shape plays its death
+    animation, which leads the body, and then falls, slumps and comes to rest, worked out and drawn by this game alone (16 points,
+    steps of 1/60 s, the bones' lengths, the trunk's shape, the joints' limits, the map and the brush entities near the body). Gore: a
+    part cut off moves no more and its flying limb leaves from the ragdoll's joint (H9Ragdoll_Joint), a burst head bursts, a pile stops
+    the body where it lies, a hit on a body is put where the shot's line passes the ragdoll (H9Ragdoll_Blow) and a line that passes it
+    shows nothing (H9Gore_Lacks back in h9_gore.cpp/.h). A player's ragdoll goes over to his body (TS's deadcorpse). A creature
+    (msscript's monsters) gets one only from a killing blow the H9Gore message tells of, on a human skeleton. Only the trunk is drawn
+    towards the server's body (28 units across), so Apollo RP's searched bodies and the adventure's "Body of X" are where they are seen.
+    Budget as before: at most 3 steps of a body in a frame, the newest cl_h9_ragdoll_max (8, saved) fall at a time within 1500 units of
+    the view, a body at rest costs nothing. cl_h9_ragdoll (1, saved; 0 in the browser client). The server's physics key h9rd (mp.dll
+    item 52, h9_ragdoll), read once a frame: 0 starts none and stops what falls.
+    Changed from the old code, near the view: (a) the traces go through the engine's own pmove->PM_TraceLineEx (point hull 2,
+    PM_TRACELINE_PHYSENTSONLY, the same filter), which takes the hull and gives it back itself: nothing of the ragdolls writes into
+    pmove any more (the old code set and restored pmove->usehull itself). The filter now passes only brush models. (b) The box the
+    engine checks against the view: the old code wrote the ragdoll's box into the shared model_t's mins/maxs for the check; now
+    nothing but the draw's own rotation matrix is changed for the check (and put back right after), to a matrix with no turn
+    (h9rag::ViewMatrix) that puts the model's box on a box holding both the box the engine would check and the ragdoll's: the check
+    can only see more than without a ragdoll. (c) The ragdoll's pose goes on before the weather's pass (H9Weather_Body), so the snow
+    and drops on a body are where it lies; it still goes on after the gestures and the contextual animations, and never on the view
+    model or the first-person body. Against bodies vanishing: a ragdoll ends, and the body is drawn where its entity is, when its body
+    entity jumps more than 96 units between two frames (TS uses its body entities again, also for the same player) or when the
+    ragdoll's middle lies farther from its entity than the leash and 1.5 times the body's height; a body handed over from the dying
+    player takes the body entity's origin at once. The view reads entity origins only (TS_PlayerEye, V_CalcRefdef); the ragdolls write
+    only their own state and the drawn model's bones. docs\RAGDOLLS.txt. Tests: tests\ragdoll_test.cpp 4578/4578 (the view box checks
+    new). Not seen in a game.
+
+    client.dll MD5 : 1d82f18a609a99a78ea9b28088984e29
+
+122. The rarity sheen (2026-12-11, after item 121)
+
+    h9_sheen.cpp, h9_sheen.h and h9_sheen_calc.h (new; the last has no engine), StudioModelRenderer.cpp, ms\weaponslots.cpp/.h,
+    ms\weaponslots_calc.h, CMakeLists.txt, tests\sheen_test.cpp (new, CMake target sheen_test): a rolled weapon (msscript's gear:
+    Worn, Sound, Fine, Prized, Singular) in someone's hands has now and then a brief pass of light along it in its grade's colour
+    (grey, green, blue, purple, gold, as the server's tier table says): on the view model (yours, or the one watched in first person)
+    and on the weapon model others hold, bots included. The higher the grade the more often (every 16, 12, 9.5, 7.5, 6 s) and the
+    brighter; the more worn the rarer (up to 1.8 times the wait) and the fainter (down to 0.4); each pass takes 1.1 s, fades in and
+    out, and each player's passes start at his own time. The server (msscript_mm.dll item 40) says what each player holds in MSSlots
+    op 3 (a byte a player: the grade and the wear); this game says it reads it with userinfo _msslots 2 (was 1). Around the draw of
+    the view model and of a player's weapon model the entity is marked for the renderer (curstate.fuser4 9219, vuser4 = colour,
+    strength, the band's place) and the mark taken off right after; ref_gl.dll (engine-h9-weather.patch, 2026-12-11) adds the colour
+    to the light of the weapon's vertices where the band is. Colour only: nothing moves, no bone, origin, angle or view is touched.
+    cl_h9_rarity_sheen (1, saved): 0 none, up to 3 stronger, below 1 fainter. Tests: sheen_test 367 passed, 0 failed (the message read and refused, grades, wear and colours, the timing of a pass, two players apart). Not seen in a game.
+
+    client.dll MD5 : 3740eb62285ae53546f6e6e0b46713d8
+
+123. The weather's fog is seen, the weather lands on the screen, acid rain (2026-12-11, after item 122)
+
+    h9_weather.cpp, h9_weather.h, h9_weather_calc.h, h9_weather_screen.inl and h9_weather_screen_calc.h (new; the last has no engine),
+    ts_emitter.cpp/.h, view.cpp, CMakeLists.txt, tests\weather_calc_test.cpp and tests\weather_sand_test.cpp.
+    THE FOG. It was drawn, but so thin that nobody saw it: linear from 180 units to 180 + 3500 / amount, so rain (amount about 0.3) was 6
+    percent at 1000 units and the thickest fog a quarter at 1300; in the match modes a tenth at 1500. Now from 150 units to 150 + 1600 /
+    amount, never all of it nearer than 1300: fog 28 percent at 700 and 52 at 1200, rain 20 at 1200, a storm 38, a blizzard 62, a
+    sandstorm 43 at 700; none more than 12 percent at 300 units. In the match modes from 400 units, a fifth as thick (14 percent at 1500).
+    Its colour: a storm grey and wet (112 118 126, 70 percent of it), a blizzard white-grey (206 212 220, 85 percent), a sandstorm
+    yellow-orange (214 152 70, the sand's own colour with it), acid rain green (104 150 52), the rest the sky's greyed as before. And
+    with h9_newrenderer 1 the renderer's mirror on water and its reflection probes are drawn before the view and call the transparent
+    pass too: its end (TS_FogFrameEnd) turned the fog off before the view itself was drawn. Now it ends the fog only in the pass of the
+    view the fog was given for (TS_ApplyFog takes the view's origin; the renderer's GetViewInfo says which pass it is).
+    THE SCREEN. cl_h9_weather_screen (1, saved; 0 none): while the eye is out under the open sky (its column of the rain's field is open
+    at the eye) rain leaves drops on the screen that sit, then the bigger ones run down and leave a trail; snowflakes land and melt into
+    drops; sand hits as grit blown across with the wind, under a dusty veil. More looking up and into the wind; none indoors, under water
+    (what lies is washed off), in third person or from a chase camera; what has landed fades after going in. Acid rain's drops are
+    green and fizz faintly as they run (h9/weather/acid_hiss.wav, quiet, at most every 1.5 s). Drawn flat from CHud::Redraw under every
+    element of the HUD with sprites/h9/wx_lens.spr (new, modelling\make-weather-art.py): nothing moves the view, the view model or
+    anything in the world.
+    ACID RAIN (h9_weather.amxx): the message's flag 64 with the fog's colour 10: green rain streaks, sheets and splashes, a green fog,
+    "Acid rain is falling. Stay under a roof." in the event log and a green flash (cl_h9_weather_notice 1). An older game shows rain.
+    Tests: weather_calc_test, weather_ground_test, weather_sand_test all passed (the fog's limits and colours, acid rain's message and
+    notice, the screen's rates, a running drop, a melting flake). Not seen in a game.
+
+    client.dll MD5 : 315265fe239f28ba2f2d1e2ae6c22e00
+
+124. The gore code gives the trace hull back (2026-12-11, after item 123)
+    h9_gore.cpp: the five places that set the point hull for a gore trace (a gore message, a body's pool, the drips, a
+    ragdolled body's pool, a pile's ground) set it through GoreHull, which gives the hull it found back when its block ends.
+    Before, the hull stayed at 2 after a gore message and after a body was drawn, so the game's own traces could inherit it
+    (the kind of leak fixed for the weather in item 107). Built with the client in the shared tree as it stood (it also
+    holds the other engineers' items up to 123). Not seen in a game.
+
+    client.dll MD5 : 8a7e79cadf47329f0be69cb940df6a01

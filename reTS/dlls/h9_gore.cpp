@@ -57,13 +57,15 @@ static cvar_t h9_gore_corpse_most = {"h9_gore_corpse_most", "25"};    // percent
 static cvar_t h9_gore_corpse_parts = {"h9_gore_corpse_parts", "5"};   // at most, after the death
 static cvar_t h9_gore_corpse_limb = {"h9_gore_corpse_limb", "100"};    // the damage after which a part of a body comes off for certain; 0: by chance only
 static cvar_t h9_gore_corpse_pile = {"h9_gore_corpse_pile", "500"};    // the damage after which a body is a pile of gore; 0: never
+static cvar_t h9_gore_corpse_fist = {"h9_gore_corpse_fist", "35"};     // percent of a punch's, kick's or pistol whip's damage that counts on a body; 0: none
 static cvar_t h9_gore_drips = {"h9_gore_drips", "30"};                // a player with this much health or less drips; 0: nobody
 static cvar_t h9_gore_log = {"h9_gore_log", "0"};                     // 1: every decision in the console
+static cvar_t h9_ragdoll = {"h9_ragdoll", "1", FCVAR_SERVER};         // 0: no game on this server shows ragdolls (H9Gore_Frame)
 
 static cvar_t* const s_cvars[] = {&h9_gore, &h9_gore_chance, &h9_gore_blade, &h9_gore_blade_damage, &h9_gore_heavy, &h9_gore_heavy_damage,
 	&h9_gore_heavy_from, &h9_gore_shotgun, &h9_gore_shotgun_damage, &h9_gore_shotgun_range, &h9_gore_blast, &h9_gore_blast_damage, &h9_gore_blast_parts,
 	&h9_gore_other, &h9_gore_other_damage, &h9_gore_head, &h9_gore_head_damage, &h9_gore_droid, &h9_gore_corpse, &h9_gore_corpse_most, &h9_gore_corpse_parts, &h9_gore_corpse_limb, &h9_gore_corpse_pile, &h9_gore_drips,
-	&h9_gore_log};
+	&h9_gore_log, &h9_ragdoll, &h9_gore_corpse_fist};
 
 static int gmsgH9Gore;
 
@@ -94,6 +96,10 @@ struct Victim
 	bool cut; // and it took something off
 	V3 at, dir;
 	Wear wear;
+	bool ragdoll; // a creature killed by a blow (the games start a ragdoll of it)
+	bool floorOk; // the floor under the body, when it was where floorFor is
+	float floorZ;
+	V3 floorFor;
 };
 
 static Victim s_victims[MAX_PLAYERS + 1 + MAX_OTHERS]; // the players by slot, then the others
@@ -137,6 +143,7 @@ static Numbers Now()
 	n.corpseParts = (int)h9_gore_corpse_parts.value;
 	n.limb = h9_gore_corpse_limb.value;
 	n.pile = h9_gore_corpse_pile.value;
+	n.fist = h9_gore_corpse_fist.value > 0 ? (h9_gore_corpse_fist.value < 100 ? h9_gore_corpse_fist.value * 0.01f : 1.0f) : 0.0f;
 	return n;
 }
 
@@ -144,6 +151,31 @@ void H9Gore_Init()
 {
 	for (cvar_t* c : s_cvars)
 		CVAR_REGISTER(c);
+}
+
+// Every player's physics key h9rd says whether this server allows ragdolls (h9_ragdoll): his game reads it (cl_dll/h9_ragdoll.cpp).
+// Set when it is not what it should be: a player new in the slot has none. Tried once for each player and answer: a physics string that
+// is full keeps it out, and is not tried again every frame
+void H9Gore_Frame()
+{
+	static int s_triedUser[MAX_PLAYERS + 1];
+	static char s_triedWant[MAX_PLAYERS + 1];
+	const char want = h9_ragdoll.value != 0 ? '1' : '0';
+	const char wants[2] = {want, 0};
+	for (int i = 1; i <= gpGlobals->maxClients && i <= MAX_PLAYERS; i++)
+	{
+		edict_t* ent = INDEXENT(i);
+		if (ent == nullptr || ent->free != 0 || ent->pvPrivateData == nullptr || (ent->v.flags & FL_CLIENT) == 0)
+			continue;
+		const int user = GETPLAYERUSERID(ent);
+		if (s_triedUser[i] == user && s_triedWant[i] == want)
+			continue;
+		const char* has = g_engfuncs.pfnGetPhysicsKeyValue(ent, "h9rd");
+		if (has == nullptr || has[0] != want || has[1] != 0)
+			g_engfuncs.pfnSetPhysicsKeyValue(ent, "h9rd", wants);
+		s_triedUser[i] = user;
+		s_triedWant[i] = want;
+	}
 }
 
 void H9Gore_Messages()
@@ -270,6 +302,7 @@ struct Known
 	const void* model;
 	Skel skel;
 	bool ok;
+	bool rig; // of human shape: a pelvis, a neck, two arms and two legs with both their joints (the games' ragdolls need them)
 };
 static std::vector<Known*> s_known;
 
@@ -280,24 +313,36 @@ static void ForgetSkeletons()
 	s_known.clear();
 }
 
+static const Known* KnownOf(edict_t* ed);
+
 static const Skel* SkeletonOf(edict_t* ed)
+{
+	const Known* k = KnownOf(ed);
+	return k != nullptr && k->ok ? &k->skel : nullptr;
+}
+
+static const Known* KnownOf(edict_t* ed)
 {
 	const unsigned char* data = (const unsigned char*)GET_MODEL_PTR(ed);
 	if (data == nullptr)
 		return nullptr;
 	for (const Known* k : s_known)
 		if (k->model == data)
-			return k->ok ? &k->skel : nullptr;
+			return k;
 	Known* k = new Known;
 	k->model = data;
 	int length;
 	memcpy(&length, data + HDR_LENGTH, 4);
 	k->ok = BuildSkel(data, length, k->skel);
+	const Skel& s = k->skel;
+	k->rig = k->ok && s.pelvis >= 0 && s.neck >= 0 && s.pelvis != s.neck && s.height > 1.0f;
+	for (int p = PART_ARML; p < PART_N && k->rig; p++)
+		k->rig = s.cut[p][LEVEL_NEAR] >= 0 && s.cut[p][LEVEL_FAR] >= 0;
 	if (k->ok)
 		DropBare(Bytes{data, length}, k->skel);
 	k->ok = k->ok && k->skel.HasAny();
 	s_known.push_back(k);
-	return k->ok ? &k->skel : nullptr;
+	return k;
 }
 
 // Where a creature's parts are now: the near joint, the far one and the end of each, and the trunk from the pelvis to the neck
@@ -766,7 +811,7 @@ static void TakeBlow(Victim& v, edict_t* ed, entvars_t* pevInflictor, entvars_t*
 	v.wear.trunk += trunk;
 	Fill(v, ed, pevInflictor);
 	if (v.dead && !v.st.pile)
-		Count(v.taken, b, part, trunk);
+		Count(v.taken, b, part, trunk, Now().fist);
 }
 
 static bool Bleeds(int bits) { return (bits & (DMG_BULLET | DMG_SLASH | DMG_CLUB | DMG_BLAST | DMG_MORTAR | DMG_FALL | DMG_CRUSH)) != 0; }
@@ -785,6 +830,75 @@ static void AliveHit(Victim& v, edict_t* ed)
 		return;
 	v.nextHit = gpGlobals->time + HIT_EVERY;
 	Tell(GOREMSG_HIT, ed, v, v.st.blood, nullptr, false, 0);
+}
+
+// ---- bodies that lie as ragdolls ----------------------------------------------------------------------------------------------------------
+
+// The games' ragdolls (cl_dll/h9_ragdoll_solve.h): the trunk is kept within LEASH across of where it began against the entity, from
+// LEASH_DOWN under the entity's origin to LEASH_UP over it
+static const float RD_LEASH = 28.0f, RD_LEASH_UP = 24.0f, RD_LEASH_DOWN = 72.0f;
+
+// Whether the games show this body as a ragdoll (h9_ragdoll on): a dead player of human shape (his death sequence starts one), his body
+// (deadcorpse), and a creature of human shape killed by a blow
+static bool Ragdolled(const Victim& v, edict_t* ed)
+{
+	if (h9_ragdoll.value == 0 || !v.dead || ed == nullptr || ed->free || (ed->v.effects & EF_NODRAW) != 0 || ed->v.modelindex == 0)
+		return false;
+	const Known* k = KnownOf(ed);
+	if (k == nullptr || !k->rig)
+		return false;
+	if (v.e >= 1 && v.e <= gpGlobals->maxClients)
+		return ed->v.deadflag != DEAD_NO;
+	return ed->v.renderfx == kRenderFxDeadPlayer || v.ragdoll;
+}
+
+// Where a body that lies as a ragdoll may be: a box round its entity, as wide as the leash and half the body's size each way, from the
+// floor under it to as high as a body that lies reaches; as high as the leash and half the body over the entity while it may still be
+// falling (two seconds from the death) or when the entity is in the air. lo and hi: the box
+static void Room(Victim& v, edict_t* ed, float size, V3& lo, V3& hi)
+{
+	const V3 o = From(ed->v.origin);
+	if (!v.floorOk || Len(Sub(o, v.floorFor)) > 1.0f)
+	{
+		TraceResult tr;
+		UTIL_TraceLine(ed->v.origin, ed->v.origin - Vector(0, 0, RD_LEASH_DOWN + size), ignore_monsters, ed, &tr);
+		v.floorZ = tr.flFraction < 1.0f ? tr.vecEndPos.z : o.z - RD_LEASH_DOWN - 0.5f * size;
+		v.floorFor = o;
+		v.floorOk = true;
+	}
+	const float across = RD_LEASH + 0.55f * size;
+	const bool falling = (v.diedTime >= 0 && gpGlobals->time - v.diedTime < 2.0f) || o.z - v.floorZ > 0.75f * size;
+	lo = Vec(o.x - across, o.y - across, v.floorZ - 2.0f);
+	hi = Vec(o.x + across, o.y + across, falling ? o.z + RD_LEASH_UP + 0.5f * size : v.floorZ + 0.4f * size);
+}
+
+// Where the line from a to b goes into the box lo..hi and out of it (0..1 along it); false: it does not
+static bool Through(V3 a, V3 b, V3 lo, V3 hi, float& in, float& out)
+{
+	in = 0.0f;
+	out = 1.0f;
+	const float A[3] = {a.x, a.y, a.z}, D[3] = {b.x - a.x, b.y - a.y, b.z - a.z}, L[3] = {lo.x, lo.y, lo.z}, H[3] = {hi.x, hi.y, hi.z};
+	for (int k = 0; k < 3; k++)
+	{
+		if (fabsf(D[k]) < 1e-6f)
+		{
+			if (A[k] < L[k] || A[k] > H[k])
+				return false;
+			continue;
+		}
+		float t0 = (L[k] - A[k]) / D[k], t1 = (H[k] - A[k]) / D[k];
+		if (t0 > t1)
+		{
+			const float s = t0;
+			t0 = t1;
+			t1 = s;
+		}
+		in = t0 > in ? t0 : in;
+		out = t1 < out ? t1 : out;
+		if (in > out)
+			return false;
+	}
+	return true;
 }
 
 // ---- players ------------------------------------------------------------------------------------------------------------------------
@@ -810,6 +924,8 @@ void H9Gore_Hit(CBasePlayer* pPlayer, entvars_t* pevAttacker, float flDamage, co
 	{
 		if (!v->dead || v->diedTime == gpGlobals->time)
 			return; // the rest of the volley that killed him
+		if (Ragdolled(*v, ed))
+			return; // he lies as a ragdoll, not as his hit boxes: H9Gore_Line takes the shot by its line
 		float parts[PART_N] = {0, 0, 0, 0, 0};
 		if (part >= 0)
 			parts[part] = flDamage;
@@ -962,6 +1078,7 @@ void H9Gore_Corpse(CBasePlayer* pPlayer, CBaseEntity* pCorpse)
 	body->maxHealth = was.maxHealth;
 	body->chance = was.chance;
 	body->droid = was.droid;
+	body->diedTime = was.diedTime;
 }
 
 // ---- the state ----------------------------------------------------------------------------------------------------------------------
@@ -1027,24 +1144,69 @@ void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttac
 	Victim* best = nullptr;
 	int bestPart = -1;
 	float bestOn = 2;
-	for (int i = MAX_PLAYERS + 1; i < MAX_PLAYERS + 1 + MAX_OTHERS; i++)
+	V3 bestAt = from;
+	// the dead players who still lie there themselves (the death camera) only while ragdolls are on: else their hit boxes have the shot
+	const int first = h9_ragdoll.value != 0 ? 1 : MAX_PLAYERS + 1;
+	for (int i = first; i < MAX_PLAYERS + 1 + MAX_OTHERS; i++)
 	{
+		if (i <= MAX_PLAYERS && i > gpGlobals->maxClients)
+			continue;
 		Victim& v = s_victims[i];
-		edict_t* ed = v.e > 0 ? BodyOf(v) : nullptr;
+		edict_t* ed = nullptr;
+		if (i <= MAX_PLAYERS)
+		{
+			ed = v.e == i && v.dead ? INDEXENT(i) : nullptr;
+			ed = ed != nullptr && !ed->free && Holds(v, ed) && Ragdolled(v, ed) ? ed : nullptr;
+		}
+		else
+			ed = v.e > 0 ? BodyOf(v) : nullptr;
 		const Skel* skel = ed != nullptr ? SkeletonOf(ed) : nullptr;
-		if (skel == nullptr || ToSegment(From(ed->v.origin), from, to) > 1.3f * skel->height * (ed->v.scale > 0 ? ed->v.scale : 1.0f))
+		const float scale = ed != nullptr && ed->v.scale > 0 ? ed->v.scale : 1.0f;
+		if (skel == nullptr || ToSegment(From(ed->v.origin), from, to) > 1.3f * skel->height * scale + RD_LEASH)
 			continue;
 		const Places* pl = PlacesOf(ed);
 		if (pl == nullptr)
 			continue;
 		const float size = pl->skel->height * pl->scale, reach = size * (blade ? 0.14f : 0.055f);
 		float on;
+		if (Ragdolled(v, ed))
+		{
+			// it lies where each game's ragdoll has it: a line through the room the ragdoll may be in is a hit, on the part of the server's
+			// pose nearest to the line, the place of the hit on the line where it passes that part (the games put it on their ragdolls)
+			V3 lo, hi;
+			float in, out;
+			Room(v, ed, size, lo, hi);
+			if (!Through(from, to, lo, hi, in, out) || in >= bestOn)
+				continue;
+			int part = -1;
+			float near1 = Between(from, to, pl->pelvis, pl->neck, on) * 0.75f, at = on; // the trunk is thicker
+			for (int p = 0; p < PART_N; p++)
+			{
+				if (v.st.pile || !pl->has[p] || v.st.level[p] == LEVEL_NEAR || (p == PART_HEAD && v.st.level[p] != 0))
+					continue;
+				float on2 = 2;
+				const float a = Between(from, to, pl->near1[p], pl->far1[p], on), b = Between(from, to, pl->far1[p], pl->end[p], on2);
+				if ((a < b ? a : b) < near1)
+				{
+					near1 = a < b ? a : b;
+					part = p;
+					at = a < b ? on : on2;
+				}
+			}
+			at = at < in ? in : (at > out ? out : at);
+			best = &v;
+			bestPart = part;
+			bestOn = in;
+			bestAt = Add(from, Mul(Sub(to, from), at));
+			continue;
+		}
 		// the trunk first: it covers what lies behind it
 		if (Between(from, to, pl->pelvis, pl->neck, on) < reach * 1.6f && on < bestOn)
 		{
 			best = &v;
 			bestPart = -1;
 			bestOn = on;
+			bestAt = Add(from, Mul(Sub(to, from), on));
 		}
 		for (int p = 0; p < PART_N; p++)
 		{
@@ -1058,13 +1220,14 @@ void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttac
 				best = &v;
 				bestPart = p;
 				bestOn = far2 ? on2 : on;
+				bestAt = Add(from, Mul(Sub(to, from), bestOn));
 			}
 		}
 	}
 	if (best == nullptr)
 		return;
 	edict_t* ed = INDEXENT(best->e);
-	best->at = Add(from, Mul(Sub(to, from), bestOn));
+	best->at = bestAt;
 	best->dir = Unit(Sub(to, from));
 	best->used = gpGlobals->time;
 	Joint(best->blow, PlacesOf(ed), bestPart, best->at);
@@ -1170,7 +1333,9 @@ static void Api_Died(const h9gore_victim_t* victim)
 	v->st.bled = blow && v->st.bled && Allowed("violence_hblood", "violence_ablood", v->st.blood) && v->st.blood != BLOOD_NONE;
 	if (blow)
 		Decide(*v, victim->ent, GOREMSG_DEATH);
+	v->ragdoll = blow;
 	v->dead = true;
+	v->diedTime = gpGlobals->time;
 }
 
 static void Api_Spray(const h9gore_victim_t* victim, const float* point, const float* dir, float damage)

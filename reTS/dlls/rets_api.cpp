@@ -243,13 +243,19 @@ static int WeaponState(edict_t *pEdict, int weapon, int *state)
 	return 1;
 }
 
-void TSBindWeapons(int player, unsigned long long weapons); // ts_gun.cpp
+void TSBindWeapons(int player, int owner, unsigned long long weapons); // ts_gun.cpp
 bool TSWeaponBound(CBasePlayer *pPlayer, int type);
 
 static void BindWeapons(edict_t *pEdict, unsigned int low, unsigned int high)
 {
 	if (pEdict)
-		TSBindWeapons(ENTINDEX(pEdict), ((unsigned long long)high << 32) | low);
+		TSBindWeapons(ENTINDEX(pEdict), 0, ((unsigned long long)high << 32) | low);
+}
+
+static void BindWeaponsFor(edict_t *pEdict, int owner, unsigned int low, unsigned int high)
+{
+	if (pEdict)
+		TSBindWeapons(ENTINDEX(pEdict), owner, ((unsigned long long)high << 32) | low);
 }
 
 float g_flTSHitScale[MAX_PLAYERS + 1]; // player.cpp TraceAttack; 0: not set
@@ -455,6 +461,7 @@ static rets_interface_t BuildInterface(int version)
 	i.BindWeapons = BindWeapons;
 	i.Spectate = Spectate;
 	i.SetHitScale = SetHitScale;
+	i.BindWeaponsFor = BindWeaponsFor;
 	return i;
 }
 
@@ -478,10 +485,15 @@ static const rets_interface_t g_RetsInterfaceV8 = BuildInterface(8);
 // 9 is a strict prefix of 10, which appended BindWeapons, Spectate and SetHitScale
 static const rets_interface_t g_RetsInterfaceV9 = BuildInterface(9);
 
+// 10 is a strict prefix of 11, which appended BindWeaponsFor (msscript asks for 10)
+static const rets_interface_t g_RetsInterfaceV10 = BuildInterface(10);
+
 extern "C" DLLEXPORT const rets_interface_t *ReTS_GetInterface(int version)
 {
 	if (version == RETS_INTERFACE_VERSION)
 		return &g_RetsInterface;
+	if (version == 10)
+		return &g_RetsInterfaceV10;
 	if (version == 9)
 		return &g_RetsInterfaceV9;
 	if (version == 8)

@@ -8,7 +8,8 @@
 //   4. clouds over the map's sky, the fog, the breath of people out in the cold;
 //   5. the new renderer is told how much snow and water lies, and feet leave prints in it (h9_weather_ground.inl);
 //   6. ... and how much of both is on each body (h9_weather_body.inl);
-//   7. ... and on each pane of glass, and what falls through when it breaks (h9_weather_glass.inl).
+//   7. ... and on each pane of glass, and what falls through when it breaks (h9_weather_glass.inl);
+//   8. what lands on the player's own screen while he is out in it: drops, flakes, grit (h9_weather_screen.inl, from the HUD's redraw).
 // Every array is fixed, nothing is allocated in a frame. The fog is the same for every player whatever his settings: only the particles can be turned down.
 #include "hud.h"
 #include "cl_util.h"
@@ -34,6 +35,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "h9_weather_glass_calc.h"
 #include "h9_weather_ground_calc.h"
 #include "h9_weather_sand_calc.h"
+#include "h9_weather_screen_calc.h"
 #include "h9_weather_sky.h"
 #include "ms/eventlog.h" // MSEventLog_Line
 
@@ -83,7 +85,7 @@ cvar_t* s_cvVolume; // cl_h9_weather_volume
 cvar_t* s_cvBreath; // cl_h9_breath
 cvar_t* s_cvNotice; // cl_h9_weather_notice: 1 a line and a flash as the weather turns, 2 the line alone, 0 neither
 float s_tintAt = -100; // when the flash began
-bool s_tintSand = false;
+int s_tintHow = 0;     // its colour: 0 rain or snow, 1 sand, 2 acid rain
 cvar_t* s_cvRace;   // cl_h9_raceweather (h9_racefx.cpp): the race's own snow or rain
 
 // ---- what is known of the weather and the map -------------------------------------------------------------------------------------------------------
@@ -148,10 +150,12 @@ enum SprId
 	SPR_BREATH,
 	SPR_PRINT,
 	SPR_SAND,
+	SPR_LENS, // on the screen: a drop's body, its light, a running drop's trail, grit
 	SPR_N
 };
 const char* const SPR_PATH[SPR_N] = {"sprites/h9/wx_white.spr", "sprites/h9/wx_streak.spr", "sprites/h9/wx_rain.spr", "sprites/h9/wx_snow.spr",
-	"sprites/h9/wx_flake.spr", "sprites/h9/wx_splash.spr", "sprites/h9/wx_ring.spr", "sprites/h9/wx_breath.spr", "sprites/h9/wx_print.spr", "sprites/h9/wx_sand.spr"};
+	"sprites/h9/wx_flake.spr", "sprites/h9/wx_splash.spr", "sprites/h9/wx_ring.spr", "sprites/h9/wx_breath.spr", "sprites/h9/wx_print.spr", "sprites/h9/wx_sand.spr",
+	"sprites/h9/wx_lens.spr"};
 struct
 {
 	int handle;
@@ -380,6 +384,15 @@ void AirColor(float c[3], float gain)
 	const float l = Lum(s_horizon);
 	for (int k = 0; k < 3; k++)
 		c[k] = Clamp((Lerp(s_horizon[k], l, 0.7f) * gain + 22.0f) / 255.0f, 0.0f, 1.0f);
+}
+
+// The same for rain: green as far as it is acid rain.
+void RainColor(float c[3], float gain)
+{
+	AirColor(c, gain);
+	const float green[3] = {0.5f, 0.9f, 0.3f};
+	for (int k = 0; k < 3; k++)
+		c[k] = Lerp(c[k], green[k] * Clamp(Lum(s_horizon) / 130.0f, 0.3f, 1.0f), 0.55f * Clamp(s_now.acid, 0.0f, 1.0f));
 }
 
 // ---- the sounds ------------------------------------------------------------------------------------------------------------------------------------------
@@ -716,7 +729,7 @@ void DrawRain(int level)
 		return;
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	float col[3];
-	AirColor(col, 1.05f);
+	RainColor(col, 1.05f);
 	const float amount = Smooth(0, 0.15f, s_now.rain), len = 0.018f + 0.012f * s_now.rain;
 	tri->Begin(TRI_QUADS);
 	for (int i = 0; i < n; i++)
@@ -790,7 +803,10 @@ void DrawFar(int spr, const Fall& fall, double t, float amount, float alpha, int
 		return;
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	float col[3];
-	AirColor(col, 1.1f);
+	if (spr == SPR_RAIN)
+		RainColor(col, 1.1f);
+	else
+		AirColor(col, 1.1f);
 	for (int f = 0; f < 3; f++)
 	{
 		if (!Bind(spr, f))
@@ -826,7 +842,10 @@ void DrawFurthest(int spr, double fallen, float amount, float alpha, int level)
 	const float HIGH = 210.0f, BELOW = 900.0f, ROOM = 2100.0f;
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	float col[3];
-	AirColor(col, 1.1f);
+	if (spr == SPR_RAIN)
+		RainColor(col, 1.1f);
+	else
+		AirColor(col, 1.1f);
 	for (int f = 0; f < 3; f++)
 	{
 		if (!Bind(spr, f))
@@ -863,7 +882,7 @@ void DrawSplashes()
 {
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	float col[3];
-	AirColor(col, 1.1f);
+	RainColor(col, 1.1f);
 	for (int kind = 0; kind < 2; kind++)
 		for (int f = 0; f < 4; f++)
 		{
@@ -935,6 +954,8 @@ void DrawPuffs()
 // Nothing to draw: no weather, the character screen, or a spectator's map from above (g_iUser1 5 and 6).
 bool Hidden() { return !s_have || !s_sky || MSCharSel_IsUp() || g_iUser1 >= 5; }
 
+#include "h9_weather_screen.inl"
+
 void SetFog(int how)
 {
 	if (!s_fog.on)
@@ -977,6 +998,7 @@ void Forget()
 	ForgetBodies();
 	ForgetGlass();
 	ForgetSand();
+	ForgetScreen();
 	memset(s_spr, 0, sizeof(s_spr));
 	memset(s_loop, 0, sizeof(s_loop));
 }
@@ -987,14 +1009,16 @@ void Tell(const Message& was, const Message& is)
 	const int how = s_cvNotice != nullptr ? (int)s_cvNotice->value : 0;
 	if (how <= 0 || !s_sky || ((was.flags | is.flags) & (F_OFF | F_MATCH)) != 0 || MSCharSel_IsUp())
 		return;
-	const char* text = Notice(was.kind, is.kind);
+	const char* acid = AcidNotice(was.flags, is.flags);
+	const char* text = acid != nullptr ? acid : Notice(was.kind, is.kind);
 	if (text == nullptr)
 		return;
 	MSEventLog_Line(text);
-	if (how == 1 && Flashes(was.kind, is.kind))
+	const bool acidBegins = acid != nullptr && (is.flags & F_ACID) != 0;
+	if (how == 1 && (Flashes(was.kind, is.kind) || acidBegins))
 	{
 		s_tintAt = gEngfuncs.GetClientTime();
-		s_tintSand = is.kind == SANDSTORM;
+		s_tintHow = (is.flags & F_ACID) != 0 ? 2 : is.kind == SANDSTORM ? 1 : 0;
 	}
 }
 
@@ -1028,6 +1052,7 @@ void H9Weather_Init()
 	s_cvVolume = CVAR_CREATE("cl_h9_weather_volume", "0.8", FCVAR_ARCHIVE);
 	s_cvBreath = CVAR_CREATE("cl_h9_breath", "1", FCVAR_ARCHIVE);
 	s_cvNotice = CVAR_CREATE("cl_h9_weather_notice", "1", FCVAR_ARCHIVE);
+	s_cvScreen = CVAR_CREATE("cl_h9_weather_screen", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("_h9wx", "1", FCVAR_USERINFO); // the server sends H9Weather only to a game that says it knows it
 	gEngfuncs.pfnHookUserMsg("H9Weather", MsgFunc_H9Weather);
 	Forget();
@@ -1154,14 +1179,17 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 
 void H9Weather_DrawHud()
 {
+	DrawScreen(); // what has landed on the screen
 	const float now = gEngfuncs.GetClientTime();
 	if (s_tintAt < 0 || Hidden() || gEngfuncs.pfnFillRGBABlend == nullptr)
 		return;
 	const int a = (int)(72.0f * FlashAt(now - s_tintAt));
 	if (a <= 0)
 		return;
-	if (s_tintSand)
+	if (s_tintHow == 1)
 		gEngfuncs.pfnFillRGBABlend(0, 0, ScreenWidth, ScreenHeight, 200, 150, 80, a);
+	else if (s_tintHow == 2)
+		gEngfuncs.pfnFillRGBABlend(0, 0, ScreenWidth, ScreenHeight, 110, 220, 70, a);
 	else
 		gEngfuncs.pfnFillRGBABlend(0, 0, ScreenWidth, ScreenHeight, 60, 110, 255, a);
 }

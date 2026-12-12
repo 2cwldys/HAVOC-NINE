@@ -649,6 +649,45 @@ What the source build contains, beyond the release DLL
 
     mp.dll MD5 : 2bbeb3083e3ba516608a1a1448b006f1
 
+52. Ragdolls come back: the server's switch and its hits on ragdolls (2026-12-11, after item 51)
+
+   h9_gore.cpp, h9_gore.h, client.cpp: item 45 of 2026-12-09 (removed on 12-10, "Not used") comes back unchanged. The cvar
+   h9_ragdoll (default 1, FCVAR_SERVER; 0: this server allows no ragdolls). H9Gore_Frame (client.cpp, StartFrame) keeps every
+   player's physics key h9rd at "1" or "0" to match it, trying once for each player and value. The game (client.dll item 121) starts
+   and moves no ragdoll where the key is 0. With h9_ragdoll 1 a body that the games show as a ragdoll (a dead player of human shape
+   while he lies there himself, his deadcorpse, a creature of human shape killed by a blow) is hit by a shot or a blade whose line
+   goes through the room the ragdoll may lie in (H9Gore_Line: a box round the entity, as wide as the games' leash and half the body,
+   from the floor under it to the height of a body that lies, higher while it may still fall); the part is the death pose's nearest
+   to the line, and such a dead player's hit boxes no longer take the hit. With h9_ragdoll 0 hits on bodies are as before. The
+   server's bodies stay where they are, searched and looted there (Apollo RP's inventory, the adventure's bodies). docs\RAGDOLLS.txt.
+   Built with the client of client.dll item 121 (cmake --build reTS\build-win32 --config Release, targets client and hl). The Linux
+   ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 667171ac5453f773c36203975fc3a984
+
+53. A punch, a kick or a pistol whip on a body counts as a shot does (2026-12-11, after item 52)
+
+   ts_player.cpp, h9_gore.cpp, h9_gore_rule.h: a melee blow on a body did nothing to it. Two reasons: CloseCombatAttack (the
+   kung fu punches and kicks of CTSGun::CCombatAttack, and CTSStunt::CloseAttack's jump kick) and ColdCockAttack (the pistol
+   whip) only hit what their hull trace struck, and a body is not solid (TS's deadcorpse, a dead player, a dying msscript
+   creature are SOLID_NOT), so it was never reached; and the gore rule counted no fist's blow on a body at all (Count, Worn:
+   KIND_OTHER without a shot). Now both resolvers, when the blow strikes nobody alive (a miss, something that takes no damage,
+   or one that is dead), send its line on to H9Gore_Line as the shots and the knife's and katana's swings do (H9MeleeOnBody: from
+   the eye along the blow, as far as its reach or 70 units, never through the world; DMG_CLUB | DMG_TSCLOSECOMBAT, a fist's blow).
+   There it takes a body as a shot's line does: one that lies as a ragdoll (h9_ragdoll 1) by the room it may be in, any other by
+   its death pose; the games push their ragdolls and bleed there (client.dll items 121 and earlier; no hole, holes are a bullet's
+   or a blade's); a cut limb leaves from the ragdoll's joint. A fist still rolls no dice for a limb; the new cvar
+   h9_gore_corpse_fist (percent, default 35; 0: fists only bloody a body) is the share of its damage that counts towards
+   h9_gore_corpse_limb and h9_gore_corpse_pile (Numbers::fist, Count's new last argument), so a limb or the head (burst) comes off
+   after about 12 punches of 25 in one place, against 3 slashes of 35 of a knife, which count in full and roll their dice too.
+   Players', bots' and the adventure's creatures' bodies alike. Shots are as before. Living victims are as before. The knife and
+   the katana (ts_gun.cpp) are unchanged: they already did this. tests\gore_rule_checks.h (gore_test rules): 25240 checks, 0 failed
+   (the fist's counts, the head's burst, 0 and the living: never). docs\RAGDOLLS.txt, COMMANDS.txt. The mp.dll is built from the
+   shared tree as it stood (target hl; only h9_gore.cpp and ts_player.cpp compiled for this change, the other objects as last
+   built). The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 15b64059d7ac3a14ffa670532631a56b
+
 Building and deploying
 ----------------------
 

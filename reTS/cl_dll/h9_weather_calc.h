@@ -66,14 +66,19 @@ enum Flag
 	F_THUNDER = 8,
 	F_OFF = 16,     // no weather on this map
 	F_BREATH = 32,  // breath shows in the cold
+	F_ACID = 64,    // the rain is acid rain: green, and it burns (the server's half); an older game shows plain rain
 };
 
 const int MSG_BYTES = 13;
 
-// The colours a map can give its fog (the message's last byte; 0: the sky's own), 0 to 255 by day.
-const int TINTS = 8;
-const int TINT_SAND = 7;
-const float TINT[TINTS][3] = {{0, 0, 0}, {10, 10, 12}, {205, 208, 212}, {70, 95, 150}, {80, 110, 60}, {130, 45, 35}, {110, 85, 55}, {188, 152, 104}};
+// The colours of the fog (the message's last byte; 0: the sky's own), 0 to 255 by day: 1 to 6 those a map can ask for, 7 sand, 10 acid rain.
+// 8 and 9 the message does not carry: Decode gives them to a storm and a blizzard that come with the sky's own colour.
+const int TINTS = 11;
+const int TINT_SAND = 7, TINT_STORM = 8, TINT_BLIZZARD = 9, TINT_ACID = 10;
+const float TINT[TINTS][3] = {{0, 0, 0}, {10, 10, 12}, {205, 208, 212}, {70, 95, 150}, {80, 110, 60}, {130, 45, 35}, {110, 85, 55},
+	{214, 152, 70}, {112, 118, 126}, {206, 212, 220}, {104, 150, 52}};
+// How much of its colour a storm's and a blizzard's fog take; the rest is the sky's.
+const float STORM_TINTED = 0.7f, BLIZZARD_TINTED = 0.85f;
 
 // What the weather is, as amounts that can be between two kinds.
 struct State
@@ -84,6 +89,7 @@ struct State
 	float windX = 0, windY = 0; // units a second
 	float thunder = 0;        // 0 to 1
 	float tint[3] = {0, 0, 0}, tinted = 0; // the fog's given colour, times how much of it is given
+	float acid = 0;           // how much of the rain is acid rain, 0 to 1
 };
 
 struct Message
@@ -122,13 +128,36 @@ inline Message Decode(const unsigned char b[MSG_BYTES])
 	m.to.windX = cosf(a) * speed;
 	m.to.windY = sinf(a) * speed;
 	m.to.thunder = (m.flags & F_THUNDER) ? 1.0f : 0.0f;
-	if (b[12] > 0 && b[12] < TINTS)
+	if ((m.flags & F_ACID) && kind >= DRIZZLE && kind <= STORM)
+		m.to.acid = 1;
+	int tint = b[12] > 0 && b[12] < TINTS && b[12] != TINT_STORM && b[12] != TINT_BLIZZARD ? b[12] : 0;
+	float tinted = 1;
+	if (tint == 0 && kind == STORM)
 	{
-		m.to.tinted = 1;
+		tint = TINT_STORM; // a grey, wet fog
+		tinted = STORM_TINTED;
+	}
+	else if (tint == 0 && kind == BLIZZARD)
+	{
+		tint = TINT_BLIZZARD; // a white-grey one
+		tinted = BLIZZARD_TINTED;
+	}
+	if (tint > 0)
+	{
+		m.to.tinted = tinted;
 		for (int i = 0; i < 3; i++)
-			m.to.tint[i] = TINT[b[12]][i];
+			m.to.tint[i] = TINT[tint][i] * tinted; // as State keeps it: times how much of it is given
 	}
 	return m;
+}
+
+// The line in the event log as acid rain begins or ends (the flag turns); null: it does not.
+inline const char* AcidNotice(int fromFlags, int toFlags)
+{
+	const bool was = (fromFlags & F_ACID) != 0, is = (toFlags & F_ACID) != 0;
+	if (was == is)
+		return nullptr;
+	return is ? "Acid rain is falling. Stay under a roof." : "The acid rain is stopping.";
 }
 
 // 1 rain, 2 snow, 3 sand, 0 nothing that falls or flies
@@ -183,6 +212,7 @@ inline State Blend(const State& a, const State& b, float t)
 	s.tinted = Lerp(a.tinted, b.tinted, t);
 	for (int i = 0; i < 3; i++)
 		s.tint[i] = Lerp(a.tint[i], b.tint[i], t);
+	s.acid = Lerp(a.acid, b.acid, t);
 	return s;
 }
 
@@ -615,16 +645,19 @@ struct FogLine
 	float At(float dist) const { return On() ? Clamp((dist - start) / (end - start), 0.0f, 1.0f) : 0.0f; }
 };
 
-// amount 0 to 1; out of a match at most a third at 1300 units and all at 3700; in one at most a tenth at 1500 and a quarter at 3000. `sand`: how much of a
-// sandstorm it is, 0 to 1; out of a match that is thicker, all at 2000 units. In a match it is no different.
+// amount 0 to 1 (the message's fog: 0.8 for fog, about 0.3 for rain, 0.58 a storm, 0.95 a blizzard). Out of a match it begins at FOG_START and is
+// whole FOG_SPAN / amount further on: at its thickest a third at 700 units and all at 1750, so that it is seen in a map's own distances; never whole
+// nearer than FOG_NEAREST, so that nobody vanishes at close range. `sand`: how much of a sandstorm it is, 0 to 1; out of a match that is a quarter
+// thicker. In a match: from 400 units, a fifth as thick, and sand is no thicker.
+const float FOG_START = 150.0f, FOG_SPAN = 1600.0f, FOG_NEAREST = 1150.0f, MATCH_FOG_START = 400.0f, MATCH_FOG_SPAN = 8000.0f;
 inline FogLine WeatherFog(float amount, bool match, const float color[3], float sand = 0)
 {
 	FogLine f;
-	const float density = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f / 10000.0f : (1.0f + 0.92f * Clamp(sand, 0.0f, 1.0f)) / 3500.0f);
-	if (density < 1.0f / 200000.0f)
+	const float thick = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f : 1.0f + 0.25f * Clamp(sand, 0.0f, 1.0f));
+	if (thick < 0.02f)
 		return f;
-	f.start = match ? 500.0f : 180.0f;
-	f.end = f.start + 1.0f / density;
+	f.start = match ? MATCH_FOG_START : FOG_START;
+	f.end = f.start + fmaxf((match ? MATCH_FOG_SPAN : FOG_SPAN) / thick, FOG_NEAREST);
 	for (int i = 0; i < 3; i++)
 		f.color[i] = color[i];
 	return f;

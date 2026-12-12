@@ -58,6 +58,12 @@ cvar_t h9_mg42 = {"h9_mg42", "1", FCVAR_SERVER};
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
 cvar_t h9_customweapons = {"h9_customweapons", "1", FCVAR_SERVER};
+// Fall damage by the height fallen (multiplay_gamerules.cpp H9RealFall, player.cpp): 0 TS's own (mp_falldamage), 1 nothing up to
+// h9_realfall_safe metres, 100 at h9_realfall_lethal metres, h9_realfall_curve the shape between (1 straight, above 1 the last metres hurt most)
+cvar_t h9_realfall = {"h9_realfall", "0", FCVAR_SERVER};
+cvar_t h9_realfall_safe = {"h9_realfall_safe", "3", FCVAR_SERVER};
+cvar_t h9_realfall_lethal = {"h9_realfall_lethal", "15", FCVAR_SERVER};
+cvar_t h9_realfall_curve = {"h9_realfall_curve", "1.5", FCVAR_SERVER};
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): present and 1 when this game library has the Mech rocket
 // launcher (weapon 41), so a plugin can give a library without it another gun. The others tune it: the damage at the
 // middle of one rocket's blast, the radius of the blast, the rocket's speed in units a second, the seconds from a salvo
@@ -324,6 +330,10 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_laserrifle);
 	CVAR_REGISTER(&h9_mg42);
 	CVAR_REGISTER(&h9_customweapons);
+	CVAR_REGISTER(&h9_realfall);
+	CVAR_REGISTER(&h9_realfall_safe);
+	CVAR_REGISTER(&h9_realfall_lethal);
+	CVAR_REGISTER(&h9_realfall_curve);
 	CVAR_REGISTER(&h9_mechrocket);
 	CVAR_REGISTER(&h9_mechrocket_damage);
 	CVAR_REGISTER(&h9_mechrocket_radius);

@@ -5,6 +5,7 @@
 #include "cl_util.h"
 #include "weaponslots.h"
 #include "weaponslots_calc.h"
+#include "../h9_sheen.h" // MSSlots op 3: what each player holds, for the rarity sheen
 
 #include <stdio.h>
 
@@ -16,7 +17,10 @@ bool s_bInited = false;
 int __MsgFunc_MSSlots(const char* pszName, int iSize, void* pbuf)
 {
 	(void)pszName;
-	msslots::Decode((const unsigned char*)pbuf, iSize, s_state);
+	if (iSize > 0 && ((const unsigned char*)pbuf)[0] == 3)
+		H9Sheen_Message(pbuf, iSize);
+	else
+		msslots::Decode((const unsigned char*)pbuf, iSize, s_state);
 	return 1;
 }
 } // namespace
@@ -31,11 +35,13 @@ void MSSlots_Init()
 	CVAR_CREATE("_msslots", want, FCVAR_USERINFO); // the protocol of msscript's weapon slots this game reads (MSSlots); 0: the server sends none
 	gEngfuncs.pfnHookUserMsg("MSSlots", __MsgFunc_MSSlots);
 	s_state.Clear();
+	H9Sheen_Init();
 }
 
 void MSSlots_VidInit()
 {
 	s_state.Clear();
+	H9Sheen_VidInit();
 }
 
 int MSSlots_Column(int t, int tsColumn)

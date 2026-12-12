@@ -392,6 +392,8 @@ void CHud::Init()
 		H9Gore_Init(); // H9: cl_h9_gore, limbs, wounds and blood (h9_gore.cpp)
 		extern void H9Corpse_Init(); // StudioModelRenderer.cpp
 		H9Corpse_Init(); // H9: a body keeps the look its player had (H9Corpse)
+		extern void H9Ragdoll_Init();
+		H9Ragdoll_Init(); // H9: cl_h9_ragdoll, dead bodies that fall (h9_ragdoll.cpp)
 		extern void H9ViewLog_Init();
 		H9ViewLog_Init(); // H9: cl_h9_viewlog, the view model against the camera (h9_viewlog.cpp)
 		extern void H9NpcGait_Init();
@@ -558,6 +560,8 @@ void CHud::VidInit()
 	H9BodyLook_Clear();
 	extern void H9Gore_VidInit(); // h9_gore.cpp
 	H9Gore_VidInit();
+	extern void H9Ragdoll_VidInit(); // h9_ragdoll.cpp
+	H9Ragdoll_VidInit();
 	m_scrinfo.iSize = sizeof(m_scrinfo);
 	GetScreenInfo(&m_scrinfo);
 

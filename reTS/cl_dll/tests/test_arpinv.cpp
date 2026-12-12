@@ -2342,6 +2342,45 @@ static void MsDetailOf(Model& md, int id, int rating)
 	md.OnInv(s.data(), s.size(), 2.0f);
 }
 
+// Apollo RP's guns (ARP_Inventory with arp_h9_guns_held): MS_ATTACH says what is on each cell's own, a cell another item takes forgets it, the
+// search grid has its own, and an item MSInv never named keeps H9's picture
+static void TestMsAttach()
+{
+	const int M4 = 61, SOCOM = 62;
+	Model md;
+	Open(md, 32);
+	Catalog(md, {{M4, "Colt M4A1"}, {SOCOM, "H&K SOCOM MK23"}});
+	Slots(md, 0, {{M4, 1}, {M4, 1}, {SOCOM, 1}});
+	CHECK(md.CellAttach(md.cells[0]) == 0 && md.cells[0].attach == 0); // not told: the kind's (none)
+	{
+		Msg m;
+		m.Byte(MS_ATTACH).Byte(0).Short(0).Byte(4).Byte(CELL_ATTACH_TOLD | ATTACH_SILENCER | ATTACH_SCOPE).Byte(CELL_ATTACH_TOLD).Byte(CELL_ATTACH_TOLD | ATTACH_LASER).Byte(CELL_ATTACH_TOLD | 1);
+		md.OnMs(m.data(), m.size(), 1.0f);
+	}
+	CHECK(md.msgsBad == 0);
+	CHECK(md.CellAttach(md.cells[0]) == (ATTACH_SILENCER | ATTACH_SCOPE)); // two of one gun that differ show apart
+	CHECK(md.CellAttach(md.cells[1]) == 0);
+	CHECK(md.CellAttach(md.cells[2]) == ATTACH_LASER);
+	CHECK(md.cells[3].attach == 0); // an empty cell keeps nothing
+	Slots(md, 0, {{SOCOM, 1}});
+	CHECK(md.cells[0].attach == 0); // another item: the kind's until it is told
+	CHECK(!md.HasMsPicture(M4)); // no KINDS: H9's sheet first
+	SearchOpen(md, 4);
+	SearchSlots(md, 0, {{M4, 1}});
+	{
+		Msg m;
+		m.Byte(MS_ATTACH).Byte(1).Short(0).Byte(1).Byte(CELL_ATTACH_TOLD | ATTACH_FLASHLIGHT);
+		md.OnMs(m.data(), m.size(), 1.0f);
+	}
+	CHECK(md.CellAttach(md.search.theirs[0]) == ATTACH_FLASHLIGHT); // his, not the searcher's
+	{
+		Msg m;
+		m.Byte(MS_ATTACH).Byte(7).Short(0).Byte(1).Byte(0); // a grid this client does not know
+		md.OnMs(m.data(), m.size(), 1.0f);
+	}
+	CHECK(md.msgsBad == 1);
+}
+
 static void TestMsWire()
 {
 	Model md = Adventure();
@@ -3046,6 +3085,7 @@ int main()
 	TestWindowDrag();
 	TestSearchMoney();
 	TestMsWire();
+	TestMsAttach();
 	TestIconStar();
 	TestMsBags();
 	TestMsDrawing();

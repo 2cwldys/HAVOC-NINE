@@ -128,6 +128,7 @@ CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime)
 	pBody->pev->model = pPlayer->pev->model;           // string copied directly
 	pBody->pev->modelindex = pPlayer->pev->modelindex; // copied directly (no SET_MODEL)
 	pBody->pev->frame = pPlayer->pev->frame;
+	pBody->pev->skin = pPlayer->pev->skin;             // H9: the skin family he wore, so a damaged mech (ts_mechwarrior.sma, ARP_H9Mech.sma) lies damaged
 	pBody->pev->colormap = pPlayer->pev->colormap;
 	pBody->pev->movetype = MOVETYPE_TOSS;
 	pBody->pev->velocity = pPlayer->pev->velocity;     // FULL velocity (not halved)

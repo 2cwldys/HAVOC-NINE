@@ -19,6 +19,7 @@
 #include "game.h"         // friendlyfire cvar (the melee twins' teammate gate)
 #include "gamerules.h"    // g_pGameRules->PlayerRelationship
 #include "weapons.h"      // ClearMultiDamage/ApplyMultiDamage
+#include "h9_gore.h"      // H9Gore_Line: a melee blow on a body on the ground
 
 extern int gmsgTSHaveFlag; // wire name "TSFlag" (4) — defined in ts_flag.cpp
 
@@ -667,6 +668,7 @@ void CBasePlayer::TSInit()
 	m_iClientHeldType = 0xff;
 	m_iTSInit740 = 0;      // 0x740 (@0x82c1a)
 	m_iKillStreak = 0;     // 0x744 (@0x82c24): a streak lasts until he spawns again, not until he dies
+	m_bH9MechJump = false; // H9: a new life has no superjump of a mech's
 	m_flLastKillTime = 0;  // 0x748 (@0x82c2b)
 	m_iAward = 0;          // 0x74c
 	m_iClientAward = 0xff; // 0x74d — force the first TSPAward send
@@ -840,6 +842,22 @@ void CBasePlayer::CheckHull(Vector vecSrc, Vector vecEnd, TraceResult &tr, int i
 
 // DMG_TSCLOSECOMBAT (0x4000000) lives in ts_player.h — shared with the run-through resolver.
 
+// H9: a melee blow that strikes nobody alive goes on to a body that lies there, as a shot's line does (h9_gore.cpp H9Gore_Line, also a
+// body that lies as a ragdoll): from the eye along the blow, as far as its reach or 70 units (a body lies under the eye, as the knife's
+// slash has it), never through the world. A punch, a kick or a pistol whip counts there as a fist's blow: blood and the push, and
+// h9_gore_corpse_fist of its damage towards a limb, a burst head and a pile, so it takes many of them
+static void H9MeleeOnBody(CBasePlayer* pAttacker, const Vector& vecSrc, const Vector& vecEnd, float flDamage)
+{
+	Vector dir = vecEnd - vecSrc;
+	const float len = dir.Length();
+	if (len < 1.0f || flDamage <= 0.0f)
+		return;
+	dir = dir * (1.0f / len);
+	TraceResult tr;
+	UTIL_TraceLine(vecSrc, vecSrc + dir * (len > 70.0f ? len : 70.0f), ignore_monsters, pAttacker->edict(), &tr);
+	H9Gore_Line(vecSrc, tr.vecEndPos, pAttacker->pev, flDamage, DMG_CLUB | DMG_TSCLOSECOMBAT);
+}
+
 // NB: the -2 disarm path is now folded into the single CBasePlayer::DropWeapon(int type, float
 // flDamage) in ts_gun.cpp (the faithful merge of the original's one @0x84900 function) — the split
 // disarm-only shape here was removed. Disarm callers still call DropWeapon(-2, flDamage).
@@ -869,12 +887,17 @@ CBaseEntity *CBasePlayer::CloseCombatAttack(Vector vecSrc, Vector vecEnd, Vector
 	TraceResult tr;
 	CheckHull(vecSrc, vecEnd, tr, iHull);
 	if (tr.flFraction >= 1.0f)
+	{
+		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: a body on the ground
 		return nullptr; // miss
+	}
 
 	edict_t *pHitEnt = tr.pHit ? tr.pHit : ENT(0);
 	CBaseEntity *pVictim = CBaseEntity::Instance(pHitEnt);
 	if (!pVictim)
 		return nullptr;
+	if (pVictim->pev->takedamage == DAMAGE_NO || !pVictim->IsAlive())
+		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: what it struck is no one alive: a body there takes it
 	if (pVictim->pev->takedamage == DAMAGE_NO)
 		return nullptr;
 	if ((pVictim->pev->flags & FL_WORLDBRUSH) != 0)
@@ -944,12 +967,17 @@ CBaseEntity *CBasePlayer::ColdCockAttack(Vector vecSrc, Vector vecEnd, Vector ve
 	TraceResult tr;
 	CheckHull(vecSrc, vecEnd, tr, iHull);
 	if (tr.flFraction >= 1.0f)
+	{
+		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: a body on the ground
 		return nullptr;
+	}
 
 	edict_t *pHitEnt = tr.pHit ? tr.pHit : ENT(0);
 	CBaseEntity *pVictim = CBaseEntity::Instance(pHitEnt);
 	if (!pVictim)
 		return nullptr;
+	if (pVictim->pev->takedamage == DAMAGE_NO || !pVictim->IsAlive())
+		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: what it struck is no one alive: a body there takes it
 	if (pVictim->pev->takedamage == DAMAGE_NO)
 		return nullptr;
 	if ((pVictim->pev->flags & FL_WORLDBRUSH) != 0)

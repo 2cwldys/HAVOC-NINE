@@ -55,6 +55,8 @@ const rets_interface_t *ReTS()
 		return nullptr;
 
 	g_pReTS = getInterface(RETS_INTERFACE_VERSION);
+	for (int v = RETS_INTERFACE_VERSION - 1; !g_pReTS && v >= 9; v--)
+		g_pReTS = getInterface(v); // a reTS before the newest: what it serves is a prefix of this table, its version field says how much
 	if (!g_pReTS)
 		g_pReTS = getInterface(8);
 	if (!g_pReTS)
