@@ -1,7 +1,8 @@
 // A life-support suit with a hard-shell helmet, for the two plain adventure looks.
 //
-//     node make-spacesuit.mjs            all: spacesuit_m, spacesuit_m2 and spacesuit_f
-//     node make-spacesuit.mjs male       one of them (male, male2, female)
+//     node make-spacesuit.mjs            all four: proletarian_h_space, proletarian_space,
+//                                        proletarian_fem_space and proletarian_bf_space
+//     node make-spacesuit.mjs male       one of them (male, male2, female, bfemale)
 //
 // An original design in the mood of a sealed work suit: a bulky slate pressure suit, a graphite
 // shell with a clear visor, a harness with light grey buckles, a breathing unit on the chest with a
@@ -21,24 +22,35 @@ const OUT = "D:/temp/spacesuit/out";
 const SUITS = {
   male: {
     donor: "proletarian_healthy",
-    name: "spacesuit_m",
+    name: "proletarian_h_space",
     headOf: (c) => c.bone === "Testa",
     dropTex: ["suit.bmp"],
-    nu: 18, nv: 9, rebuildDonor: true, neckSeal: true,
+    rebuildDonor: true, neckSeal: true, shoulderFill: true,
   },
   male2: {
     donor: "proletarian",
-    name: "spacesuit_m2",
+    name: "proletarian_space",
     headOf: (c) => c.bone === "Testa",
     dropTex: ["suit.bmp"],
-    nu: 18, nv: 9, rebuildDonor: true, neckSeal: true,
+    rebuildDonor: true, neckSeal: true, shoulderFill: true,
   },
   female: {
     donor: "prole_fem",
-    name: "spacesuit_f",
+    name: "proletarian_fem_space",
     headOf: (c) => (c.tex === "face.bmp" || c.tex === "hair.bmp") && c.p[2] > 20,
     dropTex: ["fem_cloth.bmp", "legs.bmp"],
-    nu: 12, nv: 6, visorNu: 10, chinNu: 8, collarN: 20, bootSides: 8, tubeSides: 8, loftSides: 10, capK: 2, capSides: 8, rebuildDonor: true,
+    collarN: 20,
+    helmet: { wTh: 5, oTh: 9, p: [2, 4, 2], rimEdge: [3, 1], rimSides: 5, podSides: 8 }, bootSides: 8, tubeSides: 8, loftSides: 10, capK: 2, capSides: 8, rebuildDonor: true,
+    simpleHose: true,
+  },
+  bfemale: {
+    donor: "prole_bfem",
+    name: "proletarian_bf_space",
+    headOf: (c) => (c.tex === "face.bmp" || c.tex === "hair.bmp") && c.p[2] > 20,
+    dropTex: ["fem_cloth.bmp", "legs.bmp"],
+    collarN: 20,
+    helmet: { wTh: 5, oTh: 9, p: [2, 4, 2], rimEdge: [3, 1], rimSides: 5, podSides: 8 }, bootSides: 8, tubeSides: 8, loftSides: 10, capK: 2, capSides: 8, rebuildDonor: true,
+    simpleHose: true,
   },
 };
 
@@ -47,7 +59,7 @@ const SHAPE_CLASSES = {
   suit:  { size: 512, colour: [0.13, 0.135, 0.15], smooth: 89 },
   black: { size: 64, colour: [0.03, 0.03, 0.035], smooth: 89 },
   trim:  { size: 64, colour: [0.16, 0.16, 0.17], smooth: 40 },
-  hose:  { size: 64, colour: [0.30, 0.30, 0.32], smooth: 60 },
+  hose:  { size: 256, colour: [0.14, 0.14, 0.15], smooth: 89 },
   visor: { size: 64, colour: [0.02, 0.02, 0.025], smooth: 70 },
   gear:  { size: 512, colour: [0.09, 0.09, 0.10], smooth: 45 },
 };
@@ -128,21 +140,121 @@ function layout(cfg, corners) {
 const cell = (i) => ({ x: (i % 8) * 64, y: Math.floor(i / 8) * 64, w: 64, h: 64 });
 const FULL64 = { x: 0, y: 0, w: 64, h: 64 };
 
-// A sphere cap over the head. `th0..th1` is an arc round the front (0 is straight ahead) and `pa..pb`
-// the band of the height taken, as fractions of the way down to the collar.
-function dome(M, L, cfg, rect, { radius, th0 = 0, th1 = 2 * Math.PI, pa = 0, pb = 1, nu = cfg.nu, nv = cfg.nv }) {
-  const { C, zCut } = L;
-  const phiMax = Math.acos(clamp((zCut - C[2]) / L.R, -1, 1));
-  const at = (i, j) => {
-    const th = th0 + (i / nu) * (th1 - th0), ph = (pa + (j / nv) * (pb - pa)) * phiMax;
-    return [C[0] + radius * Math.sin(ph) * Math.cos(th), C[1] + radius * Math.sin(ph) * Math.sin(th), C[2] + radius * Math.cos(ph)];
+const add = (a, b) => a.map((v, k) => v + b[k]);
+const sub3 = (a, b) => a.map((v, k) => v - b[k]);
+const mul = (a, s) => a.map((v) => v * s);
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit3 = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
+
+// The helmet: a hard shell round the head with a wide faceplate in the front, the glass set a little in
+// and framed by a thick dark rim, and a round pod over each ear. Angles: `th` round the head (0 is straight
+// ahead), `ph` down from the crown. The window runs `TH` either side of ahead and from `P0` to `P1` of the
+// way down to the collar. Returns the pods, for the paint.
+function helmet(sh, L, cfg) {
+  const { C, R, zCut } = L;
+  const H = {
+    TH: 1.08, P0: 0.36, P1: 0.88, wTh: 6, oTh: 14, p: [3, 6, 2],
+    rimEdge: [5, 3], rimSides: 6, corner: 0.18, podSides: 10, ...cfg.helmet,
   };
-  const t = (i, j) => [rect.x + (i / nu) * (rect.w - 1), rect.y + (j / nv) * (rect.h - 1)];
-  const V = (i, j) => M.V(at(i, j), t(i, j), partOf("Bip01 Testa"));
+  const phiMax = Math.acos(clamp((zCut - C[2]) / R, -1, 1));
+  const at = (th, ph, r) => [C[0] + r * Math.sin(ph) * Math.cos(th), C[1] + r * Math.sin(ph) * Math.sin(th), C[2] + r * Math.cos(ph)];
+  const head = partOf("Bip01 Testa");
+  const steps = (a, b, n) => Array.from({ length: n }, (_, k) => a + ((b - a) * k) / n);
+
+  // the shell and the glass: one grid, its window cells glass
+  const ths = [...steps(-H.TH, H.TH, H.wTh), ...steps(H.TH, 2 * Math.PI - H.TH, H.oTh), 2 * Math.PI - H.TH];
+  const phs = [...steps(0, H.P0, H.p[0]), ...steps(H.P0, H.P1, H.p[1]), ...steps(H.P1, 1, H.p[2]), 1].map((f) => f * phiMax);
+  const nu = ths.length - 1, nv = phs.length - 1;
+  const glassR = R - 0.12;
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    if (pa === 0 && j === 0) M.tri(V(i, 0), V(i + 1, 1), V(i, 1), C);
+    const glass = i < H.wTh && j >= H.p[0] && j < H.p[0] + H.p[1];
+    const M = glass ? sh.visor : sh.gear;
+    const rect = glass ? FULL64 : cell(6);
+    const uv = (ii, jj) => (glass
+      ? [rect.x + (ii / H.wTh) * (rect.w - 1), rect.y + ((jj - H.p[0]) / H.p[1]) * (rect.h - 1)]
+      : [rect.x + (ii / nu) * (rect.w - 1), rect.y + (jj / nv) * (rect.h - 1)]);
+    const V = (ii, jj) => M.V(at(ths[ii], phs[jj], glass ? glassR : R), uv(ii, jj), head);
+    if (j === 0) M.tri(V(i, 0), V(i + 1, 1), V(i, 1), C);
     else M.quad(V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1), C);
   }
+
+  // the rim: a rounded rectangle round the window, swept with a flat section (thin outwards, wide across)
+  const ph0 = H.P0 * phiMax, ph1 = H.P1 * phiMax, s = Math.sin((ph0 + ph1) / 2);
+  const cr = H.corner, cu = cr / s;
+  const loop = [];
+  const edge = (a, b, n) => { for (let k = 1; k <= n; k++) loop.push([a[0] + ((b[0] - a[0]) * k) / (n + 1), a[1] + ((b[1] - a[1]) * k) / (n + 1)]); };
+  const T = H.TH;
+  // round the window corner by corner (top right, top left, bottom left, bottom right), each corner's arc
+  // running from the end of one edge to the start of the next
+  const corners4 = [
+    { c: [T - cu, ph0 + cr], from: 0 },                       // top right: from the right side to the top
+    { c: [-T + cu, ph0 + cr], from: Math.PI / 2 },             // top left
+    { c: [-T + cu, ph1 - cr], from: Math.PI },                 // bottom left
+    { c: [T - cu, ph1 - cr], from: (3 * Math.PI) / 2 },        // bottom right
+  ];
+  corners4.forEach((cn, q) => {
+    // in (th, ph) the crown is at small ph, so "up" on the face is -ph: the arc runs th = c + cu cos, ph = c - cr sin
+    for (let k = 0; k <= 2; k++) {
+      const a = cn.from + (k * Math.PI) / 4;
+      loop.push([cn.c[0] + cu * Math.cos(a), cn.c[1] - cr * Math.sin(a)]);
+    }
+    const next = corners4[(q + 1) % 4];
+    const a1 = cn.from + Math.PI / 2, a0 = next.from;
+    const end = [cn.c[0] + cu * Math.cos(a1), cn.c[1] - cr * Math.sin(a1)];
+    const start = [next.c[0] + cu * Math.cos(a0), next.c[1] - cr * Math.sin(a0)];
+    edge(end, start, q % 2 === 0 ? H.rimEdge[0] : H.rimEdge[1]);
+  });
+  const rimR = R + 0.1, ro = 0.05 * R, rw = 0.08 * R, rs = H.rimSides, N = loop.length;
+  const centres = loop.map(([th, ph]) => at(th, ph, rimR));
+  const ring = centres.map((c, i) => {
+    const out = unit3(sub3(c, C));
+    const tan = unit3(sub3(centres[(i + 1) % N], centres[(i + N - 1) % N]));
+    const across = unit3(cross3(out, tan));
+    return Array.from({ length: rs + 1 }, (_, k) => {
+      const a = (k / rs) * 2 * Math.PI;
+      return add(c, add(mul(out, ro * Math.cos(a)), mul(across, rw * Math.sin(a))));
+    });
+  });
+  const rt = (i, k) => [FULL64.x + (k / rs) * (FULL64.w - 1), FULL64.y + (i / N) * (FULL64.h - 1)];
+  for (let i = 0; i < N; i++) for (let k = 0; k < rs; k++) {
+    const j = (i + 1) % N;
+    sh.black.quad(
+      sh.black.V(ring[i][k], rt(i, k), head), sh.black.V(ring[i][k + 1], rt(i, k + 1), head),
+      sh.black.V(ring[j][k + 1], rt(i + 1, k + 1), head), sh.black.V(ring[j][k], rt(i + 1, k), head),
+      mul(add(centres[i], centres[j]), 0.5),
+    );
+  }
+
+  // the ear pods: short drums along the line out from the centre, a bevel and a flat face on the outside
+  const pods = [];
+  for (const sgn of [-1, 1]) {
+    const axis = unit3(sub3(at(sgn * Math.PI / 2, 0.62 * phiMax, R), C));
+    const r = 0.32 * R, s0 = R - 0.5, s1 = R + 0.85;
+    const prof = [[s0, r], [s1 - 0.25, r], [s1, r * 0.82]];
+    const e1 = unit3(cross3(axis, [0, 0, 1])), e2 = cross3(axis, e1);
+    const ps = H.podSides, rect = cell(sgn < 0 ? 11 : 12);
+    const P = (i, k) => {
+      const a = (k / ps) * 2 * Math.PI, [d, rad] = prof[i];
+      return add(C, add(mul(axis, d), add(mul(e1, rad * Math.cos(a)), mul(e2, rad * Math.sin(a)))));
+    };
+    const inside = add(C, mul(axis, (s0 + s1) / 2 - 1.0));
+    const pt = (i, k) => [rect.x + (k / ps) * (rect.w - 1), rect.y + (i / prof.length) * (rect.h - 1)];
+    for (let i = 0; i < prof.length - 1; i++) for (let k = 0; k < ps; k++) {
+      sh.gear.quad(
+        sh.gear.V(P(i, k), pt(i, k), head), sh.gear.V(P(i, k + 1), pt(i, k + 1), head),
+        sh.gear.V(P(i + 1, k + 1), pt(i + 1, k + 1), head), sh.gear.V(P(i + 1, k), pt(i + 1, k), head),
+        inside,
+      );
+    }
+    const hub = sh.gear.V(add(C, mul(axis, s1)), [rect.x + rect.w / 2, rect.y + rect.h / 2], head);
+    const last = prof.length - 1;
+    for (let k = 0; k < ps; k++) {
+      sh.gear.tri(hub, sh.gear.V(P(last, k), pt(last, k), head), sh.gear.V(P(last, k + 1), pt(last, k + 1), head), inside);
+    }
+    pods.push({ c: C, axis, s0, s1, r });
+  }
+  return pods;
 }
 
 // The steel collar the bubble seats in: a short ring of square section.
@@ -189,8 +301,8 @@ function box(M, lo, hi, rect, bone) {
   }
 }
 
-// An upright cylinder, capped at both ends.
-function cylinder(M, x, y, z0, z1, r, rect, bone, sides = tubeSides) {
+// An upright cylinder, capped at both ends; `dome` lifts the middle of each cap that far out.
+function cylinder(M, x, y, z0, z1, r, rect, bone, sides = tubeSides, dome = 0) {
   const part = partOf(bone);
   const at = (k, z) => {
     const th = (k / sides) * 2 * Math.PI;
@@ -207,7 +319,7 @@ function cylinder(M, x, y, z0, z1, r, rect, bone, sides = tubeSides) {
   }
   const hub = [rect.x + rect.w / 2, rect.y + rect.h / 2];
   for (const z of [z0, z1]) for (let k = 0; k < sides; k++) {
-    M.tri(M.V([x, y, z], hub, part), M.V(at(k, z), [rect.x + 1, rect.y + 1], part), M.V(at(k + 1, z), [rect.x + 1, rect.y + 1], part), mid);
+    M.tri(M.V([x, y, z + (z === z0 ? -dome : dome)], hub, part), M.V(at(k, z), [rect.x + 1, rect.y + 1], part), M.V(at(k + 1, z), [rect.x + 1, rect.y + 1], part), mid);
   }
 }
 
@@ -297,7 +409,7 @@ function flat(width, height, rgb) {
 
 // Cloth that is taken off: all of it for the male, and for the female the cloth and the braid, which
 // would come out through the shell. Her skin stays where it is above the collar.
-function dropFor(cfg, src, POSEv) {
+function dropFor(cfg, src, POSEv, L) {
   const pieces = K.pieces(src, POSEv);
   const braid = pieces.list.filter((e) => e.tex === "2.bmp"
     && e.mx[1] - e.mn[1] <= 4.0 && e.mx[2] - e.mn[2] >= 10.0 && e.mx[0] <= 2.5);
@@ -312,6 +424,10 @@ function dropFor(cfg, src, POSEv) {
   return (t) => {
     if (handTri.has(`${t.where.mesh}:${t.tri}`)) return false;
     if (cfg.dropTex.includes(t.tex)) return true;
+    // the back of the neck, behind the shell and below its lower edge: it would show between the shell and
+    // the collar, and the neck seal covers where it was
+    if (cfg.neckSeal && t.mid[2] < L.zCut + 1.5 && t.mid[2] > L.zCut - 5 && t.mid[0] < L.C[0] - 2.5
+      && Math.abs(t.mid[1]) < 5) return true;
     if (cfg.dropTex.length > 1 && t.tex === "2.bmp") {
       if (braidId >= 0 && pieces.of(t) === braidId) return true;
       return !(t.mid[2] > 24.5 && Math.abs(t.mid[1]) < 4.5);
@@ -397,13 +513,13 @@ function build(key) {
   tubeSides = cfg.tubeSides ?? 10;
   loftSides = cfg.loftSides ?? 14;
   const src0 = load(cfg.donor);
-  const drop = dropFor(cfg, src0, POSE);
-  const { mdl: src1 } = K.dropTriangles(src0, drop, POSE);
-  const src = cfg.rebuildDonor ? keepDonor(src1, POSE, cfg) : src1;
   // measured on the whole donor: the cloth being removed is what gives each bone its extent
   const { P, bones, corners } = measure(src0);
   const L = layout(cfg, corners);
   const { C, R, zCut, rr, back, front } = L;
+  const drop = dropFor(cfg, src0, POSE, L);
+  const { mdl: src1 } = K.dropTriangles(src0, drop, POSE);
+  const src = cfg.rebuildDonor ? keepDonor(src1, POSE, cfg) : src1;
   console.log(`\n${cfg.name} on ${cfg.donor}`);
   console.log(`  head centre (${r1(C[0])}, ${r1(C[1])}, ${r1(C[2])}), shell R ${r1(R)}, collar z ${r1(zCut)} radius ${r1(rr)}, neck points ${L.neckN}`);
   console.log(`  back x ${r1(back)}, chest front x ${r1(front)}`);
@@ -419,11 +535,8 @@ function build(key) {
     return { x: (i % per) * 128, y: Math.floor(i / per) * 128, w: 128, h: 128 };
   };
 
-  // ---- the shell: round the back and over the top, a visor in the front, a chin piece below it
-  const ARC = 1.15;
-  dome(sh.gear, L, cfg, cell(6), { radius: R, th0: ARC, th1: 2 * Math.PI - ARC, pa: 0, pb: 1 });
-  dome(sh.gear, L, cfg, cell(7), { radius: R, th0: -ARC, th1: ARC, pa: 0.8, pb: 1, nu: cfg.chinNu ?? 8, nv: 2 });
-  dome(sh.visor, L, cfg, FULL64, { radius: R + 0.15, th0: -ARC, th1: ARC, pa: 0, pb: 0.8, nu: cfg.visorNu ?? 10 });
+  // ---- the helmet: a hard shell, a framed faceplate and ear pods
+  const pods = helmet(sh, L, cfg);
   collar(sh.gear, L, cfg, cell(0));
   // a neck seal: where the donor's neck reaches back past the shell's lower edge, a short dark cowl round it
   // from the top of the back up into the shell, so no skin shows between them
@@ -460,6 +573,13 @@ function build(key) {
   for (const lv of levels) {
     const gap = front + 0.2 - (lv.x + lv.a);
     if (gap > 0) { lv.a += gap / 2; lv.x += gap / 2; }
+  }
+  // a donor whose upper-chest bone holds only the middle of the chest gets a top as wide as the shoulders
+  // allow (two units in from each shoulder joint), so the top runs straight from the collar out to them
+  if (cfg.shoulderFill) {
+    const shoY = Math.abs(origin(P, bones, "Bip01 SX Braccio superiore")[1]);
+    const shoZ = origin(P, bones, "Bip01 SX Braccio superiore")[2];
+    for (const lv of levels) if (lv.z > shoZ - 3) lv.b = Math.max(lv.b, shoY - 2.0);
   }
   loft(sh.suit, levels, loftSides, suitCell(), "Bip01 Dorso2");
 
@@ -528,25 +648,42 @@ function build(key) {
   cylinder(sh.gear, front + 1.7, 0, 9.5, 11.0, 0.9, cell(9), "Bip01 Dorso1", cfg.gaugeSides ?? tubeSides);
   const mouthPhi = Math.acos(clamp((zCut - C[2]) / R, -1, 1)) * 0.95;
   const mouth = [C[0] + R * Math.sin(mouthPhi), C[1], C[2] + R * Math.cos(mouthPhi)];
-  tubeOn(sh.hose, [
+  // every hose gets its own strip of the hose picture, so its ribs can be painted along it
+  const hoses = [];
+  const hoseOn = (path, bone) => {
+    const i = hoses.length, rows = SHAPE_CLASSES.hose.size / 48;
+    if (i >= rows) throw new Error("the hose picture has no strip left");
+    hoses.push(path);
+    tubeOn(sh.hose, path, bone, { x: 0, y: i * 48, w: SHAPE_CLASSES.hose.size, h: 48 }, cfg.hoseSides ?? tubeSides);
+  };
+  hoseOn([
     [mouth[0] - 0.2, 0, mouth[2], 0.42], [front + 2.4, 0, 19.5, 0.42], [front + 1.2, 0, 12.4, 0.42],
   ], "Bip01 Dorso2");
 
   // ---- the life-support pack on the back, two tanks, and the manifold on top
-  const tanks = [-1, 1].map((s) => ({ x: back - 4.6, y: s * 3.0, r: 1.9, z0: 11.0, z1: 24.0 }));
+  const tanks = [-1, 1].map((s) => ({ x: back - 5.0, y: s * 3.2, r: 2.4, z0: 7.5, z1: 26.5 }));
   box(sh.gear, [back - 4.6, -4.6, 10.5], [back + 0.6, 4.6, 24.5], cell(1), "Bip01 Dorso2");
   box(sh.gear, [back - 4.2, -1.6, 24.4], [back - 1.2, 1.6, 26.2], cell(2), "Bip01 Dorso3");
-  tanks.forEach((t, i) => cylinder(sh.gear, t.x, t.y, t.z0, t.z1, t.r, cell(3 + i), "Bip01 Dorso2"));
-  // hoses from the manifold over the shoulders into the collar, the back pair
-  for (const s of [-1, 1]) {
-    const pt = [C[0] + rr * Math.cos((55 * Math.PI) / 180), C[1] + s * rr * Math.sin((55 * Math.PI) / 180), zCut - 0.1];
-    const shT = Math.max(...corners.map((c) => c.p).filter((p) => Math.abs(p[1]) > 4.5 && Math.abs(p[1]) < 7.5 && p[2] < zCut + 2).map((p) => p[2]));
-    const hoseRun = [
-      [back - 2.7, s * 1.0, 25.6, 0.36], [back + 0.4, s * 4.4, shT + 0.5, 0.36],
-      [C[0] - 0.8, s * (rr + 0.6), shT + 0.4, 0.36], [pt[0], pt[1], pt[2], 0.36],
-    ];
-    tubeOn(sh.hose, cfg.simpleHose ? [hoseRun[0], hoseRun[2], hoseRun[3]] : hoseRun, "Bip01 Dorso3");
-  }
+  tanks.forEach((t, i) => cylinder(sh.gear, t.x, t.y, t.z0, t.z1, t.r, cell(3 + i), "Bip01 Dorso2", tubeSides, t.r * 0.6));
+  // a thick ribbed hose each side from the lower corner of the faceplate, out over the shoulder and down the
+  // back into the top of its tank. The piece at the mask rides the head, the rest the upper back; they overlap
+  const shT = Math.max(...corners.map((c) => c.p).filter((p) => Math.abs(p[1]) > 4.5 && Math.abs(p[1]) < 7.5 && p[2] < zCut + 2).map((p) => p[2]));
+  const hoseZ = Math.max(shT, levels[levels.length - 1].z) + 0.7;
+  const phiMaxH = Math.acos(clamp((zCut - C[2]) / R, -1, 1));
+  const TH = (cfg.helmet?.TH ?? 1.08) + 0.12, hr = 0.72;
+  tanks.forEach((t) => {
+    const s = Math.sign(t.y), ph = 0.8 * phiMaxH, rm = R + 0.25;
+    const atMask = [C[0] + rm * Math.sin(ph) * Math.cos(TH), C[1] + s * rm * Math.sin(ph) * Math.sin(TH), C[2] + rm * Math.cos(ph)];
+    // it hangs in a loop in front of the upper chest, clear of the suit's front, then climbs over the shoulder
+    const fx = front + 0.2 + hr + 0.35;
+    const loopLow = [fx, s * 4.4, hoseZ - 4.2];
+    const p1 = [(atMask[0] + fx) / 2 + 0.3, (atMask[1] + loopLow[1]) / 2, atMask[2] - 1.0];
+    hoseOn([[...atMask, hr], [...p1, hr]], "Bip01 Testa");
+    hoseOn([
+      [...p1, hr], [...loopLow, hr], [C[0] - 0.4, s * 7.0, hoseZ + 0.2, hr],
+      ...(cfg.simpleHose ? [] : [[back - 0.6, s * 4.8, hoseZ - 1.4, hr]]), [t.x + 0.6, t.y * 0.9, t.z1 + t.r * 0.5, hr],
+    ], "Bip01 Dorso3");
+  });
 
   // ---- one mesh per picture, its corners on their own bones
   const toOf = {};
@@ -582,11 +719,12 @@ function build(key) {
   // paint: the cloth, the gear picture by its own rule (the pack, collar and buckles), and the visor
   const passes = [
     { fn: suitRule({
-      kneeZ: origin(P, bones, "Bip01 SX Polpaccio")[2], elbowZ: origin(P, bones, "Bip01 SX Avambraccio")[2],
+      knees: ["SX", "DX"].map((sd) => origin(P, bones, `Bip01 ${sd} Polpaccio`)), elbowZ: origin(P, bones, "Bip01 SX Avambraccio")[2],
       hipZ: origin(P, bones, "Bip01 SX Coscia")[2], shoulderZ: origin(P, bones, "Bip01 SX Braccio superiore")[2], front,
     }), only: [picName("suit")] },
-    { fn: gearRule({ C, R, rr, zCut, back, tanks }), only: [picName("gear")] },
+    { fn: gearRule({ C, R, rr, zCut, back, tanks, pods }), only: [picName("gear")] },
     { fn: visorRule(C), only: [picName("visor")] },
+    { fn: hoseRule(hoses), only: [picName("hose")] },
   ];
   const painted = K.paint(out, passes, { pose: POSE }).mdl;
 
@@ -619,12 +757,12 @@ function build(key) {
 }
 
 // ---- paint for the gear, visor and lamp ----------------------------------------------------------
-function gearRule({ C, R, rr, zCut, back, tanks }) {
+function gearRule({ C, R, rr, zCut, back, tanks, pods }) {
   return ({ p, n }) => {
     let c = [0.085, 0.09, 0.095];
     const up = n ? 0.8 + 0.35 * clamp(0.5 + 0.5 * n[2]) : 1;
     for (const t of tanks) {
-      if (Math.hypot(p[0] - t.x, p[1] - t.y) < t.r + 0.25 && p[2] > t.z0 - 0.2 && p[2] < t.z1 + 0.2) {
+      if (Math.hypot(p[0] - t.x, p[1] - t.y) < t.r + 0.25 && p[2] > t.z0 - t.r && p[2] < t.z1 + t.r) {
         c = [0.14, 0.14, 0.15];
         if (p[2] < t.z0 + 0.9 || p[2] > t.z1 - 0.9) c = [0.16, 0.16, 0.17];
       }
@@ -634,6 +772,18 @@ function gearRule({ C, R, rr, zCut, back, tanks }) {
       const th = Math.atan2(p[1] - C[1], p[0] - C[0]);
       const sheen = Math.pow(Math.abs(Math.sin(th * 2 + p[2] * 0.35)), 10);
       c = W.mix([0.15, 0.16, 0.18], [0.42, 0.45, 0.5], sheen * 0.6);
+    }
+    // the ear pods: a lighter drum, its face darker with a bright ring and a black centre
+    for (const pd of pods) {
+      const d = sub3(p, pd.c), s = dot3(d, pd.axis), rad = Math.hypot(...sub3(d, mul(pd.axis, s)));
+      if (s > pd.s0 - 0.1 && rad < pd.r + 0.15) {
+        c = [0.22, 0.23, 0.25];
+        if (s > pd.s1 - 0.3) {
+          c = [0.11, 0.115, 0.125];
+          if (Math.abs(rad - pd.r * 0.7) < 0.1) c = [0.34, 0.35, 0.37];
+          if (rad < pd.r * 0.45) c = [0.05, 0.05, 0.055];
+        }
+      }
     }
     if (Math.abs(Math.hypot(p[0] - C[0], p[1] - C[1]) - rr) < 0.55 && Math.abs(p[2] - zCut) < 0.6) c = [0.44, 0.45, 0.47];
     if (p[0] > back - 4.2 && p[0] < back - 1.2 && Math.abs(p[1]) < 1.6 && p[2] > 24.4 && p[2] < 26.3) c = [0.44, 0.45, 0.47];
@@ -645,7 +795,7 @@ function gearRule({ C, R, rr, zCut, back, tanks }) {
 
 // The suit's cloth, painted by where each part of it is: charcoal with a blue cast, ribbed bands where it
 // bends at the knee and elbow, a darker knee pad, and panel seams down the legs and sleeves.
-function suitRule({ kneeZ, elbowZ, hipZ, shoulderZ, front }) {
+function suitRule({ knees, elbowZ, hipZ, shoulderZ, front }) {
   // a fine grain on top of the weave: a hash of the point, so it is the same on every pass
   const grain = (p) => {
     const h = Math.sin(p[0] * 127.1 + p[1] * 311.7 + p[2] * 74.7) * 43758.5453;
@@ -700,9 +850,10 @@ function suitRule({ kneeZ, elbowZ, hipZ, shoulderZ, front }) {
       // a darker panel down the outside of each leg, by place (not by the facing, which steps on a tube)
       if (ay > 6.0) c = PANEL;
       if (Math.abs(ay - 6.0) < 0.08) c = SEAM;
-      // knee pads on the front half of the leg, ribbed and stitched round
-      const dk = Math.abs(p[2] - kneeZ);
-      if (dk < 2.2 && p[0] > 3.2) {
+      // a ribbed knee band all the way round each leg, stitched at its edges
+      const knee = Math.abs(p[1] - knees[0][1]) < Math.abs(p[1] - knees[1][1]) ? knees[0] : knees[1];
+      const dk = Math.abs(p[2] - knee[2]);
+      if (dk < 2.2) {
         c = PANEL;
         if (Math.sin(p[2] * 7) > 0.65) c = W.mix(c, SEAM, 0.6);
         if (stitch(dk - 2.05, p[1])) c = STITCH;
@@ -726,6 +877,30 @@ function suitRule({ kneeZ, elbowZ, hipZ, shoulderZ, front }) {
   };
 }
 
+// The hoses: dark rubber, ribbed along their length. A point's place along its hose is read off the nearest
+// segment of the nearest hose.
+function hoseRule(hoses) {
+  return ({ p, n }) => {
+    let best = Infinity, along = 0;
+    for (const path of hoses) {
+      let run = 0;
+      for (let i = 0; i + 1 < path.length; i++) {
+        const a = path[i].slice(0, 3), b = path[i + 1].slice(0, 3), ab = sub3(b, a), l = Math.hypot(...ab);
+        const t = clamp(dot3(sub3(p, a), ab) / (l * l || 1));
+        const d = Math.hypot(...sub3(p, add(a, mul(ab, t))));
+        if (d < best) { best = d; along = run + t * l; }
+        run += l;
+      }
+    }
+    const f = (along * 2.6) % 1;
+    let c = [0.22, 0.22, 0.235];
+    if (f < 0.32) c = [0.07, 0.07, 0.075];
+    else if (f < 0.45) c = [0.36, 0.36, 0.38];
+    const up = n ? 0.75 + 0.45 * clamp(0.5 + 0.5 * n[2]) : 1;
+    return W.times(c, up);
+  };
+}
+
 function visorRule(C) {
   return ({ p }) => {
     const th = Math.atan2(p[1] - C[1], p[0] - C[0]);
@@ -737,7 +912,7 @@ function visorRule(C) {
 const want = process.argv.slice(2);
 const keys = want.length ? want : Object.keys(SUITS);
 for (const key of keys) {
-  if (!SUITS[key]) throw new Error(`no suit "${key}": use male or female`);
+  if (!SUITS[key]) throw new Error(`no suit "${key}": use male, male2, female or bfemale`);
   try {
     build(key);
   } catch (e) {
