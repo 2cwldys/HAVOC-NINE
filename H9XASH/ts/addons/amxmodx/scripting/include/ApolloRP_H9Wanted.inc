@@ -85,3 +85,8 @@ stock h9_crime(id,victim,kind)
 // id has robbed somebody where he stands (door 0), or picked the lock of this door: the faction that holds the town may put a bounty on him for it
 stock h9_crime_town(id,door,kind)
 	return h9_wanted_call("H9Wanted_TownCrime",id,door,kind)
+
+// id has done something in the town he stands in that wants him with this many stars at least (the Electronic Lockpick: ARP_H9Lockpick): the faction that holds the town raises its
+// bounty on him to what they take, when he has less. Its side when it did, 0 when nobody did (outside every town, a town the Proletarians hold, as for any crime)
+stock h9_crime_stars(id,stars)
+	return h9_wanted_call("H9Wanted_StarsCrime",id,stars,0)

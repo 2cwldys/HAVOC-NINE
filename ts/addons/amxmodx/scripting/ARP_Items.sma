@@ -246,7 +246,14 @@ public ARP_RegisterItems()
 	}
 	
 	ARP_RegisterItem("Assassin Knife","_AssassinKnife","Makes next attack an instant kill",0)
+// H9: Cloning Insurance exists while arp_h9_cloning is on (arp.cfg's line, as for Tape and Rope). A doctor sells it; ARP_H9Central uses it up when permanent
+// death takes its holder, who comes back instead of being buried. inventory.ini marks it bound: it stays with the one who bought it
+	if(h9_cfg_num("arp_h9_cloning",0))
+		ARP_RegisterItem("Cloning Insurance","_Cloning","Clones you back once instead of a permanent death.",0)
 }
+
+public _Cloning(id,ItemId)
+	client_print(id,print_chat,"[ARP] Cloning Insurance: when permanent death takes you, you come back as from any death, and the policy is used up. It stays with you.")
 
 public EventDeathMsg()
 {

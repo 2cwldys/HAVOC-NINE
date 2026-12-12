@@ -58,6 +58,12 @@ cvar_t h9_mg42 = {"h9_mg42", "1", FCVAR_SERVER};
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
 cvar_t h9_customweapons = {"h9_customweapons", "1", FCVAR_SERVER};
+// Fall damage by the height fallen (multiplay_gamerules.cpp H9RealFall, player.cpp): 0 TS's own (mp_falldamage), 1 nothing up to
+// h9_realfall_safe metres, 100 at h9_realfall_lethal metres, h9_realfall_curve the shape between (1 straight, above 1 the last metres hurt most)
+cvar_t h9_realfall = {"h9_realfall", "0", FCVAR_SERVER};
+cvar_t h9_realfall_safe = {"h9_realfall_safe", "3", FCVAR_SERVER};
+cvar_t h9_realfall_lethal = {"h9_realfall_lethal", "15", FCVAR_SERVER};
+cvar_t h9_realfall_curve = {"h9_realfall_curve", "1.5", FCVAR_SERVER};
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): present and 1 when this game library has the Mech rocket
 // launcher (weapon 41), so a plugin can give a library without it another gun. The others tune it: the damage at the
 // middle of one rocket's blast, the radius of the blast, the rocket's speed in units a second, the seconds from a salvo
@@ -83,7 +89,8 @@ cvar_t h9_mechrocket_lift = {"h9_mechrocket_lift", "250", FCVAR_SERVER};
 // 1: a blow of a player or a bot on a player is TS's own: the adventure's worn gear, difficulty, armour, class and shield leave it be (msscript reads it); combat shielding still takes it
 cvar_t h9_pvp_plain = {"h9_pvp_plain", "1", FCVAR_SERVER};
 // the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_); on every other map TS's 10 (player.cpp)
-cvar_t h9_corpse_dm = {"h9_corpse_dm", "5", FCVAR_SERVER};
+cvar_t h9_corpse_dm = {"h9_corpse_dm", "10", FCVAR_SERVER};
+cvar_t h9_corpse = {"h9_corpse", "15", FCVAR_SERVER}; // how long a body lies on every map but a ts_ one (ts_deadcorpse.cpp)
 // Where a rocket leaves the Mech, sideways from the middle of it: the launcher is on its LEFT arm,
 // and the player's gun position is the eye, dead centre, so without this a rocket comes out of the
 // middle of its chest. Negative is the Mech's left, positive its right, 0 the centre as before.
@@ -265,6 +272,7 @@ void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_s
 void H9Push_Init(); // func_break.cpp: h9_push_players
 void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
 void H9Attach_Init(); // h9_attach.cpp: the held weapon's attachments, the command h9_attach
+void H9QuickThrow_Init(); // h9_quickthrow.cpp: the cvar h9_grenade_enemiesonly
 
 void GameDLLInit()
 {
@@ -275,6 +283,7 @@ void GameDLLInit()
 	H9Shielding_Init();
 	H9Gore_Init();
 	H9Attach_Init();
+	H9QuickThrow_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
 	g_engfuncs.pfnAddServerCommand("addcustombot", cmd_addcustombot);
@@ -324,6 +333,10 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_laserrifle);
 	CVAR_REGISTER(&h9_mg42);
 	CVAR_REGISTER(&h9_customweapons);
+	CVAR_REGISTER(&h9_realfall);
+	CVAR_REGISTER(&h9_realfall_safe);
+	CVAR_REGISTER(&h9_realfall_lethal);
+	CVAR_REGISTER(&h9_realfall_curve);
 	CVAR_REGISTER(&h9_mechrocket);
 	CVAR_REGISTER(&h9_mechrocket_damage);
 	CVAR_REGISTER(&h9_mechrocket_radius);
@@ -340,6 +353,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_mechrocket_lift);
 	CVAR_REGISTER(&h9_pvp_plain);
 	CVAR_REGISTER(&h9_corpse_dm);
+	CVAR_REGISTER(&h9_corpse);
 	CVAR_REGISTER(&h9_mechrocket_side);
 	CVAR_REGISTER(&teamoverride);
 	CVAR_REGISTER(&defaultteam);

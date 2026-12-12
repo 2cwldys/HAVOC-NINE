@@ -40,6 +40,8 @@ adventure. The arrow over them is ARP_FactionMarks' (sprites/h9_tag.spr, modelli
    standing). /menu has Squad, Untag all (the leader) and Leave squad, too.
  * THE SQUAD ON YOUR SHIP: everybody in your squad is a guest of your ships, as with a guest pass (docs\ARP_SHIPS.txt): they come aboard
    from the menu and in the game, and use the hold, but only the crew on the deed fly it.
+ * GRENADES: on roleplay and adventure maps a grenade (TS's, thrown by hand or by J) never hurts a player of the thrower's group or squad. Each player's group number here
+   goes into his physics key h9grp once a second, and the game spares the thrower's (reTS h9_quickthrow.cpp, h9_grenade_enemiesonly).
  * WHO GOES FIRST. When the player whose own game this is leaves it for another server (the transporter, Join random, the way back to the
    hive), everybody he takes along goes first and he a few seconds after, so that his game does not close under them. A map change of his
    own game (an adventure's exit, a landing at a port of it) takes everybody along without leaving it.

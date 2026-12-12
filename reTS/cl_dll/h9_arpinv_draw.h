@@ -332,10 +332,12 @@ struct InvPainter
 	// server speaks MSInv, msscript's own sheet by that name (MS_FRAME0 and more). -1: a monogram.
 	// On an adventure map (MSInv) msscript's sheet comes first: its pictures are drawn from the models the items lie as in the game, at the larger
 	// sizes, and an item may share its name with one of H9's (msscript's Combat Knife is not TS's). H9's sheet is looked in after, and always elsewhere.
+	// Only an item that MSInv named a picture for (KINDS) looks in msscript's sheet first: Apollo RP's own items keep H9's pictures where the server sends
+	// MSInv for its marks alone (ARP_Inventory with arp_h9_guns_held), and look in msscript's sheet only when H9's has none.
 	int PictureFrame(int kindId, const char* name, bool sent)
 	{
 		const char* pic = sent ? name : md.PictureName(kindId);
-		if (md.ms.active)
+		if (md.ms.active && !sent && md.HasMsPicture(kindId))
 		{
 			const int own = cv.MsIconFrame(pic);
 			if (own >= 0)
@@ -344,6 +346,12 @@ struct InvPainter
 		int frame = cv.IconFrame(name);
 		if (frame < 0 && pic != name && strcmp(pic, name) != 0)
 			frame = cv.IconFrame(pic);
+		if (frame < 0 && md.ms.active && (sent || !md.HasMsPicture(kindId)))
+		{
+			const int own = cv.MsIconFrame(pic);
+			if (own >= 0)
+				return MS_FRAME0 + own;
+		}
 		return frame;
 	}
 
@@ -422,7 +430,7 @@ struct InvPainter
 		}
 	}
 
-	void DrawTile(const IRect& r, int kindId, int n, int reserved, bool selected, bool hot, bool showName, const char* sentName = nullptr, int marks = 0)
+	void DrawTile(const IRect& r, int kindId, int n, int reserved, bool selected, bool hot, bool showName, const char* sentName = nullptr, int marks = 0, int cellAttach = 0)
 	{
 		FillBox(r, DARK, 235);
 		if (kindId == 0)
@@ -464,7 +472,7 @@ struct InvPainter
 		const bool nameShown = showName && layout != PIC_ALONE;
 		// the check mark of an item that is wielded or worn and what is mounted on a gun: their icons go down the left edge (DrawAttach), and the lines of the
 		// name keep to the right of any that reach them
-		const int attach = sent ? 0 : md.AttachOf(kindId);
+		const int attach = sent ? 0 : ((cellAttach & CELL_ATTACH_TOLD) ? (cellAttach & ATTACH_MASK) : md.AttachOf(kindId));
 		int ax[TILE_ICONS], ay[TILE_ICONS], nAttach = marks ? 1 : 0;
 		for (int i = 0; i < ATTACH_KINDS; i++)
 			nAttach += (attach >> i) & 1;
@@ -637,7 +645,8 @@ struct InvPainter
 				Txt(ix + cv.TextW(line) + 12, y, (sel.marks & MARK_WORN) ? "WORN" : "WIELDED", OKC, right);
 		}
 		y += ch + 4;
-		y = DrawAttachLine(k ? k->attach : 0, ix, y, roomW, right, bottom);
+		(void)k;
+		y = DrawAttachLine(md.CellAttach(sel), ix, y, roomW, right, bottom);
 
 		if (tier && fits(ch))
 		{
@@ -753,7 +762,7 @@ struct InvPainter
 			const IRect r = L.CellRect(i);
 			const Cell& c = md.cells[i];
 			const bool lifted = dragging && ui.dragCell == i;
-			DrawTile(r, lifted ? 0 : c.kind, c.n, c.reserved, i == ui.selected, i == ui.hover && !lifted, true, nullptr, c.marks);
+			DrawTile(r, lifted ? 0 : c.kind, c.n, c.reserved, i == ui.selected, i == ui.hover && !lifted, true, nullptr, c.marks, c.attach);
 			if (lifted)
 				FrameBox(r, LIT, 120);
 		}
@@ -786,18 +795,18 @@ struct InvPainter
 				if (sel->reserved > 0)
 				{
 					Txt(ix, iy + 3 * m.ch + 12, "HELD BY AN EXCHANGE", WARN, L.info.R() - 8);
-					const int under = DrawAttachLine(k ? k->attach : 0, ix, iy + 4 * m.ch + 12, L.info.w - m.pad * 2, L.info.R() - 8, L.act[0].y - 4);
+					const int under = DrawAttachLine(md.CellAttach(*sel), ix, iy + 4 * m.ch + 12, L.info.w - m.pad * 2, L.info.R() - 8, L.act[0].y - 4);
 					descY = under > iy + 4 * m.ch + 12 ? under : descY;
 				}
 				else
 				{
-					const int under = DrawAttachLine(k ? k->attach : 0, ix, iy + 3 * m.ch + 12, L.info.w - m.pad * 2, L.info.R() - 8, L.act[0].y - 4);
+					const int under = DrawAttachLine(md.CellAttach(*sel), ix, iy + 3 * m.ch + 12, L.info.w - m.pad * 2, L.info.R() - 8, L.act[0].y - 4);
 					descY = under > descY ? under : descY;
 				}
 				const char* desc = (k && k->haveDesc) ? k->desc : "...";
 				char lines[5][100];
 				int room = 5; // a gun's line of attachments takes the room of the description's last lines
-				if (k && k->attach)
+				if (md.CellAttach(*sel))
 				{
 					room = (L.act[0].y - 4 - descY) / m.ch;
 					room = room < 0 ? 0 : (room > 5 ? 5 : room);
@@ -879,7 +888,7 @@ struct InvPainter
 			const IRect r = L.SCellRect(i);
 			const Cell& c = s.theirs[i];
 			const bool lifted = dragging && ui.sDragCell == i;
-			DrawTile(r, lifted ? 0 : c.kind, c.n, 0, i == ui.sSelected, i == ui.sHover && !lifted, true);
+			DrawTile(r, lifted ? 0 : c.kind, c.n, 0, i == ui.sSelected, i == ui.sHover && !lifted, true, nullptr, 0, c.attach);
 			if (lifted)
 				FrameBox(r, LIT, 120);
 		}
@@ -1077,7 +1086,7 @@ struct InvPainter
 			// a tile of his: my inventory window takes it
 			const Cell& c = md.search.theirs[ui.sDragCell];
 			if (c.kind != 0)
-				DrawTile(IRect(ui.mx - m.tile / 2, ui.my - m.tile / 2, m.tile, m.tile), c.kind, c.n, 0, true, false, true);
+				DrawTile(IRect(ui.mx - m.tile / 2, ui.my - m.tile / 2, m.tile, m.tile), c.kind, c.n, 0, true, false, true, nullptr, 0, c.attach);
 			if (L.win.Has(ui.mx, ui.my))
 			{
 				FrameBox(L.win, OKC, 255, 2);
@@ -1109,7 +1118,8 @@ struct InvPainter
 			n = md.trade.mine[ui.dragOffer].n;
 		}
 		if (kind != 0)
-			DrawTile(IRect(ui.mx - m.tile / 2, ui.my - m.tile / 2, m.tile, m.tile), kind, n, 0, true, false, true, nullptr, (ui.dragOffer < 0 && c) ? c->marks : 0);
+			DrawTile(IRect(ui.mx - m.tile / 2, ui.my - m.tile / 2, m.tile, m.tile), kind, n, 0, true, false, true, nullptr, (ui.dragOffer < 0 && c) ? c->marks : 0,
+					 (ui.dragOffer < 0 && c) ? c->attach : 0);
 	}
 
 	void DrawInvite()

@@ -1,0 +1,22 @@
+The Cyclopus and the Insane Cancer: models by Thomas von Winkler
+================================================================
+
+Cyclopus and Insane Cancer models by Thomas von Winkler (thomasvonwinkler; signed made_by_winkler, www.specialistsmod.net.ru),
+provided by the owner of HAVOC 9 in the pack mwords.rar (2026-12-11). No licence text came with them.
+
+Both are player models of The Specialists 3.0 (IDST version 10, TS's 171 player sequences, their textures inside the file). What
+the files themselves say:
+
+  file in the pack                     built here (models/msscript/monsters/)   what the file says
+  cyclopus_v1/cyclopus_v1.mdl          cyclopus.mdl                             name E:\EXE\TS\Zombie_sssturmbann_v1\cyclopus.mdl; sequences 0 and 1 named
+                                                                                "made_by_winkler" and "www.specialistsmod.net.ru"; body parts "winkler";
+                                                                                textures Cyclops_Body_C, Cyclops_Weapon_C
+  insanecancer/insanecancer.mdl        insanecancer.mdl                         name E:\EXE\TS\Zombie_sssturmbann_v1\insane.mdl; sequences 0 and 1 named
+                                                                                "made_by_winkler" and "www.specialistsmod.net.ru"; body part "winkler";
+                                                                                textures 54091470, 54091471
+
+They keep The Specialists' player animations (Morfeo, Omega and the TS team).
+
+What HAVOC 9 changed (models/monsters/mwords.mjs): each model is raised to stand on its feet as a monster does, the Insane Cancer
+by 36 units and the Cyclopus by 40. Nothing else in them is changed: meshes, pictures, skeletons, animations and names are the
+author's.

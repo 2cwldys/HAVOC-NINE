@@ -1151,6 +1151,18 @@ static cell AMX_NATIVE_CALL put_weapon(AMX *amx, cell *params)
 	return rets->PutWeapon(player, params[2], state, params[4]);
 }
 
+// The weapons in the player's hands that belong to items of AMX Mod X's plugins (reTS interface 11, BindWeaponsFor, owner 1): the game never
+// drops, disarms or scatters them, and ts_takeweapon refuses them. msscript's gear keeps a mask of its own beside this one. 1, or 0 with an older reTS.
+static cell AMX_NATIVE_CALL bind_weapons(AMX *amx, cell *params)
+{ // index,low,high
+	edict_t *player;
+	const rets_interface_t *rets = WeaponStates(amx, params, &player);
+	if (!rets || rets->version < 11 || !rets->BindWeaponsFor)
+		return 0;
+	rets->BindWeaponsFor(player, 1, (unsigned int)params[2], (unsigned int)params[3]);
+	return 1;
+}
+
 static cell AMX_NATIVE_CALL ts_setup(AMX *amx, cell *params)
 { // index,pwupentindex
 	gKnifeOffset = params[1];
@@ -1214,6 +1226,7 @@ AMX_NATIVE_INFO base_Natives[] = {
 	{ "ts_weaponstate",weapon_state },
 	{ "ts_takeweapon",take_weapon },
 	{ "ts_putweapon",put_weapon },
+	{ "ts_bindweapons",bind_weapons },
 	{ "ts_createpwup",create_pwup },
 	{ "ts_givepwup",give_pwup },
 

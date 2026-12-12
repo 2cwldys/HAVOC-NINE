@@ -46,7 +46,7 @@ static float Wx_Cos(float v) { return cosf(v); }
 @CALC@
 static int bad = 0;
 static void check(const char* what, bool ok) { printf("  %s %s\n", ok ? "ok  " : "FAIL", what); if (!ok) bad++; }
-const char* KIND[] = {"clear","overcast","fog","drizzle","rain","storm","light snow","snow","blizzard","sandstorm"};
+const char* KIND[] = {"clear","overcast","fog","drizzle","rain","storm","light snow","snow","blizzard","sandstorm","acid rain"};
 const char* ZONE[] = {"polar","cold","temperate","oceanic","continental","mediterranean","desert","steppe","subtropical","monsoon","tropical"};
 const int Y2027 = 1798761600; // 2027-01-01 00:00 UTC
 static const int MDAYS[12] = {31,28,31,30,31,30,31,31,30,31,30,31};
@@ -144,10 +144,11 @@ int main()
 	{
 		int o[WXO_SIZE] = {0, 0, 0, 0, t0, 60, 0, 0};
 		Wx_Make(k, o);
-		if (o[WXO_KIND] != k || (k >= 6 && k <= 8 && o[WXO_TEMP] > 0) || (k >= 3 && k <= 5 && o[WXO_TEMP] < 1) || (k >= 3) != (o[WXO_STRENGTH] > 0)) ok = 0;
+		if (o[WXO_KIND] != k || (k >= 6 && k <= 8 && o[WXO_TEMP] > 0) || (((k >= 3 && k <= 5) || k == WX_ACIDRAIN) && o[WXO_TEMP] < 1) || (k >= 3) != (o[WXO_STRENGTH] > 0)) ok = 0;
 		int r[WXO_SIZE], s[WXO_SIZE]; memcpy(r, o, sizeof o); memcpy(s, o, sizeof o);
 		Wx_Hold(WX_HOLD_RAIN, r); Wx_Hold(WX_HOLD_SNOW, s);
-		if (r[WXO_KIND] < 3 || r[WXO_KIND] > 5 || s[WXO_KIND] < 6 || s[WXO_KIND] > 8) ok = 0;
+		if ((r[WXO_KIND] < 3 || r[WXO_KIND] > 5) && r[WXO_KIND] != WX_ACIDRAIN) ok = 0; // acid rain is rain
+		if (s[WXO_KIND] < 6 || s[WXO_KIND] > 8) ok = 0;
 	}
 	check("every kind can be set by hand; a map's own rain holds it to rain, its own snow to snow", ok);
 	printf("a sand map (sandstorms turned on): the share of the time, percent\n");

@@ -115,6 +115,8 @@ THE ITEM PATHS  Use, Give, Drop and Show are ARP's own: the text menu (ItemsOpti
   arp_h9_deathloot_time 150 the seconds a body can be searched (10 to 3600)
   arp_h9_ctxmenu       0/1  the context menu of the use key on a player (section 10; the plugin's own default is 0, arp.cfg ships 1), with arp_h9_ctx_range, arp_h9_ctx_cuff,
                             arp_h9_ctx_fine, arp_h9_ctx_give, arp_h9_ctx_fine_amounts and arp_h9_ctx_give_amounts
+  arp_h9_guns_held     0/1  Apollo RP's guns stay in their cells while they are in the hands, marked wielded (section 14; ARP_H9Guns, needs arp_h9_guns 1; the plugin's
+                            own default is 0, arp.cfg ships 1)
 
 
 4. WHAT A PLUGIN CAN USE  (include\ApolloRP_Items.inc)
@@ -214,8 +216,9 @@ never told anything.
 
 MSInv, the adventure's additions (msscript/src/plugin/invwindow.cpp; client: reTS/cl_dll/h9_arpinv_model.h). Sent only to a game whose userinfo says
 _msinv 1 (the H9 client sets it in H9ArpInv_Init). With one inventory (section 12) ARP_Inventory sends KINDS and MARKS itself, on every map. The client looks in
-msscript's picture sheet (sprites/ms_icons.spr and .txt) only after an MSInv message has come on the map. The first byte is the op; a message
-stays under 188 bytes.
+msscript's picture sheet (sprites/ms_icons.spr and .txt) only after an MSInv message has come on the map, and first only for an item KINDS named a
+picture for: Apollo RP's own items keep H9's pictures (msscript's sheet only where H9's has none). The first byte is the op; a message stays under
+188 bytes.
   1 TIERS     byte 1; byte n; n times {byte r; byte g; byte b; string name}.  The tiers of rolled gear, sent when the window opens.
   2 HEAD      byte 2; byte level; short power; byte class (255: none); string class name.  For the title; sent on open and when one changes.
   3 KINDS     byte 3; byte n; n times {short item; byte tier (0 plain, 1 Worn ... 5 Singular); string picture name}.  After each CATALOG, for its items.
@@ -223,11 +226,18 @@ stays under 188 bytes.
               what is equipped changes elsewhere. A marked tile has the word WIELDED or WORN (or its letter, E or W) in its top left corner and, under it,
               at the top of its left edge, a check mark (the fifth frame of sprites\h9_attach.spr), above the gun's attachment icons; a cell emptied by
               SLOTS loses its marks. ARP_Inventory marks WORN, too, the uniform its player wears (ARP_Uniforms' H9_UniformWornItem, looked at
-              twice a second while the one inventory runs).
+              twice a second while the one inventory runs), and WIELDED a gun of Apollo RP's that its item holds in the hands (section 14), on any
+              server: with arp_h9_guns_held 1 it registers MSInv itself where msscript does not.
   5 DETAIL    byte 5; short item; byte tier; short rating; byte n; n times string stat ("+7% damage").  The answer to h9inv info for a rolled item,
               before its DESC.
   6 PERK      byte 6; short item; byte index; string name; string what it does.  One for each perk of the item, after its DETAIL.
   7           not sent by any server of today (the client still reads it).
+  8 ATTACH    byte 8; byte grid (0 his own cells, 1 the grid he searches: a player, a body, a container); short first cell; byte count; count times
+              byte (128 and the attachment bits of the CATALOG flags: what is mounted on that cell's own).  Only to a game that says _msinv 3 or more
+              (H9's client from this addition on); ARP_Inventory sends it with MARKS (grid 0) and with the searched cells (grid 1). A tile whose cell
+              was told draws that, else its kind's CATALOG flags, so two of one gun that differ show apart, and a searched player's tiles show his.
+              A cell of several says what all of them agree on. A cell that another item takes forgets it until it is told again. An older client
+              ignores the op and draws the kind's flags.
 
 Checking from the server console: arp_h9_inv_dump <player> (the arrangement: "DUMP ..." and "C <cell>:<item>:<count> ..." lines) and arp_h9_inv_check
 <player> ("CHECK id=N OK", or what is wrong), where <player> is his number or a part of his name; the console, or an ARP admin (arp_admin_access).
@@ -570,6 +580,8 @@ server that stops does not give him back what others took. There is room for 64 
 QUEST ITEMS. A line of configs\arp\inventory.ini with the word quest in its fourth field (Package|||quest) makes the item one. It stays with its owner: he cannot drop, give or exchange it, nobody takes
 it from him in a search, and it is not left in his body. He can destroy it: a drop asks him to do it again within ten seconds, and the second drop destroys it for good (logged). Its description
 in the window starts with "Quest item.".
+BOUND ITEMS. The word bound in that field (Cloning Insurance|1||bound, the shipped line) makes a quest item that is never let go: a drop is refused and destroys nothing,
+and if one is ever in a container or on the floor, nobody takes it out or picks it up (stock bx_move; the event Item_Pickup). Its description starts with "Bound to you.".
 
 FOR OTHER PLUGINS. A container is an entity of the class arp_h9_box; ARP_Core fires the event Container_Use (the player, the entity) when the use key is pressed within 90 units while he looks toward it
 (a handler that returns non-zero took it), and the forward ARP_InvOnDeath (the player) before the wallet is emptied.
@@ -681,3 +693,55 @@ migration 37), or the table arp_h9_vault_cells. They only place the items; the c
 is in it.
 
 arp_h9_vault_list in the server's console lists the storages of the players who are here.
+
+
+14. GUNS HELD BY THEIR ITEMS  (arp_h9_guns_held; ARP_H9Guns.sma, ARP_TS.sma, include\ApolloRP_H9Gear.inc)
+---------------------------------------------------------------------------------------------------------
+
+With arp_h9_guns_held 1 (and arp_h9_guns 1) a gun of Apollo RP's behaves as the adventure's gear: while it is in the hands its item stays in its cell, and the window
+marks the cell WIELDED, with the check mark (section 5, MARKS). One item holds one weapon; nothing is doubled and nothing is lost. Where a gun becomes gear when it is
+used (arp_h9_gear 1, msscript joined to the character: section 12) it is gear, and this does not come into it.
+
+  TAKING IT OUT     USE on the item gives the gun (the attachment menu for a new one, the same rounds and attachments for one that was put away) and the item
+                    stays. USE again puts it away into the item. A gun like it that is TS's own (picked up from the ground) refuses it: "Store that one first."
+  PUTTING IT AWAY   USE on the item, /store or the key O (arp_storegun) on the gun in the hands, and cuffs. The item keeps its rounds, spare rounds, fire mode
+                    and attachments.
+  THE ITEM GOES     whatever takes the item takes the gun out of the hands, its state going with it: a drop (a pack on the floor, picked up with the state), a
+                    gift, an exchange, a sale to a salesman, a search, the seizure of a patrol, a body (arp_h9_deathloot), a home's or a ship's container. Of
+                    several of one item, the ones put away go first and the one in the hands last.
+  THE DROP KEY      (T, and the weapon bar's right click) drops the gun as its item, out of the hands and out of the inventory in one step, as the window
+                    drops it; an item in an exchange stays. A cuffed or jailed player puts it away instead.
+  BOUND             the game binds a held gun to its item (H9's TSX ts_bindweapons, reTS interface 11, a mask of its own beside msscript's gear): it is
+                    never dropped by the game, disarmed or scattered, and at a death it is gone from the hands and back in the item (into the body with
+                    it when arp_h9_deathloot is on), with the state seen last (ten times a second). Before the plugin takes it (put away, a drop, a
+                    gift) it unbinds it.
+  WHAT THE GAME     an older game library or TSX does not bind: then what the game throws of a held gun by itself does not stay on the ground either
+  THROWS            (the plugin looks for it near him and puts it back into the item); one that somebody picked up first is his, and its item is used up.
+  OFF THE GROUND    a gun picked up off the ground (TS's WorldGun, the use key) becomes its item at once, held, with the rounds and attachments it has,
+                    when the inventory has room, as the adventure's gear does: a dead bot's, one somebody threw. A gun a job or a spawn hands out never
+                    lies on the ground. One that makes a pair with his own stays TS's own.
+  SPAWN AND JOB     a gun TS's spawn or a job hands him, or a mech he climbs out of gives back, is an item too, held the same way (looked at once a
+  GUNS              second): one of that item he has that has no state of its own holds it, and only when none is free does a new one come, so that
+                    the spawns of a life do not pile items up. It is then his item like a bought one: a change of job or losing the job does not take
+                    it back (TS's spawn gives the next life its loadout again, which a stateless one of the item then holds). Not for a mech's pilot,
+                    a cuffed or jailed player, the dead, blades, the grenade or a pair.
+  A PAIR            a single that becomes TS's pair with one from the ground is TS's own again, and its item is used up, as stock ARP; /store puts the pair
+                    away as two items.
+  LEAVING           a player who leaves alive has the held gun in his hands at the next join, held again, while the item is still in the inventory (kept as
+                    "w" in arp_h9_guns, or in the central character's data). A dead player's goes back into its item.
+  MECH              climbing in puts it away (H9Guns_StowAll), and climbing out takes it out again. A pilot's weapons are the mech's: the drop key,
+                    the bind, the ten-times-a-second look and the pick-up leave him to ARP_H9Mech (H9Mech_Piloting).
+  THE WINDOW        as for gear: the cell of a held gun is marked WIELDED; the uniform worn (ARP_Uniforms) and the combat shielding switched on
+                    (ARP_H9Shielding's H9Shield_WornItem) are marked WORN, also on a server without gear; each gun's tile draws what is mounted on that
+                    one (MSInv ATTACH, section 5; an older client: the CATALOG flags, when every one of that item he has agrees), without what TS mounts
+                    by itself (the AUG's, the Barrett's and the laser rifle's scope, the MP5SD's and the Ruger's silencer), and its INFO begins "With
+                    silencer, scope.". A searched player's tiles show his.
+  GRADE AND WEAR    where gear runs (arp_h9_gear 1, msscript joined to the character, section 12) a gun of Apollo RP's becomes gear when it is used, with
+                    the grade, perks and condition of gear; this section is for the rest, which has none.
+  NOT HELD          the blades (Combat Knife, Seal Knife, Katana) and the M61 Grenade, which are thrown: their items are used up as stock ARP has it. So is
+                    every gun while arp_h9_guns_held is 0; a gun that is held as it is set to 0 stays in the hands as TS's own and its item is used up.
+
+For plugins (callfunc, "ARP_H9Guns.amxx"): H9Guns_Hold(id, weapon, item) (ARP_TS, after an item gave a gun), H9Guns_HeldItem(id, weapon), H9Guns_HeldItems(id,
+items[], max) (the window's marks), H9Guns_Attach(id, item), H9Guns_UnitAttach(id, item, out[], max) and H9Guns_AttachSign(id) (the tiles' attachments),
+H9Guns_Take(id, weapon) (a seizure). ARP_Inventory's H9Inv_DropOne(id, item) is the drop key's drop. arp_h9_guns_list in the
+server's console shows how many each player holds.

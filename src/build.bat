@@ -351,10 +351,22 @@ for %%n in (!TARGETS!) do (
         if defined NEEDS (
             REM Delete old output first: otherwise a failed compile leaves the
             REM previous binary behind and the deploy ships it as if it worked.
-            if exist "%OUT%\%%n.amxx" del /q "%OUT%\%%n.amxx"
+            REM The last build's binary waits beside it: a compile that gives the same program puts it back, below
+            if exist "%OUT%\%%n.amxx.prev" del /q "%OUT%\%%n.amxx.prev"
+            if exist "%OUT%\%%n.amxx" move /y "%OUT%\%%n.amxx" "%OUT%\%%n.amxx.prev" >nul
             pushd "%SCRIPTING%"
             "%AMXXPC%" "%%n.sma" -o"%OUT%\%%n.amxx"
             popd
+            REM amxxpc writes new bytes whenever an include moves, the debug line numbers: the same program keeps the last binary,
+            REM so an unchanged plugin is not shipped, trusted and preset again: tools\amxx_same.py, exit 0 is the same program
+            if exist "%OUT%\%%n.amxx" if exist "%OUT%\%%n.amxx.prev" (
+                python "%SRC%tools\amxx_same.py" "%OUT%\%%n.amxx.prev" "%OUT%\%%n.amxx" >nul 2>&1
+                if not errorlevel 1 (
+                    move /y "%OUT%\%%n.amxx.prev" "%OUT%\%%n.amxx" >nul
+                    echo [SAME] %%n.amxx: recompiled to the same program, the last build's binary is kept
+                )
+            )
+            if exist "%OUT%\%%n.amxx.prev" del /q "%OUT%\%%n.amxx.prev"
             if exist "%OUT%\%%n.amxx" powershell -NoProfile -ExecutionPolicy Bypass -File "%SRC%tools\amxx-needs-build.ps1" -Sma "%SRC%%%n.sma" -Amxx "%OUT%\%%n.amxx" -IncludeDirs "%SRC%include;%SCRIPTING%\include" -Mode stamp
         ) else (
             echo [KEEP] %%n.amxx: source and includes unchanged since its last build, not recompiled
@@ -387,7 +399,7 @@ REM they stay loaded and do nothing there. Its configs (configs\arp\), models\ar
 REM sound\arp come along. Upstream's own plugins-arp.ini and modules.ini are not
 REM installed. Built by a plain build.bat, by "build.bat all" and by "build.bat apollo".
 set "ARP_SRC=%SRC%apollo-rp\base"
-set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Vault ARP_H9Chars ARP_H9NpcVoices ARP_H9Trash ARP_H9Stories ARP_H9Fountains ARP_H9Travel ARP_H9Beam ARP_H9Gate ARP_H9Tags ARP_H9Shielding ARP_H9Turrets ARP_H9Guards ARP_H9Cloak ARP_H9SpawnGuard ARP_H9Ranks ARP_H9CombatLog ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Logout ARP_H9Stuck ARP_H9Mech ARP_H9Anim ARP_H9Wanted ARP_H9Switch"
+set "ARP_TARGETS=ARP_Core ARP_Commands ARP_Config ARP_HUD ARP_HungerMod ARP_Items ARP_JailMod ARP_NPCs ARP_RobMod ARP_TalkArea ARP_Zones ARP_TS ARP_H9Menu ARP_Inventory ARP_PropertyTax ARP_PayScale ARP_H9Ctx ARP_PropClip ARP_Siege ARP_SiegeClaim ARP_SiegeDoors ARP_SiegeAlarm ARP_FactionMarks ARP_ForceModel ARP_ClaimantRank ARP_Uniforms ARP_H9Guns ARP_H9Homes ARP_H9Vault ARP_H9Chars ARP_H9NpcVoices ARP_H9Trash ARP_H9Stories ARP_H9Fountains ARP_H9Travel ARP_H9Beam ARP_H9Gate ARP_H9Tags ARP_H9Shielding ARP_H9Turrets ARP_H9Guards ARP_H9Cloak ARP_H9SpawnGuard ARP_H9Ranks ARP_H9CombatLog ARP_H9Factions ARP_H9Ships ARP_H9Central ARP_H9Logout ARP_H9Stuck ARP_H9Sit ARP_H9Mech ARP_H9Anim ARP_H9Wanted ARP_H9Switch ARP_H9Lockpick"
 set "BUILD_ARP="
 if "%~1"=="" set "BUILD_ARP=1"
 for %%a in (%*) do (
@@ -406,10 +418,22 @@ if defined BUILD_ARP if exist "%ARP_SRC%\addons\amxmodx\scripting\ARP_Core.sma" 
             if errorlevel 1 set "NEEDS="
         )
         if defined NEEDS (
-            if exist "%OUT%\%%n.amxx" del /q "%OUT%\%%n.amxx"
+            REM The last build's binary waits beside it: a compile that gives the same program puts it back, below
+            if exist "%OUT%\%%n.amxx.prev" del /q "%OUT%\%%n.amxx.prev"
+            if exist "%OUT%\%%n.amxx" move /y "%OUT%\%%n.amxx" "%OUT%\%%n.amxx.prev" >nul
             pushd "%SCRIPTING%"
             "%AMXXPC%" "%%n.sma" -o"%OUT%\%%n.amxx"
             popd
+            REM amxxpc writes new bytes whenever an include moves, the debug line numbers: the same program keeps the last binary,
+            REM so an unchanged plugin is not shipped, trusted and preset again: tools\amxx_same.py, exit 0 is the same program
+            if exist "%OUT%\%%n.amxx" if exist "%OUT%\%%n.amxx.prev" (
+                python "%SRC%tools\amxx_same.py" "%OUT%\%%n.amxx.prev" "%OUT%\%%n.amxx" >nul 2>&1
+                if not errorlevel 1 (
+                    move /y "%OUT%\%%n.amxx.prev" "%OUT%\%%n.amxx" >nul
+                    echo [SAME] %%n.amxx: recompiled to the same program, the last build's binary is kept
+                )
+            )
+            if exist "%OUT%\%%n.amxx.prev" del /q "%OUT%\%%n.amxx.prev"
             if exist "%OUT%\%%n.amxx" powershell -NoProfile -ExecutionPolicy Bypass -File "%SRC%tools\amxx-needs-build.ps1" -Sma "%ARP_SRC%\addons\amxmodx\scripting\%%n.sma" -Amxx "%OUT%\%%n.amxx" -IncludeDirs "%ARP_SRC%\addons\amxmodx\scripting\include;%SRC%include;%SCRIPTING%\include" -Mode stamp
         ) else (
             echo [KEEP] %%n.amxx: source and includes unchanged since its last build, not recompiled

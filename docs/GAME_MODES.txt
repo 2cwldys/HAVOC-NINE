@@ -177,7 +177,8 @@ MECH WARRIOR  (ts_mechwarrior.amxx, configs\ts_mechwarrior.cfg)
   The match as in team elimination -- rounds, respawn waves, sudden death -- with the
   classes cut down: one Officer a side on two lives, as many Mechs as a side likes on
   three lives each, and the Combat Engineer. Every other class is gone from the class
-  menu, and every bot plays a Mech.
+  menu, and every bot plays a Mech. A Mech has TS's superjump and takes no fall damage, as
+  every mech's pilot does in any mode (the game library, by the Mech's mark).
   Classes      found by their perks in ts_matchmode.cfg's tsm_classN lines (the Officer's,
                perk 4, the Mech's, perk 7, and the Combat Engineer's, perk 1), so
                reordering the classes does not break it.
@@ -207,6 +208,13 @@ MECH WARRIOR  (ts_mechwarrior.amxx, configs\ts_mechwarrior.cfg)
                Mech, so a round of them stunting together would otherwise be a temp entity each.
                Only the Mech class and only h9_mw_ maps: the sprites and the sound are precached
                on this mode's maps and nowhere else.
+  Damaged      tsm_mech_wear (66, 0 off): under that percent of his class's health a Mech
+  Mech         wears the mech model's damaged skin (scraped, dented, scorched), under half of
+               it the wrecked one (burnt, torn open on its wiring); at or over it, and in every
+               new life, he is whole. tsm_mech_smoke (33, 0 off): under that percent he sparks,
+               trails black smoke and crackles as the Apollo RP mech does (arp_h9_mech_smoke),
+               the more the less health he has. Both in every mode that plays the Mech, while
+               the match mode is on (ts_mechwarrior.amxx draws them).
   Laser rifle  does tsm_mech_laser_mult (1.15) times its damage to a Mech, before the Mech's
                armour takes its share: a marginal bonus, 1.0 turns it off. In every mode.
   Rocket       a Mech's second weapon (weapon 41 of the game library) has two fire modes, which

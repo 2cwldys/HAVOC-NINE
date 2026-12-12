@@ -57,6 +57,8 @@ with this install -- with additive changes:
      gives for each client, and a bot in a siege goes to the waypoints behind the gates (see CHANGE 22)
  19. Apollo RP's soldiers: a bot fights a soldier of the adventure plugin's (a guard at a town's post, a hunter) that hurt it, and a
      faction's bot the soldiers of the sides it is hostile to; built, not installed (see CHANGE 23)
+ 20. Lighter joins and noclip: a joining bot reads nothing from the disk (the profiles are read as the map starts, no chat brain while bot chat is off), and a player in noclip is nobody's
+     enemy (see CHANGE 25)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1030,6 +1032,32 @@ Built and installed 2026-12-09: rcbot_mm.dll MD5 ab4b65acb66203ee05d0765d87ec304
 
 
 ===============================================================================
+CHANGE 25: A JOINING BOT READS NOTHING FROM THE DISK, AND NOCLIP IS OUT OF PLAY (rcbot-ts-joinload.patch)
+===============================================================================
+
+    ReadBotProfile (dll.cpp), BotChatReply and SaveHALBrainForPersonality (megahal.cpp), CBot::IsEnemy (bot.cpp),
+    CBotGlobals::WarmProfiles (globals.cpp), BotRepPreload (bot_rep.cpp)
+
+Every bot that joined read its MegaHAL chat brain (botprofiles\<id>_hal.brn and the common_hal files) in the frame it joined,
+and wrote it back when it left, even with bot chat off (config chatting 0, as H9's bot_config.ini ships). Measured on
+h9_tsrp_hive with 12 bots: the profile and brain step took 4 to 97 ms of a bot's 8 to 125 ms join, the frame the server
+and a listen server's game stood still. The brain is now read only while config chatting is on; with it off m_HAL stays
+nullptr. BotChatReply answers only for a bot that has a brain, and SaveHALBrainForPersonality saves only a brain that was
+read, so turning chatting on in a running game leaves the bots that joined without one silent instead of crashing, and
+the bots that join after it read theirs as before.
+
+The rest of a join's wait was the disk: the profile list (bot_profiles.ini), the bot's profile, its learned data and its
+reputation file, cold, cost 10 to 40 ms each on a slow disk, up to 1.4 s at the map's first joins. CBotGlobals::WarmProfiles,
+run as the map starts beside LoadFaces, reads every one of them once (profiles 1 to 256) and fills the reputation cache
+AddLoadRep reads (BotRepPreload), so a bot that joins later opens only files the system holds in memory. Measured again on
+h9_tsrp_hive with 12 bots: a join 7 to 87 ms, most under 25 (before: 30 to 150, with spikes to 1.4 s); the worst server frame
+after the start 95 ms (before 133 to 175).
+
+A player in noclip (MOVETYPE_NOCLIP) is nobody's enemy: IsEnemy says no before any other rule. reTS (CBasePlayer::TakeDamage)
+and msscript (MSHost_OutOfPlay) treat him as out of play too: nothing hurts him and no monster or soldier targets him.
+
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1056,12 +1084,13 @@ REBUILDING
     git apply rcbot-ts-roam-sides.patch
     git apply rcbot-ts-soldiers.patch
     git apply rcbot-ts-pickup.patch
+    git apply rcbot-ts-joinload.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty together give, file for file, the source in src\;
+In this order. The twenty-one together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all twenty, CHANGE 24 included.
+all twenty-one, CHANGE 25 included.
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

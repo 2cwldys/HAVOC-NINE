@@ -71,8 +71,17 @@
  */
 #include <h9_vgui>
 
+// H9: pev() with two arguments gives a float field cut to a whole number (fakemeta pev.cpp: return (cell)rets.f), which Float: then reads
+// as a tiny float (300 health became 4e-43): a float field is read by reference here
+stock Float:pev_f(ent, field)
+{
+	new Float:v;
+	pev(ent, field, v);
+	return v;
+}
+
 #define PLUGIN  "TS Match Mode"
-#define VERSION "1.73"
+#define VERSION "1.74"
 #define AUTHOR  "tsm"
 
 // Player slots this plugin is built for: AMX Mod X's MAX_PLAYERS (amxconst.inc), which
@@ -7630,7 +7639,7 @@ update_class_icon(id)
 	 */
 	new bool:unseen = ((pev(id, pev_effects) & TSM_EF_NODRAW) != 0)
 		|| (pev(id, pev_rendermode) != TSM_RENDER_NORMAL
-			&& Float:pev(id, pev_renderamt) <= 1.0);
+			&& pev_f(id, pev_renderamt) <= 1.0);
 
 	new bool:want = (get_pcvar_num(g_cv_enabled) != 0
 		&& get_pcvar_num(g_cv_icons) != 0
@@ -8061,12 +8070,12 @@ record_map_items()
 		pev(objent, pev_classname, g_obj_class[n], charsmax(g_obj_class[]));
 		pev(objent, pev_model, g_obj_model[n], charsmax(g_obj_model[]));
 		pev(objent, pev_target, g_obj_target[n], charsmax(g_obj_target[]));
-		g_obj_health[n] = Float:pev(objent, pev_health);
+		g_obj_health[n] = pev_f(objent, pev_health);
 		g_obj_spawnflags[n] = pev(objent, pev_spawnflags);
 		pev(objent, pev_origin, g_obj_origin[n]);
 		pev(objent, pev_angles, g_obj_angles[n]);
 		g_obj_rendermode[n] = pev(objent, pev_rendermode);
-		g_obj_renderamt[n] = Float:pev(objent, pev_renderamt);
+		g_obj_renderamt[n] = pev_f(objent, pev_renderamt);
 		pev(objent, pev_rendercolor, g_obj_rendercolor[n]);
 		g_obj_renderfx[n] = pev(objent, pev_renderfx);
 	}
@@ -9543,7 +9552,7 @@ dump_player_state(viewer, target, const when[])
 		(flags & TSM_FL_FROZEN) ? 1 : 0,
 		pev(target, pev_movetype),
 		pev(target, pev_solid),
-		Float:pev(target, pev_maxspeed),
+		pev_f(target, pev_maxspeed),
 		vector_length(vel),
 		org[0], org[1], org[2],
 		pev(target, pev_effects));
@@ -10226,7 +10235,7 @@ mech_gear_sweep(id)
 		{
 			continue;
 		}
-		if (Float:pev(ent, pev_fuser1) < 1.0)
+		if (pev_f(ent, pev_fuser1) < 1.0)
 		{
 			continue;
 		}
@@ -21476,7 +21485,7 @@ hold_player(id, bool:disarm)
 
 	if (!g_frozen[id])
 	{
-		g_save_maxspeed[id] = Float:pev(id, pev_maxspeed);
+		g_save_maxspeed[id] = pev_f(id, pev_maxspeed);
 		if (g_save_maxspeed[id] <= 0.0)
 		{
 			g_save_maxspeed[id] = 320.0;
@@ -21724,7 +21733,7 @@ spawn_protect_end(id)
 		return;
 	}
 	// his own rendering back, only where it is still ours
-	if (pev(id, pev_rendermode) == TSM_SPAWNPROT_MODE && floatround(Float:pev(id, pev_renderamt)) == TSM_SPAWNPROT_AMT)
+	if (pev(id, pev_rendermode) == TSM_SPAWNPROT_MODE && floatround(pev_f(id, pev_renderamt)) == TSM_SPAWNPROT_AMT)
 	{
 		set_pev(id, pev_rendermode, TSM_RENDER_NORMAL);
 		set_pev(id, pev_renderamt, 255.0);
@@ -21826,7 +21835,7 @@ release_player(id)
 	new rname[32];
 	get_user_name(id, rname, charsmax(rname));
 	dbg("released %s: movetype %d -> %d, maxspeed -> %.0f, FL_FROZEN cleared",
-		rname, mt, pev(id, pev_movetype), Float:pev(id, pev_maxspeed));
+		rname, mt, pev(id, pev_movetype), pev_f(id, pev_maxspeed));
 }
 
 /* ---- presentation: removing a player from play --------------------------- */
@@ -21845,7 +21854,7 @@ save_presentation(id)
 	g_save_solid[id]      = pev(id, pev_solid);
 	g_save_movetype[id]   = pev(id, pev_movetype);
 	g_save_effects[id]    = pev(id, pev_effects);
-	g_save_takedamage[id] = Float:pev(id, pev_takedamage);
+	g_save_takedamage[id] = pev_f(id, pev_takedamage);
 	pev(id, pev_origin, g_save_origin[id]);
 	g_saved[id] = true;
 }
@@ -22239,6 +22248,8 @@ public fw_prethink_post(id)
 	{
 		set_pev(id, pev_maxspeed, target);
 	}
+	// H9: this two-argument read gives a tiny float, so the test always holds and the speed is written every frame (the speed players know);
+	// pev_f would write it only when broken, and give the held weapon's weight back its slowing
 	else if (Float:pev(id, pev_maxspeed) <= 1.0)
 	{
 		set_pev(id, pev_maxspeed, target);
@@ -22832,7 +22843,7 @@ public fw_postthink_post(id)
 	 * falls back to normal on its own the moment the round is not live.
 	 */
 	new Float:want_scale = class_scale_for(id);
-	new Float:have_scale = Float:pev(id, pev_scale);
+	new Float:have_scale = pev_f(id, pev_scale);
 	if (want_scale == 1.0)
 	{
 		if (have_scale != 0.0)
@@ -22889,6 +22900,8 @@ public fw_postthink_post(id)
 	{
 		set_pev(id, pev_maxspeed, ptarget);
 	}
+	// H9: this two-argument read gives a tiny float, so the test always holds and the speed is written every frame (the speed players know);
+	// pev_f would write it only when broken, and give the held weapon's weight back its slowing
 	else if (Float:pev(id, pev_maxspeed) <= 1.0)
 	{
 		set_pev(id, pev_maxspeed, ptarget);
@@ -23722,7 +23735,7 @@ public fw_prethink(id)
 		// Picked up the instant they need holding, including the frame they respawn.
 		if (!g_frozen[id])
 		{
-			g_save_maxspeed[id] = Float:pev(id, pev_maxspeed);
+			g_save_maxspeed[id] = pev_f(id, pev_maxspeed);
 			if (g_save_maxspeed[id] <= 0.0)
 			{
 				g_save_maxspeed[id] = 320.0;
@@ -24217,7 +24230,7 @@ public fw_prethink(id)
 				dbg("deathtrace %d t=%.2f alive=%d solid=%d nodraw=%d rm=%d ra=%.0f seq=%d modelindex=%d deadflag=%d movetype=%d",
 					id, age, is_user_alive(id) ? 1 : 0, pev(id, pev_solid),
 					(pev(id, pev_effects) & TSM_EF_NODRAW) ? 1 : 0,
-					pev(id, pev_rendermode), Float:pev(id, pev_renderamt),
+					pev(id, pev_rendermode), pev_f(id, pev_renderamt),
 					pev(id, pev_sequence), pev(id, pev_modelindex),
 					pev(id, pev_deadflag), pev(id, pev_movetype));
 			}
@@ -24322,7 +24335,7 @@ public fw_prethink(id)
 	 * what keeps the Heavy at 1.50 once the round is live.
 	 */
 	new Float:want_scale = class_scale_for(id);
-	new Float:have_scale = Float:pev(id, pev_scale);
+	new Float:have_scale = pev_f(id, pev_scale);
 	if (want_scale == 1.0)
 	{
 		if (have_scale != 0.0)
@@ -24701,7 +24714,7 @@ points_hold_frags()
 	}
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
-		if (is_user_connected(id) && floatround(Float:pev(id, pev_frags)) != g_points[id])
+		if (is_user_connected(id) && floatround(pev_f(id, pev_frags)) != g_points[id])
 		{
 			set_pev(id, pev_frags, float(g_points[id]));
 		}
@@ -25445,8 +25458,8 @@ report_elimination(killer, victim)
 		if (get_pcvar_num(g_cv_reporthp))
 		{
 			// Both are float entvars, so the Float: tag override is required.
-			new Float:fhp = Float:pev(killer, pev_health);
-			new Float:fap = Float:pev(killer, pev_armorvalue);
+			new Float:fhp = pev_f(killer, pev_health);
+			new Float:fap = pev_f(killer, pev_armorvalue);
 			new khp = floatround(fhp);
 			new kap = floatround(fap);
 

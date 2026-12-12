@@ -19,7 +19,8 @@ the repository's root has the same in its table ("The adventure mode"), and the 
   Half-Life SDK license). The character screen in `reTS/cl_dll/ms/ms_charsel*` is ported from its
   `vgui_choosecharacter.cpp`. Its license text: `../THIRD_PARTY_LICENSES/MasterSwordRebirth-HalfLife1SDK-LICENSE.txt`.
 - **Master Sword Classic's models, sprites and sounds** (MSRevive, [MSRevive/assets](https://github.com/MSRevive/assets),
-  GPLv3). Five of the adventure's monsters are re-skins of its models (`models/NOTICE.txt`), and `tools/package.mjs`
+  GPLv3). Five of the adventure's monsters, the hive's seventeen further mutants and the Tube Queen Mutant are re-skins of
+  its models (`models/NOTICE.txt`), and `tools/package.mjs`
   installs the files the scripts ask for from a Master Sword Classic install. Its license text:
   `../THIRD_PARTY_LICENSES/MSRevive-assets-GPLv3.txt`.
 - **The weather's names for maps**: the entity `mstrig_weather`, the worldspawn key `weather`, the `weather/` helpers, the
@@ -46,6 +47,13 @@ monsters of Master Sword Classic: their scripts are the Classic team's work, **T
 renamed and rebalanced for HAVOC 9. Which of Classic's scripts each one comes from is listed in
 `scripts-classic/README.txt`. Their models are MSRevive's (MSRevive/assets, GPLv3).
 
+The hive's further mutants (the Ant, Soldier Ant, Beak, Chumtoad, Demonwing, Big, Huge and Fire Demonwing, Hunter, Horror,
+Ravenous, Ember and Pale Ravenous, Skeleton, Great Shambler, Tube and Huge Mutants, each with its toxic, acid and alpha
+kinds) and the Tube Queen Mutant, a boss for adventure maps, are Master Sword Classic's monsters too: their scripts are the
+Classic team's work (greatguys1's chumtoad among them), renamed and rebalanced for HAVOC 9 as the twelve were
+(`scripts-classic/README.txt`). Their models are by the Master Sword team and the Master Sword Classic team, released by
+MSRevive (MSRevive/assets, GPLv3), every picture painted again by H9 for the Mars hive (`models/NOTICE.txt`).
+
 ## The Specialists
 
 - **The Specialists 3.0** by Filippo "Morfeo" De Luca, Lorenzo "John_Matrix" Pasini and the TS team. The adventure runs
@@ -56,6 +64,7 @@ renamed and rebalanced for HAVOC 9. Which of Classic's scripts each one comes fr
   Its readme (`models/monsters/merc.txt`) says: "Don't reproduce or modify the model without permission, don't use it in
   a total conversion/mod without permission, and don't use it for anything other than playing Half Life and having fun."
   No such permission is on file. This is an open question for the H9 maintainers.
+- Cyclopus and Insane Cancer models by Thomas von Winkler (thomasvonwinkler; signed made_by_winkler, www.specialistsmod.net.ru), provided by the owner (`models/monsters/winkler.txt`). They keep TS's player animations.
 - The item models' first-person arms and animations are TS's `v_katana` and `v_sealknife`, and their third-person rigs TS's
   `p_katana` and `p_sealknife`; only the weapons' meshes and pictures are ours. The same open question applies.
 

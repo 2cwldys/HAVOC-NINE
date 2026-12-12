@@ -860,6 +860,10 @@ void CTSStunt::CheckForBreakables()
 	CBaseEntity *pHit = CBaseEntity::Instance(tr.pHit ? tr.pHit : ENT(0));
 	if (!pHit)
 		return;
+	// H9: a monster (the adventure's NPCs and monsters carry FL_MONSTER) is spared as a player is: running, jumping or falling
+	// into one, or landing on its head, hurts it no more; only a kick's window does (no fight started by a jump past a salesman)
+	if ((pHit->pev->flags & FL_MONSTER) && m_pPlayer->m_flWhiffLungeTime == 0.0f)
+		return;
 	if (pHit->IsPlayer() && m_pPlayer->m_flWhiffLungeTime == 0.0f)
 		return; // players need the window
 	if (pHit->pev->takedamage == DAMAGE_NO)

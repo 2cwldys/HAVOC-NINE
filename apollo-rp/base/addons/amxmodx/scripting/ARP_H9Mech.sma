@@ -36,7 +36,7 @@
 // "Abandoned: pack it to claim it". The file keeps it so ("-" for the owner's key and name).
 //
 // AMMUNITION GOES WITH THE ITEM: a mech packed with less than full ammunition is an item with a key, "mech:<msr|ins|free>#<rounds>r<rockets>" (ARP_RegisterGear,
-// as a used combat shielding is: ARP_H9_GearMake registers it when it is first wanted), named "<its name> <share>%"; a full one is the plain item. The rounds
+// as a used combat shielding is: ARP_H9_GearMake registers it when it is first wanted), named "<its name>, ammo <share>%"; a full one is the plain item. The rounds
 // are the M60's clip, its spare and its bay together, in tens. Setting one down gives back exactly that: the M60's clip first (100), then its spare (up to
 // arp_h9_mech_m60_reserve), the rest in the bay. A new mech from a shop is full. AMMUNITION IS REFILLED with special ammunition alone (the item
 // "ammo_special#0"), from the standing mech's menu, "Load ammunition": each one taken from the inventory adds arp_h9_mech_ammo_rounds rounds (120) and
@@ -103,6 +103,10 @@
 // A STANDING MECH is solid (a box of a standing player), drawn as the mech's model in its idle pose, and can be shot: every hit takes the damage times
 // arp_h9_mech_resist from its health, with sparks and the metal clang of a mech's hit. At 0 it explodes as a mech does (the explosion sprite, the boom, the
 // power-down and its metal debris) and is gone for good; its owner is told. A mech destroyed with its pilot in it kills him (his death is the explosion).
+//
+// HURT, IT LOOKS IT: under arp_h9_mech_wear percent of its full health a mech wears its damaged skin (1: scraped, dented, scorched), under half of that its
+// wrecked one (2: burnt, torn open on its wiring), standing or piloted; at or over it, and after a repair, it is whole again (skin 0). The skins are the
+// models' own families (modelling\make-mech-damage.mjs); a model without them draws whole. Under arp_h9_mech_smoke health it also sparks and smokes.
 //
 // KEPT: data\arp_h9_mech.txt, one line for each mech of every map: its number, map, place, facing, health, kind, side, the M60's state, the bay, the rockets,
 // its owner's character key and name. Written at every change, with a pilot's place at every ARP save of him and every arp_h9_mech_save seconds, and at the
@@ -222,6 +226,9 @@ new p_ModelIns
 new p_ModelFree
 new p_Save
 new p_Fx
+new p_Smoke
+new p_Wear
+new Float:g_SmokeAt[MX_MAX]                 // when a badly damaged mech next sparks and smokes (wreck_tick)
 new p_Cooldown
 new p_BuyBack
 new p_BuyBackBm
@@ -425,6 +432,8 @@ public plugin_init()
 	p_ModelFree = register_cvar("arp_h9_mech_model_free","mech_bm_bot")
 	p_Save = register_cvar("arp_h9_mech_save","30")
 	p_Fx = register_cvar("arp_h9_mech_fx","1")
+	p_Smoke = register_cvar("arp_h9_mech_smoke","100")
+	p_Wear = register_cvar("arp_h9_mech_wear","0")
 	p_Cooldown = register_cvar("arp_h9_mech_cooldown","180")
 	p_BuyBack = register_cvar("arp_h9_mech_buyback","50000")
 	p_BuyBackBm = register_cvar("arp_h9_mech_buyback_bm","125000")
@@ -583,7 +592,7 @@ public ARP_H9_GearMake(const key[])
 
 		new name[33],full[33],desc[64]
 		copy(full,32,kind == KIND_MSR ? "Mech (Republic)" : (kind == KIND_INS ? "Mech (Insurrection)" : "Mech"))
-		formatex(name,32,"%s %d%%",full,ammo_share(rounds,rockets))
+		formatex(name,32,"%s, ammo %d%%",full,ammo_share(rounds,rockets))
 		formatex(desc,63,"A packed mech: %d rounds, %d rockets. Use: set it down.",rounds,rockets)
 		new item = ARP_RegisterGear(key,name,full,"MechItem",desc,0)
 		kn_add(item,kind,rounds,rockets)
@@ -1001,6 +1010,14 @@ kind_name(kind,out[],len)
 kind_title(kind,out[],len)
 	copy(out,len,kind == KIND_MSR ? "Mech (Republic)" : (kind == KIND_INS ? "Mech (Insurrection)" : "Mech"))
 
+// a body's health: pev with two arguments gives a float field cut to a whole number, which Float: reads as a tiny float, so it is read by reference
+Float:health_of(ent)
+{
+	new Float:hp
+	pev(ent,pev_health,hp)
+	return hp
+}
+
 hp_percent(r)
 	return clamp(floatround(g_Hp[r] * 100.0 / full_hp(),floatround_ceil),0,100)
 
@@ -1015,7 +1032,7 @@ rec_from_pilot(r,id)
 	pev(id,pev_v_angle,ang)
 	g_Yaw[r] = ang[1]
 	if(is_user_alive(id))
-		g_Hp[r] = floatmin(floatmax(Float:pev(id,pev_health),1.0),full_hp())
+		g_Hp[r] = floatmin(floatmax(health_of(id),1.0),full_hp())
 
 	new info[TSWS_SIZE]
 	if(ts_weaponstate(id,MX_M60,info))
@@ -1290,6 +1307,7 @@ ent_make(r)
 
 	set_pev(ent,pev_takedamage,DAMAGE_YES)
 	set_pev(ent,pev_health,g_Hp[r])
+	set_pev(ent,pev_skin,wear_skin(g_Hp[r]))
 	set_pev(ent,pev_iuser1,r)
 	set_pev(ent,pev_iuser2,MX_MAGIC)
 
@@ -1885,11 +1903,11 @@ load_ammo(id,r)
 menu_pilot(id)
 {
 	new r = g_In[id] - 1,text[512],len,keys = MENU_KEY_0|MENU_KEY_1,info[TSWS_SIZE],rockets
-	new hp = clamp(floatround(Float:pev(id,pev_health) * 100.0 / full_hp(),floatround_ceil),0,100)
+	new hp = clamp(floatround(health_of(id) * 100.0 / full_hp(),floatround_ceil),0,100)
 	if(ts_weaponstate(id,MX_ROCKET,info))
 		rockets = max(info[TSWS_CLIP] + info[TSWS_RESERVE] - g_Debt[id],0)
 
-	len = formatex(text,charsmax(text),"Mech: piloting^n\dHealth %d / %d (%d%%)  Rockets %d  Bay %d^n^n",floatround(Float:pev(id,pev_health),floatround_ceil),floatround(full_hp()),hp,rockets,g_Bay[r])
+	len = formatex(text,charsmax(text),"Mech: piloting^n\dHealth %d / %d (%d%%)  Rockets %d  Bay %d^n^n",floatround(health_of(id),floatround_ceil),floatround(full_hp()),hp,rockets,g_Bay[r])
 	len += formatex(text[len],charsmax(text) - len,"\w1. Climb out^n")
 	if(hp < 100)
 		len += formatex(text[len],charsmax(text) - len,"\d   Repair: climb out, then from its menu^n")
@@ -2069,6 +2087,106 @@ rep_tick(r,Float:now)
 	}
 }
 
+// a mech under arp_h9_mech_smoke health sparks and smokes as a badly damaged one does, standing or piloted, the more often and the thicker the less it
+// has; a repair has sparks of its own and stops this while it lasts
+wreck_tick(r,Float:now)
+{
+	new Float:under = get_pcvar_float(p_Smoke)
+	if(under <= 0.0 || now < g_SmokeAt[r])
+		return
+
+	new id = g_Pilot[r],Float:hp,Float:org[3],src
+	if(id)
+	{
+		if(!is_user_alive(id))
+			return
+		hp = health_of(id)
+		pev(id,pev_origin,org)
+		src = id
+	}
+	else
+	{
+		if(!g_Ent[r] || !pev_valid(g_Ent[r]))
+			return
+		hp = g_Hp[r]
+		pev(g_Ent[r],pev_origin,org)
+		src = g_Ent[r]
+	}
+	if(hp >= under || hp <= 0.0)
+		return
+
+	// from once in 0.9 seconds just under it to once in 0.3 near nothing
+	new Float:hurt = 1.0 - hp / under
+	g_SmokeAt[r] = now + 0.9 - 0.6 * hurt + random_float(0.0,0.2)
+
+	new Float:p[3]
+	p[0] = org[0] + random_float(-16.0,16.0)
+	p[1] = org[1] + random_float(-16.0,16.0)
+	p[2] = org[2] + random_float(-10.0,40.0)
+	message_begin_f(MSG_PVS,SVC_TEMPENTITY,p)
+	write_byte(TE_SPARKS)
+	write_coord_f(p[0])
+	write_coord_f(p[1])
+	write_coord_f(p[2])
+	message_end()
+	if(!random(3))
+		fx_sprite(p,g_SprSmoke,3,90)
+
+	// black smoke rising off its back
+	new Float:up[3]
+	up[0] = org[0] + random_float(-8.0,8.0)
+	up[1] = org[1] + random_float(-8.0,8.0)
+	up[2] = org[2] + 48.0
+	fx_sprite(up,g_SprBillow,6 + floatround(hurt * 6.0),120)
+
+	// now and then the crackle of a short circuit: the welding sparks of the repair's sounds (the first five)
+	if(!random(3))
+	{
+		new pick[5],n
+		for(new i;i < 5 && i < sizeof g_RepSnd;i++)
+			if(g_RepOk[i])
+				pick[n++] = i
+		if(n)
+			emit_sound(src,CHAN_AUTO,g_RepSnd[pick[random(n)]],0.6,ATTN_NORM,0,random_num(90,110))
+	}
+}
+
+// the skin for a mech's health: 0 whole, 1 damaged under arp_h9_mech_wear percent of its full health, 2 wrecked under half of that; 0 with the cvar at 0
+wear_skin(Float:hp)
+{
+	new Float:share = get_pcvar_float(p_Wear)
+	if(share <= 0.0)
+		return 0
+	new Float:pct = hp * 100.0 / floatmax(full_hp(),1.0)
+	if(pct < share * 0.5)
+		return 2
+	return pct < share ? 1 : 0
+}
+
+// the skin of a mech, on the standing entity or on its pilot, when it is not the one its health asks for
+wear_tick(r)
+{
+	new id = g_Pilot[r],ent
+	new Float:hp
+	if(id)
+	{
+		if(!is_user_alive(id))
+			return
+		ent = id
+		hp = health_of(id)
+	}
+	else
+	{
+		if(!g_Ent[r] || !pev_valid(g_Ent[r]))
+			return
+		ent = g_Ent[r]
+		hp = g_Hp[r]
+	}
+	new skin = wear_skin(hp)
+	if(pev(ent,pev_skin) != skin)
+		set_pev(ent,pev_skin,skin)
+}
+
 rep_quiet(r)
 {
 	if(g_SndHammer && g_Ent[r] && pev_valid(g_Ent[r]))
@@ -2246,7 +2364,7 @@ climb_in(id,r)
 	set_pev(id,pev_fixangle,1)
 
 	// his own health and armour wait for him; the mech's pool is his health now
-	g_OwnHp[id] = Float:pev(id,pev_health)
+	g_OwnHp[id] = health_of(id)
 	g_OwnArmor[id] = get_user_armor(id)
 	set_pev(id,pev_health,g_Hp[r])
 	set_user_armor(id,0)
@@ -2475,6 +2593,8 @@ model_off(id)
 	}
 	g_ModelWay[id] = 0
 	set_pev(id,pev_model,g_PevModel[id][0] ? g_PevModel[id] : MX_PLAYER_MDL)
+	// the mech's damaged skin (wear_tick) is not his own model's
+	set_pev(id,pev_skin,0)
 }
 
 // once a tick: the mech's model is on its pilot
@@ -2766,6 +2886,10 @@ public Tick()
 		any = any || g_Used[r]
 		if(g_Used[r] && g_RepBy[r])
 			rep_tick(r,now)
+		else if(g_Used[r])
+			wreck_tick(r,now)
+		if(g_Used[r])
+			wear_tick(r)
 	}
 
 	for(new id = 1;id <= MAX_PLAYERS && any;id++)
@@ -2798,7 +2922,7 @@ public Tick()
 			formatex(text,95,"%s, abandoned^nHealth %d%%  E: its menu",kind,hp_percent(r))
 		else
 			formatex(text,95,"%s of %s^nHealth %d%%  E: its menu",kind,g_OName[r],hp_percent(r))
-		h9vgui_notice(id,"mech.hint",H9V_NOTICE_TEXT,text,0.7,0.2,200,200,255,-1.0,0.62)
+		h9vgui_notice(id,"mech.hint",H9V_NOTICE_BANNER,text,0.7,0.2,200,200,255,-1.0,0.62)
 	}
 
 	// the owners seen: their names, and the side of a Mech of no side
@@ -3018,7 +3142,7 @@ pilot_tick(id)
 	new r = g_In[id] - 1
 
 	// nothing heals a mech but its repair
-	new Float:hp = Float:pev(id,pev_health)
+	new Float:hp = health_of(id)
 	if(hp > g_LastHp[id] + 0.5)
 		set_pev(id,pev_health,g_LastHp[id])
 	else

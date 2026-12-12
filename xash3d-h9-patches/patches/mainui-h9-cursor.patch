@@ -1,5 +1,4 @@
 diff --git a/BaseMenu.cpp b/BaseMenu.cpp
-index 36a30de..4a7cb4d 100644
 --- a/BaseMenu.cpp
 +++ b/BaseMenu.cpp
 @@ -498,6 +498,11 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
@@ -14,6 +13,35 @@ index 36a30de..4a7cb4d 100644
  /*
  =================
  UI_DrawMouseCursor
+@@ -705,6 +710,28 @@ void UI_UpdateMenu( float flTime )
+ 	if( uiStatic.client.IsActive( ))
+ 		uiStatic.client.Update();
+ 
++	// H9: the start-up track again when a game ended and the menu is back with no server at all (a disconnect,
++	// a kick, a lost server, a quit to the menu). A map change or a level load keeps a server (_h9_disconnected 0,
++	// host_serverstate not 0 or the join screen up), and a game behind an open menu is still active.
++	static bool h9_hadGame = false;
++
++	if( CL_IsActive( ))
++		h9_hadGame = true;
++	else if( h9_hadGame && uiStatic.menu.IsActive( )
++		&& EngFuncs::GetCvarFloat( "_h9_disconnected" ) != 0.0f
++		&& EngFuncs::GetCvarFloat( "host_serverstate" ) == 0.0f
++		&& EngFuncs::GetCvarFloat( "_h9join" ) == 0.0f
++		&& EngFuncs::GetCvarFloat( "cl_background" ) == 0.0f
++		&& !gpGlobals->demoplayback )
++	{
++		h9_hadGame = false;
++		if( UI_HasStartupTrack( ))
++			EngFuncs::PlayBackgroundTrack( "media/gamestartup", "media/gamestartup" );
++		// HAVOC 9 has no media/gamestartup: its menu music is the track h9xash.bat picked, which the config it wrote starts
++		else if( EngFuncs::FileExists( "menu_music_resolved.cfg" ))
++			EngFuncs::ClientCmd( false, "exec menu_music_resolved.cfg\n" );
++	}
++
+ 	if( !uiStatic.menu.IsActive( ))
+ 		return;
+ 
 diff --git a/controls/Action.h b/controls/Action.h
 index 808bdb8..7bf223b 100644
 --- a/controls/Action.h

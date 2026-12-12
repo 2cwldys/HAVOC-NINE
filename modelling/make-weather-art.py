@@ -149,6 +149,55 @@ def sheet_sand(rng):
     return img * (1 - smooth(0.9, 0.99, np.abs(x))) * (1 - smooth(0.88, 0.98, np.abs(y)))
 
 
+def lens_light():
+    """The glint in a bead: a tiny hard spot with a little soft light round it."""
+    x, y = grid(64, 64)
+    r = np.hypot(x, y)
+    return np.clip(np.exp(-(r / 0.45) ** 2) * 0.35 + np.exp(-(r / 0.14) ** 2), 0, 1) * smooth(0.98, 0.8, r)
+
+
+def lens_rim():
+    """A bead's edge alone, thin and soft, a little heavier where the water hangs (for a game that cannot bend the picture)."""
+    x, y = grid(64, 64)
+    r = np.hypot(x, y)
+    return np.exp(-((r - 0.8) / 0.08) ** 2) * (0.55 + 0.45 * smooth(-0.8, 0.9, y)) * smooth(0.99, 0.9, r)
+
+
+def lens_crystal(rng):
+    """A small snow crystal: six thin arms with side branches, soft."""
+    x, y = grid(64, 64)
+    r = np.hypot(x, y)
+    a = np.arctan2(y, x)
+    f = np.zeros_like(x)
+    for k in range(6):
+        t = k * np.pi / 3 + rng.uniform(-0.05, 0.05)
+        along = x * np.cos(t) + y * np.sin(t)
+        side = -x * np.sin(t) + y * np.cos(t)
+        arm = np.exp(-(side / 0.045) ** 2) * smooth(0.85, 0.6, along) * (along > -0.02)
+        f = np.maximum(f, arm)
+        for b in (0.3, 0.52):
+            for sgn in (-1, 1):
+                bt = t + sgn * 0.9
+                bx, by = x - np.cos(t) * b, y - np.sin(t) * b
+                ba = bx * np.cos(bt) + by * np.sin(bt)
+                bs = -bx * np.sin(bt) + by * np.cos(bt)
+                f = np.maximum(f, np.exp(-(bs / 0.035) ** 2) * smooth(0.22, 0.08, ba) * (ba > -0.01) * 0.8)
+    f = np.maximum(f, np.exp(-(r / 0.12) ** 2))
+    return np.clip(f * 0.9, 0, 1) * smooth(0.98, 0.85, r) * (0.9 + 0.1 * np.cos(a * 6))
+
+
+def lens_vignette():
+    """Dust on the lens: nothing in the middle, more towards the edges and corners."""
+    x, y = grid(64, 64)
+    return smooth(0.55, 1.35, np.hypot(x, y))
+
+
+def lens_speck():
+    """One grain: a small soft dot."""
+    x, y = grid(64, 64)
+    return smooth(0.95, 0.35, np.hypot(x, y))
+
+
 # ---- sounds --------------------------------------------------------------------------------------------------------------
 
 def band_noise(rng, n, shape):
@@ -257,6 +306,17 @@ def wet_step(rng):
     return x * np.minimum(1, (t[-1] - t) / 0.05)
 
 
+def acid_hiss(rng):
+    """Acid on skin: a short sharp hiss with a crackle in it."""
+    n = int(RATE * 0.7)
+    t = np.arange(n) / RATE
+    env = np.minimum(1, t / 0.012) * np.exp(-t * 5.5)
+    x = band_noise(rng, n, lambda f: f ** -0.1 * high(2600)(f) * low(9500)(f)) * env
+    fizz = np.abs(band_noise(rng, n, low(60)))
+    x += band_noise(rng, n, lambda f: high(4200)(f) * low(10000)(f)) * fizz * env * 0.5
+    return x * np.minimum(1, (t[-1] - t) / 0.06)
+
+
 def main():
     root = sys.argv[1]
     spr, snd = os.path.join(root, "sprites", "h9"), os.path.join(root, "sound", "h9", "weather")
@@ -290,6 +350,12 @@ def main():
     s = sand(rng)
     write_wav(os.path.join(snd, "sand.wav"), s, 0.6, True)
     write_wav(os.path.join(snd, "sand_inside.wav"), filter_loop(s, low(300)), 0.45, True)
+
+    # what lands on the screen (h9_weather_screen.inl) and the hiss of acid rain (h9_weather.sma)
+    rng = np.random.default_rng(2611)
+    rng.uniform(size=38)  # what the lens frames of 12-11 drew, so that the hiss stays as it was
+    write_spr(os.path.join(spr, "wx_lens.spr"), [lens_light(), lens_rim(), lens_crystal(np.random.default_rng(2612)), lens_vignette(), lens_speck()])
+    write_wav(os.path.join(snd, "acid_hiss.wav"), acid_hiss(rng), 0.7, False)
 
 
 if __name__ == "__main__":

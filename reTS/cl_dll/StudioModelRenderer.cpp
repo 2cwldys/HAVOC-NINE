@@ -25,6 +25,7 @@
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
 #include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
+#include "h9_ragdoll.h" // H9: dead bodies that fall (cl_h9_ragdoll)
 #include "h9_npcgait.h" // H9: a creature in a TS player model walks with its legs and holds its weapon with its upper body (cl_h9_npc_gait)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
@@ -45,6 +46,8 @@ const float* TS_PlayerGunAtt(int idx, int n)
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
+#include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
+extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
 
 extern cvar_t* tfc_newmodels;
@@ -210,6 +213,27 @@ void H9BodyLook_Clear()
 
 // H9: an armed walker (h9_npcgait.cpp) being drawn: the sequence its upper body is in, and its spine bone; -1 none
 static int s_h9NpcAim = -1, s_h9NpcSpine = -1;
+
+// H9: a model under a ragdoll (h9_ragdoll.cpp) is checked against the view by a box that holds both its own box and the ragdoll's, so a
+// body that lies away from its entity is not left out, and none is left out that would be drawn without a ragdoll. The engine's check
+// (R_StudioComputeBBox) puts the model's box through the draw's rotation matrix: for the check alone that matrix is one that puts the
+// box on the larger one (H9Ragdoll_ViewBox), and it is put back exactly as it was right after. The model, the entity, the view and the
+// view model are not touched
+static int H9RagdollCheckBBox(cl_entity_t* ent, int player, bool corpse, model_t* model, const studiohdr_t* header, float (*rot)[3][4])
+{
+	float check[3][4];
+	const int how = H9Ragdoll_ViewBox(ent, player, corpse, model, header, *rot, check);
+	if (how < 0)
+		return IEngineStudio.StudioCheckBBox();
+	if (how == 0)
+		return 1;
+	float was[3][4];
+	memcpy(was, *rot, sizeof(was));
+	memcpy(*rot, check, sizeof(check));
+	const int seen = IEngineStudio.StudioCheckBBox();
+	memcpy(*rot, was, sizeof(was));
+	return seen;
+}
 
 /*
 ====================
@@ -1482,12 +1506,14 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 
 	StudioSetUpTransform(false);
 
-	// H9: a creature (h9_npcgait.cpp): never the view model or what follows
+	// H9: a creature (h9_npcgait.cpp), and its body under a ragdoll (h9_ragdoll.cpp): never the view model or what follows
 	const bool h9Creature = m_pCurrentEntity != gEngfuncs.GetViewModel() && m_pCurrentEntity->curstate.movetype != MOVETYPE_FOLLOW;
 	if ((flags & STUDIO_RENDER) != 0)
 	{
+		const int h9Seen = h9Creature ? H9RagdollCheckBBox(m_pCurrentEntity, 0, false, m_pRenderModel, m_pStudioHeader, m_protationmatrix)
+									  : IEngineStudio.StudioCheckBBox();
 		// see if the bounding box lets us trivially reject, also sets
-		if (0 == IEngineStudio.StudioCheckBBox())
+		if (0 == h9Seen)
 			return false;
 
 		(*m_pModelsDrawn)++;
@@ -1515,6 +1541,10 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		// H9: a contextual animation on: the left arm leaves the weapon for it (h9_ctxanim.cpp, cl_h9_wrist)
 		H9CtxAnim_View(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, *m_protationmatrix);
 	}
+	// H9: a creature killed by a blow falls as a body (h9_ragdoll.cpp); H9Gore_Pose folds what is gone off it. Before the weather, so
+	// what gathers on it and falls off it is where the body lies
+	if (h9Creature)
+		H9Ragdoll_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, 0, false, m_nFrameCount);
 	H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, false); // H9: a human out in the cold breathes (h9_weather.cpp)
 	StudioSaveBones();
 
@@ -1559,7 +1589,11 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 			H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
 		else // H9: what a creature's body lacks, and its wounds (h9_gore.cpp)
 			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, 0, false, m_nTopColor, m_nBottomColor);
+		// H9: the rarity sheen of the weapon in the view model (h9_sheen.cpp; the renderer leaves the arms out)
+		const bool h9Sheen = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Sheen_Begin(m_pCurrentEntity, H9Sheen_ViewPlayer(), m_clTime);
 		StudioRenderModel();
+		if (h9Sheen)
+			H9Sheen_End(m_pCurrentEntity);
 		if (h9Hands)
 		{
 			H9Hands_End(m_pStudioHeader);
@@ -1905,8 +1939,12 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 	if ((flags & STUDIO_RENDER) != 0)
 	{
+		// H9: a body under a ragdoll is checked by a box that holds the ragdoll's too (h9_ragdoll.cpp); never the first-person body
+		const int h9Seen = !m_bH9Body ? H9RagdollCheckBBox(m_pCurrentEntity, m_nPlayerIndex + 1, s_bodyLook != NULL, m_pRenderModel, m_pStudioHeader,
+											m_protationmatrix)
+									  : IEngineStudio.StudioCheckBBox();
 		// see if the bounding box lets us trivially reject, also sets
-		if (0 == IEngineStudio.StudioCheckBBox())
+		if (0 == h9Seen)
 		{
 			// H9: the body out of view has still stepped the gait this frame; the self-shadow pass does not again
 			if (m_bH9Body)
@@ -1947,6 +1985,11 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		H9CtxAnim_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
 		H9Shielding_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->angles[YAW]); // where his shell belongs
 	}
+	// H9: a dying player's ragdoll, or his body's, over the pose; H9Gore_Pose folds what is gone off it (h9_ragdoll.cpp, cl_h9_ragdoll).
+	// Never the first-person body. Before the weather, so what gathers on him and falls off him is where the body lies
+	if (!m_bH9Body)
+		H9Ragdoll_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_nPlayerIndex + 1, s_bodyLook != NULL,
+			m_nFrameCount);
 	if (h9Ctx)
 		H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, true); // H9: and breathes in the cold (h9_weather.cpp)
 	StudioSaveBones();
@@ -2013,7 +2056,12 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
 
-		if (!m_bH9Body) // H9: what a dead player or his body lacks, and the wounds (h9_gore.cpp)
+		// H9: what a dead player or his body lacks, and the wounds and holes (h9_gore.cpp). Never on his own model while he looks out of it:
+		// the first-person body, and the whole model the renderer draws again for his own shadow or the water's mirror, whose marks the
+		// gore's pass would draw round the eyes. Others see them on him, and he does in third person
+		const cl_entity_t* h9Me = gEngfuncs.GetLocalPlayer();
+		const bool h9OwnEyes = m_bH9Body || (s_bodyLook == NULL && h9Me != NULL && m_pCurrentEntity->index == h9Me->index && !CL_IsThirdPerson());
+		if (!h9OwnEyes)
 			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, m_nPlayerIndex + 1, s_bodyLook != NULL, m_nTopColor, m_nBottomColor);
 		if (h9Ctx)
 			H9CtxAnim_FistBegin(m_pStudioHeader);
@@ -2037,7 +2085,11 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 			IEngineStudio.StudioSetupLighting(&lighting);
 
+			// H9: the rarity sheen of the weapon he holds (h9_sheen.cpp); saveent puts the entity back below as well
+			const bool h9Sheen = H9Sheen_Begin(m_pCurrentEntity, m_nPlayerIndex + 1, m_clTime);
 			StudioRenderModel();
+			if (h9Sheen)
+				H9Sheen_End(m_pCurrentEntity);
 
 			StudioCalcAttachments();
 

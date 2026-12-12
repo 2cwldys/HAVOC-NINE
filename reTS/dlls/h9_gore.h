@@ -5,6 +5,7 @@
 void H9Gore_Init();     // the cvars (game.cpp)
 void H9Gore_Messages(); // H9Gore (UserMessages.cpp)
 void H9Gore_MapStart(); // client.cpp, ServerActivate
+void H9Gore_Frame();    // client.cpp, StartFrame: the physics key h9rd (h9_ragdoll) of every player
 
 // A player's hit as the game counts it (CBasePlayer::TraceAttack), the blow it adds up to (TakeDamage, after the armour) and his death
 void H9Gore_Hit(CBasePlayer* pPlayer, entvars_t* pevAttacker, float flDamage, const Vector& vecDir, const TraceResult* ptr, int bitsDamageType);
@@ -16,6 +17,7 @@ bool H9Gore_MachineHit(CBasePlayer* pPlayer, const Vector& vecAt, const Vector& 
 void H9Gore_Corpse(CBasePlayer* pPlayer, CBaseEntity* pCorpse); // his body takes over what he lost
 
 // A bullet's or a blade's way, and a blast: bodies on the ground are not solid, so the game's own trace does not find them
+bool H9Gore_ClientCommand(edict_t* pEntity); // client.cpp, ClientCommand: h9rp, where a game's ragdoll lies; true when it was that
 void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttacker, float flDamage, int bitsDamageType);
 void H9Gore_Blast(const Vector& vecAt, float flDamage, float flInner, float flOuter);
 

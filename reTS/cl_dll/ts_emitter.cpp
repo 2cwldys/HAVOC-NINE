@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 extern Vector v_origin;
 extern float g_flClientSlow; // client.dll DAT_100963e8 (ts_powerup_hud.cpp)
@@ -98,6 +99,8 @@ static TSFog g_fog;
 static char g_level[64];      // 0x10108b38, the level the tables were built for
 static double g_emitterClock; // 0x10189478, the sum of HUD_Frame's frame times since the level loaded
 static bool g_fogOnThisFrame;
+static bool g_fogHaveView;  // H9: the origin of the view the fog was given for is known
+static float g_fogView[3];
 
 static void TSE_Copy(char* dst, const char* src)
 {
@@ -618,9 +621,16 @@ void TSEmitter_Frame(double frametime)
 // off at the end of its FX root; reTS goes through the engine's triangle API, whose Fog takes 0..255
 // colours.
 //-----------------------------------------------------------------------------
-void TS_ApplyFog()
+void TS_ApplyFog(const float* vieworg)
 {
 	g_fogOnThisFrame = false;
+	g_fogHaveView = vieworg != NULL;
+	if (vieworg != NULL)
+	{
+		g_fogView[0] = vieworg[0];
+		g_fogView[1] = vieworg[1];
+		g_fogView[2] = vieworg[2];
+	}
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	if (tri == NULL || tri->Fog == NULL)
 		return;
@@ -660,6 +670,15 @@ void TS_FogFrameEnd()
 {
 	if (!g_fogOnThisFrame)
 		return;
+	// H9: the renderer draws some passes before the view, from another place (h9_newrenderer's mirror on water, its reflection probes), and they
+	// call the transparent pass too: the fog stays on for the view itself
+	if (g_fogHaveView && IEngineStudio.GetViewInfo != NULL)
+	{
+		float org[3] = {g_fogView[0], g_fogView[1], g_fogView[2]};
+		IEngineStudio.GetViewInfo(org, NULL, NULL, NULL);
+		if (fabsf(org[0] - g_fogView[0]) > 1.0f || fabsf(org[1] - g_fogView[1]) > 1.0f || fabsf(org[2] - g_fogView[2]) > 1.0f)
+			return;
+	}
 	g_fogOnThisFrame = false;
 	float color[3] = {0, 0, 0};
 	gEngfuncs.pTriAPI->Fog(color, 0, 0, 0);

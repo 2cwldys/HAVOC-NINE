@@ -39,6 +39,11 @@
  *   arp_h9_wallet P delta                      changes the wallet; the answer is what it changed by
  *
  * arp_h9_gear 1 turns it on (stock 0: the adventure keeps its gear to itself). arp_h9_gear_on is 1 while it runs.
+ *
+ * Apollo RP's guns that their items hold in the hands (ARP_H9Guns, arp_h9_guns_held: H9Guns_HeldItems) are marked wielded the same way, with or without gear and
+ * msscript: MSInv is registered here too then (plugin_precache), and the drop key drops such a gun as its item through H9Inv_DropOne. With that switch the uniform
+ * worn (ARP_Uniforms) and the combat shielding switched on (ARP_H9Shielding's H9Shield_WornItem, where it has one) are marked worn without gear too, and the tile of
+ * a gun's item shows what is mounted on it (ARP_H9Guns' H9Guns_Attach) as a gear gun's does.
  */
 
 #define GEAR_MARKS       10      // what a character can have equipped at a time
@@ -47,6 +52,8 @@
 #define GEAR_REUSE_AGE   10.0    // but not in the first seconds
 #define GEAR_MS_KINDS    3       // the user message MSInv (msscript registers it): short item, byte tier (0: none), string picture, for each
 #define GEAR_MS_MARKS    4       // short first cell, byte count, a byte for each cell
+#define GEAR_MS_ATTACH   8       // byte grid (0 his cells, 1 the grid he searches), short first cell, byte count, a byte for each cell: 128 and what is mounted
+#define GEAR_ATTACH_PROTO 3      // _msinv from which a game reads GEAR_MS_ATTACH
 
 new p_Gear
 new p_GearOn
@@ -69,6 +76,11 @@ new g_GearMarkSend[MAX_PLAYERS + 1]             // 1: his window is to be sent t
 new g_GearMarked[MAX_PLAYERS + 1]               // 1: it was sent some
 new g_GearUniform[MAX_PLAYERS + 1]              // the item of the uniform he wears (ARP_Uniforms), which his window marks worn; 0: none
 new g_GearFree[MAX_PLAYERS + 1]                 // what msscript was told: 1: free, 0: cuffed or in jail, -1: nothing yet
+new g_GearGuns[MAX_PLAYERS + 1][GEAR_MARKS]     // the items that hold the guns in his hands (ARP_H9Guns), which his window marks wielded
+new g_GearGunN[MAX_PLAYERS + 1]
+new g_GearShield[MAX_PLAYERS + 1]               // the item of the combat shielding he has on (ARP_H9Shielding), which his window marks worn; 0: none
+new g_GearAttSent[MAX_PLAYERS + 1][INV_MAX_KINDS + 1]   // what the CATALOG said is mounted on an item of Apollo RP's guns
+new g_GearAttSign[MAX_PLAYERS + 1]              // ARP_H9Guns' H9Guns_AttachSign as last asked
 
 gear_init()
 {
@@ -148,7 +160,20 @@ stock bool:gear_there()
 stock bool:gear_server()
 	return gear_there() && get_pcvar_num(p_Gear)
 
-// twice a second: the switch is told to msscript, each wallet that changed, who was cuffed or let go, and the uniform each wears
+// Apollo RP's own items are marked in the window as gear is: arp_h9_guns_held (with arp_h9_guns), on a server with or without gear
+stock bool:gear_arp_marks()
+{
+	static held,guns
+	if(!held)
+	{
+		held = get_cvar_pointer("arp_h9_guns_held")
+		guns = get_cvar_pointer("arp_h9_guns")
+	}
+
+	return held && guns && get_pcvar_num(held) && get_pcvar_num(guns)
+}
+
+// twice a second: the switch is told to msscript, each wallet that changed, who was cuffed or let go, and the uniform and the shielding each wears
 stock gear_tick(const players[],num)
 {
 	new on = gear_server() ? 1 : 0
@@ -160,14 +185,41 @@ stock gear_tick(const players[],num)
 			gear_unlink(players[i])
 	}
 
-	for(new i;i < num && on;i++)
+	new bool:arp = gear_arp_marks()
+	for(new i;i < num && (on || arp);i++)
 	{
-		new id = players[i],uni = gear_uniform(id)
-		if(uni != g_GearUniform[id])
+		new id = players[i],uni = gear_uniform(id),shield = arp ? gear_shield(id) : 0
+		if(uni != g_GearUniform[id] || shield != g_GearShield[id])
 		{
 			g_GearUniform[id] = uni
+			g_GearShield[id] = shield
 			g_GearMarkSend[id] = 1
 			inv_kick(id)
+		}
+	}
+
+	// the guns that items hold, and what is mounted on them, for an open window
+	for(new i;i < num;i++)
+	{
+		new id = players[i]
+		if(!g_Open[id])
+			continue
+
+		if(gear_guns_changed(id))
+		{
+			g_GearMarkSend[id] = 1
+			inv_kick(id)
+		}
+
+		new sign = gear_gun_ask("H9Guns_AttachSign",id,0)
+		if(sign != g_GearAttSign[id])
+		{
+			g_GearAttSign[id] = sign
+			g_GearMarkSend[id] = 1
+			inv_kick(id)
+			for(new kind = 1;kind <= INV_MAX_KINDS;kind++)
+				if(g_CatSent[id][kind])
+					gear_att_check(id,kind)
 		}
 	}
 
@@ -390,6 +442,9 @@ stock gear_tell(id,kind,num)
 // ARP_Core: the player's count of an item changed
 public ARP_H9_ItemCount(id,item,old,num)
 {
+	if(id >= 1 && id <= MAX_PLAYERS && g_Open[id] && item > 0 && item <= INV_MAX_KINDS && g_CatSent[id][item])
+		gear_att_check(id,item)
+
 	if(id < 1 || id > MAX_PLAYERS || !g_GearLink[id])
 		return
 
@@ -453,11 +508,35 @@ stock bool:gear_window(id)
 }
 
 // after a CATALOG: the grade and the picture of each gear kind in it
+// a kind made while msscript did not answer has no grade (0); msscript gives every item one (1 and up), so it is asked again as the kind is sent,
+// else the tile shows no grade colour until the item is clicked and its detail brings it
+stock gear_tier_ask(kind)
+{
+	if(g_GearTier[kind] || !gear_server())
+		return
+
+	new key[33],cmd[80],text[256],part[12]
+	ARP_GetItemKey(kind,key,32)
+	if(!gear_key_ok(key))
+		return
+	formatex(cmd,79,"msscript_gear_info ^"%s^"",key)
+	gear_ask(text,255,cmd)
+	if(!text[0])
+		return
+
+	new at = gear_part(text,0,part,11)
+	gear_part(text,at,part,11)
+	g_GearTier[kind] = clamp(str_to_num(part),0,255)
+}
+
 stock gear_send_kinds(id,const kinds[],first,count)
 {
 	new n
 	for(new k = first;k < first + count;k++)
 		n += gear_kind(kinds[k]) ? 1 : 0
+	for(new k = first;k < first + count;k++)
+		if(gear_kind(kinds[k]))
+			gear_tier_ask(kinds[k])
 
 	if(!n || !gear_window(id))
 		return
@@ -506,7 +585,224 @@ stock gear_uniform(id)
 	return kind > 0 && kind <= INV_MAX_KINDS ? kind : 0
 }
 
-// the marks of the cells: what is wielded and worn, the first cell of its kind; the uniform he wears is worn too
+// A question to ARP_H9Guns about a player and an item (H9Guns_Attach, H9Guns_AttachSign); 0 when it does not run. Looked up once a map
+stock gear_gun_ask(const func[],id,item)
+{
+	static pid = -2,fatt = -1,fsign = -1
+	if(pid == -2)
+	{
+		pid = find_plugin_byfile("ARP_H9Guns.amxx")
+		fatt = pid >= 0 ? get_func_id("H9Guns_Attach",pid) : -1
+		fsign = pid >= 0 ? get_func_id("H9Guns_AttachSign",pid) : -1
+	}
+
+	new fid = equal(func,"H9Guns_Attach") ? fatt : fsign
+	if(pid < 0 || fid < 0 || callfunc_begin_i(fid,pid) != 1)
+		return 0
+
+	callfunc_push_int(id)
+	if(fid == fatt)
+		callfunc_push_int(item)
+
+	return callfunc_end()
+}
+
+// what the tile of an item shows mounted on it (the CATALOG flags): a gear gun's from its key, a gun of Apollo RP's from ARP_H9Guns (arp_h9_guns_held)
+stock gear_tile_attach(id,kind)
+{
+	if(gear_kind(kind))
+		return gear_attach(kind)
+
+	return id >= 1 && id <= MAX_PLAYERS ? clamp(gear_gun_ask("H9Guns_Attach",id,kind),0,15) : 0
+}
+
+// what is mounted, in words ("silencer, scope"); false for nothing
+stock bool:gear_attach_words(flags,out[],len)
+{
+	new const words[4][] = {"silencer","laser sight","flashlight","scope"}
+	out[0] = 0
+	for(new b;b < 4;b++)
+		if(flags & (1 << b))
+		{
+			if(out[0])
+				add(out,len,", ")
+			add(out,len,words[b])
+		}
+
+	return out[0] != 0
+}
+
+// the CATALOG entry of an item of Apollo RP's guns is sent again when what is mounted on it changed
+stock gear_att_check(id,kind)
+{
+	if(gear_kind(kind))
+		return
+
+	new flags = gear_tile_attach(id,kind)
+	if(flags == g_GearAttSent[id][kind])
+		return
+
+	new one[1]
+	one[0] = kind
+	inv_send_catalog(id,one,1)
+}
+
+// The item of the combat shielding he has on (ARP_H9Shielding's H9Shield_WornItem), 0 for none or without that plugin or function. Looked up once a map
+stock gear_shield(id)
+{
+	static pid = -2,fid = -1
+	if(pid == -2)
+	{
+		pid = find_plugin_byfile("ARP_H9Shielding.amxx")
+		fid = pid >= 0 ? get_func_id("H9Shield_WornItem",pid) : -1
+	}
+
+	if(pid < 0 || fid < 0 || callfunc_begin_i(fid,pid) != 1)
+		return 0
+
+	callfunc_push_int(id)
+	new kind = callfunc_end()
+
+	return kind > 0 && kind <= INV_MAX_KINDS ? kind : 0
+}
+
+// The items that hold the guns in his hands (ARP_H9Guns' H9Guns_HeldItems, arp_h9_guns_held), into g_GearGuns; true when they changed. The plugin and its
+// function are looked up once a map
+stock bool:gear_guns_changed(id)
+{
+	static pid = -2,fid = -1
+	if(pid == -2)
+	{
+		pid = find_plugin_byfile("ARP_H9Guns.amxx")
+		fid = pid >= 0 ? get_func_id("H9Guns_HeldItems",pid) : -1
+	}
+
+	new list[GEAR_MARKS],n
+	if(pid >= 0 && fid >= 0 && callfunc_begin_i(fid,pid) == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_array(list,GEAR_MARKS,true)
+		callfunc_push_int(GEAR_MARKS)
+		n = clamp(callfunc_end(),0,GEAR_MARKS)
+	}
+
+	new bool:changed = n != g_GearGunN[id]
+	for(new i;i < n;i++)
+	{
+		if(list[i] != g_GearGuns[id][i])
+			changed = true
+		g_GearGuns[id][i] = list[i]
+	}
+	g_GearGunN[id] = n
+
+	return changed
+}
+
+// what is mounted on each one of an item of Apollo RP's guns a player has (ARP_H9Guns' H9Guns_UnitAttach), in the order of his cells; how many
+stock gear_gun_units(id,kind,units[],max)
+{
+	static pid = -2,fid = -1
+	if(pid == -2)
+	{
+		pid = find_plugin_byfile("ARP_H9Guns.amxx")
+		fid = pid >= 0 ? get_func_id("H9Guns_UnitAttach",pid) : -1
+	}
+
+	if(pid < 0 || fid < 0 || callfunc_begin_i(fid,pid) != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(kind)
+	callfunc_push_array(units,max,true)
+	callfunc_push_int(max)
+
+	return clamp(callfunc_end(),0,max)
+}
+
+// MS_ATTACH to a game that reads it: what is mounted on the own of each cell of a grid (a player's, or a container's), so that two of one gun that
+// differ show apart. A cell of several says what all of them agree on. Grid 0: the player's own cells; 1: the grid he searches (holder)
+stock gear_send_cell_attach(to,holder,grid,cells)
+{
+	if(!gear_marks_window(to) || cells < 1)
+		return
+
+	new says[8]
+	get_user_info(to,"_msinv",says,7)
+	if(str_to_num(says) < GEAR_ATTACH_PROTO)
+		return
+
+	static flags[INV_MAX_CELLS],units[64]
+	new set[INV_MAX_CELLS]
+	cells = min(cells,INV_MAX_CELLS)
+	for(new c;c < cells;c++)
+	{
+		new kind = g_CK[holder][c]
+		if(set[c])
+			continue
+		if(kind < 1)
+		{
+			flags[c] = 128
+			set[c] = 1
+			continue
+		}
+
+		new n = !gear_kind(kind) && holder <= MAX_PLAYERS ? gear_gun_units(holder,kind,units,64) : 0,at
+		for(new d = c;d < cells;d++)
+		{
+			if(g_CK[holder][d] != kind)
+				continue
+
+			new value = gear_kind(kind) ? gear_attach(kind) : 0
+			if(!gear_kind(kind) && n)
+			{
+				value = -1
+				for(new u;u < g_CN[holder][d];u++)
+				{
+					new one = at < n ? units[at] : 0
+					at++
+					value = value < 0 || value == one ? one : 0
+				}
+				value = max(value,0)
+			}
+
+			flags[d] = 128 | (value & 15)
+			set[d] = 1
+		}
+	}
+
+	for(new first;first < cells;first += 180)
+	{
+		new count = min(180,cells - first)
+		engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgMs,Float:{0.0,0.0,0.0},to)
+		write_byte(GEAR_MS_ATTACH)
+		write_byte(grid)
+		write_short(first)
+		write_byte(count)
+		for(new c = first;c < first + count;c++)
+			write_byte(flags[c])
+		message_end()
+	}
+}
+
+// a window that is sent MARKS: one with gear, or one of a server that marks the guns items hold (MSInv registered by msscript or by plugin_precache)
+stock bool:gear_marks_window(id)
+{
+	if(gear_window(id))
+		return true
+
+	if(is_user_bot(id))
+		return false
+
+	if(g_MsgMs <= 0)
+		g_MsgMs = get_user_msgid("MSInv")
+
+	new says[8]
+	get_user_info(id,"_msinv",says,7)
+
+	return g_MsgMs > 0 && str_to_num(says) > 0
+}
+
+// the marks of the cells: what is wielded and worn, the first cell of its kind; the uniform he wears is worn too, and a gun its item holds is wielded
 stock gear_send_marks(id)
 {
 	g_GearMarkSend[id] = 0
@@ -533,7 +829,31 @@ stock gear_send_marks(id)
 			break
 		}
 
-	if((!any && !g_GearMarked[id]) || !gear_window(id))
+	new shield = g_GearShield[id]
+	for(new c;shield && c < INV_MAX_CELLS;c++)
+		if(g_CK[id][c] == shield)
+		{
+			marks[c] |= 2
+			any = 1
+			break
+		}
+
+	gear_send_cell_attach(id,id,0,min(inv_shown(id),INV_MAX_CELLS))
+
+	gear_guns_changed(id)
+	for(new i;i < g_GearGunN[id];i++)
+	{
+		new kind = g_GearGuns[id][i]
+		for(new c;kind && c < INV_MAX_CELLS;c++)
+			if(g_CK[id][c] == kind && !(marks[c] & 1))
+			{
+				marks[c] |= 1
+				any = 1
+				break
+			}
+	}
+
+	if((!any && !g_GearMarked[id]) || !gear_marks_window(id))
 		return
 
 	g_GearMarked[id] = any
@@ -684,6 +1004,30 @@ public CmdGearDrop()
 		}
 
 	return gear_answer(0)
+}
+
+// ARP_H9Guns (callfunc): the drop key on a gun its item holds drops one of the item from its cell, as the window does; 1 when it went, 0 when not (the player is told
+// why), -1 when his items are not in cells here (ARP's own drop is his)
+public H9Inv_DropOne(id,kind)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_On[id] || kind < 1 || kind > INV_MAX_KINDS)
+		return -1
+
+	if(!is_user_alive(id))
+		return 0
+
+	for(new c;c < INV_MAX_CELLS;c++)
+		if(g_CK[id][c] == kind && !g_Res[id][c])
+		{
+			new rc = inv_op_drop(id,c,1)
+			inv_flush(id)
+
+			return rc ? 0 : 1
+		}
+
+	inv_note(id,1,"That is in your exchange.")
+
+	return 0
 }
 
 // the cell is changed here, so the counts that follow arrange nothing. An item in an exchange stays as it is

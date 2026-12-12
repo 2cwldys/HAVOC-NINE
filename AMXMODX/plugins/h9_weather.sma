@@ -26,6 +26,13 @@
  * Sandstorms come by themselves only where the list says so. With no rain and no snow beside them the sky is clear or hazy with
  * sand the rest of the time. A sandstorm is a look and a sound: it hurts nobody and slows nobody.
  *
+ * ACID RAIN: with h9_weather_acid above 0, so many percent of the rain the season brings is acid rain instead, a whole stretch of
+ * four hours at a time (the same for the same hours, like the rest). Green drops and a green fog; a living player standing under the
+ * open sky (a line from his eyes straight up ends at the sky, no roof and no brush in between, not in water up to the waist) takes
+ * h9_weather_acid_damage from the world about every h9_weather_acid_interval seconds, a third more or less, the first a second or two
+ * after he steps out, with a hiss. Kevlar does not stop it. It goes where rain may go, and is asked for by the name acidrain like the
+ * other kinds.
+ *
  * A MAP CAN ALSO ASK for its weather. The names of these entities and keys are those of Master Sword Classic's maps:
  *   worldspawn "weather" "clear;rain;snow"   the weather is one of these, another about every 20 minutes
  *   mstrig_weather, keys targetname, weather, options   triggered, it sets that weather: for about 20 minutes, with the
@@ -43,11 +50,13 @@
  * H9Weather (13 bytes), only to a game whose userinfo has _h9wx 1:
  *   kind, strength, clouds, fog, temperature + 64, wind, wind's direction, seconds to blend over, flags, seed,
  *   snow lying, water lying, the fog's colour.
+ * Acid rain goes as rain with the flag FL_ACID and the fog's colour WX_TINT_ACID: a game that does not know it shows rain.
  */
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
 #include <geoip>
+#include <hamsandwich>
 
 // what h9_weather_calc.inc asks of Pawn (its test gives it the same in C++)
 stock Wx_Shr(v, n)
@@ -76,6 +85,7 @@ stock Float:Wx_Cos(Float:v)
 #define FL_THUNDER  8
 #define FL_OFF      16
 #define FL_BREATH   32
+#define FL_ACID     64
 
 #define TICK          5.0
 #define BLEND_SELF    80      // seconds a change takes that comes by itself
@@ -88,13 +98,17 @@ stock Float:Wx_Cos(Float:v)
 #define TASK_TICK     88100
 #define TASK_SEND     88200   // + slot
 #define TASK_TRIGGERS 88101
+#define TASK_ACID     88102
+#define ACID_HISS     "h9/weather/acid_hiss.wav"
+#define ACID_DMG      (DMG_ACID | (1 << 27)) // 1 << 27: DMG_IGNOREARMOR (reTS cdll_dll.h), else kevlar cuts 1 to nothing
+#define ACID_HOURS    240     // minutes at h9_weather_rate 1: a stretch of rain is acid or not as a whole
 
 #define COUNTRIES 24
 #define MAXTRIG   32
 #define MAXLIST   16
 #define COUNT_REST 1000.0     // what a trigger's counter stands at until it is used
 
-new const g_kinds[WX_KINDS][] = { "clear", "overcast", "fog", "drizzle", "rain", "storm", "lightsnow", "snow", "blizzard", "sandstorm" };
+new const g_kinds[WX_KINDS][] = { "clear", "overcast", "fog", "drizzle", "rain", "storm", "lightsnow", "snow", "blizzard", "sandstorm", "acidrain" };
 // what can be asked for: a kind, or after the kinds a fog of some colour. The colours are in the order of the client's table
 #define LOOK_FOG   WX_KINDS
 #define LOOK_THICK (WX_KINDS + 6)
@@ -114,6 +128,9 @@ new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "con
 
 new g_cv_on, g_cv_rate, g_cv_fade, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
 new g_cv_debug, g_cv_dtemp, g_cv_dwind, g_cv_dsnow, g_cv_dwater, g_cv_dhours;
+new g_cv_acid, g_cv_acid_every, g_cv_acid_damage;
+new g_spr_acid; // the steam of an acid burn (sprites/steam1.spr), 0 when the game has none
+new Float:g_acid_next[MAXPL];  // when the acid rain burns him next; 0: he is not out in it
 new g_debugged[64];            // the debug values the games were last told with
 new g_msg;
 new g_map[64];
@@ -182,6 +199,11 @@ public plugin_precache()
 {
 	// registered whatever the cvars say, so that every game learns the message at connect
 	g_msg = engfunc(EngFunc_RegUserMsg, "H9Weather", 13);
+	precache_sound(ACID_HISS);
+	if (file_exists("sprites/steam1.spr", true))
+	{
+		g_spr_acid = precache_model("sprites/steam1.spr");
+	}
 }
 
 public plugin_init()
@@ -197,6 +219,9 @@ public plugin_init()
 	g_cv_matchfog = register_cvar("h9_weather_matchfog", "1.0");
 	g_cv_breath   = register_cvar("h9_weather_breath", "1");
 	g_cv_country  = register_cvar("h9_weather_country", "");
+	g_cv_acid       = register_cvar("h9_weather_acid", "0");
+	g_cv_acid_every = register_cvar("h9_weather_acid_interval", "5");
+	g_cv_acid_damage = register_cvar("h9_weather_acid_damage", "1");
 
 	g_cv_debug    = register_cvar("h9_weather_debug", "0");
 	g_cv_dtemp    = register_cvar("h9_weather_debug_temp", "");
@@ -205,7 +230,7 @@ public plugin_init()
 	g_cv_dwater   = register_cvar("h9_weather_debug_water", "");
 	g_cv_dhours   = register_cvar("h9_weather_debug_hours", "0");
 
-	register_srvcmd("h9_weather_set", "cmd_set", -1, "<clear|overcast|fog|drizzle|rain|storm|lightsnow|snow|blizzard|sandstorm|auto> [minutes] - sets the weather by hand");
+	register_srvcmd("h9_weather_set", "cmd_set", -1, "<clear|overcast|fog|drizzle|rain|storm|lightsnow|snow|blizzard|sandstorm|acidrain|auto> [minutes] - sets the weather by hand");
 	register_srvcmd("h9_weather_map", "cmd_map", -1, "<name|auto> [lock] - the weather a map's script asks for");
 	register_srvcmd("h9_weather_info", "cmd_info", -1, "- the place, the season and the weather now");
 
@@ -213,6 +238,7 @@ public plugin_init()
 	g_match = !roleplay_map(g_map) && !equali(g_map, "adv_", 4);
 	read_kept();
 	set_task(TICK, "task_tick", TASK_TICK, _, _, "b");
+	set_task(1.0, "task_acid", TASK_ACID, _, _, "b");
 }
 
 /// The map is read before its triggers go off; where the config turns the weather on later, at the first tick after it.
@@ -249,6 +275,7 @@ bool:roleplay_map(const name[])
 public client_putinserver(id)
 {
 	g_knows[id] = false;
+	g_acid_next[id] = 0.0;
 	if (is_user_bot(id) || is_user_hltv(id))
 	{
 		return;
@@ -341,7 +368,7 @@ between(out[WXO_SIZE], gone)
 /// 1 rain, 2 snow, 3 sand, 0 nothing
 family(kind)
 {
-	return kind == WX_SANDSTORM ? 3 : kind >= WX_SNOWLIGHT ? 2 : kind >= WX_DRIZZLE ? 1 : 0;
+	return kind == WX_ACIDRAIN ? 1 : kind == WX_SANDSTORM ? 3 : kind >= WX_SNOWLIGHT ? 2 : kind >= WX_DRIZZLE ? 1 : 0;
 }
 
 send_state(id, const w[WXO_SIZE], seconds)
@@ -352,10 +379,11 @@ send_state(id, const w[WXO_SIZE], seconds)
 	if (g_mapsound)                        { flags |= FL_MAPSOUND; }
 	if (w[WXO_THUNDER])                    { flags |= FL_THUNDER; }
 	if (get_pcvar_num(g_cv_breath) != 0 && w[WXO_KIND] != WX_SANDSTORM) { flags |= FL_BREATH; }
+	if (w[WXO_KIND] == WX_ACIDRAIN)        { flags |= FL_ACID; }
 	new Float:fog = float(w[WXO_FOG]) * Wx_Clamp(get_pcvar_float(g_match ? g_cv_matchfog : g_cv_fog), 0.0, 2.0);
 
 	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
-	write_byte(w[WXO_KIND]);
+	write_byte(w[WXO_KIND] == WX_ACIDRAIN ? WX_RAIN : w[WXO_KIND]);
 	write_byte(clamp(w[WXO_STRENGTH], 0, 255));
 	write_byte(clamp(w[WXO_COVER], 0, 255));
 	write_byte(clamp(floatround(fog), 0, 255));
@@ -601,6 +629,7 @@ weather_at(when, out[WXO_SIZE])
 			}
 		}
 		Wx_Hold(g_always, out);
+		acid_turn(when, rate, out);
 		new f = family(out[WXO_KIND]);
 		if ((f == 1 && g_no_rain) || (f == 2 && g_no_snow))
 		{
@@ -635,7 +664,7 @@ can_have(out[WXO_SIZE])
 	{
 		kind = WX_RAIN;
 	}
-	if ((kind == WX_RAIN || kind == WX_DRIZZLE) && !(g_can & CAN_RAIN))
+	if ((kind == WX_RAIN || kind == WX_DRIZZLE || kind == WX_ACIDRAIN) && !(g_can & CAN_RAIN))
 	{
 		kind = WX_OVERCAST;
 	}
@@ -655,6 +684,26 @@ can_have(out[WXO_SIZE])
 	{
 		Wx_Make(kind, out);
 	}
+}
+
+/// So many percent of the rain the season brings is acid rain (h9_weather_acid): a stretch of ACID_HOURS minutes is or is not, as a whole.
+acid_turn(when, rate, out[WXO_SIZE])
+{
+	new chance = clamp(get_pcvar_num(g_cv_acid), 0, 100);
+	new kind = out[WXO_KIND];
+	if (chance <= 0 || kind < WX_DRIZZLE || kind > WX_STORM)
+	{
+		return;
+	}
+	new minute = ((when - 1577836800) / 60) * rate / 10;
+	if (Wx_Rand(g_seed, 61, minute / ACID_HOURS) * 100.0 >= float(chance))
+	{
+		return;
+	}
+	out[WXO_KIND] = WX_ACIDRAIN;
+	out[WXO_FOG] = Wx_Byte(Wx_FogOf(WX_ACIDRAIN, float(out[WXO_STRENGTH]) / 255.0, float(out[WXO_COVER]) / 255.0, out[WXO_TEMP]));
+	out[WXO_THUNDER] = 0;
+	out[WXO_TINT] = WX_TINT_ACID;
 }
 
 make_look(look, out[WXO_SIZE])
@@ -750,6 +799,138 @@ public task_triggers()
 	{
 		task_tick();
 	}
+}
+
+/* ---- acid rain ----------------------------------------------------------- */
+
+/// Once a second: whoever stands out in acid rain is burnt now and then.
+public task_acid()
+{
+	new Float:every = get_pcvar_float(g_cv_acid_every);
+	new now[WXO_SIZE];
+	if (g_on)
+	{
+		between(now, get_systime() - g_changed_at);
+	}
+	if (!g_on || every <= 0.0 || now[WXO_KIND] != WX_ACIDRAIN || now[WXO_STRENGTH] < 16)
+	{
+		arrayset(g_acid_next, 0.0, sizeof g_acid_next);
+		return;
+	}
+	new Float:t = get_gametime();
+	for (new id = 1; id <= MaxClients && id < MAXPL; id++)
+	{
+		if (!is_user_alive(id) || !acid_exposed(id))
+		{
+			g_acid_next[id] = 0.0;
+			continue;
+		}
+		if (g_acid_next[id] <= 0.0)
+		{
+			g_acid_next[id] = t + random_float(1.0, 2.5); // he has just stepped out: soon
+			continue;
+		}
+		if (t < g_acid_next[id])
+		{
+			continue;
+		}
+		g_acid_next[id] = t + every * random_float(0.67, 1.33);
+		new Float:damage = Wx_Clamp(get_pcvar_float(g_cv_acid_damage), 0.0, 100.0);
+		if (damage <= 0.0)
+		{
+			continue;
+		}
+		new before = get_user_health(id);
+		emit_sound(id, CHAN_BODY, ACID_HISS, 0.7, ATTN_NORM, 0, PITCH_NORM + random_num(-8, 8));
+		acid_burn_fx(id);
+		ExecuteHamB(Ham_TakeDamage, id, 0, 0, damage, ACID_DMG); // the world's: nobody is credited
+		if (get_pcvar_num(g_cv_debug) != 0)
+		{
+			new name[32];
+			get_user_name(id, name, charsmax(name));
+			log_amx("[WEATHER] acid rain burns %s: health %d -> %d", name, before, is_user_connected(id) ? get_user_health(id) : 0);
+		}
+	}
+}
+
+/// What a burn shows on his body, to everybody who can see him (himself too, in third person): steam rising off him, a short
+/// spray of yellow-green droplets fizzing off the skin, and a faint green light on him for a moment.
+acid_burn_fx(id)
+{
+	new Float:o[3];
+	pev(id, pev_origin, o);
+	new at[3];
+	at[0] = floatround(o[0]);
+	at[1] = floatround(o[1]);
+	at[2] = floatround(o[2]);
+	if (g_spr_acid)
+	{
+		for (new i = 0; i < 2; i++)
+		{
+			message_begin(MSG_PVS, SVC_TEMPENTITY, at);
+			write_byte(TE_SMOKE);
+			write_coord(at[0] + random_num(-10, 10));
+			write_coord(at[1] + random_num(-10, 10));
+			write_coord(at[2] + random_num(-18, 22));
+			write_short(g_spr_acid);
+			write_byte(random_num(3, 5)); // scale, in tenths
+			write_byte(18); // frame rate
+			message_end();
+		}
+	}
+	message_begin(MSG_PVS, SVC_TEMPENTITY, at);
+	write_byte(TE_BLOODSTREAM);
+	write_coord(at[0]);
+	write_coord(at[1]);
+	write_coord(at[2] + random_num(0, 24));
+	write_coord(random_num(-10, 10)); // the way it sprays: mostly up
+	write_coord(random_num(-10, 10));
+	write_coord(18);
+	write_byte(195); // the palette's yellow-green (an alien's blood)
+	write_byte(random_num(35, 60));
+	message_end();
+	message_begin(MSG_PVS, SVC_TEMPENTITY, at);
+	write_byte(TE_DLIGHT);
+	write_coord(at[0]);
+	write_coord(at[1]);
+	write_coord(at[2] + 16);
+	write_byte(7); // radius, in tens of units
+	write_byte(90);
+	write_byte(230);
+	write_byte(70);
+	write_byte(3); // life, in tenths of a second
+	write_byte(40); // decay
+	message_end();
+}
+
+/// Out under the open sky: the line from his eyes straight up ends at the sky, with no roof, door or ship of a brush on the way, and he is not
+/// in water up to the waist.
+bool:acid_exposed(id)
+{
+	new Float:taking;
+	pev(id, pev_takedamage, taking);
+	if (taking <= 0.0 || pev(id, pev_waterlevel) >= 2) // DAMAGE_NO: god mode, a frozen round
+	{
+		return false;
+	}
+	new Float:from[3], Float:ofs[3], Float:to[3], Float:fraction;
+	pev(id, pev_origin, from);
+	pev(id, pev_view_ofs, ofs);
+	from[2] += ofs[2];
+	to[0] = from[0];
+	to[1] = from[1];
+	to[2] = from[2] + 8192.0;
+	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, id, 0);
+	get_tr2(0, TR_flFraction, fraction);
+	if (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_pHit) > 0 || fraction >= 1.0)
+	{
+		return false;
+	}
+	get_tr2(0, TR_vecEndPos, to);
+	to[2] += 8.0;
+	new tex[32];
+	engfunc(EngFunc_TraceTexture, 0, from, to, tex, charsmax(tex));
+	return equali(tex, "sky", 3) != 0;
 }
 
 /// The engine has thrown the map's mstrig_weather away, as it knows no such class; a counter of the same name takes its place.
@@ -1416,7 +1597,7 @@ public cmd_set()
 	new kind = look_named(name);
 	if (kind < 0 && !equali(name, "auto"))
 	{
-		console_print(id, "[WEATHER] clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm or auto;");
+		console_print(id, "[WEATHER] clear, overcast, fog, drizzle, rain, storm, lightsnow, snow, blizzard, sandstorm, acidrain or auto;");
 		console_print(id, "[WEATHER] or fog_black, fog_white, fog_blue, fog_green, fog_red, fog_brown, fog_thick.");
 		return PLUGIN_HANDLED;
 	}
@@ -1488,6 +1669,8 @@ public cmd_info()
 		g_match ? 1 : 0, g_hand, floatround(g_snow * 100.0), floatround(g_wet * 100.0), knowing);
 	console_print(id, "[WEATHER] tint=%d map: wish=%d seconds=%d list=%d triggers=%d always=%d no_rain=%d no_snow=%d no_weather=%d", g_to[WXO_TINT], g_wish,
 		g_wish_until ? max(g_wish_until - get_systime(), 0) : 0, g_list_num, g_trig_num, g_always, g_no_rain ? 1 : 0, g_no_snow ? 1 : 0, g_no_weather ? 1 : 0);
+	console_print(id, "[WEATHER] acid rain: %d%% of the rain, %.0f damage about every %.0f s", clamp(get_pcvar_num(g_cv_acid), 0, 100), get_pcvar_float(g_cv_acid_damage),
+		get_pcvar_float(g_cv_acid_every));
 	new can[64];
 	for (new i = 0; i < sizeof g_can_words; i++)
 	{

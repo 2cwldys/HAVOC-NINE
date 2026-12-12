@@ -1,1 +1,3 @@
 mainmenu_bg.avi
+h9_hive_bg.avi
+h9_hive_fight_bg.avi

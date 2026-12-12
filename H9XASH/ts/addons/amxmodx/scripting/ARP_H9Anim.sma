@@ -10,6 +10,7 @@
 //   MENUS. A window that the client draws (the inventory, the context menu) the client knows itself. A menu of AMX Mod X, drawn as text or as an H9 panel, says nothing about whose it is.
 //   include\ApolloRP_H9Anim.inc, which every Apollo RP plugin has through ApolloRP.inc, calls H9Anim_MenuUp here each time one of them puts a menu up. The menu's two numbers are
 //   kept, and it counts as open for as long as AMX Mod X says the player has that very menu, and no longer than the time it was shown for: an admin's, a vote's or a map chooser's menu never counts.
+//   A menu that takes its place with no gap between (a sub-menu, however its plugin showed it) is the open one from then on: the wrist stays up until no menu is open.
 //
 //   HELD HANDS. A player in handcuffs (ARP_JailMod) or tied with a rope (ARP_Items) raises nothing. Asked of people only, and from ANIM_SETTLE seconds after they join: ARP_JailMod keeps
 //   the cuffs in a class that all bots share and that closes when one of them leaves, and the class of a player who comes back at once may be the one that is just being closed; asking
@@ -128,10 +129,21 @@ public anim_tick()
 		if(!is_user_connected(id))
 			continue
 
-		if(g_Up[id] && ((g_Until[id] && Now >= g_Until[id]) || !player_menu_info(id,Menu,NewMenu,Page) || Menu != g_Menu[id] || NewMenu != g_NewMenu[id]))
+		if(g_Up[id])
 		{
-			g_Up[id] = 0
-			server_cmd("h9_anim menu %d 0",id)
+			new bool:open = player_menu_info(id,Menu,NewMenu,Page) != 0
+			// a menu put up in its place with no gap between (a sub-menu of Apollo RP's, whichever way its plugin showed it) is the one open now: the wrist stays up
+			if(open && (Menu != g_Menu[id] || NewMenu != g_NewMenu[id]) && (Menu > 0 || NewMenu >= 0))
+			{
+				g_Menu[id] = Menu
+				g_NewMenu[id] = NewMenu
+				g_Until[id] = 0.0
+			}
+			else if(!open || (g_Until[id] && Now >= g_Until[id]))
+			{
+				g_Up[id] = 0
+				server_cmd("h9_anim menu %d 0",id)
+			}
 		}
 
 		if(!Hold || Now < g_Joined[id] + ANIM_SETTLE || is_user_bot(id))

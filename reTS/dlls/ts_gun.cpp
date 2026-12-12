@@ -2152,6 +2152,20 @@ void CTSGun::GrenadeFire()
 	m_flGrenadeCook = gpGlobals->time + 5.0f; // gun+0xa0c, written here only and read nowhere
 }
 
+// The throw's aim and force, GrenadeIdle's and the quick throw's (h9_quickthrow.cpp): pitch-shaped, shaped = pitch*(up 1.111 /
+// down 0.888) - 10, into gpGlobals->v_forward; the force (90 - shaped) * 7, capped 750 (aim up = harder throw).
+float TSGrenadeThrowAim(CBasePlayer *pPlayer)
+{
+	Vector ang = pPlayer->pev->v_angle;
+	const float px = ang.x;
+	ang.x = px * ((px < 0.0f) ? (float)(10.0 / 9.0) : (float)(8.0 / 9.0)) - 10.0f;
+	float force = (90.0f - ang.x) * 7.0f;
+	if (force > 750.0f)
+		force = 750.0f;
+	UTIL_MakeVectors(ang);
+	return force;
+}
+
 // @ GrenadeIdle__6CTSGuni @0x74f18 — the cook machine (decompile-exact). Phase 1 (cooked):
 // while ATTACK or ATTACK2 is held (and not forced) keep cooking; on release THROW — pitch-shaped
 // force (90 - shapedPitch)*7 capped 750; overhand (altMode 0) from the eyes at full force with
@@ -2174,15 +2188,7 @@ void CTSGun::GrenadeIdle(int fForce)
 		if ((m_pPlayer->pev->button & (IN_ATTACK | IN_ATTACK2)) && fForce == 0)
 			return; // still cooking
 
-		// pitch-shaped throw force: shaped = pitch*(up 1.111 / down 0.888) - 10;
-		// force = (90 - shaped) * 7, capped 750 (aim up = harder throw).
-		Vector ang = m_pPlayer->pev->v_angle;
-		const float px = ang.x;
-		ang.x = px * ((px < 0.0f) ? (float)(10.0 / 9.0) : (float)(8.0 / 9.0)) - 10.0f;
-		float force = (90.0f - ang.x) * 7.0f;
-		if (force > 750.0f)
-			force = 750.0f;
-		UTIL_MakeVectors(ang);
+		const float force = TSGrenadeThrowAim(m_pPlayer);
 
 		Vector vecSrc, vecVel;
 		if (it.altMode == 0)
@@ -3372,11 +3378,18 @@ static void TSMarkDropKeyGun(CTSWorldGun *pGun, CBasePlayer *pPlayer)
 
 // The weapons that belong to an item of the player's inventory (rets_api.cpp BindWeapons), a bit for each tsweapon_t. The item
 // is what is dropped, traded or lost: the weapon itself never lies on the ground
+// One mask for each owner (rets_api.h RETS_BIND_OWNERS: 0 msscript's gear, 1 AMX Mod X's Apollo RP guns); a weapon is bound while any binds it.
+#define TS_BIND_OWNERS 2 // rets_api.h RETS_BIND_OWNERS
+static unsigned long long s_boundBy[TS_BIND_OWNERS][MAX_PLAYERS + 1];
 static unsigned long long s_boundWeapons[MAX_PLAYERS + 1];
-void TSBindWeapons(int player, unsigned long long weapons)
+void TSBindWeapons(int player, int owner, unsigned long long weapons)
 {
-	if (player >= 1 && player <= MAX_PLAYERS)
-		s_boundWeapons[player] = weapons;
+	if (player < 1 || player > MAX_PLAYERS || owner < 0 || owner >= TS_BIND_OWNERS)
+		return;
+	s_boundBy[owner][player] = weapons;
+	s_boundWeapons[player] = 0;
+	for (int o = 0; o < TS_BIND_OWNERS; o++)
+		s_boundWeapons[player] |= s_boundBy[o][player];
 }
 bool TSWeaponBound(CBasePlayer *pPlayer, int type)
 {

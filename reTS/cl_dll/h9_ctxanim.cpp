@@ -47,6 +47,7 @@ to raise (a gun or a claw for a forearm, h9_ctxanim_pose.h) is left alone too, a
 #include "h9_gestures.h"
 #include "h9_ctxanim.h"
 #include "h9_ctxanim_table.h"
+#include "h9_quickthrow.h" // H9QuickThrow_ArmUp: the key J's grenade in my own view
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -248,6 +249,18 @@ void Mine(int me, float now, float dt)
 	const char* key = gEngfuncs.PhysInfo_ValueForKey(H9CA_KEY);
 	s_key = key != nullptr ? atoi(key) : 0;
 	Hand& h = s_hand[me];
+	// the key J's grenade: my left hand comes up with it and tosses it, on every map and whatever the server shows; my own view only,
+	// nothing told to the server (the others see my model's throw)
+	if (H9QuickThrow_ArmUp() && HasHand(me))
+	{
+		Step(h, H9CA_THROW, dt);
+		return;
+	}
+	if (h.kind == H9CA_THROW)
+	{
+		Step(h, H9CA_NONE, dt);
+		return;
+	}
 	if ((s_key & H9CA_ON) == 0)
 	{
 		s_wanted = false;
@@ -469,9 +482,11 @@ void H9CtxAnim_Frame()
 void H9CtxAnim_View(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float (*model)[4])
 {
 	const int me = Local();
-	if (me == 0 || studiohdr == nullptr || !On(s_cvWrist) || g_iUser1 != 0)
+	if (me == 0 || studiohdr == nullptr || g_iUser1 != 0)
 		return;
 	const Hand& h = s_hand[me];
+	if (h.kind != H9CA_THROW && !On(s_cvWrist)) // the throw's own switch is cl_h9_quickthrow_view (h9_quickthrow.cpp)
+		return;
 	if (h.kind == H9CA_NONE || h.p <= 0.0f)
 		return;
 	const ViewArm& arm = s_viewArms.Get(studiohdr);
@@ -521,8 +536,8 @@ void H9CtxAnim_Player(int entindex, const void* studiohdr, float (*bones)[3][4],
 	if (entindex <= 0 || entindex >= kSlots || studiohdr == nullptr || !On(s_cvGestures))
 		return;
 	const Hand& h = s_hand[entindex];
-	if (h.kind == H9CA_NONE || h.p <= 0.0f || H9Gestures_On(entindex))
-		return;
+	if (h.kind == H9CA_NONE || h.kind == H9CA_THROW || h.p <= 0.0f || H9Gestures_On(entindex))
+		return; // the throw is my view's alone: my model throws as TS throws (the server's TSA_GRENADE)
 	const PlayerArm& arm = s_playerArms.Get(studiohdr);
 	const Kind& k = kKinds[h.kind];
 	const float q = Ease(h.p);

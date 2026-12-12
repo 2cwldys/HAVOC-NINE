@@ -16,6 +16,7 @@ const int SLOTS = 8;    // the most characters a player can have; the server say
 const int CLASSES = 3;  // Heavy, Recon, Engineer (the server names them)
 const int NAME_LETTERS = 31; // letters a name may have (Classic's name box: m_MaxLetters 32 with its end)
 const int GENDERS = 2;  // a new character: a man, a woman (msscript's gender_e 0 and 1)
+const int LOOKS = 4;    // or, while the server takes a base look (Model::flags 8), a man in either of his two looks and a woman in either of hers
 
 // One slot as the server sent it (MSChar op 1)
 struct SlotInfo
@@ -39,14 +40,14 @@ enum PageId
 {
 	PAGE_SLOTS = 0,   // the player's characters and empty slots
 	PAGE_RECLASS = 1, // the class of the loaded character, made before classes
-	PAGE_NEW = 2,     // a new character in a slot: its name, and a man or a woman (or its class, while the server has classes)
+	PAGE_NEW = 2,     // a new character in a slot: its name, and a man or a woman, each in one of two looks while the server takes them (or its class, while the server has classes)
 };
 
 struct Model
 {
 	bool open;
 	int page;
-	int flags; // 1: the player has a character now, 4: a new character picks a class
+	int flags; // 1: the player has a character now, 4: a new character picks a class, 8: a new character picks a base look
 	int slot;  // the slot of PAGE_NEW and PAGE_RECLASS
 	int count; // the slots the player has
 	char map[32];
@@ -69,6 +70,7 @@ struct Ui
 	int selClass; // PAGE_NEW and PAGE_RECLASS: the class picked, -1 none
 	int selSlot;  // PAGE_SLOTS: the character picked, -1 none
 	int gender;   // PAGE_NEW: the one picked, 0 a man, 1 a woman
+	int look;     // and the base look picked, 0 the gender's first, 1 its second
 	bool shift;
 	char pending[160]; // a command sent once the chosen figure has played its animation
 	float pendingAt;
@@ -83,6 +85,7 @@ struct Ui
 		selClass = -1;
 		selSlot = -1;
 		gender = 0;
+		look = 0;
 		pending[0] = 0;
 		pendingAt = 0;
 		chosen = -1;
@@ -116,13 +119,27 @@ inline bool ClassPage(const Model& md)
 {
 	return md.page == PAGE_RECLASS || (md.page == PAGE_NEW && (md.flags & 4) != 0);
 }
+// Whether a new character's page shows the four plain looks (the server takes a base look) rather than the two genders
+inline bool LookPage(const Model& md)
+{
+	return md.page == PAGE_NEW && !ClassPage(md) && (md.flags & 8) != 0;
+}
 inline int Columns(const Model& md)
 {
-	return md.page == PAGE_SLOTS ? md.count : (ClassPage(md) ? CLASSES : GENDERS);
+	return md.page == PAGE_SLOTS ? md.count : (ClassPage(md) ? CLASSES : (LookPage(md) ? LOOKS : GENDERS));
 }
 inline int Selected(const Model& md, const Ui& ui)
 {
-	return md.page == PAGE_SLOTS ? ui.selSlot : (ClassPage(md) ? ui.selClass : ui.gender);
+	return md.page == PAGE_SLOTS ? ui.selSlot : (ClassPage(md) ? ui.selClass : (LookPage(md) ? ui.gender * 2 + ui.look : ui.gender));
+}
+// A column of the gender page: its gender and its base look
+inline int ColumnGender(const Model& md, int i)
+{
+	return LookPage(md) ? i / 2 : i;
+}
+inline int ColumnLook(const Model& md, int i)
+{
+	return LookPage(md) ? i % 2 : 0;
 }
 // Whether the picked slot can be played, and whether it can be deleted (never the character in play, here or elsewhere)
 inline bool CanPlay(const Model& md, int i)
@@ -133,10 +150,21 @@ inline bool CanDelete(const Model& md, int i)
 {
 	return i >= 0 && i < md.count && md.slots[i].state != 0 && (md.slots[i].flags & (1 | 4)) == 0;
 }
-// The player model a new character starts in (msscript's MSClass_PlainModel)
+// The player model a new character starts in, by gender and base look (msscript's MSClass_PlainModel)
+inline const char* PlainModel(int gender, int look)
+{
+	static const char* const m[2][2] = {{"proletarian_healthy", "proletarian"}, {"prole_fem", "prole_bfem"}};
+	return m[gender == 1 ? 1 : 0][look == 1 ? 1 : 0];
+}
 inline const char* GenderModel(int gender)
 {
-	return gender == 1 ? "prole_fem" : "proletarian_healthy";
+	return PlainModel(gender, 0);
+}
+// A base look's line under its figure
+inline const char* LookName(int gender, int look)
+{
+	static const char* const n[2][2] = {{"Healthy", "Plain"}, {"Plain", "Blonde"}};
+	return n[gender == 1 ? 1 : 0][look == 1 ? 1 : 0];
 }
 
 // A character is in play: it can leave the world
@@ -356,12 +384,15 @@ inline void CmdLoad(char* out, int size, int slot)
 {
 	snprintf(out, size, "ms_charsel load %d", slot + 1);
 }
-// cls: -1 while the server has no classes
-inline void CmdNew(char* out, int size, int slot, int cls, int gender, const char* name)
+// cls: -1 while the server has no classes; look: the base look, -1 for a server that takes none
+inline void CmdNew(char* out, int size, int slot, int cls, int gender, const char* name, int look = -1)
 {
 	char clean[32];
 	CleanName(name, clean, sizeof(clean));
-	snprintf(out, size, "ms_charsel new %d %d %d \"%s\"", slot + 1, cls, gender, clean);
+	if (look >= 0)
+		snprintf(out, size, "ms_charsel new %d %d %d \"%s\" %d", slot + 1, cls, gender, clean, look == 1 ? 1 : 0);
+	else
+		snprintf(out, size, "ms_charsel new %d %d %d \"%s\"", slot + 1, cls, gender, clean);
 }
 inline void CmdClass(char* out, int size, int cls)
 {

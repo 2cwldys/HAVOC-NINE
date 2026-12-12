@@ -32,6 +32,15 @@
 #include <amxmisc>
 #include <fakemeta>
 
+// H9: pev() with two arguments gives a float field cut to a whole number (fakemeta pev.cpp: return (cell)rets.f), which Float: then reads
+// as a tiny float (300 health became 4e-43): a float field is read by reference here
+stock Float:pev_f(ent, field)
+{
+	new Float:v;
+	pev(ent, field, v);
+	return v;
+}
+
 /*
  * tsfun, DECLARED BY HAND RATHER THAN INCLUDED.
  *
@@ -566,7 +575,7 @@ public cmd_obs(id, level, cid)
 	plog("Target: '%s' (index %d), follow target index %d", tname, target, follow);
 	// pev() returns an untagged cell, so reading a FLOAT entvar needs an explicit
 	// Float: tag override -- without it the assignment is a tag mismatch.
-	new Float:td_before = Float:pev(target, pev_takedamage);
+	new Float:td_before = pev_f(target, pev_takedamage);
 	plog("BEFORE: iuser1=%d iuser2=%d solid=%d movetype=%d effects=%d takedamage=%f",
 		pev(target, pev_iuser1), pev(target, pev_iuser2),
 		pev(target, pev_solid), pev(target, pev_movetype),
@@ -607,7 +616,7 @@ probe_save_state(target)
 	g_save_solid[target]      = pev(target, pev_solid);
 	g_save_movetype[target]   = pev(target, pev_movetype);
 	g_save_effects[target]    = pev(target, pev_effects);
-	g_save_takedamage[target] = Float:pev(target, pev_takedamage);
+	g_save_takedamage[target] = pev_f(target, pev_takedamage);
 
 	// Team too. Observer mode makes TS reassign the player to spectator, so without
 	// this a test leaves you on the wrong team with nothing recorded to go back to.

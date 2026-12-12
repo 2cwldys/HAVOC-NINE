@@ -122,25 +122,29 @@ Water Bottle|118
 7.62x25mm Ammo|119
 Plasma Cells Ammo|120
 Red Energy Cells Ammo|121
-Beretta 92F|122
-Bypass Tool|123
-Can of Beer|124
-Canteen of Rotgut|125
-Combat Machete|126
-Field Medkit|127
-Heavy Ammo|128
-Light Plate Carrier|129
-Mech Rocket|130
-Primary Ammo|131
-Ration Bar|132
-Shock Baton|133
-Special Ammo|134
-Stim Injector|135
-Thermal Shield Cell|136
-Trauma Kit|137
-Mech|138
-Mech (Republic)|139
-Mech (Insurrection)|140
+Electronic Lockpick|122
+Cloning Insurance|123
+Space Suit|124
+Oxygen Tank|125
+Beretta 92F|126
+Bypass Tool|127
+Can of Beer|128
+Canteen of Rotgut|129
+Combat Machete|130
+Field Medkit|131
+Heavy Ammo|132
+Light Plate Carrier|133
+Mech Rocket|134
+Primary Ammo|135
+Ration Bar|136
+Shock Baton|137
+Special Ammo|138
+Stim Injector|139
+Thermal Shield Cell|140
+Trauma Kit|141
+Mech|142
+Mech (Republic)|143
+Mech (Insurrection)|144
 PPSH-41|92
 PPSh41|92
 PPSH41|92

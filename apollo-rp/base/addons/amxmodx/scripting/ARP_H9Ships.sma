@@ -4,6 +4,7 @@
 #include <fakemeta>
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Vacuum>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Wanted>
 #include <ApolloRP_VGui>
@@ -82,6 +83,7 @@
 #define DOES_SELL 1
 #define DOES_DOCK 2
 #define DOES_FUEL 4
+#define DOES_SUIT 8          // space suits and oxygen tanks (ARP_Uniforms' items)
 
 enum
 {
@@ -477,7 +479,9 @@ enum
 	A_RANDOM_YES,
 	A_OVER_DOWN,
 	A_OVER_DOWN_YES,
-	A_FAR_STASH
+	A_FAR_STASH,
+	A_SUIT_SHOP,
+	A_SUIT_BUY
 }
 
 enum
@@ -1180,6 +1184,35 @@ pickup_tell(i,const who[],const where[])
 	}
 }
 
+// whether he pilots a mech (ARP_H9Mech's H9Mech_Piloting; false without that plugin)
+bool:mech_piloting(id)
+{
+	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	return callfunc_end() == 1
+}
+
+// what keeps a ship from leaving with a mech (ARP_H9Mech) aboard: 1 a pilot in his mech (who), 2 a mech standing in it, 0 none
+mech_aboard(const Float:lo[3],const Float:hi[3],&who)
+{
+	who = 0
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_alive(id) && inside(id,lo,hi) && mech_piloting(id))
+		{
+			who = id
+			return 1
+		}
+	new ent = -1,Float:o[3]
+	while((ent = engfunc(EngFunc_FindEntityByString,ent,"classname","arp_h9_mech")) > 0)
+	{
+		pev(ent,pev_origin,o)
+		if(o[0] >= lo[0] && o[0] <= hi[0] && o[1] >= lo[1] && o[1] <= hi[1] && o[2] >= lo[2] && o[2] <= hi[2])
+			return 2
+	}
+	return 0
+}
+
 bool:inside(id,const Float:lo[3],const Float:hi[3])
 {
 	new Float:a[3],Float:b[3]
@@ -1521,6 +1554,8 @@ ports_load()
 				g_PDoes[p] |= DOES_DOCK
 			if(in_list(value,"fuel"))
 				g_PDoes[p] |= DOES_FUEL
+			if(in_list(value,"suit"))
+				g_PDoes[p] |= DOES_SUIT
 		}
 		else if(equali(key,"kinds"))
 			copy(g_PKinds[p],charsmax(g_PKinds[]),value)
@@ -2443,6 +2478,8 @@ menu_act(id,act,arg)
 		case A_SCUTTLE: do_scuttle_ask(id)
 		case A_FUEL_SHOP: menu_fuel(id)
 		case A_FUEL: do_fuel(id,arg)
+		case A_SUIT_SHOP: menu_suit(id)
+		case A_SUIT_BUY: do_suit(id,arg)
 		case A_TANK: do_tank(id,arg)
 		case A_BOX: menu_box(id)
 		case A_BOX_TAKE: list_open(id,L_TAKE)
@@ -2562,7 +2599,7 @@ public _Port(id,ent)
 menu_port(id)
 {
 	new p = g_MPort[id]
-	if(!at_port(id,DOES_SELL | DOES_DOCK | DOES_FUEL))
+	if(!at_port(id,DOES_SELL | DOES_DOCK | DOES_FUEL | DOES_SUIT))
 		return
 
 	menu_begin(id,g_PName[p])
@@ -2581,6 +2618,8 @@ menu_port(id)
 		menu_row(id,A_SHIPS,0,"My ships")
 	if(g_PDoes[p] & DOES_FUEL)
 		menu_row(id,A_FUEL_SHOP,0,"Buy ship fuel")
+	if((g_PDoes[p] & DOES_SUIT) && suit_item(0))
+		menu_row(id,A_SUIT_SHOP,0,"Buy a space suit or oxygen")
 	if((g_PDoes[p] & DOES_DOCK) && law_on())
 	{
 		if(g_Trans && ARP_GetUserItemNum(id,g_Trans) > 0)
@@ -2821,13 +2860,13 @@ list_page(id)
 				new d[DEST]
 				ArrayGetArray(g_Dests,what,d)
 				new bool:full = !d[D_ADV] && dest_bay(d,sh[S_KIND]) < 1
-				menu_row(id,full ? A_NONE : A_PICK,what,"%s%s",d[D_TITLE],full ? "  every bay is taken" : "")
+				menu_row(id,full ? A_NONE : A_PICK,what,"%s%s%s",d[D_TITLE],h9_vacuum_map(d[D_MAP]) ? " (vacuum)" : "",full ? "  every bay is taken" : "")
 			}
 			case L_NET:
 			{
 				new p[NETPORT]
 				ArrayGetArray(g_Net[id],what,p)
-				menu_row(id,A_PICK,what,"%s  %s  %d/%d%s",p[N_NAME],p[N_MAP],p[N_HUMANS],p[N_MAX],p[N_FREE] > 0 ? "" : p[N_FREE] ? "  orbit only" : "  bays full, orbit only")
+				menu_row(id,A_PICK,what,"%s  %s%s  %d/%d%s",p[N_NAME],p[N_MAP],h9_vacuum_map(p[N_MAP]) ? " (vacuum)" : "",p[N_HUMANS],p[N_MAX],p[N_FREE] > 0 ? "" : p[N_FREE] ? "  orbit only" : "  bays full, orbit only")
 			}
 			case L_SPACE:
 			{
@@ -4745,6 +4784,82 @@ do_fuel(id,count)
 
 	say(id,"You bought %d canister%s of ship fuel for $%d.",count,count == 1 ? "" : "s",count * price)
 	menu_fuel(id)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- space suits and oxygen
+//
+// A port with "suit" in its does line (the Dock Master of h9_tsrp_hive) sells ARP_Uniforms' Space Suit and Oxygen Tank, while arp_h9_spacesuit is 1. The prices are
+// arp_h9_spacesuit_price and arp_h9_oxygen_tank_price (ARP_Uniforms' cvars, docs\ARP_UNIFORMS.txt, 12).
+
+new const g_TankCounts[] = {1,5}
+
+// the item: 0 the Space Suit, 1 the Oxygen Tank; 0 when ARP_Uniforms has none or suits are off
+suit_item(which)
+{
+	if(get_cvar_num("arp_h9_spacesuit") < 1 || is_plugin_loaded("ARP_Uniforms.amxx",true) < 0 || callfunc_begin("H9_SpaceItem","ARP_Uniforms.amxx") != 1)
+		return 0
+
+	callfunc_push_int(which)
+
+	return callfunc_end()
+}
+
+suit_price(which)
+	return clamp(get_cvar_num(which ? "arp_h9_oxygen_tank_price" : "arp_h9_spacesuit_price"),0,1000000)
+
+menu_suit(id)
+{
+	if(!at_port(id,DOES_SUIT) || !suit_item(0))
+		return
+
+	new tank = suit_item(1),price = suit_price(1)
+	menu_begin(id,"Space suits")
+	menu_line("A space suit keeps you alive where there is no air.")
+	if(tank)
+		menu_line("Its air runs out: an oxygen tank fills it again.")
+	menu_gap()
+	menu_row(id,A_SUIT_BUY,0,"Space Suit  $%d",suit_price(0))
+	if(tank)
+		for(new c;c < sizeof(g_TankCounts);c++)
+			menu_row(id,A_SUIT_BUY,g_TankCounts[c],"%d oxygen tank%s  $%d",g_TankCounts[c],g_TankCounts[c] == 1 ? "" : "s",g_TankCounts[c] * price)
+	menu_row(id,A_PORT,0,"Back")
+	menu_show(id,"arpship.suit","Space suits")
+}
+
+// count 0: a space suit; else that many oxygen tanks
+do_suit(id,count)
+{
+	if(!at_port(id,DOES_SUIT) || count < 0 || count > 5)
+		return
+
+	new item = suit_item(count ? 1 : 0),n = count ? count : 1,cost = n * suit_price(count ? 1 : 0),bank,wallet
+	if(!item)
+		return
+	if(!can_pay(id,cost,bank,wallet))
+	{
+		say(id,"That costs $%d. You do not have the money.",cost)
+		return
+	}
+	if(ARP_InvRoom(id,item,n) < n)
+	{
+		say(id,"Your inventory has no room for %s.",count ? "them" : "a space suit")
+		return
+	}
+
+	new have = ARP_GetUserItemNum(id,item)
+	st_begin()
+	st_item(id,item,have + n)
+	st_money(id,bank,wallet)
+	st_commit()
+	set_money(id,bank,wallet)
+	ARP_SetUserItemNum(id,item,have + n)
+	central_soon(id)
+
+	if(count)
+		say(id,"You bought %d oxygen tank%s for $%d. Use one from your items to fill your suit's air.",n,n == 1 ? "" : "s",cost)
+	else
+		say(id,"You bought a space suit for $%d. Use it from your items to put it on.",cost)
+	menu_suit(id)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- smugglers and the police
@@ -7238,7 +7353,8 @@ public H9Adv_Begin(id)
 
 public H9Adv_Add(id,const address[],const name[],const map[],const n[])
 {
-	if(id < 1 || id > MAX_PLAYERS || !g_RAsk[id] || !address[0])
+	// Join random never sends anyone to a vacuum map (include\ApolloRP_H9Vacuum.inc)
+	if(id < 1 || id > MAX_PLAYERS || !g_RAsk[id] || !address[0] || h9_vacuum_map(map))
 		return
 	new line[112]
 	formatex(line,charsmax(line),"%s|%s|%s",address,name[0] ? name : address,map)
@@ -7394,7 +7510,7 @@ random_local(id)
 	for(new k,num = ArraySize(g_Dests);k < num && n < sizeof pick;k++)
 	{
 		ArrayGetArray(g_Dests,k,d)
-		if(d[D_ADV])
+		if(d[D_ADV] && !h9_vacuum_map(d[D_MAP]))
 			pick[n++] = k
 	}
 	if(!n || !travel_on())
@@ -8215,6 +8331,16 @@ trip_leave(now)
 	if(!here || !pilot || !is_user_alive(pilot) || !inside(pilot,lo,hi))
 	{
 		trip_off(here ? "The pilot has left the ship. %s stays." : "%s cannot leave now.")
+		return
+	}
+	// a mech travels with nobody: the ship stays while one is aboard, piloted or standing, and its pilot is told to have them packed
+	new mechWho,mech = mech_aboard(lo,hi,mechWho)
+	if(mech)
+	{
+		trip_off("A mech is aboard. %s stays.")
+		say(pilot,"A mech is aboard: tell your crew to climb out of their mechs and stash them, then take off again.")
+		if(mechWho && mechWho != pilot)
+			say(mechWho,"The ship does not take off with a mech aboard. Climb out and pack your mech.")
 		return
 	}
 

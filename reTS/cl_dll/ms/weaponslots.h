@@ -4,7 +4,8 @@
 // weaponslots_calc.h.
 //
 // The server (msscript's equip.cpp) sends the plugin-registered user message MSSlots only to a game that says it reads it in the
-// userinfo key _msslots (the protocol, 1): an unknown user message drops a TS client.
+// userinfo key _msslots (the protocol, 2: op 3 of the same message is the rarity sheen's, h9_sheen.h): an unknown user message drops a
+// TS client.
 #pragma once
 
 // From the weapon bar's Init: hooks MSSlots, registers _msslots.
@@ -14,4 +15,7 @@ void MSSlots_VidInit();
 // The bar's column and row for weapon t, given TS's own.
 int MSSlots_Column(int t, int tsColumn);
 int MSSlots_Row(int t, int tsRow);
+// The name of the item in the hands when weapon t is what it is held as (the Combat Machete held as TS's katana), else nullptr: the
+// weapon box names it (ts_ammo.cpp). The server says it in MSSlots op 4, to a game with _msslots 3 or more.
+const char* MSSlots_HeldName(int t);
 // ---- end MS weapon slots -----------------------------------------------------------------------------------------------------------

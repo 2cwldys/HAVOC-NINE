@@ -1,0 +1,52 @@
+// HAVOC 9: the SKELETON MUTANT: what the hive left of a tall miner; it claws, and half the time it falls as if dead and gets up
+// again a few seconds later, once. Classic's skeleton (skeleton_base, as the Robot Grunt is) on Classic's tall skeleton
+// model (skeleton3), painted for the hive.
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts a1dbaff3; which one: scripts-classic/README.txt). Classic's numbers: "was X".
+{
+	const SKEL_MODEL msscript/monsters/skeleton_mutant.mdl
+	precache SKEL_MODEL
+	const SKEL_HP 450 //was the skeleton's 40-90: a tall one
+	const SKEL_WIDTH 32
+	const SKEL_HEIGHT 96 //was 80: the tall model
+	const SKEL_ATTACK_RANGE 72 //was 64
+	const SKEL_ATTACK_HITRANGE 130 //was 127
+	const ATTACK_HITCHANCE 80%
+	const ATTACK_DAMAGE_LOW 12.0
+	const ATTACK_DAMAGE_HIGH 20.0
+	setvard NPC_GIVE_EXP 130
+	const SKEL_RESPAWN_CHANCE 50%
+	const SKEL_RESPAWN_LIVES 1
+
+	setvard DROP_GOLD $rand(0,1)
+	setvard DROP_GOLD_MIN 5
+	setvard DROP_GOLD_MAX 15
+
+	setvard HEAR_RANGE_MAX 2500 //was 1024
+	setvard NPC_SIGHT_RANGE 2000 //Classic's Look stops at 1024
+	setvard HEAR_RANGE_PLAYER 2000 //was 800
+	setvard H9V_SKIN_BASE 0
+}
+
+#include monsters/skeleton_base
+
+{
+	eventname skeleton_spawn
+
+	name a|Skeleton Mutant
+	roam 1
+	hearingsensitivity 8 //was 4
+}
+
+// after skeleton_base's npc_spawn, which makes it undead
+{ npc_spawn
+	race demon //every mutant is of one kind, so they do not fight each other
+}
+
+// after skeleton_base's skeleton_attribs (pierce 0.5): every gun is pierce here
+{ npc_post_spawn
+	if !SLEEPER
+	setanim.framerate 1.2
+	takedmg pierce 1.0 //was 0.5
+	takedmg slash 1.0 //was 0.7
+	race demon
+}

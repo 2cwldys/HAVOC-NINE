@@ -1,0 +1,57 @@
+// HAVOC 9: the EMBER RAVENOUS MUTANT: the Ravenous Mutant in charred bone; its claws burn, and it throws balls of fire.
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts a1dbaff3; which one: scripts-classic/README.txt). Classic's numbers: "was X".
+#scope server
+{
+	const USES_PROJECTILE 1
+	const PROJECTILE_SCRIPT proj_fire_ball
+	const FREQ_PROJECTILE $randf(5.0,10.0)
+	const DMG_PROJECTILE 16 //was 400
+	const PROJECTILE_SPEED 400
+	const SOUND_PROJECTILE magic/fireball_strike.wav
+
+	const DMG_CLAW_EFFECT effects/dot_fire
+	const DMG_CLAW_EFFECT_DUR 5.0
+	const DMG_CLAW_EFFECT_DOT 3 //was 100
+
+	const CLAWFX_COLOR (255,64,0)
+	
+	const MONSTER_MODEL msscript/monsters/ember_ravenous_mutant.mdl
+
+	const SOUND_ALERT1 monsters/undeadz/c_skeltwar_bat1.wav
+	const SOUND_ALERT2 monsters/undeadz/c_skeltwar_bat1.wav
+}
+
+#include monsters/ravenous_mutant
+
+// after the Ravenous Mutant's own
+{
+	setvard NPC_GIVE_EXP 200 //was 600
+}
+
+{ [override] skele_spawn
+	name a|Ember Ravenous Mutant
+	setmodelbody 0 0
+	setmodel MONSTER_MODEL
+	hp 700 //was 4000
+	width 32
+	height 72
+	race demon //was undead: every mutant is of one kind, so they do not fight each other
+	blood none
+	takedmg fire 0.0
+	takedmg poison 0.0
+	takedmg blunt 1.5
+	takedmg slash 1.0
+	takedmg pierce 0.75
+	takedmg lightning 0.5
+	takedmg cold 1.0
+	takedmg holy 2.0
+	roam 1
+	hearingsensitivity 4
+	setvard HEAR_RANGE_MAX 2500 //was 1024
+	setvard NPC_SIGHT_RANGE 2000 //Classic's Look stops at 1024
+	setvard HEAR_RANGE_PLAYER 2000 //was 800
+}
+
+{ npc_adjust_projectile
+	callexternal ent_lastprojectile lighten DMG_CLAW_EFFECT_DOT 0.0
+}

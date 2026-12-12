@@ -1,0 +1,12 @@
+// HAVOC 9: the ALPHA PALE RAVENOUS MUTANT: the Pale Ravenous Mutant (pale_ravenous_mutant), the strongest of its kind: far tougher, its blows 40% harder and burning with fire and acid by turns (monsters/mutant_variant_alpha).
+// Its model's skin 3 is its own paint (models/monsters/pale_ravenous_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "an|Alpha Pale Ravenous Mutant"
+	const H9V_HP 1430
+	const H9V_EXP 470
+	const H9V_SKIN 3
+}
+
+#include monsters/pale_ravenous_mutant
+#include monsters/mutant_variant_alpha

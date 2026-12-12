@@ -13,12 +13,37 @@ void MSHost_Bind(edict_t *pEdict, CBaseEntity *pEnt);
 CBaseEntity *MSHost_Unbind(edict_t *pEdict);
 
 // The monsters Classic precaches at a map's start (its ms_dynamicnpc cvar, here with TS's first five and the
-// twelve mutants as the default): a monster can only be spawned later if its models and sounds were precached then
+// mutants as the default): a monster can only be spawned later if its models and sounds were precached then. The hive's
+// monsters after the first twelve mutants come in four kinds each, the plain one and its toxic, acid and alpha ones, all on
+// one model (lurkers.cpp, s_Kinds)
 #define MSHOST_MONSTERS "monsters/skeleton;monsters/giantrat;monsters/spider;monsters/bat;monsters/zombie;" MSHOST_MUTANTS
 #define MSHOST_MUTANTS \
 	"monsters/stealth_mutant;monsters/stealth_mutant_toxic;monsters/crawler_mutant;monsters/crawler_mutant_toxic;" \
 	"monsters/leaper_mutant;monsters/shambler_mutant;monsters/burner_mutant;monsters/revenant_mutant;" \
-	"monsters/brute_mutant;monsters/brute_mutant_toxic;monsters/ravager_mutant_acid;monsters/ravager_mutant_alpha;"
+	"monsters/brute_mutant;monsters/brute_mutant_toxic;monsters/ravager_mutant_acid;monsters/ravager_mutant_alpha;" \
+	"monsters/ant_mutant;monsters/ant_mutant_toxic;monsters/ant_mutant_acid;monsters/ant_mutant_alpha;" \
+	"monsters/soldier_ant_mutant;monsters/soldier_ant_mutant_toxic;monsters/soldier_ant_mutant_acid;monsters/soldier_ant_mutant_alpha;" \
+	"monsters/beak_mutant;monsters/beak_mutant_toxic;monsters/beak_mutant_acid;monsters/beak_mutant_alpha;" \
+	"monsters/chumtoad_mutant;monsters/chumtoad_mutant_toxic;monsters/chumtoad_mutant_acid;monsters/chumtoad_mutant_alpha;" \
+	"monsters/demonwing_mutant;monsters/demonwing_mutant_toxic;monsters/demonwing_mutant_acid;monsters/demonwing_mutant_alpha;" \
+	"monsters/big_demonwing_mutant;monsters/big_demonwing_mutant_toxic;monsters/big_demonwing_mutant_acid;" \
+	"monsters/big_demonwing_mutant_alpha;" \
+	"monsters/huge_demonwing_mutant;monsters/huge_demonwing_mutant_toxic;monsters/huge_demonwing_mutant_acid;" \
+	"monsters/huge_demonwing_mutant_alpha;" \
+	"monsters/fire_demonwing_mutant;monsters/fire_demonwing_mutant_toxic;monsters/fire_demonwing_mutant_acid;" \
+	"monsters/fire_demonwing_mutant_alpha;" \
+	"monsters/hunter_mutant;monsters/hunter_mutant_toxic;monsters/hunter_mutant_acid;monsters/hunter_mutant_alpha;" \
+	"monsters/horror_mutant;monsters/horror_mutant_toxic;monsters/horror_mutant_acid;monsters/horror_mutant_alpha;" \
+	"monsters/ravenous_mutant;monsters/ravenous_mutant_toxic;monsters/ravenous_mutant_acid;monsters/ravenous_mutant_alpha;" \
+	"monsters/ember_ravenous_mutant;monsters/ember_ravenous_mutant_toxic;monsters/ember_ravenous_mutant_acid;" \
+	"monsters/ember_ravenous_mutant_alpha;" \
+	"monsters/pale_ravenous_mutant;monsters/pale_ravenous_mutant_toxic;monsters/pale_ravenous_mutant_acid;" \
+	"monsters/pale_ravenous_mutant_alpha;" \
+	"monsters/skeleton_mutant;monsters/skeleton_mutant_toxic;monsters/skeleton_mutant_acid;monsters/skeleton_mutant_alpha;" \
+	"monsters/great_shambler_mutant;monsters/great_shambler_mutant_toxic;monsters/great_shambler_mutant_acid;" \
+	"monsters/great_shambler_mutant_alpha;" \
+	"monsters/tube_mutant;monsters/tube_mutant_toxic;monsters/tube_mutant_acid;monsters/tube_mutant_alpha;" \
+	"monsters/huge_mutant;monsters/huge_mutant_toxic;monsters/huge_mutant_acid;monsters/huge_mutant_alpha;"
 
 static bool s_MapStarted;
 static msmode_e s_Mode = MSMODE_OFF;
@@ -82,7 +107,8 @@ static bool DecideLurkers(const char *pszMap)
 bool MSHost_Lurkers() { return s_Lurkers; }
 bool MSHost_OutOfPlay(entvars_t *pev)
 {
-	return FBitSet(pev->flags, FL_CLIENT) && (pev->iuser1 || FBitSet(pev->flags, FL_SPECTATOR) || (FBitSet(pev->effects, EF_NODRAW) && pev->takedamage == DAMAGE_NO));
+	return FBitSet(pev->flags, FL_CLIENT) && (pev->iuser1 || FBitSet(pev->flags, FL_SPECTATOR) || pev->movetype == MOVETYPE_NOCLIP ||
+										 (FBitSet(pev->effects, EF_NODRAW) && pev->takedamage == DAMAGE_NO));
 }
 const char *MSHost_ModeName()
 {

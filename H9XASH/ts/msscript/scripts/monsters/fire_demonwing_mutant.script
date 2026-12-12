@@ -1,0 +1,21 @@
+// HAVOC 9: the FIRE DEMONWING MUTANT: the largest, slow to kill; it spits balls of fire instead of poison, and its claws burn.
+// The Demonwing Mutant's script with its own constants (they stand before the #include, so they win).
+// Adapted from a script of Master Sword: Classic (MSRevive/MSCScripts a1dbaff3; which one: scripts-classic/README.txt). Classic's numbers: "was X".
+#scope server
+{
+	const MONSTER_NAME "a|Fire Demonwing Mutant"
+	const MONSTER_HP 1100 //was 3000
+	const MONSTER_EXP 350 //was 600
+	const MONSTER_MODEL msscript/monsters/fire_demonwing_mutant.mdl
+	const MONSTER_SCALE 1.0
+	const DW_WIDTH 72
+	const DW_HEIGHT 72
+	const ANIM_IDLE_HOVER Hover_slow
+	const DMG_CLAW $rand(20,30) //was 200
+	const DMG_SPIT 18 //was 50
+	const SPIT_PROJECTILE proj_fire_ball //the Burner Mutant's
+	const DOT_EFFECT effects/dot_fire
+	const SOUND_SPIT magic/fireball_strike.wav
+}
+
+#include monsters/demonwing_mutant

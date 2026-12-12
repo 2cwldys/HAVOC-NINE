@@ -7,7 +7,9 @@
 //   msscript_central_slot <player> <slot> <level> <gender> "<name>" "<title>" "<map>" "<in play on>" "<worn>" "<held>" ["<look>"]
 //                                                             look: the player model it wore (character.h, the part's "look " line), "" or left out when not known
 //   msscript_central_show <player>                            that was all: the character window opens
-//   msscript_central_load <player> <slot> <token> <gender> <gold> "<name>"
+//   msscript_central_load <player> <slot> <token> <gender> <gold> "<name>" [<base>]
+//                                                             base: the base look the database keeps (0 or 1, classes.h MSClass_PlainModel); left
+//                                                             out, the part's own (none: 0)
 //                                                             the character claimed, its part in msscript/central/p<player>.in; the answer is in
 //                                                             msscript_central_got: 1 loaded, 2 new to the adventure, 0 could not be read, -1 nothing done
 //   msscript_central_save <player>                            its part to msscript/central/p<player>.txt. One who has just left had it written as they left
@@ -75,6 +77,7 @@ static void Cmd_Slot()
 	Info.Exists = Info.Readable = true;
 	Info.Level = atoi(CMD_ARGV(3));
 	Info.Gender = atoi(CMD_ARGV(4)) == 1 ? GENDER_FEMALE : GENDER_MALE;
+	Info.Base = 0; // the list has no base look: a character with no kept look shows its gender's first
 	Info.Class = MSCLASS_NONE;
 	Info.Name = CMD_ARGV(5);
 	Info.Title = CMD_ARGV(6);
@@ -110,7 +113,8 @@ static void Cmd_Load()
 	char szToken[40], szName[32]; // the arguments do not outlive another command
 	Copy(szToken, sizeof(szToken), CMD_ARGV(3));
 	Copy(szName, sizeof(szName), CMD_ARGV(6));
-	int Got = MSChar_CentralLoad(pPlayer, Slot, szToken, szName, atoi(CMD_ARGV(4)), atoi(CMD_ARGV(5)));
+	int Base = CMD_ARGC() > 7 && CMD_ARGV(7)[0] ? atoi(CMD_ARGV(7)) : -1;
+	int Got = MSChar_CentralLoad(pPlayer, Slot, szToken, szName, atoi(CMD_ARGV(4)), atoi(CMD_ARGV(5)), Base == 0 || Base == 1 ? Base : -1);
 	CVAR_SET_FLOAT("msscript_central_got", (float)Got);
 	MSCharWin_CentralLoaded(pPlayer, Got != 1);
 }

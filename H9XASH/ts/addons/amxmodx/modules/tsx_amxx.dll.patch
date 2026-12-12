@@ -62,8 +62,8 @@ H9's changes in it
           it did nothing, also with another game library or a reTS before 9.
 
 Deployed file : tsx_amxx.dll
-Size          : 496640 bytes
-SHA256        : EA83A18F15CCAB16A9FA47AA52DF1197F532C7F616DE4C222DE62E7CEEC55976
+Size          : 497152 bytes
+SHA256        : 5947B59C186E0191F9B8A585716E73186FF3809AA1CEB28E2E12571C91F5996E
 Built         : 2026-12-07 (the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
@@ -86,3 +86,9 @@ Past 32 slots
 This TSX keeps its tables for 128 slots, every loop bounded by the server's maxplayers. With it,
 the AMX Mod X core and modules at 128 and every enabled plugin built against MAX_PLAYERS 128,
 AMX Mod X as H9 ships it is built for servers past 32 slots.
+
+  modules\ts\tsx\NBase.cpp, moduleconfig.cpp, rets_api.h (2026-12-11)
+          ts_bindweapons(id, low, high): the weapons in the player's hands that belong to items of AMX Mod X's plugins
+          (reTS interface 11, BindWeaponsFor, owner 1; msscript's gear keeps its own mask). 1, or 0 with a reTS before 11.
+          The module asks for interface 11, then 10 and 9 before 8 to 5. rets_api.h is reTS's as of version 11.
+          Built 497152 bytes, SHA256 5947B59C186E0191F9B8A585716E73186FF3809AA1CEB28E2E12571C91F5996E.

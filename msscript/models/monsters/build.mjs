@@ -1,4 +1,4 @@
-// Builds the five monsters of the Mars outpost into msscript/models/monsters/built/ (laid out as the game's models/
+// Builds the monsters of the Mars outpost and its hive into msscript/models/monsters/built/ (laid out as the game's models/
 // folder: built/msscript/monsters/<name>.mdl) and draws their previews (idle, walk or run, attack, death) into the
 // folder given by --previews (default <PREVIEWS>/monsters, msscript/paths.mjs).
 //   node build.mjs [--previews <folder>] [--only robot_grunt,mutant,...]
@@ -27,6 +27,25 @@ const jobs = {
   crawler_drone: { body: 0, shots: [["idle", "idle1", 8], ["run", "run", 15], ["attack", "attack", 14], ["death", "die", 20]] },
   flying_drone: { body: 0, shots: [["idle", "IdleFlyNormal", 5], ["fly", "IdleFlyNormal", 18], ["attack", "Bite", 16], ["death", "Die", 25]] },
   spider_mech: { body: 0, shots: [["idle", "idle", 5], ["walk", "run", 15], ["attack", "attack", 12], ["death", "die", 25]] },
+  // the hive's monsters (lib/hive.mjs), each with the toxic, acid and alpha kinds as skins 1 to 3 (lib/skins.mjs)
+  ant_mutant: { body: 0, shots: [["idle", "idle", 5], ["walk", "walk", 10], ["attack", "attack", 10], ["death", "die", 14]] },
+  soldier_ant_mutant: { body: 0, shots: [["idle", "idle", 5], ["walk", "walk", 10], ["attack", "attack", 10], ["death", "die", 14]] },
+  beak_mutant: { body: 0, shots: [["idle", "idle", 10], ["run", "run", 15], ["attack", "bite", 20], ["death", "diesimple", 36]] },
+  chumtoad_mutant: { body: 0, shots: [["idle", "idle", 10], ["hop", "hop_1", 9], ["attack", "flinch2", 6], ["death", "die3", 40]] },
+  demonwing_mutant: { body: 0, shots: [["hover", "Hover", 4], ["fly", "Flying_cycler", 13], ["attack", "Attack_claw", 7], ["death", "Die_on_ground", 40]] },
+  big_demonwing_mutant: { body: 0, shots: [["hover", "Hover", 4], ["fly", "Flying_cycler", 13], ["attack", "Attack_claw", 7], ["death", "Die_on_ground", 40]] },
+  huge_demonwing_mutant: { body: 0, shots: [["hover", "Hover", 4], ["fly", "Flying_cycler", 13], ["attack", "Attack_claw", 7], ["death", "Die_on_ground", 40]] },
+  fire_demonwing_mutant: { body: 0, shots: [["hover", "Hover", 4], ["fly", "Flying_cycler", 13], ["attack", "Attack_claw", 7], ["death", "Die_on_ground", 40]] },
+  hunter_mutant: { body: 0, shots: [["idle", "idle_1", 30], ["run", "run", 12], ["attack", "bite", 14], ["death", "die", 30]] },
+  horror_mutant: { body: 0, shots: [["idle", "idle1", 8], ["fly", "fly1", 12], ["attack", "bite1", 12], ["death", "die", 36]] },
+  ravenous_mutant: { body: 0, shots: [["idle", "idle1", 8], ["run", "anim_run", 15], ["attack", "attack1", 14], ["death", "anim_death_stand", 31]] },
+  ember_ravenous_mutant: { body: 0, shots: [["idle", "idle1", 8], ["run", "anim_run", 15], ["attack", "attack1", 14], ["death", "anim_death_stand", 31]] },
+  pale_ravenous_mutant: { body: 0, shots: [["idle", "idle1", 8], ["run", "anim_run", 15], ["attack", "attack1", 14], ["death", "anim_death_stand", 31]] },
+  skeleton_mutant: { body: 0, shots: [["idle", "idle1", 8], ["walk", "walk", 20], ["attack", "attack1", 14], ["death", "diesimple", 20]] },
+  great_shambler_mutant: { body: 0, shots: [["idle", "idle1", 8], ["walk", "walk", 20], ["attack", "attack1", 14], ["death", "diebackward", 30]] },
+  tube_mutant: { body: 0, shots: [["idle", "idle", 10], ["walk", "walk", 9], ["attack", "shoot", 10], ["death", "diesimple", 17]] },
+  huge_mutant: { body: 0, shots: [["idle", "idle1", 8], ["walk", "walk", 20], ["attack", "attack1", 14], ["death", "dieheadshot", 26]] },
+  boss_tubequeen: { body: 0, shots: [["idle", "idle1", 10], ["attack", "clawattack", 20], ["spell", "spell_loop", 10], ["death", "death", 135]] },
 };
 for (const [name, job] of Object.entries(jobs)) {
   if (only.length && !only.includes(name)) continue;

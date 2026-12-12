@@ -25,8 +25,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-09 01:34 is target hl alone (change 43)
                 the build of 2026-12-09 02:18 is both (change 44)
                 the build of 2026-12-09 21:44 is both (change 45)
-Size          : 1249280 bytes
-SHA256        : 00EAFBDCA14DD37646039D38C928E9CF7FF0EDD802FB41B4A9C7323499EA9ADF
+Size          : 1263616 bytes
+SHA256        : 4EA9D72FB676362D81463A513DBE942C1C7D3CEC60D5B19E8A980A71A3377733
 client.dll    : 2460672 bytes (its own client.dll.patch)
 SHA256        : FF6DEC9F05A9913CFCDF8688C20C6EA7C15EDC5C119D40270D31D68DB3FCB729
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -649,6 +649,45 @@ What the source build contains, beyond the release DLL
 
     mp.dll MD5 : 2bbeb3083e3ba516608a1a1448b006f1
 
+52. Ragdolls come back: the server's switch and its hits on ragdolls (2026-12-11, after item 51)
+
+   h9_gore.cpp, h9_gore.h, client.cpp: item 45 of 2026-12-09 (removed on 12-10, "Not used") comes back unchanged. The cvar
+   h9_ragdoll (default 1, FCVAR_SERVER; 0: this server allows no ragdolls). H9Gore_Frame (client.cpp, StartFrame) keeps every
+   player's physics key h9rd at "1" or "0" to match it, trying once for each player and value. The game (client.dll item 121) starts
+   and moves no ragdoll where the key is 0. With h9_ragdoll 1 a body that the games show as a ragdoll (a dead player of human shape
+   while he lies there himself, his deadcorpse, a creature of human shape killed by a blow) is hit by a shot or a blade whose line
+   goes through the room the ragdoll may lie in (H9Gore_Line: a box round the entity, as wide as the games' leash and half the body,
+   from the floor under it to the height of a body that lies, higher while it may still fall); the part is the death pose's nearest
+   to the line, and such a dead player's hit boxes no longer take the hit. With h9_ragdoll 0 hits on bodies are as before. The
+   server's bodies stay where they are, searched and looted there (Apollo RP's inventory, the adventure's bodies). docs\RAGDOLLS.txt.
+   Built with the client of client.dll item 121 (cmake --build reTS\build-win32 --config Release, targets client and hl). The Linux
+   ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 667171ac5453f773c36203975fc3a984
+
+53. A punch, a kick or a pistol whip on a body counts as a shot does (2026-12-11, after item 52)
+
+   ts_player.cpp, h9_gore.cpp, h9_gore_rule.h: a melee blow on a body did nothing to it. Two reasons: CloseCombatAttack (the
+   kung fu punches and kicks of CTSGun::CCombatAttack, and CTSStunt::CloseAttack's jump kick) and ColdCockAttack (the pistol
+   whip) only hit what their hull trace struck, and a body is not solid (TS's deadcorpse, a dead player, a dying msscript
+   creature are SOLID_NOT), so it was never reached; and the gore rule counted no fist's blow on a body at all (Count, Worn:
+   KIND_OTHER without a shot). Now both resolvers, when the blow strikes nobody alive (a miss, something that takes no damage,
+   or one that is dead), send its line on to H9Gore_Line as the shots and the knife's and katana's swings do (H9MeleeOnBody: from
+   the eye along the blow, as far as its reach or 70 units, never through the world; DMG_CLUB | DMG_TSCLOSECOMBAT, a fist's blow).
+   There it takes a body as a shot's line does: one that lies as a ragdoll (h9_ragdoll 1) by the room it may be in, any other by
+   its death pose; the games push their ragdolls and bleed there (client.dll items 121 and earlier; no hole, holes are a bullet's
+   or a blade's); a cut limb leaves from the ragdoll's joint. A fist still rolls no dice for a limb; the new cvar
+   h9_gore_corpse_fist (percent, default 35; 0: fists only bloody a body) is the share of its damage that counts towards
+   h9_gore_corpse_limb and h9_gore_corpse_pile (Numbers::fist, Count's new last argument), so a limb or the head (burst) comes off
+   after about 12 punches of 25 in one place, against 3 slashes of 35 of a knife, which count in full and roll their dice too.
+   Players', bots' and the adventure's creatures' bodies alike. Shots are as before. Living victims are as before. The knife and
+   the katana (ts_gun.cpp) are unchanged: they already did this. tests\gore_rule_checks.h (gore_test rules): 25240 checks, 0 failed
+   (the fist's counts, the head's burst, 0 and the living: never). docs\RAGDOLLS.txt, COMMANDS.txt. The mp.dll is built from the
+   shared tree as it stood (target hl; only h9_gore.cpp and ts_player.cpp compiled for this change, the other objects as last
+   built). The Linux ts_i386.so is not rebuilt in this change.
+
+    mp.dll MD5 : 15b64059d7ac3a14ffa670532631a56b
+
 Building and deploying
 ----------------------
 
@@ -965,3 +1004,106 @@ Built from source rather than applied as a binary patch, so this entry's hash be
 the Patched line earlier in this file.
 
 mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
+
+54. Weapons bound by AMX Mod X's plugins beside msscript's gear (2026-12-11, after item 53)
+   Interface 11 appends BindWeaponsFor(player, owner, low, high): a mask of bound weapons for each owner, 0 msscript's gear (what
+   BindWeapons of interface 10 sets, unchanged for msscript) and 1 AMX Mod X's (TSX's ts_bindweapons: Apollo RP's guns held by
+   their items, ARP_H9Guns with arp_h9_guns_held 1). A weapon is bound while either owner binds it, so neither overwrites the other.
+   ReTS_GetInterface serves 11, 10 (a prefix, for msscript) and 9 to 5 as before. Source: dlls/rets_api.h, rets_api.cpp and
+   ts_gun.cpp (TSBindWeapons). Built 1259520 bytes, SHA256 5D9B65B629BE4663E6E8D81572D3D864075D0CABF41A2F6A1779537ABFC49F2D.
+
+55. A player in noclip takes no damage (2026-12-11, after item 54)
+   Owner request 2026-12-11; msscript and RCBot CHANGE 25 also treat noclip as out of play. CBasePlayer::TakeDamage, right after
+   the race/rally early return: if (pev->movetype == MOVETYPE_NOCLIP) return false. Source: dlls/player.cpp. The same build.
+
+56. h9_realfall: fall damage by the height fallen; a mech's pilot takes no fall damage (owner request 2026-12-11, after item 55)
+   Cvars h9_realfall (0: TS's own mp_falldamage rule), h9_realfall_safe 3, h9_realfall_lethal 15, h9_realfall_curve 1.5 (game.cpp,
+   game.h). CHalfLifeMultiplay::FlPlayerFallDamage asks H9RealFall(speed) first while it is on: the height from v*v/2g at
+   sv_gravity, 39.37 units a metre (multiplay_gamerules.cpp); player.cpp works the damage out from the punch threshold (350) up
+   instead of from 580 while it is on. A mech's pilot (pev->fuser4 not 0, the mark of Apollo RP's mech and the match mode's Mech)
+   takes no fall damage under either rule; a map's hurt trigger still kills him (player.cpp, the fall block). The same build.
+
+57. A mech's pilot has superjump while piloting (owner request 2026-12-11, after item 56)
+   In any mode a pilot (the pev->fuser4 mark) gets TS's superjump while he pilots; climbing out takes it back unless he is the
+   specialist (m_iKillStreak 9 or more) or the map gives everyone superjump, and a superjump he had before boarding stays.
+   Source: dlls/player.h (m_bH9MechJump), dlls/ts_player.cpp (reset at spawn), dlls/player.cpp (H9MechJump after PlayerThink
+   in PreThink). The same build.
+
+58. A dead player's body keeps his skin: a damaged mech's corpse stays damaged (2026-12-11, after item 57)
+   TSCreateDeadCorpse copies the player's skin to the body (pBody->pev->skin = pPlayer->pev->skin). Source: dlls/ts_deadcorpse.cpp.
+   The same build.
+
+59. Running, jumping or falling into a monster hurts it no more; only a kick does (owner report 2026-12-11, after item 58)
+   The run-through sweep skips a monster (FL_MONSTER: msscript's NPCs and monsters) unless a kick's window is active, as it does
+   players: landing on an NPC's head or jumping past one no longer hurts it and starts a fight. Source: dlls/ts_stunt.cpp. The same build.
+
+60. A fall that kills may take a leg off, both on a much harder fall (owner request 2026-12-11, after item 59)
+   h9_gore: DMG_FALL is a kind of its own (KIND_FALL in dlls/h9_gore_rule.h, KindOf in dlls/h9_gore.cpp); its damage is on the
+   legs, half each, at the knee (H9Gore_Damage). On a death the rule takes one leg by lot: h9_gore_fall percent at
+   h9_gore_fall_damage, more above it in proportion, at most LIMB_MOST (90); from FALL_BOTH (2) times the damage the other leg
+   too by the same chance. New cvars h9_gore_fall 25 and h9_gore_fall_damage 100 (100 is h9_realfall's damage at 15 m). A droid
+   twice as likely, a mech never; nobody alive loses anything; a fall adds nothing to a body's pile. Tests: gore_test rules
+   (25793 checks, 0 failed) and a server run with bots (gore_fall.py). Not seen in a game. Built with the client of the client.dll
+   item of the same day.
+
+    mp.dll MD5 : 1763e7b9313055bbf93475083792dbe2
+
+61. Ragdolled bodies are as easy to gore as plain ones; every monster of human shape lies as a ragdoll; bodies last longer (2026-12-11, after item 60)
+   dlls/h9_gore.cpp: the client command h9rp (H9Gore_ClientCommand, called first in ClientCommand, dlls/client.cpp). A game whose ragdoll
+   of a body has come to rest tells where its 16 points lie against the entity's origin; that player's shots, blades and blows on the
+   body are then taken on those points with a plain body's reach (SeenBy in H9Gore_Line), the near or far joint by the half struck.
+   8 bodies a player; a point outside the ragdoll's room (16 units of slack) refuses the report; forgotten when the entity moves.
+   The physics key h9rp 1 tells the games that the server takes it (H9Gore_Frame). Bots, older games and shots before the body rests
+   in the shooter's game: the room and the death pose, as before. Api_Died: every creature of human shape that dies counts as lying
+   as a ragdoll, not only one killed by a blow. Bodies last longer (owner 2026-12-11, the lead's change): h9_corpse_dm 10 on ts_
+   maps (was 5), the new h9_corpse 15 on every other map (TS's fixed 10): dlls/game.cpp, game.h, ts_deadcorpse.cpp, player.cpp.
+   Measured on the rig with bots: the same bot fire (60 moves of the rifle at the body, 5 bodies each) counted 3 hits and took 2 parts off a plain body (h9_ragdoll 0), 51 hits and 8 parts on a ragdolled one by the room, 52 hits and 5 parts with a report sent; the server did not take the report in that run (cause not found), so the reported path is unproven; the test re-used one body entity for several runs.
+   Not seen in a game. Built with the client of the client.dll item of the same day.
+
+    mp.dll MD5 : 66b85f0129f2b8b8d111a89e260f5e2a
+
+62. No boss and no badly held skeleton lies as a ragdoll (owner 2026-12-11, after item 61)
+   h9gore::NoRagdoll (dlls/h9_gore_parts.h): a model file with "boss" in its name, and cyclopus, insanecancer, garg, firereaver,
+   firereaver2, k_childre, k_childre_black, skeleton. Ragdolled (dlls/h9_gore.cpp) asks it, so shots on those bodies are taken by
+   their death poses, as the games draw them. Tests: gore_test rules 25795 checks, 0 failed. Not seen in a game.
+
+    mp.dll MD5 : ebea9be9d9a3f8b487865c70da776835
+
+63. Every monster of human shape lies as a ragdoll but those on ts\ragdoll_blacklist.txt (owner 2026-12-11, after item 62)
+   h9gore::NoRagdoll (dlls/h9_gore_parts.h) asks the blacklist only: the rule by "boss" in a model's name is gone. The list is the
+   game folder's ragdoll_blacklist.txt (a model's file name a line, ';' comments), read at every map start (H9Gore_MapStart,
+   LOAD_FILE_FOR_ME); without it the names in BLACKLIST_BUILT_IN: boss_mech, boss_tubequeen, cyclopus, insanecancer, garg,
+   firereaver, firereaver2, k_childre, k_childre_black, skeleton. Shots on a listed creature's body are taken by its death pose.
+   Tests: gore_test rules 25796 checks, 0 failed (the built-in names, a file's lines and comments). Not seen in a game.
+
+    mp.dll MD5 : 7de206fbf0f85216084ece4891dae352
+
+64. The quick throw: the key J throws a grenade while the weapon stays in the hands, in every mode (owner 2026-12-11, grenade parity)
+   dlls/h9_quickthrow.cpp, .h (new): ms_ability grenade, where no Metamod plugin took it (TS and match maps; msscript takes it on its
+   own maps), throws the TS grenade the player carries (TS's grenade weapon, in hand or not), one of them used up (the last one leaves
+   his weapons, as after TS's last hand throw; the weapon bar's count is sent, WStatus); none carried: "You carry no grenade.". The
+   grenade is TS's own, TSThrowM61 (CM61Grenade) with TS's overhand aim and force (TSGrenadeThrowAim, now shared with
+   CTSGun::GrenadeIdle in ts_gun.cpp), its 200 tumble and 3 s fuse, so TSExplosion's 110 damage, full to 300 units, none past 1024,
+   the thrower and friendly fire by the game's rules, as a hand throw. It leaves from his hand (16 forward, 8 right, 4 down of the
+   eyes; the eyes against a wall). His model plays TS's throw (TSA_GRENADE), the weapon is held still 0.5 s (m_flNextAttack), the
+   pin is heard (weapons/gr_pull.wav, now precached in PrecacheAllTSWeapons), and a game that says _h9qt 1 gets the new message
+   H9QThrow (byte: the draw sequence of the weapon in hand, TSDrawSequence). Refused (silently) dead, spectating, a Mech (fuser4),
+   frozen, a grenade of his own hand cooking or thrown, a throw or switch not over. Exported for msscript:
+   H9QuickThrow_GetInterface(1): ThrowCarried, ThrowTS (TS's grenade from the hand, not from his weapons), Show (the look and the
+   hand only). TS's own hand throw is unchanged. Not seen in a game.
+
+    mp.dll MD5 : 1e92518bdcceccfb280472e699442bbe
+
+65. TS's grenade hurts enemies only; the quick throw from the left hand, the weapon never held (owner 2026-12-12, after item 64)
+   dlls/h9_quickthrow.cpp, ts_grenades.cpp: on roleplay and adventure maps alone (the owner: "just apollo rp and adventure"; msscript's
+   blast hook answers H9QT_BLAST_ENEMIESONLY there; TS and match maps keep TS's own blast) a thrown M61 that goes off (by hand or by
+   the key J) spares, with the new cvar h9_grenade_enemiesonly 1 (default; 0 is TS's own blast there too), the thrower, every player the game rules call his teammate
+   (PlayerRelationship: a team game's teams, Apollo RP's job teams and its player-made factions, h9_factions.cpp) and every player of
+   his squad (the physics key h9grp, the group number ARP_H9Tags sets, the same and not 0). H9Grenade_BlastBegin/Spares/End around
+   CM61Grenade's TSExplosion, tied to that grenade's own blast (a breakable it sets off is not it). The interface H9QuickThrow (now
+   version 2, 1 still served) has SetGrenadeHooks: a plugin's own creatures take the plugin's damage (msscript: the adventure
+   grenade's) and TS's blast leaves them alone. The quick throw leaves from the left hand (16 forward, 8 left, 4 down of the eyes),
+   the weapon is no longer held (no m_flNextAttack), one quick throw at most every 0.6 s; H9QThrow's byte is 0, reserved;
+   TSDrawSequence is gone. Not seen in a game.
+
+    mp.dll MD5 : 45b36368afb29b0e844cbce3190efad6

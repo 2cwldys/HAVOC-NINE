@@ -33,6 +33,10 @@
 // one, "MECH": kind 20 is the mech's name, a row; kind 21 is "<label>: <value> / <full>" ("Health: 640 / 800"), a row with the label, a bar filled by value / full
 // (green above 50%, yellow, red under 25%) and the numbers. A kind 21 line in another form is the text it is. cl_h9_arphud_mech switches it.
 //
+// OXYGEN lines (kinds 22 and 23, ARP_Uniforms', while a space suit is worn, and on a vacuum map) come with the second HUD too and are drawn as a panel of their own under the MECH one, "OXYGEN",
+// as the mech's are: kind 22 a row (what he wears, "Space suit"), kind 23 "<label>: <value> / <full>" ("Air: 73 / 100") a bar. It stands centred, in the middle
+// column at the second HUD's height (the player can move it, roll it up and close it as any panel). cl_h9_arphud_oxygen switches it.
+//
 // The THIRD HUD is ARP_TalkArea's OOC box ("[ARP OOC]", arp_ooc 2) and, unless it holds needs, is a FRAME OF A FIXED SIZE (h9_arphud_layout.h): a share of the
 // screen's width (cl_h9_arphud_ooc_wide, percent) and a number of text lines under its title row (cl_h9_arphud_ooc_lines). A message takes the wrapped lines
 // that cl_h9_arphud_ooc_msglines allows at most, "..." where it is cut; the same message again right after itself is one line with its count ("Bob: hi (x3)"); the
@@ -76,7 +80,8 @@ namespace
 #define H9ARP_NOTICE 3        // the one that is a short notice
 #define H9ARP_WANTED 4        // the panel of the second HUD's wanted lines
 #define H9ARP_MECH 5          // the panel of the second HUD's mech lines
-#define H9ARP_PANELS 6        // the HUDs' panels and those two
+#define H9ARP_OXYGEN 6        // the panel of the second HUD's oxygen lines
+#define H9ARP_PANELS 7        // the HUDs' panels and those three
 #define H9ARP_MAX_MSG 192     // bytes an H9ArpHud message may have
 #define H9ARP_MAX_RATE 48     // messages read a second
 #define H9ARP_MAX_LINES 24    // lines of one HUD that are kept
@@ -114,11 +119,14 @@ enum
 	KIND_WANTED_INS,
 	KIND_WANTED_FAC,
 	KIND_MECH_HEAD,         // the mech the player pilots: its name, and a bar "<label>: <value> / <full>"
-	KIND_MECH_BAR
+	KIND_MECH_BAR,
+	KIND_OXY_HEAD,          // the space suit's air on a vacuum map: what he wears, and a bar "<label>: <value> / <full>"
+	KIND_OXY_BAR,
+	KIND_PLQ_SMALL          // the heading of a smaller plaque: a monster or another NPC of msscript's (its rows are the plaque's kinds)
 };
 // the numbers of the server's include\ApolloRP_HUD.inc (HUDK_*)
 static_assert(KIND_NEED == 8 && KIND_ICON == 9 && KIND_PLQ_HEAD == 10 && KIND_PLQ_HINT == 16 && KIND_WANTED_MSR == 17 && KIND_WANTED_FAC == 19 &&
-				  KIND_MECH_HEAD == 20 && KIND_MECH_BAR == 21,
+				  KIND_MECH_HEAD == 20 && KIND_MECH_BAR == 21 && KIND_OXY_HEAD == 22 && KIND_OXY_BAR == 23 && KIND_PLQ_SMALL == 24,
 	"the line kinds are the server's numbers");
 
 const char* const kKindCvars[KIND_COUNT] = {"cl_h9_arphud_extra", "cl_h9_arphud_title", "cl_h9_arphud_wallet", "cl_h9_arphud_bank",
@@ -127,13 +135,14 @@ const char* const kKindWhat[KIND_COUNT] = {"the lines other plugins add: jail st
 	"the wallet", "the bank", "the payday countdown", "the salary", "the job", "the dead, account loading and server malfunction lines"};
 
 const char* const kPanelCvars[H9ARP_PANELS] = {"cl_h9_arphud_left", "cl_h9_arphud_top", "cl_h9_arphud_side", "cl_h9_arphud_notice", "cl_h9_arphud_wanted",
-	"cl_h9_arphud_mech"};
+	"cl_h9_arphud_mech", "cl_h9_arphud_oxygen"};
 const char* const kPanelWhat[H9ARP_PANELS] = {"HUD 1: the title, wallet, bank, payday, salary, job and the lines other plugins add",
 	"HUD 2: ARP's second HUD (stock arp.cfg: top right): the needs, hunger and thirst, as bars",
 	"HUD 3: ARP's third HUD (stock arp.cfg: right; the out-of-character chat)",
 	"HUD 4: the short notices (what you look at, ammo loaded up, and so on)",
 	"the factions that have a bounty on you, under the second HUD's panel",
-	"the mech you pilot: its name and its health as a bar, under the bounties"};
+	"the mech you pilot: its name and its health as a bar, under the bounties",
+	"the air of your space suit (worn, or on a vacuum map), as a bar, centred"};
 
 // ---- the look: the colours and sizes the panels are drawn with, all in this block ----------------------------------
 // H9's purples, the values of vgui_H9Panel.cpp. The text itself is the textscheme's Primary Button Text colour (TextColour).
@@ -186,6 +195,7 @@ const float PLAQUE_SCALE = 0.45f;       // the art's scale at cl_h9_vgui_scale 1
 const int PLAQUE_WIDE_PERCENT = 26;     // the plate's width in percent of the screen's, and no narrower than PLAQUE_WIDE_MIN pixels nor wider than PLAQUE_WIDE_MAX_PERCENT of the screen
 const int PLAQUE_WIDE_MIN = 200;
 const int PLAQUE_WIDE_MAX_PERCENT = 45;
+const float PLAQUE_SMALL = 0.7f;        // a small plaque (KIND_PLQ_SMALL): its art and width against a plaque's, and its font one step smaller
 const int PLAQUE_TALL_PERCENT = 50;     // the most of the screen's height it takes; rows that still do not fit at the smallest font are left out
 const float PLAQUE_HOLD = 2.5f;         // seconds it stays once the server stops sending it (the server sends again at least every 2 s while the player looks)
 const int PLAQUE_LABEL_PERCENT = 46;    // the most of a row's width the labels may take, in percent
@@ -622,8 +632,9 @@ int CollectWanted(const HudSlot& s, Seg* out, int max)
 	return n;
 }
 
-// The mech lines as segments: the heading "MECH", the name a row, and each "<label>: <value> / <full>" a bar row (another form is the text it is)
-int CollectMech(const HudSlot& s, Seg* out, int max)
+// The mech lines (or the oxygen lines) as segments: the heading ("MECH", "OXYGEN"), the name a row, and each "<label>: <value> / <full>" a bar row
+// (another form is the text it is)
+int CollectMech(const HudSlot& s, Seg* out, int max, int barKind = KIND_MECH_BAR, const char* title = "MECH")
 {
 	int n = 1;
 	for (int i = 0; i < s.count && n < max; i++)
@@ -631,7 +642,7 @@ int CollectMech(const HudSlot& s, Seg* out, int max)
 		const Line& l = s.lines[i];
 		Seg& g = out[n];
 		g.value = 0;
-		if (l.kind == KIND_MECH_BAR && !strchr(l.text, '\n'))
+		if (l.kind == barKind && !strchr(l.text, '\n'))
 		{
 			const char* colon = nullptr;
 			for (const char* p = strstr(l.text, ": "); p; p = strstr(p + 2, ": "))
@@ -672,7 +683,7 @@ int CollectMech(const HudSlot& s, Seg* out, int max)
 		return 0;
 	out[0].style = SEG_TITLE;
 	out[0].value = 0;
-	memcpy(out[0].text, "MECH", 5);
+	snprintf(out[0].text, sizeof(out[0].text), "%s", title);
 	return n;
 }
 
@@ -688,6 +699,8 @@ int Collect(int hud, Seg* out, int max)
 		return CollectWanted(s, out, max);
 	if (hud == H9ARP_MECH)
 		return CollectMech(s, out, max);
+	if (hud == H9ARP_OXYGEN)
+		return CollectMech(s, out, max, KIND_OXY_BAR, "OXYGEN");
 	const bool headed = hud != 0 && hud != H9ARP_NOTICE; // the second and third HUD: the first line is a heading
 	if (headed && s.hasNeed && !On(s_cvNeeds))
 		return 0;
@@ -790,11 +803,12 @@ struct PlqModel
 	PlqField fields[PLAQUE_MAX_FIELDS];
 	int hints;
 	char hint[PLAQUE_MAX_HINTS][H9ARP_LINE_LEN];
+	bool small; // its heading is KIND_PLQ_SMALL
 };
 
 bool IsPlaqueKind(int kind)
 {
-	return kind >= KIND_PLQ_HEAD && kind <= KIND_PLQ_HINT;
+	return (kind >= KIND_PLQ_HEAD && kind <= KIND_PLQ_HINT) || kind == KIND_PLQ_SMALL;
 }
 
 // The notice HUD's lines as a plaque. The first KIND_PLQ_HEAD line is the heading. A field's label and value are the line's "<Label>: <value>" in upper case; a status
@@ -809,11 +823,12 @@ bool BuildPlaque(const HudSlot& s, PlqModel& m)
 		const Line& l = s.lines[i];
 		if (!IsPlaqueKind(l.kind))
 			continue;
-		if (l.kind == KIND_PLQ_HEAD)
+		if (l.kind == KIND_PLQ_HEAD || l.kind == KIND_PLQ_SMALL)
 		{
 			if (!head)
 			{
 				head = true;
+				m.small = l.kind == KIND_PLQ_SMALL;
 				memcpy(m.head, l.text, strlen(l.text) + 1);
 				Upper(m.head);
 			}
@@ -1485,7 +1500,7 @@ bool CH9ArpHudPanel::SetupPlaque(const PlqModel& m)
 	m_iRows = 0;
 
 	const CH9Art* art = CH9Art::Find("#panel");
-	const float s = ArtScale(PLAQUE_SCALE);
+	const float s = ArtScale(m.small ? PLAQUE_SCALE * PLAQUE_SMALL : PLAQUE_SCALE);
 	SetArt(art, s);
 
 	int inL = 8, inT = 6, inR = 8, inB = 6, corner = 0;
@@ -1501,6 +1516,8 @@ bool CH9ArpHudPanel::SetupPlaque(const PlqModel& m)
 	// A plate of one width for the screen, so the art has few sizes (it keeps one bitmap for each, for good): only its height follows the rows.
 	const int maxWide = Max(120, ScreenWidth * PLAQUE_WIDE_MAX_PERCENT / 100);
 	int wide = Clamp(ScreenWidth * PLAQUE_WIDE_PERCENT / 100, PLAQUE_WIDE_MIN, maxWide);
+	if (m.small)
+		wide = Max(120, (int)(wide * PLAQUE_SMALL));
 	wide = Min((wide + 15) / 16 * 16, maxWide);
 	if (art)
 		wide = Max(wide, 2 * corner + 8);
@@ -1509,7 +1526,7 @@ bool CH9ArpHudPanel::SetupPlaque(const PlqModel& m)
 
 	// The first font the rows fit in, with the labels whole; at the smallest the rows that do not fit are left out.
 	int need = 0;
-	for (int step = 0; step < 4; step++)
+	for (int step = m.small ? 1 : 0; step < 4; step++)
 	{
 		m_pFont = H9Font(H9V_FONT_TEXT, step);
 		m_iRowTall = H9FontTall(m_pFont) + H9FontTall(m_pFont) / 5;
@@ -1965,27 +1982,31 @@ void ReadText(char* out, int size)
 	out[o] = 0;
 }
 
-// The second HUD's wanted lines and mech lines go into the panels of their own, and the rest stays
+// The second HUD's wanted lines, mech lines and oxygen lines go into the panels of their own, and the rest stays
 void SplitWanted()
 {
 	HudSlot& s = s_Huds[1];
 	HudSlot& w = s_Huds[H9ARP_WANTED];
 	HudSlot& m = s_Huds[H9ARP_MECH];
+	HudSlot& x = s_Huds[H9ARP_OXYGEN];
 	int keep = 0;
 	w.count = 0;
 	m.count = 0;
+	x.count = 0;
 	for (int i = 0; i < s.count; i++)
 	{
 		if (s.lines[i].kind >= KIND_WANTED_MSR && s.lines[i].kind <= KIND_WANTED_FAC)
 			w.lines[w.count++] = s.lines[i];
 		else if (s.lines[i].kind == KIND_MECH_HEAD || s.lines[i].kind == KIND_MECH_BAR)
 			m.lines[m.count++] = s.lines[i];
+		else if (s.lines[i].kind == KIND_OXY_HEAD || s.lines[i].kind == KIND_OXY_BAR)
+			x.lines[x.count++] = s.lines[i];
 		else if (keep++ != i)
 			s.lines[keep - 1] = s.lines[i];
 	}
 	s.count = keep;
 	s.have = keep > 0;
-	HudSlot* const own[2] = {&w, &m};
+	HudSlot* const own[3] = {&w, &m, &x};
 	for (HudSlot* o : own)
 	{
 		o->have = o->count > 0;
@@ -1995,6 +2016,8 @@ void SplitWanted()
 		o->msgs += o->have ? 1 : 0;
 		o->dirty = true;
 	}
+	// the OXYGEN panel stands in the middle column, at the second HUD's height
+	x.x = -1;
 }
 
 void OpContent(float now)
@@ -2060,7 +2083,7 @@ void OpContent(float now)
 	{
 		if (s.lines[i].kind == KIND_NEED)
 			s.hasNeed = true;
-		if (s.lines[i].kind == KIND_PLQ_HEAD)
+		if (s.lines[i].kind == KIND_PLQ_HEAD || s.lines[i].kind == KIND_PLQ_SMALL)
 			s.plaque = true;
 	}
 	s.have = true;
@@ -2109,6 +2132,7 @@ int __MsgFunc_H9ArpHud(const char* pszName, int iSize, void* pbuf)
 			{
 				s_Huds[H9ARP_WANTED].have = false;
 				s_Huds[H9ARP_MECH].have = false;
+				s_Huds[H9ARP_OXYGEN].have = false;
 			}
 		}
 		break;
@@ -2283,7 +2307,7 @@ void Frame()
 
 	static Seg segs[MAX_SEGS];
 	int colBottom[3] = {0, 0, 0};
-	static const int kOrder[H9ARP_PANELS] = {0, 1, H9ARP_WANTED, H9ARP_MECH, 2, H9ARP_NOTICE}; // a panel stacks under those before it
+	static const int kOrder[H9ARP_PANELS] = {0, 1, H9ARP_WANTED, H9ARP_MECH, H9ARP_OXYGEN, 2, H9ARP_NOTICE}; // a panel stacks under those before it
 	for (int o = 0; o < H9ARP_PANELS; o++)
 	{
 		const int i = kOrder[o];
@@ -2327,6 +2351,8 @@ void Frame()
 			why = "dead or spectating (the bounties are a living player's)";
 		else if (i == H9ARP_MECH && TSHud_PlayerPartsHidden())
 			why = "dead or spectating (the mech is a living pilot's)";
+		else if (i == H9ARP_OXYGEN && TSHud_PlayerPartsHidden())
+			why = "dead or spectating (the air is a living player's)";
 
 		// Laid out again when what it shows has changed, while it is wanted; a closed panel too, so it comes back current.
 		const bool button = rollable && i != H9ARP_NOTICE; // its "^" and its "X"
@@ -2614,6 +2640,7 @@ void H9ArpHud_Init()
 	s_iWin[1] = H9Win_Add("needs", h9win::HUD);
 	s_iWin[H9ARP_WANTED] = H9Win_Add("wanted", h9win::HUD);
 	s_iWin[H9ARP_MECH] = H9Win_Add("mech", h9win::HUD);
+	s_iWin[H9ARP_OXYGEN] = H9Win_Add("oxygen", h9win::HUD);
 	s_iWin[2] = H9Win_Add("side", h9win::HUD);
 	s_iWin[H9ARP_NOTICE] = H9Win_Add("notice", h9win::NOTE);
 	ClearAll();

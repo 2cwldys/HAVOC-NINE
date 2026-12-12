@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC SOLDIER ANT MUTANT: the Soldier Ant Mutant (soldier_ant_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint (models/monsters/soldier_ant_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "a|Toxic Soldier Ant Mutant"
+	const H9V_HP 460
+	const H9V_EXP 140
+	const H9V_SKIN 1
+}
+
+#include monsters/soldier_ant_mutant
+#include monsters/mutant_variant_toxic

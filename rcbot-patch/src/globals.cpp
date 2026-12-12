@@ -1251,6 +1251,7 @@ void CBotGlobals::MapInit()
 
 	PRECACHE_MODEL("models/mechgibs.mdl");
 	LoadFaces();
+	WarmProfiles();
 
 	m_sModelIndexFireball = PRECACHE_MODEL("sprites/zerogxplode.spr");
 
@@ -1384,6 +1385,48 @@ void CBotGlobals::LoadFaces()
 		snprintf(szPath, sizeof(szPath), "models/player/%s/%s.mdl", szFace, szFace);
 		PRECACHE_MODEL(m_Strings.GetString(szPath));
 		m_szFaces[m_iFaces++] = szFace;
+	}
+}
+
+// H9 (CHANGE 25): every bot profile's files read once as the map starts (the profile, its learned data, and its reputation
+// file into the cache AddLoadRep reads), so a bot that joins later opens files the system holds in memory: a cold file
+// cost a joining bot 10 to 40 ms of its frame on a slow disk.
+void CBotGlobals::WarmProfiles()
+{
+	static char buffer[16384];
+	char szName[32], szPath[256];
+	// the list a joining bot's profile is picked from (BotFunc_AddBot opens it for every bot)
+	UTIL_BuildFileName(szPath, BOT_PROFILES_FILE);
+	if (std::FILE* fpList = std::fopen(szPath, "rb"))
+	{
+		while (std::fread(buffer, 1, sizeof(buffer), fpList) == sizeof(buffer))
+		{
+		}
+		std::fclose(fpList);
+	}
+	for (int iId = 1; iId <= 256; iId++)
+	{
+		snprintf(szName, sizeof(szName), "%d.ini", iId);
+		UTIL_BuildFileName(szPath, BOT_PROFILES_FOLDER, szName);
+		std::FILE* fp = std::fopen(szPath, "rb");
+		if (fp == nullptr)
+			continue;
+		while (std::fread(buffer, 1, sizeof(buffer), fp) == sizeof(buffer))
+		{
+		}
+		std::fclose(fp);
+
+		snprintf(szName, sizeof(szName), "%d.rld", iId);
+		UTIL_BuildFileName(szPath, BOT_PROFILES_FOLDER, szName);
+		if ((fp = std::fopen(szPath, "rb")) != nullptr)
+		{
+			while (std::fread(buffer, 1, sizeof(buffer), fp) == sizeof(buffer))
+			{
+			}
+			std::fclose(fp);
+		}
+
+		BotRepPreload(iId);
 	}
 }
 

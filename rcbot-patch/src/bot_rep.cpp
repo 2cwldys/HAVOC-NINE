@@ -202,6 +202,12 @@ static std::vector<CBotReputation>& RepFile(const int iBotProfile)
 	return reps;
 }
 
+// H9 (CHANGE 25): a profile's reputation file into the cache before any of its bots joins (CBotGlobals::WarmProfiles)
+void BotRepPreload(const int iBotProfile)
+{
+	RepFile(iBotProfile);
+}
+
 void CBotReputations::AddLoadRep(const int iBotProfile, const int iPlayerRepId)
 {
 	for (CBotReputation& Rep : RepFile(iBotProfile))

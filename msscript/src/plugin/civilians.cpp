@@ -392,6 +392,7 @@ static void SetOff(civilian_t &C, CMSMonster *pBody)
 	}
 }
 
+void MSBeam_Arrive(CBaseEntity *pEnt); // charwindow.cpp: the transporter's light as an NPC arrives
 static bool Spawn(civilian_t &C, const Vector &At)
 {
 	CMSMonster *pBody = MSHost_SpawnMonster(CV_SCRIPT, At - Vector(0, 0, CV_MID), Vector(0, RANDOM_FLOAT(0, 360), 0));
@@ -415,6 +416,7 @@ static bool Spawn(civilian_t &C, const Vector &At)
 	C.ToldAt = 0;
 	C.Remove = false;
 	SetOff(C, pBody);
+	MSBeam_Arrive(pBody);
 	return true;
 }
 

@@ -20,7 +20,8 @@
 // Per frame, from HUD_Frame (frametime = HUD_Frame's argument).
 void TSEmitter_Frame(double frametime);
 
-// The fog pass, at the end of V_CalcRefdef.
-void TS_ApplyFog();
-// Turn the fog back off once the transparent pass is drawn (end of HUD_DrawTransparentTriangles).
+// The fog pass, at the end of V_CalcRefdef. `vieworg`: the view's origin, so that only the view's own transparent pass ends the fog.
+void TS_ApplyFog(const float* vieworg = nullptr);
+// Turn the fog back off once the transparent pass is drawn (end of HUD_DrawTransparentTriangles). A pass the renderer draws from elsewhere
+// before the view (h9_newrenderer's mirror on water, a reflection probe) leaves it on: else the view itself would be drawn without fog.
 void TS_FogFrameEnd();

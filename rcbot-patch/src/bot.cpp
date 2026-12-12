@@ -12122,6 +12122,10 @@ bool CBot::IsEnemy(edict_t* pEntity)
 	if (pEntity == m_pEdict)
 		return false; // can't shoot self...!
 
+	// a player in noclip is out of play: nobody's enemy (CHANGE 25)
+	if ((pEntity->v.flags & FL_CLIENT) && pEntity->v.movetype == MOVETYPE_NOCLIP)
+		return false;
+
 	// a monster that fights players is every bot's enemy, a roamer's too (CHANGE 16)
 	if (EntityIsHostileMonster(pEntity))
 		return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);

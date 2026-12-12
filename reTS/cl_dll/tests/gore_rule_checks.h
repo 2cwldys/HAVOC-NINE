@@ -140,6 +140,18 @@ static void RuleItself()
 	CHECK(MachineOf("msrdroid_bot") == MACHINE_DROID && MachineOf("InsDroid_Bot") == MACHINE_DROID && MachineOf("robocop") == MACHINE_DROID && MachineOf("hitman") == MACHINE_NOT);
 	CHECK(MachineOf("mech_msr_bot") == MACHINE_MECH && MachineOf("ed209_ts") == MACHINE_MECH && MachineOf("sentry") == MACHINE_MECH && MachineOf("MCPDgunship") == MACHINE_MECH && MachineOf("heavy") == MACHINE_NOT && MachineOf("HF_CyberOfficer") == MACHINE_NOT && MachineOf("mechanic") == MACHINE_NOT && MachineOf(nullptr) == MACHINE_NOT);
 
+	// the ragdolls' blacklist: the names built in without a file, a file's lines with their comments, and no rule by the name's words
+	SetBlacklist(nullptr, 0);
+	CHECK(NoRagdoll("models/msscript/monsters/boss_mech.mdl") && NoRagdoll("models/msscript/monsters/cyclopus.mdl") && NoRagdoll("models/monsters/garg.mdl") &&
+		NoRagdoll("models/monsters/K_Childre_Black.mdl") && NoRagdoll("models/monsters/skeleton.mdl") && NoRagdoll(nullptr));
+	CHECK(!NoRagdoll("models/monsters/zombie.mdl") && !NoRagdoll("models/player/gordon/gordon.mdl") && !NoRagdoll("models/msscript/monsters/boss_new.mdl"));
+	{
+		const char text[] = "; a comment\r\n  Zombie   ; the zombie\r\n\r\nmodels/monsters/garg.mdl\nboss_mech";
+		SetBlacklist(text, (int)strlen(text));
+		CHECK(NoRagdoll("models/monsters/zombie.mdl") && NoRagdoll("models/monsters/garg.mdl") && NoRagdoll("x/boss_mech.mdl") && !NoRagdoll("models/monsters/skeleton.mdl"));
+		SetBlacklist(nullptr, 0);
+	}
+
 	// how the head goes
 	int level = 0;
 	Share(OneHit(KIND_BLADE, PART_HEAD, 60), n, nullptr, &level);
@@ -178,6 +190,66 @@ static void RuleItself()
 	Numbers always = n;
 	always.all = 100;
 	CHECK(Share(OneHit(KIND_BLADE, PART_ARML, 30), always) == 1);
+
+	// a fall that kills: a leg by lot at the knee, at its damage; both legs only from FALL_BOTH times it; nothing else, nothing on a body
+	{
+		const auto fall = [](float damage)
+		{
+			Blow f = OneHit(KIND_FALL, PART_LEGL, 0.5f * damage);
+			f.part[PART_LEGR] = 0.5f * damage;
+			return f;
+		};
+		const auto legs = [&](const Blow& f, const Numbers& with, int& one, int& two, int& other, int& left)
+		{
+			one = two = other = left = 0;
+			for (unsigned int seed = 0; seed < 20000; seed++)
+			{
+				const Cuts c = Roll(f, with, seed);
+				one += c.count == 1;
+				two += c.count == 2;
+				left += c.level[PART_LEGL] != 0 && c.count == 1;
+				for (int p = 0; p < PART_N; p++)
+					other += c.level[p] != 0 && ((p != PART_LEGL && p != PART_LEGR) || c.level[p] != LEVEL_FAR);
+			}
+		};
+		int one, two, other, left;
+		legs(fall(n.need[KIND_FALL] - 1), n, one, two, other, left);
+		CHECK(one == 0 && two == 0);
+		legs(fall(n.need[KIND_FALL]), n, one, two, other, left);
+		CHECK(fabsf(one / 20000.0f - n.chance[KIND_FALL]) < 0.015f && two == 0 && other == 0);
+		CHECK(left > 0.4f * one && left < 0.6f * one);
+		legs(fall(1.5f * n.need[KIND_FALL]), n, one, two, other, left);
+		CHECK(fabsf(one / 20000.0f - 1.5f * n.chance[KIND_FALL]) < 0.015f && two == 0 && other == 0);
+		legs(fall(FALL_BOTH * n.need[KIND_FALL]), n, one, two, other, left);
+		const float p = 2.0f * n.chance[KIND_FALL];
+		CHECK(fabsf(two / 20000.0f - p * p) < 0.015f && fabsf((one + two) / 20000.0f - p) < 0.015f && other == 0);
+		legs(fall(1000), n, one, two, other, left);
+		CHECK(fabsf((one + two) / 20000.0f - LIMB_MOST) < 0.015f && two > one && other == 0);
+		for (int p = 0; p < PART_N; p++)
+			CHECK((p == PART_LEGL || p == PART_LEGR) == (Chance(fall(300), n, p) > 0));
+		Blow droid = fall(n.need[KIND_FALL]);
+		droid.droid = true;
+		CHECK(fabsf(Chance(droid, n, PART_LEGL) - 2 * n.chance[KIND_FALL]) < 0.001f);
+		Blow gone = fall(1000);
+		gone.off[PART_LEGL] = LEVEL_NEAR;
+		legs(gone, n, one, two, other, left);
+		CHECK(two == 0 && left == 0 && fabsf(one / 20000.0f - LIMB_MOST) < 0.015f);
+		Numbers none = n;
+		none.chance[KIND_FALL] = 0;
+		CHECK(Share(fall(1000), none) == 0);
+		none = n;
+		none.need[KIND_FALL] = 0;
+		CHECK(Share(fall(1000), none) == 0);
+		CHECK(Share(fall(1000), zero) == 0);
+		Blow big = fall(n.need[KIND_FALL]);
+		big.maxHealth = 400;
+		CHECK(Chance(big, n, PART_LEGL) == 0);
+		Taken body;
+		memset(&body, 0, sizeof(body));
+		Blow f = fall(300);
+		Count(body, f, f.part, f.trunk, 1.0f);
+		CHECK(body.all == 0);
+	}
 
 	// what is gone, or was never there, does not go again; a monster's script may forbid it
 	Blow b = OneHit(KIND_HEAVY, PART_HEAD, 370);
@@ -331,6 +403,53 @@ static void RuleItself()
 		never.all = 0;
 		CHECK(!Worn(hit, never, t, cuts) && cuts.count == 0);
 		CHECK(Worn(hit, n, t, cuts) && cuts.count == PART_N);
+	}
+	// a fist's blow on a body (a punch, a kick, a pistol whip) counts at Numbers::fist of its damage: a limb comes off after many punches,
+	// after fewer slashes of a blade (the blade's dice aside); a head bursts; nothing at fist 0, and never on somebody alive
+	{
+		int hits[3] = {0, 0, 0}; // punches of 25 on an arm, slashes of 35 on an arm, punches of 25 on the head
+		for (int k = 0; k < 3; k++)
+		{
+			Taken t;
+			memset(&t, 0, sizeof(t));
+			const int part = k == 2 ? PART_HEAD : PART_ARML;
+			for (bool off = false; !off && hits[k] < 1000;)
+			{
+				hits[k]++;
+				Blow hit = OneHit(k == 1 ? KIND_BLADE : KIND_OTHER, part, k == 1 ? 35.0f : 25.0f);
+				hit.corpse = true;
+				hit.shot = false;
+				Cuts cuts;
+				memset(&cuts, 0, sizeof(cuts));
+				Count(t, hit, hit.part, hit.trunk, n.fist);
+				CHECK(!Worn(hit, n, t, cuts));
+				off = cuts.level[part] != 0;
+				if (off && k == 2)
+					CHECK(cuts.level[PART_HEAD] == HEAD_BURST);
+			}
+		}
+		printf("  a body by fists: an arm off after %d punches of 25 (a blade: %d slashes of 35), the head bursts after %d\n", hits[0], hits[1], hits[2]);
+		CHECK(hits[0] > hits[1] && hits[0] >= 8 && hits[0] <= 20 && hits[2] == hits[0]);
+
+		Taken t;
+		memset(&t, 0, sizeof(t));
+		Blow fist = OneHit(KIND_OTHER, PART_LEGL, 40);
+		fist.corpse = true;
+		fist.shot = false;
+		Numbers none = n;
+		none.fist = 0;
+		Count(t, fist, fist.part, fist.trunk, none.fist);
+		CHECK(t.all == 0);
+		t.all = 1000;
+		t.part[PART_LEGL] = 1000;
+		Cuts cuts;
+		memset(&cuts, 0, sizeof(cuts));
+		CHECK(!Worn(fist, none, t, cuts) && cuts.count == 0); // h9_gore_corpse_fist 0: fists never
+		fist.corpse = false;
+		CHECK(!Worn(fist, n, t, cuts) && cuts.count == 0); // somebody alive: never
+		fist.corpse = true;
+		CHECK(Worn(fist, n, t, cuts) && cuts.count == PART_N); // what has added up
+		CHECK(Share(fist, n) == 0); // and no dice for a fist
 	}
 
 	// a body on the ground: by the dice never more than a quarter, and no more than corpseParts

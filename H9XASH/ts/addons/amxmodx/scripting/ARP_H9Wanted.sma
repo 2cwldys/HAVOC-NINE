@@ -20,7 +20,7 @@ native ARP_GetUserZone(id,zone[],len)
 //
 // BOUNTIES (arp_h9_wanted 1, while team play runs). Who hurts or kills the bots and the players of a faction has a bounty with it: the Middle Sea Republic, the Insurrection and
 // each player-made faction keep their own (ARP_H9_SideOf); the Proletarians are no faction and keep none. So has who cuffs, ties or gags them, takes things from them in a
-// search, or robs a shop or picks a lock in a town they hold (H9Wanted_Crime), or kills a Proletarian bot or a citizen of msscript's there (civil_kill, CmdCivilianKilled), or kills one of its salesmen there (arp_h9_salesmen: five stars at once). It sinks with the time he plays. From arp_h9_wanted_attack on the bots of
+// search, or robs a shop or picks a lock in a town they hold (H9Wanted_Crime), or kills a Proletarian bot or a citizen of msscript's there (civil_kill, CmdCivilianKilled), or kills one of its salesmen there (arp_h9_salesmen: five stars at once), or forces a door there with an Electronic Lockpick (ARP_H9Lockpick: four stars at once, H9Wanted_StarsCrime). It sinks with the time he plays. From arp_h9_wanted_attack on the bots of
 // that faction attack him on sight (RCBot reads arp_h9_wanted_for: rcbot-patch CHANGE 20), and its members see it when they look at him (H9Wanted_Seen, which ARP_Core's plaque asks).
 // A disguise hides him from both. It is gone when
 //   he pays it to a member of the faction, player or bot, with /paybounty or the entry of the context menu on him;
@@ -488,6 +488,45 @@ property_of(door)
 	pev(door,pev_targetname,name,32)
 
 	return ARP_PropertyMatch(name,door)
+}
+
+// A crime that wants him with this many stars at least (callfunc; include\ApolloRP_H9Wanted.inc, h9_crime_stars): the faction that holds the town he stands in (the zone box of the
+// point, ARP_SiegeDoors, else the zone he is in) raises its bounty on him to what those stars take (h9_stars) when he has less with it. The side when it did; 0 when it did not: with
+// arp_h9_wanted 0, outside every town, in a town the Proletarians hold, at war with the holder, his own side with arp_h9_wanted_own 0, or when he has as many stars already
+public H9Wanted_StarsCrime(id,stars,unused)
+{
+	#pragma unused unused
+
+	if(!get_pcvar_num(p_On) || !person(id) || stars < 1 || !runs("ARP_Siege.amxx"))
+		return 0
+
+	new town[16],Float:at[3]
+	pev(id,pev_origin,at)
+	if(!civil_town(at,town,15) && !town_at(id,town,15))
+		return 0
+
+	new side = ARP_H9_TownHolder(town),attack = get_pcvar_num(p_Attack)
+	if(!side_keeps(side))
+		return 0
+	if(attack < 1)
+		attack = 1000
+
+	new want = stars >= 5 ? attack * 5 : stars == 4 ? attack : stars == 3 ? max(attack / 2,1) : stars == 2 ? max(attack / 4,1) : 1
+	new was = bounty_of(id,side)
+	if(was >= want)
+		return 0
+
+	bounty_add(id,side,want - was)
+	if(bounty_of(id,side) <= was)
+		return 0
+
+	new title[40],place[64],now = bounty_of(id,side),n = h9_stars(now,attack)
+	side_title(side,title,39)
+	ARP_H9_TownName(town,place,63)
+	ARP_ClientPrint(id,"%s holds %s, and wants you now: %d star%s, a bounty of $%d.",title,place[0] ? place : town,n,n == 1 ? "" : "s",now)
+	wanted_publish()
+
+	return side
 }
 
 // the player behind a blow: the one who struck it, or whose the thing is

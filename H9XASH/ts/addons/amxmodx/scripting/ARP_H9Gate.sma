@@ -4,6 +4,7 @@
 #include <ApolloRP>
 #include <ApolloRP_NPCs>
 #include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Vacuum>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 
@@ -587,9 +588,13 @@ maps_menu(id)
 	new menu = menu_create("Adventure","MapMenu")
 	for(new m;m < g_MapNum;m++)
 	{
-		new info[4]
+		// a map space_maps.ini says is reached by a ship alone is not the gate's
+		if(h9_vacuum_shiponly(g_Map[m]))
+			continue
+		new info[4],text[56]
 		num_to_str(m,info,3)
-		menu_additem(menu,g_Title[m],info)
+		formatex(text,charsmax(text),"%s%s",g_Title[m],h9_vacuum_map(g_Map[m]) ? " (vacuum)" : "")
+		menu_additem(menu,text,info)
 	}
 	arpvgui_menu_display(id,menu,"arpgate.maps","Adventure","MapMenu")
 }
@@ -632,6 +637,15 @@ confirm(id)
 	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_0,text,-1,g_MenuName,"arpgate.go",g_Name)
 }
 
+// whether he pilots a mech (ARP_H9Mech's H9Mech_Piloting; false without that plugin)
+bool:mech_piloting(id)
+{
+	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	return callfunc_end() == 1
+}
+
 public GateKey(id,key)
 {
 	if(key != 0 || !get_pcvar_num(p_On) || !is_user_alive(id) || g_Go[id])
@@ -643,6 +657,12 @@ public GateKey(id,key)
 	if(!near(id))
 	{
 		say(id,"You are too far from the gate.")
+		return PLUGIN_HANDLED
+	}
+	// a mech does not go through: he climbs out and packs it first
+	if(mech_piloting(id))
+	{
+		say(id,"A mech does not go through the gate. Climb out and stash your mech first.")
 		return PLUGIN_HANDLED
 	}
 
@@ -994,7 +1014,8 @@ public H9Adv_Begin(id)
 
 public H9Adv_Add(id,const address[],const name[],const map[],const n[])
 {
-	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Asking[id] || !address[0])
+	// Join random never sends anyone to a vacuum map (include\ApolloRP_H9Vacuum.inc)
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Asking[id] || !address[0] || h9_vacuum_map(map) || h9_vacuum_shiponly(map))
 		return
 
 	new s[SRV]
@@ -1048,7 +1069,17 @@ random_map(id)
 		go_off(id,"There is no adventure to go to",255,200,120)
 		return
 	}
-	g_Pick[id] = random(g_MapNum)
+	// never a vacuum map: those are gone to by hand
+	new pick[GATE_MAPS],n
+	for(new m;m < g_MapNum;m++)
+		if(!h9_vacuum_map(g_Map[m]) && !h9_vacuum_shiponly(g_Map[m]))
+			pick[n++] = m
+	if(!n)
+	{
+		go_off(id,"There is no adventure to go to",255,200,120)
+		return
+	}
+	g_Pick[id] = pick[random(n)]
 	go_map(id)
 }
 
@@ -1270,6 +1301,11 @@ public ServerMenu(id,menu,item)
 // He stands still for the seconds of "Return to ship", in the transporter's light
 back_begin(id)
 {
+	if(mech_piloting(id))
+	{
+		say(id,"A mech does not go through the gate. Climb out and stash your mech first.")
+		return
+	}
 	new wait = back_seconds()
 	if(wait < 1)
 	{
@@ -1622,6 +1658,15 @@ public H9Gate_Loaded(id,const spot[])
 		return
 
 	g_Spotted[id] = false
+	// ARP_H9Central: the character has been on another map since it left this one; it comes out of the adventure gate, as a traveller does
+	if(equal(spot,"elsewhere"))
+	{
+		g_Came[id] = g_Arrive
+		if(riding(id) || coming(id))
+			g_Came[id] = false
+		arrive(id)
+		return
+	}
 	new x[16],y[16],z[16],yaw[16],when[16]
 	if(spot[0] && g_SpotOn && get_pcvar_num(p_Spot) && parse(spot,x,charsmax(x),y,charsmax(y),z,charsmax(z),yaw,charsmax(yaw),when,charsmax(when)) == 5
 	&& str_to_num(when) + SPOT_DAYS * 86400 >= get_systime())

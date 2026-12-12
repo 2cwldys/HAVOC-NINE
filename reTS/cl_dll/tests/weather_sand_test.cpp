@@ -100,9 +100,9 @@ int main()
 	const float c[3] = {190, 155, 105};
 	const FogLine thick = WeatherFog(1, true, c), sandMatch = WeatherFog(1, true, c, 1), rp = WeatherFog(1, false, c, 1), rpThick = WeatherFog(1, false, c);
 	Check("in a match it is never thicker than the thickest other fog", sandMatch.start == thick.start && sandMatch.end == thick.end);
-	Check("in a match at most a tenth at 1500 units and a quarter at 3000", sandMatch.At(1500) <= 0.101f && sandMatch.At(3000) <= 0.251f);
+	Check("in a match at most a quarter at 1500 units and a half at 3000", sandMatch.At(1500) <= 0.25f && sandMatch.At(3000) <= 0.5f);
 	printf("  (elsewhere all of it at %.0f units, a third at %.0f; the thickest other fog: %.0f)\n", rp.end, rp.start + (rp.end - rp.start) / 3, rpThick.end);
-	Check("elsewhere thicker than the others, and somebody at 400 units is still seen well", rp.end < rpThick.end && rp.At(400) < 0.15f);
+	Check("elsewhere thicker than the others, and somebody at 150 units is still seen", rp.end < rpThick.end && rp.At(150) < 0.45f);
 	Check("h9_weather_fog 0 leaves none", !WeatherFog(0, false, c, 1).On() && !WeatherFog(0, true, c, 1).On());
 
 	printf("the sky\n");

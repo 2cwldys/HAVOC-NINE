@@ -83,6 +83,14 @@ cities stay as they are; only three sloped trims in the hall's west wall reach 9
 - `starport_fit.mjs` also puts faces of two places in Xenon and Alexandria that miss one another by a hair onto one plane
   (`PLACES`): with the starport in the map hlbsp cuts the world in another order, and drops faces at such hairs.
 
+## The adventure gate's door
+
+ARP_H9Gate's adventure gate (configs\arp\maps\h9_tsrp_hive\gates.ini, 92.96 167.56 -2243.97) stands at the west end of a sewer tunnel in
+Alexandria. `gatedoor.mjs` (`addGateDoor(map)`, the step after the starport in `merge.mjs`) puts a blast door on the tunnel's end wall
+(x 48, y 120 to 232, floor -2280, ceiling -2176): two leaves wearing the starport's door picture (CYBERDOOR, fitted whole over both, as on
+`port_door`) in a frame of the tunnel's own wall (dwall2b, lined up with the wall round it). Five world brushes, 8 to 12 units out from the wall: solid, nothing opens
+them or names them. The step stops the build if the wall is not where it was measured or anything stands where the door goes.
+
 ## Bots
 
 `node waypoints.mjs` lays RCBot's waypoints over the three cities as one set (SMAK's `waypointsOf`, on the

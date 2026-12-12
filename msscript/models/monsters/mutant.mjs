@@ -41,7 +41,7 @@ function paintSuit(q, L) {
   return c;
 }
 
-function paintMutant(q) {
+export function paintMutant(q) {
   const { u, v, p, n, bone, edge, blur } = q;
   const L = clamp(lum(blur(2)) * 1.5, 0, 1);
   const torso = /Spine|Pelvis/.test(bone) || (/Neck/.test(bone) && p[2] < 72), head = /Head|Neck/.test(bone), arm = /Arm|Hand/.test(bone), leg = /Leg|Foot/.test(bone);

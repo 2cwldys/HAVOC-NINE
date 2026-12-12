@@ -682,6 +682,7 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_ranks_soldier      1                      1                      live
   arp_h9_ranks_again        1440                   1440                   live
   arp_h9_ranks_innocent     5                      5                      live
+  arp_h9_ranks_prole_kills  1                      1                      live
   arp_h9_ranks_strikes      3                      3                      live
   arp_h9_ranks_days         3                      3                      live
   arp_h9_ranks_window       0                      1                      live, at each use

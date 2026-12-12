@@ -47,6 +47,7 @@
 #include "client.h"
 #include "ts_utils.h" // TSHudMessageOne (the `respawn`-gate "wait" message)
 #include "ts_gamerules.h" // TSGameRules — armor_absorb (kevlar damage reduction)
+#include "ts_powerup.h" // PlayerAddPowerUp: a mech pilot's superjump (H9MechJump)
 #include "ts_weapons.h" // TS weapon helpers
 #include "ts_gun.h" // CTSGun::Reset (StartObserver arsenal wipe), GetPlayerTSGun
 #include "ts_shared.h" // InterpolateSlowMotion (the fuser1 slow-motion ease)
@@ -488,6 +489,9 @@ bool CBasePlayer::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, fl
 {
 	// H9: nobody is hurt in a race map (race.cpp); a rally car never is (HL Rally's CBasePlayer::TakeDamage returns 0 first thing)
 	if (RaceActive() || H9RallyIsCar(edict()))
+		return false;
+	// H9: a player in noclip is out of play: nothing hurts him (msscript and RCBot leave him alone too)
+	if (pev->movetype == MOVETYPE_NOCLIP)
 		return false;
 	// have suit diagnose the problem - ie: report damage type
 	int bitsDamage = bitsDamageType;
@@ -1369,7 +1373,7 @@ void CBasePlayer::PlayerDeathThink()
 		{
 			{
 				extern CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime);
-				extern float TSCorpseLife(); // H9: h9_corpse_dm on a ts_ map, TS's 10 elsewhere
+				extern float TSCorpseLife(); // H9: h9_corpse_dm on a ts_ map, h9_corpse elsewhere
 				TSCreateDeadCorpse(this, TSCorpseLife());
 			}
 			TSEnterSpectate();   // observer + buy menu; fire-to-respawn via the respawn cmd
@@ -1973,6 +1977,38 @@ void CBasePlayer::AddPointsToTeam(int score, bool bAllowNegativeScore)
 #define CLIMB_PUNCH_X -7		 // how far to 'punch' client X axis when climbing
 #define CLIMB_PUNCH_Z 7			 // how far to 'punch' client Z axis when climbing
 
+// H9: a mech's pilot (the mark in fuser4: Apollo RP's mech, the match mode's Mech) has superjump while he pilots, whatever
+// the mode; climbing out takes it away again, unless he is the specialist (a streak of 9 or more, which gives superjump
+// itself) or the map gives everyone superjump. A superjump he had before he climbed in is his and stays.
+static void H9MechJump(CBasePlayer* pPlayer)
+{
+	extern int gmsgTSPowerUp; // ts_player.cpp
+	if (pPlayer->pev->fuser4 != 0.0f && pPlayer->IsAlive())
+	{
+		if (!pPlayer->m_bLowGravity)
+		{
+			// TS's own superjump powerup, as a pickup gives it (ts_powerup.cpp): the "mj" key and the HUD figure
+			PlayerAddPowerUp(pPlayer, TS_PWUP_LOWGRAV, nullptr);
+			pPlayer->m_bH9MechJump = true;
+		}
+		return;
+	}
+	if (!pPlayer->m_bH9MechJump)
+		return;
+	pPlayer->m_bH9MechJump = false;
+	if (pPlayer->m_iKillStreak >= 9 || TSGameRules->m_bSrvSuperJump)
+		return;
+	// taken back as TS takes it at a spawn (ts_player.cpp): TS has no powerup that ends a superjump
+	pPlayer->m_bLowGravity = 0;
+	g_engfuncs.pfnSetPhysicsKeyValue(pPlayer->edict(), "mj", "0");
+	// 0x8000 with the superjump bit: H9's client takes the superjump figure off (ts_powerup_hud.cpp); TS's raises it again,
+	// which only leaves the figure up until the next spawn
+	MESSAGE_BEGIN(MSG_ONE, gmsgTSPowerUp, NULL, pPlayer->pev);
+	WRITE_SHORT(0x8000 | TS_PWUP_LOWGRAV);
+	WRITE_BYTE(0);
+	MESSAGE_END();
+}
+
 void CBasePlayer::PreThink()
 {
 	// (UpdatePlayerState and CheckForWires run near the end, past the spectator, dead and train
@@ -1986,6 +2022,8 @@ void CBasePlayer::PreThink()
 	m_afButtonReleased = buttonsChanged & (~pev->button); // The ones not down are "released"
 
 	g_pGameRules->PlayerThink(this);
+
+	H9MechJump(this);
 
 	if (g_fGameOver)
 		return; // intermission or finale
@@ -3031,7 +3069,10 @@ void CBasePlayer::PostThink()
 			// if ( !pev->groundentity || VARS(pev->groundentity)->velocity.z == 0 )
 			// EMIT_SOUND(ENT(pev), CHAN_BODY, "player/pl_wade1.wav", 1, ATTN_NORM);
 		}
-		else if (m_flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED)
+		// H9: with h9_realfall the height decides from the punch's speed up (multiplay_gamerules.cpp H9RealFall), not TS's 580;
+		// a mech's pilot (the mark in fuser4, Apollo RP's mech and the match mode's Mech) takes no fall damage in any mode: a map's
+		// hurt triggers (its killboxes) still kill him
+		else if (pev->fuser4 == 0.0f && (m_flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED || (h9_realfall.value != 0 && m_flFallVelocity > PLAYER_FALL_PUNCH_THRESHHOLD)))
 		{ // after this point, we start doing damage
 
 			float flFallDamage = g_pGameRules->FlPlayerFallDamage(this);

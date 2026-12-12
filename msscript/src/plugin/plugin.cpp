@@ -49,6 +49,10 @@ void MSEquip_Activate();
 void MSEquip_MapStart(); // MSSlots (equip.cpp)
 void MSEquip_Think();
 void MSEquip_Left(edict_t *pEdict);
+void MSSheen_MapStart(); // sheen.cpp: the rarity sheen, what each player holds told to the H9 games
+void MSSheen_Joined(edict_t *pEdict);
+void MSSheen_Left(edict_t *pEdict);
+void MSSheen_Think();
 void MSEquip_PreThink(edict_t *pEdict);
 bool MSEquip_Command(edict_t *pEdict);
 void MSSpawnGate_MapStart(const char *pszMap);
@@ -248,6 +252,7 @@ static int Spawn(edict_t *pent)
 		MSPlace_MapStart(); // place.cpp
 		MSStructures_MapStart(); // structures.cpp
 		MSEquip_MapStart(); // MSSlots, the weapon bar's keys by slot (equip.cpp)
+		MSSheen_MapStart(); // after it: its messages are MSSlots' (sheen.cpp)
 		MSEventLog_MapStart(); // MSLog, the event log at the bottom left (eventlog.cpp)
 		MSMartial_MapStart(); // the level unlocks the bare hands' moves (martial.cpp)
 		MSNpcVoice_MapStart(); // npcvoice.cpp
@@ -296,6 +301,7 @@ static void ClientPutInServer_Post(edict_t *pEntity)
 	if (MSHost_MapStarted())
 		MSHost_PlayerJoined(pEntity);
 	TellMode(pEntity);
+	MSSheen_Joined(pEntity);
 	int idx = ENTINDEX(pEntity);
 	if (idx >= 1 && idx <= MAXPLAYERS)
 		s_TellModeAt[idx] = gpGlobals->time + 2.0f;
@@ -454,6 +460,7 @@ static void ClientDisconnect(edict_t *pEntity)
 	MSSheet_Left(pEntity);
 	MSInvWindow_Left(pEntity);
 	MSEquip_Left(pEntity);
+	MSSheen_Left(pEntity);
 	MSGear_Left(pEntity);
 	MSCharWin_Left(pEntity);
 	MSSpawnGate_Left(pEntity);
@@ -520,6 +527,7 @@ static void StartFrame()
 		MSGear_Think(); // before the others: they work on the cells it keeps current (gearshare.cpp)
 		MSInvWindow_Think();
 		MSEquip_Think();
+		MSSheen_Think(); // after it: the gear in each player's hands as it now is (sheen.cpp)
 		MSPickups_Think();
 		MSPickups_Frame();
 		MSCentralChars_Think(); // before it: whose characters the window offers

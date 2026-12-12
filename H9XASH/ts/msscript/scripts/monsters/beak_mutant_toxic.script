@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC BEAK MUTANT: the Beak Mutant (beak_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint (models/monsters/beak_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "a|Toxic Beak Mutant"
+	const H9V_HP 490
+	const H9V_EXP 180
+	const H9V_SKIN 1
+}
+
+#include monsters/beak_mutant
+#include monsters/mutant_variant_toxic

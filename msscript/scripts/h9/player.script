@@ -39,7 +39,8 @@
 
 	local TITLE_STRING $get(ent_me,name)
 	stradd TITLE_STRING " has gained a level!"
-	local MESSAGE_STRING "has gained experience in "
+	local MESSAGE_STRING $get(ent_me,name)
+	stradd MESSAGE_STRING " has gained experience in "
 	stradd MESSAGE_STRING PARAM1
 	if ( PARAM1 startswith 'Spell' )
 	{

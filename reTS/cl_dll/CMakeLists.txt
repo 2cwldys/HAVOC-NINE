@@ -181,6 +181,7 @@ target_sources(client PRIVATE
 	GameStudioModelRenderer.cpp
 	geiger.cpp
 	h9_weather.cpp
+	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
 	h9_arpinv.cpp
@@ -207,11 +208,14 @@ target_sources(client PRIVATE
 	ms/eventlog.cpp
 	ms/objpanel.cpp
 	ms/weaponslots.cpp
+	h9_sheen.cpp
 	h9_body.cpp
 	h9_gore.cpp
+	h9_ragdoll.cpp
 	h9_viewlog.cpp
 	h9_npcgait.cpp
 	h9_gestures.cpp
+	h9_quickthrow.cpp
 	h9_ctxanim.cpp
 	h9_shielding.cpp
 	h9_travel.cpp
@@ -354,6 +358,7 @@ target_sources(client PRIVATE
 	h9_keymap.h
 	h9_keymap_calc.h
 	h9_weather.h
+	h9_screencopy.h
 	h9_weather_body.inl
 	h9_weather_body_calc.h
 	h9_weather_calc.h
@@ -363,6 +368,8 @@ target_sources(client PRIVATE
 	h9_weather_ground_calc.h
 	h9_weather_sand.inl
 	h9_weather_sand_calc.h
+	h9_weather_screen.inl
+	h9_weather_screen_calc.h
 	h9_weather_sky.h
 	h9_rallysnd.h
 	h9_rallysnd_calc.h
@@ -408,6 +415,8 @@ target_sources(client PRIVATE
 	ms/eventlog_calc.h
 	ms/weaponslots.h
 	ms/weaponslots_calc.h
+	h9_sheen.h
+	h9_sheen_calc.h
 	health.h
 	hud.h
 	hud_spectator.h
@@ -514,7 +523,8 @@ target_include_directories(racehud_test PRIVATE ../dlls)
 #   cmake --build <dir> --target weather_calc_test weather_sky_test --config Release, then run weather_calc_test and weather_sky_test <maps folder>
 add_executable(weather_calc_test EXCLUDE_FROM_ALL
 	tests/weather_calc_test.cpp
-	h9_weather_calc.h)
+	h9_weather_calc.h
+	h9_weather_screen_calc.h)
 add_executable(weather_sky_test EXCLUDE_FROM_ALL
 	tests/weather_sky_test.cpp
 	h9_weather_sky.h)
@@ -566,6 +576,10 @@ find_package(Threads)
 if(Threads_FOUND)
 	target_link_libraries(handsgen_test PRIVATE Threads::Threads)
 	target_link_libraries(client PRIVATE Threads::Threads)
+	# h9_screencopy.cpp finds the GL functions with dlsym
+	if(UNIX AND NOT HALFLIFE_EMSCRIPTEN)
+		target_link_libraries(client PRIVATE ${CMAKE_DL_LIBS})
+	endif()
 endif()
 
 # The contextual animations' poses alone (h9_ctxanim_pose.h), on the model files as they are on disk: the arm found, the hand closed, the
@@ -616,6 +630,13 @@ target_include_directories(h9travel_test PRIVATE .)
 add_executable(gore_test EXCLUDE_FROM_ALL tests/gore_test.cpp tests/gore_rule_checks.h h9_gore_fly.h ../dlls/h9_gore_rule.h ../dlls/h9_gore_parts.h)
 add_executable(gore_pic EXCLUDE_FROM_ALL tests/gore_pic.cpp h9_gore_blood.h h9_gore_mesh.h h9_gore_fly.h)
 set_target_properties(gore_test gore_pic PROPERTIES CXX_STANDARD 17)
+
+# The ragdolls' solver alone (h9_ragdoll_solve.h): a body falls and comes to rest on a floor, keeps its bones' lengths and its joints'
+# limits, does the same twice, stays near its entity, and the box it is checked against the view by holds the model's own;
+# ragdoll_test models <folder or .mdl>... counts the model files it can be on.
+#   cmake --build <dir> --target ragdoll_test --config Release, then run ragdoll_test
+add_executable(ragdoll_test EXCLUDE_FROM_ALL tests/ragdoll_test.cpp h9_ragdoll_solve.h ../dlls/h9_gore_parts.h)
+set_target_properties(ragdoll_test PROPERTIES CXX_STANDARD 17)
 
 # Armed walkers (h9_npcgait.h): a weapon's grip and pose, the walking sequences, the spine, and the split of the legs' pose from the
 # upper body's.   cmake --build <dir> --target npcgait_test --config Release, then run npcgait_test
@@ -691,3 +712,10 @@ add_executable(objpanel_test EXCLUDE_FROM_ALL
 add_executable(weaponslots_test EXCLUDE_FROM_ALL
 	ms/weaponslots_test.cpp
 	ms/weaponslots_calc.h)
+
+# The rarity sheen's rules alone (h9_sheen_calc.h): MSSlots op 3 read from its bytes (and refused when bad), each player's tier, wear
+# and colour, and when the pass runs, how strong and where along the weapon.
+#   cmake --build <dir> --target sheen_test --config Release, then run sheen_test
+add_executable(sheen_test EXCLUDE_FROM_ALL
+	tests/sheen_test.cpp
+	h9_sheen_calc.h)

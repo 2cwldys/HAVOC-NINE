@@ -44,38 +44,38 @@ B. Server only, nobody at a screen (the server's console or rcon).
    10. arp_h9_tax_evict_tolls 2 and arp_h9_tax_evict 0: nothing is ever taken back; switch it on and every property that is over its allowance goes at the next toll. Lowering arp_h9_tax_evict_tolls under the tolls a property has owed does the same, with no warning.
    11. A property with several doors: h9_pc_skytech has eight. Give it to a character as in 3: one row in arp_h9_taxdue, whatever the doors; taken back as one (the owner cleared once, one notice).
 
-C. With H9's client on h9_tsrp_hive: one character with money in his bank (an ARP admin gives it: arp_createbank <player> 15000, docs\ARP_ADMINS.txt 8) and arp_h9_tax_minutes 1.
-   1. Buy a property that is for sale: look at its door (the plaque says FOR SALE and the price; Paradise Flat 4 is 14000) and say /buy. say /tax: a popup "Property tax: $14 at each toll, every 1
-      minute, for 1 property; the next toll is in <n> minutes." and the console lists "Paradise Flat 4: $14 a toll, owes nothing, pays by hand".
-   2. A toll comes: NO popup, and the bank line of the HUD does not change. say /tax now has a second popup: "Property tax owed: Paradise Flat 4 $14 (about 2 hours left). You must pay it: say
-      /renew at the door." and the console says "owes $14 (1 toll), pays by hand, about 2 hours left".
-   3. Face a door of the property and say /renew: the menu opens as an H9 panel: ARP Property Tax; Paradise Flat 4; Tax a toll: $14; Owes: $14 (1 toll); Left: 95 tolls; Time: about 2 hours; Bank:
-      $15000; Wallet: $...; 1. Pay $14 now; 2. Automatic payment OFF; 0. Close (the credit sign in place of each $ with arp_h9_credits 1 on a new client). WRONG: a line cut short, a row missing, a
+C. With H9's client on h9_tsrp_hive: one character with money in his bank (an ARP admin gives it: arp_createbank <player> 30000, docs\ARP_ADMINS.txt 8) and arp_h9_tax_minutes 1.
+   1. Buy a property that is for sale: look at its door (the plaque says FOR SALE and the price; Paradise Flat 4 is 29000) and say /buy. say /tax: a popup "Property tax: $29 at each toll, every 1
+      minute, for 1 property; the next toll is in <n> minutes." and the console lists "Paradise Flat 4: $29 a toll, owes nothing, pays by hand".
+   2. A toll comes: NO popup, and the bank line of the HUD does not change. say /tax now has a second popup: "Property tax owed: Paradise Flat 4 $29 (about 2 hours left). You must pay it: say
+      /renew at the door." and the console says "owes $29 (1 toll), pays by hand, about 2 hours left".
+   3. Face a door of the property and say /renew: the menu opens as an H9 panel: ARP Property Tax; Paradise Flat 4; Tax a toll: $29; Owes: $29 (1 toll); Left: 95 tolls; Time: about 2 hours; Bank:
+      $30000; Wallet: $...; 1. Pay $29 now; 2. Automatic payment OFF; 0. Close (the credit sign in place of each $ with arp_h9_credits 1 on a new client). WRONG: a line cut short, a row missing, a
       "$" where the credit sign should be, a panel that does not close with 0. With cl_h9_arpvgui 0 or arp_h9_vgui 0 it is the classic text menu with the same rows.
-   4. Press 1: the bank is $14 lower (the HUD at once), a popup "Property tax paid: $14 taken from your bank for Paradise Flat 4.", and the menu comes back with "Owes: nothing" and the pay row
-      dimmed. Let two tolls pass and pay again after setting the bank to 5 (arp_setbank <player> 5) and the wallet to 5: a popup in the warm colour, "You cannot pay the $28 that Paradise Flat 4
-      owes: your bank holds $5 and your wallet $5.", and nothing is taken. With bank 10 and wallet 500: "$10 taken from your bank and $18 from your wallet".
+   4. Press 1: the bank is $29 lower (the HUD at once), a popup "Property tax paid: $29 taken from your bank for Paradise Flat 4.", and the menu comes back with "Owes: nothing" and the pay row
+      dimmed. Let two tolls pass and pay again after setting the bank to 5 (arp_setbank <player> 5) and the wallet to 5: a popup in the warm colour, "You cannot pay the $58 that Paradise Flat 4
+      owes: your bank holds $5 and your wallet $5.", and nothing is taken. With bank 10 and wallet 500: "$10 taken from your bank and $48 from your wallet".
    5. Press 2: "Automatic property tax payment for Paradise Flat 4 is ON ..." and the menu says ON; press 2 again: OFF.
-   6. Automatic payment in the game: ON, bank $15000. At the next toll a popup "Property tax: $<what it owed plus the toll> taken from your bank for Paradise Flat 4." (not the warm colour) and the
+   6. Automatic payment in the game: ON, bank $30000. At the next toll a popup "Property tax: $<what it owed plus the toll> taken from your bank for Paradise Flat 4." (not the warm colour) and the
       bank is lower by that. With the bank at 5: a popup in the warm colour, "Property tax for Paradise Flat 4: $<sum> could not be taken (not enough in your bank), so it is owed now. Say
       /renew at the door to pay.", and the bank is still 5 (nothing is taken).
    7. A door that is not his, or nothing: face another property's door, say /renew: "That property is not yours." and the list; face a wall: "You are not looking at a door of a property of yours:
       face one of its doors and say /renew."
    8. A building with several doors (the Skytech has eight): /renew at each door opens the menu of the same property; pay at one door, say /tax: it owes nothing for every door.
-   9. Warnings and eviction: arp_h9_tax_evict_tolls 6, the property left unpaid. At the third toll a popup in the warm colour: "Property tax: Paradise Flat 4 owes $42. You must pay it (say /renew at its
+   9. Warnings and eviction: arp_h9_tax_evict_tolls 6, the property left unpaid. At the third toll a popup in the warm colour: "Property tax: Paradise Flat 4 owes $87. You must pay it (say /renew at its
       door) within less than an hour, or the server takes it back."; again at the fifth. At the sixth a popup in the warm colour "The server has taken back Paradise Flat 4: its property
-      tax was not paid, so you do not own it any more.", /renew at its door says "That property is not yours.", the plaque says FOR SALE at 14000 and the door is as it was before he bought it
+      tax was not paid, so you do not own it any more.", /renew at its door says "That property is not yours.", the plaque says FOR SALE at 29000 and the door is as it was before he bought it
       (locked or unlocked). He can buy it again.
 
 D. Away and back (the owner of C leaves the server, or the map is changed and he stays out; arp_h9_tax_minutes 1).
    1. A property owing but not yet over its allowance: he joins: once his HUD is up and he has been alive for a few seconds (not while he picks a class or watches), ONE popup "Property tax owed:
-      Paradise Flat 4 $42 (about 2 hours left). You must pay it: say /renew at the door." with the property nearest to being taken back first and at most three names ("and N more"). He leaves and
+      Paradise Flat 4 $87 (about 2 hours left). You must pay it: say /renew at the door." with the property nearest to being taken back first and at most three names ("and N more"). He leaves and
       joins again: the same popup (it is what he owes, not an event).
    2. Taken back while he was away (arp_h9_tax_evict_tolls 3 and three tolls pass): in the log "was taken back"; select * from arp_h9_taxnote has his row; he joins: ONE popup "While you were away,
       the server took back Paradise Flat 4: its property tax was not paid, so you do not own it any more." in the warm colour, and the row is gone. He leaves and joins again: nothing more. A character
       that was in the game but whose HUD had not loaded gets the same popup later.
    3. Automatic payment while away: ON for one property, he leaves, two tolls pass: his bank is lower by two tolls, arp_h9_tax has one row (taken, tolls 2, props 1), and when he joins ONE popup "While
-      you were away, property tax took $28 from your bank (2 tolls on 1 property)." With a bank that cannot hold the sum nothing is taken and he is shown "Property tax owed: ...".
+      you were away, property tax took $58 from your bank (2 tolls on 1 property)." With a bank that cannot hold the sum nothing is taken and he is shown "Property tax owed: ...".
    4. He joins and stays in the class menu or as a spectator: no popup until he is alive, and then four seconds later. If he dies in those four seconds the wait starts again.
 
 E. The rest.

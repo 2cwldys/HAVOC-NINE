@@ -85,4 +85,8 @@ struct entvars_s;
 CBaseEntity *TSThrowM61(struct entvars_s *pevOwner, const Vector &vecStart,
 	const Vector &vecVelocity, float fuse);
 
+// The grenade throw's aim (into gpGlobals->v_forward) and force, TS's hand throw's (CTSGun::GrenadeIdle) and the quick throw's
+// (h9_quickthrow.cpp). Defined in ts_gun.cpp.
+float TSGrenadeThrowAim(CBasePlayer *pPlayer);
+
 #endif // TS_WEAPONS_H

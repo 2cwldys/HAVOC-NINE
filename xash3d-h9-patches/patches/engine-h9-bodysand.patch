@@ -33,7 +33,91 @@ diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 --- a/ref/gl/gl_nrground.c
 +++ b/ref/gl/gl_nrground.c
-@@ -715,22 +715,24 @@ qboolean R_BodiesSoon( void )
+@@ -67,6 +67,8 @@ extern convar_t h9_newrenderer;
+ CVAR_DEFINE_AUTO( h9_nr_ground, "1", FCVAR_ARCHIVE, "h9_newrenderer: snow and water that lie on the ground in the weather (0 off, 1 on)" );
+ 
+ CVAR_DEFINE_AUTO( h9_nr_wetmodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: snow and rain on people and creatures in the weather (0 off, 1 on)" );
++// a test: parts of the ground taken out one by one, everything else as it is (not saved)
++CVAR_DEFINE_AUTO( h9_nr_ground_debug, "0", 0, "h9_nr_ground test, bits that take parts out: 1 walls and floors, 2 glass, 4 the near grid (traces, upload), 8 puddle places, 16 the game's prints and splashes, 32 the weather's puddles (no water lying for them), 64 the rain's rings on water" );
+ 
+ #if !XASH_GLES
+ 
+@@ -123,6 +125,7 @@ void R_GroundRegisterCvars( void )
+ {
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_wetmodels );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_debug );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_ready );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_weather );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_ground_snow );
+@@ -161,14 +164,16 @@ qboolean R_GroundOn( void )
+ 	return g.ready && g.open && g.fade > 0.0f && g.world == WORLDMODEL && Ground_Wanted();
+ }
+ 
++qboolean R_GroundDebug( int bit ); // h9_nr_ground_debug, below
++
+ float R_GroundWater( void )
+ {
+-	return R_GroundOn() ? Ground_Value( &h9_nr_ground_water ) * ( 1.0f - Ground_Value( &h9_nr_ground_snow )) * g.fade : 0.0f;
++	return R_GroundOn() && !R_GroundDebug( 32 ) ? Ground_Value( &h9_nr_ground_water ) * ( 1.0f - Ground_Value( &h9_nr_ground_snow )) * g.fade : 0.0f;
+ }
+ 
+ float R_GroundRain( void )
+ {
+-	return R_GroundOn() ? Ground_Value( &h9_nr_ground_rain ) : 0.0f;
++	return R_GroundOn() && !R_GroundDebug( 64 ) ? Ground_Value( &h9_nr_ground_rain ) : 0.0f;
+ }
+ 
+ /*
+@@ -450,14 +455,20 @@ static qboolean Ground_In( const word *c, float lo, float hi )
+ 	return false;
+ }
+ 
++// h9_nr_ground_debug: whether a part is taken out
++qboolean R_GroundDebug( int bit )
++{
++	return ((int)h9_nr_ground_debug.value & bit ) != 0;
++}
++
+ qboolean R_GroundOpenAt( float x, float y, float z )
+ {
+-	return g.ready && Ground_In( Ground_Cell( x, y ), z, z );
++	return g.ready && !R_GroundDebug( 8 ) && Ground_In( Ground_Cell( x, y ), z, z );
+ }
+ 
+ qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs )
+ {
+-	if( !g.ready )
++	if( !g.ready || R_GroundDebug( 8 ))
+ 		return false;
+ 
+ 	for( float y = mins[1]; ; y = Q_min( y + g.cell, maxs[1] ))
+@@ -515,7 +526,10 @@ static void Ground_AskNear( int i, int cx, int cy )
+ 
+ 		if( from[2] > to[2] )
+ 		{
+-			const pmtrace_t *tr = gEngfuncs.PM_TraceLine( from, to, PM_TRACELINE_PHYSENTSONLY, 2, -1 );
++			// the map and brush entities only (PM_STUDIO_IGNORE): a roof is never a model, and a hull-2 trace against a model runs its
++			// hitbox bones in the middle of the frame (pm_trace.c PM_AllowHitBoxTrace), with crowds of players and creatures around
++			const pmtrace_t trace = gEngfuncs.CL_TraceLine( from, to, PM_STUDIO_IGNORE );
++			const pmtrace_t *tr = &trace;
+ 
+ 			if( tr && tr->fraction < 1.0f && tr->ent > 0 && !tr->startsolid && Ground_Seen( tr->ent, &pane ))
+ 				roof = Ground_Pack( tr->endpos[2] );
+@@ -658,9 +672,10 @@ void R_GroundFrame( const ref_viewpass_t *rvp )
+ 		Ground_Make();
+ 	else if( g.open && Ground_Wanted( ))
+ 	{
+-		Ground_Near();
++		if( !R_GroundDebug( 4 ))
++			Ground_Near();
+ 		g.fade = Q_min( 1.0f, g.fade + (float)dt * 0.5f );
+-		h9_nr_ground_ready.value = g.fade;
++		h9_nr_ground_ready.value = R_GroundDebug( 16 ) ? 0.0f : g.fade;
+ 	}
+ }
+ 
+@@ -715,22 +730,24 @@ qboolean R_BodiesSoon( void )
  	return h9_newrenderer.value >= 1.0f && h9_nr_wetmodels.value > 0.0f && h9_nr_ground_weather.value > 0.0f;
  }
  
@@ -63,7 +147,21 @@ diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
  }
  
  /*
-@@ -775,8 +777,8 @@ qboolean R_GroundOpenAt( float x, float y, float z ) { (void)x; (void)y; (void)z
+@@ -742,7 +759,7 @@ qboolean R_PaneCover( const cl_entity_t *e, vec3_t cover )
+ {
+ 	int v;
+ 
+-	if( !R_GroundOn() || !Ground_Glass( e ) || e->curstate.solid != SOLID_BSP || !( e->syncbase >= 1.0f && e->syncbase < 16777216.0f ))
++	if( !R_GroundOn() || R_GroundDebug( 2 ) || !Ground_Glass( e ) || e->curstate.solid != SOLID_BSP || !( e->syncbase >= 1.0f && e->syncbase < 16777216.0f ))
+ 		return false;
+ 
+ 	v = (int)e->syncbase;
+@@ -771,12 +788,13 @@ qboolean R_GroundSoon( void ) { return false; }
+ qboolean R_GroundOn( void ) { return false; }
+ float R_GroundWater( void ) { return 0.0f; }
+ float R_GroundRain( void ) { return 0.0f; }
++qboolean R_GroundDebug( int bit ) { (void)bit; return false; }
+ qboolean R_GroundOpenAt( float x, float y, float z ) { (void)x; (void)y; (void)z; return false; }
  qboolean R_GroundOpenIn( const vec3_t mins, const vec3_t maxs ) { (void)mins; (void)maxs; return false; }
  void R_GroundBind( GLhandleARB program ) { (void)program; }
  qboolean R_BodiesSoon( void ) { return false; }
@@ -77,7 +175,52 @@ diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 --- a/ref/gl/gl_newrender.c
 +++ b/ref/gl/gl_newrender.c
-@@ -8540,8 +8540,8 @@ static struct
+@@ -1118,7 +1118,8 @@ static const char nr_surface_fs[] =
+ 	"	if (!(dot(add, vec3(1.0)) < 1.0e6))\n"   // a NaN or an overflow is dropped, not spread by the bloom
+ 	"		add = vec3(0.0);\n"
+ 	"#ifndef NR_SPLIT\n"
+-	"	gl_FragColor = vec4(add * fogv, clamp(1.0 - fogv * (1.0 - keep), 0.0, 4.0));\n"
++	// what the old path drew is fogged already: the part kept keeps its fog, the part replaced takes the fog's own colour (gl_Fog, NR_BeginPass)
++	"	gl_FragColor = vec4(add * fogv + gl_Fog.color.rgb * ((1.0 - fogv) * (1.0 - clamp(keep, 0.0, 1.0))), clamp(keep, 0.0, 4.0));\n"
+ 	"	if (uDebug.x > 2.5)\n"
+ 	"		gl_FragColor = vec4(uDebug.yzw * (0.4 + 0.6 * clamp(lum(lm) * 2.0, 0.0, 1.0)), 0.0);\n"
+ 	"	else if (uDebug.x > 1.5)\n"
+@@ -1129,8 +1130,8 @@ static const char nr_surface_fs[] =
+ 	// the scene under this pixel is about texture x lightmap: the texture-scaled light becomes a ratio to the
+ 	// lightmap, multiplied with the keep factor; what does not scale with the texture is added
+ 	"	{\n"
+-	"		vec3 A = nonalb * fogv;\n"
+-	"		vec3 M = vec3(1.0 - fogv * (1.0 - keep)) + fogv * albx / max(lm, vec3(0.06));\n"
++	"		vec3 A = nonalb * fogv + gl_Fog.color.rgb * ((1.0 - fogv) * (1.0 - clamp(keep, 0.0, 1.0)));\n"
++	"		vec3 M = vec3(keep) + fogv * albx / max(lm, vec3(0.06));\n"
+ 	"		if (!(dot(A, vec3(1.0)) < 1.0e6)) A = vec3(0.0);\n"
+ 	"		if (!(dot(M, vec3(1.0)) < 1.0e6)) M = vec3(1.0);\n"
+ 	"		gl_FragData[0] = vec4(max(A, vec3(-1.0)), 1.0);\n"
+@@ -1628,11 +1629,13 @@ static qboolean NR_BuildGround( int i )
+ }
+ 
+ // the program for a pass: sp, or while something lies on the ground the one that draws it too
++qboolean R_GroundDebug( int bit ); // gl_nrground.c: h9_nr_ground_debug
++
+ static nr_surface_program_t *NR_WithGround( nr_surface_program_t *sp )
+ {
+ 	const int i = sp == &nr.split;
+ 
+-	return R_GroundOn() && NR_BuildGround( i ) ? &nr_ground[i] : sp;
++	return R_GroundOn() && !R_GroundDebug( 1 ) && NR_BuildGround( i ) ? &nr_ground[i] : sp;
+ }
+ 
+ static qboolean NR_BuildPrograms( void )
+@@ -7098,6 +7101,8 @@ static void NR_BeginPass( qboolean glass, qboolean alphatest, qboolean haslightm
+ 	pglUniform4fvARB( nr.cur->uDlPos, 4, &nr.dlpos[0][0] );
+ 	pglUniform4fvARB( nr.cur->uDlCol, 4, &nr.dlcol[0][0] );
+ 	pglUniform4fvARB( nr.cur->uFog, 1, nr.fog );
++	if( nr.fog[0] > 0.0f )
++		pglFogfv( GL_FOG_COLOR, RI.fogColor ); // the fog's own colour for gl_Fog: a pass of the old path may have left it scaled
+ 	Vector4Set( nr.mode, glass ? 1.0f : 0.0f, alphatest ? 1.0f : 0.0f, 0.0f, haslightmap ? 1.0f : 0.0f );
+ 	pglUniform4fvARB( nr.cur->uMode, 1, nr.mode );
+ 	pglUniform4fARB( nr.cur->uEmit, bound( 0.0f, h9_nr_emitters.value, 3.0f ), 0.0f, 0.0f, 0.0f );
+@@ -8540,8 +8545,8 @@ static struct
  	int lights[NR_SURF_LIGHTS];
  	int numlights;
  	int probe;
@@ -88,7 +231,7 @@ diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
  } nrm;
  
  qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
-@@ -8571,7 +8571,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
+@@ -8571,7 +8576,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel )
  		nrm.numlights = R_NewRenderLightsAt( origin, NULL, nrm.lights, NR_SURF_LIGHTS );
  		nrm.probe = NR_FindProbe( origin, true );
  	}
@@ -97,7 +240,7 @@ diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
  	return true;
  }
  
-@@ -8606,7 +8606,7 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
+@@ -8606,7 +8611,7 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
  	nr.cur = nrm.cover ? &nr_ground[2] : &nr.model;
  	NR_BeginPass( glass, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
  	if( nrm.cover )

@@ -1022,6 +1022,83 @@ def water_bottle(p):
     p.line(12, 25.6, 12, 27.6, 0.9, WHITE)
 
 
+def electronic_lockpick(p):
+    """The Electronic Lockpick: a handheld drill with a pistol grip, a small green screen and a red LED, a drill bit throwing sparks, and a probe on a cable."""
+    lit = (110, 246, 140)
+    p.path([(11.6, 28), (13, 30.6), (18, 30.6), (20.4, 27.4), (23.6, 27)], 0.9, (90, 200, 255))
+    p.rect(23.2, 25.4, 28.6, 29.2, ORANGE, r=0.6, w=0.5)
+    p.line(28.6, 27.3, 30.6, 27.3, 0.6, SILV)
+    p.poly([(9, 18), (15.4, 18), (13.6, 28.6), (7.6, 28.6)], BLACK)
+    p.line(9.4, 21, 13.6, 21, 0.5, DGRAY)
+    p.rect(3.4, 7.6, 21.2, 18.8, DGRAY, r=2)
+    p.rect(5, 8.8, 19.6, 9.8, GRAY, ol=None)
+    p.rect(5.8, 11, 14.4, 16.6, (8, 30, 16), r=0.6, w=0.5)
+    for x0, x1, y in ((7, 9.4, 12.8), (10.2, 13, 12.8), (7, 12, 14.8)):
+        p.line(x0, y, x1, y, 0.6, lit)
+    p.ell(15.8, 11, 18.6, 13.8, RED, w=0.5)
+    p.ell(16.6, 11.6, 17.4, 12.4, (255, 190, 180), ol=None)
+    p.rect(15.8, 15, 19, 16.8, SILV, w=0.4)
+    p.rect(21.2, 10, 24.8, 16.4, SILV, r=0.6)
+    p.line(22.4, 10.6, 22.4, 15.8, 0.5, GRAY)
+    p.poly([(24.8, 11.4), (30, 13.2), (24.8, 15)], GRAY)
+    p.line(25.6, 12, 28.2, 14.2, 0.4, SILV)
+    for x0, y0, x1, y1 in ((28.6, 10.4, 30.4, 8), (29.8, 12, 31.4, 11.2), (29, 15.8, 30.8, 18)):
+        p.line(x0, y0, x1, y1, 0.9, YEL)
+
+
+def cloning_insurance(p):
+    """Cloning Insurance: a medical policy card, a red cross on its left and a DNA helix on its right, under a blue band."""
+    p.rect(2.6, 6, 29.4, 26.4, CREAM, r=2)
+    p.rect(3.3, 6.7, 28.7, 10.2, BLU, ol=None)
+    for x in (5, 7.4, 9.8):
+        p.rect(x, 7.8, x + 1.6, 9.2, WHITE, ol=None)
+    p.rect(7.2, 12.4, 10.6, 23.6, RED, w=0.5)
+    p.rect(3.3, 16.3, 14.5, 19.7, RED, w=0.5)
+    p.rect(7.6, 16.7, 10.2, 19.3, RED, ol=None)
+    a = [(16.6 + i * 0.5, 18 + 3.6 * math.sin(i * 0.5 * math.pi / 3.0)) for i in range(23)]
+    b = [(x, 36 - y) for x, y in a]
+    for i in range(1, 22, 3):
+        p.line(a[i][0], a[i][1], b[i][0], b[i][1], 0.5, GRAY)
+    p.path(a, 0.9, DBLU)
+    p.path(b, 0.9, PURP)
+    p.line(16.6, 24.4, 27.4, 24.4, 0.5, DGRAY)
+
+
+def space_suit(p):
+    """Space Suit: a white suit with a round helmet and its gold visor, an air pack at the back and blue cuffs."""
+    p.rect(4.6, 12.6, 9.6, 26, GRAY, r=1.4)
+    p.line(6, 14.6, 8.2, 14.6, 0.6, DGRAY)
+    p.line(6, 17.4, 8.2, 17.4, 0.6, DGRAY)
+    p.poly([(10, 13), (22, 13), (24.4, 20), (22.6, 30), (9.4, 30), (7.6, 20)], WHITE)
+    p.rect(22, 14, 26.6, 22.6, WHITE, r=1.2)
+    p.rect(22.2, 21.6, 26.6, 24, BLU, r=0.6, w=0.5)
+    p.rect(11.6, 18, 20.4, 22.4, SILV, r=0.8, w=0.5)
+    p.ell(12.6, 19, 14.6, 21, RED, ol=None)
+    p.ell(15, 19, 17, 21, GRN, ol=None)
+    p.line(10.4, 26.4, 21.6, 26.4, 0.6, GRAY)
+    p.rect(14.6, 25.4, 17.4, 30, BLU, r=0.4, w=0.5)
+    p.ell(8.8, 1.6, 23.2, 15.4, WHITE)
+    p.ell(10.8, 4.2, 21.2, 12.8, GOLD, w=0.6)
+    p.ell(12.4, 5.2, 16, 8, shade(YEL, 1.1), ol=None)
+    p.rect(11, 13.6, 21, 15.6, SILV, r=0.6, w=0.5)
+
+
+def oxygen_tank(p):
+    """Oxygen Tank: a green cylinder with a white shoulder, a valve with its gauge, and O2 on it."""
+    body = DGRN
+    p.rect(8.4, 9, 23.6, 30.4, body, r=3)
+    p.rect(10, 10.6, 12.6, 29, shade(body, 1.45), ol=None)
+    p.rect(20.6, 10.6, 23, 29, shade(body, 0.75), ol=None)
+    p.ell(8.4, 5.6, 23.6, 13.4, WHITE)
+    p.rect(14, 2, 18, 6.4, SILV, w=0.5)
+    p.rect(11.6, 1.6, 20.4, 3.4, GRAY, r=0.6, w=0.5)
+    p.ell(19.6, 3.4, 25.6, 9.4, SILV, w=0.5)
+    p.line(22.6, 6.4, 24, 5, 0.5, RED)
+    w = p.text_w("O2", 7)
+    p.text(16 - w / 2, 15.4, "O2", WHITE, 7)
+    p.line(9.4, 26.4, 22.6, 26.4, 0.6, shade(body, 0.6))
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1062,6 +1139,13 @@ LATER = {
     "7.62x25mm Ammo": lambda p: ammo(p, "7.62x25", tip=(206, 116, 64)),
     "Plasma Cells Ammo": lambda p: cell_ammo(p, "PLASMA", (86, 190, 255), (220, 246, 255)),
     "Red Energy Cells Ammo": lambda p: cell_ammo(p, "RED", (230, 52, 48), (255, 190, 170)),
+    # The Electronic Lockpick (ARP_H9Lockpick)
+    "Electronic Lockpick": electronic_lockpick,
+    # Cloning Insurance (ARP_Items, arp_h9_cloning)
+    "Cloning Insurance": cloning_insurance,
+    # Space suits and their air (ARP_Uniforms: the Space Suit of uniforms.ini, the Oxygen Tank)
+    "Space Suit": space_suit,
+    "Oxygen Tank": oxygen_tank,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.

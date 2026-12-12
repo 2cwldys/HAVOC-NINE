@@ -391,6 +391,7 @@ public:
 	float m_flPowerupExpireTime = 0;// 0x72c — active timed-powerup end time
 	int m_iPowerupTime = 0;        // 0x730 — held powerup duration, whole seconds (an int, mov @0x82259)
 	float m_flHealthRegen = 0;      // 0x73c — health-powerup regen tick time
+	bool m_bH9MechJump = false;     // H9: the superjump a mech gave him (player.cpp H9MechJump), taken back when he leaves it
 	byte m_iKillStreak = 0;         // 0x744 — kills since he last spawned, stopping at 255 (PlayerKilled @0x797f3);
 	                                // TSInit clears it, and so does the One's death (@0x7a2ff)
 	float m_flLastKillTime = 0;     // 0x748 — his last kill that scored, 0 after a double kill (@0x7aa97, @0x7aab2)

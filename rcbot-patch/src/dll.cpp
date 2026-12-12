@@ -1929,8 +1929,13 @@ void BotFunc_ReadProfile(std::FILE* fp, bot_profile_t* bpBotProfile)
 		}
 	}
 
-	const bool bPreTrain = PrepareHALBrainForPersonality(bpBotProfile); // check the bot HAL brain
-	LoadHALBrainForPersonality(bpBotProfile, bPreTrain); // wake the bot's HAL brain up
+	// H9: the HAL brain is read from the disk only while bots chat (config chatting); with chatting off a joining bot
+	// reads no brain file in the frame it joins, and m_HAL stays nullptr (every use of it checks)
+	if (gBotGlobals.IsConfigSettingOn(BOT_CONFIG_CHATTING))
+	{
+		const bool bPreTrain = PrepareHALBrainForPersonality(bpBotProfile); // check the bot HAL brain
+		LoadHALBrainForPersonality(bpBotProfile, bPreTrain); // wake the bot's HAL brain up
+	}
 
 	// Also read bots rep with other players on the server
 

@@ -1,10 +1,12 @@
 // msscript: abilities, on adventure maps only and only for a player whose loaded character has a class. Three of them:
 //  - the grenade, on a cooldown. Where the character's items are Apollo RP's (gearshare.cpp) every character has it, with a
-//    class or without one, on adventure and on roleplay maps, and each throw takes an "M61 Grenade" out of the inventory; on
-//    a roleplay map it hurts players as well. Elsewhere it is every class's and costs nothing. It is thrown in the TS M61's model, it bounces and goes off after its fuse with
-//    TS's own explosion (its TSFrags message: the client's fireball, debris and boom) and a screen shake, and hurts monsters
-//    only (TS's own grenade, CM61Grenade, hurts everyone in 1024 units, the thrower too, so it is not reused), with
-//    Thermal damage (Classic's fire, which their takedmg weighs: MSHost_TypedDamage in tsgame.cpp);
+//    class or without one, on adventure and on roleplay maps, and each throw takes an "M61 Grenade" out of the inventory.
+//    Elsewhere it is every class's and costs nothing. A grenade he carries in his weapon slots (TS's grenade weapon) is thrown
+//    first, his inventory's or his class's only when he carries none; on TS and match maps the command is the game's. Every
+//    grenade is TS's own, as the item thrown by hand is (the game's quick throw, reTS h9_quickthrow.cpp: its fuse and blast,
+//    shown on his model and in his view, from his hand), and hurts enemies only (h9_grenade_enemiesonly); our monsters take
+//    the adventure grenade's damage from it (GrenadeBlast: Thermal, Classic's fire, which their takedmg weighs, MSHost_TypedDamage
+//    in tsgame.cpp). With a game library that has no quick throw it is our own grenade in the TS M61's model, monsters only;
 //  - the class ability, on a cooldown: the Heavy's barrier (a monster's blow cut for a few seconds, a blue shell on the
 //    player), the Recon's burst (a dash and more speed for a few seconds, and every monster near is marked with an orange
 //    shell everyone sees), the Engineer's heal station (TS's ammo pack on the ground, healing the players near it);
@@ -183,6 +185,44 @@ static bool Alive(CBasePlayer *pPlayer)
 {
 	entvars_t *pev = pPlayer->pev;
 	return pev->deadflag == DEAD_NO && pev->health > 0 && !pev->iuser1 && !(pev->effects & EF_NODRAW);
+}
+
+// The game's quick throw (reTS dlls/h9_quickthrow.h, copied below: change it only with reTS's): a grenade thrown with the weapon kept
+// in the hands, TS's own grenade (CM61Grenade) as TS's hand throw throws it, his model's and his view's throw, the hand it leaves from.
+// NULL with a game library that has none: the grenade then leaves from the eyes, unseen, as before
+#define H9QUICKTHROW_API_VERSION 2
+struct h9quickthrow_api_t
+{
+	int version;
+	int (*ThrowCarried)(edict_t *player); // the TS grenade he carries: 1 thrown, 0 none carried, -1 not now
+	int (*ThrowTS)(edict_t *player);       // TS's grenade from his hand, not from his weapons: 1, or -1 not now
+	int (*Show)(edict_t *player, float *hand); // the look only, and where it leaves his hand: 1, or -1 not now
+	// 2: when a TS grenade goes off, blast deals our damage to our creatures and TS's blast leaves those owns names alone
+	void (*SetGrenadeHooks)(int (*blast)(edict_t *thrower, const float *at), int (*owns)(edict_t *ent));
+};
+static int GrenadeBlast(edict_t *pThrower, const float *pAt); // below: TS's grenade on our monsters
+static int GrenadeOwns(edict_t *pEnt);
+extern void *MSPlugin_GameFunction();							   // plugin.cpp
+extern void *MSPlugin_ModuleFunction(const void *pAddress, const char *pszName); // win32.cpp
+static const h9quickthrow_api_t *QuickThrow()
+{
+	static bool s_Asked;
+	static const h9quickthrow_api_t *s_pGame;
+	if (s_Asked)
+		return s_pGame;
+	void *pAddress = MSPlugin_GameFunction();
+	if (!pAddress)
+		return NULL;
+	s_Asked = true;
+	typedef const h9quickthrow_api_t *(*getinterface_f)(int);
+	getinterface_f pfn = (getinterface_f)MSPlugin_ModuleFunction(pAddress, "H9QuickThrow_GetInterface");
+	s_pGame = pfn ? pfn(H9QUICKTHROW_API_VERSION) : NULL;
+	if (!s_pGame && pfn)
+		s_pGame = pfn(1); // a game library of the first quick throw: no grenade hooks
+	if (s_pGame && s_pGame->version >= 2)
+		s_pGame->SetGrenadeHooks(GrenadeBlast, GrenadeOwns); // TS's grenade, by hand or by the key, gives our monsters the adventure's grenade damage
+	ALERT(at_console, "msscript: the game's quick throw: %s\n", s_pGame ? "found" : "this game library has none");
+	return s_pGame;
 }
 
 // The class that acts: a loaded character's on an adventure map (as classplay.cpp's)
@@ -368,6 +408,31 @@ static int Blast(CBasePlayer *pBy, const Vector &At, float Damage, float Inner, 
 	return Hit;
 }
 
+// TS's grenade going off, thrown by hand or by the key (the game's SetGrenadeHooks), on an adventure or a roleplay map: our monsters take
+// the adventure grenade's damage (Thermal, full within AB_GRENADE_INNER, none past AB_GRENADE_RADIUS, the super charged) and TS's own
+// blast leaves them alone; the players it hurts are enemies only (the game's h9_grenade_enemiesonly: not the thrower, his team or his
+// squad). Elsewhere (a survival map, TS's) TS's own blast, for everything
+#define H9QT_BLAST_CREATURES 1	 // reTS h9_quickthrow.h: we dealt our creatures' damage
+#define H9QT_BLAST_ENEMIESONLY 2 // and this map's grenades hurt enemies only
+static bool GrenadeMap() { return MSHost_Mode() == MSMODE_ADVENTURE || MSHost_Mode() == MSMODE_RP; }
+static int GrenadeBlast(edict_t *pThrower, const float *pAt)
+{
+	if (!GrenadeMap() || !pAt)
+		return 0;
+	CBasePlayer *pBy = pThrower ? AbPlayer(ENTINDEX(pThrower)) : NULL;
+	int Hit = pBy ? Blast(pBy, Vector(pAt[0], pAt[1], pAt[2]), AB_GRENADE_DAMAGE, AB_GRENADE_INNER, AB_GRENADE_RADIUS, 0.0f, 0, 0, true, "fire") : 0;
+	if (Hit)
+		ALERT(at_console, "msscript: %s's grenade went off, %d monster(s) hit\n", STRING(pBy->pev->netname), Hit);
+	return H9QT_BLAST_CREATURES | H9QT_BLAST_ENEMIESONLY;
+}
+static int GrenadeOwns(edict_t *pEnt)
+{
+	if (!GrenadeMap() || !pEnt || pEnt->free)
+		return 0;
+	CBaseEntity *pOurs = MSHost_Entity(ENTINDEX(pEnt));
+	return pOurs && pOurs->IsMSMonster() && !pOurs->IsPlayer() ? 1 : 0;
+}
+
 // A roleplay map: a grenade hurts the players near as well, the thrower too, as far as TS's rules let him
 static void BlastPlayers(edict_t *pGrenade, CBasePlayer *pBy, const Vector &At)
 {
@@ -396,6 +461,11 @@ static bool GrenadeGone(grenade_t &g) { return !g.pEdict || g.pEdict->free || g.
 
 static bool Throw(CBasePlayer *pPlayer)
 {
+	// TS's own grenade, as the M61 Grenade the inventory hands him throws by hand, on every map of ours: its fuse and blast, enemies
+	// only, our monsters by the adventure's damage (GrenadeBlast). Our own grenade below only with a game library that has no quick throw
+	const h9quickthrow_api_t *pQT = QuickThrow();
+	if (pQT)
+		return pQT->ThrowTS(pPlayer->edict()) > 0;
 	grenade_t *g = NULL;
 	for (int i = 0; i < AB_GRENADES && !g; i++)
 		if (GrenadeGone(s_Grenades[i]))
@@ -416,6 +486,11 @@ static bool Throw(CBasePlayer *pPlayer)
 	UTIL_TraceLine(Eyes, Start, ignore_monsters, pPlayer->edict(), &tr);
 	if (tr.flFraction < 1.0f)
 		Start = Eyes; // against a wall: from the eyes
+	float Hand[3];
+	bool Shown = pQT && pQT->Show(pPlayer->edict(), Hand) > 0; // his model's and his view's throw, and the pin heard
+	if (Shown)
+		Start = Vector(Hand[0], Hand[1], Hand[2]);
+	UTIL_MakeVectors(Aim); // Show made its own
 	pEdict->v.classname = ALLOC_STRING("msscript_grenade");
 	SET_MODEL(pEdict, s_ModelGrenade);
 	pEdict->v.movetype = MOVETYPE_BOUNCE;
@@ -435,7 +510,8 @@ static bool Throw(CBasePlayer *pPlayer)
 	g->BlowAt = gpGlobals->time + AB_GRENADE_FUSE;
 	g->LastVel = pEdict->v.velocity;
 	g->NextBounce = 0;
-	Sound(pPlayer->edict(), CHAN_WEAPON, s_SndThrow, 0.8f);
+	if (!Shown)
+		Sound(pPlayer->edict(), CHAN_WEAPON, s_SndThrow, 0.8f);
 	return true;
 }
 
@@ -762,7 +838,7 @@ bool MSAbility_ThrowCarried(CBasePlayer *pPlayer, bool Take, msstring &Said)
 	{
 		if (Take)
 			MSGear_Ask(UTIL_VarArgs("arp_h9_gear_give %d \"%s\" 1 1", idx, AB_GRENADE_ITEM));
-		Said = "Too many grenades in the air";
+		Said = "You cannot throw now.";
 		return false;
 	}
 	St->Ready[AB_GRENADE] = gpGlobals->time + AB_GRENADE_COOLDOWN;
@@ -784,6 +860,20 @@ static void UseAbility(CBasePlayer *pPlayer, const char *pszWhich)
 	{
 		Say(pEdict, "Abilities work on adventure maps only");
 		return;
+	}
+	// The grenade: one he carries in his weapon slots (TS's grenade weapon) goes first, his inventory's or his class's only when he
+	// carries none
+	const h9quickthrow_api_t *pQT = QuickThrow();
+	if (Which == AB_GRENADE && pQT && Alive(pPlayer) && !MSGear_Bound(pPlayer))
+	{
+		int Carried = pQT->ThrowCarried(pEdict);
+		if (Carried > 0)
+			return;
+		if (Carried < 0)
+		{
+			Say(pEdict, "You cannot throw now.");
+			return;
+		}
 	}
 	if (Which == AB_GRENADE && pPlayer->m_GearLinked)
 	{
@@ -824,7 +914,7 @@ static void UseAbility(CBasePlayer *pPlayer, const char *pszWhich)
 	{
 		if (!Throw(pPlayer))
 		{
-			Say(pEdict, "Too many grenades in the air");
+			Say(pEdict, "You cannot throw now.");
 			return;
 		}
 		St->Ready[AB_GRENADE] = Now + AB_GRENADE_COOLDOWN;
@@ -890,6 +980,8 @@ bool MSAbility_Command(edict_t *pEdict)
 {
 	if (stricmp(CMD_ARGV(0), "ms_ability"))
 		return false;
+	if (!MSHost_Adventure() && CMD_ARGC() >= 2 && !stricmp(CMD_ARGV(1), "grenade"))
+		return false; // TS and match maps: the game throws the grenade he carries (reTS h9_quickthrow.cpp)
 	CBasePlayer *pPlayer = AbPlayer(ENTINDEX(pEdict));
 	if (pPlayer)
 		UseAbility(pPlayer, CMD_ARGC() >= 2 ? CMD_ARGV(1) : "");
@@ -999,6 +1091,7 @@ void MSAbility_MapStart()
 	memset(s_Stations, 0, sizeof(s_Stations));
 	s_Precached = false;
 	s_SprRing = 0;
+	QuickThrow(); // the game's quick throw, and our hooks for its grenade, before any grenade goes off
 	if (!MSHost_Adventure())
 		return;
 	// TS precaches most of these itself (TSPrecache): asked again, they cost nothing

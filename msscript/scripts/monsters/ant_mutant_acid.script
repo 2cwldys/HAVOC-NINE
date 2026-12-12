@@ -1,0 +1,12 @@
+// HAVOC 9: the ACID ANT MUTANT: the Ant Mutant (ant_mutant), tougher; its blows burn with acid, and now and then it throws a ball of acid (monsters/mutant_variant_acid).
+// Its model's skin 2 is its own paint (models/monsters/ant_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "an|Acid Ant Mutant"
+	const H9V_HP 190
+	const H9V_EXP 65
+	const H9V_SKIN 2
+}
+
+#include monsters/ant_mutant
+#include monsters/mutant_variant_acid

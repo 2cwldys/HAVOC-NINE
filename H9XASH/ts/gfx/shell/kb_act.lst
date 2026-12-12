@@ -57,7 +57,7 @@
 "blank"					"=========================="
 "blank"					"ADVENTURE AND ROLEPLAY:"
 "blank"					"=========================="
-"ms_ability grenade"		"Grenade"
+"ms_ability grenade"		"Quick throw grenade (every map)"
 "ms_ability class"		"Class ability"
 "ms_ability super"		"Super"
 "ts_character"			"Character screen"

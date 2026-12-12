@@ -59,7 +59,10 @@
 // off, and a release without clean (a kick, an older server) leaves the mark as it is. A renew that finds a character still leased
 // to its server, its player no longer in game there, on the same map it was claimed on (arpmaps.js's stay), notes that the server
 // went on without him; a release, or his being in game there again, takes the note off. Once that lease has run out, the next claim
-// counts it as a mark. A server that stopped (shut down, crashed, changed the map) notes nobody. The next claim answers
+// counts it as a mark. A server that stopped (shut down, crashed, changed the map) notes nobody, but for its host: the host of a local game
+// (claim body host: true) is held (host_held 1) from his claim until a release that says how he left (clean true or false); the next
+// claim that is not a map change's reload (body reload: true) counts the hold as a mark, so closing his own game is told although the
+// game took its release down with it. The next claim answers
 // unsafeExit: true for a marked character, unless it came by ship or followed its leader (the game moved it), and clears the mark:
 // it is told once.
 //
@@ -236,6 +239,7 @@ export function createArp(deps) {
     recent: db.prepare("SELECT c.*, a.username FROM arp_characters c JOIN accounts a ON a.id = c.account_id ORDER BY c.updated_at DESC LIMIT 200"),
     charBump: db.prepare("UPDATE arp_characters SET rev = rev + 1, updated_at = ? WHERE id = ?"),
     exitPut: db.prepare("UPDATE arp_characters SET unsafe_exit = ? WHERE id = ?"),
+    heldPut: db.prepare("UPDATE arp_characters SET host_held = ? WHERE id = ?"),
     gone: db.prepare(`SELECT id FROM arp_characters WHERE lease_server = ? AND lease_until >= ? AND unsafe_exit = 0
       AND account_id NOT IN (SELECT account_id FROM presence_online WHERE server = ? AND plugin_at IS NOT NULL)`),
     back: db.prepare(`UPDATE arp_characters SET unsafe_exit = 0 WHERE lease_server = ? AND unsafe_exit = 2
@@ -255,6 +259,8 @@ export function createArp(deps) {
     claimedOn.delete(ch.id);
     const v = clean === true ? 0 : clean === false ? 1 : ch.unsafe_exit === 2 ? 0 : ch.unsafe_exit;
     if (v !== ch.unsafe_exit) q.exitPut.run(v, ch.id);
+    // a local host's hold: a release that says how he left settles it (false is the mark above); one that says nothing (a map's end) keeps it
+    if (ch.host_held && typeof clean === "boolean") q.heldPut.run(0, ch.id);
   }
   function follows(ch, server, body, plan) {
     const l = body.pending === true ? lastSave.get(ch.id) : null;
@@ -548,8 +554,13 @@ export function createArp(deps) {
       follow.arrive(account, server, t);
       const followers = listenOwner(server) === account.id ? follow.expected(server, t) : 0;
       // its last session ended unsafely (the lease above); a ship or a leader that brought it here moved it, not its player
-      const unsafeExit = !aboard && !followed && (ch.unsafe_exit === 1 || (ch.unsafe_exit === 2 && holder !== server));
+      // host_held: the host of a local game still held it when this claim came; only a map change's reload (body.reload) is no exit
+      const unsafeExit = !aboard && !followed && (ch.unsafe_exit === 1 || (ch.unsafe_exit === 2 && holder !== server) || (ch.host_held === 1 && body.reload !== true));
       if (ch.unsafe_exit) q.exitPut.run(0, ch.id);
+      // the host of a local game (ARP_H9Central says host) holds it until he leaves the clean way, so that closing the game counts as
+      // an unsafe exit even when its release never comes out of the closing game
+      const held = body.host === true ? 1 : 0;
+      if (held !== (ch.host_held || 0)) q.heldPut.run(held, ch.id);
       if (on.stay) claimedOn.set(ch.id, server + " " + on.stay);
       else claimedOn.delete(ch.id);
       q.lease.run(server, t + s.leaseSeconds, server, ch.id);

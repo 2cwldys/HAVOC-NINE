@@ -21,6 +21,7 @@
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
+bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
 
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
@@ -248,7 +249,7 @@ static void Release(CBasePlayer *pPlayer, gate_t &G)
 		G.WakeUntil = gpGlobals->time + SPAWNGATE_WAKE_GIVE;
 		G.NextWake = 0;
 	}
-	else if (pPlayer->pev->iuser1) // told what is left to do
+	else if (pPlayer->pev->iuser1 && !MSNote_Banner(pPlayer->edict(), "ms.gate", "Press Fire to play", 0xE6E6E6, 3.0f, 300)) // told what is left to do (H9: H9's banner first)
 		CLIENT_PRINTF(pPlayer->edict(), print_center, "Press Fire to play\n");
 	ALERT(at_console, "msscript: spawn gate: %s has a character, the view is free\n", STRING(pPlayer->pev->netname));
 }

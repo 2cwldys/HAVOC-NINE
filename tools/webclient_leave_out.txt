@@ -6,4 +6,6 @@ d8c9d42f86ee8ee6e322426c5f64d2cc28242b52 ts/models/null.mdl
 5e4733830ccef35b8571ecff9ec4ab99a552dd4c ts/sound/body/flesh1.wav
 84b0b7b2124dd294d627f28df8820bac716d4302 ts/sound/body/flesh2.wav
 9effb0f693022f6addac3b85c170db62697cb679 ts/sound/body/flesh3.wav
+a70404238981066a6834f09204afa22fbe2efe76 ts/sound/monsters/bat/pain1.wav
+976d19be5d6f6d742be85ace8f117fdd46aef9a2 ts/sound/monsters/bat/pain2.wav
 c16f896edce38bf7e16769b54c888de38581ed89 ts/sound/monsters/spider/spideridle.wav

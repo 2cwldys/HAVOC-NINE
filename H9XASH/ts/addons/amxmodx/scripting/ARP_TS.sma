@@ -614,7 +614,8 @@ public H9_WeaponOfItem(ItemId)
 }
 
 // H9: how many of each TS weapon a player has, in his inventory and on him, into Counts (a cell for each weapon, Len of them): all of them together (ARP_H9Wanted, callfunc).
-// An item of Apollo RP's is used up as its weapon is taken out, so both count; gear stays in the inventory while it is wielded, so it is counted there alone.
+// An item of Apollo RP's is used up as its weapon is taken out, so both count; gear stays in the inventory while it is wielded, so it is counted there alone, and so is a
+// weapon its item holds (ARP_H9Guns, arp_h9_guns_held).
 public H9_GunCount(id,Counts[],Len)
 {
 	new Total,Gear[TS_MAX_WEAPONS],Last = min(Len,TS_MAX_WEAPONS)
@@ -639,7 +640,7 @@ public H9_GunCount(id,Counts[],Len)
 
 	new Info[TSWS_SIZE]
 	for(new Weapon = 1;Weapon < Last;Weapon++)
-		if(!Gear[Weapon] && ts_weaponstate(id,Weapon,Info))
+		if(!Gear[Weapon] && ts_weaponstate(id,Weapon,Info) && !GunsAsk("H9Guns_HeldItem",id,Weapon))
 		{
 			Counts[Weapon]++
 			Total++
@@ -653,6 +654,10 @@ public H9_GunTake(id,Weapon)
 {
 	if(Weapon < 1 || Weapon >= TS_MAX_WEAPONS || !is_user_connected(id))
 		return 0
+
+	// a weapon its item holds (ARP_H9Guns) goes with the item
+	if(GunsAsk("H9Guns_Take",id,Weapon))
+		return 1
 
 	new Info[TSWS_SIZE]
 	if(is_user_alive(id) && ts_takeweapon(id,Weapon,Info))
@@ -806,19 +811,11 @@ GiveWeapon(id)
 	
 	new Item = g_GunStats[g_Cell[id]][ITEMID],bool:Adventure = TeamAdventure()
 
-	// H9: on an adventure map a grenade is thrown as the grenade key throws it; on a roleplay map it is TS's own, held in the hand
+	// H9: the grenade is TS's own, put into his weapon slots and thrown by hand, on an adventure map as on a roleplay map (the key J throws
+	// one he carries first: msscript abilities.cpp, reTS h9_quickthrow.cpp); it is never adventure gear
 	if(Adventure && g_Cell[id] == 24)
 	{
-		new Text[160],Cmd[64]
-		formatex(Cmd,63,"msscript_gear_throw %d",id)
-		if(GearAsk(Text,159,Cmd) && Text[0] == '0')
-			return
-
-		if(!Text[0] || !Text[1])
-			copy(Text,159,"1 You cannot use that now.")
-
-		GunBack(id,Item)
-		ARP_ClientPrint(id,"%s",Text[2])
+		ts_giveweapon(id,g_Cell[id],250,g_Attachments[id])
 		return
 	}
 
@@ -834,7 +831,33 @@ GiveWeapon(id)
 		return
 	}
 
+	// H9: with arp_h9_guns_held 1 the item stays in its cell while the weapon it gave is in the hands (ARP_H9Guns); a weapon the game did not give leaves it there
+	new Info[TSWS_SIZE],bool:Had = ts_weaponstate(id,g_Cell[id],Info) != 0
 	ts_giveweapon(id,g_Cell[id],250,g_Attachments[id])
+	if(!Had && !Adventure && GunsAsk("H9Guns_Hold",id,g_Cell[id],Item) == 2)
+	{
+		GunBack(id,Item)
+		ARP_ClientPrint(id,"You carry too much to take it in your hands.")
+	}
+}
+
+// H9: a question to ARP_H9Guns about a player and a weapon (and an item); 0 when it does not run
+GunsAsk(const Func[],id,Weapon,Item = -1)
+{
+	// a plugin that failed to load or is paused (an adventure map) takes no call: callfunc_begin would answer 1 and the call fail
+	new Plugin = is_plugin_loaded("ARP_H9Guns.amxx",true),T[2],Status[16]
+	if(Plugin < 0)
+		return 0
+	get_plugin(Plugin,T,1,T,1,T,1,T,1,Status,charsmax(Status))
+	if((!equal(Status,"running") && !equal(Status,"debug")) || callfunc_begin(Func,"ARP_H9Guns.amxx") != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(Weapon)
+	if(Item >= 0)
+		callfunc_push_int(Item)
+
+	return callfunc_end()
 }
 
 public _Ammo(id,ItemId)

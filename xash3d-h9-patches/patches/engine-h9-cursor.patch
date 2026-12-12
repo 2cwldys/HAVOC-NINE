@@ -1,23 +1,36 @@
 diff --git a/engine/client/input/input.c b/engine/client/input/input.c
-index d260638..81be53a 100644
 --- a/engine/client/input/input.c
 +++ b/engine/client/input/input.c
-@@ -43,6 +43,7 @@ static struct inputstate_s
+@@ -43,6 +43,8 @@ static struct inputstate_s
  CVAR_DEFINE_AUTO( m_pitch, "0.022", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "mouse pitch value" );
  CVAR_DEFINE_AUTO( m_yaw, "0.022", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "mouse yaw value" );
  CVAR_DEFINE_AUTO( m_ignore, DEFAULT_M_IGNORE, FCVAR_ARCHIVE | FCVAR_FILTERABLE, "ignore mouse events" );
 +CVAR_DEFINE_AUTO( h9_cursor, "1", FCVAR_ARCHIVE, "H9: the mouse cursor of HAVOC 9 in menus and windows, from gfx/h9 (0: the system's own)" );
++static CVAR_DEFINE_AUTO( cl_h9_chat_mouselook, "1", FCVAR_ARCHIVE, "H9: the mouse turns the view while the say or say_team line is open (0: it does not)" );
  static CVAR_DEFINE_AUTO( look_filter, "0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "filter look events making it smoother" );
  static CVAR_DEFINE_AUTO( m_rawinput, "1", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "enable mouse raw input" );
  
-@@ -117,6 +118,7 @@ IN_StartupMouse
+@@ -117,6 +119,8 @@ IN_StartupMouse
  static void IN_StartupMouse( void )
  {
  	Cvar_RegisterVariable( &m_ignore );
 +	Cvar_RegisterVariable( &h9_cursor );
++	Cvar_RegisterVariable( &cl_h9_chat_mouselook );
  
  	Cvar_RegisterVariable( &m_pitch );
  	Cvar_RegisterVariable( &m_yaw );
+@@ -683,6 +687,11 @@ static void IN_Commands( void )
+ 			clgame.dllFuncs.pfnLookEvent( yaw, pitch );
+ 			clgame.dllFuncs.pfnMoveEvent( forward, side );
+ 		}
++		else if( cls.key_dest == key_message && cl_h9_chat_mouselook.value && !CL_Motd_Active( ))
++		{
++			// H9: the open chat line keeps the look (the keys still type, nothing moves the player)
++			clgame.dllFuncs.pfnLookEvent( yaw, pitch );
++		}
+ 	}
+ 
+ 	if( !in_mouseinitialized )
 diff --git a/engine/platform/sdl2/host_sdl2.c b/engine/platform/sdl2/host_sdl2.c
 index cf74a81..27fe1f1 100644
 --- a/engine/platform/sdl2/host_sdl2.c

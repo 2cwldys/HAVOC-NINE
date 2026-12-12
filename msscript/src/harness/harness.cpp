@@ -787,11 +787,17 @@ static int PersistTest()
 	remove(UTIL_VarArgs("./msscript/central/p%d.in", idx));
 	g_MSGearOn = true;
 	PersistCheck(MSChar_CentralLoad(pPlayer, 0, "TOKEN1", "Harness", 0, 1000) == 2, "a central character new to the adventure");
+	PersistCheck(MSClass_BaseOf(pPlayer) == 0, "a character with no base look has the first");
+	MSClass_SetBase(pPlayer, 1);
 	Roll = Kit(pPlayer);
 	MSHost_CharacterSave(pPlayer);
 	PersistCheck(CentralBack(idx), "its part was written and handed back");
 	PersistCheck(MSChar_CentralLoad(pPlayer, 0, "TOKEN2", "Harness", 0, 1000) == 1, "the central character is loaded again");
 	CheckKit(pPlayer, Roll, "a central character");
+	PersistCheck(MSClass_BaseOf(pPlayer) == 1, "the base look came back with the part");
+	PersistCheck(!strcmp(MSClass_PlainModel(GENDER_MALE, 0), "proletarian_healthy") && !strcmp(MSClass_PlainModel(GENDER_MALE, 1), "proletarian") &&
+					 !strcmp(MSClass_PlainModel(GENDER_FEMALE, 0), "prole_fem") && !strcmp(MSClass_PlainModel(GENDER_FEMALE, 1), "prole_bfem"),
+				 "the plain models by gender and base look");
 
 	// loaded where Apollo RP's items are not (yet) there: they leave the cells, and what was equipped among them is kept for their return
 	MSHost_CharacterSave(pPlayer);

@@ -222,7 +222,7 @@ void UpdateFigures()
 				continue;
 			if (!ClassPage(s_md))
 			{
-				SetFigure(i, GenderModel(i), "", 0);
+				SetFigure(i, PlainModel(ColumnGender(s_md, i), ColumnLook(s_md, i)), "", 0);
 				s_fig[i].ent.curstate.rendermode = kRenderNormal;
 				continue;
 			}
@@ -329,7 +329,7 @@ void Create()
 		CleanName(s_ui.name, name, sizeof(name));
 		if (!name[0])
 			DefaultName(name, sizeof(name));
-		CmdNew(cmd, sizeof(cmd), s_md.slot, classes ? s_ui.selClass : -1, s_ui.gender, name);
+		CmdNew(cmd, sizeof(cmd), s_md.slot, classes ? s_ui.selClass : -1, s_ui.gender, name, LookPage(s_md) ? s_ui.look : -1);
 		s_ui.nameFocus = false;
 		Choose(Selected(s_md, s_ui), cmd);
 	}
@@ -360,7 +360,7 @@ void ClickColumn(int i)
 		}
 		if (s_ui.selSlot != i)
 		{
-			s_ui.selSlot = i; // a second click, or PLAY, plays it
+			s_ui.selSlot = i; // a double click, PLAY or its number key again plays it
 			return;
 		}
 		if (!CanPlay(s_md, i))
@@ -372,9 +372,10 @@ void ClickColumn(int i)
 	}
 	if (!ClassPage(s_md))
 	{
-		if (s_ui.gender != i && s_fig[i].shown)
+		if (Selected(s_md, s_ui) != i && s_fig[i].shown)
 			PlayAnim(s_fig[i], ANIM_HIGHLIGHT);
-		s_ui.gender = i; // the name box keeps the keys
+		s_ui.gender = ColumnGender(s_md, i); // the name box keeps the keys
+		s_ui.look = ColumnLook(s_md, i);
 		return;
 	}
 	if (s_ui.selClass == i)
@@ -436,8 +437,19 @@ void Click(int mx, int my)
 			s_ui.confirmDel = h.index;
 		return;
 	case HIT_COLUMN:
+	{
+		// a character is played by a double click (or PLAY): one click on the one picked does nothing more
+		static int s_lastCol = -1;
+		static float s_lastAt = -10.0f;
+		const float now = Now();
+		const bool dbl = h.index == s_lastCol && now - s_lastAt >= 0.0f && now - s_lastAt < 0.4f;
+		s_lastCol = h.index;
+		s_lastAt = dbl ? -10.0f : now;
+		if (s_md.page == PAGE_SLOTS && s_ui.selSlot == h.index && !dbl)
+			return;
 		ClickColumn(h.index);
 		return;
+	}
 	default:
 		if (s_md.page == PAGE_NEW)
 			s_ui.nameFocus = false;
@@ -853,7 +865,10 @@ void DrawScreen()
 		if (!slots && !ClassPage(s_md))
 		{
 			const bool over = h.what == HIT_COLUMN && h.index == i;
-			Label(0, 25, cx, L.base + 46 * k, AL_CENTER, i == 1 ? "FEMALE" : "MALE", i == lit ? WHITE : (over ? PURPLE : GREY));
+			const int g = ColumnGender(s_md, i);
+			Label(0, 25, cx, L.base + 46 * k, AL_CENTER, g == 1 ? "FEMALE" : "MALE", i == lit ? WHITE : (over ? PURPLE : GREY));
+			if (LookPage(s_md))
+				Label(1, 18, cx, L.base + 70 * k, AL_CENTER, LookName(g, ColumnLook(s_md, i)), i == lit ? PURPLE : GREY);
 			continue;
 		}
 		if (!slots)
@@ -925,7 +940,7 @@ void DrawScreen()
 }
 
 // ---- the test command: the screen filled with sample characters, no server needed ---------------------------------------------------
-// h9_charsel_demo <slots 1-8> [1 = the new character page, 2 = with the woman picked]; 0 slots closes it
+// h9_charsel_demo <slots 1-8> [1 = the new character page, 2 = with the woman picked, 3 = the blonde woman]; 0 slots closes it
 void Sample(int i, const char* name, const char* role, const char* where, const char* model, int flags)
 {
 	SlotInfo& s = s_md.slots[i];
@@ -966,12 +981,14 @@ void CmdDemo()
 		snprintf(c.numbers, sizeof(c.numbers), "%s", cls[i][3]);
 	}
 	s_md.open = true;
+	s_md.flags = 8; // the four plain looks
 	const bool make = gEngfuncs.Cmd_Argc() > 2 && atoi(gEngfuncs.Cmd_Argv(2)) != 0;
 	GoPage(make ? PAGE_NEW : PAGE_SLOTS, 0);
 	if (make)
 	{
 		snprintf(s_ui.name, sizeof(s_ui.name), "Elena Marsh");
-		s_ui.gender = atoi(gEngfuncs.Cmd_Argv(2)) == 2 ? 1 : 0;
+		s_ui.gender = atoi(gEngfuncs.Cmd_Argv(2)) >= 2 ? 1 : 0;
+		s_ui.look = atoi(gEngfuncs.Cmd_Argv(2)) == 3 ? 1 : 0;
 	}
 	UpdateCursor();
 }

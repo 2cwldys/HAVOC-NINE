@@ -25,6 +25,17 @@
 #include "event_api.h"
 #include "r_efx.h"
 #include "pm_defs.h"
+
+extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engine's
+
+// The point hull for this file's traces, and the hull as it was given back when the block ends: a hull left set leaked into the
+// game's own traces after a gore message or a body's pool (the weather had the same, client item 107)
+struct GoreHull
+{
+	int old;
+	GoreHull() : old(pmove != nullptr ? pmove->usehull : 0) { gEngfuncs.pEventAPI->EV_SetTraceHull(2); }
+	~GoreHull() { gEngfuncs.pEventAPI->EV_SetTraceHull(old); }
+};
 #include "pmtrace.h"
 #include "studio_util.h"
 #include "r_studioint.h"
@@ -32,6 +43,7 @@
 #include "parsemsg.h"
 
 #include "h9_gore.h"
+#include "h9_ragdoll.h"
 #include "h9_gore_blood.h"
 #include "../dlls/h9_gore_wire.h"
 
@@ -553,7 +565,7 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 	s_gotGore = true;
 	s_time = gEngfuncs.GetClientTime();
 	s_show.now = s_time;
-	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+	GoreHull hull_;
 	unsigned int seed = (unsigned int)((int)(at.x * 8) * 73 ^ (int)(at.y * 8) * 911 ^ (int)(at.z * 8) * 5);
 	int off = 0;
 	if (what != GOREMSG_HIT)
@@ -567,7 +579,19 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 	const cl_entity_t* local = gEngfuncs.GetLocalPlayer();
 	const bool self = local != nullptr && local->index == e;
 
-	if ((head & (GOREMSG_SHOT | GOREMSG_BLADE)) != 0 && bleeds)
+	// a killing blow, or a hit on a body, pushes its ragdoll (h9_ragdoll.cpp). A hit on a body that lies as a ragdoll is where the shot's
+	// line passes the ragdoll, and one whose line passes it is not seen to hit (the server cannot tell the two apart)
+	bool missed = false;
+	if (what != GOREMSG_HIT)
+	{
+		const float at3[3] = {at.x, at.y, at.z}, dir3[3] = {dir.x, dir.y, dir.z};
+		float hit3[3];
+		const int onDoll = H9Ragdoll_Blow(e, what, head, at3, dir3, force, hit3);
+		if (onDoll == 1)
+			at = Vec(hit3[0], hit3[1], hit3[2]);
+		missed = onDoll == 0;
+	}
+	if ((head & (GOREMSG_SHOT | GOREMSG_BLADE)) != 0 && bleeds && !missed)
 	{
 		Pending* use = &s_pending[0];
 		for (Pending& p : s_pending)
@@ -601,6 +625,9 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 		from.x += READ_CHAR() * 2.0f;
 		from.y += READ_CHAR() * 2.0f;
 		from.z += READ_CHAR() * 2.0f;
+		float joint[3];
+		if (H9Ragdoll_Joint(e, p, level, joint)) // the ragdoll's joint, not where the server has it
+			from = Vec(joint[0], joint[1], joint[2]);
 		const unsigned int mine = seed + 7 * p;
 		const bool burst = p == PART_HEAD && level == HEAD_BURST;
 		lost++;
@@ -633,7 +660,7 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 	}
 	if (lost == 0)
 	{
-		if (bleeds)
+		if (bleeds && !missed)
 			s_show.Through(at, dir, force, blood, seed, (off & GOREMSG_PIECES) != 0);
 		if (cuts && (off & GOREMSG_PIECES) != 0)
 		{
@@ -723,7 +750,7 @@ void PileOf(int key, V3 middle, int blood, float tall, float sunk)
 	if (isNew || Len(Sub(middle, use->middle)) > 1.5f)
 	{
 		use->middle = middle;
-		gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+		GoreHull hull_;
 		if (!s_host.Trace(Add(middle, Vec(0, 0, 6)), Add(middle, Vec(0, 0, -60.0f * tall)), use->at, use->n) || use->n.z < 0.5f)
 		{
 			use->at = middle;
@@ -979,7 +1006,7 @@ void H9Gore_CreateEntities()
 	if (!s_gotGore || Mode() == 0)
 		return;
 	const float step = dt < 0 ? 0 : (dt > 0.25f ? 0.25f : dt);
-	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+	GoreHull hull_;
 	s_show.now = s_time;
 	s_show.life = DeathmatchLife();
 	s_show.Step(step);
@@ -1128,7 +1155,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 		if (MayBleed(st.blood))
 		{
 			s_show.now = s_time;
-			gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+			GoreHull hull_;
 			s_show.PoolUnder(key, middle, st.blood, 48.0f * (tall > 1.8f ? 1.8f : tall), false);
 		}
 		Seen* was = SeenOf(e, true);
@@ -1246,7 +1273,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 			if (st.bled && s_time - s->still > 0.25f && MayBleed(st.blood))
 			{
 				V3 at, n;
-				gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+				GoreHull hull_;
 				const float tall = info->skel.height > 40 && info->skel.height < 400 ? info->skel.height / 72.0f : 1.0f;
 				if (s_show.HasPool(corpse ? player : e, trunk) || (s_host.Trace(trunk, Add(trunk, Vec(0, 0, -20.0f * tall)), at, n) && n.z > 0.7f))
 				{
@@ -1285,6 +1312,18 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 				out.push_back({q[k].at, c, q[k].u, q[k].v});
 		});
 	}
+}
+
+bool H9Gore_Lacks(const cl_entity_t* ent, int player, bool corpse, unsigned char* level, bool* pile)
+{
+	if (ent == nullptr || Mode() == 0)
+		return false;
+	State st;
+	if (!UnpackState(player > 0 && !corpse && player <= MAX_PLAYERS ? s_players[player].word : ent->curstate.iuser4, st) || !MayCut(st.blood))
+		return false;
+	memcpy(level, st.level, sizeof(st.level));
+	*pile = st.pile;
+	return true;
 }
 
 void H9Gore_DrawSolid()

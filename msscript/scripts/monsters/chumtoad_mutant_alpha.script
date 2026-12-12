@@ -1,0 +1,12 @@
+// HAVOC 9: the ALPHA CHUMTOAD MUTANT: the Chumtoad Mutant (chumtoad_mutant), the strongest of its kind: far tougher, its blows 40% harder and burning with fire and acid by turns (monsters/mutant_variant_alpha).
+// Its model's skin 9 is its own paint (models/monsters/chumtoad_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "an|Alpha Chumtoad Mutant"
+	const H9V_HP 130
+	const H9V_EXP 65
+	const H9V_SKIN 9
+}
+
+#include monsters/chumtoad_mutant
+#include monsters/mutant_variant_alpha

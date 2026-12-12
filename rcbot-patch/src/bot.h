@@ -354,6 +354,8 @@ private:
 	int m_iRep;
 };
 
+void BotRepPreload(int iBotProfile); // bot_rep.cpp (CHANGE 25)
+
 class CBotReputations
 {
 public:
@@ -6723,6 +6725,7 @@ public:
 	char* m_szFaces[MAP_FACES];
 	int m_iFaces;
 	void LoadFaces();
+	void WarmProfiles(); // H9 (CHANGE 25): the bot profiles' files read as the map starts
 
 	float m_fAutoBuildTime;
 	bool m_bAutoBuilt;

@@ -23,7 +23,7 @@
 //
 // A MECH'S PILOT (ARP_H9Mech) has the mech's armour and no shielding: climbing in switches his off (H9Shield_Off), and none is switched on while he pilots (H9Mech_Piloting).
 //
-// OTHER PLUGINS: ARP_NPCs calls H9Shield_Price and H9Shield_Buy for the recruiters' sale of the green one. ARP_H9_ShieldTook(id,by) is fired when a player's shielding took another player's
+// OTHER PLUGINS: ARP_NPCs calls H9Shield_Price and H9Shield_Buy for the recruiters' sale of the green one; ARP_Inventory asks H9Shield_WornItem for the window's WORN mark. ARP_H9_ShieldTook(id,by) is fired when a player's shielding took another player's
 // blow: one that it took whole costs no health, and whoever counts blows by health does not see it. ARP_H9_ShieldHit(id) is fired at every hit it took, whoever or whatever did it.
 
 #define SH_KINDS  256       // full and used ones that this map has met
@@ -368,6 +368,10 @@ public H9Shield_Off(id)
 
 	return 1
 }
+
+// ARP_Inventory (callfunc): the item of the shell he has on, which his window marks worn as it marks the adventure's armour; 0 for none
+public H9Shield_WornItem(id)
+	return id >= 1 && id <= MAX_PLAYERS && is_user_connected(id) ? g_On[id] : 0
 
 // /shield: off, or on with the strongest he has; of two of a kind, the one that has less
 public CmdShield(id)

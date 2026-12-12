@@ -75,6 +75,13 @@ bool CHudTSPowerUp::MsgFunc_PwUp(const char* pszName, int iSize, void* pbuf)
 	BEGIN_READ(pbuf, iSize);
 	const int type = READ_SHORT();
 	const int secs = READ_BYTE();
+	// H9: 0x8000 with the superjump bit takes the superjump figure off (the server's H9MechJump, a mech's pilot climbing out)
+	if ((type & 0x8000) != 0)
+	{
+		if ((type & TS_PWUP_SUPERJUMP_BIT) != 0)
+			m_bSuperJump = false;
+		return true;
+	}
 	if ((type & (TS_PWUP_KUNGFU_BIT | TS_PWUP_SUPERJUMP_BIT)) == 0)
 	{
 		m_iHeld = type;

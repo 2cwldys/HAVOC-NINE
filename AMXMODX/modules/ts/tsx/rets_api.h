@@ -8,8 +8,8 @@
 *
 *      extern "C" const rets_interface_t *ReTS_GetInterface(int version);
 *
-*  which returns NULL for any version but RETS_INTERFACE_VERSION, plus 5 to 8: v6 only appended
-*  PowerUpTouch, v7 GetActiveWeapon, v8 KnockWeapon and v9 the weapon states, so a module that asks for 5 to 8 is served the same table
+*  which returns NULL for any version but RETS_INTERFACE_VERSION, plus 5 to 10: v6 only appended
+*  PowerUpTouch, v7 GetActiveWeapon, v8 KnockWeapon, v9 the weapon states, v10 BindWeapons, Spectate and SetHitScale and v11 BindWeaponsFor, so a module that asks for 5 to 10 is served the same table
 *  with that version (see dlls/rets_api.cpp). Any change to this struct bumps the version. An entry is NULL when reTS
 *  has no such state; the caller then refuses.
 *  Every function but GetAmmoMaxCarry, GetKnifeThrower and PowerUpTouch takes the player's edict and
@@ -21,7 +21,7 @@
 #ifndef RETS_API_H
 #define RETS_API_H
 
-#define RETS_INTERFACE_VERSION 9
+#define RETS_INTERFACE_VERSION 11
 
 // what WeaponState, TakeWeapon and PutWeapon hand over: one weapon as it is
 enum
@@ -149,7 +149,27 @@ typedef struct rets_interface_s
 	// changed: he has it already (two singles that make a pair become one), no room for it, a weapon this server does not
 	// have, the flag, the Mech's launcher, a Mech, a dead player. flags: RETS_PUT_*.
 	int (*PutWeapon)(struct edict_s *player, int weapon, const int *state, int flags);
+
+	// Version 10. The weapons that belong to items of the player's inventory, a bit for each (low: 0 to 31, high: 32 and up).
+	// Such a weapon never lies on the ground: its owner does not drop it, is not disarmed of it, and TakeWeapon refuses it; when
+	// he dies it is gone. Holds until it is set again, also for the next player of that slot.
+	void (*BindWeapons)(struct edict_s *player, unsigned int low, unsigned int high);
+
+	// Version 10. The player spectates, as somebody who has just joined: not drawn, no weapons and nothing dropped, and back in play
+	// by the respawn command once the respawn time is over. 1, or 0 for one who spectates already.
+	int (*Spectate)(struct edict_s *player);
+
+	// Version 10. What the player's bullets and blades do to other players, as a share of it (1: all of it): a worn weapon.
+	// Kung fu is not touched. Holds until it is set again, also for the next player of that slot.
+	void (*SetHitScale)(struct edict_s *player, float scale);
+
+	// Version 11. BindWeapons for one of several owners, each with a mask of its own: a weapon is bound while any owner binds it.
+	// Owner 0 is the one BindWeapons sets (msscript's gear); 1 is AMX Mod X's (TSX's ts_bindweapons: Apollo RP's guns held by
+	// their items). RETS_BIND_OWNERS of them; another number does nothing.
+	void (*BindWeaponsFor)(struct edict_s *player, int owner, unsigned int low, unsigned int high);
 } rets_interface_t;
+
+#define RETS_BIND_OWNERS 2
 
 typedef const rets_interface_t *(*RETS_GETINTERFACE_FN)(int version);
 

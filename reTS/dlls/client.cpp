@@ -46,6 +46,7 @@
 #include "h9_factions.h" // factions that players make
 #include "h9_shielding.h" // combat shielding
 #include "h9_gore.h" // what a body lacks
+#include "h9_quickthrow.h" // the key J's grenade, in every mode
 #include "h9_rally_car.h" // H9RallyCarPrecache
 #include "h9_rally_snd.h" // H9RallySoundStop
 #include "h9_rally_srv.h" // H9RallyClientData, H9RallyIsCar
@@ -637,6 +638,10 @@ void ClientCommand(edict_t* pEntity)
 
 	auto player = GetClassPtr<CBasePlayer>(reinterpret_cast<CBasePlayer*>(&pEntity->v));
 
+	if (H9Gore_ClientCommand(pEntity)) // H9: where a game's ragdoll of a body lies (h9_gore.cpp)
+		return;
+	if (H9QuickThrow_ClientCommand(pEntity)) // H9: ms_ability grenade where msscript did not take it, the grenade he carries (h9_quickthrow.cpp)
+		return;
 	if (FStrEq(pcmd, "say"))
 	{
 		Host_Say(pEntity, false);
@@ -1061,6 +1066,7 @@ void StartFrame()
 	H9ShipTrip_Frame();
 	H9CtxAnim_Frame();
 	H9Shielding_Frame();
+	H9Gore_Frame(); // H9: whether the games show ragdolls (h9_gore.cpp, h9_ragdoll)
 	if (g_pGameRules)
 		g_pGameRules->Think();
 

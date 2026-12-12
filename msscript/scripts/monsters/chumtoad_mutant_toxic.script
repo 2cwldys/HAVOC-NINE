@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC CHUMTOAD MUTANT: the Chumtoad Mutant (chumtoad_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 3 is its own paint (models/monsters/chumtoad_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "a|Toxic Chumtoad Mutant"
+	const H9V_HP 100
+	const H9V_EXP 50
+	const H9V_SKIN 3
+}
+
+#include monsters/chumtoad_mutant
+#include monsters/mutant_variant_toxic

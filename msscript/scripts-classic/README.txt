@@ -54,3 +54,33 @@ the unchanged effects in this folder that only the mutants use. Ours in msscript
   monsters/summon/npc_poison_cloud2_cl  monsters/summon/npc_poison_cloud2_cl
   monsters/summon/poison_burst          monsters/summon/poison_burst
   monsters/summon/poison_burst_cl       monsters/summon/poison_burst_cl
+
+The hive's further monsters
+
+From the same commit of MSRevive/MSCScripts (a1dbaff3). Ours in msscript/scripts, and the one of Classic's each was changed
+from. Each of the seventeen has three kinds besides (<name>_toxic, _acid, _alpha), short scripts of ours that include it and
+one of monsters/mutant_variant_toxic, _acid or _alpha (ours, made after the Toxic Crawler, Acid Ravager and Alpha Ravager
+Mutants).
+
+  monsters/ant_mutant                   monsters/ant_red_warrior
+  monsters/soldier_ant_mutant           monsters/ant_fire_warrior
+  monsters/beak_mutant                  monsters/trencherbeak
+  monsters/chumtoad_mutant              monsters/chumtoad
+  monsters/demonwing_mutant             monsters/demonwing_venom (and demonwing_ice's size)
+  monsters/big_demonwing_mutant         monsters/demonwing_venom
+  monsters/huge_demonwing_mutant        monsters/demonwing_venom (phlames/phlame_bird's model)
+  monsters/fire_demonwing_mutant        monsters/demonwing_venom (phlames/phlame_bird's fire)
+  monsters/hunter_mutant                monsters/gloam1
+  monsters/horror_mutant                monsters/horror_lightning2 with monsters/horror_fire2_ecaves
+  monsters/ravenous_mutant              monsters/skeleton_ravager
+  monsters/ember_ravenous_mutant        monsters/skeleton_ravager_fire
+  monsters/pale_ravenous_mutant         monsters/skeleton_ravager_venom
+  monsters/skeleton_mutant              (ours, on Classic's monsters/skeleton_base, as the Robot Grunt is)
+  monsters/great_shambler_mutant        monsters/shambler2
+  monsters/tube_mutant                  monsters/swamp_tube
+  monsters/huge_mutant                  monsters/zombie_huge
+  monsters/boss_tubequeen               hunderswamp/tubequeen (on the Cyclopus's boss pattern; it throws the Tube Mutants)
+
+Classic's own scripts they include, copied unchanged from a1dbaff3 into this folder: monsters/base_damage_stack,
+monsters/base_flyer_grav, monsters/base_jumper, monsters/base_monster_explode, monsters/base_pain, monsters/base_propelled,
+monsters/ant_fire_cl, monsters/swamp_tube_cl, effects/sfx_gib_burst and effects/sfx_sprite.

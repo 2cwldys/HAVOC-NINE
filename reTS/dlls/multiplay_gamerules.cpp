@@ -541,10 +541,29 @@ void CHalfLifeMultiplay::ClientDisconnected(edict_t* pClient)
 	}
 }
 
+// H9: h9_realfall 1. The speed of the landing stands for the height it is gained over at sv_gravity (v*v / 2g; a unit is an
+// inch, so 39.37 to a metre, and a standing player is 72 units, 1.83 m): nothing up to h9_realfall_safe metres, 100 at
+// h9_realfall_lethal, and between them ((h - safe) / (lethal - safe)) ^ h9_realfall_curve of 100. The speed, not the fall's own
+// gravity, so a lowered gravity's soft landing (the superjump) stays soft. Armour takes none of it (DMG_FALL).
+float H9RealFall(float flSpeed)
+{
+	const float g = (g_psv_gravity && g_psv_gravity->value > 1.0f) ? g_psv_gravity->value : 800.0f;
+	const float flMetres = flSpeed * flSpeed / (2.0f * g) / 39.37f;
+	const float flSafe = V_max(0.0f, h9_realfall_safe.value);
+	const float flLethal = V_max(flSafe + 0.5f, h9_realfall_lethal.value);
+	if (flMetres <= flSafe)
+		return 0;
+	const float flCurve = h9_realfall_curve.value > 0.1f ? h9_realfall_curve.value : 1.0f;
+	return 100.0f * powf((flMetres - flSafe) / (flLethal - flSafe), flCurve);
+}
+
 //=========================================================
 //=========================================================
 float CHalfLifeMultiplay::FlPlayerFallDamage(CBasePlayer* pPlayer)
 {
+	if (h9_realfall.value != 0)
+		return H9RealFall(pPlayer->m_flFallVelocity);
+
 	int iFallDamage = (int)falldamage.value;
 
 	switch (iFallDamage)

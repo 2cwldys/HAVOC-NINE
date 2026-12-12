@@ -8,6 +8,15 @@
 #include <ApolloRP_H9Cloak>
 #include <ApolloRP_H9Wanted>
 
+// H9: pev() with two arguments gives a float field cut to a whole number (fakemeta pev.cpp: return (cell)rets.f), which Float: then reads
+// as a tiny float (300 health became 4e-43): a float field is read by reference here
+stock Float:pev_f(ent,field)
+{
+	new Float:v
+	pev(ent,field,v)
+	return v
+}
+
 // H9: ARP_FactionMarks -- a red mark over the head of a player of a hostile faction, seen only by his enemies (docs\ARP_SIEGE.txt, 9).
 //
 // WHO IS HOSTILE. With Apollo RP's team play running (arp_teamplay_on, set by ARP_TS) a player's faction is his team field (pev team): ARP_TS writes the team of his job there and
@@ -448,7 +457,7 @@ public stars_PostThink(id)
 	if(ent <= 0 || !pev_valid(ent))
 		return FMRES_IGNORED
 
-	if(!g_StarAny[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0) || h9_cloaked(id))
+	if(!g_StarAny[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && pev_f(id,pev_renderamt) <= 1.0) || h9_cloaked(id))
 	{
 		stars_hide(id)
 
@@ -573,7 +582,7 @@ public tags_PostThink(id)
 	if(ent <= 0 || !pev_valid(ent))
 		return FMRES_IGNORED
 
-	if(!g_TagGroup[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0) || h9_cloaked(id))
+	if(!g_TagGroup[id] || !is_user_alive(id) || (pev(id,pev_effects) & FM_EF_NODRAW) || (pev(id,pev_rendermode) != 0 && pev_f(id,pev_renderamt) <= 1.0) || h9_cloaked(id))
 	{
 		tags_hide(id)
 
@@ -729,7 +738,7 @@ public marks_PostThink(id)
 	if(ent <= 0 || !pev_valid(ent))
 		return FMRES_IGNORED
 
-	new bool:unseen = (pev(id,pev_effects) & FM_EF_NODRAW) != 0 || (pev(id,pev_rendermode) != 0 && Float:pev(id,pev_renderamt) <= 1.0) || h9_cloaked(id)
+	new bool:unseen = (pev(id,pev_effects) & FM_EF_NODRAW) != 0 || (pev(id,pev_rendermode) != 0 && pev_f(id,pev_renderamt) <= 1.0) || h9_cloaked(id)
 
 	new Float:now = get_gametime()
 	if(now >= g_CoverNext[id] || g_CoverNext[id] > now + 1.0)
@@ -771,7 +780,7 @@ npc_mark_hide(k)
 
 bool:npc_body_fits(body)
 {
-	if(body <= 0 || !pev_valid(body) || pev(body,pev_deadflag) != 0 || Float:pev(body,pev_health) <= 0.0)
+	if(body <= 0 || !pev_valid(body) || pev(body,pev_deadflag) != 0 || pev_f(body,pev_health) <= 0.0)
 		return false
 
 	new mark[12]

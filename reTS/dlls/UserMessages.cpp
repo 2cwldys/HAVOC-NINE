@@ -23,6 +23,7 @@
 #include "h9_factions.h"
 #include "h9_shielding.h"
 #include "h9_gore.h"
+#include "h9_quickthrow.h"
 
 // The TS gmsg globals are DEFINED in their original-file homes; they are all REGISTERED here,
 // centrally, exactly like the original's LinkUserMessages @0xc7db0 (star_LinkUserMessages.md):
@@ -132,6 +133,7 @@ void LinkUserMessages()
 	H9Factions_Messages(); // H9Fac
 	H9Shielding_Messages(); // H9Shld
 	H9Gore_Messages(); // H9Gore
+	H9QuickThrow_Messages(); // H9QThrow
 }
 
 // Declared-only DEAD globals in the original (present in .data, ZERO references — no relocs,

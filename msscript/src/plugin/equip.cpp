@@ -65,6 +65,8 @@
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
 extern gamedll_funcs_t *gpGamedllFuncs;
+int MSSheen_Found(edict_t *pEdict, int Weapon, int &Tier, int &Wear); // sheen.cpp: a found gun's tier and wear
+void MSSheen_Taken(int Drop);
 float MSClassFx_DamageDealt(CBasePlayer *pPlayer, int bitsDamageType);
 float MSHost_TypedDamage(CBasePlayer *pBy, CMSMonster *pMonster, float flDamage, int bitsDamageType, const char *pszType); // tsgame.cpp
 void MSGore_Blast(const Vector &At, float flDamage, float flInner, float flOuter); // gore.cpp
@@ -173,6 +175,8 @@ struct equipstate_t
 	int Refused[MSSLOTS];		 // gives the game refused in a row (logged once, then tried less often)
 	int SlotsSig;				 // MSSlots: what was last sent (0: nothing yet), and when
 	float SlotsAt;
+	unsigned NameSig;			 // MSSlots op 4 (NameThink): what was last sent (0: nothing yet), and when
+	float NameAt;
 	int KnockWeapon; // the equipped weapon that was knocked out of the hands (0: none), until when it stays away
 	float KnockUntil;
 	edict_t *pKnockGun; // on the ground, and its object (the edict may be another thing's by then)
@@ -1531,6 +1535,55 @@ int MSEquip_HandCell(CBasePlayer *pPlayer)
 	return pPlayer->m_SlotCell[Slot];
 }
 
+// MSSlots op 4: the name of the item in the hands and the TS weapon it is held as (the Combat Machete as TS's katana), so an H9
+// client's weapon box names the item (reTS cl_dll/ms/weaponslots.cpp, ts_ammo.cpp). byte 4, byte the weapon (0: none), the name
+// ended by a zero. Sent to a game with _msslots 3 or more, on every map the plugin runs, when it changes and every SLOTS_RESEND s
+#define NAME_PROTOCOL 3
+static void NameThink(CBasePlayer *pPlayer, equipstate_t &St)
+{
+	edict_t *pEdict = pPlayer->edict();
+	if (!SlotsSupported(pEdict))
+		return;
+	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
+	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msslots") : "";
+	if (!psz || atoi(psz) < NAME_PROTOCOL)
+		return;
+	int Weapon = InHand(pPlayer), Cell = MSEquip_HandCell(pPlayer);
+	const msitemkind_t *pKind = Weapon > TSW_KUNGFU && Weapon < 256 && Cell >= 0 ? CellKind(pPlayer, Cell) : NULL;
+	const char *pszName = pKind ? Str(pKind->Name) : "";
+	if (!pszName[0])
+		Weapon = 0;
+	unsigned Sig = 2166136261u ^ (unsigned)(Weapon + 1);
+	for (const char *c = pszName; *c; c++)
+		Sig = (Sig ^ (unsigned char)*c) * 16777619u;
+	if (!Sig)
+		Sig = 1;
+	if (St.NameAt > gpGlobals->time) // a new map's clock
+		St.NameAt = 0;
+	if (Sig == St.NameSig && gpGlobals->time < St.NameAt + SLOTS_RESEND)
+		return;
+	char Name[48];
+	strncpy(Name, pszName, sizeof(Name) - 1);
+	Name[sizeof(Name) - 1] = 0;
+	MESSAGE_BEGIN(MSG_ONE, s_MsgSlots, NULL, pEdict);
+	WRITE_BYTE(4);
+	WRITE_BYTE(Weapon > 0 ? Weapon : 0);
+	WRITE_STRING(Name);
+	MESSAGE_END();
+	St.NameSig = Sig;
+	St.NameAt = gpGlobals->time;
+}
+
+// sheen.cpp: a TS gun that becomes an item of the inventory when a player picks it up on a roleplay map (AdoptThink's rule): a bot's
+// gun of these is rolled
+bool MSEquip_Adoptable(int Weapon)
+{
+	const msitemkind_t *pKind = Weapon > TSW_KUNGFU && Weapon < TSW_COUNT && s_GearItem[Weapon] ? MSItem_Kind(s_GearItem[Weapon]) : NULL;
+	return pKind && pKind->Blade <= 0 && CaliberOf(Weapon) > 0 && StandIn(pKind) == Weapon && MSRoll_Rollable(pKind);
+}
+// MSSlots, which sheen.cpp's messages ride on (op 3)
+int MSEquip_SlotsMsg() { return s_MsgSlots; }
+
 // The TS weapons that are the gear's, each with a space before and after. pPlayer is NULL for one who is leaving
 msstring MSEquip_GearWeapons(int idx, CBasePlayer *pPlayer)
 {
@@ -1679,16 +1732,18 @@ static void AdoptThink(CBasePlayer *pPlayer, equipstate_t &St)
 		int Slot = MSInv_FreeSlot(pPlayer, pKind), Was[RETS_WS_COUNT] = {};
 		if (Slot < 0 || CaliberClash(pPlayer, Slot, pKind) || !pReTS->WeaponState(pEdict, w, Was))
 			continue;
-		int From = 3, To = 12;
-		sscanf(CVAR_GET_STRING("msscript_found_wear"), "%d %d", &From, &To);
-		From = max(0, min(From, MSSTATE_WEAR_MAX)), To = max(From, min(To, MSSTATE_WEAR_MAX));
-		unsigned State = (unsigned)ItemAttach(w, Was[RETS_WS_ATTACH]) | ((unsigned)RANDOM_LONG(From, To) << MSSTATE_WEAR_SHIFT);
-		int Cell = MSGear_Found(pPlayer, s_GearItem[w], MSRoll_New(pKind, MSRoll_Power(pPlayer), MSTIER_SOUND), State);
+		// the tier and wear a dead bot's gun had in its hands, or new ones by the odds of a found gun (sheen.cpp: msscript_found_tiers,
+		// msscript_found_wear, msscript_found_wear_draws)
+		int Tier = MSTIER_SOUND, Wear = 0;
+		int Drop = MSSheen_Found(pEdict, w, Tier, Wear);
+		unsigned State = (unsigned)ItemAttach(w, Was[RETS_WS_ATTACH]) | ((unsigned)Wear << MSSTATE_WEAR_SHIFT);
+		int Cell = MSGear_Found(pPlayer, s_GearItem[w], MSRoll_New(pKind, MSRoll_Power(pPlayer), Tier), State);
 		if (Cell < 0)
 		{
 			St.NextAdopt = gpGlobals->time + 3;
 			return;
 		}
+		MSSheen_Taken(Drop);
 		pPlayer->m_SlotCell[Slot] = Cell;
 		St.Given[Slot] = true;
 		St.Caliber[Slot] = 0;
@@ -2019,6 +2074,7 @@ void MSEquip_Think()
 			pPlayer->m_SlotCell[s] = -1; // a roleplay map's: what does not fit under the keys is carried
 		WearThink(pPlayer, St);
 		AttachThink(pPlayer, St);
+		NameThink(pPlayer, St);
 		// A rolled armour's regen stat (rolls.h). On an adventure map health never comes back by itself: the stat is the
 		// shield's recovery there (sooner and faster, shieldcore.cpp). On the other maps it is health back each second,
 		// 4 s after a monster's last blow

@@ -186,6 +186,24 @@ static void TestHits()
 	ui.gender = 1;
 	CHECK(Selected(md, ui) == 1);
 	CHECK(!strcmp(GenderModel(0), "proletarian_healthy") && !strcmp(GenderModel(1), "prole_fem"));
+	CHECK(ColumnGender(md, 1) == 1 && ColumnLook(md, 1) == 0); // a server that takes no base look: the two genders
+	// a server that takes a base look: four columns, a man in either look and a woman in either, the first look picked
+	md.flags = 8;
+	ui.Reset();
+	CHECK(LookPage(md) && Columns(md) == LOOKS && Selected(md, ui) == 0);
+	CHECK(ColumnGender(md, 0) == 0 && ColumnLook(md, 0) == 0 && ColumnGender(md, 1) == 0 && ColumnLook(md, 1) == 1);
+	CHECK(ColumnGender(md, 2) == 1 && ColumnLook(md, 2) == 0 && ColumnGender(md, 3) == 1 && ColumnLook(md, 3) == 1);
+	CHECK(!strcmp(PlainModel(0, 0), "proletarian_healthy") && !strcmp(PlainModel(0, 1), "proletarian"));
+	CHECK(!strcmp(PlainModel(1, 0), "prole_fem") && !strcmp(PlainModel(1, 1), "prole_bfem"));
+	CHECK(!strcmp(LookName(1, 1), "Blonde"));
+	const Layout F = BuildLayout(PAGE_NEW, 1280, 720, Columns(md));
+	h = HitTest(F, md, ui, Mid(F.col[3]), F.col[3].y + 20);
+	CHECK(h.what == HIT_COLUMN && h.index == 3);
+	ui.gender = 1;
+	ui.look = 1;
+	CHECK(Selected(md, ui) == 3);
+	md.flags = 0;
+	ui.look = 0;
 	h = HitTest(N, md, ui, N.nameBox.x + 3, N.nameBox.y + 3);
 	CHECK(h.what == HIT_NAME);
 	h = HitTest(N, md, ui, N.back.x + 3, N.back.y + 3);
@@ -237,6 +255,8 @@ static void TestName()
 	CHECK(!strcmp(cmd, "ms_charsel new 2 2 0 \"Bob the Brave\""));
 	CmdNew(cmd, sizeof(cmd), 0, -1, 1, "x\";rcon_password a;\"");
 	CHECK(!strcmp(cmd, "ms_charsel new 1 -1 1 \"xrcon_password a\""));
+	CmdNew(cmd, sizeof(cmd), 0, -1, 1, "Ann", 1);
+	CHECK(!strcmp(cmd, "ms_charsel new 1 -1 1 \"Ann\" 1"));
 	CmdLoad(cmd, sizeof(cmd), 2);
 	CHECK(!strcmp(cmd, "ms_charsel load 3"));
 	CmdDelete(cmd, sizeof(cmd), 0);

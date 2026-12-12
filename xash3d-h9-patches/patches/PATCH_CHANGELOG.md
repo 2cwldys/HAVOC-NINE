@@ -2827,3 +2827,109 @@ What changed: `engine/client/cl_h9update.c` compares the game's build with the p
 not "another build is published". Why: the owner's own game, already at 1.73 while havoc9.org still published 1.72, was offered an
 update to the older build by the main menu's Update Game. Verified: regenerated from the working file (regen_newfile_patch.py); the
 patch reverses cleanly off the working tree (git apply -R --check).
+
+### 2026-12-11 -- engine-h9-bodysand.patch (changed)
+
+What changed: `ref/gl/gl_nrground.c` Ground_AskNear's roof trace is CL_TraceLine( from, to, PM_STUDIO_IGNORE ) instead of
+PM_TraceLine( ..., PM_TRACELINE_PHYSENTSONLY, 2, -1 ): the map and brush entities only. A hull-2 trace against a studio physent
+runs its hitbox bones (pm_trace.c PM_AllowHitBoxTrace, Mod_HullForStudio, pBlendAPI->SV_StudioSetupBones) in the middle of the
+frame, 16 times a frame, among crowds of bots and creatures; a roof is never a model. Why: the owner's view model hands fly off
+the screen in tight ramp corridors with the new renderer and weather, and only while h9_nr_ground is 1 (0 stops it; the water
+mirror, h9_nr_water_reflect, does not matter); this trace is the only thing the ground layer does to the game's state. The
+change sits in the last patch that edits the file (engine-h9-weather.patch makes it): made with git diff --no-index from the file
+as the weather patch leaves it to the working file; it reverses cleanly off the working tree (git apply -R --check).
+
+### 2026-12-11 -- engine-h9-logout.patch (changed)
+
+What changed: `engine/client/cl_main.c` CL_Quit_f and CL_RequestQuit (the window's close button without a quit menu) set the cvar
+_h9_quitting to 1 before the game shuts down. A local server's plugins read it as their host leaves: ARP_H9Central counts the host
+closing his own game as an unsafe exit (the owner asked for the "you left unsafely" notice on a local server too), where before the
+shutdown looked the same as a map change to them. Why: the owner closed his hosted game and was never told. Verified: the cl_main.c
+section regenerated (the file before the edit with this patch's section reversed, to the working file); the patch reverses cleanly
+off the working tree (git apply -R --check). It is the last patch in the chain to touch cl_main.c.
+
+### 2026-12-11 -- engine-h9-weather.patch (changed: the rarity sheen)
+
+What changed: `ref/gl/gl_studio.c`: the rarity sheen. R_StudioSheenBegin (from R_StudioDrawPoints, before the meshes are drawn)
+reads a mark the client puts on the entity for one draw (client.dll item 122, h9_sheen.cpp): curstate.fuser4 9219.0
+(H9_SHEEN_MAGIC) and curstate.vuser4 = { colour 0xRRGGBB, strength 0..1.5, the band's place 0..1 }; neither field is sent by the
+server (delta.lst). It projects the vertices of the meshes that take it on the entity's forward axis tilted a little up, and
+R_StudioSetColorArray adds the colour to a vertex's light where the band is (R_StudioSheenAdd; half width 0.16 of the weapon's
+length, at most half the colour at strength 1). Left out: textures named arm, hand, glove, sleeve, finger, skin, body, face, head,
+flesh (a view model's arms), additive and fullbright meshes, a translucent entity, a glow shell, the shadow casters' pass.
+Colour only: no vertex, bone, origin or view moves. h9_newrenderer's model pass reads the same vertex light
+(R_StudioDrawNewRender), so both renderers show it. Why: the owner asked for a brief, very subtle coloured shimmer on rolled
+weapons by their rarity, on the view model and on the weapon others hold. It is in the last patch that edits gl_studio.c.
+Verified: the gl_studio.c section regenerated (git diff --no-index from the file as engine-h9-newrenderer.patch leaves it, that
+is the working file with this patch's old section reversed, to the working file); it applies forward on that base and reverses
+off the working tree (git apply -R --check --include=ref/gl/gl_studio.c). The patch's other sections are unchanged (as before,
+its gl_newrender.c and gl_nrground.* sections do not reverse on their own over the later patches' changes).
+
+### 2026-12-11 -- engine-h9-bodysand.patch (changed, a test switch)
+
+What changed: `ref/gl/gl_nrground.c` and `gl_newrender.c`: the cvar h9_nr_ground_debug (not saved, 0), whose bits take parts of the ground
+out while the rest stays: 1 the ground programs on walls and floors (NR_WithGround), 2 the glass panes (R_PaneCover), 4 the near grid
+(Ground_Near: the roof traces and the texture upload), 8 the puddles' places (R_GroundOpenAt/In), 16 h9_nr_ground_ready kept 0 (the
+game's prints and splashes). Why: the view model hands still fly in tight ramps with h9_nr_ground 1 after the roof trace change, the
+view log shows the client places them right, so the owner bisects in game which part does it. To be taken out again with the fix.
+Verified: both sections regenerated from the pre-edit files; the patch reverses cleanly off the working tree.
+
+### 2026-12-11 -- engine-h9-weather.patch (changed: the water's modelview) and engine-h9-bodysand.patch (h9_nr_ground_debug 32, 64)
+
+What changed: `ref/gl/gl_h9water.c` Water_FlushFaces and Water_DrawPuddles read the GL modelview as they begin (pglGetFloatv) and
+load exactly that back as they end, where they loaded RI.modelviewMatrix. At that point of the frame RI.modelviewMatrix can still be
+the last entity's (a door, a body, the local shadow's set-up), so everything drawn after the water and the weather's puddles (the
+view model, the game's triangles: blood pools; translucent entities: bodies) followed that matrix: the owner's "hands fly off the
+screen in tight ramps", "the blood pool and the ragdoll move with the camera", only with h9_nr_ground 1 (the weather's puddles).
+gl_nrground.c: h9_nr_ground_debug 32 (R_GroundWater 0: no weather puddles) and 64 (R_GroundRain 0: no rain rings), for the test.
+Verified: the gl_h9water.c section of engine-h9-weather.patch regenerated (the last patch of that file) and reverses cleanly
+(git apply -R --check --include); bodysand regenerated and reverses cleanly. Not seen in a game.
+
+### 2026-12-11 -- engine-h9-logout.patch: the menu closes as the logout countdown starts
+
+engine/client/cl_main.c, CL_H9DisconnectCmd_f: a disconnect held for the server's countdown (ARP_H9Logout, the adventure's) closes the
+main menu it was picked in (UI_IsVisible, UI_SetActiveMenu false), so the countdown's bar and the transporter's light are seen; the
+owner asked for it. Verified: the cl_main.c section of engine-h9-logout.patch (the last patch of that file) regenerated, and it reverses
+cleanly (git apply -R --check --include). Not seen in a game.
+
+### 2026-12-11 -- engine-h9-bodysand.patch (the new renderer keeps the weather's fog) and engine-h9-weather.patch (acid rain's puddles)
+
+What changed: `ref/gl/gl_newrender.c`, the surface pass (both its forms, NR_SPLIT or not): the pass is blended over what the old path
+drew, and that is fogged already. It kept `1 - fogv * (1 - keep)` of it and added its own light times fogv, so the fog counted twice in
+the part kept and not at all in the part replaced: where the pass replaces most of the light the near fog was all but gone (20 percent
+of fog came out about 4). Now it keeps `keep` of it and adds its own light times fogv plus the fog's own colour (gl_Fog.color) times
+(1 - fogv)(1 - keep): the same fog as the old path at every distance. NR_BeginPass sets GL_FOG_COLOR to RI.fogColor before the pass,
+as a multi-pass of the old path can leave it scaled. Why: the owner did not see the weather's fog close to him (the client's fog itself
+now begins round the player as well: reTS h9_weather_calc.h WeatherFog, client.dll item 128).
+`ref/gl/gl_h9water.c`: the new cvar h9_nr_ground_acid (0 to 1, not saved, the game sets it: how much of the water that lies is acid
+rain's), given to the weather's puddle program as uPudFog.z; the puddles turn a faint sickly green by it, most where they stand deepest.
+Rain's puddles stay as they were (0).
+Verified: the gl_newrender.c section of engine-h9-bodysand.patch (the last patch of that file) and the gl_h9water.c section of
+engine-h9-weather.patch (the last of that file) regenerated from the pre-edit files (the current files with that section reversed),
+with the lead's h9_nr_ground_debug and modelview hunks kept; bodysand reverses cleanly (git apply -R --check), the weather patch's
+gl_h9water.c section too (--include). Not seen in a game.
+
+### 2026-12-11 -- engine-h9-joinscreen.patch, engine-h9-cursor.patch, mainui-h9-cursor.patch: menu music after a game, mouse look in chat
+
+Menu music: the main menu played media/gamestartup once per launch (BaseMenu.cpp UI_UpdateMenu, "static bool first"), so after a
+game it stayed silent (the owner's report). `engine/client/cl_h9join.c` (engine-h9-joinscreen.patch, its new-file section): the new
+read-only private cvar _h9_disconnected, 1 while cls.state is ca_disconnected (no game, no join, no map loading), set every frame in
+H9J_Frame. `BaseMenu.cpp` UI_UpdateMenu (mainui-h9-cursor.patch, the last patch of that file): every frame, before the early return
+for a closed menu, a running game (CL_IsActive) is remembered; once the menu is up again with _h9_disconnected 1, host_serverstate 0,
+_h9join 0, cl_background 0 and no demo, the start-up track plays once (UI_HasStartupTrack) and the memory is cleared. A map change or
+a level load keeps a client state or a server, and a game behind an open menu is still active, so neither starts it. CL_Disconnect
+stops the track before, so a playing one is not restarted.
+Mouse look in chat: `engine/client/input/input.c` (engine-h9-cursor.patch, the last patch of that file), IN_Commands: the client's
+pfnLookEvent (The Specialists' IN_ClientLookEvent, its only mouse path on this engine) was sent only with key_dest key_game, so the
+open say / say_team line (key_message) dropped the mouse; engine-h9-chatmouse.patch already kept the mouse grabbed. Now key_message
+sends the look too, not the move, with the new cvar cl_h9_chat_mouselook (default 1, archived; 0 as before).
+Verified: the three sections regenerated (regen_section.py; the new-file section rewritten whole) and each reverses cleanly (git
+apply -R --check --include). Not seen in a game.
+
+### 2026-12-12 -- mainui-h9-cursor.patch: menu music after a game, the HAVOC 9 track
+
+The 12-11 fix played media/gamestartup after a game, which HAVOC 9 does not ship: its menu music is the track h9xash.bat picks from
+ts\menu_music.txt and writes to ts\menu_music_resolved.cfg (`mp3 loop sound/music/<track>.mp3`), which userconfig.cfg runs at start.
+So after a game the menu stayed silent (the owner's report, 12-12). `BaseMenu.cpp` UI_UpdateMenu: when there is no start-up track,
+the same moment now runs `exec menu_music_resolved.cfg` when that file exists. Verified: the section regenerated (regen_section.py)
+and reverses cleanly (git apply -R --check --include). Not seen in a game.

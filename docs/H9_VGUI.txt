@@ -451,7 +451,8 @@
 player): the client draws it, with cl_h9_arphud_plaque 1, as one plate on the "#panel" art at 0.45, in the notice's place and held 2.5 seconds (the notice 3), of one width
 for the screen (26 percent of it, 200 px to 45 percent), its heading and labels and values in upper case, the heading in 182 145 234 with the rail under it, a label in 166 154 192, the
 affiliation and the status as a framed wash (the rail's purple, or the dim purple for CIVILIAN and PROLETARIAN; green 96 200 120 for OPEN, yellow 236 204 84 for SEALED), a restriction in red 236 96 96,
-a hint dim; a game without it draws the lines as the plain notice they read as (docs\APOLLO_RP.txt, 2). WANTED lines (the kinds 17 to 19, HUDK_WANTED_MSR, _INS and _FAC; the text
+a hint dim; a game without it draws the lines as the plain notice they read as (docs\APOLLO_RP.txt, 2). The kind 24 (HUDK_PLAQUE_SMALL) is the heading of a
+smaller plaque, an msscript monster's: the same plate at 0.7 of the art scale and width, its font one step smaller. WANTED lines (the kinds 17 to 19, HUDK_WANTED_MSR, _INS and _FAC; the text
 "Wanted, <faction>: <1 to 5> of 5, $<bounty>", with ", on sight" at its end when that faction's bots attack) come with the second HUD and are a panel of their own under it, "WANTED"
 (cl_h9_arphud_wanted; docs\ARP_WANTED.txt, 2). A need (the kind HUDK_NEED, 8; the text "<label>: <0 to 100>%"; ARP_AddNeedItem
  adds one) is a row of its own in any HUD but the notice: the label (the widest label sets the column, at most two fifths of the
@@ -472,7 +473,7 @@ a hint dim; a game without it draws the lines as the plain notice they read as (
  stand in (reTS cl_dll h9_arphud_layout.h, PlaceInColumn; tests\arphud_layout_test.cpp); a panel the player moved stands where he put
  it. A panel is at most 24% of the width (the notice 40%) and 55% of the height; its width never narrows (a few sizes of art are made,
  not one for each digit).
- THE OOC PANEL. The third HUD (ARP_TalkArea's OOC box, "[ARP OOC]", arp_ooc 2), unless it holds needs, is a frame of a fixed size:
+ THE OOC PANEL. The third HUD (ARP_TalkArea's OOC box, titled "[OUT OF CHARACTER]" by arp_ooc_hudtitle, arp_ooc 2), unless it holds needs, is a frame of a fixed size:
  cl_h9_arphud_ooc_wide percent of the screen's width (26; 15 to 28, never into the middle band) and cl_h9_arphud_ooc_lines text lines
  (6; 2 to 12, fewer where 55% of the height holds fewer) under its title row, in the panels' first font. A message takes at the most
  the wrapped lines cl_h9_arphud_ooc_msglines says (2; 1 to 4), its last one ending in "..." where the rest is left out; the same message again
@@ -1875,6 +1876,13 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                     and 21 (HUDK_MECH_BAR, "<label>: <value> / <full>"), which this client takes out of that HUD as it does
                     the WANTED lines; an older client shows them as text. It has the "^" and the "X" of every HUD panel, and
                     goes with the player's death. cl_h9_arphud_mech (1, saved) switches it; cl_h9_arphud_list lists it.
+   OXYGEN PANEL     The air of the player's space suit (ARP_Uniforms, docs\ARP_UNIFORMS.txt, 12) is a panel of its own,
+                    "OXYGEN", centred at the top (the middle column at the second HUD's height): a row ("Space suit" or "No space
+                    suit") and a meter bar, "Air  [bar]  73 / 100", that drains and fills, coloured as the mech's. The server sends
+                    it as two lines of the second HUD, kinds 22 (HUDK_OXYGEN_HEAD) and 23 (HUDK_OXYGEN_BAR), while a suit is worn on any
+                    map and on a vacuum map without one (the air goes on a vacuum map alone);
+                    an older client shows them as text. It has the "^" and the "X" of every HUD panel, can be moved, and goes with
+                    the player's death. cl_h9_arphud_oxygen (1, saved) switches it; the server's say /oxygen hides it and shows it again.
    HUD OPTIONS      Client commands, which ARP's /menu (HUD options, ARP_H9Menu) stuffs, and which the console takes too:
                       h9_hud_reopen           every HUD panel closed by its X comes back; prints how many
                       h9_hud_scale up|down|reset

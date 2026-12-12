@@ -28,7 +28,8 @@
 #define WX_SNOW      7
 #define WX_BLIZZARD  8
 #define WX_SANDSTORM 9   // only where a map turned it on or somebody asks for it
-#define WX_KINDS     10
+#define WX_ACIDRAIN  10  // rain that burns now and then: only where h9_weather_acid lets some rain turn into it, or somebody asks for it
+#define WX_KINDS     11
 
 // what Wx_At fills in
 #define WXO_KIND     0
@@ -43,6 +44,7 @@
 #define WXO_SIZE     9
 
 #define WX_TINT_SAND 7   // the fog's colour of sand
+#define WX_TINT_ACID 10  // ... of acid rain (a game that does not know it keeps the sky's)
 
 #define WXZ_POLAR         0
 #define WXZ_COLD          1
@@ -96,7 +98,7 @@ stock const WX_DAYSWING[WXZ_COUNT] = { 2, 4, 4, 3, 5, 5, 8, 7, 5, 5, 4 };
 stock const WX_TEMPSWING[WXZ_COUNT] = { 7, 8, 6, 4, 7, 4, 4, 7, 5, 3, 1 };
 
 // fog by kind, percent at full strength
-stock const WX_FOGOF[WX_KINDS] = { 0, 12, 80, 22, 32, 45, 30, 48, 85, 100 };
+stock const WX_FOGOF[WX_KINDS] = { 0, 12, 80, 22, 36, 58, 30, 48, 88, 100, 60 };
 
 // 32 mixed bits of three numbers
 stock Wx_Hash(a, b, c)
@@ -337,7 +339,7 @@ stock Wx_Ground(const w[WXO_SIZE], Float:minutes, Float:fade, &Float:snow, &Floa
 	else if (temp > 0.0)
 	{
 		melt = 0.006 + temp * 0.005;
-		if (w[WXO_KIND] >= WX_DRIZZLE && w[WXO_KIND] <= WX_STORM)
+		if ((w[WXO_KIND] >= WX_DRIZZLE && w[WXO_KIND] <= WX_STORM) || w[WXO_KIND] == WX_ACIDRAIN)
 		{
 			melt = melt + strength * 0.06;
 		}
@@ -355,7 +357,7 @@ stock Wx_Ground(const w[WXO_SIZE], Float:minutes, Float:fade, &Float:snow, &Floa
 
 	new Float:target = 0.0;
 	new Float:pace = 0.0;
-	if (w[WXO_KIND] >= WX_DRIZZLE && w[WXO_KIND] <= WX_STORM)
+	if ((w[WXO_KIND] >= WX_DRIZZLE && w[WXO_KIND] <= WX_STORM) || w[WXO_KIND] == WX_ACIDRAIN)
 	{
 		target = Wx_Clamp(0.35 + strength * 0.75, 0.0, 1.0);
 		pace = 0.06 + strength * 0.16;
@@ -397,7 +399,7 @@ stock Wx_Make(kind, out[WXO_SIZE])
 	{
 		strength = 0.25;
 	}
-	else if (kind == WX_RAIN || kind == WX_SNOW)
+	else if (kind == WX_RAIN || kind == WX_SNOW || kind == WX_ACIDRAIN)
 	{
 		strength = 0.6;
 	}
@@ -434,7 +436,7 @@ stock Wx_Make(kind, out[WXO_SIZE])
 			temp = -2;
 		}
 	}
-	else if (kind >= WX_DRIZZLE && kind <= WX_STORM && temp < 3)
+	else if (((kind >= WX_DRIZZLE && kind <= WX_STORM) || kind == WX_ACIDRAIN) && temp < 3)
 	{
 		temp = 3;
 	}
@@ -450,6 +452,10 @@ stock Wx_Make(kind, out[WXO_SIZE])
 	if (kind == WX_SANDSTORM)
 	{
 		out[WXO_TINT] = WX_TINT_SAND;
+	}
+	if (kind == WX_ACIDRAIN)
+	{
+		out[WXO_TINT] = WX_TINT_ACID;
 	}
 }
 
@@ -496,7 +502,7 @@ stock Wx_Sand(zone, south, unixtime, rate10, seed, out[WXO_SIZE])
 stock Wx_Hold(hold, out[WXO_SIZE])
 {
 	new kind = out[WXO_KIND];
-	if (hold == WX_HOLD_RAIN && (kind < WX_DRIZZLE || kind > WX_STORM))
+	if (hold == WX_HOLD_RAIN && (kind < WX_DRIZZLE || kind > WX_STORM) && kind != WX_ACIDRAIN)
 	{
 		if (kind >= WX_SNOWLIGHT && kind <= WX_BLIZZARD)
 		{
@@ -512,6 +518,10 @@ stock Wx_Hold(hold, out[WXO_SIZE])
 		if (kind >= WX_DRIZZLE && kind <= WX_STORM)
 		{
 			Wx_Make(kind + 3, out);
+		}
+		else if (kind == WX_ACIDRAIN)
+		{
+			Wx_Make(WX_SNOW, out);
 		}
 		else
 		{

@@ -6,7 +6,8 @@
 // is kept: TS's fists, no experience, no gold, nothing carried) and, once alive, the window opens on its own:
 //   slots   each of the three slots with its level and class; a slot's number loads that character, an empty slot's
 //           makes a new one there;
-//   new     the character's gender (its look: classes.cpp MSClass_PlainModel);
+//   new     the character's gender and base look: two plain models each, male proletarian_healthy or proletarian, female
+//           prole_fem or prole_bfem (classes.cpp MSClass_PlainModel; kept with the character as its quest H9BASE);
 //   class   with msscript_classes 1, in its place: Heavy, Recon or Engineer, each with a line of what it is and a line
 //           of its numbers (classes.cpp);
 // A class's look is never chosen: it follows the armour worn (classes.cpp, MSClass_Model), as Classic's and the genre's do.
@@ -22,8 +23,8 @@
 // MSCHAR_PROTOCOL). Such a player gets the screen instead of the panel above: the server sends it the slots and the
 // classes in the user message MSChar, and the client answers with console commands, handled here:
 //   ms_charsel load <slot>                  play that slot's character
-//   ms_charsel new <slot> <class> <gender> "<name>"  make a character there: class -1 for none, gender 0 male, 1 female (its
-//                                           name is its own: m_DisplayName, the save's Name)
+//   ms_charsel new <slot> <class> <gender> "<name>" [<base>]  make a character there: class -1 for none, gender 0 male, 1 female (its
+//                                           name is its own: m_DisplayName, the save's Name), base its base look, 0 (left out) or 1
 //   ms_charsel class <class>                the class of the loaded character, made before classes
 //   ms_charsel delete <slot>                delete that slot's character (never the one being played)
 //   ms_charsel leave                        the character in play leaves the world (below)
@@ -80,7 +81,7 @@ enum
 	ACT_NONE,
 	ACT_SLOT,  // Arg: the slot
 	ACT_CLASS, // Arg: the class
-	ACT_GENDER, // Arg: the gender_e of a new character
+	ACT_GENDER, // Arg: the gender_e of a new character, and 2 for its second base look
 	ACT_LEAVE,
 	ACT_BACK,
 	ACT_CLOSE,
@@ -116,6 +117,7 @@ struct charwin_t
 	int Slot;	  // the slot being made, or the loaded character's being given a class
 	int Class;
 	int Gender;	  // the new character's, gender_e
+	int Base;	  // and its base look, 0 or 1 (classes.h MSClass_PlainModel)
 	bool Reclass; // giving the loaded character a class (it was made before classes)
 	float AutoAt; // when the window opens by itself (0: it has)
 	float NextRemind;
@@ -125,6 +127,7 @@ struct charwin_t
 	float CmdStart;		 // ms_charsel commands: when this second of them began
 	int Cmds;			 // and how many came in it
 	bool Made;			 // a central character is being made with the class picked (Class)
+	bool MadeBase;		 // a central character is being made with the base look picked (Base)
 	float ResendAt;		 // the screen sent once more (0: done), in case the first came before the client's map start
 	bool Played;		 // the loaded character has been alive
 	float LeaveAt;		 // when it leaves the world (0: it stays)
@@ -135,7 +138,7 @@ struct charwin_t
 };
 #define LEAVE_STEP 24.0f // units from there that are a move, not a nudge
 #define LEAVE_OUT -1 // the slots are shown
-#define LEAVE_NEW -2 // the new character of Slot, Class, Gender and Name is made
+#define LEAVE_NEW -2 // the new character of Slot, Class, Gender, Base and Name is made
 static charwin_t s_Win[MAXPLAYERS + 1];
 
 // The client's character screen (the header comment): MSChar, its ops
@@ -292,10 +295,10 @@ static void HandGun(const msstring &Hand, msstring &Model, int &Hold)
 
 // The player model a class shows wearing an armour (an item script, "" for none): the class's own rule
 // (classes.cpp MSClass_Model), asked with the player's class, cells and armour for a moment in its place
-static msstring LookModel(CBasePlayer *pPlayer, int Class, const char *pszWorn, int Gender = GENDER_MALE)
+static msstring LookModel(CBasePlayer *pPlayer, int Class, const char *pszWorn, int Gender = GENDER_MALE, int Base = 0)
 {
 	if (Class < 0 || Class >= MSCLASSES)
-		return g_MSClassesOn ? "" : MSClass_PlainModel(Gender);
+		return g_MSClassesOn ? "" : MSClass_PlainModel(Gender, Base);
 	mslist<quest_t> KeepQuests = pPlayer->m_Quests;
 	mslist<CBasePlayer::invcell_t> KeepCells = pPlayer->m_Inventory;
 	int KeepWorn = pPlayer->m_WornCell;
@@ -441,8 +444,11 @@ static void BuildPage(CBasePlayer *pPlayer, charwin_t &Win, charpage_t &Page)
 			_snprintf(Page.Title, 63, "A new character in slot %d", Win.Slot + 1);
 			_snprintf(Page.Sub, 63, "%s", STRING(pPlayer->pev->netname));
 			Page.RowH = 24;
-			strcpy(AddRow(Page, n, 1, ACT_GENDER, GENDER_MALE).Text, "Male");
-			strcpy(AddRow(Page, n, 2, ACT_GENDER, GENDER_FEMALE).Text, "Female");
+			// Arg: the gender_e, and 2 for the second base look
+			strcpy(AddRow(Page, n, 1, ACT_GENDER, GENDER_MALE).Text, "Male, healthy");
+			strcpy(AddRow(Page, n, 2, ACT_GENDER, GENDER_MALE | 2).Text, "Male, plain");
+			strcpy(AddRow(Page, n, 3, ACT_GENDER, GENDER_FEMALE).Text, "Female");
+			strcpy(AddRow(Page, n, 4, ACT_GENDER, GENDER_FEMALE | 2).Text, "Female, blonde");
 			strcpy(AddRow(Page, n, 10, ACT_BACK, 0).Text, "Back");
 			break;
 		}
@@ -584,7 +590,7 @@ static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = fals
 		}
 		else if (Info.Readable) // the look it kept as it was last saved, else its class's or gender's
 		{
-			msstring Plain = LookModel(pPlayer, Class, Worn.c_str(), Info.Gender);
+			msstring Plain = LookModel(pPlayer, Class, Worn.c_str(), Info.Gender, Info.Base);
 			Model = MSLook_Shown(false, "", "", false, false, Info.Look.c_str(), Plain.c_str());
 		}
 		if (Info.Hand.len())
@@ -654,7 +660,8 @@ static void SendScreen(CBasePlayer *pPlayer, charwin_t &Win, bool Refresh = fals
 	MESSAGE_BEGIN(MSG_ONE, s_MsgChar, NULL, pEdict);
 	WRITE_BYTE(MSCHAR_OPEN);
 	WRITE_BYTE(Win.Page == PAGE_CLASS ? (Win.Reclass ? 1 : 2) : 0); // 2: a new character, in Win.Slot
-	WRITE_BYTE((HasCharacter(pPlayer) ? 1 : 0) | (Refresh ? 2 : 0) | (g_MSClassesOn ? 4 : 0)); // 2: the same screen again, the client keeps its page
+	WRITE_BYTE((HasCharacter(pPlayer) ? 1 : 0) | (Refresh ? 2 : 0) | (g_MSClassesOn ? 4 : 8)); // 2: the same screen again, the client keeps its page; 8: a new
+	// character picks one of four plain looks (a gender and its base look), and the answer names the base look
 	WRITE_BYTE(max(0, Win.Slot));
 	WRITE_BYTE(MSChar_Slots(pPlayer));
 	WriteCut(STRING(gpGlobals->mapname), 31, Left);
@@ -836,10 +843,11 @@ static void Finish(CBasePlayer *pPlayer, charwin_t &Win)
 			CleanName(Name.c_str(), Clean, sizeof(Clean));
 			Win.Name[0] = 0;
 			Win.Made = g_MSClassesOn; // its class is given once the plugin has it loaded
-			Ask(pPlayer, "new", Win.Slot, UTIL_VarArgs("%d \"%s\"", Win.Gender == GENDER_FEMALE ? 1 : 0, Clean[0] ? Clean : "Nobody"));
+			Win.MadeBase = true;	  // and its base look
+			Ask(pPlayer, "new", Win.Slot, UTIL_VarArgs("%d \"%s\" %d", Win.Gender == GENDER_FEMALE ? 1 : 0, Clean[0] ? Clean : "Nobody", Win.Base == 1 ? 1 : 0));
 			return;
 		}
-		MSChar_NewInSlot(pPlayer, Win.Slot, Win.Name, Win.Gender); // the name typed in the screen, else the player's
+		MSChar_NewInSlot(pPlayer, Win.Slot, Win.Name, Win.Gender, Win.Base); // the name typed in the screen, else the player's
 		Win.Name[0] = 0;
 		if (g_MSClassesOn)
 			MSClass_Set(pPlayer, Win.Class);
@@ -890,7 +898,10 @@ static void Act(CBasePlayer *pPlayer, charwin_t &Win, charrow_t &Row)
 				else if (HasCharacter(pPlayer))
 					Leave(pPlayer, Win, Slot);
 				else
+				{
+					Win.MadeBase = false; // one made before: its own base look
 					Ask(pPlayer, "pick", Slot); // central.cpp closes the window once it is loaded
+				}
 				return;
 			}
 		}
@@ -920,7 +931,8 @@ static void Act(CBasePlayer *pPlayer, charwin_t &Win, charrow_t &Row)
 	case ACT_CLASS:
 	case ACT_GENDER:
 		Win.Class = Row.Act == ACT_CLASS ? Row.Arg : MSCLASS_NONE;
-		Win.Gender = Row.Act == ACT_GENDER ? Row.Arg : GENDER_MALE;
+		Win.Gender = Row.Act == ACT_GENDER && (Row.Arg & 1) ? GENDER_FEMALE : GENDER_MALE;
+		Win.Base = Row.Act == ACT_GENDER && (Row.Arg & 2) ? 1 : 0;
 		if ((Row.Act == ACT_CLASS) != g_MSClassesOn) // the switch was turned while the page was up: the page as it is now
 			Show(pPlayer, Win);
 		else
@@ -988,6 +1000,16 @@ static void LeaveNow(CBasePlayer *pPlayer, charwin_t &Win)
 		Open(pPlayer, Win, PAGE_SLOTS);
 }
 // The seconds left, on a panel; as the game's own centre text for a game without H9's panels
+// One of our NPCs has come into the world: Apollo RP's transporter shows it arriving, as a player does (ARP_H9Beam, arp_h9_beamfx_npc 1).
+// Not in a map's first seconds, while the town fills up and nobody is there to see it
+void MSBeam_Arrive(CBaseEntity *pEnt)
+{
+	cvar_t *pOn = CVAR_GET_POINTER("arp_h9_beamfx_npc");
+	if (!pEnt || !pEnt->edict() || !pOn || pOn->value <= 0 || gpGlobals->time < 10.0f)
+		return;
+	SERVER_COMMAND(UTIL_VarArgs("arp_h9_beam_npc %d\n", pEnt->entindex()));
+}
+
 static void LeaveSay(CBasePlayer *pPlayer, charwin_t &Win, int Left)
 {
 	Win.LeaveSaid = Left;
@@ -1193,6 +1215,7 @@ void MSCharWin_Select(edict_t *pEdict)
 		if (g_MSClassesOn && (Class < 0 || Class >= MSCLASSES))
 			return;
 		Win.Gender = atoi(CMD_ARGV(4)) == 1 ? GENDER_FEMALE : GENDER_MALE;
+		Win.Base = !g_MSClassesOn && CMD_ARGC() > 6 && atoi(CMD_ARGV(6)) == 1 ? 1 : 0;
 		CleanName(CMD_ARGV(5), Win.Name, sizeof(Win.Name));
 		Win.Open = true;
 		Win.Page = PAGE_CLASS;
@@ -1242,7 +1265,9 @@ void MSCharWin_CentralLoaded(CBasePlayer *pPlayer, bool New)
 	charwin_t &Win = s_Win[pPlayer->entindex()];
 	if (New && Win.Made && g_MSClassesOn)
 		MSClass_Set(pPlayer, Win.Class);
-	Win.Made = false;
+	if (New && Win.MadeBase && Win.Base == 1)
+		MSClass_SetBase(pPlayer, Win.Base);
+	Win.Made = Win.MadeBase = false;
 	if (New)
 		MSClassFx_GiveKit(pPlayer, g_MSClassesOn ? MSClass_Of(pPlayer) : MSCLASS_NONE);
 	MSHost_CharacterSave(pPlayer);

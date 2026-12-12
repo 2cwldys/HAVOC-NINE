@@ -31,6 +31,7 @@
 #include "event_api.h"      // pEventAPI->EV_PlaySound (the breathing loop; PlaySoundByName is unreliable)
 #include "in_buttons.h"
 #include "../dlls/ts_weapon_info.h" // get_weapon_info, get_ammo_info
+#include "ms/weaponslots.h"        // MSSlots_HeldName: the adventure item a TS weapon stands in for
 
 #include <stdio.h>
 
@@ -371,10 +372,11 @@ bool CHudTSAmmo::Draw(float flTime)
 		TSHud_DrawString(x + 2, y, SW, ammoName, tr, tg, tb);
 	}
 
-	// The name row, alpha 0x23: the weapon table's name (weapon info +0x44).
+	// The name row, alpha 0x23: the weapon table's name (weapon info +0x44), or the adventure item's it stands in for (MSSlots op 4).
 	y -= LINEH;
 	FillRGBA(x, y, 0x80, LINEH - 1, hr, hg, hb, 0x23);
-	TSHud_DrawString(x + 2, y, SW, wi->pszName, tr, tg, tb);
+	const char* heldName = MSSlots_HeldName(m_iWeaponType);
+	TSHud_DrawString(x + 2, y, SW, heldName ? heldName : wi->pszName, tr, tg, tb);
 
 	// Zoomed below a field of view of 40, "<80 / fov>x" at (24, 24) in the full colour (0x1004dfb8).
 	if (gHUD.m_iFOV < 40 && gHUD.m_iFOV > 0)

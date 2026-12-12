@@ -52,7 +52,7 @@ new p_Printconsole
 new p_Printmode
 new p_OocRefresh
 new p_OocWait                     // H9: arp_h9_ooc_cooldown
-new Float:g_OocNext[33]           // H9: when he may send to OOC again
+new Float:g_OocNext[MAX_PLAYERS + 1] // H9: when he may send to OOC again (every slot: servers run 64 and more)
 new p_Range
 new p_Lol
 new p_Voice

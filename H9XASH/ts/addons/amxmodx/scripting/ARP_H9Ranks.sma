@@ -20,6 +20,7 @@
 // and the reputation each needs. A superior or an administrator promotes as before; those ranks need no reputation.
 //
 // Who guards a town loses reputation when he kills somebody innocent there: a Proletarian, player or bot, whom his faction does not want, in a town it holds and that is not in siege
+// (a Proletarian player only with arp_h9_ranks_prole_kills 1; the holder of an office no recruiter gives, one not in ranks.ini, never)
 // (ARP_H9Wanted decides that, H9Rank_Kill). Every arp_h9_ranks_strikes of them cost him a rank, the lowest rank his place: he is dismissed, and this side's recruiters do not take him back
 // for arp_h9_ranks_days days. The count begins again when he has killed no innocent for that many days.
 //
@@ -57,6 +58,7 @@ new p_Again
 new p_Civil
 new p_Strikes
 new p_Days
+new p_ProleKills
 new p_Window
 new p_Remove
 new p_Removed
@@ -139,6 +141,8 @@ public plugin_init()
 	p_Civil = register_cvar("arp_h9_ranks_innocent","5")
 	p_Strikes = register_cvar("arp_h9_ranks_strikes","3")
 	p_Days = register_cvar("arp_h9_ranks_days","3")
+	// 1: a Proletarian player killed as an innocent costs reputation and counts towards a demotion as a citizen of msscript does; 0: he does not
+	p_ProleKills = register_cvar("arp_h9_ranks_prole_kills","1")
 	// 1: the ranks open as a window in a game that draws it. 0: the menu
 	p_Window = register_cvar("arp_h9_ranks_window","0")
 	// 1: a higher rank removes a lower one from his side with the use key's menu; the days in which the side's recruiters do not take the removed one back
@@ -290,6 +294,11 @@ job_by_name(const name[])
 	return 0
 }
 
+// An office of the side that no recruiter gives (a job that is not in ranks.ini: the Lord Minister, the Lord Commander, a Legate, and the
+// Insurrection's own): its holder loses no reputation and no rank for innocents, citizens of msscript or Proletarian players
+bool:appointed(id,side)
+	return rank_of(id,side) < 0
+
 // the line of ranks.ini that is his job, -1 for none
 rank_of(id,side)
 {
@@ -322,7 +331,7 @@ public H9Rank_Innocent(by)
 		return 0
 
 	new side = ARP_H9_SideOf(by)
-	if(side < 1 || side > RK_SIDES)
+	if(side < 1 || side > RK_SIDES || appointed(by,side))
 		return 0
 
 	strike(by,side)
@@ -343,6 +352,10 @@ public H9Rank_Kill(by,id,wanted,innocent)
 
 	if(innocent)
 	{
+		// a Proletarian player: only with arp_h9_ranks_prole_kills 1; an appointed office never pays for an innocent
+		if(!get_pcvar_num(p_ProleKills) || appointed(by,side))
+			return 0
+
 		strike(by,side)
 
 		return 1
@@ -784,7 +797,33 @@ join_why(id,side)
 	if(ask("ARP_H9Central.amxx","H9Central_FactionBar",id,side) == 1)
 		return JOIN_BARRED
 
-	return !refused(id,side) ? JOIN_FREE : g_Why[id][side] == JOIN_REMOVED ? JOIN_REMOVED : JOIN_DISMISSED
+	// the days a dismissed or removed member waits do not hold on a server with HAVOC 9's developer key, nor for a central admin
+	if(!refused(id,side) || dev_server() || ask("ARP_H9Central.amxx","H9Central_IsAdmin",id) == 1)
+		return JOIN_FREE
+
+	return g_Why[id][side] == JOIN_REMOVED ? JOIN_REMOVED : JOIN_DISMISSED
+}
+
+// HAVOC 9's developer key is on this server (data/h9_presence_dev.key with a line in it, which h9_presence reports with), read once a map
+bool:dev_server()
+{
+	static known = -1
+	if(known < 0)
+	{
+		new path[128],line[96]
+		get_datadir(path,charsmax(path))
+		add(path,charsmax(path),"/h9_presence_dev.key")
+		known = 0
+		new f = fopen(path,"rt")
+		if(f)
+		{
+			fgets(f,line,charsmax(line))
+			fclose(f)
+			trim(line)
+			known = line[0] ? 1 : 0
+		}
+	}
+	return known == 1
 }
 
 // Whether the side takes him in: 1, or 0 with the reason for him in why. ARP_NPCs asks it by callfunc (why with callfunc_push_array), the list and the window here
@@ -839,7 +878,7 @@ public H9Rank_Menu(id,side)
 		formatex(title,63,"Ranks - not before %s",line)
 	}
 	if(why[0])
-		ARP_ClientPrint(id,"%s",why)
+		refusal_notice(id,why)
 
 	new menu = menu_create(title,"RankMenuHandle")
 	for(new i;i < g_Ranks;i++)
@@ -897,11 +936,22 @@ bool:rank_here(id)
 }
 
 // what the list has to say: in chat, and in the window
+// A refusal shows in the recruiter's own banner (ARP_NPCs' slot arp.recruit), so what the recruiter and the list say about it is one box that
+// the later one replaces, not two (a game without H9's panels gets the hudmessage), and the line in his chat as the recruiter's
+refusal_notice(id,const text[])
+{
+	h9vgui_notice(id,"arp.recruit",H9V_NOTICE_BANNER,text,4.0,0.5,255,190,120,-1.0,0.45)
+	client_print(id,print_chat,"[ARP] %s",text)
+}
+
 rank_say(id,bool:refused,const text[],any:...)
 {
 	new line[160]
 	vformat(line,159,text,4)
-	ARP_ClientPrint(id,"%s",line)
+	if(refused)
+		refusal_notice(id,line)
+	else
+		ARP_ClientPrint(id,"%s",line)
 	if(!g_WinUp[id])
 		return
 

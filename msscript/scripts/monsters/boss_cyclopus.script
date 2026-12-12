@@ -1,0 +1,623 @@
+// HAVOC 9 adventure: THE CYCLOPUS, a boss for an adventure map's info_ms_boss (monster monsters/boss_cyclopus). A green one-eyed giant
+// with a mouth in its belly and a blade. Model by Thomas von Winkler (msscript/models/monsters/winkler.txt), a player model of The
+// Specialists, raised to stand on its feet by models/monsters/mwords.mjs. It plays TS's sequences; its model has no events, so every blow here is timed.
+// Built on Classic's base_monster_new as the Excavator (boss_mech) is: the base walks it to its target, boss_think below attacks.
+//
+// THE FIGHT, by its health:
+//   Phase 1 (100% to 66%): the smash (a roar and its guard up for 0.8 s, then both arms down on whoever is in front of it
+//     within 170 units: a blow and a push) and the sweep (a hiss and 0.7 s, then a turn with the blade out: everyone within
+//     190 units round it). It walks to its target between them.
+//   Phase 2 (66% to 33%): the leap (a roar and 0.8 s, then a jump at the target's place, up to 900 units, and a landing that
+//     hurts, throws and shakes everyone within 260 units).
+//   Phase 3 (under 33%): it calls mutants (2 Crawler Mutants, 1 Stealth Mutant; 5 alive at most, every 25 s) and
+//     everything comes 35% sooner.
+//   Health: 8000 for one player (or the info_ms_boss health key), 75% more for each other player within 3000 units when it
+//   first sees one. NPC_BOSS_PHASE for the strike's bar, the G_STRIKE_BOSS globals and ext_strike_boss_* as boss_mech's.
+{
+	const BOSS_NAME "the|Cyclopus"
+	const MONSTER_MODEL msscript/monsters/cyclopus.mdl
+
+	setvar ANIM_IDLE briefcase_idle		// two blends: blending0 128, the middle one (npc_post_spawn)
+	setvar ANIM_WALK walk2
+	setvard ANIM_RUN run2
+	setvard ANIM_DEATH die_back
+	setvard ANIM_ATTACK punchair
+	const ANIM_GUARD kungfu_block1		// the arms up: every attack's warning
+	const ANIM_SMASH punchair			// both arms down: the blow at frame 11 of 31 (35 a second)
+	const ANIM_SWEEP circkick			// a turn with the blade out: the blade round at frame 7 of 31 (35 a second)
+	const ANIM_JUMP morfy_jump
+	const ANIM_LAND superjump_land
+
+	const BOSS_HP_SOLO 8000
+	const BOSS_HP_PER_PLAYER 0.75
+	const BOSS_SCALE_RANGE 3000
+	const BOSS_MAX_PLAYERS 4
+	const PHASE2_RATIO 0.66
+	const PHASE3_RATIO 0.33
+
+	const BOSS_GAP 1.2
+	const BOSS_FAST 0.65
+	const BOSS_FRAMERATE 0.8
+	const BOSS_MOVESPEED 1.3			// walk2 moves it 65 units/s: x 0.8 x 1.3, about 68
+	const ATTACK_FRAMERATE 0.7			// the smash's blow 11 / 35 / 0.7: 0.45 s after it starts, the sweep's 7 / 35 / 0.7: 0.29 s
+
+	// THE SMASH: in front of it
+	const SMASH_FREQ 3.5
+	const SMASH_WINDUP 0.8
+	const SMASH_BLOW 0.45
+	const SMASH_RANGE 170
+	const SMASH_ARC 70				// degrees each side of where it faces
+	const SMASH_DMG 32
+	const SMASH_PUSH 500
+
+	// THE SWEEP: all round it
+	const SWEEP_FREQ 6.0
+	const SWEEP_WINDUP 0.7
+	const SWEEP_BLOW 0.29
+	const SWEEP_RANGE 190
+	const SWEEP_DMG 22
+	const SWEEP_PUSH 650
+
+	// THE LEAP (phase 2)
+	const LEAP_FREQ 11.0
+	const LEAP_WINDUP 0.8
+	const LEAP_MINRANGE 300
+	const LEAP_MAXRANGE 900
+	const LEAP_UP 420				// the jump's speed up: about a second in the air
+	const LEAP_AIR 1.05
+	const LEAP_RADIUS 260
+	const LEAP_DMG 30
+	const LEAP_PUSH 700
+	const SHAKE_AMP 12
+	const SHAKE_RADIUS 800
+
+	// THE MUTANTS (phase 3)
+	const SUMMON_1 monsters/crawler_mutant
+	const SUMMON_2 monsters/stealth_mutant
+	const SUMMON_FREQ 25.0
+	const SUMMON_WINDUP 1.2
+	const SUMMON_MAX 5
+	const LEASH_SCRIPT monsters/boss_mech_leash	// removes them when the boss is removed without dying (a wipe reset)
+
+	const SND_ROAR monsters/zombie1/zo_alert30.wav
+	const SND_HISS monsters/zombie1/zo_alert20.wav
+	const SND_SWING zombie/claw_miss1.wav
+	const SND_HIT zombie/claw_strike1.wav
+	const SND_SLAM weapons/mortarhit.wav
+	const SND_STRUCK1 weapons/cbar_hitbod1.wav
+	const SND_STRUCK2 weapons/cbar_hitbod2.wav
+	const SND_PAIN1 monsters/zombie1/zo_pain1.wav
+	const SND_PAIN2 monsters/zombie1/zo_pain2.wav
+	const SND_DEATH monsters/zombie1/hitground.wav
+	const NPC_BOSS_REGEN_RATE 0
+
+	precache MONSTER_MODEL
+	precache SND_ROAR
+	precache SND_HISS
+	precache SND_SWING
+	precache SND_HIT
+	precache SND_SLAM
+	precache SND_STRUCK1
+	precache SND_STRUCK2
+	precache SND_PAIN1
+	precache SND_PAIN2
+	precache SND_DEATH
+
+	setvard NPC_IS_BOSS 1
+	setvard BOSS_PHASE 1
+	setvard NPC_BOSS_PHASE 1
+	setvard BOSS_ACTIVE 0
+	setvard BOSS_DEAD 0
+	setvard NPC_GIVE_EXP 280			// x 48 for a boss (base_monster_shared): about 13400
+	setvard CAN_FLEE 0
+	setvard CAN_FLINCH 0
+	setvard IMMUNE_STUN 100%
+	setvard IMMUNE_VAMPIRE 1
+	setvard NPC_NO_ATTACK 1			// the base never swings: boss_think does the attacks
+	setvard ATTACK_MOVERANGE 110
+	setvard ATTACK_RANGE SMASH_RANGE
+	setvard ATTACK_HITRANGE SWEEP_RANGE
+	setvard HEAR_RANGE_MAX 3000
+	setvard HEAR_RANGE_PLAYER 3000
+	setvard NPC_SIGHT_RANGE 3000
+	setvard CHASE_RANGE 6000
+	setvard RETALIATE_CHANCE 100%
+	setvard AS_CUSTOM_UNSTUCK 1
+}
+
+{ game_precache
+	precachefile SUMMON_1
+	precachefile SUMMON_2
+	precachefile LEASH_SCRIPT
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	name BOSS_NAME
+	setmodel MONSTER_MODEL
+	hp BOSS_HP_SOLO
+	width 72
+	height 104
+	setbbox npcsize
+	race undead						// an ally of the mutants (demon) it calls, the players' enemy
+	roam 0
+	fov 360
+	hearingsensitivity 10
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	gold $rand(150,250)
+
+	setvard BOSS_NEXT_ACTION 0
+	setvard NEXT_SMASH 0
+	setvard NEXT_SWEEP 0
+	setvard NEXT_LEAP 0
+	setvard NEXT_SUMMON 0
+	setvard SUMMON_LIST ''
+	setvard LEASH_ID unset
+	setvarg G_STRIKE_BOSS $get(ent_me,id)
+	setvarg G_STRIKE_BOSS_ACTIVE 0
+	setvarg G_STRIKE_BOSS_PHASE 1
+	setvarg G_STRIKE_BOSS_DEAD 0
+	callevent 1.0 boss_think
+}
+
+{ npc_post_spawn
+	setanim.framerate BOSS_FRAMERATE
+	movespeed BOSS_MOVESPEED
+	setprop ent_me blending0 128
+	// after base_npc's undead defaults (poison 0)
+	takedmg all 1.0
+	takedmg poison 0.5
+	takedmg fire 1.25
+	takedmg cold 0.75
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+{ npc_targetsighted
+	if !BOSS_ACTIVE
+	if !BOSS_DEAD
+	setvard BOSS_ACTIVE 1
+	callevent boss_scale
+	setvarg G_STRIKE_BOSS_ACTIVE 1
+	callexternal all ext_strike_boss_active $get(ent_me,id)
+	messageall y "The Cyclopus has seen you."
+	callevent boss_busy 1.6
+	setmovedest PARAM1 9999
+	playanim critical ANIM_GUARD
+	setanim.framerate 0.6
+	playsound 2 10 SND_ROAR
+	callevent 1.4 attack_done
+}
+
+{ boss_scale
+	local L_NEAR $get_tsphere(player,BOSS_SCALE_RANGE)
+	local L_COUNT 1
+	if ( L_NEAR isnot none ) local L_COUNT $get_token_amt(L_NEAR)
+	if ( L_COUNT < 1 ) local L_COUNT 1
+	if ( L_COUNT > BOSS_MAX_PLAYERS ) local L_COUNT BOSS_MAX_PLAYERS
+	local L_HP L_COUNT
+	subtract L_HP 1
+	multiply L_HP BOSS_HP_PER_PLAYER
+	add L_HP 1
+	multiply L_HP $get(ent_me,maxhp)
+	hp L_HP
+	setvard BOSS_PLAYERS L_COUNT
+	dbg boss_cyclopus: scaled for L_COUNT players, hp L_HP
+}
+
+// The brain: five times a second, the phase, then an attack when none is running and the last one's wait is over
+{ boss_think
+	callevent 0.2 boss_think
+	if $get(ent_me,isalive)
+	if ( LEASH_ID isnot unset ) callexternal LEASH_ID leash_beat
+	if ( NPCATK_TARGET equals unset ) callevent boss_find_player
+	if BOSS_ACTIVE
+	callevent boss_check_phase
+	if !BOSS_BUSY
+	if game.time > BOSS_NEXT_ACTION
+	if NPCATK_TARGET isnot unset
+	if $get(NPCATK_TARGET,isalive)
+	callevent boss_pick_attack
+}
+
+// The nearest living player in sight of its head (as boss_mech's)
+{ boss_find_player
+	setvard FIND_LIST $get_tsphere(player,NPC_SIGHT_RANGE)
+	setvard FIND_BEST none
+	setvard FIND_DIST 99999
+	if FIND_LIST isnot none
+	calleventloop $get_token_amt(FIND_LIST) boss_find_one
+	if FIND_BEST isnot none
+	callevent npcatk_settarget FIND_BEST boss_find_player
+}
+{ boss_find_one
+	local L_ID $get_token(FIND_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	local L_DIST $get(L_ID,range)
+	if L_DIST < FIND_DIST
+	local L_HEAD $get(ent_me,origin)
+	vectoradd L_HEAD (0,0,90)
+	local L_EYES $get(L_ID,origin)
+	vectoradd L_EYES (0,0,28)
+	local L_TRACE $get_traceline(L_HEAD,L_EYES,worldonly)
+	if $dist(L_TRACE,L_EYES) < 8
+	setvard FIND_BEST L_ID
+	setvard FIND_DIST L_DIST
+}
+
+{ boss_check_phase
+	local L_RATIO $get(ent_me,hp)
+	divide L_RATIO $get(ent_me,maxhp)
+	if ( BOSS_PHASE == 2 )
+	{
+		if ( L_RATIO <= PHASE3_RATIO ) callevent boss_enter_phase 3
+	}
+	if ( BOSS_PHASE == 1 )
+	{
+		if ( L_RATIO <= PHASE2_RATIO ) callevent boss_enter_phase 2
+	}
+}
+
+{ boss_enter_phase
+	setvard BOSS_PHASE PARAM1
+	setvard NPC_BOSS_PHASE PARAM1
+	setvarg G_STRIKE_BOSS_PHASE PARAM1
+	callexternal all ext_strike_boss_phase $get(ent_me,id) PARAM1
+	if ( PARAM1 == 2 )
+	{
+		messageall y "The Cyclopus crouches to leap."
+		setvard NEXT_LEAP game.time
+		add NEXT_LEAP 1.0
+	}
+	if ( PARAM1 == 3 )
+	{
+		messageall r "The Cyclopus calls the mutants."
+		setvard NEXT_SUMMON game.time
+	}
+	dbg boss_cyclopus: phase PARAM1 at hp $get(ent_me,hp) of $get(ent_me,maxhp)
+}
+
+{ boss_wait
+	local L_WAIT PARAM1
+	if ( BOSS_PHASE >= 3 ) multiply L_WAIT BOSS_FAST
+	local L_AT game.time
+	add L_AT L_WAIT
+	return L_AT
+}
+
+{ boss_pick_attack
+	local L_NOW game.time
+	local L_RANGE $get(NPCATK_TARGET,range)
+	setvard BOSS_PICK none
+	if ( BOSS_PHASE >= 3 )
+	{
+		if ( L_NOW > NEXT_SUMMON ) setvard BOSS_PICK summon
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( BOSS_PHASE >= 2 )
+		{
+			if ( L_NOW > NEXT_LEAP )
+			{
+				if ( L_RANGE > LEAP_MINRANGE )
+				{
+					if ( L_RANGE < LEAP_MAXRANGE ) setvard BOSS_PICK leap
+				}
+			}
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( L_RANGE < SWEEP_RANGE )
+		{
+			if ( L_NOW > NEXT_SWEEP ) setvard BOSS_PICK sweep
+		}
+	}
+	if ( BOSS_PICK equals none )
+	{
+		if ( L_RANGE < SMASH_RANGE )
+		{
+			if ( L_NOW > NEXT_SMASH ) setvard BOSS_PICK smash
+		}
+	}
+	if BOSS_PICK isnot none
+	dbg boss_cyclopus: phase BOSS_PHASE picks BOSS_PICK at range L_RANGE
+	if ( BOSS_PICK equals summon ) callevent do_summon
+	if ( BOSS_PICK equals leap ) callevent do_leap
+	if ( BOSS_PICK equals sweep ) callevent do_sweep
+	if ( BOSS_PICK equals smash ) callevent do_smash
+}
+
+{ boss_busy
+	setvard BOSS_BUSY 1
+	setvard NPC_NO_MOVE 1
+	setvard AS_ATTACKING game.time
+	add AS_ATTACKING PARAM1
+	setvard BOSS_BUSY_UNTIL game.time
+	add BOSS_BUSY_UNTIL PARAM1
+	add BOSS_BUSY_UNTIL 3.0
+}
+
+{ attack_done
+	setvard BOSS_BUSY 0
+	setvard NPC_NO_MOVE 0
+	setvard DOING_SMASH 0
+	setvard DOING_SWEEP 0
+	setvard LEAPING 0
+	playanim break
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	setanim.framerate BOSS_FRAMERATE
+	movespeed BOSS_MOVESPEED
+	setvard BOSS_NEXT_ACTION $func(boss_wait,BOSS_GAP)
+	if NPCATK_TARGET isnot unset
+	setmovedest NPCATK_TARGET ATTACK_MOVERANGE
+}
+
+{
+	repeatdelay 1.0
+	if BOSS_BUSY
+	if game.time > BOSS_BUSY_UNTIL
+	dbg boss_cyclopus: an attack did not finish, freed
+	callevent attack_done
+}
+
+// The guard up and a sound: the warning before each attack
+{ boss_warn
+	playanim critical ANIM_GUARD
+	setanim.framerate 0.6
+	playsound 2 10 PARAM1
+}
+
+// A push away from it, for a player it hit
+{ boss_push
+	local L_YAW $angles($get(ent_me,origin),$get(PARAM1,origin))
+	addvelocity PARAM1 $relvel($vec(0,L_YAW,0),$vec(0,PARAM2,260))
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE SMASH: the guard up, then both arms down on whoever is in front of it
+{ do_smash
+	setvard NEXT_SMASH $func(boss_wait,SMASH_FREQ)
+	local L_TIME SMASH_WINDUP
+	add L_TIME SMASH_BLOW
+	add L_TIME 0.8
+	callevent boss_busy L_TIME
+	setvard DOING_SMASH 1
+	setmovedest NPCATK_TARGET 9999
+	callevent boss_warn SND_ROAR
+	callevent SMASH_WINDUP smash_swing
+}
+
+{ smash_swing
+	if DOING_SMASH
+	if $get(ent_me,isalive)
+	setvard SMASH_YAW $angles($get(ent_me,origin),$get(NPCATK_TARGET,origin))
+	setangle face.yaw SMASH_YAW
+	playanim critical ANIM_SMASH
+	setanim.framerate ATTACK_FRAMERATE
+	playsound 0 10 SND_SWING
+	callevent SMASH_BLOW smash_hit
+}
+
+{ smash_hit
+	if DOING_SMASH
+	if $get(ent_me,isalive)
+	playsound 0 10 SND_SLAM
+	effect screenshake $get(ent_me,origin) 6 90 0.6 400
+	setvard HIT_LIST $get_tsphere(player,SMASH_RANGE)
+	if ( HIT_LIST isnot none ) calleventloop $get_token_amt(HIT_LIST) smash_hit_one
+	callevent 0.8 attack_done
+}
+
+{ smash_hit_one
+	local L_ID $get_token(HIT_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	local L_DIFF $angles($get(ent_me,origin),$get(L_ID,origin))
+	subtract L_DIFF SMASH_YAW
+	if ( L_DIFF > 180 ) subtract L_DIFF 360
+	if ( L_DIFF < -180 ) add L_DIFF 360
+	if ( L_DIFF < 0 ) multiply L_DIFF -1
+	if L_DIFF < SMASH_ARC
+	dodamage L_ID direct SMASH_DMG 100% ent_me blunt
+	playsound 0 10 SND_HIT
+	callevent boss_push L_ID SMASH_PUSH
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE SWEEP: the guard up, then a turn with the blade out: everyone round it
+{ do_sweep
+	setvard NEXT_SWEEP $func(boss_wait,SWEEP_FREQ)
+	local L_TIME SWEEP_WINDUP
+	add L_TIME SWEEP_BLOW
+	add L_TIME 1.0
+	callevent boss_busy L_TIME
+	setvard DOING_SWEEP 1
+	setmovedest NPCATK_TARGET 9999
+	callevent boss_warn SND_HISS
+	callevent SWEEP_WINDUP sweep_swing
+}
+
+{ sweep_swing
+	if DOING_SWEEP
+	if $get(ent_me,isalive)
+	playanim critical ANIM_SWEEP
+	setanim.framerate ATTACK_FRAMERATE
+	playsound 0 10 SND_SWING
+	callevent SWEEP_BLOW sweep_hit
+}
+
+{ sweep_hit
+	if DOING_SWEEP
+	if $get(ent_me,isalive)
+	setvard HIT_LIST $get_tsphere(player,SWEEP_RANGE)
+	if ( HIT_LIST isnot none ) calleventloop $get_token_amt(HIT_LIST) sweep_hit_one
+	callevent 1.0 attack_done
+}
+
+{ sweep_hit_one
+	local L_ID $get_token(HIT_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct SWEEP_DMG 100% ent_me slash
+	playsound 0 10 SND_HIT
+	callevent boss_push L_ID SWEEP_PUSH
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE LEAP (phase 2): the guard up, then a jump at where the target stands, and a landing that throws everyone near
+{ do_leap
+	setvard NEXT_LEAP $func(boss_wait,LEAP_FREQ)
+	local L_TIME LEAP_WINDUP
+	add L_TIME LEAP_AIR
+	add L_TIME 1.2
+	callevent boss_busy L_TIME
+	setvard LEAPING 1
+	setvard LEAP_TARGET NPCATK_TARGET
+	setmovedest LEAP_TARGET 9999
+	callevent boss_warn SND_ROAR
+	callevent LEAP_WINDUP leap_go
+}
+
+{ leap_go
+	if LEAPING
+	if $get(ent_me,isalive)
+	local L_ME $get(ent_me,origin)
+	local L_YAW $angles(L_ME,$get(LEAP_TARGET,origin))
+	local L_DIST $dist(L_ME,$get(LEAP_TARGET,origin))
+	if ( L_DIST > LEAP_MAXRANGE ) local L_DIST LEAP_MAXRANGE
+	local L_SPEED L_DIST
+	divide L_SPEED LEAP_AIR
+	setmovedest none
+	setangle face.yaw L_YAW
+	playanim critical ANIM_JUMP
+	setanim.framerate 1.0
+	addvelocity ent_me $relvel($vec(0,L_YAW,0),$vec(0,L_SPEED,LEAP_UP))
+	callevent LEAP_AIR leap_land
+}
+
+{ leap_land
+	if LEAPING
+	if $get(ent_me,isalive)
+	playanim critical ANIM_LAND
+	setanim.framerate 1.0
+	playsound 0 10 SND_SLAM
+	effect screenshake $get(ent_me,origin) SHAKE_AMP 100 1.0 SHAKE_RADIUS
+	setvard HIT_LIST $get_tsphere(player,LEAP_RADIUS)
+	if ( HIT_LIST isnot none ) calleventloop $get_token_amt(HIT_LIST) leap_hit_one
+	callevent 1.0 attack_done
+}
+
+{ leap_hit_one
+	local L_ID $get_token(HIT_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct LEAP_DMG 100% ent_me blunt
+	callevent boss_push L_ID LEAP_PUSH
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE MUTANTS (phase 3): the guard up and a roar, then three mutants round it, SUMMON_MAX alive at most
+{ do_summon
+	setvard NEXT_SUMMON game.time
+	add NEXT_SUMMON SUMMON_FREQ
+	callevent boss_busy 2.2
+	setmovedest NPCATK_TARGET 9999
+	callevent boss_warn SND_ROAR
+	callevent SUMMON_WINDUP summon_spawn
+}
+
+{ summon_spawn
+	if $get(ent_me,isalive)
+	setvard SUMMONS_ALIVE 0
+	setvard SUMMON_KEEP ''
+	if ( SUMMON_LIST isnot '' ) calleventloop $get_token_amt(SUMMON_LIST) summon_count_one
+	setvard SUMMON_LIST SUMMON_KEEP
+	calleventloop 3 summon_one
+	callevent 1.0 attack_done
+}
+
+{ summon_count_one
+	local L_ID $get_token(SUMMON_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	add SUMMONS_ALIVE 1
+	token.add SUMMON_KEEP L_ID
+}
+
+// Three places round it, 120 degrees apart; one behind a wall from its chest is skipped
+{ summon_one
+	if SUMMONS_ALIVE < SUMMON_MAX
+	local L_K game.script.iteration
+	local L_YAW game.monster.angles.yaw
+	add L_YAW 60
+	local L_TURN L_K
+	multiply L_TURN 120
+	add L_YAW L_TURN
+	local L_ME $get(ent_me,origin)
+	local L_POS L_ME
+	vectoradd L_POS $relpos($vec(0,L_YAW,0),$vec(0,150,0))
+	vectoradd L_POS z 16
+	local L_CHEST L_ME
+	vectoradd L_CHEST (0,0,60)
+	local L_TRACE $get_traceline(L_CHEST,L_POS,worldonly)
+	if $dist(L_TRACE,L_POS) < 8
+	local L_SCRIPT SUMMON_1
+	if ( L_K == 2 ) local L_SCRIPT SUMMON_2
+	createnpc L_SCRIPT L_POS
+	local L_ONE $get(ent_lastcreated,id)
+	token.add SUMMON_LIST L_ONE
+	add SUMMONS_ALIVE 1
+	if ( LEASH_ID equals unset )
+	{
+		createnpc LEASH_SCRIPT L_ME $get(ent_me,id)
+		setvard LEASH_ID $get(ent_lastcreated,id)
+	}
+	callexternal LEASH_ID leash_add L_ONE
+}
+
+// Stuck on cover: a step to one side, and the leap at once in phase 2 and after
+{ npc_stuck
+	if !BOSS_BUSY
+	local L_SIDE 90
+	if ( $rand(0,1) == 1 ) local L_SIDE -90
+	local L_YAW game.monster.angles.yaw
+	add L_YAW L_SIDE
+	local L_POS $get(ent_me,origin)
+	vectoradd L_POS $relpos($vec(0,L_YAW,0),$vec(0,200,0))
+	setmovedest L_POS 32
+	if BOSS_PHASE >= 2
+	setvard NEXT_LEAP 0
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+{ game_death
+	setvard BOSS_DEAD 1
+	setvard BOSS_BUSY 1
+	setvard DOING_SMASH 0
+	setvard DOING_SWEEP 0
+	setvard LEAPING 0
+	setvarg G_STRIKE_BOSS_DEAD 1
+	setvarg G_STRIKE_BOSS_ORIGIN $get(ent_me,origin)
+	callexternal all ext_strike_boss_died $get(ent_me,id) $get(ent_me,origin)
+	messageall y "The Cyclopus is dead."
+	playsound 2 10 SND_DEATH
+	if ( SUMMON_LIST isnot '' ) calleventloop $get_token_amt(SUMMON_LIST) summon_kill_one
+}
+
+{ summon_kill_one
+	local L_ID $get_token(SUMMON_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	dodamage L_ID direct 9999 100% ent_me generic
+}
+
+{ game_struck
+	if ( game.time > NEXT_STRUCK_SOUND )
+	{
+		setvard NEXT_STRUCK_SOUND game.time
+		add NEXT_STRUCK_SOUND 0.4
+		playrandomsound 0 8 SND_STRUCK1 SND_STRUCK2
+	}
+	if game.time > NEXT_PAIN_SOUND
+	setvard NEXT_PAIN_SOUND game.time
+	add NEXT_PAIN_SOUND $randf(4,8)
+	playrandomsound 2 10 SND_PAIN1 SND_PAIN2
+}

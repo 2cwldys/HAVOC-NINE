@@ -1,0 +1,12 @@
+// HAVOC 9: the ALPHA GREAT SHAMBLER MUTANT: the Great Shambler Mutant (great_shambler_mutant), the strongest of its kind: far tougher, its blows 40% harder and burning with fire and acid by turns (monsters/mutant_variant_alpha).
+// Its model's skin 3 is its own paint (models/monsters/great_shambler_mutant.mjs, lib/skins.mjs).
+#scope server
+{
+	const H9V_NAME "an|Alpha Great Shambler Mutant"
+	const H9V_HP 1980
+	const H9V_EXP 650
+	const H9V_SKIN 3
+}
+
+#include monsters/great_shambler_mutant
+#include monsters/mutant_variant_alpha
