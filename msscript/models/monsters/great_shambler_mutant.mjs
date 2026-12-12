@@ -9,7 +9,7 @@ function zone(q, L) {
   const { bone, n } = q;
   if (/Finger/.test(bone)) return "dark";
   if (/Head/.test(bone)) return L < 0.15 ? "gut" : "flesh";
-  if (/Spine|Neck|Clavicle|Arm$/.test(bone) && n[0] < -0.25) return "chitin"; // its back
+  if ((/Spine|Neck|Clavicle/.test(bone) || /Arm$/.test(bone)) && n[0] < -0.25) return "chitin"; // its back
   if (n[2] > 0.6) return "chitin"; // the shoulders
   return "flesh";
 }
