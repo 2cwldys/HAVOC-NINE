@@ -26,6 +26,7 @@ const SUITS = {
     headOf: (c) => c.bone === "Testa",
     dropTex: ["suit.bmp"],
     rebuildDonor: true, neckSeal: true, shoulderFill: true,
+    helmet: { oTh: 12, p: [3, 5, 2], rimEdge: [4, 2] }, collarN: 22, hoseSides: 8, ballSides: 8,
   },
   male2: {
     donor: "proletarian",
@@ -33,6 +34,7 @@ const SUITS = {
     headOf: (c) => c.bone === "Testa",
     dropTex: ["suit.bmp"],
     rebuildDonor: true, neckSeal: true, shoulderFill: true,
+    helmet: { oTh: 12, p: [3, 5, 2], rimEdge: [4, 2] }, collarN: 22, hoseSides: 8, ballSides: 8,
   },
   female: {
     donor: "prole_fem",
@@ -40,7 +42,7 @@ const SUITS = {
     headOf: (c) => (c.tex === "face.bmp" || c.tex === "hair.bmp") && c.p[2] > 20,
     dropTex: ["fem_cloth.bmp", "legs.bmp"],
     collarN: 20,
-    helmet: { wTh: 5, oTh: 9, p: [2, 4, 2], rimEdge: [3, 1], rimSides: 5, podSides: 8 }, bootSides: 8, tubeSides: 8, loftSides: 10, capK: 2, capSides: 8, rebuildDonor: true,
+    helmet: { wTh: 5, oTh: 9, p: [2, 4, 2], rimEdge: [3, 1], rimSides: 5, podSides: 8 }, bootSides: 8, tubeSides: 8, loftSides: 10, capSides: 8, rebuildDonor: true,
     simpleHose: true,
   },
   bfemale: {
@@ -49,7 +51,7 @@ const SUITS = {
     headOf: (c) => (c.tex === "face.bmp" || c.tex === "hair.bmp") && c.p[2] > 20,
     dropTex: ["fem_cloth.bmp", "legs.bmp"],
     collarN: 20,
-    helmet: { wTh: 5, oTh: 9, p: [2, 4, 2], rimEdge: [3, 1], rimSides: 5, podSides: 8 }, bootSides: 8, tubeSides: 8, loftSides: 10, capK: 2, capSides: 8, rebuildDonor: true,
+    helmet: { wTh: 5, oTh: 9, p: [2, 4, 2], rimEdge: [3, 1], rimSides: 5, podSides: 8 }, bootSides: 8, tubeSides: 8, loftSides: 10, capSides: 8, rebuildDonor: true,
     simpleHose: true,
   },
 };
@@ -58,10 +60,10 @@ const SUITS = {
 const SHAPE_CLASSES = {
   suit:  { size: 512, colour: [0.13, 0.135, 0.15], smooth: 89 },
   black: { size: 64, colour: [0.03, 0.03, 0.035], smooth: 89 },
-  trim:  { size: 64, colour: [0.16, 0.16, 0.17], smooth: 40 },
+  trim:  { size: 64, colour: [0.16, 0.16, 0.17], smooth: 89 },
   hose:  { size: 256, colour: [0.14, 0.14, 0.15], smooth: 89 },
   visor: { size: 64, colour: [0.02, 0.02, 0.025], smooth: 70 },
-  gear:  { size: 512, colour: [0.09, 0.09, 0.10], smooth: 45 },
+  gear:  { size: 512, colour: [0.09, 0.09, 0.10], smooth: 50 },
 };
 const FLAGS = { visor_sp: 38 };       // visor: chrome, fullbright, additive
 const picName = (cls) => `${cls}_sp.bmp`;
@@ -226,6 +228,31 @@ function helmet(sh, L, cfg) {
     );
   }
 
+  // the lining: the shell seen from inside, dark, everywhere but the window, so the glass shows the inside of
+  // the helmet behind the head and not the sky through it
+  const lt = [...steps(-H.TH, H.TH, 2), ...steps(H.TH, 2 * Math.PI - H.TH, 8), 2 * Math.PI - H.TH];
+  const lp = [...steps(0, H.P0, 1), ...steps(H.P0, H.P1, 2), ...steps(H.P1, 1, 1), 1].map((f) => f * phiMax);
+  const lr = R - 0.08;
+  for (let i = 0; i + 1 < lt.length; i++) for (let j = 0; j + 1 < lp.length; j++) {
+    if (i < 2 && j >= 1 && j < 3) continue;
+    const V = (ii, jj) => sh.black.V(at(lt[ii], lp[jj], lr), [32, 32], head);
+    // the faces look inwards: the point they face away from is outside the shell
+    const mid = at((lt[i] + lt[i + 1]) / 2, (lp[j] + lp[j + 1]) / 2, lr);
+    const away = add(C, mul(sub3(mid, C), 3));
+    if (j === 0) sh.black.tri(V(i, 0), V(i + 1, 1), V(i, 1), away);
+    else sh.black.quad(V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1), away);
+  }
+  // a plate across the bottom, inside the collar, facing down: from below, the neck does not show through
+  {
+    const n = cfg.collarN ?? 28, z = zCut - 0.2, rp = L.rr;
+    const hub = sh.black.V([C[0], C[1], z], [32, 32], head);
+    const above = [C[0], C[1], z + 2];
+    for (let k = 0; k < n; k++) {
+      const q = (kk) => sh.black.V([C[0] + rp * Math.cos((kk / n) * 2 * Math.PI), C[1] + rp * Math.sin((kk / n) * 2 * Math.PI), z], [32, 32], head);
+      sh.black.tri(hub, q(k), q(k + 1), above);
+    }
+  }
+
   // the ear pods: short drums along the line out from the centre, a bevel and a flat face on the outside
   const pods = [];
   for (const sgn of [-1, 1]) {
@@ -320,6 +347,21 @@ function cylinder(M, x, y, z0, z1, r, rect, bone, sides = tubeSides, dome = 0) {
   const hub = [rect.x + rect.w / 2, rect.y + rect.h / 2];
   for (const z of [z0, z1]) for (let k = 0; k < sides; k++) {
     M.tri(M.V([x, y, z + (z === z0 ? -dome : dome)], hub, part), M.V(at(k, z), [rect.x + 1, rect.y + 1], part), M.V(at(k + 1, z), [rect.x + 1, rect.y + 1], part), mid);
+  }
+}
+
+// A ball, for the inside of a knee or an elbow: when the joint bends and the two tubes part, it fills the gap.
+function ball(M, c, r, rect, bone, sides = tubeSides, bands = 4) {
+  const part = partOf(bone);
+  const V = (i, j) => {
+    const ph = (j / bands) * Math.PI, th = (i / sides) * 2 * Math.PI;
+    return M.V([c[0] + r * Math.sin(ph) * Math.cos(th), c[1] + r * Math.sin(ph) * Math.sin(th), c[2] + r * Math.cos(ph)],
+      [rect.x + (i / sides) * (rect.w - 1), rect.y + (j / bands) * (rect.h - 1)], part);
+  };
+  for (let i = 0; i < sides; i++) for (let j = 0; j < bands; j++) {
+    if (j === 0) M.tri(V(i, 0), V(i + 1, 1), V(i, 1), c);
+    else if (j === bands - 1) M.tri(V(i, j), V(i + 1, j), V(i, j + 1), c);
+    else M.quad(V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1), c);
   }
 }
 
@@ -501,7 +543,7 @@ function keepDonor(src, POSEv, cfg) {
   // the hands, the same triangles, in the black picture: a flat black at every point
   if (hands.length) {
     const black = K.indexed(flat(64, 64, SHAPE_CLASSES.black.colour), "black_sp.bmp");
-    const built = emit(hands, () => [0.5, 0.5], black, 40);
+    const built = emit(hands, () => [0.5, 0.5], black, 89);
     const at = K.readMdl(out).bodyparts[0].models[0].meshes.length;
     out = K.replaceMesh(K.addMesh(out, { bodypart: 0, model: 0 }), { bodypart: 0, model: 0, mesh: at }, built, black);
   }
@@ -581,6 +623,13 @@ function build(key) {
     const shoZ = origin(P, bones, "Bip01 SX Braccio superiore")[2];
     for (const lv of levels) if (lv.z > shoZ - 3) lv.b = Math.max(lv.b, shoY - 2.0);
   }
+  // the seat: rings narrowing under the lowest one, so the bottom of the torso is a dome, not a flat lid
+  const seat = levels[0];
+  levels.unshift(
+    { ...seat, z: seat.z - 3.0, a: seat.a * 0.3, b: seat.b * 0.32 },
+    { ...seat, z: seat.z - 2.4, a: seat.a * 0.68, b: seat.b * 0.7 },
+    { ...seat, z: seat.z - 1.3, a: seat.a * 0.9, b: seat.b * 0.92 },
+  );
   loft(sh.suit, levels, loftSides, suitCell(), "Bip01 Dorso2");
 
   // ---- the legs, arms and boots: a tube on each segment, on the bone that carries it
@@ -593,6 +642,7 @@ function build(key) {
     tubeOn(sh.suit, [[...ext(hip, knee, -0.08), rThigh], [...ext(hip, knee, 1.08), rThigh]], `Bip01 ${side} Coscia`, suitCell());
     tubeOn(sh.suit, [[...ext(knee, ankle, -0.08), rShin], [...ext(knee, ankle, 1.08), rShin]], `Bip01 ${side} Polpaccio`, suitCell());
     boot(sh.black, onBone(corners, `Bip01 ${side} Piede`), `Bip01 ${side} Piede`, cfg.bootSides ?? tubeSides);
+    ball(sh.trim, knee, Math.max(rThigh, rShin) - 0.1, FULL64, `Bip01 ${side} Polpaccio`, cfg.ballSides ?? tubeSides);
 
     const sho = origin(P, bones, `Bip01 ${side} Braccio superiore`), elb = origin(P, bones, `Bip01 ${side} Avambraccio`);
     const wri = origin(P, bones, `Bip01 ${side} Mano`);
@@ -616,15 +666,11 @@ function build(key) {
     const rCuff = Math.max(rLo, (girth.length ? pctile(girth, 0.85) : rLo) + 0.35);
     const cuffEnd = [0, 1, 2].map((k) => cuffC[k] + wu[k] * 0.6);
     tubeOn(sh.suit, [[...ext(elb, wri, -0.08), rLo], [...cuffEnd, rCuff]], `Bip01 ${side} Avambraccio`, suitCell());
+    ball(sh.trim, elb, Math.max(rUp, rLo) - 0.1, FULL64, `Bip01 ${side} Avambraccio`, cfg.ballSides ?? tubeSides);
     // a round shoulder over the arm's joint, and a yoke from the top of the back out to it, so the
     // torso's edge and the arm leave no gap at the top of the shoulder
     const sr = rUp + 0.3;
-    const capK = cfg.capK ?? 2;
-    const cap = Array.from({ length: 2 * capK + 1 }, (_, i) => i - capK).map((k) => {
-      const dz = (k / (capK + 0.5)) * sr, rad = Math.sqrt(Math.max(sr * sr - dz * dz, 0.09));
-      return { x: sho[0], y: sho[1], z: sho[2] + dz, a: rad, b: rad };
-    });
-    loft(sh.suit, cap, cfg.capSides ?? loftSides, suitCell(), `Bip01 ${side} Braccio superiore`);
+    ball(sh.trim, sho, sr, FULL64, `Bip01 ${side} Braccio superiore`, cfg.capSides ?? loftSides, 4);
     const backX = (top.mn[0] + top.mx[0]) / 2, yokeZ = top.mx[2] - 1.0;
     tubeOn(sh.suit, [[backX, sho[1] * 0.5, yokeZ - 0.5, 2.4], [sho[0], sho[1], sho[2] + 0.4, sr * 0.85]], "Bip01 Dorso3", suitCell());
     console.log(`  ${side} shoulder at (${r1(sho[0])}, ${r1(sho[1])}, ${r1(sho[2])}), cap radius ${r1(sr)}`);
@@ -714,7 +760,11 @@ function build(key) {
 
   const me = K.readMdl(out).bodyparts[0].models[0];
   console.log(`  submodel now ${me.numverts}/2048 vertices, ${me.numnorms}/2048 normals`);
-  if (me.numverts > 2048 || me.numnorms > 2048) throw new Error(`${cfg.name} is over a submodel's 2048`);
+  if (me.numverts > 2048 || me.numnorms > 2048) {
+    const texs = K.readMdl(out).textures;
+    for (const m of me.meshes) if (m.numtris) console.log(`    ${texs[m.skinref].name}: ${m.numtris} triangles, ${m.numnorms} normals`);
+    throw new Error(`${cfg.name} is over a submodel's 2048`);
+  }
 
   // paint: the cloth, the gear picture by its own rule (the pack, collar and buckles), and the visor
   const passes = [
