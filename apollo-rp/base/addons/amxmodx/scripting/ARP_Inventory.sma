@@ -207,7 +207,7 @@ new g_ZeroRes[INV_MAX_CELLS]
 new g_StackOf[INV_MAX_KINDS + 1]
 
 // the last values of the cvars the one second pass looks at
-new g_Quest[INV_MAX_KINDS + 1]                  // 1: inventory.ini marks the kind as a quest item
+new g_Quest[INV_MAX_KINDS + 1]                  // 1: inventory.ini marks the kind as a quest item, 2: as bound
 new g_QuestKind[MAX_PLAYERS + 1]                // a drop of this quest item, asked for once more before g_QuestUntil, destroys it
 new Float:g_QuestUntil[MAX_PLAYERS + 1]
 
@@ -1640,7 +1640,7 @@ stock inv_op_info(id,kind)
 	if(inv_quest(kind))
 	{
 		new text[96]
-		formatex(text,95,"Quest item. %s",desc)
+		formatex(text,95,inv_bound(kind) ? "Bound to you. %s" : "Quest item. %s",desc)
 		inv_send_desc(id,kind,text)
 	}
 	else if(gear_attach_words(gear_tile_attach(id,kind),name,32))
@@ -2217,7 +2217,7 @@ stock tr_op_offer(id,cell,n,idx)
 		return inv_deny(id,"That cell is empty.")
 
 	if(inv_quest(g_CK[id][cell]))
-		return inv_deny(id,"That is a quest item: it stays with you.")
+		return inv_deny(id,inv_bound(g_CK[id][cell]) ? "That is bound to you: it stays with you." : "That is a quest item: it stays with you.")
 
 	if(n < 1)
 		return inv_deny(id,"That is not a count.")
@@ -3548,7 +3548,7 @@ stock sr_take(s,cell,n)
 		return sr_deny(s,"He does not have that many.")
 
 	if(inv_quest(g_CK[t][cell]))
-		return sr_deny(s,"That is a quest item: it stays with him.")
+		return sr_deny(s,inv_bound(g_CK[t][cell]) ? "That is bound to him: it stays with him." : "That is a quest item: it stays with him.")
 
 	new kind = g_CK[t][cell],take = n
 	if(inv_slots())
@@ -4208,10 +4208,12 @@ stock bx_gun(const call[],id,kind,b)
 	callfunc_end()
 }
 
-// up to n of a cell go to the player, as many as he has room for; returns how many did
+// up to n of a cell go to the player, as many as he has room for; returns how many did. A bound item stays where it is
 stock bx_move(s,t,cell,n)
 {
 	new kind = g_CK[t][cell],take = min(n,g_CN[t][cell])
+	if(inv_bound(kind))
+		return 0
 	if(inv_slots())
 		take = min(take,inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()))
 
@@ -4318,7 +4320,7 @@ stock sr_put(s,cell,n)
 		return sr_deny(s,"That is not a number.")
 
 	if(inv_quest(g_CK[s][cell]))
-		return sr_deny(s,"That is a quest item: it stays with you.")
+		return sr_deny(s,inv_bound(g_CK[s][cell]) ? "That is bound to you: it stays with you." : "That is a quest item: it stays with you.")
 
 	new item[33],text[121],want = min(n,g_CN[s][cell])
 	ARP_GetItemName(g_CK[s][cell],item,32)
@@ -4416,6 +4418,8 @@ stock bx_take(s,t,cell,n)
 	ARP_GetItemName(g_CK[t][cell],item,32)
 
 	new kind = g_CK[t][cell],took = bx_move(s,t,cell,want)
+	if(took < 1 && inv_bound(kind))
+		return sr_deny(s,"That is bound to the one who bought it: nobody can take it.")
 	if(took < 1)
 		return sr_deny(s,inv_slots() && inv_room(g_CK[s],g_CN[s],g_Res[s],kind,inv_cap()) < 1 ? "Your inventory is full." : "You may not do that.")
 
@@ -4819,9 +4823,15 @@ public _ARP_BoxPut(plugin,params)
 //
 // An item that inventory.ini marks "quest" stays with its owner: not dropped, given, exchanged or taken in a search, and not left in his body. He can destroy it: a drop asks him to do
 // it again within ten seconds, and the second one destroys it.
+//
+// An item marked "bound" (Cloning Insurance) is a quest item that is never let go at all: a drop is refused and does not destroy it, and if one is ever in a
+// container or on the floor, nobody takes it out or picks it up.
 
 stock inv_quest(kind)
 	return kind > 0 && kind <= INV_MAX_KINDS && g_Quest[kind]
+
+stock inv_bound(kind)
+	return kind > 0 && kind <= INV_MAX_KINDS && g_Quest[kind] == 2
 
 // ARP_NPCs (callfunc): a salesman does not get it
 public H9_QuestItem(kind)
@@ -4837,7 +4847,18 @@ public EventItemGive(Name[],Data[],Len)
 	if(!inv_quest(Data[2]))
 		return PLUGIN_CONTINUE
 
-	inv_note(Data[0],1,"That is a quest item: it stays with you.")
+	inv_note(Data[0],1,inv_bound(Data[2]) ? "That is bound to you: it stays with you." : "That is a quest item: it stays with you.")
+
+	return PLUGIN_HANDLED
+}
+
+// Item_Pickup: the player, the item, the count. A bound item is nobody's to pick up
+public EventItemPickup(Name[],Data[],Len)
+{
+	if(!inv_bound(Data[1]))
+		return PLUGIN_CONTINUE
+
+	inv_note(Data[0],1,"That is bound to the one who bought it: nobody can pick it up.")
 
 	return PLUGIN_HANDLED
 }
@@ -4851,6 +4872,14 @@ public EventItemDrop(Name[],Data[],Len)
 
 	new item[33],text[121],Float:now = get_gametime()
 	ARP_GetItemName(kind,item,32)
+
+	if(inv_bound(kind))
+	{
+		formatex(text,120,"%s is bound to you: it cannot be dropped.",item)
+		inv_note(id,1,text)
+
+		return PLUGIN_HANDLED
+	}
 
 	if(g_QuestKind[id] != kind || now >= g_QuestUntil[id])
 	{
@@ -4966,6 +4995,7 @@ public ARP_Init()
 	ARP_RegisterEvent("Container_Use","EventContainerUse")
 	ARP_RegisterEvent("Item_Give","EventItemGive")
 	ARP_RegisterEvent("Item_Drop","EventItemDrop")
+	ARP_RegisterEvent("Item_Pickup","EventItemPickup")
 
 	inv_load_stacks()
 }
@@ -4986,7 +5016,7 @@ public plugin_init()
 	set_task(INV_TICK,"inv_tick",_,_,_,"b")
 }
 
-// configs\arp\inventory.ini (the map's own folder first): lines "item name|limit|icon|quest"; # or ; starts a comment. An item it does not name uses arp_h9_inv_stack.
+// configs\arp\inventory.ini (the map's own folder first): lines "item name|limit|icon|quest" (or "bound" in the place of quest); # or ; starts a comment. An item it does not name uses arp_h9_inv_stack.
 stock inv_load_stacks()
 {
 	for(new k;k <= INV_MAX_KINDS;k++)
@@ -5016,9 +5046,9 @@ stock inv_load_stacks()
 		trim(quest)
 
 		new kind = inv_find_kind(name)
-		if(kind && equali(quest,"quest"))
+		if(kind && (equali(quest,"quest") || equali(quest,"bound")))
 		{
-			g_Quest[kind] = 1
+			g_Quest[kind] = equali(quest,"bound") ? 2 : 1
 			quests++
 
 			// the limit may be left out of such a line

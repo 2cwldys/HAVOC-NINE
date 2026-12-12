@@ -181,8 +181,11 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_stuck","0"},
 	{"arp_h9_sit","0"},
 	{"arp_h9_mech","0"},
+	{"arp_h9_cloning","0"},
 	// the rest only shape an addition whose switch is above
 	{"arp_h9_central_debug",H9OFF_DETAIL},
+	{"arp_h9_cloning_price",H9OFF_DETAIL},
+	{"arp_h9_cloning_spot",H9OFF_DETAIL},
 	{"arp_h9_combatlog_bank",H9OFF_DETAIL},
 	{"arp_h9_combatlog_skills",H9OFF_DETAIL},
 	{"arp_h9_hunters_all",H9OFF_DETAIL},

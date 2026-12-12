@@ -1156,7 +1156,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Central
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 11 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 13 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1169,6 +1169,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_central_notice` | `0` | A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. |
 | `arp_h9_central_unsafe_notice` | `0` | When a character's last session ended unsafely (his game crashed or timed out, or he quit without the logout countdown), he is told once as it comes into play: a banner after the "connected" one, and a chat line. |
 | `arp_h9_ck_notice` | `0` | With permanent death on (tools\central_debug, The dead): everybody in the server reads in red at the top of the screen whose character is dead for good and who or what killed it, and hears a short sound (sound\h9\ck\toll.wav). |
+| `arp_h9_cloning` | `0` | Cloning Insurance (ARP_Items, ARP_NPCs, ARP_H9Central; docs\ARP_CENTRAL.txt, Cloning Insurance). |
+| `arp_h9_cloning_spot` | (empty) | Where a character it saved comes back: "&lt;map&gt; &lt;x&gt; &lt;y&gt; &lt;z&gt; [&lt;yaw&gt;]", the place of a standing player on that map. |
 | `arp_h9_opendoor` | `0` | 1: arp_opendoor (typed in the console, or bound to a key) opens or shuts the door one looks at, locked or not. |
 | `arp_h9_webnote` | `0` | A player of the browser game is told once, when his character is in play, that roleplay and adventure are made for the full game (havoc9.org/downloads) and that the other modes play in the browser. |
 
@@ -1645,12 +1647,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_NPCs
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 18 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 19 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_ammofill_cost` | `50` | How much it costs to refill ammo at the gun shop |
 | `arp_h9_bank_window` | `0` | 1 live, at each use |
+| `arp_h9_cloning_price` | `250000` | What it costs at every salesman who sells it, in credits. |
 | `arp_h9_enlist` | `0` | 30 live, at each use |
 | `arp_h9_enlist_kit` | `GLOCK-20C;armor_leather#0;10mm Auto Ammo:3;First Aid Kit:3` | What is in it: items by their names, ";" between them, ":" and a number for more than one. |
 | `arp_h9_market` | `0` | 1 live, within 5 seconds |

@@ -384,6 +384,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
     Alexandria -- Midgar, off the arrival hall (floor -2360)
     Midgar Lab Medical Officer       doctor   ins_medic_fem                -744 -548 -2324   315      Midgar lab chamber, west end
+    Medical Division Cloning Officer doctor   RepuHeavyM                   -624 -696 -2324   270      outside the Midgar lab gate, left of its console, back to the gate (Cloning Insurance)
 
     Alexandria -- the lower level (floor -3384)
     ATM Terminal                     atm      Invisible                    -1953 800 -3348   0        before the ATM machine on the west wall (invisible; the machine is solid through propclip.ini)

@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "5d4f4873c4e8a7b5f9ddde74a63e5d096ba728a002dab3b174ba95b785d7db4d",
+      "sha256": "c65f06fde47d8f27ac9d8e05428af52f16c2a0b392d01222ea4d2c831fac9a70",
       "note": "build 1.73"
     },
     {
@@ -77,25 +77,25 @@
     {
       "kind": "amxx",
       "file": "ARP_HungerMod.amxx",
-      "sha256": "3e955a640e38410377ef6188765096572a098f6f89bec23d356a5fec7093cfb9",
+      "sha256": "66ae5cea1b7af760807e75be8059d42430c23f2a8c43ae4b0f072ff6bb8770f6",
       "note": "build 1.73"
     },
     {
       "kind": "amxx",
       "file": "ARP_Items.amxx",
-      "sha256": "8d86a5f33b79d440f4954d09f08fd8c094e446bfdde63b3e4097c70b006ae9bf",
+      "sha256": "6009c81d143caed2b7fea2dd9d9a7633ff920aed52ce0c91f7c072f385ba761a",
       "note": "build 1.73"
     },
     {
       "kind": "amxx",
       "file": "ARP_JailMod.amxx",
-      "sha256": "5c71d0fae99cdb667399505ced99a6a7f3ae0c9875303346a17526f4efdb0962",
+      "sha256": "68c0fe51f7e0e14cb9b82b584ecd5d0b8700897b79e1439a7a2dd643d420d52f",
       "note": "build 1.73"
     },
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "1068fa058de35b2f7f4567ccf0798697070171e342a900d3f345308c2e3a09e2",
+      "sha256": "732c7e353900f1cbe28df82eeb29ac8865470d102475b4379bb14297525ba7e1",
       "note": "build 1.73"
     },
     {
@@ -113,13 +113,13 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "92f84368d1e444dcf82d43f282b4a40412a34a8d58a9b970540055c5b80db2ae",
+      "sha256": "5d62ac6b2b518f93aa020bfd9127146f347ba38e7526e15d88c80b57ced88418",
       "note": "build 1.73"
     },
     {
       "kind": "amxx",
       "file": "ARP_Zones.amxx",
-      "sha256": "113e14b7aae7ec5b5b518f60703102fb3eac15c7f3a085bde69740c4ff961106",
+      "sha256": "ce464de51bab0f521bf5e48c0a24aa3ec52dbcf59c2b127fd769406052b48148",
       "note": "build 1.73"
     },
     {

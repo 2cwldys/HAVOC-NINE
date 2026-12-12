@@ -40,6 +40,8 @@
  *   - Permanent death, when the central database has it on (its setting ck; arp_h9_central_ck shows it here): a character that dies, for any reason and on
  *     any map, is sent with what its body did not take, and buried there. Its player is at the character screen again. Its homes on this server go back on
  *     sale; those of characters that died elsewhere when this server next asks (Graves). Its ship is its crew's to claim (ARP_H9Ships).
+ *     Cloning Insurance (arp_h9_cloning; ARP_Items makes the item, a doctor sells it, ARP_NPCs): a character that holds one is not buried. The death uses it up,
+ *     and he comes back as from any death; arp_h9_cloning_spot names a place on a map where he comes back instead (empty: TS's own spawn).
  *
  * Where a character left a map (arp_h9_logoff_spot, ARP_H9Gate) is kept in its data as "spot:<map>": "<SHA-256 of the map's file> x y z yaw time", read from
  * ARP_H9Gate at each save (H9Gate_Spot; taken out when it has no place there, left as it is when ARP_H9Gate does not keep places) and handed to it as the
@@ -97,6 +99,11 @@ new Float:g_ckByAt[MAXPL]          // and when it said so
 new const CK_SOUND[] = "h9/ck/toll.wav"
 new bool:g_ckSound
 new p_ckNote
+new p_clone, p_cloneSpot           // arp_h9_cloning, arp_h9_cloning_spot
+new bool:g_cloned[MAXPL]           // Cloning Insurance has just saved him: his next spawn is the clone's
+new Float:g_clonedAt[MAXPL]        // when it did
+new const CLONE_ITEM[] = "Cloning Insurance"
+#define CLONE_TASK 48600
 new p_door                         // arp_h9_opendoor: arp_opendoor works
 new bool:g_use            // this map uses the central database (arp_h9_central)
 new bool:g_useSaid
@@ -216,6 +223,9 @@ public plugin_init()
 	p_ckNote = register_cvar("arp_h9_ck_notice", "0")
 	set_pcvar_num(p_ck, 0)
 	register_event("DeathMsg", "EventDeath", "a")
+	p_clone = register_cvar("arp_h9_cloning", "0")
+	p_cloneSpot = register_cvar("arp_h9_cloning_spot", "")
+	register_event("ResetHUD", "EventSpawn", "be")
 	set_task(40.0, "Graves")
 	set_task(1800.0, "Graves", 0, _, _, "b")
 	register_menucmd(register_menuid("ARP_H9Central_Screen"), 1023, "ScreenPick")
@@ -348,7 +358,12 @@ public ARP_Event(name[], data[], len)
 public client_disconnected(id)
 {
 	if (id >= 1 && id < MAXPL)
+	{
 		g_realName[id][0] = 0
+		g_cloned[id] = false
+		g_clonedAt[id] = 0.0
+		remove_task(id + CLONE_TASK)
+	}
 	// the last save and the release go out from Player_Save (ARP saves on disconnect); what is left is forgotten here
 	if (id < MAXPL && g_state[id] != ST_LOADED)
 		g_state[id] = ST_NONE
@@ -846,6 +861,8 @@ public EventDeath()
 		tell(id, "You are a central admin: your character does not die for good.")
 		return
 	}
+	if (clone_use(id))
+		return
 	g_dead[id] = true
 	ck_how(id, read_data(1), g_ckHow[id], charsmax(g_ckHow[]))
 	log_amx("[arp_h9_central] %s (%s) is dead for good: %s", g_charName[id], g_member[id], g_ckHow[id])
@@ -932,9 +949,80 @@ public Bury(id)
 	commit(id, false)
 }
 
-// ARP_Core: whether permanent death passes this player by. The database decides it again for itself
+// ARP_Core: whether permanent death passes this player by (a central admin, or Cloning Insurance). The database decides it again for itself
 public H9Central_Spared(id)
-	return id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && g_adminBits[id] ? 1 : 0
+	return id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && (g_adminBits[id] || clone_covered(id)) ? 1 : 0
+
+// ---- cloning insurance (arp_h9_cloning) ------------------------------------------------------------------------------------
+
+// The item, while arp_h9_cloning is on and this map has it; 0: none
+clone_item()
+{
+	if (!get_pcvar_num(p_clone))
+		return 0
+	new found[1], name[sizeof CLONE_ITEM]
+	copy(name, charsmax(name), CLONE_ITEM)
+	return ARP_FindItemId(name, found, 1) > 0 ? found[0] : 0
+}
+
+// He holds a policy, or one has saved him in this very death (a plugin that asks H9Central_Spared may hear of the death after this one)
+bool:clone_covered(id)
+{
+	if (g_clonedAt[id] > 0.0 && g_clonedAt[id] == get_gametime())
+		return true
+	new item = clone_item()
+	return item && ARP_GetUserItemNum(id, item) > 0
+}
+
+// In EventDeath: a policy he holds is used up, and his character lives on. false: he has none
+bool:clone_use(id)
+{
+	new item = clone_item()
+	new have = item ? ARP_GetUserItemNum(id, item) : 0
+	if (have < 1)
+		return false
+	ARP_SetUserItemNum(id, item, have - 1)
+	g_cloned[id] = true
+	g_clonedAt[id] = get_gametime()
+	new how[96]
+	ck_how(id, read_data(1), how, charsmax(how))
+	log_amx("[arp_h9_central] %s (%s) died (%s): Cloning Insurance used up, not buried", g_charName[id], g_member[id], how)
+	tell(id, "%s is dead, but the Cloning Insurance pays out: you come back. The policy is used up.", g_charName[id])
+	return true
+}
+
+// The spawn after a death the policy covered: arp_h9_cloning_spot "<map> <x> <y> <z> [<yaw>]" puts him there on that map. Empty, or another map: where TS put him
+public EventSpawn(id)
+{
+	if (id < 1 || id >= MAXPL || !g_cloned[id])
+		return
+	g_cloned[id] = false
+	set_task(0.1, "CloneSpot", id + CLONE_TASK)
+}
+
+public CloneSpot(task)
+{
+	new id = task - CLONE_TASK
+	if (!is_user_alive(id))
+		return
+	new spot[96], map[64], at[4][16]
+	get_pcvar_string(p_cloneSpot, spot, charsmax(spot))
+	parse(spot, map, charsmax(map), at[0], 15, at[1], 15, at[2], 15, at[3], 15)
+	if (!map[0] || !at[2][0] || !equali(map, g_map))
+		return
+	new Float:o[3], Float:a[3]
+	for (new i = 0; i < 3; i++)
+		o[i] = str_to_float(at[i])
+	set_pev(id, pev_velocity, Float:{0.0, 0.0, 0.0})
+	engfunc(EngFunc_SetOrigin, id, o)
+	if (at[3][0])
+	{
+		a[1] = str_to_float(at[3])
+		set_pev(id, pev_angles, a)
+		set_pev(id, pev_v_angle, a)
+		set_pev(id, pev_fixangle, 1)
+	}
+}
 
 // The database has buried the character of this player
 buried(id)
@@ -3065,6 +3153,7 @@ unload(id)
 {
 	if (!g_keepName)
 		name_back(id)
+	g_cloned[id] = false
 	g_want[id] = 0
 	g_sent[id] = 0
 	g_plan[id] = false

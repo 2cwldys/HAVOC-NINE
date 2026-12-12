@@ -259,7 +259,7 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
 7. WHERE THINGS ARE
 -------------------
 
-  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 130
+  apollo-rp\ORIGIN.txt        what H9 changed, items 1 to 131
   reTS\cl_dll\h9_arphud.cpp   the client's panels for the HUD (client.dll.patch, 30)
   apollo-rp\ARP_IDS.txt       the account key: design, migration, limits, going back
   apollo-rp\H9.patch, H9-arpbotjobs.patch, H9-menus.patch, H9-arpfix.patch, H9-arpcontent.patch, H9-arphud.patch, H9-arpaudit.patch, H9-arpevents.patch, H9-arpjobs.patch,
@@ -453,6 +453,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     money taken in a search (37)                     arp_h9_search_money (1); a game that   items only, as the search was
                                                      says _h9vgui 9
     Cuffs, Tape and Rope as items (38)               arp_h9_restraints (1), arp_h9_rope_length (150)   stock: none of them exists (the shops' lines say BAD ITEM ID)
+    Cloning Insurance, the item that spares one      arp_h9_cloning (1), arp_h9_cloning_price stock: no such item; the doctor's sell line names no item
+    permanent death (docs\ARP_CENTRAL.txt)           (250000), arp_h9_cloning_spot ("")
     the handcuff symbol over a cuffed head (39)      arp_h9_cuffsprite (1)                  none
     [ARP] chat lines as popups that fade (40)        arp_h9_toast (1; 2 both, 0 chat)       chat only, as stock
     the context menu of the use key on a player     arp_h9_ctxmenu (1; the plugin's own    0: the use key does what it did (the exchange of goods, the search of a
@@ -669,7 +671,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Salesmen: arp_h9_salesmen, arp_h9_salesmen_models, arp_h9_salesmen_respawn.
     Adventure: arp_h9_adventure, arp_h9_adventure_guns, arp_h9_adventure_teams.
     Talking: arp_h9_ooc_cooldown (5 in arp.cfg: seconds between two OOC messages of one player).
-    Central: arp_h9_central_grace, arp_h9_central_leavetime, arp_h9_central_names, arp_h9_central_notice, arp_h9_central_unsafe_notice, arp_h9_webnote, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor.
+    Central: arp_h9_central_grace, arp_h9_central_leavetime, arp_h9_central_names, arp_h9_central_notice, arp_h9_central_unsafe_notice, arp_h9_webnote, arp_h9_ck_notice, arp_h9_combatlog_bank, arp_h9_combatlog_skills, arp_h9_opendoor,
+                 arp_h9_cloning_price, arp_h9_cloning_spot.
     Bodies: arp_h9_botloot, arp_h9_botloot_chance, arp_h9_botloot_items, arp_h9_botloot_max, arp_h9_botloot_min, arp_h9_deathloot, arp_h9_deathloot_time.
     Containers: arp_h9_boxglow, arp_h9_trash_empty, arp_h9_trash_refill.
     Needs: arp_h9_fountain_drink, arp_h9_fountain_pause, arp_h9_starve_damage, arp_h9_starve_every, arp_h9_starve_noise_max, arp_h9_starve_noise_min.

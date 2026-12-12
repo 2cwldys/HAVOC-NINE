@@ -210,6 +210,8 @@ new p_MktMax
 new p_MktEvery
 new p_MktTrade
 new p_MktFixed
+new p_ClonePrice
+new g_CloneItem               // H9: Cloning Insurance (ARP_Items, arp_h9_cloning); 0: this map has no such item
 // the player's open menu: he came by the first menu with Buy and Sell; it is a doctor's; the prices of the list he sees; what he is selling
 new bool:g_Front[MAX_PLAYERS + 1]
 new g_PayRow[MAX_PLAYERS + 1]                    // what a Black Market dealer asks to pay off his bounties; 0 when the shop shows no such row
@@ -293,6 +295,8 @@ public plugin_init()
 	p_MktEvery = register_cvar("arp_h9_market_every","600")
 	p_MktTrade = register_cvar("arp_h9_market_trade","1")
 	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking")
+	// what Cloning Insurance costs at every salesman whose npcs.ini block sells it: the number of his sell line is not used, and the market does not move it
+	p_ClonePrice = register_cvar("arp_h9_cloning_price","250000")
 	p_Move = register_cvar("arp_h9_npcmove","0")
 	// msscript's living salesmen (its salesmen.cpp reads these): 1 and every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks
 	// as a body of msscript's that keeps to his shop, can be killed, and is back after arp_h9_salesmen_respawn seconds (a fifth more or less), at times wearing
@@ -354,6 +358,9 @@ public ARP_Init()
 
 	new FileName[128],ConfigsDir[64],Model[64],Float:Angle,Float:Origin[3],Cache[3][12],Type,Sell[64],Name[33],Temp[64],Zone,Property[64]
 	
+	new Clone[1]
+	g_CloneItem = ARP_FindItemId("Cloning Insurance",Clone,1) > 0 ? Clone[0] : 0
+
 	new File = ARP_FileOpen("npcs.ini","r"),Buffer[128]
 	if(!File)
 		return
@@ -702,7 +709,7 @@ public EdekaMenuHandle(id,Menu,Item)
 	if(!g_RobProfile[g_CurNpc[id]][0] || g_Front[id]) Item++
 
 	// the Writ of Cassus Belli is not for everybody
-	if(RecruitWrit("H9Writ_Refused",id,g_Selling[g_CurNpc[id]][Item][ITEMID]) == 1)
+	if(RecruitWrit("H9Writ_Refused",id,g_Selling[g_CurNpc[id]][Item][ITEMID]) == 1 || clone_refused(id,g_Selling[g_CurNpc[id]][Item][ITEMID]))
 		return
 
 	new Cost = mkt_price(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],g_Selling[g_CurNpc[id]][Item][COST])
@@ -1085,6 +1092,9 @@ public DoctorMenuHandle(id,Menu,Item)
 		Doctor(id,g_CurNpcId[id])
 		return
 	}
+
+	if(clone_refused(id,g_Selling[g_CurNpc[id]][Item][ITEMID]))
+		return
 
 	if(Cash < Cost)
 	{
@@ -2580,6 +2590,8 @@ bool:mkt_fixed(Item)
 	new Words[192],Word[40],Name[33]
 	if(Item < 1)
 		return false
+	if(Item == g_CloneItem)
+		return true
 	get_pcvar_string(p_MktFixed,Words,191)
 	ARP_GetItemName(Item,Name,32)
 	while(Words[0])
@@ -2613,7 +2625,24 @@ Float:mkt_level(Npc,Item)
 }
 
 mkt_price(Npc,Item,Normal)
+{
+	// H9: Cloning Insurance costs arp_h9_cloning_price wherever it is sold
+	if(Item > 0 && Item == g_CloneItem && Normal > 0)
+		return max(1,get_pcvar_num(p_ClonePrice))
+
 	return Normal > 0 ? max(1,floatround(Normal * mkt_level(Npc,Item))) : Normal
+}
+
+// H9: Cloning Insurance covers one life: a character holds one policy at most
+bool:clone_refused(id,Item)
+{
+	if(!Item || Item != g_CloneItem || ARP_GetUserItemNum(id,Item) < 1)
+		return false
+
+	client_print(id,print_chat,"[ARP] You already hold a Cloning Insurance policy. One covers one life: it is used up when it brings you back.")
+
+	return true
+}
 
 // a menu line's end, behind the price
 mkt_mark(Npc,Item,Mark[],Len)

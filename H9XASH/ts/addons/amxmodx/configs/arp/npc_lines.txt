@@ -140,6 +140,22 @@ idle = Cough, fever, green spots. It is the water, I keep telling them.
 idle = The Republic sends forms. I asked for bandages.
 idle = Wash your hands. It is the cheapest medicine we have.
 
+[name Cloning Officer]
+greet = Medical Division, cloning office. You want to live twice? Everybody does.
+greet = Step closer, citizen. Your next life is for sale, one at a time.
+greet = Death is final in this hive. Unless you have signed with us.
+sale = Signed and sealed. When you fall, the vats bring you back. Once.
+sale = Your sample is on file. Try not to need it this week.
+sale = One policy, one life. Do not lose the receipt. You cannot, anyway.
+poor = A second life costs more than that. Come back richer, or be careful.
+poor = The vats do not run on promises, citizen.
+full = Your bag is full. Make room, the policy needs a place on you.
+bye = Stay alive. It is cheaper.
+bye = We will meet again, one way or the other.
+idle = The vats ran all night. Somebody had a bad day on the lower levels.
+idle = A clone remembers everything but the moment he died. Be glad of that.
+idle = The Republic pays for nothing here. The dead pay in advance.
+
 [trade recruiter]
 greet = You look strong enough. Want to serve?
 greet = Looking for a cause? You have found one.

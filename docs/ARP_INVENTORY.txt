@@ -580,6 +580,8 @@ server that stops does not give him back what others took. There is room for 64 
 QUEST ITEMS. A line of configs\arp\inventory.ini with the word quest in its fourth field (Package|||quest) makes the item one. It stays with its owner: he cannot drop, give or exchange it, nobody takes
 it from him in a search, and it is not left in his body. He can destroy it: a drop asks him to do it again within ten seconds, and the second drop destroys it for good (logged). Its description
 in the window starts with "Quest item.".
+BOUND ITEMS. The word bound in that field (Cloning Insurance|1||bound, the shipped line) makes a quest item that is never let go: a drop is refused and destroys nothing,
+and if one is ever in a container or on the floor, nobody takes it out or picks it up (stock bx_move; the event Item_Pickup). Its description starts with "Bound to you.".
 
 FOR OTHER PLUGINS. A container is an entity of the class arp_h9_box; ARP_Core fires the event Container_Use (the player, the entity) when the use key is pressed within 90 units while he looks toward it
 (a handler that returns non-zero took it), and the forward ARP_InvOnDeath (the player) before the wallet is emptied.
