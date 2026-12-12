@@ -189,6 +189,36 @@ idle = Another freighter overdue. They will call it weather.
 idle = Keep the landing pads clear, please. The last one was hard to clean.
 idle = The Republic checks every crate. Almost every crate.
 
+[name Dock Master]
+greet = Dock control. Bay number, ship name, and make it quick.
+greet = You want a berth, fuel, or the shuttle back out? One at a time.
+greet = Papers. No, the real ones.
+greet = The bays are full of rust and promises. Which one is yours?
+sale = Logged. Your bay is yours until the next inspection.
+sale = Tanks filled. Do not light anything until you are past the gate.
+sale = Cleared. Keep to your lane on the way out.
+poor = Docking fees are paid up front. No credit on the pads.
+bye = Watch the landing lights. They lie.
+bye = Clear skies. Mind the crane on the north pad.
+idle = Bay three is leaking coolant again. Nobody step in it.
+idle = Another freighter late. The Republic will call it weather.
+idle = If the siren goes, it is not a drill. It is never a drill.
+
+[name Ship Salesman]
+greet = Ah, a pilot. Or someone about to become one. Come, look.
+greet = Every hull on my list has flown at least once. Most of them landed.
+greet = You look like someone who needs to leave this city in a hurry. I can help.
+greet = Freighters, shuttles, the odd gunboat. Cash only, no trade-ins.
+sale = She is yours. Treat her better than her last owner did.
+sale = Signed and sealed. The Dock Master will find you a bay.
+sale = A fine ship. I would fly her myself, if I flew.
+poor = That buys you a seat, not a ship. Come back with more.
+bye = Come back when you outgrow her.
+bye = Fly safe. Repairs are not covered.
+idle = Low mileage, one careful pilot. Well, one pilot.
+idle = That one over there? Never mind the scorch marks.
+idle = Ships are the only way off this rock that does not end in a cell.
+
 [trade fuel]
 greet = Fuel port ready. No open flames.
 sale = Fuel transferred.
