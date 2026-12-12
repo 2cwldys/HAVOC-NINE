@@ -4,6 +4,7 @@
 #include <fakemeta>
 #include <engine>
 #include <ApolloRP_H9Wanted>
+#include <ApolloRP_Zone>
 
 #define MAX_PROFILES 20
 #define MAX_STEPS 30
@@ -77,8 +78,16 @@ new g_File[] = "rob.ini"
 new g_Alarm[MAX_PROFILES][64]	//Keep this parallel with g_RobSteps
 new g_AlarmsCtr
 
-public plugin_init()	
+new p_H9Open,p_H9Stars
+
+public plugin_init()
+{
 	register_event("DeathMsg","EventDeathMsg","a")
+	// H9: arp_h9_rob_open 1: in a town a faction holds (ARP_Siege) its own members may not rob and anyone else may, whatever his access letters, with no police or
+	// members in the server: the robber is wanted with arp_h9_rob_stars stars at once, and every player is told which place is robbed and where. 0 is stock Apollo RP.
+	p_H9Open = register_cvar("arp_h9_rob_open","0")
+	p_H9Stars = register_cvar("arp_h9_rob_stars","5")
+}
 
 public ARP_Error(const Reason[])
 	pause("d")
@@ -421,7 +430,17 @@ public ARP_Event(Name[],Data[],Len)
 		return PLUGIN_CONTINUE
 	}
 	
-	if(g_RobProfile[g_RobCurProfile][FLAGS][0] & ARP_GetUserAccess(Data[0]))
+	// H9: the town's law first (arp_h9_town_law): its own members are refused there; with arp_h9_rob_open nobody need be in the server
+	new bool:Open = get_pcvar_num(p_H9Open) != 0
+	new Law = h9_wanted_call("H9Law_Rob",id,Open ? 0 : g_RobProfile[g_RobCurProfile][MINCOPS][0],0,-1,-1)
+	if(!Law)
+	{
+		g_RobCurProfile = 0
+
+		return PLUGIN_CONTINUE
+	}
+
+	if(!(Open && Law > 0) && (g_RobProfile[g_RobCurProfile][FLAGS][0] & ARP_GetUserAccess(Data[0])))
 	{
 		g_RobCurProfile = 0
 		client_print(Data[0],print_chat,"[ARP] You are not allowed to rob this place.")
@@ -437,16 +456,7 @@ public ARP_Event(Name[],Data[],Len)
 		return PLUGIN_CONTINUE
 	}
 	
-	// H9: in a town a faction holds its members are counted in place of the police (arp_h9_town_law); who is refused there has been told why
-	new Law = h9_wanted_call("H9Law_Rob",id,g_RobProfile[g_RobCurProfile][MINCOPS][0],0,-1,-1)
-	if(!Law)
-	{
-		g_RobCurProfile = 0
-
-		return PLUGIN_CONTINUE
-	}
-
-	if(Law < 0 && ARP_CopNum() < g_RobProfile[g_RobCurProfile][MINCOPS][0])
+	if(!Open && Law < 0 && ARP_CopNum() < g_RobProfile[g_RobCurProfile][MINCOPS][0])
 	{
 		g_RobCurProfile = 0
 		client_print(Data[0],print_chat,"[ARP] There are not enough cops in the server to rob this place.")
@@ -459,7 +469,9 @@ public ARP_Event(Name[],Data[],Len)
 	get_user_authid(id,Authid,35)
 	
 	ARP_Log("Rob: ^"%s<%d><%s><>^" begins robbing the %s",Name,get_user_userid(id),Authid,g_RobProfile[g_RobCurProfile][NAME])
-	h9_crime_town(id,0,H9_CRIME_ROB)
+	// H9: arp_h9_rob_open: the town's holder wants him with arp_h9_rob_stars stars at least; else (or when he has more already) the crime of a robbery
+	if(!Open || !h9_crime_stars(id,clamp(get_pcvar_num(p_H9Stars),1,5)))
+		h9_crime_town(id,0,H9_CRIME_ROB)
 	
 	new Message[128]
 	copy(Message,127,g_RobProfile[g_RobCurProfile][START])
@@ -467,6 +479,13 @@ public ARP_Event(Name[],Data[],Len)
 	replace_all(Message,127,"#name#",Name)
 	
 	client_print(0,print_chat,"[ARP] %s",Message)
+	// H9: which place is robbed and where, as a popup on an H9 game (a line that starts with [ARP])
+	if(Open)
+	{
+		new Zone[64]
+		ARP_GetUserZone(id,Zone,63)
+		client_print(0,print_chat,"[ARP] Robbery: %s%s%s is being robbed!",g_RobProfile[g_RobCurProfile][NAME],Zone[0] ? " in " : "",Zone)
+	}
 	
 	g_RobCurStep = 0
 	g_RobTimeElapsed = 0

@@ -50,7 +50,16 @@ native ARP_AddHudItem(id,channel,refresh,const item[],{Float,Sql,Result,_}:...)
 #define HUDK_MECH_HEAD      20   // the mech's name: "Mech (Republic)"
 #define HUDK_MECH_BAR       21   // "<label>: <value> / <full>" ("Health: 640 / 800"): a bar filled by value / full
 
-// ARP_AddHudItem for a line of a given kind (HUDK_EXTRA to HUDK_NEED, the HUDK_WANTED ones and the HUDK_MECH ones; any other is HUDK_EXTRA)
+// H9: the air of the player's space suit on an airless map, in the second HUD (HUD_SEC; ARP_Uniforms). An H9 game draws them as a panel of their own, "OXYGEN"
+// (cl_h9_arphud_oxygen), which the player can roll up or close as any HUD panel; any other shows the text
+#define HUDK_OXYGEN_HEAD    22   // what he wears: "Space suit" or "No space suit"
+#define HUDK_OXYGEN_BAR     23   // "<label>: <value> / <full>" ("Air: 73 / 100"): a bar filled by value / full
+
+// H9: the heading of a smaller plaque (the notice HUD, as HUDK_PLAQUE): a monster or another NPC of msscript's that has no plaque of its own kind.
+// Its rows are the plaque's kinds. Sent by the core alone
+#define HUDK_PLAQUE_SMALL   24
+
+// ARP_AddHudItem for a line of a given kind (HUDK_EXTRA to HUDK_NEED, the HUDK_WANTED, HUDK_MECH and HUDK_OXYGEN ones; any other is HUDK_EXTRA)
 native ARP_AddHudItemKind(id,channel,refresh,kind,const item[],{Float,Sql,Result,_}:...)
 
 // A need's line for the second HUD (HUD_SEC, at the top right in the stock arp.cfg). An H9 player's game draws the needs of a HUD as a panel

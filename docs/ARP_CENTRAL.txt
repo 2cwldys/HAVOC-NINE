@@ -118,7 +118,7 @@ What a player sees:
   - The character screen of the adventure plugin, on roleplay and adventure maps alike,
     with the characters of the central database. A server without that plugin has a
     text menu instead.
-  - ts_character (or /characters) opens it again. Picking another character saves the
+  - ts_character (or /characters, or "Character select" in the M menu) opens it again. Picking another character saves the
     one in play and lets it go first.
   - Each character's figure there wears the player model it wore in the world when it was last
     saved: its faction's model, a uniform, custom clothing, a player-made faction's model, or the
@@ -131,7 +131,14 @@ What a player sees:
     out there (arp_h9_logoff_spot; ARP_H9Gate). Places on other maps older than 7 days are
     taken out at a save. With arp_h9_autospawn 1 the player is brought into play as soon as
     the character he picks, or had in play, is loaded: no Fire to press.
-  - A name and a gender are chosen when a character is made, and the gender stays.
+  - A name and a gender are chosen when a character is made, and the gender stays. With the
+    gender comes its base look, one of four figures on the screen: a man as proletarian_healthy
+    (the first) or proletarian, a woman as prole_fem (the first) or prole_bfem (blonde). It is
+    the character's plain look wherever one is used: the model it comes into play in, which
+    Apollo RP then keeps as the player's own (a uniform taken off gives it back). The adventure
+    plugin keeps it with the character (its quest H9BASE), and each save with an adventure part
+    writes it into the data as "base" (0 or 1). A character made before the choice has none,
+    and wears the first look of its gender, as before.
 
 What a map does not know stays in the database as it is: an item it does not have, a job
 it does not offer (the player is Unemployed there), and the guns, uniform, bounties,

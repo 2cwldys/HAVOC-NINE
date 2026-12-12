@@ -30,6 +30,10 @@ public EventHUDRender( const name[], const data[], len )
 	if ( !is_user_alive( id ) || !ARP_PlayerReady( id ) || ARP_SqlHandle() == Empty_Handle || data[1] != HUD_PRIM )
 		return
 	
+	// H9: an adventure map (arp_h9_adventure_on, ARP_Core) has no towns: its panel shows no location
+	if ( get_cvar_num( "arp_h9_adventure_on" ) > 0 )
+		return
+	
 	ARP_AddHudItem( id, HUD_PRIM, 0, "Location: %s", gZone[id][0] ? gZone[id] : "Unknown" )
 }
 

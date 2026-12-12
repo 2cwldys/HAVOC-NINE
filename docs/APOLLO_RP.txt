@@ -108,6 +108,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
       MINISTER, AUTHORISED PERSONNEL, or KEYHOLDERS for a property that names no letter. With a price the hint "Say /buy to purchase" ends it. A door of no property says nothing.
     - AN NPC. Its name is the heading, then ROLE (SHOP, BANK, DOCTOR, GUN SHOP or ATM, from the handler its plugin gave it) and the hint "Press use (default e) to use". An NPC is not a property: it shows no owner
       and no affiliation, whether or not its npcs.ini block has a property line (that line only says which property a shop's sales add their profit to: section 11).
+    - A MONSTER OF MSSCRIPT'S (a mutant, a beast, any other of its NPCs that is not a salesman, a talker, a citizen or a soldier, all of which have their own plaque):
+      a SMALLER plaque (HUDK_PLAQUE_SMALL heading, 0.7 of a plaque and a font one step smaller): its name (Toxic Mutant), HEALTH of its most, and STANCE: HOSTILE in red
+      for an enemy of players, FRIENDLY as a badge for the rest. The game without panels gets "<name>" and its health as text.
     - A PLAYER (arp_hover_message, 1). His name, JOB (his rank) when he has one, and AFFILIATION from the access letters of his job: MIDDLE SEA REPUBLIC for a job with the police letter, the medical letter or g (a Cadet to the Lord
       Minister, the M- ranks too), INSURGENCY for a letter of arp_h9_insurgent_access (i: the Insurrection's ranks hold it), ADMINISTRATION for the admin letter alone (an
       Administrator), anyone else CIVILIAN (PROLETARIAN while team play runs). A player who is not alive is not described. A bot, a roaming citizen of tsrp_roambots, has no job: while team play runs (below) its team field gives
@@ -225,6 +228,9 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
      last lines sent. The HUD is a panel at the top left. cl_h9_arphud 0 gives him the text HUD (arp_hudstate says TEXT HUD
      within two seconds), arp_hud_panel 0 on the server gives everyone it, and each cl_h9_arphud_* set to 0 takes that part
      off. cl_h9_arphud_list says what the game holds and why. A player on any other client is a TEXT HUD in arp_hudstate.
+     On an adventure map (arp_h9_adventure_on) the panel is cut to what counts there: the character's name, Credits and Job
+     (ARP_HUD), and the lines of what he wears or uses (faction, uniform, cloak, items, wanted); no Location (ARP_Zones), no Held
+     by (ARP_SiegeDoors), no bank, salary or payday.
   3. With content: /items and /menu show their entries, each NPC opens its menu, as H9 panels with cl_h9_arpvgui 1 and as
      text menus with 0 (the other H9 panels unchanged), and h9_vgui 0 on the server gives text menus to everyone.
   3a. arp_menu (or say /menu) opens the ARP Client Menu: Inventory (runs say /items), My money and job (a chat
@@ -619,6 +625,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     forces open any door (docs\ARP_WANTED.txt)       arp_h9_elockpick_price (100000),
                                                      arp_h9_elockpick_time (10),
                                                      arp_h9_elockpick_stars (4)
+    ARP_RobMod: robberies open to all but the        arp_h9_rob_open (0; arp.cfg 1),        0: stock, rob.ini's mincops and flags
+    town's own faction (docs\ARP_WANTED.txt)        arp_h9_rob_stars (5)
     ARP_H9NpcVoices: the NPCs speak, with the lines  arp_h9_npcvoice (0; arp.cfg 1),        0: they say nothing
     of npc_lines.txt (docs\TEXT_TO_SPEECH.txt, 3f)   arp_h9_npcvoice_idle (150)
     ARP_H9Travel: characters and ships are saved     none: it works only when an exit of    nothing happens without the adventure plugin
@@ -693,6 +701,8 @@ to it, items 1 to 129), builds twenty-two of its plugins for The Specialists and
     Faction AI: arp_h9_factionai_help, arp_h9_patrols, arp_h9_patrols_every, arp_h9_patrols_towns, arp_h9_factionai_follow_far, arp_h9_factionai_defend. Citizens on foot: arp_h9_civilians.
     Citizens and soldiers out of the water, over every town: arp_h9_npc_footing, arp_h9_npc_spread. NPCs over a counter: arp_h9_npc_reach. Faction buildings' doors shut by themselves: arp_h9_doors_autoclose.
     Uniforms: arp_h9_uniforms_custom, arp_h9_uniforms_custom_block, arp_h9_uniforms_hide, arp_h9_uniforms_only.
+    Space suits and the vacuum (docs\ARP_UNIFORMS.txt, 12): arp_h9_spacesuit (the switch, stock 0), arp_h9_spacesuit_price, arp_h9_vacuum_damage, arp_h9_vacuum_every,
+    arp_h9_vacuum_sounds, arp_h9_vacuum_prefix, arp_h9_vacuum_force, arp_h9_oxygen, arp_h9_oxygen_minutes, arp_h9_oxygen_fill, arp_h9_oxygen_tank_price.
     Players: arp_h9_doorlock, arp_h9_heal, arp_h9_heal_medic, arp_h9_panels.
 
 11. THE PROPERTY TAX

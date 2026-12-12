@@ -3515,6 +3515,13 @@
        The seconds the drilling takes.
    arp_h9_elockpick_stars  (cvar, default 4; configs\arp\arp.cfg)
        The stars, 1 to 5, that the holder of the town wants you with after it, with the bounty they take; more stay. Outside every town nobody wants you for it.
+ ITS OPEN ROBBERIES (docs\ARP_WANTED.txt).
+   arp_h9_rob_open  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       ARP_RobMod. 1: in a town a faction holds (ARP_Siege) its own members cannot rob a place there, and anyone else may, whatever his job and with no
+       police or members in the server. The robber is wanted with arp_h9_rob_stars stars at once, and every player gets a popup naming the place and the
+       zone it is in. 0: stock Apollo RP, rob.ini's mincops and flags decide.
+   arp_h9_rob_stars  (cvar, default 5; configs\arp\arp.cfg)
+       The stars, 1 to 5, that the holder of the town wants a robber with, with the bounty they take; more stay. Outside every town nobody wants you for it.
  ITS /SIT (docs\APOLLO_RP.txt).
    /sit  (chat), arp_sit  (your console)
        You sit down where you stand ("* <name> sits down.", as /me says it); /sit again and you get up ("* <name> gets up."). Sitting is
@@ -4017,6 +4024,37 @@
        Puts into msscript's cvar msscript_uniform_got the player model of the uniform that player wears, or keeps to put on again; "" for none or while
        arp_h9_uniforms is 0. The character screen's figure of the character being played wears that model (msscript_mm.dll item 32), and the look
        his character keeps for that screen waits while a uniform kept for him is not on him yet (msscript_mm.dll item 37).
+   arp_h9_spacesuit  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: the Space Suit ([Space Suit] in uniforms.ini, space=1) can be worn and the Dock Master sells it, and a vacuum map chokes. Using the suit puts it on at once:
+       its model follows the wearer's look (proletarian -> proletarian_space, proletarian_healthy -> proletarian_h_space, prole_fem -> proletarian_fem_space,
+       prole_bfem -> proletarian_bf_space; a variant wears its base's suit, any other look the suit of his gender), and taking it off gives back the model he had.
+       It needs no faction and no team, and the force keeps it whatever its rule. A VACUUM MAP: a name that begins with arp_h9_vacuum_prefix, or one of
+       configs\arp\space_maps.ini. There a living player who wears no suit (or whose suit's air is gone) chokes until he dies; inside a mech he pilots he needs
+       none; bots do not choke. Random travel (the gate's and the ship's Join random) never goes to a vacuum map. 0: stock ARP. Read live. docs\ARP_UNIFORMS.txt, 12.
+   arp_h9_spacesuit_price  (cvar, plugin default 25000; configs\arp\arp.cfg ships 25000)
+       The Dock Master's price of a space suit. Read live.
+   arp_h9_vacuum_damage, arp_h9_vacuum_every  (cvars, plugin defaults 5 and 2; configs\arp\arp.cfg ships 5 and 2)
+       The vacuum: the damage of each breath a player without air does not get, and the seconds between them (at least 1). 5 every 2 s kills from 100 health
+       in 40 seconds. The game's own damage from within, as drowning: no armour or shielding stops it. Read live.
+   arp_h9_vacuum_sounds  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: a choking player gasps (player/breathe2.wav) with a pain sound (player/pain1-3.wav) at each breath. 0: silent. Read at map load for the precache.
+   arp_h9_vacuum_prefix  (cvar, plugin default "adv_space_"; configs\arp\arp.cfg ships "adv_space_")
+       A map whose name begins with this is a vacuum map; configs\arp\space_maps.ini names more (one map a line, * for any letters, ; a comment).
+       "" : only the list. Read live.
+   arp_h9_vacuum_force  (cvar, plugin default 0; configs\arp\arp.cfg ships 0)
+       1: this map is a vacuum map whatever its name, while arp_h9_spacesuit is 1. A test: set it on a rig map. Read live.
+   arp_h9_oxygen  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
+       1: a space suit worn on a vacuum map uses its air (arp_h9_oxygen_minutes), shown in the OXYGEN panel; with none left he chokes until he fills it with an
+       Oxygen Tank. The air is kept with the character (the table arp_h9_oxygen; "oxygen" in the central character's data). 0: the air never ends. Read live.
+   arp_h9_oxygen_minutes, arp_h9_oxygen_fill, arp_h9_oxygen_tank_price  (cvars, plugin defaults 30, 100, 2500; configs\arp\arp.cfg ships the same)
+       Minutes a full suit lasts on a vacuum map; the percent one Oxygen Tank fills; the Dock Master's price of a tank. Read live.
+   arp_oxygen, say /oxygen  (console and chat; a player)
+       His suit's air, and hides the OXYGEN panel or shows it again.
+   arp_h9_vacuum_status  (console command: the server's console or rcon)
+       Whether this map is a vacuum map and why (the prefix, space_maps.ini, arp_h9_vacuum_force), the vacuum's and the air's numbers, and each player's suit,
+       air and gender.
+   arp_h9_spacesuit_for <model> [male|female]  (console command: the server's console or rcon)
+       The space suit a player of that look wears, by uniforms.ini's map line (no gender: the look's own, "fem" in its name a woman, "bfem" a blond one).
    arp_h9_bot_jobs  (cvar, plugin default ""; configs\arp\arp.cfg ships "Soldier;Insurgent;Laborer")
        Bots have no job of their own, so their plaque says Unemployed. While Apollo RP's team play runs, a bot's plaque names the job this gives its team: three
        names split by ";" for the Middle Sea Republic, the Insurrection and the Proletarians. Display only: no job, access letter, pay or team changes. "" (or an
@@ -4897,6 +4935,14 @@
                                  panels; hidden while dead or spectating; 0
                                  hides it. ARP_H9Mech sends it. H9's
                                  client.dll; saved (docs\H9_VGUI.txt, 10)
+ cl_h9_arphud_oxygen 0|1         the OXYGEN panel (1): your space suit's air
+                                 while you wear one (and on a vacuum map
+                                 without one), a meter bar that drains (on a
+                                 vacuum map) and fills, centred at the top, with the "^" and
+                                 the "X" of the other panels (h9_hud_reopen
+                                 brings it back); 0 hides it. ARP_Uniforms
+                                 sends it (say /oxygen hides it there). H9's
+                                 client.dll; saved (docs\ARP_UNIFORMS.txt, 12)
  cl_h9_arphud_list               prints every one of these with its value, the
                                  key the game sends the server, how many H9ArpHud
                                  messages came and the last time, and for each of

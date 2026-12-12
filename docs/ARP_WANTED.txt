@@ -16,7 +16,8 @@ What a faction puts on you:
    cuffing a member                                  arp_h9_wanted_crime   200
    tying or gagging a member (Rope, Tape)            arp_h9_wanted_crime   200
    taking things or money from a member in a search  arp_h9_wanted_crime   200
-   robbing a shop in a town the faction holds        arp_h9_wanted_crime   200
+   robbing a shop in a town the faction holds        arp_h9_wanted_crime   200; with arp_h9_rob_open 1 five stars at once
+                                                     (arp_h9_rob_stars), as the Electronic Lockpick below
    picking a lock in a town the faction holds        arp_h9_wanted_crime   200
    killing a Proletarian bot in a town it holds      arp_h9_wanted_civil   750
    forcing a door with an Electronic Lockpick in a   four stars at once (arp_h9_elockpick_stars): the bounty is raised to
@@ -72,6 +73,10 @@ What is no crime:
    use the police's door breakers and inspect ships at a port of that town, and that is no crime. It needs no job: the membership is enough,
    and it goes to the next holder with the town. A place that asks for police before it can be robbed counts that faction's members and soldiers in their place. Its own
    members cannot rob the shops and banks of the town. Outside the towns, and in a town the Proletarians hold, the police are the law.
+ * OPEN ROBBERIES (arp_h9_rob_open 1, ARP_RobMod): in a town a faction holds anyone but its own members may rob a place, whatever his job, with no
+   police or members in the server. The robber is wanted with arp_h9_rob_stars (5) stars at once, and every player gets a popup naming the place
+   and the zone it is in. The cooldown and the one robbery at a time of rob.ini stay. Outside every town, and in a town the Proletarians hold,
+   nobody puts a bounty on him for it.
  * OVER YOUR HEAD the members of a faction that wants you see 1 to 5 stars (arp_h9_marks_stars): how wanted you are with THEIR faction.
    Others see nothing, and a disguise hides them.
  * A RED MARK over the head of a player whose own faction wants him on sight (four stars or more with it): its members see him as they would an enemy, a teammate

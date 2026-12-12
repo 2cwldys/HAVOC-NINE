@@ -49,12 +49,18 @@
  *
  * The uniform a character wears (ARP_Uniforms, docs\ARP_UNIFORMS.txt) is kept in its data as "uniform" and "uniform_model": read from
  * ARP_Uniforms.amxx at each save and handed to it at each load (callfunc: without that plugin neither field is written, and a load hands nothing).
+ * The air of the character's space suit is kept the same way as "oxygen" (tenths of a percent, as text), and the character's "gender" is handed to
+ * ARP_Uniforms at each load with it (H9Central_SpaceLoad; it picks a uniform's models by gender). This plugin never writes "gender".
  *
  * The adventure. One character is the same person on roleplay and on adventure maps. With msscript on the server its character screen is the one the player
  * sees (its commands and files: msscript/src/plugin/central.cpp and src/character/character.h), and the character's adventure part, msscript's own character
  * file in base64 with a summary, goes to the database with every save and comes back with every claim. Without msscript the text menu here is the screen, and
  * the adventure part stays in the database untouched. msscript asks for what the player chose with
- *   arp_h9_central_pick <player> <slot>, arp_h9_central_new <player> <slot> <gender 0|1> "<name>", arp_h9_central_del <player> <slot>
+ *   arp_h9_central_pick <player> <slot>, arp_h9_central_new <player> <slot> <gender 0|1> "<name>" [<base 0|1>], arp_h9_central_del <player> <slot>
+ * The base look (the plain model chosen with the gender as the character was made: male proletarian_healthy 0 or proletarian 1, female prole_fem 0 or
+ * prole_bfem 1) is msscript's: it keeps it with the character in the adventure part and gives it as the model of the character in play, which Apollo RP
+ * then takes as the player's own (ARP_ForceModel: kept while his faction's list has it, given back after a uniform). Each save with an adventure part
+ * writes it into the data as "base" (msscript's "base " line), and a claim hands that back to msscript; a character with none has 0.
  *   arp_h9_central_leave <player>   the character in play is saved and let go, and its player is at the screen again (msscript_central_out says when)
  *
  * Needs h9_presence (its key signs every call), the AmxxEasyHttp module and Apollo RP's core. ASCII only.
@@ -144,6 +150,7 @@ new g_spotOld[MAXPL][SPOT_OLD][48] // the keys of its places on other maps that 
 new g_lastFile[128]
 new g_adv[ADV_MAX + 8], g_advLevel, g_advGold, g_advTitle[41], g_advMap[33], g_advWorn[65], g_advHeld[160]
 new g_advLook[32]                  // the player model the character wore in the world (msscript's "look " line), "" when not known
+new g_advBase = -1                 // its base look (msscript's "base " line), -1 when not said
 new const HEX[] = "0123456789abcdef"
 
 // what of a player goes with the next commit: the character, its adventure part too, and the ships he traded with
@@ -346,6 +353,9 @@ public ARP_Event(name[], data[], len)
 		}
 		return PLUGIN_CONTINUE
 	}
+	// the M menu offers the character screen, as /characters does
+	if (equal(name, "Menu_Display") && id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && central_on() && !is_user_bot(id))
+		ARP_AddMenuItem(id, "Character select", "CmdScreen")
 	// a player not yet loaded from the central database uses nothing of what ARP loaded locally
 	if (id >= 1 && id < MAXPL && g_state[id] != ST_NONE && g_state[id] != ST_LOADED)
 	{
@@ -1227,7 +1237,7 @@ ms_load(id, EzJSON:ch, EzJSON:data)
 	g_advKeep[id] = false
 	if (!g_ms[id])
 		return
-	new path[48], name[33], gold = 0, gender = 0, bool:whole = true
+	new path[48], name[33], gold = 0, gender = 0, base = -1, bool:whole = true
 	formatex(path, charsmax(path), "msscript/central/p%d.in", id)
 	if (file_exists(path))
 		delete_file(path)
@@ -1241,6 +1251,8 @@ ms_load(id, EzJSON:ch, EzJSON:data)
 			ezjson_object_get_string(data, "gender", text, charsmax(text))
 			gender = equal(text, "female") ? 1 : 0
 		}
+		if (ezjson_object_has_value(data, "base", EzJSONNumber))
+			base = ezjson_object_get_number(data, "base") == 1 ? 1 : 0
 		if (ezjson_object_has_value(data, "adventure", EzJSONObject))
 		{
 			new EzJSON:a = ezjson_object_get_value(data, "adventure")
@@ -1266,7 +1278,10 @@ ms_load(id, EzJSON:ch, EzJSON:data)
 	}
 	h9p_nonce(g_token[id], charsmax(g_token[]))
 	set_cvar_num("msscript_central_got", -1)
-	server_cmd("msscript_central_load %d %d %s %d %d ^"%s^"", id, g_slot[id], g_token[id], gender, gold, name)
+	if (base >= 0)
+		server_cmd("msscript_central_load %d %d %s %d %d ^"%s^" %d", id, g_slot[id], g_token[id], gender, gold, name, base)
+	else
+		server_cmd("msscript_central_load %d %d %s %d %d ^"%s^"", id, g_slot[id], g_token[id], gender, gold, name)
 	server_exec()
 	new got = get_cvar_num("msscript_central_got")
 	g_advKeep[id] = whole && got > 0
@@ -1294,6 +1309,7 @@ bool:adv_read(id)
 		return false
 	g_adv[0] = 0
 	g_advLook[0] = 0
+	g_advBase = -1
 	for (new n = 0; !feof(f); n++)
 	{
 		line[0] = 0
@@ -1332,6 +1348,13 @@ bool:adv_read(id)
 				copy(g_advLook, charsmax(g_advLook), line[5])
 				look_clean(g_advLook)
 			}
+			// then "base " and its base look
+			line[0] = 0
+			if (!feof(f))
+				fgets(f, line, charsmax(line))
+			trim(line)
+			if (equal(line, "base ", 5))
+				g_advBase = str_to_num(line[5]) == 1 ? 1 : 0
 			break
 		}
 		else
@@ -1410,7 +1433,7 @@ apply_character(id, EzJSON:ch)
 	ARP_SetUserWallet(id, ezjson_object_get_number(ch, "money"))
 	ARP_SetUserBank(id, ezjson_object_get_number(ch, "bank"))
 
-	new uniform[64], uniformModel[64], staffModel[64], factionModel[64], faction
+	new uniform[64], uniformModel[64], staffModel[64], factionModel[64], faction, air = -1, female = -1
 	factionModel[0] = 0
 	uniform[0] = 0
 	uniformModel[0] = 0
@@ -1428,6 +1451,16 @@ apply_character(id, EzJSON:ch)
 			ezjson_object_get_string(data, "uniform", uniform, charsmax(uniform))
 		if (ezjson_object_has_value(data, "uniform_model", EzJSONString))
 			ezjson_object_get_string(data, "uniform_model", uniformModel, charsmax(uniformModel))
+		if (ezjson_object_has_value(data, "oxygen", EzJSONString))
+		{
+			ezjson_object_get_string(data, "oxygen", text, charsmax(text))
+			air = text[0] ? clamp(str_to_num(text), 0, 1000) : -1
+		}
+		if (ezjson_object_has_value(data, "gender", EzJSONString))
+		{
+			ezjson_object_get_string(data, "gender", text, charsmax(text))
+			female = equal(text, "female") ? 1 : equal(text, "male") ? 0 : -1
+		}
 		if (ezjson_object_has_value(data, "staff_model", EzJSONString))
 			ezjson_object_get_string(data, "staff_model", staffModel, charsmax(staffModel))
 		if (ezjson_object_has_value(data, "guns", EzJSONString))
@@ -1507,6 +1540,7 @@ apply_character(id, EzJSON:ch)
 	faction_load(id, faction, factionModel)
 	// the uniform, once the items are in (it is put on only while he has the item)
 	uniform_load(id, uniform, uniformModel)
+	space_load(id, female, air)
 
 	guns_load(id, g_guns)
 
@@ -1960,6 +1994,31 @@ uniform_get(id, uniform[], ulen, model[], mlen)
 	callfunc_push_array(model, mlen + 1, true)
 	callfunc_push_int(mlen)
 	return callfunc_end()
+}
+
+// ARP_Uniforms' space suit: the character's gender (-1 not known, 0, 1) and the suit's air in tenths (-1: none kept)
+space_load(id, female, air)
+{
+	if (!runs("ARP_Uniforms.amxx") || callfunc_begin("H9Central_SpaceLoad", "ARP_Uniforms.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_int(female)
+	callfunc_push_int(air)
+	callfunc_end()
+}
+
+// the air for the save as text: -1 without the plugin, 0 while none is known, 1 with it
+space_get(id, out[], len)
+{
+	out[0] = 0
+	if (!runs("ARP_Uniforms.amxx") || callfunc_begin("H9Central_SpaceGet", "ARP_Uniforms.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	new air = callfunc_end()
+	if (air < 0)
+		return 0
+	formatex(out, len, "%d", air)
+	return 1
 }
 
 // ARP_ForceModel's side of the character's faction, which goes along to adventure maps (callfunc, as the uniform)
@@ -2438,6 +2497,9 @@ app_save_fields(id, bool:adventure)
 	has = uniform_get(id, text, charsmax(text), model, charsmax(model))
 	app_field("uniform", has, text)
 	app_field("uniform_model", has, model)
+	has = space_get(id, text, charsmax(text))
+	if (has > 0)
+		app_field("oxygen", has, text)
 	has = model_get(id, model, charsmax(model))
 	app_field("staff_model", has, model)
 	has = guns_get(id, g_guns, charsmax(g_guns))
@@ -2455,6 +2517,11 @@ app_save_fields(id, bool:adventure)
 	has = fled_get(id, text, charsmax(text))
 	app_field("fled", has, text)
 	app_spot(id)
+	if (adventure && g_advBase >= 0)
+	{
+		app_raw(",^"base^":")
+		app_num(g_advBase)
+	}
 	app_raw("}")
 	if (adventure)
 		app_adventure()

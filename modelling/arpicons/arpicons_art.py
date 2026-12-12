@@ -1064,6 +1064,41 @@ def cloning_insurance(p):
     p.line(16.6, 24.4, 27.4, 24.4, 0.5, DGRAY)
 
 
+def space_suit(p):
+    """Space Suit: a white suit with a round helmet and its gold visor, an air pack at the back and blue cuffs."""
+    p.rect(4.6, 12.6, 9.6, 26, GRAY, r=1.4)
+    p.line(6, 14.6, 8.2, 14.6, 0.6, DGRAY)
+    p.line(6, 17.4, 8.2, 17.4, 0.6, DGRAY)
+    p.poly([(10, 13), (22, 13), (24.4, 20), (22.6, 30), (9.4, 30), (7.6, 20)], WHITE)
+    p.rect(22, 14, 26.6, 22.6, WHITE, r=1.2)
+    p.rect(22.2, 21.6, 26.6, 24, BLU, r=0.6, w=0.5)
+    p.rect(11.6, 18, 20.4, 22.4, SILV, r=0.8, w=0.5)
+    p.ell(12.6, 19, 14.6, 21, RED, ol=None)
+    p.ell(15, 19, 17, 21, GRN, ol=None)
+    p.line(10.4, 26.4, 21.6, 26.4, 0.6, GRAY)
+    p.rect(14.6, 25.4, 17.4, 30, BLU, r=0.4, w=0.5)
+    p.ell(8.8, 1.6, 23.2, 15.4, WHITE)
+    p.ell(10.8, 4.2, 21.2, 12.8, GOLD, w=0.6)
+    p.ell(12.4, 5.2, 16, 8, shade(YEL, 1.1), ol=None)
+    p.rect(11, 13.6, 21, 15.6, SILV, r=0.6, w=0.5)
+
+
+def oxygen_tank(p):
+    """Oxygen Tank: a green cylinder with a white shoulder, a valve with its gauge, and O2 on it."""
+    body = DGRN
+    p.rect(8.4, 9, 23.6, 30.4, body, r=3)
+    p.rect(10, 10.6, 12.6, 29, shade(body, 1.45), ol=None)
+    p.rect(20.6, 10.6, 23, 29, shade(body, 0.75), ol=None)
+    p.ell(8.4, 5.6, 23.6, 13.4, WHITE)
+    p.rect(14, 2, 18, 6.4, SILV, w=0.5)
+    p.rect(11.6, 1.6, 20.4, 3.4, GRAY, r=0.6, w=0.5)
+    p.ell(19.6, 3.4, 25.6, 9.4, SILV, w=0.5)
+    p.line(22.6, 6.4, 24, 5, 0.5, RED)
+    w = p.text_w("O2", 7)
+    p.text(16 - w / 2, 15.4, "O2", WHITE, 7)
+    p.line(9.4, 26.4, 22.6, 26.4, 0.6, shade(body, 0.6))
+
+
 LATER = {
     # Restraints (ARP_JailMod's item)
     "Cuffs": cuffs,
@@ -1108,6 +1143,9 @@ LATER = {
     "Electronic Lockpick": electronic_lockpick,
     # Cloning Insurance (ARP_Items, arp_h9_cloning)
     "Cloning Insurance": cloning_insurance,
+    # Space suits and their air (ARP_Uniforms: the Space Suit of uniforms.ini, the Oxygen Tank)
+    "Space Suit": space_suit,
+    "Oxygen Tank": oxygen_tank,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.

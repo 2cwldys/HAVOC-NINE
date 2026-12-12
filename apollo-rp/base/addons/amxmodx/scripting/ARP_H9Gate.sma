@@ -4,6 +4,7 @@
 #include <ApolloRP>
 #include <ApolloRP_NPCs>
 #include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Vacuum>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 
@@ -587,9 +588,13 @@ maps_menu(id)
 	new menu = menu_create("Adventure","MapMenu")
 	for(new m;m < g_MapNum;m++)
 	{
-		new info[4]
+		// a map space_maps.ini says is reached by a ship alone is not the gate's
+		if(h9_vacuum_shiponly(g_Map[m]))
+			continue
+		new info[4],text[56]
 		num_to_str(m,info,3)
-		menu_additem(menu,g_Title[m],info)
+		formatex(text,charsmax(text),"%s%s",g_Title[m],h9_vacuum_map(g_Map[m]) ? " (vacuum)" : "")
+		menu_additem(menu,text,info)
 	}
 	arpvgui_menu_display(id,menu,"arpgate.maps","Adventure","MapMenu")
 }
@@ -1009,7 +1014,8 @@ public H9Adv_Begin(id)
 
 public H9Adv_Add(id,const address[],const name[],const map[],const n[])
 {
-	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Asking[id] || !address[0])
+	// Join random never sends anyone to a vacuum map (include\ApolloRP_H9Vacuum.inc)
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Asking[id] || !address[0] || h9_vacuum_map(map) || h9_vacuum_shiponly(map))
 		return
 
 	new s[SRV]
@@ -1063,7 +1069,17 @@ random_map(id)
 		go_off(id,"There is no adventure to go to",255,200,120)
 		return
 	}
-	g_Pick[id] = random(g_MapNum)
+	// never a vacuum map: those are gone to by hand
+	new pick[GATE_MAPS],n
+	for(new m;m < g_MapNum;m++)
+		if(!h9_vacuum_map(g_Map[m]) && !h9_vacuum_shiponly(g_Map[m]))
+			pick[n++] = m
+	if(!n)
+	{
+		go_off(id,"There is no adventure to go to",255,200,120)
+		return
+	}
+	g_Pick[id] = pick[random(n)]
 	go_map(id)
 }
 

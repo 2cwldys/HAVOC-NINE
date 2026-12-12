@@ -1713,6 +1713,10 @@ public sd_EventHud(const name[],const data[],len)
 	if(data[1] != HUD_PRIM || id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || !ARP_PlayerReady(id))
 		return
 
+	// an adventure map (arp_h9_adventure_on) has no towns: no holder on its panel
+	if(get_cvar_num("arp_h9_adventure_on") > 0)
+		return
+
 	new Zone[SD_CELL]
 	ARP_GetUserZone(id,Zone,SD_CELL - 1)
 	if(!Zone[0])

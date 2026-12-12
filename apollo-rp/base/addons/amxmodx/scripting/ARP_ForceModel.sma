@@ -38,6 +38,8 @@
 // model is the one the force keeps for its wearer, in place of his faction's list. The model he had before he put it on is remembered, and he gets it back when
 // he takes it off (his faction's rule above when his list no longer holds it). A model he sets himself while he wears it is the one he gets back. When the rule
 // stops holding, the uniform's model is treated as any model this plugin wrote (ARP_Uniforms takes the uniform off within a second).
+// A SEALED uniform (a space suit: ARP_H9_UniformModelOn with always 1) is kept whatever the rule says: with the force off its model is still kept, and taking it off gives
+// back the model he had.
 //
 // ADVENTURE MAPS (arp_h9_adventure, docs\ARP_SPACE_ADVENTURE_PLAN.txt): there is no team play there, so a player's faction is the one his character had on the last
 // roleplay map, kept with the model he wore in the table arp_h9_faction (and in the central character's data). The Middle Sea Republic's and the Insurrection's players
@@ -61,6 +63,7 @@ new g_Forced[MAX_PLAYERS + 1][FMOD_NAME]        // the model this plugin wrote f
 new bool:g_Writing[MAX_PLAYERS + 1]             // this plugin is writing his model key now
 new g_Uniform[MAX_PLAYERS + 1][FMOD_NAME]       // the model of the uniform he wears (ARP_Uniforms), empty when none
 new g_Before[MAX_PLAYERS + 1][FMOD_NAME]        // the model he had before he put the uniform on
+new bool:g_Sealed[MAX_PLAYERS + 1]              // the uniform he wears is kept whatever the force's rule (a space suit)
 new g_Staff[MAX_PLAYERS + 1][FMOD_NAME]         // the model a central admin gave him, empty when none
 
 new bool:g_Chosen[MAX_PLAYERS + 1]              // he wears the model that the leader of his player-made faction chose
@@ -103,6 +106,7 @@ public plugin_natives()
 	register_native("ARP_H9_UniformTeam","_UniformTeam")
 	register_native("ARP_H9_UniformModelOn","_UniformModelOn")
 	register_native("ARP_H9_UniformModelOff","_UniformModelOff")
+	register_native("ARP_H9_UniformBefore","_UniformBefore")
 }
 
 // The core runs this from its plugin_precache, before this plugin's plugin_init.
@@ -138,6 +142,7 @@ public client_putinserver(id)
 	g_Writing[id] = false
 	g_Uniform[id][0] = 0
 	g_Before[id][0] = 0
+	g_Sealed[id] = false
 }
 
 public client_disconnected(id)
@@ -150,6 +155,7 @@ public client_disconnected(id)
 	g_Writing[id] = false
 	g_Uniform[id][0] = 0
 	g_Before[id][0] = 0
+	g_Sealed[id] = false
 }
 
 // ARP_TS has put a player on the team of his job
@@ -285,7 +291,7 @@ bool:fmod_listed(team)
 
 // whether his model is this plugin's to keep: an admin's, a uniform's or his faction's
 bool:fmod_keeps(id)
-	return g_Staff[id][0] || (g_Uniform[id][0] && fmod_uniform_rule()) || fmod_listed(fmod_dress(fmod_team(id)))
+	return g_Staff[id][0] || fmod_worn(id) || fmod_listed(fmod_dress(fmod_team(id)))
 
 bool:fmod_on()
 {
@@ -305,9 +311,14 @@ bool:fmod_on()
 bool:fmod_uniform_rule()
 	return fmod_on()
 
+// the uniform he wears is kept now: a sealed one always, any other while the force runs
+bool:fmod_worn(id)
+	return g_Uniform[id][0] && (g_Sealed[id] || fmod_uniform_rule())
+
 forward bool:fmod_in(team,const model[])
 forward bool:fmod_on()
 forward bool:fmod_uniform_rule()
+forward bool:fmod_worn(id)
 
 // a faction's list, parsed again only when its cvar changed; returns how many models it holds
 fmod_list(team)
@@ -387,8 +398,8 @@ fmod_apply(id)
 		return
 	}
 
-	// a uniform: its model is kept while the rule holds
-	if(g_Uniform[id][0] && fmod_uniform_rule())
+	// a uniform: its model is kept while the rule holds (a sealed one always)
+	if(fmod_worn(id))
 	{
 		copy(g_Forced[id],FMOD_NAME - 1,g_Uniform[id])
 		if(!equali(live,g_Uniform[id]))
@@ -693,11 +704,11 @@ public _UniformTeam(plugin,params)
 
 public _UniformModelOn(plugin,params)
 {
-	new id = get_param(1),model[FMOD_NAME]
+	new id = get_param(1),model[FMOD_NAME],bool:always = params >= 3 && get_param(3) != 0
 	get_string(2,model,FMOD_NAME - 1)
 	trim(model)
 
-	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id) || !model[0] || !fmod_uniform_rule())
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id) || !model[0] || (!always && !fmod_uniform_rule()))
 		return 0
 
 	new live[FMOD_NAME]
@@ -708,6 +719,7 @@ public _UniformModelOn(plugin,params)
 		copy(g_Before[id],FMOD_NAME - 1,g_Staff[id][0] ? g_Own[id] : live)
 
 	copy(g_Uniform[id],FMOD_NAME - 1,model)
+	g_Sealed[id] = always
 
 	// worn, but a central admin's model is what shows
 	if(g_Staff[id][0])
@@ -717,6 +729,21 @@ public _UniformModelOn(plugin,params)
 
 	if(!equali(live,model))
 		fmod_write(id,model)
+
+	return 1
+}
+
+// the model he had before his uniform, which he gets back when he takes it off: 1 when he wears one
+public _UniformBefore(plugin,params)
+{
+	new id = get_param(1)
+	if(id < 1 || id > MAX_PLAYERS || !g_Uniform[id][0])
+	{
+		set_string(2,"",get_param(3))
+		return 0
+	}
+
+	set_string(2,g_Staff[id][0] ? g_Own[id] : g_Before[id],get_param(3))
 
 	return 1
 }
@@ -731,6 +758,7 @@ public _UniformModelOff(plugin,params)
 	copy(back,FMOD_NAME - 1,g_Before[id])
 	g_Uniform[id][0] = 0
 	g_Before[id][0] = 0
+	g_Sealed[id] = false
 
 	if(!is_user_connected(id) || g_Staff[id][0])
 		return 1

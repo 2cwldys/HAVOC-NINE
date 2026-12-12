@@ -10,6 +10,7 @@
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Cfg>
+#include <ApolloRP_H9Vacuum>
 
 // H9: ARP_Uniforms -- uniforms as items (docs\ARP_UNIFORMS.txt). A uniform is an ARP item a player puts on: using it opens a picker of the models of its list,
 // grouped by base model, then a small menu of that base's variants (Clean, Dust, Soot, ...). The model he picks is put on him through ARP_ForceModel, which keeps it
@@ -44,6 +45,21 @@
 // (Player_Save) and read when ARP has loaded him (Player_Ready); and, with ARP_H9Central, in the central character's data (it calls H9Central_UniformGet and
 // H9Central_UniformLoad below). A kept uniform is put on again once ARP_TS has placed him on his team and the rule holds; while the rule does not hold it stays
 // kept, unworn.
+//
+// BY GENDER: a uniform's picker shows a woman its female models (a name with "fem" in it), a blond woman its "bfem" ones where it has them, and a man the others. A uniform
+// whose list has no female model is given its faction's female models (arp_h9_models_msr, _ins or _pro) for her. Her gender is her character's (ARP_H9Central's "gender"),
+// else her look: the model she had before any uniform.
+//
+// SPACE SUITS: a section with "space 1" is a space suit (docs\ARP_UNIFORMS.txt, 12). It is one item; its model is picked for the wearer from his look (the model he had before
+// any uniform) by the section's map line, else by his gender (male, female, blond). It needs arp_h9_spacesuit 1 and no faction, and the force keeps it whatever its rule
+// (ARP_H9_UniformModelOn with always 1). On an AIRLESS map (include\ApolloRP_H9Vacuum.inc: a name that begins with arp_h9_vacuum_prefix, or one of
+// configs\arp\space_maps.ini; or arp_h9_vacuum_force 1)
+// a living player who wears none, and pilots no mech (ARP_H9Mech: inside it he needs no suit and uses no air), chokes: arp_h9_vacuum_damage every arp_h9_vacuum_every seconds, with gasps while arp_h9_vacuum_sounds is 1, until he dies. Bots do not choke.
+// THE AIR: with arp_h9_oxygen 1 a worn suit uses its air on an airless map (a full suit lasts arp_h9_oxygen_minutes); with none left he chokes as if he wore none. The
+// Oxygen Tank item fills it by arp_h9_oxygen_fill percent. The air is kept with the character (the table arp_h9_oxygen, and "oxygen" in the central character's data). The
+// OXYGEN panel (HUDK_OXYGEN_HEAD and _BAR in the second HUD) shows it while a suit is worn, on any map, and on an airless map without one; arp_oxygen or
+// say /oxygen hides it and shows it again. A tank fills the air anywhere.
+// A HOOK for air inside: the forward ARP_H9_VacuumAir(id): a plugin that returns PLUGIN_HANDLED says he stands where there is air (a pressurised room); none does yet.
 
 #pragma dynamic 16384
 
@@ -117,6 +133,47 @@ new g_DbMade
 new Float:g_DbFailUntil
 new const g_DbTable[] = "arp_h9_uniforms"
 
+// space suits, the vacuum and the air
+#define UNI_MAP 512         // a space suit's map line
+new g_USpace[UNI_MAX]                            // 1: a space suit
+new g_UMap[UNI_MAX][UNI_MAP]                     // "look=suit;look=suit": the longest look that his model's name holds picks the suit
+new g_UMale[UNI_MAX][UNI_NAME]                   // the suit of a man whose look the map line does not know
+new g_UFemale[UNI_MAX][UNI_NAME]                 // of a woman
+new g_UBlond[UNI_MAX][UNI_NAME]                  // of a blond woman; none: the female one
+new g_Gender[MAX_PLAYERS + 1] = {-1,...}         // his character's gender by ARP_H9Central: -1 not known, 0 male, 1 female
+new p_Space
+new p_VacDamage
+new p_VacEvery
+new p_VacSounds
+new p_VacPrefix
+new p_VacForce
+new p_Oxygen
+new p_OxyMinutes
+new p_OxyFill
+new g_Tank                                       // the Oxygen Tank item
+new g_Spaced = -1                                // the first space suit of uniforms.ini, -1: none
+new g_MapName[64]
+new Float:g_VacNext[MAX_PLAYERS + 1]
+new bool:g_VacSaid[MAX_PLAYERS + 1]
+new g_VacEnt
+new g_VacFwd
+new bool:g_VacSnd
+new const g_SndGasp[] = "player/breathe2.wav"
+new const g_SndPain[][] = {"player/pain1.wav","player/pain2.wav","player/pain3.wav"}
+new Float:g_Air[MAX_PLAYERS + 1]                 // the air of his suit, 0 to 100
+new g_AirSaved[MAX_PLAYERS + 1]                  // in tenths, as last written; -1: nothing read yet
+new g_AirSeq[MAX_PLAYERS + 1]
+new bool:g_AirOff[MAX_PLAYERS + 1]               // he hid the OXYGEN panel (arp_oxygen)
+new bool:g_AirLow[MAX_PLAYERS + 1]               // he was told his air is low
+new const g_AirTable[] = "arp_h9_oxygen"
+
+forward bool:uni_airless()
+forward bool:uni_space_pick(id,u,out[],len)
+forward bool:uni_space_for(u,const look[],sex,out[],len)
+forward bool:uni_shows(u,m,sex)
+forward bool:vac_suited(id)
+forward bool:vac_mech(id)
+
 forward bool:uni_allowed(u,team)
 forward bool:uni_can_use(id,u,bool:say)
 forward bool:uni_rule()
@@ -144,6 +201,21 @@ public uni_native_filter(const name[],index,trap)
 public plugin_precache()
 {
 	arpvgui_precache()
+	if(h9_cfg_num("arp_h9_spacesuit",0) && h9_cfg_num("arp_h9_vacuum_sounds",0))
+	{
+		new snd[64],bool:all = true
+		formatex(snd,charsmax(snd),"sound/%s",g_SndGasp)
+		all = file_exists(snd,true) ? true : false
+		if(all)
+		{
+			precache_sound(g_SndGasp)
+			for(new i;i < sizeof(g_SndPain);i++)
+				precache_sound(g_SndPain[i])
+			g_VacSnd = true
+		}
+		else
+			log_amx("[ARP] uniforms: %s is not there: the vacuum is not heard.",snd)
+	}
 	new path[64]
 	formatex(path,charsmax(path),"sound/%s",g_SndOff)
 	if(h9_cfg_num("arp_h9_uniform_sounds",0) && file_exists(path))
@@ -177,6 +249,17 @@ public ARP_Init()
 	// arp_h9_uniform_sounds 1: a uniform is heard going on and coming off (sound/h9/uniform_on.wav, uniform_off.wav; read at map load for the precache)
 	p_Sounds = register_cvar("arp_h9_uniform_sounds","0")
 	p_CustomBlock = register_cvar("arp_h9_uniforms_custom_block","")
+	p_Space = register_cvar("arp_h9_spacesuit","0")
+	register_cvar("arp_h9_spacesuit_price","25000")
+	p_VacDamage = register_cvar("arp_h9_vacuum_damage","5")
+	p_VacEvery = register_cvar("arp_h9_vacuum_every","2")
+	p_VacSounds = register_cvar("arp_h9_vacuum_sounds","0")
+	p_VacPrefix = register_cvar("arp_h9_vacuum_prefix","adv_space_")
+	p_VacForce = register_cvar("arp_h9_vacuum_force","0")
+	p_Oxygen = register_cvar("arp_h9_oxygen","0")
+	p_OxyMinutes = register_cvar("arp_h9_oxygen_minutes","30")
+	p_OxyFill = register_cvar("arp_h9_oxygen_fill","100")
+	register_cvar("arp_h9_oxygen_tank_price","2500")
 
 	ARP_RegisterEvent("Player_Ready","EventReady")
 	ARP_RegisterEvent("Player_Save","EventSave")
@@ -202,6 +285,12 @@ public plugin_init()
 	register_srvcmd("arp_h9_uniforms_list","CmdList")
 	register_srvcmd("arp_h9_uniform_of","CmdUniformOf")
 	register_clcmd("arp_h9_clothes","CmdClothes")
+	ARP_RegisterCmd("arp_oxygen","CmdOxygen","- your space suit's air; hides the OXYGEN panel or shows it again")
+	ARP_RegisterChat("/oxygen","CmdOxygen","- your space suit's air; hides the OXYGEN panel or shows it again")
+	register_srvcmd("arp_h9_vacuum_status","CmdVacuum")
+	register_srvcmd("arp_h9_spacesuit_for","CmdSuitFor")
+	g_VacFwd = CreateMultiForward("ARP_H9_VacuumAir",ET_STOP,FP_CELL)
+	get_mapname(g_MapName,charsmax(g_MapName))
 	RegisterHam(Ham_TakeDamage,"player","HurtBefore")
 	RegisterHam(Ham_TakeDamage,"player","HurtAfter",1)
 	register_event("DeathMsg","EventDeath","a")
@@ -226,7 +315,11 @@ public ARP_RegisterItems()
 		g_UItem[u] = ARP_RegisterItem(g_UName[u],"_Uniform",g_UDesc[u],0)
 		if(!g_UItem[u])
 			log_amx("[ARP] uniforms: the item ^"%s^" could not be registered.",g_UName[u])
+		else if(g_USpace[u] && g_Spaced < 0)
+			g_Spaced = u
 	}
+
+	g_Tank = ARP_RegisterItem("Oxygen Tank","_OxygenTank","Air for a space suit. Use it to fill your suit.",0)
 }
 
 public client_putinserver(id)
@@ -244,6 +337,14 @@ public client_putinserver(id)
 	g_DbKey[id][0] = 0
 	g_DbSaved[id][0] = 0
 	g_DbSeq[id]++
+	g_Gender[id] = -1
+	g_Air[id] = 100.0
+	g_AirSaved[id] = -1
+	g_AirSeq[id]++
+	g_AirOff[id] = false
+	g_AirLow[id] = false
+	g_VacSaid[id] = false
+	g_VacNext[id] = 0.0
 }
 
 // nothing is forgotten here: ARP saves a leaving player after this may have run, and the save must still find what he wore. client_putinserver starts afresh.
@@ -369,6 +470,11 @@ uni_load()
 			g_UFaction[u] = 0
 			g_UAnyone[u] = 0
 			g_UCustom[u] = 0
+			g_USpace[u] = 0
+			g_UMap[u][0] = 0
+			g_UMale[u][0] = 0
+			g_UFemale[u][0] = 0
+			g_UBlond[u][0] = 0
 			g_USrc[u][0] = 0
 			copy(g_UClean[u],UNI_VAR - 1,"Clean")
 			g_UVarNum[u] = 0
@@ -402,6 +508,16 @@ uni_load()
 			g_UAnyone[u] = str_to_num(value) ? 1 : 0
 		else if(equali(key,"custom"))
 			g_UCustom[u] = str_to_num(value) ? 1 : 0
+		else if(equali(key,"space"))
+			g_USpace[u] = str_to_num(value) ? 1 : 0
+		else if(equali(key,"map"))
+			copy(g_UMap[u],UNI_MAP - 1,value)
+		else if(equali(key,"male"))
+			copy(g_UMale[u],UNI_NAME - 1,value)
+		else if(equali(key,"female"))
+			copy(g_UFemale[u],UNI_NAME - 1,value)
+		else if(equali(key,"blond"))
+			copy(g_UBlond[u],UNI_NAME - 1,value)
 		else if(equali(key,"cover"))
 			copy(g_UCover[u],32,value)
 		else if(equali(key,"models"))
@@ -431,10 +547,14 @@ uni_close(u)
 
 	if(!g_UName[u][0] || contain(g_UName[u],"|") != -1)
 		copy(why,63,"its name is empty or holds a |")
-	else if(!g_UCustom[u] && (g_UFaction[u] < ARP_H9_TEAM_FIRST || g_UFaction[u] > ARP_H9_TEAMS))
+	else if(g_UCustom[u] && g_USpace[u])
+		copy(why,63,"custom 1 and space 1 together")
+	else if(!g_UCustom[u] && !g_USpace[u] && (g_UFaction[u] < ARP_H9_TEAM_FIRST || g_UFaction[u] > ARP_H9_TEAMS))
 		copy(why,63,"no faction (msr, ins or pro)")
 	else if(!g_UCustom[u] && !g_USrc[u][0])
 		copy(why,63,"no models")
+	else if(g_USpace[u] && (!g_UMale[u][0] || !g_UFemale[u][0]))
+		copy(why,63,"a space suit needs a male and a female line")
 	else
 	{
 		for(new o;o < u;o++)
@@ -449,8 +569,8 @@ uni_close(u)
 		return
 	}
 
-	// custom clothing is no disguise
-	if(g_UCustom[u])
+	// custom clothing and space suits are no disguise
+	if(g_UCustom[u] || g_USpace[u])
 		g_UAnyone[u] = 0
 
 	if(!g_UCover[u][0])
@@ -623,7 +743,128 @@ uni_parse(u)
 		g_UMVar[u][m] = best
 	}
 
+	uni_add_women(u)
+
 	return g_UMCount[u]
+}
+
+// a uniform of a faction whose list has no female model: her faction's female models, each a base of its own, so that a woman is never put in a man's
+uni_add_women(u)
+{
+	if(g_USpace[u] || g_UCustom[u])
+		return
+
+	for(new m;m < g_UMCount[u];m++)
+		if(containi(g_UModel[u][m],"fem") != -1)
+			return
+
+	new const names[][] = {"","arp_h9_models_msr","arp_h9_models_ins","arp_h9_models_pro"}
+	if(g_UFaction[u] < 1 || g_UFaction[u] >= sizeof(names))
+		return
+
+	static list[UNI_LIST],rest[UNI_LIST],carry[UNI_LIST]
+	new piece[UNI_NAME],path[96]
+	get_cvar_string(names[g_UFaction[u]],list,UNI_LIST - 1)
+	copy(rest,UNI_LIST - 1,list)
+
+	while(rest[0] && g_UMCount[u] < UNI_MODELS && g_UBCount[u] < UNI_MODELS)
+	{
+		strtok(rest,piece,UNI_NAME - 1,carry,UNI_LIST - 1,';')
+		copy(rest,UNI_LIST - 1,carry)
+		trim(piece)
+		if(!piece[0] || containi(piece,"fem") == -1)
+			continue
+
+		formatex(path,95,"models/player/%s/%s.mdl",piece,piece)
+		if(!file_exists(path))
+			continue
+
+		new b = g_UBCount[u]++,m = g_UMCount[u]++
+		g_UBFirst[u][b] = m
+		g_UBLen[u][b] = strlen(piece)
+		copy(g_UModel[u][m],UNI_NAME - 1,piece)
+		g_UMBase[u][m] = b
+		g_UMVar[u][m] = 0
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- gender
+
+// his look: the model he had before any uniform (the force keeps it), else the one he has
+uni_look(id,out[],len)
+{
+	out[0] = 0
+	if(g_Worn[id] && g_HaveForce && ARP_H9_UniformBefore(id,out,len) && out[0])
+		return
+	get_user_info(id,"model",out,len)
+}
+
+// 0 a man, 1 a woman, 2 a blond woman: his character's gender (ARP_H9Central) where it is known, else his look; blond by the look ("bfem")
+uni_sex(id)
+{
+	new look[UNI_NAME]
+	uni_look(id,look,UNI_NAME - 1)
+
+	new female = g_Gender[id] >= 0 ? g_Gender[id] : (containi(look,"fem") != -1 ? 1 : 0)
+	if(!female)
+		return 0
+
+	return containi(look,"bfem") != -1 ? 2 : 1
+}
+
+// whether the picker shows model m to a wearer of that sex: a man the models without "fem", a woman those with it; a blond woman the "bfem" ones and a woman
+// the others, where the list has both. A list without any model of his gender shows him all.
+bool:uni_shows(u,m,sex)
+{
+	if(g_USpace[u] || g_UCustom[u])
+		return true
+
+	new have[3]
+	for(new k;k < g_UMCount[u];k++)
+		have[uni_model_sex(g_UModel[u][k])]++
+
+	new mine = uni_model_sex(g_UModel[u][m])
+	if(!sex)
+		return !have[0] || mine == 0
+	if(!have[1] && !have[2])
+		return true
+	if(sex == 2)
+		return have[2] ? mine == 2 : mine == 1
+	return have[1] ? mine == 1 : mine == 2
+}
+
+uni_model_sex(const model[])
+{
+	if(containi(model,"bfem") != -1)
+		return 2
+
+	return containi(model,"fem") != -1 ? 1 : 0
+}
+
+// ARP_H9Central (callfunc): the character's gender, 0 male, 1 female, -1 not known; and the air of his space suit in tenths of a percent, -1 for none kept
+public H9Central_SpaceLoad(id,gender,air)
+{
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	g_Gender[id] = gender == 0 || gender == 1 ? gender : -1
+	if(air >= 0)
+	{
+		g_AirSeq[id]++
+		g_Air[id] = float(clamp(air,0,1000)) / 10.0
+		g_AirSaved[id] = clamp(air,0,1000)
+	}
+
+	return 1
+}
+
+// the air for the central character's data, in tenths: -1 while none is known yet
+public H9Central_SpaceGet(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || g_AirSaved[id] < 0)
+		return -1
+
+	return floatround(g_Air[id] * 10.0)
 }
 
 uni_base_name(u,base,out[],len)
@@ -632,15 +873,19 @@ uni_base_name(u,base,out[],len)
 uni_var_label(u,v,out[],len)
 	copy(out,len,v ? g_UVarLab[u][v - 1] : g_UClean[u])
 
-uni_base_size(u,base)
+// the models of a base that the picker shows a wearer of that sex (all: -1)
+uni_base_size(u,base,sex = -1)
 {
 	new n
 	for(new m;m < g_UMCount[u];m++)
-		if(g_UMBase[u][m] == base)
+		if(g_UMBase[u][m] == base && (sex < 0 || uni_shows(u,m,sex)))
 			n++
 
 	return n
 }
+
+bool:uni_base_shown(u,base,sex)
+	return uni_base_size(u,base,sex) > 0
 
 // the model's place in the uniform's parsed list, -1 when it is not there
 uni_model_index(u,const model[])
@@ -683,7 +928,7 @@ bool:uni_rule()
 // whether a member of team may wear the uniform: its own faction; a disguise ("anyone") any faction while arp_h9_uniforms_disguise is 1
 bool:uni_allowed(u,team)
 {
-	if(g_UCustom[u])
+	if(g_UCustom[u] || g_USpace[u])
 		return true
 
 	if(team < ARP_H9_TEAM_FIRST || team > ARP_H9_TEAMS)
@@ -701,10 +946,10 @@ bool:uni_can_use(id,u,bool:say)
 	if(!is_user_connected(id) || is_user_bot(id))
 		return false
 
-	if(!get_pcvar_num(p_On))
+	if(g_USpace[u] ? !get_pcvar_num(p_Space) : !get_pcvar_num(p_On))
 	{
 		if(say)
-			client_print(id,print_chat,"[ARP] Uniforms are switched off on this server.")
+			client_print(id,print_chat,g_USpace[u] ? "[ARP] Space suits are switched off on this server." : "[ARP] Uniforms are switched off on this server.")
 		return false
 	}
 
@@ -715,10 +960,10 @@ bool:uni_can_use(id,u,bool:say)
 		return false
 	}
 
-	if(!g_HaveForce || !ARP_H9_UniformRule())
+	if(!g_HaveForce || (!g_USpace[u] && !ARP_H9_UniformRule()))
 	{
 		if(say)
-			client_print(id,print_chat,"[ARP] Uniforms can be worn only while the faction models are in force (arp_h9_forcemodel 1).")
+			client_print(id,print_chat,g_HaveForce ? "[ARP] Uniforms can be worn only while the faction models are in force (arp_h9_forcemodel 1)." : "[ARP] Clothes cannot be changed here: ARP_ForceModel is not loaded.")
 		return false
 	}
 
@@ -1069,10 +1314,124 @@ public _Uniform(id,ItemId)
 		return PLUGIN_HANDLED
 	}
 
-	if(uni_can_use(id,u,true))
+	if(!uni_can_use(id,u,true))
+		return PLUGIN_HANDLED
+
+	if(g_USpace[u])
+		uni_wear_space(id,u,false)
+	else
 		uni_base_menu(id,u)
 
 	return PLUGIN_HANDLED
+}
+
+// the suit for his look: the longest look of the map line that his look's name holds, when it is his gender's; else male, female or blond by his gender.
+// out: the model; false when it is the one for his gender (no suit is made for his look)
+bool:uni_space_pick(id,u,out[],len)
+{
+	new look[UNI_NAME]
+	uni_look(id,look,UNI_NAME - 1)
+
+	return uni_space_for(u,look,uni_sex(id),out,len)
+}
+
+// the same for a look and a sex (0 a man, 1 a woman, 2 a blond woman)
+bool:uni_space_for(u,const look[],sex,out[],len)
+{
+	static rest[UNI_MAP],carry[UNI_MAP]
+	new piece[80],from[UNI_NAME],to[UNI_NAME],best,bestsex,pos
+	out[0] = 0
+
+	// a suit already (custom clothing in one, or one kept): his gender's own
+	if(uni_model_index(u,look) >= 0 && (uni_suit_sex(u,look) != 0) == (sex != 0))
+	{
+		copy(out,len,look)
+		return true
+	}
+
+	copy(rest,UNI_MAP - 1,g_UMap[u])
+	while(rest[0])
+	{
+		strtok(rest,piece,charsmax(piece),carry,UNI_MAP - 1,';')
+		copy(rest,UNI_MAP - 1,carry)
+		trim(piece)
+		pos = contain(piece,"=")
+		if(pos < 1)
+			continue
+		copy(from,min(pos,UNI_NAME - 1),piece)
+		trim(from)
+		copy(to,UNI_NAME - 1,piece[pos + 1])
+		trim(to)
+		if(from[0] && to[0] && strlen(from) > best && containi(look,from) != -1)
+		{
+			best = strlen(from)
+			bestsex = uni_model_sex(from)
+			copy(out,len,to)
+		}
+	}
+
+	// the suit of a look is of the look's gender
+	if(best && (bestsex != 0) == (sex != 0))
+		return true
+
+	copy(out,len,sex == 2 && g_UBlond[u][0] ? g_UBlond[u] : sex ? g_UFemale[u] : g_UMale[u])
+
+	return false
+}
+
+// a suit's gender: its male, female or blond line, else its name
+uni_suit_sex(u,const suit[])
+{
+	if(equali(suit,g_UMale[u]))
+		return 0
+	if(g_UBlond[u][0] && equali(suit,g_UBlond[u]))
+		return 2
+	if(equali(suit,g_UFemale[u]))
+		return 1
+
+	return uni_model_sex(suit)
+}
+
+uni_wear_space(id,u,bool:quiet)
+{
+	new suit[UNI_NAME],look[UNI_NAME],path[96],prev = g_Worn[id]
+	new bool:made = uni_space_pick(id,u,suit,UNI_NAME - 1)
+	uni_look(id,look,UNI_NAME - 1)
+
+	formatex(path,95,"models/player/%s/%s.mdl",suit,suit)
+	if(!suit[0] || !file_exists(path))
+	{
+		if(!quiet)
+			client_print(id,print_chat,"[ARP] The %s's model (%s) is not installed on this server.",g_UName[u],suit)
+		return 0
+	}
+
+	if(!ARP_H9_UniformModelOn(id,suit,1))
+	{
+		if(!quiet)
+			client_print(id,print_chat,"[ARP] The %s cannot be worn now.",g_UName[u])
+		return 0
+	}
+	if(!quiet)
+		uni_sound(id,true)
+
+	g_Worn[id] = u + 1
+	g_Cover[id] = false
+	copy(g_WornModel[id],UNI_NAME - 1,suit)
+	g_PendName[id][0] = 0
+	g_PendModel[id][0] = 0
+
+	if(quiet)
+		client_print(id,print_chat,"[ARP] You are wearing your %s (%s).",g_UName[u],suit)
+	else if(prev && prev != u + 1)
+		client_print(id,print_chat,"[ARP] You take off the %s and put on the %s (%s).",g_UName[prev - 1],g_UName[u],suit)
+	else
+		client_print(id,print_chat,"[ARP] You put on the %s (%s).",g_UName[u],suit)
+
+	if(!made && !quiet)
+		client_print(id,print_chat,"[ARP] No space suit is made for your look (%s): you wear the nearest one for you.",look)
+
+	return 1
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the menus
@@ -1088,10 +1447,18 @@ uni_base_menu(id,u)
 		return
 	}
 
+	new sex = uni_sex(id),shown,last
+	for(new b;b < g_UBCount[u];b++)
+		if(uni_base_shown(u,b,sex))
+		{
+			shown++
+			last = b
+		}
+
 	// one base: straight to its variants
-	if(g_UBCount[u] == 1)
+	if(shown <= 1)
 	{
-		uni_variant_menu(id,u,0)
+		uni_variant_menu(id,u,shown ? last : 0)
 		return
 	}
 
@@ -1108,8 +1475,11 @@ uni_base_menu(id,u)
 	new menu = menu_create(title,"UniBaseHandle")
 	for(new b;b < g_UBCount[u];b++)
 	{
+		if(!uni_base_shown(u,b,sex))
+			continue
+
 		uni_base_name(u,b,base,UNI_NAME - 1)
-		n = uni_base_size(u,b)
+		n = uni_base_size(u,b,sex)
 
 		if(n > 1)
 			formatex(text,79,"%s (%d)%s",base,n,b == worn ? " - worn" : "")
@@ -1156,9 +1526,9 @@ uni_variant_menu(id,u,b)
 	g_PickU[id] = u
 	g_PickHash[id] = g_UHash[u]
 
-	new only = -1,n
+	new only = -1,n,sex = uni_sex(id)
 	for(new m;m < g_UMCount[u];m++)
-		if(g_UMBase[u][m] == b)
+		if(g_UMBase[u][m] == b && uni_shows(u,m,sex))
 		{
 			only = m
 			n++
@@ -1168,6 +1538,11 @@ uni_variant_menu(id,u,b)
 	if(n == 1)
 	{
 		uni_wear(id,u,only,false)
+		return
+	}
+	if(!n)
+	{
+		client_print(id,print_chat,"[ARP] The %s has no model for you.",g_UName[u])
 		return
 	}
 
@@ -1181,7 +1556,7 @@ uni_variant_menu(id,u,b)
 	for(new v;v <= g_UVarNum[u];v++)
 		for(new m;m < g_UMCount[u];m++)
 		{
-			if(g_UMBase[u][m] != b || g_UMVar[u][m] != v)
+			if(g_UMBase[u][m] != b || g_UMVar[u][m] != v || !uni_shows(u,m,sex))
 				continue
 
 			uni_var_label(u,v,label,UNI_VAR - 1)
@@ -1233,7 +1608,7 @@ uni_worn_menu(id)
 	menu_additem(menu,"Take it off","0")
 	if(g_UCustom[u])
 		menu_additem(menu,"Type another model","1")
-	else if(uni_parse(u) > 1)
+	else if(!g_USpace[u] && uni_parse(u) > 1)
 		menu_additem(menu,"Pick another model","1")
 
 	arpvgui_menu_display(id,menu,"arpuni.worn",g_UName[u],"UniWornHandle")
@@ -1370,7 +1745,19 @@ public EventHud(Name[],Data[],Len)
 
 	new id = Data[0]
 	if(Data[1] == HUD_PRIM && id >= 1 && id <= MAX_PLAYERS && g_Worn[id] && is_user_alive(id))
-		ARP_AddHudItem(id,HUD_PRIM,0,"Uniform: %s%s",g_UName[g_Worn[id] - 1],uni_hidden(id) ? " (disguised)" : "")
+		ARP_AddHudItem(id,HUD_PRIM,0,"%s: %s%s",g_USpace[g_Worn[id] - 1] ? "Wearing" : "Uniform",g_UName[g_Worn[id] - 1],uni_hidden(id) ? " (disguised)" : "")
+
+	// the OXYGEN panel: while he wears a space suit, on any map (the air goes on a vacuum map alone); without one on a vacuum map, where he chokes
+	if(Data[1] == HUD_SEC && id >= 1 && id <= MAX_PLAYERS && !g_AirOff[id] && is_user_alive(id) && ARP_PlayerReady(id) && get_pcvar_num(p_Space))
+	{
+		new bool:worn = g_Worn[id] && g_USpace[g_Worn[id] - 1]
+		if(worn || uni_airless())
+		{
+			new bool:suit = worn || vac_suited(id)
+			ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,suit ? "Space suit" : "No space suit")
+			ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: %d / 100",suit ? (get_pcvar_num(p_Oxygen) ? floatround(g_Air[id],floatround_ceil) : 100) : 0)
+		}
+	}
 
 	return PLUGIN_CONTINUE
 }
@@ -1393,21 +1780,24 @@ public EventDescription(Name[],Data[],Len)
 // once a second: a worn uniform that may no longer be worn comes off; a kept one is put on again when it may be
 public uni_tick()
 {
-	new Float:now = get_gametime(),bool:adventure = get_cvar_num("arp_h9_adventure_on") > 0
+	new Float:now = get_gametime(),bool:adventure = get_cvar_num("arp_h9_adventure_on") > 0,bool:airless = uni_airless()
 
 	for(new id = 1;id <= MAX_PLAYERS;id++)
 	{
 		if(!is_user_connected(id) || is_user_bot(id))
 			continue
 
+		if(airless)
+			vac_player(id,now)
+
 		if(g_Worn[id])
 		{
 			new u = g_Worn[id] - 1,team = uni_team(id)
 
-			if(!get_pcvar_num(p_On) || !g_HaveForce || !ARP_H9_UniformRule())
+			if(g_USpace[u] ? (!get_pcvar_num(p_Space) || !g_HaveForce) : (!get_pcvar_num(p_On) || !g_HaveForce || !ARP_H9_UniformRule()))
 			{
 				uni_off(id)
-				client_print(id,print_chat,"[ARP] Uniforms are off now: you take off the %s.",g_UName[u])
+				client_print(id,print_chat,"[ARP] %s are off now: you take off the %s.",g_USpace[u] ? "Space suits" : "Uniforms",g_UName[u])
 			}
 			else if(g_UCustom[u] && !get_pcvar_num(p_Custom))
 			{
@@ -1433,7 +1823,7 @@ public uni_tick()
 		if(!g_Placed[id] && adventure && uni_team(id) > 0)
 			g_Placed[id] = true
 
-		if(!g_PendName[id][0] || !g_Placed[id] || !ARP_PlayerReady(id) || !is_user_alive(id) || !uni_rule())
+		if(!g_PendName[id][0] || !ARP_PlayerReady(id) || !is_user_alive(id))
 			continue
 
 		new u = uni_by_name(g_PendName[id])
@@ -1444,13 +1834,24 @@ public uni_tick()
 			continue
 		}
 
+		// a space suit needs no team and no force; any other uniform both
+		if(g_USpace[u])
+		{
+			if(get_pcvar_num(p_Space) && g_HaveForce && uni_can_use(id,u,false) && uni_wear_space(id,u,true))
+				continue
+		}
+		else if(!g_Placed[id] || !uni_rule())
+			continue
+
 		new m,why[64]
-		if(g_UCustom[u])
+		if(g_USpace[u])
+			m = -1
+		else if(g_UCustom[u])
 			m = uni_custom_ok(g_PendModel[id],why,63) ? 0 : -1
 		else
 			m = uni_model_index(u,g_PendModel[id])
 
-		if(m >= 0 && uni_can_use(id,u,false))
+		if(m >= 0 && !g_USpace[u] && uni_can_use(id,u,false))
 		{
 			if(g_UCustom[u])
 				uni_wear_custom(id,u,g_PendModel[id],true)
@@ -1462,7 +1863,9 @@ public uni_tick()
 		if(now - g_PendSince[id] < UNI_GRACE)
 			continue
 
-		if(m < 0)
+		if(g_USpace[u])
+			client_print(id,print_chat,"[ARP] Your %s could not be put on again: you are not wearing it.",g_UName[u])
+		else if(m < 0)
 			client_print(id,print_chat,"[ARP] The model of your %s (%s) is no longer offered: use the uniform to pick another.",g_UName[u],g_PendModel[id])
 		else
 			client_print(id,print_chat,"[ARP] Your %s could not be put on again: you are not wearing it.",g_UName[u])
@@ -1529,8 +1932,22 @@ bool:uni_db_ready()
 	new Handle:st = SQL_PrepareQuery(db,"%s",query),bool:ok = SQL_Execute(st) ? true : false
 	if(!ok)
 		SQL_QueryError(st,msg,127)
-
 	SQL_FreeHandle(st)
+
+	// the air of the space suit (section 12 of docs\ARP_UNIFORMS.txt): air in tenths of a percent
+	if(ok)
+	{
+		if(ARP_SqlMode() == MYSQL)
+			formatex(query,299,"CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),air INT(11),updated INT(11),UNIQUE KEY (authid))",g_AirTable)
+		else
+			formatex(query,299,"CREATE TABLE IF NOT EXISTS %s (authid VARCHAR(36),air INT(11),updated INT(11),UNIQUE (authid))",g_AirTable)
+		st = SQL_PrepareQuery(db,"%s",query)
+		ok = SQL_Execute(st) ? true : false
+		if(!ok)
+			SQL_QueryError(st,msg,127)
+		SQL_FreeHandle(st)
+	}
+
 	SQL_FreeHandle(db)
 
 	if(!ok)
@@ -1580,6 +1997,32 @@ public EventReady(Name[],Data[],Len)
 
 	ARP_CleverQuery(ARP_SqlHandle(),"UniDbLoaded",query,data,3)
 
+	formatex(query,259,"SELECT air FROM %s WHERE authid='%s'",g_AirTable,key)
+	data[2] = ++g_AirSeq[id]
+	ARP_CleverQuery(ARP_SqlHandle(),"AirDbLoaded",query,data,3)
+
+	return PLUGIN_CONTINUE
+}
+
+public AirDbLoaded(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
+{
+	#pragma unused size,queuetime
+
+	new id = data[0]
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || get_user_userid(id) != data[1] || g_AirSeq[id] != data[2])
+		return PLUGIN_CONTINUE
+
+	if(failstate != TQUERY_SUCCESS || errnum)
+	{
+		uni_db_fail("read the air",error)
+		return PLUGIN_CONTINUE
+	}
+
+	// a character with no row has a full suit
+	new air = SQL_NumResults(query) > 0 ? clamp(SQL_ReadResult(query,0),0,1000) : 1000
+	g_Air[id] = float(air) / 10.0
+	g_AirSaved[id] = SQL_NumResults(query) > 0 ? air : 1000
+
 	return PLUGIN_CONTINUE
 }
 
@@ -1624,6 +2067,8 @@ public EventSave(Name[],Data[],Len)
 	if(id < 1 || id > MAX_PLAYERS || !g_DbKey[id][0])
 		return PLUGIN_CONTINUE
 
+	air_save(id)
+
 	new now[UNI_ITEM + UNI_NAME + 2]
 	uni_state(id,now,charsmax(now))
 
@@ -1658,6 +2103,25 @@ public EventSave(Name[],Data[],Len)
 	ARP_CleverQuery(ARP_SqlHandle(),"UniDbSaved",query)
 
 	return PLUGIN_CONTINUE
+}
+
+// his air, when it was read and changed since
+air_save(id)
+{
+	new air = floatround(g_Air[id] * 10.0)
+	if(g_AirSaved[id] < 0 || air == g_AirSaved[id] || !uni_db_ready())
+		return
+
+	new key[72],query[260]
+	copy(key,71,g_DbKey[id])
+	ARP_SqlEscape(key,71)
+	if(ARP_SqlMode() == MYSQL)
+		formatex(query,259,"REPLACE INTO %s (authid,air,updated) VALUES ('%s',%d,%d)",g_AirTable,key,air,get_systime())
+	else
+		formatex(query,259,"INSERT OR REPLACE INTO %s (authid,air,updated) VALUES ('%s',%d,%d)",g_AirTable,key,air,get_systime())
+
+	g_AirSaved[id] = air
+	ARP_CleverQuery(ARP_SqlHandle(),"UniDbSaved",query)
 }
 
 public UniDbSaved(failstate,Handle:query,error[],errnum,data[],size,Float:queuetime)
@@ -1745,5 +2209,230 @@ public CmdUniformOf()
 	}
 	if(cvar_exists("msscript_uniform_got"))
 		set_cvar_string("msscript_uniform_got",model)
+	return PLUGIN_HANDLED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------- the vacuum and the air
+
+// this map has no air: a vacuum map (include\ApolloRP_H9Vacuum.inc), or arp_h9_vacuum_force 1 with arp_h9_spacesuit 1
+bool:uni_airless()
+	return get_pcvar_num(p_Space) && (get_pcvar_num(p_VacForce) || h9_vacuum_map(g_MapName))
+
+// he wears a space suit (one kept to be put on again counts while it waits)
+bool:vac_suited(id)
+{
+	if(g_Worn[id])
+		return g_USpace[g_Worn[id] - 1] != 0
+
+	new u = g_PendName[id][0] ? uni_by_name(g_PendName[id]) : -1
+
+	return u >= 0 && g_USpace[u]
+}
+
+// once a second, on an airless map, for a living player: his suit's air goes, and without a suit or air he chokes
+vac_player(id,Float:now)
+{
+	if(!is_user_alive(id) || !ARP_PlayerReady(id))
+	{
+		g_VacSaid[id] = false
+		g_VacNext[id] = now + 1.0
+		return
+	}
+
+	// the hook: air where he stands (a pressurised room)
+	new ret
+	if(g_VacFwd > 0 && ExecuteForward(g_VacFwd,ret,id) && ret == PLUGIN_HANDLED)
+	{
+		g_VacNext[id] = now + 1.0
+		return
+	}
+
+	// inside a mech he pilots (ARP_H9Mech): as good as a suit, and his own air is not used
+	if(vac_mech(id))
+	{
+		g_VacSaid[id] = false
+		g_VacNext[id] = now + 1.0
+		return
+	}
+
+	if(vac_suited(id))
+	{
+		if(!get_pcvar_num(p_Oxygen) || !g_Worn[id])
+			return
+
+		new Float:minutes = floatmax(get_pcvar_float(p_OxyMinutes),0.1)
+		g_Air[id] = floatmax(g_Air[id] - 100.0 / (minutes * 60.0),0.0)
+		if(g_Air[id] > 0.0)
+		{
+			if(g_Air[id] <= 10.0 && !g_AirLow[id])
+			{
+				g_AirLow[id] = true
+				client_print(id,print_chat,"[ARP] Your suit's air is low (%d%%). Use an oxygen tank.",floatround(g_Air[id],floatround_ceil))
+			}
+			g_VacSaid[id] = false
+			return
+		}
+	}
+
+	if(now < g_VacNext[id])
+		return
+
+	g_VacNext[id] = now + floatmax(get_pcvar_float(p_VacEvery),1.0)
+
+	if(!g_VacSaid[id])
+	{
+		g_VacSaid[id] = true
+		client_print(id,print_chat,vac_suited(id) ? "[ARP] Your suit has no air left: you are choking. Use an oxygen tank." : "[ARP] There is no air here: you are choking. Put on a space suit.")
+	}
+
+	vac_hurt(id)
+}
+
+// whether he pilots a mech (ARP_H9Mech's H9Mech_Piloting, as ARP_H9Ships and ARP_H9Gate ask it; false without that plugin running)
+bool:vac_mech(id)
+{
+	new plugin = is_plugin_loaded("ARP_H9Mech.amxx",true),t[2],status[16]
+	if(plugin < 0)
+		return false
+	get_plugin(plugin,t,1,t,1,t,1,t,1,status,charsmax(status))
+	if(!equal(status,"running") && !equal(status,"debug"))
+		return false
+	if(callfunc_begin("H9Mech_Piloting","ARP_H9Mech.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+
+	return callfunc_end() == 1
+}
+
+// the vacuum's damage, as starvation's (ARP_HungerMod): the game's own, from within, as drowning is: no armour or shielding stops it, and nobody has a kill of it
+vac_hurt(id)
+{
+	new Float:takes,Float:damage = get_pcvar_float(p_VacDamage)
+	pev(id,pev_takedamage,takes)
+	if(damage < 1.0 || takes == 0.0 || pev(id,pev_flags) & FL_GODMODE)
+		return
+
+	if(!pev_valid(g_VacEnt))
+	{
+		g_VacEnt = engfunc(EngFunc_CreateNamedEntity,engfunc(EngFunc_AllocString,"info_target"))
+		if(!pev_valid(g_VacEnt))
+			return
+		set_pev(g_VacEnt,pev_classname,"vacuum")
+	}
+
+	new Float:origin[3]
+	pev(id,pev_origin,origin)
+	engfunc(EngFunc_SetOrigin,g_VacEnt,origin)
+
+	if(g_VacSnd && get_pcvar_num(p_VacSounds))
+	{
+		emit_sound(id,CHAN_VOICE,g_SndGasp,1.0,ATTN_NORM,0,random_num(92,108))
+		emit_sound(id,CHAN_BODY,g_SndPain[random_num(0,sizeof(g_SndPain) - 1)],0.8,ATTN_NORM,0,PITCH_NORM)
+	}
+
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_DeathBy","ARP_H9Central.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_str("Choked in the vacuum",false)
+		callfunc_end()
+	}
+
+	ExecuteHamB(Ham_TakeDamage,id,g_VacEnt,g_VacEnt,damage,DMG_DROWN)
+}
+
+// the Oxygen Tank: fills his suit's air by arp_h9_oxygen_fill percent
+public _OxygenTank(id,ItemId)
+{
+	if(!get_pcvar_num(p_Space) || !get_pcvar_num(p_Oxygen))
+	{
+		client_print(id,print_chat,"[ARP] A tank of air for a space suit. Space suits need no air on this server.")
+		return PLUGIN_HANDLED
+	}
+	if(g_AirSaved[id] < 0)
+	{
+		client_print(id,print_chat,"[ARP] Your suit's air is not known yet. Try again in a moment.")
+		return PLUGIN_HANDLED
+	}
+	if(g_Air[id] >= 99.95)
+	{
+		client_print(id,print_chat,"[ARP] Your suit's air is full.")
+		return PLUGIN_HANDLED
+	}
+	if(ARP_GetUserItemNum(id,ItemId) < 1)
+		return PLUGIN_HANDLED
+
+	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) - 1)
+	g_Air[id] = floatmin(g_Air[id] + float(clamp(get_pcvar_num(p_OxyFill),1,100)),100.0)
+	g_AirLow[id] = false
+	g_VacSaid[id] = false
+	client_print(id,print_chat,"[ARP] You fill your suit's air: %d%%.",floatround(g_Air[id],floatround_ceil))
+
+	return PLUGIN_HANDLED
+}
+
+// ARP_H9Ships (callfunc): the Dock Master's items: 0 the first space suit, 1 the Oxygen Tank (0 while arp_h9_oxygen is 0); 0 for none
+public H9_SpaceItem(which)
+{
+	if(which == 1)
+		return get_pcvar_num(p_Oxygen) ? g_Tank : 0
+
+	return g_Spaced >= 0 ? g_UItem[g_Spaced] : 0
+}
+
+public CmdOxygen(id)
+{
+	if(!is_user_connected(id))
+		return PLUGIN_HANDLED
+
+	g_AirOff[id] = !g_AirOff[id]
+	if(g_AirSaved[id] < 0)
+		client_print(id,print_chat,"[ARP] Your suit's air is not known yet. The OXYGEN panel is %s.",g_AirOff[id] ? "hidden" : "shown")
+	else if(get_pcvar_num(p_Oxygen))
+		client_print(id,print_chat,"[ARP] Your suit's air: %d%%. The OXYGEN panel is %s (arp_oxygen or say /oxygen again to %s it).",floatround(g_Air[id],floatround_ceil),
+			g_AirOff[id] ? "hidden" : "shown",g_AirOff[id] ? "show" : "hide")
+	else
+		client_print(id,print_chat,"[ARP] The OXYGEN panel is %s (arp_oxygen or say /oxygen again to %s it).",g_AirOff[id] ? "hidden" : "shown",g_AirOff[id] ? "show" : "hide")
+
+	return PLUGIN_HANDLED
+}
+
+// the server's console: the space suit a look gets, "arp_h9_spacesuit_for <model> [male|female]" (no gender: the look's own)
+public CmdSuitFor()
+{
+	new look[UNI_NAME],g[8],suit[UNI_NAME]
+	read_argv(1,look,UNI_NAME - 1)
+	read_argv(2,g,7)
+	if(!look[0] || g_Spaced < 0)
+	{
+		server_print("[ARP] arp_h9_spacesuit_for <model> [male|female]: the space suit that look wears.%s",g_Spaced < 0 ? " No space suit is in uniforms.ini." : "")
+		return PLUGIN_HANDLED
+	}
+
+	new female = g[0] ? (equali(g,"female") ? 1 : 0) : (containi(look,"fem") != -1 ? 1 : 0)
+	new sex = female ? (containi(look,"bfem") != -1 ? 2 : 1) : 0
+	new bool:made = uni_space_for(g_Spaced,look,sex,suit,UNI_NAME - 1)
+	server_print("[ARP] %s (%s): %s%s",look,sex == 2 ? "blond woman" : sex ? "woman" : "man",suit,made ? "" : " (none made for that look: the nearest by gender)")
+
+	return PLUGIN_HANDLED
+}
+
+// the server's console: whether this map is airless, and why, and each player's suit and air
+public CmdVacuum()
+{
+	new prefix[64],name[32]
+	get_pcvar_string(p_VacPrefix,prefix,charsmax(prefix))
+	server_print("[ARP] vacuum: %s is %s (arp_h9_spacesuit %d, prefix ^"%s^", space_maps.ini %s, arp_h9_vacuum_force %d); damage %d every %d s, sounds %d (%s); oxygen %d, %d minutes, a tank %d%%.",
+		g_MapName,uni_airless() ? "AIRLESS" : "not airless",get_pcvar_num(p_Space),prefix,h9_vacuum_listed(g_MapName) ? "lists it" : "does not list it",get_pcvar_num(p_VacForce),get_pcvar_num(p_VacDamage),
+		get_pcvar_num(p_VacEvery),get_pcvar_num(p_VacSounds),g_VacSnd ? "precached" : "not precached",get_pcvar_num(p_Oxygen),get_pcvar_num(p_OxyMinutes),get_pcvar_num(p_OxyFill))
+
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+	{
+		if(!is_user_connected(id))
+			continue
+		get_user_name(id,name,charsmax(name))
+		server_print("  %s: %s, air %.1f%%%s, gender %d, sex %d%s",name,vac_suited(id) ? g_WornModel[id] : "no suit",g_Air[id],g_AirSaved[id] < 0 ? " (not read)" : "",g_Gender[id],
+			uni_sex(id),is_user_bot(id) ? ", a bot (does not choke)" : "")
+	}
+
 	return PLUGIN_HANDLED
 }

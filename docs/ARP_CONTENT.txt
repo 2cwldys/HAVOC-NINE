@@ -394,6 +394,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     MSR Recruiting Officer           recruit  RepuTengu                    -1560 30 -3324    180      Alexandria, Detention Facility hall behind the north gate (al_armorygate), east side
     MSR Recruiting Officer           recruit  RepuTengu                    -1990 -500 -920   180      Paradise City, Ministry of Defense Facility office, behind pc_mdfacgate and pc_msrmdoffice1
     MSR Recruiting Officer           recruit  RepuTengu                    220 760 1052      180      Xenon City, Civil Protection post front hall behind the CP gate, east end
+    MSR Recruiting Officer           recruit  RepuTengu                    -1940 704 -3352   0        Alexandria lower level, in the street by the west wall between the ATM Terminal and the lift
     Insurrection Recruiter           recruit  ins_prole_helm               -1336 1852 -2724  0        Alexandria, Golgotha Hideout first room behind al_golgohideout, west end
     Insurrection Recruiter           recruit  ins_prole_helm               160 1596 -270     180      Paradise City, Org Headquarters ground floor lobby behind pc_orghqroma1
     Insurrection Recruiter           recruit  ins_prole_helm               -1625 360 607     0        Xenon City underground, Underground Hideout behind xe_ug_hideout, west wall

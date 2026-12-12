@@ -287,3 +287,6 @@ read is left out and logged; more than 64 mechs on one map: the rest stay in the
  * The weapons did not come back as he climbed out: they are in his inventory; using them takes them out.
 
 Not seen in a game yet.
+
+ON A VACUUM MAP (docs\ARP_UNIFORMS.txt, 12) a mech is as good as a space suit: its pilot takes no vacuum damage, makes no choking sound and uses no
+air while he is inside it (H9Mech_Piloting). The moment he gets out, the vacuum's rules are his again.

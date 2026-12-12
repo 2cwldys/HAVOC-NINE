@@ -3736,6 +3736,39 @@ H9_IsSoldier(Index)
 	return equal(Mark,"ms_guard") && entity_get_float(Index,EV_FL_health) > 0.0
 }
 
+// H9: whether an entity is one of msscript's living monsters (an info_target of TS's with FL_MONSTER, host	sgame.cpp) that has a name: its
+// botfoes.cpp writes the name in noise2 and "ms_hostile" in noise3 for an enemy of players. One that is not drawn (the Game Master, the scripts'
+// hidden helper) is not one
+H9_IsMsMonster(Index)
+{
+	static MClass[12],MName[2]
+	entity_get_string(Index,EV_SZ_classname,MClass,11)
+	if(!equal(MClass,"info_target") || !(entity_get_int(Index,EV_INT_flags) & FL_MONSTER) || entity_get_float(Index,EV_FL_health) <= 0.0 || (entity_get_int(Index,EV_INT_effects) & EF_NODRAW))
+		return 0
+	entity_get_string(Index,EV_SZ_noise2,MName,1)
+	return MName[0] != 0
+}
+
+// A monster of msscript's, as a smaller plaque: its name, its health of its most, and whether it is hostile
+H9_PlaqueMonster(Index)
+{
+	static Name[33],Mark[12]
+	entity_get_string(Index,EV_SZ_noise2,Name,32)
+	entity_get_string(Index,EV_SZ_noise3,Mark,11)
+	new Health = floatround(entity_get_float(Index,EV_FL_health),floatround_ceil)
+	new Most = floatround(entity_get_float(Index,EV_FL_max_health),floatround_ceil)
+	if(Most < Health)
+		Most = Health
+
+	g_PlaqueNum = 0
+	H9_PlaqueAdd(HUDK_PLAQUE_SMALL,"%s",Name)
+	H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Health: %d / %d",Health,Most)
+	if(equal(Mark,"ms_hostile"))
+		H9_PlaqueAdd(HUDK_PLAQUE_WARN,"Stance: Hostile")
+	else
+		H9_PlaqueAdd(HUDK_PLAQUE_TAG,"Stance: Friendly")
+}
+
 // H9: whether an entity is one of msscript's living citizens on foot (civilians.cpp marks its noise1 ms_civ)
 H9_IsCitizen(Index)
 {
@@ -4540,6 +4573,23 @@ GetMsg(id,Index)
 			entity_get_string(Index,EV_SZ_netname,Name,32)
 			UTIL_ARP_ClientPrint(id,"%s^nHealth: %d / %d",Name[0] ? Name : "Soldier",floatround(entity_get_float(Index,EV_FL_health),floatround_ceil),
 				max(floatround(entity_get_float(Index,EV_FL_max_health),floatround_ceil),floatround(entity_get_float(Index,EV_FL_health),floatround_ceil)))
+		}
+	}
+	// H9: a monster of msscript's (or another of its NPCs with no plaque of its own kind above): a smaller plaque
+	else if(H9_IsMsMonster(Index))
+	{
+		if(Panel)
+		{
+			H9_PlaqueMonster(Index)
+			H9_PlaqueSend(id)
+
+			g_PlaqueKey[id] = Index
+			g_PlaqueAt[id] = get_gametime()
+		}
+		else
+		{
+			entity_get_string(Index,EV_SZ_noise2,Name,32)
+			UTIL_ARP_ClientPrint(id,"%s^nHealth: %d",Name,floatround(entity_get_float(Index,EV_FL_health),floatround_ceil))
 		}
 	}
 	else if(equali(Classname,"func_door") || equali(Classname,"func_door_rotating"))
@@ -6917,7 +6967,7 @@ public _ARP_AddHudItemKind(Plugin,Params)
 		return UTIL_ARP_ThrowError(AMX_ERR_NATIVE,0,g_Query,Plugin)
 	}
 
-	if(Kind < HUDK_EXTRA || (Kind > HUDK_NEED && (Kind < HUDK_WANTED_MSR || Kind > HUDK_MECH_BAR)))
+	if(Kind < HUDK_EXTRA || (Kind > HUDK_NEED && (Kind < HUDK_WANTED_MSR || Kind > HUDK_OXYGEN_BAR)))
 		Kind = HUDK_EXTRA
 
 	vdformat(g_Query,4095,5,6)

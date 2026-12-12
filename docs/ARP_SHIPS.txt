@@ -324,6 +324,12 @@ and reads why. h9_ship_devtrip 1 leaves him there.
    arp_h9_ships_smuggle 1           the transponder and the police's inspections. 0: neither
    arp_h9_ships_impound 25000       dollars for the release of an impounded ship. 0: the police cannot impound
 The transponder's price is in the Black Market's lines of npcs.ini:  sell "Smuggler's_Transponder 200000"
+SPACE SUITS. A port NPC with "suit" in its does line (does = dock, fuel, suit: the Dock Master of h9_tsrp_hive) has "Buy a space suit or oxygen": the Space Suit
+for arp_h9_spacesuit_price (25000) and Oxygen Tanks, one or five, for arp_h9_oxygen_tank_price (2500) each, while arp_h9_spacesuit is 1 (the tanks while arp_h9_oxygen
+is 1). The items are ARP_Uniforms'; docs\ARP_UNIFORMS.txt, 12.
+VACUUM MAPS (docs\ARP_UNIFORMS.txt, 12: adv_space_ maps and configs\arp\space_maps.ini) are never the goal of "Join random adventure": an open server on one
+is left out, and the random adventure of this game never is one. They are picked by hand only, and the Adventures, Ports and Other servers lists mark
+them " (vacuum)".
 
 6. COMMANDS
 -----------

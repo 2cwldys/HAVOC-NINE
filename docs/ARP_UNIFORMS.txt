@@ -27,6 +27,11 @@ uniform by its NUMBER:
 ARP refuses the name "MSR Uniform" because it is also inside "Smuggler's MSR Uniform". The numbers are docs\ARP_ITEMS.txt's;
 arp_h9_uniforms_list prints the ones of the running map. A shop's sell line may use the name: it takes the shortest that fits.
 
+BY GENDER (section 13): a woman's picker shows only a uniform's female models, a man's only the others.
+
+THE SPACE SUIT (section 12) is a uniform too: one item, sold by the Dock Master of the hive's spaceport for 25000. Its model is picked for the wearer
+from his look, and it keeps him alive on a vacuum map, where a player without one chokes.
+
 Each uniform has its own picture in the inventory window and over a dropped pack (sprites\h9_arpicons.spr, frames 96 to 99: a
 folded shirt, blue with a gold star for the Republic, olive with a red armband for the Insurrection; the smugglers' copies are darker
 and carry a yellow contraband tag). A dropped uniform lies on the floor as every ARP item does: the pack model with its picture over
@@ -170,6 +175,10 @@ A PLAYER
 THE SERVER'S CONSOLE (or rcon)
   arp_h9_uniforms_list             the switches, whether the force's rule holds, each uniform with its item number, faction, bases and
                                    variants as parsed, and who wears or keeps what
+  arp_h9_vacuum_status             whether this map is a vacuum map and why, the vacuum's numbers, and each player's suit, air and gender
+  arp_h9_spacesuit_for <model> [male|female]    the space suit a player of that look wears (section 12)
+A PLAYER, the space suit's air
+  say /oxygen, arp_oxygen          his suit's air, and hides the OXYGEN panel or shows it again
 CVARS (plugin default / configs\arp\arp.cfg)
   arp_h9_uniforms             0 / 1    1: uniforms can be worn (with the force's rule, section 2). 0: stock ARP: the items say so and do
                                        nothing, and a worn one comes off within a second. Read live.
@@ -181,6 +190,7 @@ CVARS (plugin default / configs\arp\arp.cfg)
                                        within a second. Read live.
   arp_h9_uniforms_custom_block "" / ;  more models custom clothing may not put on: names split by ";". Empty: only the factions' lists
                                        are refused. Read live.
+  The space suit's, the vacuum's and the air's: section 12.
   The force's own: arp_h9_forcemodel, arp_h9_models_msr, arp_h9_models_ins, arp_h9_models_pro (COMMANDS.txt).
 
 9. TROUBLESHOOTING
@@ -223,3 +233,110 @@ off; the H9 panel menus (arpuni.base, arpuni.variant, arpuni.worn) look like the
   modelling\arpicons\arpicons_art.py, make_arpicons.py; sprites\h9_arpicons.spr and .txt    the pictures
   tools\gen_items.py, check_items.py        read uniforms.ini for docs\ARP_ITEMS.txt
   build.bat                                 ARP_Uniforms at the end of the Apollo RP list (ARP_TARGETS)
+  include\ApolloRP_H9Vacuum.inc (new)       h9_vacuum_map: the one test of a vacuum map (ARP_Uniforms, ARP_H9Gate, ARP_H9Ships)
+  configs\arp\space_maps.ini (new)          the vacuum maps besides adv_space_
+  configs\arp\maps\h9_tsrp_hive\ports.ini   the Dock Master's "suit": he sells the Space Suit and the Oxygen Tank (ARP_H9Ships)
+  ARP_H9Central.sma                         "oxygen" in the character's data; hands its "gender" to ARP_Uniforms
+  ARP_Core.sma, include\ApolloRP_HUD.inc    the HUD kinds 22 and 23 (HUDK_OXYGEN_HEAD, HUDK_OXYGEN_BAR)
+  reTS\cl_dll\h9_arphud.cpp                 the OXYGEN panel (cl_h9_arphud_oxygen)
+
+12. SPACE SUITS, THE VACUUM AND THE AIR
+---------------------------------------
+STATUS: BUILT, COMPILED AND CHECKED ON A RIG SERVER WITH THE VACUUM FORCED (section 14); NOT SEEN IN A GAME.
+
+THE SUIT. [Space Suit] in uniforms.ini ("space 1") is one item. The Dock Master of h9_tsrp_hive's spaceport sells it ("Buy a space suit or oxygen" in his
+menu: ports.ini, does = dock, fuel, suit) for arp_h9_spacesuit_price (25000). Using it puts it on at once: there is no picker. It needs arp_h9_spacesuit 1,
+no faction and no team, and ARP_ForceModel keeps its model whatever the force's rule says (a sealed uniform: arp_h9_forcemodel 0 or no team play does
+not take it off). It comes off as every uniform does (the item again, say /takeoff, arp_uniform_off, the item leaving him), it is kept with the
+character and put on again after a reconnect or a map change, and taking it off gives back the model he had before it. It is no disguise.
+
+ITS MODEL follows the wearer's look: the model he had before any uniform (the one he gets back). The map line of uniforms.ini says which suit a look wears:
+    proletarian            -> proletarian_space
+    proletarian_healthy    -> proletarian_h_space
+    prole_fem              -> proletarian_fem_space
+    prole_bfem             -> proletarian_bf_space   (the same suit as proletarian_fem_space; only her blond head differs)
+The longest look that the name holds wins, so a variant wears its base's suit: proletarian_dirty and any other proletarian_* look proletarian_space,
+proletarian_healthy_* the healthy one, ins_prole_fem the female one, ins_prole_bfem the blond one. A suit of the look is taken only when it is of the
+character's gender. Any other look (a faction's uniform under it, a non-proletarian model, custom clothing) wears the suit of his gender: male
+proletarian_space, female proletarian_fem_space, a blond woman proletarian_bf_space; the chat says "No space suit is made for your look (...): you
+wear the nearest one for you." Putting the suit on over a uniform takes the uniform off, as a second uniform does; the model he gets back at the end is
+the one from before the uniform.
+
+A VACUUM MAP is a map whose name begins with arp_h9_vacuum_prefix ("adv_space_"), or one of configs\arp\space_maps.ini, while arp_h9_spacesuit is 1.
+h9_tsrp_space and the other roleplay maps are not, unless the list names them. The map must run Apollo RP (a roleplay map, or an adv_ map with
+arp_h9_adventure 1). include\ApolloRP_H9Vacuum.inc (h9_vacuum_map) is the one test every plugin uses.
+ADDING A MAP: one line in configs\arp\space_maps.ini (all three copies: apollo-rp\, ts\ and H9XASH\ts\addons\amxmodx\configs\arp): the map's name
+without .bsp; * stands for any letters (h9_*_derelict); ; starts a comment. Any map where a player without a suit should choke belongs there: a map in
+space, a derelict ship, a mine or an asteroid, any other airless place, and an underwater map by the same rule. It counts from the next map.
+SHIP ONLY: the word shiponly after a name ("adv_space_orbital shiponly") says the map is reached by a ship alone: the adventure gate leaves it out of
+its list, its random trip and Join random, and a ship still flies there (h9_vacuum_shiponly). A map the prefix makes a vacuum map may have a line of
+its own for the word. It is read whatever arp_h9_spacesuit is.
+
+ON A VACUUM MAP a living player who wears no space suit chokes: arp_h9_vacuum_damage (5) every arp_h9_vacuum_every (2) seconds, the game's own damage
+from within (as drowning and starving are: no armour or shielding stops it; nobody has a kill of it; a permanent death's notice says "Choked in the
+vacuum"), with a gasp and a pain sound each time while arp_h9_vacuum_sounds is 1 (player/breathe2.wav of valve\sound, player/pain1-3.wav of ts\sound), until he dies. The chat
+says once: "There is no air here: you are choking. Put on a space suit." At 100 health that is 40 seconds. Nothing happens to him before ARP has
+loaded his character, while a kept suit waits to be put on again, in god mode or under the spawn protection.
+A MECH is as good as a suit: while he is inside a mech he pilots (ARP_H9Mech's H9Mech_Piloting, the test ARP_H9Ships and ARP_H9Gate use) he takes no
+damage, makes no sound and uses no air; out of it the rules above are back at once. A mech has no other seats, so its pilot is the one aboard.
+BOTS DO NOT CHOKE: they cannot buy or wear a suit, and a bot that died every 40 seconds would be no use to anybody.
+A PRESSURISED ROOM is not there yet. The hook for it: the forward ARP_H9_VacuumAir(id) of ARP_Uniforms; a plugin that returns PLUGIN_HANDLED says he
+stands where there is air (a zones.ini box, an airlock, a map entity), and he neither chokes nor uses air there. By default the whole map is airless,
+and with a suit he roams it freely.
+
+THE AIR (arp_h9_oxygen 1). A suit worn on a vacuum map uses its air: a full suit lasts arp_h9_oxygen_minutes (30). At 10 percent the chat warns him once;
+at 0 he chokes as if he wore none, until he fills it. Off vacuum maps the air stays as it is. The OXYGEN TANK (an item, tradeable, sold by the Dock
+Master for arp_h9_oxygen_tank_price, 2500, one or five at a time) fills it by arp_h9_oxygen_fill percent (100: full): use it from the items. A full suit
+keeps its tank. A character that never had a suit starts with a full one.
+KEPT: the air is kept with the character: locally in the table arp_h9_oxygen (authid, air in tenths of a percent, updated), written when ARP saves him
+and read when ARP has loaded him; centrally as "oxygen" in the central character's data (ARP_H9Central), which then goes before the local table. So it
+follows him across sessions, maps and servers.
+
+THE OXYGEN PANEL. While a living player wears a space suit, on any map, and on a vacuum map without one (so that he sees he is choking), the second HUD
+carries two lines of kinds 22 and 23 (HUDK_OXYGEN_HEAD: "Space suit" or "No space suit"; HUDK_OXYGEN_BAR: "Air: 73 / 100"). The air goes on a vacuum map
+alone; elsewhere the bar holds its level, and a tank fills it anywhere. H9's client takes them out of that HUD and draws a panel of their own, "OXYGEN", centred at the top of the
+screen: the row and a meter bar that drains and fills (green above half, yellow, red under a quarter) with its numbers. Without a suit the bar is empty.
+Like every HUD panel it has a "^" that rolls it up and an "X" that closes it (h9_hud_reopen brings it back; both are kept by the client), and the player
+can move it (h9_windows). cl_h9_arphud_oxygen 0 hides it for good (client, saved). On the server's side say /oxygen or arp_oxygen hides it and shows it
+again, and says the air. An older client shows the two lines as text. Off a vacuum map and out of a suit there is neither panel nor line.
+
+RANDOM TRAVEL NEVER GOES TO A VACUUM MAP. The gate's and the ship terminal's "Join random" leave out every open adventure server whose map is a vacuum
+map, and their fallback, a random adventure map of his own game, never picks one. A vacuum map can still be picked by hand: the gate's Adventure list,
+the ship's Adventures and Ports lists and its Other servers list show it with " (vacuum)" after its name.
+
+CVARS (plugin default / configs\arp\arp.cfg; stock Apollo RP in ApolloRP_H9Cfg.inc's g_H9Off). All read live, but for the sounds' precache.
+  arp_h9_spacesuit            0 / 1            the switch: the suit can be worn and is sold, and vacuum maps choke. 0: stock ARP, no vacuum anywhere.
+  arp_h9_spacesuit_price      25000 / 25000    the Dock Master's price of a suit
+  arp_h9_vacuum_damage        5 / 5            the damage of each breath he does not get
+  arp_h9_vacuum_every         2 / 2            seconds between them (at least 1; the check runs once a second)
+  arp_h9_vacuum_sounds        0 / 1            the gasps (read at map load)
+  arp_h9_vacuum_prefix        adv_space_       a map whose name begins with this is a vacuum map. Empty: only space_maps.ini
+  arp_h9_vacuum_force         0 / 0            1: this map is a vacuum map whatever its name (a test; with arp_h9_spacesuit 1)
+  arp_h9_oxygen               0 / 1            the suit's air runs out. 0: it never does, and the tank says so
+  arp_h9_oxygen_minutes       30 / 30          minutes a full suit lasts on a vacuum map
+  arp_h9_oxygen_fill          100 / 100        percent one tank fills
+  arp_h9_oxygen_tank_price    2500 / 2500      the Dock Master's price of a tank
+  cl_h9_arphud_oxygen         1 (client)       the OXYGEN panel
+
+13. UNIFORMS BY GENDER
+----------------------
+A woman is shown only a uniform's female models (a name that holds "fem"), a man only the others. A blond woman (her look holds "bfem") is shown the
+"bfem" ones where the list has them, a woman the other female ones where it has them. Her gender is her character's ("gender" in the central character's
+data, which ARP_H9Central hands over at each load), else her look: the model she had before any uniform. A uniform whose list holds no female model at
+all is given its faction's female models (arp_h9_models_msr, _ins or _pro) for her, so she is never put in a man's. Custom clothing is not filtered.
+What the stock lists have today:
+  MSR (arp_h9_models_msr): female, repuheavy_fem_pack and the medic repuheavy_fem_m with its variants (_dust, _soot, _mud, _blooded, _stripped,
+    _sootbld, _smashed, _nhelm, _pack); blond, the medic's repuheavy_bfem_m_nhelm and repuheavy_bfem_m_pack. Every other base has no female model:
+    RepuHeavyGld, repughillie, HeavyTengu, RepuHeavyW, RepuTengu and its skins (RepuTenguCH, G, MR, O, P, R, W, W2, Y), repuheavy_recon,
+    repuheavy_pack's other skins (repuheavy_soot_blood, repuheavy_blooded). A woman of the Republic picks from these in any MSR uniform.
+  Insurrection (arp_h9_models_ins): ins_prole_fem, ins_medic_fem (female), ins_prole_bfem, ins_medic_bfem (blond). No female model for XCCPSoldier-wartorn,
+    XCCPmutant, XCCPsgts and its skins, XCCPsgg, XCCPRurik and its skins, ins_prole_helm, ins_medic_belt.
+  Proletarians (arp_h9_models_pro): prole_fem, prole_bfem.
+To give a base a female version, install the model (a name with "fem", "bfem" for the blond one) and add it to the faction's list.
+
+14. WHAT ONLY A GAME CAN SHOW (the space suit)
+---------------------------------------------
+Buy the suit and a tank at the hive's Dock Master; use the suit (the model swaps to the suit of the look), take it off (the model comes back); a woman
+gets the female suit, a blond woman the blond one; on a vacuum map (arp_h9_vacuum_force 1 on a rig map, or an adv_space_ map): without a suit he gasps
+and dies in about 40 seconds; with it the OXYGEN panel drains, the tank fills it; roll it up and close it, h9_hud_reopen; say /oxygen; in a mech nothing
+chokes; a reconnect keeps the air; the gate and the ship never pick a vacuum map at random and mark it "(vacuum)". The two pictures in the window.

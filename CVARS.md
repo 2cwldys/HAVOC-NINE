@@ -1723,6 +1723,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_tax_percent` | `1.0` | 0.10 live, at each toll |
 | `arp_h9_tax_treasury` | `0` | 1 live, at each eviction |
 
+#### ARP_RobMod
+
+`apollo-rp/base/addons/amxmodx/scripting/ARP_RobMod.sma`. Config: `arp.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_rob_open` | `0` | Robberies open to all but the town's own (ARP_RobMod, docs/APOLLO_RP.txt). |
+| `arp_h9_rob_stars` | `5` | The stars, 1 to 5, the town's holder wants a robber with (with the bounty they take, ARP_H9Wanted); he keeps more when he has more. |
+
 #### ARP_Siege
 
 `apollo-rp/base/addons/amxmodx/scripting/ARP_Siege.sma`. Config: `arp.cfg`. 9 cvars.
@@ -1816,16 +1825,27 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Uniforms
 
-`apollo-rp/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 6 cvars.
+`apollo-rp/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 17 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_oxygen` | `0` | 1: a worn suit uses its air on a vacuum map, shown in the OXYGEN panel; with none left he chokes. |
+| `arp_h9_oxygen_fill` | `100` | minutes a full suit's air lasts on a vacuum map; the percent one Oxygen Tank fills; the Dock Master's price of a tank |
+| `arp_h9_oxygen_minutes` | `30` | minutes a full suit's air lasts on a vacuum map; the percent one Oxygen Tank fills; the Dock Master's price of a tank |
+| `arp_h9_oxygen_tank_price` | `2500` | minutes a full suit's air lasts on a vacuum map; the percent one Oxygen Tank fills; the Dock Master's price of a tank |
+| `arp_h9_spacesuit` | `0` | Space suits and the vacuum (ARP_Uniforms, docs\ARP_UNIFORMS.txt, 12). |
+| `arp_h9_spacesuit_price` | `25000` | the Dock Master's price of a space suit |
 | `arp_h9_uniform_sounds` | `0` | 1: a uniform is heard going on and coming off (a rustle and a buckle, an unzip; sound/h9/uniform_on.wav, uniform_off.wav). |
 | `arp_h9_uniforms` | `0` | 1 live, within a second |
 | `arp_h9_uniforms_custom` | `0` | 1: custom clothing (the item of that name in uniforms.ini, sold by the hive's general stores): using it asks for a model's name, and that model is put on whatever the wearer's faction, as a uniform that comes off like the others. |
 | `arp_h9_uniforms_custom_block` | (empty) | more models custom clothing may not put on: names (folders of models/player) split by ";". |
 | `arp_h9_uniforms_disguise` | `0` | 1 live, within a second |
 | `arp_h9_uniforms_hide` | `1` | 1: a disguise also hides who wears it: people see the uniform's cover name and faction, and no job, until he hurts somebody, is searched or dies. |
+| `arp_h9_vacuum_damage` | `5` | the vacuum: the damage of each breath he does not get, and the seconds between them (at least 1) |
+| `arp_h9_vacuum_every` | `2` | the vacuum: the damage of each breath he does not get, and the seconds between them (at least 1) |
+| `arp_h9_vacuum_force` | `0` | 1: this map is a vacuum map whatever its name (a test). |
+| `arp_h9_vacuum_prefix` | `adv_space_` | a map whose name begins with this is a vacuum map. |
+| `arp_h9_vacuum_sounds` | `0` | 1: a choking player gasps (player/breathe2.wav, player/pain1-3.wav; read at map load for the precache). |
 
 #### ARP_Zones
 
